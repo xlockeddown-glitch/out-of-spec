@@ -283,6 +283,47 @@ func test_each_model_fits_its_ground() -> String:
 	return "\n".join(problems)
 
 
+## What each piece takes up as it is made, m: its lowest corner and its size.
+const DRAWN: Dictionary[String, AABB] = {
+	"farm_sign": AABB(Vector3(-2.650, 0.000, -0.300), Vector3(5.300, 2.560, 1.220)),
+	"fountain": AABB(Vector3(-1.600, 0.000, -1.600), Vector3(3.200, 1.460, 3.200)),
+	"tall_stack": AABB(Vector3(-0.545, 0.006, -0.210), Vector3(1.090, 2.988, 0.420)),
+	"the_click": AABB(Vector3(-2.459, 0.000, -0.550), Vector3(4.889, 2.205, 1.100)),
+	"bronze_spider": AABB(Vector3(-2.620, 0.000, -2.620), Vector3(5.240, 1.249, 5.240)),
+	"moon_clock": AABB(Vector3(-1.200, 0.000, -1.200), Vector3(2.400, 2.170, 2.400)),
+}
+
+
+## Two of a piece share every finish, and each is drawn at its own size.
+func test_two_of_a_piece_share_their_finishes() -> String:
+	var problems: PackedStringArray = []
+	for id: String in Showpieces.ids():
+		var pair: Array[ShowpieceModel] = [ShowpieceModel.make(id), ShowpieceModel.make(id)]
+		var looks: Array[Array] = [[], []]
+		var box := AABB()
+		for i: int in 2:
+			(Engine.get_main_loop() as SceneTree).root.add_child(pair[i])
+			for part: Node in pair[i].find_children("*", "MeshInstance3D", true, false):
+				var mesh := part as MeshInstance3D
+				for s: int in mesh.mesh.get_surface_count():
+					looks[i].append(mesh.get_active_material(s))
+				var at := Transform3D.IDENTITY
+				var up: Node3D = mesh
+				while up != pair[i]:
+					at = up.transform * at
+					up = up.get_parent() as Node3D
+				var own: AABB = at * mesh.get_aabb()
+				box = own if box.size == Vector3.ZERO else box.merge(own)
+		if looks[0].is_empty() or looks[0] != looks[1] or looks[0].has(null):
+			problems.append("%s: each copy brings finishes of its own." % id)
+		var want: AABB = DRAWN.get(id, AABB())
+		if box.position.distance_to(want.position) > 0.01 or box.end.distance_to(want.end) > 0.01:
+			problems.append("%s is drawn at %s, wanted %s." % [id, box, want])
+		pair[0].free()
+		pair[1].free()
+	return "\n".join(problems)
+
+
 func test_the_farm_draws_it_and_says_its_line() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var kept: Array = [GameState.structures, GameState.showpieces]

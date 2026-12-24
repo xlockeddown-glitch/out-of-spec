@@ -6,7 +6,6 @@ const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd"
 const TextSize: GDScript = preload("res://tests/test_text_size.gd")
 const Wide: GDScript = preload("res://tests/test_wide_screens.gd")
 const Comic: GDScript = preload("res://tests/test_comic_look.gd")
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const ME: String = "player_1"
 const FRIEND: String = "player_2"
 const HOUR: float = 1.0 / 24.0
@@ -341,26 +340,26 @@ func test_the_words_fit_at_the_largest_text_and_on_every_shape() -> String:
 	return ""
 
 
-func test_it_opens_in_both_looks() -> String:
-	for cute: bool in [true, false]:
-		var problem: String = await _in_look(cute, func() -> String:
-			return await _on(func(hub: HullabalooHub, _left: Array[String]) -> String:
-				await _frames()
-				return "" if hub.shuttle != null and hub.get_node_or_null("Sun") != null else "The town is not there."))
+## With its models, and just as well when every one of them is missing.
+func test_it_opens_with_and_without_its_models() -> String:
+	var before: String = HullabalooTown.model_path
+	var used: Array[Array] = []
+	for path: String in [before, "res://assets/voxels_cute/nobody_%s.glb"]:
+		HullabalooTown.model_path = path
+		var problem: String = await _on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+			await _frames()
+			if hub.shuttle == null or hub.get_node_or_null("Sun") == null or hub.get_node_or_null("Town") == null:
+				return "The town is not there."
+			var road := hub.get_node_or_null("Town/Road") as MeshInstance3D
+			var found: Dictionary = HullabalooTown.model("ground")
+			if road == null or found.is_empty() != (path != before) or (not found.is_empty() and road.mesh != found["road"]["mesh"]):
+				return "The road is not the one it should have."
+			used.append(_clicks(hub).keys())
+			return "")
+		HullabalooTown.model_path = before
 		if problem != "":
-			return "%s: %s" % ["cute" if cute else "classic", problem]
-	return ""
-
-
-## Like Look.with_look, for a check that waits.
-func _in_look(cute: bool, check: Callable) -> String:
-	var was: int = CuteLook._forced
-	CuteLook._forced = int(cute)
-	Look.forget_models()
-	var said: Variant = await check.call()
-	CuteLook._forced = was
-	Look.forget_models()
-	return said if said is String else "The check did not finish."
+			return "%s: %s" % ["whole" if path == before else "without models", problem]
+	return "" if used[0].size() >= 8 and used[0] == used[1] else "What can be used changes with the models: %s." % [used]
 
 
 # --- The terminal -------------------------------------------------------------------------------------------

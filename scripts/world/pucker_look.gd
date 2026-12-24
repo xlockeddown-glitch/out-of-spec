@@ -133,10 +133,9 @@ const BANK_TURNS: int = 224
 const OPEN_M: float = 0.1
 const CRUST_ROWS: int = 8
 const MUD := Color("#8a4a35")
-const LAND: Array[Color] = [Color("#96793f"), Color("#ab6950")]
-## The size of a block in the standard look.
+const LAND := Color("#ab6950")
+## A trickle is let down flat onto the water this much farther out than OPEN_M, meters.
 const CELL_M: float = 0.25
-const SIDE_WAYS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const DOCK_CLEAR := Rect2(82.2, -89.6, 6.4, 1.8)
 ## Clusters of stones: degrees round the shore, meters out from it, how many, how far they spread
 ## and half the width of the biggest. The gaps between are left open.
@@ -185,10 +184,9 @@ const SHORE_MIX: Array[Color] = [
 const PETALS: Array[Color] = [Color("#f7c844"), Color("#f28ca6"), Color("#a9c9ff")]
 
 
-static func add_to(parent: Node3D, is_soft: bool, stage: int = 0, features: Variant = null, fan: Variant = null) -> void:
+static func add_to(parent: Node3D, stage: int = 0, features: Variant = null, fan: Variant = null) -> void:
 	var view := View.new()
 	view.name = "PuckerView"
-	view.soft_look = is_soft
 	parent.add_child(view)
 	view.setup(parent, stage, features, fan)
 
@@ -274,11 +272,6 @@ static func colors_of(stage: int) -> Array[Color]:
 	return [shallow, deep, Color(str(row.get("bed_color", "#7a2c1c")))]
 
 
-## The still sheet at the water line: a smooth ellipse in the cute look, squares in the standard one.
-static func _sheet_of(is_soft: bool, shallow: Color, deep: Color) -> ArrayMesh:
-	return _smooth(shallow, deep) if is_soft else _squares(shallow, deep)
-
-
 ## Four corners in order round the square.
 static func _quad(tool: SurfaceTool, at: PackedVector2Array, y: PackedFloat32Array, colors: PackedColorArray) -> void:
 	for i: int in [0, 1, 2, 0, 2, 3]:
@@ -306,33 +299,7 @@ static func _level() -> PackedFloat32Array:
 	return level
 
 
-static func _squares(shallow: Color, deep: Color) -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var size: float = VoxelWater.COLUMN_M
-	var first: Vector2 = PuckerLake.CENTER - PuckerLake.RADII
-	for z: int in int(PuckerLake.RADII.y * 2.0 / size):
-		for x: int in int(PuckerLake.RADII.x * 2.0 / size):
-			var low: Vector2 = first + Vector2(x, z) * size
-			var middle: Vector2 = low + Vector2.ONE * size * 0.5
-			var nearest: Vector2 = PuckerLake.CENTER.clamp(low, low + Vector2.ONE * size)
-			if PuckerLake.depth_m(nearest) <= 0.0:
-				continue
-			var shore: bool = false
-			for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-				shore = shore or PuckerLake.depth_m(middle + way * size) <= 0.0
-			var step: int = clampi(int(PuckerLake.depth_m(middle) / PuckerLake.DEPTH_M * VoxelWater.TINT_STEPS), 0, VoxelWater.TINT_STEPS)
-			var color: Color = shallow.lerp(deep, float(step) / VoxelWater.TINT_STEPS)
-			var corners := PackedVector2Array([low, low + Vector2(size, 0), low + Vector2(size, size), low + Vector2(0, size)])
-			if shore:
-				color = color.lightened(VoxelWater.FOAM_LIGHTER)
-				for i: int in corners.size():
-					var local: Vector2 = (corners[i] - PuckerLake.CENTER) / PuckerLake.RADII
-					corners[i] = PuckerLake.CENTER + local.limit_length() * PuckerLake.RADII
-			_quad(tool, corners, _level(), PackedColorArray([color, color, color, color]))
-	return _finish(tool)
-
-
+## The still sheet at the water line: a smooth ellipse.
 static func _smooth(shallow: Color, deep: Color) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -476,38 +443,6 @@ class Form extends RefCounted:
 				order.append_array(PackedInt32Array([a, b, b + around, a, b + around, a + around]))
 
 
-	## A block without its underside.
-	func block(low: Vector3, high: Vector3, tint: Color) -> void:
-		top(low, high, high.y, tint)
-		for way: Vector2i in SIDE_WAYS:
-			side(low, high, way, tint)
-
-
-	func top(low: Vector3, high: Vector3, y: float, tint: Color) -> void:
-		_flat([Vector3(low.x, y, low.z), Vector3(high.x, y, low.z), Vector3(high.x, y, high.z), Vector3(low.x, y, high.z)], Vector3.UP, tint)
-
-
-	func side(low: Vector3, high: Vector3, way: Vector2i, tint: Color) -> void:
-		var out := Vector3(way.x, 0.0, way.y)
-		var middle: Vector3 = (low + high) * 0.5
-		var half: Vector3 = (high - low) * 0.5
-		var across := Vector3(-out.z * half.x, 0.0, out.x * half.z)
-		var face: Vector3 = middle + Vector3(out.x * half.x, 0.0, out.z * half.z)
-		var up := Vector3.UP * half.y
-		_flat([face - across + up, face + across + up, face + across - up, face - across - up], out, tint)
-
-
-	func _flat(at: Array[Vector3], out: Vector3, tint: Color) -> void:
-		var first: int = spots.size()
-		for point: Vector3 in at:
-			spots.append(point)
-			normals.append(out)
-			colors.append(tint)
-		var turned: bool = (at[1] - at[0]).cross(at[2] - at[0]).dot(out) > 0.0
-		for i: int in [0, 2, 1, 0, 3, 2] if turned else [0, 1, 2, 0, 2, 3]:
-			order.append(first + i)
-
-
 	## Another mesh's surface, moved to `place` and given one color.
 	func add(arrays: Array, place: Transform3D, tint: Color) -> void:
 		var first: int = spots.size()
@@ -542,14 +477,12 @@ class Form extends RefCounted:
 static var _piece_mat: StandardMaterial3D = null
 static var _crust_grid: Array = []
 static var _bank_room: PackedFloat32Array = []
-static var _block_tops: Dictionary[Vector2i, float] = {}
 
 
-static func _kept(called: String, is_soft: bool, make: Callable) -> ArrayMesh:
-	var key: String = "%s %s" % [called, is_soft]
-	if not _tiles.has(key):
-		_tiles[key] = (make.call(is_soft) as Form).mesh()
-	return _tiles[key]
+static func _kept(called: String, make: Callable) -> ArrayMesh:
+	if not _tiles.has(called):
+		_tiles[called] = (make.call() as Form).mesh()
+	return _tiles[called]
 
 
 ## How far round the ellipse `at` is, as the angle that _on_shore takes.
@@ -661,11 +594,8 @@ static func _speckle() -> FastNoiseLite:
 
 
 ## The rounded lip all the way round, the three grooves' linings and the fans at their mouths.
-static func _banks(is_soft: bool) -> Form:
+static func _banks() -> Form:
 	var form := Form.new()
-	if not is_soft:
-		_bank_blocks(form)
-		return form
 	var at := PackedVector3Array()
 	var tints := PackedColorArray()
 	var noise: FastNoiseLite = _speckle()
@@ -676,7 +606,7 @@ static func _banks(is_soft: bool) -> Form:
 			var spot: Vector2 = _on_shore(way, rows[i])
 			at.append(Vector3(spot.x, _bank_y(way, spot, rows[i]), spot.y))
 			var dry: float = smoothstep(-0.1, 0.9, rows[i] + 0.35 * noise.get_noise_2dv(spot * 1.5))
-			tints.append(MUD.lerp(LAND[1], dry).darkened(0.09 * (0.5 + noise.get_noise_2dv(spot * 3.0))) if i > 1 else MUD.darkened(0.25))
+			tints.append(MUD.lerp(LAND, dry).darkened(0.09 * (0.5 + noise.get_noise_2dv(spot * 3.0))) if i > 1 else MUD.darkened(0.25))
 	form.skin(at, tints, _bank_rows(0.0).size(), true)
 	for groove: int in PuckerLake.GROOVES.size():
 		_lining(form, groove)
@@ -747,7 +677,7 @@ static func _lining(form: Form, groove: int) -> void:
 			var color: Color = bed.darkened(0.2 if absf(LINING_AT[across]) < 0.4 else 0.0).lightened(0.18 * maxf(0.0, grain)).darkened(0.16 * maxf(0.0, -grain))
 			# Its rims run out into the land's own color.
 			var land: float = maxf(smoothstep(0.55, 1.25, absf(LINING_AT[across]) + 0.35 * grain), 1.0 - ends)
-			tints.append(color.lerp(LAND[1], land))
+			tints.append(color.lerp(LAND, land))
 	form.skin(at, tints, LINING_AT.size())
 	# The fan: what the trickle drops where it meets the still water.
 	at.clear()
@@ -815,18 +745,15 @@ static func _stone_place(stone: Vector4, i: int) -> Transform3D:
 
 
 ## Clusters on the shore, and the gravel that tells the three grooves apart.
-static func _stones(is_soft: bool) -> Form:
+static func _stones() -> Form:
 	var form := Form.new()
 	var stones: PackedVector4Array = stone_places()
 	for i: int in stones.size():
 		var color: Color = STONES[i % STONES.size()]
 		var place: Transform3D = _stone_place(stones[i], i)
-		if is_soft:
-			var around: int = 11 if stones[i].z > 0.2 else 8
-			form.pebble(place, around, PackedFloat32Array([-0.35, 0.05, 0.4, 0.72, 0.92, 1.0]), 0.8,
-				func(low: float, _way: float) -> Color: return color.darkened(0.42 * (1.0 - smoothstep(-0.1, 0.45, low))).lightened(0.1 * smoothstep(0.5, 1.0, low)))
-		else:
-			_stone_blocks(form, place.origin, stones[i].z, place.basis.y.length(), color)
+		var around: int = 11 if stones[i].z > 0.2 else 8
+		form.pebble(place, around, PackedFloat32Array([-0.35, 0.05, 0.4, 0.72, 0.92, 1.0]), 0.8,
+			func(low: float, _way: float) -> Color: return color.darkened(0.42 * (1.0 - smoothstep(-0.1, 0.45, low))).lightened(0.1 * smoothstep(0.5, 1.0, low)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = PLANT_SEED + 3
 	for groove: int in PuckerLake.GROOVES.size():
@@ -844,83 +771,54 @@ static func _stones(is_soft: bool) -> Form:
 			# West: thin crooked plates of crust. North: round washed pebbles. East: some of each.
 			var plate: bool = groove == 0 or (groove == 2 and i % 3 == 0)
 			var spot := Vector3(at.x, _ground(at) + 0.05, at.y)
-			if is_soft:
-				var lay := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3) if plate else 0.0, turn, 0.0))
-				form.pebble(Transform3D(lay.scaled_local(Vector3(half, half * (0.34 if plate else 0.72), half * (0.7 if plate else 0.9))), spot), 5 if plate else 7,
-					PackedFloat32Array([-0.2, 0.75, 1.0]) if plate else PackedFloat32Array([-0.3, 0.3, 0.8, 1.0]), 0.5 if plate else 1.0,
-					func(low: float, _way: float) -> Color: return color.darkened(0.3 * (1.0 - smoothstep(-0.2, 0.5, low))))
-			else:
-				var size := Vector3(half, half * (0.3 if plate else 0.8), half * (0.7 if plate else 1.0))
-				form.block(spot - Vector3(size.x, 0.1, size.z), spot + size, color)
+			var lay := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3) if plate else 0.0, turn, 0.0))
+			form.pebble(Transform3D(lay.scaled_local(Vector3(half, half * (0.34 if plate else 0.72), half * (0.7 if plate else 0.9))), spot), 5 if plate else 7,
+				PackedFloat32Array([-0.2, 0.75, 1.0]) if plate else PackedFloat32Array([-0.3, 0.3, 0.8, 1.0]), 0.5 if plate else 1.0,
+				func(low: float, _way: float) -> Color: return color.darkened(0.3 * (1.0 - smoothstep(-0.2, 0.5, low))))
 	return form
-
-
-static func _stone_blocks(form: Form, at: Vector3, half: float, tall: float, color: Color) -> void:
-	var low := Vector3(half, 0.2, half * 0.85)
-	form.block(at - low, at + Vector3(low.x, tall * 0.62, low.z), color.darkened(0.12))
-	if half > 0.16:
-		form.block(at + Vector3(-half * 0.7, tall * 0.4, -half * 0.55), at + Vector3(half * 0.55, tall, half * 0.6), color)
 
 
 # --- What grows on the shore: rust first, moss at the end ---
 
 ## Rust in rings with a thickness of its own. A corner's alpha says how long the rust there holds on.
-static func _rust(is_soft: bool) -> Form:
-	return _crust(is_soft, func(out_m: float, land_m: float, spot: Vector2, noise: FastNoiseLite) -> float:
+static func _rust() -> Form:
+	return _crust(func(out_m: float, land_m: float, spot: Vector2, noise: FastNoiseLite) -> float:
 		var rings: float = maxf(1.0 - absf(out_m - 0.12) / 0.26, 1.0 - absf(out_m - land_m * 0.68) / 0.24)
 		return clampf(rings * 0.75 + 0.55 * noise.get_noise_2dv(spot), 0.0, 1.0), RUSTS, true)
 
 
-static func _moss(is_soft: bool) -> Form:
-	return _crust(is_soft, func(out_m: float, _land_m: float, spot: Vector2, noise: FastNoiseLite) -> float:
+static func _moss() -> Form:
+	return _crust(func(out_m: float, _land_m: float, spot: Vector2, noise: FastNoiseLite) -> float:
 		return clampf((0.42 + 1.3 * noise.get_noise_2dv(spot * 0.8 + Vector2(31.0, 7.0))) * smoothstep(-0.1, 0.25, out_m), 0.0, 1.0), MOSSES, false)
 
 
 ## A second skin on the bank and the stones, `hold` deciding where. It sinks into the bank where it is thin.
-static func _crust(is_soft: bool, hold: Callable, colors: Array[Color], at_the_foot: bool) -> Form:
+static func _crust(hold: Callable, colors: Array[Color], at_the_foot: bool) -> Form:
 	var form := Form.new()
 	var noise: FastNoiseLite = _speckle()
-	if is_soft:
-		var at := PackedVector3Array()
-		var tints := PackedColorArray()
-		if _crust_grid.is_empty():
-			_crust_grid = _crust_places()
-		for turn: int in BANK_TURNS:
-			var land: float = bank_out(TAU * turn / BANK_TURNS)
-			for i: int in CRUST_ROWS:
-				var here: Vector4 = _crust_grid[0][turn * CRUST_ROWS + i]
-				var limits: Vector2 = _crust_grid[1][turn * CRUST_ROWS + i]
-				var spot := Vector2(here.x, here.y)
-				var much: float = hold.call(here.z, land, spot, noise) * here.w
-				at.append(Vector3(spot.x, minf(limits.x - 0.012 + 0.07 * much, limits.y), spot.y))
-				tints.append(Color(colors[0].lerp(colors[1], clampf(0.5 + noise.get_noise_2dv(spot * 3.0), 0.0, 1.0)), much))
-		form.skin(at, tints, CRUST_ROWS, true)
-	else:
-		var tops: Dictionary[Vector2i, float] = _bank_tops()
-		for cell: Vector2i in tops:
-			var spot: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * CELL_M
-			var way: float = _round_at(spot)
-			var much: float = hold.call(PuckerLake.shore_m(spot), bank_out(way), spot, noise)
-			if much > 0.15:
-				var low := Vector3(cell.x * CELL_M, tops[cell] - 0.02, cell.y * CELL_M)
-				form.block(low, low + Vector3(CELL_M, 0.04, CELL_M), Color(colors[0].lerp(colors[1], snappedf(clampf(0.5 + 1.4 * noise.get_noise_2dv(spot * 2.0), 0.0, 1.0), 0.25)), much))
+	var at := PackedVector3Array()
+	var tints := PackedColorArray()
+	if _crust_grid.is_empty():
+		_crust_grid = _crust_places()
+	for turn: int in BANK_TURNS:
+		var land: float = bank_out(TAU * turn / BANK_TURNS)
+		for i: int in CRUST_ROWS:
+			var here: Vector4 = _crust_grid[0][turn * CRUST_ROWS + i]
+			var limits: Vector2 = _crust_grid[1][turn * CRUST_ROWS + i]
+			var spot := Vector2(here.x, here.y)
+			var much: float = hold.call(here.z, land, spot, noise) * here.w
+			at.append(Vector3(spot.x, minf(limits.x - 0.012 + 0.07 * much, limits.y), spot.y))
+			tints.append(Color(colors[0].lerp(colors[1], clampf(0.5 + noise.get_noise_2dv(spot * 3.0), 0.0, 1.0)), much))
+	form.skin(at, tints, CRUST_ROWS, true)
 	var stones: PackedVector4Array = stone_places()
 	for i: int in stones.size():
 		var place: Transform3D = _stone_place(stones[i], i)
 		var much: float = clampf(0.62 + 0.38 * sin(i * 3.1), 0.0, 1.0)
 		var color: Color = colors[i % 2]
-		if is_soft:
-			place.basis = place.basis.scaled_local(Vector3.ONE * 1.07)
-			var tint: Callable = (func(low: float, way: float) -> Color: return Color(color, much * (1.0 - smoothstep(-0.05, 0.5, low + 0.22 * sin(way * 3.0 + i) + 0.14 * sin(way * 7.0 + i * 2.0))))) if at_the_foot \
-				else (func(low: float, way: float) -> Color: return Color(color, much * smoothstep(0.35, 0.85, low + 0.14 * sin(way * 3.0 + i) + 0.1 * sin(way * 7.0 + i * 2.0))))
-			form.pebble(place, 11 if stones[i].z > 0.2 else 8, PackedFloat32Array([-0.2, 0.05, 0.25, 0.45, 0.68] if at_the_foot else [0.45, 0.72, 0.92, 1.0]), 0.8, tint)
-		else:
-			var half: float = stones[i].z
-			var tall: float = place.basis.y.length()
-			if at_the_foot:
-				form.block(place.origin - Vector3(half + 0.03, 0.1, half * 0.85 + 0.03), place.origin + Vector3(half + 0.03, tall * 0.25, half * 0.85 + 0.03), Color(color, much))
-			elif half > 0.16:
-				form.block(place.origin + Vector3(-half * 0.72, tall * 0.9, -half * 0.57), place.origin + Vector3(half * 0.57, tall + 0.04, half * 0.62), Color(color, much))
+		place.basis = place.basis.scaled_local(Vector3.ONE * 1.07)
+		var tint: Callable = (func(low: float, way: float) -> Color: return Color(color, much * (1.0 - smoothstep(-0.05, 0.5, low + 0.22 * sin(way * 3.0 + i) + 0.14 * sin(way * 7.0 + i * 2.0))))) if at_the_foot \
+			else (func(low: float, way: float) -> Color: return Color(color, much * smoothstep(0.35, 0.85, low + 0.14 * sin(way * 3.0 + i) + 0.1 * sin(way * 7.0 + i * 2.0))))
+		form.pebble(place, 11 if stones[i].z > 0.2 else 8, PackedFloat32Array([-0.2, 0.05, 0.25, 0.45, 0.68] if at_the_foot else [0.45, 0.72, 0.92, 1.0]), 0.8, tint)
 	return form
 
 
@@ -937,74 +835,6 @@ static func _crust_places() -> Array:
 			places.append(Vector4(spot.x, spot.y, out, bank_share(spot)))
 			limits.append(Vector2(_bank_y(way, spot, out), maxf(_ground(spot), PuckerLake.WATER_LEVEL_M) + BANK_HIGH_M + 0.02))
 	return [places, limits]
-
-
-# --- The standard look's own shore: square blocks in steps ---
-
-## The top of each block of the bank, by its square.
-static func _bank_tops() -> Dictionary[Vector2i, float]:
-	if not _block_tops.is_empty():
-		return _block_tops.duplicate()
-	var out: Dictionary[Vector2i, float] = {}
-	var reach: Vector2 = PuckerLake.RADII + Vector2.ONE * (BANK_OUT_M.y * 1.5)
-	var low := Vector2i(((PuckerLake.CENTER - reach) / CELL_M).floor())
-	var high := Vector2i(((PuckerLake.CENTER + reach) / CELL_M).ceil())
-	for z: int in range(low.y, high.y):
-		for x: int in range(low.x, high.x):
-			var at: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * CELL_M
-			var share: float = _share(at)
-			if share < 0.85 or share > 1.35:
-				continue
-			var shore: float = PuckerLake.shore_m(at)
-			var way: float = _round_at(at)
-			if shore < -bank_in(way) or shore > bank_out(way) or is_closed(at, CELL_M * 0.5):
-				continue
-			var flat: bool = bank_share(at) < 0.45
-			# By the dock the bank goes on as one flat step, low enough to walk over.
-			if flat and (PuckerLake._outside_m(at, DOCK_CLEAR) > 0.5 or minf(at.distance_to(REFUGE_AT), at.distance_to(DRIP_AT)) < REFUGE_RING_M + 0.2):
-				continue
-			var land: float = clampf(shore / bank_out(way), 0.0, 1.0)
-			var rise: float = 0.02 if flat else 0.11 if land < 0.35 else 0.08 if land < 0.7 else 0.05
-			out[Vector2i(x, z)] = maxf(_ground(at), PuckerLake.WATER_LEVEL_M) + rise
-	_block_tops = out
-	return out.duplicate()
-
-
-static func _bank_blocks(form: Form) -> void:
-	var tops: Dictionary[Vector2i, float] = _bank_tops()
-	var tints: Dictionary[Vector2i, Color] = {}
-	for cell: Vector2i in tops:
-		var out: float = PuckerLake.shore_m((Vector2(cell) + Vector2.ONE * 0.5) * CELL_M)
-		tints[cell] = MUD.lerp(LAND[0], clampf(snappedf(out + 0.2, 0.3), 0.0, 1.0)).darkened(0.05 * posmod(cell.x * 7 + cell.y * 5, 3))
-	for groove: int in PuckerLake.GROOVES.size():
-		var line: PackedVector2Array = groove_line(groove)
-		for i: int in line.size():
-			for across: int in range(-4, 5):
-				var cell := Vector2i(((line[i] + _beside(line, i) * across * CELL_M * 0.9) / CELL_M).floor())
-				var at: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * CELL_M
-				var gap: float = PuckerLake.groove_gap_m(at)
-				if tops.has(cell) or gap > GROOVE_WIDE_M[groove] * (0.9 + 0.2 * (posmod(cell.x * 3 + cell.y, 3) - 1)):
-					continue
-				tops[cell] = _over(at, CELL_M * 0.5) + (0.015 if gap < 0.26 else 0.05)
-				tints[cell] = GROOVE_BEDS[groove].darkened(0.05 * posmod(cell.x + cell.y, 3))
-		var fan: int = ceili(FAN_M[groove] / CELL_M)
-		var middle := Vector2i((line[0] / CELL_M).floor())
-		for z: int in range(-fan, fan + 1):
-			for x: int in range(-fan, fan + 1):
-				var cell: Vector2i = middle + Vector2i(x, z)
-				var at: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * CELL_M
-				var gap: float = at.distance_to(line[0])
-				if tops.has(cell) or gap > FAN_M[groove]:
-					continue
-				tops[cell] = maxf(PuckerLake.WATER_LEVEL_M, _ground(at)) + (0.04 if gap < FAN_M[groove] * 0.6 and not is_closed(at, CELL_M * 0.5) else -0.06)
-				tints[cell] = GROOVE_BEDS[groove].darkened(0.05 * posmod(cell.x + cell.y, 3))
-	for cell: Vector2i in tops:
-		var low := Vector3(cell.x * CELL_M, tops[cell] - 0.3, cell.y * CELL_M)
-		var high := Vector3(low.x + CELL_M, tops[cell], low.z + CELL_M)
-		form.top(low, high, high.y, tints[cell])
-		for way: Vector2i in SIDE_WAYS:
-			if tops.get(cell + way, -INF) < tops[cell] - 0.004:
-				form.side(low, high, way, tints[cell].darkened(0.12))
 
 
 # --- The shine and the trickles ---
@@ -1030,15 +860,12 @@ static func trickle_line(groove: int) -> PackedVector3Array:
 	return out
 
 
-static func _trickles(form: Form, is_soft: bool) -> void:
+static func _trickles(form: Form) -> void:
 	for groove: int in PuckerLake.GROOVES.size():
 		var line: PackedVector3Array = trickle_line(groove)
 		var flat := PackedVector2Array()
 		for at: Vector3 in line:
 			flat.append(Vector2(at.x, at.z))
-		if not is_soft:
-			_trickle_blocks(form, groove, line)
-			continue
 		var skin := PackedVector3Array()
 		var tints := PackedColorArray()
 		for i: int in line.size():
@@ -1053,24 +880,6 @@ static func _trickles(form: Form, is_soft: bool) -> void:
 		form.skin(skin, tints, 3)
 
 
-static func _trickle_blocks(form: Form, groove: int, line: PackedVector3Array) -> void:
-	var done: Dictionary[Vector2i, bool] = {}
-	for step: int in line.size() * 3 - 2:
-		@warning_ignore("integer_division")
-		var i: int = step / 3
-		var on: Vector3 = line[i].lerp(line[mini(i + 1, line.size() - 1)], (step % 3) / 3.0)
-		var cell := Vector2i((Vector2(on.x, on.z) / CELL_M).floor())
-		if done.has(cell):
-			continue
-		done[cell] = true
-		var low := Vector3(cell.x * CELL_M, on.y, cell.y * CELL_M)
-		var middle: float = _over((Vector2(cell) + Vector2.ONE * 0.5) * CELL_M, CELL_M * 0.5)
-		var y: float = maxf(on.y, middle + 0.035)
-		if is_closed((Vector2(cell) + Vector2.ONE * 0.5) * CELL_M, CELL_M * 0.5):
-			y = PuckerLake.WATER_LEVEL_M + SHINE_UP_M + 0.004
-		form.top(low, low + Vector3(CELL_M, 0.0, CELL_M), y, TRICKLES[groove].lightened(0.12 if posmod(step, 7) < 2 else 0.0))
-
-
 ## Where the shine's own edge lies, meters out from the shore: under the bank's lip, and up the sand where there is none.
 static func shine_edge(round_rad: float) -> float:
 	var bare: float = 1.0 - bank_share(_on_shore(round_rad, 0.0))
@@ -1079,34 +888,33 @@ static func shine_edge(round_rad: float) -> float:
 
 
 ## One thin sheet over the water. UV.x is the meters in from its edge; UV2.x is 1 on the trickles.
-static func _shine(is_soft: bool) -> Form:
+static func _shine() -> Form:
 	var form := Form.new()
-	if is_soft:
-		var at := PackedVector3Array()
-		var tints := PackedColorArray()
-		for turn: int in SHINE_TURNS:
-			var way: float = TAU * turn / SHINE_TURNS
-			var edge: float = shine_edge(way)
-			for i: int in SHINE_IN_M.size() + 2:
-				var spot: Vector2
-				var inside: float
-				if i < SHINE_IN_M.size():
-					inside = SHINE_IN_M[i]
-					spot = _on_shore(way, edge - inside)
-				else:
-					var share: float = 0.4 if i == SHINE_IN_M.size() else 0.0
-					spot = PuckerLake.CENTER + Vector2.from_angle(way) * PuckerLake.RADII * share
-					inside = 4.8 if share > 0.0 else 8.0
-				var y: float = PuckerLake.WATER_LEVEL_M + SHINE_UP_M
-				# On the level pad the bed lies over the water, and two level faces this close flicker.
-				if _share(spot) > 0.9:
-					y = maxf(y, _ground(spot) + BED_LIFT_M + SHINE_CLEAR_M)
-				at.append(Vector3(spot.x, y, spot.y))
-				tints.append(Color.WHITE)
-				form.uv.append(Vector2(inside, way))
-				form.uv2.append(Vector2.ZERO)
-		form.skin(at, tints, SHINE_IN_M.size() + 2, true)
-	_trickles(form, is_soft)
+	var at := PackedVector3Array()
+	var tints := PackedColorArray()
+	for turn: int in SHINE_TURNS:
+		var way: float = TAU * turn / SHINE_TURNS
+		var edge: float = shine_edge(way)
+		for i: int in SHINE_IN_M.size() + 2:
+			var spot: Vector2
+			var inside: float
+			if i < SHINE_IN_M.size():
+				inside = SHINE_IN_M[i]
+				spot = _on_shore(way, edge - inside)
+			else:
+				var share: float = 0.4 if i == SHINE_IN_M.size() else 0.0
+				spot = PuckerLake.CENTER + Vector2.from_angle(way) * PuckerLake.RADII * share
+				inside = 4.8 if share > 0.0 else 8.0
+			var y: float = PuckerLake.WATER_LEVEL_M + SHINE_UP_M
+			# On the level pad the bed lies over the water, and two level faces this close flicker.
+			if _share(spot) > 0.9:
+				y = maxf(y, _ground(spot) + BED_LIFT_M + SHINE_CLEAR_M)
+			at.append(Vector3(spot.x, y, spot.y))
+			tints.append(Color.WHITE)
+			form.uv.append(Vector2(inside, way))
+			form.uv2.append(Vector2.ZERO)
+	form.skin(at, tints, SHINE_IN_M.size() + 2, true)
+	_trickles(form)
 	return form
 
 
@@ -1138,9 +946,7 @@ static func _high_ground(at: Vector2, reach_m: float) -> float:
 
 
 ## An upright rod with its foot at the origin.
-static func _rod(is_soft: bool, wide: float, high: float) -> Mesh:
-	if not is_soft:
-		return TunnelLook.box(Vector3(wide, high, wide))
+static func _rod(wide: float, high: float) -> Mesh:
 	var rod := CapsuleMesh.new()
 	rod.radius = wide * 0.5
 	rod.height = high
@@ -1149,10 +955,8 @@ static func _rod(is_soft: bool, wide: float, high: float) -> Mesh:
 	return rod
 
 
-## A round thing in the cute look, a block in the standard one.
-static func _lump(is_soft: bool) -> Mesh:
-	if not is_soft:
-		return TunnelLook.box(Vector3.ONE)
+## A round thing, a meter across.
+static func _lump() -> SphereMesh:
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
 	ball.height = 1.0
@@ -1185,59 +989,58 @@ static func _joined(pieces: Array[Array]) -> MeshInstance3D:
 
 
 ## Reeds, or cattails with their brown heads, round the origin.
-static func _reeds(is_soft: bool, rng: RandomNumberGenerator, heads: bool) -> MeshInstance3D:
+static func _reeds(rng: RandomNumberGenerator, heads: bool) -> MeshInstance3D:
 	var pieces: Array[Array] = []
 	for i: int in 11:
 		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * 0.55 * sqrt(rng.randf())
 		var high: float = rng.randf_range(0.9, 1.4) + (0.3 if heads else 0.0)
 		var lean: float = 0.0 if heads else rng.randf_range(-0.14, 0.14)
 		var place: Transform3D = _at(Vector3(off.x, high * 0.5 - 0.06, off.y), Vector3.ONE, rng.randf() * TAU, lean)
-		pieces.append([_rod(is_soft, 0.08, high), place, CATTAIL if heads else REED])
+		pieces.append([_rod(0.08, high), place, CATTAIL if heads else REED])
 		if heads and i % 2 == 0:
-			pieces.append([_rod(is_soft, 0.17, 0.4), _at(Vector3(off.x, high - 0.2, off.y)), CATTAIL_HEAD])
+			pieces.append([_rod(0.17, 0.4), _at(Vector3(off.x, high - 0.2, off.y)), CATTAIL_HEAD])
 	return _joined(pieces)
 
 
 ## A lump for the smallest things, with few faces.
-static func _bead(is_soft: bool) -> Mesh:
-	var out: Mesh = _lump(is_soft)
-	if out is SphereMesh:
-		(out as SphereMesh).radial_segments = 6
-		(out as SphereMesh).rings = 1
+static func _bead() -> SphereMesh:
+	var out: SphereMesh = _lump()
+	out.radial_segments = 6
+	out.rings = 1
 	return out
 
 
-static func _flowers(pieces: Array[Array], at: Vector3, is_soft: bool, rng: RandomNumberGenerator, petals: Color) -> void:
-	var bead: Mesh = _bead(is_soft)
+static func _flowers(pieces: Array[Array], at: Vector3, rng: RandomNumberGenerator, petals: Color) -> void:
+	var bead: Mesh = _bead()
 	for i: int in 7:
 		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * 0.5 * sqrt(rng.randf())
 		var high: float = rng.randf_range(0.22, 0.4)
-		pieces.append([_rod(is_soft, 0.05, high), _at(at + Vector3(off.x, high * 0.5 - 0.03, off.y)), REED])
-		for petal: int in 5 if is_soft else 4:
-			var way: Vector2 = Vector2.from_angle(TAU * petal / (5.0 if is_soft else 4.0) + (i if is_soft else 0)) * 0.085
+		pieces.append([_rod(0.05, high), _at(at + Vector3(off.x, high * 0.5 - 0.03, off.y)), REED])
+		for petal: int in 5:
+			var way: Vector2 = Vector2.from_angle(TAU * petal / 5.0 + i) * 0.085
 			pieces.append([bead, _at(at + Vector3(off.x + way.x, high + 0.01, off.y + way.y), Vector3(0.13, 0.05, 0.1), -way.angle()), petals])
 		pieces.append([bead, _at(at + Vector3(off.x, high + 0.03, off.y), Vector3(0.1, 0.08, 0.1)), HEART])
 
 
 ## Lily pads lying on the water round the origin, two of them in bloom.
-static func _lilies(is_soft: bool, rng: RandomNumberGenerator) -> MeshInstance3D:
+static func _lilies(rng: RandomNumberGenerator) -> MeshInstance3D:
 	var pieces: Array[Array] = []
 	for i: int in 7:
 		var off: Vector2 = Vector2.from_angle(TAU * i / 6.0) * (0.72 if i < 6 else 0.0)
 		var size: float = rng.randf_range(0.5, 0.68)
-		pieces.append([_lump(is_soft), _at(Vector3(off.x, 0.02, off.y), Vector3(size, 0.05, size)), LILY])
+		pieces.append([_lump(), _at(Vector3(off.x, 0.02, off.y), Vector3(size, 0.05, size)), LILY])
 		if i % 3 == 0:
-			pieces.append([_lump(is_soft), _at(Vector3(off.x, 0.1, off.y), Vector3(0.24, 0.18, 0.24)), BLOOM])
+			pieces.append([_lump(), _at(Vector3(off.x, 0.1, off.y), Vector3(0.24, 0.18, 0.24)), BLOOM])
 	return _joined(pieces)
 
 
 ## A wire basket of orange-coated limestone at the Rust Trickle's mouth.
-static func _basket(is_soft: bool) -> MeshInstance3D:
+static func _basket() -> MeshInstance3D:
 	var wire := Color("#59636a")
 	var pieces: Array[Array] = []
 	for x: float in [-0.28, 0.28]:
 		for z: float in [-0.28, 0.28]:
-			pieces.append([_rod(is_soft, 0.04, 0.42), _at(Vector3(x, 0.21, z)), wire])
+			pieces.append([_rod(0.04, 0.42), _at(Vector3(x, 0.21, z)), wire])
 	for y: float in [0.06, 0.24, 0.40]:
 		for s: float in [-0.28, 0.28]:
 			pieces.append([TunnelLook.box(Vector3.ONE), _at(Vector3(0, y, s), Vector3(0.60, 0.03, 0.03)), wire])
@@ -1246,34 +1049,23 @@ static func _basket(is_soft: bool) -> MeshInstance3D:
 		var a: float = TAU * i / 6.0
 		var r: float = 0.14 if i < 5 else 0.0
 		var stone_c: Color = Color("#d96b27") if i % 2 == 0 else Color("#c0673a")
-		pieces.append([_lump(is_soft), _at(Vector3(cos(a) * r, 0.16 + 0.05 * (i % 2), sin(a) * r), Vector3(0.22, 0.16, 0.20)), stone_c])
+		pieces.append([_lump(), _at(Vector3(cos(a) * r, 0.16 + 0.05 * (i % 2), sin(a) * r), Vector3(0.22, 0.16, 0.20)), stone_c])
 	return _joined(pieces)
 
 
 ## The blue water that comes in at the north mouth, spreading south from the origin.
-static func _blue_fan(is_soft: bool) -> ArrayMesh:
+static func _blue_fan() -> ArrayMesh:
 	var cache: Dictionary[Vector2i, float] = {}
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var size: float = VoxelWater.COLUMN_M
 	var y := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	if is_soft:
-		for ring: int in 12:
-			for turn: int in 32:
-				var at := PackedVector2Array()
-				for step: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-					at.append(Vector2.from_angle(PI * (turn + step.y) / 32.0) * BLUE_M * (ring + step.x) / 12.0)
-				if _blue_clear(at, cache):
-					_quad(tool, at, y, _blues(at))
-	else:
-		var wide: int = ceili(BLUE_M / size)
-		for z: int in wide:
-			for x: int in range(-wide, wide):
-				var low: Vector2 = Vector2(x, z) * size
-				var color: Color = _blues(PackedVector2Array([low + Vector2.ONE * size * 0.5]))[0]
-				var at := PackedVector2Array([low, low + Vector2(size, 0), low + Vector2(size, size), low + Vector2(0, size)])
-				if color.a > 0.02 and _blue_clear(at, cache):
-					_quad(tool, at, y, PackedColorArray([color, color, color, color]))
+	for ring: int in 12:
+		for turn: int in 32:
+			var at := PackedVector2Array()
+			for step: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				at.append(Vector2.from_angle(PI * (turn + step.y) / 32.0) * BLUE_M * (ring + step.x) / 12.0)
+			if _blue_clear(at, cache):
+				_quad(tool, at, y, _blues(at))
 	return _finish(tool, 1)
 
 
@@ -1319,7 +1111,6 @@ static func _painted(words: String, room: Vector2) -> Label3D:
 
 ## Runs the lake's drawing: which stage shows, and the change from one to the next.
 class View extends Node3D:
-	var soft_look: bool = false
 	var current_stage: int = -1
 	var odile: NpcFigure = null
 	var odile_click: Clickable = null
@@ -1379,7 +1170,7 @@ class View extends Node3D:
 		_bed_mat = bed.surface_get_material(0) as StandardMaterial3D
 		RiverLook._drawn(parent, bed, "PuckerBed")
 		_water = MeshInstance3D.new()
-		_water.name = "PuckerWater" if soft_look else "PuckerSquares"
+		_water.name = "PuckerWater"
 		_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(_water)
 		_old_water = MeshInstance3D.new()
@@ -1405,15 +1196,9 @@ class View extends Node3D:
 		_shore_piece(parent, "PuckerStones", PuckerLook._stones, _stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		_rust = _shore_piece(parent, "PuckerRust", PuckerLook._rust, _patchy_mat())
 		_moss = _shore_piece(parent, "PuckerMoss", PuckerLook._moss, _patchy_mat())
-		var shine: MeshInstance3D
-		if soft_look:
-			_shine_mat = ShaderMaterial.new()
-			_shine_mat.shader = PUCKER_SOFT
-			shine = _shore_piece(parent, "PuckerShine", PuckerLook._shine, _shine_mat)
-		else:
-			var wet: StandardMaterial3D = _solid_mat()
-			wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			shine = _shore_piece(parent, "PuckerTrickles", PuckerLook._shine, wet)
+		_shine_mat = ShaderMaterial.new()
+		_shine_mat.shader = PUCKER_SOFT
+		var shine: MeshInstance3D = _shore_piece(parent, "PuckerShine", PuckerLook._shine, _shine_mat)
 		# Over the water, whichever of the two the camera is nearer to.
 		shine.sorting_offset = 1.0
 
@@ -1421,7 +1206,7 @@ class View extends Node3D:
 	func _shore_piece(parent: Node3D, called: String, make: Callable, look: Material) -> MeshInstance3D:
 		var piece := MeshInstance3D.new()
 		piece.name = called
-		piece.mesh = PuckerLook._kept(called, soft_look, make)
+		piece.mesh = PuckerLook._kept(called, make)
 		piece.material_override = look
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(piece)
@@ -1460,8 +1245,6 @@ class View extends Node3D:
 			var piece: MeshInstance3D = patchy[0]
 			piece.visible = float(patchy[1]) < 1.0
 			(piece.material_override as StandardMaterial3D).alpha_scissor_threshold = clampf(patchy[1], 0.0, 1.0)
-		if _shine_mat == null:
-			return
 		# The shine goes straight from one stage to the next; only the sheets go through white.
 		var water: Array[Color] = _shine_now()
 		_shine_mat.set_shader_parameter("shallow", water[0])
@@ -1471,8 +1254,7 @@ class View extends Node3D:
 
 
 	func _still_shine() -> void:
-		if _shine_mat != null:
-			_shine_mat.set_shader_parameter("moving", 0.0 if GameSettings.reduced_effects() else 1.0)
+		_shine_mat.set_shader_parameter("moving", 0.0 if GameSettings.reduced_effects() else 1.0)
 
 
 	func _build_beach(parent: Node3D) -> void:
@@ -1663,9 +1445,9 @@ class View extends Node3D:
 		_show_features(shown)
 		_show_north_drain(shown, play)
 		if play:
-			_old_water.mesh = PuckerLook._sheet_of(soft_look, _from[0], _from[1])
+			_old_water.mesh = PuckerLook._smooth(_from[0], _from[1])
 		var next: Array[Color] = MILK if _white > 0 else _to
-		_water.mesh = PuckerLook._sheet_of(soft_look, next[0], next[1])
+		_water.mesh = PuckerLook._smooth(next[0], next[1])
 		_blend = 0.0
 		if play:
 			_show_change()
@@ -1713,7 +1495,7 @@ class View extends Node3D:
 			if _white == 1 and much >= 0.5:
 				_white = 2
 				_old_water.mesh = _water.mesh
-				_water.mesh = PuckerLook._sheet_of(soft_look, _to[0], _to[1])
+				_water.mesh = PuckerLook._smooth(_to[0], _to[1])
 			over = much * 2.0 - float(_white - 1)
 		(_water.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color.a = over
 		_old_water.visible = _blend < 1.0
@@ -1792,7 +1574,7 @@ class View extends Node3D:
 	func _add_blue_fan(holder: Node3D) -> void:
 		var fan := MeshInstance3D.new()
 		fan.name = "BlueFan"
-		fan.mesh = PuckerLook._blue_fan(soft_look)
+		fan.mesh = PuckerLook._blue_fan()
 		fan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_raise_mesh(holder, fan, PuckerLook.on_water(NORTH_MOUTH, BLUE_UP_M))
 
@@ -1803,11 +1585,11 @@ class View extends Node3D:
 
 	func _add_reeds(holder: Node3D) -> void:
 		for i: int in REEDS_DEG.size():
-			_raise_mesh(holder, PuckerLook._reeds(soft_look, _rng(i), false), _in_shallows(REEDS_DEG[i]))
+			_raise_mesh(holder, PuckerLook._reeds(_rng(i), false), _in_shallows(REEDS_DEG[i]))
 
 
 	func _add_basket(holder: Node3D) -> void:
-		var basket: MeshInstance3D = PuckerLook._basket(soft_look)
+		var basket: MeshInstance3D = PuckerLook._basket()
 		basket.name = "LimestoneBasket"
 		_raise_mesh(holder, basket, PuckerLook.on_ground(DRUM_AT))
 
@@ -1829,7 +1611,7 @@ class View extends Node3D:
 
 	func _add_cattails(holder: Node3D) -> void:
 		for i: int in CATTAILS_DEG.size():
-			_raise_mesh(holder, PuckerLook._reeds(soft_look, _rng(20 + i), true), _in_shallows(CATTAILS_DEG[i]))
+			_raise_mesh(holder, PuckerLook._reeds(_rng(20 + i), true), _in_shallows(CATTAILS_DEG[i]))
 
 
 	func _add_fluff(holder: Node3D) -> void:
@@ -1841,20 +1623,20 @@ class View extends Node3D:
 			for part: int in 4:
 				var off: Vector2 = Vector2.from_angle(TAU * part / 3.0 + i) * (0.42 if part < 3 else 0.0)
 				var size: float = rng.randf_range(0.5, 0.95)
-				pieces.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(off.x, 0.0, off.y), Vector3(size, 0.3, size * 0.8), i), FLUFF])
+				pieces.append([PuckerLook._lump(), PuckerLook._at(Vector3(off.x, 0.0, off.y), Vector3(size, 0.3, size * 0.8), i), FLUFF])
 			_raise_mesh(holder, PuckerLook._joined(pieces), PuckerLook.on_water(at, FLUFF_DOWN_M))
 
 
 	## Pickle Cove, kept sour for the fish that need it: still red, inside its own closed string of
 	## floats, with a low wall of stones on the lake side and a gap in it for the dace.
 	func _add_refuge(holder: Node3D) -> void:
-		var shape: Mesh = TunnelLook.cylinder(REFUGE_M, POOL_DEPTH_M) if soft_look else TunnelLook.box(Vector3(REFUGE_M * 1.8, POOL_DEPTH_M, REFUGE_M * 1.8))
+		var shape: Mesh = TunnelLook.cylinder(REFUGE_M, POOL_DEPTH_M)
 		_red_pool(holder, REFUGE_AT, shape, Color(0.86, 0.16, 0.08, 0.85), 0.9)
 		var pieces: Array[Array] = []
 		for i: int in REFUGE_FLOATS:
 			var off: Vector2 = Vector2.from_angle(TAU * i / REFUGE_FLOATS) * REFUGE_RING_M
 			var next: Vector2 = Vector2.from_angle(TAU * (i + 1) / REFUGE_FLOATS) * REFUGE_RING_M
-			pieces.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(off.x, 0.0, off.y), Vector3(0.3, 0.26, 0.3)), FLOAT_RED if i % 2 == 0 else FLOAT_WHITE])
+			pieces.append([PuckerLook._lump(), PuckerLook._at(Vector3(off.x, 0.0, off.y), Vector3(0.3, 0.26, 0.3)), FLOAT_RED if i % 2 == 0 else FLOAT_WHITE])
 			var middle: Vector2 = (off + next) * 0.5
 			pieces.append([TunnelLook.box(Vector3.ONE), PuckerLook._at(Vector3(middle.x, 0.0, middle.y), Vector3(0.05, 0.08, off.distance_to(next)),
 				atan2(next.x - off.x, next.y - off.y)), FLOAT_WHITE])
@@ -1866,7 +1648,7 @@ class View extends Node3D:
 			for i: int in 6:
 				var way: float = side * deg_to_rad(16.0 + 12.0 * i)
 				var place := Vector3(cos(way) * REFUGE_WALL_M, 0.04, sin(way) * REFUGE_WALL_M)
-				stones.append([PuckerLook._lump(soft_look), PuckerLook._at(place, Vector3(0.36, 0.3 if i % 2 == 0 else 0.38, 0.36), -way),
+				stones.append([PuckerLook._lump(), PuckerLook._at(place, Vector3(0.36, 0.3 if i % 2 == 0 else 0.38, 0.36), -way),
 					REFUGE_STONE if i % 3 == 0 else REFUGE_STONE_DARK])
 		_pipe(stones, REFUGE_AT, REFUGE_M)
 		var wall: MeshInstance3D = PuckerLook._joined(stones)
@@ -1881,9 +1663,9 @@ class View extends Node3D:
 		var stones: Array[Array] = []
 		for x: float in [-0.8, 0.8]:
 			for z: float in [-0.15, -0.65]:
-				stones.append([PuckerLook._rod(soft_look, 0.22, 1.35), PuckerLook._at(Vector3(x, 0.175, z)), REFUGE_STONE_DARK])
-		var roof: Vector3 = Vector3(2.32, 0.34, 1.1) if soft_look else Vector3(2.1, 0.14, 0.94)
-		stones.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(0.0, 0.88, -0.32), roof), REFUGE_STONE])
+				stones.append([PuckerLook._rod(0.22, 1.35), PuckerLook._at(Vector3(x, 0.175, z)), REFUGE_STONE_DARK])
+		var roof := Vector3(2.32, 0.34, 1.1)
+		stones.append([PuckerLook._lump(), PuckerLook._at(Vector3(0.0, 0.88, -0.32), roof), REFUGE_STONE])
 		_pipe(stones, DRIP_AT, DRIP_M)
 		var built: MeshInstance3D = PuckerLook._joined(stones)
 		built.name = "DripRoof"
@@ -1891,12 +1673,12 @@ class View extends Node3D:
 		var algae: Array[Array] = []
 		# On the pillars at the water line, and hanging from the roof's near edge.
 		for place: Vector3 in [Vector3(-0.8, 0.15, -0.15), Vector3(0.8, 0.15, -0.15)]:
-			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(place, Vector3(0.3, 0.1, 0.3)), ALGAE])
+			algae.append([PuckerLook._lump(), PuckerLook._at(place, Vector3(0.3, 0.1, 0.3)), ALGAE])
 		for place: Vector3 in [Vector3(-0.55, 0.76, 0.02), Vector3(0.15, 0.76, 0.08), Vector3(0.7, 0.76, 0.0)]:
-			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(place, Vector3(0.2, 0.14, 0.14)), ALGAE])
+			algae.append([PuckerLook._lump(), PuckerLook._at(place, Vector3(0.2, 0.14, 0.14)), ALGAE])
 		for deg: float in [20.0, 60.0, 115.0]:
 			var off: Vector2 = Vector2.from_angle(deg_to_rad(deg)) * (DRIP_M + 0.12)
-			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(off.x, 0.13, off.y), Vector3(0.26, 0.1, 0.2), -deg_to_rad(deg)), ALGAE])
+			algae.append([PuckerLook._lump(), PuckerLook._at(Vector3(off.x, 0.13, off.y), Vector3(0.26, 0.1, 0.2), -deg_to_rad(deg)), ALGAE])
 		var green: MeshInstance3D = PuckerLook._joined(algae)
 		green.name = "DripAlgae"
 		green.material_override = TunnelLook.glow_mat(ALGAE, 1.2)
@@ -1926,15 +1708,15 @@ class View extends Node3D:
 		var to: Vector2 = from.normalized() * wide
 		var middle: Vector2 = (from + to) * 0.5
 		var way: float = atan2(to.x - from.x, to.y - from.y)
-		pieces.append([PuckerLook._rod(soft_look, 0.08, from.distance_to(to)),
+		pieces.append([PuckerLook._rod(0.08, from.distance_to(to)),
 			PuckerLook._at(Vector3(middle.x, 0.2, middle.y), Vector3.ONE, way, PI * 0.5), REFUGE_PIPE])
 		for end: Vector2 in [from, to]:
-			pieces.append([PuckerLook._rod(soft_look, 0.08, 0.45), PuckerLook._at(Vector3(end.x, 0.0, end.y)), REFUGE_PIPE])
+			pieces.append([PuckerLook._rod(0.08, 0.45), PuckerLook._at(Vector3(end.x, 0.0, end.y)), REFUGE_PIPE])
 
 
 	func _add_lilies(holder: Node3D) -> void:
 		for i: int in LILIES_AT.size():
-			_raise_mesh(holder, PuckerLook._lilies(soft_look, _rng(60 + i)), PuckerLook.on_water(LILIES_AT[i]))
+			_raise_mesh(holder, PuckerLook._lilies(_rng(60 + i)), PuckerLook.on_water(LILIES_AT[i]))
 
 
 	## Fan 9 behind its door, with its shelf, lamp, tag, water gate and the water behind it.
@@ -2022,7 +1804,7 @@ class View extends Node3D:
 		var pieces: Array[Array] = []
 		for i: int in FLOWERS_DEG.size():
 			var at := PuckerLook.on_ground(PuckerLook._flowers_at(i))
-			PuckerLook._flowers(pieces, at, soft_look, _rng(80 + i), PETALS[i % PETALS.size()])
+			PuckerLook._flowers(pieces, at, _rng(80 + i), PETALS[i % PETALS.size()])
 		var flowers := PuckerLook._joined(pieces)
 		holder.add_child(flowers)
 		_grow(flowers, Vector3(1.0, START_SCALE, 1.0))
@@ -2039,7 +1821,7 @@ class View extends Node3D:
 			for z: float in [-0.65, 0.65]:
 				var foot: float = RiverLook._ground(DOCK_AT + Vector2(x, z)) - 0.1
 				var top: float = PuckerLake.WATER_LEVEL_M + DOCK_UP_M + 0.6
-				pieces.append([PuckerLook._rod(soft_look, 0.16, top - foot), PuckerLook._at(Vector3(x, (top + foot) * 0.5 - PuckerLake.WATER_LEVEL_M, z)), PILE])
+				pieces.append([PuckerLook._rod(0.16, top - foot), PuckerLook._at(Vector3(x, (top + foot) * 0.5 - PuckerLake.WATER_LEVEL_M, z)), PILE])
 		var piles: MeshInstance3D = PuckerLook._joined(pieces)
 		piles.name = "DockPiles"
 		_raise_mesh(holder, piles, PuckerLook.on_water(DOCK_AT))

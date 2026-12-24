@@ -97,8 +97,7 @@ func _build_tin() -> void:
 	var slot: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.012, 0.04)), Vector3(0, 0.588, 0), TunnelLook.flat_mat(INK))
 	slot.name = "Slot"
 	add_child(slot)
-	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(self, Vector2(0.36, 0.36))
+	CuteLook.add_blob_shadow(self, Vector2(0.36, 0.36))
 
 
 func _build_sign() -> void:
@@ -121,8 +120,7 @@ func _build_sign() -> void:
 	sign_label.position = Vector3(0, BOARD_Y, -0.045)
 	sign_label.rotation.y = PI  # The sign faces -Z.
 	post.add_child(sign_label)
-	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(post, Vector2(0.4, 0.2))
+	CuteLook.add_blob_shadow(post, Vector2(0.4, 0.2))
 
 
 static func _round(parent: Node3D, radius: float, height: float, y: float, color: Color, z: float = 0.0) -> void:

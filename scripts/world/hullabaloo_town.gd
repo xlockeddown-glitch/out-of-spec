@@ -1,7 +1,7 @@
 class_name HullabalooTown
 extends Node3D
-## Ta-Dah and the rim round it, as the walker sees it (HullabalooHub). Built from plain round shapes in
-## flat paint, for the ink to draw round: nothing see-through, no water and no dust where people walk.
+## Ta-Dah and the rim round it, as the walker sees it (HullabalooHub). Built from the models
+## in MODELS, in flat paint for the ink to draw round: nothing see-through, no water and no dust where people walk.
 ## This node is turned to face the camera, so inside it x is right, -z is away and +z is near.
 ## Every shape and colour is a [PLACEHOLDER].
 
@@ -35,11 +35,11 @@ const RUST := Color("#B9502F")
 const WOOD := Color("#A86A3E")
 const INK := Color("#1A1226")
 const GLOW := Color("#7FF0E0")
-## The floor of the modelled town: deeper than the plain one, so the paving and the paint stand out.
+## The floor under the ground model: deeper than GROUND, so the paving and the paint stand out.
 const FLOOR_ROSE := Color("#CB8272")
 
-## The models, by name: the parts each must have. One that is missing or not whole leaves its piece of
-## the town as it was, built from plain shapes.
+## The models, by name: the parts each must have. If one is missing or not whole, its piece of
+## the town is built from simple shapes instead, so nothing leaves a hole.
 static var model_path: String = "res://assets/voxels_cute/tadah_%s.glb"
 const MODELS: Dictionary[String, Array] = {
 	"homes": ["teal_tall", "mustard_tall", "magenta_dome", "teal_dome", "plum_twin"],

@@ -225,8 +225,6 @@ static func _on_drape(kit: RoundKit, at: Vector2, half: float, tint: Color, roun
 
 static func _sewn(kit: RoundKit, at: Vector2, wide: float, tint: Color) -> void:
 	_on_drape(kit, at, wide * 0.5, tint, false)
-	if kit.plain:
-		return
 	var half: float = wide * 0.5 - 0.035
 	for side: int in 4:
 		for i: int in 3:

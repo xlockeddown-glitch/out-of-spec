@@ -58,6 +58,8 @@ static func lay(root: Node3D, area: WalkArea, grate: Material) -> void:
 		_laid[key] = CrawlGround.new()._build(area)
 	var made: Dictionary = _laid[key]
 	_show(root, "CrawlGround", made.ground, _skin(area))
+	if made.has("walls"):
+		_show(root, "CrawlWalls", made.walls, CrawlWalls.skin(CrawlWalls.is_vent(area)))
 	if made.has("water"):
 		_show(root, "CrawlWater", made.water, _water_mat())
 	if made.has("cracks"):
@@ -218,10 +220,7 @@ func _build(area: WalkArea) -> Dictionary:
 			elif kind != "F" and area.theme.has("cracks") and (x + y) % 3 == 0:
 				cracks.append(cell)
 	if area.id in PLATED:
-		for y: int in _deep:
-			for x: int in _wide:
-				if tops[y * _wide + x] > 0.0:
-					_plated_wall(Vector2i(x, y), tops)
+		made.walls = CrawlWalls.build(area, tops)
 	else:
 		_rock_field(rock, tops)
 	made.ground = _take()
@@ -519,36 +518,6 @@ func _laid_floor(cell: Vector2i) -> void:
 		for k: int in 4:
 			var rivet: Vector3 = at + Vector3(0.13 if k % 2 == 0 else part.size.x - 0.13, 0.002, 0.13 if k < 2 else part.size.y - 0.13)
 			_face([rivet + Vector3(-0.03, 0, 0), rivet + Vector3(0, 0, -0.03), rivet + Vector3(0.03, 0, 0), rivet + Vector3(0, 0, 0.03)], Vector3.UP, Color(tint.darkened(0.38), 0.0))
-
-
-## A wall cell of plates: a skirting, a sunk panel, a pale rail, and a rounded top.
-func _plated_wall(cell: Vector2i, tops: PackedFloat32Array) -> void:
-	var middle: Vector3 = _area.cell_to_world(cell)
-	var top: float = tops[cell.y * _wide + cell.x]
-	var tint := Color(_area.look.get("wall", _area.theme.get("wall", WalkAreaScene.WALL_COLOR)), 0.0)
-	# Paler and greyer than the floors, so the ways between them read in the dark.
-	tint = Color(tint.lerp(Color(0.55, 0.58, 0.62) if _area.id == "vent_maze" else Color(0.56, 0.53, 0.52), 0.55), 0.0)
-	var dark := Color(tint.darkened(0.4), 0.0)
-	var pale := Color(tint.lightened(0.24), 0.0)
-	_slab(middle + Vector3(-1, top, -1), Vector3(2, 0, 0), Vector3(0, 0, 2), Vector3.UP, tint.lightened(0.05), pale, 0.09, 0.07)
-	for side: int in 4:
-		var next: Vector2i = cell + AROUND[side]
-		var from: float = 0.0
-		if next.x >= 0 and next.y >= 0 and next.x < _wide and next.y < _deep:
-			from = tops[next.y * _wide + next.x]
-		if from >= top:
-			continue
-		var out := Vector3(AROUND[side].x, 0.0, AROUND[side].y)
-		var along := Vector3(absf(out.z), 0.0, absf(out.x)) * WalkArea.CELL_M
-		var foot: Vector3 = middle + out - along * 0.5
-		var eaves: float = top - 0.07
-		if from > 0.0:
-			_face([foot + Vector3.UP * (from - 0.07), foot + along + Vector3.UP * (from - 0.07), foot + along + Vector3.UP * eaves, foot + Vector3.UP * eaves], out, tint)
-			continue
-		var rail: float = eaves - 0.13
-		_face([foot - Vector3.UP * 0.05, foot + along - Vector3.UP * 0.05, foot + along + Vector3.UP * 0.2, foot + Vector3.UP * 0.2], out, dark)
-		_face([foot + Vector3.UP * rail, foot + along + Vector3.UP * rail, foot + along + Vector3.UP * eaves, foot + Vector3.UP * eaves], out, pale)
-		_slab(foot + Vector3.UP * 0.2, along, Vector3.UP * (rail - 0.2), out, tint, dark, 0.06, 0.035)
 
 
 ## The bars of a vent, over the dark.

@@ -1,8 +1,7 @@
 class_name RoundKit
 extends RefCounted
 ## Draws rounded props in code. Every shape added goes into one mesh with its colours in the
-## vertices, so a whole piece is one node and all of them share three materials. The classic look
-## gets the same shapes with sharp edges, few sides and flat faces.
+## vertices, so a whole piece is one node and all of them share three materials.
 ##
 ## Shapes stand along +Y. `turn` is in degrees, and `frame` moves everything added after it is set.
 
@@ -16,7 +15,6 @@ static var _materials: Array[StandardMaterial3D] = []
 static var _made: Dictionary[String, ArrayMesh] = {}
 
 var frame: Transform3D = Transform3D.IDENTITY
-var plain: bool = not CuteLook.enabled()
 var _points: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 var _normals: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 var _colors: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray()]
@@ -24,7 +22,6 @@ var _colors: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), 
 
 ## The mesh called `key`, drawn by `draw(kit)` the first time it is asked for.
 static func made(key: String, draw: Callable) -> ArrayMesh:
-	key += "|plain" if not CuteLook.enabled() else "|cute"
 	if not _made.has(key):
 		var kit := RoundKit.new()
 		draw.call(kit)
@@ -92,7 +89,8 @@ static func _material(kind: int) -> StandardMaterial3D:
 
 ## A skin over rows of points. `tints` is one colour, or one per row or per column of faces.
 ## It faces away from its own middle, or towards it with `inside`; `both` shows it from each side.
-func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = true, kind: int = MATTE, inside: bool = false, both: bool = false, by_column: bool = false) -> void:
+## `flat` leaves its edges sharp: every face is lit as it lies.
+func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = true, kind: int = MATTE, inside: bool = false, both: bool = false, by_column: bool = false, flat: bool = false) -> void:
 	var high: int = rows.size()
 	var wide: int = rows[0].size()
 	var across: int = wide if closed else wide - 1
@@ -128,11 +126,11 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 				soft[i * wide + j] = sum
 	var flip: bool = (facing > 0.0) != inside  # An unturned face looks against these sums.
 	for side: int in (2 if both else 1):
-		_faces(at, soft, wide, across, tints, kind, flip != (side == 1), by_column)
+		_faces(at, soft, wide, across, tints, kind, flip != (side == 1), by_column, flat)
 
 
 ## Two triangles for each four points. The corners come in the order Godot draws from the front: clockwise.
-func _faces(at: PackedVector3Array, soft: PackedVector3Array, wide: int, across: int, tints: Array[Color], kind: int, turned: bool, by_column: bool) -> void:
+func _faces(at: PackedVector3Array, soft: PackedVector3Array, wide: int, across: int, tints: Array[Color], kind: int, turned: bool, by_column: bool, sharp: bool) -> void:
 	# `soft` was summed the other way about from a clockwise face.
 	var way: float = -1.0 if turned else 1.0
 	var placed: PackedVector3Array = frame * at
@@ -142,7 +140,7 @@ func _faces(at: PackedVector3Array, soft: PackedVector3Array, wide: int, across:
 	bare.resize(at.size())
 	for i: int in at.size():
 		var n: Vector3 = -soft[i] * way
-		if plain or n.length_squared() < 1e-16:
+		if sharp or n.length_squared() < 1e-16:
 			bare[i] = 1
 		else:
 			smooth[i] = (frame.basis * n).normalized()
@@ -196,7 +194,7 @@ func _face(rows: Array[PackedVector3Array], soft: Array[PackedVector3Array], a: 
 	# `flat` looks out of a clockwise face; the soft normals were summed the other way about.
 	var way: float = -1.0 if turned else 1.0
 	for corner: Vector2i in ([a, c, b] if turned else [a, b, c]) as Array[Vector2i]:
-		var n: Vector3 = flat * way if plain else -soft[corner.x][corner.y] * way
+		var n: Vector3 = -soft[corner.x][corner.y] * way
 		if n.length_squared() < 1e-16:
 			n = flat * way
 		_points[kind].append(frame * rows[corner.x][corner.y])
@@ -211,12 +209,11 @@ func _put(rows: Array[PackedVector3Array], at: Transform3D) -> void:
 
 ## Round about +Y: `line` is (radius, height) from the bottom up.
 func lathe(line: Array[Vector2], tints: Array[Color], at: Vector3 = Vector3.ZERO, turn: Vector3 = Vector3.ZERO, sides: int = 16, kind: int = MATTE, inside: bool = false) -> void:
-	var around: int = maxi(sides / 2, 6) if plain else sides
 	var rows: Array[PackedVector3Array] = []
 	for step: Vector2 in line:
 		var row := PackedVector3Array()
-		for j: int in around:
-			var way: float = TAU * (j + 0.5) / around
+		for j: int in sides:
+			var way: float = TAU * (j + 0.5) / sides
 			row.append(Vector3(cos(way) * step.x, step.y, sin(way) * step.x))
 		rows.append(row)
 	_put(rows, pose(at, turn))
@@ -227,23 +224,22 @@ func lathe(line: Array[Vector2], tints: Array[Color], at: Vector3 = Vector3.ZERO
 func can(low: float, top: float, height: float, tint: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 = Vector3.ZERO, sides: int = 14, soft: float = -1.0, kind: int = MATTE) -> void:
 	var edge: float = minf(minf(low, top) * 0.35, height * 0.3) if soft < 0.0 else soft
 	var line: Array[Vector2] = [Vector2(0, 0), Vector2(low, 0), Vector2(top, height), Vector2(0, height)]
-	if not plain and edge > 0.0:
+	if edge > 0.0:
 		line = [Vector2(0, 0), Vector2(low - edge, 0), Vector2(low - edge * 0.29, edge * 0.29), Vector2(low, edge), Vector2(top, height - edge), Vector2(top - edge * 0.29, height - edge * 0.29), Vector2(top - edge, height), Vector2(0, height)]
 	lathe(line, [tint], at, turn, sides, kind)
 
 
 func ball(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 = Vector3.ZERO, sides: int = 12, kind: int = MATTE) -> void:
 	var line: Array[Vector2] = []
-	var tall: int = 4 if plain else maxi(sides / 2, 4)
+	var tall: int = maxi(sides / 2, 4)
 	for i: int in tall + 1:
 		var way: float = PI * i / tall
 		line.append(Vector2(sin(way), -cos(way)))
-	var around: int = maxi(sides / 2, 6) if plain else sides
 	var rows: Array[PackedVector3Array] = []
 	for step: Vector2 in line:
 		var row := PackedVector3Array()
-		for j: int in around:
-			var way: float = TAU * (j + 0.5) / around
+		for j: int in sides:
+			var way: float = TAU * (j + 0.5) / sides
 			row.append(Vector3(cos(way) * step.x, step.y, sin(way) * step.x) * size * 0.5)
 		rows.append(row)
 	_put(rows, pose(at, turn))
@@ -256,26 +252,34 @@ func box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 =
 	var edge: float = minf(0.045, minf(least, size.y * 0.5) * 0.5) if soft < 0.0 else minf(soft, minf(least, size.y * 0.5) * 0.95)
 	var bend: float = maxf(edge, 0.001) if corner < 0.0 else minf(corner, least * 0.98)
 	var half: float = size.y * 0.5
-	var rows: Array[PackedVector3Array] = []
-	if plain:
-		rows = [_outline(size, 0, 0, -half, true), _outline(size, 0, 0, -half), _outline(size, 0, 0, half), _outline(size, 0, 0, half, true)]
-	else:
-		rows = [_outline(size, bend, edge, -half, true), _outline(size, bend, edge, -half), _outline(size, bend, edge * 0.29, -half + edge * 0.29), _outline(size, bend, 0, -half + edge),
-			_outline(size, bend, 0, half - edge), _outline(size, bend, edge * 0.29, half - edge * 0.29), _outline(size, bend, edge, half), _outline(size, bend, edge, half, true)]
+	var rows: Array[PackedVector3Array] = [_outline(size, bend, edge, -half, true), _outline(size, bend, edge, -half), _outline(size, bend, edge * 0.29, -half + edge * 0.29), _outline(size, bend, 0, -half + edge),
+		_outline(size, bend, 0, half - edge), _outline(size, bend, edge * 0.29, half - edge * 0.29), _outline(size, bend, edge, half), _outline(size, bend, edge, half, true)]
 	_put(rows, pose(at, turn))
 	skin(rows, [tint], true, kind)
 
 
+## A box with sharp edges and only 16 triangles: for what there is a lot of, or what is too small to see an edge on.
+func square_box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(0, -0.5), Vector2(1, -0.5), Vector2(1, 0.5), Vector2(0, 0.5)] as Array[Vector2]:
+		var row := PackedVector3Array()
+		for corner: Vector2 in [Vector2(0.5, 0.5), Vector2(-0.5, 0.5), Vector2(-0.5, -0.5), Vector2(0.5, -0.5)] as Array[Vector2]:
+			row.append(Vector3(corner.x * step.x, step.y, corner.y * step.x) * size)
+		rows.append(row)
+	_put(rows, pose(at))
+	skin(rows, [tint], true, MATTE, false, false, false, true)
+
+
 func _outline(size: Vector3, corner: float, inset: float, y: float, shut: bool = false) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	var turns: int = 1 if plain else (3 if corner < 0.12 else 5)
+	var turns: int = 3 if corner < 0.12 else 5
 	var bend: float = maxf(corner - inset, 0.0)
 	var reach := Vector2(size.x * 0.5 - inset - bend, size.z * 0.5 - inset - bend)
 	for quarter: int in 4:
 		var way: float = quarter * PI * 0.5
 		var hub := Vector2(reach.x if quarter == 0 or quarter == 3 else -reach.x, reach.y if quarter < 2 else -reach.y)
 		for i: int in turns:
-			var bit: float = way + (PI * 0.5 * i / (turns - 1) if turns > 1 else 0.0)
+			var bit: float = way + PI * 0.5 * i / (turns - 1)
 			out.append(Vector3.UP * y if shut else Vector3(hub.x + cos(bit) * bend, y, hub.y + sin(bit) * bend))
 	return out
 
@@ -283,16 +287,15 @@ func _outline(size: Vector3, corner: float, inset: float, y: float, shut: bool =
 ## A ring lying flat: `wide` to the middle of its rim, which is `thick` in radius.
 func ring(wide: float, thick: float, tint: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 = Vector3.ZERO, sides: int = 20, kind: int = MATTE, squash: float = 1.0) -> void:
 	var line: Array[Vector2] = []
-	var about: int = 4 if plain else 6
-	for i: int in about + 1:
-		var way: float = TAU * (i + 0.5) / about
+	const ABOUT: int = 6
+	for i: int in ABOUT + 1:
+		var way: float = TAU * (i + 0.5) / ABOUT
 		line.append(Vector2(wide + cos(way) * thick, sin(way) * thick * squash))
-	lathe(line, [tint], at, turn, sides * 2 if plain and sides < 14 else sides, kind)
+	lathe(line, [tint], at, turn, sides, kind)
 
 
 ## A rope, pipe or stalk along `path`, round, ending `tip` as thick as it starts.
 func tube(path: Array[Vector3], thick: float, tint: Color, sides: int = 6, tip: float = 1.0, kind: int = MATTE) -> void:
-	var around: int = 4 if plain else sides
 	var rows: Array[PackedVector3Array] = []
 	var side: Vector3 = Vector3.ZERO
 	for i: int in path.size():
@@ -304,8 +307,8 @@ func tube(path: Array[Vector3], thick: float, tint: Color, sides: int = 6, tip: 
 		var here: float = thick * lerpf(1.0, tip, float(i) / (path.size() - 1))
 		var row := PackedVector3Array()
 		var end := PackedVector3Array()
-		for j: int in around:
-			var bit: float = TAU * (j + 0.5) / around
+		for j: int in sides:
+			var bit: float = TAU * (j + 0.5) / sides
 			row.append(path[i] + (side * cos(bit) + up * sin(bit)) * here)
 			end.append(path[i])
 		if i == 0:
@@ -323,9 +326,9 @@ func rod(from: Vector3, to: Vector3, thick: float, tint: Color, sides: int = 8, 
 ## A leaf from `at`, pointing along +X before `turn`, folded a little down its middle and bent at the tip.
 func leaf(length: float, width: float, tint: Color, at: Vector3, turn: Vector3 = Vector3.ZERO) -> void:
 	var rows: Array[PackedVector3Array] = []
-	var steps: int = 3 if plain else 5
-	for i: int in steps + 1:
-		var along: float = float(i) / steps
+	const STEPS: int = 5
+	for i: int in STEPS + 1:
+		var along: float = float(i) / STEPS
 		var half: float = sin(pow(along, 0.75) * PI) * width * 0.5
 		var lift: float = sin(along * PI * 0.8) * length * 0.16
 		rows.append(PackedVector3Array([Vector3(along * length, lift + half * 0.35, -half), Vector3(along * length, lift, 0), Vector3(along * length, lift + half * 0.35, half)]))
@@ -392,8 +395,6 @@ func _open(rows: Array[PackedVector3Array], tints: Array[Color], kind: int) -> v
 ## A patch sewn on a ball, with its stitches.
 func patch(radius: float, way: Vector3, size: Vector2, tint: Color, thread: Color, at: Vector3 = Vector3.ZERO, spin: float = 0.0) -> void:
 	on_ball(radius, way, size, tint, at, spin, false, 0.02)
-	if plain:
-		return
 	var half: Vector2 = size * 0.5 - Vector2.ONE * 0.035
 	for side: int in 4:
 		var long: float = half.x if side < 2 else half.y

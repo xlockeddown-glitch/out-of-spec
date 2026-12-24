@@ -309,7 +309,7 @@ func _build_clock() -> void:
 # --- Shapes --------------------------------------------------------------------
 
 func _box(at: Vector3, size: Vector3, color: Color, metal: float = 0.0, parent: Node3D = null) -> MeshInstance3D:
-	var mesh: Mesh = CuteLook.box_mesh(size, 0.2) if CuteLook.enabled() else TunnelLook.box(size)
+	var mesh: Mesh = CuteLook.box_mesh(size, 0.2)
 	return _part(mesh, at, color, metal, parent)
 
 
@@ -324,7 +324,7 @@ func _drum(at: Vector3, radius: float, height: float, color: Color, sides: int =
 
 
 func _ball(at: Vector3, radius: float, color: Color, parent: Node3D = null) -> MeshInstance3D:
-	var mesh: Mesh = TunnelLook.sphere(radius) if CuteLook.enabled() else VoxelShapes.ball(radius * 2.0, 7)
+	var mesh: Mesh = TunnelLook.sphere(radius)
 	return _part(mesh, at, color, 0.5 if color == BRASS else 0.0, parent)
 
 

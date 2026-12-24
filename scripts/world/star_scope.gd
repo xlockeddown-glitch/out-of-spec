@@ -29,7 +29,7 @@ static func build() -> StarScope:
 		var piece: Node3D = QuillShip._piece(root, spot.capitalize() + "Stand", StarCase.stand(spot), FACE_VIEW_DEG)
 		if QuillShip._model(piece, "star_scope_stand", VOXEL_M) == null:
 			_plain_stand(piece)
-		_shadow(piece, 0.9)
+		CuteLook.add_blob_shadow(piece, Vector2(0.9, 0.9))
 		root._stands[spot] = piece
 	root._scope = Node3D.new()
 	root._scope.name = "Scope"
@@ -49,16 +49,11 @@ static func build() -> StarScope:
 	root._sign = QuillShip._piece(root, "PimSign", StarCase.SIGN_AT, FACE_VIEW_DEG)
 	if QuillShip._model(root._sign, "pim_sign", SIGN_VOXEL_M) == null:
 		_plain_sign(root._sign)
-	_shadow(root._sign, 1.3)
+	CuteLook.add_blob_shadow(root._sign, Vector2(1.3, 1.3))
 	var words: Label3D = TunnelLook.label(StarCase.line("after_sign"), Vector3.UP * 3.5, QuillShip.PAPER)
 	words.name = "Words"
 	root._sign.add_child(words)
 	return root
-
-
-static func _shadow(piece: Node3D, across: float) -> void:
-	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(piece, Vector2(across, across))
 
 
 static func _plain_stand(piece: Node3D) -> void:

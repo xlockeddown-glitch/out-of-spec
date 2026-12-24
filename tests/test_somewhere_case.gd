@@ -720,3 +720,55 @@ func test_the_quest_pays_no_credits_and_knows_its_places() -> String:
 			return "It follows the cave, pays no credits, one point and 80 lab XP: %s" % rewards
 		return ""
 	return "The quest is not in the table."
+
+
+# --- What stands on the ground (slice 651) -----------------------------------------------------
+
+const Sites: GDScript = preload("res://tests/test_star_case.gd")
+
+
+func test_the_stone_and_what_stays_stand_on_the_ground() -> String:
+	var why: String = ""
+	for choice: String in SomewhereCase.CHOICES:
+		var state: Dictionary = SomewhereCase.clean()
+		state.merge({ "stone": true, "done": true, "choice": choice, "delivered": 3 }, true)
+		if why != "":
+			break
+		why = Sites.in_story([SomewhereCase.QUEST_ID] as Array[String], { SomewhereCase.KEY: state }, func() -> String:
+			var site: SomewhereWorld = SomewhereWorld.build()
+			var again: SomewhereWorld = SomewhereWorld.build()
+			var wrong: String = Sites.same_again(site, again)
+			again.free()
+			for row: Array in [[site._stone, SomewhereCase.STONE_AT, Vector2(0.86, 0.86)], [site._go, SomewhereCase.KEEP_AT, Vector2(1.06, 0.86)], [site._stay, SomewhereCase.KEEP_AT, Vector2(1.15, 0.88)]]:
+				if wrong == "":
+					wrong = Sites.stands_at(row[0], row[1], row[2])
+				var use: Dictionary = SomewhereCase.use_at(GameState.second_state, Vector2((row[0] as Node3D).position.x, (row[0] as Node3D).position.z))
+				if wrong == "" and Vector2(use.get("at", Vector2.INF)).distance_to(row[1]) > 0.01:
+					wrong = "E at %s should use it: %s" % [(row[0] as Node3D).name, use]
+			site.free()
+			return wrong
+		)
+	return why
+
+
+func test_the_liars_board_stands_on_the_ground() -> String:
+	var why: String = ""
+	for choice: String in LiarCase.CHOICES:
+		var state: Dictionary = LiarCase.clean()
+		state.merge({ "done": true, "choice": choice }, true)
+		if why != "":
+			break
+		why = Sites.in_story([LiarCase.QUEST_ID] as Array[String], { LiarCase.KEY: state }, func() -> String:
+			var site: LiarWorld = LiarWorld.build()
+			var again: LiarWorld = LiarWorld.build()
+			var wrong: String = Sites.same_again(site, again)
+			again.free()
+			var piece: Node3D = site.get_node("Board")
+			if wrong == "":
+				wrong = Sites.stands_at(piece, LiarCase.BOARD_AT, Vector2(1.5, 1.0))
+			if wrong == "" and LiarCase.use_at(GameState.second_state, Vector2(piece.position.x, piece.position.z)).get("liar") != "board":
+				wrong = "E at the board should read it."
+			site.free()
+			return wrong
+		)
+	return why

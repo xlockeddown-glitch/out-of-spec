@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 480. Check the real ground, blockers and farm saves in both looks.
+## Slice 480. Check the real ground, blockers, farm saves and water.
 
 const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
@@ -501,27 +501,26 @@ func test_scatter_keeps_the_pucker_bare() -> String:
 	return ""
 
 
-func test_both_water_looks() -> String:
-	for soft: bool in [false, true]:
-		var root := Node3D.new()
-		PuckerLake.Look.add_to(root, soft)
-		var water: MeshInstance3D = root.get_node("PuckerWater" if soft else "PuckerSquares")
-		var mesh: Mesh = water.mesh
-		var material := mesh.surface_get_material(0) as StandardMaterial3D
-		var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-		var faces: PackedVector3Array = mesh.get_faces()
-		root.free()
-		if faces.is_empty() or colors.is_empty() or material.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
-			return "Missing transparent sheet."
-		for tint: Color in colors:
-			if tint.r < 1.4 * tint.g or tint.g <= tint.b or tint.a >= 0.8 or tint.a < 0.3:
-				return "Wrong water tint %s." % tint
-		var area: float = 0.0
-		for i: int in range(0, faces.size(), 3):
-			area += (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length() * 0.5
-		for point: Vector3 in faces:
-			if not is_equal_approx(point.y, PuckerLake.WATER_LEVEL_M) or PuckerLake.shore_m(Vector2(point.x, point.z)) > 0.001:
-				return "Water off the shore or level at %s." % point
-		if absf(area - PI * 11.0 * 8.0) > 3.0:
-			return "Water area %.2f." % area
+func test_the_water_sheet() -> String:
+	var root := Node3D.new()
+	PuckerLake.Look.add_to(root)
+	var water: MeshInstance3D = root.get_node("PuckerWater")
+	var mesh: Mesh = water.mesh
+	var material := mesh.surface_get_material(0) as StandardMaterial3D
+	var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var faces: PackedVector3Array = mesh.get_faces()
+	root.free()
+	if faces.is_empty() or colors.is_empty() or material.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
+		return "Missing transparent sheet."
+	for tint: Color in colors:
+		if tint.r < 1.4 * tint.g or tint.g <= tint.b or tint.a >= 0.8 or tint.a < 0.3:
+			return "Wrong water tint %s." % tint
+	var area: float = 0.0
+	for i: int in range(0, faces.size(), 3):
+		area += (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length() * 0.5
+	for point: Vector3 in faces:
+		if not is_equal_approx(point.y, PuckerLake.WATER_LEVEL_M) or PuckerLake.shore_m(Vector2(point.x, point.z)) > 0.001:
+			return "Water off the shore or level at %s." % point
+	if absf(area - PI * 11.0 * 8.0) > 3.0:
+		return "Water area %.2f." % area
 	return ""

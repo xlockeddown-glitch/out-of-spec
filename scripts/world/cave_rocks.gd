@@ -474,7 +474,7 @@ static func _course(pile: Pile, key: int, at: Vector3, size: Vector3, cut: float
 
 
 ## A timber support arch `span` meters wide and `height` high: round posts on stone feet, a log across
-## them, a brace in each corner and a metal collar round each post.
+## them, a brace in each corner, and bands round the posts and the log.
 static func support_arch(span: float, height: float, wood: Color, foot: Color, metal: Color) -> ArrayMesh:
 	var key: String = "support%.2f/%.2f" % [span, height]
 	if _made.has(key):
@@ -484,11 +484,13 @@ static func support_arch(span: float, height: float, wood: Color, foot: Color, m
 	for out: float in [-1.0, 1.0]:
 		var x: float = out * half
 		_course(pile, 3 + int(out), Vector3(x, 0.09, 0.0), Vector3(0.44, 0.18, 0.44), 0.05, true, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, foot)
-		pile.beam(Vector3(x, 0.1, 0.0), Vector3(x, height + 0.04, 0.0), 0.125, wood)
-		pile.beam(Vector3(x, height - 0.64, 0.0), Vector3(x - out * 0.56, height + 0.02, 0.0), 0.08, wood.lightened(0.08))
+		pile.beam(Vector3(x, 0.1, 0.0), Vector3(x, height + 0.04, 0.0), 0.15, wood)
+		pile.beam(Vector3(x, height - 0.64, 0.0), Vector3(x - out * 0.56, height + 0.02, 0.0), 0.095, wood.darkened(0.08))
 		for ring: Vector2 in [Vector2(height - 0.32, 0.2), Vector2(height - 0.78, 0.16)]:
-			pile.beam(Vector3(x, ring.x, 0.0), Vector3(x, ring.x + ring.y, 0.0), 0.16, metal)
-	pile.beam(Vector3(-half - 0.27, height + 0.1, 0.0), Vector3(half + 0.27, height + 0.13, 0.0), 0.155, wood.lightened(0.04))
+			pile.beam(Vector3(x, ring.x, 0.0), Vector3(x, ring.x + ring.y, 0.0), 0.185, metal)
+	pile.beam(Vector3(-half - 0.27, height + 0.1, 0.0), Vector3(half + 0.27, height + 0.13, 0.0), 0.19, wood.lightened(0.1))
+	for out: float in [-1.0, 1.0]:
+		pile.beam(Vector3(out * half - 0.07, height + 0.115, 0.0), Vector3(out * half + 0.07, height + 0.115, 0.0), 0.215, metal)
 	_made[key] = pile.mesh()
 	return _made[key]
 

@@ -2019,8 +2019,7 @@ func _build_ruin_props() -> void:
 		if ElevatorRooms.has(area.id):
 			break  # The elevator's rooms draw and name their own stairs doors.
 		var at: Vector3 = area.cell_to_world(stair["cell"])
-		for step: int in 4:
-			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M * 0.9, 0.12, 0.4)), at + Vector3(0.0, 0.06 + float(step) * 0.2, -0.6 + float(step) * 0.4), _mat(STAIRS_COLOR)))
+		CrawlWalls.stairs(_root, at)
 		var other: WalkArea = WalkArea.get_area(str(stair["to_area"]))
 		var going: String = "UP" if other != null and other.id.ends_with("upper") else "DOWN"
 		_root.add_child(TunnelLook.label("STAIRS " + going, at + Vector3(0.0, 1.8, 0.0), STAIRS_COLOR))

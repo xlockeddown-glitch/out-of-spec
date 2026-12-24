@@ -872,3 +872,83 @@ func test_a_fix_is_measured_from_where_the_place_before_really_is() -> String:
 		var out: float = absf(NanaCase.mean_m(state.reads) + NanaCase.right_ahead(int(state.gone)) - hop)
 		return "" if out <= NanaCase.right_give(int(state.gone)) * 2.0 else "The pings should be of the real distance: %f m out." % out
 	)
+
+
+# --- What stands on the ground (slice 651) -----------------------------------------------------
+
+const Sites: GDScript = preload("res://tests/test_star_case.gd")
+
+
+func test_the_radio_and_every_place_stand_on_the_ground() -> String:
+	var spots: Array = [[20.0, 30.0], [35.0, 31.0], [36.0, -30.0], [50.0, 40.0]]
+	var why: String = ""
+	for road: String in NanaCase.ROADS:
+		for done: bool in [false, true]:
+			var count: int = NanaCase.stops(road) + 1
+			var state: Dictionary = NanaCase.clean()
+			state.merge({ "called": true, "road": road, "spots": spots.slice(0, count), "fixes": count, "seen": NanaCase.stops(road) if done else 0, "done": done }, true)
+			if why == "":
+				why = Sites.in_story([NanaCase.QUEST_ID] as Array[String], { NanaCase.KEY: state }, _nana_stands.bind(road, state))
+	return why
+
+
+static func _nana_stands(road: String, state: Dictionary) -> String:
+	var site: NanaWorld = NanaWorld.build()
+	var again: NanaWorld = NanaWorld.build()
+	var why: String = Sites.same_again(site, again)
+	again.free()
+	if why == "":
+		why = Sites.stands_at(site._radio, NanaCase.RADIO_AT, Vector2(1.1, 0.9))
+	# The dish on its stick and the call light are the radio's, and near its top.
+	var room: AABB = Sites.room_of(site._radio)
+	var dish: Array = Sites.shapes_of(site._radio).filter(func(mesh: MeshInstance3D) -> bool: return maxf(mesh.get_aabb().size.x, mesh.get_aabb().size.z) > 0.6 and mesh.position.y > 1.3)
+	if why == "" and (dish.size() != 1 or site._light.get_parent() != site._radio or not room.has_point(Sites.place_of(site._light).origin)):
+		why = "The radio should keep its one dish and its light."
+	if why == "" and site._places.get_child_count() != (state.spots as Array).size():
+		why = "Each place found should stand once, not %d." % site._places.get_child_count()
+	for index: int in site._places.get_child_count():
+		var cave: bool = index >= NanaCase.stops(road)
+		var piece: Node3D = site._places.get_child(index)
+		if why == "":
+			why = Sites.stands_at(piece, NanaCase.spot(state, index), Vector2(3.4, 2.4) if cave else Vector2(1.0, 0.8), 0.0, 1.0 if cave else 0.25)
+		if why == "" and cave:
+			why = _heap(piece, bool(state.done))
+	site.free()
+	return why
+
+
+## Four round rocks and one round dark way in under the lintel, and the kettle's light and
+## three puffs of steam once she is found.
+static func _heap(piece: Node3D, kettle: bool) -> String:
+	var rocks: int = 0
+	var small: int = 0
+	var ways_in: int = 0
+	for mesh: MeshInstance3D in Sites.shapes_of(piece):
+		var ball: bool = mesh.mesh is SphereMesh
+		rocks += int(ball and (mesh.mesh as SphereMesh).radius > 1.0)
+		small += int(ball and (mesh.mesh as SphereMesh).radius < 0.5)
+		ways_in += int(mesh.mesh is CylinderMesh and mesh.position.distance_to(Vector3(0.0, 1.0, -0.55)) < 0.1)
+	if rocks != 4 or ways_in != 1 or small != (4 if kettle else 0):
+		return "The cave should be a heap of four rocks with one way in: %d rocks, %d ways in, %d lights and puffs." % [rocks, ways_in, small]
+	var room: AABB = Sites.room_of(piece)
+	return "" if room.end.y - piece.position.y > 2.0 and room.end.y - piece.position.y < 3.5 else "The heap is %.2f m tall." % (room.end.y - piece.position.y)
+
+
+func test_nana_and_her_chair_stand_by_the_ship() -> String:
+	var state: Dictionary = EchoCase.clean()
+	state.met = true
+	return Sites.in_story([EchoCase.QUEST_ID] as Array[String], { EchoCase.KEY: state }, func() -> String:
+		var site: NanaHome = NanaHome.build()
+		var again: NanaHome = NanaHome.build()
+		var chair: Node3D = site.get_node("NanaChair")
+		var why: String = "" if Sites.parts_of(chair) == Sites.parts_of(again.get_node("NanaChair")) and Sites.parts_of(site).size() == Sites.parts_of(again).size() else "Her corner should be built the same the second time."
+		again.free()
+		if why == "":
+			why = Sites.stands_at(site._piece, EchoCase.NANA_AT, Vector2(0.6, 0.6))
+		if why == "":
+			why = Sites.stands_at(chair, EchoCase.NANA_AT + Vector2(-1.15, 0.1), Vector2(0.7, 0.6))
+		if why == "" and (site._solid.get_parent() != site._piece or site.find_children("*", "CollisionObject3D", true, false).size() != 1):
+			why = "Only Nana herself is solid."
+		site.free()
+		return why
+	)

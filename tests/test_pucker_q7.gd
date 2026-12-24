@@ -321,7 +321,7 @@ func test_a_save_that_already_reached_q7_settles_only_once() -> String:
 
 func test_the_raft_takes_lime_and_trout_only_for_a_nearby_change() -> String:
 	var stages := preload("res://tests/test_pucker_stages.gd").new()
-	return stages._in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	return stages._on_a_lake(func(root: Node3D) -> String:
 		var lake := PuckerLake.new()
 		root.add_child(lake)
 		var view := lake.view as PuckerLook.View
