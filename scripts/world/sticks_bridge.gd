@@ -8,6 +8,7 @@ extends Node3D
 ## rovers off. Nothing here is on the farm's usual ways. Spots and looks are [PLACEHOLDER].
 
 const FACE_VIEW_DEG: float = ClaimPatch.FACE_VIEW_DEG
+const Edges = preload("res://scripts/world/water_edges.gd")
 const DECK_X: float = 81.0
 const DECK_HALF_X: float = 2.0
 const SPAN_NORTH: float = -37.0
@@ -203,7 +204,7 @@ func _build_table() -> void:
 	var frost := MeshInstance3D.new()
 	frost.name = "Frost"
 	frost.mesh = _frost_mesh()
-	frost.material_override = TunnelLook.flat_mat(FROST)
+	frost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_called.add_child(frost)
 	var hut: Node3D = _piece(_called, "WarmHut", ClaimPatch.ground(HUT_AT))
 	_prop(hut, "cute_fill_shelter", HUT_SIZE, CREAM)
@@ -220,17 +221,37 @@ func _build_table() -> void:
 	_sign(_radio, BridgeCase.line("sign_radio"), Vector3(0, 1.15, 0), 0.004)
 
 
-## A strip of frost that lies on the ground across the whole span.
+## How high frost lies at `at`: a skin where people walk, in the middle and at the ends, and deeper beside it.
+static func _frost_m(at: Vector2) -> float:
+	var beside := smoothstep(0.0, 0.45, maxf(78.98 - at.x, at.x - 83.1))
+	return 0.036 + 0.12 * beside * smoothstep(-60.0, -58.6, at.y) * (1.0 - smoothstep(-42.2, -40.1, at.y))
+
+
+## Heaps of frost with bare runs between them, where the wind has cleared the ledge down to its rocks.
 static func _frost_mesh() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rect: Rect2 = footprint()
-	for z: int in range(int(SPAN_SOUTH) + 1, int(SPAN_NORTH) - 1):
-		for x: int in range(int(rect.position.x), int(rect.end.x)):
-			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-				tool.add_vertex(ClaimPatch.ground(Vector2(x, z) + corner) + Vector3.UP * 0.05)
-	tool.generate_normals()
-	return tool.commit()
+	const ROOM := Rect2(78.02, -59.98, 7.96, 21.96)
+	# x, z, half across, half along.
+	const HEAPS: Array[Vector4] = [
+		Vector4(84.6, -57.3, 1.1, 1.6), Vector4(84.0, -56.0, 0.9, 1.3), Vector4(84.9, -54.4, 0.95, 1.5),
+		Vector4(84.5, -50.0, 1.35, 1.9), Vector4(85.1, -47.7, 0.8, 1.3), Vector4(84.4, -43.3, 1.3, 1.7), Vector4(84.9, -41.5, 0.95, 1.1),
+		Vector4(79.3, -57.4, 1.1, 1.5), Vector4(79.6, -55.9, 1.3, 1.7), Vector4(79.1, -51.2, 1.05, 1.6),
+		Vector4(79.9, -49.0, 1.3, 1.5), Vector4(79.2, -46.2, 1.1, 1.8), Vector4(79.5, -41.3, 1.3, 1.9),
+		Vector4(82.0, -57.0, 0.9, 1.3), Vector4(82.2, -49.4, 0.8, 1.4), Vector4(81.6, -43.6, 1.0, 1.5), Vector4(81.4, -52.7, 0.7, 1.0)]
+	# x, z, half width.
+	const ROCKS: Array[Vector3] = [
+		Vector3(84.7, -52.1, 0.42), Vector3(85.3, -51.6, 0.27), Vector3(84.1, -52.6, 0.20),
+		Vector3(84.8, -45.5, 0.44), Vector3(84.2, -45.0, 0.28), Vector3(85.3, -46.0, 0.18),
+		Vector3(78.46, -53.6, 0.34), Vector3(78.5, -52.95, 0.20), Vector3(78.46, -43.7, 0.34), Vector3(78.5, -44.4, 0.22)]
+	var edges := Edges.new()
+	for heap: Vector4 in HEAPS:
+		edges.drift(Vector2(heap.x, heap.y), Vector2(heap.z * 1.2, heap.w * 1.7), 0.5 * (Edges.wind(Vector2(heap.x, heap.y)) - 0.5), _frost_m, ROOM)
+	edges.iron = Color("#7a4d52")
+	edges.dust = Color("#d3a195")
+	edges.tallest = 0.10
+	for rock: Vector3 in ROCKS:
+		var at := Vector2(rock.x, rock.y)
+		edges._stone(at, rock.z, rock.y * 2.0, CuteNearLook._ground_m(at) - 0.03)
+	return edges.mesh()
 
 
 func _build_beam() -> void:

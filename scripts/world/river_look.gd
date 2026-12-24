@@ -6,6 +6,8 @@ extends RefCounted
 ## for the fish: what stops a rover is WestRiver's.
 ## Every number and color here is a [PLACEHOLDER].
 
+const Shore = preload("res://scripts/world/water_edges.gd")
+
 ## The river is drawn in tiles this long, so those out of sight are not drawn.
 const TILE_M: int = 21
 ## The streaks' pattern comes round again after this far.
@@ -73,6 +75,11 @@ static func add_water(parent: Node3D, is_soft: bool) -> void:
 			func(at: Vector2) -> float: return WestRiver.level_m(at) if WestRiver.shore_m(at) < 0.0 else -INF,
 			func(at: Vector2) -> float: return _ground(at) if WestRiver.shore_m(at) < 0.5 else INF,
 			func(at: Vector2) -> Color: return Color(fposmod(WestRiver.along_m(at), PATTERN_M), WestRiver.shore_m(at), WestRiver.current(at), shallow(at)))
+
+	if is_soft and Terrain.river_cut:
+		if not _tiles.has("LakeStones"):
+			_tiles["LakeStones"] = _lake_stones()
+		_drawn(parent, _tiles["LakeStones"], "LakeStones")
 
 
 ## The river's drawn tiles, kept: the river is the same on every farm, digging or not.
@@ -160,6 +167,48 @@ static func bank_cover(at: Vector2, shore: float) -> float:
 	return 0.0 if WestRiver.on_bridge(at, 0.8) else smoothstep(-1.0, -0.6, shore) * (1.0 - smoothstep(0.8, 1.5, shore))
 
 
+## The leading edge washes away first. Sample the neighboring slopes in world
+## space so the two tiles sharing a row shade it exactly alike.
+static func _lake_height(at: Vector2) -> float:
+	var shore := WestRiver.shore_m(at)
+	var old := _ground(at) + BANK_LIFT_M
+	var gust := Shore.wind(at * 0.66)
+	var crest := shore + 0.16 - 0.56 * gust
+	var ridge := smoothstep(-0.73, -0.03, crest) * (1.0 - smoothstep(0.0, 0.96, crest))
+	var raised := maxf(CuteNearLook._ground_m(at) + BANK_LIFT_M, old + 0.16 * gust * ridge)
+	return lerpf(old, raised, smoothstep(53.0, 56.0, at.y))
+
+
+static func _lake_stones() -> ArrayMesh:
+	var stones := Shore.new()
+	stones.bank = _lake_height
+	var plants: Array[Vector2] = []
+	for places: Array in plant_places().values():
+		for pose: Transform3D in places:
+			if pose.origin.z > 53.0:
+				plants.append(Vector2(pose.origin.x, pose.origin.z))
+	var groups: Array[Vector2] = []
+	# Probe from the tip and each side of the mouth, leaving room for whole groups.
+	for i: int in 56:
+		var out := Vector2.from_angle(i * 2.4)
+		var at := Vector2(-70.5, 66.0) + out * 7.2
+		if out.y < -0.4:
+			at = Vector2(-71.5 + signf(out.x) * 5.3, 54.7 + fmod(i * 1.47, 10.0))
+			out = Vector2(signf(out.x), -0.18).normalized()
+		at -= out * (WestRiver.shore_m(at) + 0.15)
+		if at.distance_to(StationLayout.LAKE_SHORE_AT) < 2.1 or absf(WestRiver.shore_m(at) + 0.15) > 0.12:
+			continue
+		if groups.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4.5):
+			continue
+		if plants.any(func(p: Vector2) -> bool: return p.distance_to(at) < 1.55):
+			continue
+		groups.append(at)
+		stones.group(at, out, 0.36 + 0.085 * cos(i * 1.9), WestRiver.level_m(at) + WATER_LIFT_M, i)
+		if groups.size() == 9:
+			break
+	return stones.mesh()
+
+
 static func _bank(part: Rect2i) -> ArrayMesh:
 	var look := StandardMaterial3D.new()
 	look.vertex_color_use_as_albedo = true
@@ -168,9 +217,21 @@ static func _bank(part: Rect2i) -> ArrayMesh:
 	look.roughness = 1.0
 	return _with_material(_grid(part, -1.0, 1.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
 		var color: Color = WET.lerp(SAND, smoothstep(0.0, 0.4, shore)).lerp(GROUND, smoothstep(0.6, 1.4, shore))
+		var y := _ground(at) + BANK_LIFT_M
+		if at.y > WestRiver.LAKE_Z and WestRiver.is_lake(at):
+			var shelter := Shore.wind(at * 0.46 + Vector2(3, 5))
+			var wet := 0.12 + 0.26 * Shore.wind(at * 0.77)
+			var sand := SAND.lerp(Color("#dd9141"), Shore.wind(at * 2.6) * 0.45)
+			var rim := WET.darkened(0.19).lerp(sand, smoothstep(0.02, wet + 0.22, shore))
+			rim = rim.lerp(GROUND, smoothstep(0.21 + shelter * 0.54, 0.74 + shelter * 0.72, shore))
+			color = color.lerp(rim, smoothstep(53.0, 56.0, at.y))
+			y = _lake_height(at)
+			var dx := _lake_height(at + Vector2.LEFT * 0.25) - _lake_height(at + Vector2.RIGHT * 0.25)
+			var dz := _lake_height(at + Vector2.UP * 0.25) - _lake_height(at + Vector2.DOWN * 0.25)
+			tool.set_normal(Vector3.UP.slerp(Vector3(dx, 0.5, dz).normalized(), smoothstep(53.0, 56.0, at.y)))
 		color.a = bank_cover(at, shore)
 		tool.set_color(color)
-		return _ground(at) + BANK_LIFT_M), look)
+		return y), look)
 
 
 # --- Reeds and stones ------------------------------------------------------------------
