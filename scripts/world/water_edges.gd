@@ -68,23 +68,23 @@ func _stone(at: Vector2, width: float, turn: float, sheet: float) -> void:
 ## A low heap of blown frost: a lobed outline, blue where its edge lifts, and highest toward the lee side.
 ## `tall` gives its height over the ground at a place. `half` is across and along.
 func drift(at: Vector2, half: Vector2, turn: float, tall: Callable, room: Rect2) -> void:
-	const AROUND: int = 14
-	const REACH: Array[float] = [0.42, 0.8, 0.94, 1.0]
-	const RISE: Array[float] = [0.95, 0.74, 0.42, 0.0]
+	const AROUND: int = 20
+	const REACH: Array[float] = [0.7, 0.92, 1.0]
+	const RISE: Array[float] = [0.84, 0.45, 0.0]
 	var lee := Vector2(0.16, -0.2) * half.x
 	for ring: int in REACH.size():
 		for i: int in AROUND:
 			var way := Vector2.from_angle(TAU * i / AROUND)
-			var lobe := 0.6 + 0.58 * wind(at + way * 1.9)
+			var lobe := 0.64 + 0.52 * wind(at + way * 1.6)
 			var p := at + (way * half * lobe * REACH[ring]).rotated(turn) + lee * (1.0 - REACH[ring])
 			p = p.clamp(room.position, room.end)
 			var grain := wind(p * 3.1)
 			var high: float = -0.03 if ring == REACH.size() - 1 else float(tall.call(p)) * RISE[ring] * (0.82 + 0.18 * grain)
-			tool.set_color([FROST.lerp(CAP, grain * 0.7), ICE.lerp(FROST, 0.35 + 0.6 * grain), ICE, ICE.darkened(0.3)][ring])
+			tool.set_color([FROST.lerp(CAP, grain * 0.7), ICE.lerp(FROST, 0.3 + 0.4 * grain), ICE.darkened(0.2)][ring])
 			tool.add_vertex(Vector3(p.x, CuteNearLook._ground_m(p) + high, p.y))
 			var a := first + ring * AROUND + i
 			var b := first + ring * AROUND + (i + 1) % AROUND
-			for index: int in ([a, b, first + 4 * AROUND] if ring == 0 else [a - AROUND, a, b - AROUND, b - AROUND, a, b]):
+			for index: int in ([a, b, first + REACH.size() * AROUND] if ring == 0 else [a - AROUND, a, b - AROUND, b - AROUND, a, b]):
 				tool.add_index(index)
 	at += lee
 	tool.set_color(CAP)
