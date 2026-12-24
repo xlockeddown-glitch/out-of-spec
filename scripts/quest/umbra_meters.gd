@@ -61,9 +61,10 @@ static func place_of(state: Dictionary, post: int) -> Vector2:
 	return Vector2.INF
 
 
+## The window whose middle is nearest to `now`, never one too late for a save to hold.
 static func _nearest(now: float) -> int:
 	var first: float = UmbraSky.middle_h(0)
-	return roundi((now * GameClock.HOURS_PER_DAY - first) / (UmbraSky.middle_h(1) - first))
+	return roundi(clampf((now * GameClock.HOURS_PER_DAY - first) / (UmbraSky.middle_h(1) - first), -1.0, UmbraCase.MAX_K))
 
 
 static func _middle(k: int) -> float:

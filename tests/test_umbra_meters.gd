@@ -245,6 +245,22 @@ func test_kept_writes_the_passes_the_meters_stood_out_for() -> String:
 	return "" if UmbraMeters.kept(none, 200.0) == none else "With no meter out nothing is written."
 
 
+func test_strange_clocks_leave_a_book_that_loads() -> String:
+	return _alone(func(farm: GameStateScript, walkers: Node, _heard: Array[int]) -> String:
+		_stand(walkers, farm.local_player_id, UmbraMeters.rack_at())
+		for now: float in [-0.75, 0.0, 1.0e7, 1.0e15, 1.0e300]:
+			var kept: Dictionary = UmbraMeters.kept(_out(0.0), now)
+			if kept["strips"].size() != (4 if now > 1.0 else 0) or UmbraMeters.writing(_out(0.0), now):
+				return "At %s: %s." % [now, kept]
+			GameClock.elapsed_days = now
+			farm.umbra_state = _out(0.0)
+			var answer: Dictionary = farm.umbra_set(1, true)
+			var why: String = UmbraCase.problem(farm.umbra_state, maxf(now, 0.0))
+			if not answer["ok"] or why != "":
+				return "Put out at %s: %s, '%s'." % [now, answer, why]
+		return "")
+
+
 func test_no_strip_is_lost_when_a_meter_moves() -> String:
 	return _alone(func(farm: GameStateScript, walkers: Node, _heard: Array[int]) -> String:
 		_stage(farm, "viewed")
@@ -313,6 +329,28 @@ func test_marks_reach_everybody_and_nobody_is_overwritten() -> String:
 		FarmCommands.guest = false
 		return "" if straight.all(func(answer: Dictionary) -> bool: return answer["line"] == UmbraMeters.line("not_host")) \
 			and copy.umbra_state == before else "A guest calling straight is refused: %s." % [straight])
+
+
+func test_two_at_one_meter() -> String:
+	return _play(func(farm: GameStateScript, one: Node, two: Node) -> String:
+		farm.umbra_state["stage"] = "viewed"
+		for end: Node in [one, two]:
+			_net._walk(_net._id(end), UmbraMeters.rack_at())
+		for out: bool in [true, false]:
+			if not out:
+				GameClock.elapsed_days = _middle(31) + 0.1
+			FarmCommands.guest = true
+			var first: Array = _net._send(one, &"umbra_set", [0, out])
+			var second: Array = _net._send(two, &"umbra_set", [0, out])
+			FarmCommands.guest = false
+			if not _net._both(func() -> bool: return not first.is_empty() and not second.is_empty()):
+				return "An answer is missing: %s, %s." % [first, second]
+			var told: Dictionary = second[0] if first[0]["ok"] else first[0]
+			if first[0]["ok"] == second[0]["ok"] or told["line"] != UmbraMeters.line("already_out" if out else "already_in"):
+				return "One moves it and the other is told: %s, %s." % [first, second]
+			if not _sent(farm, [one, two]) or farm.umbra_state["out"] != (1 if out else 0):
+				return "Both should see it: %s." % farm.umbra_state
+		return "" if farm.umbra_state["strips"] == [31] and farm.umbra_state["strip_posts"] == [1] else "Its strip is lost: %s." % farm.umbra_state)
 
 
 func test_both_see_the_same_strip_after_a_sleep() -> String:
