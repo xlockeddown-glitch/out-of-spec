@@ -1,6 +1,6 @@
 extends RefCounted
-## Slice 474: the six B Shift people wear modelled bodies in the cute look and keep their rounded
-## clay bodies in the plain one.
+## Slice 474: the six B Shift people wear modelled bodies, and keep their simple
+## clay ones when a model cannot be read.
 
 const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR"]
 const CARRIED: Dictionary[String, String] = {
@@ -12,10 +12,10 @@ const MOST_TRIANGLES: int = 30000
 const MOST_SURFACES: int = 60
 
 
-func test_each_wears_the_right_body_for_the_look() -> String:
+func test_each_wears_a_modelled_body() -> String:
 	for id: String in CARRIED:
-		if CastArt.has(id) != CuteLook.enabled():
-			return "%s should have a modelled body only in the cute look" % id
+		if not CastArt.has(id):
+			return "%s should have a modelled body" % id
 		var figure: NpcFigure = NpcFigure.make(id)
 		var fault: String = _fault(figure, id)
 		figure.free()
@@ -25,8 +25,6 @@ func test_each_wears_the_right_body_for_the_look() -> String:
 
 
 func test_wendells_ruler_never_covers_his_letter() -> String:
-	if not CuteLook.enabled():
-		return ""
 	var wendell: NpcFigure = NpcFigure.make("wendell")
 	var ruler: Rect2 = _seen_from_ahead(wendell, "Ruler")
 	var letter: Rect2 = _seen_from_ahead(wendell, "PocketB")
@@ -48,12 +46,30 @@ func _seen_from_ahead(figure: NpcFigure, part: String) -> Rect2:
 	return Rect2(box.position.x, box.position.y, box.size.x, box.size.y)
 
 
+## Damages each model in turn, as a spoiled file would, and puts it back.
+func test_without_a_model_each_keeps_a_body_a_name_and_the_mark() -> String:
+	var fault: String = ""
+	for id: String in CARRIED:
+		if not CastArt.has(id):
+			return "%s's model should be readable" % id
+		var whole: Dictionary = CastArt._parts[id]
+		CastArt._parts[id] = {}
+		var figure: NpcFigure = NpcFigure.make(id)
+		if figure.find_child("EyesShut", true, false) != null or figure.find_children("*", "MeshInstance3D", true, false).is_empty():
+			fault = "%s should wear the simple body" % id
+		elif (figure.get_node(^"NameTag") as Label3D).text != NpcFigure.NAMES[id]:
+			fault = "%s should keep the name" % id
+		elif figure.find_child(CARRIED[id], true, false) == null:
+			fault = "%s should still have the %s" % [id, CARRIED[id]]
+		figure.free()
+		CastArt._parts[id] = whole
+	return fault
+
+
 func _fault(figure: NpcFigure, id: String) -> String:
 	if figure.find_child(CARRIED[id], true, false) == null:
 		return "%s is missing" % CARRIED[id]
 	var shut: Node3D = figure.find_child("EyesShut", true, false)
-	if not CuteLook.enabled():
-		return "" if shut == null else "the plain look should keep the clay body"
 	var holder: String = String(figure.find_child(CARRIED[id], true, false).get_parent().name)
 	if holder != HELD_BY[id]:
 		return "%s hangs on %s, not on %s" % [CARRIED[id], holder, HELD_BY[id]]

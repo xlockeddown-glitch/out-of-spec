@@ -1,6 +1,6 @@
 extends RefCounted
 ## Slice 503: Maple Brimble at The Ice Point's hatch, the people who wait beside it and Odalys in the
-## dome wear modelled bodies in the cute look, and those at the truck are never in anybody's way.
+## dome wear modelled bodies, and those at the truck are never in anybody's way.
 
 const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR"]
 const MOST_TRIANGLES: int = 30000
@@ -323,8 +323,6 @@ func test_they_are_a_picture_only() -> String:
 
 func test_reduced_effects_keep_them_still() -> String:
 	return _at_stop("works_yard", 0.8, func(view: CoffeeTruckView, _spots: Array[Vector3]) -> String:
-		if not CuteLook.enabled():
-			return ""  # the boxes never move
 		for reduced: bool in [true, false]:
 			GameSettings.set_reduced_effects(reduced)
 			var person: Dictionary = view._queue._people[0]
@@ -343,10 +341,8 @@ func test_the_bodies_have_every_part_and_are_not_too_heavy() -> String:
 	var ids: Array[String] = _customers()
 	ids.append_array([CoffeeTruckView.VENDOR_CAST, TransferSpot.OdalysFigure.CAST])
 	for id: String in ids:
-		if CastArt.has(id) != CuteLook.enabled():
-			return "%s should be modelled in the cute look only." % id
-		if not CuteLook.enabled():
-			continue
+		if not CastArt.has(id):
+			return "%s should be modelled." % id
 		var node := Node3D.new()
 		CoffeeTruckQueue.dress(node, id)
 		var fault: String = _fault(node, id)
@@ -386,12 +382,10 @@ func test_the_seller_shares_her_first_name_with_nobody() -> String:
 
 func test_maple_stands_at_her_counter_and_waves() -> String:
 	return _at_stop("market_square", 0.8, func(view: CoffeeTruckView, _spots: Array[Vector3]) -> String:
-		if view._cast.is_empty() == CuteLook.enabled():
-			return "Maple has the wrong body for this look."
+		if view._cast.is_empty():
+			return "Maple should wear her modelled body."
 		if view._vendor.position != CoffeeTruckView.VENDOR_AT or not view._lean.is_ancestor_of(view._vendor):
 			return "Maple should stand where the stand-in stood, and lean with the truck."
-		if not CuteLook.enabled():
-			return ""
 		var highest: float = 0.0
 		var lowest: float = INF
 		for i: int in 130:
@@ -403,8 +397,6 @@ func test_maple_stands_at_her_counter_and_waves() -> String:
 
 
 func test_a_model_that_cannot_be_read_gives_the_stand_in() -> String:
-	if not CuteLook.enabled():
-		return ""  # the plain look never asks for the models
 	var broken: Array[String] = _customers()
 	broken.append_array([CoffeeTruckView.VENDOR_CAST, TransferSpot.OdalysFigure.CAST])
 	var whole: Dictionary = {}
@@ -417,10 +409,14 @@ func test_a_model_that_cannot_be_read_gives_the_stand_in() -> String:
 		if not view._cast.is_empty() or not view._vendor is ModelSlot or not (view._vendor as ModelSlot).has_model():
 			return "Maple should be the stand-in seller."
 		for person: Dictionary in view._queue._people:
-			if (person["node"] as Node3D).find_children("*", "MeshInstance3D", true, false).size() < 3:
-				return "%s should be a box body." % person["id"]
+			var pieces: Array[Node] = (person["node"] as Node3D).find_children("*", "MeshInstance3D", true, false)
+			if pieces.size() < 3:
+				return "%s should wear the simple body." % person["id"]
+			for piece: MeshInstance3D in pieces:
+				if piece.mesh is BoxMesh or piece.mesh.resource_path != "":
+					return "%s's %s should be rounded clay." % [person["id"], piece.name]
 		view._queue.live(0.1)
-		return "" if _drawn(view._queue) >= 3 else "The people should still come, in box bodies.")
+		return "" if _drawn(view._queue) >= 3 else "The people should still come, in simple bodies.")
 	var spot := TransferSpot.new()
 	spot._bring_her()
 	if fault == "" and not spot.odalys is WalkerModel:
@@ -435,11 +431,11 @@ func test_odalys_is_herself_with_her_name_and_her_click() -> String:
 	var spot := TransferSpot.new()
 	spot._bring_her()
 	var fault: String = ""
-	if (spot.odalys is TransferSpot.OdalysFigure) != CuteLook.enabled():
-		fault = "Odalys has the wrong body for this look."
+	if not spot.odalys is TransferSpot.OdalysFigure:
+		fault = "Odalys should wear her modelled body."
 	elif spot.odalys_click == null or spot.odalys._name_tag == null or spot.odalys._name_tag.text != "Odalys":
 		fault = "Odalys should have her name and something to click."
-	elif CuteLook.enabled():
+	else:
 		fault = _fault(spot.odalys, "odalys")
 	spot.free()
 	return fault

@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 496: Pru wears a modelled body in the cute look and a rounded one in the plain look. In both
+## Slice 496: Pru wears a modelled body, and a simple rounded one when it cannot be read. In both
 ## her long ruler is strapped to her back, and her arms stay round the posters in every mood.
 
 const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR"]
@@ -10,9 +10,9 @@ const MOST_SURFACES: int = 60
 const MOST_ARM_TURN: float = 0.08
 
 
-func test_she_wears_the_right_body_for_the_look() -> String:
-	if CastArt.has("pru") != CuteLook.enabled():
-		return "Pru should have a modelled body only in the cute look"
+func test_she_wears_a_modelled_body() -> String:
+	if not CastArt.has("pru"):
+		return "Pru should have a modelled body"
 	var figure: NpcFigure = NpcFigure.make("pru")
 	var fault: String = _body_fault(figure)
 	figure.free()
@@ -53,6 +53,25 @@ func test_her_arms_stay_round_the_posters() -> String:
 	return ""
 
 
+## Damages her model, as a spoiled file would, and puts it back.
+func test_without_her_model_she_holds_the_same_things_the_same_way() -> String:
+	if not CastArt.has("pru"):
+		return "Pru's model should be readable"
+	var whole: Dictionary = CastArt._parts["pru"]
+	CastArt._parts["pru"] = {}
+	var figure: NpcFigure = NpcFigure.make("pru")
+	var fault: String = "" if figure.find_child("EyesShut", true, false) == null else "she should wear the simple body"
+	if (figure.get_node(^"NameTag") as Label3D).text != NpcFigure.NAMES["pru"]:
+		fault = "she should keep her name"
+	figure.free()
+	if fault == "":
+		fault = test_the_ruler_is_on_her_back_and_the_posters_in_front()
+	if fault == "":
+		fault = test_her_arms_stay_round_the_posters()
+	CastArt._parts["pru"] = whole
+	return fault
+
+
 ## The middle of a part, measured from the figure's own feet.
 func _in_figure(figure: NpcFigure, part: String) -> Vector3:
 	var node: Node3D = figure.find_child(part, true, false) as Node3D
@@ -67,8 +86,6 @@ func _in_figure(figure: NpcFigure, part: String) -> Vector3:
 
 func _body_fault(figure: NpcFigure) -> String:
 	var shut: Node3D = figure.find_child("EyesShut", true, false)
-	if not CuteLook.enabled():
-		return "" if shut == null else "the plain look should keep the rounded body"
 	var triangles: int = 0
 	var surfaces: int = 0
 	var names: Array[String] = []

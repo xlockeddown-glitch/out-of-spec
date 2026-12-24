@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 540: the people of The Slowest Elevator and Mrs. Bell, in either look. Merritt is the tall
+## Slice 540: the people of The Slowest Elevator and Mrs. Bell. Merritt is the tall
 ## one with the crooked cap, Aurelia holds her guest book like a shield, Leopold brings one towel too
 ## many, and Mrs. Bell is a tarantula who lies on her back only to molt.
 
@@ -57,10 +57,10 @@ func _body_fault(figure: NpcFigure, id: String) -> String:
 		triangles += mesh.get_faces().size() / 3
 	if triangles > MOST_TRIANGLES or surfaces > MOST_SURFACES:
 		return "%d triangles and %d surfaces are too many" % [triangles, surfaces]
-	return _cute_fault(figure, names) if CuteLook.enabled() else ""
+	return _model_fault(figure, names) if CastArt.has(id) else ""
 
 
-func _cute_fault(figure: NpcFigure, names: Array[String]) -> String:
+func _model_fault(figure: NpcFigure, names: Array[String]) -> String:
 	for part: String in PARTS:
 		if part not in names:
 			return "no part called %s" % part
@@ -72,10 +72,10 @@ func _cute_fault(figure: NpcFigure, names: Array[String]) -> String:
 	return "" if shut.visible and not eyes.visible else "the eyes should shut for a blink"
 
 
-func test_the_modelled_bodies_are_for_the_cute_look() -> String:
+func test_each_has_a_modelled_body() -> String:
 	for id: String in CARRIED:
-		if CastArt.has(id) != CuteLook.enabled():
-			return "%s should have a modelled body only in the cute look" % id
+		if not CastArt.has(id):
+			return "%s should have a modelled body" % id
 	return ""
 
 
@@ -89,6 +89,28 @@ func test_moods_and_walking() -> String:
 		if fault != "":
 			return "%s: %s" % [id, fault]
 	return ""
+
+
+## Damages all three models, as spoiled files would, and puts them back.
+func test_without_their_models_they_look_and_move_alike() -> String:
+	var whole: Dictionary[String, Dictionary] = {}
+	for id: String in CARRIED:
+		if not CastArt.has(id):
+			return "%s's model should be readable" % id
+	var fault: String = ""
+	for id: String in CARRIED:
+		whole[id] = CastArt._parts[id]
+		CastArt._parts[id] = {}
+		var figure: NpcFigure = NpcFigure.make(id)
+		if CastArt.has(id) or figure.find_child("EyesShut", true, false) != null:
+			fault = "%s should wear the simple body" % id
+		figure.free()
+	for check: Callable in [test_each_is_the_right_size_and_carries_the_right_thing, test_moods_and_walking, test_hands_are_where_they_belong]:
+		if fault == "":
+			fault = check.call()
+	for id: String in whole:
+		CastArt._parts[id] = whole[id]
+	return fault
 
 
 func _mood_fault(figure: NpcFigure) -> String:
@@ -183,8 +205,6 @@ func test_mrs_bell_is_on_her_back_only_to_molt() -> String:
 		if up != (id == "molting") or (bell.get_node(^"Silk") as Node3D).visible != (id == "molting"):
 			fault = "%s: on her back and on silk only while she molts" % id
 		var feet: PackedVector3Array = _feet(bell)
-		if feet.is_empty():
-			continue
 		var middle: float = _true_box(bell.get_node(^"Her"), bell).get_center().y
 		var apart: float = 0.0
 		for i: int in 4:
@@ -228,8 +248,7 @@ func _stands(bell: MrsBell) -> Array:
 	for part: NodePath in [^"Silk", ^"OldSkin"]:
 		out.append((bell.get_node(part) as Node3D).visible)
 	var plush := bell.get_node(^"Her/Spider") as PlushSpider
-	if plush != null:
-		out.append_array([plush.idles, plush.resting, plush.shedding, plush.sulk, plush.curl])
+	out.append_array([plush.idles, plush.resting, plush.shedding, plush.sulk, plush.curl])
 	return out
 
 
@@ -262,9 +281,9 @@ func test_mrs_bell_is_at_home_or_out_or_beside_one_old_skin() -> String:
 		if id == "bright" and (_true_box(skin, bell).get_center().distance_to(her.get_center()) < 0.25):
 			fault = "her old skin should lie beside her"
 		var plush := bell.get_node(^"Her/Spider") as PlushSpider
-		if (plush != null) != CuteLook.enabled():
-			fault = "she should be plush in the cute look only"
-		if plush != null and (plush.wash == PlushSpider.NO_WASH) != (id != "molting"):
+		if plush == null:
+			fault = "she should be plush"
+		elif (plush.wash == PlushSpider.NO_WASH) != (id != "molting"):
 			fault = "%s: her colors are wrong" % id
 	bell.free()
 	return fault
@@ -272,18 +291,15 @@ func test_mrs_bell_is_at_home_or_out_or_beside_one_old_skin() -> String:
 
 func _pose(bell: MrsBell, id: String) -> void:
 	bell.pose(id)
-	var plush := bell.get_node(^"Her/Spider") as PlushSpider
-	if plush != null:
-		plush._pose()
+	(bell.get_node(^"Her/Spider") as PlushSpider)._pose()
 
 
-## Where her eight feet are, left four first. Empty in the plain look, where they do not move.
+## Where her eight feet are, left four first.
 func _feet(bell: MrsBell) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var plush := bell.get_node(^"Her/Spider") as PlushSpider
-	if plush != null:
-		for leg: int in PlushLooks.LEGS:
-			out.append(_way(plush, bell) * plush.bones().get_bone_pose(PlushLooks.LEG + leg * 2 + 1) * plush.build().ankles[leg])
+	for leg: int in PlushLooks.LEGS:
+		out.append(_way(plush, bell) * plush.bones().get_bone_pose(PlushLooks.LEG + leg * 2 + 1) * plush.build().ankles[leg])
 	return out
 
 

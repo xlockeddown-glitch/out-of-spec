@@ -1,6 +1,6 @@
 extends RefCounted
-## Slice 499: BIG LOUD and Asterisk are modelled in the cute look, keep every size and word the quest
-## uses, and fall back to their plain bodies when a model is missing, damaged or lacks a part.
+## Slice 499: BIG LOUD and Asterisk are modelled, keep every size and word the quest uses,
+## and fall back to simple clay bodies when a model is missing, damaged or lacks a part.
 
 const MOST_SURFACES: int = 60
 ## Paths no body can be read from: nothing there, and something that is not a model.
@@ -10,8 +10,6 @@ const BAD: Array[String] = [
 
 
 func test_the_models_are_whole_and_within_budget() -> String:
-	if not CuteLook.enabled():
-		return ""
 	for job: Array in [[BigLoud.model_path, BigLoud.PARTS, 45000, 2.0], [Asterisk.model_path, Asterisk.NEEDED, 25000, 1.0]]:
 		var needed: Array[String] = []
 		needed.assign(job[1])
@@ -38,44 +36,46 @@ func test_the_models_are_whole_and_within_budget() -> String:
 	return ""
 
 
-## The models are what the game shows in the cute look, and the plain bodies what it shows without it.
 func test_the_game_shows_the_models() -> String:
 	var figure := BigLoud.new()
-	var bodies: Dictionary[String, Node3D] = {"face": figure._face, "sign": figure._sign}
-	for i: int in 6:
-		bodies["leg_%d" % i] = figure._legs[i]
-	for i: int in LoudCase.PANEL_STAGES.size():
-		bodies["panel_" + LoudCase.PANEL_STAGES[i]] = figure._panels[i]
+	var bodies: Dictionary[String, Node3D] = _bodies(figure)
 	var why: String = ""
 	if bodies.size() != BigLoud.PARTS.size() or not bodies.has_all(BigLoud.PARTS):
 		why = "Some part of BIG LOUD is not looked at here."
 	var found: Dictionary = TadahArt.parts(BigLoud.model_path, BigLoud.PARTS)
-	if CuteLook.enabled() and found.is_empty():
-		why = "The cute look has no BIG LOUD."
+	if found.is_empty():
+		why = "BIG LOUD has no model."
 	for part: String in bodies:
-		var meshes: Array[Mesh] = []
-		for piece: Node in bodies[part].get_children():
-			if piece is MeshInstance3D:
-				meshes.append((piece as MeshInstance3D).mesh)
-		if why != "":
-			break
-		if CuteLook.enabled():
-			if meshes.size() != 1 or meshes[0] != found[part]["mesh"]:
-				why = "BIG LOUD's %s is not the model's." % part
-		elif meshes.is_empty() or not meshes[0].resource_path.is_empty():
-			why = "BIG LOUD's %s should be clay in the plain look." % part
+		var meshes: Array[Mesh] = _own_meshes(bodies[part])
+		if why == "" and (meshes.size() != 1 or meshes[0] != found[part]["mesh"]):
+			why = "BIG LOUD's %s is not the model's." % part
 	figure.free()
 	var town := _penned()
 	var goat := town.get_node_or_null("GoatPen/Goat") as Node3D
 	if why == "" and goat == null:
 		why = "There is no goat in the pen."
-	elif why == "" and CuteLook.enabled():
-		if not goat is Asterisk or absf(goat.position.y - 0.08) > 0.001:
-			why = "The modelled goat should stand on the pen's floor."
-	elif why == "" and (goat is Asterisk or goat.get_child_count() < 10):
-		why = "The plain look keeps its plain goat."
+	elif why == "" and (not goat is Asterisk or absf(goat.position.y - 0.08) > 0.001):
+		why = "The modelled goat should stand on the pen's floor."
 	_free_town(town)
 	return why
+
+
+## Every part of the figure that may be a model's, by the model's name for it.
+func _bodies(figure: BigLoud) -> Dictionary[String, Node3D]:
+	var bodies: Dictionary[String, Node3D] = {"face": figure._face, "sign": figure._sign}
+	for i: int in 6:
+		bodies["leg_%d" % i] = figure._legs[i]
+	for i: int in LoudCase.PANEL_STAGES.size():
+		bodies["panel_" + LoudCase.PANEL_STAGES[i]] = figure._panels[i]
+	return bodies
+
+
+func _own_meshes(body: Node3D) -> Array[Mesh]:
+	var meshes: Array[Mesh] = []
+	for piece: Node in body.get_children():
+		if piece is MeshInstance3D:
+			meshes.append((piece as MeshInstance3D).mesh)
+	return meshes
 
 
 ## The horn's lip is the start of the 1 m mark, and the claim duel measures the tall figure.
@@ -107,7 +107,7 @@ func test_the_figure_keeps_the_sizes_the_quest_measures() -> String:
 	return why
 
 
-func test_a_bad_model_leaves_the_plain_bodies() -> String:
+func test_a_bad_model_leaves_the_simple_bodies() -> String:
 	var loud: String = BigLoud.model_path
 	var goat: String = Asterisk.model_path
 	var why: String = ""
@@ -120,11 +120,16 @@ func test_a_bad_model_leaves_the_plain_bodies() -> String:
 		var box: AABB = _box(figure._face)
 		if box.size.y < 4.0 or figure._legs.size() != 6 or figure._panels[0].visible or _box(figure._legs[5]).size.y < 3.0:
 			why = "BIG LOUD should be drawn in clay without its model."
+		var bodies: Dictionary[String, Node3D] = _bodies(figure)
+		for part: String in bodies:
+			var meshes: Array[Mesh] = _own_meshes(bodies[part])
+			if meshes.is_empty() or not meshes[0].resource_path.is_empty():
+				why = "BIG LOUD's %s should be clay without its model." % part
 		figure.free()
 		var town := _penned()
-		var plain: Node3D = town.find_child("Goat", true, false)
-		if plain == null or plain is Asterisk or plain.get_child_count() < 10:
-			why = "The plain goat should be back in its pen."
+		var simple: Node3D = town.find_child("Goat", true, false)
+		if simple == null or simple is Asterisk or simple.get_child_count() < 10:
+			why = "The simple goat should be back in its pen."
 		_free_town(town)
 	BigLoud.model_path = loud
 	Asterisk.model_path = goat
@@ -134,7 +139,7 @@ func test_a_bad_model_leaves_the_plain_bodies() -> String:
 func test_the_goat_blinks_and_stands_still_when_asked() -> String:
 	var goat: Asterisk = Asterisk.build()
 	if goat == null:
-		return "The cute look has no goat." if CuteLook.enabled() else ""
+		return "The goat has no model."
 	var tree := Engine.get_main_loop() as SceneTree
 	var before: bool = GameSettings.reduced_effects()
 	var why: String = ""
