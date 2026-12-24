@@ -15,6 +15,7 @@ const RULES: Dictionary = {
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
 	"eight_months_late": preload("res://scripts/quest/birthday_quest.gd"),
 	"the_goat_ate_the_small_print": preload("res://scripts/quest/goat_print.gd"),
+	"a_small_cloud": preload("res://scripts/quest/yard_quests.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

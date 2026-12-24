@@ -2008,6 +2008,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(target):
 			targets[player] = target
 	PetFollower.sync(_walkers, _pet_followers, targets, null, delta)
+	StormCloud.on_farm(_walkers, delta)
 	# After every node's _process (the camera moves in its own), so the label is
 	# placed with this frame's view.
 	_update_verb_prompt.call_deferred()

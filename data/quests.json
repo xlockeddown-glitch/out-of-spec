@@ -1339,6 +1339,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "[PLACEHOLDER] Draft lines for Tibby's cloud oven.",
+      "id": "a_small_cloud", "kind": "story", "giver": "tibby", "title": "A Small Cloud Follows You Home", "scope": "farm",
+      "side": true, "queue": true, "gates": {},
+      "offer": {"when": "state_is", "state": "maybe_yard_stage", "is": ["open"]},
+      "offer_line": "My oven bakes clouds. They come out cross. Can you visit the Maybe?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tibby about the clouds at the Maybe.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["asked", "loose", "timed", "lagged", "baked", "settled"]},
+        {"id": "loose", "text": "Open the cloud oven in the Test Yard.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["loose", "timed", "lagged", "baked", "settled"]},
+        {"id": "timed", "text": "Read the plate on the oven. Time a thermometer in the dip baths.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["timed", "lagged", "baked", "settled"]},
+        {"id": "lagged", "text": "Work out how far behind the oven's thermometer runs.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["lagged", "baked", "settled"]},
+        {"id": "baked", "text": "Open the oven door at the right reading.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["baked", "settled"]},
+        {"id": "settled", "text": "Choose where the clouds live, at the oven.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["settled"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "White and sleepy, every time now. Sorry about the weather!"}
+    },
+    {
       "_note": "[PLACEHOLDER] Offer, directions and phone line.",
       "id": "the_goat_ate_the_small_print", "kind": "story", "giver": "pru", "title": "The Goat Ate the Small Print", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "twelve_hundred_tall"},

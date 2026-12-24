@@ -369,6 +369,10 @@ func _wall(state: Dictionary) -> void:
 		_text(card, story.title, 24, GREEN)
 		_text(card, story.sorry.mistake)
 		_text(card, story.sorry.lesson, 20, GREEN)
+	if YardQuests.sorry_card():
+		var weather := _card(_body)
+		_text(weather, YardQuests.line("card_title"), 24, GREEN)
+		_text(weather, YardQuests.line("card_line"))
 	if GameState.maybe_ending == "wall":
 		var plaque := _card(_body, MINT)
 		_text(plaque, MaybeCase._find(MaybeCase.ending().get("choices", []), "wall").get("plaque", ""), 22, GREEN)

@@ -360,6 +360,8 @@ static func read(farm: Node, id: String, who: String) -> String:
 				farm._award_xp("calibrate_player", player)  # [PLACEHOLDER] one bench calibration each
 				NpcMoods.event(farm, "quest_done", "", player, "tibby")
 	farm.maybe_changed.emit()
+	if done:
+		farm.side_quests()  # The yard's own quests wait for a solved case (slice 605).
 	return ""
 
 

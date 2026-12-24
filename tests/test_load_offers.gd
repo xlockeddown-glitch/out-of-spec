@@ -226,6 +226,20 @@ static func _before_hill(farm: Node) -> void:
 	farm.groundfall_state.vote = {"step": 4, "quade": true, "dov": true, "choice": "stay", "who": GameState.HOST_PLAYER_ID, "day": 2, "met": 3}
 
 
+## Slice 605: the Test Yard is open, and Tibby has not asked about the oven yet.
+static func _before_cloud(farm: Node) -> void:
+	farm.maybe_state = MaybeCase.clean()
+	farm.maybe_state.solved.assign(["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"])
+	farm.maybe_state.sign = "yes"
+	# It is queued: clear the calendar's earlier quests, or they fill the mornings.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest["id"] == "a_small_cloud":
+			break
+		# A gated one stays shut anyway, and some keep a book that "done" alone would break.
+		if QuestQueue.is_queued(quest) and (quest.get("gates", {}) as Dictionary).is_empty():
+			_done(farm, quest["id"])
+
+
 func _cases() -> Array:
 	return [
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
@@ -273,6 +287,7 @@ func _cases() -> Array:
 		[ElevatorMissing.QUEST_ID, _before_missing, "elevator_stage", "agreed"],
 		[ElevatorTop.QUEST_ID, _before_top, "elevator_stage", "counted"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
+		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
 	]
 
 
