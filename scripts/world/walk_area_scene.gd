@@ -10,6 +10,8 @@ extends Node3D
 
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = WalkArea.REACH_M
+## For a guest whom the host never let into this room.
+const SHUT_OUT_TEXT: String = "The host's game did not see you use that door. You are back on the farm."
 const TOAST_SECONDS: float = 3.0
 ## The car's light with its lamps out. [PLACEHOLDER]
 const LAMPS_OUT_ENERGY: float = 0.12
@@ -116,6 +118,8 @@ var change_scene: Callable = Callable()
 
 var _root: Node3D
 var _interactions: Dictionary = {}
+var _side_door_clicks: Dictionary[String, Clickable] = {}
+var _by_side_door: bool = false
 var _hint: Label
 var _readout: Label
 var _bar: StaminaBar
@@ -166,6 +170,7 @@ var _tips_told: int = 0
 static func begin(for_area: String, rover_pose: Transform3D) -> void:
 	area_id = for_area
 	arrive_cell = Vector2i(-1, -1)
+	SideRooms.clear_arrival()
 	ZoneDepth.arrive_at = rover_pose
 	ZoneDepth.arrive_pending = true
 	ZoneDepth.arrive_from = for_area
@@ -295,6 +300,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_watch_leave(delta)
+	if CoopWalkers.is_shut_out() and not _leaving:
+		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT)
 	if _elevator != null:
 		_update_elevator(delta)
 	if area.id == ElevatorRooms.CAR_ID:
@@ -310,7 +317,7 @@ func _process(delta: float) -> void:
 	track_cell()
 	_bar.set_stamina(stamina)
 	_readout.text = readout_text()
-	if _elevator == null or not _leaving:
+	if not _by_side_door and (_elevator == null or not _leaving):  # the host judges a door by the last pose
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
 	_show_friends(delta)
 	_torch.omni_range = WalkAreaState.DARK_TORCH_M if _lamps_out else state.light_reach_m(area.world_to_cell(walker.global_position))
@@ -497,6 +504,13 @@ func refresh() -> void:
 		click.collision_layer = 8 if click.visible else 0
 	if pieces != null:
 		pieces.refresh()
+	for door_id: String in _side_door_clicks:
+		var entry: Dictionary = SideRooms.door(door_id)
+		var open: bool = not entry.is_empty() and SideRooms.is_open_from(entry, area.id, GameState)
+		var click: Clickable = _side_door_clicks[door_id]
+		click.enabled = open
+		click.visible = open
+		click.collision_layer = 8 if open else 0
 	_refresh_valves()
 
 
@@ -571,6 +585,17 @@ func nearest_target() -> Dictionary:
 			if distance <= best_d:
 				best_d = distance
 				best = "deposit:" + str(node.id)
+	for door_id: String in _side_door_clicks:
+		var click: Clickable = _side_door_clicks[door_id]
+		if not click.enabled:
+			continue
+		var end: Dictionary = SideRooms.end_in(SideRooms.door(door_id), area.id)
+		if end.is_empty():
+			continue
+		var d: float = _dist(area.cell_to_world(end["cell"]))
+		if d <= best_d:
+			best_d = d
+			best = "door:" + door_id
 	if area.has_exit():
 		var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 		if hatch_d <= best_d:
@@ -877,13 +902,50 @@ func use_stairs(stair_id: String) -> void:
 		stair = area.stair_in(stair_id)
 		if stair.is_empty():
 			return
+	# TODO(319): award navigation XP (optional)
+	_swap_to_area(str(stair["to_area"]), stair["to_cell"])
+
+
+func _on_side_door(door_id: String) -> void:
+	var entry: Dictionary = SideRooms.door(door_id)
+	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
+		return
+	var end: Dictionary = SideRooms.end_in(entry, area.id)
+	if end.is_empty() or not _near(area.cell_to_world(end["cell"])):
+		return
+	use_side_door(door_id)
+
+
+func use_side_door(door_id: String) -> void:
+	if _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
+		return
+	var entry: Dictionary = SideRooms.door(door_id)
+	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
+		return
+	var other: Dictionary = SideRooms.other_end(entry, area.id)
+	if other.is_empty():
+		return
+	var target_area: String = str(other.get("area", ""))
+	_by_side_door = true
+	if target_area == "":
+		_leave_to_farm(door_id)
+		return
+	_swap_to_area(target_area, other["land"])
+
+
+## Out to the farm by a side door ("": beside the rover), not by the way this visit came in.
+func _leave_to_farm(door_id: String, word: String = "") -> void:
+	SideRooms.set_arrival(door_id, word)
+	_go_out(SceneSwitcher.FARM_SCENE)
+
+
+func _swap_to_area(to_area: String, to_cell: Vector2i) -> void:
 	var previous_area: String = area_id
 	var previous_cell: Vector2i = arrive_cell
 	_leaving = true
 	_leave_undo = [previous_area, previous_cell]
-	# TODO(319): award navigation XP (optional)
-	area_id = str(stair["to_area"])
-	arrive_cell = stair["to_cell"]
+	area_id = to_area
+	arrive_cell = to_cell
 	if change_scene.is_valid():
 		change_scene.call(SCENE_PATH)
 	else:
@@ -894,6 +956,8 @@ func _cancel_stairs(previous_area: String, previous_cell: Vector2i) -> void:
 	area_id = previous_area
 	arrive_cell = previous_cell
 	_leaving = false
+	_by_side_door = false
+	SideRooms.clear_arrival()
 	if _elevator != null:
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 	_leave_stuck_s = 0.0
@@ -922,10 +986,19 @@ func _on_hatch() -> void:
 func leave() -> void:
 	if _leaving:
 		return
+	if not _side_door_clicks.is_empty():
+		if area.no_hatch and area.stairs.is_empty():
+			_leave_to_farm(SideRooms.way_to_farm(area.id))  # out of air or too cold
+			return
+		if not SceneSwitcher.is_zone_scene(area.exit_scene):
+			ZoneDepth.arrive_from = area.id  # they may have come in by another room's hatch
+	_go_out(area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE)
+
+
+func _go_out(path: String) -> void:
 	_leaving = true
 	_leave_undo = [area_id, arrive_cell]
 	arrive_cell = Vector2i(-1, -1)
-	var path: String = area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE
 	if change_scene.is_valid():
 		change_scene.call(path)
 	else:
@@ -1418,6 +1491,7 @@ func _build_props() -> void:
 	pieces.build(_root)
 	_build_puzzle_props()
 	_build_ruin_props()
+	_build_side_doors()
 	if area.has_exit():
 		var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
@@ -1825,6 +1899,16 @@ func _build_ruin_props() -> void:
 			continue
 		var size: Vector3 = PROP_SIZES[kind]
 		_root.add_child(CaveProps.build(CaveProps.variant(kind, piece["cell"]) if kind == "crate" else kind, area.cell_to_world(piece["cell"]), size, PROP_COLORS[kind]))
+
+
+func _build_side_doors() -> void:
+	var press: String = Controls.prompt(&"interact")
+	for entry: Dictionary in SideRooms.doors_of(area.id):
+		var door_id: String = str(entry["id"])
+		var end: Dictionary = SideRooms.end_in(entry, area.id)
+		var at: Vector3 = area.cell_to_world(end["cell"])
+		var text: String = str(end.get("text", "Door"))
+		_side_door_clicks[door_id] = _click(at, "%s: press %s." % [text, press], _on_side_door.bind(door_id), "door:" + door_id, true)
 
 
 func _click(at: Vector3, hint: String, on_click: Callable, target_key: String = "", check_reach: bool = false) -> Clickable:

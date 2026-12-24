@@ -175,6 +175,11 @@ func _ready() -> void:
 	start(CoopSession, GameState, CoopRovers)
 
 
+func _exit_tree() -> void:
+	if self == CoopWalkers:  # the game closes; a test's own copy leaves the table alone
+		SideRooms.let_go()
+
+
 func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	session = with_session
 	farm = with_farm
@@ -827,6 +832,13 @@ func forget() -> void:
 	in_area.clear()
 	_left_room.clear()
 	_area_at.clear()
+	_side_passes.clear()
+	_side_ready.clear()
+	_side_left.clear()
+	_side_refused.clear()
+	_side_unseen_at = -1
+	_side_shut_out = false
+	SideRooms.clear_arrival()
 	out.clear()
 	riding.clear()
 	_heard_at.clear()
@@ -845,6 +857,7 @@ func forget() -> void:
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
 	if not _is_guest() and not is_in_area(player_id, area_id):
 		_release_bench(player_id)
+		WalkPuzzles.forget_player(player_id)
 		farm.visit_walk_area(area_id, player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
@@ -887,23 +900,32 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 	var from_cave: bool = is_in_area(player_id, SingingCave.ID)
 	if in_area.has(player_id):
 		var room: String = _area_of(player_id)
+		var last_at: Vector3 = spot(in_area[player_id].pose)
 		if not _is_guest() and ElevatorRooms.has(room):
-			_note_doors(player_id, room, spot(in_area[player_id].pose), now)
+			_note_doors(player_id, room, last_at, now)
 		_move_area(player_id, "", func() -> void: in_area.erase(player_id))
 		if not _is_guest() and (room == ElevatorRooms.LOBBY_ID or (farm != null and farm.elevator_state["second_at"] == player_id)):
 			ElevatorBottom.check_hold(farm)
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
-		if from_b_shift:
-			_up_the_ladder(player_id)
-		if from_quiet_house:
-			_out_of_the_house(player_id)
-		if from_burrow_end:
-			_out_of_burrow_end(player_id)
-		if from_cave:
-			_out_of_the_cave(player_id)
+		var left_by_side_farm: bool = false
+		if not _is_guest():
+			left_by_side_farm = _note_side_doors(player_id, room, last_at, now)
+		if not left_by_side_farm:
+			if from_b_shift:
+				_up_the_ladder(player_id)
+			if from_quiet_house:
+				_out_of_the_house(player_id)
+			if from_burrow_end:
+				_out_of_burrow_end(player_id)
+			if from_cave:
+				_out_of_the_cave(player_id)
 		if player_id == farm.local_player_id and _is_guest():
-			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, ""])
+			_side_unseen_at = -1
+			_side_shut_out = false
+			# A room with side doors is named, so a late word can't throw anyone out of the next room.
+			var word: String = "" if SideRooms.doors_of(room).is_empty() else SIDE_LEFT_TAG + room
+			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, word])
 
 
 ## Host: a guest who climbs out of B Shift stands by the hatch, on foot. Their own screen does
@@ -1030,11 +1052,11 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	if not is_pose(pose) or absf(pose[4]) > AREA_MAX_MPS:
 		return
 	var area_id: String = pose[5]
-	if area_id == "":
-		_hatch_pass.erase(player_id)
-		_house_pass.erase(player_id)
-		_burrow_pass.erase(player_id)
-		_cave_pass.erase(player_id)
+	if area_id == "" or area_id.begins_with(SIDE_LEFT_TAG):
+		var room: String = area_id.trim_prefix(SIDE_LEFT_TAG)
+		if room != "" and is_in_area(player_id) and not is_in_area(player_id, room):
+			return  # a late word about a room they are out of already
+		_wipe_passes(player_id)
 		leave_area(player_id, now)
 		return
 	var area: WalkArea = WalkArea.get_area(area_id)
@@ -1059,9 +1081,13 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 			_count_walk(player_id, last, at)
 	elif not _may_enter_area(player_id, area, at, now):
 		_refuse(player_id, "an area entry at %s" % [at], now)
+		if not SideRooms.doors_of(area_id).is_empty():
+			_side_refused[player_id] = [area_id, now]
 		return
+	_side_refused.erase(player_id)
 	WalkAreaXp.walked(farm, player_id, area, at, not is_in_area(player_id, area_id), now)
 	enter_area(player_id, area_id, pose.slice(0, 5))
+	_side_ready[player_id] = _side_doors_near(area, at, [])
 	if ElevatorRooms.has(area_id):
 		# Walk messages can get lost, the one that says they left too.
 		_note_doors(player_id, area_id, at, now)
@@ -1157,6 +1183,8 @@ func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int)
 ## screen checks that it stopped; the host checks the place only, see below); the
 ## entry is at the airlock start or where a stair from the other floor lands.
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = Time.get_ticks_msec()) -> bool:
+	if _may_enter_side_room(player_id, area, at, now):
+		return true
 	if area.id == BShift.ID:  # slice 420
 		return _may_enter_b_shift(player_id, area, at)
 	if area.id == QuietHouse.ID:  # slice 422
@@ -1218,7 +1246,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 		else:
 			area_walked(player_id, pose, now)
 		return
-	if not is_out_on_farm(player_id) or _is_guest():
+	if _is_guest() or not (is_out_on_farm(player_id) or _side_back_on_farm(player_id, pose, now)):
 		return
 	var heard: int = int(_heard_at.get(player_id, now))
 	_heard_at[player_id] = now
@@ -1245,6 +1273,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 			farm.tractor_note_move(player_id, spot(out[player_id]), to)
 	_reach[player_id] = [left - distance, now]
 	out[player_id] = pose
+	_side_on_farm(player_id)
 
 
 ## Host: a guest says where it walks in a zone. Only one the host already has on foot
@@ -1326,6 +1355,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 				enter_area(player_id, pose[5], pose.slice(0, 5))
 		elif player_id != own or not is_in_area(own):
 			out[player_id] = pose
+	_side_told(poses.get(own, []), now)
 	var told: bool = is_out(own)
 	if told != mine.is_empty():
 		# Both say the same. The host may not have taken where this walker went. In a zone
@@ -1371,6 +1401,10 @@ func _on_player_left(player_id: String) -> void:
 	_burrow_pass.erase(player_id)
 	leave_area(player_id)
 	forget_room(player_id)
+	_side_ready.erase(player_id)
+	_side_passes.erase(player_id)
+	_side_left.erase(player_id)
+	_side_refused.erase(player_id)
 	on_moon.erase(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
@@ -1471,6 +1505,163 @@ func _is_crew_due(what: Variant, now: int) -> bool:
 
 func _is_guest() -> bool:
 	return session._farm_commands().guest
+
+
+# --- Side rooms (slice 601) ------------------------------------------------------
+# A guest starts in a room only at the landing of a door they used a moment ago (SideRooms).
+
+## "I left", with the room's name behind it.
+const SIDE_LEFT_TAG: String = "left:"
+
+## Host: player -> [{ "area", "land", "at", "from" }], one for each door they may have gone
+## through. "from" is the room they left by it, "" for a door opened on the farm.
+var _side_passes: Dictionary = {}
+## Host: player -> ids of the doors open and in reach at their last accepted pose, so a door
+## that shuts a moment later still lets them through.
+var _side_ready: Dictionary = {}
+## Host: player -> [room, spot, time] they left. If their screen could not open the next
+## room, they are still there.
+var _side_left: Dictionary = {}
+## Host: player -> [room, time] of the last side room they were refused in.
+var _side_refused: Dictionary = {}
+## Guest: since when the host has not had this player in the side room they are in, or -1.
+var _side_unseen_at: int = -1
+var _side_shut_out: bool = false
+
+
+## Host: `player_id` opened a door on the farm and may go in at its landing. The command that
+## calls this has checked that they stand at the door.
+func open_side_door(player_id: String, door_id: String, now: int = Time.get_ticks_msec()) -> void:
+	var entry: Dictionary = SideRooms.door(door_id)
+	if SideRooms.end_in(entry, "").is_empty() or not SideRooms.is_open(entry, farm):
+		return
+	var other: Dictionary = SideRooms.other_end(entry, "")
+	_side_left.erase(player_id)
+	_side_passes[player_id] = [{ "area": other["area"], "land": other["land"], "at": now, "from": "" }]
+
+
+## Guest: the host does not have this player in the room their screen shows.
+func is_shut_out() -> bool:
+	return _side_shut_out
+
+
+func _wipe_passes(player_id: String) -> void:
+	_hatch_pass.erase(player_id)
+	_house_pass.erase(player_id)
+	_burrow_pass.erase(player_id)
+	_cave_pass.erase(player_id)
+	_side_passes.erase(player_id)
+
+
+## Ids of the side doors of `area` in reach of `at` that are open now or named in `ready`.
+func _side_doors_near(area: WalkArea, at: Vector3, ready: Array) -> Array[String]:
+	var found: Array[String] = []
+	for entry: Dictionary in SideRooms.doors_of(area.id):
+		var id: String = entry["id"]
+		var door_at: Vector3 = area.cell_to_world(SideRooms.end_in(entry, area.id)["cell"])
+		if at.distance_to(door_at) <= WalkArea.REACH_M + AREA_SLACK_M \
+				and (id in ready or SideRooms.is_open_from(entry, area.id, farm)):
+			found.append(id)
+	return found
+
+
+## Host: a guest is out of `room`, last seen at `at`. Notes a pass for each door in reach there.
+## Says true when they came out on the farm by a side door, and stands them at it.
+func _note_side_doors(player_id: String, room: String, at: Vector3, now: int, gone: bool = true) -> bool:
+	var ready: Array = _side_ready.get(player_id, [])
+	_side_ready.erase(player_id)
+	if player_id == farm.local_player_id or SideRooms.doors_of(room).is_empty():
+		return false
+	var area: WalkArea = WalkArea.get_area(room)
+	var passes: Array[Dictionary] = []
+	var farm_door: String = ""
+	var nearest: float = at.distance_to(area.cell_to_world(area.hatch_cell)) if area.has_exit() else INF
+	for id: String in _side_doors_near(area, at, ready):
+		var entry: Dictionary = SideRooms.door(id)
+		var other: Dictionary = SideRooms.other_end(entry, room)
+		if other["area"] != "":
+			passes.append({ "area": other["area"], "land": other["land"], "at": now, "from": room })
+			continue
+		var distance: float = at.distance_to(area.cell_to_world(SideRooms.end_in(entry, room)["cell"]))
+		if distance <= nearest:
+			nearest = distance
+			farm_door = id
+	_side_passes[player_id] = passes
+	if not gone:
+		return false
+	_side_left[player_id] = [room, at, now]
+	if farm_door == "" and passes.is_empty() and area.no_hatch and area.stairs.is_empty():
+		farm_door = SideRooms.way_to_farm(room)  # out of air: their own screen puts them there too
+	if farm_door == "":
+		return false
+	var there: Vector3 = SideRooms.farm_spot(farm_door, farm)
+	if there.is_finite() and player_id in session.players and farm.place_of(player_id) == ZonePresence.FARM:
+		stand(player_id, there, now + ARRIVAL_MS)
+	return true
+
+
+## Host: whether a noted pass lets `player_id` start in `area` at `at`. False says nothing about
+## the older ways in, which are asked next.
+func _may_enter_side_room(player_id: String, area: WalkArea, at: Vector3, now: int) -> bool:
+	if SideRooms.doors_of(area.id).is_empty() or farm.place_of(player_id) != ZonePresence.FARM:
+		return false
+	var from: String = _area_of(player_id)
+	if from != "" and not SideRooms.doors_of(from).is_empty():
+		# The word that they left got lost: go by where they were last seen.
+		_note_side_doors(player_id, from, spot(in_area[player_id].pose), int(_heard_at.get(player_id, now)), false)
+	var ok: bool = false
+	var left: Array = _side_left.get(player_id, [])
+	if from == "" and not left.is_empty() and left[0] == area.id:
+		ok = now - int(left[2]) <= ARRIVAL_MS and at.distance_to(left[1]) <= AREA_ENTRY_M
+	for noted: Dictionary in _side_passes.get(player_id, []):
+		if noted["area"] == area.id and now - int(noted["at"]) <= ARRIVAL_MS \
+				and at.distance_to(area.cell_to_world(noted["land"])) <= AREA_ENTRY_M:
+			ok = true
+	if ok:
+		_wipe_passes(player_id)
+		_side_left.erase(player_id)
+	return ok
+
+
+## Host: a guest refused in a side room gives up and comes out at one of its farm doors
+## (WalkAreaScene). Here they are still in the room before it, or nowhere, so that first pose on
+## the farm puts them at the door. No other pose puts anyone out.
+func _side_back_on_farm(player_id: String, pose: Array, now: int) -> bool:
+	var refused: Array = _side_refused.get(player_id, [])
+	if refused.is_empty() or now - int(refused[1]) > ARRIVAL_MS or not is_sane(pose) or not player_id in session.players \
+			or farm.place_of(player_id) != ZonePresence.FARM or is_riding(player_id) or on_moon.has(player_id):
+		return false
+	for entry: Dictionary in SideRooms.doors_of(refused[0]):
+		var there: Vector3 = SideRooms.farm_spot(entry["id"], farm)
+		if there.is_finite() and Vector2(there.x, there.z).distance_to(Vector2(pose[0], pose[2])) <= AREA_ENTRY_M:
+			leave_area(player_id, now)
+			_wipe_passes(player_id)
+			stand(player_id, there, now)
+			return true
+	return false
+
+
+## Host: a guest walks on the farm, so they are through with the room they left. A door they
+## just opened on the farm still counts.
+func _side_on_farm(player_id: String) -> void:
+	_side_left.erase(player_id)
+	_side_refused.erase(player_id)
+	var passes: Array = _side_passes.get(player_id, [])
+	if not passes.is_empty() and passes[0]["from"] != "":
+		_side_passes.erase(player_id)
+
+
+## Guest: `pose` is where the host has this player. A room it goes on refusing is left
+## (WalkAreaScene), or the friends would never see them.
+func _side_told(pose: Array, now: int) -> void:
+	var room: String = _area_of(farm.local_player_id)
+	if room == "" or SideRooms.doors_of(room).is_empty() or (pose.size() == 6 and pose[5] == room):
+		_side_unseen_at = -1
+		_side_shut_out = false
+	elif _side_unseen_at < 0:
+		_side_unseen_at = now
+	elif now - _side_unseen_at > SILENT_MS:
+		_side_shut_out = true
 
 
 # --- On a moon, on the deck and below it (MoonWalkers) ----------------------------------
