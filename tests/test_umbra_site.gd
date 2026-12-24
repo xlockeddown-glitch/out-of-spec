@@ -7,6 +7,7 @@ const Patch: GDScript = preload("res://tests/test_claim_patch.gd")
 const Paths: GDScript = preload("res://tests/test_drawn_paths.gd")
 const ORE_SEEDS: int = 50
 const SEEDS: Array[int] = [0, 7, 99, 357, 424242]
+const BOULDER_SEEDS: int = 60
 const FAR_M: float = 5.0  # A piece this far off the circle is none of the camp's business.
 const QUEST_GAP_M: float = 8.0
 const RISE_M: float = 0.58
@@ -447,7 +448,7 @@ func _crowded_problem(old: Node, host: Node, joiner: Node) -> String:
 	var at: Vector2 = (Vector2(hole) + Vector2.ONE * 0.5) * Terrain.CELL_M
 	var flat: float = Terrain.height(at, {} as Dictionary[Vector2i, int])
 	old.rover_transforms[old.ROVER] = Transform3D(Basis.IDENTITY, Vector3(at.x, Terrain.height(at, old.dug), at.y))
-	CoopWalkers.out.assign({"friend": [at.x, Terrain.height(at, old.dug), at.y]})
+	CoopWalkers.out.assign({"friend": [at.x, Terrain.height(at, old.dug), at.y, 0.0, 0.0]})
 	old.stone = 7
 	var stone: int = 7
 	var credits: int = old.credits
@@ -480,6 +481,59 @@ func _crowded_problem(old: Node, host: Node, joiner: Node) -> String:
 	if why != "" or joiner.stone != stone or joiner.credits != credits or not joiner.structures.is_empty() or not joiner.dug.is_empty():
 		return "A guest's copy differs from the host's. %s" % why
 	return ""
+
+
+## A boulder two cells wide is taken away whole when one of its cells is the camp's, so the cells it had
+## outside the circle must be free too: to dig, to build on, and for a parked rover to stay where it is.
+func test_a_boulder_the_camp_hid_blocks_nothing_beside_it() -> String:
+	var none: Dictionary[Vector2i, int] = {}
+	var looked: int = 0
+	var problem: String = ""
+	for world_seed: int in BOULDER_SEEDS:
+		for prop: Dictionary in BigScatter.props(world_seed):
+			var cells: Array[Vector2i] = prop["cells"]
+			if not cells.any(UmbraCamp.on_footprint):
+				continue
+			for cell: Vector2i in cells:
+				if UmbraCamp.on_footprint(cell) or problem != "":
+					continue
+				looked += 1
+				var at: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+				var pose := Transform3D(Basis.IDENTITY, Vector3(at.x, _ground(at), at.y))
+				if HillDressing.clear_of_rocks(at, world_seed) != at or FarmBoulders.clear_of_rocks(at, world_seed) != at:
+					continue
+				var answer: String = SurfaceScatter.ground_edit_problem(cell, none, none, world_seed)
+				if answer == "A boulder is in the way.":
+					problem = "Seed %d: cell %s is kept by a boulder nobody sees." % [world_seed, cell]
+				elif SurfaceScatter.nudge_saved_pose(pose, world_seed, none, none) != pose:
+					problem = "Seed %d: a rover at %s is moved for a boulder nobody sees." % [world_seed, cell]
+	if problem != "":
+		return problem
+	return "" if looked > 0 else "No seed has a boulder over the camp's rim."
+
+
+## Ore that grew under the camp before the society came could never be dug: it moves, once.
+func test_ore_grown_under_the_camp_moves_off_it() -> String:
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var farm: Node = GameStateScript.new()
+	farm.build_registry()
+	farm.set_world_seed(561)
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var under: Vector2i = Terrain.cell_at(UmbraCamp.CENTER)
+	farm.new_pockets.assign([under])
+	var phoned: int = farm.phone_count
+	var settled: int = RiverSave.settle(farm)
+	var problem: String = ""
+	if settled != 1 or farm.new_pockets.size() != 1 or farm.new_pockets[0] == under or UmbraCamp.on_footprint(farm.new_pockets[0]):
+		problem = "The ore should move off the camp: %d settled, %s." % [settled, farm.new_pockets]
+	elif farm.phone_count != phoned:
+		problem = "Nothing of the player's was taken up, so nobody phones."
+	elif RiverSave.settle(farm) != 0:
+		problem = "A second load should change nothing."
+	farm.free()
+	FarmCommands.guest = held_guest
+	return problem
 
 
 func test_a_farm_with_nothing_there_gets_no_message() -> String:

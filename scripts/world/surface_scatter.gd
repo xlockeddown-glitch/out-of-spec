@@ -691,7 +691,7 @@ static func nearest_clear_cell(start: Vector2i, blocked: Dictionary[Vector2i, bo
 ## Mirrors BigScatter.refresh: any edit on a footprint cell hides the prop.
 static func _big_prop_hidden(index: int, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> bool:
 	for cell: Vector2i in _big_footprints[index]:
-		if dug.get(cell, 0) > 0 or pieces.has(cell):
+		if dug.get(cell, 0) > 0 or pieces.has(cell) or UmbraCamp.on_footprint(cell):
 			return true
 	return false
 

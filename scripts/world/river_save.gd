@@ -100,7 +100,7 @@ static func _settle_umbra_camp(gs: Node) -> int:
 		gs._lift_to_ground()  # a rover parked in a hole there stands on the filled ground
 	if taken > 0 and gs.is_inside_tree():
 		gs.post_phone(UmbraCamp.SETTLE_PHONE)
-	return taken
+	return taken + _move_pockets(gs, mine)  # ore grown there since could never be dug
 
 
 ## Where the Quills' ship lands (slice 408), kept free on every farm the same way.
