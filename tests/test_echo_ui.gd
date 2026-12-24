@@ -230,7 +230,36 @@ func _now() -> Dictionary:
 
 # --- The room ---------------------------------------------------------------------
 
-## The gate runs this file once in each look.
+func test_the_nooks_are_holes_in_the_rock() -> String:
+	return await _run(_nook_rock)
+
+
+## Behind each curtain is a hole with a back, two sides, a floor and rock over it, and the room itself stands no
+## block on any other rock cell: that rock is the merged floor's (CrawlGround).
+func _nook_rock() -> void:
+	var room: Node = _scene.find_child("SingingCaveRoom", true, false)
+	var faces := PackedVector3Array()
+	for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", false, false):
+		faces.append_array(part.global_transform * part.mesh.get_faces())
+		var box: AABB = part.global_transform * part.mesh.get_aabb()
+		var cell: Vector2i = _scene.area.world_to_cell(box.get_center())
+		if box.size.x > 1.95 and box.size.z > 1.95 and cell not in SingingCave.NOOKS:
+			_problems.append("The room has a block of its own at %s, on top of the rock there." % cell)
+	var rock := TriangleMesh.new()
+	rock.create_from_faces(faces)
+	for nook: int in SingingCave.NOOKS.size():
+		var out := Vector3(SingingCave.faces(nook).x, 0.0, SingingCave.faces(nook).y)
+		var mid: Vector3 = _scene.area.cell_to_world(SingingCave.NOOKS[nook]) + Vector3.UP * 1.2
+		# From the middle of the hole: where it looks, and how far off the rock should be there.
+		for look: Array in [["back", -out, 0.9], ["left", out.cross(Vector3.UP), 0.88], ["right", Vector3.UP.cross(out), 0.88], ["top", Vector3.UP, 1.2], ["floor", Vector3.DOWN, 1.16]]:
+			var hit: Dictionary = rock.intersect_ray(mid + Vector3(0.013, 0.011, 0.017), look[1])
+			if hit.is_empty() or absf(mid.distance_to(hit.position) - float(look[2])) > 0.1:
+				_problems.append("Nook %d has no %s where it should be: %s" % [nook, look[0], hit.get("position", "nothing")])
+		var ahead: Dictionary = rock.intersect_ray(mid, out)
+		if not ahead.is_empty() and mid.distance_to(ahead.position) < 1.9:  # Farther off is the cave's other side.
+			_problems.append("Nook %d is walled up in front, at %s." % [nook, ahead.position])
+
+
 func test_the_cave_is_built_and_e_opens_everything() -> String:
 	return await _run(_room)
 
