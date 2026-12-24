@@ -189,12 +189,12 @@ func test_a_quick_second_press_leaves_the_meter_out() -> String:
 		scene.walker.position = scene.area.cell_to_world(UmbraStone.SHELF)
 		CoopWalkers.area_moved(scene.area.id, scene.walker.position, 0.0, 0.0)
 		for want: bool in [true, false]:
-			scene.use_nearest()
-			scene.use_nearest()
-			await _frames(1)
-			scene.use_nearest()
-			if place.is_out() != want:
-				return "A quick second press undid the first (out should be %s)." % want
+			for press: int in 4:
+				scene.use_nearest()
+				if press == 2:
+					await _frames(1)
+				if place.is_out() != want:
+					return "After quick press %d the meter should be %s." % [press + 1, "out" if want else "in"]
 			OS.delay_msec(UmbraPage.HOLD_MS + 20)
 		return "")
 
