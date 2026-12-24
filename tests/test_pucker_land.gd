@@ -273,6 +273,118 @@ func test_old_save_is_settled_once() -> String:
 	return problem
 
 
+## A farm with the North Drain's iron door shut or open.
+func _farm_with_door(open: bool) -> Node:
+	var gs: Node = _farm()
+	gs.pucker_state = PuckerCase.clean()
+	if open:
+		gs.pucker_state["mark"] = "door"
+	return gs
+
+
+## Meters from a rover's body, 1.6 m by 2.4 m, to what is solid of the headwall.
+func _body_gap_m(rover: Transform3D, open: bool) -> float:
+	var gap: float = INF
+	for x: int in 9:
+		for z: int in 13:
+			var part: Vector3 = rover * Vector3(-0.8 + 0.2 * x, 0.0, -1.2 + 0.2 * z)
+			gap = minf(gap, PuckerLook.headwall_gap_m(Vector2(part.x, part.z), open))
+	return gap
+
+
+## Slice 550. The North Drain's headwall grew: a save made standing or parked where it is now
+## goes to free ground beside it, once. Its west end is outside the lake's bare ring.
+func test_a_save_inside_the_headwall_comes_out() -> String:
+	var held: Dictionary = CoopWalkers.out
+	var problem: String = ""
+	var shut: Array[Vector2] = [Vector2(67.05, -95.3), Vector2(67.2, -95.3), Vector2(68.1, -94.9), Vector2(69.5, -95.2), PuckerLake.PAD_WEST.get_center(), Vector2(71.8, -94.3), Vector2(72.4, -95.2)]
+	for open: bool in [false, true]:
+		var gs: Node = _farm_with_door(open)
+		var spots: Array[Vector2] = shut.duplicate()
+		if open:
+			spots.append(Vector2(67.6, -94.2))  # Where the open leaf is.
+		for at: Vector2 in spots:
+			if problem == "":
+				problem = _comes_out(gs, at, open)
+		if problem == "":
+			# Its middle is west of the wall, its nose is in it.
+			problem = _rover_comes_out(gs, Vector2(66.65, -95.0), -TAU / 4.0, open)
+		gs.free()
+	CoopWalkers.out = held
+	return problem
+
+
+func _comes_out(gs: Node, at: Vector2, open: bool) -> String:
+	if PuckerLook.headwall_gap_m(at, open) >= Walker.INSIDE_M:
+		return "%s is not in the headwall." % at
+	CoopWalkers.out = {"friend": [at.x, PuckerLook.on_ground(at).y, at.y, 0.0, 0.0]}
+	RiverSave.settle(gs)
+	var out: Vector3 = CoopWalkers.spot(CoopWalkers.out.friend)
+	var flat := Vector2(out.x, out.z)
+	var again: int = RiverSave.settle(gs)
+	CoopWalkers.out = {}
+	if PuckerLook.headwall_gap_m(flat, open) < Walker.RADIUS_M or flat.distance_to(at) > 1.6 or not Walker._is_free(flat) or absf(out.y - PuckerLook.on_ground(flat).y) > 0.01:
+		return "door %s: somebody at %s was put at %s." % [open, at, out]
+	if again != 0:
+		return "somebody at %s moved twice." % at
+	for turn: int in 4:
+		var why: String = _rover_comes_out(gs, at, TAU * turn / 8.0, open)
+		if why != "":
+			return why
+	return ""
+
+
+func _rover_comes_out(gs: Node, at: Vector2, turn: float, open: bool) -> String:
+	var parked := Transform3D(Basis(Vector3.UP, turn), PuckerLook.on_ground(at))
+	parked.origin.y = Terrain.highest_under(parked, gs.dug) + 0.05
+	if _body_gap_m(parked, open) > 0.0:
+		return "a rover at %s is not in the headwall." % at
+	gs.rover_transforms[gs.ROVER] = parked
+	RiverSave.settle(gs)
+	var rover: Transform3D = gs.rover_transforms[gs.ROVER]
+	var flat := Vector2(rover.origin.x, rover.origin.z)
+	if _body_gap_m(rover, open) < 0.05 or flat.distance_to(at) > 4.0 or not rover.basis.is_equal_approx(parked.basis):
+		return "door %s: a rover at %s turned %.1f was put at %s." % [open, at, turn, rover.origin]
+	for x: int in 9:
+		for z: int in 13:
+			var part: Vector3 = rover * Vector3(-0.8 + 0.2 * x, 0.0, -1.2 + 0.2 * z)
+			if PuckerLook.plan_gap_m(PuckerLook.pan_plan(), Vector2(part.x, part.z)) < 0.05:
+				return "a rover at %s was put in the pan, at %s." % [at, rover.origin]
+	if absf(rover.origin.y - Terrain.highest_under(rover, gs.dug) - 0.05) > 0.01 or PuckerLake.gap_m(flat) < Terrain.ROVER_REACH_M:
+		return "a rover at %s was put off the ground, at %s." % [at, rover.origin]
+	if RiverSave.settle(gs) != 0:
+		return "a rover from %s moved twice." % at
+	return ""
+
+
+## Slice 550. Close to the headwall without being in it, everybody stays exactly where they are.
+func test_legal_poses_by_the_headwall_stay() -> String:
+	var held: Dictionary = CoopWalkers.out
+	var problem: String = ""
+	# Door open, at, and a rover's turn or null on foot. The back of the wall is at z = -95.879.
+	for row: Array in [
+		[false, Vector2(70.0, -97.09), PI], [true, Vector2(70.0, -97.09), PI], [false, Vector2(68.5, -96.69), TAU / 4.0],
+		[true, Vector2(68.14, -94.65), null], [false, Vector2(67.6, -94.2), null], [false, Vector2(67.0, -93.6), TAU / 4.0],
+	]:
+		var gs: Node = _farm_with_door(row[0])
+		var ground: Vector3 = PuckerLook.on_ground(row[1])
+		var pose := Transform3D(Basis(Vector3.UP, row[2] if row[2] != null else 0.0), ground)
+		CoopWalkers.out = {}
+		if row[2] == null:
+			CoopWalkers.out = {"friend": [ground.x, ground.y, ground.z, 0.0, 0.0]}
+		else:
+			pose.origin.y = Terrain.highest_under(pose, gs.dug) + 0.05
+			gs.rover_transforms[gs.ROVER] = pose
+		var moved: int = RiverSave.settle(gs)
+		if moved != 0 or (row[2] == null and CoopWalkers.spot(CoopWalkers.out.friend) != ground) or (row[2] != null and gs.rover_transforms[gs.ROVER] != pose):
+			problem = "%s was moved." % [row]
+		gs.free()
+		if problem != "":
+			break
+	CoopWalkers.out = held
+	return problem
+
+
 func _settlement(old: Node, gs: Node, again: Node) -> String:
 	var wall := Vector2i(43, -45)
 	var kept := Vector2i(50, 50)
@@ -324,7 +436,8 @@ func test_parked_by_the_lake_stays_parked() -> String:
 	var way := Vector2(1, 1).normalized()
 	var shore: Vector2 = PuckerLake.CENTER + PuckerLake.RADII * way + (way / PuckerLake.RADII).normalized() * 0.5
 	var spots: Dictionary[String, Vector2] = {
-		"south pad": PuckerLake.PAD_SOUTH.get_center(), "west pad": PuckerLake.PAD_WEST.get_center(),
+		"south pad": PuckerLake.PAD_SOUTH.get_center(), "west pad": Vector2(69.2, -92.6),  # Before the headwall, which fills the pad since slice 550.
+		"behind the headwall": Vector2(70.0, -97.1),  # Its end 2 cm from the wall.
 		"shore": shore, "groove": PuckerLake.GROOVES[2][2],
 	}
 	for place: String in spots:
