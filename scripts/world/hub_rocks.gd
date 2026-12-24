@@ -132,10 +132,29 @@ static func _seated(kind: StringName, source: Mesh, fit: Transform3D, height: fl
 		for i: int in points.size():
 			points[i] = local * points[i]
 			directions[i] = (normals * directions[i]).normalized()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods(source, s))
 		mesh.surface_set_material(s, source.surface_get_material(s))
 	_made[key] = mesh
 	return mesh
+
+
+## The lighter far versions the importer made, which a mesh built from arrays would lose:
+## at play zoom the hubs would draw every salvage piece at full detail.
+static func _lods(source: Mesh, surface: int) -> Dictionary:
+	var out := {}
+	var data := RenderingServer.mesh_get_surface(source.get_rid(), surface)
+	var wide: bool = int(data.get("vertex_count", 0)) > 65535
+	for lod: Dictionary in data.get("lods", []):
+		var bytes: PackedByteArray = lod.index_data
+		var indices := PackedInt32Array()
+		if wide:
+			indices = bytes.to_int32_array()
+		else:
+			indices.resize(bytes.size() / 2)
+			for i: int in indices.size():
+				indices[i] = bytes.decode_u16(i * 2)
+		out[float(lod.edge_length)] = indices
+	return out
 
 
 ## The survey reads each fitting in its original frame. Fit the vertices, never

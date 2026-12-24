@@ -945,6 +945,11 @@ static func add_tunnel_mouth_dressing(parent: Node3D, hatch_at: Vector3) -> Node
 	root.add_child(TunnelLook.part(TunnelLook.cylinder(0.11, 0.52), Vector3(1.85, 0.68, -1.42), warm_pipe_mat, Vector3(90.0, 0.0, 0.0)))
 	for piece: Node in root.get_children():
 		MoonProps.soften(piece)
+		# Hand-thick posts and pipes do not need the engine's 64 sides.
+		var tube := (piece as MeshInstance3D).mesh as CylinderMesh
+		if tube != null:
+			tube.radial_segments = 20
+			tube.rings = 1
 	# Short flat conduit cable heading north toward the station east flank.
 	_add_cable_run(root, Vector3(1.85, 0.0, -3.1), 2.8, 90.0, dark_mat, caution_mat)
 	return root
