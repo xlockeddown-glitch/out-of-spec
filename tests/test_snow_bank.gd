@@ -290,7 +290,12 @@ func test_bank_waits_and_front_is_free() -> String:
 	for rover: bool in [true, false]:
 		var body: PhysicsBody3D = RigidBody3D.new() if rover else CharacterBody3D.new()
 		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
+		if rover:
+			var chassis := BoxShape3D.new()
+			chassis.size = Vector3(1.6, 1.0, 2.4)
+			shape.shape = chassis
+		else:
+			shape.shape = Walker.capsule()
 		body.add_child(shape)
 		body.position = rock.position + Vector3.UP
 		tree.root.add_child(body)
@@ -299,6 +304,8 @@ func test_bank_waits_and_front_is_free() -> String:
 		await Old.new()._step_physics(8)
 		if rock._body.collision_layer != 0:
 			why = "Solid over an arrival"
+		if body.test_move(body.global_transform, Vector3.BACK * 5):
+			why += "Trapped on the way out"
 		body.free()
 	var old: Dictionary = CoopWalkers.out.duplicate(true)
 	CoopWalkers.out[GameState.local_player_id] = [Site.CENTER.x, 0.0, Site.CENTER.y, 0.0, 0.0]
@@ -352,5 +359,24 @@ func test_neighbors_settle_in_one_save() -> String:
 				why += "Load %d: %d times: %s. " % [i, farm.phone_log.count(said), said]
 	if farm.dug:
 		why += "Holes left."
+	farm.free()
+	return why
+
+
+func test_old_pit_eases_only_the_steep_side() -> String:
+	var farm: Node = Farm.new()
+	farm.build_registry()
+	var outside: Vector2i = Terrain.cell_at(Site.CENTER + Vector2(5, 1))
+	farm.dug[outside] = 2
+	for cell: Vector2i in Terrain.neighbors(outside):
+		farm.dug[cell] = 1
+	var why: String = Terrain.dug_problem(farm.dug)
+	for load_number: int in 2:
+		why += farm.farm_from_dict(farm.farm_to_dict())
+		if farm.dug.get(outside) != 1 or Terrain.dug_problem(farm.dug) != "":
+			why += "Steep pit beside the bank on load %d" % load_number
+		for cell: Vector2i in Terrain.neighbors(outside):
+			if farm.dug.get(cell, 0) != (0 if Site.on_footprint(cell) else 1):
+				why += "Wrong depth at %s" % cell
 	farm.free()
 	return why
