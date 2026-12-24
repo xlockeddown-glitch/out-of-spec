@@ -1916,7 +1916,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "umbra_stage", "burrow_end_stage","groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "umbra_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -2357,8 +2357,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: float = NAN
 		return ElevatorCase.problem(data["elevator_state"])
 	# Slice 560
 	var umbra_now: float = GameClock.elapsed_days if is_nan(now) else now
-	if data.has("umbra_state") and UmbraCase.problem(data["umbra_state"], umbra_now) != "":
-		return UmbraCase.problem(data["umbra_state"], umbra_now)
+	var umbra_problem: String = UmbraCase.problem(data["umbra_state"], umbra_now) if data.has("umbra_state") else ""
+	if umbra_problem != "":
+		return umbra_problem
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2761,7 +2762,6 @@ func farm_from_dict(data: Dictionary) -> String:
 	MealBuffs.clear()
 	put_farm(data)
 	elevator_state = ElevatorCase.filled(elevator_state)
-	umbra_state = UmbraCase.filled(umbra_state)  # Slice 560
 	pairing_state = Pairing.from_save(pairing_state)
 	# Treat a loaded or joined farm's history as read. The quests view still
 	# shows the open steps. A guest's later updates go through
@@ -3070,6 +3070,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			trade_day = int(value) if (value is int or value is float) else 0
 		elif field == "burrow_end_state":
 			burrow_end_state = BurrowCase.filled(value)
+		elif field == "umbra_state":  # Slice 560
+			umbra_state = UmbraCase.filled(value)
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:

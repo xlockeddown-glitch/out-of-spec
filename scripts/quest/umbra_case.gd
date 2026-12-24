@@ -50,7 +50,8 @@ static func clean() -> Dictionary:
 	}
 
 
-## A copy with every key, and whole numbers as ints again after a trip through JSON.
+## A copy with every key, clean where an older save had none, and whole numbers as ints again after a trip through JSON.
+## Only for a state that passed problem(): int() makes a number of anything.
 static func filled(state: Dictionary) -> Dictionary:
 	var out: Dictionary = clean()
 	out.merge(state.duplicate(true), true)
@@ -212,8 +213,8 @@ static func _one_of(value: Variant, known: Array[String]) -> bool:
 	return typeof(value) == TYPE_STRING and value in known
 
 
-static func _has_only(raw: Variant, keys: Array[String]) -> bool:
-	return raw is Dictionary and (raw as Dictionary).size() == keys.size() and (raw as Dictionary).has_all(keys)
+static func _only_from(raw: Variant, keys: Array[String]) -> bool:
+	return raw is Dictionary and (raw as Dictionary).keys().all(func(key: Variant) -> bool: return key is String and key in keys)
 
 
 static func _list_of(value: Variant, most: int) -> bool:
@@ -229,10 +230,12 @@ static func _pass_by(value: Variant, after_s: float, now: float) -> bool:
 
 
 ## Why a saved umbra_state can't be loaded, or "". `now` is the save's own clock, in farm days.
+## Keys an older save didn't have count as clean, as filled() makes them; an unknown key is refused.
 static func problem(raw: Variant, now: float) -> String:
-	if not _has_only(raw, KEYS):
-		return "'umbra_state' must be a dictionary with exactly its own keys."
-	var state: Dictionary = raw
+	if not _only_from(raw, KEYS):
+		return "'umbra_state' must be a dictionary with only its own keys."
+	var state: Dictionary = clean()
+	state.merge(raw, true)
 	if not _one_of(state["stage"], ORDER):
 		return "'umbra_state' has an unknown stage."
 	if not _int_in(state["viewers"], 0, MAX_VIEWER_BITS):
