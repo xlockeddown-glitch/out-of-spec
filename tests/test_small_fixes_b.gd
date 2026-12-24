@@ -292,6 +292,7 @@ func test_a_square_box_leaves_the_next_shape_rounded() -> String:
 	kit.box(Vector3.ONE, Color.WHITE, Vector3(-5, 0, 0))
 	kit.square_box(Vector3.ONE, Color.WHITE, Vector3.ZERO)
 	kit.box(Vector3.ONE, Color.WHITE, Vector3(5, 0, 0))
+	kit.ball(Vector3.ONE, Color.WHITE, Vector3(-10, 0, 0), Vector3.ZERO, 12)
 	kit.square_box(Vector3.ZERO, Color.WHITE, Vector3.ZERO)
 	kit.ball(Vector3.ONE, Color.WHITE, Vector3(10, 0, 0), Vector3.ZERO, 12)
 	var other := RoundKit.new()
@@ -307,11 +308,19 @@ func test_a_square_box_leaves_the_next_shape_rounded() -> String:
 		var near: Array[PackedVector3Array] = _near(other.mesh() if x == 15.0 else mesh, Vector3(x, 0, 0), 1.0)
 		if near[0].is_empty() or _sharp_corners(near[0], Vector3.ONE) != 0 or _slanted(near[1]) == 0:
 			return "The box at %f must be rounded: %d sharp corners, %d slanted." % [x, _sharp_corners(near[0], Vector3.ONE), _slanted(near[1])]
-	var ways: Dictionary[int, bool] = {}
-	for p: Vector3 in _near(mesh, Vector3(10, 0, 0), 1.0)[0]:
-		if absf(p.y) < 0.01:
-			ways[roundi(rad_to_deg(atan2(p.z, p.x)))] = true
-	return "" if ways.size() == 12 else "A ball asked for with 12 sides has %d." % ways.size()
+	for x: float in [-10.0, 10.0]:
+		var ball: Array[PackedVector3Array] = _near(mesh, Vector3(x, 0, 0), 1.0)
+		var ways: Dictionary[int, bool] = {}
+		for i: int in ball[0].size():
+			var p: Vector3 = ball[0][i]
+			if absf(p.y) < 0.01:
+				ways[roundi(rad_to_deg(atan2(p.z, p.x)))] = true
+			# A soft ball is lit straight out from its middle, within 11 degrees; flat faces are 20 off at their corners.
+			if p.normalized().dot(ball[1][i]) < 0.98:
+				return "The ball at %f must be lit softly, not face by face." % x
+		if ways.size() != 12:
+			return "The ball at %f was asked for with 12 sides and has %d." % [x, ways.size()]
+	return ""
 
 
 ## Without its model file a prop is a box of its own size, standing where the model would.
