@@ -17,6 +17,7 @@ var _closing: bool = false
 var _panel: PanelContainer  # Made in _ready: a page refused at opening must leave no node behind.
 var _buttons: Dictionary[String, Button] = {}
 var _message: Label
+var _pushed: Dictionary[int, int] = {}  # Which way each stick axis is held.
 
 
 static func line(key: String) -> String:
@@ -202,7 +203,7 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		return
 	get_viewport().set_input_as_handled()
-	if _closing:
+	if _closing or (event is InputEventJoypadMotion and not _fresh_push(event)):
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
@@ -215,6 +216,18 @@ func _input(event: InputEvent) -> void:
 		stops[posmod(stops.find(focus) + 1, stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_accept") and focus in stops:
 		(focus as Button).pressed.emit()
+
+
+## One push of a stick sends many events; it moves the focus one step.
+func _fresh_push(motion: InputEventJoypadMotion) -> bool:
+	var held: int = _pushed.get(motion.axis, 0)
+	var way: int = held
+	if absf(motion.axis_value) < DialUI.STICK_REST:
+		way = 0
+	elif absf(motion.axis_value) >= DialUI.STICK_PUSH:
+		way = signi(int(signf(motion.axis_value)))
+	_pushed[motion.axis] = way
+	return way != 0 and way != held
 
 
 func _unhandled_input(_event: InputEvent) -> void:

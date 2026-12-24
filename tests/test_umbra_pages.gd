@@ -314,6 +314,41 @@ func test_both_pages_fit_at_every_text_size() -> String:
 	return await _play(false, "camped", UmbraMeters.card_at(), _sizes)
 
 
+func _friend() -> String:
+	var page: UmbraStripUI = await _open("strips") as UmbraStripUI
+	page._buttons["put_0"].grab_focus()
+	_book("viewed", { "out": 1, "since": NOON })
+	if not page._harmless().has_focus():
+		return "A friend put it out: the focus stays on a dead key."
+	GameClock.elapsed_days = _middle(31) + 0.1
+	page._process(0.5)
+	page._buttons["pass_0"].grab_focus()
+	_book("viewed", { "strips": [31], "strip_posts": [1] })
+	var reads: bool = page._chosen_k == 31 and page._graphs[0].visible and page._buttons["pass_0"].has_focus()
+	return "" if reads else "A friend took the meter in, and the strip being read went away."
+
+
+func test_a_friend_at_the_same_rack_disturbs_nothing() -> String:
+	return await _both_ways("viewed", UmbraMeters.rack_at(), _friend)
+
+
+func _stick() -> String:
+	var page: UmbraPage = await _open("viewers")
+	for step: int in [1, 2]:
+		for value: float in [0.4, 0.7, 0.9, 1.0, 0.0]:
+			var push := InputEventJoypadMotion.new()
+			push.axis = JOY_AXIS_LEFT_X
+			push.axis_value = value
+			_root().push_input(push)
+		if not page._buttons["viewer_%d" % step].has_focus():
+			return "Push %d of the stick should move the focus one step: %s." % [step, _root().gui_get_focus_owner()]
+	return ""
+
+
+func test_one_push_of_the_stick_is_one_step() -> String:
+	return await _play(false, "camped", UmbraMeters.card_at(), _stick)
+
+
 ## `key` twice in one frame, then `other` at once: one command. After the hold, `other` works.
 func _twice(kind: String, how: String, key: String, other: String, said: String) -> String:
 	var page: UmbraPage = await _open(kind)
