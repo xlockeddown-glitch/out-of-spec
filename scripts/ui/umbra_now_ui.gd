@@ -46,7 +46,9 @@ func _build(column: VBoxContainer) -> void:
 	_watch = _text(head, "", _layout.text, ScopeTheme.AMBER)
 	_text(column, UmbraQuests.line("guide"))
 	var row: HBoxContainer = _row(column)
-	_text(row, UmbraQuests.line("ten")).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var ten: Label = _text(row, UmbraQuests.line("ten"))
+	ten.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ten.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_gauge = _canvas(row, "gauge_height", _needle)
 	var now: Button = _button(column, "now", "", _press)
 	now.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -65,6 +67,7 @@ func _build(column: VBoxContainer) -> void:
 		var rack: VBoxContainer = _column(body)
 		_button(rack, "match", UmbraQuests.line("poncho"), _match)
 		_dials = _canvas(rack, "dial_height", _clocks)
+		_dials.clip_contents = true
 		_notes = _text(rack, "")
 
 

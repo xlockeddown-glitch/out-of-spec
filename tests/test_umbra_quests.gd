@@ -640,11 +640,14 @@ func test_locked_width_survives_new_evidence() -> String:
 func _line_page() -> String:
 	var earlier: Dictionary = SaveGame.snapshot().duplicate(true)
 	for how: String in ["key", "pad", "mouse"]:
+		_pages._root().content_scale_factor = {"key": 1.0, "pad": 1.15, "mouse": 1.25}[how]
 		_pages._book("blinked", {"strips": [7], "strip_posts": [3], "matched": true})
 		_line(GameState)
 		var page: UmbraTalkUI = await _open_talk()
 		if page == null or not page._dial.visible or "1.93" in _pages._words(page) or "+2.4" not in _pages._words(page):
 			return "Wrong desk evidence."
+		if not page.get_viewport().get_visible_rect().encloses(page._panel.get_global_rect()):
+			return "The measurements ran off screen."
 		page._wheels.keys[0].grab_focus()
 		_push(JOY_AXIS_LEFT_X, 1.0)
 		_push(JOY_AXIS_LEFT_Y, -1.0)
