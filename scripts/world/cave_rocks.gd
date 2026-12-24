@@ -423,7 +423,8 @@ static func arch(width: float, pillar: float, low: float, high: float, key: int,
 			var at := Vector3(out * (outer - reach * 0.5), (from + to) * 0.5, 0.0)
 			# The underside of the vault, from the pillar's inner top corner up to the lintel.
 			var under := Vector3(-out * (spring - low), -(reach - pillar), 0.0).normalized()
-			_course(above, salt + 2 + part, at, box, 0.12, false, under, Vector3(out * (outer - pillar), low, 0.0) - at)
+			_course(above, salt + 2 + part, at, box, 0.12, false, under, Vector3(out * (outer - pillar), low, 0.0) - at,
+				Vector3(out * reach * 0.22, 0.0, 0.0))
 	var stones: int = maxi(3, 2 * roundi((width + pillar) / 3.4) + 1)
 	for i: int in stones:
 		var from: float = (width + pillar) * (float(i) / stones - 0.5)
@@ -447,25 +448,26 @@ static func arch(width: float, pillar: float, low: float, high: float, key: int,
 
 
 ## A laid stone that fills `size` but for its worn corners, cut `cut` deep; `under`, if any, is one more
-## cut through `through` (from the stone's middle).
-static func _course(pile: Pile, key: int, at: Vector3, size: Vector3, cut: float, grounded: bool = false, under := Vector3.ZERO, through := Vector3.ZERO, body := Color.WHITE) -> void:
+## cut through `through`. That one can pass close by the stone's middle, so the stone is drawn out from
+## `heart`, a point well inside it. Both are measured from the middle.
+static func _course(pile: Pile, key: int, at: Vector3, size: Vector3, cut: float, grounded: bool = false, under := Vector3.ZERO, through := Vector3.ZERO, heart := Vector3.ZERO, body := Color.WHITE) -> void:
 	var half: Vector3 = size * 0.5
 	var faces := PackedVector3Array()
 	for side: int in 6:
 		var normal := Vector3.ZERO
 		normal[side / 2] = 1.0 if side % 2 == 0 else -1.0
-		faces.append(normal / (half[side / 2] + (1.0 if grounded and side == 3 else 0.0)))
+		faces.append(normal / (half[side / 2] - normal.dot(heart) + (1.0 if grounded and side == 3 else 0.0)))
 	for corner: int in 8:
 		var way := Vector3(1 if corner & 1 else -1, 1 if corner & 2 else -1, 1 if corner & 4 else -1)
 		if grounded and way.y < 0.0:
 			continue
-		var tip: Vector3 = way * half
+		var tip: Vector3 = way * half - heart
 		way *= Vector3(lerpf(0.5, 1.0, _pick(key, 30 + corner)), lerpf(0.5, 1.0, _pick(key, 40 + corner)), lerpf(0.5, 1.0, _pick(key, 50 + corner)))
 		faces.append(_face(way, way.normalized().dot(tip) - cut * lerpf(0.7, 2.0, _pick(key, 60 + corner))))
 	if under != Vector3.ZERO:
-		faces.append(under / under.dot(through))
+		faces.append(under / under.dot(through - heart))
 	var shade: float = lerpf(0.78, 0.92, _pick(key, 8))
-	pile.stone(at, size, faces, body * Color(shade, shade, shade), PLAIN, true, at.y - half.y if grounded else -INF)
+	pile.stone(at + heart, size, faces, body * Color(shade, shade, shade), PLAIN, true, at.y - half.y if grounded else -INF)
 
 
 ## A timber support arch `span` meters wide and `height` high: round posts on stone feet, a log across
@@ -478,7 +480,7 @@ static func support_arch(span: float, height: float, wood: Color, foot: Color, m
 	var half: float = span * 0.5
 	for out: float in [-1.0, 1.0]:
 		var x: float = out * half
-		_course(pile, 3 + int(out), Vector3(x, 0.09, 0.0), Vector3(0.44, 0.18, 0.44), 0.05, true, Vector3.ZERO, Vector3.ZERO, foot)
+		_course(pile, 3 + int(out), Vector3(x, 0.09, 0.0), Vector3(0.44, 0.18, 0.44), 0.05, true, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, foot)
 		pile.beam(Vector3(x, 0.1, 0.0), Vector3(x, height + 0.04, 0.0), 0.125, wood)
 		pile.beam(Vector3(x, height - 0.64, 0.0), Vector3(x - out * 0.56, height + 0.02, 0.0), 0.08, wood.lightened(0.08))
 		for ring: Vector2 in [Vector2(height - 0.32, 0.2), Vector2(height - 0.78, 0.16)]:

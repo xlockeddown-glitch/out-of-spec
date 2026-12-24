@@ -112,11 +112,11 @@ static func drill_hut() -> ArrayMesh:
 	# Snow in soft lumps along the ridge and down the far slope.
 	for lump: Vector4 in [Vector4(-0.52, 0.93, -0.02, 0.3), Vector4(-0.12, 0.97, 0.0, 0.33), Vector4(0.3, 0.95, -0.03, 0.29), Vector4(0.6, 0.93, 0.0, 0.2),
 			Vector4(-0.36, 0.62, -0.36, 0.34), Vector4(0.14, 0.62, -0.38, 0.32), Vector4(-0.44, 0.56, 0.36, 0.25), Vector4(-0.16, 0.42, 0.54, 0.22)]:
-		k.lathe(HUT + Vector3(lump.x, lump.y, lump.z), _lump(lump.w, lump.w * 0.42), SNOW, [], 12)
+		k.lathe(HUT + Vector3(lump.x, lump.y, lump.z), _lump(lump.w, lump.w * 0.42), SNOW, [], 9)
 	# And in banks round its foot, so it stands in the snow and not on it.
 	for bank: Vector3 in [Vector3(-0.72, 0.5, 0.42), Vector3(-0.22, 0.72, 0.36), Vector3(0.34, 0.74, 0.4), Vector3(0.86, 0.56, 0.44), Vector3(1.05, -0.36, 0.42),
 			Vector3(0.62, -0.84, 0.6), Vector3(-0.2, -0.86, 0.66), Vector3(-0.92, -0.34, 0.62)]:
-		k.lathe(HUT + Vector3(bank.x, 0.0, bank.y), _lump(bank.z, bank.z * 0.55), SNOW, [], 16)
+		k.lathe(HUT + Vector3(bank.x, 0.0, bank.y), _lump(bank.z, bank.z * 0.55), SNOW, [], 11)
 	const PIPE := Vector3(1.0, 0.0, -1.3)
 	k.rod(PIPE + Vector3(0, 0.3, 0), PIPE + Vector3(0, 1.2, 0), 0.085, IRON, 12)
 	k.can(PIPE + Vector3(0, 0.92, 0), 0.11, 0.08, BRASS, 0.02, 12)

@@ -19,6 +19,8 @@ var _matte := _Bucket.new()
 var _glows: Dictionary = {}
 ## The box round every part added (a box, a lathe, a rod), so a test can tell a part that floats clear of the rest.
 var _parts: Array[AABB] = []
+## Upright rods already built, by size and colour, so a row of like poles is worked out once.
+var _rods: Dictionary[String, _Bucket] = {}
 
 
 class _Bucket extends RefCounted:
@@ -128,15 +130,16 @@ func rod(from: Vector3, to: Vector3, radius: float, colour: Color, segments: int
 	var up: Vector3 = (to - from) / maxf(length, 0.0001)
 	var axis: Vector3 = Vector3.UP.cross(up)
 	var turn: Basis = Basis.IDENTITY if axis.length() < 0.0001 else Basis(axis.normalized(), Vector3.UP.angle_to(up))
-	var piece := MoonKit.new(dust)
-	piece.can(Vector3.ZERO, radius, length, colour, radius * 0.5, segments, 0.0, Color(0, 0, 0, 0), 0.0)
-	var source: _Bucket = piece._matte
-	var xform := Transform3D(turn, from)
-	for i: int in range(source.vertices.size()):
-		_matte.vertices.append(xform * source.vertices[i])
-		_matte.normals.append(turn * source.normals[i])
-		_matte.colours.append(source.colours[i])
-	var start: int = _matte.vertices.size() - source.vertices.size()
+	var key: String = "%.4f|%.4f|%d|%s" % [radius, length, segments, colour.to_html()]
+	if not _rods.has(key):
+		var piece := MoonKit.new(dust)
+		piece.can(Vector3.ZERO, radius, length, colour, radius * 0.5, segments, 0.0, Color(0, 0, 0, 0), 0.0)
+		_rods[key] = piece._matte
+	var source: _Bucket = _rods[key]
+	var start: int = _matte.vertices.size()
+	_matte.vertices.append_array(Transform3D(turn, from) * source.vertices)
+	_matte.normals.append_array(Transform3D(turn, Vector3.ZERO) * source.normals)
+	_matte.colours.append_array(source.colours)
 	for idx: int in source.indices:
 		_matte.indices.append(start + idx)
 	_mark(_matte, start)
