@@ -141,18 +141,19 @@ static func target(part: String, size: Vector3, paint: Color) -> ArrayMesh:
 
 
 ## What a target rests on, from its underside to the crown of the rock `drop` meters below its middle.
-## The ones past the rock's edge lean in over it: `lean` is how far, along x.
-static func stand(drop: float, lean: float, paint: Color) -> ArrayMesh:
-	var key: String = "stand%s:%s:%s" % [drop, lean, paint]
+## The ones past the rock's edge lean in over it: `lean` is how far, along x. `hold` is how
+## far out from the middle the braces take hold.
+static func stand(drop: float, lean: float, hold: float, paint: Color) -> ArrayMesh:
+	var key: String = "stand%s:%s:%s:%s" % [drop, lean, hold, paint]
 	if _made.has(key):
 		return _made[key]
 	var k := MoonProps.Contour.new(paint)
 	var under: float = 0.2 - drop * 0.8
 	for s: float in [-1.0, 1.0]:
 		var foot := Vector3(lean, 0.03 - drop, 0.36 * s)
-		k.rod(Vector3(0, under + 0.16, 0.2 * s), foot, 0.055, IVORY, 6)
+		k.rod(Vector3(0, under + 0.16, minf(0.2, hold + 0.01) * s), foot, 0.055, IVORY, 6)
 		k.can(foot - Vector3.UP * 0.08, 0.15, 0.1, DARK, 0.035, 10)
-		k.rod(Vector3(-0.35 * signf(lean), under + 0.16, 0.1 * s), Vector3(lean * 0.55, under * 0.45 - drop * 0.55 + 0.05, 0.28 * s), 0.04, paint, 6)
+		k.rod(Vector3(-hold * signf(lean), under + 0.16, 0.1 * s), Vector3(lean * 0.55, under * 0.45 - drop * 0.55 + 0.05, 0.28 * s), 0.04, paint, 6)
 	k.rod(Vector3(lean * 0.7, under * 0.3 - drop * 0.7 + 0.06, -0.29), Vector3(lean * 0.7, under * 0.3 - drop * 0.7 + 0.06, 0.29), 0.04, paint, 6)
 	_made[key] = k.finish()
 	return _made[key]

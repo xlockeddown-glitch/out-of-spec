@@ -135,6 +135,8 @@ const SCATTER_MAX_RADIUS_M: float = 31.5
 const SPOT_CLEARANCE_M: float = 4.2
 
 const CAMP_PATCH_COLOR := Color(0.47, 0.42, 0.36)
+## Where the trampled patch starts to slope into the dust, on average round its uneven edge.
+const CAMP_PATCH_RADIUS_M: float = 3.09
 const CAMP_PATCH_RIM := Color(0.56, 0.50, 0.43)
 const CAMP_STAKE_COLOR: Color = ScopeTheme.INK_DIM
 const CAMP_WINDBREAK_PANEL: Color = ScopeTheme.ENAMEL_LIP
@@ -843,6 +845,9 @@ static func add_regolith_scatter(
 		var stone := MoonProps.place(group, "Stone", MoonProps.stone(which, rock_col, rim_col), pos, yaw)
 		stone.scale = Vector3(w, h, d)
 		relief.seat(stone, false)
+		# The foot is sunk to meet the slope. The top stays `h` over the deck, where the trail survey
+		# (ZoneTrailsOpen.FLAT_TOP_M) tells a stone to walk round from ground to walk on.
+		stone.scale.y = (h - stone.position.y) / stone.mesh.get_aabb().end.y
 		placed_rocks += 1
 	return group
 
@@ -882,7 +887,9 @@ static func add_deimos_camp_dressing(parent: Node3D, camp_at: Vector3) -> Node3D
 	var patch := Node3D.new()
 	patch.name = "CampDustPatch"
 	root.add_child(patch)
-	MoonProps.place(patch, "Tracks", MoonProps.camp_patch(), Vector3.ZERO)
+	var tracks := MoonProps.place(patch, "Tracks", MoonProps.camp_patch(), Vector3.ZERO)
+	# The trail lies on the trampled round itself, not on its pebbles nor on the square round it.
+	tracks.set_meta(ZoneTrailsOpen.GROUND_META, { "radius": CAMP_PATCH_RADIUS_M, "top": 0.018, "stands": [] as Array[Vector3] })
 
 	# Corner stakes and L-shaped low windbreak strictly outside CampProps & CampClick (|x| <= 2.2, |z| <= 1.5).
 	var perimeter := Node3D.new()

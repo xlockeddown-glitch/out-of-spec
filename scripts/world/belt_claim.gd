@@ -24,9 +24,10 @@ const RIM_LIGHT_ENERGY: float = 1.1
 const BEACON_OFFSET := Vector3(-0.8, -0.3, 0.95)  # [PLACEHOLDER]
 ## The way-up beacon, from the first hold: on the rock top, clear of the hatch (z within 0.7) and grip.
 const WAY_UP_OFFSET := Vector3(0.0, -0.3, 1.0)  # [PLACEHOLDER]
-## Drawing only: how far a target's middle is above its rock's crown, and how far its stand leans in along x.
-const STANDS: Dictionary[String, Vector2] = {"Sample": Vector2(0.55, -0.12), "Hatch": Vector2(0.75, -0.75),
-	"Drop": Vector2(0.75, 0.75), "Station": Vector2(0.75, 0.75)}
+## Drawing only: how far a target's middle is above its rock's crown, how far its stand leans in along x,
+## and how far out from its middle the braces take hold, so their ends stay inside it.
+const STANDS: Dictionary[String, Vector3] = {"Sample": Vector3(0.55, -0.12, 0.18), "Hatch": Vector3(0.75, -0.75, 0.35),
+	"Drop": Vector3(0.75, 0.75, 0.12), "Station": Vector3(0.75, 0.75, 0.33)}
 
 static var local_depth: int = 1
 ## Extra lockout over the host gap: the host stamps on receipt, this clock on send [PLACEHOLDER].
@@ -190,7 +191,7 @@ func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, h
 	if STANDS.has(part_name):
 		var stand := MeshInstance3D.new()
 		stand.name = "Stand"
-		stand.mesh = BeltLook.stand(STANDS[part_name].x, STANDS[part_name].y, colour)
+		stand.mesh = BeltLook.stand(STANDS[part_name].x, STANDS[part_name].y, STANDS[part_name].z, colour)
 		click.add_child(stand)
 	click.clicked.connect(action)
 	return click

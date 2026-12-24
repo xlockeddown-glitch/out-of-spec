@@ -30,8 +30,65 @@ func _geometry(mesh: Mesh, limit: int, rock: bool = false) -> String:
 				leaning += 1
 	if rock and leaning * 2 < count:
 		return "Most asteroid faces are axis aligned."
+	var turned: String = _inside_out_cloth(mesh) if mesh == MoonProps.canvas() else _inside_out(mesh)
+	if turned != "":
+		return turned
 	_checked[mesh] = true
 	return ""
+
+
+## The winding against places, never against normals: a Contour takes its normals from the winding, so
+## they agree with it even inside out. A closed piece must hold its own middle, and an open one (a stone's
+## skirt, a dune, a painted stripe) must cover the middle of the mesh's foot.
+func _inside_out(mesh: Mesh) -> String:
+	var box: AABB = mesh.get_aabb()
+	var foot := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var faces: PackedVector3Array = mesh.get_faces()
+	var ids: Dictionary = {}
+	var spots: Array[Vector3] = []
+	var piece: Array[int] = []
+	var corner := PackedInt32Array()
+	for p: Vector3 in faces:
+		var key: Vector3i = Vector3i((p * 20000.0).round())
+		if not ids.has(key):
+			ids[key] = spots.size()
+			piece.append(spots.size())
+			spots.append(p)
+		corner.append(ids[key])
+	for i: int in range(0, corner.size(), 3):
+		for next: int in [corner[i + 1], corner[i + 2]]:
+			piece[_piece_of(piece, next)] = _piece_of(piece, corner[i])
+	var volume: Dictionary = {}  # of each piece, seen from the foot
+	for i: int in range(0, corner.size(), 3):
+		var id: int = _piece_of(piece, corner[i])
+		var way: Vector3 = (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i])
+		volume[id] = float(volume.get(id, 0.0)) + way.dot((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0 - foot)
+	for id: int in volume:
+		if float(volume[id]) <= 0.0:
+			return "Inside out piece at %s (volume %.6f)." % [spots[id], volume[id]]
+	return ""
+
+
+## The windbreak's cloth is two sheets back to back, one for each side: whichever side you look from,
+## one of them must face you, or you see through the cloth.
+func _inside_out_cloth(mesh: Mesh) -> String:
+	var faces: PackedVector3Array = mesh.get_faces()
+	for side: float in [-1.0, 1.0]:
+		for at: Vector2 in [Vector2(-0.8, 0.3), Vector2(-0.4, 0.55), Vector2(0.06, 0.45), Vector2(0.45, 0.2), Vector2(0.7, 0.6)]:
+			var seen: bool = false
+			for i: int in range(0, faces.size(), 3):
+				if (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).z * side > 0.0:
+					seen = seen or Geometry3D.ray_intersects_triangle(Vector3(at.x, at.y, side), Vector3(0, 0, -side), faces[i], faces[i + 1], faces[i + 2]) != null
+			if not seen:
+				return "You see through the cloth at %s from side %d." % [at, side]
+	return ""
+
+
+func _piece_of(piece: Array[int], id: int) -> int:
+	while piece[id] != id:
+		piece[id] = piece[piece[id]]
+		id = piece[id]
+	return id
 
 
 func _top(faces: PackedVector3Array, at: Vector3) -> float:
@@ -152,6 +209,60 @@ func _scatter(a: Node3D, b: Node3D) -> String:
 	return "" if kinds.size() >= 5 and kinds.size() <= 7 and drifts > 0 else "Missing scatter variation."
 
 
+## Before the stones had a shape of their own they were blocks at least 0.16 m high standing on the deck,
+## so the trail walked round every one. How deep a stone is sunk depends on the farm's own craters.
+func test_the_trail_walks_round_every_stone() -> String:
+	var held: int = GameState.world_seed
+	var err: String = ""
+	for world_seed: int in [0, 99]:
+		GameState.world_seed = world_seed
+		for path: String in [SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE]:
+			var hub := _open(path) as Node3D
+			var found: Dictionary = ZoneTrailsOpen.survey(hub, Shuttle.PHOBOS if path == SceneSwitcher.PHOBOS_SCENE else Shuttle.DEIMOS)
+			var stones: int = 0
+			for item: Node in hub.get_node("RegolithScatter").get_children():
+				var drift: bool = item.name.begins_with("Drift")
+				var m: MeshInstance3D = item.get_child(0) if drift else item
+				var box: AABB = m.transform * m.mesh.get_aabb()
+				var rect := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+				stones += 0 if drift else 1
+				if (found["blocks"] as Array).has(rect) == drift:
+					err = "%s seed %d: the trail reads %s wrong, its top is at %.3f." % [path, world_seed, item.name, box.end.y]
+			if stones < 10:
+				err = "%s: only %d stones." % [path, stones]
+			hub.free()
+	GameState.world_seed = held
+	return err
+
+
+## The ground the trail reads round the Deimos camp is the trampled patch itself: not its pebbles, and
+## not the bare corners of the square round it.
+func test_the_trail_lies_on_the_camp_patch() -> String:
+	var hub := _open(SceneSwitcher.DEIMOS_SCENE) as Node3D
+	var camp: Vector3 = Camp.position(Shuttle.DEIMOS)
+	var flats: Array = ZoneTrailsOpen.survey(hub, Shuttle.DEIMOS)["flats"]
+	var err: String = ""
+	var on_patch: int = 0
+	for x: int in range(-18, 19):
+		for z: int in range(-18, 19):
+			var off := Vector2(x, z) * 0.25
+			var ground: float = ZoneTrailsOpen.height_at(flats, Vector2(camp.x, camp.z) + off)
+			on_patch += 1 if ground > 0.0 else 0
+			if ground > 0.02 or ground > 0.0 and off.length() > 3.6 or ground <= 0.0 and off.length() < 2.7:
+				err = "The trail's ground is %.3f high at %s from the camp." % [ground, off]
+	var near: int = 0
+	for dash: Transform3D in hub.get_node("ZoneTrail").get_meta(ZoneTrail.PLACED_META):
+		var off: Vector3 = dash.origin - camp
+		if maxf(absf(off.x), absf(off.z)) < 4.5:
+			near += 1
+			if off.y > ZoneTrail.HEIGHT_M + 0.02:
+				err = "A dash floats at %s from the camp." % off
+	hub.free()
+	if err == "" and (on_patch < 200 or near == 0):
+		err = "Nothing to check: %d points on the patch, %d dashes." % [on_patch, near]
+	return err
+
+
 func test_pool_water_is_recessed_all_around() -> String:
 	var pool: Mesh = CrawlMarks.pool()
 	var err: String = _geometry(pool, 900)
@@ -263,6 +374,32 @@ func test_claim_clicks() -> String:
 	scene.free()
 	BeltClaim.local_depth = held
 	return err
+
+
+## The upper ends of a stand's legs and braces end inside the target they carry.
+func test_stands_do_not_poke_out_of_their_targets() -> String:
+	for part: String in BeltClaim.STANDS:
+		var how: Vector3 = BeltClaim.STANDS[part]
+		var stand: ArrayMesh = BeltLook.stand(how.x, how.y, how.z, BeltClaim.HATCH_COLOUR)
+		var faces: PackedVector3Array = BeltLook.target(part, SIZES[part], BeltClaim.HATCH_COLOUR).get_faces()
+		var high: float = stand.get_aabb().end.y
+		var ends: int = 0
+		for p: Vector3 in stand.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if p.y < high - 0.08 or p.y < SIZES[part].y * -0.5:
+				continue
+			ends += 1
+			var middle := Vector3(0, p.y, 0)
+			var way: Vector3 = (p - middle).normalized()
+			var edge: float = 0.0
+			for i: int in range(0, faces.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(middle + way * 3.0, -way, faces[i], faces[i + 1], faces[i + 2])
+				if hit != null:
+					edge = maxf(edge, middle.distance_to(hit))
+			if middle.distance_to(p) > edge:
+				return "%s: the stand sticks out %.3f m at %s." % [part, middle.distance_to(p) - edge, p]
+		if ends < 12:
+			return "%s: only %d points at the stand's top." % [part, ends]
+	return ""
 
 
 func test_deck_clicks_and_drawings() -> String:
