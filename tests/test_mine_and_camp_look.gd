@@ -350,11 +350,23 @@ func _filled(corners: PackedVector3Array) -> PackedVector3Array:
 		var a: Vector3 = corners[i]
 		var ab: Vector3 = corners[i + 1] - a
 		var ac: Vector3 = corners[i + 2] - a
-		var steps: int = ceili(maxf(maxf(ab.length(), ac.length()), (ac - ab).length()) / 0.1)
+		var steps: int = maxi(1, ceili(maxf(maxf(ab.length(), ac.length()), (ac - ab).length()) / 0.1))
 		for j: int in steps + 1:
 			for k: int in steps + 1 - j:
 				out.append(a + ab * (float(j) / steps) + ac * (float(k) / steps))
 	return out
+
+
+func test_the_filled_points_reach_over_a_triangle_and_stand_an_empty_one() -> String:
+	var flat: Vector3 = Vector3(1.0, 2.0, 3.0)
+	for p: Vector3 in _filled(PackedVector3Array([flat, flat, flat])):
+		if not p.is_equal_approx(flat):
+			return "A triangle without a size gives the point %s." % p
+	var middle: Vector3 = Vector3(1.0, 1.0, 0.0)
+	for p: Vector3 in _filled(PackedVector3Array([Vector3.ZERO, Vector3(3.0, 0.0, 0.0), Vector3(0.0, 3.0, 0.0)])):
+		if p.distance_to(middle) < 0.1:
+			return ""
+	return "No point near the middle of a triangle."
 
 
 func test_the_way_under_the_arch_is_as_wide_and_high_as_before() -> String:
