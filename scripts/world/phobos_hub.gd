@@ -62,6 +62,7 @@ var shuttle: ShuttleModel
 var console_click: Clickable
 var board_click: Clickable
 var hatch_click: Clickable
+var rope_click: Clickable
 var hook_click: Inspectable
 var desk_click: Clickable
 
@@ -149,6 +150,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# Only the advertised interact action accepts a pick. Space still jumps.
 	if event.is_action_pressed(&"ui_accept") and not event.is_action_pressed(&"interact"):
+		return
+	if rope_click != null and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null \
+			and not RoverController.input_blocked and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(rope_click):
+		get_viewport().set_input_as_handled()
+		rope_click.activate()
 		return
 	_pad_pointer.handle_unhandled_input(event)
 
@@ -363,6 +369,8 @@ func _build_world() -> void:
 	if CuteLook.enabled():
 		MoonProps.dress_phobos(self, SPOTS["Desk"], SPOTS["Hatch"])
 	_add_scatter()
+	if _moon() == MOON:
+		rope_click = UmbraLedge.mount(self)
 
 
 ## Which family the hub's props are built in (slice 495): the cute look's console and hatch follow it. The player's own
@@ -400,7 +408,7 @@ func _build_walker() -> void:
 		arrive_at_hatch = false
 		walker.position = SPOTS["Hatch"] + HATCH_ARRIVE_OFFSET
 	else:
-		walker.position = ARRIVE_AT
+		walker.position = UmbraLedge.take_return() if _moon() == MOON else ARRIVE_AT
 	_dress_walker()
 	GameState.loadouts_changed.connect(_dress_walker)
 	camera.target = walker
