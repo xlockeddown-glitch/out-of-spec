@@ -25,6 +25,15 @@ const IN_BAY: Array[String] = ["Soil", "Glass", "Dug", "Tag", "Tag/Board"]
 const CORNER := AABB(Vector3(11.3, 0.06, -4.7), Vector3(1.4, 2.2, 1.4))
 const WALK_EDGE_M: float = 0.2
 const HEAD_M: float = 1.9
+## How high a player's face and chest are over the floor.
+const FACE_M: float = 1.3
+const CHEST_M: float = 0.9
+## A player is looked for in the middle of a cell and this far to every side of it.
+const STEP_M: float = 0.7
+## Half of a face's width. A thin post in front of it hides nobody.
+const WIDE_M: float = 0.12
+## Two over the beds and two over the way, in both looks.
+const OWN_LIGHTS: int = 4
 
 
 func test_every_piece_is_whole_and_keeps_its_size() -> String:
@@ -251,3 +260,107 @@ func _room_fault(scene: WalkAreaScene) -> String:
 					if free[k].intersects(face):
 						return "%s stands in %s." % [title, "the keeper's corner" if k == 0 else "the way at %s" % free[k].get_center()]
 	return ""
+
+
+func test_a_player_shows_from_every_cell() -> String:
+	return await _in_the_room(_hidden_fault)
+
+
+## Runs `check` in the room in each look, and says which look was at fault.
+func _in_the_room(check: Callable) -> String:
+	var was: int = CuteLook._forced
+	var fault: String = ""
+	for look: int in [1, 0]:
+		CuteLook._forced = look
+		var found: String = await House.new()._in_the_house("beds", func(_world: ClaimWorld, scene: WalkAreaScene) -> String:
+			return check.call(scene))
+		if found != "":
+			fault += "%s look: %s " % ["cute" if look == 1 else "plain", found]
+	CuteLook._forced = was
+	return fault
+
+
+## The camera has no perspective, so every way to it runs along one line, wherever the player walks.
+func _hidden_fault(scene: WalkAreaScene) -> String:
+	var room: Node3D = scene.find_child("BurrowEndRoom", true, false)
+	var way: Vector3 = scene.camera.global_basis.z
+	if scene.camera.projection != Camera3D.PROJECTION_ORTHOGONAL or way.y < 0.2:
+		return "The camera does not look down on the room along one line."
+	var pieces: Array[PackedVector3Array] = []
+	var boxes: Array[AABB] = []
+	for title: String in INSIDE + ["Bay1", "Bay2", "Bay3", "Bay4", "Bay5", "Bay6"] as Array[String]:
+		for one: MeshInstance3D in _meshes(room.get_node(title)):
+			if one.is_visible_in_tree():
+				var faces: PackedVector3Array = _drawn(one, way)
+				if not faces.is_empty():
+					pieces.append(faces)
+					boxes.append(one.global_transform * one.mesh.get_aabb())
+	if pieces.size() < 20:
+		return "Only %d pieces could be looked at." % pieces.size()
+	var hidden: PackedStringArray = []
+	var cells: int = 0
+	for z: int in scene.area.height():
+		for x: int in scene.area.width():
+			if scene.area.is_solid(Vector2i(x, z)):
+				continue
+			cells += 1
+			var at: Vector3 = scene.area.cell_to_world(Vector2i(x, z))
+			for dx: float in [0.0, -STEP_M, STEP_M]:
+				for dz: float in [0.0, -STEP_M, STEP_M]:
+					var here: Vector3 = at + Vector3(dx, 0, dz)
+					var seen: bool = false
+					for up: float in [FACE_M, CHEST_M]:
+						for side: float in [0.0, -WIDE_M, WIDE_M]:
+							seen = seen or not _is_hidden(here + Vector3.UP * up + scene.camera.global_basis.x * side, way, pieces, boxes)
+					if not seen:
+						hidden.append("(%.1f, %.1f)" % [here.x, here.z])
+	if cells < 54:
+		return "Only %d cells are free." % cells
+	return "" if hidden.is_empty() else "A player's face and chest are hidden at %s." % ", ".join(hidden)
+
+
+## The faces of a mesh that can hide something, in the world. Glass hides nothing, nor does the back of a face.
+func _drawn(one: MeshInstance3D, way: Vector3) -> PackedVector3Array:
+	var found: PackedVector3Array = []
+	for surface: int in one.mesh.get_surface_count():
+		var paint := one.get_active_material(surface) as BaseMaterial3D
+		if paint != null and paint.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+			continue
+		var alone := ArrayMesh.new()
+		alone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, one.mesh.surface_get_arrays(surface))
+		var faces: PackedVector3Array = one.global_transform * alone.get_faces()
+		var both: bool = paint == null or paint.cull_mode == BaseMaterial3D.CULL_DISABLED
+		for i: int in range(0, faces.size(), 3):
+			if both or Plane(faces[i], faces[i + 1], faces[i + 2]).normal.dot(way) > 0.0:
+				found.append_array(faces.slice(i, i + 3))
+	return found
+
+
+func _is_hidden(at: Vector3, way: Vector3, pieces: Array[PackedVector3Array], boxes: Array[AABB]) -> bool:
+	for k: int in pieces.size():
+		if boxes[k].intersects_segment(at, at + way * 40.0) == null:
+			continue
+		var faces: PackedVector3Array = pieces[k]
+		for i: int in range(0, faces.size(), 3):
+			if Geometry3D.ray_intersects_triangle(at, way, faces[i], faces[i + 1], faces[i + 2]) != null:
+				return true
+	return false
+
+
+func test_the_room_has_only_its_own_lights_on_every_visit() -> String:
+	var first: String = await _in_the_room(_lights_fault)
+	return first if first != "" else await _in_the_room(_lights_fault)
+
+
+func _lights_fault(scene: WalkAreaScene) -> String:
+	var room: Node3D = scene.find_child("BurrowEndRoom", true, false)
+	var added: PackedStringArray = []
+	var own: int = 0
+	for light: Light3D in room.find_children("*", "Light3D", true, false):
+		if light.name in ["StoveLight", "BenchLight"]:
+			added.append(light.name)
+		else:
+			own += 1
+	added.sort()
+	var due: PackedStringArray = ["BenchLight", "StoveLight"] if CuteLook.enabled() else []
+	return "" if own == OWN_LIGHTS and added == due else "The room has %d lights of its own and %s." % [own, added]
