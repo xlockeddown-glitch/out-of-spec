@@ -151,7 +151,7 @@ static func keep_clear(world_seed: int, ways: bool = true) -> Dictionary[Vector2
 		SurfaceScatter._mark_circle(out, at, 3.0)
 	for door: Vector3 in BigScatter.surface_ways_in():
 		SurfaceScatter._mark_circle(out, Vector2(door.x, door.z), 3.0)
-	for feature: Dictionary in FrostDressing._layout(world_seed).features:
+	for feature: Dictionary in FrostDressing._rolled(world_seed).features:
 		if feature["kind"] == FrostDressing.Kind.POOL:
 			var shape: Vector4 = feature["shape"]
 			SurfaceScatter._mark_circle(out, Vector2(shape.x, shape.y), shape.z)
@@ -367,7 +367,7 @@ func _refresh() -> void:
 	_refresh_queued = false
 	_hidden.clear()
 	_kept_story = _story_cells()
-	var taken: Array = [GameState.dug.keys(), GameState.stone_pieces.keys(), _kept_story, UmbraCamp.cells().keys(), CupboardCrack.cells().keys()]
+	var taken: Array = [GameState.dug.keys(), GameState.stone_pieces.keys(), _kept_story, UmbraCamp.cells().keys(), CupboardCrack.cells().keys(), SnowBank.cells().keys()]
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
 		taken.append(Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))))

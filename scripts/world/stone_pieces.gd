@@ -73,6 +73,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(cell):
 		return AiringCupboard.line("dig")
+	if SnowBank.on_footprint(cell):
+		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(cell):  # slice 408
 		return QuillShip.dig_refusal(cell)
 	if BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell):

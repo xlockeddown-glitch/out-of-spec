@@ -299,7 +299,7 @@ func is_hidden(index: int) -> bool:
 
 func refresh() -> void:
 	var hidden_now: Dictionary[int, bool] = {}
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, UmbraCamp.cells(), CupboardCrack.cells()]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells()]:
 		for cell: Vector2i in edits:
 			for index: int in big_props_at(cell):
 				hidden_now[index] = true

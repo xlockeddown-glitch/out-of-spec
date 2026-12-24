@@ -70,6 +70,7 @@ const HEAVE_TINTS: Array[Color] = [
 
 static var _dullness: ImageTexture
 static var _layouts: Dictionary[int, Layout] = {}
+static var _rolls: Dictionary[int, Layout] = {}
 
 var _landmarks: LandmarkDressing
 var _rocks: Array[MeshInstance3D] = []
@@ -100,13 +101,19 @@ static func pool_near(at: Vector2, reach: float, world_seed: int = GameState.wor
 
 static func reset() -> void:
 	_layouts.clear()
+	_rolls.clear()
 	# Scatter's frost reservation is built from these layouts.
 	SurfaceScatter._frost_clear.clear()
 
 
-static func _layout(world_seed: int) -> Layout:
-	if _layouts.has(world_seed):
-		return _layouts[world_seed]
+## Scatter rolls against the finished Quiet House pass. It never asks for the bank pass.
+static func rolled_footprints(world_seed: int) -> Dictionary[String, Rect2]:
+	return _rolled(world_seed).feet
+
+
+static func _rolled(world_seed: int) -> Layout:
+	if _rolls.has(world_seed):
+		return _rolls[world_seed]
 	# A slot is kind * 16 + i, so more than 16 of a kind would collide with the next kind.
 	assert(ROCKS.size() <= 16 and FEATURE_COUNT <= 16, "FrostDressing slots hold 16 per kind")
 	var layout := Layout.new()
@@ -150,6 +157,44 @@ static func _layout(world_seed: int) -> Layout:
 			layout.rocks[one["at"]] = found["shape"]
 		else:
 			layout.features[one["at"]].merge({"shape": found["shape"], "roll": found["roll"]}, true)
+	_rolls[world_seed] = layout
+	return layout
+
+
+static func _layout(world_seed: int) -> Layout:
+	if _layouts.has(world_seed):
+		return _layouts[world_seed]
+	var layout: Layout = _rolled(world_seed)
+	var bank: Rect2 = SnowBank.footprint()
+	if layout.feet.values().any(bank.intersects):
+		var copy := Layout.new()
+		copy.feet = layout.feet.duplicate()
+		copy.features = layout.features.duplicate(true)
+		copy.rocks = layout.rocks.duplicate()
+		layout = copy
+		var blockers: Dictionary = _blockers(world_seed)
+		blockers.feet.append(bank)
+		for piece: Dictionary in SurfaceScatter.props(world_seed) + BigScatter.props(world_seed):
+			for cell: Vector2i in piece.cells:
+				blockers.feet.append(Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M))
+		for piece: Dictionary in EnvScatter.permanent_props(world_seed) + MapFillNear.rolled_layout(world_seed):
+			blockers.feet.append(LandmarkDressing.footprint(piece.at, Vector2.ONE * float(piece.get("radius", 1.0))))
+		var rock: int = -1
+		for label: String in layout.feet:
+			var kind: int = KIND_NAMES.find(label.get_slice("_", 0))
+			if kind == Kind.ROCK:
+				rock += 1
+			if not bank.intersects(layout.feet[label]):
+				continue
+			var slot: int = kind * 16 + int(label.get_slice("_", 1))
+			var found: Dictionary = _first_clear(world_seed, slot, 0, blockers, layout.feet, true, true)
+			layout.feet[label] = _footprint(found.shape)
+			if kind == Kind.ROCK:
+				layout.rocks[rock] = found.shape
+			else:
+				for piece: Dictionary in layout.features:
+					if piece.label == label:
+						piece.merge({"shape": found.shape, "roll": found.roll}, true)
 	for feature: Dictionary in layout.features:
 		feature.make_read_only()
 	layout.rocks.make_read_only()
@@ -160,7 +205,7 @@ static func _layout(world_seed: int) -> Layout:
 
 
 ## The first of a slot's places, from try `attempt` on, that is clear: { shape, roll, attempt }, or {}.
-static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dictionary, placed: Dictionary, off_the_house: bool = false) -> Dictionary:
+static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dictionary, placed: Dictionary, off_the_house: bool = false, relocating: bool = false) -> Dictionary:
 	var kind: int = slot >> 4
 	var centre: Vector2 = BiomeData.centre(&"frost_flats")
 	var ticks: int = maxi(1, floori(BiomeData.reach(&"frost_flats") * 4.0))
@@ -168,7 +213,7 @@ static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dic
 	# the Zero Stone. Keep the original draw unchanged and search farther only
 	# when moving a feature off the Quiet House (e.g. the pool on seed 2043).
 	var limit: int = TRIES_PER_FEATURE * (4 if off_the_house else 1)
-	while attempt < limit:
+	while relocating or attempt < limit:
 		var hash_x: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT)
 		var hash_z: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 1)
 		var roll: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 2)

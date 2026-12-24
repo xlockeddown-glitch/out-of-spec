@@ -366,6 +366,18 @@ func test_seed_sweep_keeps_all_kinds_clear() -> String:
 ## Slice 422's house: a ridge or a pool lay on its ground on 53 of these farms, some at the door.
 ## Only what lay there has moved, and every farm still has each pool to fish in.
 func test_nothing_frozen_lies_on_the_quiet_houses_ground_and_the_rest_stays() -> String:
+	var bank: Rect2 = SnowBank.footprint()
+	SnowBank._foot = Rect2(Vector2.ONE * 1000, Vector2.ONE)
+	SnowBank._cells.clear()
+	var why: String = _quiet_pass()
+	SnowBank._foot = bank
+	SnowBank._cells.clear()
+	FrostDressing.reset()
+	SurfaceScatter.reset()
+	return why
+
+
+func _quiet_pass() -> String:
 	var moved: int = 0
 	var door := LandmarkDressing.footprint(QuietCase.DOOR_AT, Vector2.ONE * FrostDressing.DOOR_CLEAR_M)
 	for world_seed: int in range(60) + [2043]:
@@ -413,7 +425,7 @@ func test_scatter_reserves_the_requested_seeds_footprints() -> String:
 			FrostDressing.reset()
 		var small: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
 		var big: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed, true)
-		for foot: Rect2 in FrostDressing.feature_footprints(world_seed).values():
+		for foot: Rect2 in FrostDressing.rolled_footprints(world_seed).values():
 			var first: Vector2i = Terrain.cell_at(foot.position)
 			var last: Vector2i = Terrain.cell_at(foot.end)
 			for x: int in range(first.x, last.x + 1):
