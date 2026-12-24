@@ -494,7 +494,7 @@ func test_later_stages_load_with_the_camp_and_the_guide_leads_there() -> String:
 			other.free()
 			if fault != "" or not same:
 				return "Stage %s did not load as it was: %s." % [stage, fault]
-		for step: Array in [[UmbraQuests.PONCHO, "camp"], [UmbraQuests.PONCHO, "viewers"], [UmbraQuests.BLINK, "pass"]]:
+		for step: Array in [[UmbraQuests.PONCHO, "camp"], [UmbraQuests.PONCHO, "viewers"], [UmbraQuests.BLINK, "pass"], [Q.LINE, "speed"]]:
 			var place: String = str(DataManager.get_value(QuestGuide.TABLE, "steps/%s/%s" % step, ""))
 			var spot: Dictionary = QuestGuide.where_is(place)
 			if spot.is_empty() or not UmbraCamp.covers(spot.at) or spot.at.distance_to(UmbraQuests.spot(UmbraQuests.HESTER)) > spot.within_m:
@@ -517,3 +517,172 @@ func test_the_wait_at_the_first_hour_and_after_a_jump() -> String:
 		GameClock.elapsed_days = 40.0
 		var again: Dictionary = farm.umbra_do(UmbraQuests.MARKS)
 		return "" if not again.ok and UmbraCase.hint("all_pass") in again.said else "Still waiting after forty days: %s." % again)
+
+
+const Offers := preload("res://tests/test_load_offers.gd")
+const Q := preload("res://scripts/quest/umbra_quests.gd")
+
+
+func _line(farm: Node) -> void:
+	Offers._before_stand_in_a_line(farm)
+	farm.quest_state.erase(Q.LINE)
+	_offer(farm, Q.LINE)
+
+
+func _pair(state: Dictionary, k: int, post: int, start: float, stop: float) -> Dictionary:
+	return UmbraCase.with_press(UmbraCase.with_press(state, k, post, false, start), k, post, true, stop)
+
+
+func test_line_gate_and_all_five_strips() -> String:
+	return _meters._alone(func(farm: Node, w: Node, heard: Array[int]) -> String:
+		farm.lab_xp = farm.xp_for_level(23)
+		_offer(farm, Q.LINE)
+		if farm.quest_state.has(Q.LINE):
+			return "Offered before Blink."
+		Offers._before_stand_in_a_line(farm)
+		farm.lab_xp = farm.xp_for_level(22)
+		_offer(farm, Q.LINE)
+		if farm.quest_state.has(Q.LINE):
+			return "Offered before level 23."
+		_line(farm)
+		if not _called(farm, "If it's going to disappoint us, I'd like to know how fast.") or Q.question(farm) != Q.SPEED:
+			return "No call at level 23."
+		var who: String = farm.local_player_id
+		_meters._stand(w, who, UmbraMeters.rack_at())
+		if not farm.umbra_match().ok or not farm.umbra_match().ok or not farm.umbra_set(0, true).ok:
+			return "Could not repeat the poncho test and put A out."
+		if farm.umbra_match().line != "One of them's in a field, dear.":
+			return "Matched with A out."
+		var area: String = UmbraStone.id_of(1)
+		var pos: Vector3 = WalkArea.get_area(area).cell_to_world(UmbraStone.SHELF)
+		w.enter_area(who, area, [pos.x, pos.y, pos.z, 0.0, 0.0])
+		if not farm.umbra_set(1, true).ok:
+			return "B stayed in."
+		w.leave_area(who)
+		_meters._stand(w, who, Q.spot(Q.HESTER))
+		var deployed: Dictionary = farm.umbra_state.duplicate(true)
+		for k: int in [31, 33, 35, 44, 46]:
+			GameClock.elapsed_days = _meters._middle(k) + 45.0 / 720.0
+			var a: Dictionary = UmbraSky.read_strip(UmbraSky.strip(farm.world_seed, k, 0))
+			var b: Dictionary = UmbraSky.read_strip(UmbraSky.strip(farm.world_seed, k, 1))
+			var speed: float = 24.0 / ((b.up + b.down - a.up - a.down) / 2.0 - 2.4)
+			for value: float in [speed, 1.93, 1.78, 2.08]:
+				farm.umbra_state = deployed.duplicate(true)
+				var read: Dictionary = Q.reading(farm.umbra_state, farm.world_seed, GameClock.elapsed_days)
+				if read.k != k or absf(24.0 / read.gap - speed) > 0.00001 or absf(speed - 1.93) > 0.15:
+					return "Wrong middle at %d." % k
+				if not farm.umbra_answer(Q.SPEED, value, 0).ok or absf(farm.umbra_state.line_seconds - (a.up - a.down)) > 0.00001:
+					return "Wrong speed or duration at %d." % k
+				if not farm.umbra_answer(Q.SHADE, speed * (a.up - a.down), 0).ok or farm.umbra_state.out != 3:
+					return "Width failed at %d." % k
+		return "" if heard[0] > 0 else "No marks sent.")
+
+
+func test_no_stitching_or_lost_earlier_pass() -> String:
+	for post: int in [0, 1]:
+		var book: Dictionary = UmbraCase.with_strip(UmbraCase.clean(), 7, 1 << post)
+		book.matched = true
+		book = _pair(book, 31, 1 - post, 0.0, 20.0)
+		if not Q.reading(book, 560, 16.0).is_empty():
+			return "Paired different seasons."
+		book = UmbraCase.with_press(book, 31, post, false, -45.0)
+		if not Q.reading(book, 560, 16.0).is_empty():
+			return "Half a phone counted."
+		book = UmbraCase.with_strip(book, 31, 1 << post)
+		var mixed: Dictionary = Q.reading(book, 560, 16.0)
+		if mixed.is_empty() or mixed.k != 31 or (mixed.camp.source == "A") != (post == 0) or (mixed.east.source == "B") != (post == 1):
+			return "Lost a whole strip behind a half."
+		book.matched = false
+		if not Q.reading(book, 560, 16.0).is_empty():
+			return "A strip without a poncho."
+	var held: Dictionary = UmbraCase.with_strip(UmbraCase.clean(), 7, 3)
+	held.matched = true
+	held = UmbraCase.with_press(held, 9, 0, false, 0.0)
+	if Q.reading(held, 560, 11.0).k != 7:
+		return "New half hid an old crossing."
+	for stop: float in [0.001, 20.0]:
+		var bad: Dictionary = _pair(_pair(UmbraCase.clean(), 7, 0, 0.0, stop), 7, 1, 2.0, 4.0)
+		if not Q.reading(bad, 560, 11.0).is_empty():
+			return "Impossible duration or gap."
+	return ""
+
+
+func test_locked_width_survives_new_evidence() -> String:
+	return _meters._alone(func(farm: Node, w: Node, heard: Array[int]) -> String:
+		_line(farm)
+		_meters._stand(w, farm.local_player_id, Q.spot(Q.HESTER))
+		var state: Dictionary = _pair(_pair(farm.umbra_state, 7, 0, -10.0, 10.0), 7, 1, 2.4, 22.4)
+		for row: Array in [[1.62, "clocks_unmatched"], [1.40, "clock_wrong_way"], [1.07, "time_it_stayed"], [2.09, "near"]]:
+			farm.umbra_state = state.duplicate(true)
+			var before: float = GameClock.elapsed_days
+			var no: Dictionary = farm.umbra_answer(Q.SPEED, row[0], 0)
+			if no.ok or UmbraCase.hint(row[1]) not in no.said or absf(farm.umbra_state.wait_until - before - 1.0 / 24.0) > 0.000001:
+				return "Wrong slip: %s." % no
+			var save: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+			if farm.farm_from_dict(save) != "" or Q.last_hint(farm.umbra_state) != UmbraCase.hint(row[1]):
+				return "Forgot the paid hint."
+			heard[0] = 0
+			if farm.umbra_answer(Q.SPEED, 1.93, 0).ok or heard[0] or not is_equal_approx(GameClock.elapsed_days, before):
+				return "Retry during wait changed something."
+			GameClock.elapsed_days = farm.umbra_state.wait_until
+		if not farm.umbra_answer(Q.SPEED, 2.08, 0).ok or Q.waiting(farm.umbra_state) or Q.last_hint(farm.umbra_state) != "":
+			return "No retry after wait."
+		farm.umbra_state = UmbraCase.with_strip(farm.umbra_state, 11, 3)
+		farm.umbra_state.matched = true
+		farm.umbra_state = _pair(_pair(farm.umbra_state, 22, 0, -15.0, 15.0), 22, 1, 2.4, 22.4)
+		if farm.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict()))) != "" or "20.00" not in Q.say(farm, Q.HESTER):
+			return "Lost the original 20 s."
+		if not farm.umbra_answer(Q.SHADE, 34.74, 0).ok or farm.umbra_stage != "timed" or farm.umbra_state.line_seconds > 0.0:
+			return "Width changed with the new 30 s pair or rounded speed."
+		return "")
+
+
+func _line_page() -> String:
+	var earlier: Dictionary = SaveGame.snapshot().duplicate(true)
+	for how: String in ["key", "pad", "mouse"]:
+		_pages._book("blinked", {"strips": [7], "strip_posts": [3], "matched": true})
+		_line(GameState)
+		var page: UmbraTalkUI = await _open_talk()
+		if page == null or not page._dial.visible or "1.93" in _pages._words(page) or "+2.4" not in _pages._words(page):
+			return "Wrong desk evidence."
+		page._wheels.keys[0].grab_focus()
+		_push(JOY_AXIS_LEFT_X, 1.0)
+		_push(JOY_AXIS_LEFT_Y, -1.0)
+		if not is_equal_approx(page._wheels.answer(), 10.0):
+			return "A stick push turned two wheels."
+		for keys: Array in [[KEY_1, KEY_PERIOD, KEY_6, KEY_2], [KEY_1, KEY_PERIOD, KEY_9, KEY_3], [KEY_4, KEY_0]]:
+			page._buttons.report.grab_focus()
+			for digit: Key in keys:
+				_pages._root().push_input(_pages._world._press(digit))
+			page._hold_until = 0
+			page._buttons.report.grab_focus()
+			var at: Vector2 = page._buttons.report.get_global_rect().get_center()
+			_pages._press(how, at)
+			_pages._press(how, at)
+			await _pages._world._frames(4)
+			if not is_instance_valid(page):
+				return "Second press closed the desk."
+			if keys.back() == KEY_2:
+				page.free()
+				page = await _open_talk()
+				if not page._buttons.report.disabled or UmbraCase.hint("clocks_unmatched") not in _pages._words(page):
+					return "Lost the wait after 1.62."
+				GameClock.elapsed_days = GameState.umbra_state.wait_until
+				page._process(1.0)
+			elif keys.back() == KEY_3 and page._ask != Q.SHADE:
+				return "No width question."
+			if not page.get_viewport().get_visible_rect().encloses(page._panel.get_global_rect()):
+				return "Desk ran off screen."
+		if GameState.umbra_stage != "timed" or Q.line("finish") not in _pages._words(page) or page._buttons.close.has_focus():
+			return "Lost Desmond or focused Close."
+		if SaveGame.restore(earlier.duplicate(true)) != "":
+			return "Could not restore the earlier book."
+		await _pages._world._frames(3)
+		if is_instance_valid(page):
+			return "An old desk stayed open."
+		await _pages._stand(Q.spot(0))
+	return ""
+
+
+func test_the_two_decimal_desk() -> String:
+	return await _pages._play(false, "blinked", Q.spot(0), _line_page)
