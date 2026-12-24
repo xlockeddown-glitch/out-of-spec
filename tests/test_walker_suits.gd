@@ -188,7 +188,8 @@ func test_height_unchanged() -> String:
 		var box: AABB = pose * mi.mesh.get_aabb()
 		top = maxf(top, box.end.y)
 		mesh_count += 1
-		if String(mi.name) in ["BootL", "BootR"] and absf(box.position.y) <= 0.02:
+		# The soles are on the detail half of each boot.
+		if String(mi.name) in ["BootLDetail", "BootRDetail"] and absf(box.position.y) <= 0.02:
 			boots_on_ground += 1
 	model.free()
 	if mesh_count == 0 or top == -INF:
