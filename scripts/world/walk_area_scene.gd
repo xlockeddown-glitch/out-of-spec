@@ -945,8 +945,9 @@ func use_side_door(door_id: String) -> void:
 	if other.is_empty():
 		return
 	var target_area: String = str(other.get("area", ""))
-	if ledge != null and target_area == Shuttle.PHOBOS:
-		ledge.back()
+	if target_area == Shuttle.PHOBOS:
+		if ledge != null and _near(area.cell_to_world(SideRooms.end_in(entry, area.id).cell)):
+			ledge.back()
 		return
 	_by_side_door = true
 	if target_area == "":

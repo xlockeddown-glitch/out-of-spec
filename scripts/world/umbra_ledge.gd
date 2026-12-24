@@ -10,6 +10,19 @@ const ROPE := Vector2i(5, 7)
 const START := Vector3(0, 0, 4)
 const LIMIT := Vector2(9, 7)
 const POST := Vector3(-25, 0, -6)
+const CORD := Color("#e5aa71")
+const IRON := Color("#435264")
+const BRASS := Color("#e28748")
+const CUE := Vector3(-9, 0, -7.5)
+
+static var returning: bool = false
+var ring := UmbraRing.new()
+var scene: WalkAreaScene
+var seen: bool = false
+var asking: bool = false
+var grace: float = 0.0
+var body := StaticBody3D.new()
+var lamps: Array[Vector3] = []
 
 
 static func line(key: String) -> String:
@@ -35,18 +48,6 @@ static func door() -> Dictionary:
 		{"area": ID, "cell": ROPE, "land": LAND, "text": line("back")}]}
 
 
-const CORD := Color("#e5aa71")
-const IRON := Color("#435264")
-const BRASS := Color("#e28748")
-const CUE := Vector3(-9, 0, -7.5)
-static var returning: bool = false
-var ring := UmbraRing.new()
-var scene: WalkAreaScene
-var seen: bool = false
-var asking: bool = false
-var grace: float = 0.0
-
-
 static func deck() -> Dictionary:
 	return SideRooms.end_in(SideRooms.door(DOOR), Shuttle.PHOBOS)
 
@@ -57,24 +58,31 @@ static func _bar(st: SurfaceTool, a: Vector3, b: Vector3, r: float, color: Color
 
 static func _rope(parent: Node3D, start: Vector3, step: Vector3) -> void:
 	var st := UmbraCamp._begin()
+	var previous := Vector3.ZERO
 	for i: int in 3:
 		var p: Vector3 = start + step * i
+		if parent is UmbraLedge:
+			p.y = height(p.x, p.z) - 0.04
+			(parent as UmbraLedge)._solid(p + Vector3.UP * 0.63, Vector3(0.2, 1.31, 0.24))
 		var head: Vector3 = p + Vector3.UP * 1.22
 		var knee: Vector3 = p + Vector3(0, 0.65, 0.12)
 		_bar(st, p, knee, 0.09, IRON)
 		_bar(st, knee, head, 0.08, IRON)
-		_bar(st, p, p + Vector3.UP * 0.12, 0.24, BRASS)
+		_oval(st, p + Vector3.UP * 0.05, Vector3(0.24, 0.12, 0.24), BRASS)
+		_oval(st, head + Vector3.UP * 0.15, Vector3.ONE * 0.11, BRASS)
 		for j: int in 3:
 			var knot := head - Vector3.UP * (j - 1) * 0.075
 			_bar(st, knot, knot + Vector3.UP * 0.065, 0.14, CORD)
-		if i == 2:
-			break
-		var last := head
+		if i == 0:
+			previous = head
+			continue
+		var last := previous
 		for j: int in range(1, 7):
 			var t := j / 6.0
-			var next := head + step * t - Vector3.UP * t * (1.0 - t) * 1.25
+			var next := previous.lerp(head, t) - Vector3.UP * t * (1.0 - t) * 1.25
 			_bar(st, last, next, 0.05, CORD)
 			last = next
+		previous = head
 	UmbraCamp._finish(parent, st, "GuideRope")
 
 
@@ -84,33 +92,37 @@ static func trail(i: int) -> Vector3:
 	return p
 
 
-## Do this after both the scatter and the trail have made all their draws.
-static func _clear_feet(hub: PhobosHub, at: Vector3) -> void:
-	var site := AABB(at + Vector3(-4.4, -1, -0.5), Vector3(6, 3, 2))
-	for rock: MeshInstance3D in hub.get_node("RegolithScatter").find_children("*", "MeshInstance3D", true, false):
-		if site.intersects(rock.global_transform * rock.get_aabb()):
-			rock.hide()
-	for batch: MultiMeshInstance3D in hub.find_children("*", "MultiMeshInstance3D", true, false):
-		if batch.get_parent().name != &"ZoneScatter":
-			continue
-		var multi := batch.multimesh
-		for i: int in multi.instance_count:
-			if site.intersects(multi.get_instance_transform(i) * multi.mesh.get_aabb()):
-				multi.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3.DOWN * 20))
+## Filter only after the original draws. A MultiMesh cannot report its transforms headless.
+static func _overlaps(box: AABB) -> bool:
+	var at: Vector3 = deck().spot
+	if AABB(at + Vector3(-4.32, -1, -0.42), Vector3(5.88, 3, 2)).intersects(box):
+		return true
+	for i: int in 9:
+		if box.grow(0.2).has_point(trail(i)):
+			return true
+	return false
+
+
+static func clear_of_rope(prop: Dictionary) -> bool:
+	var size := Vector3(ZoneScatter.RECIPES[prop.kind][1]) / ZoneScatter.PARTS
+	var pose := ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE)
+	return not _overlaps(pose * AABB(-size * 0.5, size))
 
 
 static func mount(hub: PhobosHub) -> Clickable:
 	var at: Vector3 = deck().spot
 	var hint: String = deck().text
-	_clear_feet(hub, at)
+	for rock: MeshInstance3D in hub.get_node("RegolithScatter").find_children("*", "MeshInstance3D", true, false):
+		if _overlaps(rock.transform * rock.get_aabb()):
+			rock.hide()
 	_rope(hub, at, Vector3.LEFT * 2)
 	hub.add_child(hub._label(hint, at + Vector3.UP * 1.85, CORD))
 	hub.add_child(hub._label(line("title"), CUE + Vector3.UP * 1.3, CORD))
 	var beads := UmbraCamp._begin()
 	for i: int in 9:
 		var p := trail(i)
-		_bar(beads, p, p + Vector3.UP * 0.12, 0.18, CORD)
-	UmbraCamp._finish(hub, beads, "RopeTrail")
+		_oval(beads, p, Vector3(0.18, 0.14, 0.18), CORD)
+	_beads(hub, beads, "RopeTrail")
 	var click := hub._clickable(Clickable.new(), at + Vector3.UP, Vector3(2, 2.4, 1.6), hint, line("verb"),
 		func() -> bool: return refusal(hub) == "")
 	click.name = "LedgeRope"
@@ -175,6 +187,7 @@ func open(parent: WalkAreaScene) -> void:
 	scene._build_hud()
 	var ui: Node = scene.get_node("UI")
 	scene._bar.hide()
+	scene._side_door_clicks[DOOR].verb = line("verb")
 	ui.add_child(SkillsUI.new())
 	ui.add_child(TagOutUI.new())
 	ui.add_child(ToolRollUI.new())
@@ -199,7 +212,10 @@ func _phone(word: String) -> void:
 
 func _trips_changed() -> void:
 	var row: Variant = GameState.shuttle_trips.get(GameState.local_player_id)
-	if row is Dictionary and row.get("moon") == Shuttle.PHOBOS:
+	var here: bool = row is Dictionary and row.get("moon") == Shuttle.PHOBOS
+	scene._side_door_clicks[DOOR].enabled = here
+	scene._hint_dirty = true
+	if here:
 		seen = true
 	elif seen:
 		clear_return()
@@ -225,7 +241,7 @@ func tick(delta: float) -> void:
 		asking = true
 		var answer: Variant = await FarmCommands.request(&"report_place", [Shuttle.PHOBOS, 0])
 		asking = false
-		if not is_inside_tree() or seen or answer != Shuttle.text("not_away_text"):
+		if not is_inside_tree() or seen or scene._leaving or answer != Shuttle.text("not_away_text"):
 			return
 	_swap(SceneSwitcher.FARM_SCENE)
 
@@ -256,10 +272,6 @@ func cancel() -> void:
 	_trips_changed()
 
 
-var body := StaticBody3D.new()
-var lamps: Array[Vector3] = []
-
-
 func _walk() -> void:
 	scene.camera = IsoCamera.new()
 	scene.camera.name = "IsoCamera"
@@ -278,7 +290,9 @@ func _walk() -> void:
 	walker.floor_snap_length = 0.24
 	walker.hold = hold
 	scene.add_child(walker)
-	walker.position = START
+	var cell := WalkAreaScene.arrive_cell
+	walker.position = scene.area.cell_to_world(cell if not scene.area.is_solid(cell) else scene.area.spawn_cell)
+	walker.position.y = height(walker.position.x, walker.position.z)
 	WalkAreaScene.arrive_cell = Vector2i(-1, -1)
 	_dress()
 	GameState.loadouts_changed.connect(_dress)
@@ -384,7 +398,7 @@ func _rocks() -> void:
 			p.y = height(p.x, p.z) - 0.24
 			var rise := rng.randf_range(0.58, 0.84) if j >= 7 else rng.randf_range(0.83, 1.63)
 			var shade := Color("#67596b").lerp(Color("#938592"), rng.randf())
-			_solid(p + Vector3.UP * (rise - 0.84), Vector3(1.94, 1.5, 1.94))
+			_solid(p + Vector3.UP * (rise - 0.84), Vector3(2.0, 1.5, 2.0))
 			_oval(st, p, Vector3(1.32, rise, 1.18), shade, 0.19)
 			for k: int in 4:
 				var q := p * 0.84 + Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(-0.6, 0.6))
@@ -395,7 +409,7 @@ func _rocks() -> void:
 
 func _bench(x: float) -> void:
 	var st := UmbraCamp._begin()
-	var center := Vector3(x, 0.98, 2.05)
+	var center := Vector3(x, 1.06, 2.05)
 	for side: int in [-1, 1]:
 		var leg := center + Vector3.RIGHT * side * 1.32
 		for dir: int in [-1, 1]:
@@ -453,16 +467,16 @@ func _fittings() -> void:
 		_bar(st, p, p + Vector3.UP * 0.04, 0.14 if i % 5 == 0 else 0.093, IRON)
 	_solid(foot + Vector3.UP * 1.25, Vector3(0.22, 2.5, 0.22))
 	UmbraCamp._finish(self, st, "Staff")
-	_rope(self, Vector3(0, 0, 6), Vector3(1.26, 0.19, 0.22))
+	_rope(self, scene.area.cell_to_world(ROPE), Vector3(1.26, 0, 0.22))
 	_lamps()
 
 
 func _lamps() -> void:
 	var st := UmbraCamp._begin()
 	var glow := UmbraCamp._begin()
-	for i: int in range(1, 20):
-		var a := i * TAU / 20.0
-		var p := Vector3(sin(a) * 6.45, 0, cos(a) * 4.8 - 0.8)
+	for i: int in range(1, 21):
+		var a := i * TAU / 21.0
+		var p := Vector3(sin(a) * 7.25, 0, cos(a) * 4.8 - 0.8)
 		p.y = height(p.x, p.z)
 		lamps.append(p)
 		_oval(st, p, Vector3(0.24, 0.17, 0.24), IRON)
@@ -470,8 +484,13 @@ func _lamps() -> void:
 		_oval(glow, p + Vector3.UP * 0.39, Vector3(0.16, 0.17, 0.16), CORD)
 		_oval(st, p + Vector3.UP * 0.54, Vector3(0.25, 0.115, 0.25), IRON)
 		_oval(st, p + Vector3.UP * 0.63, Vector3.ONE * 0.062, BRASS)
+		_solid(p + Vector3.UP * 0.27, Vector3(0.33, 0.65, 0.33))
 	UmbraCamp._finish(self, st, "Hoods")
-	var beads := UmbraCamp._finish(self, glow, "Beads")
+	_beads(self, glow, "Beads")
+
+
+static func _beads(parent: Node3D, glow: SurfaceTool, title: String) -> void:
+	var beads := UmbraCamp._finish(parent, glow, title)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = CORD
 	mat.emission_enabled = true

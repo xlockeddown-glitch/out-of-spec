@@ -20,7 +20,10 @@ func test_one_rope() -> String:
 	for bad: Variant in [null, Vector3.INF, Vector3(35, 0, 0), Vector3(0, 2, 0)]:
 		var broken := door.duplicate(true)
 		broken.ends[0].spot = bad
-		if SideRooms.problem(broken) == "":
+		SideRooms.unregister(WAY)
+		var why := SideRooms.problem(broken)
+		SideRooms.register(door)
+		if why == "":
 			return "Bad deck position accepted"
 	return ""
 
@@ -237,6 +240,13 @@ func _route() -> String:
 		hub.set(field, false)
 	if not hub._can_prompt(click):
 		return "Flat reach"
+	await _tree().physics_frame
+	await _tree().physics_frame
+	var head := click.global_position + Vector3.UP * 0.79
+	var ray := PhysicsRayQueryParameters3D.create(head + hub.camera.basis.z * 20, head, 8)
+	ray.collide_with_areas = true
+	if hub.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != click:
+		return "The mouse cannot reach the top of the sign"
 	var old := WalkAreaScene.area_id
 	var cell := WalkAreaScene.arrive_cell
 	for method: int in 3:
@@ -264,6 +274,11 @@ func _route() -> String:
 	room.walker.position = UmbraLedge.START
 	if room.nearest_target().is_empty():
 		return "No return from landing"
+	room._busy = true
+	_click(rope)
+	room._busy = false
+	if not _swaps.is_empty():
+		return "Busy return"
 	for method: int in 3:
 		if method == 0:
 			_click(rope)
@@ -451,12 +466,19 @@ func _shelf() -> String:
 	var quadrants := {}
 	for p: Vector3 in ledge.lamps:
 		quadrants[_xz(p).sign()] = true
+		if _xz(p).distance_to(Vector2(4, -4)) < 0.63 or (absf(p.x) < 5.36 and absf(p.z - 2.05) < 0.83):
+			return "A hood overlaps a seat or the staff"
 		for i: int in 12:
 			var q := _xz(p) + Vector2.from_angle(i * TAU / 12) * 0.2
 			if absf(UmbraLedge.height(q.x, q.y) - p.y) > 0.15:
 				return "Floating lamp at %s" % p
 	if ledge.lamps.size() < 14 or quadrants.size() < 4 or not ledge.get_node("Beads").material_override.emission_enabled:
 		return "The viewing place needs a ring of hooded beads"
+	walker.set_tether(true)
+	for i: int in 220:
+		walker.walk(Vector3.FORWARD, 1.0 / 60)
+	if walker.position.z > -5.5 or walker.position.z < -6.55:
+		return "The middle should be clear to the rail, stopped at %s" % walker.position
 	for tether: bool in [false, true]:
 		walker.set_tether(tether)
 		walker.position = UmbraLedge.START
@@ -516,6 +538,9 @@ func _light() -> String:
 	var rim: MeshInstance3D = sky.get_node("Annulus")
 	var counter: Label = room.get_node("UI/Eclipse")
 	var mat := rim.material_override as ShaderMaterial
+	var across := (rim.transform * rim.get_aabb()).size.x
+	if not is_equal_approx((across - disk.scale.x * 2.0) * 2.5, 0.78):
+		return "The drawn atmosphere is three times its angular thickness"
 	if rim.mesh.get_faces().size() / 3 > 2000 or stars.mesh.get_faces().size() < 90:
 		return "Sky budget or empty stars"
 	var box := disk.transform * disk.get_aabb()
@@ -566,4 +591,91 @@ func _light() -> String:
 		room._process(0.0)
 		if counter.visible or rim.visible or stars.visible or sun.light_energy < 1.0:
 			return "Stale totality"
+	return ""
+
+
+func test_same_scatter_off_the_rope() -> String:
+	return await _visit(_scatter)
+
+
+func _scatter() -> String:
+	var hub := _make(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
+	var clear: Array[Vector3] = [PhobosHub.ARRIVE_AT, PhobosHub.SPOTS.Hatch + PhobosHub.HATCH_ARRIVE_OFFSET]
+	clear.append_array(PhobosHub.SPOTS.values())
+	var before := Node3D.new()
+	_made.append(before)
+	var old := MoonLook.add_regolith_scatter(before, MoonLook.SCATTER_SEED_PHOBOS, MoonLook.SCATTER_DRIFTS_PHOBOS,
+		MoonLook.SCATTER_ROCKS_PHOBOS, MoonLook.DRIFT_PHOBOS, MoonLook.DRIFT_PHOBOS_LIGHT, MoonLook.PHOBOS_BOULDER,
+		MoonLook.PHOBOS_RIM, clear, false)
+	var fixed: Array[Transform3D] = []
+	for rock: MeshInstance3D in old.find_children("*", "MeshInstance3D", true, false):
+		fixed.append(rock.transform)
+	var same := 0
+	for rock: MeshInstance3D in hub.get_node("RegolithScatter").find_children("*", "MeshInstance3D", true, false):
+		var box := rock.transform * rock.get_aabb()
+		if rock.visible == UmbraLedge._overlaps(box) or not fixed.any(func(t: Transform3D) -> bool: return t.is_equal_approx(rock.transform)):
+			return "Scatter moved or blocked the rope"
+		same += 1
+	if same == 0:
+		return "Empty scatter"
+	var trail: Array = hub.get_node("ZoneTrail").get_meta(ZoneTrail.PLACED_META)
+	if trail.is_empty():
+		return "No approach to the other sites"
+	for dash: Transform3D in trail:
+		if _gap(_xz(dash.origin), _xz(UmbraLedge.POST), _xz(UmbraLedge.POST) + Vector2.LEFT * 4) < 1.0:
+			return "The old trail crosses the rope"
+	var expected := {}
+	var kept := {}
+	for seed_: int in range(1, 51):
+		var list := ZoneScatter.zone_props(PHOBOS, 0, seed_, 0)
+		for prop: Dictionary in list:
+			var pos := _xz(ZoneScatter.world_position(prop, ZoneScatter.MOON_GRID_SIZE))
+			if UmbraLedge.clear_of_rope(prop):
+				kept[pos] = true
+				if _gap(pos, _xz(UmbraLedge.POST), _xz(UmbraLedge.POST) + Vector2.LEFT * 4) <= 0.3:
+					return "A stone under a post"
+			if pos.distance_to(_xz(UmbraLedge.POST)) > 20:
+				expected[pos] = true
+	if expected.is_empty() or not kept.has_all(expected.keys()):
+		return "The rest of the deck changed"
+	return ""
+
+
+func test_reload_skip_and_suppress() -> String:
+	return await _visit(_reload)
+
+
+func _reload() -> String:
+	GameState.umbra_state.stage = "centered"
+	var room := _ledge()
+	var first := room.ledge.ring
+	if not first.ring.visible or not is_equal_approx(first.light.phase, 0.5):
+		return "The story cannot switch off a day trip"
+	room.free()
+	GameState.umbra_state.stage = "sided"
+	room = _ledge()
+	var sky := room.ledge.ring
+	if is_instance_valid(first) or not sky.ring.visible or not is_equal_approx(sky.light.phase, 0.5):
+		return "Re-entry should seek immediately"
+	sky.suppressed = true
+	room._process(0)
+	if sky.counter.visible or sky.ring.visible or sky.sun.light_energy < 1:
+		return "The later visit needs an explicit override"
+	sky.suppressed = false
+	GameClock.elapsed_days = 0
+	room._process(0)
+	var color := sky.sun.light_color
+	var energy := sky.sky.environment.ambient_light_energy
+	GameClock.elapsed_days = 5.25 * HOUR
+	room._process(0)
+	if sky.ring.visible or not sky.sun.light_color.is_equal_approx(color) or not is_equal_approx(sky.sky.environment.ambient_light_energy, energy):
+		return "A jump past it should be day"
+	GameClock.elapsed_days = 3.5 * HOUR
+	room._process(0)
+	if sky.sun.light_color.is_equal_approx(color) or not sky.ring.visible:
+		return "A jump into darkness"
+	room.leave()
+	GameState.farm_loaded.emit()
+	if UmbraLedge.returning:
+		return "A load kept the return landing"
 	return ""

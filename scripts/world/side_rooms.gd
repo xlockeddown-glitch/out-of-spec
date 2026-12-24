@@ -12,6 +12,7 @@ extends RefCounted
 ##   ],
 ##   "open": Callable(farm) -> bool, # optional; default always open
 ## }
+## Only the ledge rope has a deck end: Phobos, with spot and land in deck coordinates.
 ## Between two rooms the first end is the outer one, nearer the farm: going out never asks `open`.
 
 static var _doors: Dictionary[String, Dictionary] = {}
@@ -177,7 +178,8 @@ static func problem(entry: Dictionary) -> String:
 		if text == "" or text.length() > TEXT_MAX:
 			return "Side door '%s' needs a text of 1 to %d letters at each end." % [id, TEXT_MAX]
 		if area_id == Shuttle.PHOBOS or (id == UmbraLedge.DOOR and areas.size() == 1):
-			if id != UmbraLedge.DOOR or areas != [Shuttle.PHOBOS] or not ends[1] is Dictionary or ends[1].get("area") != UmbraLedge.ID:
+			if id != UmbraLedge.DOOR or areas != [Shuttle.PHOBOS] or not ends[1] is Dictionary \
+					or str(ends[1].get("area")) != UmbraLedge.ID or not end.get("text") is String:
 				return "Only the ledge rope starts on Phobos."
 			for key: String in ["spot", "land"]:
 				var at: Variant = end.get(key)

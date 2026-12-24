@@ -169,6 +169,11 @@ func test_two_walk_from_the_phobos_deck_to_the_ledge_and_back() -> String:
 	var all: Array[Node] = _three(Shuttle.PHOBOS)
 	var host: Node = all[0]
 	var guest: Node = all[1]
+	for place: String in [ZonePresence.FARM, Shuttle.PHOBOS]:
+		host.farm.player_places[GUEST] = [place, 0]
+		host.area_walked(GUEST, [0.0, 0.0, 4.0, 0.0, 0.0, UmbraLedge.ID], 1000)
+		if host.is_in_area(GUEST):
+			return _end_with("A bare area pose entered the ledge")
 	all[2].moon_moved(Shuttle.PHOBOS, Vector3.ZERO, 0.0, 0.0)
 	for room: String in [Shuttle.PHOBOS, LEDGE, Shuttle.PHOBOS]:
 		var at: Vector3 = UmbraLedge.START if room == LEDGE else Vector3(5.0, 0.0, 0.0)

@@ -40,7 +40,7 @@ static func local() -> Dictionary:
 	return sample(GameState.shuttle_trips.get(GameState.local_player_id), GameClock.elapsed_days)
 
 
-## Camera-space sky. The relief is fixed to the globe. Only the occulted light travels.
+## Camera-space sky [PLACEHOLDER]. The relief is fixed to the globe. Only the occulted light travels.
 const PLANET := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
@@ -113,9 +113,10 @@ func setup(scene: WalkAreaScene) -> void:
 	scene.get_node("UI").add_child(counter)
 	name = "Umbra"
 	scene.camera.add_child(self)
+	# An orthographic scale of five degrees per meter keeps the disk round at any width.
 	var radius := num("disk_deg") * 0.1
 	disk = _circle("Mars", 0.0, radius, PLANET)
-	ring = _circle("Annulus", 0.998, radius, LIMB)
+	ring = _circle("Annulus", 1.0, radius, LIMB)
 	var mat := ring.material_override as ShaderMaterial
 	mat.set_shader_parameter(&"ice", Color("#cfe3ff"))
 	mat.set_shader_parameter(&"rust", Color("#c98a5a"))
@@ -139,7 +140,7 @@ func setup(scene: WalkAreaScene) -> void:
 
 func _circle(title: String, inner: float, radius: float, code: String) -> MeshInstance3D:
 	var st := UmbraCamp._begin()
-	var outer := 1.0 if inner == 0 else 1.0 + num("rim_deg") * 0.1 / radius
+	var outer := 1.0 if inner == 0 else 1.0 + num("rim_deg") * 0.2 / radius
 	for i: int in 192:
 		var p := Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 192)
 		var q := Vector3.RIGHT.rotated(Vector3.BACK, TAU * (i + 1) / 192)

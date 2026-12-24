@@ -388,6 +388,8 @@ func _prop_hub() -> StringName:
 ## Small clutter with no collision (ZoneScatter, slice 96), freed with this hub scene.
 func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
+	if _moon() == MOON:
+		list = list.filter(UmbraLedge.clear_of_rope)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
 	# The faint wayfinding trail (slice 211), round the props built above.
@@ -404,11 +406,10 @@ func _build_walker() -> void:
 	walker.moon = _moon()
 	walker.camera = camera
 	add_child(walker)
+	walker.position = UmbraLedge.take_return() if _moon() == MOON else ARRIVE_AT
 	if arrive_at_hatch:
 		arrive_at_hatch = false
 		walker.position = SPOTS["Hatch"] + HATCH_ARRIVE_OFFSET
-	else:
-		walker.position = UmbraLedge.take_return() if _moon() == MOON else ARRIVE_AT
 	_dress_walker()
 	GameState.loadouts_changed.connect(_dress_walker)
 	camera.target = walker
