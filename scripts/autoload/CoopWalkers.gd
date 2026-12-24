@@ -63,7 +63,7 @@ const ON_FOOT: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
-	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"nought_enter", &"umbra_ride", &"echo_home",
+	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_home",
 	&"somewhere_talk", &"somewhere_collect", &"somewhere_total", &"somewhere_improve", &"somewhere_stone", &"somewhere_choose",
 	&"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
@@ -1067,6 +1067,9 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		# Already in: no faster than the area allows from the last accepted spot.
 		var elapsed_s: float = maxf(0.0, (now - int(_area_at.get(player_id, now))) / 1000.0)
 		var last: Vector3 = spot(in_area[player_id].pose)
+		if area_id == WhiteWalk.ID and WhiteWalk.crosses_ridge(last, at):
+			_refuse(player_id, "crossed a snow ridge", now)
+			return
 		var falling := false
 		if area.has_hazard("falls") and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M:
 			var cell := area.world_to_cell(last)

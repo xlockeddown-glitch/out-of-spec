@@ -318,7 +318,7 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot)
-	out.append_array(FrostDressing.feature_footprints(world_seed).values())
+	out.append_array(FrostDressing.rolled_footprints(world_seed).values())
 	for vent: Vector2 in BasaltDressing.spots():
 		out.append(footprint(vent, Vector2.ONE * BasaltDressing.FOOT_RADIUS_M))
 	for id: StringName in RoadLamps.lamp_ids():
@@ -398,5 +398,5 @@ func build(world_seed: int, dug: Dictionary[Vector2i, int]) -> void:
 func _refresh() -> void:
 	super._refresh()
 	for piece: Node3D in _feet:
-		if CupboardCrack.footprint().intersects(_feet[piece]):
+		if CupboardCrack.footprint().intersects(_feet[piece]) or SnowBank.footprint().intersects(_feet[piece]):
 			piece.hide()

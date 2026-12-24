@@ -46,7 +46,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + way_taken
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + way_taken
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -111,6 +111,41 @@ static func _settle_crack(gs: Node) -> int:
 		gs._lift_to_ground()
 		if gs.is_inside_tree():
 			gs.post_phone(AiringCupboard.line("phone"))
+	return taken + _move_pockets(gs, mine)
+
+
+static func _settle_snow_bank(gs: Node) -> int:
+	var mine: Callable = SnowBank.on_footprint
+	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
+	if taken > 0:
+		gs._lift_to_ground()
+		if gs.is_inside_tree():
+			gs.post_phone(WhiteWalk.line("phone"))
+	var plan: PackedVector2Array = SnowBank.plan()
+	for id: Variant in gs.rover_transforms:
+		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
+			continue
+		var pose: Transform3D = gs.rover_transforms[id]
+		var at := Vector2(pose.origin.x, pose.origin.z)
+		if not _touches(plan, at, 0.1, pose.basis):
+			continue
+		SurfaceScatter._ensure_big_table(gs.world_seed)
+		for step: int in range(1, 321):
+			var out: Vector2 = at + Vector2.from_angle(TAU * step / 16) * (0.2 + step * 0.04)
+			if out.distance_to(SnowBank.FRONT) < Terrain.ROVER_REACH_M + Walker.RADIUS_M:
+				continue
+			if _touches(plan, out, 0.3, pose.basis) or not _room(gs, out, Terrain.ROVER_REACH_M, id):
+				continue
+			var cells: Dictionary[Vector2i, bool] = {}
+			SurfaceScatter._mark_circle(cells, out, Terrain.ROVER_REACH_M)
+			if cells.keys().any(func(cell: Vector2i) -> bool: return SurfaceScatter._has_visible_big_prop(cell, gs.dug, gs.stone_pieces)):
+				continue
+			pose.origin = Vector3(out.x, 0, out.y)
+			pose.origin.y = Terrain.highest_under(pose, gs.dug) + 0.05
+			if SurfaceScatter.nudge_saved_pose(pose, gs.world_seed, gs.dug, gs.stone_pieces) == pose:
+				gs.rover_transforms[id] = pose
+				taken += 1
+				break
 	return taken + _move_pockets(gs, mine)
 
 

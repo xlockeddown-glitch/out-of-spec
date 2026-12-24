@@ -203,6 +203,7 @@ const POLAR_ZONE: StringName = &"polar_caps"
 ## This player asked to move the rover; the host said yes.
 var _moving: bool = false
 var _patch_pending: bool = false
+var _asking_bank: bool = false
 var _move_granted: bool = false
 ## The game day the soft-gate warning was shown on at the tunnel mouth (-1: not
 ## shown); E again that day goes in. Getting out of the rover or leaving the pad
@@ -322,6 +323,7 @@ func _ready() -> void:
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
+	$WorldView/WorldViewport/World.add_child(SnowBank.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load
@@ -943,7 +945,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1482,6 +1484,30 @@ func _ask_into_cupboard(rope: bool) -> void:
 	if answer is Dictionary and answer.get("ok", false):
 		_moving = true
 		WalkAreaScene.begin(AiringCupboard.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
+func _snow_bank_target() -> Dictionary:
+	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if not me.is_finite() or me.distance_to(SnowBank.MOUTH) > WalkArea.REACH_M:
+		return {}
+	var verb: String = WhiteWalk.line("enter" if WhiteWalk.is_open(GameState) else "look")
+	return {"at": ClaimPatch.ground(SnowBank.MOUTH) + Vector3.UP, "verb": verb, "action": &"interact", "snow_bank": true}
+
+
+func _ask_into_white_walk() -> void:
+	if _asking_bank or _moving or _snow_bank_target().is_empty():
+		return
+	_asking_bank = true
+	var answer: Variant = await FarmCommands.request(&"white_walk_enter", [])
+	_asking_bank = false
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(WhiteWalk.ID, _rover.global_transform)
 		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	else:
 		_hud.push_log(WellUI.said_by(answer))
@@ -3163,6 +3189,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("patch") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_use_patch(verb_target()["patch"])
+	elif event.is_action_pressed(&"interact") and verb_target().has("snow_bank") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_ask_into_white_walk()
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("echo", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 462: into the singing cave, and Nana Bea by the ship
 		_use_echo(str(verb_target()["echo"]))

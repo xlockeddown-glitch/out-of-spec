@@ -16631,6 +16631,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowBank.on_footprint(at):
+		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -16702,6 +16704,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowBank.on_footprint(at):
+		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -19175,6 +19179,10 @@ func nana_look(player_id: String = "") -> Dictionary:
 ## Into the Airing Cupboard by the camp's crack (slice 606). Checked by AiringCupboard on the host.
 func cupboard_enter(player_id: String = "") -> Dictionary:
 	return AiringCupboard.enter(self, _player(player_id))
+
+
+func white_walk_enter(player_id: String = "") -> Dictionary:
+	return WhiteWalk.enter(self, _player(player_id))
 
 
 ## The Society's rover to a standing stone (slice 565). Checked by UmbraStone on the host.

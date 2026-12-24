@@ -24,25 +24,41 @@ var _strips: Array[SilkStrip] = []
 static func lump(st: SurfaceTool, at: Vector3, size: Vector3, tint: Color, square: float = 0.6, turn := Basis.IDENTITY) -> void:
 	var rings: Array[PackedVector3Array] = []
 	var odd: float = at.x * 3.1 + at.z * 1.7 + size.y
+	# Every ring has the same outline, so it is worked out once: rooms draw a hundred stones at the first visit.
+	var across := PackedFloat64Array()
+	var along := PackedFloat64Array()
+	var swell := PackedFloat64Array()
+	for i: int in ACROSS:
+		var angle: float = TAU * i / ACROSS
+		across.append(signf(cos(angle)) * pow(absf(cos(angle)), square))
+		along.append(signf(sin(angle)) * pow(absf(sin(angle)), square))
+		swell.append(1.0 + 0.055 * sin(2.0 * angle + odd))
 	for row: int in UPWARD + 1:
 		var tall: float = -cos(PI * row / UPWARD)
 		var wide: float = pow(sin(PI * row / UPWARD), square) if row % UPWARD else 0.0
+		var high: float = signf(tall) * pow(absf(tall), square)
 		var ring := PackedVector3Array()
 		for i: int in ACROSS:
 			var angle: float = TAU * i / ACROSS
-			var bump: float = 1.0 + 0.055 * sin(2.0 * angle + odd) + 0.04 * sin(3.0 * angle + odd * 2.0 + row)
-			var out := Vector3(signf(cos(angle)) * pow(absf(cos(angle)), square), 0, signf(sin(angle)) * pow(absf(sin(angle)), square)) * wide * bump
-			out.y = signf(tall) * pow(absf(tall), square)
+			var bump: float = swell[i] + 0.04 * sin(3.0 * angle + odd * 2.0 + row)
+			var out := Vector3(across[i], 0, along[i]) * wide * bump
+			out.y = high
 			ring.append(at + turn * (out * size * 0.5))
 		rings.append(ring)
 	for row: int in UPWARD:
-		var paint: Color = tint.darkened(0.16 * (1.0 - row / float(UPWARD - 1)))
+		st.set_color(tint.darkened(0.16 * (1.0 - row / float(UPWARD - 1))))
+		var low: PackedVector3Array = rings[row]
+		var top: PackedVector3Array = rings[row + 1]
 		for i: int in ACROSS:
 			var next: int = (i + 1) % ACROSS
 			if row > 0:
-				UmbraCamp._tri(st, rings[row][i], rings[row][next], rings[row + 1][next], paint)
+				st.add_vertex(low[i])
+				st.add_vertex(low[next])
+				st.add_vertex(top[next])
 			if row < UPWARD - 1:
-				UmbraCamp._tri(st, rings[row][i], rings[row + 1][next], rings[row + 1][i], paint)
+				st.add_vertex(low[i])
+				st.add_vertex(top[next])
+				st.add_vertex(top[i])
 
 
 ## The mesh called `called`, drawn by `draw` the first time only: the room is built at every visit.

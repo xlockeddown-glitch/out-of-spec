@@ -215,7 +215,7 @@ static func _is_blocked(world_seed: int, cell: Vector2i) -> bool:
 static func _frost_cells(world_seed: int) -> Dictionary[Vector2i, bool]:
 	if _frost_seed != world_seed or _frost_clear.is_empty():
 		_frost_clear.clear()
-		for foot: Rect2 in FrostDressing.feature_footprints(world_seed).values():
+		for foot: Rect2 in FrostDressing.rolled_footprints(world_seed).values():
 			_mark_box(_frost_clear, foot.get_center(), foot.size * 0.5 + Vector2.ONE)
 		_frost_seed = world_seed
 	return _frost_clear
@@ -692,7 +692,7 @@ static func nearest_clear_cell(start: Vector2i, blocked: Dictionary[Vector2i, bo
 ## Mirrors BigScatter.refresh: any edit on a footprint cell hides the prop.
 static func _big_prop_hidden(index: int, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> bool:
 	for cell: Vector2i in _big_footprints[index]:
-		if dug.get(cell, 0) > 0 or pieces.has(cell) or UmbraCamp.on_footprint(cell) or CupboardCrack.on_footprint(cell):
+		if dug.get(cell, 0) > 0 or pieces.has(cell) or UmbraCamp.on_footprint(cell) or CupboardCrack.on_footprint(cell) or SnowBank.on_footprint(cell):
 			return true
 	return false
 
@@ -750,6 +750,7 @@ func build(world_seed: int) -> void:
 	landmark_cells.merge(_lane_cells)
 	landmark_cells.merge(UmbraCamp.cells())
 	landmark_cells.merge(CupboardCrack.cells())
+	landmark_cells.merge(SnowBank.cells())
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true

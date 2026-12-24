@@ -205,6 +205,8 @@ func _ready() -> void:
 		_build_singing_cave_props()
 	if area.id == AiringCupboard.ID:
 		_build_airing_cupboard_props()
+	if area.id in [WhiteWalk.ID, RelayHut.ID]:
+		_build_white_walk_props()
 	if UmbraStone.post_of(area.id) > 0:
 		_build_umbra_stone_props()
 	if area.id == DeepLockers.ID:
@@ -1371,6 +1373,16 @@ func _build_floor_and_walls() -> void:
 	add_child(_root)
 	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
 	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
+	if area.id in [WhiteWalk.ID, RelayHut.ID]:
+		for z: int in area.height():
+			for x: int in area.width():
+				var rim := Vector2i(x, z)
+				if area.is_solid(rim):
+					# Nobody sees these walls, so a click goes through them to what is drawn there.
+					var wall: StaticBody3D = _box_body("Wall", Vector3(2, 2, 2), area.cell_to_world(rim) + Vector3.UP)
+					wall.input_ray_pickable = false
+					_root.add_child(wall)
+		return
 	var wall_mat: Material = _mat(area.look.get("wall", area.theme.get("wall", WALL_COLOR)))
 	# The cute look lays floor, walls, water and rubble as a few merged meshes (slice 469); the bodies are the same.
 	var merged: bool = CuteLook.enabled()
@@ -1618,6 +1630,34 @@ func _on_breathing_gap() -> void:
 		SideCardUI.open_for(self, HillQuests.ID, HillQuests.room_card)
 	else:
 		_toast(AiringCupboard.line("breathing_gap"))
+
+
+func _build_white_walk_props() -> void:
+	_torch.visible = false
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	if area.id == WhiteWalk.ID:
+		var walk := WhiteWalkRoom.new()
+		_root.add_child(walk)
+		walk.build(area)
+	else:
+		var hut := RelayHutRoom.new()
+		_root.add_child(hut)
+		hut.build(area)
+	for target: Array in area.targets():
+		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), WhiteWalk.line("see_" + target[1])]
+		_click(area.cell_to_world(target[2]), hint, _toast.bind(WhiteWalk.line(target[1])), area.id + ":" + target[1], true)
+	# These things reach past the usual click box, so each gets one more around all that is drawn of it.
+	for drawn: String in WhiteWalk.DRAWN:
+		var part := _root.find_child(drawn, true, false) as MeshInstance3D
+		if part:
+			var click: Clickable = _interactions[WhiteWalk.DRAWN[drawn]][1]
+			var seen: AABB = part.mesh.get_aabb().grow(0.05)
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = seen.size
+			shape.shape = box
+			shape.position = seen.get_center() - click.position
+			click.add_child(shape)
 
 
 func _build_umbra_stone_props() -> void:

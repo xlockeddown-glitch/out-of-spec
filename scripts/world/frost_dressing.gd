@@ -70,6 +70,7 @@ const HEAVE_TINTS: Array[Color] = [
 
 static var _dullness: ImageTexture
 static var _layouts: Dictionary[int, Layout] = {}
+static var _rolls: Dictionary[int, Layout] = {}
 
 var _landmarks: LandmarkDressing
 var _rocks: Array[MeshInstance3D] = []
@@ -100,13 +101,19 @@ static func pool_near(at: Vector2, reach: float, world_seed: int = GameState.wor
 
 static func reset() -> void:
 	_layouts.clear()
+	_rolls.clear()
 	# Scatter's frost reservation is built from these layouts.
 	SurfaceScatter._frost_clear.clear()
 
 
-static func _layout(world_seed: int) -> Layout:
-	if _layouts.has(world_seed):
-		return _layouts[world_seed]
+## Scatter rolls against the finished Quiet House pass. It never asks for the bank pass.
+static func rolled_footprints(world_seed: int) -> Dictionary[String, Rect2]:
+	return _rolled(world_seed).feet
+
+
+static func _rolled(world_seed: int) -> Layout:
+	if _rolls.has(world_seed):
+		return _rolls[world_seed]
 	# A slot is kind * 16 + i, so more than 16 of a kind would collide with the next kind.
 	assert(ROCKS.size() <= 16 and FEATURE_COUNT <= 16, "FrostDressing slots hold 16 per kind")
 	var layout := Layout.new()
@@ -150,6 +157,65 @@ static func _layout(world_seed: int) -> Layout:
 			layout.rocks[one["at"]] = found["shape"]
 		else:
 			layout.features[one["at"]].merge({"shape": found["shape"], "roll": found["roll"]}, true)
+	_rolls[world_seed] = layout
+	return layout
+
+
+static func _layout(world_seed: int) -> Layout:
+	if _layouts.has(world_seed):
+		return _layouts[world_seed]
+	var layout: Layout = _rolled(world_seed)
+	var bank: Rect2 = SnowBank.footprint()
+	if layout.feet.values().any(bank.intersects):
+		var copy := Layout.new()
+		copy.feet = layout.feet.duplicate()
+		copy.features = layout.features.duplicate(true)
+		copy.rocks = layout.rocks.duplicate()
+		layout = copy
+		var blockers: Dictionary = _blockers(world_seed)
+		blockers.feet.append(bank)
+		# A cell set, not one rectangle per prop. The search tries thousands of spots.
+		var busy: Dictionary[Vector2i, bool] = {}
+		var centre: Vector2 = BiomeData.centre(&"frost_flats")
+		var reach: float = BiomeData.reach(&"frost_flats") + 8.0
+		for piece: Dictionary in SurfaceScatter.props(world_seed) + BigScatter.props(world_seed):
+			for cell: Vector2i in piece.cells:
+				var mid: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+				if mid.distance_to(centre) <= reach:
+					busy[cell] = true
+		var outer := OuterFill.new()
+		outer.layout(world_seed)
+		var clear: Dictionary[Vector2i, bool] = FarmEdges.keep_clear(world_seed)
+		var anchors: Array[Dictionary] = FarmEdges.anchors(world_seed, outer.pieces)
+		var border: Dictionary = FarmBorders.layout(world_seed, clear, outer, anchors)
+		for group: Array in [EnvScatter.permanent_props(world_seed), MapFillNear.rolled_layout(world_seed),
+				outer.pieces, FarmEdges.layout_feet(world_seed, outer.pieces, clear, anchors), border.stones, border.drifts]:
+			for piece: Dictionary in group:
+				if (piece.at as Vector2).distance_to(BiomeData.centre(&"frost_flats")) < BiomeData.reach(&"frost_flats") + 4:
+					blockers.feet.append(LandmarkDressing.footprint(piece.at, Vector2.ONE * float(piece.get("radius", 1.0))))
+		outer.free()
+		for piece: Dictionary in RoadEdges.pieces(world_seed):
+			blockers.feet.append(piece.foot)
+		var rock: int = -1
+		for label: String in layout.feet:
+			var kind: int = KIND_NAMES.find(label.get_slice("_", 0))
+			if kind == Kind.ROCK:
+				rock += 1
+			if not bank.intersects(layout.feet[label]):
+				continue
+			var slot: int = kind * 16 + int(label.get_slice("_", 1))
+			var found: Dictionary = _first_clear(world_seed, slot, 0, blockers, layout.feet, true, true, busy)
+			if found.is_empty():
+				push_error("No clear ground for %s on seed %d" % [label, world_seed])
+				continue
+			var shape: Vector4 = found["shape"]
+			layout.feet[label] = _footprint(shape)
+			if kind == Kind.ROCK:
+				layout.rocks[rock] = shape
+			else:
+				for piece: Dictionary in layout.features:
+					if piece.label == label:
+						piece.merge({"shape": shape, "roll": int(found["roll"])}, true)
 	for feature: Dictionary in layout.features:
 		feature.make_read_only()
 	layout.rocks.make_read_only()
@@ -160,7 +226,7 @@ static func _layout(world_seed: int) -> Layout:
 
 
 ## The first of a slot's places, from try `attempt` on, that is clear: { shape, roll, attempt }, or {}.
-static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dictionary, placed: Dictionary, off_the_house: bool = false) -> Dictionary:
+static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dictionary, placed: Dictionary, off_the_house: bool = false, relocating: bool = false, busy: Dictionary = {}) -> Dictionary:
 	var kind: int = slot >> 4
 	var centre: Vector2 = BiomeData.centre(&"frost_flats")
 	var ticks: int = maxi(1, floori(BiomeData.reach(&"frost_flats") * 4.0))
@@ -168,14 +234,21 @@ static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dic
 	# the Zero Stone. Keep the original draw unchanged and search farther only
 	# when moving a feature off the Quiet House (e.g. the pool on seed 2043).
 	var limit: int = TRIES_PER_FEATURE * (4 if off_the_house else 1)
-	while attempt < limit:
+	# If the random sequence misses a narrow gap, scan every quarter meter with
+	# the smallest member of this kind. No other slot consumes these attempts.
+	var span: int = ticks * 2 + 1
+	while attempt < limit + (span * span if relocating else 0):
 		var hash_x: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT)
 		var hash_z: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 1)
 		var roll: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 2)
 		var at := centre + Vector2(hash_x % (ticks * 2 + 1) - ticks, hash_z % (ticks * 2 + 1) - ticks) * 0.25
 		var radius: float = lerpf(RADII[kind].x, RADII[kind].y, float(roll & 255) / 255.0)
+		if attempt >= limit:
+			var cell: int = attempt - limit
+			at = centre + Vector2(cell % span - ticks, floori(float(cell) / span) - ticks) * 0.25
+			radius = RADII[kind].x
 		var shape := Vector4(at.x, at.y, radius, lerpf(0.28, 0.65, float((roll >> 8) & 255) / 255.0))
-		if not (off_the_house and on_quiet_ground(_footprint(shape))) and _clear(shape, blockers, placed):
+		if not (off_the_house and on_quiet_ground(_footprint(shape))) and _clear(shape, blockers, placed, busy):
 			return {"shape": shape, "roll": roll, "attempt": attempt}
 		attempt += 1
 	return {}
@@ -220,7 +293,7 @@ static func clear(rock: Vector4, world_seed: int = GameState.world_seed) -> bool
 	return not on_quiet_ground(_footprint(rock)) and _clear(rock, _blockers(world_seed), {})
 
 
-static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary) -> bool:
+static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary, busy: Dictionary = {}) -> bool:
 	var at := Vector2(rock.x, rock.y)
 	var half: float = rock.z
 	if maxf(absf(at.x), absf(at.y)) + half > Terrain.HALF_M - 2.0:
@@ -240,7 +313,7 @@ static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary) -> b
 	var last: Vector2i = Terrain.cell_at(at + Vector2.ONE * half)
 	for x: int in range(first.x, last.x + 1):
 		for z: int in range(first.y, last.y + 1):
-			if BiomeData.is_road_cell(Vector2i(x, z)) or BiomeMarkers.is_blocked_cell(Vector2i(x, z)):
+			if BiomeData.is_road_cell(Vector2i(x, z)) or BiomeMarkers.is_blocked_cell(Vector2i(x, z)) or busy.has(Vector2i(x, z)):
 				return false
 	var pad: Vector2 = BiomeData.marker(&"frost_flats")
 	if absf(at.x - pad.x) < APPROACH_HALF_M + half and at.y + half > pad.y - BiomeData.PAD_HALF_M and at.y - half < pad.y + APPROACH_LENGTH_M:

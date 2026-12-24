@@ -223,7 +223,7 @@ func _refresh_decals() -> void:
 		var shown: int = 0
 		for decal: Dictionary in group["spots"]:
 			var at: Vector2 = decal["at"]
-			if _footprint_disturbed(at, float(decal["rx"])) or UmbraCamp.covers(at, maxf(decal["rx"], decal["rz"])) or CupboardCrack.covers(at, maxf(decal["rx"], decal["rz"])):
+			if _footprint_disturbed(at, float(decal["rx"])) or UmbraCamp.covers(at, maxf(decal["rx"], decal["rz"])) or CupboardCrack.covers(at, maxf(decal["rx"], decal["rz"])) or SnowBank.covers(at, maxf(decal["rx"], decal["rz"])):
 				continue
 			var basis := Basis(Vector3.UP, float(decal["yaw"])) * Basis.from_scale(Vector3(decal["rx"], 1.0, decal["rz"]))
 			multi.set_instance_transform(shown, Transform3D(basis, Vector3(at.x, Terrain.height(at, {}, true) + DECAL_THICK_M * DECAL_CENTRE_LIFT, at.y)))
@@ -323,4 +323,5 @@ func _refresh_visibility() -> void:
 			var cell: Vector2i = Terrain.cell_at(Vector2(node.position.x, node.position.z))
 			node.visible = (GameState.dug.get(cell, 0) <= 0 and not GameState.stone_pieces.has(cell)
 					and not CupboardCrack.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
+					and not SnowBank.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M)
 					and not UmbraCamp.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M))
