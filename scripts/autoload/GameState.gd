@@ -20482,3 +20482,13 @@ func umbra_view(index: int, pass_it: bool, seen: int, player_id: String = HOST_P
 ## Put a light meter out, or take it in.
 func umbra_set(post: int, out: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return UmbraMeters.do_set(self, player_id, post, out)
+
+
+# --- Slice 564: the Umbra Society's first two quests ---------------------------------
+
+func umbra_do(what: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraQuests.visit(self, player_id, what)
+
+
+func umbra_answer(what: int, value: float, second: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraQuests.answer(self, player_id, what, value, second)

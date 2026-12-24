@@ -127,6 +127,16 @@ static func _before_fan(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q5", "day": 1}
 
 
+static func _before_poncho(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(15)
+
+
+static func _before_blink(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(18)
+	_done(farm, "bring_a_poncho")
+	farm.umbra_state["stage"] = "viewed"
+
+
 static func _before_going_up(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(12)
 
@@ -208,6 +218,8 @@ func _cases() -> Array:
 		["one_drop_at_a_time", _before_drop, "pucker_stage", "q4"],
 		["fan_nine", _before_fan, "pucker_stage", "q5"],
 		# Slice 534: by lab level, and then by the first of the two.
+		["bring_a_poncho", _before_poncho, "umbra_stage", ""],
+		["blink", _before_blink, "umbra_stage", "viewed"],
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],

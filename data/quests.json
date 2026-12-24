@@ -1772,6 +1772,30 @@
       "rewards": { "quest_points": 1, "lab_xp": 130, "phone": "[PLACEHOLDER] Fan's off and the water's back over the rock. The drum can eat like a normal drum again." }
     },
     {
+      "id": "bring_a_poncho", "kind": "story", "giver": "hester", "title": "Bring a Poncho", "scope": "farm",
+      "gates": { "lab_level": 15 },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] We're camped behind your radio mast. Don't be alarmed by the singing.",
+      "steps": [
+        { "id": "camp", "text": "[PLACEHOLDER] Meet Hester at the Umbra Society desk, 24 m west of the radio mast.",
+          "check": "state_is", "state": "umbra_stage", "is": ["camped", "viewed", "blinked", "timed", "centered", "sided", "dark"] },
+        { "id": "viewers", "text": "[PLACEHOLDER] In clear daylight, test all eleven viewers with meter A at the Sun card. Tell Hester which passed.",
+          "check": "state_is", "state": "umbra_stage", "is": ["viewed", "blinked", "timed", "centered", "sided", "dark"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 60, "phone": "[PLACEHOLDER] Desmond’s viewer fits me. I’ve put mine back in its little case." }
+    },
+    {
+      "id": "blink", "kind": "story", "giver": "hester", "title": "Blink", "scope": "farm",
+      "gates": { "lab_level": 18, "quest_done": "bring_a_poncho" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] Tomorrow, or thereabouts. Bring a chair.",
+      "steps": [
+        { "id": "pass", "text": "[PLACEHOLDER] Be at camp for a pass or put both meters out and go anywhere. Read both strips at the rack. Tell Hester the share lost and the moon’s width.",
+          "check": "state_is", "state": "umbra_stage", "is": ["blinked", "timed", "centered", "sided", "dark"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 70, "phone": "[PLACEHOLDER] I don't mind being wrong. I mind being early." }
+    },
+    {
       "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
       "gates": { "lab_level": 12 },
       "offer": { "when": "always" },
