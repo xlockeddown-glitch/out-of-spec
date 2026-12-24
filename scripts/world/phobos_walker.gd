@@ -36,6 +36,8 @@ var stamina: Stamina = null
 var slick_accel: float = 0.0
 ## True on a ladder (the stamina climbs, so it drains).
 var climbing: bool = false
+## Slice 538a: dozing in the elevator car, so neither a step nor a jump.
+var asleep: bool = false
 
 
 func _init() -> void:
@@ -67,8 +69,8 @@ static func hint_text() -> String:
 
 func _physics_process(delta: float) -> void:
 	var keys := Vector2.ZERO
-	var blocked: bool = PlaytestNotes.is_typing() or RoverController.input_blocked or RoverController.panel_has_stick(get_tree()) \
-			or QuestsUI.other_panel_open(get_tree())
+	var blocked: bool = asleep or PlaytestNotes.is_typing() or RoverController.input_blocked \
+			or RoverController.panel_has_stick(get_tree()) or QuestsUI.other_panel_open(get_tree())
 	if camera != null and not blocked:
 		keys = Vector2(Input.get_axis(&"rover_steer_left", &"rover_steer_right"),
 			Input.get_axis(&"rover_forward", &"rover_reverse"))

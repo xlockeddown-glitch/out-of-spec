@@ -87,7 +87,7 @@ const ON_FOOT: Array[StringName] = [
 	&"vote_step", &"vote_choose",
 	&"quiet_step", &"quiet_answer",
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
-	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do",
+	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"burrow_step",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign",
 	&"walk_in_step", &"on_behalf_step",
@@ -859,6 +859,9 @@ func _move_area(player_id: String, to: String, move: Callable) -> void:
 		move.call()
 	else:
 		farm.move_through_air(player_id, move)
+		# Out of the car is out of its bed: dawn takes up only who is still in it.
+		if from == ElevatorRooms.CAR_ID:
+			farm.forget_car_bed(player_id)
 
 
 func _area_of(player_id: String) -> String:

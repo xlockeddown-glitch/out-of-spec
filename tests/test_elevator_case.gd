@@ -9,14 +9,15 @@ const RIGHT_ORDER: Array = ["f1", "f3", "f2", "f4", "f5"]
 const STAGES: Array[String] = ["", "called", "running", "ordered", "measured", "agreed", "counted", "top"]
 const ALL_KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
 	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong", "up", "swap_wrong", "rested",
-	"left", "left_wrong", "why", "stop_wrong"]
-## What the books of slices 536b, 536a, 535 to 543, 534 and 530 to 533 don't have yet.
-const MISSING: Array = ["left", "left_wrong", "why", "stop_wrong"]
-const NEWER: Array[Array] = [["left", "left_wrong", "why", "stop_wrong"],
-	["rested", "left", "left_wrong", "why", "stop_wrong"],
-	["rested", "up", "swap_wrong", "left", "left_wrong", "why", "stop_wrong"],
-	["rested", "up", "swap_wrong", "wrong", "left", "left_wrong", "why", "stop_wrong"],
-	["rested", "up", "swap_wrong", "wrong", "stops", "left", "left_wrong", "why", "stop_wrong"]]
+	"left", "left_wrong", "why", "stop_wrong", "tea_day"]
+## What the books of slices 537, 536b, 536a, 535 to 543, 534 and 530 to 533 don't have yet.
+const MISSING: Array = ["left", "left_wrong", "why", "stop_wrong", "tea_day"]
+const NEWER: Array[Array] = [["tea_day"],
+	["left", "left_wrong", "why", "stop_wrong", "tea_day"],
+	["rested", "left", "left_wrong", "why", "stop_wrong", "tea_day"],
+	["rested", "up", "swap_wrong", "left", "left_wrong", "why", "stop_wrong", "tea_day"],
+	["rested", "up", "swap_wrong", "wrong", "left", "left_wrong", "why", "stop_wrong", "tea_day"],
+	["rested", "up", "swap_wrong", "wrong", "stops", "left", "left_wrong", "why", "stop_wrong", "tea_day"]]
 const NOON: int = 360  # Minutes after 06:00.
 const DAY: int = 1440
 const SEEDS: Array[int] = [1, 530, 987654321]
@@ -675,7 +676,7 @@ func _state(stage: String) -> Dictionary:
 		"stage": stage, "car": { "from": "lobby", "to": "lobby", "left": 0.0 }, "weights": 900, "readings": [],
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
 		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [], "wrong": {},
-		"up": "first", "swap_wrong": 0, "rested": false, "left": 0, "left_wrong": 0, "why": false, "stop_wrong": 0,
+		"up": "first", "swap_wrong": 0, "rested": false, "left": 0, "left_wrong": 0, "why": false, "stop_wrong": 0, "tea_day": 0,
 	}
 	if at >= 1:
 		state["weights"] = 1000
@@ -732,7 +733,7 @@ func _without(state: Dictionary, keys: Array) -> Dictionary:
 
 ## A book of slices 530 to 533: neither `stops` nor `wrong`, nor anything later.
 func _oldest(stage: String) -> Dictionary:
-	return _without(_state(stage), NEWER[4])
+	return _without(_state(stage), NEWER[5])
 
 
 func test_clean_is_new_each_time() -> String:
@@ -958,10 +959,11 @@ func test_the_edges_are_let_through() -> String:
 		_with("measured", ["sheet", "f1"], 680), _with("measured", ["sheet", "f1"], 920), _with("agreed", ["swap"], 2440), _with("agreed", ["swap"], 2720),
 		_with("ordered", ["front_from"], 0), _with("ordered", ["recorder_from"], 0), _with("called", ["matched"], true),
 		_oldest(""), _oldest("running"), _oldest("top"),
-		_without(_state(""), NEWER[3]), _without(_state("running"), NEWER[3]), _without(_state("top"), NEWER[3]),
+		_without(_state(""), NEWER[4]), _without(_state("running"), NEWER[4]), _without(_state("top"), NEWER[4]),
+		_without(_state(""), NEWER[3]), _without(_state("ordered"), NEWER[3]), _without(_state("measured"), NEWER[3]), _without(_state("top"), NEWER[3]),
 		_without(_state(""), NEWER[2]), _without(_state("ordered"), NEWER[2]), _without(_state("measured"), NEWER[2]), _without(_state("top"), NEWER[2]),
-		_without(_state(""), NEWER[1]), _without(_state("ordered"), NEWER[1]), _without(_state("measured"), NEWER[1]), _without(_state("top"), NEWER[1]),
-		_without(_state(""), NEWER[0]), _without(_state("agreed"), NEWER[0]), _without(_state("counted"), NEWER[0]), _without(_state("top"), NEWER[0]),
+		_without(_state(""), NEWER[0]), _without(_state("counted"), NEWER[0]), _without(_state("top"), NEWER[0]),
+		_without(_state(""), NEWER[1]), _without(_state("agreed"), NEWER[1]), _without(_state("counted"), NEWER[1]), _without(_state("top"), NEWER[1]),
 		_with("agreed", ["left"], 220), _with("agreed", ["left"], 460), _with("agreed", ["left_wrong"], 1),
 		_with("agreed", ["left_wrong"], 219), _with("agreed", ["left_wrong"], 461), _with("agreed", ["left_wrong"], 9999),
 		_state("agreed").merged({ "left": 340, "why": true, "stop_wrong": 4879 }, true),

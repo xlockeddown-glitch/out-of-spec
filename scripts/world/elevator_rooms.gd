@@ -29,7 +29,9 @@ const CELLS: Dictionary[String, Dictionary] = {
 	"elevator_f3": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(5, 1), "call": Vector2i(7, 1), "case": Vector2i(5, 3)},
 	"elevator_f4": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(5, 1), "call": Vector2i(7, 1), "tube": Vector2i(6, 1)},
 	"elevator_f5": FLOOR_CELLS,
-	"elevator_top": FLOOR_CELLS,
+	# The top has FLOOR_CELLS and the seat by the window (slice 538a; ElevatorFurniture.KEEP_FREE).
+	"elevator_top": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(5, 1), "call": Vector2i(7, 1),
+		"seat": Vector2i(2, 2)},
 }
 ## [floor, wall]
 const COLORS: Dictionary[String, Array] = {
