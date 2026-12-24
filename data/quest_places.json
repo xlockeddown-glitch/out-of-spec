@@ -49,6 +49,7 @@
     "pucker_shore": { "name": "Pucker Lake" }
   },
   "steps": {
+    "the_goat_ate_the_small_print": {"loose": "shuttle_terminal", "closer": "shuttle_terminal", "turning": "shuttle_terminal", "home": "shuttle_terminal", "first_back": "shuttle_terminal", "second_back": "shuttle_terminal", "mended": "shuttle_terminal"},
     "first_water": { "plant": "farm" },
     "read_the_probe": { "read": "soil_probe" },
     "first_calibration": { "calibrate": "cal_lab" },

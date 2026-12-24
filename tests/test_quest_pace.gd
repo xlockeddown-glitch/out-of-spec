@@ -7,7 +7,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
-const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "the_hill_breathes", "eight_months_late"]
+const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "the_hill_breathes", "eight_months_late", "the_goat_ate_the_small_print"]
 const STARTERS: Array[String] = ["first_water", "read_the_probe"]
 
 
