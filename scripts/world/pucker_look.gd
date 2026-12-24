@@ -58,9 +58,9 @@ const PAN_AT := Vector2(71.3, -92.85)
 const PIPE_MARKERS: Dictionary[String, String] = {"4": "Pipe3", "7": "Pipe2", "9": "Pipe1"}
 const DOOR_S: float = 1.2
 ## Fan 9 hangs in the doorway's alcove. These are places on the headwall's model.
-const FAN_SCALE: float = 0.4
+const FAN_SCALE: float = 0.44
 const FOOTING := Color("#9c8874")
-const FAN_IN := Vector3(1.185, 0.35, 0.06)
+const FAN_IN := Vector3(1.185, 0.35, 0.02)
 const GATE_UP := Vector3(1.185, 1.30, -0.16)
 const GATE_SHUT := Vector3(1.185, 0.125, -0.16)
 const DRAIN_WATER_AT := Vector3(1.185, 0.17, 0.0825)
@@ -1987,7 +1987,7 @@ class View extends Node3D:
 		lamp.light_color = PuckerProps.LAMP
 		lamp.light_energy = 0.9
 		lamp.omni_range = 1.3 * HEADWALL_SCALE
-		lamp.position = Vector3(1.185, 1.26, -0.02)
+		lamp.position = Vector3(1.185, 1.26, -0.11)  # Before the blades, so their faces are lit.
 		alcove.add_child(lamp)
 
 
