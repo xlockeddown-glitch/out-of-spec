@@ -194,3 +194,25 @@ func _device(hub: HullabalooHub, _left: Array[String], device: int) -> String:
 	GameState.side_changed.emit()
 	await town._frames()
 	return "" if field.goat.transform == field.pen and not field.bite.visible and not field.stand.visible else "Rewind failed."
+
+func test_read_every_repaired_note_with_the_stick() -> String:
+	return await town._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		GameState.side_state[G.ID] = SideCase.EMPTY.merged({"stage": "mended", "value": 63.0}, true)
+		GameState.side_changed.emit()
+		_go(hub, G.STAND + Vector2.UP)
+		hub.goat_boards.clicks[6].activate()
+		var page := _page(hub)
+		if page == null:
+			return "Could not revisit the claims."
+		page._scroll.custom_minimum_size.y = 130
+		await town._frames(4)
+		var keys := Keys.new()
+		keys.root = hub.get_tree().root
+		keys._push(JOY_AXIS_LEFT_Y, [0.8, 1.0, 0.9])
+		if page._scroll.scroll_vertical != 80 or keys.root.gui_get_focus_owner() != page._again:
+			return "One push must scroll one step on the finished card."
+		keys._press(KEY_ENTER)
+		if page._scroll.scroll_vertical != 0 or page.is_queued_for_deletion():
+			return "Read again should return to the top."
+		keys._press(KEY_RIGHT)
+		return "" if keys.root.gui_get_focus_owner() == page._close else "Cannot reach Close.")

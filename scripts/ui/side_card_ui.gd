@@ -165,7 +165,11 @@ func _input(event: InputEvent) -> void:
 		queue_free()
 	elif next or previous:
 		var direction: int = 1 if next else -1
-		if _stops.size() == 1:
+		# With only footer buttons left, up and down still need to reach the
+		# last lines. Left, right and Tab keep moving between the buttons.
+		var scroll := _again != null and _stops.size() == 2 and _scroll.get_v_scroll_bar().visible \
+			and (event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down"))
+		if _stops.size() == 1 or scroll:
 			_scroll.scroll_vertical += direction * 80
 		else:
 			_stops[posmod(_stops.find(focused) + direction, _stops.size())].grab_focus()
