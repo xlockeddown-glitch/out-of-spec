@@ -23,10 +23,76 @@ func _cell_of(area: WalkArea, at: Vector3) -> Vector2i:
 	return Vector2i(roundi(from.x / WalkArea.CELL_M), roundi(from.z / WalkArea.CELL_M))
 
 
+# These rooms build their own terrain. Check the surface under every cell against
+# the real support, including raised ground where a flat cave floor would float.
+func _own_ground(area: WalkArea, called: String) -> String:
+	var previous: String = WalkAreaScene.area_id
+	var arrival: Vector2i = WalkAreaScene.arrive_cell
+	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate()
+	WalkAreaScene.area_id = area.id
+	WalkAreaScene.arrive_cell = Vector2i(-1, -1)
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	var ground := scene.find_child(called, true, false) as MeshInstance3D
+	var drawn := TriangleMesh.new()
+	var support := TriangleMesh.new()
+	var supported: bool = false
+	for part: CollisionShape3D in scene.find_children("*", "CollisionShape3D", true, false):
+		if part.shape is BoxShape3D and part.get_parent().name == "Floor":
+			supported = is_zero_approx(part.global_position.y + (part.shape as BoxShape3D).size.y * 0.5)
+		if part.shape is ConcavePolygonShape3D and part.get_parent() is StaticBody3D:
+			supported = true
+			support.create_from_faces(part.global_transform * (part.shape as ConcavePolygonShape3D).get_faces())
+	var laid: bool = ground != null and ground.mesh != null
+	if laid:
+		drawn.create_from_faces(ground.global_transform * ground.mesh.get_faces())
+	scene.free()
+	WalkAreaScene.area_id = previous
+	WalkAreaScene.arrive_cell = arrival
+	if not laid or not supported:
+		return "Missing floor " + area.id
+	for y: int in area.height():
+		for x: int in area.width():
+			var cell := Vector2i(x, y)
+			if area.is_solid(cell):
+				continue
+			var ray: Vector3 = area.cell_to_world(cell) + Vector3.UP * (0.04 if area.id == RelayHut.ID else 5.0)
+			var hit: Dictionary = drawn.intersect_ray(ray, Vector3.DOWN)
+			var at: float = 0.0
+			if area.id != RelayHut.ID:
+				var base: Dictionary = support.intersect_ray(ray, Vector3.DOWN)
+				if base.is_empty():
+					return "%s lacks support at %s" % [area.id, cell]
+				at = base.position.y
+			if hit.is_empty() or absf(hit.position.y - at) > 0.04:
+				return "%s has a gap at %s" % [area.id, cell]
+	return ""
+
+
+func _floor_name(id: String) -> String:
+	if UmbraStone.post_of(id) > 0:
+		return "Ground"
+	if id == WhiteWalk.ID:
+		return "CrawlGroundSastrugi"
+	if id == RelayHut.ID:
+		return "CrawlGroundBoards"
+	return "CrawlGround"
+
+
 func test_ground_is_low_where_people_walk() -> String:
 	for id: String in WalkArea.ids():
 		var area: WalkArea = WalkArea.get_area(id)
+		var skin: String = _floor_name(id)
+		if skin != "CrawlGround":
+			var problem: String = _own_ground(area, skin)
+			if problem != "":
+				return problem
 		var root: Node3D = _laid(area)
+		if skin == "Ground":
+			if root.get_child_count() != 0:
+				root.free()
+				return "Two ground builders in " + id
+			root.free()
+			continue
 		var points: PackedVector3Array = _arrays(root, "CrawlGround")[Mesh.ARRAY_VERTEX]
 		root.free()
 		var seen: Dictionary[Vector2i, bool] = {}
@@ -124,7 +190,7 @@ func test_both_looks_have_the_same_solids() -> String:
 		for cute: int in [0, 1]:
 			var scene: WalkAreaScene = _built(id, cute)
 			solids.append(_solids(scene, area))
-			var merged: int = scene.find_children("CrawlGround*", "MeshInstance3D", true, false).size()
+			var merged: int = scene.find_children(_floor_name(id) if _floor_name(id) != "CrawlGround" else "CrawlGround*", "MeshInstance3D", true, false).size()
 			if cute == 1 and (merged != 1 or _tiles(scene) != 0):
 				problem = "%s has %d floor meshes and %d loose tiles" % [id, merged, _tiles(scene)]
 			var gap: String = _open_wall(scene, area)
