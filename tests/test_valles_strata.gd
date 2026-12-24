@@ -121,6 +121,8 @@ func _wall_problem(wall: Node3D, w: Array, value: int, counts: Array[int]) -> St
 					return "Outside the wall ends or height at %s." % p
 				if p.z * side > size.y * 0.5 + VallesLook.WALL_OFFSET_M + EPS or p.z * side < -size.y * 0.5 - EPS:
 					return "Outside the wall depth at %s." % p
+				if node == face and p.y < 2.0 and p.z * side > size.y * 0.5 + 0.05 + EPS:
+					return "Rock past the walking line at %s." % p
 			if node == face:
 				var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 				for i: int in range(0, indices.size(), 3):
@@ -136,7 +138,28 @@ func _wall_problem(wall: Node3D, w: Array, value: int, counts: Array[int]) -> St
 	var problem: String = _deposits(vertices, surface_data[Mesh.ARRAY_COLOR])
 	if problem != "":
 		return problem
-	return _coverage(face, vertices, size, side)
+	problem = _coverage(face, vertices, size, side)
+	return _seen_back(wall.get_node("Run1") as MeshInstance3D, size, side) if problem == "" and side < 0.0 else problem
+
+
+# The camera never turns, so players see the south walls from behind.
+func _seen_back(back: MeshInstance3D, size: Vector2, side: float) -> String:
+	var arrays: Array = back.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = back.transform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var problem: String = _deposits(points, arrays[Mesh.ARRAY_COLOR])
+	if problem != "":
+		return "Seen from behind. " + problem
+	var depths := Vector2(INF, -INF)
+	var lowest: float = HEIGHT
+	for p: Vector3 in points:
+		if absf(p.x) < size.x * 0.5 - 0.1:
+			if p.y > 1.0 and p.y < 5.0:
+				depths = Vector2(minf(depths.x, p.z), maxf(depths.y, p.z))
+			if p.y > HEIGHT - 0.6 and absf(p.z) < 0.2:
+				lowest = minf(lowest, p.y)
+	if depths.y - depths.x < 0.3:
+		return "The back is flat, %.2f meters deep." % (depths.y - depths.x)
+	return _daylight(back, size, -side, lowest)
 
 
 # Follow the narrow color transitions up each cross section. Compare the
@@ -200,6 +223,10 @@ func _coverage(face: MeshInstance3D, points: PackedVector3Array, size: Vector2, 
 	var lowest: float = tops.values().min()
 	if lowest < HEIGHT - 0.51 or float(tops.values().max()) - lowest < 0.20 or float(feet.values().max()) > EPS:
 		return "The crest is low or flat, or the foot leaves the ground."
+	return _daylight(face, size, side, lowest)
+
+
+func _daylight(face: MeshInstance3D, size: Vector2, side: float, lowest: float) -> String:
 	# Only the continuous face can stop a ray. The backing and loose stones
 	# must never mask a hole. Aim just inside the back of the rock.
 	var mesh := TriangleMesh.new()

@@ -213,7 +213,8 @@ func _point(x: float, y: float, out: float, tint: Color, shade: float, cut: floa
 		out = clampf(out, 0.14 - 2.0 * _half, WALKING_OUT_M if y < WALKING_M else VallesLook.WALL_OFFSET_M)
 		depth = _half + out
 	_points.append(Vector3(x, y, _side * depth))
-	_colors.append(Color(tint * shade, 1.0))
+	# A channel past full would clip and change the hue.
+	_colors.append(Color(tint * minf(shade, 1.0 / maxf(tint.r, maxf(tint.g, tint.b))), 1.0))
 
 
 ## A flat back up to the rim, for a wall nobody sees from behind.
@@ -240,8 +241,12 @@ func _ends(cliff: VallesStrata, sculpted: bool) -> void:
 			var behind: Vector3 = _points[i] if sculpted else Vector3(p.x, p.y, -_half * _side)
 			var start: int = _points.size()
 			_pair(p, behind, Vector3.RIGHT * sign_x, cliff._colors[i], cliff._colors[i].darkened(0.12))
-			if row < cliff._stride - 1:
+			if row < cliff._stride - 2:
 				_quad(start, start + 2, start + 3, start + 1, _side * sign_x)
+			elif row == cliff._stride - 2:
+				# Both sides meet at the rim, in one triangle.
+				var up: bool = _side * sign_x > 0.0
+				_indices.append_array([start, start + (3 if up else 1), start + (1 if up else 3)])
 
 
 func _pair(a: Vector3, b: Vector3, normal: Vector3, ca: Color, cb: Color) -> void:
