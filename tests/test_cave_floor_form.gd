@@ -27,6 +27,13 @@ func test_ground_is_low_where_people_walk() -> String:
 	for id: String in WalkArea.ids():
 		var area: WalkArea = WalkArea.get_area(id)
 		var root: Node3D = _laid(area)
+		# Open ground, all of it drawn by UmbraStonePlace: test_umbra_stone_scene walks every cell of it.
+		if UmbraStone.post_of(id) > 0:
+			var drawn: int = root.get_child_count()
+			root.free()
+			if drawn != 0:
+				return "%s has a cave floor under its own ground" % id
+			continue
 		var points: PackedVector3Array = _arrays(root, "CrawlGround")[Mesh.ARRAY_VERTEX]
 		root.free()
 		var seen: Dictionary[Vector2i, bool] = {}
@@ -125,7 +132,7 @@ func test_both_looks_have_the_same_solids() -> String:
 			var scene: WalkAreaScene = _built(id, cute)
 			solids.append(_solids(scene, area))
 			var merged: int = scene.find_children("CrawlGround*", "MeshInstance3D", true, false).size()
-			if cute == 1 and (merged != 1 or _tiles(scene) != 0):
+			if cute == 1 and (merged != (0 if UmbraStone.post_of(id) > 0 else 1) or _tiles(scene) != 0):
 				problem = "%s has %d floor meshes and %d loose tiles" % [id, merged, _tiles(scene)]
 			var gap: String = _open_wall(scene, area)
 			if gap != "":

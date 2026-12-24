@@ -148,6 +148,9 @@ func test_every_walk_on_the_ground() -> String:
 				# The rover stands on its own cell: it is used from the one beside it.
 				if cell != UmbraStone.ROVER and not area.is_solid(cell) and not reached.has(cell):
 					return "No walk to %s." % cell
+				# The drawn ground is the solid one, so this is also a check that every cell has ground.
+				if not area.is_solid(cell) and not body.test_move(Transform3D(Basis.IDENTITY, lift.call(area.cell_to_world(cell))), Vector3.DOWN * 0.4):
+					return "No ground under %s." % cell
 		# Nobody can walk off the edge of the ground: each way out of the floor is shut.
 		for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			var from: Vector3 = lift.call(area.cell_to_world(UmbraStone.LAND if way != Vector2.UP else Vector2i(7, 1)))
