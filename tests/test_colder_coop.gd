@@ -44,10 +44,22 @@ func test_shared_rings_and_same_second() -> String:
 		var copy: Node = late.commands.state
 		if not Q.pim_in_gallery(copy) or not G.is_open(copy) or Q.readings(copy.side_state[Q.ID], copy) != {"A": 5, "B": 4}:
 			return "Missing board, door or rings."
+		var plan := LowerGalleryRoom.Plan.new()
+		plan.update_rings(copy)
+		var radii: Dictionary = plan.radii
+		plan.free()
+		if radii != {"A": 160.0, "B": 128.0}:
+			return "A late guest drew the wrong radii."
 		var now: float = GameClock.elapsed_days
 		Case.stand(farm, net._id(host), "4")
 		Case.stand(farm, net._id(guest), "1")
+		if net._ask(guest, &"side_answer", [Q.ID, 4.0]).ok or GameClock.elapsed_days != now:
+			return "A guest opened another nook from nook 1."
 		var miss: Dictionary = net._ask(host, &"side_answer", [Q.ID, 4.0])
+		Case.stand(farm, net._id(guest), "C")
+		if not net._ask(guest, &"side_read", [Q.ID, 4]).ok:
+			return "Lost the third reading."
+		Case.stand(farm, net._id(guest), "1")
 		var next: Dictionary = net._ask(guest, &"side_answer", [Q.ID, 1.0])
 		if miss.ok or next.line != Q.line("together") or absf(GameClock.elapsed_days - now - 1.0 / 24) > 1e-9:
 			return "Two charges or two answers."
@@ -78,8 +90,42 @@ func test_cross_and_slide() -> String:
 	doors._leave()
 	doors._walk(G.ID, Vector2i(2, 3))
 	doors._walk(G.ID, G.OUT)
+	var before: Vector3 = G.outside(farm)
+	var cell := Terrain.cell_at(Vector2(before.x, before.z))
+	for x: int in range(-1, 2):
+		for z: int in range(-1, 2):
+			farm.dug[cell + Vector2i(x, z)] = 1
+	var landing := SingingCave.door_spot(farm.dug, EchoCase.mouth(farm.second_state))
+	if landing.y >= before.y or SideRooms.farm_spot(G.SLIDE, farm) != landing:
+		return doors._done("The slide missed the dug ground.")
 	doors._leave()
-	if not doors._hw.is_out_on_farm(doors._gid) or doors._hw.spot(doors._hw.out[doors._gid]) != G.outside(farm):
+	if not doors._hw.is_out_on_farm(doors._gid) or doors._hw.spot(doors._hw.out[doors._gid]) != landing:
 		return doors._done("Slide missed the mouth.")
 	doors._hw.open_side_door(doors._gid, G.SLIDE)
 	return doors._done("Guest entered by slide." if doors._hw._side_passes.get(doors._gid, []).size() else "")
+
+func test_a_friend_can_finish_after_the_finder_leaves() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		Case.offer(farm, 9)
+		for task: Array in Case.tasks(9).slice(0, 7):
+			Case.stand(farm, net._id(guest), task[0])
+			if not net._ask(guest, task[1], [Q.ID, task[2]]).ok:
+				return "The first finder could not start the dash."
+		var finder: String = net._id(guest)
+		guest.leave()
+		if not net._both(func() -> bool: return finder not in net._host_end.players):
+			return "The finder did not leave."
+		var late: Node = net._join()
+		if late == null:
+			return "Could not join during the dash."
+		CoopSession.players.assign(net._host_end.players)
+		var copy: Node = late.commands.state
+		var row: Dictionary = copy.side_state[Q.ID]
+		if row.stage != "bolted" or not Q.readings(row, copy).is_empty():
+			return "A new finder inherited the wrong round."
+		for task: Array in Case.tasks(9).slice(7):
+			Case.stand(farm, net._id(late), task[0])
+			var answer: Dictionary = net._ask(late, task[1], [Q.ID, task[2]])
+			if not answer.ok:
+				return "The new finder was stuck at %s with %s." % [task, answer]
+		return "" if QuestEngine.is_done(farm, Q.ID) else "The new finder lost Pim.")

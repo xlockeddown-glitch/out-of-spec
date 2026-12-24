@@ -8,7 +8,9 @@ const TOGETHER_MS: int = 1000
 const NO_GUESS: float = 2.0
 static var _last_farm: int
 static var _last_ms: int
+static var _last_stage: String
 static var _last_who: String
+var _sender: String
 
 static func line(key: String) -> String:
 	return str(DataManager.get_value(&"side_quests", "quests/" + ID + "/" + key))
@@ -69,11 +71,12 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			return line("missing")
 		if stage != "agreed" and readings(row, farm).size() < 2:
 			return line("posts")
-		if _last_farm == farm.get_instance_id() and who != _last_who and Time.get_ticks_msec() - _last_ms < TOGETHER_MS:
+		if _last_farm == farm.get_instance_id() and stage == _last_stage and who != _last_who \
+				and Time.get_ticks_msec() - _last_ms < TOGETHER_MS:
 			return line("together")
 		if arg == row.value and (stage != "agreed" or row.value != NO_GUESS):
 			return hint(row, arg, farm)
-		_last_who = who
+		_sender = who
 	return ""
 
 func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
@@ -117,6 +120,8 @@ static func hint(row: Dictionary, value: float, farm: Node) -> String:
 
 func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	_last_farm = farm.get_instance_id()
+	_last_who = _sender
+	_last_stage = row.stage
 	_last_ms = Time.get_ticks_msec()
 	var next: String = "halved" if row.stage == "agreed" else "bolted" if row.stage == "halved" else "found"
 	var right: bool = value >= 1.9 and value <= 2.1 if next == "halved" else value == (1 if next == "bolted" else second(farm))

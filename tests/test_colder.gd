@@ -212,3 +212,22 @@ func test_sixty_days_after_load() -> String:
 			last = nook
 		copy.free()
 		return why)
+
+func test_load_after_the_bolt_while_breakfast_waits() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		offer(farm, 8)
+		for task: Array in tasks(8).slice(0, 7):
+			stand(farm, who, task[0])
+			if not farm.call(task[1], Q.ID, task[2]).ok:
+				return "Could not start the bolt."
+		var issue: String = farm.farm_from_dict(Offers.new()._saved(farm))
+		if issue != "":
+			return issue
+		farm.breakfast_stage = "offered"
+		if not Q.pim_in_gallery(farm) or not Q.readings(farm.side_state[Q.ID], farm).is_empty():
+			return "Breakfast interrupted an open hunt or old rings returned."
+		for task: Array in tasks(8).slice(7):
+			stand(farm, who, task[0])
+			if not farm.call(task[1], Q.ID, task[2]).ok:
+				return "The hunt was stuck after loading at " + str(task)
+		return "" if QuestEngine.is_done(farm, Q.ID) and not Q.pim_in_gallery(farm) else "Breakfast never got Pim back.")
