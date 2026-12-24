@@ -269,8 +269,6 @@ func test_frost_relief_and_channels() -> String:
 	var v: PackedVector3Array = frost.global_transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	var deck := SticksBridge.deck_top()
 	site.free()
-	if why != "":
-		return why
 	var sides: Dictionary[int, Vector2] = {}
 	var peaks := Vector2(INF, -INF)
 	var tones := Vector2(INF, -INF)
@@ -283,14 +281,17 @@ func test_frost_relief_and_channels() -> String:
 		if h <= 0.0:
 			continue
 		if (a[Mesh.ARRAY_NORMAL][i] as Vector3).y < 0.0:
-			return "Frost turned from the camera at %s" % p
+			why = "Frost turned from the camera at %s" % p
 		if (p.x >= 79 and p.x <= 83 or p.z > -40) and h > 0.041:
 			why = "Frost on foot route at %s" % p
 		var row := floori(p.z)
 		var edge: Vector2 = sides.get(row, Vector2(INF, -INF))
 		sides[row] = Vector2(minf(edge.x, p.x), maxf(edge.y, p.x))
-		peaks = Vector2(minf(peaks.x, h), maxf(peaks.y, h))
-		var light: float = a[Mesh.ARRAY_COLOR][i].get_luminance()
+		var color: Color = a[Mesh.ARRAY_COLOR][i]
+		# Only the frost: the rocks between the heaps are red and would hide flat frost.
+		if color.r - color.b < 0.05:
+			peaks = Vector2(minf(peaks.x, h), maxf(peaks.y, h))
+		var light: float = color.get_luminance()
 		tones = Vector2(minf(tones.x, light), maxf(tones.y, light))
 	if peaks.y - peaks.x < 0.08:
 		return "Frost relief lost at (82, -49)"
