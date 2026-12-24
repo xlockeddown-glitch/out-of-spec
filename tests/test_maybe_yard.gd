@@ -350,7 +350,8 @@ func test_the_gate_lets_out_beside_a_parked_rover() -> String:
 		var me: String = GameState.local_player_id
 		var at: Vector3 = CoopWalkers.spot(CoopWalkers.out[me]) if CoopWalkers.out.has(me) else Vector3.INF
 		var rover: Vector3 = farm._rover.global_position
-		var has_gate: bool = farm.find_child("YardGate", true, false) != null
+		var gate := farm.find_child("YardGate", true, false) as Node3D
+		var gate_at: Vector3 = gate.global_position if gate != null else Vector3.INF
 		var ask := PhysicsShapeQueryParameters3D.new()
 		var form := CylinderShape3D.new()
 		form.radius = WALKER_M
@@ -360,9 +361,15 @@ func test_the_gate_lets_out_beside_a_parked_rover() -> String:
 		ask.collide_with_areas = false
 		var space: PhysicsDirectSpaceState3D = (farm._rover as Node3D).get_world_3d().direct_space_state
 		var hits: Array = space.intersect_shape(ask).map(func(hit: Dictionary) -> String: return str(hit["collider"]))
+		ask.transform.origin = Vector3(MaybeShed.GATE_AT.x, MaybeShed.gate_spot().y + 1.0, MaybeShed.GATE_AT.y)
+		var gate_stops: bool = not space.intersect_shape(ask).is_empty()
 		farm.free()
-		if not has_gate or _flat(at).distance_to(spot) > 0.1:
-			return "The player stands at %s, gate %s." % [at, has_gate]
+		if gate_at.distance_to(Vector3(MaybeShed.GATE_AT.x, Terrain.height(MaybeShed.GATE_AT, {}, true), MaybeShed.GATE_AT.y)) > 0.05:
+			return "The gate stands at %s." % gate_at
+		if not gate_stops:
+			return "A walker goes straight through the gate."
+		if _flat(at).distance_to(spot) > 0.1:
+			return "The player stands at %s." % at
 		if _flat(rover).distance_to(MaybeShed.PARK_AT) > 0.2:
 			return "The rover moved to %s." % rover
 		return "" if hits.is_empty() else "On the gate's spot: %s" % [hits])
