@@ -29,7 +29,7 @@ func _bounds(figure: Node3D, from: Node = figure) -> AABB:
 
 
 func test_everyone_is_there_with_the_right_thing_at_a_sane_height() -> String:
-	if StoryPeople.SHAPE.keys().size() != 18 or not StoryPeople.SHAPE.has_all(NpcFigure.CAMPERS.keys()) or not StoryPeople.MARK.has_all(NpcFigure.CAMPERS.keys()):
+	if StoryPeople.SHAPE.keys().size() != 20 or not StoryPeople.SHAPE.has_all(NpcFigure.CAMPERS.keys()) or not StoryPeople.MARK.has_all(NpcFigure.CAMPERS.keys()):
 		return "All story people need a shape and a mark."
 	var seen: Dictionary = {}
 	for id: String in NpcFigure.CAMPERS:
@@ -37,8 +37,9 @@ func test_everyone_is_there_with_the_right_thing_at_a_sane_height() -> String:
 		figure.advance(0.01)
 		var box: AABB = _bounds(figure)
 		var mark: Node = figure.find_child(StoryPeople.MARK[id], true, false)
-		# The box around Desmond's tilted head extends above his hair.
-		var height: Vector2 = Vector2(1.96, 2.08) if id == "desmond" else Vector2(1.1, 1.86)
+		# The box around Desmond's tilted head extends above his hair, and
+		# Edda's dipstick is taller than she is.
+		var height: Vector2 = Vector2(1.96, 2.08) if id in ["desmond", "edda"] else Vector2(1.1, 1.86)
 		var problem: String = ""
 		if mark == null or (not mark is MeshInstance3D and mark.find_children("*", "MeshInstance3D", true, false).is_empty()):
 			problem = "%s lost the %s." % [id, StoryPeople.MARK[id]]
