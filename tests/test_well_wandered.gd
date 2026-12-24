@@ -247,6 +247,10 @@ func test_pump_and_gauge() -> String:
 	for child: Node in farm.get_children():
 		if child is SideCardUI:
 			pages += 1
+			child._shell.note.text = P.hint("asked", 15.0)
+			GameState.side_state[P.ID].stage = "summed"
+			GameState.side_changed.emit()
+			if child._shell.note.text != "": why += " A friend's sum left the old hint on the card."
 			child.free()
 	var original: Callable = FarmCommands.remote
 	var sent: Array = []
