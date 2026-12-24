@@ -160,6 +160,7 @@ static func _build() -> void:
 	for post: int in UmbraStone.ID:
 		_registry[UmbraStone.ID[post]] = UmbraStone.build(post)
 	_registry[DeepLockers.ID] = DeepLockers.build()
+	_registry[WinterGarden.ID] = WinterGarden.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -336,6 +337,7 @@ func targets() -> Array:
 	if id == QuietHouse.ID:
 		for station: String in QuietHouse.CELLS:
 			out.append(["quiet_house", station, QuietHouse.CELLS[station]])
+		out.append(["watches", "clock", WinterGarden.CLOCK])
 	if ElevatorRooms.has(id):
 		for station: String in ElevatorRooms.CELLS[id]:
 			out.append(["elevator", station, ElevatorRooms.CELLS[id][station]])
@@ -351,6 +353,9 @@ func targets() -> Array:
 	if id == DeepLockers.ID:
 		for spot: String in DeepLockers.CELLS:
 			out.append([id, spot, DeepLockers.CELLS[spot]])
+	if id == WinterGarden.ID:
+		for spot: String in WinterGarden.CELLS:
+			out.append(["watches", spot, WinterGarden.CELLS[spot]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])

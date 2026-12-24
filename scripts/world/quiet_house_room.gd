@@ -42,6 +42,14 @@ const METER_DX: float = 2.3
 const TURN_RATE: float = 5.0
 const BREATH_S: float = 4.0  # Hush's lamp swells and fades once in this time.
 
+const Q := preload("res://scripts/quest/watches_quest.gd")
+var _away: bool = false
+var _hands: Array[Node3D] = []
+var _clockwork := Node3D.new()
+var _watches := Node3D.new()
+var _kind := Node3D.new()
+var _frost := Node3D.new()
+var _clock: Clickable
 var _scene: WalkAreaScene
 var _people: Dictionary[String, NpcFigure] = {}
 var _hush: MeshInstance3D
@@ -79,6 +87,7 @@ func build(scene: WalkAreaScene) -> void:
 		part[2].add_child(part[0])
 	_into = _lounge
 	_walls()
+	_hall_clock()
 	_board(_spot("board").x)
 	_hush_lamp(_spot("hush").x)
 	_post_room(_spot("post").x)
@@ -97,6 +106,7 @@ func build(scene: WalkAreaScene) -> void:
 		_person(who)
 	add_child(QuietHouseSounds.new())
 	GameState.quiet_changed.connect(_refresh)
+	GameState.side_changed.connect(_refresh)
 	_refresh()
 
 
@@ -128,7 +138,17 @@ func _refresh() -> void:
 	var here: int = roundi(QuietCase.num("PLATES")) - (roundi(BedsCase.num("AWAY")) + 1 if plan == "two" else QuietCase.PEOPLE.size())
 	for i: int in _folk.size():
 		_folk[i].visible = i < here
-	_people["philippa"].visible = not (night and plan == "two")  # She went with the eleven.
+	_away = Q.philippa_in_garden(GameState)
+	var row: Dictionary = GameState.side_state[Q.ID]
+	_watches.visible = row.stage != ""
+	_scene._hint_dirty = true
+	_clock.enabled = not night
+	_clock.collision_layer = 0 if night else 8
+	_clock.hint = Q.key_hint("board" if _watches.visible else "clock")
+	_kind.visible = row.pick == "card"
+	_frost.visible = not WinterGarden.is_open(GameState)
+	_tick()
+	_people["philippa"].visible = not _away and not (night and plan == "two")  # She went with the eleven.
 	for light: OmniLight3D in _lights:
 		light.light_color = PLAIN if plain and not night else LAMP
 		light.light_energy = NIGHT_ENERGY if night else PLAIN_ENERGY if plain else LAMP_ENERGY
@@ -140,6 +160,8 @@ func _refresh() -> void:
 
 ## What the key does at `station` now.
 static func hint(station: String) -> String:
+	if station == "philippa" and Q.philippa_in_garden(GameState):
+		return Q.line("away")
 	var said: String = BedsCase.line("station_night") if BedsCase.is_night(GameState.quiet_state) else QuietCase.line("stations/" + station)
 	return "[%s] %s" % [Controls.prompt(&"interact"), said]
 
@@ -158,6 +180,9 @@ func _person(who: String) -> void:
 
 ## Both of them look at whoever is nearest, and Hush's lamp breathes.
 func _process(delta: float) -> void:
+	if _away != Q.philippa_in_garden(GameState):
+		_refresh()
+	_tick()
 	_time_s += delta
 	_hush.scale = Vector3.ONE * (1.0 if GameSettings.reduced_effects() else 1.0 + 0.03 * sin(TAU * _time_s / BREATH_S))
 	for figure: NpcFigure in _people.values():
@@ -435,3 +460,82 @@ func _lamps() -> void:
 		light.omni_range = 7.5
 		add_child(light)  # Not in the lounge: the shelter is lit from the same three spots.
 		_lights.append(light)
+
+
+func visit() -> void:
+	if Q.philippa_in_garden(GameState):
+		_scene._toast(Q.line("away"))
+	elif Q.offered(GameState) and GameState.side_state[Q.ID].stage == "" and not BedsCase.is_night(GameState.quiet_state):
+		SideCardUI.open_for(_scene, Q.ID, func(row: Dictionary) -> Dictionary:
+			return Q.card(row) if row.stage == "" else {"title": Q.line("title"), "lines": [Q.line("board")]})
+	else:
+		QuietUI.open_for(_scene, "philippa")
+
+func _seconds() -> float:
+	return fposmod(GameClock.get_hour() * 3600 - (0 if GameState.side_state[Q.ID].pick == "set" else Q.SLOW), 86400)
+
+func _tick() -> void:
+	var seconds: float = _seconds()
+	for i: int in 3:
+		_hands[i].rotation.z = -TAU * fmod(seconds / [43200.0, 3600.0, 60.0][i], 1.0)
+
+func _reading() -> String:
+	var seconds: int = floori(_seconds() + 0.00001) % 86400
+	return "%02d:%02d:%02d" % [seconds / 3600, seconds / 60 % 60, seconds % 60]
+
+func _read_clock() -> void:
+	if GameState.side_state[Q.ID].stage == "":
+		_scene._toast(_reading())
+	else:
+		SideCardUI.open_for(_scene, Q.ID, func(row: Dictionary) -> Dictionary:
+			var page: Dictionary = Q.card(row)
+			page.title += "   " + _reading()
+			return page)
+
+# The mouse follows the object. Reach and the interact key still use the floor cell.
+func fit_targets() -> void:
+	var post: Clickable = _scene._interactions["quiet_house:post"][1]
+	var meter: Clickable = _scene._interactions["quiet_house:meter"][1]
+	var door: Clickable = _scene._side_door_clicks[WinterGarden.DOOR]
+	post.position = _spot("post") + Vector3(0, 1.4, -0.8)
+	(post.get_child(0).shape as BoxShape3D).size = Vector3(1.9, 2.82, 0.52)
+	meter.position = _spot("meter") + Vector3(METER_DX, 1.2, 0)
+	(meter.get_child(0).shape as BoxShape3D).size = Vector3(1.5, 2.5, 1.2)
+	door.position = _scene.area.cell_to_world(WinterGarden.GLASS) + Vector3(0, 1.34, -0.7)
+	(door.get_child(0).shape as BoxShape3D).size = Vector3(1.9, 2.7, 0.7)
+
+func _hall_clock() -> void:
+	_lounge.add_child(_clockwork)
+	var at: Vector3 = _scene.area.cell_to_world(WinterGarden.CLOCK)
+	_clock = _scene._click(at, "", _read_clock, "watches:clock", true)
+	# Pick the face high on the wall, including the hooks below.
+	_clock.position += Vector3(0.1, 0.6, -0.6)
+	(_clock.get_child(0).shape as BoxShape3D).size = Vector3(1.92, 2.95, 0.83)
+	var face := Vector3(at.x + 0.12, 2.22, BACK_Z + 0.2)
+	for i: int in 2:
+		MaybeYardProps.drum(_clockwork, face + Vector3.BACK * i * 0.06, 0.8 - i * 0.1, 0.09, BRASS if i == 0 else CREAM, Vector3(90, 0, 0))
+	for i: int in 12:
+		MaybeYardProps.ball(_clockwork, face + Vector3(0.6 * sin(i * TAU / 12), 0.6 * cos(i * TAU / 12), 0.12), Vector3.ONE * 0.065, DARK)
+	for i: int in 3:
+		var hand := Node3D.new()
+		hand.position = face + Vector3.BACK * (0.16 + i * 0.03)
+		_clockwork.add_child(hand)
+		_hands.append(hand)
+		var length: float = [0.36, 0.52, 0.64][i]
+		MaybeYardProps.box(hand, Vector3.UP * length * 0.5, Vector3(0.08 - i * 0.026, length, 0.022), DARK if i < 2 else Color("#ce473b"))
+	_clockwork.add_child(_watches)
+	_clockwork.add_child(_kind)
+	_clockwork.add_child(_frost)
+	MaybeYardProps.box(_watches, Vector3(4.12, 0.74, -3.87), Vector3(1.95, 0.8, 0.14), WOOD)
+	for i: int in 7:
+		var hook := Vector3(3.34 + 0.26 * i, 0.79, -3.77)
+		MaybeYardProps.box(_watches, hook, Vector3(0.13, 0.56, 0.05), BLANKETS[i % 5])
+		MaybeYardProps.drum(_watches, hook + Vector3.BACK * 0.05, 0.11, 0.06, CREAM, Vector3(90, 0, 0))
+	MaybeYardProps.box(_kind, Vector3(4.12, 1.28, -3.81), Vector3(1.95, 0.25, 0.04), CREAM)
+	MaybeYardProps.words(_kind, Q.line("kind"), Vector3(4.12, 1.28, -3.77), INK, 0.0014)
+	MaybeYardProps.box(_clockwork, Vector3(8, 1.34, -3.92), Vector3(1.9, 2.68, 0.15), WOOD)
+	MaybeYardProps.box(_clockwork, Vector3(8, 1.33, -3.81), Vector3(1.62, 2.45, 0.09), SAGE)
+	MaybeYardProps.box(_frost, Vector3(8, 1.33, -3.73), Vector3(1.62, 2.45, 0.1), WinterGardenRoom.ICE)
+	for h: float in [0.95, 1.76]:
+		MaybeYardProps.box(_clockwork, Vector3(8, h, -3.64), Vector3(1.74, 0.08, 0.09), CREAM)
+	MaybeYardProps.ball(_clockwork, Vector3(7.3, 1.16, -3.57), Vector3.ONE * 0.18, BRASS)

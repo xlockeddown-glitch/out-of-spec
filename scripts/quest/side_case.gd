@@ -16,6 +16,7 @@ const RULES: Dictionary = {
 	"eight_months_late": preload("res://scripts/quest/birthday_quest.gd"),
 	"the_goat_ate_the_small_print": preload("res://scripts/quest/goat_print.gd"),
 	"a_small_cloud": preload("res://scripts/quest/yard_quests.gd"),
+	"seven_watches": preload("res://scripts/quest/watches_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
@@ -121,6 +122,7 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 			wrong = not result.right
 			row = old.duplicate()
 			row.value = arg
+			row.found = result.get("found", old.found)
 			if not wrong:
 				row.stage = result.stage
 			result = result.merged({"row": row}, true)

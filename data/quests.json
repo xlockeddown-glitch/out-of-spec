@@ -1339,6 +1339,22 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "[PLACEHOLDER] Draft offer, steps and phone line.",
+      "id": "seven_watches", "kind": "story", "giver": "philippa", "title": "Seven Watches", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "forty_eight_beds"}, "offer": {"when": "always"},
+      "offer_line": "My sister flies over at two with her radio open. I have been cross with her for years and I would like to be punctual about it. What time is it?",
+      "steps": [
+        {"id": "asked", "text": "Ask Philippa in the Quiet House lounge.", "check": "side_stage", "quest": "seven_watches", "is": ["asked", "counted", "timed", "clear", "proved", "spoken", "chosen"]},
+        {"id": "counted", "text": "Read the seven watches and count the separate clocks.", "check": "side_stage", "quest": "seven_watches", "is": ["counted", "timed", "clear", "proved", "spoken", "chosen"]},
+        {"id": "timed", "text": "Work out how many seconds slow the hall clock is.", "check": "side_stage", "quest": "seven_watches", "is": ["timed", "clear", "proved", "spoken", "chosen"]},
+        {"id": "clear", "text": "Turn the roof crank in the winter garden.", "check": "side_stage", "quest": "seven_watches", "is": ["clear", "proved", "spoken", "chosen"]},
+        {"id": "proved", "text": "Check the brass noon line from 11:00 to 13:00.", "check": "side_stage", "quest": "seven_watches", "is": ["proved", "spoken", "chosen"]},
+        {"id": "spoken", "text": "Meet Philippa at the garden radio from 14:00 to 15:00.", "check": "side_stage", "quest": "seven_watches", "is": ["spoken", "chosen"]},
+        {"id": "chosen", "text": "Choose what to do with the hall clock.", "check": "side_stage", "quest": "seven_watches", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "We have agreed to disagree again next week."}
+    },
+    {
       "_note": "[PLACEHOLDER] Draft lines for Tibby's cloud oven.",
       "id": "a_small_cloud", "kind": "story", "giver": "tibby", "title": "A Small Cloud Follows You Home", "scope": "farm",
       "side": true, "queue": true, "gates": {},

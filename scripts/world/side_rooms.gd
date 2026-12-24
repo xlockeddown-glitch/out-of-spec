@@ -37,6 +37,7 @@ static func _build() -> void:
 	rows.append_array(AiringCupboard.doors())
 	rows.append_array(UmbraStone.doors())
 	rows.append_array(DeepLockers.doors())
+	rows.append_array(WinterGarden.doors())
 	for entry: Dictionary in rows:
 		register(entry)
 

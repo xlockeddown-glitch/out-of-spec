@@ -204,6 +204,12 @@ func _ready() -> void:
 		_build_umbra_stone_props()
 	if area.id == DeepLockers.ID:
 		DeepLockersRoom.new().build(self)
+	if area.id == WinterGarden.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		var garden := WinterGardenRoom.new()
+		_root.add_child(garden)
+		garden.build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
@@ -517,6 +523,9 @@ func refresh() -> void:
 		var entry: Dictionary = SideRooms.door(door_id)
 		var open: bool = not entry.is_empty() and SideRooms.is_open_from(entry, area.id, GameState)
 		var click: Clickable = _side_door_clicks[door_id]
+		if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID:
+			click.hint = WatchesQuest.key_hint("enter") if open else WatchesQuest.line("frozen")
+			open = not BedsCase.is_night(GameState.quiet_state)  # Frosted glass can be examined in the lounge.
 		click.enabled = open
 		click.visible = open
 		click.collision_layer = 8 if open else 0
@@ -556,6 +565,8 @@ func nearest_target() -> Dictionary:
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
 		if target[0] == DeepLockers.ID and not _interactions[area.id + ":" + target[1]][1].enabled:
+			continue
+		if area.id == QuietHouse.ID and target[0] == "watches" and BedsCase.is_night(GameState.quiet_state):
 			continue
 		if target[0] == "cache" and state.is_looted(target[1]):
 			continue
@@ -933,6 +944,9 @@ func use_stairs(stair_id: String) -> void:
 func _on_side_door(door_id: String) -> void:
 	if door_id == DeepLockers.LADDER and area.id == BShift.ID and not DeepLockers.is_open(GameState):
 		_toast(DeepLockers.line("locked"))
+		return
+	if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID and not WinterGarden.is_open(GameState):
+		_toast(WatchesQuest.line("frozen"))
 		return
 	var entry: Dictionary = SideRooms.door(door_id)
 	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
@@ -1888,7 +1902,11 @@ func _build_quiet_house_props() -> void:
 	_root.add_child(room)
 	room.build(self)
 	for station: String in QuietHouse.CELLS:
-		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), room.visit if station == "philippa" else QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+	room.fit_targets()
+	GameState.side_changed.connect(refresh)
+	GameState.quiet_changed.connect(refresh)
+	refresh()
 
 
 ## Slice 510: Taddy Marrow's glass house. Each station says one line; from "met" on the bench and

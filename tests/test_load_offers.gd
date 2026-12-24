@@ -247,6 +247,19 @@ static func _before_cloud(farm: Node) -> void:
 			_done(farm, quest["id"])
 
 
+static func _before_watches(farm: Node) -> void:
+	# Leave room in the morning queue, as for the tower.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.id == "seven_watches":
+			break
+		if QuestQueue.is_queued(quest) and quest.get("gates", {}).is_empty():
+			_done(farm, quest.id)
+	_done(farm, BedsCase.QUEST)
+	farm.quiet_state = {"step": 26, "met": true, "fed": true, "letters": true, "asks": 2, "watch": true,
+		"m4": true, "m2": true, "m1": true, "dead": 200, "most": 5000, "alarm": 4000,
+		"beds": {"places": 34, "philippa": true, "bertram": true, "hush": true, "plan": "one", "b_shift": false, "night": 6, "given": true}}
+
+
 func _cases() -> Array:
 	return [
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
@@ -296,6 +309,7 @@ func _cases() -> Array:
 		[ElevatorTop.QUEST_ID, _before_top, "elevator_stage", "counted"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
+		["seven_watches", _before_watches, "beds_stage", "settled"],
 	]
 
 

@@ -163,6 +163,8 @@ static func wall_top(area: WalkArea, cell: Vector2i) -> float:
 		return MaybeYardRoom.rock_top(area, cell)
 	if area.id == DeepLockers.ID and (not area.is_solid(cell + Vector2i.LEFT) or not area.is_solid(cell + Vector2i.UP)):
 		return 0.3 + 0.2 * posmod(cell.x + cell.y, 4)
+	if area.id == WinterGarden.ID:
+		return WinterGardenRoom.rock_top(area, cell)
 	var beside: bool = false
 	for side: Vector2i in AROUND:
 		beside = beside or not _wall(area, cell + side)

@@ -22,6 +22,7 @@ const FINDS: Dictionary = {
 	"two_lines_and_a_stake": ["stake"],
 	"something_knocks_back": ["knock"],
 	"first_barrel": ["setup", "sell"],
+	"seven_watches": ["counted", "clear", "proved", "spoken"],
 }
 const EIGHT: Array[Vector2] = [Vector2(0, -10), Vector2(10, -10), Vector2(10, 0), Vector2(10, 10),
 	Vector2(0, 10), Vector2(-10, 10), Vector2(-10, 0), Vector2(-10, -10)]
