@@ -67,7 +67,9 @@ func _walkable(hub: HullabalooHub) -> Dictionary[Vector2, bool]:
 		var at: Vector2 = open.pop_back()
 		for way: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 			var next: Vector2 = at + way * CELL_M
-			if seen.has(next) or next.length() > HullabalooTown.WALK_M:
+			var point := HullabalooTown.spot(next)
+			var flat := Vector2(point.x, point.z)
+			if seen.has(next) or not flat.is_equal_approx(HullabalooTown.hold(flat)):
 				continue
 			ask.transform = Transform3D(Basis.IDENTITY, HullabalooTown.spot(next, 0.7))
 			if space.intersect_shape(ask, 1).is_empty():
@@ -114,18 +116,23 @@ func test_one_can_walk_up_to_everything_and_out_to_the_rim() -> String:
 		for rim: Vector2 in [Vector2(28.0, 8.0), Vector2(-28.0, 3.0), Vector2(0.0, 28.0), Vector2(3.0, -28.0)]:
 			if not cells.keys().any(func(at: Vector2) -> bool: return at.distance_to(rim) < 2.0):
 				return "The rim at %s can't be reached." % rim
+		var room: Dictionary = CoopWalkers.moon_rooms()[Shuttle.HULLABALOO]
+		for at: Vector2 in Footnotes.SPOTS.values() + Footnotes.READ + [Footnotes.LANDING, Footnotes.LAUNCH, Footnotes.BY_POLE]:
+			if not cells.has(at) or not CoopWalkers._in_moon_walls(HullabalooTown.spot(at), room):
+				return "A host and a friend must both reach %s." % at
 		if cells.size() < 6000:
 			return "There is too little room to walk: %d cells." % cells.size()
 		return "")
 
 
-## Friends' walkers are taken in a square round the middle: the whole rim is inside it.
+## A friend can follow the whole edge of either circle.
 func test_friends_are_seen_on_all_of_it() -> String:
-	var half: Vector2 = CoopWalkers.moon_rooms()[Shuttle.HULLABALOO]["half"]
+	var room: Dictionary = CoopWalkers.moon_rooms()[Shuttle.HULLABALOO]
 	for step: int in 72:
-		var at: Vector3 = HullabalooTown.spot(Vector2.from_angle(TAU * step / 72.0) * HullabalooTown.WALK_M)
-		if absf(at.x) > half.x or absf(at.z) > half.y:
-			return "%s is out of what the host takes." % at
+		var out := Vector2.from_angle(TAU * step / 72.0)
+		for at: Vector2 in [out * HullabalooTown.WALK_M, Footnotes.MIDDLE + out * Footnotes.RADIUS_M]:
+			if not CoopWalkers._in_moon_walls(HullabalooTown.spot(at), room):
+				return "%s is out of what the host takes." % at
 	return ""
 
 
