@@ -41,7 +41,13 @@ static func _place(post: int) -> String:
 
 
 func _build(column: VBoxContainer) -> void:
-	_text(column, line("strips_title"), _layout.title)
+	var head: HBoxContainer = _row(column, _layout.rack_gap)
+	var title: Label = _text(head, line("strips_title"), _layout.title)
+	title.size_flags_horizontal = Control.SIZE_FILL
+	title.custom_minimum_size.x = _layout.rack_width
+	# Beside the title: four graphs and a line of their own don't fit at the largest text.
+	_light = _text(head, line("axis_light"), _layout.graph_text)
+	_light.size_flags_vertical = Control.SIZE_SHRINK_END
 	var body: HBoxContainer = _row(column, _layout.rack_gap)
 	var rack: VBoxContainer = _column(body)
 	rack.size_flags_horizontal = Control.SIZE_FILL
@@ -64,7 +70,6 @@ func _build(column: VBoxContainer) -> void:
 	var graphs: VBoxContainer = _column(body)
 	graphs.add_theme_constant_override(&"separation", int(_layout.graph_gap))
 	_none = _text(graphs, line("no_strip"))
-	_light = _text(graphs, line("axis_light"), _layout.graph_text)
 	for i: int in UmbraSky.POSTS:
 		var row: HBoxContainer = _row(graphs)
 		row.custom_minimum_size.y = _layout.graph_height
