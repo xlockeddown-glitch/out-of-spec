@@ -431,7 +431,7 @@
       "read_first": "Read the port first, dear.",
       "blank": "[PLACEHOLDER] A new brass plate with nothing on it. A grease pencil hangs on a string.",
       "write": "Write it down",
-      "written": "TOP. 5000 m. (Measured.)",
+      "written": "TOP. {height} m. (Measured.)",
       "write_first": "Write it down first, dear. Then we sit.",
       "tea": "Aurelia Penhallow, down the speaking tube: \"Is it a better view?\" Merritt: \"It's a different one, Mrs. Penhallow. Yours has you in it.\"",
       "after": "[PLACEHOLDER] The seat is warm. Nobody needs to say a thing."

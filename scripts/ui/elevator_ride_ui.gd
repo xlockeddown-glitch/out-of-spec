@@ -54,6 +54,7 @@ func _ready() -> void:
 	column.add_child(_height)
 	_picture = Control.new()
 	_picture.custom_minimum_size = Vector2(900, 400)
+	_picture.clip_contents = true
 	_picture.draw.connect(_paint)
 	column.add_child(_picture)
 	words = PlanBoardUI._label("", ScopeTheme.INK, 24)
@@ -87,29 +88,72 @@ func _show_at(seconds: float) -> void:
 	_picture.queue_redraw()
 
 
-## A shaft with five ledges nobody calls out, the car on its way up, and night turning to a blue
-## dawn with a small blue sun.
+## The land stays put. Each ledge is set by its measured height.
 func _paint() -> void:
 	var size: Vector2 = _picture.size
 	var dawn: float = smoothstep(SECONDS * 0.25, DOORS_S, age)
-	var sky := Color("#121a2e").lerp(Color("#6b9fd0"), dawn)
-	_picture.draw_rect(Rect2(Vector2.ZERO, size), sky)
 	var ground: float = size.y - 40.0
-	var sun := Vector2(size.x * 0.76, ground + 30.0 - 120.0 * dawn)
-	_picture.draw_circle(sun, 40.0, Color(0.75, 0.9, 1.0, 0.25 * dawn))
-	_picture.draw_circle(sun, 22.0, Color("#d6ecff"))
-	_picture.draw_rect(Rect2(0.0, ground, size.x, size.y - ground), Color("#4a2f2a"))
+	_horizon(size, ground, dawn)
+	var rise: float = ground - 62.0
+	var x: float = size.x * 0.38
 	var top_m: float = ElevatorCase.height_of(ElevatorCase.TOP)
-	var rise: float = ground - 50.0
-	var x: float = size.x * 0.4
-	for rail: float in [-34.0, 34.0]:
-		_picture.draw_line(Vector2(x + rail, ground - rise - 40.0), Vector2(x + rail, ground), Color("#c9a45c"), 4.0)
+	var brass := Color("#d3a55e")
+	for side: float in [-1.0, 1.0]:
+		var rail: float = x + side * 38.0
+		_picture.draw_line(Vector2(rail, 6.0), Vector2(rail, ground), Color("#372b38"), 8.0)
+		_picture.draw_line(Vector2(rail, 6.0), Vector2(rail, ground), brass, 3.0)
 	for place: String in ElevatorCase.FLOORS:
 		var y: float = ground - rise * ElevatorCase.height_of(place) / top_m
-		_picture.draw_line(Vector2(x - 72.0, y), Vector2(x - 34.0, y), Color("#c9a45c"), 4.0)
+		_picture.draw_line(Vector2(x - 62, y), Vector2(x - 38, y + 14), brass, 3.0)
+		_picture.draw_rect(Rect2(x - 90, y - 4, 52, 5), brass)
+		_picture.draw_circle(Vector2(x - 82, y - 10), 4.0, Color("#ffe8a5"))
 	var foot: float = ground - rise * height_m / top_m
-	_picture.draw_rect(Rect2(x - 30.0, foot - 44.0, 60.0, 44.0), Color("#8a5a34"))
-	_picture.draw_rect(Rect2(x - 16.0, foot - 34.0, 32.0, 18.0), Color("#ffd98a"))
+	_picture.draw_line(Vector2(x, 0), Vector2(x, foot - 44), Color("#382a32"), 3.0)
+	_cabin(Vector2(x, foot), smoothstep(DOORS_S, DOORS_S + 2.0, age))
+
+
+func _horizon(size: Vector2, ground: float, dawn: float) -> void:
+	var high := Color("#0e1329").lerp(Color("#355f99"), dawn)
+	var low := Color("#47304b").lerp(Color("#b1e1fc"), dawn)
+	for band: int in 64:
+		var y: float = band / 64.0
+		_picture.draw_rect(Rect2(0, y * ground, size.x, ground / 64.0 + 1), high.lerp(low, y))
+	# Keep the stars in the same places without touching the farm's random stream.
+	for i: int in 56:
+		var at := Vector2(fposmod(i * 347.1, size.x), fposmod(i * i * 43.7, ground * 0.85))
+		_picture.draw_circle(at, 1.0 + (i % 3) * 0.4, Color(0.9, 0.94, 1.0, 1.0 - dawn))
+	var sun := Vector2(size.x * 0.76, ground + 32.0 - 120.0 * dawn)
+	for radius: float in [110.0, 76.0, 48.0, 32.0]:
+		_picture.draw_circle(sun, radius, Color(0.65, 0.88, 1.0, 0.16 * dawn))
+	_picture.draw_circle(sun, 23.0, Color("#e2f6ff"))
+	# Layers of the canyon seen against the blue light.
+	for ridge: int in 3:
+		var edge := PackedVector2Array([Vector2(0, size.y)])
+		for step: int in 61:
+			var x: float = step * size.x / 60.0
+			var crest: float = 13.0 * sin(0.32 * step + ridge) + 6.0 * cos(step * 0.88 + ridge)
+			edge.append(Vector2(x, ground - 43.0 + 27.0 * ridge + crest))
+		edge.append(size)
+		var tint := Color("#37263b").lerp(Color("#b46c58"), dawn)
+		_picture.draw_colored_polygon(edge, tint.darkened(0.23 * ridge))
+
+
+## A brass frame, two small silhouettes at the lit doors, then the doors part.
+func _cabin(at: Vector2, opened: float) -> void:
+	var dark := Color("#392937")
+	var trim := Color("#f1c377")
+	_picture.draw_rect(Rect2(at + Vector2(-32, -50), Vector2(64, 50)), dark)
+	_picture.draw_rect(Rect2(at + Vector2(-29, -47), Vector2(58, 44)), Color("#ffd995"))
+	for side: float in [-1.0, 1.0]:
+		var head: Vector2 = at + Vector2(10 * side, -25 - 2 * side)
+		_picture.draw_circle(head, 8.0, dark)
+		_picture.draw_circle(head + Vector2.DOWN * 15, 10.0, dark)
+		var edge: float = at.x + side * (14.5 + opened * 15.0)
+		_picture.draw_rect(Rect2(edge - 14.5, at.y - 15, 29, 13), Color("#975342"))
+		_picture.draw_line(Vector2(edge, at.y - 45), Vector2(edge, at.y - 15), trim, 2.0)
+		_picture.draw_line(Vector2(edge - side * 14, at.y - 46), Vector2(edge - side * 14, at.y - 3), dark, 2.0)
+	_picture.draw_rect(Rect2(at + Vector2(-35, -52), Vector2(70, 5)), trim)
+	_picture.draw_rect(Rect2(at + Vector2(-35, -4), Vector2(70, 4)), trim)
 
 
 func _exit_tree() -> void:

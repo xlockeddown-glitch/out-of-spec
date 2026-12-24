@@ -36,6 +36,8 @@ func _build(column: VBoxContainer) -> void:
 func _refresh() -> void:
 	var done: bool = ElevatorTop.written(GameState.elevator_state)
 	_body.text = PlayerText.glue(ElevatorTop.line("written" if done else "blank"))
+	if done:
+		_say("")
 	_buttons["write"].visible = not done
 	_enable("write", not done)
 
@@ -49,6 +51,7 @@ func _write() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
-	_say("" if answer is Dictionary and answer.get("ok", false) else WellUI.said_by(answer))
+	if not (answer is Dictionary and answer.get("ok", false)):
+		_say(WellUI.said_by(answer))
 	_refresh()
 	_settle()

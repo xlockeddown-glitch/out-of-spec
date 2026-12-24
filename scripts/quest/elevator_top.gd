@@ -15,7 +15,8 @@ const MORNING := Vector2i(4, 10)
 
 
 static func line(key: String) -> String:
-	return ElevatorRooms.word("top/" + key)
+	var words: String = ElevatorRooms.word("top/" + key)
+	return words.format({"height": SP811.integer(ElevatorCase.TOP_M)}) if key == "written" else words
 
 
 ## What Merritt says on the way up, one at a time.
