@@ -48,7 +48,7 @@ static func build(town: HullabalooTown) -> void:
 	cliffs.name = "Sandstone"
 	cliffs.mesh = relief.finish()
 	land.add_child(cliffs)
-	land._clusters(sheet, rocks, relief.ledges)
+	land._clusters(sheet, rocks, relief)
 
 
 ## The old 96-sided disc, widened on the near side only. Keep every corner of the skyline.
@@ -227,6 +227,7 @@ class Sheet extends MoonKit:
 
 class Relief extends MoonKit:
 	var ledges: Array[Vector3] = []
+	var crowns: Array[Vector3] = []
 
 	func terraces(sheet: Sheet) -> void:
 		for path: Array in SPINES:
@@ -256,6 +257,12 @@ class Relief extends MoonKit:
 					var tilt := (right - left) * 0.5 * width / radius
 					var high := _section(center, across, width, mid - tilt, mid + tilt, 0.65 + 0.11 * cos(i), 0.92)
 					_tier(upper, high, along, i - inset, n - inset - 2, Town.ORANGE, Town.GROUND_HIGH.lerp(Town.CREAM, 0.32))
+					# Three outcrops on the wider runs. Seat them on the actual cap edges.
+					var j := i - roundi(n * (0.48 + 0.12 * sin(start.x)))
+					if n >= 20 and absf(start.x) > 10 and absi(j) <= 1:
+						crowns.append(high[2].lerp(high[3], 0.5 + 0.14 * j))
+						if j != 0:
+							crowns.append(high[2].lerp(high[3], 0.5 - 0.34 * j))
 					upper = high
 
 	func _width(i: int, n: int) -> float:
@@ -301,16 +308,25 @@ class Relief extends MoonKit:
 		for j: int in colors.size():
 			var edge := a[j + 1] - a[j]
 			var normal := edge.cross(b[j] - a[j]).normalized()
-			var normals := [normal, normal, normal]
-			_tri(_matte, [a[j], b[j], b[j + 1]], normals, colors[j], true, 0.4)
-			_tri(_matte, [a[j], b[j + 1], a[j + 1]], normals, colors[j], true, 0.4)
+			var near := normal
+			var far := normal
+			# Round the narrow bevel without carrying its normals onto the flat cap.
+			if colors.size() == 5 and (j == 1 or j == 3):
+				var along := b[j] - a[j]
+				near = normal.lerp((a[j] - a[j - 1]).cross(along).normalized(), 0.6).normalized()
+				far = normal.lerp((a[j + 2] - a[j + 1]).cross(along).normalized(), 0.6).normalized()
+			_tri(_matte, [a[j], b[j], b[j + 1]], [near, near, far], colors[j], true, 0.4)
+			_tri(_matte, [a[j], b[j + 1], a[j + 1]], [near, far, far], colors[j], true, 0.4)
 
 
-func _clusters(sheet: Sheet, rocks: Array[Transform3D], ledges: Array[Vector3]) -> void:
+func _clusters(sheet: Sheet, rocks: Array[Transform3D], relief: Relief) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 628
+	var occupied := relief.ledges
+	for pit: Vector3 in Town.PITS:
+		occupied.append(Vector3(pit.x, -pit.y, pit.z * 1.1))
 	for rock: Transform3D in rocks:
-		ledges.append(Vector3(rock.origin.x, rock.origin.z, rock.basis.y.length()))
+		occupied.append(Vector3(rock.origin.x, rock.origin.z, rock.basis.y.length()))
 	for rock: Transform3D in rocks:
 		var at := Vector2(rock.origin.x, rock.origin.z)
 		var size := rock.basis.y.length()
@@ -318,7 +334,7 @@ func _clusters(sheet: Sheet, rocks: Array[Transform3D], ledges: Array[Vector3]) 
 		if at.length() < Town.WALK_M + 1.5:
 			continue
 		var nearby: Array[Vector3] = []
-		for seat: Vector3 in ledges:
+		for seat: Vector3 in occupied:
 			if at.distance_squared_to(Vector2(seat.x, seat.y)) < 100:
 				nearby.append(seat)
 		var turn := rng.randf_range(0, TAU)
@@ -333,14 +349,15 @@ func _clusters(sheet: Sheet, rocks: Array[Transform3D], ledges: Array[Vector3]) 
 				if not is_finite(y):
 					continue
 				var tall := radius * rng.randf_range(0.9, 1.4)
-				var axis := Basis(Vector3.UP, angle).scaled_local(Vector3(radius, tall, radius * 0.77))
-				stones.append(Transform3D(axis, Vector3(p.x, y, p.y)))
+				_stone(Vector3(p.x, y, p.y), angle, radius, tall)
 				var spot := Vector3(p.x, p.y, radius)
 				nearby.append(spot)
-				ledges.append(spot)
+				occupied.append(spot)
 				break
-	if stones.is_empty():
-		return
+	var sizes: Array[float] = [0.39, 0.2, 0.68, 0.48, 0.23]
+	for i: int in relief.crowns.size():
+		var radius := sizes[i % sizes.size()]
+		_stone(relief.crowns[i], rng.randf_range(0, TAU), radius, radius * rng.randf_range(1.1, 1.65))
 	var chip := MoonKit.new(Town.GROUND)
 	chip.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0, -0.32), Vector2(0.84, -0.22), Vector2(1, 0.28),
 		Vector2(0.63, 0.84), Vector2(0, 1)]), Town.ORANGE, [Town.RUST, Town.RUST, Town.ORANGE, Town.GROUND_HIGH], 7)
@@ -354,6 +371,11 @@ func _clusters(sheet: Sheet, rocks: Array[Transform3D], ledges: Array[Vector3]) 
 	drawn.name = "Stones"
 	drawn.multimesh = crowd
 	add_child(drawn)
+
+
+func _stone(at: Vector3, angle: float, radius: float, tall: float) -> void:
+	var axis := Basis(Vector3.UP, angle).scaled_local(Vector3(radius, tall, radius * 0.77))
+	stones.append(Transform3D(axis, at))
 
 
 func _room(p: Vector2, radius: float, nearby: Array[Vector3]) -> bool:

@@ -65,9 +65,14 @@ func test_camera_corners_and_unbroken_ground() -> String:
 						if not is_finite(_down(surface, p)):
 							return "Ground runs out at %s from %s." % [p, at]
 		for z: int in range(-32, 107):
+			var previous := -100
 			for x: int in range(-84, 85):
 				var p := Vector2(x, z)
-				if Geometry2D.is_point_in_polygon(p, outline) and not is_finite(_down(surface, p)):
+				if is_finite(_down(surface, p)):
+					if previous >= -84 and previous + 1 != x:
+						return "Gap in row %d between %d and %d." % [z, previous, x]
+					previous = x
+				elif Geometry2D.is_point_in_polygon(p, outline):
 					return "Hole in the old footprint at %s." % p
 		return "")
 
@@ -140,7 +145,11 @@ func test_every_rock_is_seated() -> String:
 			var problem := _feet(surface, town.get_node(kind).multimesh.mesh, places)
 			if problem != "":
 				return kind + " " + problem
-		return _feet(surface, stones.mesh, land.stones))
+		var ground: MeshInstance3D = town.get_node("Ground")
+		var cliffs: MeshInstance3D = land.get_node("Sandstone")
+		var seats := TriangleMesh.new()
+		seats.create_from_faces(ground.transform * ground.mesh.get_faces() + cliffs.transform * cliffs.mesh.get_faces())
+		return _feet(seats, stones.mesh, land.stones))
 
 
 func test_camera_sees_feet_and_head() -> String:
