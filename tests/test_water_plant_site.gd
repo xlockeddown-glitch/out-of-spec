@@ -1,13 +1,23 @@
 extends "res://tests/coop_net.gd"
 ## The clean water plant on the river pump pad (slice 390): models and feed pipes on the pad,
 ## standing spots kept clear, E use, the kept ground, live instruments from WaterPlant.view
-## (shown values only) and both looks.
+## (shown values only), and each real model at its exact place.
 
-const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const PIECES: Dictionary[String, String] = {
 	"PlantFeedTee": "river_pipe_tee", "PlantFeedDive": "river_pipe_dive", "PlantFilter": "river_plant_filter",
 	"PlantCleanPipe0": "river_pipe", "PlantCleanPipe1": "river_pipe", "PlantPanel": "river_plant_panel",
 	"PlantCleanTank": "river_plant_tank", "PlantWasteDrum": "river_plant_drum",
+}
+## Where each piece stands (m) and its turn (degrees).
+const PLACES: Dictionary[String, Vector4] = {
+	"PlantFeedTee": Vector4(-31.5, -0.25, 12.0, 0.0), "PlantFeedDive": Vector4(-31.4, 0.0, 9.45, 180.0),
+	"PlantFilter": Vector4(-30.4, 0.0, 9.3, 0.0), "PlantCleanPipe0": Vector4(-28.9, 0.0, 9.3, 0.0),
+	"PlantCleanPipe1": Vector4(-26.9, 0.0, 9.3, 0.0), "PlantPanel": Vector4(-27.0, 0.0, 7.55, 0.0),
+	"PlantCleanTank": Vector4(-24.95, 0.0, 8.6, -90.0), "PlantWasteDrum": Vector4(-31.55, 0.0, 8.0, 0.0),
+}
+## The writing on the panel, in the panel's own frame.
+const PANEL_WRITING: Dictionary[String, Vector3] = {
+	"ScreenLines": Vector3(0.0, 1.38, -0.29), "ScreenStatus": Vector3(0.0, 1.23, -0.29), "MaWindow": Vector3(0.0, 0.7, -0.29),
 }
 const MODELS: Array[String] = ["PlantFilter", "PlantPanel", "PlantCleanTank", "PlantWasteDrum", "PlantFeedTee"]
 ## How far round each standing spot nothing of the plant may stand (m).
@@ -305,29 +315,58 @@ func test_screen_says_all_ok_only_while_running() -> String:
 	return problem
 
 
-func _built_in_this_look() -> String:
+## What is wrong with a built piece: it must draw its own model file, at its place.
+func _piece_problem(site: RiverPumpSite, piece: String) -> String:
+	var node: Node3D = _site_node(site, piece)
+	if node == null or node.find_child("Fallback", true, false) != null:
+		return "%s has no model." % piece
+	var place: Vector4 = PLACES[piece]
+	var turn: Basis = node.transform.basis
+	if node.position.distance_to(Vector3(place.x, place.y, place.z)) > 0.001 or not turn.is_equal_approx(Basis(Vector3.UP, deg_to_rad(place.w))):
+		return "%s stands at %s." % [piece, node.transform]
+	var file: String = "res://assets/voxels/%s.glb" % PIECES[piece]
+	var drawn: int = 0
+	for child: Node in node.get_children():
+		# The model's node is named for its file; the rest are solids and moving parts.
+		if not String(child.name).begins_with(PIECES[piece]):
+			continue
+		for part: MeshInstance3D in child.find_children("*", "MeshInstance3D", true, false):
+			drawn += 1
+			if not part.mesh.resource_path.begins_with(file + "::"):
+				return "%s draws %s, not %s." % [piece, part.mesh.resource_path, file]
+			# Only the drum's water levels take turns being shown.
+			if not part.visible and not String(part.name).begins_with("water"):
+				return "%s hides its %s." % [piece, part.name]
+			# 5 cm voxels, neither moved nor turned inside the piece.
+			var inside: Transform3D = _within(node, part)
+			if not inside.is_equal_approx(Transform3D(Basis.from_scale(Vector3.ONE * 0.05), Vector3.ZERO)):
+				return "%s's model is off its place: %s." % [piece, inside]
+	return "" if drawn > 0 else "%s draws nothing." % piece
+
+
+func _within(top: Node3D, part: Node3D) -> Transform3D:
+	var out: Transform3D = part.transform
+	var over: Node3D = part.get_parent() as Node3D
+	while over != top:
+		out = over.transform * out
+		over = over.get_parent() as Node3D
+	return out
+
+
+func test_every_plant_piece_is_its_real_model_at_its_place() -> String:
 	var site: RiverPumpSite = RiverPumpSite.build()
 	var problem: String = ""
 	for piece: String in PIECES:
-		var node: Node3D = _site_node(site, piece)
-		if node == null or node.find_child("Fallback", true, false) != null:
-			problem = "%s has no model." % piece
-			break
-		if node.find_children("*", "MeshInstance3D", true, false).is_empty():
-			problem = "%s draws nothing." % piece
-			break
+		if problem == "":
+			problem = _piece_problem(site, piece)
 	if problem == "" and _site_node(site, "PlantWasteDrum").find_child("water*", true, false) == null:
 		problem = "The drum's water mesh is missing."
+	for called: String in PANEL_WRITING:
+		var writing: Label3D = _site_node(site, "PlantPanel").get_node_or_null(called) as Label3D
+		if problem == "" and (writing == null or writing.position.distance_to(PANEL_WRITING[called]) > 0.001 or not writing.visible):
+			problem = "The panel's %s is not at its window." % called
 	site.free()
 	return problem
-
-
-func test_plant_builds_in_both_looks() -> String:
-	for cute: bool in [true, false]:
-		var problem: String = LookHelper.with_look(cute, _built_in_this_look)
-		if problem != "":
-			return "%s look: %s" % ["Cute" if cute else "Classic", problem]
-	return ""
 
 
 func test_the_waste_hose_starts_at_the_drum_fitting() -> String:
