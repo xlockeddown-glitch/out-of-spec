@@ -6,6 +6,25 @@
 		"speed_km_s": 1.93,
 		"pass_middle_km": [-8.5, -4.0, 0.5, 5.0, 9.5]
 	},
+	"pass_light": {
+		"_note": "[PLACEHOLDER] The pass on the farm (slice 562): the slack around a pass, and the Sun card's picture on screen (slice 561 built the board). Every number and line here is invented. Read by UmbraPass and UmbraSunCard.",
+		"slack_s": 1.0,
+		"show_m": 3.0,
+		"check_s": 0.2,
+		"fade_s": 0.25,
+		"left_px": 16,
+		"top_px": 16,
+		"width_px": 340,
+		"picture_px": 148,
+		"sun_px": 60,
+		"title_font": 20,
+		"line_font": 18,
+		"title": "The Sun card",
+		"round": "The Sun, round and whole.",
+		"bite": "Phobos has taken a bite.",
+		"inside": "All of Phobos is in front of the Sun.",
+		"night": "No Sun to show."
+	},
 	"meters": {
 		"steady_lux": 41000.0,
 		"noise_share": 0.005,

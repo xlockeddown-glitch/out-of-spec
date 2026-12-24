@@ -121,6 +121,10 @@ static func build() -> UmbraCamp:
 	return root
 
 
+func is_open() -> bool:
+	return _open
+
+
 ## Shows the camp and its solids and takes the pegs away, or the other way round.
 func set_open(open: bool) -> void:
 	if open == _open:
