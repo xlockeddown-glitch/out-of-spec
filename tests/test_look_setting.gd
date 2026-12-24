@@ -1,112 +1,70 @@
 extends RefCounted
-## Slice 387: the cute look is on by default, and "Classic look" in the pause menu turns it off
-## from the next start.
+## Slice 559: everyone plays in the one look. The "Classic look" switch of slice 387 is gone, and a
+## settings file that still holds its choice changes nothing.
+
+const SETTINGS: String = "user://test_look_setting.cfg"
 
 
 # Cleanup stays in the caller, so an error inside a check cannot leak its settings file.
 func _with_settings(check: Callable) -> String:
 	var previous: String = GameSettings.path
-	GameSettings.path = "user://test_look_setting.cfg"
-	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = SETTINGS
+	DirAccess.remove_absolute(SETTINGS)
 	GameSettings.reset()
 	CuteLook._forced = -1
-	CuteLook._held = -1
 	var result: Variant = check.call()
-	DirAccess.remove_absolute(GameSettings.path)
+	DirAccess.remove_absolute(SETTINGS)
 	GameSettings.path = previous
 	GameSettings.reset()
 	return result if result is String else "The check did not finish"
 
 
-## What the next start does: every cached choice is gone and the file is read again.
-func _start_again() -> void:
-	CuteLook._held = -1
+## A settings file as the switch left it, with another choice beside it.
+func _pick_the_old_classic() -> void:
+	var file := ConfigFile.new()
+	file.set_value("look", "cute", false)
+	file.save(SETTINGS)
 	GameSettings.reset()
 
 
-func test_a_new_player_gets_the_cute_look() -> String:
+func test_everyone_gets_the_one_look() -> String:
 	return _with_settings(func() -> String:
-		if not CuteLook.enabled():
-			return "The cute look is not the default"
 		var rock := "res://assets/voxels/boulder_a_mossy.glb"
-		if CuteLook.model_path(rock) == rock:
-			return "The default look loads the classic model"
+		if not CuteLook.enabled() or CuteLook.model_path(rock) == rock:
+			return "A new player does not get the look"
+		_pick_the_old_classic()
+		if not CuteLook.enabled() or CuteLook.model_path(rock) == rock:
+			return "A choice kept from the old switch still changes the look"
+		# The other choices in that file still count, and saving one does no harm.
+		GameSettings.set_reduced_effects(true)
+		GameSettings.reset()
+		if not GameSettings.reduced_effects() or not CuteLook.enabled():
+			return "An old settings file lost a new choice"
+		GameSettings.set_reduced_effects(false)
 		return "")
 
 
-func test_the_choice_waits_for_the_next_start() -> String:
-	return _with_settings(func() -> String:
-		for cute: bool in [false, true]:
-			var before := CuteLook.enabled()
-			CuteLook.choose_for_next_start(cute)
-			if CuteLook.enabled() != before:
-				return "The running game changed look on the switch to cute=%s" % cute
-			_start_again()
-			if CuteLook.enabled() != cute:
-				return "The next start forgot the choice cute=%s" % cute
-		# Changing it and back again leaves both this run and the next one alone, in either look.
-		for cute: bool in [true, false]:
-			GameSettings.set_cute_look(cute)
-			_start_again()
-			for choice: bool in [not cute, cute]:
-				CuteLook.choose_for_next_start(choice)
-				if CuteLook.enabled() != cute:
-					return "Switching there and back changed the running look (cute=%s)" % cute
-			_start_again()
-			if CuteLook.enabled() != cute:
-				return "Switching there and back changed the next start (cute=%s)" % cute
-		return "")
-
-
-func test_the_command_line_beats_the_setting() -> String:
+func test_the_command_line_can_still_draw_the_plain_one() -> String:
 	return _with_settings(func() -> String:
 		for row: Array in [[["cute_look=1"], 1], [["cute_look"], 1], [["cute_look=0"], 0], [[], -1], [["--only=x"], -1]]:
 			if CuteLook._look_in(PackedStringArray(row[0])) != row[1]:
 				return "Wrong look for %s" % [row[0]]
-		for forced: int in [0, 1]:
+		for forced: int in [-1, 0, 1]:
 			CuteLook._forced = forced
-			GameSettings.set_cute_look(forced == 0)
-			if CuteLook.enabled() != (forced == 1):
-				return "The setting beat cute_look=%d" % forced
-			# Start from the other saved choice, so a choice that is not saved shows.
-			GameSettings.set_cute_look(forced == 1)
-			CuteLook.choose_for_next_start(forced == 0)
-			GameSettings.reset()
-			CuteLook._held = int(forced == 0)
-			if CuteLook.enabled() != (forced == 1) or GameSettings.cute_look() != (forced == 0):
-				return "A menu choice under cute_look=%d was lost or changed the running look" % forced
-			CuteLook._held = -1
+			if CuteLook.enabled() != (forced != 0):
+				return "Wrong look for cute_look at %d" % forced
 		return "")
 
 
-func test_the_pause_menu_switch() -> String:
+func test_the_menus_have_no_look_switch() -> String:
 	return _with_settings(func() -> String:
 		var pause := PauseUI.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(pause)
-		var problem := _check_switch(pause)
+		var problem: String = ""
+		if pause.find_child("ReducedEffectsButton", true, false) == null:
+			problem = "The pause menu lost its reduced effects switch"
+		for button: Node in pause.find_children("*", "Button", true, false):
+			if (button as Button).text.to_lower().contains("look"):
+				problem = "The pause menu still offers a look: %s" % (button as Button).text
 		pause.free()
 		return problem)
-
-
-func _check_switch(pause: PauseUI) -> String:
-	var button := pause.find_child("ClassicLookButton", true, false) as CheckButton
-	if button == null:
-		return "The pause menu has no look switch"
-	if button.button_pressed:
-		return "The switch starts on classic"
-	button.button_pressed = true
-	if GameSettings.cute_look() or not CuteLook.enabled():
-		return "Switching to classic did not wait for the next start"
-	button.button_pressed = false
-	if not GameSettings.cute_look():
-		return "Switching back did not save the cute look"
-	# Opening the menu shows the saved choice and saves nothing itself.
-	GameSettings.set_cute_look(false)
-	var saves: Array[bool] = []
-	button.toggled.connect(func(on: bool) -> void: saves.append(on))
-	pause.open()
-	var shown := button.button_pressed
-	pause.close()
-	if not shown or not saves.is_empty():
-		return "Opening the menu did not just show the saved choice"
-	return ""

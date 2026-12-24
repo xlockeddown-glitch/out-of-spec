@@ -2,8 +2,7 @@ class_name SettingsRows
 extends HBoxContainer
 ## The settings kept on this PC (GameSettings), in two short columns: the picture on the left,
 ## the rest on the right. The title menu and the pause menu both show these same rows. Every
-## change is seen or heard at once, but the look, which waits for the next start. All words
-## here are [PLACEHOLDER].
+## change is seen or heard at once. All words here are [PLACEHOLDER].
 
 const FULL_TEXT: String = "Full screen"
 const FULL_KEYS: String = " (Alt+Enter)"
@@ -12,8 +11,6 @@ const VSYNC_OFF: String = " (up to %d frames a second)"
 const SHARPNESS_TEXT: String = "Picture sharpness: %s"
 const SHARPNESS_HINT: String = "Lower helps a slow PC, but blurs the signs in the world."
 const REDUCED_TEXT: String = "Reduced effects"
-const CLASSIC_TEXT: String = "Classic look"
-const CLASSIC_WHEN: String = " (from the next start)"
 const BROCHURE_TEXT: String = "Brochure Style: %s"
 const BROCHURE_HELD: String = " (%s while effects are reduced)"
 const BROCHURE_HINT: String = "Ink outlines and flat colors in places drawn like a comic."
@@ -36,7 +33,6 @@ var volume: HSlider
 var volume_label: Label
 var text_size_label: Label
 var text_size_keys: Array[Button] = []
-var classic_look: CheckButton
 var reduced_effects: CheckButton
 ## Plays once when the volume changes, so the player hears what they picked.
 var sample: AudioStreamPlayer
@@ -60,7 +56,6 @@ func _init(brochure: bool = ComicLook.PLACES_IN_BUILD) -> void:
 	_volume_row(rest)
 	text_size_label = ScopeTheme.label("", ScopeTheme.INK, FONT_TEXT)
 	text_size_keys = _choice(rest, "TextSize", text_size_label, TEXT_SIZE_NAMES, _on_text_size)
-	classic_look = _switch(rest, "ClassicLookButton", func(classic: bool) -> void: CuteLook.choose_for_next_start(not classic))
 	reduced_effects = _switch(rest, "ReducedEffectsButton", GameSettings.set_reduced_effects)
 	reduced_effects.toggled.connect(_name_brochure.unbind(1))
 	_lead_focus()
@@ -90,15 +85,12 @@ func _lead_focus() -> void:
 	_stack(volume, text_size_keys[0])
 	for key: Button in text_size_keys:
 		key.focus_neighbor_top = key.get_path_to(volume)
-		key.focus_neighbor_bottom = key.get_path_to(classic_look)
-	classic_look.focus_neighbor_top = classic_look.get_path_to(text_size_keys[0])
-	_stack(classic_look, reduced_effects)
+		key.focus_neighbor_bottom = key.get_path_to(reduced_effects)
+	reduced_effects.focus_neighbor_top = reduced_effects.get_path_to(text_size_keys[0])
 	full_screen.focus_neighbor_right = full_screen.get_path_to(volume)
 	_side(vsync, text_size_keys[0])
-	_side(sharpness_keys[-1], classic_look)
-	if brochure_keys.is_empty():
-		reduced_effects.focus_neighbor_left = reduced_effects.get_path_to(sharpness_keys[-1])
-	else:
+	_side(sharpness_keys[-1], reduced_effects)
+	if not brochure_keys.is_empty():
 		_side(brochure_keys[-1], reduced_effects)
 
 
@@ -123,7 +115,6 @@ static func _side(left: Control, right: Control) -> void:
 func refresh() -> void:
 	full_screen.set_pressed_no_signal(GameSettings.full_screen())
 	vsync.set_pressed_no_signal(GameSettings.vsync())
-	classic_look.set_pressed_no_signal(not GameSettings.cute_look())
 	reduced_effects.set_pressed_no_signal(GameSettings.reduced_effects())
 	_name_switches()
 	var share: int = GameSettings.SHARPNESSES.find(GameSettings.sharpness())
@@ -168,7 +159,6 @@ func _switch(parent: Node, node_name: String, on_toggled: Callable) -> CheckButt
 func _name_switches() -> void:
 	full_screen.text = ScopeTheme.switch_text(FULL_TEXT, full_screen.button_pressed) + FULL_KEYS
 	vsync.text = ScopeTheme.switch_text(VSYNC_TEXT, vsync.button_pressed) + ("" if vsync.button_pressed else VSYNC_OFF % GameSettings.FREE_FPS)
-	classic_look.text = ScopeTheme.switch_text(CLASSIC_TEXT, classic_look.button_pressed) + CLASSIC_WHEN
 	reduced_effects.text = ScopeTheme.switch_text(REDUCED_TEXT, reduced_effects.button_pressed)
 
 
