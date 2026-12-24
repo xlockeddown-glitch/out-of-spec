@@ -177,6 +177,9 @@ static func where_is(place: String) -> Dictionary:
 	elif NpcRounds.has(person):
 		var pose: Dictionary = GameState.npc_pose(person)
 		if pose.is_empty():
+			if person == "lin" and BurrowVisits.lin(GameState) != "":
+				out["at"] = BurrowCase.HATCH_AT
+				out["name"] = BurrowCase.line("visit/guide")
 			return out
 		if pose["zone"] == NpcRounds.FARM:
 			at = pose["at"]

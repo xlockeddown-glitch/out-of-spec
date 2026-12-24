@@ -49,7 +49,7 @@ const PROTOCOL: int = 198
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED, BURROW_SIT }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
@@ -135,6 +135,10 @@ const NOTE_MS: int = 5000
 
 var players: Array[String] = []
 var protocol: int = PROTOCOL
+## A page may still be open at the invitation. Carry presence in the normal walking updates,
+## only for the first sitting. Never send a replay, a step or an answer.
+var burrow_reading: bool = false
+var burrow_readers: Array = []
 ## Host: peer's player -> when a refusal of it was last logged.
 var _noted_at: Dictionary = {}
 ## A connection gets this long to be let in, and a command to be answered.
@@ -310,15 +314,36 @@ func tell_rover(rover_id: String, driver_id: String, pose: Array) -> void:
 			_put(id, message, false)
 
 
+## The host takes attendance at the press. A snapshot, including a late join, cannot invite.
+func invite_burrow(inside: Array, sitter: String) -> void:
+	_tell_guests([BURROW_SIT, inside, sitter])
+	_burrow_notice(inside, sitter)
+
+
+func _burrow_notice(inside: Array, sitter: String) -> void:
+	var farm: Node = _farm_commands()._farm()
+	burrow_readers = [sitter]
+	if farm.local_player_id in inside:
+		farm.burrow_invited.emit()
+	else:
+		farm.phone_message.emit(BurrowCase.line("visit/phone"))
+
+
 ## Guest: tells the host where this player walks, as drive() does.
 func walk(pose: Array) -> void:
 	if _accepted:
-		_put(1, var_to_bytes([WALK, pose]), false)
+		_put(1, var_to_bytes([WALK, pose, true] if burrow_reading else [WALK, pose]), false)
 
 
 ## Host: tells every guest who is out of the rover, and where.
 func tell_walkers(poses: Dictionary) -> void:
-	var message: PackedByteArray = var_to_bytes([WALKERS, poses])
+	var reading: Array = []
+	for who: String in poses:
+		var pose: Array = poses[who]
+		if pose.size() == 6 and pose[5] == BurrowEnd.ID and (burrow_reading if who == _local_id() else who in burrow_readers):
+			reading.append(who)
+	burrow_readers = reading
+	var message: PackedByteArray = var_to_bytes([WALKERS, poses] if reading.is_empty() else [WALKERS, poses, reading])
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
 			_put(id, message, false)
@@ -613,10 +638,13 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 	if reliable and _is_shape(message, [FARM_WANTED]):
 		farm_wanted.emit(link["player"])
 		return true
-	if not reliable and _is_shape(message, [WALK, TYPE_ARRAY]):
+	if not reliable and (_is_shape(message, [WALK, TYPE_ARRAY]) or _is_shape(message, [WALK, TYPE_ARRAY, TYPE_BOOL])):
 		# The shape is the sender's to get right; where it says it is, is judged later.
 		if not CoopWalkers.is_shape(message[1]):
 			return false
+		burrow_readers.erase(link["player"])
+		if message.size() == 3 and message[2] and message[1].size() == 6 and message[1][5] == BurrowEnd.ID:
+			burrow_readers.append(link["player"])
 		walked.emit(link["player"], message[1])
 		return true
 	if not reliable:
@@ -755,11 +783,15 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		if _accepted:
 			rover_told.emit(message[1], message[2], message[3])
 		return true
-	if _is_shape(message, [WALKERS, TYPE_DICTIONARY]):
+	if _is_shape(message, [WALKERS, TYPE_DICTIONARY]) or _is_shape(message, [WALKERS, TYPE_DICTIONARY, TYPE_ARRAY]):
 		var poses: Dictionary = message[1]
 		if poses.size() > MAX_PLAYERS or not poses.keys().all(_is_player_id) or not poses.values().all(CoopWalkers.is_pose):
 			return false
+		var reading: Array = message[2] if message.size() == 3 else []
+		if reading.size() > MAX_PLAYERS or not reading.all(_is_player_id):
+			return false
 		if _accepted:
+			burrow_readers = reading
 			walkers_told.emit(poses)
 		return true
 	if _is_shape(message, [CREW, TYPE_DICTIONARY]):
@@ -793,6 +825,11 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		_farm_commands().remote = _ask
 		_farm_commands().guest = true
 		joined.emit(message[1])
+		return true
+	if _is_shape(message, [BURROW_SIT, TYPE_ARRAY, TYPE_STRING]):
+		if message[1].size() > MAX_PLAYERS or not message[1].all(_is_player_id) or message[2] not in message[1]:
+			return false
+		_burrow_notice(message[1], message[2])
 		return true
 	if _is_shape(message, [RECALL, TYPE_STRING]):
 		# Only from the host that has taken this guest in: no welcome yet, no recall.
@@ -924,6 +961,8 @@ func _close() -> void:
 	_host_link.clear()
 	_events.clear()
 	players.clear()
+	burrow_readers.clear()
+	burrow_reading = false
 	_forget_places()
 	if _own_id != "":
 		_farm_commands().remote = Callable()

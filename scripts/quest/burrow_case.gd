@@ -201,6 +201,8 @@ static func do_step(farm: Node, who: String, job: String) -> Dictionary:
 ## What a station says, in the room and on its page. The card names the kinds that hatched here; one
 ## has before the door can open, so "cards_none" is only for a book somebody edited.
 static func station_line(farm: Node, station: String) -> String:
+	if station == "taddy":
+		return BurrowVisits.taddy(farm)
 	if station == "bays" and not farm.burrow_end_state["homes"].is_empty():
 		return line("says/bays_home")
 	if station != "cards":
