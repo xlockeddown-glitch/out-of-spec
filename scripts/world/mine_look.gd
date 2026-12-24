@@ -294,43 +294,14 @@ static func add_mine_rubble(parent: Node3D, at: Vector3, scale_factor: float = 1
 	return pile
 
 
-## Restyled shored-room support arch: heavy freshly-wedged mine timber set with
-## iron foot shoes, double cap beam, overhead lagging, diagonal knee struts, and
-## rusted/amber iron gusset plates (visual only, no collision) [PLACEHOLDER].
+## The arch of a room that has been shored up: round logs on iron shoes, strapped and braced
+## (visual only, no collision).
 static func add_shored_arch(parent: Node3D, at: Vector3, span_m: float, height_m: float, rot_y_deg: float = 0.0) -> Node3D:
 	var arch := Node3D.new()
 	arch.name = &"SupportArch"
 	arch.position = at
 	arch.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
-	var half: float = span_m * 0.5
-	var wood_mat: Material = flat_mat(TIMBER_OLD)
-	var fresh_mat: Material = flat_mat(TIMBER_SPLIT)
-	var iron_mat: Material = flat_mat(IRON_DARK)
-	var rust_mat: Material = flat_mat(RUST_IRON)
-	var wedge_mat: Material = flat_mat(ORE_OCHRE)
-
-	for side: int in [-1, 1]:
-		var x: float = half * float(side)
-		arch.add_child(TunnelLook.part(TunnelLook.box(Vector3(TIMBER_FOOT_W, TIMBER_FOOT_H, TIMBER_FOOT_W)),
-				Vector3(x, TIMBER_FOOT_H * 0.5, 0.0), iron_mat))
-		arch.add_child(TunnelLook.part(TunnelLook.box(Vector3(TIMBER_POST_W, height_m, TIMBER_POST_W)),
-				Vector3(x, height_m * 0.5, 0.0), wood_mat))
-		# Wedged iron collar & fresh-cut diagonal timber knee brace.
-		arch.add_child(TunnelLook.part(TunnelLook.box(Vector3(TIMBER_POST_W + 0.08, 0.20, TIMBER_CAP_D + 0.06)),
-				Vector3(x, height_m - 0.14, 0.0), rust_mat))
-		arch.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.20, 0.72, 0.20)),
-				Vector3(x - 0.30 * float(side), height_m - 0.30, 0.0), fresh_mat, Vector3(0.0, 0.0, 42.0 * float(side))))
-		arch.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.18, 0.12, 0.26)),
-				Vector3(x, height_m + TIMBER_CAP_H * 0.85, 0.0), wedge_mat))
-
-	# Double timber cap beam & overhead lagging planks.
-	var cap_y: float = height_m + TIMBER_CAP_H * 0.35
-	arch.add_child(TunnelLook.part(TunnelLook.box(Vector3(span_m + TIMBER_POST_W * 1.5, TIMBER_CAP_H, TIMBER_CAP_D)),
-			Vector3(0.0, cap_y, 0.0), fresh_mat))
-	for z_off: float in [-0.22, 0.22]:
-		arch.add_child(TunnelLook.part(TunnelLook.box(Vector3(span_m + 0.15, TIMBER_LAGGING_H, 0.14)),
-				Vector3(0.0, cap_y + TIMBER_CAP_H * 0.5 + TIMBER_LAGGING_H * 0.5, z_off), wood_mat))
-
+	MineProps.shored_arch(arch, span_m, height_m)
 	parent.add_child(arch, true)
 	return arch
 

@@ -1,6 +1,6 @@
 class_name MineProps
 extends RefCounted
-## Slice 557: the colony mine's rockfall, drawn round. Looks only: the solids that
+## Slice 557: the colony mine's rockfall and its shored arch, drawn round. Looks only: the solids that
 ## stop a player are ColonyMine's own.
 
 const BARK := Color("#a17c5a")
@@ -167,3 +167,43 @@ static func _bent_rail(kit: RoundKit) -> void:
 		shut.fill(path[0] if last == 0 else path[-1])
 		rows.insert(0 if last == 0 else rows.size(), shut)
 	kit.skin(rows, [IRON_LIGHT, IRON_LIGHT, IRON, IRON, RUST, IRON, RUST, IRON, RUST, IRON, IRON, IRON_LIGHT], true, RoundKit.MATTE, false, false, true)
+
+
+# ------------------------------------------------------------------ the shored arch
+
+## Two logs, a cap log and two lagging poles, held by iron. The way through stays as wide and as high as
+## the square timbers left it.
+static func shored_arch(arch: Node3D, span: float, height: float) -> void:
+	var key: String = "mine_arch_%.2f_%.2f_" % [span, height]
+	var cap_y: float = height + 0.108
+	for side: int in [-1, 1] as Array[int]:
+		var x: float = span * 0.5 * side
+		var mark: String = "L" if side < 0 else "R"
+		RoundKit.node(arch, "Shoe" + mark, "mine_shoe", func(kit: RoundKit) -> void:
+			kit.lathe([Vector2(0, 0), Vector2(0.185, 0), Vector2(0.21, 0.02), Vector2(0.21, 0.06), Vector2(0.185, 0.085), Vector2(0.155, 0.1), Vector2(0.155, 0.19), Vector2(0.125, 0.205)] as Array[Vector2],
+				[IRON, IRON, RUST, IRON_LIGHT, IRON, IRON, IRON_LIGHT], Vector3.ZERO, Vector3.ZERO, 18)
+			for i: int in 4:
+				kit.ball(Vector3(0.045, 0.035, 0.045), IRON_LIGHT, Vector3(cos(PI * (i * 0.5 + 0.25)) * 0.182, 0.088, sin(PI * (i * 0.5 + 0.25)) * 0.182), Vector3.ZERO, 6),
+			Vector3(x, 0, 0))
+		RoundKit.node(arch, "Post" + mark, key + "post", func(kit: RoundKit) -> void:
+			timber(kit, Vector3(0, 0.04, 0), Vector3(0, height, 0), 0.13, false, 8),
+			Vector3(x, 0, 0), Vector3(0, 70 * side, 0))
+		# A strap runs up from the post and over the cap log.
+		RoundKit.node(arch, "Strap" + mark, "mine_strap", func(kit: RoundKit) -> void:
+			for y: float in [-0.16, -0.78] as Array[float]:
+				kit.lathe([Vector2(0.12, y - 0.05), Vector2(0.142, y - 0.045), Vector2(0.15, y - 0.03), Vector2(0.15, y + 0.03), Vector2(0.142, y + 0.045), Vector2(0.12, y + 0.05)] as Array[Vector2],
+					[IRON, RUST, IRON_LIGHT, IRON, IRON], Vector3.ZERO, Vector3.ZERO, 16)
+			kit.lathe([Vector2(0.14, -0.045), Vector2(0.163, -0.04), Vector2(0.17, -0.025), Vector2(0.17, 0.025), Vector2(0.163, 0.04), Vector2(0.14, 0.045)] as Array[Vector2],
+				[IRON, RUST, IRON_LIGHT, RUST, IRON], Vector3(0, 0.108, 0), Vector3(0, 0, 90), 16)
+			for face: float in [-1.0, 1.0]:
+				kit.box(Vector3(0.09, 0.3, 0.03), IRON, Vector3(0, -0.03, face * 0.15), Vector3.ZERO, 0.012, 0.012)
+				kit.ball(Vector3(0.05, 0.05, 0.03), IRON_LIGHT, Vector3(0, -0.14, face * 0.168), Vector3.ZERO, 6),
+			Vector3(x, height, 0))
+		RoundKit.node(arch, "Brace" + mark, "mine_brace%d" % side, func(kit: RoundKit) -> void:
+			timber(kit, Vector3(-0.05 * side, -0.58, 0), Vector3(-0.54 * side, -0.035, 0), 0.09, false, 4),
+			Vector3(x, height, 0))
+	RoundKit.node(arch, "Cap", key + "cap", func(kit: RoundKit) -> void:
+		timber(kit, Vector3(-span * 0.5 - 0.26, cap_y, 0), Vector3(span * 0.5 + 0.26, cap_y, 0), 0.15, false, 12))
+	for side: float in [-1.0, 1.0]:
+		RoundKit.node(arch, "Lagging%s" % ("Back" if side > 0.0 else "Front"), key + "lagging%d" % int(side), func(kit: RoundKit) -> void:
+			timber(kit, Vector3(-span * 0.5 - 0.1 - 0.05 * side, cap_y + 0.13, side * 0.14), Vector3(span * 0.5 + 0.1 - 0.05 * side, cap_y + 0.13, side * 0.14), 0.07, false, 10))
