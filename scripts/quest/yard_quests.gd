@@ -22,6 +22,9 @@ const OPTIONS: Array[String] = ["yard", "dome"]
 const PLATE: int = 0
 const DIP: int = 1
 
+static func tuesday() -> bool:
+	return GameClock.get_day_index() % 7 == 1
+
 # Two friends can answer before either has read the other's reply: only the first one counts.
 const TOGETHER_MS: int = 1000
 static var _last_farm: int = 0

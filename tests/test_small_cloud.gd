@@ -528,6 +528,19 @@ func _over_the_dome(farm: Node, walkers: FarmWalkers, me: String) -> String:
 		if (walkers.get_node_or_null(StormCloud.DOME_NAME) != null) != (pick == "dome") or walkers.get_node_or_null(StormCloud.NAME) != null:
 			return "The choice '%s' is not what the farm shows." % pick
 	var cloud: Node3D = walkers.get_node(StormCloud.DOME_NAME)
+	var day: int = GameClock.get_day_index()
+	GameClock.elapsed_days = floorf(GameClock.elapsed_days / 7.0) * 7.0 + 1.0
+	StormCloud.on_farm(walkers, 0.1)
+	var rain: Node3D = walkers.get_node_or_null(StormCloud.RAIN_NAME)
+	if not YardQuests.tuesday() or walkers.get_node_or_null(StormCloud.RAIN_NAME) == null \
+			or rain.get_child_count() != StormCloud.RAIN_COUNT:
+		return "The Tuesday cloud has no small shower."
+	GameClock.elapsed_days = floorf(GameClock.elapsed_days / 7.0) * 7.0 + 2.0
+	StormCloud.on_farm(walkers, 0.1)
+	if YardQuests.tuesday() or walkers.get_node_or_null(StormCloud.RAIN_NAME) != null:
+		return "The dome is raining on Wednesday."
+	GameClock.elapsed_days = float(day) + 0.5
+	StormCloud.on_farm(walkers, 0.1)
 	if Vector2(cloud.global_position.x, cloud.global_position.z).distance_to(PlaceLabels.DOME_AT) > 0.01:
 		return "It hangs beside the dome."
 	var roof: float = -INF

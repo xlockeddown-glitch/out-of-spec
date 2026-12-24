@@ -18,9 +18,13 @@ const WHITE := Color("#f4f6fa")
 const SPARK := Color("#ffe27a")
 
 const DOME_NAME: String = "DomeCloud"
+const RAIN_NAME: String = "DomeCloudRain"
 const ROOF_M: float = 7.6  ## The dome's top, measured from its mesh.
 const CLEAR_M: float = 1.5
 const LOW_M: float = 0.33  ## How far the drawn cloud reaches under its middle.
+const RAIN_COUNT: int = 60
+const RAIN_RADIUS: float = 1.55
+const RAIN_HEIGHT: float = 0.32
 
 var _drawn: Node3D
 var _eyes: Array[Node3D] = []
@@ -153,13 +157,49 @@ static func dome_at() -> Vector3:
 
 static func _keep_dome(parent: Node3D) -> void:
 	var cloud: Node3D = parent.get_node_or_null(DOME_NAME)
+	var rain: Node3D = parent.get_node_or_null(RAIN_NAME)
 	if not over_dome():
 		if cloud != null:
 			parent.remove_child(cloud)
 			cloud.queue_free()
+		if rain != null:
+			parent.remove_child(rain)
+			rain.queue_free()
 		return
 	if cloud == null:
 		cloud = made(true, true)  # The one that followed: it kept its frown.
 		cloud.name = DOME_NAME
 		parent.add_child(cloud)
 		cloud.global_position = dome_at()
+	if YardQuests.tuesday():
+		if rain == null:
+			rain = _dome_rain()
+			rain.name = RAIN_NAME
+			parent.add_child(rain)
+			rain.global_position = Vector3(PlaceLabels.DOME_AT.x, dome_at().y + 0.4, PlaceLabels.DOME_AT.y)
+		_set_rain_still(rain, GameSettings.reduced_effects())
+	elif rain != null:
+		parent.remove_child(rain)
+		rain.queue_free()
+
+
+static func _dome_rain() -> Node3D:
+	var rain := Node3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.018
+	mesh.height = 0.06
+	var material := TunnelLook.flat_mat(Color("#c9e7f5"))
+	for index: int in RAIN_COUNT:
+		var drop := MeshInstance3D.new()
+		drop.mesh = mesh
+		drop.material_override = material
+		var angle: float = TAU * float(index) / float(RAIN_COUNT)
+		var radius: float = RAIN_RADIUS * sqrt(float(index + 1) / float(RAIN_COUNT))
+		drop.position = Vector3(cos(angle) * radius, fposmod(float(index) * 0.137, RAIN_HEIGHT), sin(angle) * radius)
+		rain.add_child(drop)
+	return rain
+
+
+static func _set_rain_still(rain: Node3D, still: bool) -> void:
+	for drop: Node3D in rain.get_children():
+		drop.position.y = 0.12 if still else fposmod(drop.position.y + 0.01, RAIN_HEIGHT)
