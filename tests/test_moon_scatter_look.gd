@@ -208,6 +208,33 @@ func _boxes(root: Node3D, expected: Array) -> String:
 	return "" if expected.is_empty() else "Missing clicks %s." % [expected]
 
 
+## Both feet of a stand sit in the crown of the rock it leans over.
+func _stands(claim: Node) -> String:
+	var rocks: Array[Node] = claim.get_children().filter(func(n: Node) -> bool:
+		return n is MeshInstance3D and n.mesh.get_aabb().size.distance_to(BeltClaim.ROCK_SIZE) < 0.001)
+	var seen: int = 0
+	for item: Node in claim.get_children():
+		var stand := item.get_node_or_null("Stand") as MeshInstance3D
+		if stand == null:
+			continue
+		seen += 1
+		var err: String = _geometry(stand.mesh, 500)
+		if err != "":
+			return "Stand: " + err
+		for side: float in [-1.0, 1.0]:
+			var foot := Vector3.INF
+			for p: Vector3 in stand.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if p.z * side > 0 and p.y < foot.y:
+					foot = p
+			var at: Vector3 = stand.global_transform * foot
+			var top: float = -INF
+			for rock: MeshInstance3D in rocks:
+				top = maxf(top, rock.global_position.y + _top(rock.mesh.get_faces(), rock.global_transform.affine_inverse() * at))
+			if at.y > top or at.y < top - 0.15:
+				return "A stand's foot at %s misses the rock's top at %.3f." % [at, top]
+	return "" if seen >= 4 else "Only %d stands." % seen
+
+
 func test_claim_clicks() -> String:
 	var held: int = BeltClaim.local_depth
 	BeltClaim.local_depth = BeltHazards.STATION_DEPTH
@@ -231,6 +258,8 @@ func test_claim_clicks() -> String:
 					err = _art(child)
 		elif item is MeshInstance3D and err == "":
 			err = _art(item)
+	if err == "":
+		err = _stands(scene._claim)
 	scene.free()
 	BeltClaim.local_depth = held
 	return err

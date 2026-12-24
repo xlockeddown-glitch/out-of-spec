@@ -88,14 +88,15 @@ static func target(part: String, size: Vector3, paint: Color) -> ArrayMesh:
 		"Hatch":
 			k.point(Vector3.UP * 0.41, paint.lightened(0.09))
 			k.row(1, true)
-			for ring: Vector3 in [Vector3(0.36, 0.4, 0), Vector3(0.41, 0.32, 1), Vector3(0.45, 0.32, 1),
-					Vector3(0.49, 0.4, 2), Vector3(0.55, 0.4, 2), Vector3(0.6, 0.31, 0), Vector3(0.58, -0.19, 1), Vector3(0.5, -0.29, 1)]:
+			for ring: Vector3 in [Vector3(0.34, 0.41, 0), Vector3(0.4, 0.33, 1), Vector3(0.44, 0.33, 1),
+					Vector3(0.48, 0.42, 2), Vector3(0.54, 0.41, 2), Vector3(0.58, 0.33, 0), Vector3(0.48, 0.1, 1),
+					Vector3(0.48, -0.01, 1), Vector3(0.56, -0.07, 2), Vector3(0.6, -0.22, 0), Vector3(0.46, -0.3, 1)]:
 				for i: int in 16:
 					var a: float = TAU * i / 16
-					var r: float = ring.x / pow(pow(cos(a), 4) + pow(sin(a), 4), 0.25)
+					var r: float = ring.x / pow(pow(absf(cos(a)), 2.7) + pow(absf(sin(a)), 2.7), 1 / 2.7)
 					k.point(Vector3(r * cos(a), ring.y, r * sin(a)), [paint, DARK, paint.lightened(0.33)][int(ring.z)])
 				k.row(16)
-			k.point(Vector3.DOWN * 0.29, DARK)
+			k.point(Vector3.DOWN * 0.3, DARK)
 			k.row(1)
 			for z: float in [-0.32, 0.32]:
 				k.box(Vector3(-0.445, 0.407, z), Vector3(0.23, 0.17, 0.25), IVORY)
@@ -133,6 +134,25 @@ static func target(part: String, size: Vector3, paint: Color) -> ArrayMesh:
 				k.box(Vector3(x + 0.03, 0, 0.25), Vector3(0.1, 0.11, 0.04), IVORY)
 				k.rod(Vector3(x, 0.2, 0), Vector3(x * 0.7, 0.36, 0), 0.03, DARK)
 			k.rod(Vector3(-0.15, 0.36, 0), Vector3(0.11, 0.36, 0), 0.038, DARK)
-	k.fit(size)
+	# The rail's feet reach down for the rock; every other target rests on a stand of its own.
+	k.fit(size + Vector3.UP * 0.09, Vector3.DOWN * 0.045) if part == "Grip" else k.fit(size)
+	_made[key] = k.finish()
+	return _made[key]
+
+
+## What a target rests on, from its underside to the crown of the rock `drop` meters below its middle.
+## The ones past the rock's edge lean in over it: `lean` is how far, along x.
+static func stand(drop: float, lean: float, paint: Color) -> ArrayMesh:
+	var key: String = "stand%s:%s:%s" % [drop, lean, paint]
+	if _made.has(key):
+		return _made[key]
+	var k := MoonProps.Contour.new(paint)
+	var under: float = 0.2 - drop * 0.8
+	for s: float in [-1.0, 1.0]:
+		var foot := Vector3(lean, 0.03 - drop, 0.36 * s)
+		k.rod(Vector3(0, under + 0.16, 0.2 * s), foot, 0.055, IVORY, 6)
+		k.can(foot - Vector3.UP * 0.08, 0.15, 0.1, DARK, 0.035, 10)
+		k.rod(Vector3(-0.35 * signf(lean), under + 0.16, 0.1 * s), Vector3(lean * 0.55, under * 0.45 - drop * 0.55 + 0.05, 0.28 * s), 0.04, paint, 6)
+	k.rod(Vector3(lean * 0.7, under * 0.3 - drop * 0.7 + 0.06, -0.29), Vector3(lean * 0.7, under * 0.3 - drop * 0.7 + 0.06, 0.29), 0.04, paint, 6)
 	_made[key] = k.finish()
 	return _made[key]
