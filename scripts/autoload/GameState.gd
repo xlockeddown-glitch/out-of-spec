@@ -4359,6 +4359,9 @@ func _note_flare_start(delta_days: float) -> void:
 			paper = " " + BurrowPaper.line("kestrel_sign" if ZoneSign.is_up(self) else "kestrel")
 		post_phone("%sSolar flare tonight. Kestrel is at the dome airlock.%s" % [
 			FIRST_FLARE_LINE + " " if _flare_nights_counted() == 0 else "", paper])
+		# The page of letters files a line under the name it starts with, so hers goes there by itself.
+		if paper != "":
+			Letters.keep(self, paper.strip_edges())
 		# Host only (guests follow the clock): one count of a flare night for the host, which
 		# Kestrel's quest first_flare_night offers on. A guest's count would only be a second one.
 		if not FarmCommands.guest:

@@ -129,9 +129,17 @@ func _check_paper(gs: GameStateScript) -> String:
 				if there and signed == 0:
 					want.append(under_sign if up != 0 else plain)
 				for night: float in [_flare_time(), next_night]:
+					gs.letters.clear()
 					var said: Array[String] = _paper_lines(gs, night)
 					if said != want:
 						return "At '%s', sign %d, signed %d, on day %d she says %s, not %s." % [stage, up, signed, floori(night), said, want]
+					# Whoever missed the hint finds it on the page of letters, under her name.
+					var kept: Array[String] = []
+					for letter: Dictionary in gs.letters:
+						if letter["who"] == "Kestrel":
+							kept.append("KESTREL: " + letter["text"])
+					if kept != want:
+						return "At '%s', sign %d, signed %d, her letters are %s, not %s." % [stage, up, signed, kept, want]
 	# Another evening, and a guest's own clock: the host's phone tells everybody.
 	gs.burrow_end_state["stage"] = "counted"
 	gs.burrow_end_state["signed"] = 0
