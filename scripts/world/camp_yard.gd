@@ -238,7 +238,7 @@ static func clothes_line(line: Node3D, tints: Array[Color]) -> void:
 	for i: int in 4:  # Shirts, at last. Nobody sleeps in these.
 		var x: float = i * 0.68 - 1.02
 		RoundKit.node(line, "Shirt%d" % (i + 1), "camp_shirt_%d" % (i % 3), _shirt.bind(tints[i % 3].lightened(SHADE_LIFT), i % 3),
-			Vector3(x, _line_y(x, 1.8, 0.07), 0), Vector3(0, 0, [2.0, -1.5, 2.5, -2.0][i]))
+			Vector3(x, _line_y(x, 1.8, 0.07), 0), Vector3(0, 0, [2.0, -1.5, 1.2, -0.6][i]))
 
 
 ## A shirt pegged by its shoulders: a loose body that fills with air, and sleeves that hang.

@@ -11,7 +11,7 @@ const SUNK_M: float = 0.2
 ## What the boxes cost: draws and triangles, before this slice. A mine draws at most three rockfalls.
 const RUBBLE_WAS := Vector2i(10, 120)
 const ARCH_WAS := Vector2i(13, 156)
-const CAMP_WAS := Vector2i(217, 178280)
+const CAMP_WAS := Vector2i(262, 203444)
 const MORE_TRIANGLES: int = 20000
 const HUT_COUNT: int = 5
 
