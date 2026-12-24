@@ -588,6 +588,8 @@ func _light() -> String:
 	if sun == null:
 		return "No sunlight"
 	var env: Environment = room.get_node("Sky").environment
+	if not env.adjustment_enabled or not is_equal_approx(sun.shadow_blur, CuteLook.SHADOW_BLUR):
+		return "The walking camera dressed a different scene's light"
 	var sky: Node3D = room.camera.get_node("Umbra")
 	var disk: MeshInstance3D = sky.get_node("Mars")
 	var stars: MeshInstance3D = sky.get_node("Stars")
@@ -637,6 +639,16 @@ func _light() -> String:
 					return "Paused clock drift"
 			if not dark and (sun.light_energy < 1.0 or env.ambient_light_energy < 0.5 or not counter.text.contains("48 min")):
 				return "Day did not return"
+		var previous_sun := 0.0
+		var previous_rim := 1.0
+		for frame: int in range(1, 61):
+			GameClock.elapsed_days = 5.0 * HOUR - (1.0 - frame / 60.0) / GameClock.DEFAULT_SECONDS_PER_DAY
+			room._process(0)
+			var power: float = mat.get_shader_parameter(&"power")
+			if sun.light_energy < previous_sun or power > previous_rim or sun.light_energy - previous_sun > 0.05 or previous_rim - power > 0.05:
+				return "A flash at the end of the eclipse"
+			previous_sun = sun.light_energy
+			previous_rim = power
 		room.walker.position = Vector3(-5, 1, -2)
 		room.camera._process(2.0)
 		if not disk.global_transform.is_equal_approx(fixed):

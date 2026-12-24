@@ -96,7 +96,8 @@ var suppressed: bool = false
 var light: Dictionary
 
 
-func setup(scene: WalkAreaScene) -> void:
+## IsoCamera dresses the nearest lights as it enters the tree.
+func setup_light(scene: WalkAreaScene) -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-34, -54, 0)
 	sun.shadow_enabled = true
@@ -107,6 +108,9 @@ func setup(scene: WalkAreaScene) -> void:
 	sky.environment.background_color = Color("#04030a")
 	sky.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	scene.add_child(sky)
+
+
+func setup(scene: WalkAreaScene) -> void:
 	counter.name = "Eclipse"
 	counter.position = Vector2(16, 49)
 	counter.add_theme_font_size_override(&"font_size", 18)
@@ -164,16 +168,20 @@ func seek() -> void:
 	if light.active:
 		counter.text = UmbraLedge.line("counter") % SP811.integer(light.minutes)
 	var phase: float = light.phase
-	var seconds: float = phase * num("duration_h") * GameClock.DEFAULT_SECONDS_PER_DAY / 24.0
+	var duration := num("duration_h") * GameClock.DEFAULT_SECONDS_PER_DAY / 24.0
+	var seconds := phase * duration
 	var day := 0.0 if light.dark else 1.0
 	var reduced := GameSettings.reduced_effects()
 	if light.active and not light.dark and phase < 1:
 		day = smoothstep(0, 2.0 if reduced else 1.0, light.before_s)
+	elif light.dark:
+		# Ease the last bead into daylight without moving the clock boundaries.
+		day = 1.0 - smoothstep(0.0, 0.85 if reduced else 0.65, duration - seconds)
 	sun.light_energy = 1.1 * day
 	sun.light_color = Color("#db8260").lerp(CuteLook.SUN, day)
 	sky.environment.ambient_light_energy = lerpf(0.18, 0.74, day)
 	sky.environment.ambient_light_color = Color("#ce8869").lerp(Color("#dbd6ed"), day)
-	var power := smoothstep(0.26, 1.8, seconds) if light.dark else 0.0
+	var power := smoothstep(0.26, 1.8, seconds) * (1.0 - day) if light.dark else 0.0
 	stars.visible = power > 0
 	ring.visible = stars.visible
 	(stars.material_override as StandardMaterial3D).albedo_color = Color("#c8d8fa") * power

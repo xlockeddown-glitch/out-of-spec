@@ -216,6 +216,7 @@ func open(parent: WalkAreaScene) -> void:
 	_trips_changed()
 	_ground()
 	_fittings()
+	ring.setup_light(scene)
 	_walk()
 	ring.setup(scene)
 	tick(0.0)
