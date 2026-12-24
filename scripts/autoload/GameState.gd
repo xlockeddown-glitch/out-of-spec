@@ -19158,6 +19158,10 @@ func nana_look(player_id: String = "") -> Dictionary:
 	return NanaCase.look(self, _player(player_id))
 
 
+func cupboard_enter(player_id: String = "") -> Dictionary:
+	return AiringCupboard.enter(self, _player(player_id))
+
+
 # --- The Singing Cave (slice 462) ---------------------------------------------------
 
 ## Each is checked by EchoCase on the host: who, where they stand, which step, and every value.

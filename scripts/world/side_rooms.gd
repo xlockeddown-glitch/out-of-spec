@@ -33,6 +33,7 @@ static func _ensure() -> void:
 
 static func _build() -> void:
 	var rows: Array[Dictionary] = []
+	rows.append_array(AiringCupboard.doors())
 	for entry: Dictionary in rows:
 		register(entry)
 

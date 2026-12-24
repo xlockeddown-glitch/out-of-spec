@@ -196,6 +196,8 @@ func _ready() -> void:
 		_build_burrow_end_props()
 	if area.id == SingingCave.ID:
 		_build_singing_cave_props()
+	if area.id == AiringCupboard.ID:
+		_build_airing_cupboard_props()
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
@@ -1527,6 +1529,17 @@ func _build_b_shift_props() -> void:
 	for station: String in BShift.CELLS:
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), (BridgeCase.line("verb_note") if station in SticksCase.PEOPLE and BridgeCase.is_up(GameState, station) else SticksCase.line("stations/" + station))]
 		_click(area.cell_to_world(BShift.CELLS[station]), hint, SticksUI.open_for.bind(self, station), "b_shift:" + station, true)
+
+
+func _build_airing_cupboard_props() -> void:
+	_torch.visible = false
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	var room := AiringCupboardRoom.new()
+	_root.add_child(room)
+	room.build(area)
+	for spot: String in AiringCupboard.CELLS:
+		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("see_" + spot)]
+		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, _toast.bind(AiringCupboard.line(spot)), "cupboard:" + spot, true)
 
 
 ## The singing cave (slice 462): the stones and the curtains are clicked or walked up to.

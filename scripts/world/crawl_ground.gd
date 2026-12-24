@@ -154,6 +154,7 @@ static func _wall(area: WalkArea, cell: Vector2i) -> bool:
 static func wall_top(area: WalkArea, cell: Vector2i) -> float:
 	if not _wall(area, cell) or area.id in OWN_WALLS:
 		return 0.0
+	if area.id == AiringCupboard.ID: return AiringCupboardRoom.rock_top(area, cell)
 	if area.id == SingingCave.ID:
 		return SingingCaveRoom.rock_top(cell)
 	var beside: bool = false
