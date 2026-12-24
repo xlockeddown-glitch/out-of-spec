@@ -1417,7 +1417,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 ## needs neither, so walking off or the truck leaving never costs anybody their pay.
 func _coffee_hatch_problem(who: String, needs_truck: bool) -> String:
 	if FarmCommands.guest:
-		return "Only the host decides what Posy pours."
+		return "Only the host decides what Maple pours."
 	if who == MANAGER_ID or robots.has(who) or who not in players_present():
 		return CoffeeOrders.say("closed")
 	var pose: Dictionary = coffee_truck_pose()
@@ -1472,7 +1472,7 @@ func coffee_order_open() -> bool:
 	return not _coffee_tickets.is_empty()
 
 
-## Host: `player_id` asks Posy for the next customer. { ok, number, day, left } (left = paid
+## Host: `player_id` asks Maple for the next customer. { ok, number, day, left } (left = paid
 ## orders still open to them today after this one) or { ok: false, reason }. One open ticket per
 ## player: asking again hands back the same one. A number goes to one player and is never used again.
 func coffee_take_order(player_id: String = "") -> Dictionary:
@@ -1523,7 +1523,7 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 	if not CoffeeOrders.poured_ok(ordered, levels):
 		return { "ok": false, "reason": "That pour did not make sense." }
 	if float(Time.get_ticks_msec() - int(ticket["taken_ms"])) < CoffeeOrders.min_serve_s() * 1000.0:
-		return { "ok": false, "reason": "Posy is still pouring." }
+		return { "ok": false, "reason": "Maple is still pouring." }
 	if _coffee_served_by(who) >= CoffeeOrders.per_player_day() or _coffee_served_all() >= CoffeeOrders.per_farm_day():
 		return { "ok": false, "reason": CoffeeOrders.say("limit") }
 	var paid: Dictionary = CoffeeOrders.pay(ordered, levels)

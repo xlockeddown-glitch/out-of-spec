@@ -1,6 +1,6 @@
 class_name CoffeeTruckView
 extends Node3D
-## Slice 425: draws The Ice Point (the iced coffee truck, Posy Brimble at the hatch) where the host
+## Slice 425: draws The Ice Point (the iced coffee truck, Maple Brimble at the hatch) where the host
 ## has it (GameState.coffee_truck_pose), and the five timetable posts beside the parking spots.
 ## A guest hears the host about once a second, so the distance shown runs on toward it
 ## (CoffeeTruck.follow). The truck is solid for the rover and walkers (layer 1, like a wall), but
@@ -27,11 +27,11 @@ const WORLD_LAYER: int = 1
 const WHEEL_R_M: float = 0.42
 const WHEEL_X_M: float = 0.95
 const WHEEL_Z_M: Array[float] = [-1.4, 0.35, 1.35]
-## Posy stands behind the counter, facing out of the hatch (+X).
+## Maple stands behind the counter, facing out of the hatch (+X).
 const VENDOR_AT: Vector3 = Vector3(0.55, 0.8, 0.45)
 ## At the end of the counter, clear of her face.
 const CUP_AT: Vector3 = Vector3(1.0, 1.35, 1.25)
-## Posy sways a little while she serves (radians, and turns of the sway a second).
+## Maple sways a little while she serves (radians, and turns of the sway a second).
 const SWAY: float = 0.16
 const SWAY_HZ: float = 0.22
 const BODY_SIZE: Vector3 = Vector3(2.2, 2.4, 4.4)
@@ -63,7 +63,7 @@ var _lean: Node3D
 var _wheels: Array[Node3D] = []
 var _vendor: Node3D
 var _arm: Node3D
-## The modelled Posy's joints ({} for the stand-ins): "upper", "head", "hip", "fore".
+## The modelled Maple's joints ({} for the stand-ins): "upper", "head", "hip", "fore".
 var _cast: Dictionary = {}
 var _queue: CoffeeTruckQueue
 var _honk: Label3D
@@ -188,7 +188,7 @@ func sync(delta: float) -> void:
 	_queue.sync(pose, stands, delta)
 
 
-## The modelled Posy blinks, and lifts one hand off the counter to wave for two seconds in six.
+## The modelled Maple blinks, and lifts one hand off the counter to wave for two seconds in six.
 func _live_vendor(serving: bool, delta: float) -> void:
 	if not GameSettings.reduced_effects():
 		CastArt.blink(_cast["head"], _time)

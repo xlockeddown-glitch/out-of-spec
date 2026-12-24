@@ -1,6 +1,6 @@
 class_name CoffeeTruckUI
 extends CanvasLayer
-## The Ice Point's screen (slice 425). E at the hatch ("Talk to Posy") opens Posy's
+## The Ice Point's screen (slice 425). E at the hatch ("Talk to Maple") opens Maple's
 ## line of the day, an iced coffee, a shift and the timetable; E at a stop post opens
 ## the timetable alone. A shift is up to CoffeeOrders.shift_max() customers, one ticket
 ## at a time; the host takes the ticket and pays, this screen only plays the pour.
@@ -35,12 +35,12 @@ var _game: CoffeePour
 var _after: HBoxContainer
 
 
-## Where E talks to Posy: { at, verb, action, coffee: "talk" } when the hatch is in reach, else {}.
+## Where E talks to Maple: { at, verb, action, coffee: "talk" } when the hatch is in reach, else {}.
 static func hatch_target() -> Dictionary:
 	if hatch_problem() != "":
 		return {}
 	var hatch: Vector2 = GameState.coffee_truck_pose()["hatch"]
-	return { "at": ClaimPatch.ground(hatch) + Vector3.UP, "verb": str(CoffeeTruck.row("vendor").get("verb_talk", "Talk to Posy")), "action": &"interact", "coffee": "talk" }
+	return { "at": ClaimPatch.ground(hatch) + Vector3.UP, "verb": str(CoffeeTruck.row("vendor").get("verb_talk", "Talk to Maple")), "action": &"interact", "coffee": "talk" }
 
 
 ## The stop post E reads, as { at, verb, action, coffee: "post" }, or {}.
@@ -134,7 +134,7 @@ func _ready() -> void:
 		var line: String = StationGifts.said_by(StationGifts.POSY, GameState.station_gifts, today, GameState.world_seed)
 		if line == "":
 			line = CoffeeOrders.daily_line(GameState.world_seed, today)
-		var greet: String = "%s: \"%s\"" % [str(CoffeeTruck.row("vendor").get("name", "Posy")), line]
+		var greet: String = "%s: \"%s\"" % [str(CoffeeTruck.row("vendor").get("name", "Maple")), line]
 		_text(_extras, greet, SMALL, CREAM)
 	var card: PanelContainer = PanelContainer.new()
 	card.add_theme_stylebox_override(&"panel", ScopeTheme.box(CREAM, MINT, 3, 10, 14))
@@ -329,10 +329,10 @@ func _work_shift() -> void:
 		if _game.is_playing():
 			await _game.finished
 		_panel.show()
-		# Posy never pours faster than the host allows.
+		# Maple never pours faster than the host allows.
 		var wait_ms: int = int(CoffeeOrders.min_serve_s() * 1000.0) + 200 - (Time.get_ticks_msec() - taken)
 		if wait_ms > 0:
-			_message.text = PlayerText.glue("Posy is pouring...")
+			_message.text = PlayerText.glue("Maple is pouring...")
 			await get_tree().create_timer(wait_ms / 1000.0).timeout
 		if _closing or not is_inside_tree():
 			return
@@ -343,7 +343,7 @@ func _work_shift() -> void:
 		if served is Dictionary and bool(served.get("ok", false)):
 			var tip: String = CoffeeOrders.say("in_spec") if bool(served["in_spec"]) else CoffeeOrders.say("off_spec")
 			var voice: String = str(order["thanks"] if bool(served["in_spec"]) else order["shrug"])
-			_message.text = PlayerText.glue("%s: \"%s\"\nPosy: %s  +%d CR" % [str(order["customer"]), voice, tip, int(served["pay"])])
+			_message.text = PlayerText.glue("%s: \"%s\"\nMaple: %s  +%d CR" % [str(order["customer"]), voice, tip, int(served["pay"])])
 		else:
 			_message.text = PlayerText.glue(str((served as Dictionary).get("reason", CoffeeOrders.say("closed"))) if served is Dictionary else CoffeeOrders.say("closed"))
 			break

@@ -398,7 +398,7 @@ def coffee_truck():
     return m
 
 
-# Posy's hair has a warmer silver shadow than the truck's brightwork.
+# Maple's hair has a warmer silver shadow than the truck's brightwork.
 HAIR, CURL, SHADOW = "#ECE1DC", "#FFEEE0", "#B5A9B4"
 SKIN, NOSE, ROSE = "#FFBA84", "#FF8D64", "#FE7870"
 EYE, SMILE, TONGUE = "#2B2028", "#632732", "#FF7774"

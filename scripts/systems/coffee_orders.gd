@@ -56,7 +56,7 @@ static func reach_m() -> float:
 	return _num("reach_m", 5.0)
 
 
-## How near the hatch E talks to Posy, and how near a stop post E reads the timetable (m).
+## How near the hatch E talks to Maple, and how near a stop post E reads the timetable (m).
 static func talk_m() -> float:
 	return _num("talk_m", 3.0)
 
@@ -204,9 +204,9 @@ static func pay(order: Dictionary, poured: Array) -> Dictionary:
 	return {"pay": base_cr() + tip, "tip": tip, "in_spec": graded["in_spec"]}
 
 
-## What Posy pours when the mini-game is off or skipped: every line missed by
+## What Maple pours when the mini-game is off or skipped: every line missed by
 ## three tolerances, so it is base pay and never a tip.
-static func posy_pour(order: Dictionary) -> Array:
+static func seller_pour(order: Dictionary) -> Array:
 	var out: Array = []
 	var miss: float = float(tolerance_ml() * 3)
 	var last: float = 0.0
@@ -217,13 +217,14 @@ static func posy_pour(order: Dictionary) -> Array:
 	return out
 
 
-## Posy's line of the day: a hash of the seed and day, as the cast's daily rolls.
+## Maple's line of the day: a hash of the seed and day, as the cast's daily rolls.
 static func daily_line(world_seed: int, day: int) -> String:
 	var lines: Variant = CoffeeTruck.row("vendor").get("daily", [])
+	# Her old first name stays in the hash, so each day keeps the line it had.
 	return _pick(lines, ("%d:%d:posy" % [world_seed, day]).sha256_text().left(7).hex_to_int())
 
 
-## One of Posy's short lines ("buy", "poor", "limit", "shift_done", "in_spec",
+## One of Maple's short lines ("buy", "poor", "limit", "shift_done", "in_spec",
 ## "off_spec", "closed", "far", "busy").
 static func say(key: String) -> String:
 	var table: Variant = CoffeeTruck.row("vendor").get("say", {})
