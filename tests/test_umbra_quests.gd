@@ -51,7 +51,8 @@ func _story(farm: Node, guest: Node, remote: bool, stay: bool) -> String:
 			or farm.lab_xp != xp + 60 or not _called(farm, "little case") or QuestEngine.points_of(farm, who) != points + 1:
 		return "Poncho ending: %s, %s." % [result, farm.umbra_state]
 	_offer(farm, UmbraQuests.BLINK)
-	if not _called(farm, "chair") or "ALL OF IT" not in _net._ask(end, &"umbra_do", [UmbraQuests.BOARD]).said:
+	var pool: String = _net._ask(end, &"umbra_do", [UmbraQuests.BOARD]).said
+	if not _called(farm, "chair") or "ALL OF IT" not in pool or not pool.ends_with("some") or pool.count("%") != 9:
 		return "Missing call or pool."
 	if stay:
 		GameClock.elapsed_days = _meters._middle(31)
@@ -76,7 +77,11 @@ func _story(farm: Node, guest: Node, remote: bool, stay: bool) -> String:
 	for field: String in ["strips", "strip_posts", "out", "seen", "viewers"]:
 		if copy.umbra_state[field] != UmbraCase.clean()[field]:
 			return "Left in the book: " + field
-	return "" if copy.umbra_state.by == [who] else "Wrong sender."
+	if copy.umbra_state.by != [who]:
+		return "Wrong sender."
+	var before: Dictionary = farm.umbra_state.duplicate(true)
+	var late: Dictionary = _net._ask(end, &"umbra_answer", [UmbraQuests.MOON, 12.7, 0])
+	return "" if not late.ok and late.said == UmbraQuests.words("told") and farm.umbra_state == before else "A late width counted."
 
 
 func test_calls_to_rewards_here_and_away_host_and_guest() -> String:
@@ -164,6 +169,8 @@ func test_viewer_hints_and_no_sun() -> String:
 				marks |= (3 if safe else 1) << (2 * i)
 			farm.umbra_state.viewers = marks
 			var result: Dictionary = farm.umbra_do(UmbraQuests.MARKS)
+			if UmbraQuests.say(farm, UmbraQuests.DESMOND) != UmbraQuests.words("desmond/marks") or "60 min" not in UmbraQuests.say(farm, UmbraQuests.HESTER):
+				return "Missing wait dialogue."
 			if result.ok or UmbraCase.hint(hint) not in result.said or farm.umbra_state.viewers != marks or not UmbraQuests.waiting(farm.umbra_state):
 				return "Viewer hint %s: %s." % [hint, result]
 			GameClock.elapsed_days = farm.umbra_state.wait_until
@@ -174,6 +181,12 @@ func test_guests_race_one_answer() -> String:
 	return _meters._play(func(farm: Node, one: Node, two: Node) -> String:
 		_blink(farm)
 		var args: Array = [UmbraQuests.LOSS, 33.0, 0]
+		FarmCommands.guest = true
+		var before: Dictionary = farm.umbra_state.duplicate(true)
+		var straight: Dictionary = farm.umbra_answer(UmbraQuests.LOSS, 33.0, 0)
+		FarmCommands.guest = false
+		if straight.said != UmbraMeters.line("not_host") or farm.umbra_state != before:
+			return "A direct guest write was not refused."
 		_net._walk(_net._id(one), Vector2.ZERO)
 		if _net._ask(one, &"umbra_answer", args).said != UmbraMeters.line("too_far") or UmbraQuests.waiting(farm.umbra_state):
 			return "A guest answered from home."

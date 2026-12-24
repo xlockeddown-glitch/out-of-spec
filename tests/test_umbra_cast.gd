@@ -55,17 +55,29 @@ func test_people_wait_for_clear_ground_then_clap_once() -> String:
 		body.position = ClaimPatch.ground(UmbraQuests.spot(i)) + Vector3.UP
 		body.name = "Block%d" % i
 		camp.add_child(body)
+	var foot: Vector3 = cast.people[3].position
+	var before: Dictionary = CoopWalkers.out.duplicate(true)
+	CoopWalkers.out[GameState.local_player_id] = [foot.x, foot.y, foot.z, 0.0, 0.0]
 	camp.set_open(true)
 	for tick: int in UmbraCamp.SETTLE_FRAMES + 4:
 		await _world._tree().physics_frame
 	cast._process(0.0)
-	var held: bool = not cast.people[0].visible and not cast.people[1].visible and cast.people[2].visible
+	var held: bool = not cast.people[0].visible and not cast.people[1].visible and cast.people[2].visible and not cast.people[3].visible
+	CoopWalkers.out = before
 	for i: int in 2:
 		camp.get_node("Block%d" % i).free()
 	for tick: int in 4:
 		await _world._tree().physics_frame
 	cast._process(0.0)
 	var problem: String = _layout(camp, cast, solids)
+	var camera := Camera3D.new()
+	camp.add_child(camera)
+	var tag: NameTag = cast.people[2].get_node("NameTag")
+	var other: NpcFigure = cast.people[3]
+	other.position = tag.global_position - Vector3.UP * 1.4 + Vector3.FORWARD * 3.0
+	cast.show_tags(UmbraQuests.spot(2), camera)
+	if tag.visible:
+		problem = "A nearby tag hid another face."
 	var saved: float = GameClock.elapsed_days
 	GameClock.elapsed_days = UmbraPass._middle_days(7)
 	sun.rotation.y = 0.4
@@ -115,4 +127,13 @@ func _talk(farm: Node) -> String:
 		return "Hester did not open the first step."
 	_world._tree().root.push_input(_world._press(KEY_ENTER))
 	await _world._frames()
-	return "" if _world._tree().get_first_node_in_group(UmbraPage.GROUP) == null else "Closing reopened Hester."
+	if _world._tree().get_first_node_in_group(UmbraPage.GROUP) != null:
+		return "Closing reopened Hester."
+	GameState.umbra_state.stage = "viewed"
+	GameState.lab_xp = GameState.xp_for_level(18)
+	ids.assign([UmbraQuests.BLINK])
+	QuestEngine.update(GameState, GameState.players_present(), true, {}, ids)
+	GameClock.elapsed_days = UmbraPass._middle_days(7)
+	await _world._frames()
+	GameClock.elapsed_days += 0.1
+	return "" if UmbraQuests.paired(GameState.umbra_state) else "The camp did not run the meters for a witness."

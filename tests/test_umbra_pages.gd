@@ -229,6 +229,9 @@ func _strips() -> String:
 	var page: UmbraStripUI = await _open("strips") as UmbraStripUI
 	if page == null:
 		return "Rack unavailable at %s." % ClaimCase.foot_of(GameState, GameState.local_player_id)
+	for id: String in ["name_0", "name_1"]:
+		if not page._buttons[id].flat or not page._buttons[id].get_theme_stylebox("normal") is StyleBoxEmpty:
+			return "Meter heading %s still looks actionable." % id
 	if not page._none.visible or _plain(page._none.text) != UmbraMeters.line("no_strip"):
 		return "With no strip the page says so: %s." % _words(page)
 	_book("viewed", { "out": 3, "since": NOON })

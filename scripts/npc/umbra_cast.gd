@@ -27,16 +27,15 @@ func _init(camp: UmbraCamp, sun: DirectionalLight3D) -> void:
 		var stand := Node3D.new()
 		add_child(stand)
 		stand.position = person.position
-		camp._solid(stand, Vector3(1.05, 1.95, 1.05))
-		_bodies.append(camp._solids.back())
+		_bodies.append(camp._solid(stand, Vector3(1.05, 1.95, 1.05)))
 	var glow := MeshInstance3D.new()
 	var shape := SphereMesh.new()
 	shape.radius = 0.045
 	shape.height = 0.09
 	glow.mesh = shape
 	glow.material_override = TunnelLook.glow_mat(UmbraCamp.LAMP, 1.8)
-	glow.position = Vector3(0.23, 0.94, -0.31)
-	people[UmbraQuests.DESMOND].add_child(glow)
+	glow.position = Vector3(0.17, 0.24, -0.215)
+	people[UmbraQuests.DESMOND]._upper.add_child(glow)
 	_bubble = ClaimPatch.label("", 32, NameTag.PIXEL)
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_bubble.hide()
@@ -53,7 +52,11 @@ func speak(i: int, said: String) -> void:
 func _clear_face(tag: NameTag, camera: Camera3D) -> bool:
 	if camera == null:
 		return true
-	var rect: Rect2 = tag._on_screen(camera, 0.0).grow(0.45)
+	var rect: Rect2 = tag._on_screen(camera, 0.0).grow(0.5)
+	for pose: Array in CoopWalkers.out.values():
+		var head: Vector3 = CoopWalkers.spot(pose) + Vector3.UP * 1.4
+		if rect.has_point(Vector2(head.dot(camera.global_basis.x), head.dot(camera.global_basis.y))):
+			return false
 	for other: NpcFigure in people:
 		if other == tag.get_parent() or not other.visible:
 			continue
@@ -84,9 +87,12 @@ func _process(delta: float) -> void:
 	if UmbraPass.share(now) >= 1.0:
 		return
 	var k: int = UmbraPass._window(now)
-	if _clapped != k and people[8].visible and now >= UmbraPass._middle_days(k):
-		_clapped = k
-		speak(8, UmbraQuests.words("clap"))
+	if _clapped != k and now >= UmbraPass._middle_days(k):
+		for i: int in range(UmbraQuests.FIRST_MEMBER, people.size()):
+			if people[i].visible:
+				_clapped = k
+				speak(i, UmbraQuests.words("clap"))
+				break
 	if _watching != k and UmbraCamp.covers(foot) and GameState.umbra_stage == "viewed" and GameState._quest_open(UmbraQuests.BLINK):
 		_watching = k
 		var reply: Dictionary = await FarmCommands.request(&"umbra_do", [UmbraQuests.WATCH])

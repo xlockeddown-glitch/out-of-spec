@@ -42,7 +42,8 @@ static func last_hint(state: Dictionary) -> String:
 
 static func _wait(state: Dictionary) -> String:
 	var left: int = ceili((float(state.wait_until) - GameClock.elapsed_days - UmbraCase.TIME_SLACK) * 1440.0)
-	return words("wait").format({"n": SP811.integer(maxi(1, left))})
+	var key := "marks" if state.stage == "camped" else ("moon" if int(state.seen) & WIDTH else "loss")
+	return words("wait/" + key).format({"n": SP811.integer(maxi(1, left))})
 
 
 static func sunlight(farm: Node) -> bool:

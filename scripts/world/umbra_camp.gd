@@ -161,6 +161,14 @@ func _physics_process(_delta: float) -> void:
 
 func _is_clear(body: StaticBody3D) -> bool:
 	var shape: CollisionShape3D = body.get_child(0)
+	# Walkers have layer zero, and remote walkers may have no body at all.
+	var half: Vector3 = (shape.shape as BoxShape3D).size * 0.5
+	for pose: Array in CoopWalkers.out.values():
+		var foot: Vector3 = shape.to_local(CoopWalkers.spot(pose))
+		var flat := Vector2(foot.x, foot.z)
+		var corner := Vector2(half.x, half.z)
+		if flat.distance_to(flat.clamp(-corner, corner)) <= Walker.FREE_M:
+			return false
 	var ask := PhysicsShapeQueryParameters3D.new()
 	ask.shape = shape.shape
 	ask.transform = shape.global_transform
@@ -188,11 +196,12 @@ static func _drop(part: Node3D, x: float, z: float) -> float:
 	return ClaimPatch.ground(Vector2(part.position.x + x, part.position.z + z)).y - part.position.y
 
 
-func _solid(part: Node3D, size: Vector3, at: Vector3 = Vector3.ZERO) -> void:
+func _solid(part: Node3D, size: Vector3, at: Vector3 = Vector3.ZERO) -> StaticBody3D:
 	var body: StaticBody3D = ClaimPatch.solid(part, size, at)
 	body.collision_layer = 0
 	(body.get_child(0) as CollisionShape3D).disabled = true
 	_solids.append(body)
+	return body
 
 
 func _desk() -> void:
