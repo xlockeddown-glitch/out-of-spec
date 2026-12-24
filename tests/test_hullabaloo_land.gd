@@ -27,9 +27,13 @@ func _distance(p: Vector2) -> float:
 func test_level_walk_and_apron() -> String:
 	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 		var surface := _ground(hub.get_node("Town"))
+		var outline := _outline()
 		for x: int in range(-68, 83):
 			for z: int in range(-68, 119):
 				var p := Vector2(x, z) * 0.5
+				# The old disc also stops at z = -32, a hair inside the apron's northern tip.
+				if not Geometry2D.is_point_in_polygon(p, outline):
+					continue
 				if _distance(p) <= 1.5 and absf(_down(surface, p)) > 0.001:
 					return "The level ground moved at %s." % p
 		return "")
