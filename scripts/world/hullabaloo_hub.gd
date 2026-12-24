@@ -134,11 +134,11 @@ func _build_world() -> void:
 	GameState.npc_moods_changed.connect(_refresh_mood)
 	_refresh_mood()
 	_build_big_loud()
-	zip_line.build(self, town)
 	_field_click("Pole", Footnotes.POLE, Vector3(1.2, 1.6, 1.2))
 	_field_click("Tip", Tall.TIP, Vector3(1.7, 0.6, 1.7))
 	_field_click("Tower", Footnotes.TOWER, Vector3(3.6, 11, 3.6))
 	_field_click("Grip", Footnotes.LAUNCH, Vector3(1.6, 2.6, 1.6))
+	zip_line.build(self, town)
 
 
 func _field_click(key: String, at: Vector2, size: Vector3) -> void:

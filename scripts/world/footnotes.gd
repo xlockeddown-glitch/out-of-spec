@@ -413,20 +413,20 @@ func inscription(parent: Node3D, kit: MoonKit, pick: String, tip: Vector2) -> Ar
 	var face: Transform3D = copies["Tower"][0]
 	var turn: float = rad_to_deg(face.basis.get_euler().y)
 	var stamp := face * Vector3(0, 3.7, 1.82)
-	kit.can(stamp, 1.34, 0.07, HullabalooTown.MAGENTA, 0.02, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
-	kit.can(stamp + face.basis.z * 0.07, 1.22, 0.04, HullabalooTown.CREAM, 0.01, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
-	var seal: Label3D = town._words("CHECKED.\n3 TIMES.", stamp + face.basis.z * 0.13, 42, HullabalooTown.MAGENTA, parent)
+	kit.can(stamp, 1.34, 0.07, HullabalooTown.CREAM, 0.02, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
+	kit.can(stamp + face.basis.z * 0.07, 1.22, 0.04, HullabalooTown.MAGENTA, 0.01, 28, 0, HullabalooTown.MAGENTA, 0, Vector3(90, turn, 0))
+	var seal: Label3D = town._words("CHECKED.\n3 TIMES.", stamp + face.basis.z * 0.13, 44, HullabalooTown.CREAM, parent)
 	seal.basis = face.basis
 	labels.append(seal)
 	if pick == "paint":
-		kit.box(face * Vector3(0, 6.57, 1.83), Vector3(3.56, 1.18, 0.08), HullabalooTown.CREAM, 0.02, turn)
-		var paint: Label3D = town._words("CENTIMETERS,\nAND PROUD", face * Vector3(0, 6.57, 1.89), 39, HullabalooTown.INK, parent)
+		kit.box(face * Vector3(0, 6.57, 1.83), Vector3(3.56, 1.18, 0.08), HullabalooTown.MAGENTA, 0.02, turn)
+		var paint: Label3D = town._words("CENTIMETERS,\nAND PROUD", face * Vector3(0, 6.57, 1.89), 42, HullabalooTown.CREAM, parent)
 		paint.basis = face.basis
 		labels.append(paint)
 	else:
 		var at := face * Vector3(0, 0.6, 2.06)
-		kit.box(at, Vector3(3.2, 1.2, 0.12), HullabalooTown.MUSTARD, 0.04, turn)
-		var note: Label3D = town._words("*centimeters.", at + face.basis.z * 0.08, 41, HullabalooTown.INK, parent)
+		kit.box(at, Vector3(3.5, 1.2, 0.12), HullabalooTown.CREAM, 0.04, turn)
+		var note: Label3D = town._words("*centimeters.", at + face.basis.z * 0.08, 50, HullabalooTown.INK, parent)
 		note.basis = face.basis
 		labels.append(note)
 	return labels

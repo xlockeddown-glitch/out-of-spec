@@ -103,6 +103,9 @@ func test_missing_readings_and_all_hints() -> String:
 			if reply.ok or not reply.line.contains(miss[1]) or absf((GameClock.elapsed_days - before) * 1440 - 60) > 1e-7 \
 					or farm.side_state != expected or farm.credits != cash or farm.lab_xp != xp:
 				return "Wrong charge or hint for %s, got %s." % [miss, reply]
+			var page: Array = Tall.card(farm.side_state[ID]).lines
+			if not str(page.back()).contains(miss[1]):
+				return "The hint for %s is gone when the card opens again." % miss[0]
 		return "" if farm.side_answer(ID, 12.0, who).ok else "Could not retry.")
 
 func test_old_book_before_day_one_and_next_morning() -> String:
@@ -174,6 +177,11 @@ func test_use_the_hub_and_card() -> String:
 			if GameState.side_state[ID].stage == "asked":
 				if card._number == null or card._lines.get_child_count() < 4:
 					return "Lost a reading or the number pad."
+				var unit := card._number.get_parent().get_child(1) as Label
+				await hub.get_tree().process_frame
+				if unit.text != "m" or unit.size.x < unit.get_theme_font(&"font").get_string_size("m", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x \
+						or not card._actions.get_global_rect().encloses(unit.get_global_rect()):
+					return "The unit is cut off."
 				card._number.text = "12"
 				card._answer()
 			elif GameState.side_state[ID].stage == "found":

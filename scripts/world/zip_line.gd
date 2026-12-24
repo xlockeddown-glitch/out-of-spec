@@ -6,6 +6,8 @@ const EASE_S: float = 0.24
 const ARM_M: float = 2.45
 const GRIP_M: float = 2.25
 const RISE_M: float = 2.4
+const STRIPES: int = 24
+const REACH_RAD: float = 2.9
 
 var hub: HullabalooHub
 var riding: bool = false
@@ -24,6 +26,7 @@ static func wire(t: float) -> Vector3:
 func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	hub = scene
 	name = "ZipLine"
+	process_priority = hub.process_priority + 10
 	town.add_child(self)
 	for i: int in 2:
 		var top: Vector3 = wire(i) + Vector3.RIGHT * ARM_M
@@ -46,6 +49,9 @@ func refresh(farm: Node) -> void:
 	if _pick == pick:
 		return
 	_pick = pick
+	var click := hub.get_node("GripClick") as Clickable
+	click.verb = Tall.line("Grip" if pick != "" else "look")
+	click.hint = click.verb
 	var kit := MoonKit.new(HullabalooTown.GROUND)
 	for i: int in 2:
 		var top: Vector3 = wire(i) + Vector3.RIGHT * ARM_M
@@ -56,11 +62,13 @@ func refresh(farm: Node) -> void:
 		for band: int in 3:
 			kit.can(base + Vector3.UP * (0.18 + band * 0.34), 0.19, 0.16, HullabalooTown.CREAM, 0.02, 10)
 		kit.ball(top, 0.25, HullabalooTown.MAGENTA)
-	kit.rod(wire(0), wire(1), 0.046, HullabalooTown.INK)
+	for i: int in STRIPES:
+		kit.rod(wire(float(i) / STRIPES), wire((i + 1.0) / STRIPES), 0.07, [HullabalooTown.CREAM, HullabalooTown.MAGENTA, HullabalooTown.CREAM, HullabalooTown.TEAL][i % 4], 5)
 	var pole_tip: Vector2 = Footnotes.POLE + (Tall.TIP - Footnotes.TOWER).normalized() * Tall.SHADE_M
 	for tip: Vector2 in [Tall.TIP, pole_tip]:
 		var p: Vector3 = HullabalooTown.spot_in(tip, 0.035)
-		kit.rod(p - Vector3.RIGHT * 0.38, p + Vector3.RIGHT * 0.38, 0.03, HullabalooTown.CREAM, 5)
+		for slant: Vector3 in [Vector3(0.6, 0, 0.6), Vector3(0.6, 0, -0.6)]:
+			kit.rod(p - slant, p + slant, 0.06, HullabalooTown.CREAM, 5)
 	for label: Label3D in _labels:
 		label.free()
 	_labels = (get_node("../Footnotes") as Footnotes).inscription(self, kit, pick, Tall.TIP)
@@ -84,6 +92,12 @@ func _slide() -> void:
 	var scale_y := Basis.from_scale(Vector3(1, stretch, 1))
 	var posed: PackedVector3Array = Transform3D(scale_y, top - scale_y * wire(0)) * _grip
 	(mesh as ArrayMesh).surface_update_vertex_region(0, _grip_at * 12, posed.to_byte_array())
+
+# Both hands on the bar, after the walk cycle has had its say.
+func _process(_delta: float) -> void:
+	if riding:
+		for side: int in 2:
+			hub.walker.model.pose_arm(side, REACH_RAD, 0.12, 0.0, 0.0)
 
 func start() -> void:
 	if riding or hub._busy or hub._leaving or not hub._near("Grip"):
