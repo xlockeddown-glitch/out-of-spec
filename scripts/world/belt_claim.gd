@@ -188,10 +188,11 @@ func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, h
 	return click
 
 
-## A hold's asteroid: a voxel rock that fills ROCK_SIZE, yawed by the hold's x as the old prism was.
+## A hold's asteroid: a worn rock that fills ROCK_SIZE, yawed by the hold's x as the old prism was.
 ## Seeded by the hold's place only, so host and guest see the same rock.
 static func rock_for(at: Vector3, index: int) -> Node3D:
-	var rock: Node3D = VoxelRock.rock(ROCK_SIZE, rock_tones(), roundi(at.x * 10.0) + index * 31, VoxelRock.Style.ASTEROID)
+	var rock := MeshInstance3D.new()
+	rock.mesh = BeltLook.asteroid(roundi(at.x * 10.0) + index * 31, ROCK_SIZE, rock_tones())
 	rock.name = "Rock"
 	rock.position = at + Vector3.DOWN
 	rock.rotation.y = at.x * 0.3
@@ -203,21 +204,10 @@ static func rock_tones() -> Array[Color]:
 	return [CLAIM_ROCK, CLAIM_ROCK.darkened(0.22), CLAIM_ROCK.lightened(0.14)]
 
 
-## The click target's look: a voxel model that fills the click box and keeps the target's colour.
+## The click target's look: a model that fills the click box and keeps the target's colour.
 static func target_model(part_name: String, size: Vector3, colour: Color) -> Node3D:
-	var kind: String = "gear"
-	match part_name:
-		"Grip":
-			kind = "grip"
-		"Sample":
-			kind = "find"
-		"Hatch":
-			kind = "hatch"
-		"Drop":
-			kind = "drop"
-		"Station":
-			kind = "station"
-	var node: MeshInstance3D = VoxelRock.prop(kind, size, colour)
+	var node := MeshInstance3D.new()
+	node.mesh = BeltLook.target(part_name, size, colour)
 	node.name = part_name
 	return node
 

@@ -810,3 +810,60 @@ static func add_crates(group: Node3D, family: StringName, stack_at: Vector3, sta
 	CuteLook.add_blob_shadow(stack, Vector2(0.9, 0.75), 0.35)
 	var single: MeshInstance3D = place(group, "CrateLook", crate(family, single_size), single_at, single_yaw)
 	CuteLook.add_blob_shadow(single, Vector2(single_size.x * 0.85, single_size.z * 0.85), 0.35)
+
+
+## A continuous skin for worn stone, draped fabric and dust. Rows run from crown to
+## foot, clockwise around +Y. A single point closes a ring without a seam at the pole.
+class Skin extends MoonKit:
+	var _last: int
+	var _width: int
+
+	func point(p: Vector3, tint: Color) -> void:
+		_matte.vertices.append(p)
+		_matte.colours.append(tint)
+		_matte.normals.append(Vector3.ZERO)
+
+	func row(count: int, first: bool = false, loop: bool = true) -> void:
+		var start: int = _matte.vertices.size() - count
+		if not first:
+			var n: int = maxi(count, _width)
+			for i: int in range(n if loop else n - 1):
+				var j: int = (i + 1) % n
+				var a: int = _last + i % _width
+				var b: int = start + j % count
+				if count > 1:
+					_face(a, start + i, b)
+				if _width > 1:
+					_face(a, b, _last + j)
+		_last = start
+		_width = count
+
+	func _face(a: int, b: int, c: int) -> void:
+		var v: PackedVector3Array = _matte.vertices
+		var normal: Vector3 = (v[c] - v[a]).cross(v[b] - v[a]).normalized()
+		_matte.indices.append_array([a, b, c])
+		_matte.normals[a] += normal
+		_matte.normals[b] += normal
+		_matte.normals[c] += normal
+
+	func finish() -> ArrayMesh:
+		for i: int in _matte.normals.size():
+			_matte.normals[i] = _matte.normals[i].normalized()
+		return super.finish()
+
+	## Fit the vertices themselves, since surveys read the untransformed mesh.
+	func fit(size: Vector3) -> void:
+		var bounds := AABB(_matte.vertices[0], Vector3.ZERO)
+		for p: Vector3 in _matte.vertices:
+			bounds = bounds.expand(p)
+		var scale_by: Vector3 = size / bounds.size
+		for i: int in _matte.vertices.size():
+			_matte.vertices[i] = (_matte.vertices[i] - bounds.get_center()) * scale_by
+			_matte.normals[i] /= scale_by
+
+
+static func wheel(k: MoonKit, at: Vector3, tint: Color) -> void:
+	k.lathe(at, [Vector2(0.16, 0), Vector2(0.2, -0.04), Vector2(0.24, 0), Vector2(0.2, 0.04), Vector2(0.16, 0)], tint, [], 12)
+	k.can(at - Vector3.UP * 0.12, 0.069, 0.18, STEEL, 0.02, 8)
+	for i: int in 3:
+		k.rod(at, at + _ring_at(0.2, TAU * i / 3, 0), 0.026, tint, 6)
