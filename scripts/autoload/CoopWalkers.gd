@@ -1526,6 +1526,7 @@ static func moon_rooms() -> Dictionary[String, Dictionary]:
 	if _moon_rooms.is_empty():
 		for moon: String in MOON_DECKS:
 			_add_moon_room(moon, moon, 0, Vector2.ONE * PhobosWalker.EDGE_M, MOON_HIGH_M)
+		_moon_rooms[Shuttle.HULLABALOO]["field"] = Footnotes.center_xz()
 		_add_moon_room(MOON_TUNNEL, Shuttle.PHOBOS, 0, Vector2(PhobosServiceTunnel.HALF_LENGTH_M, PhobosServiceTunnel.HALF_WIDTH_M), PhobosServiceTunnel.WALL_HEIGHT_M)
 		_add_moon_room(MOON_DECK_1, Shuttle.PHOBOS, 0, Vector2(PhobosDepth.WIDTH, PhobosDepth.HEIGHT) * PhobosDepth.CELL_M * 0.5, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.cell_to_world(PhobosDepth.START_CELL), &"_on_phobos_deck")
 		# The flag of deck 1 stands for deck 2 as well, but a new day clears it there.
@@ -1642,11 +1643,13 @@ func _moon_walked(player_id: String, pose: Array, now: int) -> void:
 	on_moon[player_id] = { "moon": room, "pose": said, "at": now, "heard": now, "left": minf(left, facts["burst"]) }
 
 
-## Inside the room's walls, and inside the ring that holds every PhobosWalker.
+## The field shares the deck's height limits.
 static func _in_moon_walls(at: Vector3, facts: Dictionary) -> bool:
 	var half: Vector2 = facts["half"] + Vector2.ONE * MOON_EDGE_SLACK_M
-	return absf(at.x) <= half.x and absf(at.z) <= half.y and Vector2(at.x, at.z).length() <= PhobosWalker.EDGE_M + MOON_EDGE_SLACK_M \
-		and at.y >= -MOON_LOW_M and at.y <= facts["high"]
+	var flat := Vector2(at.x, at.z)
+	var deck := absf(at.x) <= half.x and absf(at.z) <= half.y and flat.length() <= PhobosWalker.EDGE_M + MOON_EDGE_SLACK_M
+	var field := facts.has("field") and flat.distance_to(facts["field"]) <= Footnotes.RADIUS_M + MOON_EDGE_SLACK_M
+	return (deck or field) and at.y >= -MOON_LOW_M and at.y <= facts["high"]
 
 
 ## Host: takes off the moon whoever flew home, changed rooms, dropped out or fell silent.

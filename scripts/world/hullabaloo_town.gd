@@ -115,6 +115,18 @@ static func spot(at: Vector2, up: float = 0.0) -> Vector3:
 	return Vector3(at.x, up, -at.y).rotated(Vector3.UP, deg_to_rad(TURN_DEG))
 
 
+## Project only outside the union, so either side of the opening stays level.
+static func hold(flat: Vector2) -> Vector2:
+	var middle := Footnotes.center_xz()
+	var from_town := flat.length() - WALK_M
+	var from_field := flat.distance_to(middle) - Footnotes.RADIUS_M
+	if minf(from_town, from_field) <= 0.0:
+		return flat
+	if from_town <= from_field:
+		return flat.limit_length(WALK_M)
+	return middle + (flat - middle).limit_length(Footnotes.RADIUS_M)
+
+
 static func paint(color: Color) -> StandardMaterial3D:
 	if not _paints.has(color):
 		var material := StandardMaterial3D.new()

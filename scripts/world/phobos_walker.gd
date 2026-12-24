@@ -27,6 +27,7 @@ var _walked_s: float = 0.0
 ## The deck's edge for this walker, m: on-foot areas (MoonGravity.MARS) set it large and
 ## stand walls instead.
 var edge_m: float = EDGE_M
+var hold: Callable
 ## Pace multiplier (running), set by the screen each tick.
 var speed_mult: float = 1.0
 ## When set (on-foot areas), Shift runs on it and the walker ticks it each physics frame.
@@ -101,7 +102,7 @@ func walk(to: Vector3, delta: float, jump: bool = false) -> void:
 		rotation.y = atan2(-to.x, -to.z)
 	move_and_slide()
 	var raw := Vector2(global_position.x, global_position.z)
-	var flat: Vector2 = raw.limit_length(edge_m)
+	var flat: Vector2 = hold.call(raw) if hold.is_valid() else raw.limit_length(edge_m)
 	if flat != raw:
 		# At the deck's edge only the outward part of the momentum stops, so a graze slides.
 		var out := Vector3(flat.x - raw.x, 0.0, flat.y - raw.y).normalized() * -1.0

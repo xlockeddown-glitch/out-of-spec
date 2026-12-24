@@ -269,7 +269,7 @@ func _refresh_mood() -> void:
 
 func _build_walker() -> void:
 	super()
-	walker.edge_m = HullabalooTown.WALK_M
+	walker.hold = HullabalooTown.hold
 	walker.position = _spots()["Arrive"]
 	camera.ortho_size_m = VIEW_M
 	camera.size = VIEW_M
