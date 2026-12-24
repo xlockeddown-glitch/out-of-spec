@@ -250,6 +250,11 @@ func test_pump_and_gauge() -> String:
 	var pump: Node = world._tree().get_first_node_in_group(BarrelUI.GROUP)
 	if pump == null: why += " E missed pump."
 	else: pump.free()
+	# Between the pump and the gauge, both in reach, nearer the pump: the pump keeps E.
+	var toward: Vector2 = (P.gauge_at(GameState) - site).normalized()
+	await world._stand(site + toward * 1.25)
+	if site.distance_to(P.gauge_at(GameState)) - 1.25 > 1.6: why += " Overlap spot misses the gauge."
+	if farm.verb_target().get("barrel") != "pump": why += " Gauge took E from the nearer pump."
 	await world._stand(P.gauge_at(GameState) + Vector2.RIGHT * 1.65)
 	if farm.verb_target().has("patch"): why += " Gauge reaches too far."
 	await world._stand(P.gauge_at(GameState) + Vector2.RIGHT * 0.6)
