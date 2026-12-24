@@ -146,10 +146,8 @@ static func _answer_problem(farm: Node, who: String, what: String, values: Varia
 			return "" if sheet_ok(values) else line("bad_sheet")
 		"swap":  # Answered at the hotel's desk: ElevatorSwap.answer().
 			return line("not_yet")
-		"left":  # Slice 537.
-			return line("not_yet")
-		"stop":  # Slice 537.
-			return line("not_yet")
+		"left", "why", "stop":  # The rest is ElevatorMissing's.
+			return ""
 	return line("no_answer")
 
 
@@ -230,6 +228,8 @@ static func answer(farm: Node, who: String, what: String, sent: String) -> Dicti
 	var why: String = _answer_problem(farm, who, what, values)
 	if why != "":
 		return _no(why)
+	if what in ElevatorMissing.WHATS:
+		return ElevatorMissing.answer(farm, what, sent)
 	var state: Dictionary = farm.elevator_state
 	# These very heights were paid for: the same words again, free, on a full evening too.
 	if what == "sheet" and values == state["wrong"]:

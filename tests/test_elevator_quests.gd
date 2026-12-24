@@ -238,7 +238,7 @@ func test_a_farm_already_ahead_finishes_both_once() -> String:
 		var why: String = _farm(16, func() -> String:
 			# A book of slices 530 to 533, which had no stops and nothing that came later.
 			var book: Dictionary = _books._state(stage)
-			for later: String in ["stops", "wrong", "up", "swap_wrong", "rested"]:
+			for later: String in ["stops", "wrong", "up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong"]:
 				book.erase(later)
 			book.car = { "from": "lobby", "to": "lobby", "left": 0.0 }
 			GameState.elevator_state = book
