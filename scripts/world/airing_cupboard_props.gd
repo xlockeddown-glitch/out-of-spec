@@ -136,7 +136,7 @@ func refresh() -> void:
 	_thread.visible = found
 	for i: int in _strips.size():
 		_strips[i].visible = bool(row.found & (1 << i))
-		_strips[i].still = not found
+		_strips[i].still = not found or i != HillQuests.LUNG  # Only the gap that breathes moves its strip.
 	if found and row.found & others == others:
 		_strips[0].visible = false  # There are four strips, so the fifth gap got the first one again.
 	_plate.visible = stage >= HillQuests.STAGES.find("measured")

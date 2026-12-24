@@ -417,10 +417,11 @@ func _room(scene: WalkAreaScene, tree: SceneTree) -> String:
 	return "" if GameState.side_state[ID].stage == "measured" else "The card's answer was lost: " + card._shell.note.text
 
 
-## The strips in the room keep the hour once the right gap is known. Reduced effects still show which way.
+## The strip at the gap that breathes keeps the hour once that gap is known; the others hang still, as they
+## were read. Reduced effects still show which way.
 func _lean(scene: WalkAreaScene, tree: SceneTree) -> String:
 	var held: Array = [GameClock.elapsed_days, GameSettings.reduced_effects()]
-	var strip: SilkStrip = scene.find_child("Strip4", true, false)
+	var strip: SilkStrip = scene.find_child("Strip%d" % HillQuests.LUNG, true, false)
 	var why: String = ""
 	if strip.global_basis.x.normalized().dot(Vector3.BACK) < 0.99:
 		why = "Out of the wall is not the strip's own way out."
@@ -435,6 +436,10 @@ func _lean(scene: WalkAreaScene, tree: SceneTree) -> String:
 			var want: float = 0.0 if stage == "open" else SilkStrip.lean(hour)
 			if not is_equal_approx(strip._shown, want) or strip._part.rotation.x != 0.0:
 				why = "At '%s', %s o'clock, the strip shows %s, not %s." % [stage, hour, strip._shown, want]
+			for i: int in HillQuests.GAPS:
+				var other: SilkStrip = scene.find_child("Strip%d" % i, true, false)
+				if other != strip and other._shown != 0.0:
+					why = "At '%s', %s o'clock, the strip of gap %d leans, and nothing blows there." % [stage, hour, i + 1]
 	GameSettings.set_reduced_effects(held[1])
 	GameClock.elapsed_days = held[0]
 	return why
