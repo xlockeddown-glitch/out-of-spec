@@ -22,7 +22,8 @@ const PAINTED: Array[String] = ["steam", "view", "sky", "land", "homes"]
 const BLOCK_OFF_M: float = 0.14
 const MOST_BLOCKS: int = 2000
 ## These stay lower than the model: a book lies on the desk, someone lives in the case, homes stand before the hills.
-const LOW: Array[String] = ["front_desk.body", "bell_case.body", "sunrise_window.land"]
+## Each one's least height in blocks, so that it can't be all but gone.
+const LOW: Dictionary[String, float] = {"front_desk.body": 0.95, "bell_case.body": 0.15, "sunrise_window.land": 0.5}
 const SETTINGS_PATH: String = "user://test_elevator_floor_props.cfg"
 const BROKEN: String = "user://test_elevator_floor_props/"
 ## How high each piece stands, or how tall it is on its wall, in metres.
@@ -620,8 +621,9 @@ func _blocks_fault(id: String, model: ElevatorFloorProps, blocks: ElevatorFloorP
 				return "should be a low mat within its walls, it is %s" % got
 			continue
 		var off: Vector3 = (got.position - want.position).abs().max((got.end - want.end).abs())
-		if "%s.%s" % [id, part] in LOW:
-			off.y = 0.0 if got.position.y >= want.position.y - BLOCK_OFF_M and got.end.y < want.end.y else FAR
+		var low: String = "%s.%s" % [id, part]
+		if low in LOW:
+			off.y = absf(got.position.y - want.position.y) if got.size.y >= LOW[low] and got.end.y < want.end.y else FAR
 		if maxf(off.x, maxf(off.y, off.z)) > BLOCK_OFF_M:
 			return "has a %s of %s in blocks, not %s" % [part, got, want]
 	return ""
