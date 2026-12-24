@@ -75,12 +75,12 @@ func drift(at: Vector2, half: Vector2, turn: float, tall: Callable, room: Rect2)
 	for ring: int in REACH.size():
 		for i: int in AROUND:
 			var way := Vector2.from_angle(TAU * i / AROUND)
-			var lobe := 0.76 + 0.32 * wind(at + way * 1.25)
+			var lobe := 0.6 + 0.58 * wind(at + way * 1.9)
 			var p := at + (way * half * lobe * REACH[ring]).rotated(turn) + lee * (1.0 - REACH[ring])
 			p = p.clamp(room.position, room.end)
 			var grain := wind(p * 3.1)
 			var high: float = -0.03 if ring == REACH.size() - 1 else float(tall.call(p)) * RISE[ring] * (0.82 + 0.18 * grain)
-			tool.set_color([FROST.lerp(CAP, grain), ICE.lerp(FROST, 0.6 + 0.4 * grain), ICE, ICE.darkened(0.3)][ring])
+			tool.set_color([FROST.lerp(CAP, grain * 0.7), ICE.lerp(FROST, 0.35 + 0.6 * grain), ICE, ICE.darkened(0.3)][ring])
 			tool.add_vertex(Vector3(p.x, CuteNearLook._ground_m(p) + high, p.y))
 			var a := first + ring * AROUND + i
 			var b := first + ring * AROUND + (i + 1) % AROUND

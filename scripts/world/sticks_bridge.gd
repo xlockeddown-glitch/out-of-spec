@@ -244,7 +244,7 @@ static func _frost_mesh() -> ArrayMesh:
 		Vector3(78.46, -53.6, 0.34), Vector3(78.5, -52.95, 0.20), Vector3(78.46, -43.7, 0.34), Vector3(78.5, -44.4, 0.22)]
 	var edges := Edges.new()
 	for heap: Vector4 in HEAPS:
-		edges.drift(Vector2(heap.x, heap.y), Vector2(heap.z * 1.12, heap.w * 1.4), 0.5 * (Edges.wind(Vector2(heap.x, heap.y)) - 0.5), _frost_m, ROOM)
+		edges.drift(Vector2(heap.x, heap.y), Vector2(heap.z * 1.2, heap.w * 1.7), 0.5 * (Edges.wind(Vector2(heap.x, heap.y)) - 0.5), _frost_m, ROOM)
 	edges.iron = Color("#7a4d52")
 	edges.dust = Color("#d3a195")
 	edges.tallest = 0.10
