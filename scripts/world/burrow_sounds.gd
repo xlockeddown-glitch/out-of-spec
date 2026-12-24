@@ -19,6 +19,7 @@ const LOOPS: Dictionary[StringName, Array] = {
 ## See SceneSounds._table.
 const SOUNDS: Dictionary[StringName, Array] = {
 	&"trowel": [preload("res://assets/sounds/burrow_trowel.wav"), -25.0, 0.4, true],
+	&"chair": [preload("res://assets/sounds/burrow_chair.wav"), -28.0, 0.0, false],
 	&"feet": [preload("res://assets/sounds/burrow_feet.wav"), -34.0, 4.0, true],
 }
 
