@@ -172,11 +172,12 @@ func test_the_footpath_is_drawn_from_the_road_to_the_door() -> String:
 	var line: Array[Vector2] = BurrowEndDoor.path_line()
 	if BiomeData.road_gap(line[0]) > BiomeData.ROAD_HALF_M:
 		return "The footpath should start on the road, not at %s." % line[0]
-	# The line stops a step short of the wall. The doorstep has to close that gap.
+	# The line stops a step short of the wall, but what is drawn reaches it, and widens into a doorstep.
 	var door: Vector2 = BurrowCase.CENTER - Vector2(BurrowCase.HOUSE_HALF.x, 0)
 	var spots: Array[Vector2] = _path_spots()
 	for k: int in 11:
 		spots.append(line[-1].lerp(door, k / 10.0))
+	spots.append_array([door + Vector2(-0.8, -1.3), door + Vector2(-0.8, 1.3)])
 	for at: Vector2 in spots:
 		if not DrawnPaths.on_drawn_path(at):
 			return "The footpath should be drawn at %s." % at
