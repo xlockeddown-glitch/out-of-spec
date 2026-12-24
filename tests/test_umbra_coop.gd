@@ -205,6 +205,15 @@ func test_free_guards_and_exact_edges() -> String:
 		if farm.umbra_now(false, mid - 60.0 / 720.0).ok:
 			return "The pass hadn't begun on the host."
 		GameClock.elapsed_days = mid
+		for place: String in [ZonePresence.DOME, Shuttle.DEIMOS]:
+			farm.player_places[who] = [place, 0]
+			if farm.umbra_now(false, mid).ok or farm.umbra_match().ok:
+				return "Used a stale farm pose from " + place
+		farm.player_places.erase(who)
+		_story._meters._stand(w, who, UmbraMeters.rack_at() + Vector2(3.01, 0.0))
+		if farm.umbra_now(false, mid).ok or farm.umbra_match().ok:
+			return "Reached beyond the rack."
+		_story._meters._stand(w, who, UmbraMeters.rack_at())
 		w.riding[who] = "rover_1"
 		if farm.umbra_now(false, mid).ok or farm.umbra_match().ok:
 			return "A passenger wrote."

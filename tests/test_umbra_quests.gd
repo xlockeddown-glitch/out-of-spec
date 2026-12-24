@@ -561,6 +561,14 @@ func test_line_gate_and_all_five_strips() -> String:
 		w.leave_area(who)
 		_meters._stand(w, who, Q.spot(Q.HESTER))
 		var deployed: Dictionary = farm.umbra_state.duplicate(true)
+		# Sleep on a separate clock so the live test farm gets no dawn signals.
+		var clock: Node = preload("res://scripts/autoload/GameClock.gd").new()
+		clock.elapsed_days = _meters._middle(31) - 0.1
+		clock.skip_to_next_morning()
+		var slept: Dictionary = Q.reading(deployed, farm.world_seed, clock.elapsed_days)
+		clock.free()
+		if slept.get("k", -1) != 31 or deployed.now_pass != -1:
+			return "Sleeping missed the strips or created phone marks."
 		for k: int in [31, 33, 35, 44, 46]:
 			GameClock.elapsed_days = _meters._middle(k) + 45.0 / 720.0
 			var a: Dictionary = UmbraSky.read_strip(UmbraSky.strip(farm.world_seed, k, 0))
@@ -592,6 +600,11 @@ func test_no_stitching_or_lost_earlier_pass() -> String:
 		var mixed: Dictionary = Q.reading(book, 560, 16.0)
 		if mixed.is_empty() or mixed.k != 31 or (mixed.camp.source == "A") != (post == 0) or (mixed.east.source == "B") != (post == 1):
 			return "Lost a whole strip behind a half."
+		var strip: Dictionary = UmbraSky.read_strip(UmbraSky.strip(560, 31, post))
+		var center: float = (strip.down + strip.up) / 2.0 - UmbraSky.clock_offsets()[post]
+		var gap: float = 10.0 - center if post == 0 else center - 10.0
+		if absf(mixed.gap - gap) > 0.00001:
+			return "Corrected the wrong clock at post %d." % post
 		book.matched = false
 		if not Q.reading(book, 560, 16.0).is_empty():
 			return "A strip without a poncho."
@@ -670,6 +683,8 @@ func _line_page() -> String:
 				page = await _open_talk()
 				if not page._buttons.report.disabled or UmbraCase.hint("clocks_unmatched") not in _pages._words(page):
 					return "Lost the wait after 1.62."
+				if not page.get_viewport().get_visible_rect().encloses(page._panel.get_global_rect()):
+					return "The hint and wait ran off screen."
 				GameClock.elapsed_days = GameState.umbra_state.wait_until
 				page._process(1.0)
 			elif keys.back() == KEY_3 and page._ask != Q.SHADE:

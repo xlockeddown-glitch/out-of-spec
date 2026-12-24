@@ -197,6 +197,8 @@ func _passes(stage: String, windows: Array) -> void:
 
 
 func _sides(page: UmbraStripUI, k: int, timed: bool) -> String:
+	if page._buttons.now.visible != timed:
+		return "NOW must first appear after Blink."
 	for post: int in [UmbraSky.CAMP, UmbraSky.EAST]:
 		var read: Dictionary = UmbraSky.read_strip(UmbraSky.strip(560, k, post))
 		if read.is_empty() or not page._graphs[post].visible:
