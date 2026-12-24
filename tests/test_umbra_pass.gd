@@ -336,8 +336,32 @@ func test_a_storm_keeps_its_colour_in_a_pass() -> String:
 					or seen["energy"] != old.fog_light_energy or seen["dust"] != Color(tint, StormLook.DUST_ALPHA):
 				problem = "Day %d, %s: a storm without a pass changed" % [day, hour]
 	look.apply(false)
+
+	# A storm that comes or goes in the middle of a pass leaves the clear day as it was.
+	var env: Environment = (rig["world"] as WorldEnvironment).environment
+	var clear: Array = _fog_values(env)
+	for ends_in_pass: bool in [true, false]:
+		_of(rig, _hour(5, 9.0) if ends_in_pass else _at(1))
+		look.apply(true)
+		var after: float = _at(1) if ends_in_pass else _hour(5, 15.0)
+		_haze(rig, after)
+		look.apply(false)
+		var left: Dictionary = _of(rig, after)
+		var fresh: Dictionary = _rig()
+		var alone: Dictionary = _of(fresh, after)
+		_drop(fresh)
+		if _fog_values(env) != clear:
+			problem = "A storm in a pass left its haze behind"
+		for key: String in LIGHTS:
+			if left[key] != alone[key]:
+				problem = "A storm in a pass left its mark on %s" % key
 	_drop(rig)
 	return problem
+
+
+func _fog_values(env: Environment) -> Array:
+	return [env.fog_enabled, env.fog_mode, env.fog_light_color, env.fog_density, env.fog_light_energy,
+		env.fog_sky_affect, env.adjustment_enabled, env.adjustment_saturation]
 
 
 ## A built camp, a walker and a card of their own.
@@ -355,10 +379,10 @@ func _card_rig() -> Dictionary:
 	return {"holder": holder, "camp": camp, "walker": walker, "who": who, "card": card}
 
 
-## Puts the walker `metres` east of the Sun card, well off the ground: only the flat distance counts.
-func _stand(walker: Node3D, metres: float) -> void:
+## Puts the walker `meters` east of the Sun card, well off the ground: only the flat distance counts.
+func _stand(walker: Node3D, meters: float) -> void:
 	var board: Vector2 = UmbraCamp.CENTER + UmbraCamp.SUN_CARD_AT
-	walker.position = Vector3(board.x + metres, 5.0, board.y)
+	walker.position = Vector3(board.x + meters, 5.0, board.y)
 
 
 ## One step long enough to check again and to finish any fade.
@@ -402,6 +426,15 @@ func _check_card(rig: Dictionary) -> String:
 	(rig["holder"] as Node).add_child(page)
 	if _shown(card):
 		return "Seen while a page is open"
+	# The pause page stops the farm, and the card must still give way.
+	page.hide()
+	_shown(card)
+	page.show()
+	_tree().paused = true
+	var frozen: bool = not card.can_process()
+	_tree().paused = false
+	if frozen:
+		return "The card stands still over the pause page"
 	page.free()
 
 	GameSettings.set_reduced_effects(false)
@@ -531,6 +564,8 @@ func _check_sizes(farm: Node) -> String:
 			var rect: Rect2 = card._panel.get_global_rect()
 			if not card._panel.get_viewport_rect().grow(0.5).encloses(rect):
 				return "At %s the card at %s leaves the screen" % [size, rect]
+			if card._line.get_line_count() != 1:
+				return "At %s '%s' wraps, so the card would jump in the middle of a pass" % [size, card._line.text]
 			for label: Label in card.find_children("*", "Label", true, false):
 				if label.get_visible_line_count() < label.get_line_count():
 					return "At %s '%s' is cut" % [size, label.text]

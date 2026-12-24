@@ -509,7 +509,7 @@ static func _hour_level(level: float) -> float:
 
 ## Dust colours follow the hour (tan by day, grey-lilac at night) and thicken in a gust.
 func _tint_dust(level: float, gust: float) -> void:
-	var tint: Color = fog_color_for(_hour_level(level)) *lerpf(0.30, 0.85, inverse_lerp(FOG_NIGHT_MIN, 1.0, level)) # [PLACEHOLDER]
+	var tint: Color = fog_color_for(_hour_level(level)) * lerpf(0.30, 0.85, inverse_lerp(FOG_NIGHT_MIN, 1.0, level)) # [PLACEHOLDER]
 	var boost: float = 1.0 + GUST_ALPHA_BOOST * gust
 	_dust.color = Color(tint, clampf(DUST_ALPHA * boost, 0.0, 1.0))
 	for sheet: MeshInstance3D in _sheets:

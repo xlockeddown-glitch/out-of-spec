@@ -30,7 +30,7 @@ static func share(days: float, post: int = UmbraSky.CAMP) -> float:
 
 ## For the Sun card: {} when no part of the Sun is covered at the camp, else { at, share }. `at` is
 ## the moon's middle from the Sun's, km, y downward. The board faces south, the Sun is behind the
-## viewer and a pinhole turns the picture over: in at the right, out at the left, north is up.
+## viewer and a pinhole turns the picture over: in at the right, out at the left, north is down.
 static func at_card(days: float) -> Dictionary:
 	var left: float = share(days)
 	if left >= 1.0:
