@@ -180,13 +180,48 @@ func test_rock_waits_and_both_spots_are_free() -> String:
 	await Old.new()._step_physics(3)
 	if rock._body.collision_layer != 1:
 		why = "Still soft"
+	var space: PhysicsDirectSpaceState3D = rock.get_world_3d().direct_space_state
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = CylinderShape3D.new()
+	ask.shape.radius = 1.0
+	ask.shape.height = 1.4
 	for i: int in 100:
 		var p: Vector2 = Site.FRONT.lerp(Vector2(GroundfallCamp.YARD.position.x, Site.FRONT.y), i * 0.01)
 		for at: Vector2 in [p, Site.BACK, Site.CENTER + Vector2.from_angle(i * TAU / 100) * Vector2(6.7, 5.7)]:
-			for shape: CollisionShape3D in rock._body.get_children():
-				var local: Vector3 = shape.to_local(ClaimPatch.ground(at))
-				var half: Vector3 = (shape.shape as BoxShape3D).size / 2
-				if absf(local.x) < half.x + 1 and absf(local.z) < half.z + 1:
-					why = "Blocked at %s" % at
+			ask.transform.origin = ClaimPatch.ground(at) + Vector3.UP
+			if space.intersect_shape(ask):
+				why = "Blocked at %s" % at
+	# What stops a walker is what is drawn, all round, as high as a walker is.
+	var faces := TriangleMesh.new()
+	faces.create_from_faces(rock._drawn.mesh.get_faces())
+	for i: int in 180:
+		for tall: float in [0.4, 0.8, 1.2, 1.6]:
+			var from := Vector3(cos(i * TAU / 180) * 8, tall, sin(i * TAU / 180) * 8)
+			var into := Vector3(-from.x, 0, -from.z)
+			var drawn: Dictionary = faces.intersect_ray(from, into.normalized())
+			var solid: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(rock.to_global(from), rock.to_global(from + into)))
+			if drawn.is_empty() or solid.is_empty():
+				why = "A hole in the rock at %d" % (i * 2)
+			elif absf(from.z) > 1.2 and (drawn.position as Vector3).distance_to(rock.to_local(solid.position)) > 0.15:
+				why = "Solid misses the rock at %d degrees, %s m up" % [i * 2, tall]
 	rock.free()
+	return why
+
+## Holes in three kept places of one old save: each says so once, and a second load says nothing.
+func test_neighbors_settle_in_one_save() -> String:
+	var farm: Node = Farm.new()
+	farm.build_registry()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var lines: Array[String] = [Room.line("phone"), UmbraCamp.SETTLE_PHONE, BurrowCase.line("settle_phone")]
+	for at: Vector2 in [Site.CENTER, UmbraCamp.footprint().get_center(), BurrowEndDoor.footprint().get_center()]:
+		farm.dug[Terrain.cell_at(at)] = 1
+	var why: String = ""
+	for i: int in 2:
+		why += farm.farm_from_dict(farm.farm_to_dict())
+		for said: String in lines:
+			if farm.phone_log.count(said) != 1:
+				why += "Load %d: %d times: %s. " % [i, farm.phone_log.count(said), said]
+	if farm.dug:
+		why += "Holes left."
+	farm.free()
 	return why

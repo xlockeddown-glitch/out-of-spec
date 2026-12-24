@@ -279,6 +279,12 @@ static func _scene_colliders(out: Dictionary[Vector2i, String], node: Node3D, pa
 		elif collider.shape is CylinderShape3D:
 			var radius: float = (collider.shape as CylinderShape3D).radius
 			_box(out, _xz(pose.origin), Vector2.ONE * radius, label, true)
+		elif collider.shape is ConvexPolygonShape3D:
+			var points: PackedVector3Array = pose * (collider.shape as ConvexPolygonShape3D).points
+			var bounds := AABB(points[0], Vector3.ZERO)
+			for point: Vector3 in points:
+				bounds = bounds.expand(point)
+			_box(out, _xz(bounds.get_center()), _xz(bounds.size) * 0.5, label)
 	for child: Node in node.get_children():
 		if child is Node3D:
 			_scene_colliders(out, child, pose)

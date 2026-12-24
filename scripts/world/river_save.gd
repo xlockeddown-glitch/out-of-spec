@@ -103,6 +103,7 @@ static func _settle_umbra_camp(gs: Node) -> int:
 	return taken + _move_pockets(gs, mine)  # ore grown there since could never be dug
 
 
+## The same for the rock with the crack by the camp (slice 606).
 static func _settle_crack(gs: Node) -> int:
 	var mine: Callable = CupboardCrack.on_footprint
 	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)

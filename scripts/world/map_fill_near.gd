@@ -552,6 +552,7 @@ static func layout(world_seed: int) -> Array[Dictionary]:
 		return not CupboardCrack.covers(piece.at, piece.radius))
 
 
+## Everything the seed rolls, also what the cupboard's rock now stands on, so nothing else moves.
 static func rolled_layout(world_seed: int) -> Array[Dictionary]:
 	_prepare(world_seed)
 	if not _pieces.is_empty():
