@@ -1,5 +1,6 @@
 extends RefCounted
-## Slice 541a: the slowest elevator's door, car, shaft and shared pieces, before 541b and the story use them. Both looks.
+## Slice 541a: the slowest elevator's door, car, shaft and shared pieces, before 541b and the story use them.
+## Every check runs on the shipped models, and again on the emergency pieces that stand in when a model cannot be read.
 
 const Shells: GDScript = preload("res://tests/test_pucker_props.gd")
 const HEAD_M: float = 2.2
@@ -34,10 +35,12 @@ const AROUND: Dictionary[String, Array] = {
 }
 
 var _tools: RefCounted = Shells.new()
+## True while the models are taken away and the emergency pieces are what is checked.
+var _recovering: bool = false
 
 
 func test_every_piece_is_whole_and_keeps_its_size() -> String:
-	return _in_both_looks(_check_whole)
+	return _on_both(_check_whole)
 
 
 func _check_whole() -> String:
@@ -53,21 +56,21 @@ func _check_whole() -> String:
 func _whole_fault(id: String, prop: ElevatorProps) -> String:
 	if not prop.parts.has_all(["body"] + (ElevatorProps.PARTS.get(id, {}) as Dictionary).keys()):
 		return "misses a part, it has %s" % str(prop.parts.keys())
-	if CuteLook.enabled():
+	if not _recovering:
 		var path: String = "res://assets/voxels_cute/elevator_%s.glb" % id
 		if not ResourceLoader.exists(path) or not prop.parts["body"].mesh.surface_get_material(0).resource_name in ElevatorProps.FINISHES:
 			return "does not use its model"
 		if FileAccess.get_file_as_bytes(path).size() > MOST_BYTES:
 			return "is %d bytes" % FileAccess.get_file_as_bytes(path).size()
 	elif prop.parts["body"].mesh.surface_get_material(0) != StoryClay.matte():
-		return "is not the plain one"
+		return "is not the emergency piece"
 	for title: String in ElevatorProps.MARKERS.get(id, {}):
 		if not prop.has_node(title):
 			return "misses the marker " + title
 	var triangles: int = 0
 	for part: MeshInstance3D in prop.parts.values():
 		triangles += part.mesh.get_faces().size() / 3
-	if triangles > (14000 if id in LARGE else 8000) or triangles < (1400 if CuteLook.enabled() else 100):
+	if triangles > (14000 if id in LARGE else 8000) or triangles < (100 if _recovering else 1400):
 		return "has %d triangles" % triangles
 	var half: Vector2 = ElevatorProps.SIZES[id] / 2 + Vector2.ONE * EDGE_M
 	var bounds: AABB
@@ -115,7 +118,7 @@ func _faces(prop: ElevatorProps) -> PackedVector3Array:
 
 
 func test_markers_are_where_they_are_used() -> String:
-	return _in_both_looks(_check_markers)
+	return _on_both(_check_markers)
 
 
 func _check_markers() -> String:
@@ -142,7 +145,7 @@ func _check_markers() -> String:
 
 
 func test_nothing_floats() -> String:
-	return _in_both_looks(_check_touching)
+	return _on_both(_check_touching)
 
 
 func _check_touching() -> String:
@@ -167,7 +170,7 @@ func _check_touching() -> String:
 
 
 func test_doors_and_the_gate_let_people_through() -> String:
-	return _in_both_looks(_check_doors)
+	return _on_both(_check_doors)
 
 
 func _check_doors() -> String:
@@ -195,7 +198,7 @@ func _way(leaves: Array[MeshInstance3D]) -> float:
 
 
 func test_the_shaft_slides_and_never_ends() -> String:
-	return _in_both_looks(_check_shaft)
+	return _on_both(_check_shaft)
 
 
 func _check_shaft() -> String:
@@ -264,7 +267,7 @@ func _covers(shaft: ElevatorProps) -> bool:
 
 
 func test_what_is_told_to_move_moves() -> String:
-	return _in_both_looks(_check_calls)
+	return _on_both(_check_calls)
 
 
 func _check_calls() -> String:
@@ -326,7 +329,7 @@ func _check_calls() -> String:
 
 
 func test_the_bell_and_the_clock_stop() -> String:
-	return _in_both_looks(_check_running)
+	return _on_both(_check_running)
 
 
 func _check_running() -> String:
@@ -395,7 +398,7 @@ func _to_bell(bell: ElevatorProps) -> float:
 
 
 func test_unknown_or_unreadable_is_safe() -> String:
-	return _in_both_looks(_check_safe)
+	return _check_safe()
 
 
 func _check_safe() -> String:
@@ -408,14 +411,21 @@ func _check_safe() -> String:
 		odd.run(true)
 		odd.advance(0.1)
 		if odd.parts.size() != 1 or odd.parts["body"].mesh.get_surface_count() == 0:
-			fault = "an unknown piece should be a plain box"
+			fault = "an unknown piece should be a small box"
 		odd.free()
 	ElevatorProps.folder = "res://assets/no_such_folder/"
 	for id: String in ElevatorProps.SIZES:
 		var prop: ElevatorProps = ElevatorProps.make(id)
 		_set_all(prop, 0.4)
 		if fault == "" and prop.parts["body"].mesh.surface_get_material(0) != StoryClay.matte():
-			fault = id + " without its model should be the plain one"
+			fault = id + " without its model should be the emergency piece"
+		if fault == "" and id == "shaft":
+			# The rock of the emergency shaft takes its band from the shared cloth finish, not from a look of its own.
+			for rock: MeshInstance3D in prop._rock:
+				var band: StandardMaterial3D = rock.get_surface_override_material(0) as StandardMaterial3D
+				if band == null or not band.resource_name.begins_with("rock_") or not band.vertex_color_use_as_albedo or not VallesLook.BANDS.has(band.albedo_color):
+					fault = "the rock of a shaft without its model should be a banded cloth"
+					break
 		prop.free()
 	ElevatorProps.folder = BROKEN
 	for kind: String in ["is garbage", "is no scene", "is empty", "misses its arm", "has a part of nothing", "has two bodies"]:
@@ -427,7 +437,7 @@ func _check_safe() -> String:
 		if fault == "" and not found:
 			fault = "the test's model that %s was not tried" % kind
 		if fault == "" and (lever.parts.size() != 2 or lever.parts["body"].mesh.surface_get_material(0) != StoryClay.matte() or lever.find_children("*", "MeshInstance3D", true, false).size() != 2):
-			fault = "a lever whose model %s should be the plain one" % kind
+			fault = "a lever whose model %s should be the emergency piece" % kind
 		lever.free()
 		if kept != null:
 			kept.resource_path = ""
@@ -435,8 +445,8 @@ func _check_safe() -> String:
 		DirAccess.remove_absolute(BROKEN + file)
 	DirAccess.remove_absolute(BROKEN)
 	ElevatorProps.folder = was
-	# A finish each, two lamps, and six bands in two looks.
-	if fault == "" and ElevatorProps._shared.size() > ElevatorProps.FINISHES.size() + 2 + VallesLook.BANDS.size() * 2:
+	# A finish each, two lamps, and six bands of rock.
+	if fault == "" and ElevatorProps._shared.size() > ElevatorProps.FINISHES.size() + 2 + VallesLook.BANDS.size():
 		fault = "the shared materials should not grow"
 	return fault
 
@@ -468,13 +478,16 @@ func _spoil(kind: String) -> Resource:
 	return spoiled
 
 
-func _in_both_looks(check: Callable) -> String:
-	var was: int = CuteLook._forced
+## Runs a check on the shipped models, then with the models taken away.
+func _on_both(check: Callable) -> String:
+	var was: String = ElevatorProps.folder
 	var fault: String = ""
-	for look: int in [1, 0]:
-		CuteLook._forced = look
+	for recovering: bool in [false, true]:
+		_recovering = recovering
+		ElevatorProps.folder = "res://assets/no_such_folder/" if recovering else was
 		var found: String = check.call()
 		if found != "":
-			fault += "%s look: %s. " % ["cute" if look == 1 else "plain", found]
-	CuteLook._forced = was
+			fault += "%s: %s. " % ["emergency pieces" if recovering else "models", found]
+	ElevatorProps.folder = was
+	_recovering = false
 	return fault
