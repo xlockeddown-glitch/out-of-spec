@@ -1,5 +1,5 @@
 extends "res://tests/coop_net.gd"
-## Friends in the rooms below the moons' decks: the Phobos tunnel and station decks, the
+## Friends in the rooms off the moons' decks: the Phobos ledge, tunnel and station decks, the
 ## Deimos stores, the outer moon's caves and the Belt's claims. What the host takes from whom,
 ## who sees whom, and what each scene draws. The decks are in test_moon_friends.gd. The
 ## autoloads are put back.
@@ -10,12 +10,14 @@ const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const THIRD: String = "player_3"
+const LEDGE: String = UmbraLedge.ROOM
 const TUNNEL: String = WalkersScript.MOON_TUNNEL
 const DECK_1: String = WalkersScript.MOON_DECK_1
 const DECK_2: String = WalkersScript.MOON_DECK_2
 const STORES: String = WalkersScript.MOON_STORES
 ## Room -> the scene that shows it. One cave and one claim stand for the others.
 const SCENES: Dictionary[String, String] = {
+	LEDGE: WalkAreaScene.SCENE_PATH,
 	TUNNEL: PhobosServiceTunnel.SCENE_PATH, DECK_1: PhobosDeep.SCENE_PATH, DECK_2: PhobosDeep2.SCENE_PATH,
 	STORES: DeimosDeep.SCENE_PATH, "outer_moons:2": MoonCave.SCENE_PATH, "asteroid_belt:2": BeltClaim.SCENE_PATH }
 
@@ -39,7 +41,7 @@ func _end_with(problem: String) -> String:
 	return _finish(problem)
 
 
-## The rooms below the decks.
+## The rooms off the decks.
 func _rooms() -> Array[String]:
 	var found: Array[String] = []
 	for room: String in WalkersScript.moon_rooms():
@@ -90,8 +92,11 @@ func _hears(host: Node, walkers: Node, player_id: String, x: float) -> bool:
 
 func test_the_rooms_are_all_there_and_as_big_as_their_scenes() -> String:
 	var rooms: Dictionary = WalkersScript.moon_rooms()
-	if _rooms().size() != 4 + MoonDepth.MAX_DEPTH + BeltDepth.MAX_DEPTH:
-		return "Every room below has a row: %s" % [rooms.keys()]
+	if _rooms().size() != 5 + MoonDepth.MAX_DEPTH + BeltDepth.MAX_DEPTH:
+		return "Every room off the decks has a row: %s" % [rooms.keys()]
+	var ledge: Dictionary = rooms[LEDGE]
+	if ledge["moon"] != Shuttle.PHOBOS or ledge["depth"] != 0 or WalkersScript.moon_tag(LEDGE) != "zone:phobos:umbra_ledge":
+		return "The ledge has its own tag on the Phobos trip"
 	var tags: Dictionary = {}
 	for room: String in rooms:
 		tags[WalkersScript.moon_tag(room)] = room
@@ -144,7 +149,7 @@ func test_each_room_sees_its_own_and_not_the_ones_beside_it() -> String:
 
 
 func test_two_rooms_at_once_stay_apart() -> String:
-	var pairs: Array = [[Shuttle.PHOBOS, TUNNEL], [TUNNEL, DECK_1], [DECK_1, DECK_2], [Shuttle.DEIMOS, STORES],
+	var pairs: Array = [[Shuttle.PHOBOS, LEDGE], [LEDGE, TUNNEL], [Shuttle.PHOBOS, TUNNEL], [TUNNEL, DECK_1], [DECK_1, DECK_2], [Shuttle.DEIMOS, STORES],
 		[Shuttle.OUTER_MOONS, "outer_moons:1"], ["outer_moons:3", "outer_moons:4"], ["asteroid_belt:1", "asteroid_belt:2"]]
 	for pair: Array in pairs:
 		var all: Array[Node] = _three(pair[0])
@@ -158,6 +163,28 @@ func test_two_rooms_at_once_stay_apart() -> String:
 				return _end_with("%s: each in their own room" % [pair])
 		_end_with("")
 	return ""
+
+
+func test_two_walk_from_the_phobos_deck_to_the_ledge_and_back() -> String:
+	var all: Array[Node] = _three(Shuttle.PHOBOS)
+	var host: Node = all[0]
+	var guest: Node = all[1]
+	all[2].moon_moved(Shuttle.PHOBOS, Vector3.ZERO, 0.0, 0.0)
+	for room: String in [Shuttle.PHOBOS, LEDGE, Shuttle.PHOBOS]:
+		var at: Vector3 = UmbraLedge.START if room == LEDGE else Vector3(5.0, 0.0, 0.0)
+		host.moon_moved(room, at, 0.0, 0.0)
+		guest.moon_moved(room, at + Vector3.RIGHT, 0.0, 0.0)
+		if not _hears(host, host, GUEST, at.x + 1.0) or not _hears(host, guest, HOST, at.x) or not _hears(host, guest, THIRD, 0.0):
+			return _end_with("%s: both friends hear each other and the one who stayed" % room)
+		if not host.moon_poses(room).has(GUEST) or not guest.moon_poses(room).has(HOST):
+			return _end_with("%s: together in the new room" % room)
+		if guest.moon_poses(room).has(THIRD) != (room == Shuttle.PHOBOS):
+			return _end_with("The third friend stays on the deck")
+		host.moon_left()
+		guest.moon_left()
+		if not _hears(host, host, GUEST, INF) or not _hears(host, guest, HOST, INF):
+			return _end_with("%s: both friends leave" % room)
+	return _end_with("")
 
 
 func test_a_room_the_host_knows_you_are_not_in_is_refused_without_a_fault() -> String:
@@ -231,6 +258,7 @@ func test_an_honest_walk_and_jump_is_taken_in_every_room() -> String:
 		var host: Node = _three(room)[0]
 		var pace: float = MoonGravity.speed_mps(facts["moon"]) * 1.15
 		var jump: float = MoonGravity.jump_mps(facts["moon"])
+		var ground: float = 1.5 if room == LEDGE else 0.0
 		var at := Vector3(-facts["half"].x + 1.0, 0.0, 0.0)
 		var rise: float = jump
 		for step: int in 400:
@@ -239,7 +267,7 @@ func test_an_honest_walk_and_jump_is_taken_in_every_room() -> String:
 			rise = jump if at.y == 0.0 else rise - MoonGravity.fall_mps2(facts["moon"]) * 0.05
 			if absf(at.x) > facts["half"].x - 0.4:
 				pace = -pace
-			host._on_walked(GUEST, _said(room, at.x, 0.0, at.y + MoonGravity.hop_m(facts["moon"]), absf(pace)), 1000 + step * WalkersScript.MOVING_MS)
+			host._on_walked(GUEST, _said(room, at.x, 0.0, ground + at.y + MoonGravity.hop_m(facts["moon"]), absf(pace)), 1000 + step * WalkersScript.MOVING_MS)
 			if not is_equal_approx(_x(host, GUEST), at.x):
 				return _end_with("%s: refused at %s after %d steps" % [room, at, step])
 		_end_with("")
@@ -404,6 +432,11 @@ func _in_scene(room: String, body: Callable) -> String:
 		held[field] = GameState.get(field).duplicate(true)
 	var players: Array[String] = CoopSession.players.duplicate()
 	var depths: Array[int] = [MoonCave.local_depth, BeltClaim.local_depth]
+	var old_area: String = WalkAreaScene.area_id
+	var old_cell: Vector2i = WalkAreaScene.arrive_cell
+	if room == LEDGE:
+		WalkAreaScene.area_id = UmbraLedge.ID
+		WalkAreaScene.arrive_cell = UmbraLedge.LAND
 	CoopSession.players.assign([HOST, GUEST, THIRD])
 	_put_in(GameState, HOST, room)
 	GameState.shuttle_trips[HOST] = { "moon": facts["moon"], "ends_at": GameClock.elapsed_days + 5.0 }
@@ -425,6 +458,8 @@ func _in_scene(room: String, body: Callable) -> String:
 	CoopSession.players.assign(players)
 	MoonCave.local_depth = depths[0]
 	BeltClaim.local_depth = depths[1]
+	WalkAreaScene.area_id = old_area
+	WalkAreaScene.arrive_cell = old_cell
 	for field: String in held:
 		GameState.set(field, held[field])
 	return "" if problem == "" else "%s: %s" % [room, problem]
@@ -443,6 +478,13 @@ func test_every_room_draws_its_friends_says_so_once_and_shows_their_signals() ->
 			if friends == null or markers == null or scene.find_children("*", "MoonWalkers", true, false).size() != 1 or scene.find_children("*", "PingMarkers", true, false).size() != 1:
 				return "The room has its friends and their signals, once"
 			var own: Node3D = friends.walker
+			if room == LEDGE:
+				var ledge: WalkAreaScene = scene as WalkAreaScene
+				if ledge == null or ledge.area.id != UmbraLedge.ID or friends.room != LEDGE or own != ledge.walker:
+					return "The ledge shares its own walker in the ledge room"
+				var half: Vector2 = Vector2(ledge.area.width() - 2, ledge.area.height() - 2) * WalkArea.CELL_M * 0.5
+				if facts["half"] != half or facts["start"] != ledge.area.cell_to_world(UmbraLedge.LAND) or own.position != facts["start"]:
+					return "The room matches the ledge walls and landing"
 			if not own.is_inside_tree() or (own is DriftWalker) != (scene is BeltClaim):
 				return "The scene's own walker"
 			friends._physics_process(0.02)

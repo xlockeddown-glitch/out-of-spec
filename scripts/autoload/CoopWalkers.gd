@@ -1666,7 +1666,7 @@ func _side_told(pose: Array, now: int) -> void:
 
 # --- On a moon, on the deck and below it (MoonWalkers) ----------------------------------
 # Who walks in which room of a moon, so friends there see each other: a hub's open deck,
-# the Phobos service tunnel and station decks, the Deimos stores, the outer moon's caves and
+# the Phobos ledge, service tunnel and station decks, the Deimos stores, the outer moon's caves and
 # the Belt's claims. A table of its own, never `out` or `in_zone`: is_out() is false for a
 # moon walker, so the console, the finds, the hatches and the camp still answer them
 # (FarmCommands holds a walker to ON_FOOT). It only ever draws friends: nothing asks it
@@ -1726,6 +1726,8 @@ static func moon_rooms() -> Dictionary[String, Dictionary]:
 		for moon: String in MOON_DECKS:
 			_add_moon_room(moon, moon, 0, Vector2.ONE * PhobosWalker.EDGE_M, MOON_HIGH_M)
 		_moon_rooms[Shuttle.HULLABALOO]["field"] = Footnotes.center_xz()
+		# A jump and a step's hop above the ledge's highest floor (1.5 m).
+		_add_moon_room(UmbraLedge.ROOM, Shuttle.PHOBOS, 0, UmbraLedge.LIMIT, 3.0, UmbraLedge.START)
 		_add_moon_room(MOON_TUNNEL, Shuttle.PHOBOS, 0, Vector2(PhobosServiceTunnel.HALF_LENGTH_M, PhobosServiceTunnel.HALF_WIDTH_M), PhobosServiceTunnel.WALL_HEIGHT_M)
 		_add_moon_room(MOON_DECK_1, Shuttle.PHOBOS, 0, Vector2(PhobosDepth.WIDTH, PhobosDepth.HEIGHT) * PhobosDepth.CELL_M * 0.5, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.cell_to_world(PhobosDepth.START_CELL), &"_on_phobos_deck")
 		# The flag of deck 1 stands for deck 2 as well, but a new day clears it there.
