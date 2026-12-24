@@ -898,8 +898,15 @@ func test_the_ship_and_its_crew_stand_on_the_ground() -> String:
 			var ship: Node3D = site._site.get_node("Ship")
 			if why == "" and (room_of(ship).size.y < 3.0 or absf(room_of(ship).position.y - ClaimPatch.ground(SecondCase.LANDING).y) > 0.5):
 				why = "The ship should stand on the ground: %s" % room_of(ship)
+			var middle: Vector3 = room_of(ship).get_center()
+			if why == "" and (Vector2(ship.position.x, ship.position.z).distance_to(SecondCase.LANDING) > 0.01 or Vector2(middle.x, middle.z).distance_to(SecondCase.LANDING) > 1.0):
+				why = "The ship should stand where it landed, not at %s with its middle at %s." % [ship.position, middle]
 			if why == "" and (ship.get_node_or_null("Model") != null) != models:
 				why = "The ship is drawn from the wrong thing."
+			for part: String in ["Pim", "Ballast"]:
+				var one: Node3D = site._site.get_node(part)
+				if why == "" and ((one.get_node_or_null("Body") != null) != models or (one.get_node_or_null("Fallback") != null) == models):
+					why = "%s is drawn from the wrong thing." % part
 			for who: String in SecondCase.CREW:
 				var size: Vector3 = QuillShip.CREW_SIZES[who]
 				if why == "":
@@ -970,11 +977,13 @@ func test_the_uplink_beam_starts_at_what_the_rover_carries() -> String:
 		var beam := rover.get_node("Antenna/UplinkBeam") as UplinkBeam
 		beam._process(0.0)
 		var from: Vector3 = beam.global_position - beam.global_basis.y * beam.length_m * 0.5
-		var antenna: Vector3 = (beam.get_parent() as Node3D).global_position
+		# The receiver's foot on the tractor's model and the short stalk over it, in the model's own units.
+		var receiver: Vector3 = Vector3(2.5, 17.5, 4.5) + Vector3(-0.25, 1.0, -0.55).normalized() * 0.75
+		var start: Vector3 = slot.to_global(receiver * slot.model_scale) if model else (beam.get_parent() as Node3D).global_position
 		if why == "" and slot.has_model() != model:
 			why = "The rover should %shave its model." % ("" if model else "not ")
-		elif why == "" and (not beam.visible or from.is_equal_approx(antenna) == model):
-			why = "The beam should start at the %s: %s" % ["receiver" if model else "antenna", from]
+		elif why == "" and (not beam.visible or from.distance_to(start) > 0.001):
+			why = "The beam should start at the %s, %s: %s" % ["receiver" if model else "antenna", start, from]
 		elif why == "" and beam.global_basis.y.angle_to(relay.get_uplink_point() - from) > 0.01:
 			why = "The beam should point at the relay."
 		rover.free()
