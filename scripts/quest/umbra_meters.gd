@@ -6,12 +6,10 @@ extends RefCounted
 
 const UNSAFE: int = 1
 const SAFE: int = 3
-## A meter has to stand out this long before a pass's middle to write its strip.
-const BEFORE_S: float = 30.0
 
 
-static func value(key: String) -> Variant:
-	return DataManager.get_value(UmbraCase.TABLE, "meter_pages/" + key, null)
+static func num(key: String) -> float:
+	return UmbraCase.num("meter_pages/" + key)
 
 
 static func line(key: String) -> String:
@@ -34,12 +32,12 @@ static func reach_problem(farm: Node, who: String, at: Vector2) -> String:
 	var foot: Vector2 = ClaimCase.foot_of(farm, who)
 	if not foot.is_finite():
 		return line("on_foot")
-	return "" if foot.distance_to(at) <= float(value("reach_m")) else line("too_far")
+	return "" if foot.distance_to(at) <= num("reach_m") else line("too_far")
 
 
 static func sun_up() -> bool:
 	var hour: float = GameClock.get_hour()
-	return hour >= float(value("day_from_h")) and hour <= float(value("day_until_h"))
+	return hour + UmbraCase.TIME_SLACK >= num("day_from_h") and hour <= num("day_until_h") + UmbraCase.TIME_SLACK
 
 
 ## The mark of each viewer: 0 untested, UNSAFE or SAFE.
@@ -63,13 +61,13 @@ static func place_of(state: Dictionary, post: int) -> Vector2:
 	return Vector2.INF
 
 
-## The first window whose middle is after `now`, give or take one.
-static func _last_window(now: float) -> int:
-	return floori((now * 24.0 - UmbraSky.middle_h(0)) / (UmbraSky.middle_h(1) - UmbraSky.middle_h(0))) + 1
+static func _nearest(now: float) -> int:
+	var first: float = UmbraSky.middle_h(0)
+	return roundi((now * GameClock.HOURS_PER_DAY - first) / (UmbraSky.middle_h(1) - first))
 
 
 static func _middle(k: int) -> float:
-	return UmbraSky.middle_h(k) / 24.0
+	return UmbraSky.middle_h(k) / GameClock.HOURS_PER_DAY
 
 
 static func _days(seconds: float) -> float:
@@ -78,7 +76,7 @@ static func _days(seconds: float) -> float:
 
 ## Whether the meters have stood out long enough to write window `k`.
 static func _stood_for(state: Dictionary, k: int) -> bool:
-	return UmbraSky.pass_of(k) > 0 and float(state["since"]) <= _middle(k) - _days(BEFORE_S) + UmbraCase.TIME_SLACK
+	return UmbraSky.pass_of(k) > 0 and float(state["since"]) <= _middle(k) - _days(num("before_s")) + UmbraCase.TIME_SLACK
 
 
 ## The state with every strip the meters that are out have finished by `now`. So a pass writes
@@ -86,9 +84,9 @@ static func _stood_for(state: Dictionary, k: int) -> bool:
 static func kept(state: Dictionary, now: float) -> Dictionary:
 	if int(state["out"]) == 0:
 		return state
-	var last: int = _last_window(now)
+	var last: int = _nearest(now)
 	var found: Array[int] = []
-	for k: int in range(last, maxi(-1, last - UmbraSky.SEASON - 1), -1):
+	for k: int in range(last, maxi(-1, last - UmbraSky.SEASON), -1):
 		if _stood_for(state, k) and _middle(k) + _days(UmbraCase.OVER_S) <= now + UmbraCase.TIME_SLACK:
 			found.push_front(k)
 			if found.size() == UmbraCase.MAX_STRIPS:
@@ -102,12 +100,9 @@ static func kept(state: Dictionary, now: float) -> Dictionary:
 static func writing(state: Dictionary, now: float) -> bool:
 	if int(state["out"]) == 0:
 		return false
-	var last: int = _last_window(now)
-	for k: int in range(maxi(0, last - 1), last + 2):
-		if _stood_for(state, k) and now >= _middle(k) - _days(BEFORE_S) \
-				and now + UmbraCase.TIME_SLACK < _middle(k) + _days(UmbraCase.OVER_S):
-			return true
-	return false
+	var k: int = _nearest(now)
+	var at: float = now + UmbraCase.TIME_SLACK
+	return _stood_for(state, k) and at >= _middle(k) - _days(num("before_s")) and at < _middle(k) + _days(UmbraCase.OVER_S)
 
 
 static func _guard(farm: Node, who: String) -> String:

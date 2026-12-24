@@ -4,11 +4,10 @@ extends CanvasLayer
 ## one line that answers, and one command at a time. Sizes are [PLACEHOLDER].
 
 const GROUP: StringName = &"umbra_page"
-const SMALL: int = 22
-const WIDE: float = 1470.0
-## After an answer, a second press by habit does nothing for this long. A busy flag alone would not
-## do: the host's answer comes in the same frame. [PLACEHOLDER]
-const HOLD_MS: int = 450
+static var HOLD_MS: int:
+	get: return int(UmbraMeters.num("hold_ms"))
+
+var _layout: Dictionary = DataManager.get_value(UmbraCase.TABLE, "meter_pages/layout", {})
 
 var _blocked_before: bool
 var _focus_before: Control
@@ -25,6 +24,9 @@ static func line(key: String) -> String:
 
 
 static func _open(page: UmbraPage, from: Node) -> bool:
+	if not is_instance_valid(from) or not from.is_inside_tree():
+		page.free()
+		return false
 	var tree: SceneTree = from.get_tree()
 	if page._reach() != "" or QuestsUI.other_panel_open(tree):
 		page.free()
@@ -51,20 +53,20 @@ func _refresh() -> void:
 
 ## A stop that changes nothing when it is pressed, not even the line just said.
 func _harmless() -> Button:
-	return _buttons["close"]
+	return _buttons.values().front()
 
 
 # --- The frame ----------------------------------------------------------------------------
 
 func _ready() -> void:
 	add_to_group(GROUP)
-	layer = 90
+	layer = int(_layout.layer)
 	_blocked_before = RoverController.input_blocked
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
 	var shade := ColorRect.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.08, 0.05, 0.08, 0.68)
+	shade.color = Color(_layout.shade)
 	shade.theme = ScopeTheme.theme()
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(shade)
@@ -72,17 +74,18 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color("#243337"), ScopeTheme.ENAMEL_LIP, 3, 12, 18))
+	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color(_layout.panel), ScopeTheme.ENAMEL_LIP,
+		_layout.border, _layout.radius, _layout.margin))
 	center.add_child(_panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
+	column.add_theme_constant_override(&"separation", _layout.gap)
 	_panel.add_child(column)
 	_build(column)
 	var footer: HBoxContainer = _row(column)
-	_message = _text(footer, "", SMALL, ScopeTheme.AMBER)
-	_message.custom_minimum_size.y = 60  # Two lines, so that an answer moves nothing.
+	_message = _text(footer, "", _layout.text, ScopeTheme.AMBER)
+	_message.custom_minimum_size.y = _layout.answer_height  # Two lines, so that an answer moves nothing.
 	_button(footer, "close", line("close"), close).size_flags_horizontal = Control.SIZE_SHRINK_END
-	_buttons["close"].custom_minimum_size.x = 170
+	_buttons["close"].custom_minimum_size.x = _layout.close_width
 	get_viewport().size_changed.connect(_fit)
 	GameState.umbra_changed.connect(_changed)
 	_fit()
@@ -91,26 +94,26 @@ func _ready() -> void:
 
 
 func _fit() -> void:
-	_panel.custom_minimum_size.x = minf(WIDE, get_viewport().get_visible_rect().size.x - 24.0)
+	_panel.custom_minimum_size.x = minf(_layout.width, get_viewport().get_visible_rect().size.x - _layout.inset)
 
 
-func _row(parent: Control, gap: int = 10) -> HBoxContainer:
+func _row(parent: Control, gap: int = 0) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", gap)
+	row.add_theme_constant_override(&"separation", gap if gap else int(_layout.gap))
 	parent.add_child(row)
 	return row
 
 
 func _column(parent: Control) -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 8)
+	column.add_theme_constant_override(&"separation", _layout.column_gap)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(column)
 	return column
 
 
-func _text(parent: Control, said: String, size: int = SMALL, color: Color = ScopeTheme.INK) -> Label:
-	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, size)
+func _text(parent: Control, said: String, size: int = 0, color: Color = ScopeTheme.INK) -> Label:
+	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, size if size else int(_layout.text))
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parent.add_child(label)
@@ -118,11 +121,11 @@ func _text(parent: Control, said: String, size: int = SMALL, color: Color = Scop
 
 
 func _button(parent: Control, key: String, caption: String, act: Callable) -> Button:
-	var button: Button = PlanBoardUI._button(caption)
+	var button: Button = PlanBoardUI._button(PlayerText.glue(caption))
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
-	button.add_theme_font_size_override(&"font_size", SMALL)
+	button.add_theme_font_size_override(&"font_size", _layout.text)
 	button.add_theme_color_override(&"font_disabled_color", ScopeTheme.CARD_INK_MUTED)
-	button.custom_minimum_size.y = 46
+	button.custom_minimum_size.y = _layout.button_height
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(act)
 	parent.add_child(button)
@@ -151,14 +154,18 @@ func _settle() -> void:
 		_harmless().grab_focus()
 
 
-func _send(action: StringName, arguments: Array) -> void:
-	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
+func _send(request: Callable) -> void:
+	if _busy or _closing:
+		return
+	if Time.get_ticks_msec() < _hold_until:
+		_harmless().grab_focus()
 		return
 	_busy = true
-	var answer: Variant = await FarmCommands.request(action, arguments)
+	var answer: Variant = await request.call()
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
+	# A host can get the answer in the same frame as the press.
 	_hold_until = Time.get_ticks_msec() + HOLD_MS
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	_refresh()
