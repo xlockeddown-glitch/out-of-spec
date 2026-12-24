@@ -14,7 +14,7 @@ const RUST := Color("#8f5a42")
 const GRIT := Color("#6a5147")
 ## Stained by the ore, but the rock of these walls.
 const ROCKS: Array[Color] = [Color("#74564b"), Color("#7f604e"), Color("#604a43")]
-const LOG_SIDES: int = 12
+const LOG_SIDES: int = 10
 
 static var _heaps: Dictionary[String, ArrayMesh] = {}
 
@@ -42,7 +42,7 @@ static func timber(kit: RoundKit, from: Vector3, to: Vector3, radius: float, sna
 		var turn: float = 1.1 + i * 2.2
 		var y: float = long * (i + 0.6) / (rows_along / 3 + 1.3)
 		var face := Vector3(cos(turn), 0, sin(turn))
-		kit.ball(Vector3(radius * 0.24, radius * 0.75, radius * 0.6), BARK_DEEP, face * radius * 0.88 + Vector3.UP * y, Vector3(0, -rad_to_deg(turn), 0), 8)
+		kit.ball(Vector3(radius * 0.24, radius * 0.75, radius * 0.6), BARK_DEEP, face * radius * 0.88 + Vector3.UP * y, Vector3(0, -rad_to_deg(turn), 0), 7)
 		kit.ball(Vector3(radius * 0.14, radius * 0.34, radius * 0.26), SAWN_RING, face * radius * 0.96 + Vector3.UP * y, Vector3(0, -rad_to_deg(turn), 0), 6)
 	_sawn(kit, radius, 0.0, -1.0)
 	if snapped:
@@ -186,7 +186,7 @@ static func shored_arch(arch: Node3D, span: float, height: float) -> void:
 				kit.ball(Vector3(0.045, 0.035, 0.045), IRON_LIGHT, Vector3(cos(PI * (i * 0.5 + 0.25)) * 0.182, 0.088, sin(PI * (i * 0.5 + 0.25)) * 0.182), Vector3.ZERO, 6),
 			Vector3(x, 0, 0))
 		RoundKit.node(arch, "Post" + mark, key + "post", func(kit: RoundKit) -> void:
-			timber(kit, Vector3(0, 0.04, 0), Vector3(0, height, 0), 0.13, false, 8),
+			timber(kit, Vector3(0, 0.04, 0), Vector3(0, height, 0), 0.13, false, 6),
 			Vector3(x, 0, 0), Vector3(0, 70 * side, 0))
 		# A strap runs up from the post and over the cap log.
 		RoundKit.node(arch, "Strap" + mark, "mine_strap", func(kit: RoundKit) -> void:
@@ -199,11 +199,12 @@ static func shored_arch(arch: Node3D, span: float, height: float) -> void:
 				kit.box(Vector3(0.09, 0.3, 0.03), IRON, Vector3(0, -0.03, face * 0.15), Vector3.ZERO, 0.012, 0.012)
 				kit.ball(Vector3(0.05, 0.05, 0.03), IRON_LIGHT, Vector3(0, -0.14, face * 0.168), Vector3.ZERO, 6),
 			Vector3(x, height, 0))
-		RoundKit.node(arch, "Brace" + mark, "mine_brace%d" % side, func(kit: RoundKit) -> void:
-			timber(kit, Vector3(-0.05 * side, -0.58, 0), Vector3(-0.54 * side, -0.035, 0), 0.09, false, 4),
-			Vector3(x, height, 0))
+		RoundKit.node(arch, "Brace" + mark, "mine_brace", func(kit: RoundKit) -> void:
+			timber(kit, Vector3(-0.05, -0.58, 0), Vector3(-0.54, -0.035, 0), 0.09, false, 3),
+			Vector3(x, height, 0), Vector3(0, 0 if side > 0 else 180, 0))
 	RoundKit.node(arch, "Cap", key + "cap", func(kit: RoundKit) -> void:
-		timber(kit, Vector3(-span * 0.5 - 0.26, cap_y, 0), Vector3(span * 0.5 + 0.26, cap_y, 0), 0.15, false, 12))
-	for side: float in [-1.0, 1.0]:
-		RoundKit.node(arch, "Lagging%s" % ("Back" if side > 0.0 else "Front"), key + "lagging%d" % int(side), func(kit: RoundKit) -> void:
-			timber(kit, Vector3(-span * 0.5 - 0.1 - 0.05 * side, cap_y + 0.13, side * 0.14), Vector3(span * 0.5 + 0.1 - 0.05 * side, cap_y + 0.13, side * 0.14), 0.07, false, 10))
+		timber(kit, Vector3(-span * 0.5 - 0.26, cap_y, 0), Vector3(span * 0.5 + 0.26, cap_y, 0), 0.15, false, 9))
+	for side: float in [-1.0, 1.0]:  # The same pole, turned about.
+		RoundKit.node(arch, "Lagging%s" % ("Back" if side > 0.0 else "Front"), key + "lagging", func(kit: RoundKit) -> void:
+			timber(kit, Vector3(-span * 0.5 - 0.15, cap_y + 0.13, 0.14), Vector3(span * 0.5 + 0.05, cap_y + 0.13, 0.14), 0.07, false, 6),
+			Vector3.ZERO, Vector3(0, 0 if side > 0.0 else 180, 0))
