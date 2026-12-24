@@ -405,7 +405,7 @@ func test_a_full_beach_and_the_whole_swim() -> String:
 			var deck := lake.find_child("End", true, false) as Node3D
 			if not picture.swimmer.global_position.is_equal_approx(deck.global_position):
 				return "Odile did not set off from End."
-			print("Opening day, ", home, ", cute=", CuteLook.enabled(), ", stage surfaces=", budget, ", extra visible surfaces=", _surfaces(lake, true) - before)
+			print("Opening day, ", home, ", stage surfaces=", budget, ", extra visible surfaces=", _surfaces(lake, true) - before)
 			for step: int in 300:
 				picture._process(Opening.TIMES.swim + step * 0.05 - picture.elapsed)
 				if picture.swimmer._poses.pose != FigurePoses.SWIM or picture.swimmer.position.y != PuckerLake.WATER_LEVEL_M:
