@@ -320,6 +320,7 @@ func _process(delta: float) -> void:
 		_make_way()
 	if is_instance_valid(panel) and _scene._toast_left <= 0.0:
 		_scene._hint.offset_top = _hint_top
+		_scene._hint.text = ""  # The room's keys do nothing during the talk.
 	if _after != "" and _scene._toast_left <= 0.0:
 		_scene._toast(_after)
 		_after = ""

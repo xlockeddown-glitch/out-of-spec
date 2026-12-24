@@ -429,6 +429,11 @@ func test_the_talk_ends_cleanly_when_something_else_happens() -> String:
 			var panel: BurrowLastUi = scene.visit.panel
 			if panel == null or not RoverController.input_blocked:
 				return "No talk."
+			scene._toast_left = 0.0
+			scene._update_hint(0.1)
+			scene.visit._process(0.0)
+			if scene._hint.text != "":
+				return "The room's keys are still on offer: " + scene._hint.text
 			match how:
 				"scene gone":
 					return ""
