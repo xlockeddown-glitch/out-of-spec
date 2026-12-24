@@ -63,13 +63,27 @@ func test_refusals_and_guest_alone() -> String:
 		if net._ask(guest, ENTER) != answer or w._side_passes.get(who, []).size() != 1:
 			return why + "Double press changed the landing"
 		_say(w, who, RelayHut.ID, RelayHut.SPAWN)
+		if w.is_in_area(who):
+			return "Guest landed in the hut without the walk"
 		_say(w, who, WhiteWalk.ID, WhiteWalk.ROUTE[2])
 		if w.is_in_area(who):
 			return why + "Wrong landing or skipped walk"
 		_say(w, who, WhiteWalk.ID, WhiteWalk.ROUTE[0])
 		if not w.is_in_area(who, WhiteWalk.ID) or w.is_in_area(farm.local_player_id):
 			return why + "Wrong guest"
-		return why + _refused(farm, who, "foot"))
+		why += _refused(farm, who, "foot")
+		_say(w, who, RelayHut.ID, RelayHut.SPAWN)
+		if not w.is_in_area(who, WhiteWalk.ID):
+			return "Guest went straight from post to hut"
+		w._on_player_left(who)
+		if w.is_in_area(who) or w._side_passes.has(who) or w._side_left.has(who):
+			return "The walk kept a departed guest"
+		net._walk(who, SnowBank.FRONT)
+		w.open_side_door(who, WhiteWalk.DOOR, Time.get_ticks_msec() - CoopWalkers.ARRIVAL_MS - 1)
+		_say(w, who, WhiteWalk.ID, WhiteWalk.ROUTE[0])
+		if w.is_in_area(who):
+			return "Expired bank pass admitted the guest"
+		return why)
 
 
 func _say(w: Node, who: String, id: String, cell: Vector2i) -> void:
