@@ -171,3 +171,16 @@ func test_bolt_stays_on_floor() -> String:
 				return "Pim left the path to %d." % n
 			last = cell
 	return ""
+
+func test_sixty_days_after_load() -> String:
+	return Solo.new()._with(func(farm: Node, _who: String) -> String:
+		var copy: Node = Offers.new()._farm()
+		var why: String = copy.farm_from_dict(Offers.new()._saved(farm))
+		var last: int = 0
+		for day: int in 60:
+			var nook: int = Q.daily_nook(farm, day)
+			if nook == last or nook < 1 or nook > 9 or nook != Q.daily_nook(copy, day):
+				why = "Repeated or changed on day %d." % day
+			last = nook
+		copy.free()
+		return why)

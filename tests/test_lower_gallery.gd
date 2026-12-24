@@ -91,6 +91,24 @@ func _walk(yard: RefCounted) -> String:
 		GameState.side_changed.emit()
 		if not is_instance_valid(room._pim) or (room._pim.speed_mps > 0) != (stage == "bolted"):
 			why = "Missing dash or reveal."
+	var saved: Array = [GameClock.elapsed_days, GameState.second_state, GameState.breakfast_stage, GameState.side_state.duplicate(true)]
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+	GameState.breakfast_stage = ""
+	var nook: int = Q.daily_nook(GameState, 7)
+	for choice: String in SomewhereCase.CHOICES:
+		GameState.second_state = {SomewhereCase.KEY: {"choice": choice}}
+		room.use("C")
+		if hall._hint.text != Q.line("report") % ["C", Q.said("C", str(nook))]:
+			why = "Wrong daily distance."
+		room.use(str(nook % 9 + 1))
+		if hall._hint.text != Q.line("empty"):
+			why = "Wrong curtain."
+		room.use(str(nook))
+		if hall._hint.text != Q.line(choice) or not is_instance_valid(room._pim) or saved[3] != GameState.side_state:
+			why = "Wrong daily reveal."
+	GameClock.elapsed_days = saved[0]
+	GameState.second_state = saved[1]
+	GameState.breakfast_stage = saved[2]
 	hall.free()
 	var gallery_us: int = 1 << 60
 	var cave_us: int = 1 << 60

@@ -9,6 +9,8 @@ const TINT: Array[Color] = [Color("#eb727c"), Color("#66dccc"), Color("#ffd076")
 static var _scenery: PackedScene
 var scene: WalkAreaScene
 var slate := SubViewport.new()
+var chime := AudioStreamPlayer.new()
+var _passing: bool
 var _seen: String
 var _pim: NpcFigure
 
@@ -41,6 +43,9 @@ func build(parent: WalkAreaScene) -> void:
 	scene._torch.visible = false
 	CoopWalkers.area_moved(G.ID, scene.walker.global_position, scene.walker.rotation.y, 0.0)
 	add_child(_fixed_scenery(scene.area))
+	chime.stream = SingingCaveSounds.CHIME
+	chime.volume_db = -24
+	add_child(chime)
 	for spot: String in G.CELLS:
 		var text: String = Q.line("nook" if spot.is_valid_int() else "post") % spot if spot.length() == 1 else Q.line(spot)
 		scene._click(scene.area.cell_to_world(G.CELLS[spot]), "[%s] %s" % [Controls.prompt(&"interact"), text], use.bind(spot), "gallery:" + spot, true)
@@ -64,6 +69,15 @@ func build(parent: WalkAreaScene) -> void:
 	_seen = GameState.side_state[Q.ID].stage
 	GameState.side_changed.connect(_refresh)
 	_refresh()
+
+func _process(_delta: float) -> void:
+	var at: Vector3 = scene.area.cell_to_world(G.CELLS.tubes)
+	var near: bool = scene.walker.position.distance_to(at) < 1.9
+	for friend: Node3D in scene.friends.values():
+		near = near or friend.global_position.distance_to(at) < 1.9
+	if near and not _passing:
+		chime.play()
+	_passing = near
 
 func _refresh() -> void:
 	slate.get_child(0).queue_redraw()
@@ -100,6 +114,17 @@ func use(spot: String) -> void:
 		scene._toast(Q.line(spot + "_hint"))
 		return
 	var stage: String = GameState.side_state[Q.ID].stage
+	if stage == "found" and spot.length() == 1:
+		var n: int = Q.daily_nook(GameState, GameClock.get_day_index())
+		var message: String = Q.line("hours" if spot in Q.POSTS else "empty")
+		if Q.pim_in_gallery(GameState):
+			if spot in Q.POSTS:
+				message = Q.line("report") % [spot, Q.said(spot, str(n))]
+			elif spot == str(n):
+				reveal(n)
+				message = Q.line(SomewhereCase.of(GameState.second_state).choice)
+		scene._toast(message)
+		return
 	var bit: int = -1
 	if stage == "agreed" and spot in ["lamp", "A"]:
 		bit = int(spot == "A")

@@ -70,6 +70,7 @@
       "tubes_hint": "Somebody hung these by size, more or less.",
       "nook": "Nook %s", "post": "Post %s", "report": "BALLAST: From post %s? %d m, about.",
       "hour": "A miss takes an hour.", "board": "GONE HIDING. P.",
+      "hours": "Pim hides from 10:00 to 16:00, after breakfast.",
       "empty": "Only a curtain.", "go": "Home at breakfast, hiding by ten!",
       "stay": "Nana says one more round. Nana always says that."
     }

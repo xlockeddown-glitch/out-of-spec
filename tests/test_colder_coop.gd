@@ -25,6 +25,8 @@ func _play(farm: Node, guest: Node, nook: int, host: bool) -> String:
 	var copy: Node = guest.commands.state
 	if not net._both(func() -> bool: return QuestEngine.is_done(copy, Q.ID) and copy.side_state == farm.side_state):
 		return "Guest missed the ending."
+	if Q.daily_nook(copy, 7) != Q.daily_nook(farm, 7):
+		return "Today’s hiding place differs."
 	return "" if Q.second(copy) == nook else "Different nook after sync."
 
 func test_shared_rings_and_same_second() -> String:

@@ -143,7 +143,7 @@ static func card(row: Dictionary, spot: String = "A", farm: Node = GameState) ->
 			page.action = &"side_answer"
 			page.choices = {float(spot): line("look")}
 	else:
-		lines.append(line("found"))
+		lines.append(line("hours"))
 	return page
 
 static func pim_in_gallery(farm: Node) -> bool:
@@ -152,3 +152,7 @@ static func pim_in_gallery(farm: Node) -> bool:
 		return stage in ["agreed", "halved", "bolted"]
 	var day: int = GameClock.get_day_index()
 	return not breakfast(farm) and GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, 10) and GameClock.elapsed_days < GameClock.elapsed_at_hour(day, 16)
+
+static func daily_nook(farm: Node, day: int) -> int:
+	# Rotate between three groups so adjacent days can never draw the same curtain.
+	return 1 + posmod(day, 3) + 3 * SideCase.seeded(farm, ID, day).randi_range(0, 2)
