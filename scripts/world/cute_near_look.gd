@@ -7,6 +7,8 @@ extends RefCounted
 const MODELS: String = "res://assets/voxels_cute/%s.glb"
 const POST_HEIGHT_M: float = 3.0
 
+const Shore = preload("res://scripts/world/water_edges.gd")
+
 ## The pool's outline is worked out in this many directions.
 const TURNS: int = 96
 const WATER_RINGS: int = 10
@@ -210,6 +212,11 @@ static func add_pool(parent: Node3D) -> void:
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(pool)
 
+	# Both ends of the wrap sample the same wind field. Hold it along each spoke.
+	var wind: Array[Vector2] = []
+	for turn: int in TURNS:
+		var edge := Terrain.WASH_AT + _way(turn) * shore[turn]
+		wind.append(Vector2(Shore.wind(edge * 0.79), Shore.wind(edge * 0.57 + Vector2(9, 4))))
 	var bank: ArrayMesh = _rings(BANK_RINGS, func(tool: SurfaceTool, ring: int, turn: int) -> void:
 		var share: float = float(ring) / BANK_RINGS
 		var way: Vector2 = _way(turn)
@@ -217,8 +224,11 @@ static func add_pool(parent: Node3D) -> void:
 		var out: float = lerpf(shore[turn] * 0.75, Terrain.WASH_REACH + 0.25, pow(share, 1.5))
 		var at: Vector2 = Terrain.WASH_AT + way * out
 		var from_m: float = way.length() * (out - shore[turn])
-		var level: float = Terrain.WASH_LEVEL_M + WATER_LIFT_M + 0.02 + 0.04 * minf(from_m, 1.0)
-		var colour: Color = WET.lerp(SAND, smoothstep(0.0, 0.3, from_m)).lerp(GROUND, smoothstep(BEACH_M * 0.6, BEACH_M * 1.6, from_m))
+		var gust: Vector2 = wind[turn]
+		var wet := lerpf(0.12, 0.38, gust.x)
+		var tongue := lerpf(0.47, 1.65, gust.y)
+		var colour := WET.lerp(SAND, smoothstep(-0.07, wet, from_m))
+		colour = colour.lerp(GROUND, smoothstep(0.45 * tongue, tongue + 0.45, from_m))
 		colour.a = 1.0 - smoothstep(0.75, 1.0, share)
 		tool.set_color(colour)
 		# Kept for settle_bank, which clears and restores the colour's own.
@@ -228,9 +238,11 @@ static func add_pool(parent: Node3D) -> void:
 		for side: int in 8 if from_m < BEACH_M else 0:
 			lie = maxf(lie, _ground_m(at + Vector2.from_angle(TAU * side / 8.0) * 0.1))
 		lie += BANK_LIFT_M
-		if from_m >= 0.0 and from_m < 1.0:
-			# Eased out, so the sand has no step where this ends.
-			lie = maxf(lie, lerpf(level, lie, smoothstep(0.6, 1.0, from_m)))
+		# Close the gap under the sheet before its last edge, even on the low stretches.
+		var level := Terrain.WASH_LEVEL_M + WATER_LIFT_M + 0.017 + minf(from_m, 0.5) * 0.29
+		lie = maxf(lie, lerpf(level, lie, smoothstep(0.34, 1.0, from_m)))
+		var ridge := from_m - 0.23 * gust.y
+		lie += 0.14 * gust.x * smoothstep(-0.56, 0.03, ridge) * (1.0 - smoothstep(0.05, tongue, ridge))
 		tool.add_vertex(Vector3(at.x, lie, at.y)))
 	var sand := StandardMaterial3D.new()
 	sand.vertex_color_use_as_albedo = true
@@ -241,6 +253,18 @@ static func add_pool(parent: Node3D) -> void:
 	var beach: MeshInstance3D = _drawn(bank, "Bank")
 	beach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beach)
+
+	# Stay on the protected shelf. The wide southern ford passes between these outcrops.
+	var stones := Shore.new()
+	var turns: Array[int] = [0, 24, 48, 58, 86]
+	for i: int in turns.size():
+		var turn := turns[i]
+		var out := _way(turn).normalized()
+		var at := Terrain.WASH_AT + _way(turn) * shore[turn] - out * (0.04 if i == 1 else 0.12)
+		stones.group(at, out, [0.41, 0.33, 0.39, 0.32, 0.35][i], Terrain.WASH_LEVEL_M + WATER_LIFT_M, i)
+	var drawing := _drawn(stones.mesh(), "PondStones")
+	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(drawing)
 
 
 ## Clears the bank where the ground under it has been dug or levelled, so no sand hangs over a
