@@ -7,6 +7,7 @@ const Patch: GDScript = preload("res://tests/test_claim_patch.gd")
 const Paths: GDScript = preload("res://tests/test_drawn_paths.gd")
 const ORE_SEEDS: int = 50
 const SEEDS: Array[int] = [0, 7, 99, 357, 424242]
+const FAR_M: float = 5.0  # A piece this far off the circle is none of the camp's business.
 const QUEST_GAP_M: float = 8.0
 const RISE_M: float = 0.58
 const PARTS: Array[String] = ["Desk", "Board", "PonchoLine", "Tent1", "Tent2", "Tent3", "MeterRack", "SunCard", "SocietyRover"]
@@ -162,48 +163,33 @@ func test_no_farm_has_ore_or_rocks_under_the_camp() -> String:
 	return "" if bad.is_empty() else "%d things are under the camp: %s" % [bad.size(), ", ".join(bad.slice(0, 6))]
 
 
-## Everything a farm's seed puts out, listed piece by piece so that a failure names what was there.
+## Everything a farm's seed draws, looked at piece by piece so that a failure names what was there. What is
+## laid on the circle stays in the layouts (nothing else may move for the camp) and is only not drawn.
 func test_nothing_a_seed_puts_out_is_on_the_camp() -> String:
 	var bad: Array[String] = []
+	var left_out: Dictionary[String, int] = {}
 	var was: int = GameState.world_seed
 	var paths: RefCounted = Paths.new()
 	for world_seed: int in SEEDS:
 		paths._enter_world(world_seed)
 		paths._forget()
-		for prop: Dictionary in SurfaceScatter.props(world_seed):
-			if UmbraCamp.covers(prop["at"]):
-				bad.append("seed %d scatter %s at %s" % [world_seed, prop["kind"], prop["at"]])
+		for thing: Array in _laid(world_seed):
+			var layer: String = thing[0]
+			var at: Vector2 = thing[1]
+			var on_camp: bool = _reaches(at, thing[2])
+			var drawn: bool = thing[3]
+			if on_camp and drawn:
+				bad.append("seed %d %s at %s" % [world_seed, layer, at])
+			elif on_camp:
+				left_out[layer] = left_out.get(layer, 0) + 1
+			elif not drawn and layer not in ["scatter", "env"] and not UmbraCamp.covers(at, FAR_M):
+				bad.append("seed %d %s missing at %s, off the camp" % [world_seed, layer, at])
 		for plant: HillDressing.Placed in HillDressing.plants(world_seed):
 			if _reaches(Vector2(plant.at.x, plant.at.z), plant.half_m()):
 				bad.append("seed %d plant at %s" % [world_seed, plant.at])
-		for prop: Dictionary in BigScatter.props(world_seed):
-			var size: Vector3 = prop["size"]
-			if _box_reaches(LandmarkDressing.footprint(prop["at"], Vector2(size.x, size.z))):
-				bad.append("seed %d big %s at %s" % [world_seed, prop["kind"], prop["at"]])
-		for prop: Dictionary in EnvScatter.permanent_props(world_seed):
-			if UmbraCamp.covers(prop["at"]):
-				bad.append("seed %d %s at %s" % [world_seed, prop["model"], prop["at"]])
 		for piece: Dictionary in MapFillNear.layout(world_seed):
 			if _reaches(piece["at"], piece["radius"]):
 				bad.append("seed %d map fill %s at %s" % [world_seed, piece["kind"], piece["at"]])
-		var outer := OuterFill.new()
-		outer.layout(world_seed)
-		for piece: Dictionary in outer.pieces:
-			if _reaches(piece["at"], piece["radius"]):
-				bad.append("seed %d outer fill at %s" % [world_seed, piece["at"]])
-		var borders: Dictionary[String, Array] = FarmBorders.layout(world_seed, FarmEdges.keep_clear(world_seed), outer,
-				FarmEdges.anchors(world_seed, outer.pieces))
-		for stone: Dictionary in borders["stones"]:
-			var half: Vector3 = stone["size"]
-			if _reaches(stone["at"], maxf(half.x, half.z)):
-				bad.append("seed %d border stone at %s" % [world_seed, stone["at"]])
-		for drift: Dictionary in borders["drifts"]:
-			if UmbraCamp.covers(drift["at"]):
-				bad.append("seed %d border drift at %s" % [world_seed, drift["at"]])
-		for foot: Dictionary in FarmEdges.layout_feet(world_seed, outer.pieces):
-			if UmbraCamp.covers(foot["at"]):
-				bad.append("seed %d edge pebbles at %s" % [world_seed, foot["at"]])
-		outer.free()
 		for piece: Dictionary in RoadEdges.pieces(world_seed):
 			if _box_reaches(piece["foot"]):
 				bad.append("seed %d road edge at %s" % [world_seed, piece["at"]])
@@ -214,7 +200,86 @@ func test_nothing_a_seed_puts_out_is_on_the_camp() -> String:
 	paths._enter_world(was)
 	paths._forget()
 	OrePocket.reset()
-	return "" if bad.is_empty() else "%d things are on the camp: %s" % [bad.size(), ", ".join(bad.slice(0, 8))]
+	print("Left out on the camp, seeds %s: %s" % [SEEDS, left_out])
+	for layer: String in ["scatter", "big", "env", "border stone", "edge"]:
+		if not left_out.has(layer):
+			bad.append("no seed here lays any %s on the camp, so this says nothing about it" % layer)
+	return "" if bad.is_empty() else "%d problems: %s" % [bad.size(), ", ".join(bad.slice(0, 8))]
+
+
+## What `world_seed` lays on the whole map, as built: [layer, at, reach, whether it is drawn].
+func _laid(world_seed: int) -> Array[Array]:
+	var out: Array[Array] = []
+	var land := Node3D.new()
+	var scatter := SurfaceScatter.new()
+	land.add_child(scatter)
+	scatter.build(world_seed)
+	for i: int in scatter._transforms.size():
+		var at: Vector3 = scatter._transforms[i].origin
+		out.append(["scatter", Vector2(at.x, at.z), 0.0, not scatter._hidden.has(i)])
+	var big: Array[Dictionary] = BigScatter.props(world_seed)
+	for i: int in big.size():
+		var size: Vector3 = big[i]["size"]
+		var shown: bool = scatter.big._bodies[i].visible or not scatter.big._shapes[i].disabled
+		out.append(["big", big[i]["at"], minf(size.x, size.z) * 0.5, shown])
+	var env := EnvDressing.new()
+	land.add_child(env)
+	env.build(world_seed, 1)
+	for group: Node3D in [env._permanent, env._season]:
+		for prop: Node3D in group.get_children():
+			out.append(["env", Vector2(prop.position.x, prop.position.z), 0.5, prop.visible])
+	var outer := OuterFill.new()
+	outer.name = "OuterFill"
+	land.add_child(outer)
+	outer.build(world_seed)
+	for i: int in outer.pieces.size():
+		out.append(["outer", outer.pieces[i]["at"], outer.pieces[i]["radius"], not outer._hidden.has(i)])
+	var edges := FarmEdges.new()
+	edges.name = "FarmEdges"
+	land.add_child(edges)
+	edges.build(world_seed)
+	for i: int in edges.feet.size():
+		out.append(["edge", edges.feet[i]["at"], 0.0, not edges._hidden.has(i)])
+	var borders := FarmBorders.new()
+	land.add_child(borders)
+	borders.build(world_seed)
+	for i: int in borders.stones.size():
+		var half: Vector3 = borders.stones[i]["size"]
+		out.append(["border stone", borders.stones[i]["at"], maxf(half.x, half.z), not borders._hidden.has(i)])
+	for i: int in borders.drifts.size():
+		out.append(["border drift", borders.drifts[i]["at"], 0.0, not borders._hidden.has(borders.stones.size() + i)])
+	land.free()
+	return out
+
+
+## No seed here lays far fill or a weather patch on the circle, so one of each is moved there.
+func test_far_fill_and_weather_patches_are_not_drawn_on_the_camp() -> String:
+	var outer := OuterFill.new()
+	outer.build(SEEDS[0])
+	var before: int = outer._hidden.size()
+	outer.pieces[0]["cells"] = [Terrain.cell_at(UmbraCamp.CENTER)]
+	outer._refresh()
+	var problem: String = ""
+	if before != 0 or outer._hidden.keys() != [0]:
+		problem = "Only the piece moved to the camp should go: %d before, %s after." % [before, outer._hidden.keys()]
+	outer.free()
+	var env := EnvDressing.new()
+	env.build(SEEDS[0], 1)
+	var spots: Array[Dictionary] = [{"kind": &"sand", "at": UmbraCamp.CENTER + Vector2(9.5, 0), "rx": 1.0, "rz": 1.0, "yaw": 0.0},
+			{"kind": &"sand", "at": UmbraCamp.CENTER + Vector2(14, 0), "rx": 1.0, "rz": 1.0, "yaw": 0.0}]
+	env._build_decals(spots)
+	env._refresh_visibility()
+	if problem == "" and (env._decal_groups.is_empty() or _patches(env) != 1):
+		problem = "One of two sand patches should be drawn, not %d." % _patches(env)
+	env.free()
+	return problem
+
+
+func _patches(env: EnvDressing) -> int:
+	var count: int = 0
+	for group: Dictionary in env._decal_groups:
+		count += (group["multi"] as MultiMesh).visible_instance_count
+	return count
 
 
 func test_no_story_track_or_footpath_crosses_the_camp() -> String:
@@ -292,7 +357,7 @@ func test_an_old_farm_that_built_there_gets_it_all_back() -> String:
 	farm.structures[crate] = { "kind": "storage_crate", "rot": 0, "wear": 0 }
 	farm.stone_pieces[wall] = StonePieces.WALL
 	farm.stone = 5
-	var parked := Transform3D(Basis.IDENTITY, Vector3(UmbraCamp.CENTER.x, 0, UmbraCamp.CENTER.y))
+	var parked := Transform3D(Basis.IDENTITY, Vector3(UmbraCamp.CENTER.x, _ground(UmbraCamp.CENTER), UmbraCamp.CENTER.y))
 	farm.rover_transforms[farm.ROVER] = parked
 	var stone: int = farm.stone + StonePieces.cost(StonePieces.WALL)
 	var credits: int = farm.credits
@@ -308,7 +373,7 @@ func test_an_old_farm_that_built_there_gets_it_all_back() -> String:
 		problem = "There should be %d stone and %d credits, got %d and %d." % [stone, credits, farm.stone, farm.credits]
 	elif not farm.dug.has(outside):
 		problem = "A hole off the camp is none of our business."
-	elif farm.rover_transforms[farm.ROVER] != parked:
+	elif farm.rover_transforms[farm.ROVER].origin.distance_to(parked.origin) > 0.3:
 		problem = "A rover may stay parked there."
 	elif farm.phone_count != phoned + 1 or not UmbraCamp.SETTLE_PHONE in farm.phone_log:
 		problem = "One phone message should say so."
@@ -317,6 +382,104 @@ func test_an_old_farm_that_built_there_gets_it_all_back() -> String:
 	farm.free()
 	FarmCommands.guest = held_guest
 	return problem
+
+
+## Every kind of structure and stone piece, holes, a rover down in one and a walker, all on the circle or over
+## its rim, through a real save: it loads, all of it is given back once, and a guest's copy matches the host's.
+func test_a_crowded_old_farm_loads_and_is_paid_once() -> String:
+	var held_guest: bool = FarmCommands.guest
+	var held_walkers: Dictionary = CoopWalkers.out.duplicate(true)
+	FarmCommands.guest = false
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var farms: Array[Node] = []
+	for i: int in 3:
+		var farm: Node = GameStateScript.new()
+		farm.build_registry()
+		farm.set_world_seed(561)
+		root.add_child(farm)
+		farms.append(farm)
+	var problem: String = _crowded_problem(farms[0], farms[1], farms[2])
+	for farm: Node in farms:
+		farm.free()
+	CoopWalkers.out.assign(held_walkers)
+	Terrain.use_pads([] as Array[Vector2i], {} as Dictionary[Vector2i, int])
+	FarmCommands.guest = held_guest
+	return problem
+
+
+## Puts one of everything on `farm`. Returns how many things, or -1 when one had no room.
+func _crowd(farm: Node, rover_hole: Vector2i) -> int:
+	var used: Dictionary[Vector2i, bool] = {rover_hole: true}
+	farm.dug[rover_hole] = 1
+	var free: Array[Vector2i] = _cells()
+	for piece: int in [StonePieces.WALL, StonePieces.PAD, StonePieces.CHANNEL]:
+		var at: Vector2i = free[piece * 2]
+		farm.stone_pieces[at] = piece
+		used[at] = true
+	var count: int = 4
+	var kinds: Array[String] = []
+	for spec: Dictionary in Structures.KINDS:
+		kinds.append(spec["id"])
+	kinds.sort_custom(func(a: String, b: String) -> bool:
+		return Structures.footprint(Vector2i.ZERO, a, 0).size() > Structures.footprint(Vector2i.ZERO, b, 0).size())
+	for kind: String in kinds:
+		var put: bool = false
+		for cell: Vector2i in free:
+			var cells: Array = Structures.footprint(cell, kind, 0)
+			if cells.any(func(c: Vector2i) -> bool: return used.has(c)):
+				continue
+			for c: Vector2i in cells:
+				used[c] = true
+			farm.structures[cell] = {"kind": kind, "rot": 0, "day_built": 1, "wear": 0}
+			count += 1
+			put = true
+			break
+		if not put:
+			return -1
+	return count
+
+
+func _crowded_problem(old: Node, host: Node, joiner: Node) -> String:
+	var hole: Vector2i = Terrain.cell_at(UmbraCamp.CENTER)
+	var count: int = _crowd(old, hole)
+	if count < 0:
+		return "The circle has no room for one of everything."
+	var at: Vector2 = (Vector2(hole) + Vector2.ONE * 0.5) * Terrain.CELL_M
+	var flat: float = Terrain.height(at, {} as Dictionary[Vector2i, int])
+	old.rover_transforms[old.ROVER] = Transform3D(Basis.IDENTITY, Vector3(at.x, Terrain.height(at, old.dug), at.y))
+	CoopWalkers.out.assign({"friend": [at.x, Terrain.height(at, old.dug), at.y]})
+	old.stone = 7
+	var stone: int = 7
+	var credits: int = old.credits
+	for record: Dictionary in old.structures.values():
+		stone += int(Structures.cost_of(record["kind"]).get("stone", 0))
+		credits += int(Structures.cost_of(record["kind"]).get("credits", 0))
+	for piece: int in old.stone_pieces.values():
+		stone += StonePieces.cost(piece)
+	var why: String = host.farm_from_dict(old.farm_to_dict())
+	if why != "":
+		return "The old farm no longer loads: %s" % why
+	if not host.structures.is_empty() or not host.stone_pieces.is_empty() or not host.dug.is_empty():
+		return "Left on the camp: %s, %s, %s." % [host.structures, host.stone_pieces, host.dug]
+	if host.stone != stone or host.credits != credits:
+		return "%d things should pay %d stone and %d credits, got %d and %d." % [count, stone, credits, host.stone, host.credits]
+	var rover_y: float = (host.rover_transforms[host.ROVER] as Transform3D).origin.y
+	if rover_y < flat - 0.01:
+		return "The rover is %.2f m under the filled hole." % (flat - rover_y)
+	if float(CoopWalkers.out["friend"][1]) < flat - 0.01:
+		return "The walker is under the filled hole."
+	if (host.phone_log as Array).count(UmbraCamp.SETTLE_PHONE) != 1:
+		return "One phone message should say so."
+	var saved: Dictionary = host.farm_to_dict()
+	why = host.farm_from_dict(saved)
+	if why != "" or host.stone != stone or host.credits != credits or (host.phone_log as Array).count(UmbraCamp.SETTLE_PHONE) != 1:
+		return "A second load changed the farm: %d stone, %d credits. %s" % [host.stone, host.credits, why]
+	FarmCommands.guest = true
+	why = joiner.farm_from_dict(saved)
+	FarmCommands.guest = false
+	if why != "" or joiner.stone != stone or joiner.credits != credits or not joiner.structures.is_empty() or not joiner.dug.is_empty():
+		return "A guest's copy differs from the host's. %s" % why
+	return ""
 
 
 func test_a_farm_with_nothing_there_gets_no_message() -> String:

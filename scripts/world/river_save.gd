@@ -96,6 +96,8 @@ static func _settle_burrow_end(gs: Node) -> int:
 static func _settle_umbra_camp(gs: Node) -> int:
 	var mine: Callable = UmbraCamp.on_footprint
 	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
+	if taken > 0:
+		gs._lift_to_ground()  # a rover parked in a hole there stands on the filled ground
 	if taken > 0 and gs.is_inside_tree():
 		gs.post_phone(UmbraCamp.SETTLE_PHONE)
 	return taken

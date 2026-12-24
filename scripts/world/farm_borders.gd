@@ -120,7 +120,7 @@ class Taken:
 		boxes.append_array(WonkyColony.footprints())
 		for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
 				GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(),
-				QuillShip.landmark_footprints(), UmbraCamp.landmark_footprints(), {"yard": GroundfallCamp.YARD}]:
+				QuillShip.landmark_footprints(), {"yard": GroundfallCamp.YARD}]:
 			boxes.append_array(feet.values())
 		var boulders: Dictionary[StringName, Vector2] = FarmBoulders.layout(world_seed)
 		for id: StringName in boulders:

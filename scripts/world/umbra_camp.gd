@@ -77,8 +77,14 @@ static func covers(at: Vector2, grow: float = 0.0) -> bool:
 	return at.distance_to(CENTER) < CLEAR_M + grow
 
 
-## True for a cell the circle touches. Asked for every cell of the map, so worked out once.
+## True for a cell the circle touches.
 static func on_footprint(cell: Vector2i) -> bool:
+	return cells().has(cell)
+
+
+## The cells the circle touches, worked out once. What a seed lays on them is laid as ever and then not
+## drawn (the layers' _refresh), so no piece elsewhere moves: the camp is in none of the layouts' own lists.
+static func cells() -> Dictionary[Vector2i, bool]:
 	if _cells.is_empty():
 		var size := Vector2.ONE * Terrain.CELL_M
 		var low := Vector2i(((CENTER - Vector2.ONE * CLEAR_M) / Terrain.CELL_M).floor())
@@ -88,7 +94,7 @@ static func on_footprint(cell: Vector2i) -> bool:
 				var corner: Vector2 = Vector2(x, z) * Terrain.CELL_M
 				if CENTER.distance_to(CENTER.clamp(corner, corner + size)) < CLEAR_M:
 					_cells[Vector2i(x, z)] = true
-	return _cells.has(cell)
+	return _cells
 
 
 # --- The camp ------------------------------------------------------------------------

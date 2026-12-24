@@ -361,8 +361,7 @@ static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 			BasaltDressing.landmark_footprints(SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
 			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
 			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
-			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints(),
-			UmbraCamp.landmark_footprints()]:
+			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints()]:
 		_mark_footprints(blocked, feet)
 	for box: Vector4 in LandingDressing.parts().values():
 		_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
@@ -748,6 +747,7 @@ func build(world_seed: int) -> void:
 	# Small rolls stay on the original lane, so hide any that sit on the live lanes and turning circles.
 	_lane_cells = BigScatter.lane_cells()
 	landmark_cells.merge(_lane_cells)
+	landmark_cells.merge(UmbraCamp.cells())
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true

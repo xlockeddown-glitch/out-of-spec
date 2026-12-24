@@ -17,6 +17,7 @@ const DECAL_LOOK: Dictionary[StringName, Array] = {
 	&"snow": [Color(0.90, 0.93, 0.96, 1.0), 1.0],
 	&"sand": [Color(0.72, 0.52, 0.32, 1.0), 1.0],
 }
+const CAMP_GAP_M: float = 1.0  ## Nothing is drawn this close to the Umbra camp, about half a prop.
 const DECAL_THICK_M: float = 0.04
 const DECAL_VARIANTS: int = 4 # [PLACEHOLDER] Seeded outlines per kind.
 const DECAL_SEGMENTS: int = 18 # [PLACEHOLDER]
@@ -222,7 +223,7 @@ func _refresh_decals() -> void:
 		var shown: int = 0
 		for decal: Dictionary in group["spots"]:
 			var at: Vector2 = decal["at"]
-			if _footprint_disturbed(at, float(decal["rx"])):
+			if _footprint_disturbed(at, float(decal["rx"])) or UmbraCamp.covers(at, maxf(decal["rx"], decal["rz"])):
 				continue
 			var basis := Basis(Vector3.UP, float(decal["yaw"])) * Basis.from_scale(Vector3(decal["rx"], 1.0, decal["rz"]))
 			multi.set_instance_transform(shown, Transform3D(basis, Vector3(at.x, Terrain.height(at, {}, true) + DECAL_THICK_M * DECAL_CENTRE_LIFT, at.y)))
@@ -320,4 +321,5 @@ func _refresh_visibility() -> void:
 			if node == null:
 				continue
 			var cell: Vector2i = Terrain.cell_at(Vector2(node.position.x, node.position.z))
-			node.visible = GameState.dug.get(cell, 0) <= 0 and not GameState.stone_pieces.has(cell)
+			node.visible = (GameState.dug.get(cell, 0) <= 0 and not GameState.stone_pieces.has(cell)
+					and not UmbraCamp.covers(Vector2(node.position.x, node.position.z), CAMP_GAP_M))
