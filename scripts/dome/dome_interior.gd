@@ -223,6 +223,7 @@ func _ready() -> void:
 	$UI.add_child(ToolRollUI.new())
 	$UI.add_child(NotebookUI.new())
 	$UI.add_child(PickerUI.new())
+	$UI.add_child(ChapterWatch.new())
 	$UI.add_child(ControlsGuideUI.new())
 	$UI.add_child(QuestsUI.new())
 	$UI.add_child(CoopUI.new())

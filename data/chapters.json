@@ -1,0 +1,34 @@
+{
+  "chapters": [
+    {
+      "id": "arrival",
+      "title": "Every Sticker Counts",
+      "line": "Two standards, one spider, five years. The spider came in a takeout box.",
+      "hint": ""
+    },
+    {
+      "id": "trusted",
+      "title": "Trust, but Verify",
+      "line": "The robot says it is right. That is a good start. Now ask it how it knows.",
+      "hint": "OIRM has to like you first."
+    },
+    {
+      "id": "approx",
+      "title": "Approximately Fine",
+      "line": "Everything in the colony has a green sticker. Nothing in the colony agrees.",
+      "hint": "Somebody will ring the radio in the dome. Do pick up."
+    },
+    {
+      "id": "silk",
+      "title": "The Silk Standard",
+      "line": "Every chain has to end somewhere. This one ends in your conservatory.",
+      "hint": "Four inspectors, two mornings."
+    },
+    {
+      "id": "export",
+      "title": "Sealed by Lin",
+      "line": "First cargo off Mars: certified silk, some turnips, and one botanist who did not scream.",
+      "hint": "It leaves from your own landing pad."
+    }
+  ]
+}

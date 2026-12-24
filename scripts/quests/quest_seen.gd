@@ -6,6 +6,7 @@ extends RefCounted
 ## A quest is keyed by the farm's seed, its id, and for a daily quest today's day.
 
 const SECTION: String = "seen"
+const CHAPTER_SECTION: String = "chapters"
 
 ## Overridable so a test writes elsewhere.
 static var path: String = "user://quests_seen.cfg"
@@ -65,6 +66,29 @@ static func mark_seen(rows: Array) -> void:
 	if changed:
 		_config().save(path)
 		_notify()
+
+
+## Key a chapter is remembered by for this farm seed and local player.
+static func chapter_key(id: String) -> String:
+	return "%s|%s|%s" % [GameState.world_seed, GameState.local_player_id, id]
+
+
+static func chapter_seen(id: String) -> bool:
+	return _config().has_section_key(CHAPTER_SECTION, chapter_key(id))
+
+
+## Marks every chapter id in `ids` seen and saves once if anything changed.
+## Does not notify quest-board listeners.
+static func mark_chapters(ids: Array) -> void:
+	var changed: bool = false
+	for item: Variant in ids:
+		var chapter_id: String = str(item)
+		if chapter_id == "" or chapter_seen(chapter_id):
+			continue
+		_config().set_value(CHAPTER_SECTION, chapter_key(chapter_id), true)
+		changed = true
+	if changed:
+		_config().save(path)
 
 
 static func _notify() -> void:
