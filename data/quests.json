@@ -1530,6 +1530,20 @@
         {"id": "cards", "when": "state_is", "state": "bridge_choice", "is": ["cards"], "phone": "npcs/odalys/quests/whose_meter_done_cards", "keepsake": "wendells_card"}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/whose_meter_done"}},
+    {
+      "_note": "[PLACEHOLDER] Draft offer, steps and thanks.",
+      "id": "eight_months_late", "kind": "story", "giver": "wendell", "title": "Eight Months Late", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "whose_meter"}, "offer": {"when": "always"},
+      "offer_line": "We have come down for Juniper's birthday. She turns 24 on Tuesday. Might you hold the other end of the bunting? In triplicate, if possible.",
+      "steps": [
+        {"id": "asked", "text": "Help Wendell hang the bunting down in B Shift.", "check": "side_stage", "quest": "eight_months_late", "is": ["asked", "aged", "told", "gathered", "party", "rung"]},
+        {"id": "aged", "text": "Compare the timecards with the shift log. Work out Juniper's age in Earth days.", "check": "side_stage", "quest": "eight_months_late", "is": ["aged", "told", "gathered", "party", "rung"]},
+        {"id": "told", "text": "Tell Wendell quietly at the shift log.", "check": "side_stage", "quest": "eight_months_late", "is": ["told", "gathered", "party", "rung"]},
+        {"id": "gathered", "text": "Go down the ladder to the Deep Lockers. Find six parcels put by for the right day.", "check": "side_stage", "quest": "eight_months_late", "is": ["gathered", "party", "rung"]},
+        {"id": "party", "text": "Bring the presents to Juniper in B Shift.", "check": "side_stage", "quest": "eight_months_late", "is": ["party", "rung"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you. We shall celebrate on Earth time from now on."}
+    },
     {"id": "all_gauges_are_fine", "kind": "story", "giver": "chet", "title": "All Gauges Are Fine", "scope": "farm", "gates": {"quest_done": "calibrating_chet"},
       "_note": "Certainty Plus (docs/design/story-acts, slice 11). CertaintyCase brings the call. Hearing it is the whole quest: subscribing is not asked for. [PLACEHOLDER] words and pay, here and in presumed_innocent.",
       "offer": {"when": "state_is", "state": "certainty_stage", "is": ["called", "heard", "subscribed"]},

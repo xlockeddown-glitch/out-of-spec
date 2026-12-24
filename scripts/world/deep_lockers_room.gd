@@ -1,8 +1,8 @@
 class_name DeepLockersRoom
 extends Node3D
 
-const D := DeepLockers
-const P := BShiftProps
+const D := preload("res://scripts/world/deep_lockers.gd")
+const P := preload("res://scripts/world/b_shift_props.gd")
 var _scene: WalkAreaScene
 var _parcels: Dictionary[int, MeshInstance3D] = {}
 var _tap := AudioStreamPlayer3D.new()

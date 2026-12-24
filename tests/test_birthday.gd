@@ -1,0 +1,118 @@
+extends RefCounted
+
+const Q := preload("res://scripts/quest/birthday_quest.gd")
+const D := preload("res://scripts/world/deep_lockers.gd")
+const Offers := preload("res://tests/test_load_offers.gd")
+const ID: String = Q.ID
+const HOST: String = GameState.HOST_PLAYER_ID
+var solo := preload("res://tests/test_barrel_case.gd").new()
+var yard := preload("res://tests/test_maybe_yard.gd").new()
+
+static func stand(walkers: Node, key: String, who: String = HOST) -> void:
+	var here: bool = BShift.CELLS.has(key)
+	var area: WalkArea = WalkArea.get_area(BShift.ID if here else D.ID)
+	var at: Vector3 = area.cell_to_world(BShift.CELLS[key] if here else D.CELLS[key])
+	walkers.enter_area(who, area.id, [at.x, at.y, at.z, 0.0, 0.0])
+
+func test_the_earth_sum() -> String:
+	if absf(Q.BELL - 1.02749) > 0.000005 or Q.DAYS != 9007 or Q.EXTRA != 241 or Q.CALL != 121:
+		return "A longer day must make her older."
+	for value: float in [237.99, 238, 244, 244.01]:
+		if Q.new().judge(GameState, {}, value).right != (value in [238.0, 244.0]):
+			return "Wrong boundary at %s." % value
+	return ""
+
+func test_every_slip_costs_an_hour_and_survives_a_load() -> String:
+	return solo._with_farm(func(farm: Node, walkers: Node) -> String:
+		Offers._before_birthday(farm)
+		farm.side_quests()
+		farm.side_state[ID].merge({"stage": "asked", "found": 7}, true)
+		stand(walkers, "book")
+		for slip: Array in [[230, "divide"], [237.9, "divide"], [8528, "divide"], [8534, "divide"], [9004, "total"], [9010, "total"], [0, "zero"], [12, "compare"]]:
+			Q._last_ms = -1000
+			var before: float = GameClock.elapsed_days
+			var answer: Dictionary = farm.side_answer(ID, slip[0])
+			var again: Dictionary = farm.side_answer(ID, 241)
+			if answer.ok or not answer.line.contains(D.line(slip[1])) or absf(GameClock.elapsed_days - before - 1.0 / 24) > 1e-9 or again.ok or again.line != D.line("together"):
+				return "Slip %s: %s then %s" % [slip, answer, again]
+			var copy: Node = Offers.new()._farm()
+			var why: String = copy.farm_from_dict(Offers.new()._saved(farm))
+			var page: Dictionary = Q.card(copy.side_state[ID], "book")
+			copy.free()
+			if why != "" or D.line(slip[1]) not in page.lines:
+				return "Lost %s: %s" % [slip, why]
+		return "")
+
+func test_from_offer_to_party() -> String:
+	return solo._with_farm(func(farm: Node, walkers: Node) -> String:
+		stand(walkers, "wendell")
+		farm.side_quests()
+		if farm.quest_state.has(ID) or farm.side_step(ID, "talk").ok:
+			return "Early invitation."
+		Offers._before_birthday(farm)
+		farm.side_quests()
+		if ID not in farm.quest_state or not farm.side_step(ID, "talk").ok:
+			return "Missing invitation."
+		var before: float = GameClock.elapsed_days
+		var xp: int = farm.lab_xp
+		var cr: int = farm.credits
+		stand(walkers, "book")
+		if farm.side_answer(ID, 241).line != D.line("stamps") or farm.side_read(ID, 0).ok:
+			return "Missing readings or wrong station."
+		stand(walkers, "cards")
+		if not farm.side_read(ID, 0).ok or D.line("interval") in Q.card(farm.side_state[ID], "cards").lines:
+			return "The first bell gave the interval."
+		if not farm.side_read(ID, 1).ok or D.line("interval") not in Q.card(farm.side_state[ID], "cards").lines:
+			return "No interval."
+		stand(walkers, "book")
+		if farm.side_answer(ID, 241).line != D.line("log") or not farm.side_read(ID, 2).ok or not farm.side_answer(ID, 241).ok:
+			return "Log or sum failed."
+		stand(walkers, "wendell")
+		if farm.side_step(ID, "talk").line != D.line("private") or farm.side_state[ID].stage != "aged":
+			return "Juniper could hear."
+		stand(walkers, "book")
+		if not farm.side_step(ID, "talk").ok or farm.side_read(ID, 3).ok:
+			return "Door or wrong room."
+		for i: int in [7, 3, 8, 6, 4, 5]:
+			stand(walkers, str(i))
+			var got: Dictionary = farm.side_read(ID, i)
+			if not got.ok or farm.side_read(ID, i).ok or (i == 3 and got.line != "Four to go."):
+				return "Parcel %d: %s" % [i, got]
+		stand(walkers, "juniper")
+		if farm.side_state[ID].stage != "gathered" or not farm.side_step(ID, "serve").ok or farm.side_step(ID, "serve").ok or not QuestEngine.is_done(farm, ID):
+			return "Party should pay once without the chart."
+		return "" if farm.credits == cr and farm.lab_xp == xp + 90 and GameClock.elapsed_days == before else "Wrong cost or reward.")
+
+func test_one_of_each_person() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var result: String = await yard._held(func() -> String:
+		Offers._before_birthday(GameState)
+		GameState.quest_state.erase(ID)
+		GameState.side_state = SideCase.clean()
+		var bridge: SticksBridge = SticksBridge.build()
+		yard._tree().root.add_child(bridge)
+		var scene: WalkAreaScene = yard._scene(BShift.ID)
+		var room := scene.find_child("BShiftRoom", true, false) as BShiftRoom
+		var why: String = ""
+		for stage: String in ["before", "", "asked", "aged", "told", "gathered", "party", "tomorrow", "rung"]:
+			if stage == "":
+				GameState.side_quests()
+			elif stage == "tomorrow":
+				GameClock.elapsed_days += 1
+				GameClock.guest_time_shown.emit()
+				room._process(0)
+			elif stage != "before":
+				GameState.side_state[ID].stage = stage
+				GameState.side_state[ID].wait_until = GameClock.get_day_index() + 121
+				GameState.side_changed.emit()
+			var up: bool = stage in ["before", "tomorrow", "rung"]
+			for who: String in SticksCase.PEOPLE:
+				var note: bool = SticksCase.page(GameState, who, 20).said == BridgeCase.note(GameState, who)
+				scene.walker.position = room._people[who].position
+				var verb: String = BridgeCase.line("verb_note") if up else SticksCase.line("stations/" + who)
+				if up != bridge._people[who].visible or up == room._people[who].visible or up != note or not scene.nearest_target().hint.contains(verb):
+					why = "Wrong place or hint for %s at '%s'." % [who, stage]
+		scene.free()
+		bridge.free()
+		return why)
+	return result + SaveGame.restore(held)

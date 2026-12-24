@@ -1,6 +1,6 @@
 extends RefCounted
 
-const D := DeepLockers
+const D := preload("res://scripts/world/deep_lockers.gd")
 var yard := preload("res://tests/test_maybe_yard.gd").new()
 
 func test_both_doors_and_the_key() -> String:

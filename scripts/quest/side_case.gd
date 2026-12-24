@@ -10,7 +10,8 @@ const KEYS: Array[String] = [
 	"soup_for_a_spider", "the_well_that_wandered", "the_honest_dipstick", "colder_said_the_robot",
 	"nana_says_its_in_tune", "soup_for_two",
 ]
-const RULES: Dictionary = {"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd")}
+const RULES: Dictionary = {"eight_months_late": preload("res://scripts/quest/birthday_quest.gd"),
+	"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd")}
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
 const THINGS: int = 10

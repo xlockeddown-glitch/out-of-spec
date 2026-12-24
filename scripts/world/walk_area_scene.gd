@@ -561,7 +561,10 @@ func nearest_target() -> Dictionary:
 		# Ansel's trunk (slice 538b) has a place in the room before it stands there.
 		if target[0] == "elevator" and target[1] == ElevatorLasts.TRUNK and not ElevatorLasts.lasts(GameState.elevator_state):
 			continue
-		var d: float = _dist(area.cell_to_world(target[2]))
+		var at: Vector3 = area.cell_to_world(target[2])
+		if target[0] == BShift.ID:
+			at = _interactions["b_shift:" + target[1]][1].position
+		var d: float = _dist(at)
 		if d <= best_d:
 			best_d = d
 			best = target[0] + ":" + target[1]
@@ -1554,14 +1557,10 @@ func _build_maybe_yard_props() -> void:
 ## Slice 420: B Shift's tunnel, with its people and things to look at.
 func _build_b_shift_props() -> void:
 	_torch.visible = false
-	GameState.phone_message.connect(_toast)
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 	var room := BShiftRoom.new()
 	_root.add_child(room)
 	room.build(self)
-	for station: String in BShift.CELLS:
-		var hint := "[%s] %s" % [Controls.prompt(&"interact"), (BridgeCase.line("verb_note") if station in SticksCase.PEOPLE and BridgeCase.is_up(GameState, station) else SticksCase.line("stations/" + station))]
-		_click(area.cell_to_world(BShift.CELLS[station]), hint, SticksUI.open_for.bind(self, station), "b_shift:" + station, true)
 
 
 func _build_airing_cupboard_props() -> void:

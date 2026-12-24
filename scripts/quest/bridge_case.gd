@@ -89,6 +89,8 @@ static func is_built(farm: Node) -> bool:
 ## True once `who` of B Shift has come up from the tunnel: Aggie and Wendell for the beam,
 ## Juniper when the form is signed.
 static func is_up(farm: Node, who: String) -> bool:
+	if BirthdayQuest.is_below(farm, who):
+		return false
 	return stage_of(farm) == "relieved" if who == "juniper" else not state_of(farm).is_empty()
 
 

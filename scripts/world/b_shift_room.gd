@@ -24,6 +24,31 @@ const TURN_RATE: float = 5.0
 var _scene: WalkAreaScene
 var _people: Dictionary[String, NpcFigure] = {}
 var _lunch := Node3D.new()
+var _stations: Dictionary[String, Clickable] = {}
+var _phone: Array[String] = []
+var _day: int
+
+class Invitation extends SideCardUI:
+	var station: String
+	var older: Button
+
+	func _refresh() -> void:
+		super()
+		if not older:
+			older = _shell.key(DeepLockers.line("older"), _ordinary)
+			_shell.footer.move_child(older, 1)
+			_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
+		if older not in _stops:
+			_stops.append(older)
+
+	func _ordinary() -> void:
+		if Time.get_ticks_msec() >= _hold_until:
+			var scene: Node = get_parent()
+			queue_free()
+			await tree_exited
+			if is_instance_valid(scene):
+				SticksUI.open_for(scene, station)
+
 
 
 func build(scene: WalkAreaScene) -> void:
@@ -46,6 +71,13 @@ func build(scene: WalkAreaScene) -> void:
 	_lamps()
 	for who: String in SticksCase.PEOPLE:
 		_person(who)
+	for key: String in BShift.CELLS:
+		_stations[key] = scene._click(_spot(key), "", _visit.bind(key), "b_shift:" + key)
+	GameState.phone_message.connect(func(line: String) -> void: _phone.append(line))
+	GameState.quests_changed.connect(_refresh)
+	GameState.side_changed.connect(_refresh)
+	GameState.side_changed.connect(scene.refresh)
+	GameClock.day_started.connect(_refresh.unbind(1))
 	GameState.sticks_changed.connect(_refresh)
 	_refresh()
 
@@ -54,10 +86,31 @@ func _spot(station: String) -> Vector3:
 	return _scene.area.cell_to_world(BShift.CELLS[station])
 
 
+func _visit(key: String) -> void:
+	if not _scene._near(_stations[key].position) or QuestsUI.other_panel_open(get_tree()):
+		return
+	var stage: String = GameState.side_state[DeepLockers.QUEST].stage
+	if BirthdayQuest.is_below(GameState, "wendell") and ((key == "wendell" and stage in ["", "aged"]) \
+			or (key == "book" and stage in ["asked", "aged"]) or (key == "cards" and stage == "asked") or (key == "juniper" and stage == "gathered")):
+		var page := Invitation.new()
+		page.station = key
+		page.quest = DeepLockers.QUEST
+		page.describe = BirthdayQuest.card.bind(key)
+		_scene.add_child(page)
+	else:
+		SticksUI.open_for(_scene, key)
+
+
 func _refresh() -> void:
+	_day = GameClock.get_day_index()
+	_scene._hint_dirty = true
 	_lunch.visible = str(GameState.sticks_state.get("said", "")) == "lunch"
 	for who: String in _people:
-		_people[who].visible = not BridgeCase.is_up(GameState, who)  # Slice 421: up at the bridge.
+		var up: bool = BridgeCase.is_up(GameState, who)
+		_people[who].visible = not up
+	for key: String in _stations:
+		var note: bool = key in _people and not _people[key].visible
+		_stations[key].hint = "[%s] %s" % [Controls.prompt(&"interact"), BridgeCase.line("verb_note") if note else SticksCase.line("stations/" + key)]
 
 
 func _person(who: String) -> void:
@@ -74,6 +127,10 @@ func _person(who: String) -> void:
 
 ## Everyone looks at whoever is nearest. They don't get many visitors.
 func _process(delta: float) -> void:
+	if _day != GameClock.get_day_index():
+		_refresh()
+	if not _phone.is_empty() and _scene._toast_left <= 0 and not RoverController.input_blocked:
+		_scene._toast(_phone.pop_front())
 	for figure: NpcFigure in _people.values():
 		var nearest: Vector3 = _scene.walker.position - figure.position
 		for friend: Node3D in _scene.friends.values():
