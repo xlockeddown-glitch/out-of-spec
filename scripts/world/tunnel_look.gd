@@ -40,7 +40,7 @@ const LABEL_FONT_SIZE: int = 32
 const PROP_WOOD: Color = Color("#8F6A4C")
 ## An arch is pale peeled wood with dark bands, so it stands out from every cave wall.
 const ARCH_WOOD: Color = Color("#DDBB88")
-const ARCH_BAND: Color = Color("#8A4A3A")
+const ARCH_BAND: Color = Color("#8a4a3a")
 const RUBBLE_TONES: Array[Color] = [Color("#6A5E86"), Color("#7C6FA0"), Color("#574C72")]
 
 ## Cached shared materials so props allocate no per-frame or duplicate materials.

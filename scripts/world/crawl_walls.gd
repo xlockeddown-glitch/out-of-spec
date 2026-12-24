@@ -2,10 +2,10 @@ class_name CrawlWalls
 extends RefCounted
 ## The walls of the crawls that people built, as one mesh: rounded hull panels in the colony ruin, ducts with flanges
 ## and rock grown over them in the vent maze. Drawn only: WalkAreaScene builds the bodies. A piece is drawn once
-## for each way its cell can lie among its neighbours, then stamped, so a big maze still opens fast.
+## for each way its cell can lie among its neighbors, then stamped, so a big maze still opens fast.
 ##
 ## A cell's top is a field over how far a point is from the nearest open side: that rounds straight eaves, outer
-## corners and inner corners alike, and two neighbours always meet.
+## corners and inner corners alike, and two neighbors always meet.
 
 ## Nothing is drawn higher than the wall's own top; the skin lies this far under it, and the ribs reach it, m.
 const LIFT_M: float = 0.045
@@ -137,7 +137,7 @@ static func build(area: WalkArea, tops: PackedFloat32Array) -> ArrayMesh:
 	var all := CrawlWalls.new()
 	all._wide = area.width() + 2
 	all._vent = is_vent(area)
-	# An empty cell all around, so that every wall has eight neighbours.
+	# An empty cell all around, so that every wall has eight neighbors.
 	all._tops.resize(all._wide * (area.height() + 2))
 	for y: int in area.height():
 		for x: int in area.width():
