@@ -15,6 +15,7 @@ var _graphs: Array[HBoxContainer] = []
 var _plots: Array[Plot] = []
 var _sides: Array[Label] = []
 var _none: Label
+var _light: Label
 
 
 static func open_for(from: Node) -> bool:
@@ -61,7 +62,9 @@ func _build(column: VBoxContainer) -> void:
 		_slots.append(-1)
 		_button(days, "pass_%d" % slot, "", _choose.bind(slot))
 	var graphs: VBoxContainer = _column(body)
+	graphs.add_theme_constant_override(&"separation", int(_layout.graph_gap))
 	_none = _text(graphs, line("no_strip"))
+	_light = _text(graphs, line("axis_light"), _layout.graph_text)
 	for i: int in UmbraSky.POSTS:
 		var row: HBoxContainer = _row(graphs)
 		row.custom_minimum_size.y = _layout.graph_height
@@ -111,6 +114,7 @@ func _refresh() -> void:
 		if held >= 0 and _slots[slot] == held:
 			button.grab_focus()
 	_none.visible = strips.is_empty()
+	_light.visible = not _none.visible
 	_draw_strips()
 
 
@@ -191,19 +195,23 @@ class Plot extends Control:
 		var edge: float = layout.edge
 		var left: float = layout.left
 		var px: int = layout.graph_text
-		var bottom: float = size.y - (layout.seconds_height if timed else edge)
+		var bottom: float = size.y - float(layout.seconds_height)
 		draw_line(Vector2(left, edge), Vector2(left, bottom), ScopeTheme.INK_MUTED, layout.stroke)
 		draw_line(Vector2(left, bottom), Vector2(size.x - edge, bottom), ScopeTheme.INK_MUTED, layout.stroke)
 		var step: float = UmbraMeters.num("axis_step_lux")
 		var top: float = ceilf(float(Array(lux).max()) / step) * step
 		for share: float in layout.lux_ticks:
+			# A number is level with its line; the zero stands on the axis, clear of the time below.
 			var y: float = lerpf(bottom, edge, share)
 			var tick: String = UmbraMeters.line("reading").format({ "value": SP811.integer(roundi(top * share)) })
-			draw_string(font, Vector2(0, y + font.get_ascent(px) - edge), tick, HORIZONTAL_ALIGNMENT_RIGHT, left - edge, px, ScopeTheme.INK_MUTED)
+			draw_line(Vector2(left, y), Vector2(size.x - edge, y), Color(ScopeTheme.INK_MUTED, layout.grid_alpha), 1.0)
+			draw_string(font, Vector2(0, y + (font.get_ascent(px) * layout.tick_drop if share > 0.0 else 0.0)), tick, HORIZONTAL_ALIGNMENT_RIGHT, left - edge, px, ScopeTheme.INK_MUTED)
 		var points := PackedVector2Array()
 		for i: int in lux.size():
 			points.append(Vector2(_x(seconds[i]), lerpf(bottom, edge, lux[i] / top)))
-		draw_polyline(points, ScopeTheme.AMBER, layout.stroke)
+		draw_polyline(points, ScopeTheme.AMBER, layout.line)
+		var foot: float = size.y - font.get_descent(px)
+		draw_string(font, Vector2(left, foot), UmbraMeters.line("axis_seconds" if timed else "axis_time"), HORIZONTAL_ALIGNMENT_CENTER, size.x - edge - left, px, ScopeTheme.INK_MUTED)
 		if not timed:
 			return
 		for at: float in marks:
@@ -211,5 +219,5 @@ class Plot extends Control:
 		var width: float = layout.seconds_width
 		for end: int in [0, seconds.size() - 1]:
 			var label: String = UmbraMeters.line("seconds").format({ "s": SP811.number(seconds[end], 1) })
-			var pos := Vector2(_x(seconds[end]) - (0.0 if end == 0 else width), size.y - font.get_descent(px))
+			var pos := Vector2(_x(seconds[end]) - (0.0 if end == 0 else width), foot)
 			draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT if end == 0 else HORIZONTAL_ALIGNMENT_RIGHT, width, px, ScopeTheme.INK_MUTED)

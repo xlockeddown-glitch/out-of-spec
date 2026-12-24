@@ -40,7 +40,7 @@ func _build(column: VBoxContainer) -> void:
 	_button(caps, "cap_on", line("cap_on"), _put_cap.bind(true))
 	_button(caps, "cap_off", line("cap_off"), _put_cap.bind(false))
 	var paper := PanelContainer.new()
-	paper.theme_type_variation = ScopeTheme.PHONE_CARD
+	paper.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.CARD_INK, 2, 6, int(_layout.card_margin)))
 	paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(paper)
 	var card: VBoxContainer = _column(paper)
