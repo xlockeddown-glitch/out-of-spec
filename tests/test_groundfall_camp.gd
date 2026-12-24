@@ -197,8 +197,8 @@ func test_the_camp_stands_on_its_own_ground() -> String:
 		var reach: float = Vector2(size.x, size.z).length() * 0.5
 		if not foot.grow(-reach).has_point(Vector2(piece.position.x, piece.position.z)):
 			problem = "%s sticks out of the kept ground." % piece.name
-	if bodies.size() != 11:
-		problem = "The pod, the shelter, the planter, three tables and five huts are solid, got %d bodies." % bodies.size()
+	if bodies.size() != 12:
+		problem = "The pod, the shelter, the planter, three tables, five huts and the barometer are solid, got %d bodies." % bodies.size()
 	for id: String in GroundfallCase.PEOPLE:
 		if not camp._people.has(id) or not foot.has_point(GroundfallCamp.STAND_AT[id]) or GroundfallCamp.person_near(GroundfallCamp.STAND_AT[id]) != id:
 			problem = "%s should have a spot at the camp." % id

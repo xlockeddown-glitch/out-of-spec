@@ -15,6 +15,9 @@ const ACROSS: int = 12
 const UPWARD: int = 7
 
 static var _made: Dictionary[String, Mesh] = {}
+var _thread: MeshInstance3D
+var _plate: MeshInstance3D
+var _strips: Array[SilkStrip] = []
 
 
 ## A worn stone of `size`. `square` 1 is an egg, less is blockier. Darker at the foot, lighter on top.
@@ -89,6 +92,12 @@ func five_gaps(at: Vector3) -> void:
 			lump(st, Vector3(0, 0, 0.05), Vector3(0.23, tall, 0.26), INK, 1.0))
 		gap.position = at + Vector3((i - 2) * 0.92, 0.82, -0.94)
 		gap.rotation.z = cos(i * 4) * 0.19
+		var strip := SilkStrip.new()  # Slice 607: hung by whoever read this gap.
+		strip.name = "Strip%d" % i
+		strip.position = gap.position + Vector3(0, 0.4, SilkStrip.PEG_M + 0.1)
+		strip.rotation.y = -PI / 2  # Its +X is out of the wall.
+		add_child(strip)
+		_strips.append(strip)
 		if i == 3:
 			var thread: MeshInstance3D = made(self, "Thread", func(yarn: SurfaceTool) -> void:
 				var last := Vector3.ZERO
@@ -97,9 +106,40 @@ func five_gaps(at: Vector3) -> void:
 					UmbraCamp._tube(yarn, last, next, Vector2.ONE * 0.022, PALE, 5)
 					last = next)
 			thread.position = gap.position + Vector3(0, -0.08, 0.17)
+			_thread = thread
 			var tug: Tween = thread.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 			tug.tween_property(thread, "rotation:x", -0.42, 1.2)
 			tug.tween_property(thread, "rotation:x", 0.1, 2.2)
+
+
+## Slice 607: over the gap that breathes, once its cave is measured.
+func plate(at: Vector3) -> void:
+	_plate = made(self, "Plate", func(st: SurfaceTool) -> void: lump(st, Vector3.ZERO, Vector3(1.5, 0.36, 0.12), RUST, 0.35))
+	_plate.position = at + Vector3((HillQuests.LUNG - 2) * 0.92, 2.15, -0.5)
+	var words: Label3D = ClaimPatch.label(HillQuests.line("plate"), 32, 0.0045)
+	words.position.z = 0.08
+	_plate.add_child(words)
+
+
+## Slice 607: called once everything hangs. _ready() is too early: the room is in the tree while it is built.
+func follow_quest() -> void:
+	GameState.side_changed.connect(refresh)
+	refresh()
+
+
+## What the quest has done to the room so far.
+func refresh() -> void:
+	var row: Dictionary = GameState.side_state[HillQuests.ID]
+	var stage: int = HillQuests.STAGES.find(row.stage)
+	var found: bool = stage >= HillQuests.STAGES.find("found")
+	var others: int = (1 << HillQuests.GAPS) - 1 - (1 << HillQuests.LUNG)
+	_thread.visible = found
+	for i: int in _strips.size():
+		_strips[i].visible = bool(row.found & (1 << i))
+		_strips[i].still = not found or i != HillQuests.LUNG  # Only the gap that breathes moves its strip.
+	if found and row.found & others == others:
+		_strips[0].visible = false  # There are four strips, so the fifth gap got the first one again.
+	_plate.visible = stage >= HillQuests.STAGES.find("measured")
 
 
 ## Three lines waiting for washing, with a few pegs left on them.

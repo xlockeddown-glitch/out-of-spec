@@ -49,6 +49,8 @@ var _rng := RandomNumberGenerator.new()
 
 ## Adds the meshes to `root`. `grate` is the live material of the vent blast's cells.
 static func lay(root: Node3D, area: WalkArea, grate: Material) -> void:
+	if UmbraStone.post_of(area.id) > 0:
+		return  # Open ground: UmbraStonePlace draws all of it.
 	var key: String = _key(area)
 	if not _laid.has(key):
 		while _laid.size() >= MOST_LAID:
@@ -159,6 +161,8 @@ static func wall_top(area: WalkArea, cell: Vector2i) -> float:
 		return SingingCaveRoom.rock_top(cell)
 	if area.id == MaybeYard.ID:
 		return MaybeYardRoom.rock_top(area, cell)
+	if area.id == DeepLockers.ID and (not area.is_solid(cell + Vector2i.LEFT) or not area.is_solid(cell + Vector2i.UP)):
+		return 0.3 + 0.2 * posmod(cell.x + cell.y, 4)
 	var beside: bool = false
 	for side: Vector2i in AROUND:
 		beside = beside or not _wall(area, cell + side)
@@ -309,7 +313,8 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					tint = own.lightened(clampf(0.18 * up + 0.35 * small, 0.0, 0.36)).darkened(0.35 * (1.0 - smoothstep(0.0, 0.5, up)))
 				elif pit:
 					var down: float = smoothstep(0.0, 0.42, away + 0.1 * small)
-					at.y = lerpf(at.y, -PIT_M * (1.0 + 0.3 * small), down)
+					var drop: float = 0.65 if _area.id == DeepLockers.ID else PIT_M
+					at.y = lerpf(at.y, -drop * (1.0 + 0.3 * small), down)
 					light = at.y
 					var rim: Color = _area.look.get("floor", _area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
 					tint = rim.darkened(0.45).lerp(own, smoothstep(0.0, 0.5, down))

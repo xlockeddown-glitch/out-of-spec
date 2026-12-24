@@ -138,7 +138,7 @@
 		"axis_step_lux": 10000,
 		"layout": {
 			"layer": 90, "shade": "#140d14ad", "panel": "#243337", "border": 3, "radius": 12, "margin": 16,
-			"width": 1470, "inset": 24, "gap": 8, "column_gap": 6, "viewer_gap": 6, "card_gap": 32,
+			"width": 1470, "ride_width": 760, "inset": 24, "gap": 8, "column_gap": 6, "viewer_gap": 6, "card_gap": 32,
 			"text": 22, "title": 32, "reading": 56, "reading_height": 90, "status_height": 32,
 			"answer_height": 52, "close_width": 170, "button_height": 46, "rack_width": 430,
 			"rack_gap": 24, "days_across": 2, "graph_height": 120, "side_width": 240,
@@ -164,7 +164,7 @@
 		"marked": "Viewer {n}: {mark}.",
 		"viewers_first": "The viewers come first.",
 		"bad_post": "There is no such meter.",
-		"no_stand": "That one has no stand yet.",
+		"no_stand": "That one belongs at the {name}. Take the rover.",
 		"already_out": "That meter is out already.",
 		"already_in": "That meter is in already.",
 		"writing": "A strip is being written. Leave the meters until it is done.",
@@ -204,5 +204,19 @@
 		"down": "Down mark: {s} s",
 		"up": "Up mark: {s} s",
 		"no_strip": "Nothing written yet. Put the meters out and be anywhere: each pass writes its own strip."
+	},
+	"stones": {
+		"_note": "[PLACEHOLDER] Slice 565: the three standing stones and the rover that drives there. Every line here is a draft. A stone's name, meter and distance are in meters/posts. Read by UmbraStone and its page.",
+		"verb": "Take the Society's rover",
+		"title": "Where to, dear?",
+		"stone": "{name}, {km} km",
+		"off": "Hold on to your hat.",
+		"shut": "Not yet, dear. First we teach you to look.",
+		"bad_stone": "The rover doesn't know that stone.",
+		"is_out": "Meter {letter} is out.",
+		"back": "Back to the camp",
+		"put": "Put meter {letter} out",
+		"take": "Take meter {letter} in",
+		"out_at": "Meter {letter}: out at the {name}"
 	}
 }

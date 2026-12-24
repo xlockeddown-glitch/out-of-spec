@@ -157,6 +157,9 @@ static func _build() -> void:
 	_registry[BurrowEnd.ID] = BurrowEnd.build()
 	_registry[SingingCave.ID] = SingingCave.build()
 	_registry[AiringCupboard.ID] = AiringCupboard.build()
+	for post: int in UmbraStone.ID:
+		_registry[UmbraStone.ID[post]] = UmbraStone.build(post)
+	_registry[DeepLockers.ID] = DeepLockers.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -342,6 +345,11 @@ func targets() -> Array:
 	if id == AiringCupboard.ID:
 		for spot: String in AiringCupboard.CELLS:
 			out.append(["cupboard", spot, AiringCupboard.CELLS[spot]])
+	if UmbraStone.post_of(id) > 0:
+		out.append(["umbra", "meter", UmbraStone.SHELF])
+	if id == DeepLockers.ID:
+		for spot: String in DeepLockers.CELLS:
+			out.append([id, spot, DeepLockers.CELLS[spot]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])

@@ -1339,6 +1339,26 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "Draft lines [PLACEHOLDER].",
+      "id": "the_hill_breathes", "kind": "story", "giver": "ferro", "title": "The Hill Breathes", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
+      "offer": {"when": "always"},
+      "offer_line": "There's a crack in the hill. Mornings my strip leans in, afternoons out. Come and see.",
+      "steps": [
+        {"id": "asked", "text": "Talk to Ferro at the Groundfall camp.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["asked", "open", "found", "measured", "told"]},
+        {"id": "open", "text": "Use the crowbar on the crack, in the big rock west of the camp.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["open", "found", "measured", "told"]},
+        {"id": "found", "text": "Go in. Find the gap that breathes.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["found", "measured", "told"]},
+        {"id": "measured", "text": "Work out how much room is behind the wall. You need the wind at the gap and the camp's barometer.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["measured", "told"]},
+        {"id": "told", "text": "Tell Dov at the camp.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["told"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "We measured a whole cave we can't see, by listening to it breathe. I still say good morning."}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,
@@ -1530,6 +1550,20 @@
         {"id": "cards", "when": "state_is", "state": "bridge_choice", "is": ["cards"], "phone": "npcs/odalys/quests/whose_meter_done_cards", "keepsake": "wendells_card"}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/whose_meter_done"}},
+    {
+      "_note": "[PLACEHOLDER] Draft offer, steps and thanks.",
+      "id": "eight_months_late", "kind": "story", "giver": "wendell", "title": "Eight Months Late", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "whose_meter"}, "offer": {"when": "always"},
+      "offer_line": "We have come down for Juniper's birthday. She turns 24 on Tuesday. Might you hold the other end of the bunting? In triplicate, if possible.",
+      "steps": [
+        {"id": "asked", "text": "Help Wendell hang the bunting down in B Shift.", "check": "side_stage", "quest": "eight_months_late", "is": ["asked", "aged", "told", "gathered", "party", "rung"]},
+        {"id": "aged", "text": "Compare the timecards with the shift log. How many extra Earth days has Juniper lived?", "check": "side_stage", "quest": "eight_months_late", "is": ["aged", "told", "gathered", "party", "rung"]},
+        {"id": "told", "text": "Tell Wendell quietly at the shift log.", "check": "side_stage", "quest": "eight_months_late", "is": ["told", "gathered", "party", "rung"]},
+        {"id": "gathered", "text": "Go down the ladder to the Deep Lockers. Find six parcels put by for the right day.", "check": "side_stage", "quest": "eight_months_late", "is": ["gathered", "party", "rung"]},
+        {"id": "party", "text": "Bring the presents to Juniper in B Shift.", "check": "side_stage", "quest": "eight_months_late", "is": ["party", "rung"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you. We shall celebrate on Earth time from now on."}
+    },
     {"id": "all_gauges_are_fine", "kind": "story", "giver": "chet", "title": "All Gauges Are Fine", "scope": "farm", "gates": {"quest_done": "calibrating_chet"},
       "_note": "Certainty Plus (docs/design/story-acts, slice 11). CertaintyCase brings the call. Hearing it is the whole quest: subscribing is not asked for. [PLACEHOLDER] words and pay, here and in presumed_innocent.",
       "offer": {"when": "state_is", "state": "certainty_stage", "is": ["called", "heard", "subscribed"]},

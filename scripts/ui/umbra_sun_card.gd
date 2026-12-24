@@ -9,6 +9,9 @@ const SUN := ScopeTheme.AMBER
 const CARD := ScopeTheme.ENAMEL_TOP
 
 var pings: PingMarkers
+## At a standing stone: its post, and whether the own walker stands near its card. The camp's has no `near`.
+var post: int = UmbraSky.CAMP
+var near := Callable()
 var _camp: UmbraCamp
 var _own_walker: Callable
 var _panel: PanelContainer
@@ -87,6 +90,8 @@ func _words(key: String) -> String:
 
 
 func _wants_to_show() -> bool:
+	if near.is_valid():
+		return bool(near.call()) and not QuestsUI.other_panel_open(get_tree())
 	if not is_instance_valid(_camp) or not _camp.is_open() or QuestsUI.other_panel_open(get_tree()):
 		return false
 	var walker := _own_walker.call() as Node3D
@@ -125,7 +130,7 @@ func _refresh() -> void:
 	var night: bool = hour <= DataManager.get_number(DayNight.CONFIG_TABLE, "dawn_hour", 0.0) \
 			or hour >= DataManager.get_number(DayNight.CONFIG_TABLE, "dusk_hour", GameClock.HOURS_PER_DAY)
 	var storm: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
-	var seen: Dictionary = UmbraPass.at_card(GameClock.elapsed_days)
+	var seen: Dictionary = UmbraPass.at_card(GameClock.elapsed_days, post)
 	var key: String = "night" if night else ("storm" if storm else "round")
 	night = night or storm
 	var moon := Vector2.INF

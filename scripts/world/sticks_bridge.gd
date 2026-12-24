@@ -355,8 +355,16 @@ func _build_cup() -> void:
 func _ready() -> void:
 	GameState.sticks_changed.connect(refresh)
 	GameState.quests_changed.connect(refresh)
+	GameState.side_changed.connect(refresh)
+	GameClock.day_started.connect(refresh.unbind(1))
+	GameClock.guest_time_shown.connect(_guest_day)
 	GameState.groundfall_changed.connect(refresh)
 	refresh()
+
+
+func _guest_day() -> void:
+	if _people.juniper.visible != BridgeCase.is_up(GameState, "juniper"):
+		refresh()
 
 
 func refresh() -> void:

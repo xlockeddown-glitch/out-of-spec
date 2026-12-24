@@ -200,6 +200,10 @@ func _ready() -> void:
 		_build_singing_cave_props()
 	if area.id == AiringCupboard.ID:
 		_build_airing_cupboard_props()
+	if UmbraStone.post_of(area.id) > 0:
+		_build_umbra_stone_props()
+	if area.id == DeepLockers.ID:
+		DeepLockersRoom.new().build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
@@ -515,6 +519,13 @@ func refresh() -> void:
 		click.enabled = open
 		click.visible = open
 		click.collision_layer = 8 if open else 0
+		if door_id == DeepLockers.LADDER and area.id == BShift.ID and not open:
+			click.enabled = true
+			click.visible = true
+			click.collision_layer = 8
+			click.hint = DeepLockers.line("locked")
+		elif door_id == DeepLockers.LADDER and area.id == BShift.ID:
+			click.hint = "%s: press %s." % [DeepLockers.line("down"), Controls.prompt(&"interact")]
 	_refresh_valves()
 
 
@@ -543,12 +554,17 @@ func nearest_target() -> Dictionary:
 	var best: String = ""
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
+		if target[0] == DeepLockers.ID and not _interactions[area.id + ":" + target[1]][1].enabled:
+			continue
 		if target[0] == "cache" and state.is_looted(target[1]):
 			continue
 		# Ansel's trunk (slice 538b) has a place in the room before it stands there.
 		if target[0] == "elevator" and target[1] == ElevatorLasts.TRUNK and not ElevatorLasts.lasts(GameState.elevator_state):
 			continue
-		var d: float = _dist(area.cell_to_world(target[2]))
+		var at: Vector3 = area.cell_to_world(target[2])
+		if target[0] == BShift.ID:
+			at = _interactions["b_shift:" + target[1]][1].position
+		var d: float = _dist(at)
 		if d <= best_d:
 			best_d = d
 			best = target[0] + ":" + target[1]
@@ -914,6 +930,9 @@ func use_stairs(stair_id: String) -> void:
 
 
 func _on_side_door(door_id: String) -> void:
+	if door_id == DeepLockers.LADDER and area.id == BShift.ID and not DeepLockers.is_open(GameState):
+		_toast(DeepLockers.line("locked"))
+		return
 	var entry: Dictionary = SideRooms.door(door_id)
 	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
 		return
@@ -1538,14 +1557,10 @@ func _build_maybe_yard_props() -> void:
 ## Slice 420: B Shift's tunnel, with its people and things to look at.
 func _build_b_shift_props() -> void:
 	_torch.visible = false
-	GameState.phone_message.connect(_toast)
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 	var room := BShiftRoom.new()
 	_root.add_child(room)
 	room.build(self)
-	for station: String in BShift.CELLS:
-		var hint := "[%s] %s" % [Controls.prompt(&"interact"), (BridgeCase.line("verb_note") if station in SticksCase.PEOPLE and BridgeCase.is_up(GameState, station) else SticksCase.line("stations/" + station))]
-		_click(area.cell_to_world(BShift.CELLS[station]), hint, SticksUI.open_for.bind(self, station), "b_shift:" + station, true)
 
 
 func _build_airing_cupboard_props() -> void:
@@ -1556,7 +1571,24 @@ func _build_airing_cupboard_props() -> void:
 	room.build(area)
 	for spot: String in AiringCupboard.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("see_" + spot)]
-		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, _toast.bind(AiringCupboard.line(spot)), "cupboard:" + spot, true)
+		var use: Callable = _on_breathing_gap if spot == "breathing_gap" else _toast.bind(AiringCupboard.line(spot))
+		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, use, "cupboard:" + spot, true)
+
+
+## Slice 607: the gaps have a page once the crack is open.
+func _on_breathing_gap() -> void:
+	if GameState.side_state[HillQuests.ID].stage in HillQuests.STAGES.slice(1):
+		SideCardUI.open_for(self, HillQuests.ID, HillQuests.room_card)
+	else:
+		_toast(AiringCupboard.line("breathing_gap"))
+
+
+func _build_umbra_stone_props() -> void:
+	_torch.visible = false
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	var place := UmbraStonePlace.new()
+	_root.add_child(place)
+	place.build(self)
 
 
 ## The singing cave (slice 462): the stones and the curtains are clicked or walked up to.
@@ -1952,7 +1984,7 @@ func _build_ruin_props() -> void:
 
 func _build_side_doors() -> void:
 	var press: String = Controls.prompt(&"interact")
-	for entry: Dictionary in SideRooms.doors_of(area.id):
+	for entry: Dictionary in SideRooms.doors_of(area.id, true):
 		var door_id: String = str(entry["id"])
 		var end: Dictionary = SideRooms.end_in(entry, area.id)
 		var at: Vector3 = area.cell_to_world(end["cell"])

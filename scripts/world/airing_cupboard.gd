@@ -25,9 +25,9 @@ static func line(key: String) -> String:
 	return _lines[key]
 
 
-## Open once the camp has voted and the quest has levered the crack.
+## Open once the camp has voted and the quest has levered the crack, and from then on for good.
 static func is_open(farm: Node) -> bool:
-	return VoteCase.stage_of(farm) == "settled" and SideCase.filled(farm.side_state)[QUEST].stage != ""
+	return VoteCase.stage_of(farm) == "settled" and SideCase.filled(farm.side_state)[QUEST].stage in ["open", "found", "measured", "told"]
 
 
 ## Why `who` can't go in, as the key of a line, or "". The host decides.

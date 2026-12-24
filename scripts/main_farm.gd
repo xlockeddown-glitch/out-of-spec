@@ -942,7 +942,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1404,6 +1404,26 @@ func _nana_hint() -> String:
 	return PlaceBearing.line(next["name"], me, next["at"])
 
 
+## Slice 607: Ferro, the crack, the barometer or Dov, when the hill's quest waits there.
+func _hill_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var spot: Dictionary = HillQuests.wanted(GameState, GameState.local_player_id)
+	if spot.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(spot["at"]) + Vector3.UP, "verb": spot["verb"], "action": &"interact", "hill": spot["job"]}
+
+
+func _use_hill(job: String) -> void:
+	if job == "page":
+		SideCardUI.open_for(self, HillQuests.ID, HillQuests.barometer_card)
+		return
+	var answer: Variant = await FarmCommands.request(&"side_step", [HillQuests.ID, job])
+	if is_inside_tree() and not _moving:
+		for line: String in WellUI.said_by(answer).split("\n"):  # Dov, and then Quade.
+			_hud.push_log(line)
+
+
 ## The crack or the rope, if the player on foot is near one.
 func _cupboard_target() -> Dictionary:
 	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
@@ -1426,6 +1446,19 @@ func _ask_into_cupboard(rope: bool) -> void:
 	if answer is Dictionary and answer.get("ok", false):
 		_moving = true
 		WalkAreaScene.begin(AiringCupboard.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
+## Slice 565: the Society's rover to a standing stone, on the host's yes.
+func _ride_to(post: int) -> void:
+	var answer: Variant = await FarmCommands.request(&"umbra_ride", [post])
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(UmbraStone.id_of(post), _rover.global_transform)
 		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	else:
 		_hud.push_log(WellUI.said_by(answer))
@@ -1597,7 +1630,7 @@ func _door_target() -> Dictionary:
 
 ## Slice 416: E on foot at the laundry pod's hatch, once Odalys has called about it.
 func _groundfall_target() -> Dictionary:
-	if not CoopWalkers.on_foot() or GroundfallUI.reach_problem() != "":
+	if not CoopWalkers.on_foot() or GroundfallUI.reach_problem() != "" or not _hill_target().is_empty():
 		return {}
 	return {"at": ClaimPatch.ground(GroundfallCase.HATCH_AT) + Vector3.UP, "verb": GroundfallUI.verb(), "action": &"interact", "groundfall": true}
 
@@ -1705,6 +1738,7 @@ func _umbra_target() -> Dictionary:
 	var spots: Array = [[UmbraQuests.BOARD, UmbraQuests.spot(UmbraQuests.BOARD), UmbraQuests.words("board")]]
 	if GameState.umbra_stage != "":
 		spots.append(["card", UmbraMeters.card_at(), UmbraMeters.line("verb_card")])
+		spots.append(["rover", UmbraStone.stand_spot(), UmbraStone.line("verb")])
 	if UmbraMeters.stage_index(GameState.umbra_state) >= UmbraCase.ORDER.find("viewed"):
 		spots.append(["rack", UmbraMeters.rack_at(), UmbraMeters.line("verb_rack")])
 	for i: int in _society.people.size():
@@ -3057,6 +3091,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match target:
 			"card": UmbraMeterUI.open_for(self)
 			"rack": UmbraStripUI.open_for(self)
+			"rover": UmbraRideUI.open_for(self, _ride_to)
 			_: _umbra_talk(target)
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
@@ -3082,6 +3117,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("somewhere") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 473: the true address and the family's choice
 		_use_somewhere(verb_target())
+	elif event.is_action_pressed(&"interact") and verb_target().has("hill") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_use_hill(verb_target()["hill"])
 	elif event.is_action_pressed(&"interact") and verb_target().has("cupboard") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_ask_into_cupboard(verb_target()["cupboard"])
@@ -4046,8 +4084,8 @@ func _build_valles_road() -> void:
 	var road := Node3D.new()
 	road.name = "CanyonRoad"
 	road.position = GameState.VALLES_PAD
-	for side: float in [-1.0, 1.0]:
-		VallesLook.add_banded_post(road, Vector3(side * 2.4, 0.0, 0.0), 3.0)
+	RoadLandmarks.ledges(world)
+	road.add_child(RoadLandmarks.valles())
 	road.add_child(TunnelLook.label("VALLES MARINERIS", Vector3(0.0, 3.6, 0.0), VallesLook.BAND_PALE))
 	world.add_child(road)
 	_valles_pad = ParkingPad.new()
@@ -4071,8 +4109,7 @@ func _build_olympus_track() -> void:
 	var track := Node3D.new()
 	track.name = "ClimbTrack"
 	track.position = GameState.OLYMPUS_PAD
-	for side: float in [-1.0, 1.0]:
-		OlympusLook.add_pillar(track, Vector3(side * 2.4, 0.0, 0.0), 3.0)
+	track.add_child(RoadLandmarks.olympus())
 	track.add_child(TunnelLook.label("OLYMPUS MONS", Vector3(0.0, 3.6, 0.0), OlympusLook.EMBER_PALE))
 	world.add_child(track)
 	_olympus_pad = ParkingPad.new()
@@ -4096,8 +4133,7 @@ func _build_polar_track() -> void:
 	var track := Node3D.new()
 	track.name = "PolarTrack"
 	track.position = GameState.POLAR_PAD
-	for side: float in [-1.0, 1.0]:
-		PolarLook.add_spire(track, Vector3(side * 2.4, 0.0, 0.0), 3.0, int(side) + 7)
+	track.add_child(RoadLandmarks.polar())
 	track.add_child(TunnelLook.label("POLAR CAPS", Vector3(0.0, 3.6, 0.0), PolarLook.ICE_PALE_BLUE))
 	world.add_child(track)
 	_polar_pad = ParkingPad.new()

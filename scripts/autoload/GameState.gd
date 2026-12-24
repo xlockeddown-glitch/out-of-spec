@@ -5706,6 +5706,7 @@ func update_quests_on_load() -> void:
 	BurrowCase.mend(self)
 	ElevatorCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
+	BirthdayQuest.dawn(self, GameClock.get_day_index())
 	HullabalooCase.notice(self)
 	_pucker_notice()
 	if quests_known.is_empty():
@@ -7969,6 +7970,7 @@ func _on_day_started(day: int) -> void:
 		HutCase.free_seat(self)  # A shift ends with the day; its steps are kept.
 		LiarCase.dawn(self, day)  # slice 456: the morning Ballast owns up
 		SomewhereCase.dawn(self, day)  # slice 473: the choice settles, and every third morning a line
+		BirthdayQuest.dawn(self, day)
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
 	ElevatorTop.dawn(self)  # before anybody's mark goes: a sleeper in the car has ridden up
@@ -19171,6 +19173,11 @@ func nana_look(player_id: String = "") -> Dictionary:
 ## Into the Airing Cupboard by the camp's crack (slice 606). Checked by AiringCupboard on the host.
 func cupboard_enter(player_id: String = "") -> Dictionary:
 	return AiringCupboard.enter(self, _player(player_id))
+
+
+## The Society's rover to a standing stone (slice 565). Checked by UmbraStone on the host.
+func umbra_ride(post: int, player_id: String = "") -> Dictionary:
+	return UmbraStone.enter(self, _player(player_id), post)
 
 
 # --- The Singing Cave (slice 462) ---------------------------------------------------

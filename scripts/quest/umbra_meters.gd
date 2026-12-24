@@ -59,7 +59,7 @@ static func passed_list(state: Dictionary) -> Array:
 	return [] if each.has(0) else each.map(func(mark: int) -> bool: return mark == SAFE)
 
 
-## Where the meter of `post` is handled, INF where it has no stand. A later slice adds the stones.
+## Where on the farm the meter of `post` is handled, INF where it stands at a stone (UmbraStone).
 static func place_of(state: Dictionary, post: int) -> Vector2:
 	if post == UmbraSky.CAMP or (post == UmbraSky.EAST and stage_index(state) < UmbraCase.ORDER.find("blinked")):
 		return rack_at()
@@ -147,18 +147,32 @@ static func do_view(farm: Node, who: String, index: int, pass_it: bool, seen: in
 	return _answer(true, line("marked").format({ "n": SP811.integer(index + 1), "mark": line("mark_%d" % mark) }))
 
 
+## Whether `who` is at the stone of `post`, and its meter is handled there now.
+static func _at_stone(farm: Node, who: String, post: int) -> bool:
+	return UmbraStone.ID.has(post) and not place_of(farm.umbra_state, post).is_finite() \
+			and farm._walkers().is_in_area(who, UmbraStone.id_of(post))
+
+
+## The same reach at a stone's shelf, by the host's own pose of the player there.
+static func _shelf_problem(farm: Node, who: String, post: int) -> String:
+	var at: Vector3 = farm._walkers().spot(farm._walkers().in_area[who].pose)
+	var shelf: Vector3 = WalkArea.get_area(UmbraStone.id_of(post)).cell_to_world(UmbraStone.SHELF)
+	return "" if Vector2(at.x - shelf.x, at.z - shelf.z).length() <= num("reach_m") else line("too_far")
+
+
 static func do_set(farm: Node, who: String, post: int, out: bool) -> Dictionary:
 	var why: String = _guard(farm, who)
-	if why == "" and not ClaimCase.foot_of(farm, who).is_finite():
+	var at_stone: bool = why == "" and _at_stone(farm, who, post)
+	if why == "" and not at_stone and not ClaimCase.foot_of(farm, who).is_finite():
 		why = line("on_foot")
 	if why == "" and stage_index(farm.umbra_state) <= UmbraCase.ORDER.find("camped"):
 		why = line("viewers_first")
 	if why == "" and (post < 0 or post >= UmbraSky.POSTS):
 		why = line("bad_post")
-	if why == "" and not place_of(farm.umbra_state, post).is_finite():
-		why = line("no_stand")
+	if why == "" and not at_stone and not place_of(farm.umbra_state, post).is_finite():
+		why = line("no_stand").format({ "name": UmbraStone.word(post, "place") })
 	if why == "":
-		why = reach_problem(farm, who, place_of(farm.umbra_state, post))
+		why = _shelf_problem(farm, who, post) if at_stone else reach_problem(farm, who, place_of(farm.umbra_state, post))
 	if why != "":
 		return _answer(false, why)
 	var bit: int = 1 << post
