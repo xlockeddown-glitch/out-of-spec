@@ -8,6 +8,8 @@ const WIDE_M := 26.0
 const CHAIR_TURN := 1.17  # From -Z toward the beds.
 const SEATS := { "chair1": 0.415, "chair2": 0.46 }  # Tops of the worn and new cushions.
 const ROUTE := [1, 2, 3, 6, 5, 4]
+const CLEAR_M := 0.8  # She is not solid, so the player is moved out of her on the porch.
+const AGAIN_MS := 600  # A pad's second press on the last line must not start the talk again.
 
 var figure: NpcFigure
 var box: Node3D
@@ -31,6 +33,7 @@ var _look := ""
 var _elapsed := 0.0
 var _still := false
 var _door: Vector3
+var _again_ms := 0
 
 
 func build(scene: WalkAreaScene, room: BurrowEndRoom) -> void:
@@ -105,6 +108,8 @@ func _turnips() -> void:
 ## The sign keeps its own time on screen before the next line.
 func use(station: String) -> bool:
 	if is_instance_valid(panel) or QuestsUI.other_panel_open(get_tree()):
+		return true
+	if station == "chairs" and Time.get_ticks_msec() < _again_ms:
 		return true
 	stop()
 	_after = ""
@@ -181,6 +186,8 @@ func _talk(first: bool) -> void:
 
 
 func _finished() -> void:
+	if panel.index >= panel.steps.size():
+		_again_ms = Time.get_ticks_msec() + AGAIN_MS
 	panel = null
 	if is_instance_valid(_scene._hint):
 		_scene._hint.offset_top = _hint_top
@@ -226,6 +233,19 @@ func _pass() -> Vector3:
 	var t: float = clampf(_elapsed / (TOUR_S if touring else 14.0), 0.0, 1.0) * (ROUTE.size() - 1)
 	var i: int = mini(floori(t), ROUTE.size() - 2)
 	return _bay(ROUTE[i]).lerp(_bay(ROUTE[i + 1]), smoothstep(0.0, 1.0, t - i))
+
+
+## This player's own walker only: the others do the same on their own screens.
+func _make_way() -> void:
+	var away: Vector3 = _scene.walker.position - figure.position
+	away.y = 0.0
+	if away.length() >= CLEAR_M:
+		return
+	# The wall is close on her left, so that side is no way out.
+	if away.length() < 0.01 or away.x < 0.0:
+		away = Vector3.RIGHT
+	var clear: Vector3 = figure.position + away.normalized() * CLEAR_M
+	_scene.walker.position = Vector3(clear.x, _scene.walker.position.y, clear.z)
 
 
 func _frame(delta: float) -> void:
@@ -297,6 +317,7 @@ func _process(delta: float) -> void:
 	refresh()
 	if _place == "porch" and is_instance_valid(figure):
 		BurrowEndKeeper.turn_to_nearest(_scene, figure, delta)
+		_make_way()
 	if is_instance_valid(panel) and _scene._toast_left <= 0.0:
 		_scene._hint.offset_top = _hint_top
 	if _after != "" and _scene._toast_left <= 0.0:
@@ -304,10 +325,8 @@ func _process(delta: float) -> void:
 		_after = ""
 	if _waiting and not QuestsUI.other_panel_open(get_tree()):
 		_waiting = false
-		for who: String in CoopSession.burrow_readers:
-			if who != GameState.local_player_id and who in CoopSession.players:
-				_talk(true)
-				break
+		if CoopSession.burrow_talk_goes_on():
+			_talk(true)
 	if not touring and not is_instance_valid(panel):
 		return
 	if _scene._leaving or _scene.walker.position.distance_to(_origin) > 0.01 or not CoopWalkers.is_in_area(GameState.local_player_id, BurrowEnd.ID):

@@ -10,6 +10,7 @@ var index: int = 0
 var _replies: Array = []
 var _age: float = 0.0
 var _closing: bool = false
+var _stick_held: bool = false
 var _blocked_before: bool
 var _focus_before: Control
 var _panel := PanelContainer.new()
@@ -105,9 +106,18 @@ func advance(choice: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		return
+	# A playtest note may be written over the talk.
+	if PlaytestNotes.is_open() or (event is InputEventKey and event.physical_keycode == KEY_F11):
+		return
 	get_viewport().set_input_as_handled()
 	if _closing:
 		return
+	if event is InputEventJoypadMotion:
+		# A held stick sends many events. It moves the focus once.
+		var held: bool = absf(event.axis_value) >= 0.5
+		if event.axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y] or held == _stick_held:
+			return
+		_stick_held = held
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
@@ -128,5 +138,9 @@ func close() -> void:
 
 func _exit_tree() -> void:
 	RoverController.input_blocked = _blocked_before
-	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
+	if not is_instance_valid(_focus_before) or not _focus_before.is_inside_tree() or not _focus_before.is_visible_in_tree():
+		return
+	if PlaytestNotes.is_open():
+		PlaytestNotes.return_focus_to(_focus_before)
+	else:
 		_focus_before.grab_focus()
