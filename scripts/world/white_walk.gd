@@ -3,6 +3,8 @@ extends RefCounted
 
 const ID: String = "white_walk"
 const DOOR: String = "snow_bank"
+const RIDGE_X: float = 12.0
+const TURN_Z: float = 13.0
 const EXIT := Vector2i(2, 1)
 const ROUTE: Array[Vector2i] = [Vector2i(2, 2), Vector2i(2, 17), Vector2i(17, 17), Vector2i(17, 2)]
 const CELLS: Dictionary[String, Vector2i] = {
@@ -68,6 +70,18 @@ static func doors() -> Array[Dictionary]:
 			{"area": ID, "cell": ROUTE[3], "land": ROUTE[3] + Vector2i.DOWN, "text": line("into")},
 			{"area": RelayHut.ID, "cell": RelayHut.EXIT, "land": RelayHut.SPAWN, "text": line("back")}]},
 	]
+
+
+## Both ridges end just before the cairns. Allow a missed update at a turn,
+## but never a walk across a ridge between the two doors.
+static func crosses_ridge(a: Vector3, b: Vector3) -> bool:
+	if minf(a.z, b.z) >= TURN_Z - WalkArea.CELL_M or is_equal_approx(a.x, b.x):
+		return false
+	for x: float in [-RIDGE_X, RIDGE_X]:
+		var t: float = inverse_lerp(a.x, b.x, x)
+		if t >= 0.0 and t <= 1.0 and lerpf(a.z, b.z, t) < TURN_Z - WalkArea.CELL_M:
+			return true
+	return false
 
 
 static func build() -> WalkArea:

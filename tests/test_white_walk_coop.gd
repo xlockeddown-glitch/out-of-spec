@@ -72,6 +72,10 @@ func test_refusals_and_guest_alone() -> String:
 		if not w.is_in_area(who, WhiteWalk.ID) or w.is_in_area(farm.local_player_id):
 			return why + "Wrong guest"
 		why += _refused(farm, who, "foot")
+		for skip: int in [2, 3]:
+			_say(w, who, WhiteWalk.ID, WhiteWalk.ROUTE[skip])
+			if w.spot(w.in_area[who].pose) != WalkArea.get_area(WhiteWalk.ID).cell_to_world(WhiteWalk.ROUTE[0]):
+				return "Host accepted the shortcut across the ridges"
 		_say(w, who, RelayHut.ID, RelayHut.SPAWN)
 		if not w.is_in_area(who, WhiteWalk.ID):
 			return "Guest went straight from post to hut"
@@ -139,6 +143,13 @@ func test_rescue_two_guests_and_crossing() -> String:
 		_say(w, b, WhiteWalk.ID, Vector2i(17, 3))
 		for who: String in [a, b]:
 			_say(w, who, WhiteWalk.ID, WhiteWalk.EXIT)
+			if w.spot(w.in_area[who].pose) != WalkArea.get_area(WhiteWalk.ID).cell_to_world(Vector2i(17, 3)):
+				return "Host accepted the shortcut back from the hut"
+			for turn: int in [2, 1]:
+				_say(w, who, WhiteWalk.ID, WhiteWalk.ROUTE[turn])
+			_say(w, who, WhiteWalk.ID, WhiteWalk.EXIT)
+			if w.spot(w.in_area[who].pose) != WalkArea.get_area(WhiteWalk.ID).cell_to_world(WhiteWalk.EXIT):
+				return "Host refused the rope back"
 			w.leave_area(who)
 			if ClaimCase.foot_of(farm, who) != SnowBank.FRONT:
 				return "Wrong return"

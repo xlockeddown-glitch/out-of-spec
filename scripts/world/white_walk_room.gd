@@ -67,8 +67,8 @@ static func _snow(st: SurfaceTool) -> void:
 			# The steep faces run down to the two turns. Without them the doors
 			# share one flat strip across the north edge.
 			var crest: float = 1.82 + 0.18 * sin(wind) + 0.15 * cos(z * 0.67 + x)
-			var bank: float = 1.0 - smoothstep(0.0, 1.35, absf(absf(x) - 12.0))
-			bank *= 1.0 - smoothstep(13.0, 13.7, z)
+			var bank: float = 1.0 - smoothstep(0.0, 1.35, absf(absf(x) - WhiteWalk.RIDGE_X))
+			bank *= 1.0 - smoothstep(WhiteWalk.TURN_Z, WhiteWalk.TURN_Z + 0.7, z)
 			var y: float = rim + crest * bank + drift * (island + ripples + 0.09 * (1 + cos(wind * 3)))
 			st.set_color(ICE.lerp(SNOW, clampf(0.54 + ripples * 0.9 + sin(wind * 1.4) * 0.15, 0, 1)))
 			st.add_vertex(Vector3(x, y, z))

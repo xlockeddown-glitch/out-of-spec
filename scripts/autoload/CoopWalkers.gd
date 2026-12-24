@@ -1067,6 +1067,9 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		# Already in: no faster than the area allows from the last accepted spot.
 		var elapsed_s: float = maxf(0.0, (now - int(_area_at.get(player_id, now))) / 1000.0)
 		var last: Vector3 = spot(in_area[player_id].pose)
+		if area_id == WhiteWalk.ID and WhiteWalk.crosses_ridge(last, at):
+			_refuse(player_id, "crossed a snow ridge", now)
+			return
 		var falling := false
 		if area.has_hazard("falls") and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M:
 			var cell := area.world_to_cell(last)
