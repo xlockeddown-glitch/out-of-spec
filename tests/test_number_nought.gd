@@ -73,3 +73,35 @@ func test_every_prompt_and_budget() -> String:
 	WalkAreaScene.area_id = old
 	CoopWalkers.forget()
 	return why
+
+func _refusal(farm: Node, who: String, key: String) -> String:
+	var w: Node = farm._walkers()
+	var state: Callable = func() -> Array: return [farm.farm_to_dict(), GameClock.elapsed_days, w.out, w.in_area, w._side_passes]
+	var before: Array = state.call().duplicate(true)
+	var answer: Dictionary = farm.nought_enter(who)
+	return "" if not answer.ok and answer.line == P.line(key) and before == state.call() else "Bad refusal " + who + " " + key
+
+func test_entry_refusals() -> String:
+	return preload("res://tests/test_barrel_case.gd").new()._with_farm(func(farm: Node, w: Node) -> String:
+		var who: String = GameState.HOST_PLAYER_ID
+		w.stand(who, ClaimPatch.ground(N.FRONT))
+		var why: String = _refusal(farm, who, "shut")
+		farm.side_state[P.ID].stage = "open"
+		farm.robots["bot"] = {}
+		for id: String in [farm.MANAGER_ID, "bot", "absent"]:
+			w.stand(id, ClaimPatch.ground(N.FRONT))
+			why += _refusal(farm, id, "player")
+		farm.robots.erase("bot")
+		w.stand(who, ClaimPatch.ground(P.HATCH_AT + Vector2(2.61, 0)))
+		why += _refusal(farm, who, "far")
+		w.out.erase(who)
+		why += _refusal(farm, who, "foot")
+		w.stand(who, ClaimPatch.ground(N.FRONT))
+		w.riding[who] = farm.rover_for(who)
+		why += _refusal(farm, who, "foot")
+		w.riding.erase(who)
+		farm.player_places[who] = [Shuttle.PHOBOS, 0]
+		why += _refusal(farm, who, "foot")
+		farm.player_places.erase(who)
+		w.enter_area(who, BShift.ID)
+		return why + _refusal(farm, who, "foot"))

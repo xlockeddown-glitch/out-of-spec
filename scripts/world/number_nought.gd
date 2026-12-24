@@ -40,3 +40,20 @@ static func doors() -> Array[Dictionary]:
 			{"area": "", "spot": AiringCupboard.spot.bind(BACK), "text": PatchQuests.line("rope")},
 			{"area": ID, "cell": HOIST, "land": HOIST, "text": PatchQuests.line("up")}]},
 	]
+
+static func enter(farm: Node, who: String) -> Dictionary:
+	var why: String = ""
+	if FarmCommands.guest:
+		why = "host"
+	elif who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
+		why = "player"
+	elif not PatchQuests.on_patch(farm, who):
+		why = "foot"
+	elif ClaimCase.foot_of(farm, who).distance_to(PatchQuests.HATCH_AT) > WalkArea.REACH_M:
+		why = "far"
+	elif not is_open(farm):
+		why = "shut"
+	if why != "":
+		return {"ok": false, "line": PatchQuests.line(why)}
+	farm._walkers().open_side_door(who, DOOR, Time.get_ticks_msec())
+	return {"ok": true, "line": PatchQuests.line("enter")}

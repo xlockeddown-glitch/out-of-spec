@@ -22,9 +22,11 @@ static func build(scene: WalkAreaScene) -> void:
 		scene._click(scene.area.cell_to_world(N.CELLS[spot]), hint, use, "nought:" + spot, true)
 	var span: float = P.END - P.START
 	var tape := Art.box(room, room.get_node("Scenery/Mark").position + Vector3(span / 2, 0.06, 0), Vector3(span, 0.025, 0.11), Art.CREAM)
-	var show_tape: Callable = func() -> void: tape.visible = (GameState.side_state[P.ID].found & 48) == 48
-	GameState.side_changed.connect(show_tape)
-	show_tape.call()
+	GameState.side_changed.connect(room._show_tape.bind(tape))
+	room._show_tape(tape)
+
+func _show_tape(tape: MeshInstance3D) -> void:
+	tape.visible = (GameState.side_state[P.ID].found & 48) == 48
 
 static func rock_top(area: WalkArea, cell: Vector2i) -> float:
 	var rise: float = SingingCaveRoom._wobble(cell)
