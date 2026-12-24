@@ -1,6 +1,6 @@
 class_name StoryChapters
 extends RefCounted
-## Pure rules for the five story chapters: which chapters exist and which are
+## Pure rules for the story chapters (five of the main story, three of its other endings): which exist and which are
 ## open for a given farm. Keeps no state between calls.
 
 const TABLE: StringName = &"chapters"
@@ -33,6 +33,12 @@ static func is_open(farm: Node, id: String) -> bool:
 			return str(farm.collapse_stage) in ["wonky", "folded"]
 		"silk":
 			return bool(farm.master_audit_passed)
+		"bearer":
+			return int(farm.line_state.get("bearer", 0)) > 0
+		"breeder":
+			return int(farm.burrow_end_state.get("signed", 0)) != 0
+		"wild":
+			return ZoneSign.is_up(farm)
 		"export":
 			var larder: Variant = farm.larder_state
 			return larder is Dictionary and int((larder as Dictionary).get("stage", 0)) >= EXPORT_STAGE

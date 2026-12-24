@@ -2,7 +2,7 @@ extends RefCounted
 ## The story chapter pictures: the right size, small enough, and the ones that were looked at.
 
 const DIR: String = "res://assets/ui/chapters/"
-const NAMES: Array[String] = ["arrival", "trusted", "approx", "silk", "export"]
+const NAMES: Array[String] = ["arrival", "trusted", "approx", "silk", "bearer", "breeder", "wild", "export"]
 const SIZE := Vector2i(1280, 720)
 const MOST_BYTES: int = 400000
 
