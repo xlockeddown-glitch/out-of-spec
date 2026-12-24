@@ -322,6 +322,12 @@ func _build_crates(day: int) -> void:
 	var group := Node3D.new()
 	group.name = "Crates"
 	_deck_root.add_child(group)
+	var std_mat: Material = TunnelLook.flat_mat(MoonLook.CRATE_DEIMOS)
+	var std_trim_mat: Material = TunnelLook.flat_mat(MoonLook.CRATE_DEIMOS_TRIM)
+	var stock_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_CACHE)
+	var lock_mat: Material = TunnelLook.glow_mat(MoonLook.PAD_STRIPE, 0.85)
+	var band_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
+
 	for crate: Dictionary in layout_data.get("crates", []):
 		var cid: String = str(crate["id"])
 		var kind: String = str(crate["kind"])
@@ -336,6 +342,15 @@ func _build_crates(day: int) -> void:
 		if art != null:
 			CaveProps.set_state(art, float(not locked))
 			prop.add_child(art)
+		elif kind == "lost_standard":
+			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.05, 0.72, 0.85)), Vector3(0.0, 0.36, 0.0), std_mat))
+			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.10, 0.10, 0.90)), Vector3(0.0, 0.74, 0.0), std_trim_mat))
+		else:
+			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.78, 0.90)), Vector3(0.0, 0.39, 0.0), stock_mat))
+			prop.add_child(TunnelLook.part(TunnelLook.cylinder(0.24, 0.74), Vector3(0.68, 0.37, 0.10), std_mat))
+		if locked and art == null:
+			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.08, 0.08, 0.12)), Vector3(0.0, 0.44, 0.46), band_mat))
+			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.22, 0.28, 0.10)), Vector3(0.0, 0.44, 0.50), lock_mat))
 		group.add_child(prop)
 
 		var click := Clickable.new()
