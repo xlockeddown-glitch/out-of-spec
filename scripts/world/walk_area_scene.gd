@@ -332,6 +332,7 @@ func _process(delta: float) -> void:
 	var targets := friends.duplicate()
 	targets[GameState.local_player_id] = walker
 	PetFollower.sync(self, _pet_followers, targets, area, delta)
+	StormCloud.in_room(self, targets, delta)
 	_update_hint(delta)
 
 
@@ -1518,12 +1519,12 @@ func _build_maybe_props() -> void:
 	room.build(self)
 	for station: String in MaybeRoom.CELLS:
 		var at := area.cell_to_world(MaybeRoom.CELLS[station])
-		var use := NpcTalk.talk.bind(self, station) if station == "tibby" else MaybeUI.open_for.bind(self, station)
+		var use := (YardQuests.talk if station == "tibby" else MaybeUI.open_for).bind(self, station)
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeRoom.caption(station)]
 		_click(at, hint, use, "maybe:" + station, true)
 
 
-## Slice 604: the Test Yard. Each thing says its line; nothing is kept.
+## Slice 604: the Test Yard. Each thing says its line, or does what a quest wants of it.
 func _build_maybe_yard_props() -> void:
 	_torch.visible = false
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
@@ -1532,7 +1533,8 @@ func _build_maybe_yard_props() -> void:
 	room.build(self)
 	for spot: String in MaybeYard.CELLS:
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeYard.NAMES[spot]]
-		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, _toast.bind(MaybeYard.LINES[spot]), "maybe_yard:" + spot, true)
+		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, YardQuests.use_spot.bind(self, spot), "maybe_yard:" + spot, true)
+	YardQuests.freshen(self)
 
 
 ## Slice 420: B Shift's tunnel, with its people and things to look at.

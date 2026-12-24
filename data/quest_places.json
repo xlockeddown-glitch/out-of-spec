@@ -45,7 +45,8 @@
     "rick": { "name": "Rick", "person": "rill" },
     "kestrel": { "name": "Kestrel", "person": "kestrel" },
     "odile": { "name": "Odile", "person": "odile" },
-    "pucker_shore": { "name": "Pucker Lake" }
+    "pucker_shore": { "name": "Pucker Lake" },
+    "the_maybe": { "name": "The Maybe" }
   },
   "steps": {
     "first_water": { "plant": "farm" },
@@ -154,6 +155,7 @@
     "as_advertised": {"sampled": "shuttle_terminal", "read_two": "shuttle_terminal", "solved": "shuttle_terminal", "told_fizz": "shuttle_terminal"},
     "four_decimals": {"three_boxes": "shuttle_terminal", "scale_done": "shuttle_terminal", "clock_done": "shuttle_terminal", "gray_done": "shuttle_terminal", "shelved": "shuttle_terminal"},
     "twelve_hundred_tall": {"asked": "shuttle_terminal", "solved": "shuttle_terminal", "chosen": "shuttle_terminal"},
+    "a_small_cloud": {"asked": "the_maybe", "loose": "the_maybe", "timed": "the_maybe", "settled": "the_maybe"},
     "label_the_knob": {"asked": "shuttle_terminal", "dial_read": "shuttle_terminal", "doubled": "shuttle_terminal", "dial_labelled": "shuttle_terminal", "honest_hour": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "loudest_in_the_system": {"lent": "shuttle_terminal", "checked": "shuttle_terminal", "measured": "shuttle_terminal", "powered": "shuttle_terminal", "verdict": "shuttle_terminal", "shrunk": "shuttle_terminal"},
     "stations_last_log": { "read": "shuttle_terminal" },
@@ -194,6 +196,7 @@
   },
   "finds": {
     "twelve_hundred_tall": {"found": "Follow the shadow to find the footnote."},
+    "a_small_cloud": {"lagged": "How far behind the thermometer runs is the puzzle.", "baked": "The reading to open the door at is the puzzle."},
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },
     "masa_below_the_shelf": { "mine": "Buried ore.", "dig": "Digging to see what is there.", "block": "A buried block." },
     "missing_blocks": { "find": "Buried blocks." },

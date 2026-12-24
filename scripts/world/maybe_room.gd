@@ -18,6 +18,8 @@ const WALL_SLOTS := 9
 const WALL_PANEL_AT := Vector3(0.12, 0, 0)
 const WALL_PANEL := Vector3(0.06, 1.8, 1.62)
 const SORRY_CARD := Vector3(0.03, 0.52, 0.44)
+## Pinned to the wall's free edge: every slot is a case's, or lies under the frame.
+const WEATHER_CARD_AT := Vector3(0.17, -0.02, -1.02)
 ## How far a card leans about the depth axis, one way or the other (radians).
 const CARD_TILT := 0.06
 const CREAM := Color("#fff0ce")
@@ -70,6 +72,7 @@ var sorry_cards: Dictionary[String, Node3D] = {}
 var _choir := Node3D.new()
 var _old_thermometer := Node3D.new()
 var _frame := Node3D.new()
+var _weather_card := Node3D.new()
 var _lesson_card := Node3D.new()
 var _towel := Node3D.new()
 var _kettle := Node3D.new()
@@ -121,6 +124,8 @@ func build(scene: WalkAreaScene) -> void:
 	_back_door(area.cell_to_world(MaybeYard.SHED_CELL))
 	GameState.maybe_changed.connect(_refresh)
 	_refresh()
+	GameState.side_changed.connect(_weather)
+	_weather()
 
 
 func _process(delta: float) -> void:
@@ -506,12 +511,26 @@ func _wall_of_sorry(at: Vector3) -> void:
 		card.position = middle + wall_slot(i)
 		card.rotation.x = ((i % 2) - 0.5) * 2.0 * CARD_TILT
 		add_child(card)
-		_part(card, TunnelLook.box(SORRY_CARD), Vector3.ZERO, CREAM)
-		_part(card, TunnelLook.sphere(0.05), Vector3(0.03, 0.2, 0), RED)
-		for line: int in 3:
-			_part(card, TunnelLook.box(Vector3(0.02, 0.04, 0.3 - line * 0.06)), Vector3(0.02, 0.05 - line * 0.11, 0), INK)
+		_paper(card, 0.0)
 		sorry_cards[stories[i].id] = card
 	_framed(middle)
+	_weather_card.name = "WeatherCard"
+	_weather_card.position = middle + WEATHER_CARD_AT
+	add_child(_weather_card)
+	_paper(_weather_card, 0.14)
+
+
+## A pinned card's paper, its pin `pin_z` from the middle, and its writing.
+func _paper(card: Node3D, pin_z: float) -> void:
+	_part(card, TunnelLook.box(SORRY_CARD), Vector3.ZERO, CREAM)
+	_part(card, TunnelLook.sphere(0.05), Vector3(0.03, 0.2, pin_z), RED)
+	for line: int in 3:
+		_part(card, TunnelLook.box(Vector3(0.02, 0.04, 0.3 - line * 0.06)), Vector3(0.02, 0.05 - line * 0.11, 0), INK)
+
+
+## Slice 605. "Sorry about the weather." It hangs from the first good cloud on.
+func _weather() -> void:
+	_weather_card.visible = YardQuests.sorry_card()
 
 
 ## Where the frame's middle sits, from the wall's middle: across the two slots past the seventh card (slice 379).
