@@ -20497,3 +20497,11 @@ func umbra_do(what: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 
 func umbra_answer(what: int, value: float, second: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return UmbraQuests.answer(self, player_id, what, value, second)
+
+
+func umbra_match(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraQuests.match_clocks(self, player_id)
+
+
+func umbra_now(up: bool, at: float, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraQuests.press(self, player_id, up, at)

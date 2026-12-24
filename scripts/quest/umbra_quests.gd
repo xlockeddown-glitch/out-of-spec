@@ -199,3 +199,92 @@ static func _judge(farm: Node, who: String, what: int, value: float) -> Dictiona
 	if done.ok:
 		farm.post_phone("DR. LIN: " + words("lin"))  # Her own line, so that the log keeps it as hers.
 	return done
+
+
+static func line(key: String) -> String:
+	return str(DataManager.get_value(UmbraCase.TABLE, "line_test/" + key, ""))
+
+
+static func _tools(farm: Node, who: String) -> String:
+	var why: String = UmbraMeters._guard(farm, who)
+	if why != "":
+		return why
+	var walkers: Node = farm._walkers()
+	if walkers.is_riding(who) or walkers.is_in_zone(who) or walkers.on_moon.has(who) or farm.place_of(who) != ZonePresence.FARM:
+		return UmbraMeters.line("on_foot")
+	return "" if UmbraStone.is_open(farm) else words("closed")
+
+
+static func _record(farm: Node, state: Dictionary, key: String) -> Dictionary:
+	var result: Dictionary = _write(farm, state, line(key))
+	return UmbraMeters._answer(result.ok, result.said)
+
+
+static func match_clocks(farm: Node, who: String) -> Dictionary:
+	var why: String = _tools(farm, who)
+	if why == "" and farm._walkers().is_in_area(who):
+		why = UmbraMeters.line("on_foot")
+	if why == "":
+		why = UmbraMeters.reach_problem(farm, who, UmbraMeters.rack_at())
+	if why == "" and farm.umbra_state.out != 0:
+		why = line("out")
+	if why != "":
+		return UmbraMeters._answer(false, why)
+	var state: Dictionary = farm.umbra_state.duplicate(true)
+	state.matched = true
+	return _record(farm, state, "matched")
+
+
+static func at_card(at: Vector3, post: int) -> bool:
+	var card: Vector3 = WalkArea.get_area(UmbraStone.id_of(post)).cell_to_world(UmbraStone.CARD)
+	return Vector2(at.x - card.x, at.z - card.z).length() <= WalkArea.REACH_M
+
+
+static func press(farm: Node, who: String, up: bool, at: float) -> Dictionary:
+	var why: String = _tools(farm, who)
+	if why != "":
+		return UmbraMeters._answer(false, why)
+	var walkers: Node = farm._walkers()
+	var post: int = UmbraSky.CAMP
+	if walkers.is_in_area(who):
+		post = UmbraStone.post_of(walkers.in_area[who].area)
+		if post < 0:
+			return UmbraMeters._answer(false, UmbraMeters.line("on_foot"))
+		if not at_card(walkers.spot(walkers.in_area[who].pose), post):
+			return UmbraMeters._answer(false, UmbraMeters.line("too_far"))
+	else:
+		why = UmbraMeters.reach_problem(farm, who, UmbraMeters.rack_at())
+		if why != "":
+			return UmbraMeters._answer(false, why)
+	# Each phone saw the needle on its own clock. Receipt time only bounds the stamp.
+	var host: float = GameClock.elapsed_days
+	var skew: float = UmbraCase.num("line_test/skew_minutes") / 1440.0
+	if not is_finite(at) or at < 0.0 or at > UmbraMeters._middle(UmbraCase.MAX_K) + 1.0 or absf(host - at) > skew + UmbraCase.TIME_SLACK:
+		return UmbraMeters._answer(false, words("unknown"))
+	var k: int = UmbraMeters._nearest(at)
+	var seconds: float = UmbraPass._seconds_from(k, at)
+	if absf(seconds) > UmbraCase.MAX_PRESS_S + UmbraCase.SLACK or not UmbraCase._pass_by(k, -UmbraCase.BEGUN_S, host):
+		return UmbraMeters._answer(false, line("miss"))
+	seconds = clampf(seconds, -UmbraCase.MAX_PRESS_S, UmbraCase.MAX_PRESS_S)
+	var state: Dictionary = farm.umbra_state
+	var same: bool = state.now_pass == k
+	var i: int = 2 * post
+	if same and (state.now[i + int(up)] != UmbraCase.EMPTY or (not up and state.now[i + 1] != UmbraCase.EMPTY)):
+		return UmbraMeters._answer(false, line("taken"))
+	if up:
+		if not same or state.now[i] == UmbraCase.EMPTY or seconds <= state.now[i]:
+			return UmbraMeters._answer(false, line("order"))
+		if state.now_owner[post] != who:
+			return UmbraMeters._answer(false, line("owner"))
+	return _record(farm, UmbraCase.with_press(state, k, post, up, seconds, who), "up" if up else "down")
+
+
+static func left(farm: Node, who: String) -> void:
+	if who == "" or who not in farm.umbra_state.now_owner:
+		return
+	var state: Dictionary = farm.umbra_state.duplicate(true)
+	for post: int in UmbraSky.POSTS:
+		if state.now_owner[post] == who:
+			state.now[2 * post] = UmbraCase.EMPTY
+			state.now_owner[post] = ""
+	_write(farm, state, "")
