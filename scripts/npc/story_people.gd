@@ -1,7 +1,7 @@
 class_name StoryPeople
 extends RefCounted
-## Slice 419: the Groundfall camp, B Shift, the Quiet House and Chet. In the cute look each is a
-## rounded body in a few meshes, one per joint; in the classic look the same colours in boxes.
+## Slice 419: the Groundfall camp, B Shift, the Quiet House and Chet, each a
+## rounded body in a few meshes, one per joint, for whoever has no model of their own.
 ## NpcFigure walks and turns them. Shapes are in tenths of a metre. Every number is a [PLACEHOLDER].
 
 const DARK := Color("#2b2126")
@@ -16,7 +16,7 @@ const LAUNDRY := Color("#d3c19c")
 
 ## In the clothes of B Shift: one mustard overall between them, and a "B" on the pocket.
 const B_SHIFT: Array[String] = ["aggie", "wendell", "juniper"]
-## What each one has that nobody else does, by node name. Both looks have it.
+## What each one has that nobody else does, by node name.
 const MARK := {"tamsin": "Clipboard", "ferro": "Spanner", "posy": "SeedlingJar", "dov": "FoldedArms", "quade": "StewardCap",
 	"aggie": "SideBraid", "wendell": "Ruler", "juniper": "PointingHand", "philippa": "RedPencil", "bertram": "CooksHat", "chet": "NeonVest",
 	"merritt": "PillboxCap", "aurelia": "GuestBook", "leopold": "Towels", "taddy": "NightLamp",
@@ -37,7 +37,7 @@ const SHAPE := {
 	"philippa": {"hip": 5.3, "body": 4.0, "shoulder": 1.75, "waist": 1.7, "hips": 1.95, "leg": 0.95, "head": 0.97, "free": [0.0, 0.0]},
 	"bertram": {"hip": 5.6, "body": 4.8, "shoulder": 2.4, "waist": 2.75, "hips": 2.55, "leg": 1.3, "head": 1.02, "free": [0.0, 0.0]},
 	"chet": {"hip": 6.0, "body": 4.5, "shoulder": 2.2, "waist": 2.0, "hips": 1.9, "leg": 1.1, "head": 1.0, "free": [1.0, 1.0]},
-	# The Slowest Elevator (slice 540). ElevatorPeople gives them their shapes, in both looks.
+	# The Slowest Elevator (slice 540). ElevatorPeople gives them their shapes.
 	"merritt": {"hip": 7.65, "body": 4.6, "shoulder": 1.6, "waist": 1.2, "hips": 1.5, "leg": 0.66, "head": 0.95, "free": [0.0, 0.0]},
 	"aurelia": {"hip": 6.1, "body": 4.3, "shoulder": 1.8, "waist": 1.6, "hips": 1.8, "leg": 0.85, "head": 0.97, "free": [0.0, 0.0]},
 	"leopold": {"hip": 5.7, "body": 5.1, "shoulder": 2.3, "waist": 2.7, "hips": 2.5, "leg": 1.25, "head": 1.02, "free": [0.0, 0.0]},
@@ -50,14 +50,6 @@ const SHAPE := {
 	# So do Edda and Tallulah (slice 621).
 	"edda": {"hip": 7.0, "body": 5.4, "shoulder": 1.75, "waist": 1.65, "hips": 1.75, "leg": 0.88, "head": 0.98, "free": [0.0, 0.0]},
 	"tallulah": {"hip": 5.1, "body": 4.5, "shoulder": 1.7, "waist": 1.6, "hips": 1.75, "leg": 0.9, "head": 0.98, "free": [0.0, 0.0]},
-}
-## The classic look's arms: how far the left and the right one turn to reach what they hold.
-const HOLD := {
-	"tamsin": [Vector3(1.1, 0, 0.5), Vector3(1.1, 0, -0.5)], "ferro": [Vector3(1.0, 0, 0.1), Vector3(0.9, 0, -0.2)],
-	"posy": [Vector3(1.15, 0, 0.35), Vector3(1.15, 0, -0.35)], "dov": [Vector3(0.75, 0, 0), Vector3(0.75, 0, 0)],
-	"aggie": [Vector3(0, 0, -0.55), Vector3(0, 0, 0.55)], "wendell": [Vector3(1.0, 0, 0.1), Vector3(1.0, 0, -0.1)],
-	"juniper": [Vector3(0, 0, -2.7), Vector3.ZERO], "philippa": [Vector3(1.0, 0, 0.45), Vector3(1.0, 0, -0.45)],
-	"bertram": [Vector3(0.9, 0, 0.5), Vector3(0.9, 0, -0.5)],
 }
 ## Juniper points this long, then rests her arm this long. The bent arm falls through REST_RAD.
 const POINT_S: float = 9.0
@@ -92,19 +84,16 @@ static func hip_m(id: String) -> float:
 
 ## The arms and legs of one of these. `arms` and `legs` are the left and the right one.
 static func pose(id: String, arms: Array[Node3D], legs: Array[Node3D], front: float, reach: float, spread: float, time: float) -> void:
-	var cute: bool = CuteLook.enabled() or id in ElevatorPeople.IDS or id in BurrowPeople.IDS or id in UmbraPeople.IDS or id in SidePeople.IDS
 	var free: Array = SHAPE[id]["free"]
 	for i: int in 2:
 		var side: float = NpcFigure.SIDES[i]
-		var hold: Vector3 = Vector3.ZERO if cute or not HOLD.has(id) else HOLD[id][i]
-		arms[i].rotation = hold + Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * (spread - 0.04)) * float(free[i])
-		if cute:  # The foot goes out and the hip stays: the leg leans.
-			var step: float = legs[i].position.z
-			legs[i].basis = Basis(Vector3.RIGHT, Vector3(0, 1, -step / hip_m(id)), Vector3.BACK)
+		arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * (spread - 0.04)) * float(free[i])
+		# The foot goes out and the hip stays: the leg leans.
+		var step: float = legs[i].position.z
+		legs[i].basis = Basis(Vector3.RIGHT, Vector3(0, 1, -step / hip_m(id)), Vector3.BACK)
 	if id == "juniper":
 		var down: float = lowered(time, front)
-		arms[0].rotation = Vector3(front * -WalkerModel.ARM_SWING * down, 0, REST_RAD * down) if cute \
-			else Vector3(front * -WalkerModel.ARM_SWING * down, 0, HOLD[id][0].z * (1.0 - down))
+		arms[0].rotation = Vector3(front * -WalkerModel.ARM_SWING * down, 0, REST_RAD * down)
 
 
 ## 0 while Juniper points up, 1 while that arm hangs. A walk brings it down.
@@ -864,135 +853,3 @@ func _neon_vest() -> void:
 	_wrap(0.02, 0.9, 0.07, 0.42, _look["trim"])
 	for side: float in NpcFigure.SIDES:
 		_wrap(0.6, 0.86, 0.13, 0.36, Color("#f4f6ea"), side * 0.75)
-
-
-# --- The classic look -----------------------------------------------------------
-
-## The same people in boxes, on the plain body NpcFigure has already built.
-static func classic(figure: NpcFigure, id: String, look: Dictionary, upper: Node3D, head: Node3D, arms: Array[Node3D]) -> void:
-	var hair: Color = look["hair"]
-	var trim: Color = look["trim"]
-	var cloth: Color = look["cloth"]
-	var pants: Color = look["pants"]
-	var skin: Color = look["skin"]
-	var box: Callable = figure._box
-	var wide: float = look["width"]
-	box.call(head, Vector3(0, 1.16, 0), Vector3(2.5, 2.32, 2.32), skin)
-	box.call(head, Vector3(0, 2.36, 0.04), Vector3(2.76, 0.72, 2.5), hair)
-	box.call(head, Vector3(0, 1.62, 0.98), Vector3(2.68, 1.5, 0.72), hair)
-	for side: float in NpcFigure.SIDES:
-		box.call(head, Vector3(side * 0.62, 1.0, -1.2), Vector3(0.32, 0.5, 0.1), DARK)
-	if id in B_SHIFT or id == "ferro":  # The overall over the shirt.
-		box.call(upper, Vector3(0, 0.2, 0), Vector3(wide + 0.1, 0.9, 1.7), pants)
-		box.call(upper, Vector3(0, 1.0, -0.84), Vector3(wide * 0.7, 1.5, 0.16), pants)
-		for side: float in NpcFigure.SIDES:
-			box.call(upper, Vector3(side * wide * 0.27, 1.5, 0), Vector3(0.36, 1.5, 1.78), OLIVE if id == "ferro" else pants)
-	if id in B_SHIFT:
-		upper.add_child(pocket_b(Vector3(0, 1.1, -0.96) * NpcFigure.V, 0.03 * NpcFigure.V))
-	if not id in ["quade", "philippa", "bertram", "chet"]:
-		for leg: String in ["LegL", "LegR"]:
-			box.call(upper.get_parent().get_node(leg), Vector3(0, 1.75, -0.5), Vector3(wide * 0.26, 0.7, 0.12), Color("#7a4a33") if id in B_SHIFT else PATCH)
-	match id:
-		"tamsin":
-			box.call(head, Vector3(0, 2.8, 0.1), Vector3(2.3, 0.5, 2.0), hair)
-			for side: float in NpcFigure.SIDES:
-				box.call(head, Vector3(side * 1.5, 1.4, 0.2), Vector3(0.6, 1.9, 1.7), hair)
-			var board: Node3D = figure._joint(upper, "Clipboard", Vector3(0, 1.15, -1.5))
-			box.call(board, Vector3.ZERO, Vector3(1.5, 1.9, 0.16), Color("#8a5a38"))
-			box.call(board, Vector3(0, 0.9, -0.06), Vector3(0.7, 0.26, 0.2), STEEL)
-		"ferro":
-			for tuft: Vector3 in [Vector3(-0.9, 2.9, -0.5), Vector3(0.2, 3.0, 0.3), Vector3(1.0, 2.85, -0.2)]:
-				box.call(head, tuft, Vector3(0.8, 0.6, 0.9), hair)
-			box.call(head, Vector3(0, 0.45, -1.18), Vector3(1.3, 0.4, 0.1), Color("#fffaf0"))
-			var spanner: Node3D = figure._joint(upper, "Spanner", Vector3(-1.2, 1.2, -1.95))
-			box.call(spanner, Vector3.ZERO, Vector3(0.34, 2.0, 0.22), STEEL)
-			for side: float in NpcFigure.SIDES:
-				box.call(spanner, Vector3(side * 0.28, 1.2, 0), Vector3(0.26, 0.6, 0.24), STEEL)
-			var bag: Node3D = figure._joint(upper, "LaundryBag", Vector3(0.7, 1.2, 2.0))
-			box.call(bag, Vector3.ZERO, Vector3(2.9, 3.0, 2.3), LAUNDRY)
-			box.call(bag, Vector3(0, 1.8, 0), Vector3(1.3, 0.7, 1.2), LAUNDRY)
-			box.call(bag, Vector3(1.0, 0.5, -1.17), Vector3(0.7, 0.7, 0.1), Color("#6f8a4c"))
-			box.call(bag, Vector3(1.47, -0.5, 0.1), Vector3(0.1, 0.9, 0.9), Color("#a4502f"))
-			box.call(bag, Vector3(0, 0.3, 1.17), Vector3(0.9, 0.9, 0.1), Color("#6f8a4c"))
-		"posy":
-			var hat: Node3D = figure._joint(head, "SunHat", Vector3(0, 2.6, 0.2))
-			hat.rotation.x = 0.2
-			box.call(hat, Vector3.ZERO, Vector3(4.6, 0.24, 4.4), Color("#e6d3a3"))
-			box.call(hat, Vector3(0, 0.55, 0), Vector3(2.6, 0.9, 2.4), Color("#e6d3a3"))
-			box.call(hat, Vector3(0, 0.3, 0), Vector3(2.7, 0.36, 2.5), OLIVE)
-			var braid: Node3D = figure._joint(head, "SideBraid", Vector3(1.45, 0, -0.7))
-			box.call(braid, Vector3.ZERO, Vector3(0.6, 2.0, 0.6), hair)
-			box.call(braid, Vector3(0, -0.8, 0), Vector3(0.68, 0.24, 0.68), CREAM)
-			var jar: Node3D = figure._joint(upper, "SeedlingJar", Vector3(0, 0.95, -1.9))
-			box.call(jar, Vector3.ZERO, Vector3(1.0, 0.7, 1.0), Color("#4b2f22"))
-			box.call(jar, Vector3(0, 0.5, 0), Vector3(1.1, 0.3, 1.1), Color("#dff4f2"))
-			box.call(jar, Vector3(0, 1.0, 0), Vector3(0.14, 0.8, 0.14), LEAF)
-			box.call(jar, Vector3(0, 1.4, 0), Vector3(1.2, 0.2, 0.5), LEAF)
-		"dov":
-			for tuft: Vector3 in [Vector3(-0.9, 3.0, -0.4), Vector3(0.1, 3.2, 0.2), Vector3(1.0, 2.95, -0.1), Vector3(-0.2, 2.9, -1.0)]:
-				box.call(head, tuft, Vector3(0.9, 0.8, 0.9), hair)
-			box.call(head, Vector3(-0.62, 1.7, -1.22), Vector3(0.8, 0.18, 0.12), hair).rotation.z = -0.25
-			box.call(head, Vector3(0.62, 1.42, -1.22), Vector3(0.8, 0.18, 0.12), hair)
-			var folded: Node3D = figure._joint(upper, "FoldedArms", Vector3(0, 0.9, -1.3))
-			for arm: Node3D in arms:  # The rest of them is in front of him.
-				arm.scale.y = 0.62
-			box.call(folded, Vector3(0, -0.2, 0), Vector3(3.3, 0.6, 0.7), cloth.lightened(0.06))
-			box.call(folded, Vector3(0, 0.3, -0.15), Vector3(3.3, 0.6, 0.7), cloth.lightened(0.12))
-			box.call(folded, Vector3(1.1, 0.3, -0.25), Vector3(0.6, 0.64, 0.7), skin)
-			box.call(folded, Vector3(-1.1, -0.2, -0.1), Vector3(0.6, 0.64, 0.7), skin)
-		"quade":
-			var cap: Node3D = figure._joint(head, "StewardCap", Vector3(0, 2.66, 0))
-			box.call(cap, Vector3.ZERO, Vector3(2.9, 0.6, 2.66), cloth)
-			box.call(cap, Vector3(0, -0.26, -1.5), Vector3(2.3, 0.18, 0.7), DARK)
-			box.call(cap, Vector3(0, 0.02, -1.36), Vector3(0.6, 0.4, 0.1), trim)
-			box.call(head, Vector3(0, 1.3, 1.6), Vector3(1.2, 1.2, 0.8), hair)
-			box.call(upper, Vector3(0, 2.1, 0), Vector3(1.7, 0.34, 1.72), trim)
-		"aggie":
-			for side: float in NpcFigure.SIDES:
-				box.call(head, Vector3(side * 0.62, 1.52, -1.22), Vector3(0.8, 0.2, 0.12), hair.darkened(0.4)).rotation.z = side * 0.07
-				box.call(head, Vector3(side * 1.45, 1.5, 0.1), Vector3(0.5, 1.8, 1.8), hair)
-			var braid: Node3D = figure._joint(head, "SideBraid", Vector3(1.2, -0.4, -1.15))
-			box.call(braid, Vector3.ZERO, Vector3(0.75, 2.2, 0.6), hair)
-			box.call(braid, Vector3(0, -0.8, 0), Vector3(0.82, 0.24, 0.68), Color("#7a4a33"))
-		"wendell":
-			for side: float in NpcFigure.SIDES:
-				box.call(head, Vector3(side * 0.64, 1.0, -1.17), Vector3(0.96, 0.96, 0.08), BRASS)
-				box.call(head, Vector3(side * 0.64, 1.0, -1.2), Vector3(0.74, 0.74, 0.08), Color("#fffaf2"))
-				box.call(head, Vector3(side * 0.62, 1.0, -1.24), Vector3(0.3, 0.44, 0.08), DARK)
-			box.call(head, Vector3(0, 0.44, -1.24), Vector3(1.4, 0.32, 0.18), hair)
-			var ruler: Node3D = figure._joint(upper, "Ruler", Vector3(1.6, 1.1, -1.9))
-			box.call(ruler, Vector3.ZERO, Vector3(0.5, 4.2, 0.14), BRASS)
-			for i: int in 6:
-				box.call(ruler, Vector3(0.1, -1.7 + i * 0.68, -0.09), Vector3(0.28, 0.08, 0.04), DARK)
-			var cards: Node3D = figure._joint(upper, "Cards", Vector3(-1.1, 1.05, -1.75))
-			box.call(cards, Vector3.ZERO, Vector3(1.4, 0.6, 0.9), CREAM.lightened(0.35))
-		"juniper":
-			for side: float in NpcFigure.SIDES:
-				box.call(head, Vector3(side * 1.4, 1.1, 0.2), Vector3(0.5, 2.2, 2.1), hair)
-			box.call(head, Vector3(0, 2.0, -1.2), Vector3(2.4, 0.4, 0.2), hair)
-			var finger: Node3D = figure._joint(arms[0], "PointingHand", Vector3(0, -2.3, -0.08))
-			box.call(finger, Vector3.ZERO, Vector3(0.26, 0.8, 0.3), skin)
-		"philippa":
-			box.call(head, Vector3(0, 3.0, 0.5), Vector3(1.7, 1.0, 1.6), hair)
-			var pencil: Node3D = figure._joint(head, "RedPencil", Vector3(0.2, 3.1, 0.5))
-			pencil.rotation.z = 0.3
-			box.call(pencil, Vector3.ZERO, Vector3(2.6, 0.18, 0.18), PENCIL)
-			box.call(upper, Vector3(0, 1.5, 0.1), Vector3(3.1, 1.0, 2.1), trim)
-			for side: float in NpcFigure.SIDES:
-				box.call(upper, Vector3(side * 0.7, 0.6, -0.95), Vector3(0.6, 1.8, 0.16), trim)
-		"bertram":
-			var hat: Node3D = figure._joint(head, "CooksHat", Vector3(0, 2.7, 0))
-			box.call(hat, Vector3.ZERO, Vector3(2.8, 0.6, 2.6), trim)
-			box.call(hat, Vector3(0, 0.8, 0), Vector3(3.1, 1.2, 2.8), trim)
-			box.call(upper, Vector3(0, 0.6, -0.95), Vector3(2.2, 2.4, 0.16), trim)
-			box.call(upper, Vector3(0, 2.1, 0), Vector3(1.7, 0.34, 1.72), PENCIL)
-			for side: float in NpcFigure.SIDES:
-				box.call(head, Vector3(side * 0.62, 1.55, -1.22), Vector3(0.8, 0.18, 0.12), hair).rotation.z = -side * 0.3
-		"chet":
-			var vest: Node3D = figure._joint(upper, "NeonVest", Vector3.ZERO)
-			for up: float in [0.35, 1.25]:
-				box.call(vest, Vector3(0, up, 0), Vector3(2.8, 0.32, 1.72), Color("#f4f6ea"))
-			box.call(vest, Vector3(0, 0.9, -0.84), Vector3(0.2, 2.2, 0.08), trim)
-			box.call(upper, Vector3(0, 2.1, 0), Vector3(1.7, 0.34, 1.72), trim)
-			box.call(head, Vector3(0, 0.5, -1.26), Vector3(1.7, 0.4, 0.22), hair)
-			box.call(head, Vector3(1.36, 1.5, -0.3), Vector3(0.18, 0.2, 1.5), NpcFigure.BRASS)

@@ -70,32 +70,32 @@ const LEAN_M := 0.11
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
 ## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
 const CAMPERS := {
-	"tamsin": {"scale": 0.72, "width": 2.4, "cloth": Color("#f0b02c"), "pants": Color("#6b7040"), "boots": Color("#7d6248"), "skin": Color("#8a5433"), "hair": Color("#33241f"), "trim": Color("#f0e2c4")},
-	"ferro": {"scale": 0.76, "width": 3.0, "cloth": Color("#8a3426"), "pants": Color("#ad4430"), "boots": Color("#7d6248"), "skin": Color("#d08850"), "hair": Color("#5a3a26"), "trim": Color("#f0e2c4")},
-	"posy": {"scale": 0.64, "width": 2.4, "cloth": Color("#6a8240"), "pants": Color("#96794e"), "boots": Color("#7d6248"), "skin": Color("#f0b688"), "hair": Color("#6e4428"), "trim": Color("#8fd13f")},
-	"dov": {"scale": 0.8, "width": 2.2, "cloth": Color("#3f4d70"), "pants": Color("#3f4d70"), "boots": Color("#7d6248"), "skin": Color("#efb48a"), "hair": Color("#94602f"), "trim": Color("#b39a72")},
-	"quade": {"scale": 0.78, "width": 2.6, "cloth": Color("#4a5d7c"), "pants": Color("#39465c"), "boots": Color("#2f2b33"), "skin": Color("#b97f5a"), "hair": Color("#a9a7ab"), "trim": Color("#e6b34a")},
+	"tamsin": {"scale": 0.72, "cloth": Color("#f0b02c"), "pants": Color("#6b7040"), "boots": Color("#7d6248"), "skin": Color("#8a5433"), "hair": Color("#33241f"), "trim": Color("#f0e2c4")},
+	"ferro": {"scale": 0.76, "cloth": Color("#8a3426"), "pants": Color("#ad4430"), "boots": Color("#7d6248"), "skin": Color("#d08850"), "hair": Color("#5a3a26"), "trim": Color("#f0e2c4")},
+	"posy": {"scale": 0.64, "cloth": Color("#6a8240"), "pants": Color("#96794e"), "boots": Color("#7d6248"), "skin": Color("#f0b688"), "hair": Color("#6e4428"), "trim": Color("#8fd13f")},
+	"dov": {"scale": 0.8, "cloth": Color("#3f4d70"), "pants": Color("#3f4d70"), "boots": Color("#7d6248"), "skin": Color("#efb48a"), "hair": Color("#94602f"), "trim": Color("#b39a72")},
+	"quade": {"scale": 0.78, "cloth": Color("#4a5d7c"), "pants": Color("#39465c"), "boots": Color("#2f2b33"), "skin": Color("#b97f5a"), "hair": Color("#a9a7ab"), "trim": Color("#e6b34a")},
 	# B Shift (slice 420): cream shirts, one mustard overall between them, and a "B" on the pocket.
-	"aggie": {"scale": 0.76, "width": 2.9, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#e3a077"), "hair": Color("#8d8b93"), "trim": MUSTARD},
-	"wendell": {"scale": 0.8, "width": 2.3, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#e9b08a"), "hair": Color("#f1ede6"), "trim": MUSTARD},
-	"juniper": {"scale": 0.72, "width": 2.2, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#f2bd94"), "hair": Color("#2c2430"), "trim": MUSTARD},
+	"aggie": {"scale": 0.76, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#e3a077"), "hair": Color("#8d8b93"), "trim": MUSTARD},
+	"wendell": {"scale": 0.8, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#e9b08a"), "hair": Color("#f1ede6"), "trim": MUSTARD},
+	"juniper": {"scale": 0.72, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#f2bd94"), "hair": Color("#2c2430"), "trim": MUSTARD},
 	# The Quiet House (slice 422).
-	"philippa": {"scale": 0.72, "width": 2.6, "cloth": Color("#8f6fa8"), "pants": Color("#5b4a6b"), "boots": Color("#8a3f3a"), "skin": Color("#f0c8a8"), "hair": Color("#d9d6dc"), "trim": Color("#cf6f78")},
-	"bertram": {"scale": 0.78, "width": 3.0, "cloth": Color("#4f6f78"), "pants": Color("#3a3d4c"), "boots": Color("#2f2b33"), "skin": Color("#c98f63"), "hair": Color("#2a2028"), "trim": Color("#fff6e6")},
+	"philippa": {"scale": 0.72, "cloth": Color("#8f6fa8"), "pants": Color("#5b4a6b"), "boots": Color("#8a3f3a"), "skin": Color("#f0c8a8"), "hair": Color("#d9d6dc"), "trim": Color("#cf6f78")},
+	"bertram": {"scale": 0.78, "cloth": Color("#4f6f78"), "pants": Color("#3a3d4c"), "boots": Color("#2f2b33"), "skin": Color("#c98f63"), "hair": Color("#2a2028"), "trim": Color("#fff6e6")},
 	# Three Shifts as Chet (slice 437) [PLACEHOLDER].
-	"chet": {"scale": 0.76, "width": 2.7, "cloth": Color("#c8ec3c"), "pants": Color("#4a5670"), "boots": Color("#5b3a2a"), "skin": Color("#eab48e"), "hair": Color("#9a5a2c"), "trim": Color("#ff8a2a")},
+	"chet": {"scale": 0.76, "cloth": Color("#c8ec3c"), "pants": Color("#4a5670"), "boots": Color("#5b3a2a"), "skin": Color("#eab48e"), "hair": Color("#9a5a2c"), "trim": Color("#ff8a2a")},
 	# The Slowest Elevator (slice 540) [PLACEHOLDER].
-	"merritt": {"scale": 0.78, "width": 2.2, "cloth": Color("#74396a"), "pants": Color("#4a2a45"), "boots": Color("#3c2430"), "skin": Color("#edbb9b"), "hair": Color("#b4b1bb"), "trim": Color("#f2dfb8")},
-	"aurelia": {"scale": 0.72, "width": 2.5, "cloth": Color("#c08a2c"), "pants": Color("#9c6a5a"), "boots": Color("#7a4a2c"), "skin": Color("#f0c0a0"), "hair": Color("#d2cfd8"), "trim": Color("#f4e8d0")},
-	"taddy": {"scale": 0.69, "width": 2.5, "cloth": Color("#875e72"), "pants": Color("#8f7a78"), "boots": Color("#b99b7c"), "skin": Color("#dda883"), "hair": Color("#a79fa3"), "trim": Color("#afc7c0")},
-	"leopold": {"scale": 0.68, "width": 3.1, "cloth": Color("#cdb88f"), "pants": Color("#66673c"), "boots": Color("#7a4068"), "skin": Color("#edb592"), "hair": Color("#efebe6"), "trim": Color("#eadfc9")},
+	"merritt": {"scale": 0.78, "cloth": Color("#74396a"), "pants": Color("#4a2a45"), "boots": Color("#3c2430"), "skin": Color("#edbb9b"), "hair": Color("#b4b1bb"), "trim": Color("#f2dfb8")},
+	"aurelia": {"scale": 0.72, "cloth": Color("#c08a2c"), "pants": Color("#9c6a5a"), "boots": Color("#7a4a2c"), "skin": Color("#f0c0a0"), "hair": Color("#d2cfd8"), "trim": Color("#f4e8d0")},
+	"taddy": {"scale": 0.69, "cloth": Color("#875e72"), "pants": Color("#8f7a78"), "boots": Color("#b99b7c"), "skin": Color("#dda883"), "hair": Color("#a79fa3"), "trim": Color("#afc7c0")},
+	"leopold": {"scale": 0.68, "cloth": Color("#cdb88f"), "pants": Color("#66673c"), "boots": Color("#7a4068"), "skin": Color("#edb592"), "hair": Color("#efebe6"), "trim": Color("#eadfc9")},
 	# The Umbra Society (slice 572) [PLACEHOLDER].
-	"hester": {"scale": 0.72, "width": 2.5, "cloth": Color("#e8a21c"), "pants": Color("#5c4b43"), "boots": Color("#4a3029"), "skin": Color("#dda883"), "hair": Color("#3b2824"), "trim": Color("#f0e2c4")},
-	"desmond": {"scale": 0.76, "width": 2.5, "cloth": Color("#1f2a4e"), "pants": Color("#2b3040"), "boots": Color("#24232e"), "skin": Color("#d6a17b"), "hair": Color("#2b2426"), "trim": Color("#f0e2c4")},
-	"umbra_member": {"scale": 0.72, "width": 2.5, "cloth": Color("#2f8f8b"), "pants": Color("#554d46"), "boots": Color("#3b3029"), "skin": Color("#d6a17b"), "hair": Color("#362a27"), "trim": Color("#f0e2c4")},
+	"hester": {"scale": 0.72, "cloth": Color("#e8a21c"), "pants": Color("#5c4b43"), "boots": Color("#4a3029"), "skin": Color("#dda883"), "hair": Color("#3b2824"), "trim": Color("#f0e2c4")},
+	"desmond": {"scale": 0.76, "cloth": Color("#1f2a4e"), "pants": Color("#2b3040"), "boots": Color("#24232e"), "skin": Color("#d6a17b"), "hair": Color("#2b2426"), "trim": Color("#f0e2c4")},
+	"umbra_member": {"scale": 0.72, "cloth": Color("#2f8f8b"), "pants": Color("#554d46"), "boots": Color("#3b3029"), "skin": Color("#d6a17b"), "hair": Color("#362a27"), "trim": Color("#f0e2c4")},
 	# The side quests (slice 621) [PLACEHOLDER].
-	"edda": {"scale": 0.8, "width": 2.3, "cloth": Color("#21544a"), "pants": Color("#532e21"), "boots": Color("#343039"), "skin": Color("#cd8c65"), "hair": Color("#c8d2d5"), "trim": Color("#e07136")},
-	"tallulah": {"scale": 0.7, "width": 2.4, "cloth": Color("#355385"), "pants": Color("#355385"), "boots": Color("#00b5a5"), "skin": Color("#b86641"), "hair": Color("#361b28"), "trim": Color("#ffe3ab")},
+	"edda": {"scale": 0.8, "cloth": Color("#21544a"), "pants": Color("#532e21"), "boots": Color("#343039"), "skin": Color("#cd8c65"), "hair": Color("#c8d2d5"), "trim": Color("#e07136")},
+	"tallulah": {"scale": 0.7, "cloth": Color("#355385"), "pants": Color("#355385"), "boots": Color("#00b5a5"), "skin": Color("#b86641"), "hair": Color("#361b28"), "trim": Color("#ffe3ab")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -397,7 +397,7 @@ func _build(member: int) -> void:
 		if _head.has_node("WhistleUp"):
 			_head.get_node("WhistleUp").hide()  # until act("whistle")
 		return
-	if npc_id == "nana":  # slice 462: round all over in the cute look, so she is built apart.
+	if npc_id == "nana":  # slice 462: round all over, so she is built apart.
 		_nana()
 		return
 	if npc_id == "bunting":  # slice 427: as round, and twice as loud.
@@ -410,15 +410,15 @@ func _build(member: int) -> void:
 	if npc_id in ["fizz", "otto", "pru"]:
 		HullabalooPeople.build(npc_id, _body, _upper, _head, _arms, _legs)
 		return
-	if npc_id in ElevatorPeople.IDS:  # Slice 540: rounded in the plain look too.
+	if npc_id in ElevatorPeople.IDS:  # Slice 540: they have more shapes than StoryPeople.
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, ElevatorPeople.new())
 		return
-	if npc_id in BurrowPeople.IDS:  # Slice 515a: so is Taddy.
+	if npc_id in BurrowPeople.IDS:  # Slice 515a: so has Taddy.
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, BurrowPeople.new())
 		return
-	if npc_id in UmbraPeople.IDS or npc_id in SidePeople.IDS or (CAMPERS.has(npc_id) and CuteLook.enabled()):
+	if CAMPERS.has(npc_id):
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs)
 		return
@@ -448,14 +448,6 @@ func _build(member: int) -> void:
 		hand = QUILL_SKIN
 		pants = Color("#6f7a45")
 		boots = BOOTS
-	elif CAMPERS.has(npc_id):
-		var look: Dictionary = CAMPERS[npc_id]
-		_body.scale = Vector3.ONE * float(look["scale"])
-		width = look["width"]
-		cloth = look["cloth"]
-		hand = look["skin"]
-		pants = look["pants"]
-		boots = look["boots"]
 	_box(_upper, Vector3(0, 1, 0), Vector3(width, 2.4, 1.6), cloth)
 	for side: float in SIDES:
 		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * width * 0.27, 0, 0))
@@ -487,8 +479,6 @@ func _build(member: int) -> void:
 			_rill()
 		"ondine":
 			_ondine()
-	if CAMPERS.has(npc_id):
-		StoryPeople.classic(self, npc_id, CAMPERS[npc_id], _upper, _head, _arms)
 
 
 func _bram() -> void:
@@ -835,18 +825,17 @@ func _ondine() -> void:
 	_box(chart, Vector3.ZERO, Vector3(1.9, 1.4, 0.1), CREAM).rotation.x = -0.3
 
 
-## A soft shape in the cute look, a plain block in the classic one, `size` across either way.
+## A soft shape, `size` across.
 func _soft(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
 	var part: MeshInstance3D = _box(parent, at, size, tint)
-	if CuteLook.enabled():
-		var ball := SphereMesh.new()
-		ball.radius = 0.5
-		ball.height = 1.0
-		ball.radial_segments = 24
-		ball.rings = 12
-		ball.material = _materials[tint]
-		part.mesh = ball
-		part.scale = size * V
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 24
+	ball.rings = 12
+	ball.material = _materials[tint]
+	part.mesh = ball
+	part.scale = size * V
 	return part
 
 
@@ -983,16 +972,15 @@ func _bunting() -> void:
 	_box(hat, Vector3(0.62, 1.4, -1.16), Vector3(0.7, 0.6, 0.12), Color("#7c5236"))
 
 
-## A flat drum round `parent`'s own up line: a can in the cute look, a block in the classic one.
+## A flat drum round `parent`'s own up line.
 func _ring(parent: Node3D, up: float, wide: float, tint: Color, tall: float = 0.52) -> MeshInstance3D:
 	var part: MeshInstance3D = _box(parent, Vector3(0, up, 0), Vector3(wide, tall, wide), tint)
-	if CuteLook.enabled():
-		var can := CylinderMesh.new()
-		can.top_radius = wide * 0.5 * V
-		can.bottom_radius = can.top_radius
-		can.height = tall * V
-		can.radial_segments = 20
-		can.rings = 1
-		can.material = _materials[tint]
-		part.mesh = can
+	var can := CylinderMesh.new()
+	can.top_radius = wide * 0.5 * V
+	can.bottom_radius = can.top_radius
+	can.height = tall * V
+	can.radial_segments = 20
+	can.rings = 1
+	can.material = _materials[tint]
+	part.mesh = can
 	return part
