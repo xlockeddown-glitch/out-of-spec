@@ -16,6 +16,7 @@ var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
 var _shown: Array = []
+var _said: Array = []  # The lines this page shows, as printed.
 var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
 var _before: Control
@@ -77,6 +78,7 @@ func _refresh() -> void:
 		lines.append(PlayerText.glue(line))
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
+	_said = lines
 	FieldPanel.set_lines(_lines, lines, "", 22)
 	var choices: Dictionary = card.get("choices", {})
 	var action: StringName = card.get("action", &"side_choose")
@@ -137,14 +139,17 @@ func _send(action: StringName, arg: Variant) -> void:
 			_again.grab_focus()
 		return
 	_busy = true
-	var sent := _shown
 	var answer: Variant = await FarmCommands.request(action, [quest, arg])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
-	# A shared update can replace this page before the personal reply arrives.
-	if _again == null or is_same(sent, _shown):
-		_shell.note.text = PlayerText.glue(WellUI.said_by(answer))
+	# The farm's news can redraw this page before the reply arrives (always, for the host).
+	# The reply still belongs to whoever pressed, less any line the new page already says.
+	var said: String = PlayerText.glue(WellUI.said_by(answer))
+	if _again != null:
+		for line: String in _said:
+			said = said.replace(line, "") if line != "" else said
+	_shell.note.text = said.strip_edges()
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	(_again if _again != null and _again.visible else _close).grab_focus()
 

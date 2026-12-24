@@ -19,6 +19,12 @@ func _ray(hub: HullabalooHub, click: Clickable, at: Vector3) -> bool:
 	query.collide_with_areas = true
 	return hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") == click
 
+func _words(page: SideCardUI) -> String:
+	var said: Array[String] = []
+	for label: Label in page._lines.get_children():
+		said.append(label.text)
+	return "\n".join(said)
+
 func _page(hub: HullabalooHub) -> SideCardUI:
 	for node: Node in hub.get_children():
 		if node is SideCardUI:
@@ -188,6 +194,8 @@ func _device(hub: HullabalooHub, _left: Array[String], device: int) -> String:
 	await town._frames(3)
 	if not field.bite.visible or page.is_queued_for_deletion() or keys.root.gui_get_focus_owner() != page._again:
 		return "Repeated input %d." % device
+	if page._shell.note.text != "" or not _words(page).contains(PlayerText.glue(G.line("miss"))):
+		return "The miss is said twice, or not at all."
 	page._shell.note.text = "Old reply"
 	GameState.side_state[G.ID] = SideCase.EMPTY.merged({"stage": "closer", "value": 11.0}, true)
 	GameState.side_changed.emit()
@@ -274,6 +282,43 @@ func test_stop_a_roll_and_load_an_earlier_book() -> String:
 	GameSettings.set_reduced_effects(reduced)
 	return issue
 
+func test_a_board_landing_on_a_player_lets_them_walk_off() -> String:
+	var reduced := GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	var issue: String = await town._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		if not _start(hub):
+			return "Could not start."
+		var walker := hub.walker
+		for q: int in 3:
+			for way: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+				GameState.side_state[G.ID] = SideCase.EMPTY.merged({"stage": G.STAGES[q]}, true)
+				GameState.farm_loaded.emit()
+				await town._frames()
+				var code: float = Solo.RIGHT[q]
+				_go(hub, G.PADS[q][int(code) % 10 - 1])
+				if not GameState.side_answer(G.ID, code).ok:
+					return "Missing roll %d." % q
+				var motion := hub.goat_boards.motion
+				if motion == null or not motion.is_running():
+					return "The board did not travel."
+				await motion.finished
+				if hub.goat_boards.boards[q].collision_layer != 1:
+					return "Board %d never landed." % q
+				var from := walker.global_position
+				walker.set_physics_process(false)
+				for i: int in 60:
+					await hub.get_tree().physics_frame
+					walker.walk(way, 1.0 / 60)
+				walker.set_physics_process(true)
+				var went := (walker.global_position - from) * Vector3(1, 0, 1)
+				if went.length() < 0.6:
+					return "Stuck in board %d going %s: %.2f m." % [q, way, went.length()]
+				if walker.global_position.y > 0.6:
+					return "Board %d threw the player up." % q
+		return "")
+	GameSettings.set_reduced_effects(reduced)
+	return issue
+
 func test_the_last_board_waits_for_the_goat_and_the_pen_waits_for_both() -> String:
 	var reduced := GameSettings.reduced_effects()
 	GameSettings.set_reduced_effects(false)
@@ -316,12 +361,17 @@ func _repairs(hub: HullabalooHub, _left: Array[String], device: int) -> String:
 	_go(hub, G.STAND + Vector2.UP)
 	var keys := Keys.new()
 	keys.root = hub.get_tree().root
-	hub.goat_boards.clicks[6].activate()
+	await town._frames()
+	var stand := hub.goat_boards.clicks[6]
+	if hub._keyboard_pick() != stand or not _ray(hub, stand, stand.global_position):
+		return "The stand can't be picked by key or mouse."
+	stand.activate()
 	var page := _page(hub)
 	if page == null:
 		return "Missing stand."
 	var start := GameClock.elapsed_days
-	for step: Array in [[1, 43], [1, -43], [2, 141], [1, 53], [1, -53], [2, 152], [1, 63]]:
+	# The last reply is on the page itself; a wrong slip has only the page's hint.
+	for step: Array in [[1, 43, ""], [1, -43, "retry"], [2, 141, "fixed"], [1, 53, ""], [1, -53, "retry"], [2, 152, "fixed"], [1, 63, ""]]:
 		await town._frames(3)
 		page._hold_until = 0
 		for i: int in step[0]:
@@ -345,6 +395,10 @@ func _repairs(hub: HullabalooHub, _left: Array[String], device: int) -> String:
 				keys._press(KEY_ENTER, JOY_BUTTON_A if device == 1 else -1)
 		if GameState.side_state[G.ID].value != step[1] or page.is_queued_for_deletion() or keys.root.gui_get_focus_owner() != page._again:
 			return "Double press failed for device %d at %s." % [device, step[1]]
+		if page._shell.note.text != ("" if step[2] == "" else PlayerText.glue(G.line(step[2]))):
+			return "Reply at %s: '%s'." % [step[1], page._shell.note.text]
 		if step[1] == 53 and hub.goat_boards.notes[0].text != "*frame costs extra":
 			return "Lost the earlier repair."
+	if not _words(page).contains(PlayerText.glue(G.line("done"))):
+		return "The last fix says nothing."
 	return "" if is_equal_approx((GameClock.elapsed_days - start) * 24, 2) and QuestEngine.is_done(GameState, G.ID) else "Wrong cost for two torn slips."
