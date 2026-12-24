@@ -37,7 +37,7 @@ func test_everyone_is_there_with_the_right_thing_at_a_sane_height() -> String:
 		figure.advance(0.01)
 		var box: AABB = _bounds(figure)
 		var mark: Node = figure.find_child(StoryPeople.MARK[id], true, false)
-		# The box around Desmond’s tilted head extends above his hair.
+		# The box around Desmond's tilted head extends above his hair.
 		var height: Vector2 = Vector2(1.96, 2.08) if id == "desmond" else Vector2(1.1, 1.86)
 		var problem: String = ""
 		if mark == null or (not mark is MeshInstance3D and mark.find_children("*", "MeshInstance3D", true, false).is_empty()):
