@@ -312,6 +312,41 @@ func test_a_door_that_shuts_on_the_way_or_while_inside() -> String:
 	return _done("" if _hw.is_out_on_farm(_gid) and _hw.spot(_hw.out[_gid]) == Rooms.FARM_SPOT else "Out of air they stand at the farm door.")
 
 
+func test_a_guest_who_was_sent_back_is_on_the_farm_for_everyone() -> String:
+	_open(true)
+	var at: Vector3 = Rooms.FARM_SPOT
+	var on_farm: Array = [at.x, Terrain.height(Vector2(at.x, at.z), _hw.farm.dug), at.z, 0.0, 0.0]
+	for when: int in 3:  # the host has them in the room before, gave that up too, or never had them in one
+		_start()
+		if when == 2:
+			_hear_left(BShift.ID)
+			_hw._go_in(_gid)
+		_hear(_pose(B, Vector2i(1, 2)))
+		_hear_left(B)
+		if when == 1:
+			_hw.leave_area(_gid, _now)
+			_hw._go_in(_gid)
+		if _in(B) or _in(BShift.ID) != (when == 0) or _hw.is_out_on_farm(_gid):
+			return _done("The start is wrong (%d)." % when)
+		_hear([on_farm[0] + 20.0, on_farm[1], on_farm[2], 0.0, 0.0])
+		if _hw.is_out_on_farm(_gid):
+			return _done("Far from the room's door a pose puts nobody out (%d)." % when)
+		_hear(on_farm)
+		if not _hw.is_out_on_farm(_gid) or _in(BShift.ID):
+			return _done("Refused and back on the farm, the host must have them there (%d)." % when)
+		_hear([on_farm[0] + 0.5, on_farm[1], on_farm[2], 0.0, 1.0], 1000)
+		if not is_equal_approx(_hw.spot(_hw.out[_gid]).x, at.x + 0.5):
+			return _done("Their next steps must count (%d)." % when)
+	# One the host let in, or refused long ago, isn't put out by a pose.
+	_start()
+	_hear(on_farm)
+	if _hw.is_out_on_farm(_gid):
+		return _done("A pose put a guest out who was never refused.")
+	_hear(_pose(B, Vector2i(1, 2)))
+	_hear(on_farm, WalkersScript.ARRIVAL_MS + 1)
+	return _done("" if not _hw.is_out_on_farm(_gid) else "An old refusal still put them out.")
+
+
 func test_a_guest_the_host_never_lets_in_is_sent_back() -> String:
 	_open(true)
 	_walk(A, Vector2i(1, 2))

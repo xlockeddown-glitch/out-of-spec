@@ -832,6 +832,7 @@ func forget() -> void:
 	_side_passes.clear()
 	_side_ready.clear()
 	_side_left.clear()
+	_side_refused.clear()
 	_side_unseen_at = -1
 	_side_shut_out = false
 	SideRooms.clear_arrival()
@@ -1074,7 +1075,10 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 			_count_walk(player_id, last, at)
 	elif not _may_enter_area(player_id, area, at, now):
 		_refuse(player_id, "an area entry at %s" % [at], now)
+		if not SideRooms.doors_of(area_id).is_empty():
+			_side_refused[player_id] = [area_id, now]
 		return
+	_side_refused.erase(player_id)
 	WalkAreaXp.walked(farm, player_id, area, at, not is_in_area(player_id, area_id), now)
 	enter_area(player_id, area_id, pose.slice(0, 5))
 	_side_ready[player_id] = _side_doors_near(area, at, [])
@@ -1236,7 +1240,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 		else:
 			area_walked(player_id, pose, now)
 		return
-	if not is_out_on_farm(player_id) or _is_guest():
+	if _is_guest() or not (is_out_on_farm(player_id) or _side_back_on_farm(player_id, pose, now)):
 		return
 	var heard: int = int(_heard_at.get(player_id, now))
 	_heard_at[player_id] = now
@@ -1394,6 +1398,7 @@ func _on_player_left(player_id: String) -> void:
 	_side_ready.erase(player_id)
 	_side_passes.erase(player_id)
 	_side_left.erase(player_id)
+	_side_refused.erase(player_id)
 	on_moon.erase(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
@@ -1509,6 +1514,8 @@ var _side_ready: Dictionary = {}
 ## Host: player -> [room, spot, time] they left. If their screen could not open the next
 ## room, they are still there.
 var _side_left: Dictionary = {}
+## Host: player -> [room, time] of the last side room they were refused in.
+var _side_refused: Dictionary = {}
 ## Guest: since when the host has not had this player in the side room they are in, or -1.
 var _side_unseen_at: int = -1
 var _side_shut_out: bool = false
@@ -1608,10 +1615,29 @@ func _may_enter_side_room(player_id: String, area: WalkArea, at: Vector3, now: i
 	return ok
 
 
+## Host: a guest refused in a side room gives up and comes out at one of its farm doors
+## (WalkAreaScene). Here they are still in the room before it, or nowhere, so that first pose on
+## the farm puts them at the door. No other pose puts anyone out.
+func _side_back_on_farm(player_id: String, pose: Array, now: int) -> bool:
+	var refused: Array = _side_refused.get(player_id, [])
+	if refused.is_empty() or now - int(refused[1]) > ARRIVAL_MS or not is_sane(pose) or not player_id in session.players \
+			or farm.place_of(player_id) != ZonePresence.FARM or is_riding(player_id) or on_moon.has(player_id):
+		return false
+	for entry: Dictionary in SideRooms.doors_of(refused[0]):
+		var there: Vector3 = SideRooms.farm_spot(entry["id"], farm)
+		if there.is_finite() and Vector2(there.x, there.z).distance_to(Vector2(pose[0], pose[2])) <= AREA_ENTRY_M:
+			leave_area(player_id, now)
+			_wipe_passes(player_id)
+			stand(player_id, there, now)
+			return true
+	return false
+
+
 ## Host: a guest walks on the farm, so they are through with the room they left. A door they
 ## just opened on the farm still counts.
 func _side_on_farm(player_id: String) -> void:
 	_side_left.erase(player_id)
+	_side_refused.erase(player_id)
 	var passes: Array = _side_passes.get(player_id, [])
 	if not passes.is_empty() and passes[0]["from"] != "":
 		_side_passes.erase(player_id)
