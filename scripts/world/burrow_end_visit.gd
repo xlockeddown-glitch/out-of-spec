@@ -187,7 +187,7 @@ func _talk(first: bool) -> void:
 	_after = ""
 	_begin()
 	_scene._hint.hide()  # The room's own line waits until the talk is over.
-	_taken = CoopSession.burrow_talk_goes_on() or (first and not _first)
+	_taken = not _first if first else CoopSession.burrow_talk_goes_on()
 	var greeting: PackedStringArray = BurrowVisits.lin_line(GameState).split(": ", true, 1)
 	if not _still:
 		for child: Node in _room.get_children():

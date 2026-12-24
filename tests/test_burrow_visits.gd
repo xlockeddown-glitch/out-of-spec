@@ -474,7 +474,7 @@ func test_a_guest_who_sat_down_first_has_the_chair() -> String:
 		_clock(21, 19.0)
 		GameState.burrow_end_state = _signed()
 		GameState.burrow_end_state["last"] = 21
-		for how: String in ["first", "first, page open", "second", "not asked"]:
+		for how: String in ["first", "first, page open", "first, friend reads, page open", "second", "not asked"]:
 			_stand(scene, "chairs")
 			CoopWalkers.enter_area("player_2", BurrowEnd.ID, [at.x, at.y, at.z, 0.0, 0.0])
 			scene._show_friends(1.0)
@@ -484,6 +484,7 @@ func test_a_guest_who_sat_down_first_has_the_chair() -> String:
 			CoopSession._accepted = true
 			var read: bool = CoopSession._guest_read(var_to_bytes([CoopSession.BURROW_SIT, true, first]))
 			visit._asked = false  # The answer to the press comes after it.
+			CoopSession.burrow_talk_on = CoopSession.burrow_talk_on or "reads" in how  # The host tells of a friend who began meanwhile.
 			scene.keypad_panel.hide()
 			visit._process(0.0)
 			CoopSession._accepted = false
