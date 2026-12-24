@@ -4121,3 +4121,11 @@ Playtest fixes to quitting, pad buttons that clashed, and the controls guide. Th
 ## 2026-12-16 - Ground and lamps (slice 341)
 
 Plaza lamps follow the road lamps at night and in storms, with no unlock needed. The ground uses the blurred biome grid for subtle square patches, specks and cracks [PLACEHOLDER]. Vertex alpha keeps detail off roads and plazas. F8 sets biome_map on the ground shader, so level ground skips the season tint and the surface detail and shows the vertex colour times the base. F8 names the colours and darkens the apron so the land's edge stays clear.
+
+## 2026-12-23 - One look (slice 559)
+
+The game has one look, the cute one. The "Classic look" switch is gone from the settings, and a choice saved in an older settings file is ignored. The first reason is quality: every new model, ground and room was made for the cute look, and the plain one no longer showed the same game. The second is time: each change was built and tested twice.
+
+- Nothing new is made or tested for the plain look. Tests run once, in the cute look.
+- `cute_look=0` on the command line still draws the plain look while its code is taken out in slices of its own.
+- "Reduced effects" stays. It is about comfort and speed, not style.
