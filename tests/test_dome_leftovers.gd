@@ -6,6 +6,8 @@ extends RefCounted
 const StateHelper = preload("res://tests/test_planboard_kestrel_ui.gd")
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 const ROBOT: String = "HumidityGeneratorModel"
+## A folder without models. A dome made from it has no model for the humidity robot either.
+const NOWHERE: String = "res://nowhere/"
 ## The older painter, which stands in when the new one lacks a part.
 const OLD_PAINTER: String = "res://assets/voxels/maybe_robot.glb"
 const NEW_PAINTER: String = "res://assets/voxels_cute/maybe_robot.glb"
@@ -44,6 +46,9 @@ func _in_dome(folder: String, check: Callable) -> String:
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	DomePropArt.folder = folder
+	var robot: Dictionary = RobotArt._read(DomePropArt.HUMID)
+	if folder == NOWHERE:
+		RobotArt._parts[DomePropArt.HUMID] = {}  # the humidity robot's model has a path of its own
 	var dome: Node = DOME.instantiate()
 	_tree().root.add_child(dome)
 	for i: int in 3:
@@ -54,6 +59,8 @@ func _in_dome(folder: String, check: Callable) -> String:
 	Clickable.hovered = null
 	DirAccess.remove_absolute(GameSettings.path)
 	DomePropArt.folder = held[0]
+	if folder == NOWHERE:
+		RobotArt._parts[DomePropArt.HUMID] = robot
 	GameSettings.path = held[1]
 	GameSettings.reset()
 	return problem
@@ -149,8 +156,10 @@ func test_the_humidity_generator_is_a_robot() -> String:
 
 func test_clicks_lights_and_names_are_kept() -> String:
 	var said: Array[Dictionary] = []
-	for folder: String in [DomePropArt.folder, "res://nowhere/"]:
+	for folder: String in [DomePropArt.folder, NOWHERE]:
 		var problem: String = await _in_dome(folder, func(dome: Node) -> String:
+			if (dome.get_node(ROBOT).get_node_or_null("Art") == null) != (folder == NOWHERE):
+				return "The humidity robot has the wrong body (models from %s)." % folder
 			var found: Dictionary = {}
 			for path: String in NAMED:
 				var node := dome.get_node_or_null(path) as Node3D
@@ -208,7 +217,7 @@ func test_the_close_view_only_takes_the_tanks_glass_away() -> String:
 
 
 func test_missing_models_keep_the_boxes() -> String:
-	var problem: String = await _in_dome("res://nowhere/", _boxes_stay.bind(PROPS.keys()))
+	var problem: String = await _in_dome(NOWHERE, _boxes_stay.bind(PROPS.keys() + [ROBOT]))
 	if problem != "":
 		return problem
 	# The robot's file is there, and is no model.

@@ -4,6 +4,8 @@ extends RefCounted
 ## is drawn as its old box, whole, and the others keep their art.
 
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
+## A folder without models. A dome made from it has no model for the humidity robot either.
+const NOWHERE: String = "res://nowhere/"
 const MOST_TRIANGLES: int = 8000
 const MOST_BYTES: int = 250 * 1024
 ## How much bigger or smaller than the old piece, and how far off the floor, the art may be.
@@ -39,6 +41,8 @@ const HOMES: Dictionary[String, Array] = {
 const ROOM_PARTS: Dictionary[String, Array] = {
 	"dome_lamp": ["lamps", "emit_lamps"], "airlock": ["airlock", "emit_airlock_ring"],
 }
+## The pieces that the room's model is made of.
+const ROOM_PIECES: int = 8
 
 
 func _tree() -> SceneTree:
@@ -53,6 +57,9 @@ func _in_dome(folder: String, check: Callable) -> String:
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	DomePropArt.folder = folder
+	var robot: Dictionary = RobotArt._read(DomePropArt.HUMID)
+	if folder == NOWHERE:
+		RobotArt._parts[DomePropArt.HUMID] = {}  # the humidity robot's model has a path of its own
 	var dome: Node = DOME.instantiate()
 	_tree().root.add_child(dome)
 	for i: int in 3:
@@ -63,6 +70,8 @@ func _in_dome(folder: String, check: Callable) -> String:
 	Clickable.hovered = null
 	DirAccess.remove_absolute(GameSettings.path)
 	DomePropArt.folder = held[0]
+	if folder == NOWHERE:
+		RobotArt._parts[DomePropArt.HUMID] = robot
 	GameSettings.path = held[1]
 	GameSettings.reset()
 	return problem
@@ -183,7 +192,7 @@ func test_the_lamps_and_the_airlock_take_the_rooms_places() -> String:
 
 func test_named_pieces_clicks_and_lights_are_kept() -> String:
 	var said: Array[Dictionary] = []
-	for folder: String in [DomePropArt.folder, "res://nowhere/"]:
+	for folder: String in [DomePropArt.folder, NOWHERE]:
 		var problem: String = await _in_dome(folder, func(dome: Node) -> String:
 			for path: String in NAMED:
 				var node: Node = dome.get_node_or_null(path)
@@ -254,11 +263,16 @@ func _all_old(dome: Node, count: Dictionary = {}) -> String:
 		if drawn is String:
 			return drawn
 		count[id] = drawn
-	return ""
+	# The rest of the room has no model of its own, and is drawn too.
+	var room: Array[Node] = dome.get_node("Room/RoomModel").find_children("*", "GeometryInstance3D", true, false)
+	for node: Node in room:
+		if (node as GeometryInstance3D).layers == 0:
+			return "The room's %s is not drawn, and nothing stands in for it." % node.name
+	return "" if room.size() >= ROOM_PIECES else "The room has only %d pieces." % room.size()
 
 
 func test_without_models_the_old_pieces_are_drawn() -> String:
-	return await _in_dome("res://nowhere/", _all_old)
+	return await _in_dome(NOWHERE, _all_old)
 
 
 ## Files that are there, and are no models.
@@ -278,7 +292,7 @@ func test_models_that_cannot_be_read_leave_the_old_pieces() -> String:
 ## keep their art.
 func test_one_missing_model_costs_only_its_own_piece() -> String:
 	var whole: Dictionary = {}
-	var problem: String = await _in_dome("res://nowhere/", _all_old.bind(whole))
+	var problem: String = await _in_dome(NOWHERE, _all_old.bind(whole))
 	if problem != "":
 		return problem
 	for id: String in PROPS:
