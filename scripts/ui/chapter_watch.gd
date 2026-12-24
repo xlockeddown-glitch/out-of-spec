@@ -8,18 +8,29 @@ const SEEN_S: float = 1.0
 const MOVE_LIMIT_M: float = 0.05
 
 ## Never opens cards on its own in headless runs, captures or --playtest.
-static var by_itself: bool = _default_by_itself()
-
-## Test seam to exercise dome input-reset rules without loading the dome scene.
-var force_dome: bool = false
+## Asked at the first use, when the main loop and SaveGame are there; a test sets it.
+static var by_itself: bool:
+	get:
+		if not _by_itself_known:
+			by_itself = _default_by_itself()
+			_by_itself_known = true
+		return by_itself
+	set(value):
+		_by_itself_known = true
+		by_itself = value
+static var _by_itself_known: bool = false
 
 var _quiet_s: float = 0.0
 var _quiet_spot: Vector3 = Vector3.INF
-var _last_player_id: String = ""
 var _card: ChapterCard
 var _pending_ids: Array[String] = []
 var _card_s: float = 0.0
 var _marked_current: bool = false
+## The farm and player the open card is for, as QuestSeen keys them.
+var _whose: String = ""
+## Another panel opened over the card and closes after it: that one remembers input_blocked as the
+## card had it, so nobody would give it back.
+var _owes_input: bool = false
 
 
 static func _default_by_itself() -> bool:
@@ -34,14 +45,19 @@ static func _default_by_itself() -> bool:
 
 
 func _ready() -> void:
-	_last_player_id = GameState.local_player_id
+	_whose = QuestSeen.chapter_key("")
 	GameState.farm_loaded.connect(_on_farm_changed)
 	GameState.world_seed_changed.connect(_on_farm_changed)
 
 
+func _exit_tree() -> void:
+	if _owes_input:
+		RoverController.input_blocked = false
+
+
 func _on_farm_changed() -> void:
 	_reset_quiet()
-	QuestSeen.reset()
+	QuestSeen.forget()
 
 
 func _reset_quiet() -> void:
@@ -50,14 +66,11 @@ func _reset_quiet() -> void:
 
 
 func _in_dome() -> bool:
-	if force_dome:
-		return true
-	var scene: Node = get_tree().current_scene if is_inside_tree() else null
-	return scene != null and scene.scene_file_path == SceneSwitcher.DOME_SCENE
+	return SceneSwitcher._scene_path_now() == SceneSwitcher.DOME_SCENE
 
 
 func _input(event: InputEvent) -> void:
-	if not _in_dome() or _card != null:
+	if is_instance_valid(_card) or not _in_dome():
 		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		if event.is_pressed() and not event.is_echo():
@@ -88,6 +101,10 @@ func blocker() -> String:
 	if hour >= 1.0 and hour < 6.0:
 		return "late_hour"
 	if not _in_dome():
+		# The export rocket is a show of its own, and it opens the last chapter.
+		var pad := get_tree().get_first_node_in_group(PadShuttle.GROUP) as PadShuttle
+		if pad != null and pad.is_launching():
+			return "launching"
 		var pose: Array = CoopWalkers.pose_of(GameState.local_player_id)
 		if pose.is_empty():
 			return "in_rover"
@@ -100,22 +117,30 @@ func blocker() -> String:
 
 
 func _process(delta: float) -> void:
-	step(delta)
+	# As the card counts: one long frame is not a quiet moment, nor a card that was looked at.
+	step(minf(delta, ChapterCard.MAX_FRAME_S))
 
 
 func step(delta: float) -> void:
-	if _card != null:
+	if _owes_input:
+		_owes_input = QuestsUI.other_panel_open(get_tree())
+		RoverController.input_blocked = _owes_input
+	var whose: String = QuestSeen.chapter_key("")
+	if is_instance_valid(_card):
+		if whose != _whose:
+			_card.close()
+			return
 		_card_s += maxf(delta, 0.0)
 		if not _marked_current and _card_s >= SEEN_S:
 			QuestSeen.mark_chapters(_pending_ids)
 			_marked_current = true
 		return
+	if whose != _whose:
+		_whose = whose
+		_reset_quiet()
 	if not by_itself:
 		_reset_quiet()
 		return
-	if GameState.local_player_id != _last_player_id:
-		_last_player_id = GameState.local_player_id
-		_reset_quiet()
 	if blocker() != "":
 		_reset_quiet()
 		return
@@ -137,6 +162,7 @@ func step(delta: float) -> void:
 		_reset_quiet()
 		return
 	_card = card
+	_reset_quiet()
 	_pending_ids = unseen
 	_card_s = 0.0
 	_marked_current = false
@@ -144,14 +170,8 @@ func step(delta: float) -> void:
 
 
 func _on_card_closed() -> void:
-	var card: ChapterCard = _card
-	var ids: Array[String] = _pending_ids
-	var already: bool = _marked_current
-	var held_s: float = _card_s
+	if _card.closed_by_player and not _marked_current and QuestSeen.chapter_key("") == _whose:
+		QuestSeen.mark_chapters(_pending_ids)
+	_owes_input = QuestsUI.other_panel_open(get_tree(), _card.shade())
 	_card = null
-	_pending_ids = []
-	_card_s = 0.0
-	_marked_current = false
 	_reset_quiet()
-	if not already and card != null and (card.closed_by_player or held_s >= SEEN_S):
-		QuestSeen.mark_chapters(ids)

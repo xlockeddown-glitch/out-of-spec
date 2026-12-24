@@ -39,9 +39,14 @@ static func remove_listener(callback: Callable) -> void:
 
 ## Forgets the cached file (the path changed, or a test starts clean).
 static func reset() -> void:
+	forget()
+	_notify()
+
+
+## The same without a word to the quest board, for a farm that is only half loaded.
+static func forget() -> void:
 	_file = null
 	_loaded_from = ""
-	_notify()
 
 
 static func is_new(row: Dictionary) -> bool:
