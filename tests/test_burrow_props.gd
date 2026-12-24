@@ -123,12 +123,18 @@ func _triangles(of: Node) -> int:
 
 
 func test_the_files_and_the_shapes_stay_small() -> String:
-	var room: int = 0
-	var outside: int = 0
 	for id: String in BurrowEndProps.SIZES:
 		var file := FileAccess.open("res://assets/voxels_cute/burrow_%s.glb" % id, FileAccess.READ)
 		if file == null or file.get_length() > MOST_BYTES:
 			return "%s has no file, or one that is too big." % id
+	return _triangle_fault()
+
+
+## Each piece, and all pieces together as often as they stand in the room and at the house.
+func _triangle_fault() -> String:
+	var room: int = 0
+	var outside: int = 0
+	for id: String in BurrowEndProps.SIZES:
 		var prop: BurrowEndProps = BurrowEndProps.make(id)
 		var count: int = _triangles(prop)
 		prop.free()
@@ -183,6 +189,7 @@ func test_a_missing_file_gives_the_plain_body() -> String:
 		if fault != "":
 			faults.append(id + fault)
 		faults.append(_paint_fault(id))
+	faults.append(_triangle_fault())
 	var site: BurrowEndDoor = BurrowEndDoor.build()
 	faults.append(_site_fault(site))
 	site.free()
