@@ -53,6 +53,11 @@ func _stopped_line(choice: String) -> String:
 	return "%s\n%s" % [_line("bell/answer/" + choice), _line("bell/tell")]
 
 
+## The names of what differs between two saves of the farm.
+func _differs(before: Dictionary, after: Dictionary) -> Array:
+	return (before.keys() + after.keys()).filter(func(key: Variant) -> bool: return not before.has(key) or not after.has(key) or before[key] != after[key])
+
+
 func _tell(what: String, choice: String, seen: String = "") -> Dictionary:
 	_b._at(ElevatorMeeting.AT[what][0], ElevatorMeeting.AT[what][1])
 	return _b._do(&"elevator_do", [what, choice, seen])
@@ -155,6 +160,18 @@ func test_alone_telling_first() -> String:
 
 func test_alone_the_hotel_first() -> String:
 	return _through(false)
+
+
+## The lab's level alone is not enough: the third quest has to be done.
+func test_it_waits_for_the_quest_before() -> String:
+	return _b._with(30, func() -> String:
+		_b._morning()
+		if _b._done(_b.Q3) or _b._taken(Q4):
+			return "It came before the third quest was done."
+		GameState.quest_state[_b.Q3] = { "accepted": 1, "steps_done": ["fetch", "match", "ports", "sheet"], "base": {}, "shown": {}, "players": [HOST], "done": 1 }
+		_b._morning()
+		return "" if _b._taken(Q4) else "The third quest is done, and it did not come."
+	)
 
 
 func test_four_players_play_it_through() -> String:
@@ -335,6 +352,11 @@ func test_the_day_she_turns_over() -> String:
 				var got: Dictionary = _tell("f3", "2") if tell_last else _give()
 				GameState.elevator_changed.disconnect(seen)
 				var state: Dictionary = GameState.elevator_state
+				# The hotel's number takes time, and no time is left before 06:00: refused, nothing written.
+				if not tell_last and case[0] == 5.0 + LAST_MINUTE:
+					if got.ok or state.swap != 0 or state.molt_day != 0 or signals != []:
+						return "The hotel's number in the last minute: %s, %s." % [got, state]
+					continue
 				if not got.ok or typeof(state.molt_day) != TYPE_INT or state.molt_day != case[1] or signals != [case[1]]:
 					return "All done at %s h of day 9, telling %s: day %s, heard %s, %s." % [case[0], "last" if tell_last else "first", state.molt_day, signals, got]
 				if ElevatorMeeting.phase_now(state) != WAITS:
@@ -362,14 +384,15 @@ func test_no_choice_harms_her_alone() -> String:
 		GameState.elevator_state = _all(7)
 		for hour: float in [18.0, 0.0, 5.0 + LAST_MINUTE]:
 			_clock(7, hour)
-			_b._at(F3, "case")
+			# A look first, as in the game: then the quest already knows how the book stands.
+			_look()
 			var before: Dictionary = GameState.farm_to_dict().duplicate(true)
 			for choice: String in HARMFUL + HARMFUL:
 				var why: String = _s._refused(&"elevator_do", ["bell", choice, ON_BACK], _stopped_line(choice))
 				if why != "":
 					return why
 				if GameState.farm_to_dict() != before:
-					return "'%s' changed the farm." % choice
+					return "'%s' changed the farm: %s." % [choice, _differs(before, GameState.farm_to_dict())]
 		# "rest" writes one thing, and again nothing.
 		var credits: int = GameState.credits
 		for _time: int in 2:
@@ -401,6 +424,8 @@ func test_no_choice_of_any_friend_harms_her() -> String:
 		var ends: Array[Node] = [_b._net._host_end, p2, p3, p4]
 		for end: Node in ends:
 			_b._stand_at(_b._id(end), F3, "case")
+		# A look first, as in the game: then the quest already knows how the book stands.
+		_b._net._ask(p2, &"elevator_look", ["case"])
 		var before: Dictionary = farm.farm_to_dict().duplicate(true)
 		for end: Node in ends:
 			for choice: String in HARMFUL + HARMFUL:
@@ -408,7 +433,7 @@ func test_no_choice_of_any_friend_harms_her() -> String:
 				if not got is Dictionary or got.ok or got.has("cost") or got.line != _stopped_line(choice):
 					return "%s, '%s': %s." % [_b._id(end), choice, got]
 				if farm.farm_to_dict() != before:
-					return "%s changed the farm with '%s'." % [_b._id(end), choice]
+					return "%s changed the farm with '%s': %s." % [_b._id(end), choice, _differs(before, farm.farm_to_dict())]
 		for end: Node in ends:
 			var got: Variant = _b._net._ask(end, &"elevator_do", ["bell", "rest", ON_BACK])
 			if not got is Dictionary or not got.ok or got.line != _line("bell/answer/rest") or farm.elevator_state != _all(7, { "rested": true }):
@@ -475,12 +500,13 @@ func test_when_she_may_eat() -> String:
 		if ElevatorMeeting.may_eat(case[0], case[1]) != case[2]:
 			return "Molt day %d, on day %d: %s." % [case[0], case[1], not case[2]]
 	return _alone(func() -> String:
-		for case: Array in [[7, 12.0, "look/before"], [8, 9.0, "look/soft"], [17, 9.0, "look/soft"], [18, 9.0, "look/eats"]]:
+		for case: Array in [[7, 12.0, "look/before"], [8, 9.0, "look/soft"], [17, 20.0, "look/soft"],
+				[18, 6.0, "look/hard"], [18, 17.0 + LAST_MINUTE, "look/hard"], [18, 18.0, "look/eats"], [18, 3.0, "look/eats"], [19, 9.0, "look/eats"]]:
 			GameState.elevator_state = _all(7)
 			_clock(case[0], case[1])
 			var got: Dictionary = _look()
 			if not got.ok or not str(got.line).ends_with(_line(case[2])):
-				return "Day %d: %s." % [case[0], got]
+				return "Day %d, %s h: %s." % [case[0], case[1], got]
 		return ""
 	)
 
@@ -543,6 +569,31 @@ func test_older_books_load_and_go_on() -> String:
 			if GameState.elevator_state.stage != "agreed" or not _b._done(Q4):
 				return "Without %s it can't be finished: %s." % [keys, GameState.elevator_state]
 		return ""
+	)
+
+
+## All is told and turned and no day is written: the load writes it, or she would never turn over.
+func test_a_book_without_her_day_gets_one() -> String:
+	return _alone(func() -> String:
+		for case: Array in [[8.0, 9], [20.0, 10]]:
+			_clock(9, case[0])
+			GameState.quest_state[Q4] = _s._quest()
+			GameState.elevator_state = _all(0)
+			var why: String = _b._quests._load(GameState.farm_to_dict().duplicate(true))
+			if why != "":
+				return why
+			CoopWalkers.forget()
+			GameState.update_quests_on_load()
+			if GameState.elevator_state != _all(case[1]):
+				return "At %s h the load made %s." % [case[0], GameState.elevator_state]
+			_clock(11, 8.0)
+			_look()
+			if GameState.elevator_state.stage != "agreed" or not _b._done(Q4):
+				return "It can't be finished: %s." % GameState.elevator_state
+		# Without all of it, nothing is written.
+		GameState.elevator_state = _book({ "told": { "f1": 0, "f3": 1, "f4": 2 } })
+		GameState.update_quests_on_load()
+		return "" if GameState.elevator_state.molt_day == 0 else "A day without the hotel's height."
 	)
 
 

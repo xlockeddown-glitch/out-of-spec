@@ -61,6 +61,14 @@ static func may_eat(molt_day: int, day: int) -> bool:
 	return molt_day != 0 and day > molt_day + SOFT_DAYS
 
 
+## What the case says under "two" once it is over: why she gets nothing yet, that tonight is the
+## evening, or that she ate. The first cricket comes at dusk, never before.
+static func after_line(molt_day: int, day: int, hour: float) -> String:
+	if not may_eat(molt_day, day):
+		return "look/soft"
+	return "look/eats" if is_night(hour) or may_eat(molt_day, day - 1) else "look/hard"
+
+
 ## MrsBell's pose.
 static func pose_for(state: Dictionary, day: int, hour: float) -> String:
 	match phase_of(state, day, hour):
@@ -186,6 +194,5 @@ static func look_line(state: Dictionary, asked: bool) -> String:
 		"on_back":
 			return line("look/on_back")
 		"over":
-			var eats: bool = may_eat(int(state["molt_day"]), GameClock.get_day_index())
-			return "%s\n%s" % [line("look/two"), line("look/eats" if eats else "look/soft")]
+			return "%s\n%s" % [line("look/two"), line(after_line(int(state["molt_day"]), GameClock.get_day_index(), GameClock.get_hour()))]
 	return line("look/before")

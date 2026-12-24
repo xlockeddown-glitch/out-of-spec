@@ -94,7 +94,7 @@ func test_the_looks_fit_at_each_text_size() -> String:
 	for size: float in GameSettings.TEXT_SIZES:
 		var why: String = await _t._text._at(size, func() -> String:
 			return await _d._in_room(F3, func(scene: WalkAreaScene) -> String:
-				for case: Array in [[7, 9.0, "look/before"], [8, 9.0, "look/soft"], [18, 9.0, "look/eats"]]:
+				for case: Array in [[7, 9.0, "look/before"], [8, 9.0, "look/soft"], [18, 9.0, "look/hard"], [18, 19.0, "look/eats"]]:
 					_night()
 					_clock(case[0], case[1])
 					if await _t._open(scene, "case") != null or not scene._hint.text.ends_with(ElevatorMeeting.line(case[2])):

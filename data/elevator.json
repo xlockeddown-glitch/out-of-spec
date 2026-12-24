@@ -364,7 +364,8 @@
         "before": "Mrs. Bell has turned down her cricket, and Merritt has taken it out again. She won't eat until she's done with whatever she's busy with.",
         "on_back": "She's on her back. She's busy.",
         "two": "Two Mrs. Bells. One of them is empty.",
-        "soft": "No cricket yet: she is soft all over, fangs too. She eats when they are hard and black.",
+        "soft": "No cricket yet: she is soft all over, fangs too. Her water stays, and she eats when her fangs are hard and black.",
+        "hard": "Her fangs are hard and black. A cricket for her at dusk.",
         "eats": "She took a cricket at dusk."
       }
     }

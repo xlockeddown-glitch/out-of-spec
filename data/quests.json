@@ -1823,6 +1823,7 @@
       "gates": { "lab_level": 26, "quest_done": "someone_stays_down" },
       "offer": { "when": "always" },
       "offer_line": "[PLACEHOLDER] The floors are in the wrong order and the people on them don't know. Somebody kind should tell them. I'd only explain.",
+      "any_order": true,
       "steps": [
         { "id": "told", "text": "[PLACEHOLDER] Tell Floors 1, 3 and 4 where they are: at the speaking tube on 1 and 4, and at Mrs. Bell's case on 3.",
           "check": "state_is", "state": "elevator_told", "is": ["done"] },

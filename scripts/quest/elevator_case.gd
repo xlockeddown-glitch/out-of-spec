@@ -569,9 +569,14 @@ static func mend(farm: Node) -> bool:
 	if state["car"]["left"] > GameClock.elapsed_days:
 		state["car"]["left"] = GameClock.elapsed_days
 		changed = true
+	var molt_day: int = state["molt_day"]
 	# Told late in the evening, she turns over tomorrow.
 	if state["molt_day"] > GameClock.get_day_index() + 1:
 		state["molt_day"] = GameClock.get_day_index() + 1
+		changed = true
+	# All is said and done and no day was written: she would never turn over.
+	ElevatorMeeting.set_molt_day(farm)
+	if state["molt_day"] != molt_day:
 		changed = true
 	if state["second_at"] not in ["", LOBBY]:
 		state["second_at"] = LOBBY
