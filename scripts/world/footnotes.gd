@@ -330,7 +330,9 @@ func _trail() -> void:
 	_loose("Craters", found["craterlet"]["mesh"], pits)
 	_loose("Pebbles", found["pebbles"]["mesh"], pebbles)
 	_loose("Tufts", found["tuft"]["mesh"], tufts)
-	_loose("Stones", HullabalooTown.model("rocks")["stone"]["mesh"], stones)
+	var rocks: Dictionary = HullabalooTown.model("rocks")
+	if not rocks.is_empty():
+		_loose("Stones", rocks["stone"]["mesh"], stones)
 
 
 ## Things too low to stop anyone.

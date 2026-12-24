@@ -130,6 +130,7 @@ var _sticks_bridge: SticksBridge  # slice 421
 var _quiet_house_door: QuietHouseDoor  # slice 422
 var _burrow_end_door: BurrowEndDoor  # slice 510
 var _umbra_camp: UmbraCamp  # slice 561
+var _umbra_sun_card: UmbraSunCard  # slice 562
 var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
@@ -277,8 +278,20 @@ func _ready() -> void:
 	_rover.steer_glitch_changed.connect(_hud.set_glitch)
 	GlitchStickers.attach(self, $WorldView/WorldViewport/World)
 	_rover.soil_grid.corners_grew.connect(func(id: String) -> void: _hud.push_log(Glitches.corners_note(GameState, id, GameClock.get_day_index())))
-	# Back from the ruin or The Maybe, leave the rover where it was parked.
-	if ColonyRuin.take_arrival() or MaybeShed.take_arrival():
+	# Back from a side room, the ruin or The Maybe, leave the rover where it was parked.
+	var from_side: Dictionary = SideRooms.take_arrival()
+	if not from_side.is_empty():
+		if not GameState.rover_is_away(_rover.rover_id):
+			_rover.global_transform = ZoneDepth.arrive_at
+		var side_spot: Vector3 = from_side["spot"]
+		if side_spot.is_finite() and GameState.place_of(GameState.local_player_id) == ZonePresence.FARM:
+			if FarmCommands.guest:
+				CoopWalkers.went_out(side_spot.x, side_spot.z)
+			else:
+				CoopWalkers.stand(GameState.local_player_id, side_spot)
+		if from_side["word"] != "":
+			_hud.push_log(from_side["word"])
+	elif ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at
 	elif BShift.take_arrival():
@@ -319,6 +332,10 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
 	_umbra_camp = UmbraCamp.build()  # slice 561: hidden until slice 564 opens it
 	$WorldView/WorldViewport/World.add_child(_umbra_camp)
+	# --- slice 562: the Sun card's picture, at an opened camp ---
+	_umbra_sun_card = UmbraSunCard.new(_umbra_camp, _own_walker)
+	add_child(_umbra_sun_card)
+	# --- end slice 562 ---
 	_quill_ship = QuillShip.build()  # slice 408: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_quill_ship)
 	_star_scope = StarScope.build()  # slice 453: refreshes itself on second_changed and load
@@ -918,7 +935,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1629,6 +1646,24 @@ func _burrow_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(BurrowCase.HATCH_AT) + Vector3.UP, "verb": BurrowCase.line("verb"), "action": &"interact", "burrow": true}
 
 
+## Slice 563: E on foot at the camp's Sun card, and from "viewed" on at the meter rack. They
+## stand 3 m apart, so the nearer one takes it.
+func _umbra_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or GameState.umbra_stage == "":
+		return {}
+	var spots: Array = [["card", UmbraMeters.card_at(), "verb_card"]]
+	if UmbraMeters.stage_index(GameState.umbra_state) >= UmbraCase.ORDER.find("viewed"):
+		spots.append(["rack", UmbraMeters.rack_at(), "verb_rack"])
+	var nearest: Dictionary = {}
+	for spot: Array in spots:
+		if UmbraMeters.reach_problem(GameState, GameState.local_player_id, spot[1]) != "":
+			continue
+		var at: Vector3 = ClaimPatch.ground(spot[1]) + Vector3.UP
+		if nearest.is_empty() or _nearer_to_me(at, nearest["at"]):
+			nearest = {"at": at, "verb": UmbraMeters.line(spot[2]), "action": &"interact", "umbra": spot[0]}
+	return nearest
+
+
 ## Only the host opens the door, so a guest starts walking once the pass is there.
 func _ask_into_burrow_end() -> void:
 	var answer: Variant = await FarmCommands.request(&"burrow_step", ["enter"])
@@ -2172,9 +2207,10 @@ static func set_point_keys_text() -> String:
 
 
 func _on_soil_tilled(cell: Vector3i) -> void:
-	_hud.push_log("Tilled cell (%s, %s). %s again plants %s (%s CR seed); %s changes the seed; %s its starting set point." % [
+	_hud.push_log("Tilled cell (%s, %s). %s again plants %s (%s CR seed%s); %s changes the seed; %s its starting set point." % [
 		SP811.integer(cell.x), SP811.integer(cell.z), Controls.prompt(&"rover_till"), GameState.crop_name(GameState.current_seed()),
-		SP811.integer(GameState.seed_cost(GameState.current_seed())), Controls.prompt(&"cycle_seed"),
+		SP811.integer(GameState.seed_cost(GameState.current_seed())),
+		ElevatorLasts.price_words(GameState.elevator_state, GameState.current_seed()), Controls.prompt(&"cycle_seed"),
 		set_point_keys_text()])
 
 
@@ -2958,6 +2994,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("burrow") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 510: Burrow End
 		_ask_into_burrow_end()
+	elif event.is_action_pressed(&"interact") and verb_target().has("umbra") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 563: the Sun card and the meter rack
+		if verb_target()["umbra"] == "card":
+			UmbraMeterUI.open_for(self)
+		else:
+			UmbraStripUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
 		RingUI.open_for(self)
@@ -3160,8 +3202,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"cycle_seed"):
 		get_viewport().set_input_as_handled()
 		var seed: String = GameState.cycle_seed()
-		_hud.push_log("SEED: %s, %s CR, %s days, soil moisture target %s %%" % [
+		_hud.push_log("SEED: %s, %s CR%s, %s days, soil moisture target %s %%" % [
 			GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed)),
+			ElevatorLasts.price_words(GameState.elevator_state, seed),
 			SP811.integer(int(GameState.crop(seed).get("growth_days", 0))),
 			SP811.number(float(GameState.crop(seed).get("soil_moisture_target", 0.0)) * 100.0, 0)])
 	elif not away and _setpoint_step(event) != 0:

@@ -9,6 +9,8 @@ const NO_SCREEN_YET: Array[StringName] = [
 	# Slice 375 part 1: part 2 wires the farm scene and pump UI.
 	&"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter",
 ]
+## Sent by the side quests' reading card, which gets the action from its quest (slice 600).
+const THROUGH_THE_CARD: Array[StringName] = [&"side_step", &"side_read", &"side_answer", &"side_choose"]
 ## Not actions, and not for a screen to call either.
 const RAW: Array[StringName] = [&"add_rover_usage", &"calibrate", &"park_rover", &"set_rover_uplink"]
 
@@ -330,6 +332,8 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 	for action: StringName in CommandsScript.ACTIONS:
 		if action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can"]:
 			continue # Sent through GameState.fuel_can_plan; checked below.
+		elif action in THROUGH_THE_CARD:
+			continue # Checked below too.
 		elif not asked.has(action) and not action in NO_SCREEN_YET:
 			problems.append("No screen asks for %s" % action)
 	for action: StringName in asked:
@@ -340,6 +344,12 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 			problems.append("NO_SCREEN_YET lists %s but a screen asks for it" % action)
 		if not action in CommandsScript.ACTIONS:
 			problems.append("NO_SCREEN_YET lists %s but it is not an action" % action)
+	var card: String = FileAccess.get_file_as_string("res://scripts/ui/side_card_ui.gd")
+	if not "await FarmCommands.request(action, [quest, arg])" in card:
+		problems.append("The side card must send its action through FarmCommands.request")
+	for action: StringName in THROUGH_THE_CARD:
+		if not "&\"%s\"" % action in card or not action in CommandsScript.ACTIONS:
+			problems.append("The side card must know the action %s" % action)
 	for scene: String in ["res://scripts/main_farm.gd", "res://scripts/basalt_tunnels.gd"]:
 		if not "FarmCommands.request(plan[\"action\"], plan[\"args\"])" in FileAccess.get_file_as_string(scene):
 			problems.append("%s must send the fuel-can plan through FarmCommands.request" % scene)

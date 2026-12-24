@@ -6,6 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
@@ -36,9 +37,11 @@ const ACTIONS: Array[StringName] = [
 	&"certainty_step",
 	&"quiet_step", &"quiet_answer",
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
-	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do",
+	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"burrow_step",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_zone_sign",
+	&"umbra_view", &"umbra_set",
+	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last", &"burrow_zone_sign",
 	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
@@ -70,13 +73,13 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
 const BELOW_ONLY: Array[StringName] = [
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
-	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do",
+	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"change_belt_depth", &"catch_belt_spider", &"take_prestige_spider", &"take_prestige_cell", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"drop_item", &"fetch_floater", &"buy_zone_gear",
 	&"buy_camp_supplies", &"buy_heater", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"catch_sentinel", &"change_depth", &"enter_vent", &"hit_boulder", &"leave_zone", &"mine_fissure",
 	&"open_test_pod", &"place_beacon", &"place_marker", &"read_cave_probe", &"repair_lift", &"set_interlock_override", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"survey_ore", &"take_find", &"take_find_result", &"use_lift", &"use_pump",
@@ -345,7 +348,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# locked host rover. Other work (the bench, the board) is not the rover's.
 	if reason == "" and (action in AT_CELL or action.begins_with(&"move_rover")) and _farm().has_method(&"tractor_locked") and _farm().tractor_locked(GameState.ROVER) and player_id == GameState.HOST_PLAYER_ID and _farm().rover_for(player_id) == GameState.ROVER and not _walkers().is_out(player_id) and not _walkers().is_riding(player_id):
 		reason = GameState.TRACTOR_LOCK_TEXT
-	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON:
+	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON \
+			and not action.begins_with(&"side_"):  # Each quest checks the sender's walker.
 		reason = MOON_REFUSAL
 	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
 		if _builds_while_away(action, player_id):
@@ -360,6 +364,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var stale: bool = action in BELOW_ONLY and _farm().place_of(player_id) in [ZonePresence.FARM, ZonePresence.DOME]
 	if not action in NO_WAKE and not stale:
 		CoopBeds.get_up(player_id)
+		if action != &"get_up" and _farm().has_method(&"forget_car_bed"):
+			_farm().forget_car_bed(player_id)
 	var passed: Array = arguments.duplicate()
 	if action == &"start_minigame":
 		var start_place: String = str(passed[0])
@@ -424,6 +430,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
+	if action == &"burrow_last":
+		if result["ok"]:
+			_walkers().session.invite_burrow(_walkers().area_poses(BurrowEnd.ID).keys(), player_id)
+		return result
 	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
 	if action in [&"report_place", &"use_airlock"]:
 		# Only where someone is or is heading: nothing for the quests to look at.

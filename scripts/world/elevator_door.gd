@@ -38,6 +38,9 @@ static func model() -> Node3D:
 	var door := Node3D.new()
 	door.name = "Door"
 	door.position = hub_position() + Vector3(0.0, 0.0, -(TunnelRock.CELL_M - DEEP_M) / 2.0)
+	if CuteLook.enabled():
+		ElevatorDoorArt.build(door)
+		return door
 	for side: float in [-1.0, 1.0]:
 		_box(door, Vector3(0.25, TALL_M, DEEP_M), Vector3(side * (WIDE_M - 0.25) / 2.0, TALL_M / 2.0, 0.0), BRASS)
 	_box(door, Vector3(WIDE_M, 0.3, DEEP_M), Vector3(0.0, TALL_M - 0.15, 0.0), BRASS)

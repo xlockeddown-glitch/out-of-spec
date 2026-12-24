@@ -546,7 +546,7 @@ func test_agreed_is_not_written_too_soon() -> String:
 
 func test_older_books_load_and_go_on() -> String:
 	return _alone(func() -> String:
-		var missing: Array = ["left", "left_wrong", "why", "stop_wrong"]
+		var missing: Array = ["left", "left_wrong", "why", "stop_wrong", "tea_day", "seeds"]
 		for older: Array in [[], ["rested"], ["rested", "up", "swap_wrong"], ["rested", "up", "swap_wrong", "wrong"], ["rested", "up", "swap_wrong", "wrong", "stops"]]:
 			var keys: Array = older + missing
 			_clock(9, 8.0)

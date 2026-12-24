@@ -82,8 +82,12 @@ func _process(_delta: float) -> void:
 		yaw = _dusk_yaw_deg + night_arc_deg * night_progress
 	rotation_degrees = Vector3(-elevation, yaw, 0.0)
 
+	# Phobos before the Sun, from the clock alone. Reduced effects doesn't change it: it is slow
+	# (no flash), it is what the quest is about, and all players must see the same light.
+	var share: float = UmbraPass.share(GameClock.elapsed_days) if is_day else 1.0
+
 	if is_day:
-		light_energy = lerpf(night_energy, day_energy, sqrt(daylight))
+		light_energy = lerpf(night_energy, day_energy, sqrt(daylight)) * share
 		light_color = COLOR_LOW_SUN.lerp(COLOR_HIGH_SUN, clampf(daylight * 2.0, 0.0, 1.0))
 	else:
 		light_energy = night_energy
@@ -97,7 +101,7 @@ func _process(_delta: float) -> void:
 
 	if environment_node and environment_node.environment:
 		var env: Environment = environment_node.environment
-		var level: float = lerpf(min_ambient, 1.0, daylight)
+		var level: float = lerpf(min_ambient, 1.0, daylight) * share
 		env.background_energy_multiplier = level
 		env.ambient_light_energy = level
 	_update_season_sky()

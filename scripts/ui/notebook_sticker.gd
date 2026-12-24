@@ -83,6 +83,12 @@ func _draw() -> void:
 			_shape([Vector2(-14, -5), Vector2(-9, -10), Vector2(14, -10), Vector2(9, -5)])
 			_shape([Vector2(9, -5), Vector2(14, -10), Vector2(14, 4), Vector2(9, 9)])
 			_face(Vector2(-2.5, 1), 4.0)
+		&"frame":
+			# A small framed picture: the same one beside every chapter, so it names nothing.
+			_shape([Vector2(-13, -11), Vector2(13, -11), Vector2(13, 11), Vector2(-13, 11)])
+			draw_polyline(PackedVector2Array([Vector2(-9, -7), Vector2(9, -7), Vector2(9, 7), Vector2(-9, 7), Vector2(-9, -7)]), INK, 2.0, true)
+			_oval(Vector2(4, -2), Vector2(2.6, 2.6), _colour.lightened(0.85))
+			_shape([Vector2(-7, 5), Vector2(-1, 0), Vector2(5, 5)])
 
 
 func _oval(at: Vector2, half: Vector2, fill: Color) -> void:

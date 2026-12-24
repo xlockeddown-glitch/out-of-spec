@@ -32,9 +32,11 @@ signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal pucker_changed  # Pucker Lake (slice 481)
+signal burrow_invited  # Live only, never a consequence of reading a book.
 signal burrow_end_changed  # Burrow End: the keeper's book and Taddy's letter (slice 507)
 signal elevator_changed  # The Slowest Elevator (slice 530)
 signal umbra_changed  # Slice 560: The Umbra Society
+signal side_changed
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal line_changed  # A line of your own: the cards, the plan and the Standard-Bearer
@@ -713,6 +715,8 @@ var elevator_swap: String:
 var elevator_vigil: String:
 	get:
 		return "done" if elevator_state["rested"] or ElevatorMeeting.phase_now(elevator_state) == "over" else ""
+var side_state: Dictionary = SideCase.clean()
+
 ## Slice 560: The Umbra Society: see UmbraCase.
 var umbra_state: Dictionary = UmbraCase.clean()
 var umbra_stage: String:
@@ -725,6 +729,13 @@ var elevator_left: String:
 var elevator_why: String:
 	get:
 		return "done" if elevator_state["why"] or ElevatorCase.ORDER.find(elevator_stage) > ElevatorCase.ORDER.find("agreed") else ""
+## Top (slice 538a): the number written under the sixth notch, and the first sit by the window.
+var elevator_plate_top: String:
+	get:
+		return "done" if ElevatorTop.written(elevator_state) else ""
+var elevator_tea: String:
+	get:
+		return "done" if int(elevator_state["tea_day"]) != 0 else ""
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -923,6 +934,11 @@ var camps_open: Array[String] = []
 var camp_supplies: int = 0
 ## Host only: the players put to bed at a camp tonight (the day clears it). Not saved: a night is not.
 var _campers: Dictionary = {}
+## Host only: the players dozing in the elevator car (ElevatorTop), till they get up or the day turns. Not
+## in _campers: a mark left there is a camp night already paid for.
+var _car_sleepers: Dictionary = {}
+## Only for simultaneous seat presses. Subsequent visits hear the shorter line.
+var _tea_company: Dictionary = {}
 ## The Aquifer's pools drained today: zone id -> { "day": int, "ids": [pool ids] }, like finds_taken.
 var pools_drained: Dictionary = {}
 ## The Aquifer's open seals shut today: zone id -> { "day": int, "ids": [seal ids] }, like pools_drained.
@@ -1902,6 +1918,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"certainty_state",
 	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
+	"side_state",
 	"umbra_state",  # Slice 560
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -1934,13 +1951,13 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "umbra_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -1995,8 +2012,10 @@ func saved_to_dict(fields: Array) -> Dictionary:
 ## Why `data` can't load, or "" if it can. Changes nothing. `came` (a part, see
 ## FarmSync): `data` is a farm in play but for these variables, each with how many of its rows were there
 ## before. What looks at one variable alone then reads only what is new. `now` is `data`'s own clock in
-## farm days, for a caller that looks before GameClock is set to it.
-func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: float = NAN) -> String:
+## farm days, for a caller that looks before GameClock is set to it; null when there is none.
+func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = null) -> String:
+	if now != null and not ((now is int or now is float) and is_finite(now) and now >= 0):
+		return UmbraMeters.line("bad_clock")
 	for key: String in ["world_seed", "rng_state"]:
 		if typeof(data.get(key)) != TYPE_INT:
 			return "'%s' is missing or not an integer." % key
@@ -2374,10 +2393,14 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: float = NAN
 	if data.has("elevator_state") and ElevatorCase.problem(data["elevator_state"]) != "":
 		return ElevatorCase.problem(data["elevator_state"])
 	# Slice 560
-	var umbra_now: float = GameClock.elapsed_days if is_nan(now) else now
+	var umbra_now: float = maxf(GameClock.elapsed_days, 0.0) if now == null else float(now)
 	var umbra_problem: String = UmbraCase.problem(data["umbra_state"], umbra_now) if data.has("umbra_state") else ""
 	if umbra_problem != "":
 		return umbra_problem
+	if data.has("side_state"):
+		var side_problem: String = SideCase.problem(data["side_state"], null if now is float and is_nan(now) else now)
+		if side_problem != "":
+			return side_problem
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2846,6 +2869,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	_trip_players.clear()
 	_left_below.clear()
 	_campers.clear()
+	_car_sleepers.clear()
+	_tea_company.clear()
 	_rescue_notes.clear()
 	_ore_at_entry = -1
 	zone_heat_trip = false
@@ -2884,6 +2909,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	burrow_end_changed.emit()
 	elevator_changed.emit()
 	umbra_changed.emit()  # Slice 560
+	side_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
@@ -3090,6 +3116,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			burrow_end_state = BurrowCase.filled(value)
 		elif field == "umbra_state":  # Slice 560
 			umbra_state = UmbraCase.filled(value)
+		elif field == "side_state":
+			side_state = SideCase.filled(value)
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
@@ -3854,8 +3882,16 @@ func go_to_bed(player_id: String = "") -> String:
 
 
 func get_up(player_id: String = "") -> String:
-	_beds().get_up(_player(player_id))
+	var id: String = _player(player_id)
+	_beds().get_up(id)
+	_car_sleepers.erase(id)
 	return ""
+
+
+## Wake only a car sleeper. A rescue may already have put somebody else to bed.
+func forget_car_bed(player_id: String) -> void:
+	if _car_sleepers.has(player_id):
+		get_up(player_id)
 
 
 ## The moon the player is on, or "".
@@ -3984,9 +4020,9 @@ func camp_scene_open(scene_path: String) -> bool:
 	return not at.is_empty() and int(at[1]) == 0 and camps_open.has(str(at[0]))
 
 
-## The player is asleep at a camp tonight: the recall does not warn or carry them out.
+## The player is asleep at a camp or in the elevator car tonight: the recall does not warn or carry them out.
 func is_camping(player_id: String) -> bool:
-	return _campers.has(player_id) and player_id in _beds().in_bed
+	return (_campers.has(player_id) or _car_sleepers.has(player_id)) and player_id in _beds().in_bed
 
 
 ## Host: the farm opens the camp of `zone` (a quest does, Camp). Returns "" or why not.
@@ -4343,6 +4379,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	# toward the new day.
 	if fmod(GameClock.elapsed_days, 1.0) != 0.0:
 		_run_robot_cards()
+		ElevatorTop.forget_the_awake(self)
 	_note_flare_start(delta_days)
 	_judge_debris(delta_days)
 	if drop_pod_present and GameClock.elapsed_days >= _drop_pod_departure_at:
@@ -7451,7 +7488,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		w.out.erase(flyer)
 		w.leave_riding(flyer)
 		rovers.release(flyer)
-		_beds().get_up(flyer)
+		get_up(flyer)
 		_campers.erase(flyer)
 	# Any passenger who stayed behind on a flyer's rover is put on foot beside it.
 	for flyer: String in party:
@@ -7700,7 +7737,7 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 		_reset_moon_dose(player_id)  # a dropped guest's folded dose does not wait at the farm for them
 		shuttle_trips_changed.emit()
 		return
-	_beds().get_up(player_id)  # up from the camp's bed, if they slept there
+	get_up(player_id)  # up from the camp's bed, if they slept there
 	_campers.erase(player_id)
 	_phobos_wiped.erase(player_id)
 	_on_phobos_deck.erase(player_id)
@@ -7934,6 +7971,7 @@ func _on_day_started(day: int) -> void:
 		SomewhereCase.dawn(self, day)  # slice 473: the choice settles, and every third morning a line
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
+	ElevatorTop.dawn(self)  # before anybody's mark goes: a sleeper in the car has ridden up
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
 	_cold_kept.clear()  # yesterday's cold never comes back, whatever the grace
 	_air_stay.clear()
@@ -9573,7 +9611,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 			# (or was already rescued today and is finishing a late fade-in): do not wake them
 			# from bed before _tick_recall runs.
 			if not (player_id != local_player_id and _is_zone_place(place) and TunnelRecall.closed(GameClock.elapsed_days)):
-				(recall_beds if recall_beds != null else CoopBeds).get_up(player_id)
+				get_up(player_id)
 			# A report after the hour (the clock parked at 05:59:59) is carried out now, not
 			# at a tick that never comes.
 			_tick_recall()
@@ -9877,6 +9915,7 @@ func forget_place(player_id: String) -> void:
 		mine_changed.emit()
 	_coffee_forget(player_id)
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
+	forget_car_bed(player_id)
 	_console_arrivals.erase(player_id)
 	_trip_players.erase(player_id)
 	_left_below.erase(player_id)
@@ -12768,7 +12807,7 @@ func _look_for_npc_obstacles() -> void:
 ## "walking": bool, "yaw" } (NpcRounds.pose). The hour's stop when it has not been walked
 ## yet; {} when it is not there (Kestrel off a flare night) or is no character.
 func npc_pose(id: String) -> Dictionary:
-	if not npc_present(id):
+	if not npc_present(id) or (id == "lin" and BurrowVisits.lin(self) != ""):
 		return {}
 	# The detour first: a change of detour remaps the state it then reads.
 	var detour: Dictionary = npc_detour(id)
@@ -16472,6 +16511,9 @@ func cycle_seed() -> String:
 
 
 func seed_cost(crop_id: String) -> int:
+	# Ansel's trunk (slice 538b) has paid for the next plantings of one crop.
+	if ElevatorLasts.paid_for(elevator_state, crop_id):
+		return 0
 	var pct: float = DataManager.get_number(ECONOMY_TABLE, "crops/seed_cost_pct", 0.0)
 	return roundi(float(crop(crop_id).get("base_sell_credits", 0)) * pct / 100.0)
 
@@ -17620,6 +17662,7 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 	if plantings.has(cell):
 		return "Something is already growing here."
 	var cost: int = seed_cost(crop_id)
+	var from_trunk: bool = ElevatorLasts.paid_for(elevator_state, crop_id)
 	var advance: int = 0
 	if credits < cost:
 		advance = cost
@@ -17634,6 +17677,9 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 		"out_today": false,
 		"advance": advance,
 	}
+	# Nothing can refuse it any more: one of Ansel's seeds is in the ground.
+	if from_trunk:
+		elevator_state["seeds"] = ElevatorLasts.seeds_left(elevator_state) - 1
 	_note_soil_excursions(false)
 	if advance > 0:
 		post_phone("LIN: I'll front you the %s seed and take the %s CR out of what I pay for that crop." % [
@@ -17642,6 +17688,8 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 		add_credits(-cost)
 	_award_xp("plant_crop", player_id)
 	crops_changed.emit()
+	if from_trunk:
+		elevator_changed.emit()
 	return ""
 
 
@@ -19725,7 +19773,13 @@ func elevator_tape(place: String, top_at: int, line: int, player_id: String = HO
 	return ElevatorBottom.tape(self, player_id, place, top_at, line)
 
 
+## Top (slice 538a): dozing off in the elevator car.
+func elevator_doze(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorTop.doze(self, player_id)
+
+
 ## The Tenants' Meeting (slice 536b): telling a floor, or a choice at Mrs. Bell's case.
+## The top's plate and seat come this way too (ElevatorTop).
 func elevator_do(what: String, choice: String, seen: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorMeeting.act(self, player_id, what, choice, seen)
 
@@ -19777,6 +19831,10 @@ func burrow_zone_sign(up: bool, player_id: String = HOST_PLAYER_ID) -> Dictionar
 ## The Dealer Agreement on the same board (slice 514). `people` is how many names the page showed.
 func burrow_sign(people: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowPaper.put_name(self, player_id, people)
+
+
+func burrow_last(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowVisits.sit(self, player_id)
 
 
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
@@ -20380,3 +20438,38 @@ func certainty_quests() -> void:
 		return
 	if QuestEngine.update(self, players_present(), true, {}, CertaintyCase.QUESTS):
 		quests_changed.emit()
+
+
+# --- Side quests (slice 600) --------------------------------------------------
+
+func side_quests() -> void:
+	if FarmCommands.guest:
+		return
+	var ids: Array[String] = SideCase.KEYS.filter(func(id: String) -> bool:
+		return DataManager.has_record(QuestEngine.TABLE, id, QuestEngine.SECTION))
+	if not ids.is_empty() and QuestEngine.update(self, players_present(), true, {}, ids):
+		quests_changed.emit()
+
+func side_step(quest: String, step: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "step", step)
+
+func side_read(quest: String, thing: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "read", thing)
+
+func side_answer(quest: String, value: float, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "answer", value)
+
+func side_choose(quest: String, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "choose", pick)
+
+
+# --- Slice 563: the Umbra Society's light meters --------------------------------------
+
+## Mark one viewer at the Sun card; `seen` is the mark the player last saw.
+func umbra_view(index: int, pass_it: bool, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraMeters.do_view(self, player_id, index, pass_it, seen)
+
+
+## Put a light meter out, or take it in.
+func umbra_set(post: int, out: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraMeters.do_set(self, player_id, post, out)

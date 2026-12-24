@@ -164,6 +164,7 @@ func test_strips() -> String:
 	var problems: Array = []
 	var gain: Array[float] = [1.0, 0.9, 1.04, 0.97]
 	var clock: Array[float] = [0.0, 2.4, -1.7, 0.9]
+	var shares: float = 0.0
 	problems.append(_got("Clocks", UmbraSky.clock_offsets().size(), 4))
 	for post: int in 4:
 		problems.append(_about("Clock of post %d" % post, UmbraSky.clock_offsets()[post], clock[post], 1.0e-9))
@@ -184,7 +185,14 @@ func test_strips() -> String:
 			problems.append(_about(about + "second time", seconds[1] - seconds[0], 0.5, 1.0e-9))
 			problems.append(_about(about + "last time", seconds[120], 30.0 + late + clock[post], 0.001))
 			var read: Dictionary = UmbraSky.read_strip(strip)
-			problems.append(_about(about + "steady", read["steady"], 41000.0 * gain[post], 0.005 * 41000.0 * gain[post]))
+			var mean: float = 0.0
+			for i: int in 20:
+				mean += lux[i]
+			mean /= 20.0
+			problems.append(_about(about + "steady", read["steady"], mean, 1.0e-6 * mean))
+			shares += read["steady"] / (41000.0 * gain[post])
+	# One mean of twenty readings strays by chance; the mean of all twenty strips hardly does.
+	problems.append(_about("Steady light over all strips", shares / 20.0, 1.0, 0.0025))
 	problems.append(_got("A window that is no pass", UmbraSky.strip(560, 8, 0), {}))
 	problems.append(_got("A post that isn't", UmbraSky.strip(560, 7, 4), {}))
 	problems.append(_got("Nothing to read", UmbraSky.read_strip({}), {}))
@@ -192,6 +200,11 @@ func test_strips() -> String:
 	flat.resize(121)
 	flat.fill(41000.0)
 	problems.append(_got("A strip that never fell", UmbraSky.read_strip({ "s": flat, "lux": flat }), {}))
+	var whole: Dictionary = UmbraSky.strip(560, 7, 0)
+	for row: Array in [["first", 0], ["last", 120]]:
+		var cut: PackedFloat64Array = whole["lux"].duplicate()
+		cut[row[1]] = 20000.0
+		problems.append(_got("Dark at the %s reading" % row[0], UmbraSky.read_strip({ "s": whole["s"], "lux": cut }), {}))
 	return _first(problems)
 
 
@@ -327,7 +340,8 @@ func test_the_judging_table() -> String:
 		problems.append(_judged([[judge, NAN, "near"], [judge, INF, "near"], [judge, -INF, "near"]]))
 	# The width is 1.93 x seconds, give or take a tenth.
 	for row: Array in [[38.6, 20.0, ""], [34.74, 20.0, ""], [42.46, 20.0, ""], [34.73, 20.0, "near"],
-			[42.47, 20.0, "near"], [NAN, 20.0, "near"], [38.6, NAN, "near"], [INF, 20.0, "near"], [INF, INF, "near"], [0.0, 0.0, "near"], [-38.6, -20.0, "near"]]:
+			[42.47, 20.0, "near"], [NAN, 20.0, "near"], [38.6, NAN, "near"], [INF, 20.0, "near"], [INF, INF, "near"], [0.0, 0.0, "near"], [-38.6, -20.0, "near"],
+			[1.0e308, 20.0, "near"], [-1.0e308, 6.0e307, "near"], [38.6, 1.0e308, "near"], [1.0e308, 1.0e308, "near"], [38.6, INF, "near"], [NAN, NAN, "near"]]:
 		problems.append(_got("Width %s km in %s s" % [row[0], row[1]], UmbraCase.judge_width(row[0], row[1]), row[2]))
 	return _first(problems)
 
@@ -374,6 +388,9 @@ func test_the_pass_to_predict_and_the_flag() -> String:
 		problems.append(_got("Target after %d and %d" % [row[1], row[0]], UmbraCase.target_pass(row[1], row[0]), row[2]))
 	for a: int in range(1, 6):
 		problems.append(_got("The same pass twice", UmbraCase.target_pass(a, a), 0))
+	for none: int in [0, 6, -1]:
+		problems.append(_got("Target after %d and 2" % none, UmbraCase.target_pass(none, 2), 0))
+		problems.append(_got("Target after 2 and %d" % none, UmbraCase.target_pass(2, none), 0))
 	var measured: Array = [-8.5, -4.0]
 	# The example: target 3 at +0.5 (and both edges of each rule).
 	for row: Array in [[0.5, ""], [5.5, ""], [-3.0, ""], [-4.0, "same_middle"], [-3.2, "same_middle"],
@@ -411,6 +428,67 @@ func test_every_hint_is_used_and_has_words() -> String:
 
 
 # --- State and saves ----------------------------------------------------------------
+
+## Rows that each break one limit, with words of the message of the check that must refuse it.
+func _each_by_its_check() -> Array:
+	var five: Dictionary = _with("strips", [7, 9, 11, 20, 22])
+	five["strip_posts"] = [1, 1, 1, 1, 1]
+	var nine: Array = []
+	nine.resize(9)
+	nine.fill(-999.0)
+	var rows: Array = [
+		[five, "too many"],
+		[_with("strip_posts", [1, 15, 3, -1]), "from no post"],
+		[_with("strip_posts", [1, 15, 3, 1.5]), "from no post"],
+		[_with("strip_posts", [1, 15, 3, "1"]), "from no post"],
+		[_with("now", nine), "wrong number of presses"],
+		[_with("now_pass", 1.5), "bad 'now_pass'"],
+		[_with("now_pass", UmbraCase.MAX_K + 1), "bad 'now_pass'"],
+		[_with("strips", [-1, 9, 11, 20]), "strip that is no pass"],
+		[_with("strips", [7, 9, 11, UmbraCase.MAX_K + 1]), "strip that is no pass"],
+		[_with("now_pass", 8), "window that is no pass"],
+		[_with("flag_pass", 1.5), "bad flag"],
+		[_with("out", 1.5), "bad 'out' or 'seen'"],
+		[_with("seen", 1.5), "bad 'out' or 'seen'"],
+		[_with("matched", 0), "bad 'matched'"],
+		[_with("wait_until", 1), "waits until"],
+	]
+	for i: int in range(1, 11):
+		rows.append([_with("viewers", 2 << (2 * i)), "passed but not tested"])
+	return rows
+
+
+func test_each_limit_is_refused_by_its_own_check() -> String:
+	for row: Array in _each_by_its_check():
+		var why: String = UmbraCase.problem(row[0], NOW)
+		if not why.contains(row[1]):
+			return "%s gives '%s', not '%s'." % [row[0], why, row[1]]
+	return ""
+
+
+func test_the_clock_a_save_is_checked_by() -> String:
+	var farm: GameStateScript = _farm()
+	var got: String = _guarded(func() -> String:
+		GameClock.elapsed_days = NOW
+		farm.umbra_state = _full()
+		var data: Dictionary = farm.farm_to_dict()
+		for now: float in [NAN, INF, -INF, -1.0]:
+			if UmbraCase.problem(_full(), now) != UmbraMeters.line("bad_clock"):
+				return "A full book loads at %s." % now
+		for now: Variant in [NAN, INF, -INF, -1.0, "3"]:
+			var why: String = farm.farm_dict_problem(data, {}, now)
+			if why != UmbraMeters.line("bad_clock"):
+				return "The farm at %s gives '%s'." % [now, why]
+		for valid: Variant in [null, int(NOW), NOW]:
+			if farm.farm_dict_problem(data, {}, valid) != "":
+				return "A valid clock was refused: %s." % valid
+		data["umbra_state"] = UmbraCase.clean()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(0, 8.0)
+		return _first([_got("No clock given", farm.farm_dict_problem(data, {}, null), ""),
+			_got("Broken clock given", farm.farm_dict_problem(data, {}, GameClock.elapsed_days), UmbraMeters.line("bad_clock"))]))
+	farm.free()
+	return got
+
 
 ## One limit broken in each.
 func _broken() -> Array:
@@ -454,6 +532,8 @@ func _broken() -> Array:
 			["by", "host"], ["by", ["a", "b", "c", "d", "e"]], ["by", [""]], ["by", ["x".repeat(65)]], ["by", [2]],
 			["by", ["host", "host"]]]:
 		out.append(_with(row[0], row[1]))
+	for row: Array in _each_by_its_check():
+		out.append(row[0])
 	return out
 
 
@@ -598,6 +678,10 @@ func test_presses_and_kept_strips() -> String:
 	problems.append(_got("Merged", again["strip_posts"], [1, 7, 1, 4]))
 	problems.append(_got("The given one stays", state, before))
 	problems.append(_got("Kept strips can be saved", UmbraCase.problem(again, NOW), ""))
+	# Older than all four: it goes in at the front and is the one that goes out again.
+	var older: Dictionary = UmbraCase.with_strip(fifth, 7, 2)
+	problems.append(_got("Four stay", older, fifth))
+	problems.append(_got("Lists of one length", [older["strips"].size(), older["strip_posts"].size()], [4, 4]))
 	var first: Dictionary = UmbraCase.with_press(start, 20, 0, false, -10.0)
 	first = UmbraCase.with_press(first, 20, 3, true, 8.0)
 	problems.append(_got("Two presses", first["now"],

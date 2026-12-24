@@ -1,12 +1,12 @@
 extends RefCounted
-## Slice 516a: Burrow End's four sounds, in the real scene. Frames are stepped by hand, as in
+## Slice 516a: Burrow End's five sounds, in the real scene. Frames are stepped by hand, as in
 ## test_place_sounds.gd, so no test waits for a sound to end or needs a sound card.
 
 const PlaceTest = preload("res://tests/test_place_sounds.gd")
 const SoilTest = preload("res://tests/test_burrow_soil.gd")
 const CURLY: String = "curlyhair"
 const OTHER: String = "mexican_redknee"
-const FILES: Array[StringName] = [&"room", &"stove", &"trowel", &"feet"]
+const FILES: Array[StringName] = [&"room", &"stove", &"trowel", &"feet", &"chair"]
 const FRAME_S: float = 0.05
 
 var _heard: Array[StringName] = []
@@ -97,9 +97,9 @@ func _row(sound: StringName) -> Array:
 
 # --- The files ---------------------------------------------------------------------
 
-func test_the_four_files_are_soft_and_the_loops_have_no_click() -> String:
+func test_the_five_files_are_soft_and_the_loops_have_no_click() -> String:
 	if BurrowSounds.LOOPS.size() + BurrowSounds.SOUNDS.size() != FILES.size():
-		return "Burrow End has four sounds."
+		return "Burrow End has five sounds."
 	var place := PlaceTest.new()
 	var dome: float = place._rms_db("res://assets/sounds/dome_air.wav") + DomeSounds.AIR_DB
 	var loud: Dictionary[StringName, float] = {}

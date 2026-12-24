@@ -61,7 +61,7 @@ static func closing_lines(state: Dictionary) -> Array[String]:
 			out.append(line("clue_" + clue))
 	if ElevatorCase.CLUES.all(func(clue: String) -> bool: return clue in state["seen"]):
 		out.append(line("clue_all"))
-	# `stops` is where a look at a plate is kept; nothing in play writes `plates` yet.
+	# `stops` is where a look at a plate is kept; the top is written separately in `plates`.
 	if ElevatorCase.FLOORS.all(func(place: String) -> bool: return place in state["stops"]):
 		out.append(line("dates"))
 	return out

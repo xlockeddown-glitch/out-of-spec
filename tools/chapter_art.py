@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image
 
-IDS = ("arrival", "trusted", "approx", "silk", "export")
+IDS = ("arrival", "trusted", "approx", "silk", "bearer", "breeder", "wild", "export")
 SIZE = (1280, 720)
 QUALITY = 90
 MOST_BYTES = 400_000
