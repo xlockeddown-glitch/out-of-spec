@@ -19,6 +19,9 @@ var second_barometer: ElevatorProps
 var recorder: ElevatorProps
 ## This floor's set (slice 543). Null in the lobby and the car. Later slices use furniture.piece(id).
 var furniture: ElevatorFloorProps = null
+## Slice 538a: the last stop's own light. Null on every other floor.
+var top: ElevatorTopRoom = null
+var _plate_words: Label3D = null
 ## Slice 536b: on Floor 3, seen once Mrs. Bell was left in peace.
 var wreath: Node3D = null
 var _place: String
@@ -109,6 +112,8 @@ func build(scene: WalkAreaScene) -> void:
 	_plate(at["plate"])
 	button = _piece(_thing("Call", at["call"] + Vector3.UP * 1.25), "call_button")
 	furniture = ElevatorFurniture.furnish(self, _place)
+	if _place == ElevatorCase.TOP:
+		top = ElevatorTopRoom.new(furniture, _plate_words)
 
 
 ## The far walls stand; the near ones are only a rim, so the room is seen into.
@@ -214,6 +219,8 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 		_card_on_gate.visible = not running
 		car.parts["body"].visible = not moving and here
 	_update_meeting(state)
+	if top != null:
+		top.update(state)
 	if moving and here:
 		_expected = trip
 	elif not _expected.is_empty():
@@ -361,6 +368,7 @@ func _plate(at: Vector3) -> void:
 	letters.outline_size = 0
 	letters.modulate = DARK
 	plate.add_child(letters)
+	_plate_words = letters
 
 
 func _tube(at: Vector3) -> void:
