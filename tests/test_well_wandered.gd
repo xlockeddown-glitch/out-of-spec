@@ -48,6 +48,8 @@ func _play(farm: Node, _w: Node, pick: String) -> String:
 			for clue: String in ["7.7 m", "8.0 m", "28.7 m", "± 0.5 m"]:
 				if clue not in lines: return "Missing clue " + clue
 			if P.hint("summed", 7.7) in lines: return "The right lean showed a hint."
+		if row.stage == "open" and P.card(row, "gauge").has("action"):
+			return "The gauge still offers cellar readings."
 		if row.stage == "open" and row.found == 63 and P.line("at_tip") not in P.card(row, "mark").lines:
 			return "No directions when the brass mark is last."
 		if deed[3] == "open" and P.hint("open", 3.0) in P.card(farm.side_state[P.ID], "tip").lines: return "Old hint."

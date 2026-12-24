@@ -169,6 +169,10 @@ static func card(row: Dictionary, place: String = "") -> Dictionary:
 	if place == "": place = "tip" if row.stage == "open" else "stake"
 	var lines: Array[String] = []
 	var page: Dictionary = {"title": line("title"), "lines": lines}
+	# A friend can lift the hatch while this player still has the gauge open.
+	if row.stage == "open" and place not in ["mark", "tip"]:
+		lines.append(line("open"))
+		return page
 	if row.stage in ["asked", "open"]:
 		var tilt: bool = row.stage == "asked"
 		page.action = &"side_read"
