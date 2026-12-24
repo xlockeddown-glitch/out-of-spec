@@ -64,7 +64,7 @@ func _ready() -> void:
 		slot.custom_minimum_size = Vector2(24, 5)
 		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(slot)
-		var button: Button = PlanBoardUI._button(str(DataManager.get_value(ElevatorCase.TABLE, "names/" + place, "")))
+		var button: Button = PlanBoardUI._button(ElevatorCase.floor_name(place))
 		button.theme_type_variation = ScopeTheme.PHONE_KEY
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 43
@@ -114,7 +114,8 @@ func _changed() -> void:
 	# A counted stop has its name, and can be pressed: the host's refusal is Merritt's.
 	var counted: bool = ElevatorCar.counted(GameState.elevator_state)
 	_dead = not counted
-	_buttons[ElevatorCase.TOP].text = str(DataManager.get_value(ElevatorCase.TABLE, "names/top", "")) if counted else ""
+	_buttons[ElevatorCase.SWAP_AT].text = ElevatorCase.floor_name(ElevatorCase.SWAP_AT)
+	_buttons[ElevatorCase.TOP].text = ElevatorCase.floor_name(ElevatorCase.TOP) if counted else ""
 	_message.text = PlayerText.glue(ElevatorCar.line("not_yet" if counted else "locked")) if _locked else ""
 	var offered: bool = ElevatorTop.offered(GameState)
 	_show_stool()

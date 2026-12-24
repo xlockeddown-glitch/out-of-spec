@@ -406,11 +406,17 @@ static func excuse_total() -> int:
 
 
 ## The words for a slip of `what` ("weigh", "order", "sheet", "swap", "left" or "stop").
+static func floor_name(place: String) -> String:
+	if place == SWAP_AT and ElevatorMeeting.agreed(GameState.elevator_state):
+		return str(DataManager.get_value(TABLE, "agreed_names/" + place, ""))
+	return str(DataManager.get_value(TABLE, "names/" + place, ""))
+
+
 static func hint(what: String, slip: Dictionary) -> String:
 	if not slip.has("slip"):
 		return ""
 	return str(DataManager.get_value(TABLE, "hints/%s/%s" % [what, slip["slip"]], "")).format({
-		"floor": DataManager.get_value(TABLE, "names/" + str(slip.get("place", "")), ""),
+		"floor": floor_name(str(slip.get("place", ""))),
 		"minutes": SP811.integer(int(slip.get("minutes", 0))),
 		"way": DataManager.get_value(TABLE, "ways/" + ("high" if slip.get("high", false) else "low"), ""),
 	})

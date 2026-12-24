@@ -243,6 +243,44 @@ func test_desk_repeats_own_paid_words_after_a_friends_answer() -> String:
 	return result
 
 
+func test_the_hotel_name_changes_on_open_pages_and_in_the_room() -> String:
+	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
+	var hotel: String = ElevatorSwap.ROOM_ID
+	var problem: String = await ui._in_room(hotel, "measured", func(scene: WalkAreaScene) -> String:
+		var port := await ui._open(scene, "port") as ElevatorPortUI
+		if port == null or "SUMMIT HOTEL" not in scene.area.title or "Floor 2" not in port._where.text:
+			return "The room and port should start with the old names."
+		GameState.elevator_state.stage = "agreed"
+		GameState.elevator_changed.emit()
+		await ui._world._frames(3)
+		if "HALFWAY HOTEL" not in scene.area.title or "Halfway Hotel" not in port._where.text:
+			return "The room or its open port page kept the old name."
+		port.free()
+		ElevatorSheetUI.open_for(scene)
+		var sheet := ui._page(scene) as ElevatorSheetUI
+		if sheet == null or "Halfway Hotel" not in sheet._buttons["f2"].text:
+			return "The sheet kept the old hotel name."
+		sheet.free()
+		ElevatorTapeUI.open_for(scene)
+		var tape := ui._page(scene) as ElevatorTapeUI
+		return "" if tape != null and "Halfway Hotel" in tape._buttons["f2"].text else "The tape kept the old hotel name."
+	)
+	if problem != "":
+		return problem
+	return await ui._in_room(ElevatorRooms.CAR_ID, "measured", func(scene: WalkAreaScene) -> String:
+		ElevatorCarUI.open_for(scene)
+		var page: ElevatorCarUI
+		for child: Node in scene.get_children():
+			if child is ElevatorCarUI:
+				page = child
+		if page == null or page._buttons["f2"].text != "Floor 2":
+			return "The car should have the old floor name before the agreement."
+		GameState.elevator_state.stage = "agreed"
+		GameState.elevator_changed.emit()
+		return "" if page._buttons["f2"].text == "Halfway Hotel" else "The car kept its old notch name."
+	)
+
+
 func _projected_mesh(camera: Camera3D, mesh: MeshInstance3D) -> Rect2:
 	var bounds: AABB = mesh.get_aabb()
 	var box := Rect2(camera.unproject_position(mesh.to_global(bounds.position)), Vector2.ZERO)

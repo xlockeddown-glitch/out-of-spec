@@ -472,6 +472,9 @@
     "f5": "Floor 5",
     "top": "The top"
   },
+  "agreed_names": {
+    "f2": "Halfway Hotel"
+  },
   "air": {
     "lobby_pa": 900,
     "day_swing": 0.045,

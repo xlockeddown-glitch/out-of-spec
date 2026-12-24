@@ -368,6 +368,11 @@ func _update_meeting(state: Dictionary) -> void:
 		return
 	if _place == ElevatorCase.SWAP_AT:
 		_show_sign(ElevatorMeeting.agreed(state))
+		var title: String = ElevatorRooms.title(_scene.area.id)
+		if _scene.area.title != title:
+			if is_instance_valid(_scene._hint) and _scene._hint.text == _scene.area.title:
+				_scene._hint.text = title
+			_scene.area.title = title
 	elif _place == "f3":
 		var day: int = GameClock.get_day_index()
 		var bell_case: ElevatorFloorProps = furniture.piece("bell_case")
