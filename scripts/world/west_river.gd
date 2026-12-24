@@ -418,7 +418,7 @@ static func _rise(point: Vector2i) -> float:
 func _ready() -> void:
 	if not Terrain.river_cut:
 		return
-	RiverLook.add_water(self, RiverLook.soft())
+	RiverLook.add_water(self)
 	RiverLook.add_plants(self)
 	add_child(RiverLeaper.new())
 	for middle: Vector2 in bridge_walls():
