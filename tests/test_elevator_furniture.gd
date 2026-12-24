@@ -1,6 +1,5 @@
 extends RefCounted
 ## Slice 543: the floors get their furniture, the big pieces are solid, and the hotel's middle is filled.
-## The runner gives each run one look; run it with and without cute_look=0.
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const Books: GDScript = preload("res://tests/test_elevator_case.gd")
@@ -227,92 +226,79 @@ func _stop(rects: Array[Rect2], points: Array[Vector2], out: Vector2, x: float) 
 	return far
 
 
-## Every box fits what is drawn at a walker's height, in both looks: no more than AIR_M of nothing to bump
+## Every box fits what is drawn at a walker's height: no more than AIR_M of nothing to bump
 ## into on a side a walker can come from, and nothing drawn more than OUT_M outside.
-func test_the_boxes_fit_what_is_drawn_in_both_looks() -> String:
+func test_the_boxes_fit_what_is_drawn() -> String:
 	var faults: PackedStringArray = []
-	var was: int = CuteLook._forced
-	for look: int in [1, 0]:
-		CuteLook._forced = look
-		LookHelper.forget_models()
-		var title: String = "cute" if look == 1 else "plain"
-		for place: String in FLOORS:
-			var room: Node3D = _furnished(place)
-			var things: ElevatorFloorProps = room.get_node(^"Furniture")
-			var half: Vector2 = ElevatorFloorProps.SIZES[place] / 2.0
-			var boxes: Array[Dictionary] = ElevatorFurniture.solid(things)
-			for one: ElevatorFloorProps in things.pieces:
-				if one.id not in WANTED:
+	for place: String in FLOORS:
+		var room: Node3D = _furnished(place)
+		var things: ElevatorFloorProps = room.get_node(^"Furniture")
+		var half: Vector2 = ElevatorFloorProps.SIZES[place] / 2.0
+		var boxes: Array[Dictionary] = ElevatorFurniture.solid(things)
+		for one: ElevatorFloorProps in things.pieces:
+			if one.id not in WANTED:
+				continue
+			var pose: Transform3D = one.transform
+			var up: Node = one.get_parent()
+			while up != room:
+				pose = (up as Node3D).transform * pose
+				up = up.get_parent()
+			var rects: Array[Rect2] = []
+			for _shape: Rect2 in ElevatorFurniture.shapes(one.id):
+				var box: Dictionary = boxes.pop_front()
+				var middle: Vector3 = pose.affine_inverse() * (box["at"] as Vector3)
+				var size := Vector2((box["size"] as Vector3).x, (box["size"] as Vector3).z)
+				rects.append(Rect2(Vector2(middle.x, middle.z) - size / 2.0, size))
+			var points: Array[Vector2] = _drawn(one)
+			if points.is_empty():
+				faults.append("%s %s: nothing is drawn" % [place, one.id])
+				continue
+			var whole: Rect2 = rects[0]
+			for rect: Rect2 in rects:
+				whole = whole.merge(rect)
+			var worst: float = 0.0
+			for at: Vector2 in _drawn(one, FINE_M):
+				var spot: Vector3 = pose * Vector3(at.x, 0.0, at.y)
+				if absf(spot.x) > half.x or absf(spot.z) > half.y:
 					continue
-				var pose: Transform3D = one.transform
-				var up: Node = one.get_parent()
-				while up != room:
-					pose = (up as Node3D).transform * pose
-					up = up.get_parent()
-				var rects: Array[Rect2] = []
-				for _shape: Rect2 in ElevatorFurniture.shapes(one.id):
-					var box: Dictionary = boxes.pop_front()
-					var middle: Vector3 = pose.affine_inverse() * (box["at"] as Vector3)
-					var size := Vector2((box["size"] as Vector3).x, (box["size"] as Vector3).z)
-					rects.append(Rect2(Vector2(middle.x, middle.z) - size / 2.0, size))
-				var points: Array[Vector2] = _drawn(one)
-				if points.is_empty():
-					faults.append("%s %s %s: nothing is drawn" % [title, place, one.id])
-					continue
-				var whole: Rect2 = rects[0]
+				var off: float = INF
 				for rect: Rect2 in rects:
-					whole = whole.merge(rect)
-				var worst: float = 0.0
-				for at: Vector2 in _drawn(one, FINE_M):
-					var spot: Vector3 = pose * Vector3(at.x, 0.0, at.y)
-					if absf(spot.x) > half.x or absf(spot.z) > half.y:
-						continue
-					var off: float = INF
-					for rect: Rect2 in rects:
-						off = minf(off, at.distance_to(at.clamp(rect.position, rect.end)))
-					worst = maxf(worst, off)
-				if worst > OUT_M:
-					faults.append("%s %s %s: %.2f m is drawn outside its box" % [title, place, one.id, worst])
-				for out: Vector2 in [Vector2.DOWN, Vector2.UP, Vector2.RIGHT, Vector2.LEFT]:
-					var side := Vector2(absf(out.y), absf(out.x))
-					var air: float = 0.0
-					var x: float = whole.position.dot(side)
-					while x <= whole.end.dot(side):
-						var stop: float = _stop(rects, [], out, x)
-						var drawn: float = _stop([], points, out, x)
-						var stood: Vector2 = out * stop + side * x
-						var spot: Vector3 = pose * Vector3(stood.x, 0.0, stood.y)
-						# Beyond the walls, or closer to them than a walker gets, nobody comes from there.
-						if stop > -INF and drawn > -INF and absf(spot.x) <= half.x - BODY_M and absf(spot.z) <= half.y - BODY_M:
-							air = maxf(air, stop - drawn)
-						x += STEP_M
-					if air > AIR_M:
-						faults.append("%s %s %s: %.2f m of air on its %s side" % [title, place, one.id, air, out])
-			room.free()
-	CuteLook._forced = was
-	LookHelper.forget_models()
+					off = minf(off, at.distance_to(at.clamp(rect.position, rect.end)))
+				worst = maxf(worst, off)
+			if worst > OUT_M:
+				faults.append("%s %s: %.2f m is drawn outside its box" % [place, one.id, worst])
+			for out: Vector2 in [Vector2.DOWN, Vector2.UP, Vector2.RIGHT, Vector2.LEFT]:
+				var side := Vector2(absf(out.y), absf(out.x))
+				var air: float = 0.0
+				var x: float = whole.position.dot(side)
+				while x <= whole.end.dot(side):
+					var stop: float = _stop(rects, [], out, x)
+					var drawn: float = _stop([], points, out, x)
+					var stood: Vector2 = out * stop + side * x
+					var spot: Vector3 = pose * Vector3(stood.x, 0.0, stood.y)
+					# Beyond the walls, or closer to them than a walker gets, nobody comes from there.
+					if stop > -INF and drawn > -INF and absf(spot.x) <= half.x - BODY_M and absf(spot.z) <= half.y - BODY_M:
+						air = maxf(air, stop - drawn)
+					x += STEP_M
+				if air > AIR_M:
+					faults.append("%s %s: %.2f m of air on its %s side" % [place, one.id, air, out])
+		room.free()
 	return "; ".join(faults)
 
 
 ## A floor's limit counts all that is drawn there: the rug and Mrs. Bell too.
 func test_a_floor_with_everything_in_it_keeps_the_limit() -> String:
 	var faults: PackedStringArray = []
-	var was: int = CuteLook._forced
-	for look: int in [1, 0]:
-		CuteLook._forced = look
-		LookHelper.forget_models()
-		for place: String in FLOORS:
-			var room: Node3D = _furnished(place)
-			if place == "f2" and room.find_children("Rug", "Node3D", true, false).is_empty() or place == "f3" and room.find_children("CaseTenant", "", true, false).is_empty():
-				faults.append("%s lacks its rug or its tenant" % place)
-			var count: int = 0
-			for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
-				count += part.mesh.get_faces().size() / 3 if part.mesh != null else 0
-			if count > MOST_FLOOR:
-				faults.append("%s has %d triangles in look %d" % [place, count, look])
-			room.free()
-	CuteLook._forced = was
-	LookHelper.forget_models()
+	for place: String in FLOORS:
+		var room: Node3D = _furnished(place)
+		if place == "f2" and room.find_children("Rug", "Node3D", true, false).is_empty() or place == "f3" and room.find_children("CaseTenant", "", true, false).is_empty():
+			faults.append("%s lacks its rug or its tenant" % place)
+		var count: int = 0
+		for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+			count += part.mesh.get_faces().size() / 3 if part.mesh != null else 0
+		if count > MOST_FLOOR:
+			faults.append("%s has %d triangles" % [place, count])
+		room.free()
 	return "; ".join(faults)
 
 
@@ -679,15 +665,12 @@ func _count(scene: Node) -> int:
 	return scene.find_children("*", "", true, false).size()
 
 
-## Test 7: leave and come back, and change the look in the room: the same tree, and nothing left behind.
+## Test 7: leave and come back, also after the world's models are dropped: the same tree, and nothing left behind.
 func test_a_room_built_again_is_the_same() -> String:
 	var counts: Array[int] = []
-	var was: int = CuteLook._forced
-	var looks: Array[int] = [was, 0 if CuteLook.enabled() else 1, was]
 	var faults: PackedStringArray = []
-	for look: int in looks:
-		if look != CuteLook._forced:
-			CuteLook._forced = look
+	for time: int in 3:
+		if time > 0:
 			LookHelper.forget_models()
 		for _twice: int in 2:
 			var found: String = await _in_rooms(["elevator_f2", "elevator_f3", "elevator_top"], func(scene: WalkAreaScene) -> String:
@@ -699,13 +682,12 @@ func test_a_room_built_again_is_the_same() -> String:
 				faults.append(found)
 			if not _tree().root.find_children("Furniture", "", true, false).is_empty() or not _tree().root.find_children("CaseTenant", "", true, false).is_empty():
 				faults.append("furniture is left in the tree after leaving")
-	if CuteLook._forced != was:
-		CuteLook._forced = was
-		LookHelper.forget_models()
-	# Three rooms a build: the same look twice running, and the first look again after the other.
-	for i: int in 3:
-		if counts[i] != counts[3 + i] or counts[i] != counts[12 + i] or counts[i] != counts[15 + i] or counts[6 + i] != counts[9 + i]:
-			faults.append("room %d has %s nodes over the builds" % [i, [counts[i], counts[3 + i], counts[6 + i], counts[9 + i], counts[12 + i], counts[15 + i]]])
+	# Three rooms a build, and six builds.
+	for i: int in counts.size():
+		if counts[i] != counts[i % 3]:
+			faults.append("room %d has %d nodes in build %d, not %d" % [i % 3, counts[i], i / 3, counts[i % 3]])
+	if counts.size() != 18:
+		faults.append("%d rooms were built, not 18" % counts.size())
 	return "; ".join(faults)
 
 

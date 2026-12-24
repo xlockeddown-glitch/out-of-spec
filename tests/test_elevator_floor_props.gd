@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 541b: the slowest elevator's five floors and the room at the top, before the story uses them. Both looks.
+## Slice 541b: the slowest elevator's five floors and the room at the top, before the story uses them.
 
 const Shells: GDScript = preload("res://tests/test_pucker_props.gd")
 const FLOORS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "top"]
@@ -18,6 +18,11 @@ const FREE_M: float = 1.5
 const FAR: float = 100.0
 ## These are no things but a picture behind glass, in layers, and steam.
 const PAINTED: Array[String] = ["steam", "view", "sky", "land", "homes"]
+## The most a side of a stand-in block may be off the model's, and the most triangles a piece may have in blocks.
+const BLOCK_OFF_M: float = 0.14
+const MOST_BLOCKS: int = 2000
+## These stay lower than the model: a book lies on the desk, someone lives in the case, homes stand before the hills.
+const LOW: Array[String] = ["front_desk.body", "bell_case.body", "sunrise_window.land"]
 const SETTINGS_PATH: String = "user://test_elevator_floor_props.cfg"
 const BROKEN: String = "user://test_elevator_floor_props/"
 ## How high each piece stands, or how tall it is on its wall, in metres.
@@ -44,10 +49,6 @@ var _tools: RefCounted = Shells.new()
 
 
 func test_every_piece_is_whole_and_keeps_its_size() -> String:
-	return _in_both_looks(_check_whole)
-
-
-func _check_whole() -> String:
 	var faults: PackedStringArray = []
 	for id: String in ElevatorFloorProps.SIZES:
 		var prop: ElevatorFloorProps = ElevatorFloorProps.make(id)
@@ -61,21 +62,18 @@ func _check_whole() -> String:
 func _whole_fault(id: String, prop: ElevatorFloorProps) -> String:
 	if not prop.parts.has_all(["body"] + (ElevatorFloorProps.PARTS.get(id, {}) as Dictionary).keys()):
 		return "misses a part, it has %s" % str(prop.parts.keys())
-	if CuteLook.enabled():
-		var path: String = "res://assets/voxels_cute/elevator_%s.glb" % id
-		if not ResourceLoader.exists(path) or not prop.parts["body"].mesh.surface_get_material(0).resource_name in ElevatorFloorProps.FINISHES:
-			return "does not use its model"
-		if FileAccess.get_file_as_bytes(path).size() > MOST_BYTES:
-			return "is %d bytes" % FileAccess.get_file_as_bytes(path).size()
-	elif prop.parts["body"].mesh.surface_get_material(0) != StoryClay.matte():
-		return "is not the plain one"
+	var path: String = "res://assets/voxels_cute/elevator_%s.glb" % id
+	if not ResourceLoader.exists(path) or not prop.parts["body"].mesh.surface_get_material(0).resource_name in ElevatorFloorProps.FINISHES:
+		return "does not use its model"
+	if FileAccess.get_file_as_bytes(path).size() > MOST_BYTES:
+		return "is %d bytes" % FileAccess.get_file_as_bytes(path).size()
 	for title: String in ElevatorFloorProps.MARKERS.get(id, {}):
 		if not prop.has_node(title):
 			return "misses the marker " + title
 	if prop.pieces.size() != (ElevatorFloorProps.SETS.get(id, []) as Array).size() or prop.pieces.any(func(one: Node) -> bool: return one.get_parent() == null):
 		return "misses a piece of its set"
 	var triangles: int = _faces(prop, false).size() / 3
-	var few: int = 40 if not CuteLook.enabled() else 500 if id == "wall_lamp" else 1500
+	var few: int = 500 if id == "wall_lamp" else 1500
 	if triangles > (14000 if id in LARGE else 8000) or triangles < few:
 		return "has %d triangles" % triangles
 	var half: Vector2 = ElevatorFloorProps.SIZES[id] / 2 + Vector2.ONE * EDGE_M
@@ -99,8 +97,7 @@ func _whole_fault(id: String, prop: ElevatorFloorProps) -> String:
 			return "is %s" % bounds.size
 	elif absf(bounds.position.y) > GROUND_M:
 		return "stands at %.3f m" % bounds.position.y
-	# The plain look is made of few and simple shapes: it may miss a knob on the top.
-	var most_off: float = maxf(0.08, TALL.get(id, 0.0) * 0.06) if CuteLook.enabled() else maxf(0.15, TALL.get(id, 0.0) * 0.12)
+	var most_off: float = maxf(0.08, TALL.get(id, 0.0) * 0.06)
 	if absf(bounds.size.y - TALL.get(id, 0.0)) > most_off:
 		return "is %.2f m tall, not %.2f" % [bounds.size.y, TALL.get(id, 0.0)]
 	if bounds.size.x / (half.x * 2) < 0.8 or bounds.size.x > half.x * 2:
@@ -129,10 +126,6 @@ func _faces(prop: Node3D, whole: bool = true, at: Transform3D = Transform3D.IDEN
 
 
 func test_markers_are_where_they_are_used() -> String:
-	return _in_both_looks(_check_markers)
-
-
-func _check_markers() -> String:
 	var faults: PackedStringArray = []
 	for id: String in ElevatorFloorProps.MARKERS:
 		if id in FLOORS or id == "bell_case":
@@ -159,10 +152,6 @@ func _check_markers() -> String:
 
 ## The case keeps clear, level ground for whoever lives in it: 1.10 by 0.50 m and 0.45 m high.
 func test_the_case_is_clear_inside() -> String:
-	return _in_both_looks(_check_case)
-
-
-func _check_case() -> String:
 	var prop: ElevatorFloorProps = ElevatorFloorProps.make("bell_case")
 	var soil: Vector3 = (prop.get_node("Soil") as Node3D).position
 	var room := AABB(soil + Vector3(-0.55, 0.012, -0.25), Vector3(1.10, 0.438, 0.50))
@@ -188,10 +177,6 @@ func _check_case() -> String:
 
 ## The markers are where the walk area has its stations, and the shared pieces fit between a floor's own.
 func test_each_floor_fits_its_room() -> String:
-	return _in_both_looks(_check_rooms)
-
-
-func _check_rooms() -> String:
 	var faults: PackedStringArray = []
 	for id: String in FLOORS:
 		var area: WalkArea = ElevatorRooms.build(ElevatorRooms.PREFIX + id)
@@ -241,10 +226,6 @@ func _bounds(corners: PackedVector3Array) -> AABB:
 
 ## There is free floor before every marker and every piece, and a way from the landing to each.
 func test_there_is_room_to_walk() -> String:
-	return _in_both_looks(_check_ways)
-
-
-func _check_ways() -> String:
 	var faults: PackedStringArray = []
 	for id: String in FLOORS:
 		var prop: ElevatorFloorProps = ElevatorFloorProps.make(id)
@@ -328,10 +309,6 @@ func _walk(full: Dictionary[Vector2i, bool], half: Vector2, start: Vector2i) -> 
 
 
 func test_nothing_floats() -> String:
-	return _in_both_looks(_check_touching)
-
-
-func _check_touching() -> String:
 	var faults: PackedStringArray = []
 	for id: String in ElevatorFloorProps.SIZES:
 		var prop: ElevatorFloorProps = ElevatorFloorProps.make(id)
@@ -400,10 +377,6 @@ func _sunk(one: Dictionary, two: Dictionary) -> bool:
 
 
 func test_what_is_told_to_change_changes() -> String:
-	return _in_both_looks(_check_calls)
-
-
-func _check_calls() -> String:
 	var faults: PackedStringArray = []
 	# A lamp, the call that turns it, and the part that shines.
 	for row: Array in [["seed_trays", "lights", "lamps"], ["padded_door", "lights", "light"], ["bell_case", "dim", "bulb"], ["lamp", "lit", "bulb"]]:
@@ -517,10 +490,6 @@ func _tint(prop: ElevatorFloorProps, part: String) -> Color:
 
 
 func test_only_the_steam_moves_and_it_can_stand() -> String:
-	return _in_both_looks(_check_running)
-
-
-func _check_running() -> String:
 	var settings: String = GameSettings.path
 	GameSettings.path = SETTINGS_PATH
 	GameSettings.reset()
@@ -567,10 +536,6 @@ func _running_fault() -> String:
 
 
 func test_unknown_or_unreadable_is_safe() -> String:
-	return _in_both_looks(_check_safe)
-
-
-func _check_safe() -> String:
 	var was: String = ElevatorFloorProps.folder
 	var fault: String = ""
 	for id: String in ["", "no_such_floor"]:
@@ -578,14 +543,14 @@ func _check_safe() -> String:
 		_set_all(odd, 1.0)
 		odd.advance(0.1)
 		if odd.parts.size() != 1 or odd.parts["body"].mesh.get_surface_count() == 0:
-			fault = "an unknown piece should be a plain box"
+			fault = "an unknown piece should be one plain block"
 		odd.free()
 	ElevatorFloorProps.folder = "res://assets/no_such_folder/"
 	for id: String in ElevatorFloorProps.SIZES:
 		var prop: ElevatorFloorProps = ElevatorFloorProps.make(id)
 		_set_all(prop, 0.4)
 		if fault == "" and prop.parts["body"].mesh.surface_get_material(0) != StoryClay.matte():
-			fault = id + " without its model should be the plain one"
+			fault = id + " without its model should be made of blocks"
 		prop.free()
 	ElevatorFloorProps.folder = BROKEN
 	for kind: String in ["is garbage", "is no scene", "is empty", "misses its shade", "has a part of nothing", "has two bodies"]:
@@ -597,7 +562,7 @@ func _check_safe() -> String:
 		if fault == "" and not found:
 			fault = "the test's model that %s was not tried" % kind
 		if fault == "" and (lamp.parts.size() != 3 or lamp.parts["body"].mesh.surface_get_material(0) != StoryClay.matte() or lamp.find_children("*", "MeshInstance3D", true, false).size() != 3):
-			fault = "a lamp whose model %s should be the plain one" % kind
+			fault = "a lamp whose model %s should be made of blocks" % kind
 		lamp.free()
 		if kept != null:
 			kept.resource_path = ""
@@ -608,6 +573,58 @@ func _check_safe() -> String:
 	if fault == "" and ElevatorFloorProps._shared.size() > ElevatorFloorProps.FINISHES.size():
 		fault = "the shared materials should not grow"
 	return fault
+
+
+## Without its model a piece is a few soft blocks: each part where the model has it and as big, and what the story
+## and the walker need of it still there.
+func test_the_blocks_do_a_missing_models_work() -> String:
+	var was: String = ElevatorFloorProps.folder
+	var faults: PackedStringArray = []
+	for id: String in ElevatorFloorProps.SIZES:
+		ElevatorFloorProps.folder = was
+		var model: ElevatorFloorProps = ElevatorFloorProps.make(id)
+		ElevatorFloorProps.folder = "res://assets/no_such_folder/"
+		var blocks: ElevatorFloorProps = ElevatorFloorProps.make(id)
+		var fault: String = _blocks_fault(id, model, blocks)
+		model.free()
+		blocks.free()
+		if fault != "":
+			faults.append("%s %s" % [id, fault])
+	# The folder is still empty, so these look at the blocks.
+	for check: Callable in [
+		test_markers_are_where_they_are_used, test_the_case_is_clear_inside, test_there_is_room_to_walk,
+		test_what_is_told_to_change_changes, test_only_the_steam_moves_and_it_can_stand,
+	]:
+		var found: String = check.call()
+		if found != "":
+			faults.append("%s: %s" % [check.get_method(), found])
+	ElevatorFloorProps.folder = was
+	return "; ".join(faults)
+
+
+func _blocks_fault(id: String, model: ElevatorFloorProps, blocks: ElevatorFloorProps) -> String:
+	if _faces(blocks, false).size() / 3 > MOST_BLOCKS:
+		return "has %d triangles in its blocks" % (_faces(blocks, false).size() / 3)
+	if model.parts.size() != blocks.parts.size():
+		return "has the parts %s in blocks" % str(blocks.parts.keys())
+	for part: String in model.parts:
+		if not blocks.parts.has(part) or model.parts[part].position != blocks.parts[part].position:
+			return "has its %s on another joint in blocks" % part
+		if blocks.parts[part].mesh.surface_get_material(0) != StoryClay.matte():
+			return "has a %s that is no block" % part
+		var want: AABB = model.parts[part].transform * model.parts[part].mesh.get_aabb()
+		var got: AABB = blocks.parts[part].transform * blocks.parts[part].mesh.get_aabb()
+		if id in FLOORS:
+			var half: Vector2 = ElevatorFloorProps.SIZES[id] / 2
+			if absf(got.position.y) > GROUND_M or got.end.y > GROUND_M or got.end.x > half.x or got.end.z > half.y or got.position.x < -half.x or got.position.z < -half.y:
+				return "should be a low mat within its walls, it is %s" % got
+			continue
+		var off: Vector3 = (got.position - want.position).abs().max((got.end - want.end).abs())
+		if "%s.%s" % [id, part] in LOW:
+			off.y = 0.0 if got.position.y >= want.position.y - BLOCK_OFF_M and got.end.y < want.end.y else FAR
+		if maxf(off.x, maxf(off.y, off.z)) > BLOCK_OFF_M:
+			return "has a %s of %s in blocks, not %s" % [part, got, want]
+	return ""
 
 
 ## Puts a spoiled lamp where the pieces look for it. Hold on to what it returns: that keeps it there.
@@ -635,15 +652,3 @@ func _spoil(kind: String) -> Resource:
 		model.free()
 	spoiled.take_over_path(BROKEN + "elevator_lamp.glb")
 	return spoiled
-
-
-func _in_both_looks(check: Callable) -> String:
-	var was: int = CuteLook._forced
-	var fault: String = ""
-	for look: int in [1, 0]:
-		CuteLook._forced = look
-		var found: String = check.call()
-		if found != "":
-			fault += "%s look: %s. " % ["cute" if look == 1 else "plain", found]
-	CuteLook._forced = was
-	return fault
