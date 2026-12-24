@@ -9,6 +9,8 @@ const TINT: Array[Color] = [Color("#eb727c"), Color("#66dccc"), Color("#ffd076")
 static var _scenery: PackedScene
 var scene: WalkAreaScene
 var slate := SubViewport.new()
+var _seen: String
+var _pim: NpcFigure
 
 # The small slate and the close view use the same drawing. One cell is two meters.
 class Plan extends Node2D:
@@ -59,12 +61,37 @@ func build(parent: WalkAreaScene) -> void:
 	face.position = scene.area.cell_to_world(G.CELLS.map) + Vector3(0, 0.72, 0)
 	face.rotation_degrees.x = -54
 	add_child(face)
+	_seen = GameState.side_state[Q.ID].stage
 	GameState.side_changed.connect(_refresh)
 	_refresh()
 
 func _refresh() -> void:
 	slate.get_child(0).queue_redraw()
 	slate.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var stage: String = GameState.side_state[Q.ID].stage
+	if stage != _seen and stage in ["bolted", "found"]:
+		for child: Node in get_children():
+			if child is SideCardUI:
+				child.queue_free()
+		scene._toast(Q.line(stage))
+		if stage == "found":
+			reveal(Q.second(GameState))
+	_seen = stage
+
+func reveal(nook: int) -> void:
+	if is_instance_valid(_pim):
+		_pim.free()
+	_pim = NpcFigure.make(BreakfastCase.KEEPER, true)
+	_pim.position = scene.area.cell_to_world(G.CELLS[str(nook)]) + Vector3(0.42, 0, -0.21)
+	_pim.rotation.y = -3 * PI / 4
+	_pim.get_node("NameTag").words = BreakfastCase.KEEPER.capitalize()
+	_pim.get_node("NameTag").position.y = 1.7
+	_pim.get_node("MoodIcon").hide()
+	add_child(_pim)
+	var laugh: Tween = _pim.create_tween().set_loops(5)
+	laugh.tween_property(_pim, "position:y", 0.13, 0.2).set_trans(Tween.TRANS_SINE)
+	laugh.tween_property(_pim, "position:y", 0.0, 0.4).set_trans(Tween.TRANS_BOUNCE)
+	laugh.finished.connect(_pim.queue_free)
 
 func use(spot: String) -> void:
 	if spot in ["tubes", "snacks"]:

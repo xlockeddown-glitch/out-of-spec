@@ -123,3 +123,39 @@ func test_old_save_and_day_zero() -> String:
 			why = "Old farm invented progress."
 		copy.free()
 		return why)
+
+func test_pim_has_one_place() -> String:
+	var held: Array = [GameState.side_state, GameState.second_state, GameState.quest_state, GameState.breakfast_stage, GameClock.elapsed_days]
+	GameState.side_state = SideCase.clean()
+	GameState.second_state = SecondCase.clean()
+	GameState.second_state[SomewhereCase.KEY] = SomewhereCase.clean()
+	GameState.quest_state = {SecondCase.QUEST_ID: {}}
+	GameState.breakfast_stage = ""
+	var ship := QuillShip.build()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ship)
+	var why: String = ""
+	for choice: String in SomewhereCase.CHOICES:
+		SomewhereCase.of(GameState.second_state).choice = choice
+		for stage: String in ["", "agreed", "halved", "bolted", "found"]:
+			GameState.side_state[Q.ID].stage = stage
+			GameState.side_changed.emit()
+			for minute: int in [599, 600, 959, 960]:
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(7, minute / 60.0)
+				ship._process(0)
+				var away: bool = stage in ["agreed", "halved", "bolted"] or (stage == "found" and minute in [600, 959])
+				if Q.pim_in_gallery(GameState) != away or ship._away.visible != away or ship._pim.visible == away or (away and ship._pim.get_node("Solid").collision_layer != 0):
+					why = "Lost Pim at %s, %s, %d." % [choice, stage, minute]
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+		for busy: String in ["offered", "read_one", "read_two"]:
+			GameState.breakfast_stage = busy
+			GameState.breakfast_changed.emit()
+			if Q.pim_in_gallery(GameState) or not ship._pim.visible:
+				why = "Breakfast lost Pim."
+		GameState.breakfast_stage = ""
+	ship.free()
+	GameState.side_state = held[0]
+	GameState.second_state = held[1]
+	GameState.quest_state = held[2]
+	GameState.breakfast_stage = held[3]
+	GameClock.elapsed_days = held[4]
+	return why

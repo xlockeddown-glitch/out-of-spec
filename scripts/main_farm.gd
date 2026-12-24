@@ -1228,7 +1228,7 @@ func _second_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or not SecondCase.open(GameState):
 		return {}
 	var use: Dictionary = SecondCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
-	if use.is_empty():
+	if use.is_empty() or (use.who == BreakfastCase.KEEPER and GalleryQuests.pim_in_gallery(GameState)):
 		return {}
 	if use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
 		use.second = "breakfast"

@@ -145,3 +145,10 @@ static func card(row: Dictionary, spot: String = "A", farm: Node = GameState) ->
 	else:
 		lines.append(line("found"))
 	return page
+
+static func pim_in_gallery(farm: Node) -> bool:
+	var stage: String = farm.side_state[ID].stage
+	if stage != "found":
+		return stage in ["agreed", "halved", "bolted"]
+	var day: int = GameClock.get_day_index()
+	return not breakfast(farm) and GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, 10) and GameClock.elapsed_days < GameClock.elapsed_at_hour(day, 16)
