@@ -326,7 +326,7 @@ static func sheet_slip(state: Dictionary, heights: Dictionary) -> Dictionary:
 		return how
 	for place: String in FLOORS:
 		if is_nan(_number(heights.get(place))):
-			return { "slip": "missing", "place": place }
+			return { "slip": "no_height", "place": place }
 	var worst: String = ""
 	var worst_by: float = 0.0
 	for place: String in FLOORS:
@@ -405,12 +405,19 @@ static func excuse_total() -> int:
 	return roundi(total)
 
 
+## A stop's name. Floor 2 takes the hotel's new name once the house has agreed; worked out, never saved.
+static func floor_name(place: String) -> String:
+	if place == SWAP_AT and ElevatorMeeting.agreed(GameState.elevator_state):
+		return str(DataManager.get_value(TABLE, "agreed_names/" + place, ""))
+	return str(DataManager.get_value(TABLE, "names/" + place, ""))
+
+
 ## The words for a slip of `what` ("weigh", "order", "sheet", "swap", "left" or "stop").
 static func hint(what: String, slip: Dictionary) -> String:
 	if not slip.has("slip"):
 		return ""
 	return str(DataManager.get_value(TABLE, "hints/%s/%s" % [what, slip["slip"]], "")).format({
-		"floor": DataManager.get_value(TABLE, "names/" + str(slip.get("place", "")), ""),
+		"floor": floor_name(str(slip.get("place", ""))),
 		"minutes": SP811.integer(int(slip.get("minutes", 0))),
 		"way": DataManager.get_value(TABLE, "ways/" + ("high" if slip.get("high", false) else "low"), ""),
 	})

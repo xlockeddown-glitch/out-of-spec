@@ -11,7 +11,7 @@
   },
   "site": {
     "car": "The car",
-    "exit": "Back out to the canyon",
+    "exit": "Canyon",
     "plate": "TOP",
     "summit": "THE SUMMIT HOTEL",
     "halfway": "THE HALFWAY HOTEL",
@@ -170,7 +170,7 @@
       "recorder_on": "Stop the recorder before holding the second barometer.",
       "not_holder": "You are not holding the second barometer.",
       "met": "They have met.",
-      "matched": "Twenty pascals high. Now the sheet knows.",
+      "matched": "About twenty pascals high. Now the sheet knows.",
       "match_missing": "Read both barometers at the lobby port within 5 minutes of each other.",
       "match_wrong": "Look at the two again. Which one is higher?",
       "no_tape": "The recorder is not running.",
@@ -472,6 +472,9 @@
     "f5": "Floor 5",
     "top": "The top"
   },
+  "agreed_names": {
+    "f2": "Halfway Hotel"
+  },
   "air": {
     "lobby_pa": 900,
     "day_swing": 0.045,
@@ -516,7 +519,8 @@
       "unmatched": "Have those two ever met?",
       "room": "This is the air we pay for. The tap by the door is the other kind.",
       "late": "Your bottom reading and your top one are {minutes} minutes apart. The sky moved.",
-      "missing": "{floor} is not finished. It wants the outside air at both ends, nearly at once, and a height written beside it.",
+      "missing": "{floor} is not finished. It wants the outside air at both ends, nearly at once.",
+      "no_height": "{floor} has its air. It has no height beside it yet.",
       "earth": "That strip has two sides. My mother packed for the wrong planet first.",
       "straight": "Nine percent of what's left, dear. Not nine percent of what you started with.",
       "flipped": "That floor has never been so high. Turn it over.",
