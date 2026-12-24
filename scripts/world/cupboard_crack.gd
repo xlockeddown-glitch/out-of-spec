@@ -1,12 +1,12 @@
 class_name CupboardCrack
 extends Node3D
 
-const CENTER := Vector2(-100, -14)
+const CENTER := Vector2(-100, -9)
 const HALF := Vector2(6, 5)
 const MOUTH := CENTER + Vector2(4.45, 0)
 const ROPE := CENTER + Vector2(-4.45, 0)
-const FRONT := MOUTH + Vector2.RIGHT * 1.2
-const BACK := ROPE + Vector2.LEFT * 1.2
+const FRONT := MOUTH + Vector2.RIGHT * 1.35
+const BACK := ROPE + Vector2.LEFT * 1.35
 static var _foot := Rect2(CENTER - HALF, HALF * 2)
 static var _cells: Dictionary[Vector2i, bool] = {}
 
@@ -65,11 +65,11 @@ func refresh() -> void:
 		var y: float = -0.08 + i * 0.8
 		var depth: float = 6.9 - 0.45 * i
 		var tilt: float = -0.048 + 0.009 * i
-		_slab(st, Vector3(-0.5, y, 0), Vector3(6.8 - i * 0.37, 0.99, depth), ROCK[i], tilt)
+		_slab(st, Vector3(-0.5, y, 0), Vector3(5.3 - i * 0.21, 0.99, depth), ROCK[i], tilt)
 		if i == 4:
 			_slab(st, Vector3(2.13, y - 0.14, 0.18), Vector3(2.5, 0.77, 3.96), ROCK[i], tilt)
 			continue
-		var edge: float = depth * 0.46
+		var edge: float = depth * 0.345
 		var seam: float = [0.0, 0.06, -0.08, 0.04][i]
 		for side: int in [-1, 1]:
 			var span: float = edge - gap * 0.5
@@ -95,7 +95,7 @@ func refresh() -> void:
 func _slab(st: SurfaceTool, at: Vector3, size: Vector3, color: Color, tilt: float, solid: bool = true) -> void:
 	var pose := Transform3D(Basis(Vector3.RIGHT, tilt), at)
 	st.set_color(color)
-	for vertex: Vector3 in CuteLook.box_mesh(size, 0.24).get_faces():
+	for vertex: Vector3 in CuteLook.box_mesh(size, 0.13).get_faces():
 		st.add_vertex(pose * vertex)
 	if solid:
 		var shape := CollisionShape3D.new()

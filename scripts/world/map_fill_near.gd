@@ -218,7 +218,7 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
 			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
 			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints(),
-			UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints()]:
+			UmbraCamp.landmark_footprints()]:
 		SurfaceScatter._mark_footprints(_blocked, feet)
 	for box: Vector4 in BiomeData.spots(world_seed):
 		SurfaceScatter._mark_box(_blocked, Vector2(box.x, box.y), Vector2(box.z, box.w))
@@ -548,6 +548,11 @@ static func _drift(source: Vector2, i: int, distance: float, tries: int, large: 
 
 ## Cache only the last seed, like the underlying scatter tables.
 static func layout(world_seed: int) -> Array[Dictionary]:
+	return rolled_layout(world_seed).filter(func(piece: Dictionary) -> bool:
+		return not CupboardCrack.covers(piece.at, piece.radius))
+
+
+static func rolled_layout(world_seed: int) -> Array[Dictionary]:
 	_prepare(world_seed)
 	if not _pieces.is_empty():
 		return _pieces

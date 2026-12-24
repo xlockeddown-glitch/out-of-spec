@@ -15,8 +15,8 @@ func stone(at: Vector3, size: Vector3, tint: Color, solid: bool = false) -> Mesh
 	return part
 
 func bench(at: Vector3) -> void:
-	stone(at + Vector3(0, 0.27, -0.63), Vector3(2.5, 0.58, 1.06), Color("#b7b596"), true)
-	stone(at + Vector3(0, 0.54, -0.63), Vector3(2.65, 0.19, 1.17), PALE)
+	stone(at + Vector3(0, 0.27, -0.98), Vector3(2.5, 0.58, 1.06), Color("#b7b596"), true)
+	stone(at + Vector3(0, 0.54, -0.98), Vector3(2.65, 0.19, 1.17), PALE)
 
 func five_gaps(at: Vector3) -> void:
 	for i: int in 5:
@@ -28,12 +28,15 @@ func five_gaps(at: Vector3) -> void:
 			var thread: MeshInstance3D = stone(p + Vector3(0.17, -0.08, 0.23), Vector3(0.039, 0.035, 0.61), PALE)
 			thread.rotation.y = 0.6
 			thread.rotation.x = 0.31
+			var tug: Tween = thread.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			tug.tween_property(thread, "rotation:x", -0.12, 1.2)
+			tug.tween_property(thread, "rotation:x", 0.31, 2.2)
 
 func washing_lines() -> void:
 	var st: SurfaceTool = UmbraCamp._begin()
 	for i: int in 3:
-		var start := Vector3(-10 + i * 2.6, 2.9, -10.6 if i == 0 else -8.6)
-		var end := Vector3(11 + i, 2.6, -7.1 + i * 1.55)
+		var start := Vector3(-15.82, 2.87, -5.8 + i * 1.25)
+		var end := Vector3(-3.61 + i * 1.08, 2.73, -8.83)
 		for k: int in 12:
 			var a: Vector3 = start.lerp(end, k / 12.0) - Vector3.UP * sin(PI * k / 12) * 0.64
 			var b: Vector3 = start.lerp(end, (k + 1) / 12.0) - Vector3.UP * sin(PI * (k + 1) / 12) * 0.64
@@ -42,8 +45,8 @@ func washing_lines() -> void:
 
 func pea_trough(at: Vector3) -> void:
 	stone(at + Vector3(0, 1.25, -1.23), Vector3(4.2, 2.6, 0.55), PALE)
-	stone(at + Vector3(0, 0.28, -0.64), Vector3(3.15, 0.57, 0.78), RUST, true)
-	stone(at + Vector3(0, 0.56, -0.64), Vector3(2.88, 0.055, 0.56), INK)
+	stone(at + Vector3(0, 0.28, -0.71), Vector3(3.15, 0.57, 0.59), RUST, true)
+	stone(at + Vector3(0, 0.56, -0.71), Vector3(2.88, 0.055, 0.43), INK)
 	for i: int in range(-2, 3):
 		var hook: Vector3 = at + Vector3(i * 0.66, 1.64, -0.8)
 		stone(hook, Vector3(0.09, 0.1, 0.36), RUST)
@@ -51,9 +54,10 @@ func pea_trough(at: Vector3) -> void:
 
 func rope(at: Vector3, top: Vector3) -> void:
 	var st: SurfaceTool = UmbraCamp._begin()
-	UmbraCamp._tube(st, at + Vector3.UP * 0.14, top, Vector2.ONE * 0.064, CORD)
+	var anchor: Vector3 = top + Vector3(-1.18, 0, -0.46)
+	UmbraCamp._tube(st, at + Vector3.UP * 0.14, anchor, Vector2.ONE * 0.064, CORD)
 	for i: int in range(1, 10):
-		var knot: Vector3 = at.lerp(top, i * 0.1)
+		var knot: Vector3 = at.lerp(anchor, i * 0.1)
 		UmbraCamp._tube(st, knot, knot + Vector3.UP * 0.13, Vector2.ONE * 0.106, CORD)
 	for i: int in 14:
 		var p := Vector3(cos(i * TAU / 14), 0, sin(i * TAU / 14))

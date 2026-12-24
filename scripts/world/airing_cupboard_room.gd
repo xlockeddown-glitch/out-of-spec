@@ -1,7 +1,7 @@
 class_name AiringCupboardRoom
 extends Node3D
 
-const Room: GDScript = AiringCupboard
+const Room: GDScript = preload("res://scripts/world/airing_cupboard.gd")
 var _last_color := Color.BLACK
 var _light := SpotLight3D.new()
 var _beam := StandardMaterial3D.new()
@@ -29,8 +29,8 @@ func build(area: WalkArea) -> void:
 			if CrawlGround.AROUND.any(func(d: Vector2i) -> bool: return not area.is_solid(cell + d)):
 				var h: float = minf(0.59, rock_top(area, cell) * 0.67)
 				props.stone(area.cell_to_world(cell) + Vector3.UP * (h * 0.5 - 0.04), Vector3(2, h, 2), Color("#556d80"))
-	_shelf(Vector3(-7.8, 0, 3.5), Vector2(4.1, 3.9), 0.29)
-	_shelf(Vector3(8.3, 0, 4.9), Vector2(4.2, 2.9), 0.48)
+	_shelf(Vector3(-7.8, 0, 3.0), Vector2(4.1, 3.0), 0.29)
+	_shelf(Vector3(8.3, 0, 3.3), Vector2(4.2, 2.74), 0.48)
 	var hole: Vector3 = area.cell_to_world(Room.HOLE)
 	var top: Vector3 = hole + Vector3(0.52, 7, 0)
 	var bench: Vector3 = area.cell_to_world(Room.CELLS.sunbeam_bench)
@@ -39,12 +39,12 @@ func build(area: WalkArea) -> void:
 	props.pea_trough(area.cell_to_world(Room.CELLS.pea_wall))
 	props.sock(area.cell_to_world(Room.CELLS.sock))
 	props.washing_lines()
-	props.rope(hole, top)
+	props.rope(hole + Vector3(-0.82, 0, -0.45), top)
 	var door: Vector3 = area.cell_to_world(Room.EXIT) + Vector3(0, 0.24, 1)
 	props.stone(door, Vector3(1.34, 0.57, 0.67), props.INK)
 	for side: int in [-1, 1]:
 		props.stone(door + Vector3(side * 0.87, 0.14, 0.13), Vector3(0.58, 1.06, 0.48), Color("#8ea2ae")).rotation.z = side * 0.16
-	_sun(top, bench + Vector3(0, 0.42, -0.56))
+	_sun(top, bench + Vector3(0, 0.42, -0.98))
 
 # A broad sloping lip lets a walker climb the ledge from either side.
 func _shelf(at: Vector3, radius: Vector2, h: float) -> void:
@@ -62,7 +62,7 @@ func _shelf(at: Vector3, radius: Vector2, h: float) -> void:
 		UmbraCamp._tri(st, a, b, c, Color("#708895"))
 		UmbraCamp._tri(st, c, b, d, Color("#80999e"))
 		UmbraCamp._tri(st, up, c, d, Color("#91a9aa"))
-	var shelf: MeshInstance3D = UmbraCamp._finish(self, st, "Ledge")
+	var shelf: MeshInstance3D = UmbraCamp._finish(self, st, "Ledge%d" % roundi(h * 100))
 	shelf.position = at
 	shelf.create_trimesh_collision()
 
@@ -102,6 +102,6 @@ func _process(_delta: float) -> void:
 		return
 	_last_color = color
 	_light.light_color = color
-	_light.light_energy = 6.0 if day else 3.0
+	_light.light_energy = 22.0 if day else 10.0
 	_beam.albedo_color = Color(color, 0.14 if day else 0.09)
 	_dust.albedo_color = color

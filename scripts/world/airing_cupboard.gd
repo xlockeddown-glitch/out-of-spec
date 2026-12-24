@@ -8,7 +8,7 @@ const ROPE: String = "cupboard_rope"
 const REACH: float = 2.6
 const SPAWN := Vector2i(9, 9)
 const EXIT := Vector2i(9, 10)
-const HOLE := Vector2i(6, 4)
+const HOLE := Vector2i(5, 5)
 const CELLS: Dictionary[String, Vector2i] = {
 	"crack": SPAWN, "sunbeam_bench": Vector2i(10, 6), "breathing_gap": Vector2i(9, 1),
 	"pea_wall": Vector2i(4, 1), "sock": Vector2i(1, 6),
