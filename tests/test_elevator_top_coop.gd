@@ -143,6 +143,7 @@ func test_four_players_finish_top_with_two_riders_and_one_reward() -> String:
 			if beds.go_to_bed(who) != "":
 				return "Could not sleep on the farm."
 		for end: Node in [p2, p3]:
+			farm._set_place(_b._id(end), VallesDepth.ZONE, 0)
 			_b._stand_at(_b._id(end), CAR, "lever")
 		var writes: Array[String] = []
 		farm.elevator_changed.connect(func() -> void: writes.append(farm.elevator_stage))
