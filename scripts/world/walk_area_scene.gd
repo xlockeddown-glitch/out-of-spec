@@ -10,6 +10,8 @@ extends Node3D
 
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = WalkArea.REACH_M
+## For a guest whom the host never let into this room.
+const SHUT_OUT_TEXT: String = "The host's game did not see you use that door. You are back on the farm."
 const TOAST_SECONDS: float = 3.0
 ## The car's light with its lamps out. [PLACEHOLDER]
 const LAMPS_OUT_ENERGY: float = 0.12
@@ -116,6 +118,7 @@ var change_scene: Callable = Callable()
 var _root: Node3D
 var _interactions: Dictionary = {}
 var _side_door_clicks: Dictionary[String, Clickable] = {}
+var _by_side_door: bool = false
 var _hint: Label
 var _readout: Label
 var _bar: StaminaBar
@@ -290,6 +293,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_watch_leave(delta)
+	if CoopWalkers.is_shut_out() and not _leaving:
+		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT)
 	if _elevator != null:
 		_update_elevator(delta)
 	_refresh_s += delta
@@ -303,7 +308,7 @@ func _process(delta: float) -> void:
 	track_cell()
 	_bar.set_stamina(stamina)
 	_readout.text = readout_text()
-	if _elevator == null or not _leaving:
+	if not _by_side_door and (_elevator == null or not _leaving):  # the host judges a door by the last pose
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
 	_show_friends(delta)
 	_torch.omni_range = WalkAreaState.DARK_TORCH_M if _lamps_out else state.light_reach_m(area.world_to_cell(walker.global_position))
@@ -907,11 +912,17 @@ func use_side_door(door_id: String) -> void:
 	if other.is_empty():
 		return
 	var target_area: String = str(other.get("area", ""))
+	_by_side_door = true
 	if target_area == "":
-		SideRooms.set_arrival(door_id)
-		leave()
+		_leave_to_farm(door_id)
 		return
 	_swap_to_area(target_area, other["land"])
+
+
+## Out to the farm by a side door ("": beside the rover), not by the way this visit came in.
+func _leave_to_farm(door_id: String, word: String = "") -> void:
+	SideRooms.set_arrival(door_id, word)
+	_go_out(SceneSwitcher.FARM_SCENE)
 
 
 func _swap_to_area(to_area: String, to_cell: Vector2i) -> void:
@@ -931,6 +942,8 @@ func _cancel_stairs(previous_area: String, previous_cell: Vector2i) -> void:
 	area_id = previous_area
 	arrive_cell = previous_cell
 	_leaving = false
+	_by_side_door = false
+	SideRooms.clear_arrival()
 	if _elevator != null:
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 	_leave_stuck_s = 0.0
@@ -959,10 +972,19 @@ func _on_hatch() -> void:
 func leave() -> void:
 	if _leaving:
 		return
+	if not _side_door_clicks.is_empty():
+		if area.no_hatch and area.stairs.is_empty():
+			_leave_to_farm(SideRooms.way_to_farm(area.id))  # out of air or too cold
+			return
+		if not SceneSwitcher.is_zone_scene(area.exit_scene):
+			ZoneDepth.arrive_from = area.id  # they may have come in by another room's hatch
+	_go_out(area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE)
+
+
+func _go_out(path: String) -> void:
 	_leaving = true
 	_leave_undo = [area_id, arrive_cell]
 	arrive_cell = Vector2i(-1, -1)
-	var path: String = area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE
 	if change_scene.is_valid():
 		change_scene.call(path)
 	else:

@@ -278,15 +278,18 @@ func _ready() -> void:
 	GlitchStickers.attach(self, $WorldView/WorldViewport/World)
 	_rover.soil_grid.corners_grew.connect(func(id: String) -> void: _hud.push_log(Glitches.corners_note(GameState, id, GameClock.get_day_index())))
 	# Back from a side room, the ruin or The Maybe, leave the rover where it was parked.
-	var side_spot: Vector3 = SideRooms.take_arrival()
-	if side_spot.is_finite():
+	var from_side: Dictionary = SideRooms.take_arrival()
+	if not from_side.is_empty():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at
-		if GameState.place_of(GameState.local_player_id) == ZonePresence.FARM:
+		var side_spot: Vector3 = from_side["spot"]
+		if side_spot.is_finite() and GameState.place_of(GameState.local_player_id) == ZonePresence.FARM:
 			if FarmCommands.guest:
 				CoopWalkers.went_out(side_spot.x, side_spot.z)
 			else:
 				CoopWalkers.stand(GameState.local_player_id, side_spot)
+		if from_side["word"] != "":
+			_hud.push_log(from_side["word"])
 	elif ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at

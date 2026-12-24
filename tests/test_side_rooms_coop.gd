@@ -1,21 +1,23 @@
 extends "res://tests/coop_net.gd"
-## Slice 601: co-op side-room traversal, simultaneous opposite-direction crossing,
-## refusals, packet loss/reordering, late join/drop, door shutting mid-transit/inside.
+## Slice 601: a guest and a host go through side doors: there and back, past each other, refused,
+## with words lost or late, dropping out, and with a door that shuts.
 
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
 const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const PeerSession = preload("res://tests/test_coop_any_peer.gd").FakeSession
+const Rooms: GDScript = preload("res://tests/helpers/side_door_rooms.gd")
 
-const GUEST_ID: String = "player_2"
-const ROOM_A: String = "test_coop_side_a"
-const ROOM_B: String = "test_coop_side_b"
-const DOOR_BSHIFT_A: String = "test_coop_bshift_a"
-const DOOR_A_B: String = "test_coop_a_b"
-const DOOR_B_FARM: String = "test_coop_b_farm"
-const FARM_SPOT := Vector3(14.0, 0.0, -6.0)
+const HOST_ID: String = "player_1"
+const A: String = Rooms.ROOM_A
+const B: String = Rooms.ROOM_B
+const LEFT: String = WalkersScript.SIDE_LEFT_TAG
 
 var _made: Array[Node] = []
-var _door_open: bool = true
+var _host_end: Node
+var _hw: Node
+var _gw: Node
+var _gid: String = "player_2"  # a guest who comes back may get another one
+var _now: int = 0
 
 
 func _new_session() -> Node:
@@ -28,6 +30,7 @@ func _guest(host: Node) -> Node:
 	session.id = 100 + _sessions.size()
 	session.join("side_rooms")
 	_until(func() -> bool: return _got(session, "joined"))
+	_gid = session.commands.state.local_player_id
 	return session
 
 
@@ -42,51 +45,19 @@ func _walkers(session: Node) -> Node:
 	return walkers
 
 
-func _make_room(id: String) -> WalkArea:
-	var area := WalkArea.new()
-	area.id = id
-	area.title = id.to_upper()
-	area.rows = PackedStringArray(["#######", "#.....#", "#.....#", "#.....#", "#######"])
-	area.spawn_cell = Vector2i(1, 2)
-	area.hatch_cell = Vector2i(1, 2)
-	area.no_hatch = true
-	return area
+func _open(with_guest: bool = false) -> void:
+	Rooms.add()
+	_host_end = _host()
+	_hw = _walkers(_host_end)
+	_gid = "player_2"
+	_hw.farm.sticks_state["step"] = 2  # B Shift's hatch is open
+	_now = Time.get_ticks_msec()
+	if with_guest:
+		_gw = _walkers(_guest(_host_end))
 
 
-func _setup_world() -> void:
-	_door_open = true
-	WalkArea.register(_make_room(ROOM_A))
-	WalkArea.register(_make_room(ROOM_B))
-	SideRooms.register({
-		"id": DOOR_BSHIFT_A,
-		"ends": [
-			{ "area": BShift.ID, "cell": Vector2i(5, 2), "land": Vector2i(5, 2), "text": "Into A" },
-			{ "area": ROOM_A, "cell": Vector2i(1, 2), "land": Vector2i(1, 2), "text": "Back to B Shift" },
-		],
-		"open": func(_farm: Node) -> bool: return _door_open,
-	})
-	SideRooms.register({
-		"id": DOOR_A_B,
-		"ends": [
-			{ "area": ROOM_A, "cell": Vector2i(5, 2), "land": Vector2i(4, 2), "text": "Into B" },
-			{ "area": ROOM_B, "cell": Vector2i(1, 2), "land": Vector2i(2, 2), "text": "Back to A" },
-		],
-	})
-	SideRooms.register({
-		"id": DOOR_B_FARM,
-		"ends": [
-			{ "area": ROOM_B, "cell": Vector2i(5, 2), "land": Vector2i(5, 2), "text": "To farm" },
-			{ "area": "", "spot": func(_farm: Node) -> Vector3: return FARM_SPOT, "text": "Into B" },
-		],
-	})
-
-
-func _teardown(problem: String) -> String:
-	SideRooms.unregister(DOOR_BSHIFT_A)
-	SideRooms.unregister(DOOR_A_B)
-	SideRooms.unregister(DOOR_B_FARM)
-	WalkArea._registry.erase(ROOM_A)
-	WalkArea._registry.erase(ROOM_B)
+func _done(problem: String) -> String:
+	Rooms.remove()
 	for node: Node in _made:
 		node.free()
 	_made.clear()
@@ -94,239 +65,269 @@ func _teardown(problem: String) -> String:
 	return _finish(problem)
 
 
-func _put_guest_in_bshift(host_w: Node, now: int) -> void:
-	host_w.farm.sticks_state["step"] = 2
-	host_w.open_hatch(GUEST_ID)
-	var bshift: WalkArea = WalkArea.get_area(BShift.ID)
-	var at: Vector3 = bshift.cell_to_world(Vector2i(5, 2))
-	host_w.area_walked(GUEST_ID, [at.x, at.y, at.z, 0.0, 0.0, BShift.ID], now)
+func _pose(area: String, cell: Vector2i) -> Array:
+	var at: Vector3 = WalkArea.get_area(area).cell_to_world(cell)
+	return [at.x, at.y, at.z, 0.0, 0.0, area]
 
 
-func test_guest_over_the_wire_through_rooms_and_back_to_farm() -> String:
-	_setup_world()
-	var host: Node = _host()
-	var host_w: Node = _walkers(host)
-	var guest: Node = _guest(host)
-	var guest_w: Node = _walkers(guest)
-	var now: int = Time.get_ticks_msec()
-	_put_guest_in_bshift(host_w, now)
-	if not host_w.is_in_area(GUEST_ID, BShift.ID):
-		return _teardown("Guest must start in B Shift.")
-
-	# BShift -> Room A
-	guest_w.enter_area(GUEST_ID, BShift.ID, [0.0, 0.0, 0.0, 0.0, 0.0])
-	guest_w.leave_area(GUEST_ID)
-	host.poll()
-	var land_a: Vector3 = WalkArea.get_area(ROOM_A).cell_to_world(Vector2i(1, 2))
-	guest_w.area_moved(ROOM_A, land_a, 0.0, 0.0, now + 100)
-	host.poll()
-	if not host_w.is_in_area(GUEST_ID, ROOM_A):
-		return _teardown("Guest must enter Room A via side door.")
-
-	# Back into B Shift without _hatch_pass
-	guest_w.leave_area(GUEST_ID)
-	host.poll()
-	var land_bshift: Vector3 = WalkArea.get_area(BShift.ID).cell_to_world(Vector2i(5, 2))
-	guest_w.area_moved(BShift.ID, land_bshift, 0.0, 0.0, now + 200)
-	host.poll()
-	if not host_w.is_in_area(GUEST_ID, BShift.ID):
-		return _teardown("Guest must return to B Shift without _hatch_pass.")
-
-	# BShift -> A -> B -> Farm
-	guest_w.leave_area(GUEST_ID)
-	host.poll()
-	guest_w.area_moved(ROOM_A, land_a, 0.0, 0.0, now + 300)
-	host.poll()
-	host_w._area_at[GUEST_ID] -= 10000
-	var door_ab: Vector3 = WalkArea.get_area(ROOM_A).cell_to_world(Vector2i(5, 2))
-	guest_w.area_moved(ROOM_A, door_ab, 0.0, 2.0, now + 400)
-	host.poll()
-	guest_w.leave_area(GUEST_ID)
-	host.poll()
-	var land_b: Vector3 = WalkArea.get_area(ROOM_B).cell_to_world(Vector2i(2, 2))
-	guest_w.area_moved(ROOM_B, land_b, 0.0, 0.0, now + 500)
-	host.poll()
-	if not host_w.is_in_area(GUEST_ID, ROOM_B):
-		return _teardown("Guest must enter Room B.")
-	host_w._area_at[GUEST_ID] -= 10000
-	var door_bf: Vector3 = WalkArea.get_area(ROOM_B).cell_to_world(Vector2i(5, 2))
-	guest_w.area_moved(ROOM_B, door_bf, 0.0, 2.0, now + 600)
-	host.poll()
-	guest_w.leave_area(GUEST_ID)
-	host.poll()
-	if host_w.is_in_area(GUEST_ID) or not host_w.is_out_on_farm(GUEST_ID) or host_w.spot(host_w.out[GUEST_ID]) != FARM_SPOT:
-		return _teardown("Guest leaving by farm door must stand on host at FARM_SPOT.")
-	return _teardown("")
+## The host hears the guest's word, `later` ms after the last one.
+func _hear(pose: Array, later: int = 10) -> void:
+	_now += later
+	_hw._on_walked(_gid, pose, _now)
 
 
-func test_host_and_guest_cross_same_door_in_opposite_directions() -> String:
-	_setup_world()
-	var host: Node = _host()
-	var host_w: Node = _walkers(host)
-	var guest: Node = _guest(host)
-	var guest_w: Node = _walkers(guest)
-	var now: int = Time.get_ticks_msec()
-	_put_guest_in_bshift(host_w, now)
-	var door_in_a: Vector3 = WalkArea.get_area(ROOM_A).cell_to_world(Vector2i(1, 2))
-	host_w.enter_area(host_w.farm.local_player_id, ROOM_A, [door_in_a.x, door_in_a.y, door_in_a.z, 0.0, 0.0])
-
-	# Both leave at the same moment and enter the opposite rooms.
-	host_w.leave_area(host_w.farm.local_player_id, now + 50)
-	var land_bshift: Vector3 = WalkArea.get_area(BShift.ID).cell_to_world(Vector2i(5, 2))
-	host_w.area_moved(BShift.ID, land_bshift, 0.0, 0.0, now + 100)
-	guest_w.enter_area(GUEST_ID, BShift.ID, [0.0, 0.0, 0.0, 0.0, 0.0])
-	guest_w.leave_area(GUEST_ID)
-	host.poll()
-	guest_w.area_moved(ROOM_A, door_in_a, 0.0, 0.0, now + 100)
-	host.poll()
-	host_w.tick(now + 2000)
-	if not _until(func() -> bool: return guest_w.is_in_area(host_w.farm.local_player_id, BShift.ID)):
-		return _teardown("Guest did not see host in B Shift.")
-	if not host_w.is_in_area(GUEST_ID, ROOM_A) or host_w.is_in_area(host_w.farm.local_player_id, ROOM_A):
-		return _teardown("Host/guest room mismatch after crossing.")
-	if guest_w.area_poses(ROOM_A).has(host_w.farm.local_player_id):
-		return _teardown("Guest still sees host in Room A.")
-	return _teardown("")
+func _hear_left(room: String) -> void:
+	_hear([0.0, 0.0, 0.0, 0.0, 0.0, LEFT + room])
 
 
-func test_refusals_each_by_itself() -> String:
-	_setup_world()
-	var host: Node = _host()
-	var host_w: Node = _walkers(host)
-	var now: int = Time.get_ticks_msec()
-	var land_a: Vector3 = WalkArea.get_area(ROOM_A).cell_to_world(Vector2i(1, 2))
-	var far_a: Vector3 = WalkArea.get_area(ROOM_A).cell_to_world(Vector2i(5, 2))
-
-	# 1. Room whose door was never used.
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now)
-	if host_w.is_in_area(GUEST_ID):
-		return _teardown("Refusal 1: entered without using door.")
-
-	# 2. Right door, wrong landing cell.
-	_put_guest_in_bshift(host_w, now)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 10)
-	host_w.area_walked(GUEST_ID, [far_a.x, far_a.y, far_a.z, 0.0, 0.0, ROOM_A], now + 20)
-	if host_w.is_in_area(GUEST_ID):
-		return _teardown("Refusal 2: entered at wrong cell.")
-
-	# 3. Pass older than ARRIVAL_MS.
-	_put_guest_in_bshift(host_w, now + 30)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 40)
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 40 + WalkersScript.ARRIVAL_MS + 1)
-	if host_w.is_in_area(GUEST_ID):
-		return _teardown("Refusal 3: expired pass accepted.")
-
-	# 4. Last seen far from door.
-	_put_guest_in_bshift(host_w, now + 50)
-	var far_bshift: Vector3 = WalkArea.get_area(BShift.ID).cell_to_world(Vector2i(1, 1))
-	host_w.enter_area(GUEST_ID, BShift.ID, [far_bshift.x, far_bshift.y, far_bshift.z, 0.0, 0.0])
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 60)
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 70)
-	if host_w.is_in_area(GUEST_ID):
-		return _teardown("Refusal 4: entered when last seen far from door.")
-
-	# 5. Second entry on a used pass.
-	_put_guest_in_bshift(host_w, now + 80)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 90)
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 100)
-	host_w.in_area.erase(GUEST_ID)
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 110)
-	if host_w.is_in_area(GUEST_ID):
-		return _teardown("Refusal 5: used pass worked twice.")
-
-	# 6. Player on another place than the farm.
-	_put_guest_in_bshift(host_w, now + 120)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 130)
-	host_w.farm.player_places[GUEST_ID] = [ZoneDepth.ZONE, 1]
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 140)
-	if host_w.is_in_area(GUEST_ID):
-		return _teardown("Refusal 6: entered while not on farm.")
-	host_w.farm.player_places[GUEST_ID] = [ZonePresence.FARM, 0]
-
-	# 7. Shut door.
-	_door_open = false
-	_put_guest_in_bshift(host_w, now + 150)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 160)
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 170)
-	if host_w.is_in_area(GUEST_ID):
-		return _teardown("Refusal 7: entered through shut door.")
-	return _teardown("")
+## A guest down the hatch into B Shift, at `cell`. No older word or pass is left.
+func _start(cell: Vector2i = Vector2i(5, 2)) -> void:
+	_hw._on_player_left(_gid)
+	_hw.farm.player_places[_gid] = [ZonePresence.FARM, 0]
+	_hw.open_hatch(_gid)
+	_hear(_pose(BShift.ID, cell))
 
 
-func test_lost_and_reordered_messages() -> String:
-	_setup_world()
-	var host: Node = _host()
-	var host_w: Node = _walkers(host)
-	var now: int = Time.get_ticks_msec()
-	var land_a: Vector3 = WalkArea.get_area(ROOM_A).cell_to_world(Vector2i(1, 2))
-
-	# 1. "left" word lost.
-	_put_guest_in_bshift(host_w, now)
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 50)
-	if not host_w.is_in_area(GUEST_ID, ROOM_A):
-		return _teardown("Lost left word must still enter Room A.")
-
-	# 2. First word from new room lost (second word within AREA_ENTRY_M).
-	host_w.in_area.erase(GUEST_ID)
-	_put_guest_in_bshift(host_w, now + 100)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 110)
-	var near_land_a: Vector3 = land_a + Vector3(1.0, 0.0, 0.0)
-	host_w.area_walked(GUEST_ID, [near_land_a.x, near_land_a.y, near_land_a.z, 0.0, 0.0, ROOM_A], now + 150)
-	if not host_w.is_in_area(GUEST_ID, ROOM_A):
-		return _teardown("Lost first word must still enter Room A on second pose.")
-
-	# 3. Wrong order: new room word arrives before delayed "" word.
-	host_w.in_area.erase(GUEST_ID)
-	_put_guest_in_bshift(host_w, now + 200)
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 210)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 240)
-	if not host_w.is_in_area(GUEST_ID, ROOM_A):
-		return _teardown("Out-of-order left word must not kick guest out of Room A.")
-	return _teardown("")
+func _in(area: String) -> bool:
+	return _hw.is_in_area(_gid, area)
 
 
-func test_late_join_and_dropout_cleanup() -> String:
-	_setup_world()
-	var host: Node = _host()
-	var host_w: Node = _walkers(host)
-	var now: int = Time.get_ticks_msec()
-	var land_a: Vector3 = WalkArea.get_area(ROOM_A).cell_to_world(Vector2i(1, 2))
-	host_w.area_moved(ROOM_A, land_a, 0.0, 0.0, now)
-
-	var guest: Node = _guest(host)
-	var guest_w: Node = _walkers(guest)
-	host_w.tick(now + 2000)
-	if not _until(func() -> bool: return guest_w.is_in_area(host_w.farm.local_player_id, ROOM_A)):
-		return _teardown("Late-joining friend must see host inside Room A.")
-
-	# Guest gets a pass halfway, then drops out: no pass remains on rejoin.
-	_put_guest_in_bshift(host_w, now + 2100)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 2110)
-	host_w._on_player_left(GUEST_ID)
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 2120)
-	if host_w.is_in_area(GUEST_ID):
-		return _teardown("Dropped guest must not keep a side-room pass.")
-	return _teardown("")
+## The guest's own screen walks to `cell` and the word goes over the wire.
+func _walk(area: String, cell: Vector2i) -> void:
+	_now += WalkersScript.MOVING_MS + 1
+	if _hw.is_in_area(_gid, area):
+		_hw._area_at[_gid] = int(_hw._area_at[_gid]) - 10000  # time enough to have walked it
+	_gw.area_moved(area, WalkArea.get_area(area).cell_to_world(cell), 0.0, 0.0, _now)
+	_deliver()
 
 
-func test_door_shuts_mid_transit_and_while_inside() -> String:
-	_setup_world()
-	var host: Node = _host()
-	var host_w: Node = _walkers(host)
-	var now: int = Time.get_ticks_msec()
-	var land_a: Vector3 = WalkArea.get_area(ROOM_A).cell_to_world(Vector2i(1, 2))
-	var land_bshift: Vector3 = WalkArea.get_area(BShift.ID).cell_to_world(Vector2i(5, 2))
+func _deliver() -> void:
+	for link: Dictionary in _host_end._links.values():
+		link["tokens"] = float(SessionScript.BURST)
+	_host_end.poll()
 
-	_put_guest_in_bshift(host_w, now)
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 10)
-	_door_open = false  # shuts while guest is on the way through
-	host_w.area_walked(GUEST_ID, [land_a.x, land_a.y, land_a.z, 0.0, 0.0, ROOM_A], now + 20)
-	if not host_w.is_in_area(GUEST_ID, ROOM_A):
-		return _teardown("Guest must still arrive when door shuts mid-transit.")
 
-	# Door is still shut while guest is inside Room A: they still get out to B Shift.
-	host_w.area_walked(GUEST_ID, [0.0, 0.0, 0.0, 0.0, 0.0, ""], now + 30)
-	host_w.area_walked(GUEST_ID, [land_bshift.x, land_bshift.y, land_bshift.z, 0.0, 0.0, BShift.ID], now + 40)
-	if not host_w.is_in_area(GUEST_ID, BShift.ID):
-		return _teardown("Guest must still get out when door is shut.")
-	return _teardown("")
+func _leave() -> void:
+	_gw.leave_area(_gid)
+	_deliver()
+
+
+## The host tells everyone, and the guest hears it.
+func _tell() -> void:
+	_now += WalkersScript.STILL_MS + 1
+	_hw.tick(_now)
+	for session: Node in _sessions:
+		session.poll()
+
+
+func _kept_nothing(walkers: Node) -> bool:
+	return [walkers._side_passes, walkers._side_ready, walkers._side_left].all(func(notes: Dictionary) -> bool: return not notes.has(_gid))
+
+
+func test_a_guest_goes_through_the_rooms_and_back_and_out_to_the_farm() -> String:
+	_open(true)
+	_hw.open_hatch(_gid)
+	_walk(BShift.ID, Vector2i(5, 2))
+	# Each step: walk to the door in the room they are in, then land behind it. All of it runs
+	# within a moment, so no leaving may be taken for a late word.
+	for step: Array in [[BShift.ID, Vector2i(5, 2), A, Vector2i(1, 2)], [A, Vector2i(1, 2), BShift.ID, Vector2i(5, 2)],
+			[BShift.ID, Vector2i(5, 2), A, Vector2i(1, 2)], [A, Vector2i(5, 2), B, Vector2i(2, 2)],
+			[B, Vector2i(1, 2), A, Vector2i(4, 2)], [A, Vector2i(5, 2), B, Vector2i(2, 2)]]:
+		_walk(step[0], step[1])
+		_leave()
+		if _in(step[0]):
+			return _done("The host still has the guest in %s." % step[0])
+		_walk(step[2], step[3])
+		if not _in(step[2]) or not _hw._side_passes.get(_gid, []).is_empty():
+			return _done("From %s to %s the guest was refused, or the pass was kept." % [step[0], step[2]])
+	_walk(B, Vector2i(5, 2))
+	_leave()
+	if _hw.is_in_area(_gid) or not _hw.is_out_on_farm(_gid) or _hw.spot(_hw.out[_gid]) != Rooms.FARM_SPOT:
+		return _done("Out by the farm door the guest stands at that door.")
+	# In again from the farm.
+	_hw.open_side_door(_gid, Rooms.B_FARM)
+	_now += WalkersScript.STILL_MS  # the same spot as their last word is said again only then
+	_walk(B, Vector2i(5, 2))
+	if not _in(B) or _hw.is_out(_gid):
+		return _done("The farm door did not let the guest in.")
+	return _done("")
+
+
+func test_two_cross_the_same_door_in_opposite_directions() -> String:
+	_open(true)
+	_hw.open_hatch(_gid)
+	_walk(BShift.ID, Vector2i(5, 2))
+	var a: WalkArea = WalkArea.get_area(A)
+	_hw.area_moved(A, a.cell_to_world(Vector2i(1, 2)), 0.0, 0.0)
+	_gw.leave_area(_gid)
+	_hw.leave_area(HOST_ID)
+	_deliver()
+	_hw.area_moved(BShift.ID, WalkArea.get_area(BShift.ID).cell_to_world(Vector2i(5, 2)), 0.0, 0.0)
+	_walk(A, Vector2i(1, 2))
+	_tell()
+	if not _in(A) or _hw.is_in_area(HOST_ID, A) or not _hw.area_poses(BShift.ID).has(HOST_ID) or _hw.area_poses(BShift.ID).has(_gid):
+		return _done("The host has the guest in the wrong room.")
+	if not _gw.area_poses(BShift.ID).has(HOST_ID) or _gw.area_poses(A).has(HOST_ID):
+		return _done("The guest sees the host in the wrong room.")
+	return _done("" if _kept_nothing(_hw) or not _hw._side_passes.has(HOST_ID) else "The host needs no pass.")
+
+
+func test_each_way_in_that_is_refused() -> String:
+	_open()
+	var land := Vector2i(1, 2)
+	# [what, cell they were last seen at, room they ask for, cell, ms on the way, place, door open, let in]
+	for row: Array in [
+		["the door they used", Vector2i(5, 2), A, land, 10, ZonePresence.FARM, true, true],
+		["a door never used", Vector2i(5, 2), B, Vector2i(2, 2), 10, ZonePresence.FARM, true, false],
+		["another cell", Vector2i(5, 2), A, Vector2i(5, 2), 10, ZonePresence.FARM, true, false],
+		["a pass still good", Vector2i(5, 2), A, land, WalkersScript.ARRIVAL_MS, ZonePresence.FARM, true, true],
+		["an old pass", Vector2i(5, 2), A, land, WalkersScript.ARRIVAL_MS + 1, ZonePresence.FARM, true, false],
+		["seen far from the door", Vector2i(1, 4), A, land, 10, ZonePresence.FARM, true, false],
+		["away from the farm", Vector2i(5, 2), A, land, 10, ZoneDepth.ZONE, true, false],
+		["a shut door", Vector2i(5, 2), A, land, 10, ZonePresence.FARM, false, false],
+	]:
+		for lost: bool in [false, true]:  # the word that they left may get lost
+			Rooms.set_open(row[6])
+			_start(row[1])
+			if not lost:
+				_hear_left(BShift.ID)
+			_hw.farm.player_places[_gid] = [row[5], 0]
+			_hear(_pose(row[2], row[3]), row[4])
+			if _in(row[2]) != row[7]:
+				return _done("%s (left lost: %s): in %s" % [row[0], lost, _in(row[2])])
+	# A used pass is gone.
+	Rooms.set_open(true)
+	_start()
+	_hear_left(BShift.ID)
+	_hear(_pose(A, land))
+	_hw.in_area.erase(_gid)
+	_hear(_pose(A, land))
+	return _done("A pass worked twice." if _in(A) else "")
+
+
+func test_words_lost_and_late() -> String:
+	_open()
+	_start()
+	_hear_left(BShift.ID)
+	# The first word from the new room is lost: the next is a step further in.
+	var next: Array = _pose(A, Vector2i(1, 2))
+	next[0] += 1.0
+	_hear(next)
+	if not _in(A):
+		return _done("The second word from the room must do.")
+	_start()
+	_hear(_pose(A, Vector2i(1, 2)))
+	_hear_left(BShift.ID)
+	if not _in(A):
+		return _done("A late word about B Shift threw the guest out of A.")
+	_hear_left(A)
+	if _hw.is_in_area(_gid):
+		return _done("A real leaving straight after must count.")
+	# Their screen could not open the next room: they are still where they stood.
+	_start()
+	_hear(_pose(A, Vector2i(1, 2)))
+	_hw.leave_area(_gid, _now)
+	_hear(_pose(A, Vector2i(5, 2)))
+	if _in(A):
+		return _done("Not a room's length from where they stood.")
+	_hear(_pose(A, Vector2i(1, 2)))
+	if not _in(A):
+		return _done("Back where they stood must do.")
+	# Once they walk on the farm, the room they left and its doors are behind them.
+	_hear_left(A)
+	var at := Vector3(6.0, 0.0, 6.0)
+	at.y = Terrain.height(Vector2(at.x, at.z), _hw.farm.dug)
+	_hw.stand(_gid, at, _now)
+	_hear([at.x, at.y, at.z, 0.0, 0.0])
+	_hear(_pose(BShift.ID, Vector2i(5, 2)))
+	return _done("In by a door from the farm's ground." if _hw.is_in_area(_gid) else "")
+
+
+func test_a_friend_sees_who_is_inside_and_a_dropout_leaves_nothing() -> String:
+	_open(true)
+	_hw.area_moved(A, WalkArea.get_area(A).cell_to_world(Vector2i(1, 2)), 0.0, 0.0)
+	_tell()
+	if not _gw.area_poses(A).has(HOST_ID):
+		return _done("A friend who joins late sees the host inside.")
+	for halfway: bool in [false, true]:
+		_hw.open_hatch(_gid)
+		_walk(BShift.ID, Vector2i(5, 2))
+		if not _in(BShift.ID):
+			return _done("The guest should be in B Shift.")
+		if halfway:
+			_leave()
+			if _hw._side_passes.get(_gid, []).is_empty():
+				return _done("The guest should be on the way through.")
+		_gw.session.leave()
+		if not _until(func() -> bool: return _host_end.players.size() == 1):
+			return _done("The host did not notice.")
+		if _hw.is_in_area(_gid) or _hw.is_out(_gid) or not _kept_nothing(_hw):
+			return _done("Something of the guest was kept (halfway: %s)." % halfway)
+		_gw = _walkers(_guest(_host_end))
+		_walk(A, Vector2i(1, 2))
+		if _hw.is_in_area(_gid) or _hw.farm.place_of(_gid) != ZonePresence.FARM:
+			return _done("Back again they start on the farm, with no pass.")
+		_gw.leave_area(_gid)
+		_deliver()
+	# The host's farm closes or another one opens.
+	_start()
+	_hear_left(BShift.ID)
+	SideRooms.set_arrival(Rooms.B_FARM)
+	_hw.forget()
+	return _done("" if _kept_nothing(_hw) and SideRooms.take_arrival().is_empty() else "forget() kept something.")
+
+
+func test_a_door_that_shuts_on_the_way_or_while_inside() -> String:
+	_open(true)
+	for when: int in 3:  # before they pressed left, on the way, and with the word lost
+		Rooms.set_open(true)
+		_start()
+		if when != 1:
+			Rooms.set_open(false)
+		if when != 2:
+			_hear_left(BShift.ID)
+		Rooms.set_open(false)
+		_hear(_pose(A, Vector2i(1, 2)))
+		if not _in(A):
+			return _done("The door shut on them on the way (%d)." % when)
+		_hear_left(A)
+		_hear(_pose(BShift.ID, Vector2i(5, 2)))
+		if not _in(BShift.ID):
+			return _done("A shut door must still let them out (%d)." % when)
+	# From the farm: shut, the wrong door, then the right one.
+	_hw._on_player_left(_gid)
+	_hw.open_side_door(_gid, Rooms.B_FARM, _now)
+	Rooms.set_open(true)
+	_hw.open_side_door(_gid, Rooms.A_B, _now)
+	_hear(_pose(B, Vector2i(5, 2)))
+	if _in(B):
+		return _done("A shut farm door, or a door between rooms, let them in from the farm.")
+	_hw.open_side_door(_gid, Rooms.B_FARM, _now)
+	_hear(_pose(B, Vector2i(5, 2)))
+	if not _in(B):
+		return _done("The farm door should let them in.")
+	# Out of air in the middle of the room: they come out at its farm door.
+	_hw.enter_area(_gid, B, _pose(B, Vector2i(3, 1)).slice(0, 5))
+	_hear_left(B)
+	return _done("" if _hw.is_out_on_farm(_gid) and _hw.spot(_hw.out[_gid]) == Rooms.FARM_SPOT else "Out of air they stand at the farm door.")
+
+
+func test_a_guest_the_host_never_lets_in_is_sent_back() -> String:
+	_open(true)
+	_walk(A, Vector2i(1, 2))
+	_tell()
+	if _in(A) or _gw._side_unseen_at < 0 or _gw.is_shut_out():
+		return _done("Refused, the guest's own screen waits a moment first.")
+	_gw._side_unseen_at -= WalkersScript.SILENT_MS + 1
+	_tell()
+	if not _gw.is_shut_out():
+		return _done("The guest's screen must learn that the host refuses it.")
+	_leave()
+	if _gw.is_shut_out():
+		return _done("Out of the room it is over.")
+	# One who is let in is never sent back.
+	_hw.open_hatch(_gid)
+	_walk(BShift.ID, Vector2i(5, 2))
+	_gw._side_unseen_at = 0
+	_tell()
+	return _done("" if _in(BShift.ID) and _gw._side_unseen_at < 0 and not _gw.is_shut_out() else "Let in, but still counted as refused.")

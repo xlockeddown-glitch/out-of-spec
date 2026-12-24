@@ -12,10 +12,17 @@ extends RefCounted
 ##   ],
 ##   "open": Callable(farm) -> bool, # optional; default always open
 ## }
+## Between two rooms the first end is the outer one, nearer the farm: going out never asks `open`.
 
 static var _doors: Dictionary[String, Dictionary] = {}
 static var _built: bool = false
+## Set while this screen goes from a room to the farm: the door it comes out of ("" beside the
+## rover), and a line for the phone.
+static var _arriving: bool = false
 static var _arrival_door: String = ""
+static var _arrival_word: String = ""
+
+const TEXT_MAX: int = 32  # the hint line has room for this at the largest text
 
 
 static func _ensure() -> void:
@@ -99,29 +106,43 @@ static func is_open_from(entry: Dictionary, area_id: String, farm: Node) -> bool
 	return is_open(entry, farm)
 
 
-static func set_arrival(door_id: String) -> void:
+## The door a room without a hatch lets out at when nobody chose one (out of air), or "".
+static func way_to_farm(area_id: String) -> String:
+	for entry: Dictionary in doors_of(area_id):
+		if not end_in(entry, "").is_empty():
+			return str(entry["id"])
+	return ""
+
+
+## Where a door comes out on the farm, or INF.
+static func farm_spot(door_id: String, farm: Node) -> Vector3:
+	var there: Dictionary = end_in(door(door_id), "")
+	return (there["spot"] as Callable).call(farm) if not there.is_empty() else Vector3.INF
+
+
+static func set_arrival(door_id: String, word: String = "") -> void:
+	_arriving = true
 	_arrival_door = door_id
+	_arrival_word = word
 
 
 static func clear_arrival() -> void:
+	_arriving = false
 	_arrival_door = ""
+	_arrival_word = ""
 
 
-## Farm scene `_ready()` asks once: did this player just leave a side room to the farm?
-## Clears any parent arrival so it cannot win or leak into the next visit.
-static func take_arrival(farm: Node = GameState) -> Vector3:
-	if _arrival_door == "":
-		return Vector3.INF
-	var entry: Dictionary = door(_arrival_door)
-	_arrival_door = ""
+## The farm scene asks once: {} when the player does not come from a side room, else
+## { "spot": where they stand (INF: in their rover), "word": a line for the phone }.
+## The arrival the outer room left behind is dropped, so it can't win or wait for the next visit.
+static func take_arrival(farm: Node = GameState) -> Dictionary:
+	if not _arriving:
+		return {}
+	var out: Dictionary = { "spot": farm_spot(_arrival_door, farm), "word": _arrival_word }
+	clear_arrival()
 	ZoneDepth.arrive_pending = false
 	ZoneDepth.arrive_from = ""
-	if entry.is_empty():
-		return Vector3.INF
-	var farm_end: Dictionary = end_in(entry, "")
-	if farm_end.is_empty() or not (farm_end.get("spot") is Callable) or not (farm_end["spot"] as Callable).is_valid():
-		return Vector3.INF
-	return (farm_end["spot"] as Callable).call(farm)
+	return out
 
 
 static func problem(entry: Dictionary) -> String:
@@ -143,6 +164,9 @@ static func problem(entry: Dictionary) -> String:
 		var end: Dictionary = raw as Dictionary
 		var area_id: String = str(end.get("area", ""))
 		areas.append(area_id)
+		var text: String = str(end.get("text", ""))
+		if text == "" or text.length() > TEXT_MAX:
+			return "Side door '%s' needs a text of 1 to %d letters at each end." % [id, TEXT_MAX]
 		if area_id == "":
 			if not (end.get("spot") is Callable) or not (end["spot"] as Callable).is_valid():
 				return "Side door '%s' needs a farm spot callable." % id
@@ -158,10 +182,12 @@ static func problem(entry: Dictionary) -> String:
 		var land: Vector2i = end["land"]
 		if walk_area.is_solid(cell):
 			return "Side door '%s' has its cell in a wall in '%s'." % [id, area_id]
-		if walk_area.is_solid(land):
-			return "Side door '%s' has its landing in a wall in '%s'." % [id, area_id]
+		if walk_area.char_at(land) != WalkArea.FLOOR:
+			return "Side door '%s' has its landing off the floor in '%s'." % [id, area_id]
 		if walk_area.cell_to_world(cell).distance_to(walk_area.cell_to_world(land)) > WalkArea.REACH_M:
 			return "Side door '%s' has its landing out of reach in '%s'." % [id, area_id]
 	if areas[0] == areas[1]:
 		return "Side door '%s' has both ends in '%s'." % [id, areas[0]]
+	if not "" in areas and WalkArea.get_area(areas[0]).no_hatch and not WalkArea.get_area(areas[1]).no_hatch:
+		return "Side door '%s' must name its outer room first." % id
 	return ""
