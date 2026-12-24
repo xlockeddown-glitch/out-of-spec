@@ -518,6 +518,9 @@ func refresh() -> void:
 		var entry: Dictionary = SideRooms.door(door_id)
 		var open: bool = not entry.is_empty() and SideRooms.is_open_from(entry, area.id, GameState)
 		var click: Clickable = _side_door_clicks[door_id]
+		if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID:
+			click.hint = WatchesQuest.line("enter" if open else "frozen")
+			open = true  # The frosted glass can still be examined.
 		click.enabled = open
 		click.visible = open
 		click.collision_layer = 8 if open else 0
@@ -920,6 +923,9 @@ func use_stairs(stair_id: String) -> void:
 
 
 func _on_side_door(door_id: String) -> void:
+	if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID and not WinterGarden.is_open(GameState):
+		_toast(WatchesQuest.line("frozen"))
+		return
 	var entry: Dictionary = SideRooms.door(door_id)
 	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
 		return
@@ -1868,7 +1874,9 @@ func _build_quiet_house_props() -> void:
 	_root.add_child(room)
 	room.build(self)
 	for station: String in QuietHouse.CELLS:
-		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), room.visit if station == "philippa" else QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+	GameState.side_changed.connect(refresh)
+	refresh()
 
 
 ## Slice 510: Taddy Marrow's glass house. Each station says one line; from "met" on the bench and

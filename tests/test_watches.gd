@@ -119,3 +119,77 @@ func test_before_the_watches_at_zero_elapsed_days() -> String:
 		save.side_state.erase(ID)
 		var why: String = farm.farm_from_dict(save)
 		return "" if why == "" and farm.side_state[ID] == SideCase.EMPTY and not Q.philippa_in_garden(farm) else "Old farm failed. " + why)
+
+func test_one_philippa_at_every_hour_boundary_and_the_hands() -> String:
+	var rooms := preload("res://tests/test_winter_garden.gd").new()
+	return await rooms.held(func() -> String:
+		var house: WalkAreaScene = rooms.yard._scene(QuietHouse.ID)
+		var garden: WalkAreaScene = rooms.yard._scene(WinterGarden.ID)
+		var lounge: QuietHouseRoom = house.find_child("QuietHouseRoom", true, false)
+		var glass: WinterGardenRoom = garden.find_child("WinterGardenRoom", true, false)
+		var row: Dictionary = GameState.side_state[ID]
+		var why: String = ""
+		for stage: String in [""] + Q.new().stages():
+			row.merge({"stage": stage, "wait_until": 2}, true)
+			GameState.side_changed.emit()
+			for minute: int in [839, 840, 899, 900]:
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(9, minute / 60.0)
+				lounge._process(0)
+				glass._process(0)
+				var away: bool = stage in ["proved", "chosen"] and minute in [840, 899]
+				var prompt: String = house._interactions["quiet_house:philippa"][1].hint
+				if Q.philippa_in_garden(GameState) != away or lounge._people.philippa.visible == away or glass._philippa.visible != away or (prompt == Q.line("away")) != away or "Philippa" not in prompt:
+					why = "Philippa misplaced at %s, minute %d." % [stage, minute]
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(9, 12)
+		for pick: String in ["", "card", "set"]:
+			row.pick = pick
+			GameState.side_changed.emit()
+			var angle: float = 0 if pick == "set" else TAU / 15
+			if absf(angle_difference(angle, lounge._hands[1].rotation.z)) > 0.0001 or lounge._kind.visible != (pick == "card"):
+				why = "Wrong clock at " + pick
+		house.free()
+		garden.free()
+		return why)
+
+func test_talk_from_each_input_and_quick_second_press() -> String:
+	var rooms := preload("res://tests/test_winter_garden.gd").new()
+	var input := preload("res://tests/test_side_card_ui.gd").new()
+	input.root = (Engine.get_main_loop() as SceneTree).root
+	var save: Dictionary = SaveGame.snapshot()
+	var device: Controls.Device = Controls.last_device
+	var why: String = await rooms.held(func() -> String:
+		for mode: String in ["key", "pad", "mouse"]:
+			Loads._before_watches(GameState)
+			GameState.quest_state.erase(ID)
+			GameState.side_state[ID] = SideCase.EMPTY.duplicate()
+			GameState.side_quests()
+			var scene: WalkAreaScene = rooms.yard._scene(QuietHouse.ID, QuietHouse.CELLS.philippa)
+			CoopWalkers.area_moved(QuietHouse.ID, scene.walker.position, 0, 0)
+			scene.use_nearest()
+			await rooms.yard._tree().process_frame
+			await rooms.yard._tree().process_frame
+			var page := scene.get_child(-1) as SideCardUI
+			if page == null:
+				scene.free()
+				return "No offer for " + mode
+			if mode == "mouse":
+				var at: Vector2 = page._stops[1].get_global_rect().get_center()
+				for down: bool in [true, false, true, false]:
+					var event := InputEventMouseButton.new()
+					event.button_index = MOUSE_BUTTON_LEFT
+					event.position = at
+					event.global_position = at
+					event.pressed = down
+					input.root.push_input(event, true)
+			else:
+				input._press(KEY_DOWN, JOY_BUTTON_DPAD_DOWN if mode == "pad" else -1)
+				for i: int in 2:
+					input._press(KEY_ENTER, JOY_BUTTON_A if mode == "pad" else -1)
+			var ok: bool = GameState.side_state[ID].stage == "asked" and not page.is_queued_for_deletion()
+			scene.free()
+			if not ok:
+				return "Failed talk or accidental close on " + mode
+		return "")
+	Controls.last_device = device
+	var restore: String = SaveGame.restore(save)
+	return restore + why

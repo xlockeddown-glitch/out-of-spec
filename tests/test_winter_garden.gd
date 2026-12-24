@@ -80,3 +80,26 @@ func test_sun_and_budget() -> String:
 		var report: String = "Sun %s, %d triangles, %d lights, %d shadows, garden %d us, cave %d us." % [ok, faces, lights.size(), shadows, garden, cave]
 		print(report)
 		return "" if ok and faces <= 60000 and lights.size() <= 4 and shadows <= 1 and garden <= cave + 4000 else report)
+
+func test_lounge_targets_and_mouse_at_clock_height() -> String:
+	return await held(func() -> String:
+		var scene: WalkAreaScene = yard._scene(QuietHouse.ID, G.GLASS)
+		scene.use_nearest()
+		var ok: bool = scene._hint.text == Q.line("frozen") and yard._swaps.is_empty()
+		GameState.side_state[Q.ID].stage = "timed"
+		GameState.side_changed.emit()
+		await yard._physics()
+		for pair: Array in [[G.CLOCK, "watches:clock"], [G.GLASS, "door:" + G.DOOR], [QuietHouse.CELLS.post, "quiet_house:post"], [QuietHouse.CELLS.meter, "quiet_house:meter"]]:
+			scene.walker.position = scene.area.cell_to_world(pair[0])
+			ok = ok and scene.nearest_target().get("call") == scene._interactions[pair[1]][0]
+		scene.camera._process(0)
+		var mouse: Vector2 = scene.camera.unproject_position(Vector3(4.12, 2.22, -3.74))
+		var eye: Vector3 = scene.camera.project_ray_origin(mouse)
+		var ray := PhysicsRayQueryParameters3D.create(eye, eye + scene.camera.project_ray_normal(mouse) * 100, 8)
+		ray.collide_with_areas = true
+		var hit: Dictionary = scene.get_world_3d().direct_space_state.intersect_ray(ray)
+		ok = ok and hit.get("collider") == scene._interactions["watches:clock"][1]
+		scene.walker.position = scene.area.cell_to_world(G.GLASS)
+		scene.use_nearest()
+		scene.free()
+		return "" if ok and WalkAreaScene.area_id == G.ID and WalkAreaScene.arrive_cell == G.HOUSE + Vector2i.RIGHT else "Wrong lounge target, clock hover or door.")

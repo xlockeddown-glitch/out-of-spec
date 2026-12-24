@@ -334,6 +334,7 @@ func targets() -> Array:
 	if id == QuietHouse.ID:
 		for station: String in QuietHouse.CELLS:
 			out.append(["quiet_house", station, QuietHouse.CELLS[station]])
+		out.append(["watches", "clock", WinterGarden.CLOCK])
 	if ElevatorRooms.has(id):
 		for station: String in ElevatorRooms.CELLS[id]:
 			out.append(["elevator", station, ElevatorRooms.CELLS[id][station]])
