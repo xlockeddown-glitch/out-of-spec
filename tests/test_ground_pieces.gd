@@ -4,6 +4,7 @@ extends RefCounted
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const SEEDS: Array[int] = [357, 7]
+const CuteProps: GDScript = preload("res://scripts/world/cute_props.gd")
 const FEET_M: float = 0.03
 const GROUND_SHADER := "res://assets/shaders/ground.gdshader"
 const PRESSED_SHADER := "res://assets/shaders/pressed_shade.gdshader"
@@ -227,3 +228,224 @@ func test_the_road_sits_in_its_bank() -> String:
 	if is_nan(bank) or bank < 0.15 or is_nan(bed) or bed < 0.2:
 		return "The road no longer lies lower than its bank: %.2f and %.2f" % [bank, bed]
 	return ""
+
+
+## The ground pieces beside the field's and the tunnel's pads, dressed as the farm dresses them.
+static func _with_farm_pads() -> GroundPieces:
+	var world := Node3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(world)
+	for label: String in ["FieldCalPad", "TunnelPad"]:
+		var pad := Area3D.new()
+		pad.name = label
+		pad.position = Vector3(StationLayout.FIELD_CAL_PAD.x, 0.0, StationLayout.FIELD_CAL_PAD.y) if label == "FieldCalPad" else GameState.TUNNEL_PAD
+		world.add_child(pad)
+		CuteProps.cal_pad(pad, label == "TunnelPad")
+	var pieces := GroundPieces.new()
+	pieces.name = "GroundPieces"
+	world.add_child(pieces)
+	return pieces
+
+
+## What a pad's slab looks like from above, from the meshes that are drawn, around the pad's middle.
+static func _slab(pieces: GroundPieces, index: int) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var first: int = GroundPieces.pads().size()
+	var made: Node3D
+	if index < first:
+		var deck := MeshInstance3D.new()
+		CuteProps.marker_deck(deck, Vector3(BiomeData.PAD_HALF_M * 2.0, BiomeMarkers.SLAB_THICKNESS_M, BiomeData.PAD_HALF_M * 2.0))
+		made = deck
+	else:
+		made = pieces.get_node("../" + ["FieldCalPad", "TunnelPad"][index - first])
+	for part: Node in [made] + made.find_children("*", "MeshInstance3D", true, false):
+		if part is MeshInstance3D and (part as MeshInstance3D).mesh is ArrayMesh:
+			var pose := Transform3D.IDENTITY if part == made else (part as Node3D).transform
+			for vertex: Vector3 in (part as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var there: Vector3 = pose * vertex
+				points.append(Vector2(there.x, there.z))
+	if index < first:
+		made.free()
+	return Geometry2D.convex_hull(points)
+
+
+## How far a point lies outside an outline; 0 inside it.
+static func _outside(at: Vector2, outline: PackedVector2Array) -> float:
+	if Geometry2D.is_point_in_polygon(at, outline):
+		return 0.0
+	var least: float = INF
+	for i: int in outline.size() - 1:
+		least = minf(least, at.distance_to(Geometry2D.get_closest_point_to_segment(at, outline[i], outline[i + 1])))
+	return least
+
+
+## The shade and the earth follow the slab that is drawn, round its corners too.
+func test_shade_and_earth_meet_every_slab_at_its_corners() -> String:
+	var pieces: GroundPieces = _with_farm_pads()
+	var all: Array[Dictionary] = pieces._pads()
+	var problem: String = "" if all.size() == GroundPieces.pads().size() + 2 else "The field's and the tunnel's pads are not among the %d" % all.size()
+	var arrays: Array = GroundPieces.shade_mesh(all).surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var outs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var each: int = points.size() / all.size()
+	for i: int in all.size():
+		var middle: Vector2 = all[i]["at"]
+		var slab: PackedVector2Array = _slab(pieces, i)
+		var corners: int = 0
+		for corner: Vector2 in slab:
+			corners += int(minf(absf(corner.x), absf(corner.y)) > 1.2)
+			if absf(corner.length() - GroundPieces.rim_m(corner.normalized())) > 0.03:
+				problem = "The slab at %s ends %.2f m out, its earth is laid for %.2f m" % [middle, corner.length(), GroundPieces.rim_m(corner.normalized())]
+		if corners < 4:
+			problem = "No corner was measured at %s" % middle
+		for k: int in range(i * each, (i + 1) * each):
+			var from: Vector2 = Vector2(points[k].x, points[k].z) - middle
+			if outs[k].x < 0.0 and _outside(from, slab) > 0.001:
+				problem = "Bare ground shows between the slab and its shade at %s" % (middle + from)
+			elif outs[k].x > 0.0 and absf(_outside(from, slab) - outs[k].x) > 0.09:
+				problem = "The shade at %s is made for %.2f m, but lies %.2f m from the slab" % [middle + from, outs[k].x, _outside(from, slab)]
+		for heap: Dictionary in pieces.heaps:
+			var at: Vector2 = (heap["at"] as Vector2) - middle
+			if at.length() < 4.0 and absf(_outside(at, slab) - 0.20) > 0.04:
+				problem = "Earth at %s lies %.2f m from its slab" % [heap["at"], _outside(at, slab)]
+	pieces.get_parent().free()
+	return problem
+
+
+## How much of a mesh lies in a box, m2, seen from above.
+static func _area_in(mesh: Mesh, box: Rect2) -> float:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var square := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+	var out: float = 0.0
+	for i: int in range(0, index.size(), 3):
+		var three := PackedVector2Array()
+		for k: int in 3:
+			three.append(Vector2(points[index[i + k]].x, points[index[i + k]].z))
+		for shape: PackedVector2Array in Geometry2D.intersect_polygons(three, square):
+			for k: int in shape.size():
+				out += shape[k].cross(shape[(k + 1) % shape.size()]) * 0.5 * (-1.0 if Geometry2D.is_polygon_clockwise(shape) else 1.0)
+	return absf(out)
+
+
+static func _use(kind: String, cell: Vector2i, on: bool) -> void:
+	if not on:
+		GameState.dug.erase(cell)
+		GameState.structures.erase(cell)
+	elif kind == "dug":
+		GameState.dug[cell] = 1
+	else:
+		GameState.structures[cell] = { "kind": kind, "rot": 0, "wear": 0 }
+
+
+## Beside a pad a cell is dug, paved or built on: the shade ends at its edge, and comes back with the ground.
+func test_a_pads_shade_leaves_the_cells_that_are_used() -> String:
+	var pieces: GroundPieces = _with_farm_pads()
+	var drawn := pieces.get_node("PadShade") as MeshInstance3D
+	var all: Array[Dictionary] = pieces._pads()
+	var problem: String = ""
+	var whole: Array = drawn.mesh.surface_get_arrays(0)
+	for i: int in [0, all.size() - 2, all.size() - 1]:
+		var middle: Vector2 = all[i]["at"]
+		var near := Rect2(middle - Vector2.ONE * 3.0, Vector2.ONE * 6.0)
+		for way: Vector2 in [Vector2(-2.3, 0.4), Vector2(2.2, 2.2)]:
+			var cell: Vector2i = Terrain.cell_at(middle + way)
+			var square := Rect2(cell * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M)
+			var before: float = _area_in(drawn.mesh, square)
+			var round_it: float = _area_in(drawn.mesh, near)
+			if before < 0.05:
+				problem = "No shade reaches %s, so nothing is tested" % cell
+			for kind: String in ["dug", "path", "fence"]:
+				_use(kind, cell, true)
+				pieces._refresh()
+				if _area_in(drawn.mesh, square.grow(-0.002)) > 0.001:
+					problem = "%s at %s: the pad's shade still lies there" % [kind, cell]
+				elif absf(_area_in(drawn.mesh, near) + before - round_it) > 0.01:
+					problem = "%s at %s: %.2f m2 of shade went, not %.2f" % [kind, cell, round_it - _area_in(drawn.mesh, near), before]
+				_use(kind, cell, false)
+				pieces._refresh()
+				if drawn.mesh.surface_get_arrays(0) != whole:
+					problem = "%s at %s: the shade did not come back" % [kind, cell]
+	var same: Mesh = drawn.mesh
+	var far := Vector2i(-9, 9)
+	_use("dug", far, true)
+	pieces._refresh()
+	if drawn.mesh != same:
+		problem = "Digging far from every pad made the shade anew"
+	_use("dug", far, false)
+	pieces.get_parent().free()
+	return problem
+
+
+## Every cell that a clod, a tuft or a heap lies on takes it away, not only the cell under its middle.
+func test_a_piece_goes_with_any_cell_it_lies_on() -> String:
+	var pieces: GroundPieces = _with_farm_pads()
+	var problem: String = ""
+	var first: int = 0
+	var meshes: Array[ArrayMesh] = [GroundPieces.clod_mesh(), GroundPieces.tuft_mesh(), GroundPieces.heap_mesh()]
+	var lists: Array = [pieces.clods, pieces.tufts, pieces.heaps]
+	var names: Array[String] = ["clod", "tuft", "heap"]
+	var wide: int = 0
+	for n: int in 3:
+		var corners: PackedVector3Array = meshes[n].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i: int in lists[n].size():
+			var pose: Transform3D = lists[n][i]["pose"]
+			var own: Vector2i = Terrain.cell_at(lists[n][i]["at"])
+			var over: Dictionary[Vector2i, bool] = {}
+			for corner: Vector3 in corners:
+				var there: Vector3 = pose * corner
+				over[Terrain.cell_at(Vector2(there.x, there.z))] = true
+			for cell: Vector2i in over:
+				if not (pieces._by_cell.get(cell, PackedInt32Array()) as PackedInt32Array).has(first + i):
+					problem = "A %s at %s lies on %s too, which does not take it away" % [names[n], lists[n][i]["at"], cell]
+				elif n == 2 and cell != own:
+					wide += 1
+					GameState.dug[cell] = 1
+					pieces._refresh()
+					if not pieces._hidden.has(first + i):
+						problem = "The earth at %s still stands over the dug cell %s" % [lists[n][i]["at"], cell]
+					GameState.dug.erase(cell)
+					pieces._refresh()
+					if pieces._hidden.has(first + i):
+						problem = "The earth at %s did not come back" % lists[n][i]["at"]
+		first += lists[n].size()
+	pieces.get_parent().free()
+	return problem if problem != "" or wide > 5 else "Only %d far cells were dug" % wide
+
+
+## The marks a story track presses are gone before the road it leaves: nothing of them is drawn on its sand.
+func test_a_track_beside_a_road_leaves_the_road_clean() -> String:
+	# Below this the shader draws nothing, however broad its patch.
+	var least: float = (0.36 - 0.14) / 1.15
+	if not FileAccess.get_file_as_string(PRESSED_SHADER).contains("smoothstep(-0.14, 0.20, UV.y * 1.15 - 0.36 - 0.80 * (1.0 - broad))"):
+		return "The shader fades another way now: work out anew what it draws"
+	var problem: String = ""
+	var was: int = GameState.world_seed
+	for world_seed: int in [357, 1000]:
+		GameState.set_world_seed(world_seed)
+		var open: Dictionary[String, Vector2] = {}
+		for id: String in ["claim", "ship", "hatch"]:
+			open[id] = StoryTracks.door(id, GameState)
+		var lines: Dictionary[String, PackedVector2Array] = StoryTracks.plan(world_seed, open)
+		var on_road: int = 0
+		var most: float = 0.0
+		for id: String in lines:
+			if lines[id].is_empty():
+				continue
+			var arrays: Array = StoryTracks.mesh_of(lines[id], {}, {}, true, StoryTracks.AFTER.has(id)).surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var press: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for i: int in range(0, index.size(), 3):
+				for part: Vector3 in [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(0.5, 0.5, 0), Vector3(0, 0.5, 0.5), Vector3(0.5, 0, 0.5)]:
+					var there: Vector3 = points[index[i]] * part.x + points[index[i + 1]] * part.y + points[index[i + 2]] * part.z
+					var show: float = press[index[i]].y * part.x + press[index[i + 1]].y * part.y + press[index[i + 2]].y * part.z
+					most = maxf(most, show)
+					if DrawnPaths.on_drawn_path(Vector2(there.x, there.z)):
+						on_road += 1
+						if show > least:
+							problem = "Seed %d: the %s track is pressed into the road at %s (%.2f)" % [world_seed, id, there, show]
+		if problem == "" and (on_road < 10 or most < 0.9):
+			problem = "Seed %d: %d places on a road, %.2f pressed at most: nothing is tested" % [world_seed, on_road, most]
+	GameState.set_world_seed(was)
+	return problem
