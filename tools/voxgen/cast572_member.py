@@ -1,4 +1,4 @@
-"""Umbra Society excursionists. Three portraits share a coat, two gloves and a cup of tea.
+"""Umbra Society excursionists. Three portraits share a poncho, two gloves and a cup of tea.
 Run python tools/voxgen/cast572_member.py to write cast_umbra_member.glb.
 """
 from cast474_kit import *
@@ -12,8 +12,8 @@ MUG = "arm_l__Mug"
 CUP = A([-.451, .723, -.340])
 NECK = A([0, 1.043, 0])
 member = Person("umbra_member", {"torso": (0, .518, 0), "arm_l": (-.166, .957, 0),
-                                 "arm_r": (.166, .957, 0), "leg_l": (-.125, .515, .008),
-                                 "leg_r": (.091, .515, .008), MUG: CUP})
+                                 "arm_r": (.166, .957, 0), "leg_l": (-.074, .515, .008),
+                                 "leg_r": (.119, .515, .008), MUG: CUP})
 add = member.add
 FINISH["poncho"] = FINISH["cloth"]
 
@@ -169,6 +169,9 @@ def poncho():
         allowance = .020 + .170*np.maximum(.957-g[:, :, 1], 0)
         lap = np.interp(np.arange(21), [0, 3, 5, 15, 17, 20], [1, .72, 0, 0, .83, 1])
         g[:, :, 2] += allowance*lap*np.sign(10-np.arange(21))
+        # The fold over each upper sleeve needs room even at the back of a step.
+        fullness = np.exp(-((g[:, :7, 1]-.827)/.112)**2)
+        g[:, :7, 2] -= fullness * [.002,.009,.014,.020,.019,.010,.003]
         # The projecting elbows put two ridges in the loose cloth behind them.
         side = np.sign(g[5, 10, 0])
         fold = np.interp(np.arange(21), [0, 10, 12, 13, 15, 17, 20], [0, 0, .010, -.005, .023, .007, 0])
@@ -191,6 +194,15 @@ def poncho():
         fold = A([edge + reach*[side*x, y, z] for x, y, z in
                   ((-.004, .003, .002), (-.042, .008, -.040), (-.065, .042, -.093), (-.089, .084, -.118))])
         wool("torso", "#D2D2D2", cloth(fold.transpose(1, 0, 2), .009))
+    # Short returns behind the front seams taper away under the collar.
+    # The right one reaches farther down to meet the lower wrist.
+    for i, side in ((0,-1), (-1,1)):
+        last = 9 if side < 0 else 11
+        edge = front[[4,6,8,last],i]
+        reach = np.clip((.979-edge[:,1])/.13, .12, 1)[:,None]
+        fold = A([edge + reach*[side*x, y, z] for x,y,z in
+                  ((-.010,-.002,.004),(.008,.0,.027),(.029,.002,.061))])
+        wool("torso", "#D6D6D6", cloth(fold.transpose(1,0,2), .008))
     at, frame = chest(panel("torso", front))
     panel("torso", back)
     for g in (front, back):
@@ -262,13 +274,13 @@ def walking(s):
     q = np.c_[u, .122-.057*(u/.07)**2, -.106+.030*(u/.07)**2] @ rot.T + [x, 0, 0]
     p, n = lay(upper, q, .001, 1)
     add(part, "#E0A564", run(p, n, .0019, .015, .29))
-    ribbed(part, SOCK, [x-s*.006, .201, .029], Y, .079, .079, 26)
+    ribbed(part, SOCK, [x-s*.006, .201, .029], Y, .079, .079, 22)
     leg = limb([(x-s*.006, .203, .029), (x, .286, .010), (x, .366, -.006),
                 (.095*s+.029, .543, .008)], [.061, .088, .091, .105])
     solid = creased(leg, [((x-.067, .258, -.063), (x+.061, .286, -.054), .017, -.012),
                           ((x-.036, .293, -.08), (x+.074, .322, -.056), .020, .010),
                           ((x-.061, .37, .065), (x+.060, .33, .081), .020, -.011)])
-    add(part, TWILL, skin(solid, (x-.15, .116, -.16), (x+.15, .674, .175), .013, 392))
+    add(part, TWILL, skin(solid, (x-.15, .116, -.16), (x+.18, .674, .175), .013, 392))
     p, n = lay(solid, [(x+s*.080, y, .015) for y in (.251, .303, .38, .475, .530)], .0005, 2)
     add(part, TAPE, run(p, n, .0024, .019))
     if s < 0:
@@ -278,10 +290,11 @@ def walking(s):
 
 
 def under():
+    ribbed("torso", OAT, [0,1.049,.006], Y, .080, .086, 24)
     body = trunk([(.449, .130, .103, .011), (.526, .189, .130, .010),
                   (.707, .175, .142, .004), (.858, .180, .135, .004),
                   (.951, .160, .109, .004), (1.033, .068, .070, 0)])
-    add("torso", OAT, skin(body, (-.23, .40, -.2), (.23, 1.074, .2), .017, 346),
+    add("torso", OAT, skin(body, (-.23, .40, -.2), (.23, 1.074, .2), .017, 216),
         tint=lambda p, n: np.where((p[:, 1]<.60)[:, None], A(hex_rgb(TWILL)), A(hex_rgb(OAT)))/255)
 
 
@@ -294,8 +307,8 @@ def viewers():
     for s in (-1, 1):
         c = at+rot@[s*.060, 0, 0]
         hanging = c+rot@[s*.042, .028, 0]
-        path = A([[s*.069, 1.004, -.103], [s*.110, .925, -.176],
-                  [s*.111, .866, -.198], hanging])
+        path = A([[s*.069, 1.004, -.103], [s*.107, .911, -.162],
+                  [s*.111, .874, -.190], hanging])
         add("torso", "#573531", sweep(smooth_path(path, 3), .0046, None, 5))
         add("torso", paper, turn([(.033,-.005), (.050,-.005), (.053,-.003), (.053,.004),
                                   (.050,.006), (.034,.006), (.033,-.005)], 22, r, c), "satin")
@@ -312,73 +325,91 @@ def mug():
     # A rolled lip, the seam where the bottom was crimped on and tea well below the rim.
     profile = [(0,-.078), (.067,-.078), (.074,-.082), (.080,-.080), (.080,-.073),
                (.077,-.069), (.081,.066), (.086,.070), (.086,.077), (.081,.080),
-               (.076,.076), (.075,.069), (.072,-.065), (0,-.065)]
-    colors = ["#627D84", TIN, RIM, RIM, TIN, TIN, TIN, "#415B68", RIM, RIM,
+               (.076,.076), (.075,.069), (.073,-.065), (0,-.065)]
+    colors = ["#627D84", TIN, "#B4D4D4", "#3D6065", "#42676E", TIN, TIN, "#264550", RIM, RIM,
               "#91ADB0", "#65858F", "#39535C", "#354A52"]
     col = np.repeat(A([hex_rgb(x) for x in colors])/255, 32, axis=0)
+    # Narrow reflections along the drawn metal. Keep the rolled rim silver.
+    a = np.arange(32)*pi/16
+    glint = .90+.31*np.cos(3*a+.4)**8+.32*np.cos(5*a-.3)**22
+    col[5*32:7*32] *= np.tile(glint,2)[:,None]
     add(MUG, TIN, turn(profile, 32, at=CUP), "metal", lambda p, n: col)
-    add(MUG, "#A95720", turn([(.074,-.019), (.068,-.023), (0,-.023)], 32, at=CUP), "gloss")
+    add(MUG, "#A95720", turn([(.075,-.009), (.068,-.013), (0,-.013)], 32, at=CUP), "gloss")
     t = np.linspace(.18, 1.46, 10)
-    add(MUG, "#FFBF63", sweep(CUP+np.c_[.062*np.cos(t), 0*t-.022, .062*np.sin(t)],
+    add(MUG, "#FFBF63", sweep(CUP+np.c_[.062*np.cos(t), 0*t-.012, .062*np.sin(t)],
                               .0025, .0009, 5, Y), "gloss")
-    handle = [( .075,.058,0), (.127,.063,0), (.151,.049,0),
-              (.152,.000,0), (.151,-.043,0), (.128,-.057,0), (.075,-.049,0)]
-    add(MUG, "#B4C6C6", sweep(CUP+smooth_path(handle, 3), .010, .015, 8), "metal")
+    for h in (.057,-.049):
+        weld = CUP+[.079+.025*h,h,0]
+        add(MUG, "#66858C", turn([(.020,-.002),(.021,.002),(.017,.005),(0,.005)],
+                                10,roll(-pi/2),weld), "metal")
+    handle = [(.079,.057,0), (.127,.063,0), (.151,.049,0),
+              (.152,.000,0), (.151,-.043,0), (.128,-.057,0), (.076,-.049,0)]
+    add(MUG, "#B4C6C6", sweep(CUP+smooth_path(handle, 2), .010, .015, 8), "metal")
 
 
 def clasp():
     # The fingers come through the handle from behind and curl round its upright.
     grip = CUP + [.152, 0, 0]
-    palm = egg((.021, .0, .030), (.037, .054, .042), yaw(-.33))
+    palm = egg((.019, .0, .030), (.037, .054, .042), yaw(-.33))
     digits = []
     for i in range(4):
         y = .038-i*.025
         x = -.026 + .002*abs(i-1)
         digits.append(limb([(.010,y,.031), (x+.005,y,.022), (x,y,-.006),
-                            (-.015,y,-.027), (.010-.004*i,y,-.029)],
-                           [.016,.015,.014,.013,.0115]))
-    thumb = limb([(.034,.018,.032), (.037,.042,.002), (.021,.058,-.020),
-                  (-.010,.055,-.030)], [.024,.021,.018,.016])
+                            (-.012,y,-.029), (.016-.004*i,y+.001,-.026)],
+                           [.016,.015,.014,.0135,.012]))
+    thumb = limb([(.034,.018,.032), (.037,.042,.002), (.020,.061,-.019),
+                  (-.015,.054,-.029)], [.024,.021,.018,.016])
     return moved(blend(.014, palm, thumb, blend(.004, *digits)), grip), grip
 
 
 def hook():
     # The thumb holds up the edge while the other fingers hang loose below it.
     palm = egg((.302,.627,-.186), (.055,.053,.031), roll(-.12))
-    thumb = limb([(.273,.639,-.191), (.267,.662,-.215), (.277,.696,-.217),
-                  (.288,.708,-.206)], [.025,.021,.018,.015])
+    thumb = limb([(.273,.639,-.191), (.264,.662,-.215), (.279,.690,-.218),
+                  (.302,.703,-.209)], [.025,.021,.018,.015])
     digits = []
-    for i, y in enumerate((.553,.544,.550,.568)):
+    for i, y in enumerate((.553,.544,.552,.570)):
         x = .260 + .026*i
-        digits.append(limb([(x,.617,-.189), (x-.006,y+.030,-.206),
-                            (x-.013,y,-.189), (x-.016,y+.001,-.171)],
-                           [.016,.015,.013,.011]))
+        splay = .004*(i-1.5)
+        digits.append(limb([(x,.615,-.190), (x-.005+splay,y+.034,-.206),
+                            (x-.008+splay,y+.011,-.199), (x-.012+splay,y,-.180),
+                            (x-.014+splay,y+.005,-.165)],
+                           [.016,.0135,.0128,.012,.0105]))
     return blend(.014, palm, thumb, blend(.004, *digits)), A([.300,.627,-.192])
 
 
 def arm(s):
     if s < 0:
-        part, elbow = "arm_l", A([-.277,.700,-.067])
+        part, elbow = "arm_l", A([-.272,.700,-.053])
         wrist = A([-.289,.719,-.249])
         hand_form, c = clasp()
     else:
-        part, elbow = "arm_r", A([.292,.694,-.030])
+        part, elbow = "arm_r", A([.288,.694,-.023])
         wrist = A([.306,.635,-.144])
         hand_form, c = hook()
     shoulder = member.joints[part] - [0, .043, 0]
     way = unit(wrist-elbow)
     sleeve = limb([shoulder, elbow, wrist-way*.044], [.054, .059, .048])
     points = A([shoulder, elbow, wrist])
-    add(part, OAT, skin(sleeve, points.min(0)-.09, points.max(0)+.09, .014, 284))
+    add(part, OAT, skin(sleeve, points.min(0)-.09, points.max(0)+.09, .014, 238))
     ribbed(part, "#F9E6C6", wrist-way*.043, way, .053, .072)
     solid = blend(.015, hand_form, limb([wrist-way*.043, wrist, c+Z*.021], [.036, .036, .033]))
-    add(part, GLOVE, skin(solid, c-.133, c+.158, .0045, 1070), "satin")
+    add(part, GLOVE, skin(solid, c-.133, c+.158, .0042, 1120), "satin")
+    # Three raised seams on the backs of the leather gloves.
+    for i in (-1,0,1):
+        if s < 0:
+            guide = c + A([[.026,i*.014,.068],[.052,i*.019,.042],[.061,i*.023,.011]])
+        else:
+            guide = [[.309+i*.015,.654,-.218],[.308+i*.018,.627,-.221],
+                     [.300+i*.021,.594,-.216]]
+        p,n = lay(solid, guide, .0007, 2)
+        add(part, "#BE8056", sweep(p, A([.0008,.0021,.0023,.002,.0006]),.0016,4,n), "satin")
     cuffed(member, part, "#A36240", wrist-way*.004, way, .038, .020, .005, "satin", sides=14)
 
 
-
 def smile(f):
-    # Her right corner goes up first. Keep the tongue inside the curve of the lip.
+    # The right corner goes up first. Keep the tongue inside the curve of the lip.
     def lip(t, depth):
         bow = np.cos(t*pi/2).clip(0)
         high = -.100 + t*.004 - .013*bow
@@ -410,9 +441,9 @@ def stroke(f, color, path, width, lift=.001, side=1):
 
 
 def cheeks(width, depth, height, jaw, chin):
+    x, y, z, w, h, d = jaw
     return blend(.085, egg((0, .006, .012), (width, height, depth)),
-                 *[egg((s*x, y, z), (w, h, d)) for s in (-1, 1)
-                   for x,y,z,w,h,d in [jaw]], egg(*chin))
+                 *[egg((s*x, y, z), (w, h, d)) for s in (-1, 1)], egg(*chin))
 
 
 def portrait(key, at, scale, rot, skull, nose, tone, warm, ear_x, tip, details):
@@ -424,7 +455,7 @@ def portrait(key, at, scale, rot, skull, nose, tone, warm, ear_x, tip, details):
     add("head", tone, skin(whole, (-.26,-.425,-.300), (.26,.255,.27), .010, 1580), "skin",
         blushed(tone, warm, [((.123,-.088,-.148), [.063,.040,.078], .65, 3),
                              ((0,tip[0],tip[1]), [.049,.036,.039], tip[2], 3)]))
-    for s in (-1,1):
+    for s in (-1, 1):
         ear(member, tone, warm, (ear_x,-.060,.001), 1.08, s)
     f = look(Quick(skull, (-.25,-.30,-.25), (.25,.25,.25)), (0,0,0))
     details(f)
@@ -440,8 +471,8 @@ def knit():
     for cuff, color, profile in [
             (True, "#F0DBB7", [(.201,.045), (.225,.035), (.239,.040), (.246,.055),
                                (.244,.107), (.238,.123), (.228,.127), (.212,.116)]),
-            (False, "#DBC198", [(.209,.088), (.226,.122), (.228,.161), (.220,.208),
-                                (.201,.246), (.168,.278), (.116,.300), (.059,.310), (0,.311)])]:
+            (False, "#DBC198", [(.174,.066), (.228,.093), (.232,.125), (.225,.162), (.218,.208),
+                                (.201,.246), (.168,.278), (.116,.300), (.059,.306), (0,.301)])]:
         count = 88 if cuff else 64
         rib = np.arange(count) % 2
         a = np.arange(count)*2*pi/count
@@ -452,8 +483,8 @@ def knit():
             r = radius*(.983+.034*rib)
             x = np.sin(angle)*r-.039*t*t
             z = -.971*np.cos(angle)*r
-            drop = .338*z + .030*x + radius*.027*np.sin(3*a+.6)
-            rows.append(np.c_[x, y-drop, z+.021+.058*t*t])
+            drop = .350*z + .012*x + radius*.027*np.sin(3*a+.6)
+            rows.append(np.c_[x, y-drop+.014*(1-t), z+.021+.058*t*t])
         shades = np.tile(.79+.27*rib if cuff else .86+.18*rib, len(rows))
         add("head", color, sheet(rows, last=None if cuff else Y, out=(0,.127,.03)), "cloth",
             lambda p, n: shades)
@@ -463,9 +494,9 @@ def delighted(f):
     Eyes(member, f, .083,-.014,.047,.054, iris="#447272", ink="#1E1A23", lash="#392125",
          lid=1.0, smile=.045, pupil=.70, big=1.02, look=(-.003,.005), line=.006, lashes=1)
     smile(f)
-    for s in (-1,1):
-        brow(member, f, "#713424", [(s*.035,.059), (s*.062,.079), (s*.095,.084+s*.005),
-                                     (s*.136,.058)], .0108)
+    for s in (-1, 1):
+        brow(member, f, "#713424", [(s*.035,.054), (s*.062,.069), (s*.095,.072+s*.005),
+                                     (s*.132,.052)], .0108)
         stroke(f, "#954C39", [(.053,.038),(.078,.049),(.103,.046),(.122,.031)],.002,side=s)
         stroke(f, "#993B2F", [(.061,-.096),(.069,-.100),(.073,-.111)],.002,side=s)
         for x,y,r in ((.103,-.087,.004), (.124,-.078,.0035), (.139,-.095,.005), (.119,-.100,.002)):
@@ -475,15 +506,20 @@ def delighted(f):
     center = A([0,.012,.027])
     tuft = tresses(member, center)
     colors = ("#843B22", "#AB532B", "#914125", "#BB612F")
+    for s in (-1, 1):
+        tuft(colors[2], A([(.175,.072,-.012),(.211,.037,-.015),(.219,.003,-.017),
+                           (.215,-.045,-.047)])*[s,1,1],.035,.55,2,6)
+        tuft(colors[0], A([(.178,.053,.010),(.213,.003,.031),(.199,-.046,.046),
+                           (.178,-.095,.061)])*[s,1,1],.058,.49,2)
     for i,a in enumerate(np.linspace(1.26, 5.02, 14)):
         back = .5-.5*cos(a)
         q = []
-        for h,r,turn in ((.055,.192,0), (-.018,.189,.06), (-.078,.196,0),
+        for h,r,turn in ((.055,.178,0), (-.018,.181,.06), (-.078,.189,0),
                          (-.126,.204,-.09), (-.165,.221,-.18)):
             u = a+turn+.04*sin(i*4)
             q.append([sin(u)*r,h*back+.013*cos(i*2),.024-cos(u)*r])
-        tuft(colors[i%4], q, .055, .63, 2, 7, root=.73, tip=.10)
-    for s in (-1,1):
+        tuft(colors[i%4], q, .056, .59, 2, 8, root=.73, tip=.10)
+    for s in (-1, 1):
         for i in range(2):
             q = A([(.126,.120,-.091), (.177,.070,-.108), (.199,.014,-.091),
                    (.206,-.039,-.078), (.190,-.086,-.091)]) * [s,1,1]
@@ -492,12 +528,15 @@ def delighted(f):
             q[-1] += [s*i*.032,i*.038,i*.036]
             tuft(colors[1+i], q, .041, .57, 2)
     for i,path in enumerate([
-            [(-.098,.122,-.117),(-.132,.092,-.138),(-.155,.053,-.152),(-.171,.029,-.130)],
-            [(-.063,.131,-.137),(-.089,.096,-.163),(-.138,.076,-.161),(-.175,.050,-.141)],
-            [(-.048,.137,-.142),(-.054,.100,-.180),(-.034,.068,-.194),(-.006,.053,-.196)],
-            [(-.020,.130,-.156),(.030,.102,-.183),(.098,.095,-.168),(.131,.081,-.144)],
-            [(.088,.131,-.123),(.136,.095,-.145),(.172,.074,-.133),(.181,.026,-.131)]]):
-        tuft(colors[i%4], path, .033, .53, 3, root=.50)
+            [(-.103,.134,-.116),(-.137,.092,-.134),(-.163,.058,-.142),(-.173,.026,-.131)],
+            [(-.084,.152,-.139),(-.098,.128,-.150),(-.133,.107,-.158),(-.169,.071,-.143)],
+            [(-.039,.154,-.142),(-.055,.125,-.166),(-.042,.090,-.187),(-.011,.061,-.196)],
+            [(-.016,.162,-.153),(.034,.133,-.163),(.094,.117,-.159),(.142,.102,-.143)],
+            [(.097,.149,-.122),(.132,.108,-.145),(.172,.080,-.133),(.184,.026,-.126)]]):
+        tuft(colors[i%4], path, .029, .51, 3, root=.50)
+    for s in (-1, 1):
+        tuft(colors[3], A([(.185,.082,-.107),(.218,.030,-.078),(.228,-.007,-.047),
+                           (.246,-.031,-.068)])*[s,1,1], .021, .64, 3)
 
 
 def head_a():
@@ -519,7 +558,7 @@ def hair_up():
 
     def wave(a, t, puff):
         angle = a + .31*t
-        h = -.38+.29*cos(a)+.28*cos(2*a) + .07*sin(3*a)
+        h = -.35+.31*cos(a)+.28*cos(2*a) + .034*sin(3*a)
         h += (1.31-h)*t
         u = (sin(angle)*across - cos(angle)*back)*cos(h)+axis*sin(h)
         return center + u*(A([.205,.216,.210])+puff)
@@ -530,8 +569,14 @@ def hair_up():
     tuft = tresses(member,center)
     for i in range(18):
         a = i*pi/9
-        q = [wave(a,t,.008+.006*sin(pi*t)) for t in np.linspace(.0,1,8)]
-        tuft(colors[i%4],q,.046,.54,1,8,root=.23,tip=.16,belly=.31)
+        q = [wave(a,t,-.014+.032*sin(pi*t)**.5) for t in np.linspace(.0,1,8)]
+        tuft(colors[i%4],q,.047,.55,1,8,root=.36,tip=.17,belly=.31)
+    # Fine arcs break the edge of the bun, where the wind caught the shorter hair.
+    for s in (-1, 1):
+        for i in range(2):
+            a = s*(.30+i*.59)
+            q = [wave(a+.12*cos(t*pi),t,.050*sin(t*pi)-.008) for t in np.linspace(0,.91,9)]
+            tuft(colors[(i+1)%4],q,.019,.61,1,8,root=.22)
     bun = center+axis*.247
     r = np.column_stack([across,axis,back])
     add("head", "#AB6334", turn([(.081,-.016),(.102,-.009),(.103,.013),(.076,.024)],
@@ -544,10 +589,18 @@ def hair_up():
             radius = .118*sin(.39+2.72*t)**.8
             q.append(bun + r@[cos(a)*radius, -.060+.134*t, sin(a)*radius*.92])
         twist(colors[(i+2)%4], q, .056,.73,1,8,root=.43,tip=.20,belly=.43)
-    for s in (-1,1):
+    for i in range(3):
+        a = i*2*pi/3
+        q = [bun+r@[.087*(1-t)*cos(a+2*t), .052+.031*t, .087*(1-t)*sin(a+2*t)] for t in np.linspace(0,1,7)]
+        twist(colors[i],q,.031,.60,1,8)
+    tuft(colors[1], [(-.115,.161,-.052),(-.083,.163,-.118),(-.034,.162,-.151),
+                     (.025,.143,-.157),(.046,.110,-.164),(.034,.087,-.168)],.016,.65,3,6)
+    tuft(colors[3], [(.115,.124,-.104),(.178,.083,-.120),(.202,.017,-.109),
+                     (.205,-.053,-.098),(.222,-.069,-.100)],.012,.68,3,6)
+    for s in (-1, 1):
         q = A([(.126,.140,-.113), (.180,.068,-.102), (.196,.008,-.100),
-               (.181,-.047,-.110), (.188,-.107,-.099), (.202,-.120,-.087)])*[s,1,1]
-        q[:,1] += s*.014
+               (.177,-.046,-.125), (.193,-.108,-.104), (.182,-.146,-.083)])*[s,1,1]
+        q[:,1] += s*.020
         tuft(colors[2],q,.024,.61,3,8)
         q[:,2] += .034
         q[:,0] += s*.013
@@ -556,9 +609,9 @@ def hair_up():
 
 
 def wry(f):
-    Eyes(member, f, .078,-.019,.044,.047, iris="#AC662E", ink="#180F18", lash="#1F131D",
-         lid=.72, tilt=.09, smile=.12, pupil=.70, big=1.0, look=(.005,.002), line=.0068, lashes=1)
-    for s in (-1,1):
+    Eyes(member, f, .078,-.019,.044,.047, iris="#AE6832", ink="#180F18", lash="#1F131D",
+         lid=.72, tilt=.09, smile=.12, pupil=.70, big=.973, look=(.004,.003), line=.0068, lashes=1)
+    for s in (-1, 1):
         rise = .031 if s < 0 else 0
         brow(member, f, "#211522", [(s*.029,.042+rise*.43), (s*.060,.054+rise),
                                      (s*.098,.058+rise), (s*.140,.035)],.011)
@@ -583,40 +636,48 @@ def head_b():
                    ((0,-.178,-.082), (.103,.074,.101)))
     nose = blend(.014, egg((0,-.079,-.198),(.035,.026,.031)),
                  limb([(0,-.021,-.168),(0,-.077,-.191)],[.016,.022]),
-                 *[egg((s*.026,-.085,-.190),(.018,.016,.021)) for s in (-1,1)])
+                 *[egg((s*.026,-.085,-.190),(.018,.016,.021)) for s in (-1, 1)])
     portrait("b", A([0,1.322,-.013]), 1.075, roll(-.060) @ yaw(-.076) @ pitch(.068),
              skull, nose, "#844631", "#B44238", .192, (-.080,-.222,.35), wry)
-
 
 
 def sunhat():
     # Sun-softened canvas. The edge dips over one ear and turns back at the other.
     def circle(r, y, flex=0, sides=48):
         a = np.arange(sides)*2*pi/sides
-        wave = .029*np.sin(2*a+.6) + .017*np.cos(3*a+.4) + .024*np.sin(a)
-        width = r*(1+.03*flex*np.cos(3*a))
+        wave = .024*np.sin(2*a+.6) + .015*np.cos(3*a+.4) + .026*np.sin(a)
+        wave += .052*np.maximum(np.cos(a),0)**3
+        # Two thumb dents where the crown gets grabbed.
+        pinch = np.maximum(np.cos(4*a),0)**3 * max(0,1-abs(y-.21)/.076)
+        width = r*(1+.03*flex*np.cos(3*a)-.052*pinch)
         return np.c_[width*np.sin(a), y+flex*wave+.024*np.cos(a)*r/.23,
                      .020-.97*width*np.cos(a)]
 
     rows = [circle(r,y,t) for r,y,t in [
-        (.180,.067,0),(.232,.060,.03),(.289,.036,.27),(.347,.019,.80),(.365,.020,1),
+        (.154,.067,0),(.232,.060,.03),(.289,.041,.29),(.347,.019,.74),(.365,.020,1),
         (.370,.027,1),(.367,.036,1),(.352,.037,.84),(.298,.052,.34),(.232,.085,.02),
-        (.222,.101,0),(.210,.209,0),(.192,.242,0),(.168,.255,0),(.141,.254,0),
+        (.222,.101,0),(.214,.174,0),(.210,.209,0),(.192,.242,0),(.168,.255,0),(.141,.254,0),
         (.107,.240,0),(.058,.233,0),(0,.236,0)]]
     colors = (["#B78B55"]*4 + ["#99643F","#CC8D4E","#F0BD78","#E6B774"] +
-              ["#F7D597"]*6 + ["#EFC888","#D9AD72","#D9AB6B","#E7BE7E"])
+              ["#F7D597"]*7 + ["#EFC888","#D9AD72","#D9AB6B","#E7BE7E"])
     add("head", OAT, sheet(rows, last=Y, out=(0,.14,0)), "cloth",
         lambda p,n: np.repeat(A([hex_rgb(c) for c in colors])/255,48,axis=0))
-    for i in (7,13):
+    for i in (7,14):
         add("head", "#A97040", run(closed(rows[i]), np.tile(Y,(49,1)),.0024,.022,.27,.0014))
+    # Narrow woven ridges on the straw, following the wave in the brim.
+    for w in (.60,.28):
+        path = closed(w*rows[7] + (1-w)*rows[8] + Y*.0007)
+        add("head", "#DCA25C", loop(path,.0026,.0016,4,Y))
     # The ribbon is cut on the bias and flattened into two tails at the join.
     band_rows = [circle(r,y,0,32) for r,y in [
         (.221,.085),(.231,.087),(.230,.097),(.224,.134),(.221,.143),(.211,.144)]]
     add("head", "#366365", sheet(band_rows, out=(0,.12,.02)))
     add("head", "#72A09A", loop(closed(band_rows[2]),.0032,.0025,5,Y))
-    for s in (-1,1):
-        p = A([[-.215,.12,-.052],[-.237,.109,-.029],[-.250,.095,.020],
-               [-.257,.084+s*.009,.057+s*.018]])
+    p = A([[-.215,.084,-.043],[-.229,.095,-.044],[-.229,.139,-.044],[-.217,.143,-.044]])
+    add("head", "#578784", sweep(p,.017,.007,8,X))
+    for s in (-1, 1):
+        p = A([[-.210,.12,-.049],[-.237,.109,-.029],[-.250,.095,.020],
+               [-.236,.092+s*.008,.068+s*.022]])
         add("head", "#497977" if s<0 else "#305254", sweep(p,.018,.004,6,X))
 
 
@@ -627,7 +688,7 @@ def hopeful(f):
     tuft = tresses(member,(0,0,.017))
     stroke(f,"#7A3431",[(-.071,-.135),(-.041,-.155),(0,-.162),(.041,-.153),(.071,-.131)],.004,.004)
     stroke(f,"#C36753",[(-.042,-.163),(.0,-.172),(.042,-.161)],.005)
-    for s in (-1,1):
+    for s in (-1, 1):
         for path, width in [
                 ([(.039,.010),(.066,.029),(.097,.029),(.124,.014)],.003),
                 ([(.044,-.056),(.070,-.065),(.102,-.062),(.126,-.042)],.0023),
@@ -639,20 +700,22 @@ def hopeful(f):
         for x,y,r in ((.111,-.090,.004),(.146,-.073,.003),(.137,-.093,.0025),(.159,-.087,.004)):
             add("head", "#BC7251", f.dot(x*s,y+.004*s,r,.0013,sides=5), "skin")
         for i in range(3):
-            q = A([(.026,.043),(.048,.062),(.082,.071),(.115,.059),(.148,.042)])
+            q = A([(.019,.049),(.054,.065),(.082,.071),(.115,.059),(.148,.042)])
             q[:,1] += .008*i+.006*s
             q[:,0] += (i-1)*.008
             p,n = f.at(q[:,0]*s,q[:,1])
-            tuft(white[i],p+n*(.009+.004*i),.016,.60,2,8,root=.47)
+            tuft(white[i],p+n*(.004+.003*i),.017,.64,2,8,root=.17)
         # The upper lip is brushed outwards in short overlapping waves.
-        for i, (y,x,h,r) in enumerate([(-.122,.094,-.160,.028), (-.111,.111,-.144,.033),
-                                       (-.097,.129,-.104,.026), (-.108,.145,-.089,.023),
-                                       (-.122,.119,-.132,.019)]):
-            q = A([(.002,y),(.030,y+.003),(.062,y-.008),
-                   (.087,y-.014),(.80*x,h-.015),(x,h)])
+        for i,(path,r,lift) in enumerate([
+                ([(-.004,-.107),(.042,-.114),(.078,-.130),(.105,-.139),(.125,-.134)],.037,.017),
+                ([(-.002,-.122),(.034,-.126),(.065,-.136),(.090,-.146),(.115,-.148)],.027,.021),
+                ([(-.004,-.107),(.037,-.110),(.079,-.124),(.118,-.123),(.150,-.098)],.031,.030),
+                ([(.012,-.100),(.042,-.104),(.084,-.115),(.116,-.111),(.134,-.096)],.022,.031),
+                ([(-.004,-.116),(.034,-.119),(.075,-.135),(.106,-.139),(.132,-.121)],.015,.047)]):
+            q = A(path)
             p,n = f.at(q[:,0]*s,q[:,1])
-            out = .015+.004*i+.012*np.sin(np.linspace(0,pi,6))
-            tuft(white[(i+1)%4], p+n*out[:,None], r,.73,3,8,root=.49,tip=.06)
+            out = lift + .008*np.sin(np.linspace(0,pi,5))
+            tuft(white[(i+2)%4], p+n*out[:,None], r,.72,3,8,root=.46,tip=.05)
     sunhat()
 
 
@@ -661,8 +724,8 @@ def head_c():
                    ((0,-.167,-.079), (.123,.073,.114)))
     nose = blend(.015, egg((0,-.074,-.218),(.045,.034,.045)),
                  limb([(0,.001,-.177),(0,-.063,-.208)], [.018,.027]),
-                 *[egg((s*.034,-.082,-.201),(.020,.018,.025)) for s in (-1,1)])
-    portrait("c", A([0,1.301,-.013]), 1.09, roll(.038) @ yaw(.088) @ pitch(.17),
+                 *[egg((s*.034,-.082,-.201),(.020,.018,.025)) for s in (-1, 1)])
+    portrait("c", A([0,1.301,-.013]), 1.09, roll(.045) @ yaw(.065) @ pitch(.244),
              skull, nose, "#F0B58A", "#E25642", .210, (-.076,-.249,.76), hopeful)
 
 
@@ -674,13 +737,14 @@ def stand():
             p[:,0] += t
         p *= 1.036
 
-    for part, _, p, n, _, _ in member.bits:
+    for part, _, p, _, _, _ in member.bits:
         place(part, p)
     for part, joint in member.joints.items():
         place(part, joint.reshape(1,3))
 
 
 def write():
+    # Remove the warm cast of the contact shadows before the game dyes the wool.
     member.bake()
     for _, finish, _, _, _, colors in member.bits:
         if finish == "poncho":
@@ -701,7 +765,7 @@ if __name__ == "__main__":
     under()
     poncho()
     mug()
-    for side in (-1,1):
+    for side in (-1, 1):
         arm(side)
         walking(side)
     stand()
