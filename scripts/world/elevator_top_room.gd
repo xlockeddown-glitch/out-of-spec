@@ -32,7 +32,8 @@ func update(state: Dictionary, delta: float) -> void:
 	_steam_left = maxf(0.0, _steam_left - delta)
 	var tea_day: int = int(state["tea_day"])
 	if tea_day != _tea_day:
-		if _tea_day != -1 and tea_day != 0:
+		# An older save brings an older tea: its kettle has long gone cold.
+		if _tea_day != -1 and tea_day == GameClock.get_day_index():
 			_steam_left = STEAM_S
 		_tea_day = tea_day
 	var boiling: bool = _steam_left > 0.0

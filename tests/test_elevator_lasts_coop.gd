@@ -105,6 +105,32 @@ func test_two_plant_the_last_free_seed() -> String:
 		return "")
 
 
+## The same last seed, asked for by two guests at once, through the command the hoe sends.
+func test_two_guests_ask_for_the_last_free_seed_at_once() -> String:
+	return _play(func(farm: Farm, guest: Node) -> String:
+		var other: Node = _net._join()
+		if other == null:
+			return "A second guest could not join."
+		CoopSession.players.assign(_net._host_end.players)
+		var price: int = farm.seed_cost(CROP)
+		farm.elevator_state["seeds"] = 1
+		var asked: Array = []
+		for end: Node in [guest, other]:
+			var cell := Vector3i(asked.size(), 0, 5)
+			farm.plantings.erase(cell)
+			farm.tilled_cells[cell] = true
+			farm._set_place(_b._id(end), ZonePresence.FARM, 0)
+			farm.rover_transforms[farm.rover_for(_b._id(end))] = Transform3D(Basis.IDENTITY, Vector3(cell) * Terrain.CELL_M)
+			asked.append(_net._request(end, &"plant_crop", [cell, CROP, 0]))
+		if not _net._both(func() -> bool: return asked[0].size() == 1 and asked[1].size() == 1):
+			return "Missing reply."
+		if str(asked[0][0]) != "" or str(asked[1][0]) != "":
+			return "Both should plant: %s." % [asked]
+		if price <= 0 or farm.credits != 500 - price or farm.elevator_state["seeds"] != 0:
+			return "One is free and one pays %d: %d CR, %d seeds." % [price, farm.credits, farm.elevator_state["seeds"]]
+		return "")
+
+
 func test_a_guest_before_the_last_stop_and_a_late_friend() -> String:
 	return _play(func(farm: Farm, guest: Node) -> String:
 		var who: String = _b._id(guest)

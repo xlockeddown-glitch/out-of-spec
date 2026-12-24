@@ -145,10 +145,8 @@ func test_the_kettle_steams_for_the_first_cup_only() -> String:
 		scene.walker.position = scene.area.cell_to_world(ElevatorRooms.CELLS[ROOM]["seat"])
 		await _tape._world._frames(3)
 		var room: ElevatorTopRoom = scene._elevator.top
-		# The room took the change of the book for a tea: let that steam go.
-		room.update(GameState.elevator_state, ElevatorTopRoom.STEAM_S)
 		if room._boiling:
-			return "It steams before anybody sat."
+			return "It steams before anybody sat, for yesterday's tea."
 		scene.use_nearest()
 		await _tape._world._frames(3)
 		if scene._hint.text != ElevatorLasts.tea_line(7) or not room._boiling:
@@ -225,7 +223,7 @@ func test_five_signs_with_the_true_heights() -> String:
 				if not HEIGHTS.has(place):
 					return "" if signs.is_empty() else "There is a sign."
 				var words: String = "%s m %s 120 m" % [HEIGHTS[place], char(0xB1)]
-				if signs.size() != 1 or (signs[0].get_node(^"Words") as Label3D).text != words:
+				if signs.size() != 1 or (signs[0].get_node(^"Words") as Label3D).text.replace("\n", " ") != words:
 					return "The sign should say %s." % words
 				var plate: Node3D = scene.find_children("Plate", "Node3D", true, false)[0]
 				if plate.global_position.distance_to((signs[0] as Node3D).global_position) > 2.0:
@@ -380,7 +378,10 @@ func test_the_trunk_by_key_for_host_and_guest() -> String:
 				return "The trunk can't be clicked."
 			if guest:
 				_tape._as_guest()
-			for words: String in [ElevatorLasts.trunk_words(), ElevatorLasts.line("empty")]:
+			# A second press while Ansel's words are up leaves them; later the trunk is empty.
+			for words: String in [ElevatorLasts.trunk_words(), ElevatorLasts.trunk_words(), ElevatorLasts.line("empty")]:
+				if words == ElevatorLasts.line("empty"):
+					scene._update_hint(scene._toast_left)
 				scene.use_nearest()
 				await _tape._world._frames(6)
 				if scene._hint.text != words or GameState.elevator_state["seeds"] != 12:
@@ -532,7 +533,7 @@ func test_nobody_walks_through_trunk_or_cases_and_all_is_reached() -> String:
 			_clock(7, 19.0)
 			var spawn: Vector3 = scene.walker.position
 			await _tape._world._frames(2)
-			var spot: Vector3 = Vector3(ElevatorFurniture.TRUNK_AT.x, spawn.y, ElevatorFurniture.TRUNK_AT.y) if id == F1 else Vector3(ElevatorRoom.TRIO_X, spawn.y, -0.25)
+			var spot: Vector3 = Vector3(ElevatorFurniture.TRUNK_AT.x, spawn.y, ElevatorFurniture.TRUNK_AT.y) if id == F1 else Vector3(ElevatorRoom.TRIO[1][1], spawn.y, ElevatorRoom.TRIO[1][2])
 			scene.walker.position = spot
 			GameState.elevator_state = _b._books._state("top")
 			scene._update_elevator(0.0)
