@@ -50,6 +50,12 @@ func _walk(yard: RefCounted) -> String:
 		why = "Missing cloth."
 	GameState.side_state[Q.ID].stage = "agreed"
 	GameState.side_changed.emit()
+	await yard._physics()
+	var door_at := cave.area.cell_to_world(G.PILLAR) + Vector3(-0.98, 1.2, 0)
+	var door_ray := PhysicsRayQueryParameters3D.create(door_at + cave.camera.global_basis.z * 40, door_at, 8)
+	door_ray.collide_with_areas = true
+	if cave._interactions["gallery:cloth"][1].collision_layer or cave.get_world_3d().direct_space_state.intersect_ray(door_ray).get("collider") != cave._side_door_clicks[G.SLOPE]:
+		why = "The cloth still catches clicks on the open pillar."
 	var spots: Dictionary = {G.PILLAR: "door:" + G.SLOPE, G.RADIO: "gallery:radio", Vector2i(5, 9): "echo_stone:1", SingingCave.HATCH: "hatch"}
 	for cell: Vector2i in spots:
 		cave.walker.position = cave.area.cell_to_world(cell)
@@ -67,7 +73,7 @@ func _walk(yard: RefCounted) -> String:
 		if not yard._gets_to(seen, hall.walker.position, 0.25) or hall.nearest_target().call != hall._interactions[keys[cell]][0]:
 			why = "Unreachable " + keys[cell]
 	var dir: Vector3 = hall.camera.global_basis.z
-	for key: String in ["A", "B", "C", "1", "6", "9", "tubes"]:
+	for key: String in ["A", "B", "C", "1", "2", "3", "4", "5", "6", "7", "8", "9", "tubes"]:
 		var at: Vector3 = hall.area.cell_to_world(G.CELLS[key]) + Vector3.UP * 1.45
 		var ray := PhysicsRayQueryParameters3D.create(at + dir * 40, at, 8)
 		ray.collide_with_areas = true
@@ -80,18 +86,38 @@ func _walk(yard: RefCounted) -> String:
 	if count > 60000 or lights.size() > 4 or lights.filter(func(l: Light3D) -> bool: return l.shadow_enabled).size() > 1:
 		why = "Over art budget."
 	var ground: TriangleMesh = hall._root.get_node("CrawlGround").mesh.generate_triangle_mesh()
-	for point: Vector3 in hall._root.get_node("LowerGalleryRoom/Scenery/Solid").mesh.get_faces():
+	var props: Mesh = hall._root.get_node("LowerGalleryRoom/Scenery/Solid").mesh
+	var art := props.generate_triangle_mesh()
+	for key: String in "123456789":
+		var turn: float = PI / 2 if key in "67" else 0.0
+		for dot: int in int(key):
+			var mark := Vector3((dot % 3 - 1) * 0.25, 1.25 - floori(dot / 3.0) * 0.25, -0.56)
+			var at: Vector3 = hall.area.cell_to_world(G.CELLS[key]) + mark.rotated(Vector3.UP, turn)
+			var eye: Vector3 = at + dir * 40
+			var hit: Dictionary = art.intersect_ray(eye, -dir)
+			if hit.is_empty() or hit.position.distance_to(at) > 0.02 or not ground.intersect_segment(eye, at).is_empty():
+				why = "Hidden or missing dot %d at curtain %s." % [dot, key]
+	for point: Vector3 in props.get_faces():
 		if point.y <= 0 and hall.area.world_to_cell(point) in G.CELLS.values():
 			var hit: Dictionary = ground.intersect_ray(point + Vector3.UP, Vector3.DOWN)
 			if hit.is_empty() or hit.position.y < point.y - 0.001:
 				why += " Floating foot at %s." % point if why.length() < 350 else ""
 	var room: LowerGalleryRoom = hall.get_node("Area_lower_gallery/LowerGalleryRoom")
+	var plan := room.slate.get_child(0) as LowerGalleryRoom.Plan
+	if not plan.radii.is_empty():
+		why = "Calibration drew rings."
+	GameState.side_state[Q.ID].merge({"stage": "halved", "found": 15}, true)
+	GameState.side_changed.emit()
+	if plan.radii != {"A": 160.0, "B": 128.0}:
+		why = "The two slate rings should span 10 and 8 meters from their posts."
 	var saved: Array = [GameClock.elapsed_days, GameState.second_state, GameState.breakfast_stage]
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
 	GameState.breakfast_stage = ""
 	for stage: String in ["bolted", "found"]:
 		GameState.side_state[Q.ID].stage = stage
 		GameState.side_changed.emit()
+		if not plan.radii.is_empty():
+			why = "First round rings leaked into " + stage
 		if not is_instance_valid(room._pim) or (room._pim.speed_mps > 0) != (stage == "bolted"):
 			why = "Missing dash or reveal."
 	saved.append(GameState.side_state.duplicate(true))

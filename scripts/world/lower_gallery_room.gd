@@ -17,6 +17,16 @@ var _pim: NpcFigure
 # The small slate and the close view use the same drawing. One cell is two meters.
 class Plan extends Node2D:
 	const SCALE: int = 32
+	const PIXELS_PER_METER: float = SCALE / WalkArea.CELL_M
+	var radii: Dictionary[String, float] = {}
+
+	func update_rings(farm: Node) -> void:
+		radii.clear()
+		var heard: Dictionary = Q.readings(farm.side_state[Q.ID], farm)
+		for key: String in heard:
+			radii[key] = 2.0 * heard[key] * PIXELS_PER_METER
+		queue_redraw()
+
 	func _draw() -> void:
 		var area: WalkArea = WalkArea.get_area(G.ID)
 		draw_rect(Rect2(Vector2.ZERO, Vector2(19, 13) * SCALE), Color("#232538"))
@@ -24,12 +34,11 @@ class Plan extends Node2D:
 			for x: int in area.width():
 				if area.char_at(Vector2i(x, y)) == WalkArea.FLOOR:
 					draw_rect(Rect2(Vector2(x, y) * SCALE, Vector2.ONE * SCALE), Color("#536078"))
-		var heard: Dictionary = Q.readings(GameState.side_state[Q.ID], GameState)
-		for key: String in heard:
+		for key: String in radii:
 			var at: Vector2 = (Vector2(G.CELLS[key]) + Vector2.ONE * 0.5) * SCALE
 			var tint: Color = TINT[Q.POSTS.find(key)]
-			draw_arc(at, heard[key] * SCALE, 0, TAU, 256, Color(tint, 0.42), SCALE, true)
-			draw_arc(at, heard[key] * SCALE, 0, TAU, 256, tint, 2.0, true)
+			draw_arc(at, radii[key], 0, TAU, 256, Color(tint, 0.42), SCALE, true)
+			draw_arc(at, radii[key], 0, TAU, 256, tint, 2.0, true)
 		for key: String in G.CELLS:
 			if key.length() == 1:
 				var at: Vector2 = (Vector2(G.CELLS[key]) + Vector2.ONE * 0.5) * SCALE
@@ -82,7 +91,7 @@ func _process(_delta: float) -> void:
 	_passing = near
 
 func _refresh() -> void:
-	slate.get_child(0).queue_redraw()
+	(slate.get_child(0) as Plan).update_rings(GameState)
 	slate.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var stage: String = GameState.side_state[Q.ID].stage
 	if stage != _seen and stage in ["bolted", "found"]:
