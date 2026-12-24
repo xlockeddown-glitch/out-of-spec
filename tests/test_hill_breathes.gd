@@ -395,6 +395,9 @@ func _room(scene: WalkAreaScene, tree: SceneTree) -> String:
 			return "The gaps' page is wrong at '%s'." % stage
 		if page != null:
 			page.free()
+	var why: String = await _lean(scene, tree)
+	if why != "":
+		return why
 	# The number field takes all six digits, and the answer goes through.
 	_set(GameState, "found", HillQuests.ALL_READ | 1 << HillQuests.LUNG)
 	var gap: Vector3 = scene.area.cell_to_world(AiringCupboard.CELLS.breathing_gap)
@@ -412,3 +415,26 @@ func _room(scene: WalkAreaScene, tree: SceneTree) -> String:
 	card._answer()
 	await tree.process_frame
 	return "" if GameState.side_state[ID].stage == "measured" else "The card's answer was lost: " + card._shell.note.text
+
+
+## The strips in the room keep the hour once the right gap is known. Reduced effects still show which way.
+func _lean(scene: WalkAreaScene, tree: SceneTree) -> String:
+	var held: Array = [GameClock.elapsed_days, GameSettings.reduced_effects()]
+	var strip: SilkStrip = scene.find_child("Strip4", true, false)
+	var why: String = ""
+	if strip.global_basis.x.normalized().dot(Vector3.BACK) < 0.99:
+		why = "Out of the wall is not the strip's own way out."
+	GameSettings.set_reduced_effects(true)
+	for stage: String in ["open", "found", "told"]:
+		_set(GameState, stage, 0b11111)
+		GameState.side_changed.emit()
+		for hour: float in [9.0, 15.0, 22.0]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(12, hour)
+			await tree.process_frame
+			await tree.process_frame
+			var want: float = 0.0 if stage == "open" else SilkStrip.lean(hour)
+			if not is_equal_approx(strip._shown, want) or strip._part.rotation.x != 0.0:
+				why = "At '%s', %s o'clock, the strip shows %s, not %s." % [stage, hour, strip._shown, want]
+	GameSettings.set_reduced_effects(held[1])
+	GameClock.elapsed_days = held[0]
+	return why
