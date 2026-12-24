@@ -77,6 +77,40 @@ func test_the_bank_covers_the_rim_unevenly_and_stays_low() -> String:
 		return "" if rim.size() >= 45 else "the bank meets only %d of 60 parts of the rim." % rim.size())
 
 
+## Those of `places` that no triangle of `faces` lies over, seen from above.
+func _uncovered(faces: PackedVector3Array, places: PackedVector2Array) -> Array[Vector2]:
+	# Triangles by the square meters they reach over, so that each place looks at a few only.
+	var near: Dictionary[Vector2i, PackedInt32Array] = {}
+	for i: int in range(0, faces.size(), 3):
+		var box := Rect2(faces[i].x, faces[i].z, 0.0, 0.0).expand(Vector2(faces[i + 1].x, faces[i + 1].z)).expand(Vector2(faces[i + 2].x, faces[i + 2].z))
+		for x: int in range(floori(box.position.x), floori(box.end.x) + 1):
+			for z: int in range(floori(box.position.y), floori(box.end.y) + 1):
+				if not near.has(Vector2i(x, z)):
+					near[Vector2i(x, z)] = PackedInt32Array()
+				near[Vector2i(x, z)].append(i)
+	var out: Array[Vector2] = []
+	for at: Vector2 in places:
+		var over: bool = false
+		for i: int in near.get(Vector2i(at.floor()), PackedInt32Array()):
+			over = over or Geometry2D.point_is_inside_triangle(at, Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z), Vector2(faces[i + 2].x, faces[i + 2].z))
+		if not over:
+			out.append(at)
+	return out
+
+
+func test_the_bank_has_no_hole() -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
+		_view(root)
+		var places := PackedVector2Array()
+		for turn: int in 720:
+			# Off the bank's own corners, which lie at whole parts of the round.
+			var way: float = TAU * (turn + 0.37) / 720.0
+			for share: float in [0.03, 0.2, 0.4, 0.6, 0.8, 0.97]:
+				places.append(PuckerLook._on_shore(way, lerpf(-PuckerLook.bank_in(way), PuckerLook.bank_out(way), share)))
+		var bare: Array[Vector2] = _uncovered((root.get_node("PuckerBank") as MeshInstance3D).mesh.get_faces(), places)
+		return "" if bare.is_empty() else "the bank has a hole at %s, and %d more places." % [bare[0], bare.size() - 1])
+
+
 func _on_a_stone(at: Vector2, stones: PackedVector4Array) -> bool:
 	for stone: Vector4 in stones:
 		if at.distance_to(Vector2(stone.x, stone.y)) < stone.z * 1.6 + 0.1:
