@@ -346,6 +346,7 @@ func targets() -> Array:
 			out.append(["cupboard", spot, AiringCupboard.CELLS[spot]])
 	if UmbraStone.post_of(id) > 0:
 		out.append(["umbra", "meter", UmbraStone.SHELF])
+		out.append(["umbra", "now", UmbraStone.CARD])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])

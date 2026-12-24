@@ -52,6 +52,7 @@ func _build(column: VBoxContainer) -> void:
 	title.size_flags_horizontal = Control.SIZE_FILL
 	title.custom_minimum_size.x = _layout.rack_width
 	# Beside the title: four graphs and a line of their own don't fit at the largest text.
+	_button(head, "now", UmbraQuests.line("open"), _now).size_flags_horizontal = Control.SIZE_SHRINK_END
 	_light = _text(head, line("axis_light"), _layout.graph_text)
 	_light.size_flags_vertical = Control.SIZE_SHRINK_END
 	var body: HBoxContainer = _row(column, _layout.rack_gap)
@@ -102,7 +103,16 @@ static func _strips_now() -> Array:
 	return [state["strips"].duplicate(), state["strip_posts"].duplicate()]
 
 
+func _now() -> void:
+	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
+		return
+	var scene: Node = get_parent()
+	tree_exited.connect(UmbraNowUI.open_for.bind(scene, UmbraSky.CAMP), CONNECT_DEFERRED)
+	close()
+
+
 func _refresh() -> void:
+	_buttons.now.visible = UmbraStone.is_open(GameState)
 	for post: int in [UmbraSky.CAMP, UmbraSky.EAST]:
 		var out: bool = int(GameState.umbra_state["out"]) & (1 << post) != 0
 		var stands: bool = UmbraMeters.place_of(GameState.umbra_state, post).is_finite()

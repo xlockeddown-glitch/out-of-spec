@@ -3,6 +3,7 @@ extends UmbraPage
 
 var _who: int
 var _ask := -1
+var _title: Label
 var _speech: Label
 var _hint: Label
 var _unit: Label
@@ -31,11 +32,15 @@ func _spot() -> Vector2:
 
 
 func _harmless() -> Button:
-	return _wheels.keys[0] if _dial.visible else _buttons["close"]
+	if _dial.visible:
+		return _wheels.keys[0]
+	return _buttons.name if _buttons.name.visible else _buttons.close
 
 
 func _build(column: VBoxContainer) -> void:
-	_text(column, UmbraQuests.words("board_title") if _who == UmbraQuests.BOARD else NpcFigure.NAMES["hester"], _layout.title)
+	_title = _text(column, UmbraQuests.words("board_title") if _who == UmbraQuests.BOARD else NpcFigure.NAMES["hester"], _layout.title)
+	GameState.farm_loaded.connect(close)
+	_button(column, "name", NpcFigure.NAMES["hester"], func() -> void: pass).flat = true
 	_speech = _text(column, "")
 	_hint = _text(column, "", _layout.text, ScopeTheme.AMBER)
 	_paper = _row(column)
@@ -49,7 +54,7 @@ func _build(column: VBoxContainer) -> void:
 		_button(sizes, str(km), UmbraQuests.words("paper").format({"km": SP811.number(km, 1)}), _lay.bind(km))
 	_cover = _text(tray, "")
 	_dial = _row(column)
-	_wheels = CurioWheels.new({"kind": CurioCase.NOISEMAKER, "decimals": 1})
+	_wheels = CurioWheels.new({"kind": CurioCase.NOISEMAKER, "decimals": 2 if UmbraStone.is_open(GameState) else 1})
 	_dial.add_child(_wheels)
 	for i: int in _wheels.keys.size():
 		_buttons["digit%d" % i] = _wheels.keys[i]
@@ -82,13 +87,21 @@ func _refresh() -> void:
 		_ask = next
 		_wheels.retry()
 		_wheels._clear_digits()
+	_buttons.name.visible = _who == UmbraQuests.HESTER and UmbraMeters.stage_index(state) >= UmbraCase.ORDER.find("timed")
+	_title.visible = not _buttons.name.visible
 	_speech.text = PlayerText.glue(UmbraQuests.say(GameState, _who))
 	_hint.text = UmbraQuests.last_hint(state) if _who == UmbraQuests.HESTER else ""
 	_hint.visible = _hint.text != ""
 	_dial.visible = _ask in [UmbraQuests.LOSS, UmbraQuests.MOON] and UmbraQuests.paired(state)
+	if _ask == UmbraQuests.SPEED:
+		_dial.visible = not UmbraQuests.reading(state, GameState.world_seed, GameClock.elapsed_days).is_empty()
+	elif _ask == UmbraQuests.SHADE:
+		_dial.visible = true
 	_paper.visible = _dial.visible and _ask == UmbraQuests.MOON
 	_buttons["report"].visible = _dial.visible or (_ask == UmbraQuests.MARKS and not UmbraMeters.passed_list(state).is_empty())
 	_unit.text = UmbraQuests.words("unit_moon" if _ask == UmbraQuests.MOON else "unit_loss")
+	if _ask in [UmbraQuests.SPEED, UmbraQuests.SHADE]:
+		_unit.text = UmbraQuests.line("speed_unit" if _ask == UmbraQuests.SPEED else "width_unit")
 	_off("report", UmbraQuests.waiting(state))
 	if changed:
 		_harmless().grab_focus()
@@ -108,7 +121,7 @@ func _report() -> void:
 
 func _request(what: int) -> Dictionary:
 	var answer: Dictionary
-	if what in [UmbraQuests.LOSS, UmbraQuests.MOON]:
+	if what in [UmbraQuests.LOSS, UmbraQuests.MOON, UmbraQuests.SPEED, UmbraQuests.SHADE]:
 		answer = await FarmCommands.request(&"umbra_answer", [what, _wheels.answer(), 0])
 		_wheels.retry()  # The next digit begins a new number.
 	else:

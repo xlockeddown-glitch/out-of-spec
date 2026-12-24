@@ -410,6 +410,8 @@ func _build_card() -> void:
 	card.post = post
 	card.near = _near_card
 	add_child(card)
+	var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), UmbraQuests.line("card")]
+	_scene._click(_cell(UmbraStone.CARD), hint, UmbraNowUI.open_for.bind(_scene, post), "umbra:now", true)
 
 
 func _near_card() -> bool:
