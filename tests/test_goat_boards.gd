@@ -56,8 +56,8 @@ func _field(hub: HullabalooHub, _left: Array[String]) -> String:
 			var click := field.clicks[station]
 			var dist := from.distance_to(Town.spot(G.PADS[q][i]))
 			var words: String = " ".join(G.card(GameState.side_state[G.ID], station).lines)
-			if not click.enabled or not words.contains("%.1f m tall" % h) or not words.contains("%.1f m tall at %.0f m" % [s, d]) \
-					or not words.contains("%s at %.0f m" % ["AB"[i], dist]) or (h / dist > s / d) != (Solo.RIGHT[q] == 10 * (q + 1) + i + 1):
+			if not click.enabled or not words.contains("%.1f meters tall" % h) or not words.contains("%.1f meters tall at %.0f meters" % [s, d]) \
+					or not words.contains("%s at %.0f meters" % ["AB"[i], dist]) or (h / dist > s / d) != (Solo.RIGHT[q] == 10 * (q + 1) + i + 1):
 				return "Card disagrees with ground at %d." % station
 		for code: float in [Solo.WRONG[q][0], Solo.RIGHT[q]]:
 			var i := int(code) % 10 - 1

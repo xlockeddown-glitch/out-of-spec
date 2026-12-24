@@ -94,7 +94,7 @@ func _board(height: float, wheels: bool) -> StaticBody3D:
 	panel.mesh = face.finish()
 	panel.position.y = 0.54 + height / 2
 	body.add_child(panel)
-	var label := town._words("%.1f m" % height, Vector3(0, 0.36 if wheels else panel.position.y, 0.1), 23, Town.CREAM, body)
+	var label := town._words("%.1f meters" % height, Vector3(0, 0.36 if wheels else panel.position.y, 0.1), 23, Town.CREAM, body)
 	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	return body
 
