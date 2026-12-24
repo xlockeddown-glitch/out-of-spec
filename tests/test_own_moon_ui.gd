@@ -376,19 +376,30 @@ func test_the_post_stands_free() -> String:
 		return "" if view._post.visible else "And comes back.")
 
 
-func test_each_rock_is_whole_in_this_look() -> String:
+func test_each_small_rock_is_whole() -> String:
 	var problems: PackedStringArray = []
 	for id: String in OwnMoon.rocks():
 		var mesh: ArrayMesh = OwnMoonModel.rock_mesh(id)
+		if mesh == null or mesh.get_surface_count() != 1 or mesh.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+			return "%s needs one triangle surface." % id
+		var arrays: Array = mesh.surface_get_arrays(0)
+		for slot: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]:
+			if arrays[slot] == null or arrays[slot].is_empty():
+				return "%s is missing array %d." % [id, slot]
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		if arrays[Mesh.ARRAY_NORMAL].size() != count or arrays[Mesh.ARRAY_COLOR].size() != count or arrays[Mesh.ARRAY_INDEX].size() != 4032 * 3:
+			return "%s has %d vertices, %d normals, %d colors, %d indices." % [id, count, arrays[Mesh.ARRAY_NORMAL].size(), arrays[Mesh.ARRAY_COLOR].size(), arrays[Mesh.ARRAY_INDEX].size()]
 		var box: AABB = mesh.get_aabb()
 		if box.size.x < 1.6 or box.size[box.get_longest_axis_index()] > 2.01 or box.size.y < 0.7:
 			problems.append("%s is %s across, not about 2." % [id, box.size])
-		for normal: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]:
+		for normal: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
 			if not is_equal_approx(normal.length(), 1.0):
 				problems.append("%s has a normal of %s." % [id, normal])
 				break
 		# Its outside is what is drawn: Godot draws a triangle whose corners go clockwise.
 		var faces: PackedVector3Array = mesh.get_faces()
+		if faces.is_empty() or faces.size() % 3 != 0:
+			return "%s has %d face corners." % [id, faces.size()]
 		var inside_out: int = 0
 		for i: int in range(0, faces.size(), 3):
 			if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).dot(faces[i]) > 0.0:
@@ -396,3 +407,172 @@ func test_each_rock_is_whole_in_this_look() -> String:
 		if inside_out * 3 > faces.size() / 10.0:
 			problems.append("%s: %d of %d triangles show their inside." % [id, inside_out, faces.size() / 3.0])
 	return "\n".join(problems)
+
+
+func test_rock_instances_share_only_the_right_mesh() -> String:
+	var kept: Dictionary[String, ArrayMesh] = OwnMoonModel._meshes
+	var stone: StandardMaterial3D = OwnMoonModel._stone
+	OwnMoonModel._stone = null
+	var problem: String = ""
+	for order: Array in [["snowball", "potato", "thimble"], ["thimble", "snowball", "potato"]]:
+		OwnMoonModel._meshes = {}
+		problem = _rock_order(order)
+		if problem != "":
+			break
+	OwnMoonModel._meshes = kept
+	OwnMoonModel._stone = stone
+	return problem
+
+
+func _rock_order(order: Array) -> String:
+	var seen: Dictionary[String, ArrayMesh] = {}
+	for id: String in order:
+		var mesh: ArrayMesh = OwnMoonModel.rock_mesh(id)
+		if mesh == null or mesh.get_surface_count() != 1:
+			return "%s has no single rock mesh." % id
+		if mesh in seen.values():
+			return "%s shares the small mesh of %s." % [id, seen.find_key(mesh)]
+		seen[id] = mesh
+		# The south pole is clear of crater rims. Its radius samples the short axis and seeded bumps.
+		var sample: Array = {"snowball": [0.97, 0.035, 5], "potato": [0.56, 0.13, 76], "thimble": [0.92, 0.06, 147]}[id]
+		var noise := FastNoiseLite.new()
+		noise.seed = sample[2]
+		noise.frequency = 1.1
+		var radius: float = minf(1.0, sample[0] * (1.0 + sample[1] * noise.get_noise_3dv(Vector3.DOWN * 1.6) * 2.0))
+		var nearest: float = INF
+		for point: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			nearest = minf(nearest, point.distance_to(Vector3.DOWN * radius))
+		if nearest > 0.001:
+			return "%s misses its %.4f m south pole by %.4f m." % [id, radius, nearest]
+	var shared: StandardMaterial3D
+	order.reverse()
+	for id: String in order:
+		if OwnMoonModel.rock_mesh(id) != seen[id]:
+			return "%s was rebuilt." % id
+		var post: MeshInstance3D = OwnMoonModel.rock(id, 1.3)
+		if shared == null:
+			shared = post.material_override as StandardMaterial3D
+		var sky: MeshInstance3D = OwnMoonModel.rock(id, 6.4)
+		var problem: String = _pair_problem(id, post, sky, seen[id], shared)
+		if sky != post:
+			sky.free()
+		post.free()
+		if problem != "":
+			return problem
+	var unknown: MeshInstance3D = OwnMoonModel.rock("missing", 1.3)
+	var fallback: bool = unknown.mesh == seen["snowball"]
+	unknown.free()
+	return "" if fallback else "An unknown rock did not use snowball."
+
+
+func _pair_problem(id: String, post: MeshInstance3D, sky: MeshInstance3D, mesh: ArrayMesh, stone: StandardMaterial3D) -> String:
+	if post == sky or post.name != &"Rock" or sky.name != &"Rock" or post.mesh != mesh or sky.mesh != mesh:
+		return "%s needs two Rocks with its own mesh." % id
+	if not post.scale.is_equal_approx(Vector3.ONE * 0.65) or not sky.scale.is_equal_approx(Vector3.ONE * 3.2):
+		return "%s has post and sky scales %s, %s." % [id, post.scale, sky.scale]
+	if stone == null or post.material_override != stone or sky.material_override != stone:
+		return "%s lost the shared stone." % id
+	if not stone.vertex_color_use_as_albedo or not stone.vertex_color_is_srgb or not is_equal_approx(stone.roughness, 0.95):
+		return "%s stone has albedo %s, sRGB %s, roughness %s." % [id, stone.vertex_color_use_as_albedo, stone.vertex_color_is_srgb, stone.roughness]
+	return ""
+
+
+func test_tug_and_jar_keep_their_round_parts() -> String:
+	var tug: Node3D = OwnMoonModel.tug()
+	var problem: String = _tug_problem(tug)
+	tug.free()
+	if problem != "":
+		return problem
+	for count: int in [0, 1, 5, 6, 25]:
+		var jar: Node3D = OwnMoonModel.jar(count / 25.0, 25)
+		problem = _jar_problem(jar, count)
+		jar.free()
+		if problem != "":
+			return "Jar with %d coins: %s" % [count, problem]
+	return ""
+
+
+func _tug_problem(tug: Node3D) -> String:
+	var boxes: int = 0
+	var eyes: int = 0
+	var cans: int = 0
+	var hook: bool = false
+	for child: Node in tug.get_children():
+		if child.name == &"Lamp":
+			continue
+		var part := child as MeshInstance3D
+		if part == null or part.mesh == null or part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			return "Missing or shadowed tug part at %s." % child.name
+		if part.mesh is CylinderMesh:
+			var drum := part.mesh as CylinderMesh
+			if drum.radial_segments != 20 or drum.rings != 1 or not part.rotation_degrees.is_equal_approx(Vector3(90, 0, 0)):
+				return "Tug drum at %s has %d sides, %d rings and rotation %s." % [part.position, drum.radial_segments, drum.rings, part.rotation_degrees]
+			cans += 1
+		elif part.mesh is SphereMesh:
+			eyes += 1
+		elif part.mesh is ArrayMesh:
+			var box: AABB = part.mesh.get_aabb()
+			var arrays: Array = part.mesh.surface_get_arrays(0)
+			# Six faces, twelve bevel strips and eight triangular corners.
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if vertices.size() != 96 or arrays[Mesh.ARRAY_INDEX].size() != 132:
+				return "Tug box %s at %s lost its bevels." % [box, part.position]
+			var bevel: float = box.size[box.size.min_axis_index()] * 0.2
+			for vertex: Vector3 in vertices:
+				var inset: Vector3 = box.size * 0.5 - vertex.abs()
+				if not is_equal_approx(inset.length(), sqrt(2.0) * bevel):
+					return "Tug box %s has a corner inset of %s." % [box, inset]
+			boxes += 1
+			var housing := part.material_override as StandardMaterial3D
+			if housing != null and housing.albedo_color.is_equal_approx(OwnMoonModel.BRASS):
+				hook = (part.position + Vector3.BACK * box.end.z).is_equal_approx(OwnMoonModel.HOOK)
+	if boxes != 6 or eyes != 4 or cans != 4 or not hook or tug.get_child_count() != 15:
+		return "Tug has %d boxes, %d eye parts, %d drums, hook %s." % [boxes, eyes, cans, hook]
+	var lamp := tug.get_node_or_null("Lamp") as Node3D
+	if lamp == null or lamp.get_child_count() != 2:
+		return "Missing tug lamp."
+	var bulb := lamp.get_child(0) as MeshInstance3D
+	var light := lamp.get_child(1) as OmniLight3D
+	if bulb == null or not bulb.mesh is SphereMesh or not is_equal_approx((bulb.mesh as SphereMesh).radius, 0.16):
+		return "Missing round tug bulb."
+	var skin := bulb.material_override as StandardMaterial3D
+	if skin == null or skin.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or light == null or light.shadow_enabled \
+			or not is_equal_approx(light.light_energy, 1.1) or not is_equal_approx(light.omni_range, 5.0):
+		return "The tug lamp must glow and light only its surroundings."
+	return ""
+
+
+func _jar_problem(jar: Node3D, count: int) -> String:
+	var feet: int = 0
+	var rings: int = 0
+	var coins: int = 0
+	for child: Node in jar.get_children():
+		var part := child as MeshInstance3D
+		if part == null or part.mesh == null:
+			return "Missing mesh for %s." % child.name
+		if part.mesh is TorusMesh:
+			rings += 1
+			continue
+		var drum := part.mesh as CylinderMesh
+		if drum == null:
+			return "Expected a cylinder for %s." % part.name
+		if part.name == &"Glass":
+			var glass := part.material_override as StandardMaterial3D
+			if drum.cap_top or not is_equal_approx(drum.top_radius, 0.34) or not is_equal_approx(drum.height, 0.95) or glass == null \
+					or glass.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or not is_equal_approx(glass.albedo_color.a, 0.22):
+				return "Expected an open, transparent glass wall."
+		elif str(part.name).begins_with("Coin"):
+			if str(part.name) != "Coin%d" % coins or drum.radial_segments != 16:
+				return "%s has %d sides at coin %d." % [part.name, drum.radial_segments, coins]
+			var high: float = 0.05 + 0.95 * 0.84 / 5 * (floori(coins / 5.0) + 0.4)
+			if not is_equal_approx(part.position.y, high):
+				return "%s is at %s m instead of %s m." % [part.name, part.position.y, high]
+			coins += 1
+		else:
+			if drum.radial_segments != 20 or drum.rings != 1 or not is_equal_approx(drum.top_radius, 0.36) or not is_equal_approx(drum.bottom_radius, 0.36) \
+					or not is_equal_approx(drum.height, 0.04) or not part.position.is_equal_approx(Vector3.UP * 0.02):
+				return "Foot at %s has %d sides, %d rings, radius %s and height %s." % [part.position, drum.radial_segments, drum.rings, drum.top_radius, drum.height]
+			feet += 1
+	if feet != 1 or rings != 2 or coins != count or jar.get_child_count() != count + 4:
+		return "%d feet, %d rings and %d coins." % [feet, rings, coins]
+	return ""

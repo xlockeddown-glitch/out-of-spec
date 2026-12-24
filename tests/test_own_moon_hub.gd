@@ -3,12 +3,14 @@ extends RefCounted
 ## flag going up in front of who is there, the plaque, the pebble that comes back, the way home, and the row
 ## at the shuttle's terminal. The rules are in test_own_moon_trip.gd.
 
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 const TextSize: GDScript = preload("res://tests/test_text_size.gd")
 const ME: String = "player_1"
 const SIGNED: Dictionary = { "jar": 0, "rock": "potato", "name": "Crumb", "by": ME, "signed_day": 62, "arrives_day": 65 }
 const LANDED: Dictionary = { "day": 66, "who": ["Ada", "Bo"] }
+const HALF: Dictionary[String, Vector2] = {
+	"snowball": Vector2(19.5, 19.5), "potato": Vector2(23.0, 18.6), "thimble": Vector2(20.0, 18.8),
+}
 
 
 func _tree() -> SceneTree:
@@ -59,8 +61,15 @@ func test_all_of_it_can_be_walked_on_every_rock() -> String:
 	for rock: String in OwnMoon.rocks():
 		if not OwnMoonGround.SHAPES.has(rock):
 			return "%s has no ground." % rock
-		var net := (OwnMoonGround.body(rock).get_child(0) as CollisionShape3D).shape as HeightMapShape3D
+		var body: StaticBody3D = OwnMoonGround.body(rock)
+		var shape: CollisionShape3D = (body.get_child(0) as CollisionShape3D) if body.get_child_count() == 1 else null
+		var net: HeightMapShape3D = (shape.shape as HeightMapShape3D) if shape != null else null
+		var problem: String = _ground_body(rock, body, shape, net)
+		body.free()
+		if problem != "":
+			return problem
 		var side: int = net.map_width
+		var heights: PackedFloat32Array = net.map_data
 		var most: int = floori(OwnMoonGround.WALK_M * 2.0)
 		for x: int in range(-most, most + 1):
 			for z: int in range(-most, most + 1):
@@ -72,11 +81,21 @@ func test_all_of_it_can_be_walked_on_every_rock() -> String:
 					OwnMoonGround.height(rock, at + Vector2(0.0, 0.1)) - OwnMoonGround.height(rock, at - Vector2(0.0, 0.1))) / 0.2
 				if high < 0.3 or high > OwnMoonGround.TOP_M + 0.5 or rad_to_deg(atan(slope.length())) > OwnMoonHub.SLOPE_DEG - 2.0:
 					return "%s at %s: %.2f m up, %.0f degrees." % [rock, at, high, rad_to_deg(atan(slope.length()))]
-				var drawn: float = net.map_data[(z + (side - 1) / 2) * side + x + (side - 1) / 2] * 0.5
+				var drawn: float = heights[(z + (side - 1) / 2) * side + x + (side - 1) / 2] * 0.5
 				if absf(drawn - high) > 0.001:
 					return "%s at %s: one stands at %.3f m on ground at %.3f m." % [rock, at, drawn, high]
 		if OwnMoonGround.height(rock, Vector2.ZERO) - OwnMoonGround.height(rock, -OwnMoonGround.AWAY * OwnMoonGround.WALK_M) < 1.5:
 			return "%s: it goes away under one's feet." % rock
+	return ""
+
+
+func _ground_body(rock: String, body: StaticBody3D, shape: CollisionShape3D, net: HeightMapShape3D) -> String:
+	if body.name != &"Ground" or body.collision_layer != 1 or body.collision_mask != 0 or body.get_child_count() != 1:
+		return "%s: %s has layer %d, mask %d and %d children." % [rock, body.name, body.collision_layer, body.collision_mask, body.get_child_count()]
+	if shape == null or shape.disabled or net == null:
+		return "%s has no active height map." % rock
+	if net.map_width != 67 or net.map_depth != 67 or not shape.scale.is_equal_approx(Vector3.ONE * 0.5):
+		return "%s: %d by %d at %s." % [rock, net.map_width, net.map_depth, shape.scale]
 	return ""
 
 
@@ -107,27 +126,138 @@ func test_every_spot_is_level_and_has_room() -> String:
 	return ""
 
 
-func test_each_rock_is_whole_in_both_looks() -> String:
-	for cute: bool in [true, false]:
-		var problem: String = Look.with_look(cute, func() -> String:
-			OwnMoonGround._made.clear()
-			for rock: String in OwnMoon.rocks():
-				var mesh: ArrayMesh = OwnMoonGround.mesh(rock)
-				var box: AABB = mesh.get_aabb()
-				if box.size.x < 32.0 or box.size.x > 48.0 or box.size.z < 32.0 or box.end.y > OwnMoonGround.TOP_M + 0.6 or box.size.y < 15.0:
-					return "%s is %s." % [rock, box]
-				var normals: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
-				var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-				var out: int = 0
-				for i: int in points.size():
-					out += 1 if normals[i].dot(points[i] - Vector3(0.0, OwnMoonGround.TOP_M - OwnMoonGround.DOME_M, 0.0)) > 0.0 else 0
-				if out < points.size() * 0.97:
-					return "%s is inside out: %d of %d point out." % [rock, out, points.size()]
-			return "") as String
-		OwnMoonGround._made.clear()
-		if problem != "":
-			return "%s look: %s" % ["Cute" if cute else "Classic", problem]
+func test_each_ground_rock_is_whole() -> String:
+	var kept: Dictionary[String, ArrayMesh] = OwnMoonGround._made
+	OwnMoonGround._made = {}
+	var problem: String = _ground_rocks()
+	OwnMoonGround._made = kept
+	return problem
+
+
+func _ground_rocks() -> String:
+	var seen: Dictionary[String, ArrayMesh] = {}
+	for rock: String in OwnMoon.rocks():
+		var mesh: ArrayMesh = OwnMoonGround.mesh(rock)
+		if mesh == null or mesh.get_surface_count() != 1:
+			return "%s needs one ground surface." % rock
+		if mesh in seen.values():
+			return "%s reused the ground of %s." % [rock, seen.find_key(mesh)]
+		if OwnMoonGround.mesh(rock) != mesh:
+			return "%s rebuilt its ground." % rock
+		seen[rock] = mesh
+		var box: AABB = mesh.get_aabb()
+		if box.size.x < 32.0 or box.size.x > 48.0 or box.size.z < 32.0 or box.end.y > OwnMoonGround.TOP_M + 0.6 or box.size.y < 15.0:
+			return "%s is %s." % [rock, box]
+		var arrays: Array = mesh.surface_get_arrays(0)
+		if arrays[Mesh.ARRAY_VERTEX] == null or arrays[Mesh.ARRAY_NORMAL] == null:
+			return "%s has no points or normals." % rock
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		if points.is_empty() or normals.size() != points.size():
+			return "%s has %d points and %d normals." % [rock, points.size(), normals.size()]
+		var out: int = 0
+		var span := Vector2.ZERO
+		for i: int in points.size():
+			out += 1 if normals[i].dot(points[i] - Vector3(0.0, OwnMoonGround.TOP_M - OwnMoonGround.DOME_M, 0.0)) > 0.0 else 0
+			var flat := Vector2(points[i].x, points[i].z)
+			span = span.max(Vector2(flat.dot(OwnMoonGround.RIGHT), flat.dot(OwnMoonGround.AWAY)))
+		if out < points.size() * 0.97:
+			return "%s is inside out: %d of %d point out." % [rock, out, points.size()]
+		if not HALF.has(rock):
+			return "%s has no expected span." % rock
+		if absf(span.x - HALF[rock].x) > 0.001 or absf(span.y - HALF[rock].y) > 0.001:
+			return "%s reaches %s m along the picture and away." % [rock, span]
+	for rock: String in HALF:
+		if not seen.has(rock) or OwnMoonGround.mesh(rock) != seen[rock]:
+			return "%s was missing or rebuilt after another landing." % rock
 	return ""
+
+
+func test_ground_skin_meets_the_walk_surface() -> String:
+	for rock: String in HALF:
+		var mesh: ArrayMesh = OwnMoonGround.mesh(rock)
+		if mesh == null or mesh.get_surface_count() != 1 or mesh.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+			return "%s needs one triangle surface." % rock
+		var problem: String = _skin_problem(rock, mesh.surface_get_arrays(0))
+		if problem != "":
+			return "%s: %s" % [rock, problem]
+	return ""
+
+
+func _skin_problem(rock: String, arrays: Array) -> String:
+	for slot: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]:
+		if arrays[slot] == null:
+			return "Missing array %d." % slot
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if points.is_empty() or colors.size() != points.size() or arrays[Mesh.ARRAY_NORMAL].size() != points.size() or indices.size() != 17280 * 3:
+		return "%d vertices, %d colors, %d normals, %d indices." % [points.size(), colors.size(), arrays[Mesh.ARRAY_NORMAL].size(), indices.size()]
+	for index: int in indices:
+		if index < 0 or index >= points.size():
+			return "Index %d outside %d vertices." % [index, points.size()]
+	# First hollow, height before grain, roughness, noise seed and ground mixed with 85 % hollow.
+	var sample: Array = {
+		"snowball": [Vector2(3.4, 4.0), 4.30550, 0.10, 9, Color(0.7005, 0.7885, 0.8765)],
+		"potato": [Vector2(4.0, 3.6), 4.16304, 0.18, 62, Color(0.473, 0.2625, 0.172)],
+		"thimble": [Vector2(4.2, 4.6), 3.36047, 0.14, 115, Color(0.572, 0.548, 0.5385)],
+	}[rock]
+	var noise := FastNoiseLite.new()
+	noise.seed = sample[3]
+	noise.frequency = 0.16
+	var hollow: float = OwnMoonGround.height(rock, sample[0])
+	if absf(hollow - (sample[1] + sample[2] * noise.get_noise_2dv(sample[0]))) > 0.001:
+		return "Hollow at %s is %.4f m high." % [sample[0], hollow]
+	var levels: Dictionary = {}
+	var walked: int = 0
+	var rim: int = 0
+	var tinted: int = 0
+	for i: int in points.size():
+		var p: Vector3 = points[i]
+		if not p.is_finite():
+			return "Vertex %d is %s." % [i, p]
+		var flat := Vector2(p.x, p.z)
+		if p.y < 0.0 or flat.length() > 14.5:
+			continue
+		var high: float = OwnMoonGround.height(rock, flat)
+		if absf(p.y - high) > 0.001:
+			return "At %s the skin is %.4f m high and the walk surface is %.4f m." % [flat, p.y, high]
+		walked += 1
+		if flat.length() >= 14.0:
+			rim += 1
+		for spot: String in OwnMoonGround.LEVELS:
+			var disk: Array = OwnMoonGround.LEVELS[spot]
+			if flat.distance_to(disk[0]) <= float(disk[1]):
+				levels[spot] = true
+		if flat.distance_to(sample[0]) < 0.9:
+			var tint: Color = (sample[4] as Color).darkened(clampf(0.05 + 0.14 * noise.get_noise_3dv(p * 3.0), 0.0, 0.25))
+			# The committed colors are stored as bytes.
+			if absi(colors[i].r8 - tint.r8) > 1 or absi(colors[i].g8 - tint.g8) > 1 or absi(colors[i].b8 - tint.b8) > 1 or colors[i].a8 != 255:
+				return "Hollow at %s is %s, expected %s." % [p, colors[i], tint]
+			tinted += 1
+	if walked < 1500 or rim < 30 or levels.size() != 6 or tinted == 0:
+		return "%d on top, %d at rim, %s level spots, %d hollow samples." % [walked, rim, levels.keys(), tinted]
+	return _seam_problem(HALF[rock], points, indices)
+
+
+## Halfway out on the top, both adjacent rings must share the edge from sector 119 to sector 0.
+func _seam_problem(half: Vector2, points: PackedVector3Array, indices: PackedInt32Array) -> String:
+	var first: Vector2 = OwnMoonGround.RIGHT * half.x * 0.5
+	var last: Vector2 = first * cos(TAU / 120) - OwnMoonGround.AWAY * half.y * 0.5 * sin(TAU / 120)
+	var inside: int = 0
+	var outside: int = 0
+	for i: int in range(0, indices.size(), 3):
+		for j: int in 3:
+			var a: Vector3 = points[indices[i + j]]
+			if a.y <= 0.0 or Vector2(a.x, a.z).distance_to(first) > 0.001:
+				continue
+			var b: Vector3 = points[indices[i + (j + 1) % 3]]
+			var c: Vector3 = points[indices[i + (j + 2) % 3]]
+			if b.y > 0.0 and Vector2(b.x, b.z).distance_to(last) < 0.001 and c.y > 0.0 and Vector2(c.x, c.z).length() < first.length() - 0.1:
+				inside += 1
+			if c.y > 0.0 and Vector2(c.x, c.z).distance_to(last) < 0.001 and b.y > 0.0 and Vector2(b.x, b.z).length() > first.length() + 0.1:
+				outside += 1
+	return "" if inside == 1 and outside == 1 else "Seam has %d inner and %d outer triangles." % [inside, outside]
 
 
 ## The walker's own physics: they land by the shuttle, stand, walk to the edge and no farther, jump and come
