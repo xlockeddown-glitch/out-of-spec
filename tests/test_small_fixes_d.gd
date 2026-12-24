@@ -6,7 +6,6 @@ const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const CavePropsTest: GDScript = preload("res://tests/test_cave_props.gd")
 const BedUiTest: GDScript = preload("res://tests/test_burrow_bed_ui.gd")
 const SoilTest: GDScript = preload("res://tests/test_burrow_soil.gd")
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Q6: GDScript = preload("res://tests/test_pucker_q6.gd")
 const Q6Coop: GDScript = preload("res://tests/test_pucker_q6_coop.gd")
@@ -31,12 +30,8 @@ var _scene: Node = null
 func test_the_names_in_the_glass_house_can_be_read() -> String:
 	var looks: CavePropsTest = CavePropsTest.new()
 	var house: BedUiTest = BedUiTest.new()
-	for cute: int in [1, 0]:
-		var why: String = await looks._with_look(cute, func() -> String:
-			return await house._in_the_house("beds", _read_the_tags))
-		if why != "":
-			return "%s look: %s" % ["Cute" if cute == 1 else "Plain", why]
-	return ""
+	return await looks._with_props(func() -> String:
+		return await house._in_the_house("beds", _read_the_tags))
 
 
 func _read_the_tags(world: ClaimWorld, scene: WalkAreaScene) -> String:
@@ -239,12 +234,15 @@ func test_a_guest_in_the_deep_sees_the_hosts_crate_go() -> String:
 	return _as_guest(818181, _watch_the_crates)
 
 
-## Runs `check` in both looks with a host's farm of its own, and this game's farm as the guest's copy.
+## Runs `check` with the props' models and again with none to be found, with a host's farm of its own, and this game's farm as the guest's copy.
 func _as_guest(world_seed: int, check: Callable) -> String:
-	for cute: bool in [true, false]:
-		var why: Variant = Look.with_look(cute, func() -> String: return _one_visit(world_seed, check))
+	var models: String = CaveProps.folder
+	for whole: bool in [true, false]:
+		CaveProps.folder = models if whole else CavePropsTest.NOWHERE
+		var why: String = _one_visit(world_seed, check)
+		CaveProps.folder = models
 		if why != "":
-			return "%s look: %s" % ["Cute" if cute else "Plain", why]
+			return "%s: %s" % ["With models" if whole else "Without models", why]
 	return ""
 
 
@@ -325,6 +323,18 @@ func _open(path: String) -> Node:
 	return _scene
 
 
+## `who` comes in anew: the host on the host's machine, anyone else as a guest.
+func _come_in(who: String, path: String) -> Node:
+	_scene.get_parent().remove_child(_scene)
+	_scene.free()
+	FarmCommands.guest = who != HOST
+	GameState.local_player_id = who
+	var place: Node = _open(path)
+	FarmCommands.guest = true
+	GameState.local_player_id = GUEST
+	return place
+
+
 func _watch_the_cache(host: GameStateScript) -> String:
 	# Kestrel's quest is done with the day before's cache, so nothing but the cache changes today.
 	host.open_cache(HOST)
@@ -348,6 +358,14 @@ func _watch_the_cache(host: GameStateScript) -> String:
 		why = _cache_looks(hub, true)
 	if why != "":
 		return "After the host opened it: %s" % why
+	for who: String in [HOST, GUEST]:
+		hub = _come_in(who, SceneSwitcher.DEIMOS_SCENE) as DeimosHub
+		why = _cache_looks(hub, true)
+		if why != "":
+			return "%s, coming in late: %s" % [who, why]
+		var inside := hub._cache_art.get_node(^"Inside") as Node3D if hub._cache_art != null else null
+		if inside != null and not inside.visible:
+			return "%s, coming in late, sees the model shut." % who
 	why = _send(host, 7.25)
 	if why == "":
 		why = _cache_looks(hub, false)
@@ -359,6 +377,11 @@ func _cache_looks(hub: DeimosHub, opened: bool) -> String:
 		return "the padlock should be %s." % ["gone" if opened else "on"]
 	if (hub.get_node("CacheOpened") as Node3D).visible != opened:
 		return "the cache should look %s." % ["open" if opened else "shut"]
+	var art: Node3D = hub._cache_art
+	if (art != null) != (CaveProps.folder != CavePropsTest.NOWHERE):
+		return "the cache's model is there: %s." % (art != null)
+	if art != null and art.get_meta(CaveProps.WANTED) != float(opened):
+		return "the cache's model should be %s." % ["open" if opened else "shut"]
 	if ("opened today" in hub.cache_click.hint) != opened:
 		return "the hint says '%s'." % hub.cache_click.hint
 	return ""
@@ -390,10 +413,16 @@ func _watch_the_crates(host: GameStateScript) -> String:
 	why = _send(host, now)
 	if why == "":
 		why = _crates_look(deep, id)
-	return "" if why == "" else "After the host opened '%s': %s" % [id, why]
+	if why != "":
+		return "After the host opened '%s': %s" % [id, why]
+	for who: String in [HOST, GUEST]:
+		why = _crates_look(_come_in(who, DeimosDeep.SCENE_PATH) as DeimosDeep, id)
+		if why != "":
+			return "%s, coming in late: %s" % [who, why]
+	return ""
 
 
-## Every crate is there and can be clicked, but not `gone`.
+## Every crate is there and can be clicked, but not `gone`, and only a locked one shows a lock.
 func _crates_look(deep: DeimosDeep, gone: String) -> String:
 	for i: int in deep.crate_ids.size():
 		var there: bool = deep.crate_ids[i] != gone
@@ -402,6 +431,12 @@ func _crates_look(deep: DeimosDeep, gone: String) -> String:
 			return "crate '%s' should be %s." % [deep.crate_ids[i], "there" if there else "gone"]
 		if click.visible != there or click.enabled != there or (click.collision_layer != 0) != there:
 			return "a click on crate '%s' should %s." % [deep.crate_ids[i], "work" if there else "do nothing"]
+		var art: Node = deep.crate_nodes[i].get_node_or_null(^"Art")
+		if (art != null) != (CaveProps.folder != CavePropsTest.NOWHERE):
+			return "crate '%s' has a model: %s." % [deep.crate_ids[i], art != null]
+		var lock := (art if art != null else deep.crate_nodes[i]).get_node_or_null(^"Lock") as Node3D
+		if (lock != null and lock.visible) != deep.crate_locked[i]:
+			return "crate '%s' shows the wrong lock (locked %s)." % [deep.crate_ids[i], deep.crate_locked[i]]
 	return ""
 
 
