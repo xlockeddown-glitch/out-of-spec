@@ -40,7 +40,7 @@ func test_doors_and_routes() -> String:
 				if area.char_at(cell) == "." and not yard._gets_to(seen, area.cell_to_world(cell), 0.5):
 					why = "Cut off at %s." % cell
 		var space := scene.get_world_3d().direct_space_state
-		for foot: Vector3 in [Vector3(-2, 0, -8.5), Vector3(-8.6, 0, -6.62), Vector3(-7.4, 0, -6.62), Vector3(7, 0, 4.4), Vector3(8.35, 0, 3.4), Vector3(10.25, 0, 4.36)]:
+		for foot: Vector3 in [Vector3(-2, 0, -8.5), Vector3(-8.6, 0, -6.62), Vector3(-7.4, 0, -6.62), Vector3(7, 0, 4.4), Vector3(8.35, 0, 3.4), Vector3(10.28, 0, 3.44)]:
 			for i: int in 16:
 				var edge: Vector3 = foot + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16) * (0.31 if foot.x > 0 else 0.13)
 				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(edge + Vector3.UP, edge + Vector3.DOWN, 32))
@@ -108,3 +108,26 @@ func test_lounge_targets_and_mouse_at_clock_height() -> String:
 		scene.use_nearest()
 		scene.free()
 		return "" if ok and WalkAreaScene.area_id == G.ID and WalkAreaScene.arrive_cell == G.HOUSE + Vector2i.RIGHT else "Wrong lounge target, clock hover or door.")
+
+func test_camera_sees_every_floor_cell() -> String:
+	return await held(func() -> String:
+		var scene: WalkAreaScene = yard._scene(G.ID)
+		scene.camera._process(0)
+		var hidden: Array[String] = []
+		for part: MeshInstance3D in scene._root.find_children("*", "MeshInstance3D", true, false):
+			if not part.is_visible_in_tree():
+				continue
+			var mesh: TriangleMesh = part.mesh.generate_triangle_mesh()
+			var local: Transform3D = part.global_transform.affine_inverse()
+			var ray: Vector3 = (local.basis * scene.camera.global_basis.z).normalized()
+			for y: int in scene.area.height():
+				for x: int in scene.area.width():
+					var cell := Vector2i(x, y)
+					if scene.area.char_at(cell) != ".":
+						continue
+					for height: float in [0.9, 1.5]:
+						var eye: Vector3 = scene.area.cell_to_world(cell) + Vector3.UP * height
+						if not scene.camera.is_position_in_frustum(eye) or not mesh.intersect_ray(local * eye, ray).is_empty():
+							hidden.append("%s at %s/%s" % [part.name, cell, height])
+		scene.free()
+		return "" if hidden.is_empty() else "Hidden by %s" % [hidden])

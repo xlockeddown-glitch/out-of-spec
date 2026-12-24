@@ -154,15 +154,14 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	for i: int in 3:
 		P.drum(crank, Vector3(0, 1.38, 0.2), 0.045, 1.15, P.BRASS, Vector3(0, 0, i * 60))
 	P.drum(crank, Vector3(0, 1.95, 0.43), 0.09, 0.5, P.WOOD, Vector3(90, 0, 0))
-	for at: Vector3 in [Vector3(10.25, 0, 4.36), Vector3(7, 0, 4.4), Vector3(8.35, 0, 3.4)]:
-		var chair: bool = at.z < 4
-		P.solid_drum(P._group(root, "Foot", at), 0.68 if at.x == 7 else 0.42)
+	for at: Vector3 in [Vector3(10.28, 0, 3.44), Vector3(7, 0, 4.4), Vector3(8.35, 0, 3.4)]:
+		var chair: bool = at.x > 8 and at.x < 9
+		P.solid_drum(P._group(root, "Foot", at), 0.68 if at.x == 7 else 0.31)
 		P.drum(root, at + Vector3.UP * 0.3, 0.31, 0.72, P.WOOD, Vector3.ZERO, 0.14)
 		P.drum(root, at + Vector3.UP * 0.68, 0.82 if at.x == 7 else 0.51, 0.13, P.BRICK if chair else P.WOOD)
 		if chair:
 			P.box(root, at + Vector3(0, 1, -0.43), Vector3(0.86, 0.76, 0.14), P.BRICK)
-	var radio := P._group(root, "Radio", Vector3(10.25, 1.17, 4.36))
-	radio.rotation.y = 0.48
+	var radio := P._group(root, "Radio", Vector3(10.28, 1.17, 3.44))
 	P.box(radio, Vector3.ZERO, Vector3(1.21, 0.88, 0.65), P.RUST)
 	P.box(radio, Vector3(0, 0, 0.32), Vector3(1.06, 0.73, 0.06), IRON)
 	var dial := P.box(radio, Vector3(0, 0.19, 0.37), Vector3(0.86, 0.19, 0.05), P.LAMP)
