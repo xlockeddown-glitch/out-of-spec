@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 481: the eight stages of Pucker Lake in both looks: what each one shows, the change
+## Slice 481: the eight stages of Pucker Lake: what each one shows, the change
 ## from one to the next, and that everything stands where it should with the shore left open.
 
 const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
@@ -26,33 +26,25 @@ func _expected(stage: int, mark: String = "") -> Array[String]:
 	return out
 
 
-## Runs `body` in each look with the settings of its own and an empty root in the tree.
-func _in_both_looks(body: Callable) -> String:
+## Runs `body` with settings of its own and an empty root in the tree.
+func _on_a_lake(body: Callable) -> String:
 	var held_path: String = GameSettings.path
 	var held_state: Dictionary = GameState.pucker_state.duplicate()
 	GameSettings.path = SETTINGS_PATH
-	var problem: String = ""
-	for cute: bool in [true, false]:
-		GameSettings.set_reduced_effects(false)
-		CuteLook._forced = 1 if cute else 0
-		var root := Node3D.new()
-		(Engine.get_main_loop() as SceneTree).root.add_child(root)
-		var got: Variant = body.call(root, cute)
-		root.free()
-		CoopWalkers.forget()
-		GameState.pucker_state = held_state.duplicate()
-		problem = got if got is String else "the test stopped early."
-		if problem != "":
-			problem = "%s look: %s" % ["cute" if cute else "plain", problem]
-			break
-	CuteLook._forced = -1
+	GameSettings.set_reduced_effects(false)
+	var root := Node3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(root)
+	var got: Variant = body.call(root)
+	root.free()
+	CoopWalkers.forget()
+	GameState.pucker_state = held_state
 	DirAccess.remove_absolute(SETTINGS_PATH)
 	GameSettings.path = held_path
-	return problem
+	return got if got is String else "the test stopped early."
 
 
-func _view(root: Node3D, cute: bool) -> PuckerLook.View:
-	PuckerLook.add_to(root, cute)
+func _view(root: Node3D) -> PuckerLook.View:
+	PuckerLook.add_to(root)
 	return root.get_node("PuckerView") as PuckerLook.View
 
 
@@ -104,8 +96,8 @@ func _shown(view: PuckerLook.View) -> Dictionary:
 
 
 func test_each_stage_shows_its_own_things() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		var waters: Array[Array] = []
 		var beds: Array[Color] = []
 		for stage: int in 8:
@@ -143,11 +135,11 @@ func test_each_stage_shows_its_own_things() -> String:
 
 
 func test_a_change_nearby_takes_its_time_and_ends_right() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
 		var other := Node3D.new()
 		root.add_child(other)
-		var plainly: PuckerLook.View = _view(other, cute)
-		var view: PuckerLook.View = _view(root, cute)
+		var plainly: PuckerLook.View = _view(other)
+		var view: PuckerLook.View = _view(root)
 		view.set_stage(3, false)
 		var bed_before: Color = view._bed_mat.albedo_color
 		view.set_stage(7, true)
@@ -192,8 +184,8 @@ func test_a_change_nearby_takes_its_time_and_ends_right() -> String:
 
 
 func test_reduced_effects_change_at_once() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		view.set_stage(4, true)
 		_run(view, 1.0)
 		GameSettings.set_reduced_effects(true)
@@ -206,7 +198,7 @@ func test_reduced_effects_change_at_once() -> String:
 
 ## The farm's own node: it plays the change only for a player near the lake, never for a load.
 func test_only_a_player_nearby_sees_it_change() -> String:
-	return _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
 		var me: String = GameState.local_player_id
 		GameState.pucker_state = {"mark": "q2", "day": 1}
 		var lake := PuckerLake.new()
@@ -232,8 +224,8 @@ func test_only_a_player_nearby_sees_it_change() -> String:
 
 
 func test_changes_do_not_pile_up() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		view.set_stage(7, false)
 		var many: int = root.find_children("*", "", true, false).size()
 		for i: int in 20:
@@ -268,8 +260,8 @@ func _footprint(prop: PuckerProps) -> PackedVector2Array:
 
 
 func test_things_stand_where_they_should() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		for stage: int in 8:
 			view.set_stage(stage, false)
 			var props: Array[PuckerProps] = _props(root)
@@ -346,8 +338,8 @@ func _solid_gap_m(root: Node3D, at: Vector2, but: Node = null) -> float:
 
 ## Slice 550. The headwall stops a walker where it is drawn, within 5 cm, door shut and open.
 func test_headwall_is_solid_where_it_is_drawn() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		var solids := root.find_child("NorthDrainSolids", true, false) as Node3D
 		if solids == null:
 			return "the headwall is not solid."
@@ -391,7 +383,6 @@ func test_nobody_is_stuck_by_the_swinging_door() -> String:
 	for at_once: bool in [false, true]:
 		if problem == "":
 			problem = await _swing_into_them(at_once)
-	CuteLook._forced = -1
 	return problem
 
 
@@ -399,8 +390,7 @@ func _swing_into_them(at_once: bool) -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var root := Node3D.new()
 	tree.root.add_child(root)
-	CuteLook._forced = 1
-	var view: PuckerLook.View = _view(root, true)
+	var view: PuckerLook.View = _view(root)
 	view.set_process(false)
 	view.set_stage(2, false)
 	var pad_m: float = PuckerLook.on_ground(PuckerLook.doorway_at()).y
@@ -473,8 +463,8 @@ func _step(movers: Array[CharacterBody3D], way: Vector3, ticks: int) -> void:
 ## Slice 550. Somebody 0.3 m round walks up to each thing at the North Drain and the drum,
 ## stands clear of what is solid there, and is near enough to use it.
 func test_north_drain_spots_can_be_reached() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		for stage: int in [2, 7]:
 			view.set_stage(stage, false)
 			var from := Vector2i(710, -890)
@@ -505,7 +495,7 @@ func test_north_drain_spots_can_be_reached() -> String:
 
 ## Slice 550. The space the blades sweep in a whole turn touches nothing of the cage.
 func test_fan_blades_clear_the_cage() -> String:
-	return _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
 		var fan: PuckerProps = PuckerProps.make("fan")
 		root.add_child(fan)
 		var hub: Vector3 = PuckerProps.PARTS["fan"]["blades"]
@@ -537,8 +527,8 @@ func test_fan_blades_clear_the_cage() -> String:
 
 ## All the way round at every stage, for somebody half a meter wide and more.
 func test_shore_stays_open() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		for stage: int in 8:
 			view.set_stage(stage, false)
 			var why: String = _shore_blocked(root)
@@ -632,7 +622,7 @@ func _check_pour(view: PuckerLook.View) -> String:
 ## The live lake driven by pucker_do alone: the fish's home appears, moves and is kept at the pour.
 func test_do_job_draws_the_refuge_and_pours() -> String:
 	var held: Dictionary = SaveGame.snapshot()
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		var me: String = GameState.local_player_id
 		for first: String in ["cove", "drip"]:
 			var other: String = "drip" if first == "cove" else "cove"
@@ -676,7 +666,7 @@ func test_a_farm_update_draws_the_refuge() -> String:
 	var held_guest: bool = FarmCommands.guest
 	var host: Farm = Farm.new()
 	host._set_up_farm(485)
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT))
 		for first: String in ["cove", "drip"]:
 			var other: String = "drip" if first == "cove" else "cove"
@@ -758,7 +748,7 @@ func _fan_drawn(view: PuckerLook.View, mark: String, off: bool, loaded: bool = f
 func test_do_job_opens_the_door_and_stops_the_fan() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var clock: Array = [GameClock.elapsed_days, GameClock.morning_waits]
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		var me: String = GameState.local_player_id
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 10.0)
 		GameClock.morning_waits = false
@@ -800,7 +790,7 @@ func test_do_job_opens_the_door_and_stops_the_fan() -> String:
 
 func test_load_sets_the_door_and_blades_immediately() -> String:
 	var held: Dictionary = SaveGame.snapshot()
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		GameState.pucker_state = {"mark": "drains", "day": 1}
 		var lake := PuckerLake.new()
 		root.add_child(lake)
@@ -825,7 +815,7 @@ func test_a_farm_update_opens_the_door_and_stops_the_fan() -> String:
 	var held_guest: bool = FarmCommands.guest
 	var host: Farm = Farm.new()
 	host._set_up_farm(486)
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		var day: int = GameClock.get_day_index()
 		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT))
 		GameState.pucker_state = {"mark": "q4", "day": day}
@@ -858,8 +848,8 @@ func test_a_farm_update_opens_the_door_and_stops_the_fan() -> String:
 
 ## In her chair, within reach of its foot, and the mouse meets her before the chair.
 func test_odile_sits_in_her_chair() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		var beach: Node = root.get_node("PuckerBeach")
 		var chair := beach.get_node("LifeguardChair") as Node3D
 		if view.odile.global_position.distance_to((chair.get_node("Seat") as Node3D).global_position) > 0.05:
@@ -879,13 +869,13 @@ func test_odile_sits_in_her_chair() -> String:
 
 
 func test_a_change_downward_and_a_view_freed() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
 		var other := Node3D.new()
 		root.add_child(other)
-		var plainly: PuckerLook.View = _view(other, cute)
+		var plainly: PuckerLook.View = _view(other)
 		var here := Node3D.new()
 		root.add_child(here)
-		var view: PuckerLook.View = _view(here, cute)
+		var view: PuckerLook.View = _view(here)
 		view.set_stage(6, false)
 		view.set_stage(0, true)
 		_run(view, 1.0)
@@ -928,7 +918,7 @@ func test_a_change_downward_and_a_view_freed() -> String:
 ## Live PuckerLake driven by pucker_do alone: never calls emit or set_stage.
 func test_do_job_drives_live_lake_stages_and_drum() -> String:
 	var held: Dictionary = SaveGame.snapshot()
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		var me: String = GameState.local_player_id
 		GameState.pucker_state = {"mark": "why", "day": 1}
 		GameState.quest_state["the_stone_that_quit"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
@@ -970,7 +960,7 @@ func _painted_on(label: Label3D) -> Rect2:
 ## What comes between two stages: the basket until the drum takes its place, the drum before stage 3
 ## and the raft before stage 4, each standing at full size on a load.
 func test_things_between_the_stages() -> String:
-	return _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
 		for mark: String in PuckerCase.ORDER:
 			var idx: int = PuckerCase.ORDER.find(mark)
 			var has: Array = PuckerCase.features({"mark": mark, "day": 1})
@@ -1015,7 +1005,7 @@ func test_things_between_the_stages() -> String:
 ## A square is sounded: the raft goes out to it and is home again after three seconds.
 func test_the_raft_goes_out_and_comes_home() -> String:
 	var held: Dictionary = SaveGame.snapshot()
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		var me: String = GameState.local_player_id
 		GameState.quest_state["how_much_lake"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 		GameState.pucker_state = {"mark": "line", "day": 1}
@@ -1063,7 +1053,7 @@ func test_the_raft_goes_out_and_comes_home() -> String:
 ## several in one update send it nowhere.
 func test_the_raft_stays_when_several_squares_come_at_once() -> String:
 	var held: Dictionary = SaveGame.snapshot()
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.sound_at()))
 		for row: Array in [
 			[["a"], "line", ["a", "b"], "b"], [["b"], "line", ["b", "c", "a"], ""], [[], "line", ["d", "a"], ""], [[], "line", ["c"], "c"],
@@ -1097,7 +1087,7 @@ func test_the_raft_stays_when_several_squares_come_at_once() -> String:
 ## A real load, with somebody by the lake: farm_loaded, then pucker_changed, and nothing plays.
 func test_a_real_load_does_not_play_the_change() -> String:
 	var held: Dictionary = SaveGame.snapshot()
-	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+	var problem: String = _on_a_lake(func(root: Node3D) -> String:
 		GameState.pucker_state = {"mark": "q5", "day": 1}
 		var farm: Dictionary = GameState.farm_to_dict()
 		GameState.pucker_state = {"mark": "q1", "day": 1}
@@ -1131,8 +1121,8 @@ class Moves extends Node3D:
 
 
 func test_odile_turns_to_visitors_and_then_rests() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		var me: String = GameState.local_player_id
 		CoopWalkers.stand(me, Vector3.ZERO)
 		var moves := Moves.new()
