@@ -706,7 +706,7 @@ func _visits(scene: WalkAreaScene) -> String:
 		GameState.burrow_end_state["last"] = 6
 		_note(BurrowEndRoom.hint("chairs"))
 		scene._on_burrow_station("chairs")
-		_note(scene._hint.text)
+		_note(visit.panel._speaker.text + ": " + visit.panel._words.text)  # Her greeting opens the talk.
 		visit.panel.free()
 	_note(QuestGuide.where_is("lin")["name"])
 	CoopSession._burrow_notice(false)
