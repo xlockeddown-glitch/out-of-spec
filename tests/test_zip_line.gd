@@ -82,9 +82,12 @@ func _interrupt(hub: HullabalooHub, left: Array[String], reason: String) -> Stri
 	_open(hub)
 	if shut != Zip.Tall.line("look") or click.verb != Zip.Tall.line("Grip"):
 		return "The grip offers a ride while it is shut, or none when open."
+	var home: Vector3 = _handle(hub)
 	hub._use_field("Grip")
 	for i: int in 181:
 		hub.zip_line._physics_process(1.0 / 60)
+	if _handle(hub).is_equal_approx(home):
+		return "The handle stayed behind."
 	var at: float = hub.zip_line._time
 	hub.zip_line.start()
 	if not hub.zip_line.riding or hub.zip_line._time != at or hub._can_prompt(hub.get_node("GripClick")):
@@ -103,7 +106,14 @@ func _interrupt(hub: HullabalooHub, left: Array[String], reason: String) -> Stri
 			hub.get_tree().paused = false
 		"focus": hub.zip_line.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 		"exit": hub.get_parent().remove_child(hub)
+	if not _handle(hub).is_equal_approx(home):
+		return "The handle did not come back for the next rider on %s." % reason
 	return "" if _grounded(hub) else "Left in the air or outside the map on " + reason
+
+# Where the handle is drawn: the first vertex of its part of the shared mesh.
+func _handle(hub: HullabalooHub) -> Vector3:
+	var drawn: PackedVector3Array = hub.zip_line.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	return drawn[hub.zip_line._grip_at]
 
 func test_clearance_cost_and_camera() -> String:
 	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
