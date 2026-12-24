@@ -110,6 +110,45 @@ func _interrupt(hub: HullabalooHub, left: Array[String], reason: String) -> Stri
 		return "The handle did not come back for the next rider on %s." % reason
 	return "" if _grounded(hub) else "Left in the air or outside the map on " + reason
 
+## From the camera the tower stands before the grip, so a mouse on the grip rests on the tower.
+func test_a_mouse_on_the_tower_leaves_the_grip_alone() -> String:
+	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var tower := hub.get_node("TowerClick") as Clickable
+		var grip := hub.get_node("GripClick") as Clickable
+		var bodies: Array[Node] = hub.get_node("Town/Footnotes").find_children("Tower*", "StaticBody3D", true, false)
+		if bodies.is_empty() or bodies.any(func(body: StaticBody3D) -> bool: return body.input_ray_pickable):
+			return "The tower's solid takes the mouse."
+		for verb: String in ["look", "Grip"]:
+			hub.walker.position = HullabalooTown.spot(Footnotes.TOWER + Vector2(-3.2, 2.6))
+			await _frames(hub)
+			if not tower.enabled or not tower.input_ray_pickable:
+				return "The tower lost its card."
+			tower.set_hover(true)
+			if verb == "Grip":
+				_open(hub)
+			hub.walker.position = HullabalooTown.spot(Footnotes.LAUNCH)
+			await _frames(hub)
+			if tower.input_ray_pickable or hub._keyboard_pick() != grip or grip.verb != Zip.Tall.line(verb):
+				return "The tower keeps the grip from a player (%s)." % verb
+			tower.set_hover(true)
+			if Clickable.hovered == tower:
+				return "The tower's card can still be picked at the grip."
+		return "")
+
+func _frames(hub: HullabalooHub) -> void:
+	for i: int in 3:
+		await hub.get_tree().process_frame
+
+func test_the_fallen_footnote_goes_when_it_is_found() -> String:
+	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var lying: Dictionary = {}
+		for stage: String in ["", "asked", "found", "chosen"]:
+			GameState.side_state[ID].merge({"stage": stage, "pick": "footnote" if stage == "chosen" else ""}, true)
+			GameState.side_changed.emit()
+			var tip: Vector3 = HullabalooTown.spot_in(Zip.Tall.TIP, 0)
+			lying[stage] = Array(hub.zip_line.mesh.get_faces()).filter(func(p: Vector3) -> bool: return p.distance_to(tip) < 1.0).size()
+		return "" if lying[""] == lying.asked and lying.found < lying.asked and lying.chosen == lying.found else "Corners at the shadow's tip: %s." % lying)
+
 func test_clearance_cost_and_camera() -> String:
 	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 		await hub.get_tree().physics_frame

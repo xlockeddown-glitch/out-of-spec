@@ -360,6 +360,8 @@ func _process(delta: float) -> void:
 	if _keyboard_target != null and _toast_left <= 0.0:
 		_hint.text = _keyboard_target.hint
 	_follow_big_loud()
+	# Seen from the camera the tower stands before the grip: next to the grip, its card gives way.
+	(get_node("TowerClick") as Clickable).enabled = distance_to("Grip") > GRIP_NEAR_M
 	if distance_to("BigLoud") <= HAIL_M and not _hailed_people.get(BigLoud.CARD_ID, false):
 		slam_card.offer(DataManager.get_record(&"slam_cards", BigLoud.CARD_ID, "cards"))
 		if GameSettings.seen_slam_cards(GameState.local_player_id).has(BigLoud.CARD_ID):

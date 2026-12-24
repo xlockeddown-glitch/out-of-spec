@@ -47,12 +47,13 @@ func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 
 func refresh(farm: Node) -> void:
 	var row: Dictionary = farm.side_state[Tall.ID]
-	var pick: String = row.pick if row.stage == "chosen" else ""
+	# Somebody took the fallen footnote along; it hangs or is painted once it is chosen.
+	var pick: String = row.pick if row.stage == "chosen" else "found" if row.stage == "found" else ""
 	if _pick == pick:
 		return
 	_pick = pick
 	var click := hub.get_node("GripClick") as Clickable
-	click.verb = Tall.line("Grip" if pick != "" else "look")
+	click.verb = Tall.line("Grip" if row.stage == "chosen" else "look")
 	click.hint = click.verb
 	var kit := MoonKit.new(HullabalooTown.GROUND)
 	for i: int in 2:

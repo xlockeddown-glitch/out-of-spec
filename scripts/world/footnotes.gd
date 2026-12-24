@@ -182,6 +182,7 @@ func _set_down(title: String, mesh: Mesh, shapes: Array[Shape3D], frames: Array[
 		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if title == "Tower":
 		OccluderFade.convert_mesh(crowd.mesh)
+		body.input_ray_pickable = false  # Its card and the grip behind it have boxes of their own.
 	body.add_child(drawn)
 
 
@@ -408,6 +409,8 @@ func _beyond() -> void:
 # Share the wire's paint surface so only the lettering needs separate draws.
 func inscription(parent: Node3D, kit: MoonKit, pick: String, tip: Vector2) -> Array[Label3D]:
 	var labels: Array[Label3D] = []
+	if pick == "found":
+		return labels
 	if pick == "":
 		kit.box(HullabalooTown.spot_in(tip, 0.032), Vector3(1.1, 0.04, 0.62), HullabalooTown.MUSTARD)
 		return labels
