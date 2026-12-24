@@ -94,11 +94,18 @@ static func rockfall(pile: Node3D) -> void:
 			var wide: float = 0.08 + 0.06 * CaveRocks._pick(i, 83)
 			small.append(Vector4(cos(turn) * reach, wide * 0.28, sin(turn) * reach * 0.88, wide))
 		_scatter(stones, small, CaveRocks.SMALL))
-	RoundKit.node(pile, "SnappedProp", "mine_snapped_prop", func(kit: RoundKit) -> void:
-		timber(kit, Vector3(-0.5, 0.07, 0.36), Vector3(-0.2, 0.6, 0.16), 0.075, true, 4))
-	RoundKit.node(pile, "PropEnd", "mine_prop_end", func(kit: RoundKit) -> void:
-		timber(kit, Vector3(0.56, 0.07, 0.12), Vector3(0.22, 0.09, 0.44), 0.07, true, 3))
+	_snapped_prop(pile, "SnappedProp", Vector3(-0.5, 0.07, 0.36), Vector3(-0.2, 0.6, 0.16))
+	_snapped_prop(pile, "PropEnd", Vector3(0.56, 0.07, 0.12), Vector3(0.22, 0.09, 0.44))
 	RoundKit.node(pile, "BentRail", "mine_bent_rail", _bent_rail)
+
+
+## Both are one mesh, 0.6 m long until it is laid from `from` to `to`.
+static func _snapped_prop(pile: Node3D, node_name: String, from: Vector3, to: Vector3) -> void:
+	var part: MeshInstance3D = RoundKit.node(pile, node_name, "mine_snapped_prop", func(kit: RoundKit) -> void:
+		timber(kit, Vector3.ZERO, Vector3(0, 0.6, 0), 0.075, true, 3))
+	var way: Vector3 = (to - from).normalized()
+	var side: Vector3 = way.cross(Vector3.BACK).normalized()
+	part.transform = Transform3D(Basis(side, way * (from.distance_to(to) / 0.6), side.cross(way)), from)
 
 
 static func _heap(parent: Node3D, node_name: String, key: String, draw: Callable) -> void:
@@ -231,7 +238,7 @@ static func shored_arch(arch: Node3D, span: float, height: float) -> void:
 			Vector3(x, height, 0), Vector3(0, 0 if side > 0 else 180, 0))
 	RoundKit.node(arch, "Cap", key + "cap", func(kit: RoundKit) -> void:
 		timber(kit, Vector3(-span * 0.5 - 0.26, cap_y, 0), Vector3(span * 0.5 + 0.26, cap_y, 0), 0.15, false, 6))
-	for side: float in [-1.0, 1.0]:  # The same pole, turned about.
-		RoundKit.node(arch, "Lagging%s" % ("Back" if side > 0.0 else "Front"), key + "lagging", func(kit: RoundKit) -> void:
-			timber(kit, Vector3(-span * 0.5 - 0.15, cap_y + 0.13, 0.14), Vector3(span * 0.5 + 0.05, cap_y + 0.13, 0.14), 0.07, false, 4),
-			Vector3.ZERO, Vector3(0, 0 if side > 0.0 else 180, 0))
+	for side: float in [-1.0, 1.0]:  # Two thin poles on top: the cap log again, drawn thinner.
+		var pole: MeshInstance3D = RoundKit.node(arch, "Lagging%s" % ("Back" if side > 0.0 else "Front"), key + "cap", Callable())
+		pole.transform = Transform3D(Basis.from_euler(Vector3(0, 0.0 if side > 0.0 else PI, 0)) * Basis.from_scale(Vector3(0.93, 0.47, 0.47)),
+			Vector3(0, cap_y * 0.53 + 0.13, 0.14 * side))
