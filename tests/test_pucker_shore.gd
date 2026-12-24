@@ -130,7 +130,7 @@ func test_no_stone_or_bank_where_people_stand() -> String:
 				var at := Vector2(spot.x, spot.z)
 				if PuckerLake.groove_gap_m(at) < 1.0:
 					continue
-				if _is_kept_clear(at) and spot.y > maxf(PuckerLook._ground(at), PuckerLake.WATER_LEVEL_M) + 0.03:
+				if (_is_kept_clear(at) or PuckerLook.DOCK_CLEAR.has_point(at)) and spot.y > maxf(PuckerLook._ground(at), PuckerLake.WATER_LEVEL_M) + 0.03:
 					return "%s covers a place people stand, at %s." % [called, at]
 				if PuckerLook.DOCK_CLEAR.has_point(at) and spot.y > maxf(PuckerLook._over(at, 0.2), PuckerLake.WATER_LEVEL_M) + 0.1:
 					return "%s stands up through the dock at %s." % [called, at]
