@@ -33,6 +33,7 @@ static func _ensure() -> void:
 
 static func _build() -> void:
 	var rows: Array[Dictionary] = []
+	rows.append_array(MaybeYard.doors())  # Slice 604: from the shed to the Test Yard, and out to the farm.
 	for entry: Dictionary in rows:
 		register(entry)
 

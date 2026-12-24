@@ -11,6 +11,9 @@ const PARK_STOPPED_MPS: float = ColonyRuin.PARK_STOPPED_MPS
 const PARK_PAD_SIZE := ColonyRuin.PARK_PAD_SIZE
 const FOOTPRINT_AT := Vector2(-59, -43)
 const FOOTPRINT_HALF := Vector2(9, 6)
+## The Test Yard's gate behind the pad, and where people come out of it (slice 604).
+const GATE_AT := Vector2(-56, -48.4)
+const GATE_SPOT := Vector2(-56, -47.4)
 const DIG_REFUSAL: String = "Leave the ground under The Maybe clear."
 const VERB: String = "Visit The Maybe"
 const SIGN_COLORS := {"maybe": Color("#764728"), "yes": Color("#166745"), "oops": Color("#b03347")}
@@ -165,4 +168,13 @@ static func build_pad() -> ParkingPad:
 	pad.add_child(shape)
 	for side: int in [-1, 1]:
 		LandmarkDressing.paint(pad, Vector2(0, side * 2.3), Vector2(2.3, 0.12), Color("#ffdc8c"))
+	# The yard's gate comes with the pad, so it stands wherever the pad is built.
+	var gate := MaybeYardProps.farm_gate()
+	gate.position = Vector3(GATE_AT.x, Terrain.height(GATE_AT, {}, true), GATE_AT.y) - pad.position
+	pad.add_child(gate)
 	return pad
+
+
+## Where a player stands who comes out at the yard's gate.
+static func gate_spot() -> Vector3:
+	return Vector3(GATE_SPOT.x, Terrain.height(GATE_SPOT, {}, true), GATE_SPOT.y)

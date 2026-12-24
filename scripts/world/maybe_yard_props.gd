@@ -1,0 +1,345 @@
+class_name MaybeYardProps
+extends RefCounted
+## The things in the Test Yard (slice 604), one function each, so slice 623 can swap the art of
+## one without touching the rest. Each returns a node with its middle on the floor. A piece that
+## stops a walker is a group of its own: its drawn parts and the solid that fits them.
+## Sizes and colors are [PLACEHOLDER].
+
+const CREAM := Color("#fff0ce")
+const WOOD := Color("#935435")
+const BRICK := Color("#c9705a")
+const BRASS := Color("#e7aa47")
+const TEAL := Color("#369c98")
+const STEEL := Color("#9fb0b4")
+const RUST := Color("#a8603c")
+const CLOUD := Color("#8d9bb8")
+const RED := Color("#c34843")
+const INK := Color("#453443")
+const LAMP := Color("#ffb35c")
+const SOLID_M: float = 1.6  ## Tall enough that nobody hops over.
+const PLANS: Dictionary[String, String] = {
+	"plan_umbrella": "SHOE UMBRELLA", "plan_ladder": "LADDER FOR ONE LEG", "plan_silence": "A LOUDER SILENCE",
+}
+
+
+static var _sphere: SphereMesh
+static var _drums: Dictionary[Vector3, CylinderMesh] = {}
+
+
+static func _part(into: Node3D, mesh: Mesh, at: Vector3, tint: Color, turn: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var part := TunnelLook.part(mesh, at, TunnelLook.flat_mat(tint), turn)
+	into.add_child(part)
+	return part
+
+
+static func box(into: Node3D, at: Vector3, size: Vector3, tint: Color, turn: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	return _part(into, CuteLook.box_mesh(size), at, tint, turn)
+
+
+static func ball(into: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
+	var mesh := TunnelLook.sphere(0.5)
+	mesh.radial_segments = 14
+	mesh.rings = 7
+	var part := _part(into, mesh, at, tint)
+	part.scale = size
+	return part
+
+
+## `top` is the radius at the upper end, when it differs.
+static func drum(into: Node3D, at: Vector3, radius: float, height: float, tint: Color, turn: Vector3 = Vector3.ZERO, top: float = -1.0) -> MeshInstance3D:
+	var key := Vector3(radius, height, top)
+	if not _drums.has(key):
+		var mesh := TunnelLook.cylinder(radius, height)
+		mesh.top_radius = radius if top < 0.0 else top
+		mesh.radial_segments = 16 if radius > 0.3 else 8
+		mesh.rings = 0
+		_drums[key] = mesh
+	return _part(into, _drums[key], at, tint, turn)
+
+
+static func _glow(part: MeshInstance3D, tint: Color, energy: float) -> void:
+	part.material_override = TunnelLook.glow_mat(tint, energy)
+
+
+## Two eyes that look along +Z.
+static func _eyes(into: Node3D, at: Vector3, apart: float, size: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		ball(into, at + Vector3(side * apart, 0, 0), Vector3(size, size * 1.3, size * 0.5), INK)
+
+
+static func _group(into: Node3D, named: String, at: Vector3 = Vector3.ZERO) -> Node3D:
+	var group := Node3D.new()
+	group.name = named
+	group.position = at
+	into.add_child(group)
+	return group
+
+
+static func _solid(into: Node3D, form: Shape3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.shape = form
+	shape.position = Vector3.UP * SOLID_M * 0.5
+	body.add_child(shape)
+	into.add_child(body)
+
+
+static func solid_box(into: Node3D, wide: float, deep: float) -> void:
+	var form := BoxShape3D.new()
+	form.size = Vector3(wide, SOLID_M, deep)
+	_solid(into, form)
+
+
+static func solid_drum(into: Node3D, radius: float) -> void:
+	var form := CylinderShape3D.new()
+	form.radius = radius
+	form.height = SOLID_M
+	_solid(into, form)
+
+
+static func words(into: Node3D, text: String, at: Vector3, tint: Color, pixel: float, turn: Vector3 = Vector3.ZERO) -> Label3D:
+	var label := Label3D.new()
+	label.text = PlayerText.glue(text)
+	label.font_size = 64
+	label.pixel_size = pixel
+	label.outline_size = 0
+	label.modulate = tint
+	label.position = at
+	label.rotation_degrees = turn
+	into.add_child(label)
+	return label
+
+
+# --- The four spots -----------------------------------------------------------------
+
+## A round oven that looks worried, with a mast for its cloud.
+static func cloud_oven() -> Node3D:
+	var root := Node3D.new()
+	root.name = "CloudOven"
+	var oven := _group(root, "Oven")
+	drum(oven, Vector3(0, 0.2, 0), 1.2, 0.4, BRICK, Vector3.ZERO, 1.12)
+	ball(oven, Vector3(0, 0.95, 0), Vector3(2.25, 2.2, 2.25), CREAM)
+	drum(oven, Vector3(0, 0.95, 0.95), 0.66, 0.34, BRASS, Vector3(90, 0, 0))
+	_glow(drum(oven, Vector3(0, 0.95, 1.0), 0.52, 0.34, LAMP, Vector3(90, 0, 0)), LAMP, 1.1)
+	_eyes(oven, Vector3(0, 1.72, 0.76), 0.24, 0.17)
+	for side: float in [-1.0, 1.0]:
+		box(oven, Vector3(side * 0.24, 1.9, 0.66), Vector3(0.24, 0.05, 0.1), WOOD, Vector3(0, 0, side * -20.0))
+	drum(oven, Vector3(0.55, 2.1, -0.4), 0.16, 0.7, BRICK, Vector3(0, 0, -9))
+	drum(oven, Vector3(-0.72, 2.0, -0.7), 0.06, 3.7, WOOD, Vector3(0, 0, 4))
+	box(oven, Vector3(-0.42, 3.8, -0.4), Vector3(1.3, 0.1, 0.1), WOOD, Vector3(0, -45, 0))
+	solid_drum(oven, 1.18)
+	return root
+
+
+## The small cloud over the oven. It hangs from its own middle, which is what it swings on.
+static func storm_cloud() -> Node3D:
+	var root := Node3D.new()
+	root.name = "StormCloud"
+	drum(root, Vector3(0, -0.3, 0), 0.015, 0.6, INK)
+	for lump: Array in [[Vector3(0, -0.85, 0), 0.8], [Vector3(-0.42, -0.95, 0.03), 0.58], [Vector3(0.44, -0.93, 0), 0.62],
+			[Vector3(0.14, -0.72, -0.12), 0.6], [Vector3(-0.18, -0.98, 0.2), 0.5]]:
+		ball(root, lump[0], Vector3(lump[1], lump[1] * 0.75, lump[1] * 0.8), CLOUD)
+	_eyes(root, Vector3(0.05, -0.86, 0.35), 0.13, 0.09)
+	for side: float in [-1.0, 1.0]:
+		box(root, Vector3(0.05 + side * 0.14, -0.74, 0.35), Vector3(0.15, 0.03, 0.05), INK, Vector3(0, 0, side * -22.0))
+	box(root, Vector3(0.05, -1.0, 0.42), Vector3(0.13, 0.03, 0.04), INK)
+	return root
+
+
+## Two tubs side by side, and the rack of what went in.
+static func dip_baths() -> Node3D:
+	var root := Node3D.new()
+	root.name = "DipBaths"
+	for hot: int in 2:
+		var tint: Color = RED if hot == 1 else TEAL
+		var tub := _group(root, "HotTub" if hot == 1 else "WarmTub", Vector3(hot * 2.4 - 1.2, 0, 0))
+		drum(tub, Vector3(0, 0.42, 0), 0.78, 0.8, tint, Vector3.ZERO, 0.94)
+		drum(tub, Vector3(0, 0.8, 0), 0.98, 0.12, CREAM)
+		drum(tub, Vector3(0, 0.84, 0), 0.82, 0.08, tint.lightened(0.55))
+		_eyes(tub, Vector3(0, 0.55, 0.86), 0.2, 0.13)
+		box(tub, Vector3(0, 0.34, 0.82), Vector3(0.24 if hot == 1 else 0.12, 0.05, 0.08), INK, Vector3(0, 0, 14.0 * hot))
+		box(tub, Vector3(0, 1.0, -0.82), Vector3(0.1, 1.5, 0.1), WOOD)
+		var tilt := Vector3(0, 0, 5.0 - hot * 9.0)
+		box(tub, Vector3(0, 1.62, -0.8), Vector3(1.1, 0.46, 0.08), CREAM, tilt)
+		words(tub, "100 °C" if hot == 1 else "20 °C", Vector3(0, 1.62, -0.75), INK, 0.0042, tilt)
+		solid_drum(tub, 0.98)
+	var rack := _group(root, "Rack", Vector3(-3.1, 0, -0.3))
+	for side: float in [-1.0, 1.0]:
+		box(rack, Vector3(side * 0.42, 0.6, 0), Vector3(0.1, 1.2, 0.45), WOOD, Vector3(0, 0, side * 3.0))
+	for shelf: int in 2:
+		box(rack, Vector3(0, 0.45 + shelf * 0.5, 0), Vector3(0.86, 0.06, 0.45), WOOD)
+		for sample: int in 3:
+			var tint: Color = [TEAL, BRASS, RED, CLOUD, CREAM, RUST][shelf * 3 + sample]
+			drum(rack, Vector3(sample * 0.26 - 0.26, 0.6 + shelf * 0.5, 0.05), 0.09, 0.24, tint, Vector3(0, 0, sample * 6.0 - 5.0), 0.07)
+	solid_box(rack, 0.95, 0.46)
+	return root
+
+
+## A tray as large as a door, on four springs, for one very small cup.
+static func tea_tray() -> Node3D:
+	var root := Node3D.new()
+	root.name = "TeaTray"
+	var tray := _group(root, "Tray")
+	for corner: Vector2 in [Vector2(-0.85, -0.38), Vector2(0.85, -0.38), Vector2(-0.85, 0.38), Vector2(0.85, 0.38)]:
+		for ring: int in 6:
+			drum(tray, Vector3(corner.x + 0.03 * (ring % 2), 0.07 + ring * 0.12, corner.y), 0.15 if ring % 2 == 0 else 0.1, 0.07, STEEL, Vector3(0, 0, 9))
+	var top := _group(tray, "Top", Vector3(0, 0.8, 0))
+	top.rotation_degrees = Vector3(0, 0, 3)
+	box(top, Vector3.ZERO, Vector3(2.2, 0.1, 1.2), BRASS)
+	for side: float in [-1.0, 1.0]:
+		box(top, Vector3(0, 0.08, side * 0.56), Vector3(2.2, 0.12, 0.08), RUST)
+		box(top, Vector3(side * 1.06, 0.08, 0), Vector3(0.08, 0.12, 1.2), RUST)
+	drum(top, Vector3(0.2, 0.065, 0.05), 0.11, 0.02, CREAM)
+	drum(top, Vector3(0.2, 0.12, 0.05), 0.05, 0.1, CREAM, Vector3.ZERO, 0.07)
+	ball(top, Vector3(0.29, 0.13, 0.05), Vector3(0.06, 0.07, 0.02), CREAM)
+	solid_box(tray, 2.2, 1.2)
+	return root
+
+
+## A kitchen for thimbles: one long counter with all a cook needs on it, very small.
+static func thimble_stove() -> Node3D:
+	var root := Node3D.new()
+	root.name = "ThimbleStove"
+	var counter := _group(root, "Counter")
+	box(counter, Vector3(0, 0.36, 0), Vector3(5.0, 0.72, 0.5), TEAL)
+	box(counter, Vector3(0, 0.76, 0), Vector3(5.2, 0.08, 0.56), CREAM)
+	for door: int in 4:
+		ball(counter, Vector3(door * 1.2 - 1.6, 0.45, 0.25), Vector3(0.09, 0.09, 0.06), BRASS)
+	drum(counter, Vector3(0, 1.02, 0), 0.24, 0.44, RED, Vector3.ZERO, 0.2)
+	drum(counter, Vector3(0, 1.26, 0), 0.22, 0.05, INK)
+	_glow(ball(counter, Vector3(0, 0.98, 0.2), Vector3(0.2, 0.14, 0.08), LAMP), LAMP, 1.0)
+	_eyes(counter, Vector3(0, 1.13, 0.21), 0.07, 0.05)
+	drum(counter, Vector3(0.16, 1.55, -0.1), 0.04, 0.6, INK, Vector3(0, 0, 6))
+	for pan: int in 5:
+		drum(counter, Vector3(0.6 + pan * 0.36, 0.84, 0.05), 0.12 - pan * 0.014, 0.08, STEEL)
+		box(counter, Vector3(0.6 + pan * 0.36, 0.86, 0.17), Vector3(0.03, 0.02, 0.16), INK)
+	for shelf: int in 2:
+		box(counter, Vector3(-1.5, 1.2 + shelf * 0.38, -0.12), Vector3(1.9, 0.05, 0.22), WOOD, Vector3(0, 0, 1.5 - shelf * 3.0))
+		for at: int in 8:
+			var tint: Color = [STEEL, BRASS, RED][(at + shelf) % 3]
+			drum(counter, Vector3(at * 0.22 - 2.27, 1.3 + shelf * 0.38, -0.1), 0.065, 0.14, tint, Vector3.ZERO, 0.045)
+	for side: float in [-1.0, 1.0]:
+		box(counter, Vector3(-1.5 + side * 0.9, 1.2, -0.16), Vector3(0.06, 0.86, 0.1), WOOD)
+	solid_box(counter, 5.2, 0.56)
+	return root
+
+
+# --- The heap, and what is off the ways ---------------------------------------------
+
+## Machines that did not make it out of the yard.
+static func machine_heap() -> Node3D:
+	var root := Node3D.new()
+	root.name = "MachineHeap"
+	var boiler := _group(root, "Boiler", Vector3(-0.35, 0, -0.45))
+	drum(boiler, Vector3(0, 0.72, 0), 0.7, 1.9, RUST, Vector3(0, 0, 90))
+	for end: float in [-1.0, 1.0]:
+		ball(boiler, Vector3(end * 0.95, 0.72, 0), Vector3(0.5, 1.4, 1.4), BRASS)
+	drum(boiler, Vector3(-0.4, 1.45, 0), 0.14, 0.4, INK, Vector3(0, 0, 18), 0.24)
+	solid_box(boiler, 2.4, 1.4)
+	var robot := _group(root, "Robot", Vector3(1.15, 0, 0.35))
+	box(robot, Vector3(0, 0.5, 0), Vector3(1.15, 1.0, 1.1), CLOUD, Vector3(0, 0, 4))
+	box(robot, Vector3(0.05, 1.28, 0), Vector3(0.8, 0.6, 0.7), CREAM, Vector3(0, 0, -16))
+	ball(robot, Vector3(-0.1, 1.34, 0.36), Vector3(0.24, 0.24, 0.1), INK)
+	box(robot, Vector3(0.24, 1.24, 0.36), Vector3(0.2, 0.05, 0.05), INK, Vector3(0, 0, -16))
+	solid_box(robot, 1.2, 1.1)
+	var gears := _group(root, "Gears", Vector3(-0.45, 0, 1.05))
+	for gear: int in 3:
+		var wide: float = 0.8 - gear * 0.17
+		var tint: Color = [BRASS, STEEL, RED][gear]
+		var up: float = 0.14 + gear * 0.25
+		drum(gears, Vector3(0, up, 0), wide - 0.08, 0.22, tint)
+		for tooth: int in 8:
+			var turn: float = TAU * tooth / 8.0
+			box(gears, Vector3(cos(turn) * (wide - 0.1), up, sin(turn) * (wide - 0.1)), Vector3(0.2, 0.18, 0.2), tint, Vector3(0, -rad_to_deg(turn), 0))
+	box(gears, Vector3(0.1, 1.15, 0.05), Vector3(0.07, 0.8, 0.07), WOOD, Vector3(0, 0, -6))
+	box(gears, Vector3(0.14, 1.42, 0.12), Vector3(1.1, 0.46, 0.06), CREAM, Vector3(0, 0, -6))
+	words(gears, "IT WORKED.\nONCE.", Vector3(0.14, 1.42, 0.16), INK, 0.0026, Vector3(0, 0, -6))
+	solid_drum(gears, 0.8)
+	return root
+
+
+## A plate of scones on a stool, behind the oven since Tuesday.
+static func scones() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Scones"
+	var stool := _group(root, "Stool")
+	drum(stool, Vector3(0, 0.25, 0), 0.32, 0.5, WOOD, Vector3.ZERO, 0.24)
+	drum(stool, Vector3(0, 0.53, 0), 0.34, 0.06, WOOD)
+	drum(stool, Vector3(0, 0.58, 0), 0.24, 0.04, CREAM, Vector3.ZERO, 0.3)
+	for scone: Vector3 in [Vector3(-0.11, 0.66, 0.05), Vector3(0.12, 0.66, 0.07), Vector3(0.01, 0.66, -0.12), Vector3(0.01, 0.77, 0.01)]:
+		ball(stool, scone, Vector3(0.21, 0.14, 0.19), BRASS)
+		ball(stool, scone + Vector3(0.02, 0.05, 0.02), Vector3(0.08, 0.05, 0.08), RUST)
+	solid_drum(stool, 0.34)
+	return root
+
+
+## One plan on the left wall; it faces +X. The drawing is small shapes, not paint.
+static func plan(id: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = id
+	root.rotation_degrees = Vector3(0, 90, 3.0 - PLANS.keys().find(id) * 3.0)
+	box(root, Vector3(0, 1.45, -0.05), Vector3(1.6, 1.3, 0.08), WOOD)
+	box(root, Vector3(0, 1.45, 0), Vector3(1.44, 1.14, 0.03), Color("#5f86ad"))
+	match id:
+		"plan_umbrella":
+			box(root, Vector3(0.02, 1.33, 0.03), Vector3(0.5, 0.13, 0.03), CREAM)
+			box(root, Vector3(-0.15, 1.44, 0.03), Vector3(0.18, 0.14, 0.03), CREAM)
+			box(root, Vector3(-0.15, 1.6, 0.03), Vector3(0.03, 0.24, 0.02), CREAM)
+			ball(root, Vector3(-0.15, 1.74, 0.03), Vector3(0.6, 0.2, 0.04), CREAM)
+		"plan_ladder":
+			box(root, Vector3(0, 1.58, 0.03), Vector3(0.05, 0.64, 0.03), CREAM, Vector3(0, 0, -8))
+			for rung: int in 4:
+				box(root, Vector3(0.05 + rung * 0.02, 1.36 + rung * 0.14, 0.03), Vector3(0.28, 0.04, 0.03), CREAM)
+		"plan_silence":
+			drum(root, Vector3(0, 1.58, 0.04), 0.09, 0.4, CREAM, Vector3(0, 0, 90), 0.2)
+			for wave: int in 3:
+				box(root, Vector3(-0.32 - wave * 0.1, 1.58, 0.03), Vector3(0.03, 0.2 + wave * 0.12, 0.02), CREAM)
+	words(root, PLANS[id], Vector3(0, 1.06, 0.03), CREAM, 0.0016)
+	box(root, Vector3(0.4, 1.76, 0.07), Vector3(0.5, 0.28, 0.02), CREAM, Vector3(0, 0, 14))
+	words(root, "NO", Vector3(0.4, 1.76, 0.09), RED, 0.0042, Vector3(0, 0, 14))
+	return root
+
+
+# --- Ways in and out ------------------------------------------------------------------
+
+## The door to the shed, from the yard. Faces +Z.
+static func back_door() -> Node3D:
+	var root := Node3D.new()
+	root.name = "BackDoor"
+	box(root, Vector3(0, 1.1, -0.12), Vector3(1.9, 2.3, 0.14), WOOD, Vector3(0, 0, 1.5))
+	box(root, Vector3(0, 1.0, -0.04), Vector3(1.45, 2.0, 0.1), TEAL, Vector3(0, 0, 1.5))
+	ball(root, Vector3(0.52, 1.0, 0.04), Vector3(0.14, 0.14, 0.14), BRASS)
+	box(root, Vector3(0, 1.62, 0.02), Vector3(1.0, 0.36, 0.05), CREAM, Vector3(0, 0, -4))
+	words(root, "TO THE SHED", Vector3(0, 1.62, 0.06), INK, 0.0021, Vector3(0, 0, -4))
+	return root
+
+
+## The way out: a low gate, so it hides nobody who stands behind it.
+static func gate() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Gate"
+	for side: float in [-1.0, 1.0]:
+		drum(root, Vector3(side * 0.95, 0.55, 0), 0.1, 1.1, WOOD, Vector3(0, 0, side * 4.0))
+		ball(root, Vector3(side * 0.95, 1.13, 0), Vector3(0.26, 0.22, 0.26), BRASS)
+	for slat: int in 5:
+		box(root, Vector3(slat * 0.34 - 0.68, 0.48, 0), Vector3(0.22, 0.72 + 0.08 * (slat % 2), 0.07), TEAL if slat % 2 == 0 else CREAM)
+	box(root, Vector3(0, 0.5, 0.06), Vector3(1.7, 0.42, 0.06), CREAM, Vector3(0, 0, 3))
+	words(root, "TO THE PAD", Vector3(0, 0.5, 0.1), INK, 0.003, Vector3(0, 0, 3))
+	return root
+
+
+## The same gate from the farm: tall, shut, and with a solid. Faces +Z.
+static func farm_gate() -> Node3D:
+	var root := Node3D.new()
+	root.name = "YardGate"
+	for side: float in [-1.0, 1.0]:
+		drum(root, Vector3(side * 1.05, 1.1, 0), 0.13, 2.2, WOOD)
+		ball(root, Vector3(side * 1.05, 2.25, 0), Vector3(0.34, 0.3, 0.34), BRASS)
+	for slat: int in 6:
+		box(root, Vector3(slat * 0.36 - 0.9, 0.95, 0), Vector3(0.32, 1.7 + 0.12 * (slat % 2), 0.1), TEAL if slat % 2 == 0 else CREAM)
+	box(root, Vector3(0, 1.3, 0.09), Vector3(1.8, 0.62, 0.07), CREAM, Vector3(0, 0, -3))
+	words(root, MaybeYard.FARM_SIGN, Vector3(0, 1.3, 0.14), INK, 0.0026, Vector3(0, 0, -3))
+	solid_box(root, 2.4, 0.3)
+	return root
