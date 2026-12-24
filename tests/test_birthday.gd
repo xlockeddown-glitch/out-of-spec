@@ -154,14 +154,18 @@ func test_party_saves_sleep_and_overdue_call() -> String:
 		GameClock.elapsed_days = 125.9
 		GameClock.advance(0.2)
 		var ok: bool = calls.is_empty() and GameState.side_state[ID].stage == "party"
-		GameClock.advance(3.0)
-		ok = ok and calls == [128] and GameState.side_state[ID].stage == "rung"
+		GameClock.advance(1.0)
+		ok = ok and calls == [128]
+		GameClock.advance(2.0)
+		ok = ok and SaveGame.restore(party.duplicate(true)) == ""
+		GameClock.advance(123.0)
+		ok = ok and calls == [128, 128] and GameState.side_state[ID].stage == "rung"
 		party.clock.elapsed_days = 150.0
 		var why: String = SaveGame.restore(party)
 		for i: int in 2:
 			GameState.update_quests_on_load()
 		GameState.phone_message.disconnect(hear)
-		return "" if ok and why == "" and calls == [128, 151] and GameState.side_state[ID].stage == "rung" else "Expected a single call per timeline: %s %s" % [calls, why])
+		return "" if ok and why == "" and calls == [128, 128, 151] and GameState.side_state[ID].stage == "rung" else "Expected a single call per timeline: %s %s" % [calls, why])
 
 func test_height_marks_do_not_count_as_a_present() -> String:
 	return solo._with_farm(func(farm: Node, walkers: Node) -> String:

@@ -1537,7 +1537,7 @@
       "offer_line": "We have come down for Juniper's birthday. She turns 24 on Tuesday. Might you hold the other end of the bunting? In triplicate, if possible.",
       "steps": [
         {"id": "asked", "text": "Help Wendell hang the bunting down in B Shift.", "check": "side_stage", "quest": "eight_months_late", "is": ["asked", "aged", "told", "gathered", "party", "rung"]},
-        {"id": "aged", "text": "Compare the timecards with the shift log. Work out Juniper's age in Earth days.", "check": "side_stage", "quest": "eight_months_late", "is": ["aged", "told", "gathered", "party", "rung"]},
+        {"id": "aged", "text": "Compare the timecards with the shift log. How many extra Earth days has Juniper lived?", "check": "side_stage", "quest": "eight_months_late", "is": ["aged", "told", "gathered", "party", "rung"]},
         {"id": "told", "text": "Tell Wendell quietly at the shift log.", "check": "side_stage", "quest": "eight_months_late", "is": ["told", "gathered", "party", "rung"]},
         {"id": "gathered", "text": "Go down the ladder to the Deep Lockers. Find six parcels put by for the right day.", "check": "side_stage", "quest": "eight_months_late", "is": ["gathered", "party", "rung"]},
         {"id": "party", "text": "Bring the presents to Juniper in B Shift.", "check": "side_stage", "quest": "eight_months_late", "is": ["party", "rung"]}
