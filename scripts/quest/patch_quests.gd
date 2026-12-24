@@ -230,7 +230,10 @@ static func wanted(farm: Node, who: String) -> Dictionary:
 		if me.distance_to(stake) <= 2.8 and (job == "" or me.distance_to(stake) < me.distance_to(at)):
 			at = stake
 			job = "talk" if row.stage in ["", "measured", "told"] and offered(farm) else "sign"
-		if row.stage in ["asked", "summed"] and me.distance_to(gauge_at(farm)) <= 1.6 and offered(farm):
-			at = gauge_at(farm)
+		# The gauge's 1.6 m reach overlaps the hatch when the well stands close. The nearer spot keeps E.
+		var gauge: Vector2 = gauge_at(farm)
+		if row.stage in ["asked", "summed"] and me.distance_to(gauge) <= 1.6 and offered(farm) \
+				and (job == "" or me.distance_to(gauge) < me.distance_to(at)):
+			at = gauge
 			job = "gauge"
 	return {} if job == "" else {"at": at, "verb": line("read_sign" if job == "sign" else job), "job": job}

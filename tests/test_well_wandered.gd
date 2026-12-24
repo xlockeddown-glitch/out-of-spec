@@ -208,6 +208,20 @@ func test_stake_moves_and_plate_sits_on_base() -> String:
 		props.free()
 		return why)
 
+func test_gauge_yields_to_a_nearer_hatch() -> String:
+	return First.new()._with_farm(func(farm: Node, w: Node) -> String:
+		Offers._before_patch(farm)
+		farm.side_quests()
+		farm.side_state[P.ID].stage = "asked"
+		var hatch: Vector2 = P.HATCH_AT
+		var gauge: Vector2 = hatch + Vector2(0, -2.8)
+		farm.well_state.site = [gauge.x, gauge.y - 2.8]
+		w.stand(Host, ClaimPatch.ground(hatch + Vector2(0, -1.3)))
+		if P.wanted(farm, Host).get("job", "") == "gauge":
+			return "Gauge stole E from the hatch."
+		w.stand(Host, ClaimPatch.ground(gauge + Vector2(0.4, 0)))
+		return "" if P.wanted(farm, Host).get("job", "") == "gauge" else "Gauge lost its own spot.")
+
 func test_pump_and_gauge() -> String:
 	var world := preload("res://tests/test_claim_world.gd").new()
 	var saved: Dictionary = world._saved()
