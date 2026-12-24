@@ -48,8 +48,8 @@ func _bounds(points: PackedVector3Array) -> AABB:
 	return box
 
 
-## The box of every lump: triangles that hang together by their corners.
-func _lumps(corners: PackedVector3Array) -> Array[AABB]:
+## Which lump each corner belongs to: triangles that hang together by their corners are one lump.
+func _lump_of(corners: PackedVector3Array) -> PackedInt32Array:
 	var ids: Dictionary[Vector3i, int] = {}
 	var up := PackedInt32Array()
 	var of := PackedInt32Array()
@@ -67,9 +67,17 @@ func _lumps(corners: PackedVector3Array) -> Array[AABB]:
 	for i: int in range(0, of.size(), 3):
 		up[top.call(of[i + 1])] = top.call(of[i])
 		up[top.call(of[i + 2])] = top.call(of[i])
+	for i: int in of.size():
+		of[i] = top.call(of[i])
+	return of
+
+
+## The box of every lump.
+func _lumps(corners: PackedVector3Array) -> Array[AABB]:
+	var of: PackedInt32Array = _lump_of(corners)
 	var boxes: Dictionary[int, AABB] = {}
 	for i: int in of.size():
-		var id: int = top.call(of[i])
+		var id: int = of[i]
 		boxes[id] = boxes[id].expand(corners[i]) if id in boxes else AABB(corners[i], Vector3.ZERO)
 	return Array(boxes.values(), TYPE_AABB, &"", null)
 
@@ -253,6 +261,17 @@ func test_round_shapes_face_outward() -> String:
 				against += 1
 		if volume <= 0.0 or against > 0:
 			return "The %s has volume %.3f and %d faces lit from behind." % [shape, volume / 6.0, against]
+		# The same for each loose part, a sawn end or a knot, seen from the shape's middle.
+		var corners: PackedVector3Array = kit.mesh().get_faces()
+		var middle: Vector3 = _bounds(corners).get_center()
+		var of: PackedInt32Array = _lump_of(corners)
+		var parts: Dictionary[int, float] = {}
+		for i: int in range(0, of.size(), 3):
+			var out: Vector3 = (corners[i + 2] - corners[i]).cross(corners[i + 1] - corners[i])
+			parts[of[i]] = parts.get(of[i], 0.0) + out.dot(corners[i] - middle)
+		for id: int in parts:
+			if parts[id] <= 0.0:
+				return "A part of the %s is inside out, at %s." % [shape, corners[of.find(id)]]
 	return ""
 
 
@@ -324,10 +343,24 @@ func test_every_free_spot_in_the_yard_is_still_free() -> String:
 	return ""
 
 
+## The corners, and points on every triangle between them: a beam has corners only at its ends.
+func _filled(corners: PackedVector3Array) -> PackedVector3Array:
+	var out: PackedVector3Array = corners.duplicate()
+	for i: int in range(0, corners.size(), 3):
+		var a: Vector3 = corners[i]
+		var ab: Vector3 = corners[i + 1] - a
+		var ac: Vector3 = corners[i + 2] - a
+		var steps: int = ceili(maxf(maxf(ab.length(), ac.length()), (ac - ab).length()) / 0.1)
+		for j: int in steps + 1:
+			for k: int in steps + 1 - j:
+				out.append(a + ab * (float(j) / steps) + ac * (float(k) / steps))
+	return out
+
+
 func test_the_way_under_the_arch_is_as_wide_and_high_as_before() -> String:
 	var arch: Node3D = _arch()
 	var problem: String = ""
-	for p: Vector3 in _drawn(arch):
+	for p: Vector3 in _filled(_drawn(arch)):
 		var in_from_post: float = SPAN * 0.5 - absf(p.x)
 		# Clear of the shoes low down, of the logs up to the braces, and of the braces under the cap.
 		var room: float = 0.215 if p.y < 0.25 else (0.17 if p.y < HIGH - 0.7 else 0.62)
