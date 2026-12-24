@@ -6,6 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
@@ -345,7 +346,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# locked host rover. Other work (the bench, the board) is not the rover's.
 	if reason == "" and (action in AT_CELL or action.begins_with(&"move_rover")) and _farm().has_method(&"tractor_locked") and _farm().tractor_locked(GameState.ROVER) and player_id == GameState.HOST_PLAYER_ID and _farm().rover_for(player_id) == GameState.ROVER and not _walkers().is_out(player_id) and not _walkers().is_riding(player_id):
 		reason = GameState.TRACTOR_LOCK_TEXT
-	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON:
+	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON \
+			and not action.begins_with(&"side_"):  # Each quest checks the sender's walker.
 		reason = MOON_REFUSAL
 	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
 		if _builds_while_away(action, player_id):

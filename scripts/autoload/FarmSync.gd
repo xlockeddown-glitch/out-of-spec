@@ -134,6 +134,7 @@ const SHOWN_BY: Dictionary = {
 	&"burrow_end_changed": ["burrow_end_state"],
 	&"elevator_changed": ["elevator_state"],
 	&"umbra_changed": ["umbra_state"],  # Slice 560
+	&"side_changed": ["side_state"],
 	&"short_changed": ["short_state"],
 	&"old_std_changed": ["old_std_state"],
 	&"line_changed": ["line_state"],

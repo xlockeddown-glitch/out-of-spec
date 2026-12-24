@@ -1,0 +1,12 @@
+{
+  "card": {
+    "close": "Close",
+    "answer": "Answer",
+    "clear": "Clear",
+    "number": "Enter a number.",
+    "refused": "You can't do that here yet.",
+    "late": "The day has ended. Your choice stands.",
+    "reading": "{name}  {value} {unit}"
+  },
+  "quests": {}
+}
