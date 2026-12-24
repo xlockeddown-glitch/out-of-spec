@@ -72,7 +72,11 @@ func _in_dome() -> bool:
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(_card) or not _in_dome():
 		return
-	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
+	if event is InputEventJoypadMotion:
+		# The left stick walks the pointer; under this it is only at rest.
+		if absf((event as InputEventJoypadMotion).axis_value) >= DomePadPointer.STICK_REST:
+			_reset_quiet()
+	elif event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		if event.is_pressed() and not event.is_echo():
 			_reset_quiet()
 

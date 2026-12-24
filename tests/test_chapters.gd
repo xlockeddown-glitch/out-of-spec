@@ -104,6 +104,13 @@ func _key(code: Key, echo: bool = false) -> void:
 	_root().push_input(event)
 
 
+func _stick(value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = value
+	_root().push_input(event)
+
+
 func _pad(button: JoyButton) -> void:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
@@ -334,7 +341,13 @@ func test_5_quiet_moment_blockers_and_dome_reset() -> String:
 			watch.step(1.9)
 			if watch._card != null:
 				err = "Dome press did not restart 2 s wait."
+		if err == "":
+			_stick(0.8)
+			watch.step(1.9)
+			if watch._card != null:
+				err = "A push of the stick in the dome did not restart the 2 s wait."
 			else:
+				_stick(0.1)  # at rest: a worn stick may not hold the card back for good
 				watch.step(0.15)
 				if watch._card == null:
 					err = "Dome card did not open after 2 s quiet."
