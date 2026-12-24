@@ -508,11 +508,14 @@ func test_repeatable_geometry_and_budget() -> String:
 	var farm: Node = FARM.instantiate()
 	var world: Node3D = farm.get_node(WORLD)
 	var walls: PackedVector2Array = WestRiver.bridge_walls()
-	# The fastest of three, so a busy PC doesn't fail it.
+	# The fastest of at least three builds. A busy PC gets up to twenty tries at the
+	# same limit: a slow builder stays slow on every one of them.
 	var fastest: int = 1 << 40
 	var problem: String = ""
 	var first: Array[PackedVector3Array] = []
-	for repeat: int in 3:
+	for repeat: int in 20:
+		if repeat >= 3 and fastest <= 50000:
+			break
 		var river := WestRiver.new()
 		var pieces: Array[Node3D] = []
 		var start: int = Time.get_ticks_usec()
