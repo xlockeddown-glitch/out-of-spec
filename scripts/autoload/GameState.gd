@@ -1995,8 +1995,10 @@ func saved_to_dict(fields: Array) -> Dictionary:
 ## Why `data` can't load, or "" if it can. Changes nothing. `came` (a part, see
 ## FarmSync): `data` is a farm in play but for these variables, each with how many of its rows were there
 ## before. What looks at one variable alone then reads only what is new. `now` is `data`'s own clock in
-## farm days, for a caller that looks before GameClock is set to it.
-func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: float = NAN) -> String:
+## farm days, for a caller that looks before GameClock is set to it; null when there is none.
+func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = null) -> String:
+	if now != null and not ((now is int or now is float) and is_finite(now) and now >= 0):
+		return "The farm's clock is not a real time."
 	for key: String in ["world_seed", "rng_state"]:
 		if typeof(data.get(key)) != TYPE_INT:
 			return "'%s' is missing or not an integer." % key
@@ -2374,7 +2376,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: float = NAN
 	if data.has("elevator_state") and ElevatorCase.problem(data["elevator_state"]) != "":
 		return ElevatorCase.problem(data["elevator_state"])
 	# Slice 560
-	var umbra_now: float = GameClock.elapsed_days if is_nan(now) else now
+	var umbra_now: float = GameClock.elapsed_days if now == null else float(now)
 	var umbra_problem: String = UmbraCase.problem(data["umbra_state"], umbra_now) if data.has("umbra_state") else ""
 	if umbra_problem != "":
 		return umbra_problem
@@ -20380,3 +20382,15 @@ func certainty_quests() -> void:
 		return
 	if QuestEngine.update(self, players_present(), true, {}, CertaintyCase.QUESTS):
 		quests_changed.emit()
+
+
+# --- Slice 563: the Umbra Society's light meters --------------------------------------
+
+## Mark one viewer at the Sun card; `seen` is the mark the player last saw.
+func umbra_view(index: int, pass_it: bool, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraMeters.do_view(self, player_id, index, pass_it, seen)
+
+
+## Put a light meter out, or take it in.
+func umbra_set(post: int, out: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraMeters.do_set(self, player_id, post, out)
