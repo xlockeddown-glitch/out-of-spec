@@ -660,7 +660,13 @@ func _reveal_map(pickup: bool = true) -> void:
 
 
 func _dist(at: Vector3) -> float:
-	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length()
+	var here := Vector2(walker.global_position.x, walker.global_position.z)
+	var target := Vector2(at.x, at.z)
+	if ledge != null:
+		# The only target on the shelf is a cord between three posts.
+		var span := UmbraLedge.SHELF_STEP * 2
+		target = Geometry2D.get_closest_point_to_segment(here, target, target + Vector2(span.x, span.z))
+	return here.distance_to(target)
 
 
 func _near(at: Vector3) -> bool:

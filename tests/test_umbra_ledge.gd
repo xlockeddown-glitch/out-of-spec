@@ -341,6 +341,11 @@ func _route() -> String:
 	room._busy = false
 	if not _swaps.is_empty():
 		return "Busy return"
+	room.walker.position = room.area.cell_to_world(UmbraLedge.ROPE) + UmbraLedge.SHELF_STEP * 2 + Vector3.RIGHT * 0.6
+	room._toast_left = 0
+	room._process(0)
+	if room.nearest_target().is_empty() or room._hint.text != rope.hint:
+		return "The return prompt disappears beside the last post"
 	for method: int in 3:
 		if method == 0:
 			_click(rope)
