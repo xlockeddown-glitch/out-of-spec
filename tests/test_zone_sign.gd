@@ -272,7 +272,7 @@ func test_recal_takes_down_only_on_success() -> String:
 
 func test_save_keys_and_types() -> String:
 	return _with_farm(func(farm: Node) -> String:
-		for size: int in [4, 7, 8, 10, 11, 13]:
+		for size: int in [4, 7, 8, 10, 11, 13, 14]:
 			var book: Dictionary = BurrowCase.clean()
 			for key: String in BurrowCase.KEYS.slice(size):
 				book.erase(key)
@@ -285,6 +285,7 @@ func test_save_keys_and_types() -> String:
 			if loaded != "":
 				return loaded
 		var partial: Dictionary = BurrowCase.clean()
+		partial.erase("last")
 		partial.erase("sign")
 		if BurrowCase.problem(partial) == "":
 			return "Twelve keys loaded."

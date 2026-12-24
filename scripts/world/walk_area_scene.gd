@@ -73,6 +73,7 @@ var state: WalkAreaState
 var walker: PhobosWalker
 var _pet_followers: Dictionary = {}
 var camera: IsoCamera
+var visit: BurrowEndVisit
 var stamina := Stamina.new()
 var lever_clicks: Dictionary = {}
 var cache_clicks: Dictionary = {}
@@ -1765,6 +1766,9 @@ func _build_burrow_end_props() -> void:
 	var room := BurrowEndRoom.new()
 	_root.add_child(room)
 	room.build(self)
+	visit = BurrowEndVisit.new()
+	room.add_child(visit)
+	visit.build(self, room)
 	BurrowEndKeeper.place(self, _root)  # Slice 515a.
 	for station: String in BurrowEnd.CELLS:
 		_click(area.cell_to_world(BurrowEnd.CELLS[station]), BurrowEndRoom.hint(station), _on_burrow_station.bind(station), "burrow_end:" + station, true)
@@ -1772,6 +1776,8 @@ func _build_burrow_end_props() -> void:
 
 ## Left up long enough to read.
 func _on_burrow_station(station: String) -> void:
+	if visit.use(station):
+		return
 	if station == "cards" and BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("walkout") \
 			and BurrowBookUI.open_for(self, station):
 		return

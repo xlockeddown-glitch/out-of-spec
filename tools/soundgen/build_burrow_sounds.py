@@ -1,4 +1,4 @@
-"""Builds Burrow End's four sounds with python tools/soundgen/build_burrow_sounds.py.
+"""Builds Burrow End's five sounds with python tools/soundgen/build_burrow_sounds.py.
 
 The tools and the writer are build_farm_sounds.py's: sums and seeded noise, so there is
 nothing to license. Every number is [PLACEHOLDER].
@@ -45,8 +45,21 @@ def feet():
     return out + 0.12 * band(2.4, 600, 2000) * bump(t, 0.0, 2.35, 0.45)
 
 
+def chair():
+    """Wood taking weight in two short slips. A muted knock as the frame settles."""
+    t = clock(0.57)
+    out = 0.2 * clunk(t, 0.31)
+    rub = band(0.57, 110, 470)
+    for start, length, base in [(0.01, 0.23, 235), (0.19, 0.27, 172)]:
+        x = (t - start) / length
+        pitch = base * (1.13 - 0.32 * x + 0.03 * np.sin(39 * x) + 0.09 * rub)
+        slip = 0.72 + 0.28 * np.sin(49 * x + 3 * np.sin(8 * x))
+        out += bump(t, start, length, 0.23) * (slip * kit.tone(pitch, 0.52) + 0.46 * rub)
+    return out
+
+
 LOOPS = [room, stove]
-SOUNDS = [room, stove, trowel, feet]
+SOUNDS = [room, stove, trowel, feet, chair]
 
 if __name__ == "__main__":
     kit.write(SOUNDS, LOOPS, "burrow", 5160)

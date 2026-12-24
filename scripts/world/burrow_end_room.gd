@@ -60,10 +60,11 @@ func build(scene: WalkAreaScene) -> void:
 	_scene = scene
 	add_to_group(GROUP)
 	# The whole room fits. Keep it still as the player walks.
-	scene.camera.target = self
-	scene.camera.follow_smoothing = 0.0
-	scene.camera.v_offset = 1.4
-	scene.camera.show_height(22.0)
+	if is_instance_valid(scene.camera):
+		scene.camera.target = self
+		scene.camera.follow_smoothing = 0.0
+		scene.camera.v_offset = 1.4
+		scene.camera.show_height(22.0)
 	_walls()
 	_porch()
 	_red_lamp()
@@ -75,8 +76,11 @@ func build(scene: WalkAreaScene) -> void:
 	# Framed cards in two rows. The one in the middle, bigger than the rest, is the player's.
 	_put(self, "cards", "Cards", Vector3(_spot("cards").x, 1.8, BACK_Z + 0.06))
 	_put(self, "stove", "Stove", _spot("stove") + Vector3(0, 0, 2.0))
-	_put(self, "chair1", "Chair1", _spot("chairs") + Vector3(0, 0, 2.0))
-	_put(self, "chair2", "Chair2", _spot("chairs") + Vector3(2.0, 0, 2.0))
+	# Turn the cushions toward the bays. Their model faces +Z, already turned 0.95 rad.
+	for id: String in ["chair1", "chair2"]:
+		var chair := _put(self, id, "Chair1" if id == "chair1" else "Chair2", scene.area.cell_to_world(BurrowVisits.PLACES[id]))
+		chair.rotation.y = BurrowEndVisit.CHAIR_TURN + PI - 0.95
+		_footstool(id)
 	for x: float in [0.0, 9.0]:
 		_light(self, Vector3(x, 2.8, 0), WARM, 0.9 if x == 0.0 else 1.5, 9.0)
 	if CuteLook.enabled():
@@ -85,13 +89,30 @@ func build(scene: WalkAreaScene) -> void:
 		_light(self, _spot("bench") + Vector3(1.4, 2.2, -2.6), LAMPLIGHT, BENCH_LIGHT, 5.5, "BenchLight")
 
 
+## Short legs reach straight out over these cushions, so nobody's feet hang in the air.
+func _footstool(id: String) -> void:
+	var stool := _named("Footstool" + id.right(1), _scene.area.cell_to_world(BurrowVisits.PLACES[id]))
+	stool.rotation.y = BurrowEndVisit.CHAIR_TURN
+	var top: float = BurrowEndVisit.STOOLS[id]
+	var color: Color = Color("#a5522f") if id == "chair1" else Color("#5f7a4a")
+	for part: Array in [[0.29, top - 0.05, 0.0, color], [0.26, 0.05, top - 0.05, color.lightened(0.15)]]:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = part[0]
+		mesh.bottom_radius = part[0]
+		mesh.height = part[1]
+		stool.add_child(TunnelLook.part(mesh, Vector3(0, part[2] + part[1] * 0.5, BurrowEndVisit.STOOL_Z), TunnelLook.flat_mat(part[3])))
+
+
 func _spot(station: String) -> Vector3:
 	return _scene.area.cell_to_world(BurrowEnd.CELLS[station])
 
 
 ## What the key does at `station`.
 static func hint(station: String) -> String:
-	return "[%s] %s" % [Controls.prompt(&"interact"), BurrowCase.line("stations/" + station)]
+	var key: String = "stations/" + station
+	if station == "chairs" and BurrowVisits.lin(GameState) == "chair2":
+		key = "visit/sit"
+	return "[%s] %s" % [Controls.prompt(&"interact"), BurrowCase.line(key)]
 
 
 # --- Small parts -----------------------------------------------------------------------
@@ -394,8 +415,12 @@ func _walk_began(kind: String) -> void:
 
 ## This player's camera on one bay while they stand at the beds, until stop_watching().
 func watch(kind: String) -> void:
-	if not _homes.has(kind) or not _at_bays():
+	if not _homes.has(kind) or not _at_bays() or not is_instance_valid(_scene.camera):
 		return
+	if _scene.visit != null:
+		if is_instance_valid(_scene.visit.panel):
+			return
+		_scene.visit.stop()
 	var camera: IsoCamera = _scene.camera
 	if _watched == "":
 		_camera_was = [camera.target, camera.follow_smoothing, camera.ortho_size_m, camera.v_offset]
@@ -416,6 +441,8 @@ func stop_watching() -> void:
 		return
 	_watched = ""
 	var camera: IsoCamera = _scene.camera
+	if not is_instance_valid(camera):
+		return
 	camera.target = _camera_was[0]
 	camera.follow_smoothing = _camera_was[1]
 	camera.show_height(_camera_was[2])

@@ -13,7 +13,8 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet",
 	"odile": "Odile Brack",
 	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow",
-	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society"}
+	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society",
+	"edda": "Edda Fairweather", "tallulah": "Tallulah Pym"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -59,6 +60,8 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"hester": [Vector2.ZERO, Vector2.ZERO],
 	"desmond": [Vector2.ZERO, Vector2.ZERO],
 	"umbra_member": [Vector2.ZERO, Vector2.ZERO],
+	"edda": [Vector2.ZERO, Vector2.ZERO],
+	"tallulah": [Vector2.ZERO, Vector2.ZERO],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.
@@ -90,6 +93,9 @@ const CAMPERS := {
 	"hester": {"scale": 0.72, "width": 2.5, "cloth": Color("#e8a21c"), "pants": Color("#5c4b43"), "boots": Color("#4a3029"), "skin": Color("#dda883"), "hair": Color("#3b2824"), "trim": Color("#f0e2c4")},
 	"desmond": {"scale": 0.76, "width": 2.5, "cloth": Color("#1f2a4e"), "pants": Color("#2b3040"), "boots": Color("#24232e"), "skin": Color("#d6a17b"), "hair": Color("#2b2426"), "trim": Color("#f0e2c4")},
 	"umbra_member": {"scale": 0.72, "width": 2.5, "cloth": Color("#2f8f8b"), "pants": Color("#554d46"), "boots": Color("#3b3029"), "skin": Color("#d6a17b"), "hair": Color("#362a27"), "trim": Color("#f0e2c4")},
+	# The side quests (slice 621) [PLACEHOLDER].
+	"edda": {"scale": 0.8, "width": 2.3, "cloth": Color("#21544a"), "pants": Color("#532e21"), "boots": Color("#343039"), "skin": Color("#cd8c65"), "hair": Color("#c8d2d5"), "trim": Color("#e07136")},
+	"tallulah": {"scale": 0.7, "width": 2.4, "cloth": Color("#355385"), "pants": Color("#355385"), "boots": Color("#00b5a5"), "skin": Color("#b86641"), "hair": Color("#361b28"), "trim": Color("#ffe3ab")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -108,6 +114,7 @@ static var body_builder: Callable
 
 var npc_id: String
 var speed_mps: float = 0.0
+var look_yaw: float = 0.0  # Slice 516b: the head alone turns this far to the left, over any pose.
 var _body: Node3D
 var _upper: Node3D
 var _head: Node3D
@@ -240,6 +247,7 @@ func advance(delta: float) -> void:
 		PuckerPeople.walk(_legs, _phase)
 	if _poses != null:
 		_poses.apply(delta, _time)
+	_head.rotation.y += look_yaw
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376) and any pose.
 		_cup.basis = (_body.basis.orthonormalized() * _upper.basis * _arms[0].basis).transposed()
@@ -265,6 +273,8 @@ func _camp_pose(front: float, reach: float, spread: float) -> void:
 		var give: Vector2 = CAMP_GIVE[npc_id][i]
 		_legs[i].position.z = side * front * CAMP_STRIDE_M
 		_legs[i].rotation.x = -side * front * STRIDE_TURN
+		if npc_id == "tallulah":  # Short legs and big shoes: she picks her foot up as it swings.
+			_legs[i].position.y = _hip_m + 0.05 * maxf(side * front, 0.0)
 		if npc_id in CAMP_LEANERS:
 			var step: float = side * front * LEAN_M
 			_legs[i].position = Vector3(_legs[i].position.x, maxf(_upper.position.y - _hip_m, 0.0), step)  # A hop takes the feet along.
@@ -408,7 +418,7 @@ func _build(member: int) -> void:
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, BurrowPeople.new())
 		return
-	if npc_id in UmbraPeople.IDS or (CAMPERS.has(npc_id) and CuteLook.enabled()):
+	if npc_id in UmbraPeople.IDS or npc_id in SidePeople.IDS or (CAMPERS.has(npc_id) and CuteLook.enabled()):
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs)
 		return

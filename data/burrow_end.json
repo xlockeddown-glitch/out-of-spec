@@ -18,6 +18,77 @@
   "too_far_bench": "Step up to the bench first.",
   "too_far_bays": "Step up to the beds first.",
   "too_far_cards": "Step up to the card first.",
+  "too_far_chairs": "Step up to the chairs first.",
+  "visit": {
+    "guide": "Dr. Lin at Burrow End",
+    "sit": "Sit down with Dr. Lin",
+    "unsigned": "The Dealer Agreement is still waiting for a name.",
+    "away": "Dr. Lin is not in the second chair just now.",
+    "phone": "TADDY: Your Dr. Lin sat in the second chair tonight. Come and sit when you like.",
+    "go": "Go on",
+    "you": "YOU",
+    "quiet": "By day the bays are quiet.",
+    "porch_0": "DR. LIN: I am not coming in. I am reading the sign.",
+    "porch_1": "DR. LIN: I can see very well from here. That is the trouble.",
+    "porch_2": "DR. LIN: Eight eyes, and Taddy says they see poorly. I find that rude.",
+    "chair1_0": "DR. LIN: I am sitting. Do not make a thing of it.",
+    "chair1_1": "DR. LIN: One came to its door. We looked at each other. Neither of us wrote it down.",
+    "chair1_2": "DR. LIN: They walk softly. I had expected more noise.",
+    "chair2_0": "DR. LIN: This one has the better view. I checked both.",
+    "chair2_1": "DR. LIN: Nobody here wants anything from me. It is like a day off.",
+    "chair2_2": "DR. LIN: I brought a book. I have not opened it.",
+    "relax": "TADDY: She puts up with me. It is very relaxing.",
+    "bell": "TADDY: Thirty years of night shifts. This lot never once rang the bell.",
+    "legs": "TADDY: %s of you. %s legs. Hardly a crowd.",
+    "came": "TADDY: Don't look round. She came in by herself.",
+    "box": "On a box of dust turnips, in neat handwriting: Out of scope. Take them. Do not thank me. Dr. Lin."
+  },
+  "last_talk": [
+    {"id":"here","who":"TADDY","line":"There. Now nobody has to be anywhere.","look":"chairs"},
+    {"id":"out","who":"DR. LIN","line":"The {pal}. That one is looking at me.","look":"bays"},
+    {"id":"sight","who":"TADDY","line":"It can't see that far. It can feel a footfall through the ground.","look":"bays"},
+    {"id":"hidden","who":"DR. LIN","line":"Nobody at a door. I find I am a little disappointed.","look":"bays"},
+    {"id":"inside","who":"TADDY","line":"Even behind a door they can feel a footfall.","look":"bays"},
+    {"id":"breath","who":"DR. LIN","line":"Then I will sit very still. And breathe quietly, in case.","look":"bays"},
+    {"id":"asking","who":"DR. LIN","line":"You have not asked. Everybody asks.","look":"chairs"},
+    {"id": "why", "answers": [
+      {"say":"Why are you afraid of them?","then":[{"who":"DR. LIN","line":"Directly, then. Good. I would have done the same."}]},
+      {"say":"You don't have to tell me.","then":[{"who":"DR. LIN","line":"I know. That is why I am going to."}]},
+      {"say":"I was counting legs.","then":[{"who":"DR. LIN","line":"Eight each. I checked. Repeatedly."}]}
+    ]},
+    {"id":"bench","who":"DR. LIN","line":"I was nineteen. I had two years of seedlings on one bench, and I put my hand into a pot without looking.","look":"chairs"},
+    {"id":"sleeve","who":"DR. LIN","line":"It did not bite me. It ran up my sleeve, which was reasonable, because my sleeve was dark and quiet.","look":"chairs"},
+    {"id":"floor","who":"DR. LIN","line":"I jumped. The bench went over. Two years, on the floor, in about a second.","look":"chairs"},
+    {"id":"spider","who":"TADDY","line":"And the spider?","look":"chairs"},
+    {"id":"walk","who":"DR. LIN","line":"Unharmed. It walked off. I have thought about that walk a great deal.","look":"chairs"},
+    {"id": "loss", "answers": [
+      {"say":"So it wasn't the spider?","then":[{"who":"DR. LIN","line":"No. It was my own hands. I have never told anybody that. I notice that I have now."}]},
+      {"say":"I'd have jumped too.","then":[{"who":"DR. LIN","line":"Yes. Everybody does. Nobody mentioned it at the time."}]},
+      {"say":"Two years. I'm sorry.","then":[{"who":"DR. LIN","line":"Thank you. People usually say that they were only plants."}]}
+    ]},
+    {"id":"hands","who":"DR. LIN","line":"I could trust a spider to run away. I could not trust my hands to stay where I put them.","look":"chairs"},
+    {"id":"preference","who":"DR. LIN","line":"So I kept a distance, and I called it a preference.","look":"door"},
+    {"id":"measure","who":"DR. LIN","line":"Then I found this place. I started writing down the distance to the nearest bay door.","look":"door"},
+    {"id":"meters","who":"DR. LIN","line":"{porch} meters on the porch. {chair1} from the old chair. {chair2} tonight.","look":"door"},
+    {"id": "fear", "answers": [
+      {"say":"Did the fear get smaller?","then":[{"who":"DR. LIN","line":"No. That is what is interesting. It is the same size. I have only moved my chair."}]},
+      {"say":"Why did you keep coming closer?","then":[{"who":"DR. LIN","line":"Because nobody here asked me to. If you had, I would still be on the porch."}]},
+      {"say":"What's the uncertainty on that?","then":[{"who":"DR. LIN","line":"Half a chair. I moved it when nobody was looking."}]}
+    ]},
+    {"id":"room","who":"DR. LIN","line":"I still jump. Taddy left room for that. She never once said I ought to try the next chair.","look":"chairs"},
+    {"id":"sign","who":"DR. LIN","line":"There is a sign at the dome that says things can be out of spec and nobody gets fined. I like that sign.","look":"chairs"},
+    {"id":"rule","who":"DR. LIN","line":"Everything in here is allowed to stay behind its door until it is ready. I like that rule.","look":"door"},
+    {"id":"tea","who":"TADDY","line":"I made tea and said nothing.","look":"chairs"},
+    {"id":"nothing","who":"DR. LIN","line":"It was very good nothing.","look":"chairs"},
+    {"id":"notes","who":"DR. LIN","line":"I have my notebook here somewhere.","look":"wide"},
+    {"id": "next", "answers": [
+      {"say":"What will you write down tonight?","then":[{"who":"DR. LIN","line":"The distance. The time. And that I stayed because I wanted to. There is no column for that. I will draw one."}]},
+      {"say":"Would you like to feed one someday?","then":[{"who":"DR. LIN","line":"Some day is a very good day for it. Not tonight. Ask me from the porch."}]},
+      {"say":"Same chairs next time?","then":[{"who":"DR. LIN","line":"I will be in this one. You may have the one that creaks."}]}
+    ]},
+    {"id":"time","who":"TADDY","line":"Were you going to be afraid just now?","look":"wide"},
+    {"id":"missed","who":"DR. LIN","line":"I had an appointment to be. I seem to have missed it.","look":"wide"}
+  ],
   "round": {
     "wait": "Wait for the whole line to reach its doors.",
     "dusk": "They come up at dusk.",
@@ -210,6 +281,7 @@
     "close": "Close"
   },
   "stations": {
+    "taddy": "Listen to Taddy",
     "bays": "Look at the beds",
     "cards": "Look at the card",
     "bench": "Look at the potting bench",

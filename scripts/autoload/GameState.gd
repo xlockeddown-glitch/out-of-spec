@@ -32,6 +32,7 @@ signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal pucker_changed  # Pucker Lake (slice 481)
+signal burrow_invited  # Live only, never a consequence of reading a book.
 signal burrow_end_changed  # Burrow End: the keeper's book and Taddy's letter (slice 507)
 signal elevator_changed  # The Slowest Elevator (slice 530)
 signal umbra_changed  # Slice 560: The Umbra Society
@@ -12803,7 +12804,7 @@ func _look_for_npc_obstacles() -> void:
 ## "walking": bool, "yaw" } (NpcRounds.pose). The hour's stop when it has not been walked
 ## yet; {} when it is not there (Kestrel off a flare night) or is no character.
 func npc_pose(id: String) -> Dictionary:
-	if not npc_present(id):
+	if not npc_present(id) or (id == "lin" and BurrowVisits.lin(self) != ""):
 		return {}
 	# The detour first: a change of detour remaps the state it then reads.
 	var detour: Dictionary = npc_detour(id)
@@ -19827,6 +19828,10 @@ func burrow_zone_sign(up: bool, player_id: String = HOST_PLAYER_ID) -> Dictionar
 ## The Dealer Agreement on the same board (slice 514). `people` is how many names the page showed.
 func burrow_sign(people: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowPaper.put_name(self, player_id, people)
+
+
+func burrow_last(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowVisits.sit(self, player_id)
 
 
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
