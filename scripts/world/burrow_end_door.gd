@@ -13,8 +13,6 @@ const FRONT_Z: float = -BurrowCase.HOUSE_HALF.x
 const FLOOR_UP_M: float = 0.22
 ## The kept strip along the footpath, m each way: a little wider than what is drawn.
 const PATH_KEPT_M: float = 1.5
-const PATH_LIFT_M: float = 0.05
-const PATH_STEP_M: float = 0.5
 const BRICK := Color("#9a5f49")
 const FRAME := Color("#e8e2d0")
 const WOOD := Color("#6f4a35")
@@ -106,7 +104,8 @@ static func _find_cells() -> void:
 
 # --- The house -----------------------------------------------------------------------
 
-## The whole site. Its solid is there for LayoutSweep to read, and turns on in the tree.
+## The whole site but its footpath, which is drawn into the ground with the other paths (DrawnPaths.strokes).
+## Its solid is there for LayoutSweep to read, and turns on in the tree.
 static func build() -> BurrowEndDoor:
 	var root := BurrowEndDoor.new()
 	root.name = "BurrowEndDoor"
@@ -124,8 +123,6 @@ static func build() -> BurrowEndDoor:
 	name_tag.outline_render_priority = 1  # Both after the glass roof, or the panes cover half the letters.
 	name_tag.render_priority = 2
 	root.add_child(name_tag)
-	if not CuteLook.enabled():
-		_path(root)  # The cute look draws it into the ground with the other paths (DrawnPaths.strokes).
 	return root
 
 
@@ -198,32 +195,6 @@ static func _board(house: Node3D, node_name: String, at: Vector3, turn: float) -
 		letters.outline_render_priority = 1  # Both after the glass, as the name tag's.
 		letters.render_priority = 2
 		board.add_child(letters)
-
-
-## The footpath for the classic look, a ribbon of sand on the ground from the road's edge to the door.
-static func _path(root: Node3D) -> void:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows: Array[Array] = []
-	for row: Array in RoadSurface._rounded_samples(path_line()):
-		if BiomeData.road_gap(row[0]) >= BiomeData.ROAD_HALF_M:
-			rows.append(row)
-	for i: int in rows.size() - 1:
-		var corners: Array[Vector3] = []
-		for row: Array in [rows[i], rows[i + 1]]:
-			for side: float in [-1.0, 1.0]:
-				corners.append(ClaimPatch.ground(row[0] + row[1] * side * DrawnPaths.SPUR_HALF_M) + Vector3.UP * PATH_LIFT_M)
-		for corner: int in [0, 1, 2, 1, 3, 2]:
-			surface.set_normal(Vector3.UP)
-			surface.add_vertex(corners[corner])
-	var path := MeshInstance3D.new()
-	path.name = "Path"
-	path.mesh = surface.commit()
-	var paint: StandardMaterial3D = TunnelLook.flat_mat_unique(SAND)
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	path.material_override = paint
-	path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(path)
 
 
 # --- The farm's state ------------------------------------------------------------------
