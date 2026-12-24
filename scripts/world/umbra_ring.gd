@@ -179,7 +179,7 @@ func seek() -> void:
 		day = 1.0 - smoothstep(0.0, 0.85 if reduced else 0.65, duration - seconds)
 	sun.light_energy = 1.1 * day
 	sun.light_color = Color("#db8260").lerp(CuteLook.SUN, day)
-	sky.environment.ambient_light_energy = lerpf(0.18, 0.74, day)
+	sky.environment.ambient_light_energy = lerpf(0.24, 0.74, day)
 	sky.environment.ambient_light_color = Color("#ce8869").lerp(Color("#dbd6ed"), day)
 	var power := smoothstep(0.26, 1.8, seconds) * (1.0 - day) if light.dark else 0.0
 	stars.visible = power > 0
