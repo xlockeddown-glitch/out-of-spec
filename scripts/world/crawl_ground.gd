@@ -156,6 +156,8 @@ static func wall_top(area: WalkArea, cell: Vector2i) -> float:
 		return 0.0
 	if area.id == SingingCave.ID:
 		return SingingCaveRoom.rock_top(cell)
+	if area.id == MaybeYard.ID:
+		return MaybeYardRoom.rock_top(area, cell)
 	var beside: bool = false
 	for side: Vector2i in AROUND:
 		beside = beside or not _wall(area, cell + side)
@@ -317,6 +319,8 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					if lean != cell and _area.char_at(lean) not in [WalkArea.WALL, WalkArea.LEDGE] and not is_laid_floor(_area, lean):
 						tint = cell_color(_area, lean)
 					tint = tint.lightened(clampf(0.22 * form, 0.0, 0.12)).darkened(clampf(-0.3 * form, 0.0, 0.14) + 0.30 * (1.0 - smoothstep(0.0, 0.55, away)))
+				if walled and away > 1.99 and _area.id == MaybeYard.ID:
+					at = _rounded(at, cell)
 				slot[spot] = _verts.size()
 				spots.append(spot)
 				_verts.append(at)
@@ -370,6 +374,20 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 			for k: int in 3:
 				var tall: float = (0.55 + float((cell.x + cell.y) % 3) * 0.2) * (1.0 if k == 0 else 0.6)
 				_point(foot + Vector3(0.24 * (k - 1), 0.0, 0.16 * (k % 2)), tall, Vector3(0.28 * (k - 1), 1.0, 0.1).normalized())
+
+
+## `at` drawn in to a cell's width from the nearest floor: seen from outside, the rock's corners are round.
+func _rounded(at: Vector3, cell: Vector2i) -> Vector3:
+	var least := Vector3.ONE * INF
+	for side: Vector2i in AROUND:
+		if not _wall(_area, cell + side):
+			var off: Vector3 = at - _area.cell_to_world(cell + side)
+			var out := Vector3(signf(off.x) * maxf(0.0, absf(off.x) - WalkArea.CELL_M * 0.5), 0.0, signf(off.z) * maxf(0.0, absf(off.z) - WalkArea.CELL_M * 0.5))
+			if out.length() < least.length():
+				least = out
+	if not least.is_finite() or least.length() <= WalkArea.CELL_M:
+		return at
+	return at - least.limit_length(least.length() - WalkArea.CELL_M)
 
 
 ## The height the walls round `from_corner` stand to, eased from one cell to the next.

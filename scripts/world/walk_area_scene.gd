@@ -188,6 +188,8 @@ func _ready() -> void:
 	_build_walker()
 	if area.id == MaybeShed.ID:
 		_build_maybe_props()
+	if area.id == MaybeYard.ID:
+		_build_maybe_yard_props()
 	if area.id == BShift.ID:
 		_build_b_shift_props()
 	if area.id == QuietHouse.ID:
@@ -1517,6 +1519,18 @@ func _build_maybe_props() -> void:
 		var use := NpcTalk.talk.bind(self, station) if station == "tibby" else MaybeUI.open_for.bind(self, station)
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeRoom.caption(station)]
 		_click(at, hint, use, "maybe:" + station, true)
+
+
+## Slice 604: the Test Yard. Each thing says its line; nothing is kept.
+func _build_maybe_yard_props() -> void:
+	_torch.visible = false
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	var room := MaybeYardRoom.new()
+	_root.add_child(room)
+	room.build(self)
+	for spot: String in MaybeYard.CELLS:
+		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeYard.NAMES[spot]]
+		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, _toast.bind(MaybeYard.LINES[spot]), "maybe_yard:" + spot, true)
 
 
 ## Slice 420: B Shift's tunnel, with its people and things to look at.
