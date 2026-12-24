@@ -68,7 +68,7 @@ func _stone(at: Vector2, width: float, turn: float, sheet: float) -> void:
 ## A low heap of blown frost: a lobed outline, blue where its edge lifts, and highest toward the lee side.
 ## `tall` gives its height over the ground at a place. `half` is across and along.
 func drift(at: Vector2, half: Vector2, turn: float, tall: Callable, room: Rect2) -> void:
-	const AROUND: int = 16
+	const AROUND: int = 14
 	const REACH: Array[float] = [0.42, 0.8, 0.94, 1.0]
 	const RISE: Array[float] = [0.95, 0.74, 0.42, 0.0]
 	var lee := Vector2(0.16, -0.2) * half.x
