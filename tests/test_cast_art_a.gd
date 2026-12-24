@@ -1,5 +1,5 @@
 extends RefCounted
-## Bram, Kestrel, Lin and Ondine: modelled bodies in the cute look, box bodies in the plain one.
+## Bram, Kestrel, Lin and Ondine: modelled bodies, and simple ones when a model cannot be read.
 
 const PARTS: Array[String] = ["torso", "head", "eyes", "eyes_shut", "arm_l", "arm_r", "leg_l", "leg_r"]
 const CARRIED: Dictionary[String, Array] = {
@@ -12,27 +12,45 @@ const MOST_TRIANGLES: int = 30000
 const MOST_SURFACES: int = 60
 
 
-func test_models_in_the_cute_look_and_boxes_in_the_plain_one() -> String:
-	var look: int = CuteLook._forced
+func test_each_wears_the_whole_model() -> String:
 	var problem: String = ""
 	for id: String in CARRIED:
-		for cute: int in [1, 0]:
-			CuteLook._forced = cute
-			var figure := NpcFigure.make(id)
-			var meshes: Array[Node] = figure.find_children("*", "MeshInstance3D", true, false)
-			var from_model: int = 0
-			for mesh: MeshInstance3D in meshes:
-				if mesh.mesh is ArrayMesh and mesh.mesh.resource_path.begins_with(CastArt.PATH % id):
-					from_model += 1
-			var wanted: int = PARTS.size() + CARRIED[id].size() if cute == 1 else 0
-			if problem == "" and (from_model != wanted or meshes.size() < wanted or meshes.is_empty()):
-				problem = "%s, cute %d: %d of %d parts come from the model." % [id, cute, from_model, meshes.size()]
-			for part: String in CARRIED[id]:
-				if problem == "" and cute == 1 and figure.find_child(part.get_slice("__", 1), true, false) == null:
-					problem = "%s left %s behind." % [id, part]
-			figure.free()
-	CuteLook._forced = look
+		var figure := NpcFigure.make(id)
+		var made: Vector2i = _drawn(figure, id)
+		if made != Vector2i.ONE * (PARTS.size() + CARRIED[id].size()):
+			problem = "%s: %d of %d parts come from the model." % [id, made.x, made.y]
+		for part: String in CARRIED[id]:
+			if figure.find_child(part.get_slice("__", 1), true, false) == null:
+				problem = "%s left %s behind." % [id, part]
+		figure.free()
 	return problem
+
+
+## Damages each model in turn, as a spoiled file would, and puts it back.
+func test_without_a_model_each_keeps_a_body_and_a_name() -> String:
+	var problem: String = ""
+	for id: String in CARRIED:
+		if not CastArt.has(id):
+			return "%s's model should be readable." % id
+		var whole: Dictionary = CastArt._parts[id]
+		CastArt._parts[id] = {}
+		var figure := NpcFigure.make(id)
+		var made: Vector2i = _drawn(figure, id)
+		if made.x > 0 or made.y == 0 or (figure.get_node(^"NameTag") as Label3D).text != NpcFigure.NAMES[id]:
+			problem = "%s: %d of %d parts come from the model, under the name %s." % [id, made.x, made.y, (figure.get_node(^"NameTag") as Label3D).text]
+		figure.free()
+		CastArt._parts[id] = whole
+	return problem
+
+
+## How many meshes come from the model of `id`, and how many there are.
+func _drawn(figure: NpcFigure, id: String) -> Vector2i:
+	var out := Vector2i.ZERO
+	for mesh: MeshInstance3D in figure.find_children("*", "MeshInstance3D", true, false):
+		out.y += 1
+		if mesh.mesh is ArrayMesh and mesh.mesh.resource_path.begins_with(CastArt.PATH % id):
+			out.x += 1
+	return out
 
 
 func test_each_model_has_its_parts_and_stays_small() -> String:
@@ -55,8 +73,6 @@ func test_each_model_has_its_parts_and_stays_small() -> String:
 
 
 func test_they_blink() -> String:
-	var look: int = CuteLook._forced
-	CuteLook._forced = 1
 	var problem: String = ""
 	for id: String in CARRIED:
 		var figure := NpcFigure.make(id)
@@ -73,18 +89,14 @@ func test_they_blink() -> String:
 			if problem == "" and (not open.visible or shut.visible):
 				problem = "%s kept their eyes shut." % id
 		figure.free()
-	CuteLook._forced = look
 	return problem
 
 
 ## At her ship she used to wear another model over a hidden body.
 func test_the_captain_wears_her_own_body_at_the_ship() -> String:
-	var look: int = CuteLook._forced
-	CuteLook._forced = 1
 	var ship := QuillShip.build()
 	var own: Node3D = ship.ondine.find_child("Torso", true, false)
 	var shown: bool = own != null and ship.ondine._body.visible
 	var other: Node = ship.ondine.get_parent().get_node_or_null("Model")
 	ship.free()
-	CuteLook._forced = look
 	return "" if shown and other == null else "The captain at the ship should show her modelled body and nothing else."

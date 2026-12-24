@@ -1,5 +1,6 @@
 extends RefCounted
-## Slice 489: Odile Brack and the Commodore, before slice 481 puts them in the game. Both looks.
+## Slice 489: Odile Brack and the Commodore, with their models and with the
+## simple bodies they keep when a model cannot be read.
 
 const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR", "ForeL", "ForeR", "ShinL", "ShinR"]
 const CARRIED: Dictionary[String, String] = {"Whistle": "Upper", "Binoculars": "Upper", "WhistleUp": "Head"}
@@ -10,13 +11,15 @@ const TOUCH_M: float = 0.025
 ## The same for a hand on the whistle, and for a body that must not move at all.
 const GRIP_M: float = 0.01
 const STILL_M: float = 0.001
-## The plain look's round hand stands this far off the whistle itself.
+## The simple body's round hand stands this far off the whistle itself.
 const HOLD_M: float = 0.03
 const SETTINGS_PATH: String = "user://test_cast_art_odile.cfg"
+## Everybody these tests pose.
+const DAMAGED: Array[String] = ["odile", "tibby", "bram"]
 
 
 func test_she_has_her_joints_and_carries_her_things() -> String:
-	return _in_both_looks(_check_she_has_her_joints_and_carries_her_things)
+	return _in_both_bodies(_check_she_has_her_joints_and_carries_her_things)
 
 
 func _check_she_has_her_joints_and_carries_her_things() -> String:
@@ -30,7 +33,7 @@ func _check_she_has_her_joints_and_carries_her_things() -> String:
 		var end: String = "L" if i == 0 else "R"
 		if not (figure._arms[i].has_node("Fore" + end) and figure._legs[i].has_node("Shin" + end)):
 			fault = "she needs an elbow and a knee on side " + end
-	if fault == "" and CuteLook.enabled():
+	if fault == "" and CastArt.has("odile"):
 		fault = _size_fault(figure, PARTS)
 	if fault == "" and NpcFigure.NAMES["odile"] != "Odile Brack":
 		fault = "her tag should say Odile Brack"
@@ -39,12 +42,12 @@ func _check_she_has_her_joints_and_carries_her_things() -> String:
 
 
 func test_she_blinks() -> String:
-	return _in_both_looks(_check_she_blinks)
+	return _in_both_bodies(_check_she_blinks)
 
 
 func _check_she_blinks() -> String:
-	if not CuteLook.enabled():
-		return ""  # the plain faces do not blink
+	if not CastArt.has("odile"):
+		return ""  # the simple face does not blink
 	var figure: NpcFigure = NpcFigure.make("odile")
 	var eyes: Node3D = figure.find_child("Eyes", true, false)
 	var lids: Node3D = figure.find_child("EyesShut", true, false)
@@ -61,7 +64,7 @@ func _check_she_blinks() -> String:
 
 
 func test_she_walks_from_the_hip_and_bends_her_knees() -> String:
-	return _in_both_looks(_check_she_walks_from_the_hip_and_bends_her_knees)
+	return _in_both_bodies(_check_she_walks_from_the_hip_and_bends_her_knees)
 
 
 func _check_she_walks_from_the_hip_and_bends_her_knees() -> String:
@@ -83,7 +86,7 @@ func _check_she_walks_from_the_hip_and_bends_her_knees() -> String:
 
 
 func test_sitting_keeps_feet_and_hands_on_the_chair() -> String:
-	return _in_both_looks(_check_sitting_keeps_feet_and_hands_on_the_chair)
+	return _in_both_bodies(_check_sitting_keeps_feet_and_hands_on_the_chair)
 
 
 func _check_sitting_keeps_feet_and_hands_on_the_chair() -> String:
@@ -114,7 +117,7 @@ func _check_sitting_keeps_feet_and_hands_on_the_chair() -> String:
 
 
 func test_every_pose_leaves_her_as_she_stood() -> String:
-	return _in_both_looks(_check_every_pose_leaves_her_as_she_stood)
+	return _in_both_bodies(_check_every_pose_leaves_her_as_she_stood)
 
 
 func _check_every_pose_leaves_her_as_she_stood() -> String:
@@ -151,7 +154,7 @@ func _check_every_pose_leaves_her_as_she_stood() -> String:
 
 
 func test_a_long_step_ends_one_pose_and_starts_the_next() -> String:
-	return _in_both_looks(_check_a_long_step_ends_one_pose_and_starts_the_next)
+	return _in_both_bodies(_check_a_long_step_ends_one_pose_and_starts_the_next)
 
 
 func _check_a_long_step_ends_one_pose_and_starts_the_next() -> String:
@@ -173,7 +176,7 @@ func _check_a_long_step_ends_one_pose_and_starts_the_next() -> String:
 
 
 func test_one_long_step_poses_her_like_two_short_ones() -> String:
-	return _in_both_looks(_check_one_long_step_poses_her_like_two_short_ones)
+	return _in_both_bodies(_check_one_long_step_poses_her_like_two_short_ones)
 
 
 func _check_one_long_step_poses_her_like_two_short_ones() -> String:
@@ -203,7 +206,7 @@ func _check_one_long_step_poses_her_like_two_short_ones() -> String:
 
 
 func test_the_whistle_goes_to_her_mouth_and_back() -> String:
-	return _in_both_looks(_check_the_whistle_goes_to_her_mouth_and_back)
+	return _in_both_bodies(_check_the_whistle_goes_to_her_mouth_and_back)
 
 
 func _check_the_whistle_goes_to_her_mouth_and_back() -> String:
@@ -235,7 +238,7 @@ func _check_the_whistle_goes_to_her_mouth_and_back() -> String:
 
 
 func test_she_waves_above_her_shoulder_and_swims_level() -> String:
-	return _in_both_looks(_check_she_waves_above_her_shoulder_and_swims_level)
+	return _in_both_bodies(_check_she_waves_above_her_shoulder_and_swims_level)
 
 
 func _check_she_waves_above_her_shoulder_and_swims_level() -> String:
@@ -253,7 +256,7 @@ func _check_she_waves_above_her_shoulder_and_swims_level() -> String:
 
 
 func test_the_stroke_sweeps_and_reduced_effects_rest_it() -> String:
-	return _in_both_looks(_check_the_stroke_sweeps_and_reduced_effects_rest_it)
+	return _in_both_bodies(_check_the_stroke_sweeps_and_reduced_effects_rest_it)
 
 
 func _check_the_stroke_sweeps_and_reduced_effects_rest_it() -> String:
@@ -291,7 +294,7 @@ func _check_the_stroke_sweeps_and_reduced_effects_rest_it() -> String:
 
 
 func test_breath_steps_and_moods_do_not_move_a_swimmer() -> String:
-	return _in_both_looks(_check_breath_steps_and_moods_do_not_move_a_swimmer)
+	return _in_both_bodies(_check_breath_steps_and_moods_do_not_move_a_swimmer)
 
 
 func _check_breath_steps_and_moods_do_not_move_a_swimmer() -> String:
@@ -317,7 +320,7 @@ func _check_breath_steps_and_moods_do_not_move_a_swimmer() -> String:
 
 
 func test_tibbys_tea_stays_level_in_every_pose() -> String:
-	return _in_both_looks(_check_tibbys_tea_stays_level_in_every_pose)
+	return _in_both_bodies(_check_tibbys_tea_stays_level_in_every_pose)
 
 
 func _check_tibbys_tea_stays_level_in_every_pose() -> String:
@@ -337,7 +340,7 @@ func _check_tibbys_tea_stays_level_in_every_pose() -> String:
 
 
 func test_others_can_sit_without_knees() -> String:
-	return _in_both_looks(_check_others_can_sit_without_knees)
+	return _in_both_bodies(_check_others_can_sit_without_knees)
 
 
 func _check_others_can_sit_without_knees() -> String:
@@ -357,11 +360,11 @@ func _check_others_can_sit_without_knees() -> String:
 
 
 func test_the_commodore_has_moving_fins_and_one_bubble() -> String:
-	return _in_both_looks(_check_commodore)
+	return _in_both_bodies(_check_commodore)
 
 
-func test_without_his_model_the_commodore_is_the_plain_fish() -> String:
-	return _in_both_looks(_check_commodore_without_his_model)
+func test_without_his_model_the_commodore_is_the_simple_fish() -> String:
+	return _in_both_bodies(_check_commodore_without_his_model)
 
 
 func _check_commodore_without_his_model() -> String:
@@ -373,7 +376,7 @@ func _check_commodore_without_his_model() -> String:
 		var fish: PuckerCommodore = PuckerCommodore.make()
 		var meshes: Array[Node] = fish.find_children("*", "MeshInstance3D", true, false)
 		if meshes.size() != PuckerCommodore.PARTS.size():
-			fault = "%d parts instead of the plain fish's %d, with %s" % [meshes.size(), PuckerCommodore.PARTS.size(), other]
+			fault = "%d parts instead of the simple fish's %d, with %s" % [meshes.size(), PuckerCommodore.PARTS.size(), other]
 		for node: MeshInstance3D in meshes:
 			if node.mesh.resource_path != "":
 				fault = "%s comes from a model, with %s" % [node.name, other]
@@ -390,7 +393,7 @@ func _check_commodore() -> String:
 	for part: String in ["Body", "Dorsal", "Tail", "FinL", "FinR", "Bubble"]:
 		if fish.find_child(part, true, false) == null:
 			fault = "the Commodore has no " + part
-	if fault == "" and CuteLook.enabled():
+	if fault == "":
 		fault = _size_fault(fish, [])
 	for reduced: bool in [false, true]:
 		if fault != "":
@@ -413,21 +416,32 @@ func _check_commodore() -> String:
 	return fault
 
 
-## Runs a check in the cute look and in the plain one, with full effects and settings of its own.
-func _in_both_looks(check: Callable) -> String:
-	var look: int = CuteLook._forced
+## Runs a check with the models and then with all of them damaged, as spoiled files would be, with
+## full effects and settings of its own.
+func _in_both_bodies(check: Callable) -> String:
 	var settings: String = GameSettings.path
-	GameSettings.path = SETTINGS_PATH
+	var fish: String = PuckerCommodore.model_path
+	var whole: Dictionary[String, Dictionary] = {}
 	var problem: String = ""
-	for cute: int in [1, 0]:
-		CuteLook._forced = cute
+	for id: String in DAMAGED:
+		if not CastArt.has(id):
+			return "the model of %s should be readable" % id
+		whole[id] = CastArt._parts[id]
+	GameSettings.path = SETTINGS_PATH
+	for damaged: bool in [false, true]:
+		if damaged:
+			PuckerCommodore.model_path = "res://assets/voxels_cute/no_such_fish.glb"
+			for id: String in DAMAGED:
+				CastArt._parts[id] = {}
 		GameSettings.set_reduced_effects(false)
 		var fault: String = check.call()
 		if fault != "" and problem == "":
-			problem = "cute %d: %s" % [cute, fault]
+			problem = "%s: %s" % ["without the models" if damaged else "with the models", fault]
+	for id: String in DAMAGED:
+		CastArt._parts[id] = whole[id]
+	PuckerCommodore.model_path = fish
 	DirAccess.remove_absolute(SETTINGS_PATH)
 	GameSettings.path = settings
-	CuteLook._forced = look
 	return problem
 
 

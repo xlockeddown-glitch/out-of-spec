@@ -1,6 +1,6 @@
 extends RefCounted
-## Slice 493: Pim and Ballast wear modelled bodies at the Quills' ship in the cute look, breathe
-## and blink there, and keep their box bodies in the plain one.
+## Slice 493: Pim and Ballast wear modelled bodies at the Quills' ship, breathe and blink
+## there, and keep a simple body when a model cannot be read.
 
 const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR"]
 const CARRIED: Dictionary[String, String] = {"Map": "ArmL", "Crayon": "ArmR"}
@@ -8,15 +8,14 @@ const MOST_TRIANGLES: int = 30000
 const MOST_SURFACES: int = 60
 
 
-func test_each_wears_the_right_body_for_the_look() -> String:
+func test_each_wears_a_modelled_body() -> String:
 	var ship: QuillShip = QuillShip.build()
 	var fault: String = ""
 	for who: String in ["pim", "ballast"]:
 		var figure: Node3D = ship._site.get_node(who.capitalize())
-		var plain: bool = figure.has_node("Fallback")
-		if CuteLook.enabled() == plain or CuteLook.enabled() != figure.has_node("Body"):
-			fault = "%s has the wrong body for this look" % who
-		elif CuteLook.enabled():
+		if figure.has_node("Fallback") or not figure.has_node("Body"):
+			fault = "%s should wear the modelled body" % who
+		else:
 			fault = _fault(figure, who)
 		if fault != "":
 			break
@@ -24,24 +23,30 @@ func test_each_wears_the_right_body_for_the_look() -> String:
 	return fault
 
 
-func test_a_model_that_cannot_be_read_gives_the_box_body() -> String:
-	if not CuteLook.enabled():
-		return ""  # the plain look never asks for the model
-	if not CastArt.has("pim"):
-		return "Pim's model should be readable"
-	var whole: Dictionary = CastArt._parts["pim"]
-	CastArt._parts["pim"] = {}
-	var ship: QuillShip = QuillShip.build()
-	ship._live(0.05)
-	var fell_back: bool = ship._site.get_node("Pim").has_node("Fallback") and ship._site.get_node("Ballast").has_node("Body")
-	ship.free()
-	CastArt._parts["pim"] = whole
-	return "" if fell_back else "Pim should stand there in his box body, and Ballast in his model"
+func test_a_model_that_cannot_be_read_gives_the_simple_body() -> String:
+	for broken: String in ["pim", "ballast"]:
+		if not CastArt.has(broken):
+			return "%s's model should be readable" % broken
+		var whole: Dictionary = CastArt._parts[broken]
+		CastArt._parts[broken] = {}
+		var ship: QuillShip = QuillShip.build()
+		ship._live(0.05)
+		var fault: String = ""
+		for who: String in ["pim", "ballast"]:
+			var figure: Node3D = ship._site.get_node(who.capitalize())
+			var simple: Node = figure.get_node_or_null("Fallback")
+			if (simple != null) != (who == broken) or figure.has_node("Body") == (who == broken):
+				fault = "without %s's model, %s has the wrong body" % [broken, who]
+			elif simple != null and simple.find_children("*", "MeshInstance3D", true, false).size() < 3:
+				fault = "%s's simple body has pieces missing" % who
+		ship.free()
+		CastArt._parts[broken] = whole
+		if fault != "":
+			return fault
+	return ""
 
 
 func test_they_breathe_and_blink() -> String:
-	if not CuteLook.enabled():
-		return ""  # the box bodies stand still
 	var ship: QuillShip = QuillShip.build()
 	var fault: String = ""
 	for i: int in 2:
