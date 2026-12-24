@@ -62,13 +62,13 @@ static func seeds_left(state: Dictionary) -> int:
 
 
 ## Whether the trunk has paid for the next planting of this crop.
-static func free(state: Dictionary, crop_id: String) -> bool:
+static func paid_for(state: Dictionary, crop_id: String) -> bool:
 	return crop_id == CROP and seeds_left(state) > 0
 
 
 ## What goes behind a shown price: ", from Ansel's trunk, 7 left", or "".
 static func price_words(state: Dictionary, crop_id: String) -> String:
-	return ", " + line("left").format({"left": SP811.integer(seeds_left(state))}) if free(state, crop_id) else ""
+	return ", " + line("left").format({"left": SP811.integer(seeds_left(state))}) if paid_for(state, crop_id) else ""
 
 
 ## What Ansel says, and what is in it.

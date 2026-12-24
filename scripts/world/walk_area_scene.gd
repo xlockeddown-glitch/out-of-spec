@@ -1585,13 +1585,18 @@ func _talk_in_elevator(id: String) -> void:
 func request_doze() -> Variant:
 	# The scene outlives the lever page, even if a guest closes it before the reply.
 	var book: Dictionary = GameState.elevator_state
-	_doze_note = {"day": GameClock.get_day_index(), "stage": book.stage,
-		"height": ElevatorCase.car_height(book.car, GameClock.elapsed_days), "slept": false, "accepted": false}
+	# A second press before the first answer shares its note, and its refusal must not lose the ride.
+	if _doze_note.get("day", -1) != GameClock.get_day_index():
+		_doze_note = {"day": GameClock.get_day_index(), "stage": book.stage,
+			"height": ElevatorCase.car_height(book.car, GameClock.elapsed_days), "slept": false, "accepted": false, "waiting": 0}
+	var note: Dictionary = _doze_note
+	note.waiting += 1
 	var answer: Variant = await FarmCommands.request(&"elevator_doze")
-	if not (answer is Dictionary and answer.get("ok", false)):
+	note.waiting -= 1
+	if answer is Dictionary and answer.get("ok", false):
+		note.accepted = true
+	elif is_same(note, _doze_note) and not note.accepted and note.waiting == 0:
 		clear_doze_note()
-	elif not _doze_note.is_empty():
-		_doze_note.accepted = true
 	return answer
 
 
@@ -1664,7 +1669,9 @@ func _use_elevator(station: String) -> void:
 		else:
 			ElevatorCarUI.open_for(self, away)
 	elif GameState.elevator_stage == ElevatorCase.TOP and station in [ElevatorTop.SEAT, ElevatorLasts.TRUNK]:
-		if not _busy:
+		# A second press by habit must not wipe Ansel's words: "Empty" is for whoever comes later.
+		var reading: bool = station == ElevatorLasts.TRUNK and _toast_left > 0.0 and _hint.text == ElevatorLasts.trunk_words()
+		if not _busy and not reading:
 			_busy = true
 			var what: String = ElevatorTop.TEA if station == ElevatorTop.SEAT else ElevatorLasts.TRUNK
 			var answer: Variant = await FarmCommands.request(&"elevator_do", [what, "", ""])

@@ -4377,6 +4377,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	# toward the new day.
 	if fmod(GameClock.elapsed_days, 1.0) != 0.0:
 		_run_robot_cards()
+		ElevatorTop.forget_the_awake(self)
 	_note_flare_start(delta_days)
 	_judge_debris(delta_days)
 	if drop_pod_present and GameClock.elapsed_days >= _drop_pod_departure_at:
@@ -16509,7 +16510,7 @@ func cycle_seed() -> String:
 
 func seed_cost(crop_id: String) -> int:
 	# Ansel's trunk (slice 538b) has paid for the next plantings of one crop.
-	if ElevatorLasts.free(elevator_state, crop_id):
+	if ElevatorLasts.paid_for(elevator_state, crop_id):
 		return 0
 	var pct: float = DataManager.get_number(ECONOMY_TABLE, "crops/seed_cost_pct", 0.0)
 	return roundi(float(crop(crop_id).get("base_sell_credits", 0)) * pct / 100.0)
@@ -17659,7 +17660,7 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 	if plantings.has(cell):
 		return "Something is already growing here."
 	var cost: int = seed_cost(crop_id)
-	var from_trunk: bool = ElevatorLasts.free(elevator_state, crop_id)
+	var from_trunk: bool = ElevatorLasts.paid_for(elevator_state, crop_id)
 	var advance: int = 0
 	if credits < cost:
 		advance = cost

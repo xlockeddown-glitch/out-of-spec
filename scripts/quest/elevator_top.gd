@@ -70,6 +70,14 @@ static func doze(farm: Node, who: String) -> Dictionary:
 	return _yes(line("dozed"))
 
 
+## Host, as time passes: beds empty without a get_up when the session ends, and whoever is up
+## again must not ride. Not on the stroke of a morning, when the beds are cleared before `dawn`.
+static func forget_the_awake(farm: Node) -> void:
+	for who: String in farm._car_sleepers.keys():
+		if who not in farm._beds().in_bed:
+			farm._car_sleepers.erase(who)
+
+
 ## Host, at a morning, while the marks still stand: the car went up in the night if a sleeper is in it.
 static func dawn(farm: Node) -> void:
 	var aboard: bool = farm._car_sleepers.keys().any(func(who: String) -> bool:
