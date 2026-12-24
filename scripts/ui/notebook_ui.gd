@@ -30,11 +30,16 @@ const PENCIL: Color = Color("#7E7667")
 const HIGHLIGHTER: Color = Color("#FFF2A0")
 const NOTE: Color = Color("#FFE98F")
 const STAMP_INK: Color = Color("#B4508C")
-const TAB_COLOURS: Array[Color] = [Color("#BFE0EE"), Color("#AEE2D8"), Color("#DEC8EC"), Color("#F9D3A8"), Color("#CFE3B4"), Color("#F7C6C0"), Color("#C9D3F2")]
+## One colour per tab, in page order. The wheat is the story tab; gauge blocks keep the last blue.
+const TAB_COLOURS: Array[Color] = [
+	Color("#BFE0EE"), Color("#AEE2D8"), Color("#DEC8EC"), Color("#F9D3A8"),
+	Color("#CFE3B4"), Color("#F7C6C0"), Color("#FDE7C7"), Color("#C9D3F2"),
+]
 ## The sticker beside each section's lines.
 const STICKERS: Dictionary[StringName, Array] = {
 	Notebook.FISH: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
-	Notebook.ANIMALS: [&"paw", &"heart"], Notebook.COLONY: [&"log", &"weight", &"house"], Notebook.BLOCKS: [&"block"],
+	Notebook.ANIMALS: [&"paw", &"heart"], Notebook.COLONY: [&"log", &"weight", &"house"], Notebook.STORY: [&"frame"],
+	Notebook.BLOCKS: [&"block"],
 }
 const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 22.0, NotebookPaper.LINE - 4.0)
 
@@ -61,6 +66,16 @@ var _close_button: Button
 var _rows: Array[Control] = []
 var _focus_before: Control
 var _blocked_before: bool = false
+## True while this open book is what blocked the rover, so hiding it gives that back.
+var _holding: bool = false
+## The chapter card over this book, and which chapter's row to focus once the card has left.
+var _story_card: ChapterCard
+var _story_id: String = ""
+## A rebuild is waiting, and should put the focus on `_story_id` after the card has gone.
+var _story_focus_pending: bool = false
+## True once this book has started to leave the tree. A child's exit runs first, and must not
+## focus a row that is about to go with it.
+var _leaving: bool = false
 
 
 ## Godot's own font stands in for a character the handwriting lacks, and for a missing file.
@@ -137,11 +152,17 @@ func _ready() -> void:
 	_close_button.custom_minimum_size.x = 190.0
 	_close_button.pressed.connect(close)
 	_paper.add_child(_close_button)
-	# What the pages show changes with these.
+	# What the pages show changes with these. The story rows follow the four chapter signals too.
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
-			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded]:
+			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
+			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed]:
 		changed.connect(_on_changed)
+	# Both carry an argument this page does not read.
 	GameState.walk_areas_changed.connect(_on_changed.unbind(1))
+	GameState.credibility_changed.connect(_on_changed.unbind(1))
+	# A CanvasLayer child stays drawn when this Control hides, so the card has to close too.
+	hidden.connect(_on_hidden)
+	tree_exiting.connect(func() -> void: _leaving = true)
 	_tab_buttons[_page].button_pressed = true
 	hide()
 
@@ -237,6 +258,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			open()
 		return
+	# The card's own _input takes the keys. This is only for one that got past it.
+	if _story_up():
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(ACTION) or event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
@@ -265,18 +290,22 @@ func open() -> void:
 	if not visible:
 		_blocked_before = RoverController.input_blocked
 		_focus_before = get_viewport().gui_get_focus_owner()
+		_holding = true
 	RoverController.input_blocked = true
 	_name_keys()
 	show()
 	_refresh()
-	_tab_buttons[_page].grab_focus()
+	# A card already up keeps the focus. Its row is not reachable until it closes.
+	if not _story_up():
+		_tab_buttons[_page].grab_focus()
 
 
 ## Hides the notebook and gives the focus back to what had it before open().
 func close() -> void:
-	if visible:
-		RoverController.input_blocked = _blocked_before
+	var was: bool = visible
 	hide()
+	if not was:
+		return
 	var before: Control = _focus_before
 	_focus_before = null
 	if is_instance_valid(before) and before.is_inside_tree() and before.is_visible_in_tree():
@@ -287,9 +316,21 @@ func close() -> void:
 			owner.release_focus()
 
 
+## The card leaves first, then this book gives input_blocked back. A CanvasLayer would
+## otherwise stay up, and its own restore would run after ours and leave the rover stuck.
+func _on_hidden() -> void:
+	var restore: bool = _holding
+	_holding = false
+	_drop_story_card()
+	if restore:
+		RoverController.input_blocked = _blocked_before
+
+
 ## If the notebook is torn down while open, the rover gets its controls back.
+## A card that is our child has already left, so this write is the last one.
 func _exit_tree() -> void:
-	if visible:
+	if visible and _holding:
+		_holding = false
 		RoverController.input_blocked = _blocked_before
 
 
@@ -348,7 +389,16 @@ static func leaves(sections: Array[Dictionary]) -> Array[Dictionary]:
 
 func _refresh() -> void:
 	# A rebuild must not strand a pad: remember which row had the focus.
-	var focused: int = _rows.find(get_viewport().gui_get_focus_owner() if is_inside_tree() else null)
+	# While a card is up the row it came from is about to be freed, so the chapter id is what we keep.
+	var card_up: bool = _story_up()
+	var focused: int = -1
+	var back_to: String = ""
+	if not card_up and is_inside_tree():
+		if _story_focus_pending:
+			back_to = _story_id
+			_story_focus_pending = false
+		else:
+			focused = _rows.find(get_viewport().gui_get_focus_owner())
 	for child: Node in _leaves.get_children():
 		_leaves.remove_child(child)
 		child.queue_free()
@@ -369,7 +419,13 @@ func _refresh() -> void:
 			_doodle(side)
 	_rows.assign(sides[0] + sides[1])
 	_link(sides)
-	if focused >= 0:
+	# Nothing behind the card can take a key, a pad press or a click.
+	_set_reachable(not card_up)
+	if card_up:
+		return
+	if back_to != "":
+		_focus_story_row(back_to)
+	elif focused >= 0:
 		(_rows[mini(focused, _rows.size() - 1)] if not _rows.is_empty() else _tab_buttons[_page] as Control).grab_focus()
 
 
@@ -472,4 +528,93 @@ func _row_node(row: Dictionary, sticker: StringName) -> Panel:
 	text.size = Vector2(ROW_SIZE.x - 76.0, 0)
 	text.text = row["text"]
 	line.add_child(text)
+	if _page == Notebook.STORY:
+		line.set_meta(&"story_id", str(row["id"]))
+		# Only an open chapter. The hand is the whole hint that the row can be pressed.
+		if found:
+			line.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			line.gui_input.connect(_on_story_press.bind(str(row["id"])))
 	return line
+
+
+## A found story row: ui_accept or a left click opens its card. Handled here so the book,
+## which swallows every key after this, does not also see the press.
+func _on_story_press(event: InputEvent, id: String) -> void:
+	if _story_up() or event.is_echo():
+		return
+	var press: bool = event.is_action_pressed(&"ui_accept")
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		press = mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT
+	if not press:
+		return
+	get_viewport().set_input_as_handled()
+	_open_story(id)
+
+
+func _open_story(id: String) -> void:
+	if _story_up():
+		return
+	# A child, not a sibling: when the book is torn down the card leaves first, and this
+	# book's _exit_tree is the last word on input_blocked.
+	var card: ChapterCard = ChapterCard.open_for(self, id)
+	if card == null:
+		return
+	_story_card = card
+	_story_id = id
+	_set_reachable(false)
+	card.tree_exited.connect(_on_story_card_left, CONNECT_ONE_SHOT)
+
+
+func _on_story_card_left() -> void:
+	_story_card = null
+	# The book is going away too, or is already hidden: it gives the focus back itself.
+	if not is_inside_tree() or not visible or _leaving:
+		return
+	if _dirty:
+		_story_focus_pending = true
+		return
+	_focus_story_row(_story_id)
+
+
+## The row with this chapter, if this sheet still shows it. Otherwise the open tab.
+func _focus_story_row(id: String) -> void:
+	_set_reachable(true)
+	for row: Control in _rows:
+		if str(row.get_meta(&"story_id", "")) == id:
+			row.grab_focus()
+			return
+	_tab_buttons[_page].grab_focus()
+
+
+func _story_up() -> bool:
+	return is_instance_valid(_story_card) and _story_card.is_inside_tree()
+
+
+## Free the card before the caller gives input_blocked back. queue_free would run its
+## _exit_tree later and write over that.
+func _drop_story_card() -> void:
+	var card: ChapterCard = _story_card
+	_story_card = null
+	_story_focus_pending = false
+	if not is_instance_valid(card) or not card.is_inside_tree():
+		return
+	var parent: Node = card.get_parent()
+	if parent != null:
+		parent.remove_child(card)
+	if not card.is_queued_for_deletion():
+		card.free()
+
+
+func _set_reachable(on: bool) -> void:
+	var mode: Control.FocusMode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
+	var filter: Control.MouseFilter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	for button: Button in _tab_buttons.values():
+		button.focus_mode = mode
+		button.mouse_filter = filter
+	for key: Button in [_back_button, _on_button, _close_button]:
+		key.focus_mode = mode
+		key.mouse_filter = filter
+	for row: Control in _rows:
+		row.focus_mode = mode
+		row.mouse_filter = filter

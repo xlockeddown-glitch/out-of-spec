@@ -73,12 +73,14 @@ func _find_one_of_each(farm: Node, player: String) -> void:
 			if farm.found_blocks.is_empty() and Terrain.dig_problem(cell, none, farm.world_seed, {}) == "" \
 					and not ReferenceBlock.at(farm.world_seed, cell).is_empty():
 				farm.found_blocks[cell] = true
+	# One more chapter. master_audit_passed alone fails the save check a guest join runs.
+	_open_chapter(farm, "export")
 
 
 func test_a_new_farm_is_all_question_marks() -> String:
 	return await _on_a_new_farm(func() -> String:
 		# A farm starts with the spider in the dome and the recipes of Cooking level 1.
-		var starts: Dictionary = { Notebook.SPIDERS: 1, Notebook.RECIPES: 0 }
+		var starts: Dictionary = { Notebook.SPIDERS: 1, Notebook.RECIPES: 0, Notebook.STORY: 1 }
 		for id: String in Cooking.recipe_ids():
 			if Cooking.is_known(GameState, ME, id):
 				starts[Notebook.RECIPES] += 1
@@ -99,7 +101,7 @@ func test_one_of_each_shows_and_the_total_stays() -> String:
 			before[page] = _count(page)
 		_find_one_of_each(GameState, ME)
 		var more: Dictionary = { Notebook.FISH: 1, Notebook.SPIDERS: 1, Notebook.RECIPES: 1, Notebook.ANIMALS: 3,
-			Notebook.COLONY: 4, Notebook.BLOCKS: 1, Notebook.REGISTER: 1 }  # A tamed hen: the hens are known too. The opened cache held two old standards.
+			Notebook.COLONY: 4, Notebook.BLOCKS: 1, Notebook.REGISTER: 1, Notebook.STORY: 1 }  # A tamed hen: the hens are known too. The opened cache held two old standards. The larder export opens one chapter.
 		for page: StringName in _page_ids():
 			var now: Array[int] = _count(page)
 			if now[1] != before[page][1] or now[0] != before[page][0] + more[page]:
@@ -123,6 +125,9 @@ func test_the_totals_come_from_the_data() -> String:
 		for page: StringName in want:
 			if _count(page)[1] != want[page]:
 				return "The %s page has %d rows, the data %d." % [page, _count(page)[1], want[page]]
+		var chapters: int = DataManager.get_records(&"chapters", "chapters").size()
+		if _count(Notebook.STORY)[1] != chapters:
+			return "The story page has %d rows, the data %d." % [_count(Notebook.STORY)[1], chapters]
 		var logs: int = ColonyRuin.logs_data()["logs"].size()  # Every place with logs, not only the ruin.
 		var shown: int = Notebook.sections(Notebook.COLONY, GameState, ME)[0]["rows"].size()
 		return "" if shown == logs and logs > 0 else "%d crew logs shown of %d." % [shown, logs])
@@ -150,6 +155,8 @@ func test_no_hint_names_what_it_hides() -> String:
 			hidden.append(Cooking.dish_name(id).to_lower())
 		for id: Variant in ColonyRuin.logs_data()["logs"]:
 			hidden.append(str(ColonyRuin.log_entry(str(id))["title"]).to_lower())
+		for chapter: Dictionary in StoryChapters.all():
+			hidden.append(str(chapter["title"]).to_lower())
 		var word := RegEx.new()
 		for page: StringName in _page_ids():
 			for row: Dictionary in _rows(page):
@@ -574,6 +581,8 @@ func _find_all(farm: Node, player: String) -> void:
 			"logs": area.logs.map(func(l: Dictionary) -> String: return str(l["id"])) }
 	for piece: Dictionary in House.pieces():
 		farm.decor_found[str(piece["id"])] = 1
+	for id: String in ["trusted", "approx", "silk", "export"]:
+		_open_chapter(farm, id)
 
 
 ## What the player sees at each text size: each row's words stay inside the row, clear of the
@@ -631,3 +640,491 @@ func _check_rows(book: NotebookUI, where: String, problems: Array[String]) -> vo
 				problems.append("%s: '%s' runs off the page." % [where, label.text])
 			if end.y > below:
 				problems.append("%s: '%s' runs %.1f into what is below." % [where, label.text, end.y - below])
+
+
+## Opens one chapter through the farm's own fields. A bare passed flag fails the save check a guest
+## join runs, so the silk chapter carries a real audit and the export a larder the save accepts.
+func _open_chapter(farm: Node, id: String) -> void:
+	match id:
+		"trusted":
+			if not StoryChapters.is_open(farm, id):
+				farm.change_credibility(30 - int(farm.credibility))
+		"approx":
+			var state: Dictionary = CertaintyCase.begin(1)
+			state["heard"] = true
+			state[CollapseCase.KEY] = { "day": 12, "folded": 0, "at_door": {} }
+			farm.certainty_state = state
+		"silk":
+			farm.master_audit_passed = true
+			farm.master_audit = { "status": "passed", "start_day": 1, "days_done": 2, "cooldown_until": 0, "passed_day": 1 }
+		"export":
+			farm.larder_state["stage"] = 7
+			farm.larder_state["crate"] = "consumed"
+			farm.larder_state["released_day"] = 0
+			farm.larder_state["harvests_taken"] = 1
+
+
+const _NO_ART: String = "res://assets/ui/chapters_missing_for_test"
+
+
+func _tap_key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	_tree().root.push_input(event)
+	event = event.duplicate()
+	event.pressed = false
+	_tree().root.push_input(event)
+
+
+func _tap_pad(button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	_tree().root.push_input(event)
+	event = event.duplicate()
+	event.pressed = false
+	_tree().root.push_input(event)
+
+
+func _click_at(control: Control) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = control.get_global_rect().get_center()
+	event.global_position = event.position
+	event.pressed = true
+	_tree().root.push_input(event, true)
+	event = event.duplicate()
+	event.pressed = false
+	_tree().root.push_input(event, true)
+
+
+func _story_row(book: NotebookUI, id: String) -> Control:
+	for row: Control in book._rows:
+		if str(row.get_meta(&"story_id", "")) == id:
+			return row
+	return null
+
+
+func _card_up() -> ChapterCard:
+	return _tree().get_first_node_in_group(ChapterCard.GROUP) as ChapterCard
+
+
+## Puts the pictures aside, opens a book at `page`, runs `body`, then frees whatever is left.
+func _with_story_book(page: StringName, body: Callable) -> String:
+	var pics: String = ChapterCard.pictures_dir
+	ChapterCard.pictures_dir = _NO_ART
+	var book := NotebookUI.new()
+	book._page = page
+	_tree().root.add_child(book)
+	book.open()
+	var problem: String = await body.call(book)
+	if is_instance_valid(book) and book.is_inside_tree():
+		if book.visible:
+			book.close()
+		book.free()
+	var left: Node = _card_up()
+	if left != null:
+		if problem == "":
+			problem = "A chapter card was left in the tree."
+		left.free()
+	ChapterCard.pictures_dir = pics
+	return problem
+
+
+## Eight tabs, and the words of each one sit inside it, at every text size. The book itself
+## stays one size.
+func test_eight_tabs_fit_at_every_text_size() -> String:
+	return await _on_a_new_farm(func() -> String:
+		if Notebook.PAGES.size() != 8 or NotebookUI.TAB_COLOURS.size() != 8:
+			return "The book needs eight tabs and eight colours, not %d and %d." % [Notebook.PAGES.size(), NotebookUI.TAB_COLOURS.size()]
+		var root: Window = _tree().root
+		var prior: float = root.content_scale_factor
+		var problem: String = ""
+		for scale: float in GameSettings.TEXT_SIZES:
+			root.content_scale_factor = scale
+			var book := NotebookUI.new()
+			root.add_child(book)
+			book.open()
+			await _tree().process_frame
+			if book._paper.size != NotebookPaper.SIZE:
+				problem = "At text size %s the book is %s, not %s." % [scale, book._paper.size, NotebookPaper.SIZE]
+			var tabs: HBoxContainer
+			for child: Node in book._paper.get_children():
+				if child is HBoxContainer:
+					tabs = child as HBoxContainer
+			if tabs == null:
+				problem = "The tabs are missing."
+			else:
+				var edge: float = -1.0
+				for button: Node in tabs.get_children():
+					var tab := button as Button
+					var right: float = tabs.position.x + tab.position.x + tab.size.x
+					if right > book._paper.size.x + 0.5:
+						problem = "At %s the %s tab ends at %.0f, past the book." % [scale, tab.text, right]
+					if tab.position.x < edge:
+						problem = "At %s the %s tab overlaps the one before it." % [scale, tab.text]
+					edge = tab.position.x + tab.size.x
+					var font: Font = tab.get_theme_font(&"font")
+					var wide: float = font.get_string_size(tab.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tab.get_theme_font_size(&"font_size")).x
+					if wide > tab.size.x + 0.5:
+						problem = "At %s the words '%s' are wider than the tab." % [scale, tab.text]
+			book.close()
+			book.free()
+			if problem != "":
+				break
+		root.content_scale_factor = prior
+		return problem)
+
+
+## A farm with only the first chapter open shows that title, and none of the other four.
+func test_a_closed_chapter_stays_hidden() -> String:
+	return await _on_a_new_farm(func() -> String:
+		return await _with_story_book(Notebook.STORY, func(book: NotebookUI) -> String:
+			var titles: int = 0
+			var words: String = ""
+			for label: Node in book._leaves.find_children("*", "Label", true, false):
+				var text: String = (label as Label).text
+				words += text + "\n"
+				if label.name == &"Name" and text != Notebook.UNKNOWN:
+					titles += 1
+			if titles != 1:
+				return "One chapter is open, and the page shows %d titles." % titles
+			for chapter: Dictionary in StoryChapters.all():
+				if str(chapter["id"]) == "arrival":
+					if not words.contains(str(chapter["title"])) or not words.contains(str(chapter["line"])):
+						return "The open chapter's own words are missing."
+					continue
+				if words.contains(str(chapter["title"])) or words.contains(str(chapter["line"])):
+					return "A closed chapter shows on the page: %s" % chapter["id"]
+			return ""))
+
+
+## A found story row opens its card by key, pad and click. Anything else opens nothing.
+func test_a_found_row_opens_its_card() -> String:
+	return await _on_a_new_farm(func() -> String:
+		return await _with_story_book(Notebook.STORY, func(book: NotebookUI) -> String:
+			var arrival: Control = _story_row(book, "arrival")
+			var closed: Control = _story_row(book, "trusted")
+			if arrival == null or closed == null:
+				return "The story page has no row for arrival and trusted."
+			if arrival.mouse_default_cursor_shape != Control.CURSOR_POINTING_HAND:
+				return "An open chapter's row must show the hand."
+			if closed.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND:
+				return "A closed chapter's row must not show the hand."
+			arrival.grab_focus()
+			_tap_key(KEY_ENTER)
+			var card: ChapterCard = _card_up()
+			if card == null or card.chapter_id != "arrival":
+				return "Enter on an open chapter must open its card."
+			card.step(0.2)
+			_tap_key(KEY_ENTER)
+			if _card_up() != card or card.chapter_id != "arrival":
+				return "The press in the first moment must not close the card or open another."
+			card.step(0.3)
+			_tap_key(KEY_ENTER)
+			await _tree().process_frame
+			if _card_up() != null:
+				return "The press that closed the card opened it again."
+			if not arrival.has_focus():
+				return "Closing the card must return to its row."
+			arrival.grab_focus()
+			_tap_pad(JOY_BUTTON_A)
+			card = _card_up()
+			if card == null or card.chapter_id != "arrival":
+				return "Pad A on an open chapter must open its card."
+			card.step(ChapterCard.GUARD_S)
+			_tap_pad(JOY_BUTTON_A)
+			await _tree().process_frame
+			await _tree().process_frame
+			_click_at(arrival)
+			card = _card_up()
+			if card == null or card.chapter_id != "arrival":
+				return "A click on an open chapter must open its card."
+			card.step(0.2)
+			_click_at(arrival)
+			if _card_up() != card:
+				return "A second press while a card is up must leave that one card."
+			card.step(ChapterCard.GUARD_S)
+			card.close()
+			await _tree().process_frame
+			closed.grab_focus()
+			_tap_key(KEY_ENTER)
+			_click_at(closed)
+			if _card_up() != null:
+				return "A closed chapter must not open a card."
+			book._select(Notebook.FISH)
+			await _tree().process_frame
+			if book._rows.is_empty():
+				return "The fish page has no row to press."
+			book._rows[0].grab_focus()
+			_tap_key(KEY_ENTER)
+			_tap_pad(JOY_BUTTON_A)
+			_click_at(book._rows[0])
+			return "" if _card_up() == null else "A row on another page must not open a card."))
+
+
+## Closing the card returns to its row. A second cancel closes the book and gives the rover back.
+func test_closing_the_card_returns_to_its_row() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var before := Button.new()
+		_tree().root.add_child(before)
+		before.grab_focus()
+		var was_blocked: bool = RoverController.input_blocked
+		var problem: String = await _with_story_book(Notebook.STORY, func(book: NotebookUI) -> String:
+			var row: Control = _story_row(book, "arrival")
+			row.grab_focus()
+			_tap_key(KEY_ENTER)
+			var card: ChapterCard = _card_up()
+			if card == null:
+				return "The row did not open its card."
+			card.step(ChapterCard.GUARD_S)
+			_tap_key(KEY_ESCAPE)
+			await _tree().process_frame
+			if not book.visible or book.current_page() != Notebook.STORY or not RoverController.input_blocked:
+				return "Closing the card must leave the book open on the same page, with the rover held."
+			if not row.has_focus():
+				return "The focus must come back to the row the card came from."
+			_tap_key(KEY_ESCAPE)
+			if book.visible or RoverController.input_blocked != was_blocked or not before.has_focus():
+				return "A second cancel must close the book and give the focus and the rover back."
+			return "")
+		before.free()
+		return problem)
+
+
+## A rebuild while the card is up keeps the card in front. Afterwards the same chapter's row,
+## or the open tab when that row is not on the sheet, has the focus.
+func test_a_rebuild_under_the_card_keeps_the_card() -> String:
+	return await _on_a_new_farm(func() -> String:
+		_open_chapter(GameState, "trusted")
+		return await _with_story_book(Notebook.STORY, func(book: NotebookUI) -> String:
+			var row: Control = _story_row(book, "trusted")
+			if row == null or (row.get_node("Name") as Label).text == Notebook.UNKNOWN:
+				return "Trusted must be open before its card."
+			row.grab_focus()
+			_tap_key(KEY_ENTER)
+			var card: ChapterCard = _card_up()
+			if card == null or card.chapter_id != "trusted":
+				return "The trusted row did not open its card."
+			var page: StringName = book.current_page()
+			var sheet: int = book._sheet
+			GameState.change_credibility(1)
+			await _tree().process_frame
+			if _card_up() != card or get_viewport().gui_get_focus_owner() != card._continue:
+				return "A rebuild must leave the focus on the card."
+			for control: Control in book._tab_buttons.values() + book._rows + [book._back_button, book._on_button, book._close_button]:
+				if control.focus_mode != Control.FOCUS_NONE or control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+					return "Nothing in the book may be reached while the card is up."
+			_tap_pad(JOY_BUTTON_LEFT_SHOULDER)
+			_tap_pad(JOY_BUTTON_RIGHT_SHOULDER)
+			card.step(0.2)
+			_tap_key(KEY_ESCAPE)
+			if book.current_page() != page or book._sheet != sheet or not book.visible or _card_up() != card:
+				return "LB, RB and cancel must not reach the book while the card is up."
+			card.step(ChapterCard.GUARD_S)
+			# The rebuild is already done, so closing focuses the new row with this id.
+			_tap_key(KEY_ENTER)
+			await _tree().process_frame
+			var again: Control = _story_row(book, "trusted")
+			if again == null or not again.has_focus() or again == row:
+				return "After the rebuild, the new row with the same chapter must have the focus."
+			again.grab_focus()
+			_tap_key(KEY_ENTER)
+			card = _card_up()
+			if card == null:
+				return "The row must open its card again."
+			# The sheet this card came from is gone. The open tab takes the focus.
+			book._select(Notebook.FISH)
+			if _card_up() != card or get_viewport().gui_get_focus_owner() != card._continue:
+				return "Turning away under the card must not take its focus."
+			card.step(ChapterCard.GUARD_S)
+			card.close()
+			GameState.larder_changed.emit()
+			await _tree().process_frame
+			if not book._tab_buttons[Notebook.FISH].has_focus():
+				return "With the chapter's row off this sheet, the open tab must take the focus."
+			if _card_up() != null or book.current_page() != Notebook.FISH:
+				return "Closing the card must leave the book on the page it was turned to."
+			return ""))
+
+
+## Freeing or closing the book while a card is over it gives the rover back and leaves no card.
+func test_closing_the_book_over_a_card_frees_both() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var pics: String = ChapterCard.pictures_dir
+		ChapterCard.pictures_dir = _NO_ART
+		var problem: String = ""
+		var was_blocked: bool = RoverController.input_blocked
+		var book := NotebookUI.new()
+		book._page = Notebook.STORY
+		_tree().root.add_child(book)
+		book.open()
+		_story_row(book, "arrival").grab_focus()
+		_tap_key(KEY_ENTER)
+		if _card_up() == null:
+			problem = "The card did not open."
+		elif not QuestsUI.other_panel_open(_tree()) or not QuestsUI.other_panel_open(_tree(), book):
+			problem = "A panel check must see the book and the card over it."
+		else:
+			var watch := ChapterWatch.new()
+			_tree().root.add_child(watch)
+			watch.step(1.5)
+			if watch._quiet_s != 0.0 or is_instance_valid(watch._card):
+				problem = "No card may offer itself while the book is open."
+			book.close()
+			watch.step(0.1)
+			if watch._quiet_s != 0.0:
+				problem = "The quiet wait must start again from nothing once the book closes."
+			watch.free()
+			if problem == "" and (book.visible or RoverController.input_blocked != was_blocked or _card_up() != null):
+				problem = "Closing the book over a card must close both and give the rover back."
+		if is_instance_valid(book) and book.is_inside_tree():
+			book.free()
+		# Torn down with the card still up: the rover is as it was, and no card remains.
+		if problem == "":
+			book = NotebookUI.new()
+			book._page = Notebook.STORY
+			_tree().root.add_child(book)
+			book.open()
+			_story_row(book, "arrival").grab_focus()
+			_tap_key(KEY_ENTER)
+			if _card_up() == null or _card_up().get_parent() != book:
+				problem = "The card must be inside the book."
+			else:
+				book.free()
+				if RoverController.input_blocked != was_blocked or _card_up() != null:
+					problem = "Freeing the book over a card must free the card and give the rover back."
+		# A book of its own, freed once closed, takes its card with it.
+		if problem == "":
+			var holder := Node.new()
+			_tree().root.add_child(holder)
+			book = NotebookUI.open_at(holder, Notebook.STORY)
+			await _tree().process_frame
+			_story_row(book, "arrival").grab_focus()
+			_tap_key(KEY_ENTER)
+			if _card_up() == null:
+				problem = "A book opened on its own must still open a card."
+			else:
+				book.close()
+				await _tree().process_frame
+				if holder.get_child_count() != 0 or _card_up() != null or RoverController.input_blocked != was_blocked:
+					problem = "Closing that book must leave nothing behind."
+			holder.free()
+		var left: Node = _card_up()
+		if left != null:
+			if problem == "":
+				problem = "A chapter card was left in the tree."
+			left.free()
+		ChapterCard.pictures_dir = pics
+		return problem)
+
+
+## Opening the page, and a card from it, does not mark a chapter seen.
+func test_the_story_page_marks_nothing_seen() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var path: String = QuestSeen.path
+		var existed: bool = FileAccess.file_exists(path)
+		var before: PackedByteArray = FileAccess.get_file_as_bytes(path) if existed else PackedByteArray()
+		var arrival_seen: bool = QuestSeen.chapter_seen("arrival")
+		var silk_seen: bool = QuestSeen.chapter_seen("silk")
+		var problem: String = await _with_story_book(Notebook.STORY, func(book: NotebookUI) -> String:
+			_story_row(book, "arrival").grab_focus()
+			_tap_key(KEY_ENTER)
+			var card: ChapterCard = _card_up()
+			if card == null:
+				return "The card did not open."
+			card.step(ChapterCard.GUARD_S)
+			card.close()
+			await _tree().process_frame
+			return "")
+		var after_exists: bool = FileAccess.file_exists(path)
+		var after: PackedByteArray = FileAccess.get_file_as_bytes(path) if after_exists else PackedByteArray()
+		if problem == "" and (existed != after_exists or before != after):
+			problem = "The story page must not change what has been seen."
+		if problem == "" and (QuestSeen.chapter_seen("arrival") != arrival_seen or QuestSeen.chapter_seen("silk") != silk_seen):
+			problem = "Opening a card from the book must not mark the chapter seen."
+		if problem == "" and (arrival_seen or silk_seen):
+			problem = "This farm had a chapter marked seen before the page was opened."
+		return problem)
+
+
+## Each chapter signal, raised the way the farm raises it, fills that row while the page is open.
+## Writing the field does not raise the signal, except credibility, which moves through its own call.
+func test_the_story_page_follows_the_farm() -> String:
+	return await _on_a_new_farm(func() -> String:
+		return await _with_story_book(Notebook.STORY, func(book: NotebookUI) -> String:
+			var trusted: Dictionary = StoryChapters.record_of("trusted")
+			var approx: Dictionary = StoryChapters.record_of("approx")
+			var silk: Dictionary = StoryChapters.record_of("silk")
+			var export: Dictionary = StoryChapters.record_of("export")
+			if (_story_row(book, "trusted").get_node("Name") as Label).text != Notebook.UNKNOWN:
+				return "Trusted starts closed."
+			GameState.change_credibility(30 - int(GameState.credibility))
+			await _tree().process_frame
+			if (_story_row(book, "trusted").get_node("Name") as Label).text != str(trusted["title"]):
+				return "Trust must show its title once the farm raises it."
+			var state: Dictionary = CertaintyCase.begin(1)
+			state["heard"] = true
+			state[CollapseCase.KEY] = { "day": 12, "folded": 0, "at_door": {} }
+			GameState.certainty_state = state
+			await _tree().process_frame
+			if (_story_row(book, "approx").get_node("Name") as Label).text != Notebook.UNKNOWN:
+				return "The page must wait for the certainty signal."
+			GameState.certainty_changed.emit()
+			await _tree().process_frame
+			if (_story_row(book, "approx").get_node("Name") as Label).text != str(approx["title"]):
+				return "The answered call must show its title on the open page."
+			GameState.master_audit_passed = true
+			GameState.master_audit = { "status": "passed", "start_day": 1, "days_done": 2, "cooldown_until": 0, "passed_day": 1 }
+			await _tree().process_frame
+			if (_story_row(book, "silk").get_node("Name") as Label).text != Notebook.UNKNOWN:
+				return "The page must wait for the audit signal."
+			GameState.oirm_changed.emit()
+			await _tree().process_frame
+			if (_story_row(book, "silk").get_node("Name") as Label).text != str(silk["title"]):
+				return "A passed audit must show its title on the open page."
+			GameState.larder_state["stage"] = 7
+			GameState.larder_state["crate"] = "consumed"
+			GameState.larder_state["released_day"] = 0
+			GameState.larder_state["harvests_taken"] = 1
+			await _tree().process_frame
+			if (_story_row(book, "export").get_node("Name") as Label).text != Notebook.UNKNOWN:
+				return "The page must wait for the larder signal."
+			GameState.larder_changed.emit()
+			await _tree().process_frame
+			return "" if (_story_row(book, "export").get_node("Name") as Label).text == str(export["title"]) else "A sealed export must show its title on the open page."))
+
+
+## A guest's copy has the host's five chapters, and opening one sends no command.
+func test_a_guest_sees_the_story_and_sends_nothing() -> String:
+	return await _on_a_new_farm(func() -> String:
+		_open_chapter(GameState, "export")
+		var guest: Node = GameStateScript.new()
+		guest.local_player_id = GUEST
+		guest._set_up_farm(7)
+		var guest_before: bool = FarmCommands.guest
+		var remote_before: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		var problem: String = FarmSync.join(FarmSync.capture(GameState), guest)
+		if problem == "" and Notebook.sections(Notebook.STORY, guest, GUEST) != Notebook.sections(Notebook.STORY, GameState, GUEST):
+			problem = "A guest's story page is not the host's."
+		if problem == "" and _rows(Notebook.STORY, guest, GUEST).size() != StoryChapters.all().size():
+			problem = "A guest must see all five chapters."
+		var sent: Array[StringName] = []
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			sent.append(action)
+			return ""
+		if problem == "":
+			problem = await _with_story_book(Notebook.STORY, func(book: NotebookUI) -> String:
+				_story_row(book, "arrival").grab_focus()
+				_tap_key(KEY_ENTER)
+				if _card_up() == null:
+					return "The guest's open book did not open the card."
+				return "" if sent.is_empty() else "Opening the story sent %s." % [sent])
+		if problem == "" and not sent.is_empty():
+			problem = "Opening the story sent %s." % [sent]
+		guest.free()
+		FarmCommands.guest = guest_before
+		FarmCommands.remote = remote_before
+		return problem)
