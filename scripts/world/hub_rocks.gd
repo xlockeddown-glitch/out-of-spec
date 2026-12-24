@@ -177,6 +177,8 @@ static func fitting(piece: MeshInstance3D, style: String) -> void:
 				k.lathe(Vector3.ZERO, [Vector2(0.91, 0), Vector2(1, 0.05), Vector2(1, 0.15),
 						Vector2(0.91, 0.18), Vector2(0.9, 0.83), Vector2(1, 0.86),
 						Vector2(0.98, 0.95), Vector2(0.82, 1), Vector2(0, 1)], Color.WHITE, [], 12)
+				# A flat mount for the lit panel, out to the drum's front: the waist curves away from it.
+				k.box(Vector3(0, 0.6, 0.67), Vector3(1.6, 0.46, 0.66), Color.WHITE, 0.04)
 			"panel":
 				# A dark rolled binding around the inset, with the front still at +0.06 m.
 				var wood := MoonLook.BOARD_WOOD

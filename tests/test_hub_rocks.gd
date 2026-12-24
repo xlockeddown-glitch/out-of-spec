@@ -166,6 +166,8 @@ func _batches(root: Node3D, moon: String, list: Array[Dictionary], relief: MoonP
 					var new_indices: PackedInt32Array = mm.mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX]
 					if original.surface_get_material(surface) != mm.mesh.surface_get_material(surface) or old_indices != new_indices:
 						return "%s changed material or triangle count on surface %d." % [kind, surface]
+					if _far(original, surface) != _far(mm.mesh, surface):
+						return "%s lost the lighter far versions of surface %d." % [kind, surface]
 		for i: int in group.size():
 			var p: Dictionary = group[i]
 			# Recover the recipe center independently of the drawing helper.
@@ -186,6 +188,36 @@ func _batches(root: Node3D, moon: String, list: Array[Dictionary], relief: MoonP
 	if added > 15000:
 		return "Scatter alone added %d triangles." % added
 	return "" if index == root.get_child_count() else "Extra batch."
+
+
+## The far versions of a surface, as [edge length, index bytes]. A run without a window may have none on both sides.
+func _far(mesh: Mesh, surface: int) -> Array:
+	var out := []
+	for lod: Dictionary in RenderingServer.mesh_get_surface(mesh.get_rid(), surface).get("lods", []):
+		out.append([snappedf(lod.edge_length, 0.00001), lod.index_data])
+	return out
+
+
+## How far the housing's front stands behind the back of the lit vent panel, at the panel's middle and edges.
+func _vent_gap(mouth: Node3D) -> float:
+	var panel: MeshInstance3D
+	var housing: MeshInstance3D
+	for m: Node in mouth.get_children():
+		if m is MeshInstance3D and m.position.is_equal_approx(Vector3(1.85, 0.56, -0.84)):
+			panel = m
+		elif m is MeshInstance3D and m.position.is_equal_approx(Vector3(1.85, 0.46, -1.15)):
+			housing = m
+	if panel == null or housing == null:
+		return INF
+	var box := panel.transform * panel.mesh.get_aabb()
+	var solid := housing.mesh.generate_triangle_mesh()
+	var worst := -INF
+	for x: float in [0.02, 0.5, 0.98]:
+		for y: float in [0.02, 0.5, 0.98]:
+			var at := box.position + Vector3(box.size.x * x, box.size.y * y, 0.0)
+			var hit := solid.intersect_ray(housing.transform.affine_inverse() * (at + Vector3.BACK), Vector3.FORWARD)
+			worst = maxf(worst, INF if hit.is_empty() else at.z - (housing.transform * (hit.position as Vector3)).z)
+	return worst
 
 
 func _foot(mesh: Mesh, kind: StringName, size: Vector3, fit: Transform3D, pose: Transform3D, ground: MoonProps.Relief) -> String:
@@ -235,6 +267,9 @@ func _survey(hub: PhobosHub, moon: String) -> String:
 				flat = true
 		if not flat:
 			return "West cable trunk missing from rectangular flats."
+		var gap := _vent_gap(hub.get_node("TunnelMouthDetail"))
+		if gap > EPS:
+			return "The lit vent panel hangs %.3f m clear of its housing." % gap
 	for m: Node in hub.get_node("RegolithScatter").get_children():
 		if m is MeshInstance3D:
 			var bounds: AABB = m.transform * m.mesh.get_aabb()
