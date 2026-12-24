@@ -174,9 +174,15 @@ static func _layout(world_seed: int) -> Layout:
 		layout = copy
 		var blockers: Dictionary = _blockers(world_seed)
 		blockers.feet.append(bank)
+		# A cell set, not one rectangle per prop. The search tries thousands of spots.
+		var busy: Dictionary[Vector2i, bool] = {}
+		var centre: Vector2 = BiomeData.centre(&"frost_flats")
+		var reach: float = BiomeData.reach(&"frost_flats") + 8.0
 		for piece: Dictionary in SurfaceScatter.props(world_seed) + BigScatter.props(world_seed):
 			for cell: Vector2i in piece.cells:
-				blockers.feet.append(Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M))
+				var mid: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+				if mid.distance_to(centre) <= reach:
+					busy[cell] = true
 		var outer := OuterFill.new()
 		outer.layout(world_seed)
 		var clear: Dictionary[Vector2i, bool] = FarmEdges.keep_clear(world_seed)
@@ -198,14 +204,18 @@ static func _layout(world_seed: int) -> Layout:
 			if not bank.intersects(layout.feet[label]):
 				continue
 			var slot: int = kind * 16 + int(label.get_slice("_", 1))
-			var found: Dictionary = _first_clear(world_seed, slot, 0, blockers, layout.feet, true, true)
-			layout.feet[label] = _footprint(found.shape)
+			var found: Dictionary = _first_clear(world_seed, slot, 0, blockers, layout.feet, true, true, busy)
+			if found.is_empty():
+				push_error("No clear ground for %s on seed %d" % [label, world_seed])
+				continue
+			var shape: Vector4 = found["shape"]
+			layout.feet[label] = _footprint(shape)
 			if kind == Kind.ROCK:
-				layout.rocks[rock] = found.shape
+				layout.rocks[rock] = shape
 			else:
 				for piece: Dictionary in layout.features:
 					if piece.label == label:
-						piece.merge({"shape": found.shape, "roll": found.roll}, true)
+						piece.merge({"shape": shape, "roll": int(found["roll"])}, true)
 	for feature: Dictionary in layout.features:
 		feature.make_read_only()
 	layout.rocks.make_read_only()
@@ -216,7 +226,7 @@ static func _layout(world_seed: int) -> Layout:
 
 
 ## The first of a slot's places, from try `attempt` on, that is clear: { shape, roll, attempt }, or {}.
-static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dictionary, placed: Dictionary, off_the_house: bool = false, relocating: bool = false) -> Dictionary:
+static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dictionary, placed: Dictionary, off_the_house: bool = false, relocating: bool = false, busy: Dictionary = {}) -> Dictionary:
 	var kind: int = slot >> 4
 	var centre: Vector2 = BiomeData.centre(&"frost_flats")
 	var ticks: int = maxi(1, floori(BiomeData.reach(&"frost_flats") * 4.0))
@@ -238,7 +248,7 @@ static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dic
 			at = centre + Vector2(cell % span - ticks, floori(float(cell) / span) - ticks) * 0.25
 			radius = RADII[kind].x
 		var shape := Vector4(at.x, at.y, radius, lerpf(0.28, 0.65, float((roll >> 8) & 255) / 255.0))
-		if not (off_the_house and on_quiet_ground(_footprint(shape))) and _clear(shape, blockers, placed):
+		if not (off_the_house and on_quiet_ground(_footprint(shape))) and _clear(shape, blockers, placed, busy):
 			return {"shape": shape, "roll": roll, "attempt": attempt}
 		attempt += 1
 	return {}
@@ -283,7 +293,7 @@ static func clear(rock: Vector4, world_seed: int = GameState.world_seed) -> bool
 	return not on_quiet_ground(_footprint(rock)) and _clear(rock, _blockers(world_seed), {})
 
 
-static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary) -> bool:
+static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary, busy: Dictionary = {}) -> bool:
 	var at := Vector2(rock.x, rock.y)
 	var half: float = rock.z
 	if maxf(absf(at.x), absf(at.y)) + half > Terrain.HALF_M - 2.0:
@@ -303,7 +313,7 @@ static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary) -> b
 	var last: Vector2i = Terrain.cell_at(at + Vector2.ONE * half)
 	for x: int in range(first.x, last.x + 1):
 		for z: int in range(first.y, last.y + 1):
-			if BiomeData.is_road_cell(Vector2i(x, z)) or BiomeMarkers.is_blocked_cell(Vector2i(x, z)):
+			if BiomeData.is_road_cell(Vector2i(x, z)) or BiomeMarkers.is_blocked_cell(Vector2i(x, z)) or busy.has(Vector2i(x, z)):
 				return false
 	var pad: Vector2 = BiomeData.marker(&"frost_flats")
 	if absf(at.x - pad.x) < APPROACH_HALF_M + half and at.y + half > pad.y - BiomeData.PAD_HALF_M and at.y - half < pad.y + APPROACH_LENGTH_M:

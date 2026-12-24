@@ -133,6 +133,7 @@ func test_seed_layers_with_and_without_the_site() -> String:
 func _reset_layers(paths: RefCounted) -> void:
 	Site._cells.clear()
 	paths._forget()
+	FrostDressing.reset()
 	SurfaceScatter.reset()
 	MapFillNear.reset()
 

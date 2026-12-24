@@ -22,6 +22,11 @@ static func is_open(farm: Node) -> bool:
 	return HutCase.stage_of(farm) == "done"
 
 
+## The hut door shuts in a storm. This slice's air is clear. Slice 613 owns the weather.
+static func air_is_clear(_farm: Node) -> bool:
+	return true
+
+
 static func _problem(farm: Node, who: String) -> String:
 	if FarmCommands.guest:
 		return "host"
@@ -59,7 +64,7 @@ static func doors() -> Array[Dictionary]:
 		{"id": DOOR, "open": is_open, "ends": [
 			{"area": "", "spot": spot, "text": line("enter")},
 			{"area": ID, "cell": EXIT, "land": ROUTE[0], "text": line("out")}]},
-		{"id": RelayHut.DOOR, "ends": [
+		{"id": RelayHut.DOOR, "open": air_is_clear, "ends": [
 			{"area": ID, "cell": ROUTE[3], "land": ROUTE[3] + Vector2i.DOWN, "text": line("into")},
 			{"area": RelayHut.ID, "cell": RelayHut.EXIT, "land": RelayHut.SPAWN, "text": line("back")}]},
 	]
