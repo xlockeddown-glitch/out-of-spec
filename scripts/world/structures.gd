@@ -311,6 +311,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return QuietHouseDoor.DIG_REFUSAL
 	if BurrowEndDoor.on_footprint(cell):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
+	if UmbraCamp.on_footprint(cell):  # slice 561
+		return UmbraCamp.DIG_REFUSAL
 	if QuillShip.on_footprint(cell):  # slice 408
 		return QuillShip.dig_refusal(cell)
 	if _off_land(cell):

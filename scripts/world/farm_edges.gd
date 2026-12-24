@@ -140,7 +140,7 @@ static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
 	for places: Dictionary in [FarmYard.landmark_footprints(), MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(),
 			RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), GroundfallCamp.landmark_footprints(),
 			BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints(),
-			LandingDressing.landmark_footprints()]:
+			LandingDressing.landmark_footprints(), UmbraCamp.landmark_footprints()]:
 		SurfaceScatter._mark_footprints(out, places)
 	for entry: Dictionary in ExitSignposts.signs():
 		SurfaceScatter._mark_circle(out, entry["at"], 1.5)
