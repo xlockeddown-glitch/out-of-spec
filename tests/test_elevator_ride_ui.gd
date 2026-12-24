@@ -321,6 +321,13 @@ func _plate_and_room(scene: WalkAreaScene) -> String:
 	var kettle: ElevatorFloorProps = room.furniture.piece("kettle")
 	if kettle.steaming or not scene._elevator_people.has("merritt"):
 		return "The kettle or Merritt is wrong before tea."
+	var merritt: Node3D = room._people["merritt"][0]
+	for near: bool in [false, true, false]:
+		scene.walker.position = scene.area.cell_to_world(Vector2i(3, 2) if near else Vector2i(6, 3))
+		var walkers: Array[Node3D] = [scene.walker]
+		room.turn_people(walkers, 10.0)
+		if is_equal_approx(wrapf(merritt.rotation.y, -PI, PI), PI / 2.0) == near:
+			return "Merritt should watch the window, and turn only to somebody near."
 	scene.walker.position = scene.area.cell_to_world(Vector2i(2, 2)) + Vector3(0.0, 0.0, 0.3)
 	await _t._world._frames(3)
 	scene.use_nearest()

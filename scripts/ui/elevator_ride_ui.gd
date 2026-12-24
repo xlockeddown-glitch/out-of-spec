@@ -5,11 +5,14 @@ extends CanvasLayer
 ## Timings, sizes and colors are [PLACEHOLDER].
 
 const SECONDS: float = 40.0
+## The picture is drawn in this space and shown WIDE across. It still fits the smallest screen.
+const DRAWN := Vector2(900.0, 400.0)
+const WIDE: float = 1260.0
 ## The car is at the doors, and the last of her words is said.
 const DOORS_S: float = 33.0
 ## Until then a second press on "Doze off here" is not taken for a skip.
 const SKIP_FROM_S: float = 0.6
-const WORDS_AT: Array[float] = [1.0, 8.5, 17.0, 25.0, DOORS_S]
+const WORDS_AT: Array[float] = [1.0, 7.5, 15.5, 26.5, DOORS_S]
 
 ## The height the car started from, and whether Merritt tells it: only on the first ride up.
 var from_m: float = 0.0
@@ -49,18 +52,18 @@ func _ready() -> void:
 	shade.add_child(center)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 10)
-	column.custom_minimum_size.x = 900
+	column.custom_minimum_size.x = WIDE
 	center.add_child(column)
 	_height = PlanBoardUI._label("", ScopeTheme.AMBER, 40)
 	_height.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_height)
 	_picture = Control.new()
-	_picture.custom_minimum_size = Vector2(900, 400)
+	_picture.custom_minimum_size = DRAWN * (WIDE / DRAWN.x)
 	_picture.clip_contents = true
 	_picture.draw.connect(_paint)
 	column.add_child(_picture)
-	words = PlanBoardUI._label("", ScopeTheme.INK, 24)
-	words.custom_minimum_size.y = 108  # Three lines, so that the picture never moves.
+	words = PlanBoardUI._label("", ScopeTheme.INK, 28)
+	words.custom_minimum_size.y = 88  # Two lines, so that the picture never moves.
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	column.add_child(words)
@@ -102,7 +105,8 @@ func _show_at(seconds: float) -> void:
 
 ## The land stays put. Each ledge is set by its measured height.
 func _paint() -> void:
-	var size: Vector2 = _picture.size
+	_picture.draw_set_transform(Vector2.ZERO, 0.0, _picture.size / DRAWN)
+	var size: Vector2 = DRAWN
 	var dawn: float = smoothstep(SECONDS * 0.25, DOORS_S, age)
 	var ground: float = size.y - 40.0
 	_horizon(size, ground, dawn)

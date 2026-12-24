@@ -401,7 +401,7 @@ func stand_person(id: String, place: Dictionary) -> void:
 		(figure.get_node("MoodIcon") as Node3D).position.y += 1.94 - tag.position.y
 		tag.pixel_size = 0.01
 		tag.position.y = 1.94
-		_people[who] = [figure, id]
+		_people[who] = [figure, id, figure.rotation.y]
 	if not GameState.npc_moods_changed.is_connected(_show_moods):
 		GameState.npc_moods_changed.connect(_show_moods)
 	_show_moods()
@@ -421,8 +421,6 @@ func _show_moods() -> void:
 
 ## Each looks at whoever is nearest: `walkers` are you and the friends here.
 func turn_people(walkers: Array[Node3D], delta: float) -> void:
-	if _place == ElevatorCase.TOP:
-		return  # Merritt came for the view.
 	for row: Array in _people.values():
 		var figure: NpcFigure = row[0]
 		var nearest: Vector3 = walkers[0].position - figure.position
@@ -430,5 +428,10 @@ func turn_people(walkers: Array[Node3D], delta: float) -> void:
 			var offset: Vector3 = walker.position - figure.position
 			if offset.length_squared() < nearest.length_squared():
 				nearest = offset
-		if nearest.length_squared() > 0.01:
-			figure.rotation.y = lerp_angle(figure.rotation.y, atan2(-nearest.x, -nearest.z), 1.0 - exp(-TURN_RATE * delta))
+		if nearest.length_squared() <= 0.01:
+			continue
+		var to: float = atan2(-nearest.x, -nearest.z)
+		# Merritt came up for the view. She looks round only at somebody who is near enough to talk.
+		if _place == ElevatorCase.TOP and Vector2(nearest.x, nearest.z).length() > WalkArea.REACH_M:
+			to = row[2]
+		figure.rotation.y = lerp_angle(figure.rotation.y, to, 1.0 - exp(-TURN_RATE * delta))
