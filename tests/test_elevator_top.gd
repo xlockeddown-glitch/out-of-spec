@@ -134,6 +134,11 @@ func test_car_and_bed_give_the_same_morning() -> String:
 					if not _b._do(&"elevator_doze", []).ok or not _up(8):
 						return "No morning in the car at %s." % hour
 					var car: Dictionary = _morning_values()
+					# The arrival itself is told once. All else on the phone is the same, in the same order.
+					var told: String = "QUEST Top: step done. Next: Read the port at the top and write the number down."
+					if car.phone_log.count(told) != 1 or bed.phone_log.has(told):
+						return "The phone should tell the arrival once, and only after the car."
+					car.phone_log.erase(told)
 					for key: String in bed:
 						if bed[key] != car[key]:
 							return "At %s the two nights differ in %s." % [hour, key]
@@ -142,6 +147,23 @@ func test_car_and_bed_give_the_same_morning() -> String:
 					if CoopBeds.go_to_bed(HOST) != "" or GameClock.get_day_index() != 8 or GameState.elevator_stage != "counted":
 						return "The farm bed changed the car or missed the morning."
 					bed = _morning_values()
+		return "")
+
+
+## The suit's air used on the way in is not kept through a night in the car, as after any bed.
+func test_a_night_in_the_car_gives_fresh_air() -> String:
+	return _alone(func() -> String:
+		GameState._set_place(HOST, VallesDepth.ZONE, 0)
+		CoopWalkers.leave_area(HOST)
+		GameState.cold_since[HOST] = GameClock.elapsed_days - 0.1
+		_b._at(CAR, "lever")
+		if GameState.cold_since.has(HOST) or not GameState._cold_kept.has(HOST):
+			return "Setup: the car should stop the air."
+		if not _b._do(&"elevator_doze", []).ok or not _up(8):
+			return "No morning in the car."
+		CoopWalkers.leave_area(HOST)
+		if not is_equal_approx(float(GameState.cold_since.get(HOST, -1.0)), GameClock.elapsed_days):
+			return "Out of the door the air should start fresh."
 		return "")
 
 

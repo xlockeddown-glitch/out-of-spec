@@ -15,11 +15,7 @@ static func open_for(from: WalkAreaScene) -> void:
 
 func _ready() -> void:
 	super()
-	_harmless().grab_focus()
-
-
-func _harmless() -> Button:
-	return _buttons["write"] if _buttons["write"].visible else _close
+	_close.grab_focus()  # What is written stays, so no press by habit writes it.
 
 
 func _wide() -> float:

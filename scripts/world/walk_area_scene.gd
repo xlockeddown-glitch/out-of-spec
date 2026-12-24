@@ -136,6 +136,8 @@ var _can_board: bool = false
 var _running: bool = false
 ## Slice 538a: the day, stage and height this screen saw before it asked to doze, for the ride.
 var _doze_note: Dictionary = {}
+## The note of a night that has ended with the car at the top: its picture waits for a free screen.
+var _ride_due: Dictionary = {}
 const HINT_MOVE_M: float = 0.05
 const HINT_EVERY_S: float = 0.1
 var _hint_cache: Dictionary = {}
@@ -1614,11 +1616,15 @@ func _watch_doze() -> void:
 		walker.asleep = not walker.asleep
 		_hint_dirty = true
 		_toast_left = 0.0
+	if not _ride_due.is_empty():
+		_open_ride()
 	if _doze_note.is_empty() or not _doze_note.accepted:
 		return
 	var book: Dictionary = GameState.elevator_state
 	if GameClock.get_day_index() > int(_doze_note.day):
 		if book.stage == ElevatorCase.TOP and book.car.from == ElevatorCase.TOP and book.car.to == ElevatorCase.TOP:
+			_ride_due = _doze_note
+			clear_doze_note()
 			_open_ride()
 	elif walker.asleep:
 		_doze_note.slept = true
@@ -1626,13 +1632,16 @@ func _watch_doze() -> void:
 		clear_doze_note()  # Up again before the night was out.
 
 
+## Not over another page: closing that one would hand the input back in the wrong order.
 func _open_ride() -> void:
-	var note: Dictionary = _doze_note
-	clear_doze_note()
 	for child: Node in get_children():
 		if child is ElevatorCarUI:
 			remove_child(child)  # It gives the input back before the ride takes it.
 			child.queue_free()
+	if QuestsUI.other_panel_open(get_tree()) or PlaytestNotes.is_typing():
+		return
+	var note: Dictionary = _ride_due
+	_ride_due = {}
 	ElevatorRideUI.open_over(self, float(note.height), note.stage == "counted")
 
 

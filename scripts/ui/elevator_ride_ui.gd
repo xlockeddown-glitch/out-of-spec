@@ -7,6 +7,8 @@ extends CanvasLayer
 const SECONDS: float = 40.0
 ## The car is at the doors, and the last of her words is said.
 const DOORS_S: float = 33.0
+## Until then a second press on "Doze off here" is not taken for a skip.
+const SKIP_FROM_S: float = 0.6
 const WORDS_AT: Array[float] = [1.0, 8.5, 17.0, 25.0, DOORS_S]
 
 ## The height the car started from, and whether Merritt tells it: only on the first ride up.
@@ -66,7 +68,12 @@ func _ready() -> void:
 	skip.theme_type_variation = ScopeTheme.PHONE_KEY
 	skip.custom_minimum_size = Vector2(200, 46)
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	skip.pressed.connect(queue_free)
+	skip.pressed.connect(_skip)
+	# The only button: no arrow, stick or Tab reaches what lies under the picture.
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		skip.set_focus_neighbor(side, ^".")
+	skip.focus_next = ^"."
+	skip.focus_previous = ^"."
 	column.add_child(skip)
 	_lines = ElevatorTop.said() if story else []
 	_show_at(0.0)
@@ -76,6 +83,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_show_at(age + delta)
 	if age >= SECONDS:
+		queue_free()
+
+
+func _skip() -> void:
+	if age >= SKIP_FROM_S:
 		queue_free()
 
 
@@ -165,7 +177,7 @@ func _exit_tree() -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
-		queue_free()
+		_skip()
 
 
 func _unhandled_input(_event: InputEvent) -> void:

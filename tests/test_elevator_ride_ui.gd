@@ -175,10 +175,58 @@ func test_guest_waits_for_both_clock_and_car_and_rides_once() -> String:
 		var ride: ElevatorRideUI = _ride(scene)
 		if ride == null or not ride.story or _t._focus() != ride.skip or scene.walker.asleep:
 			return "The guest missed the first ride."
+		ride.set_process(false)
+		ride._show_at(0.3)
+		await _cancel(true)
+		if _ride(scene) == null:
+			return "The first press lost the ride."
+		ride._show_at(1.0)
 		await _cancel(true)
 		_morning()
 		await _t._world._frames(3)
 		return "" if _ride(scene) == null else "Pad B did not skip, or the guest rode twice.")
+
+
+## A notebook stays open at dawn. Under the ride it would hand the input back in the wrong order.
+func test_the_ride_waits_for_an_open_page() -> String:
+	return await _in_car(func(scene: WalkAreaScene) -> String:
+		var free_before: bool = RoverController.input_blocked
+		# As when a guest closes the lever and opens a page before the host has answered.
+		var other: ElevatorPlateUI = ElevatorPlateUI.new()
+		other.scene = scene
+		scene.add_child(other)
+		scene.request_doze()
+		await _t._world._frames(3)
+		if GameClock.get_day_index() != 8 or _ride(scene) != null:
+			return "The ride opened over another page."
+		# A friend may take the car down while the page is up. The night was still ridden.
+		GameState.elevator_state.car = {"from": "top", "to": "lobby", "left": 8.0}
+		await _t._world._frames(2)
+		other.queue_free()
+		await _t._world._frames(4)
+		var ride: ElevatorRideUI = _ride(scene)
+		if ride == null or not ride.story or _t._focus() != ride.skip:
+			return "The ride did not come after the page."
+		ride.set_process(false)
+		ride._show_at(0.2)
+		ride.skip.pressed.emit()
+		await _t._world._frames(2)
+		if _ride(scene) == null:
+			return "A press by habit skipped the ride."
+		for action: StringName in [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_focus_next", &"ui_focus_prev"]:
+			var event := InputEventAction.new()
+			event.action = action
+			event.pressed = true
+			_t._world._tree().root.push_input(event)
+			await _t._world._frames(1)
+			if _t._focus() != ride.skip:
+				return "%s left the ride." % action
+		ride._show_at(1.0)
+		ride.skip.pressed.emit()
+		await _t._world._frames(3)
+		if _ride(scene) != null or RoverController.input_blocked != free_before:
+			return "The ride kept the input."
+		return "")
 
 
 func test_getting_up_and_sleeping_elsewhere_give_no_picture() -> String:
@@ -256,8 +304,8 @@ func _plate_and_room(scene: WalkAreaScene) -> String:
 	Top.new()._ready_to_ride(GameState)
 	_morning()
 	var page := await _t._open(scene, "plate") as ElevatorPlateUI
-	if page == null or _t._focus() != page._buttons.write:
-		return "The blank plate did not open."
+	if page == null or _t._focus() != page._close or not page._buttons.write.visible:
+		return "The blank plate should open on Close."
 	await _t._press(page, "write")
 	if page._message.text != "Read the port first, dear.":
 		return "No reminder at the plate."
