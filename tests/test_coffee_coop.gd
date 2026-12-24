@@ -14,7 +14,7 @@ func _park(farm: GameStateScript, who: Array[String]) -> void:
 
 
 func _pour_for(farm: GameStateScript, ticket: Dictionary) -> String:
-	return CoffeeOrders.pour_text(CoffeeOrders.posy_pour(CoffeeOrders.order(farm.world_seed, int(ticket["day"]), int(ticket["number"]))))
+	return CoffeeOrders.pour_text(CoffeeOrders.seller_pour(CoffeeOrders.order(farm.world_seed, int(ticket["day"]), int(ticket["number"]))))
 
 
 ## A pour exactly on the lines (what a good player makes).

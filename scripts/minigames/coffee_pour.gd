@@ -4,7 +4,7 @@ extends BenchGame
 ## point per step on the ticket (ice, coffee, milk, syrup). The level rises in
 ## the cup; press once to stop it on the step's line. A pour within the
 ## tolerance of every line earns the tip. It plays with every minigame setting
-## (Relaxed pours slower, Sharp faster); Off, and a skip, let Posy pour it: the
+## (Relaxed pours slower, Sharp faster); Off, and a skip, let Maple pour it: the
 ## base pay and no tip. The game keeps no record and does not teach a skill.
 
 const CREAM: Color = Color("#F6ECD6")
@@ -21,7 +21,7 @@ const FIRST_PRESS_S: float = 0.12
 var _order: Dictionary = {}
 var _level: float = 0.0
 var _levels: Array = []
-var _posy: bool = false
+var _seller_pours: bool = false
 
 
 ## The order to pour (CoffeeOrders.order), set before play().
@@ -45,7 +45,7 @@ func game_name() -> String:
 
 
 func skip_hint() -> String:
-	return "%s/Skip lets Posy pour it."
+	return "%s/Skip lets Maple pour it."
 
 
 func game_id() -> String:
@@ -71,10 +71,10 @@ func target() -> float:
 	return float(steps[clampi(_point, 0, steps.size() - 1)]["to_ml"]) if not steps.is_empty() else 0.0
 
 
-## What goes on the till: the pour you made, or Posy's if the game was off or skipped.
+## What goes on the till: the pour you made, or Maple's if the game was off or skipped.
 func result_levels() -> Array:
-	if _posy or _levels.size() != (_order.get("steps", []) as Array).size():
-		return CoffeeOrders.posy_pour(_order)
+	if _seller_pours or _levels.size() != (_order.get("steps", []) as Array).size():
+		return CoffeeOrders.seller_pour(_order)
 	return _levels.duplicate()
 
 
@@ -86,10 +86,10 @@ func _ready() -> void:
 func play(share: float, mode: int, motion_seed: int, subject: String = "") -> void:
 	_levels = []
 	_level = 0.0
-	_posy = mode == MinigameSettings.Mode.OFF
+	_seller_pours = mode == MinigameSettings.Mode.OFF
 	if _order.is_empty():
 		return
-	if _posy:
+	if _seller_pours:
 		finished.emit(MinigameScore.SKIPPED)
 		return
 	super.play(share, mode, motion_seed, subject if subject != "" else str(_order.get("customer", "")))

@@ -54,8 +54,8 @@ func test_orders_are_the_same_everywhere_and_always_pourable() -> String:
 				if float(step["to_ml"]) <= last or float(step["to_ml"]) > float(CoffeeOrders.cup_ml()):
 					return "Every line should rise and fit the cup: %s" % [one]
 				last = float(step["to_ml"])
-			if not CoffeeOrders.poured_ok(one, CoffeeOrders.posy_pour(one)):
-				return "Posy's own pour should be a legal pour."
+			if not CoffeeOrders.poured_ok(one, CoffeeOrders.seller_pour(one)):
+				return "Maple's own pour should be a legal pour."
 			seen[one["customer_id"]] = true
 			drinks[one["drink"]] = true
 			for key: String in ["line", "thanks", "shrug"]:
@@ -139,7 +139,7 @@ func test_one_order_never_pays_twice() -> String:
 		_open(farm, walkers, [HOST, "p2"])
 		var ticket: Dictionary = farm.coffee_take_order(HOST)
 		var order: Dictionary = CoffeeOrders.order(farm.world_seed, int(ticket.day), int(ticket.number))
-		var poured: String = CoffeeOrders.pour_text(CoffeeOrders.posy_pour(order))
+		var poured: String = CoffeeOrders.pour_text(CoffeeOrders.seller_pour(order))
 		var other: Dictionary = farm.coffee_serve(int(ticket.number), int(ticket.day), poured, "p2")
 		if other.ok or farm.credits != 0:
 			return "Another player's number should pay nothing: %s" % [other]
@@ -222,7 +222,7 @@ func test_a_ticket_lapses_and_nobody_is_locked() -> String:
 		if not farm.coffee_order_open():
 			return "An open ticket should be open."
 		farm._coffee_tickets[int(mine.number)]["until_ms"] = Time.get_ticks_msec() - 1
-		var late: Dictionary = farm.coffee_serve(int(mine.number), int(mine.day), CoffeeOrders.pour_text(CoffeeOrders.posy_pour(CoffeeOrders.order(farm.world_seed, int(mine.day), int(mine.number)))), HOST)
+		var late: Dictionary = farm.coffee_serve(int(mine.number), int(mine.day), CoffeeOrders.pour_text(CoffeeOrders.seller_pour(CoffeeOrders.order(farm.world_seed, int(mine.day), int(mine.number)))), HOST)
 		if late.ok:
 			return "A lapsed ticket should pay nothing."
 		if farm._coffee_tickets.size() != 1:

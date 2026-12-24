@@ -368,7 +368,7 @@ def coffee(p, part, at, up=Y, size=1.0, band="#73C6A0", straw="#FFF5DA", stripe=
         p.add(part, stripe, sweep(np.stack([a + (b - a) * t, a + (b - a) * (t + .035), a + (b - a) * (t + .07)]), .0075 * k, .0075 * k, 7, x), "satin")
 
 
-# ---------------------------------------------------------------- Posy Brimble, who sells the coffee
+# ---------------------------------------------------------------- Maple Brimble, who sells the coffee
 
 def posy_brimble():
     orange, milk, hem = "#F67C39", "#FFF5DA", "#F3CF98"

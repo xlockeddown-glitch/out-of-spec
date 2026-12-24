@@ -70,7 +70,7 @@ func test_a_pour_that_never_stops_still_ends_and_pays_the_base() -> String:
 	return ""
 
 
-func test_off_and_skip_let_posy_pour_the_base_pay_without_a_tip() -> String:
+func test_off_and_skip_let_maple_pour_the_base_pay_without_a_tip() -> String:
 	var order: Dictionary = CoffeeOrders.order(385, 2, 7)
 	var off: CoffeePour = _game(order)
 	off.play(0.0, MinigameSettings.Mode.OFF, SEED)
@@ -90,8 +90,8 @@ func test_off_and_skip_let_posy_pour_the_base_pay_without_a_tip() -> String:
 		return "A skip should finish as skipped: %s" % [_scores]
 	for levels: Array in [off_levels, skip_levels]:
 		var paid: Dictionary = CoffeeOrders.pay(order, levels)
-		if levels != CoffeeOrders.posy_pour(order) or int(paid["pay"]) != CoffeeOrders.base_cr() or int(paid["tip"]) != 0:
-			return "Posy's pour should pay the base and no tip: %s" % [paid]
+		if levels != CoffeeOrders.seller_pour(order) or int(paid["pay"]) != CoffeeOrders.base_cr() or int(paid["tip"]) != 0:
+			return "Maple's pour should pay the base and no tip: %s" % [paid]
 	return ""
 
 

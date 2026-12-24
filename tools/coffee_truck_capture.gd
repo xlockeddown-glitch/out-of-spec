@@ -114,7 +114,7 @@ func _save(shot: String, crop: bool) -> void:
 	img.save_png(_out.path_join(shot + ".png"))
 
 
-## On foot at the hatch in Market Square: Posy's panel, then the order game.
+## On foot at the hatch in Market Square: Maple's panel, then the order game.
 func _shift(scene: Node) -> void:
 	_put_truck(20.0)
 	var pose: Dictionary = _state.call("coffee_truck_pose")
