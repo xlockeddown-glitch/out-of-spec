@@ -43,6 +43,35 @@
       "shut": "OUT OF ORDER*   *Waiting for Otto to check the tower.",
       "idle": "1200 TALL*. The star is doing a lot of work.",
       "closer": "Stand under the grip to ride."
+    },
+    "colder_said_the_robot": {
+      "_note": "[PLACEHOLDER] Draft dialogue, signs and hints except the fixed Ballast line.",
+      "hall": "LOWER GALLERY", "radio": "Ballast (radio)", "title": "Colder, Said the Robot",
+      "ask": "BALLAST: May I round, just this once? It is a game.", "yes": "Yes, round away!",
+      "agreed": "BALLAST: Oh, splendid! Down through the little pillar!",
+      "fixed": "BALLAST: Pim is very near! Well. Nearly near. I have halved it, so that you won't be tired.",
+      "busy": "Pim is busy with breakfast. He'll hide after.",
+      "tape": "The tape says %.1f m from post A to the tea lamp.", "six": "BALLAST: Six, about.",
+      "missing": "Check the tape at the tea lamp and ask at post A.",
+      "factor": "One of Ballast's meters is how many real ones? A miss takes an hour.",
+      "half": "That is what Ballast did to the real number. Undo it.",
+      "one": "Six, it said. The tape says 12.0 m.", "more": "Not six more. It does this to every number.",
+      "ratio": "Put what the tape says over what Ballast says.",
+      "halved": "Ask at any two posts. Double each number, give or take 1 m. See where the rings meet on the slate.",
+      "posts": "Ask Ballast from two posts first. One number is a whole ring of places.",
+      "together": "A friend just looked. Try again.", "look": "Look behind the curtain",
+      "miss": "Nook %d is %.0f m from post %s. Ballast's %d means about %d m.",
+      "apart": "As they are, %d m and %d m never meet: posts A and B are %.0f m apart.",
+      "bolted": "PIM: Doesn't count! I wasn't ready!", "found": "PIM: Again! Again tomorrow!",
+      "down": "Down into the Lower Gallery", "up": "Up to the singing cave", "out": "Take the slide out",
+      "shut": "Something giggled behind this.", "slide": "The slide",
+      "lamp": "Tea lamp", "map": "Map slate", "tubes": "Glass tubes", "snacks": "Pim's snack store",
+      "snacks_hint": "Forty dried apricots, one bite out of each.",
+      "tubes_hint": "Somebody hung these by size, more or less.",
+      "nook": "Nook %s", "post": "Post %s", "report": "BALLAST: From post %s? %d m, about.",
+      "hour": "A miss takes an hour.", "board": "GONE HIDING. P.",
+      "empty": "Only a curtain.", "go": "Home at breakfast, hiding by ten!",
+      "stay": "Nana says one more round. Nana always says that."
     }
   }
 }

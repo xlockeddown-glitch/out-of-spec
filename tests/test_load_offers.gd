@@ -192,6 +192,13 @@ static func _before_opening(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q6", "day": 1}
 
 
+static func _before_colder(farm: Node) -> void:
+	_before_tower(farm)
+	_done(farm, SomewhereCase.QUEST_ID)
+	farm.second_state[SomewhereCase.KEY] = {"talked": true, "heard": SomewhereCase.PARTS.duplicate(),
+		"answer": SomewhereCase.total_m(), "improve": "stars", "stone": true, "choice": "stay", "day": 1, "done": true, "delivered": 0}
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -236,6 +243,7 @@ func _cases() -> Array:
 		[ElevatorMissing.QUEST_ID, _before_missing, "elevator_stage", "agreed"],
 		[ElevatorTop.QUEST_ID, _before_top, "elevator_stage", "counted"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
+		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
 	]
 
 

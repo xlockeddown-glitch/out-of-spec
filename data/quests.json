@@ -1339,6 +1339,23 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "[PLACEHOLDER] Draft quest and phone text.",
+      "id": "colder_said_the_robot", "kind": "story", "giver": "pim", "title": "Colder, Said the Robot", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "somewhere_to_be"}, "offer": {"when": "always"},
+      "offer_line": "Hide and seek! I'm under the singing cave and I'm not coming out until I'm found. Ballast knows where. Ballast is not allowed to tell.",
+      "steps": [
+        {"id": "agreed", "text": "Talk to Ballast on the radio in the singing cave.",
+          "check": "side_stage", "quest": "colder_said_the_robot", "is": ["agreed", "halved", "bolted", "found"]},
+        {"id": "halved", "text": "In the Lower Gallery, check the tea lamp’s tape and ask at post A. Compare at post A.",
+          "check": "side_stage", "quest": "colder_said_the_robot", "is": ["halved", "bolted", "found"]},
+        {"id": "bolted", "text": "Ask at two posts. Check the map and look behind a curtain.",
+          "check": "side_stage", "quest": "colder_said_the_robot", "is": ["bolted", "found"]},
+        {"id": "found", "text": "Pim ran off! Ask at two posts again and find his new nook.",
+          "check": "side_stage", "quest": "colder_said_the_robot", "is": ["found"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Again! Again tomorrow!"}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,
