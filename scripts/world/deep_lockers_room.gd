@@ -18,7 +18,9 @@ func build(scene: WalkAreaScene) -> void:
 	RoundKit.node(self, "Store", "deep_store", _store)
 	for mark: Vector2 in MARKS:
 		MaybeYardProps.words(self, str(int(mark.x)), _at("chart") + Vector3(-0.61, mark.y, 0.38 if mark.x == 5111 else 0.1), P.CREAM, 0.0018, Vector3(0, 90, 0))
-	BShiftProps.ladder(self, 2.7, scene.area.cell_to_world(D.UP) + Vector3.LEFT * 0.6)
+	BShiftProps.ladder(self, 2.7, scene.area.cell_to_world(D.UP) + Vector3(-0.6, -0.04, 0))
+	for y: int in [4, 5]:
+		add_child(scene._box_body("Ledge", Vector3(2, 1, 2), scene.area.cell_to_world(Vector2i(10, y))))
 	for cell: Vector2i in [D.UP, D.SHAFT, D.CELLS.boiler, D.CELLS["7"]]:
 		var lamp := OmniLight3D.new()
 		lamp.position = scene.area.cell_to_world(cell) + Vector3.UP * 3
@@ -35,7 +37,7 @@ func build(scene: WalkAreaScene) -> void:
 			(click.get_child(0).shape as BoxShape3D).size.y = 3
 			click.position.y = 1.5
 		if i:
-			var pos: Vector3 = at + Vector3.UP * 2.16 if i == 3 else at
+			var pos: Vector3 = at + Vector3.UP * 2.16 if i == 3 else at + Vector3.DOWN * 0.018
 			var gift: MeshInstance3D = RoundKit.node(self, "Parcel%d" % i, "deep_parcel", _wrap, pos)
 			var tag: Label3D = MaybeYardProps.words(gift, str(i - 2), Vector3.UP * 0.59, P.DARK, 0.005)
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -127,8 +129,8 @@ func _store(k: RoundKit) -> void:
 			k.ball(Vector3.ONE * 0.083, P.DARK, pot + Vector3(x, 1.2 + j * j * 0.018, sqrt(0.79 - x * x)))
 		var post: Vector3 = _scene.area.cell_to_world(D.SHAFT) + Vector3.RIGHT * side * 0.7
 		k.rod(post + Vector3.DOWN * 0.04, post + Vector3.UP * 3, 0.09, P.STEEL)
-		for j: int in 3:
-			k.ring(0.68, 0.05, P.MUSTARD, _scene.area.cell_to_world(D.SHAFT) + Vector3.UP * (0.05 + j * 0.21))
+	for j: int in 3:
+		k.ring(0.68, 0.05, P.MUSTARD, _scene.area.cell_to_world(D.SHAFT) + Vector3.UP * (0.01 + j * 0.21))
 	k.lathe([Vector2(0.81, 0.52), Vector2(0.86, 0.6), Vector2(0.61, 0.78), Vector2(0.5, 1.6), Vector2(0.34, 1.8), Vector2(0, 1.89)], [P.MUSTARD], _at("8"), Vector3.ZERO, 24)
 	for side: float in [-0.68, 0.68]:
 		k.rod(_at("8") + Vector3(side, -0.04, 0), _at("8") + Vector3(side, 2.1, 0), 0.07, P.WOOD)

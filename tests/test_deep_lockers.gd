@@ -31,6 +31,9 @@ func test_both_doors_and_the_key() -> String:
 
 func test_every_spot_has_a_way_there_and_back() -> String:
 	return await yard._held(func() -> String:
+		var held: Dictionary = GameState.side_state
+		GameState.side_state = SideCase.clean()
+		GameState.side_state[D.QUEST].stage = "told"
 		var scene: WalkAreaScene = yard._scene(D.ID)
 		await yard._physics()
 		var area: WalkArea = scene.area
@@ -49,11 +52,26 @@ func test_every_spot_has_a_way_there_and_back() -> String:
 				if area.char_at(cell) == WalkArea.FLOOR and not yard._gets_to(seen, area.cell_to_world(cell), 1.5):
 					issue = "Cut off: %s" % cell
 		var room := scene.find_child("DeepLockersRoom", true, false) as DeepLockersRoom
+		var top: Vector3 = area.cell_to_world(D.CELLS["3"]) + Vector3.UP * 1.9
+		var ray := PhysicsRayQueryParameters3D.create(top + scene.camera.global_basis.z * 12, top, 8)
+		ray.collide_with_areas = true
+		var parcel: Clickable = scene._interactions[D.ID + ":3"][1]
+		if scene.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != parcel:
+			issue = "Can't hover the tall locker."
+		GameState.side_state[D.QUEST].found = 8
+		GameState.side_changed.emit()
+		if parcel.enabled or room._parcels[3].visible:
+			issue = "The first parcel stayed."
+		var ground: TriangleMesh = scene._root.get_node("CrawlGround").mesh.generate_triangle_mesh()
 		for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
 			for point: Vector3 in part.mesh.get_faces():
 				var at: Vector3 = part.to_global(point)
-				if at.y < 0.08 and area.char_at(area.world_to_cell(at)) != WalkArea.FLOOR:
+				if at.y > 0.08:
+					continue
+				var hit: Dictionary = ground.intersect_ray(at + Vector3.UP, Vector3.DOWN)
+				if area.char_at(area.world_to_cell(at)) != WalkArea.FLOOR or hit.is_empty() or absf(hit.position.y) > CrawlGround.RELIEF_M + 0.001:
 					issue = "Foot off floor at %s." % at
+		GameState.side_state = held
 		scene.free()
 		return issue)
 

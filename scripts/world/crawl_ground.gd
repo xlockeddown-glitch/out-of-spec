@@ -313,7 +313,8 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					tint = own.lightened(clampf(0.18 * up + 0.35 * small, 0.0, 0.36)).darkened(0.35 * (1.0 - smoothstep(0.0, 0.5, up)))
 				elif pit:
 					var down: float = smoothstep(0.0, 0.42, away + 0.1 * small)
-					at.y = lerpf(at.y, -PIT_M * (1.0 + 0.3 * small), down)
+					var drop: float = 0.65 if _area.id == DeepLockers.ID else PIT_M
+					at.y = lerpf(at.y, -drop * (1.0 + 0.3 * small), down)
 					light = at.y
 					var rim: Color = _area.look.get("floor", _area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
 					tint = rim.darkened(0.45).lerp(own, smoothstep(0.0, 0.5, down))
