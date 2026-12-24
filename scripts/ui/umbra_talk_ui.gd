@@ -109,6 +109,9 @@ func _refresh() -> void:
 	_speech.text = PlayerText.glue(UmbraQuests.say(GameState, _who))
 	_hint.text = UmbraQuests.last_hint(state) if _who == UmbraQuests.HESTER else ""
 	_hint.visible = _hint.text != ""
+	# A guest can hear the slip before the shared countdown arrives.
+	if _hint.visible and _message.text.begins_with(PlayerText.glue(_hint.text)):
+		_message.text = ""
 	_dial.visible = _ask in [UmbraQuests.LOSS, UmbraQuests.MOON] and UmbraQuests.paired(state)
 	if _ask == UmbraQuests.SPEED:
 		_dial.visible = not UmbraQuests.reading(state, GameState.world_seed, GameClock.elapsed_days).is_empty()

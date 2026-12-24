@@ -742,3 +742,32 @@ func _friend_at_the_desk() -> String:
 
 func test_friend_changes_an_open_desk() -> String:
 	return await _pages._play(false, "viewed", Q.spot(0), _friend_at_the_desk)
+
+
+func _guest_slip() -> String:
+	_pages._book("blinked", {"strips": [7], "strip_posts": [3], "matched": true})
+	_line(_pages._host)
+	GameState.quest_state = _pages._host.quest_state.duplicate(true)
+	var page: UmbraTalkUI = await _open_talk()
+	if page == null or page._ask != Q.SPEED:
+		return "The guest could not report."
+	for key: Key in [KEY_1, KEY_PERIOD, KEY_4, KEY_0]:
+		_pages._root().push_input(_pages._world._press(key))
+	page._hold_until = 0
+	page._buttons.report.pressed.emit()
+	await _pages._world._frames(4)
+	var hint: String = UmbraCase.hint("clock_wrong_way")
+	if hint not in _pages._words(page):
+		return "The guest did not hear the slip."
+	_pages._show()
+	if _pages._words(page).count(hint) != 1 or not page._buttons.report.disabled:
+		return "The synced wait repeated the slip."
+	GameClock.elapsed_days = GameState.umbra_state.wait_until
+	page._process(1.0)
+	if page._buttons.report.disabled or "fold this poncho" in _pages._words(page):
+		return "The guest still sees the old countdown."
+	return ""
+
+
+func test_guest_sees_one_wait_after_sync() -> String:
+	return await _pages._play(true, "blinked", Q.spot(0), _guest_slip)
