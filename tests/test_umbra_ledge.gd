@@ -233,6 +233,12 @@ func _prompts() -> String:
 	hub.camera._process(0)
 	await _tree().physics_frame
 	await _tree().physics_frame
+	var signs := {}
+	for sign: ZoomLabel in hub.find_children("*", "ZoomLabel", true, false):
+		signs[sign.text] = sign.box_on(hub.camera)
+	var title := UmbraLedge.line("title")
+	if not signs.has(title) or not signs.has(PhobosHub.SIGN_BOARD) or signs[title].intersects(signs[PhobosHub.SIGN_BOARD]):
+		return "The start of the trail must have its own readable sign"
 	for i: int in 5:
 		if not _can_pick(hub.camera, hub.rope_click, UmbraLedge.POST + Vector3(-i, 1, 0)):
 			return "Deck rope misses the mouse at %d" % i

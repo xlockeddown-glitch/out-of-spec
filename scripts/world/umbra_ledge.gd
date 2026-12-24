@@ -120,7 +120,8 @@ static func mount(hub: PhobosHub) -> Clickable:
 			rock.hide()
 	_rope(hub, at, DECK_STEP)
 	hub.add_child(hub._label(hint, at + Vector3.UP * 1.85, CORD))
-	hub.add_child(hub._label(line("title"), CUE + Vector3.UP * 1.3, CORD))
+	# Above the second bead, clear of the notice board at the largest text size.
+	hub.add_child(hub._label(line("title"), trail(1) + Vector3.UP * 1.7, CORD))
 	var beads := UmbraCamp._begin()
 	for i: int in 9:
 		var p := trail(i)
