@@ -2,6 +2,13 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-23: Pictures for the other three endings (slice 579)
+
+Naming the Standard-Bearer, signing the Dealer Agreement and hanging the compliance sign each get a chapter card and a picture: `bearer`, `breeder` and `wild`. They follow the same rules as the five of slice 576.
+
+- **In the table they stand before `export`,** so an old farm with everything open still sees the export card first and has the rest marked as seen. They are all in the notebook.
+- **`wild` is open while the sign hangs.** Taking it down closes the chapter again; the card itself shows once.
+
 ## 2026-12-23: Story chapter pictures (slice 576)
 
 The main story's five chapters each get one drawn picture: `assets/ui/chapters/arrival`, `trusted`, `approx`, `silk` and `export` (WebP, 1280 x 720, at most 400 kB each).

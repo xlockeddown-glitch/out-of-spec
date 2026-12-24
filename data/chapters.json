@@ -25,6 +25,24 @@
       "hint": "Four inspectors, two mornings."
     },
     {
+      "id": "bearer",
+      "title": "True to the Line",
+      "line": "Some chains are steel and some are paper. Yours has eight legs and a ribbon.",
+      "hint": "It runs in the family. Write the family down."
+    },
+    {
+      "id": "breeder",
+      "title": "Every One With Its Card",
+      "line": "You signed for all of them: fed, matched and never crossed. Taddy has read it out loud, in a whisper.",
+      "hint": "Somebody at Burrow End would like a second name on the board."
+    },
+    {
+      "id": "wild",
+      "title": "No Further Stickers",
+      "line": "No further stickers are required or possible. You put your feet up. So did they.",
+      "hint": "BNH has a sign for your dome. You don't have to hang it."
+    },
+    {
       "id": "export",
       "title": "Sealed by Lin",
       "line": "First cargo off Mars: certified silk, some turnips, and one botanist who did not scream.",
