@@ -112,6 +112,13 @@ func test_old_book_before_day_one_and_next_morning() -> String:
 		if issue != "":
 			return issue
 		GameClock.elapsed_days = 5.0
+		# Earlier offers have already taken their own mornings.
+		Offers._before_knob(farm)
+		var earlier: Array[String] = []
+		for quest: Dictionary in QuestEngine.quests():
+			if not QuestQueue.is_queued(quest):
+				earlier.append(quest.id)
+		QuestEngine.update(farm, farm.players_present(), true, {}, earlier)
 		Offers._before_tower(farm)
 		farm.quests_known.assign(QuestEngine.all_ids())
 		var saved: Dictionary = Offers.new()._saved(farm)

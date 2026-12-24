@@ -1,7 +1,6 @@
 extends MeshInstance3D
 
 const Tall := preload("res://scripts/quest/footnote_quests.gd")
-const Town := HullabalooTown
 const SPEED: float = 6.0
 const EASE_S: float = 0.24
 const ARM_M: float = 2.45
@@ -20,7 +19,7 @@ var _grip_at: int
 var _grip := PackedVector3Array()
 
 static func wire(t: float) -> Vector3:
-	return Town.spot_in(Footnotes.LAUNCH.lerp(Footnotes.LANDING, t), GRIP_M + RISE_M * (1.0 - t))
+	return HullabalooTown.spot_in(Footnotes.LAUNCH.lerp(Footnotes.LANDING, t), GRIP_M + RISE_M * (1.0 - t))
 
 func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	hub = scene
@@ -47,21 +46,21 @@ func refresh(farm: Node) -> void:
 	if _pick == pick:
 		return
 	_pick = pick
-	var kit := MoonKit.new(Town.GROUND)
+	var kit := MoonKit.new(HullabalooTown.GROUND)
 	for i: int in 2:
 		var top: Vector3 = wire(i) + Vector3.RIGHT * ARM_M
 		var base: Vector3 = Vector3(top.x, 0, top.z)
-		kit.can(base, 0.18, top.y + 0.2, Town.TEAL, 0.04, 10)
-		kit.rod(wire(i), top, 0.12, Town.MUSTARD)
-		kit.rod(top - Vector3.UP * 0.9, top - Vector3.RIGHT, 0.075, Town.TEAL)
+		kit.can(base, 0.18, top.y + 0.2, HullabalooTown.TEAL, 0.04, 10)
+		kit.rod(wire(i), top, 0.12, HullabalooTown.MUSTARD)
+		kit.rod(top - Vector3.UP * 0.9, top - Vector3.RIGHT, 0.075, HullabalooTown.TEAL)
 		for band: int in 3:
-			kit.can(base + Vector3.UP * (0.18 + band * 0.34), 0.19, 0.16, Town.CREAM, 0.02, 10)
-		kit.ball(top, 0.25, Town.MAGENTA)
-	kit.rod(wire(0), wire(1), 0.046, Town.INK)
+			kit.can(base + Vector3.UP * (0.18 + band * 0.34), 0.19, 0.16, HullabalooTown.CREAM, 0.02, 10)
+		kit.ball(top, 0.25, HullabalooTown.MAGENTA)
+	kit.rod(wire(0), wire(1), 0.046, HullabalooTown.INK)
 	var pole_tip: Vector2 = Footnotes.POLE + (Tall.TIP - Footnotes.TOWER).normalized() * Tall.SHADE_M
 	for tip: Vector2 in [Tall.TIP, pole_tip]:
-		var p: Vector3 = Town.spot_in(tip, 0.035)
-		kit.rod(p - Vector3.RIGHT * 0.38, p + Vector3.RIGHT * 0.38, 0.03, Town.CREAM, 5)
+		var p: Vector3 = HullabalooTown.spot_in(tip, 0.035)
+		kit.rod(p - Vector3.RIGHT * 0.38, p + Vector3.RIGHT * 0.38, 0.03, HullabalooTown.CREAM, 5)
 	for label: Label3D in _labels:
 		label.free()
 	_labels = (get_node("../Footnotes") as Footnotes).inscription(self, kit, pick, Tall.TIP)
@@ -69,9 +68,9 @@ func refresh(farm: Node) -> void:
 	var handle: Vector3 = wire(0) - Vector3.UP * (RISE_M + 0.45)
 	for side: float in [-1, 1]:
 		var end: Vector3 = handle + Vector3.RIGHT * side * 0.52
-		kit.rod(end, wire(0), 0.035, Town.INK)
-		kit.ball(end, 0.12, Town.MUSTARD)
-	kit.rod(handle - Vector3.RIGHT * 0.52, handle + Vector3.RIGHT * 0.52, 0.09, Town.MAGENTA)
+		kit.rod(end, wire(0), 0.035, HullabalooTown.INK)
+		kit.ball(end, 0.12, HullabalooTown.MUSTARD)
+	kit.rod(handle - Vector3.RIGHT * 0.52, handle + Vector3.RIGHT * 0.52, 0.09, HullabalooTown.MAGENTA)
 	_grip = kit._matte.vertices.slice(_grip_at)
 	mesh = kit.finish()
 
@@ -97,7 +96,7 @@ func start() -> void:
 		return
 	_start = hub.walker.position
 	_high = to_global(wire(0.15)) - Vector3.UP * GRIP_M
-	_end = Town.spot(Footnotes.LANDING)
+	_end = HullabalooTown.spot(Footnotes.LANDING)
 	_time = 0
 	riding = true
 	hub._busy = true
@@ -138,7 +137,7 @@ func land() -> void:
 	if not riding:
 		return
 	var at: Vector3 = hub.walker.position
-	var flat: Vector2 = Town.hold(Vector2(at.x, at.z))
+	var flat: Vector2 = HullabalooTown.hold(Vector2(at.x, at.z))
 	hub.walker.position = Vector3(flat.x, 0, flat.y)
 	(mesh as ArrayMesh).surface_update_vertex_region(0, _grip_at * 12, _grip.to_byte_array())
 	hub.walker.set_physics_process(true)
