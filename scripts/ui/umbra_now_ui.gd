@@ -69,6 +69,8 @@ func _build(column: VBoxContainer) -> void:
 		_dials = _canvas(rack, "dial_height", _clocks)
 		_dials.clip_contents = true
 		_notes = _text(rack, "")
+		# A friend can drop the poncho while our thumb is over NOW.
+		_notes.custom_minimum_size.y = 3 * _notes.get_line_height() + 2 * _notes.get_theme_constant(&"line_spacing")
 
 
 func _canvas(parent: Control, key: String, paint: Callable) -> Control:

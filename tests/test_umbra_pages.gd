@@ -485,10 +485,14 @@ func _now_page() -> String:
 		key.pressed.emit()
 		if _host.umbra_state.now_pass != -1:
 			return "An opening click counted."
+		var target: Rect2 = key.get_global_rect()
 		page._hold_until = 0
 		page._buttons["match"].pressed.emit()
 		await _world._frames(3)
 		_show()
+		await _world._frames(3)
+		if key.get_global_rect() != target:
+			return "The clock notes moved NOW from %s to %s." % [target, key.get_global_rect()]
 		if not _host.umbra_state.matched or "+2.4" not in _words(page) or "−1.7" not in _words(page) or "+0.9" not in _words(page):
 			return "The poncho notes are missing."
 		for up: bool in [false, true]:
@@ -502,6 +506,8 @@ func _now_page() -> String:
 			_show()
 			if _host.umbra_state.now[int(up)] == UmbraCase.EMPTY or not page._harmless().has_focus():
 				return "Missed the %s press by %s." % [up, how]
+			if key.get_global_rect() != target:
+				return "The phone marks moved NOW."
 			if not up:
 				if _host.umbra_state.now[1] != UmbraCase.EMPTY:
 					return "A double press made a pair."
