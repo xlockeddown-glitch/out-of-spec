@@ -51,8 +51,7 @@ static func _thing(root: Node3D, node_name: String, at: Vector2, file: String, v
 	var piece: Node3D = QuillShip._piece(root, node_name, at, FACE_VIEW_DEG)
 	if QuillShip._model(piece, file, voxel_m) == null:
 		plain.call(piece)
-	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(piece, Vector2(shadow_m, shadow_m))
+	CuteLook.add_blob_shadow(piece, Vector2(shadow_m, shadow_m))
 	return piece
 
 

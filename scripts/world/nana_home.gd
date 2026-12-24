@@ -26,9 +26,8 @@ static func build() -> NanaHome:
 	var by: Node3D = QuillShip._piece(root, "NanaChair", EchoCase.NANA_AT + Vector2(-1.15, 0.1), QuillShip.FACE_VIEW_DEG)
 	_chair(by)
 	_basket(by, Vector3(-0.75, 0, -0.35))
-	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(root._piece, Vector2(0.6, 0.6))
-		CuteLook.add_blob_shadow(by, Vector2(0.7, 0.6))
+	CuteLook.add_blob_shadow(root._piece, Vector2(0.6, 0.6))
+	CuteLook.add_blob_shadow(by, Vector2(0.7, 0.6))
 	return root
 
 

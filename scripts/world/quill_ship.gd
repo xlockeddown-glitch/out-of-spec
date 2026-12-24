@@ -24,7 +24,6 @@ const SAGE := Color("#8fa77a")
 const GLASS := Color("#35506e")
 const STEEL := Color("#8d8f99")
 const COAT := Color("#2f3d6b")
-const OLIVE := Color("#6f7a45")
 const SKIN := Color("#b9773f")
 const HAIR := Color("#4a2e22")
 const SHIRT := Color("#5f8fb5")
@@ -32,7 +31,6 @@ const BIB := Color("#e6c44f")
 const BRASS := Color("#c9a13c")
 const EYE := Color("#bfe6ff")
 const DARK := Color("#20242e")
-const PENCIL := Color("#f2d24b")
 const ROSE := Color("#c98478")
 const PAPER := Color("#fbf4df")
 const DOME := Color("#bfe3f2")
@@ -118,9 +116,8 @@ static func build() -> QuillShip:
 			tag.yields = true
 			tag.position.y = CREW_SIZES[who].y + TAG_OVER_M
 			figure.add_child(tag)
-		if CuteLook.enabled():
-			var size: Vector3 = CREW_SIZES[who]
-			CuteLook.add_blob_shadow(figure, Vector2(size.x, size.z) * 0.75)
+		var size: Vector3 = CREW_SIZES[who]
+		CuteLook.add_blob_shadow(figure, Vector2(size.x, size.z) * 0.75)
 		root._solid(figure, CREW_SIZES[who] * Vector3(0.7, 1.0, 0.7))
 	root._pim = root._site.get_node("Pim")
 	root._away = _piece(root._site, "GoneHiding", SecondCase.spot(BreakfastCase.KEEPER), FACE_VIEW_DEG)
@@ -133,10 +130,10 @@ static func build() -> QuillShip:
 	return root
 
 
-## The rounded model in the cute look. The classic look and a missing file get plain shapes.
+## The rounded model, or null if its file is missing: the caller then builds plain shapes.
 static func _model(piece: Node3D, file: String, voxel_m: float) -> Node3D:
 	var path: String = "res://assets/voxels_cute/" + file + ".glb"
-	if not CuteLook.enabled() or not ResourceLoader.exists(path):
+	if not ResourceLoader.exists(path):
 		return null
 	var scene := load(path) as PackedScene
 	var instance: Node3D = scene.instantiate() as Node3D if scene != null else null
@@ -249,7 +246,7 @@ func _live(delta: float) -> void:
 		CastArt.blink(_crew[i].head, at)
 
 
-## Plain shapes: a tall navy coat with two pencils, a small boy in a yellow bib, a round robot.
+## Plain shapes for a missing model: a small boy in a yellow bib, a round robot.
 static func _plain_crew(figure: Node3D, who: String) -> void:
 	var fallback := Node3D.new()
 	fallback.name = "Fallback"
@@ -268,31 +265,24 @@ static func _plain_crew(figure: Node3D, who: String) -> void:
 		_block(fallback, Vector3(0.2, 0.14, 0.2), Vector3(0, 1.37, 0), BRASS)
 		_block(fallback, Vector3(0.12, 0.12, 0.12), Vector3(0, 1.5, 0), EYE)
 		return
-	var tall: float = 1.0 if who == "ondine" else 0.68
-	var coat: Color = COAT if who == "ondine" else BIB
-	_block(fallback, Vector3(0.5, 0.75 * tall, 0.34), Vector3(0, 0.4 * tall, 0), OLIVE if who == "ondine" else BIB)
-	_block(fallback, Vector3(0.66, 0.75 * tall, 0.42), Vector3(0, 1.05 * tall, 0), coat if who == "ondine" else SHIRT)
-	if who == "pim":
-		_block(fallback, Vector3(0.44, 0.34, 0.06), Vector3(0, 0.82, -0.22), BIB)
-		# His map, held out in front: a pale sheet with one bold line and a cross.
-		_block(fallback, Vector3(0.5, 0.04, 0.38), Vector3(-0.1, 0.78, -0.45), PAPER, Vector3(-30, 0, 0))
-		_block(fallback, Vector3(0.3, 0.05, 0.06), Vector3(-0.14, 0.8, -0.45), DARK, Vector3(-30, 25, 0))
-		_block(fallback, Vector3(0.09, 0.05, 0.09), Vector3(0.06, 0.84, -0.54), ROSE, Vector3(-30, 0, 0))
-		for x: float in [-0.4, 0.4]:
-			_block(fallback, Vector3(0.14, 0.4, 0.16), Vector3(x, 0.74, -0.08), SHIRT, Vector3(-35, 0, 0))
-	var head_y: float = 1.42 * tall + 0.26
-	_block(fallback, Vector3(0.56, 0.52, 0.52), Vector3(0, head_y, 0), SKIN)
-	_block(fallback, Vector3(0.62, 0.24, 0.58), Vector3(0, head_y + 0.3, 0.02), HAIR)
+	const TALL: float = 0.68
+	_block(fallback, Vector3(0.5, 0.75 * TALL, 0.34), Vector3(0, 0.4 * TALL, 0), BIB)
+	_block(fallback, Vector3(0.66, 0.75 * TALL, 0.42), Vector3(0, 1.05 * TALL, 0), SHIRT)
+	_block(fallback, Vector3(0.44, 0.34, 0.06), Vector3(0, 0.82, -0.22), BIB)
+	# His map, held out in front: a pale sheet with one bold line and a cross.
+	_block(fallback, Vector3(0.5, 0.04, 0.38), Vector3(-0.1, 0.78, -0.45), PAPER, Vector3(-30, 0, 0))
+	_block(fallback, Vector3(0.3, 0.05, 0.06), Vector3(-0.14, 0.8, -0.45), DARK, Vector3(-30, 25, 0))
+	_block(fallback, Vector3(0.09, 0.05, 0.09), Vector3(0.06, 0.84, -0.54), ROSE, Vector3(-30, 0, 0))
+	for x: float in [-0.4, 0.4]:
+		_block(fallback, Vector3(0.14, 0.4, 0.16), Vector3(x, 0.74, -0.08), SHIRT, Vector3(-35, 0, 0))
+	const HEAD_Y: float = 1.42 * TALL + 0.26
+	_block(fallback, Vector3(0.56, 0.52, 0.52), Vector3(0, HEAD_Y, 0), SKIN)
+	_block(fallback, Vector3(0.62, 0.24, 0.58), Vector3(0, HEAD_Y + 0.3, 0.02), HAIR)
 	for x: float in [-0.13, 0.13]:
-		_block(fallback, Vector3(0.07, 0.09, 0.04), Vector3(x, head_y + 0.02, -0.27), DARK)
-	if who == "pim":
-		# Curls: a taller mop in two steps.
-		_block(fallback, Vector3(0.7, 0.2, 0.64), Vector3(0, head_y + 0.42, 0.04), HAIR)
-		_block(fallback, Vector3(0.46, 0.14, 0.42), Vector3(0.04, head_y + 0.58, 0.06), HAIR)
-	if who == "ondine":
-		_block(fallback, Vector3(0.4, 0.36, 0.4), Vector3(0, head_y + 0.52, 0.12), HAIR)
-		for x: float in [-0.31, 0.31]:
-			_block(fallback, Vector3(0.05, 0.05, 0.42), Vector3(x, head_y + 0.12, -0.04), PENCIL)
+		_block(fallback, Vector3(0.07, 0.09, 0.04), Vector3(x, HEAD_Y + 0.02, -0.27), DARK)
+	# Curls: a taller mop in two steps.
+	_block(fallback, Vector3(0.7, 0.2, 0.64), Vector3(0, HEAD_Y + 0.42, 0.04), HAIR)
+	_block(fallback, Vector3(0.46, 0.14, 0.42), Vector3(0.04, HEAD_Y + 0.58, 0.06), HAIR)
 
 
 func _ready() -> void:

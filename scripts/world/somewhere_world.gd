@@ -41,10 +41,9 @@ static func build() -> SomewhereWorld:
 	root._make_go(root._go)
 	root._stay = QuillShip._piece(root, "MapRoom", SomewhereCase.KEEP_AT, QuillShip.FACE_VIEW_DEG)
 	root._make_stay(root._stay)
-	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(root._stone, Vector2(0.86, 0.86))
-		CuteLook.add_blob_shadow(root._go, Vector2(1.06, 0.86))
-		CuteLook.add_blob_shadow(root._stay, Vector2(1.15, 0.88))
+	CuteLook.add_blob_shadow(root._stone, Vector2(0.86, 0.86))
+	CuteLook.add_blob_shadow(root._go, Vector2(1.06, 0.86))
+	CuteLook.add_blob_shadow(root._stay, Vector2(1.15, 0.88))
 	root.refresh()
 	return root
 

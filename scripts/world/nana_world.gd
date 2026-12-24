@@ -5,8 +5,8 @@ extends Node3D
 ## ground, as each is found: the post she parked by (and, once looked at, the scarf she left
 ## round it), or the odd places she had just left (a warm tire track, a ball of wool, a tea
 ## ring on a rock, each with a wool flag once looked at), and the mouth of a cave that hums.
-## Nana herself is heard, never seen, until she comes out (NanaHome). Made of plain shapes in
-## both looks; nothing here is solid. The way into the cave is SingingCave. Sizes and tints are [PLACEHOLDER].
+## Nana herself is heard, never seen, until she comes out (NanaHome). Made of simple
+## shapes; nothing here is solid. The way into the cave is SingingCave. Sizes and tints are [PLACEHOLDER].
 
 const FACE_VIEW_DEG: float = QuillShip.FACE_VIEW_DEG
 const WOOD := Color("#b08d62")
@@ -37,8 +37,7 @@ static func build() -> NanaWorld:
 	root.name = "NanaWorld"
 	root._radio = QuillShip._piece(root, "Radio", NanaCase.RADIO_AT, FACE_VIEW_DEG)
 	root._light = _radio_set(root._radio)
-	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(root._radio, Vector2(1.1, 0.9))
+	CuteLook.add_blob_shadow(root._radio, Vector2(1.1, 0.9))
 	root._places = Node3D.new()
 	root._places.name = "Places"
 	root.add_child(root._places)
@@ -120,8 +119,7 @@ func refresh() -> void:
 		label.font_size = LABEL_FONT
 		piece.add_child(label)
 		_names.append(label)
-		if CuteLook.enabled():
-			CuteLook.add_blob_shadow(piece, Vector2(3.4, 2.4) if index >= NanaCase.stops(road) else Vector2(1.0, 0.8))
+		CuteLook.add_blob_shadow(piece, Vector2(3.4, 2.4) if index >= NanaCase.stops(road) else Vector2(1.0, 0.8))
 
 
 ## The post she parked by. Once somebody has looked: one row of scarf, wound round it, with
@@ -180,26 +178,12 @@ static func _flag(piece: Node3D, tint: Color) -> void:
 ## A hump of rock with a dark way in. Once she has been found there is a warm light inside,
 ## and steam: the kettle is on.
 static func _cave(piece: Node3D, kettle: bool) -> void:
-	if CuteLook.enabled():
-		for lump: Array in [[Vector3(0, 0.9, 0.9), 2.0, ROCK], [Vector3(-1.5, 0.5, 0.7), 1.3, ROCK_SHADE], [Vector3(1.5, 0.6, 0.6), 1.4, ROCK_SHADE], [Vector3(0.3, 1.5, 1.3), 1.5, ROCK]]:
-			var rock: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(float(lump[1])), lump[0], TunnelLook.flat_mat(lump[2]))
-			rock.scale = Vector3(1.0, 0.85, 0.8)
-			piece.add_child(rock)
-		# The way in: an arch, seen from the front, and darker the further in.
-		QuillShip._round(piece, 0.95, 0.5, Vector3(0, 1.0, -0.55), HOLLOW, Vector3(90, 0, 0))
-	else:
-		# The classic look: a stepped heap of blocks, like everything else out here.
-		for slab: Array in [
-			[Vector3(4.4, 0.9, 2.4), Vector3(0, 0.45, 0.8), ROCK_SHADE],
-			[Vector3(3.6, 0.9, 2.2), Vector3(0, 1.35, 0.8), ROCK],
-			[Vector3(2.6, 0.8, 1.8), Vector3(0.2, 2.2, 0.9), ROCK_SHADE],
-			[Vector3(1.4, 0.6, 1.2), Vector3(0.4, 2.9, 1.0), ROCK],
-			[Vector3(1.0, 0.7, 1.0), Vector3(-2.3, 0.35, 0.3), ROCK],
-			[Vector3(0.8, 0.5, 0.8), Vector3(2.4, 0.25, 0.1), ROCK],
-		]:
-			QuillShip._block(piece, slab[0], slab[1], slab[2])
-		# The way in, squared off: a tall dark doorway with a notch each side at the top.
-		QuillShip._block(piece, Vector3(1.3, 0.5, 0.5), Vector3(0, 1.25, -0.55), HOLLOW)
+	for lump: Array in [[Vector3(0, 0.9, 0.9), 2.0, ROCK], [Vector3(-1.5, 0.5, 0.7), 1.3, ROCK_SHADE], [Vector3(1.5, 0.6, 0.6), 1.4, ROCK_SHADE], [Vector3(0.3, 1.5, 1.3), 1.5, ROCK]]:
+		var rock: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(float(lump[1])), lump[0], TunnelLook.flat_mat(lump[2]))
+		rock.scale = Vector3(1.0, 0.85, 0.8)
+		piece.add_child(rock)
+	# The way in: an arch, seen from the front, and darker the further in.
+	QuillShip._round(piece, 0.95, 0.5, Vector3(0, 1.0, -0.55), HOLLOW, Vector3(90, 0, 0))
 	for side: float in [-1.0, 1.0]:
 		QuillShip._block(piece, Vector3(0.34, 1.5, 0.5), Vector3(side * 1.08, 0.72, -0.7), ROCK_SHADE, Vector3(0, 0, -side * 7.0))
 	QuillShip._block(piece, Vector3(2.3, 0.36, 0.5), Vector3(0, 1.98, -0.68), ROCK_SHADE)
