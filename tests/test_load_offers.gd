@@ -192,6 +192,13 @@ static func _before_opening(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q6", "day": 1}
 
 
+static func _before_watches(farm: Node) -> void:
+	_done(farm, BedsCase.QUEST)
+	farm.quiet_state = {"step": 26, "met": true, "fed": true, "letters": true, "asks": 2, "watch": true,
+		"m4": true, "m2": true, "m1": true, "dead": 200, "most": 5000, "alarm": 4000,
+		"beds": {"places": 34, "philippa": true, "bertram": true, "hush": true, "plan": "one", "b_shift": false, "night": 6, "given": true}}
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -236,6 +243,7 @@ func _cases() -> Array:
 		[ElevatorMissing.QUEST_ID, _before_missing, "elevator_stage", "agreed"],
 		[ElevatorTop.QUEST_ID, _before_top, "elevator_stage", "counted"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
+		["seven_watches", _before_watches, "beds_stage", "settled"],
 	]
 
 

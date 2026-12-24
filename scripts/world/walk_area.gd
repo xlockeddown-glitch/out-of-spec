@@ -157,6 +157,7 @@ static func _build() -> void:
 	_registry[BurrowEnd.ID] = BurrowEnd.build()
 	_registry[SingingCave.ID] = SingingCave.build()
 	_registry[AiringCupboard.ID] = AiringCupboard.build()
+	_registry[WinterGarden.ID] = WinterGarden.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
