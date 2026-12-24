@@ -435,11 +435,11 @@ func test_sheet_heights() -> String:
 		problems.append(_judged(_rows(), _sheet_with(place, height + 121), { "slip": "off", "place": place, "high": true }))
 		problems.append(_judged(_rows(), _sheet_with(place, height - 121), { "slip": "off", "place": place, "high": false }))
 		for odd: Variant in ["800", INF, NAN, null, true, []]:
-			problems.append(_judged(_rows(), _sheet_with(place, odd), { "slip": "missing", "place": place }))
+			problems.append(_judged(_rows(), _sheet_with(place, odd), { "slip": "no_height", "place": place }))
 		var short: Dictionary = _sheet()
 		short.erase(place)
-		problems.append(_judged(_rows(), short, { "slip": "missing", "place": place }))
-	problems.append(_judged(_rows(), {}, { "slip": "missing", "place": "f1" }))
+		problems.append(_judged(_rows(), short, { "slip": "no_height", "place": place }))
+	problems.append(_judged(_rows(), {}, { "slip": "no_height", "place": "f1" }))
 	# An answer for a place that isn't on the sheet is not looked at.
 	problems.append(_judged(_rows(), _sheet_with("attic", "x"), {}))
 	# The furthest out is named, not the first.

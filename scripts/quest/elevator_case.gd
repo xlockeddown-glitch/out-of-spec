@@ -326,7 +326,7 @@ static func sheet_slip(state: Dictionary, heights: Dictionary) -> Dictionary:
 		return how
 	for place: String in FLOORS:
 		if is_nan(_number(heights.get(place))):
-			return { "slip": "missing", "place": place }
+			return { "slip": "no_height", "place": place }
 	var worst: String = ""
 	var worst_by: float = 0.0
 	for place: String in FLOORS:
