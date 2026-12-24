@@ -174,3 +174,33 @@ func _split(farm: Node, guest: Node, pair: Array) -> String:
 	var done: Array = _snapshot(farm)
 	var reply: Variant = net._ask(friend, ANSWER, [ID, 63.0])
 	return "" if reply is Dictionary and not reply.ok and _snapshot(farm) == done else "Repeated repair next day."
+
+func test_friend_rolls_back_after_the_sender_leaves() -> String:
+	return await Town.TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		return net._play(func(farm: Node, guest: Node) -> String:
+			_offer(farm)
+			var who: String = net._id(guest)
+			Town.stand(farm, who, HullabalooHub.PRU_AT)
+			net._ask(guest, STEP, [ID, "talk"])
+			Town.stand(farm, who, _at(12))
+			net._ask(guest, ANSWER, [ID, 12.0])
+			var friend: Node = net._join()
+			if friend == null:
+				return "No friend."
+			var copy: Node = friend.commands.state
+			var field := hub.goat_boards
+			copy.side_changed.connect(field.refresh.bind(copy))
+			field.refresh(copy)
+			guest.leave()
+			if not net._both(func() -> bool: return who not in net._host_end.players) or not field.bite.visible:
+				return "Lost the mistake."
+			CoopSession.players.assign(net._host_end.players)
+			GameClock.elapsed_days += 1
+			Town.stand(farm, net._id(friend), _at(12))
+			if not net._ask(friend, STEP, [ID, "open"]).ok:
+				return "Friend could not roll it back."
+			net._host_sync.send_farm()
+			if not net._both(func() -> bool: return not field.bite.visible and copy.side_state[ID].value == -12):
+				return "The guest still sees a bite."
+			Town.stand(farm, net._id(friend), _at(11))
+			return "" if net._ask(friend, ANSWER, [ID, 111.0]).ok else "Friend could not retry."))

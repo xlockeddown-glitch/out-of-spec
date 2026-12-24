@@ -1,8 +1,8 @@
 class_name GoatBoards
 extends Node3D
 
-const G := GoatPrint
-const Town := HullabalooTown
+const G := preload("res://scripts/quest/goat_print.gd")
+const Town := preload("res://scripts/world/hullabaloo_town.gd")
 const RACK: Array[Vector2] = [Vector2(5, -39.6), Vector2(7, -39.6), Vector2(9, -39.6)]
 const PARK := Vector2(12.6, -10.7)
 var hub: HullabalooHub
@@ -29,6 +29,8 @@ static func build(scene: HullabalooHub, place: HullabalooTown) -> GoatBoards:
 	field.pen = field.goat.transform
 	field._make()
 	GameState.side_changed.connect(field.refresh.bind(GameState))
+	GameState.farm_loaded.connect(field._snap)
+	GameSettings.bus().connect(&"reduced_effects_changed", field._reduced)
 	field.refresh(GameState)
 	return field
 
@@ -119,6 +121,14 @@ func _show(body: StaticBody3D, active: bool) -> void:
 	body.visible = active
 	body.collision_layer = 1 if active else 0
 
+func _reduced(enabled: bool) -> void:
+	if enabled:
+		_snap()
+
+func _snap() -> void:
+	last = {}
+	refresh(GameState)
+
 func refresh(farm: Node) -> void:
 	var row: Dictionary = farm.side_state[G.ID]
 	if last == row:
@@ -156,13 +166,14 @@ func refresh(farm: Node) -> void:
 		var loose := q == i + 3 and lost >= 0
 		notes[i].text = G.line("scrap%d" % lost) if loose else G.line("note%d" % i) if q > i + 3 else ""
 		notes[i].rotation.z = -0.14 if loose else 0.0
-	if not GameSettings.reduced_effects() and old in [0, 1, 2] and (q == old + 1 or (q == old and lost >= 0)):
-		_roll(old, lost)
+	if not GameSettings.reduced_effects() and old in [0, 1, 2] and q in [old, old + 1]:
+		for i: int in 2:
+			if row.value == G.answer(last, i) and (lost == i or q == old + 1):
+				_roll(old, G.PADS[old][i], lost < 0)
 	last = row.duplicate()
 
-func _roll(q: int, lost: int) -> void:
+func _roll(q: int, at: Vector2, follows: bool) -> void:
 	var board := boards[q]
-	var at: Vector2 = G.PADS[q][lost] if lost >= 0 else G.START[q + 1] if q < 2 else G.PADS[q][0]
 	var end := board.transform
 	# Only the picture travels. The destination is usable throughout the roll.
 	board.collision_layer = 0
@@ -174,11 +185,13 @@ func _roll(q: int, lost: int) -> void:
 	motion.tween_callback(func() -> void:
 		board.transform = end
 		board.collision_layer = 1)
-	if lost < 0:
+	if follows:
 		var parent := goat.get_parent_node_3d()
 		goat.rotation = Vector3.ZERO
 		goat.position = parent.to_local(Town.spot(G.START[q]))
 		motion.tween_property(goat, "position", parent.to_local(Town.spot(at)), 0.32)
 		if q == 2:
-			motion.tween_property(goat, "rotation:y", PI / 2, 0.1)
+			var home: Vector2 = hub.PLACES.Goat
+			motion.tween_property(goat, "rotation:y", (home - at).angle(), 0.14)
+			motion.tween_property(goat, "position", parent.to_local(Town.spot(at.move_toward(home, 0.75))), 0.12)
 			motion.tween_callback(func() -> void: goat.transform = pen)

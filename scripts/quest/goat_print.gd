@@ -22,7 +22,8 @@ func stages() -> Array[String]:
 	return STAGES
 
 static func beats(height: float, distance: float, sign_height: float, sign_distance: float) -> bool:
-	return height * sign_distance > sign_height * distance
+	# Use decimeters so the 0.8 m and 1.2 m faces tie exactly at the boundary.
+	return (height * 10) * sign_distance > (sign_height * 10) * distance
 
 static func wins(q: int, option: int) -> bool:
 	if q >= 3:
@@ -68,7 +69,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			or not QuestEngine.is_done(farm, "twelve_hundred_tall"):
 		return no
 	var pose: Array = farm._walkers().moon_poses(Shuttle.HULLABALOO).get(who, [])
-	if pose.size() < 3 or not is_finite(pose[0]) or not is_finite(pose[2]):
+	if pose.size() < 3 or not pose[0] is float or not pose[2] is float or not is_finite(pose[0]) or not is_finite(pose[2]):
 		return no
 	var row: Dictionary = farm.side_state[ID]
 	var q := STAGES.find(stage)

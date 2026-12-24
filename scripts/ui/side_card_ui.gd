@@ -95,6 +95,7 @@ func _refresh() -> void:
 		_number = null
 		if _again == null:
 			_again = _shell.key(again, func() -> void: _scroll.scroll_vertical = 0)
+			_shell.footer.move_child(_again, _close.get_index())
 		_again.visible = again != ""
 		if _again.visible:
 			_again.text = again
@@ -132,6 +133,8 @@ func _answer() -> void:
 
 func _send(action: StringName, arg: Variant) -> void:
 	if _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _hold_until:
+		if _again != null and _again.visible and not is_queued_for_deletion():
+			_again.grab_focus()
 		return
 	_busy = true
 	var sent := _shown

@@ -3,8 +3,8 @@ extends RefCounted
 const TownTest := preload("res://tests/test_hullabaloo_town.gd")
 const Keys := preload("res://tests/test_side_card_ui.gd")
 const Solo := preload("res://tests/test_goat_print.gd")
-const G := GoatPrint
-const Town := HullabalooTown
+const G := preload("res://scripts/quest/goat_print.gd")
+const Town := preload("res://scripts/world/hullabaloo_town.gd")
 var town := TownTest.new()
 
 func _go(hub: HullabalooHub, at: Vector2) -> void:
@@ -64,13 +64,13 @@ func _field(hub: HullabalooHub, _left: Array[String]) -> String:
 			var click := field.clicks[2 * q + i]
 			var at: Vector2 = G.PADS[q][i]
 			var cells: Dictionary = await town._walkable(hub, true)
-			var approach := Vector2.INF
-			for cell: Vector2 in cells:
-				if cell.distance_to(at) <= G.REACH and cell.distance_to(at) > 0.55:
-					approach = cell
-			if not approach.is_finite():
+			var approach := at.move_toward(G.START[q], 0.78)
+			var step := (approach * 2).round() / 2
+			if not cells.has(step):
 				return "No approach to %s." % code
 			_go(hub, approach)
+			if Clickable.hovered != null:
+				Clickable.hovered.set_hover(false)
 			if hub._keyboard_pick() != click or not _ray(hub, click, click.global_position):
 				return "Lost target %s." % code
 			click.set_hover(true)
@@ -85,12 +85,18 @@ func _field(hub: HullabalooHub, _left: Array[String]) -> String:
 					return "Same-stage miss not drawn."
 				cells = await town._walkable(hub, true)
 				_go(hub, approach)
-				if not cells.has(approach) or not _ray(hub, click, field.boards[q].get_node("Face").global_position):
+				var ask := PhysicsShapeQueryParameters3D.new()
+				ask.shape = Walker.capsule()
+				ask.exclude = [hub.walker.get_rid()]
+				ask.transform = Transform3D(Basis.IDENTITY, Town.spot(approach, 0.81))
+				if not hub.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty() or not _ray(hub, click, field.boards[q].get_node("Face").global_position):
 					return "Blocked rollback at %s." % code
 				click.activate()
 				card = _page(hub)
-				if card == null or not " ".join(card._shown[2].values()).contains("Roll it back"):
+				if card == null or (card._stops.back() as Button).text != "Roll it back":
 					return "Lost undo."
+				if not " ".join(G.card(GameState.side_state[G.ID], 2 * q + i).lines).contains(Solo.SUMS[q][0]):
+					return "Lost the paid sum."
 				(card._stops.back() as Button).pressed.emit()
 				card.free()
 				if field.bite.visible or field.boards[q].global_position.is_equal_approx(Town.spot(at)):
@@ -117,6 +123,13 @@ func _field(hub: HullabalooHub, _left: Array[String]) -> String:
 				return "Loose slip missing."
 			GameState.side_step(G.ID, "open")
 	repair.free()
+	var finished: Dictionary = GameState.side_state[G.ID]
+	GameState.side_state[G.ID] = SideCase.EMPTY.duplicate()
+	field._snap()
+	GameState.side_state[G.ID] = finished
+	field._snap()
+	if not field.clicks[6].enabled or field.goat.transform != field.pen or not field.boards[2].global_position.is_equal_approx(Town.spot(field.PARK)):
+		return "Lost the stand, goat or board on revisit."
 	for i: int in 3:
 		if field.notes[i].text != ["*frame costs extra", "*results may vary", "*may contain moon"][i]:
 			return "Lost note %d." % i
@@ -153,6 +166,7 @@ func _device(hub: HullabalooHub, _left: Array[String], device: int) -> String:
 			keys._click(page._stops.back())
 		else:
 			keys._press(KEY_ENTER, JOY_BUTTON_A if device == 1 else -1)
+	await town._frames(3)
 	if not field.bite.visible or page.is_queued_for_deletion() or keys.root.gui_get_focus_owner() != page._again:
 		return "Repeated input %d." % device
 	page._shell.note.text = "Old reply"

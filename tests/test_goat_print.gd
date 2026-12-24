@@ -2,7 +2,7 @@ extends RefCounted
 
 const Tall := preload("res://tests/test_twelve_hundred_tall.gd")
 const Offers := Tall.Offers
-const G := GoatPrint
+const G := preload("res://scripts/quest/goat_print.gd")
 const ID := G.ID
 const RIGHT: Array[float] = [11, 22, 31, 41, 52, 63]
 const WRONG: Array[Array] = [[12], [21], [32], [42, 43], [53], []]
@@ -54,6 +54,9 @@ func _play(farm: Node, who: String, edition: String, pick: String) -> String:
 			return "Tower failed."
 	if ID not in farm.quest_state:
 		return "Missing offer."
+	var rewards: Dictionary = DataManager.get_record(QuestEngine.TABLE, ID, QuestEngine.SECTION).rewards
+	if rewards.size() != 4 or not rewards.has_all(["credits", "lab_xp", "quest_points", "phone"]):
+		return "Unexpected reward or gear."
 	var cash: int = farm.credits
 	var xp: int = farm.lab_xp
 	var points := QuestEngine.points_of(farm, who)
@@ -84,11 +87,19 @@ func _play(farm: Node, who: String, edition: String, pick: String) -> String:
 					if issue != "" or farm.side_state[ID].value != signum * code:
 						return "Retry save %s. %s" % [code, issue]
 					var time: float = GameClock.elapsed_days
+					var wrong_place: Vector2 = G.PADS[q][2 - int(bad) % 10] if q < 3 else HullabalooHub.PLACES.Goat
+					Tall.stand(farm, who, wrong_place)
+					if farm.side_step(ID, G.UNDO[q % 3], who).ok:
+						return "Remote rollback."
+					Tall.stand(farm, who, G.PADS[q][int(bad) % 10 - 1] if q < 3 else G.STAND)
 					if farm.side_answer(ID, code, who).ok or farm.side_step(ID, G.UNDO[q % 3], who).ok != (signum == 1) \
 							or time != GameClock.elapsed_days or writes.size() != count + 2:
 						return "Undo failed at %s." % code
 		Tall.stand(farm, who, G.PADS[q][int(RIGHT[q]) % 10 - 1] if q < 3 else G.STAND)
 		var now: float = GameClock.elapsed_days
+		var previous := writes.size()
+		if q >= 4 and (farm.side_answer(ID, (q + 1) * 10.0 + 1, who).ok or previous != writes.size()):
+			return "Reused portrait scrap."
 		if not farm.side_answer(ID, RIGHT[q], who).ok or now != GameClock.elapsed_days:
 			return "Lost correct answer %s." % RIGHT[q]
 	var final: Dictionary = farm.side_state.duplicate(true)
