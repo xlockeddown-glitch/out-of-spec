@@ -85,6 +85,12 @@ func _walk(yard: RefCounted) -> String:
 			var hit: Dictionary = ground.intersect_ray(point + Vector3.UP, Vector3.DOWN)
 			if hit.is_empty() or hit.position.y < point.y - 0.001:
 				why += " Floating foot at %s." % point if why.length() < 350 else ""
+	var room: LowerGalleryRoom = hall.get_node("Area_lower_gallery/LowerGalleryRoom")
+	for stage: String in ["bolted", "found"]:
+		GameState.side_state[Q.ID].stage = stage
+		GameState.side_changed.emit()
+		if not is_instance_valid(room._pim) or (room._pim.speed_mps > 0) != (stage == "bolted"):
+			why = "Missing dash or reveal."
 	hall.free()
 	var gallery_us: int = 1 << 60
 	var cave_us: int = 1 << 60

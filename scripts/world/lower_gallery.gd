@@ -57,3 +57,20 @@ static func doors() -> Array[Dictionary]:
 			{"area": "", "spot": outside, "text": GalleryQuests.line("slide")},
 			{"area": ID, "cell": OUT, "land": OUT + Vector2i.LEFT, "text": GalleryQuests.line("out")}]},
 	]
+
+static func route(nook: int) -> Array[Vector2i]:
+	var area: WalkArea = WalkArea.get_area(ID)
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(0, 0, area.width(), area.height())
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	grid.update()
+	for y: int in area.height():
+		for x: int in area.width():
+			grid.set_point_solid(Vector2i(x, y), area.char_at(Vector2i(x, y)) != WalkArea.FLOOR)
+	var path: Array[Vector2i] = grid.get_id_path(CELLS["1"], CELLS[str(nook)])
+	# Disappear beside rock near the six-second mark.
+	for i: int in [9, 8, 10, 7, 11]:
+		for side: Vector2i in [Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN, Vector2i.RIGHT]:
+			if i < path.size() and area.char_at(path[i] + side) == WalkArea.WALL:
+				return path.slice(0, i + 1)
+	return path

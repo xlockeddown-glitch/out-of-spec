@@ -74,11 +74,10 @@ func _refresh() -> void:
 			if child is SideCardUI:
 				child.queue_free()
 		scene._toast(Q.line(stage))
-		if stage == "found":
-			reveal(Q.second(GameState))
+		reveal(1 if stage == "bolted" else Q.second(GameState), stage == "bolted")
 	_seen = stage
 
-func reveal(nook: int) -> void:
+func reveal(nook: int, running: bool = false) -> void:
 	if is_instance_valid(_pim):
 		_pim.free()
 	_pim = NpcFigure.make(BreakfastCase.KEEPER, true)
@@ -88,6 +87,9 @@ func reveal(nook: int) -> void:
 	_pim.get_node("NameTag").position.y = 1.7
 	_pim.get_node("MoodIcon").hide()
 	add_child(_pim)
+	if running:
+		_bolt()
+		return
 	var laugh: Tween = _pim.create_tween().set_loops(5)
 	laugh.tween_property(_pim, "position:y", 0.13, 0.2).set_trans(Tween.TRANS_SINE)
 	laugh.tween_property(_pim, "position:y", 0.0, 0.4).set_trans(Tween.TRANS_BOUNCE)
@@ -200,3 +202,26 @@ static func _prop(prop: Node3D, key: String) -> void:
 			P.box(prop, Vector3(0, 1.89, 0), Vector3(1.84, 0.15, 0.2), P.BRASS)
 			for i: int in 6:
 				P.drum(prop, Vector3((i - 2.5) * 0.24, 1.13 + i * 0.08, 0), 0.087, 1.5 - i * 0.16, ICE)
+
+func _bolt() -> void:
+	var speed: float = Walker.SPEED_MPS - 1.0
+	_pim.speed_mps = speed
+	_pim.position = scene.area.cell_to_world(G.CELLS["1"])
+	var run: Tween = _pim.create_tween()
+	var last: Vector3 = _pim.position
+	for cell: Vector2i in G.route(Q.second(GameState)).slice(1):
+		var at: Vector3 = scene.area.cell_to_world(cell)
+		run.tween_callback(_pim.set.bind("rotation", Vector3(0, atan2(last.x - at.x, last.z - at.z), 0)))
+		run.tween_property(_pim, "position", at, WalkArea.CELL_M / speed)
+		last = at
+	run.finished.connect(_vanish)
+
+func _vanish() -> void:
+	_pim.queue_free()
+	if not GameSettings.reduced_effects():
+		var puff := MaybeShed.Puffs.new()
+		puff.position = _pim.position
+		for x: float in [-0.3, 0, 0.3]:
+			puff.add_puff(Vector3.RIGHT * x, ICE)
+		add_child(puff)
+		puff.create_tween().tween_callback(puff.queue_free).set_delay(0.55)

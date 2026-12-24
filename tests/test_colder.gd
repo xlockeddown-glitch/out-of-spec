@@ -159,3 +159,15 @@ func test_pim_has_one_place() -> String:
 	GameState.breakfast_stage = held[3]
 	GameClock.elapsed_days = held[4]
 	return why
+
+func test_bolt_stays_on_floor() -> String:
+	for n: int in range(2, 10):
+		var last: Vector2i = G.CELLS["1"]
+		var path: Array[Vector2i] = G.route(n)
+		if path.size() < 8 or path.size() > 12 or path.front() != last:
+			return "Wrong dash to %d." % n
+		for cell: Vector2i in path.slice(1):
+			if last.distance_to(cell) != 1 or WalkArea.get_area(G.ID).char_at(cell) != WalkArea.FLOOR:
+				return "Pim left the path to %d." % n
+			last = cell
+	return ""
