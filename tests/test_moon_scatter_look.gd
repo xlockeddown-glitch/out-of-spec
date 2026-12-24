@@ -274,15 +274,31 @@ func test_crawl_clicks_and_drawings() -> String:
 	for piece: Dictionary in area.nodes + area.levers + area.caches + area.fishing_spots:
 		boxes.append([area.cell_to_world(piece.cell) + Vector3.UP, size])
 	var err: String = _boxes(scene._root, boxes)
-	for title: String in ["WayOut", "Pool", "Deposit"]:
+	for title: String in ["WayOut", "Pool*"]:
 		var marks: Array[Node] = scene._root.find_children(title, "MeshInstance3D", true, false)
-		if marks.is_empty():
+		if marks.is_empty() and err == "":
 			err = "Missing %s." % title
 		for m: MeshInstance3D in marks:
 			if err == "":
 				err = _art(m)
-			if title == "Deposit" and absf((m.global_transform * m.get_aabb()).position.y) > 0.04:
-				err = "Deposit off the ground."
+	var turns: Array[int] = []
+	for piece: Dictionary in area.nodes:
+		if err != "":
+			break
+		var click: Clickable = scene.deposit_clicks[piece.id]
+		var mark := click.get_node_or_null("Deposit") as MeshInstance3D
+		if mark == null or mark.mesh != CrawlMarks.ore(piece.kind):
+			err = "Missing shared deposit at %s." % piece.cell
+			break
+		err = _art(mark)
+		var foot: float = (mark.global_transform * mark.get_aabb()).position.y
+		if foot > 0.001 or foot < -0.041:
+			err = "Deposit off the ground at %s." % piece.cell
+		var degrees: int = roundi(mark.rotation_degrees.y)
+		if not turns.has(degrees):
+			turns.append(degrees)
+	if err == "" and (turns.size() < 2 or turns.size() > 3):
+		err = "Expected two or three deposit turns."
 	scene.free()
 	WalkAreaScene.area_id = held
 	return err
