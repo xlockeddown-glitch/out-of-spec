@@ -18,23 +18,24 @@ static func scatter(place: String, kind: StringName, size: Vector3, model: Mesh,
 	var dust: Color = MoonGround.LOOKS[StringName(place)]["ground"]
 	var stone := Color("a18875") if warm else Color("686979")
 	var k := MoonProps.Contour.new(dust)
+	var soil := (BURIAL + 0.055) / (size.y + BURIAL)
 	match kind:
 		&"service_crate":
-			_chip(k, stone, Vector3(-0.13, 1, -0.07), Vector2(0.37, 0.43), 8, 0.4)
-			_chip(k, stone.lightened(0.08), Vector3(0.27, 0.48, 0.2), Vector2(0.23, 0.3), 6, 2.0)
+			_chip(k, stone, Vector3(-0.08, 1, -0.04), Vector2(0.42, 0.46), 9, 0.4, soil)
+			_chip(k, stone.lightened(0.08), Vector3(0.3, 0.52, 0.24), Vector2(0.22, 0.26), 6, 2.0, soil)
 		&"cable":
 			_windrow(k)
 		&"regolith_pile":
-			_chip(k, Color("867d79"), Vector3(0, 1, 0), Vector2(0.5, 0.5), 10, 1.4, true)
-			_chip(k, stone, Vector3(0.28, 0.63, 0.15), Vector2(0.14, 0.16), 6, 0.6)
-			_chip(k, stone.darkened(0.14), Vector3(0.1, 0.38, 0.36), Vector2(0.09, 0.11), 5, 3.0)
+			_chip(k, Color("756b66"), Vector3(0, 1, 0), Vector2(0.5, 0.5), 11, 1.4, soil, true)
+			_chip(k, stone, Vector3(0.24, 0.72, 0.17), Vector2(0.13, 0.15), 6, 0.6, soil)
+			_chip(k, stone.darkened(0.14), Vector3(0.02, 0.5, 0.36), Vector2(0.09, 0.11), 5, 3.0, soil)
 		&"abandoned_kit":
-			_chip(k, stone, Vector3(-0.24, 1, -0.08), Vector2(0.26, 0.37), 7, 2.2)
-			_chip(k, stone.darkened(0.13), Vector3(0.08, 0.76, 0.21), Vector2(0.2, 0.29), 6, 4.0)
-			_chip(k, stone.lightened(0.12), Vector3(0.34, 0.52, -0.16), Vector2(0.16, 0.24), 6, 0.8)
+			_chip(k, stone, Vector3(-0.2, 1, -0.08), Vector2(0.3, 0.42), 8, 2.2, soil)
+			_chip(k, stone.darkened(0.13), Vector3(0.14, 0.74, 0.24), Vector2(0.21, 0.29), 6, 4.0, soil)
+			_chip(k, stone.lightened(0.12), Vector3(0.37, 0.62, -0.14), Vector2(0.15, 0.24), 6, 0.8, soil)
 		_:
 			# The leaning stone also stands in for a missing import.
-			_chip(k, stone, Vector3(0, 1, 0), Vector2(0.5, 0.5), 11, 0.0)
+			_chip(k, stone, Vector3(0, 1, 0), Vector2(0.5, 0.5), 11, 0.0, soil)
 	# Fit in meters after shaping, keeping the nominal crest and a common buried edge.
 	k.fit(size + Vector3.UP * BURIAL, Vector3.DOWN * BURIAL * 0.5)
 	if kind == &"pod":
@@ -46,34 +47,44 @@ static func scatter(place: String, kind: StringName, size: Vector3, model: Mesh,
 	return _made[key]
 
 
-## The two dark bands at the foot follow the plain. Above them a windward
-## shoulder rolls over into a chipped face. Neighbor stones share the same soil.
-static func _chip(k: MoonProps.Contour, body: Color, peak: Vector3, half: Vector2, n: int, phase: float, dune: bool = false) -> void:
+## A broad worn shoulder under a low crown, chipped on one side. `soil` is where the
+## stone meets the plain, as a share of the whole height: dust banks up over it, so
+## the skirt below never shows a cut edge. Neighbor stones share the same soil.
+static func _chip(k: MoonProps.Contour, body: Color, peak: Vector3, half: Vector2, n: int, phase: float, soil: float, dune: bool = false) -> void:
 	var base := Vector3(peak.x, 0, peak.z)
-	var lean := Vector3(-0.36 * half.x, 0, 0.18 * half.y)
-	var cap := body.lightened(0.29)
+	# The crown leans away from the chip and slopes down to it, so no stone stands like a peg.
+	var chip := TAU / n + phase
+	var lean := Vector3(cos(chip) * half.x, 0, sin(chip) * half.y) * (-0.42 if dune else -0.24)
+	var cap := body.lightened(0.1 if dune else 0.24)
 	k.point(peak + lean, cap)
 	k.row(1, true)
 	for j: int in 4:
-		var radius: float = [0.45, 0.76, 0.87, 1.0][j]
-		var level: float = [0.9, 0.66, 0.12, 0][j]
+		var radius: float = [0.54, 0.86, 0.85, 1.0][j]
+		var level: float = [0.96, 0.6, 0.0, 0.0][j]
 		if dune:
-			radius = [0.24, 0.56, 0.84, 1.0][j]
-			level = [0.84, 0.46, 0.1, 0][j]
+			# A long back and a round crest. No point at the top, or it reads as a cone.
+			radius = [0.24, 0.55, 0.84, 1.0][j]
+			level = [0.92, 0.5, 0.1, 0.0][j]
 		var first := k._matte.indices.size()
 		for i: int in n:
 			var a := TAU * i / n + phase
 			var dent := sin(3 * a + phase) + 0.6 * cos(5 * a + level)
-			var r := radius * (1.0 + 0.075 * dent)
-			var p := Vector3(cos(a) * half.x * r, peak.y * level, sin(a) * half.y * r)
-			p.y *= 1.0 + 0.05 * dent
-			if i == 1 and j < 2 and not dune:
-				p *= Vector3(0.72, 0.81, 0.72)
-			var color: Color = [body.lightened(0.14 + 0.08 * dent), body, body.darkened(0.22).lerp(k.dust, 0.65), k.dust][j]
+			var r := radius * (1.0 + (0.05 if dune else 0.085) * dent)
+			var p := Vector3(cos(a) * half.x * r, 0, sin(a) * half.y * r)
+			var top := lerpf(soil, peak.y, level * (1.0 + 0.05 * dent))
+			if j < 2 and not dune:
+				top = lerpf(top, soil, 0.13 * (1.0 + cos(a - chip)))
+				if i == 1:
+					p *= 0.82
+			p.y = 0.0 if j == 3 else top
+			var color: Color = [body.lightened(0.05 if dune else 0.13 + 0.08 * dent), body, body.lerp(k.dust, 0.85), k.dust][j]
 			k.point(base + lean * level + p, color)
 		k.row(n)
 		if j == 1 and not dune:
 			_fracture(k, first, body)
+	# Light the bank like the plain it runs into, or the foot reads as a cut edge.
+	for i: int in 2 * n:
+		k._matte.normals[-1 - i] = k._matte.normals[-1 - i].normalized() + Vector3.UP * (3.0 if i < n else 0.8)
 
 
 ## Split just one facet off the smooth shoulder, leaving the adjacent arcs soft.
@@ -98,7 +109,7 @@ static func _windrow(k: MoonProps.Contour) -> void:
 		for j: int in 5:
 			var v := j * 0.5 - 1.0
 			var y: float = rise * ([0, 0.59, 1, 0.76, 0][j] as float)
-			k.point(Vector3(u, y, bend + v * (0.24 + 0.51 * rise)), k.dust.lerp(Color("aaa29c"), y))
+			k.point(Vector3(u, y, bend + v * (0.24 + 0.51 * rise)), k.dust.lerp(Color("8d857f"), y))
 		k.row(5, i == 0, false)
 
 
@@ -211,7 +222,8 @@ static func canopy() -> ArrayMesh:
 	k.rod(Vector3(0, 1.355, -1.1), Vector3(0, 1.355, 1.1), 0.045, seam)
 	for side: float in [-1, 1]:
 		var peak := Vector3(0, 1.34, side * 1.065)
-		k.rod(peak, Vector3(0, 0.04, side * 1.065), 0.035, seam)
+		# From the foot up: a rod drawn straight down comes out pointing up.
+		k.rod(Vector3(0, 0.04, side * 1.065), peak, 0.035, seam)
 		for x: float in [-0.62, 0.62]:
 			k.rod(Vector3(x, 0.04, side * 1.07), peak, 0.028, tape, 6)
 	for i: int in 10:

@@ -364,6 +364,11 @@ func _visit(moon: String, farm: int) -> String:
 					error = "Tent assembly outside the camp."
 			if cost > 1200 or tent.mesh.get_aabb().size.distance_to(Vector3(2, 1.4, 2.2)) > EPS:
 				error = "Canopy size or cost %d." % cost
+			# A pole that sticks out over the ridge squashes the cloth into the size of the old tent.
+			for side: float in [-0.6, 0.6]:
+				var cloth := _geometry._top(tent.mesh.get_faces(), Vector3(side, 0, 0.3)) + tent.position.y
+				if cloth < 0.95:
+					error = "Canopy only %.2f m high beside the ridge." % cloth
 			if spot.visible != guest or (hub.get_node("CacheOpened") as Node3D).visible != guest:
 				error = "Camp or cache state."
 		if not guest:
