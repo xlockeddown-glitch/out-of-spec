@@ -17,6 +17,7 @@ const ROCKS: Array[Color] = [Color("#74564b"), Color("#7f604e"), Color("#604a43"
 const LOG_SIDES: int = 10
 
 static var _heaps: Dictionary[String, ArrayMesh] = {}
+static var _shapes: Dictionary[Vector2i, CaveRocks.Pile] = {}
 
 
 # ------------------------------------------------------------------ logs
@@ -80,18 +81,19 @@ static func rockfall(pile: Node3D) -> void:
 	const BIG: Array[Vector4] = [Vector4(-0.17, 0.2, -0.12, 0.54), Vector4(0.25, 0.17, 0.04, 0.46), Vector4(0.03, 0.47, -0.08, 0.38)]
 	for i: int in BIG.size():
 		_heap(pile, "Boulder%d" % (i + 1), "boulder%d" % i, func(stones: CaveRocks.Pile) -> void:
-			_rock(stones, 21 + i, BIG[i], ROCKS[i], CaveRocks.FINE))
+			_lay(stones, _shape(i, CaveRocks.PLAIN), BIG[i], 0.0))
 	_heap(pile, "Rocks", "rocks", func(stones: CaveRocks.Pile) -> void:
 		const MIDDLE: Array[Vector4] = [Vector4(-0.36, 0.09, 0.2, 0.27), Vector4(0.06, 0.12, 0.3, 0.28), Vector4(0.42, 0.07, -0.24, 0.25),
 			Vector4(-0.44, 0.08, -0.2, 0.23), Vector4(0.4, 0.07, 0.29, 0.21), Vector4(0.1, 0.09, -0.4, 0.26), Vector4(0.26, 0.4, 0.1, 0.2)]
-		for i: int in MIDDLE.size():
-			_rock(stones, 31 + i, MIDDLE[i], ROCKS[(i + 1) % 3], CaveRocks.PLAIN))
+		_scatter(stones, MIDDLE, CaveRocks.PLAIN))
 	_heap(pile, "Stones", "stones", func(stones: CaveRocks.Pile) -> void:
+		var small: Array[Vector4] = []
 		for i: int in 13:
 			var turn: float = TAU * (i + 0.7 * CaveRocks._pick(i, 81)) / 13.0
 			var reach: float = 0.47 + 0.09 * CaveRocks._pick(i, 82)
 			var wide: float = 0.08 + 0.06 * CaveRocks._pick(i, 83)
-			_rock(stones, 51 + i, Vector4(cos(turn) * reach, wide * 0.28, sin(turn) * reach * 0.88, wide), ROCKS[i % 3], CaveRocks.SMALL))
+			small.append(Vector4(cos(turn) * reach, wide * 0.28, sin(turn) * reach * 0.88, wide))
+		_scatter(stones, small, CaveRocks.SMALL))
 	RoundKit.node(pile, "SnappedProp", "mine_snapped_prop", func(kit: RoundKit) -> void:
 		timber(kit, Vector3(-0.5, 0.07, 0.36), Vector3(-0.2, 0.6, 0.16), 0.075, true, 4))
 	RoundKit.node(pile, "PropEnd", "mine_prop_end", func(kit: RoundKit) -> void:
@@ -146,6 +148,31 @@ static func _rock(stones: CaveRocks.Pile, key: int, at: Vector4, body: Color, st
 	stones.stone(Vector3(at.x, at.y, at.z), size, faces, body, steps)
 
 
+## One of three stones a meter wide. Working a stone out is what takes the time, so every stone of the
+## heap is one of these, turned and scaled.
+static func _shape(which: int, steps: Array[float]) -> CaveRocks.Pile:
+	var key := Vector2i(which, steps.size())
+	if not _shapes.has(key):
+		_shapes[key] = CaveRocks.Pile.new(GRIT)
+		_rock(_shapes[key], 21 + which, Vector4(0, 0, 0, 1), ROCKS[which], steps)
+	return _shapes[key]
+
+
+static func _lay(stones: CaveRocks.Pile, shape: CaveRocks.Pile, at: Vector4, turn: float) -> void:
+	var way := Basis(Vector3.UP, turn)
+	var first: int = stones.vertices.size()
+	stones.vertices.append_array(Transform3D(way.scaled(Vector3.ONE * at.w), Vector3(at.x, at.y, at.z)) * shape.vertices)
+	stones.normals.append_array(Transform3D(way, Vector3.ZERO) * shape.normals)
+	stones.colors.append_array(shape.colors)
+	for corner: int in shape.indices:
+		stones.indices.append(first + corner)
+
+
+static func _scatter(stones: CaveRocks.Pile, spots: Array[Vector4], steps: Array[float]) -> void:
+	for i: int in spots.size():
+		_lay(stones, _shape((i + 1) % 3, steps), spots[i], 1.0 + i * 1.9)
+
+
 ## Its foot is under the rocks; the fall has bent the rest up into the air.
 static func _bent_rail(kit: RoundKit) -> void:
 	var path: Array[Vector3] = RoundKit.curve([Vector3(0.1, 0.24, 0.02), Vector3(0.34, 0.4, -0.16), Vector3(0.5, 0.55, -0.3), Vector3(0.53, 0.76, -0.36)] as Array[Vector3], 4)
@@ -181,20 +208,20 @@ static func shored_arch(arch: Node3D, span: float, height: float) -> void:
 		var mark: String = "L" if side < 0 else "R"
 		RoundKit.node(arch, "Shoe" + mark, "mine_shoe", func(kit: RoundKit) -> void:
 			kit.lathe([Vector2(0, 0), Vector2(0.185, 0), Vector2(0.21, 0.02), Vector2(0.21, 0.06), Vector2(0.185, 0.085), Vector2(0.155, 0.1), Vector2(0.155, 0.19), Vector2(0.125, 0.205)] as Array[Vector2],
-				[IRON, IRON, RUST, IRON_LIGHT, IRON, IRON, IRON_LIGHT], Vector3.ZERO, Vector3.ZERO, 18)
+				[IRON, IRON, RUST, IRON_LIGHT, IRON, IRON, IRON_LIGHT], Vector3.ZERO, Vector3.ZERO, 14)
 			for i: int in 4:
 				kit.ball(Vector3(0.045, 0.035, 0.045), IRON_LIGHT, Vector3(cos(PI * (i * 0.5 + 0.25)) * 0.182, 0.088, sin(PI * (i * 0.5 + 0.25)) * 0.182), Vector3.ZERO, 6),
 			Vector3(x, 0, 0))
 		RoundKit.node(arch, "Post" + mark, key + "post", func(kit: RoundKit) -> void:
-			timber(kit, Vector3(0, 0.04, 0), Vector3(0, height, 0), 0.13, false, 6),
+			timber(kit, Vector3(0, 0.04, 0), Vector3(0, height, 0), 0.13, false, 5),
 			Vector3(x, 0, 0), Vector3(0, 70 * side, 0))
 		# A strap runs up from the post and over the cap log.
 		RoundKit.node(arch, "Strap" + mark, "mine_strap", func(kit: RoundKit) -> void:
 			for y: float in [-0.16, -0.78] as Array[float]:
 				kit.lathe([Vector2(0.12, y - 0.05), Vector2(0.142, y - 0.045), Vector2(0.15, y - 0.03), Vector2(0.15, y + 0.03), Vector2(0.142, y + 0.045), Vector2(0.12, y + 0.05)] as Array[Vector2],
-					[IRON, RUST, IRON_LIGHT, IRON, IRON], Vector3.ZERO, Vector3.ZERO, 16)
+					[IRON, RUST, IRON_LIGHT, IRON, IRON], Vector3.ZERO, Vector3.ZERO, 12)
 			kit.lathe([Vector2(0.14, -0.045), Vector2(0.163, -0.04), Vector2(0.17, -0.025), Vector2(0.17, 0.025), Vector2(0.163, 0.04), Vector2(0.14, 0.045)] as Array[Vector2],
-				[IRON, RUST, IRON_LIGHT, RUST, IRON], Vector3(0, 0.108, 0), Vector3(0, 0, 90), 16)
+				[IRON, RUST, IRON_LIGHT, RUST, IRON], Vector3(0, 0.108, 0), Vector3(0, 0, 90), 12)
 			for face: float in [-1.0, 1.0]:
 				kit.box(Vector3(0.09, 0.3, 0.03), IRON, Vector3(0, -0.03, face * 0.15), Vector3.ZERO, 0.012, 0.012)
 				kit.ball(Vector3(0.05, 0.05, 0.03), IRON_LIGHT, Vector3(0, -0.14, face * 0.168), Vector3.ZERO, 6),
@@ -203,8 +230,8 @@ static func shored_arch(arch: Node3D, span: float, height: float) -> void:
 			timber(kit, Vector3(-0.05, -0.58, 0), Vector3(-0.54, -0.035, 0), 0.09, false, 3),
 			Vector3(x, height, 0), Vector3(0, 0 if side > 0 else 180, 0))
 	RoundKit.node(arch, "Cap", key + "cap", func(kit: RoundKit) -> void:
-		timber(kit, Vector3(-span * 0.5 - 0.26, cap_y, 0), Vector3(span * 0.5 + 0.26, cap_y, 0), 0.15, false, 9))
+		timber(kit, Vector3(-span * 0.5 - 0.26, cap_y, 0), Vector3(span * 0.5 + 0.26, cap_y, 0), 0.15, false, 6))
 	for side: float in [-1.0, 1.0]:  # The same pole, turned about.
 		RoundKit.node(arch, "Lagging%s" % ("Back" if side > 0.0 else "Front"), key + "lagging", func(kit: RoundKit) -> void:
-			timber(kit, Vector3(-span * 0.5 - 0.15, cap_y + 0.13, 0.14), Vector3(span * 0.5 + 0.05, cap_y + 0.13, 0.14), 0.07, false, 6),
+			timber(kit, Vector3(-span * 0.5 - 0.15, cap_y + 0.13, 0.14), Vector3(span * 0.5 + 0.05, cap_y + 0.13, 0.14), 0.07, false, 4),
 			Vector3.ZERO, Vector3(0, 0 if side > 0.0 else 180, 0))
