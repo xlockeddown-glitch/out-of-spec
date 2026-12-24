@@ -169,12 +169,24 @@ func _match(field: Footnotes, key: String) -> String:
 	var mesh := _paint(field, key)
 	var shapes := body.find_children("*", "CollisionShape3D", false, false)
 	var many := mesh.instance_count
+	if key in Footnotes.OUT_OF_REACH:
+		for place: Transform3D in field.copies[key]:
+			for p: Vector3 in place * mesh.mesh.get_faces():
+				var at := Vector2(p.x, -p.z)
+				if at.distance_to(FIELD) < 17.35 or at.length() < 31.35:
+					return "Nothing stops you at %s." % at
+		return ""
 	if (body.collision_layer & 1) == 0 or many != field.copies[key].size() or shapes.size() % many != 0:
 		return "Missing copies or walls."
 	var count := shapes.size() / many
 	var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	for i: int in many:
 		var points: PackedVector3Array = field.copies[key][i] * vertices
+		if key.begins_with("Crags"):
+			var rock: CollisionShape3D = shapes[i]
+			if count != 1 or rock.disabled or rock.shape.get_faces() != mesh.mesh.get_faces() or not rock.transform.is_equal_approx(field.copies[key][i]):
+				return "The rock's walls are not its own faces."
+			continue
 		var covered := PackedByteArray()
 		covered.resize(points.size())
 		for j: int in count:
@@ -235,7 +247,7 @@ func test_every_solid_sign_hat_and_triangle() -> String:
 			return "Uncounted geometry or a new light."
 		var labels := field.find_children("*", "Label3D", true, false)
 		var expected: Array[String] = Footnotes.NOTES.duplicate()
-		expected.append("1,200 TALL*")
+		expected.append("1200 TALL*")
 		for label: Label3D in labels:
 			if not label.text in expected or label.text.length() > 40:
 				return "Unexpected footnote %s." % label.text
@@ -244,7 +256,7 @@ func test_every_solid_sign_hat_and_triangle() -> String:
 		if not expected.is_empty() or labels.size() != 9:
 			return "Missing words %s." % [expected]
 		print("Footnotes triangles including label allowance: ", triangles)
-		return "" if triangles <= 40000 else "Too many triangles.")
+		return "" if triangles < 20000 else "Too many triangles.")
 
 
 func test_disc_and_slab_cover_the_whole_field() -> String:
