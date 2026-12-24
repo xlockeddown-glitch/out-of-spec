@@ -46,6 +46,9 @@ func test_cost_and_walks() -> String:
 	AiringCupboardProps._made.clear()
 	CrawlGround._laid.clear()
 	var order: Array[String] = [SingingCave.ID, WhiteWalk.ID, RelayHut.ID]
+	var poses: Array[Dictionary] = [CoopWalkers.out, CoopWalkers.in_zone, CoopWalkers.in_area, CoopWalkers._area_at,
+		CoopWalkers._side_passes, CoopWalkers._side_ready, CoopWalkers._side_left, CoopWalkers._side_refused]
+	var current: Array[Dictionary] = poses.duplicate(true)
 	var cold: Dictionary = {}
 	var warm: Dictionary = {}
 	for id: String in order:
@@ -77,7 +80,8 @@ func test_cost_and_walks() -> String:
 	WalkAreaScene.arrive_cell = arrival
 	AiringCupboardProps._made.assign(saved)
 	CrawlGround._laid.assign(ground)
-	CoopWalkers.forget()
+	for i: int in poses.size():
+		poses[i].assign(current[i])
 	return why
 
 
@@ -112,6 +116,10 @@ func _walk(scene: WalkAreaScene) -> String:
 		var head: Vector3 = body.position + Vector3.UP * 1.45
 		var eye: Vector3 = head + scene.camera.global_basis.z * 30
 		var space: PhysicsDirectSpaceState3D = scene.get_world_3d().direct_space_state
+		var pick := PhysicsRayQueryParameters3D.create(eye, click.global_position, 8)
+		pick.collide_with_areas = true
+		if space.intersect_ray(pick).get("collider") != click:
+			return "Wrong click area " + key
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(head, body.position + Vector3.DOWN, 1))
 		if hit.is_empty() or absf(hit.position.y) > 0.05:
 			return "Feet off ground " + key
