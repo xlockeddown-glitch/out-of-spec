@@ -107,6 +107,7 @@ static func build(parent: Node3D) -> HullabalooTown:
 	town._lamps()
 	town._outside()
 	Footnotes.build(town)
+	HullabalooLand.build(town)
 	town.window.furnish(town)
 	return town
 
