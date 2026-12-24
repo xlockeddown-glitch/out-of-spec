@@ -88,4 +88,9 @@ func _play(farm: Node, guest: Node, share: bool) -> String:
 	WalkAreaScene.arrive_cell = held[3]
 	if not kept:
 		return "No decorations on the late screen."
-	return ""
+	for i: int in 2:
+		BirthdayQuest.dawn(farm, int(farm.side_state[ID].wait_until) + i)
+		net._host_sync.send_farm()
+		if not net._both(func() -> bool: return guest.commands.state.side_state[ID].stage == "rung"):
+			return "Guest missed the call."
+	return "" if farm.phone_log.count(D.line("call")) == 1 and guest.commands.state.phone_log.count(D.line("call")) == 1 else "Expected one call each."

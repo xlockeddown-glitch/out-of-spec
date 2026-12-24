@@ -131,3 +131,11 @@ static func card(row: Dictionary, spot: String) -> Dictionary:
 	elif row.stage in ["asked", "told", "party"]:
 		lines.append(D.line(row.stage))
 	return page
+
+static func dawn(farm: Node, day: int) -> void:
+	var row: Dictionary = farm.side_state[ID]
+	if FarmCommands.guest or row.stage != "party" or day < row.wait_until:
+		return
+	row.stage = "rung"
+	farm.side_changed.emit()
+	farm.post_phone(D.line("call"))

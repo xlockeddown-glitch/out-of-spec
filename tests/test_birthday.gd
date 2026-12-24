@@ -118,3 +118,43 @@ func test_one_of_each_person() -> String:
 		bridge.free()
 		return why)
 	return result + SaveGame.restore(held)
+
+func test_party_saves_sleep_and_overdue_call() -> String:
+	return solo._with_farm(func(_farm: Node, _walkers: Node) -> String:
+		var old: Dictionary = SaveGame.snapshot().duplicate(true)
+		old.farm.side_state.erase(ID)
+		old.farm.quests_known.erase(ID)
+		if SaveGame.restore(old) != "" or GameState.side_state[ID] != SideCase.EMPTY:
+			return "Old save failed."
+		Offers._before_birthday(GameState)
+		GameState.side_quests()
+		var offered: Dictionary = SaveGame.snapshot().duplicate(true)
+		for hour: float in [6.0, 23.0 + 59.0 / 60]:
+			if SaveGame.restore(offered.duplicate(true)) != "":
+				return "Invitation lost."
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(7, hour)
+			GameState.side_state[ID].merge({"stage": "gathered", "found": 511}, true)
+			stand(CoopWalkers, "juniper")
+			if not GameState.side_step(ID, "serve").ok:
+				return "No party at %s." % hour
+			var saved: Dictionary = SaveGame.snapshot().duplicate(true)
+			if SaveGame.restore(saved) != "" or GameState.side_state[ID].wait_until != 128:
+				return "Bad wait at %s." % hour
+		CoopWalkers.forget()
+		var party: Dictionary = SaveGame.snapshot().duplicate(true)
+		var calls: Array[int] = []
+		var hear: Callable = func(line: String) -> void:
+			if line == D.line("call"):
+				calls.append(GameClock.get_day_index())
+		GameState.phone_message.connect(hear)
+		GameClock.elapsed_days = 125.9
+		GameClock.advance(0.2)
+		var ok: bool = calls.is_empty() and GameState.side_state[ID].stage == "party"
+		GameClock.advance(3.0)
+		ok = ok and calls == [128] and GameState.side_state[ID].stage == "rung"
+		party.clock.elapsed_days = 150.0
+		var why: String = SaveGame.restore(party)
+		for i: int in 2:
+			GameState.update_quests_on_load()
+		GameState.phone_message.disconnect(hear)
+		return "" if ok and why == "" and calls == [128, 151] and GameState.side_state[ID].stage == "rung" else "Expected a single call per timeline: %s %s" % [calls, why])
