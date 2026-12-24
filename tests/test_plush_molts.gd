@@ -145,10 +145,10 @@ func test_show_tarantulas_are_plush() -> String:
 				why = "%s wears no look of her own." % id
 			for part: String in ["front", "back", "leg", "mark"]:
 				if her.painted(paint[part]) < 60:
-					why = "%s: only %d points of her are her %s colour." % [id, her.painted(paint[part]), part]
+					why = "%s: only %d points of her are her %s color." % [id, her.painted(paint[part]), part]
 			for other: String in SHOWN:
 				if other != id and her.painted(ShowTank.PAINT[other]["back"]) + her.painted(ShowTank.PAINT[other]["leg"]) > 0:
-					why = "%s wears the %s's colours." % [id, other]
+					why = "%s wears the %s's colors." % [id, other]
 			if why == "" and _stirred(her) < 8:
 				why = "The plush %s stands frozen." % id
 		tank.free()

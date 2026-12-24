@@ -46,7 +46,7 @@ const LEG_FUZZ: float = 0.5
 ## Where along the shin the sock begins.
 const SOCK_FROM: float = 0.72
 
-## The plush looks, by species id. Colours are bolder than a real one's: they have to
+## The plush looks, by species id. Colors are bolder than a real one's: they have to
 ## read from across the dome. [PLACEHOLDER]
 static var _looks: Dictionary[String, Look] = {}
 static var _built: Dictionary[String, Build] = {}
