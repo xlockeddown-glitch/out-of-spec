@@ -152,10 +152,11 @@ func _ready() -> void:
 	_close_button.custom_minimum_size.x = 190.0
 	_close_button.pressed.connect(close)
 	_paper.add_child(_close_button)
-	# What the pages show changes with these. The story rows follow the four chapter signals too.
+	# What the pages show changes with these. The story rows follow the signals of their chapters too.
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
 			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
-			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed]:
+			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
+			GameState.burrow_end_changed]:
 		changed.connect(_on_changed)
 	# Both carry an argument this page does not read.
 	GameState.walk_areas_changed.connect(_on_changed.unbind(1))

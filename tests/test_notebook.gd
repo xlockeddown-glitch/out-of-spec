@@ -581,7 +581,7 @@ func _find_all(farm: Node, player: String) -> void:
 			"logs": area.logs.map(func(l: Dictionary) -> String: return str(l["id"])) }
 	for piece: Dictionary in House.pieces():
 		farm.decor_found[str(piece["id"])] = 1
-	for id: String in ["trusted", "approx", "silk", "export"]:
+	for id: String in ["trusted", "approx", "silk", "bearer", "breeder", "wild", "export"]:
 		_open_chapter(farm, id)
 
 
@@ -657,6 +657,12 @@ func _open_chapter(farm: Node, id: String) -> void:
 		"silk":
 			farm.master_audit_passed = true
 			farm.master_audit = { "status": "passed", "start_day": 1, "days_done": 2, "cooldown_until": 0, "passed_day": 1 }
+		"bearer":
+			farm.line_state["bearer"] = 4
+		"breeder":
+			farm.burrow_end_state["signed"] = 9
+		"wild":
+			farm.burrow_end_state["sign"] = 11
 		"export":
 			farm.larder_state["stage"] = 7
 			farm.larder_state["crate"] = "consumed"
@@ -777,7 +783,7 @@ func test_eight_tabs_fit_at_every_text_size() -> String:
 		return problem)
 
 
-## A farm with only the first chapter open shows that title, and none of the other four.
+## A farm with only the first chapter open shows that title, and none of the others.
 func test_a_closed_chapter_stays_hidden() -> String:
 	return await _on_a_new_farm(func() -> String:
 		return await _with_story_book(Notebook.STORY, func(book: NotebookUI) -> String:
@@ -911,7 +917,7 @@ func test_a_rebuild_under_the_card_keeps_the_card() -> String:
 			var sheet: int = book._sheet
 			GameState.change_credibility(1)
 			await _tree().process_frame
-			if _card_up() != card or get_viewport().gui_get_focus_owner() != card._continue:
+			if _card_up() != card or _tree().root.get_viewport().gui_get_focus_owner() != card._continue:
 				return "A rebuild must leave the focus on the card."
 			for control: Control in book._tab_buttons.values() + book._rows + [book._back_button, book._on_button, book._close_button]:
 				if control.focus_mode != Control.FOCUS_NONE or control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
@@ -936,7 +942,7 @@ func test_a_rebuild_under_the_card_keeps_the_card() -> String:
 				return "The row must open its card again."
 			# The sheet this card came from is gone. The open tab takes the focus.
 			book._select(Notebook.FISH)
-			if _card_up() != card or get_viewport().gui_get_focus_owner() != card._continue:
+			if _card_up() != card or _tree().root.get_viewport().gui_get_focus_owner() != card._continue:
 				return "Turning away under the card must not take its focus."
 			card.step(ChapterCard.GUARD_S)
 			card.close()
@@ -1093,10 +1099,27 @@ func test_the_story_page_follows_the_farm() -> String:
 				return "The page must wait for the larder signal."
 			GameState.larder_changed.emit()
 			await _tree().process_frame
-			return "" if (_story_row(book, "export").get_node("Name") as Label).text == str(export["title"]) else "A sealed export must show its title on the open page."))
+			if (_story_row(book, "export").get_node("Name") as Label).text != str(export["title"]):
+				return "A sealed export must show its title on the open page."
+			GameState.line_state["bearer"] = 4
+			GameState.line_changed.emit()
+			GameState.burrow_end_state["signed"] = 9
+			GameState.burrow_end_state["sign"] = 11
+			await _tree().process_frame
+			if (_story_row(book, "bearer").get_node("Name") as Label).text != str(StoryChapters.record_of("bearer")["title"]):
+				return "A named Standard-Bearer must show its title on the open page."
+			GameState.burrow_end_changed.emit()
+			await _tree().process_frame
+			for id: String in ["breeder", "wild"]:
+				if (_story_row(book, id).get_node("Name") as Label).text != str(StoryChapters.record_of(id)["title"]):
+					return "%s must show its title on the open page." % id
+			GameState.burrow_end_state["sign"] = 0
+			GameState.burrow_end_changed.emit()
+			await _tree().process_frame
+			return "" if (_story_row(book, "wild").get_node("Name") as Label).text == Notebook.UNKNOWN else "A sign taken down must close its row."))
 
 
-## A guest's copy has the host's five chapters, and opening one sends no command.
+## A guest's copy has all the host's chapters, and opening one sends no command.
 func test_a_guest_sees_the_story_and_sends_nothing() -> String:
 	return await _on_a_new_farm(func() -> String:
 		_open_chapter(GameState, "export")
@@ -1110,7 +1133,7 @@ func test_a_guest_sees_the_story_and_sends_nothing() -> String:
 		if problem == "" and Notebook.sections(Notebook.STORY, guest, GUEST) != Notebook.sections(Notebook.STORY, GameState, GUEST):
 			problem = "A guest's story page is not the host's."
 		if problem == "" and _rows(Notebook.STORY, guest, GUEST).size() != StoryChapters.all().size():
-			problem = "A guest must see all five chapters."
+			problem = "A guest must see every chapter."
 		var sent: Array[StringName] = []
 		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
 			sent.append(action)

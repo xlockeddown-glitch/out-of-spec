@@ -284,7 +284,7 @@ static func _decor(farm: Node) -> Array[Dictionary]:
 	return out
 
 
-## The five chapters, in the order of the data. Open or not is the farm's own rule. Listing one
+## The story chapters, in the order of the data. Open or not is the farm's own rule. Listing one
 ## here does not mark it seen: the card can still come by itself, once, later.
 static func _story(farm: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
