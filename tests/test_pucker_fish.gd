@@ -1,32 +1,56 @@
 extends RefCounted
-## Slice 490: the ten fish of Pucker Lake, before slice 482 puts them in the lake. Both looks.
+## Slice 490: the ten fish of Pucker Lake, before slice 482 puts them in the lake.
+## What a body must do is checked on the shipped models, and again on the recovery bodies that stand in
+## when a model cannot be read.
 
 const SETTINGS_PATH: String = "user://test_pucker_fish_settings.cfg"
 const CARD_SIZE := Vector2i(256, 160)
 ## The share of an 32x20 grid of squares in which two fish outlines must differ.
 const MOST_ALIKE: float = 0.05
 const MOST_TRIANGLES: int = 9000
+## All the pieces of one recovery body together.
+const MOST_RECOVERY_TRIANGLES: int = 2200
+const NO_MODEL: String = "res://assets/voxels_cute/fish_nothing_here.glb"
 ## What a fish may measure, in metres: nose to tail, side to side, and from its belly to the top of its fin.
 const LENGTH := Vector2(0.14, 0.42)
 const WIDTH := Vector2(0.10, 0.27)
 const HEIGHT := Vector2(0.12, 0.27)
 ## How far the lowest point may be from y = 0, and the centre from x = 0.
 const REST_SLACK: float = 0.02
+## Where each fish's body, top fin, tail and right fin turn, in meters; the left fin mirrors the right.
+const JOINTS: Dictionary[String, Array] = {
+	"pucker_dace": [Vector3(0, 0.0864, 0), Vector3(0, 0.1484, 0.012), Vector3(0, 0.0864, 0.108), Vector3(0.050, 0.0604, -0.012)],
+	"rustwhisker_mudminnow": [Vector3(0, 0.0897, 0), Vector3(0, 0.1517, 0.020), Vector3(0, 0.0897, 0.118), Vector3(0.052, 0.0657, -0.040)],
+	"grumble_tetra": [Vector3(0, 0.0568, 0), Vector3(0, 0.1028, 0.010), Vector3(0, 0.0568, 0.054), Vector3(0.046, 0.0448, -0.006)],
+	"dribble_goby": [Vector3(0, 0.1019, 0), Vector3(0, 0.1719, 0.010), Vector3(0, 0.1019, 0.092), Vector3(0.036, 0.0879, -0.020)],
+	"pickle_eel": [Vector3(0, 0.0518, 0), Vector3(0, 0.1018, 0), Vector3(0, 0.0558, 0.086), Vector3(0.046, 0.0418, -0.050)],
+	"bathing_cap_bream": [Vector3(0, 0.0850, 0), Vector3(0, 0.1630, 0.026), Vector3(0, 0.0850, 0.098), Vector3(0.066, 0.0590, -0.018)],
+	"towel_stripe_darter": [Vector3(0, 0.0914, 0), Vector3(0, 0.1414, 0.012), Vector3(0, 0.0914, 0.090), Vector3(0.034, 0.0594, -0.034)],
+	"waterwing_sunfish": [Vector3(0, 0.0859, 0), Vector3(0, 0.1679, 0.020), Vector3(0, 0.0859, 0.084), Vector3(0.050, 0.0759, -0.012)],
+	"parasol_char": [Vector3(0, 0.0722, 0), Vector3(0, 0.1282, -0.002), Vector3(0, 0.0722, 0.134), Vector3(0.044, 0.0482, -0.040)],
+	"blue_hour_trout": [Vector3(0, 0.0844, 0), Vector3(0, 0.1484, 0.004), Vector3(0, 0.0844, 0.134), Vector3(0.046, 0.0564, -0.034)],
+}
+
+var _recovering: bool = false
 
 
-func test_all_ten_have_their_parts_and_a_model_or_plain_pieces() -> String:
+func test_all_ten_have_their_parts_and_their_joints() -> String:
+	return _on_both(_check_parts)
+
+
+func _check_parts() -> String:
 	if PuckerFish.IDS.size() != 10:
 		return "there should be ten fish, not %d" % PuckerFish.IDS.size()
 	var fault: String = ""
 	for id: String in PuckerFish.IDS:
-		var fish: PuckerFish = PuckerFish.make(id)
+		var fish: PuckerFish = _fish(id)
 		for part: String in PuckerFish.parts_for(id):
 			if fish.part(part) == null:
 				fault = "%s has no %s" % [id, part]
-		if CuteLook.enabled() and not fish.is_modelled():
-			fault = "%s should be drawn from its model in the cute look" % id
-		if not CuteLook.enabled() and fish.is_modelled():
-			fault = "%s should be plain pieces in the classic look" % id
+		if fish.is_modelled() == _recovering:
+			fault = "%s should %sbe drawn from its model" % [id, "not " if _recovering else ""]
+		if fault == "":
+			fault = _drawn_fault(fish, id)
 		if fault == "":
 			fault = _triangle_fault(fish, id)
 		fish.free()
@@ -35,13 +59,35 @@ func test_all_ten_have_their_parts_and_a_model_or_plain_pieces() -> String:
 	return ""
 
 
+## Each part is drawn once, in its own finish, and turns where it should.
+func _drawn_fault(fish: PuckerFish, id: String) -> String:
+	var drawn: int = fish.find_children("*", "MeshInstance3D", true, false).size()
+	if drawn != PuckerFish.parts_for(id).size():
+		return "%s is drawn in %d pieces, not %d" % [id, drawn, PuckerFish.parts_for(id).size()]
+	var material: Material = (fish.part("body") as MeshInstance3D).get_active_material(0)
+	if material == null or (material == StoryClay.matte()) != _recovering:
+		return "%s has the wrong finish" % id
+	var right: Vector3 = JOINTS[id][3]
+	var joints: Dictionary[String, Vector3] = {
+		"body": JOINTS[id][0], "dorsal": JOINTS[id][1], "tail": JOINTS[id][2], "fin_r": right, "fin_l": right * Vector3(-1, 1, 1),
+	}
+	for part: String in joints:
+		if fish.part(part).position.distance_to(joints[part]) > 0.0005:
+			return "%s has its %s at %s, not %s" % [id, part, fish.part(part).position, joints[part]]
+	return ""
+
+
 func test_each_is_sized_rests_on_the_ground_and_faces_front() -> String:
+	return _on_both(_check_shape)
+
+
+func _check_shape() -> String:
 	for id: String in PuckerFish.IDS + ["no_such_fish"]:
-		var fish: PuckerFish = PuckerFish.make(id)
+		var fish: PuckerFish = _fish(id)
 		var fault: String = _shape_fault(fish, id)
 		fish.free()
 		if fault != "":
-			return "%s (%s look): %s" % [id, "cute" if CuteLook.enabled() else "classic", fault]
+			return "%s: %s" % [id, fault]
 	return ""
 
 
@@ -76,16 +122,22 @@ func test_no_two_outlines_are_alike() -> String:
 
 
 func test_swimming_moves_the_tail_and_comes_back() -> String:
+	return _on_both(_check_swim)
+
+
+func _check_swim() -> String:
 	var fault: String = _with_effects(false, func() -> String:
 		for id: String in PuckerFish.IDS:
-			var fish: PuckerFish = PuckerFish.make(id)
+			var fish: PuckerFish = _fish(id)
 			var start: float = fish.part("tail").rotation.y
 			var swing: float = 0.0
+			var flap: float = 0.0
 			var bob_low: float = INF
 			var bob_high: float = -INF
 			for step: int in 48:
 				fish.advance(0.25)
 				swing = maxf(swing, absf(fish.part("tail").rotation.y - start))
+				flap = maxf(flap, fish.part("fin_l").rotation.length())
 				bob_low = minf(bob_low, fish._fish.position.y)
 				bob_high = maxf(bob_high, fish._fish.position.y)
 			var back: float = absf(fish.part("tail").rotation.y - start)
@@ -97,6 +149,8 @@ func test_swimming_moves_the_tail_and_comes_back() -> String:
 				return "%s swim jumps where it starts over (%.3f)" % [id, seam]
 			if swing < 0.1:
 				return "%s tail hardly moves in a swim (%.3f)" % [id, swing]
+			if flap < 0.1:
+				return "%s fins hardly move in a swim (%.3f)" % [id, flap]
 			if back > 0.0001:
 				return "%s tail is not back where it began after a whole swim (%.4f off)" % [id, back]
 			if bob_high - bob_low < 0.004:
@@ -118,9 +172,13 @@ func test_time_does_not_grow() -> String:
 
 
 func test_reduced_effects_keeps_it_still() -> String:
+	return _on_both(_check_still)
+
+
+func _check_still() -> String:
 	return _with_effects(true, func() -> String:
 		for id: String in PuckerFish.IDS:
-			var fish: PuckerFish = PuckerFish.make(id)
+			var fish: PuckerFish = _fish(id)
 			var before: Array[Vector3] = _pose(fish)
 			for i: int in 20:
 				fish.advance(0.4)
@@ -136,7 +194,11 @@ func test_unknown_ids_and_unreadable_models_are_safe() -> String:
 		var fish: PuckerFish = PuckerFish.make(id)
 		var fault: String = ""
 		if fish == null or fish.part("tail") == null or fish.part("body") == null:
-			fault = "'%s' should still give a plain fish" % id
+			fault = "'%s' should still give a small fish" % id
+		if fault == "":
+			_recovering = true
+			fault = _triangle_fault(fish, "'%s'" % id)
+			_recovering = false
 		if fault == "" and fish.is_modelled():
 			fault = "'%s' should not claim to have a model" % id
 		if fault == "":
@@ -148,12 +210,12 @@ func test_unknown_ids_and_unreadable_models_are_safe() -> String:
 		if fault != "":
 			return fault
 	# A resource that loads but is not a model (a picture), a model that is not there, and another fish's model (which lacks the lights).
-	var bad: Array[String] = [PuckerFish.PICTURE_DIR % "pucker_dace", "res://assets/voxels_cute/fish_nothing_here.glb", PuckerFish.MODEL_DIR % "pucker_dace"]
+	var bad: Array[String] = [PuckerFish.PICTURE_DIR % "pucker_dace", NO_MODEL, PuckerFish.MODEL_DIR % "pucker_dace"]
 	for path: String in bad:
 		var trout: PuckerFish = PuckerFish.make("blue_hour_trout", path)
 		var fault: String = ""
 		if trout.is_modelled() or trout.part("body__Lights") == null or trout.part("tail") == null:
-			fault = "the trout should fall back to plain pieces when given %s" % path
+			fault = "the trout should get its recovery body when given %s" % path
 		trout.advance(0.5)
 		trout.free()
 		if fault != "":
@@ -162,8 +224,12 @@ func test_unknown_ids_and_unreadable_models_are_safe() -> String:
 
 
 func test_the_trouts_lights_take_a_glow_of_their_own() -> String:
-	var first: PuckerFish = PuckerFish.make("blue_hour_trout")
-	var second: PuckerFish = PuckerFish.make("blue_hour_trout")
+	return _on_both(_check_glow)
+
+
+func _check_glow() -> String:
+	var first: PuckerFish = _fish("blue_hour_trout")
+	var second: PuckerFish = _fish("blue_hour_trout")
 	first.glow = 0.0
 	second.glow = 1.0
 	var dim: float = _lamp_energy(first)
@@ -173,7 +239,7 @@ func test_the_trouts_lights_take_a_glow_of_their_own() -> String:
 	first.glow = 7.0
 	var clamped: float = first.glow
 	var again: float = _lamp_energy(first)
-	var dace: PuckerFish = PuckerFish.make("pucker_dace")
+	var dace: PuckerFish = _fish("pucker_dace")
 	dace.glow = 0.0  # no lights to dim; it must simply not mind
 	first.free()
 	second.free()
@@ -185,6 +251,22 @@ func test_the_trouts_lights_take_a_glow_of_their_own() -> String:
 	if not dim_on_mesh < bright_on_mesh:
 		return "the material really on the lamps' mesh does not follow the glow (%.2f, %.2f)" % [dim_on_mesh, bright_on_mesh]
 	return ""
+
+
+## The fish as shipped, or its recovery body.
+func _fish(id: String) -> PuckerFish:
+	return PuckerFish.make(id, NO_MODEL if _recovering else "")
+
+
+func _on_both(check: Callable) -> String:
+	var fault: String = ""
+	for recovering: bool in [false, true]:
+		_recovering = recovering
+		var found: String = check.call()
+		if found != "":
+			fault += "%s: %s. " % ["recovery bodies" if recovering else "models", found]
+	_recovering = false
+	return fault
 
 
 func _lamp_energy(fish: PuckerFish) -> float:
@@ -285,7 +367,7 @@ func _triangle_fault(fish: PuckerFish, id: String) -> String:
 			var arrays: Array = mesh.surface_get_arrays(surface)
 			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 			triangles += indices.size() / 3 if indices.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	if triangles > MOST_TRIANGLES or triangles < 200:
+	if triangles > (MOST_RECOVERY_TRIANGLES if _recovering else MOST_TRIANGLES) or triangles < 200:
 		return "%s has %d triangles" % [id, triangles]
 	return ""
 
