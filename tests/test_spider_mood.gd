@@ -156,11 +156,9 @@ func test_a_hidden_error_leaves_the_light_calm_and_the_spider_sulking() -> Strin
 		return "", [SENTINEL, KNEE])
 
 
-## In the cute look: a sulk that starts while she is at her dish must not leave her stiff afterwards.
+## A sulk that starts while she is at her dish must not leave her stiff afterwards.
 func test_a_plush_one_breathes_again_after_a_sulk_at_her_dish() -> String:
-	var look: int = CuteLook._forced
-	CuteLook._forced = 1
-	var said: String = await _dome(func(dome: Node) -> String:
+	return await _dome(func(dome: Node) -> String:
 		var main: Terrarium = dome.get_node("Terrarium")
 		var dish: SpiderDish = main.get_node_or_null("SpiderDish")
 		var her: PlushSpider = main._model as PlushSpider
@@ -194,8 +192,6 @@ func test_a_plush_one_breathes_again_after_a_sulk_at_her_dish() -> String:
 			if not then[bone].is_equal_approx(her.bones().get_bone_pose(bone)):
 				return ""
 		return "After a sulk at her dish she stays stiff.")
-	CuteLook._forced = look
-	return said
 
 
 func test_a_shown_error_turns_the_light_red_and_a_wrong_alarm_leaves_her_content() -> String:

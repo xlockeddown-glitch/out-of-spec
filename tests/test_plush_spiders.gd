@@ -1,8 +1,9 @@
 extends RefCounted
-## The plush tarantulas of the cute look (PlushSpider, PlushLooks, PlushMesh): every species
-## builds in both looks, each is still a tarantula with its own marks, moods move the pose,
-## the classic look is left alone, and spiders share what they are drawn with.
+## The plush tarantulas (PlushSpider, PlushLooks, PlushMesh): every species builds, each is still
+## a tarantula with its own marks, moods move the pose, a tank never shows two spiders or none,
+## and spiders share what they are drawn with.
 
+const Fit: GDScript = preload("res://tests/test_tarantula_fit.gd")
 const MOST_TRIANGLES: int = 4000
 const MARKS: Dictionary = {
 	"banded_regolith_runner": ["band", "collar", "leg bands"],
@@ -16,15 +17,6 @@ const MARKS: Dictionary = {
 
 func _root() -> Window:
 	return (Engine.get_main_loop() as SceneTree).root
-
-
-## Runs `body` in one look, and puts the look back.
-func _in_look(cute: bool, body: Callable) -> String:
-	var was: int = CuteLook._forced
-	CuteLook._forced = int(cute)
-	var said: String = body.call()
-	CuteLook._forced = was
-	return said
 
 
 func _species() -> Array[String]:
@@ -49,24 +41,40 @@ func _moved(a: Array[Transform3D], b: Array[Transform3D], from: int, to: int) ->
 	return count
 
 
-func test_every_species_builds_in_both_looks() -> String:
+func test_every_species_builds() -> String:
 	var all: Array[String] = _species()
 	if all.size() < 10:
 		return "Only %d species found." % all.size()
-	for cute: bool in [true, false]:
-		var said: String = _in_look(cute, func() -> String:
-			for id: String in all:
-				var one: Node3D = PairingTank.spider(id)
-				var plush: bool = one is PlushSpider
-				one.free()
-				if plush != cute:
-					return "%s is %s in the %s look." % [id, "plush" if plush else "not plush", "cute" if cute else "classic"]
-			return "")
-		if said != "":
-			return said
 	for id: String in all:
+		var one: Node3D = PairingTank.spider(id)
+		var plush: bool = one is PlushSpider
+		one.free()
+		if not plush:
+			return "%s is not plush." % id
 		if not PlushLooks.has_look(id):
 			return "%s has no plush look of its own." % id
+	return ""
+
+
+## An id nobody has a look for, from an old save or a newer friend's farm, still shows a tarantula.
+func test_an_unknown_species_is_still_a_spider() -> String:
+	for id: String in ["", "no_such_spider"]:
+		if PlushLooks.has_look(id):
+			return "The test needs an id without a look, not '%s'." % id
+		var holder := Node3D.new()
+		var model := Node3D.new()
+		holder.add_child(model)
+		var one: Node3D = PairingTank.spider(id)
+		var her := one as PlushSpider
+		var why: String = ""
+		if her == null or her.build().triangles < 1000:
+			why = "'%s' builds no spider." % id
+		elif not PlushSpider.dress(holder, id) or model.visible or holder.find_children("*", "Skeleton3D", true, false).size() != 1:
+			why = "'%s' leaves a tank without its one spider." % id
+		one.free()
+		holder.free()
+		if why != "":
+			return why
 	return ""
 
 
@@ -338,53 +346,110 @@ func test_only_the_nearest_wear_fur() -> String:
 	return ""
 
 
-func test_the_classic_look_is_left_alone() -> String:
-	return _in_look(false, func() -> String:
+## Not every spider is a toy: the wild ones of the vent and the Phobos tunnel keep their own shape,
+## and an empty hand is no error.
+func test_the_ones_that_are_not_plush_are_left_alone() -> String:
+	if PlushSpider.dress(null, "curlyhair") or PlushSpider.instead_of(null, "curlyhair") != null:
+		return "There is nothing to dress."
+	for id: String in [RareSpiderLook.VENT_ID, RareSpiderLook.BANDED_ID]:
 		var holder := Node3D.new()
-		var model := Node3D.new()
-		model.name = &"SpiderModel"
-		holder.add_child(model)
-		var why: String = ""
-		if PlushSpider.dress(holder, "curlyhair") or holder.get_child_count() != 1 or not model.visible:
-			why = "The classic look's tank was dressed."
-		elif PlushSpider.instead_of(model, "curlyhair") != model:
-			why = "The classic look's display model was swapped."
-		elif PlushSpider.band_legs(holder, null):
-			why = "The classic look's spider got plush leg bands."
+		var wild: Node3D = RareSpiderLook.build(id)
+		holder.add_child(wild)
+		var parts: int = wild.find_children("*", "MeshInstance3D", true, false).size()
 		var exuvia := Node3D.new()
-		PlushSpider.shed(exuvia, model)
-		PlushSpider.feel(model, 1.0)
-		PlushSpider.walk(model, 1.0, true)
-		if exuvia.get_child_count() != 0:
-			why = "The classic look got a plush old skin."
+		PlushSpider.shed(exuvia, wild)
+		PlushSpider.feel(wild, 1.0)
+		PlushSpider.molt(wild, Molts.Stage.SOFT, 0.0)
+		PlushSpider.walk(wild, 1.0, true)
+		var why: String = ""
+		if parts == 0 or not wild.visible or not wild.find_children("*", "Skeleton3D", true, false).is_empty():
+			why = "The wild %s has %d parts, or is a toy." % [id, parts]
+		elif PlushSpider.band_legs(holder, null):
+			why = "The wild %s got plush leg bands." % id
+		elif exuvia.get_child_count() != 0:
+			why = "The wild %s got a plush old skin." % id
+		elif holder.get_child_count() != 1 or wild.find_children("*", "MeshInstance3D", true, false).size() != parts:
+			why = "The wild %s was changed." % id
 		exuvia.free()
 		holder.free()
-		return why)
-
-
-func test_tanks_wear_the_plush_in_the_cute_look_only() -> String:
-	for cute: bool in [true, false]:
-		var said: String = _in_look(cute, func() -> String:
-			var holder := Node3D.new()
-			var model := Node3D.new()
-			holder.add_child(model)
-			var why: String = ""
-			var dressed: bool = PlushSpider.dress(holder, "rime_carapace_spinner")
-			var plush: Array[Node] = holder.find_children("*", "Skeleton3D", true, false)
-			if dressed != cute or plush.size() != int(cute):
-				why = "A tank in the %s look has %d plush spiders." % ["cute" if cute else "classic", plush.size()]
-			elif cute and (model.visible or PlushSpider.dress(holder, "rime_carapace_spinner") and holder.get_child_count() != 2):
-				why = "Dressing a tank twice, or leaving the old model showing."
-			elif cute:
-				var paint := StandardMaterial3D.new()
-				if not PlushSpider.band_legs(holder, paint):
-					why = "No leg bands on the plush."
-				for band_name: String in ["LegBandLeft", "LegBandRight"]:
-					var bands: Array[Node] = holder.find_children(band_name, "MeshInstance3D", true, false)
-					if bands.size() != 1 or not bands[0].get_parent() is BoneAttachment3D:
-						why = "%s does not ride a front leg." % band_name
-			holder.free()
-			return why)
-		if said != "":
-			return said
+		if why != "":
+			return why
 	return ""
+
+
+func test_a_tank_wears_the_plush_once() -> String:
+	var holder := Node3D.new()
+	var model := Node3D.new()
+	holder.add_child(model)
+	var why: String = ""
+	if not PlushSpider.dress(holder, "rime_carapace_spinner") or holder.find_children("*", "Skeleton3D", true, false).size() != 1:
+		why = "A tank has %d plush spiders." % holder.find_children("*", "Skeleton3D", true, false).size()
+	elif model.visible or not PlushSpider.dress(holder, "rime_carapace_spinner") or holder.get_child_count() != 2:
+		why = "Dressing a tank twice, or leaving the old model showing."
+	else:
+		var paint := StandardMaterial3D.new()
+		if not PlushSpider.band_legs(holder, paint):
+			why = "No leg bands on the plush."
+		for band_name: String in ["LegBandLeft", "LegBandRight"]:
+			var bands: Array[Node] = holder.find_children(band_name, "MeshInstance3D", true, false)
+			if bands.size() != 1 or not bands[0].get_parent() is BoneAttachment3D:
+				why = "%s does not ride a front leg." % band_name
+	holder.free()
+	if why != "":
+		return why
+	# On a stand: the plush takes the model's place and name, and a second time it stays.
+	var stand := Node3D.new()
+	var shown := Node3D.new()
+	shown.name = &"SpiderModel"
+	shown.rotation.y = 1.0
+	stand.add_child(shown)
+	var toy: Node3D = PlushSpider.instead_of(shown, "curlyhair")
+	if not toy is PlushSpider or stand.get_child_count() != 1 or toy.name != &"SpiderModel" or not is_equal_approx(toy.rotation.y, 1.0):
+		why = "The model on a stand was not swapped for its plush."
+	elif PlushSpider.instead_of(toy, "curlyhair") != toy or stand.get_child_count() != 1:
+		why = "A plush on a stand was swapped again."
+	stand.free()
+	return why
+
+
+## What is wrong with the spiders to be seen under `holder`: there must be one plush, whole, and nothing else.
+func _not_one(holder: Node3D) -> String:
+	var seen: Array[Node] = []
+	var other: int = 0
+	for part: Node in holder.find_children("*", "MeshInstance3D", true, false):
+		if not (part as MeshInstance3D).is_visible_in_tree() or (part as MeshInstance3D).mesh == null:
+			continue
+		var above: Node = part
+		while above != holder and not above is PlushSpider:
+			above = above.get_parent()
+		if above == holder:
+			other += 1
+		elif not above in seen:
+			seen.append(above)
+	return "" if seen.size() == 1 and other == 0 else "%d plush spiders and %d other meshes" % [seen.size(), other]
+
+
+## In the dome's own 12 tanks: one spider when it is dressed, dressed again, and all through a molt.
+func test_each_tank_shows_one_spider_through_every_molt() -> String:
+	return Fit.new()._with_dome(func(dome: Node) -> String:
+		var bad: Array[String] = []
+		for tank: Terrarium in dome._moody_tanks:
+			var id: String = tank._who()
+			var her := tank._model as PlushSpider
+			if her == null or her.species != id or _not_one(tank.tarantula) != "":
+				bad.append("%s: %s" % [id, _not_one(tank.tarantula)])
+				continue
+			var children: int = tank.tarantula.get_child_count()
+			if not PlushSpider.dress(tank.tarantula, id) or tank.tarantula.get_child_count() != children or _not_one(tank.tarantula) != "":
+				bad.append("%s dressed twice: %s" % [id, _not_one(tank.tarantula)])
+			for ago: float in [3.0, Molts.length(id) - 1.0, Molts.length(id) - 0.01, 0.01, 3.0]:
+				GameState.last_molts[id] = GameClock.elapsed_days - ago
+				tank._first_look = true
+				tank._process(1.0)
+				var stage: Molts.Stage = Molts.stage(GameState, id)
+				if tank._model != her or _not_one(tank.tarantula) != "":
+					bad.append("%s %s: %s" % [id, Molts.Stage.keys()[stage], _not_one(tank.tarantula)])
+				var skin: String = _not_one(tank.exuvia)
+				if (skin == "") != (stage == Molts.Stage.SOFT) or tank.exuvia.is_visible_in_tree() != (stage == Molts.Stage.SOFT):
+					bad.append("%s %s: old skin, %s" % [id, Molts.Stage.keys()[stage], skin])
+		return "" if bad.is_empty() and dome._moody_tanks.size() == 12 else "%d tanks. %s" % [dome._moody_tanks.size(), ", ".join(bad)])

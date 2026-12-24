@@ -62,11 +62,12 @@ func _in_dome(dome: Node) -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var tank: PairingTank = dome.get_node("PairingTank")
 	var panel: PairingUI = dome.get_node("UI/PairingUI")
+	# The plush stands in for the scene's rig, which stays hidden behind it.
 	var rig: Node3D = dome.get_node("SentinelTank/Tarantula/Rig")
-	# In the cute look the plush stands in for the rig.
-	if dome.has_node("SentinelTank/Tarantula/PlushSpider"):
-		rig = dome.get_node("SentinelTank/Tarantula/PlushSpider")
-	if panel.visible or tank._sac.visible or tank._pair.get_child_count() != 0 or not rig.visible:
+	var sentinel := dome.get_node_or_null("SentinelTank/Tarantula/PlushSpider") as PlushSpider
+	if sentinel == null or rig.visible:
+		return "The Sentinel's tank shows its plush, and only that."
+	if panel.visible or tank._sac.visible or tank._pair.get_child_count() != 0 or not sentinel.is_visible_in_tree():
 		return "An empty tank shows nobody."
 	tank.click.activate()
 	if not panel.visible or panel._picked() != CURLY or not panel._mother.has_focus():
@@ -106,8 +107,10 @@ func _in_dome(dome: Node) -> String:
 		return "Inside both windows the press starts it: '%s' %s." % [panel._result.text, GameState.pairing_state]
 	if panel._start.visible or not panel._mother.disabled or (panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).editable or not _all_text(panel).contains("Mating, 6 h left"):
 		return "A running pairing can't be changed, and shows the days left."
-	if not rig.visible or tank._pair.get_child_count() != 2 or not tank.click.hint.contains("Mating"):
+	if not sentinel.is_visible_in_tree() or rig.visible or tank._pair.get_child_count() != 2 or not tank.click.hint.contains("Mating"):
 		return "She and the male on loan are in the pairing tank, and the farm's Sentinel is at home."
+	if not tank._pair.get_children().all(func(one: Node) -> bool: return one is PlushSpider and (one as PlushSpider).is_visible_in_tree()):
+		return "Both in the pairing tank are plush ones, and in sight."
 	var him: Node3D = tank._pair.get_child(1)
 	if him.scale.x >= (tank._pair.get_child(0) as Node3D).scale.x:
 		return "A grown male is the slighter one."
@@ -124,10 +127,13 @@ func _in_dome(dome: Node) -> String:
 		return "The egg sac must show."
 	GameState.pairing_state.merge({ "stage": "", "parents": [], "slings": { CURLY: 2, "cobalt_sentinel+curlyhair": 4 } }, true)
 	GameState.pairing_changed.emit()
-	if tank._sac.visible or tank._pair.get_child_count() != 0 or tank._tray.get_child_count() != 6 or not rig.visible:
+	if tank._sac.visible or tank._pair.get_child_count() != 0 or tank._tray.get_child_count() != 6 or not sentinel.is_visible_in_tree() or rig.visible:
 		return "After the hatching she is home and six slings are in the tray."
 	if not main_spider.get_children().any(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible):
 		return "The Curlyhair must be back in its own tank."
+	var back: Array[Node] = main_spider.get_children().filter(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible)
+	if back.size() != 1 or not back[0] is PlushSpider:
+		return "One spider is back in the Curlyhair's tank, her plush, not %s." % str(back)
 	var esc := InputEventAction.new()
 	esc.action = &"ui_cancel"
 	esc.pressed = true
@@ -151,8 +157,7 @@ func test_the_panel_with_the_first_tarantula_alone() -> String:
 func test_every_species_has_a_look_in_the_tank() -> String:
 	for id: String in Array(GameState.CATCHABLE).map(func(name: StringName) -> String: return String(name)) + [CURLY]:
 		var spider: Node3D = PairingTank.spider(id)
-		var plain: bool = id == COBALT or id == "rime_carapace_spinner"
-		if spider == null or (not plain and spider is TarantulaRig):
+		if not spider is PlushSpider or not PlushLooks.has_look(id) or (spider as PlushSpider).species != id:
 			return "%s needs its own look." % id
 		spider.free()
 	return ""
