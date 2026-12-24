@@ -96,7 +96,9 @@ func _refresh() -> void:
 		_number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		entry.add_child(_number)
 		_stops.append(_number)
-		entry.add_child(ScopeTheme.label(PlayerText.glue(card.unit), ScopeTheme.TEAL, 24))
+		var unit := ScopeTheme.label(PlayerText.glue(card.unit), ScopeTheme.TEAL, 24)
+		unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # A label that wraps asks for no width in a row.
+		entry.add_child(unit)
 		var pad := HFlowContainer.new()
 		_actions.add_child(pad)
 		for digit: String in "1234567890.-":
