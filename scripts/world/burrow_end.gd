@@ -8,6 +8,7 @@ extends RefCounted
 const ID: String = "burrow_end"
 ## Where each thing is used from. None is within reach of the way out, which wins ties.
 const CELLS: Dictionary[String, Vector2i] = {
+	"taddy": Vector2i(12, 2),  # The card and bench win ties.
 	"sign": Vector2i(2, 1), "bays": Vector2i(7, 3), "cards": Vector2i(12, 1),
 	"bench": Vector2i(12, 4), "chairs": Vector2i(11, 6), "stove": Vector2i(13, 6),
 }
@@ -21,7 +22,7 @@ static func build() -> WalkArea:
 	area.rows = PackedStringArray([
 		"###############",
 		"#...#######...#",
-		"#...#######...#",
+		"#...#######..##",
 		"#...#........##",
 		"#............##",
 		"#...#........##",

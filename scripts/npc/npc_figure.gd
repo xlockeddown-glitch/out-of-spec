@@ -108,6 +108,7 @@ static var body_builder: Callable
 
 var npc_id: String
 var speed_mps: float = 0.0
+var look_yaw: float = 0.0  # Slice 516b: the head alone turns this far to the left, over any pose.
 var _body: Node3D
 var _upper: Node3D
 var _head: Node3D
@@ -240,6 +241,7 @@ func advance(delta: float) -> void:
 		PuckerPeople.walk(_legs, _phase)
 	if _poses != null:
 		_poses.apply(delta, _time)
+	_head.rotation.y += look_yaw
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376) and any pose.
 		_cup.basis = (_body.basis.orthonormalized() * _upper.basis * _arms[0].basis).transposed()

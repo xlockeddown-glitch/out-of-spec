@@ -89,7 +89,7 @@ const ON_FOOT: Array[StringName] = [
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
 	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"burrow_step",
-	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign",
+	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last",
 	&"walk_in_step", &"on_behalf_step",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
@@ -1448,12 +1448,14 @@ func _on_land(at: Vector3) -> bool:
 	return maxf(absf(at.x), absf(at.z)) <= Terrain.HALF_M and not Terrain.is_deep(Vector2(at.x, at.z))
 
 
-## True if `what` changed and MOVING_MS went by, or STILL_MS did.
+## True if `what` changed and MOVING_MS went by, or STILL_MS did. Who is in the first talk at
+## Burrow End goes along with the steps, so a change in that counts too.
 func _is_due(what: Variant, now: int) -> bool:
-	if now - _sent_at < (STILL_MS if hash(what) == _sent_hash else MOVING_MS):
+	var mark: int = hash([what, session.burrow_reading, session.burrow_readers])
+	if now - _sent_at < (STILL_MS if mark == _sent_hash else MOVING_MS):
 		return false
 	_sent_at = now
-	_sent_hash = hash(what)
+	_sent_hash = mark
 	return true
 
 

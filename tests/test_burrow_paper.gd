@@ -179,6 +179,7 @@ func test_the_day_loads_mends_and_is_checked() -> String:
 		nine.erase("signed")
 		nine.erase("rogue_mornings")
 		nine.erase("sign")
+		nine.erase("last")
 		bad.append(nine)
 		bad.append(with._with(_ready_book(), "extra", 0))
 		var no_order: Dictionary = _ready_book()
@@ -188,6 +189,7 @@ func test_the_day_loads_mends_and_is_checked() -> String:
 		ten.erase("signed")
 		ten.erase("rogue_mornings")
 		ten.erase("sign")
+		ten.erase("last")
 		var words: Variant = DataManager._raw[BurrowCase.TABLE]
 		var out: String = ""
 		for empty: bool in [false, true]:
