@@ -175,6 +175,7 @@ static func answer(farm: Node, who: String, sent: String) -> Dictionary:
 	state["up"] = ElevatorCase.FIRST
 	state["recorder_from"] = -1
 	state["second_at"] = ElevatorCase.LOBBY
+	ElevatorMeeting.set_molt_day(farm)
 	farm.elevator_changed.emit()
 	return { "ok": true, "line": line("swap_right") }
 

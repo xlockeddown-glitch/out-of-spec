@@ -27,7 +27,7 @@ const SWAP_AT: String = "f2"
 
 const KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
 	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong",
-	"up", "swap_wrong"]
+	"up", "swap_wrong", "rested"]
 ## The floors whose plate was read, and the lobby once Merritt was told.
 const STOPS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "lobby"]
 const CAR_KEYS: Array[String] = ["from", "to", "left"]
@@ -72,13 +72,13 @@ static func clean() -> Dictionary:
 		"stage": "", "car": { "from": LOBBY, "to": LOBBY, "left": 0.0 }, "weights": 900, "readings": [],
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
 		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [], "wrong": {},
-		"up": FIRST, "swap_wrong": 0,
+		"up": FIRST, "swap_wrong": 0, "rested": false,
 	}
 
 
-## Books saved before `stops`, `wrong` or the two of the hotel's question get empty ones.
+## Books saved before `stops`, `wrong`, the two of the hotel's question or `rested` get empty ones.
 static func filled(state: Dictionary) -> Dictionary:
-	if state.has_all(["stops", "wrong", "up", "swap_wrong"]):
+	if state.has_all(["stops", "wrong", "up", "swap_wrong", "rested"]):
 		return state
 	var out: Dictionary = state.duplicate()
 	if not out.has("stops"):
@@ -89,6 +89,8 @@ static func filled(state: Dictionary) -> Dictionary:
 		out["up"] = FIRST
 	if not out.has("swap_wrong"):
 		out["swap_wrong"] = 0
+	if not out.has("rested"):
+		out["rested"] = false
 	return out
 
 
@@ -421,9 +423,9 @@ static func _each_once(raw: Variant, known: Array[String]) -> bool:
 ## Why a saved elevator_state can't be loaded, or "". It can't see the save's clock (the farm is
 ## looked at first), so times still to come are left to mend().
 static func problem(raw: Variant) -> String:
-	# Exactly the keys of today, or without the last two, or without `wrong`, or `wrong` and `stops`,
-	# as well; nothing between.
-	if not [0, 2, 3, 4].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
+	# Exactly the keys of today, or without `rested`, or without the hotel's two as well, then without
+	# `wrong`, then without `stops`; nothing between.
+	if not [0, 1, 3, 4, 5].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
 		return "'elevator_state' must be a dictionary with exactly its own keys."
 	var state: Dictionary = raw
 	if not _one_of(state["stage"], ORDER):
@@ -482,6 +484,8 @@ static func problem(raw: Variant) -> String:
 		return "'elevator_state' has an unknown barometer upstairs."
 	if not _int_in(state.get("swap_wrong", 0), 0, MOST_M):
 		return "'elevator_state' has a bad 'swap_wrong'."
+	if typeof(state.get("rested", false)) != TYPE_BOOL:
+		return "'elevator_state' has a bad 'rested'."
 	return _reach_problem(state)
 
 
@@ -532,6 +536,10 @@ static func _reach_problem(state: Dictionary) -> String:
 			return "'elevator_state' has a hotel or a molt before anything was measured."
 	if at >= ORDER.find("agreed") and (state["told"].size() != TOLD.size() or state["swap"] == 0 or state["molt_day"] == 0):
 		return "'elevator_state' was agreed with somebody left out."
+	if state["molt_day"] != 0 and (state["told"].size() != TOLD.size() or state["swap"] == 0):
+		return "'elevator_state' has a molt before everybody was told."
+	if state.get("rested", false) and state["molt_day"] == 0:
+		return "'elevator_state' has let a spider rest that has no molt."
 	if at < ORDER.find("counted"):
 		if TOP in [state["car"]["from"], state["car"]["to"]]:
 			return "'elevator_state' has the car at the top too early."
@@ -561,8 +569,14 @@ static func mend(farm: Node) -> bool:
 	if state["car"]["left"] > GameClock.elapsed_days:
 		state["car"]["left"] = GameClock.elapsed_days
 		changed = true
-	if state["molt_day"] > GameClock.get_day_index():
-		state["molt_day"] = GameClock.get_day_index()
+	var molt_day: int = state["molt_day"]
+	# Told late in the evening, she turns over tomorrow.
+	if state["molt_day"] > GameClock.get_day_index() + 1:
+		state["molt_day"] = GameClock.get_day_index() + 1
+		changed = true
+	# All is said and done and no day was written: she would never turn over.
+	ElevatorMeeting.set_molt_day(farm)
+	if state["molt_day"] != molt_day:
 		changed = true
 	if state["second_at"] not in ["", LOBBY]:
 		state["second_at"] = LOBBY

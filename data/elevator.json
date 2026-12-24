@@ -14,6 +14,8 @@
     "exit": "Back out to the canyon",
     "plate": "TOP",
     "summit": "THE SUMMIT HOTEL",
+    "halfway": "THE HALFWAY HOTEL",
+    "halfway_under": "Nearly Everything Is Up From Here.",
     "tips": "TIPS",
     "rooms": {
       "f1": "Allotment",
@@ -72,7 +74,9 @@
       "keys": "Key board",
       "stool": "Stool",
       "rack": "Weight rack",
-      "desk": "Front desk"
+      "desk": "Front desk",
+      "tube": "Speaking tube",
+      "case": "Mrs. Bell's case"
     },
     "says": {
       "gate": "A card hangs on the shut gate: OUT OF ORDER SINCE THURSDAY.",
@@ -87,7 +91,9 @@
       "keys": "A board with two rows of brass hooks.",
       "stool": "A stool with a worn seat, for long rides.",
       "rack": "A rack of iron plates, tidy and patient. Nobody has asked it anything.",
-      "desk": "The guest book lies open. Beside every name it says: top floor."
+      "desk": "The guest book lies open. Beside every name it says: top floor.",
+      "tube": "A speaking tube. Somebody at the other end is busy.",
+      "case": "Mrs. Bell is at home, behind her bark. She has nothing to say."
     },
     "look": {
       "not_host": "Only the host can do that.",
@@ -287,6 +293,80 @@
         "measured": "Your little clock is mistaken. It's been under a strain.",
         "agreed": "Halfway is where everybody passes. I've had cards printed.\nLeopold: I did wonder about the ceiling, dear. It has people in it.",
         "top": "Merritt sent us a postcard. From upstairs. Imagine."
+      }
+    },
+    "meeting": {
+      "no_choice": "Nobody here would know what to do with that.",
+      "not_now": "She isn't on her back. There is nothing to be done for her now.",
+      "morning": "The night is over. Look in on her again.",
+      "how": "How do you put it?",
+      "f1": {
+        "title": "Floor 1, by the speaking tube",
+        "open": "Ansel: Can't stop, I'm watering the summit.",
+        "way": {
+          "0": "\"Everyone else lives above you. They all get their greens from below.\"",
+          "1": "\"You're nearest the ground, Ansel. That's the thickest air of any floor.\"",
+          "2": "\"This is the first floor, Ansel. The house begins with you.\""
+        },
+        "answer": {
+          "0": "Ansel: From below? Then I'm the roots. Nobody tells you when you're the roots.",
+          "1": "Ansel: So that's why the beans are so pleased. I'd been taking the credit.",
+          "2": "Ansel: Begins with me. Well, somebody had better sweep the step."
+        }
+      },
+      "f3": {
+        "title": "Floor 3, Mrs. Bell's case",
+        "open": "Mrs. Bell is off her food. Her belly is dark and shiny, and she has spun a thin sheet over the soil.\nMerritt: She's busy with something. Let her.",
+        "way": {
+          "0": "\"Mrs. Bell, you live under the hotel, not over it.\"",
+          "1": "\"You're second from the bottom, ma'am. It's quieter there.\"",
+          "2": "\"Nothing moves, Mrs. Bell. Only the number on the door.\""
+        },
+        "answer": {
+          "0": "Merritt: She lifted one foot. From her, that's a letter.",
+          "1": "Merritt: She likes quiet. I'll tell the trunks to keep it down.",
+          "2": "Merritt: She's never read the door. I'll change it when she isn't looking."
+        }
+      },
+      "f4": {
+        "title": "Floor 4, by the speaking tube",
+        "open": "Hugo: We play up here so nobody has to hear us. Is somebody hearing us?",
+        "way": {
+          "0": "\"The hotel is right under you. They have been humming along.\"",
+          "1": "\"There's a radio shack over you. They have an aerial.\"",
+          "2": "\"You're not at the top, Hugo. You're in the middle of an audience.\""
+        },
+        "answer": {
+          "0": "Hugo: Humming? Which tune? We only have the one.",
+          "1": "Hugo: Then we've been on the air for years. I'd have combed my hair.",
+          "2": "Hugo: An audience. Right. Everybody, from the beginning, and this time together."
+        }
+      },
+      "bell": {
+        "title": "Floor 3, Mrs. Bell's case",
+        "open": "Mrs. Bell lies on her back on her sheet of silk.\nLeopold, with a wreath: I'm so sorry, dear. I brought the small one.",
+        "how": "Merritt has a glove on the lid. What do you do?",
+        "way": {
+          "rest": "Dim the lamp, check the water dish, leave her be",
+          "turn": "Turn her the right way up",
+          "cricket": "Offer her a cricket",
+          "tap": "Tap on the glass"
+        },
+        "answer": {
+          "rest": "The lamp goes down and the dish is full. Leopold leans the wreath on the desk, and everybody tiptoes.",
+          "turn": "Merritt's glove stays on the lid: No, dear. Her skin is soft and half off, and turning her can tear it.",
+          "cricket": "Merritt's glove stays on the lid: No, dear. A live cricket bites, and her fangs are as soft as wax.",
+          "tap": "Merritt's glove stays on the lid: No, dear. Tapping shakes her, and she can't get away from it."
+        },
+        "tell": "Dying ones curl up, right way up. She's on her back. She's busy."
+      },
+      "look": {
+        "before": "Mrs. Bell has turned down her cricket, and Merritt has taken it out again. She won't eat until she's done with whatever she's busy with.",
+        "on_back": "She's on her back. She's busy.",
+        "two": "Two Mrs. Bells. One of them is empty.",
+        "soft": "No cricket yet: she is soft all over, fangs too. Her water stays, and she eats when her fangs are hard and black.",
+        "hard": "Her fangs are hard and black. A cricket for her at dusk.",
+        "eats": "She took a cricket at dusk."
       }
     }
   },

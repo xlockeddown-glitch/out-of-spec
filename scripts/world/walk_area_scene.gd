@@ -1573,6 +1573,15 @@ func _use_elevator(station: String) -> void:
 			ElevatorDeskUI.open_for(self)
 		else:
 			_toast(ElevatorSwap.line("swap_filed"))
+	elif station in ["tube", ElevatorMeeting.CASE] and ElevatorCar.runs(GameState.elevator_state):
+		var page: String = ElevatorMeeting.page_for(GameState, ElevatorRooms.place_of_id(area.id))
+		var told: String = ElevatorMeeting.told_line(GameState.elevator_state, ElevatorRooms.place_of_id(area.id))
+		if page != "":
+			ElevatorChoiceUI.open_for(self, page)
+		elif station == ElevatorMeeting.CASE:
+			await _elevator_look(station)
+		else:
+			_toast(told if told != "" else ElevatorRoom.say(station))
 	elif not ElevatorCar.runs(GameState.elevator_state) or station not in ["gate", "call", "lever"]:
 		_toast(ElevatorRoom.say(station))
 	elif station == "gate" and _can_board:
