@@ -14,6 +14,9 @@ var first: int = 0
 var iron := IRON
 var dust := DUST
 var tallest: float = 0.265
+## The drawn bank's height at a point, if there is one here. Small stones sit on it, or the
+## sand would cover them.
+var bank := Callable()
 
 
 func _init() -> void:
@@ -39,6 +42,9 @@ func _stone(at: Vector2, width: float, turn: float, sheet: float) -> void:
 	var dry := dust.lerp(iron, 0.36 * wind(at * 2.5))
 	var base := maxf(CuteNearLook._ground_m(at) + 0.07, sheet - 0.04)
 	var lean := Vector2.from_angle(turn) * width * 0.19
+	if bank.is_valid():
+		var sand: float = bank.call(at + lean)
+		base = maxf(base, sand - 0.01)
 	for ring: int in 3:
 		for i: int in SIDES:
 			var angle := TAU * i / SIDES
@@ -67,6 +73,7 @@ func _stone(at: Vector2, width: float, turn: float, sheet: float) -> void:
 
 ## A low heap of blown frost: a lobed outline, blue where its edge lifts, and highest toward the lee side.
 ## `tall` gives its height over the ground at a place. `half` is across and along.
+## Where `room` cuts it short, the whole slope moves in, so it still runs out thin and never stands as a wall.
 func drift(at: Vector2, half: Vector2, turn: float, tall: Callable, room: Rect2) -> void:
 	const AROUND: int = 20
 	const REACH: Array[float] = [0.7, 0.92, 1.0]
@@ -76,8 +83,10 @@ func drift(at: Vector2, half: Vector2, turn: float, tall: Callable, room: Rect2)
 		for i: int in AROUND:
 			var way := Vector2.from_angle(TAU * i / AROUND)
 			var lobe := 0.64 + 0.52 * wind(at + way * 1.6)
-			var p := at + (way * half * lobe * REACH[ring]).rotated(turn) + lee * (1.0 - REACH[ring])
-			p = p.clamp(room.position, room.end)
+			var toe := at + (way * half * lobe).rotated(turn)
+			var inside := room.grow(-0.35 * wind(toe * 2.3))
+			toe = toe.clamp(inside.position, inside.end)
+			var p := (at + lee).lerp(toe, REACH[ring])
 			var grain := wind(p * 3.1)
 			var high: float = -0.03 if ring == REACH.size() - 1 else float(tall.call(p)) * RISE[ring] * (0.82 + 0.18 * grain)
 			tool.set_color([FROST.lerp(CAP, grain * 0.7), ICE.lerp(FROST, 0.3 + 0.4 * grain), ICE.darkened(0.2)][ring])

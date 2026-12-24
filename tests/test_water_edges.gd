@@ -104,6 +104,8 @@ func _feet(node: MeshInstance3D, faces: PackedVector3Array, lake: bool) -> Strin
 			elif absf(p.z - 9.8) < 0.9:
 				return "Ford blocked at %s" % p
 			under = under or p.y < sheet_y - 0.02
+		if top.y < _support(top, faces) + 0.045:
+			return "%s buried in the bank at %s" % [node.name, top]
 		if top.y > _support(top, faces) + 0.301 or colors[first].get_luminance() >= colors[first + 27].get_luminance():
 			return "High or dark shoulder at %s" % top
 		if under and top.y > sheet_y + 0.02:
@@ -269,6 +271,21 @@ func test_frost_relief_and_channels() -> String:
 	var v: PackedVector3Array = frost.global_transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	var deck := SticksBridge.deck_top()
 	site.free()
+	# Every slope runs out thin: no frost stands like a wall where the ledge ends, or lies under the hut.
+	var order: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var hut := Rect2(SticksBridge.HUT_AT - Vector2(SticksBridge.HUT_SIZE.x, SticksBridge.HUT_SIZE.z) * 0.5, Vector2(SticksBridge.HUT_SIZE.x, SticksBridge.HUT_SIZE.z))
+	for i: int in range(0, order.size(), 3):
+		var icy: bool = true
+		for k: int in 3:
+			var shade: Color = a[Mesh.ARRAY_COLOR][order[i + k]]
+			icy = icy and shade.r - shade.b < 0.05
+		if not icy:
+			continue
+		var corner: Vector3 = v[order[i]]
+		if (v[order[i + 2]] - corner).cross(v[order[i + 1]] - corner).normalized().y < 0.15:
+			return "Frost stands like a wall at %s" % corner
+		if hut.has_point(_flat(corner)):
+			return "Frost under the warm hut at %s" % corner
 	var sides: Dictionary[int, Vector2] = {}
 	var peaks := Vector2(INF, -INF)
 	var tones := Vector2(INF, -INF)
@@ -312,7 +329,7 @@ func test_gap_walk_work_and_overlay() -> String:
 		var borders: FarmBorders = farm.get_node("WorldView/WorldViewport/World/FarmBorders")
 		var key := world._press(KEY_F8)
 		farm._unhandled_input(key)
-		var hidden: bool = not borders.get_node("Drifts").is_visible_in_tree()
+		var hidden: bool = not (borders.get_node("Drifts").is_visible_in_tree() or borders.get_node("Pebbles").is_visible_in_tree())
 		farm._unhandled_input(key)
 		if not hidden or not borders.visible or borders.get_node("Drifts").material_override != borders._ground.material:
 			return "F8 or ground material missed frost drifts"
@@ -380,6 +397,9 @@ func _border(b: FarmBorders, world_seed: int) -> String:
 		var at := _flat(pose.origin)
 		var cold: bool = BiomeData.biome_at(at) == &"frost_flats"
 		sides[cold] = true
+		for stone: Dictionary in b.stones:
+			if _flat(pose.affine_inverse() * (stone.pose as Transform3D).origin).length() < 1.0:
+				return "Frost or grit lies over a stone at %s on seed %d" % [at, world_seed]
 		if pose.basis.y.y < 0.06 or pose.basis.y.y > 0.2 or not Rect2(-25, -72, 38, 20).has_point(at):
 			return "Low or off-site frost at %s" % at
 		for cell: Vector2i in piece.cells:
@@ -397,5 +417,17 @@ func _border(b: FarmBorders, world_seed: int) -> String:
 	b._refresh()
 	if not gone or batch.visible_instance_count != before:
 		return "Drift edit or undo failed at %s" % outer
+	# The first and last piece of every kind, hidden together: each batch loses its own and no other.
+	var small_from: int = b._large
+	var drifts_from: int = b.stones.size()
+	var fingers_from: int = drifts_from + b.drifts.size()
+	var full := Vector3i(b._stones_drawn.visible_instance_count, before, b._drifts_drawn.visible_instance_count)
+	for i: int in [small_from - 1, small_from, drifts_from - 1, drifts_from, fingers_from - 1, fingers_from, fingers_from + extra.size() - 1]:
+		b._hidden[i] = true
+	b._pack()
+	var left := Vector3i(b._stones_drawn.visible_instance_count, batch.visible_instance_count, b._drifts_drawn.visible_instance_count)
+	b._refresh()
+	if full - left != Vector3i(1, 4, 2):
+		return "Hid %s boulders, small pieces and drifts together on seed %d" % [full - left, world_seed]
 	b.build(world_seed)
 	return "" if b._pebbles_drawn.visible_instance_count == before else "Drifts changed on rebuild"

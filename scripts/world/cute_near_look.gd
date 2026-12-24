@@ -192,6 +192,22 @@ static func _rings(rings: int, point: Callable) -> ArrayMesh:
 	return tool.commit()
 
 
+## The height of the pond's bank at a point `from_m` out from the water's edge, in the wind
+## `gust` of that spoke. The bank is drawn from this and the loose stones sit on it.
+static func _bank_m(at: Vector2, from_m: float, gust: Vector2) -> float:
+	# The highest ground close by, so no fold in it pokes through between two points.
+	var lie: float = _ground_m(at)
+	for side: int in 8 if from_m < BEACH_M else 0:
+		lie = maxf(lie, _ground_m(at + Vector2.from_angle(TAU * side / 8.0) * 0.1))
+	lie += BANK_LIFT_M
+	# Close the gap under the sheet before its last edge, even on the low stretches.
+	var level := Terrain.WASH_LEVEL_M + WATER_LIFT_M + 0.017 + minf(from_m, 0.5) * 0.29
+	lie = maxf(lie, lerpf(level, lie, smoothstep(0.34, 1.0, from_m)))
+	var ridge := from_m - 0.23 * gust.y
+	var tongue := lerpf(0.22, 1.75, gust.y * gust.y)
+	return lie + 0.14 * gust.x * smoothstep(-0.56, 0.03, ridge) * (1.0 - smoothstep(0.05, tongue, ridge))
+
+
 ## Smooth water and the sandy bank round it, for Ford in the cute look.
 static func add_pool(parent: Node3D) -> void:
 	var shore: PackedFloat32Array = shoreline()
@@ -236,17 +252,7 @@ static func add_pool(parent: Node3D) -> void:
 		tool.set_color(colour)
 		# Kept for settle_bank, which clears and restores the colour's own.
 		tool.set_uv(Vector2(colour.a, 0.0))
-		# The highest ground close by, so no fold in it pokes through between two points.
-		var lie: float = _ground_m(at)
-		for side: int in 8 if from_m < BEACH_M else 0:
-			lie = maxf(lie, _ground_m(at + Vector2.from_angle(TAU * side / 8.0) * 0.1))
-		lie += BANK_LIFT_M
-		# Close the gap under the sheet before its last edge, even on the low stretches.
-		var level := Terrain.WASH_LEVEL_M + WATER_LIFT_M + 0.017 + minf(from_m, 0.5) * 0.29
-		lie = maxf(lie, lerpf(level, lie, smoothstep(0.34, 1.0, from_m)))
-		var ridge := from_m - 0.23 * gust.y
-		lie += 0.14 * gust.x * smoothstep(-0.56, 0.03, ridge) * (1.0 - smoothstep(0.05, tongue, ridge))
-		tool.add_vertex(Vector3(at.x, lie, at.y)))
+		tool.add_vertex(Vector3(at.x, _bank_m(at, from_m, gust), at.y)))
 	var sand := StandardMaterial3D.new()
 	sand.vertex_color_use_as_albedo = true
 	sand.vertex_color_is_srgb = true
@@ -259,6 +265,14 @@ static func add_pool(parent: Node3D) -> void:
 
 	# Stay on the protected shelf. The wide southern ford passes between these outcrops.
 	var stones := Shore.new()
+	stones.bank = func(at: Vector2) -> float:
+		var way := (at - Terrain.WASH_AT) / Terrain.WASH_RADII
+		var turn := fposmod(way.angle(), TAU) / TAU * TURNS
+		var here := int(turn) % TURNS
+		var next := (here + 1) % TURNS
+		var part := turn - floorf(turn)
+		var from_m := (at - Terrain.WASH_AT).length() * (1.0 - lerpf(shore[here], shore[next], part) / way.length())
+		return _bank_m(at, from_m, wind[here].lerp(wind[next], part))
 	var turns: Array[int] = [0, 25, 48, 55, 71, 87]
 	for i: int in turns.size():
 		var turn := turns[i]

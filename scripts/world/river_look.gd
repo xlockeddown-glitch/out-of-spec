@@ -181,6 +181,7 @@ static func _lake_height(at: Vector2) -> float:
 
 static func _lake_stones() -> ArrayMesh:
 	var stones := Shore.new()
+	stones.bank = _lake_height
 	var plants: Array[Vector2] = []
 	for places: Array in plant_places().values():
 		for pose: Transform3D in places:

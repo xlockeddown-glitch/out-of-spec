@@ -324,7 +324,10 @@ func _work_out(world_seed: int, extra: Array[Dictionary] = []) -> Dictionary[Str
 	var clear := edges.kept if near_edge else keep_clear(world_seed)
 	var things := edges.stands if near_edge else anchors(world_seed, outer.pieces)
 	var laid := layout(world_seed, clear, outer, things)
-	_blow_across(extra, Taken.new(world_seed, clear, outer, things))
+	var taken := Taken.new(world_seed, clear, outer, things)
+	for stone: Dictionary in laid["stones"]:
+		taken.take(stone["at"], (stone["size"] as Vector3).x)
+	_blow_across(extra, taken)
 	if own_fill:
 		outer.free()
 	return laid
@@ -357,7 +360,11 @@ static func _blow_across(extra: Array[Dictionary], taken: Taken) -> void:
 				or _finger(extra, taken, edge - out * 0.2, out.rotated(0.5 - gust), 0.58, 3) \
 				or _finger(extra, taken, edge - out * 0.2, out.rotated(gust - 0.5), SMALL_M * 1.2, 3):
 			last.append(edge)
-			_finger(extra, taken, edge - out * 1.5 - out.orthogonal() * 1.5, -out.rotated(0.7), 0.46, 2)
+			# Grit blows the other way, wherever the stones leave it a place, shorter if need be.
+			for side: Vector2 in [Vector2(-1.5, 0.46), Vector2(1.5, 0.46), Vector2(-0.6, 0.46), Vector2(0.6, 0.46),
+					Vector2(-2.3, 0.46), Vector2(2.3, 0.46), Vector2(-1.1, 0.32), Vector2(1.1, 0.32), Vector2(0.0, 0.32)]:
+				if _finger(extra, taken, edge - out * 1.5 + out.orthogonal() * side.x, -out.rotated(0.7), side.y, 2):
+					break
 
 
 static func _finger(extra: Array[Dictionary], taken: Taken, at: Vector2, way: Vector2, reach: float, lobes: int) -> bool:
@@ -366,7 +373,7 @@ static func _finger(extra: Array[Dictionary], taken: Taken, at: Vector2, way: Ve
 	for i: int in lobes:
 		var bend := way.rotated(0.55 * sin(at.x * 2.1 + i * 1.9))
 		var cells := _cells(at, reach, 0.2)
-		if extra.size() + lobes > FINGER_LOBES or not taken.has_room(at, reach * 0.35) or not taken.is_free(at, reach, cells):
+		if extra.size() + lobes > FINGER_LOBES or not taken.has_room(at, reach * 0.75) or not taken.is_free(at, reach, cells):
 			return false
 		# _lie shears vertically only, so even the widest bulge stays within the reach.
 		var half := Vector3(reach / 1.2, lerpf(0.07, 0.14, reach), reach * (0.78 - 0.05 * i))
@@ -389,10 +396,12 @@ func _pack() -> void:
 	_pack_into(_stones_drawn, stones.slice(0, _large), _hidden)
 	# The fingers come after the drifts in _hidden, so that every older piece keeps its number.
 	var hidden: Dictionary = {}
+	var first_finger: int = stones.size() + drifts.size()
 	for i: int in _hidden:
-		var at: int = i - _large if i < stones.size() else i - _large - drifts.size()
-		if i < stones.size() or i >= stones.size() + drifts.size():
-			hidden[at] = true
+		if i >= first_finger:
+			hidden[i - _large - drifts.size()] = true
+		elif i >= _large and i < stones.size():
+			hidden[i - _large] = true
 	_pack_into(_pebbles_drawn, stones.slice(_large) + _fingers, hidden)
 	_pack_into(_drifts_drawn, drifts, _hidden, stones.size())
 
