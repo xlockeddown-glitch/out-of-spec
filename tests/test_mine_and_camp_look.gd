@@ -1,0 +1,296 @@
+extends RefCounted
+## Slice 557: the colony mine's rockfall and shored arch, and what stands in the Groundfall camp's yard.
+## Round things that stand on the ground and hold together, inside their budgets, with every solid and
+## every free step where it was.
+
+const SPAN: float = ColonyMine.ARCH_SPAN_M
+const HIGH: float = ColonyMine.ARCH_HEIGHT_M
+## Pieces of the yard, and how deep a foot may be sunk in the ground.
+const YARD: Array[String] = ["Hut1/Hut", "Hut2/Hut", "Hut3/Hut", "Hut4/Hut", "Hut5/Hut", "RingStaysUp/ClothesLine", "EveryoneDown/Flags"]
+const SUNK_M: float = 0.2
+## What the boxes cost: draws and triangles, before this slice. A mine draws at most three rockfalls.
+const RUBBLE_WAS := Vector2i(10, 120)
+const ARCH_WAS := Vector2i(13, 156)
+const CAMP_WAS := Vector2i(217, 178280)
+const MORE_TRIANGLES: int = 20000
+const HUT_COUNT: int = 5
+
+
+# ------------------------------------------------------------------ helpers
+
+func _models(root: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		out.append(node as MeshInstance3D)
+	return out
+
+
+## Every triangle corner drawn under `root`, seen from `root`'s own place.
+func _drawn(root: Node3D, only: MeshInstance3D = null) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for part: MeshInstance3D in _models(root):
+		if only != null and part != only:
+			continue
+		var at: Transform3D = part.transform
+		var up: Node = part.get_parent()
+		while up != root:
+			at = (up as Node3D).transform * at
+			up = up.get_parent()
+		out.append_array(at * part.mesh.get_faces())
+	return out
+
+
+func _bounds(points: PackedVector3Array) -> AABB:
+	var box := AABB(points[0], Vector3.ZERO)
+	for point: Vector3 in points:
+		box = box.expand(point)
+	return box
+
+
+func _cost(root: Node) -> Vector2i:
+	var out := Vector2i.ZERO
+	for part: MeshInstance3D in _models(root):
+		out += Vector2i(part.mesh.get_surface_count(), part.mesh.get_faces().size() / 3)
+	return out
+
+
+func _rubble() -> Node3D:
+	var hold := Node3D.new()
+	MineLook.add_mine_rubble(hold, Vector3.ZERO, ColonyMine.RUBBLE_SCALE)
+	return hold
+
+
+func _arch() -> Node3D:
+	var hold := Node3D.new()
+	MineLook.add_shored_arch(hold, Vector3.ZERO, SPAN, HIGH)
+	return hold
+
+
+## Runs `check(name, piece)` on every piece of this slice; it returns what is wrong, or nothing.
+func _each(check: Callable) -> String:
+	var problems: Array[String] = []
+	var rubble: Node3D = _rubble()
+	var arch: Node3D = _arch()
+	var camp: GroundfallCamp = GroundfallCamp.build()
+	problems.append(check.call("rockfall", rubble))
+	problems.append(check.call("arch", arch))
+	for path: String in YARD:
+		problems.append(check.call(path, camp.get_node(path)))
+	rubble.free()
+	arch.free()
+	camp.free()
+	return " ".join(problems.filter(func(p: String) -> bool: return p != ""))
+
+
+# ------------------------------------------------------------------ what is drawn
+
+func test_every_piece_stands_on_the_ground() -> String:
+	return _each(func(what: String, piece: Node3D) -> String:
+		var low: float = _bounds(_drawn(piece)).position.y
+		return "" if low <= 0.005 and low >= -SUNK_M else "%s starts %.3f m from the ground." % [what, low])
+
+
+func test_no_part_hangs_in_the_air() -> String:
+	return _each(func(what: String, piece: Node3D) -> String:
+		var boxes: Dictionary[String, AABB] = {}
+		for part: MeshInstance3D in _models(piece):
+			boxes[str(part.name)] = _bounds(_drawn(piece, part))
+		var held: Array[String] = []
+		for part: String in boxes:
+			if boxes[part].position.y <= 0.005:
+				held.append(part)
+		var i: int = 0
+		while i < held.size():
+			for part: String in boxes:
+				if part not in held and boxes[part].grow(0.005).intersects(boxes[held[i]]):
+					held.append(part)
+			i += 1
+		return "" if held.size() == boxes.size() else "%s: only %s are held up, of %s." % [what, held, boxes.keys()])
+
+
+func test_no_bare_box_is_left() -> String:
+	var camp: GroundfallCamp = GroundfallCamp.build()
+	var problems: Array[String] = []
+	for path: String in ["EveryoneDown/QuadesBeans", "Camp/CampRadio"]:
+		for part: MeshInstance3D in _models(camp.get_node(path)):
+			if part.mesh is PrimitiveMesh:
+				problems.append("%s/%s is a bare %s." % [path, part.name, part.mesh.get_class()])
+	camp.free()
+	problems.append(_each(func(what: String, piece: Node3D) -> String:
+		for part: MeshInstance3D in _models(piece):
+			if part.mesh is PrimitiveMesh:
+				return "%s/%s is a bare %s." % [what, part.name, part.mesh.get_class()]
+		return ""))
+	return " ".join(problems).strip_edges()
+
+
+func test_the_huts_door_window_and_roof_sit_on_its_walls() -> String:
+	var hut := Node3D.new()
+	CampYard.hut(hut, GroundfallCamp.STRIPES[0], GroundfallCamp.HUT_SIZE)
+	var front: float = -GroundfallCamp.HUT_SIZE.z * 0.5
+	var problems: Array[String] = []
+	for part: String in ["Door", "Window"]:
+		var box: AABB = _bounds(_drawn(hut, hut.get_node(part)))
+		if box.position.z > front - 0.01 or box.end.z < front:
+			problems.append("%s runs from %.3f to %.3f, the wall is at %.3f." % [part, box.position.z, box.end.z, front])
+	for x: float in [0.0, 0.4, 0.8, 1.1, 1.3] as Array[float]:  # The canvas hangs, and still clears the wall's top.
+		if x <= GroundfallCamp.HUT_SIZE.x * 0.5 and CampYard.roof_y(x) < GroundfallCamp.HUT_SIZE.y + 0.05:
+			problems.append("The roof is down at %.2f m, %.1f m out." % [CampYard.roof_y(x), x])
+	var gable: float = 0.0
+	for p: Vector3 in _drawn(hut, hut.get_node("Walls")):
+		gable = maxf(gable, p.y - CampYard.roof_y(p.x))
+	if gable > 0.03:
+		problems.append("The walls stand %.3f m out of the roof." % gable)
+	hut.free()
+	return " ".join(problems)
+
+
+func test_the_shirts_hang_on_the_line() -> String:
+	var line := Node3D.new()
+	CampYard.clothes_line(line, GroundfallCamp.STRIPES)
+	var problems: Array[String] = []
+	var last: float = -INF
+	for i: int in 4:
+		var shirt: MeshInstance3D = line.get_node("Shirt%d" % (i + 1))
+		var box: AABB = _bounds(_drawn(line, shirt))
+		if box.end.y < shirt.position.y or box.position.y < 0.9:
+			problems.append("Shirt %d hangs from %.2f to %.2f m, the rope is at %.2f." % [i + 1, box.end.y, box.position.y, shirt.position.y])
+		if box.position.x < last:
+			problems.append("Shirt %d is in the one before it." % (i + 1))
+		last = box.end.x
+	line.free()
+	return " ".join(problems)
+
+
+func test_the_radio_set_reaches_its_mast() -> String:
+	var hold := Node3D.new()
+	CampYard.radio_set(hold, Vector3(0, 0.85, -0.3), GroundfallCamp.STRIPES[0])
+	var set_box: AABB = _bounds(_drawn(hold, hold.get_node("RadioSet")))
+	var speaker: AABB = _bounds(_drawn(hold, hold.get_node("RadioSet/Speaker")))
+	hold.free()
+	if set_box.end.z < -0.02:
+		return "The set ends %.2f m short of the mast." % -set_box.end.z
+	return "" if speaker.intersects(set_box) else "The speaker is off the set."
+
+
+## The kit's skins: closed shapes look outward, and a face's light comes from the side it faces.
+func test_round_shapes_face_outward() -> String:
+	var kit := RoundKit.new()
+	var shapes: Dictionary[String, Callable] = {
+		"ball": func(k: RoundKit) -> void: k.ball(Vector3(1, 0.6, 0.8), Color.RED, Vector3(2, 1, 0), Vector3(20, 30, 0)),
+		"box": func(k: RoundKit) -> void: k.box(Vector3(1, 0.6, 0.8), Color.RED, Vector3(2, 1, 0)),
+		"can": func(k: RoundKit) -> void: k.can(0.4, 0.3, 1.0, Color.RED),
+		"log": func(k: RoundKit) -> void: MineProps.timber(k, Vector3.ZERO, Vector3(1, 2, 0), 0.2),
+	}
+	for shape: String in shapes:
+		kit = RoundKit.new()
+		shapes[shape].call(kit)
+		var arrays: Array = kit.mesh().surface_get_arrays(0)
+		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var light: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var volume: float = 0.0
+		var against: int = 0
+		for i: int in range(0, order.size(), 3):
+			var out: Vector3 = (at[order[i + 2]] - at[order[i]]).cross(at[order[i + 1]] - at[order[i]])
+			volume += out.dot(at[order[i]])
+			if out.dot(light[order[i]] + light[order[i + 1]] + light[order[i + 2]]) < 0.0:
+				against += 1
+		if volume <= 0.0 or against > 0:
+			return "The %s has volume %.3f and %d faces lit from behind." % [shape, volume / 6.0, against]
+	return ""
+
+
+# ------------------------------------------------------------------ what stops a player
+
+func test_the_looks_bring_no_solid() -> String:
+	return _each(func(what: String, piece: Node3D) -> String:
+		var bodies: int = piece.find_children("*", "CollisionObject3D", true, false).size()
+		var was: int = 1 if what.ends_with("/Hut") else 0
+		return "" if bodies == was else "%s has %d solids, not %d." % [what, bodies, was])
+
+
+## A hut stops a player with the same box as before, and nothing drawn at knee to head height stands
+## outside it by more than a corner post, but for the step and the flower box in front.
+func test_the_huts_solids_are_the_same_and_hold_what_is_drawn() -> String:
+	var camp: GroundfallCamp = GroundfallCamp.build()
+	var problems: Array[String] = []
+	var half := Vector3(1.1, 0.0, 1.15)
+	for i: int in HUT_COUNT:
+		var hut: Node3D = camp.get_node("Hut%d/Hut" % (i + 1))
+		var shape: CollisionShape3D = hut.find_children("*", "CollisionShape3D", true, false)[0]
+		var body: Node3D = shape.get_parent()
+		if not (shape.shape as BoxShape3D).size.is_equal_approx(Vector3(2.2, 2.0, 2.3)) or not (body.position + shape.position).is_equal_approx(Vector3(0, 1, 0)):
+			problems.append("Hut %d's solid is %s at %s." % [i + 1, (shape.shape as BoxShape3D).size, body.position + shape.position])
+		for p: Vector3 in _drawn(hut):
+			if p.y > 0.2 and p.y < 1.7 and (absf(p.x) > half.x + 0.1 or p.z > half.z + 0.1 or p.z < -half.z - 0.25):
+				problems.append("Hut %d is drawn at %s, outside its solid." % [i + 1, p])
+				break
+	camp.free()
+	return " ".join(problems)
+
+
+## The ground a player could walk before: all of the yard but the boxes of its solids.
+func test_every_free_spot_in_the_yard_is_still_free() -> String:
+	var camp: GroundfallCamp = GroundfallCamp.build()
+	var boxes: Array[Array] = []
+	var body_count: int = 0
+	for node: Node in camp.find_children("*", "CollisionShape3D", true, false):
+		body_count += 1
+		var at: Transform3D = (node as Node3D).transform
+		var up: Node = node.get_parent()
+		while up != camp:
+			at = (up as Node3D).transform * at
+			up = up.get_parent()
+		boxes.append([at.affine_inverse(), ((node as CollisionShape3D).shape as BoxShape3D).size * 0.5])
+	camp.free()
+	var was: Array[Array] = [[VoteCase.TABLE_AT, GroundfallCamp.TABLE_SIZE], [CampBarometer.AT, CampBarometer.SIZE],
+		[GroundfallCamp.POD_AT, GroundfallCamp.POD_SIZE], [GroundfallCamp.SHELTER_AT, GroundfallCamp.SHELTER_SIZE], [GroundfallCamp.PLANTER_AT, GroundfallCamp.PLANTER_SIZE]]
+	for at: Vector2 in GroundfallCamp.LONG_TABLE_AT:
+		was.append([at, GroundfallCamp.TABLE_SIZE])
+	for at: Vector2 in GroundfallCamp.HUTS_AT:
+		was.append([at, Vector3(2.2, 2.0, 2.3)])
+	if body_count != was.size():
+		return "The camp has %d solids, not %d." % [body_count, was.size()]
+	var turn := Basis(Vector3.UP, ClaimPatch.yaw_for(GroundfallCamp.FACE_VIEW_DEG)).inverse()
+	var yard: Rect2 = GroundfallCamp.YARD
+	for i: int in int(yard.size.x * 4.0):
+		for j: int in int(yard.size.y * 4.0):
+			var at: Vector2 = yard.position + Vector2(i + 0.5, j + 0.5) * 0.25
+			var spot: Vector3 = ClaimPatch.ground(at) + Vector3.UP * 0.5
+			var free_before: bool = was.all(func(old: Array) -> bool:
+				var from: Vector3 = turn * Vector3(at.x - old[0].x, 0, at.y - old[0].y)
+				return absf(from.x) > old[1].x * 0.5 or absf(from.z) > old[1].z * 0.5)
+			var free_now: bool = boxes.all(func(box: Array) -> bool:
+				var from: Vector3 = box[0] * spot
+				return absf(from.x) > box[1].x or absf(from.z) > box[1].z)
+			if free_before and not free_now:
+				return "A player can no longer walk at %s." % at
+	return ""
+
+
+func test_the_way_under_the_arch_is_as_wide_and_high_as_before() -> String:
+	var arch: Node3D = _arch()
+	var problem: String = ""
+	for p: Vector3 in _drawn(arch):
+		var in_from_post: float = SPAN * 0.5 - absf(p.x)
+		# Clear of the shoes low down, of the logs up to the braces, and of the braces under the cap.
+		var room: float = 0.215 if p.y < 0.25 else (0.17 if p.y < HIGH - 0.7 else 0.62)
+		if p.y < HIGH - 0.05 and in_from_post > room:
+			problem = "Something is drawn in the way at %s." % p
+			break
+	arch.free()
+	return problem
+
+
+# ------------------------------------------------------------------ budgets
+
+func test_the_budgets_hold() -> String:
+	var problems: Array[String] = []
+	for made: Array in [["Rockfalls", _rubble(), RUBBLE_WAS, 3], ["Arches", _arch(), ARCH_WAS, 3], ["The camp", GroundfallCamp.build(), CAMP_WAS, 1]]:
+		var cost: Vector2i = _cost(made[1])
+		(made[1] as Node).free()
+		var more: Vector2i = (cost - (made[2] as Vector2i)) * int(made[3])
+		if more.x > 0 or more.y > MORE_TRIANGLES:
+			problems.append("%s cost %d more draws and %d more triangles." % [made[0], more.x, more.y])
+	return " ".join(problems)
