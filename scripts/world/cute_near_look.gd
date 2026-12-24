@@ -260,8 +260,8 @@ static func add_pool(parent: Node3D) -> void:
 	for i: int in turns.size():
 		var turn := turns[i]
 		var out := _way(turn).normalized()
-		var at := Terrain.WASH_AT + _way(turn) * shore[turn] - out * (0.04 if i == 1 else 0.12)
-		stones.group(at, out, [0.41, 0.33, 0.39, 0.32, 0.35][i], Terrain.WASH_LEVEL_M + WATER_LIFT_M, i)
+		var at := Terrain.WASH_AT + _way(turn) * shore[turn] - out * (0.12 if i in [0, 2] else 0.025)
+		stones.group(at, out, [0.41, 0.33, 0.39, 0.30, 0.30][i], Terrain.WASH_LEVEL_M + WATER_LIFT_M, i)
 	var drawing := _drawn(stones.mesh(), "PondStones")
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(drawing)

@@ -47,8 +47,15 @@ func _support(p: Vector3, faces: PackedVector3Array) -> float:
 			continue
 		var b: Vector3 = faces[i + 1]
 		var c: Vector3 = faces[i + 2]
-		if Geometry2D.is_point_in_triangle(_flat(p), _flat(a), _flat(b), _flat(c)):
-			return Plane(a, b, c).intersects_ray(Vector3(p.x, 10, p.z), Vector3.DOWN).y
+		var ab := _flat(b - a)
+		var ac := _flat(c - a)
+		var area := ab.cross(ac)
+		if absf(area) < 0.000001:
+			continue
+		var u := _flat(p - a).cross(ac) / area
+		var w := ab.cross(_flat(p - a)) / area
+		if minf(u, w) >= -0.00001 and u + w <= 1.00001:
+			return a.y + u * (b.y - a.y) + w * (c.y - a.y)
 	return -INF
 
 
@@ -60,13 +67,16 @@ func _feet(node: MeshInstance3D, faces: PackedVector3Array, lake: bool) -> Strin
 	var v: PackedVector3Array = node.global_transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	var wet: int = 0
+	var sheet_faces := PackedVector3Array()
+	for sheet: MeshInstance3D in node.get_parent().find_children("SoftWater*" if lake else "Water", "MeshInstance3D", false, false):
+		if not lake or sheet.mesh.get_aabb().end.z >= 53.0:
+			sheet_faces.append_array(sheet.global_transform * sheet.mesh.get_faces())
 	# Three rings of nine points, followed by a crown.
 	if v.size() < 9 * 28 or v.size() % 28:
 		return "Incomplete stone groups at %s" % node.get_path()
 	for first: int in range(0, v.size(), 28):
 		var top: Vector3 = v[first + 27]
-		var at: Vector2 = _flat(top)
-		var sheet: float = WestRiver.level_m(at) + 0.03 if lake else 1.73
+		var sheet_y := _support(top, sheet_faces)
 		var under: bool = false
 		for j: int in 28:
 			var p: Vector3 = v[first + j]
@@ -74,16 +84,18 @@ func _feet(node: MeshInstance3D, faces: PackedVector3Array, lake: bool) -> Strin
 			if lake:
 				if WestRiver.cap(Terrain.cell_at(here)) != 0 or here.distance_to(Vector2(-64, 57)) < 0.8:
 					return "Lake stone on editable ground or fishing approach at %s" % p
+			elif not Terrain.is_near_water(Terrain.cell_at(here)):
+				return "Editable ground under pond stone at %s" % p
 			elif absf(p.z - 9.8) < 0.9:
 				return "Ford blocked at %s" % p
 			if j < 9:
 				for foot: Vector3 in [p, p.lerp(v[first + (j + 1) % 9], 0.5)]:
 					if foot.y > _support(foot, faces) - 0.019:
 						return "%s foot contact lost at %s" % [node.name, foot]
-				under = under or p.y < sheet - 0.02
+				under = under or p.y < sheet_y - 0.02
 		if top.y > _support(top, faces) + 0.301 or colors[first].get_luminance() >= colors[first + 27].get_luminance():
 			return "High or dark shoulder at %s" % top
-		if under and top.y > sheet + 0.02 and (WestRiver.shore_m(at) < 0.55 if lake else Terrain.wash_out(at) < 0.86):
+		if under and top.y > sheet_y + 0.02:
 			wet += 1
 	return "" if wet >= 3 else "Only %d stones cross the sheet at %s" % [wet, node.name]
 
@@ -91,6 +103,8 @@ func _feet(node: MeshInstance3D, faces: PackedVector3Array, lake: bool) -> Strin
 func _sections(banks: Array[Node], lake: bool) -> String:
 	var low: float = INF
 	var high: float = -INF
+	if banks.is_empty():
+		return "Missing bank mesh"
 	var sections: Dictionary = {}
 	var faces := PackedVector3Array()
 	for bank: MeshInstance3D in banks:
@@ -253,7 +267,7 @@ func test_frost_relief_and_channels() -> String:
 		if h <= 0.0:
 			continue
 		if (p.x >= 79 and p.x <= 83 or p.z > -40) and h > 0.041:
-			return "Frost on foot route at %s" % p
+			why = "Frost on foot route at %s" % p
 		var row := floori(p.z)
 		var edge: Vector2 = sides.get(row, Vector2(INF, -INF))
 		sides[row] = Vector2(minf(edge.x, p.x), maxf(edge.y, p.x))
@@ -262,6 +276,8 @@ func test_frost_relief_and_channels() -> String:
 		tones = Vector2(minf(tones.x, light), maxf(tones.y, light))
 	if peaks.y - peaks.x < 0.08:
 		return "Frost relief lost at (82, -49)"
+	if why != "":
+		return why
 	if tones.y - tones.x < 0.38 or sides.size() < 15:
 		return "Missing rock or ice at the gap"
 	for side: int in 2:
@@ -337,7 +353,7 @@ func _border(b: FarmBorders, world_seed: int) -> String:
 		for field: String in placed[i]:
 			if drawn[i][field] != placed[i][field]:
 				return "Changed %s at %s" % [field, placed[i].at]
-	var extra: Array = b.get("_fingers") if "_fingers" in b else []
+	var extra: Array[Dictionary] = b._fingers
 	var sides: Dictionary = {}
 	var outer := Vector2i.MAX
 	for piece: Dictionary in extra:
