@@ -77,12 +77,12 @@ static func build() -> WalkArea:
 	area.no_hatch = true
 	area.exit_scene = SceneSwitcher.FARM_SCENE
 	area.look = {"wall": Color("#7d8f86"), "floor": Color("#c2ab86"),
-		"ambient": Color("#d9def0"), "bg": Color("#243038"), "ambient_energy": 0.6}
+		"ambient": Color("#b9c6ea"), "bg": Color("#243038"), "ambient_energy": 0.8}
 	area.rooms = [
-		{"id": "kitchen", "rect": Rect2i(12, 1, 3, 2), "floor": Color("#d8c9a4"), "breaker": ""},
-		{"id": "baths", "rect": Rect2i(13, 5, 5, 3), "floor": Color("#8fa9ad"), "breaker": ""},
-		{"id": "oven", "rect": Rect2i(1, 4, 4, 3), "floor": Color("#a39a9c"), "breaker": ""},
-		{"id": "plans", "rect": Rect2i(1, 8, 2, 3), "floor": Color("#b58f6c"), "breaker": ""},
+		{"id": "kitchen", "rect": Rect2i(12, 1, 3, 2), "floor": Color("#cbb692"), "breaker": ""},
+		{"id": "baths", "rect": Rect2i(13, 5, 5, 3), "floor": Color("#b3ab93"), "breaker": ""},
+		{"id": "oven", "rect": Rect2i(1, 4, 4, 3), "floor": Color("#b3a08a"), "breaker": ""},
+		{"id": "plans", "rect": Rect2i(1, 8, 2, 3), "floor": Color("#bb9f7a"), "breaker": ""},
 	]
 	return area
 

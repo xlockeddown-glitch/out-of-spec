@@ -191,9 +191,10 @@ static func tea_tray() -> Node3D:
 	for side: float in [-1.0, 1.0]:
 		box(top, Vector3(0, 0.08, side * 0.56), Vector3(2.2, 0.12, 0.08), RUST)
 		box(top, Vector3(side * 1.06, 0.08, 0), Vector3(0.08, 0.12, 1.2), RUST)
-	drum(top, Vector3(0.2, 0.065, 0.05), 0.11, 0.02, CREAM)
-	drum(top, Vector3(0.2, 0.12, 0.05), 0.05, 0.1, CREAM, Vector3.ZERO, 0.07)
-	ball(top, Vector3(0.29, 0.13, 0.05), Vector3(0.06, 0.07, 0.02), CREAM)
+	drum(top, Vector3(0.2, 0.065, 0.05), 0.24, 0.02, CREAM)
+	drum(top, Vector3(0.2, 0.15, 0.05), 0.09, 0.17, TEAL, Vector3.ZERO, 0.13)
+	drum(top, Vector3(0.2, 0.235, 0.05), 0.11, 0.02, RUST)
+	ball(top, Vector3(0.35, 0.15, 0.05), Vector3(0.1, 0.12, 0.04), TEAL)
 	solid_box(tray, 2.2, 1.2)
 	return root
 
@@ -239,10 +240,21 @@ static func machine_heap() -> Node3D:
 	drum(boiler, Vector3(-0.4, 1.45, 0), 0.14, 0.4, INK, Vector3(0, 0, 18), 0.24)
 	solid_box(boiler, 2.4, 1.4)
 	var robot := _group(root, "Robot", Vector3(1.15, 0, 0.35))
-	box(robot, Vector3(0, 0.5, 0), Vector3(1.15, 1.0, 1.1), CLOUD, Vector3(0, 0, 4))
-	box(robot, Vector3(0.05, 1.28, 0), Vector3(0.8, 0.6, 0.7), CREAM, Vector3(0, 0, -16))
-	ball(robot, Vector3(-0.1, 1.34, 0.36), Vector3(0.24, 0.24, 0.1), INK)
-	box(robot, Vector3(0.24, 1.24, 0.36), Vector3(0.2, 0.05, 0.05), INK, Vector3(0, 0, -16))
+	# A round robot, sat down for good: one eye open, one shut, and a leg out in front.
+	ball(robot, Vector3(0, 0.52, -0.05), Vector3(1.12, 1.08, 1.0), CLOUD)
+	drum(robot, Vector3(0, 0.5, 0.4), 0.24, 0.16, CREAM, Vector3(90, 0, 0))
+	drum(robot, Vector3(0, 0.5, 0.46), 0.05, 0.16, RED, Vector3(90, 0, 0))
+	drum(robot, Vector3(0.03, 1.02, -0.05), 0.3, 0.12, BRASS, Vector3(0, 0, -8))
+	ball(robot, Vector3(0.07, 1.34, -0.02), Vector3(0.86, 0.68, 0.74), CREAM)
+	ball(robot, Vector3(-0.1, 1.4, 0.32), Vector3(0.2, 0.24, 0.1), INK)
+	box(robot, Vector3(0.24, 1.32, 0.32), Vector3(0.2, 0.05, 0.06), INK, Vector3(0, 0, -16))
+	box(robot, Vector3(0.05, 1.18, 0.35), Vector3(0.18, 0.04, 0.05), INK, Vector3(0, 0, -10))
+	drum(robot, Vector3(0.2, 1.78, -0.05), 0.025, 0.36, INK, Vector3(0, 0, -24))
+	ball(robot, Vector3(0.28, 1.96, -0.05), Vector3(0.17, 0.17, 0.17), RED)
+	for side: float in [-1.0, 1.0]:
+		drum(robot, Vector3(side * 0.5, 0.5, 0.15), 0.09, 0.62, STEEL, Vector3(-12, 0, side * 14.0))
+		ball(robot, Vector3(side * 0.5, 0.17, 0.22), Vector3(0.24, 0.24, 0.24), BRASS)
+		drum(robot, Vector3(side * 0.25, 0.14, 0.34), 0.12, 0.36, STEEL, Vector3(90, 0, side * 10.0), 0.15)
 	solid_box(robot, 1.2, 1.1)
 	var gears := _group(root, "Gears", Vector3(-0.45, 0, 1.05))
 	for gear: int in 3:

@@ -10,6 +10,9 @@ const GATE_RIM_M: float = 0.12
 const ROOF_M: float = 3.95
 const TARPS: Array[Color] = [Color("#c9705a"), Color("#d8b25c"), Color("#5f86ad")]
 const PANE := Color(0.78, 0.92, 0.9, 0.4)
+## Which way the late sun shines.
+const SUN := Vector3(0.55, -0.8, 0.4)
+const TARP_CUTS: int = 6  ## Stripes in a tarpaulin, and folds along each.
 const BULBS: Array[Color] = [Color("#ffb35c"), Color("#ff7f6e"), Color("#8fe0b0"), Color("#8fc4ff"), Color("#ffe27a")]
 ## A tall wall or a roof over a cell would hide a player who stands on one of these from it.
 const BEHIND: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(-2, -1), Vector2i(-1, -2), Vector2i(-2, -2)]
@@ -40,8 +43,8 @@ func build(scene: WalkAreaScene) -> void:
 	_join(drawn)
 	var steam := MaybeShed.Puffs.new()
 	steam.name = "Steam"
-	steam.position = Vector3(15.6, 0.9, -2.0)
-	for puff: Vector3 in [Vector3(-0.3, 0, 0.1), Vector3(0.2, 0.2, -0.2)]:
+	steam.position = Vector3(15.3, 0.9, -1.5)  # Clear of the sign behind the tub.
+	for puff: Vector3 in [Vector3(-0.35, 0, 0.15), Vector3(0.25, 0.1, -0.2), Vector3(0.05, 0, 0.35), Vector3(-0.1, 0.15, -0.35), Vector3(0.4, 0, 0.2)]:
 		steam.add_puff(puff, Color("#f2f5f4"))
 	add_child(steam)
 	_lights()
@@ -61,6 +64,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	_ledges(scenery, area)
 	_roof(scenery, area)
 	_bulbs(scenery)
+	scenery.add_child(MaybeYardFloor.build(SUN))
 	for child: Node in scenery.find_children("*", "", true, false):
 		child.owner = scenery
 	_scenery = PackedScene.new()
@@ -101,7 +105,8 @@ static func rock_top(area: WalkArea, cell: Vector2i) -> float:
 	var beside: bool = false
 	for y: int in range(-1, 2):
 		for x: int in range(-1, 2):
-			beside = beside or area.char_at(cell + Vector2i(x, y)) != WalkArea.WALL
+			var side := cell + Vector2i(x, y)
+			beside = beside or area.char_at(side) != WalkArea.WALL or MaybeYard.TERRACE.has(side)
 	if not beside:
 		return 0.0
 	if absi(cell.x - MaybeYard.GATE_CELL.x) <= 1 and cell.y == MaybeYard.GATE_CELL.y + 1:
@@ -150,7 +155,7 @@ static func roofed(area: WalkArea, cell: Vector2i) -> bool:
 	return true
 
 
-## Tarpaulin, panes and holes on crooked beams. The sun comes in at the holes.
+## Sagging striped tarpaulins, framed panes and holes, on crooked beams.
 static func _roof(parent: Node3D, area: WalkArea) -> void:
 	var root := Node3D.new()
 	root.name = "Roof"
@@ -165,20 +170,63 @@ static func _roof(parent: Node3D, area: WalkArea) -> void:
 				continue
 			var at: Vector3 = _roof_at(area, cell)
 			var kind: int = posmod(x * 5 + y * 3, 7)
-			if kind < 5:
-				var turn := Vector3(kind * 2.0 - 4.0, kind * 3.0 - 6.0, 5.0 - kind * 2.0)
-				var panel := MaybeYardProps.box(root, at, Vector3(1.9, 0.07, 1.8), TARPS[kind % 3], turn)
-				if kind > 2:
-					panel.material_override = _pane
-				elif kind == 0:
-					MaybeYardProps.box(root, at + Vector3(0.2, 0.06, -0.1), Vector3(0.7, 0.05, 0.6), MaybeYardProps.CREAM, turn)
+			var turn := Vector3(kind * 2.0 - 4.0, kind * 3.0 - 6.0, 5.0 - kind * 2.0)
+			if kind < 3:
+				_tarp(root, at, turn, TARPS[kind])
+			elif kind < 5:
+				_window(root, at, turn)
 			for along: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
 				if roofed(area, cell + along):
 					_beam(root, at + Vector3.DOWN * 0.14, _roof_at(area, cell + along) + Vector3.DOWN * 0.14, 0.15, MaybeYardProps.WOOD)
 			if area.char_at(cell) == WalkArea.WALL and (x + y) % 3 == 0:
 				MaybeYardProps.drum(root, at + Vector3.DOWN * 1.1, 0.1, 2.0, MaybeYardProps.WOOD, Vector3(0, 0, kind * 2.0 - 5.0))
 	JoinedParts.clear(root, _pane, "Panes")
-	JoinedParts.solid(root, []).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	JoinedParts.solid(root)  # The shade is MaybeYardFloor's.
+
+
+## Cloth tied up at its corners: it hangs in the middle, and its stripes hang with it.
+static func _tarp(into: Node3D, at: Vector3, turn: Vector3, tint: Color) -> void:
+	var cloth := Node3D.new()
+	cloth.position = at
+	cloth.rotation_degrees = turn
+	into.add_child(cloth)
+	for stripe: int in TARP_CUTS:
+		var corners := PackedVector3Array()
+		var normals := PackedVector3Array()
+		for along: int in TARP_CUTS:
+			var quad: Array[Vector3] = [_hang(stripe, along), _hang(stripe + 1, along), _hang(stripe + 1, along + 1), _hang(stripe, along + 1)]
+			for corner: int in [0, 1, 2, 0, 2, 3]:
+				corners.append(quad[corner])
+				normals.append((quad[3] - quad[0]).cross(quad[1] - quad[0]).normalized())
+		var made: Array = []
+		made.resize(Mesh.ARRAY_MAX)
+		made[Mesh.ARRAY_VERTEX] = corners
+		made[Mesh.ARRAY_NORMAL] = normals
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
+		cloth.add_child(TunnelLook.part(mesh, Vector3.ZERO, TunnelLook.flat_mat(MaybeYardProps.CREAM if stripe % 2 == 1 else tint)))
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		MaybeYardProps.ball(cloth, Vector3(corner.x * 0.95, 0.12, corner.y * 0.95), Vector3(0.14, 0.14, 0.14), MaybeYardProps.WOOD)
+
+
+static func _hang(stripe: int, along: int) -> Vector3:
+	var u: float = stripe * 2.0 / TARP_CUTS - 1.0
+	var v: float = along * 2.0 / TARP_CUTS - 1.0
+	var pull: float = maxf(u * u, v * v)
+	return Vector3(u * (1.0 - 0.1 * (1.0 - v * v)), 0.12 * u * u * v * v - 0.3 * (1.0 - pull), v * (1.0 - 0.1 * (1.0 - u * u)))
+
+
+## An old window laid flat: glass in a wooden frame.
+static func _window(into: Node3D, at: Vector3, turn: Vector3) -> void:
+	var frame := Node3D.new()
+	frame.position = at
+	frame.rotation_degrees = turn
+	into.add_child(frame)
+	MaybeYardProps.box(frame, Vector3.ZERO, Vector3(1.7, 0.04, 1.6), TARPS[0]).material_override = _pane
+	for side: float in [-1.0, 0.0, 1.0]:
+		var thick: float = 0.07 if side == 0.0 else 0.14
+		MaybeYardProps.box(frame, Vector3(0, 0.03, side * 0.8), Vector3(1.84, 0.1, thick), MaybeYardProps.CREAM)
+		MaybeYardProps.box(frame, Vector3(side * 0.85, 0.03, 0), Vector3(thick, 0.1, 1.7), MaybeYardProps.CREAM)
 
 
 static func _roof_at(area: WalkArea, cell: Vector2i) -> Vector3:
@@ -216,10 +264,10 @@ func _lights() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "LateSun"
 	sun.light_color = Color("#ffcf8a")
-	sun.light_energy = 0.9
+	sun.light_energy = 1.7
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
-	sun.basis = Basis.looking_at(Vector3(0.55, -0.8, 0.4))
+	sun.basis = Basis.looking_at(SUN)
 	add_child(sun)
 	_lamp("BulbLight", Vector3(8.0, 2.3, -9.6), Color("#ffb878"), 1.2, 6.5)
 	_lamp("CloudLight", Vector3(-13.4, 2.6, -1.0), Color("#8fb4ff"), 1.5, 7.0)
