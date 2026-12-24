@@ -188,6 +188,28 @@ func test_dial_needle_stays_inside_the_numbers() -> String:
 	return problem
 
 
+func test_stool_line_follows_dusk_without_moving_focus() -> String:
+	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
+	return await ui._in_room(ElevatorRooms.CAR_ID, ElevatorCase.TOP, func(scene: WalkAreaScene) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 17.0 + 59.0 / 60.0)
+		ElevatorCarUI.open_for(scene)
+		var page: ElevatorCarUI
+		for child: Node in scene.get_children():
+			if child is ElevatorCarUI:
+				page = child
+		if page == null:
+			return "The lever page did not open."
+		page._close.grab_focus()
+		for hour: float in [17.0 + 59.0 / 60.0, 18.0, 20.0]:
+			GameClock.advance(maxf(0.0, GameClock.elapsed_at_hour(7, hour) - GameClock.elapsed_days))
+			await ui._world._frames(2)
+			var words: String = ElevatorLasts.line("stool") if is_equal_approx(hour, 18.0) else ElevatorTop.line("lever")
+			if page._lever_line.text != PlayerText.glue(words) or ui._focus() != page._close:
+				return "At %s the lever has '%s' or moved the focus." % [hour, page._lever_line.text]
+		return ""
+	)
+
+
 func test_desk_repeats_own_paid_words_after_a_friends_answer() -> String:
 	var desk: RefCounted = load("res://tests/test_elevator_desk_ui.gd").new()
 	var players: Array[String] = CoopSession.players.duplicate()

@@ -17,20 +17,16 @@ var _stops: VBoxContainer
 var _said: VBoxContainer
 var _said_key: Button
 var _lever_line: Label
-## What the stool says at dusk (slice 538b), or "".
-var _stool_line: String = ""
 var _doze: Button
 var _close: Button
 ## One night to a page: alone the answer is back before a second press.
 var _dozed: bool = false
 
 
-## `said` stands in the lever line's place, so the page grows no taller.
-static func open_for(scene: WalkAreaScene, said: String = "") -> void:
+static func open_for(scene: WalkAreaScene, _said_at_open: String = "") -> void:
 	if not QuestsUI.other_panel_open(scene.get_tree()):
 		var page := ElevatorCarUI.new()
 		page._scene = scene
-		page._stool_line = said
 		scene.add_child(page)
 
 
@@ -79,7 +75,7 @@ func _ready() -> void:
 	_message.custom_minimum_size.y = 72
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_stops.add_child(_message)
-	_lever_line = PlanBoardUI._label(PlayerText.glue(_stool_line if _stool_line != "" else ElevatorTop.line("lever")), ScopeTheme.INK, 22)
+	_lever_line = PlanBoardUI._label("", ScopeTheme.INK, 22)
 	_stops.add_child(_lever_line)
 	_doze = PlanBoardUI._button(ElevatorTop.line("doze"))
 	_doze.custom_minimum_size.y = 43
@@ -98,6 +94,8 @@ func _ready() -> void:
 	_close.pressed.connect(queue_free)
 	column.add_child(_close)
 	GameState.elevator_changed.connect(_changed)
+	GameClock.time_advanced.connect(_show_stool.unbind(1))
+	GameClock.guest_time_shown.connect(_show_stool)
 	_changed()
 	_buttons[ElevatorCase.LOBBY].grab_focus()
 
@@ -119,10 +117,16 @@ func _changed() -> void:
 	_buttons[ElevatorCase.TOP].text = str(DataManager.get_value(ElevatorCase.TABLE, "names/top", "")) if counted else ""
 	_message.text = PlayerText.glue(ElevatorCar.line("not_yet" if counted else "locked")) if _locked else ""
 	var offered: bool = ElevatorTop.offered(GameState)
+	_show_stool()
 	_lever_line.visible = offered
 	_doze.visible = offered
 	_said_key.visible = GameState.elevator_state.stage == ElevatorCase.TOP
 	_wait(_busy)
+
+
+func _show_stool() -> void:
+	var music: bool = ElevatorLasts.music(GameState.elevator_state, GameClock.get_hour())
+	_lever_line.text = PlayerText.glue(ElevatorLasts.line("stool") if music else ElevatorTop.line("lever"))
 
 
 func _wait(busy: bool) -> void:
