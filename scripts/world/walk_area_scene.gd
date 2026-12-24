@@ -202,6 +202,8 @@ func _ready() -> void:
 		_build_airing_cupboard_props()
 	if UmbraStone.post_of(area.id) > 0:
 		_build_umbra_stone_props()
+	if area.id == DeepLockers.ID:
+		DeepLockersRoom.new().build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
@@ -517,6 +519,13 @@ func refresh() -> void:
 		click.enabled = open
 		click.visible = open
 		click.collision_layer = 8 if open else 0
+		if door_id == DeepLockers.LADDER and area.id == BShift.ID and not open:
+			click.enabled = true
+			click.visible = true
+			click.collision_layer = 8
+			click.hint = DeepLockers.line("locked")
+		elif door_id == DeepLockers.LADDER and area.id == BShift.ID:
+			click.hint = "%s: press %s." % [DeepLockers.line("down"), Controls.prompt(&"interact")]
 	_refresh_valves()
 
 
@@ -545,6 +554,8 @@ func nearest_target() -> Dictionary:
 	var best: String = ""
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
+		if target[0] == DeepLockers.ID and not _interactions[area.id + ":" + target[1]][1].enabled:
+			continue
 		if target[0] == "cache" and state.is_looted(target[1]):
 			continue
 		# Ansel's trunk (slice 538b) has a place in the room before it stands there.
@@ -916,6 +927,9 @@ func use_stairs(stair_id: String) -> void:
 
 
 func _on_side_door(door_id: String) -> void:
+	if door_id == DeepLockers.LADDER and area.id == BShift.ID and not DeepLockers.is_open(GameState):
+		_toast(DeepLockers.line("locked"))
+		return
 	var entry: Dictionary = SideRooms.door(door_id)
 	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
 		return

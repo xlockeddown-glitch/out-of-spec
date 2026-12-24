@@ -9,6 +9,14 @@
     "reading": "{name}  {value} {unit}"
   },
   "quests": {
+    "eight_months_late": {
+      "_note": "[PLACEHOLDER] Draft room, dialogue, hints and signs.",
+      "room": "DEEP LOCKERS", "down": "Down to the Deep Lockers", "up": "Up the ladder",
+      "hoist": "Bell hoist", "ride": "Ride the bell hoist up", "locked": "Wendell has the key.",
+      "rows": "Locker rows", "boiler": "Cold boiler", "parcel": "Take parcel %d",
+      "rows_note": "Fourteen little hooks for fourteen good coats.",
+      "boiler_note": "Cold. Someone tucked a blanket round it."
+    },
     "twelve_hundred_tall": {
       "_note": "Draft dialogue, signs and card text.",
       "festival": {

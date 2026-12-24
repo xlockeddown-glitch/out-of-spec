@@ -5,6 +5,8 @@ extends RefCounted
 ## Cells and colours are [PLACEHOLDER].
 
 const ID: String = "b_shift"
+const DOWN := Vector2i(9, 4)
+const HOIST := Vector2i(1, 3)
 ## Where each thing is used from. Two are never within reach of the hatch, which wins ties.
 const CELLS: Dictionary[String, Vector2i] = {
 	"mat": Vector2i(3, 4), "aggie": Vector2i(4, 3), "wendell": Vector2i(6, 3), "juniper": Vector2i(8, 3),

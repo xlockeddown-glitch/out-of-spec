@@ -36,6 +36,7 @@ static func _build() -> void:
 	rows.append_array(MaybeYard.doors())  # Slice 604: from the shed to the Test Yard, and out to the farm.
 	rows.append_array(AiringCupboard.doors())
 	rows.append_array(UmbraStone.doors())
+	rows.append_array(DeepLockers.doors())
 	for entry: Dictionary in rows:
 		register(entry)
 
