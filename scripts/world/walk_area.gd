@@ -348,6 +348,11 @@ func targets() -> Array:
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])
 		for nook: int in SingingCave.NOOKS.size():
 			out.append(["echo_nook", str(nook), SingingCave.front(nook)])
+		out.append(["gallery", "radio", LowerGallery.RADIO])
+		out.append(["gallery", "cloth", LowerGallery.PILLAR])
+	if id == LowerGallery.ID:
+		for spot: String in LowerGallery.CELLS:
+			out.append(["gallery", spot, LowerGallery.CELLS[spot]])
 	for pair: Array in [["lever", levers], ["cache", caches], ["breaker", breakers], ["keypad", keypads], ["bulkhead", bulkheads], ["log", logs], ["stairs", stairs]]:
 		for entry: Dictionary in pair[1]:
 			out.append([pair[0], str(entry["id"]), entry["cell"]])

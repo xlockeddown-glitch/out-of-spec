@@ -47,6 +47,7 @@ func build(scene: WalkAreaScene) -> void:
 	_scene = scene
 	add_child(sounds)
 	_rocks()
+	_gallery()
 	_crystals()
 	for stone: int in SingingCave.STONES.size():
 		_stone(stone)
@@ -419,3 +420,31 @@ func _process(delta: float) -> void:
 		var offset: Vector3 = nana.global_position - best
 		if Vector2(offset.x, offset.z).length() > 0.1:
 			nana.global_rotation.y = lerp_angle(nana.global_rotation.y, atan2(offset.x, offset.z), 1.0 - exp(-TURN_RATE * delta))
+
+func _gallery() -> void:
+	var door: Vector3 = _scene.area.cell_to_world(LowerGallery.PILLAR)
+	var at: Vector3 = door + Vector3(-1.12, 0.8, 0)
+	for i: int in 2:
+		MaybeYardProps.drum(self, at + Vector3.RIGHT * i * 0.04, 0.87 - i * 0.11, 0.07, BRASS if i == 0 else ROCK_DARK, Vector3(0, 0, 90))
+	_box(door + Vector3(-0.45, 0.05, 0), Vector3(1.25, 0.35, 1.12), WOOD, Vector3(0, 0, 15))
+	var cloth := _box(at + Vector3.RIGHT * 0.14, Vector3(0.12, 1.74, 1.56), WOOL)
+	var closed := _scene._click(door, _hint(GalleryQuests.line("shut")), _scene._toast.bind(GalleryQuests.line("shut")), "gallery:cloth", true)
+	var refresh_door := func() -> void:
+		closed.enabled = not LowerGallery.is_open(GameState)
+		cloth.visible = closed.enabled
+		_scene.refresh()
+	GameState.side_changed.connect(refresh_door)
+	refresh_door.call()
+	var set_at: Vector3 = _scene.area.cell_to_world(LowerGallery.RADIO)
+	_box(set_at + Vector3.UP * 0.31, Vector3(1.11, 0.71, 0.9), WOOD)
+	_box(set_at + Vector3.UP * 0.96, Vector3(0.98, 0.61, 0.58), INK)
+	_box(set_at + Vector3(0.35, 1.47, 0), Vector3(0.05, 0.52, 0.05), BRASS)
+	for x: float in [-0.23, 0.23]:
+		MaybeYardProps.drum(self, set_at + Vector3(x, 0.96, 0.31), 0.15, 0.07, LAMP, Vector3(90, 0, 0))
+	_scene._click(set_at, _hint(GalleryQuests.line("radio")), _radio, "gallery:radio", true)
+
+func _radio() -> void:
+	if not GameState.quest_state.has(GalleryQuests.ID):
+		_scene._toast(GalleryQuests.line("shut"))
+	else:
+		SideCardUI.open_for(self, GalleryQuests.ID, GalleryQuests.card.bind("radio"))

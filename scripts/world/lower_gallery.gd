@@ -35,3 +35,25 @@ static func build() -> WalkArea:
 		"##................#",
 		"###################"])
 	return area
+
+const SLOPE: String = "lower_gallery_slope"
+const SLIDE: String = "lower_gallery_slide"
+const PILLAR := Vector2i(5, 4)
+const UP := Vector2i(1, 3)
+const OUT := Vector2i(17, 11)
+
+static func is_open(farm: Node) -> bool:
+	return farm.side_state[GalleryQuests.ID].stage != ""
+
+static func outside(farm: Node) -> Vector3:
+	return SingingCave.door_spot(farm.dug, EchoCase.mouth(farm.second_state))
+
+static func doors() -> Array[Dictionary]:
+	return [
+		{"id": SLOPE, "open": is_open, "ends": [
+			{"area": SingingCave.ID, "cell": PILLAR, "land": PILLAR, "text": GalleryQuests.line("down")},
+			{"area": ID, "cell": UP, "land": UP + Vector2i.RIGHT, "text": GalleryQuests.line("up")}]},
+		{"id": SLIDE, "open": func(_farm: Node) -> bool: return false, "ends": [
+			{"area": "", "spot": outside, "text": GalleryQuests.line("slide")},
+			{"area": ID, "cell": OUT, "land": OUT + Vector2i.LEFT, "text": GalleryQuests.line("out")}]},
+	]
