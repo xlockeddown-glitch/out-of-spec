@@ -9,7 +9,7 @@ const TIP := Vector2(13.87, -39.09)
 const HEIGHT_M: float = (TAPE_M + WIDTH_M / 2.0) * POLE_M / SHADE_M
 const OPTIONS: Array[String] = ["paint", "footnote"]
 
-# Friends can send the same guess before either sees the hint.
+# Friends can send guesses before either sees the hint.
 static var _last_farm: int = 0
 static var _last_frame: int = -1
 
@@ -46,7 +46,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	elif stage == "asked" and act == "answer":
 		if (row.found & 7) != 7:
 			return line("missing")
-		if _last_farm == farm.get_instance_id() and _last_frame == Engine.get_process_frames() and row.by != who and row.value == arg:
+		if _last_farm == farm.get_instance_id() and _last_frame == Engine.get_process_frames() and row.by != who:
 			return line("together")
 		spots.append(Footnotes.TOWER)
 	elif stage == "found" and act == "choose" and arg in OPTIONS:

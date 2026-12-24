@@ -67,15 +67,16 @@ func test_two_guests_answer_together() -> String:
 		var writes: Array = []
 		farm.side_changed.connect(func() -> void: writes.append(farm.side_state[ID].value))
 		var before: float = GameClock.elapsed_days
-		for value: float in [10.0, 12.0]:
+		for guesses: Vector2 in [Vector2(10, 1200), Vector2(12, 12)]:
 			FarmCommands.guest = true
-			var a: Array = net._send(guest, &"side_answer", [ID, value])
-			var b: Array = net._send(other, &"side_answer", [ID, value])
+			var a: Array = net._send(guest, &"side_answer", [ID, guesses.x])
+			var b: Array = net._send(other, &"side_answer", [ID, guesses.y])
 			FarmCommands.guest = false
 			if not net._both(func() -> bool: return not a.is_empty() and not b.is_empty()):
 				return "Missing reply."
-			if writes.count(value) != 1 or absf(GameClock.elapsed_days - before - 1.0 / 24) > 1e-9:
-				return "Two charges or writes for one guess."
+			var expected: int = 2 if guesses.x == 12 else 1
+			if writes.size() != expected or absf(GameClock.elapsed_days - before - 1.0 / 24) > 1e-9:
+				return "Two charges or writes for simultaneous guesses."
 		return "" if farm.side_state[ID].stage == "solved" else "No solution.")
 
 func test_friend_sees_paint_in_place() -> String:
