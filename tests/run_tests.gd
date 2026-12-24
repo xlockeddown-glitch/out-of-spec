@@ -307,9 +307,7 @@ func _run_one(suite: RefCounted, method_name: String, classic: bool = false) -> 
 	var errors_before: int = _errors.count()
 	# A look left behind by the last test must not reach this one.
 	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
-	# Forced, so neither this PC's saved setting nor one a test left behind counts.
 	var forced: int = 0 if classic else (_asked_look if _asked_look >= 0 else 1)
-	look.set(&"_held", -1)
 	look.set(&"_forced", forced)
 	if forced != _last_look:
 		LookHelper.forget_models()
