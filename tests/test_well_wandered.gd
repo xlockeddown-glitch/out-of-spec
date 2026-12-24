@@ -51,6 +51,14 @@ static func reload(farm: Node, hint: String = "") -> String:
 	var why: String = copy.farm_from_dict(Offers.new()._saved(farm))
 	var row: Dictionary = copy.side_state[P.ID]
 	if row != farm.side_state[P.ID] or (hint != "" and hint not in P.card(row, "tip").lines): why += " Lost hint or progress."
+	if row.pick != "":
+		var props := PatchQuestProps.new()
+		props.refresh(copy)
+		var sign: Label3D = props.get_node("Stake/Sign")
+		if sign.text.replace("\n", " ") != P.sign(row) or props.has_node("Stake/Jar") != (row.pick == "share") or props.has_node("Paint") != (row.pick == "back"):
+			why += " Wrong ending props."
+		if row.pick == "back" and props.get_node("Paint").get_child(1).text != "7.7": why += " Wrong paint."
+		props.free()
 	copy.free()
 	return why
 
@@ -124,3 +132,53 @@ func _sell(farm: Node, w: Node, stage: String, base: Array) -> String:
 	if not farm.marmalade_sell(1, rid).ok or roz <= 0: return "Sale failed at " + stage
 	if base.is_empty(): base.assign([roz, farm.credits - cr])
 	return "" if base == [roz, farm.credits - cr] else "Pay changed at " + stage
+
+func test_fifty_seeds() -> String:
+	return First.new()._with_farm(func(farm: Node, _w: Node) -> String:
+		if not ClaimCase.in_footprint(P.HATCH_AT, -1.15): return "Hatch off kept ground."
+		for seed_value: int in range(1, 51):
+			farm.set_world_seed(seed_value)
+			var seams: Array = ClaimCase.draw_secret(seed_value).seams
+			if seams.size() != 3: return "Missing seam."
+			for pair: Array in seams:
+				farm.claim_state.stake = {"good": true, "seam": pair}
+				var site: Vector2 = WellRig.pad_for(farm).site
+				farm.well_state = {"stage": "done", "site": [site.x, site.y]}
+				var stake: Vector2 = P.stake_at(farm)
+				if not is_equal_approx(stake.distance_to(site), 8.0) or Terrain.is_near_water(Terrain.cell_at(stake)) or ClaimCase.in_footprint(stake, 1.0):
+					return "Bad stake %s at seed %d" % [stake, seed_value]
+				if not P.gauge_at(farm).is_equal_approx(site + Vector2(0, 2.8)): return "Gauge moved."
+				for at: Vector2 in [ClaimCase.ROVER_AT, ClaimCase.PUDDLE_AT, ClaimCase.BOARD_AT, ClaimCase.FLAG_AT, ClaimCase.MARK_AT, ClaimCase.ROZ_AT, ClaimCase.POST_AT, ClaimCase._v(pair), stake, P.gauge_at(farm)]:
+					if at.distance_to(P.HATCH_AT) < 2.8: return "Too close to %s" % at
+				for part: Array in [[Vector3.ZERO, WellSite.RIG_SIZE], [Vector3.ZERO, WellSite.PLATE_SIZE], [WellSite.GAUGE_AT, WellSite.GAUGE_SIZE],
+						[BarrelSite.PUMP_AT, BarrelSite.PUMP_SIZE], [BarrelSite.TANK_AT, BarrelSite.TANK_SIZE], [BarrelSite.WEIGHT_AT, BarrelSite.WEIGHT_SIZE],
+						[BarrelSite.HANG_AT, BarrelSite.WEIGHT_SIZE], [Vector3(1.25, 0, -0.6), Vector3.ONE * 1.5]]:
+					var delta: Vector2 = (site + Vector2(part[0].x, part[0].z) - P.HATCH_AT).abs() - Vector2(part[1].x, part[1].z) * 0.5
+					if delta.max(Vector2.ZERO).length() < 2.15: return "Hatch by %s at %s" % [part, site]
+		return "")
+
+func test_pump_and_gauge() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var saved: Dictionary = world._saved()
+	var farm: Node = await world._open_farm()
+	Offers._before_patch(GameState)
+	GameState.side_quests()
+	GameState.side_state[P.ID].stage = "asked"
+	GameState.well_changed.emit()
+	var site: Vector2 = ClaimCase._v(GameState.well_state.site)
+	await world._stand(site + Vector2.RIGHT * 1.4)
+	GameState.barrel_setup()
+	var why: String = "" if farm.verb_target().get("barrel") == "pump" else "Pump lost E."
+	await world._stand(P.gauge_at(GameState) + Vector2.RIGHT * 0.6)
+	if farm.verb_target().get("patch") != "gauge": why += " Gauge lost E."
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames()
+	farm._use_patch("gauge")
+	var pages: int = 0
+	for child: Node in farm.get_children():
+		if child is SideCardUI:
+			pages += 1
+			child.free()
+	world._end_farm(farm)
+	world._put_back(saved)
+	return why if pages == 1 else "Wrong number of cards %d" % pages

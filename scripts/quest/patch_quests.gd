@@ -196,3 +196,24 @@ static func card(row: Dictionary, place: String = "gauge") -> Dictionary:
 	else:
 		lines.append(result(row.stage))
 	return page
+
+static func sign(row: Dictionary) -> String:
+	return line("welcome" if row.pick == "share" else "sign")
+
+static func wanted(farm: Node, who: String) -> Dictionary:
+	if not on_patch(farm, who): return {}
+	var me: Vector2 = ClaimCase.foot_of(farm, who)
+	var row: Dictionary = farm.side_state[ID]
+	var job: String = ""
+	var at: Vector2 = HATCH_AT
+	if me.distance_to(at) <= WalkArea.REACH_M:
+		job = "enter" if NumberNought.is_open(farm) else ("lift" if row.stage == "unsure" and offered(farm) else "look")
+	if farm.well_state.has("site") and farm.quest_state.has(ID):
+		var stake: Vector2 = stake_at(farm)
+		if me.distance_to(stake) <= 2.8 and (job == "" or me.distance_to(stake) < me.distance_to(at)):
+			at = stake
+			job = "talk" if row.stage in ["", "measured", "told"] and offered(farm) else "sign"
+		if row.stage in ["asked", "summed"] and me.distance_to(gauge_at(farm)) <= 1.6 and offered(farm):
+			at = gauge_at(farm)
+			job = "gauge"
+	return {} if job == "" else {"at": at, "verb": line("read_sign" if job == "sign" else job), "job": job}

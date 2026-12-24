@@ -146,6 +146,7 @@ static func build() -> ClaimPatch:
 	root.roz.position = ground(ClaimCase.ROZ_AT)
 	root.roz.rotation.y = yaw_for(FACE_VIEW_DEG)
 	root.add_child(root.roz)
+	root.add_child(PatchQuestProps.new())
 	return root
 
 
