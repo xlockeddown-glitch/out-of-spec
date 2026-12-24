@@ -393,9 +393,14 @@ static func _bank(pile: Pile, size: Vector3, key: int) -> void:
 # ------------------------------------------------------------------ rock arches
 
 ## An arch of broken rock `width` meters wide between its pillars' middles, along x, its foot at the
-## origin. Surfaces: the pillars, the stones over the opening, and two old logs that hold those.
+## origin. Surfaces, for the caller to paint: the pillars, the stones over the opening, and two old
+## logs that hold those. Built once for each width and `shape`.
 ## The pillars fill their solids; over the opening nothing hangs lower than `low`.
-static func arch(width: float, pillar: float, low: float, high: float, key: int, stone: Material, over: Material, wood: Material) -> ArrayMesh:
+static func arch(width: float, pillar: float, low: float, high: float, shape: int) -> ArrayMesh:
+	var name: String = "arch%.2f,%.2f,%.2f,%.2f,%d" % [width, pillar, low, high, shape]
+	if _made.has(name):
+		return _made[name]
+	var key: int = shape * 17
 	const DEPTH_M: float = 2.0
 	const LINTEL_M: float = 0.62
 	var made := ArrayMesh.new()
@@ -439,11 +444,9 @@ static func arch(width: float, pillar: float, low: float, high: float, key: int,
 		var tip: float = outer + 0.06
 		logs.beam(Vector3(-tip, spring + 0.13 + 0.1 * _pick(key, 6), side * 1.04), Vector3(tip, spring + 0.13 + 0.1 * _pick(key, 7), side * 1.04), 0.13, Color(0.86, 0.86, 0.86))
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pillars.broken_arrays())
-	made.surface_set_material(0, stone)
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, above.broken_arrays())
-	made.surface_set_material(1, over)
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, logs.arrays())
-	made.surface_set_material(2, wood)
+	_made[name] = made
 	return made
 
 

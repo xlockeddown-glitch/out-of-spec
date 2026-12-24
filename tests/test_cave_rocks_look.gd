@@ -130,7 +130,7 @@ func _solids(node: Node) -> int:
 
 
 func _arch(width: float, key: int) -> ArrayMesh:
-	return CaveRocks.arch(width, TunnelRock.PILLAR_M, TunnelRock.ARCH_LOW_M, TunnelRock.ARCH_HIGH_M, key, null, null, null)
+	return CaveRocks.arch(width, TunnelRock.PILLAR_M, TunnelRock.ARCH_LOW_M, TunnelRock.ARCH_HIGH_M, key)
 
 
 func _block_sizes() -> Array[Vector3]:
@@ -253,8 +253,8 @@ func test_a_fallen_block_fills_its_solid_and_has_a_soft_foot() -> String:
 
 
 func test_an_arch_fills_its_pillars_and_leaves_the_way_through_open() -> String:
-	for width: float in [4.0, 6.0]:
-		for key: int in [0, 13, 58]:
+	for width: float in [3.0, 4.0, 6.0, 9.0]:
+		for key: int in 2:
 			var mesh: ArrayMesh = _arch(width, key)
 			var pillars: PackedVector3Array = _corners(mesh, 0)
 			for out: float in [-1.0, 1.0]:

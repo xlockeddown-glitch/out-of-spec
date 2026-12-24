@@ -680,7 +680,10 @@ func _build_arch(cell: Vector2i, along: Vector2i) -> void:
 	rib_root.name = &"ArchRib"
 	var rock := MeshInstance3D.new()
 	rock.name = "ArchRock"
-	rock.mesh = CaveRocks.arch(width_m, PILLAR_M, ARCH_LOW_M, ARCH_HIGH_M, absi(cell.x * 7 + cell.y * 13), stone, lintel, trim)
+	rock.mesh = CaveRocks.arch(width_m, PILLAR_M, ARCH_LOW_M, ARCH_HIGH_M, absi(cell.x * 7 + cell.y * 13) % 2)
+	rock.set_surface_override_material(0, stone)
+	rock.set_surface_override_material(1, lintel)
+	rock.set_surface_override_material(2, trim)
 	rock.position = middle
 	rock.rotation.y = 0.0 if along.x != 0 else -PI * 0.5
 	rib_root.add_child(rock)
