@@ -11,6 +11,7 @@ var _lines: VBoxContainer
 var _actions: VBoxContainer
 var _stops: Array[Control] = []
 var _close: Button
+var _again: Button
 var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
@@ -79,14 +80,27 @@ func _refresh() -> void:
 	FieldPanel.set_lines(_lines, lines, "", 22)
 	var choices: Dictionary = card.get("choices", {})
 	var action: StringName = card.get("action", &"side_choose")
-	var shown: Array = [row.stage, action, choices, card.get("unit")]
+	var again: String = card.get("again", "")
+	var shown: Array = [row.stage, action, choices, card.get("unit"), again]
+	if again != "":
+		shown.append(row)
 	if shown == _shown:
 		return  # Keep the player's number while friends take readings.
 	if not _shown.is_empty():
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_shown = shown.duplicate(true)
-	_close.grab_focus()
 	_stops = [_close]
+	if again != "" or _again != null:
+		_shell.note.text = ""
+		_number = null
+		if _again == null:
+			_again = _shell.key(again, func() -> void: _scroll.scroll_vertical = 0)
+		_again.visible = again != ""
+		if _again.visible:
+			_again.text = again
+			_stops.append(_again)
+			_scroll.scroll_vertical = 0
+	_stops.back().grab_focus()
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
@@ -120,13 +134,16 @@ func _send(action: StringName, arg: Variant) -> void:
 	if _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _hold_until:
 		return
 	_busy = true
+	var sent := _shown
 	var answer: Variant = await FarmCommands.request(action, [quest, arg])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
-	_shell.note.text = PlayerText.glue(WellUI.said_by(answer))
+	# A shared update can replace this page before the personal reply arrives.
+	if _again == null or is_same(sent, _shown):
+		_shell.note.text = PlayerText.glue(WellUI.said_by(answer))
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
-	_close.grab_focus()
+	(_again if _again != null and _again.visible else _close).grab_focus()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
