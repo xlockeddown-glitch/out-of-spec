@@ -1975,7 +1975,7 @@ func _build_ruin_props() -> void:
 
 func _build_side_doors() -> void:
 	var press: String = Controls.prompt(&"interact")
-	for entry: Dictionary in SideRooms.doors_of(area.id):
+	for entry: Dictionary in SideRooms.doors_of(area.id, true):
 		var door_id: String = str(entry["id"])
 		var end: Dictionary = SideRooms.end_in(entry, area.id)
 		var at: Vector3 = area.cell_to_world(end["cell"])

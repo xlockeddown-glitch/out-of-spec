@@ -8,7 +8,15 @@ var net := preload("res://tests/test_burrow_coop.gd").new()
 func test_opposite_directions_and_both_exits() -> String:
 	var doors := preload("res://tests/test_side_rooms_coop.gd").new()
 	doors._open(true)
-	doors._hw.farm.side_state[ID].stage = "told"
+	doors.Rooms.remove()
+	var held: Dictionary = GameState.side_state
+	GameState.side_state = doors._hw.farm.side_state
+	GameState.side_state[ID].stage = "told"
+	var result: String = _cross(doors)
+	GameState.side_state = held
+	return doors._done(result)
+
+func _cross(doors: RefCounted) -> String:
 	doors._hw.open_hatch(doors._gid)
 	doors._walk(BShift.ID, BShift.DOWN)
 	for exit: Vector2i in [D.UP, D.SHAFT]:
@@ -22,13 +30,17 @@ func test_opposite_directions_and_both_exits() -> String:
 		doors._walk(D.ID, Vector2i(3, 7))
 		doors._tell()
 		if not doors._in(D.ID) or not doors._gw.is_in_area(doors.HOST_ID, BShift.ID):
-			return doors._done("The players could not cross.")
+			return "The players could not cross."
 		doors._walk(D.ID, exit)
+		doors._hw.area_moved(BShift.ID, WalkArea.get_area(BShift.ID).cell_to_world(BShift.DOWN), 0, 0)
+		doors._hw.leave_area(doors.HOST_ID)
 		doors._leave()
+		doors._hw.area_moved(D.ID, WalkArea.get_area(D.ID).cell_to_world(Vector2i(3, 7)), 0, 0)
 		doors._walk(BShift.ID, land)
-		if not doors._in(BShift.ID) or doors._hw._side_refused.has(doors._gid):
-			return doors._done("Guest refused at %s." % exit)
-	return doors._done("")
+		doors._tell()
+		if not doors._in(BShift.ID) or doors._hw._side_refused.has(doors._gid) or not doors._gw.is_in_area(doors.HOST_ID, D.ID):
+			return "Guest refused at %s." % exit
+	return ""
 
 func test_guest_alone_and_three_each() -> String:
 	for share: bool in [false, true]:
