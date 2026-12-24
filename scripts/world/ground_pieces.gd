@@ -19,8 +19,10 @@ const TUFT_MOST: float = 0.75
 const TUFT_REACH_M: float = 3.0
 const LAWN_HALF_M: float = 44.0
 ## Earth at a pad's corners stands this much over the pad's own rim, so nobody's feet vanish in it.
-const DRIFT_OVER_M: float = 0.028
+const DRIFT_OVER_M: float = 0.022
 const DRIFT_TALL_M: float = 0.16
+## On the low side of a pad it stays ankle high instead of reaching the rim, as people walk through it.
+const DRIFT_MOST_M: float = 0.10
 const PAD_HALF_M: float = 2.0
 const PAD_ROUND_M: float = 0.55
 const CAL_RIM_M: float = 0.046
@@ -115,25 +117,31 @@ static func layout_clods(world_seed: int, taken: Dictionary[Vector2i, bool]) -> 
 	return out
 
 
-## How much of the ground round `at` is the farm's lawn, 0 to 1.
-static func lawn_at(at: Vector2) -> float:
+## How much of the ground round `at` is the farm's lawn, 0 to 1. `seen` keeps the points looked at,
+## TUFT_REACH_M apart, between calls: asking every one afresh took most of the build's time.
+static func lawn_at(at: Vector2, seen: Dictionary[Vector2i, bool]) -> float:
+	var near := Vector2i((at / TUFT_REACH_M).round())
 	var count: int = 0
 	for x: int in [-1, 0, 1]:
 		for z: int in [-1, 0, 1]:
-			count += int(BiomeData.biome_at(at + Vector2(x, z) * TUFT_REACH_M) == &"farm")
+			var point: Vector2i = near + Vector2i(x, z)
+			if not seen.has(point):
+				seen[point] = BiomeData.biome_at(Vector2(point) * TUFT_REACH_M) == &"farm"
+			count += int(seen[point])
 	return count / 9.0
 
 
 ## Single tufts where the lawn thins out into the soil round it.
 static func layout_tufts(world_seed: int, taken: Dictionary[Vector2i, bool]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var seen: Dictionary[Vector2i, bool] = {}
 	var steps: int = roundi(LAWN_HALF_M / TUFT_STEP_M)
 	for i: int in range(-steps, steps + 1):
 		for j: int in range(-steps, steps + 1):
 			if _dice(world_seed, i, j, 11) > 0.62:
 				continue
 			var at: Vector2 = Vector2(i, j) * TUFT_STEP_M + (Vector2(_dice(world_seed, i, j, 12), _dice(world_seed, i, j, 13)) - Vector2.ONE * 0.5) * TUFT_STEP_M
-			var lawn: float = lawn_at(at)
+			var lawn: float = lawn_at(at, seen)
 			if lawn < TUFT_LEAST or lawn > TUFT_MOST or DrawnPaths.on_drawn_path(at, 0.45):
 				continue
 			var cells: Array[Vector2i] = _free(at, 0.25, taken)
@@ -204,7 +212,7 @@ func build(world_seed: int) -> void:
 			var y: float = RoadSurface.ground_m(at, {}, {})
 			var size: Vector3 = Vector3.ONE * float(piece["scale"])
 			if piece.has("rim"):
-				size.y = maxf(float(piece["rim"]) + DRIFT_OVER_M - y, 0.03) / DRIFT_TALL_M
+				size.y = clampf(float(piece["rim"]) + DRIFT_OVER_M - y, 0.03, DRIFT_MOST_M) / DRIFT_TALL_M
 			piece["pose"] = Transform3D(_lie(at) * Basis(Vector3.UP, piece["turn"]).scaled_local(size), Vector3(at.x, y, at.y))
 			piece["colour"] = piece["tint"].srgb_to_linear() * PALEST if piece.has("tint") else _colour(at, 1.04)
 			for cell: Vector2i in piece["cells"]:
@@ -278,10 +286,10 @@ static func clod_mesh() -> ArrayMesh:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var rings: Array[Vector3] = [Vector3(1.0, -0.3, 0.72), Vector3(0.86, 0.55, 1.15)]
 		var pale: Array[Vector3] = [Vector3(1.0, -0.3, 0.95), Vector3(0.84, 0.6, 1.5)]
-		var next: int = _dome(surface, 0, Vector3.ZERO, Vector2(0.17, 0.13), 0.10, 6, rings, Vector2(1.0, 1.35), 0.14)
-		next = _dome(surface, next, Vector3(0.24, 0.0, 0.10), Vector2(0.09, 0.075), 0.07, 5, pale, Vector2(1.0, 1.75), 0.1)
-		next = _dome(surface, next, Vector3(-0.21, 0.0, 0.14), Vector2(0.065, 0.075), 0.05, 5, rings, Vector2(1.0, 1.4), 0.1)
-		_dome(surface, next, Vector3(0.07, 0.0, -0.21), Vector2(0.055, 0.05), 0.045, 5, pale, Vector2(1.0, 1.75), 0.1)
+		var next: int = _dome(surface, 0, Vector3.ZERO, Vector2(0.17, 0.13), 0.10, 5, rings, Vector2(1.0, 1.35), 0.14)
+		next = _dome(surface, next, Vector3(0.24, 0.0, 0.10), Vector2(0.09, 0.075), 0.07, 4, pale, Vector2(1.0, 1.75), 0.1)
+		next = _dome(surface, next, Vector3(-0.21, 0.0, 0.14), Vector2(0.065, 0.075), 0.05, 4, rings, Vector2(1.0, 1.4), 0.1)
+		_dome(surface, next, Vector3(0.07, 0.0, -0.21), Vector2(0.055, 0.05), 0.045, 4, pale, Vector2(1.0, 1.75), 0.1)
 		surface.generate_normals()
 		_clod_mesh = surface.commit()
 	return _clod_mesh
@@ -292,10 +300,10 @@ static func tuft_mesh() -> ArrayMesh:
 	if _tuft_mesh == null:
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var rings: Array[Vector3] = [Vector3(1.0, -0.15, 0.62), Vector3(0.94, 0.42, 0.95), Vector3(0.60, 0.86, 1.16)]
-		var next: int = _dome(surface, 0, Vector3.ZERO, Vector2(0.17, 0.15), 0.15, 8, rings, Vector2(1.0, 1.24), 0.24)
-		next = _dome(surface, next, Vector3(0.17, 0.0, 0.08), Vector2(0.11, 0.12), 0.10, 7, rings, Vector2(1.0, 1.18), 0.24)
-		_dome(surface, next, Vector3(-0.09, 0.0, 0.17), Vector2(0.10, 0.085), 0.075, 7, rings, Vector2(1.0, 1.10), 0.24)
+		var rings: Array[Vector3] = [Vector3(1.0, -0.05, 0.66), Vector3(0.80, 0.68, 1.08)]
+		var next: int = _dome(surface, 0, Vector3.ZERO, Vector2(0.17, 0.15), 0.15, 7, rings, Vector2(1.0, 1.24), 0.24)
+		next = _dome(surface, next, Vector3(0.17, 0.0, 0.08), Vector2(0.11, 0.12), 0.10, 6, rings, Vector2(1.0, 1.18), 0.24)
+		_dome(surface, next, Vector3(-0.09, 0.0, 0.17), Vector2(0.10, 0.085), 0.075, 6, rings, Vector2(1.0, 1.10), 0.24)
 		surface.generate_normals()
 		_tuft_mesh = surface.commit()
 	return _tuft_mesh
