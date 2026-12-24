@@ -401,6 +401,19 @@ func test_a_book_from_before_this_quest_plays_it_to_the_end() -> String:
 		return "" if _b._done(Q) else "An older book should finish it: %s." % _b._steps(Q))
 
 
+func test_a_book_past_the_sums_counts_them_as_done() -> String:
+	return _alone(func() -> String:
+		for stage: String in ["agreed", "counted", "top"]:
+			GameState.elevator_state = ElevatorCase.clean()
+			GameState.elevator_state.stage = stage
+			GameState.elevator_state.left = 0
+			GameState.elevator_state.why = false
+			var want: String = "" if stage == "agreed" else "done"
+			if GameState.elevator_left != want or GameState.elevator_why != want:
+				return "At %s: left '%s', why '%s'." % [stage, GameState.elevator_left, GameState.elevator_why]
+		return "")
+
+
 # --- The top ----------------------------------------------------------------------
 
 func test_the_top_opens_only_at_top() -> String:

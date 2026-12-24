@@ -712,12 +712,13 @@ var elevator_swap: String:
 var elevator_vigil: String:
 	get:
 		return "done" if elevator_state["rested"] or ElevatorMeeting.phase_now(elevator_state) == "over" else ""
+## The Missing Floor (slice 537). An older book may be past these two without having written them down.
 var elevator_left: String:
 	get:
-		return "done" if int(elevator_state["left"]) != 0 else ""
+		return "done" if int(elevator_state["left"]) != 0 or ElevatorCase.ORDER.find(elevator_stage) > ElevatorCase.ORDER.find("agreed") else ""
 var elevator_why: String:
 	get:
-		return "done" if elevator_state["why"] else ""
+		return "done" if elevator_state["why"] or ElevatorCase.ORDER.find(elevator_stage) > ElevatorCase.ORDER.find("agreed") else ""
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}

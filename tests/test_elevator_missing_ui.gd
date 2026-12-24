@@ -226,7 +226,14 @@ func test_a_friends_work_reaches_an_open_page() -> String:
 		await _t._world._frames(2)
 		if page._part != 2 or page._message.text != _glued(ElevatorPage.line("friend_filed")):
 			return "The page should move on: part %d, '%s'." % [page._part, page._message.text]
-		return "")
+		# A press meant for the excuses must not turn the dial that took their place.
+		page._hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
+		page._nudge("stop", 1000)
+		if page._dial["stop"] != 0:
+			return "The dial turned during the hold: %d." % page._dial["stop"]
+		await _wait()
+		page._nudge("stop", 1000)
+		return "" if page._dial["stop"] == 1000 else "The dial should turn after the hold: %d." % page._dial["stop"])
 
 
 func test_the_paid_words_and_the_clues_when_opened_again() -> String:
@@ -300,6 +307,8 @@ func test_the_cars_lamp_is_out_until_the_top_on_every_screen() -> String:
 					var energy: float = (scene.get_node("Sky") as WorldEnvironment).environment.ambient_light_energy
 					if lit == (energy < WalkAreaScene.LAMPS_OUT_ENERGY + 0.05) or lit != (scene._torch.omni_range == WalkAreaState.LIT_TORCH_M):
 						return "At %s the light of %s is %s with a lamp of %s m (guest %s)." % [row[0], room, energy, scene._torch.omni_range, guest]
+					if scene._torch.visible == lit:
+						return "At %s the walker's own lamp in %s is %s (guest %s)." % [row[0], room, "lit" if scene._torch.visible else "out", guest]
 			FarmCommands.guest = false
 			return "")
 		FarmCommands.guest = false

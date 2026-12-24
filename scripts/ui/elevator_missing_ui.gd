@@ -168,7 +168,7 @@ func _leave() -> void:
 
 
 func _nudge(what: String, by: int) -> void:
-	if _busy:
+	if _held():
 		return
 	_dial[what] = clampi(_dial[what] + by, 0, HIGHEST_M)
 	_refresh()

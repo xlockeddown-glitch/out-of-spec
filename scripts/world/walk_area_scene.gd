@@ -12,7 +12,9 @@ const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = WalkArea.REACH_M
 const TOAST_SECONDS: float = 3.0
 ## The car's light with its lamps out. [PLACEHOLDER]
-const LAMPS_OUT_ENERGY: float = 0.2
+const LAMPS_OUT_ENERGY: float = 0.12
+## The walker's own lamp in there [PLACEHOLDER]: the car is small, and a cave's lamp would burn out its walls.
+const CAR_LAMP_ENERGY: float = 0.7
 ## A hazard hint is a longer read, so it stays up by its length [PLACEHOLDER], as in the moon hubs.
 const TIP_SECONDS_PER_CHAR: float = 0.04
 ## Vent visit rewards and map unlock [PLACEHOLDER].
@@ -1033,6 +1035,9 @@ func track_cell() -> void:
 		# The cute look draws with its own copy of the environment, so ask for the one in use.
 		var drawn: Environment = (get_node("Sky") as WorldEnvironment).environment
 		drawn.ambient_light_energy = LAMPS_OUT_ENERGY if lamps_out else float(area.look["ambient_energy"])
+		# The elevator has lamps of its own; the walker's is lit only when those are out.
+		_torch.visible = lamps_out
+		_torch.light_energy = CAR_LAMP_ENERGY
 	var level: int = area.level_of(cell)
 	if level >= 0 and not level in _levels_seen:
 		_levels_seen.append(level)
