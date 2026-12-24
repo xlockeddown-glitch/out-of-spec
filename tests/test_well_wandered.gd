@@ -167,6 +167,8 @@ func test_fifty_seeds() -> String:
 				var stake: Vector2 = P.stake_at(farm)
 				if maxf(absf(stake.x), absf(stake.y)) >= ClaimCase.MAP_EDGE or not is_equal_approx(stake.distance_to(site), 8.0) or Terrain.is_near_water(Terrain.cell_at(stake)) or ClaimCase.in_footprint(stake, 1.0):
 					return "Bad stake %s at seed %d" % [stake, seed_value]
+				if Structures.rock_at(Terrain.cell_at(stake), farm.dug, farm.stone_pieces, seed_value):
+					return "Stake in a rock at %s, seed %d" % [stake, seed_value]
 				if not P.gauge_at(farm).is_equal_approx(site + Vector2(0, 2.8)): return "Gauge moved."
 				for at: Vector2 in [ClaimCase.ROVER_AT, ClaimCase.PUDDLE_AT, ClaimCase.BOARD_AT, ClaimCase.FLAG_AT, ClaimCase.MARK_AT, ClaimCase.ROZ_AT, ClaimCase.POST_AT, ClaimCase._v(pair), stake, P.gauge_at(farm)]:
 					if at.distance_to(P.HATCH_AT) < 2.8: return "Too close to %s" % at
@@ -207,6 +209,31 @@ func test_stake_moves_and_plate_sits_on_base() -> String:
 		if not is_equal_approx(bottom, ClaimPatch.ground(site).y + WellSite.PLATE_SIZE.y): why += "Paint off the plate."
 		props.free()
 		return why)
+
+func test_stake_steps_off_rocks_and_survives_a_full_ring() -> String:
+	return First.new()._with_farm(func(farm: Node, _w: Node) -> String:
+		farm.quest_state[P.ID] = {}
+		var rock := Vector2.INF
+		for id: Variant in FarmBoulders.layout(farm.world_seed):
+			if id is StringName:
+				rock = FarmBoulders.layout(farm.world_seed)[id]
+				break
+		if not rock.is_finite(): return "No boulder to try."
+		# Put the well so that the first choice is the middle of a boulder.
+		var site: Vector2 = rock
+		for i: int in 8:
+			site = rock - P.LINE_M * (site - ClaimCase.CENTER).normalized()
+		farm.well_state = {"stage": "done", "site": [site.x, site.y]}
+		if (site + P.LINE_M * (site - ClaimCase.CENTER).normalized()).distance_to(rock) > 0.5: return "The try missed the boulder."
+		var stake: Vector2 = P.stake_at(farm)
+		if Structures.rock_at(Terrain.cell_at(stake), farm.dug, farm.stone_pieces, farm.world_seed) or not is_equal_approx(stake.distance_to(site), P.LINE_M): return "Stake left in the boulder."
+		# Dig the whole ring: the first dry spot on the map still holds the stake.
+		var want := Vector2.INF
+		for i: int in 16:
+			var at: Vector2 = site + P.LINE_M * (site - ClaimCase.CENTER).normalized().rotated(i * TAU / 16)
+			farm.dug[Terrain.cell_at(at)] = 1
+			if not want.is_finite() and maxf(absf(at.x), absf(at.y)) < ClaimCase.MAP_EDGE and not Terrain.is_near_water(Terrain.cell_at(at)): want = at
+		return "" if want.is_finite() and P.stake_at(farm).is_equal_approx(want) else "A full ring lost the stake.")
 
 func test_gauge_yields_to_a_nearer_hatch() -> String:
 	return First.new()._with_farm(func(farm: Node, w: Node) -> String:
@@ -266,6 +293,13 @@ func test_pump_and_gauge() -> String:
 	for child: Node in farm.get_children():
 		if child is SideCardUI:
 			pages += 1
+			# A friend's wrong sum puts a hint on this card. The number half typed here stays.
+			GameState.side_state[P.ID].found = 15
+			GameState.side_changed.emit()
+			child._number.text = "7."
+			GameState.side_state[P.ID].merge({"found": 15 | P.HINT_BIT, "value": 15.0}, true)
+			GameState.side_changed.emit()
+			if not is_instance_valid(child._number) or not child._number.is_inside_tree() or child._number.text != "7.": why += " A friend's sum wiped a half-typed number."
 			child._shell.note.text = P.hint("asked", 15.0)
 			GameState.side_state[P.ID].stage = "summed"
 			GameState.side_changed.emit()
