@@ -1556,7 +1556,16 @@ func _build_airing_cupboard_props() -> void:
 	room.build(area)
 	for spot: String in AiringCupboard.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("see_" + spot)]
-		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, _toast.bind(AiringCupboard.line(spot)), "cupboard:" + spot, true)
+		var use: Callable = _on_breathing_gap if spot == "breathing_gap" else _toast.bind(AiringCupboard.line(spot))
+		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, use, "cupboard:" + spot, true)
+
+
+## Slice 607: the gaps have a page once the crack is open.
+func _on_breathing_gap() -> void:
+	if GameState.side_state[HillQuests.ID].stage in HillQuests.STAGES.slice(1):
+		SideCardUI.open_for(self, HillQuests.ID, HillQuests.room_card)
+	else:
+		_toast(AiringCupboard.line("breathing_gap"))
 
 
 ## The singing cave (slice 462): the stones and the curtains are clicked or walked up to.

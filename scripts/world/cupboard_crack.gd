@@ -54,9 +54,12 @@ const BED_M: float = 0.68
 const LEAN_M: float = 0.26
 const NOTCH_M: float = 1.5
 const SIDES: int = 52
+const STRIP_Y: float = 2.1
+const STRIP_Z: float = 1.25
 
 var _body := StaticBody3D.new()
 var _drawn: MeshInstance3D
+var _strip := SilkStrip.new()
 var _settle: int = UmbraCamp.SETTLE_FRAMES
 var width: float = 0.0
 
@@ -69,6 +72,7 @@ static func build() -> CupboardCrack:
 	rock._body.collision_layer = 0  # _physics_process() turns it on.
 	rock.add_child(rock._body)
 	rock._stones()
+	rock._hang_strip()
 	rock.refresh()
 	return rock
 
@@ -81,8 +85,11 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var gap: float = 1.35 if AiringCupboard.is_open(GameState) else (0.17 if VoteCase.stage_of(GameState) == "settled" else 0.05)
+	_strip.visible = VoteCase.stage_of(GameState) == "settled"
 	if width == gap:
 		return
+	if width > 0.1 and gap > width and is_inside_tree() and not GameSettings.reduced_effects():
+		_puff()  # The crowbar has just been at it.
 	width = gap
 	if _drawn:
 		_drawn.free()
@@ -182,6 +189,42 @@ func _rope(st: SurfaceTool) -> void:
 		UmbraCamp._tube(st, cord[i], cord[i + 1], Vector2.ONE * 0.055, CORD)
 	for at: Vector3 in [cord[-1], cord[3], cord[5]]:
 		UmbraCamp._tube(st, at, at + Vector3.UP * 0.17, Vector2.ONE * 0.11, CORD)
+
+
+## Ferro's strip of silk (slice 607), on a peg in the third bed, one step to the side of the mouth.
+func _hang_strip() -> void:
+	var angle: float = 0.0
+	while _outline(2, angle, 1.0).y < STRIP_Z:
+		angle += 0.01
+	_strip.position = Vector3(_outline(2, angle, 1.0).x + SilkStrip.PEG_M - 0.06, STRIP_Y, STRIP_Z)
+	add_child(_strip)
+
+
+## A short puff of dust at the mouth.
+func _puff() -> void:
+	var dust := CPUParticles3D.new()
+	dust.name = "Puff"
+	var grain := SphereMesh.new()
+	grain.radius = 0.11
+	grain.height = 0.22
+	grain.radial_segments = 6
+	grain.rings = 3
+	grain.material = TunnelLook.flat_mat(CRUST)
+	dust.mesh = grain
+	dust.amount = 18
+	dust.lifetime = 0.9
+	dust.one_shot = true
+	dust.explosiveness = 0.9
+	dust.direction = Vector3(1, 0.5, 0)
+	dust.spread = 40.0
+	dust.initial_velocity_min = 0.8
+	dust.initial_velocity_max = 2.0
+	dust.gravity = Vector3.DOWN * 1.6
+	dust.scale_amount_min = 0.4
+	dust.position = Vector3(MOUTH.x - CENTER.x, 0.7, 0)
+	add_child(dust)
+	dust.finished.connect(dust.queue_free)
+	dust.emitting = true
 
 
 ## Fallen stones, most of them below the cliff, and moss where the warm air comes out.

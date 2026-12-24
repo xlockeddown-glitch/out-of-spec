@@ -39,6 +39,8 @@ func build(area: WalkArea) -> void:
 	props.pea_trough(area.cell_to_world(Room.CELLS.pea_wall))
 	props.sock(area.cell_to_world(Room.CELLS.sock))
 	props.washing_lines()
+	props.plate(area.cell_to_world(Room.CELLS.breathing_gap))
+	props.follow_quest()
 	props.rope(hole + Vector3(-0.82, 0, -0.45), top)
 	props.crack(area.cell_to_world(Room.EXIT) + Vector3(0, 0, 1))
 	_sun(top, bench + Vector3(0, 0.42, -0.98))
