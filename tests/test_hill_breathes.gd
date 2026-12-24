@@ -289,6 +289,17 @@ func _on_farm(world: RefCounted, farm: Node) -> String:
 			await world._stand(GroundfallCamp.stand_at(off[0]) + off[1])
 			if not farm.verb_target().has("groundfall") or GroundfallUI.nearest_person() != off[0]:
 				return "At '%s' the old page for %s is out of reach." % [stage, off[0]]
+	# 1.5 m from Dov: towards the hatch the prompt still names Dov, and telling Dov is what it does.
+	# Towards Tamsin or Posy one of those is nearer, so the talk there isn't Dov's.
+	for to: Array in [[GroundfallCase.HATCH_AT, "dov"], [GroundfallCamp.stand_at("tamsin"), "tamsin"], [GroundfallCamp.stand_at("posy"), "posy"]]:
+		var dov: Vector2 = GroundfallCamp.stand_at("dov")
+		await world._stand(dov + dov.direction_to(to[0]) * 1.5)
+		var there: Dictionary = farm.verb_target()
+		if not there.has("hill" if to[1] == "dov" else "groundfall") or there.verb != GroundfallUI.verb() or GroundfallUI.nearest_person() != to[1]:
+			return "Between Dov and %s E is %s." % [to[1], there]
+	var way: Dictionary = QuestGuide.where_is(DataManager.get_value(&"quest_places", "steps/%s/open" % ID))
+	if way.get("at", Vector2.ZERO) != CupboardCrack.MOUTH:
+		return "The arrow for the crowbar goes to %s." % way
 	var rock: CupboardCrack = farm.find_child("CupboardCrack", true, false)
 	_put(GameState, "")
 	GameState.side_changed.emit()
@@ -302,6 +313,9 @@ func _on_farm(world: RefCounted, farm: Node) -> String:
 		await world._frames(3)
 		if GameState.side_state[ID].stage != deed[1]:
 			return "E at %s left it at '%s'." % [deed[0], GameState.side_state[ID].stage]
+	why = _swing(rock._strip)
+	if why != "":
+		return why
 	if rock.width < 1.0 or world._verb(farm) != AiringCupboard.line("enter"):
 		return "The crack didn't open in front of the player."
 	if (rock.find_child("Puff*", true, false) != null) == GameSettings.reduced_effects():
@@ -316,6 +330,28 @@ func _on_farm(world: RefCounted, farm: Node) -> String:
 		return "E at the barometer opened no page with two readings."
 	card.free()
 	return ""
+
+
+## Ferro's strip on the rock, with all effects on: it goes over bit by bit, and sways once it leans.
+func _swing(strip: SilkStrip) -> String:
+	var held: Array = [GameClock.elapsed_days, GameSettings.reduced_effects()]
+	GameSettings.set_reduced_effects(false)
+	var why: String = ""
+	for hour: float in [9.0, 15.0, 22.0]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(12, hour)
+		var before: float = strip._shown
+		strip._process(0.1)
+		if absf(strip._shown - before) > 0.0701:
+			why = "At %s o'clock the strip jumps from %s to %s." % [hour, before, strip._shown]
+		var swayed: bool = false
+		for i: int in 60:
+			strip._process(0.1)
+			swayed = swayed or strip._part.rotation.x != 0.0
+		if not is_equal_approx(strip._shown, SilkStrip.lean(hour)) or (hour < 18.0 and not swayed):
+			why = "At %s o'clock the strip on the rock shows %s, swaying: %s." % [hour, strip._shown, swayed]
+	GameSettings.set_reduced_effects(held[1])
+	GameClock.elapsed_days = held[0]
+	return why
 
 
 static func _card(parent: Node) -> SideCardUI:
