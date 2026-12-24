@@ -802,6 +802,17 @@ func _scatter() -> String:
 				expected[pos] = true
 	if expected.is_empty() or not kept.has_all(expected.keys()):
 		return "The rest of the deck changed"
+	# None of the moon's own stones reaches the rope today, so put one there and one well away.
+	var stones: Array[MeshInstance3D] = []
+	for at: Vector3 in [UmbraLedge.deck().spot, UmbraLedge.deck().spot + Vector3.RIGHT * 30]:
+		var stone := MeshInstance3D.new()
+		stone.mesh = BoxMesh.new()
+		stone.position = at
+		hub.get_node("RegolithScatter").add_child(stone)
+		stones.append(stone)
+	UmbraLedge.mount(hub)
+	if stones[0].visible or not stones[1].visible:
+		return "A stone in the rope's way must go, and only that one"
 	return ""
 
 
