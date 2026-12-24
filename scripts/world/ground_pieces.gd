@@ -314,8 +314,12 @@ static func heap_mesh() -> ArrayMesh:
 	if _heap_mesh == null:
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var rings: Array[Vector3] = [Vector3(1.0, -0.2, 0.9), Vector3(0.80, 0.42, 0.98), Vector3(0.45, 0.88, 1.05)]
-		_dome(surface, 0, Vector3.ZERO, Vector2(1.15, 0.52), DRIFT_TALL_M, 14, rings, Vector2(1.0, 1.08), 0.16)
+		# Thin at the edge, so it runs out into the ground, and lumpy, so it is no neat oval.
+		var rings: Array[Vector3] = [Vector3(1.0, -0.12, 0.97), Vector3(0.66, 0.36, 0.99), Vector3(0.34, 0.84, 1.03)]
+		var low: Array[Vector3] = [Vector3(1.0, -0.12, 0.97), Vector3(0.55, 0.62, 1.0)]
+		var next: int = _dome(surface, 0, Vector3.ZERO, Vector2(0.95, 0.56), DRIFT_TALL_M, 11, rings, Vector2(1.0, 1.05), 0.26)
+		next = _dome(surface, next, Vector3(0.74, 0.0, 0.10), Vector2(0.52, 0.38), DRIFT_TALL_M * 0.62, 7, low, Vector2(1.0, 1.04), 0.22)
+		_dome(surface, next, Vector3(-0.70, 0.0, 0.16), Vector2(0.44, 0.34), DRIFT_TALL_M * 0.5, 7, low, Vector2(1.0, 1.04), 0.22)
 		surface.generate_normals()
 		_heap_mesh = surface.commit()
 	return _heap_mesh
