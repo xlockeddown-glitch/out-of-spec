@@ -26,7 +26,7 @@ static func build() -> WalkArea:
 const DOOR: String = "nought_hatch"
 const ROPE: String = "nought_hoist"
 const FRONT := PatchQuests.HATCH_AT + Vector2(1.3, 1.3)
-const BACK := PatchQuests.HATCH_AT - Vector2(1.3, 1.3)
+const BACK := PatchQuests.HATCH_AT - Vector2(2, 2)
 
 static func is_open(farm: Node) -> bool:
 	return farm.side_state.get(PatchQuests.ID, SideCase.EMPTY).stage in ["open", "measured", "told", "settled"]
