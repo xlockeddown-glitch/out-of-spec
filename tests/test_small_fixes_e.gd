@@ -148,3 +148,86 @@ func test_lobby_exit_words_clear_the_rack_and_wall() -> String:
 			return "" if gap >= 20.0 and inside >= 0.0 else "Rack gap %.1f px, sign %.1f px inside the left wall at 1600 × 900." % [gap, inside]
 		)
 	)
+
+
+func _shaft_peeks_over_wall(camera: Camera3D, parts: Array[Node], wall: Vector3) -> String:
+	var edge: Vector2 = camera.unproject_position(wall)
+	var along: Vector2 = camera.unproject_position(wall + Vector3.RIGHT) - edge
+	for mesh: MeshInstance3D in parts:
+		if not mesh.is_visible_in_tree():
+			continue
+		var box: AABB = mesh.get_aabb()
+		for corner: int in 8:
+			var screen: Vector2 = camera.unproject_position(mesh.to_global(box.get_endpoint(corner)))
+			var wall_y: float = edge.y + along.y * (screen.x - edge.x) / along.x
+			if screen.y < wall_y - 0.5:
+				return "%s rises %.1f pixels above the wall." % [mesh.name, wall_y - screen.y]
+	return ""
+
+
+func _shaft_covers_gap(camera: Camera3D, parts: Array[Node], gate_z: float) -> String:
+	for x: float in [-1.05, -0.5, 0.0, 0.5, 1.05]:
+		for y: float in [0.85, 1.15, 1.45]:
+			var point := Vector3(x, y, gate_z)
+			var direction: Vector3 = camera.project_ray_normal(camera.unproject_position(point))
+			var covered: bool = false
+			for mesh: MeshInstance3D in parts:
+				if mesh.is_visible_in_tree() and _hits_mesh(mesh, point, point + direction * 5.0):
+					covered = true
+					break
+			if not covered:
+				return "The open gate ray from %s misses the shaft." % point
+	return ""
+
+
+func _hits_mesh(part: MeshInstance3D, start: Vector3, end: Vector3) -> bool:
+	var a: Vector3 = part.to_local(start)
+	var b: Vector3 = part.to_local(end)
+	if part.get_aabb().intersects_segment(a, b) == null:
+		return false
+	var faces: PackedVector3Array = part.mesh.get_faces()
+	for i: int in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
+
+
+func test_the_lobby_shaft_is_hidden_above_the_gate() -> String:
+	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
+	return await ui._in_room(ElevatorRooms.LOBBY_ID, "running", func(scene: WalkAreaScene) -> String:
+		var half: float = (scene.area.height() - 2) * WalkArea.CELL_M / 2.0
+		var backing: Node = scene._elevator.get_node_or_null("ShaftBacking")
+		if backing == null:
+			# The original backing was the third mesh on the room itself.
+			backing = scene._elevator.get_child(3)
+		var parts: Array[Node] = [backing] if backing is MeshInstance3D else backing.find_children("*", "MeshInstance3D", true, false)
+		var problem: String = _shaft_peeks_over_wall(scene.camera, parts, Vector3(0, ElevatorRoom.WALL_M, -half))
+		if problem != "":
+			return problem
+		return _shaft_covers_gap(scene.camera, parts, -half)
+	)
+
+
+func test_the_car_shaft_stays_under_the_wall_through_the_ride() -> String:
+	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
+	return await ui._in_room(ElevatorRooms.CAR_ID, "running", func(scene: WalkAreaScene) -> String:
+		var room: ElevatorRoom = scene._elevator
+		var parts: Array[Node] = room.shaft.find_children("*", "MeshInstance3D", true, false)
+		var now: float = GameClock.elapsed_days
+		var trip: Dictionary = { "from": ElevatorCase.LOBBY, "to": ElevatorCase.TOP, "left": now }
+		var state: Dictionary = GameState.elevator_state.duplicate()
+		state.car = trip
+		var duration: float = ElevatorCase.ride_days(trip.from, trip.to)
+		var moved: bool = false
+		var first: Mesh = room.shaft._rock[0].mesh
+		var wall_top: float = room.car.parts["body"].get_aabb().end.y
+		for step: int in range(101):
+			room.update_car(state, now + duration * step / 100.0, 0.0)
+			moved = moved or room.shaft._rock[0].mesh != first
+			var problem: String = _shaft_peeks_over_wall(scene.camera, parts, Vector3(0, wall_top, -2.95))
+			if problem == "":
+				problem = _shaft_covers_gap(scene.camera, parts, ElevatorProps.GATE_Z)
+			if problem != "":
+				return "At %s m, %s" % [room.shaft.height_m, problem]
+		return "" if moved and is_equal_approx(room.shaft.height_m, ElevatorCase.height_of(ElevatorCase.TOP)) else "The rock did not move from the lobby to the top."
+	)
