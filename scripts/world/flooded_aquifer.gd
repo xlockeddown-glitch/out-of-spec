@@ -27,7 +27,6 @@ const PLAN_PIPES: int = 2
 ## Pool water & silt material parameters (sourced from AquiferLook) [PLACEHOLDER].
 const SHALLOW_ALPHA: float = AquiferLook.WATER_SHALLOW_ALPHA
 const DEEP_ALPHA: float = AquiferLook.WATER_DEEP_ALPHA
-const SEAL_SHEET_ALPHA: float = AquiferLook.SEAL_SHEET_ALPHA
 const SHALLOW_ROUGHNESS: float = AquiferLook.WATER_SHALLOW_ROUGHNESS
 const DEEP_ROUGHNESS: float = AquiferLook.WATER_DEEP_ROUGHNESS
 const SILT_ROUGHNESS: float = AquiferLook.SILT_ROUGHNESS
