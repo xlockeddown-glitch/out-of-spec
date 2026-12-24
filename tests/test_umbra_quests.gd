@@ -704,3 +704,41 @@ func _line_page() -> String:
 
 func test_the_two_decimal_desk() -> String:
 	return await _pages._play(false, "blinked", Q.spot(0), _line_page)
+
+
+func _friend_at_the_desk() -> String:
+	_blink(GameState)
+	var page: UmbraTalkUI = await _open_talk()
+	if page == null or page._wheels.keys.size() != 4:
+		return "Blink needs tenths."
+	_line(GameState)
+	GameState.umbra_state.strips.clear()
+	GameState.umbra_state.strip_posts.clear()
+	GameState.umbra_changed.emit()
+	if page._dial.visible or not page._buttons.name.has_focus():
+		return "No safe stop while waiting for measurements."
+	GameState.umbra_state = UmbraCase.with_strip(GameState.umbra_state, 7, 3)
+	GameState.umbra_state.matched = true
+	GameState.umbra_changed.emit()
+	if page._ask != Q.SPEED or not page._dial.visible or not page._wheels.keys[0].has_focus():
+		return "The arriving strips did not open the dial safely."
+	for key: Key in [KEY_1, KEY_PERIOD, KEY_9, KEY_3]:
+		_pages._root().push_input(_pages._world._press(key))
+	if not is_equal_approx(page._wheels.answer(), 1.93):
+		return "A friend finished Blink and left the speed dial in tenths."
+	_push(JOY_AXIS_LEFT_X, -1.0)
+	_pages._root().push_input(_pages._world._press(KEY_8))
+	if not is_equal_approx(page._wheels.answer(), 1.83):
+		return "Stepping back changed the wrong digit."
+	page._hold_until = 0
+	page._buttons.report.grab_focus()
+	GameState.umbra_state.line_seconds = 20.0
+	GameState.umbra_changed.emit()
+	page._buttons.report.pressed.emit()
+	if not page._wheels.keys[0].has_focus() or Q.waiting(GameState.umbra_state) or page._wheels.answer() != 0.0:
+		return "The old Report press cost a wait on a friend's width page."
+	return ""
+
+
+func test_friend_changes_an_open_desk() -> String:
+	return await _pages._play(false, "viewed", Q.spot(0), _friend_at_the_desk)

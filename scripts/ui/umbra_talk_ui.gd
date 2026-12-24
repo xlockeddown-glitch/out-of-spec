@@ -54,15 +54,29 @@ func _build(column: VBoxContainer) -> void:
 		_button(sizes, str(km), UmbraQuests.words("paper").format({"km": SP811.number(km, 1)}), _lay.bind(km))
 	_cover = _text(tray, "")
 	_dial = _row(column)
-	_wheels = CurioWheels.new({"kind": CurioCase.NOISEMAKER, "decimals": 2 if UmbraStone.is_open(GameState) else 1})
-	_dial.add_child(_wheels)
-	for i: int in _wheels.keys.size():
-		_buttons["digit%d" % i] = _wheels.keys[i]
+	_set_wheels(2 if UmbraStone.is_open(GameState) else 1)
 	_unit = _text(_dial, "", _layout.title)
 	_unit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # Or the row gives it the width of one letter.
 	_text(_dial, UmbraQuests.words("cost"))
 	_button(column, "report", UmbraQuests.words("report"), _report)
+
+
+func _set_wheels(decimals: int) -> void:
+	if _wheels != null:
+		_wheels.queue_free()
+		_dial.remove_child(_wheels)
+	_wheels = CurioWheels.new({"kind": CurioCase.NOISEMAKER, "decimals": decimals})
+	_dial.add_child(_wheels)
+	_dial.move_child(_wheels, 0)
+	for i: int in _wheels.keys.size():
+		_buttons["digit%d" % i] = _wheels.keys[i]
+	# Keep the last digit before Report and Close when a friend finishes Blink.
+	for key: String in ["report", "close"]:
+		if _buttons.has(key):
+			var button: Button = _buttons[key]
+			_buttons.erase(key)
+			_buttons[key] = button
 
 
 func _draw_moon() -> void:
@@ -84,11 +98,14 @@ func _refresh() -> void:
 	var next: int = UmbraQuests.question(GameState) if _who == UmbraQuests.HESTER else -1
 	var changed: bool = next != _ask
 	if changed:
+		if next in [UmbraQuests.SPEED, UmbraQuests.SHADE]:
+			if _wheels.keys.size() < 5:
+				_set_wheels(2)
+			if _ask != -1:
+				_hold_until = Time.get_ticks_msec() + HOLD_MS
 		_ask = next
 		_wheels.retry()
 		_wheels._clear_digits()
-	_buttons.name.visible = _who == UmbraQuests.HESTER and UmbraMeters.stage_index(state) >= UmbraCase.ORDER.find("timed")
-	_title.visible = not _buttons.name.visible
 	_speech.text = PlayerText.glue(UmbraQuests.say(GameState, _who))
 	_hint.text = UmbraQuests.last_hint(state) if _who == UmbraQuests.HESTER else ""
 	_hint.visible = _hint.text != ""
@@ -97,6 +114,8 @@ func _refresh() -> void:
 		_dial.visible = not UmbraQuests.reading(state, GameState.world_seed, GameClock.elapsed_days).is_empty()
 	elif _ask == UmbraQuests.SHADE:
 		_dial.visible = true
+	_buttons.name.visible = _who == UmbraQuests.HESTER and not _dial.visible and (_ask == UmbraQuests.SPEED or UmbraMeters.stage_index(state) >= UmbraCase.ORDER.find("timed"))
+	_title.visible = not _buttons.name.visible
 	_paper.visible = _dial.visible and _ask == UmbraQuests.MOON
 	_buttons["report"].visible = _dial.visible or (_ask == UmbraQuests.MARKS and not UmbraMeters.passed_list(state).is_empty())
 	_unit.text = UmbraQuests.words("unit_moon" if _ask == UmbraQuests.MOON else "unit_loss")
