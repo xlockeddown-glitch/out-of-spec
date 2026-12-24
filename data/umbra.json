@@ -54,6 +54,23 @@
 	"meter_pages": {
 		"_note": "[PLACEHOLDER] Slice 563: reach at the Sun card and the meter rack, the hours with a Sun to look at, and every line of the two commands and the two pages. Read by UmbraMeters and the meter pages.",
 		"reach_m": 3.0,
+		"before_s": 30,
+		"hold_ms": 450,
+		"look_every_s": 0.5,
+		"round_lux": 10,
+		"axis_step_lux": 10000,
+		"layout": {
+			"layer": 90, "shade": "#140d14ad", "panel": "#243337", "border": 3, "radius": 12, "margin": 18,
+			"width": 1470, "inset": 24, "gap": 10, "column_gap": 8, "viewer_gap": 6, "card_gap": 32,
+			"text": 22, "title": 32, "reading": 56, "reading_height": 90, "status_height": 32,
+			"answer_height": 60, "close_width": 170, "button_height": 46, "rack_width": 430,
+			"rack_gap": 24, "days_across": 2, "graph_height": 120, "side_width": 240,
+			"graph_text": 18, "left": 130, "edge": 8, "seconds_height": 24, "seconds_width": 80,
+			"stroke": 2, "lux_ticks": [0.0, 0.5, 1.0]
+		},
+		"bad_clock": "The farm's clock is not a real time.",
+		"selected": "> {name} <",
+		"seconds": "{s} s",
 		"day_from_h": 8,
 		"day_until_h": 17,
 		"verb_card": "Test the viewers",
@@ -108,7 +125,6 @@
 		"lowest": "Lowest: {lux} lux",
 		"down": "Down mark: {s} s",
 		"up": "Up mark: {s} s",
-		"lux": "lux",
 		"no_strip": "Nothing written yet. Put the meters out and be anywhere: each pass writes its own strip."
 	}
 }

@@ -236,9 +236,9 @@ static func _pass_by(value: Variant, after_s: float, now: float) -> bool:
 ## Why a saved umbra_state can't be loaded, or "". `now` is the save's own clock, in farm days.
 ## Keys an older save didn't have count as clean, as filled() makes them; an unknown key is refused.
 static func problem(raw: Variant, now: float) -> String:
-	# A broken clock would let any later time through.
-	if not is_finite(now):
-		return "'umbra_state' can't be read without a real clock."
+	# Only the empty book can precede day one on a running farm.
+	if not is_finite(now) or (now < 0.0 and (now <= -1.0 or not raw is Dictionary or raw != clean())):
+		return UmbraMeters.line("bad_clock")
 	if not _only_from(raw, KEYS):
 		return "'umbra_state' must be a dictionary with only its own keys."
 	# A clock before the first day still loads a book with nothing under way.

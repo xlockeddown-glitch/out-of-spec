@@ -1998,7 +1998,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 ## farm days, for a caller that looks before GameClock is set to it; null when there is none.
 func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = null) -> String:
 	if now != null and not ((now is int or now is float) and is_finite(now) and now >= 0):
-		return "The farm's clock is not a real time."
+		return UmbraMeters.line("bad_clock")
 	for key: String in ["world_seed", "rng_state"]:
 		if typeof(data.get(key)) != TYPE_INT:
 			return "'%s' is missing or not an integer." % key
@@ -2376,7 +2376,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	if data.has("elevator_state") and ElevatorCase.problem(data["elevator_state"]) != "":
 		return ElevatorCase.problem(data["elevator_state"])
 	# Slice 560
-	var umbra_now: float = GameClock.elapsed_days if now == null else float(now)
+	var umbra_now: float = maxf(GameClock.elapsed_days, 0.0) if now == null else float(now)
 	var umbra_problem: String = UmbraCase.problem(data["umbra_state"], umbra_now) if data.has("umbra_state") else ""
 	if umbra_problem != "":
 		return umbra_problem
