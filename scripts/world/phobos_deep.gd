@@ -250,32 +250,17 @@ func _build_deck(day: int) -> void:
 	floor_body.add_child(floor_shape)
 	_deck_root.add_child(floor_body)
 
-	var floor_mat: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_GRATE)
-	var wall_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_DECK_WALL)
-	var trim_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_DECK_EDGE)
 	var cell_m: float = PhobosDepth.CELL_M
 	var wall_h: float = PhobosDepth.WALL_HEIGHT_M
 
-	var cute: bool = CuteLook.enabled()
-	if cute:
-		DeepDeckLook.add(_deck_root, grid, cell_m, wall_h, 0.75, MoonLook.PHOBOS_DEEP)
+	# The southern row is cut low, so the rooms can be seen.
+	DeepDeckLook.add(_deck_root, grid, cell_m, wall_h, 0.75, MoonLook.PHOBOS_DEEP)
 	for y: int in PhobosDepth.HEIGHT:
-		var line: String = grid[y]
 		for x: int in PhobosDepth.WIDTH:
 			var cell := Vector2i(x, y)
-			var at: Vector3 = PhobosDepth.cell_to_world(cell)
-			if line[x] == "." and cute:
-				continue
-			elif line[x] == ".":
-				_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, 0.10, cell_m)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
-			elif _touches_floor(grid, cell):
-				# Bulkhead wall box with solid collider so the walker stays in the rooms.
-				# South-most wall rows use lower cutaway height for clear isometric view.
-				var h: float = 0.75 if y >= PhobosDepth.HEIGHT - 1 else wall_h
-				if not cute:
-					_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, h, cell_m)), at + Vector3(0.0, h * 0.5, 0.0), wall_mat))
-				if h >= wall_h and not cute:
-					_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m + 0.04, 0.14, cell_m + 0.04)), at + Vector3(0.0, h - 0.12, 0.0), trim_mat))
+			if grid[y][x] != "." and _touches_floor(grid, cell):
+				var at: Vector3 = PhobosDepth.cell_to_world(cell)
+				# A solid collider keeps the walker in the rooms.
 				var body := StaticBody3D.new()
 				body.collision_layer = 1
 				var shape := CollisionShape3D.new()
