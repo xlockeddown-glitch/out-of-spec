@@ -271,6 +271,8 @@ func _camp_pose(front: float, reach: float, spread: float) -> void:
 		var give: Vector2 = CAMP_GIVE[npc_id][i]
 		_legs[i].position.z = side * front * CAMP_STRIDE_M
 		_legs[i].rotation.x = -side * front * STRIDE_TURN
+		if npc_id == "tallulah":  # Short legs and big shoes: she picks her foot up as it swings.
+			_legs[i].position.y = _hip_m + 0.05 * maxf(side * front, 0.0)
 		if npc_id in CAMP_LEANERS:
 			var step: float = side * front * LEAN_M
 			_legs[i].position = Vector3(_legs[i].position.x, maxf(_upper.position.y - _hip_m, 0.0), step)  # A hop takes the feet along.
