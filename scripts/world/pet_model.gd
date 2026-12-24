@@ -150,7 +150,7 @@ func _foot(hip: Vector3, size: Vector3, color: Color, parent: Node3D) -> void:
 
 
 static func _box(at: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
-	var made: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.3) if CuteLook.enabled() else TunnelLook.box(size), at, TunnelLook.flat_mat(color))
+	var made: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.3), at, TunnelLook.flat_mat(color))
 	parent.add_child(made)
 	return made
 
@@ -160,16 +160,16 @@ func _drum(at: Vector3, radius: float, height: float, color: Color) -> MeshInsta
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
-	mesh.radial_segments = 24 if CuteLook.enabled() else 12
+	mesh.radial_segments = 24
 	mesh.rings = 1
 	var made: MeshInstance3D = TunnelLook.part(mesh, at, TunnelLook.flat_mat(color))
 	add_child(made)
 	return made
 
 
-## A round body `size` across: smooth in the cute look, of cubes in the classic one.
+## A round body `size` across.
 static func _ball(at: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
-	var made: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(0.5) if CuteLook.enabled() else VoxelShapes.ball(1.0, 5), at, TunnelLook.flat_mat(color))
+	var made: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(0.5), at, TunnelLook.flat_mat(color))
 	made.scale = size
 	parent.add_child(made)
 	return made

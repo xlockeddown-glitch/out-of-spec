@@ -586,3 +586,38 @@ func test_follower_is_hidden_for_a_player_on_a_shuttle_trip() -> String:
 	GameState.player_pets = previous
 	GameState.shuttle_trips = previous_trips
 	return "" if shown and hidden else "A shuttle trip should hide the companion (shown %s, hidden %s)." % [shown, hidden]
+
+
+## A bought companion on the farm, m: its lowest corner and size, and the middle of its eyes. It faces -Z.
+const DRAWN: Dictionary[String, Array] = {
+	"two_rats": [AABB(Vector3(-0.408, -0.014, -0.552), Vector3(0.838, 0.373, 1.440)), Vector3(0.016, 0.247, -0.329), 4],
+	"tortoise": [AABB(Vector3(-0.360, 0.000, -0.706), Vector3(0.719, 0.569, 1.260)), Vector3(0.000, 0.400, -0.657), 2],
+	"robot_vacuum": [AABB(Vector3(-0.441, 0.000, -0.441), Vector3(0.891, 0.454, 0.882)), Vector3(0.000, 0.270, -0.310), 2],
+}
+
+
+func test_bought_companions_have_their_size_and_face_forward() -> String:
+	var problems: PackedStringArray = []
+	for id: String in ["two_rats", "tortoise", "robot_vacuum"]:
+		var pet := PetFollower.model(id) as PetModel
+		var box := AABB()
+		var eyes: Array[Vector3] = []
+		for part: Node in pet.find_children("*", "MeshInstance3D", true, false):
+			var mesh := part as MeshInstance3D
+			var at := Transform3D.IDENTITY
+			var up: Node3D = mesh
+			while up != null:
+				at = up.transform * at
+				up = up.get_parent() as Node3D
+			var own: AABB = at * mesh.get_aabb()
+			box = own if box.size == Vector3.ZERO else box.merge(own)
+			if (mesh.material_override as StandardMaterial3D).albedo_color == PetModel.EYE:
+				eyes.append(at.origin)
+		var middle := Vector3.ZERO
+		for eye: Vector3 in eyes:
+			middle += eye / eyes.size()
+		var want: Array = DRAWN.get(id, [AABB(), Vector3.ZERO, 0])
+		if box.position.distance_to(want[0].position) > 0.01 or box.end.distance_to(want[0].end) > 0.01 or middle.distance_to(want[1]) > 0.01 or eyes.size() != want[2]:
+			problems.append("%s is drawn at %s with %d eyes at %s, wanted %s." % [id, box, eyes.size(), middle, want])
+		pet.free()
+	return "\n".join(problems)

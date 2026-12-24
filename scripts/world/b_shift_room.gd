@@ -216,7 +216,7 @@ func _timecards() -> void:
 ## The way on to where the other twelve work. It is only a picture of a tunnel: nobody walks in.
 func _tunnel() -> void:
 	BShiftProps.tunnel(self, Vector3(TUNNEL_X, 0, BACK_Z))
-	_part(CuteLook.box_mesh(Vector3(2.5, 0.66, 0.1), 0.4) if CuteLook.enabled() else TunnelLook.box(Vector3(2.5, 0.66, 0.1)), Vector3(TUNNEL_X, 2.78, BACK_Z + 0.36), BShiftProps.GREEN_DARK)
+	_part(CuteLook.box_mesh(Vector3(2.5, 0.66, 0.1), 0.4), Vector3(TUNNEL_X, 2.78, BACK_Z + 0.36), BShiftProps.GREEN_DARK)
 	_sign(SticksCase.line("sign_wall"), Vector3(TUNNEL_X, 2.89, BACK_Z + 0.43), 0.0055, CREAM)
 	_sign(SticksCase.line("sign_wall_small"), Vector3(TUNNEL_X, 2.58, BACK_Z + 0.43), 0.0028, YELLOW)
 

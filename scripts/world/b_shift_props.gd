@@ -123,19 +123,11 @@ static func card_wall(parent: Node3D, board: Vector2, years: int, crew: int, at:
 			for i: int in years:
 				var old: float = float(i) / maxi(years - 1, 1)
 				var lift: float = 0.012 * ((i * 7 + row * 5) % 3 - 1)
-				_plain_box(kit, Vector3(wide * 0.76, tall * 0.74, 0.016), Color("#cda671").lerp(Color("#fff6e2"), old), Vector3(-board.x * 0.5 + wide * (i + 0.5), y + 0.015 + lift, 0.092))
-			_plain_box(kit, Vector3(board.x, tall * 0.22, 0.035), GREEN, Vector3(0, y - tall * 0.4, 0.098))
+				kit.square_box(Vector3(wide * 0.76, tall * 0.74, 0.016), Color("#cda671").lerp(Color("#fff6e2"), old), Vector3(-board.x * 0.5 + wide * (i + 0.5), y + 0.015 + lift, 0.092))
+			kit.square_box(Vector3(board.x, tall * 0.22, 0.035), GREEN, Vector3(0, y - tall * 0.4, 0.098))
 		for x: float in [-1.0, 1.0]:
 			for y: float in [-1.0, 1.0]:
 				kit.ball(Vector3.ONE * 0.07, STEEL, Vector3(x * (board.x * 0.5 + 0.055), y * (board.y * 0.5 + 0.055), 0.07), Vector3.ZERO, 8), at)
-
-
-## For what there is a lot of, or what is too small to see an edge on: square in both looks.
-static func _plain_box(kit: RoundKit, size: Vector3, tint: Color, at: Vector3) -> void:
-	var was: bool = kit.plain
-	kit.plain = true
-	kit.box(size, tint, at)
-	kit.plain = was
 
 
 ## The way on: ribs, smaller and darker the further in, with a lamp at the last one.
@@ -179,7 +171,7 @@ static func lockers(parent: Node3D, many: int, wide: float, at: Vector3) -> void
 			var tint: Color = MUSTARD if i == many - 1 else GREEN_DARK if i == many - 2 else LOCKER_TINTS[i % LOCKER_TINTS.size()]
 			var low: float = 0.74 if i == OPEN_LOCKER else 0.05
 			kit.box(Vector3(broad, 0.5, LOCKER_TALL - low), tint, Vector3(x, (LOCKER_TALL + low) * 0.5, 0), LYING, 0.12 if low < 0.1 else 0.08, 0.035)
-			_plain_box(kit, Vector3(broad - 0.06, 0.08, 0.42), DARK, Vector3(x, 0.03, 0))
+			kit.square_box(Vector3(broad - 0.06, 0.08, 0.42), DARK, Vector3(x, 0.03, 0))
 			kit.box(Vector3(broad - 0.08, 0.03, LOCKER_TALL - low - 0.1), tint.lightened(0.1), Vector3(x, (LOCKER_TALL + low) * 0.5, 0.246), LYING, 0.09, 0.01)
 			if i != many - 2:
 				kit.box(Vector3(0.23, 0.02, 1.0), tint.darkened(0.3), Vector3(x - 0.02, 1.32, 0.256), LYING, 0.05, 0.005)
@@ -189,7 +181,7 @@ static func lockers(parent: Node3D, many: int, wide: float, at: Vector3) -> void
 				_open_half(kit, Vector3(x, 0, 0), broad, low, tint)
 				continue
 			for slot: int in 3:
-				_plain_box(kit, Vector3(0.24, 0.03, 0.02), tint.darkened(0.35), Vector3(x - 0.02, 0.3 + slot * 0.1, 0.262)), at)
+				kit.square_box(Vector3(0.24, 0.03, 0.02), tint.darkened(0.35), Vector3(x - 0.02, 0.3 + slot * 0.1, 0.262)), at)
 
 
 ## The bottom of the open locker: a cupboard with a pair of boots in it, side by side, toes out.
