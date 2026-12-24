@@ -31,7 +31,16 @@ func test_the_names_in_the_glass_house_can_be_read() -> String:
 	var looks: CavePropsTest = CavePropsTest.new()
 	var house: BedUiTest = BedUiTest.new()
 	return await looks._with_props(func() -> String:
-		return await house._in_the_house("beds", _read_the_tags))
+		var from: String = BurrowEndProps.folder
+		for models: bool in [true, false]:
+			BurrowEndProps.folder = from if models else CavePropsTest.NOWHERE
+			var why: String = await house._in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+				var porch := world._tree().get_first_node_in_group(BurrowEndRoom.GROUP).get_node("Porch") as BurrowEndProps
+				return await _read_the_tags(world, scene) if porch.modelled() == models else "The porch is the wrong one.")
+			BurrowEndProps.folder = from
+			if why != "":
+				return "%s its models: %s" % ["With" if models else "Without", why]
+		return "")
 
 
 func _read_the_tags(world: ClaimWorld, scene: WalkAreaScene) -> String:

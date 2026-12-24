@@ -36,6 +36,8 @@ const STATES: Dictionary[String, Array] = {
 	"winch": [0.0, 1.0, 2.0], "door": [0.0, 1.0], "moon_crate": [0.0, 1.0],
 	"moon_stock": [0.0, 1.0], "moon_cache": [0.0, 1.0],
 }
+## The bolts on a bulkhead of the deep decks stand this high over its top.
+const BOLT_M: float = 0.068
 const AREAS: Array[String] = [
 	MineCrawl.ID, OlympusCrawl.ID, PolarCrawl.ID, ColonyRuin.ID, "lava_crawl", "ice_crawl",
 	"valles_crawl", "aquifer_crawl", "vent_maze",
@@ -561,8 +563,8 @@ func _deck_problem(deck: Node3D, high: float, low: float) -> String:
 				return "The floor of %s is %s m high." % [cell, tops.get(cell, INF)]
 			if open or not deck.call(&"_touches_floor", grid, cell):
 				continue
-			var should: float = high if y < grid.size() - 1 else low
-			if absf(tops.get(cell, 0.0) - should) > 0.1:
+			var should: float = (high if y < grid.size() - 1 else low) + BOLT_M
+			if absf(tops.get(cell, 0.0) - should) > 0.01:
 				return "Bulkhead %s is %s m high, not %s." % [cell, tops.get(cell, 0.0), should]
 			var at := Vector3((x - middle.x) * cell_m, 0.0, (y - middle.y) * cell_m)
 			solid.append(AABB(at - Vector3(cell_m, 0.0, cell_m) / 2.0, Vector3(cell_m, high, cell_m)))
