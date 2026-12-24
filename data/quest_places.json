@@ -155,6 +155,7 @@
     "four_decimals": {"three_boxes": "shuttle_terminal", "scale_done": "shuttle_terminal", "clock_done": "shuttle_terminal", "gray_done": "shuttle_terminal", "shelved": "shuttle_terminal"},
     "the_hill_breathes": {"asked": "laundry_pod", "open": "laundry_pod", "told": "laundry_pod"},
     "twelve_hundred_tall": {"asked": "shuttle_terminal", "solved": "shuttle_terminal", "chosen": "shuttle_terminal"},
+    "the_well_that_wandered": {"open": "roz"},
     "label_the_knob": {"asked": "shuttle_terminal", "dial_read": "shuttle_terminal", "doubled": "shuttle_terminal", "dial_labelled": "shuttle_terminal", "honest_hour": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "loudest_in_the_system": {"lent": "shuttle_terminal", "checked": "shuttle_terminal", "measured": "shuttle_terminal", "powered": "shuttle_terminal", "verdict": "shuttle_terminal", "shrunk": "shuttle_terminal"},
     "stations_last_log": { "read": "shuttle_terminal" },
@@ -196,6 +197,7 @@
   "finds": {
     "the_hill_breathes": {"found": "Which gap breathes is the puzzle.", "measured": "The room behind the wall is a sum."},
     "twelve_hundred_tall": {"found": "Follow the shadow to find the footnote."},
+    "the_well_that_wandered": {"asked": "The stake follows your well.", "summed": "The gauge stands at your well.", "unsure": "Use the gauge again.", "measured": "Follow the plumb line in the cellar.", "told": "Find the stake again.", "settled": "Use the handset."},
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },
     "masa_below_the_shelf": { "mine": "Buried ore.", "dig": "Digging to see what is there.", "block": "A buried block." },
     "missing_blocks": { "find": "Buried blocks." },

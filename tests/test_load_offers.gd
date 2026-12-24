@@ -205,6 +205,11 @@ static func _before_hill(farm: Node) -> void:
 	farm.groundfall_state.vote = {"step": 4, "quade": true, "dov": true, "choice": "stay", "who": GameState.HOST_PLAYER_ID, "day": 2, "met": 3}
 
 
+static func _before_patch(farm: Node) -> void:
+	_done(farm, "door_grease")
+	farm.well_state = preload("res://tests/test_well_site.gd")._state("done", 3, 3)
+
+
 func _cases() -> Array:
 	return [
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
@@ -250,6 +255,7 @@ func _cases() -> Array:
 		[ElevatorMissing.QUEST_ID, _before_missing, "elevator_stage", "agreed"],
 		[ElevatorTop.QUEST_ID, _before_top, "elevator_stage", "counted"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
+		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 	]
 
 

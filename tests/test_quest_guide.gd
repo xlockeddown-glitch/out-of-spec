@@ -10,6 +10,7 @@ const SETTINGS_PATH: String = "user://test_quest_guide_settings.cfg"
 const FINDS: Dictionary = {
 	"the_hill_breathes": ["found", "measured"],
 	"twelve_hundred_tall": ["found"],
+	"the_well_that_wandered": ["asked", "summed", "unsure", "measured", "told", "settled"],
 	"masa_sticky_catch": ["catch"],
 	"masa_below_the_shelf": ["mine", "dig", "block"],
 	"missing_blocks": ["find"],

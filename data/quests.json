@@ -1359,6 +1359,30 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "We measured a whole cave we can't see, by listening to it breathe. I still say good morning."}
     },
     {
+      "_note": "Drafts [PLACEHOLDER] except the first sentence.",
+      "id": "the_well_that_wandered", "kind": "story", "giver": "roz", "title": "The Well That Wandered", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "door_grease"},
+      "offer": {"when": "always"},
+      "offer_line": "The hole was straight when it left us. Chet's put a stake in next door. Come and hear him.",
+      "steps": [
+        {"id": "asked", "text": "Pick up the handset at Chet's striped stake, 8 m from the well.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["asked", "summed", "unsure", "open", "measured", "told", "settled"]},
+        {"id": "summed", "text": "Lower the tilt gauge beside the well. Work out how far sideways the drill went.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["summed", "unsure", "open", "measured", "told", "settled"]},
+        {"id": "unsure", "text": "At the gauge, decide whether the drill crossed Chet's line.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["unsure", "open", "measured", "told", "settled"]},
+        {"id": "open", "text": "Open the round hatch southeast of Roz on the Marmalade Patch.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["open", "measured", "told", "settled"]},
+        {"id": "measured", "text": "Go down the hatch. Read the brass mark and the drill tip. Measure at the tip.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["measured", "told", "settled"]},
+        {"id": "told", "text": "Tell Roz and Chet on the handset at the striped stake.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["told", "settled"]},
+        {"id": "settled", "text": "Choose what to do at Chet's stake.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["settled"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Roz here. Found the old well in the ledger. They charged rent by the cheese."}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,

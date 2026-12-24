@@ -11,7 +11,8 @@ const KEYS: Array[String] = [
 	"nana_says_its_in_tune", "soup_for_two",
 ]
 const RULES: Dictionary = {"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd"),
-	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd")}
+	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
+	"the_well_that_wandered": preload("res://scripts/quest/patch_quests.gd")}
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
 const THINGS: int = 10
