@@ -615,6 +615,48 @@ func _shower(rain: StormCloud.Shower, cloud: Node3D) -> String:
 	return "" if rain.drop_at(7) == still else "With reduced effects the rain still falls."
 
 
+## It has to be found at play distance: its size, how light it is, and its face toward the camera.
+func test_the_storm_is_easy_to_see() -> String:
+	return await _here(func(yard: Yard) -> String:
+		var stage := Node3D.new()
+		yard._tree().root.add_child(stage)
+		var cloud := StormCloud.new()
+		stage.add_child(cloud)
+		var friend := Node3D.new()  # Beside it, as in the game: a parent that turned would turn the storm too.
+		stage.add_child(friend)
+		var issue: String = _seen(cloud, friend)
+		stage.free()
+		return issue)
+
+
+func _seen(cloud: StormCloud, beside: Node3D) -> String:
+	var issues := PackedStringArray()
+	var body: MeshInstance3D = cloud.find_child("Solid", true, false)
+	var wide: float = body.get_aabb().size.x * body.global_basis.get_scale().x
+	if wide < 0.95 or wide > 1.15:
+		issues.append("It is %.2f m wide." % wide)
+	var paint: PackedColorArray = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var lumps: Array = Array(paint).filter(func(color: Color) -> bool: return color.v > 0.5)
+	var light: Array = lumps.map(func(color: Color) -> float: return color.get_luminance())
+	if light.min() < 0.63 or light.max() < 0.88:
+		issues.append("Its body is %.2f light and its top %.2f." % [light.min(), light.max()])
+	var look := body.material_override as StandardMaterial3D
+	if not look.emission_enabled or look.emission_energy_multiplier < 0.1:
+		issues.append("It has no light of its own at night.")
+	var camera := Vector3(1, 0, 1).normalized()
+	for turn: int in 8:
+		beside.rotation.y = turn * TAU / 8.0
+		for tick: int in 40:
+			cloud.follow(beside, null, 0.1)
+		var off: Vector3 = cloud.global_position - beside.global_position
+		var face: Vector3 = cloud.global_basis.z
+		if face.dot(camera) < 0.85:
+			issues.append("Its friend turns by %d and it looks away." % (turn * 45))
+		if off.dot(camera) > 0.0 or absf(off.dot(Vector3(1, 0, -1).normalized())) < 0.9:
+			issues.append("Its friend turns by %d and it hangs before the face." % (turn * 45))
+	return " ".join(issues)
+
+
 func test_reduced_effects_stop_the_spark_the_blink_and_the_bob() -> String:
 	return await _here(func(yard: Yard) -> String:
 		var stage := Node3D.new()
