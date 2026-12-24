@@ -205,6 +205,13 @@
 		"up": "Up mark: {s} s",
 		"no_strip": "Nothing written yet. Put the meters out and be anywhere: each pass writes its own strip."
 	},
+	"ledge": {
+		"_note": "[PLACEHOLDER] Loveday's Ledge. Draft signs, positions and presentation. The farm hours time the show. The counter models a 37.8 degree chord.",
+		"title": "Loveday's Ledge", "there": "Rope to Loveday's Ledge", "back": "Back to Phobos hub",
+		"verb": "Follow rope", "counter": "Eclipse   %s min",
+		"offset_h": 2, "duration_h": 3, "minutes": 48,
+		"day_lux": 55000, "dark_lux": 3, "disk_deg": 42.4, "rim_deg": 0.78
+	},
 	"stones": {
 		"_note": "[PLACEHOLDER] Slice 565: the three standing stones and the rover that drives there. Every line here is a draft. A stone's name, meter and distance are in meters/posts. Read by UmbraStone and its page.",
 		"verb": "Take the Society's rover",
