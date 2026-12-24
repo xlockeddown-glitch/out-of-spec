@@ -17,7 +17,7 @@ const SPOTS: Dictionary[String, Vector2] = {
 }
 const BY_POLE := Vector2(19, -37)
 const NOTES: Array[String] = [
-	"*in good weather", "*goat sold apart", "*on a tall stool", "*ask a shorter friend",
+	"*in good weather", "*goat costs extra", "*on a tall stool", "*ask a shorter friend",
 	"*not counting socks", "*while stocks nap", "*hat adds extra", "*not including the bottom",
 ]
 const READ: Array[Vector2] = [
@@ -43,6 +43,17 @@ class Piece extends MoonKit:
 		shape.size = size
 		shapes.append(shape)
 		frames.append(RoundKit.pose(at, turn))
+
+	# The ink needs only a strip on the face of the board.
+	func squiggle() -> void:
+		var normals := [Vector3.BACK, Vector3.BACK, Vector3.BACK]
+		var down := Vector3.DOWN * 0.06
+		var a := Vector3(-0.64, 0.75, 0.108)
+		for i: int in 7:
+			var b := Vector3(-0.64 + (i + 1) * 0.18, 0.75 if i % 2 else 0.89, a.z)
+			_tri(_matte, [a, b, b + down], normals, HullabalooTown.PLUM, true, 0)
+			_tri(_matte, [a, b + down, a + down], normals, HullabalooTown.PLUM, true, 0)
+			a = b
 
 	func drum(at: Vector3, radius: float, height: float) -> void:
 		var shape := CylinderShape3D.new()
@@ -106,7 +117,7 @@ func _place(title: String, piece: Piece, places: Array[Transform3D]) -> void:
 	var drawn := MultiMeshInstance3D.new()
 	drawn.multimesh = crowd
 	drawn.name = "Paint"
-	if piece.shapes.is_empty() or title.begins_with("Hat"):
+	if piece.shapes.is_empty() or title == "Hats":
 		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if title == "Tower":
 		OccluderFade.convert_mesh(crowd.mesh)
@@ -174,7 +185,7 @@ func _landmarks(town: HullabalooTown) -> void:
 		tower.box(Vector3(0, y, 0), Vector3(3.6, 0.26, 3.6), HullabalooTown.MUSTARD if y == 1 else HullabalooTown.CREAM)
 	tower.box(Vector3(0.9, 11.7, 0), Vector3(1.8, 0.24, 3.6), HullabalooTown.MAGENTA)
 	tower.box(Vector3(0, 8, 1.78), Vector3(3.54, 1.48, 0.04), HullabalooTown.MAGENTA)
-	var face := HullabalooTown._stand(TOWER, -27)
+	var face := HullabalooTown._stand(TOWER, HullabalooHub.SUN_DEG.y - HullabalooTown.TURN_DEG - 90)
 	_place("Tower", tower, [face])
 	var words := town._words("1,200 TALL*", face * Vector3(0, 8, 1.81), 51, HullabalooTown.CREAM, self)
 	words.basis = face.basis
@@ -199,14 +210,14 @@ func _signs(town: HullabalooTown) -> void:
 				label.width = 260
 				label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			else:
-				scrawled.append(HullabalooTown._stand(at + Vector2(0, sin(col + row) * 0.24), 13 * cos(col * row)))
+				var drift := -0.8 if col == 5 and row == 0 else sin(col + row) * 0.24
+				scrawled.append(HullabalooTown._stand(at + Vector2(0, drift), 13 * cos(col * row)))
 	var board := Piece.new(HullabalooTown.GROUND)
 	board.block(Vector3(0, 0.28, 0), Vector3(0.14, 0.56, 0.14), HullabalooTown.WOOD)
 	board.block(Vector3(0, 0.79, 0), Vector3(1.66, 0.64, 0.16), HullabalooTown.MUSTARD)
 	board.box(Vector3(0, 0.79, 0.08), Vector3(1.54, 0.56, 0.04), HullabalooTown.CREAM)
 	_place("Written", board, written)
-	for i: int in 7:
-		board.box(Vector3((i - 3) * 0.17, 0.79, 0.105), Vector3(0.25, 0.05, 0.022), HullabalooTown.PLUM, 0.01, 0, 0, Vector3(0, 0, 36 if i % 2 else -36))
+	board.squiggle()
 	_place("Scrawled", board, scrawled)
 
 
@@ -222,17 +233,18 @@ func _booth() -> void:
 	hut.box(Vector3(0, 0.46, 0), Vector3(3.3, 0.13, 0.78), HullabalooTown.MUSTARD)
 	_place("Booth", hut, [HullabalooTown._stand(BOOTH)])
 	# Three depths of brim, three crowns. The pegs sit behind the bands.
+	var hats := Piece.new(HullabalooTown.GROUND)
+	var colors: Array[Color] = [HullabalooTown.PLUM, HullabalooTown.ORANGE, HullabalooTown.MUSTARD,
+		HullabalooTown.MAGENTA, HullabalooTown.SAGE, HullabalooTown.TEAL, HullabalooTown.INK, HullabalooTown.RUST, HullabalooTown.CREAM]
 	for i: int in 9:
-		var hat := Piece.new(HullabalooTown.GROUND)
-		var color: Color = [HullabalooTown.PLUM, HullabalooTown.ORANGE, HullabalooTown.MUSTARD, HullabalooTown.MAGENTA, HullabalooTown.SAGE, HullabalooTown.TEAL, HullabalooTown.INK, HullabalooTown.RUST, HullabalooTown.CREAM][i]
 		var brim := 0.27 + (i % 3) * 0.055
-		hat.drum(Vector3(0, 0.16, 0), 0.24, 0.32)
-		hat.rod(Vector3(0, 0.1, -0.38), Vector3(0, 0.1, 0), 0.045, HullabalooTown.WOOD)
-		hat.can(Vector3.ZERO, brim, 0.06, color, 0.02)
-		hat.frustum(Vector3.UP * 0.05, 0.22, [0.26, 0.16, 0.02][i / 3], 0.24 + 0.06 * (i / 3), color)
-		hat.can(Vector3.UP * 0.08, 0.235, 0.065, HullabalooTown.INK if i % 2 else HullabalooTown.CREAM, 0.01)
-		var at := BOOTH + Vector2(1.25 * (i % 3 - 1), 0.34)
-		_place("Hat%d" % i, hat, [HullabalooTown._stand(at, 0, Vector3.ONE, 0.84 + 0.66 * (i / 3))])
+		var at := Vector3(1.25 * (i % 3 - 1), 0.84 + 0.66 * (i / 3), -0.34)
+		var crown := Vector2([0.26, 0.16, 0.02][i / 3], 0.29 + 0.06 * (i / 3))
+		hats.drum(at + Vector3.UP * 0.16, 0.24, 0.32)
+		hats.rod(at + Vector3(0, 0.1, -0.38), at + Vector3.UP * 0.1, 0.045, HullabalooTown.WOOD, 6)
+		hats.lathe(at, PackedVector2Array([Vector2(brim, 0), Vector2(brim, 0.06), Vector2(0.23, 0.06), Vector2(0.23, 0.13), crown, Vector2(0, crown.y)]),
+			colors[i], [colors[i], colors[i], HullabalooTown.INK if i % 2 else HullabalooTown.CREAM, colors[i]], 10)
+	_place("Hats", hats, [HullabalooTown._stand(BOOTH)])
 
 
 func _trail() -> void:
@@ -259,6 +271,6 @@ func _trail() -> void:
 		scatter.rod(Vector3(-0.8, 0, 0), Vector3(-0.98 + i * 0.18, 0.24, 0.1 * i), 0.045, HullabalooTown.SAGE, 5)
 	var patches: Array[Transform3D] = []
 	for at: Vector2 in [Vector2(5, -38), Vector2(11, -37), Vector2(8, -31), Vector2(20, -29), Vector2(21, -34),
-			Vector2(32, -41), Vector2(31, -38), Vector2(22, -53), Vector2(16, -52), Vector2(5, -44), Vector2(29, -46)]:
+			Vector2(32, -41), Vector2(31, -38), Vector2(22, -53), Vector2(16, -52), Vector2(4, -42), Vector2(29, -46)]:
 		patches.append(HullabalooTown._stand(at, at.y * 40))
 	_place("Craters", scatter, patches)
