@@ -41,6 +41,15 @@ func _play(farm: Node, _w: Node, pick: String) -> String:
 		if deed[1] != "choose" and farm.side_choose(P.ID, pick).ok: return "Early choice."
 		var reply: Dictionary = farm.call("side_" + deed[1], P.ID, deed[2])
 		if not reply.ok or farm.side_state[P.ID].stage != deed[3]: return "%s got %s" % [deed, reply]
+		var row: Dictionary = farm.side_state[P.ID]
+		if row.stage == "asked" and P.hint("asked", 0.0) in P.card(row, "gauge").lines: return "Hint before any guess."
+		if row.stage == "summed":
+			var lines: String = " ".join(P.card(row, "gauge").lines)
+			for clue: String in ["7.7 m", "8.0 m", "28.7 m", "± 0.5 m"]:
+				if clue not in lines: return "Missing clue " + clue
+			if P.hint("summed", 7.7) in lines: return "The right lean showed a hint."
+		if row.stage == "open" and row.found == 63 and P.line("at_tip") not in P.card(row, "mark").lines:
+			return "No directions when the brass mark is last."
 		if deed[3] == "open" and P.hint("open", 3.0) in P.card(farm.side_state[P.ID], "tip").lines: return "Old hint."
 	if farm.side_choose(P.ID, "back").ok or farm.side_state[P.ID].pick != pick: return "Choice changed."
 	if not QuestEngine.is_done(farm, P.ID) or [farm.credits, farm.lab_xp] != [before[0], before[1] + 80]: return "Wrong reward."
@@ -50,7 +59,9 @@ static func reload(farm: Node, hint: String = "") -> String:
 	var copy: Node = Offers.new()._farm()
 	var why: String = copy.farm_from_dict(Offers.new()._saved(farm))
 	var row: Dictionary = copy.side_state[P.ID]
-	if row != farm.side_state[P.ID] or (hint != "" and hint not in P.card(row, "tip").lines): why += " Lost hint or progress."
+	var page: Dictionary = P.card(row, "tip" if row.stage == "open" else "gauge")
+	if hint != "" and row.stage != "summed" and not page.has("unit"): why += " No retry."
+	if row != farm.side_state[P.ID] or (hint != "" and hint not in page.lines): why += " Lost hint or progress."
 	if row.pick != "":
 		var props := PatchQuestProps.new()
 		props.refresh(copy)
@@ -76,7 +87,7 @@ func test_hints_and_hours() -> String:
 		farm.side_quests()
 		var start: float = GameClock.elapsed_days
 		for group: Array in [["asked", "gauge", {15.0: "end", 5.2: "ends", 10.15: "ends", 28.7: "down", 0.0: "middle"}],
-				["summed", "gauge", {1.0: "range", 2.0: "range"}], ["open", "tip", {8.4: "zero", 8.7: "add", 7.0: "compare"}]]:
+				["summed", "gauge", {1.0: "range", 2.0: "range"}], ["open", "tip", {8.4: "zero", 8.7: "add", 7.0: "compare", 3.0: "compare"}]]:
 			stand(farm, Host, group[1])
 			farm.side_state[P.ID].stage = group[0]
 			farm.side_state[P.ID].found = 0

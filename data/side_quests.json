@@ -133,6 +133,7 @@
       "tip": "The tape reads %.2f m at the drill tip.",
       "take_mark": "Read the tape at the brass mark",
       "take_tip": "Read the tape at the drill tip",
+      "at_tip": "Give your answer at the drill tip.",
       "measure": "How far is the tip from the mark?",
       "zero": "The tape doesn't start at nought.",
       "add": "That piece is missing. Take it away, don't add it.",

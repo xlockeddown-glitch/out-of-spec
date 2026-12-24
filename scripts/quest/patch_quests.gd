@@ -10,6 +10,8 @@ const ANGLES: Array[int] = [0, 10, 20, 30]
 const START: float = 0.30
 const END: float = 8.40
 const TOL: float = 0.02
+# Zero and three can be guesses as well as values left from before the question.
+const HINT_BIT: int = 1 << 6
 const TOGETHER_MS: int = 1000
 static var _last_farm: int
 static var _last_ms: int = -TOGETHER_MS
@@ -107,6 +109,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	return ""
 
 func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
+	row.found &= ~HINT_BIT
 	row.stage = {"": "asked", "unsure": "open", "measured": "told"}[row.stage]
 	return {"row": row, "line": line("asked") % LINE_M if row.stage == "asked" else line(row.stage)}
 
@@ -136,7 +139,7 @@ func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 		"summed": right = value == 3.0
 		"open": right = absf(value - (END - START)) <= TOL + 1e-12
 	if not right:
-		return {"right": false, "line": line("wrong"), "hint": hint(row.stage, value)}
+		return {"right": false, "line": line("wrong"), "hint": hint(row.stage, value), "hint_bit": HINT_BIT}
 	var next: String = STAGES[STAGES.find(row.stage) + 1]
 	return {"right": true, "stage": next, "line": result(next)}
 
@@ -179,12 +182,15 @@ static func card(row: Dictionary, place: String = "") -> Dictionary:
 				page.choices[i] = take(i)
 			else:
 				lines.append(take(i))
-		if (tilt and row.found == 15) or (place == "tip" and row.found == 63):
+		var readings: int = row.found & ~HINT_BIT
+		if (tilt and readings == 15) or (place == "tip" and readings == 63):
 			page.erase("choices")
 			page.unit = "m"
 			lines.append(line("sum" if tilt else "measure"))
-			if tilt or row.value != 3.0:
+			if row.found & HINT_BIT:
 				lines.append(hint(row.stage, row.value))
+		elif place == "mark" and readings == 63:
+			lines.append(line("at_tip"))
 	elif row.stage == "summed":
 		lines.append(result("summed"))
 		lines.append(line("error") % [offset().y, error_m()])
