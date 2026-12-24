@@ -6,15 +6,14 @@ const THIN := Color("657fa1")
 const GRATE := Color("404950")
 const WARN := Color("ff831a")
 const ON := Color("ffdddd")
-const HOUSING := Color("222831")
+const HOUSING := Color("51626c")
+const BOWL := Color("272b33")
 const BLADE := Color("96a7b6")
 const TANK := Color("70edaf")
 const TERMINAL := Color("ffd571")
 const LABEL_UP := Vector3(0, 1.65, 0)
 const TANK_SIZE := Vector3(0.48, 1.12, 0.48)
 const SCREEN_SIZE := Vector3(0.94, 0.72, 0.28)
-const CASE_SIZE := Vector3(1.95, 1.45, 1.95)
-const BLADE_SIZE := Vector3(0.26, 0.08, 0.72)
 
 var grate: StandardMaterial3D = TunnelLook.flat_mat_unique(GRATE)
 
@@ -32,13 +31,7 @@ func phase(value: String) -> void:
 
 
 static func fan(body: Node3D) -> void:
-	body.add_child(TunnelLook.part(TunnelLook.box(CASE_SIZE), Vector3.ZERO, TunnelLook.flat_mat(HOUSING)))
-	for i: int in 4:
-		var angle: float = i * TAU / 4.0
-		var at := Vector3(0, CASE_SIZE.y / 2.0, 0.45)
-		var blade := TunnelLook.part(TunnelLook.box(BLADE_SIZE), at.rotated(Vector3.UP, angle), TunnelLook.flat_mat(BLADE))
-		blade.rotation.y = angle
-		body.add_child(blade)
+	CrawlWalls.fan(body)
 	body.add_child(TunnelLook.label("FAN", Vector3.UP, BLADE))
 
 

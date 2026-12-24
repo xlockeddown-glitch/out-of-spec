@@ -27,7 +27,6 @@ const PLAN_PIPES: int = 2
 ## Pool water & silt material parameters (sourced from AquiferLook) [PLACEHOLDER].
 const SHALLOW_ALPHA: float = AquiferLook.WATER_SHALLOW_ALPHA
 const DEEP_ALPHA: float = AquiferLook.WATER_DEEP_ALPHA
-const SEAL_SHEET_ALPHA: float = AquiferLook.SEAL_SHEET_ALPHA
 const SHALLOW_ROUGHNESS: float = AquiferLook.WATER_SHALLOW_ROUGHNESS
 const DEEP_ROUGHNESS: float = AquiferLook.WATER_DEEP_ROUGHNESS
 const SILT_ROUGHNESS: float = AquiferLook.SILT_ROUGHNESS
@@ -331,9 +330,7 @@ func _draw_seal(seal: Dictionary) -> void:
 	_seals.add_child(root)
 
 	# Shallow sheet of still water across the open-seal room's floor.
-	var sheet_mat: StandardMaterial3D = AquiferLook.water_mat(AquiferLook.WATER_SHALLOW, SHALLOW_ROUGHNESS, SEAL_SHEET_ALPHA)
-	var sheet: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(room_box.size.x, 0.025, room_box.size.y)),
-			Vector3(room_centre.x, 0.015, room_centre.y), sheet_mat)
+	var sheet: MeshInstance3D = AquiferLook.seal_sheet(room_box, room_index)
 	sheet.name = "SealSheet_" + id
 	root.add_child(sheet)
 

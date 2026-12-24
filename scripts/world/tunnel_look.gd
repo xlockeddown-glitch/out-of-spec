@@ -38,6 +38,9 @@ const LABEL_PIXEL_SIZE: float = 0.0145
 const LABEL_FONT_SIZE: int = 32
 ## The props of the caves are round timber, and the rock that fell on them is a little darker than the walls.
 const PROP_WOOD: Color = Color("#8F6A4C")
+## An arch is pale peeled wood with dark bands, so it stands out from every cave wall.
+const ARCH_WOOD: Color = Color("#DDBB88")
+const ARCH_BAND: Color = Color("#8a4a3a")
 const RUBBLE_TONES: Array[Color] = [Color("#6A5E86"), Color("#7C6FA0"), Color("#574C72")]
 
 ## Cached shared materials so props allocate no per-frame or duplicate materials.
@@ -138,14 +141,14 @@ static func warning(text: String, at: Vector3, color: Color) -> Label3D:
 	return node
 
 
-## Builds a timber support arch: round posts, a log over them, braces and brass collars (visual only,
+## Builds a timber support arch: round posts, a log over them, braces and dark collars (visual only,
 ## no collision; what lies under it stays free).
 static func add_support_arch(parent: Node3D, at: Vector3, span_m: float, height_m: float, rot_y_deg: float = 0.0) -> Node3D:
 	var arch := MeshInstance3D.new()
 	arch.name = &"SupportArch"
 	arch.position = at
 	arch.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
-	arch.mesh = CaveRocks.support_arch(span_m, height_m, PROP_WOOD, BASALT_MID, BRASS)
+	arch.mesh = CaveRocks.support_arch(span_m, height_m, ARCH_WOOD, BASALT_MID, ARCH_BAND)
 	parent.add_child(arch)
 	return arch
 
