@@ -203,7 +203,7 @@ func _build_table() -> void:
 	var frost := MeshInstance3D.new()
 	frost.name = "Frost"
 	frost.mesh = _frost_mesh()
-	frost.material_override = TunnelLook.flat_mat(FROST)
+	frost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_called.add_child(frost)
 	var hut: Node3D = _piece(_called, "WarmHut", ClaimPatch.ground(HUT_AT))
 	_prop(hut, "cute_fill_shelter", HUT_SIZE, CREAM)
@@ -220,15 +220,58 @@ func _build_table() -> void:
 	_sign(_radio, BridgeCase.line("sign_radio"), Vector3(0, 1.15, 0), 0.004)
 
 
-## A strip of frost that lies on the ground across the whole span.
+## Wind runs along the gap. The narrow ends curl across it, leaving lanes of bare soil.
+static func _shelf(tool: SurfaceTool, first: int, start: Vector2, finish: Vector2,
+		width: float, rows: int, phase: float) -> int:
+	const ACROSS := 9
+	for row: int in rows + 1:
+		var t := float(row) / rows
+		var wave := sin(phase + 8.0 * t) + 0.57 * sin(17.0 * t - phase)
+		var middle := start.lerp(finish, t)
+		middle.x += 0.23 * wave
+		var end := smoothstep(0.0, 0.22, minf(t, 1.0 - t))
+		var reach := width * (0.13 + 0.87 * sqrt(end)) * (0.78 + 0.19 * wave)
+		var split := smoothstep(0.14, 0.7, sin(11.0 * t + phase))
+		for col: int in ACROSS:
+			var across: float = [-1.0, -0.91, -0.79, -0.51, -0.28, -0.02, 0.31, 0.76, 1.0][col]
+			var grain := sin(17.3 * row + col * 41.7 + phase)
+			var half := minf(reach, middle.x - 78.02 if across < 0.0 else 85.98 - middle.x)
+			var at := middle + Vector2(across * half, (0.12 * across + 0.017 * grain) * half)
+			var flank := smoothstep(0.0, 0.43, maxf(78.98 - at.x, at.x - 83.1))
+			flank *= smoothstep(-60.0, -58.2, at.y) * (1.0 - smoothstep(-42.5, -40.1, at.y))
+			var profile: float = [0.0, 0.29, 0.85, 1.0, 0.70, 0.89, 0.71, 0.34, 0.0][col]
+			var rock := split * (1.0 - smoothstep(-0.46, 0.24, across + 0.13 * grain))
+			if col == 4:
+				profile -= split * 0.54
+			var h := (0.026 + 0.145 * flank) * profile * end * (0.91 + 0.08 * grain)
+			var cap := FROST.lerp(Color("#fffafa"), clampf(profile + grain * 0.32, 0.0, 1.0))
+			var ice := Color("#487199").lerp(cap, smoothstep(0.12, 0.72, profile))
+			var stone := Color("#40384c").lerp(Color("#927280"), profile * 0.84)
+			if col == 0 or col == ACROSS - 1 or row == 0 or row == rows:
+				h = -0.029
+			tool.set_color(ice.lerp(stone, rock))
+			tool.add_vertex(Vector3(at.x, CuteNearLook._ground_m(at) + h, at.y))
+			if row > 0 and col > 0:
+				var i := first + row * ACROSS + col
+				for corner: int in [i - ACROSS - 1, i - ACROSS, i - 1, i - 1, i - ACROSS, i]:
+					tool.add_index(corner)
+	return first + (rows + 1) * ACROSS
+
+
 static func _frost_mesh() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rect: Rect2 = footprint()
-	for z: int in range(int(SPAN_SOUTH) + 1, int(SPAN_NORTH) - 1):
-		for x: int in range(int(rect.position.x), int(rect.end.x)):
-			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-				tool.add_vertex(ClaimPatch.ground(Vector2(x, z) + corner) + Vector3.UP * 0.05)
+	var next := _shelf(tool, 0, Vector2(79.5, -59.9), Vector2(79.0, -51.1), 1.08, 18, 1.7)
+	next = _shelf(tool, next, Vector2(79.0, -51.9), Vector2(79.84, -38.3), 1.12, 26, 4.3)
+	next = _shelf(tool, next, Vector2(84.3, -59.2), Vector2(84.93, -47.3), 1.24, 23, 2.6)
+	next = _shelf(tool, next, Vector2(84.4, -48.2), Vector2(83.3, -39.4), 1.48, 19, 0.3)
+	next = _shelf(tool, next, Vector2(81.3, -58.7), Vector2(82.2, -51.5), 1.1, 14, 0.9)
+	_shelf(tool, next, Vector2(81.7, -50.3), Vector2(81.2, -40.1), 0.84, 20, 3.4)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 1.0
+	tool.set_material(mat)
 	tool.generate_normals()
 	return tool.commit()
 
