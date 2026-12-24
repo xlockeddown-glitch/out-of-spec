@@ -721,3 +721,262 @@ func test_the_scope_is_lent_for_as_long_as_it_takes() -> String:
 			if "for the night" in str(text):
 				return "A line lends it for one night: %s" % text
 		return "")
+
+
+# --- What stands on the ground, with the models and without them (slice 651) -----------------
+
+## The models the sites by the captain's ship are made from.
+const SITE_MODELS: Array[String] = ["quill_ship", "star_scope_stand", "star_scope", "pim_sign", "ping_case", "ping_post", "ping_flag", "supply_pod"]
+## How far a piece may sink into its ground, or float over it, before it looks wrong.
+const SINK_M: float = 0.25
+const FLOAT_M: float = 0.06
+
+
+## Runs `check` twice: with every model there, then with none of them, nor Pim's and Ballast's.
+## An empty resource takes each file's place in the cache, so nothing on the disk is touched.
+static func with_and_without_models(check: Callable) -> String:
+	var why: String = check.call(true)
+	if why != "":
+		return "With the models: " + why
+	var held: Array[Resource] = []
+	var blanks: Array[Resource] = []
+	for file: String in SITE_MODELS:
+		var path: String = "res://assets/voxels_cute/%s.glb" % file
+		held.append(load(path))
+		blanks.append(Resource.new())
+		blanks[-1].take_over_path(path)
+	var crew: Dictionary = CastArt._parts.duplicate()
+	for who: String in ["pim", "ballast"]:
+		CastArt._parts[who] = {}
+	why = check.call(false)
+	CastArt._parts.assign(crew)
+	for i: int in SITE_MODELS.size():
+		held[i].take_over_path("res://assets/voxels_cute/%s.glb" % SITE_MODELS[i])
+		if load("res://assets/voxels_cute/%s.glb" % SITE_MODELS[i]) != held[i]:
+			return "%s should be back for the tests after this one." % SITE_MODELS[i]
+	return "" if why == "" else "Without the models: " + why
+
+
+## The shapes under `piece`, without its soft shadow.
+static func shapes_of(piece: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for node: Node in piece.find_children("*", "MeshInstance3D", true, false):
+		if node.get_parent().name != &"CuteBlobShadow" and (node as MeshInstance3D).mesh != null:
+			out.append(node as MeshInstance3D)
+	return out
+
+
+static func place_of(node: Node3D) -> Transform3D:
+	var out: Transform3D = node.transform
+	var up: Node = node.get_parent()
+	while up is Node3D:
+		out = (up as Node3D).transform * out
+		up = up.get_parent()
+	return out
+
+
+## The room the shapes under `piece` take, in world meters.
+static func room_of(piece: Node) -> AABB:
+	var out := AABB()
+	var first: bool = true
+	for mesh: MeshInstance3D in shapes_of(piece):
+		var box: AABB = place_of(mesh) * mesh.get_aabb()
+		out = box if first else out.merge(box)
+		first = false
+	return out
+
+
+## Every node under `site`: what it is, where it is, its shape and whether it shows.
+static func parts_of(site: Node3D) -> PackedStringArray:
+	var out := PackedStringArray()
+	for node: Node in site.find_children("*", "Node3D", true, false):
+		var spot := node as Node3D
+		var mesh := node as MeshInstance3D
+		out.append("%s %s %s %s" % [node.get_class(), place_of(spot), spot.visible, mesh.get_aabb() if mesh != null else AABB()])
+	return out
+
+
+## Whether `piece` stands at `at`, is made of something, sits on the ground and has one soft
+## shadow of its own, `half` as big each way. A thing that lies flat or is half in the ground says so.
+static func stands_at(piece: Node3D, at: Vector2, half: Vector2, tall_m: float = 0.3, sink_m: float = SINK_M) -> String:
+	if piece == null:
+		return "Something is not there at all."
+	if Vector2(piece.position.x, piece.position.z).distance_to(at) > 0.01:
+		return "%s is not at its place %s: %s" % [piece.name, at, piece.position]
+	if shapes_of(piece).is_empty():
+		return "Nothing stands at %s." % piece.name
+	var room: AABB = room_of(piece)
+	var over_m: float = room.position.y - ClaimPatch.ground(at).y
+	if over_m < -sink_m or over_m > FLOAT_M or room.size.y < tall_m:
+		return "%s should stand on the ground: its foot is %.2f m over it, and it is %.2f m tall." % [piece.name, over_m, room.size.y]
+	var shadows: Array[Node] = piece.get_children().filter(func(node: Node) -> bool: return str(node.name).contains("BlobShadow"))
+	if shadows.size() != 1:
+		return "%s should have one soft shadow, not %d." % [piece.name, shadows.size()]
+	var quad: PlaneMesh = (shadows[0].get_node("Blob") as MeshInstance3D).mesh as PlaneMesh
+	if not quad.size.is_equal_approx(half * 2.0) or absf(place_of(shadows[0]).origin.y - ClaimPatch.ground(at).y) > 0.1:
+		return "%s has the wrong soft shadow: %s" % [piece.name, quad.size]
+	return ""
+
+
+## Two sites built one after the other, and one that is told the news twice, are the same.
+static func same_again(first: Node3D, second: Node3D) -> String:
+	first.call(&"refresh")
+	second.call(&"refresh")
+	var before: PackedStringArray = parts_of(first)
+	if before != parts_of(second):
+		return "%s should be built the same the second time: %d and %d parts." % [first.name, before.size(), parts_of(second).size()]
+	first.call(&"refresh")
+	return "" if before == parts_of(first) else "%s should not change when nothing has." % first.name
+
+
+## Runs `body` with these quests asked for and this in the book of part two.
+static func in_story(quests: Array[String], second: Dictionary, body: Callable) -> String:
+	var held: Dictionary = GameState.second_state
+	var asked: Dictionary = GameState.quest_state
+	GameState.quest_state = {}
+	for quest: String in quests:
+		GameState.quest_state[quest] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+	GameState.second_state = second
+	var why: Variant = body.call()
+	GameState.second_state = held
+	GameState.quest_state = asked
+	return why if why is String else "The check stopped early."
+
+
+func test_the_scope_stands_on_its_stand_and_the_sign_on_the_ground() -> String:
+	return with_and_without_models(func(models: bool) -> String:
+		var why: String = ""
+		for stop: Array in [["ship", {}], ["ship", { "lent": true }], ["datum", { "lent": true, "sights": [["datum", "east", 1.0]] }],
+				["ship", { "lent": true, "sights": [["datum", "east", 1.0]], "done": true }]]:
+			var state: Dictionary = StarCase.clean()
+			state.merge(stop[1], true)
+			if why == "":
+				why = in_story([StarCase.QUEST_ID], { StarCase.KEY: state }, _scope_at.bind(stop[0], models))
+		return why
+	)
+
+
+static func _scope_at(spot: String, models: bool) -> String:
+	var site: StarScope = StarScope.build()
+	var again: StarScope = StarScope.build()
+	var why: String = same_again(site, again)
+	again.free()
+	for each: String in StarCase.SPOTS:
+		if why == "":
+			why = stands_at(site._stands[each], StarCase.stand(each), Vector2(0.9, 0.9))
+	if why == "":
+		why = stands_at(site._sign, StarCase.SIGN_AT, Vector2(1.3, 1.3))
+	var stand: Node3D = site._stands[spot]
+	var under: AABB = room_of(stand)
+	var scope: AABB = room_of(site._scope)
+	var lamp := site._scope.get_node_or_null("ChartLamp") as OmniLight3D
+	var use: Dictionary = StarCase.use_at(GameState.second_state, Vector2(site._scope.position.x, site._scope.position.z))
+	if why == "" and shapes_of(site._scope).is_empty():
+		why = "There is no scope."
+	elif why == "" and (absf(scope.position.y - under.end.y) > 0.12 or Vector2(site._scope.position.x, site._scope.position.z).distance_to(StarCase.stand(spot)) > 0.01):
+		why = "The scope should sit on top of the %s's stand: its foot is at %.2f m and the stand's top at %.2f m." % [spot, scope.position.y, under.end.y]
+	elif why == "" and (lamp == null or not lamp.visible or lamp.light_energy <= 0.0 or place_of(lamp).origin.distance_to(scope.get_center()) > 1.5):
+		why = "The chart lamp should burn by the scope."
+	elif why == "" and Vector2(use.get("at", Vector2.INF)).distance_to(StarCase.stand(spot)) > 0.01 and use.get("star") != "sign":
+		why = "E at the scope should use it: %s" % use
+	elif why == "" and (site._stands["ship"].get_node_or_null("Model") != null) != models:
+		why = "The stand is drawn from the wrong thing."
+	site.free()
+	return why
+
+
+func test_the_ship_and_its_crew_stand_on_the_ground() -> String:
+	return with_and_without_models(func(models: bool) -> String:
+		return in_story([SecondCase.QUEST_ID], {}, func() -> String:
+			var site: QuillShip = QuillShip.build()
+			var again: QuillShip = QuillShip.build()
+			var why: String = ""
+			for part: String in ["Ship", "Pim", "Ballast"]:
+				if why == "" and parts_of(site._site.get_node(part)) != parts_of(again._site.get_node(part)):
+					why = "%s should be built the same the second time." % part
+			again.free()
+			var ship: Node3D = site._site.get_node("Ship")
+			if why == "" and (room_of(ship).size.y < 3.0 or absf(room_of(ship).position.y - ClaimPatch.ground(SecondCase.LANDING).y) > 0.5):
+				why = "The ship should stand on the ground: %s" % room_of(ship)
+			if why == "" and (ship.get_node_or_null("Model") != null) != models:
+				why = "The ship is drawn from the wrong thing."
+			for who: String in SecondCase.CREW:
+				var size: Vector3 = QuillShip.CREW_SIZES[who]
+				if why == "":
+					why = stands_at(site._site.get_node(who.capitalize()), SecondCase.spot(who), Vector2(size.x, size.z) * 0.75)
+			site.free()
+			return why
+		)
+	)
+
+
+func test_the_ping_set_and_the_pod_stand_on_the_ground() -> String:
+	return with_and_without_models(func(models: bool) -> String:
+		var posts: Array = [[10.0, 12.0], [30.0, 12.0], [10.0, 40.0], [-20.0, 41.0]]
+		var state: Dictionary = PingCase.clean()
+		state.merge({ "lent": true, "posts": posts, "told": 5.0, "mark": [15.0, 25.0] }, true)
+		return in_story([PingCase.QUEST_ID], { PingCase.KEY: state }, func() -> String:
+			var site: PingWorld = PingWorld.build()
+			var again: PingWorld = PingWorld.build()
+			var why: String = same_again(site, again)
+			again.free()
+			if why == "":
+				why = stands_at(site._case, PingCase.CASE_AT, Vector2(1.7, 1.7))
+			for i: int in posts.size():
+				if why == "":
+					why = stands_at(site._posts[i], Vector2(posts[i][0], posts[i][1]), Vector2.ONE)
+			if why == "":
+				why = stands_at(site._flag, Vector2(15.0, 25.0), Vector2(0.7, 0.7))
+			# Somebody finds her pod.
+			state.found = [18.0, 26.0]
+			site.refresh()
+			if why == "":
+				why = stands_at(site._pod, Vector2(18.0, 26.0), Vector2(3.4, 3.4))
+			var lamp := site._pod.get_node_or_null("DoorLamp") as OmniLight3D
+			if why == "" and (lamp == null or not lamp.visible or lamp.light_energy <= 0.0 or not room_of(site._pod).grow(0.6).has_point(place_of(lamp).origin)):
+				why = "The lamp should burn by the pod's door."
+			if why == "" and PingCase.use_at(GameState.second_state, Vector2(site._pod.position.x, site._pod.position.z)).get("ping") != "note":
+				why = "E at the pod should read the note."
+			if why == "" and (site._pod.get_node_or_null("Model") != null) != models:
+				why = "The pod is drawn from the wrong thing."
+			site.free()
+			return why
+		)
+	)
+
+
+## The beam leaves the tractor's own receiver, or the antenna while the tractor has no model.
+func test_the_uplink_beam_starts_at_what_the_rover_carries() -> String:
+	var why: String = ""
+	for model: bool in [true, false]:
+		var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+		var rover: RoverController = farm.get_node("WorldView/WorldViewport/World/Rover")
+		rover.get_parent().remove_child(rover)
+		rover.ground = null
+		rover.soil_grid = null
+		rover.boulders_root = null
+		rover.ore_fissures_root = null
+		farm.free()
+		rover.keep_parked_on_exit = true
+		var slot := rover.get_node("VisualRoot") as ModelSlot
+		if not model:
+			slot.model_path = ""
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		root.add_child(rover)
+		var relay := SatelliteRelay.new()
+		relay.position = Vector3(20.0, 0.0, -15.0)
+		root.add_child(relay)
+		rover.satellite_relay = relay
+		var beam := rover.get_node("Antenna/UplinkBeam") as UplinkBeam
+		beam._process(0.0)
+		var from: Vector3 = beam.global_position - beam.global_basis.y * beam.length_m * 0.5
+		var antenna: Vector3 = (beam.get_parent() as Node3D).global_position
+		if why == "" and slot.has_model() != model:
+			why = "The rover should %shave its model." % ("" if model else "not ")
+		elif why == "" and (not beam.visible or from.is_equal_approx(antenna) == model):
+			why = "The beam should start at the %s: %s" % ["receiver" if model else "antenna", from]
+		elif why == "" and beam.global_basis.y.angle_to(relay.get_uplink_point() - from) > 0.01:
+			why = "The beam should point at the relay."
+		rover.free()
+		relay.free()
+	return why
