@@ -10,7 +10,6 @@ const BELLS: int = int(24 * 365.25)
 const DAYS: int = roundi(BELLS * BELL)
 const EXTRA: int = DAYS - BELLS
 const CALL: int = roundi((365.25 - EXTRA) / BELL)
-const PARCELS: int = 0b111111000
 static var _last_farm: int = 0
 static var _last_ms: int = -1000
 
@@ -27,7 +26,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	var no: String = SideCase.words("refused")
 	if not farm.quest_state.has(ID) or QuestEngine.is_done(farm, ID):
 		return no
-	var area: String = D.ID if stage == "told" else BShift.ID
+	var area: String = D.ID if stage == "told" or (stage == "gathered" and act == "read") else BShift.ID
 	var walkers: Node = farm._walkers()
 	if not walkers.is_in_area(who, area):
 		return no
@@ -42,6 +41,8 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		spot = "cards" if arg < 2 else "book"
 	elif act == "answer" and stage == "asked":
 		spot = "book"
+	elif act == "read" and stage in ["told", "gathered"] and arg == 9:
+		spot = "chart"
 	elif act == "read" and stage == "told" and arg in range(3, 9) and not (row.found & (1 << arg)):
 		spot = str(arg)
 	else:
@@ -68,10 +69,12 @@ func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
 		"aged": row.stage = "told"
 		"gathered":
 			row.stage = "party"
-			row.wait_until = GameClock.get_day_index() + CALL
+			row.wait_until = float(GameClock.get_day_index() + CALL)
 	return {"row": row, "line": D.line(row.stage)}
 
 func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
+	if thing == 9:
+		return {"row": row, "line": D.line("chart_note")}
 	if thing < 3:
 		return {"row": row, "line": D.line(str(thing))}
 	var left: int = 0

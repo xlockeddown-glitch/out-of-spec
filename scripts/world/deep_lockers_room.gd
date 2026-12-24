@@ -3,6 +3,7 @@ extends Node3D
 
 const D := preload("res://scripts/world/deep_lockers.gd")
 const P := preload("res://scripts/world/b_shift_props.gd")
+const MARKS: Array[Vector2] = [Vector2(730, 0.87), Vector2(2920, 1.29), Vector2(5110, 1.60), Vector2(5111, 1.60)]
 var _scene: WalkAreaScene
 var _parcels: Dictionary[int, MeshInstance3D] = {}
 var _tap := AudioStreamPlayer3D.new()
@@ -15,6 +16,8 @@ func build(scene: WalkAreaScene) -> void:
 	scene._root.add_child(self)
 	scene._torch.visible = false
 	RoundKit.node(self, "Store", "deep_store", _store)
+	for mark: Vector2 in MARKS:
+		MaybeYardProps.words(self, str(int(mark.x)), _at("chart") + Vector3(-0.61, mark.y, 0.38 if mark.x == 5111 else 0.1), P.CREAM, 0.0018, Vector3(0, 90, 0))
 	BShiftProps.ladder(self, 2.7, scene.area.cell_to_world(D.UP) + Vector3.LEFT * 0.6)
 	for cell: Vector2i in [D.UP, D.SHAFT, D.CELLS.boiler, D.CELLS["7"]]:
 		var lamp := OmniLight3D.new()
@@ -55,6 +58,8 @@ func build(scene: WalkAreaScene) -> void:
 	_tap.position = _at("7") + Vector3.UP
 	add_child(_tap)
 	_dust = RoundKit.node(self, "Dust", "deep_puff", _puff)
+	_dust.position = _tap.position
+	_dust.visible = false
 	GameState.side_changed.connect(_refresh)
 	_refresh()
 
@@ -72,6 +77,8 @@ func _refresh() -> void:
 	_scene._hint_dirty = true
 
 func _use(key: String) -> void:
+	if key == "chart" and not QuestEngine.is_done(GameState, D.QUEST):
+		key = "9"
 	if not key.is_valid_int():
 		_scene._toast(D.line(key + "_note"))
 		return
@@ -106,6 +113,10 @@ func _store(k: RoundKit) -> void:
 			k.rod(at + Vector3(0, 1.6, 0.37), at + Vector3(0.06, 1.25, 0.4), 0.016, P.WOOD)
 			k.box(Vector3(0.18, 0.24, 0.04), P.CREAM, at + Vector3(0.06, 1.2, 0.4), Vector3(0, 0, 12))
 			k.ball(Vector3(0.2, 0.12, 0.04), P.STEEL_DARK, at + Vector3(-0.1, 0.4 + i * 0.17, 0.35))
+	var door: Vector3 = _at("chart") + Vector3.LEFT * 0.75
+	k.box(Vector3(0.22, 2.1, 1.15), P.GREEN, door + Vector3.UP, Vector3.ZERO, 0.09)
+	for mark: Vector2 in MARKS:
+		k.rod(door + Vector3(0.12, mark.y, -0.43), door + Vector3(0.12, mark.y, -0.08), 0.013, P.CREAM)
 	var pot: Vector3 = _at("boiler")
 	k.can(0.7, 0.6, 0.5, P.STEEL_DARK, pot + Vector3.DOWN * 0.04)
 	k.ball(Vector3(1.8, 1.92, 1.8), P.BLUE, pot + Vector3.UP * 1.1)

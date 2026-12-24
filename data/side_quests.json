@@ -31,6 +31,8 @@
       "party": "JUNIPER: So I'm *older*? I've been older this whole time? Do I get the questions back that I didn't ask?\nAGGIE: All of them.\nWENDELL: I've brought more paper.",
       "call": "JUNIPER: I'm 25. On the right day. I checked it twice and Wendell checked it in triplicate.",
       "shift": "SHIFT", "birthdays": "BIRTHDAYS",
+      "chart": "Juniper's height chart",
+      "chart_note": "JUNIPER. 730 bells, 0.87 m. 2 920 bells, 1.29 m. 5 110 bells, 1.60 m. 5 111 bells, 1.60 m. No boots this time.",
       "room": "DEEP LOCKERS", "down": "Down to the Deep Lockers", "up": "Up the ladder",
       "hoist": "Bell hoist", "ride": "Ride the bell hoist up", "locked": "Wendell has the key.",
       "rows": "Locker rows", "boiler": "Cold boiler", "parcel": "Take parcel %d",

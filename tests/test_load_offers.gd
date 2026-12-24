@@ -89,6 +89,12 @@ static func _before_knob(farm: Node) -> void:
 
 
 static func _before_birthday(farm: Node) -> void:
+	# A returning farm has already had the earlier calendar offers.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.id == "eight_months_late":
+			break
+		if QuestQueue.is_queued(quest) and quest.get("gates", {}).is_empty():
+			_done(farm, quest.id)
 	_done(farm, BridgeCase.CHOICE_QUEST)
 	farm.sticks_state = preload("res://tests/test_bridge.gd").GREETED.duplicate()
 	farm.sticks_state.bridge = {"step": 12, "gaps": 3, "matched": true, "temps": true, "cause": true, "cut": 24000,

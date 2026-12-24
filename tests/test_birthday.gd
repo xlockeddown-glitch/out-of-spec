@@ -103,7 +103,7 @@ func test_one_of_each_person() -> String:
 				room._process(0)
 			elif stage != "before":
 				GameState.side_state[ID].stage = stage
-				GameState.side_state[ID].wait_until = GameClock.get_day_index() + 121
+				GameState.side_state[ID].wait_until = GameClock.get_day_index() + 121.0
 				GameState.side_changed.emit()
 			if room._flags.visible != (stage not in ["before", ""]) or room._kept.visible != (stage in ["party", "tomorrow", "rung"]):
 				why = "Lost the decorations at " + stage
@@ -158,3 +158,12 @@ func test_party_saves_sleep_and_overdue_call() -> String:
 			GameState.update_quests_on_load()
 		GameState.phone_message.disconnect(hear)
 		return "" if ok and why == "" and calls == [128, 151] and GameState.side_state[ID].stage == "rung" else "Expected a single call per timeline: %s %s" % [calls, why])
+
+func test_height_marks_do_not_count_as_a_present() -> String:
+	return solo._with_farm(func(farm: Node, walkers: Node) -> String:
+		Offers._before_birthday(farm)
+		farm.side_quests()
+		farm.side_state[ID].stage = "told"
+		stand(walkers, "chart")
+		var first: Dictionary = farm.side_read(ID, 9)
+		return "" if first.ok and first.line == D.line("chart_note") and farm.side_read(ID, 9) == first and farm.side_state[ID].found == 512 and farm.side_state[ID].stage == "told" else "Height marks lost.")
