@@ -125,11 +125,13 @@ static func anchors(world_seed: int, filler: Array[Dictionary]) -> Array[Diction
 	return out
 
 
+## `ways` false leaves the roads out, for what lies along them (GroundPieces).
 ## The cells no drift may touch: ways, water, story places, signs, ore and whatever else has a use.
-static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
+static func keep_clear(world_seed: int, ways: bool = true) -> Dictionary[Vector2i, bool]:
 	var out: Dictionary[Vector2i, bool] = {}
-	out.merge(BigScatter.lane_cells())
-	out.merge(BigScatter.branch_cells())
+	if ways:
+		out.merge(BigScatter.lane_cells())
+		out.merge(BigScatter.branch_cells())
 	for cell: Vector2i in OrePocket.cells(world_seed):
 		out[cell] = true
 	SurfaceScatter._mark_box(out, Vector2.ZERO, Vector2.ONE * (BiomeData.PLOT_HALF_M + 1.0))

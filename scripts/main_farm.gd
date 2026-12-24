@@ -401,6 +401,7 @@ func _ready() -> void:
 	OuterFill.install($WorldView/WorldViewport/World)
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
+	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
 	$WorldView/WorldViewport/World.add_child(stone_view)
@@ -2900,7 +2901,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if OS.is_debug_build() and key and key.pressed and not key.echo and key.physical_keycode == KEY_F8:
 		get_viewport().set_input_as_handled()
 		_rover.ground.show_biomes(not _rover.ground.is_showing_biomes())
-		for label: String in ["FarmEdges", "FarmBorders"]:
+		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
 			var edges := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
 			if edges != null:
 				edges.visible = not _rover.ground.is_showing_biomes()
