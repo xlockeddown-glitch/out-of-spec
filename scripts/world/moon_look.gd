@@ -72,10 +72,8 @@ const CONSOLE_LIGHT_RANGE_M: float = 5.0
 
 ## Phobos warm service tunnel palette & lights [PLACEHOLDER].
 const TUNNEL_SKY := Color(0.03, 0.025, 0.022)
-const TUNNEL_AMBIENT := Color(0.28, 0.23, 0.20)
 const CONDUIT_AMBIENT := Color(0.66, 0.72, 0.79)
 const OLD_COOLANT := Color(0.20, 0.52, 0.51)
-const TUNNEL_WALL := Color(0.22, 0.23, 0.26)
 const TUNNEL_GRATE := Color(0.30, 0.32, 0.35)
 ## The deep decks' paint in the cute look (DeepDeckLook): Phobos' is slate and amber, Deimos' store is pale and rust.
 const PHOBOS_DEEP: Dictionary = { "floor": Color(0.37, 0.385, 0.42), "seam": Color(0.10, 0.10, 0.125), "bolt": Color(0.56, 0.55, 0.54),
@@ -85,7 +83,6 @@ const PHOBOS_DEEP2: Dictionary = { "floor": Color(0.335, 0.37, 0.415), "seam": C
 const DEIMOS_DEEP: Dictionary = { "floor": Color(0.48, 0.50, 0.53), "seam": Color(0.14, 0.14, 0.17), "bolt": Color(0.68, 0.64, 0.58),
 		"wall": Color(0.45, 0.45, 0.47), "foot": Color(0.24, 0.24, 0.28), "trim": Color(0.79, 0.36, 0.24), "cap": Color(0.27, 0.285, 0.33) }
 const TUNNEL_PIPE_WARM: Color = ScopeTheme.TERRA
-const TUNNEL_PIPE_STEEL: Color = ScopeTheme.INK_DIM
 const TUNNEL_VENT_GLOW: Color = ScopeTheme.AMBER
 const TUNNEL_WARM_LIGHT := Color(1.0, 0.78, 0.56)
 const TUNNEL_LIGHT_ENERGY: float = 1.15
@@ -955,29 +952,4 @@ static func add_tunnel_mouth_dressing(parent: Node3D, hatch_at: Vector3) -> Node
 	root.add_child(TunnelLook.part(TunnelLook.cylinder(0.11, 0.52), Vector3(1.85, 0.68, -1.42), warm_pipe_mat, Vector3(90.0, 0.0, 0.0)))
 	# Short flat conduit cable heading north toward the station east flank.
 	_add_cable_run(root, Vector3(1.85, 0.0, -3.1), 2.8, 90.0, dark_mat, caution_mat)
-	return root
-
-
-## Look-only dressing at the top/ladder mouth inside PhobosServiceTunnel
-## (zero collision, zero lights) [PLACEHOLDER].
-static func add_service_tunnel_mouth_detail(parent: Node3D, ladder_at: Vector3, wall_height_m: float) -> Node3D:
-	var root := Node3D.new()
-	root.name = "TunnelMouthDetail"
-	root.position = ladder_at
-	parent.add_child(root)
-	var dark_mat: Material = TunnelLook.flat_mat(DARK_METAL)
-	var steel_mat: Material = TunnelLook.flat_mat(STEEL)
-	var caution_mat: Material = TunnelLook.flat_mat(MOUTH_CAUTION)
-	var warm_pipe_mat: Material = TunnelLook.flat_mat(MOUTH_PIPE_WARM)
-	var beacon_glow: Material = TunnelLook.glow_mat(MOUTH_VENT_GLOW, 0.8)
-
-	# Overhead hatch shaft coaming collar & amber status box above the ladder.
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.65, 0.22, 1.35)), Vector3(0.0, wall_height_m - 0.11, 0.20), dark_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.72, 0.08, 1.42)), Vector3(0.0, wall_height_m - 0.24, 0.20), caution_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.14, 0.12)), Vector3(0.66, wall_height_m - 0.42, -0.42), beacon_glow))
-	# Caution floor rim + compact tool box & conduit riser tucked west of the ladder.
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.62, 0.03, 0.12)), Vector3(0.0, 0.02, 1.02), caution_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.64, 0.46, 0.50)), Vector3(-1.45, 0.23, 0.15), steel_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.68, 0.07, 0.54)), Vector3(-1.45, 0.46, 0.15), caution_mat))
-	root.add_child(TunnelLook.part(TunnelLook.cylinder(0.09, wall_height_m - 0.4), Vector3(-1.15, (wall_height_m - 0.4) * 0.5, -0.45), warm_pipe_mat))
 	return root
