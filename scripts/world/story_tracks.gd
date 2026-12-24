@@ -30,6 +30,9 @@ const RUT_HALF_M: float = 0.15
 const SOFT_M: float = 0.16
 ## The cute look presses the ruts into the ground: shade and light on what lies there, this far to each side.
 const PRESSED_HALF_M: float = 0.42
+## Beside a road the pressed marks thin out over this strip and are gone at its sandy edge, m from the drawn path.
+const ROAD_FADE_FROM_M: float = 0.15
+const ROAD_FADE_TO_M: float = 0.70
 const PRESSED_SHADER: Shader = preload("res://assets/shaders/pressed_shade.gdshader")
 ## From the middle line to the outer edge of a rut.
 const HALF_M: float = GAUGE_HALF_M + RUT_HALF_M + SOFT_M
@@ -661,6 +664,10 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 	var order := PackedInt32Array()
 	var whole: float = (line.size() - 1) * STEP_M
 	var hide_m: float = 0.0 if from_track else BiomeData.ROAD_HALF_M - 0.5
+	var beside := PackedByteArray()
+	if cute:
+		for at: Vector2 in line:
+			beside.append(int(DrawnPaths.on_drawn_path(at, GAUGE_HALF_M + PRESSED_HALF_M + ROAD_FADE_TO_M)))
 	for side: float in [-1.0, 1.0]:
 		var before: bool = false
 		for i: int in line.size():
@@ -687,7 +694,10 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 				var y: float = RoadSurface.ground_m(corners[k], dug, heights) + LIFT_M
 				points.append(Vector3(corners[k].x, y, corners[k].y))
 				tints.append(Color(tint, ALPHA * show if k == 1 or k == 2 else 0.0))
-				presses.append(Vector2(offs[k], show))
+				var press: float = show
+				if cute and beside[i] == 1:
+					press *= smoothstep(ROAD_FADE_FROM_M, ROAD_FADE_TO_M, -DrawnPaths.inset_at(corners[k]))
+				presses.append(Vector2(offs[k], press))
 				ways.append(across)
 			var back: Vector3 = Vector3(ahead.x, (RoadSurface.ground_m(middle + ahead * 0.5, dug, heights) - RoadSurface.ground_m(middle - ahead * 0.5, dug, heights)), ahead.y)
 			var normal: Vector3 = (points[first] - points[first + 3]).cross(back).normalized()
