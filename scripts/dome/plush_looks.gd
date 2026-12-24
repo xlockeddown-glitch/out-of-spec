@@ -1,6 +1,6 @@
 class_name PlushLooks
 extends RefCounted
-## What each tarantula species looks like as a plush toy (the cute look), and the one mesh that
+## What each tarantula species looks like as a plush toy, and the one mesh that
 ## is built for it: a round fluffy abdomen, short chunky legs in socks, two big eyes among
 ## eight, and pedipalps held up like hands. A species' own marks are part of its coat, so the
 ## fur takes their colour. One mesh per species and form, shared by every spider of that kind.
@@ -46,7 +46,7 @@ const LEG_FUZZ: float = 0.5
 ## Where along the shin the sock begins.
 const SOCK_FROM: float = 0.72
 
-## The plush looks, by species id. Colours are bolder than the classic models': they have to
+## The plush looks, by species id. Colours are bolder than a real one's: they have to
 ## read from across the dome. [PLACEHOLDER]
 static var _looks: Dictionary[String, Look] = {}
 static var _built: Dictionary[String, Build] = {}

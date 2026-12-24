@@ -1,7 +1,7 @@
 extends RefCounted
 ## Ryan, Dec 22: tarantulas were clipping through the sides of their enclosures, and a real one wants
 ## 3 leg spans of room. Every spider, content or sulking, and every old skin must be inside its tank's
-## glass, and every tank must hold to the rule, in the look the test runs in.
+## glass, and every tank must hold to the rule.
 
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 ## Heights the glass is cut at, to a voxel.
@@ -9,7 +9,7 @@ const CUTS: int = 4
 ## Millimetres of the scene a leg may be outside, for the last digits of the arithmetic.
 const SLACK_MM: float = 0.5
 
-## Model path and look -> the outline of its walls at each cut.
+## Model path -> the outline of its walls at each cut.
 var _outlines: Dictionary = {}
 
 
@@ -50,7 +50,7 @@ func _corners(node: Node3D, tank: ModelSlot, only: Array[String] = []) -> Packed
 
 ## Where the walls are at each height: the outline around the glass and its frame.
 func _outline(tank: ModelSlot) -> Dictionary:
-	var key: String = "%s %s" % [tank.model_path, CuteLook.enabled()]
+	var key: String = tank.model_path
 	if _outlines.has(key):
 		return _outlines[key]
 	var faces: PackedVector3Array = _corners(tank, tank, ["glass", "frame", "prop"])

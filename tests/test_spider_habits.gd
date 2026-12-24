@@ -515,13 +515,8 @@ func test_the_show_spiders_keep_their_hours_too() -> String:
 					tank._process(1.0)
 					if i % 3 == 0 and not (test._glass(tank) as AABB).encloses(test._box_of(tank, tank.spider)):
 						return "%s goes through the glass at %.0f h, step %d." % [id, hour, i]
-				var lifts: int = 0
 				for i: int in 60:
 					tank._process(0.5)
-					lifts += int(tank._lifts.any(func(hip: Node3D) -> bool: return hip.rotation.x < -0.05))
-				# (A look whose spiders move by themselves has no legs to lift here.)
-				if not tank._lifts.is_empty() and (lifts > 0) != (hour == 0.0 or id == "greenbottle_blue"):
-					return "%s at %.0f h lifted a leg in %d of 60 frames." % [id, hour, lifts]
 				(seen.get_or_add(id, []) as Array).append(tank.spider.position)
 		for id: String in ShowTest.IDS:
 			var far: float = (seen[id][0] as Vector3).distance_to(seen[id][1])

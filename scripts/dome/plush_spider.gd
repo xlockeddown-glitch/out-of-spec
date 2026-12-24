@@ -1,6 +1,6 @@
 class_name PlushSpider
 extends Node3D
-## A tarantula as a plush toy: the cute look's spider, for every species (PlushLooks). One
+## A tarantula as a plush toy: the game's spider, for every species (PlushLooks). One
 ## mesh, one material and one draw for the whole animal, shared with every other of its kind;
 ## bones move its body, pedipalps and legs, and its feet stay where they stand. The fur is
 ## drawn only for a spider the camera is close to: the same mesh again in a few shells, so
@@ -192,10 +192,10 @@ static func make(species_id: String, as_form: PlushLooks.Form = PlushLooks.Form.
 	return out
 
 
-## Puts the plush of `species_id` in a tank's spider node in place of what is there, in the
-## cute look only. True if the plush is there now.
+## Puts the plush of `species_id` in a tank's spider node in place of what is there.
+## True if the plush is there now.
 static func dress(holder: Node3D, species_id: String) -> bool:
-	if holder == null or not CuteLook.enabled():
+	if holder == null:
 		return false
 	for child: Node in holder.get_children():
 		if child is PlushSpider:
@@ -207,10 +207,10 @@ static func dress(holder: Node3D, species_id: String) -> bool:
 	return true
 
 
-## The plush of `species_id` in place of a tank's model, under its name, in the cute look only.
-## What stands there now, either way.
+## The plush of `species_id` in place of a tank's model, under its name.
+## What stands there now: a plush that is there already stays.
 static func instead_of(model: Node3D, species_id: String) -> Node3D:
-	if model == null or not CuteLook.enabled() or model is PlushSpider:
+	if model == null or model is PlushSpider:
 		return model
 	var plush: PlushSpider = make(species_id)
 	var holder: Node = model.get_parent()
