@@ -120,10 +120,10 @@ const CRATE_PHOBOS_TRIM: Color = ScopeTheme.TERRA_DARK
 const CRATE_DEIMOS: Color = ScopeTheme.ENAMEL_INSET
 const CRATE_DEIMOS_TRIM: Color = ScopeTheme.TERRA
 
-const DRIFT_PHOBOS := Color(0.17, 0.18, 0.20)
-const DRIFT_PHOBOS_LIGHT := Color(0.24, 0.25, 0.28)
-const DRIFT_DEIMOS := Color(0.49, 0.45, 0.39)
-const DRIFT_DEIMOS_LIGHT := Color(0.58, 0.53, 0.46)
+const DRIFT_PHOBOS := Color(0.30, 0.29, 0.295)
+const DRIFT_PHOBOS_LIGHT := Color(0.41, 0.39, 0.39)
+const DRIFT_DEIMOS := Color(0.40, 0.395, 0.40)
+const DRIFT_DEIMOS_LIGHT := Color(0.56, 0.525, 0.49)
 const SCATTER_SEED_PHOBOS: int = 5101
 const SCATTER_SEED_DEIMOS: int = 5202
 const SCATTER_DRIFTS_PHOBOS: int = 12
@@ -137,7 +137,6 @@ const SPOT_CLEARANCE_M: float = 4.2
 const CAMP_PATCH_COLOR := Color(0.47, 0.42, 0.36)
 const CAMP_PATCH_RIM := Color(0.56, 0.50, 0.43)
 const CAMP_STAKE_COLOR: Color = ScopeTheme.INK_DIM
-const CAMP_WINDBREAK_FRAME: Color = ScopeTheme.SHADOW
 const CAMP_WINDBREAK_PANEL: Color = ScopeTheme.ENAMEL_LIP
 const CAMP_WINDBREAK_STRIPE: Color = ScopeTheme.TERRA
 

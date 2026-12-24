@@ -924,9 +924,29 @@ class Relief:
 		var low: float = INF
 		var high: float = -INF
 		if drift:
-			for axis: int in [0, 2]:
-				var end: Vector3 = node.basis[axis] * 0.5
-				node.basis[axis].y = height(node.position + end) - height(node.position - end)
+			# The plane that lies closest to the ground all along the rim (least squares).
+			var rim: Array[Vector3] = []
+			var mean := Vector3.ZERO
+			for p: Vector3 in points:
+				if p.y < 0.001:
+					rim.append(Vector3(p.x, height(node.transform * p), p.z))
+					mean += rim[-1]
+			mean /= rim.size()
+			var xx: float = 0.0
+			var zz: float = 0.0
+			var xz: float = 0.0
+			var xh: float = 0.0
+			var zh: float = 0.0
+			for p: Vector3 in rim:
+				var d: Vector3 = p - mean
+				xx += d.x * d.x
+				zz += d.z * d.z
+				xz += d.x * d.z
+				xh += d.x * d.y
+				zh += d.z * d.y
+			var det: float = xx * zz - xz * xz
+			node.basis.x.y = (xh * zz - zh * xz) / det
+			node.basis.z.y = (zh * xx - xh * xz) / det
 		for p: Vector3 in points:
 			if p.y > 0.001:
 				continue
@@ -934,7 +954,7 @@ class Relief:
 			var ground: float = height(at) - at.y
 			low = minf(low, ground)
 			high = maxf(high, ground)
-		node.position.y += (low + high) * 0.5 - 0.002 if drift else low - 0.025
+		node.position.y += (low + high) * 0.5 - 0.001 if drift else low - 0.025
 
 
 static func stone(which: int, body: Color, dust: Color) -> ArrayMesh:
@@ -970,14 +990,22 @@ static func drift(body: Color, crest: Color) -> ArrayMesh:
 	if _built.has(key):
 		return _cached(key)
 	var k := Contour.new(body)
-	var profile: Array[float] = [0, 0.14, 0.67, 1, 0.84, 0.53, 0.62, 0.38, 0.24, 0.32, 0.15, 0.04, 0]
+	# A crescent: the wind climbs the long side to a wandering crest and drops off the short one, and the
+	# two horns trail downwind. The skirt keeps the ground's tone, so no edge shows on the plain.
 	for j: int in 13:
-		var x: float = j / 12.0 - 0.5
+		var u: float = j / 6.0 - 1.0
+		var tall: float = pow(1.0 - u * u, 0.8) * (1.0 + 0.12 * sin(5 * u + 1))
+		var half: float = 0.09 + 0.33 * sqrt(1.0 - u * u) * (1.0 + 0.13 * sin(4 * u))
+		var middle: float = 0.18 * u * u + 0.03 * sin(6 * u + 2)
 		for i: int in 9:
-			var z: float = i / 8.0 - 0.5
-			var rise: float = profile[j] * (1.0 - 4.0 * z * z)
-			var p := Vector3(x + (0.11 - 0.32 * x) * z * z, rise, z * (1.0 - 2.7 * x * x))
-			k.point(p, crest if j in [3, 6, 9] else body)
+			var v: float = [-1, -0.72, -0.44, -0.16, 0.1, 0.32, 0.5, 0.74, 1][i]
+			var rise: float = tall * ([0, 0.2, 0.42, 0.62, 0.86, 1, 0.62, 0.17, 0][i] as float)
+			# Two faint ripples ride the long side and fade toward the horns.
+			rise += tall * 0.1 * sin(v * 13 + u * 3) if i in [1, 2, 3] else 0.0
+			var tint: Color = body.lerp(crest, clampf(rise, 0, 1))
+			if i in [6, 7]:
+				tint = body.darkened(0.14 * tall)
+			k.point(Vector3(u * 0.5, rise, middle + half * v), tint)
 		k.row(9, j == 0, false)
 	k.fit(Vector3.ONE, Vector3.UP * 0.5)
 	k.end_part()
