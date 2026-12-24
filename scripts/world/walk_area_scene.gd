@@ -1853,7 +1853,7 @@ func _toast(text: String) -> void:
 		return
 	_tips.replacing(_hint.text, _toast_left, text)
 	_hint.text = text
-	_toast_left = TOAST_SECONDS
+	_toast_left = maxf(TOAST_SECONDS, text.length() * TIP_SECONDS_PER_CHAR)
 
 
 ## The stamina bar: a drawn Control, filled by the fraction left, red while exhausted.

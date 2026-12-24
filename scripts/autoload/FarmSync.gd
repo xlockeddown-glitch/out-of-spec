@@ -133,6 +133,7 @@ const SHOWN_BY: Dictionary = {
 	&"pucker_changed": ["pucker_state"],
 	&"burrow_end_changed": ["burrow_end_state"],
 	&"elevator_changed": ["elevator_state"],
+	&"umbra_changed": ["umbra_state"],  # Slice 560
 	&"short_changed": ["short_state"],
 	&"old_std_changed": ["old_std_state"],
 	&"line_changed": ["line_state"],
@@ -427,7 +428,7 @@ static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
 					to_check.erase(field)
 					if field in farm.SAVED_FIELDS:  # must be there
 						to_check[field] = {}
-		problem = farm.farm_dict_problem(to_check, came)
+		problem = farm.farm_dict_problem(to_check, came, data["clock"]["elapsed_days"])  # slice 560
 	if problem == "" and absi(int(joined["audit_held_day"])) > floori(data["clock"]["elapsed_days"]) + 1:  # as SaveGame.data_problem()
 		problem = "The audit hold is dated after the day."
 	# If the host's farm itself is bad, the whole farm says so, in the words for it.

@@ -73,6 +73,7 @@ const DATA_FILES: Dictionary = {
 	&"pucker": "res://data/pucker.json",
 	&"burrow_end": "res://data/burrow_end.json",
 	&"elevator": "res://data/elevator.json",
+	&"umbra": "res://data/umbra.json",  # Slice 560
 	&"old_standards": "res://data/old_standards.json",
 	&"line": "res://data/line.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
@@ -112,6 +113,7 @@ const DATA_FILES: Dictionary = {
 	&"own_moon": "res://data/own_moon.json",
 	&"hullabaloo": "res://data/hullabaloo.json",
 	&"slam_cards": "res://data/slam_cards.json",
+	&"chapters": "res://data/chapters.json",
 	&"curios": "res://data/curios.json",
 	&"hullabaloo_run": "res://data/hullabaloo_run.json",
 	&"knob": "res://data/knob.json",
@@ -192,6 +194,7 @@ const RECORD_SECTIONS: Dictionary = {
 	&"station_gifts": { "gifts": ["name", "price", "plaza", "blurb", "press", "verb", "parts", "people"] },
 	&"own_moon": { "rocks": ["name", "blurb"] },
 	&"slam_cards": { "cards": ["name", "line"] },
+	&"chapters": { "chapters": ["title", "line", "hint"] },
 	&"showpieces": { "pieces": ["name", "price", "wide", "deep", "height", "blurb", "press", "verb"] },
 	&"show_tarantulas": { "species": ["name", "scientific", "card", "from", "price", "habit", "inside_m", "home", "fact", "source"] },
 	&"fish": {

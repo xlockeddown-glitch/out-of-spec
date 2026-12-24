@@ -43,3 +43,12 @@ func test_no_picture_lies_there_without_a_name() -> String:
 		if name != "README.md" and not (name.get_extension() == "webp" and NAMES.has(name.get_basename())):
 			return "%s is not a chapter picture this test knows, and it would ship with the game" % file
 	return ""
+
+
+func test_every_chapter_has_its_picture_and_every_picture_its_chapter() -> String:
+	var ids: Array[String] = []
+	for chapter: Dictionary in StoryChapters.all():
+		ids.append(str(chapter["id"]))
+	if ids != NAMES:
+		return "the chapters are %s, the pictures are %s" % [ids, NAMES]
+	return ""

@@ -551,49 +551,50 @@ def headwall():
 def fan():
     MID = A([0, 1.00, 0])
     p = Prop("fan", {"blades": MID}, room=2.5)
-    PAINT, DARK = "#5E9C93", "#3E6F6B"
-    worn = lambda q, n: mix(PAINT, RUST_LIT, .75 * (np.sin(q[:, 0] * 7 + 1) * np.sin(q[:, 1] * 5 + 2) * np.cos(q[:, 2] * 9) > .42) + .25 * (q[:, 1] < .45))
-    p.put(PAINT, turn([(.775, -.24), (.800, -.265), (.850, -.262), (.862, -.24), (.850, -.21), (.815, -.17), (.812, .17), (.850, .21), (.862, .24), (.850, .262), (.800, .265), (.775, .24), (.758, 0), (.775, -.24)], 36, FWD, MID), "satin", tint=worn)
-    for i in range(12):
-        a = i * pi / 6 + .26
-        p.put(STEEL, turn([(.020, 0), (.017, .012), (0, .016)], 7, FWD, MID + [.828 * cos(a), .828 * sin(a), -.258]), "metal")
+    DARK, BLUE, PALE = "#3E6F6B", "#2F88FF", "#A6D2FF"
+    # A cream rim, so the blue stands off the dark behind it. Thin and shallow: the farm's camera
+    # looks in from one side, and a deep rim hides half the blades. Its inside is dark for the same reason.
+    worn = lambda q, n: mix(WHITE, RUST_LIT, .55 * (np.sin(q[:, 0] * 7 + 1) * np.sin(q[:, 1] * 5 + 2) * np.cos(q[:, 2] * 9) > .50) + .20 * (q[:, 1] < .30))
+    p.put(WHITE, turn([(.828, -.155), (.832, -.180), (.866, -.182), (.886, -.155), (.878, -.12), (.858, -.09), (.858, .10), (.874, .13), (.880, .155), (.866, .178), (.834, .180), (.828, .155), (.828, -.155)], 40, FWD, MID), "satin", tint=worn)
+    p.put("#24505E", turn([(.819, -.150), (.836, -.150), (.836, .150), (.819, .150), (.819, -.150)], 40, FWD, MID), "satin")
+    for i in range(8):
+        a = i * pi / 4 + .26
+        p.put(STEEL, turn([(.018, 0), (.015, .010), (0, .014)], 7, FWD, MID + [.852 * cos(a), .852 * sin(a), -.178]), "metal")
     for s in (-1, 1):  # its feet
-        p.put(DARK, beam((s * .72, .05, 0), (s * .60, .46, 0), .12, .40, .025))
-        p.put(DARK, slab((s * .72, .035, 0), (.24, .07, .84), .024))
-    p.put(DARK, slab((0, .16, .12), (1.24, .085, .10), .02))
+        p.put(DARK, beam((s * .74, .05, 0), (s * .69, .48, 0), .11, .28, .025))
+        p.put(DARK, slab((s * .74, .035, 0), (.24, .07, .56), .024))
+    p.put(DARK, slab((0, .09, .12), (1.36, .085, .10), .02))
     # The motor behind, held by three arms.
-    p.put(DARK, turn([(0, .0), (.150, .0), (.180, .02), (.185, .16), (.165, .20), (.034, .21)][::1], 20, FWD, MID + [0, 0, .40]), "satin")
+    p.put(DARK, turn([(0, .0), (.150, .0), (.180, .02), (.185, .16), (.165, .20), (.034, .21)][::1], 20, FWD, MID + [0, 0, .38]), "satin")
     for i in range(3):
         a = i * 2 * pi / 3 + pi / 2
-        p.put(DARK, beam(MID + [.12 * cos(a), .12 * sin(a), .25], MID + [.79 * cos(a), .79 * sin(a), .20], .07, .035))
-    # The cage, front and back: hoops and spokes, one of them bent long ago.
-    for z, radii, spokes, thick in ((-.275, (.16, .32, .48, .64, .79), 12, .0095), (.275, (.36, .60, .79), 8, .009)):
-        bulge = lambda r: z * (1 + .26 * (1 - (r / .8)**2))
+        p.put(DARK, beam(MID + [.12 * cos(a), .12 * sin(a), .225], MID + [.84 * cos(a), .84 * sin(a), .170], .07, .030))
+    # The guard: few wires, or from far off they hide the blades. One was bent long ago.
+    for z, radii, spokes, thick in ((-.190, (.25, .54), 6, .0085), (.200, (.36, .60), 6, .0085)):
+        bulge = lambda r: z * (1 + .26 * (1 - (r / .84)**2))
         for r in radii:
-            p.put(WHITE, hoop(MID + [0, 0, bulge(r)], r, thick, FWD, 26 if r > .3 else 16, 4), "satin")
+            p.put(STEEL, hoop(MID + [0, 0, bulge(r)], r, thick, FWD, 30 if r > .3 else 18, 5), "satin")
         for i in range(spokes):
             a = i * 2 * pi / spokes + .13
-            pts = A([[r * cos(a + (.09 * sin(r * 6) if i == 4 and z < 0 else 0)), r * sin(a), bulge(r)] for r in (.12, .36, .60, .82)])
-            p.put(WHITE, sweep(MID + pts, thick, None, 4, Z), "satin")
-    p.put(CORAL, turn([(.135, 0), (.140, .010), (.130, .022), (0, .026)], 20, FWD, MID + [0, 0, -.345]), "satin")
-    # Seven broad blades and a nose.
-    for i in range(7):
-        a = i * 2 * pi / 7
-        rot = spin(a)
+            pts = A([[r * cos(a + (.09 * sin(r * 6) if i == 4 and z < 0 else 0)), r * sin(a), bulge(r)] for r in (.25 if z < 0 else .12, .40, .62, .85)])
+            p.put(STEEL, sweep(MID + pts, thick, None, 5, Z), "satin")
+    # Six broad petals, bright and pale by turns, and one round nose that comes out through the guard.
+    for i in range(6):
+        rot = spin(i * pi / 3)
         rows = []
-        for t in np.linspace(0, 1, 6):
-            r = .13 + .58 * t
-            q = np.linspace(-1, 1, 5)
-            wide = np.interp(t, [0, .3, .8, 1], [.075, .145, .185, .13])
-            tilt = .85 - .42 * t
-            rows.append(np.c_[wide * q * cos(tilt) + .06 * t, np.full(5, r) - .02 * q * q, wide * q * sin(tilt) + .02 * (1 - q * q)])
-        p.add("blades", "#D8C9A8" if i else CORAL, cloth(np.stack(rows) @ rot.T + MID, .022), "satin", lambda q, n: .80 + .28 * np.clip((np.linalg.norm((q - MID)[:, :2], axis=1) - .1) / .6, 0, 1))
-    p.put(STEEL_DARK, turn([(.155, -.11), (.165, -.09), (.165, .07), (.120, .12), (.05, .145), (0, .15)], 18, FWD, MID), "metal", "blades")
+        for t in np.linspace(0, 1, 9):
+            r = .13 + .665 * t
+            q = np.linspace(-1, 1, 7)
+            wide = np.interp(t, [0, .25, .55, .78, .90, 1], [.090, .175, .245, .250, .205, .105])
+            tilt = .72 - .34 * t
+            rows.append(np.c_[wide * q * cos(tilt) + .05 * t, np.full(7, r) - .02 * q * q, wide * q * sin(tilt) + .025 * (1 - q * q)])
+        p.add("blades", PALE if i % 2 else BLUE, cloth(np.stack(rows) @ rot.T + MID, .024), "satin", lambda q, n: .86 + .20 * np.clip((np.linalg.norm((q - MID)[:, :2], axis=1) - .15) / .5, 0, 1))
+    p.put(CORAL, turn([(.030, -.112), (.185, -.11), (.205, -.09), (.212, .05), (.195, .105), (.146, .158), (.095, .196), (.045, .216), (0, .22)], 24, FWD, MID), "satin", "blades")
     p.add("blades", STEEL_DARK, pole(MID + [0, 0, .28], MID + [0, 0, -.155], .035, sides=8), "metal")
     # The tag on its string.
-    t = A([.44, .545, -.415])
-    p.put(ROPE, rope([MID + [.404, -.260, -.321], t + [.03, .135, .035], t + [0, .075, .004]], .006), "cloth")
-    p.put(ROPE, rope([MID + [.430, -.213, -.321], t + [.04, .135, .035], t + [0, .075, .004]], .006), "cloth")
+    t = A([.44, .545, -.265])
+    p.put(ROPE, rope([MID + [.424, -.263, -.211], t + [.03, .135, .035], t + [0, .075, .004]], .006), "cloth")
+    p.put(ROPE, rope([MID + [.455, -.213, -.211], t + [.04, .135, .035], t + [0, .075, .004]], .006), "cloth")
     p.put("#F3E4C0", slab(t, (.27, .17, .012), .005, spin(.06)), "cloth", vary=0)
     p.put(CORAL, turn([(.020, 0), (.018, .003), (.008, .0035)], 10, FWD, t + [0, .066, -.006]), "cloth")
     p.done()

@@ -250,7 +250,8 @@ static func _solid_boxes() -> Array[Rect2]:
 			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
 			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
 			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
-			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints()]:
+			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints(),
+			UmbraCamp.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot.grow(0.2))
 	out.append(RobotStand.FOOTPRINT.grow(0.2))

@@ -46,7 +46,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + way_taken
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + way_taken
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -90,6 +90,17 @@ static func _settle_burrow_end(gs: Node) -> int:
 	if taken > 0 and gs.is_inside_tree():
 		gs.post_phone(BurrowCase.line("settle_phone"))
 	return taken
+
+
+## The Umbra Society's ground behind the radio mast (slice 561), kept free on every farm the same way.
+static func _settle_umbra_camp(gs: Node) -> int:
+	var mine: Callable = UmbraCamp.on_footprint
+	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
+	if taken > 0:
+		gs._lift_to_ground()  # a rover parked in a hole there stands on the filled ground
+	if taken > 0 and gs.is_inside_tree():
+		gs.post_phone(UmbraCamp.SETTLE_PHONE)
+	return taken + _move_pockets(gs, mine)  # ore grown there since could never be dug
 
 
 ## Where the Quills' ship lands (slice 408), kept free on every farm the same way.
@@ -246,7 +257,7 @@ static func _move_pucker_rovers(gs: Node) -> int:
 		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
 			continue
 		var pose: Transform3D = gs.rover_transforms[id]
-		var moved: Variant = _off_pucker(pose.origin, Terrain.ROVER_HALF_WIDTH_M - 0.05, Terrain.ROVER_REACH_M, gs, pose.basis)
+		var moved: Variant = _off_pucker(pose.origin, Terrain.ROVER_HALF_WIDTH_M - 0.05, Terrain.ROVER_REACH_M, gs, id, pose.basis)
 		if moved == null:
 			continue
 		pose.origin = moved + Vector3.UP * 0.05
@@ -262,7 +273,7 @@ static func _move_pucker_walkers(gs: Node) -> int:
 		var pose: Array = CoopWalkers.out[id]
 		if pose.size() != 5:
 			continue
-		var moved: Variant = _off_pucker(CoopWalkers.spot(pose), Walker.INSIDE_M, Walker.RADIUS_M, gs)
+		var moved: Variant = _off_pucker(CoopWalkers.spot(pose), Walker.INSIDE_M, Walker.RADIUS_M, gs, id)
 		if moved == null:
 			continue
 		pose[0] = moved.x
@@ -273,12 +284,53 @@ static func _move_pucker_walkers(gs: Node) -> int:
 	return count
 
 
+## Whether what stands at `at` comes within `more` meters of a shape on the ground: a rover with
+## its body as it is turned, or somebody on foot.
+static func _touches(plan: PackedVector2Array, at: Vector2, more: float, rover_basis: Variant) -> bool:
+	if rover_basis == null:
+		return PuckerLook.plan_gap_m(plan, at) < Walker.RADIUS_M + more
+	var turned: Basis = rover_basis
+	var across: Vector2 = Vector2(turned.x.x, turned.x.z).normalized() * (Terrain.ROVER_HALF_WIDTH_M + more)
+	var along: Vector2 = Vector2(turned.z.x, turned.z.z).normalized() * (Terrain.ROVER_HALF_LENGTH_M + more)
+	var body := PackedVector2Array([at - across - along, at + across - along, at + across + along, at - across + along])
+	return not Geometry2D.intersect_polygons(body, plan).is_empty()
+
+
+## The same for the North Drain's headwall, which grew (slice 550), with its door as this farm shows it.
+static func _by_headwall(gs: Node, at: Vector2, more: float, rover_basis: Variant) -> bool:
+	for plan: PackedVector2Array in PuckerLook.headwall_plan(PuckerLook.door_is_open(PuckerCase.features(gs.pucker_state))):
+		if _touches(plan, at, more, rover_basis):
+			return true
+	return false
+
+
+## The nearest free ground beside the headwall, clear of its pan and of deep water too. `own` is
+## who or what moves there, turned as before.
+static func _beside_headwall(at: Vector3, reach_m: float, gs: Node, own: Variant, rover_basis: Variant) -> Variant:
+	for ring: int in range(1, 81):
+		for i: int in 16:
+			var out: Vector2 = Vector2(at.x, at.z) + Vector2.from_angle(TAU * i / 16.0) * (0.1 * ring)
+			if _by_headwall(gs, out, 0.1, rover_basis) or _touches(PuckerLook.pan_plan(), out, 0.1, rover_basis):
+				continue
+			if PuckerLake.gap_m(out) < reach_m + 0.1 or not _room(gs, out, reach_m, own):
+				continue
+			var pose := Transform3D(Basis.IDENTITY if rover_basis == null else rover_basis, Vector3(out.x, at.y, out.y))
+			# Not where a rock or a boulder stands.
+			if SurfaceScatter.nudge_saved_pose(pose, gs.world_seed, gs.dug, gs.stone_pieces) != pose:
+				continue
+			return Vector3(out.x, Terrain.height(out, gs.dug) if rover_basis == null else Terrain.highest_under(pose, gs.dug), out.y)
+	return null
+
+
 ## The ground to move what stands at `at` to, or null when it can stay. As by the river,
 ## the shore, grooves and pads are fine to stand on: only what is nearer the deep water
-## than `half_m`, or left above or under the new land, moves. Out of the water it goes
-## clear of the whole bowl by `reach_m`.
-static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node, rover_basis: Variant = null) -> Variant:
+## than `half_m`, in the headwall, or left above or under the new land, moves. Out of the water it goes
+## clear of the whole bowl by `reach_m`, out of the headwall only to the ground beside it.
+static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node, own: Variant, rover_basis: Variant = null) -> Variant:
 	var spot := Vector2(at.x, at.z)
+	# Its west end is outside the bare ring.
+	if Terrain.pucker_cut and _by_headwall(gs, spot, -0.05, rover_basis):
+		return _beside_headwall(at, reach_m, gs, own, rover_basis)
 	if not PuckerLake.barren(spot):
 		return null
 	if PuckerLake.gap_m(spot) >= half_m:
@@ -287,7 +339,7 @@ static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node, ro
 	for ring: int in range(1, 121):
 		for way: Vector2i in Terrain.neighbors(Vector2i.ZERO):
 			var out: Vector2 = spot + Vector2(way).normalized() * (0.25 * ring)
-			if PuckerLake.reserved(out, reach_m) or not _room(gs, out, reach_m):
+			if PuckerLake.reserved(out, reach_m) or _by_headwall(gs, out, 0.1, rover_basis) or not _room(gs, out, reach_m):
 				continue
 			var y: float = Terrain.height(out, gs.dug) if rover_basis == null else Terrain.highest_under(Transform3D(rover_basis, Vector3(out.x, at.y, out.y)), gs.dug)
 			return Vector3(out.x, y, out.y)
@@ -295,18 +347,19 @@ static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node, ro
 
 
 ## Another rover may already have moved to the nearest bank. Leave space
-## for its full body, and for walls, buildings and holes that stayed put.
-static func _room(gs: Node, at: Vector2, reach: float) -> bool:
+## for its full body, and for walls, buildings and holes that stayed put. `own` is who or what moves there.
+static func _room(gs: Node, at: Vector2, reach: float, own: Variant = null) -> bool:
 	if maxf(absf(at.x), absf(at.y)) + reach >= Terrain.HALF_M:
 		return false
 	for id: Variant in gs.rover_transforms:
-		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
+		if id == GameState.TUNNEL_ROVER or id == own or gs.rover_is_away(id):
 			continue
 		var parked: Vector3 = gs.rover_transforms[id].origin
 		if at.distance_to(Vector2(parked.x, parked.z)) < reach + Terrain.ROVER_REACH_M:
 			return false
-	for pose: Array in CoopWalkers.out.values():
-		if pose.size() == 5 and at.distance_to(Vector2(pose[0], pose[2])) < reach + Walker.RADIUS_M:
+	for id: Variant in CoopWalkers.out:
+		var pose: Array = CoopWalkers.out[id]
+		if id != own and pose.size() == 5 and at.distance_to(Vector2(pose[0], pose[2])) < reach + Walker.RADIUS_M:
 			return false
 	var first: Vector2i = Terrain.cell_at(at - Vector2.ONE * reach)
 	var last: Vector2i = Terrain.cell_at(at + Vector2.ONE * reach)

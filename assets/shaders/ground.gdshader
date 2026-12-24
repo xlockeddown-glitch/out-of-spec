@@ -61,7 +61,7 @@ uniform vec3 biome_colours[6];
 uniform float swell_m = 41.0;
 uniform float lump_m = 8.7;
 // [PLACEHOLDER] How steep the light sees swells, lumps and wind ripples: Badlands, frost, farm, basalt, landing, lab.
-const float SWELL_BY[6] = { 0.55, 0.60, 0.30, 0.45, 0.46, 0.56 };
+const float SWELL_BY[6] = { 0.55, 0.60, 0.50, 0.45, 0.46, 0.56 };
 const float LUMP_BY[6] = { 0.20, 0.12, 0.30, 0.42, 0.18, 0.22 };
 const float RIPPLE_BY[6] = { 0.20, 0.09, 0.0, 0.0, 0.14, 0.12 };
 uniform float ripple_m = 1.3;
@@ -75,12 +75,18 @@ uniform float night = 0.0;
 uniform vec3 night_sky = vec3(0.26, 0.34, 0.74);
 uniform float night_lift = 0.115;
 // [PLACEHOLDER] How far one biome's ground stands over the next: Badlands, frost, farm, basalt, landing, lab.
-const float STEP_BY[6] = { 0.0, 0.22, 0.16, 0.10, 0.18, 0.14 };
+const float STEP_BY[6] = { 0.0, 0.22, 0.0, 0.10, 0.18, 0.14 };
+
+// Half of the farm plot (BiomeData.PLOT_HALF_M).
+const float PLOT_M = 12.0;
 
 varying float bank;
 // On the rise past the land's edge: 1 at its foot, 2 at its top. 0 everywhere else.
 varying float climb;
 varying vec3 world_at;
+
+// [PLACEHOLDER] About how far one tussock of the lawn is from the next, m.
+const float TUFT_M = 0.62;
 
 float hash(float n) {
 	return fract(sin(n * 12.9898) * 43758.5453);
@@ -92,6 +98,27 @@ float cell_hash(vec2 cell) {
 	h = (h ^ (h >> 16u)) * 0x7feb352du;
 	h = (h ^ (h >> 15u)) * 0x846ca68bu;
 	return float(h ^ (h >> 16u)) / 4294967296.0;
+}
+
+// The tussocks of the lawn round `at`: how far inside the nearest one this is (m, below 0 outside), and its own tone.
+// `grow` is how well grass does here: below 0 only a tussock here and there, from about 1 they close up.
+vec3 grass_tufts(vec2 at, float grow) {
+	vec2 p = vec2(0.86 * at.x + 0.51 * at.y, 0.86 * at.y - 0.51 * at.x) / TUFT_M;
+	vec2 home = floor(p);
+	vec3 best = vec3(-1.0, 0.5, 0.0);
+	for (int i = 0; i < 9; i++) {
+		vec2 cell = home + vec2(float(i % 3), float(i / 3)) - 1.0;
+		float seed = cell_hash(cell);
+		vec2 off = p - cell - vec2(fract(seed * 57.0), fract(seed * 191.0));
+		// Not round: a few soft lobes, turned its own way.
+		float angle = atan(off.y, off.x);
+		float far = length(off);
+		float lobes = 1.0 + smoothstep(0.1, 0.7, far) * (0.07 * sin(4.0 * angle + seed * 40.0) + 0.055 * sin(11.0 * angle + seed * 90.0));
+		float reach = clamp(0.55 + 0.75 * grow + 0.9 * (fract(seed * 7.0) - 0.5), 0.0, 1.0) * lobes;
+		float inside = reach - far;
+		best = inside > best.x ? vec3(inside, fract(seed * 23.0), 0.0) : best;
+	}
+	return vec3(best.x * TUFT_M, best.yz);
 }
 
 // Smooth value noise on the integer lattice.
@@ -164,7 +191,9 @@ vec3 clay_color(vec2 at) {
 }
 
 // Distances in metres, sampled in world space with the same footprint as the soil.
-vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
+// `high` is how far the stones, joints and drifted dirt stand over the bed (slice 551).
+vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward, out float high) {
+	high = 0.0;
 	float fine = 1.0 - smoothstep(0.024, 0.065, pixel);
 	float broad = value_noise(at * 0.53) - 0.5;
 	float grain = (value_noise(at * 12.0) - 0.5) * fine;
@@ -185,13 +214,26 @@ vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
 	sand *= 1.0 + 0.14 * sign(patch_level) * smoothstep(0.23, 0.43, abs(patch_level));
 	float edge = plaza.x - 0.5;
 	float laid = smoothstep(0.0, 0.06, edge);
+	// The kerb stands up from the sand, so there is shade at its foot.
+	if (plaza.x > 0.02) {
+		sand *= 1.0 - 0.34 * smoothstep(-0.26, -0.02, edge) * smoothstep(0.1, 0.4, inset + 0.3);
+	}
 	if (laid > 0.0) {
 		vec2 tile = at * vec2(0.88, 1.24) + 0.08 * vec2(broad, patch_level);
 		tile.x += 0.5 * mod(floor(tile.y), 2.0);
 		vec2 corner = abs(fract(tile) - 0.5) - 0.34;
 		float joint = smoothstep(0.09, 0.17, length(max(corner, vec2(0.0))));
 		vec3 block = mix(cute_clay.rgb, pale_stone, 0.56 + 0.32 * cell_hash(floor(tile)));
-		vec3 stonework = mix(block, cute_clay.rgb, 0.48 * joint);
+		// Joints are cracks with worn edges, and no two stones lie quite alike.
+		vec2 rim_m = (0.5 - abs(fract(tile) - 0.5)) / vec2(0.88, 1.24);
+		float crack_m = min(rim_m.x, rim_m.y) - 0.05 * joint;
+		float seen = 1.0 - smoothstep(0.03, 0.08, pixel);
+		float worn_edge = smoothstep(0.012, 0.085, crack_m);
+		vec2 lean = vec2(cell_hash(floor(tile) + 71.0), cell_hash(floor(tile) - 29.0)) - 0.5;
+		float stone_high = 0.05 * worn_edge + 0.035 * dot(lean, fract(tile) - 0.5) * worn_edge;
+		block *= mix(0.90, 1.08, cell_hash(floor(tile) + 113.0));
+		vec3 stonework = mix(mix(block, cute_rim.rgb * 0.62, 0.75 * seen), block, smoothstep(0.0, 0.05, crack_m));
+		stonework = mix(stonework, cute_clay.rgb, 0.40 * joint);
 		// Inset pale stone diamond on a clay centre stone. Plaza centres are integral.
 		vec2 local = abs(fract(at + 0.5) - 0.5);
 		vec3 inlay = mix(mix(pale_stone, vec3(1.0), 0.36), cute_clay.rgb, smoothstep(0.30, 0.40, local.x + local.y));
@@ -200,12 +242,23 @@ vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
 		float course = fract((at.x + at.y) * 0.9);
 		vec3 kerb = mix(pale_stone, cute_clay.rgb, 0.30 * (1.0 - smoothstep(0.02, 0.06, min(course, 1.0 - course))));
 		stonework = mix(stonework, mix(cute_clay.rgb, kerb, 1.0 - smoothstep(0.28, 0.34, edge)), 1.0 - smoothstep(0.34, 0.40, edge));
-		sand = mix(sand, stonework, 0.83 * laid);
+		stone_high = mix(0.075, stone_high, smoothstep(0.31, 0.37, edge)) - 0.03 * (1.0 - smoothstep(0.0, 0.035, abs(edge - 0.34)));
+		stone_high *= smoothstep(0.0, 0.09, edge);
+		// Dirt drifts over the rim here and there, and lies thin in low places.
+		float blown = value_noise(at * 0.55 + 61.0) * 0.72 + value_noise(at * 2.3 + 15.0) * 0.28;
+		float drift = min((blown - 0.5) * 4.0, 0.62) + 0.10 - 1.1 * edge - 0.45 * smoothstep(0.30, 0.50, edge);
+		float heaped = smoothstep(0.0, 0.05, drift);
+		stonework *= 1.0 - 0.22 * smoothstep(-0.05, 0.0, drift);
+		vec3 dirt = mix(cute_sand.rgb, cute_rim.rgb, 0.45) * (0.94 + 0.2 * grain) * mix(1.0, 0.86, smoothstep(0.12, 0.0, drift));
+		stonework = mix(stonework, dirt, heaped);
+		sand = mix(sand, stonework, mix(0.90, 1.0, heaped) * laid);
+		high = laid * mix(stone_high, 0.075 + 0.35 * max(drift, 0.0), smoothstep(-0.01, 0.09, drift));
 	}
-	vec3 lip = mix(cute_rim.rgb * 0.63, cute_sand.rgb * 1.12, smoothstep(-0.5, 0.86, sunward));
-	// The rim fades into the sand over a hand's width, so it reads as worn and not as a ribbon.
-	vec3 shoulder = mix(lip, mix(cute_rim.rgb, sand, 0.3), smoothstep(0.05, 0.16, inset));
-	return mix(shoulder, sand, smoothstep(0.10, 0.34, inset));
+	// The bank is cut into the soil, so the soil shows in it: in its own shade on the sun's side, lit across the way.
+	float lit = smoothstep(-0.5, 0.7, sunward);
+	vec3 cut = mix(cute_rim.rgb * 0.62, mix(cute_rim.rgb, cute_sand.rgb, 0.55) * 1.08, lit);
+	vec3 foot = mix(sand, cute_rim.rgb, 0.35) * mix(0.72, 1.02, lit);
+	return mix(mix(cut, foot, smoothstep(0.08, 0.24, inset)), sand, smoothstep(0.20, 0.55, inset));
 }
 
 float surface_detail(vec2 at) {
@@ -290,6 +343,8 @@ void fragment() {
 		vec4 near = texture(detail_map, spot);
 		vec3 far = texture(kind_map, spot).rgb;
 		vec3 ground = COLOR.rgb;
+		float turf = 0.0;
+		float green = near.b;
 		float mixed = 1.0 - max(max(near.r, max(near.g, near.b)), max(far.r, max(far.g, far.b)));
 		if (mixed > 0.004 && half_m > 0.0) {
 			vec3 soft = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[2] * near.b
@@ -313,12 +368,38 @@ void fragment() {
 			crisp *= dot(ground, SEEN) / max(dot(soft, SEEN), 0.01);
 			ground = mix(ground, crisp, smoothstep(0.004, 0.03, mixed));
 		}
+		vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
+		float inset = half_m > 0.0 ? texture(path_field, uv).r * 2.0 - 1.0 : -1.0;
+		// The lawn (slice 551) grows in clumps on bare soil: thin where people walk and drive, and at its border it
+		// stops in tufts and crumbs. How thick it stands is a height too, so the light shows it.
+		float grown = 0.0;
+		if (green > 0.01) {
+			float broad = 0.5 + 1.1 * swell.b;
+			float clump = value_noise(vec2(0.8 * at.x + 0.6 * at.y, 0.8 * at.y - 0.6 * at.x) * 0.36 + 11.3);
+			float plot = max(abs(at.x), abs(at.y)) - PLOT_M;
+			float trodden = max(smoothstep(-0.95, -0.1, inset), 1.0 - smoothstep(0.2, 1.7, plot));
+			float grow = 2.9 * green - 0.42 + 1.1 * (broad - 0.5) - 2.2 * smoothstep(0.62, 0.95, 1.0 - clump) - 0.85 * trodden;
+			vec3 tufts = grass_tufts(at, grow);
+			grown = smoothstep(0.0, 0.05 + 2.0 * pixel, tufts.x);
+			float dome = smoothstep(0.0, 0.6, tufts.x);
+			float thick = smoothstep(0.1, 1.3, grow);
+			float others = 1.0 - near.b;
+			vec3 bare = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[3] * far.r + biome_colours[4] * far.g + biome_colours[5] * far.b;
+			bare = mix(biome_colours[0] * 0.80, bare / max(others, 0.01), smoothstep(0.02, 0.2, others));
+			vec3 grass = biome_colours[2] * mix(vec3(1.22, 1.02, 0.72), vec3(0.88, 0.96, 0.95), thick);
+			grass *= mix(0.80, 1.10, dome) * mix(0.90, 1.08, tufts.y) * mix(vec3(0.76, 0.84, 0.92), vec3(1.14, 1.09, 0.98), smoothstep(0.15, 0.85, clump));
+			// Shade of the grass on the soil beside it.
+			bare *= mix(1.0, 0.74, smoothstep(-0.16, 0.0, tufts.x));
+			float bright = clamp(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) / max(dot(mix(bare, biome_colours[2], green), vec3(0.3, 0.6, 0.1)), 0.01), 0.8, 1.25);
+			ground = mix(bare, grass, grown) * bright;
+			turf = 0.03 * grown + 0.07 * grown * dome + 0.62 * clump * grown;
+		}
 		// Snow, grass and sand lie on the ground, so their edge has a thickness, with shade at its foot.
-		float most = max(max(near.r, max(near.g, near.b)), max(far.r, max(far.g, far.b)));
+		float most = max(max(near.r, near.g), max(far.r, max(far.g, far.b))) + near.b;
 		ground *= 1.0 - 0.26 * (1.0 - smoothstep(0.52, 0.94, most));
 		float over = near.g + far.g;
 		ground *= 1.0 + 0.16 * smoothstep(0.80, 0.95, over) * (1.0 - smoothstep(0.975, 1.0, over));
-		float raised = dot(near.rgb, vec3(STEP_BY[0], STEP_BY[1], STEP_BY[2])) + dot(far, vec3(STEP_BY[3], STEP_BY[4], STEP_BY[5]));
+		float raised = dot(near.rgb, vec3(STEP_BY[0], STEP_BY[1], STEP_BY[2])) + dot(far, vec3(STEP_BY[3], STEP_BY[4], STEP_BY[5])) + turf;
 		float swells = dot(near.rgb, vec3(SWELL_BY[0], SWELL_BY[1], SWELL_BY[2])) + dot(far, vec3(SWELL_BY[3], SWELL_BY[4], SWELL_BY[5]));
 		float small = dot(near.rgb, vec3(LUMP_BY[0], LUMP_BY[1], LUMP_BY[2])) + dot(far, vec3(LUMP_BY[3], LUMP_BY[4], LUMP_BY[5]));
 		float wind = dot(near.rgb, vec3(RIPPLE_BY[0], RIPPLE_BY[1], RIPPLE_BY[2])) + dot(far, vec3(RIPPLE_BY[3], RIPPLE_BY[4], RIPPLE_BY[5]));
@@ -370,26 +451,35 @@ void fragment() {
 			raised += 0.11 * (1.0 - 0.65 * snowy) * kept * wall * smoothstep(0.0, 0.55, part) * (1.0 - smoothstep(0.55, 1.0, part)) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
 		}
 
-		vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
-		float inset = texture(path_field, uv).r * 2.0 - 1.0;
 		vec2 plaza = textureLod(path_plazas, uv, 0.0).rg;
-		if (abs(inset) < 0.55) {
+		if (abs(inset) < 0.95) {
 			// Sand edges wander a little. Laid stone keeps its line.
-			float loose = 1.0 - smoothstep(0.1, 0.45, plaza.x);
-			inset += loose * (0.18 * (value_noise(at * 1.12) - 0.5) + 0.06 * (value_noise(at * 3.1) - 0.5));
+			float loose = (1.0 - smoothstep(0.1, 0.45, plaza.x)) * smoothstep(0.95, 0.6, abs(inset));
+			inset += loose * (0.20 * (value_noise(at * 1.12) - 0.5) + 0.10 * (value_noise(at * 3.1) - 0.5));
 		}
-		if (inset > -0.6) {
+		if (inset > -0.97) {
 			float open = 1.0 - texture(path_cuts, uv).r;
+			float laid_high = 0.0;
 			float cover = smoothstep(0.0, max(0.06, pixel), inset) * open;
 			if (cover > 0.0) {
 				// Compare inset toward the noon sun (yaw -30 degrees).
 				vec2 offset = vec2(-0.5, 0.866) * 0.25 / (2.0 * half_m);
 				float sunward = 4.0 * (textureLod(path_field, uv - offset, 0.0).r - textureLod(path_field, uv + offset, 0.0).r);
-				ground = mix(ground, paving(at, inset, plaza, pixel, sunward), cover);
+				ground = mix(ground, paving(at, inset, plaza, pixel, sunward, laid_high), cover);
 			}
-			// A trodden path lies lower than the ground, with a rounded bank along it.
-			float bed = smoothstep(-0.02, 0.34, inset);
-			raised += open * (0.05 * smoothstep(-0.42, -0.05, inset) - 0.115 * bed);
+			// A trodden path lies lower than the ground (slice 551), with the dirt it pushed aside lying along it in
+			// uneven heaps, and two worn lines where wheels go. All of it is light: no point of the land moves.
+			float way = 1.0 - smoothstep(0.1, 0.45, plaza.x);
+			float heap = value_noise(at * 0.83 + 21.3) * 0.7 + value_noise(at * 2.7 + 5.1) * 0.3;
+			float crest = smoothstep(-0.95, -0.42, inset) * (1.0 - smoothstep(-0.34, -0.04, inset));
+			float wheel = way * smoothstep(0.42, 0.60, inset) * (1.0 - smoothstep(0.72, 0.92, inset));
+			wheel *= smoothstep(0.10, 0.50, value_noise(at * 0.5 + 77.0));
+			ground *= 1.0 + open * 0.20 * crest * smoothstep(0.2, 0.7, heap);
+			ground = mix(ground, cute_rim.rgb, 0.34 * open * wheel);
+			raised += open * (0.24 * crest * smoothstep(0.1, 0.75, heap) - 0.07 * wheel);
+			float bed = smoothstep(-0.16, 0.30, inset);
+			raised -= turf * open * smoothstep(-0.25, 0.1, inset);
+			raised += open * (0.05 * smoothstep(-0.8, -0.3, inset) - 0.30 * bed + laid_high * cover);
 			slope *= 1.0 - open * bed * mix(0.45, 0.9, smoothstep(0.5, 0.6, plaza.x));
 		}
 		slope = (slope + slope_of(raised, at)) * sun_height;

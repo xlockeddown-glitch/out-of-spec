@@ -39,7 +39,7 @@ const MARKERS: Dictionary[String, Dictionary] = {
 		"Pipe1": [Vector3(-1.42, 0.80, -0.68), Vector3.ZERO], "Pipe2": [Vector3(-0.60, 0.80, -0.76), Vector3.ZERO],
 		"Pipe3": [Vector3(0.22, 0.80, -0.70), Vector3.ZERO], "Doorway": [Vector3(1.185, 0, -0.30), Vector3.ZERO],
 	},
-	"fan": {"Tag": [Vector3(0.44, 0.530, -0.424), Vector3(0, PI, -0.06)]},
+	"fan": {"Tag": [Vector3(0.44, 0.530, -0.274), Vector3(0, PI, -0.06)]},
 	"dock": {"End": [Vector3(0, 0.72, -2.4), Vector3.ZERO], "Ladder": [Vector3(0, 0, -2.98), Vector3.ZERO]},
 	"umbrella": {"Towel": [Vector3(0.45, 0.05, -0.1), Vector3.ZERO]},
 	"float_ring": {"Middle": [Vector3(0, 0.18, 0), Vector3.ZERO]},
