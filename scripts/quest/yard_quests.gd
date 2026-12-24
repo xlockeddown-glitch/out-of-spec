@@ -22,9 +22,6 @@ const OPTIONS: Array[String] = ["yard", "dome"]
 const PLATE: int = 0
 const DIP: int = 1
 
-static func tuesday() -> bool:
-	return GameClock.get_day_index() % 7 == 1
-
 # Two friends can answer before either has read the other's reply: only the first one counts.
 const TOGETHER_MS: int = 1000
 static var _last_farm: int = 0
@@ -37,6 +34,11 @@ static func line(key: String) -> String:
 
 static func row_now() -> Dictionary:
 	return GameState.side_state[ID]
+
+
+## [PLACEHOLDER] The game has no weekdays: every seventh day is a Tuesday.
+static func tuesday() -> bool:
+	return GameClock.get_day_index() % 7 == 1
 
 
 ## Whether Tibby has pinned the eighth card, about the weather.
@@ -80,7 +82,15 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if act == "answer" and _last_farm == farm.get_instance_id() and Time.get_ticks_msec() - _last_ms < TOGETHER_MS \
 			and farm.side_state[ID].by != who:
 		return line("together")
+	if act == "answer" and _unkept(stage, arg):
+		return hint(stage, arg)
 	return ""
+
+
+## The book keeps one number. It can't tell a slip of 0 from no answer, or a second "30" from the
+## right one before it, so their hints would be gone when the card opens again: they are free.
+static func _unkept(stage: String, value: float) -> bool:
+	return value == 0.0 or (stage == "lagged" and _near(value, BEHIND_C, BEHIND_NEAR_C))
 
 
 func step(_farm: Node, row: Dictionary, what: String) -> Dictionary:
@@ -141,10 +151,8 @@ static func card(row: Dictionary) -> Dictionary:
 		if row.stage == "lagged":
 			lines.append(line("known") % BEHIND_C)
 		lines.append(line("ask/" + row.stage))
-		# A paid hint is still there when the card opens again. The book also keeps the last
-		# right answer, and that one has no hint.
-		var just_right: bool = row.stage == "lagged" and _near(row.value, BEHIND_C, BEHIND_NEAR_C)
-		if row.value != 0.0 and not just_right:
+		# A paid hint is still there when the card opens again.
+		if not _unkept(row.stage, row.value):
 			lines.append(hint(row.stage, row.value))
 	elif row.stage in ["baked", "settled"]:
 		lines.append(line("ask/baked") if row.pick == "" else line("said/" + row.pick))

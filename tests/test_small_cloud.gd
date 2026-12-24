@@ -123,6 +123,23 @@ func test_the_numbers_and_the_fixed_lines() -> String:
 	return ""
 
 
+func test_every_line_the_code_asks_for_is_there() -> String:
+	var asked: RegEx = RegEx.create_from_string("\\bline\\(\"([a-z_]+)\"")
+	var keys: Array[String] = ["seconds", "climb", "really", "loose"]
+	for path: String in ["res://scripts/quest/yard_quests.gd", "res://scripts/world/dip_test.gd"]:
+		for hit: RegExMatch in asked.search_all(FileAccess.get_file_as_string(path)):
+			keys.append(hit.get_string(1))
+	if keys.size() < 15:
+		return "Only %d lines found in the code." % keys.size()
+	for part: String in ["ask/timed", "ask/lagged", "ask/baked", "said/yard", "said/dome",
+			"spots/open", "spots/plate", "spots/card", "spots/dip", "spots/stop", "spots/counted"]:
+		keys.append(part)
+	for key: String in keys:
+		if YardQuests.line(key).strip_edges() in ["", "<null>"]:
+			return "There are no words for '%s'." % key
+	return ""
+
+
 func test_every_slip_its_hour_and_its_hint_after_a_save() -> String:
 	return Duel.new()._with(func(farm: Node, who: String) -> String:
 		offer(farm)
@@ -154,6 +171,23 @@ func test_every_slip_its_hour_and_its_hint_after_a_save() -> String:
 				copy.free()
 				if issue != "" or lines.back() != slip[1]:
 					return "%s at %s: the card says %s after a save. %s" % [slip[0], stage, lines.back(), issue]
+		return "")
+
+
+## Its hint could not be kept, so nobody pays for it.
+func test_a_slip_the_book_cannot_keep_is_free() -> String:
+	return Duel.new()._with(func(farm: Node, who: String) -> String:
+		offer(farm)
+		stand(farm, who, "cloud_oven")
+		for slip: Array in [["timed", 0.0, "climb"], ["lagged", 0.0, "really"], ["lagged", 28.0, "really"], ["lagged", 32.0, "really"]]:
+			at_stage(farm, slip[0], who, {"value": 30.0 if slip[0] == "lagged" else 0.0})
+			var book: Dictionary = farm.side_state.duplicate(true)
+			var now: float = GameClock.elapsed_days
+			var reply: Dictionary = farm.side_answer(ID, slip[1], who)
+			if reply.ok or reply.line != YardQuests.hint(slip[0], slip[1]) or not reply.line.begins_with(YardQuests.line(slip[2]).left(20)):
+				return "%s: %s" % [slip, reply]
+			if farm.side_state != book or GameClock.elapsed_days != now:
+				return "%s cost something." % [slip]
 		return "")
 
 
@@ -529,13 +563,15 @@ func _over_the_dome(farm: Node, walkers: FarmWalkers, me: String) -> String:
 			return "The choice '%s' is not what the farm shows." % pick
 	var cloud: Node3D = walkers.get_node(StormCloud.DOME_NAME)
 	var day: int = GameClock.get_day_index()
-	GameClock.elapsed_days = floorf(GameClock.elapsed_days / 7.0) * 7.0 + 1.0
+	GameClock.elapsed_days = floorf(GameClock.elapsed_days / 7.0) * 7.0 + 7.0  # Day indexes start at 1.
 	StormCloud.on_farm(walkers, 0.1)
-	var rain: Node3D = walkers.get_node_or_null(StormCloud.RAIN_NAME)
-	if not YardQuests.tuesday() or walkers.get_node_or_null(StormCloud.RAIN_NAME) == null \
-			or rain.get_child_count() != StormCloud.RAIN_COUNT:
+	var rain := walkers.get_node_or_null(StormCloud.RAIN_NAME) as StormCloud.Shower
+	if not YardQuests.tuesday() or rain == null or rain.multimesh.instance_count > 60:
 		return "The Tuesday cloud has no small shower."
-	GameClock.elapsed_days = floorf(GameClock.elapsed_days / 7.0) * 7.0 + 2.0
+	var wet: String = _shower(rain, cloud)
+	if wet != "":
+		return wet
+	GameClock.elapsed_days = floorf(GameClock.elapsed_days / 7.0) * 7.0 + 1.0
 	StormCloud.on_farm(walkers, 0.1)
 	if YardQuests.tuesday() or walkers.get_node_or_null(StormCloud.RAIN_NAME) != null:
 		return "The dome is raining on Wednesday."
@@ -555,6 +591,28 @@ func _over_the_dome(farm: Node, walkers: FarmWalkers, me: String) -> String:
 	if roof == -INF or low - roof < 1.5 - 0.01:
 		return "The roof ends at %.2f and the cloud starts at %.2f." % [roof, low]
 	return ""
+
+
+## Headless, a MultiMesh forgets its transforms, so this asks `drop_at`.
+## The drops fall from under the cloud onto the roof, and hang still with reduced effects.
+func _shower(rain: StormCloud.Shower, cloud: Node3D) -> String:
+	var under: float = cloud.global_position.y - StormCloud.LOW_M
+	var fell: int = 0
+	for index: int in rain.multimesh.instance_count:
+		var before: Vector3 = rain.drop_at(index)
+		var at: Vector3 = rain.to_global(before)
+		if at.y > under + 0.01 or at.y < under - StormCloud.CLEAR_M - 0.01 \
+				or Vector2(at.x - cloud.global_position.x, at.z - cloud.global_position.z).length() > StormCloud.DRAWN_M * StormCloud.DOME_SIZE / 2.0:
+			return "A drop at %s is not between the cloud and the roof." % at
+		rain._process(0.05)
+		fell += int(rain.drop_at(index).y < before.y)
+	if fell < rain.multimesh.instance_count * 0.8:
+		return "Only %d drops fall." % fell
+	GameSettings.set_reduced_effects(true)
+	var still: Vector3 = rain.drop_at(7)
+	rain._process(0.05)
+	GameSettings.set_reduced_effects(false)
+	return "" if rain.drop_at(7) == still else "With reduced effects the rain still falls."
 
 
 func test_reduced_effects_stop_the_spark_the_blink_and_the_bob() -> String:
