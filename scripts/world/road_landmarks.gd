@@ -335,18 +335,23 @@ func _lookout(at: Vector3) -> void:
 	_bar(hook + Vector3.UP * 0.13 - FRONT * 0.1, hook + Vector3.UP * 0.13 + FRONT * 0.3, 0.056, CREAM)
 
 
-## Far canyon air in the gap. The sheet's edges end inside the rock on both sides
-## and it fades out below the lower wall's top, so only the slot shows it.
+## Far canyon air in the gap, warm with dust. It thins out to nothing at the ground, at the top and toward both
+## rocks, so it hangs in the distance and does not close the way through like a wall.
 func _haze(at: Vector3) -> void:
 	var haze := UmbraCamp._begin()
-	var levels: Array[float] = [0.05, 0.9, 1.8, 2.55]
-	var air: Array[Color] = [Color("#9fd0e2", 0.95), Color("#b4dde6", 0.90), Color("#cfe6e2", 0.62), Color("#e8dcc8", 0.0)]
-	for i: int in 3:
-		for corner: Array in [[-1, i], [-1, i + 1], [1, i + 1], [-1, i], [1, i + 1], [1, i]]:
-			var up: float = levels[corner[1]]
-			var sway: float = 0.15 * sin(up * 1.55) + 0.05 * up
-			haze.set_color(air[corner[1]])
-			haze.add_vertex(at + RIGHT * (float(corner[0]) * 0.76 - 0.08 + sway) + Vector3.UP * up)
+	var levels: Array[float] = [0.05, 0.7, 1.2, 1.7, 2.15, 2.6]
+	var air: Array[Color] = [Color("#e3b7ae", 0.0), Color("#e6c1b4", 0.12), Color("#ecd0bf", 0.32), Color("#f2dfcc", 0.44), Color("#f4e3cc", 0.26), Color("#f6e6cc", 0.0)]
+	var sides: Array[float] = [-0.76, -0.36, 0.0, 0.36, 0.76]
+	var thick: Array[float] = [0.0, 0.75, 1.0, 0.75, 0.0]
+	for i: int in levels.size() - 1:
+		for side: int in sides.size() - 1:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
+				var up: float = levels[i + corner.y]
+				var sway: float = 0.15 * sin(up * 1.55) + 0.05 * up
+				var tint: Color = air[i + corner.y]
+				tint.a *= thick[side + corner.x]
+				haze.set_color(tint)
+				haze.add_vertex(at + RIGHT * (sides[side + corner.x] - 0.08 + sway) + Vector3.UP * up)
 	_accent(haze, "Haze")
 
 
