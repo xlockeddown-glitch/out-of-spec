@@ -188,18 +188,26 @@ func _roll(q: int, at: Vector2, follows: bool) -> void:
 	board.position = Town.spot_in(RACK[q], 0)
 	var delta := G.START[q] - at
 	board.rotation.y = atan2(delta.x, -delta.y)
+	var parent := goat.get_parent_node_3d()
 	motion = create_tween()
 	motion.tween_property(board, "position", Town.spot_in(at, 0), 0.24)
+	if follows:
+		goat.rotation = Vector3.ZERO
+		goat.position = parent.to_local(Town.spot(G.START[q]))
+		# Keep the board at the mark until Asterisk is close enough to touch it.
+		var near := at.move_toward(G.START[q], 1.0)
+		motion.tween_property(goat, "position", parent.to_local(Town.spot(near)), 0.24)
 	motion.tween_callback(func() -> void:
 		board.transform = end
 		board.collision_layer = 1)
 	if follows:
-		var parent := goat.get_parent_node_3d()
-		goat.rotation = Vector3.ZERO
-		goat.position = parent.to_local(Town.spot(G.START[q]))
-		motion.tween_property(goat, "position", parent.to_local(Town.spot(at)), 0.32)
+		motion.tween_property(goat, "position", parent.to_local(Town.spot(at)), 0.08)
 		if q == 2:
+			var pen_click: Clickable = hub.place_clicks.Goat
+			pen_click.hint = G.line("away")
 			var home: Vector2 = hub.PLACES.Goat
 			motion.tween_property(goat, "rotation:y", (home - at).angle(), 0.14)
 			motion.tween_property(goat, "position", parent.to_local(Town.spot(at.move_toward(home, 0.75))), 0.12)
-			motion.tween_callback(func() -> void: goat.transform = pen)
+			motion.tween_callback(func() -> void:
+				goat.transform = pen
+				pen_click.hint = PlayerText.clean(Hullabaloo.place("Goat").hint))

@@ -274,6 +274,31 @@ func test_stop_a_roll_and_load_an_earlier_book() -> String:
 	GameSettings.set_reduced_effects(reduced)
 	return issue
 
+func test_the_last_board_waits_for_the_goat_and_the_pen_waits_for_both() -> String:
+	var reduced := GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	var issue: String = await town._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var field := hub.goat_boards
+		GameState.side_state[G.ID] = SideCase.EMPTY.merged({"stage": G.STAGES[2], "value": 22.0}, true)
+		field._snap()
+		GameState.side_state[G.ID] = SideCase.EMPTY.merged({"stage": G.STAGES[3], "value": 31.0}, true)
+		GameState.side_changed.emit()
+		if field.motion == null:
+			return "Missing the last roll."
+		field.motion.pause()
+		field.motion.custom_step(0.36)
+		if not field.boards[2].global_position.is_equal_approx(Town.spot(G.PADS[2][0])):
+			return "The last board left before Asterisk caught up."
+		field.motion.custom_step(0.25)
+		if field.goat.transform == field.pen or hub.place_clicks.Goat.hint != G.line("away"):
+			return "The pen announced the goat too early."
+		field.motion.custom_step(0.3)
+		if field.goat.transform != field.pen or hub.place_clicks.Goat.hint != "The goat":
+			return "The goat and her pen prompt did not come home together."
+		return "")
+	GameSettings.set_reduced_effects(reduced)
+	return issue
+
 func test_repeated_presses_through_repairs() -> String:
 	for device: int in 3:
 		var issue: String = await town._on(_repairs.bind(device))
