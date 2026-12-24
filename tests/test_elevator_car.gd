@@ -125,8 +125,11 @@ func _check_refusals(calling: bool) -> String:
 	problems.append(_refused(calling, "top", ElevatorCar.line("locked")))
 	GameState.elevator_state = _books._state("counted")
 	GameState.elevator_state.car = ElevatorCase.clean().car
+	problems.append(_refused(calling, "top", ElevatorCar.line("not_yet")))
+	GameState.elevator_state = _books._state("top")
+	GameState.elevator_state.car = ElevatorCase.clean().car
 	if not _press(calling, "top").ok:
-		return "The sixth notch should work at counted."
+		return "The sixth notch should work at top."
 	GameState.elevator_state.car = ElevatorCase.clean().car
 	_by_control(not calling, "f1")
 	problems.append(_refused(calling, "f1", ElevatorCar.line("wrong_room" if calling else "get_in")))
@@ -322,7 +325,7 @@ func _ride_in_scene(scene: WalkAreaScene) -> String:
 
 func test_landing_lamp_and_two_second_ride() -> String:
 	return _with_farm(func() -> String:
-		GameState.elevator_state = _books._state("counted")
+		GameState.elevator_state = _books._state("top")
 		GameState.elevator_state.car = { "from": "f5", "to": "top", "left": GameClock.elapsed_days }
 		var scene: WalkAreaScene = Site.new()._scene("elevator_top")
 		var room: ElevatorRoom = scene._elevator

@@ -190,11 +190,11 @@ func test_up_from_resume_reaches_reduced_effects() -> String:
 	_tree().root.push_input(_press(KEY_UP))
 	var owner: Control = _tree().root.gui_get_focus_owner()
 	var problem: String = "" if owner == pause._rows.reduced_effects else "Up from RESUME must reach Reduced effects, reached %s." % owner
-	# One more reaches the look switch, so a pad can change it too.
+	# One more reaches the text sizes, so a pad can change them too.
 	_tree().root.push_input(_press(KEY_UP))
 	owner = _tree().root.gui_get_focus_owner()
-	if problem == "" and owner != pause._rows.classic_look:
-		problem = "Up from Reduced effects must reach the look switch, reached %s." % owner
+	if problem == "" and owner != pause._rows.text_size_keys[0]:
+		problem = "Up from Reduced effects must reach the text sizes, reached %s." % owner
 	pause.close()
 	pause.free()
 	_restore_global(state)

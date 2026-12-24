@@ -546,7 +546,9 @@ func test_agreed_is_not_written_too_soon() -> String:
 
 func test_older_books_load_and_go_on() -> String:
 	return _alone(func() -> String:
-		for keys: Array in [["rested"], ["rested", "up", "swap_wrong"], ["rested", "up", "swap_wrong", "wrong"], ["rested", "up", "swap_wrong", "wrong", "stops"]]:
+		var missing: Array = ["left", "left_wrong", "why", "stop_wrong"]
+		for older: Array in [[], ["rested"], ["rested", "up", "swap_wrong"], ["rested", "up", "swap_wrong", "wrong"], ["rested", "up", "swap_wrong", "wrong", "stops"]]:
+			var keys: Array = older + missing
 			_clock(9, 8.0)
 			GameState.quest_state[Q4] = _s._quest()
 			GameState.elevator_state = _book({ "readings": [] })

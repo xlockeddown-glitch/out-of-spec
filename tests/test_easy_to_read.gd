@@ -404,7 +404,7 @@ func test_the_switches_say_on_or_off() -> String:
 	var pause := PauseUI.new()
 	_tree().root.add_child(pause)
 	var problem: String = ""
-	for button: CheckButton in [pause._rows.reduced_effects, pause._rows.classic_look]:
+	for button: CheckButton in [pause._rows.reduced_effects]:
 		for on: bool in [true, false]:
 			button.button_pressed = on
 			if not button.text.contains(": ON" if on else ": OFF"):

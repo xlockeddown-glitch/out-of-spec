@@ -302,6 +302,12 @@ func advance(delta: float) -> void:
 		set_process(false)
 
 
+## The car's own two lamps. With them out the room's light still shows the lever.
+func lamps(on: bool) -> void:
+	for light: Node in find_children("Lamp*", "OmniLight3D", false, false):
+		(light as OmniLight3D).visible = on
+
+
 func _hang_gate() -> void:
 	_leaves = [parts["lattice"], _copy("lattice")]
 	_posts = [parts["post"]]

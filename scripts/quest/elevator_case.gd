@@ -27,7 +27,7 @@ const SWAP_AT: String = "f2"
 
 const KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
 	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong",
-	"up", "swap_wrong", "rested"]
+	"up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong"]
 ## The floors whose plate was read, and the lobby once Merritt was told.
 const STOPS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "lobby"]
 const CAR_KEYS: Array[String] = ["from", "to", "left"]
@@ -57,6 +57,9 @@ const GIVE_M: float = 120.0
 const SWAP_M := Vector2(2440.0, 2720.0)
 ## What a saved sheet is held against. Fixed here, so that a change to the data can't turn a save away.
 const SHEET_M: Dictionary[String, int] = { "f1": 800, "f2": 2600, "f3": 1900, "f4": 3700, "f5": 4660 }
+## And what a saved last stop and leftover are held against.
+const TOP_M: int = 5000
+const LEFT_M: int = TOP_M - 4660
 const ORDER_MIN: int = 60
 const SHEET_MIN: int = 5
 ## Days: far less than a second, for a clock that was moved on by exactly one ride.
@@ -72,13 +75,14 @@ static func clean() -> Dictionary:
 		"stage": "", "car": { "from": LOBBY, "to": LOBBY, "left": 0.0 }, "weights": 900, "readings": [],
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
 		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [], "wrong": {},
-		"up": FIRST, "swap_wrong": 0, "rested": false,
+		"up": FIRST, "swap_wrong": 0, "rested": false, "left": 0, "left_wrong": 0, "why": false, "stop_wrong": 0,
 	}
 
 
-## Books saved before `stops`, `wrong`, the two of the hotel's question or `rested` get empty ones.
+## Books saved before `stops`, `wrong`, the two of the hotel's question, `rested` or the four of the
+## missing floor get empty ones.
 static func filled(state: Dictionary) -> Dictionary:
-	if state.has_all(["stops", "wrong", "up", "swap_wrong", "rested"]):
+	if state.has_all(["stops", "wrong", "up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong"]):
 		return state
 	var out: Dictionary = state.duplicate()
 	if not out.has("stops"):
@@ -91,6 +95,11 @@ static func filled(state: Dictionary) -> Dictionary:
 		out["swap_wrong"] = 0
 	if not out.has("rested"):
 		out["rested"] = false
+	for key: String in ["left", "left_wrong", "stop_wrong"]:
+		if not out.has(key):
+			out[key] = 0
+	if not out.has("why"):
+		out["why"] = false
 	return out
 
 
@@ -423,9 +432,9 @@ static func _each_once(raw: Variant, known: Array[String]) -> bool:
 ## Why a saved elevator_state can't be loaded, or "". It can't see the save's clock (the farm is
 ## looked at first), so times still to come are left to mend().
 static func problem(raw: Variant) -> String:
-	# Exactly the keys of today, or without `rested`, or without the hotel's two as well, then without
-	# `wrong`, then without `stops`; nothing between.
-	if not [0, 1, 3, 4, 5].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
+	# Exactly the keys of today, or without the missing floor's four, then without `rested` as well,
+	# the hotel's two, `wrong` and `stops`; nothing between.
+	if not [0, 4, 5, 7, 8, 9].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
 		return "'elevator_state' must be a dictionary with exactly its own keys."
 	var state: Dictionary = raw
 	if not _one_of(state["stage"], ORDER):
@@ -486,6 +495,11 @@ static func problem(raw: Variant) -> String:
 		return "'elevator_state' has a bad 'swap_wrong'."
 	if typeof(state.get("rested", false)) != TYPE_BOOL:
 		return "'elevator_state' has a bad 'rested'."
+	for key: String in ["left", "left_wrong", "stop_wrong"]:
+		if not _int_in(state.get(key, 0), 0, MOST_M):
+			return "'elevator_state' has a bad '%s'." % key
+	if typeof(state.get("why", false)) != TYPE_BOOL:
+		return "'elevator_state' has a bad 'why'."
 	return _reach_problem(state)
 
 
@@ -540,6 +554,9 @@ static func _reach_problem(state: Dictionary) -> String:
 		return "'elevator_state' has a molt before everybody was told."
 	if state.get("rested", false) and state["molt_day"] == 0:
 		return "'elevator_state' has let a spider rest that has no molt."
+	var missing: String = _missing_problem(state)
+	if missing != "":
+		return missing
 	if at < ORDER.find("counted"):
 		if TOP in [state["car"]["from"], state["car"]["to"]]:
 			return "'elevator_state' has the car at the top too early."
@@ -547,6 +564,24 @@ static func _reach_problem(state: Dictionary) -> String:
 			return "'elevator_state' has a reading from the top too early."
 	if state["stage"] != "top" and TOP in state["plates"]:
 		return "'elevator_state' has the top's plate too early."
+	return ""
+
+
+## The missing floor's four are only written at "agreed", one after the other.
+static func _missing_problem(state: Dictionary) -> String:
+	var agreed: bool = state["stage"] == "agreed"
+	var left: int = state.get("left", 0)
+	var left_wrong: int = state.get("left_wrong", 0)
+	var why: bool = state.get("why", false)
+	var stop_wrong: int = state.get("stop_wrong", 0)
+	if left != 0 and (ORDER.find(state["stage"]) < ORDER.find("agreed") or not _near(float(left), LEFT_M)):
+		return "'elevator_state' has a leftover too early, or a wrong one."
+	if why and left == 0:
+		return "'elevator_state' has excuses before there is anything left over."
+	if left_wrong != 0 and (left != 0 or not agreed or _near(float(left_wrong), LEFT_M)):
+		return "'elevator_state' has a 'left_wrong' that was never paid for."
+	if stop_wrong != 0 and (not why or not agreed or _near(float(stop_wrong), TOP_M)):
+		return "'elevator_state' has a 'stop_wrong' that was never paid for."
 	return ""
 
 
