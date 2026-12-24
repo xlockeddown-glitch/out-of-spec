@@ -422,8 +422,8 @@ func _update_fog_energy() -> void:
 
 func _update_fog(env: Environment) -> void:
 	var level: float = env.background_energy_multiplier
-	env.fog_light_color = fog_color_for(level)
-	env.fog_density = fog_density_for(level)
+	env.fog_light_color = fog_color_for(_hour_level(level))
+	env.fog_density = fog_density_for(_hour_level(level))
 	env.fog_light_energy = fog_energy_for(level)
 	env.fog_depth_begin = _fog_begin_m
 	env.fog_depth_end = _fog_begin_m + FOG_SPAN_M
@@ -502,9 +502,14 @@ func start_devil() -> void:
 	_place_devil()
 
 
+## The level the hour would give without a pass, so Phobos doesn't turn the haze to evening.
+static func _hour_level(level: float) -> float:
+	return level / UmbraPass.share(GameClock.elapsed_days)
+
+
 ## Dust colours follow the hour (tan by day, grey-lilac at night) and thicken in a gust.
 func _tint_dust(level: float, gust: float) -> void:
-	var tint: Color = fog_color_for(level) * lerpf(0.30, 0.85, inverse_lerp(FOG_NIGHT_MIN, 1.0, level)) # [PLACEHOLDER]
+	var tint: Color = fog_color_for(_hour_level(level)) *lerpf(0.30, 0.85, inverse_lerp(FOG_NIGHT_MIN, 1.0, level)) # [PLACEHOLDER]
 	var boost: float = 1.0 + GUST_ALPHA_BOOST * gust
 	_dust.color = Color(tint, clampf(DUST_ALPHA * boost, 0.0, 1.0))
 	for sheet: MeshInstance3D in _sheets:
