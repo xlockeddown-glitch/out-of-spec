@@ -8,7 +8,7 @@ const HOIST: String = "deep_lockers_hoist"
 const UP := Vector2i(2, 7)
 const SHAFT := Vector2i(9, 1)
 const CELLS: Dictionary[String, Vector2i] = {
-	"chart": Vector2i(1, 4), "rows": Vector2i(4, 2), "boiler": Vector2i(12, 5),
+	"chart": Vector2i(1, 4), "rows": Vector2i(5, 2), "boiler": Vector2i(12, 5),
 	"3": Vector2i(3, 1), "4": Vector2i(12, 7), "5": Vector2i(8, 5),
 	"6": Vector2i(8, 9), "7": Vector2i(4, 9), "8": Vector2i(8, 3),
 }

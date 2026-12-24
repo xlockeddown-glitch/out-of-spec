@@ -31,7 +31,7 @@ var _flags: MeshInstance3D
 var _kept := Node3D.new()
 var _lock: MeshInstance3D
 var _hands: Array[Node3D] = []
-const PARTY: Dictionary[String, Vector3] = {"aggie": Vector3(5.3, 0, 3.1), "wendell": Vector3(8.12, 0, 0.45), "juniper": Vector3(6.35, 0, 1.25)}
+const PARTY: Dictionary[String, Vector3] = {"aggie": Vector3(4.0, 0, 2.8), "wendell": Vector3(8.12, 0, 0.45), "juniper": Vector3(6.35, 0, 1.25)}
 
 class Invitation extends SideCardUI:
 	var station: String
@@ -303,7 +303,7 @@ func _birthday() -> void:
 	_flags = RoundKit.node(self, "Bunting", "birthday_flags", func(k: RoundKit) -> void:
 		var cord: Array[Vector3] = []
 		for i: int in 25:
-			var tip := Vector3(-8.4 + 0.7 * i, 3.93 - 0.38 * absf(sin(i * PI / 12)), -2.3)
+			var tip := Vector3(-8.4 + 0.7 * i, 4.02 - 0.3 * absf(sin(i * PI / 12)), -3.2)
 			cord.append(tip)
 			k.can(0.02, 0.25, 0.39, BShiftProps.LOCKER_TINTS[i % 7], tip + Vector3.DOWN * 0.39, Vector3(0, 30, 0), 3)
 		k.tube(cord, 0.018, CREAM))
@@ -311,15 +311,16 @@ func _birthday() -> void:
 	add_child(_kept)
 	RoundKit.node(_kept, "Presents", "birthday_gifts", _gifts, _spot("juniper") + Vector3(1.6, 0.565, 1))
 	for i: int in 2:
-		var at := Vector3(2.4 + i * 1.62, 2.73, -3.45)
+		var at := Vector3(2.4 + i * 1.62, 2.82, -3.45)
 		RoundKit.node(_kept, "Clock", "birthday_face", func(k: RoundKit) -> void:
-			k.can(0.46, 0.46, 0.1, CREAM, Vector3.ZERO, Vector3(90, 0, 0))
-			k.ring(0.45, 0.045, YELLOW, Vector3(0, 0, 0.1), Vector3(90, 0, 0)), at)
-		var label: Label3D = _sign(DeepLockers.line("shift" if i == 0 else "birthdays"), at + Vector3(0, -0.61, 0.14), 0.0034, CREAM)
+			k.can(0.39, 0.39, 0.1, CREAM, Vector3.ZERO, Vector3(90, 0, 0))
+			k.ring(0.38, 0.045, YELLOW, Vector3(0, 0, 0.1), Vector3(90, 0, 0))
+			k.box(Vector3(1.08, 0.23, 0.06), BShiftProps.GREEN_DARK, Vector3(0, -0.52, 0.08)), at)
+		var label: Label3D = _sign(DeepLockers.line("shift" if i == 0 else "birthdays"), at + Vector3(0, -0.52, 0.13), 0.0028, CREAM)
 		label.reparent(_kept, false)
 		for hand: int in 2:
 			_hands.append(RoundKit.node(_kept, "Hand", "hour" + str(hand), func(k: RoundKit) -> void:
-				k.rod(Vector3.ZERO, Vector3.UP * (0.24 + hand * 0.13), 0.035 - hand * 0.012, DARK), at + Vector3(0, 0, 0.15)))
+				k.rod(Vector3.ZERO, Vector3.UP * (0.19 + hand * 0.11), 0.035 - hand * 0.012, DARK), at + Vector3(0, 0, 0.15)))
 
 
 static func _gifts(k: RoundKit) -> void:
