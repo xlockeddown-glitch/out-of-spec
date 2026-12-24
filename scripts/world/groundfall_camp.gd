@@ -228,17 +228,17 @@ func _solid(group: Node3D, piece: Node3D, size: Vector3) -> void:
 	_solids[body] = group
 
 
-## A cute-look prop in metres, or a plain box in the classic look and when it is missing.
+## A prop in metres, or a box of its `size` when its model is missing.
 static func _prop(parent: Node3D, file: String, size: Vector3, tint: Color) -> void:
 	var path: String = "res://assets/voxels_cute/" + file + ".glb"
-	if CuteLook.enabled() and ResourceLoader.exists(path):
+	if ResourceLoader.exists(path):
 		parent.add_child((load(path) as PackedScene).instantiate())
 		return
 	_block(parent, size, Vector3(0, size.y * 0.5, 0), tint)
 
 
 static func _block(parent: Node3D, size: Vector3, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var part: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.3) if CuteLook.enabled() else TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
+	var part: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.3), at, TunnelLook.flat_mat(tint), turn_deg)
 	parent.add_child(part)
 	return part
 

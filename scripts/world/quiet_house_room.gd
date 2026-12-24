@@ -225,10 +225,10 @@ func _sign(text: String, at: Vector3, pixel: float, tint: Color, yaw_deg: float 
 	return label
 
 
-## A cute-look model in metres, or `size` as a plain box where there is none.
+## A model in metres, or `size` as a plain box where there is none.
 func _model(file: String, at: Vector3, size: Vector3, tint: Color) -> void:
 	var path: String = "res://assets/voxels_cute/" + file + ".glb"
-	if CuteLook.enabled() and ResourceLoader.exists(path):
+	if ResourceLoader.exists(path):
 		var model := (load(path) as PackedScene).instantiate() as Node3D
 		model.position = at
 		_into.add_child(model)
