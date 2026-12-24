@@ -344,6 +344,24 @@ func test_closing_the_place_leaves_nothing_sounding() -> String:
 	return "" if after == before else "A visit left %d players, from %d." % [after, before]
 
 
+## In again after leaving: one set, one trowel for one push, and the first visit hears no more.
+func test_a_second_visit_has_one_set_of_sounds() -> String:
+	for visit: int in 2:
+		var problem: String = _in_the_house("beds", func(scene: Node, sounds: BurrowSounds) -> String:
+			_stand_by_the_stove(scene, 0.0)
+			_news("bays", CURLY, { "depth": 5, "water": 0, "pipe": 20 })
+			_step(sounds, 1.0)
+			var on: Array[Node] = scene.find_children("*", "AudioStreamPlayer", true, false).filter(
+				func(player: AudioStreamPlayer) -> bool: return player.playing and player.stream in [_row(&"room")[0], _row(&"stove")[0]])
+			var ears: int = GameState.burrow_end_changed.get_connections().filter(
+				func(row: Dictionary) -> bool: return (row["callable"] as Callable).get_object() is BurrowSounds).size()
+			return "" if on.size() == 2 and ears == 1 and _heard == [&"trowel"] \
+				else "%d loops, %d sets listening, heard %s." % [on.size(), ears, _heard])
+		if problem != "":
+			return "Visit %d: %s" % [visit + 1, problem]
+	return ""
+
+
 func test_the_sounds_change_nothing_on_the_farm() -> String:
 	return _in_the_house("beds", func(_scene: Node, sounds: BurrowSounds) -> String:
 		var before: Dictionary = GameState.farm_to_dict()

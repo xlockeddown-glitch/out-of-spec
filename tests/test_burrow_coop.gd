@@ -293,6 +293,66 @@ func test_two_guests_on_one_lead_at_once() -> String:
 		return "" if _sent(farm, guest.commands.state) and _sent(farm, other.commands.state) else "Both guests should have the host's book.")
 
 
+## Slice 516a: the one who pressed, the host and a third player each hear a push once, whoever pressed.
+func test_everybody_hears_one_trowel_for_one_push() -> String:
+	var held: Dictionary = GameState.burrow_end_state
+	var sets: Array[BurrowSounds] = []
+	var problem: String = _play(func(farm: GameStateScript, guest: Node) -> String:
+		farm.burrow_end_state = SoilTest.new()._book("probes")
+		var other: Node = _join()
+		if other == null:
+			return "The second guest did not join: %s" % [_stopped]
+		CoopSession.players.assign(_host_end.players)
+		for end: Node in [guest, other]:
+			if not _enter(end):
+				return "Setup: both guests must get in."
+		if not _sent(farm, guest.commands.state) or not _sent(farm, other.commands.state):
+			return "Setup: both guests should have the book."
+		var heard: Array[int] = [0, 0, 0]
+		var farms: Array[GameStateScript] = [farm, guest.commands.state, other.commands.state]
+		for i: int in farms.size():
+			sets.append(_ears(farms[i], func() -> void: heard[i] += 1))
+		# A bed by a guest, a lead by the other guest, a bed by the host. All wrong or empty: no answer is heard.
+		_go(guest, "bays")
+		_go(other, "bench")
+		var at: Vector3 = WalkArea.get_area(BurrowEnd.ID).cell_to_world(BurrowEnd.CELLS["bays"])
+		_host_walkers().area_moved(BurrowEnd.ID, at, 0.0, 0.0)
+		var times: int = 0
+		for press: Array in [[guest, &"burrow_bed", ["curlyhair", 5, 0, 24]], [other, &"burrow_probe", ["bury", 0, 10, 0]],
+				[_host_end, &"burrow_bed", ["mexican_redknee", 5, 0, 25]]]:
+			var answer: Variant = _ask(press[0], press[1], press[2])
+			times += 1
+			if answer == null or not _sent(farm, farms[1]) or not _sent(farm, farms[2]):
+				return "Press %d did not reach everybody: %s." % [times, answer]
+			for again: int in 2:  # what is sent again is not news
+				_sent(farm, farms[1])
+			if heard != [times, times, times]:
+				return "After press %d (%s) the host, the guest and the other heard %s." % [times, WellUI.said_by(answer), heard]
+		return "")
+	for sounds: BurrowSounds in sets:
+		sounds.free()
+	GameState.burrow_end_state = held
+	return problem
+
+
+## Burrow End's sounds as the player on `farm` hears them. Each has a game to itself, so its book is
+## put in place of this one's while its news is told. Every trowel asked for counts, however close.
+func _ears(farm: GameStateScript, on_trowel: Callable) -> BurrowSounds:
+	var sounds: BurrowSounds = BurrowSounds.build(null)
+	var tell: Callable = func(what: Callable) -> void:
+		var mine: Dictionary = GameState.burrow_end_state
+		GameState.burrow_end_state = farm.burrow_end_state
+		what.call()
+		GameState.burrow_end_state = mine
+		if sounds._wanted.has(&"trowel"):
+			on_trowel.call()
+		sounds._wanted.clear()
+	tell.call(sounds._hush)
+	sounds._hush_s = 0.0
+	farm.burrow_end_changed.connect(tell.bind(sounds._on_burrow_end_changed))
+	return sounds
+
+
 ## Slice 512: the rack and the bays hold every sling once between them.
 func test_two_friends_and_a_sale_never_count_a_sling_twice() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
