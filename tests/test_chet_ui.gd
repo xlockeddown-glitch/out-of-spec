@@ -3,7 +3,6 @@ extends RefCounted
 
 const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 const Rules: GDScript = preload("res://tests/test_chet_case.gd")
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 
 var _tree: SceneTree
@@ -150,17 +149,33 @@ func test_a_partners_step_reaches_the_open_screen() -> String:
 
 
 ## The radio is there only once Chet calls, and opens the screen from the dome.
-func test_the_stand_in_the_dome_in_both_looks() -> String:
-	for cute: bool in [true, false]:
-		var was: int = CuteLook._forced
-		CuteLook._forced = int(cute)
-		Look.forget_models()
-		var why: String = await _dome_problem()
-		CuteLook._forced = was
-		Look.forget_models()
-		if why != "":
-			return "%s look: %s" % ["Cute" if cute else "Classic", why]
-	return ""
+func test_the_stand_in_the_dome() -> String:
+	var why: String = await _dome_problem()
+	if why != "":
+		return why
+	# Reopened after a settings reset, on a farm whose call is already settled.
+	GameSettings.reset()
+	return await _settled_dome_problem()
+
+
+## A dome built after the call was answered: the radio reads out the notebook from the start.
+func _settled_dome_problem() -> String:
+	return await _run(func() -> void:
+		_screen.free()
+		Rules.play(GameState, Rules.STEPS.size())
+		var dome: Node = DOME.instantiate()
+		_tree.root.add_child(dome)
+		await _tree.process_frame
+		var radio: ChetRadio = dome.get_node("ChetRadio")
+		if not radio.visible or not radio.click.enabled or radio.click.verb != ChetCase.line("verb_look"):
+			_problems.append("A settled call: the radio should read out the notebook.")
+		radio.click.activate()
+		_screen = _tree.get_first_node_in_group(ChetRadioUI.GROUP) as ChetRadioUI
+		if _screen == null:
+			_problems.append("A settled call: using the radio should open the notebook.")
+		else:
+			_screen.free()
+		dome.free())
 
 
 func _dome_problem() -> String:

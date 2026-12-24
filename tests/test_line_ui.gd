@@ -3,7 +3,6 @@ extends RefCounted
 ## the pairing tank's panel. Runs on the GameState autoload and puts it back.
 
 const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const CURLY: String = "curlyhair"
 
 var _tree: SceneTree
@@ -115,36 +114,43 @@ func full_line() -> String:
 
 
 ## The Standard-Bearer's case beside the pairing tank: its plate and a band on each front leg.
-func test_the_named_spider_has_its_case_and_bands_in_both_looks() -> String:
+func test_the_named_spider_has_its_case_and_bands() -> String:
 	return await _run(0, func() -> void:
 		_screen.free()
-		for cute: bool in [true, false]:
-			var was: int = CuteLook._forced
-			CuteLook._forced = int(cute)
-			Look.forget_models()
-			GameState.line_state = SpiderLine.clean()
-			var tank := PairingTank.new()
-			_tree.root.add_child(tank)
-			var look: String = "cute" if cute else "classic"
-			if tank._bearer.get_child_count() != 0:
-				_problems.append("No case before one is named (%s)." % look)
-			var why: String = full_line()
-			await _tree.process_frame
-			var plates: Array[Node] = tank._bearer.find_children("Plate*", "Label3D", true, false)
-			var bands: Array[Node] = tank._bearer.find_children("*LegBand*", "MeshInstance3D", true, false)
-			if why != "" or plates.size() != 2 or (plates[0] as Label3D).text != "STANDARD-BEARER" or not (plates[1] as Label3D).text.contains("generation 3"):
-				_problems.append("The plate should name it (%s). %s" % [look, why])
-			if bands.size() != 2:
-				_problems.append("A pale band on each front leg (%s): %d." % [look, bands.size()])
-			for band: Node in bands:
-				var size: Vector3 = (band as MeshInstance3D).mesh.get_aabb().size * (tank._bearer.global_transform.affine_inverse() * (band as MeshInstance3D).global_transform).basis.get_scale()
-				if size.y < 0.008 or size.y > 0.04 or minf(size.x, size.z) < 0.012 or maxf(size.x, size.z) > 0.1 or size.y >= minf(size.x, size.z):
-					_problems.append("A band is a slim ring around its leg (%s): %s." % [look, size])
-			if tank.find_children("*", "Clickable", true, false).size() != 1:
-				_problems.append("The case adds nothing to click (%s)." % look)
-			tank.free()
-			CuteLook._forced = was
-			Look.forget_models())
+		GameState.line_state = SpiderLine.clean()
+		var tank := PairingTank.new()
+		_tree.root.add_child(tank)
+		if tank._bearer.get_child_count() != 0:
+			_problems.append("No case before one is named.")
+		var why: String = full_line()
+		await _tree.process_frame
+		_problems.append_array(_case_problems(tank, why))
+		tank.free()
+		# Reopened after a settings reset, with the spider already named: the case stands at once.
+		GameSettings.reset()
+		var again := PairingTank.new()
+		_tree.root.add_child(again)
+		await _tree.process_frame
+		_problems.append_array(_case_problems(again, ""))
+		again.free())
+
+
+## The plate names the named spider, a pale slim band rings each front leg, and the case adds nothing to click.
+func _case_problems(tank: PairingTank, why: String) -> Array[String]:
+	var found: Array[String] = []
+	var plates: Array[Node] = tank._bearer.find_children("Plate*", "Label3D", true, false)
+	var bands: Array[Node] = tank._bearer.find_children("*LegBand*", "MeshInstance3D", true, false)
+	if why != "" or plates.size() != 2 or (plates[0] as Label3D).text != "STANDARD-BEARER" or not (plates[1] as Label3D).text.contains("generation 3"):
+		found.append("The plate should name it. %s" % why)
+	if bands.size() != 2:
+		found.append("A pale band on each front leg: %d." % bands.size())
+	for band: Node in bands:
+		var size: Vector3 = (band as MeshInstance3D).mesh.get_aabb().size * (tank._bearer.global_transform.affine_inverse() * (band as MeshInstance3D).global_transform).basis.get_scale()
+		if size.y < 0.008 or size.y > 0.04 or minf(size.x, size.z) < 0.012 or maxf(size.x, size.z) > 0.1 or size.y >= minf(size.x, size.z):
+			found.append("A band is a slim ring around its leg: %s." % size)
+	if tank.find_children("*", "Clickable", true, false).size() != 1:
+		found.append("The case adds nothing to click.")
+	return found
 
 
 func _press(key: String, replies: bool = true) -> void:
