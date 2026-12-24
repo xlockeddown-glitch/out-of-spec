@@ -24,6 +24,9 @@ const FLOOR_SLICK := Color(0.26, 0.35, 0.36)
 const FLOOR_PUDDLE := Color(0.19, 0.28, 0.30)
 ## Pale band around each pool, and pool label colour [PLACEHOLDER].
 const POOL_SHORE := Color(0.62, 0.76, 0.72)
+## The pool's shore: wet rock, darker rock, paler rock and a stone with mineral crust. And its shelf.
+const POOL_ROCK_TONES: Array[Color] = [Color(0.29, 0.41, 0.42), Color(0.19, 0.29, 0.32), Color(0.36, 0.48, 0.47), Color(0.25, 0.36, 0.38), Color(0.56, 0.66, 0.62)]
+const POOL_SHELF := Color(0.30, 0.61, 0.61)
 const POOL_LABEL := Color(0.86, 1.0, 0.96)
 const POOL_LABEL_OUTLINE := Color(0.02, 0.07, 0.08)
 const FLOOR_ROUGHNESS: float = 0.34
@@ -76,6 +79,8 @@ const MINERAL_STREAK_THICKNESS_M: float = 0.035
 
 ## Cached read-only materials isolated from TunnelLook's caches.
 static var _flat_cache: Dictionary = {}
+static var _pool_rock_mat: StandardMaterial3D
+static var _pool_tint_mat: StandardMaterial3D
 static var _glow_cache: Dictionary = {}
 
 
@@ -353,128 +358,86 @@ static func add_walkway(parent: Node3D, at: Vector3, rot_y_deg: float, index: in
 	return holder
 
 
-## Stepped wet-stone and pale mineral curbing + bed detail + seepage plates
-## around a pool (visual only, no collision) [PLACEHOLDER].
+## The shore of a pool: broken wet rock that slopes under the water, a pale shelf seen through it, a
+## damp margin on the floor, and stones on the bed of a shallow or drained one (visual only).
 static func add_pool_trim(parent: Node3D, box: Rect2, rect: Rect2i, drained: bool, shallow: bool) -> void:
-	_add_pool_rim(parent, box, rect)
-	_add_pool_bed_detail(parent, box, rect, drained, shallow)
-	_add_pool_seepage(parent, box, rect)
+	# The top of the water slab; `parent` hangs three centimeters under the slab's middle.
+	var water: float = parent.position.y + 0.03 + 0.025
+	var clear: Array[Vector2] = []
+	if parent.position.y < -0.1:  # the hub's pool, with the walkway along its edge
+		for spot: Vector3 in WALKWAY_SPOTS:
+			clear.append(Vector2(spot.x, spot.y))
+	_add_shore(parent, [rect], water, not drained, clear, [])
+	if not drained and not shallow:
+		return
+	var bed := CaveRocks.Pile.new(SILT_DAMP)
+	for i: int in 9:
+		var h: int = hash_int(rect.position.x, rect.position.y, 300 + i)
+		var at := Vector3(lerpf(box.position.x + 1.0, box.end.x - 1.0, float(h % 97) / 96.0), water - 0.02,
+				lerpf(box.position.y + 1.0, box.end.y - 1.0, float((h >> 5) % 89) / 88.0))
+		var big: float = 0.24 + 0.09 * float(i % 4)
+		CaveRocks._lay(bed, h % 997, at, Vector3(big * 1.3, big * 0.36, big), POOL_ROCK_TONES[i % 3], CaveRocks.ROUGH)
+	var stones: ArrayMesh = bed.broken()
+	stones.surface_set_material(0, _pool_rock())
+	parent.add_child(TunnelLook.part(stones, Vector3(0, -parent.position.y, 0), null))
 
 
-static func _add_pool_rim(parent: Node3D, box: Rect2, rect: Rect2i) -> void:
-	var wet_mat: Material = flat_mat(WET_ROCK_TEAL, ROCK_ROUGHNESS)
-	var mineral_mat: Material = flat_mat(MINERAL_STREAK, MINERAL_ROUGHNESS)
-	var dark_mat: Material = flat_mat(WET_ROCK_DARK, ROCK_ROUGHNESS)
-	var step_m: float = 1.15
-	var rim_w: float = 0.24
-	var idx: int = 0
-	# Light shore band: four slabs just outside the pool edge, lying on the floor (world y 0.015).
-	var shore_w: float = 0.55
-	var shore_y: float = 0.015 - parent.position.y
-	var sc: Vector2 = box.get_center()
-	var sx: float = box.size.x + shore_w * 2.0
-	var sz: float = box.size.y
-	var shore_mat: Material = flat_mat(POOL_SHORE, FLOOR_ROUGHNESS)
-	for side: float in [-1.0, 1.0]:
-		parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(sx, 0.02, shore_w)),
-				Vector3(sc.x, shore_y, sc.y + side * (sz * 0.5 + shore_w * 0.5)), shore_mat))
-		parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(shore_w, 0.02, sz)),
-				Vector3(sc.x + side * (box.size.x * 0.5 + shore_w * 0.5), shore_y, sc.y), shore_mat))
-
-	var cols: int = maxi(int(round(box.size.x / step_m)), 2)
-	var seg_x: float = box.size.x / float(cols)
-	for side: float in [-1.0, 1.0]:
-		var z: float = box.get_center().y + side * (box.size.y * 0.5 + rim_w * 0.35)
-		for i: int in cols:
-			var h_val: int = hash_int(rect.position.x + i, rect.position.y + int(side), idx)
-			idx += 1
-			var x: float = box.position.x + (float(i) + 0.5) * seg_x
-			var height: float = 0.07 + float(h_val % 4) * 0.02
-			var mat: Material = mineral_mat if (h_val % 4 == 0) else (wet_mat if (h_val % 2 == 0) else dark_mat)
-			parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(seg_x * 0.92, height, rim_w)),
-					Vector3(x, height * 0.5, z), mat))
-
-	var rows: int = maxi(int(round(box.size.y / step_m)), 2)
-	var seg_z: float = box.size.y / float(rows)
-	for side: float in [-1.0, 1.0]:
-		var x: float = box.get_center().x + side * (box.size.x * 0.5 + rim_w * 0.35)
-		for j: int in rows:
-			var h_val: int = hash_int(rect.position.x + int(side), rect.position.y + j, 100 + idx)
-			idx += 1
-			var z: float = box.position.y + (float(j) + 0.5) * seg_z
-			var height: float = 0.07 + float(h_val % 4) * 0.02
-			var mat: Material = mineral_mat if (h_val % 4 == 0) else wet_mat
-			parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(rim_w, height, seg_z * 0.92)),
-					Vector3(x, height * 0.5, z), mat))
+## One shore round the depth's standing water, which is laid out in many slabs. The pools have their own.
+static func add_basin_shore(parent: Node3D, basins: Array, pools: Array) -> void:
+	var rects: Array[Rect2i] = []
+	rects.assign(basins)
+	var taken: Array[Rect2i] = []
+	for pool: Dictionary in pools:
+		taken.append(pool["rect"])
+	var shore := Node3D.new()
+	shore.name = "BasinShore"
+	parent.add_child(shore)
+	_add_shore(shore, rects, 0.055, true, [], taken)
 
 
-static func _add_pool_bed_detail(parent: Node3D, box: Rect2, rect: Rect2i, drained: bool, shallow: bool) -> void:
-	var centre: Vector2 = box.get_center()
-	if drained:
-		var mud_mat: Material = flat_mat(SILT_DARK, SILT_ROUGHNESS)
-		var pebble_mat: Material = flat_mat(WET_ROCK_MID, ROCK_ROUGHNESS)
-		var mineral_mat: Material = flat_mat(MINERAL_STREAK, MINERAL_ROUGHNESS)
-		for i: int in 5:
-			var hx: int = hash_int(rect.position.x, rect.position.y, 200 + i * 2)
-			var hz: int = hash_int(rect.position.x, rect.position.y, 201 + i * 2)
-			var ox: float = (float(hx % 100) / 100.0 - 0.5) * (box.size.x - 1.0)
-			var oz: float = (float(hz % 100) / 100.0 - 0.5) * (box.size.y - 1.0)
-			var w: float = 0.55 + float(hx % 5) * 0.14
-			var d: float = 0.45 + float(hz % 5) * 0.12
-			parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(w, 0.03, d)),
-					Vector3(centre.x + ox, 0.055, centre.y + oz), mud_mat))
-			if i < 3:
-				var p_mat: Material = mineral_mat if i == 0 else pebble_mat
-				parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.08, 0.22)),
-						Vector3(centre.x - ox * 0.7, 0.07, centre.y - oz * 0.7), p_mat, Vector3(0.0, float(hx % 45), 0.0)))
-	elif shallow:
-		var stone_mat: Material = flat_mat(WET_ROCK_TEAL, ROCK_ROUGHNESS)
-		var mid_mat: Material = flat_mat(WET_ROCK_MID, ROCK_ROUGHNESS)
-		for i: int in 4:
-			var hx: int = hash_int(rect.position.x, rect.position.y, 300 + i * 2)
-			var hz: int = hash_int(rect.position.x, rect.position.y, 301 + i * 2)
-			var ox: float = (float(hx % 100) / 100.0 - 0.5) * (box.size.x - 1.2)
-			var oz: float = (float(hz % 100) / 100.0 - 0.5) * (box.size.y - 1.2)
-			var mat: Material = stone_mat if (i % 2 == 0) else mid_mat
-			parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.58, 0.03, 0.48)),
-					Vector3(centre.x + ox, 0.015, centre.y + oz), mat, Vector3(0.0, float(hx % 30), 0.0)))
-	else:
-		var liner_w: float = maxf(box.size.x - 0.5, 0.5)
-		var liner_d: float = maxf(box.size.y - 0.5, 0.5)
-		parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(liner_w, 0.02, liner_d)),
-				Vector3(centre.x, 0.008, centre.y), flat_mat(FLOOR_PUDDLE, FLOOR_ROUGHNESS)))
-		parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(liner_w * 0.72, 0.015, liner_d * 0.72)),
-				Vector3(centre.x, 0.014, centre.y), flat_mat(WATER_DEEP.darkened(0.35), WATER_DEEP_ROUGHNESS)))
+static func _add_shore(parent: Node3D, rects: Array[Rect2i], water: float, wet: bool, clear: Array[Vector2], taken: Array[Rect2i]) -> void:
+	var cells: Array[Vector2i] = _cells_of(rects)
+	var rocky: Array[Vector2i] = []
+	var map: PackedStringArray = ZoneDepth.local_layout.get("grid", PackedStringArray()) if ZoneDepth.local_depth > 0 else PackedStringArray()
+	for y: int in map.size():
+		for x: int in map[y].length():
+			if map[y][x] == "#":
+				rocky.append(Vector2i(x, y))
+	var corner: Vector2 = AquiferDepth.pool_metres({ "rect": Rect2i(0, 0, 1, 1) }).position
+	var mesh: ArrayMesh = CaveRocks.shore(cells, corner, water, POOL_ROCK_TONES, POOL_SHELF, wet, rocky, _cells_of(taken), clear,
+			_pool_rock(), _pool_tint())
+	parent.add_child(TunnelLook.part(mesh, Vector3(0, -parent.position.y, 0), null))
 
 
-static func _add_pool_seepage(parent: Node3D, box: Rect2, rect: Rect2i) -> void:
-	var slick_mat: Material = flat_mat(FLOOR_PUDDLE, FLOOR_ROUGHNESS)
-	var mineral_mat: Material = flat_mat(MINERAL_STREAK, MINERAL_ROUGHNESS)
-	var centre: Vector2 = box.get_center()
-	for i: int in 6:
-		var h: int = hash_int(rect.position.x, rect.position.y, 400 + i)
-		var edge: int = i % 4
-		var t: float = (float((h >> 3) % 80) / 100.0) - 0.4
-		var out: float = 0.34 + float(h % 4) * 0.11
-		var px: float = centre.x
-		var pz: float = centre.y
-		if edge == 0:
-			px += t * box.size.x
-			pz -= box.size.y * 0.5 + out
-		elif edge == 1:
-			px += t * box.size.x
-			pz += box.size.y * 0.5 + out
-		elif edge == 2:
-			px -= box.size.x * 0.5 + out
-			pz += t * box.size.y
-		else:
-			px += box.size.x * 0.5 + out
-			pz += t * box.size.y
-		var w: float = 0.44 + float((h >> 6) % 4) * 0.14
-		var d: float = 0.36 + float((h >> 9) % 4) * 0.12
-		var mat: Material = mineral_mat if (i % 3 == 0) else slick_mat
-		parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(w, 0.022, d)),
-				Vector3(px, 0.012, pz), mat, Vector3(0.0, float(h % 35) - 17.0, 0.0)))
+static func _cells_of(rects: Array[Rect2i]) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for rect: Rect2i in rects:
+		for y: int in range(rect.position.y, rect.end.y):
+			for x: int in range(rect.position.x, rect.end.x):
+				cells.append(Vector2i(x, y))
+	return cells
+
+
+## Wet rock that takes its color from the vertices.
+static func _pool_rock() -> StandardMaterial3D:
+	if _pool_rock_mat == null:
+		_pool_rock_mat = StandardMaterial3D.new()
+		_pool_rock_mat.vertex_color_use_as_albedo = true
+		_pool_rock_mat.vertex_color_is_srgb = true
+		_pool_rock_mat.roughness = ROCK_ROUGHNESS
+	return _pool_rock_mat
+
+
+## The shelf and the damp margin: a tint that fades with the vertices, drawn after the water.
+static func _pool_tint() -> StandardMaterial3D:
+	if _pool_tint_mat == null:
+		_pool_tint_mat = StandardMaterial3D.new()
+		_pool_tint_mat.vertex_color_use_as_albedo = true
+		_pool_tint_mat.vertex_color_is_srgb = true
+		_pool_tint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_pool_tint_mat.roughness = FLOOR_ROUGHNESS
+		_pool_tint_mat.render_priority = 1
+	return _pool_tint_mat
 
 
 ## Restyled PumpCrate: dark iron pallet skids, pipe-green rusted pump housing,

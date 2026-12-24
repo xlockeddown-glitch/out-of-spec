@@ -31,6 +31,10 @@ class Pile extends RefCounted:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	## Ready stones already broken up, three points to a triangle. Only `broken` draws them.
+	var chip_vertices := PackedVector3Array()
+	var chip_normals := PackedVector3Array()
+	var chip_colors := PackedColorArray()
 	var dust: Color
 	## How much dust lies on what faces up.
 	var settled: float = 0.3
@@ -96,12 +100,9 @@ class Pile extends RefCounted:
 
 	## A ready stone (`loose`) moved into place.
 	func add(ready: Array, place: Transform3D) -> void:
-		var first: int = vertices.size()
-		vertices.append_array(place * (ready[0] as PackedVector3Array))
-		normals.append_array(Transform3D(place.basis.inverse().transposed(), Vector3.ZERO) * (ready[1] as PackedVector3Array))
-		colors.append_array(ready[2])
-		for i: int in (ready[3] as PackedInt32Array):
-			indices.append(first + i)
+		chip_vertices.append_array(place * (ready[0] as PackedVector3Array))
+		chip_normals.append_array(Transform3D(place.basis.inverse().transposed(), Vector3.ZERO) * (ready[1] as PackedVector3Array))
+		chip_colors.append_array(ready[2])
 
 	## A round log from `from` to `to`, its ends sawn.
 	func beam(from: Vector3, to: Vector3, radius: float, body: Color) -> void:
@@ -136,12 +137,16 @@ class Pile extends RefCounted:
 
 	## Stretches the pile to fill `size` exactly, its middle at `center`.
 	func fit(size: Vector3, center: Vector3) -> void:
-		var bounds := AABB(vertices[0], Vector3.ZERO)
-		for p: Vector3 in vertices:
+		var every: PackedVector3Array = vertices + chip_vertices
+		var bounds := AABB(every[0], Vector3.ZERO)
+		for p: Vector3 in every:
 			bounds = bounds.expand(p)
 		var by := Basis.from_scale(size / bounds.size)
-		vertices = Transform3D(by, center - by * bounds.get_center()) * vertices
+		var place := Transform3D(by, center - by * bounds.get_center())
+		vertices = place * vertices
 		normals = Transform3D(by.inverse(), Vector3.ZERO) * normals
+		chip_vertices = place * chip_vertices
+		chip_normals = Transform3D(by.inverse(), Vector3.ZERO) * chip_normals
 
 	func arrays() -> Array:
 		var out: Array = []
@@ -166,19 +171,24 @@ class Pile extends RefCounted:
 		return made
 
 	func broken_arrays() -> Array:
-		var tool := SurfaceTool.new()
-		tool.create_from_arrays(arrays())
-		tool.deindex()
-		var out: Array = tool.commit_to_arrays()
-		var points: PackedVector3Array = out[Mesh.ARRAY_VERTEX]
-		var lit: PackedVector3Array = out[Mesh.ARRAY_NORMAL]
+		var points := PackedVector3Array()
+		var lit := PackedVector3Array()
+		var tints := PackedColorArray()
+		for i: int in indices:
+			points.append(vertices[i])
+			lit.append(normals[i])
+			tints.append(colors[i])
 		for i: int in range(0, points.size(), 3):
 			var flat: Vector3 = (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).normalized()
 			for j: int in 3:
 				# A little of the round shading stays, so a worn edge does not break up into slivers.
 				lit[i + j] = (flat + lit[i + j].normalized() * EDGE_SOFT).normalized()
-		out[Mesh.ARRAY_NORMAL] = lit
-		out[Mesh.ARRAY_INDEX] = PackedInt32Array(range(points.size()))
+		var out: Array = []
+		out.resize(Mesh.ARRAY_MAX)
+		out[Mesh.ARRAY_VERTEX] = points + chip_vertices
+		out[Mesh.ARRAY_NORMAL] = lit + chip_normals
+		out[Mesh.ARRAY_COLOR] = tints + chip_colors
+		out[Mesh.ARRAY_INDEX] = PackedInt32Array(range((out[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
 		return out
 
 
@@ -206,7 +216,8 @@ static func loose(shape: int, body: Color, dust: Color, steps: Array[float] = PL
 			faces.append(_face(Vector3(cos(turn), 0.35 + 0.7 * _pick(shape, i + 50), sin(turn)), 0.46 + 0.08 * _pick(shape, i + 60)))
 		var pile := Pile.new(dust)
 		pile.stone(Vector3.ZERO, Vector3.ONE, faces, body, steps)
-		_stones[key] = [pile.vertices, pile.normals, pile.colors, pile.indices]
+		var cut: Array = pile.broken_arrays()
+		_stones[key] = [cut[Mesh.ARRAY_VERTEX], cut[Mesh.ARRAY_NORMAL], cut[Mesh.ARRAY_COLOR]]
 	return _stones[key]
 
 
@@ -525,3 +536,144 @@ static func scatter(kind: StringName, size: Vector3, tones: Array[Color], dust: 
 			_lay(pile, key + i, Vector3(places[i].x, 0, places[i].z), Vector3(wide * 1.1, wide * 0.85, wide), tones[i % tones.size()], ROUGH if i < 1 else SMALL)
 	pile.fit(size, Vector3.ZERO)
 	return pile.broken()
+
+
+# ------------------------------------------------------------------ pools
+
+## The shore of still water that fills `water_cells`, its surface `water` meters above the floor (or
+## below it). Cells of CELL_M; `corner` is where cell 0, 0 begins. Surfaces: the wet rock, and a tint
+## for the shelf under the water and the damp floor outside. No loose stones along the `rocky` cells or
+## near the spots in `clear`, no shore at all along the `taken` ones. `wet` is false for a drained pool.
+static func shore(water_cells: Array[Vector2i], corner: Vector2, water: float, tones: Array[Color], shelf: Color, wet: bool,
+		rocky: Array[Vector2i], taken: Array[Vector2i], clear: Array[Vector2], rock: Material, tint: Material) -> ArrayMesh:
+	var pile := Pile.new(tones[0].lightened(0.1))
+	var film := Pile.new(shelf)
+	var crest: float = maxf(water, 0.0) + 0.05
+	var damp := Color(tones[1], 0.5)
+	for line: Array in _outlines(water_cells):
+		var round: int = line.size()
+		var key: int = absi(roundi((line[0]["at"] as Vector2).dot(Vector2(3, 7)))) % 89
+		var bank_from: int = pile.vertices.size()
+		var film_from: int = film.vertices.size()
+		var open: Array[bool] = []
+		# A long shore carries its stones further apart.
+		var bare: float = 1.0 - 0.8 * minf(1.0, 90.0 / round)
+		for i: int in round:
+			var spoke: Dictionary = line[i]
+			var flat: Vector2 = (spoke["at"] as Vector2) * TunnelRock.CELL_M + corner
+			var at := Vector3(flat.x, 0, flat.y)
+			var way := Vector3(spoke["way"].x, 0, spoke["way"].y)
+			var beyond: Array = spoke["beyond"]
+			open.append(beyond.any(func(cell: Vector2i) -> bool: return not taken.has(cell)))
+			# Waves that close up after one time round.
+			var along: float = TAU * i / round
+			var wave: float = 0.6 * sin(along * roundf(round / 7.0) + key) + 0.4 * sin(along * roundf(round / 3.4) - key)
+			var broad: float = 0.5 + 0.5 * sin(along * roundf(round / 17.0) + key * 2)
+			var edge: float = -0.42 + 0.22 * wave
+			for step: Vector3 in [Vector3(edge - 0.3, water - 0.06, 0.0), Vector3(edge, water + 0.004, 0.45), Vector3(-0.12 + 0.06 * wave, crest, 1.0),
+					Vector3(0.36, maxf(crest * 0.7, 0.03), 0.7), Vector3(0.74 + 0.16 * wave, -0.02, 0.3)]:
+				pile.vertices.append(at + way * step.x + Vector3.UP * step.y)
+				pile.normals.append(Vector3.UP)
+				pile.colors.append(tones[1].lerp(tones[0], step.z * (0.62 + 0.38 * wave)))
+			var high: float = water + 0.012
+			for step: Vector3 in [Vector3(edge - 0.6 - 0.7 * broad, high, 0.0), Vector3(edge - 0.2 - 0.4 * broad, high, 0.42), Vector3(edge + 0.02, high, 0.72)]:
+				film.vertices.append(at + way * step.x + Vector3.UP * step.y)
+				film.colors.append(Color(shelf, step.z if open[i] else 0.0))
+			for step: Vector2 in [Vector2(0.6, 0.6), Vector2(1.05 + 0.2 * wave, 0.35), Vector2(1.6 + 0.35 * wave, 0.0)]:
+				film.vertices.append(at + way * step.x + Vector3.UP * 0.012)
+				film.colors.append(Color(damp, step.y if open[i] else 0.0))
+			for ring: int in 6:
+				film.normals.append(Vector3.UP)
+			if beyond.any(func(cell: Vector2i) -> bool: return rocky.has(cell) or taken.has(cell)):
+				continue
+			for more: int in 2:
+				var salt: int = key + i * 5 + more * 311
+				if _pick(salt, 4) < (bare if more == 0 else (1.0 + bare) * 0.5):
+					continue
+				var big: float = lerpf(0.26, 0.95, pow(_pick(salt, 5), 2.2)) if more == 0 else lerpf(0.12, 0.3, _pick(salt, 5))
+				var out: float = lerpf(-0.5, 0.25, _pick(salt, 6)) if more == 0 else lerpf(-1.0, 0.75, _pick(salt, 6))
+				var place: Vector3 = at + way * out + way.cross(Vector3.UP) * 0.4 * (_pick(salt, 7) - 0.5)
+				if clear.any(func(spot: Vector2) -> bool: return Vector2(place.x, place.z).distance_to(spot) < 1.1):
+					continue
+				place.y = (water - 0.05) if out < -0.4 else crest * 0.5 if out < 0.4 else 0.0
+				_lay(pile, salt, place, Vector3(big * 1.2, minf(big * 0.6, 0.34), big), tones[salt % tones.size()], ROUGH if big > 0.42 else SMALL)
+		_rings(pile, bank_from, open, 5, [0, 1, 2, 3])
+		_rings(film, film_from, open, 6, [0, 1, 3, 4] if wet else [3, 4])
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pile.broken_arrays())
+	made.surface_set_material(0, rock)
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, film.arrays())
+	made.surface_set_material(1, tint)
+	return made
+
+
+## The closed lines round a set of cells, in cells, the cells on the inside. Every line is a row of
+## spokes about half a meter apart: "at", the "way" out, and the cells "beyond" it. Corners are rounded.
+static func _outlines(cells: Array[Vector2i]) -> Array[Array]:
+	const CORNER: float = 0.3
+	const STEPS: int = 6
+	const BEND: int = 3
+	# Every open side of a cell, by the point it starts from and the way it runs.
+	var sides: Dictionary[Vector4i, bool] = {}
+	for cell: Vector2i in cells:
+		for turn: int in 4:
+			var ahead: Vector2i = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP][turn]
+			if not cells.has(cell + Vector2i(ahead.y, -ahead.x)):
+				var from: Vector2i = cell + [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)][turn]
+				sides[Vector4i(from.x, from.y, ahead.x, ahead.y)] = true
+	var out: Array[Array] = []
+	while not sides.is_empty():
+		var line: Array[Vector4i] = []
+		var side: Vector4i = sides.keys()[0]
+		while sides.has(side):
+			sides.erase(side)
+			line.append(side)
+			var ahead := Vector2i(side.z, side.w)
+			var end: Vector2i = Vector2i(side.x, side.y) + ahead
+			for next: Vector2i in [Vector2i(-ahead.y, ahead.x), ahead, Vector2i(ahead.y, -ahead.x)]:
+				side = Vector4i(end.x, end.y, next.x, next.y)
+				if sides.has(side):
+					break
+		var spokes: Array[Dictionary] = []
+		for i: int in line.size():
+			side = line[i]
+			var ahead := Vector2(side.z, side.w)
+			var way := Vector2(ahead.y, -ahead.x)
+			var before := Vector2(line[i - 1].z, line[i - 1].w)
+			var after := Vector2(line[(i + 1) % line.size()].z, line[(i + 1) % line.size()].w)
+			var from := Vector2(side.x, side.y)
+			var beyond: Vector2i = _beyond(side)
+			var first: float = 0.0 if before == ahead else CORNER
+			var last: float = 1.0 if after == ahead else 1.0 - CORNER
+			var steps: int = maxi(roundi((last - first) * STEPS), 2)
+			for step: int in steps + (0 if after == ahead else 1):
+				spokes.append({"at": from + ahead * lerpf(first, last, float(step) / steps), "way": way, "beyond": [beyond]})
+			if after == ahead:
+				continue
+			var next_way := Vector2(after.y, -after.x)
+			# Inside the water at an outer corner, outside it at an inner one.
+			var bulge: float = 1.0 if after.dot(way) < 0.0 else -1.0
+			var hub: Vector2 = from + ahead - (way + next_way) * CORNER * bulge
+			for step: int in range(1, BEND):
+				var turned: Vector2 = way.slerp(next_way, float(step) / BEND)
+				spokes.append({"at": hub + turned * CORNER * bulge, "way": turned, "beyond": [beyond, _beyond(line[(i + 1) % line.size()])]})
+		out.append(spokes)
+	return out
+
+
+## The cell on the far side of an open side.
+static func _beyond(side: Vector4i) -> Vector2i:
+	var middle := Vector2(side.x, side.y) + Vector2(side.z, side.w) * 0.5
+	return Vector2i((middle + Vector2(side.w, -side.z) * 0.5).floor())
+
+
+## Joins rings of points that were laid `wide` to a spoke, from the inside out, where the shore is open.
+static func _rings(pile: Pile, first: int, open: Array[bool], wide: int, joins: Array) -> void:
+	for i: int in open.size():
+		var next: int = (i + 1) % open.size()
+		if not open[i] and not open[next]:
+			continue
+		for ring: int in joins:
+			var a: int = first + i * wide + ring
+			var b: int = first + next * wide + ring
+			pile.indices.append_array([a, a + 1, b, b, a + 1, b + 1])
