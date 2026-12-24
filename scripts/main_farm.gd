@@ -130,6 +130,7 @@ var _sticks_bridge: SticksBridge  # slice 421
 var _quiet_house_door: QuietHouseDoor  # slice 422
 var _burrow_end_door: BurrowEndDoor  # slice 510
 var _umbra_camp: UmbraCamp  # slice 561
+var _umbra_sun_card: UmbraSunCard  # slice 562
 var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
@@ -319,6 +320,10 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
 	_umbra_camp = UmbraCamp.build()  # slice 561: hidden until slice 564 opens it
 	$WorldView/WorldViewport/World.add_child(_umbra_camp)
+	# --- slice 562: the Sun card's picture, at an opened camp ---
+	_umbra_sun_card = UmbraSunCard.new(_umbra_camp, _own_walker)
+	add_child(_umbra_sun_card)
+	# --- end slice 562 ---
 	_quill_ship = QuillShip.build()  # slice 408: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_quill_ship)
 	_star_scope = StarScope.build()  # slice 453: refreshes itself on second_changed and load
