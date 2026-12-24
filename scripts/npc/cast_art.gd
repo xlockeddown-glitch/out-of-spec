@@ -9,6 +9,7 @@ extends RefCounted
 ##   fore_l, fore_r, shin_l, shin_r   optional: an arm cut at the elbow, a leg cut at the knee.
 ##   <one of those>__<Name>: a thing that part carries, such as arm_r__PipeWrench. It becomes
 ##   a node called Name on the same joint, standing where the model puts it.
+##   head_a, eyes_a, eyes_shut_a, head_b, ...: a model with a choice of heads; one is used.
 
 const PATH: String = "res://assets/voxels_cute/cast_%s.glb"
 const SIDES: Array[String] = ["l", "r"]
@@ -18,28 +19,20 @@ const NEEDED: Array[String] = ["torso", "head", "arm_l", "arm_r", "leg_l", "leg_
 const CUTS: Array[Array] = [["fore_l", "arm_l", "ForeL"], ["fore_r", "arm_r", "ForeR"], ["shin_l", "leg_l", "ShinL"], ["shin_r", "leg_r", "ShinR"]]
 const BLINK_EVERY_S: float = 4.1
 const BLINK_S: float = 0.13
+const HEADS: Array[String] = ["_a", "_b", "_c"]
 
 ## Id -> part name -> its mesh and its joint, read once from each model.
 static var _parts: Dictionary[String, Dictionary] = {}
 
 
 ## False also when the model is there but cannot be read, so the caller builds its other body.
-static func has(id: String) -> bool:
-	return CuteLook.enabled() and ResourceLoader.exists(PATH % id) and _read(id).has_all(NEEDED)
+static func has(id: String, face: String = "a") -> bool:
+	return CuteLook.enabled() and ResourceLoader.exists(PATH % id) and _with_head(id, face).has_all(NEEDED)
 
 
 ## Hangs the parts on NpcFigure's joints and returns the hip's height in meters.
-static func build(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D], chosen_head: String = "", tint: Color = Color.TRANSPARENT) -> float:
-	var parts: Dictionary = _read(id)
-	if id == "umbra_member" and chosen_head != "":
-		var filtered: Dictionary = {}
-		for part_name: String in parts:
-			if not part_name.begins_with("head_") and not part_name.begins_with("eyes_") and not part_name.begins_with("eyes_shut_"):
-				filtered[part_name] = parts[part_name]
-		for part_name: String in ["head", "eyes", "eyes_shut"]:
-			filtered[part_name] = parts[part_name + "_" + chosen_head]
-		parts = filtered
-		parts["_chosen_head"] = chosen_head
+static func build(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D], face: String = "a") -> float:
+	var parts: Dictionary = _with_head(id, face)
 	var hip: Vector3 = parts["torso"]["at"]
 	upper.position = hip
 	head.position = _at(parts, "head") - hip
@@ -53,66 +46,37 @@ static func build(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: A
 		if parts.has(cut[0]):
 			joints[cut[0]] = _joint(joints[cut[1]], cut[2], _at(parts, cut[0]) - _at(parts, cut[1]))
 	for part_name: String in parts:
-		if part_name == "_chosen_head":
-			continue
 		var names: PackedStringArray = part_name.split("__")
 		var part := MeshInstance3D.new()
 		part.name = names[1] if names.size() > 1 else names[0].to_pascal_case()
 		part.mesh = parts[part_name]["mesh"]
-		if id == "umbra_member" and tint != Color.TRANSPARENT:
-			for surface: int in part.mesh.get_surface_count():
-				var source := part.mesh.surface_get_material(surface) as StandardMaterial3D
-				if names[0] not in ["head", "eyes", "eyes_shut"] and source != null and source.resource_name == "poncho":
-					part.set_surface_override_material(surface, _tint(source, tint))
-		var anchor: String = "head_" + String(parts["_chosen_head"]) if id == "umbra_member" and names[0] in ["head", "eyes", "eyes_shut"] else "head" if names[0].begins_with("eyes") else names[0]
-		part.position = parts[part_name]["at"] - _at(parts, anchor)
+		part.position = parts[part_name]["at"] - _at(parts, "head" if names[0].begins_with("eyes") else names[0])
 		joints[names[0]].add_child(part)
 	blink(head, 0.0)
 	return hip.y
 
 
 ## Opens or shuts the eyes for this moment of `time`.
-static func blink(head: Node3D, time: float, offset: float = 0.0) -> void:
+static func blink(head: Node3D, time: float) -> void:
 	var shut: MeshInstance3D = head.get_node_or_null("EyesShut")
 	var eyes: MeshInstance3D = head.get_node_or_null("Eyes")
 	if shut != null and eyes != null:
-		shut.visible = fmod(time + offset, BLINK_EVERY_S) > BLINK_EVERY_S - BLINK_S
+		shut.visible = fmod(time, BLINK_EVERY_S) > BLINK_EVERY_S - BLINK_S
 		eyes.visible = not shut.visible
 
 
-static func apply_umbra_member(figure: NpcFigure, chosen_head: String, tint: Color, index: int) -> void:
-	if not figure._modelled:
-		return
-	figure._head.set_meta("umbra_blink_offset", float(index) * UmbraPeople.BLINK_OFFSET_S)
-	figure._head.set_meta("umbra_index", index)
-	figure._head.set_meta("umbra_head", chosen_head)
-	figure._head.set_meta("umbra_tint", tint)
-	figure._time = float(index) * UmbraPeople.BLINK_OFFSET_S
-	blink(figure._head, figure._time, float(index) * UmbraPeople.BLINK_OFFSET_S)
-	figure.scale = Vector3.ONE * (0.98 + float(index % 5) * 0.01)
-	for arm_index: int in 2:
-		figure._arms[arm_index].rotation.z = float(index % 3 - 1 if arm_index == 0 else (index + 1) % 3 - 1) * 0.035
-	for mesh_node: Node in figure.find_children("*", "MeshInstance3D", true, false):
-		var mesh := mesh_node as MeshInstance3D
-		for surface: int in mesh.mesh.get_surface_count():
-			var source := mesh.mesh.surface_get_material(surface) as StandardMaterial3D
-			if source != null and source.resource_name == "poncho":
-				mesh.set_surface_override_material(surface, _tint(source, tint))
-
-
-static var _tints: Dictionary[Color, StandardMaterial3D] = {}
-static var _poncho_source: StandardMaterial3D
-
-
-static func _tint(source: StandardMaterial3D, color: Color) -> StandardMaterial3D:
-	if _poncho_source == null:
-		_poncho_source = source
-	if not _tints.has(color):
-		var material := _poncho_source.duplicate() as StandardMaterial3D
-		material.resource_name = "UmbraPoncho_%s" % color.to_html(false)
-		material.albedo_color = color
-		_tints[color] = material
-	return _tints[color]
+## Only the selected head and its eyes go on the joints.
+static func _with_head(id: String, face: String) -> Dictionary:
+	var parts: Dictionary = _read(id)
+	if not parts.has("head_a"):
+		return parts
+	var out: Dictionary = {}
+	for part_name: String in parts:
+		if part_name.right(2) not in HEADS:
+			out[part_name] = parts[part_name]
+		elif part_name.ends_with("_" + face):
+			out[part_name.left(-2)] = parts[part_name]
+	return out
 
 
 static func _at(parts: Dictionary, part_name: String) -> Vector3:
@@ -136,7 +100,7 @@ static func _read(id: String) -> Dictionary:
 			var piece := node as MeshInstance3D
 			for surface: int in piece.mesh.get_surface_count():
 				var finish := piece.mesh.surface_get_material(surface) as StandardMaterial3D
-				if finish == null:
+				if finish == null or (id == "umbra_member" and finish.resource_name == "poncho"):
 					continue
 				if (piece.mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
 					finish.vertex_color_use_as_albedo = true

@@ -25,10 +25,6 @@ const MARK := {"tamsin": "Clipboard", "ferro": "Spanner", "posy": "SeedlingJar",
 ## hip: how high the legs are. body: hips to neck. shoulder, waist, hips: half widths. leg: its
 ## half width. head: its size. free: how much the left and the right arm swing in a walk.
 const SHAPE := {
-	"hester": {"hip": 5.0, "body": 4.5, "shoulder": 1.65, "waist": 1.5, "hips": 1.6, "leg": 0.85, "head": 0.98, "free": [0.0, 0.0]},
-	"desmond": {"hip": 7.2, "body": 5.6, "shoulder": 1.8, "waist": 1.7, "hips": 1.75, "leg": 0.9, "head": 1.0, "free": [0.0, 0.0]},
-	"umbra_member": {"hip": 5.35, "body": 4.55, "shoulder": 1.7, "waist": 1.6, "hips": 1.65, "leg": 0.88, "head": 0.98, "free": [0.0, 0.0]},
-	"taddy": {"hip": 6.0, "body": 4.95, "shoulder": 1.75, "waist": 1.7, "hips": 1.95, "leg": 0.85, "head": 0.98, "free": [0.0, 0.0]},
 	"tamsin": {"hip": 5.9, "body": 4.0, "shoulder": 1.75, "waist": 1.5, "hips": 1.65, "leg": 0.95, "head": 0.98, "free": [0.0, 0.0]},
 	"ferro": {"hip": 5.3, "body": 4.7, "shoulder": 2.55, "waist": 2.55, "hips": 2.35, "leg": 1.35, "head": 1.05, "free": [0.0, 0.0]},
 	"posy": {"hip": 4.3, "body": 3.6, "shoulder": 1.6, "waist": 1.65, "hips": 1.8, "leg": 0.92, "head": 0.98, "free": [0.0, 0.0]},
@@ -45,6 +41,11 @@ const SHAPE := {
 	"aurelia": {"hip": 6.1, "body": 4.3, "shoulder": 1.8, "waist": 1.6, "hips": 1.8, "leg": 0.85, "head": 0.97, "free": [0.0, 0.0]},
 	"leopold": {"hip": 5.7, "body": 5.1, "shoulder": 2.3, "waist": 2.7, "hips": 2.5, "leg": 1.25, "head": 1.02, "free": [0.0, 0.0]},
 	# Burrow End (slice 515a). BurrowPeople gives her her shape, in both looks.
+	"taddy": {"hip": 6.0, "body": 4.95, "shoulder": 1.75, "waist": 1.7, "hips": 1.95, "leg": 0.85, "head": 0.98, "free": [0.0, 0.0]},
+	# Umbra uses Quade’s coat, sleeves and face if a model is missing.
+	"hester": {"hip": 5.0, "body": 4.5, "shoulder": 1.65, "waist": 1.5, "hips": 1.6, "leg": 0.85, "head": 0.98, "free": [0.0, 0.0]},
+	"desmond": {"hip": 7.2, "body": 5.6, "shoulder": 1.8, "waist": 1.7, "hips": 1.75, "leg": 0.9, "head": 1.0, "free": [0.0, 0.0]},
+	"umbra_member": {"hip": 5.35, "body": 4.55, "shoulder": 1.7, "waist": 1.6, "hips": 1.65, "leg": 0.88, "head": 0.98, "free": [0.0, 0.0]},
 }
 ## The classic look's arms: how far the left and the right one turn to reach what they hold.
 const HOLD := {
@@ -80,7 +81,7 @@ var _clay: StoryClay
 
 # --- For NpcFigure --------------------------------------------------------------
 
-## How high the hips are above the ground, in meters.
+## How high the hips are above the ground, in metres.
 static func hip_m(id: String) -> float:
 	return float(SHAPE[id]["hip"]) * StoryClay.UNIT_M
 
@@ -279,7 +280,7 @@ func _torso() -> void:
 			_clay.tube([_on(0.4, 0, 0.14), _on(0.7, 0, 0.14), _on(0.95, 0, 0.3)], [0.09, 0.09, 0.09], STEEL, 6)
 			for side: float in NpcFigure.SIDES:
 				_strap(side, PATCH, 0.24)
-		"quade":
+		"quade", "hester", "desmond", "umbra_member":
 			_wrap(-0.2, 1.0, PI, 0.12, cloth, 0.0, 0.3)
 			_wrap(0.26, 0.34, PI, 0.24, DARK)
 			_wrap(0.9, 1.05, PI, 0.32, cloth.darkened(0.15))
@@ -425,7 +426,7 @@ func _arm(i: int) -> void:
 		"dov":
 			_sleeve(side, [Vector3(side * (s + 0.62), b * 0.42, -0.7)], cloth, 0.72, false, cloth, false)
 			_clay.ball(Vector3(side * 0.9, -b * 0.42, -0.4), Vector3(0.8, 1.0, 1.0), PATCH)
-		"quade":
+		"quade", "hester", "desmond", "umbra_member":
 			_sleeve(side, [Vector3(side * (s + 0.5), b * 0.4, 0.1), Vector3(side * (s + 0.45), -0.1, -0.35)], cloth, 0.72, false, trim)
 		"aggie":  # Hands on hips.
 			_sleeve(side, [Vector3(side * (s + 1.75), b * 0.38, 0.35), Vector3(side * (s + 0.55), b * 0.12, -0.75)], cloth, 1.05, true, cloth.lightened(0.15))
@@ -599,7 +600,7 @@ func _face() -> void:
 			_mouth(0.95, -0.12, -0.05)
 			_cap(hair, Vector3(4.4, 3.4, 4.0), Vector3(0, 3.05, 0.4))
 			_locks(54, hair, CURL, [0.5, 0.48, 0.42, 0.34, 0.12], -0.25, 3)
-		"quade":
+		"quade", "hester", "desmond", "umbra_member":
 			_eyes(Color("#4d5a4a"), 0.3)
 			_brows(hair.darkened(0.25), [2.84, 2.84], [2.84, 2.84], 0.15)
 			_mouth(1.0, 0.02)
