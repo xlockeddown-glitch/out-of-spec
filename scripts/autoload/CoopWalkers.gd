@@ -172,6 +172,11 @@ func _ready() -> void:
 	start(CoopSession, GameState, CoopRovers)
 
 
+func _exit_tree() -> void:
+	if self == CoopWalkers:  # the game closes; a test's own copy leaves the table alone
+		SideRooms.let_go()
+
+
 func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	session = with_session
 	farm = with_farm

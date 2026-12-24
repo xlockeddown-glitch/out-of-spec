@@ -51,6 +51,11 @@ static func unregister(id: String) -> void:
 	_doors.erase(id)
 
 
+## The game closes. A gate kept past this point, from a script that is already gone, crashes it.
+static func let_go() -> void:
+	_doors.clear()
+
+
 static func door(id: String) -> Dictionary:
 	_ensure()
 	return _doors.get(id, {})
