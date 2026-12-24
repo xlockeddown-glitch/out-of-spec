@@ -1,7 +1,7 @@
 class_name RobotArt
 extends RefCounted
-## Modelled bodies for the farm's robots, and for the heap of robot parts found underground, in
-## the cute look: assets/voxels_cute/robot_<id>.glb. The classic look keeps its boxes.
+## Modelled bodies for the farm's robots, and for the heap of robot parts found underground:
+## assets/voxels_cute/robot_<id>.glb. Without its model, a robot or the heap keeps its boxes.
 ##
 ## The parts of a model, in meters from the ground between its feet, facing -Z:
 ##   robot__Body   the panels that take the player's paint;   robot__Frame  its own colors;
@@ -22,14 +22,14 @@ const NEEDED: Array[String] = ["robot__Body", "robot__Frame", "robot__Lamp", "ey
 static var _parts: Dictionary[String, Dictionary] = {}
 
 
-## The cute look, with this model there to draw. Without it the boxes stay.
+## This model is there to draw. Without it the boxes stay.
 static func available(id: String) -> bool:
-	return CuteLook.enabled() and ResourceLoader.exists(PATH % id)
+	return not _read(id).is_empty()
 
 
 ## There to draw, with every part a robot needs.
 static func complete(id: String) -> bool:
-	return available(id) and _read(id).has_all(NEEDED)
+	return _read(id).has_all(NEEDED)
 
 
 ## The model for robot `robot_id` ("TR-1"). Whoever carries the badge has the clerk's body.
@@ -105,10 +105,15 @@ static func _tinted(mesh: Mesh, tint: Color) -> StandardMaterial3D:
 	return material
 
 
+## A model's parts, or none when its file is missing or can't be read.
 static func _read(id: String) -> Dictionary:
 	if not _parts.has(id):
+		var path: String = PATH % id
+		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+		if scene == null:
+			return {}
 		var found: Dictionary = {}
-		var model: Node = (load(PATH % id) as PackedScene).instantiate()
+		var model: Node = scene.instantiate()
 		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 			var piece := node as MeshInstance3D
 			_set_finishes(piece.mesh)

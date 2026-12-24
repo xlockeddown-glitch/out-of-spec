@@ -109,13 +109,12 @@ func _seen_problem(farm: Node, stand: RobotStand) -> String:
 			var over: String = _in_front_of(farm, unit.global_position + Vector3.UP * height, stand if height < 0.5 else unit)
 			if over != "":
 				return "%s hides %s from the camera." % [over, unit.name]
-		if CuteLook.enabled():
-			var eyes := unit.get_node_or_null("Eyes") as MeshInstance3D
-			if eyes == null:
-				return "%s has no eyes." % unit.name
-			var over_eyes: String = _in_front_of(farm, eyes.global_transform * eyes.get_aabb().get_center(), unit)
-			if over_eyes != "":
-				return "%s hides the eyes of %s." % [over_eyes, unit.name]
+		var eyes := unit.get_node_or_null("Eyes") as MeshInstance3D
+		if eyes == null:
+			return "%s has no eyes." % unit.name
+		var over_eyes: String = _in_front_of(farm, eyes.global_transform * eyes.get_aabb().get_center(), unit)
+		if over_eyes != "":
+			return "%s hides the eyes of %s." % [over_eyes, unit.name]
 	return ""
 
 
@@ -166,11 +165,10 @@ func test_nothing_else_uses_their_ground() -> String:
 		for prop: Dictionary in SurfaceScatter.props(world) + BigScatter.props(world) + EnvScatter.permanent_props(world) + MapFillNear.layout(world):
 			if ground.has_point(prop.at):
 				return "World %d has %s on the robots' ground." % [world, prop]
-	if CuteLook.enabled():
-		for id: StringName in RoadLamps.lamp_ids():
-			for lamp: Vector2 in DrawnPosts.lamps(id):
-				if ground.has_point(lamp):
-					return "A lamp is drawn on the robots' ground."
+	for id: StringName in RoadLamps.lamp_ids():
+		for lamp: Vector2 in DrawnPosts.lamps(id):
+			if ground.has_point(lamp):
+				return "A lamp is drawn on the robots' ground."
 	return ""
 
 

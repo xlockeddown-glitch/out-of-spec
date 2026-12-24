@@ -1,8 +1,7 @@
 class_name DomePropArt
 extends RefCounted
-## Modelled furniture for the dome, in the cute look: assets/voxels_cute/prop_<id>.glb, made by
-## tools/voxgen/prop497_dome.py and prop501_dome.py. The classic look keeps its boxes, and so does a prop whose
-## model can't be read.
+## Modelled furniture for the dome: assets/voxels_cute/prop_<id>.glb, made by
+## tools/voxgen/prop497_dome.py and prop501_dome.py. A prop whose model can't be read keeps its boxes.
 ##
 ## The old build stays in the tree under its own name, size and `visible`; it only stops being
 ## drawn. The art hangs on it, or beside it, as one still mesh, so whatever hides, moves or asks
@@ -33,7 +32,7 @@ static var _finishes: Dictionary[String, StandardMaterial3D] = {}
 
 
 ## Hangs prop `id` on `parent` in place of `old`, `turn` radians about, its floor at `at`.
-## False, with nothing changed, in the classic look or without a model to draw.
+## False, with nothing changed, without a model to draw.
 static func hang(parent: Node3D, id: String, old: Array[Node3D], turn: float = 0.0, at: Vector3 = Vector3.ZERO) -> bool:
 	var body: Mesh = mesh(id)
 	if body == null:
@@ -46,8 +45,6 @@ static func hang(parent: Node3D, id: String, old: Array[Node3D], turn: float = 0
 
 ## The mesh of one part of a prop, or null when the boxes should stay.
 static func mesh(id: String, part: String = "body") -> Mesh:
-	if not CuteLook.enabled():
-		return null
 	var path: String = folder + "prop_%s.glb" % id
 	if not _read_parts.has(path):
 		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
