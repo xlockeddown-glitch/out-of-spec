@@ -351,11 +351,9 @@ func test_every_spider_stays_in_sight_and_in_her_tank() -> String:
 				var looks: Node = tank.tarantula.find_children("*", "MeshInstance3D", true, false).back()
 				var over: Material = (looks as MeshInstance3D).material_overlay
 				var plush := tank._model as PlushSpider
-				# A plush one (the cute look) dulls and pales her own coat, with nothing laid over it.
-				if plush != null and (over != null or plush.wash != [PlushSpider.NO_WASH, PlushSpider.DULL_WASH, PlushSpider.DULL_WASH, PlushSpider.SOFT_WASH][stage]):
-					bad.append("%s: wrong plush colors %s" % [id, Molts.Stage.keys()[stage]])
-				elif plush == null and over != [null, tank._dim_mat, tank._dim_mat, tank._pale_mat][stage]:
-					bad.append("%s: wrong colors %s" % [id, Molts.Stage.keys()[stage]])
+				# She dulls and pales her own coat, with nothing laid over it.
+				if plush == null or over != null or plush.wash != [PlushSpider.NO_WASH, PlushSpider.DULL_WASH, PlushSpider.DULL_WASH, PlushSpider.SOFT_WASH][stage]:
+					bad.append("%s: not plush, or wrong colors %s" % [id, Molts.Stage.keys()[stage]])
 				if (tank.molt_text() == "") != (stage == Molts.Stage.BRIGHT):
 					bad.append("%s: a look says '%s'" % [id, tank.molt_text()])
 			if up[Molts.Stage.MOLTING] > -0.99 or up[Molts.Stage.SOFT] < -0.01 or up[Molts.Stage.PRE_MOLT] < -0.01:

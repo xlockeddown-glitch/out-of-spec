@@ -170,32 +170,48 @@ func test_each_is_a_few_meshes_and_casts_no_shadow() -> String:
 		return "")
 
 
-## The plush one moves by herself (PlushSpider): her tank lifts nothing.
-func test_she_still_lifts_each_front_leg_and_nothing_else() -> String:
+## The plush one moves by herself (PlushSpider): her tank moves nothing, and her legs still stir.
+func test_she_stirs_by_herself_and_her_tank_moves_nothing() -> String:
 	var kept: bool = GameSettings.reduced_effects()
 	GameSettings.set_reduced_effects(false)
 	var problem: String = await _shown(func(_dome: Node, row: ShowTanks) -> String:
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 0.0)  # she lifts a leg from dusk on
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 0.0)  # all three are out
 		for id: String in IDS:
 			var tank: ShowTank = row.tanks[id].get_node("ShowTank")
+			var her := tank.spider.get_child(0) as PlushSpider
+			if her == null:
+				return "%s is no plush one." % id
 			tank.set_process(false)
-			for beat: int in 2:
-				tank._clock_s = beat * ShowTank.LIFT_EVERY_S + ShowTank.LIFT_EVERY_S * 0.9
-				tank._process(0.0)
-				var before: Dictionary[Node, AABB] = {}
-				for part: Node in tank.find_children("*", "MeshInstance3D", true, false):
-					before[part] = _box_of(tank, part)
-				tank._clock_s = beat * ShowTank.LIFT_EVERY_S + ShowTank.LIFT_S / 2.0
-				tank._process(0.0)
+			her.set_process(false)
+			tank._process(0.0)
+			var before: Dictionary[Node, AABB] = {}
+			for part: Node in tank.find_children("*", "MeshInstance3D", true, false):
+				before[part] = _box_of(tank, part)
+			var legs: Array[Transform3D] = _legs(her)
+			# Looked at after every step: a leg that is lifted and put down again counts too.
+			for i: int in 50:
+				tank._process(0.2)
 				var moved: Array = before.keys().filter(func(part: Node) -> bool: return not _box_of(tank, part).is_equal_approx(before[part]))
-				if CuteLook.enabled():
-					if not moved.is_empty():
-						return "%s: her tank moves %d meshes of a plush one." % [id, moved.size()]
-				elif moved.size() != 1 or not tank.spider.is_ancestor_of(moved[0]):
-					return "%s: %d meshes move when she lifts a leg." % [id, moved.size()]
+				if not moved.is_empty() or _legs(her) != legs:
+					return "%s: after %.1f s her tank has moved %d meshes of a plush one, or her legs." % [id, (i + 1) * 0.2, moved.size()]
+			her._alive = true
+			her._look_left = 1.0e6
+			for i: int in 8:
+				her._process(0.3)
+			var now: Array[Transform3D] = _legs(her)
+			var stirred: int = range(legs.size()).filter(func(i: int) -> bool: return not legs[i].is_equal_approx(now[i])).size()
+			if stirred < 8:
+				return "%s: only %d of her leg parts stir." % [id, stirred]
 		return "")
 	GameSettings.set_reduced_effects(kept)
 	return problem
+
+
+func _legs(her: PlushSpider) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for bone: int in range(PlushLooks.LEG, PlushLooks.BONES):
+		out.append(her.bones().get_bone_pose(bone))
+	return out
 
 
 ## The closer look takes away what is round her, mesh by mesh: her floor must not be in one with that.
