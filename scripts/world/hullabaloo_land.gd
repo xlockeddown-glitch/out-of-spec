@@ -41,16 +41,14 @@ static func build(town: HullabalooTown) -> void:
 	ground.position = Vector3.ZERO
 	ground.material_override = null
 	ground.mesh = sheet.roll()
-	var surface := TriangleMesh.new()
-	surface.create_from_faces(ground.mesh.get_faces())
 	var relief := Relief.new(Town.GROUND)
-	relief.terraces(surface)
+	relief.terraces(sheet)
 	relief.arch()
 	var cliffs := MeshInstance3D.new()
 	cliffs.name = "Sandstone"
 	cliffs.mesh = relief.finish()
 	land.add_child(cliffs)
-	land._clusters(surface, rocks, relief.ledges)
+	land._clusters(sheet, rocks, relief.ledges)
 
 
 ## The old 96-sided disc, widened on the near side only. Keep every corner of the skyline.
@@ -77,6 +75,8 @@ class Sheet extends MoonKit:
 	var seats: Array[Vector3] = []
 	var nearby: Array[Vector3] = []
 	var seams := PackedInt32Array()
+	var rows: Array[float] = []
+	var starts: Array[int] = []
 
 	func keep(pose: Transform3D, radius: float) -> void:
 		var p := Vector2(pose.origin.x, pose.origin.z)
@@ -90,7 +90,10 @@ class Sheet extends MoonKit:
 			var last := HullabalooLand._edge(maxi(0, i - 1))
 			var count := maxi(1, ceili((edge.y - last.y) / 2.0))
 			for j: int in count:
-				var row := _row(last.lerp(edge, (j + 1.0) / count))
+				var at := last.lerp(edge, (j + 1.0) / count)
+				var row := _row(at)
+				rows.append(at.y)
+				starts.append(_matte.indices.size())
 				if before.size() == row.size():
 					for k: int in row.size():
 						_join(before[k], row[k])
@@ -138,7 +141,8 @@ class Sheet extends MoonKit:
 		var n := maxi(1, roundi((right - left) / 1.68))
 		for i: int in n + 1:
 			var t := float(i) / n
-			line.append(_point(lerpf(left, right, t), z, color, lerpf(start, end, t)))
+			var x := right if i == n else lerpf(left, right, t)
+			line.append(_point(x, z, color, lerpf(start, end, t)))
 		return line
 
 	func _point(x: float, z: float, color: Color, depth: float) -> int:
@@ -193,16 +197,38 @@ class Sheet extends MoonKit:
 			_matte.normals[next] += normal
 			_matte.normals[v] += normal
 
-
-static func _height(surface: TriangleMesh, p: Vector2) -> float:
-	var hit := surface.intersect_segment(Vector3(p.x, 3, p.y), Vector3(p.x, -2, p.y))
-	return INF if hit.is_empty() else hit["position"].y
+	# _join writes triangles west to east. Each one's first and last vertices
+	# span the left edge, so we can seat a rock without building a second mesh.
+	func height(p: Vector2) -> float:
+		var row: int = rows.bsearch(p.y)
+		if row == 0 or row >= rows.size():
+			return INF
+		var t := inverse_lerp(rows[row - 1], rows[row], p.y)
+		var low := starts[row]
+		var high: int = starts[row + 1] if row + 1 < starts.size() else _matte.indices.size()
+		while low < high:
+			var mid := low + 3 * floori((high - low) / 6.0)
+			var a: Vector3 = _matte.vertices[_matte.indices[mid]]
+			var b: Vector3 = _matte.vertices[_matte.indices[mid + 2]]
+			var left := a.lerp(b, t)
+			if p.x < left.x:
+				high = mid
+				continue
+			var next: Vector3 = _matte.vertices[_matte.indices[mid + 1]]
+			var right := next.lerp(b, t) if next.z < b.z else a.lerp(next, t)
+			if p.x > right.x:
+				low = mid + 3
+			elif right.x - left.x < 0.00001:
+				return left.y
+			else:
+				return lerpf(left.y, right.y, inverse_lerp(left.x, right.x, p.x))
+		return INF
 
 
 class Relief extends MoonKit:
 	var ledges: Array[Vector3] = []
 
-	func terraces(surface: TriangleMesh) -> void:
+	func terraces(sheet: Sheet) -> void:
 		for path: Array in SPINES:
 			var start: Vector2 = path[0]
 			var n := ceili(start.distance_to(path[3]) / 1.35)
@@ -218,8 +244,8 @@ class Relief extends MoonKit:
 				var across := Vector3(out.x, 0, out.y)
 				var center := Vector3(p.x, 0, p.y)
 				ledges.append(Vector3(p.x, p.y, radius))
-				var left := HullabalooLand._height(surface, p - out * radius)
-				var right := HullabalooLand._height(surface, p + out * radius)
+				var left := sheet.height(p - out * radius)
+				var right := sheet.height(p + out * radius)
 				var top := 0.76 + 0.09 * sin(i * 0.71)
 				var low := _section(center, across, radius * _width(i, n), left, right, top, 1.35)
 				_tier(bottom, low, along, i, n, Town.RUST, Town.GROUND_HIGH)
@@ -280,7 +306,7 @@ class Relief extends MoonKit:
 			_tri(_matte, [a[j], b[j + 1], a[j + 1]], normals, colors[j], true, 0.4)
 
 
-func _clusters(surface: TriangleMesh, rocks: Array[Transform3D], ledges: Array[Vector3]) -> void:
+func _clusters(sheet: Sheet, rocks: Array[Transform3D], ledges: Array[Vector3]) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 628
 	for rock: Transform3D in rocks:
@@ -303,7 +329,7 @@ func _clusters(surface: TriangleMesh, rocks: Array[Transform3D], ledges: Array[V
 				var p := at + Vector2.from_angle(angle) * (size * 1.12 + radius)
 				if not _room(p, radius, nearby):
 					continue
-				var y := _height(surface, p)
+				var y := sheet.height(p)
 				if not is_finite(y):
 					continue
 				var tall := radius * rng.randf_range(0.9, 1.4)
