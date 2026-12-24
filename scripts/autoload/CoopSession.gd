@@ -358,9 +358,9 @@ func walk(pose: Array) -> void:
 ## Host: tells every guest who is out of the rover, and where.
 func tell_walkers(poses: Dictionary) -> void:
 	var reading: Array[String] = []
-	for who: String in poses:
+	for who: Variant in poses:
 		var pose: Array = poses[who]
-		if pose.size() == 6 and pose[5] == BurrowEnd.ID and (burrow_reading if who == _local_id() else who in burrow_readers):
+		if who is String and pose.size() == 6 and pose[5] == BurrowEnd.ID and (burrow_reading if who == _local_id() else who in burrow_readers):
 			reading.append(who)
 	burrow_readers = reading
 	var quiet: PackedByteArray = var_to_bytes([WALKERS, poses])
