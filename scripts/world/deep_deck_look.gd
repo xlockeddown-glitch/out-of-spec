@@ -106,11 +106,21 @@ static func _lee(grid: PackedStringArray, cell: Vector2i, u: float, v: float) ->
 	return shade
 
 
+## Which way the plates of a cell are laid.
+static func _pattern(cell: Vector2i) -> int:
+	return MoonLook.hash_int(cell.x, cell.y, 468)
+
+
+## True where the floor of a cell has a grate in it: no place for paint.
+static func has_grate(cell: Vector2i) -> bool:
+	return _pattern(cell) % 6 == 5
+
+
 static func _floor(sheet: Sheet, grid: PackedStringArray, cell: Vector2i, at: Vector3, cell_m: float, colours: Dictionary) -> void:
 	var half: float = cell_m * 0.5
 	var seam: Color = colours["seam"]
 	sheet.quad(at + Vector3(-half, LOW_M, -half), at + Vector3(half, LOW_M, -half), at + Vector3(half, LOW_M, half), at + Vector3(-half, LOW_M, half), Vector3.UP, seam)
-	var pick: int = MoonLook.hash_int(cell.x, cell.y, 468)
+	var pick: int = _pattern(cell)
 	var plates: Array[Rect2] = []
 	match pick % 6:
 		0, 1: plates = [Rect2(0, 0, 1, 1)]

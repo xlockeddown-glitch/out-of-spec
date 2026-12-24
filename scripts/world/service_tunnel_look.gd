@@ -157,11 +157,14 @@ static func _shell(s: ServiceTunnelLook) -> void:
 			DeepDeckLook._bar(s, p, Vector3(0.125, 0.08, 3.26), bar)
 			var edge := Vector3(0.0625, 0.04, 1.63)
 			s.quad(p - edge, p - edge + Vector3.UP * 0.08, p - edge + Vector3(0, 0.08, 3.26), p - edge + Vector3.BACK * 3.26, Vector3.LEFT, slate)
-	# A stain in the near channel with a broken wet rim.
-	for i: int in 3:
-		var puddle := Vector3(-3.0 + i * 0.71, -0.164 + i * 0.002, 2.13 + sin(i * 3.7) * 0.07)
-		s.panel(puddle, Vector2(0.99, 0.43 - 0.07 * i), 0.13, 0.0, MoonLook.OLD_COOLANT, Vector3.UP)
-		s.stroke(puddle + Vector3(-0.3, 0.008, 0.07), puddle + Vector3(0.06, 0.008, 0.07), 0.036, STEEL)
+	# Old coolant in the near channel, under the cables, dried darker at the rim.
+	for i: int in 2:
+		var middle := Vector3(-2.3, -0.166 + i * 0.002, 2.43)
+		var tint: Color = MoonLook.OLD_COOLANT.darkened(0.35 - i * 0.35)
+		for j: int in 28:
+			s.tri(middle, middle + _spill(j, i), middle + _spill(j + 1, i), Vector3.UP, Vector3.UP, Vector3.UP, tint, tint, tint)
+	for x: float in [-3.0, -1.7]:
+		s.stroke(Vector3(x, -0.162, 2.27), Vector3(x + 0.34, -0.162, 2.27), 0.036, STEEL)
 	for i: int in 7:
 		var x: float = (i - 3) * span / 7.0
 		_bulkhead(s, Vector3(x, 0, -WIDTH - 0.32), Vector2(span / 7.0, 0.64), HIGH)
@@ -179,6 +182,13 @@ static func _shell(s: ServiceTunnelLook) -> void:
 	s.panel(window + Vector3.UP * (HIGH - 0.18), Vector2(0.73, bay * 2.0), 0.23, 0.12, GOLD, Vector3.UP)
 	for z: float in [-1.06, 2.72, 3.55]:
 		s.panel(east + Vector3(0, HIGH - 0.29, z), Vector2(0.75, 0.34), 0.14, HIGH - 0.56, STEEL, Vector3.UP)
+
+
+## A point on the edge of the spilled coolant, `inner` for the wet part inside the rim.
+static func _spill(step: int, inner: int) -> Vector3:
+	var turn: float = TAU * step / 28.0
+	var wide: float = 1.0 + 0.13 * sin(turn * 3.0 + 0.8) + 0.08 * sin(turn * 5.0) - 0.1 * inner
+	return Vector3(cos(turn) * 1.25 * wide, 0.0, sin(turn) * 0.36 * wide)
 
 
 static func _bulkhead(s: ServiceTunnelLook, at: Vector3, size: Vector2, high: float) -> void:
@@ -203,7 +213,8 @@ const VENTS: Array[float] = [-7.6, -2.2, 3.0, 8.4]
 static func _conduits(s: ServiceTunnelLook) -> void:
 	for i: int in 2:
 		var radius: float = 0.18 if i == 0 else 0.13
-		var center := Vector3(0, 2.92 - i * 0.52, -WIDTH + 0.34)
+		# The lower one runs high enough that the camera sees the whole sign under it.
+		var center := Vector3(0, 2.92 - i * 0.44, -WIDTH + 0.34)
 		var bend: float = LENGTH - 0.36 - i * 0.49
 		var run: Array[Vector3] = []
 		for side: float in [-1.0, 1.0]:
@@ -218,7 +229,7 @@ static func _conduits(s: ServiceTunnelLook) -> void:
 			var boot := Vector3(side * bend, 0.12, center.z)
 			s.pipe([boot, boot + Vector3.UP * 0.3], radius + 0.06, STEEL)
 		s.pipe(run, radius, MoonLook.TUNNEL_PIPE_WARM if i == 0 else STEEL, Vector3.BACK, 12)
-		for x: float in [-10.0, -5.0, 1.0, 6.0, 11.0]:
+		for x: float in [-10.0, -5.0, 2.6, 6.4, 11.0]:
 			var joint: Vector3 = center + Vector3.RIGHT * x
 			var lip := Vector3(0.105, 0, 0)
 			s.pipe([joint - lip, joint + lip], radius + 0.05, DARK)

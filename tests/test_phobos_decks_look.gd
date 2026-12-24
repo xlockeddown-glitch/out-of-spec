@@ -179,6 +179,41 @@ func _clearance(deck: PhobosDeep2) -> String:
 	return ""
 
 
+## Every room piece, flip and corridor shift, with two finds in each room lying under its bulkheads, where a
+## fitting would like to go: there is still a wall and two whole plates left for the dressing.
+func test_every_room_shape_can_be_dressed() -> String:
+	for piece: int in PhobosDepth2.PIECES.size():
+		for flip: int in 2:
+			for shift: int in 4:
+				var picks: Array[int] = [piece, piece, piece]
+				var flips: Array[int] = [flip, flip, flip]
+				var data: Dictionary = PhobosDepth2.layout_from(1, picks, flips, shift % 2, floori(shift * 0.5))
+				var grid: PackedStringArray = data["grid"]
+				var finds: Array = []
+				for room: Rect2i in data["rooms"]:
+					var cells: Array[Vector2i] = ZoneDepth.floor_cells(grid, room)
+					cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return not _open(grid, a + Vector2i.UP) and _open(grid, b + Vector2i.UP))
+					finds.append({"cell": cells[0]})
+					finds.append({"cell": cells[1]})
+				data["finds"] = finds
+				var deck := PhobosDeep2.new()
+				deck._deck_root = Node3D.new()
+				deck.add_child(deck._deck_root)
+				for title: String in ["Finds", "LiftUpProp"]:
+					var empty := Node3D.new()
+					empty.name = title
+					deck._deck_root.add_child(empty)
+				deck.layout_data = data
+				deck._dress_rooms(1)
+				var problem: String = "The dressing was not finished."
+				if deck._deck_root.has_node("FloorPaint") and deck._deck_root.has_node("WallFittings"):
+					problem = _clearance(deck)
+				deck.free()
+				if not problem.is_empty():
+					return "Piece %d flip %d shift %d. %s" % [piece, flip, shift, problem]
+	return ""
+
+
 func _dressing(day: int) -> Array:
 	var deck := _deck(SEEDS[0], day)
 	var snapshot: Array = []

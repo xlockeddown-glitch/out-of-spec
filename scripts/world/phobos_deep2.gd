@@ -305,6 +305,8 @@ func _dress_rooms(day: int) -> void:
 		var offset := Vector3(0.78 if pick % 2 == 0 else -0.78, 1.64, 0.0)
 		_fixture(fittings, wall + offset, i)
 		_fixture(fittings, wall + Vector3(-offset.x, offset.y, 0), (i + 1) % rooms.size())
+		# Paint and the drain go on whole plates. Two are needed; the tests try every room shape.
+		free = free.filter(func(cell: Vector2i) -> bool: return not DeepDeckLook.has_grate(cell))
 		var drain: Vector2i = free.pop_at(pick % free.size())
 		_drain(marks, PhobosDepth2.cell_to_world(drain))
 		_chalk(marks, PhobosDepth2.cell_to_world(free[(pick >> 5) % free.size()]))
@@ -338,10 +340,6 @@ static func _threshold(s: ServiceTunnelLook, grid: PackedStringArray, room: Rect
 
 
 static func _drain(s: ServiceTunnelLook, at: Vector3) -> void:
-	for side: float in [-1.0, 1.0]:
-		for i: int in 4:
-			var p: Vector3 = at + Vector3(0.13 * i - 0.23, 0.011, side * (0.5 + i * 0.1))
-			s.stroke(p + Vector3.LEFT * 0.37, p + Vector3.RIGHT * (0.54 - i * 0.08), 0.055, MoonLook.STEEL.lightened(0.07 * i))
 	s.panel(at + Vector3.UP * 0.012, Vector2(1.47, 0.84), 0.14, 0.0, MoonLook.PHOBOS_WING, Vector3.UP)
 	s.panel(at + Vector3.UP * 0.015, Vector2(1.31, 0.69), 0.1, 0.0, MoonLook.DARK_METAL, Vector3.UP)
 	for i: int in 9:
@@ -405,9 +403,9 @@ static func _fixture(s: ServiceTunnelLook, at: Vector3, kind: int) -> void:
 				s.quad(hub, tip, tip + sweep * 0.14, hub + sweep * 0.19, Vector3.BACK, MoonLook.STEEL)
 			s.pipe([hub, hub + Vector3.BACK * 0.035], 0.13, trim, Vector3.UP)
 		3:
-			s.pipe([p + Vector3(-0.37, -0.85, 0), p + Vector3(-0.37, 0.45, 0), p + Vector3(-0.29, 0.64, 0),
+			s.pipe([p + Vector3(-0.37, -1.36, 0), p + Vector3(-0.37, 0.45, 0), p + Vector3(-0.29, 0.64, 0),
 					p + Vector3(-0.14, 0.7, 0), p + Vector3(0.14, 0.7, 0), p + Vector3(0.29, 0.64, 0),
-					p + Vector3(0.37, 0.45, 0), p + Vector3(0.37, -0.85, 0)], 0.083, trim)
+					p + Vector3(0.37, 0.45, 0), p + Vector3(0.37, -1.36, 0)], 0.083, trim)
 			for side: float in [-1.0, 1.0]:
 				var clamp_at: Vector3 = p + Vector3(side * 0.37, -0.44, 0)
 				s.pipe([clamp_at, clamp_at + Vector3.UP * 0.17], 0.09, steel)
