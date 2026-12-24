@@ -140,7 +140,7 @@ func test_every_rock_is_seated() -> String:
 		var surface := _ground(town)
 		var field: Footnotes = town.get_node("Footnotes")
 		var land: HullabalooLand = town.get_node("Land")
-		var stones: MultiMesh = land.get_node("Stones").multimesh
+		var stones: MultiMesh = town.get_node("LandStones").multimesh
 		if land.stones.size() < 80 or stones.instance_count != land.stones.size():
 			return "Missing companions or pebbles."
 		for kind: String in ["FarMesa", "FarSpire"]:
@@ -165,7 +165,7 @@ func test_camera_sees_feet_and_head() -> String:
 		var faces := ground.transform * ground.mesh.get_faces()
 		var cliffs: MeshInstance3D = land.get_node("Sandstone")
 		faces.append_array(cliffs.transform * cliffs.mesh.get_faces())
-		var chip: PackedVector3Array = land.get_node("Stones").multimesh.mesh.get_faces()
+		var chip: PackedVector3Array = town.get_node("LandStones").multimesh.mesh.get_faces()
 		for pose: Transform3D in land.stones:
 			faces.append_array(pose * chip)
 		pieces.create_from_faces(faces)
@@ -253,12 +253,13 @@ func _twice(town: HullabalooTown, other: HullabalooTown) -> String:
 	for path: String in ["Ground", "Land/Sandstone"]:
 		if not _same_mesh(town.get_node(path).mesh, other.get_node(path).mesh):
 			return "Different %s on the second build." % path
-	if not _same_mesh(land.get_node("Stones").multimesh.mesh, again.get_node("Stones").multimesh.mesh):
+	if not _same_mesh(town.get_node("LandStones").multimesh.mesh, other.get_node("LandStones").multimesh.mesh):
 		return "Different stones on the second build."
 	if not land.find_children("*", "CollisionObject3D", true, false).is_empty():
 		return "The new land has a collider."
 	var drawn := land.find_children("*", "GeometryInstance3D", true, false)
 	drawn.append(town.get_node("Ground"))
+	drawn.append(town.get_node("LandStones"))
 	var triangles := 0
 	var draws := 0
 	for piece: GeometryInstance3D in drawn:

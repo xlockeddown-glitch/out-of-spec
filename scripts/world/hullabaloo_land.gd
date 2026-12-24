@@ -47,7 +47,7 @@ static func build(town: HullabalooTown) -> void:
 	cliffs.name = "Sandstone"
 	cliffs.mesh = relief.finish()
 	land.add_child(cliffs)
-	land._clusters(sheet, rocks, relief)
+	land._clusters(town, sheet, rocks, relief)
 
 
 ## The old 96-sided disc, widened on the near side only. Keep every corner of the skyline.
@@ -425,7 +425,7 @@ class Relief extends MoonKit:
 			_tri(_matte, [a[j], b[j + 1], a[j + 1]], [near, far, far], colors[j], true, 0.4)
 
 
-func _clusters(sheet: Sheet, rocks: Array[Transform3D], relief: Relief) -> void:
+func _clusters(town: HullabalooTown, sheet: Sheet, rocks: Array[Transform3D], relief: Relief) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 628
 	var occupied := relief.ledges
@@ -474,9 +474,11 @@ func _clusters(sheet: Sheet, rocks: Array[Transform3D], relief: Relief) -> void:
 	for i: int in stones.size():
 		crowd.set_instance_transform(i, stones[i])
 	var drawn := MultiMeshInstance3D.new()
-	drawn.name = "Stones"
+	drawn.name = "LandStones"
 	drawn.multimesh = crowd
-	add_child(drawn)
+	# With the town's other crowds, so that whoever measures those finds these too.
+	town.crowds[String(drawn.name)] = stones
+	town.add_child(drawn)
 
 
 func _stone(at: Vector3, angle: float, radius: float, tall: float) -> void:
