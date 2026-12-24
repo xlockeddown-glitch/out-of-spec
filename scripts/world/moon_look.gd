@@ -889,17 +889,13 @@ static func add_deimos_camp_dressing(parent: Node3D, camp_at: Vector3) -> Node3D
 	var perimeter := Node3D.new()
 	perimeter.name = "CampPerimeter"
 	root.add_child(perimeter)
-	var stake_mat: Material = TunnelLook.flat_mat(CAMP_STAKE_COLOR)
-	var stripe_mat: Material = TunnelLook.flat_mat(CAMP_WINDBREAK_STRIPE)
-
 	for corner: Vector3 in [
 		Vector3(-2.65, 0.0, -2.05),
 		Vector3(2.75, 0.0, -2.05),
 		Vector3(-2.65, 0.0, 2.05),
 		Vector3(2.75, 0.0, 2.05),
 	]:
-		perimeter.add_child(TunnelLook.part(TunnelLook.cylinder(0.04, 0.48), corner + Vector3(0.0, 0.24, 0.0), stake_mat))
-		perimeter.add_child(TunnelLook.part(TunnelLook.cylinder(0.06, 0.05), corner + Vector3(0.0, 0.44, 0.0), stripe_mat))
+		MoonProps.place(perimeter, "Stake", MoonProps.stake(), corner)
 
 	for x: float in [-1.225, 0.825]:
 		MoonProps.place(perimeter, "Canvas", MoonProps.canvas(), Vector3(x, 0, -2.25)).scale.x = 1.025

@@ -846,19 +846,30 @@ class Contour extends MoonKit:
 		_matte.normals[b] += normal
 		_matte.normals[c] += normal
 
+	# Exact poles avoid slivers when the kit spins a tiny nonzero end radius.
+	func ball(at: Vector3, radius: float, colour: Color, segments: int = 10, glow: float = 0.0) -> void:
+		lathe(at, [Vector2(0, -radius), Vector2(0.72, -0.72) * radius, Vector2(radius, 0),
+			Vector2(0.72, 0.72) * radius, Vector2(0, radius)], colour, [], segments, glow)
+
+	func stripe(at: Vector3, width: float, depth: float, turn: float, tint: Color) -> void:
+		for x: float in [-0.5, 0.5]:
+			for z: float in [-0.5, 0.5]:
+				point(at + Vector3(width * x, 0, depth * z).rotated(Vector3.UP, turn), tint)
+			row(2, x < 0, false)
+
 	func finish() -> ArrayMesh:
 		for i: int in _matte.normals.size():
 			_matte.normals[i] = _matte.normals[i].normalized()
 		return super.finish()
 
 	## Fit the vertices themselves, since surveys read the untransformed mesh.
-	func fit(size: Vector3) -> void:
+	func fit(size: Vector3, center: Vector3 = Vector3.ZERO) -> void:
 		var bounds := AABB(_matte.vertices[0], Vector3.ZERO)
 		for p: Vector3 in _matte.vertices:
 			bounds = bounds.expand(p)
 		var scale_by: Vector3 = size / bounds.size
 		for i: int in _matte.vertices.size():
-			_matte.vertices[i] = (_matte.vertices[i] - bounds.get_center()) * scale_by
+			_matte.vertices[i] = (_matte.vertices[i] - bounds.get_center()) * scale_by + center
 			_matte.normals[i] /= scale_by
 
 
@@ -960,9 +971,7 @@ static func drift(body: Color, crest: Color) -> ArrayMesh:
 			var p := Vector3(x + (0.11 - 0.32 * x) * z * z, rise, z * (1.0 - 2.7 * x * x))
 			k.point(p, crest if j in [3, 6, 9] else body)
 		k.row(9, j == 0, false)
-	k.fit(Vector3.ONE)
-	for i: int in k._matte.vertices.size():
-		k._matte.vertices[i].y += 0.5
+	k.fit(Vector3.ONE, Vector3.UP * 0.5)
 	return _keep(key, k)
 
 
@@ -983,12 +992,13 @@ static func camp_patch() -> ArrayMesh:
 		for i: int in 32:
 			var a: float = TAU * i / 32
 			var r: float = 2.56 + 0.53 * j + 0.13 * sin(a * 7) + 0.22 * cos(a * 3)
-			k.point(_ring_at(r, a, -0.055 if j == 2 else 0.018), MoonLook.CAMP_PATCH_RIM if j == 1 else MoonLook.CAMP_PATCH_COLOR)
+			k.point(_ring_at(r, a, -0.039 if j == 2 else 0.018), MoonLook.CAMP_PATCH_RIM if j == 1 else MoonLook.CAMP_PATCH_COLOR)
 		k.row(32)
 	for x: float in [-1.62, 0.76]:
 		tracks(k, Vector3(x, 0.019, 2.48), 6, MoonLook.CAMP_PATCH_COLOR.darkened(0.32))
 	for i: int in 9:
-		k.dome(_ring_at(2.94 + 0.09 * sin(i), 1.2 * i, 0.001), 0.068 + i * 0.006, 0.047, MoonLook.DEIMOS_RIM, 6, 2)
+		var r: float = 0.068 + i * 0.006
+		k.lathe(_ring_at(2.94 + 0.09 * sin(i), 1.2 * i, 0), [Vector2(r, -0.017), Vector2(0.78 * r, 0.036), Vector2(0, 0.048)], MoonLook.DEIMOS_RIM, [], 6)
 	return _keep("camp_patch", k)
 
 
@@ -1020,7 +1030,7 @@ static func find_case(data: bool) -> ArrayMesh:
 	var key: String = "data_case" if data else "padded_crate"
 	if _built.has(key):
 		return _cached(key)
-	var k := MoonKit.new(MoonLook.PHOBOS_RIM)
+	var k := Contour.new(MoonLook.PHOBOS_RIM)
 	var amber: Color = FAMILY[&"phobos"]["accent"]
 	if data:
 		k.box(Vector3(0, 0.32, 0), Vector3(0.91, 0.66, 0.56), MoonLook.PHOBOS_STATION, 0.13)
@@ -1066,7 +1076,7 @@ static func wipe_stop() -> ArrayMesh:
 static func ladder_hatch() -> ArrayMesh:
 	if _built.has("ladder_hatch"):
 		return _cached("ladder_hatch")
-	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	var k := Contour.new(MoonLook.DEIMOS_DUST)
 	k.box(Vector3.UP * 0.053, Vector3(2, 0.15, 2), MoonLook.HATCH_RIM, 0.065)
 	k.box(Vector3.UP * 0.08, Vector3(1.64, 0.16, 1.64), MoonLook.DARK_METAL, 0.07)
 	for s: float in [-1, 1]:
@@ -1090,3 +1100,12 @@ static func cache_mat() -> ArrayMesh:
 	for x: float in [-1.77, 1.77]:
 		k.box(Vector3(x, 0.019, 0), Vector3(0.085, 0.061, 3), PATCH_CREAM, 0.027)
 	return _keep("cache_mat", k)
+
+
+static func stake() -> ArrayMesh:
+	if _built.has("stake"):
+		return _cached("stake")
+	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	k.can(Vector3.DOWN * 0.035, 0.04, 0.515, MoonLook.CAMP_STAKE_COLOR, 0.015, 7)
+	k.can(Vector3.UP * 0.41, 0.065, 0.06, MoonLook.CAMP_WINDBREAK_STRIPE, 0.015, 7)
+	return _keep("stake", k)

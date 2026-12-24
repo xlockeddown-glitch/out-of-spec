@@ -161,9 +161,10 @@ func test_pool_water_is_recessed_all_around() -> String:
 	for i: int in 48:
 		var way := Vector3(cos(TAU * i / 48), 0, sin(TAU * i / 48))
 		var rim: float = _top(faces, way * 0.67)
-		var water: float = _top(faces, way * 0.45)
-		if water <= 0.01 or rim < 0.06 or rim > 0.12 or water >= rim:
-			return "Water %.3f, rim %.3f at %d." % [water, rim, i]
+		for r: float in [0.04, 0.18, 0.35, 0.45, 0.53]:
+			var water: float = _top(faces, way * r)
+			if water <= 0.01 or rim < 0.06 or rim > 0.12 or water >= rim:
+				return "Water %.3f, rim %.3f at %d." % [water, rim, i]
 	return _bounds(pool, 1.6, 0.12)
 
 
@@ -224,8 +225,12 @@ func test_claim_clicks() -> String:
 			boxes.append([BeltHazards.position_of(entry), SIZES.Floater])
 	var err: String = _boxes(scene._claim, boxes)
 	for item: Node in scene._claim.get_children():
-		if err == "":
-			err = _art(item.get_child(1) if item is Clickable else item)
+		if item is Clickable:
+			for child: Node in item.get_children():
+				if err == "":
+					err = _art(child)
+		elif item is MeshInstance3D and err == "":
+			err = _art(item)
 	scene.free()
 	BeltClaim.local_depth = held
 	return err
@@ -281,3 +286,15 @@ func test_crawl_clicks_and_drawings() -> String:
 	scene.free()
 	WalkAreaScene.area_id = held
 	return err
+
+
+func test_prop_winding_and_sharing() -> String:
+	var meshes: Array[Mesh] = [MoonProps.camp_patch(), MoonProps.canvas(), MoonProps.stake(), MoonProps.cache_mat(),
+		MoonProps.find_case(true), MoonProps.find_case(false), MoonProps.ladder_hatch(), MoonProps.wipe_stop()]
+	for i: int in 6:
+		meshes.append(MoonProps.stone(i, MoonLook.DEIMOS_BOULDER, MoonLook.DEIMOS_RIM))
+	for m: Mesh in meshes:
+		var err: String = _geometry(m, 15000)
+		if err != "":
+			return "Prop %s %s" % [m.get_aabb(), err]
+	return "" if MoonProps.camp_patch() == meshes[0] else "Rebuilt the camp patch."
