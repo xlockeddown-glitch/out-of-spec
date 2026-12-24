@@ -2,8 +2,8 @@ class_name RobotStand
 extends Node3D
 ## Displays the farm's utility robots on the grass beside Bram's bay with their paint color
 ## (Cosmetics.robot_paint_color, ScopeTheme constants only) and nameplate (Label3D): modelled
-## bodies in the cute look (RobotArt), primitive meshes in the classic one. Read-only view of
-## GameState.robots.
+## bodies (RobotArt), or primitive meshes for a robot whose model is missing or lacks a part.
+## Read-only view of GameState.robots.
 
 ## [PLACEHOLDER] Primitive dimensions and spacing (meters).
 const BODY_SIZE: Vector3 = Vector3(0.65, 0.55, 0.80)
@@ -110,7 +110,7 @@ func refresh() -> void:
 		var paint: Color = Cosmetics.robot_paint_color(farm.robot_paint(robot_id))
 		var lamp: Color = ScopeTheme.TEAL if str(robot.get("state", "")) == "released" else ScopeTheme.AMBER
 		var kind: String = RobotArt.kind_of(robot_id, signs)
-		if RobotArt.available(kind):
+		if RobotArt.complete(kind):
 			RobotArt.build(unit, kind, paint, lamp, signs)
 		else:
 			_add_boxes(unit, paint, lamp)
@@ -132,8 +132,6 @@ func refresh() -> void:
 
 ## The modelled robots blink, each in its own time.
 func _process(_delta: float) -> void:
-	if not CuteLook.enabled():
-		return
 	var still: bool = GameSettings.reduced_effects()
 	var now: float = Time.get_ticks_msec() / 1000.0
 	for child: Node in get_children():
@@ -141,7 +139,7 @@ func _process(_delta: float) -> void:
 			RobotArt.blink(child as Node3D, 0.0 if still else now + child.get_index() * 1.7)
 
 
-## The classic look: a painted box, a mast and its lamp.
+## Without a whole model: a painted box, a mast and its lamp.
 static func _add_boxes(unit: Node3D, paint: Color, lamp: Color) -> void:
 	var body := MeshInstance3D.new()
 	body.name = "Body"

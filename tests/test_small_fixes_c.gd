@@ -152,7 +152,7 @@ func _mark(mark: String) -> void:
 
 func test_the_dropped_ladder_is_not_called_raised() -> String:
 	var cave: CavePropsTest = CavePropsTest.new()
-	return await cave._with_look(CuteLook._forced, cave._in_area.bind(VallesCrawl.ID, _ladder_problem))
+	return await cave._with_props(cave._in_area.bind(VallesCrawl.ID, _ladder_problem))
 
 
 func _ladder_problem(scene: WalkAreaScene) -> String:
@@ -176,9 +176,9 @@ func _words_on(prop: Node3D) -> Array[String]:
 	return words
 
 
-func test_a_used_box_looks_used_in_the_plain_look() -> String:
+func test_a_used_stand_in_looks_used_and_only_that_one() -> String:
 	var cave: CavePropsTest = CavePropsTest.new()
-	return await cave._with_look(0, _plate_problem.bind(cave))
+	return await cave._without_models(_plate_problem.bind(cave))
 
 
 func _plate_problem(cave: CavePropsTest) -> String:
@@ -356,7 +356,7 @@ func _saved_in(area_id: String) -> Dictionary:
 	return bytes_to_var(var_to_bytes(saved))
 
 
-## The top of a plain prop's box, and its color.
+## The top of a prop's stand-in box, and its color.
 func _box_look(prop: Node3D) -> Array:
 	var slab := prop.get_child(0) as MeshInstance3D
-	return [slab.position.y + (slab.mesh as BoxMesh).size.y / 2.0, (slab.material_override as StandardMaterial3D).albedo_color]
+	return [slab.position.y + slab.mesh.get_aabb().size.y / 2.0, (slab.material_override as StandardMaterial3D).albedo_color]

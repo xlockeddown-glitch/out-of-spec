@@ -1,5 +1,6 @@
 extends RefCounted
-## Slice 515b: Burrow End's house and what stands in its room, as pieces and in their places. Both looks.
+## Slice 515b: Burrow End's house and what stands in its room, as pieces and in their places, with their
+## models and without.
 
 const Shells: GDScript = preload("res://tests/test_pucker_props.gd")
 const House: GDScript = preload("res://tests/test_burrow_bed_ui.gd")
@@ -11,13 +12,30 @@ const MOST_HOUSE: int = 14000
 const MOST_PIECE: int = 8000
 const EDGE_M: float = 0.005
 const BROKEN: String = "user://test_burrow_props/"
-## The lowest and the highest point of each piece, in the cute look, and how far either may be off.
+## The lowest and the highest point of each piece, and how far either may be off.
 const TALL: Dictionary[String, Vector2] = {
 	"house": Vector2(-0.21, 3.74), "door": Vector2(-0.03, 2.22), "lamp": Vector2(-0.74, 0.54), "sign": Vector2(-0.35, 0.35),
 	"bay": Vector2(0, 0.68), "porch": Vector2(0, 2.39), "red_lamp": Vector2(-0.31, 0.56), "bench": Vector2(0, 1.58),
 	"cards": Vector2(-0.68, 0.68), "stove": Vector2(0, 2.75), "chair1": Vector2(0, 1.0), "chair2": Vector2(0, 0.98), "shell": Vector2(-0.05, 3.19),
 }
 const SLACK_M: float = 0.04
+## The plain body of each piece whose model is missing: its meshes, its lowest corner and its highest.
+const BARE: Dictionary[String, Array] = {
+	"house": [35, Vector3(-5.013, 0, -8.05), Vector3(5.013, 3.24, 8.05)],
+	"door": [3, Vector3(-0.75, 0, -0.26), Vector3(0.75, 2.2, 0.03)],
+	"lamp": [2, Vector3(-0.32, -0.75, -0.32), Vector3(0.32, 0.32, 0.32)],
+	"sign": [1, Vector3(-1.8, -0.35, -0.05), Vector3(1.8, 0.35, 0.05)],
+	"bay": [5, Vector3(-1.975, 0, -1.995), Vector3(1.975, 0.575, 1.975)],
+	"porch": [8, Vector3(-13, 0, -7), Vector3(-5.92, 2.35, 7)],
+	"red_lamp": [1, Vector3(-0.18, -0.18, -0.18), Vector3(0.18, 0.18, 0.18)],
+	"bench": [7, Vector3(-0.65, -0.01, -2.7), Vector3(0.65, 1.41, 2.7)],
+	"cards": [18, Vector3(-2.47, -0.67, -0.03), Vector3(2.47, 0.67, 0.045)],
+	"stove": [3, Vector3(-0.45, 0.1, -0.43), Vector3(0.45, 2.75, 0.4)],
+	"chair1": [4, Vector3(-0.51, 0.12, -0.45), Vector3(0.51, 1.2, 0.48)],
+	"chair2": [4, Vector3(-0.51, 0.12, -0.45), Vector3(0.51, 1.2, 0.48)],
+	"shell": [1, Vector3(-5, 0, -1), Vector3(12, 0.02, 1)],
+}
+const BARE_SLACK_M: float = 0.002
 const OUTSIDE: Array[String] = ["House", "House/Floor", "House/Door", "House/Lamp", "House/Lamp/Bulb", "House/Sign", "House/SignSouth"]
 const INSIDE: Array[String] = ["Porch", "RedLamp", "Bench", "Cards", "Stove", "Chair1", "Chair2", "Shell"]
 const IN_BAY: Array[String] = ["Soil", "Glass", "Dug", "Tag", "Tag/Board"]
@@ -32,37 +50,43 @@ const CHEST_M: float = 0.9
 const STEP_M: float = 0.7
 ## Half of a face's width. A thin post in front of it hides nobody.
 const WIDE_M: float = 0.12
-## Two over the beds and two over the way, in both looks.
-const OWN_LIGHTS: int = 4
+## Every light in the room: its name or "", place, color, energy, reach and falloff. Two red ones in the porch, two
+## warm ones along the way, and two at the keeper's end.
+const LIGHTS: Array[Array] = [
+	["", Vector3(-10, 2.6, -3), "ff4a34", 1.0, 6.0, 1.0],
+	["", Vector3(-10, 2.6, 3), "ff4a34", 1.0, 6.0, 1.0],
+	["", Vector3(0, 2.8, 0), "ffbf7a", 0.9, 9.0, 1.0],
+	["", Vector3(9, 2.8, 0), "ffbf7a", 1.5, 9.0, 1.0],
+	["StoveLight", Vector3(11.25, 0.85, 6.35), "ff8a3c", 2.2, 4.5, 0.6],
+	["BenchLight", Vector3(11.4, 2.2, -2.6), "ffdcae", 3.0, 5.5, 0.6],
+]
+## Which way the words on each board outside look: at the road, and at the camera.
+const FACING: Dictionary[String, Vector3] = {"Sign": Vector3.LEFT, "SignSouth": Vector3.BACK}
 
 
 func test_every_piece_is_whole_and_keeps_its_size() -> String:
-	return Shells.new()._in_both_looks(func() -> String:
-		var faults: PackedStringArray = []
-		for id: String in BurrowEndProps.SIZES:
-			var prop: BurrowEndProps = BurrowEndProps.make(id)
-			var fault: String = _size_fault(id, prop)
-			if prop.modelled() != CuteLook.enabled():
-				fault += " is not of its look"
-			prop.free()
-			if fault != "":
-				faults.append(id + fault)
-		return "; ".join(faults))
+	var faults: PackedStringArray = []
+	for id: String in BurrowEndProps.SIZES:
+		var prop: BurrowEndProps = BurrowEndProps.make(id)
+		var fault: String = _size_fault(id, prop)
+		if not prop.modelled():
+			fault += " is not from its model"
+		prop.free()
+		if fault != "":
+			faults.append(id + fault)
+	return "; ".join(faults)
 
 
 func _size_fault(id: String, prop: BurrowEndProps) -> String:
 	for part: String in BurrowEndProps.PARTS.get(id, []):
 		if not prop.parts.has(part) or prop.get_node_or_null(part.to_pascal_case()) != prop.parts[part]:
 			return " has no " + part
-	if id == "shell" and not CuteLook.enabled():
-		return ""  # Only the walk.
 	var box: AABB = _box(prop)
-	if CuteLook.enabled():
-		var ground: Rect2 = BurrowEndProps.SIZES[id].grow(EDGE_M)
-		if not ground.encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
-			return " covers %s" % box
-		if absf(box.position.y - TALL[id].x) > SLACK_M or absf(box.end.y - TALL[id].y) > SLACK_M:
-			return " stands from %.2f to %.2f" % [box.position.y, box.end.y]
+	var ground: Rect2 = BurrowEndProps.SIZES[id].grow(EDGE_M)
+	if not ground.encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
+		return " covers %s" % box
+	if absf(box.position.y - TALL[id].x) > SLACK_M or absf(box.end.y - TALL[id].y) > SLACK_M:
+		return " stands from %.2f to %.2f" % [box.position.y, box.end.y]
 	return ""
 
 
@@ -99,82 +123,111 @@ func _triangles(of: Node) -> int:
 
 
 func test_the_files_and_the_shapes_stay_small() -> String:
-	return Shells.new()._in_both_looks(func() -> String:
-		var room: int = 0
-		var outside: int = 0
-		for id: String in BurrowEndProps.SIZES:
-			var file := FileAccess.open("res://assets/voxels_cute/burrow_%s.glb" % id, FileAccess.READ)
-			if file == null or file.get_length() > MOST_BYTES:
-				return "%s has no file, or one that is too big." % id
-			var prop: BurrowEndProps = BurrowEndProps.make(id)
-			var count: int = _triangles(prop)
-			prop.free()
-			if count > (MOST_HOUSE if id == "house" else MOST_PIECE):
-				return "%s has %d triangles." % [id, count]
-			var times: int = {"bay": 6, "sign": 2, "red_lamp": 2}.get(id, 1)
-			if id in ["house", "door", "lamp", "sign"]:
-				outside += count * times
-			else:
-				room += count * times
-		if room > MOST_ROOM or outside > MOST_OUTSIDE:
-			return "The room has %d triangles and the house %d." % [room, outside]
-		return "")
+	for id: String in BurrowEndProps.SIZES:
+		var file := FileAccess.open("res://assets/voxels_cute/burrow_%s.glb" % id, FileAccess.READ)
+		if file == null or file.get_length() > MOST_BYTES:
+			return "%s has no file, or one that is too big." % id
+	return _triangle_fault()
+
+
+## Each piece, and all pieces together as often as they stand in the room and at the house.
+func _triangle_fault() -> String:
+	var room: int = 0
+	var outside: int = 0
+	for id: String in BurrowEndProps.SIZES:
+		var prop: BurrowEndProps = BurrowEndProps.make(id)
+		var count: int = _triangles(prop)
+		prop.free()
+		if count > (MOST_HOUSE if id == "house" else MOST_PIECE):
+			return "%s has %d triangles." % [id, count]
+		var times: int = {"bay": 6, "sign": 2, "red_lamp": 2}.get(id, 1)
+		if id in ["house", "door", "lamp", "sign"]:
+			outside += count * times
+		else:
+			room += count * times
+	if room > MOST_ROOM or outside > MOST_OUTSIDE:
+		return "The room has %d triangles and the house %d." % [room, outside]
+	return ""
 
 
 ## Glass is the site's own, the lamp takes a new paint, and nothing here moves.
 func test_the_pieces_share_their_paint_and_keep_still() -> String:
-	return Shells.new()._in_both_looks(func() -> String:
-		for id: String in BurrowEndProps.SIZES:
-			var one: BurrowEndProps = BurrowEndProps.make(id)
-			var two: BurrowEndProps = BurrowEndProps.make(id)
-			var fault: String = ""
-			for i: int in _meshes(one).size():
-				var here: MeshInstance3D = _meshes(one)[i]
-				for surface: int in here.mesh.get_surface_count():
-					var paint: Material = here.get_active_material(surface)
-					if paint == null or paint != _meshes(two)[i].get_active_material(surface):
-						fault = "%s has a paint of its own." % id
-					elif (paint as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and paint != BurrowEndDoor.pane_paint():
-						fault = "%s has other glass." % id
-			if one.has_method(&"_process") or not one.find_children("*", "AnimationPlayer", true, false).is_empty():
-				fault = "%s moves." % id
-			one.free()
-			two.free()
-			if fault != "":
-				return fault
-		return "")
+	for id: String in BurrowEndProps.SIZES:
+		var fault: String = _paint_fault(id)
+		if fault != "":
+			return fault
+	return ""
+
+
+func _paint_fault(id: String) -> String:
+	var one: BurrowEndProps = BurrowEndProps.make(id)
+	var two: BurrowEndProps = BurrowEndProps.make(id)
+	var fault: String = ""
+	for i: int in _meshes(one).size():
+		var here: MeshInstance3D = _meshes(one)[i]
+		for surface: int in here.mesh.get_surface_count():
+			var paint: Material = here.get_active_material(surface)
+			if paint == null or paint != _meshes(two)[i].get_active_material(surface):
+				fault = "%s has a paint of its own." % id
+			elif (paint as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and paint != BurrowEndDoor.pane_paint():
+				fault = "%s has other glass." % id
+	if one.has_method(&"_process") or not one.find_children("*", "AnimationPlayer", true, false).is_empty():
+		fault = "%s moves." % id
+	one.free()
+	two.free()
+	return fault
 
 
 func test_a_missing_file_gives_the_plain_body() -> String:
-	var was: int = CuteLook._forced
 	var from: String = BurrowEndProps.folder
-	var fault: String = ""
-	for id: String in BurrowEndProps.SIZES:
-		CuteLook._forced = 0
-		BurrowEndProps.folder = from
-		var plain: BurrowEndProps = BurrowEndProps.make(id)
-		CuteLook._forced = 1
-		BurrowEndProps.folder = BROKEN
-		var other: BurrowEndProps = BurrowEndProps.make(id)
-		if other.modelled() or _meshes(other).is_empty() or _meshes(other).size() != _meshes(plain).size() or not _box(other).is_equal_approx(_box(plain)):
-			fault += "%s has no plain body. " % id
-		plain.free()
-		other.free()
 	BurrowEndProps.folder = BROKEN
+	var faults: PackedStringArray = []
+	for id: String in BurrowEndProps.SIZES:
+		var prop: BurrowEndProps = BurrowEndProps.make(id)
+		var fault: String = _bare_fault(id, prop)
+		prop.free()
+		if fault != "":
+			faults.append(id + fault)
+		faults.append(_paint_fault(id))
+	faults.append(_triangle_fault())
 	var site: BurrowEndDoor = BurrowEndDoor.build()
-	fault += _site_fault(site)
+	faults.append(_site_fault(site))
 	site.free()
 	BurrowEndProps.folder = from
-	CuteLook._forced = was
+	return " ".join(faults).strip_edges()
+
+
+func _bare_fault(id: String, prop: BurrowEndProps) -> String:
+	if prop.modelled():
+		return " came from a model."
+	for part: String in BurrowEndProps.PARTS.get(id, []):
+		if not prop.parts.has(part) or prop.get_node_or_null(part.to_pascal_case()) != prop.parts[part]:
+			return " has no %s." % part
+	var box: AABB = _box(prop)
+	var count: int = _meshes(prop).size()
+	if count != BARE[id][0] or box.position.distance_to(BARE[id][1]) > BARE_SLACK_M or box.end.distance_to(BARE[id][2]) > BARE_SLACK_M:
+		return " has a plain body of %d meshes from %s to %s." % [count, box.position, box.end]
+	if _triangles(prop) > MOST_PIECE:
+		return " has a plain body of %d triangles." % _triangles(prop)
+	return ""
+
+
+func test_the_room_can_be_walked_without_its_models() -> String:
+	var from: String = BurrowEndProps.folder
+	BurrowEndProps.folder = BROKEN
+	var fault: String = await _in_the_room(func(scene: WalkAreaScene) -> String:
+		if (scene.find_child("Bench", true, false) as BurrowEndProps).modelled():
+			return "The bench came from a model."
+		return " ".join([_room_fault(scene), _hidden_fault(scene), _lights_fault(scene)]).strip_edges())
+	BurrowEndProps.folder = from
 	return fault
 
 
 func test_the_house_keeps_its_parts_and_its_one_solid() -> String:
-	return Shells.new()._in_both_looks(func() -> String:
-		var site: BurrowEndDoor = BurrowEndDoor.build()
-		var fault: String = _site_fault(site)
-		site.free()
-		return fault)
+	var site: BurrowEndDoor = BurrowEndDoor.build()
+	var fault: String = _site_fault(site)
+	site.free()
+	return fault
 
 
 func _site_fault(site: BurrowEndDoor) -> String:
@@ -193,7 +246,13 @@ func _site_fault(site: BurrowEndDoor) -> String:
 	# The words stand clear before their boards.
 	for title: String in ["Sign", "SignSouth"]:
 		var board: Node3D = site.get_node("House/" + title)
-		for letters: Label3D in board.find_children("*", "Label3D", true, false):
+		var words: Array[Node] = board.find_children("*", "Label3D", true, false)
+		if words.size() != 2:
+			return "%s has %d lines." % [title, words.size()]
+		for letters: Label3D in words:
+			var front: Vector3 = _place(letters, site).basis.z
+			if not front.is_equal_approx(FACING[title]):
+				return "%s looks towards %s." % [title, front]
 			for one: MeshInstance3D in _meshes(board):
 				var faces: PackedVector3Array = one.transform * one.mesh.get_faces()
 				for x: float in [-1.3, -0.6, 0.0, 0.6, 1.3]:
@@ -204,16 +263,7 @@ func _site_fault(site: BurrowEndDoor) -> String:
 
 
 func test_the_room_keeps_its_parts_its_soil_and_its_free_ground() -> String:
-	var was: int = CuteLook._forced
-	var fault: String = ""
-	for look: int in [1, 0]:
-		CuteLook._forced = look
-		var found: String = await House.new()._in_the_house("beds", func(_world: ClaimWorld, scene: WalkAreaScene) -> String:
-			return _room_fault(scene))
-		if found != "":
-			fault += "%s look: %s " % ["cute" if look == 1 else "plain", found]
-	CuteLook._forced = was
-	return fault
+	return await _in_the_room(_room_fault)
 
 
 func _room_fault(scene: WalkAreaScene) -> String:
@@ -227,9 +277,9 @@ func _room_fault(scene: WalkAreaScene) -> String:
 		return "The room has a solid."
 	for title: String in ["StoveLight", "BenchLight"]:
 		var light := room.get_node_or_null(title) as OmniLight3D
-		if (light != null) != CuteLook.enabled():
-			return "%s belongs to the cute look, and only there." % title
-		if light != null and light.shadow_enabled:
+		if light == null:
+			return "The room has no %s." % title
+		if light.shadow_enabled:
 			return "%s casts a shadow." % title
 	for i: int in 6:
 		for title: String in IN_BAY:
@@ -266,18 +316,9 @@ func test_a_player_shows_from_every_cell() -> String:
 	return await _in_the_room(_hidden_fault)
 
 
-## Runs `check` in the room in each look, and says which look was at fault.
 func _in_the_room(check: Callable) -> String:
-	var was: int = CuteLook._forced
-	var fault: String = ""
-	for look: int in [1, 0]:
-		CuteLook._forced = look
-		var found: String = await House.new()._in_the_house("beds", func(_world: ClaimWorld, scene: WalkAreaScene) -> String:
-			return check.call(scene))
-		if found != "":
-			fault += "%s look: %s " % ["cute" if look == 1 else "plain", found]
-	CuteLook._forced = was
-	return fault
+	return await House.new()._in_the_house("beds", func(_world: ClaimWorld, scene: WalkAreaScene) -> String:
+		return check.call(scene))
 
 
 ## The camera has no perspective, so every way to it runs along one line, wherever the player walks.
@@ -354,13 +395,19 @@ func test_the_room_has_only_its_own_lights_on_every_visit() -> String:
 
 func _lights_fault(scene: WalkAreaScene) -> String:
 	var room: Node3D = scene.find_child("BurrowEndRoom", true, false)
-	var added: PackedStringArray = []
-	var own: int = 0
+	var left: Array[Array] = LIGHTS.duplicate()
 	for light: Light3D in room.find_children("*", "Light3D", true, false):
-		if light.name in ["StoveLight", "BenchLight"]:
-			added.append(light.name)
-		else:
-			own += 1
-	added.sort()
-	var due: PackedStringArray = ["BenchLight", "StoveLight"] if CuteLook.enabled() else []
-	return "" if own == OWN_LIGHTS and added == due else "The room has %d lights of its own and %s." % [own, added]
+		var known: int = left.find_custom(func(due: Array) -> bool: return _is_light(light, due, room))
+		if known < 0:
+			return "%s at %s is no light of this room." % [light.name, _place(light, room).origin]
+		left.remove_at(known)
+	return "" if left.is_empty() else "The room lacks %s." % [left]
+
+
+func _is_light(light: Light3D, due: Array, room: Node3D) -> bool:
+	var lamp := light as OmniLight3D
+	if lamp == null or (due[0] != "" and lamp.name != due[0]) or not lamp.visible:
+		return false
+	return _place(lamp, room).origin.distance_to(due[1]) < 0.001 and lamp.light_color.is_equal_approx(Color(due[2])) \
+		and is_equal_approx(lamp.light_energy, due[3]) and is_equal_approx(lamp.omni_range, due[4]) \
+		and is_equal_approx(lamp.omni_attenuation, due[5])

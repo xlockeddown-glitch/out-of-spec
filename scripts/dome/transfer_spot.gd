@@ -2,8 +2,8 @@ class_name TransferSpot
 extends Node3D
 ## Form T-4 in the dome (TransferCase): the tray by the calibration bench that holds the form, then
 ## the case, then the night bench, and Odalys herself with the bench light and her mug. Draws the
-## shared state only. In the cute look she has a body of her own (slice 503); in the plain one, or
-## without that model, she is the walking figure in the picker's lab coat. [PLACEHOLDER] The tray,
+## shared state only. She has a body of her own (slice 503); if its model cannot be
+## read, she is the walking figure in the picker's lab coat. [PLACEHOLDER] The tray,
 ## form, case and mug are plain boxes.
 
 ## The tray was clicked: open the panel.
@@ -30,7 +30,7 @@ const MUG_DOWN_S: float = 1.1
 var ring_at := Vector3(2.8, 0.88, 0.58)
 var tray_click: Clickable
 var odalys_click: Clickable
-## A WalkerModel, or an OdalysFigure in the cute look. Both have `_name_tag`.
+## An OdalysFigure, or a WalkerModel if her model cannot be read. Both have `_name_tag`.
 var odalys: Node3D
 var mug: Node3D
 var _mug_click: Clickable

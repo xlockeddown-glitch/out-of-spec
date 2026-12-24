@@ -2,7 +2,7 @@ class_name TankRoom
 extends RefCounted
 ## Room for a tarantula (Ryan, 2026-12-22): the inside of her enclosure is 3 times her diagonal leg
 ## span, along the floor for one that lives on or in the ground, upright for one that lives in trees.
-## The tank decides: settle() makes the spider the size her tank has room for, in either look.
+## The tank decides: settle() makes the spider the size her tank has room for.
 
 enum Habit { GROUND, BURROW, TREE }
 

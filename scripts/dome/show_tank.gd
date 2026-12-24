@@ -22,7 +22,8 @@ const TRAY_M: float = 0.05
 const BED_M: float = 0.05
 const LID_M: float = 0.045
 const POST_M: float = 0.022
-## How each species is painted: bed, front of the body, back, legs, the light marks on them.
+## How each species is painted: the bed of her tank, and for PlushLooks the front of the body, back, legs and
+## the light marks on them.
 const PAINT: Dictionary[String, Dictionary] = {
 	"goliath_birdeater": { "bed": Color(0.25, 0.17, 0.11), "front": Color(0.42, 0.28, 0.18), "back": Color(0.33, 0.20, 0.13),
 		"leg": Color(0.44, 0.29, 0.19), "mark": Color(0.62, 0.47, 0.35), "stout": 1.3 },
@@ -31,14 +32,7 @@ const PAINT: Dictionary[String, Dictionary] = {
 	"greenbottle_blue": { "bed": Color(0.66, 0.50, 0.34), "front": Color(0.13, 0.36, 0.34), "back": Color(0.80, 0.36, 0.12),
 		"leg": Color(0.13, 0.25, 0.66), "mark": Color(0.10, 0.19, 0.50), "stout": 1.0 },
 }
-## Her legs, front pair first: how far round from straight ahead, degrees, and how long, in shares of the longest.
-const LEG_WAYS: Array[Vector2] = [Vector2(32.0, 1.0), Vector2(68.0, 0.9), Vector2(112.0, 0.88), Vector2(148.0, 1.0)]
-## Now and then she lifts a front leg, and lets it down again: from dusk on, and by day too where she is
-## one of DAY_TOO.
-const LIFT_EVERY_S: float = 7.0
-const LIFT_S: float = 1.6
-const LIFT_DEG: float = 26.0
-## A plush one stays this far off the glass, m.
+## She stays this far off the glass, m.
 const OFF_GLASS_M: float = 0.012
 
 var id: String = ""
@@ -48,13 +42,11 @@ var spider: Node3D
 ## Out by day as well: "primarily nocturnal but are frequently active during the day" (Tarantula Cribs'
 ## care guide for C. cyaneopubescens, read 2026-12-22). The other two keep to their hole by day.
 const DAY_TOO: Array[String] = ["greenbottle_blue"]
-var _lifts: Array[Node3D] = []
 ## Where she is by night, as _furnish_*() puts her, and by day; which it is, and how far she is between.
 var _by_night: Transform3D
 var _by_day: Transform3D
 var _is_out: bool = true
 var _way: float = -1.0
-var _clock_s: float = 0.0
 ## What the strands of her web are drawn with.
 var _strand: StandardMaterial3D
 ## Her tank's solid parts, by what the closer look (TankCloseup) does with them: the frame goes, for
@@ -109,13 +101,6 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_keep_habits(delta)
-	if GameSettings.reduced_effects() or not _is_out:
-		return
-	_clock_s = fmod(_clock_s + delta, LIFT_EVERY_S * 100.0)
-	var beat: int = floori(_clock_s / LIFT_EVERY_S)
-	var t: float = fmod(_clock_s, LIFT_EVERY_S) / LIFT_S
-	for i: int in _lifts.size():
-		_lifts[i].rotation.x = -deg_to_rad(LIFT_DEG) * (sin(t * PI) if t < 1.0 and beat % _lifts.size() == i else 0.0)
 
 
 ## In her hole by day, out of it from dusk on (SpiderHabits), with a slow walk between them that never
@@ -132,9 +117,6 @@ func _keep_habits(delta: float) -> void:
 		return
 	_way = minf(_way + delta * SpiderHabits.SPANS_S * span_m() / maxf(_by_day.origin.distance_to(_by_night.origin), 0.001), 1.0)
 	spider.transform = (_by_day if _is_out else _by_night).interpolate_with(_by_night if _is_out else _by_day, _way)
-	if not _is_out:
-		for hip: Node3D in _lifts:
-			hip.rotation.x = 0.0
 
 
 ## Her two places, once the tank is furnished.
@@ -178,7 +160,7 @@ func _build() -> void:
 	JoinedParts.clear(self, pane, "Glass")  # all three of one color, so which is drawn first is all the same
 	# The back is painted, so she stands out from whatever the tank hangs before.
 	_sheet("Back", Vector3(0.0, TRAY_M + high / 2.0, -inside.z / 2.0 - 0.004), Vector3(inside.x, high, 0.008), TunnelLook.flat_mat((paint["bed"] as Color).darkened(0.45)))
-	spider = _plush(id) if CuteLook.enabled() else tarantula(id)
+	spider = _plush(id)
 	spider.name = "Tarantula"
 	add_child(spider)
 	spider.scale = Vector3.ONE * span_m() / TankRoom.leg_span(spider)
@@ -193,12 +175,8 @@ func _build() -> void:
 	_join()
 
 
-## About 75 shapes become a handful of meshes. What lifts by itself stays a mesh of its own.
+## The tank's shapes become a handful of meshes. She is one coat already.
 func _join() -> void:
-	for hip: Node3D in _lifts:
-		JoinedParts.solid(hip)
-	if not _lifts.is_empty():  # a plush one is one coat already
-		JoinedParts.solid(spider, _lifts)
 	for group: Node3D in [_frame, _floor, _water, _home]:
 		JoinedParts.solid(group)
 	if _strand != null:
@@ -305,34 +283,8 @@ static func _clear(color: Color) -> StandardMaterial3D:
 
 # --- Her -----------------------------------------------------------------------
 
-## Her alone, about 1 m from foot to foot: she stands on y 0 and faces +Z.
-func tarantula(species_id: String) -> Node3D:
-	var paint: Dictionary = PAINT[species_id]
-	var stout: float = paint["stout"]
-	var her := Node3D.new()
-	PetModel._ball(Vector3(0.0, 0.115, 0.06), Vector3(0.21 * stout, 0.12, 0.23), paint["front"], her)
-	PetModel._ball(Vector3(0.0, 0.135, -0.19), Vector3(0.25 * stout, 0.19 * stout, 0.32), paint["back"], her)
-	PetModel._ball(Vector3(0.0, 0.175, 0.13), Vector3(0.05, 0.03, 0.04), HOLE, her)
-	for side: float in [-1.0, 1.0]:
-		PetModel._ball(Vector3(0.045 * side * stout, 0.095, 0.2), Vector3(0.08, 0.09, 0.12), (paint["leg"] as Color).darkened(0.15), her)
-		# The feelers, a short pair in front, and the two spinnerets behind.
-		PetModel._bar(Vector3(0.08 * side, 0.1, 0.16), Vector3(0.11 * side, 0.12, 0.27), 0.035 * stout, paint["leg"], her)
-		PetModel._bar(Vector3(0.11 * side, 0.12, 0.27), Vector3(0.1 * side, 0.02, 0.33), 0.03 * stout, paint["leg"], her)
-		PetModel._bar(Vector3(0.025 * side, 0.11, -0.33), Vector3(0.04 * side, 0.1, -0.4), 0.02, paint["back"], her)
-	if species_id == "gooty_sapphire":
-		# The pale band and its branches down her back.
-		for i: int in 4:
-			var along: float = 0.09 - 0.058 * i
-			var top: float = 0.135 + 0.09 * sqrt(1.0 - pow(along / 0.16, 2.0))
-			PetModel._box(Vector3(0.0, top, -0.19 + along), Vector3(0.05 + 0.055 * (i % 2), 0.012, 0.036), paint["mark"], her).rotation.x = -asin(along / 0.16) * 0.55 * -1.0
-	for pair: int in LEG_WAYS.size():
-		for side: float in [-1.0, 1.0]:
-			_leg(her, pair, side, paint, stout)
-	return her
-
-
-## Her as a plush toy (the cute look), in the same colours: she stands on y 0 and faces +Z too,
-## and moves by herself (PlushSpider).
+## Her alone, a plush toy in her PAINT: she stands on y 0 and faces +Z, and moves by herself
+## (PlushSpider).
 func _plush(species_id: String) -> Node3D:
 	var her := Node3D.new()
 	var toy: PlushSpider = PlushSpider.make(species_id)
@@ -344,8 +296,7 @@ func _plush(species_id: String) -> Node3D:
 	return her
 
 
-## A plush one is longer from nose to tail than the plain model: she moves over until none of her
-## is in the glass.
+## A plush is long from nose to tail: she moves over until none of her is in the glass.
 func _keep_in() -> void:
 	var toy := spider.get_child(0) as PlushSpider
 	if toy == null:
@@ -354,27 +305,3 @@ func _keep_in() -> void:
 	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
 		var half: float = inside[axis] / 2.0 - OFF_GLASS_M
 		spider.position[axis] += maxf(-half - box.position[axis], 0.0) - maxf(box.end[axis] - half, 0.0)
-
-
-func _leg(her: Node3D, pair: int, side: float, paint: Dictionary, stout: float) -> void:
-	var way: float = deg_to_rad(LEG_WAYS[pair].x) * side
-	var long: float = LEG_WAYS[pair].y
-	var leg := Node3D.new()
-	leg.name = "Leg"
-	# From here the leg goes out along its own +Z.
-	leg.position = Vector3(sin(way) * 0.08, 0.1, 0.06 + cos(way) * 0.06)
-	leg.rotation.y = way
-	her.add_child(leg)
-	# It lifts at the hip, so the lift is a joint of its own.
-	var hip := Node3D.new()
-	leg.add_child(hip)
-	var knee := Vector3(0.0, 0.1, 0.17 * long)
-	var ankle := Vector3(0.0, -0.01, 0.35 * long)
-	var foot := Vector3(0.0, -0.085, 0.42 * long)
-	PetModel._bar(Vector3.ZERO, knee, 0.055 * stout, paint["leg"], hip)
-	PetModel._bar(knee, ankle, 0.05 * stout, paint["leg"], hip)
-	PetModel._bar(ankle, foot, 0.036 * stout, (paint["leg"] as Color).darkened(0.12), hip)
-	PetModel._ball(knee, Vector3.ONE * 0.066 * stout, paint["mark"], hip)
-	PetModel._ball(ankle, Vector3.ONE * 0.05 * stout, paint["mark"], hip)
-	if pair == 0:
-		_lifts.append(hip)

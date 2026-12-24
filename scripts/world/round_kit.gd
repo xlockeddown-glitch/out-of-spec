@@ -96,42 +96,93 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 	var high: int = rows.size()
 	var wide: int = rows[0].size()
 	var across: int = wide if closed else wide - 1
-	var middle := Vector3.ZERO
+	# One flat run of points: a kit draws thousands of faces while a place opens.
+	var at := PackedVector3Array()
 	for row: PackedVector3Array in rows:
-		for p: Vector3 in row:
-			middle += p
+		at.append_array(row)
+	var middle := Vector3.ZERO
+	for p: Vector3 in at:
+		middle += p
 	middle /= float(high * wide)
-	var soft: Array[PackedVector3Array] = []
-	for i: int in high:
-		var blank := PackedVector3Array()
-		blank.resize(wide)
-		soft.append(blank)
+	var soft := PackedVector3Array()
+	soft.resize(high * wide)
 	var facing: float = 0.0
 	for i: int in high - 1:
 		for j: int in across:
-			var k: int = (j + 1) % wide
-			var a: Vector3 = rows[i][j]
-			var out: Vector3 = (rows[i + 1][k] - a).cross(rows[i][k] - rows[i + 1][j])
-			facing += out.dot(a + rows[i + 1][k] - middle * 2.0)
-			soft[i][j] += out
-			soft[i][k] += out
-			soft[i + 1][j] += out
-			soft[i + 1][k] += out
+			var a: int = i * wide + j
+			var b: int = i * wide + (j + 1) % wide
+			var pa: Vector3 = at[a]
+			var pc: Vector3 = at[b + wide]
+			var out: Vector3 = (pc - pa).cross(at[b] - at[a + wide])
+			facing += out.dot(pa + pc - middle * 2.0)
+			soft[a] += out
+			soft[b] += out
+			soft[a + wide] += out
+			soft[b + wide] += out
 	for i: int in high:  # A row drawn in to one point has one normal.
-		if closed and rows[i][0].is_equal_approx(rows[i][wide / 2]):
+		if closed and at[i * wide].is_equal_approx(at[i * wide + wide / 2]):
 			var sum := Vector3.ZERO
-			for n: Vector3 in soft[i]:
-				sum += n
-			soft[i].fill(sum)
+			for j: int in wide:
+				sum += soft[i * wide + j]
+			for j: int in wide:
+				soft[i * wide + j] = sum
 	var flip: bool = (facing > 0.0) != inside  # An unturned face looks against these sums.
 	for side: int in (2 if both else 1):
-		var turned: bool = flip != (side == 1)
-		for i: int in high - 1:
-			for j: int in across:
-				var k: int = (j + 1) % wide
-				var tint: Color = tints[(j if by_column else i) % tints.size()]
-				_face(rows, soft, Vector2i(i, j), Vector2i(i + 1, k), Vector2i(i, k), tint, kind, turned)
-				_face(rows, soft, Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, k), tint, kind, turned)
+		_faces(at, soft, wide, across, tints, kind, flip != (side == 1), by_column)
+
+
+## Two triangles for each four points. The corners come in the order Godot draws from the front: clockwise.
+func _faces(at: PackedVector3Array, soft: PackedVector3Array, wide: int, across: int, tints: Array[Color], kind: int, turned: bool, by_column: bool) -> void:
+	# `soft` was summed the other way about from a clockwise face.
+	var way: float = -1.0 if turned else 1.0
+	var placed: PackedVector3Array = frame * at
+	var smooth := PackedVector3Array()
+	smooth.resize(at.size())
+	var bare := PackedByteArray()  # Points with no soft normal take their face's own.
+	bare.resize(at.size())
+	for i: int in at.size():
+		var n: Vector3 = -soft[i] * way
+		if plain or n.length_squared() < 1e-16:
+			bare[i] = 1
+		else:
+			smooth[i] = (frame.basis * n).normalized()
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for a: int in at.size() - wide:
+		var j: int = a % wide
+		if j >= across:
+			continue
+		var b: int = a - j + (j + 1) % wide
+		var tint: Color = tints[(j if by_column else a / wide) % tints.size()]
+		for half: int in 2:
+			var second: int = b + wide if half == 0 else a + wide
+			var third: int = b if half == 0 else b + wide
+			var flat: Vector3 = (at[third] - at[a]).cross(at[second] - at[a])
+			if flat.length_squared() < 1e-14:
+				continue
+			if turned:
+				var swap: int = second
+				second = third
+				third = swap
+			points.append(placed[a])
+			points.append(placed[second])
+			points.append(placed[third])
+			if bare[a] + bare[second] + bare[third] == 0:
+				normals.append(smooth[a])
+				normals.append(smooth[second])
+				normals.append(smooth[third])
+			else:
+				var own: Vector3 = (frame.basis * (flat * way)).normalized()
+				normals.append(own if bare[a] else smooth[a])
+				normals.append(own if bare[second] else smooth[second])
+				normals.append(own if bare[third] else smooth[third])
+			colors.append(tint)
+			colors.append(tint)
+			colors.append(tint)
+	_points[kind].append_array(points)
+	_normals[kind].append_array(normals)
+	_colors[kind].append_array(colors)
 
 
 ## The corners come in the order Godot draws from the front: clockwise.

@@ -41,7 +41,7 @@ const ON_SHELF := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3
 const LESSON_CARD_AT := Vector3(-4.55, 0.86, -5.45)
 ## The frame, from the wall's middle: about 0.38 m by 0.74 m, lying across the two empty slots.
 const FRAME := Vector3(0.1, 0.38, 0.74)
-## The classic painter's voxels.
+## The stand-in painter's voxels.
 const PAINTER_VOXEL_M := 0.05
 ## Its panels, under all that paint, and its lamp.
 const PAINTER_TINT := Color("#8fc4ba")
@@ -142,11 +142,11 @@ func _process(delta: float) -> void:
 	_tibby.set_mood(NpcTalk.mood_of("tibby"))
 
 
-## The painting robot, or null when there is no model at all. The new one is for the cute look;
-## if a part of it is missing, the classic one stands in.
+## The painting robot, or null when there is no model at all. If a part of it is missing, the
+## older one in assets/voxels stands in.
 static func painter(parent: Node3D, file: String = "maybe_robot") -> Node3D:
 	var model: Node3D = MaybeShed.model(parent, file, PAINTER_VOXEL_M)
-	if model == null or not CuteLook.enabled() or RobotArt.dress(model, PAINTER_TINT, PAINTER_LAMP):
+	if model == null or RobotArt.dress(model, PAINTER_TINT, PAINTER_LAMP):
 		return model
 	parent.remove_child(model)
 	model.free()

@@ -6,7 +6,11 @@ extends RefCounted
 const StateHelper = preload("res://tests/test_planboard_kestrel_ui.gd")
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 const ROBOT: String = "HumidityGeneratorModel"
-const CLASSIC_PAINTER: String = "res://assets/voxels/maybe_robot.glb"
+## A folder without models. A dome made from it has no model for the humidity robot either.
+const NOWHERE: String = "res://nowhere/"
+## The older painter, which stands in when the new one lacks a part.
+const OLD_PAINTER: String = "res://assets/voxels/maybe_robot.glb"
+const NEW_PAINTER: String = "res://assets/voxels_cute/maybe_robot.glb"
 ## Slot in the dome -> the model hung on it.
 const PROPS: Dictionary[String, String] = {
 	"SentinelTank/TankModel": "sentinel_crib", "SilkSpoolModel": "silk_winder", "MisterKitModel": "mister_kit",
@@ -15,6 +19,9 @@ const MOST_PROP_TRIANGLES: int = 8000
 const MOST_PROP_BYTES: int = 250 * 1024
 const MOST_ROBOT_TRIANGLES: int = 30000
 const MOST_ROBOT_SURFACES: int = 30
+const PAINTER_SCALE: float = 0.05
+## What a robot is nothing without; the game's own list has to agree.
+const NEEDED: Array[String] = ["robot__Body", "robot__Frame", "robot__Lamp", "eyes"]
 ## How much bigger or smaller than the old piece, how far off its middle, and how far off the floor.
 const SIZE_SLACK: float = 0.05
 const PLACE_M: float = 0.03
@@ -31,15 +38,17 @@ func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
-## Runs `check` in a settled dome in the given look, its models read from `folder`; puts back the
-## look, the folder and the player's settings file.
-func _in_dome(cute: int, folder: String, check: Callable) -> String:
-	var held: Array = [CuteLook._forced, DomePropArt.folder, GameSettings.path]
+## Runs `check` in a settled dome, its models read from `folder`; puts back the folder and the
+## player's settings file.
+func _in_dome(folder: String, check: Callable) -> String:
+	var held: Array = [DomePropArt.folder, GameSettings.path]
 	GameSettings.path = "user://test_dome_leftovers.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
-	CuteLook._forced = cute
 	DomePropArt.folder = folder
+	var robot: Dictionary = RobotArt._read(DomePropArt.HUMID)
+	if folder == NOWHERE:
+		RobotArt._parts[DomePropArt.HUMID] = {}  # the humidity robot's model has a path of its own
 	var dome: Node = DOME.instantiate()
 	_tree().root.add_child(dome)
 	for i: int in 3:
@@ -49,9 +58,10 @@ func _in_dome(cute: int, folder: String, check: Callable) -> String:
 	dome.free()
 	Clickable.hovered = null
 	DirAccess.remove_absolute(GameSettings.path)
-	CuteLook._forced = held[0]
-	DomePropArt.folder = held[1]
-	GameSettings.path = held[2]
+	DomePropArt.folder = held[0]
+	if folder == NOWHERE:
+		RobotArt._parts[DomePropArt.HUMID] = robot
+	GameSettings.path = held[1]
 	GameSettings.reset()
 	return problem
 
@@ -101,7 +111,7 @@ func _boxes_stay(dome: Node, slots: Array) -> String:
 
 
 func test_the_props_stand_in_for_the_old_boxes() -> String:
-	return await _in_dome(1, DomePropArt.folder, func(dome: Node) -> String:
+	return await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
 		for path: String in PROPS:
 			var id: String = PROPS[path]
 			var art := dome.get_node_or_null(path + "/Art") as MeshInstance3D
@@ -120,7 +130,7 @@ func test_the_props_stand_in_for_the_old_boxes() -> String:
 
 
 func test_the_humidity_generator_is_a_robot() -> String:
-	return await _in_dome(1, DomePropArt.folder, func(dome: Node) -> String:
+	return await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
 		var art: Node = dome.get_node_or_null(ROBOT + "/Art")
 		if art == null:
 			return "The old cabinet is still there."
@@ -146,13 +156,15 @@ func test_the_humidity_generator_is_a_robot() -> String:
 
 func test_clicks_lights_and_names_are_kept() -> String:
 	var said: Array[Dictionary] = []
-	for cute: int in [0, 1]:
-		var problem: String = await _in_dome(cute, DomePropArt.folder, func(dome: Node) -> String:
+	for folder: String in [DomePropArt.folder, NOWHERE]:
+		var problem: String = await _in_dome(folder, func(dome: Node) -> String:
+			if (dome.get_node(ROBOT).get_node_or_null("Art") == null) != (folder == NOWHERE):
+				return "The humidity robot has the wrong body (models from %s)." % folder
 			var found: Dictionary = {}
 			for path: String in NAMED:
 				var node := dome.get_node_or_null(path) as Node3D
 				if node == null or not node.is_class(NAMED[path]):
-					return "%s is gone, or is no longer a %s (cute look %d)." % [path, NAMED[path], cute]
+					return "%s is gone, or is no longer a %s (models from %s)." % [path, NAMED[path], folder]
 				var click := node as Clickable
 				found[path] = [node.global_position.snapped(Vector3.ONE * 0.01), node.visible, click.hint if click != null else ""]
 			for part: String in ["glass", "prop"]:
@@ -162,11 +174,11 @@ func test_clicks_lights_and_names_are_kept() -> String:
 			return "")
 		if problem != "":
 			return problem
-	return "" if said[0] == said[1] else "The two looks differ: %s and %s." % [said[0], said[1]]
+	return "" if said[0] == said[1] else "The art changes them: %s with it, %s without." % [said[0], said[1]]
 
 
 func test_the_status_light_sits_on_its_socket() -> String:
-	return await _in_dome(1, DomePropArt.folder, func(dome: Node) -> String:
+	return await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
 		var light := dome.get_node("SentinelTank/StatusLED") as Node3D
 		var tank := dome.get_node("SentinelTank/TankModel/Art") as MeshInstance3D
 		var at: Vector3 = tank.global_transform.affine_inverse() * light.global_position
@@ -182,7 +194,7 @@ func test_the_status_light_sits_on_its_socket() -> String:
 func test_the_close_view_only_takes_the_tanks_glass_away() -> String:
 	return await StateHelper.new()._with_state(func() -> String:
 		GameState.catch_species("cobalt_sentinel")
-		return await _in_dome(1, DomePropArt.folder, func(dome: Node) -> String:
+		return await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
 			dome._sentinel_click.activate()
 			for i: int in 3:
 				await _tree().process_frame
@@ -204,11 +216,48 @@ func test_the_close_view_only_takes_the_tanks_glass_away() -> String:
 			return ""))
 
 
-func test_the_classic_look_and_missing_models_keep_the_boxes() -> String:
-	var problem: String = await _in_dome(0, DomePropArt.folder, _boxes_stay.bind(PROPS.keys() + [ROBOT]))
+func test_missing_models_keep_the_boxes() -> String:
+	var problem: String = await _in_dome(NOWHERE, _boxes_stay.bind(PROPS.keys() + [ROBOT]))
 	if problem != "":
-		return "Classic look: " + problem
-	return await _in_dome(1, "res://nowhere/", _boxes_stay.bind(PROPS.keys()))
+		return problem
+	# The robot's file is there, and is no model.
+	var parts: Dictionary = RobotArt._read(DomePropArt.HUMID)
+	return await _with_file_as(RobotArt.PATH % DomePropArt.HUMID, BoxMesh.new(), func() -> String:
+		RobotArt._parts.erase(DomePropArt.HUMID)
+		var said: String = await _in_dome(DomePropArt.folder, _only_this_stays.bind(ROBOT))
+		RobotArt._parts[DomePropArt.HUMID] = parts
+		return said)
+
+
+## Runs `check` while the game finds `file` at `path`, and puts the true file back.
+func _with_file_as(path: String, file: Resource, check: Callable) -> String:
+	var whole: Resource = load(path)
+	file.take_over_path(path)
+	var problem: String = await check.call()
+	whole.take_over_path(path)
+	return problem
+
+
+## The old build is drawn at `path`, and its neighbors have their art.
+func _only_this_stays(dome: Node, path: String) -> String:
+	for other: String in PROPS.keys() + [ROBOT]:
+		if other != path and dome.get_node_or_null(other + "/Art") == null:
+			return "%s lost its art along with %s." % [other, path]
+	return _boxes_stay(dome, [path])
+
+
+func test_one_missing_model_costs_only_its_own_piece() -> String:
+	for path: String in PROPS:
+		var file: String = DomePropArt.folder + "prop_%s.glb" % PROPS[path]
+		if DomePropArt.mesh(PROPS[path]) == null:
+			return "%s can't be read." % file
+		var parts: Dictionary = DomePropArt._read_parts[file]
+		DomePropArt._read_parts[file] = {}
+		var problem: String = await _in_dome(DomePropArt.folder, _only_this_stays.bind(path))
+		DomePropArt._read_parts[file] = parts
+		if problem != "":
+			return "Without prop_%s: %s" % [PROPS[path], problem]
+	return ""
 
 
 ## A model that reads, but without the part that is asked for.
@@ -223,17 +272,17 @@ func test_a_model_without_its_part_keeps_the_boxes() -> String:
 	DomePropArt._read_parts[folder + "prop_dome_lamp.glb"] = {"body": BoxMesh.new()}
 	var whole: Dictionary = RobotArt._read(DomePropArt.HUMID)
 	var problem: String = ""
-	for part: String in RobotArt.NEEDED:
+	for part: String in NEEDED:
 		var lacking: Dictionary = whole.duplicate()
 		lacking.erase(part)
 		RobotArt._parts[DomePropArt.HUMID] = lacking
-		problem = await _in_dome(1, folder, _boxes_stay.bind([ROBOT]))
+		problem = await _in_dome(folder, _boxes_stay.bind([ROBOT]))
 		if problem != "":
 			problem = "Without %s: %s" % [part, problem]
 			break
 	RobotArt._parts[DomePropArt.HUMID] = whole
 	if problem == "":
-		problem = await _in_dome(1, folder, func(dome: Node) -> String:
+		problem = await _in_dome(folder, func(dome: Node) -> String:
 			var room: Node = dome.get_node("Room/RoomModel")
 			for part: String in ["airlock", "emit_airlock_ring", "lamps", "emit_lamps"]:
 				if (room.find_child(part, true, false) as GeometryInstance3D).layers == 0:
@@ -247,20 +296,17 @@ func test_a_model_without_its_part_keeps_the_boxes() -> String:
 	return problem
 
 
-## Runs `check` on a painting robot in the given look.
-func _with_painter(cute: int, file: String, check: Callable) -> String:
-	var held: int = CuteLook._forced
-	CuteLook._forced = cute
+## Runs `check` on a painting robot.
+func _with_painter(file: String, check: Callable) -> String:
 	var spot := Node3D.new()
 	_tree().root.add_child(spot)
 	var problem: String = check.call(spot, MaybeRoom.painter(spot, file))
 	spot.free()
-	CuteLook._forced = held
 	return problem
 
 
 func test_the_painter_has_the_new_robots_face() -> String:
-	return _with_painter(1, "maybe_robot", func(spot: Node3D, model: Node3D) -> String:
+	return _with_painter("maybe_robot", func(spot: Node3D, model: Node3D) -> String:
 		var eyes := model.find_child("Eyes", true, false) as MeshInstance3D
 		var shut := model.find_child("EyesShut", true, false) as MeshInstance3D
 		if eyes == null or not eyes.visible or shut == null or shut.visible:
@@ -283,18 +329,30 @@ func test_the_painter_has_the_new_robots_face() -> String:
 			surfaces += (node as MeshInstance3D).mesh.get_surface_count()
 		if surfaces > MOST_ROBOT_SURFACES:
 			return "It has %d surfaces." % surfaces
-		# The classic one, beside it, for its size.
-		var old := (load(CLASSIC_PAINTER) as PackedScene).instantiate() as Node3D
-		old.scale = Vector3.ONE * MaybeRoom.PAINTER_VOXEL_M
+		# The older one, beside it, for its size.
+		var old := (load(OLD_PAINTER) as PackedScene).instantiate() as Node3D
+		old.scale = Vector3.ONE * PAINTER_SCALE
 		var beside := Node3D.new()
 		spot.add_child(beside)
 		beside.add_child(old)
 		return _same_place("The painter", _box(model, true), _box(old, true)))
 
 
-func test_a_painter_without_its_parts_is_the_classic_one() -> String:
-	# A boulder has a model in both looks, and none of a robot's parts.
-	var problem: String = _with_painter(1, "boulder_a", func(spot: Node3D, model: Node3D) -> String:
+## The painter's model without one of its parts.
+func _painter_without(part: String) -> PackedScene:
+	var model: Node = (load(NEW_PAINTER) as PackedScene).instantiate()
+	var gone: Node = model.find_child(part, true, false)
+	gone.get_parent().remove_child(gone)
+	gone.free()
+	var scene := PackedScene.new()
+	scene.pack(model)
+	model.free()
+	return scene
+
+
+func test_a_painter_without_its_parts_is_the_older_one() -> String:
+	# A boulder has a new model and an old one, and none of a robot's parts.
+	var problem: String = _with_painter("boulder_a", func(spot: Node3D, model: Node3D) -> String:
 		if model == null or spot.get_child_count() != 1 or spot.get_child(0) != model:
 			return "Something else than one model is left."
 		if model.scene_file_path != "res://assets/voxels/boulder_a.glb":
@@ -302,31 +360,61 @@ func test_a_painter_without_its_parts_is_the_classic_one() -> String:
 		return "")
 	if problem != "":
 		return problem
-	return _with_painter(0, "maybe_robot", func(_spot: Node3D, model: Node3D) -> String:
-		return "" if model.scene_file_path == CLASSIC_PAINTER else "The classic look has %s." % model.scene_file_path)
+	var sizes: Array[AABB] = []
+	problem = _with_painter("maybe_robot", func(_spot: Node3D, model: Node3D) -> String:
+		sizes.append(_box(model, true))
+		return "" if model.scene_file_path != OLD_PAINTER else "The older painter is there though the new one is whole.")
+	if problem != "":
+		return problem
+	for part: String in NEEDED:
+		problem = await _with_file_as(NEW_PAINTER, _painter_without(part), func() -> String:
+			return _with_painter("maybe_robot", func(spot: Node3D, model: Node3D) -> String:
+				if spot.get_child_count() != 1 or spot.get_child(0) != model:
+					return "Something else than one model is left."
+				if model.scene_file_path != OLD_PAINTER:
+					return "The older painter doesn't stand in."
+				return _same_place("The older painter", _box(model, true), sizes[0])))
+		if problem != "":
+			return "Without %s: %s" % [part, problem]
+	return ""
+
+
+## A file that is there, and is no model: the room builds a simple robot.
+func test_a_painter_that_cannot_be_read_is_still_in_its_place() -> String:
+	return await _with_file_as(NEW_PAINTER, BoxMesh.new(), func() -> String:
+		var problem: String = _with_painter("maybe_robot", func(spot: Node3D, model: Node3D) -> String:
+			return "" if model == null and spot.get_child_count() == 0 else "Something is left of it.")
+		if problem != "":
+			return problem
+		return _in_the_maybe(func(room: MaybeRoom) -> String:
+			var body: AABB = _box(room.get_node("MuralRobot"), true)
+			return "" if body.size.y > 1.0 and body.size.y < 2.0 else "The robot at the wall is %s." % body))
 
 
 func test_the_painter_blinks_but_not_with_reduced_effects() -> String:
-	var held: Array = [CuteLook._forced, GameSettings.path, WalkAreaScene.area_id, WalkAreaScene.arrive_cell, ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from, GameState.maybe_state]
+	return _in_the_maybe(_still)
+
+
+## Runs `check` on the painter's room, and puts back what the visit changed.
+func _in_the_maybe(check: Callable) -> String:
+	var held: Array = [GameSettings.path, WalkAreaScene.area_id, WalkAreaScene.arrive_cell, ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from, GameState.maybe_state]
 	GameSettings.path = "user://test_dome_leftovers.cfg"
 	GameSettings.reset()
-	CuteLook._forced = 1
 	GameState.maybe_state = MaybeCase.clean()
 	WalkAreaScene.begin(MaybeShed.ID, Transform3D(Basis(), Vector3(MaybeShed.PARK_AT.x, 0, MaybeShed.PARK_AT.y)))
 	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
 	_tree().root.add_child(scene)
-	var problem: String = _still(scene.find_child("MaybeRoom", true, false) as MaybeRoom)
+	var problem: String = check.call(scene.find_child("MaybeRoom", true, false) as MaybeRoom)
 	scene.free()
 	DirAccess.remove_absolute(GameSettings.path)
-	CuteLook._forced = held[0]
-	GameSettings.path = held[1]
+	GameSettings.path = held[0]
 	GameSettings.reset()
-	WalkAreaScene.area_id = held[2]
-	WalkAreaScene.arrive_cell = held[3]
-	ZoneDepth.arrive_at = held[4]
-	ZoneDepth.arrive_pending = held[5]
-	ZoneDepth.arrive_from = held[6]
-	GameState.maybe_state = held[7]
+	WalkAreaScene.area_id = held[1]
+	WalkAreaScene.arrive_cell = held[2]
+	ZoneDepth.arrive_at = held[3]
+	ZoneDepth.arrive_pending = held[4]
+	ZoneDepth.arrive_from = held[5]
+	GameState.maybe_state = held[6]
 	return problem
 
 

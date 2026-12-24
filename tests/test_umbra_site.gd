@@ -584,26 +584,44 @@ func _bodies(under: Node) -> Array[StaticBody3D]:
 	return out
 
 
+## Every solid of the open camp: its part, size and middle in meters, as measured in slice 592.
+const SOLIDS := [
+	["Desk", Vector3(1.6, 1.75, 1.0), Vector3(-94, 0.86328, -70.125)],
+	["PonchoLine", Vector3(0.2, 1.7, 0.2), Vector3(-98, 0.70156, -74)],
+	["PonchoLine", Vector3(0.2, 1.7, 0.2), Vector3(-90, 0.85391, -74)],
+	["Tent1", Vector3(2.2, 1.3, 2.0), Vector3(-100, 0.54844, -69)],
+	["Tent2", Vector3(2.2, 1.3, 2.0), Vector3(-99, 0.66562, -65)],
+	["Tent3", Vector3(2.0, 1.3, 2.2), Vector3(-94, 0.71641, -64)],
+	["MeterRack", Vector3(1.0, 1.45, 0.4), Vector3(-91, 0.73672, -69)],
+	["SocietyRover", Vector3(1.75, 1.45, 2.4), Vector3(-88, 0.72891, -72)],
+]
+
+
 func test_open_it_has_every_part_within_its_limits() -> String:
-	var held: int = CuteLook._forced
-	var problem: String = ""
-	var solids: Array = []
-	for look: int in [0, 1]:
-		CuteLook._forced = look
-		var site: UmbraCamp = UmbraCamp.build()
-		site.set_open(true)
-		if problem == "":
-			problem = _open_problem(site)
-		var here: Array = []
-		for body: StaticBody3D in _bodies(site):
-			var shape := body.get_child(0) as CollisionShape3D
-			here.append([(shape.shape as BoxShape3D).size, _pose(shape).origin])
-		if problem == "" and look == 1 and here != solids:
-			problem = "The two looks have different solids."
-		solids = here
-		site.free()
-	CuteLook._forced = held
+	var site: UmbraCamp = UmbraCamp.build()
+	site.set_open(true)
+	var problem: String = _open_problem(site)
+	if problem == "":
+		problem = _solids_problem(site)
+	site.free()
 	return problem
+
+
+func _solids_problem(site: UmbraCamp) -> String:
+	var left: Array = SOLIDS.duplicate()
+	for body: StaticBody3D in _bodies(site):
+		var part: Node = body
+		while part.get_parent() != site:
+			part = part.get_parent()
+		var shape := body.get_child(0) as CollisionShape3D
+		var size: Vector3 = (shape.shape as BoxShape3D).size
+		var middle: Vector3 = _pose(shape).origin
+		var same: Array = left.filter(func(solid: Array) -> bool:
+			return solid[0] == str(part.name) and size.is_equal_approx(solid[1]) and middle.distance_to(solid[2]) < 0.001)
+		if same.is_empty():
+			return "%s has a solid of %s at %s." % [part.name, size, middle]
+		left.erase(same[0])
+	return "" if left.is_empty() else "These solids are gone: %s" % [left]
 
 
 func _open_problem(site: UmbraCamp) -> String:

@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 515a: Taddy Marrow, the keeper of Burrow End, in either look: small and soft, her notebook
+## Slice 515a: Taddy Marrow, the keeper of Burrow End: small and soft, her notebook
 ## held to her chest and her red lamp held low, standing in the free corner past the potting bench.
 
 const Rooms: GDScript = preload("res://tests/test_burrow_bed_ui.gd")
@@ -19,8 +19,8 @@ const SPOT := Vector3(12, 0, -4)
 func test_her_size_and_parts() -> String:
 	var figure: NpcFigure = NpcFigure.make(WHO)
 	var fault: String = _body_fault(figure)
-	if fault == "" and CuteLook.enabled():
-		fault = _cute_fault(figure)
+	if fault == "":
+		fault = _model_fault(figure)
 	figure.free()
 	return fault
 
@@ -49,7 +49,7 @@ func _body_fault(figure: NpcFigure) -> String:
 	return ""
 
 
-func _cute_fault(figure: NpcFigure) -> String:
+func _model_fault(figure: NpcFigure) -> String:
 	var drawn: Array[String] = []
 	for mesh: Node in figure.find_children("*", "MeshInstance3D", true, false):
 		drawn.append(String(mesh.name))
@@ -64,9 +64,9 @@ func _cute_fault(figure: NpcFigure) -> String:
 	return "" if shut.visible and not eyes.visible else "Her eyes should shut for a blink."
 
 
-func test_the_model_is_for_the_cute_look_and_not_too_big() -> String:
-	if CastArt.has(WHO) != CuteLook.enabled():
-		return "She should have a modelled body only in the cute look."
+func test_the_model_is_there_and_not_too_big() -> String:
+	if not CastArt.has(WHO):
+		return "She should have a modelled body."
 	var file := FileAccess.open(MODEL, FileAccess.READ)
 	if file == null:
 		return "Her model is missing."
@@ -106,7 +106,7 @@ func _hands_fault(figure: NpcFigure) -> String:
 	return ""
 
 
-func test_without_her_model_she_is_the_plain_body() -> String:
+func test_without_her_model_she_is_the_simple_body() -> String:
 	var kept: Variant = CastArt._parts.get(WHO)
 	CastArt._parts[WHO] = {} as Dictionary
 	var figure: NpcFigure = NpcFigure.make(WHO)
@@ -116,7 +116,7 @@ func test_without_her_model_she_is_the_plain_body() -> String:
 	if fault == "":
 		fault = _body_fault(figure)
 	if fault == "":
-		fault = _hands_fault(figure)
+		fault = test_both_hands_keep_hold()
 	figure.free()
 	if kept == null:
 		CastArt._parts.erase(WHO)

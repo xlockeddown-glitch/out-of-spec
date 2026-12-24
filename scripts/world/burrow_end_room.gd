@@ -1,8 +1,8 @@
 class_name BurrowEndRoom
 extends Node3D
 ## What stands in Burrow End (slice 510): a red-lit porch behind an airlock, six beds of soil behind
-## knee-high glass, then Taddy Marrow's bench, cards, stove and chairs. Plain boxes for now, one
-## named node for each thing. Positions, sizes and colours are [PLACEHOLDER].
+## knee-high glass, then Taddy Marrow's bench, cards, stove and chairs, one named
+## node for each thing. Positions, sizes and colours are [PLACEHOLDER].
 ## Young ones who have moved in (slice 512) are drawn in their bay, and "Watch" brings the camera down.
 
 const PLASTER := Color("#8a6a52")
@@ -83,10 +83,9 @@ func build(scene: WalkAreaScene) -> void:
 		_footstool(id)
 	for x: float in [0.0, 9.0]:
 		_light(self, Vector3(x, 2.8, 0), WARM, 0.9 if x == 0.0 else 1.5, 9.0)
-	if CuteLook.enabled():
-		# Two small lights for the keeper's end. They end short of the beds, where only red light is kind.
-		_light(self, _spot("stove") + Vector3(-0.75, 0.85, 2.35), EMBER, STOVE_LIGHT, 4.5, "StoveLight")
-		_light(self, _spot("bench") + Vector3(1.4, 2.2, -2.6), LAMPLIGHT, BENCH_LIGHT, 5.5, "BenchLight")
+	# Two small lights for the keeper's end. They end short of the beds, where only red light is kind.
+	_light(self, _spot("stove") + Vector3(-0.75, 0.85, 2.35), EMBER, STOVE_LIGHT, 4.5, "StoveLight")
+	_light(self, _spot("bench") + Vector3(1.4, 2.2, -2.6), LAMPLIGHT, BENCH_LIGHT, 5.5, "BenchLight")
 
 
 ## Short legs reach straight out over these cushions, so nobody's feet hang in the air.

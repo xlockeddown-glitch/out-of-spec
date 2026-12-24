@@ -20,7 +20,6 @@ const BODY_PRE_MOLT := Color(0.16, 0.12, 0.1)
 const BLINK_HZ: float = 2.5
 ## Lies over her colors while her new skin is soft. [PLACEHOLDER]
 const PALE := Color(0.95, 0.9, 0.82, 0.38)
-const BODY_PALE := Color(0.62, 0.56, 0.48)
 const FLAT := Vector3(1.0, 0.7, 1.0)
 ## Seconds to turn over, and how often the clock is asked where she is in her molt. [PLACEHOLDER]
 const ROLL_S: float = 2.0
@@ -39,17 +38,15 @@ const SKIN_BEFORE: float = 0.3
 @export var species_id: String = ""
 @export var status_led: GeometryInstance3D
 @export var heat_lamp: OmniLight3D
-## Every GeometryInstance3D child of this node gets the shared body material;
-## the voxel model's meshes get an overlay instead, dim before a molt and pale after one.
+## Wears the plush of her species (PlushSpider.dress), which shows a molt by itself. Any other mesh in
+## here gets an overlay, dim before a molt and pale after one.
 @export var tarantula: Node3D
 @export var exuvia: Node3D
 @export var spool_pickup: Clickable
 
 var _led_mat := StandardMaterial3D.new()
-var _body_mat := StandardMaterial3D.new()
-## Dims the voxel spider in pre-molt by the same per-channel ratio the greybox
-## body goes through (BODY_PRE_MOLT / BODY_ACTIVE, taken in linear light because
-## the multiply blend works on linear values), so both read equally dim.
+## Dims a mesh that is not her plush coat before a molt, by BODY_PRE_MOLT / BODY_ACTIVE per channel,
+## taken in linear light because the multiply blend works on linear values.
 var _dim_mat := StandardMaterial3D.new()
 var _pale_mat := StandardMaterial3D.new()
 var _time: float = 0.0
@@ -114,19 +111,8 @@ func _ready() -> void:
 	if status_led:
 		status_led.material_override = _led_mat
 	if tarantula:
-		# The cute look has its own spider for every species (PlushSpider).
-		var plush: bool = PlushSpider.dress(tarantula, species_id if species_id != "" else String(GameState.dome_species_id))
-		if plush:
-			pass
-		elif RareSpiderLook.has_look(species_id):
-			for child: Node in tarantula.get_children():
-				if child is Node3D:  # the tank's own rig too, which is no GeometryInstance3D
-					(child as Node3D).visible = false
-			tarantula.add_child(RareSpiderLook.build(species_id))
-		else:
-			for child: Node in tarantula.get_children():
-				if child is GeometryInstance3D:
-					(child as GeometryInstance3D).material_override = _body_mat
+		# Every species is a plush one; the scene's own model or rig stays hidden behind it.
+		PlushSpider.dress(tarantula, species_id if species_id != "" else String(GameState.dome_species_id))
 		_find_model()
 	_mood = SpiderMood.new(species_id)
 	if species_id == "":
@@ -275,8 +261,8 @@ func _find_model() -> void:
 	_home = tarantula.position
 	_corner = _home
 	for child: Node in tarantula.get_children():
-		if child is ModelSlot or child is TarantulaRig or child.name == &"RareSpider" or child is PlushSpider:
-			_model = child as Node3D  # the last: a rare look is added after the rig
+		if child is ModelSlot or child is TarantulaRig or child is PlushSpider:
+			_model = child as Node3D  # the last: her plush is added after the rig
 	# These two models are placed with their backs to the room.
 	if _model != null and is_zero_approx(_model.rotation.y):
 		_content_turn = 180.0
@@ -448,14 +434,12 @@ func _apply_molt_visuals() -> void:
 	_molt = _molt_now()
 	var dull: bool = _molt in [Molts.Stage.PRE_MOLT, Molts.Stage.MOLTING]
 	var pale: bool = _molt == Molts.Stage.SOFT
-	_body_mat.albedo_color = BODY_PRE_MOLT if dull else BODY_PALE if pale else BODY_ACTIVE
 	if tarantula:
 		_molt_scale = FLAT if _molt == Molts.Stage.PRE_MOLT else Vector3.ONE
 		tarantula.visible = not _is_empty()
 		if not _can_sulk():
 			_sulk = 0.0
 		_pose()
-		# The voxel model's meshes (MeshInstance3D); the greybox CSG parts use _body_mat.
 		# A plush coat dulls and pales by itself (PlushSpider.molt), and keeps its fur.
 		for node: Node in tarantula.find_children("*", "MeshInstance3D", true, false):
 			(node as MeshInstance3D).material_overlay = null if PlushSpider.wears(node) else _dim_mat if dull else _pale_mat if pale else null

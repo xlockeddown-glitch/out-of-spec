@@ -41,13 +41,15 @@ const FADES_PER_S: float = 3.0
 ## They leave this long before the truck does (a day has 24 of these hours).
 const LEAVE_EARLY_H: float = 0.06
 const BREATH_M: float = 0.010
-## The plain look's boxes: shirt, trousers and skin, one row a set of clothes.
-const BOXES: Dictionary[String, Array] = {
+## For somebody whose model cannot be read: shirt, trousers and skin, one row a set of clothes.
+const COLORS: Dictionary[String, Array] = {
 	"cust_elder_a": [Color("#a8433f"), Color("#5f5670"), Color("#6b4530")], "cust_elder_b": [Color("#7a62b0"), Color("#7d6656"), Color("#efc4a2")],
 	"cust_parent_a": [Color("#eee7d8"), Color("#3f66a8"), Color("#efc4a2")], "cust_parent_b": [Color("#e0aa35"), Color("#4f7a4c"), Color("#5b3a2a")],
 	"cust_hauler_a": [Color("#e0832f"), Color("#5b4a3c"), Color("#e3a27a")], "cust_hauler_b": [Color("#bccb3a"), Color("#3f4f63"), Color("#b87448")],
 	"cust_teen_a": [Color("#8a5cc0"), Color("#3f4a6c"), Color("#4a2e24")], "cust_teen_b": [Color("#e6b62c"), Color("#6f4a72"), Color("#f2cfb4")],
 	"cust_clerk_a": [Color("#c98a45"), Color("#4a443e"), Color("#b87a50")], "cust_clerk_b": [Color("#a04468"), Color("#3f5678"), Color("#f2d2b8")]}
+const HAIR := Color("#4b3a34")
+const SHOES := Color("#2e2a30")
 
 ## Returns the places of everybody who moves, as Vector3(x, z, radius).
 var spots: Callable = Callable()
@@ -212,7 +214,7 @@ func _person(id: String, at: Vector2, way: Vector2) -> Dictionary:
 		person.merge(dress(node, id), true)
 		CuteLook.add_blob_shadow(node, Vector2(0.42, 0.36))
 	else:
-		_boxes(node, id)
+		_stand_in(node, id)
 	var geometry: Array[GeometryInstance3D] = []
 	for part: Node in node.find_children("*", "GeometryInstance3D", true, false):
 		(part as GeometryInstance3D).visibility_range_end = LandmarkDressing.RANGE_M
@@ -237,29 +239,39 @@ static func dress(node: Node3D, id: String) -> Dictionary:
 	return {"hip": CastArt.build(id, joints[0], joints[1], joints[2], arms, legs), "upper": joints[1], "head": joints[2]}
 
 
-func _boxes(node: Node3D, id: String) -> void:
-	var colors: Array = BOXES[id]
-	_box(node, Vector3(0.44, 0.5, 0.32), Vector3(0.0, 0.25, 0.0), colors[1])
-	_box(node, Vector3(0.52, 0.6, 0.4), Vector3(0.0, 0.8, 0.0), colors[0])
-	_box(node, Vector3(0.32, 0.32, 0.32), Vector3(0.0, 1.28, 0.0), colors[2])
+## A simple rounded body for somebody whose model cannot be read. It stands still.
+func _stand_in(node: Node3D, id: String) -> void:
+	var colors: Array = COLORS[id]
+	var skin: Color = colors[2]
+	var legs := StoryClay.new()
+	var body := StoryClay.new()
+	var head := StoryClay.new()
+	body.tube([Vector3(0, 5.4, 0), Vector3(0, 8.0, 0), Vector3(0, 10.4, 0)], [2.1, 2.2, 1.6], colors[0], 16, Vector2(1.0, 0.8))
+	body.tube([Vector3(0, 10.2, 0), Vector3(0, 11.8, 0)], [0.7, 0.7], skin)
+	head.ball(Vector3(0, 12.8, 0), Vector3(3.4, 3.4, 3.2), skin)
+	head.ball(Vector3(0, 13.4, 0.35), Vector3(3.6, 2.8, 3.2), HAIR)
+	for side: float in NpcFigure.SIDES:
+		legs.tube([Vector3(side * 1.0, 0.5, 0), Vector3(side * 1.0, 5.6, 0)], [0.7, 0.95], colors[1])
+		legs.ball(Vector3(side * 1.0, 0.5, -0.4), Vector3(1.6, 1.0, 2.6), SHOES)
+		body.tube([Vector3(side * 1.8, 10.0, 0), Vector3(side * 2.5, 8.2, -0.4), Vector3(side * 2.0, 8.0, -2.2)], [0.65, 0.6, 0.5], colors[0])
+		body.ball(Vector3(side * 2.0, 8.0, -2.5), Vector3(0.9, 0.9, 0.9), skin)
+		head.ball(Vector3(side * 0.6, 12.7, -1.5), Vector3(0.4, 0.55, 0.3), SHOES)
+	var pieces: Dictionary[String, StoryClay] = {"Legs": legs, "Torso": body, "Head": head}
+	var thing := StoryClay.new()
 	if id in WITH_CUP:
-		_box(node, Vector3(0.1, 0.18, 0.1), Vector3(0.2, 0.85, -0.27), Color(0.95, 0.95, 0.9))
+		thing.tube([Vector3(2.0, 7.8, -3.1), Vector3(2.0, 9.4, -3.1)], [0.4, 0.5], Color(0.95, 0.95, 0.9))
+		pieces["Cup"] = thing
 	elif id.begins_with(WITH_PRAM):
-		_box(node, Vector3(0.36, 0.34, 0.6), Vector3(0.0, 0.5, -PRAM_M), colors[0].darkened(0.25))
+		thing.ball(Vector3(0, 5.0, -PRAM_M * 10.0), Vector3(3.8, 3.6, 6.2), Color(colors[0]).darkened(0.25))
+		pieces["Pram"] = thing
 	elif id.begins_with("cust_elder"):
-		_box(node, Vector3(0.05, 0.62, 0.05), Vector3(0.12, 0.31, -0.32), Color(0.4, 0.27, 0.17))
-
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = color
-	mesh.material_override = paint
-	mesh.position = at
-	parent.add_child(mesh)
+		thing.tube([Vector3(2.0, 0.2, -2.6), Vector3(2.0, 8.0, -2.6)], [0.25, 0.25], Color(0.4, 0.27, 0.17))
+		pieces["Stick"] = thing
+	for piece: String in pieces:
+		var mesh := MeshInstance3D.new()
+		mesh.name = piece
+		mesh.mesh = pieces[piece].mesh()
+		node.add_child(mesh)
 
 
 func _moving() -> Array[Vector3]:

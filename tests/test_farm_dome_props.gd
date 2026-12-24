@@ -1,9 +1,11 @@
 extends RefCounted
 ## The dome's modelled furniture (DomePropArt): each piece stands where its old box stood, at the old
-## size, and the old box is still there for whoever asks for it by name. Without a model, or in the
-## classic look, the boxes are drawn as before.
+## size, and the old box is still there for whoever asks for it by name. A piece without its model
+## is drawn as its old box, whole, and the others keep their art.
 
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
+## A folder without models. A dome made from it has no model for the humidity robot either.
+const NOWHERE: String = "res://nowhere/"
 const MOST_TRIANGLES: int = 8000
 const MOST_BYTES: int = 250 * 1024
 ## How much bigger or smaller than the old piece, and how far off the floor, the art may be.
@@ -26,21 +28,38 @@ const NAMED: Dictionary[String, String] = {
 	"FeederBox/Tap": "Node3D", "LoomConsole": "Node3D", "CookingStation": "Node3D",
 	"PairingTank/Stand": "CSGBox3D",
 }
+## Art id -> where its old build is. The lamps and the airlock share the room's model, and the
+## travel desk has no name of its own; see _old_build.
+const HOMES: Dictionary[String, Array] = {
+	"tank_stand": ["SentinelStand", "SpinnerStand", "TerracottaStand", "SilkSpinnerStand", "CrystalWeaverStand"],
+	"pairing_cabinet": ["PairingTank/Stand"], "fish_tank": ["FishTank"], "feeder": ["FeederBox/Box"],
+	"water_tap": ["FeederBox/Tap"], "loom": ["LoomConsole"], "kitchen": ["CookingStation"],
+	"calibration_bench": ["RightBenchModel"], "terrarium_bench": ["LeftBenchModel"],
+	"chamber_cart": ["EnvChamberCartModel"], "fab": ["CalStation/FabricationBench"],
+	"trays": ["CalStation/HydroponicTrays"], "stall": ["CalStation/TraderStall"],
+}
+const ROOM_PARTS: Dictionary[String, Array] = {
+	"dome_lamp": ["lamps", "emit_lamps"], "airlock": ["airlock", "emit_airlock_ring"],
+}
+## The pieces that the room's model is made of.
+const ROOM_PIECES: int = 8
 
 
 func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
-## Runs `check` in a settled dome in the given look, its models read from `folder`; puts back the
-## look, the folder and the player's settings file.
-func _in_dome(cute: int, folder: String, check: Callable) -> String:
-	var held: Array = [CuteLook._forced, DomePropArt.folder, GameSettings.path]
+## Runs `check` in a settled dome, its models read from `folder`; puts back the folder and the
+## player's settings file.
+func _in_dome(folder: String, check: Callable) -> String:
+	var held: Array = [DomePropArt.folder, GameSettings.path]
 	GameSettings.path = "user://test_farm_dome_props.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
-	CuteLook._forced = cute
 	DomePropArt.folder = folder
+	var robot: Dictionary = RobotArt._read(DomePropArt.HUMID)
+	if folder == NOWHERE:
+		RobotArt._parts[DomePropArt.HUMID] = {}  # the humidity robot's model has a path of its own
 	var dome: Node = DOME.instantiate()
 	_tree().root.add_child(dome)
 	for i: int in 3:
@@ -50,9 +69,10 @@ func _in_dome(cute: int, folder: String, check: Callable) -> String:
 	dome.free()
 	Clickable.hovered = null
 	DirAccess.remove_absolute(GameSettings.path)
-	CuteLook._forced = held[0]
-	DomePropArt.folder = held[1]
-	GameSettings.path = held[2]
+	DomePropArt.folder = held[0]
+	if folder == NOWHERE:
+		RobotArt._parts[DomePropArt.HUMID] = robot
+	GameSettings.path = held[1]
 	GameSettings.reset()
 	return problem
 
@@ -83,7 +103,7 @@ func _box(shape: GeometryInstance3D) -> AABB:
 
 
 func test_every_model_reads_and_keeps_to_its_budget() -> String:
-	return await _in_dome(1, DomePropArt.folder, func(_dome: Node) -> String:
+	return await _in_dome(DomePropArt.folder, func(_dome: Node) -> String:
 		for id: String in PROPS:
 			var mesh: Mesh = DomePropArt.mesh(id)
 			if mesh == null:
@@ -102,7 +122,7 @@ func test_every_model_reads_and_keeps_to_its_budget() -> String:
 
 
 func test_each_piece_is_drawn_once_and_one_kind_shares_a_mesh() -> String:
-	return await _in_dome(1, DomePropArt.folder, func(dome: Node) -> String:
+	return await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
 		var count: Dictionary[String, int] = {}
 		for one: Array in _art(dome):
 			var piece := one[1] as MeshInstance3D
@@ -118,7 +138,7 @@ func test_each_piece_is_drawn_once_and_one_kind_shares_a_mesh() -> String:
 
 
 func test_the_art_stands_where_the_old_pieces_stood() -> String:
-	return await _in_dome(1, DomePropArt.folder, func(dome: Node) -> String:
+	return await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
 		var out: Array[String] = []
 		for one: Array in _art(dome):
 			var piece := one[1] as MeshInstance3D
@@ -141,7 +161,7 @@ func test_the_art_stands_where_the_old_pieces_stood() -> String:
 
 
 func test_the_lamps_and_the_airlock_take_the_rooms_places() -> String:
-	return await _in_dome(1, DomePropArt.folder, func(dome: Node) -> String:
+	return await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
 		var room: Node = dome.get_node("Room/RoomModel")
 		for part: String in ["airlock", "emit_airlock_ring", "lamps", "emit_lamps"]:
 			var old := room.find_child(part, true, false) as GeometryInstance3D
@@ -172,12 +192,12 @@ func test_the_lamps_and_the_airlock_take_the_rooms_places() -> String:
 
 func test_named_pieces_clicks_and_lights_are_kept() -> String:
 	var said: Array[Dictionary] = []
-	for cute: int in [0, 1]:
-		var problem: String = await _in_dome(cute, DomePropArt.folder, func(dome: Node) -> String:
+	for folder: String in [DomePropArt.folder, NOWHERE]:
+		var problem: String = await _in_dome(folder, func(dome: Node) -> String:
 			for path: String in NAMED:
 				var node: Node = dome.get_node_or_null(path)
 				if node == null or not node.is_class(NAMED[path]):
-					return "%s is gone, or is no longer a %s (cute look %d)." % [path, NAMED[path], cute]
+					return "%s is gone, or is no longer a %s (models from %s)." % [path, NAMED[path], folder]
 			var clicks: Dictionary = {}
 			for node: Node in dome.find_children("*", "CollisionShape3D", true, false):
 				var shape := node as CollisionShape3D
@@ -197,20 +217,29 @@ func test_named_pieces_clicks_and_lights_are_kept() -> String:
 		if problem != "":
 			return problem
 	if said[0].size() < 10 or said[0] != said[1]:
-		return "The two looks don't have the same things to click: %d and %d." % [said[0].size(), said[1].size()]
+		return "The art changes what there is to click: %d things with it, %d without." % [said[0].size(), said[1].size()]
 	return ""
 
 
-## The old build has to be drawn, whole, whenever the art isn't there.
-func _all_old(dome: Node) -> String:
-	if not dome.find_children("Art", "MeshInstance3D", true, false).is_empty():
-		return "Some art is there."
-	for path: String in ["AirlockArt", "LampArt1"]:
-		if dome.find_child(path, true, false) != null:
-			return "An empty %s was left behind." % path
-	for path: String in ["SentinelStand", "SpinnerStand", "TerracottaStand", "SilkSpinnerStand", "CrystalWeaverStand", "PairingTank/Stand", "CalStation/FabricationBench", "CalStation/HydroponicTrays", "CalStation/TraderStall", "FishTank", "FeederBox/Tap", "FeederBox/Box", "LoomConsole", "CookingStation", "LeftBenchModel", "RightBenchModel", "EnvChamberCartModel", "Room/RoomModel"]:
-		var home: Node = dome.get_node(path)
-		var drawn: int = 0
+## The nodes that hold a prop's old build.
+func _old_build(dome: Node, id: String) -> Array[Node]:
+	var out: Array[Node] = []
+	for path: String in HOMES.get(id, []):
+		out.append(dome.get_node(path))
+	for part: String in ROOM_PARTS.get(id, []):
+		out.append(dome.get_node("Room/RoomModel").find_child(part, true, false))
+	if id == "travel_desk":
+		out.append_array(dome.get_children().filter(func(node: Node) -> bool: return node is FastTravelConsole))
+	return out
+
+
+## How many pieces of a prop's old build there are, all of them drawn; or what is wrong with it.
+func _drawn_whole(dome: Node, id: String) -> Variant:
+	var drawn: int = 0
+	var homes: Array[Node] = _old_build(dome, id)
+	for home: Node in homes:
+		if home.get_node_or_null("Art") != null:
+			return "%s has art on it, without a model for it." % dome.get_path_to(home)
 		for node: Node in [home] + home.find_children("*", "GeometryInstance3D", true, false):
 			var shape := node as GeometryInstance3D
 			if shape == null or shape is Label3D:
@@ -218,14 +247,74 @@ func _all_old(dome: Node) -> String:
 			if shape.layers == 0:
 				return "%s is not drawn, and nothing stands in for it." % dome.get_path_to(shape)
 			drawn += 1
-		if drawn == 0:
-			return "%s has nothing to draw." % path
-	return ""
+	return drawn if drawn >= homes.size() and drawn > 0 else "The old %s has nothing to draw." % id
+
+
+## The old build has to be drawn, whole, whenever the art isn't there. Fills `count` with the
+## pieces of each.
+func _all_old(dome: Node, count: Dictionary = {}) -> String:
+	if not dome.find_children("Art", "MeshInstance3D", true, false).is_empty():
+		return "Some art is there."
+	for path: String in ["AirlockArt", "LampArt1"]:
+		if dome.find_child(path, true, false) != null:
+			return "An empty %s was left behind." % path
+	for id: String in PROPS:
+		var drawn: Variant = _drawn_whole(dome, id)
+		if drawn is String:
+			return drawn
+		count[id] = drawn
+	# The rest of the room has no model of its own, and is drawn too.
+	var room: Array[Node] = dome.get_node("Room/RoomModel").find_children("*", "GeometryInstance3D", true, false)
+	for node: Node in room:
+		if (node as GeometryInstance3D).layers == 0:
+			return "The room's %s is not drawn, and nothing stands in for it." % node.name
+	return "" if room.size() >= ROOM_PIECES else "The room has only %d pieces." % room.size()
 
 
 func test_without_models_the_old_pieces_are_drawn() -> String:
-	return await _in_dome(1, "res://nowhere/", _all_old)
+	return await _in_dome(NOWHERE, _all_old)
 
 
-func test_the_classic_look_keeps_its_boxes() -> String:
-	return await _in_dome(0, DomePropArt.folder, _all_old)
+## Files that are there, and are no models.
+func test_models_that_cannot_be_read_leave_the_old_pieces() -> String:
+	var folder: String = "res://unreadable/"
+	var files: Array[Resource] = []
+	for id: String in PROPS:
+		var file := BoxMesh.new()
+		file.take_over_path(folder + "prop_%s.glb" % id)
+		files.append(file)
+		if not ResourceLoader.exists(file.resource_path):
+			return "The test's own prop_%s.glb is not found." % id
+	return await _in_dome(folder, _all_old)
+
+
+## One model at a time goes missing: that piece is its old box again, whole, and all the others
+## keep their art.
+func test_one_missing_model_costs_only_its_own_piece() -> String:
+	var whole: Dictionary = {}
+	var problem: String = await _in_dome(NOWHERE, _all_old.bind(whole))
+	if problem != "":
+		return problem
+	for id: String in PROPS:
+		var path: String = DomePropArt.folder + "prop_%s.glb" % id
+		if DomePropArt.mesh(id) == null:
+			return "prop_%s.glb can't be read." % id
+		var parts: Dictionary = DomePropArt._read_parts[path]
+		DomePropArt._read_parts[path] = {}
+		problem = await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
+			var drawn: Variant = _drawn_whole(dome, id)
+			if drawn is String:
+				return drawn
+			if drawn != whole[id]:
+				return "%d pieces of its old build are drawn, not %d." % [drawn, whole[id]]
+			var count: Dictionary[String, int] = {}
+			for one: Array in _art(dome):
+				count[one[0]] = count.get(one[0], 0) + 1
+			for other: String in PROPS:
+				if other != id and count.get(other, 0) != PROPS[other]:
+					return "%d of %s have their art, not %d." % [count.get(other, 0), other, PROPS[other]]
+			return "")
+		DomePropArt._read_parts[path] = parts
+		if problem != "":
+			return "Without prop_%s: %s" % [id, problem]
+	return ""

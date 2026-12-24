@@ -1,7 +1,7 @@
 class_name CastArt
 extends RefCounted
-## The main cast's modelled bodies for the cute look, one model a person: assets/voxels_cute/
-## cast_<id>.glb. Somebody without a model yet keeps the body NpcFigure builds.
+## The main cast's modelled bodies, one model a person: assets/voxels_cute/cast_<id>.glb.
+## Somebody whose model is missing or cannot be read keeps the body NpcFigure builds.
 ##
 ## Every part is modelled in meters around the joint it turns on, and its node stands at that
 ## joint, measured from the ground between the feet, facing -Z. The parts:
@@ -27,7 +27,7 @@ static var _parts: Dictionary[String, Dictionary] = {}
 
 ## False also when the model is there but cannot be read, so the caller builds its other body.
 static func has(id: String, face: String = "a") -> bool:
-	return CuteLook.enabled() and ResourceLoader.exists(PATH % id) and _with_head(id, face).has_all(NEEDED)
+	return ResourceLoader.exists(PATH % id) and _with_head(id, face).has_all(NEEDED)
 
 
 ## Hangs the parts on NpcFigure's joints and returns the hip's height in meters.

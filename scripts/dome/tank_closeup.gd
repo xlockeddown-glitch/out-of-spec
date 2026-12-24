@@ -689,9 +689,9 @@ func in_the_way() -> Array[GeometryInstance3D]:
 			if box.end.y <= bounds.position.y + bounds.size.y * BED:
 				continue  # what she stands on
 			# A plush spider is round, so her middle is outside the bark she holds on to: what
-			# touches her and lies behind her middle stays, as it does around a flat one.
+			# touches her and lies behind her middle stays.
 			var sight: Vector3 = bounds.get_center() - _goal.origin
-			if CuteLook.enabled() and box.intersects(bounds) and (box.get_center() - bounds.get_center()).dot(sight) > 0.0:
+			if box.intersects(bounds) and (box.get_center() - bounds.get_center()).dot(sight) > 0.0:
 				continue
 		if box.has_point(bounds.get_center()):
 			continue  # the room around her, or the bed she stands on

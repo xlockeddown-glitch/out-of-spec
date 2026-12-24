@@ -145,9 +145,7 @@ static func build() -> GroundfallCamp:
 	# Slice 417: the ring calls on this. No solid, so nobody is ever shut in by it.
 	var radio: Node3D = root._piece(root._after, "CampRadio", RingCase.RADIO_AT, FACE_VIEW_DEG)
 	ClaimPatch.model(radio, "relay_mast", RADIO_VOXEL_M, RADIO_SIZE)
-	var set_box: MeshInstance3D = _block(radio, Vector3(0.6, 0.4, 0.35), Vector3(0, 0.85, -0.3), STRIPES[0])
-	set_box.name = "RadioSet"
-	_block(set_box, Vector3(0.22, 0.22, 0.04), Vector3(-0.14, 0, -0.19), HATCH_DARK).name = "Speaker"
+	CampYard.radio_set(radio, Vector3(0, 0.85, -0.3), STRIPES[0])
 	root._radio_label = TunnelLook.label(RingCase.line("map_label"), ClaimPatch.ground(RingCase.RADIO_AT) + Vector3.UP * (RADIO_SIZE.y + 0.5), LavaHubProps.CYAN)
 	root._after.add_child(root._radio_label)
 	root._label = TunnelLook.label("", ClaimPatch.ground(POD_AT) + Vector3.UP * 4.2, LavaHubProps.CYAN)
@@ -167,24 +165,15 @@ func _build_yard() -> void:
 		_solid(group, group.get_node("Hut") as Node3D, HUT_SIZE)
 		_huts.append(group)
 	_stay = _group("RingStaysUp")
-	var line: Node3D = _piece(_stay, "ClothesLine", YARD_LINE_AT, FACE_VIEW_DEG)
-	for side: float in [-1.0, 1.0]:
-		_block(line, Vector3(0.12, 1.9, 0.12), Vector3(side * 1.5, 0.95, 0), TunnelLook.TIMBER)
-	_block(line, Vector3(3.0, 0.03, 0.03), Vector3(0, 1.8, 0), TunnelLook.HOSE)
-	for i: int in 4:  # Shirts, at last. Nobody sleeps in these.
-		_block(line, Vector3(0.44, 0.55, 0.05), Vector3(i * 0.68 - 1.02, 1.5, 0), STRIPES[i % 3])
-		_block(line, Vector3(0.64, 0.16, 0.05), Vector3(i * 0.68 - 1.02, 1.68, 0), STRIPES[i % 3])
+	CampYard.clothes_line(_piece(_stay, "ClothesLine", YARD_LINE_AT, FACE_VIEW_DEG), STRIPES)
 	_down = _group("EveryoneDown")
 	for i: int in LONG_TABLE_AT.size():
 		_table_at(_down, "LongTable%d" % (i + 1), LONG_TABLE_AT[i])
-	_flags(_piece(_down, "Flags", FLAGS_AT, FACE_VIEW_DEG))
+	CampYard.flags(_piece(_down, "Flags", FLAGS_AT, FACE_VIEW_DEG), STRIPES)
 	_lamp(_piece(_down, "RingLamp", LAMP_AT, FACE_VIEW_DEG))
 	var beans: Node3D = _piece(_down, "QuadesBeans", BEANS_AT, FACE_VIEW_DEG)
 	_prop(beans, "cute_fill_planter", PLANTER_SIZE, TunnelLook.TIMBER)
-	for i: int in 4:  # Planted with care, roots up.
-		var stem: MeshInstance3D = _block(beans, Vector3(0.05, 0.3, 0.05), Vector3(i * 0.4 - 0.6, PLANTER_SIZE.y + 0.1, 0), PEA, Vector3(0, 0, i * 14 - 20))
-		for side: float in [-1.0, 1.0]:
-			_block(stem, Vector3(0.03, 0.14, 0.03), Vector3(side * 0.05, 0.18, 0), SHEET, Vector3(0, 0, side * -35))
+	CampYard.beans(beans, PLANTER_SIZE.y)
 	var quade: NpcFigure = NpcFigure.make("quade")
 	quade.name = "Quade"
 	quade.position = ClaimPatch.ground(QUADE_AT)
@@ -205,24 +194,7 @@ func _table_at(group: Node3D, node_name: String, at: Vector2) -> void:
 
 ## A small hut with its door to the view: HUT_SIZE is its walls, and only the roof and step reach out.
 static func _hut(hut: Node3D, stripe: Color) -> void:
-	var front: float = -HUT_SIZE.z * 0.5
-	_block(hut, HUT_SIZE, Vector3(0, HUT_SIZE.y * 0.5, 0), SHEET)
-	for side: float in [-1.0, 1.0]:
-		_block(hut, Vector3(1.4, 0.12, HUT_SIZE.z + 0.3), Vector3(side * 0.6, HUT_SIZE.y + 0.28, 0), stripe, Vector3(0, 0, side * -26))
-	_block(hut, Vector3(1.1, 0.4, HUT_SIZE.z - 0.1), Vector3(0, HUT_SIZE.y + 0.15, 0), SHEET)
-	_block(hut, Vector3(0.75, 1.45, 0.06), Vector3(-0.4, 0.75, front - 0.02), stripe).name = "Door"
-	_block(hut, Vector3(0.95, 0.1, 0.4), Vector3(-0.4, 0.05, front - 0.2), TunnelLook.TIMBER)
-	var window: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.45, 0.05)), Vector3(0.55, 1.15, front - 0.02), TunnelLook.glow_mat(LAMP_GLOW, 0.8))
-	window.name = "Window"
-	hut.add_child(window)
-
-
-static func _flags(piece: Node3D) -> void:
-	for side: float in [-1.0, 1.0]:
-		_block(piece, Vector3(0.1, 2.2, 0.1), Vector3(side * 1.5, 1.1, 0), TunnelLook.TIMBER)
-	_block(piece, Vector3(3.0, 0.03, 0.03), Vector3(0, 2.1, 0), TunnelLook.HOSE)
-	for i: int in 7:
-		_block(piece, Vector3(0.24, 0.24, 0.03), Vector3(i * 0.4 - 1.2, 1.98, 0), STRIPES[i % 3], Vector3(0, 0, 45))
+	CampYard.hut(hut, stripe, HUT_SIZE)
 
 
 ## The lamp from over the ring's front door, still lit.

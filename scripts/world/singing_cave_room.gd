@@ -98,13 +98,11 @@ func _part(mesh: Mesh, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZER
 
 
 func _box(at: Vector3, size: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	return _part(CuteLook.box_mesh(size) if CuteLook.enabled() else TunnelLook.box(size), at, tint, turn_deg)
+	return _part(CuteLook.box_mesh(size), at, tint, turn_deg)
 
 
-## A ball in the cute look, a block in the classic one.
+## A ball, stretched to its size.
 func _lump(at: Vector3, size: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	if not CuteLook.enabled():
-		return _box(at, size * 0.86, tint, turn_deg)
 	var part: MeshInstance3D = _part(TunnelLook.sphere(0.5), at, tint, turn_deg)
 	part.scale = size
 	return part
@@ -114,7 +112,8 @@ static func _wobble(cell: Vector2i) -> float:
 	return float(posmod(cell.x * 7 + cell.y * 13, 5)) / 4.0
 
 
-## How high the rock of a cell stands in the cute look (CrawlGround), as _rocks has it.
+## How high the rock of a cell stands (CrawlGround draws it): two tall walls at the back, two low rims toward the
+## camera, and the pillars.
 static func rock_top(cell: Vector2i) -> float:
 	var far: Vector2i = SingingCave.SIZE - Vector2i.ONE
 	if (cell.y == 0 or cell.x == 0) and cell.y != far.y:
@@ -124,41 +123,18 @@ static func rock_top(cell: Vector2i) -> float:
 	return 1.7 + _wobble(cell) * 0.3
 
 
-## Two tall walls at the back, two low rims toward the camera, and the pillars.
+## The rock round the curtains' holes, the way out and a few stones. CrawlGround draws the rest of the rock.
 func _rocks() -> void:
-	var far: Vector2i = SingingCave.SIZE - Vector2i.ONE
-	for y: int in SingingCave.SIZE.y:
-		for x: int in SingingCave.SIZE.x:
-			var cell := Vector2i(x, y)
-			if not SingingCave.rock(cell):
-				continue
-			var at: Vector3 = _scene.area.cell_to_world(cell)
-			var tint: Color = ROCK if (x + y) % 2 == 0 else ROCK_SHADE
-			if cell in SingingCave.NOOKS:
-				_nook_rock(cell, at, ROCK.lightened(0.2) if CuteLook.enabled() else tint)
-			elif CuteLook.enabled():
-				continue  # CrawlGround's rock.
-			elif y == 0 or x == 0:
-				if y == far.y:
-					_block(at, RIM_M, tint)
-				else:
-					_block(at, WALL_M + _wobble(cell) * 0.7, tint)
-			elif y == far.y or x == far.x:
-				_block(at, RIM_M if absi(x - SingingCave.HATCH.x) > 1 or y != far.y else 0.12, tint)
-			else:
-				_block(at, 1.7 + _wobble(cell) * 0.3, tint)
+	for cell: Vector2i in SingingCave.NOOKS:
+		_nook_rock(cell, _scene.area.cell_to_world(cell), ROCK.lightened(0.2))
 	# The way out, with daylight on the step.
-	var door: Vector3 = _scene.area.cell_to_world(Vector2i(SingingCave.HATCH.x, far.y))
+	var door: Vector3 = _scene.area.cell_to_world(Vector2i(SingingCave.HATCH.x, SingingCave.SIZE.y - 1))
 	_box(door + Vector3(0, 0.14, 0), Vector3(1.9, 0.06, 1.9), CREAM)
 	for side: float in [-1.35, 1.35]:
 		_lump(door + Vector3(side, 0.3, 0), Vector3(1.1, 0.9, 1.4), ROCK)
 	# Small stones along the back walls, out of the way.
 	for spot: Vector3 in [Vector3(-14.4, 0.12, -9.4), Vector3(-1.2, 0.1, -9.5), Vector3(6.2, 0.12, -9.4), Vector3(-14.5, 0.1, 1.2), Vector3(13.9, 0.14, -9.2)]:
 		_lump(spot, Vector3(0.6, 0.4, 0.5), ROCK_SHADE)
-
-
-func _block(at: Vector3, tall: float, tint: Color) -> void:
-	_box(at + Vector3.UP * tall * 0.5, Vector3(WalkArea.CELL_M, tall, WalkArea.CELL_M), tint)
 
 
 ## A hole in the wall: its back, its sides, and the rock over it.
@@ -169,9 +145,9 @@ func _nook_rock(cell: Vector2i, at: Vector3, tint: Color) -> void:
 	_box(at + Vector3.UP * (tall + 2.4) * 0.5, Vector3(WalkArea.CELL_M, tall - 2.4, WalkArea.CELL_M), tint)
 	_box(at + Vector3(0, 1.25, 0) + into * 0.95, along * 2.0 + into.abs() * 0.1 + Vector3.UP * 2.5, ROCK_DARK)
 	_box(at + Vector3(0, 0.02, 0), Vector3(2, 0.04, 2), ROCK_SHADE)
-	if CuteLook.enabled():  # The rock beside it leans back, so the hole has sides of its own.
-		for side: float in [-1.0, 1.0]:
-			_box(at + along * side + Vector3.UP * tall * 0.5, along * 0.24 + into.abs() * 2.0 + Vector3.UP * tall, tint)
+	# The rock beside it leans back, so the hole has sides of its own.
+	for side: float in [-1.0, 1.0]:
+		_box(at + along * side + Vector3.UP * tall * 0.5, along * 0.24 + into.abs() * 2.0 + Vector3.UP * tall, tint)
 
 
 ## Every face of crystal, a pane to a cell with a few points growing at its foot. A pane has a
