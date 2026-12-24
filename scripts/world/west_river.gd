@@ -447,8 +447,9 @@ func _add_wall(middle: Vector2) -> void:
 		hull.position = Vector3((part + 0.5) * part_m - BRIDGE_WALL_LONG_M * 0.5, shape.size.y * 0.5, 0.0)
 		body.add_child(hull)
 	var drawing := MeshInstance3D.new()
-	drawing.mesh = RiverLook.mesh_of(BRIDGE_WALL_MODEL)
-	drawing.scale = Vector3.ONE * RiverLook.WALL_VOXEL_M
+	var outward := Vector3(middle.x - bridge_at().x, 0.0, middle.y - bridge_at().y)
+	drawing.mesh = BridgeWallLook.mesh(signf(outward.dot(body.basis.z)))
+	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(drawing)
 	add_child(body, true)
 
