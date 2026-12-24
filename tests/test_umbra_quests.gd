@@ -17,6 +17,11 @@ func _called(farm: Node, words: String) -> bool:
 	return farm.letters.any(func(row: Dictionary) -> bool: return words in row.text)
 
 
+## Who the message log says `words` are from, for every row that has them.
+func _senders(farm: Node, words: String) -> Array:
+	return farm.letters.filter(func(row: Dictionary) -> bool: return words in row.text).map(func(row: Dictionary) -> String: return row.who)
+
+
 func _story(farm: Node, guest: Node, remote: bool, stay: bool) -> String:
 	var end: Node = guest if remote else _net._host_end
 	var copy: Node = guest.commands.state
@@ -79,6 +84,9 @@ func _story(farm: Node, guest: Node, remote: bool, stay: bool) -> String:
 			return "Left in the book: " + field
 	if copy.umbra_state.by != [who]:
 		return "Wrong sender."
+	for row: Array in [["singing", "Hester"], ["little case", "Hester"], ["a chair", "Hester"], ["being early", "Hester"], ["tarantulas", "Lin"]]:
+		if _senders(copy, row[0]) != [row[1]]:
+			return "'%s' is kept as from %s." % [row[0], _senders(copy, row[0])]
 	var before: Dictionary = farm.umbra_state.duplicate(true)
 	var late: Dictionary = _net._ask(end, &"umbra_answer", [UmbraQuests.MOON, 12.7, 0])
 	return "" if not late.ok and late.said == UmbraQuests.words("told") and farm.umbra_state == before else "A late width counted."
@@ -162,6 +170,11 @@ func test_viewer_hints_and_no_sun() -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
 		if farm.umbra_do(UmbraQuests.HESTER).said != UmbraQuests.words("later") or farm.umbra_do(UmbraQuests.MARKS).ok or UmbraQuests.waiting(farm.umbra_state):
 			return "Sent to the Sun in a storm or charged for missing marks."
+		_meters._stand(walkers, farm.local_player_id, UmbraMeters.card_at())
+		var dusty: Dictionary = farm.umbra_view(0, true, 0)
+		if dusty.ok or dusty.line != UmbraMeters.line("no_sun") or farm.umbra_state.viewers != 0:
+			return "The card took a mark in a storm that Hester calls no Sun: %s." % dusty
+		_meters._stand(walkers, farm.local_player_id, UmbraQuests.spot(UmbraQuests.HESTER))
 		for hint: String in ["none_pass", "all_pass", "near"]:
 			var marks: int = 0
 			for i: int in 11:
@@ -302,3 +315,65 @@ func test_an_old_save_and_each_step_at_the_camp() -> String:
 				if not farm.umbra_view(0, true, 0).ok:
 					return "No first mark."
 		return "")
+
+
+func test_a_late_guest_a_leaver_and_a_stranger() -> String:
+	return _meters._play(func(farm: Node, one: Node, _two: Node) -> String:
+		_blink(farm)
+		_net._walk(_net._id(one), UmbraQuests.spot(UmbraQuests.HESTER))
+		if _net._ask(one, &"umbra_answer", [UmbraQuests.LOSS, 67.0, 0]).ok:
+			return "67 was taken."
+		var held: Dictionary = farm.umbra_state.duplicate(true)
+		var late: Node = _net._join()
+		if late == null:
+			return "The late guest did not join."
+		var copy: Node = late.commands.state
+		if not _meters._sent(farm, [late]) or not UmbraQuests.opened(copy) or not UmbraQuests.waiting(copy.umbra_state) \
+				or UmbraQuests.last_hint(copy.umbra_state) != UmbraCase.hint("what_was_left"):
+			return "The late guest has another camp: %s." % copy.umbra_state
+		GameClock.elapsed_days = held.wait_until
+		_net._host_walkers().out.erase(_net._id(one))
+		var gone: Dictionary = _net._ask(one, &"umbra_answer", [UmbraQuests.LOSS, 33.0, 0])
+		var stranger: Dictionary = farm.umbra_answer(UmbraQuests.LOSS, 33.0, 0, "nobody")
+		if gone.ok or gone.said != UmbraMeters.line("on_foot") or stranger.ok or stranger.said != UmbraMeters.line("players_only") or farm.umbra_state != held:
+			return "Answers from nobody at the desk: %s, %s." % [gone, stranger]
+		return "")
+
+
+func test_later_stages_load_with_the_camp_and_the_guide_leads_there() -> String:
+	return _meters._alone(func(farm: Node, _walkers: Node, _heard: Array[int]) -> String:
+		_blink(farm)
+		for stage: String in ["viewed", "blinked"]:
+			farm.umbra_state.stage = stage
+			var other: Node = _meters._farm()
+			var fault: String = other.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+			var same: bool = UmbraQuests.opened(other) and other.umbra_state == farm.umbra_state
+			# A farm whose quest list was lost still has its camp.
+			other.quest_state = {}
+			same = same and UmbraQuests.opened(other)
+			other.free()
+			if fault != "" or not same:
+				return "Stage %s did not load as it was: %s." % [stage, fault]
+		for step: Array in [[UmbraQuests.PONCHO, "camp"], [UmbraQuests.PONCHO, "viewers"], [UmbraQuests.BLINK, "pass"]]:
+			var place: String = str(DataManager.get_value(QuestGuide.TABLE, "steps/%s/%s" % step, ""))
+			var spot: Dictionary = QuestGuide.where_is(place)
+			if spot.is_empty() or not UmbraCamp.covers(spot.at) or spot.at.distance_to(UmbraQuests.spot(UmbraQuests.HESTER)) > spot.within_m:
+				return "The arrow of %s leads to %s." % [step, spot]
+		return "")
+
+
+func test_the_wait_at_the_first_hour_and_after_a_jump() -> String:
+	return _meters._alone(func(farm: Node, walkers: Node, _heard: Array[int]) -> String:
+		_blink(farm)
+		_meters._stand(walkers, farm.local_player_id, UmbraQuests.spot(UmbraQuests.HESTER))
+		farm.umbra_state.strips.clear()
+		farm.umbra_state.strip_posts.clear()
+		farm.umbra_state.stage = "camped"
+		farm.quest_state[UmbraQuests.PONCHO].done = -1
+		farm.umbra_state.viewers = (1 << 22) - 1  # All eleven marked safe.
+		GameClock.elapsed_days = 0.0
+		if farm.umbra_do(UmbraQuests.MARKS).ok or not UmbraQuests.waiting(farm.umbra_state) or _meters._saves(farm) != "":
+			return "No wait at the first hour: %s." % farm.umbra_state
+		GameClock.elapsed_days = 40.0
+		var again: Dictionary = farm.umbra_do(UmbraQuests.MARKS)
+		return "" if not again.ok and UmbraCase.hint("all_pass") in again.said else "Still waiting after forty days: %s." % again)

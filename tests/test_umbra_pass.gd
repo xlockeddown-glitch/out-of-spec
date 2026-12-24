@@ -463,13 +463,16 @@ func _check_card(rig: Dictionary) -> String:
 			var moon: Vector2 = card._picture.moon
 			if not moon.is_finite() or signf(moon.x) != -side or signf(moon.y) != float(sample[1]):
 				return "Pass %d, side %s: the moon stands at %s" % [int(sample[0]) + 1, side, moon]
-	for sample: Array in [[_hour(2, 12.0), "round"], [_at(0, -10.0), "bite"], [_at(2), "inside"], [_hour(2, 22.0), "night"]]:
+	var dusty: int = 2
+	while not Weather.storm_on(GameState.world_seed, dusty):
+		dusty += 1
+	for sample: Array in [[_hour(2, 12.0), "round"], [_at(0, -10.0), "bite"], [_at(2), "inside"], [_hour(2, 22.0), "night"], [_hour(dusty, 12.0), "storm"]]:
 		GameClock.elapsed_days = sample[0]
 		_shown(card)
 		if card._line.text != card._words(sample[1]) or card._line.text == "":
 			return "Wanted the '%s' line, got '%s'" % [sample[1], card._line.text]
 	var digit := RegEx.create_from_string("\\d")
-	var texts: Array = ["title", "round", "bite", "inside", "night"].map(func(key: String) -> String: return card._words(key))
+	var texts: Array = ["title", "round", "bite", "inside", "night", "storm"].map(func(key: String) -> String: return card._words(key))
 	for label: Label in card.find_children("*", "Label", true, false):
 		texts.append(label.text)
 	for text: String in texts:

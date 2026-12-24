@@ -40,6 +40,11 @@ static func sun_up() -> bool:
 	return hour + UmbraCase.TIME_SLACK >= num("day_from_h") and hour <= num("day_until_h") + UmbraCase.TIME_SLACK
 
 
+## Whether a card in the open has a Sun to show and to measure now.
+static func sunlight(farm: Node) -> bool:
+	return sun_up() and not Weather.storm_on(farm.world_seed, GameClock.get_day_index())
+
+
 ## The mark of each viewer: 0 untested, UNSAFE or SAFE.
 static func marks(state: Dictionary) -> Array[int]:
 	var out: Array[int] = []
@@ -127,7 +132,7 @@ static func do_view(farm: Node, who: String, index: int, pass_it: bool, seen: in
 		why = line("wrong_stage")
 	if why == "" and (index < 0 or index >= UmbraCase.VIEWERS):
 		why = line("bad_viewer")
-	if why == "" and not sun_up():
+	if why == "" and not sunlight(farm):
 		why = line("no_sun")
 	if why != "":
 		return _answer(false, why)

@@ -1,6 +1,9 @@
 class_name UmbraCast
 extends Node3D
 
+## Between two tries to be noted as an eyewitness [PLACEHOLDER].
+const RETRY_S: float = 1.0
+
 var people: Array[NpcFigure] = []
 var _bodies: Array[StaticBody3D] = []
 var _sun: DirectionalLight3D
@@ -9,6 +12,7 @@ var _bubble: Label3D
 var _left: float
 var _clapped := -1
 var _watching := -1
+var _ask_in: float
 
 
 func _init(camp: UmbraCamp, sun: DirectionalLight3D) -> void:
@@ -81,6 +85,7 @@ func _process(delta: float) -> void:
 	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	show_tags(foot, get_viewport().get_camera_3d())
 	_left -= delta
+	_ask_in -= delta
 	_bubble.visible = _left > 0.0
 	people[UmbraQuests.DESMOND].rotation.y = _sun.rotation.y
 	var now: float = GameClock.elapsed_days
@@ -93,8 +98,13 @@ func _process(delta: float) -> void:
 				_clapped = k
 				speak(i, UmbraQuests.words("clap"))
 				break
-	if _watching != k and UmbraCamp.covers(foot) and GameState.umbra_stage == "viewed" and GameState._quest_open(UmbraQuests.BLINK):
+	if _watching != k and _ask_in <= 0.0 and UmbraCamp.covers(foot) and GameState.umbra_stage == "viewed" and GameState._quest_open(UmbraQuests.BLINK):
 		_watching = k
-		var reply: Dictionary = await FarmCommands.request(&"umbra_do", [UmbraQuests.WATCH])
-		if reply.get("no_answer", false):
-			_watching = -1
+		_ask_in = RETRY_S
+		_noted(await FarmCommands.request(&"umbra_do", [UmbraQuests.WATCH]))
+
+
+## A host sees a guest a little late, so it can refuse one who has just walked in: ask again.
+func _noted(reply: Dictionary) -> void:
+	if not reply.get("ok", false) and reply.get("said", "") != UmbraMeters.line("writing"):
+		_watching = -1

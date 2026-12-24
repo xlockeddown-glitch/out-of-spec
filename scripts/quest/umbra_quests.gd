@@ -46,10 +46,6 @@ static func _wait(state: Dictionary) -> String:
 	return words("wait/" + key).format({"n": SP811.integer(maxi(1, left))})
 
 
-static func sunlight(farm: Node) -> bool:
-	return UmbraMeters.sun_up() and not Weather.storm_on(farm.world_seed, GameClock.get_day_index())
-
-
 static func paired(state: Dictionary) -> bool:
 	for posts: int in UmbraMeters.kept(state, GameClock.elapsed_days).strip_posts:
 		if posts & BOTH == BOTH:
@@ -64,7 +60,7 @@ static func question(farm: Node) -> int:
 
 
 static func say_after_greeting(farm: Node) -> String:
-	return words("test" if sunlight(farm) else "later")
+	return words("test" if UmbraMeters.sunlight(farm) else "later")
 
 
 static func say(farm: Node, what: int) -> String:
@@ -198,4 +194,7 @@ static func _judge(farm: Node, who: String, what: int, value: float) -> Dictiona
 	state.out &= ~BOTH
 	if state.out == 0:
 		state.since = 0.0
-	return _write(farm, state, words("fold"))
+	var done: Dictionary = _write(farm, state, words("fold"))
+	if done.ok:
+		farm.post_phone("DR. LIN: " + words("lin"))  # Her own line, so that the log keeps it as hers.
+	return done

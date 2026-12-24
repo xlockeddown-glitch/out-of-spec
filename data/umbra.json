@@ -23,7 +23,8 @@
 		"round": "The Sun, round and whole.",
 		"bite": "Phobos has taken a bite.",
 		"inside": "All of Phobos is in front of the Sun.",
-		"night": "No Sun to show."
+		"night": "No Sun to show.",
+		"storm": "Dust over the Sun. Nothing to show."
 	},
 	"meters": {
 		"steady_lux": 41000.0,
@@ -83,6 +84,7 @@
 		"third": "[PLACEHOLDER] And I’d brought a torch. Now, about the moon…",
 		"moon": "[PLACEHOLDER] The Sun’s blur is {blur} km wide. How wide is the moon? Try a paper moon on the Sun.",
 		"fold": "[PLACEHOLDER] Hester folds the brochure. “Thirty-two.”",
+		"lin": "[PLACEHOLDER] I had nine tarantulas in view throughout. Not one of them looked up. Finally, some sense.",
 		"unknown": "[PLACEHOLDER] I can’t read that, dear.",
 		"closed": "[PLACEHOLDER] We aren’t taking answers to that one.",
 		"told": "[PLACEHOLDER] Somebody just told her.",
@@ -155,7 +157,7 @@
 		"too_far": "Go nearer.",
 		"wrong_stage": "The viewers can't be marked now.",
 		"bad_viewer": "There is no such viewer.",
-		"no_sun": "No Sun, no reading.",
+		"no_sun": "The Sun is too low or hidden. No reading.",
 		"stale": "Somebody else marked that one. Look again.",
 		"same": "It is marked that way already.",
 		"marked": "Viewer {n}: {mark}.",

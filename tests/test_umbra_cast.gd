@@ -87,7 +87,14 @@ func test_people_wait_for_clear_ground_then_clap_once() -> String:
 	cast._process(5.0)
 	clap = clap and not cast._bubble.visible
 	GameClock.elapsed_days = saved
+	cast._watching = 7
+	cast._noted({"ok": false, "said": UmbraMeters.line("writing")})
+	var asks: bool = cast._watching == 7
+	cast._noted({"ok": false, "said": UmbraMeters.line("too_far")})
+	asks = asks and cast._watching == -1
 	camp.free()
+	if not asks:
+		return "Someone refused at the camp's edge should be noted at the next try."
 	if not held or not clap or not back:
 		return "Waited %s, clapped once %s, back turned %s." % [held, clap, back]
 	return problem

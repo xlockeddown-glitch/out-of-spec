@@ -62,7 +62,7 @@ func _refresh() -> void:
 		_buttons["viewer_%d" % i].text = "%s\n%s\n%s" % [line("selected").format({ "name": number }) if i == _chosen else number,
 			line("shape_%d" % _marks[i]), line("mark_%d" % _marks[i])]
 	_which.text = PlayerText.glue(line("chosen").format({ "n": SP811.integer(_chosen + 1) }))
-	_up = UmbraMeters.sun_up()
+	_up = UmbraMeters.sunlight(GameState)
 	var lux: float = UmbraCase.num("viewers/cap_lux") if _cap else UmbraCase.viewer_lux(_chosen)
 	_reading.text = PlayerText.glue(line("reading").format({ "value": SP811.number(lux, 1) }) if _up else line("no_sun"))
 	_reading.add_theme_font_size_override(&"font_size", _layout.reading if _up else _layout.title)
@@ -91,5 +91,5 @@ func _mark(pass_it: bool) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	if not _closing and _up != UmbraMeters.sun_up():
+	if not _closing and _up != UmbraMeters.sunlight(GameState):
 		_refresh()
