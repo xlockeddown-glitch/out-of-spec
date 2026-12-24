@@ -375,10 +375,12 @@ func _grace() -> String:
 func _count(node: Node) -> int:
 	var tris := 0
 	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		if part.mesh == null or part is Label3D or node is WalkAreaScene and (node as WalkAreaScene).walker.is_ancestor_of(part):
+		if part.mesh == null or part.get_viewport() != node.get_viewport() or node is WalkAreaScene and (node as WalkAreaScene).walker.is_ancestor_of(part):
 			continue
 		tris += part.mesh.get_faces().size() / 3
 	for batch: MultiMeshInstance3D in node.find_children("*", "MultiMeshInstance3D", true, false):
+		if batch.get_viewport() != node.get_viewport():
+			continue
 		tris += batch.multimesh.instance_count * batch.multimesh.mesh.get_faces().size() / 3
 	return tris
 

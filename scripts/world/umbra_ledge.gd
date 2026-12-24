@@ -40,6 +40,7 @@ const IRON := Color("#435264")
 const BRASS := Color("#e28748")
 const CUE := Vector3(-9, 0, -7.5)
 static var returning: bool = false
+var ring := UmbraRing.new()
 var scene: WalkAreaScene
 var seen: bool = false
 var asking: bool = false
@@ -188,6 +189,7 @@ func open(parent: WalkAreaScene) -> void:
 	_ground()
 	_fittings()
 	_walk()
+	ring.setup(scene)
 	tick(0.0)
 
 
@@ -207,6 +209,7 @@ func _trips_changed() -> void:
 func tick(delta: float) -> void:
 	if scene._leaving:
 		return
+	ring.seek()
 	scene._readout.text = GameClock.format_now() + "   " + scene.area.title
 	if scene._toast_left > 0:
 		scene._toast_left -= delta
