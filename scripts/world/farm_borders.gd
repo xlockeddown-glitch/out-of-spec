@@ -44,6 +44,8 @@ var _pebbles_drawn: MultiMesh
 ## `stones` has the ones drawn as a boulder first, and this many of them.
 var _large: int = 0
 var _drifts_drawn: MultiMesh
+static var _made_fingers: Array[Dictionary] = []
+var _fingers: Array[Dictionary] = []
 
 
 static func install(world: Node, ground: TerrainGround) -> void:
@@ -273,7 +275,8 @@ func build(world_seed: int) -> void:
 	_by_cell.clear()
 	var now: Array = OuterFill.made_from(world_seed)
 	if not OuterFill.same_farm(now, _made):
-		_made_laid = _work_out(world_seed)
+		_made_fingers = []
+		_made_laid = _work_out(world_seed, _made_fingers)
 		_made = now
 	# Copies: what is written into them below stays out of the kept layout.
 	var copied: Callable = func(piece: Dictionary) -> Dictionary: return piece.duplicate()
@@ -297,13 +300,17 @@ func build(world_seed: int) -> void:
 		drift["pose"] = Transform3D(_lie(at) * Basis(Vector3.UP, drift["turn"]).scaled(Vector3.ONE * float(drift["scale"])), Vector3(at.x, Terrain.height(at, {}, true), at.y))
 		drift["colour"] = _colour(at, 1.03)
 		_note(drift["cells"], stones.size() + i)
+	_fingers.assign(_made_fingers.map(copied))
+	for i: int in _fingers.size():
+		var finger := _fingers[i]
+		_note(finger.cells, stones.size() + drifts.size() + i)
 	_stones_drawn = _draw("Stones", boulder_mesh(), _large, true)
 	_pebbles_drawn = _draw("Pebbles", pebble_mesh(), stones.size() - _large, true)
-	_drifts_drawn = _draw("Drifts", drift_mesh(), drifts.size())
+	_drifts_drawn = _draw("Drifts", drift_mesh(), drifts.size() + _fingers.size())
 	_refresh()
 
 
-func _work_out(world_seed: int) -> Dictionary[String, Array]:
+func _work_out(world_seed: int, extra: Array[Dictionary] = []) -> Dictionary[String, Array]:
 	var outer: OuterFill = get_node_or_null("../OuterFill") as OuterFill
 	var own_fill: bool = outer == null or outer._seed != world_seed
 	if own_fill:
@@ -311,11 +318,56 @@ func _work_out(world_seed: int) -> Dictionary[String, Array]:
 		outer.layout(world_seed)
 	var edges := get_node_or_null("../FarmEdges") as FarmEdges
 	var near_edge: bool = edges != null and edges._seed == world_seed
-	var laid: Dictionary[String, Array] = layout(world_seed, edges.kept if near_edge else keep_clear(world_seed), outer,
-		edges.stands if near_edge else anchors(world_seed, outer.pieces))
+	var clear := edges.kept if near_edge else keep_clear(world_seed)
+	var things := edges.stands if near_edge else anchors(world_seed, outer.pieces)
+	var laid := layout(world_seed, clear, outer, things)
+	_blow_across(extra, Taken.new(world_seed, clear, outer, things))
 	if own_fill:
 		outer.free()
 	return laid
+
+
+## Follow the two exposed crossings. Require both colors in the shader's coarse
+## sample neighborhood too. The road and plaza cells stay completely bare.
+static func _blow_across(extra: Array[Dictionary], taken: Taken) -> void:
+	const COLD := &"frost_flats"
+	for crossing: Dictionary in crossings():
+		var edge: Vector2 = crossing.at
+		if not Rect2(-22, -68, 32, 16).has_point(edge):
+			continue
+		var over: Vector2 = crossing.over
+		if BiomeData.biome_at(edge - over) == COLD:
+			over = -over
+		if BiomeData.biome_at(edge + over) != COLD or BiomeData.biome_at(edge - over) not in [&"badlands", &"lab_quarter"]:
+			continue
+		var cold: int = 0
+		var step := TerrainGround.BIOME_STEP_M
+		var center := edge.snappedf(step)
+		for i: int in 9:
+			cold += int(BiomeData.biome_at(center + Vector2(i % 3 - 1, floori(i / 3.0) - 1) * step) == COLD)
+		if cold == 0 or cold == 9:
+			continue
+		var phase := edge.x * 1.7 + edge.y
+		for j: int in 8:
+			if extra.size() >= 24:
+				return
+			var side := 1.0 if j % 2 else -1.0
+			var wave := sin(phase + j * 2.6)
+			var at := edge + over * side * (0.43 + 0.18 * j) + over.orthogonal() * (wave * 1.36)
+			var ice := BiomeData.biome_at(at) != COLD
+			var reach := (0.93 if ice else 0.61) + 0.25 * cos(phase + j)
+			var cells := _cells(at, reach, 0.2)
+			if not taken.has_room(at, reach * 0.77) or not taken.is_free(at, reach, cells):
+				continue
+			var turn := -over.angle() + 0.46 * wave + 0.17 * side
+			var tall := 0.12 + 0.047 * wave
+			# _lie shears vertically only. Even the widest bulge fits in reach.
+			var scale_by := Vector3(reach / 1.49, tall / 0.36, reach * (0.49 + wave * 0.11))
+			var basis := _lie(at) * Basis(Vector3.UP, turn).scaled_local(scale_by)
+			var tint := Color("#d8e9ff") if ice else Color("#d09258")
+			var pose := Transform3D(basis, Vector3(at.x, CuteNearLook._ground_m(at), at.y))
+			extra.append({"pose": pose, "colour": tint.srgb_to_linear() * PALEST * (0.94 + 0.12 * wave), "cells": cells.keys()})
+			taken.take(at, reach * 0.77)
 
 
 func _note(cells: Array, i: int) -> void:
@@ -326,7 +378,7 @@ func _note(cells: Array, i: int) -> void:
 func _pack() -> void:
 	_pack_into(_stones_drawn, stones.slice(0, _large), _hidden)
 	_pack_into(_pebbles_drawn, stones.slice(_large), _hidden, _large)
-	_pack_into(_drifts_drawn, drifts, _hidden, stones.size())
+	_pack_into(_drifts_drawn, drifts + _fingers, _hidden, stones.size())
 
 
 ## A boulder with fewer faces, for the small stones.
