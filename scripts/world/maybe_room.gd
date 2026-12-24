@@ -18,8 +18,8 @@ const WALL_SLOTS := 9
 const WALL_PANEL_AT := Vector3(0.12, 0, 0)
 const WALL_PANEL := Vector3(0.06, 1.8, 1.62)
 const SORRY_CARD := Vector3(0.03, 0.52, 0.44)
-## Pinned to the wall's free edge: every slot is a case's, or lies under the frame.
-const WEATHER_CARD_AT := Vector3(0.17, -0.02, -1.02)
+## Pinned to the edge away from the door: every slot is a case's, or lies under the frame.
+const WEATHER_CARD_AT := Vector3(0.17, -0.02, 1.02)
 ## How far a card leans about the depth axis, one way or the other (radians).
 const CARD_TILT := 0.06
 const CREAM := Color("#fff0ce")
@@ -517,7 +517,7 @@ func _wall_of_sorry(at: Vector3) -> void:
 	_weather_card.name = "WeatherCard"
 	_weather_card.position = middle + WEATHER_CARD_AT
 	add_child(_weather_card)
-	_paper(_weather_card, 0.14)
+	_paper(_weather_card, -0.14)
 
 
 ## A pinned card's paper, its pin `pin_z` from the middle, and its writing.

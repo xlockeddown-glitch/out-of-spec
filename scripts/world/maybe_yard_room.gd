@@ -27,8 +27,8 @@ class Sway extends Node3D:
 		rotation = Vector3(sin(_s * 0.7) * 0.05, sin(_s * 0.3) * 0.3, sin(_s * 0.9) * 0.09)
 
 
-## Where the clouds hang: the first on the oven's string, the second behind it.
-const CLOUDS_AT: Array[Vector3] = [Vector3(-13.0, 3.78, -3.0), Vector3(-14.7, 3.9, -4.2)]
+## Where the clouds hang: the first on the oven's string, the second beside it, clear of the awning.
+const CLOUDS_AT: Array[Vector3] = [Vector3(-13.0, 3.78, -3.0), Vector3(-11.5, 3.3, -4.5)]
 var _clouds: Array[Node3D] = []
 var _sky := Vector2i(-1, -1)  ## Whether they are white, and how many.
 static var _pane: StandardMaterial3D
