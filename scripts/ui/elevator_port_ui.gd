@@ -123,6 +123,8 @@ func _build(column: VBoxContainer) -> void:
 	_grid.add_theme_constant_override(&"v_separation", 2)
 	column.add_child(_grid)
 	_grid.draw.connect(_draw_empty_rows)
+	# The lines stand under the cells, which have no place before the first sort.
+	_grid.sort_children.connect(_grid.queue_redraw)
 	for i: int in ROWS * _grid.columns:
 		var cell: Label = _text(_grid, "")
 		cell.autowrap_mode = TextServer.AUTOWRAP_OFF
