@@ -125,6 +125,25 @@ func test_host_and_guest_set_the_rack_in_the_same_moment() -> String:
 	)
 
 
+func test_the_car_sleeper_keeps_the_mark_while_a_friend_is_up() -> String:
+	var top: RefCounted = load("res://tests/test_elevator_top_coop.gd").new()
+	return top._play(func(farm: Node, guest: Node, beds: Node) -> String:
+		var host: String = farm.local_player_id
+		var friend: String = top._b._id(guest)
+		farm._set_place(friend, ZonePresence.FARM, 0)
+		if not top._doze(top._net._host_end) or beds.still_up() != [friend]:
+			return "The host should be asleep in the car, with the friend still up."
+		var step: float = 1.0 / 1440.0
+		GameClock.advance(step)
+		farm._on_time_advanced(step)
+		if not farm._car_sleepers.has(host):
+			return "The clock dropped the sleeping host's mark while the friend was up."
+		if beds.go_to_bed(friend) != "":
+			return "The friend could not go to bed."
+		return "" if farm.elevator_stage == ElevatorCase.TOP and farm._walkers().is_in_area(host, ElevatorRooms.CAR_ID) else "The car sleeper missed the ride at dawn."
+	)
+
+
 func test_port_rows_keep_the_buttons_still() -> String:
 	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
 	return await ui._text._at(1.0, func() -> String:
