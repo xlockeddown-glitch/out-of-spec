@@ -382,9 +382,36 @@ class Strip extends Control:
 	func x_of(at: float) -> float:
 		return PAD + (size.x - 2.0 * PAD) * log(at) / log(LEAST)
 
+	func _baselines() -> PackedFloat32Array:
+		return [30.0, size.y / 2.0 + 8.0, size.y - 18.0]
+
+	## Keep the full width of each text row clear, including the stroke's half-width.
+	func text_bands() -> Array[Rect2]:
+		var font: Font = get_theme_default_font()
+		var bases: PackedFloat32Array = _baselines()
+		var bands: Array[Rect2] = []
+		for i: int in bases.size():
+			var points: int = 26 if i == 1 else 18
+			bands.append(Rect2(0.0, bases[i] - font.get_ascent(points), size.x, font.get_height(points)))
+		return bands
+
+	func share_lines() -> Array[Vector2]:
+		var pieces: Array[Vector2] = []
+		if not holds(share):
+			return pieces
+		var from: float = 0.0
+		for band: Rect2 in text_bands():
+			if band.position.y - 2.0 > from:
+				pieces.append(Vector2(from, band.position.y - 2.0))
+			from = maxf(from, band.end.y + 2.0)
+		if from < size.y:
+			pieces.append(Vector2(from, size.y))
+		return pieces
+
 	func _draw() -> void:
 		var ink: Color = ScopeTheme.CARD_INK
 		var font: Font = get_theme_default_font()
+		var bases: PackedFloat32Array = _baselines()
 		draw_rect(Rect2(Vector2.ZERO, size), QuietUI.PAPER)
 		draw_rect(Rect2(Vector2.ZERO, size), ScopeTheme.ENAMEL_LIP, false, 3.0)
 		for k: int in 51:
@@ -393,7 +420,7 @@ class Strip extends Control:
 			var long: bool = k % 5 == 0
 			draw_line(Vector2(x, 0.0), Vector2(x, 12.0 if long else 6.0), ink, 2.0 if long else 1.0)
 			if long:
-				_word(font, SP811.number(at, 2), Vector2(x, 30.0), ink)
+				_word(font, SP811.number(at, 2), Vector2(x, bases[0]), ink)
 		var scale_m: float = ElevatorCase.SCALE_M if mars else ElevatorCase.EARTH_M
 		var height: int = 0
 		while exp(-height / scale_m) >= LEAST:
@@ -401,11 +428,12 @@ class Strip extends Control:
 			var long: bool = height % 500 == 0
 			draw_line(Vector2(x, size.y), Vector2(x, size.y - (12.0 if long else 6.0)), ink, 2.0 if long else 1.0)
 			if long:
-				_word(font, ElevatorPage.m_text(height), Vector2(x, size.y - 18.0), ink)
+				_word(font, ElevatorPage.m_text(height), Vector2(x, bases[2]), ink)
 			height += 100
-		draw_string(font, Vector2(0.0, size.y / 2.0 + 8.0), heading(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, ScopeTheme.TERRA_DARK)
-		if holds(share):
-			draw_line(Vector2(x_of(share), 0.0), Vector2(x_of(share), size.y), ScopeTheme.CARD_ALERT, 4.0)
+		draw_string(font, Vector2(0.0, bases[1]), heading(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, ScopeTheme.TERRA_DARK)
+		for piece: Vector2 in share_lines():
+			var x: float = x_of(share)
+			draw_line(Vector2(x, piece.x), Vector2(x, piece.y), ScopeTheme.CARD_ALERT, 4.0)
 
 	func _word(font: Font, said: String, at: Vector2, ink: Color) -> void:
 		var wide: float = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x

@@ -32,6 +32,25 @@ func test_unwritten_height_has_its_own_free_hint() -> String:
 	)
 
 
+func test_share_line_reaches_both_ticks_and_skips_the_words() -> String:
+	var strip := ElevatorSheetUI.Strip.new()
+	strip.size = Vector2(960, 116)
+	var problem: String = ""
+	for mars: bool in [false, true]:
+		for step: int in range(50, 101):
+			strip.lay(step / 100.0, mars)
+			var pieces: Array[Vector2] = strip.share_lines()
+			if pieces.is_empty() or not is_zero_approx(pieces[0].x) or not is_equal_approx(pieces[-1].y, strip.size.y):
+				problem = "The share line should reach both ticks."
+				break
+			for piece: Vector2 in pieces:
+				for band: Rect2 in strip.text_bands():
+					if piece.x < band.end.y and piece.y > band.position.y:
+						problem = "The share line crosses a text row."
+	strip.free()
+	return problem
+
+
 func test_port_rows_keep_the_buttons_still() -> String:
 	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
 	return await ui._text._at(1.0, func() -> String:
