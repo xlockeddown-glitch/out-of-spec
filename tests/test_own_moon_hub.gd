@@ -409,18 +409,18 @@ func test_the_terminal_has_a_row_from_the_day_it_is_there() -> String:
 	return await _terminal(SIGNED, func(ui: ShuttleUI, seen: Array[String]) -> String:
 		var card: ShuttleUI.PlaceCard = ui._own_card
 		if not card.book.is_visible_in_tree() or card.book.disabled or not card.title.text.contains("Crumb") or not card.book.text.contains("Crumb") \
-				or card.price.text != "%d CR" % OwnMoon.fare() or not _said(ui).contains("02:00") or not _said(ui).contains("no flag on it yet") or _said(ui).contains("PLACEHOLDER"):
+				or card.price.text != "FREE" or not _said(ui).contains("02:00") or not _said(ui).contains("no flag on it yet") or _said(ui).contains("PLACEHOLDER"):
 			return "The row has its name, its price and when one is home: '%s', '%s'." % [card.title.text, _said(ui)]
-		GameState.credits = OwnMoon.fare() - 1
-		card.book.grab_focus()
+		GameState.credits = 0
 		ui._refresh()
-		if not card.book.disabled or not _said(ui).contains("A trip to Crumb costs") or not ui._close_button.has_focus():
-			return "A credit short it is grey and says why, and a pad keeps something to steer: '%s'." % _said(ui)
+		if card.book.disabled or card.price.text != "FREE":
+			return "An empty wallet does not close it: '%s'." % _said(ui)
 		GameState.credits = 500
+		card.book.grab_focus()
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 1.5)
 		ui._refresh()
-		if not card.book.disabled or not _said(ui).contains("Too late"):
-			return "Late at night too: '%s'." % _said(ui)
+		if not card.book.disabled or not _said(ui).contains("Too late") or not ui._close_button.has_focus():
+			return "Late at night it is grey and says why, and a pad keeps something to steer: '%s'." % _said(ui)
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 9.0)
 		GameState.own_moon = SIGNED.merged({ "first_landing": LANDED })
 		GameState.own_moon_changed.emit()
@@ -428,7 +428,7 @@ func test_the_terminal_has_a_row_from_the_day_it_is_there() -> String:
 			return "With the flag up the row no longer says there is none: '%s'." % _said(ui)
 		card.book.pressed.emit()
 		await _frames()
-		if seen != [SceneSwitcher.OWN_MOON_SCENE] or ui.visible or GameState.credits != 500 - OwnMoon.fare() or GameState.place_of(ME) != Shuttle.OWN:
+		if seen != [SceneSwitcher.OWN_MOON_SCENE] or ui.visible or GameState.credits != 500 or GameState.place_of(ME) != Shuttle.OWN:
 			return "Pressed, it flies: %s, %d CR, %s." % [seen, GameState.credits, ui._status.text]
 		return "")
 

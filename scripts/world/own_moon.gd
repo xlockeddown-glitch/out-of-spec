@@ -179,10 +179,6 @@ static func over(raw: Dictionary) -> int:
 
 # --- The way there (part 2) --------------------------------------------------------
 
-static func fare() -> int:
-	return maxi(int(number("fare", 20.0)), 0)
-
-
 ## When a trip that leaves at `elapsed_days` ends on its own: the shuttle's recall that night.
 static func trip_end(elapsed_days: float) -> float:
 	return TunnelRecall.at_hour(floori(elapsed_days) + 1, Shuttle.number("recall_hour", 2.0))
@@ -194,8 +190,8 @@ static func too_late(elapsed_days: float) -> bool:
 
 
 ## "" or why `people` can't fly there now, in this order: no moon, not here yet, a bad party, no license,
-## too late, the wallet short. No window, no level, and it need not be over the farm.
-static func trip_problem(record: Dictionary, lab_level: int, licensed: bool, credits: int, people: int, elapsed_days: float) -> String:
+## too late. No window, no level and no fare, and it need not be over the farm.
+static func trip_problem(record: Dictionary, lab_level: int, licensed: bool, people: int, elapsed_days: float) -> String:
 	if not is_signed(record):
 		return line("trip_none")
 	if not is_here(record, floori(elapsed_days) + 1):
@@ -207,8 +203,6 @@ static func trip_problem(record: Dictionary, lab_level: int, licensed: bool, cre
 		return license
 	if too_late(elapsed_days):
 		return line("trip_late") % Shuttle.clock_text(trip_end(elapsed_days))
-	if credits < fare() * people:
-		return line("trip_short") % [record["name"], SP811.integer(fare() * people), SP811.integer(fare()), SP811.integer(people), SP811.integer(credits)]
 	return ""
 
 
