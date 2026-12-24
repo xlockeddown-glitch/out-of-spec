@@ -17,7 +17,7 @@ const WIDTH := Vector2(0.10, 0.27)
 const HEIGHT := Vector2(0.12, 0.27)
 ## How far the lowest point may be from y = 0, and the centre from x = 0.
 const REST_SLACK: float = 0.02
-## Where each fish's body, top fin, tail and right fin turn, in metres; the left fin mirrors the right.
+## Where each fish's body, top fin, tail and right fin turn, in meters; the left fin mirrors the right.
 const JOINTS: Dictionary[String, Array] = {
 	"pucker_dace": [Vector3(0, 0.0864, 0), Vector3(0, 0.1484, 0.012), Vector3(0, 0.0864, 0.108), Vector3(0.050, 0.0604, -0.012)],
 	"rustwhisker_mudminnow": [Vector3(0, 0.0897, 0), Vector3(0, 0.1517, 0.020), Vector3(0, 0.0897, 0.118), Vector3(0.052, 0.0657, -0.040)],

@@ -34,7 +34,7 @@ const RECOVERY: Dictionary[String, Array] = {
 	"dribble_goby": [0.1019, Vector3(0.040, 0.076, 0.084), Color("#6fd6ae"), Color("#ddf8ea"), Color("#47b994"), 0.024, Vector3(0, 0.070, 0.010), 0.060, 0.092, 0.07, Vector3(0.036, -0.014, -0.020), 0.048],
 	"pickle_eel": [0.0518, Vector3(0.056, 0.052, 0.105), Color("#7a9b2e"), Color("#c9dc7a"), Color("#b9cf4a"), 0.022, Vector3(0, 0.050, 0), 0.040, 0.086, 0.0, Vector3(0.046, -0.010, -0.050), 0.034],
 	"bathing_cap_bream": [0.085, Vector3(0.068, 0.080, 0.082), Color("#3f8fe3"), Color("#b4dcf8"), Color("#2f6fcb"), 0.030, Vector3(0, 0.078, 0.026), 0.070, 0.098, 0.09, Vector3(0.066, -0.026, -0.018), 0.066],
-	"towel_stripe_darter": [0.0914, Vector3(0.042, 0.048, 0.086), Color("#f2705a"), Color("#fff0d2"), Color("#ffc83d"), 0.018, Vector3(0, 0.050, 0.012), 0.050, 0.090, 0.075, Vector3(0.034, -0.032, -0.034), 0.056],
+	"towel_stripe_darter": [0.0914, Vector3(0.042, 0.048, 0.086), Color("#f2705a"), Color("#fff0d2"), Color("#ffc83c"), 0.018, Vector3(0, 0.050, 0.012), 0.050, 0.090, 0.075, Vector3(0.034, -0.032, -0.034), 0.056],
 	"waterwing_sunfish": [0.0859, Vector3(0.044, 0.086, 0.078), Color("#f4c334"), Color("#fff0b0"), Color("#e8a92a"), 0.027, Vector3(0, 0.082, 0.020), 0.060, 0.084, 0.06, Vector3(0.050, -0.010, -0.012), 0.024],
 	"parasol_char": [0.0722, Vector3(0.046, 0.060, 0.112), Color("#2da79e"), Color("#f6e2c4"), Color("#1f857f"), 0.024, Vector3(0, 0.056, -0.002), 0.0, 0.134, 0.09, Vector3(0.044, -0.024, -0.040), 0.050],
 	"blue_hour_trout": [0.0844, Vector3(0.050, 0.070, 0.118), Color("#1f3f9a"), Color("#6f8fdb"), Color("#2a3f9e"), 0.025, Vector3(0, 0.064, 0.004), 0.060, 0.134, 0.095, Vector3(0.046, -0.028, -0.034), 0.052],
