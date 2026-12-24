@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 488: the shore of Pucker Lake in both looks: its bank, its stones, the three trickles that
+## Slice 488: the shore of Pucker Lake: its bank, its stones, the three trickles that
 ## feed it and the shine on the water. Ranges only, so that the art can still be tuned.
 
 const Stages: GDScript = preload("res://tests/test_pucker_stages.gd")
@@ -7,17 +7,17 @@ const PIECES: Array[String] = ["PuckerBank", "PuckerStones", "PuckerRust", "Puck
 ## Nothing people walk over stands more than this over the ground, meters.
 const BANK_MOST_M: float = 0.12
 const PADS: Array[Rect2] = [PuckerLake.PAD_SOUTH, PuckerLake.PAD_WEST]
-## The whole shore in one look, with all its stage props, in triangles.
+## The whole shore with its shine, in triangles.
 const SHORE_TRIANGLES: int = 30000
 const STAGE_SURFACES: int = 110
 
 
-func _in_both_looks(body: Callable) -> String:
-	return Stages.new()._in_both_looks(body)
+func _on_a_lake(body: Callable) -> String:
+	return Stages.new()._on_a_lake(body)
 
 
-func _view(root: Node3D, cute: bool) -> PuckerLook.View:
-	PuckerLook.add_to(root, cute)
+func _view(root: Node3D) -> PuckerLook.View:
+	PuckerLook.add_to(root)
 	return root.get_node("PuckerView") as PuckerLook.View
 
 
@@ -44,8 +44,8 @@ func _is_kept_clear(at: Vector2) -> bool:
 
 
 func test_the_bank_covers_the_rim_unevenly_and_stays_low() -> String:
-	return _in_both_looks(func(root: Node3D, _cute: bool) -> String:
-		_view(root, _cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		_view(root)
 		var least_m: float = INF
 		var most_m: float = 0.0
 		var covered: int = 0
@@ -85,8 +85,8 @@ func _on_a_stone(at: Vector2, stones: PackedVector4Array) -> bool:
 
 
 func test_no_stone_or_bank_where_people_stand() -> String:
-	return _in_both_looks(func(root: Node3D, _cute: bool) -> String:
-		_view(root, _cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		_view(root)
 		for stone: Vector4 in PuckerLook.stone_places():
 			var at := Vector2(stone.x, stone.y)
 			if _is_kept_clear(at) or PuckerLook.DOCK_CLEAR.has_point(at) or PuckerLake.groove_gap_m(at) < stone.z:
@@ -160,15 +160,15 @@ func _bare_mouth(mesh: ArrayMesh, least_m2: float) -> int:
 
 ## Where the deep water stops a walker nothing of the shore looks like ground: it stays under the water.
 func test_no_ground_is_drawn_where_the_water_stops_a_walker() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		var blocks: Array[Rect2] = PuckerLake.blocks()
 		if blocks.size() < 20:
 			return "only %d rows of the deep water stop a walker." % blocks.size()
 		var seen: Dictionary[Mesh, Array] = {}
 		for stage: int in 8:
 			view.set_stage(stage, false)
-			for called: String in PIECES + ["PuckerShine" if cute else "PuckerTrickles"]:
+			for called: String in PIECES + ["PuckerShine"]:
 				var piece := root.find_child(called, true, false) as MeshInstance3D
 				if not piece.visible:
 					continue
@@ -179,12 +179,12 @@ func test_no_ground_is_drawn_where_the_water_stops_a_walker() -> String:
 					seen[piece.mesh] = _highest_over(piece.mesh as ArrayMesh, blocks, mouths)
 					if called == "PuckerBank" and mouths.max() > 0.4:
 						return "no fan stands out of the water at one of the mouths: %s m." % [mouths]
-					# Without its fan a mouth has 0 there in the cute look and up to 0.094 in the plain one; with it 0.128 and 0.188 or more.
-					var bare: int = _bare_mouth(piece.mesh as ArrayMesh, 0.06 if cute else 0.14) if called == "PuckerBank" else -1
+					# Without its fan a mouth has 0 there; with it 0.128 or more.
+					var bare: int = _bare_mouth(piece.mesh as ArrayMesh, 0.06) if called == "PuckerBank" else -1
 					if bare >= 0:
 						return "the mouth of groove %d has no fan." % bare
-				# The shine and the trickles are a film of water, so they may lie on it.
-				var most_m: float = 0.03 if called in ["PuckerShine", "PuckerTrickles"] else 0.0
+				# The shine, with the trickles in it, is a film of water, so it may lie on it.
+				var most_m: float = 0.03 if called == "PuckerShine" else 0.0
 				var over: float = seen[piece.mesh][0] - PuckerLake.WATER_LEVEL_M
 				if over > most_m + 0.001:
 					return "stage %d: %s stands %.3f m out of the water at %s, where nobody can walk." % [stage, called, over, seen[piece.mesh][1]]
@@ -219,9 +219,9 @@ func test_stones_lie_in_clusters_with_open_shore_between() -> String:
 
 
 func test_each_trickle_runs_down_its_groove_to_the_water() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		_view(root, cute)
-		var drawn: PackedVector3Array = _spots(root, "PuckerShine" if cute else "PuckerTrickles")
+	return _on_a_lake(func(root: Node3D) -> String:
+		_view(root)
+		var drawn: PackedVector3Array = _spots(root, "PuckerShine")
 		for groove: int in PuckerLake.GROOVES.size():
 			var line: PackedVector3Array = PuckerLook.trickle_line(groove)
 			var head := Vector2(line[-1].x, line[-1].z)
@@ -266,42 +266,41 @@ func _is_between(low: float, at: float, high: float) -> bool:
 
 
 func test_the_shore_changes_with_the_water_and_ends_like_a_load() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
-		if cute == (view._shine_mat == null):
-			return "only the cute look has a shine."
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
+		if (root.get_node("PuckerShine") as MeshInstance3D).material_override != view._shine_mat:
+			return "the shine is not drawn with the finish that changes."
 		var before: int = root.find_children("*", "", true, false).size()
 		view.set_stage(4, false)
 		var from_rust: float = (view._rust.material_override as StandardMaterial3D).alpha_scissor_threshold
-		var from: Dictionary = _shine(view) if cute else {}
+		var from: Dictionary = _shine(view)
 		view.set_stage(5, true)
-		if cute and _shine(view) != from:
+		if _shine(view) != from:
 			return "the shine jumps as the change starts."
 		Stages.new()._run(view, PuckerLook.CHANGE_S * 0.5)
 		var half_rust: float = (view._rust.material_override as StandardMaterial3D).alpha_scissor_threshold
-		var half: Dictionary = _shine(view) if cute else {}
+		var half: Dictionary = _shine(view)
 		Stages.new()._run(view, PuckerLook.CHANGE_S)
 		var played_rust: float = (view._rust.material_override as StandardMaterial3D).alpha_scissor_threshold
 		if not _is_between(from_rust, half_rust, played_rust):
 			return "the rust goes at once: %.2f, %.2f, %.2f." % [from_rust, half_rust, played_rust]
-		if cute:
-			var played: Dictionary = _shine(view)
-			if not _is_between(from["cloudy"], half["cloudy"], played["cloudy"]) or not _is_between((from["shallow"] as Color).r, (half["shallow"] as Color).r, (played["shallow"] as Color).r):
-				return "the shine does not fade with the water."
-			view.set_stage(0, false)
-			view.set_stage(5, false)
-			var loaded: Dictionary = _shine(view)
-			for called: String in loaded:
-				if not (loaded[called].is_equal_approx(played[called]) if loaded[called] is Color else is_equal_approx(loaded[called], played[called])):
-					return "%s ends at %s when played, at %s when loaded." % [called, played[called], loaded[called]]
+		var played: Dictionary = _shine(view)
+		if not _is_between(from["cloudy"], half["cloudy"], played["cloudy"]) or not _is_between((from["shallow"] as Color).r, (half["shallow"] as Color).r, (played["shallow"] as Color).r):
+			return "the shine does not fade with the water."
+		view.set_stage(0, false)
+		view.set_stage(5, false)
+		var loaded: Dictionary = _shine(view)
+		for called: String in loaded:
+			if not (loaded[called].is_equal_approx(played[called]) if loaded[called] is Color else is_equal_approx(loaded[called], played[called])):
+				return "%s ends at %s when played, at %s when loaded." % [called, played[called], loaded[called]]
 		view.set_stage(0, false)
 		var after: int = root.find_children("*", "", true, false).filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).size()
 		return "" if after == before else "%d nodes before the changes, %d after." % [before, after])
 
 
 ## All of the shore that changes with the stage.
-func _shore(view: PuckerLook.View, cute: bool) -> Dictionary:
-	var out: Dictionary = _shine(view) if cute else {}
+func _shore(view: PuckerLook.View) -> Dictionary:
+	var out: Dictionary = _shine(view)
 	out["bank"] = view._bank_mat.albedo_color
 	out["stones"] = view._stone_mat.albedo_color
 	for patchy: Array in [["rust", view._rust], ["moss", view._moss]]:
@@ -319,24 +318,24 @@ func _unlike(a: Dictionary, b: Dictionary) -> String:
 
 ## A change that starts while another is still going on takes over from what is shown and ends like a load.
 func test_a_shore_change_cut_short_by_another_ends_right() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		for last: int in [7, 2]:
 			view.set_stage(last, false)
-			var loaded: Dictionary = _shore(view, cute)
+			var loaded: Dictionary = _shore(view)
 			view.set_stage(4, false)
-			var start: Dictionary = _shore(view, cute)
+			var start: Dictionary = _shore(view)
 			view.set_stage(5, true)
 			Stages.new()._run(view, PuckerLook.CHANGE_S * 0.5)
-			var half: Dictionary = _shore(view, cute)
+			var half: Dictionary = _shore(view)
 			if _unlike(half, start) == "":
 				return "halfway from 4 to 5 the shore has not changed."
 			view.set_stage(last, true)
-			var wrong: String = _unlike(_shore(view, cute), half)
+			var wrong: String = _unlike(_shore(view), half)
 			if wrong != "":
 				return "from 4 to 5 and then %d the shore jumps: %s." % [last, wrong]
 			Stages.new()._run(view, PuckerLook.CHANGE_S + 0.1)
-			wrong = _unlike(_shore(view, cute), loaded)
+			wrong = _unlike(_shore(view), loaded)
 			if wrong != "":
 				return "from 4 to 5 and then %d the shore ends wrong: %s." % [last, wrong]
 		return "")
@@ -344,10 +343,8 @@ func test_a_shore_change_cut_short_by_another_ends_right() -> String:
 
 ## The shine lies clear of the bed's color, so that the two never flicker, and close to the land at its edge.
 func test_the_shine_lies_clear_of_the_bed() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		_view(root, cute)
-		if not cute:
-			return ""
+	return _on_a_lake(func(root: Node3D) -> String:
+		_view(root)
 		var arrays: Array = _arrays(root, "PuckerShine")
 		for i: int in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
 			if (arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)[i].x > 0.5:
@@ -363,10 +360,8 @@ func test_the_shine_lies_clear_of_the_bed() -> String:
 
 
 func test_the_shine_is_still_with_reduced_effects() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
-		if not cute:
-			return ""
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		view._process(0.05)
 		if view._shine_mat.get_shader_parameter("moving") != 1.0:
 			return "the shine does not move."
@@ -381,8 +376,8 @@ func test_the_shine_is_still_with_reduced_effects() -> String:
 
 ## Rust is thick at first and gone at the end; moss comes only once the water is clean.
 func test_rust_goes_and_moss_comes() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		var last: float = -1.0
 		for stage: int in 8:
 			view.set_stage(stage, false)
@@ -395,35 +390,40 @@ func test_rust_goes_and_moss_comes() -> String:
 
 ## A second farm gets the very same shore, drawn from the same meshes, and no other dice are thrown.
 func test_the_shore_is_built_the_same_each_time() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
 		var made: Array[Callable] = [PuckerLook._banks, PuckerLook._stones, PuckerLook._rust, PuckerLook._moss, PuckerLook._shine]
 		seed(488)
 		var expected: int = randi()
 		seed(488)
-		var first: Array = made.map(func(make: Callable) -> Variant: return make.call(cute))
+		var first: Array = made.map(func(make: Callable) -> Variant: return make.call())
 		if randi() != expected:
 			return "building the shore takes from the game's own random numbers."
 		for i: int in made.size():
-			var again: Variant = made[i].call(cute)
+			var again: Variant = made[i].call()
 			if again.spots != first[i].spots or again.colors != first[i].colors or again.order != first[i].order:
 				return "%s comes out different the second time." % made[i].get_method()
-		_view(root, cute)
+		_view(root)
 		var other := Node3D.new()
 		root.add_child(other)
-		PuckerLook.add_to(other, cute)
-		for called: String in PIECES:
+		PuckerLook.add_to(other)
+		var seen: Array[Mesh] = []
+		for called: String in PIECES + ["PuckerShine"]:
+			var kept: Mesh = (root.get_node(called) as MeshInstance3D).mesh
+			if kept in seen:
+				return "%s is drawn from another piece's mesh." % called
+			seen.append(kept)
 			if (root.get_node(called) as MeshInstance3D).mesh != (other.get_node(called) as MeshInstance3D).mesh:
 				return "%s is built again for a second farm." % called
 		return "")
 
 
 func test_the_shore_stays_cheap() -> String:
-	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
-		var view: PuckerLook.View = _view(root, cute)
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
 		view.set_stage(7, false)
 		var triangles: int = 0
 		var shadows: int = 0
-		for called: String in PIECES + ["PuckerShine" if cute else "PuckerTrickles"]:
+		for called: String in PIECES + ["PuckerShine"]:
 			var piece := root.find_child(called, true, false) as MeshInstance3D
 			if piece.mesh.get_surface_count() != 1:
 				return "%s takes %d draws." % [called, piece.mesh.get_surface_count()]

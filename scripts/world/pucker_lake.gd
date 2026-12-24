@@ -274,7 +274,7 @@ func _ready() -> void:
 	_prev_mark = str(GameState.pucker_state.get("mark", "none"))
 	_prev_most = GameState.pucker_state.has("most")
 	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
-	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state), PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
+	Look.add_to(self, PuckerCase.stage(GameState.pucker_state), PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
 	view = get_node_or_null("PuckerView") as PuckerLook.View
 	if view != null:
 		odile = view.odile
