@@ -104,6 +104,20 @@ func test_leaving_the_car_and_disconnecting_forget_the_bed() -> String:
 		return "")
 
 
+## Nobody calls get_up when hosting ends: the beds are just emptied (slice 538b).
+func test_a_host_who_stops_hosting_is_up_and_does_not_ride() -> String:
+	return _play(func(farm: Farm, _guest: Node, beds: Node) -> String:
+		if not _doze(_net._host_end) or not farm._car_sleepers.has(HOST):
+			return "No car sleeper."
+		beds.in_bed.clear()
+		GameClock.elapsed_days += 0.01
+		farm._on_time_advanced(0.01)
+		if not farm._car_sleepers.is_empty():
+			return "The host is up and still counts as asleep in the car."
+		ElevatorTop.dawn(farm)
+		return "" if farm.elevator_stage == "counted" else "The host rode up standing awake.")
+
+
 func test_friend_in_a_farm_bed_and_a_late_arrival() -> String:
 	return _play(func(farm: Farm, guest: Node, beds: Node) -> String:
 		farm._set_place(HOST, ZonePresence.FARM, 0)
