@@ -763,6 +763,11 @@ func _scatter() -> String:
 	clear.append_array(PhobosHub.SPOTS.values())
 	var before := Node3D.new()
 	_made.append(before)
+	# Stones sit on the ground's own slopes, so the other scatter gets the same ground.
+	var ground := MeshInstance3D.new()
+	ground.name = "Relief"
+	ground.mesh = (hub.get_node("Relief") as MeshInstance3D).mesh
+	before.add_child(ground)
 	var old := MoonLook.add_regolith_scatter(before, MoonLook.SCATTER_SEED_PHOBOS, MoonLook.SCATTER_DRIFTS_PHOBOS,
 		MoonLook.SCATTER_ROCKS_PHOBOS, MoonLook.DRIFT_PHOBOS, MoonLook.DRIFT_PHOBOS_LIGHT, MoonLook.PHOBOS_BOULDER,
 		MoonLook.PHOBOS_RIM, clear, false)
