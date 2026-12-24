@@ -205,28 +205,136 @@ func test_alt_enter_with_a_dropdown_open() -> String:
 		return problem)
 
 
-func _props(wide: float, board: Vector2) -> Array[Mesh]:
+func _lockers(many: int, wide: float) -> Mesh:
 	var parent := Node3D.new()
-	BShiftProps.lockers(parent, BShiftProps.OPEN_LOCKER + 2, wide, Vector3.ZERO)
-	BShiftProps.card_wall(parent, board, 3, 2, Vector3.ZERO)
-	var meshes: Array[Mesh] = [parent.get_node("Lockers").mesh, parent.get_node("Cards").mesh]
+	BShiftProps.lockers(parent, many, wide, Vector3.ZERO)
+	var mesh: Mesh = (parent.get_node("Lockers") as MeshInstance3D).mesh
 	parent.free()
-	return meshes
+	return mesh
 
 
-func test_round_kit_cache_separates_looks_and_sizes() -> String:
-	var look = load("res://tests/helpers/look.gd")
-	var cute: Array[Mesh] = look.with_look(true, func() -> Array[Mesh]: return _props(0.8, Vector2(2, 1)))
-	return look.with_look(false, func() -> String:
-		var plain: Array[Mesh] = _props(0.8, Vector2(2, 1))
-		var same: Array[Mesh] = _props(0.8, Vector2(2, 1))
-		var bigger: Array[Mesh] = _props(1.0, Vector2(3, 2))
-		var different: bool = false
-		for i: int in plain.size():
-			if cute[i] == plain[i] or plain[i] != same[i] or plain[i] == bigger[i]:
-				return "Prop %d reused a mesh for a different look or size, or missed its cache." % i
-			different = different or cute[i].get_surface_count() != plain[i].get_surface_count() or cute[i].get_aabb() != plain[i].get_aabb()
-		return "" if different else "Both looks have identical surface counts and bounds.")
+func _cards(board: Vector2, years: int, crew: int) -> Mesh:
+	var parent := Node3D.new()
+	BShiftProps.card_wall(parent, board, years, crew, Vector3.ZERO)
+	var mesh: Mesh = (parent.get_node("Cards") as MeshInstance3D).mesh
+	parent.free()
+	return mesh
+
+
+static func _triangles(mesh: Mesh) -> int:
+	var count: int = 0
+	for i: int in mesh.get_surface_count():
+		count += (mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	return count
+
+
+## The points and normals of `mesh` within `reach` of `middle`.
+static func _near(mesh: Mesh, middle: Vector3, reach: float) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	for i: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for j: int in points.size():
+			if points[j].distance_to(middle) < reach:
+				out[0].append(points[j] - middle)
+				out[1].append((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[j])
+	return out
+
+
+## How many of the eight corners of a box `size` big have a point right on them.
+static func _sharp_corners(points: PackedVector3Array, size: Vector3) -> int:
+	var count: int = 0
+	for i: int in 8:
+		var corner: Vector3 = size * 0.5 * Vector3(1 if i & 1 else -1, 1 if i & 2 else -1, 1 if i & 4 else -1)
+		for p: Vector3 in points:
+			if p.distance_to(corner) < 0.002:
+				count += 1
+				break
+	return count
+
+
+static func _slanted(normals: PackedVector3Array) -> int:
+	var count: int = 0
+	for n: Vector3 in normals:
+		if n.abs()[n.abs().max_axis_index()] < 0.98:
+			count += 1
+	return count
+
+
+func test_round_kit_cache_separates_sizes() -> String:
+	var many: int = BShiftProps.OPEN_LOCKER + 2
+	var board := Vector2(2, 1)
+	var lockers: Mesh = _lockers(many, 0.8)
+	var cards: Mesh = _cards(board, 3, 2)
+	if _lockers(many, 0.8) != lockers or _cards(board, 3, 2) != cards:
+		return "The same size must share its mesh."
+	var others: Array[Mesh] = [_lockers(many, 1.0), _lockers(many + 1, 0.8), _cards(Vector2(3, 1), 3, 2), _cards(Vector2(2, 2), 3, 2), _cards(board, 4, 2), _cards(board, 3, 3)]
+	for i: int in others.size():
+		if others[i] == lockers or others[i] == cards:
+			return "Size %d reused the mesh of another size." % i
+	# The lockers stand side by side with 3 cm between; the rack is 24 cm larger than its board.
+	for row: Array in [[lockers, many * 0.8 - 0.03, -1.0], [others[0], many * 1.0 - 0.03, -1.0], [others[1], (many + 1) * 0.8 - 0.03, -1.0],
+			[cards, 2.24, 1.24], [others[2], 3.24, 1.24], [others[3], 2.24, 2.24], [others[4], 2.24, 1.24], [others[5], 2.24, 1.24]]:
+		var size: Vector3 = (row[0] as Mesh).get_aabb().size
+		if absf(size.x - row[1]) > 0.005 or (row[2] > 0.0 and absf(size.y - row[2]) > 0.005):
+			return "Drawn %s large, wanted %s." % [size, row.slice(1)]
+	for mesh: Mesh in [lockers, cards]:
+		if mesh.get_surface_count() != 1:
+			return "Painted wood and steel are one surface, got %d." % mesh.get_surface_count()
+	# Cards and rails are square boxes of 16 triangles: one more year is a card each, one more in the crew a rail and three cards.
+	var more: Array[int] = [_triangles(others[4]) - _triangles(cards), _triangles(others[5]) - _triangles(cards)]
+	return "" if more == ([32, 64] as Array[int]) else "Cards and rails must stay square boxes: %s more triangles." % [more]
+
+
+## A square box is for that one box: what the kit draws next is rounded again, also when it had nothing to draw.
+func test_a_square_box_leaves_the_next_shape_rounded() -> String:
+	var kit := RoundKit.new()
+	kit.box(Vector3.ONE, Color.WHITE, Vector3(-5, 0, 0))
+	kit.square_box(Vector3.ONE, Color.WHITE, Vector3.ZERO)
+	kit.box(Vector3.ONE, Color.WHITE, Vector3(5, 0, 0))
+	kit.square_box(Vector3.ZERO, Color.WHITE, Vector3.ZERO)
+	kit.ball(Vector3.ONE, Color.WHITE, Vector3(10, 0, 0), Vector3.ZERO, 12)
+	var other := RoundKit.new()
+	other.box(Vector3.ONE, Color.WHITE, Vector3(15, 0, 0))
+	var mesh: Mesh = kit.mesh()
+	var square: Array[PackedVector3Array] = _near(mesh, Vector3.ZERO, 1.0)
+	var alone := RoundKit.new()
+	alone.square_box(Vector3.ONE, Color.WHITE)
+	var sides: int = _triangles(alone.mesh())
+	if _sharp_corners(square[0], Vector3.ONE) != 8 or sides != 16 or _slanted(square[1]) != 0:
+		return "A square box has 8 sharp corners and flat sides: %d, %d triangles, %d slanted." % [_sharp_corners(square[0], Vector3.ONE), sides, _slanted(square[1])]
+	for x: float in [-5.0, 5.0, 15.0]:
+		var near: Array[PackedVector3Array] = _near(other.mesh() if x == 15.0 else mesh, Vector3(x, 0, 0), 1.0)
+		if near[0].is_empty() or _sharp_corners(near[0], Vector3.ONE) != 0 or _slanted(near[1]) == 0:
+			return "The box at %f must be rounded: %d sharp corners, %d slanted." % [x, _sharp_corners(near[0], Vector3.ONE), _slanted(near[1])]
+	var ways: Dictionary[int, bool] = {}
+	for p: Vector3 in _near(mesh, Vector3(10, 0, 0), 1.0)[0]:
+		if absf(p.y) < 0.01:
+			ways[roundi(rad_to_deg(atan2(p.z, p.x)))] = true
+	return "" if ways.size() == 12 else "A ball asked for with 12 sides has %d." % ways.size()
+
+
+## Without its model file a prop is a box of its own size, standing where the model would.
+func test_a_missing_model_leaves_a_box() -> String:
+	var size := Vector3(0.8, 0.4, 0.6)
+	var stage := Node3D.new()
+	GroundfallCamp._prop(stage, "no_such_model", size, Color.RED)
+	var room := QuietHouseRoom.new()
+	room._model("no_such_model", Vector3(1, 0, 2), size, Color.RED)
+	var problem: String = ""
+	for row: Array in [[stage, Vector3.ZERO], [room, Vector3(1, 0, 2)]]:
+		var parts: Array[Node] = (row[0] as Node).find_children("*", "MeshInstance3D", true, false)
+		var box: AABB = (parts[0] as MeshInstance3D).transform * (parts[0] as MeshInstance3D).get_aabb() if parts.size() == 1 else AABB()
+		if not box.is_equal_approx(AABB(row[1] - Vector3(0.4, 0, 0.3), size)):
+			problem = "%d parts, %s." % [parts.size(), box]
+	for child: Node in stage.get_children():
+		child.free()
+	GroundfallCamp._prop(stage, "cute_fill_toolbox", size, Color.RED)
+	if problem == "" and (stage.get_child_count() != 1 or stage.get_child(0) is MeshInstance3D or stage.get_child(0).find_children("*", "MeshInstance3D", true, false).is_empty()):
+		problem = "With its file there, the model is drawn and no box."
+	stage.free()
+	room.free()
+	return problem
 
 
 func test_letters_cap_large_rows_and_keep_the_newest() -> String:
