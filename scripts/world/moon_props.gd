@@ -814,7 +814,7 @@ static func add_crates(group: Node3D, family: StringName, stack_at: Vector3, sta
 
 ## A continuous skin for worn stone, draped fabric and dust. Rows run from crown to
 ## foot, clockwise around +Y. A single point closes a ring without a seam at the pole.
-class Skin extends MoonKit:
+class Contour extends MoonKit:
 	var _last: int
 	var _width: int
 
@@ -867,3 +867,150 @@ static func wheel(k: MoonKit, at: Vector3, tint: Color) -> void:
 	k.can(at - Vector3.UP * 0.12, 0.069, 0.18, STEEL, 0.02, 8)
 	for i: int in 3:
 		k.rod(at, at + _ring_at(0.2, TAU * i / 3, 0), 0.026, tint, 6)
+
+
+## Read the same alternating triangles as MoonGround, before its scattered pebbles.
+class Relief:
+	var grid := PackedVector3Array()
+	var width: int
+	var step: float
+
+	func _init(hub: Node3D) -> void:
+		var ground := hub.get_node_or_null("Relief") as MeshInstance3D
+		if ground != null:
+			grid = ground.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			while grid[width].z == grid[0].z:
+				width += 1
+			step = grid[width / 2 + 1].x
+
+	func height(p: Vector3) -> float:
+		if grid.is_empty():
+			return 0.0
+		var x: float = p.x / step + float(width / 2)
+		var z: float = p.z / step + float(width / 2)
+		var a: int = floori(z) * width + floori(x)
+		var dx: float = x - floorf(x)
+		var dz: float = z - floorf(z)
+		var right: int = 1
+		if (floori(z) + floori(x)) % 2:
+			a += 1
+			dx = 1.0 - dx
+			right = -1
+		if dx + dz > 1.0:
+			return grid[a + width + right].y * (dx + dz - 1.0) + grid[a + width].y * (1.0 - dx) + grid[a + right].y * (1.0 - dz)
+		return grid[a].y * (1.0 - dx - dz) + grid[a + right].y * dx + grid[a + width].y * dz
+
+	## Follow the slope without changing a drift's surveyed XZ footprint.
+	func seat(node: MeshInstance3D, drift: bool) -> void:
+		var points: PackedVector3Array = node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var low: float = INF
+		var high: float = -INF
+		if drift:
+			for axis: int in [0, 2]:
+				var end: Vector3 = node.basis[axis] * 0.5
+				node.basis[axis].y = height(node.position + end) - height(node.position - end)
+		for p: Vector3 in points:
+			if p.y > 0.001:
+				continue
+			var at: Vector3 = node.transform * p
+			var ground: float = height(at) - at.y
+			low = minf(low, ground)
+			high = maxf(high, ground)
+		node.position.y += (low + high) * 0.5 - 0.002 if drift else low - 0.025
+
+
+static func stone(which: int, body: Color, dust: Color) -> ArrayMesh:
+	var key: String = "stone%d%s%s" % [which, body, dust]
+	if _built.has(key):
+		return _cached(key)
+	var k := Contour.new(dust)
+	for piece: int in (2 if which % 2 == 0 else 1):
+		var at := Vector3.ZERO if piece == 0 else Vector3(0.45, 0, -0.25)
+		var scale_by := Vector3.ONE if piece == 0 else Vector3(0.52, 0.58, 0.5)
+		var n: int = 13 if piece == 0 else 8
+		var cap: Color = body.lerp(dust.lightened(0.15), 0.68)
+		k.point(at + Vector3(-0.09, 1, 0.04) * scale_by, cap)
+		k.row(1, true)
+		for j: int in 6:
+			for i: int in n:
+				var a: float = TAU * i / n
+				var wobble: float = sin(which + a * 3) + 0.42 * cos(5 * a - which)
+				var r: float = [0.22, 0.34, 0.43, 0.46, 0.49, 0.56][j]
+				var y: float = [0.92, 0.78, 0.48, 0.29, 0.21, 0.0][j]
+				var p: Vector3 = _ring_at(r * (1 + 0.09 * wobble), a, y)
+				p.x = minf(p.x, 0.37 - 0.18 * y + 0.1 * p.z + (0.16 if j == 5 else 0.0))
+				p.y *= 1.0 + 0.08 * wobble
+				var tint: Color = [cap, body.lightened(0.08), body, body.darkened(0.15), dust, dust.darkened(0.2)][j]
+				k.point(at + p * scale_by, tint)
+			k.row(n)
+	return _keep(key, k)
+
+
+static func drift(body: Color, crest: Color) -> ArrayMesh:
+	var key: String = "drift%s%s" % [body, crest]
+	if _built.has(key):
+		return _cached(key)
+	var k := Contour.new(body)
+	var profile: Array[float] = [0, 0.14, 0.67, 1, 0.84, 0.53, 0.62, 0.38, 0.24, 0.32, 0.15, 0.04, 0]
+	for j: int in 13:
+		var x: float = j / 12.0 - 0.5
+		for i: int in 9:
+			var z: float = i / 8.0 - 0.5
+			var rise: float = profile[j] * (1.0 - 4.0 * z * z)
+			var p := Vector3(x + (0.11 - 0.32 * x) * z * z, rise, z * (1.0 - 2.7 * x * x))
+			k.point(p, crest if j in [3, 6, 9] else body)
+		k.row(9, j == 0, false)
+	k.fit(Vector3.ONE)
+	for i: int in k._matte.vertices.size():
+		k._matte.vertices[i].y += 0.5
+	return _keep(key, k)
+
+
+static func tracks(k: MoonKit, at: Vector3, count: int, tint: Color) -> void:
+	for i: int in count:
+		var foot: Vector3 = at + Vector3(0.14 * (i % 2), 0, -0.24 * i)
+		k.box(foot, Vector3(0.102, 0.005, 0.11), tint, 0.002, 12)
+		k.box(foot + Vector3(0.02, 0, 0.093), Vector3(0.087, 0.005, 0.05), tint, 0.002, 12)
+
+
+static func camp_patch() -> ArrayMesh:
+	if _built.has("camp_patch"):
+		return _cached("camp_patch")
+	var k := Contour.new(MoonLook.CAMP_PATCH_COLOR)
+	k.point(Vector3.UP * 0.018, MoonLook.CAMP_PATCH_COLOR)
+	k.row(1, true)
+	for j: int in 3:
+		for i: int in 32:
+			var a: float = TAU * i / 32
+			var r: float = 2.56 + 0.53 * j + 0.13 * sin(a * 7) + 0.22 * cos(a * 3)
+			k.point(_ring_at(r, a, -0.055 if j == 2 else 0.018), MoonLook.CAMP_PATCH_RIM if j == 1 else MoonLook.CAMP_PATCH_COLOR)
+		k.row(32)
+	for x: float in [-1.62, 0.76]:
+		tracks(k, Vector3(x, 0.019, 2.48), 6, MoonLook.CAMP_PATCH_COLOR.darkened(0.32))
+	for i: int in 9:
+		k.dome(_ring_at(2.94 + 0.09 * sin(i), 1.2 * i, 0.001), 0.068 + i * 0.006, 0.047, MoonLook.DEIMOS_RIM, 6, 2)
+	return _keep("camp_patch", k)
+
+
+static func canvas() -> ArrayMesh:
+	if _built.has("canvas"):
+		return _cached("canvas")
+	var k := Contour.new(MoonLook.CAMP_WINDBREAK_PANEL)
+	var cord: Color = MoonLook.CAMP_WINDBREAK_STRIPE
+	for face: int in 2:
+		for j: int in 7:
+			var y: float = [0.74, 0.69, 0.59, 0.52, 0.37, 0.11, 0.06][j]
+			for i: int in 9:
+				var x: float = (i - 4) * (0.25 if face else -0.25)
+				var sag: float = (1.0 - x * x) * (0.08 + 0.1 * sin(4 * y))
+				var p := Vector3(x, y - 0.28 * sag, sag - 0.05 * y + 0.005 * face)
+				k.point(p, cord if j in [0, 2, 3, 6] else MoonLook.CAMP_WINDBREAK_PANEL)
+			k.row(9, j == 0, false)
+	for x: float in [-1, 1]:
+		var bend := Vector3(x, 0.42, 0.01)
+		k.rod(Vector3(x, -0.04, 0), bend, 0.045, STEEL)
+		k.rod(bend, Vector3(x, 0.8, -0.05), 0.045, STEEL)
+		for y: float in [0.09, 0.64, 0.71]:
+			k.can(Vector3(x, y, -0.05 * y), 0.062, 0.05, cord, 0.015, 7)
+	k.box(Vector3(-0.26, 0.24, 0.147), Vector3(0.28, 0.18, 0.035), PATCH_CREAM, 0.01, -6, 0, Vector3(-8, 0, 10))
+	return _keep("canvas", k)

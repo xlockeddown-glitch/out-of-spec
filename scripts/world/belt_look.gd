@@ -14,7 +14,7 @@ static func asteroid(seed_value: int, size: Vector3, palette: Array[Color]) -> A
 	var key: String = "rock%d" % which
 	if _made.has(key):
 		return _made[key]
-	var k := MoonProps.Skin.new(palette[0])
+	var k := MoonProps.Contour.new(palette[0])
 	# Impact centers measured around the shoulder and down its profile.
 	var pits: Array[Vector3] = [Vector3(4 + which, 5, 2.4), Vector3(17 - which, 8, 2.8),
 		Vector3(26 + which, 6, 2.3), Vector3(11, 4, 1.2), Vector3(1, 10, 1.4), Vector3(22, 10, 1.3)]
@@ -56,7 +56,7 @@ static func target(part: String, size: Vector3, paint: Color) -> ArrayMesh:
 	var key: String = "%s:%s:%s" % [part, size, paint]
 	if _made.has(key):
 		return _made[key]
-	var k := MoonProps.Skin.new(paint)
+	var k := MoonProps.Contour.new(paint)
 	match part:
 		"Grip":
 			for s: float in [-1.0, 1.0]:
