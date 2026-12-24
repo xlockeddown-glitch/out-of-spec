@@ -115,6 +115,7 @@ var change_scene: Callable = Callable()
 
 var _root: Node3D
 var _interactions: Dictionary = {}
+var _side_door_clicks: Dictionary[String, Clickable] = {}
 var _hint: Label
 var _readout: Label
 var _bar: StaminaBar
@@ -161,6 +162,7 @@ var _tips_told: int = 0
 static func begin(for_area: String, rover_pose: Transform3D) -> void:
 	area_id = for_area
 	arrive_cell = Vector2i(-1, -1)
+	SideRooms.clear_arrival()
 	ZoneDepth.arrive_at = rover_pose
 	ZoneDepth.arrive_pending = true
 	ZoneDepth.arrive_from = for_area
@@ -488,6 +490,13 @@ func refresh() -> void:
 		click.collision_layer = 8 if click.visible else 0
 	if pieces != null:
 		pieces.refresh()
+	for door_id: String in _side_door_clicks:
+		var entry: Dictionary = SideRooms.door(door_id)
+		var open: bool = not entry.is_empty() and SideRooms.is_open_from(entry, area.id, GameState)
+		var click: Clickable = _side_door_clicks[door_id]
+		click.enabled = open
+		click.visible = open
+		click.collision_layer = 8 if open else 0
 	_refresh_valves()
 
 
@@ -560,6 +569,17 @@ func nearest_target() -> Dictionary:
 			if distance <= best_d:
 				best_d = distance
 				best = "deposit:" + str(node.id)
+	for door_id: String in _side_door_clicks:
+		var click: Clickable = _side_door_clicks[door_id]
+		if not click.enabled:
+			continue
+		var end: Dictionary = SideRooms.end_in(SideRooms.door(door_id), area.id)
+		if end.is_empty():
+			continue
+		var d: float = _dist(area.cell_to_world(end["cell"]))
+		if d <= best_d:
+			best_d = d
+			best = "door:" + door_id
 	if area.has_exit():
 		var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 		if hatch_d <= best_d:
@@ -863,13 +883,44 @@ func use_stairs(stair_id: String) -> void:
 		stair = area.stair_in(stair_id)
 		if stair.is_empty():
 			return
+	# TODO(319): award navigation XP (optional)
+	_swap_to_area(str(stair["to_area"]), stair["to_cell"])
+
+
+func _on_side_door(door_id: String) -> void:
+	var entry: Dictionary = SideRooms.door(door_id)
+	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
+		return
+	var end: Dictionary = SideRooms.end_in(entry, area.id)
+	if end.is_empty() or not _near(area.cell_to_world(end["cell"])):
+		return
+	use_side_door(door_id)
+
+
+func use_side_door(door_id: String) -> void:
+	if _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
+		return
+	var entry: Dictionary = SideRooms.door(door_id)
+	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
+		return
+	var other: Dictionary = SideRooms.other_end(entry, area.id)
+	if other.is_empty():
+		return
+	var target_area: String = str(other.get("area", ""))
+	if target_area == "":
+		SideRooms.set_arrival(door_id)
+		leave()
+		return
+	_swap_to_area(target_area, other["land"])
+
+
+func _swap_to_area(to_area: String, to_cell: Vector2i) -> void:
 	var previous_area: String = area_id
 	var previous_cell: Vector2i = arrive_cell
 	_leaving = true
 	_leave_undo = [previous_area, previous_cell]
-	# TODO(319): award navigation XP (optional)
-	area_id = str(stair["to_area"])
-	arrive_cell = stair["to_cell"]
+	area_id = to_area
+	arrive_cell = to_cell
 	if change_scene.is_valid():
 		change_scene.call(SCENE_PATH)
 	else:
@@ -1404,6 +1455,7 @@ func _build_props() -> void:
 	pieces.build(_root)
 	_build_puzzle_props()
 	_build_ruin_props()
+	_build_side_doors()
 	if area.has_exit():
 		var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
@@ -1717,6 +1769,16 @@ func _build_ruin_props() -> void:
 			continue
 		var size: Vector3 = PROP_SIZES[kind]
 		_root.add_child(CaveProps.build(CaveProps.variant(kind, piece["cell"]) if kind == "crate" else kind, area.cell_to_world(piece["cell"]), size, PROP_COLORS[kind]))
+
+
+func _build_side_doors() -> void:
+	var press: String = Controls.prompt(&"interact")
+	for entry: Dictionary in SideRooms.doors_of(area.id):
+		var door_id: String = str(entry["id"])
+		var end: Dictionary = SideRooms.end_in(entry, area.id)
+		var at: Vector3 = area.cell_to_world(end["cell"])
+		var text: String = str(end.get("text", "Door"))
+		_side_door_clicks[door_id] = _click(at, "%s: press %s." % [text, press], _on_side_door.bind(door_id), "door:" + door_id, true)
 
 
 func _click(at: Vector3, hint: String, on_click: Callable, target_key: String = "", check_reach: bool = false) -> Clickable:
