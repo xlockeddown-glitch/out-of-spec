@@ -1,6 +1,6 @@
 class_name OwnMoonGround
 extends RefCounted
-## The ground of the farm's own moon (OwnMoonHub): how high it is anywhere, its mesh in both looks, and
+## OwnMoonHub uses this ground for the height of the farm's own moon, its mesh, and
 ## what a walker stands on. A cushion of a rock some 40 m across: flat enough on top to walk, and going
 ## away under one's feet on every side. The three rocks (OwnMoon) differ in outline, hollows and colours;
 ## the spots things stand on are the same on all three. Looks and sizes are [PLACEHOLDER].
@@ -17,9 +17,6 @@ const BELLY_M: float = 11.0
 const BEND: float = 2.2
 const RINGS: int = 72
 const SEGMENTS: int = 120
-## The classic look's columns: how wide, and the steps their tops come in, m.
-const COLUMN_M: float = 1.0
-const STEP_M: float = 0.25
 
 ## Level places: where (x, z), out to where it is level, and over how far it runs out into the ground.
 ## The ship's, the console's, and the five where part 3 builds: hut, garden dome, tarantula hall and
@@ -127,12 +124,11 @@ static func _tint(rock: String, at: Vector3) -> Color:
 	return made.darkened(clampf(0.05 + 0.14 * grain, 0.0, 0.25))
 
 
-## The whole rock, in the look that is on.
+## The whole rock, shared between landings.
 static func mesh(rock: String) -> ArrayMesh:
-	var key: String = "%s:%s" % [rock, CuteLook.enabled()]
-	if not _made.has(key):
-		_made[key] = _soft(rock) if CuteLook.enabled() else _columns(rock)
-	return _made[key]
+	if not _made.has(rock):
+		_made[rock] = _soft(rock)
+	return _made[rock]
 
 
 ## A point of the rock's skin: `down` 0 on top, PI at the bottom, `round` the way round.
@@ -162,42 +158,6 @@ static func _soft(rock: String) -> ArrayMesh:
 				surface.add_index(corner)
 	surface.generate_normals()
 	return surface.commit()
-
-
-## The classic look: columns with their tops in steps. What a walker stands on is smooth all the same.
-static func _columns(rock: String) -> ArrayMesh:
-	var most: int = ceili(maxf(shape_of(rock)["half"].x, shape_of(rock)["half"].y) / COLUMN_M) + 1
-	var tops: Dictionary[Vector2i, Vector2] = {}  # the top and the bottom of each column
-	for x: int in range(-most, most):
-		for z: int in range(-most, most):
-			var at: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * COLUMN_M
-			var out: float = out_at(rock, at)
-			if out < 1.0:
-				tops[Vector2i(x, z)] = Vector2(snappedf(height(rock, at), STEP_M), snappedf(TOP_M - DOME_M - BELLY_M * sqrt(1.0 - out * out), STEP_M))
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for cell: Vector2i in tops:
-		var span: Vector2 = tops[cell]
-		for face: Dictionary in VoxelRock._FACES:
-			var way: Vector3i = face["n"]
-			var next: Vector2 = tops.get(cell + Vector2i(way.x, way.z), Vector2(INF, -INF)) if way.y == 0 else Vector2(INF, -INF)
-			if way.y != 0 or not tops.has(cell + Vector2i(way.x, way.z)):
-				_face(surface, rock, cell, face, span.y, span.x)
-				continue
-			if next.x < span.x:
-				_face(surface, rock, cell, face, maxf(next.x, span.y), span.x)
-			if next.y > span.y:
-				_face(surface, rock, cell, face, span.y, minf(next.y, span.x))
-	return surface.commit()
-
-
-## One side of a column between two heights.
-static func _face(surface: SurfaceTool, rock: String, cell: Vector2i, face: Dictionary, from: float, to: float) -> void:
-	surface.set_normal(Vector3(face["n"]))
-	surface.set_color(_tint(rock, Vector3((cell.x + 0.5) * COLUMN_M, to, (cell.y + 0.5) * COLUMN_M)))
-	for corner: int in [0, 2, 1, 0, 3, 2]:
-		var q: Vector3 = face["q"][corner]
-		surface.add_vertex(Vector3((cell.x + q.x) * COLUMN_M, lerpf(from, to, q.y), (cell.y + q.z) * COLUMN_M))
 
 
 ## What a walker stands on: the ground out to a little past WALK_M, as one even net of heights.
