@@ -8,6 +8,7 @@ const LAYER: int = 2  # Over the HUD, under the pages' 90.
 const SUN := ScopeTheme.AMBER
 const CARD := ScopeTheme.ENAMEL_TOP
 
+var pings: PingMarkers
 var _camp: UmbraCamp
 var _own_walker: Callable
 var _panel: PanelContainer
@@ -93,6 +94,16 @@ func _wants_to_show() -> bool:
 			UmbraCamp.CENTER + UmbraCamp.SUN_CARD_AT) <= UmbraSky.num("pass_light/show_m")
 
 
+func _covers_arrow() -> bool:
+	if not is_instance_valid(pings):
+		return false
+	var box: Rect2 = _panel.get_global_rect().grow(PingMarkers.ARROW_PX * 1.5)
+	for mark: PingMarkers.Mark in pings._shown.values():
+		if mark.arrow.visible and box.has_point(mark.arrow.position):
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	_until_check -= delta
 	if _until_check <= 0.0:
@@ -102,7 +113,7 @@ func _process(delta: float) -> void:
 		return
 	var goal: float = 1.0 if _wanted else 0.0
 	_seen = goal if GameSettings.reduced_effects() else move_toward(_seen, goal, delta / UmbraSky.num("pass_light/fade_s"))
-	_panel.visible = _seen > 0.0
+	_panel.visible = _seen > 0.0 and not _covers_arrow()
 	_panel.modulate.a = _seen
 	if _panel.visible:
 		_refresh()

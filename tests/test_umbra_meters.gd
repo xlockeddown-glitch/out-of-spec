@@ -236,6 +236,9 @@ func test_kept_writes_the_passes_the_meters_stood_out_for() -> String:
 		var kept: Dictionary = UmbraMeters.kept(state, row[1])
 		if kept["strips"] != row[2] or kept["strip_posts"].size() != row[2].size():
 			return "Out since %s, at %s: %s, not %s." % [row[0], row[1], kept["strips"], row[2]]
+		for posts: int in kept["strip_posts"]:
+			if posts != state["out"]:
+				return "Strip has posts %d with %d out." % [posts, state["out"]]
 		if state != before or UmbraMeters.kept(kept, row[1]) != kept:
 			return "The given state was altered, or asking twice differs: %s, %s." % [state, kept]
 		if UmbraCase.problem(kept, row[1]) != "":

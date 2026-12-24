@@ -583,3 +583,25 @@ func _check_sizes(farm: Node) -> String:
 			if rect.intersects(Rect2(hint_rect.position.x, hint_rect.end.y - tall, maxf(hint_rect.size.x, 1.0), tall)):
 				return "At %s the card lies over the hint line" % size
 	return ""
+
+
+func test_the_card_yields_to_a_signal_up_and_left() -> String:
+	var rig: Dictionary = _card_rig()
+	var card: UmbraSunCard = rig.card
+	rig.camp.set_open(true)
+	var camera := Camera3D.new()
+	rig.holder.add_child(camera)
+	var pings: PingMarkers = PingMarkers.make(ZonePresence.FARM, 0, camera, Callable())
+	rig.holder.add_child(pings)
+	card.pings = pings
+	await _frames()
+	var mark: PingMarkers.Mark = pings._build(GameState.local_player_id, {"made": 1, "kind": CoopPing.HERE})
+	pings._shown[GameState.local_player_id] = mark
+	var view: Rect2 = pings.view_rect()
+	var clear: bool = _shown(card)
+	pings._point(mark, camera.project_position(-view.size, 10.0))
+	var hidden: bool = mark.arrow.visible and not _shown(card)
+	mark.arrow.hide()
+	var back: bool = _shown(card)
+	rig.holder.free()
+	return "" if clear and hidden and back else "The Sun card should give way only while the arrow is there."
