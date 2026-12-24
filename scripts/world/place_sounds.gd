@@ -63,6 +63,7 @@ const AREA_AIRS: Dictionary[String, StringName] = {
 	"umbra_stone_e": &"wind", "umbra_stone_n": &"wind", "umbra_stone_s": &"wind",
 	DeepLockers.ID: &"draught",
 	WinterGarden.ID: &"draught",
+	LowerGallery.ID: &"drips",
 	"elevator_lobby": &"hum", "elevator_car": &"hum", "elevator_f1": &"hum", "elevator_f2": &"hum",
 	"elevator_f3": &"hum", "elevator_f4": &"hum", "elevator_f5": &"hum", "elevator_top": &"hum",
 }

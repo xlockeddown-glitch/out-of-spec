@@ -44,6 +44,8 @@ var _look_left_s: float = 0.0
 var _look_at: Variant = null
 var _crew: Array[Dictionary] = []  # The modelled bodies of Pim and Ballast: { upper, head, hip }.
 var _time: float = 0.0
+var _away: Node3D
+var _pim: Node3D
 var _sign: Label3D
 var _site: Node3D  # Shown once the quest is asked for.
 var _settling: int = SETTLE_FRAMES
@@ -120,6 +122,12 @@ static func build() -> QuillShip:
 			var size: Vector3 = CREW_SIZES[who]
 			CuteLook.add_blob_shadow(figure, Vector2(size.x, size.z) * 0.75)
 		root._solid(figure, CREW_SIZES[who] * Vector3(0.7, 1.0, 0.7))
+	root._pim = root._site.get_node("Pim")
+	root._away = _piece(root._site, "GoneHiding", SecondCase.spot(BreakfastCase.KEEPER), FACE_VIEW_DEG)
+	root._away.hide()
+	MaybeYardProps.drum(root._away, Vector3.UP * 0.55, 0.065, 1.1, BRASS)
+	MaybeYardProps.box(root._away, Vector3.UP * 1.1, Vector3(1.6, 0.53, 0.1), PAPER)
+	MaybeYardProps.words(root._away, GalleryQuests.line("board"), Vector3(0, 1.1, -0.06), COAT, 0.0023, Vector3(0, 180, 0))
 	root._sign = TunnelLook.label(SecondCase.line("map_label"), ClaimPatch.ground(SecondCase.LANDING) + Vector3.UP * 5.6, HULL)
 	root._site.add_child(root._sign)
 	return root
@@ -291,7 +299,8 @@ func _ready() -> void:
 	GameState.npc_moods_changed.connect(_mood)
 	_mood()
 	GameState.second_changed.connect(refresh)
-	GameState.breakfast_changed.connect(_show_time)
+	GameState.breakfast_changed.connect(refresh)
+	GameState.side_changed.connect(refresh)
 	GameState.quests_changed.connect(refresh)
 	refresh()
 
@@ -303,6 +312,8 @@ func _mood() -> void:
 func _process(delta: float) -> void:
 	if not _site.visible:
 		return
+	if _away.visible != GalleryQuests.pim_in_gallery(GameState):
+		refresh()
 	_live(delta)
 	_look_left_s -= delta
 	if _look_left_s <= 0.0:
@@ -321,9 +332,11 @@ func _show_time() -> void:
 func refresh() -> void:
 	_show_time()
 	_site.visible = SecondCase.open(GameState)
+	_away.visible = GalleryQuests.pim_in_gallery(GameState)
+	_pim.visible = not _away.visible
 	_waiting.clear()
 	for body: StaticBody3D in _solids:
-		if not _site.visible:
+		if not _site.visible or (body.get_parent() == _pim and _away.visible):
 			body.collision_layer = 0
 		elif body.collision_layer == 0:
 			_waiting.append(body)

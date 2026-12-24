@@ -260,6 +260,13 @@ static func _before_watches(farm: Node) -> void:
 		"beds": {"places": 34, "philippa": true, "bertram": true, "hush": true, "plan": "one", "b_shift": false, "night": 6, "given": true}}
 
 
+static func _before_colder(farm: Node) -> void:
+	_before_tower(farm)
+	_done(farm, SomewhereCase.QUEST_ID)
+	farm.second_state[SomewhereCase.KEY] = {"talked": true, "heard": SomewhereCase.PARTS.duplicate(),
+		"answer": SomewhereCase.total_m(), "improve": "stars", "stone": true, "choice": "stay", "day": 1, "done": true, "delivered": 0}
+
+
 func _cases() -> Array:
 	return [
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
@@ -310,6 +317,7 @@ func _cases() -> Array:
 		["opening_day", _before_opening, "pucker_stage", "q6"],
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
 		["seven_watches", _before_watches, "beds_stage", "settled"],
+		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
 	]
 
 

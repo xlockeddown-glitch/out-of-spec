@@ -161,6 +161,7 @@
     "twelve_hundred_tall": {"asked": "shuttle_terminal", "solved": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "a_small_cloud": {"asked": "the_maybe", "loose": "the_maybe", "timed": "the_maybe", "settled": "the_maybe"},
     "seven_watches": {"asked": "quiet_house_door", "timed": "quiet_house_door", "chosen": "quiet_house_door"},
+    "colder_said_the_robot": {"agreed": "nana_cave", "halved": "nana_cave", "bolted": "nana_cave", "found": "nana_cave"},
     "label_the_knob": {"asked": "shuttle_terminal", "dial_read": "shuttle_terminal", "doubled": "shuttle_terminal", "dial_labelled": "shuttle_terminal", "honest_hour": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "loudest_in_the_system": {"lent": "shuttle_terminal", "checked": "shuttle_terminal", "measured": "shuttle_terminal", "powered": "shuttle_terminal", "verdict": "shuttle_terminal", "shrunk": "shuttle_terminal"},
     "stations_last_log": { "read": "shuttle_terminal" },

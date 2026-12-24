@@ -1227,9 +1227,16 @@ func _use_survey(job: String) -> void:
 func _second_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or not SecondCase.open(GameState):
 		return {}
-	var use: Dictionary = SecondCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	var use: Dictionary = SecondCase.use_at(GameState.second_state, at)
 	if use.is_empty():
 		return {}
+	if use.who == BreakfastCase.KEEPER and GalleryQuests.pim_in_gallery(GameState):
+		# Ballast's reach overlaps the board. The captain stands farther away.
+		var ballast := SecondCase.spot(SecondCase.CLOCK_KEEPER)
+		if at.distance_to(ballast) > SecondCase.REACH_M:
+			return {}
+		use = SecondCase.use_at(GameState.second_state, ballast)
 	if use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
 		use.second = "breakfast"
 		use.verb = BreakfastCase.line("verb")

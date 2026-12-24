@@ -210,6 +210,8 @@ func _ready() -> void:
 		var garden := WinterGardenRoom.new()
 		_root.add_child(garden)
 		garden.build(self)
+	if area.id == LowerGallery.ID:
+		LowerGalleryRoom.new().build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:

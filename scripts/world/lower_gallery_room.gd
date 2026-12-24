@@ -1,0 +1,265 @@
+class_name LowerGalleryRoom
+extends Node3D
+
+const G := preload("res://scripts/world/lower_gallery.gd")
+const Q := preload("res://scripts/quest/gallery_quests.gd")
+const P := preload("res://scripts/world/maybe_yard_props.gd")
+const ICE := Color("#91daf4")
+const TINT: Array[Color] = [Color("#eb727c"), Color("#66dccc"), Color("#ffd076")]
+static var _scenery: PackedScene
+var scene: WalkAreaScene
+var slate := SubViewport.new()
+var chime := AudioStreamPlayer.new()
+var _passing: bool
+var _seen: String
+var _pim: NpcFigure
+
+# The small slate and the close view use the same drawing. One cell is two meters.
+class Plan extends Node2D:
+	const SCALE: int = 32
+	const PIXELS_PER_METER: float = SCALE / WalkArea.CELL_M
+	var radii: Dictionary[String, float] = {}
+
+	func update_rings(farm: Node) -> void:
+		radii.clear()
+		var heard: Dictionary = Q.readings(farm.side_state[Q.ID], farm)
+		for key: String in heard:
+			radii[key] = 2.0 * heard[key] * PIXELS_PER_METER
+		queue_redraw()
+
+	func _draw() -> void:
+		var area: WalkArea = WalkArea.get_area(G.ID)
+		draw_rect(Rect2(Vector2.ZERO, Vector2(19, 13) * SCALE), Color("#232538"))
+		for y: int in area.height():
+			for x: int in area.width():
+				if area.char_at(Vector2i(x, y)) == WalkArea.FLOOR:
+					draw_rect(Rect2(Vector2(x, y) * SCALE, Vector2.ONE * SCALE), Color("#536078"))
+		for key: String in radii:
+			var at: Vector2 = (Vector2(G.CELLS[key]) + Vector2.ONE * 0.5) * SCALE
+			var tint: Color = TINT[Q.POSTS.find(key)]
+			draw_arc(at, radii[key], 0, TAU, 256, Color(tint, 0.42), SCALE, true)
+			draw_arc(at, radii[key], 0, TAU, 256, tint, 2.0, true)
+		for key: String in G.CELLS:
+			if key.length() == 1:
+				var at: Vector2 = (Vector2(G.CELLS[key]) + Vector2.ONE * 0.5) * SCALE
+				draw_circle(at, 14, P.INK)
+				draw_string(ThemeDB.fallback_font, at + Vector2(-14, 8), key, HORIZONTAL_ALIGNMENT_CENTER, 28, 21, P.CREAM if key.is_valid_int() else TINT[Q.POSTS.find(key)])
+
+func build(parent: WalkAreaScene) -> void:
+	name = "LowerGalleryRoom"
+	scene = parent
+	scene._root.add_child(self)
+	scene._torch.visible = false
+	CoopWalkers.area_moved(G.ID, scene.walker.global_position, scene.walker.rotation.y, 0.0)
+	add_child(_fixed_scenery(scene.area))
+	chime.stream = SingingCaveSounds.CHIME
+	chime.volume_db = -24
+	add_child(chime)
+	for spot: String in G.CELLS:
+		var text: String = Q.line("nook" if spot.is_valid_int() else "post") % spot if spot.length() == 1 else Q.line(spot)
+		scene._click(scene.area.cell_to_world(G.CELLS[spot]), "[%s] %s" % [Controls.prompt(&"interact"), text], use.bind(spot), "gallery:" + spot, true)
+	for key: String in ["lamp", "3", "C", "map"]:
+		var light := OmniLight3D.new()
+		light.position = scene.area.cell_to_world(G.CELLS[key]) + Vector3.UP * 2.1
+		light.light_color = P.LAMP if key in ["lamp", "map"] else ICE
+		light.omni_range = 10
+		light.shadow_enabled = key == "lamp"
+		add_child(light)
+	slate.size = Vector2i(19, 13) * Plan.SCALE
+	slate.disable_3d = true
+	add_child(slate)
+	slate.add_child(Plan.new())
+	var face := Sprite3D.new()
+	face.texture = slate.get_texture()
+	face.pixel_size = 0.003
+	face.position = scene.area.cell_to_world(G.CELLS.map) + Vector3(0, 0.72, 0)
+	face.rotation_degrees.x = -54
+	add_child(face)
+	_seen = GameState.side_state[Q.ID].stage
+	GameState.side_changed.connect(_refresh)
+	_refresh()
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(_pim) and not Q.pim_in_gallery(GameState):
+		_pim.free()
+	var at: Vector3 = scene.area.cell_to_world(G.CELLS.tubes)
+	var near: bool = scene.walker.position.distance_to(at) < 1.9
+	for friend: Node3D in scene.friends.values():
+		near = near or friend.global_position.distance_to(at) < 1.9
+	if near and not _passing:
+		chime.play()
+	_passing = near
+
+func _refresh() -> void:
+	(slate.get_child(0) as Plan).update_rings(GameState)
+	slate.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var stage: String = GameState.side_state[Q.ID].stage
+	if stage != _seen and stage in ["bolted", "found"]:
+		for child: Node in get_children():
+			if child is SideCardUI:
+				child.queue_free()
+		scene._toast(Q.line(stage))
+		reveal(1 if stage == "bolted" else Q.second(GameState), stage == "bolted")
+	_seen = stage
+
+func reveal(nook: int, running: bool = false) -> void:
+	if is_instance_valid(_pim):
+		_pim.free()
+	if not Q.pim_in_gallery(GameState):
+		return
+	_pim = NpcFigure.make(BreakfastCase.KEEPER, true)
+	_pim.position = scene.area.cell_to_world(G.CELLS[str(nook)]) + Vector3(0.42, 0, -0.21)
+	_pim.rotation.y = -3 * PI / 4
+	_pim.get_node("NameTag").words = BreakfastCase.KEEPER.capitalize()
+	_pim.get_node("NameTag").position.y = 1.7
+	_pim.get_node("MoodIcon").hide()
+	add_child(_pim)
+	if running:
+		_bolt()
+		return
+	var laugh: Tween = _pim.create_tween().set_loops(5)
+	laugh.tween_property(_pim, "position:y", 0.13, 0.2).set_trans(Tween.TRANS_SINE)
+	laugh.tween_property(_pim, "position:y", 0.0, 0.4).set_trans(Tween.TRANS_BOUNCE)
+	laugh.finished.connect(_pim.queue_free)
+
+func use(spot: String) -> void:
+	if spot in ["tubes", "snacks"]:
+		scene._toast(Q.line(spot + "_hint"))
+		return
+	var stage: String = GameState.side_state[Q.ID].stage
+	if stage == "found" and spot.length() == 1:
+		var n: int = Q.daily_nook(GameState, GameClock.get_day_index())
+		var message: String = Q.line("hours" if spot in Q.POSTS else "empty")
+		if Q.pim_in_gallery(GameState):
+			if spot in Q.POSTS:
+				message = Q.line("report") % [spot, Q.said(spot, str(n))]
+			elif spot == str(n):
+				reveal(n)
+				message = Q.line(SomewhereCase.of(GameState.second_state).choice)
+		scene._toast(message)
+		return
+	var bit: int = -1
+	if stage == "agreed" and spot in ["lamp", "A"]:
+		bit = int(spot == "A")
+	elif stage in ["halved", "bolted"] and spot in Q.POSTS:
+		bit = Q.first_bit(stage) + Q.POSTS.find(spot)
+	if bit >= 0:
+		var reply: Variant = await FarmCommands.request(&"side_read", [Q.ID, bit])
+		if not is_inside_tree():
+			return
+		if not reply is Dictionary or not reply.ok:
+			scene._toast(WellUI.said_by(reply))
+			return
+	SideCardUI.open_for(self, Q.ID, Q.card.bind(spot))
+	if spot == "map" and get_child(-1) is SideCardUI:
+		var page := get_child(-1) as SideCardUI
+		var view := TextureRect.new()
+		view.texture = slate.get_texture()
+		view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		page._lines.get_parent().add_child(view)
+
+static func rock_top(area: WalkArea, cell: Vector2i) -> float:
+	var rise: float = SingingCaveRoom._wobble(cell)
+	for side: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i(-1, -1)]:
+		if not area.is_solid(cell + side):
+			return 0.3 + 0.6 * rise
+	return 2.2 + rise
+
+static func _fixed_scenery(area: WalkArea) -> Node3D:
+	if _scenery != null:
+		return _scenery.instantiate() as Node3D
+	var root := Node3D.new()
+	root.name = "Scenery"
+	for key: String in G.CELLS:
+		var prop: Node3D = P._group(root, key, area.cell_to_world(G.CELLS[key]))
+		if key.is_valid_int():
+			_curtain(prop, int(key))
+		elif key in Q.POSTS:
+			_post(prop, key)
+		else:
+			_prop(prop, key)
+	for y: int in area.height():
+		for x: int in area.width():
+			var cell := Vector2i(x, y)
+			var at: Vector3 = area.cell_to_world(cell)
+			if area.char_at(cell) == WalkArea.LEDGE:
+				var pit := P._group(root, "Pit%d_%d" % [x, y], at)
+				P.solid_box(pit, 2, 2)
+				for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					if area.char_at(cell + side) != WalkArea.LEDGE:
+						P.box(pit, Vector3(side.x, 0.14, side.y) * 0.96, Vector3(2, 0.52, 0.2), ICE, Vector3(0, side.x * 90, 0))
+			elif area.char_at(cell) == WalkArea.WALL and (x == 0 or y == 0) and rock_top(area, cell) > 2:
+				P.drum(root, at + Vector3.UP * 1.6, 0.65, 4.2, ICE, Vector3(0, 0, 6), 0.03)
+	for end: Vector2i in [G.UP, G.OUT]:
+		var ramp := P._group(root, "Slope" if end == G.UP else "Slide", area.cell_to_world(end))
+		P.box(ramp, Vector3(0, 0.2, 0), Vector3(1.88, 0.6, 1.3), P.WOOD, Vector3(0, 0, -23))
+		for z: float in [-0.67, 0.67]:
+			P.box(ramp, Vector3(0, 0.35, z), Vector3(1.9, 0.7, 0.12), P.BRASS, Vector3(0, 0, -23))
+	JoinedParts.solid(root)
+	for child: Node in root.find_children("*", "", true, false):
+		child.owner = root
+	_scenery = PackedScene.new()
+	_scenery.pack(root)
+	return root
+
+static func _curtain(prop: Node3D, n: int) -> void:
+	prop.rotation.y = PI / 2 if n in [6, 7] else 0.0
+	var tint: Color = TINT[(n - 1) % 3]
+	P.drum(prop, Vector3(0, 1.76, -0.82), 0.07, 1.86, P.BRASS, Vector3(0, 0, 90))
+	for i: int in 9:
+		var stripe: bool = (i % 2 == 0) != (i == n - 1)
+		P.box(prop, Vector3((i - 4) * 0.18, 0.84, -0.82 + 0.04 * (i % 2)), Vector3(0.21, 1.8, 0.2), P.CREAM if stripe else tint)
+	P.drum(prop, Vector3(0, 1, -0.65), 0.54, 0.08, P.INK, Vector3(90, 0, 0))
+	for i: int in n:
+		P.drum(prop, Vector3((i % 3 - 1) * 0.25, 1.25 - floori(i / 3.0) * 0.25, -0.59), 0.09, 0.06, P.CREAM, Vector3(90, 0, 0))
+
+static func _post(prop: Node3D, key: String) -> void:
+	prop.rotation.y = PI / 4
+	P.drum(prop, Vector3(0, 0.06, 0), 0.42, 0.22, P.INK, Vector3.ZERO, 0.29)
+	P.drum(prop, Vector3(0, 0.85, 0), 0.09, 1.4, P.BRASS)
+	P.drum(prop, Vector3(0, 1.46, 0.15), 0.11, 0.82, P.BRASS, Vector3(65, 0, 0), 0.45)
+	P.drum(prop, Vector3(0, 1.64, 0.53), 0.39, 0.03, P.INK, Vector3(65, 0, 0))
+	P.words(prop, key, Vector3(0, 1.66, 0.56), P.CREAM, 0.009, Vector3(-25, 0, 0))
+
+static func _prop(prop: Node3D, key: String) -> void:
+	match key:
+		"lamp":
+			P.drum(prop, Vector3(0, 0.08, 0), 0.42, 0.25, P.BRASS)
+			P.ball(prop, Vector3(0, 0.59, 0), Vector3(1.06, 0.91, 1.06), P.LAMP)
+			P.drum(prop, Vector3(0, 1.04, 0), 0.3, 0.19, P.BRASS, Vector3.ZERO, 0.13)
+		"map":
+			P.drum(prop, Vector3(0, 0.27, 0), 0.52, 0.66, P.WOOD, Vector3.ZERO, 0.34)
+			P.box(prop, Vector3(0, 0.64, -0.07), Vector3(1.93, 1.36, 0.14), P.BRASS, Vector3(-54, 0, 0))
+		"snacks":
+			P.drum(prop, Vector3(0, 0.22, 0), 0.38, 0.55, P.WOOD, Vector3.ZERO, 0.55)
+			for i: int in 7:
+				P.ball(prop, Vector3(0.32, 0.51, 0).rotated(Vector3.UP, i * TAU / 7), Vector3(0.29, 0.2, 0.29), P.LAMP)
+		"tubes":
+			for x: float in [-0.8, 0.8]:
+				P.drum(prop, Vector3(x, 0.92, 0), 0.07, 1.95, P.WOOD)
+			P.box(prop, Vector3(0, 1.89, 0), Vector3(1.84, 0.15, 0.2), P.BRASS)
+			for i: int in 6:
+				P.drum(prop, Vector3((i - 2.5) * 0.24, 1.13 + i * 0.08, 0), 0.087, 1.5 - i * 0.16, ICE)
+
+func _bolt() -> void:
+	var speed: float = Walker.SPEED_MPS - 1.0
+	_pim.speed_mps = speed
+	_pim.position = scene.area.cell_to_world(G.CELLS["1"])
+	var run: Tween = _pim.create_tween()
+	var last: Vector3 = _pim.position
+	for cell: Vector2i in G.route(Q.second(GameState)).slice(1):
+		var at: Vector3 = scene.area.cell_to_world(cell)
+		run.tween_callback(_pim.set.bind("rotation", Vector3(0, atan2(last.x - at.x, last.z - at.z), 0)))
+		run.tween_property(_pim, "position", at, WalkArea.CELL_M / speed)
+		last = at
+	run.finished.connect(_vanish)
+
+func _vanish() -> void:
+	_pim.queue_free()
+	if not GameSettings.reduced_effects():
+		var puff := MaybeShed.Puffs.new()
+		puff.position = _pim.position
+		for x: float in [-0.3, 0, 0.3]:
+			puff.add_puff(Vector3.RIGHT * x, ICE)
+		add_child(puff)
+		puff.create_tween().tween_callback(puff.queue_free).set_delay(0.55)
