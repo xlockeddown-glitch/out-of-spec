@@ -1,0 +1,135 @@
+class_name WhiteWalkRoom
+extends AiringCupboardProps
+
+const ICE := Color("#91b6da")
+const SNOW := Color("#fffef5")
+const GOLD := Color("#ffbf46")
+
+
+func build(area: WalkArea) -> void:
+	name = "WhiteWalk"
+	var snow: MeshInstance3D = made(self, "CrawlGroundSastrugi", _snow)
+	if not snow.mesh.has_meta("support"):
+		snow.mesh.set_meta("support", snow.mesh.create_trimesh_shape())
+	var ground := StaticBody3D.new()
+	var surface := CollisionShape3D.new()
+	surface.shape = snow.mesh.get_meta("support")
+	ground.add_child(surface)
+	add_child(ground)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-32, -58, 0)
+	sun.light_energy = 0.48
+	add_child(sun)
+	var path: Array[Vector3] = []
+	for cell: Vector2i in WhiteWalk.ROUTE:
+		path.append(area.cell_to_world(cell))
+	var offsets: Array[Vector3] = [Vector3.LEFT, Vector3.LEFT, Vector3.RIGHT * 0.9, Vector3.FORWARD * 1.4]
+	for i: int in path.size():
+		var at: Vector3 = path[i] + offsets[i]
+		if i == 0:
+			_solid(made(self, "CardPost", _post.bind(at)))
+		elif i < 3:
+			_solid(made(self, "Cairn%d" % i, _cairn.bind(at, i)))
+		else:
+			_solid(made(self, "HutDoor", _door.bind(at)))
+		made(self, "Lantern%d" % i, _lantern).position = at + Vector3.UP * (1.34 if i < 3 else 2.35)
+	_solid(made(self, "Snowman", _snowman.bind(area.cell_to_world(WhiteWalk.CELLS.snowman) + Vector3.FORWARD * 1.25)))
+	_solid(made(self, "BankExit", _arch.bind(area.cell_to_world(WhiteWalk.EXIT) + Vector3.FORWARD)))
+	_rope(path)
+
+
+# Short, steep lee faces split from the long backs where the wind changes direction.
+static func _ridge(t: float) -> float:
+	return maxf(0, 1.0 - absf(t) * (1.8 if t > 0 else 0.38))
+
+
+static func _snow(st: SurfaceTool) -> void:
+	var axis := PackedFloat32Array()
+	for i: int in range(-44, 45):
+		axis.append(i * 0.5 + signi(i) * pow(maxi(0, absi(i) - 36), 2) * 0.56)
+	var n: int = axis.size()
+	for z: float in axis:
+		for x: float in axis:
+			var wind: float = z + 0.23 * x + sin(x * 0.41 + z * 0.27)
+			var island: float = 1.25 * (1 - smoothstep(1, 6, Vector2(x - 2, z * 1.4).length()))
+			var ripples: float = _ridge(fposmod(wind + 3, 4.8) - 3) * (0.48 + 0.18 * sin(0.7 * x + z))
+			ripples += 0.32 * _ridge(fposmod(wind - 0.38 * x + 3, 6) - 3) * smoothstep(-1, 1, sin(x * 0.4))
+			var drift: float = smoothstep(0, 3, minf(minf(x + 12.8, 14.9 - x), 14.8 - z))
+			for nook: Vector2 in [Vector2(0, -12), Vector2(-9, -11)]:
+				drift *= smoothstep(2, 4, Vector2(x, z).distance_to(nook))
+			var far: float = maxf(-x, -z)
+			var rim: float = (2.4 + 0.55 * sin(wind) + 0.52 * cos(x * 0.7)) * smoothstep(15.9, 19.6, far)
+			rim += (0.57 + 0.23 * sin(wind)) * smoothstep(16.6, 18.4, maxf(x, z))
+			var y: float = rim + drift * (island + ripples + 0.09 * (1 + cos(wind * 3)))
+			st.set_color(ICE.lerp(SNOW, clampf(0.54 + ripples * 0.9 + sin(wind * 1.4) * 0.15, 0, 1)))
+			st.add_vertex(Vector3(x, y, z))
+	for row: int in n - 1:
+		for col: int in n - 1:
+			var k: int = n * row + col
+			for index: int in [k, k + 1, k + n, k + n, k + 1, k + n + 1]:
+				st.add_index(index)
+
+
+static func _post(st: SurfaceTool, at: Vector3) -> void:
+	UmbraCamp._tube(st, at, at + Vector3.UP * 1.35, Vector2.ONE * 0.12, RUST)
+	lump(st, at + Vector3(0, 1, 0.12), Vector3(0.64, 0.47, 0.09), PALE, 0.45)
+	lump(st, at + Vector3(0.12, 1.06, 0.17), Vector3(0.13, 0.13, 0.03), SOCK)
+
+
+static func _cairn(st: SurfaceTool, at: Vector3, count: int) -> void:
+	var h: float = 1.35 / (3 + count)
+	for j: int in 3 + count:
+		var width: float = 0.95 - j * 0.12
+		lump(st, at + Vector3(sin(j * 5.0) * 0.07, h * (j + 0.5), 0), Vector3(width, h * 1.13, width * 0.76), ROCK.lightened(0.1 * j), 0.84, Basis(Vector3.UP, j))
+
+
+static func _lantern(st: SurfaceTool) -> void:
+	lump(st, Vector3.UP * 0.25, Vector3(0.42, 0.56, 0.42), GOLD)
+	lump(st, Vector3.UP * 0.26, Vector3(0.35, 0.38, 0.46), SNOW)
+	for y: float in [0.0, 0.55]:
+		lump(st, Vector3.UP * y, Vector3(0.61, 0.17, 0.61), RUST)
+	lump(st, Vector3.UP * 0.67, Vector3(0.52, 0.2, 0.55), SNOW)
+
+
+static func _arch(st: SurfaceTool, at: Vector3) -> void:
+	lump(st, at, Vector3(3.3, 4.8, 1.2), ICE, 0.83)
+	lump(st, at + Vector3(0, 0, 0.34), Vector3(1.55, 3.85, 0.7), INK, 0.73)
+	lump(st, at + Vector3.UP * 2.03, Vector3(2.8, 0.75, 1.28), SNOW, 0.8)
+
+
+static func _door(st: SurfaceTool, at: Vector3) -> void:
+	_arch(st, at)
+	for i: int in range(-2, 3):
+		lump(st, at + Vector3(i * 0.27, 0.86, 0.69), Vector3(0.31, 1.85 - 0.1 * abs(i), 0.14), RUST.lightened(0.06 * (i & 1)), 0.38)
+	lump(st, at + Vector3(0.42, 0.88, 0.79), Vector3.ONE * 0.15, GOLD)
+
+
+static func _snowman(st: SurfaceTool, at: Vector3) -> void:
+	for i: int in 3:
+		lump(st, at + Vector3.UP * (0.39 + 0.63 * i), Vector3.ONE * (1.08 - 0.2 * i), SNOW, 1)
+	for side: int in [-1, 1]:
+		lump(st, at + Vector3(0.13 * side, 1.73, 0.28), Vector3.ONE * 0.09, INK)
+		for j: int in 6:
+			lump(st, at + Vector3(side * (0.36 + j * 0.09), 1 + j * j * 0.014, 0.13), Vector3(0.18, 0.39, 0.055), PALE, 0.55, Basis(Vector3.BACK, side * j * 0.1))
+		lump(st, at + Vector3(side * 0.64, 1.12, 0.18), Vector3(0.18, 0.18, 0.07), SOCK)
+	lump(st, at + Vector3(0, 1.61, 0.4), Vector3(0.14, 0.13, 0.37), SAND)
+
+
+func _rope(path: Array[Vector3]) -> void:
+	path[0] += Vector3.BACK * 4
+	var length_m: float = 0
+	for i: int in 3:
+		length_m += path[i].distance_to(path[i + 1])
+	var rope: MeshInstance3D = made(self, "ReturnRope", func(st: SurfaceTool) -> void:
+		for i: int in 4:
+			path[i] += Vector3(-0.84 if i < 2 else 0.84, 0.86, 0.74 if i in [1, 2] else 0.0)
+		for i: int in 3:
+			var last: Vector3 = path[i]
+			for j: int in 31:
+				var p: Vector3 = path[i].lerp(path[i + 1], j / 30.0) - Vector3.UP * 0.16 * sin(PI * (j % 5) / 5)
+				if j:
+					UmbraCamp._tube(st, last, p, Vector2.ONE * 0.045, SOCK, 6)
+				if j % 5 == 0:
+					UmbraCamp._tube(st, p + Vector3.DOWN, p + Vector3.UP * 0.15, Vector2.ONE * 0.06, RUST)
+				last = p)
+	rope.set_meta("length_m", length_m)

@@ -97,9 +97,9 @@ func test_seed_layers_with_and_without_the_site() -> String:
 		for i: int in mini(before.size(), after.size()):
 			var piece: Array = after[i]
 			var at: Vector2 = piece[1]
-			if piece.slice(0, 3) != before[i].slice(0, 3) or piece.slice(4) != before[i].slice(4) or (piece[3] != before[i][3] and not Site.covers(at, piece[2] + 3)):
+			if piece.slice(0, 3) != before[i].slice(0, 3) or (piece[0] in ["rolls", "snow"] and piece[4] != before[i][4]) or (piece[3] != before[i][3] and not Site.covers(at, piece[2] + 3)):
 				problem = "Moved %s to %s" % [before[i], piece]
-			if piece[3] and Site.covers(at, piece[2]):
+			if piece[3] and (Site.covers(at, piece[2]) or (piece.size() > 4 and piece[4])):
 				problem = "Still drawn %s" % [piece]
 		for cell: Vector2i in OrePocket.cells(world):
 			if Site.on_footprint(cell):
@@ -123,8 +123,9 @@ func _layers(world: int, paths: RefCounted, old: RefCounted) -> Array:
 	paths._forget()
 	SurfaceScatter.reset()
 	MapFillNear.reset()
-	var out: Array = old._laid(world)
-	out.append(["rolls", Vector2.ZERO, 0.0, false, hash([SurfaceScatter.props(world), BigScatter.props(world),
+	var rolls: Array = []
+	var out: Array = old._laid(world, rolls)
+	out.append(["rolls", Vector2.ZERO, 0.0, false, hash([rolls, SurfaceScatter.props(world), BigScatter.props(world),
 		EnvScatter.permanent_props(world), MapFillNear.rolled_layout(world), RoadEdges.pieces(world)])])
 	out.append(["snow", Vector2.ZERO, 0.0, false, FrostDressing.rolled_footprints(world)])
 	for rock: Vector2i in HillDressing.rocks(world):

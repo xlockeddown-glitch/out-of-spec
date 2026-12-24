@@ -200,6 +200,8 @@ func _ready() -> void:
 		_build_singing_cave_props()
 	if area.id == AiringCupboard.ID:
 		_build_airing_cupboard_props()
+	if area.id in [WhiteWalk.ID, RelayHut.ID]:
+		_build_white_walk_props()
 	if UmbraStone.post_of(area.id) > 0:
 		_build_umbra_stone_props()
 	if ElevatorRooms.has(area.id):
@@ -1310,6 +1312,13 @@ func _build_floor_and_walls() -> void:
 	add_child(_root)
 	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
 	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
+	if area.id in [WhiteWalk.ID, RelayHut.ID]:
+		for z: int in area.height():
+			for x: int in area.width():
+				var rim := Vector2i(x, z)
+				if area.is_solid(rim):
+					_root.add_child(_box_body("Wall", Vector3(2, 2, 2), area.cell_to_world(rim) + Vector3.UP))
+		return
 	var wall_mat: Material = _mat(area.look.get("wall", area.theme.get("wall", WALL_COLOR)))
 	# The cute look lays floor, walls, water and rubble as a few merged meshes (slice 469); the bodies are the same.
 	var merged: bool = CuteLook.enabled()
@@ -1559,6 +1568,22 @@ func _build_airing_cupboard_props() -> void:
 	for spot: String in AiringCupboard.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("see_" + spot)]
 		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, _toast.bind(AiringCupboard.line(spot)), "cupboard:" + spot, true)
+
+
+func _build_white_walk_props() -> void:
+	_torch.visible = false
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	if area.id == WhiteWalk.ID:
+		var walk := WhiteWalkRoom.new()
+		_root.add_child(walk)
+		walk.build(area)
+	else:
+		var hut := RelayHutRoom.new()
+		_root.add_child(hut)
+		hut.build(area)
+	for target: Array in area.targets():
+		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), WhiteWalk.line("see_" + target[1])]
+		_click(area.cell_to_world(target[2]), hint, _toast.bind(WhiteWalk.line(target[1])), area.id + ":" + target[1], true)
 
 
 func _build_umbra_stone_props() -> void:

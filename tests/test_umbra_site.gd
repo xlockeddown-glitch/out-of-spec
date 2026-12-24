@@ -185,7 +185,7 @@ func test_nothing_a_seed_puts_out_is_on_the_camp() -> String:
 				left_out[layer] = left_out.get(layer, 0) + 1
 			elif thing.size() > 4 and thing[4]:
 				if drawn:
-					bad.append("seed %d %s still drawn at the crack at %s" % [world_seed, layer, at])
+					bad.append("seed %d %s still drawn on reserved cells at %s" % [world_seed, layer, at])
 			elif not drawn and layer not in ["scatter", "env"] and not UmbraCamp.covers(at, FAR_M):
 				bad.append("seed %d %s missing at %s, off the camp" % [world_seed, layer, at])
 		for plant: HillDressing.Placed in HillDressing.plants(world_seed):
@@ -212,7 +212,7 @@ func test_nothing_a_seed_puts_out_is_on_the_camp() -> String:
 
 
 ## What `world_seed` lays on the whole map, as built: [layer, at, reach, whether it is drawn].
-func _laid(world_seed: int) -> Array[Array]:
+func _laid(world_seed: int, rolls: Array = []) -> Array[Array]:
 	var out: Array[Array] = []
 	var land := Node3D.new()
 	var scatter := SurfaceScatter.new()
@@ -225,7 +225,7 @@ func _laid(world_seed: int) -> Array[Array]:
 	for i: int in big.size():
 		var size: Vector3 = big[i]["size"]
 		var shown: bool = scatter.big._bodies[i].visible or not scatter.big._shapes[i].disabled
-		out.append(["big", big[i]["at"], minf(size.x, size.z) * 0.5, shown])
+		out.append(["big", big[i]["at"], minf(size.x, size.z) * 0.5, shown, big[i].cells.any(SnowBank.on_footprint)])
 	var env := EnvDressing.new()
 	land.add_child(env)
 	env.build(world_seed, 1)
@@ -237,22 +237,23 @@ func _laid(world_seed: int) -> Array[Array]:
 	land.add_child(outer)
 	outer.build(world_seed)
 	for i: int in outer.pieces.size():
-		out.append(["outer", outer.pieces[i]["at"], outer.pieces[i]["radius"], not outer._hidden.has(i)])
+		out.append(["outer", outer.pieces[i]["at"], outer.pieces[i]["radius"], not outer._hidden.has(i), outer.pieces[i].cells.any(SnowBank.on_footprint)])
 	var edges := FarmEdges.new()
 	edges.name = "FarmEdges"
 	land.add_child(edges)
 	edges.build(world_seed)
 	for i: int in edges.feet.size():
 		out.append(["edge", edges.feet[i]["at"], 0.0, not edges._hidden.has(i),
-			edges.feet[i].cells.any(CupboardCrack.on_footprint)])
+			edges.feet[i].cells.any(CupboardCrack.on_footprint) or edges.feet[i].cells.any(SnowBank.on_footprint)])
 	var borders := FarmBorders.new()
 	land.add_child(borders)
 	borders.build(world_seed)
 	for i: int in borders.stones.size():
 		var half: Vector3 = borders.stones[i]["size"]
-		out.append(["border stone", borders.stones[i]["at"], maxf(half.x, half.z), not borders._hidden.has(i)])
+		out.append(["border stone", borders.stones[i]["at"], maxf(half.x, half.z), not borders._hidden.has(i), borders.stones[i].cells.any(SnowBank.on_footprint)])
 	for i: int in borders.drifts.size():
-		out.append(["border drift", borders.drifts[i]["at"], 0.0, not borders._hidden.has(borders.stones.size() + i)])
+		out.append(["border drift", borders.drifts[i]["at"], 0.0, not borders._hidden.has(borders.stones.size() + i), borders.drifts[i].cells.any(SnowBank.on_footprint)])
+	rolls.append(hash([scatter._transforms, outer.pieces, edges.feet, borders.stones, borders.drifts]))
 	land.free()
 	return out
 

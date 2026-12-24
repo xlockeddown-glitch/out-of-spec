@@ -151,7 +151,7 @@ func _clear(body: PhobosWalker, a: Vector3, b: Vector3) -> bool:
 
 
 func _snow(scene: WalkAreaScene) -> String:
-	var snow := scene.find_child("Sastrugi", true, false) as MeshInstance3D
+	var snow := scene.find_child("CrawlGroundSastrugi", true, false) as MeshInstance3D
 	if not snow:
 		return "No drifts"
 	var faces := TriangleMesh.new()

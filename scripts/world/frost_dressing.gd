@@ -177,8 +177,19 @@ static func _layout(world_seed: int) -> Layout:
 		for piece: Dictionary in SurfaceScatter.props(world_seed) + BigScatter.props(world_seed):
 			for cell: Vector2i in piece.cells:
 				blockers.feet.append(Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M))
-		for piece: Dictionary in EnvScatter.permanent_props(world_seed) + MapFillNear.rolled_layout(world_seed):
-			blockers.feet.append(LandmarkDressing.footprint(piece.at, Vector2.ONE * float(piece.get("radius", 1.0))))
+		var outer := OuterFill.new()
+		outer.layout(world_seed)
+		var clear: Dictionary[Vector2i, bool] = FarmEdges.keep_clear(world_seed)
+		var anchors: Array[Dictionary] = FarmEdges.anchors(world_seed, outer.pieces)
+		var border: Dictionary = FarmBorders.layout(world_seed, clear, outer, anchors)
+		for group: Array in [EnvScatter.permanent_props(world_seed), MapFillNear.rolled_layout(world_seed),
+				outer.pieces, FarmEdges.layout_feet(world_seed, outer.pieces, clear, anchors), border.stones, border.drifts]:
+			for piece: Dictionary in group:
+				if BiomeData.biome_at(piece.at) == &"frost_flats":
+					blockers.feet.append(LandmarkDressing.footprint(piece.at, Vector2.ONE * float(piece.get("radius", 1.0))))
+		outer.free()
+		for piece: Dictionary in RoadEdges.pieces(world_seed):
+			blockers.feet.append(piece.foot)
 		var rock: int = -1
 		for label: String in layout.feet:
 			var kind: int = KIND_NAMES.find(label.get_slice("_", 0))
