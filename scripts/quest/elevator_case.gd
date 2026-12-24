@@ -27,7 +27,7 @@ const SWAP_AT: String = "f2"
 
 const KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
 	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong",
-	"up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong", "tea_day"]
+	"up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong", "tea_day", "seeds"]
 ## The floors whose plate was read, and the lobby once Merritt was told.
 const STOPS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "lobby"]
 const CAR_KEYS: Array[String] = ["from", "to", "left"]
@@ -40,6 +40,9 @@ const MAX_MISS: int = 1000000
 const MAX_WEIGHTS: int = 2000
 const MOST_M: int = 9999
 const PLATE_KG: int = 50
+## [PLACEHOLDER] Plantings in Ansel's trunk. Fixed here, so that a change to the data can't turn a
+## save away.
+const TRUNK_SEEDS: int = 12
 const PORT_PA := Vector2i(400, 1100)
 const ROOM_PA := Vector2i(60000, 80000)
 
@@ -77,13 +80,15 @@ static func clean() -> Dictionary:
 		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [], "wrong": {},
 		"up": FIRST, "swap_wrong": 0, "rested": false, "left": 0, "left_wrong": 0, "why": false, "stop_wrong": 0,
 		"tea_day": 0,
+		# Plantings left from the trunk on Floor 1, or -1 while nobody has opened it.
+		"seeds": -1,
 	}
 
 
 ## Books saved before `stops`, `wrong`, the two of the hotel's question, `rested`, the four of the
-## missing floor or `tea_day` get empty ones.
+## missing floor, `tea_day` or `seeds` get empty ones.
 static func filled(state: Dictionary) -> Dictionary:
-	if state.has_all(["stops", "wrong", "up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong", "tea_day"]):
+	if state.has_all(["stops", "wrong", "up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong", "tea_day", "seeds"]):
 		return state
 	var out: Dictionary = state.duplicate()
 	if not out.has("stops"):
@@ -101,6 +106,8 @@ static func filled(state: Dictionary) -> Dictionary:
 			out[key] = 0
 	if not out.has("why"):
 		out["why"] = false
+	if not out.has("seeds"):
+		out["seeds"] = -1
 	return out
 
 
@@ -433,9 +440,9 @@ static func _each_once(raw: Variant, known: Array[String]) -> bool:
 ## Why a saved elevator_state can't be loaded, or "". It can't see the save's clock (the farm is
 ## looked at first), so times still to come are left to mend().
 static func problem(raw: Variant) -> String:
-	# Exactly the keys of today, or without `tea_day`, then without the missing floor's four as well,
-	# `rested`, the hotel's two, `wrong` and `stops`; nothing between.
-	if not [0, 1, 5, 6, 8, 9, 10].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
+	# Exactly the keys of today, or without `seeds`, then without `tea_day` as well, the missing
+	# floor's four, `rested`, the hotel's two, `wrong` and `stops`; nothing between.
+	if not [0, 1, 2, 6, 7, 9, 10, 11].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
 		return "'elevator_state' must be a dictionary with exactly its own keys."
 	var state: Dictionary = raw
 	if not _one_of(state["stage"], ORDER):
@@ -503,6 +510,8 @@ static func problem(raw: Variant) -> String:
 		return "'elevator_state' has a bad 'why'."
 	if not _int_in(state.get("tea_day", 0), 0, MAX_DAY):
 		return "'elevator_state' has a bad 'tea_day'."
+	if not _int_in(state.get("seeds", -1), -1, TRUNK_SEEDS):
+		return "'elevator_state' has a bad 'seeds'."
 	return _reach_problem(state)
 
 
@@ -569,6 +578,8 @@ static func _reach_problem(state: Dictionary) -> String:
 		return "'elevator_state' has the top's plate too early."
 	if state.get("tea_day", 0) != 0 and (state["stage"] != "top" or not TOP in state["plates"]):
 		return "'elevator_state' has had tea before the top's plate was written."
+	if state.get("seeds", -1) != -1 and state["stage"] != "top":
+		return "'elevator_state' has the trunk open too early."
 	return ""
 
 

@@ -541,6 +541,9 @@ func nearest_target() -> Dictionary:
 	for target: Array in area.targets():
 		if target[0] == "cache" and state.is_looted(target[1]):
 			continue
+		# Ansel's trunk (slice 538b) has a place in the room before it stands there.
+		if target[0] == "elevator" and target[1] == ElevatorLasts.TRUNK and not ElevatorLasts.lasts(GameState.elevator_state):
+			continue
 		var d: float = _dist(area.cell_to_world(target[2]))
 		if d <= best_d:
 			best_d = d
@@ -1584,6 +1587,10 @@ func _update_elevator(delta: float) -> void:
 	var now: float = GameClock.elapsed_days
 	_elevator.update_car(book, now, delta)
 	_update_elevator_people(delta)
+	var trunk: Array = _interactions.get("elevator:" + ElevatorLasts.TRUNK, [])
+	if not trunk.is_empty() and trunk[1].enabled != ElevatorLasts.lasts(book):
+		trunk[1].enabled = not trunk[1].enabled
+		_hint_dirty = true
 	var running: bool = ElevatorCar.runs(book)
 	var board: bool = running and ElevatorCar.stands_at(book.car, now) == ElevatorRooms.place_of_id(area.id)
 	if _can_board == board and _running == running:
@@ -1652,13 +1659,18 @@ func _talk_in_elevator(id: String) -> void:
 func request_doze() -> Variant:
 	# The scene outlives the lever page, even if a guest closes it before the reply.
 	var book: Dictionary = GameState.elevator_state
-	_doze_note = {"day": GameClock.get_day_index(), "stage": book.stage,
-		"height": ElevatorCase.car_height(book.car, GameClock.elapsed_days), "slept": false, "accepted": false}
+	# A second press before the first answer shares its note, and its refusal must not lose the ride.
+	if _doze_note.get("day", -1) != GameClock.get_day_index():
+		_doze_note = {"day": GameClock.get_day_index(), "stage": book.stage,
+			"height": ElevatorCase.car_height(book.car, GameClock.elapsed_days), "slept": false, "accepted": false, "waiting": 0}
+	var note: Dictionary = _doze_note
+	note.waiting += 1
 	var answer: Variant = await FarmCommands.request(&"elevator_doze")
-	if not (answer is Dictionary and answer.get("ok", false)):
+	note.waiting -= 1
+	if answer is Dictionary and answer.get("ok", false):
+		note.accepted = true
+	elif is_same(note, _doze_note) and not note.accepted and note.waiting == 0:
 		clear_doze_note()
-	elif not _doze_note.is_empty():
-		_doze_note.accepted = true
 	return answer
 
 
@@ -1724,14 +1736,24 @@ func _use_elevator(station: String) -> void:
 	if _asleep_in_car():
 		_toast(_asleep_line())
 	elif station == "stool" and ElevatorTop.offered(GameState):
-		ElevatorCarUI.open_for(self)
-	elif station == ElevatorTop.SEAT and GameState.elevator_stage == ElevatorCase.TOP:
-		if not _busy:
+		# At dusk three cases stand open by the wall: the stool says where the trio is.
+		var away: String = ElevatorLasts.line("stool") if ElevatorLasts.music(GameState.elevator_state, GameClock.get_hour()) else ""
+		if away != "" and ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days):
+			_toast(away)  # The page is only for a car that stands.
+		else:
+			ElevatorCarUI.open_for(self, away)
+	elif GameState.elevator_stage == ElevatorCase.TOP and station in [ElevatorTop.SEAT, ElevatorLasts.TRUNK]:
+		# A second press by habit must not wipe Ansel's words: "Empty" is for whoever comes later.
+		var reading: bool = station == ElevatorLasts.TRUNK and _toast_left > 0.0 and _hint.text == ElevatorLasts.trunk_words()
+		if not _busy and not reading:
 			_busy = true
-			var answer: Variant = await FarmCommands.request(&"elevator_do", [ElevatorTop.TEA, "", ""])
+			var what: String = ElevatorTop.TEA if station == ElevatorTop.SEAT else ElevatorLasts.TRUNK
+			var answer: Variant = await FarmCommands.request(&"elevator_do", [what, "", ""])
 			if is_inside_tree():
 				_busy = false
 				_toast(WellUI.said_by(answer))
+	elif station == "desk" and GameState.elevator_stage == ElevatorCase.TOP:
+		_toast(ElevatorLasts.line("hotel"))
 	elif station == ElevatorTop.PLATE and ElevatorRooms.place_of_id(area.id) == ElevatorCase.TOP \
 			and GameState.elevator_state["stage"] == ElevatorCase.TOP:
 		if ElevatorTop.written(GameState.elevator_state):

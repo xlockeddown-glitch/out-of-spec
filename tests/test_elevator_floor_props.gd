@@ -26,6 +26,7 @@ const TALL: Dictionary[String, float] = {
 	"armchair": 1.04, "towel_shelf": 2.16, "key_cabinet": 1.92, "hotel_sign": 0.66, "trunk_wall": 2.43, "luggage_desk": 0.90, "tips_jar": 0.26,
 	"bell_case": 0.77, "padded_door": 2.33, "music_stands": 1.26, "instrument_cases": 1.87, "aerial": 3.30, "radio_bench": 1.64, "headphones": 0.385,
 	"sunrise_window": 2.87, "love_seat": 0.80, "kettle": 1.23, "cups": 0.60, "bed": 1.01, "lamp": 1.61,
+	"seed_trunk": 0.70, "horn_case": 0.47, "slide_case": 0.47, "fiddle_case": 0.45, "music_stand": 1.31,
 }
 ## Which pieces' fronts someone stands at.
 const FRONTS: Array[String] = [
@@ -200,7 +201,7 @@ func _check_rooms() -> String:
 		var prop: ElevatorFloorProps = ElevatorFloorProps.make(id)
 		var at: Dictionary[String, Vector3] = {}
 		for station: String in ElevatorRooms.CELLS[area.id]:
-			if station in ["desk", "case", "seat"]:  # In front of a piece of furniture, not on the wall.
+			if station in ["desk", "case", "seat", "trunk"]:  # In front of a piece of furniture, not on the wall.
 				if ElevatorRooms.CELLS[area.id][station] != ElevatorFurniture.KEEP_FREE[id][station]:
 					faults.append("%s has its %s away from the furniture's" % [id, station])
 				continue

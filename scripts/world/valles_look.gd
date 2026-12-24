@@ -62,6 +62,9 @@ static func add_band_wall(parent: Node3D, at: Vector3, size: Vector2, height: fl
 	wall.position = at
 	parent.add_child(wall)
 	var fallen_blocks: Array[Dictionary] = fallen_plan(at, size, world_seed, salt, floor_side, allow)
+	if CuteLook.enabled():
+		VallesStrata.build(wall, size, height, world_seed, salt, floor_side, fallen_blocks)
+		return wall
 	# Each fallen block sits in a notch cut into the wall's foot, so it shows (not buried in the rock).
 	var carves: Array[Dictionary] = []
 	for block: Dictionary in fallen_blocks:

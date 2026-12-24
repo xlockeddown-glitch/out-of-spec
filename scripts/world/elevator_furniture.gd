@@ -48,7 +48,8 @@ const KEEP_FREE: Dictionary[String, Dictionary] = {
 	"f4": {"tube": Vector2i(6, 1)},
 	"top": {"seat": Vector2i(2, 2), "person": Vector2i(3, 2)},
 }
-## Floor 1's trunk, not built yet: against the east wall, 0.6 m deep, about a metre long, centred here.
+## Floor 1's trunk (ElevatorRoom draws it, from stage "top" on): against the east wall, 0.6 m deep, a
+## metre long, centred here.
 const TRUNK_AT := Vector2(6.65, 0.9)
 const TRUNK_SIZE := Vector2(0.6, 1.0)
 ## Where people will stand, and no box may. Floor 2 is the Penhallows, behind the desk, close together and
