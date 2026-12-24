@@ -125,7 +125,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
+const CHECKS: Array[String] = ["side_stage", "field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -1117,6 +1117,8 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 		ids.append(id)
 		if str(step.get("check", "")) == "quest_job" and (not step.get("quest") is String or step["quest"] == ""):
 			return "step '%s' looks for a quest's job and names no quest." % id
+		if step.get("check") == "side_stage" and not SideCase.valid_check(step):
+			return "Invalid side quest or stage in step '%s'." % id
 		if str(step.get("check", "")) == "relay_spool":
 			if not step.get("species") is String or step["species"] == "":
 				return "step '%s' checks the relay spool and names no species." % id
@@ -1237,6 +1239,9 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 	var closed: Dictionary = quest.get("closed_when", {})
 	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "lift_repaired" and not _names_repairable_lift(closed):
 		return "its closed_when checks lift_repaired for a lift nobody can repair."
+	for condition: Dictionary in [offer, closed]:
+		if str(condition.get("when", "")).trim_prefix(NOT_PREFIX) == "side_stage" and not SideCase.valid_check(condition):
+			return "Invalid side quest or stage in offer."
 	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(closed):
 		return "its closed_when checks probe_read for a read nobody can make."
 	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "field_calibrated" and not _names_field_calibration(closed):
@@ -1630,6 +1635,8 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			return int(farm.lab_size) + (1 if growing else 0)
 		"count":
 			return _count_rows(farm, str(step.get("log", "")), step.get("where", {}))
+		"side_stage":
+			return int(SideCase.valid_check(step) and farm.side_state[step.quest].stage in step["is"])
 		"state_is":
 			var state: String = str(step.get("state", ""))
 			var wanted: Variant = step.get("is", "")

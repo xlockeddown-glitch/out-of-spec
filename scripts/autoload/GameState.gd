@@ -35,6 +35,7 @@ signal pucker_changed  # Pucker Lake (slice 481)
 signal burrow_end_changed  # Burrow End: the keeper's book and Taddy's letter (slice 507)
 signal elevator_changed  # The Slowest Elevator (slice 530)
 signal umbra_changed  # Slice 560: The Umbra Society
+signal side_changed
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal line_changed  # A line of your own: the cards, the plan and the Standard-Bearer
@@ -713,6 +714,8 @@ var elevator_swap: String:
 var elevator_vigil: String:
 	get:
 		return "done" if elevator_state["rested"] or ElevatorMeeting.phase_now(elevator_state) == "over" else ""
+var side_state: Dictionary = SideCase.clean()
+
 ## Slice 560: The Umbra Society: see UmbraCase.
 var umbra_state: Dictionary = UmbraCase.clean()
 var umbra_stage: String:
@@ -1902,6 +1905,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"certainty_state",
 	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
+	"side_state",
 	"umbra_state",  # Slice 560
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -2378,6 +2382,10 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: float = NAN
 	var umbra_problem: String = UmbraCase.problem(data["umbra_state"], umbra_now) if data.has("umbra_state") else ""
 	if umbra_problem != "":
 		return umbra_problem
+	if data.has("side_state"):
+		var side_problem: String = SideCase.problem(data["side_state"], null if now is float and is_nan(now) else now)
+		if side_problem != "":
+			return side_problem
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2884,6 +2892,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	burrow_end_changed.emit()
 	elevator_changed.emit()
 	umbra_changed.emit()  # Slice 560
+	side_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
@@ -3090,6 +3099,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			burrow_end_state = BurrowCase.filled(value)
 		elif field == "umbra_state":  # Slice 560
 			umbra_state = UmbraCase.filled(value)
+		elif field == "side_state":
+			side_state = SideCase.filled(value)
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
@@ -20380,3 +20391,26 @@ func certainty_quests() -> void:
 		return
 	if QuestEngine.update(self, players_present(), true, {}, CertaintyCase.QUESTS):
 		quests_changed.emit()
+
+
+# --- Side quests (slice 600) --------------------------------------------------
+
+func side_quests() -> void:
+	if FarmCommands.guest:
+		return
+	var ids: Array[String] = SideCase.KEYS.filter(func(id: String) -> bool:
+		return DataManager.has_record(QuestEngine.TABLE, id, QuestEngine.SECTION))
+	if not ids.is_empty() and QuestEngine.update(self, players_present(), true, {}, ids):
+		quests_changed.emit()
+
+func side_step(quest: String, step: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "step", step)
+
+func side_read(quest: String, thing: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "read", thing)
+
+func side_answer(quest: String, value: float, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "answer", value)
+
+func side_choose(quest: String, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "choose", pick)

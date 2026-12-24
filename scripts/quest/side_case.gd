@@ -1,0 +1,145 @@
+class_name SideCase
+extends RefCounted
+## Register a SideRules script in RULES. In data/quests.json use "side": true, "queue": false,
+## rewards of 0 credits, 60 to 100 lab_xp and 1 quest_points. Add the quest's places to
+## data/quest_places.json and a case to tests/test_load_offers.gd.
+
+const KEYS: Array[String] = [
+	"twelve_hundred_tall", "the_goat_ate_the_small_print", "nine_out_of_ten", "the_hill_breathes",
+	"geralds_thirty", "eight_months_late", "seven_watches", "a_small_cloud", "the_tray_that_stood_still",
+	"soup_for_a_spider", "the_well_that_wandered", "the_honest_dipstick", "colder_said_the_robot",
+	"nana_says_its_in_tune", "soup_for_two",
+]
+const RULES: Dictionary = {}
+static var test_rules: Dictionary = {}
+const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
+const THINGS: int = 10
+const MAX_FOUND: int = (1 << THINGS) - 1
+const MAX_VALUE: float = 1000000.0
+const MAX_WAIT: float = 122.0
+const MAX_DAY: float = 9007199254740991.0  # Last day before doubles skip whole days.
+const MAX_ID: int = 64
+const WRONG_DAYS: float = 1.0 / GameClock.HOURS_PER_DAY
+
+static func rules(quest: String) -> SideRules:
+	var script: Variant = test_rules.get(quest, RULES.get(quest))
+	return script.new() if script != null else null
+
+static func words(key: String) -> String:
+	return str(DataManager.get_value(&"side_quests", "card/" + key))
+
+static func seeded(farm: Node, quest: String, thing: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:side:%s:%d" % [farm.world_seed, quest, thing])
+	return rng
+
+static func clean() -> Dictionary:
+	return filled({})
+
+## Only after validation. JSON brings whole numbers back as floats.
+static func filled(raw: Dictionary) -> Dictionary:
+	var book: Dictionary = {}
+	for quest: String in KEYS:
+		var row: Dictionary = EMPTY.merged(raw.get(quest, {}), true)
+		row.found = int(row.found)
+		book[quest] = row
+	return book
+
+static func problem(raw: Variant, now: Variant) -> String:
+	if not UmbraCase._only_from(raw, KEYS):
+		return "Unknown side quest or invalid book."
+	for quest: String in raw:
+		if not raw[quest] is Dictionary or not raw[quest].keys().all(func(key: Variant) -> bool: return key is String):
+			return "Missing row for " + quest
+		var row: Dictionary = EMPTY.merged(raw[quest], true)
+		if row.size() != EMPTY.size() or not (row.stage is String and row.pick is String and row.by is String):
+			return "Invalid fields for " + quest
+		if row.by.length() > MAX_ID or not UmbraCase._int_in(row.found, 0, MAX_FOUND):
+			return "Invalid player or readings for " + quest
+		if not UmbraCase._float_in(row.value, -MAX_VALUE, MAX_VALUE) or not UmbraCase._float_in(row.wait_until, 0.0, MAX_DAY):
+			return "Invalid number for " + quest
+		if row.wait_until > 0.0 and now != null and row.wait_until > now + MAX_WAIT:
+			return "Too long a wait for " + quest
+		if row.stage == "":
+			if row.pick != "" or row.found != 0 or row.value != 0.0 or row.wait_until != 0.0 or row.by != "":
+				return "Unstarted quest has progress for " + quest
+			continue
+		var rule: SideRules = rules(quest)
+		if rule == null or row.stage not in rule.stages() or (row.pick != "" and row.pick not in rule.picks(row.stage)):
+			return "Unknown stage or choice for " + quest
+	return ""
+
+static func valid_check(check: Dictionary) -> bool:
+	var quest: Variant = check.get("quest")
+	var wanted: Variant = check.get("is")
+	if not quest is String or quest not in KEYS or not wanted is Array or wanted.is_empty():
+		return false
+	var rule: SideRules = rules(quest)
+	for stage: Variant in wanted:
+		if not stage is String or (rule != null and stage != "" and stage not in rule.stages()):
+			return false
+	return true
+
+static func act(farm: Node, who: String, quest: String, action: String, arg: Variant) -> Dictionary:
+	var refused: Dictionary = {"ok": false, "line": words("refused")}
+	if FarmCommands.guest or who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
+		return refused
+	if quest not in KEYS or (action == "read" and (arg < 0 or arg >= THINGS)) \
+			or (action == "answer" and not UmbraCase._float_in(arg, -MAX_VALUE, MAX_VALUE)) \
+			or (action == "step" and arg not in ["talk", "open", "serve", "play"]):
+		return refused
+	var rule: SideRules = rules(quest)
+	if rule == null:
+		return refused
+	var old: Dictionary = farm.side_state[quest]
+	var why: String = rule.place_problem(farm, who, old.stage, action, arg)
+	if why != "":
+		return {"ok": false, "line": why}
+	var row: Dictionary = old.duplicate()
+	var result: Dictionary = {}
+	var wrong: bool = false
+	match action:
+		"step":
+			result = rule.step(farm, row, arg)
+		"read":
+			row.found |= 1 << arg
+			result = rule.read(farm, row, arg)
+			if old.found & (1 << arg) and result.has("line"):
+				return {"ok": true, "line": result.line}
+		"answer":
+			if GameClock.waits_within(WRONG_DAYS):
+				return {"ok": false, "line": GameState.NO_TIME_TONIGHT}
+			result = rule.judge(farm, row, arg)
+			if not result.has("right"):
+				return refused
+			wrong = not result.right
+			row = old.duplicate()
+			row.value = arg
+			if not wrong:
+				row.stage = result.stage
+			result = result.merged({"row": row}, true)
+		"choose":
+			if arg == "" or arg not in rule.picks(old.stage):
+				return refused
+			if old.pick != "" and GameClock.elapsed_days >= old.wait_until:
+				return {"ok": false, "line": words("late")}
+			result = rule.choose(farm, row, arg)
+			if result.has("row"):
+				result.row.pick = arg
+				result.row.wait_until = float(GameClock.get_day_index()) if old.pick == "" else old.wait_until
+	if not result.has("row"):
+		return refused
+	row = result.row
+	if action == "read":
+		row.found = old.found | (1 << arg)
+	row.by = who
+	if row.size() != EMPTY.size() or problem({quest: row}, GameClock.elapsed_days) != "":
+		return refused
+	farm.side_state[quest] = row
+	farm.side_changed.emit()
+	if row.stage != old.stage:
+		farm.side_quests()
+	if wrong:
+		GameClock.advance(WRONG_DAYS)
+		return {"ok": false, "line": ("%s %s" % [result.line, result.hint]).strip_edges()}
+	return {"ok": true, "line": result.line}

@@ -1,0 +1,243 @@
+extends RefCounted
+
+const Farm := preload("res://scripts/autoload/GameState.gd")
+const ID: String = "soup_for_two"
+const HOST: String = GameState.HOST_PLAYER_ID
+const QUEST: Dictionary = {
+	"id": ID, "kind": "story", "title": "Soup", "giver": "lin", "scope": "farm", "side": true, "queue": false,
+	"offer": {"when": "side_stage", "quest": ID, "is": ["read", "ask", "pick", "done"]},
+	"steps": [{"id": "eat", "text": "Eat.", "check": "side_stage", "quest": ID, "is": ["done"]}],
+	"rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1},
+}
+
+class Soup extends SideRules:
+	func stages() -> Array[String]:
+		return ["read", "ask", "pick", "done"]
+
+	func picks(stage: String) -> Array[String]:
+		var options: Array[String] = ["pea", "bean"]
+		return options if stage in ["pick", "done"] else []
+
+	func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
+		var walkers: Node = farm._walkers()
+		if not (walkers.is_out_on_farm(who) or walkers.is_in_area(who, BurrowEnd.ID) or walkers.on_moon.has(who)):
+			return "Walk here."
+		match act:
+			"step":
+				if stage == "" and arg == "talk":
+					return ""
+			"read":
+				if stage != "" and arg < 3:
+					return ""
+			"answer":
+				if stage in ["pick", "done"]:
+					return "It was six."
+				if stage == "ask":
+					return ""
+			"choose":
+				if stage in ["pick", "done"]:
+					return ""
+		return "Wait."
+
+	func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
+		row.stage = "read"
+		return {"row": row, "line": "Look."}
+
+	func read(farm: Node, row: Dictionary, thing: int) -> Dictionary:
+		if row.found == 7:
+			row.stage = "ask"
+		return {"row": row, "line": str(SideCase.seeded(farm, ID, thing).randi())}
+
+	func judge(_farm: Node, _row: Dictionary, value: float) -> Dictionary:
+		return {"right": value == 6.0, "stage": "pick", "line": "Six!" if value == 6.0 else "Try again.", "hint": "Add them."}
+
+	func choose(_farm: Node, row: Dictionary, _pick: String) -> Dictionary:
+		row.stage = "done"
+		return {"row": row, "line": "Enjoy."}
+
+static func fixture(body: Callable) -> String:
+	var table: Dictionary = DataManager._records[&"quests"]
+	var shipped: Dictionary = table.quests
+	table.quests = {StringName(ID): QUEST}
+	SideCase.test_rules[ID] = Soup
+	var result: Variant = body.call()
+	SideCase.test_rules.erase(ID)
+	table.quests = shipped
+	return result if result is String else "Fixture stopped early."
+
+func _solo(body: Callable) -> String:
+	var farm := Farm.new()
+	farm.build_registry()
+	farm.set_world_seed(600)
+	farm.walkers_node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	farm.walkers_node.out[HOST] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	var held: Array = [GameClock.elapsed_days, GameClock.morning_waits, FarmCommands.guest]
+	GameClock.elapsed_days = 0.25
+	GameClock.morning_waits = true
+	FarmCommands.guest = false
+	var result: String = fixture(body.bind(farm))
+	GameClock.elapsed_days = held[0]
+	GameClock.morning_waits = held[1]
+	FarmCommands.guest = held[2]
+	farm.walkers_node.free()
+	farm.free()
+	return result
+
+func test_solo() -> String:
+	return _solo(func(farm: Farm) -> String:
+		var heard: Array = []
+		farm.side_changed.connect(func() -> void: heard.append([farm.side_state[ID].value, GameClock.elapsed_days]))
+		var cr: int = farm.credits
+		var xp: int = farm.lab_xp
+		if not farm.side_step(ID, "talk").ok or not farm.quest_state.has(ID):
+			return "No quest after talking."
+		for thing: int in 3:
+			var reply: Dictionary = farm.side_read(ID, thing)
+			var saved: Dictionary = farm.side_state.duplicate(true)
+			if not reply.ok or reply != farm.side_read(ID, thing) or saved != farm.side_state or heard.size() != thing + 2:
+				return "Repeated reading changed the book."
+		if farm.side_state[ID].found != 7 or GameClock.elapsed_days != 0.25:
+			return "Three free readings expected."
+		var wrong: Dictionary = farm.side_answer(ID, 4.0)
+		if wrong.ok or not wrong.line.contains("Add them.") or heard.size() != 5 or heard.back() != [4.0, 0.25]:
+			return "The signal must see the written answer before the hour passes."
+		if not farm.side_answer(ID, 6.0).ok or not farm.side_choose(ID, "pea").ok or heard.size() != 7:
+			return "The answer or first choice failed."
+		if absf(GameClock.elapsed_days - 0.25 - 1.0 / 24.0) > 1e-9 or farm.side_state[ID].wait_until != 1.0:
+			return "Wrong cost or deadline."
+		GameClock.elapsed_days = 0.99
+		if not farm.side_choose(ID, "bean").ok or farm.side_state[ID].wait_until != 1.0:
+			return "Could not change the choice on its first day."
+		GameClock.elapsed_days = 1.0
+		if farm.side_choose(ID, "pea").ok or farm.side_state[ID].pick != "bean" or heard.size() != 8:
+			return "The choice changed the next day."
+		return "" if farm.lab_xp == xp + 60 and farm.credits == cr and QuestEngine.is_done(farm, ID) else "Wrong payment.")
+
+func test_free_guards() -> String:
+	return _solo(func(farm: Farm) -> String:
+		var heard: Array = []
+		farm.side_changed.connect(func() -> void: heard.append(true))
+		farm.walkers_node.out["away"] = []
+		var replies: Array = [farm.side_step(ID, "talk", "away"), farm.side_step("other", "talk"),
+			farm.side_step(ID, "bogus"), farm.side_answer(ID, 6.0), farm.side_step(ID, "open")]
+		FarmCommands.guest = true
+		replies.append(farm.side_step(ID, "talk"))
+		FarmCommands.guest = false
+		farm.local_player_id = farm.MANAGER_ID
+		farm.walkers_node.out[farm.MANAGER_ID] = []
+		replies.append(farm.side_step(ID, "talk", farm.MANAGER_ID))
+		farm.local_player_id = HOST
+		farm.robots[HOST] = {}
+		replies.append(farm.side_step(ID, "talk"))
+		farm.robots.clear()
+		farm.walkers_node.out.clear()
+		replies.append(farm.side_step(ID, "talk"))
+		farm.walkers_node.out[HOST] = []
+		if farm.side_state != SideCase.clean():
+			return "A refused talk wrote a row."
+		for pair: Array in [["read", -1], ["read", 10], ["read", 3], ["choose", "bogus"],
+				["answer", NAN], ["answer", INF], ["answer", 1000001.0], ["answer", -1000001.0]]:
+			farm.side_state[ID].stage = {"read": "read", "choose": "pick", "answer": "ask"}[pair[0]]
+			replies.append(farm.call("side_" + pair[0], ID, pair[1]))
+		if GameClock.elapsed_days != 0.25 or replies.any(func(r: Dictionary) -> bool: return r.ok or r.line == ""):
+			return "A free refusal failed."
+		GameClock.elapsed_days = 0.99
+		for answer: float in [6.0, 4.0]:
+			if farm.side_answer(ID, answer) != {"ok": false, "line": GameState.NO_TIME_TONIGHT}:
+				return "The evening gave away the answer."
+		var want: Dictionary = SideCase.clean()
+		want[ID].stage = "ask"
+		return "" if heard.is_empty() and farm.side_state == want and GameClock.elapsed_days == 0.99 else "Refusal had effects.")
+
+func test_book_and_check_limits() -> String:
+	return fixture(func() -> String:
+		for day: float in [-1.0, 0.0, 500.0]:
+			if SideCase.problem(SideCase.clean(), day) != "":
+				return "Empty book refused."
+		var limits: Dictionary = {"stage": "done", "found": 1023, "value": -1000000.0, "wait_until": 122.0, "by": "x".repeat(64)}
+		if SideCase.problem({ID: limits}, 0.0) != "":
+			return "Valid limits refused."
+		for pair: Array in [["found", 1024], ["found", -1], ["found", true], ["found", 0.5], ["unknown", 1],
+				["value", 1e300], ["value", -1000001.0], ["value", INF], ["value", NAN], ["value", 1],
+				["wait_until", 123.0], ["wait_until", -0.1], ["by", "x".repeat(65)], ["by", false],
+				["stage", "bad"], ["pick", "bean"], ["pick", "bad"]]:
+			var row: Dictionary = {"stage": "ask"}
+			row[pair[0]] = pair[1]
+			if SideCase.problem({ID: row}, 0.0) == "":
+				return "Accepted %s." % [pair]
+		for book: Dictionary in [{"other": {}}, {ID: {"pick": "pea"}}, {ID: {"found": 1}}, {ID: false}]:
+			if SideCase.problem(book, null) == "":
+				return "Accepted %s." % book
+		if SideCase.problem({ID: {"stage": "ask", "wait_until": 1e300}}, null) == "":
+			return "A huge day loaded without a clock."
+		if SideCase.problem({ID: {"stage": "ask", "wait_until": 123.0}}, null) != "":
+			return "Assumed a clock."
+		for bad: Dictionary in [{"quest": "x"}, {"is": []}, {"is": ["other"]}]:
+			var quest: Dictionary = QUEST.duplicate(true)
+			quest.steps[0].merge(bad, true)
+			if QuestEngine.data_problem(quest) == "":
+				return "Invalid check passed."
+		return QuestEngine.data_problem(QUEST))
+
+func test_saves() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var result: String = fixture(func() -> String:
+		var full: Dictionary = SideCase.clean()
+		full[ID].merge({"stage": "done", "value": 6.0, "pick": "pea", "found": 7, "wait_until": 1.0, "by": HOST}, true)
+		GameState.side_state = full
+		var saved: Dictionary = SaveGame.snapshot().duplicate(true)
+		var broken: Dictionary = saved.duplicate(true)
+		broken.farm.side_state[ID].wait_until = broken.clock.elapsed_days + 123.0
+		if SaveGame.restore(broken) == "" or GameState.side_state != full:
+			return "A bad book loaded."
+		for missing: String in ["", "by", ID, "side_state"]:
+			var want: Dictionary = full.duplicate(true)
+			if missing == "by":
+				saved.farm.side_state[ID].erase("by")
+				want[ID].by = ""
+			elif missing == ID:
+				saved.farm.side_state.erase(ID)
+				want = SideCase.clean()
+			elif missing == "side_state":
+				saved.farm.erase(missing)
+				want = SideCase.clean()
+			GameState.side_state = SideCase.clean() if missing == "" else full
+			var heard: Array = []
+			var hear: Callable = func() -> void: heard.append(GameState.side_state.duplicate(true))
+			GameState.side_changed.connect(hear)
+			var why: String = SaveGame.restore(saved.duplicate(true))
+			GameState.side_changed.disconnect(hear)
+			if heard != [want] or why != "" or GameState.side_state != want or SaveGame.snapshot().farm.side_state != want:
+				return "Load missing '%s' failed. %s" % [missing, why]
+		var parsed: Dictionary = JSON.parse_string(JSON.stringify(full))
+		if SideCase.problem(parsed, 0.0) != "" or SideCase.filled(parsed) != full or not SideCase.filled(parsed)[ID].found is int:
+			return "JSON round trip failed."
+		return "")
+	var restored: String = SaveGame.restore(held)
+	return result + restored
+
+func test_command_types() -> String:
+	for task: Array in [[&"side_step", "talk"], [&"side_read", 0], [&"side_answer", 6.0], [&"side_choose", "pea"]]:
+		if FarmCommands.problem(task[0], [ID, task[1]]) != "" or task[0] not in CoopWalkers.ON_FOOT:
+			return "Missing command."
+		for bad: Variant in [[], {}, true]:
+			if FarmCommands.problem(task[0], [ID, bad]) == "":
+				return "Accepted a bad argument."
+	return ""
+
+func test_no_real_quests() -> String:
+	var before: Dictionary = GameState.quest_state.duplicate(true)
+	var book: Dictionary = GameState.side_state.duplicate(true)
+	GameState.side_quests()
+	for id: String in SideCase.KEYS:
+		if SideCase.problem({id: {"stage": "ask"}}, null) == "" or GameState.side_step(id, "talk").ok \
+				or GameState.side_read(id, 0).ok or GameState.side_answer(id, 6.0).ok or GameState.side_choose(id, "pea").ok:
+			return "Unexpected rules for " + id
+	return "" if GameState.quest_state == before and GameState.side_state == book else "The real log changed."
+
+func test_rules_without_their_own_check_refuse() -> String:
+	var bare := SideRules.new()
+	for act: Array in [["step", "talk"], ["read", 0], ["answer", 6.0], ["choose", "pea"]]:
+		if bare.place_problem(null, "", "ask", act[0], act[1]) != SideCase.words("refused") or SideCase.words("refused") == "":
+			return "A quest without its own check lets '%s' through." % act[0]
+	return ""
