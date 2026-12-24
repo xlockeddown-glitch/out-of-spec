@@ -31,7 +31,7 @@ func _layout(camp: UmbraCamp, cast: UmbraCast, solids: Array[StaticBody3D]) -> S
 			var offset: Vector2 = at - camp.CENTER
 			if offset.distance_to(Geometry2D.get_closest_point_to_segment(offset, from, end)) < 1.2:
 				return "Person %d blocks the way to %s." % [i, end]
-		for distance: float in [2.0, 5.0]:
+		for distance: float in [0.7, 5.0]:
 			cast.show_tags(at + Vector2.RIGHT * distance, null)
 			if person.get_node("NameTag").visible != (distance < 2.5 or i < 2):
 				return "Wrong tag %d at %s m." % [i, distance]
@@ -102,6 +102,27 @@ func test_people_wait_for_clear_ground_then_clap_once() -> String:
 	return problem
 
 
+## Beside each member, a little on the side of the nearest other one: the prompt and the only
+## tag among the nine name the same person.
+func _between_two(farm: Node) -> String:
+	for i: int in range(UmbraQuests.FIRST_MEMBER, UmbraQuests.BOARD):
+		var other: int = -1
+		for j: int in range(UmbraQuests.FIRST_MEMBER, UmbraQuests.BOARD):
+			if j != i and (other < 0 or UmbraQuests.spot(i).distance_to(UmbraQuests.spot(j)) < UmbraQuests.spot(i).distance_to(UmbraQuests.spot(other))):
+				other = j
+		var at: Vector2 = UmbraQuests.spot(i).move_toward(UmbraQuests.spot(other), UmbraQuests.spot(i).distance_to(UmbraQuests.spot(other)) * 0.45)
+		await _world._stand(at)
+		# Where the walker really came to stand decides who is nearest.
+		farm._society.show_tags(ClaimCase.foot_of(GameState, GameState.local_player_id), null)
+		var named: Array[int] = []
+		for j: int in range(UmbraQuests.FIRST_MEMBER, UmbraQuests.BOARD):
+			if farm._society.people[j].get_node("NameTag").visible:
+				named.append(j)
+		if named.size() != 1 or named[0] not in [i, other] or farm._umbra_target().get("umbra") != named[0]:
+			return "Between %d and %d the tags name %s, the prompt %s." % [i, other, named, farm._umbra_target().get("umbra")]
+	return ""
+
+
 func test_opening_the_camp_and_talking_on_foot() -> String:
 	var saved: Dictionary = _world._saved()
 	var farm: Node = await _world._open_farm()
@@ -129,11 +150,16 @@ func _talk(farm: Node) -> String:
 	await _world._frames()
 	if farm._society._bubble.text != UmbraQuests.say(GameState, 2):
 		return "No member speech."
+	var pair: String = await _between_two(farm)
+	if pair != "":
+		return pair
 	await _world._stand(UmbraQuests.spot(0) + Vector2.DOWN)
 	_world._tree().root.push_input(_world._press(KEY_E))
 	await _world._frames()
-	if GameState.umbra_stage != "camped" or _world._tree().get_first_node_in_group(UmbraPage.GROUP) == null:
+	var page: UmbraPage = _world._tree().get_first_node_in_group(UmbraPage.GROUP)
+	if GameState.umbra_stage != "camped" or page == null:
 		return "Hester did not open the first step."
+	page._hold_until = 0
 	_world._tree().root.push_input(_world._press(KEY_ENTER))
 	await _world._frames()
 	if _world._tree().get_first_node_in_group(UmbraPage.GROUP) != null:

@@ -190,6 +190,68 @@ func test_viewer_hints_and_no_sun() -> String:
 		return "")
 
 
+func test_two_slips_at_once_cost_one_wait() -> String:
+	return _meters._play(func(farm: Node, one: Node, two: Node) -> String:
+		_blink(farm)
+		for end: Node in [one, two]:
+			_net._walk(_net._id(end), UmbraQuests.spot(UmbraQuests.HESTER))
+		FarmCommands.guest = true
+		var a: Array = _net._send(one, &"umbra_answer", [UmbraQuests.LOSS, 67.0, 0])
+		var b: Array = _net._send(two, &"umbra_answer", [UmbraQuests.LOSS, 40.0, 0])
+		FarmCommands.guest = false
+		if not _net._both(func() -> bool: return not a.is_empty() and not b.is_empty()):
+			return "Missed a reply."
+		var first_one: bool = farm.umbra_state.by == [_net._id(one)]
+		var first: Dictionary = a[0] if first_one else b[0]
+		var late: Dictionary = b[0] if first_one else a[0]
+		var hint: String = UmbraCase.hint("what_was_left" if first_one else "two_meters")
+		if first.ok or late.ok or hint not in first.said or late.said != UmbraQuests.words("told"):
+			return "Two slips: %s, %s." % [a, b]
+		if farm.umbra_state.by.size() != 1 or UmbraQuests.last_hint(farm.umbra_state) != hint \
+				or absf(farm.umbra_state.wait_until - GameClock.elapsed_days - 1.0 / 24.0) > 0.00001:
+			return "The second slip changed the wait: %s." % farm.umbra_state
+		return "")
+
+
+func test_staying_to_watch_and_its_free_refusals() -> String:
+	return _meters._alone(func(farm: Node, walkers: Node, heard: Array[int]) -> String:
+		var who: String = farm.local_player_id
+		var here: Vector2 = UmbraQuests.spot(UmbraQuests.HESTER)
+		var pass_at: float = _meters._middle(31)
+		var older := 30
+		while UmbraSky.pass_of(older) <= 0:
+			older -= 1
+		farm.lab_xp = farm.xp_for_level(18)
+		_offer(farm, UmbraQuests.PONCHO)
+		farm.umbra_state.stage = "viewed"
+		# Meter A has stood at the camp since before an older pass.
+		farm.umbra_state.out = 1
+		farm.umbra_state.since = _meters._middle(older) - 0.1
+		var before: Dictionary = farm.umbra_state.duplicate(true)
+		# [when, where, whether the second quest is open, the answer]
+		for row: Array in [[pass_at, here, false, UmbraQuests.words("watch")], [pass_at - 0.2, here, true, UmbraQuests.words("watch")],
+				[pass_at, Vector2.ZERO, true, UmbraMeters.line("too_far")]]:
+			if row[2]:
+				_offer(farm, UmbraQuests.BLINK)
+			GameClock.elapsed_days = row[0]
+			_meters._stand(walkers, who, row[1])
+			heard[0] = 0
+			var no: Dictionary = farm.umbra_do(UmbraQuests.WATCH)
+			if no.ok or no.said != row[3] or farm.umbra_state != before or heard[0] != 0:
+				return "Free refusal %s: %s." % [row, no]
+		_meters._stand(walkers, who, here)
+		var yes: Dictionary = farm.umbra_do(UmbraQuests.WATCH)
+		var held: Dictionary = farm.umbra_state.duplicate(true)
+		var at: int = held.strips.find(older)
+		if not yes.ok or heard[0] != 1 or held.out != 3 or at < 0 or held.strip_posts[at] != 1 or 31 in held.strips:
+			return "Watching beside a meter already out: %s, %s." % [yes, held]
+		var twice: Dictionary = farm.umbra_do(UmbraQuests.WATCH)
+		if twice.ok or twice.said != UmbraMeters.line("writing") or farm.umbra_state != held or heard[0] != 1:
+			return "Watching twice: %s." % twice
+		GameClock.elapsed_days = pass_at + 0.1
+		return "" if UmbraQuests.paired(UmbraMeters.kept(farm.umbra_state, GameClock.elapsed_days)) else "The eyewitness has no pair.")
+
+
 func test_guests_race_one_answer() -> String:
 	return _meters._play(func(farm: Node, one: Node, two: Node) -> String:
 		_blink(farm)
@@ -262,6 +324,29 @@ func _page() -> String:
 		return "Paid hint or wait lost on reopening."
 	GameClock.elapsed_days = GameState.umbra_state.wait_until
 	page._process(1.0)
+	# Slip again and go on with the same page: the next digits are a new number.
+	for key: Key in [KEY_6, KEY_7]:
+		_pages._root().push_input(_pages._world._press(key))
+	page._hold_until = 0
+	page._buttons["report"].grab_focus()
+	_pages._press("key", Vector2.ZERO)
+	if not UmbraQuests.waiting(GameState.umbra_state) or not page._wheels.keys[0].has_focus():
+		return "No second wait."
+	GameClock.elapsed_days = GameState.umbra_state.wait_until
+	page._process(1.0)
+	for i: int in 2:
+		_pages._root().push_input(_pages._world._press(KEY_3))
+	if absf(page._wheels.answer() - 33.0) > 0.01:
+		return "Typed 33 after a slip and got %s." % page._wheels.answer()
+	# A digit, one wheel to the right, a digit: each goes where the focus is.
+	page._buttons["report"].grab_focus()
+	_pages._root().push_input(_pages._world._press(KEY_3))
+	page._wheels.keys[1].grab_focus()
+	_push(JOY_AXIS_LEFT_X, 1.0)
+	_pages._root().push_input(_pages._world._press(KEY_5))
+	if page._wheels.keys[2].text != SP811.number(5, 0) or not page._wheels.keys[3].has_focus():
+		return "The digit after a step to the side: %s." % page._wheels.answer()
+	page._buttons["report"].grab_focus()
 	for i: int in 2:
 		_pages._root().push_input(_pages._world._press(KEY_3))
 	page._hold_until = 0
@@ -292,6 +377,59 @@ func _page() -> String:
 
 func test_number_wheels_and_paper_moons() -> String:
 	return await _pages._play(false, "viewed", UmbraQuests.spot(0), _page)
+
+
+## Two presses by habit: the line just said stays, and only a later press closes the page.
+func _closes_late(page: UmbraTalkUI, how: String, said: String) -> String:
+	if not page._buttons["close"].has_focus():
+		return "The focus should rest on Close."
+	_pages._press(how, Vector2.ZERO)
+	await _pages._world._frames(3)
+	if not is_instance_valid(page) or page._closing or page._message.text != PlayerText.glue(said):
+		return "The second press by %s took the line away: %s." % [how, page._message.text if is_instance_valid(page) else "closed"]
+	page._hold_until = 0
+	_pages._press(how, Vector2.ZERO)
+	await _pages._world._frames(3)
+	return "Close stayed open." if is_instance_valid(page) else ""
+
+
+func _lines_stay() -> String:
+	GameState.lab_xp = GameState.xp_for_level(15)
+	for how: String in ["key", "pad"]:
+		_pages._book("")
+		GameState.quest_state.erase(UmbraQuests.PONCHO)
+		_offer(GameState, UmbraQuests.PONCHO)
+		if not UmbraTalkUI.open_for(_pages._root(), UmbraQuests.HESTER):
+			return "No first talk."
+		var page := _pages._world._tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraTalkUI
+		var why: String = await _closes_late(page, how, UmbraQuests.words("hello") + " " + UmbraQuests.words("safety"))
+		if why != "" or GameState.umbra_stage != "camped":
+			return "First talk: " + why
+		var marks := 0
+		var through: Array = DataManager.get_value("umbra", "viewers/lux", [])
+		for i: int in UmbraCase.VIEWERS:
+			marks |= (UmbraMeters.SAFE if float(through[i]) <= UmbraCase.num("viewers/safe_lux") else UmbraMeters.UNSAFE) << (2 * i)
+		_pages._book("camped", {"viewers": marks})
+		page = await _open_talk()
+		page._hold_until = 0
+		page._buttons["report"].grab_focus()
+		if not page._buttons["report"].has_focus():
+			return "The marks cannot be told: ask %d, visible %s, off %s, passed %s." % [page._ask, page._buttons["report"].visible,
+					page._buttons["report"].disabled, UmbraMeters.passed_list(GameState.umbra_state)]
+		_pages._press(how, Vector2.ZERO)
+		why = await _closes_late(page, how, UmbraQuests.words("shoes"))
+		if why != "" or GameState.umbra_stage != "viewed":
+			return "The marks: " + why
+	# Escape is no habit press: it leaves at once.
+	if not UmbraTalkUI.open_for(_pages._root(), UmbraQuests.HESTER):
+		return "No talk to leave."
+	_pages._root().push_input(_pages._world._press(KEY_ESCAPE))
+	await _pages._world._frames(3)
+	return "" if _pages._world._tree().get_first_node_in_group(UmbraPage.GROUP) == null else "Escape did not leave."
+
+
+func test_a_second_press_keeps_the_line_just_said() -> String:
+	return await _pages._play(false, "", UmbraQuests.spot(UmbraQuests.HESTER), _lines_stay)
 
 
 func test_an_old_save_and_each_step_at_the_camp() -> String:

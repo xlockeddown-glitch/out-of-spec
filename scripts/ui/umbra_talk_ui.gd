@@ -110,6 +110,7 @@ func _request(what: int) -> Dictionary:
 	var answer: Dictionary
 	if what in [UmbraQuests.LOSS, UmbraQuests.MOON]:
 		answer = await FarmCommands.request(&"umbra_answer", [what, _wheels.answer(), 0])
+		_wheels.retry()  # The next digit begins a new number.
 	else:
 		answer = await FarmCommands.request(&"umbra_do", [what])
 	var said: String = answer.get("said", WellUI.said_by(answer))
@@ -137,3 +138,6 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 	super(event)
+	# After a step to the side, a digit goes into the wheel that has the focus.
+	if focus != null and focus in _wheels.keys and not focus.has_focus():
+		_wheels.moved()

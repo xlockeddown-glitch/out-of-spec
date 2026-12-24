@@ -81,10 +81,18 @@ func _clear_face(tag: NameTag, camera: Camera3D) -> bool:
 	return true
 
 
+## Of the nine, only the nearest shows a name: the one that the talk prompt names.
 func show_tags(at: Vector2, camera: Camera3D) -> void:
+	var near: int = -1
+	var best: float = 2.5
+	for i: int in range(UmbraQuests.FIRST_MEMBER, people.size()):
+		var away: float = at.distance_to(UmbraQuests.spot(i))
+		if people[i].visible and away <= best:
+			near = i
+			best = away
 	for i: int in people.size():
 		var tag: NameTag = people[i].get_node("NameTag")
-		tag.visible = (i < UmbraQuests.FIRST_MEMBER or at.distance_to(UmbraQuests.spot(i)) <= 2.5) and _clear_face(tag, camera)
+		tag.visible = (i < UmbraQuests.FIRST_MEMBER or i == near) and _clear_face(tag, camera)
 
 
 func _process(delta: float) -> void:
