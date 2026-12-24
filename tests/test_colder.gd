@@ -23,6 +23,12 @@ static func tasks(nook: int) -> Array:
 		["A", &"side_answer", 1.9 if nook % 2 else 2.1], ["A", &"side_read", 2], ["B", &"side_read", 3],
 		["1", &"side_answer", 1.0], ["C", &"side_read", 7], ["A", &"side_read", 5], [str(nook), &"side_answer", float(nook)]]
 
+func test_way_back_to_the_cave() -> String:
+	for step: String in Q.new().stages():
+		if QuestGuide.place_of(Q.ID, step) != "nana_cave":
+			return "Lost the way back to the cave at " + step
+	return ""
+
 func test_every_hide() -> String:
 	for nook: int in range(2, 10):
 		var why: String = Solo.new()._with(_play.bind(nook))
@@ -73,7 +79,10 @@ func test_guards_and_paid_hints() -> String:
 			stand(farm, who, task[0])
 			if not farm.call(task[1], Q.ID, task[2]).ok:
 				return "Missing setup."
-		for miss: Array in [[0.4, "Undo"], [0.6, "Undo"], [1.0, "Six,"], [6.0, "six more"], [3.0, "over what"]]:
+		var card: Dictionary = Q.card(farm.side_state[Q.ID], "A", farm)
+		if Q.line("ratio") in card.lines or card.unit != "meters" or not card.lines[0].contains("12.0 meters"):
+			return "Free hint or missing units."
+		for miss: Array in [[0.0, "over what"], [0.4, "Undo"], [0.6, "Undo"], [1.0, "Six,"], [6.0, "six more"], [3.0, "over what"]]:
 			var issue: String = _miss(farm, miss[0], miss[1])
 			if issue != "":
 				return issue
@@ -105,6 +114,9 @@ func _miss(farm: Node, value: float, part: String) -> String:
 	var reply: Dictionary = farm.side_answer(Q.ID, value)
 	if reply.ok or not reply.line.contains(part) or absf((GameClock.elapsed_days - before) * 1440 - 60) > 1e-7:
 		return "Wrong hint or cost for %s: %s." % [value, reply]
+	var paid: float = GameClock.elapsed_days
+	if farm.side_answer(Q.ID, value) != reply or GameClock.elapsed_days != paid:
+		return "Repeated guess cost another hour."
 	var copy: Node = Offers.new()._farm()
 	var why: String = copy.farm_from_dict(Offers.new()._saved(farm))
 	if why == "" and (Q.second(copy) != Q.second(farm) or reply.line not in Q.card(copy.side_state[Q.ID], "map", copy).lines):

@@ -4,6 +4,8 @@ extends SideRules
 const ID: String = "colder_said_the_robot"
 const POSTS: String = "ABC"
 const TOGETHER_MS: int = 1000
+# Zero is a real guess. A correct factor cannot be a previous miss in "agreed".
+const NO_GUESS: float = 2.0
 static var _last_farm: int
 static var _last_ms: int
 static var _last_who: String
@@ -69,20 +71,25 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			return line("posts")
 		if _last_farm == farm.get_instance_id() and who != _last_who and Time.get_ticks_msec() - _last_ms < TOGETHER_MS:
 			return line("together")
-		_last_farm = farm.get_instance_id()
+		if arg == row.value and (stage != "agreed" or row.value != NO_GUESS):
+			return hint(row, arg, farm)
 		_last_who = who
-		_last_ms = Time.get_ticks_msec()
 	return ""
 
 func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
 	row.stage = "agreed"
 	return {"row": row, "line": line("agreed") + "\n" + line("fixed")}
 
+static func lamp_reading() -> String:
+	var number: int = said("A", "lamp")
+	return line("six") if number == 6 else str(number)
+
 static func measure(thing: int) -> String:
-	return line("tape") % meters("A", "lamp") if thing == 0 else line("six")
+	return line("tape") % meters("A", "lamp") if thing == 0 else line("measurement") % lamp_reading()
 
 func read(farm: Node, row: Dictionary, thing: int) -> Dictionary:
 	if thing < 2:
+		row.value = NO_GUESS
 		return {"row": row, "line": measure(thing)}
 	var post: String = POSTS[(thing - 2) % 3]
 	var heard: Dictionary = readings(row, farm)
@@ -94,7 +101,9 @@ static func hint(row: Dictionary, value: float, farm: Node) -> String:
 	if row.stage == "agreed":
 		if value >= 0.4 and value <= 0.6:
 			return line("half")
-		return line("one" if value == 1 else "more" if value == 6 else "ratio")
+		if value == 1:
+			return line("one") % [lamp_reading(), meters("A", "lamp")]
+		return line("more" if value == 6 else "ratio")
 	var worst: float = -1.0
 	var text: String = ""
 	var heard: Dictionary = readings(row, farm)
@@ -107,6 +116,8 @@ static func hint(row: Dictionary, value: float, farm: Node) -> String:
 	return text
 
 func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
+	_last_farm = farm.get_instance_id()
+	_last_ms = Time.get_ticks_msec()
 	var next: String = "halved" if row.stage == "agreed" else "bolted" if row.stage == "halved" else "found"
 	var right: bool = value >= 1.9 and value <= 2.1 if next == "halved" else value == (1 if next == "bolted" else second(farm))
 	if right:
@@ -126,8 +137,8 @@ static func card(row: Dictionary, spot: String = "A", farm: Node = GameState) ->
 				lines.append(measure(i))
 		lines.append(line("factor" if row.found == 3 else "missing"))
 		if spot == "A":
-			page.unit = "m"
-		if row.found == 3:
+			page.unit = "meters"
+		if row.found == 3 and row.value != NO_GUESS:
 			lines.append(hint(row, row.value, farm))
 	elif row.stage in ["halved", "bolted"]:
 		var heard: Dictionary = readings(row, farm)

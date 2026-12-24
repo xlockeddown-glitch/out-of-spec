@@ -154,7 +154,7 @@
     "as_advertised": {"sampled": "shuttle_terminal", "read_two": "shuttle_terminal", "solved": "shuttle_terminal", "told_fizz": "shuttle_terminal"},
     "four_decimals": {"three_boxes": "shuttle_terminal", "scale_done": "shuttle_terminal", "clock_done": "shuttle_terminal", "gray_done": "shuttle_terminal", "shelved": "shuttle_terminal"},
     "twelve_hundred_tall": {"asked": "shuttle_terminal", "solved": "shuttle_terminal", "chosen": "shuttle_terminal"},
-    "colder_said_the_robot": {"agreed": "nana_cave"},
+    "colder_said_the_robot": {"agreed": "nana_cave", "halved": "nana_cave", "bolted": "nana_cave", "found": "nana_cave"},
     "label_the_knob": {"asked": "shuttle_terminal", "dial_read": "shuttle_terminal", "doubled": "shuttle_terminal", "dial_labelled": "shuttle_terminal", "honest_hour": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "loudest_in_the_system": {"lent": "shuttle_terminal", "checked": "shuttle_terminal", "measured": "shuttle_terminal", "powered": "shuttle_terminal", "verdict": "shuttle_terminal", "shrunk": "shuttle_terminal"},
     "stations_last_log": { "read": "shuttle_terminal" },
@@ -195,7 +195,6 @@
   },
   "finds": {
     "twelve_hundred_tall": {"found": "Follow the shadow to find the footnote."},
-    "colder_said_the_robot": {"halved": "Find the lamp and post A.", "bolted": "Try two posts and a curtain.", "found": "Find Pim again."},
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },
     "masa_below_the_shelf": { "mine": "Buried ore.", "dig": "Digging to see what is there.", "block": "A buried block." },
     "missing_blocks": { "find": "Buried blocks." },
