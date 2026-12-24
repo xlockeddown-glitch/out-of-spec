@@ -308,16 +308,21 @@ func _booth() -> void:
 	_place("Hats", hats, [HullabalooTown._stand(BOOTH)])
 
 
+## The ways the footprints go, each from point to point. Nothing solid stands in one.
+static func trails() -> Array[Array]:
+	return [
+		[Vector2(11, -26), SPOTS["Star Gate"], Vector2(11.2, -35.7), SPOTS["The Photo Booth"]],
+		[Vector2(17, -25), Vector2(17, -32), DENT, Vector2(28, -43), Vector2(27, -47.5), SPOTS["The Tower"], Vector2(21, -51), Vector2(13, -51), SPOTS["Field of Small Signs"]],
+		[SPOTS["Star Gate"], Vector2(13.4, -35), Vector2(16.5, -35.4), BY_POLE, Vector2(22, -36), Vector2(22, -32)],
+		[SPOTS["Star Gate"], Vector2(12.5, -39), SPOTS["Field of Small Signs"]]]
+
+
 func _trail() -> void:
 	var found: Dictionary = HullabalooTown.model("ground")
 	if found.is_empty():
 		return
 	var prints: Array[Transform3D] = []
-	for route: Array in [
-		[Vector2(11, -26), SPOTS["Star Gate"], SPOTS["The Photo Booth"]],
-		[Vector2(17, -25), Vector2(17, -32), DENT, Vector2(28, -43), Vector2(27, -47.5), SPOTS["The Tower"], Vector2(21, -51), Vector2(13, -51), SPOTS["Field of Small Signs"]],
-		[SPOTS["Star Gate"], Vector2(16.5, -34), BY_POLE, Vector2(22, -36), Vector2(22, -32)],
-		[SPOTS["Star Gate"], Vector2(12.5, -39), SPOTS["Field of Small Signs"]]]:
+	for route: Array in trails():
 		for i: int in range(1, route.size()):
 			var a: Vector2 = route[i - 1]
 			var b: Vector2 = route[i]
