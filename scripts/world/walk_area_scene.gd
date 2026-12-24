@@ -520,7 +520,7 @@ func refresh() -> void:
 		var click: Clickable = _side_door_clicks[door_id]
 		if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID:
 			click.hint = WatchesQuest.line("enter" if open else "frozen")
-			open = true  # The frosted glass can still be examined.
+			open = not BedsCase.is_night(GameState.quiet_state)  # Frosted glass can be examined in the lounge.
 		click.enabled = open
 		click.visible = open
 		click.collision_layer = 8 if open else 0
@@ -552,6 +552,8 @@ func nearest_target() -> Dictionary:
 	var best: String = ""
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
+		if area.id == QuietHouse.ID and target[0] == "watches" and BedsCase.is_night(GameState.quiet_state):
+			continue
 		if target[0] == "cache" and state.is_looted(target[1]):
 			continue
 		# Ansel's trunk (slice 538b) has a place in the room before it stands there.
@@ -1875,7 +1877,9 @@ func _build_quiet_house_props() -> void:
 	room.build(self)
 	for station: String in QuietHouse.CELLS:
 		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), room.visit if station == "philippa" else QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+	room.fit_targets()
 	GameState.side_changed.connect(refresh)
+	GameState.quiet_changed.connect(refresh)
 	refresh()
 
 

@@ -54,7 +54,8 @@ func _use(spot: String) -> void:
 	elif spot == "radio" and row.stage == "chosen" and Q.philippa_in_garden(GameState):
 		_scene._toast(Q.later(row, GameClock.get_day_index()))
 	elif spot == "noon" and row.found & 128:
-		_scene._toast(Q.line("proof"))
+		var result: String = "right" if row.pick == "set" else "proof"
+		_scene._toast(Q.line(result if Q.noon_window() else "sun"))
 	elif (spot == "crank" and row.stage != "timed") or (spot == "radio" and row.stage != "proved"):
 		_scene._toast(Q.line("flight" if spot == "radio" else "clear"))
 	else:

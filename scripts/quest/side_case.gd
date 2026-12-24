@@ -116,6 +116,7 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 			wrong = not result.right
 			row = old.duplicate()
 			row.value = arg
+			row.found = result.get("found", old.found)
 			if not wrong:
 				row.stage = result.stage
 			result = result.merged({"row": row}, true)

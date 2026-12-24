@@ -77,7 +77,7 @@ func test_shared_watches_and_simultaneous_answers() -> String:
 			var remote: Array = net._send(guest, pair[0], [ID, pair[1]])
 			FarmCommands.guest = false
 			var local: Array = net._send(net._host_end, pair[0], [ID, pair[2]])
-			if not net._both(func() -> bool: return not remote.is_empty() and not local.is_empty()) or farm.side_state[ID].found != 127:
+			if not net._both(func() -> bool: return not remote.is_empty() and not local.is_empty()) or farm.side_state[ID].found != (127 if pair[0] == &"side_read" else 127 | WatchesQuest.HINT):
 				return "Lost simultaneous requests."
 			if pair[0] == &"side_answer" and (remote[0].line != WatchesQuest.line("together") or farm.side_state[ID].value != 2 or not is_equal_approx(GameClock.elapsed_days - start, 1.0 / 24)):
 				return "Two charges or lost hint. %s %s" % [remote, local]
@@ -112,3 +112,28 @@ func test_crossing_both_ways_and_leaving_together() -> String:
 		return netroom._done("Front step missed.")
 	host.open_side_door(netroom._gid, G.STEP)
 	return netroom._done("" if host._side_passes.get(netroom._gid, []).is_empty() else "Entered through the step.")
+
+func test_guest_leaves_after_the_proof() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		_start(farm, "one")
+		var who: String = net._id(guest)
+		farm.side_state[ID].merge({"stage": "clear", "found": 127}, true)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(9, 12)
+		Solo.stand(farm, G.CELLS.noon, G.ID, who)
+		if not net._ask(guest, &"side_read", [ID, 7]).ok:
+			return "The guest missed the noon line."
+		net._host_sync.send_farm()
+		if not net._both(func() -> bool: return guest.commands.state.side_state[ID].stage == "proved"):
+			return "The proof didn't reach the guest."
+		for minute: int in [839, 840, 899, 900]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(9, minute / 60.0)
+			var away: bool = minute in [840, 899]
+			if WatchesQuest.philippa_in_garden(guest.commands.state) != away or WatchesQuest.philippa_in_garden(farm) != away:
+				return "The two farms disagree at minute %d." % minute
+		guest.leave()
+		if not net._both(func() -> bool: return net._host_end.players.size() == 1):
+			return "The guest didn't leave."
+		CoopSession.players.assign(net._host_end.players)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(10, 14)
+		Solo.stand(farm, G.CELLS.radio, G.ID)
+		return "" if farm.side_step(ID, "play").ok and farm.side_state[ID].found == 255 else "The guest took the proof along.")

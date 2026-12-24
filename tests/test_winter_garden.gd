@@ -76,6 +76,21 @@ func test_sun_and_budget() -> String:
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(4, hour)
 			room._process(0)
 			ok = ok and room._sun.visible == (hour < 16) and (room._sun.position == scene.area.cell_to_world(G.CELLS.noon)) == (hour == 12)
+		GameState.side_state[Q.ID].merge({"stage": "proved", "found": 255}, true)
+		for hour: float in [10, 12, 15]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(4, hour)
+			room._use("noon")
+			ok = ok and scene._hint.text == Q.line("proof" if hour == 12 else "sun")
+		GameState.side_state[Q.ID].merge({"stage": "chosen", "wait_until": 4}, true)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+		for choice: String in Q.OPTIONS:
+			GameState.side_state[Q.ID].pick = choice
+			room._use("noon")
+			ok = ok and scene._hint.text == Q.line("right" if choice == "set" else "proof")
+		for day: int in [11, 18, 711]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 14)
+			room._use("radio")
+			ok = ok and scene._hint.text == Q.line("ignored" if day == 18 else "post")
 		scene.free()
 		var cave: int = 1 << 60
 		var garden: int = 1 << 60
@@ -98,16 +113,24 @@ func test_lounge_targets_and_mouse_at_clock_height() -> String:
 			scene.walker.position = scene.area.cell_to_world(pair[0])
 			ok = ok and scene.nearest_target().get("call") == scene._interactions[pair[1]][0]
 		scene.camera._process(0)
-		var mouse: Vector2 = scene.camera.unproject_position(Vector3(4.12, 2.22, -3.74))
-		var eye: Vector3 = scene.camera.project_ray_origin(mouse)
-		var ray := PhysicsRayQueryParameters3D.create(eye, eye + scene.camera.project_ray_normal(mouse) * 100, 8)
-		ray.collide_with_areas = true
-		var hit: Dictionary = scene.get_world_3d().direct_space_state.intersect_ray(ray)
-		ok = ok and hit.get("collider") == scene._interactions["watches:clock"][1]
+		var missed: Array[String] = []
+		for sample: Array in [
+			["watches:clock", Vector3(4.12, 2.22, -3.74)], ["watches:clock", Vector3(3.34, 0.79, -3.72)],
+			["watches:clock", Vector3(4.9, 0.79, -3.72)], ["quiet_house:post", Vector3(2, 2.6, -3.88)],
+			["quiet_house:post", Vector3(2, 1.12, -3.83)], ["quiet_house:meter", Vector3(8.3, 1.46, -0.49)],
+			["quiet_house:meter", Vector3(8.3, 2.05, -1)], ["door:" + G.DOOR, Vector3(8, 2.35, -3.68)],
+			["door:" + G.DOOR, Vector3(7.3, 1.16, -3.57)]]:
+			var mouse: Vector2 = scene.camera.unproject_position(sample[1])
+			var eye: Vector3 = scene.camera.project_ray_origin(mouse)
+			var ray := PhysicsRayQueryParameters3D.create(eye, eye + scene.camera.project_ray_normal(mouse) * 100, 8)
+			ray.collide_with_areas = true
+			var hit: Dictionary = scene.get_world_3d().direct_space_state.intersect_ray(ray)
+			if hit.get("collider") != scene._interactions[sample[0]][1]:
+				missed.append(str(sample))
 		scene.walker.position = scene.area.cell_to_world(G.GLASS)
 		scene.use_nearest()
 		scene.free()
-		return "" if ok and WalkAreaScene.area_id == G.ID and WalkAreaScene.arrive_cell == G.HOUSE + Vector2i.RIGHT else "Wrong lounge target, clock hover or door.")
+		return "" if ok and missed.is_empty() and WalkAreaScene.area_id == G.ID and WalkAreaScene.arrive_cell == G.HOUSE + Vector2i.RIGHT else "Wrong lounge target, mouse hits or door. " + str(missed))
 
 func test_camera_sees_every_floor_cell() -> String:
 	return await held(func() -> String:

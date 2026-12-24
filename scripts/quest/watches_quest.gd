@@ -5,6 +5,8 @@ const ID: String = "seven_watches"
 const SLOW: int = 240
 const WATCHES: Array[int] = [1, -2, 0, 2, -1, 232, 245]
 const ALL: int = (1 << 7) - 1
+# Reading 7 is the noon proof. Reading 8 is the paid hint for the current question.
+const HINT: int = 1 << 8
 const OPTIONS: Array[String] = ["set", "card"]
 const TOGETHER_MS: int = 1000
 static var _last_farm: int = 0
@@ -33,12 +35,16 @@ static func philippa_in_garden(farm: Node) -> bool:
 	return not BedsCase.is_night(farm.quiet_state) and (row.stage == "proved" or argues_today(row, day)) \
 		and GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, 14) and GameClock.elapsed_days < GameClock.elapsed_at_hour(day, 15)
 
+static func noon_window() -> bool:
+	var day: int = GameClock.get_day_index()
+	return GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, 11) and GameClock.elapsed_days <= GameClock.elapsed_at_hour(day, 13)
+
 static func later(row: Dictionary, day: int) -> String:
 	return line("post" if (day - int(row.wait_until)) % 14 == 7 else "ignored")
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no: String = SideCase.words("refused")
-	if not offered(farm):
+	if not offered(farm) or BedsCase.is_night(farm.quiet_state):
 		return no
 	var row: Dictionary = farm.side_state[ID]
 	# The one thing still editable after payment is today's choice.
@@ -69,14 +75,16 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			if arg == 7 and stage == "timed":
 				return line("snow")
 			if arg == 7 and stage == "clear":
-				var day: int = GameClock.get_day_index()
-				return "" if GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, 11) and GameClock.elapsed_days <= GameClock.elapsed_at_hour(day, 13) else line("sun")
+				return "" if noon_window() else line("sun")
 		"answer":
 			if stage in ["asked", "counted"]:
 				if (row.found & ALL) != ALL:
 					return line("missing") % missing(row).size()
-				if _last_farm == farm.get_instance_id() and row.by != who and Time.get_ticks_msec() - _last_ms < TOGETHER_MS:
-					return line("together")
+				if _last_farm == farm.get_instance_id() and Time.get_ticks_msec() - _last_ms < TOGETHER_MS:
+					if row.by != who:
+						return line("together")
+					if row.value == arg:
+						return hint(stage, arg) if row.found & HINT else line(stage)
 				return ""
 		"choose":
 			if arg in picks(stage):
@@ -114,7 +122,8 @@ func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var counting: bool = row.stage == "asked"
 	var right: bool = value == 3 if counting else value >= 225 and value <= 250
 	var next: String = "counted" if counting else "timed"
-	return {"right": right, "stage": next, "line": line(next if right else "wrong"), "hint": hint(row.stage, value)}
+	return {"right": right, "stage": next, "line": line(next if right else "wrong"), "hint": hint(row.stage, value),
+		"found": row.found & ~HINT if right else row.found | HINT}
 
 func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 	row.stage = "chosen"
@@ -147,7 +156,7 @@ static func card(row: Dictionary, farm: Node = GameState) -> Dictionary:
 			else:
 				lines.append(line(row.stage))
 				page.unit = line("clocks" if row.stage == "asked" else "seconds")
-				if row.value != (0 if row.stage == "asked" else 3):
+				if row.found & HINT:
 					lines.append(hint(row.stage, row.value))
 		"spoken", "chosen":
 			lines.append(line("printed" if BedsCase.is_plain(farm.quiet_state) else "voice") + " " + line("hush"))
