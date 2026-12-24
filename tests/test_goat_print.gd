@@ -70,11 +70,15 @@ func _play(farm: Node, who: String, edition: String, pick: String) -> String:
 			return "Stage %d. %s" % [q, issue]
 		if q == 6:
 			break
+		var offset := 0.0
 		for bad: float in WRONG[q]:
 			Tall.stand(farm, who, G.PADS[q][int(bad) % 10 - 1] if q < 3 else G.STAND)
-			for code: float in [bad, bad + 100]:
+			for code: float in [bad + offset, bad + offset + 100]:
 				var before: float = GameClock.elapsed_days
 				var count := writes.size()
+				for stale: int in range(0, int(offset), 100):
+					if farm.side_answer(ID, bad + stale, who).ok or writes.size() != count or GameClock.elapsed_days != before:
+						return "A late press cost another hour after %d retries." % int(offset / 100)
 				var reply: Dictionary = farm.side_answer(ID, code, who)
 				if reply.ok or writes.size() != count + 1 or writes.back() != [code, before] or absf((GameClock.elapsed_days - before) * 1440 - 60) > 1e-7:
 					return "Wrong cost or signal at %s." % code
@@ -95,12 +99,15 @@ func _play(farm: Node, who: String, edition: String, pick: String) -> String:
 					if farm.side_answer(ID, code, who).ok or farm.side_step(ID, G.UNDO[q % 3], who).ok != (signum == 1) \
 							or time != GameClock.elapsed_days or writes.size() != count + 2:
 						return "Undo failed at %s." % code
+				offset += 100
+				if farm.side_answer(ID, bad, who).ok or writes.size() != count + 2 or farm.side_state[ID].value != -code:
+					return "Replayed the first miss after %d rollbacks." % int(offset / 100)
 		Tall.stand(farm, who, G.PADS[q][int(RIGHT[q]) % 10 - 1] if q < 3 else G.STAND)
 		var now: float = GameClock.elapsed_days
 		var previous := writes.size()
-		if q >= 4 and (farm.side_answer(ID, (q + 1) * 10.0 + 1, who).ok or previous != writes.size()):
+		if q >= 4 and (farm.side_answer(ID, (q + 1) * 10.0 + 1 + offset, who).ok or previous != writes.size()):
 			return "Reused portrait scrap."
-		if not farm.side_answer(ID, RIGHT[q], who).ok or now != GameClock.elapsed_days:
+		if not farm.side_answer(ID, RIGHT[q] + offset, who).ok or now != GameClock.elapsed_days:
 			return "Lost correct answer %s." % RIGHT[q]
 	var final: Dictionary = farm.side_state.duplicate(true)
 	farm.side_answer(ID, 63.0, who)

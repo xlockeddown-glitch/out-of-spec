@@ -41,7 +41,7 @@ static func miss(row: Dictionary) -> int:
 	if q >= 0 and q < 6:
 		for i: int in options(q):
 			var code := (q + 1) * 10.0 + i + 1
-			if absf(row.value) in [code, code + 100] and not wins(q, i):
+			if fmod(absf(row.value), 100.0) == code and not wins(q, i):
 				return i
 	return -1
 
@@ -49,9 +49,12 @@ static func pending(row: Dictionary) -> int:
 	return miss(row) if row.value > 0 else -1
 
 static func answer(row: Dictionary, i: int) -> float:
-	# Flip the hundreds digit after rollback so a press still in flight is stale.
-	var retry: bool = row.value < 0 and row.value > -100 and miss(row) >= 0
-	return (STAGES.find(row.stage) + 1) * 10.0 + i + 1 + (100 if retry else 0)
+	# Keep the last two digits for the question and choice. Two rollbacks must
+	# not make the first roll valid again while a friend still has the old page.
+	var offset := 0.0
+	if row.value < 0 and miss(row) >= 0:
+		offset = fmod((floorf(-row.value / 100.0) + 1) * 100.0, SideCase.MAX_VALUE)
+	return (STAGES.find(row.stage) + 1) * 10.0 + i + 1 + offset
 
 static func hint(q: int, i: int) -> String:
 	if q >= 3:
@@ -81,7 +84,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		if act == "answer" and q > 0:
 			for previous: int in options(q - 1):
 				var code := q * 10.0 + previous + 1
-				if arg in [code, code + 100]:
+				if fmod(arg, 100.0) == code:
 					return result(q - 1)
 		if q == 6:
 			return no
