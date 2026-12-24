@@ -359,10 +359,14 @@ func test_answers_only_at_the_card() -> String:
 			if got.ok or got.line != ElevatorSheet.line("card_only") or _all() != before:
 				return "At %s: %s." % [spot, got]
 		_at(LOBBY, "card")
+		# Quest 5 is taken, so "left", "why" and "stop" say what comes before them.
+		GameState.quest_state[ElevatorMissing.QUEST_ID] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [HOST], "done": -1 }
 		var before: String = _all()
-		for case: Array in [["sheet", "order_first"], ["swap", "not_yet"], ["left", "not_yet"], ["stop", "not_yet"], ["", "no_answer"]]:
+		var tenants: String = ElevatorMissing.line("first_tenants")
+		for case: Array in [["sheet", ElevatorSheet.line("order_first")], ["swap", ElevatorSheet.line("not_yet")],
+				["left", tenants], ["why", tenants], ["stop", tenants], ["", ElevatorSheet.line("no_answer")]]:
 			var got: Dictionary = _answer(case[0], _books._sheet())
-			if got.ok or got.line != ElevatorSheet.line(case[1]) or got.line == "" or _all() != before:
+			if got.ok or got.line != case[1] or got.line == "" or _all() != before:
 				return "%s said %s." % [case, got]
 		return ""
 	)
