@@ -162,6 +162,10 @@ func test_use_the_hub_and_card() -> String:
 		if GameState.side_state != old or QuestsUI.other_panel_open(hub.get_tree()):
 			return "An idle landmark started the quest."
 		offer(GameState, "festival")
+		# From the camera's side of the tower the grip hangs nearer, but the card is what a player came for.
+		hub.walker.position = HullabalooTown.spot(Footnotes.TOWER + Vector2(-3.2, 2.6))
+		if hub._keyboard_pick() != hub.get_node("TowerClick"):
+			return "The tower card lost its prompt."
 		for key: String in ["Bunting", "Otto", "Pole", "Tip", "Tower", "Tip", "Tower"]:
 			hub.walker.position = hub._spots()[key] + Vector3.RIGHT * 2.6
 			CoopWalkers.moon_moved(Shuttle.HULLABALOO, hub.walker.position, 0, 0)

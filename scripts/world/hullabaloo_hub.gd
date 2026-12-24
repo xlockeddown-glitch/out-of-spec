@@ -30,6 +30,7 @@ const READ_AT: Dictionary[String, Vector2] = { "FieldHouse": Vector2(4.6, 8.8), 
 const SIGN_UP: Dictionary[String, float] = { "Bench": 3.7, "Junk": 4.2, "FieldHouse": 6.1, "Gantry": 8.6, "Goat": 3.0 }
 ## Signs, the goat and Bunting are used from close by.
 const NEAR_M: float = 5.5
+const GRIP_NEAR_M: float = 1.8
 const VIEW_M: float = 24.0
 const SUN_DEG := Vector3(-48.0, 108.0, 0.0)
 const FAR_M: float = 75.0
@@ -419,7 +420,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _in_reach(part_name: String) -> bool:
-	return not zip_line.riding and distance_to(part_name) <= NEAR_M
+	# The grip hangs next to the tower: keep it from taking the tower card's prompt.
+	return not zip_line.riding and distance_to(part_name) <= (GRIP_NEAR_M if part_name == "Grip" else NEAR_M)
 
 
 func _on_place(key: String) -> void:

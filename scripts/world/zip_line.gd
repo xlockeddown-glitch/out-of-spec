@@ -63,7 +63,13 @@ func refresh(farm: Node) -> void:
 			kit.can(base + Vector3.UP * (0.18 + band * 0.34), 0.19, 0.16, HullabalooTown.CREAM, 0.02, 10)
 		kit.ball(top, 0.25, HullabalooTown.MAGENTA)
 	for i: int in STRIPES:
-		kit.rod(wire(float(i) / STRIPES), wire((i + 1.0) / STRIPES), 0.07, [HullabalooTown.CREAM, HullabalooTown.MAGENTA, HullabalooTown.CREAM, HullabalooTown.TEAL][i % 4], 5)
+		kit.rod(wire(float(i) / STRIPES), wire((i + 1.0) / STRIPES), 0.1, [HullabalooTown.CREAM, HullabalooTown.MAGENTA, HullabalooTown.CREAM, HullabalooTown.TEAL][i % 4], 5)
+	# Pennants hang across the wire, above the rider's head, painted on both faces.
+	for i: int in range(1, STRIPES, 2):
+		var at: Vector3 = wire(float(i) / STRIPES)
+		var flag: Array = [at - Vector3.RIGHT * 0.36, at + Vector3.RIGHT * 0.36, at - Vector3.UP * 0.6]
+		for facing: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+			kit._tri(kit._matte, flag, [facing, facing, facing], [HullabalooTown.MUSTARD, HullabalooTown.MAGENTA, HullabalooTown.TEAL][i / 2 % 3], true, 0.0)
 	var pole_tip: Vector2 = Footnotes.POLE + (Tall.TIP - Footnotes.TOWER).normalized() * Tall.SHADE_M
 	for tip: Vector2 in [Tall.TIP, pole_tip]:
 		var p: Vector3 = HullabalooTown.spot_in(tip, 0.035)

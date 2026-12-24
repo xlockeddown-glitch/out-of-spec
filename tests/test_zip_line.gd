@@ -77,7 +77,11 @@ func _interrupt(hub: HullabalooHub, left: Array[String], reason: String) -> Stri
 		hub._use_field("Grip")
 		if hub.zip_line.riding or not hub._hint.text.contains("OUT OF ORDER*"):
 			return "Grip open too early."
+	var click := hub.get_node("GripClick") as Clickable
+	var shut: String = click.verb
 	_open(hub)
+	if shut != Zip.Tall.line("look") or click.verb != Zip.Tall.line("Grip"):
+		return "The grip offers a ride while it is shut, or none when open."
 	hub._use_field("Grip")
 	for i: int in 181:
 		hub.zip_line._physics_process(1.0 / 60)
