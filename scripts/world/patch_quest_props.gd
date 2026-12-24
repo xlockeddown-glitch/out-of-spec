@@ -7,7 +7,8 @@ const ORANGE := Color("#ff781e")
 var _shown: Array = []
 
 func _ready() -> void:
-	for changed: Signal in [GameState.farm_loaded, GameState.well_changed, GameState.structures_changed, GameState.side_changed, GameState.quests_changed]:
+	for changed: Signal in [GameState.farm_loaded, GameState.well_changed, GameState.structures_changed,
+			GameState.stone_changed, GameState.terrain_changed, GameState.side_changed, GameState.quests_changed]:
 		changed.connect(refresh)
 	refresh()
 
@@ -42,7 +43,8 @@ func refresh(farm: Node = GameState) -> void:
 			Art.ball(post, Vector3(x, 0.1, 0.4), Vector3(0.27, 0.22, 0.49), Art.INK)
 	elif row.pick == "back":
 		var plate := ClaimPatch._piece(self, "Paint", site + Vector2(1.1, 1.1), -45)
-		Art.box(plate, Vector3.UP * 0.32, Vector3(1.1, 0.6, 0.14), Art.TEAL)
+		plate.position.y = ClaimPatch.ground(site).y + WellSite.PLATE_SIZE.y
+		Art.box(plate, Vector3.UP * 0.3, Vector3(1.1, 0.6, 0.14), Art.TEAL)
 		Art.words(plate, P.paint(), Vector3(0, 0.34, 0.08), Art.CREAM, 0.006)
 	if row.stage in ["asked", "summed"]:
 		var gauge := ClaimPatch._piece(self, "Tilt", P.gauge_at(farm), -45)
@@ -62,7 +64,7 @@ func _hatch(open: bool) -> void:
 	var lid := Art._group(ring, "Lid", Vector3(0, 0.15, -0.94))
 	Art.drum(lid, Vector3(0, 0, 0.94), 0.96, 0.1, Art.TEAL)
 	for i: int in 12:
-		Art.drum(lid, Vector3(0.81, 0.07, 0).rotated(Vector3.UP, i * TAU / 12) + Vector3.BACK * 0.94, 0.05, 0.08, Art.BRASS)
+		Art.drum(lid, Vector3(0.81, 0.06, 0).rotated(Vector3.UP, i * TAU / 12) + Vector3.BACK * 0.94, 0.05, 0.08, Art.BRASS)
 	if open:
 		lid.rotation.x = -1.4
 		for x: float in [-0.42, 0.42]: Art.drum(ring, Vector3(x, 0.51, -0.34), 0.06, 0.76, Art.WOOD)

@@ -43,6 +43,27 @@ func _guest(farm: Node, guest: Node, pick: String) -> String:
 	if not N.is_open(copy) or copy.side_state[ID].pick != pick or P.stake_at(copy) != P.stake_at(farm): return "Late join missed the ending."
 	return "" if QuestEngine.is_done(copy, ID) and copy.lab_xp == xp + 80 else "Wrong pay."
 
+func test_build_over_stake_and_leave_mid_reading() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		_start(farm)
+		var copy: Node = guest.commands.state
+		var who: String = copy.local_player_id
+		var old: Vector2 = P.stake_at(farm)
+		farm.stone_pieces[Terrain.cell_at(old)] = StonePieces.WALL
+		var at: Vector2 = P.stake_at(farm)
+		net._host_sync.send_farm()
+		if at == old or not net._both(func() -> bool: return copy.stone_pieces == farm.stone_pieces and P.stake_at(copy) == at):
+			return "The guest lost the moved stake."
+		Solo.stand(farm, who, "stake")
+		if not net._ask(guest, &"side_step", [ID, "talk"]).ok: return "Can't use moved stake."
+		Solo.stand(farm, who, "gauge")
+		if not net._ask(guest, &"side_read", [ID, 0]).ok: return "Guest missed the first reading."
+		guest.leave()
+		if not net._both(func() -> bool: return net._host_end.players.size() == 1): return "Guest did not leave."
+		Solo.stand(farm, Solo.Host, "gauge")
+		for i: int in range(1, 4): farm.side_read(ID, i)
+		return "" if farm.side_answer(ID, 7.7).ok else "Lost the guest's reading.")
+
 func test_shared_depths_and_races() -> String:
 	return net._play(func(farm: Node, guest: Node) -> String:
 		_start(farm)

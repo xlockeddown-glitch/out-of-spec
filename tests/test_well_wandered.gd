@@ -109,6 +109,13 @@ func test_day_zero_old_save_and_no_well() -> String:
 		var saved: Dictionary = Offers.new()._saved(farm)
 		saved.side_state.erase(P.ID)
 		var why: String = farm.farm_from_dict(saved)
+		var props := PatchQuestProps.new()
+		props.refresh(farm)
+		if props.get_child_count() != 1 or not props.has_node("Hatch/Lid"): why += "Missing day zero hatch."
+		var lid: Node3D = props.get_node("Hatch/Lid")
+		for part: MeshInstance3D in lid.get_children():
+			if lid.position.y + part.position.y + part.get_aabb().end.y > 0.25001: why += "High hatch."
+		props.free()
 		Offers._done(farm, "door_grease")
 		farm.side_quests()
 		return why if farm.side_state[P.ID] == SideCase.EMPTY and not P.offered(farm) and not farm.side_step(P.ID, "talk").ok else "Missing well.")
@@ -156,7 +163,7 @@ func test_fifty_seeds() -> String:
 				var site: Vector2 = WellRig.pad_for(farm).site
 				farm.well_state = {"stage": "done", "site": [site.x, site.y]}
 				var stake: Vector2 = P.stake_at(farm)
-				if not is_equal_approx(stake.distance_to(site), 8.0) or Terrain.is_near_water(Terrain.cell_at(stake)) or ClaimCase.in_footprint(stake, 1.0):
+				if maxf(absf(stake.x), absf(stake.y)) >= ClaimCase.MAP_EDGE or not is_equal_approx(stake.distance_to(site), 8.0) or Terrain.is_near_water(Terrain.cell_at(stake)) or ClaimCase.in_footprint(stake, 1.0):
 					return "Bad stake %s at seed %d" % [stake, seed_value]
 				if not P.gauge_at(farm).is_equal_approx(site + Vector2(0, 2.8)): return "Gauge moved."
 				for at: Vector2 in [ClaimCase.ROVER_AT, ClaimCase.PUDDLE_AT, ClaimCase.BOARD_AT, ClaimCase.FLAG_AT, ClaimCase.MARK_AT, ClaimCase.ROZ_AT, ClaimCase.POST_AT, ClaimCase._v(pair), stake, P.gauge_at(farm)]:
@@ -164,9 +171,40 @@ func test_fifty_seeds() -> String:
 				for part: Array in [[Vector3.ZERO, WellSite.RIG_SIZE], [Vector3.ZERO, WellSite.PLATE_SIZE], [WellSite.GAUGE_AT, WellSite.GAUGE_SIZE],
 						[BarrelSite.PUMP_AT, BarrelSite.PUMP_SIZE], [BarrelSite.TANK_AT, BarrelSite.TANK_SIZE], [BarrelSite.WEIGHT_AT, BarrelSite.WEIGHT_SIZE],
 						[BarrelSite.HANG_AT, BarrelSite.WEIGHT_SIZE], [Vector3(1.25, 0, -0.6), Vector3.ONE * 1.5]]:
-					var delta: Vector2 = (site + Vector2(part[0].x, part[0].z) - P.HATCH_AT).abs() - Vector2(part[1].x, part[1].z) * 0.5
+					# The pad turns to face the camera. Measure in its own axes.
+					var local: Vector2 = (P.HATCH_AT - site).rotated(ClaimPatch.yaw_for(ClaimPatch.FACE_VIEW_DEG))
+					var delta: Vector2 = (local - Vector2(part[0].x, part[0].z)).abs() - Vector2(part[1].x, part[1].z) * 0.5
 					if delta.max(Vector2.ZERO).length() < 2.15: return "Hatch by %s at %s" % [part, site]
 		return "")
+
+func test_stake_moves_and_plate_sits_on_base() -> String:
+	return First.new()._with_farm(func(farm: Node, _w: Node) -> String:
+		Offers._before_patch(farm)
+		farm.side_quests()
+		var props := PatchQuestProps.new()
+		props.refresh(farm)
+		var why: String = ""
+		var site: Vector2 = ClaimCase._v(farm.well_state.site)
+		for kind: String in ["fence", "wall", "hole"]:
+			var old: Vector2 = P.stake_at(farm)
+			var cell: Vector2i = Terrain.cell_at(old)
+			match kind:
+				"fence": farm.structures[cell] = {"kind": "fence", "rot": 0}
+				"wall": farm.stone_pieces[cell] = StonePieces.WALL
+				"hole": farm.dug[cell] = 1
+			props.refresh(farm)
+			var at: Vector2 = P.stake_at(farm)
+			stand(farm, Host, "stake")
+			if old == at or not is_equal_approx(at.distance_to(site), 8.0) or props.get_node("Stake").position != ClaimPatch.ground(at) or P.wanted(farm, Host).get("at") != at:
+				why += "Stake or prompt stuck in " + kind
+		farm.side_state[P.ID].merge({"stage": "settled", "pick": "back"}, true)
+		props.refresh(farm)
+		var plate: Node3D = props.get_node("Paint")
+		var board: MeshInstance3D = plate.get_child(0)
+		var bottom: float = plate.position.y + board.position.y + board.get_aabb().position.y
+		if not is_equal_approx(bottom, ClaimPatch.ground(site).y + WellSite.PLATE_SIZE.y): why += "Paint off the plate."
+		props.free()
+		return why)
 
 func test_pump_and_gauge() -> String:
 	var world := preload("res://tests/test_claim_world.gd").new()

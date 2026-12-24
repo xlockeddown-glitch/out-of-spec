@@ -48,7 +48,7 @@ static func offered(farm: Node) -> bool:
 
 static func stake_at(farm: Node) -> Vector2:
 	var site: Vector2 = ClaimCase._v(farm.well_state.site)
-	var key: Array = [site, farm.structures.hash()]
+	var key: Array = [site, farm.structures.hash(), farm.stone_pieces.hash(), farm.dug.hash()]
 	var cached: Array = farm.get_meta(&"patch_stake", [])
 	if cached and cached[0] == key:
 		return cached[1]
@@ -56,11 +56,14 @@ static func stake_at(farm: Node) -> Vector2:
 	var away: Vector2 = (site - ClaimCase.CENTER).normalized()
 	for i: int in 16:
 		var at: Vector2 = site + LINE_M * away.rotated(i * TAU / 16)
-		if maxf(absf(at.x), absf(at.y)) >= ClaimCase.MAP_EDGE or Terrain.is_near_water(Terrain.cell_at(at)):
+		var cell: Vector2i = Terrain.cell_at(at)
+		if maxf(absf(at.x), absf(at.y)) >= ClaimCase.MAP_EDGE or Terrain.is_near_water(cell):
 			continue
 		if not first.is_finite():
 			first = at
-		if not ClaimCase.in_footprint(at, 1.0) and not Structures.covers_cell(Terrain.cell_at(at), farm.structures):
+		if farm.stone_pieces.has(cell) or farm.dug.has(cell):
+			continue
+		if not ClaimCase.in_footprint(at, 1.0) and not Structures.covers_cell(cell, farm.structures):
 			first = at
 			break
 	farm.set_meta(&"patch_stake", [key, first])
