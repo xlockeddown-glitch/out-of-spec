@@ -1,7 +1,7 @@
 extends RefCounted
 
-const P := PatchQuests
-const N := NumberNought
+const P := preload("res://scripts/quest/patch_quests.gd")
+const N := preload("res://scripts/world/number_nought.gd")
 const First := preload("res://tests/test_barrel_case.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 const Host: String = GameState.HOST_PLAYER_ID

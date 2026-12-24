@@ -206,6 +206,9 @@ static func _before_hill(farm: Node) -> void:
 
 
 static func _before_patch(farm: Node) -> void:
+	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
+			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
+		_done(farm, id)
 	_done(farm, "door_grease")
 	farm.well_state = preload("res://tests/test_well_site.gd")._state("done", 3, 3)
 
