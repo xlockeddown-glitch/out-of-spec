@@ -90,7 +90,7 @@ func step(_farm: Node, row: Dictionary, job: String) -> Dictionary:
 static func reading(i: int) -> String:
 	if i == 7:
 		return line("proof")
-	return line("tag") % [line("owners/%d" % i), WATCHES[i], line("sources/%d" % maxi(0, i - 4))]
+	return line("tag") % [line("owners/%d" % i), SP811.signed(WATCHES[i], 0) if WATCHES[i] else "0", line("sources/%d" % maxi(0, i - 4))]
 
 func read(_farm: Node, row: Dictionary, i: int) -> Dictionary:
 	if i == 7:

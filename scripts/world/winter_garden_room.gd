@@ -12,6 +12,7 @@ var _scene: WalkAreaScene
 var _snow: Node3D
 var _green: Node3D
 var _sun := Node3D.new()
+var _shaft := Node3D.new()
 var _dust := Node3D.new()
 var _philippa: NpcFigure
 
@@ -43,8 +44,8 @@ func build(scene: WalkAreaScene) -> void:
 	for spot: String in G.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), Q.line("spots/" + spot)]
 		scene._click(scene.area.cell_to_world(G.CELLS[spot]), hint, _use.bind(spot), "watches:" + spot, true)
-	GameState.side_changed.connect(_refresh)
 	_refresh()
+	GameState.side_changed.connect(_refresh)
 
 func _use(spot: String) -> void:
 	var row: Dictionary = GameState.side_state[Q.ID]
@@ -63,7 +64,15 @@ func _use(spot: String) -> void:
 			_scene._toast(WellUI.said_by(reply))
 
 func _refresh() -> void:
+	var was_snowy: bool = _snow.visible
 	_snow.visible = GameState.side_state[Q.ID].stage not in ["clear", "proved", "spoken", "chosen"]
+	if was_snowy and not _snow.visible and GameState.side_changed.is_connected(_refresh) and not GameSettings.reduced_effects():
+		var slide := _snow.duplicate() as Node3D
+		add_child(slide)
+		slide.show()
+		var fall := slide.create_tween()
+		fall.tween_property(slide, "position", Vector3(0, -3.6, -2), 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fall.tween_callback(slide.queue_free)
 	_process(0)
 
 func _process(delta: float) -> void:
@@ -72,6 +81,8 @@ func _process(delta: float) -> void:
 	var hour: float = GameClock.get_hour()
 	_sun.visible = not _snow.visible and hour >= 8 and hour <= 16
 	_sun.position = LINE + Vector3.RIGHT * (hour - 12)
+	# Keep the shaft's top in the slot while its foot crosses the brass.
+	_shaft.basis = Basis(Vector3.RIGHT, (Vector3(4, 4.5, -8) - _sun.position) / 4.55, Vector3.BACK)
 	_dust.visible = not GameSettings.reduced_effects()
 	_dust.rotation.y += delta * 0.4
 
@@ -132,6 +143,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 		P.drum(door, Vector3(0, 1.6, -0.67), 0.47, 0.09, ICE, Vector3(90, 0, 0))
 		P.ball(door, Vector3(0.59, 0.92, -0.6), Vector3.ONE * 0.19, P.BRASS)
 	var crank := P._group(root, "Crank", Vector3(-2, 0, -8.5))
+	P.solid_drum(crank, 0.18)
 	P.drum(crank, Vector3.UP * 1.8, 0.13, 3.75, IRON)
 	var wheel := TorusMesh.new()
 	wheel.inner_radius = 0.51
@@ -144,6 +156,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	P.drum(crank, Vector3(0, 1.95, 0.43), 0.09, 0.5, P.WOOD, Vector3(90, 0, 0))
 	for at: Vector3 in [Vector3(10.25, 0, 4.36), Vector3(7, 0, 4.4), Vector3(8.35, 0, 3.4)]:
 		var chair: bool = at.z < 4
+		P.solid_drum(P._group(root, "Foot", at), 0.68 if at.x == 7 else 0.42)
 		P.drum(root, at + Vector3.UP * 0.3, 0.31, 0.72, P.WOOD, Vector3.ZERO, 0.14)
 		P.drum(root, at + Vector3.UP * 0.68, 0.82 if at.x == 7 else 0.51, 0.13, P.BRICK if chair else P.WOOD)
 		if chair:
@@ -189,7 +202,8 @@ func _light() -> void:
 		lamp.omni_range = 5
 		add_child(lamp)
 	add_child(_sun)
-	_sun.add_child(_dust)
+	_sun.add_child(_shaft)
+	_shaft.add_child(_dust)
 	var beam := TunnelLook.flat_mat_unique(Color(1, 0.9, 0.6, 0.065))
 	beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -199,7 +213,7 @@ func _light() -> void:
 		oval.scale.z = 0.62
 		oval.material_override = beam
 		if i < 3:
-			P.drum(_sun, Vector3.UP * 2.3, 0.7 - i * 0.14, 4.5, ICE, Vector3.ZERO, 0.2).material_override = beam
+			P.drum(_shaft, Vector3.UP * 2.3, 0.7 - i * 0.14, 4.5, ICE, Vector3.ZERO, 0.2).material_override = beam
 	for i: int in 18:
 		P.box(_dust, Vector3(0.35 * sin(i), i * 0.22, 0.31 * cos(i * 2)), Vector3.ONE * 0.035, P.CREAM)
 	JoinedParts.solid(_dust)

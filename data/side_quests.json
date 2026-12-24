@@ -53,7 +53,7 @@
       "talk": "PHILIPPA: Six minutes. I'll have to talk fast and be furious slowly.",
       "owners": ["Philippa", "Bertram", "The cook", "Room 4", "Room 9", "Room 2, retired pilot", "Room 11"],
       "sources": ["the hall clock, like everybody's", "her old ship", "the stars, every clear night"],
-      "tag": "%s  %+d s beside the hall clock. Set by %s.",
+      "tag": "%s  %s s beside the hall clock. Set by %s.",
       "missing": "Read the remaining watches first (%d left).",
       "together": "A friend just answered. Try again.",
       "wrong": "An hour spent checking the tags.",
