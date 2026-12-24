@@ -236,8 +236,7 @@ func _add_cavern_light(at: Vector3, light_name: String) -> void:
 
 
 ## A pool: still translucent tinted water (brighter shallow vs dark deep) or
-## damp silt when drained, framed by wet-stone & pale mineral curbing and
-## seepage plates. Pure looks; each pool gets its own unique surface material
+## damp silt when drained, with a shore of wet rock round it. Pure looks; each pool gets its own unique surface material
 ## so draining or mutating one pool never leaks into another pool or shared caches.
 func _draw_pool(pool: Dictionary, pool_id: String) -> void:
 	var box: Rect2 = AquiferDepth.pool_metres(pool)
@@ -295,6 +294,7 @@ func _draw_basins() -> void:
 				Vector3(centre.x, 0.03, centre.y), material)
 		slab.name = "Basin_%d_%d" % [basin.position.x, basin.position.y]
 		_water.add_child(slab)
+	AquiferLook.add_basin_shore(_water, basins, ZoneDepth.local_layout.get("pools", []))
 
 
 ## The crate that sells the pump: pipe-green rusted housing, iron skids,

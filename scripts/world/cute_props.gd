@@ -132,11 +132,7 @@ static func dock(root: MeshInstance3D) -> void:
 
 
 static func rubble(parent: Node3D, at: Vector3, factor: float) -> void:
-	var pile := TunnelLook.add_rubble_pile(parent, at, factor)
-	for piece: MeshInstance3D in pile.get_children():
-		var size := (piece.mesh as BoxMesh).size
-		piece.mesh = CuteLook.box_mesh(size, 0.41)
-		piece.material_override = TunnelLook.flat_mat(CORAL if size.y > 0.5 else Color("#986E70"))
+	TunnelLook.add_rubble_pile(parent, at, factor, [Color("#986E70"), Color("#B08482"), Color("#80595E")])
 
 
 static func damaged_socket(parent: Node3D) -> void:

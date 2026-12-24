@@ -135,8 +135,10 @@ static func wall_foot_allows(world_seed: int) -> Callable:
 ## Talus heaps along each wall foot, a core rack and a banded post pair at the way down
 ## (visual only, zero collision, the open middle stays clear) [PLACEHOLDER].
 func _build_hub_decor() -> void:
+	var edges: Dictionary = floor_edges(VallesDepth.plan())
+	var middle_z: float = (float(edges["north"]) + float(edges["south"])) * 0.5
 	for spot: Array in talus_spots(VallesDepth.plan()):
-		VallesLook.add_talus(_decor, spot[0], spot[1], spot[2])
+		VallesLook.add_talus(_decor, spot[0], spot[1], spot[2], 1.0 if (spot[0] as Vector3).z > middle_z else -1.0)
 	var sign_pos: Vector3 = VallesDepth.sign_position()
 	for i: int in 3:
 		VallesLook.add_core(_decor, Vector3(sign_pos.x + 2.6 + float(i) * 0.5, 0.0, sign_pos.z - 0.6))
