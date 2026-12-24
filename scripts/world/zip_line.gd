@@ -11,6 +11,8 @@ const REACH_RAD: float = 2.9
 
 var hub: HullabalooHub
 var riding: bool = false
+## Where the handle's first corner was last drawn.
+var drawn_at: Vector3
 var _time: float = 0.0
 var _start: Vector3
 var _high: Vector3
@@ -87,6 +89,7 @@ func refresh(farm: Node) -> void:
 	kit.rod(handle - Vector3.RIGHT * 0.52, handle + Vector3.RIGHT * 0.52, 0.09, HullabalooTown.MAGENTA)
 	_grip = kit._matte.vertices.slice(_grip_at)
 	mesh = kit.finish()
+	drawn_at = _grip[0]
 
 # Move just the handle and straps within the shared mesh.
 func _slide() -> void:
@@ -97,6 +100,10 @@ func _slide() -> void:
 	var stretch: float = (top.y - local.y - GRIP_M + 0.45) / (RISE_M + 0.45)
 	var scale_y := Basis.from_scale(Vector3(1, stretch, 1))
 	var posed: PackedVector3Array = Transform3D(scale_y, top - scale_y * wire(0)) * _grip
+	_draw_handle(posed)
+
+func _draw_handle(posed: PackedVector3Array) -> void:
+	drawn_at = posed[0]
 	(mesh as ArrayMesh).surface_update_vertex_region(0, _grip_at * 12, posed.to_byte_array())
 
 # Both hands on the bar, after the walk cycle has had its say.
@@ -159,7 +166,7 @@ func land() -> void:
 	var at: Vector3 = hub.walker.position
 	var flat: Vector2 = HullabalooTown.hold(Vector2(at.x, at.z))
 	hub.walker.position = Vector3(flat.x, 0, flat.y)
-	(mesh as ArrayMesh).surface_update_vertex_region(0, _grip_at * 12, _grip.to_byte_array())
+	_draw_handle(_grip)
 	hub.walker.set_physics_process(true)
 	hub._busy = false
 	riding = false

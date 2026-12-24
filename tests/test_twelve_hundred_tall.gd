@@ -91,6 +91,10 @@ func test_missing_readings_and_all_hints() -> String:
 			stand(farm, who, task[2])
 			if not farm.call(task[0], ID, task[1], who).ok:
 				return "Failed setup."
+		# The fallen footnote can't be picked up before the sum is done.
+		stand(farm, who, Tall.TIP)
+		if farm.side_read(ID, 3, who).ok or farm.side_state[ID].stage != "asked":
+			return "Found the footnote without an answer."
 		stand(farm, who, Footnotes.TOWER)
 		var cash: int = farm.credits
 		var xp: int = farm.lab_xp
