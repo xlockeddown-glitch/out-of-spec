@@ -71,6 +71,7 @@ static var area_id: String = ""
 static var arrive_cell: Vector2i = Vector2i(-1, -1)
 
 var area: WalkArea
+var ledge: UmbraLedge
 var state: WalkAreaState
 var walker: PhobosWalker
 var _pet_followers: Dictionary = {}
@@ -181,6 +182,10 @@ func _ready() -> void:
 	area = WalkArea.get_area(area_id)
 	if area == null:
 		area = WalkArea.get_area(MineCrawl.ID)
+	if area.id == UmbraLedge.ID:
+		ledge = UmbraLedge.new()
+		ledge.open(self)
+		return
 	state = GameState.walk_area_state(area.id)
 	_build_environment()
 	_build_floor_and_walls()
@@ -240,6 +245,8 @@ func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void
 
 
 func _exit_tree() -> void:
+	if ledge != null:
+		return  # MoonWalkers says goodbye.
 	_unbind_deposits()
 	CoopWalkers.leave_area(GameState.local_player_id)
 	if _leaving and area.id == ElevatorRooms.LOBBY_ID and area_id == area.id:
@@ -315,6 +322,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if ledge != null:
+		ledge.tick(delta)
+		return
 	_watch_leave(delta)
 	if CoopWalkers.is_shut_out() and not _leaving:
 		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT)
@@ -678,7 +688,13 @@ func _reveal_map(pickup: bool = true) -> void:
 
 
 func _dist(at: Vector3) -> float:
-	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length()
+	var here := Vector2(walker.global_position.x, walker.global_position.z)
+	var target := Vector2(at.x, at.z)
+	if ledge != null:
+		# The only target on the shelf is a cord between three posts.
+		var span := UmbraLedge.SHELF_STEP * 2
+		target = Geometry2D.get_closest_point_to_segment(here, target, target + Vector2(span.x, span.z))
+	return here.distance_to(target)
 
 
 func _near(at: Vector3) -> bool:
@@ -969,6 +985,10 @@ func use_side_door(door_id: String) -> void:
 	if other.is_empty():
 		return
 	var target_area: String = str(other.get("area", ""))
+	if target_area == Shuttle.PHOBOS:
+		if ledge != null and _near(area.cell_to_world(SideRooms.end_in(entry, area.id).cell)):
+			ledge.back()
+		return
 	_by_side_door = true
 	if target_area == "":
 		_leave_to_farm(door_id)
@@ -1027,6 +1047,9 @@ func _on_hatch() -> void:
 
 ## Up the hatch: back to the scene that opened this one, where the rover waits as it was left.
 func leave() -> void:
+	if ledge != null:
+		ledge.back()
+		return
 	if _leaving:
 		return
 	if not _side_door_clicks.is_empty():

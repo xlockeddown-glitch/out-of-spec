@@ -157,6 +157,7 @@ static func _build() -> void:
 	_registry[BurrowEnd.ID] = BurrowEnd.build()
 	_registry[SingingCave.ID] = SingingCave.build()
 	_registry[AiringCupboard.ID] = AiringCupboard.build()
+	_registry[UmbraLedge.ID] = UmbraLedge.build()
 	for post: int in UmbraStone.ID:
 		_registry[UmbraStone.ID[post]] = UmbraStone.build(post)
 	_registry[DeepLockers.ID] = DeepLockers.build()

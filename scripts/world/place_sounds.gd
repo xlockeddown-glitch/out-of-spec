@@ -64,6 +64,7 @@ const AREA_AIRS: Dictionary[String, StringName] = {
 	DeepLockers.ID: &"draught",
 	WinterGarden.ID: &"draught",
 	LowerGallery.ID: &"drips",
+	UmbraLedge.ID: &"suit",
 	"elevator_lobby": &"hum", "elevator_car": &"hum", "elevator_f1": &"hum", "elevator_f2": &"hum",
 	"elevator_f3": &"hum", "elevator_f4": &"hum", "elevator_f5": &"hum", "elevator_top": &"hum",
 }
@@ -180,10 +181,14 @@ static func air_of(place: Node) -> StringName:
 	return &"suit" if place is PhobosHub and not place is HullabalooHub else &"hum"
 
 
+func _crawlspace() -> bool:
+	return _place is WalkAreaScene and (_place as WalkAreaScene).ledge == null
+
+
 func _ready() -> void:
 	var air: StringName = air_of(_place)
-	_table = STEPS.duplicate() if _place is WalkAreaScene else MOONS
-	if _place is WalkAreaScene and air != &"":
+	_table = STEPS.duplicate() if _crawlspace() else MOONS
+	if _crawlspace() and air != &"":
 		_table.merge(CRAWL)
 	super()
 	if air != &"":
@@ -219,7 +224,7 @@ func _hush() -> void:
 
 
 func _process(delta: float) -> void:
-	if _place is WalkAreaScene:
+	if _crawlspace():
 		_listen_for_steps()
 		var open: int = _doors_open()
 		if open > _open_doors:

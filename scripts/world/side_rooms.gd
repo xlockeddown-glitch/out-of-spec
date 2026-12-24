@@ -12,6 +12,7 @@ extends RefCounted
 ##   ],
 ##   "open": Callable(farm) -> bool, # optional; default always open
 ## }
+## Only the ledge rope has a deck end: Phobos, with spot and land in deck coordinates.
 ## Between two rooms the first end is the outer one, nearer the farm: going out never asks `open`.
 
 static var _doors: Dictionary[String, Dictionary] = {}
@@ -35,6 +36,7 @@ static func _build() -> void:
 	var rows: Array[Dictionary] = []
 	rows.append_array(MaybeYard.doors())  # Slice 604: from the shed to the Test Yard, and out to the farm.
 	rows.append_array(AiringCupboard.doors())
+	rows.append(UmbraLedge.door())
 	rows.append_array(UmbraStone.doors())
 	rows.append_array(DeepLockers.doors())
 	rows.append_array(WinterGarden.doors())
@@ -181,6 +183,17 @@ static func problem(entry: Dictionary) -> String:
 		var text: String = str(end.get("text", ""))
 		if text == "" or text.length() > TEXT_MAX:
 			return "Side door '%s' needs a text of 1 to %d letters at each end." % [id, TEXT_MAX]
+		if area_id == Shuttle.PHOBOS or (id == UmbraLedge.DOOR and areas.size() == 1):
+			if id != UmbraLedge.DOOR or areas != [Shuttle.PHOBOS] or not ends[1] is Dictionary \
+					or str(ends[1].get("area")) != UmbraLedge.ID or not end.get("text") is String:
+				return "Only the ledge rope starts on Phobos."
+			for key: String in ["spot", "land"]:
+				var at: Variant = end.get(key)
+				if not at is Vector3 or not at.is_finite() or not is_zero_approx(at.y) or at.length() >= PhobosWalker.EDGE_M:
+					return "The rope needs a spot and landing on deck."
+			if end.spot.distance_to(end.land) > PhobosHub.REACH_M:
+				return "The rope landing is out of reach."
+			continue
 		if area_id == "":
 			if not (end.get("spot") is Callable) or not (end["spot"] as Callable).is_valid():
 				return "Side door '%s' needs a farm spot callable." % id
@@ -202,6 +215,8 @@ static func problem(entry: Dictionary) -> String:
 			return "Side door '%s' has its landing out of reach in '%s'." % [id, area_id]
 	if areas[0] == areas[1]:
 		return "Side door '%s' has both ends in '%s'." % [id, areas[0]]
+	if id == UmbraLedge.DOOR:
+		return ""
 	if not "" in areas and WalkArea.get_area(areas[0]).no_hatch and not WalkArea.get_area(areas[1]).no_hatch:
 		return "Side door '%s' must name its outer room first." % id
 	return ""

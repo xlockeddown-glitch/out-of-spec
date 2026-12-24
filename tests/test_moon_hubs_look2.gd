@@ -134,10 +134,12 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
 	if _count_type(phobos, "StaticBody3D") != 9:
 		problem = "PhobosHub StaticBody3D count changed: expected 9, got %d." % _count_type(phobos, "StaticBody3D")
-	elif _count_type(phobos, "Area3D") != 5:
-		problem = "PhobosHub Area3D count changed: expected 5, got %d." % _count_type(phobos, "Area3D")
-	elif _count_type(phobos, "CollisionShape3D") != 14:
-		problem = "PhobosHub CollisionShape3D count changed: expected 14, got %d." % _count_type(phobos, "CollisionShape3D")
+	elif _count_type(phobos, "Area3D") != 5 + 1:
+		problem = "PhobosHub needs the five deck targets and one rope."
+	elif phobos.rope_click == null or _count_type(phobos.rope_click, "CollisionShape3D") != 2:
+		problem = "Both the rope post and cord must take clicks."
+	elif _count_type(phobos, "CollisionShape3D") != 14 + 2:
+		problem = "PhobosHub needs the original 14 shapes and the two rope shapes."
 	elif PhobosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(PhobosHub.REACH_M, 9.0):
 		problem = "PhobosHub ARRIVE_AT or REACH_M changed."
 	elif phobos._spots() != {
@@ -149,7 +151,7 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 	}:
 		problem = "PhobosHub _spots() changed."
 	else:
-		for click_name: String in ["Console", "Board", "HookSign", "Hatch"]:
+		for click_name: String in ["Console", "Board", "HookSign", "Hatch", "ResearchDeskClick", "LedgeRope"]:
 			var click := phobos.get_node_or_null(click_name) as Area3D
 			if click == null or click.collision_layer != 8:
 				problem = "PhobosHub click target '%s' missing or wrong layer." % click_name
