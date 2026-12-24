@@ -5,7 +5,6 @@ extends RefCounted
 
 const DeskUI: GDScript = preload("res://tests/test_elevator_desk_ui.gd")
 const TapeUI: GDScript = preload("res://tests/test_elevator_tape_ui.gd")
-const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const F3: String = "elevator_f3"
 const HOTEL: String = ElevatorSwap.ROOM_ID
 const LAST_MINUTE: float = 59.0 / 60.0
@@ -252,28 +251,23 @@ func test_what_e_does_at_the_case() -> String:
 
 # --- The rooms ------------------------------------------------------------------
 
-## `check` in both looks, for the host and for a guest, in the one room.
-func _both_looks(room: String, check: Callable) -> String:
-	var was: int = CuteLook._forced
+## `check` for the host and for a guest, each in the room opened afresh after a settings reset.
+func _host_and_guest(room: String, check: Callable) -> String:
 	var why: String = ""
-	for look: int in [1, 0]:
-		CuteLook._forced = look
-		LookHelper.forget_models()
-		for guest: bool in [false, true]:
-			if why == "":
-				why = await _d._in_room(room, func(scene: WalkAreaScene) -> String:
-					FarmCommands.guest = guest
-					return await check.call(scene))
-				if why != "":
-					why = "%s, %s: %s" % ["Cute" if look == 1 else "Plain", "a guest" if guest else "the host", why]
-	CuteLook._forced = was
-	LookHelper.forget_models()
+	for guest: bool in [false, true]:
+		if why == "":
+			GameSettings.reset()
+			why = await _d._in_room(room, func(scene: WalkAreaScene) -> String:
+				FarmCommands.guest = guest
+				return await check.call(scene))
+			if why != "":
+				why = "%s: %s" % ["A guest" if guest else "The host", why]
 	return why
 
 
 ## Everything changes while somebody stands there.
 func test_her_pose_lamp_and_wreath() -> String:
-	return await _both_looks(F3, func(scene: WalkAreaScene) -> String:
+	return await _host_and_guest(F3, func(scene: WalkAreaScene) -> String:
 		var room: ElevatorRoom = scene._elevator
 		var bell_case: ElevatorFloorProps = room.furniture.piece("bell_case")
 		# [molt day, day, hour, rested, stage, pose, dim lamp and wreath]
@@ -310,7 +304,7 @@ func test_the_hotels_sign() -> String:
 	var halfway: Array = [ElevatorRooms.word("halfway"), ElevatorRooms.word("halfway_under")]
 	if halfway != ["THE HALFWAY HOTEL", "Nearly Everything Is Up From Here."]:
 		return "The words are %s." % [halfway]
-	return await _both_looks(HOTEL, func(scene: WalkAreaScene) -> String:
+	return await _host_and_guest(HOTEL, func(scene: WalkAreaScene) -> String:
 		var words: Node = scene._elevator.furniture.piece("hotel_sign").get_node(^"Words")
 		var shown: Callable = func() -> Array:
 			return words.get_children().filter(func(node: Node) -> bool: return node is Label3D and (node as Label3D).visible).map(func(node: Node) -> String: return (node as Label3D).text)

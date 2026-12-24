@@ -131,10 +131,10 @@ static func add_snow_drift(parent: Node3D, at: Vector3, radius: float) -> Node3D
 	drift.name = "SnowDrift"
 	drift.position = at
 	parent.add_child(drift)
-	var mat: Material = ice_mat(SNOW_WHITE, 1.0, 0.7)
-	for part: Array in [[Vector3(0.0, 0.0, 0.0), Vector3(1.5, 0.22, 1.0), 12.0], [Vector3(0.55, 0.0, -0.4), Vector3(0.9, 0.16, 0.7), -25.0], [Vector3(-0.5, 0.0, 0.45), Vector3(0.7, 0.12, 0.55), 40.0]]:
-		var size: Vector3 = (part[1] as Vector3) * radius
-		var mound: Node3D = TunnelLook.part(TunnelLook.box(size), Vector3((part[0] as Vector3) * radius) + Vector3(0.0, size.y * 0.5, 0.0), mat)
+	# A long mound and two small ones against it: where they stand, their size, and their turn.
+	for part: Array in [[Vector3(0.0, 0.0, 0.0), 0.9, 12.0], [Vector3(0.6, 0.0, -0.42), 0.55, -25.0], [Vector3(-0.55, 0.0, 0.5), 0.45, 40.0]]:
+		var mound: Node3D = TunnelLook.part(CaveHuts.drift(radius), (part[0] as Vector3) * radius, VoxelRock.material())
+		mound.scale = Vector3.ONE * float(part[1])
 		mound.rotation_degrees.y = float(part[2])
 		drift.add_child(mound)
 	return drift

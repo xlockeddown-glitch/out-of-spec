@@ -19,6 +19,8 @@ var _matte := _Bucket.new()
 var _glows: Dictionary = {}
 ## The box round every part added (a box, a lathe, a rod), so a test can tell a part that floats clear of the rest.
 var _parts: Array[AABB] = []
+## Upright rods already built, by size and colour, so a row of like poles is worked out once.
+var _rods: Dictionary[String, _Bucket] = {}
 
 
 class _Bucket extends RefCounted:
@@ -128,15 +130,16 @@ func rod(from: Vector3, to: Vector3, radius: float, colour: Color, segments: int
 	var up: Vector3 = (to - from) / maxf(length, 0.0001)
 	var axis: Vector3 = Vector3.UP.cross(up)
 	var turn: Basis = Basis.IDENTITY if axis.length() < 0.0001 else Basis(axis.normalized(), Vector3.UP.angle_to(up))
-	var piece := MoonKit.new(dust)
-	piece.can(Vector3.ZERO, radius, length, colour, radius * 0.5, segments, 0.0, Color(0, 0, 0, 0), 0.0)
-	var source: _Bucket = piece._matte
-	var xform := Transform3D(turn, from)
-	for i: int in range(source.vertices.size()):
-		_matte.vertices.append(xform * source.vertices[i])
-		_matte.normals.append(turn * source.normals[i])
-		_matte.colours.append(source.colours[i])
-	var start: int = _matte.vertices.size() - source.vertices.size()
+	var key: String = "%.4f|%.4f|%d|%s" % [radius, length, segments, colour.to_html()]
+	if not _rods.has(key):
+		var piece := MoonKit.new(dust)
+		piece.can(Vector3.ZERO, radius, length, colour, radius * 0.5, segments, 0.0, Color(0, 0, 0, 0), 0.0)
+		_rods[key] = piece._matte
+	var source: _Bucket = _rods[key]
+	var start: int = _matte.vertices.size()
+	_matte.vertices.append_array(Transform3D(turn, from) * source.vertices)
+	_matte.normals.append_array(Transform3D(turn, Vector3.ZERO) * source.normals)
+	_matte.colours.append_array(source.colours)
 	for idx: int in source.indices:
 		_matte.indices.append(start + idx)
 	_mark(_matte, start)
@@ -195,9 +198,9 @@ func _mark(bucket: _Bucket, from_vertex: int) -> void:
 		return
 	var low: Vector3 = bucket.vertices[from_vertex]
 	var high: Vector3 = low
-	for i: int in range(from_vertex, bucket.vertices.size()):
-		low = low.min(bucket.vertices[i])
-		high = high.max(bucket.vertices[i])
+	for point: Vector3 in bucket.vertices.slice(from_vertex):
+		low = low.min(point)
+		high = high.max(point)
 	_parts.append(AABB(low, high - low))
 
 
@@ -215,12 +218,12 @@ func _shade(base: Color, world_y: float, normal_y: float, wear: float) -> Color:
 func _emit(bucket: _Bucket, vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array,
 		xform: Transform3D, colour: Color, painted: bool, wear: float) -> void:
 	var start: int = bucket.vertices.size()
-	for i: int in range(vertices.size()):
-		var point: Vector3 = xform * vertices[i]
-		var normal: Vector3 = (xform.basis * normals[i]).normalized()
-		bucket.vertices.append(point)
-		bucket.normals.append(normal)
-		bucket.colours.append(_shade(colour, point.y, normal.y, wear) if painted else colour)
+	var points: PackedVector3Array = xform * vertices
+	var turned: PackedVector3Array = Transform3D(xform.basis, Vector3.ZERO) * normals
+	bucket.vertices.append_array(points)
+	bucket.normals.append_array(turned)
+	for i: int in range(points.size()):
+		bucket.colours.append(_shade(colour, points[i].y, turned[i].y, wear) if painted else colour)
 	for idx: int in indices:
 		bucket.indices.append(start + idx)
 	_mark(bucket, start)

@@ -30,6 +30,7 @@ const BIG_M: float = 0.5
 const HOUSE_AT := Vector2(94.0, 64.0)
 const HOUSE_CLEAR_M: float = 10.0
 const NEAR_M: float = 4.0
+const FINGER_LOBES: int = 24
 
 static var _drift_mesh: ArrayMesh
 static var _pebble_mesh: ArrayMesh
@@ -44,6 +45,9 @@ var _pebbles_drawn: MultiMesh
 ## `stones` has the ones drawn as a boulder first, and this many of them.
 var _large: int = 0
 var _drifts_drawn: MultiMesh
+## The frost and grit blown across the border by the ice pad (slice 552), drawn after the small stones.
+static var _made_fingers: Array[Dictionary] = []
+var _fingers: Array[Dictionary] = []
 
 
 static func install(world: Node, ground: TerrainGround) -> void:
@@ -273,7 +277,8 @@ func build(world_seed: int) -> void:
 	_by_cell.clear()
 	var now: Array = OuterFill.made_from(world_seed)
 	if not OuterFill.same_farm(now, _made):
-		_made_laid = _work_out(world_seed)
+		_made_fingers = []
+		_made_laid = _work_out(world_seed, _made_fingers)
 		_made = now
 	# Copies: what is written into them below stays out of the kept layout.
 	var copied: Callable = func(piece: Dictionary) -> Dictionary: return piece.duplicate()
@@ -297,13 +302,18 @@ func build(world_seed: int) -> void:
 		drift["pose"] = Transform3D(_lie(at) * Basis(Vector3.UP, drift["turn"]).scaled(Vector3.ONE * float(drift["scale"])), Vector3(at.x, Terrain.height(at, {}, true), at.y))
 		drift["colour"] = _colour(at, 1.03)
 		_note(drift["cells"], stones.size() + i)
+	_fingers.assign(_made_fingers.map(copied))
+	for i: int in _fingers.size():
+		var pose: Transform3D = _fingers[i]["pose"]
+		_fingers[i]["colour"] = _colour(Vector2(pose.origin.x, pose.origin.z), 1.0)
+		_note(_fingers[i]["cells"], stones.size() + drifts.size() + i)
 	_stones_drawn = _draw("Stones", boulder_mesh(), _large, true)
-	_pebbles_drawn = _draw("Pebbles", pebble_mesh(), stones.size() - _large, true)
+	_pebbles_drawn = _draw("Pebbles", pebble_mesh(), stones.size() - _large + _fingers.size(), true)
 	_drifts_drawn = _draw("Drifts", drift_mesh(), drifts.size())
 	_refresh()
 
 
-func _work_out(world_seed: int) -> Dictionary[String, Array]:
+func _work_out(world_seed: int, extra: Array[Dictionary] = []) -> Dictionary[String, Array]:
 	var outer: OuterFill = get_node_or_null("../OuterFill") as OuterFill
 	var own_fill: bool = outer == null or outer._seed != world_seed
 	if own_fill:
@@ -311,11 +321,70 @@ func _work_out(world_seed: int) -> Dictionary[String, Array]:
 		outer.layout(world_seed)
 	var edges := get_node_or_null("../FarmEdges") as FarmEdges
 	var near_edge: bool = edges != null and edges._seed == world_seed
-	var laid: Dictionary[String, Array] = layout(world_seed, edges.kept if near_edge else keep_clear(world_seed), outer,
-		edges.stands if near_edge else anchors(world_seed, outer.pieces))
+	var clear := edges.kept if near_edge else keep_clear(world_seed)
+	var things := edges.stands if near_edge else anchors(world_seed, outer.pieces)
+	var laid := layout(world_seed, clear, outer, things)
+	var taken := Taken.new(world_seed, clear, outer, things)
+	for stone: Dictionary in laid["stones"]:
+		taken.take(stone["at"], (stone["size"] as Vector3).x)
+	_blow_across(extra, taken)
 	if own_fill:
 		outer.free()
 	return laid
+
+
+## Frost blown out over the warm ground, and grit left lying in the frost, where the ice pad's road crosses the
+## border. Each finger is a few low lobes, smaller toward its tip. They lie among the small stones, whose
+## material keeps a piece's own color: the ground's gives everything near a border the color of that place.
+static func _blow_across(extra: Array[Dictionary], taken: Taken) -> void:
+	const COLD := &"frost_flats"
+	var edges: Array[Vector2] = []
+	for crossing: Dictionary in crossings():
+		var over: Vector2 = crossing["over"]
+		for step: int in 3:
+			var at: Vector2 = crossing["at"] + over.orthogonal() * (step - 1) * LOOK_M / 3.0
+			if BiomeData.biome_at(at - over * 2.0) != BiomeData.biome_at(at + over * 2.0):
+				edges.append(_between(at - over * 2.0, at + over * 2.0))
+	var last: Array[Vector2] = []
+	for edge: Vector2 in edges:
+		if not Rect2(-22, -68, 32, 16).has_point(edge) or last.any(func(at: Vector2) -> bool: return at.distance_to(edge) < 2.4):
+			continue
+		var out: Vector2 = _over(edge)
+		if BiomeData.biome_at(edge + out * 0.8) == COLD:
+			out = -out
+		if BiomeData.biome_at(edge - out * 0.8) != COLD or BiomeData.biome_at(edge + out * 0.8) not in [&"badlands", &"lab_quarter"]:
+			continue
+		var gust := WaterEdges.wind(edge * 0.7)
+		# A shorter one where there is no place for a long one, and between stones only a trickle.
+		if _finger(extra, taken, edge - out * 0.4, out.rotated(gust - 0.5), lerpf(0.68, 0.98, gust), 3) \
+				or _finger(extra, taken, edge - out * 0.2, out.rotated(0.5 - gust), 0.58, 3) \
+				or _finger(extra, taken, edge - out * 0.2, out.rotated(gust - 0.5), SMALL_M * 1.2, 3):
+			last.append(edge)
+			# Grit blows the other way, wherever the stones leave it a place, shorter if need be.
+			for side: Vector2 in [Vector2(-1.5, 0.46), Vector2(1.5, 0.46), Vector2(-0.6, 0.46), Vector2(0.6, 0.46),
+					Vector2(-2.3, 0.46), Vector2(2.3, 0.46), Vector2(-1.1, 0.32), Vector2(1.1, 0.32), Vector2(0.0, 0.32)]:
+				if _finger(extra, taken, edge - out * 1.5 + out.orthogonal() * side.x, -out.rotated(0.7), side.y, 2):
+					break
+
+
+static func _finger(extra: Array[Dictionary], taken: Taken, at: Vector2, way: Vector2, reach: float, lobes: int) -> bool:
+	var ice: bool = lobes > 2
+	var pieces: Array[Dictionary] = []
+	for i: int in lobes:
+		var bend := way.rotated(0.55 * sin(at.x * 2.1 + i * 1.9))
+		var cells := _cells(at, reach, 0.2)
+		if extra.size() + lobes > FINGER_LOBES or not taken.has_room(at, reach * 0.95) or not taken.is_free(at, reach, cells):
+			return false
+		# _lie shears vertically only, so even the widest bulge stays within the reach.
+		var half := Vector3(reach / 1.2, lerpf(0.07, 0.14, reach), reach * (0.78 - 0.05 * i))
+		var tone := 0.94 + 0.12 * WaterEdges.wind(at * 3.0)
+		pieces.append({"pose": Transform3D(_lie(at) * Basis(Vector3.UP, -bend.angle()).scaled_local(half), Vector3(at.x, CuteNearLook._ground_m(at), at.y)),
+			"rock": (Color("#c9d8f2") if ice else Color("#c98a55")).srgb_to_linear() * tone, "cells": cells.keys()})
+		var next := reach * (0.86 if i % 2 else 0.74)
+		at += bend * (reach + next) * 0.52
+		reach = next
+	extra.append_array(pieces)
+	return true
 
 
 func _note(cells: Array, i: int) -> void:
@@ -325,7 +394,15 @@ func _note(cells: Array, i: int) -> void:
 
 func _pack() -> void:
 	_pack_into(_stones_drawn, stones.slice(0, _large), _hidden)
-	_pack_into(_pebbles_drawn, stones.slice(_large), _hidden, _large)
+	# The fingers come after the drifts in _hidden, so that every older piece keeps its number.
+	var hidden: Dictionary = {}
+	var first_finger: int = stones.size() + drifts.size()
+	for i: int in _hidden:
+		if i >= first_finger:
+			hidden[i - _large - drifts.size()] = true
+		elif i >= _large and i < stones.size():
+			hidden[i - _large] = true
+	_pack_into(_pebbles_drawn, stones.slice(_large) + _fingers, hidden)
 	_pack_into(_drifts_drawn, drifts, _hidden, stones.size())
 
 

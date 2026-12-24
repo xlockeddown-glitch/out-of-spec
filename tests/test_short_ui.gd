@@ -4,7 +4,6 @@ extends RefCounted
 const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const ShortTests: GDScript = preload("res://tests/test_short_case.gd")
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 
 var _tree: SceneTree
 var _holder: Button
@@ -170,16 +169,21 @@ func test_e_at_the_meter_opens_the_screen() -> String:
 	return problem
 
 
-func test_the_meter_and_bench_in_both_looks() -> String:
-	for cute: bool in [true, false]:
-		var why: Variant = Look.with_look(cute, func() -> String:
-			var site: BuyingMeter = BuyingMeter.build()
-			var problem: String = _site_problem(site)
-			site.free()
-			return problem)
-		if why != "":
-			return "%s look: %s" % ["Cute" if cute else "Plain", why]
-	return ""
+func test_the_meter_and_bench() -> String:
+	var site: BuyingMeter = BuyingMeter.build()
+	var problem: String = _site_problem(site)
+	site.free()
+	if problem != "":
+		return problem
+	# Reopened after a settings reset and brought to a late state at once, with no steps between.
+	GameSettings.reset()
+	var late: BuyingMeter = BuyingMeter.build()
+	late.refresh("vance", ShortCase.clean().merged({ "ending": "vance", "bench_day": 9 }, true), 9)
+	var solids: int = late.find_children("*", "StaticBody3D", true, false).size()
+	if not late._meter.visible or not late._bench.visible or solids != 5 or not late._big.text.contains("20"):
+		problem = "A late state should show the meter and the bench at once (%d solids)." % solids
+	late.free()
+	return problem
 
 
 func _site_problem(site: BuyingMeter) -> String:

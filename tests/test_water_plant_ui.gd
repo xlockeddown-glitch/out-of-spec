@@ -4,7 +4,6 @@ extends RefCounted
 ## guest ahead of the farm, and never shows a hidden value.
 
 const StateHelper := preload("res://tests/test_planboard_kestrel_ui.gd")
-const Look := preload("res://tests/helpers/look.gd")
 const SEED: int = 390
 const WD1: String = "reference_gauge"
 ## A known plant: blocked filter with a stuck gauge, panel set to 80, sensor 13.7 % high. The odd
@@ -479,32 +478,31 @@ func test_nothing_hidden_on_any_page() -> String:
 				_problems.append("The %s page's view carries a hidden key: %s" % [spot, key]))
 
 
-func test_every_page_builds_in_both_looks() -> String:
+func test_every_page_builds_and_fits() -> String:
 	return await _run(func() -> void:
-		for cute: bool in [true, false]:
-			var problem: Variant = Look.with_look(cute, func() -> String:
-				for spot: String in WaterPlantUI.SPOTS:
-					var screen := WaterPlantUI.new()
-					screen._page = spot
-					_stand(WaterPlantUI.spot_at(spot))
-					_tree.root.add_child(screen)
-					var said: String = _all_text(screen)
-					var shade: Control = screen.get_child(0) as Control
-					var themed: bool = shade != null and shade.theme != null
-					screen.free()
-					if "%s" in said or "%d" in said:
-						return "A line on the %s page was left unfilled." % spot
-					if not themed:
-						return "The %s page should wear the house theme." % spot
-				return "")
-			if str(problem) != "":
-				_problems.append("%s (cute %s)" % [problem, cute])
-			# Laid out for real, in the same look: the fullest page fits the screen at both sizes.
-			var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
-			var was: int = int(look.get(&"_forced"))
-			look.set(&"_forced", int(cute))
-			GameState.river_state.plant.panel.points = {"4": 0.0, "8": 20.0, "12": 40.0, "16": 60.0, "20": 80.0}
-			GameState.river_state.plant.balance = {"in": 1000.0, "clean": 600.0, "waste": 300.0, "gap": 100.0, "ok": false}
+		for spot: String in WaterPlantUI.SPOTS:
+			var screen := WaterPlantUI.new()
+			screen._page = spot
+			_stand(WaterPlantUI.spot_at(spot))
+			_tree.root.add_child(screen)
+			var said: String = _all_text(screen)
+			var shade: Control = screen.get_child(0) as Control
+			var themed: bool = shade != null and shade.theme != null
+			screen.free()
+			if "%s" in said or "%d" in said:
+				_problems.append("A line on the %s page was left unfilled." % spot)
+			if not themed:
+				_problems.append("The %s page should wear the house theme." % spot)
+		# Laid out for real: the fullest page fits the screen at both sizes. The pages are opened again
+		# after a settings reset, with other readings, so a label can clip or a number run long.
+		var readings: Array[Dictionary] = [
+			{ "points": {"4": 0.0, "8": 20.0, "12": 40.0, "16": 60.0, "20": 80.0}, "balance": {"in": 1000.0, "clean": 600.0, "waste": 300.0, "gap": 100.0, "ok": false} },
+			{ "points": {"4": 0.0, "8": 120.5, "12": 340.25, "16": 560.75, "20": 880.5}, "balance": {"in": 12000.0, "clean": 9600.0, "waste": 2300.0, "gap": 100.0, "ok": true} },
+		]
+		for reading: Dictionary in readings:
+			GameSettings.reset()
+			GameState.river_state.plant.panel.points = reading["points"]
+			GameState.river_state.plant.balance = reading["balance"]
 			for spot: String in WaterPlantUI.SPOTS:
 				for extent: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 					var viewport := SubViewport.new()
@@ -522,14 +520,13 @@ func test_every_page_builds_in_both_looks() -> String:
 					var area := Rect2(Vector2.ZERO, Vector2(1920, 1080))
 					var panel: Control = screen.get("_panel") as Control
 					if not area.encloses(panel.get_global_rect()):
-						_problems.append("Cute %s, %s page at %s: the panel stands outside the screen: %s." % [cute, spot, extent, panel.get_global_rect()])
+						_problems.append("%s page at %s: the panel stands outside the screen: %s." % [spot, extent, panel.get_global_rect()])
 					for control: Control in panel.find_children("*", "Control", true, false):
 						if control.is_visible_in_tree() and control.size.x > 0.0 and not panel.get_global_rect().grow(1.0).encloses(control.get_global_rect()):
-							_problems.append("Cute %s, %s page at %s: %s spills out of the panel %s." % [cute, spot, extent, control.name, control.get_global_rect()])
+							_problems.append("%s page at %s: %s spills out of the panel %s." % [spot, extent, control.name, control.get_global_rect()])
 							break
 					screen.free()
-					viewport.free()
-			look.set(&"_forced", was))
+					viewport.free())
 
 
 func test_every_ui_line_is_used_and_named() -> String:

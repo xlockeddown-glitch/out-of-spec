@@ -49,13 +49,18 @@ func test_snow_drift_is_three_grounded_mounds() -> String:
 		problem = "the drift has %d parts, not 3" % drift.get_child_count()
 	for child: Node in drift.get_children():
 		var mound := child as MeshInstance3D
-		var box: BoxMesh = mound.mesh as BoxMesh if mound != null else null
-		if box == null:
-			problem = "a drift part is not a box"
+		if mound == null or mound.mesh == null:
+			problem = "a drift part has no shape"
 			break
+		var box: AABB = mound.transform * mound.mesh.get_aabb()
 		yaws[snappedf(mound.rotation_degrees.y, 0.1)] = true
-		if absf(mound.position.y - box.size.y * 0.5) > 0.001:
+		# The thin edge goes a little into the floor, and each mound still stands up from it.
+		if box.position.y > 0.001 or box.position.y < -0.03:
 			problem = "a mound is off the floor"
+		if box.end.y < 0.12:
+			problem = "a mound is as flat as the old disc"
+		if box.end.y > 0.6 or maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)) > 1.1 * 1.4:
+			problem = "a mound is bigger than the drift's place"
 	if problem == "" and yaws.size() != 3:
 		problem = "the mounds are not turned differently"
 	host.free()

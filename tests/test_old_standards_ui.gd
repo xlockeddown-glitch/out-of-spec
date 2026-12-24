@@ -3,7 +3,6 @@ extends RefCounted
 
 const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 const Rules: GDScript = preload("res://tests/test_old_standards.gd")
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 
 var _tree: SceneTree
@@ -156,17 +155,28 @@ func test_keys_move_and_cancel_closes() -> String:
 
 
 ## The stand is there only once R-1 is, shows what is held, and opens the screen from the dome.
-func test_the_stand_in_the_dome_in_both_looks() -> String:
-	for cute: bool in [true, false]:
-		var was: int = CuteLook._forced
-		CuteLook._forced = int(cute)
-		Look.forget_models()
-		var why: String = await _dome_problem()
-		CuteLook._forced = was
-		Look.forget_models()
-		if why != "":
-			return "%s look: %s" % ["Cute" if cute else "Classic", why]
-	return ""
+func test_the_stand_in_the_dome() -> String:
+	var why: String = await _dome_problem()
+	if why != "":
+		return why
+	# Reopened after a settings reset, on a farm where R-1 is already filed.
+	GameSettings.reset()
+	return await _filed_dome_problem()
+
+
+## A dome built after R-1 was filed: the stand reads its mass from the start.
+func _filed_dome_problem() -> String:
+	return await _run(func() -> void:
+		_screen.free()
+		GameState.old_std_state = OldStandards.clean().merged({ "heard": true, "effect": true, "filed": 7, "by": "host",
+			"runs": { "mass": { "a": -0.26, "b": 0.34 }, "block": {}, "thermometer": {} } }, true)
+		var dome: Node = DOME.instantiate()
+		_tree.root.add_child(dome)
+		await _tree.process_frame
+		var stand: OldStandardsStand = dome.get_node("OldStandardsStand")
+		if not stand.visible or not stand.click.enabled or not stand._title.text.contains("999.700 g") or stand.click.verb != OldStandards.line("verb_look"):
+			_problems.append("A filed R-1 should stand there with its mass: " + stand._title.text)
+		dome.free(), ["mass", "block"])
 
 
 func _dome_problem() -> String:

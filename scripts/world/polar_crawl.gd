@@ -55,15 +55,11 @@ static func near_hub_hatch(at: Vector3) -> bool:
 	return Vector2(there.x - at.x, there.z - at.z).length() <= ZoneDepth.REACH_M
 
 
-## What shows above the snow: a hatch plate, a ridge of roof in a drift, a stovepipe and a label
+## What shows above the snow: a hatch plate, a roof banked with snow, a stovepipe and a label
 ## (visual only, zero collision) [PLACEHOLDER].
 static func build_hub_hatch(decor: Node3D) -> void:
 	var at: Vector3 = hub_position()
-	decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), at + Vector3(-0.3, 0.04, -0.3), TunnelLook.flat_mat(Color(0.45, 0.47, 0.50))))
-	decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.2, 0.10, 1.2)), at + Vector3(-0.3, 0.06, -0.3), TunnelLook.flat_mat(Color(0.20, 0.22, 0.26))))
-	PolarLook.add_snow_drift(decor, at + Vector3(0.6, 0.0, -0.9), 1.1)
-	decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.3, 0.45, 0.6)), at + Vector3(0.6, 0.3, -1.0), TunnelLook.flat_mat(Color(0.42, 0.30, 0.22))))
-	decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 1.0, 0.16)), at + Vector3(1.0, 0.7, -1.0), TunnelLook.flat_mat(Color(0.30, 0.31, 0.34))))
+	MoonProps.place(decor, "DrillHut", CaveHuts.drill_hut(), at)
 	decor.add_child(TunnelLook.label("DRILL HUT", at + Vector3(-0.3, 1.4, -0.3), LABEL_COLOR))
 
 
