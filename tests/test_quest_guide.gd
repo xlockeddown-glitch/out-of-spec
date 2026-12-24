@@ -8,6 +8,7 @@ const PIN_PATH: String = "user://test_quest_guide_pin.cfg"
 const SETTINGS_PATH: String = "user://test_quest_guide_settings.cfg"
 ## Where finding it is the puzzle: no arrow, ever. Take one off only when the puzzle is gone.
 const FINDS: Dictionary = {
+	"the_goat_ate_the_small_print": ["closer", "turning", "home"],
 	"twelve_hundred_tall": ["found"],
 	"masa_sticky_catch": ["catch"],
 	"masa_below_the_shelf": ["mine", "dig", "block"],

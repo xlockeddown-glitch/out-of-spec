@@ -1339,6 +1339,30 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "[PLACEHOLDER] Offer, directions and phone line.",
+      "id": "the_goat_ate_the_small_print", "kind": "story", "giver": "pru", "title": "The Goat Ate the Small Print", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "twelve_hundred_tall"},
+      "offer": {"when": "always"},
+      "offer_line": "Asterisk has spotted a gap in the terms. Meet me at the Field House.",
+      "steps": [
+        {"id": "loose", "text": "Meet Pru by the Field House in Ta-Dah on Hullabaloo.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["loose", "closer", "turning", "home", "first_back", "second_back", "mended"]},
+        {"id": "closer", "text": "Find the 0.5 m board in the Footnotes. Roll it back at its mark after a miss.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["closer", "turning", "home", "first_back", "second_back", "mended"]},
+        {"id": "turning", "text": "Try the 0.8 m board in the Footnotes. Roll it back at its mark after a miss.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["turning", "home", "first_back", "second_back", "mended"]},
+        {"id": "home", "text": "Bring Asterisk home with the 1.2 m board in the Footnotes. Undo at the board.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["home", "first_back", "second_back", "mended"]},
+        {"id": "first_back", "text": "Mend the portrait claim at the stand in the Footnotes. Lift a loose slip to undo.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["first_back", "second_back", "mended"]},
+        {"id": "second_back", "text": "Mend the Fizz claim at the same stand in the Footnotes. Lift a loose slip to undo.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["second_back", "mended"]},
+        {"id": "mended", "text": "Mend the cheese claim at the stand in the Footnotes. Lift a loose slip to undo.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["mended"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Asterisk is home. The fine print is finer than ever."}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,
