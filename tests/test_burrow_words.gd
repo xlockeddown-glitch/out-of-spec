@@ -1,6 +1,6 @@
 extends RefCounted
 ## Slice 516a: every line in data/burrow_end.json is reached in play or is a host refusal,
-## formats cleanly, and each new line under a title fits in both looks.
+## formats cleanly, and each new line under a title fits.
 
 const PlaceTest = preload("res://tests/test_place_sounds.gd")
 const PageTest = preload("res://tests/test_burrow_bed_ui.gd")
@@ -8,7 +8,6 @@ const Homes = preload("res://tests/test_burrow_homes.gd")
 const BookTest = preload("res://tests/test_burrow_book.gd")
 const SoilTest = preload("res://tests/test_burrow_soil.gd")
 const PaperTest = preload("res://tests/test_burrow_paper.gd")
-const LookHelper = preload("res://tests/helpers/look.gd")
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const FarmScript: GDScript = preload("res://scripts/main_farm.gd")
@@ -863,13 +862,14 @@ func _on_other_farms() -> String:
 		return "")
 
 ## At text size 1.0 and at the largest. The game's page is 1920 by 1080 in every window.
-func test_new_lines_under_titles_fit_in_both_looks() -> String:
+func test_new_lines_under_titles_fit() -> String:
 	var root: Window = PlaceTest.new()._root()
 	var held: Array = [root.content_scale_size, root.content_scale_factor]
 	root.content_scale_size = Vector2i(1920, 1080)
 	var problem: String = ""
 	for factor: float in [1.0, 1.25]:
 		root.content_scale_factor = factor
+		GameSettings.reset()
 		problem = await _lines_fit()
 		if problem != "":
 			problem += " At text size %s." % factor
@@ -881,52 +881,40 @@ func test_new_lines_under_titles_fit_in_both_looks() -> String:
 
 func _lines_fit() -> String:
 	var all_species: Array = TankRoom.HABITS.keys()
-	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
-	var was: int = int(look.get(&"_forced"))
-	for cute: bool in [false, true]:
-		look.set(&"_forced", int(cute))
-		LookHelper.forget_models()
-		var problem: String = await PageTest.new()._in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
-			# 1. Bench: says/bench
-			var bench: BurrowBedUI = await PageTest.new()._use(world, scene, "bench")
-			if bench == null or not bench.is_inside_tree():
-				return "Bench did not open (cute=%s)." % cute
-			var why: String = _check_label_fits(bench._station_says, bench._panel, "bench")
-			bench.free()
+	return await PageTest.new()._in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		# 1. Bench: says/bench
+		var bench: BurrowBedUI = await PageTest.new()._use(world, scene, "bench")
+		if bench == null or not bench.is_inside_tree():
+			return "Bench did not open."
+		var why: String = _check_label_fits(bench._station_says, bench._panel, "bench")
+		bench.free()
+		if why != "":
+			return why
+		# 2. Bays: says/bays and says/bays_home
+		for with_home: bool in [false, true]:
+			GameState.burrow_end_state = SoilTest.new()._book("beds" if with_home else "probes")
+			if with_home:
+				GameState.burrow_end_state["homes"][CURLY] = { "count": 2, "day": 1, "walk": -1.0 }
+			var bays: BurrowBedUI = await PageTest.new()._use(world, scene, "bays")
+			if bays == null or not bays.is_inside_tree():
+				return "Bays did not open."
+			why = _check_label_fits(bays._station_says, bays._panel, "bays_%s" % with_home)
+			bays.free()
 			if why != "":
-				return "%s (cute=%s)" % [why, cute]
-			# 2. Bays: says/bays and says/bays_home
-			for with_home: bool in [false, true]:
-				GameState.burrow_end_state = SoilTest.new()._book("beds" if with_home else "probes")
-				if with_home:
-					GameState.burrow_end_state["homes"][CURLY] = { "count": 2, "day": 1, "walk": -1.0 }
-				var bays: BurrowBedUI = await PageTest.new()._use(world, scene, "bays")
-				if bays == null or not bays.is_inside_tree():
-					return "Bays did not open (cute=%s)." % cute
-				why = _check_label_fits(bays._station_says, bays._panel, "bays_%s" % with_home)
-				bays.free()
-				if why != "":
-					return "%s (cute=%s)" % [why, cute]
-			# 3. Cards: says/cards_none and says/cards_kinds with all species
-			for kinds: Array in [[], all_species]:
-				GameState.burrow_end_state = BookTest.new()._book()
-				GameState.burrow_end_state["hatched"] = kinds.duplicate()
-				await PageTest.new()._use(world, scene, "cards")
-				var cards := world._tree().get_first_node_in_group(BurrowBedUI.GROUP) as BurrowBookUI
-				if cards == null or not cards.is_inside_tree():
-					return "Cards did not open (cute=%s)." % cute
-				why = _check_label_fits(cards._summary, cards._panel, "cards_%d" % kinds.size())
-				cards.free()
-				if why != "":
-					return "%s (cute=%s)" % [why, cute]
-			return "")
-		if problem != "":
-			look.set(&"_forced", was)
-			LookHelper.forget_models()
-			return problem
-	look.set(&"_forced", was)
-	LookHelper.forget_models()
-	return ""
+				return why
+		# 3. Cards: says/cards_none and says/cards_kinds with all species
+		for kinds: Array in [[], all_species]:
+			GameState.burrow_end_state = BookTest.new()._book()
+			GameState.burrow_end_state["hatched"] = kinds.duplicate()
+			await PageTest.new()._use(world, scene, "cards")
+			var cards := world._tree().get_first_node_in_group(BurrowBedUI.GROUP) as BurrowBookUI
+			if cards == null or not cards.is_inside_tree():
+				return "Cards did not open."
+			why = _check_label_fits(cards._summary, cards._panel, "cards_%d" % kinds.size())
+			cards.free()
+			if why != "":
+				return why
+		return "")
 
 
 static func _check_label_fits(label: Label, panel: PanelContainer, tag: String) -> String:

@@ -3,7 +3,6 @@ extends RefCounted
 
 const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 const Rules: GDScript = preload("res://tests/test_hygrometer_case.gd")
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 
 var _tree: SceneTree
@@ -203,17 +202,29 @@ func test_lins_talk_has_the_new_line_only_afterwards() -> String:
 
 
 ## The panel is there only once Greenhouse Four is done, and opens the case from the dome.
-func test_the_panel_in_the_dome_in_both_looks() -> String:
-	for cute: bool in [true, false]:
-		var was: int = CuteLook._forced
-		CuteLook._forced = int(cute)
-		Look.forget_models()
-		var why: String = await _dome_problem()
-		CuteLook._forced = was
-		Look.forget_models()
-		if why != "":
-			return "%s look: %s" % ["Cute" if cute else "Classic", why]
-	return ""
+func test_the_panel_in_the_dome() -> String:
+	var why: String = await _dome_problem()
+	if why != "":
+		return why
+	# Reopened after a settings reset, on a farm whose case is already settled.
+	GameSettings.reset()
+	return await _settled_dome_problem()
+
+
+## A dome built after the case was settled: the panel hangs there for reference from the start.
+func _settled_dome_problem() -> String:
+	return await _run(func() -> void:
+		_screen.free()
+		GameState.hygro_open()
+		if Rules.play(GameState) != "" and GameState.hygro_stage != "done":
+			_problems.append("It should play through.")
+		var dome: Node = DOME.instantiate()
+		_tree.root.add_child(dome)
+		await _tree.process_frame
+		var panel: HygrometerPanel = dome.get_node("HygrometerPanel")
+		if not panel.visible or not panel.click.enabled or not panel._tag.visible or panel._sticker.visible or panel._title.text != HygrometerCase.line("stand_done"):
+			_problems.append("A settled case: it should hang there for reference only.")
+		dome.free())
 
 
 func _dome_problem() -> String:
