@@ -1,0 +1,169 @@
+class_name MineProps
+extends RefCounted
+## Slice 557: the colony mine's rockfall, drawn round. Looks only: the solids that
+## stop a player are ColonyMine's own.
+
+const BARK := Color("#a17c5a")
+const BARK_LIGHT := Color("#b08b67")
+const BARK_DEEP := Color("#835f45")
+const SAWN := Color("#ead6b2")
+const SAWN_RING := Color("#bb9670")
+const IRON := Color("#6f6a70")
+const IRON_LIGHT := Color("#908a8e")
+const RUST := Color("#8f5a42")
+const GRIT := Color("#6a5147")
+## Stained by the ore, but the rock of these walls.
+const ROCKS: Array[Color] = [Color("#74564b"), Color("#7f604e"), Color("#604a43")]
+const LOG_SIDES: int = 12
+
+static var _heaps: Dictionary[String, ArrayMesh] = {}
+
+
+# ------------------------------------------------------------------ logs
+
+## A round log with the bark on, from `from` to `to`, its ends sawn. A `snapped` one ends in splinters.
+static func timber(kit: RoundKit, from: Vector3, to: Vector3, radius: float, snapped: bool = false, rows_along: int = 5) -> void:
+	var way: Vector3 = (to - from).normalized()
+	var side: Vector3 = way.cross(Vector3.BACK if absf(way.z) < 0.7 else Vector3.RIGHT).normalized()
+	var before: Transform3D = kit.frame
+	kit.frame = before * Transform3D(Basis(side, way, side.cross(way)), from)
+	var long: float = from.distance_to(to)
+	var rows: Array[PackedVector3Array] = []
+	for i: int in rows_along + 1:
+		var row := PackedVector3Array()
+		for j: int in LOG_SIDES:
+			var turn: float = TAU * j / LOG_SIDES
+			# Ridges in the bark, and a slow swell so that no log is a pipe. Never thicker than `radius`.
+			var out: float = radius * (0.95 + 0.05 * sin(j * 2.4 + i * 0.5) - 0.035 * (1.0 + sin(i * 1.9 + turn)))
+			row.append(Vector3(cos(turn) * out, long * i / rows_along, sin(turn) * out))
+		rows.append(row)
+	kit.skin(rows, [BARK, BARK_LIGHT, BARK, BARK, BARK_DEEP, BARK], true, RoundKit.MATTE, false, false, true)
+	for i: int in rows_along / 3 + 1:  # Where the branches were.
+		var turn: float = 1.1 + i * 2.2
+		var y: float = long * (i + 0.6) / (rows_along / 3 + 1.3)
+		var face := Vector3(cos(turn), 0, sin(turn))
+		kit.ball(Vector3(radius * 0.24, radius * 0.75, radius * 0.6), BARK_DEEP, face * radius * 0.88 + Vector3.UP * y, Vector3(0, -rad_to_deg(turn), 0), 8)
+		kit.ball(Vector3(radius * 0.14, radius * 0.34, radius * 0.26), SAWN_RING, face * radius * 0.96 + Vector3.UP * y, Vector3(0, -rad_to_deg(turn), 0), 6)
+	_sawn(kit, radius, 0.0, -1.0)
+	if snapped:
+		_splinters(kit, radius, long)
+	else:
+		_sawn(kit, radius, long, 1.0)
+	kit.frame = before
+
+
+static func _sawn(kit: RoundKit, radius: float, y: float, out: float) -> void:
+	var lip: float = minf(0.018, radius * 0.16) * out
+	kit.lathe([Vector2(radius * 0.93, y - lip), Vector2(radius * 0.86, y + lip), Vector2(radius * 0.56, y + lip * 1.15),
+		Vector2(radius * 0.42, y + lip * 1.15), Vector2(0, y + lip * 1.3)] as Array[Vector2], [BARK_DEEP, SAWN, SAWN_RING, SAWN],
+		Vector3.ZERO, Vector3.ZERO, LOG_SIDES)
+
+
+## Pale wood standing up out of the break, highest on one side.
+static func _splinters(kit: RoundKit, radius: float, y: float) -> void:
+	kit.lathe([Vector2(radius * 0.92, y - 0.01), Vector2(radius * 0.7, y + radius * 0.35), Vector2(0, y + radius * 0.5)] as Array[Vector2],
+		[SAWN_RING, SAWN], Vector3.ZERO, Vector3.ZERO, LOG_SIDES)
+	for i: int in 6:
+		var turn: float = TAU * i / 6.0
+		var high: float = radius * (1.1 + 0.8 * cos(turn - 0.6) + 0.3 * (i % 2))
+		kit.can(radius * 0.36, radius * 0.07, high, SAWN if i % 2 == 0 else SAWN_RING, Vector3(cos(turn) * radius * 0.55, y - 0.01, sin(turn) * radius * 0.55),
+			Vector3(sin(turn) * 9.0, 0, -cos(turn) * 9.0), 6)
+
+
+# ------------------------------------------------------------------ the rockfall
+
+## The heap a cave-in leaves, about a meter wide before it is scaled: grit, rocks in three sizes that
+## lean on each other, a snapped prop and a rail the fall has bent.
+static func rockfall(pile: Node3D) -> void:
+	_heap(pile, "Grit", "grit", _grit)
+	# Where each lies (x, height of its middle, z) and how wide it is.
+	const BIG: Array[Vector4] = [Vector4(-0.17, 0.2, -0.12, 0.54), Vector4(0.25, 0.17, 0.04, 0.46), Vector4(0.03, 0.47, -0.08, 0.38)]
+	for i: int in BIG.size():
+		_heap(pile, "Boulder%d" % (i + 1), "boulder%d" % i, func(stones: CaveRocks.Pile) -> void:
+			_rock(stones, 21 + i, BIG[i], ROCKS[i], CaveRocks.FINE))
+	_heap(pile, "Rocks", "rocks", func(stones: CaveRocks.Pile) -> void:
+		const MIDDLE: Array[Vector4] = [Vector4(-0.36, 0.09, 0.2, 0.27), Vector4(0.06, 0.12, 0.3, 0.28), Vector4(0.42, 0.07, -0.24, 0.25),
+			Vector4(-0.44, 0.08, -0.2, 0.23), Vector4(0.4, 0.07, 0.29, 0.21), Vector4(0.1, 0.09, -0.4, 0.26), Vector4(0.26, 0.4, 0.1, 0.2)]
+		for i: int in MIDDLE.size():
+			_rock(stones, 31 + i, MIDDLE[i], ROCKS[(i + 1) % 3], CaveRocks.PLAIN))
+	_heap(pile, "Stones", "stones", func(stones: CaveRocks.Pile) -> void:
+		for i: int in 13:
+			var turn: float = TAU * (i + 0.7 * CaveRocks._pick(i, 81)) / 13.0
+			var reach: float = 0.47 + 0.09 * CaveRocks._pick(i, 82)
+			var wide: float = 0.08 + 0.06 * CaveRocks._pick(i, 83)
+			_rock(stones, 51 + i, Vector4(cos(turn) * reach, wide * 0.28, sin(turn) * reach * 0.88, wide), ROCKS[i % 3], CaveRocks.SMALL))
+	RoundKit.node(pile, "SnappedProp", "mine_snapped_prop", func(kit: RoundKit) -> void:
+		timber(kit, Vector3(-0.5, 0.07, 0.36), Vector3(-0.2, 0.6, 0.16), 0.075, true, 4))
+	RoundKit.node(pile, "PropEnd", "mine_prop_end", func(kit: RoundKit) -> void:
+		timber(kit, Vector3(0.56, 0.07, 0.12), Vector3(0.22, 0.09, 0.44), 0.07, true, 3))
+	RoundKit.node(pile, "BentRail", "mine_bent_rail", _bent_rail)
+
+
+static func _heap(parent: Node3D, node_name: String, key: String, draw: Callable) -> void:
+	if not _heaps.has(key):
+		var stones := CaveRocks.Pile.new(GRIT)
+		draw.call(stones)
+		_heaps[key] = stones.mesh()
+	var part := MeshInstance3D.new()
+	part.name = node_name
+	part.mesh = _heaps[key]
+	parent.add_child(part)
+
+
+## A low bank that runs out thin over the floor.
+static func _grit(stones: CaveRocks.Pile) -> void:
+	const AROUND: int = 24
+	const RINGS: Array[Vector2] = [Vector2(0.02, 0.2), Vector2(0.24, 0.16), Vector2(0.42, 0.07), Vector2(0.55, 0.018), Vector2(0.6, -0.012)]
+	const FACES_OUT: Array[float] = [0.0, 0.35, 0.65, 0.4, 0.2]
+	for ring: int in RINGS.size():
+		for i: int in AROUND:
+			var turn: float = TAU * i / AROUND
+			var reach: float = RINGS[ring].x * (0.94 + 0.06 * sin(turn * 3.0 + 1.0) + 0.04 * sin(turn * 5.0 + ring))
+			stones.vertices.append(Vector3(cos(turn) * reach, RINGS[ring].y, sin(turn) * reach * 0.88))
+			stones.normals.append(Vector3(cos(turn) * FACES_OUT[ring], 1.0, sin(turn) * FACES_OUT[ring]).normalized())
+			stones.colors.append(GRIT.darkened(0.12 * CaveRocks._pick(i, ring)))
+	for ring: int in RINGS.size() - 1:
+		for i: int in AROUND:
+			var a: int = ring * AROUND + i
+			var b: int = ring * AROUND + (i + 1) % AROUND
+			stones.indices.append_array([a, a + AROUND, b, b, a + AROUND, b + AROUND])
+
+
+## A worn stone, `at.w` wide with its middle at `at`, its edges rubbed round.
+static func _rock(stones: CaveRocks.Pile, key: int, at: Vector4, body: Color, steps: Array[float]) -> void:
+	var faces := PackedVector3Array()
+	for i: int in 6:
+		var normal := Vector3.ZERO
+		normal[i / 2] = 1.0 if i % 2 == 0 else -1.0
+		normal += Vector3(CaveRocks._pick(key, i) - 0.5, CaveRocks._pick(key, i + 10) - 0.5, CaveRocks._pick(key, i + 20) - 0.5) * 0.7
+		faces.append(CaveRocks._face(normal, 0.45 + 0.07 * CaveRocks._pick(key, i + 30)))
+	for i: int in 5:
+		var turn: float = TAU * (i + 0.6 * CaveRocks._pick(key, i + 40)) / 5.0
+		faces.append(CaveRocks._face(Vector3(cos(turn), 0.35 + 0.7 * CaveRocks._pick(key, i + 50), sin(turn)), 0.45 + 0.06 * CaveRocks._pick(key, i + 60)))
+	var size := Vector3(1.08, 0.86, 1.0) * at.w
+	for i: int in faces.size():
+		faces[i] /= size
+	stones.stone(Vector3(at.x, at.y, at.z), size, faces, body, steps)
+
+
+## Its foot is under the rocks; the fall has bent the rest up into the air.
+static func _bent_rail(kit: RoundKit) -> void:
+	var path: Array[Vector3] = RoundKit.curve([Vector3(0.1, 0.24, 0.02), Vector3(0.34, 0.4, -0.16), Vector3(0.5, 0.55, -0.3), Vector3(0.53, 0.76, -0.36)] as Array[Vector3], 4)
+	# Head, web and foot, so that it reads as a rail and not as a pipe.
+	const SECTION: Array[Vector2] = [Vector2(-0.024, 0.05), Vector2(0.024, 0.05), Vector2(0.028, 0.024), Vector2(0.01, 0.012), Vector2(0.01, -0.026),
+		Vector2(0.045, -0.036), Vector2(0.045, -0.05), Vector2(-0.045, -0.05), Vector2(-0.045, -0.036), Vector2(-0.01, -0.026), Vector2(-0.01, 0.012), Vector2(-0.028, 0.024)]
+	var rows: Array[PackedVector3Array] = []
+	for i: int in path.size():
+		var way: Vector3 = (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+		var aside: Vector3 = way.cross(Vector3.UP).normalized()
+		var up: Vector3 = aside.cross(way)
+		var row := PackedVector3Array()
+		for p: Vector2 in SECTION:
+			row.append(path[i] + aside * p.x + up * p.y)
+		rows.append(row)
+	for last: int in [0, rows.size() - 1] as Array[int]:  # Shut the ends.
+		var shut := PackedVector3Array()
+		shut.resize(SECTION.size())
+		shut.fill(path[0] if last == 0 else path[-1])
+		rows.insert(0 if last == 0 else rows.size(), shut)
+	kit.skin(rows, [IRON_LIGHT, IRON_LIGHT, IRON, IRON, RUST, IRON, RUST, IRON, RUST, IRON, IRON, IRON_LIGHT], true, RoundKit.MATTE, false, false, true)

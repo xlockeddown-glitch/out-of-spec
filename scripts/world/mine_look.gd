@@ -282,33 +282,14 @@ static func add_stencil_sign(parent: Node3D, at: Vector3, title: String = "COLON
 	return sign_node
 
 
-## Restyled mine cave-in rubble pile: rust-red and ochre ore-stained boulders,
-## dark ironstone scree, shattered mine timber beams, and bent rail/iron scrap
-## (visual only, no collision) [PLACEHOLDER].
+## What a cave-in left in the way: a heap of round rocks with a snapped prop and a bent rail in it
+## (visual only, no collision).
 static func add_mine_rubble(parent: Node3D, at: Vector3, scale_factor: float = 1.0) -> Node3D:
 	var pile := Node3D.new()
 	pile.name = &"RubblePile"
 	pile.position = at
 	pile.scale = Vector3.ONE * scale_factor
-	var rust_mat: Material = flat_mat(ORE_RUST)
-	var ochre_mat: Material = flat_mat(ORE_OCHRE)
-	var dark_mat: Material = flat_mat(ORE_DARK)
-	var wood_mat: Material = flat_mat(TIMBER_OLD)
-	var split_mat: Material = flat_mat(TIMBER_SPLIT)
-	var iron_mat: Material = flat_mat(RUST_IRON)
-	var rail_mat: Material = flat_mat(RAIL_STEEL, 0.65)
-
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.16, 0.18, 1.00)), Vector3(0.0, 0.09, 0.0), dark_mat))
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.76, 0.22, 0.68)), Vector3(0.12, 0.18, 0.06), rust_mat))
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.48, 0.44, 0.44)), Vector3(-0.18, 0.28, -0.08), rust_mat, Vector3(6.0, 18.0, -5.0)))
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.40, 0.34, 0.38)), Vector3(0.26, 0.22, 0.14), ochre_mat, Vector3(-8.0, -24.0, 6.0)))
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.34, 0.30, 0.30)), Vector3(0.02, 0.46, -0.02), dark_mat, Vector3(12.0, 32.0, 4.0)))
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.20, 0.22)), Vector3(-0.34, 0.18, 0.22), ochre_mat, Vector3(-5.0, 14.0, 10.0)))
-	# Splintered old timber set beams & bent mine rail chunk.
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.78, 0.16)), Vector3(-0.28, 0.36, 0.18), wood_mat, Vector3(16.0, 20.0, 34.0)))
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.56, 0.14)), Vector3(0.32, 0.28, -0.18), split_mat, Vector3(-14.0, -15.0, -28.0)))
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.08, 0.06, 0.68)), Vector3(0.16, 0.30, 0.20), rail_mat, Vector3(18.0, 28.0, -16.0)))
-	pile.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.08, 0.12)), Vector3(-0.08, 0.32, 0.26), iron_mat, Vector3(10.0, -20.0, 12.0)))
+	MineProps.rockfall(pile)
 	parent.add_child(pile, true)
 	return pile
 
