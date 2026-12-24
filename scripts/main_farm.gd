@@ -548,6 +548,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(NotebookUI.new())
 	_hud.get_parent().add_child(PickerUI.new())
+	_hud.get_parent().add_child(ChapterWatch.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
 	_hud.get_parent().add_child(QuestsUI.new())
 	_hud.get_parent().add_child(CoopUI.new())
