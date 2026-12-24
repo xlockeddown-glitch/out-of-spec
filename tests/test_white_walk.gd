@@ -108,7 +108,7 @@ func _walk(scene: WalkAreaScene) -> String:
 		var key: String = row[0] + ":" + row[1]
 		var click: Clickable = scene._interactions[key][1]
 		if not reached.has(row[2]) or scene.nearest_target().get("hint") != click.hint or not click.hint.contains(Controls.prompt(&"interact")):
-			return "Blocked or wrong prompt " + key
+			return "Blocked or wrong prompt %s, reached %s, hint %s" % [key, reached.has(row[2]), scene.nearest_target().get("hint")]
 		var head: Vector3 = body.position + Vector3.UP * 1.45
 		var eye: Vector3 = head + scene.camera.global_basis.z * 30
 		var space: PhysicsDirectSpaceState3D = scene.get_world_3d().direct_space_state
@@ -143,6 +143,13 @@ func _walk(scene: WalkAreaScene) -> String:
 	var rope := scene.find_child("ReturnRope", true, false) as MeshInstance3D
 	if not rope or not is_equal_approx(rope.get_meta("length_m"), 86.0):
 		return "Wrong rope"
+	var start: Vector3 = area.cell_to_world(WhiteWalk.ROUTE[0])
+	var end: float = INF
+	for p: Vector3 in rope.mesh.get_faces():
+		if p.x < start.x and p.z < end:
+			end = p.z
+	if absf(end - start.z - 4) > 0.1:
+		return "Rope does not stop short of the post"
 	return _snow(scene)
 
 

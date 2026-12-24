@@ -40,6 +40,8 @@ const PROFILE: Array[Vector3] = [
 const SIDES: int = 64
 var _body := StaticBody3D.new()
 var _drawn: MeshInstance3D
+var _waiting := PhysicsShapeQueryParameters3D.new()
+var _plan: PackedVector2Array
 var _settle: int = UmbraCamp.SETTLE_FRAMES
 
 
@@ -59,9 +61,9 @@ static func _rim(level: int) -> PackedVector3Array:
 
 static func plan() -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for point: Vector3 in _rim(0):
+	for point: Vector3 in _rim(0) + _rim(5):
 		out.append(CENTER + Vector2(point.x, point.z))
-	return out
+	return Geometry2D.convex_hull(out)
 
 
 static func build() -> SnowBank:
@@ -77,7 +79,7 @@ static func build() -> SnowBank:
 		for i: int in SIDES:
 			var j: int = (i + 1) % SIDES
 			var tint := Color("#d6eaf9")
-			if i in range(11, 21) and level <= 5:
+			if i >= 11 and i < 21 and level <= 5:
 				tint = Color("#305077") if level < 5 else Color("#82b0da")
 			elif level == 6 and i % 7 < 5:
 				tint = Color("#fffdf4")
@@ -94,6 +96,8 @@ static func build() -> SnowBank:
 	var solid := CollisionShape3D.new()
 	solid.shape = bank._drawn.mesh.create_trimesh_shape()
 	bank._body.add_child(solid)
+	bank._waiting.shape = bank._drawn.mesh.create_convex_shape()
+	bank._plan = plan()
 	return bank
 
 
@@ -102,12 +106,10 @@ func _physics_process(_delta: float) -> void:
 	if _settle > 0:
 		return
 	for pose: Array in CoopWalkers.out.values():
-		if RiverSave._touches(plan(), Vector2(pose[0], pose[2]), 0.2, null):
+		if RiverSave._touches(_plan, Vector2(pose[0], pose[2]), 0.2, null):
 			return
-	var ask := PhysicsShapeQueryParameters3D.new()
-	ask.shape = _drawn.mesh.create_convex_shape()
-	ask.transform = global_transform
-	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask):
+	_waiting.transform = global_transform
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(_waiting):
 		if not hit.collider is StaticBody3D:
 			return
 	_body.collision_layer = 1

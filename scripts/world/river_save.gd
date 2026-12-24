@@ -129,9 +129,16 @@ static func _settle_snow_bank(gs: Node) -> int:
 		var at := Vector2(pose.origin.x, pose.origin.z)
 		if not _touches(plan, at, 0.1, pose.basis):
 			continue
-		for step: int in range(1, 81):
-			var out: Vector2 = at + Vector2.from_angle(TAU * step / 16) * (1.5 + step * 0.12)
+		SurfaceScatter._ensure_big_table(gs.world_seed)
+		for step: int in range(1, 321):
+			var out: Vector2 = at + Vector2.from_angle(TAU * step / 16) * (0.2 + step * 0.04)
+			if out.distance_to(SnowBank.FRONT) < Terrain.ROVER_REACH_M + Walker.RADIUS_M:
+				continue
 			if _touches(plan, out, 0.3, pose.basis) or not _room(gs, out, Terrain.ROVER_REACH_M, id):
+				continue
+			var cells: Dictionary[Vector2i, bool] = {}
+			SurfaceScatter._mark_circle(cells, out, Terrain.ROVER_REACH_M)
+			if cells.keys().any(func(cell: Vector2i) -> bool: return SurfaceScatter._has_visible_big_prop(cell, gs.dug, gs.stone_pieces)):
 				continue
 			pose.origin = Vector3(out.x, 0, out.y)
 			pose.origin.y = Terrain.highest_under(pose, gs.dug) + 0.05

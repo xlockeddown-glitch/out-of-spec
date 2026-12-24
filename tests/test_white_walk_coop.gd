@@ -41,6 +41,11 @@ func test_refusals_and_guest_alone() -> String:
 		farm.shuttle_trips[who] = {}
 		why += _refused(farm, who, "foot")
 		farm.shuttle_trips.erase(who)
+		w.riding[who] = farm.ROVER
+		why += _refused(farm, who, "foot")
+		w.riding.erase(who)
+		w.out[who][1] = INF
+		why += _refused(farm, who, "foot")
 		net._park(who, SnowBank.FRONT)
 		why += _refused(farm, who, "foot")
 		net._walk(who, SnowBank.MOUTH + Vector2.DOWN * 2.61)
@@ -51,6 +56,8 @@ func test_refusals_and_guest_alone() -> String:
 		var answer: Variant = net._ask(guest, ENTER)
 		if not answer is Dictionary or not answer.ok:
 			return why + "Refused inside reach %s" % [answer]
+		if net._ask(guest, ENTER) != answer or w._side_passes.get(who, []).size() != 1:
+			return why + "Double press changed the landing"
 		_say(w, who, RelayHut.ID, RelayHut.SPAWN)
 		_say(w, who, WhiteWalk.ID, WhiteWalk.ROUTE[2])
 		if w.is_in_area(who):

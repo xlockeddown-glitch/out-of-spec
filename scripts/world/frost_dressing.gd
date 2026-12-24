@@ -185,7 +185,7 @@ static func _layout(world_seed: int) -> Layout:
 		for group: Array in [EnvScatter.permanent_props(world_seed), MapFillNear.rolled_layout(world_seed),
 				outer.pieces, FarmEdges.layout_feet(world_seed, outer.pieces, clear, anchors), border.stones, border.drifts]:
 			for piece: Dictionary in group:
-				if BiomeData.biome_at(piece.at) == &"frost_flats":
+				if (piece.at as Vector2).distance_to(BiomeData.centre(&"frost_flats")) < BiomeData.reach(&"frost_flats") + 4:
 					blockers.feet.append(LandmarkDressing.footprint(piece.at, Vector2.ONE * float(piece.get("radius", 1.0))))
 		outer.free()
 		for piece: Dictionary in RoadEdges.pieces(world_seed):
@@ -224,12 +224,19 @@ static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dic
 	# the Zero Stone. Keep the original draw unchanged and search farther only
 	# when moving a feature off the Quiet House (e.g. the pool on seed 2043).
 	var limit: int = TRIES_PER_FEATURE * (4 if off_the_house else 1)
-	while relocating or attempt < limit:
+	# If the random sequence misses a narrow gap, scan every quarter meter with
+	# the smallest member of this kind. No other slot consumes these attempts.
+	var span: int = ticks * 2 + 1
+	while attempt < limit + (span * span if relocating else 0):
 		var hash_x: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT)
 		var hash_z: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 1)
 		var roll: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 2)
 		var at := centre + Vector2(hash_x % (ticks * 2 + 1) - ticks, hash_z % (ticks * 2 + 1) - ticks) * 0.25
 		var radius: float = lerpf(RADII[kind].x, RADII[kind].y, float(roll & 255) / 255.0)
+		if attempt >= limit:
+			var cell: int = attempt - limit
+			at = centre + Vector2(cell % span - ticks, floori(float(cell) / span) - ticks) * 0.25
+			radius = RADII[kind].x
 		var shape := Vector4(at.x, at.y, radius, lerpf(0.28, 0.65, float((roll >> 8) & 255) / 255.0))
 		if not (off_the_house and on_quiet_ground(_footprint(shape))) and _clear(shape, blockers, placed):
 			return {"shape": shape, "roll": roll, "attempt": attempt}

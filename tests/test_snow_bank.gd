@@ -69,6 +69,7 @@ func _blocked() -> String:
 func test_seed_layers_with_and_without_the_site() -> String:
 	var guest: bool = FarmCommands.guest
 	var was: int = GameState.world_seed
+	FarmCommands.guest = false
 	var paths: RefCounted = Old.Paths.new()
 	var old: RefCounted = Old.new()
 	var problem: String = ""
@@ -87,7 +88,7 @@ func test_seed_layers_with_and_without_the_site() -> String:
 		var after: Array = _layers(world, paths, old)
 		problem = _frost(world)
 		FarmCommands.guest = true
-		if _layers(world, paths, old) != after:
+		if _layers(world, paths, old) != after or _frost(world) != "":
 			problem = "Guest layers differ"
 		FarmCommands.guest = false
 		if world % 10 == 0:
@@ -127,6 +128,7 @@ func _layers(world: int, paths: RefCounted, old: RefCounted) -> Array:
 	var out: Array = old._laid(world, rolls)
 	out.append(["rolls", Vector2.ZERO, 0.0, false, hash([rolls, SurfaceScatter.props(world), BigScatter.props(world),
 		EnvScatter.permanent_props(world), MapFillNear.rolled_layout(world), RoadEdges.pieces(world)])])
+	out.append(["final", Vector2.ZERO, 0.0, false, hash([FrostDressing.spots(world), FrostDressing._layout(world).features])])
 	out.append(["snow", Vector2.ZERO, 0.0, false, FrostDressing.rolled_footprints(world)])
 	for rock: Vector2i in HillDressing.rocks(world):
 		var half: Vector2 = HillDressing.rock_half_m(rock, world)
@@ -158,7 +160,8 @@ func test_no_work_for_host_or_guest() -> String:
 				for answer: String in [farm.dig(at, who), farm.dig_problem(c), Terrain.dig_problem(c, {}, world, {}), farm.place_structure(at, "fence", 0, who),
 						farm.preview_structure(at, "fence", 0, who), farm.place_stone(at, StonePieces.WALL, who),
 						farm.place_stone(at, StonePieces.CHANNEL, who), farm.place_stone(at, StonePieces.PAD, who),
-						StonePieces.problem(c, StonePieces.PAD, {}, [], {}, world)]:
+						StonePieces.problem(c, StonePieces.PAD, {}, [], {}, world), StonePieces.problem(c, StonePieces.WALL, {}, [], {}, world),
+						StonePieces.problem(c, StonePieces.CHANNEL, {}, [], {}, world)]:
 					if answer != Room.line("dig"):
 						why = "Seed %d %s at %s: %s" % [world, who, c, answer]
 	var start: Vector2i = Terrain.cell_at(foot.position) + Vector2i.UP
@@ -203,6 +206,7 @@ func test_crowded_save_and_guest() -> String:
 	farm.rover_transforms[farm.ROVER] = Transform3D(Basis.IDENTITY, ClaimPatch.ground(wheel))
 	var stock: int = farm.stone
 	var credits: int = farm.credits
+	var was_guest: bool = FarmCommands.guest
 	var cells: Array[Vector2i] = Site.cells().keys()
 	var hole: Vector2i = cells.pop_back()
 	farm.dug[hole] = 1
@@ -221,7 +225,7 @@ func test_crowded_save_and_guest() -> String:
 		if why != "" or farm.dug or farm.structures or farm.stone_pieces or farm.stone != stock or farm.credits != credits or farm.phone_log.count(Room.line("phone")) != 1:
 			why = "Wrong refund or message. " + why
 			break
-	FarmCommands.guest = false
+	FarmCommands.guest = was_guest
 	var parked: Transform3D = farm.rover_transforms[farm.ROVER]
 	if RiverSave._touches(Site.plan(), Vector2(parked.origin.x, parked.origin.z), 0, parked.basis) or farm.pit_seep or Terrain.dug_problem(farm.dug) != "":
 		why += "Trapped rover or bad ground."
@@ -238,6 +242,20 @@ func test_bank_waits_and_front_is_free() -> String:
 		return "Missing rock or blocked approach"
 	var rock: SnowBank = Site.build()
 	var why: String = preload("res://tests/test_airing_cupboard.gd").new()._cost(rock, 6000, 0)
+	if not rock._drawn.material_override is ShaderMaterial:
+		why += "Missing walker fade"
+	var dug: Dictionary[Vector2i, int] = {}
+	for cell: Vector2i in Site.cells():
+		for other: Vector2i in Terrain.neighbors(cell):
+			if not Site.on_footprint(other):
+				dug[other] = 1
+	for point: Vector3 in Site._rim(0):
+		var xz := Vector2(point.x, point.z)
+		if not foot.has_point(Site.CENTER + xz) or rock.position.y + point.y >= Terrain.height(Site.CENTER + xz, dug):
+			why += "Skirt above ground"
+	SideRooms.set_arrival(WhiteWalk.DOOR)
+	if SideRooms.take_arrival().spot != WhiteWalk.spot(GameState) or not SideRooms.take_arrival().is_empty():
+		why += "Bad arrival"
 	for rover: bool in [true, false]:
 		var body: PhysicsBody3D = RigidBody3D.new() if rover else CharacterBody3D.new()
 		var shape := CollisionShape3D.new()
@@ -251,11 +269,12 @@ func test_bank_waits_and_front_is_free() -> String:
 		if rock._body.collision_layer != 0:
 			why = "Solid over an arrival"
 		body.free()
-	CoopWalkers.out["caught"] = [Site.CENTER.x, 0.0, Site.CENTER.y, 0.0, 0.0]
+	var old: Dictionary = CoopWalkers.out.duplicate(true)
+	CoopWalkers.out[GameState.local_player_id] = [Site.CENTER.x, 0.0, Site.CENTER.y, 0.0, 0.0]
 	await Old.new()._step_physics(3)
 	if rock._body.collision_layer:
 		why += "Layer zero walker trapped"
-	CoopWalkers.out.erase("caught")
+	CoopWalkers.out.assign(old)
 	await Old.new()._step_physics(3)
 	if rock._body.collision_layer != 1:
 		why = "Still soft"

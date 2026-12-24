@@ -34,7 +34,7 @@ func build(area: WalkArea) -> void:
 			_solid(made(self, "HutDoor", _door.bind(at)))
 		made(self, "Lantern%d" % i, _lantern).position = at + Vector3.UP * (1.34 if i < 3 else 2.35)
 	_solid(made(self, "Snowman", _snowman.bind(area.cell_to_world(WhiteWalk.CELLS.snowman) + Vector3.FORWARD * 1.25)))
-	_solid(made(self, "BankExit", _arch.bind(area.cell_to_world(WhiteWalk.EXIT) + Vector3.FORWARD)))
+	_solid(made(self, "BankExit", _arch.bind(area.cell_to_world(WhiteWalk.EXIT) + Vector3.FORWARD * 1.28)))
 	_rope(path)
 
 
@@ -47,23 +47,26 @@ static func _snow(st: SurfaceTool) -> void:
 	var axis := PackedFloat32Array()
 	for i: int in range(-44, 45):
 		axis.append(i * 0.5 + signi(i) * pow(maxi(0, absi(i) - 36), 2) * 0.56)
-	var n: int = axis.size()
+	var n: int = (axis.size() + 1) >> 1
 	for z: float in axis:
-		for x: float in axis:
+		for col: int in n:
+			var x: float = axis[col * 2]
 			var wind: float = z + 0.23 * x + sin(x * 0.41 + z * 0.27)
 			var island: float = 1.25 * (1 - smoothstep(1, 6, Vector2(x - 2, z * 1.4).length()))
 			var ripples: float = _ridge(fposmod(wind + 3, 4.8) - 3) * (0.48 + 0.18 * sin(0.7 * x + z))
 			ripples += 0.32 * _ridge(fposmod(wind - 0.38 * x + 3, 6) - 3) * smoothstep(-1, 1, sin(x * 0.4))
 			var drift: float = smoothstep(0, 3, minf(minf(x + 12.8, 14.9 - x), 14.8 - z))
+			# A low saddle leads in from the first post.
+			drift *= smoothstep(-11.3, -8.0, z + sin(x * 0.65) * 0.24)
 			for nook: Vector2 in [Vector2(0, -12), Vector2(-9, -11)]:
 				drift *= smoothstep(2, 4, Vector2(x, z).distance_to(nook))
 			var far: float = maxf(-x, -z)
-			var rim: float = (2.4 + 0.55 * sin(wind) + 0.52 * cos(x * 0.7)) * smoothstep(15.9, 19.6, far)
+			var rim: float = (2.4 + 0.55 * sin(wind) + 0.52 * cos(x * 0.7)) * smoothstep(16.5, 19.6, far)
 			rim += (0.57 + 0.23 * sin(wind)) * smoothstep(16.6, 18.4, maxf(x, z))
 			var y: float = rim + drift * (island + ripples + 0.09 * (1 + cos(wind * 3)))
 			st.set_color(ICE.lerp(SNOW, clampf(0.54 + ripples * 0.9 + sin(wind * 1.4) * 0.15, 0, 1)))
 			st.add_vertex(Vector3(x, y, z))
-	for row: int in n - 1:
+	for row: int in axis.size() - 1:
 		for col: int in n - 1:
 			var k: int = n * row + col
 			for index: int in [k, k + 1, k + n, k + n, k + 1, k + n + 1]:
@@ -131,5 +134,6 @@ func _rope(path: Array[Vector3]) -> void:
 					UmbraCamp._tube(st, last, p, Vector2.ONE * 0.045, SOCK, 6)
 				if j % 5 == 0:
 					UmbraCamp._tube(st, p + Vector3.DOWN, p + Vector3.UP * 0.15, Vector2.ONE * 0.06, RUST)
-				last = p)
+				last = p
+		UmbraCamp._tube(st, path[3], path[3] + Vector3.FORWARD * 0.85, Vector2.ONE * 0.045, SOCK, 6))
 	rope.set_meta("length_m", length_m)
