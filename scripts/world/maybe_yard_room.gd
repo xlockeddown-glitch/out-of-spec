@@ -29,6 +29,7 @@ class Sway extends Node3D:
 
 static var _pane: StandardMaterial3D
 static var _scenery: PackedScene
+static var _stripes: Array[ArrayMesh] = []  ## One tarp's cloth, shared by all while the roof is built.
 
 
 func build(scene: WalkAreaScene) -> void:
@@ -63,6 +64,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 		_join(node)
 	_ledges(scenery, area)
 	_roof(scenery, area)
+	_stripes.clear()
 	_bulbs(scenery)
 	scenery.add_child(MaybeYardFloor.build(SUN))
 	for child: Node in scenery.find_children("*", "", true, false):
@@ -190,6 +192,15 @@ static func _tarp(into: Node3D, at: Vector3, turn: Vector3, tint: Color) -> void
 	cloth.position = at
 	cloth.rotation_degrees = turn
 	into.add_child(cloth)
+	if _stripes.is_empty():
+		_cut_stripes()
+	for stripe: int in TARP_CUTS:
+		cloth.add_child(TunnelLook.part(_stripes[stripe], Vector3.ZERO, TunnelLook.flat_mat(MaybeYardProps.CREAM if stripe % 2 == 1 else tint)))
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		MaybeYardProps.ball(cloth, Vector3(corner.x * 0.95, 0.12, corner.y * 0.95), Vector3(0.14, 0.14, 0.14), MaybeYardProps.WOOD)
+
+
+static func _cut_stripes() -> void:
 	for stripe: int in TARP_CUTS:
 		var corners := PackedVector3Array()
 		var normals := PackedVector3Array()
@@ -204,9 +215,7 @@ static func _tarp(into: Node3D, at: Vector3, turn: Vector3, tint: Color) -> void
 		made[Mesh.ARRAY_NORMAL] = normals
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
-		cloth.add_child(TunnelLook.part(mesh, Vector3.ZERO, TunnelLook.flat_mat(MaybeYardProps.CREAM if stripe % 2 == 1 else tint)))
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		MaybeYardProps.ball(cloth, Vector3(corner.x * 0.95, 0.12, corner.y * 0.95), Vector3(0.14, 0.14, 0.14), MaybeYardProps.WOOD)
+		_stripes.append(mesh)
 
 
 static func _hang(stripe: int, along: int) -> Vector3:

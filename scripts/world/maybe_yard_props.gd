@@ -37,10 +37,11 @@ static func box(into: Node3D, at: Vector3, size: Vector3, tint: Color, turn: Vec
 
 
 static func ball(into: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
-	var mesh := TunnelLook.sphere(0.5)
-	mesh.radial_segments = 14
-	mesh.rings = 7
-	var part := _part(into, mesh, at, tint)
+	if _sphere == null:
+		_sphere = TunnelLook.sphere(0.5)
+		_sphere.radial_segments = 14
+		_sphere.rings = 7
+	var part := _part(into, _sphere, at, tint)
 	part.scale = size
 	return part
 
