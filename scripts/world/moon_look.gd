@@ -73,6 +73,8 @@ const CONSOLE_LIGHT_RANGE_M: float = 5.0
 ## Phobos warm service tunnel palette & lights [PLACEHOLDER].
 const TUNNEL_SKY := Color(0.03, 0.025, 0.022)
 const TUNNEL_AMBIENT := Color(0.28, 0.23, 0.20)
+const CONDUIT_AMBIENT := Color(0.66, 0.72, 0.79)
+const OLD_COOLANT := Color(0.20, 0.52, 0.51)
 const TUNNEL_WALL := Color(0.22, 0.23, 0.26)
 const TUNNEL_GRATE := Color(0.30, 0.32, 0.35)
 ## The deep decks' paint in the cute look (DeepDeckLook): Phobos' is slate and amber, Deimos' store is pale and rust.
