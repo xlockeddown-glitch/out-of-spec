@@ -26,6 +26,7 @@ var _origin: Vector3
 var _aim := Node3D.new()
 var _camera_was: Array = []
 var _warm: Dictionary = {}
+var _hint_top: float
 var _look := ""
 var _elapsed := 0.0
 var _still := false
@@ -160,6 +161,10 @@ func _talk(first: bool) -> void:
 	stop()
 	_after = ""
 	_begin()
+	# Leave her greeting above the low panel for the usual reading time.
+	_hint_top = _scene._hint.offset_top
+	_scene._hint.offset_top = -350.0
+	_scene._toast(BurrowVisits.lin_line(GameState))
 	var door: Dictionary = BurrowVisits.door(GameState)
 	var at: Vector2 = door["at"]
 	_door = _bay(door["bay"] + 1) + Vector3(at.x, 0, at.y)
@@ -178,6 +183,8 @@ func _talk(first: bool) -> void:
 
 func _finished() -> void:
 	panel = null
+	if is_instance_valid(_scene._hint):
+		_scene._hint.offset_top = _hint_top
 	CoopSession.burrow_reading = false
 	_restore()
 	if is_inside_tree():
@@ -286,6 +293,8 @@ func _process(delta: float) -> void:
 	refresh()
 	if _place == "porch" and is_instance_valid(figure):
 		BurrowEndKeeper.turn_to_nearest(_scene, figure, delta)
+	if is_instance_valid(panel) and _scene._toast_left <= 0.0:
+		_scene._hint.offset_top = _hint_top
 	if _after != "" and _scene._toast_left <= 0.0:
 		_scene._toast(_after)
 		_after = ""

@@ -4,6 +4,7 @@ extends RefCounted
 
 const PlaceTest = preload("res://tests/test_place_sounds.gd")
 const PageTest = preload("res://tests/test_burrow_bed_ui.gd")
+const Homes = preload("res://tests/test_burrow_homes.gd")
 const BookTest = preload("res://tests/test_burrow_book.gd")
 const SoilTest = preload("res://tests/test_burrow_soil.gd")
 const PaperTest = preload("res://tests/test_burrow_paper.gd")
@@ -22,6 +23,9 @@ const CURLY: String = "curlyhair"
 
 ## Refusals that no button leads to: they answer a late or forged request from the host.
 const REFUSALS: Dictionary[String, String] = {
+	"too_far_chairs": "Chair request sent from the beds.",
+	"visit/unsigned": "The book is not signed.",
+	"visit/away": "The host clock has reached nine.",
 	"not_host": "Only the host decides; a guest request is refused.",
 	"bad_job": "Forged job name not offered by any button.",
 	"not_inside": "Request sent while not inside Burrow End.",
@@ -75,7 +79,16 @@ func _collect_lines(node: Dictionary, prefix: String, out: Dictionary[String, St
 		var value: Variant = node[key]
 		if value is Dictionary:
 			_collect_lines(value as Dictionary, full, out)
+		elif value is Array:
+			for i: int in value.size():
+				if value[i] is Dictionary:
+					_collect_lines(value[i], "%s/%d" % [full, i], out)
 		elif value is String:
+			if prefix.begins_with("last_talk/"):
+				if name in ["id", "look"]:
+					continue
+				if name == "who":
+					full = "last_talk/speaker/" + value
 			out[full] = value
 
 
@@ -133,6 +146,8 @@ func _regex(key: String, whole: bool) -> RegEx:
 		var words: String = ""
 		for ch: String in _lines[key]:
 			words += "\\" + ch if ch in "\\.^$*+?()[]{}|" else ch
+		for gap: String in ["pal", "porch", "chair1", "chair2"]:
+			words = words.replace("\\{" + gap + "\\}", "(.+?)")
 		if _lines[key].contains("%"):
 			words = words.replace("%d", "-?\\d+").replace("%s", "(.+?)").replace("%%", "%")
 		_found[id] = RegEx.create_from_string("^%s$" % words if whole else "(?<!\\w)%s(?!\\w)" % words)
@@ -234,6 +249,17 @@ func test_every_refusal_comes_from_host_and_changes_nothing() -> String:
 						return GameState.burrow_probe("bury", 0, 20, 0)
 				"players_only":
 					call = func() -> Dictionary: return GameState.burrow_step("enter", GameState.MANAGER_ID)
+				"too_far_chairs":
+					call = GameState.burrow_last
+				"visit/unsigned":
+					Homes.new()._stand(CoopWalkers, "player_1", "chairs")
+					call = GameState.burrow_last
+				"visit/away":
+					GameState.burrow_end_state = BookTest.new()._book()
+					GameState.burrow_end_state["signed"] = 3
+					GameClock.elapsed_days = GameClock.elapsed_at_hour(12, 21.0)
+					Homes.new()._stand(CoopWalkers, "player_1", "chairs")
+					call = GameState.burrow_last
 				"too_far_bench":
 					call = func() -> Dictionary: return GameState.burrow_probe("bury", 0, 20, 0)
 				"too_far_bays":
@@ -649,7 +675,64 @@ func _in_the_house() -> String:
 		_read(cards_page)  # paper/done, paper/signed
 		_note(BurrowPaper.wall(GameState).get("title", ""))
 		cards_page.free()
-		return "")
+		return _visits(scene))
+
+
+func _visits(scene: WalkAreaScene) -> String:
+	var visit: BurrowEndVisit = scene.visit
+	for day: int in [19, 20, 21]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
+		_note(BurrowCase.station_line(GameState, "taddy"))
+		scene._on_burrow_station("chairs")
+		scene._toast_left = 0.0
+		visit._process(0.0)
+		_note(scene._hint.text)
+		visit.stop()
+	for day: int in [21, 24, 27]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 19.0)
+		GameState.burrow_end_state = SoilTest.new()._book("probes")
+		GameState.burrow_end_state["sign"] = day
+		for i: int in 2:
+			scene._on_burrow_station("sign")
+			scene._toast_left = 0.0
+			visit._process(0.0)
+			_note(scene._hint.text)
+		_note(BurrowCase.station_line(GameState, "taddy"))
+		GameState.burrow_end_state = BookTest.new()._book()
+		scene._on_burrow_station("chairs")
+		_note(scene._hint.text)
+		visit.stop()
+		GameState.burrow_end_state["signed"] = 4
+		GameState.burrow_end_state["last"] = 6
+		_note(BurrowEndRoom.hint("chairs"))
+		scene._on_burrow_station("chairs")
+		_note(scene._hint.text)
+		visit.panel.free()
+	var table: Dictionary = DataManager._raw[QuestGuide.TABLE]
+	var copy: Dictionary = table.duplicate(true)
+	copy["places"]["lin"] = { "person": "lin", "name": "Dr. Lin" }
+	DataManager._raw[QuestGuide.TABLE] = copy
+	_note(QuestGuide.where_is("lin")["name"])
+	DataManager._raw[QuestGuide.TABLE] = table
+	CoopSession._burrow_notice(["player_2"], "player_2")
+	CoopSession.burrow_readers.clear()
+	for pick: int in 3:
+		GameState.burrow_end_state["sign"] = pick
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(27, 18.0 if pick == 0 else 20.95)
+		if pick == 0:
+			GameState.burrow_end_state["homes"].clear()
+		else:
+			GameState.burrow_end_state["homes"][CURLY] = { "count": 2, "day": 1, "walk": -1.0 }
+		scene._on_burrow_station("chairs")
+		var panel: BurrowLastUi = visit.panel
+		for i: int in 64:
+			if panel._closing:
+				break
+			_read(panel)
+			panel._process(0.31)
+			panel.advance(pick if panel._buttons[1].visible else 0)
+		panel.free()
+	return ""
 
 ## Hanging the sign and taking it down in the Long Recal's panel, and what the bench says meanwhile.
 func _at_the_bench_with_the_sign() -> String:

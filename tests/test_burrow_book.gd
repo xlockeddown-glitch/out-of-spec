@@ -272,7 +272,7 @@ func test_four_seven_eight_ten_and_eleven_keys_load_and_mend() -> String:
 				wanted["order"] = _card(7, TREE, 12, 12)
 			var why: String = HomesTest.new()._loaded(save, func(other: GameStateScript) -> String:
 				var book: Dictionary = other.burrow_end_state
-				if book.size() != 13 or book != wanted or BurrowCase.problem(book) != "":
+				if book.size() != 14 or book != wanted or BurrowCase.problem(book) != "":
 					return "Wrong book for %d keys: %s." % [keys, book]
 				if keys >= 10:
 					if not _said(other.burrow_order(7, TREE), "too_far_cards"):
