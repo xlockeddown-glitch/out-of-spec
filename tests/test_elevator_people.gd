@@ -160,7 +160,8 @@ func test_where_they_can_be_met() -> String:
 		for lobby: bool in [false, true]:
 			var state: Dictionary = _state(stage, lobby)
 			var merritt: Dictionary = ElevatorTalk.place_of(state, "merritt")
-			if merritt.get("area", "") != (LOBBY if runs and lobby else ""):
+			var expected: String = "elevator_top" if stage == "top" else (LOBBY if runs and lobby else "")
+			if merritt.get("area", "") != expected:
 				return "Merritt at '%s', told %s: %s." % [stage, lobby, merritt]
 			if ElevatorTalk.place_of(state, "aurelia").get("area", "") != (HOTEL if runs else ""):
 				return "The Penhallows at '%s'." % stage

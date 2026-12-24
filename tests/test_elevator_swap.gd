@@ -14,7 +14,7 @@ const HOUR: float = 1.0 / 24.0
 const NOON: int = 360
 const DAY: int = 1440
 ## The keys that books from before this slice don't have: its own two, and what came after it.
-const NEW_KEYS: Array[String] = ["up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong"]
+const NEW_KEYS: Array[String] = ["up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong", "tea_day"]
 
 var _b: Bottom = Bottom.new()
 

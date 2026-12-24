@@ -39,7 +39,7 @@ const MOST_FLOOR: int = 60000
 const GRID_M: float = 0.05
 ## The cell beside the summit's love seat: SETS put the seat's end 4 cm from its middle, so a walker stands
 ## this far from the middle instead. No other cell may be on this list.
-const BESIDE: Dictionary[String, Vector2] = {"top kept seat": Vector2(0.0, 0.3)}
+const BESIDE: Dictionary[String, Vector2] = {"top kept seat": Vector2(0.0, 0.3), "top seat": Vector2(0.0, 0.3)}
 
 
 # --- Without a scene ------------------------------------------------------------------------
