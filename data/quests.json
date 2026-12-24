@@ -1339,6 +1339,26 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "Draft lines [PLACEHOLDER].",
+      "id": "the_hill_breathes", "kind": "story", "giver": "ferro", "title": "The Hill Breathes", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
+      "offer": {"when": "always"},
+      "offer_line": "There's a crack in the hill. Mornings my strip leans in, afternoons out. Come and see.",
+      "steps": [
+        {"id": "asked", "text": "Talk to Ferro at the Groundfall camp.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["asked", "open", "found", "measured", "told"]},
+        {"id": "open", "text": "Use the crowbar on the crack, in the big rock west of the camp.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["open", "found", "measured", "told"]},
+        {"id": "found", "text": "Go in. Find the gap that breathes.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["found", "measured", "told"]},
+        {"id": "measured", "text": "Work out how much room is behind the wall. You need the wind at the gap and the camp's barometer.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["measured", "told"]},
+        {"id": "told", "text": "Tell Dov at the camp.",
+          "check": "side_stage", "quest": "the_hill_breathes", "is": ["told"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "We measured a whole cave we can't see, by listening to it breathe. I still say good morning."}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,
