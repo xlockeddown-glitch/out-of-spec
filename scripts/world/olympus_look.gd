@@ -14,6 +14,9 @@ const SKY_LIGHT := Color(0.96, 0.92, 0.80)
 const SULFUR_YELLOW := Color(0.82, 0.72, 0.28)
 const FLOOR_ASH := Color(0.22, 0.20, 0.20)
 const BLOCK_TONES: Array[Color] = [BASALT_BLACK, BASALT_GREY, CRUST_BROWN]
+## The rounded rock in the same order, light enough to show its faces against the orange floor.
+const STONE_TONES: Array[Color] = [Color(0.27, 0.22, 0.24), Color(0.40, 0.33, 0.33), Color(0.47, 0.30, 0.23)]
+const BLOCK_DUST := Color(0.72, 0.42, 0.31)
 const ROCK_ROUGHNESS: float = 0.95
 ## The shaft's height and radius, in metres: a hole in a roof high above the hall.
 const SHAFT_HEIGHT_M: float = 16.0
@@ -77,8 +80,8 @@ static func add_skylight(parent: Node3D, at: Vector3) -> Node3D:
 	return shaft
 
 
-## A huge breakdown block with a smaller slab leaning against it. Grid-aligned blocks
-## use the depth grid's colliders and keep the mesh within the same footprint.
+## A huge breakdown block with a slab on its shoulder and small rubble round its foot. Grid-aligned blocks
+## use the depth grid's colliders and stand square on its cells.
 static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt: int = 0, grid_aligned: bool = false) -> Node3D:
 	var block := Node3D.new()
 	block.name = "BreakdownBlock"
@@ -86,7 +89,8 @@ static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt
 	parent.add_child(block, true)
 	var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 71 + salt)
 	var yaw: float = 0.0 if grid_aligned else float(h % 90)
-	var main: Node3D = VoxelRock.rock(size, _block_tones(h), h)
+	var main := MeshInstance3D.new()
+	main.mesh = CaveRocks.block(size, _block_tones(h), BLOCK_DUST, h)
 	main.name = "BlockRock"
 	main.position = Vector3(0.0, size.y * 0.5, 0.0)
 	main.rotation_degrees = Vector3(0.0, yaw, 0.0)
@@ -104,14 +108,10 @@ static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt
 		shape.shape = box
 		body.add_child(shape)
 		block.add_child(body)
-	var lean: Vector3 = size * 0.55
-	var lean_at := Vector3(size.x * 0.45, lean.y * 0.5, size.z * 0.3)
-	if grid_aligned:
-		lean_at = Vector3(size.x * 0.1, size.y - lean.y * 0.4, size.z * 0.1)
-	var slab: Node3D = VoxelRock.rock(lean, _block_tones(h / 3), h / 3 + 1)
+	var slab := MeshInstance3D.new()
 	slab.name = "LeanRock"
-	slab.position = lean_at
-	slab.rotation_degrees = Vector3(float((h / 7) % 14), float((h / 5) % 90), float((h / 11) % 12))
+	slab.mesh = CaveRocks.block_rubble(size, _block_tones(h), BLOCK_DUST, h)
+	slab.rotation_degrees.y = yaw
 	block.add_child(slab)
 	return block
 
@@ -119,8 +119,8 @@ static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt
 ## The block's strata: its own tone first, then the other two, so layers and speckle stay in the cave's palette.
 static func _block_tones(h: int) -> Array[Color]:
 	var out: Array[Color] = []
-	for i: int in BLOCK_TONES.size():
-		out.append(BLOCK_TONES[(h + i) % BLOCK_TONES.size()])
+	for i: int in STONE_TONES.size():
+		out.append(STONE_TONES[(h + i) % STONE_TONES.size()])
 	return out
 
 

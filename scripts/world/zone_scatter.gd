@@ -134,10 +134,9 @@ const _SALT: int = 0x5CA77E93
 
 enum Shape { BOX, PRISM, CYLINDER, PIPE }
 
-## Slice 297: kinds drawn as a voxel block (VoxelRock) in place of a smooth box, in the same box and
-## the cave's basalt tones. One seed for the mesh, so every PC draws the same [PLACEHOLDER].
-const VOXEL_KINDS: Array[StringName] = [&"breakdown_block"]
-const VOXEL_SEED: int = 297
+## Kinds drawn as rounded stones (CaveRocks) in place of a box or a prism, in the same box. They take
+## their tones from the canyon or the lava cave, whichever the kind belongs to.
+const VOXEL_KINDS: Array[StringName] = [&"breakdown_block", &"breakdown_rubble", &"talus", &"fallen_layer"]
 static var _voxel_meshes: Dictionary[StringName, Mesh] = {}
 
 ## Recipes: shape, size in sixteenths of a metre (x, height, z; a PIPE lies along x with
@@ -874,14 +873,13 @@ static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m:
 	return drawing
 
 
-## The voxel block of a VOXEL_KINDS kind: its recipe box exactly, centred on the origin (as the box was).
+## The stones of a VOXEL_KINDS kind: its recipe box exactly, centred on the origin (as the box was).
 static func voxel_mesh(kind: StringName) -> Mesh:
 	if not _voxel_meshes.has(kind):
 		var recipe: Array = RECIPES[kind]
-		var tones: Array[Color] = OlympusLook.BLOCK_TONES.duplicate()
-		var mesh: ArrayMesh = VoxelRock.rock_mesh(Vector3(recipe[1]) / PARTS, tones, VOXEL_SEED)
-		mesh.surface_set_material(0, VoxelRock.material())
-		_voxel_meshes[kind] = mesh
+		var canyon: bool = kind == &"talus" or kind == &"fallen_layer"
+		_voxel_meshes[kind] = CaveRocks.scatter(kind, Vector3(recipe[1]) / PARTS, VallesLook.TALUS_TONES if canyon else OlympusLook.STONE_TONES,
+			VallesLook.TALUS_DUST if canyon else OlympusLook.BLOCK_DUST)
 	return _voxel_meshes[kind]
 
 
