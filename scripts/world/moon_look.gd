@@ -562,11 +562,14 @@ static func add_hook_detail(parent: Node3D, at: Vector3) -> Node3D:
 	trim.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.74, 0.10, 0.14)), Vector3(0.0, 0.18, 0.02), steel_mat))
 	for ly: float in [0.42, 0.66, 0.90]:
 		trim.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.52, 0.05, 0.06)), Vector3(-0.04, ly, 0.06), steel_mat))
+	for bar: Node in trim.get_children():
+		MoonProps.soften(bar)
 	# Curled pale molt legs beside ShedSkin (0.9, 0.3, 0.35).
 	for i: int in 4:
 		var lx: float = 0.68 + float(i) * 0.15
 		trim.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.06, 0.06, 0.36)),
 				Vector3(lx, 0.14, 0.42), skin_mat, Vector3(14.0, float(i * 12 - 18), 0.0)))
+		HubRocks.fitting(trim.get_child(-1) as MeshInstance3D, "leg")
 	return trim
 
 
@@ -657,6 +660,7 @@ static func add_starfield(parent: Node3D, seed_value: int, count: int) -> Node3D
 	parent.add_child(sky)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
+	var rounded := MoonProps._hub_id(parent) in [&"phobos", &"deimos"]
 	var white_mat: Material = unshaded_mat(STAR_WHITE)
 	var warm_mat: Material = unshaded_mat(STAR_WARM)
 	var cool_mat: Material = unshaded_mat(STAR_COOL)
@@ -668,7 +672,8 @@ static func add_starfield(parent: Node3D, seed_value: int, count: int) -> Node3D
 		var pick: int = rng.randi() % 5
 		var mat: Material = warm_mat if pick == 0 else (cool_mat if pick == 1 else white_mat)
 		var pos := Vector3(cos(elev) * cos(theta) * dist, sin(elev) * dist, cos(elev) * sin(theta) * dist)
-		sky.add_child(TunnelLook.part(TunnelLook.box(Vector3(size_m, size_m, size_m)), pos, mat))
+		var star: Mesh = HubRocks.star(size_m) if rounded else TunnelLook.box(Vector3.ONE * size_m)
+		sky.add_child(TunnelLook.part(star, pos, mat))
 	_cast_nothing(sky)
 	return sky
 
@@ -768,6 +773,8 @@ static func _add_cable_run(parent: Node3D, at: Vector3, length_m: float, yaw_deg
 	for i: int in ties:
 		var t: float = float(i) / float(maxi(ties - 1, 1)) - 0.5
 		run.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.065, 0.26)), Vector3(t * (length_m - 0.5), 0.035, 0.0), stripe_mat))
+	for piece: MeshInstance3D in run.get_children():
+		HubRocks.fitting(piece, "sheath" if piece.get_index() < 2 else "strap")
 
 
 static func _add_crate_stack(parent: Node3D, at: Vector3, body_mat: Material, trim_mat: Material, steel_mat: Material, yaw_deg: float) -> void:
@@ -932,9 +939,17 @@ static func add_tunnel_mouth_dressing(parent: Node3D, hatch_at: Vector3) -> Node
 		root.add_child(TunnelLook.part(TunnelLook.cylinder(0.10, 0.10), Vector3(1.68, 0.50, bz), caution_mat))
 	# Compact warm-conduit vent stack & insulated pipe elbow on the north-east corner.
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.68, 0.92, 0.56)), Vector3(1.85, 0.46, -1.15), steel_mat))
+	HubRocks.fitting(root.get_child(-1) as MeshInstance3D, "vent")
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.46, 0.34, 0.08)), Vector3(1.85, 0.56, -0.84), glow_mat))
 	root.add_child(TunnelLook.part(TunnelLook.cylinder(0.11, 0.72), Vector3(1.85, 0.36, -1.68), warm_pipe_mat))
 	root.add_child(TunnelLook.part(TunnelLook.cylinder(0.11, 0.52), Vector3(1.85, 0.68, -1.42), warm_pipe_mat, Vector3(90.0, 0.0, 0.0)))
+	for piece: Node in root.get_children():
+		MoonProps.soften(piece)
+		# Hand-thick posts and pipes do not need the engine's 64 sides.
+		var tube := (piece as MeshInstance3D).mesh as CylinderMesh
+		if tube != null:
+			tube.radial_segments = 20
+			tube.rings = 1
 	# Short flat conduit cable heading north toward the station east flank.
 	_add_cable_run(root, Vector3(1.85, 0.0, -3.1), 2.8, 90.0, dark_mat, caution_mat)
 	return root

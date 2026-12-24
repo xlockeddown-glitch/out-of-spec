@@ -342,10 +342,7 @@ func _build_lift_down(at: Vector3) -> Clickable:
 	root.name = "LiftDownProp"
 	root.position = at
 	_deck_root.add_child(root)
-	var rim_mat: Material = TunnelLook.flat_mat(MoonLook.HATCH_RIM)
-	var dark_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.0, 0.10, 2.0)), Vector3(0.0, 0.05, 0.0), rim_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.5, 0.06, 1.5)), Vector3(0.0, 0.11, 0.0), dark_mat))
+	root.add_child(TunnelLook.part(HubRocks.lift(), Vector3.ZERO, null))
 	root.add_child(TunnelLook.label("DOWN TO DECK 2", Vector3(0.0, 1.4, 0.0), MoonLook.SCREEN_GLOW))
 
 	var click := Clickable.new()

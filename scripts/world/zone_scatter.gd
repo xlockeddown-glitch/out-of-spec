@@ -816,7 +816,7 @@ static func transform_of(prop: Dictionary, grid_size: Vector2i = GRID_SIZE, cell
 	return Transform3D(turned, world_position(prop, grid_size, cell_m) + Vector3.UP * lift_m)
 
 
-static func build_scatter(parent: Node, list: Array[Dictionary], grid_size: Vector2i = GRID_SIZE, cell_m: float = CELL_M) -> Node3D:
+static func build_scatter(parent: Node, list: Array[Dictionary], grid_size: Vector2i = GRID_SIZE, cell_m: float = CELL_M, place: String = "") -> Node3D:
 	var root := Node3D.new()
 	root.name = "ZoneScatter"
 	var by_kind: Dictionary[StringName, Array] = {}
@@ -829,13 +829,13 @@ static func build_scatter(parent: Node, list: Array[Dictionary], grid_size: Vect
 	material.roughness = TunnelLook.MATTE_ROUGHNESS
 	for kind: StringName in RECIPES:
 		if by_kind.has(kind):
-			root.add_child(_drawing(kind, by_kind[kind], grid_size, cell_m, material))
+			root.add_child(_drawing(kind, by_kind[kind], grid_size, cell_m, material, place))
 	if parent != null:
 		parent.add_child(root)
 	return root
 
 
-static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m: float, material: Material) -> MultiMeshInstance3D:
+static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m: float, material: Material, place: String = "") -> MultiMeshInstance3D:
 	var recipe: Array = RECIPES[kind]
 	var tint: Color = recipe[2]
 	var multi := MultiMesh.new()
@@ -843,7 +843,12 @@ static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m:
 	multi.use_colors = true
 	var model: Mesh = _model_mesh(kind, recipe[3]) if recipe.size() > 3 else null
 	var fit := Transform3D.IDENTITY
-	if model == null and kind in VOXEL_KINDS:
+	var hub := place == Shuttle.PHOBOS or place == Shuttle.DEIMOS
+	if hub:
+		fit = model_fit(kind)
+		model = HubRocks.scatter(place, kind, Vector3(recipe[1]) / PARTS, model, fit)
+		multi.mesh = model
+	elif model == null and kind in VOXEL_KINDS:
 		model = voxel_mesh(kind)
 		multi.mesh = model
 	elif model == null:
@@ -851,13 +856,20 @@ static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m:
 	else:
 		multi.mesh = model
 		fit = model_fit(kind)
+	var placed: Array[Transform3D] = []
 	multi.instance_count = list.size()
 	for i: int in list.size():
-		multi.set_instance_transform(i, transform_of(list[i], grid_size, cell_m) * fit)
+		var pose := transform_of(list[i], grid_size, cell_m) * fit
+		multi.set_instance_transform(i, pose)
+		if hub:
+			placed.append(pose)
 		multi.set_instance_color(i, tint if model == null else Color.WHITE)
 	var drawing := MultiMeshInstance3D.new()
 	drawing.name = kind
 	drawing.multimesh = multi
+	if hub:
+		# Headless MultiMeshes do not retain the transforms for readback.
+		drawing.set_meta(ZoneTrail.PLACED_META, placed)
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return drawing
 

@@ -398,7 +398,7 @@ func _add_scatter() -> void:
 	if _moon() == MOON:
 		list = list.filter(UmbraLedge.clear_of_rope)
 	if not list.is_empty():
-		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
+		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 
@@ -559,7 +559,11 @@ func _make_console() -> Clickable:
 func _make_board() -> Clickable:
 	var at: Vector3 = _spots()["Board"]
 	add_child(_part("BoardPanel", at + Vector3(0.0, 1.6, 0.0), Vector3(3.0, 1.8, 0.12), MoonLook.BOARD_WOOD))
-	MoonLook.add_board_detail(self, at)
+	var trim := MoonLook.add_board_detail(self, at)
+	if _moon() in [Shuttle.PHOBOS, Shuttle.DEIMOS]:
+		HubRocks.fitting(get_node("BoardPanel") as MeshInstance3D, "panel")
+		for piece: Node in trim.get_children():
+			MoonProps.soften(piece)
 	# Painted on the panel face, not a camera-turning billboard: a billboard's ends swing through the flat
 	# panel, and drawing it without depth showed it over a player standing in front. Fixed flat and just proud
 	# of the front face (z +0.06) and the note card (+0.095), it is depth-tested, so a player in front hides it. Keep it inside the 3 m.
@@ -584,6 +588,9 @@ func _make_hook_sign() -> Inspectable:
 	add_child(_part("Grille", at + Vector3(0.0, 0.7, 0.0), Vector3(1.6, 1.0, 0.1), MoonLook.PHOBOS_BOULDER))
 	add_child(_part("GrilleTear", at + Vector3(0.2, 0.55, 0.08), Vector3(0.7, 0.6, 0.05), MoonLook.DARK_METAL))
 	add_child(_part("ShedSkin", at + Vector3(0.9, 0.3, 0.35), Vector3(0.6, 0.18, 0.3), MoonLook.SKIN_PALE))
+	MoonProps.soften(get_node("Grille"))
+	MoonProps.soften(get_node("GrilleTear"))
+	HubRocks.fitting(get_node("ShedSkin") as MeshInstance3D, "molt")
 	MoonLook.add_hook_detail(self, at)
 	# The sign is placed in the scene file (its prop_id is data/props.json's); this
 	# gives it a shape and a place.
