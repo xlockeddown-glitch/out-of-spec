@@ -13,7 +13,8 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet",
 	"odile": "Odile Brack",
 	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow",
-	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society"}
+	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society",
+	"edda": "Edda Fairweather", "tallulah": "Tallulah Pym"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -59,6 +60,8 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"hester": [Vector2.ZERO, Vector2.ZERO],
 	"desmond": [Vector2.ZERO, Vector2.ZERO],
 	"umbra_member": [Vector2.ZERO, Vector2.ZERO],
+	"edda": [Vector2.ZERO, Vector2.ZERO],
+	"tallulah": [Vector2.ZERO, Vector2.ZERO],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.
@@ -90,6 +93,9 @@ const CAMPERS := {
 	"hester": {"scale": 0.72, "width": 2.5, "cloth": Color("#e8a21c"), "pants": Color("#5c4b43"), "boots": Color("#4a3029"), "skin": Color("#dda883"), "hair": Color("#3b2824"), "trim": Color("#f0e2c4")},
 	"desmond": {"scale": 0.76, "width": 2.5, "cloth": Color("#1f2a4d"), "pants": Color("#2b3040"), "boots": Color("#24232e"), "skin": Color("#d6a17b"), "hair": Color("#2b2426"), "trim": Color("#f0e2c4")},
 	"umbra_member": {"scale": 0.72, "width": 2.5, "cloth": Color("#2f8f8b"), "pants": Color("#554d46"), "boots": Color("#3b3029"), "skin": Color("#d6a17b"), "hair": Color("#362a27"), "trim": Color("#f0e2c4")},
+	# The side quests (slice 621) [PLACEHOLDER].
+	"edda": {"scale": 0.8, "width": 2.3, "cloth": Color("#21544a"), "pants": Color("#532e21"), "boots": Color("#343039"), "skin": Color("#cd8c65"), "hair": Color("#c8d2d5"), "trim": Color("#e07136")},
+	"tallulah": {"scale": 0.7, "width": 2.4, "cloth": Color("#355385"), "pants": Color("#355385"), "boots": Color("#00b5a5"), "skin": Color("#b86641"), "hair": Color("#361b28"), "trim": Color("#ffe3ab")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -408,7 +414,7 @@ func _build(member: int) -> void:
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, BurrowPeople.new())
 		return
-	if npc_id in UmbraPeople.IDS or (CAMPERS.has(npc_id) and CuteLook.enabled()):
+	if npc_id in UmbraPeople.IDS or npc_id in SidePeople.IDS or (CAMPERS.has(npc_id) and CuteLook.enabled()):
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs)
 		return
