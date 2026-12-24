@@ -2,6 +2,15 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-23: Story chapter pictures (slice 576)
+
+The main story's five chapters each get one drawn picture: `assets/ui/chapters/arrival`, `trusted`, `approx`, `silk` and `export` (WebP, 1280 x 720, at most 400 kB each).
+
+- **An exception.** Concept art is a reference and stays out of the game. These five were drawn for the game, in the house style, and are shown only on the chapter card.
+- **No words in a picture.** Titles and lines are the game's own text, so they can be read at every text size and changed without a new drawing.
+- **Vance and the four inspector robots** had no fixed look before. The ones in "The Silk Standard" are the starting point when they get figures of their own.
+- `assets/ui/chapters/README.md` says what each picture shows, what was asked for and its SHA-256. `tools/chapter_art.py` cuts a drawing to size and writes the sum. A replaced picture has to be looked at again.
+
 ## 2026-12-22: Alien spiders have an ideal climate
 
 - **Decided (Ryan):** the alien morphs keep the ideal climates they have in the game, and `docs/canon.md` now lists them. The question came up with the Crystal Weaver, (24 ± 1.5) °C and (68 ± 4) %, and the Basalt Thermal-Vent, (34 ± 0.4) °C and (22 ± 1.5) %. No number changed.
