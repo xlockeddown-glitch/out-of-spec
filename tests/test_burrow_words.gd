@@ -708,12 +708,7 @@ func _visits(scene: WalkAreaScene) -> String:
 		scene._on_burrow_station("chairs")
 		_note(scene._hint.text)
 		visit.panel.free()
-	var table: Dictionary = DataManager._raw[QuestGuide.TABLE]
-	var copy: Dictionary = table.duplicate(true)
-	copy["places"]["lin"] = { "person": "lin", "name": "Dr. Lin" }
-	DataManager._raw[QuestGuide.TABLE] = copy
 	_note(QuestGuide.where_is("lin")["name"])
-	DataManager._raw[QuestGuide.TABLE] = table
 	CoopSession._burrow_notice(["player_2"], "player_2")
 	CoopSession.burrow_readers.clear()
 	for pick: int in 3:

@@ -34,10 +34,10 @@ static func sit(farm: Node, who: String) -> Dictionary:
 		return BurrowSoil._reply(false, why)
 	if farm.burrow_end_state["signed"] == 0:
 		return BurrowSoil._reply(false, BurrowCase.line("visit/unsigned"))
-	if farm.burrow_end_state["last"] != 0:
-		return { "ok": false, "line": "", "replay": true }
 	if lin(farm) != "chair2":
 		return BurrowSoil._reply(false, BurrowCase.line("visit/away"))
+	if farm.burrow_end_state["last"] != 0:
+		return { "ok": false, "line": "", "replay": true }
 	farm.burrow_end_state["last"] = mini(GameClock.get_day_index(), BurrowCase.MAX_DAY)
 	farm.burrow_end_changed.emit()
 	return BurrowSoil._reply(true, "")
@@ -71,13 +71,15 @@ static func taddy(farm: Node) -> String:
 	return BurrowCase.line("visit/legs") % [BurrowPaper._number(people), BurrowPaper._number(people * 2)]
 
 
-## The house has six fixed bay fronts, even before the young make their individual silk doors.
+## Measure to the same mark each time: Bay/Home/Door, the starter door. The young
+## later make separate mouths, but the six starter positions stay fixed.
 static func distance_m(place: String) -> float:
 	var at: Vector3 = WalkArea.get_area(BurrowEnd.ID).cell_to_world(PLACES[place])
 	var nearest: float = INF
 	for x: float in BurrowEndRoom.BAY_X:
-		var z: float = BurrowEndRoom.BAY_Z - BurrowEndRoom.BAY_M * 0.5
-		nearest = minf(nearest, Vector2(at.x - x, absf(at.z) - z).length())
+		for side: float in [-1.0, 1.0]:
+			var mouth := Vector2(x, side * BurrowEndRoom.BAY_Z) + BurrowHomes.START
+			nearest = minf(nearest, Vector2(at.x, at.z).distance_to(mouth))
 	return nearest
 
 

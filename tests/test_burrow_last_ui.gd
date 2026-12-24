@@ -128,6 +128,9 @@ func test_only_the_first_press_sends_anything() -> String:
 		GameState.burrow_end_state = visits._signed()
 		visits._clock(22, 19.0)
 		visits._stand(scene, "chairs")
+		# The beds were already dug before the sitter arrived.
+		sounds._hush()
+		Rooms.new()._step(sounds, 2.0)
 		var heard: Array = []
 		sounds.played.connect(func(sound: StringName) -> void: heard.append(sound))
 		var sent: Array = []
@@ -164,8 +167,8 @@ func test_distances_are_from_the_cells() -> String:
 			var at: Vector3 = BurrowEnd.build().cell_to_world(BurrowVisits.PLACES[place])
 			var best: float = INF
 			for x: float in [-3.0, 1.0, 5.0]:
-				for z: float in [-3.0, 3.0]:
-					best = minf(best, at.distance_to(Vector3(x, 0, z)))
+				for z: float in [-5.0, 5.0]:
+					best = minf(best, at.distance_to(Vector3(x - 0.7, 0, z)))
 			if not line.contains("%.1f" % best) or best >= previous:
 				return "Wrong distances in " + line
 			previous = best
@@ -217,16 +220,37 @@ func _fits(panel: BurrowLastUi) -> String:
 	return ""
 
 
+## Each size sees both variants and all three replies at each choice.
+func _pages() -> Dictionary:
+	var pages: Dictionary = {}
+	Homes.new()._with_farm(func(farm: Node, _walkers: Node) -> String:
+		farm.burrow_end_state = Visits.new()._signed()
+		var homes: Dictionary = farm.burrow_end_state["homes"]
+		homes.clear()
+		Visits.new()._clock(12, 20.95)
+		pages["keys"] = BurrowVisits.last_steps(farm)
+		var longest: String = BurrowSoil.KINDS[0]
+		for kind: String in BurrowSoil.KINDS:
+			if Substrates.species_name(kind).length() > Substrates.species_name(longest).length():
+				longest = kind
+		homes[longest] = { "count": 2, "day": 1, "walk": -1.0 }
+		farm.burrow_end_state["sign"] = 6
+		pages["pad"] = BurrowVisits.last_steps(farm)
+		pages["mouse"] = BurrowVisits.last_steps(farm)
+		return "")
+	return pages
+
+
 func test_keys_mouse_pad_and_text_sizes() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
-	var held: Array = [root.content_scale_size, root.content_scale_factor, GameState.world_seed]
-	GameState.set_world_seed(516)
+	var held: Array = [root.content_scale_size, root.content_scale_factor]
+	var pages: Dictionary = _pages()
 	root.content_scale_size = Vector2i(1920, 1080)
 	var why: String = ""
 	for size: float in GameSettings.TEXT_SIZES:
 		root.content_scale_factor = size
 		for input: String in ["keys", "mouse", "pad"]:
-			var panel: BurrowLastUi = _open(root, BurrowVisits.last_steps(GameState))
+			var panel: BurrowLastUi = _open(root, pages[input])
 			why = await _read(root, panel, input)
 			if not root.is_inside_tree():
 				return "Lost the window."
@@ -238,15 +262,15 @@ func test_keys_mouse_pad_and_text_sizes() -> String:
 			break
 	root.content_scale_size = held[0]
 	root.content_scale_factor = held[1]
-	GameState.set_world_seed(held[2])
 	return why
 
 
 func _read(root: Window, panel: BurrowLastUi, input: String) -> String:
 	for i: int in 64:
-		await root.get_tree().process_frame
-		if not is_instance_valid(panel) or not panel.is_inside_tree():
-			return "Panel disappeared."
+		for frame: int in 2:
+			await root.get_tree().process_frame
+			if not is_instance_valid(panel) or not panel.is_inside_tree():
+				return "Panel disappeared."
 		var problem: String = _fits(panel)
 		if problem != "":
 			return problem
@@ -271,6 +295,10 @@ func _read(root: Window, panel: BurrowLastUi, input: String) -> String:
 					root.push_input(click, true)
 		if panel._closing:
 			return "" if last else "Closed too soon."
+		if choice:
+			var selected: int = ["keys", "pad", "mouse"].find(input)
+			if not panel._words.text.contains(EXPECT[panel.steps[panel.index].id][selected]):
+				return "Wrong choice using " + input
 		if previous == panel._words.text:
 			return "Stuck using " + input
 	return "Never finished."

@@ -165,6 +165,8 @@ static func showing(place: String, me: Vector2) -> Dictionary:
 ## here, or {} for a place nobody knows. Someone in the dome is shown by its airlock.
 static func where_is(place: String) -> Dictionary:
 	var row: Variant = DataManager.get_value(TABLE, "places/" + place)
+	if place == "lin" and row == null:
+		row = { "name": NpcFigure.NAMES["lin"], "person": "lin" }
 	if not row is Dictionary:
 		return {}
 	var out: Dictionary = {"name": str((row as Dictionary).get("name", "")), "within_m": float((row as Dictionary).get("within_m", WITHIN_M))}

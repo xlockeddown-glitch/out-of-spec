@@ -7,7 +7,7 @@ const Homes = preload("res://tests/test_burrow_homes.gd")
 const Book = preload("res://tests/test_burrow_book.gd")
 const Soil = preload("res://tests/test_burrow_soil.gd")
 const Wire = preload("res://tests/test_burrow_coop.gd")
-const Host = GameState.HOST_PLAYER_ID
+const HOST = GameState.HOST_PLAYER_ID
 
 
 func _clock(day: int, hour: float) -> void:
@@ -44,29 +44,31 @@ func test_visit_hours_and_stages() -> String:
 
 
 func test_one_lin_and_the_guide() -> String:
-	return Rooms.new()._in_the_house("probes", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+	return Rooms.new()._in_the_house("met", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
 		GameState.npc_rounds.clear()
 		var view := NpcView.make(NpcRounds.FARM)
 		scene.add_child(view)
 		_clock(21, 19.0)
+		view.sync(0.0)
+		if "lin" not in view.shown_ids():
+			return "Expected her farm stop before the probes."
+		GameState.burrow_end_state = Soil.new()._book("probes")
 		scene.visit.refresh()
 		view.sync(0.0)
 		if not GameState.npc_present("lin") or GameState.npc_pose("lin") != {} or "lin" in view.shown_ids():
 			return "The farm still has Dr. Lin on a visit."
 		if not is_instance_valid(scene.visit.figure) or not HonestyTin.away({}):
 			return "Missing visitor or empty pose mishandled."
-		var places: Dictionary = DataManager._raw[QuestGuide.TABLE]
-		var copy: Dictionary = places.duplicate(true)
-		copy["places"]["lin"] = { "name": "Dr. Lin", "person": "lin" }
-		DataManager._raw[QuestGuide.TABLE] = copy
 		var where: Dictionary = QuestGuide.where_is("lin")
-		DataManager._raw[QuestGuide.TABLE] = places
-		GameState.player_places[Host] = [ZonePresence.DOME, 0]
+		GameState.player_places[HOST] = [ZonePresence.DOME, 0]
 		if where.get("at") != BurrowCase.HATCH_AT or GameState.beside_in_dome("lin"):
 			return "Her guide should point to the door, and the dome should be empty."
 		_clock(21, 21.0)
 		scene.visit.refresh()
-		if is_instance_valid(scene.visit.figure) or GameState.npc_pose("lin").is_empty():
+		var dome := NpcView.make(NpcRounds.DOME)
+		scene.add_child(dome)
+		dome.sync(0.0)
+		if is_instance_valid(scene.visit.figure) or GameState.npc_pose("lin").is_empty() or "lin" not in dome.shown_ids():
 			return "At nine she should be back on her round."
 		return "")
 
@@ -75,29 +77,29 @@ func test_lin_quest_checks_at_seven() -> String:
 	return Homes.new()._with_farm(func(farm: Node, walkers: Node) -> String:
 		_clock(12, 19.0)
 		walkers.in_area.clear()
-		if BurrowVisits.lin(farm) != "porch" or farm.npc_reach_problem("lin", Host) != "" or farm.talk_to_npc("lin", Host) != "":
+		if BurrowVisits.lin(farm) != "porch" or farm.npc_reach_problem("lin", HOST) != "" or farm.talk_to_npc("lin", HOST) != "":
 			return "Her ordinary phone conversation must work."
-		farm.player_places[Host] = [ZonePresence.DOME, 0]
+		farm.harvest_bin.append({ "crop_id": "dust_turnip" })
+		if farm.npc_gift("lin", "dust_turnip", HOST) != "" or not NpcMoods.gifted_today(farm, "lin", HOST):
+			return "Her gift and mood record should still work."
+		farm.player_places[HOST] = [ZonePresence.DOME, 0]
 		farm.hygro_state.opened = true
-		if not farm.hygro_clue("lin", Host).ok or not farm.hygro_state.lin:
+		if not farm.hygro_clue("lin", HOST).ok or not farm.hygro_state.lin:
 			return "She must give the hygrometer clue."
 		farm.hygro_state.filed = 12
 		farm.owned_standards["gravimetric_kit"] = 1
-		farm.cal_log.append({ "traceable": true, "instrument_id": "soil_probe", "performed_by": Host })
+		farm.cal_log.append({ "traceable": true, "instrument_id": "soil_probe", "performed_by": HOST })
 		farm.crops_sold_in_spec = { "dust_turnip": 1, "biscuit_reed": 3 }
-		var personal: Array = NpcMoods.definition("lin")["quests"]
-		var all: Array = []
-		all.append_array(QuestEngine.quests())
-		all.append_array(personal)
+		# DataManager includes the quests from her character file here too.
 		var checked: int = 0
-		for quest: Dictionary in all:
-			if quest.get("giver", "lin") != "lin":
+		for quest: Dictionary in QuestEngine.quests():
+			if quest.get("giver", "") != "lin":
 				continue
 			for step: Dictionary in quest["steps"]:
 				var need: int = QuestEngine.step_need(step)
 				if step["check"] == "counter":
-					farm.action_counts.get_or_add(Host, {})[step["counter"]] = { "count": need, "xp": 0 }
-				var owner: String = Host if quest.get("scope", "player") == "player" else ""
+					farm.action_counts.get_or_add(HOST, {})[step["counter"]] = { "count": need, "xp": 0 }
+				var owner: String = HOST if quest.get("scope", "player") == "player" else ""
 				if QuestEngine.step_count(farm, step, {}, farm.players_present(), owner) < need:
 					return "Held up at %s/%s." % [quest.id, step.id]
 				checked += 1
@@ -141,6 +143,10 @@ func test_chairs_porch_and_keys() -> String:
 	return Rooms.new()._in_the_house("probes", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
 		_clock(21, 19.0)
 		var visit: BurrowEndVisit = scene.visit
+		var reachable: Dictionary = scene.state.reachable(scene.area.spawn_cell)
+		for chair: String in ["chair1", "chair2"]:
+			if not reachable.has(BurrowVisits.PLACES[chair] + Vector2i.UP):
+				return "Cannot walk up to " + chair
 		for place: String in ["porch", "chair1", "chair2"]:
 			if place == "chair1":
 				GameState.burrow_end_state = Book.new()._book()
@@ -164,7 +170,7 @@ func test_chairs_porch_and_keys() -> String:
 					return "Her seat misses the cushion at %s." % bottom
 			for station: String in BurrowEnd.CELLS:
 				_stand(scene, station)
-				if scene.area.is_solid(BurrowEnd.CELLS[station]) or scene.nearest_target().get("hint") != BurrowEndRoom.hint(station):
+				if not reachable.has(BurrowEnd.CELLS[station]) or scene.nearest_target().get("hint") != BurrowEndRoom.hint(station):
 					return "Lost the key at " + station
 				if lin.position.distance_to(scene.walker.position) < 1.4:
 					return "Lin hides " + station
@@ -226,6 +232,7 @@ func test_camera_back_after_every_stop() -> String:
 
 func _tour(scene: WalkAreaScene, sounds: BurrowSounds) -> String:
 	var visit: BurrowEndVisit = scene.visit
+	scene.camera.follow_smoothing = 3.0
 	var before: Array = _camera(scene)
 	var heard: Array = []
 	sounds.played.connect(func(sound: StringName) -> void: heard.append(sound))
@@ -335,12 +342,12 @@ func test_the_first_sitting_over_the_wire() -> String:
 		if not wire._refused(wire._ask(guest, &"burrow_last"), "visit/away"):
 			return "A guest sat after nine."
 		_clock(12, 19.0)
-		farm.robots[wire._id(guest)] = { "frame": "trellis", "name": "TR", "state": "assembling", "done_day": 14, "ordered_by": Host }
+		farm.robots[wire._id(guest)] = { "frame": "trellis", "name": "TR", "state": "assembling", "done_day": 14, "ordered_by": HOST }
 		var refused: bool = wire._refused(wire._ask(guest, &"burrow_last"), "players_only")
 		farm.robots.erase(wire._id(guest))
 		if not refused or farm.burrow_end_state != _signed():
 			return "A robot sat or a refusal changed the book."
-		Homes.new()._stand(wire._host_walkers(), Host, "stove")
+		Homes.new()._stand(wire._host_walkers(), HOST, "stove")
 		var invited: Array = []
 		var called: Array = []
 		var writes: Array = []
@@ -360,9 +367,92 @@ func test_the_first_sitting_over_the_wire() -> String:
 		if a[0].ok == b[0].ok or not (a[0].get("replay", false) or b[0].get("replay", false)) or writes.size() != 1:
 			return "Two presses must write once."
 		invited.sort()
-		if invited != [Host, wire._id(guest), wire._id(other)] or called != [wire._id(outside)]:
+		if invited != [HOST, wire._id(guest), wire._id(other)] or called != [wire._id(outside)]:
 			return "Wrong audience %s, phone %s." % [invited, called]
 		before["burrow_end_state"]["last"] = 12
 		if farm.farm_to_dict() != before or not wire._sent(farm, guest.commands.state):
 			return "Changed more than last, or the guest did not receive it."
+		# A reader who was not the sitter is still there when the sitter leaves.
+		var reader: Node = other if a[0].ok else guest
+		var who: String = wire._id(reader)
+		var pose: Array = wire._host_walkers().in_area[who].pose + [BurrowEnd.ID]
+		for reading: bool in [true, false]:
+			reader.burrow_reading = reading
+			reader.walk(pose)
+			if not wire._both(func() -> bool: return (who in wire._host_end.burrow_readers) == reading):
+				return "The host lost the reader's place in the room."
+			wire._host_end.tell_walkers({ who: pose })
+			if not wire._both(func() -> bool: return (who in outside.burrow_readers) == reading):
+				return "A friend missed the reader starting or stopping."
 		return "")
+
+
+func test_a_page_waits_only_while_somebody_reads() -> String:
+	var was: Array[String] = CoopSession.players.duplicate()
+	var readers: Array = CoopSession.burrow_readers.duplicate()
+	CoopSession.players.assign([HOST, "player_2"])
+	var result: String = Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+		_clock(21, 19.0)
+		_stand(scene, "bench")
+		GameState.burrow_end_state = _signed()
+		for waiting: bool in [false, true]:
+			scene.keypad_panel.show()
+			CoopSession._burrow_notice([HOST, "player_2"], "player_2")
+			if is_instance_valid(scene.visit.panel):
+				return "Opened over another page."
+			if not waiting:
+				CoopSession.burrow_readers.clear()
+			scene.keypad_panel.hide()
+			scene.visit._process(0.1)
+			if is_instance_valid(scene.visit.panel) != waiting:
+				return "Wrong decision when the page closed."
+		if BurrowBedUI.open_for(scene, "bench"):
+			return "The bench opened over the talk."
+		scene.walker.position.x += 2.0
+		scene.visit._process(0.1)
+		var closed: bool = scene.visit.panel._closing
+		scene.visit.panel.free()
+		return "" if closed else "A forced move left the talk open.")
+	CoopSession.players.assign(was)
+	CoopSession.burrow_readers = readers
+	return result
+
+
+func test_late_join_and_entry_are_quiet_even_with_last() -> String:
+	var wire := Wire.new()
+	return wire._play(func(farm: Node, _guest: Node) -> String:
+		_clock(12, 19.0)
+		farm.burrow_end_state = _signed()
+		farm.burrow_end_state["last"] = 8
+		var late: Node = wire._session()
+		var sync: Node = wire._watch(late)
+		var invited: Array = []
+		late.commands.state.burrow_invited.connect(func() -> void: invited.append(true))
+		late.join(Wire.LOCAL, wire._host_end.port())
+		if not wire._both(func() -> bool: return sync.has_farm()):
+			return "The late player did not join."
+		CoopSession.players.assign(wire._host_end.players)
+		if not wire._enter(late) or late.commands.state.burrow_end_state["last"] != 8 or not invited.is_empty():
+			return "Joining or entering replayed the invitation."
+		return "" if BurrowVisits.lin(late.commands.state) == "chair2" else "The late guest cannot replay.")
+
+
+func test_a_guest_replays_locally_even_without_a_camera_or_figure() -> String:
+	return Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+		_clock(21, 19.0)
+		GameState.burrow_end_state = _signed()
+		GameState.burrow_end_state["last"] = 9
+		_stand(scene, "chairs")
+		scene.visit.refresh()
+		scene.visit.figure.free()
+		var camera: IsoCamera = scene.camera
+		scene.camera = null
+		FarmCommands.guest = true
+		scene.use_nearest()
+		var panel: BurrowLastUi = scene.visit.panel
+		var ok: bool = is_instance_valid(panel) and not panel._words.text.is_empty()
+		if is_instance_valid(panel):
+			panel.free()
+		FarmCommands.guest = false
+		scene.camera = camera
+		return "" if ok else "Missing art stopped the guest's replay.")

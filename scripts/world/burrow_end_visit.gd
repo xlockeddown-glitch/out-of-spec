@@ -164,10 +164,9 @@ func _talk(first: bool) -> void:
 	# Leave her greeting above the low panel for the usual reading time.
 	_hint_top = _scene._hint.offset_top
 	_scene._hint.offset_top = -350.0
-	_scene._toast(BurrowVisits.lin_line(GameState))
-	var door: Dictionary = BurrowVisits.door(GameState)
-	var at: Vector2 = door["at"]
-	_door = _bay(door["bay"] + 1) + Vector3(at.x, 0, at.y)
+	var greeting: String = BurrowVisits.lin_line(GameState)
+	if greeting != "":
+		_scene._toast(greeting)
 	if not _still:
 		for child: Node in _room.get_children():
 			if child is OmniLight3D:
@@ -186,6 +185,7 @@ func _finished() -> void:
 	if is_instance_valid(_scene._hint):
 		_scene._hint.offset_top = _hint_top
 	CoopSession.burrow_reading = false
+	CoopSession.burrow_readers.erase(GameState.local_player_id)
 	_restore()
 	if is_inside_tree():
 		refresh.call_deferred()
@@ -210,6 +210,10 @@ func _begin() -> void:
 func _rest(place: String) -> void:
 	if place != _look:
 		_look = place
+		if place == "door":
+			var door: Dictionary = BurrowVisits.door(GameState)
+			var at: Vector2 = door["at"]
+			_door = _bay(door["bay"] + 1) + Vector3(at.x, 0, at.y)
 		_elapsed = 0.0
 		_frame(0.0)
 

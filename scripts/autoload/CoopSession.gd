@@ -45,7 +45,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 198
+const PROTOCOL: int = 199
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -316,6 +316,8 @@ func tell_rover(rover_id: String, driver_id: String, pose: Array) -> void:
 
 ## The host takes attendance at the press. A snapshot, including a late join, cannot invite.
 func invite_burrow(inside: Array, sitter: String) -> void:
+	# Keep only players, even if there are machines on the same floor.
+	inside = inside.filter(func(who: String) -> bool: return who == sitter or who in players or who == _local_id())
 	_tell_guests([BURROW_SIT, inside, sitter])
 	_burrow_notice(inside, sitter)
 
