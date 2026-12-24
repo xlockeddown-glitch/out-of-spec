@@ -62,6 +62,10 @@ static func question(farm: Node) -> int:
 	return MARKS if farm.umbra_stage == "camped" and farm._quest_open(PONCHO) else -1
 
 
+static func say_after_greeting(farm: Node) -> String:
+	return words("test" if sunlight(farm) else "later")
+
+
 static func say(farm: Node, what: int) -> String:
 	var state: Dictionary = farm.umbra_state
 	if what == BOARD:
@@ -71,7 +75,13 @@ static func say(farm: Node, what: int) -> String:
 	var ask: int = question(farm)
 	var pause: bool = ask >= 0 and waiting(state)
 	if what == DESMOND:
-		var key: String = "wait_%d" % ask if pause else str(state.stage)
+		var key: String = str(state.stage)
+		if pause:
+			key = {MARKS: "marks", LOSS: "loss", MOON: "moon"}[ask]
+		elif key == "viewed" and ask == MOON:
+			key = "paper"
+		elif UmbraMeters.stage_index(state) > UmbraCase.ORDER.find("blinked"):
+			key = "blinked"
 		return words("desmond/" + (key if key != "" else "first"))
 	if pause:
 		return _wait(state)
@@ -80,7 +90,7 @@ static func say(farm: Node, what: int) -> String:
 	if ask == MARKS:
 		if not UmbraMeters.passed_list(state).is_empty():
 			return words("ready")
-		return words("test" if sunlight(farm) else "later")
+		return say_after_greeting(farm)
 	if ask == LOSS or ask == MOON:
 		if not paired(state):
 			return words("watch")
@@ -141,7 +151,7 @@ static func visit(farm: Node, who: String, what: int) -> Dictionary:
 	if not farm._quest_open(PONCHO):
 		return _reply(false, words("closed"))
 	state.stage = "camped"
-	return _write(farm, state, words("hello") + " " + words("safety") + " " + words("test" if sunlight(farm) else "later"))
+	return _write(farm, state, words("hello") + " " + words("safety") + " " + say_after_greeting(farm))
 
 
 static func answer(farm: Node, who: String, what: int, value: float, second: int) -> Dictionary:
@@ -154,12 +164,14 @@ static func answer(farm: Node, who: String, what: int, value: float, second: int
 static func _judge(farm: Node, who: String, what: int, value: float) -> Dictionary:
 	var state: Dictionary = farm.umbra_state.duplicate(true)
 	if what != question(farm):
-		return _reply(false, words("told" if what == MARKS and state.stage == "viewed" or what == LOSS and question(farm) == MOON or state.stage == "blinked" else "closed"))
+		var late: bool = (what == MARKS and state.stage == "viewed") or (what == LOSS and question(farm) == MOON) or state.stage == "blinked"
+		return _reply(false, words("told" if late else "closed"))
 	var marks: Array = UmbraMeters.passed_list(state)
 	if (what == MARKS and marks.is_empty()) or (what != MARKS and not paired(state)):
 		return _reply(false, say(farm, HESTER))
 	if waiting(state):
-		return _reply(false, _wait(state) if who in state.by else words("told"))
+		var together: bool = float(state.wait_until) - GameClock.elapsed_days >= UmbraCase.MAX_WAIT_DAYS - UmbraCase.TIME_SLACK
+		return _reply(false, words("told") if together and who not in state.by else _wait(state))
 	var slip: String
 	match what:
 		MARKS: slip = UmbraCase.judge_viewers(marks)

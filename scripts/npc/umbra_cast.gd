@@ -1,0 +1,94 @@
+class_name UmbraCast
+extends Node3D
+
+var people: Array[NpcFigure] = []
+var _bodies: Array[StaticBody3D] = []
+var _sun: DirectionalLight3D
+var _camp: UmbraCamp
+var _bubble: Label3D
+var _left: float
+var _clapped := -1
+var _watching := -1
+
+
+func _init(camp: UmbraCamp, sun: DirectionalLight3D) -> void:
+	name = "Society"
+	_camp = camp
+	_sun = sun
+	camp.add_child(self)
+	for i: int in UmbraQuests.PLACES.size():
+		var person: NpcFigure = NpcFigure.make(UmbraPeople.IDS[i]) if i < UmbraQuests.FIRST_MEMBER else UmbraPeople.make_member(i - UmbraQuests.FIRST_MEMBER)
+		add_child(person)
+		person.position = ClaimPatch.ground(UmbraQuests.spot(i))
+		person.rotation.y = atan2(UmbraQuests.PLACES[i].x, UmbraQuests.PLACES[i].y)
+		person.hide()
+		people.append(person)
+		# Keep the solid upright while Desmond turns.
+		var stand := Node3D.new()
+		add_child(stand)
+		stand.position = person.position
+		camp._solid(stand, Vector3(1.05, 1.95, 1.05))
+		_bodies.append(camp._solids.back())
+	var glow := MeshInstance3D.new()
+	var shape := SphereMesh.new()
+	shape.radius = 0.045
+	shape.height = 0.09
+	glow.mesh = shape
+	glow.material_override = TunnelLook.glow_mat(UmbraCamp.LAMP, 1.8)
+	glow.position = Vector3(0.23, 0.94, -0.31)
+	people[UmbraQuests.DESMOND].add_child(glow)
+	_bubble = ClaimPatch.label("", 32, NameTag.PIXEL)
+	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_bubble.hide()
+	add_child(_bubble)
+
+
+func speak(i: int, said: String) -> void:
+	_bubble.position = people[i].position + Vector3.UP * 3.3
+	_bubble.text = said
+	_left = 3.5
+	_bubble.show()
+
+
+func _clear_face(tag: NameTag, camera: Camera3D) -> bool:
+	if camera == null:
+		return true
+	var rect: Rect2 = tag._on_screen(camera, 0.0).grow(0.45)
+	for other: NpcFigure in people:
+		if other == tag.get_parent() or not other.visible:
+			continue
+		var face: Vector3 = other.global_position + Vector3.UP * (1.7 if other.npc_id == "desmond" else 1.4)
+		if rect.has_point(Vector2(face.dot(camera.global_basis.x), face.dot(camera.global_basis.y))):
+			return false
+	return true
+
+
+func show_tags(at: Vector2, camera: Camera3D) -> void:
+	for i: int in people.size():
+		var tag: NameTag = people[i].get_node("NameTag")
+		tag.visible = (i < UmbraQuests.FIRST_MEMBER or at.distance_to(UmbraQuests.spot(i)) <= 2.5) and _clear_face(tag, camera)
+
+
+func _process(delta: float) -> void:
+	visible = _camp.is_open()
+	if not visible:
+		return
+	for i: int in people.size():
+		people[i].visible = _bodies[i].collision_layer != 0
+	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	show_tags(foot, get_viewport().get_camera_3d())
+	_left -= delta
+	_bubble.visible = _left > 0.0
+	people[UmbraQuests.DESMOND].rotation.y = _sun.rotation.y
+	var now: float = GameClock.elapsed_days
+	if UmbraPass.share(now) >= 1.0:
+		return
+	var k: int = UmbraPass._window(now)
+	if _clapped != k and people[8].visible and now >= UmbraPass._middle_days(k):
+		_clapped = k
+		speak(8, UmbraQuests.words("clap"))
+	if _watching != k and UmbraCamp.covers(foot) and GameState.umbra_stage == "viewed" and GameState._quest_open(UmbraQuests.BLINK):
+		_watching = k
+		var reply: Dictionary = await FarmCommands.request(&"umbra_do", [UmbraQuests.WATCH])
+		if reply.get("no_answer", false):
+			_watching = -1

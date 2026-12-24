@@ -74,7 +74,7 @@
 		"hello": "[PLACEHOLDER] TOTAL DARKNESS AT NOON. I wrote that. The brochure's a little strong. I was in a mood.",
 		"safety": "[PLACEHOLDER] Nobody looks at the Sun without a viewer that passed.",
 		"test": "[PLACEHOLDER] Take meter A to the Sun card, dear. Check all eleven viewers. Bring me your marks.",
-		"later": "[PLACEHOLDER] Come back when the storm has cleared and the Sun is high. We can do the tests then.",
+		"later": "[PLACEHOLDER] Come back in clear daylight, when the Sun is high. We can do the tests then.",
 		"ready": "[PLACEHOLDER] Eleven marks. Shall we see who gets to wear theirs?",
 		"shoes": "[PLACEHOLDER] Hester laughs. Then she doesn’t. “That’s mine. Thirty years old. Never once used.” Desmond gives her his. “I’ll be looking at my shoes.”",
 		"thanks": "[PLACEHOLDER] Thirty-one. One was fog, one was a train, and one was my wedding. Lovely wedding.",
@@ -91,10 +91,11 @@
 			"first": "[PLACEHOLDER] Eleven ponchos, one invoice, no matches.",
 			"camped": "[PLACEHOLDER] I brought spare batteries. For the meters.",
 			"viewed": "[PLACEHOLDER] I'll mind the bags. Somebody should be able to see the bags.",
+			"paper": "[PLACEHOLDER] I cut out the little ones. She did the Sun.",
 			"blinked": "[PLACEHOLDER] I've budgeted for total darkness. I haven't budgeted for liking it.",
-			"wait_12": "[PLACEHOLDER] I can count them again. If that helps.",
-			"wait_14": "[PLACEHOLDER] We’ve time for a second look at the strips.",
-			"wait_15": "[PLACEHOLDER] I joined for the bookkeeping."
+			"marks": "[PLACEHOLDER] I can count them again. If that helps.",
+			"loss": "[PLACEHOLDER] We’ve time for a second look at the strips.",
+			"moon": "[PLACEHOLDER] I joined for the bookkeeping."
 		},
 		"members": [
 			"[PLACEHOLDER] Is it now?  —  It’s not now.",
@@ -115,8 +116,10 @@
 		"report": "[PLACEHOLDER] Tell Hester",
 		"cost": "[PLACEHOLDER] A wrong answer means an hour’s wait.",
 		"paper": "[PLACEHOLDER] {km} km",
+		"unit_loss": "[PLACEHOLDER] %",
+		"unit_moon": "[PLACEHOLDER] km",
 		"cover": "[PLACEHOLDER] Covers {share} %",
-		"moons": [10, 16, 21, 27, 34]
+		"moons": [10, 16, 21.9, 27, 34]
 	},
 	"meter_pages": {
 		"_note": "[PLACEHOLDER] Slice 563: reach at the Sun card and the meter rack, the hours with a Sun to look at, and every line of the two commands and the two pages. Read by UmbraMeters and the meter pages.",
