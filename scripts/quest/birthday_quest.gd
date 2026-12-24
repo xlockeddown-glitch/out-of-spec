@@ -10,6 +10,8 @@ const BELLS: int = int(24 * 365.25)
 const DAYS: int = roundi(BELLS * BELL)
 const EXTRA: int = DAYS - BELLS
 const CALL: int = roundi((365.25 - EXTRA) / BELL)
+## Zero is an answer too, so a page without one starts below it: no hint before a miss.
+const NO_ANSWER: float = -1.0
 static var _last_farm: int = 0
 static var _last_ms: int = -1000
 
@@ -65,7 +67,7 @@ func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
 	match row.stage:
 		"":
 			row.stage = "asked"
-			row.value = -1.0  # Zero is an answer too. Start with the general hint.
+			row.value = NO_ANSWER
 		"aged": row.stage = "told"
 		"gathered":
 			row.stage = "party"
@@ -115,7 +117,9 @@ static func card(row: Dictionary, spot: String) -> Dictionary:
 		if (row.found & 3) == 3:
 			lines.append(D.line("interval"))
 		if (row.found & 7) == 7 and spot == "book":
-			lines.append_array([D.line("question"), hint(row.value)])
+			lines.append(D.line("question"))
+			if row.value != NO_ANSWER:
+				lines.append(hint(row.value))
 			page.unit = D.line("unit")
 		else:
 			lines.append(missing(row.found) if (row.found & 7) != 7 else D.line("log"))

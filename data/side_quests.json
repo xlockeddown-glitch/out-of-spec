@@ -34,9 +34,10 @@
       "chart": "Juniper's height chart",
       "chart_note": "JUNIPER. 730 bells, 0.87 m. 2 920 bells, 1.29 m. 5 110 bells, 1.60 m. 5 111 bells, 1.60 m. No boots this time.",
       "room": "DEEP LOCKERS", "down": "Down to the Deep Lockers", "up": "Up the ladder",
+      "bridge_note": "A note on the table, in ink. “All down in B Shift. Bring nothing. Say nothing.”",
       "hoist": "Bell hoist", "ride": "Ride the bell hoist up", "locked": "Wendell has the key.",
       "rows": "Locker rows", "boiler": "Cold boiler", "parcel": "Take parcel %d",
-      "rows_note": "Fourteen little hooks for fourteen good coats.",
+      "rows_note": "A little hook inside each, for one good coat.",
       "boiler_note": "Cold. Someone tucked a blanket round it."
     },
     "twelve_hundred_tall": {

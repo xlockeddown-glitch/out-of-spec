@@ -65,6 +65,11 @@ func test_from_offer_to_party() -> String:
 		if not farm.side_read(ID, 1).ok or D.line("interval") not in Q.card(farm.side_state[ID], "cards").lines:
 			return "No interval."
 		stand(walkers, "book")
+		var clean: Dictionary = farm.side_state[ID].duplicate()
+		clean.found = 7
+		var page: Dictionary = Q.card(clean, "book")
+		if D.line("question") not in page.lines or D.line("compare") in page.lines:
+			return "A hint before the first miss."
 		if farm.side_answer(ID, 241).line != D.line("log") or not farm.side_read(ID, 2).ok or not farm.side_answer(ID, 241).ok:
 			return "Log or sum failed."
 		stand(walkers, "wendell")
@@ -112,6 +117,8 @@ func test_one_of_each_person() -> String:
 				if room._phone.front() != D.line("party") or room._phone.back() != "Thanks.":
 					why = "The thanks cut off Juniper."
 			var up: bool = stage in ["before", "tomorrow", "rung"]
+			if up == (BridgeCase.talk(GameState, 20) == D.line("bridge_note")):
+				why = "The bridge page speaks for nobody at '%s'." % stage
 			for who: String in SticksCase.PEOPLE:
 				var note: bool = SticksCase.page(GameState, who, 20).said == BridgeCase.note(GameState, who)
 				scene.walker.position = room._people[who].position

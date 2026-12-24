@@ -376,6 +376,8 @@ static func talk(farm: Node, day: int, chooser: String = "") -> String:
 				return _voiced(farm, lines("talk/chosen_after"))
 			return lines("talk/chosen_today") % [chooser, line("endings/%s/name" % choice_of(farm))]
 		"relieved":
+			if not is_up(farm, "wendell"):
+				return BirthdayQuest.D.line("bridge_note")
 			var state: Dictionary = state_of(farm)
 			if int(state.signed) != day:
 				return after_line(farm, day)
