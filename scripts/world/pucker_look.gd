@@ -208,18 +208,50 @@ static func door_pose(open: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, PuckerProps.DOOR_TURN * open), PuckerProps.PARTS["headwall"]["door"])
 
 
-## Meters from `at` to what is solid of the headwall, 0 inside it. The door counts both shut and open.
-static func headwall_gap_m(at: Vector2) -> float:
-	var here: Vector2 = (HEADWALL_AT - at) / HEADWALL_SCALE
-	var gap: float = INF
+## Whether the iron door stands open while a farm shows `features` (PuckerCase.features).
+static func door_is_open(features: Array) -> bool:
+	return "fan" in features
+
+
+## What is solid of the headwall from above, four corners each, with its door shut or open.
+static func headwall_plan(open: bool) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
 	for box: Rect2 in HEADWALL_SOLIDS:
-		gap = minf(gap, here.distance_to(here.clamp(box.position, box.end)))
-	for open: float in [0.0, 1.0]:
-		var by_door: Vector3 = door_pose(open).affine_inverse() * Vector3(here.x, 0.0, here.y)
-		var spot := Vector2(by_door.x, by_door.z)
-		for box: Rect2 in DOOR_SOLIDS:
-			gap = minf(gap, spot.distance_to(spot.clamp(box.position, box.end)))
-	return gap * HEADWALL_SCALE
+		out.append(_plan_of(headwall_pose(), box))
+	for box: Rect2 in DOOR_SOLIDS:
+		out.append(_plan_of(headwall_pose() * door_pose(1.0 if open else 0.0), box))
+	return out
+
+
+static func pan_plan() -> PackedVector2Array:
+	var size: Vector2 = PuckerProps.SIZES["settling_pan"]
+	return _plan_of(Transform3D.IDENTITY, Rect2(PAN_AT - size * 0.5, size))
+
+
+static func _plan_of(pose: Transform3D, box: Rect2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for corner: Vector2 in [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]:
+		var at: Vector3 = pose * Vector3(corner.x, 0.0, corner.y)
+		out.append(Vector2(at.x, at.z))
+	return out
+
+
+## Meters from `at` to a shape on the ground, 0 inside it.
+static func plan_gap_m(plan: PackedVector2Array, at: Vector2) -> float:
+	if Geometry2D.is_point_in_polygon(at, plan):
+		return 0.0
+	var gap: float = INF
+	for i: int in plan.size():
+		gap = minf(gap, at.distance_to(Geometry2D.get_closest_point_to_segment(at, plan[i], plan[(i + 1) % plan.size()])))
+	return gap
+
+
+## Meters from `at` to what is solid of the headwall, 0 inside it.
+static func headwall_gap_m(at: Vector2, open: bool) -> float:
+	var gap: float = INF
+	for plan: PackedVector2Array in headwall_plan(open):
+		gap = minf(gap, plan_gap_m(plan, at))
+	return gap
 
 
 static func pipe_at(id: String) -> Vector2:
@@ -1968,7 +2000,7 @@ class View extends Node3D:
 
 	## The door, the blades and the gate. Not `moving`, they are at their end at once.
 	func _show_north_drain(shown: Array, moving: bool) -> void:
-		_door_to = 1.0 if "fan" in shown else 0.0
+		_door_to = 1.0 if PuckerLook.door_is_open(shown) else 0.0
 		if not moving:
 			_swing(_door_to)
 		var holder: Node3D = _features.get("fan")

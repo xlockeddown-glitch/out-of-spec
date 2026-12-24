@@ -365,7 +365,7 @@ func test_headwall_is_solid_where_it_is_drawn() -> String:
 			for at: Vector2 in drawn:
 				if _solid_gap_m(solids, at) > 0.05:
 					return "door %d: drawn %.2f m outside its solids at %s." % [open, _solid_gap_m(solids, at), at]
-				if PuckerLook.headwall_gap_m(at) > 0.05:
+				if PuckerLook.headwall_gap_m(at, open == 1.0) > 0.05:
 					return "door %d: a save is not checked at %s." % [open, at]
 			for shape: CollisionShape3D in solids.find_children("*", "CollisionShape3D", true, false):
 				var size: Vector3 = (shape.shape as BoxShape3D).size
@@ -382,6 +382,92 @@ func test_headwall_is_solid_where_it_is_drawn() -> String:
 					if gap > 0.05:
 						return "door %d: solid with nothing drawn within %.2f m at %s." % [open, gap, spot]
 		return "")
+
+
+## Slice 550. Whoever stands or is parked where the iron door swings can leave afterward, whether it
+## swings or is open at once (reduced effects, or nobody near). Each is tried alone: none meets another.
+func test_nobody_is_stuck_by_the_swinging_door() -> String:
+	var problem: String = ""
+	for at_once: bool in [false, true]:
+		if problem == "":
+			problem = await _swing_into_them(at_once)
+	CuteLook._forced = -1
+	return problem
+
+
+func _swing_into_them(at_once: bool) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	CuteLook._forced = 1
+	var view: PuckerLook.View = _view(root, true)
+	view.set_process(false)
+	view.set_stage(2, false)
+	var pad_m: float = PuckerLook.on_ground(PuckerLook.doorway_at()).y
+	ClaimPatch.solid(root, Vector3(30.0, 1.0, 30.0), Vector3(PuckerLook.HEADWALL_AT.x, pad_m - 1.0, PuckerLook.HEADWALL_AT.y))
+	var hinge: Vector3 = PuckerLook.headwall_pose() * (PuckerProps.PARTS["headwall"]["door"] as Vector3)
+	var movers: Array[CharacterBody3D] = []
+	for far: float in [0.4, 0.7, 1.0, 1.3, 1.8]:
+		for turn: int in range(-10, 180, 10):
+			var at: Vector2 = Vector2(hinge.x, hinge.z) + Vector2.from_angle(deg_to_rad(turn)) * far
+			if PuckerLook.headwall_gap_m(at, false) >= Walker.RADIUS_M + 0.01:
+				var walker := Walker.new()
+				movers.append(walker)
+				root.add_child(walker)
+				walker.set_physics_process(false)
+				walker.position = Vector3(at.x, pad_m + 0.02, at.y)
+			for way: int in (4 if turn % 30 == 0 and far > 1.0 else 0):
+				var pose := Transform3D(Basis(Vector3.UP, TAU * way / 4.0), Vector3(at.x, pad_m + 0.02, at.y))
+				if PuckerLook.headwall_plan(false).any(func(plan: PackedVector2Array) -> bool: return RiverSave._touches(plan, at, 0.01, pose.basis)):
+					continue
+				var rover := CharacterBody3D.new()
+				rover.collision_layer = 0
+				var shape := CollisionShape3D.new()
+				shape.shape = BoxShape3D.new()
+				(shape.shape as BoxShape3D).size = Vector3(1.6, 1.0, 2.4)
+				shape.position.y = 0.5
+				rover.add_child(shape)
+				movers.append(rover)
+				root.add_child(rover)
+				rover.transform = pose
+	await _step(movers, Vector3.ZERO, 3)
+	var began: Array = movers.map(func(body: CharacterBody3D) -> Vector3: return body.position)
+	view.set_stage(7, false)
+	view._swing(1.0 if at_once else 0.0)
+	for i: int in 80:
+		if not at_once:
+			view._swing(minf(1.0, i / 72.0))
+		await _step(movers, Vector3.ZERO, 1)
+	var stood: Array = movers.map(func(body: CharacterBody3D) -> Vector3: return body.position)
+	var went: Array[float] = []
+	went.resize(movers.size())
+	went.fill(0.0)
+	for way: int in 8:
+		for i: int in movers.size():
+			movers[i].position = stood[i]
+			movers[i].velocity = Vector3.ZERO
+		await _step(movers, Vector3.FORWARD.rotated(Vector3.UP, TAU * way / 8.0), 20)
+		for i: int in movers.size():
+			went[i] = maxf(went[i], Vector2(movers[i].position.x, movers[i].position.z).distance_to(Vector2(stood[i].x, stood[i].z)))
+	var problem: String = "" if movers.size() > 60 else "only %d were tried." % movers.size()
+	for i: int in movers.size():
+		if went[i] < 1.0:
+			problem = "at once %s: %s from %s is stuck at %s, it goes %.2f m." % [at_once, "a walker" if movers[i] is Walker else "a rover", began[i], stood[i], went[i]]
+	root.free()
+	return problem
+
+
+## On foot they go `way`; a rover goes ahead for half of the ways, else back.
+func _step(movers: Array[CharacterBody3D], way: Vector3, ticks: int) -> void:
+	for i: int in ticks:
+		await (Engine.get_main_loop() as SceneTree).physics_frame
+		for body: CharacterBody3D in movers:
+			if body is Walker:
+				(body as Walker).walk(way, 1.0 / 60.0)
+				continue
+			var along: float = 0.0 if way == Vector3.ZERO else (1.0 if way.x + way.z < 0.0 else -1.0)
+			body.velocity = -body.global_basis.z * along * Walker.SPEED_MPS + Vector3.DOWN * 0.2
+			body.move_and_slide()
 
 
 ## Slice 550. Somebody 0.3 m round walks up to each thing at the North Drain and the drum,
