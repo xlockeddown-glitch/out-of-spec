@@ -1449,6 +1449,7 @@ func _build_elevator_props() -> void:
 	_elevator = ElevatorRoom.new()
 	_root.add_child(_elevator)
 	_elevator.build(self)
+	_build_elevator_solids()
 	_elevator.arrival.connect(_toast)
 	GameState.phone_message.connect(_toast)  # Why somebody can't be talked to.
 	var stations: Dictionary = ElevatorRooms.CELLS[area.id]
@@ -1461,6 +1462,19 @@ func _build_elevator_props() -> void:
 		_landing = _click(at, "", use_stairs.bind("in"), "elevator:landing", true)
 		_landing.enabled = false
 	_update_elevator(0.0)
+
+
+## One StaticBody3D per solid piece, a wall like the room's. A friend's figure is only a model at
+## their walker's place (see _show_friend), and that walker meets these same bodies. Not ray
+## pickable, so a mouse ray passes a chair in front of a station.
+func _build_elevator_solids() -> void:
+	if _elevator.furniture == null:
+		return
+	for box: Dictionary in ElevatorFurniture.solid(_elevator.furniture):
+		var body: StaticBody3D = _box_body(str(box["name"]), box["size"], box["at"])
+		body.rotation.y = float(box["turn"])
+		body.input_ray_pickable = false
+		_elevator.furniture.add_child(body)
 
 
 func _update_elevator(delta: float) -> void:
@@ -1554,6 +1568,11 @@ func _use_elevator(station: String) -> void:
 			ElevatorPortUI.open_for(self, station == "port")
 	elif station == "card" and ElevatorCar.runs(GameState.elevator_state):
 		ElevatorSheetUI.open_for(self)
+	elif station == "desk" and ElevatorSwap.open(GameState):
+		if ElevatorSwap.asked(GameState):
+			ElevatorDeskUI.open_for(self)
+		else:
+			_toast(ElevatorSwap.line("swap_filed"))
 	elif not ElevatorCar.runs(GameState.elevator_state) or station not in ["gate", "call", "lever"]:
 		_toast(ElevatorRoom.say(station))
 	elif station == "gate" and _can_board:
@@ -1603,6 +1622,7 @@ func _build_burrow_end_props() -> void:
 	var room := BurrowEndRoom.new()
 	_root.add_child(room)
 	room.build(self)
+	BurrowEndKeeper.place(self, _root)  # Slice 515a.
 	for station: String in BurrowEnd.CELLS:
 		_click(area.cell_to_world(BurrowEnd.CELLS[station]), BurrowEndRoom.hint(station), _on_burrow_station.bind(station), "burrow_end:" + station, true)
 

@@ -143,7 +143,6 @@
     "kind": "%s kind of %s hatched.",
     "kinds": "%s kinds of %s hatched.",
     "sold": "%s sold of %s.",
-    "band": "Standing: %s. Needed: %s.",
     "names": "Signing for the farm: %s.",
     "signed": "Signed for the whole farm on day %d.",
     "turn": "The agreement",

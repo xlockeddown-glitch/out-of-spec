@@ -17,6 +17,8 @@ var button: ElevatorProps
 var rack: ElevatorProps
 var second_barometer: ElevatorProps
 var recorder: ElevatorProps
+## This floor's set (slice 543). Null in the lobby and the car. Later slices use furniture.piece(id).
+var furniture: ElevatorFloorProps = null
 var _place: String
 var _card_on_gate: MeshInstance3D
 var _sound := AudioStreamPlayer.new()
@@ -99,6 +101,7 @@ func build(scene: WalkAreaScene) -> void:
 	_gauge(at["gauge"])
 	_plate(at["plate"])
 	button = _piece(_thing("Call", at["call"] + Vector3.UP * 1.25), "call_button")
+	furniture = ElevatorFurniture.furnish(self, _place)
 
 
 ## The far walls stand; the near ones are only a rim, so the room is seen into.
@@ -187,6 +190,8 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 		rack.plates(int(state.weights) / ElevatorCase.PLATE_KG)
 	if second_barometer != null:
 		second_barometer.visible = state["second_at"] != ""
+		# The one that stayed down hangs here: only the second one has the scuffs.
+		second_barometer.second(ElevatorSwap.bottom_meter(state) == ElevatorCase.SECOND)
 	if recorder != null:
 		recorder.visible = state["second_at"] != ""
 		recorder.run(int(state["recorder_from"]) >= 0)

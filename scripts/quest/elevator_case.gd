@@ -26,7 +26,8 @@ const UPWARD: Array[String] = ["f1", "f3", "f2", "f4", "f5"]
 const SWAP_AT: String = "f2"
 
 const KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
-	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong"]
+	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong",
+	"up", "swap_wrong"]
 ## The floors whose plate was read, and the lobby once Merritt was told.
 const STOPS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "lobby"]
 const CAR_KEYS: Array[String] = ["from", "to", "left"]
@@ -71,18 +72,23 @@ static func clean() -> Dictionary:
 		"stage": "", "car": { "from": LOBBY, "to": LOBBY, "left": 0.0 }, "weights": 900, "readings": [],
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
 		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [], "wrong": {},
+		"up": FIRST, "swap_wrong": 0,
 	}
 
 
-## Books saved before `stops` or `wrong` get empty ones.
+## Books saved before `stops`, `wrong` or the two of the hotel's question get empty ones.
 static func filled(state: Dictionary) -> Dictionary:
-	if state.has("stops") and state.has("wrong"):
+	if state.has_all(["stops", "wrong", "up", "swap_wrong"]):
 		return state
 	var out: Dictionary = state.duplicate()
 	if not out.has("stops"):
 		out["stops"] = []
 	if not out.has("wrong"):
 		out["wrong"] = {}
+	if not out.has("up"):
+		out["up"] = FIRST
+	if not out.has("swap_wrong"):
+		out["swap_wrong"] = 0
 	return out
 
 
@@ -216,6 +222,11 @@ static func add_reading(readings: Array, row: Dictionary) -> void:
 				if not found.is_empty():
 					needed.append(found["top"])
 					needed.append(found["bottom"])
+		for meter: String in METERS:
+			var swapped: Dictionary = ElevatorSwap.pair_rows_for(readings, meter)
+			if not swapped.is_empty():
+				needed.append(swapped["top"])
+				needed.append(swapped["bottom"])
 		var oldest: int = -1
 		for i: int in readings.size():
 			# The row itself, not one that says the same.
@@ -224,7 +235,7 @@ static func add_reading(readings: Array, row: Dictionary) -> void:
 			if oldest < 0 or readings[i]["at"] < readings[oldest]["at"]:
 				oldest = i
 		if oldest < 0:
-			return  # Can't be: the pairs hold 24 rows at most.
+			return  # Can't be: the pairs hold 28 rows at most.
 		readings.remove_at(oldest)
 
 
@@ -340,20 +351,8 @@ static func _sum_slip(readings: Dictionary, value: float) -> String:
 
 ## The hotel's height, read twice with the barometers changing places: the middle is fair.
 static func swap_slip(readings: Array, value: Variant) -> Dictionary:
-	var singles: Array[float] = []
-	for meter: String in METERS:
-		var found: Dictionary = pair(readings, SWAP_AT, SHEET_MIN, meter)
-		if found.is_empty() or found["bottom"]["meter"] == meter:
-			return { "slip": "one_way" }
-		singles.append(height_m(found["bottom"]["pa"], found["top"]["pa"]))
-	var height: float = _number(value)
-	if height >= SWAP_M.x and height <= SWAP_M.y:
-		return {}
-	var middle: float = (singles[0] + singles[1]) / 2.0
-	var off_middle: float = absf(height - middle)
-	if absf(height - singles[0]) < off_middle or absf(height - singles[1]) < off_middle:
-		return { "slip": "one_way" }
-	return { "slip": "off" }
+	var singles: Array[float] = ElevatorSwap.heights(readings)
+	return { "slip": "one_way" } if singles.is_empty() else ElevatorSwap.slip_for(singles, value)
 
 
 ## How far it is from the last floor to the top.
@@ -422,8 +421,9 @@ static func _each_once(raw: Variant, known: Array[String]) -> bool:
 ## Why a saved elevator_state can't be loaded, or "". It can't see the save's clock (the farm is
 ## looked at first), so times still to come are left to mend().
 static func problem(raw: Variant) -> String:
-	# Exactly the keys of today, or without `wrong`, or without `stops` too; nothing between.
-	if not _has_only(raw, KEYS) and not _has_only(raw, KEYS.slice(0, -1)) and not _has_only(raw, KEYS.slice(0, -2)):
+	# Exactly the keys of today, or without the last two, or without `wrong`, or `wrong` and `stops`,
+	# as well; nothing between.
+	if not [0, 2, 3, 4].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
 		return "'elevator_state' must be a dictionary with exactly its own keys."
 	var state: Dictionary = raw
 	if not _one_of(state["stage"], ORDER):
@@ -478,6 +478,10 @@ static func problem(raw: Variant) -> String:
 		for place: String in FLOORS:
 			if not _int_in(wrong_dict[place], 0, MOST_M):
 				return "'elevator_state' has a bad height in 'wrong'."
+	if not _one_of(state.get("up", FIRST), METERS):
+		return "'elevator_state' has an unknown barometer upstairs."
+	if not _int_in(state.get("swap_wrong", 0), 0, MOST_M):
+		return "'elevator_state' has a bad 'swap_wrong'."
 	return _reach_problem(state)
 
 
@@ -510,6 +514,10 @@ static func _reach_problem(state: Dictionary) -> String:
 		return "'elevator_state' has a dust front at the wrong time."
 	if not (state.get("wrong", {}) as Dictionary).is_empty() and state["stage"] != "ordered":
 		return "'elevator_state' has 'wrong' at the wrong stage."
+	if state.get("up", FIRST) == SECOND and (state["stage"] != "measured" or not state["matched"] or state["second_at"] == ""):
+		return "'elevator_state' has its second barometer upstairs too early or too late."
+	if state.get("swap_wrong", 0) != 0 and (state["stage"] != "measured" or state["swap"] != 0):
+		return "'elevator_state' has 'swap_wrong' at the wrong stage."
 	if measured:
 		if not _has_only(state["sheet"], FLOORS):
 			return "'elevator_state' has no full sheet."

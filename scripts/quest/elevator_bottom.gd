@@ -14,6 +14,11 @@ static func line(key: String) -> String:
 	return ElevatorSheet.line(key)
 
 
+## A line that names the barometer that stays down. For the first one it is "<key>_first".
+static func bottom_line(state: Dictionary, key: String) -> String:
+	return line(key + "_first" if ElevatorSwap.bottom_meter(state) == ElevatorCase.FIRST else key)
+
+
 static func _no(why: String) -> Dictionary:
 	return { "ok": false, "line": why }
 
@@ -46,7 +51,7 @@ static func leave(farm: Node, who: String, how: String, seen: String) -> Diction
 	var why: String = ElevatorSheet._who_problem(farm, who)
 	if why != "":
 		return _no(why)
-	if how not in ["fetch", "hold", "let_go", "record", "stop"]:
+	if how not in ["fetch", "hold", "let_go", "record", "stop", "swap"]:
 		return _no(line("unknown_how"))
 	var room: String = farm._walkers()._area_of(who)
 	if how == "fetch":
@@ -59,6 +64,8 @@ static func leave(farm: Node, who: String, how: String, seen: String) -> Diction
 			return _no(line("wrong_room"))
 		if not ElevatorSheet._near(farm, who, ElevatorRooms.LOBBY_ID, "port"):
 			return _no(line("near_port"))
+	if how == "swap":
+		return ElevatorSwap.swap(farm, seen)
 	var state: Dictionary = farm.elevator_state
 	# A repeat of what is already so answers ok and writes nothing; checked before `seen`.
 	if (how == "fetch" and state["second_at"] != "") \
@@ -67,7 +74,7 @@ static func leave(farm: Node, who: String, how: String, seen: String) -> Diction
 			or (how == "record" and int(state["recorder_from"]) >= 0) \
 			or (how == "stop" and int(state["recorder_from"]) < 0):
 		var key: String = { "fetch": "fetched", "hold": "holding", "let_go": "let_go", "record": "recording", "stop": "stopped" }[how]
-		return _yes(line(key))
+		return _yes(bottom_line(state, key) if how in ["hold", "let_go"] else line(key))
 	if seen != str(state["second_at"]):
 		return _no(line("changed"))
 	match how:
@@ -82,19 +89,19 @@ static func leave(farm: Node, who: String, how: String, seen: String) -> Diction
 			if state["second_at"] == "":
 				return _no(line("second"))
 			if int(state["recorder_from"]) >= 0:
-				return _no(line("recorder_on"))
+				return _no(bottom_line(state, "recorder_on"))
 			state["second_at"] = who
 			farm.elevator_changed.emit()
-			return _yes(line("holding"))
+			return _yes(bottom_line(state, "holding"))
 		"let_go":
 			if state["second_at"] != who:
-				return _no(line("not_holder"))
+				return _no(bottom_line(state, "not_holder"))
 			state["second_at"] = ElevatorCase.LOBBY
 			farm.elevator_changed.emit()
-			return _yes(line("let_go"))
+			return _yes(bottom_line(state, "let_go"))
 		"record":
 			if state["second_at"] != ElevatorCase.LOBBY:
-				return _no(line("second") if state["second_at"] == "" else line("second_held").format({ "who": CoopUI.player_name(state["second_at"], farm) }))
+				return _no(line("second") if state["second_at"] == "" else line(ElevatorSwap.bottom_meter(state) + "_held").format({ "who": CoopUI.player_name(state["second_at"], farm) }))
 			state["recorder_from"] = ElevatorCase.minute_at(GameClock.elapsed_days)
 			farm.elevator_changed.emit()
 			return _yes(line("recording"))
@@ -178,6 +185,7 @@ static func tape(farm: Node, who: String, place: String, top_at: int, line_min: 
 		return _no(line("near_port"))
 	if not ElevatorCar.runs(state):
 		return _no(ElevatorRoom.say("port"))
+	var down: String = ElevatorSwap.bottom_meter(state)
 	var rec_from: int = int(state["recorder_from"])
 	if rec_from < 0:
 		return _no(line("no_tape"))
@@ -203,7 +211,7 @@ static func tape(farm: Node, who: String, place: String, top_at: int, line_min: 
 		var parts: PackedStringArray = []
 		for k: int in count:
 			var m: int = start + k * TAPE_STEP
-			var pa: int = ElevatorCase.read_pa(farm.world_seed, ElevatorCase.LOBBY, ElevatorCase.SECOND, true, m, state["front_from"])
+			var pa: int = ElevatorCase.read_pa(farm.world_seed, ElevatorCase.LOBBY, down, true, m, state["front_from"])
 			parts.append("%d=%d" % [m, pa])
 		return { "ok": true, "line": "", "tape": ",".join(parts) }
 	if line_min < -1:
@@ -218,13 +226,13 @@ static func tape(farm: Node, who: String, place: String, top_at: int, line_min: 
 	if gap > TAPE_MAX_GAP:
 		return _no(line("line_off").format({ "minutes": SP811.integer(gap) }))
 	for old: Dictionary in state["readings"]:
-		if old["place"] == ElevatorCase.LOBBY and old["meter"] == ElevatorCase.SECOND and old["port"] and int(old["at"]) == line_min:
+		if old["place"] == ElevatorCase.LOBBY and old["meter"] == down and old["port"] and int(old["at"]) == line_min:
 			return { "ok": true, "line": "", "row": old.duplicate(true) }
 	var row: Dictionary = {
 		"place": ElevatorCase.LOBBY,
-		"meter": ElevatorCase.SECOND,
+		"meter": down,
 		"port": true,
-		"pa": ElevatorCase.read_pa(farm.world_seed, ElevatorCase.LOBBY, ElevatorCase.SECOND, true, line_min, state["front_from"]),
+		"pa": ElevatorCase.read_pa(farm.world_seed, ElevatorCase.LOBBY, down, true, line_min, state["front_from"]),
 		"at": line_min,
 		"by": "recorder",
 	}

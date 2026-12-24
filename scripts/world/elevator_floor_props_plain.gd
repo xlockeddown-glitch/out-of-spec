@@ -55,11 +55,17 @@ static func piece(id: String, part: String, at: Vector3) -> ArrayMesh:
 		"bell_case": _bell_case(clay, part)
 		"padded_door": _padded_door(clay, part)
 		"music_stands":
-			for one: Vector3 in [Vector3(-8.4, 0, 2.5), Vector3(0, 0, -2.5), Vector3(8.4, 0, 2.5)]:
-				clay.disc(one + Vector3(0, 0.2, 0), Vector2(2.2, 2.2), 0.4, NIGHT)
+			for one: Vector3 in [Vector3(-9.8, 0, -2.7), Vector3(0, 0, -4.3), Vector3(9.8, 0, -2.7)]:
+				clay.disc(one + Vector3(0, 0.4, 0), Vector2(2.6, 2.6), 0.8, NIGHT)
 				_bar(clay, one + Vector3(0, 0.4, 0), one + Vector3(0, 9.0, 0), 0.25, BRASS)
 				_box(clay, one + Vector3(0, 9.6, 0), Vector3(5.0, 3.4, 0.4), NIGHT, Vector3(-0.4, 0, 0))
 				_box(clay, one + Vector3(0, 9.75, 0.28), Vector3(4.0, 2.6, 0.2), WHITE, Vector3(-0.4, 0, 0))
+			# A stool before each, where the other look has them: one set of solid boxes serves both.
+			for row: Array in [[-9.3, 4.2, PLUM], [0.0, 2.7, MUSTARD], [9.3, 4.2, PLUM]]:
+				var foot := Vector3(row[0], 0, row[1])
+				clay.disc(foot + Vector3(0, 0.2, 0), Vector2(1.8, 1.8), 0.4, DARK_WOOD)
+				clay.tube([foot + Vector3(0, 0.4, 0), foot + Vector3(0, 4.2, 0)], [0.5, 0.5], DARK_WOOD, 10)
+				clay.disc(foot + Vector3(0, 4.5, 0), Vector2(2.4, 2.4), 0.8, row[2])
 		"instrument_cases":
 			for row: Array in [[-8.0, 5.4, 12.0, PLUM], [-2.0, 6.6, 17.6, BLUE], [4.0, 4.6, 11.0, BRICK], [8.6, 4.2, 14.0, NIGHT]]:
 				clay.ball(Vector3(row[0], row[2] * 0.3, 0), Vector3(row[1], row[2] * 0.6, 4.4), row[3], Vector3.ZERO, 12, 0.6)
@@ -312,6 +318,11 @@ static func _aerial(clay: StoryClay) -> void:
 		for side: float in NpcFigure.SIDES:
 			clay.ball(Vector3(side * (6.8 - 1.3 * i), y, 0), Vector3.ONE * 1.1, CORAL, Vector3.ZERO, 8)
 	clay.ball(Vector3(0, 31.8, 0), Vector3.ONE * 2.0, CORAL, Vector3.ZERO, 12)
+	# The listening dish, where the drawn look has its wheel.
+	_bar(clay, Vector3(0, 20.0, 0), Vector3(1.2, 20.0, 7.0), 0.4, BRASS)
+	clay.ball(Vector3(1.2, 20.0, 6.6), Vector3(11.0, 11.0, 1.8), CREAM, Vector3.ZERO, 16)
+	clay.hoop(Vector3(1.2, 20.0, 7.0), Vector2(10.8, 10.8), 0.5, BRASS)
+	clay.ball(Vector3(1.2, 20.0, 7.6), Vector3.ONE * 1.4, CORAL, Vector3.ZERO, 10)
 
 
 static func _radio_bench(clay: StoryClay) -> void:
