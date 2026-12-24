@@ -8,6 +8,7 @@ enum { HESTER, DESMOND, FIRST_MEMBER, BOARD = 11, MARKS, WATCH, LOSS, MOON }
 # the low three keep the last paid hint even when a friend edits the marks.
 const WIDTH := 8
 const HINTS := ["", "near", "none_pass", "all_pass", "two_meters", "what_was_left", "width_not_area"]
+const LINE_HINTS := ["", "near", "clocks_unmatched", "clock_wrong_way", "time_it_stayed"]
 const BOTH := (1 << UmbraSky.CAMP) | (1 << UmbraSky.EAST)
 # Offsets shared by the figures, the prompt and the host.
 const PLACES: Array[Vector2] = [

@@ -8,7 +8,7 @@ const TABLE: StringName = &"umbra"
 ## Saved ids: never rename or reorder these.
 const ORDER: Array[String] = ["", "camped", "viewed", "blinked", "timed", "centered", "sided", "dark"]
 const KEYS: Array[String] = ["stage", "viewers", "out", "since", "strips", "strip_posts", "now", "now_pass",
-	"matched", "flag", "flag_pass", "seen", "wait_until", "by"]
+	"matched", "flag", "flag_pass", "seen", "wait_until", "by", "now_owner", "line_seconds"]
 const INT_KEYS: Array[String] = ["viewers", "out", "now_pass", "flag_pass", "seen"]
 const INT_LISTS: Array[String] = ["strips", "strip_posts"]
 const PASSES: int = 5
@@ -47,6 +47,7 @@ static func clean() -> Dictionary:
 	return {
 		"stage": "", "viewers": 0, "out": 0, "since": 0.0, "strips": [], "strip_posts": [], "now": presses,
 		"now_pass": -1, "matched": false, "flag": 0.0, "flag_pass": 0, "seen": 0, "wait_until": 0.0, "by": [],
+		"now_owner": ["", "", "", ""], "line_seconds": 0.0,
 	}
 
 
@@ -85,11 +86,15 @@ static func with_strip(state: Dictionary, k: int, posts: int) -> Dictionary:
 
 ## A new state with one button press: the down or up mark at `post`, `at` seconds from the
 ## middle of window `k` at the camp. Another window's presses are cleared first.
-static func with_press(state: Dictionary, k: int, post: int, up: bool, at: float) -> Dictionary:
+static func with_press(state: Dictionary, k: int, post: int, up: bool, at: float, who: String = "") -> Dictionary:
 	var out: Dictionary = state.duplicate(true)
 	if out["now_pass"] != k:
 		out["now"] = clean()["now"]
 		out["now_pass"] = k
+		out.now_owner = clean().now_owner
+	if not out.has("now_owner"):
+		out.now_owner = clean().now_owner
+	out.now_owner[post] = "" if up else who
 	out["now"][2 * post + (1 if up else 0)] = at
 	return out
 
@@ -237,7 +242,7 @@ static func _pass_by(value: Variant, after_s: float, now: float) -> bool:
 ## Keys an older save didn't have count as clean, as filled() makes them; an unknown key is refused.
 static func problem(raw: Variant, now: float) -> String:
 	# Only an empty book can be older than day 1.
-	if not is_finite(now) or (now < 0.0 and (not raw is Dictionary or raw != clean())):
+	if not is_finite(now) or (now < 0.0 and (not raw is Dictionary or clean().merged(raw, true) != clean())):
 		return UmbraMeters.line("bad_clock")
 	if not _only_from(raw, KEYS):
 		return "'umbra_state' must be a dictionary with only its own keys."
@@ -282,6 +287,18 @@ static func problem(raw: Variant, now: float) -> String:
 			return "'umbra_state' has presses with no pass."
 	elif not _pass_by(state["now_pass"], -BEGUN_S, now):
 		return "'umbra_state' has presses at a window that is no pass, or has not begun."
+	if not _list_of(state.now_owner, UmbraSky.POSTS) or state.now_owner.size() != UmbraSky.POSTS:
+		return "'umbra_state' has the wrong number of owners."
+	for post: int in UmbraSky.POSTS:
+		var owner: Variant = state.now_owner[post]
+		if not owner is String or owner.length() > MAX_ID:
+			return "'umbra_state' has a bad owner."
+		if owner != "" and (presses[2 * post] == EMPTY or presses[2 * post + 1] != EMPTY):
+			return "'umbra_state' has an owner without a pending down."
+	if not _float_in(state.line_seconds, 0.0, 2.0 * MAX_PRESS_S) or (state.line_seconds > 0.0 and state.stage != "blinked"):
+		return "'umbra_state' has a bad camp duration."
+	if state.stage == "blinked" and state.seen >= UmbraQuests.LINE_HINTS.size():
+		return "'umbra_state' has a bad timing hint."
 	if typeof(state["matched"]) != TYPE_BOOL:
 		return "'umbra_state' has a bad 'matched'."
 	if not _float_in(state["flag"], -MAX_FLAG_KM, MAX_FLAG_KM) or not _int_in(state["flag_pass"], 0, PASSES):
