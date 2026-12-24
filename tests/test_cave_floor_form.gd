@@ -1,13 +1,225 @@
 extends RefCounted
 ## Crawlspaces and cave floors have real form (slice 469): one mesh of low relief to an area, over the same flat
-## colliders, with the colours its cells had. The plain look keeps a box to a cell.
+## colliders, with the colours its cells had.
 
-## The plain look's own checks, run in that look every time.
-const CLASSIC_TESTS: Array[String] = ["test_plain_look_keeps_a_box_to_a_cell", "test_plain_look_has_no_round_stones"]
+## The singing cave's six holes in the wall have a floor board each; they are rock cells, not cells of the floor.
+const NOOK_FLOORS: Dictionary[String, int] = {SingingCave.ID: 6}
 const SOME: Array[String] = ["mine_crawl", "olympus_crawl", "polar_crawl", "colony_ruin", "vent_maze", SingingCave.ID]
+## Every solid that does not follow from an area's map: furniture, shelves, counters and uneven ground, as
+## measured in the game before the floor's code was changed (slice 595). Kind, middle, size in m and, where it
+## is turned, its turn in radians. A drum's size is that of the box round it; a mesh has the bounds of its points.
+## Moving or adding a solid on purpose means changing its line here.
+const FITTINGS: Dictionary[String, Array] = {
+	"airing_cupboard": [
+		["mesh", Vector3(-7.58, 0.125, 2.837), Vector3(8.483, 0.37, 7.111)],
+		["mesh", Vector3(8.46, 0.22, 3.25), Vector3(9.941, 0.56, 5.792)],
+		["box", Vector3(3.966, 0.255, 0.034), Vector3(2.722, 0.75, 1.182)],
+		["box", Vector3(-7.998, 0.285, -9.778), Vector3(3.272, 0.65, 0.677)],
+	],
+	"deep_lockers": [
+		["box", Vector3(6, 0, 0), Vector3(2, 1, 2)],
+		["box", Vector3(6, 0, -2), Vector3(2, 1, 2)],
+		["drum", Vector3(10, 0.8, 0), Vector3(1.74, 1.6, 1.74)],
+		["box", Vector3(-8, 0.8, -8), Vector3(1.84, 1.6, 0.72)],
+		["box", Vector3(-6, 0.8, 8.45), Vector3(1.1, 1.6, 0.35)],
+		["box", Vector3(-4, 0.8, -6), Vector3(1.84, 1.6, 0.72)],
+		["drum", Vector3(2, 0.8, -4), Vector3(1.74, 1.6, 1.74)],
+	],
+	"elevator_f1": [
+		["box", Vector3(-4, 1.22, -3.74), Vector3(2.6, 2.44, 0.5)],
+		["box", Vector3(-3.55, 0.415, 2.75), Vector3(3.08, 0.83, 1.27)],
+		["box", Vector3(4.2, 0.415, 2.2), Vector3(3.08, 0.83, 1.27), Vector3(0, -3.142, 0)],
+		["box", Vector3(1, 1.075, -0.9), Vector3(3.6, 2.15, 1.45)],
+		["box", Vector3(-1.35, 0.3, -0.35), Vector3(0.84, 0.6, 0.38), Vector3(0, 0.5, 0)],
+	],
+	"elevator_f2": [
+		["box", Vector3(-5.75, 0.52, -3.95), Vector3(0.98, 1.04, 0.98), Vector3(0, -1.05, 0)],
+		["box", Vector3(-5.6, 0.52, -1.1), Vector3(0.98, 1.04, 0.98), Vector3(0, -2.1, 0)],
+		["box", Vector3(-4.15, 0.52, 1.2), Vector3(0.98, 1.04, 0.98), Vector3(0, 1.571, 0)],
+		["box", Vector3(-1.15, 0.52, 1.2), Vector3(0.98, 1.04, 0.98), Vector3(0, -1.571, 0)],
+		["box", Vector3(-1.2, 0.3, -0.1), Vector3(0.66, 0.6, 0.66)],
+		["box", Vector3(3, 0.725, -0.71), Vector3(1.6, 1.45, 0.82)],
+		["box", Vector3(1.175, 0.725, -1.16), Vector3(0.15, 1.45, 0.48)],
+		["box", Vector3(1.35, 0.725, -1.16), Vector3(0.2, 1.45, 0.68)],
+		["box", Vector3(1.6, 0.725, -1.115), Vector3(0.3, 1.45, 0.89)],
+		["box", Vector3(1.9, 0.725, -0.965), Vector3(0.3, 1.45, 0.97)],
+		["box", Vector3(2.125, 0.725, -0.82), Vector3(0.15, 1.45, 0.84)],
+		["box", Vector3(4.4, 0.725, -1.115), Vector3(0.3, 1.45, 0.89)],
+		["box", Vector3(4.65, 0.725, -1.16), Vector3(0.2, 1.45, 0.68)],
+		["box", Vector3(4.825, 0.725, -1.16), Vector3(0.15, 1.45, 0.48)],
+		["box", Vector3(3.875, 0.725, -0.82), Vector3(0.15, 1.45, 0.84)],
+		["box", Vector3(4.1, 0.725, -0.965), Vector3(0.3, 1.45, 0.97)],
+		["box", Vector3(-8.775, 1.325, -2.84), Vector3(4.32, 2.65, 0.45), Vector3(0, 1.571, 0)],
+		["box", Vector3(2.34, 0.96, -4.755), Vector3(2.22, 1.92, 0.49)],
+		["box", Vector3(-3.75, 0.805, -0.2), Vector3(0.48, 1.61, 0.48)],
+		["box", Vector3(-2.6, 0.4, -0.1), Vector3(1.62, 0.8, 0.94)],
+		["box", Vector3(-2.3, 1.08, -4.73), Vector3(2, 2.16, 0.54)],
+	],
+	"elevator_f3": [
+		["box", Vector3(3, 0.45, -1), Vector3(2.76, 0.9, 0.9)],
+		["box", Vector3(-6.77, 1.215, -1.86), Vector3(4.24, 2.43, 0.46), Vector3(0, 1.571, 0)],
+	],
+	"elevator_f4": [
+		["box", Vector3(-6.52, 0.935, -1.55), Vector3(2.24, 1.87, 0.68), Vector3(0, 1.571, 0)],
+		["box", Vector3(1, 0.63, -0.825), Vector3(0.8, 1.26, 1.15)],
+		["box", Vector3(0.175, 0.63, -0.68), Vector3(0.85, 1.26, 1.12)],
+		["box", Vector3(1.825, 0.63, -0.68), Vector3(0.85, 1.26, 1.12)],
+		["box", Vector3(-4, 1.165, -3.81), Vector3(2.5, 2.33, 0.38)],
+	],
+	"elevator_f5": [
+		["box", Vector3(-4, 1.65, -3.5), Vector3(1.4, 3.3, 0.9)],
+		["box", Vector3(-3.83, 1.65, -2.975), Vector3(0.94, 3.3, 0.15)],
+		["box", Vector3(-3.88, 1.65, -2.845), Vector3(0.84, 3.3, 0.11)],
+		["box", Vector3(-4, 1.65, -2.735), Vector3(0.6, 3.3, 0.11)],
+		["box", Vector3(3, 0.82, -1.1), Vector3(2.76, 1.64, 0.86)],
+	],
+	"elevator_top": [
+		["box", Vector3(4, 0.505, -1.2), Vector3(1.74, 1.01, 2.14)],
+		["box", Vector3(-4.75, 0.3, -0.62), Vector3(0.66, 0.6, 0.66), Vector3(0, -1.571, 0)],
+		["box", Vector3(-3.5, 0.615, -3.66), Vector3(0.96, 1.23, 0.68)],
+		["box", Vector3(-4.95, 0.805, -2.98), Vector3(0.48, 1.61, 0.48)],
+		["box", Vector3(-4.35, 0.4, -1.85), Vector3(1.62, 0.8, 0.94), Vector3(0, -1.571, 0)],
+		["box", Vector3(-6.782, 1.435, -1.86), Vector3(4.28, 2.87, 0.435), Vector3(0, 1.571, 0)],
+	],
+	"lower_gallery": [
+		["box", Vector3(2, 0.8, 0), Vector3(2, 1.6, 2)],
+		["box", Vector3(0, 0.8, 0), Vector3(2, 1.6, 2)],
+		["box", Vector3(0, 0.8, 2), Vector3(2, 1.6, 2)],
+	],
+	"maybe_yard": [
+		["drum", Vector3(-16.5, 0.8, -2.6), Vector3(0.68, 1.6, 0.68)],
+		["box", Vector3(1.15, 0.8, 1.15), Vector3(1.2, 1.6, 1.1)],
+		["box", Vector3(6, 0.8, -6), Vector3(1.96, 1.6, 1.96)],
+		["box", Vector3(8, 0.8, -10.7), Vector3(5.2, 1.6, 0.56)],
+		["box", Vector3(11.3, 0.8, -2.3), Vector3(0.95, 1.6, 0.46)],
+		["drum", Vector3(13.2, 0.8, -2), Vector3(1.96, 1.6, 1.96)],
+		["box", Vector3(14, 0.8, 2), Vector3(1.96, 1.6, 1.96)],
+		["drum", Vector3(15.6, 0.8, -2), Vector3(1.96, 1.6, 1.96)],
+		["box", Vector3(16, 0.8, 2), Vector3(1.96, 1.6, 1.96)],
+		["drum", Vector3(-13, 0.8, -3), Vector3(2.36, 1.6, 2.36)],
+		["box", Vector3(-5, 0.8, 10), Vector3(2.2, 1.6, 1.2)],
+		["box", Vector3(-2, 0.8, -6), Vector3(1.96, 1.6, 1.96)],
+		["box", Vector3(-0.35, 0.8, 0.35), Vector3(2.4, 1.6, 1.4)],
+		["drum", Vector3(-0.45, 0.8, 1.85), Vector3(1.6, 1.6, 1.6)],
+	],
+	"number_nought": [
+		["box", Vector3(9, 0.8, 5), Vector3(4, 1.6, 4)],
+	],
+	"relay_hut": [
+		["box", Vector3(-4.254, 0.445, -2.044), Vector3(1.519, 0.91, 2.657)],
+		["box", Vector3(-4.441, 0.435, 1.813), Vector3(0.913, 0.91, 0.941)],
+		["box", Vector3(-1.96, 0.78, -2.997), Vector3(2.43, 1.6, 0.904)],
+		["box", Vector3(-0.016, 0.47, 0.479), Vector3(1.686, 1.01, 1.403)],
+		["box", Vector3(4.22, 0.398, -2.458), Vector3(1.157, 0.855, 0.988)],
+	],
+	"umbra_ledge": [
+		["box", Vector3(-10, 0.8, -6), Vector3(2, 1.5, 2)],
+		["box", Vector3(-10, 1.196, -4), Vector3(2, 1.5, 2)],
+		["box", Vector3(-10, 0.589, -2), Vector3(2, 1.5, 2)],
+		["box", Vector3(-10, 1.169, 0), Vector3(2, 1.5, 2)],
+		["box", Vector3(-10, 0.339, 2), Vector3(2, 1.5, 2)],
+		["box", Vector3(-10, 0.505, 4), Vector3(2, 1.5, 2)],
+		["box", Vector3(-10, 0.047, 6), Vector3(2, 1.5, 2)],
+		["box", Vector3(-8, 0.829, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(-8, 0.884, -6), Vector3(2, 1.5, 2)],
+		["box", Vector3(-8, 0.336, 6), Vector3(2, 1.5, 2)],
+		["box", Vector3(-8, 0.112, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(10, 1.245, -6), Vector3(2, 1.5, 2)],
+		["box", Vector3(10, 0.347, -4), Vector3(2, 1.5, 2)],
+		["box", Vector3(10, 0.208, -2), Vector3(2, 1.5, 2)],
+		["box", Vector3(10, 0.8, 0), Vector3(2, 1.5, 2)],
+		["box", Vector3(10, 0.443, 2), Vector3(2, 1.5, 2)],
+		["box", Vector3(10, 0.571, 4), Vector3(2, 1.5, 2)],
+		["box", Vector3(10, 0.273, 6), Vector3(2, 1.5, 2)],
+		["box", Vector3(-6, 0.681, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(-6, 0.068, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(-4, 0.851, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(-4, -0.03, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(-2, 0.502, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(-2, 0.207, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(0, 0.569, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(0, 0.112, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(2, 0.302, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(2, 0.004, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(4, 0.79, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(4, -0.005, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(6, 0.627, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(6, -0.09, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(8, 0.503, -8), Vector3(2, 1.5, 2)],
+		["box", Vector3(8, 1.119, -6), Vector3(2, 1.5, 2)],
+		["box", Vector3(8, 0.294, 6), Vector3(2, 1.5, 2)],
+		["box", Vector3(8, 0.09, 8), Vector3(2, 1.5, 2)],
+		["box", Vector3(-7.068, 1.216, -1.868), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-7.23, 0.636, -0.441), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-5.67, 1.14, -6.205), Vector3(1.64, 1.18, 0.14)],
+		["box", Vector3(-6.279, 1.103, -3.2), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-6.749, 0.858, 0.954), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-5.668, 0.765, 2.193), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-3.146, 0.756, -5.125), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-4.05, 1.14, -6.346), Vector3(1.64, 1.18, 0.14)],
+		["box", Vector3(-4.931, 0.702, -4.319), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-3.35, 0.81, 2.05), Vector3(3.38, 0.62, 0.76)],
+		["box", Vector3(-4.084, 0.802, 3.166), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-1.081, 0.724, -5.546), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-2.43, 1.14, -6.441), Vector3(1.64, 1.18, 0.14)],
+		["box", Vector3(-2.137, 0.285, 3.787), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(-0.81, 1.14, -6.488), Vector3(1.64, 1.18, 0.14)],
+		["box", Vector3(0.81, 1.14, -6.488), Vector3(1.64, 1.18, 0.14)],
+		["mesh", Vector3(0, -1.942, 0), Vector3(22.658, 6.274, 17.799)],
+		["box", Vector3(0, 0.595, 6), Vector3(0.2, 1.31, 0.24)],
+		["box", Vector3(1.081, 0.94, -5.546), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(2.43, 1.14, -6.441), Vector3(1.64, 1.18, 0.14)],
+		["box", Vector3(2.137, 0.292, 3.787), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(1.26, 0.728, 6.22), Vector3(0.2, 1.31, 0.24)],
+		["box", Vector3(2.52, 1.028, 6.44), Vector3(0.2, 1.31, 0.24)],
+		["box", Vector3(3.146, 0.84, -5.125), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(4.05, 1.14, -6.346), Vector3(1.64, 1.18, 0.14)],
+		["box", Vector3(4, 1.605, -4), Vector3(0.22, 2.5, 0.22)],
+		["box", Vector3(4.931, 0.98, -4.319), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(3.35, 0.81, 2.05), Vector3(3.38, 0.62, 0.76)],
+		["box", Vector3(4.084, 0.712, 3.166), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(5.67, 1.14, -6.205), Vector3(1.64, 1.18, 0.14)],
+		["box", Vector3(6.279, 0.753, -3.2), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(6.749, 0.741, 0.954), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(5.668, 0.885, 2.193), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(7.068, 0.9, -1.868), Vector3(0.33, 0.65, 0.33)],
+		["box", Vector3(7.23, 0.824, -0.441), Vector3(0.33, 0.65, 0.33)],
+	],
+	"umbra_stone_e": [
+		["mesh", Vector3(0, 2.12, 0), Vector3(94.673, 4.24, 94.673)],
+		["box", Vector3(2, 0.885, -2.65), Vector3(0.5, 1.2, 0.3)],
+		["box", Vector3(6, 0.725, 4), Vector3(1.75, 1.45, 2.4)],
+	],
+	"umbra_stone_n": [
+		["mesh", Vector3(0, 1.388, 0), Vector3(94.673, 2.776, 94.673)],
+		["box", Vector3(2, 0.885, -2.65), Vector3(0.5, 1.2, 0.3)],
+		["box", Vector3(6, 0.725, 4), Vector3(1.75, 1.45, 2.4)],
+	],
+	"umbra_stone_s": [
+		["mesh", Vector3(0, 1.343, 0), Vector3(94.673, 3.728, 94.673)],
+		["box", Vector3(2, 0.885, -2.65), Vector3(0.5, 1.2, 0.3)],
+		["box", Vector3(6, 0.725, 4), Vector3(1.75, 1.45, 2.4)],
+	],
+	"white_walk": [
+		["mesh", Vector3(0, 2.386, 0), Vector3(115.68, 4.773, 115.68)],
+		["box", Vector3(-15.004, 0.675, 15.989), Vector3(0.944, 1.394, 0.758)],
+		["box", Vector3(15.986, 0.003, -15.304), Vector3(3.301, 4.805, 1.527)],
+		["box", Vector3(16.899, 0.675, 16.012), Vector3(0.898, 1.385, 0.795)],
+		["box", Vector3(-14.027, 0.003, -17.258), Vector3(3.447, 4.805, 1.302)],
+		["box", Vector3(-14.999, 0.675, -13.963), Vector3(0.636, 1.35, 0.297)],
+		["box", Vector3(-0.002, 0.92, -13.229), Vector3(1.906, 2.14, 1.141)],
+	],
+	"winter_garden": [
+		["drum", Vector3(7, 0.8, 4.4), Vector3(1.36, 1.6, 1.36)],
+		["drum", Vector3(8.35, 0.8, 3.4), Vector3(0.62, 1.6, 0.62)],
+		["box", Vector3(10, 0.8, 2), Vector3(1.96, 1.6, 1.96)],
+		["drum", Vector3(10.28, 0.8, 3.44), Vector3(0.62, 1.6, 0.62)],
+		["drum", Vector3(-2, 0.8, -8.5), Vector3(0.36, 1.6, 0.36)],
+	],
+}
 
 
-## The meshes CrawlGround makes for an area, in either look.
+## The meshes CrawlGround makes for an area.
 func _laid(area: WalkArea) -> Node3D:
 	var root := Node3D.new()
 	CrawlGround.lay(root, area, StandardMaterial3D.new())
@@ -130,102 +342,205 @@ func test_rooms_with_own_walls_get_no_rock() -> String:
 	return ""
 
 
-## An area as the game builds it, in one look (1 cute, 0 plain). The caller frees it and puts the look back.
-func _built(id: String, look: int) -> WalkAreaScene:
-	CuteLook._forced = look
+## An area as the game builds it. The caller frees it and puts the area's id back.
+func _built(id: String) -> WalkAreaScene:
 	WalkAreaScene.area_id = id
 	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	return scene
 
 
-## Every solid of an area: its cell, place, size and layer, in order.
-func _solids(scene: WalkAreaScene, area: WalkArea) -> Array[String]:
-	var found: Array[String] = []
-	for shape: CollisionShape3D in scene.find_children("*", "CollisionShape3D", true, false):
-		var body := shape.get_parent() as StaticBody3D
-		if body == null or shape.shape == null:
+func _solid(kind: String, at: Vector3, size: Vector3, turn: Vector3 = Vector3.ZERO, off: bool = false, layer: int = 1, clicks: bool = true) -> Dictionary:
+	return {"kind": kind, "at": at, "size": size, "turn": Basis.from_euler(turn), "off": off, "layer": layer, "clicks": clicks}
+
+
+## Every solid of an area as it was built, from the live scene.
+func _solids(scene: WalkAreaScene) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for part: CollisionShape3D in scene.find_children("*", "CollisionShape3D", true, false):
+		var body := part.get_parent() as StaticBody3D
+		if body == null:
 			continue
-		var size: String = str((shape.shape as BoxShape3D).size.snapped(Vector3.ONE * 0.001)) if shape.shape is BoxShape3D else shape.shape.get_class()
-		found.append("%s %s %s layer %d off %s" % [_cell_of(area, shape.global_position), shape.global_position.snapped(Vector3.ONE * 0.001), size, body.collision_layer, shape.disabled])
-	found.sort()
+		var kind: String = "no shape"
+		var at: Vector3 = part.global_position
+		var size := Vector3.ZERO
+		if part.shape is BoxShape3D:
+			kind = "box"
+			size = (part.shape as BoxShape3D).size
+		elif part.shape is CylinderShape3D:
+			var drum := part.shape as CylinderShape3D
+			kind = "drum"
+			size = Vector3(drum.radius * 2.0, drum.height, drum.radius * 2.0)
+		elif part.shape is ConcavePolygonShape3D:
+			var faces: PackedVector3Array = (part.shape as ConcavePolygonShape3D).get_faces()
+			var bounds := AABB(faces[0], Vector3.ZERO)
+			for point: Vector3 in faces:
+				bounds = bounds.expand(point)
+			kind = "mesh"
+			at = part.global_transform * bounds.get_center()
+			size = bounds.size
+		elif part.shape != null:
+			kind = part.shape.get_class()
+		var one: Dictionary = _solid(kind, at, size, Vector3.ZERO, part.disabled, body.collision_layer, body.input_ray_pickable)
+		one["turn"] = part.global_basis.orthonormalized()
+		found.append(one)
 	return found
 
 
-## Loose floor tiles, a box to a cell, as the plain look lays them.
+## Every solid an area should have, from its map and FITTINGS and never from a built scene. `opened`: its doors
+## stand open and its flood is drained. An opened door's shape is off; a drained flood's body is on no layer.
+func _wanted_solids(area: WalkArea, opened: bool) -> Array[Dictionary]:
+	var wanted: Array[Dictionary] = []
+	for row: Array in FITTINGS.get(area.id, []):
+		# A click goes past the elevator's furniture to the station behind it.
+		wanted.append(_solid(row[0], row[1], row[2], row[3] if row.size() > 3 else Vector3.ZERO, false, 1, not ElevatorRooms.has(area.id)))
+	if area.id == UmbraLedge.ID:
+		return wanted  # Its slope is a solid of its own and its walls stand on it, so all of them are listed.
+	wanted.append(_solid("box", Vector3(0.0, -0.5, 0.0), Vector3(area.width() * 2.0 + 2.0, 1.0, area.height() * 2.0 + 2.0)))
+	# These two draw their own ground, over walls that nobody sees and that a click goes through.
+	var bare: bool = area.id in [WhiteWalk.ID, RelayHut.ID]
+	for y: int in area.height():
+		for x: int in area.width():
+			var cell := Vector2i(x, y)
+			var at: Vector3 = area.cell_to_world(cell)
+			if bare:
+				if area.is_solid(cell):
+					wanted.append(_solid("box", at + Vector3.UP, Vector3(2.0, 2.0, 2.0), Vector3.ZERO, false, 1, false))
+				continue
+			var solid: bool = area.char_at(cell) in [WalkArea.RUBBLE, "F"]
+			for side: Vector2i in CrawlGround.AROUND if area.char_at(cell) == WalkArea.WALL else [] as Array[Vector2i]:
+				solid = solid or area.char_at(cell + side) != WalkArea.WALL
+			if solid:
+				var drained: bool = opened and area.char_at(cell) == "F"
+				wanted.append(_solid("box", at + Vector3.UP * 0.75, Vector3(2.0, 1.5, 2.0), Vector3.ZERO, false, 0 if drained else 1))
+	for door: Dictionary in area.doors:
+		wanted.append(_solid("box", area.cell_to_world(door["cell"]) + Vector3.UP * 0.75, Vector3(2.0, 1.5, 2.0), Vector3.ZERO, opened))
+	return wanted
+
+
+func _alike(one: Dictionary, other: Dictionary) -> bool:
+	for key: String in ["kind", "off", "layer", "clicks"]:
+		if one[key] != other[key]:
+			return false
+	for axis: int in 3:
+		if ((one["turn"] as Basis)[axis] - (other["turn"] as Basis)[axis]).length() > 0.005:
+			return false
+	return (one["at"] as Vector3).distance_to(other["at"]) < 0.005 and (one["size"] as Vector3).distance_to(other["size"]) < 0.005
+
+
+## Pairs what is there with what should be there, one to one. "" is a full match.
+func _solids_problem(scene: WalkAreaScene, area: WalkArea, opened: bool) -> String:
+	var missing: Array[Dictionary] = _wanted_solids(area, opened)
+	var extra: Array[String] = []
+	for one: Dictionary in _solids(scene):
+		var match_at: int = -1
+		for i: int in missing.size():
+			if _alike(one, missing[i]):
+				match_at = i
+				break
+		if match_at >= 0:
+			missing.remove_at(match_at)
+		else:
+			extra.append("%s at %s cell %s" % [one, one["at"], _cell_of(area, one["at"])])
+	if missing.is_empty() and extra.is_empty():
+		return ""
+	return "%s, doors %s: %d solids are missing, first %s; %d should not be there, first %s" % [area.id, "open" if opened else "shut", missing.size(), missing.slice(0, 1), extra.size(), extra.slice(0, 1)]
+
+
+## Every solid of every area, by place, size, turn, layer and whether it is switched off: on arrival, and again
+## with the doors open. A solid too many could shut a hatch with nothing to see there.
+func test_every_area_has_its_own_solids() -> String:
+	var previous: String = WalkAreaScene.area_id
+	var states: Dictionary = GameState.walk_areas
+	var problem: String = ""
+	var opened: int = 0
+	var drained: int = 0
+	for id: String in WalkArea.ids():
+		var area: WalkArea = WalkArea.get_area(id)
+		GameState.walk_areas = {}
+		var scene: WalkAreaScene = _built(id)
+		problem = _solids_problem(scene, area, false)
+		var doors: Array[String] = []
+		for door: Dictionary in area.doors:
+			doors.append(str(door["id"]))
+		opened += doors.size()
+		if area.flood_gate != "":
+			drained += 1
+			if area.flood_gate not in doors:
+				doors.append(area.flood_gate)
+		if problem == "" and not doors.is_empty():
+			GameState.walk_areas = {id: {"solved": doors}}
+			scene.refresh()
+			problem = _solids_problem(scene, area, true)
+		scene.free()
+		if problem != "":
+			break
+	GameState.walk_areas = states
+	WalkAreaScene.area_id = previous
+	if problem == "" and (opened == 0 or drained == 0):
+		return "%d doors and %d floods were opened" % [opened, drained]
+	return problem
+
+
+## Loose floor tiles: a flat box as wide as a cell, lying in the floor.
 func _tiles(scene: WalkAreaScene) -> int:
 	var tiles: int = 0
 	for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var box: Vector3 = part.mesh.get_aabb().size if part.mesh != null else Vector3.ZERO
-		if box.is_equal_approx(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)) and is_equal_approx(part.global_position.y, -0.05):
+		if absf(box.x - WalkArea.CELL_M) < 0.01 and absf(box.z - WalkArea.CELL_M) < 0.01 and box.y < 0.12 and absf(part.global_position.y) < 0.06:
 			tiles += 1
 	return tiles
 
 
-## The first rubble cell, or wall beside open ground, with nothing tall and solid in it. "" is none.
-func _open_wall(scene: WalkAreaScene, area: WalkArea) -> String:
-	var solid_at: Dictionary[Vector2i, bool] = {}
-	for shape: CollisionShape3D in scene.find_children("*", "CollisionShape3D", true, false):
-		if shape.get_parent() is StaticBody3D and not shape.disabled and shape.shape is BoxShape3D and (shape.shape as BoxShape3D).size.y > 1.0:
-			solid_at[_cell_of(area, shape.global_position)] = true
+## The game lays each area's floor once, as one mesh with no loose tile, and it covers every cell: level ground
+## where people walk, the grate where the vent blasts, a drop under a ledge.
+func test_one_floor_covers_every_cell() -> String:
+	var previous: String = WalkAreaScene.area_id
+	var problem: String = ""
+	for id: String in WalkArea.ids():
+		var area: WalkArea = WalkArea.get_area(id)
+		var called: String = _floor_name(id)
+		var scene: WalkAreaScene = _built(id)
+		var floors: Array[Node] = scene.find_children(called if called != "CrawlGround" else "CrawlGround*", "MeshInstance3D", true, false)
+		var tiles: int = _tiles(scene)
+		if floors.size() != 1 or tiles != NOOK_FLOORS.get(id, 0):
+			problem = "%s has %d floor meshes and %d loose tiles" % [id, floors.size(), tiles]
+		elif id == UmbraLedge.ID:
+			problem = _own_ground(area, called)  # A slope: measured against the ground that carries the walker.
+		elif called == "CrawlGround":
+			problem = _floor_gap(scene, floors[0] as MeshInstance3D, area)
+		scene.free()
+		if problem != "":
+			break
+	WalkAreaScene.area_id = previous
+	return problem
+
+
+## The first cell the drawn floor leaves open, asked at its middle and half a meter to each side.
+func _floor_gap(scene: WalkAreaScene, ground: MeshInstance3D, area: WalkArea) -> String:
+	var faces: PackedVector3Array = ground.global_transform * ground.mesh.get_faces()
+	var grate := scene.find_child("CrawlGrate", true, false) as MeshInstance3D
+	if grate != null:
+		faces.append_array(grate.global_transform * grate.mesh.get_faces())
+	var drawn := TriangleMesh.new()
+	drawn.create_from_faces(faces)
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
 			var kind: String = area.char_at(cell)
-			var solid: bool = kind == WalkArea.RUBBLE
-			for side: Vector2i in CrawlGround.AROUND if kind == WalkArea.WALL else [] as Array[Vector2i]:
-				solid = solid or area.char_at(cell + side) != WalkArea.WALL
-			if solid and not solid_at.has(cell):
-				return str(cell)
+			if kind == WalkArea.WALL:
+				continue
+			for off: Vector3 in [Vector3.ZERO, Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 0.5), Vector3(0, 0, -0.5)]:
+				# A little beside the middle, so that no ray runs down a seam between two triangles.
+				var hit: Dictionary = drawn.intersect_ray(area.cell_to_world(cell) + off + Vector3(0.013, 5.0, 0.017), Vector3.DOWN)
+				if hit.is_empty():
+					return "%s has no floor in cell %s (%s)" % [area.id, cell, kind]
+				var high: float = (hit.position as Vector3).y
+				if kind == WalkArea.LEDGE and off == Vector3.ZERO and high > -0.5:
+					return "%s has no drop in cell %s, but ground at %.3f m" % [area.id, cell, high]
+				if kind not in [WalkArea.LEDGE, WalkArea.RUBBLE] and absf(high) > 0.05:
+					return "%s has its floor at %.3f m in cell %s" % [area.id, high, cell]
 	return ""
-
-
-func test_both_looks_have_the_same_solids() -> String:
-	var look: int = CuteLook._forced
-	var previous := WalkAreaScene.area_id
-	var problem: String = ""
-	for id: String in WalkArea.ids():
-		var area: WalkArea = WalkArea.get_area(id)
-		var solids: Array = []
-		for cute: int in [0, 1]:
-			var scene: WalkAreaScene = _built(id, cute)
-			solids.append(_solids(scene, area))
-			var merged: int = scene.find_children(_floor_name(id) if _floor_name(id) != "CrawlGround" else "CrawlGround*", "MeshInstance3D", true, false).size()
-			if cute == 1 and (merged != 1 or _tiles(scene) != 0):
-				problem = "%s has %d floor meshes and %d loose tiles" % [id, merged, _tiles(scene)]
-			var gap: String = _open_wall(scene, area)
-			if gap != "":
-				problem = "%s has nothing solid in cell %s" % [id, gap]
-			scene.free()
-		if solids[0].size() < 2 or solids[0] != solids[1]:
-			var extra: Array = solids[1].filter(func(one: String) -> bool: return one not in solids[0])
-			var gone: Array = solids[0].filter(func(one: String) -> bool: return one not in solids[1])
-			problem = "%s has %d solids in the plain look and %d in the cute one; new %s, gone %s" % [id, solids[0].size(), solids[1].size(), extra.slice(0, 2), gone.slice(0, 2)]
-		if problem != "":
-			break
-	WalkAreaScene.area_id = previous
-	CuteLook._forced = look
-	return problem
-
-
-func test_plain_look_keeps_a_box_to_a_cell() -> String:
-	var previous := WalkAreaScene.area_id
-	var problem: String = ""
-	for id: String in SOME:
-		var area: WalkArea = WalkArea.get_area(id)
-		var scene: WalkAreaScene = _built(id, 0)
-		var merged: int = scene.find_children("Crawl*", "MeshInstance3D", true, false).size()
-		var tiles: int = _tiles(scene)
-		scene.free()
-		var cells: int = 0
-		for y: int in area.height():
-			for x: int in area.width():
-				cells += 0 if area.char_at(Vector2i(x, y)) == WalkArea.WALL else 1
-		if merged != 0 or tiles < cells:
-			problem = "%s in the plain look has %d merged meshes and %d tiles for %d cells" % [id, merged, tiles, cells]
-			break
-	WalkAreaScene.area_id = previous
-	return problem
 
 
 ## The cells a merged mesh covers, from the middles of its triangles.
@@ -247,7 +562,6 @@ func _covers(scene: Node, called: String, area: WalkArea) -> Array[Vector2i]:
 
 ## Water, glowing cracks and the vent blast's grate lie on the cells that had them, and nowhere else.
 func test_water_cracks_and_grate_are_where_they_belong() -> String:
-	var look: int = CuteLook._forced
 	var previous := WalkAreaScene.area_id
 	var problem: String = ""
 	var met: Dictionary[String, bool] = {}
@@ -264,7 +578,7 @@ func test_water_cracks_and_grate_are_where_they_belong() -> String:
 					wanted.CrawlWater.append(cell)
 				elif area.theme.has("cracks") and (x + y) % 3 == 0:
 					wanted.CrawlCracks.append(cell)
-		var scene: WalkAreaScene = _built(id, 1)
+		var scene: WalkAreaScene = _built(id)
 		for called: String in wanted:
 			wanted[called].sort()
 			var got: Array[Vector2i] = _covers(scene, called, area)
@@ -283,7 +597,6 @@ func test_water_cracks_and_grate_are_where_they_belong() -> String:
 		if problem != "":
 			break
 	WalkAreaScene.area_id = previous
-	CuteLook._forced = look
 	return problem if problem != "" or met.size() == 3 else "Only %s are in any area" % [met.keys()]
 
 
@@ -375,17 +688,8 @@ func _rock() -> TunnelRock:
 	return rock
 
 
-func test_plain_look_has_no_round_stones() -> String:
-	var rock: TunnelRock = _rock()
-	var stones: bool = rock.get_node("Blocks").has_node("Pebbles")
-	rock.free()
-	return "The plain look has the round stones" if stones else ""
-
-
 ## A cave's loose stones are round and low.
 func test_cave_stones_are_round() -> String:
-	var look: int = CuteLook._forced
-	CuteLook._forced = 1
 	var rock: TunnelRock = _rock()
 	var stones: MultiMeshInstance3D = rock.get_node("Blocks").get_node_or_null("Pebbles")
 	var problem: String = ""
@@ -396,15 +700,16 @@ func test_cave_stones_are_round() -> String:
 	elif (stones.multimesh.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() > 16:
 		problem = "The stones have too many points"
 	rock.free()
-	CuteLook._forced = look
 	return problem
 
 
-## Where the stones stand now, or a problem: just one set of them, all on open floor.
+## Where the stones stand now, or a problem: just one set of them, with the blocks and all on open floor.
 func _stones_of(rock: TunnelRock, places: PackedVector3Array) -> String:
 	var sets: Array[Node] = rock.find_children("*Pebbles*", "MultiMeshInstance3D", true, false)
 	if sets.size() != 1:
 		return "%d sets of stones" % sets.size()
+	if sets[0].get_parent() != rock.get_node("Blocks"):
+		return "The stones do not go with the blocks"
 	places.append_array(sets[0].get_meta(&"places"))
 	if places.size() != (sets[0] as MultiMeshInstance3D).multimesh.instance_count:
 		return "%d stones, %d places" % [(sets[0] as MultiMeshInstance3D).multimesh.instance_count, places.size()]
@@ -416,9 +721,7 @@ func _stones_of(rock: TunnelRock, places: PackedVector3Array) -> String:
 
 ## The rebuild of a cleared rockfall takes the old stones away and lays them for the floor as it is now.
 func test_cave_stones_go_with_the_blocks() -> String:
-	var look: int = CuteLook._forced
 	var held: Array = [ZoneDepth.local_zone, ZoneDepth.local_depth, ZoneDepth.local_layout]
-	CuteLook._forced = 1
 	# Added first: a new child of the root counts as a change of scene, which puts the depth back to 0.
 	var rock: TunnelRock = _rock()
 	var open: PackedStringArray = TunnelRock.MAP.duplicate()
@@ -453,5 +756,4 @@ func test_cave_stones_go_with_the_blocks() -> String:
 	ZoneDepth.local_zone = held[0]
 	ZoneDepth.local_depth = held[1]
 	ZoneDepth.local_layout = held[2]
-	CuteLook._forced = look
 	return problem
