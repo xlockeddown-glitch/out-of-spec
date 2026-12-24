@@ -51,7 +51,7 @@ void fragment() {
 	float drift = smoothstep(-0.1, 0.7, sin(at.x * 0.43 + 1.3) * cos(at.y * 0.37 + 0.4) + 0.35 * sin(at.x * 0.9 - at.y * 0.8));
 	drift *= tracks * smoothstep(4.6, 6.5, length(at)) * (1.0 - far) * (1.0 - smoothstep(1.3, 0.9, abs(across)) * smoothstep(2.0, 4.0, at.y));
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	up.xz -= vec2(0.92, 0.39) * cos(way) * 0.3 * drift;
+	up.xz -= vec2(0.92, 0.39) * cos(way) * 0.22 * drift;
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	ALBEDO = paint * (1.0 - far);
 	EMISSION = haze * level * far;
