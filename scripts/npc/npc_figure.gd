@@ -12,7 +12,8 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet",
 	"odile": "Odile Brack",
-	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow"}
+	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow",
+	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -55,10 +56,13 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"aurelia": [Vector2.ZERO, Vector2.ZERO],
 	"taddy": [Vector2.ZERO, Vector2.ZERO],
 	"leopold": [Vector2.ZERO, Vector2.ZERO],
+	"hester": [Vector2.ZERO, Vector2.ZERO],
+	"desmond": [Vector2.ZERO, Vector2.ZERO],
+	"umbra_member": [Vector2.ZERO, Vector2.ZERO],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.
-const CAMP_LEANERS: Array[String] = ["aggie", "bertram", "juniper", "wendell", "philippa", "chet", "merritt", "aurelia", "leopold", "taddy"]
+const CAMP_LEANERS: Array[String] = ["aggie", "bertram", "juniper", "wendell", "philippa", "chet", "merritt", "aurelia", "leopold", "taddy", "hester"]
 const LEAN_M := 0.11
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
 ## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
@@ -82,6 +86,10 @@ const CAMPERS := {
 	"aurelia": {"scale": 0.72, "width": 2.5, "cloth": Color("#c08a2c"), "pants": Color("#9c6a5a"), "boots": Color("#7a4a2c"), "skin": Color("#f0c0a0"), "hair": Color("#d2cfd8"), "trim": Color("#f4e8d0")},
 	"taddy": {"scale": 0.69, "width": 2.5, "cloth": Color("#875e72"), "pants": Color("#8f7a78"), "boots": Color("#b99b7c"), "skin": Color("#dda883"), "hair": Color("#a79fa3"), "trim": Color("#afc7c0")},
 	"leopold": {"scale": 0.68, "width": 3.1, "cloth": Color("#cdb88f"), "pants": Color("#66673c"), "boots": Color("#7a4068"), "skin": Color("#edb592"), "hair": Color("#efebe6"), "trim": Color("#eadfc9")},
+	# The Umbra Society (slice 572) [PLACEHOLDER].
+	"hester": {"scale": 0.72, "width": 2.5, "cloth": Color("#e8a21c"), "pants": Color("#5c4b43"), "boots": Color("#4a3029"), "skin": Color("#dda883"), "hair": Color("#3b2824"), "trim": Color("#f0e2c4")},
+	"desmond": {"scale": 0.76, "width": 2.5, "cloth": Color("#1f2a4d"), "pants": Color("#2b3040"), "boots": Color("#24232e"), "skin": Color("#d6a17b"), "hair": Color("#2b2426"), "trim": Color("#f0e2c4")},
+	"umbra_member": {"scale": 0.72, "width": 2.5, "cloth": Color("#2f8f8b"), "pants": Color("#554d46"), "boots": Color("#3b3029"), "skin": Color("#d6a17b"), "hair": Color("#362a27"), "trim": Color("#f0e2c4")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -109,6 +117,8 @@ var _cup: Node3D
 var _knitting: bool = false
 var _modelled: bool = false
 var _hip_m: float = 3.0 * V
+var _arm_rest: Vector2 = Vector2.ZERO
+var _blink_ahead_s: float = 0.0
 var _icon: Sprite3D
 var _mood: String = ""
 var _time: float = 0.0
@@ -118,16 +128,20 @@ var _materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
 ## `close` is for the dome's view, where the farm's names are far too big.
-static func make(npc_id: String, close: bool = false) -> NpcFigure:
+static func make(npc_id: String, close: bool = false, member: int = 0) -> NpcFigure:
 	var figure := NpcFigure.new()
 	figure.npc_id = npc_id
+	var shown: String = NAMES.get(npc_id, npc_id)
+	if npc_id == "umbra_member":
+		member = clampi(member, 0, UmbraPeople.MEMBERS.size() - 1)
+		shown = UmbraPeople.MEMBERS[member]["name"]
 	if body_builder.is_valid():
 		figure._body = body_builder.call(npc_id) as Node3D
 	if figure._body == null:
-		figure._build()
+		figure._build(member)
 	else:
 		figure.add_child(figure._body)
-	figure._billboards(close)
+	figure._billboards(close, shown)
 	figure.set_mood("neutral")
 	return figure
 
@@ -173,7 +187,7 @@ func advance(delta: float) -> void:
 			lift += 0.11 * absf(sin(_time * 6.0))
 	_upper.position.y = _hip_m + lift
 	if _modelled:
-		CastArt.blink(_head, _time)
+		CastArt.blink(_head, _time + _blink_ahead_s)
 	for i: int in 2:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
@@ -255,7 +269,7 @@ func _camp_pose(front: float, reach: float, spread: float) -> void:
 			var step: float = side * front * LEAN_M
 			_legs[i].position = Vector3(_legs[i].position.x, maxf(_upper.position.y - _hip_m, 0.0), step)  # A hop takes the feet along.
 			_legs[i].basis = Basis(Vector3.RIGHT, Vector3(0, 1, -step / _hip_m), Vector3.BACK)
-		_arms[i].rotation = Vector3((reach + side * front * WalkerModel.ARM_SWING) * give.x, 0, side * (spread - 0.04) * give.y)
+		_arms[i].rotation = Vector3((reach + side * front * WalkerModel.ARM_SWING) * give.x, 0, side * ((spread - 0.04) * give.y + _arm_rest[i]))
 	if npc_id == "juniper":  # Up to make her point, and down to rest or to walk.
 		var down: float = StoryPeople.lowered(_time, front)
 		_arms[0].rotation = Vector3(-front * WalkerModel.ARM_SWING * down, 0, StoryPeople.REST_RAD * down)
@@ -281,8 +295,8 @@ func icon_mood() -> String:
 	return _icon.texture.resource_name
 
 
-func _billboards(close: bool) -> void:
-	var tag := NameTag.make(NAMES.get(npc_id, npc_id), close)
+func _billboards(close: bool, shown: String) -> void:
+	var tag := NameTag.make(shown, close)
 	tag.yields = true
 	tag.position.y = 2.04 if npc_id == "tibby" else 2.46
 	if npc_id == "roz":
@@ -354,12 +368,18 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstan
 	return part
 
 
-func _build() -> void:
+func _build(member: int) -> void:
 	_body = _joint(self, "Body", Vector3.ZERO)
 	_upper = _joint(_body, "Upper", Vector3(0, 3, 0))
 	_head = _joint(_upper, "Head", Vector3(0, 2.2, 0))
-	if CastArt.has(npc_id):  # slices 464 and 465: a modelled body, as good as the player's own.
-		_hip_m = CastArt.build(npc_id, _body, _upper, _head, _arms, _legs)
+	var face: String = UmbraPeople.MEMBERS[member]["head"] if npc_id == "umbra_member" else "a"
+	if CastArt.has(npc_id, face):
+		_hip_m = CastArt.build(npc_id, _body, _upper, _head, _arms, _legs, face)
+		if npc_id == "umbra_member":
+			UmbraPeople.tint(_body, member)
+			_body.scale = Vector3.ONE * UmbraPeople.size_of(member)
+			_arm_rest = UmbraPeople.arm_rest(member)
+			_blink_ahead_s = CastArt.BLINK_EVERY_S * member / UmbraPeople.MEMBERS.size()
 		_modelled = true
 		_cup = _arms[0].get_node_or_null("Teacup")
 		if _upper.has_node("Knitting"):
@@ -388,7 +408,7 @@ func _build() -> void:
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, BurrowPeople.new())
 		return
-	if CAMPERS.has(npc_id) and CuteLook.enabled():
+	if npc_id in UmbraPeople.IDS or (CAMPERS.has(npc_id) and CuteLook.enabled()):
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs)
 		return
