@@ -234,6 +234,8 @@ static func _pass_by(value: Variant, after_s: float, now: float) -> bool:
 static func problem(raw: Variant, now: float) -> String:
 	if not _only_from(raw, KEYS):
 		return "'umbra_state' must be a dictionary with only its own keys."
+	# A clock before the first day still loads a book with nothing under way.
+	now = maxf(now, 0.0)
 	var state: Dictionary = clean()
 	state.merge(raw, true)
 	if not _one_of(state["stage"], ORDER):

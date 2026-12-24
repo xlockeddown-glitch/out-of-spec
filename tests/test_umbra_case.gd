@@ -503,6 +503,19 @@ func test_json_floats_come_back_as_ints() -> String:
 		_got("Its stage", older["stage"], "timed"), _got("Its meters", older["out"], 3)])
 
 
+## Some tests run farms on day 0, where the clock is below zero: a book with nothing out still loads.
+func test_an_empty_book_loads_before_the_first_day() -> String:
+	var early: float = GameClock.elapsed_at_hour(0, 8.0)
+	if early >= 0.0:
+		return "Day 0 starts at %s." % early
+	var why: String = UmbraCase.problem(UmbraCase.clean(), early)
+	if why != "":
+		return "An empty book: %s" % why
+	var late: Dictionary = UmbraCase.clean()
+	late["since"] = 1.0
+	return "" if UmbraCase.problem(late, early) != "" else "Meters put out later than now load."
+
+
 func test_save_and_load() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var got: String = _guarded(func() -> String:
