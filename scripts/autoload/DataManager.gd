@@ -73,6 +73,7 @@ const DATA_FILES: Dictionary = {
 	&"pucker": "res://data/pucker.json",
 	&"burrow_end": "res://data/burrow_end.json",
 	&"elevator": "res://data/elevator.json",
+	&"umbra": "res://data/umbra.json",  # Slice 560
 	&"old_standards": "res://data/old_standards.json",
 	&"line": "res://data/line.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
