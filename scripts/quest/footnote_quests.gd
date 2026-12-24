@@ -44,7 +44,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	elif act == "read" and ((stage == "asked" and arg == 2) or (stage == "solved" and arg == 3)):
 		spots.assign([TIP, Footnotes.TOWER])
 	elif stage == "asked" and act == "answer":
-		if row.found & 7 != 7:
+		if (row.found & 7) != 7:
 			return line("missing")
 		if _last_farm == farm.get_instance_id() and _last_frame == Engine.get_process_frames() and row.by != who and row.value == arg:
 			return line("together")
@@ -74,7 +74,7 @@ func read(farm: Node, row: Dictionary, thing: int) -> Dictionary:
 	return {"row": row, "line": reading(farm, thing)}
 
 func judge(farm: Node, _row: Dictionary, value: float) -> Dictionary:
-	if absf(value - HEIGHT_M) <= 0.2 + 1e-9:
+	if value >= snappedf(HEIGHT_M - 0.2, 0.1) and value <= snappedf(HEIGHT_M + 0.2, 0.1):
 		return {"right": true, "stage": "solved", "line": said(farm, "right")}
 	_last_farm = farm.get_instance_id()
 	_last_frame = Engine.get_process_frames()

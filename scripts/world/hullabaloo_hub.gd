@@ -37,6 +37,9 @@ const FAR_M: float = 75.0
 const LOOK_M: float = 9.0
 const HAIL_M: float = 6.0
 
+const Tall := preload("res://scripts/quest/footnote_quests.gd")
+const ZipLine := preload("res://scripts/world/zip_line.gd")
+var zip_line := ZipLine.new()
 var big_loud: BigLoud
 var loud_clicks: Dictionary[String, Clickable] = {}
 var mountain: ReturnsMountain
@@ -131,6 +134,51 @@ func _build_world() -> void:
 	GameState.npc_moods_changed.connect(_refresh_mood)
 	_refresh_mood()
 	_build_big_loud()
+	zip_line.build(self, town)
+	_field_click("Pole", Footnotes.POLE, Vector3(1.2, 1.6, 1.2))
+	_field_click("Tip", Tall.TIP, Vector3(1.7, 0.6, 1.7))
+	_field_click("Tower", Footnotes.TOWER, Vector3(3.6, 11, 3.6))
+	_field_click("Grip", Footnotes.LAUNCH, Vector3(1.6, 2.6, 1.6))
+
+
+func _field_click(key: String, at: Vector2, size: Vector3) -> void:
+	_spots()[key] = HullabalooTown.spot(at)
+	var click: Clickable = _clickable(Clickable.new(), _spots()[key] + Vector3.UP * size.y / 2, size,
+		Tall.line(key), Tall.line(key), _in_reach.bind(key))
+	click.rotation_degrees.y = SUN_DEG.y - 90 if key == "Tower" else HullabalooTown.TURN_DEG
+	click.name = key + "Click"
+	click.clicked.connect(_use_field.bind(key))
+
+
+func _use_field(key: String) -> void:
+	if _busy or _leaving or not _near(key):
+		return
+	var row: Dictionary = GameState.side_state[Tall.ID]
+	if key == "Grip":
+		zip_line.start()
+	elif not GameState.quest_state.has(Tall.ID) or row.stage == "":
+		_toast(Tall.line("idle"))
+	elif key == "Tower":
+		SideCardUI.open_for(self, Tall.ID, Tall.card)
+	elif row.stage == "asked":
+		_take_reading(&"side_read", 1 if key == "Pole" else 2)
+	elif key == "Tip" and row.stage == "solved":
+		_take_reading(&"side_read", 3)
+	else:
+		_toast(Tall.reading(GameState, 1 if key == "Pole" else 2))
+
+
+func _take_reading(action: StringName, arg: Variant) -> void:
+	_busy = true
+	var reply: Variant = await FarmCommands.request(action, [Tall.ID, arg])
+	_busy = false
+	if is_inside_tree():
+		_toast(WellUI.said_by(reply))
+
+
+func _go_home() -> void:
+	zip_line.land()
+	super()
 
 
 func _build_big_loud() -> void:
@@ -371,7 +419,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _in_reach(part_name: String) -> bool:
-	return distance_to(part_name) <= NEAR_M
+	return not zip_line.riding and distance_to(part_name) <= NEAR_M
 
 
 func _on_place(key: String) -> void:
@@ -390,4 +438,12 @@ func _on_place(key: String) -> void:
 func _on_person(npc_id: String, spot_name: String) -> void:
 	if _busy or _leaving or not _near(spot_name):
 		return
+	if GameState.quest_state.has(Tall.ID) and HullabalooCase.conversation(GameState.hullabaloo_state).speaker != npc_id:
+		var row: Dictionary = GameState.side_state[Tall.ID]
+		if npc_id == Hullabaloo.BUNTING and row.stage == "":
+			_take_reading(&"side_step", "talk")
+			return
+		if npc_id == Hullabaloo.OTTO and row.stage == "asked" and (row.found & 1) == 0:
+			_take_reading(&"side_read", 0)
+			return
 	NpcTalk.talk(self, npc_id)

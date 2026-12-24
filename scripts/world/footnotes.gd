@@ -401,3 +401,32 @@ func _beyond() -> void:
 		var where: Array[Transform3D] = []
 		where.assign(rocks[kind])
 		_loose(kind.to_pascal_case(), found[kind]["mesh"], where)
+
+
+# Share the wire's paint surface so only the lettering needs separate draws.
+func inscription(parent: Node3D, kit: MoonKit, pick: String, tip: Vector2) -> Array[Label3D]:
+	var labels: Array[Label3D] = []
+	if pick == "":
+		kit.box(HullabalooTown.spot_in(tip, 0.032), Vector3(1.1, 0.04, 0.62), HullabalooTown.MUSTARD)
+		return labels
+	var town := get_parent() as HullabalooTown
+	var face: Transform3D = copies["Tower"][0]
+	var turn: float = rad_to_deg(face.basis.get_euler().y)
+	var stamp := face * Vector3(0, 3.7, 1.82)
+	kit.can(stamp, 1.34, 0.07, HullabalooTown.MAGENTA, 0.02, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
+	kit.can(stamp + face.basis.z * 0.07, 1.22, 0.04, HullabalooTown.CREAM, 0.01, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
+	var seal: Label3D = town._words("CHECKED.\n3 TIMES.", stamp + face.basis.z * 0.13, 42, HullabalooTown.MAGENTA, parent)
+	seal.basis = face.basis
+	labels.append(seal)
+	if pick == "paint":
+		kit.box(face * Vector3(0, 6.57, 1.83), Vector3(3.56, 1.18, 0.08), HullabalooTown.CREAM, 0.02, turn)
+		var paint: Label3D = town._words("CENTIMETERS,\nAND PROUD", face * Vector3(0, 6.57, 1.89), 39, HullabalooTown.INK, parent)
+		paint.basis = face.basis
+		labels.append(paint)
+	else:
+		var at := face * Vector3(0, 0.6, 2.06)
+		kit.box(at, Vector3(3.2, 1.2, 0.12), HullabalooTown.MUSTARD, 0.04, turn)
+		var note: Label3D = town._words("*centimeters.", at + face.basis.z * 0.08, 41, HullabalooTown.INK, parent)
+		note.basis = face.basis
+		labels.append(note)
+	return labels
