@@ -117,6 +117,10 @@ func _stone(left: float, right: float, low: float, high: float, tint: Color, cap
 
 ## From right to left across the arch. The soffit joins the two faces of the wall.
 func _drain(x: float) -> void:
+	# A lid, or the camera sees over the arch into the hollow under the next course.
+	var deep: float = DEPTH - 0.015
+	_quad(Vector3(x - ARCH, COURSE, -deep), Vector3(x + ARCH, COURSE, -deep),
+			Vector3(x + ARCH, COURSE, deep), Vector3(x - ARCH, COURSE, deep), JOINT)
 	for i: int in 8:
 		var a: Vector2 = Vector2.from_angle(PI * i / 8.0)
 		var b: Vector2 = Vector2.from_angle(PI * (i + 1) / 8.0)
