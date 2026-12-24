@@ -24,12 +24,12 @@ var id: String = ""
 var parts: Dictionary[String, MeshInstance3D] = {}
 
 
-## One piece, in the cute look or in the plain one. A file that is missing gives the plain body too.
+## One piece, from its model. A file that is missing or broken gives a plain body instead.
 static func make(prop_id: String) -> BurrowEndProps:
 	var prop := BurrowEndProps.new()
 	prop.id = prop_id
 	prop.name = prop_id.to_pascal_case()
-	if not (CuteLook.enabled() and prop._modelled()):
+	if not prop._modelled():
 		prop._plain()
 	match prop_id:
 		"lamp":
@@ -79,7 +79,7 @@ func _piece(part: String, mesh: Mesh, at: Vector3) -> void:
 	parts[part] = node
 
 
-# --- The plain look, and what stands in for a model that cannot be read --------------------------
+# --- What stands in for a model that cannot be read ----------------------------------------------
 
 func _box(size: Vector3, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> void:
 	add_child(TunnelLook.part(TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg))
