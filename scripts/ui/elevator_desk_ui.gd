@@ -21,6 +21,7 @@ var _touched: bool = false
 var _known_wrong: Array[int] = [int(GameState.elevator_state["swap_wrong"])]
 ## The wrong number this player paid for last: its answer has been said already.
 var _sent: int = 0
+var _sent_words: String = ""
 var _filed: bool = false
 
 
@@ -123,8 +124,11 @@ func _nudge(by: int) -> void:
 func _give() -> void:
 	if _busy or is_queued_for_deletion() or _filed or _value == 0:
 		return
-	# This number has its answer on the page: a second press by habit wipes nothing.
-	if _value == int(GameState.elevator_state["swap_wrong"]) or _value == _sent:
+	# Repeat the answer already paid for, even if a friend has since given another number.
+	if _value == int(GameState.elevator_state["swap_wrong"]):
+		return
+	if _value == _sent:
+		_say(_sent_words)
 		return
 	var value: int = _value
 	_touched = true
@@ -136,6 +140,7 @@ func _give() -> void:
 	_busy = false
 	if answer is Dictionary and answer.get("cost", false):
 		_sent = value
+		_sent_words = line("desk_paid").format({ "height": m_text(value), "hint": WellUI.said_by(answer) })
 		_known_wrong.append(value)  # On a guest the farm may still be on its way.
 		_say(line("desk_hour"))
 	else:

@@ -188,6 +188,39 @@ func test_dial_needle_stays_inside_the_numbers() -> String:
 	return problem
 
 
+func test_desk_repeats_own_paid_words_after_a_friends_answer() -> String:
+	var desk: RefCounted = load("res://tests/test_elevator_desk_ui.gd").new()
+	var players: Array[String] = CoopSession.players.duplicate()
+	var result: String = await desk._in_room(ElevatorSwap.ROOM_ID, func(scene: WalkAreaScene) -> String:
+		var page := await desk._t._open(scene, "desk") as ElevatorDeskUI
+		if page == null:
+			return "The desk page did not open."
+		if await desk._press(page, "give", "key") != "":
+			return "The first number could not be given."
+		var state: Dictionary = GameState.elevator_state
+		var first: int = page._value
+		if state.swap_wrong != first or state.miss != 1:
+			return "The first number should have been paid for."
+		var own_words: String = PlayerText.glue(ElevatorDeskUI.paid_text(state))
+		var friend: String = "other_reader"
+		CoopSession.players.append(friend)
+		GameState._set_place(friend, VallesDepth.ZONE, 0)
+		var spot: Vector3 = scene.area.cell_to_world(ElevatorRooms.CELLS[ElevatorSwap.ROOM_ID]["desk"])
+		CoopWalkers.enter_area(friend, ElevatorSwap.ROOM_ID, [spot.x, spot.y, spot.z, 0.0, 0.0])
+		var answer: Dictionary = FarmCommands.execute(friend, &"elevator_answer", ["swap", str(first + 100)])
+		if not answer.get("cost", false) or state.miss != 2 or page._message.text == own_words:
+			return "The friend should have paid for a different answer and put it on the page."
+		var now: float = GameClock.elapsed_days
+		if await desk._press(page, "give", "key") != "":
+			return "The first number could not be pressed again."
+		if not is_equal_approx(GameClock.elapsed_days, now) or state.miss != 2 or state.swap_wrong != first + 100:
+			return "Repeating the first number changed the clock or the saved wrong answer."
+		return "" if page._message.text == own_words else "The page kept the friend's words over the player's own hint."
+	)
+	CoopSession.players.assign(players)
+	return result
+
+
 func _projected_mesh(camera: Camera3D, mesh: MeshInstance3D) -> Rect2:
 	var bounds: AABB = mesh.get_aabb()
 	var box := Rect2(camera.unproject_position(mesh.to_global(bounds.position)), Vector2.ZERO)
