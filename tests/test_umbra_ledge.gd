@@ -471,6 +471,12 @@ func _shelf() -> String:
 		return "Wrong walker or light"
 	if room.find_children("*", "PlaceSounds", true, false).size() != 1 or PlaceSounds.air_of(room) != &"suit":
 		return "One suit background"
+	var sound := room.get_node("PlaceSounds") as PlaceSounds
+	walker.velocity = Vector3.UP
+	sound._process(0.5)
+	walker.velocity = Vector3.ZERO
+	if sound._in_air_s < 0.5 or not sound._table.has(&"land") or sound._table.has(&"step"):
+		return "Listen for a moon landing instead of footsteps in midair"
 	if room.find_children("*", "MeshInstance3D", true, false).is_empty() or room.find_children("CrawlGround*", "MeshInstance3D", true, false).size() != 1:
 		return "One shelf"
 	var total := _count(room)
