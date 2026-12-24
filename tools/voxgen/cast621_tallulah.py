@@ -20,7 +20,7 @@ def face():
                   *[egg((s*.097,-.083,-.061),(.103,.09,.115)) for s in (-1,1)])
     nose = blend(.012,egg((0,-.061,-.203),(.034,.022,.026)),
                  egg((0,-.038,-.178),(.019,.035,.022),pitch(-.29)))
-    add(H,SKIN,skin(blend(.014,skull,nose),(-.25,-.23,-.25),(.25,.22,.22),.009,1470),"skin",
+    add(H,SKIN,skin(blend(.014,skull,nose),(-.25,-.23,-.25),(.25,.22,.22),.009,1420),"skin",
         blushed(SKIN, ROSE, [((.124,-.09,-.137),(.059,.04,.09),.65,3),((0,-.064,-.217),(.028,.021,.034),.4,4)]))
     f = Face.on(skull,(0,-.026,0))
     Eyes(tallulah,f,.079,.009,.043,.05,iris="#A3571B",ink="#251317",lash=LICORICE,
@@ -28,8 +28,8 @@ def face():
     grin(tallulah,f,(.008,-.081),.066,.012,.050,.52,LIP,"#411325","#E95A57",.014)
     for s in (-1,1):
         ear(tallulah,SKIN,LIP,(.201,-.046,-.013),1.06,s)
-        high = .025 if s<0 else 0
-        brow(tallulah,f,CURL,[(s*.035,.086+high),(s*.068,.094+high),(s*.106,.091+high),(s*.137,.073)],.012)
+        high = .035 if s<0 else 0
+        brow(tallulah,f,CURL,[(s*.035,.073+high),(s*.068,.079+high),(s*.106,.084+high),(s*.137,.073)],.012)
         for i,(u,v) in enumerate([(.124,-.049),(.138,-.058),(.11,-.061)]):
             add(H,"#672D24",f.dot(s*u,v,.0035-i*.00045,.001,sides=5),"skin")
         # The two flecks she missed when she washed her face.
@@ -49,7 +49,7 @@ def hair():
     for i in range(13):
         a = i*2*pi/13
         n = A([sin(a),.24,-cos(a)])
-        p = n*[.198,0,.206]+[0,.057+.044*cos(a)+.100*max(0,cos(a))**2,.042]
+        p = n*[.198,0,.206]+[0,.057+.044*cos(a)+.106*max(0,cos(a))**2,.042]
         add(H,[CURL,LICORICE,CURL,SHINE][i%4],snail(p,n,.073+.009*sin(7*a)-.014*max(0,cos(a)),(-1)**i,i,1.24,13,6),"satin")
     for i in range(8):
         a = i*2*pi/8
@@ -71,7 +71,7 @@ def hair():
         q = p[:,[0,2]]-[0,.04]
         r = np.linalg.norm(q,axis=1).clip(.001)
         level = p[:,1]-.085+.095*q[:,1]/r
-        w = np.interp(level,[-.051,0,.085,.16],[.31,.244,.216,.3])
+        w = np.interp(level,[-.051,0,.093,.16],[.31,.243,.195,.262])
         p[:,[0,2]] = [0,.04]+q*np.minimum(1,w/r)[:,None]
     # A folded band, wide over the crown and narrowing to one knot.
     a = np.arange(44)*2*pi/44
@@ -116,6 +116,8 @@ def torso():
                     [.096,.116,.128,.135]),.654,.059,.017,
                     [((.19,.262,-.087),(.06,.289,-.103),.018,.012),
                      ((.2,.337,.077),(.08,.311,.1),.021,-.012)])
+    # A gusset stays behind the moving inseams.
+    add(T,DENIM,skin(egg((0,.473,.007),(.184,.097,.161)),(-.21,.34,-.19),(.21,.6,.19),.018,280))
     add(T,DENIM,dressed(seat_of(whole,.419),whole,(-.32,.39,-.3),(.32,.71,.3),.014,600))
     cuff = shell.at(a,np.linspace(.612,.672,5)[:,None],np.repeat([.014,.03,.032,.029,.009],32)[:,None])
     add(T,DEEP,sheet(cuff,out=(0,.6,0)))
@@ -146,6 +148,17 @@ def torso():
     add(T,BLUE,sweep(path,.031,.009,8,n))
     add(T,GOLD,run(path+n*.009,n,.0021,.022))
     buckle(tallulah,T,GOLD,(path[-1],yaw(.54)@roll(-.22)),.073,.053,.006)
+    front = look(Quick(whole,(-.32,.32,-.3),(.32,.72,.3)),(0,.54,0))
+    add(T,DEEP,front.line([(0,.069),(0,.02),(.004,-.084)],.003,.002,5))
+    add(T,"#EBB674",front.stitches([(.037,.067),(.037,-.026),(.026,-.058),(.003,-.064)],.002,.29,.02,.003))
+    for s in (-1,1):
+        side = Face.on(whole,(0,.55,0),yaw(-s*.66))
+        q = A([[-.054,.056],[-.032,.013],[.014,-.018],[.067,-.029]])*[s,1]
+        add(T,BLUE,side.line(q,.008,.003,6))
+        add(T,GOLD,side.stitches(q-[0,.012],.002,.34,.021,.004))
+    for u,v,r,c,h in [(.137,-.032,.022,TEAL,.04),(.105,-.016,.009,TEAL,0),(.103,-.053,.013,CREAM,0),
+                      (-.085,.028,.014,ORANGE,.033),(-.104,.013,.006,GOLD,0)]:
+        paint(T,front,u,v,r,c,h)
     return whole
 
 
@@ -170,8 +183,12 @@ def legs(s,whole):
         q = np.c_[.115*np.cos(a)*(1-.11*np.sin(a)),a*0,.169*np.sin(a)]
         add(part,"#9D5429",sheet([q*k+[0,y,-.041] for y,k in [(0,0),(0,.89),(.012,1),(.038,1),(.053,.91),(.054,0)]],
                                  True,-Y,Y,(0,.025,-.041)))
+        top = Face.on(upper,(0,.085,-.115),pitch(.85))
+        add(part,DEEP,top.line([(-.091,.002),(-.055,.004),(0,.012),(.055,.004),(.091,.002)],.013,.003,6,.006))
+        for u in (-.082,.082):
+            add(part,GOLD,top.dot(u,.004,.012,.01),"metal")
         rot = yaw(.36)
-        for name,finish,p,n,*_ in tallulah.bits[-2:]:
+        for name,finish,p,n,*_ in tallulah.bits[-5:]:
             p[:] = p @ rot.T + [x,0,0]
             n[:] = n @ rot.T
 
@@ -256,6 +273,10 @@ def brush():
     for x,h in [(-.059,.037),(-.038,.019),(.007,.056),(.066,.023)]:
         add(BRUSH,TEAL,sweep([[x,.24,-.025],[x,.221,-.03],[x,.22-h,-.032],[x,.214-h,-.03]],
             A([.016,.011,.007,.003]),.006,7,Z),"gloss")
+    for x in (-.058,.058):
+        add(BRUSH,DEEP,sweep([[x,.145,-.029],[x,.145,-.036]],.007,sides=7,normal=Y),"metal")
+    for x in np.linspace(-.074,.074,8):
+        add(BRUSH,"#BC632B",sweep([[x,.179,-.029],[x,.224,-.028]],.002,.002,4,Z))
     for name,_,p,n,*_ in tallulah.bits:
         if name==BRUSH:
             p[:] = p@ROT.T+R
@@ -270,9 +291,9 @@ def pot():
     can("#D6902E",[(.126,-.299),(.131,-.162)],"satin")
     can(TEAL,[(.121,-.153),(.109,-.154),(0,-.154)],"gloss")
     for a,h,w in [(-.36,.06,.023),(-.16,.095,.012),(.74,.038,.014),(1.67,.074,.023),(3.56,.036,.018)]:
-        path = L+A([[0,-.157,-.113],[0,-.12,-.123],[0,-.128,-.14],
+        path = L+A([[0,-.157,-.105],[0,-.124,-.12],[0,-.125,-.134],
                     [0,-.14-h,-.133],[0,-.15-h,-.131]])@yaw(a).T
-        add(POT,TEAL,sweep(path,A([w,w,w,w*.58,w*.22]),.010,7,yaw(a)@Z),"gloss")
+        add(POT,TEAL,sweep(smooth_path(path,2),w*A([.55,.85,1,1,.9,.7,.6,.55,.22]),.009,7,yaw(a)@Z),"gloss")
     for s in (-1,1):
         add(POT,METAL,sweep(L+A([[0,0,s*.05],[0,-.018,s*.093],[0,-.067,s*.13],[0,-.175,s*.136]]),.007,sides=7,normal=X),"metal")
         add(POT,DEEP,sweep(L+A([[0,-.175,s*.118],[0,-.175,s*.146]]),.017,sides=9,normal=X),"metal")
@@ -284,10 +305,10 @@ def pose():
     for name,_,p,n,*_ in tallulah.bits:
         if name in (T,"leg_r","leg_l"):
             y = p[:,1].copy()
-            p[:,0] -= .046*np.interp(y,[.18,.364,.605,.915],[.84 if name=="leg_l" else -.6,1,1,0])
+            p[:,0] -= .046*np.interp(y,[.232,.386,.605,.915],[.84 if name=="leg_l" else -.6,1,1,0])
             p[:,1] -= p[:,0]*.132*np.interp(y,[.22,.48,.64,.93],[0,1,1,0])
             if name=="leg_r":
-                p[:,2] -= .062*np.clip((.36-y)/.19,0,1)
+                p[:,2] -= .062*np.clip((.395-y)/.169,0,1)
 
 
 face()
