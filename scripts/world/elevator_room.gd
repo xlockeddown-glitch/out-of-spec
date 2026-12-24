@@ -54,8 +54,11 @@ const TURN_RATE: float = 5.0
 const WALL_M: float = 2.6
 const LOBBY_SHAFT_DEPTH: float = 0.65
 const LOBBY_SHAFT_HEIGHT: float = 1.8
-## The far edge of a rock course at this height still projects under the car's back wall.
-const CAR_SHAFT_CEILING: float = 1.8
+## The room's camera looks as steeply down as it looks along z. So what stands behind the car's gate wall
+## is hidden by it as long as its height less its z is smaller than this, m: the wall's top edge has 6.15.
+const CAR_SHAFT_SIGHT: float = 6.1
+## A thinner slice of rock than this is left out, m.
+const THIN_ROCK: float = 0.03
 const RIM_M: float = 0.2
 const BRASS := Color("#d8a540")
 const CREAM := Color("#fff0ce")
@@ -186,7 +189,7 @@ func _inside() -> void:
 	shaft.position = ElevatorProps.SHAFT_AT
 	add_child(shaft)
 	shaft.parts["body"].hide()
-	_hide_high_courses()
+	_tuck_shaft()
 	_thing("Stairs", Vector3(0.0, 0.0, ElevatorProps.GATE_Z))
 	# The car supplies the wall markers and the stool.
 	lever = _piece(car.get_node("Lever"), "lever")
@@ -200,13 +203,26 @@ func _inside() -> void:
 	add_child(_music)
 
 
-## The shaft piece keeps its full stack for other uses. The car only needs the courses below its wall.
-func _hide_high_courses() -> void:
+## The shaft piece keeps its full stack for other uses. In the car the courses above the gate would show over
+## the wall: each is pressed towards the gate just far enough to stay out of sight, and the highest are left out.
+## The rock still fills the gate up to its top.
+func _tuck_shaft() -> void:
 	for part: MeshInstance3D in shaft._rock:
-		part.visible = part.position.y + part.get_aabb().end.y * part.scale.y <= CAR_SHAFT_CEILING
+		part.visible = _tuck(part)
 	for part: MeshInstance3D in shaft._stop:
-		if part.visible:
-			part.visible = part.position.y + part.get_aabb().end.y * part.scale.y <= CAR_SHAFT_CEILING
+		part.visible = part.visible and _tuck(part)
+
+
+## Keeps the front of the piece where it is. False when nothing of it can stay.
+func _tuck(part: MeshInstance3D) -> bool:
+	var box: AABB = part.get_aabb()
+	var farthest: float = part.position.y + box.end.y - CAR_SHAFT_SIGHT - shaft.position.z
+	var deep: float = minf(box.end.z - farthest, box.size.z)
+	if deep < THIN_ROCK:
+		return false
+	part.scale.z = deep / box.size.z
+	part.position.z = box.end.z * (1.0 - part.scale.z)
+	return true
 
 
 func _lobby_gate(at: Vector3) -> void:
@@ -243,7 +259,7 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 		recorder.run(int(state["recorder_from"]) >= 0)
 	if inside:
 		shaft.height(ElevatorCase.car_height(trip, now))
-		_hide_high_courses()
+		_tuck_shaft()
 		lever.notch(ElevatorCase.PLACES.find(trip.to) if moving else 0)
 	elif landing != null:
 		landing.open(opened)
