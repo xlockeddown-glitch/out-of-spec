@@ -46,6 +46,12 @@ class Invitation extends SideCardUI:
 		if older not in _stops:
 			_stops.append(older)
 
+	func _send(action: StringName, arg: Variant) -> void:
+		await super(action, arg)
+		# The result is already on the page.
+		if is_inside_tree() and _shell.note.text in (describe.call(GameState.side_state[quest]) as Dictionary).lines:
+			_shell.note.text = ""
+
 	func _ordinary() -> void:
 		if Time.get_ticks_msec() >= _hold_until:
 			var scene: Node = get_parent()
@@ -53,7 +59,6 @@ class Invitation extends SideCardUI:
 			await tree_exited
 			if is_instance_valid(scene):
 				SticksUI.open_for(scene, station)
-
 
 
 func build(scene: WalkAreaScene) -> void:
@@ -113,13 +118,16 @@ func _refresh() -> void:
 	var stage: String = GameState.side_state[DeepLockers.QUEST].stage
 	_lock.visible = not DeepLockers.is_open(GameState)
 	_flags.visible = stage != ""
+	# The player serving sees this on the card. Friends hear it before the thanks.
+	if stage == "party" and not _kept.visible and not _scene.get_children().any(func(child: Node) -> bool: return child is Invitation):
+		_phone.push_front(DeepLockers.line("party"))
 	_kept.visible = stage in ["party", "rung"]
 	_lunch.visible = not _kept.visible and str(GameState.sticks_state.get("said", "")) == "lunch"
 	for who: String in _people:
 		var up: bool = BridgeCase.is_up(GameState, who)
 		_people[who].visible = not up
 		var at: Vector3 = PARTY[who] if not up and stage == "party" else _spot(who)
-		if who == "wendell" and stage == "aged":
+		if who == "wendell" and stage == "told":
 			at = _spot("book") + Vector3(1.12, 0, -0.38)
 		_people[who].position = at
 		_stations[who].position = at + Vector3.UP

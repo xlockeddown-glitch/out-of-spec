@@ -107,6 +107,10 @@ func test_one_of_each_person() -> String:
 				GameState.side_changed.emit()
 			if room._flags.visible != (stage not in ["before", ""]) or room._kept.visible != (stage in ["party", "tomorrow", "rung"]):
 				why = "Lost the decorations at " + stage
+			if stage == "party":
+				GameState.phone_message.emit("Thanks.")
+				if room._phone.front() != D.line("party") or room._phone.back() != "Thanks.":
+					why = "The thanks cut off Juniper."
 			var up: bool = stage in ["before", "tomorrow", "rung"]
 			for who: String in SticksCase.PEOPLE:
 				var note: bool = SticksCase.page(GameState, who, 20).said == BridgeCase.note(GameState, who)
@@ -167,3 +171,41 @@ func test_height_marks_do_not_count_as_a_present() -> String:
 		stand(walkers, "chart")
 		var first: Dictionary = farm.side_read(ID, 9)
 		return "" if first.ok and first.line == D.line("chart_note") and farm.side_read(ID, 9) == first and farm.side_state[ID].found == 512 and farm.side_state[ID].stage == "told" else "Height marks lost.")
+
+func test_fresh_invitation_with_keys_pad_and_mouse() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var controls := preload("res://tests/test_side_card_ui.gd").new()
+	controls.root = yard._tree().root
+	var device: Variant = Controls.last_device
+	var why: String = await yard._held(func() -> String:
+		for mode: String in ["keys", "pad", "mouse"]:
+			GameState.side_state = SideCase.clean()
+			GameState.quest_state.erase(ID)
+			Offers._before_birthday(GameState)
+			GameState.side_quests()
+			var scene: WalkAreaScene = yard._scene(BShift.ID, BShift.CELLS.wendell)
+			stand(CoopWalkers, "wendell")
+			scene.use_nearest()
+			var page := scene.get_child(-1) as SideCardUI
+			for frame: int in 4:
+				await yard._tree().process_frame
+			if not is_instance_valid(page):
+				scene.free()
+				return "No invitation with " + mode
+			page._hold_until = 0
+			if mode == "mouse":
+				var button: Control = page._stops[1]
+				controls._click(button)
+				controls._click(button)
+			else:
+				controls._press(KEY_DOWN, JOY_BUTTON_DPAD_DOWN if mode == "pad" else -1)
+				for tap: int in 2:
+					controls._press(KEY_ENTER, JOY_BUTTON_A if mode == "pad" else -1)
+			await yard._physics()
+			var ok: bool = is_instance_valid(page) and GameState.side_state[ID].stage == "asked"
+			scene.free()
+			if not ok:
+				return "Double press lost the page with " + mode
+		return "")
+	Controls.last_device = device
+	return why + SaveGame.restore(held)

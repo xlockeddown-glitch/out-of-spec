@@ -194,7 +194,7 @@
     "opening_day": { "jars": "odile", "poured": "pucker_shore", "clear": "odile", "stocked": "pucker_shore", "q7": "odile" }
   },
   "finds": {
-    "eight_months_late": {"aged": "Compare the two clocks.", "gathered": "Find all six parcels."},
+    "eight_months_late": {"aged": "Compare the two stamps.", "gathered": "Find all six parcels."},
     "twelve_hundred_tall": {"found": "Follow the shadow to find the footnote."},
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },
     "masa_below_the_shelf": { "mine": "Buried ore.", "dig": "Digging to see what is there.", "block": "A buried block." },
