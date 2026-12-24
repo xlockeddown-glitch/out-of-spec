@@ -1,9 +1,9 @@
 extends RefCounted
 ## The modelled props of caves, mines and moon holds (CaveProps): each stands in the space of its old
-## box and shows its state by its shape, on a guest's screen too. Without a whole model, or in the
-## plain look, the box is drawn.
+## box and shows its state by its shape, on a guest's screen too. Without a whole model
+## a rounded stand-in of the box's size is drawn.
 
-const CLASSIC_TESTS: Array[String] = ["test_the_plain_look_keeps_the_old_boxes_on_deimos"]
+const DecksTest: GDScript = preload("res://tests/test_phobos_decks_look.gd")
 const DEIMOS_HUB: String = "res://scenes/deimos_hub.tscn"
 const DEIMOS_DEEP: String = "res://scenes/deimos_deep.tscn"
 const SCENE: String = "res://scenes/walk_area.tscn"
@@ -11,6 +11,8 @@ const MOST_TRIANGLES: int = 6000
 const MOST_BYTES: int = 250 * 1024
 const ALL_BYTES: int = 5 * 1024 * 1024
 const FLOOR_M: float = 0.03
+## No model is read from here.
+const NOWHERE: String = "res://nowhere/"
 ## A handle or a wheel may reach this much past the old box.
 const SIZE_SLACK_M: float = 0.10
 ## Id -> the old box it stands in for, as wide and as deep.
@@ -34,6 +36,8 @@ const STATES: Dictionary[String, Array] = {
 	"winch": [0.0, 1.0, 2.0], "door": [0.0, 1.0], "moon_crate": [0.0, 1.0],
 	"moon_stock": [0.0, 1.0], "moon_cache": [0.0, 1.0],
 }
+## The bolts on a bulkhead of the deep decks stand this high over its top.
+const BOLT_M: float = 0.068
 const AREAS: Array[String] = [
 	MineCrawl.ID, OlympusCrawl.ID, PolarCrawl.ID, ColonyRuin.ID, "lava_crawl", "ice_crawl",
 	"valles_crawl", "aquifer_crawl", "vent_maze",
@@ -44,31 +48,44 @@ func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
-## Runs `check` in the given look and puts back the look, the models' folder, what was read of them,
-## the saved areas and the player's settings file.
-func _with_look(cute: int, check: Callable) -> String:
-	var held: Array = [CuteLook._forced, CaveProps.folder, CaveProps._read.duplicate(), GameSettings.path, GameState.walk_areas,
+## Runs `check` and puts back the models' folder, what was read of them, the saved areas and the player's settings file.
+func _with_props(check: Callable) -> String:
+	var held: Array = [CaveProps.folder, CaveProps._read.duplicate(), GameSettings.path, GameState.walk_areas,
 		WalkAreaScene.area_id, WalkAreaScene.arrive_cell, SceneSwitcher._airlock_pending, FastTravel.pending, _tree().current_scene]
 	GameSettings.path = "user://test_cave_props.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
-	CuteLook._forced = cute
 	GameState.walk_areas = {}
 	var problem: String = await check.call()
 	DirAccess.remove_absolute(GameSettings.path)
-	CuteLook._forced = held[0]
-	CaveProps.folder = held[1]
-	CaveProps._read = held[2]
-	GameSettings.path = held[3]
-	GameState.walk_areas = held[4]
-	WalkAreaScene.area_id = held[5]
-	WalkAreaScene.arrive_cell = held[6]
-	SceneSwitcher._airlock_pending = held[7]
-	FastTravel.pending = held[8]
-	_tree().current_scene = held[9]
+	CaveProps.folder = held[0]
+	CaveProps._read = held[1]
+	GameSettings.path = held[2]
+	GameState.walk_areas = held[3]
+	WalkAreaScene.area_id = held[4]
+	WalkAreaScene.arrive_cell = held[5]
+	SceneSwitcher._airlock_pending = held[6]
+	FastTravel.pending = held[7]
+	_tree().current_scene = held[8]
 	Clickable.hovered = null
 	GameSettings.reset()
 	return problem
+
+
+## The same with no model to be found, so every prop is a stand-in.
+func _without_models(check: Callable) -> String:
+	return await _with_props(func() -> String:
+		CaveProps.folder = NOWHERE
+		return await check.call())
+
+
+## Model `id` is read as one that lacks its `part`.
+func _damage(id: String, part: String) -> void:
+	CaveProps.model(id).free()
+	var path: String = CaveProps.folder + "cave_%s.glb" % id
+	var parts: Dictionary = CaveProps._read[path].duplicate()
+	parts.erase(part)
+	CaveProps._read[path] = parts
 
 
 ## Runs `check` with the scene of area `id`.
@@ -111,7 +128,7 @@ func _all_pulled(area: WalkArea) -> Dictionary:
 
 
 func test_every_model_reads_and_keeps_to_its_budget() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		var bytes: int = 0
 		for id: String in _every():
 			var prop: Node3D = CaveProps.model(id)
@@ -140,7 +157,7 @@ func test_every_model_reads_and_keeps_to_its_budget() -> String:
 
 
 func test_each_state_has_a_shape_of_its_own() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		for id: String in STATES:
 			var seen: Dictionary[String, float] = {}
 			for state: float in STATES[id]:
@@ -155,7 +172,7 @@ func test_each_state_has_a_shape_of_its_own() -> String:
 
 
 func test_one_kind_shares_its_meshes_and_a_place_keeps_its_variant() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		var one: Node3D = CaveProps.model("lever")
 		var two: Node3D = CaveProps.model("lever")
 		var shared: bool = (one.get_node(^"Handle") as MeshInstance3D).mesh == (two.get_node(^"Handle") as MeshInstance3D).mesh
@@ -172,13 +189,8 @@ func test_one_kind_shares_its_meshes_and_a_place_keeps_its_variant() -> String:
 
 
 func test_a_model_that_lacks_a_part_leaves_the_box() -> String:
-	return await _with_look(1, func() -> String:
-		var whole: Node3D = CaveProps.model("lever")
-		whole.free()
-		var path: String = CaveProps.folder + "cave_lever.glb"
-		var parts: Dictionary = CaveProps._read[path].duplicate()
-		parts.erase("handle")
-		CaveProps._read[path] = parts
+	return await _with_props(func() -> String:
+		_damage("lever", "handle")
 		var lever: Node3D = CaveProps.build("lever", Vector3.ZERO, Vector3(0.3, 1.0, 0.3), Color.RED)
 		var boxed: bool = not CaveProps.is_model(lever) and lever.get_child_count() == 1
 		CaveProps.set_state(lever, 0.0)
@@ -190,7 +202,7 @@ func test_a_model_that_lacks_a_part_leaves_the_box() -> String:
 			return "A lever without its handle is drawn as half a model."
 		if not leans:
 			return "A pulled lever's box stands as it did."
-		CaveProps.folder = "res://nowhere/"
+		CaveProps.folder = NOWHERE
 		var old := MeshInstance3D.new()
 		var covered: bool = CaveProps.cover(old, "breaker", Vector3.ZERO)
 		var drawn: bool = old.layers != 0 and old.get_child_count() == 0
@@ -204,22 +216,43 @@ func test_a_model_that_lacks_a_part_leaves_the_box() -> String:
 			return ""))
 
 
-func test_the_plain_look_keeps_its_boxes() -> String:
-	return await _with_look(0, func() -> String:
+func test_without_models_every_place_draws_stand_ins() -> String:
+	return await _without_models(func() -> String:
 		for id: String in _every():
 			if CaveProps.model(id) != null:
-				return "The plain look draws the modelled %s." % id
+				return "%s has a model from nowhere." % id
+			var size := Vector3(0.9, 0.6, 0.4)
+			var prop: Node3D = CaveProps.build(id, Vector3(3.0, 0.0, 2.0), size, Color.RED, 1.1)
+			var piece := prop.get_child(0) as MeshInstance3D
+			var stands: AABB = piece.transform * piece.mesh.get_aabb()
+			var rounded: bool = not piece.mesh is BoxMesh
+			var at: Vector3 = prop.position
+			prop.free()
+			if at != Vector3(3.0, 0.0, 2.0) or not stands.is_equal_approx(AABB(Vector3.UP * 1.1 - size / 2.0, size)):
+				return "%s's stand-in fills %s at %s." % [id, stands, at]
+			if not rounded:
+				return "%s's stand-in has hard edges." % id
 		for area_id: String in AREAS:
 			var problem: String = await _in_area(area_id, func(scene: WalkAreaScene) -> String:
 				var found: Array[Node] = scene.find_children("Art", "Node3D", true, false)
-				return "" if found.is_empty() else "%s draws %s in the plain look." % [area_id, found[0].get_path()])
+				if not found.is_empty():
+					return "%s draws %s without models." % [area_id, found[0].get_path()]
+				var held: Dictionary = {}
+				for shown: Dictionary in [scene.lever_nodes, scene.valve_nodes, scene.bulkhead_nodes, scene.cache_nodes, scene.breaker_nodes, scene.log_nodes]:
+					held.merge(shown)
+				for puzzle: Dictionary in scene.puzzle_nodes:
+					held[puzzle["node"]] = puzzle["node"]
+				for id: Variant in held:
+					if _drawn(held[id]).is_empty():
+						return "%s's %s is not drawn without models." % [area_id, id]
+				return "")
 			if problem != "":
 				return problem
 		return "")
 
 
 func test_every_area_draws_its_things_with_models() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		for area_id: String in AREAS:
 			var problem: String = await _in_area(area_id, func(scene: WalkAreaScene) -> String:
 				var held: Dictionary = {}
@@ -243,8 +276,8 @@ func test_every_area_draws_its_things_with_models() -> String:
 
 ## The host sends one area's state; the guest's scene takes it the way the game does.
 func test_a_guest_sees_a_lever_pulled_by_another() -> String:
-	for cute: int in [1, 0]:
-		var problem: String = await _with_look(cute, func() -> String:
+	for whole: bool in [true, false]:
+		var problem: String = await (_with_props if whole else _without_models).call(func() -> String:
 			return await _in_area(MineCrawl.ID, func(scene: WalkAreaScene) -> String:
 				GameSettings.set_reduced_effects(true)
 				var sync: Node = (load("res://scripts/autoload/CoopSync.gd") as GDScript).new()
@@ -259,7 +292,7 @@ func test_a_guest_sees_a_lever_pulled_by_another() -> String:
 					return "The guest took no lever: " + refused
 				for id: String in before:
 					if str(scene.lever_nodes[id].transform) + _stance(scene.lever_nodes[id]) == before[id]:
-						return "Lever %s stands as it did after the host's word (cute look %d)." % [id, cute]
+						return "Lever %s stands as it did after the host's word (models %s)." % [id, whole]
 				return ""))
 		if problem != "":
 			return problem
@@ -267,7 +300,7 @@ func test_a_guest_sees_a_lever_pulled_by_another() -> String:
 
 
 func test_a_lever_found_pulled_is_down_at_once_and_a_new_pull_moves() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		var lever: Node3D = CaveProps.model("lever")
 		_tree().root.add_child(lever)
 		var handle: Node3D = lever.get_node(^"Handle")
@@ -290,7 +323,7 @@ func test_a_lever_found_pulled_is_down_at_once_and_a_new_pull_moves() -> String:
 
 ## The same for a cache that is emptied, a valve that is turned and a pair of switches that is held.
 func test_a_guest_sees_a_cache_a_valve_and_a_switch_change() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		return await _in_area(OlympusCrawl.ID, func(scene: WalkAreaScene) -> String:
 			GameSettings.set_reduced_effects(true)
 			var switches: Array[Node3D] = []
@@ -351,7 +384,7 @@ func _drawn(node: Node) -> Array[String]:
 
 
 func test_the_deimos_cache_is_drawn_once_and_opens() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		for opened: bool in [false, true]:
 			var problem: String = await _on_deimos(DEIMOS_HUB, opened, func(hub: Node) -> String:
 				var art := hub.get_node_or_null(^"CacheArt") as Node3D
@@ -375,7 +408,7 @@ func test_the_deimos_cache_is_drawn_once_and_opens() -> String:
 
 
 func test_a_deimos_crate_shows_its_padlock_only_when_locked() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		return await _on_deimos(DEIMOS_DEEP, false, func(deep: DeimosDeep) -> String:
 			if not (true in deep.crate_locked and false in deep.crate_locked):
 				return "The deck needs a locked and an unlocked crate."
@@ -388,8 +421,8 @@ func test_a_deimos_crate_shows_its_padlock_only_when_locked() -> String:
 			return ""))
 
 
-func test_the_plain_look_keeps_the_old_boxes_on_deimos() -> String:
-	return await _with_look(0, func() -> String:
+func test_without_models_deimos_draws_its_stand_ins() -> String:
+	return await _without_models(func() -> String:
 		for path: String in [DEIMOS_HUB, DEIMOS_DEEP]:
 			var problem: String = await _on_deimos(path, false, func(place: Node) -> String:
 				for node: Node in place.find_children("*", "Node3D", true, false):
@@ -406,9 +439,148 @@ func test_the_plain_look_keeps_the_old_boxes_on_deimos() -> String:
 		return "")
 
 
+## A crate deck of its own, for `world_seed` and `day`, outside the tree.
+func _deck(deck: Node3D, world_seed: int, day: int) -> Node3D:
+	var held: int = GameState.world_seed
+	GameState.world_seed = world_seed
+	deck.call(&"_build_deck", day)
+	GameState.world_seed = held
+	return deck
+
+
+## Every crate of ten days, `standard` and `stock` telling which kinds should be stand-ins. The lock,
+## the size and the click are the crate's own either way.
+func _crates_problem(standard: bool, stock: bool) -> String:
+	var seen: Dictionary[String, bool] = {}
+	for day: int in range(1, 11):
+		var deep := _deck(DeimosDeep.new(), 7, day) as DeimosDeep
+		var problem: String = ""
+		for i: int in deep.crate_nodes.size():
+			var kind: String = deep.crate_kinds[i]
+			var locked: bool = deep.crate_locked[i]
+			seen["%s %s" % [kind == "lost_standard", locked]] = true
+			problem = _crate_problem(deep, i, standard if kind == "lost_standard" else stock)
+			if problem != "":
+				problem = "Day %d, %s (%s, locked %s): %s" % [day, deep.crate_ids[i], kind, locked, problem]
+				break
+		deep.free()
+		if problem != "":
+			return problem
+	return "" if seen.size() == 4 else "Ten days showed only %s." % [seen.keys()]
+
+
+func _crate_problem(deep: DeimosDeep, i: int, stand_in: bool) -> String:
+	var crate: Node3D = deep.crate_nodes[i]
+	var locked: bool = deep.crate_locked[i]
+	var art: Node3D = _art(crate)
+	if (art == null) != stand_in:
+		return "a stand-in is drawn: %s." % (art == null)
+	var lock: Node3D = (crate if stand_in else art).get_node_or_null(^"Lock") as Node3D
+	if (lock != null and lock.visible) != locked:
+		return "the wrong lock is drawn."
+	if stand_in:
+		var pieces: Array[Node] = crate.find_children("*", "MeshInstance3D", true, false)
+		if pieces.size() != (4 if locked else 2):
+			return "%d pieces." % pieces.size()
+		var fills: AABB = pieces[0].transform * pieces[0].mesh.get_aabb()
+		for piece: MeshInstance3D in pieces.slice(0, 2):
+			fills = fills.merge(piece.transform * piece.mesh.get_aabb())
+			if piece.mesh is BoxMesh:
+				return "it has hard edges."
+		var standard: bool = deep.crate_kinds[i] == "lost_standard"
+		var should := AABB(Vector3(-0.55, 0.0, -0.45), Vector3(1.10, 0.79, 0.90)) if standard \
+			else AABB(Vector3(-0.475, 0.0, -0.45), Vector3(1.395, 0.78, 0.90))
+		if not fills.is_equal_approx(should):
+			return "it fills %s, not %s." % [fills, should]
+	var click: Clickable = deep.crate_clicks[i]
+	var shape := click.get_child(0) as CollisionShape3D
+	if not (shape.shape as BoxShape3D).size.is_equal_approx(Vector3(1.4, 1.1, 1.3)) or shape.disabled \
+			or not (click.position + shape.position).is_equal_approx(crate.position + Vector3.UP * 0.55):
+		return "its click is %s at %s." % [(shape.shape as BoxShape3D).size, click.position + shape.position]
+	return "" if click.hint == DeimosDepth.crate_hint(deep.crate_kinds[i], locked) else "its hint says '%s'." % click.hint
+
+
+func test_a_deimos_crate_without_a_whole_model_keeps_its_lock_and_size() -> String:
+	return await _with_props(func() -> String:
+		var problem: String = _crates_problem(false, false)
+		if problem != "":
+			return "Whole models. " + problem
+		_damage("moon_stock", "lock")
+		problem = _crates_problem(false, true)
+		if problem != "":
+			return "Damaged stock. " + problem
+		CaveProps._read[CaveProps.folder + "cave_moon_crate.glb"] = {}
+		problem = _crates_problem(true, true)
+		if problem != "":
+			return "Lost standard too. " + problem
+		CaveProps.folder = NOWHERE
+		problem = _crates_problem(true, true)
+		return "" if problem == "" else "No models. " + problem)
+
+
+## Each deep deck is one shell. Its bulkheads stand their full height, the southern row is cut low,
+## and each one stops a walker.
+func test_both_deep_decks_keep_their_walls_and_solids() -> String:
+	for day: int in [1, 4, 19]:
+		for phobos: bool in [true, false]:
+			var deck: Node3D = _deck(PhobosDeep.new() if phobos else DeimosDeep.new(), 73, day)
+			var problem: String = _deck_problem(deck, PhobosDepth.WALL_HEIGHT_M if phobos else DeimosDepth.WALL_HEIGHT_M, 0.75 if phobos else 0.70)
+			deck.free()
+			if problem != "":
+				return "%s, day %d: %s" % ["Phobos" if phobos else "Deimos", day, problem]
+	return ""
+
+
+func _deck_problem(deck: Node3D, high: float, low: float) -> String:
+	var grid: PackedStringArray = deck.get(&"layout_data")["grid"]
+	var cell_m: float = PhobosDepth.CELL_M if deck is PhobosDeep else DeimosDepth.CELL_M
+	var shells: Array[Node] = deck.find_children("DeckShell*", "MeshInstance3D", true, false)
+	if shells.size() != 1 or not shells[0].visible:
+		return "%d shells are drawn." % shells.size()
+	var middle := Vector2(grid[0].length() - 1, grid.size() - 1) * 0.5
+	var tops: Dictionary[Vector2i, float] = {}
+	var faces: PackedVector3Array = (shells[0] as MeshInstance3D).mesh.get_faces()
+	for i: int in range(0, faces.size(), 3):
+		var at: Vector3 = (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		var spot := Vector2(at.x, at.z) / cell_m + middle
+		var cell := Vector2i(spot.round())
+		# The trim of a bulkhead leans a little over the cell beside it.
+		if maxf(absf(spot.x - cell.x), absf(spot.y - cell.y)) > 0.4:
+			continue
+		tops[cell] = maxf(tops.get(cell, 0.0), maxf(faces[i].y, maxf(faces[i + 1].y, faces[i + 2].y)))
+	var wide := Vector3(grid[0].length() * cell_m + 2.0, 1.0, grid.size() * cell_m + 2.0)
+	var solid: Array[AABB] = [AABB(Vector3(-wide.x / 2.0, -1.0, -wide.z / 2.0), wide)]
+	if deck is PhobosDeep:
+		# The closed door of the larder is solid too.
+		var door := Vector3(0.45, high, cell_m)
+		solid.append(AABB(PhobosDepth.cell_to_world(LarderWing.BULKHEAD) - Vector3(door.x, 0.0, door.z) / 2.0, door))
+	var drums: int = 0
+	for y: int in grid.size():
+		for x: int in grid[y].length():
+			var cell := Vector2i(x, y)
+			var open: bool = grid[y][x] == "."
+			if open and tops.get(cell, INF) > 0.1:
+				return "The floor of %s is %s m high." % [cell, tops.get(cell, INF)]
+			if open or not deck.call(&"_touches_floor", grid, cell):
+				continue
+			var should: float = (high if y < grid.size() - 1 else low) + BOLT_M
+			if absf(tops.get(cell, 0.0) - should) > 0.01:
+				return "Bulkhead %s is %s m high, not %s." % [cell, tops.get(cell, 0.0), should]
+			var at := Vector3((x - middle.x) * cell_m, 0.0, (y - middle.y) * cell_m)
+			solid.append(AABB(at - Vector3(cell_m, 0.0, cell_m) / 2.0, Vector3(cell_m, high, cell_m)))
+			drums += int(deck is DeimosDeep and y < grid.size() - 1 and (x + y) % 5 == 0)
+	var stored: int = 0
+	for piece: MeshInstance3D in deck.find_children("*", "MeshInstance3D", true, false):
+		var drum := piece.mesh as CylinderMesh
+		stored += int(drum != null and is_equal_approx(drum.height, 0.90) and is_equal_approx(piece.position.y, high + 0.45))
+	if stored != drums:
+		return "%d drums stand on the bulkheads, not %d." % [stored, drums]
+	return DecksTest.new()._colliders(deck, solid)
+
+
 ## A cache or a lever carries a bright mark; what only stands about carries none.
 func test_only_things_to_use_are_marked() -> String:
-	return await _with_look(1, func() -> String:
+	return await _with_props(func() -> String:
 		for id: String in ["cache_a", "cache_b", "cache_c", "lever", "crate_a", "crate_b", "crate_c", "rubble", "bunk", "bench", "planter"]:
 			var prop: Node3D = CaveProps.model(id)
 			var bright: bool = false

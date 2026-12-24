@@ -1,8 +1,8 @@
 class_name CaveProps
 extends RefCounted
-## Modelled props for the caves, mines and moon holds, in the cute look: assets/voxels_cute/
-## cave_<id>.glb, made by tools/voxgen/cute502_cave_props.py. The classic look keeps its boxes, and
-## so does a prop whose model can't be read or lacks a part.
+## Modelled props for the caves, mines and moon holds: assets/voxels_cute/cave_<id>.glb, made by
+## tools/voxgen/cute502_cave_props.py. A rounded stand-in box is drawn only for a prop whose model
+## can't be read or lacks a part.
 ##
 ## `build` gives the prop, `set_state` shows how it stands: pulled, turned, pressed, read. The state
 ## always comes from what the farm saved, so a guest sees the same prop as the host. It is told by
@@ -18,11 +18,11 @@ const HALF: float = 0.5
 ## How far a lever's handle leans: up, then pulled down.
 const LEVER_UP: float = deg_to_rad(13.5)
 const LEVER_DOWN: float = deg_to_rad(166.5)
-const PLAIN_LEVER_LEAN: float = deg_to_rad(35.0)
-## The classic look's other puzzle boxes, used: this much lower and darker.
-const PLAIN_PRESSED: Array[String] = ["plate", "switch", "keypad", "jack"]
-const PLAIN_SINK_M: float = 0.04
-const PLAIN_DARKEN: float = 0.55
+const STAND_IN_LEAN: float = deg_to_rad(35.0)
+## The other puzzle pieces' stand-ins, used: this much lower and darker.
+const STAND_IN_PRESSED: Array[String] = ["plate", "switch", "keypad", "jack"]
+const STAND_IN_SINK_M: float = 0.04
+const STAND_IN_DARKEN: float = 0.55
 const AT_REST: StringName = &"cave_prop_at_rest"
 const VALVE_LEAN: float = PI / 4.0
 const WINCH_TURN: float = deg_to_rad(70.0)
@@ -59,7 +59,7 @@ const JOINTS: Dictionary = {
 	"moon_cache": {"lid": _CACHE_LID_AT, "lock": _CACHE_LOCK_SHUT, "inside": Vector3(-0.7, 1.0, 0.0)},
 }
 
-## Where the models are read from; a test points it elsewhere to see the boxes stay.
+## Where the models are read from; a test points it elsewhere to see the stand-ins.
 static var folder: String = "res://assets/voxels_cute/"
 ## Path -> part name -> mesh, shared by every prop of a kind.
 static var _read: Dictionary[String, Dictionary] = {}
@@ -67,19 +67,19 @@ static var _read: Dictionary[String, Dictionary] = {}
 static var _finishes: Dictionary[String, StandardMaterial3D] = {}
 
 
-## Prop `id` with its floor at `at`: the model, or today's box of `size` and `color`, its middle
+## Prop `id` with its floor at `at`: the model, or a stand-in box of `size` and `color`, its middle
 ## `middle_m` over the floor (half its height, unless it is given).
 static func build(id: String, at: Vector3, size: Vector3, color: Color, middle_m: float = -1.0) -> Node3D:
 	var prop: Node3D = model(id)
 	if prop == null:
 		prop = Node3D.new()
 		prop.set_meta(KIND, id)
-		prop.add_child(TunnelLook.part(TunnelLook.box(size), Vector3.UP * (middle_m if middle_m >= 0.0 else size.y / 2.0), TunnelLook.flat_mat(color)))
+		prop.add_child(TunnelLook.part(CuteLook.box_mesh(size), Vector3.UP * (middle_m if middle_m >= 0.0 else size.y / 2.0), TunnelLook.flat_mat(color)))
 	prop.position = at
 	return prop
 
 
-## The modelled prop at rest, its parts named and on their joints; null when the boxes should stay.
+## The modelled prop at rest, its parts named and on their joints; null when it can't be read whole.
 static func model(id: String) -> Node3D:
 	var meshes: Dictionary = _parts(id)
 	if meshes.is_empty():
@@ -96,7 +96,7 @@ static func model(id: String) -> Node3D:
 
 
 ## Draws prop `id` over `old`, an old piece others hold on to: the piece stays, but is no longer
-## drawn. False, with nothing changed, when the boxes should stay.
+## drawn. False, with nothing changed, when there is no whole model.
 static func cover(old: GeometryInstance3D, id: String, at: Vector3) -> bool:
 	var prop: Node3D = model(id)
 	if prop == null:
@@ -154,7 +154,7 @@ static func set_state(prop: Node3D, state: float) -> void:
 			_pose(prop, from + way * done), 0.0, 1.0, TURN_S).set_trans(Tween.TRANS_SINE)
 
 
-## The prop hung in `holder`, model or box; null when it holds none.
+## The prop hung in `holder`, model or stand-in; null when it holds none.
 static func _inside(holder: Node3D) -> Node3D:
 	for child: Node in holder.get_children():
 		if child.has_meta(KIND):
@@ -167,8 +167,8 @@ static func _pose(prop: Node3D, state: float) -> void:
 	var id: String = prop.get_meta(KIND)
 	if not is_model(prop):
 		if id == "lever":
-			prop.rotation.x = PLAIN_LEVER_LEAN * state
-		elif id in PLAIN_PRESSED:
+			prop.rotation.x = STAND_IN_LEAN * state
+		elif id in STAND_IN_PRESSED:
 			_press_box(prop.get_child(0) as MeshInstance3D, state)
 		return
 	var used: bool = state > HALF
@@ -216,15 +216,15 @@ static func _pose(prop: Node3D, state: float) -> void:
 			_part(prop, "Inside").visible = used
 
 
-## The box's material is shared by color, so it gets one of its own before it is darkened.
+## The stand-in's material is shared by color, so it gets one of its own before it is darkened.
 static func _press_box(slab: MeshInstance3D, state: float) -> void:
 	if not slab.has_meta(AT_REST):
 		var color: Color = (slab.material_override as StandardMaterial3D).albedo_color
 		slab.material_override = TunnelLook.flat_mat_unique(color)
 		slab.set_meta(AT_REST, [slab.position.y, color])
 	var rest: Array = slab.get_meta(AT_REST)
-	slab.position.y = rest[0] - PLAIN_SINK_M * state
-	(slab.material_override as StandardMaterial3D).albedo_color = (rest[1] as Color).darkened(PLAIN_DARKEN * state)
+	slab.position.y = rest[0] - STAND_IN_SINK_M * state
+	(slab.material_override as StandardMaterial3D).albedo_color = (rest[1] as Color).darkened(STAND_IN_DARKEN * state)
 
 
 static func _part(prop: Node3D, called: String) -> Node3D:
@@ -241,8 +241,6 @@ static func _hang(prop: Node3D, part: String, shape: Mesh, at: Vector3) -> void:
 
 ## Every mesh of prop `id`, or nothing at all when one is missing: half a prop is worse than a box.
 static func _parts(id: String) -> Dictionary:
-	if not CuteLook.enabled():
-		return {}
 	var path: String = folder + "cave_%s.glb" % id
 	if not _read.has(path):
 		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null

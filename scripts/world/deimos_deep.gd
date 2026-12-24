@@ -217,35 +217,20 @@ func _build_deck(day: int) -> void:
 	floor_body.add_child(floor_shape)
 	_deck_root.add_child(floor_body)
 
-	var floor_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_DECK)
-	var wall_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_CRATER)
-	var trim_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_HAB_SKIRT)
 	var drum_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_HAB_BODY)
 	var cell_m: float = DeimosDepth.CELL_M
 	var wall_h: float = DeimosDepth.WALL_HEIGHT_M
 
-	var cute: bool = CuteLook.enabled()
-	if cute:
-		DeepDeckLook.add(_deck_root, grid, cell_m, wall_h, 0.70, MoonLook.DEIMOS_DEEP)
+	# The southern row is cut low, so the rooms can be seen.
+	DeepDeckLook.add(_deck_root, grid, cell_m, wall_h, 0.70, MoonLook.DEIMOS_DEEP)
 	for y: int in DeimosDepth.HEIGHT:
-		var line: String = grid[y]
 		for x: int in DeimosDepth.WIDTH:
 			var cell := Vector2i(x, y)
-			var at: Vector3 = DeimosDepth.cell_to_world(cell)
-			if line[x] == "." and cute:
-				continue
-			elif line[x] == ".":
-				_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, 0.10, cell_m)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
-			elif _touches_floor(grid, cell):
-				var h: float = 0.70 if y >= DeimosDepth.HEIGHT - 1 else wall_h
-				if not cute:
-					_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, h, cell_m)), at + Vector3(0.0, h * 0.5, 0.0), wall_mat))
-				if h >= wall_h:
-					if not cute:
-						_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m + 0.04, 0.14, cell_m + 0.04)), at + Vector3(0.0, h - 0.14, 0.0), trim_mat))
-					# Occasional tidy storage drum beside bulkhead corners (decor, zero colliders).
-					if (x + y) % 5 == 0:
-						_deck_root.add_child(TunnelLook.part(TunnelLook.cylinder(0.32, 0.90), at + Vector3(0.0, h + 0.45, 0.0), drum_mat))
+			if grid[y][x] != "." and _touches_floor(grid, cell):
+				var at: Vector3 = DeimosDepth.cell_to_world(cell)
+				# Occasional tidy storage drum on a full-height bulkhead (decor, zero colliders).
+				if y < DeimosDepth.HEIGHT - 1 and (x + y) % 5 == 0:
+					_deck_root.add_child(TunnelLook.part(TunnelLook.cylinder(0.32, 0.90), at + Vector3(0.0, wall_h + 0.45, 0.0), drum_mat))
 				var body := StaticBody3D.new()
 				body.collision_layer = 1
 				var shape := CollisionShape3D.new()
@@ -322,11 +307,6 @@ func _build_crates(day: int) -> void:
 	var group := Node3D.new()
 	group.name = "Crates"
 	_deck_root.add_child(group)
-	var std_mat: Material = TunnelLook.flat_mat(MoonLook.CRATE_DEIMOS)
-	var std_trim_mat: Material = TunnelLook.flat_mat(MoonLook.CRATE_DEIMOS_TRIM)
-	var stock_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_CACHE)
-	var lock_mat: Material = TunnelLook.glow_mat(MoonLook.PAD_STRIPE, 0.85)
-	var band_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
 
 	for crate: Dictionary in layout_data.get("crates", []):
 		var cid: String = str(crate["id"])
@@ -339,18 +319,11 @@ func _build_crates(day: int) -> void:
 		prop.name = "Crate_%s" % cid
 		prop.position = at
 		var art: Node3D = CaveProps.model("moon_crate" if kind == "lost_standard" else "moon_stock")
-		if art != null:
+		if art == null:
+			_add_crate_stand_in(prop, kind, locked)
+		else:
 			CaveProps.set_state(art, float(not locked))
 			prop.add_child(art)
-		elif kind == "lost_standard":
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.05, 0.72, 0.85)), Vector3(0.0, 0.36, 0.0), std_mat))
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.10, 0.10, 0.90)), Vector3(0.0, 0.74, 0.0), std_trim_mat))
-		else:
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.78, 0.90)), Vector3(0.0, 0.39, 0.0), stock_mat))
-			prop.add_child(TunnelLook.part(TunnelLook.cylinder(0.24, 0.74), Vector3(0.68, 0.37, 0.10), std_mat))
-		if locked and art == null:
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.08, 0.08, 0.12)), Vector3(0.0, 0.44, 0.46), band_mat))
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.22, 0.28, 0.10)), Vector3(0.0, 0.44, 0.50), lock_mat))
 		group.add_child(prop)
 
 		var click := Clickable.new()
@@ -375,6 +348,22 @@ func _build_crates(day: int) -> void:
 		crate_locked.append(locked)
 		crate_mislabeled.append(mislabeled)
 	_show_crates()
+
+
+## A crate whose model can't be read whole: rounded boxes of its size, the lock only on a locked one.
+func _add_crate_stand_in(prop: Node3D, kind: String, locked: bool) -> void:
+	var wood: Material = TunnelLook.flat_mat(MoonLook.CRATE_DEIMOS)
+	if kind == "lost_standard":
+		prop.add_child(TunnelLook.part(CuteLook.box_mesh(Vector3(1.05, 0.72, 0.85)), Vector3(0.0, 0.36, 0.0), wood))
+		prop.add_child(TunnelLook.part(CuteLook.box_mesh(Vector3(1.10, 0.10, 0.90)), Vector3(0.0, 0.74, 0.0), TunnelLook.flat_mat(MoonLook.CRATE_DEIMOS_TRIM)))
+	else:
+		prop.add_child(TunnelLook.part(CuteLook.box_mesh(Vector3(0.95, 0.78, 0.90)), Vector3(0.0, 0.39, 0.0), TunnelLook.flat_mat(MoonLook.DEIMOS_CACHE)))
+		prop.add_child(TunnelLook.part(TunnelLook.cylinder(0.24, 0.74), Vector3(0.68, 0.37, 0.10), wood))
+	if locked:
+		prop.add_child(TunnelLook.part(CuteLook.box_mesh(Vector3(1.08, 0.08, 0.12)), Vector3(0.0, 0.44, 0.46), TunnelLook.flat_mat(MoonLook.DARK_METAL)))
+		var lock: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(Vector3(0.22, 0.28, 0.10)), Vector3(0.0, 0.44, 0.50), TunnelLook.glow_mat(MoonLook.PAD_STRIPE, 0.85))
+		lock.name = "Lock"
+		prop.add_child(lock)
 
 
 func _build_walker() -> void:
