@@ -83,6 +83,9 @@ static func _wood(root: Node3D, area: WalkArea) -> void:
 		Art.box(shelf, Vector3(-1, level, 0), Vector3(6.2, 0.15, 0.86), Art.WOOD)
 		for i: int in 7:
 			Art.drum(shelf, Vector3(-3.5 + i * 0.8, level + 0.43, 0), 0.36, 0.56, GOLD.lerp(JAM, (i % 3) * 0.2), SIDE)
+	for x: float in [-7.5, -6.45]:
+		Art.box(root, Vector3(x, 0.4, -8), Vector3(0.96, 0.86, 0.92), Art.WOOD)
+		Art.box(root, Vector3(x, 0.41, -7.52), Vector3(1.05, 0.1, 0.08), Art.BRASS, Vector3(0, 0, 36))
 	for spot: String in ["label", "chalk"]:
 		var left: bool = spot == "label"
 		var at: Vector3 = area.cell_to_world(N.CELLS[spot]) + (Vector3.LEFT if left else Vector3.FORWARD) * 0.8

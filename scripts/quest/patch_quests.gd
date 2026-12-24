@@ -54,7 +54,7 @@ static func stake_at(farm: Node) -> Vector2:
 	var away: Vector2 = (site - ClaimCase.CENTER).normalized()
 	for i: int in 16:
 		var at: Vector2 = site + LINE_M * away.rotated(i * TAU / 16)
-		if at.abs()[at.abs().max_axis_index()] >= ClaimCase.MAP_EDGE or Terrain.is_near_water(Terrain.cell_at(at)):
+		if maxf(absf(at.x), absf(at.y)) >= ClaimCase.MAP_EDGE or Terrain.is_near_water(Terrain.cell_at(at)):
 			continue
 		if not first.is_finite():
 			first = at
@@ -147,16 +147,20 @@ static func hint(stage: String, v: float) -> String:
 		if is_equal_approx(v, END): return line("zero")
 		if is_equal_approx(v, END + START): return line("add")
 		return line("compare") % [START, END]
-	if v >= 14.9 and v <= 15.1: return line("end")
-	if (v >= 5.1 and v <= 5.3) or (v >= 10.1 and v <= 10.2): return line("ends")
-	if v >= 28.6 and v <= 28.8: return line("down")
+	var last: float = LENGTH * sin(deg_to_rad(ANGLES.back()))
+	var upper: float = 0.0
+	for i: int in ANGLES.size() - 1: upper += LENGTH * sin(deg_to_rad(ANGLES[i]))
+	if absf(v - last * (ANGLES.size() - 1)) <= 0.1 + 1e-12: return line("end")
+	if absf(v - snappedf(upper, 0.1)) <= 0.1 + 1e-12 or (v >= floorf((upper + last) * 10) / 10 and v <= ceilf((upper + last) * 10) / 10): return line("ends")
+	if absf(v - snappedf(offset().y, 0.1)) <= 0.1 + 1e-12: return line("down")
 	return line("middle") % [ANGLES[0], ANGLES[1], middle(0)]
 
 func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 	row.stage = "settled"
 	return {"row": row, "line": line("shared" if pick == "share" else "plugged")}
 
-static func card(row: Dictionary, place: String = "gauge") -> Dictionary:
+static func card(row: Dictionary, place: String = "") -> Dictionary:
+	if place == "": place = "tip" if row.stage == "open" else "stake"
 	var lines: Array[String] = []
 	var page: Dictionary = {"title": line("title"), "lines": lines}
 	if row.stage in ["asked", "open"]:
@@ -208,7 +212,7 @@ static func wanted(farm: Node, who: String) -> Dictionary:
 	var at: Vector2 = HATCH_AT
 	if me.distance_to(at) <= WalkArea.REACH_M:
 		job = "enter" if NumberNought.is_open(farm) else ("lift" if row.stage == "unsure" and offered(farm) else "look")
-	if farm.well_state.has("site") and farm.quest_state.has(ID):
+	if farm.well_state.has("site") and farm.quest_state.has(ID) and me.distance_to(ClaimCase._v(farm.well_state.site)) <= LINE_M + 2.8:
 		var stake: Vector2 = stake_at(farm)
 		if me.distance_to(stake) <= 2.8 and (job == "" or me.distance_to(stake) < me.distance_to(at)):
 			at = stake
