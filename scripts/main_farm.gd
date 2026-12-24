@@ -202,6 +202,7 @@ const POLAR_ZONE: StringName = &"polar_caps"
 
 ## This player asked to move the rover; the host said yes.
 var _moving: bool = false
+var _patch_pending: bool = false
 var _move_granted: bool = false
 ## The game day the soft-gate warning was shown on at the tunnel mouth (-1: not
 ## shown); E again that day goes in. Getting out of the rover or leaving the pad
@@ -942,7 +943,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1429,6 +1430,34 @@ func _use_hill(job: String) -> void:
 	if is_inside_tree() and not _moving:
 		for line: String in WellUI.said_by(answer).split("\n"):  # Dov, and then Quade.
 			_hud.push_log(line)
+
+
+func _patch_target() -> Dictionary:
+	var spot: Dictionary = PatchQuests.wanted(GameState, GameState.local_player_id)
+	if spot.is_empty(): return {}
+	return {"at": ClaimPatch.ground(spot.at) + Vector3.UP, "verb": spot.verb, "action": &"interact", "patch": spot.job}
+
+
+func _use_patch(job: String) -> void:
+	if _moving or _patch_pending or QuestsUI.other_panel_open(get_tree()): return
+	var row: Dictionary = GameState.side_state[PatchQuests.ID]
+	if job in ["look", "sign"]:
+		_hud.push_log(PatchQuests.sign(row) if job == "sign" else PatchQuests.line("shut"))
+		return
+	if job == "gauge" or (job == "talk" and row.stage == "told"):
+		SideCardUI.open_for(self, PatchQuests.ID, PatchQuests.card.bind("gauge" if job == "gauge" else "stake"))
+		return
+	_patch_pending = true
+	var args: Array = [] if job == "enter" else [PatchQuests.ID, "open" if job == "lift" else "talk"]
+	var answer: Variant = await FarmCommands.request(&"nought_enter" if job == "enter" else &"side_step", args)
+	_patch_pending = false
+	if not is_inside_tree() or _moving: return
+	if job == "enter" and answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(NumberNought.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		for line: String in WellUI.said_by(answer).split("\n"): _hud.push_log(line)
 
 
 ## The crack or the rope, if the player on foot is near one.
@@ -3131,6 +3160,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("cupboard") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_ask_into_cupboard(verb_target()["cupboard"])
+	elif event.is_action_pressed(&"interact") and verb_target().has("patch") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_use_patch(verb_target()["patch"])
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("echo", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 462: into the singing cave, and Nana Bea by the ship
 		_use_echo(str(verb_target()["echo"]))

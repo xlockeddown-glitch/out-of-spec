@@ -373,6 +373,11 @@ static func _cell_hits_box(cell: Vector2i, center: Vector2, half: Vector2) -> bo
 	return low.x < box_max.x and high.x > box_min.x and low.y < box_max.y and high.y > box_min.y
 
 
+## A natural rock, a farm boulder or a big loose rock on this cell.
+static func rock_at(cell: Vector2i, dug: Dictionary, pieces: Dictionary, world_seed: int) -> bool:
+	return _boulder_hit(cell, world_seed) or HillDressing.is_at_rock(cell, world_seed) or SurfaceScatter.ground_edit_problem(cell, _typed(dug), _typed(pieces), world_seed) != ""
+
+
 static func _boulder_hit(cell: Vector2i, world_seed: int) -> bool:
 	var laid: Dictionary = FarmBoulders.layout(world_seed)
 	for id: Variant in laid:

@@ -19185,6 +19185,10 @@ func umbra_ride(post: int, player_id: String = "") -> Dictionary:
 	return UmbraStone.enter(self, _player(player_id), post)
 
 
+func nought_enter(player_id: String = "") -> Dictionary:
+	return NumberNought.enter(self, _player(player_id))
+
+
 # --- The Singing Cave (slice 462) ---------------------------------------------------
 
 ## Each is checked by EchoCase on the host: who, where they stand, which step, and every value.

@@ -158,6 +158,7 @@ static func wall_top(area: WalkArea, cell: Vector2i) -> float:
 		return 0.0
 	if area.id == AiringCupboard.ID: return AiringCupboardRoom.rock_top(area, cell)
 	if area.id == LowerGallery.ID: return LowerGalleryRoom.rock_top(area, cell)
+	if area.id == NumberNought.ID: return NumberNoughtRoom.rock_top(area, cell)
 	if area.id == SingingCave.ID:
 		return SingingCaveRoom.rock_top(cell)
 	if area.id == MaybeYard.ID:

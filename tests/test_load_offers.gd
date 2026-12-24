@@ -267,6 +267,14 @@ static func _before_colder(farm: Node) -> void:
 		"answer": SomewhereCase.total_m(), "improve": "stars", "stone": true, "choice": "stay", "day": 1, "done": true, "delivered": 0}
 
 
+static func _before_patch(farm: Node) -> void:
+	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
+			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
+		_done(farm, id)
+	_done(farm, "door_grease")
+	farm.well_state = preload("res://tests/test_well_site.gd")._state("done", 3, 3)
+
+
 func _cases() -> Array:
 	return [
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
@@ -318,6 +326,7 @@ func _cases() -> Array:
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
 		["seven_watches", _before_watches, "beds_stage", "settled"],
 		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
+		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 	]
 
 

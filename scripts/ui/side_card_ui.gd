@@ -89,6 +89,9 @@ func _refresh() -> void:
 	if shown == _shown:
 		return  # Keep the player's number while friends take readings.
 	if not _shown.is_empty():
+		# A friend can advance the card while our last hint is still visible.
+		if _shown[0] != row.stage:
+			_shell.note.text = ""
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_shown = shown.duplicate(true)
 	_stops = [_close]
