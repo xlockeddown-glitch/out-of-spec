@@ -74,9 +74,11 @@ func _changed() -> void:
 	if ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days) or not ElevatorCar.runs(GameState.elevator_state):
 		queue_free()
 		return
-	_locked = not ElevatorCar.counted(GameState.elevator_state)
-	_buttons[ElevatorCase.TOP].text = "" if _locked else str(DataManager.get_value(ElevatorCase.TABLE, "names/top", ""))
-	_message.text = ElevatorCar.line("locked") if _locked else ""
+	_locked = not ElevatorCar.top_open(GameState.elevator_state)
+	# A counted stop has its name, and still nothing to press.
+	var counted: bool = ElevatorCar.counted(GameState.elevator_state)
+	_buttons[ElevatorCase.TOP].text = str(DataManager.get_value(ElevatorCase.TABLE, "names/top", "")) if counted else ""
+	_message.text = PlayerText.glue(ElevatorCar.line("not_yet" if counted else "locked")) if _locked else ""
 	_wait(_busy)
 
 

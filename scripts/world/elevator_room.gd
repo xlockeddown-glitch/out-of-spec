@@ -193,6 +193,8 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 	var opened: float = 1.0 if running and here and not moving else 0.0
 	if car != null:
 		car.gate(opened)
+		# Once the last stop is counted Merritt has its lamp out, until the car may go there.
+		car.lamps(state.stage != "counted")
 	if rack != null:
 		rack.plates(int(state.weights) / ElevatorCase.PLATE_KG)
 	if second_barometer != null:
