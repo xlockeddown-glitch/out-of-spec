@@ -113,6 +113,10 @@ const BEFORE: Dictionary = {
 	},
 }
 const MORE_TRIANGLES: int = 20000
+## More layouts of the vent maze, whose walls differ from game to game.
+const MAZES: Array[int] = [SEED, 1, 5, 40]
+## `drawn` of the vent maze in each of them, measured like BEFORE.
+const MAZE_DRAWN: Dictionary[int, int] = {SEED: 89258, 1: 89272, 5: 90116, 40: 89280}
 
 
 func _built(id: String) -> WalkAreaScene:
@@ -122,21 +126,24 @@ func _built(id: String) -> WalkAreaScene:
 	return scene
 
 
-## Builds each area on a new game with a known maze, and hands it over. The first problem ends it.
-func _each(check: Callable) -> String:
+## Builds each area on a new game with a known maze, and hands it over; in the other layouts only the maze. The first
+## problem ends it.
+func _each(mazes: Array[int], check: Callable) -> String:
 	var previous: String = WalkAreaScene.area_id
 	var states: Dictionary = GameState.walk_areas
 	var world_seed: int = GameState.world_seed
-	GameState.world_seed = SEED
 	var problem: String = ""
-	for id: String in IDS:
-		GameState.walk_areas = {}
-		var scene: WalkAreaScene = _built(id)
-		problem = check.call(WalkArea.get_area(id), scene)
-		scene.free()
-		if problem != "":
-			problem = "%s: %s" % [id, problem]
-			break
+	for maze: int in mazes:
+		GameState.world_seed = maze
+		for id: String in IDS:
+			if problem != "" or (maze != SEED and id != "vent_maze"):
+				continue
+			GameState.walk_areas = {}
+			var scene: WalkAreaScene = _built(id)
+			problem = check.call(WalkArea.get_area(id), scene)
+			scene.free()
+			if problem != "":
+				problem = "%s, layout %d: %s" % [id, maze, problem]
 	GameState.world_seed = world_seed
 	GameState.walk_areas = states
 	WalkAreaScene.area_id = previous
@@ -187,7 +194,7 @@ func _faces(root: Node, called: String) -> PackedVector3Array:
 
 
 func test_solids_are_the_ones_from_before() -> String:
-	return _each(func(area: WalkArea, scene: WalkAreaScene) -> String:
+	return _each([SEED], func(area: WalkArea, scene: WalkAreaScene) -> String:
 		var now: Dictionary = _measured(area, scene)
 		var before: Dictionary = BEFORE[area.id]
 		for y: int in area.height():
@@ -202,19 +209,20 @@ func test_solids_are_the_ones_from_before() -> String:
 
 
 func test_no_more_draws_and_few_more_triangles() -> String:
-	return _each(func(area: WalkArea, scene: WalkAreaScene) -> String:
+	return _each(MAZES, func(area: WalkArea, scene: WalkAreaScene) -> String:
 		var now: Dictionary = _measured(area, scene)
 		if now.surfaces > BEFORE[area.id].surfaces:
 			return "%d surfaces are drawn, %d before" % [now.surfaces, BEFORE[area.id].surfaces]
-		if now.drawn > BEFORE[area.id].drawn + MORE_TRIANGLES:
-			return "%d triangles are drawn, %d before" % [now.drawn, BEFORE[area.id].drawn]
+		var drawn: int = MAZE_DRAWN[GameState.world_seed] if area.id == "vent_maze" else BEFORE[area.id].drawn
+		if now.drawn > drawn + MORE_TRIANGLES:
+			return "%d triangles are drawn, %d before" % [now.drawn, drawn]
 		return "")
 
 
 ## Seen from above, every wall cell is covered at its own height; its open sides reach the floor; nothing stands higher
 ## than the wall did or out into the way.
 func test_walls_cover_their_cells() -> String:
-	return _each(func(area: WalkArea, scene: WalkAreaScene) -> String:
+	return _each(MAZES, func(area: WalkArea, scene: WalkAreaScene) -> String:
 		var faces: PackedVector3Array = _faces(scene, "CrawlWalls")
 		var by_cell: Dictionary[Vector2i, PackedVector3Array] = {}
 		for i: int in range(0, faces.size(), 3):
@@ -228,8 +236,10 @@ func test_walls_cover_their_cells() -> String:
 			for k: int in 3:
 				var at: Vector3 = faces[i + k]
 				var top: float = 0.0
-				for x: float in [-0.42, 0.42]:
-					for z: float in [-0.42, 0.42]:
+				# Stones and trays at the foot stand out by up to 0.29 m, higher up nothing does by more than 0.1 m.
+				var out: float = 0.3 if at.y < 0.5 else 0.1
+				for x: float in [-out, out]:
+					for z: float in [-out, out]:
 						top = maxf(top, CrawlGround.wall_top(area, _cell_of(area, at + Vector3(x, 0.0, z))))
 				if at.y > top + 0.01:
 					return "the wall stands at %s, where %.2f m was the top" % [at, top]
@@ -248,6 +258,15 @@ func test_walls_cover_their_cells() -> String:
 						var high: float = _height(near, middle + Vector3(dx + 0.003, 0.0, dz + 0.007))
 						if high < top - 0.6:
 							return "cell %s is open to %.2f m at %.1f, %.1f" % [cell, high, dx, dz]
+				# Between two walls there is no slit either.
+				for side: Vector2i in CrawlWalls.SIDE:
+					if CrawlGround.wall_top(area, cell + side) <= 0.0:
+						continue
+					for along: float in [-0.7, -0.35, 0.0, 0.35, 0.7]:
+						var spot := Vector3(side.x, 0.0, side.y) * 0.97 + Vector3(-side.y, 0.0, side.x) * along
+						var high: float = _height(near, middle + spot + Vector3(0.003, 0.0, 0.007))
+						if high < minf(top, CrawlGround.wall_top(area, cell + side)) - 0.6:
+							return "between cell %s and %s the wall is open to %.2f m" % [cell, cell + side, high]
 				for side: Vector2i in CrawlGround.AROUND:
 					var next: Vector2i = cell + side
 					if CrawlGround.wall_top(area, next) > 0.0:
@@ -264,6 +283,89 @@ func test_walls_cover_their_cells() -> String:
 					if eaves > top - 0.1:
 						return "the eaves of cell %s toward %s are square" % [cell, side]
 		return "" if walls > 40 else "only %d walls" % walls)
+
+
+## Where rock has grown over part of a duct, the rock and the bare duct have the same section on both sides of the joint.
+## The flange over the joint hides a few centimeters, no more.
+func test_rock_and_duct_meet() -> String:
+	var joints: int = 0
+	for maze: int in MAZES:
+		var area: WalkArea = VentMaze.for_seed(maze)
+		var by_cell: Dictionary[Vector2i, PackedVector3Array] = _by_cell(area, CrawlWalls.build(area, _tops(area)).get_faces())
+		for y: int in area.height():
+			for x: int in area.width():
+				var cell := Vector2i(x, y)
+				var top: float = CrawlGround.wall_top(area, cell)
+				if top <= 0.0 or not CrawlWalls.is_grown(cell):
+					continue
+				for side: Vector2i in CrawlWalls.SIDE:
+					var next: Vector2i = cell + side
+					if CrawlWalls.is_grown(next) or CrawlGround.wall_top(area, next) != top:
+						continue
+					joints += 1
+					var over := Vector3(side.x, 0.0, side.y)
+					var along := Vector3(-side.y, 0.0, side.x)
+					var joint: Vector3 = area.cell_to_world(cell) + over
+					var rock: PackedVector3Array = by_cell[cell]
+					var duct: PackedVector3Array = by_cell[next]
+					for step: float in [-0.93, -0.8, -0.5, 0.0, 0.5, 0.8, 0.93]:
+						var spot: Vector3 = joint + along * (step + 0.003)
+						var high: float = _height(rock, spot - over * 0.13)
+						var beside: float = _height(duct, spot + over * 0.13)
+						# Where the edge goes straight on along one of them and turns inward on the other, the two fall off
+						# differently. Two bare ducts do as well, by up to 0.18 m.
+						var way := Vector2i(Vector2(-side.y, side.x) * signf(step))
+						var turns: bool = (CrawlGround.wall_top(area, cell + way) > 0.0) != (CrawlGround.wall_top(area, next + way) > 0.0)
+						if absf(high - beside) > (0.22 if turns and absf(step) > 0.6 else 0.06):
+							return "maze %d: the rock on %s is %.2f m high, the duct on %s %.2f m, %.2f m along" % [maze, cell, high, next, beside, step]
+					for hand: int in [-1, 1]:
+						var way := Vector2i(-side.y, side.x) * hand
+						if CrawlGround.wall_top(area, cell + way) > 0.0 or CrawlGround.wall_top(area, next + way) > 0.0:
+							continue
+						for up: float in [0.03, 0.08, 0.15, 0.3, 0.5]:
+							var from: Vector3 = joint + along * hand * 1.6 + Vector3.UP * (up + 0.002)
+							var out: float = _reach(rock, from - over * 0.13, -along * hand)
+							var by: float = _reach(duct, from + over * 0.13, -along * hand)
+							if absf(out - by) > 0.07:
+								return "maze %d: %.2f m up, the rock on %s stands %.2f m further out than the duct on %s" % [maze, up, cell, by - out, next]
+	return "" if joints > 40 else "only %d joints" % joints
+
+
+## CrawlGround's height of every cell.
+func _tops(area: WalkArea) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for y: int in area.height():
+		for x: int in area.width():
+			out.append(CrawlGround.wall_top(area, Vector2i(x, y)))
+	return out
+
+
+## The triangles on and close to each cell.
+func _by_cell(area: WalkArea, faces: PackedVector3Array) -> Dictionary[Vector2i, PackedVector3Array]:
+	var out: Dictionary[Vector2i, PackedVector3Array] = {}
+	for i: int in range(0, faces.size(), 3):
+		var heart: Vector3 = (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		var cells: Array[Vector2i] = []
+		for x: float in [-0.5, 0.5]:
+			for z: float in [-0.5, 0.5]:
+				var cell: Vector2i = _cell_of(area, heart + Vector3(x, 0.0, z))
+				if cell not in cells:
+					cells.append(cell)
+		for cell: Vector2i in cells:
+			if not out.has(cell):
+				out[cell] = PackedVector3Array()
+			out[cell].append_array(faces.slice(i, i + 3))
+	return out
+
+
+## How far the nearest triangle is from a spot, INF for none.
+func _reach(faces: PackedVector3Array, from: Vector3, way: Vector3) -> float:
+	var best: float = INF
+	for i: int in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, way, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null:
+			best = minf(best, from.distance_to(hit as Vector3))
+	return best
 
 
 func _cell_of(area: WalkArea, at: Vector3) -> Vector2i:
@@ -285,7 +387,7 @@ func _height(faces: PackedVector3Array, over: Vector3) -> float:
 
 func test_no_bare_boxes_left() -> String:
 	var seen: Dictionary[String, int] = {}
-	var problem: String = _each(func(_area: WalkArea, scene: WalkAreaScene) -> String:
+	var problem: String = _each([SEED], func(_area: WalkArea, scene: WalkAreaScene) -> String:
 		for called: String in ["CrawlWalls", "RuinStairs*", "Fan*"]:
 			for part: MeshInstance3D in scene.find_children(called, "MeshInstance3D", true, false):
 				seen[called] = seen.get(called, 0) + 1
@@ -326,11 +428,13 @@ func test_seal_water_stays_in_its_room() -> String:
 			var spot := Vector2(points[i].x + at.x, points[i].z + at.z)
 			if not box.grow(0.001).has_point(spot) or points[i].y + at.y > 0.03:
 				return "The water of room %d leaves its room at %s." % [room, spot]
-			if tints[i].a < 0.01:
-				var gap: float = minf(minf(spot.x - box.position.x, box.end.x - spot.x), minf(spot.y - box.position.y, box.end.y - spot.y))
+			# Only along the middle of each side: near the corners a plain rounded sheet is far from the box as well.
+			var off: Vector2 = (spot - box.get_center()).abs() / (box.size * 0.5)
+			if tints[i].a < 0.01 and minf(off.x, off.y) < 0.24 and maxf(off.x, off.y) > 0.3:
+				var gap: float = (1.0 - off.x) * box.size.x * 0.5 if off.x > off.y else (1.0 - off.y) * box.size.y * 0.5
 				nearest = minf(nearest, gap)
 				farthest = maxf(farthest, gap)
-		if farthest - nearest < 0.5:
+		if not farthest - nearest > 0.5:
 			return "The edge of the water of room %d is straight." % room
 		var area: float = 0.0
 		var faces: PackedVector3Array = mesh.get_faces()
@@ -348,9 +452,12 @@ func test_arches_stand_out() -> String:
 	var mesh: Mesh = (holder.get_child(0) as MeshInstance3D).mesh
 	holder.free()
 	var pale: int = 0
-	var dark: int = 0
+	var bands: int = 0
 	for surface: int in mesh.get_surface_count():
-		for tint: Color in mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]:
-			pale += 1 if tint.get_luminance() > 0.55 else 0
-			dark += 1 if tint.get_luminance() < 0.4 else 0
-	return "" if pale > 100 and dark > 100 else "An arch has %d pale points and %d dark ones." % [pale, dark]
+		var parts: Array = mesh.surface_get_arrays(surface)
+		for i: int in parts[Mesh.ARRAY_VERTEX].size():
+			var light: float = parts[Mesh.ARRAY_COLOR][i].get_luminance()
+			pale += 1 if light > 0.55 else 0
+			# The feet are dark stone, so the bands count only above them.
+			bands += 1 if light < 0.4 and parts[Mesh.ARRAY_VERTEX][i].y > 1.0 else 0
+	return "" if pale > 100 and bands > 60 else "An arch has %d pale points and %d dark ones above its feet." % [pale, bands]

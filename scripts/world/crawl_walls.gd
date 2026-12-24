@@ -10,7 +10,7 @@ extends RefCounted
 ## Nothing is drawn higher than the wall's own top; the skin lies this far under it, and the ribs reach it, m.
 const LIFT_M: float = 0.045
 ## How far the eaves are rounded, m.
-const ROUND_M: Dictionary[String, float] = {"ruin": 0.22, "duct": 0.34, "rock": 0.36, "fan": 0.2}
+const ROUND_M: Dictionary[String, float] = {"ruin": 0.22, "duct": 0.34, "rock": 0.34, "fan": 0.2}
 const ARC: Array[float] = [0.0, 0.52, 1.05, PI / 2.0]
 ## A foot starts a little under the floor, m.
 const UNDER_M: float = 0.05
@@ -43,6 +43,8 @@ const SAND := Color("8f7a6b")
 const DUCT := Color("8a9ea3")
 const DUCT_PALE := Color("b3c0bf")
 const DUCT_FOOT := Color("4a5259")
+## How far the foot of a duct stands in, m.
+const DUCT_FOOT_IN: float = -0.09
 const FLANGE := Color("b98a4c")
 ## No alpha: crawl_wall.gdshader draws rock there.
 const ROCK := Color("84656a00")
@@ -113,7 +115,7 @@ static func _draw_stairs(w: CrawlWalls) -> void:
 
 static func _draw_fan(w: CrawlWalls) -> void:
 	var top: float = WalkArea.WALL_H_M - 0.05
-	_draw_cell(w, "fan", top, [0.0, 0.0, 0.0, 0.0], [false, false, false, false], false, [false, false, false, false])
+	_draw_cell(w, "fan", top, [0.0, 0.0, 0.0, 0.0], [false, false, false, false], false, [false, false, false, false], [false, false, false, false])
 	var mouth := Vector3.UP * (top - LIFT_M)
 	_draw_plate(w, Vector2(0.78, 0.78), 0.004, 0.775, VentLook.BOWL, Transform3D(UPWARD, mouth))
 	var first: int = w._verts.size()
@@ -187,10 +189,15 @@ func _stamp(cell: Vector2i, at: Vector3) -> void:
 	if grown:
 		for side: int in 4:
 			shape += 32768 << side if is_grown(cell + SIDE[side]) else 0
+			var corner := Vector2i(CORNER[side])
+			for next: Vector2i in [Vector2i(corner.x, 0), Vector2i(0, corner.y), corner]:
+				if _tops[here + next.y * _wide + next.x] > 0.0 and not is_grown(cell + next):
+					shape |= 524288 << side
 	if not _pieces.has(shape):
 		var notch: Array[bool] = [shape & 2048 != 0, shape & 4096 != 0, shape & 8192 != 0, shape & 16384 != 0]
 		var beside: Array[bool] = [shape & 32768 != 0, shape & 65536 != 0, shape & 131072 != 0, shape & 262144 != 0]
-		_keep(shape, _draw_cell.bind(KINDS[shape & 3], top, open, notch, holed, beside))
+		var plain: Array[bool] = [shape & 524288 != 0, shape & 1048576 != 0, shape & 2097152 != 0, shape & 4194304 != 0]
+		_keep(shape, _draw_cell.bind(KINDS[shape & 3], top, open, notch, holed, beside, plain))
 	_add(_pieces[shape], at)
 	if open[RIGHT] < 0.0 and _tops[here + 1] == top and not (grown and is_grown(cell + Vector2i.RIGHT)):
 		_band("flange" if _vent else "rib" if _pick(cell, 3, 3) == 0 else "seam", RIGHT, top, _open_to(top, minf(_tops[here - _wide], _tops[here - _wide + 1])), _open_to(top, minf(_tops[here + _wide], _tops[here + _wide + 1])), 1.0, at)
@@ -332,8 +339,9 @@ static func _lines(low: bool, high: bool, round_m: float, holed: bool, lumpy: bo
 
 
 ## One cell: its rounded top, and the sides that are open. `open` is how low each side of SIDE is open to (-1: joined),
-## `notch` where only the corner between two joined sides is open.
-static func _draw_cell(w: CrawlWalls, kind: String, top: float, open: Array[float], notch: Array[bool], holed: bool, beside: Array[bool]) -> void:
+## `notch` where only the corner between two joined sides is open. For rock, `beside` is the sides it goes on over, and
+## `plain` the corners it shares with a bare duct.
+static func _draw_cell(w: CrawlWalls, kind: String, top: float, open: Array[float], notch: Array[bool], holed: bool, beside: Array[bool], plain: Array[bool]) -> void:
 	var round_m: float = ROUND_M[kind]
 	var crown: float = top - LIFT_M
 	var lumpy: bool = kind == "rock"
@@ -348,7 +356,7 @@ static func _draw_cell(w: CrawlWalls, kind: String, top: float, open: Array[floa
 			sides.append(k)
 		if notch[k] or open[0 if CORNER[k].x < 0 else 1] == 0.0 and open[2 if CORNER[k].y < 0 else 3] == 0.0:
 			corners.append(k)
-	var edges: Array[Array] = [[], [], [], []]  # Points along each open side, and the way out at each.
+	var edges: Array[Array] = [[], [], [], []]  # Points along each open side, the way out at each, and how free it is.
 	var first: int = w._verts.size()
 	for z: float in zs:
 		for x: float in xs:
@@ -387,11 +395,17 @@ static func _draw_cell(w: CrawlWalls, kind: String, top: float, open: Array[floa
 			if holed and maxf(absf(x), absf(z)) < 0.6:
 				at.y = crown - 0.24
 				shade = INSIDE
+			var free: float = 1.0  # 0 where the rock meets a bare duct and has to have its section, 1 away from it.
 			if lumpy:
 				var dip: float = 0.0
-				for side: int in 4:
-					if beside[side]:
-						dip = maxf(dip, 0.17 * (1.0 - smoothstep(0.0, 0.62, gaps[side])))
+				for k: int in 4:
+					if beside[k]:
+						dip = maxf(dip, 0.17 * (1.0 - smoothstep(0.0, 0.62, gaps[k])))
+					elif open[k] < 0.0:
+						free = minf(free, smoothstep(0.0, 0.6, gaps[k]))
+					if plain[k]:
+						free = minf(free, smoothstep(0.0, 0.6, maxf(gaps[0 if CORNER[k].x < 0 else 1], gaps[2 if CORNER[k].y < 0 else 3])))
+				dip *= free
 				var inner: float = clampf(minf(minf(gaps[0], gaps[1]), minf(gaps[2], gaps[3])) * 2.0, 0.0, 1.0)
 				var lump: float = 0.13 * inner * (0.5 + 0.5 * sin(x * 3.1 + 0.7) * cos(z * 2.7 + 2.0))
 				at.y -= dip + lump
@@ -399,7 +413,7 @@ static func _draw_cell(w: CrawlWalls, kind: String, top: float, open: Array[floa
 				shade = shade.darkened(dip * 1.6 + lump * 0.9)
 			for side: int in sides:
 				if gaps[side] < 0.0001:
-					edges[side].append([at, out if near < round_m else Vector3(SIDE[side].x, 0.0, SIDE[side].y)])
+					edges[side].append([at, out if near < round_m else Vector3(SIDE[side].x, 0.0, SIDE[side].y), free])
 			w._point(at, way, shade)
 	w._net(first, xs.size(), zs.size())
 	for side: int in sides:
@@ -407,11 +421,14 @@ static func _draw_cell(w: CrawlWalls, kind: String, top: float, open: Array[floa
 		if side in [LEFT, UP]:
 			rows = [rows[0], rows[-1]]
 		first = w._verts.size()
-		for row: Array in rows:
+		for j: int in rows.size():
+			var row: Array = rows[j]
+			# At a joint the rock's foot goes in as far as the duct's.
+			var foot: float = DUCT_FOOT_IN if lumpy and j == 0 and open[side] == 0.0 else 0.0 if lumpy else row[1]
 			for edge: Array in edges[side]:
 				var at: Vector3 = edge[0]
 				# The last row is the top's own edge, so that nothing gapes between them.
-				w._point(Vector3(at.x, minf(row[0], at.y) if row != rows[-1] else at.y, at.z) + edge[1] * float(row[1]), edge[1] + Vector3.UP * float(row[3]), row[2])
+				w._point(Vector3(at.x, minf(row[0], at.y) if row != rows[-1] else at.y, at.z) + edge[1] * lerpf(foot, row[1], edge[2]), edge[1] + Vector3.UP * float(row[3]), row[2])
 		w._net(first, edges[side].size(), rows.size())
 
 
@@ -424,10 +441,10 @@ static func _side_rows(kind: String, eaves: float, low: float, round_m: float) -
 		"ruin":
 			return [[-UNDER_M, 0.05, HULL_KICK, 0.0], [0.13, 0.05, HULL_KICK, 0.3], [0.17, 0.0, HULL_KICK, 0.6], [0.18, 0.0, tint, 0.0], [eaves, 0.0, tint, 0.0]]
 		"duct":
-			return [[-UNDER_M, -0.09, DUCT_FOOT, -0.4], [0.1, -0.07, DUCT_FOOT, -0.7], [0.21, 0.0, tint, -0.2], [eaves, 0.0, tint, 0.0]]
+			return [[-UNDER_M, DUCT_FOOT_IN, DUCT_FOOT, -0.4], [0.1, -0.07, DUCT_FOOT, -0.7], [0.21, 0.0, tint, -0.2], [eaves, 0.0, tint, 0.0]]
 		"fan":
 			return [[-UNDER_M, 0.0, tint.darkened(0.3), 0.0], [eaves, 0.0, tint, 0.0]]
-	return [[-UNDER_M, 0.13, ROCK.darkened(0.2), 0.3], [0.16, 0.08, ROCK, 0.35], [eaves, 0.0, ROCK, 0.1]]
+	return [[-UNDER_M, 0.13, ROCK.darkened(0.2), 0.3], [0.21, 0.07, ROCK, 0.35], [eaves, 0.0, ROCK, 0.1]]
 
 
 ## A strip that follows the wall's section over a joint: a dark seam, a raised rib, or a duct's flange. `ends` is how low
