@@ -17,6 +17,7 @@ const MOST_PROP_TRIANGLES: int = 8000
 const MOST_PROP_BYTES: int = 250 * 1024
 const MOST_ROBOT_TRIANGLES: int = 30000
 const MOST_ROBOT_SURFACES: int = 30
+const PAINTER_SCALE: float = 0.05
 ## What a robot is nothing without; the game's own list has to agree.
 const NEEDED: Array[String] = ["robot__Body", "robot__Frame", "robot__Lamp", "eyes"]
 ## How much bigger or smaller than the old piece, how far off its middle, and how far off the floor.
@@ -321,7 +322,7 @@ func test_the_painter_has_the_new_robots_face() -> String:
 			return "It has %d surfaces." % surfaces
 		# The older one, beside it, for its size.
 		var old := (load(OLD_PAINTER) as PackedScene).instantiate() as Node3D
-		old.scale = Vector3.ONE * MaybeRoom.PAINTER_VOXEL_M
+		old.scale = Vector3.ONE * PAINTER_SCALE
 		var beside := Node3D.new()
 		spot.add_child(beside)
 		beside.add_child(old)
