@@ -112,3 +112,39 @@ func test_dial_needle_stays_inside_the_numbers() -> String:
 				problem = "At %d Pa the needle crosses the %d Pa number." % [pa, mark * 100]
 	dial.free()
 	return problem
+
+
+func _projected_mesh(camera: Camera3D, mesh: MeshInstance3D) -> Rect2:
+	var bounds: AABB = mesh.get_aabb()
+	var box := Rect2(camera.unproject_position(mesh.to_global(bounds.position)), Vector2.ZERO)
+	for corner: int in range(1, 8):
+		box = box.expand(camera.unproject_position(mesh.to_global(bounds.get_endpoint(corner))))
+	return box
+
+
+func test_lobby_exit_words_clear_the_rack_and_wall() -> String:
+	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
+	return await ui._text._at(1.0, func() -> String:
+		return await ui._in_room(ElevatorRooms.LOBBY_ID, "running", func(scene: WalkAreaScene) -> String:
+			var camera: Camera3D = scene.camera
+			var hatch: ZoomLabel
+			for child: Node in scene._root.get_children():
+				if child is ZoomLabel and child.text == scene.area.exit_text.to_upper():
+					hatch = child
+			if hatch == null:
+				return "The lobby has no canyon exit sign."
+			var sign_box: Rect2 = hatch.box_on(camera)
+			var rack_box: Rect2 = _projected_mesh(camera, scene._elevator.rack.parts["body"])
+			for mesh: Node in scene._elevator.rack.find_children("*", "MeshInstance3D", true, false):
+				if mesh.is_visible_in_tree():
+					rack_box = rack_box.merge(_projected_mesh(camera, mesh))
+			var dx: float = maxf(maxf(sign_box.position.x - rack_box.end.x, rack_box.position.x - sign_box.end.x), 0.0)
+			var dy: float = maxf(maxf(sign_box.position.y - rack_box.end.y, rack_box.position.y - sign_box.end.y), 0.0)
+			var pixels: Vector2 = Vector2(1600, 900) / camera.get_viewport().get_visible_rect().size
+			var gap: float = (Vector2(dx, dy) * pixels).length()
+			var half: Vector2 = Vector2(scene.area.width() - 2, scene.area.height() - 2) * WalkArea.CELL_M / 2.0
+			var left: float = camera.unproject_position(Vector3(-half.x, 0.0, half.y)).x
+			var inside: float = (sign_box.position.x - left) * pixels.x
+			return "" if gap >= 20.0 and inside >= 0.0 else "Rack gap %.1f px, sign %.1f px inside the left wall at 1600 × 900." % [gap, inside]
+		)
+	)
