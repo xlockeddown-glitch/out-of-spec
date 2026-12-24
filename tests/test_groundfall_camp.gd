@@ -74,6 +74,9 @@ func test_the_site_is_flat_open_ground() -> String:
 
 func test_the_site_is_15_m_from_every_other_quest_place() -> String:
 	var foot: Rect2 = _ground()
+	# The crack belongs to the camp and needs room beside the yard.
+	if foot.grow(3.0).intersects(CupboardCrack.footprint()):
+		return "The camp rock is too close to the yard."
 	var places: Dictionary[String, Vector2] = { "claim": ClaimCase.CENTER, "ruin": ColonyRuin.ENTRANCE_AT, "shed": MaybeShed.ENTRANCE_AT,
 		"pump": RiverPump.PUMP_AT, "meter": RiverPump.METER_AT, "relay": Terrain.RELAY, "terminal": Shuttle.TERMINAL_AT,
 		"landing slab": LandingDressing.SLAB_AT, "door": DoorGrease.spot() }

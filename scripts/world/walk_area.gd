@@ -156,6 +156,7 @@ static func _build() -> void:
 	_registry[QuietHouse.ID] = QuietHouse.build()
 	_registry[BurrowEnd.ID] = BurrowEnd.build()
 	_registry[SingingCave.ID] = SingingCave.build()
+	_registry[AiringCupboard.ID] = AiringCupboard.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -338,6 +339,9 @@ func targets() -> Array:
 	if id == BurrowEnd.ID:
 		for station: String in BurrowEnd.CELLS:
 			out.append(["burrow_end", station, BurrowEnd.CELLS[station]])
+	if id == AiringCupboard.ID:
+		for spot: String in AiringCupboard.CELLS:
+			out.append(["cupboard", spot, AiringCupboard.CELLS[spot]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])
