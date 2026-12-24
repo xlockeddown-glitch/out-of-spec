@@ -51,6 +51,22 @@ func test_share_line_reaches_both_ticks_and_skips_the_words() -> String:
 	return problem
 
 
+func test_matched_words_allow_for_barometer_scatter() -> String:
+	var nominal: float = ElevatorCase.num("air/second_offset_pa")
+	var differences: Dictionary = {}
+	for seed_value: int in [13, 443, 8041]:
+		for minute: int in 200:
+			var first: int = ElevatorCase.read_pa(seed_value, ElevatorCase.LOBBY, ElevatorCase.FIRST, true, minute, -1)
+			var second: int = ElevatorCase.read_pa(seed_value, ElevatorCase.LOBBY, ElevatorCase.SECOND, true, minute, -1)
+			var difference: int = second - first
+			if absf(difference - nominal) > 3.0:
+				return "The same-minute readings differed by %d Pa." % difference
+			differences[difference] = true
+	if differences.size() < 2:
+		return "The second meter always read exactly the same amount higher."
+	return "" if "about" in ElevatorSheet.line("matched").to_lower() else "The match claims an exact difference."
+
+
 func test_port_rows_keep_the_buttons_still() -> String:
 	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
 	return await ui._text._at(1.0, func() -> String:

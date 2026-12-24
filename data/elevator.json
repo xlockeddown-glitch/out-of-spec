@@ -170,7 +170,7 @@
       "recorder_on": "Stop the recorder before holding the second barometer.",
       "not_holder": "You are not holding the second barometer.",
       "met": "They have met.",
-      "matched": "Twenty pascals high. Now the sheet knows.",
+      "matched": "About twenty pascals high. Now the sheet knows.",
       "match_missing": "Read both barometers at the lobby port within 5 minutes of each other.",
       "match_wrong": "Look at the two again. Which one is higher?",
       "no_tape": "The recorder is not running.",
