@@ -246,10 +246,10 @@ vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward, out fl
 		stone_high *= smoothstep(0.0, 0.09, edge);
 		// Dirt drifts over the rim here and there, and lies thin in low places.
 		float blown = value_noise(at * 0.55 + 61.0) * 0.72 + value_noise(at * 2.3 + 15.0) * 0.28;
-		float drift = blown - 0.50 - 0.42 * clamp(edge * 2.0, 0.0, 1.0);
+		float drift = min((blown - 0.5) * 4.0, 0.62) + 0.10 - 1.1 * edge - 0.45 * smoothstep(0.30, 0.50, edge);
 		float heaped = smoothstep(0.0, 0.05, drift);
 		stonework *= 1.0 - 0.22 * smoothstep(-0.05, 0.0, drift);
-		vec3 dirt = mix(cute_sand.rgb, cute_rim.rgb, 0.30) * (1.0 + 0.2 * grain);
+		vec3 dirt = mix(cute_sand.rgb, cute_rim.rgb, 0.45) * (0.94 + 0.2 * grain) * mix(1.0, 0.86, smoothstep(0.12, 0.0, drift));
 		stonework = mix(stonework, dirt, heaped);
 		sand = mix(sand, stonework, mix(0.90, 1.0, heaped) * laid);
 		high = laid * mix(stone_high, 0.075 + 0.35 * max(drift, 0.0), smoothstep(-0.01, 0.09, drift));
