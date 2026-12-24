@@ -51,7 +51,7 @@ func _on(body: Callable, trip: bool = true) -> String:
 
 
 ## Every half meter of town one can walk to from the shuttle, as Vector2(right, away) -> true.
-func _walkable(hub: HullabalooHub) -> Dictionary[Vector2, bool]:
+func _walkable(hub: HullabalooHub, footnotes: bool = false) -> Dictionary[Vector2, bool]:
 	await _tree().physics_frame
 	await _tree().physics_frame
 	var space: PhysicsDirectSpaceState3D = hub.get_world_3d().direct_space_state
@@ -67,7 +67,8 @@ func _walkable(hub: HullabalooHub) -> Dictionary[Vector2, bool]:
 		var at: Vector2 = open.pop_back()
 		for way: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 			var next: Vector2 = at + way * CELL_M
-			if seen.has(next) or next.length() > HullabalooTown.WALK_M:
+			if seen.has(next) or (next.length() > HullabalooTown.WALK_M
+					and not (footnotes and next.distance_to(Footnotes.MIDDLE) <= Footnotes.RADIUS_M)):
 				continue
 			ask.transform = Transform3D(Basis.IDENTITY, HullabalooTown.spot(next, 0.7))
 			if space.intersect_shape(ask, 1).is_empty():
@@ -116,6 +117,11 @@ func test_one_can_walk_up_to_everything_and_out_to_the_rim() -> String:
 				return "The rim at %s can't be reached." % rim
 		if cells.size() < 6000:
 			return "There is too little room to walk: %d cells." % cells.size()
+		var room: Dictionary = CoopWalkers.moon_rooms()[Shuttle.HULLABALOO]
+		var whole: Dictionary[Vector2, bool] = await _walkable(hub, true)
+		for at: Vector2 in Footnotes.SPOTS.values() + Footnotes.READ + [Footnotes.LANDING, Footnotes.LAUNCH, Footnotes.BY_POLE]:
+			if not whole.has(at) or not CoopWalkers._in_moon_walls(HullabalooTown.spot(at), room):
+				return "A host and a friend must both reach %s." % at
 		return "")
 
 
@@ -126,6 +132,9 @@ func test_friends_are_seen_on_all_of_it() -> String:
 		var at: Vector3 = HullabalooTown.spot(Vector2.from_angle(TAU * step / 72.0) * HullabalooTown.WALK_M)
 		if absf(at.x) > half.x or absf(at.z) > half.y:
 			return "%s is out of what the host takes." % at
+		var field: Vector2 = Footnotes.MIDDLE + Vector2.from_angle(TAU * step / 72.0) * Footnotes.RADIUS_M
+		if not CoopWalkers._in_moon_walls(HullabalooTown.spot(field), CoopWalkers.moon_rooms()[Shuttle.HULLABALOO]):
+			return "%s in the field is out of what the host takes." % field
 	return ""
 
 

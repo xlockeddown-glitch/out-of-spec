@@ -106,6 +106,7 @@ static func build(parent: Node3D) -> HullabalooTown:
 	town._billboards()
 	town._lamps()
 	town._outside()
+	Footnotes.build(town)
 	town.window.furnish(town)
 	return town
 
@@ -113,6 +114,18 @@ static func build(parent: Node3D) -> HullabalooTown:
 ## Where (right, away) is, in the hub's own directions.
 static func spot(at: Vector2, up: float = 0.0) -> Vector3:
 	return Vector3(at.x, up, -at.y).rotated(Vector3.UP, deg_to_rad(TURN_DEG))
+
+
+## Project only outside the union, so either side of the opening stays level.
+static func hold(flat: Vector2) -> Vector2:
+	var middle := Footnotes.center_xz()
+	var from_town := flat.length() - WALK_M
+	var from_field := flat.distance_to(middle) - Footnotes.RADIUS_M
+	if minf(from_town, from_field) <= 0.0:
+		return flat
+	if from_town <= from_field:
+		return flat.limit_length(WALK_M)
+	return middle + (flat - middle).limit_length(Footnotes.RADIUS_M)
 
 
 static func paint(color: Color) -> StandardMaterial3D:
@@ -278,7 +291,7 @@ func _words(text: String, at: Vector3, font_px: int, color: Color, parent: Node3
 
 ## Craters: where, and how wide.
 const PITS: Array[Vector3] = [Vector3(22.5, 13.0, 2.2), Vector3(-23.5, 9.0, 2.8), Vector3(-19.5, -13.5, 2.0), Vector3(4.5, -25.0, 2.6),
-	Vector3(17.5, -19.0, 1.6), Vector3(6.0, 25.0, 1.7), Vector3(-34.0, -9.0, 4.0), Vector3(-12.0, -36.0, 4.5), Vector3(28.0, -32.0, 5.0),
+	Vector3(17.5, -19.0, 1.6), Vector3(6.0, 25.0, 1.7), Vector3(-34.0, -9.0, 4.0), Vector3(-12.0, -36.0, 4.5),
 	Vector3(43.0, 6.0, 4.0), Vector3(-42.0, 8.0, 3.4), Vector3(3.8, -5.0, 0.8), Vector3(-4.6, 4.2, 0.6), Vector3(4.8, -14.2, 1.1)]
 
 
@@ -346,6 +359,7 @@ func _paving(found: Dictionary) -> void:
 			if _is_clear(at, wide, kept):
 				pits.append(_stand(at, i * 50.0, Vector3(wide, 1.0, wide)))
 	_many(found, "craterlet", pits)
+	kept.append(Vector3(Footnotes.LANDING.x, Footnotes.LANDING.y, 2.0))
 	var pebbles: Array[Transform3D] = []
 	var tufts: Array[Transform3D] = []
 	for i: int in 64:
@@ -840,6 +854,11 @@ func _outside() -> void:
 	for part_name: String in places:
 		var where: Array[Transform3D] = []
 		where.assign(places[part_name])
+		# Pick every rock first. Its shape depends on how many came before it.
+		if part_name.begins_with("far_"):
+			where = where.filter(func(rock: Transform3D) -> bool:
+				var at := Vector2(rock.origin.x, -rock.origin.z)
+				return at.distance_to(Footnotes.MIDDLE) > Footnotes.RADIUS_M + 1.9 * rock.basis.x.length())
 		_many(found, part_name, where)
 	_mars()
 
