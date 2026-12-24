@@ -624,7 +624,10 @@ func _light() -> String:
 		return "No sunlight"
 	var env: Environment = room.get_node("Sky").environment
 	if not env.adjustment_enabled or not is_equal_approx(sun.shadow_blur, CuteLook.SHADOW_BLUR):
-		return "The walking camera dressed a different scene's light"
+		return "The ledge needs its own camera lighting"
+	var preview := room.find_child("StudioEnv", true, false) as WorldEnvironment
+	if preview == null or preview.environment == env or preview.environment.adjustment_enabled:
+		return "The walking camera changed the suit preview"
 	var sky: Node3D = room.camera.get_node("Umbra")
 	var disk: MeshInstance3D = sky.get_node("Mars")
 	var stars: MeshInstance3D = sky.get_node("Stars")

@@ -199,6 +199,8 @@ func open(parent: WalkAreaScene) -> void:
 	name = "Ledge"
 	scene._root = self
 	scene.add_child(self)
+	# The picker also has lights in a preview viewport. Put ours first.
+	ring.setup_light(scene)
 	scene.state = WalkAreaState.new(scene.area)
 	scene.pieces = WalkAreaPieces.new(scene)
 	scene._build_side_doors()
@@ -220,7 +222,6 @@ func open(parent: WalkAreaScene) -> void:
 	_trips_changed()
 	_ground()
 	_fittings()
-	ring.setup_light(scene)
 	_walk()
 	ring.setup(scene)
 	tick(0.0)
