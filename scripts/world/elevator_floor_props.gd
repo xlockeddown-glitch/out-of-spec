@@ -103,6 +103,78 @@ const LIGHTS: Dictionary[String, Array] = {
 	"f5": [[Vector3(-4.2, 2.6, -1.0), WARM, 0.9, 6.5], [Vector3(3.2, 2.4, 0.3), WARM, 0.8, 6.0]],
 	"top": [[Vector3(3.8, 2.4, -0.6), WARM, 0.7, 6.5], [Vector3(-3.4, 2.4, 1.4), WARM, 0.45, 6.0]],
 }
+## The blocks that stand in for a piece's parts when its model cannot be read, where one block as big as the
+## piece would hide a lit part, a marker or whoever sits there. In the piece's own frame.
+const BLOCKS: Dictionary[String, Dictionary] = {
+	"wall_lamp": {"body": [AABB(Vector3(-0.13, -0.20, 0), Vector3(0.26, 0.40, 0.25))]},
+	"seed_trays": {
+		"body": [
+			AABB(Vector3(-1.78, 0, -0.70), Vector3(3.56, 0.80, 1.38)), AABB(Vector3(-1.46, 0.7, -0.19), Vector3(0.12, 1.45, 0.12)),
+			AABB(Vector3(1.34, 0.7, -0.19), Vector3(0.12, 1.45, 0.12)),
+		],
+		"lamps": [AABB(Vector3(-1.35, 1.68, -0.23), Vector3(2.70, 0.23, 0.20))],
+	},
+	"hotel_window": {
+		"body": [
+			AABB(Vector3(-2.12, 0, -0.44), Vector3(4.24, 0.42, 0.44)), AABB(Vector3(-2.12, 2.25, -0.44), Vector3(4.24, 0.40, 0.61)),
+			AABB(Vector3(-2.12, 0.3, -0.44), Vector3(0.22, 2.1, 0.20)), AABB(Vector3(1.90, 0.3, -0.44), Vector3(0.22, 2.1, 0.20)),
+		],
+		"view": [AABB(Vector3(-1.92, 0.38, -0.40), Vector3(3.84, 1.88, 0.05))],
+	},
+	"armchair": {"body": [AABB(Vector3(-0.47, 0, -0.47), Vector3(0.94, 0.42, 0.88)), AABB(Vector3(-0.47, 0.3, -0.47), Vector3(0.94, 0.74, 0.22))]},
+	"love_seat": {"body": [AABB(Vector3(-0.80, 0, -0.46), Vector3(1.60, 0.42, 0.84)), AABB(Vector3(-0.80, 0.3, -0.46), Vector3(1.60, 0.50, 0.22))]},
+	"bed": {"body": [AABB(Vector3(-0.85, 0, -1.05), Vector3(1.70, 0.55, 2.10)), AABB(Vector3(-0.85, 0.4, -1.05), Vector3(1.70, 0.61, 0.14))]},
+	"hotel_sign": {"body": [AABB(Vector3(-1.14, -0.29, 0), Vector3(2.28, 0.65, 0.07))]},
+	"tips_jar": {
+		"body": [AABB(Vector3(-0.115, 0, -0.115), Vector3(0.23, 0.03, 0.23)), AABB(Vector3(-0.065, 0.075, 0.10), Vector3(0.13, 0.076, 0.012))],
+		"glass": [AABB(Vector3(-0.105, 0.02, -0.105), Vector3(0.21, 0.225, 0.21))],
+	},
+	# Four panes and no top: whoever lives in it has the space inside, also with the lid up.
+	"bell_case": {
+		"body": [AABB(Vector3(-0.60, 0, -0.30), Vector3(1.20, 0.183, 0.60))],
+		"glass": [
+			AABB(Vector3(-0.59, 0.17, 0.27), Vector3(1.18, 0.47, 0.02)), AABB(Vector3(-0.59, 0.17, -0.29), Vector3(1.18, 0.47, 0.02)),
+			AABB(Vector3(-0.59, 0.17, -0.27), Vector3(0.02, 0.47, 0.54)), AABB(Vector3(0.57, 0.17, -0.27), Vector3(0.02, 0.47, 0.54)),
+		],
+		"bulb": [AABB(Vector3(0.30, 0.636, -0.15), Vector3(0.16, 0.045, 0.16))],
+		"lid": [AABB(Vector3(-0.60, 0.65, -0.30), Vector3(1.20, 0.10, 0.60))],
+	},
+	"padded_door": {
+		"body": [
+			AABB(Vector3(-1.24, 0.09, -0.15), Vector3(2.48, 2.24, 0.34)), AABB(Vector3(-1.24, 0, -0.15), Vector3(0.24, 0.2, 0.34)),
+			AABB(Vector3(1.00, 0, -0.15), Vector3(0.24, 0.2, 0.34)),
+		],
+		"light": [AABB(Vector3(-1.02, 0.03, 0), Vector3(2.04, 0.07, 0.05))],
+	},
+	"instrument_cases": {"body": [AABB(Vector3(-1.09, 0, -0.33), Vector3(2.18, 1.86, 0.54))]},
+	"radio_bench": {"body": [AABB(Vector3(-1.37, 0, -0.40), Vector3(2.74, 0.80, 0.82)), AABB(Vector3(-1.37, 0.7, -0.40), Vector3(2.74, 0.94, 0.605))]},
+	"headphones": {"body": [AABB(Vector3(-0.174, -0.375, -0.064), Vector3(0.348, 0.385, 0.128))]},
+	"sunrise_window": {
+		"body": [
+			AABB(Vector3(-2.12, 0, -0.01), Vector3(4.24, 0.54, 0.42)), AABB(Vector3(-2.12, 2.70, -0.01), Vector3(4.24, 0.17, 0.30)),
+			AABB(Vector3(-2.12, 0.4, -0.01), Vector3(0.20, 2.4, 0.30)), AABB(Vector3(1.92, 0.4, -0.01), Vector3(0.20, 2.4, 0.30)),
+		],
+		"sky": [AABB(Vector3(-1.94, 0.52, 0), Vector3(3.88, 2.20, 0.012))],
+		"land": [AABB(Vector3(-1.93, 0.52, 0.01), Vector3(3.86, 0.60, 0.05))],
+		"homes": [AABB(Vector3(-0.41, 0.755, 0.05), Vector3(0.88, 0.066, 0.02))],
+	},
+	"kettle": {
+		"body": [AABB(Vector3(-0.47, 0, -0.31), Vector3(0.94, 0.72, 0.66)), AABB(Vector3(-0.20, 0.70, -0.16), Vector3(0.42, 0.53, 0.36))],
+		"steam": [AABB(Vector3(0.195, 1.14, -0.06), Vector3(0.24, 0.36, 0.14))],
+	},
+	# The bulb looks out under the shade.
+	"lamp": {
+		"body": [AABB(Vector3(-0.23, 0, -0.23), Vector3(0.46, 0.05, 0.46)), AABB(Vector3(-0.03, 0, -0.03), Vector3(0.06, 1.61, 0.06))],
+		"shade": [AABB(Vector3(-0.225, 1.235, -0.225), Vector3(0.45, 0.30, 0.45))],
+		"bulb": [AABB(Vector3(-0.05, 1.18, -0.05), Vector3(0.10, 0.14, 0.10))],
+	},
+}
+## How high one block stands, where ElevatorFurniture has no height or a marker is lower on the piece.
+const BLOCK_HIGH: Dictionary[String, float] = {
+	"front_desk": 1.045, "watering_can": 0.51, "seed_trunk": 0.72, "horn_case": 0.47, "slide_case": 0.47, "fiddle_case": 0.45, "music_stand": 1.31,
+}
+const BLOCK_BODY := Color("#a9744a")
+const BLOCK_PART := Color("#efddbb")
 const WARM := Color("#ffca81")
 const DAWN := Color("#8fc4ff")
 const LAMP_LIT := Color("#ffe3a6")
@@ -165,8 +237,8 @@ static func make(prop_id: String) -> ElevatorFloorProps:
 	var prop := ElevatorFloorProps.new()
 	prop.id = prop_id
 	prop.name = prop_id.to_pascal_case() if prop_id != "" else "Prop"
-	if not (CuteLook.enabled() and prop._modelled()):
-		prop._plain()
+	if not prop._modelled():
+		prop._stand_in()
 	var places: Dictionary = MARKERS.get(prop_id, {})
 	for title: String in places:
 		var marker := Marker3D.new()
@@ -396,14 +468,31 @@ func _modelled() -> bool:
 	return true
 
 
-## The plain look, and what stands in for a model that cannot be read.
-func _plain() -> void:
-	var joints: Dictionary = PARTS.get(id, {})
+## What takes the place of a model that is missing or cannot be read: soft blocks of the right size, on the same joints.
+func _stand_in() -> void:
 	for part: String in _wanted(id):
-		var at: Vector3 = joints.get(part, Vector3.ZERO)
-		_piece(part, ElevatorFloorPropsPlain.piece(id, part, at), at)
+		var at: Vector3 = (PARTS.get(id, {}) as Dictionary).get(part, Vector3.ZERO)
+		var clay := StoryClay.new()
+		clay.place = Transform3D(Basis.IDENTITY, -at / StoryClay.UNIT_M)
+		for box: AABB in _blocks(id, part):
+			clay.ball(box.get_center() / StoryClay.UNIT_M, box.size / StoryClay.UNIT_M, BLOCK_BODY if part == "body" else BLOCK_PART, Vector3.ZERO, 12, 0.12)
+		_piece(part, clay.mesh(), at)
 		if part == "glass":
 			parts[part].material_override = _finish("glass")
+
+
+## The blocks of a part. A body that BLOCKS does not name fills the boxes a walker bumps into; a floor is a low mat.
+static func _blocks(prop_id: String, part: String) -> Array:
+	if BLOCKS.has(prop_id):
+		return BLOCKS[prop_id][part]
+	if not SIZES.has(prop_id):
+		return [AABB(Vector3(-0.25, 0, -0.25), Vector3.ONE * 0.5)]
+	if SETS.has(prop_id):
+		var mat: Vector2 = SIZES[prop_id] - Vector2.ONE * 0.6
+		return [AABB(Vector3(-mat.x / 2, 0, -mat.y / 2), Vector3(mat.x, 0.02, mat.y))]
+	var high: float = BLOCK_HIGH.get(prop_id, ElevatorFurniture.HEIGHTS.get(prop_id, 0.5))
+	return ElevatorFurniture.shapes(prop_id).map(func(foot: Rect2) -> AABB:
+		return AABB(Vector3(foot.position.x, 0, foot.position.y), Vector3(foot.size.x, high, foot.size.y)))
 
 
 func _piece(part: String, mesh: Mesh, at: Vector3) -> void:

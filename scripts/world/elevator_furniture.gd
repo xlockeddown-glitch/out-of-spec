@@ -6,7 +6,7 @@ extends RefCounted
 
 const MIN_H: float = 0.6
 ## How tall each solid piece is. The watering can's own figure is 0.51, raised to MIN_H so a walker
-## cannot step onto it. The others are already at least that tall. Same boxes in both looks.
+## cannot step onto it. The others are already at least that tall.
 const HEIGHTS: Dictionary[String, float] = {
 	"seed_trays": 2.15, "watering_can": 0.60, "bean_wall": 2.44, "planter": 0.83, "front_desk": 1.45,
 	"hotel_window": 2.65, "armchair": 1.04, "towel_shelf": 2.16, "key_cabinet": 1.92, "trunk_wall": 2.43,
@@ -21,8 +21,7 @@ const SOLID: Array[String] = [
 	"instrument_cases", "aerial", "radio_bench", "sunrise_window", "love_seat", "cups", "lamp", "kettle", "bed",
 ]
 ## What a piece's box is when its whole footprint would leave air to bump into: (x, z, width, depth) in
-## the piece's own frame, measured on both looks between 0.05 and 1.6 m up. One list for both looks, or a
-## guest could stand where the host draws something. The others are boxed as ElevatorFloorProps.SIZES has them.
+## the piece's own frame, measured between 0.05 and 1.6 m up. The others are boxed as ElevatorFloorProps.SIZES has them.
 const SHAPES: Dictionary[String, Array] = {
 	# Bowed: the middle stands forward, the ends reach back. In steps from the middle out.
 	"front_desk": [
