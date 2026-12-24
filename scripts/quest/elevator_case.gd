@@ -405,13 +405,14 @@ static func excuse_total() -> int:
 	return roundi(total)
 
 
-## The words for a slip of `what` ("weigh", "order", "sheet", "swap", "left" or "stop").
+## A stop's name. Floor 2 takes the hotel's new name once the house has agreed; worked out, never saved.
 static func floor_name(place: String) -> String:
 	if place == SWAP_AT and ElevatorMeeting.agreed(GameState.elevator_state):
 		return str(DataManager.get_value(TABLE, "agreed_names/" + place, ""))
 	return str(DataManager.get_value(TABLE, "names/" + place, ""))
 
 
+## The words for a slip of `what` ("weigh", "order", "sheet", "swap", "left" or "stop").
 static func hint(what: String, slip: Dictionary) -> String:
 	if not slip.has("slip"):
 		return ""

@@ -23,6 +23,7 @@ var _close: Button
 var _dozed: bool = false
 
 
+## The room may hand over the stool's line, but the page works it out itself: it changes with the hour.
 static func open_for(scene: WalkAreaScene, _said_at_open: String = "") -> void:
 	if not QuestsUI.other_panel_open(scene.get_tree()):
 		var page := ElevatorCarUI.new()
