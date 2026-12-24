@@ -28,16 +28,16 @@ static func share(days: float, post: int = UmbraSky.CAMP) -> float:
 	return 1.0
 
 
-## For the Sun card: {} when no part of the Sun is covered at the camp, else { at, share }. `at` is
+## For the Sun card: {} when no part of the Sun is covered at `post`, else { at, share }. `at` is
 ## the moon's middle from the Sun's, km, y downward. The board faces south, the Sun is behind the
 ## viewer and a pinhole turns the picture over: in at the right, out at the left, north is down.
-static func at_card(days: float) -> Dictionary:
-	var left: float = share(days)
+static func at_card(days: float, post: int = UmbraSky.CAMP) -> Dictionary:
+	var left: float = share(days, post)
 	if left >= 1.0:
 		return {}
 	var k: int = _window(days)
-	var x: float = -UmbraSky.num("sky/speed_km_s") * _seconds_from(k, days)
-	return { "at": Vector2(x, UmbraSky.middle_km(UmbraSky.pass_of(k))), "share": left }
+	var x: float = -UmbraSky.num("sky/speed_km_s") * (_seconds_from(k, days) - UmbraSky.nearest_s(post))
+	return { "at": Vector2(x, -UmbraSky._off_km(post, UmbraSky.pass_of(k))), "share": left }
 
 
 static func forget_span() -> void:

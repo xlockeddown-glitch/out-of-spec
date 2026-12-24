@@ -40,6 +40,12 @@ static func _place(post: int) -> String:
 	return _post_word(UmbraSky.CAMP if beside else post, "place")
 
 
+## Where a meter is that is handled at its stone, not here.
+static func _far_word(post: int, out: bool) -> String:
+	var said: String = UmbraStone.line("out_at") if out else line("on_rack")
+	return PlayerText.glue(said.format({ "letter": _post_word(post, "meter"), "name": _post_word(post, "place") }))
+
+
 func _build(column: VBoxContainer) -> void:
 	var head: HBoxContainer = _row(column, _layout.rack_gap)
 	var title: Label = _text(head, line("strips_title"), _layout.title)
@@ -65,7 +71,7 @@ func _build(column: VBoxContainer) -> void:
 		_button(keys, "put_%d" % post, line("put_key"), _put.bind(post, true))
 		_button(keys, "take_%d" % post, line("take_key"), _put.bind(post, false))
 	for post: int in [UmbraSky.NORTH, UmbraSky.SOUTH]:
-		_text(rack, line("on_rack").format({ "letter": _post_word(post, "meter") }))
+		_wheres.append(_text(rack, ""))
 	var days := GridContainer.new()
 	days.columns = _layout.days_across
 	rack.add_child(days)
@@ -100,9 +106,12 @@ func _refresh() -> void:
 	for post: int in [UmbraSky.CAMP, UmbraSky.EAST]:
 		var out: bool = int(GameState.umbra_state["out"]) & (1 << post) != 0
 		var stands: bool = UmbraMeters.place_of(GameState.umbra_state, post).is_finite()
-		_wheres[post].text = PlayerText.glue(line("where").format({ "place": _place(post), "state": line("out" if out else "in") }))
+		_wheres[post].text = PlayerText.glue(line("where").format({ "place": _place(post), "state": line("out" if out else "in") })) \
+				if stands else _far_word(post, out)
 		_off("put_%d" % post, out or not stands)
 		_off("take_%d" % post, not out or not stands)
+	for post: int in [UmbraSky.NORTH, UmbraSky.SOUTH]:
+		_wheres[post].text = _far_word(post, int(GameState.umbra_state["out"]) & (1 << post) != 0)
 	_shown = _strips_now()
 	var strips: Array = _shown[0]
 	if not strips.has(_chosen_k):

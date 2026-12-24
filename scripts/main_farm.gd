@@ -1431,6 +1431,19 @@ func _ask_into_cupboard(rope: bool) -> void:
 		_hud.push_log(WellUI.said_by(answer))
 
 
+## Slice 565: the Society's rover to a standing stone, on the host's yes.
+func _ride_to(post: int) -> void:
+	var answer: Variant = await FarmCommands.request(&"umbra_ride", [post])
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(UmbraStone.id_of(post), _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
 ## Slice 462: E at the mouth of the singing cave, or at Nana Bea by the ship.
 func _echo_target() -> Dictionary:
 	if not CoopWalkers.on_foot():
@@ -1705,6 +1718,7 @@ func _umbra_target() -> Dictionary:
 	var spots: Array = [[UmbraQuests.BOARD, UmbraQuests.spot(UmbraQuests.BOARD), UmbraQuests.words("board")]]
 	if GameState.umbra_stage != "":
 		spots.append(["card", UmbraMeters.card_at(), UmbraMeters.line("verb_card")])
+		spots.append(["rover", UmbraStone.stand_spot(), UmbraStone.line("verb")])
 	if UmbraMeters.stage_index(GameState.umbra_state) >= UmbraCase.ORDER.find("viewed"):
 		spots.append(["rack", UmbraMeters.rack_at(), UmbraMeters.line("verb_rack")])
 	for i: int in _society.people.size():
@@ -3057,6 +3071,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match target:
 			"card": UmbraMeterUI.open_for(self)
 			"rack": UmbraStripUI.open_for(self)
+			"rover": UmbraRideUI.open_for(self, _ride_to)
 			_: _umbra_talk(target)
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end

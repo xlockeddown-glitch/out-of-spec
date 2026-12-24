@@ -49,6 +49,8 @@ var _rng := RandomNumberGenerator.new()
 
 ## Adds the meshes to `root`. `grate` is the live material of the vent blast's cells.
 static func lay(root: Node3D, area: WalkArea, grate: Material) -> void:
+	if UmbraStone.post_of(area.id) > 0:
+		return  # Open ground: UmbraStonePlace draws all of it.
 	var key: String = _key(area)
 	if not _laid.has(key):
 		while _laid.size() >= MOST_LAID:
