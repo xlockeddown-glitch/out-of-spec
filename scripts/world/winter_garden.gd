@@ -25,3 +25,22 @@ static func build() -> WalkArea:
 	area.look = {"wall": Color("#69818a"), "floor": Color("#bc9879"),
 		"ambient": Color("#d6e8ff"), "bg": Color("#233343"), "ambient_energy": 0.85}
 	return area
+
+const DOOR: String = "winter_garden_door"
+const STEP: String = "winter_garden_step"
+const HOUSE := Vector2i(1, 4)
+const FRONT := Vector2i(11, 2)
+const BEDS: Array[Rect2i] = [Rect2i(3, 3, 2, 2), Rect2i(6, 6, 2, 2)]
+
+static func is_open(farm: Node) -> bool:
+	return farm.side_state[WatchesQuest.ID].stage in ["timed", "clear", "proved", "spoken", "chosen"]
+
+static func doors() -> Array[Dictionary]:
+	return [
+		{"id": DOOR, "open": is_open, "ends": [
+			{"area": QuietHouse.ID, "cell": GLASS, "land": GLASS, "text": WatchesQuest.line("enter")},
+			{"area": ID, "cell": HOUSE, "land": HOUSE + Vector2i.RIGHT, "text": WatchesQuest.line("back")}]},
+		{"id": STEP, "open": func(_farm: Node) -> bool: return false, "ends": [
+			{"area": "", "spot": func(farm: Node) -> Vector3: return QuietHouse.door_spot(farm.dug), "text": WatchesQuest.line("front")},
+			{"area": ID, "cell": FRONT, "land": FRONT + Vector2i.LEFT, "text": WatchesQuest.line("step")}]},
+	]

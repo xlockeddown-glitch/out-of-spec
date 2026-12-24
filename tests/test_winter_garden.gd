@@ -1,0 +1,82 @@
+extends RefCounted
+
+const G := preload("res://scripts/world/winter_garden.gd")
+const Q := preload("res://scripts/quest/watches_quest.gd")
+var yard := preload("res://tests/test_maybe_yard.gd").new()
+
+func held(body: Callable) -> String:
+	var row: Dictionary = GameState.side_state[Q.ID]
+	var clock: float = GameClock.elapsed_days
+	GameState.side_state[Q.ID] = SideCase.EMPTY.duplicate()
+	var why: String = await yard._held(body)
+	GameState.side_state[Q.ID] = row
+	GameClock.elapsed_days = clock
+	return why
+
+func test_doors_and_routes() -> String:
+	return await held(func() -> String:
+		var area: WalkArea = WalkArea.get_area(G.ID)
+		if area.problem() != "" or not area.no_hatch:
+			return "Garden plan failed. " + area.problem()
+		for id: String in [G.DOOR, G.STEP]:
+			var door: Dictionary = SideRooms.door(id)
+			if SideRooms.problem(door) != "" or not SideRooms.is_open_from(door, G.ID, GameState):
+				return "Bad way out. " + id
+		for stage: String in ["", "asked", "counted", "timed", "clear", "proved", "spoken", "chosen"]:
+			GameState.side_state[Q.ID].stage = stage
+			if SideRooms.is_open(SideRooms.door(G.DOOR), GameState) != (stage not in ["", "asked", "counted"]) or SideRooms.is_open(SideRooms.door(G.STEP), GameState):
+				return "Wrong entry at " + stage
+		var scene: WalkAreaScene = yard._scene(G.ID, G.HOUSE)
+		var ground: MeshInstance3D = scene._root.get_node("CrawlGround")
+		ground.create_trimesh_collision()
+		var body: StaticBody3D = ground.get_child(0)
+		body.collision_layer = 32
+		await yard._physics()
+		var seen: Dictionary = yard._flood(scene, yard._flat(area.cell_to_world(G.HOUSE)), yard.WALKER_M)
+		var why: String = ""
+		for y: int in area.height():
+			for x: int in area.width():
+				var cell := Vector2i(x, y)
+				if area.char_at(cell) == "." and not yard._gets_to(seen, area.cell_to_world(cell), 0.5):
+					why = "Cut off at %s." % cell
+		var space := scene.get_world_3d().direct_space_state
+		for foot: Vector3 in [Vector3(-2, 0, -8.5), Vector3(-8.6, 0, -6.62), Vector3(-7.4, 0, -6.62), Vector3(7, 0, 4.4), Vector3(8.35, 0, 3.4), Vector3(10.25, 0, 4.36)]:
+			for i: int in 16:
+				var edge: Vector3 = foot + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16) * (0.31 if foot.x > 0 else 0.13)
+				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(edge + Vector3.UP, edge + Vector3.DOWN, 32))
+				if hit.is_empty() or absf(hit.position.y) > 0.04:
+					why = "Prop over edge at %s." % edge
+		scene.use_nearest()
+		scene.free()
+		if WalkAreaScene.area_id != QuietHouse.ID or WalkAreaScene.arrive_cell != G.GLASS:
+			return "Wrong landing in lounge."
+		scene = yard._scene(G.ID, G.FRONT)
+		scene.use_nearest()
+		scene.free()
+		return why if SideRooms.take_arrival().get("spot") == QuietHouse.door_spot(GameState.dug) else "Missed the front step.")
+
+func test_sun_and_budget() -> String:
+	return await held(func() -> String:
+		var scene: WalkAreaScene = yard._scene(G.ID)
+		var room: WinterGardenRoom = scene.find_child("WinterGardenRoom", true, false)
+		var faces: int = 0
+		for part: MeshInstance3D in scene._root.find_children("*", "MeshInstance3D", true, false):
+			faces += part.mesh.get_faces().size() / 3
+		var lights: Array[Node] = room.find_children("*", "Light3D", true, false)
+		var shadows: int = lights.filter(func(light: Light3D) -> bool: return light.shadow_enabled).size()
+		var ok: bool = not room._sun.visible
+		GameState.side_state[Q.ID].stage = "clear"
+		GameState.side_changed.emit()
+		for hour: float in [11.5, 12, 21]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(4, hour)
+			room._process(0)
+			ok = ok and room._sun.visible == (hour < 16) and (room._sun.position == scene.area.cell_to_world(G.CELLS.noon)) == (hour == 12)
+		scene.free()
+		var cave: int = 1 << 60
+		var garden: int = 1 << 60
+		for turn: int in 5:
+			cave = mini(cave, yard._load_us(SingingCave.ID))
+			garden = mini(garden, yard._load_us(G.ID))
+		var report: String = "Sun %s, %d triangles, %d lights, %d shadows, garden %d us, cave %d us." % [ok, faces, lights.size(), shadows, garden, cave]
+		print(report)
+		return "" if ok and faces <= 60000 and lights.size() <= 4 and shadows <= 1 and garden <= cave + 4000 else report)

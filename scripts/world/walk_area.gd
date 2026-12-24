@@ -343,6 +343,9 @@ func targets() -> Array:
 	if id == AiringCupboard.ID:
 		for spot: String in AiringCupboard.CELLS:
 			out.append(["cupboard", spot, AiringCupboard.CELLS[spot]])
+	if id == WinterGarden.ID:
+		for spot: String in WinterGarden.CELLS:
+			out.append(["watches", spot, WinterGarden.CELLS[spot]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])
