@@ -817,6 +817,7 @@ static func add_crates(group: Node3D, family: StringName, stack_at: Vector3, sta
 class Contour extends MoonKit:
 	var _last: int
 	var _width: int
+	var _first: int
 
 	func point(p: Vector3, tint: Color) -> void:
 		_matte.vertices.append(p)
@@ -825,7 +826,9 @@ class Contour extends MoonKit:
 
 	func row(count: int, first: bool = false, loop: bool = true) -> void:
 		var start: int = _matte.vertices.size() - count
-		if not first:
+		if first:
+			_first = start
+		else:
 			var n: int = maxi(count, _width)
 			for i: int in range(n if loop else n - 1):
 				var j: int = (i + 1) % n
@@ -837,6 +840,10 @@ class Contour extends MoonKit:
 					_face(a, b, _last + j)
 		_last = start
 		_width = count
+
+	## Record the continuous piece alongside the kit parts it supports.
+	func end_part() -> void:
+		_mark(_matte, _first)
 
 	func _face(a: int, b: int, c: int) -> void:
 		var v: PackedVector3Array = _matte.vertices
@@ -954,6 +961,7 @@ static func stone(which: int, body: Color, dust: Color) -> ArrayMesh:
 				var tint: Color = [cap, body.lightened(0.08), body, body.darkened(0.15), dust, dust.darkened(0.2)][j]
 				k.point(at + p * scale_by, tint)
 			k.row(n)
+		k.end_part()
 	return _keep(key, k)
 
 
@@ -972,6 +980,7 @@ static func drift(body: Color, crest: Color) -> ArrayMesh:
 			k.point(p, crest if j in [3, 6, 9] else body)
 		k.row(9, j == 0, false)
 	k.fit(Vector3.ONE, Vector3.UP * 0.5)
+	k.end_part()
 	return _keep(key, k)
 
 
@@ -994,6 +1003,7 @@ static func camp_patch() -> ArrayMesh:
 			var r: float = 2.56 + 0.53 * j + 0.13 * sin(a * 7) + 0.22 * cos(a * 3)
 			k.point(_ring_at(r, a, -0.039 if j == 2 else 0.018), MoonLook.CAMP_PATCH_RIM if j == 1 else MoonLook.CAMP_PATCH_COLOR)
 		k.row(32)
+	k.end_part()
 	for x: float in [-1.62, 0.76]:
 		tracks(k, Vector3(x, 0.019, 2.48), 6, MoonLook.CAMP_PATCH_COLOR.darkened(0.32))
 	for i: int in 9:
@@ -1016,6 +1026,7 @@ static func canvas() -> ArrayMesh:
 				var p := Vector3(x, y - 0.28 * sag, sag - 0.05 * y + 0.005 * face)
 				k.point(p, cord if j in [0, 2, 3, 6] else MoonLook.CAMP_WINDBREAK_PANEL)
 			k.row(9, j == 0, false)
+		k.end_part()
 	for x: float in [-1, 1]:
 		var bend := Vector3(x, 0.42, 0.01)
 		k.rod(Vector3(x, -0.04, 0), bend, 0.045, STEEL)
