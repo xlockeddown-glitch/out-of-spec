@@ -1,6 +1,6 @@
 class_name MoonGround
 extends RefCounted
-## The ground of the small worlds' hubs and of the moon cave in the cute look (slice 468): one smooth mesh per
+## The ground of the small worlds' hubs and of the moon cave (slice 468): one smooth mesh per
 ## place, with real bowls, rims and swells, falling away round its edge like a small moon instead of ending in a cut.
 ## Art only. The flat colliders, the painted trail and every stand spot stay where they were: where someone can walk
 ## the mesh keeps within WALK_LOW_M under the collider, and its light is worked out from a form BOOST times as deep, so
@@ -449,10 +449,8 @@ static func _soft(verts: PackedVector3Array, index: PackedInt32Array, middle: Ve
 	return normals
 
 
-## In the cute look, the rounded shape in place of a TunnelLook box of the same size, spot and turn.
+## The rounded shape in place of a TunnelLook box of the same size, spot and turn.
 static func soften(box: MeshInstance3D, which: int, flat: bool = false) -> MeshInstance3D:
-	if not CuteLook.enabled():
-		return box
 	var size: Vector3 = box.mesh.get_aabb().size
 	box.mesh = lump(which, flat)
 	box.basis = box.basis * Basis.from_scale(size)
