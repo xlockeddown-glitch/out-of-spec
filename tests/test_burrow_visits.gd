@@ -382,14 +382,102 @@ func test_the_first_sitting_over_the_wire() -> String:
 			if not wire._both(func() -> bool: return (who in wire._host_end.burrow_readers) == reading):
 				return "The host lost the reader's place in the room."
 			wire._host_end.tell_walkers({ who: pose })
-			if not wire._both(func() -> bool: return (who in outside.burrow_readers) == reading):
+			if not wire._both(func() -> bool: return outside.burrow_talk_on == reading and outside.burrow_talk_goes_on() == reading):
 				return "A friend missed the reader starting or stopping."
+		# Leaving in the middle: nobody waits for a player who is gone.
+		reader.burrow_reading = true
+		reader.walk(pose)
+		if not wire._both(func() -> bool: return who in wire._host_end.burrow_readers):
+			return "The host lost the reader."
+		wire._host_end.tell_walkers({})
+		if not wire._both(func() -> bool: return not outside.burrow_talk_on) or wire._host_end.burrow_talk_goes_on():
+			return "The talk goes on for a player who left."
+		return "")
+
+
+## Only yes or no travels: a guest can't send a list as its reading mark, nor the host a list of names.
+func test_only_yes_or_no_goes_over_the_wire() -> String:
+	var wire := Wire.new()
+	return wire._play(func(_farm: Node, guest: Node) -> String:
+		var pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0, BurrowEnd.ID]
+		var link: Dictionary = wire._host_end._links.values()[0]
+		for mark: Variant in [[true], { "a": 1 }, "yes", 1]:
+			link["tokens"] = 40.0
+			wire._host_end._host_read(wire._host_end._links.keys()[0], var_to_bytes([CoopSession.WALK, pose, mark]), Time.get_ticks_msec(), false)
+			if not wire._host_end.burrow_readers.is_empty():
+				return "Took %s for a reading mark." % [mark]
+		for bad: Array in [[CoopSession.BURROW_SIT, ["player_1"]], [CoopSession.BURROW_SIT, 1], [CoopSession.WALKERS, {}, ["player_1"]]]:
+			if guest._guest_read(var_to_bytes(bad)) or guest.burrow_talk_on:
+				return "The guest took %s." % [bad]
+		return "")
+
+
+## Whatever ends the scene in the middle, this player gets everything back.
+func test_the_talk_ends_cleanly_when_something_else_happens() -> String:
+	for how: String in ["load", "leaving", "carried out", "scene gone"]:
+		var blocked: bool = RoverController.input_blocked
+		var why: String = Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+			_clock(21, 20.9)
+			GameState.burrow_end_state = _signed()
+			GameState.burrow_end_state["last"] = 6
+			_stand(scene, "chairs")
+			var before: Array = _camera(scene)
+			var light := scene.visit._room.get_node("StoveLight") as OmniLight3D
+			var energy: float = light.light_energy
+			scene.use_nearest()
+			scene.visit._process(1.0)
+			var panel: BurrowLastUi = scene.visit.panel
+			if panel == null or not RoverController.input_blocked:
+				return "No talk."
+			match how:
+				"scene gone":
+					return ""
+				"load":
+					GameState.farm_loaded.emit()
+				"leaving":
+					scene._leaving = true
+				"carried out":
+					CoopWalkers.leave_area(HOST)
+			_clock(22, 6.0)
+			scene.visit._process(0.1)
+			if not panel._closing:
+				return "The talk stayed."
+			panel.free()
+			scene.visit._process(0.0)
+			scene._leaving = false
+			if _camera(scene) != before or light.light_energy != energy or is_instance_valid(scene.visit.figure):
+				return "Camera, light or Dr. Lin not put back."
+			return "")
+		if why != "":
+			return how + ": " + why
+		if RoverController.input_blocked != blocked or CoopSession.burrow_reading:
+			return how + ": the player cannot move, or still counts as reading."
+	return ""
+
+
+## The player's body and hers, wherever the player walks on the porch and wherever they stood as she came.
+func test_nobody_stands_inside_her_on_the_porch() -> String:
+	return Rooms.new()._in_the_house("probes", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+		var spot: Vector3 = scene.area.cell_to_world(BurrowVisits.PLACES["porch"])
+		for x: int in range(-9, 10):
+			for z: int in range(-9, 10):
+				var from: Vector3 = spot + Vector3(x, 0, z) * 0.1
+				_clock(21, 17.9)
+				scene.visit.refresh()
+				scene.walker.position = from
+				_clock(21, 18.0)
+				scene.visit._process(0.01)
+				var at: Vector3 = scene.walker.position
+				if at.distance_to(spot) < BurrowEndVisit.CLEAR_M - 0.01 or scene.area.is_solid(scene.area.world_to_cell(at)):
+					return "From %s to %s." % [from, at]
+				if from.distance_to(spot) > BurrowEndVisit.CLEAR_M and at != from:
+					return "Moved without need."
 		return "")
 
 
 func test_a_page_waits_only_while_somebody_reads() -> String:
 	var was: Array[String] = CoopSession.players.duplicate()
-	var readers: Array = CoopSession.burrow_readers.duplicate()
+	var readers: Array[String] = CoopSession.burrow_readers.duplicate()
 	CoopSession.players.assign([HOST, "player_2"])
 	var result: String = Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
 		_clock(21, 19.0)
@@ -397,7 +485,8 @@ func test_a_page_waits_only_while_somebody_reads() -> String:
 		GameState.burrow_end_state = _signed()
 		for waiting: bool in [false, true]:
 			scene.keypad_panel.show()
-			CoopSession._burrow_notice([HOST, "player_2"], "player_2")
+			CoopSession.burrow_readers.assign(["player_2"])
+			CoopSession._burrow_notice(true)
 			if is_instance_valid(scene.visit.panel):
 				return "Opened over another page."
 			if not waiting:

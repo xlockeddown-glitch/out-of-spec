@@ -86,6 +86,42 @@ func test_private_answers_and_double_press() -> String:
 		return "" if ok else "One press or one reader changed another line.")
 
 
+## A hasty press never picks an answer, a held stick moves once, and reading it all takes two to three minutes.
+func test_answers_wait_the_stick_steps_once_and_the_pace() -> String:
+	return Homes.new()._with_farm(func(farm: Node, _walkers: Node) -> String:
+		farm.burrow_end_state = Visits.new()._signed()
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var steps: Array[Dictionary] = BurrowVisits.last_steps(farm)
+		var words: int = 0
+		for step: Dictionary in steps:
+			words += str(step.get("line", "")).split(" ", false).size()
+			for answer: Dictionary in step.get("answers", []):
+				words += answer.say.split(" ", false).size()
+			if step.has("answers"):
+				words += str(step.answers[0].then[0].line).split(" ", false).size()
+		var minutes: float = words / 180.0  # A calm reader, words a minute.
+		if minutes < 1.8 or minutes > 3.2:
+			return "%d words, %.1f minutes." % [words, minutes]
+		var panel: BurrowLastUi = _open(root, steps)
+		for i: int in 20:
+			if panel._buttons[1].visible:
+				break
+			_press(panel)
+			panel._buttons[0].pressed.emit()
+		var why: String = ""
+		if not panel._buttons[1].visible or not panel._replies.is_empty():
+			why = "A second press picked an answer."
+		for push: Array in [[0.6, 1], [0.9, 1], [1.0, 1], [0.1, 1], [0.8, 2], [0.0, 2], [-0.9, 1]]:
+			var stick := InputEventJoypadMotion.new()
+			stick.axis = JOY_AXIS_LEFT_Y
+			stick.axis_value = push[0]
+			panel._input(stick)
+			if why == "" and root.gui_get_focus_owner() != panel._buttons[push[1]]:
+				why = "The stick at %s is on the wrong answer." % push[0]
+		panel.free()
+		return why)
+
+
 func _key(code: Key) -> InputEventKey:
 	var key := InputEventKey.new()
 	key.keycode = code
@@ -148,6 +184,12 @@ func test_only_the_first_press_sends_anything() -> String:
 			panel.free()
 			if why != "":
 				break
+			# The button that closes the talk is the one that sits down, on a pad.
+			scene.use_nearest()
+			if scene.visit.panel != null:
+				why = "The last press started it again."
+				break
+			scene.visit._again_ms = 0
 		FarmCommands.answered.disconnect(note)
 		if why != "":
 			return why

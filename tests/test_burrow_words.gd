@@ -709,8 +709,7 @@ func _visits(scene: WalkAreaScene) -> String:
 		_note(scene._hint.text)
 		visit.panel.free()
 	_note(QuestGuide.where_is("lin")["name"])
-	CoopSession._burrow_notice(["player_2"], "player_2")
-	CoopSession.burrow_readers.clear()
+	CoopSession._burrow_notice(false)
 	for pick: int in 3:
 		GameState.burrow_end_state["sign"] = pick
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(27, 18.0 if pick == 0 else 20.95)
@@ -727,6 +726,7 @@ func _visits(scene: WalkAreaScene) -> String:
 			panel._process(0.31)
 			panel.advance(pick if panel._buttons[1].visible else 0)
 		panel.free()
+		visit._again_ms = 0
 	return ""
 
 ## Hanging the sign and taking it down in the Long Recal's panel, and what the bench says meanwhile.
