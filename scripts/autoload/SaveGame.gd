@@ -372,7 +372,7 @@ func data_problem(data: Dictionary) -> String:
 	var elapsed: Variant = clock.get("elapsed_days")
 	if typeof(elapsed) != TYPE_FLOAT or not is_finite(elapsed) or elapsed < 0.0:
 		return "The save's clock is bad."
-	var farm_problem: String = GameState.farm_dict_problem(farm)
+	var farm_problem: String = GameState.farm_dict_problem(farm, {}, elapsed)  # slice 560: the save's clock
 	if farm_problem != "":
 		return farm_problem
 	var held: int = absi(int((farm as Dictionary).get("audit_held_day", 0)))

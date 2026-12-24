@@ -34,6 +34,7 @@ signal downstream_changed  # Rick's river quests (slice 391)
 signal pucker_changed  # Pucker Lake (slice 481)
 signal burrow_end_changed  # Burrow End: the keeper's book and Taddy's letter (slice 507)
 signal elevator_changed  # The Slowest Elevator (slice 530)
+signal umbra_changed  # Slice 560: The Umbra Society
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal line_changed  # A line of your own: the cards, the plan and the Standard-Bearer
@@ -701,6 +702,11 @@ var elevator_five: String:
 			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.SHEET_MIN).is_empty():
 				return ""
 		return "read"
+## Slice 560: The Umbra Society: see UmbraCase.
+var umbra_state: Dictionary = UmbraCase.clean()
+var umbra_stage: String:
+	get:
+		return umbra_state["stage"]
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1878,6 +1884,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"certainty_state",
 	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
+	"umbra_state",  # Slice 560
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"hygro_state", "hygro_secret",
@@ -1909,7 +1916,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "umbra_stage", "burrow_end_stage","groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -1969,8 +1976,9 @@ func saved_to_dict(fields: Array) -> Dictionary:
 
 ## Why `data` can't load, or "" if it can. Changes nothing. `came` (a part, see
 ## FarmSync): `data` is a farm in play but for these variables, each with how many of its rows were there
-## before. What looks at one variable alone then reads only what is new.
-func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
+## before. What looks at one variable alone then reads only what is new. `now` is `data`'s own clock in
+## farm days, for a caller that looks before GameClock is set to it.
+func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: float = NAN) -> String:
 	for key: String in ["world_seed", "rng_state"]:
 		if typeof(data.get(key)) != TYPE_INT:
 			return "'%s' is missing or not an integer." % key
@@ -2347,6 +2355,10 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return BurrowCase.problem(data["burrow_end_state"])
 	if data.has("elevator_state") and ElevatorCase.problem(data["elevator_state"]) != "":
 		return ElevatorCase.problem(data["elevator_state"])
+	# Slice 560
+	var umbra_now: float = GameClock.elapsed_days if is_nan(now) else now
+	if data.has("umbra_state") and UmbraCase.problem(data["umbra_state"], umbra_now) != "":
+		return UmbraCase.problem(data["umbra_state"], umbra_now)
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2749,6 +2761,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	MealBuffs.clear()
 	put_farm(data)
 	elevator_state = ElevatorCase.filled(elevator_state)
+	umbra_state = UmbraCase.filled(umbra_state)  # Slice 560
 	pairing_state = Pairing.from_save(pairing_state)
 	# Treat a loaded or joined farm's history as read. The quests view still
 	# shows the open steps. A guest's later updates go through
@@ -2852,6 +2865,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	pucker_changed.emit()
 	burrow_end_changed.emit()
 	elevator_changed.emit()
+	umbra_changed.emit()  # Slice 560
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
