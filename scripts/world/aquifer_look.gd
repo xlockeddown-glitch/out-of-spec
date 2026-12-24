@@ -112,6 +112,57 @@ static func flat_mat_unique(color: Color, roughness: float = TunnelLook.MATTE_RO
 	return material
 
 
+## The sheet of water an open seal lets over a room's floor: `box` is all it may cover, x and z. Its edge wanders
+## inside the box and thins out to nothing, paler where the water is shallow, so it lies like water and not like a card.
+static func seal_sheet(box: Rect2, salt: int) -> MeshInstance3D:
+	# How far in from the edge each ring lies, m, and its color.
+	const RINGS: Array[float] = [0.0, 0.16, 0.5, 1.3]
+	const THICK: Array[float] = [0.0, 1.35, 1.1, 1.0]
+	const AROUND: int = 96
+	var half: Vector2 = box.size * 0.5
+	var bend: float = minf(4.0, minf(half.x, half.y) * 0.75)
+	var wander: float = minf(1.9, bend * 0.5)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	var index := PackedInt32Array()
+	for i: int in AROUND:
+		var turn: float = TAU * i / AROUND
+		# A box with round corners: the direction out, pushed to the corner arc it belongs to.
+		var out := Vector2(cos(turn), sin(turn))
+		var reach := Vector2(half.x * clampf(out.x * 1.45, -1.0, 1.0), half.y * clampf(out.y * 1.45, -1.0, 1.0))
+		var heart: Vector2 = reach.clamp(-half + Vector2.ONE * bend, half - Vector2.ONE * bend)
+		var way: Vector2 = (reach - heart).normalized()
+		var wave: float = 0.5 + 0.27 * sin(turn * 7.0 + salt * 1.7) + 0.17 * sin(turn * 12.0 - salt) + 0.06 * sin(turn * 23.0 + 2.0)
+		for ring: int in RINGS.size():
+			var at: Vector2 = heart + way * (bend - wander * wave - RINGS[ring])
+			points.append(Vector3(at.x, 0.0, at.y))
+			normals.append(Vector3.UP)
+			var tint: Color = POOL_SHORE.lerp(WATER_SHALLOW, [0.0, 0.25, 0.8, 1.0][ring])
+			tints.append(Color(tint, SEAL_SHEET_ALPHA * THICK[ring]))
+			if ring > 0:
+				var a: int = i * 4 + ring - 1
+				var b: int = (i + 1) % AROUND * 4 + ring - 1
+				index.append_array([a, b, b + 1, a, b + 1, a + 1])
+		index.append_array([i * 4 + 3, (i + 1) % AROUND * 4 + 3, AROUND * 4])
+	points.append(Vector3.ZERO)
+	normals.append(Vector3.UP)
+	tints.append(Color(WATER_SHALLOW, SEAL_SHEET_ALPHA))
+	var parts: Array = []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = points
+	parts[Mesh.ARRAY_NORMAL] = normals
+	parts[Mesh.ARRAY_COLOR] = tints
+	parts[Mesh.ARRAY_INDEX] = index
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	var water: StandardMaterial3D = water_mat(Color.WHITE, WATER_SHALLOW_ROUGHNESS, 1.0)
+	water.vertex_color_use_as_albedo = true
+	water.vertex_color_is_srgb = true
+	var middle: Vector2 = box.get_center()
+	return TunnelLook.part(made, Vector3(middle.x, 0.0275, middle.y), water)
+
+
 ## Fresh (uncached) translucent still-water StandardMaterial3D with faint surface
 ## tint so draining or mutating one pool never leaks into another [PLACEHOLDER].
 static func water_mat(color: Color, roughness: float, alpha: float) -> StandardMaterial3D:
