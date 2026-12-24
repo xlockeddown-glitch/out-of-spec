@@ -30,3 +30,66 @@ func test_unwritten_height_has_its_own_free_hint() -> String:
 			return "A missing pair should ask only for air."
 		return ""
 	)
+
+
+func test_port_rows_keep_the_buttons_still() -> String:
+	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
+	return await ui._text._at(1.0, func() -> String:
+		return await ui._in_room(ElevatorRooms.LOBBY_ID, "ordered", func(scene: WalkAreaScene) -> String:
+			var state: Dictionary = GameState.elevator_state
+			state.readings.clear()
+			var page := await ui._open(scene, "port") as ElevatorPortUI
+			if page == null:
+				return "The lobby port did not open."
+			for capacity: int in [8, 4]:
+				state.readings.clear()
+				state.second_at = "" if capacity == 8 else ElevatorRooms.LOBBY_ID
+				state.matched = capacity == 8
+				page._refresh()
+				await ui._world._frames(3)
+				if page._empty_row_lines().size() != capacity:
+					return "The empty list should show %d ruled rows." % capacity
+				var buttons: Dictionary = {}
+				for key: String in page._buttons:
+					var button: Button = page._buttons[key]
+					if button.is_visible_in_tree():
+						buttons[key] = button.get_global_rect()
+				var panel := page._title.get_parent().get_parent() as Control
+				var height: float = panel.size.y
+				for count: int in [1, 4, 8, 9]:
+					while state.readings.size() < count:
+						state.readings.append(_books._row(ElevatorCase.LOBBY, ElevatorCase.FIRST, state.readings.size()))
+					page._refresh()
+					await ui._world._frames(3)
+					if not is_equal_approx(panel.size.y, height):
+						return "At %d readings with %d rows, the page changed height." % [count, capacity]
+					for key: String in buttons:
+						if not (buttons[key] as Rect2).is_equal_approx(page._buttons[key].get_global_rect()):
+							return "At %d readings with %d rows, '%s' moved." % [count, capacity, key]
+			var players: Array[String] = CoopSession.players.duplicate()
+			CoopSession.players.assign([GameState.local_player_id, "another_reader"])
+			state.second_at = GameState.local_player_id
+			page._refresh()
+			await ui._world._frames(3)
+			var fits: bool = page._match_title.get_line_count() == 1 and page._hold_status.get_line_count() == 1
+			state.second_at = ElevatorCase.LOBBY
+			CoopSession.players.assign(players)
+			return "" if fits else "The port's match title or holding status wraps at normal text size."
+		)
+	)
+
+
+func test_dial_needle_stays_inside_the_numbers() -> String:
+	var dial := ElevatorPortUI.Dial.new()
+	dial.size = Vector2(380, 250)
+	var problem: String = ""
+	for pa: int in range(0, 1201, 100):
+		dial.show_pa(pa)
+		var stroke: PackedVector2Array = dial.needle_line()
+		for mark: int in 13:
+			var box: Rect2 = dial.number_box(mark).grow(2.0)
+			var bounds := AABB(Vector3(box.position.x, box.position.y, -1), Vector3(box.size.x, box.size.y, 2))
+			if bounds.intersects_segment(Vector3(stroke[0].x, stroke[0].y, 0), Vector3(stroke[1].x, stroke[1].y, 0)) != null:
+				problem = "At %d Pa the needle crosses the %d Pa number." % [pa, mark * 100]
+	dial.free()
+	return problem

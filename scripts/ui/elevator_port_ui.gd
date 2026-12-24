@@ -14,6 +14,8 @@ var _where: Label
 var _kind: Label
 var _cells: Array[Label] = []
 var _empty: Label
+var _grid: GridContainer
+var _match_title: Label
 ## How many pages of readings back the list is.
 var _back: int = 0
 var _rows_shown: int = ROWS
@@ -84,12 +86,15 @@ func _build(column: VBoxContainer) -> void:
 	_button(nav, "tape", line("tape"), _open_tape)
 	_hold_row = _row(column)
 	_hold_status = _text(_hold_row, "", SMALL, ScopeTheme.AMBER)
+	var status_font: Font = _hold_status.get_theme_font(&"font")
+	var holding_words: String = PlayerText.glue(line("holding_bottom"))
+	_hold_status.custom_minimum_size.x = ceilf(status_font.get_string_size(holding_words, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL).x) + 2.0
 	_button(_hold_row, "hold", line("hold"), _leave.bind("hold"))
 	_button(_hold_row, "let_go", line("let_go"), _leave.bind("let_go"))
 	_button(_hold_row, "record", line("record"), _leave.bind("record"))
 	_button(_hold_row, "stop_record", line("stop_record"), _ask_stop)
+	_match_title = _text(column, line("match_title"), SMALL)
 	_match_row = _row(column, 6)
-	_text(_match_row, line("match_title"), SMALL)
 	_match_label = _text(_match_row, "", BODY)
 	_match_label.custom_minimum_size.x = 110
 	for by: int in [-10, -1, 1, 10]:
@@ -107,19 +112,23 @@ func _build(column: VBoxContainer) -> void:
 	_ask_words.size_flags_stretch_ratio = 2.0
 	_button(under, "keep_recording", line("keep_recording"), _cancel_stop)
 	_button(under, "yes_stop", line("yes_stop"), _confirm_stop_now)
-	_empty = _text(column, line("none_yet"), SMALL)
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override(&"h_separation", 18)
-	grid.add_theme_constant_override(&"v_separation", 2)
-	column.add_child(grid)
-	for i: int in ROWS * grid.columns:
-		var cell: Label = _text(grid, "")
+	var list_head: HBoxContainer = _row(column)
+	list_head.custom_minimum_size.y = 46
+	_empty = _text(list_head, line("none_yet"), SMALL)
+	var older: Button = _button(list_head, "older", line("older"), _older)
+	older.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_grid = GridContainer.new()
+	_grid.columns = 5
+	_grid.add_theme_constant_override(&"h_separation", 18)
+	_grid.add_theme_constant_override(&"v_separation", 2)
+	column.add_child(_grid)
+	_grid.draw.connect(_draw_empty_rows)
+	for i: int in ROWS * _grid.columns:
+		var cell: Label = _text(_grid, "")
 		cell.autowrap_mode = TextServer.AUTOWRAP_OFF
 		cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		cell.custom_minimum_size.y = 24
 		_cells.append(cell)
-	_button(column, "older", line("older"), _older)
 	CoopSession.player_joined.connect(_players_changed.unbind(1), CONNECT_DEFERRED)
 	CoopSession.player_left.connect(_players_changed.unbind(1), CONNECT_DEFERRED)
 	(func() -> void: if is_inside_tree(): _harmless().grab_focus()).call_deferred()
@@ -252,6 +261,7 @@ func _refresh() -> void:
 	_enable("swap", to_swap and state["second_at"] == ElevatorCase.LOBBY and not _up_wait)
 	# They have met long before they change places, and there is room for one of the two rows.
 	_match_row.visible = _match_was and not _swap_was
+	_match_title.visible = _match_row.visible
 	_match_label.text = pa_text(_match_pa) if _match_chosen else line("no_number")
 	for by: int in [-10, -1, 1, 10]:
 		_enable("match_%d" % by, to_match)
@@ -260,7 +270,7 @@ func _refresh() -> void:
 	_rows_shown = ROWS_BY_SECOND if at_lobby_port and fetched else ROWS
 	if _back * _rows_shown >= rows.size():
 		_back = 0
-	_empty.visible = rows.is_empty()
+	_empty.modulate.a = 1.0 if rows.is_empty() else 0.0
 	for i: int in ROWS:
 		var at: int = _back * _rows_shown + i
 		var said: Array = ["", "", "", "", ""]
@@ -278,8 +288,23 @@ func _refresh() -> void:
 		for k: int in said.size():
 			_cells[i * said.size() + k].text = said[k]
 			_cells[i * said.size() + k].visible = i < _rows_shown
+	_grid.queue_redraw()
 	_buttons["older"].visible = rows.size() > _rows_shown
 	_enable("older", true)
+
+
+func _draw_empty_rows() -> void:
+	for y: float in _empty_row_lines():
+		_grid.draw_line(Vector2(0, y), Vector2(_grid.size.x, y), Color(ScopeTheme.INK_MUTED, 0.35))
+
+
+func _empty_row_lines() -> Array[float]:
+	var lines: Array[float] = []
+	for i: int in _rows_shown:
+		var cell: Label = _cells[i * _grid.columns]
+		if cell.text.is_empty():
+			lines.append(cell.position.y + cell.size.y - 1.0)
+	return lines
 
 
 ## Goes back a page, and after the last one to the newest again.
@@ -438,9 +463,30 @@ class Dial extends Control:
 	func turn() -> float:
 		return lerpf(-SWING, SWING, clampf(maxi(pa, 0) / MOST, 0.0, 1.0))
 
+	func _middle() -> Vector2:
+		return size / 2.0 + Vector2(0, 6)
+
+	func _radius() -> float:
+		return minf(size.x, size.y) / 2.0 - 8.0
+
+	func _number_baseline(mark: int) -> Vector2:
+		var font: Font = get_theme_default_font()
+		var box: Vector2 = font.get_string_size(SP811.integer(mark * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
+		var out: Vector2 = Vector2.UP.rotated(lerpf(-SWING, SWING, mark / 12.0))
+		return _middle() + out * (_radius() - 34.0) + Vector2(-box.x / 2.0, box.y / 4.0)
+
+	func number_box(mark: int) -> Rect2:
+		var font: Font = get_theme_default_font()
+		var wide: float = font.get_string_size(SP811.integer(mark * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		return Rect2(_number_baseline(mark) - Vector2(0, font.get_ascent(20)), Vector2(wide, font.get_height(20)))
+
+	func needle_line() -> PackedVector2Array:
+		var direction: Vector2 = Vector2.UP.rotated(turn())
+		return [_middle() - direction * 16.0, _middle() + direction * maxf(0.0, _radius() - 66.0)]
+
 	func _draw() -> void:
-		var middle := Vector2(size.x / 2.0, size.y / 2.0 + 6.0)
-		var radius: float = minf(size.x, size.y) / 2.0 - 8.0
+		var middle: Vector2 = _middle()
+		var radius: float = _radius()
 		var ink: Color = ScopeTheme.CARD_INK
 		draw_circle(middle, radius + 6.0, ScopeTheme.GOLD)
 		draw_circle(middle, radius, QuietUI.PAPER)
@@ -450,10 +496,9 @@ class Dial extends Control:
 			var long: bool = mark % 2 == 0
 			draw_line(middle + out * (radius - 4.0), middle + out * (radius - (16.0 if long else 10.0)), ink, 2.0)
 			if long:
-				var said: String = SP811.integer(mark * 100)
-				var box: Vector2 = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
-				draw_string(font, middle + out * (radius - 34.0) + Vector2(-box.x / 2.0, box.y / 4.0), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+				var box: Rect2 = number_box(mark)
+				draw_string(font, box.position + Vector2(0, font.get_ascent(20)), SP811.integer(mark * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
 		draw_string(font, middle + Vector2(-10.0, radius * 0.62), "Pa", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
-		var tip: Vector2 = Vector2.UP.rotated(turn())
-		draw_line(middle - tip * 16.0, middle + tip * (radius - 20.0), ScopeTheme.CARD_ALERT, 4.0, true)
+		var needle: PackedVector2Array = needle_line()
+		draw_line(needle[0], needle[1], ScopeTheme.CARD_ALERT, 4.0, true)
 		draw_circle(middle, 8.0, ink)
