@@ -212,6 +212,62 @@ func test_there_and_back_and_console() -> String:
 	return await _visit(_route)
 
 
+func _can_pick(camera: Camera3D, click: Clickable, point: Vector3) -> bool:
+	var pixel := camera.unproject_position(point)
+	if not camera.get_viewport().get_visible_rect().has_point(pixel):
+		return false
+	var origin := camera.project_ray_origin(pixel)
+	var ray := PhysicsRayQueryParameters3D.create(origin, origin + camera.project_ray_normal(pixel) * 100, 8)
+	ray.collide_with_areas = true
+	return camera.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == click
+
+
+func test_both_ropes_take_clicks_and_show_the_current_button() -> String:
+	return await _visit(_prompts)
+
+
+func _prompts() -> String:
+	var hub := _make(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
+	hub.walker.position = UmbraLedge.deck().land
+	hub.camera.follow_smoothing = 0
+	hub.camera._process(0)
+	await _tree().physics_frame
+	await _tree().physics_frame
+	for i: int in 5:
+		if not _can_pick(hub.camera, hub.rope_click, UmbraLedge.POST + Vector3(-i, 1, 0)):
+			return "Deck rope misses the mouse at %d" % i
+	hub.rope_click.set_hover(true)
+	hub._process(0)
+	if not hub._verb_prompt.visible or hub._verb_prompt.text != VerbPrompt.text_for("Follow rope"):
+		return "The rope must name the action it takes without a pad pick"
+	hub.board_click.set_hover(true)
+	hub._process(0)
+	hub._unhandled_input(_button(false))
+	if hub._verb_prompt.visible or not _swaps.is_empty():
+		return "A different hover sent us down the rope"
+	hub.board_click.set_hover(false)
+	hub._unhandled_input(_button(false))
+	if _swaps != [WalkAreaScene.SCENE_PATH]:
+		return "No keyboard entry from beside the rope"
+	hub.free()
+	var room := _ledge()
+	await _tree().physics_frame
+	await _tree().physics_frame
+	var rope: Clickable = room._side_door_clicks[WAY]
+	for i: int in 3:
+		if not _can_pick(room.camera, rope, rope.global_position + Vector3(1.26, 0, 0.22) * i):
+			return "Return rope misses the mouse at %d" % i
+	Controls.pad_present_override = true
+	for device: Controls.Device in [Controls.Device.PAD, Controls.Device.KEY]:
+		Controls.last_device = device
+		room._process(0)
+		if room._hint.text != "Back to Phobos hub: press %s." % Controls.prompt(&"interact"):
+			return "Return hint kept the old button"
+	GameState.phone_message.emit("A message")
+	room._process(0.1)
+	return "" if room._hint.text == "A message" else "The rope covered a phone message"
+
+
 func _route() -> String:
 	var wallet := GameState.credits
 	var other := _make(SceneSwitcher.DEIMOS_SCENE) as PhobosHub

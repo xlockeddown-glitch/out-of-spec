@@ -107,7 +107,7 @@ func _process(delta: float) -> void:
 	if _pad_pointer != null:
 		_pad_pointer.sync_state()
 		pad_pick = _pad_pointer.active_selection()
-		_update_verb_prompt(pad_pick)
+		_update_verb_prompt(rope_click if pad_pick == null and _rope_in_reach() else pad_pick)
 	_clock.text = "%s   %s CR   %s" % [GameClock.format_now(), SP811.integer(GameState.credits), _title()]
 	if _toast_left > 0.0:
 		_toast_left -= delta
@@ -138,6 +138,11 @@ func _can_prompt(pick: Clickable) -> bool:
 	return not check.is_valid() or bool(check.call())
 
 
+func _rope_in_reach() -> bool:
+	return rope_click != null and (Clickable.hovered == null or Clickable.hovered == rope_click) \
+			and not RoverController.input_blocked and not PlaytestNotes.is_typing() and _can_prompt(rope_click)
+
+
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
@@ -151,8 +156,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Only the advertised interact action accepts a pick. Space still jumps.
 	if event.is_action_pressed(&"ui_accept") and not event.is_action_pressed(&"interact"):
 		return
-	if rope_click != null and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null \
-			and not RoverController.input_blocked and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(rope_click):
+	if event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null \
+			and not QuestsUI.other_panel_open(get_tree()) and _rope_in_reach():
 		get_viewport().set_input_as_handled()
 		rope_click.activate()
 		return

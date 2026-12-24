@@ -14,6 +14,8 @@ const CORD := Color("#e5aa71")
 const IRON := Color("#435264")
 const BRASS := Color("#e28748")
 const CUE := Vector3(-9, 0, -7.5)
+const DECK_STEP := Vector3(-2, 0, 0)
+const SHELF_STEP := Vector3(1.26, 0, 0.22)
 
 static var returning: bool = false
 var ring := UmbraRing.new()
@@ -115,7 +117,7 @@ static func mount(hub: PhobosHub) -> Clickable:
 	for rock: MeshInstance3D in hub.get_node("RegolithScatter").find_children("*", "MeshInstance3D", true, false):
 		if _overlaps(rock.transform * rock.get_aabb()):
 			rock.hide()
-	_rope(hub, at, Vector3.LEFT * 2)
+	_rope(hub, at, DECK_STEP)
 	hub.add_child(hub._label(hint, at + Vector3.UP * 1.85, CORD))
 	hub.add_child(hub._label(line("title"), CUE + Vector3.UP * 1.3, CORD))
 	var beads := UmbraCamp._begin()
@@ -125,9 +127,21 @@ static func mount(hub: PhobosHub) -> Clickable:
 	_beads(hub, beads, "RopeTrail")
 	var click := hub._clickable(Clickable.new(), at + Vector3.UP, Vector3(2, 2.4, 1.6), hint, line("verb"),
 		func() -> bool: return refusal(hub) == "")
+	_cover_rope(click, DECK_STEP * 2)
 	click.name = "LedgeRope"
 	click.clicked.connect(enter.bind(hub))
 	return click
+
+
+## Keep the prompt and reach at the marked post. The rest of the cord takes clicks too.
+static func _cover_rope(click: Clickable, span: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(span.length() + 0.6, 2.0, 0.8)
+	shape.shape = box
+	shape.position = span * 0.5
+	shape.rotation.y = -atan2(span.z, span.x)
+	click.add_child(shape)
 
 
 static func refusal(hub: PhobosHub) -> String:
@@ -188,6 +202,7 @@ func open(parent: WalkAreaScene) -> void:
 	var ui: Node = scene.get_node("UI")
 	scene._bar.hide()
 	scene._side_door_clicks[DOOR].verb = line("verb")
+	_cover_rope(scene._side_door_clicks[DOOR], SHELF_STEP * 2)
 	ui.add_child(SkillsUI.new())
 	ui.add_child(TagOutUI.new())
 	ui.add_child(ToolRollUI.new())
@@ -230,7 +245,10 @@ func tick(delta: float) -> void:
 	if scene._toast_left > 0:
 		scene._toast_left -= delta
 	else:
-		scene._hint.text = scene._hint_target(delta).get("hint", PhobosWalker.hint_text())
+		var rope: Clickable = scene._side_door_clicks[DOOR]
+		rope.hint = "%s: press %s." % [line("back"), Controls.prompt(&"interact")]
+		var near := rope.enabled and scene._dist(rope.position) <= WalkArea.REACH_M
+		scene._hint.text = rope.hint if near else PhobosWalker.hint_text()
 	if seen or asking or SceneSwitcher.swap_pending():
 		return
 	grace += delta
@@ -467,7 +485,7 @@ func _fittings() -> void:
 		_bar(st, p, p + Vector3.UP * 0.04, 0.14 if i % 5 == 0 else 0.093, IRON)
 	_solid(foot + Vector3.UP * 1.25, Vector3(0.22, 2.5, 0.22))
 	UmbraCamp._finish(self, st, "Staff")
-	_rope(self, scene.area.cell_to_world(ROPE), Vector3(1.26, 0, 0.22))
+	_rope(self, scene.area.cell_to_world(ROPE), SHELF_STEP)
 	_lamps()
 
 
