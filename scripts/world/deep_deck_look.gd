@@ -46,15 +46,28 @@ class Sheet:
 	var normals := PackedVector3Array()
 	var tints := PackedColorArray()
 
+	## Point by point: arrays of three would be made and thrown away for every triangle.
 	func tri(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, ta: Color, tb: Color, tc: Color) -> void:
 		if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
-			verts.append_array([a, c, b])
-			normals.append_array([na, nc, nb])
-			tints.append_array([ta, tc, tb])
+			verts.push_back(a)
+			normals.push_back(na)
+			tints.push_back(ta)
+			verts.push_back(c)
+			normals.push_back(nc)
+			tints.push_back(tc)
+			verts.push_back(b)
+			normals.push_back(nb)
+			tints.push_back(tb)
 		else:
-			verts.append_array([a, b, c])
-			normals.append_array([na, nb, nc])
-			tints.append_array([ta, tb, tc])
+			verts.push_back(a)
+			normals.push_back(na)
+			tints.push_back(ta)
+			verts.push_back(b)
+			normals.push_back(nb)
+			tints.push_back(tb)
+			verts.push_back(c)
+			normals.push_back(nc)
+			tints.push_back(tc)
 
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, way: Vector3, tint: Color) -> void:
 		tri(a, b, c, way, way, way, tint, tint, tint)
@@ -106,11 +119,21 @@ static func _lee(grid: PackedStringArray, cell: Vector2i, u: float, v: float) ->
 	return shade
 
 
+## Which way the plates of a cell are laid.
+static func _pattern(cell: Vector2i) -> int:
+	return MoonLook.hash_int(cell.x, cell.y, 468)
+
+
+## True where the floor of a cell has a grate in it: no place for paint.
+static func has_grate(cell: Vector2i) -> bool:
+	return _pattern(cell) % 6 == 5
+
+
 static func _floor(sheet: Sheet, grid: PackedStringArray, cell: Vector2i, at: Vector3, cell_m: float, colours: Dictionary) -> void:
 	var half: float = cell_m * 0.5
 	var seam: Color = colours["seam"]
 	sheet.quad(at + Vector3(-half, LOW_M, -half), at + Vector3(half, LOW_M, -half), at + Vector3(half, LOW_M, half), at + Vector3(-half, LOW_M, half), Vector3.UP, seam)
-	var pick: int = MoonLook.hash_int(cell.x, cell.y, 468)
+	var pick: int = _pattern(cell)
 	var plates: Array[Rect2] = []
 	match pick % 6:
 		0, 1: plates = [Rect2(0, 0, 1, 1)]

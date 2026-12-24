@@ -179,8 +179,8 @@ func _build_world() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = MoonLook.TUNNEL_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = MoonLook.TUNNEL_AMBIENT
-	env.ambient_light_energy = 0.85
+	env.ambient_light_color = MoonLook.CONDUIT_AMBIENT
+	env.ambient_light_energy = 1.0
 	var world_env := WorldEnvironment.new()
 	world_env.name = "Sky"
 	world_env.environment = env
@@ -193,13 +193,17 @@ func _build_world() -> void:
 		lamp.position = Vector3(-5.5 if i == 0 else 5.5, 2.7, 0.0)
 		lamp.light_color = MoonLook.TUNNEL_WARM_LIGHT
 		lamp.light_energy = MoonLook.TUNNEL_LIGHT_ENERGY
-		lamp.omni_range = MoonLook.TUNNEL_LIGHT_RANGE_M
+		lamp.omni_range = MoonLook.TUNNEL_LIGHT_RANGE_M * 1.25
 		add_child(lamp)
 
 	_build_shell()
-	_build_pipes_and_vents()
+	ServiceTunnelLook.add(self)
 	_build_signage()
-	MoonLook.add_service_tunnel_mouth_detail(self, LADDER_AT, WALL_HEIGHT_M)
+	var mouth := Node3D.new()
+	mouth.name = "TunnelMouthDetail"
+	mouth.position = LADDER_AT
+	add_child(mouth)
+	ServiceTunnelLook.fixed(mouth, &"Collar", ServiceTunnelLook.collar)
 	ladder_click = _build_ladder()
 	ladder_click.clicked.connect(_on_ladder)
 	deep_hatch_click = _build_deep_hatch()
@@ -215,65 +219,13 @@ func _build_shell() -> void:
 	_add_collider("WallWest", Vector3(-HALF_LENGTH_M - 0.4, WALL_HEIGHT_M * 0.5, 0.0), Vector3(0.8, WALL_HEIGHT_M, HALF_WIDTH_M * 2.0 + 1.2))
 	_add_collider("WallEast", Vector3(HALF_LENGTH_M + 0.4, WALL_HEIGHT_M * 0.5, 0.0), Vector3(0.8, WALL_HEIGHT_M, HALF_WIDTH_M * 2.0 + 1.2))
 
-	var shell := Node3D.new()
-	shell.name = "TunnelShell"
-	add_child(shell)
-	var dark_mat: Material = TunnelLook.flat_mat(TunnelLook.BASALT_DARK)
-	var wall_mat: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_WALL)
-	var grate_mat: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_GRATE)
-	var steel_mat: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_PIPE_STEEL)
-	var brass_mat: Material = TunnelLook.flat_mat(MoonLook.PAD_STRIPE)
-
-	# Sub-floor + central grating walkway & cross slats [PLACEHOLDER].
-	shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(HALF_LENGTH_M * 2.0, 0.10, HALF_WIDTH_M * 2.0)), Vector3(0.0, -0.05, 0.0), dark_mat))
-	shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(HALF_LENGTH_M * 2.0 - 0.8, 0.04, 3.6)), Vector3(0.0, 0.02, 0.0), grate_mat))
-	for i: int in 14:
-		var x: float = -13.0 + float(i) * 2.0
-		shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.05, 3.7)), Vector3(x, 0.025, 0.0), steel_mat))
-
-	# North, West, East full walls; South wall low cutaway curb for clear isometric view.
-	shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(HALF_LENGTH_M * 2.0, WALL_HEIGHT_M, 0.30)), Vector3(0.0, WALL_HEIGHT_M * 0.5, -HALF_WIDTH_M - 0.15), wall_mat))
-	shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.30, WALL_HEIGHT_M, HALF_WIDTH_M * 2.0)), Vector3(-HALF_LENGTH_M - 0.15, WALL_HEIGHT_M * 0.5, 0.0), wall_mat))
-	shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.30, WALL_HEIGHT_M, HALF_WIDTH_M * 2.0)), Vector3(HALF_LENGTH_M + 0.15, WALL_HEIGHT_M * 0.5, 0.0), wall_mat))
-	shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(HALF_LENGTH_M * 2.0, 0.55, 0.28)), Vector3(0.0, 0.275, HALF_WIDTH_M + 0.14), wall_mat))
-
-	# Structural steel ribs along the north wall with brass brackets.
-	for x: float in [-12.0, -8.0, -4.0, 0.0, 4.0, 8.0, 12.0]:
-		shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.28, WALL_HEIGHT_M, 0.36)), Vector3(x, WALL_HEIGHT_M * 0.5, -HALF_WIDTH_M + 0.05), steel_mat))
-		shell.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.34, 0.18, 0.42)), Vector3(x, WALL_HEIGHT_M - 0.35, -HALF_WIDTH_M + 0.08), brass_mat))
-
-
-func _build_pipes_and_vents() -> void:
-	var fixtures := Node3D.new()
-	fixtures.name = "PipesAndVents"
-	add_child(fixtures)
-	var warm_pipe: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_PIPE_WARM)
-	var steel_pipe: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_PIPE_STEEL)
-	var brass_mat: Material = TunnelLook.flat_mat(MoonLook.PAD_STRIPE)
-	var dark_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
-	var vent_glow: Material = TunnelLook.glow_mat(MoonLook.TUNNEL_VENT_GLOW, 0.9)
-
-	# Overhead & mid-wall insulated conduit pipes along the north bulkhead [PLACEHOLDER].
-	fixtures.add_child(TunnelLook.part(TunnelLook.cylinder(0.18, HALF_LENGTH_M * 2.0 - 0.6), Vector3(0.0, 2.55, -HALF_WIDTH_M + 0.32), warm_pipe, Vector3(0.0, 0.0, 90.0)))
-	fixtures.add_child(TunnelLook.part(TunnelLook.cylinder(0.13, HALF_LENGTH_M * 2.0 - 0.6), Vector3(0.0, 2.10, -HALF_WIDTH_M + 0.28), steel_pipe, Vector3(0.0, 0.0, 90.0)))
-	for x: float in [-10.0, -4.0, 2.0, 8.0]:
-		fixtures.add_child(TunnelLook.part(TunnelLook.cylinder(0.23, 0.14), Vector3(x, 2.55, -HALF_WIDTH_M + 0.32), brass_mat, Vector3(0.0, 0.0, 90.0)))
-
-	# Four warm glowing thermal vents along the north bulkhead.
-	for vx: float in [-7.6, -2.2, 3.0, 8.4]:
-		fixtures.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.5, 0.9, 0.14)), Vector3(vx, 0.72, -HALF_WIDTH_M + 0.06), dark_mat))
-		fixtures.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.22, 0.62, 0.08)), Vector3(vx, 0.72, -HALF_WIDTH_M + 0.11), vent_glow))
-		for sy: float in [0.54, 0.72, 0.90]:
-			fixtures.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.36, 0.06, 0.06)), Vector3(vx, sy, -HALF_WIDTH_M + 0.16), steel_pipe))
-
 
 func _build_signage() -> void:
 	var sign_root := Node3D.new()
 	sign_root.name = "StationSign"
 	sign_root.position = Vector3(0.0, 1.85, -HALF_WIDTH_M + 0.08)
 	add_child(sign_root)
-	sign_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(3.8, 0.62, 0.08)), Vector3.ZERO, TunnelLook.flat_mat(MoonLook.DARK_METAL)))
-	sign_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(3.88, 0.08, 0.10)), Vector3(0.0, 0.32, 0.0), TunnelLook.flat_mat(MoonLook.PAD_STRIPE)))
+	ServiceTunnelLook.fixed(sign_root, &"Frame", ServiceTunnelLook.sign)
 	var lbl := Label3D.new()
 	lbl.text = SIGN_TEXT
 	lbl.pixel_size = 0.008
@@ -288,17 +240,7 @@ func _build_ladder() -> Clickable:
 	root.name = "LadderProp"
 	root.position = LADDER_AT
 	add_child(root)
-	var steel_mat: Material = TunnelLook.flat_mat(MoonLook.STEEL)
-	var brass_mat: Material = TunnelLook.flat_mat(MoonLook.PAD_STRIPE)
-	var dark_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
-
-	# Hatch pad + twin steel rails + brass rungs + ceiling collar.
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.5, 0.08, 1.2)), Vector3(0.0, 0.04, 0.35), dark_mat))
-	for sx: float in [-0.36, 0.36]:
-		root.add_child(TunnelLook.part(TunnelLook.cylinder(0.045, WALL_HEIGHT_M), Vector3(sx, WALL_HEIGHT_M * 0.5, 0.0), steel_mat))
-	for i: int in 8:
-		var ry: float = 0.38 + float(i) * 0.42
-		root.add_child(TunnelLook.part(TunnelLook.cylinder(0.03, 0.72), Vector3(0.0, ry, 0.0), brass_mat, Vector3(0.0, 0.0, 90.0)))
+	ServiceTunnelLook.fixed(root, &"Rails", ServiceTunnelLook.ladder)
 	root.add_child(TunnelLook.label("UP TO HUB", Vector3(0.0, 2.3, 0.4), MoonLook.SCREEN_GLOW))
 
 	var click := Clickable.new()
@@ -321,12 +263,7 @@ func _build_deep_hatch() -> Clickable:
 	root.name = "DeepHatchProp"
 	root.position = DEEP_HATCH_AT
 	add_child(root)
-	var rim_mat: Material = TunnelLook.flat_mat(MoonLook.HATCH_RIM)
-	var lid_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_BOULDER)
-	var stripe_mat: Material = TunnelLook.flat_mat(MoonLook.PAD_STRIPE)
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.10, 1.8)), Vector3(0.0, 0.05, 0.0), rim_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.06, 1.4)), Vector3(0.0, 0.11, 0.0), lid_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.85, 0.04, 0.14)), Vector3(0.0, 0.08, 0.96), stripe_mat))
+	ServiceTunnelLook.fixed(root, &"Wheel", ServiceTunnelLook.hatch)
 	root.add_child(TunnelLook.label("DECK 1", Vector3(0.0, 1.4, 0.0), MoonLook.SCREEN_GLOW))
 
 	var click := Clickable.new()
@@ -390,6 +327,8 @@ func _add_collider(body_name: String, at: Vector3, size: Vector3) -> void:
 	shape.shape = box
 	body.add_child(shape)
 	body.position = at
+	# The walls stand taller than they are drawn in front, so a mouse ray must pass them.
+	body.input_ray_pickable = body_name == "TunnelFloor"
 	add_child(body)
 
 

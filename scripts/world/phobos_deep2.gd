@@ -1,12 +1,13 @@
 class_name PhobosDeep2
 extends Node3D
-## Phobos depth 2 ("Station deck 2", slice 270): rooms under Station deck 1, built from
-## boxes (no art files, palette constants only), laid out from PhobosDepth2.layout(world_seed,
-## day), reseeded at 06:00. Its finds look like deck 1's and are taken the same way, through
+## Phobos depth 2 ("Station deck 2", slice 270): rooms under Station deck 1, laid out
+## from PhobosDepth2.layout(world_seed, day), reseeded at 06:00.
+## Its finds look like deck 1's and are taken the same way, through
 ## the host. Presence stays at depth 1: this scene never calls enter/leave_phobos_deep.
 
 const SCENE_PATH: String = "res://scenes/phobos_deep2.tscn"
 const GRACE_S: float = PhobosHub.GRACE_S
+const NUMBER_SEGMENTS: Array[String] = ["abcdef", "bc", "abged", "abgcd", "fgbc"]
 const TOAST_SECONDS: float = PhobosHub.TOAST_SECONDS
 
 var walker: PhobosWalker
@@ -135,8 +136,8 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = MoonLook.TUNNEL_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = MoonLook.TUNNEL_AMBIENT
-	env.ambient_light_energy = 0.85
+	env.ambient_light_color = MoonLook.CONDUIT_AMBIENT
+	env.ambient_light_energy = 1.05
 	var world_env := WorldEnvironment.new()
 	world_env.name = "Sky"
 	world_env.environment = env
@@ -194,25 +195,17 @@ func _build_deck(day: int) -> void:
 	floor_body.add_child(floor_shape)
 	_deck_root.add_child(floor_body)
 
-	var floor_mat: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_GRATE)
-	var wall_mat: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_WALL)
-	var trim_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_STATION_TRIM)
 	var cell_m: float = PhobosDepth2.CELL_M
 	var wall_h: float = PhobosDepth2.WALL_HEIGHT_M
 
+	DeepDeckLook.add(_deck_root, grid, cell_m, wall_h, 0.75, MoonLook.PHOBOS_DEEP2)
+	_dress_rooms(day)
 	for y: int in PhobosDepth2.HEIGHT:
 		var line: String = grid[y]
 		for x: int in PhobosDepth2.WIDTH:
 			var cell := Vector2i(x, y)
 			var at: Vector3 = PhobosDepth2.cell_to_world(cell)
-			if line[x] == ".":
-				_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, 0.10, cell_m)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
-			elif _touches_floor(grid, cell):
-				# South-most wall row uses the lower cutaway height for a clear isometric view.
-				var h: float = 0.75 if y >= PhobosDepth2.HEIGHT - 1 else wall_h
-				_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, h, cell_m)), at + Vector3(0.0, h * 0.5, 0.0), wall_mat))
-				if h >= wall_h:
-					_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m + 0.04, 0.14, cell_m + 0.04)), at + Vector3(0.0, h - 0.12, 0.0), trim_mat))
+			if line[x] != "." and _touches_floor(grid, cell):
 				var body := StaticBody3D.new()
 				body.collision_layer = 1
 				var shape := CollisionShape3D.new()
@@ -261,10 +254,7 @@ func _build_lift_up(at: Vector3) -> Clickable:
 	root.position = at
 	_deck_root.add_child(root)
 	WayUpBeacon.add_at(root, WayUpBeacon.HATCH_OFFSET)
-	var rim_mat: Material = TunnelLook.flat_mat(MoonLook.HATCH_RIM)
-	var dark_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.0, 0.10, 2.0)), Vector3(0.0, 0.05, 0.0), rim_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.5, 0.06, 1.5)), Vector3(0.0, 0.11, 0.0), dark_mat))
+	ServiceTunnelLook.fixed(root, &"Cage", _lift)
 	root.add_child(TunnelLook.label("UP TO DECK 1", Vector3(0.0, 2.2, 0.0), MoonLook.SCREEN_GLOW))
 
 	var click := Clickable.new()
@@ -280,6 +270,167 @@ func _build_lift_up(at: Vector3) -> Clickable:
 	click.position = at + Vector3(0.0, 1.2, 0.0)
 	_deck_root.add_child(click)
 	return click
+
+
+func _dress_rooms(day: int) -> void:
+	var marks := ServiceTunnelLook.new()
+	var fittings := ServiceTunnelLook.new()
+	var grid: PackedStringArray = layout_data["grid"]
+	var reserved: Array[Vector2i] = [PhobosDepth2.LIFT_CELL, PhobosDepth2.START_CELL]
+	for find: Dictionary in layout_data["finds"]:
+		reserved.append(find["cell"])
+	var rooms: Array[Rect2i] = [PhobosDepth2.ARRIVAL_ROOM]
+	rooms.append_array(layout_data["rooms"])
+	for i: int in rooms.size():
+		var room: Rect2i = rooms[i]
+		var pick: int = MoonLook.hash_int(room.position.x, room.position.y, day)
+		_threshold(marks, grid, room, i)
+		var free: Array[Vector2i] = ZoneDepth.floor_cells(grid, room)
+		for cell: Vector2i in reserved:
+			free.erase(cell)
+		# Some shifts open the whole north edge. Follow the approach to its first bulkhead.
+		var mounts: Array[Vector2i] = []
+		for cell: Vector2i in free:
+			if grid[cell.y - 1][cell.x] != ".":
+				mounts.append(cell)
+		if mounts.is_empty():
+			for x: int in range(room.position.x, room.end.x):
+				var y: int = room.position.y
+				while grid[y - 1][x] == ".":
+					y -= 1
+				if PhobosDepth2.TRUNK.position.y <= y and y < room.position.y:
+					mounts.append(Vector2i(x, y))
+		var mount: Vector2i = mounts[(pick >> 8) % mounts.size()]
+		var wall: Vector3 = PhobosDepth2.cell_to_world(mount) + Vector3.FORWARD * PhobosDepth2.CELL_M * 0.5
+		# Close enough together that neither hangs in the air where the bulkhead's corner is rounded away.
+		var offset := Vector3(0.57 if pick % 2 == 0 else -0.57, 1.64, 0.0)
+		_fixture(fittings, wall + offset, i)
+		_fixture(fittings, wall + Vector3(-offset.x, offset.y, 0), (i + 1) % rooms.size())
+		# Paint and the drain go on whole plates. Two are needed; the tests try every room shape.
+		free = free.filter(func(cell: Vector2i) -> bool: return not DeepDeckLook.has_grate(cell))
+		var drain: Vector2i = free.pop_at(pick % free.size())
+		_drain(marks, PhobosDepth2.cell_to_world(drain))
+		_chalk(marks, PhobosDepth2.cell_to_world(free[(pick >> 5) % free.size()]))
+	_tracks(marks, day)
+	marks.attach(_deck_root, &"FloorPaint")
+	fittings.attach(_deck_root, &"WallFittings")
+
+
+static func _threshold(s: ServiceTunnelLook, grid: PackedStringArray, room: Rect2i, number: int) -> void:
+	var south: bool = number == 0
+	var row: int = room.end.y if south else room.position.y - 1
+	var step: int = -1 if south else 1
+	var doors: Array[Vector2i] = []
+	for x: int in range(room.position.x, room.end.x):
+		if grid[row][x] == "." and grid[row + step][x] == ".":
+			doors.append(Vector2i(x, row))
+	var mid: Vector3 = PhobosDepth2.cell_to_world(doors[floori((doors.size() - 1) * 0.5)])
+	s.sill(mid + Vector3(0, 0.019, step * 1.26), 2.64, MoonLook.PHOBOS_DEEP2["trim"])
+	# Stencil both digits on the passage side, clear even when a find is just inside.
+	for i: int in 2:
+		var at: Vector3 = mid + Vector3((i - 0.5) * 0.94, 0.022, step * 0.26)
+		var segments: String = NUMBER_SEGMENTS[0 if i == 0 else number + 1]
+		var corners: Array[Vector3] = [
+			Vector3(-0.31, 0, -0.57), Vector3(0.31, 0, -0.57), Vector3(0.31, 0, 0),
+			Vector3(0.31, 0, 0.57), Vector3(-0.31, 0, 0.57), Vector3(-0.31, 0, 0)]
+		for j: int in 7:
+			if "abcdefg"[j] in segments:
+				var a: Vector3 = corners[j if j < 6 else 5]
+				var b: Vector3 = corners[(j + 1) % 6 if j < 6 else 2]
+				s.stroke(at + a, at + b, 0.14, MoonLook.CREAM)
+
+
+static func _drain(s: ServiceTunnelLook, at: Vector3) -> void:
+	s.panel(at + Vector3.UP * 0.012, Vector2(1.47, 0.84), 0.14, 0.0, MoonLook.PHOBOS_WING, Vector3.UP)
+	s.panel(at + Vector3.UP * 0.015, Vector2(1.31, 0.69), 0.1, 0.0, MoonLook.DARK_METAL, Vector3.UP)
+	for i: int in 9:
+		var bar: Vector3 = at + Vector3((i - 4) * 0.14, 0.019, 0)
+		s.stroke(bar + Vector3.FORWARD * 0.35, bar + Vector3.BACK * 0.35, 0.061, MoonLook.STEEL)
+
+
+## The outline of a wrench from the maintenance crew's tool board.
+static func _chalk(s: ServiceTunnelLook, at: Vector3) -> void:
+	var line: Array[Vector2] = [Vector2(-0.89, -0.21), Vector2(-0.57, -0.36), Vector2(-0.31, -0.12),
+			Vector2(0.53, -0.12), Vector2(0.76, -0.23), Vector2(0.94, 0), Vector2(0.76, 0.23),
+			Vector2(0.53, 0.12), Vector2(-0.31, 0.12), Vector2(-0.57, 0.36), Vector2(-0.89, 0.21),
+			Vector2(-0.60, 0.1), Vector2(-0.60, -0.1)]
+	for i: int in line.size():
+		var a: Vector2 = line[i].rotated(-0.56)
+		var b: Vector2 = line[(i + 1) % line.size()].rotated(-0.56)
+		s.stroke(at + Vector3(a.x, 0.018, a.y), at + Vector3(b.x, 0.018, b.y), 0.058, MoonLook.CREAM.darkened(0.16))
+
+
+static func _tracks(s: ServiceTunnelLook, day: int) -> void:
+	var trunk: Rect2i = PhobosDepth2.TRUNK
+	var start: Vector3 = PhobosDepth2.cell_to_world(trunk.get_center()) + Vector3.UP * 0.012
+	for side: float in [-1.0, 1.0]:
+		for i: int in 29:
+			var bit: int = MoonLook.hash_int(i, int(side), day)
+			var at: Vector3 = start + Vector3(side * (1.12 + 0.014 * (bit % 6)), 0, (i - 14) * 0.29)
+			var worn: Color = MoonLook.PHOBOS_DEEP2["floor"]
+			s.stroke(at, at + Vector3.BACK * (0.16 + (bit % 4) * 0.035), 0.14 + (bit % 5) * 0.023, worn.lightened(0.09 + (bit % 7) * 0.02))
+
+
+static func _fixture(s: ServiceTunnelLook, at: Vector3, kind: int) -> void:
+	var steel: Color = MoonLook.PHOBOS_WING
+	var trim: Color = MoonLook.PHOBOS_DEEP2["trim"]
+	var dark: Color = MoonLook.DARK_METAL
+	var p: Vector3 = at + Vector3.BACK * 0.14
+	match kind:
+		0:
+			for side: float in [-1.0, 1.0]:
+				var rail: Vector3 = p + Vector3.RIGHT * side * 0.35
+				s.pipe([rail + Vector3.DOWN * 0.95, rail + Vector3.UP * 0.95], 0.066, steel)
+			for i: int in 5:
+				var rung: Vector3 = p + Vector3.UP * (i - 2) * 0.37
+				s.pipe([rung + Vector3.LEFT * 0.35, rung + Vector3.RIGHT * 0.35], 0.046, trim)
+			s.panel(p + Vector3.BACK * 0.08, Vector2(0.93, 0.16), 0.07, 0.17, dark)
+		1:
+			s.panel(p, Vector2(0.99, 1.38), 0.14, 0.09, steel)
+			s.panel(p + Vector3.BACK * 0.04, Vector2(0.78, 0.91), 0.1, 0.05, dark)
+			for i: int in 3:
+				var fuse: Vector3 = p + Vector3((i - 1) * 0.21, 0, 0.062)
+				s.pipe([fuse + Vector3.DOWN * 0.28, fuse + Vector3.UP * 0.28], 0.045, trim if i == 1 else MoonLook.CREAM)
+			s.panel(p + Vector3(0.2, 0.56, 0.03), Vector2(0.23, 0.082), 0.035, 0.034, MoonLook.SCREEN_GLOW)
+		2:
+			s.panel(p, Vector2(1.12, 1.18), 0.23, 0.09, steel)
+			s.pipe([p, p + Vector3.BACK * 0.02], 0.48, dark, Vector3.UP, 16)
+			var hub: Vector3 = p + Vector3.BACK * 0.052
+			for i: int in 6:
+				var angle: float = i * TAU / 6.0
+				var blade := Vector3(cos(angle), sin(angle), 0)
+				var tip: Vector3 = hub + blade * 0.4
+				var sweep: Vector3 = blade.cross(Vector3.BACK)
+				s.quad(hub, tip, tip + sweep * 0.14, hub + sweep * 0.19, Vector3.BACK, MoonLook.STEEL)
+			s.pipe([hub, hub + Vector3.BACK * 0.035], 0.13, trim, Vector3.UP)
+		3:
+			s.pipe([p + Vector3(-0.37, -1.36, 0), p + Vector3(-0.37, 0.45, 0), p + Vector3(-0.29, 0.64, 0),
+					p + Vector3(-0.14, 0.7, 0), p + Vector3(0.14, 0.7, 0), p + Vector3(0.29, 0.64, 0),
+					p + Vector3(0.37, 0.45, 0), p + Vector3(0.37, -1.36, 0)], 0.083, trim)
+			for side: float in [-1.0, 1.0]:
+				var clamp_at: Vector3 = p + Vector3(side * 0.37, -0.44, 0)
+				s.pipe([clamp_at, clamp_at + Vector3.UP * 0.17], 0.09, steel)
+
+
+static func _lift(s: ServiceTunnelLook) -> void:
+	var trim: Color = MoonLook.PHOBOS_DEEP2["trim"]
+	s.panel(Vector3.UP * 0.08, Vector2(2.16, 2.16), 0.27, 0.1, trim, Vector3.UP)
+	s.panel(Vector3.UP * 0.11, Vector2(1.94, 1.94), 0.21, 0.04, MoonLook.DARK_METAL, Vector3.UP)
+	s.sill(Vector3(0, 0.12, 0.84), 1.74, trim)
+	for i: int in 7:
+		var x: float = (i - 3) * 0.23
+		s.stroke(Vector3(x, 0.113, -0.65), Vector3(x, 0.113, 0.57), 0.17, MoonLook.STEEL)
+	for side: float in [-1.0, 1.0]:
+		var post := Vector3(side * 0.89, 0, -0.84)
+		s.pipe([post, post + Vector3.UP * 2.59], 0.11, MoonLook.PHOBOS_WING)
+		for y: float in [0.07, 2.36]:
+			var joint: Vector3 = post + Vector3.UP * y
+			s.pipe([joint, joint + Vector3.UP * 0.26], 0.156, trim)
+	for y: float in [0.51, 1.08, 2.47]:
+		s.pipe([Vector3(-0.89, y, -0.84), Vector3(0.89, y, -0.84)], 0.059, MoonLook.STEEL)
+	var plate := Vector3(0.89, 1.41, -0.61)
+	s.panel(plate, Vector2(0.42, 0.69), 0.1, 0.17, MoonLook.DARK_METAL)
+	s.pipe([plate, plate + Vector3.BACK * 0.05], 0.127, MoonLook.SCREEN_GLOW, Vector3.UP)
 
 
 func _build_walker() -> void:
