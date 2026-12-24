@@ -8,7 +8,15 @@ const HEIGHTS: Dictionary[String, int] = { "lobby": 0, "f1": 800, "f2": 2600, "f
 const RIGHT_ORDER: Array = ["f1", "f3", "f2", "f4", "f5"]
 const STAGES: Array[String] = ["", "called", "running", "ordered", "measured", "agreed", "counted", "top"]
 const ALL_KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
-	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong"]
+	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong", "up", "swap_wrong", "rested",
+	"left", "left_wrong", "why", "stop_wrong"]
+## What the books of slices 536b, 536a, 535 to 543, 534 and 530 to 533 don't have yet.
+const MISSING: Array = ["left", "left_wrong", "why", "stop_wrong"]
+const NEWER: Array[Array] = [["left", "left_wrong", "why", "stop_wrong"],
+	["rested", "left", "left_wrong", "why", "stop_wrong"],
+	["rested", "up", "swap_wrong", "left", "left_wrong", "why", "stop_wrong"],
+	["rested", "up", "swap_wrong", "wrong", "left", "left_wrong", "why", "stop_wrong"],
+	["rested", "up", "swap_wrong", "wrong", "stops", "left", "left_wrong", "why", "stop_wrong"]]
 const NOON: int = 360  # Minutes after 06:00.
 const DAY: int = 1440
 const SEEDS: Array[int] = [1, 530, 987654321]
@@ -667,6 +675,7 @@ func _state(stage: String) -> Dictionary:
 		"stage": stage, "car": { "from": "lobby", "to": "lobby", "left": 0.0 }, "weights": 900, "readings": [],
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
 		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [], "wrong": {},
+		"up": "first", "swap_wrong": 0, "rested": false, "left": 0, "left_wrong": 0, "why": false, "stop_wrong": 0,
 	}
 	if at >= 1:
 		state["weights"] = 1000
@@ -693,6 +702,7 @@ func _state(stage: String) -> Dictionary:
 		state["told"] = { "f1": 0, "f3": 1, "f4": 2 }
 		state["swap"] = 2570
 		state["molt_day"] = 4
+		state["rested"] = true
 	if at >= 6:
 		state["car"]["to"] = "top"
 		state["readings"].append(_row("top", "first", NOON + 4 * DAY + 5))
@@ -714,11 +724,15 @@ func _with(stage: String, path: Array, value: Variant) -> Dictionary:
 	return state
 
 
-## A book of slices 530 to 533: neither `stops` nor `wrong`.
-func _oldest(stage: String) -> Dictionary:
-	var state: Dictionary = _with(stage, ["stops"], ERASED)
-	state.erase("wrong")
+func _without(state: Dictionary, keys: Array) -> Dictionary:
+	for key: String in keys:
+		state.erase(key)
 	return state
+
+
+## A book of slices 530 to 533: neither `stops` nor `wrong`, nor anything later.
+func _oldest(stage: String) -> Dictionary:
+	return _without(_state(stage), NEWER[4])
 
 
 func test_clean_is_new_each_time() -> String:
@@ -822,24 +836,66 @@ func _bad_states() -> Array:
 		_with("counted", ["plates"], ["f1", "top"]),
 	]
 	for key: String in ALL_KEYS:
-		# Without `wrong`, or without `stops` too, it is an older book; nothing between.
-		if key != "wrong":
-			var no_wrong: Dictionary = _with("top", [key], ERASED)
-			no_wrong.erase("wrong")
+		# Without one of the NEWER lists it is an older book; nothing between.
+		if [key] not in NEWER:
 			bad.append(_with("top", [key], ERASED))
-			if key != "stops":
-				bad.append(no_wrong)
-				var older: Dictionary = _with("top", [key], ERASED)
-				older.erase("stops")
-				older.erase("wrong")
-				bad.append(older)
-	var extra: Dictionary = _with("top", ["extra"], 1)
-	extra.erase("wrong")
-	bad.append(extra)
-	extra = _with("top", ["extra"], 1)
-	extra.erase("stops")
-	extra.erase("wrong")
-	bad.append(extra)
+		for i: int in NEWER.size():
+			var left: Array = NEWER[i] + [key]
+			if key not in NEWER[i] and (i + 1 == NEWER.size() or key not in NEWER[i + 1]):
+				bad.append(_without(_state("top"), left))
+	bad.append(_without(_state("top"), ["up", "swap_wrong", "stops"]))
+	bad.append(_without(_state("top"), ["wrong", "stops"]))
+	for between: Array in [["up", "swap_wrong"], ["up", "swap_wrong", "wrong"], ["up", "swap_wrong", "wrong", "stops"],
+			["rested", "up"], ["rested", "swap_wrong"], ["rested", "up", "swap_wrong", "stops"]]:
+		bad.append(_without(_state("top"), between))
+		bad.append(_without(_state("top"), between + MISSING))
+	# Slice 537: the leftover, the excuses and the last stop.
+	var found: Dictionary = { "left": 340, "why": true }
+	for wrong_type: Variant in [-1, 10000, 340.0, 1e300, INF, NAN, true, "340", null, []]:
+		for key: String in ["left", "left_wrong", "stop_wrong"]:
+			bad.append(_state("agreed").merged(found, true).merged({ key: wrong_type }, true))
+	for wrong_type: Variant in [0, 1, 1.0, "true", "", null, [], {}, NAN, INF]:
+		bad.append(_state("agreed").merged(found, true).merged({ "why": wrong_type }, true))
+	for stage: String in STAGES:
+		if STAGES.find(stage) < STAGES.find("agreed"):
+			bad.append(_with(stage, ["left"], 340))
+		if stage != "agreed":
+			bad.append(_with(stage, ["left_wrong"], 100))
+			bad.append(_state(stage).merged(found, true).merged({ "stop_wrong": 340 }, true))
+	for far: int in [1, 219, 461, 5000, 9999]:
+		bad.append(_with("agreed", ["left"], far))
+	for right: int in [220, 340, 460]:
+		bad.append(_with("agreed", ["left_wrong"], right))
+	for right: int in [4880, 5000, 5120]:
+		bad.append(_state("agreed").merged(found, true).merged({ "stop_wrong": right }, true))
+	bad.append(_with("agreed", ["why"], true))
+	bad.append(_with("counted", ["why"], true))
+	bad.append(_state("agreed").merged({ "left": 340, "left_wrong": 100 }, true))
+	bad.append(_state("agreed").merged({ "left": 340, "stop_wrong": 340 }, true))
+	# Slice 536b: whether Mrs. Bell was left in peace, and nobody molts before everybody is told.
+	for rested: Variant in [0, 1, 1.0, "true", "", null, [], {}, NAN, INF]:
+		bad.append(_with("top", ["rested"], rested))
+	for stage: String in ["", "called", "running", "ordered", "measured"]:
+		bad.append(_with(stage, ["rested"], true))
+	var all_said: Dictionary = { "told": { "f1": 0, "f3": 1, "f4": 2 }, "swap": 2570, "molt_day": 4 }
+	for left_out: Dictionary in [{ "swap": 0 }, { "told": { "f1": 0, "f4": 2 } }, { "told": {} }, { "swap": 0, "told": {} },
+			{ "molt_day": 0, "rested": true }, { "molt_day": 1e300 }, { "molt_day": INF }, { "molt_day": NAN }, { "molt_day": true },
+			{ "molt_day": 1000001 }, { "molt_day": -1 }, { "molt_day": 4.0 }, { "molt_day": "4" }, { "molt_day": null }]:
+		bad.append(_state("measured").merged(all_said, true).merged(left_out, true))
+	for newer: Array in NEWER:
+		bad.append(_without(_with("top", ["extra"], 1), newer))
+	# Which one is upstairs, and the last wrong number.
+	for up: Variant in ["", "third", "First", 1, 0.0, true, null, NAN, []]:
+		bad.append(_with("measured", ["up"], up))
+	for wrong_number: Variant in [-1, 10000, 2000.0, 1e300, INF, NAN, true, false, "2000", null, []]:
+		bad.append(_with("measured", ["swap_wrong"], wrong_number))
+	for stage: String in STAGES:
+		if stage != "measured":
+			bad.append(_with(stage, ["up"], "second"))
+			bad.append(_with(stage, ["swap_wrong"], 2000))
+	bad.append(_with("measured", ["up"], "second").merged({ "second_at": "" }, true))
+	bad.append(_with("measured", ["up"], "second").merged({ "matched": false }, true))
+	bad.append(_with("measured", ["swap_wrong"], 2000).merged({ "swap": 2570 }, true))
 	for bad_wrong: Variant in [null, [], "f1", 1, { "f1": 800 }, _sheet_with("top", 5000),
 			_sheet_with("f1", -1), _sheet_with("f1", 10000), _sheet_with("f1", 1e300),
 			_sheet_with("f1", INF), _sheet_with("f1", NAN), _sheet_with("f1", 800.0), _sheet_with("f1", true)]:
@@ -902,7 +958,21 @@ func test_the_edges_are_let_through() -> String:
 		_with("measured", ["sheet", "f1"], 680), _with("measured", ["sheet", "f1"], 920), _with("agreed", ["swap"], 2440), _with("agreed", ["swap"], 2720),
 		_with("ordered", ["front_from"], 0), _with("ordered", ["recorder_from"], 0), _with("called", ["matched"], true),
 		_oldest(""), _oldest("running"), _oldest("top"),
-		_with("", ["wrong"], ERASED), _with("running", ["wrong"], ERASED), _with("top", ["wrong"], ERASED),
+		_without(_state(""), NEWER[3]), _without(_state("running"), NEWER[3]), _without(_state("top"), NEWER[3]),
+		_without(_state(""), NEWER[2]), _without(_state("ordered"), NEWER[2]), _without(_state("measured"), NEWER[2]), _without(_state("top"), NEWER[2]),
+		_without(_state(""), NEWER[1]), _without(_state("ordered"), NEWER[1]), _without(_state("measured"), NEWER[1]), _without(_state("top"), NEWER[1]),
+		_without(_state(""), NEWER[0]), _without(_state("agreed"), NEWER[0]), _without(_state("counted"), NEWER[0]), _without(_state("top"), NEWER[0]),
+		_with("agreed", ["left"], 220), _with("agreed", ["left"], 460), _with("agreed", ["left_wrong"], 1),
+		_with("agreed", ["left_wrong"], 219), _with("agreed", ["left_wrong"], 461), _with("agreed", ["left_wrong"], 9999),
+		_state("agreed").merged({ "left": 340, "why": true, "stop_wrong": 4879 }, true),
+		_state("agreed").merged({ "left": 340, "why": true, "stop_wrong": 5121 }, true),
+		_state("counted").merged({ "left": 340, "why": true }, true), _state("top").merged({ "left": 340, "why": true }, true),
+		_state("measured").merged({ "told": { "f1": 0, "f3": 1, "f4": 2 }, "swap": 2570, "molt_day": 4 }, true),
+		_state("measured").merged({ "told": { "f1": 0, "f3": 1, "f4": 2 }, "swap": 2570, "molt_day": 4, "rested": true }, true),
+		_with("top", ["rested"], false),
+		_with("measured", ["up"], "second"), _with("measured", ["swap_wrong"], 1), _with("measured", ["swap_wrong"], 9999),
+		_with("measured", ["up"], "second").merged({ "swap_wrong": 2000, "recorder_from": 5 }, true),
+		_with("measured", ["swap"], 2570),
 		_with("ordered", ["wrong"], { "f1": 0, "f2": 0, "f3": 0, "f4": 0, "f5": 0 }),
 		_with("ordered", ["wrong"], { "f1": 9999, "f2": 9999, "f3": 9999, "f4": 9999, "f5": 9999 }),
 		_with("running", ["stops"], ["f3"]), _with("running", ["stops"], ["f5", "f4", "f3", "f2", "f1", "lobby"]),
@@ -945,8 +1015,9 @@ func test_mend_brings_the_future_back() -> String:
 		var agreed: Dictionary = _state("agreed")
 		agreed["readings"] = []
 		var agreed_now: Dictionary = agreed.duplicate(true)
-		agreed["molt_day"] = 4
-		agreed_now["molt_day"] = 3
+		# Tomorrow is the latest it can be: she turns over then when all was said after 18:00.
+		agreed["molt_day"] = 5
+		agreed_now["molt_day"] = 4
 		var late_rows: Array = [_row("f1", "first", 5), _row("lobby", "first", now + 1), _row("f1", "first", now)]
 		var ahead: Dictionary = past.duplicate(true)
 		ahead["readings"] = late_rows.duplicate(true)
@@ -962,7 +1033,7 @@ func test_mend_brings_the_future_back() -> String:
 			[state.call("front_from", now + 1), state.call("front_from", now)],
 			[state.call("second_at", "p2"), past],
 			[state.call("car", { "from": "f1", "to": "f2", "left": 2.26 }), state.call("car", { "from": "f1", "to": "f2", "left": 2.25 })],
-			[agreed, agreed_now],
+			[agreed, agreed_now], [agreed_now, agreed_now],
 			[ahead, behind],
 		]:
 			told.clear()

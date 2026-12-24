@@ -1,5 +1,5 @@
 {
-  "_note": "[PLACEHOLDER] The Slowest Elevator (slice 530): how high each place really is (m above the lobby), the canyon's air, why the car stops short, and the hints for wrong answers. Merritt Upshaw speaks them, but Aurelia Penhallow the ones under swap. Read by scripts/quest/elevator_case.gd.",
+  "_note": "[PLACEHOLDER] The Slowest Elevator (slice 530): how high each place really is (m above the lobby), the canyon's air, why the car stops short, and the hints for wrong answers. Merritt Upshaw speaks them, but Aurelia Penhallow the one_way under swap. Read by scripts/quest/elevator_case.gd.",
   "places": {
     "lobby": 0,
     "f1": 800,
@@ -13,6 +13,10 @@
     "car": "The car",
     "exit": "Back out to the canyon",
     "plate": "TOP",
+    "summit": "THE SUMMIT HOTEL",
+    "halfway": "THE HALFWAY HOTEL",
+    "halfway_under": "Nearly Everything Is Up From Here.",
+    "tips": "TIPS",
     "rooms": {
       "f1": "Allotment",
       "f2": "Summit Hotel",
@@ -32,6 +36,7 @@
       "out": "OUT OF ORDER SINCE THURSDAY.",
       "unknown": "There is no such stop.",
       "locked": "That notch won't move.",
+      "not_yet": "Not yet, dear. And not by a button.",
       "moving": "The car is still moving.",
       "here": "The car is already here.",
       "occupied": "Someone is riding. It comes when they get out.",
@@ -69,7 +74,10 @@
       "bell": "Bell",
       "keys": "Key board",
       "stool": "Stool",
-      "rack": "Weight rack"
+      "rack": "Weight rack",
+      "desk": "Front desk",
+      "tube": "Speaking tube",
+      "case": "Mrs. Bell's case"
     },
     "says": {
       "gate": "A card hangs on the shut gate: OUT OF ORDER SINCE THURSDAY.",
@@ -83,7 +91,10 @@
       "bell": "A brass bell on a spring. It is quiet.",
       "keys": "A board with two rows of brass hooks.",
       "stool": "A stool with a worn seat, for long rides.",
-      "rack": "A rack of iron plates, tidy and patient. Nobody has asked it anything."
+      "rack": "A rack of iron plates, tidy and patient. Nobody has asked it anything.",
+      "desk": "The guest book lies open. Beside every name it says: top floor.",
+      "tube": "A speaking tube. Somebody at the other end is busy.",
+      "case": "Mrs. Bell is at home, behind her bark. She has nothing to say."
     },
     "look": {
       "not_host": "Only the host can do that.",
@@ -144,7 +155,21 @@
       "older_than_tape": "That reading is older than the tape.",
       "pen_not_round": "The pen hasn't come round.",
       "bad_line": "There is no line for that minute on the tape.",
-      "line_off": "That line is {minutes} minutes off."
+      "line_off": "That line is {minutes} minutes off.",
+      "first_lobby": "The first barometer is at the lobby port.",
+      "first_held": "{who} is holding the first barometer.",
+      "holding_first": "You are holding the first barometer at the lobby port.",
+      "let_go_first": "The first barometer hangs at the lobby port again.",
+      "recorder_on_first": "Stop the recorder before holding the first barometer.",
+      "not_holder_first": "You are not holding the first barometer.",
+      "recorder_first": "Stop the recorder first.",
+      "swap_held": "{who} is holding the bottom.",
+      "swap_filed": "The hotel has its height already.",
+      "swapped_first": "They have changed places. The first barometer goes up now.",
+      "swapped_second": "They have changed places. The second barometer goes up now.",
+      "near_desk": "Stand at the front desk.",
+      "bad_number": "Give one whole number of meters.",
+      "swap_right": "\"Between the two,\" says Aurelia. \"So it was never me. How gracious of the air.\""
     },
     "prompts": {
       "port": "Press %s to read the port.",
@@ -196,6 +221,22 @@
       "pair": "{floor}. {lobby}. They are {minutes} apart.",
       "meter_first": "first barometer",
       "meter_second": "second barometer",
+      "desk_title": "The front desk",
+      "desk_first": "First barometer upstairs",
+      "desk_second": "Second barometer upstairs",
+      "desk_between": "Between the two.",
+      "desk_no_top": "No outside reading here by the {top} yet.",
+      "desk_no_bottom": "No lobby reading by the {bottom} within 5 minutes of the one here.",
+      "desk_give": "Give it to Aurelia",
+      "desk_given": "Aurelia has it",
+      "desk_paid": "{height}: {hint}",
+      "desk_hour": "That took an hour.",
+      "up_first": "The first one goes upstairs now.",
+      "up_second": "The second one goes upstairs now.",
+      "take_first_up": "Take the first one up",
+      "take_second_up": "Take the second one up",
+      "read_up_first": "Read the first one",
+      "read_up_second": "Read the second one",
       "apart": "The nearest two readings for {floor} are {minutes} apart. The sky moved in between.",
       "missing_top": "{floor}: no reading of the outside air there yet.",
       "missing_bottom": "{floor}: no reading of the outside air in the lobby yet.",
@@ -227,6 +268,44 @@
       "misses": "Wrong so far: {n}, an hour each.",
       "friend_filed": "A friend has just filed it."
     },
+    "missing": {
+      "cable": "Cable paid out to the last stop: {height}",
+      "ask_left": "How much shaft is left over?",
+      "ask_stop": "How high is the last stop, from the lobby?",
+      "give": "Say so",
+      "found_left": "Left over: {height}.",
+      "found_why": "It is not an error. It is a place.",
+      "found_stop": "The last stop: {height}.",
+      "excuse": {
+        "stretch": "The cable stretches",
+        "warm_cable": "The cable is warmer than the air",
+        "wheel": "The measuring wheel is worn",
+        "air": "The air is colder or warmer than we think",
+        "barometers": "The two barometers differ"
+      },
+      "excuse_row": "{reason}: at most {most}",
+      "give_most": "Give it its most",
+      "given": "Given",
+      "tally": "Given: {given}. Still missing: {missing}.",
+      "only_error": "It is only an error",
+      "why_right": "So it is a place, not an error.",
+      "why_gap": "{total} m is every excuse at once, all at their worst. By the air alone it would have to be 16 degrees off, and the thermometer hangs right there.",
+      "right_left": "That much, and no floor to put it in.",
+      "right_stop": "The card said so all along.",
+      "done_left": "What is left over is worked out already.",
+      "done_why": "Every excuse has been tried already.",
+      "done_stop": "The last stop has its height already.",
+      "first_tenants": "The tenants' meeting comes first, dear.",
+      "first_left": "First find how much shaft is left over.",
+      "first_why": "First try every excuse for what is left over.",
+      "bad_why": "Give it an excuse, or call it an error.",
+      "five": "\"Five floors,\" she says. \"That I announce.\"",
+      "clue_notch": "Six notches. One has never been used, and it is very clean.",
+      "clue_bell": "Five bells for Floor 5, and the hammer lifts again. I put my hand on it, usually.",
+      "clue_hook": "Six hooks. I hang my duster on the sixth. A bare hook gets asked about.",
+      "clue_all": "You saw it on the first day. I saw you see it. Thank you for not announcing it.",
+      "dates": "The dates on the backs run from 1 to 5, within one spring. Nobody stops building in spring."
+    },
     "rack": {
       "title": "The counterweight rack",
       "card": "The car weighs 900 kg. Its rated load is 600 kg. To set the counterweight: balance the car and half the load.",
@@ -253,6 +332,80 @@
         "measured": "Your little clock is mistaken. It's been under a strain.",
         "agreed": "Halfway is where everybody passes. I've had cards printed.\nLeopold: I did wonder about the ceiling, dear. It has people in it.",
         "top": "Merritt sent us a postcard. From upstairs. Imagine."
+      }
+    },
+    "meeting": {
+      "no_choice": "Nobody here would know what to do with that.",
+      "not_now": "She isn't on her back. There is nothing to be done for her now.",
+      "morning": "The night is over. Look in on her again.",
+      "how": "How do you put it?",
+      "f1": {
+        "title": "Floor 1, by the speaking tube",
+        "open": "Ansel: Can't stop, I'm watering the summit.",
+        "way": {
+          "0": "\"Everyone else lives above you. They all get their greens from below.\"",
+          "1": "\"You're nearest the ground, Ansel. That's the thickest air of any floor.\"",
+          "2": "\"This is the first floor, Ansel. The house begins with you.\""
+        },
+        "answer": {
+          "0": "Ansel: From below? Then I'm the roots. Nobody tells you when you're the roots.",
+          "1": "Ansel: So that's why the beans are so pleased. I'd been taking the credit.",
+          "2": "Ansel: Begins with me. Well, somebody had better sweep the step."
+        }
+      },
+      "f3": {
+        "title": "Floor 3, Mrs. Bell's case",
+        "open": "Mrs. Bell is off her food. Her belly is dark and shiny, and she has spun a thin sheet over the soil.\nMerritt: She's busy with something. Let her.",
+        "way": {
+          "0": "\"Mrs. Bell, you live under the hotel, not over it.\"",
+          "1": "\"You're second from the bottom, ma'am. It's quieter there.\"",
+          "2": "\"Nothing moves, Mrs. Bell. Only the number on the door.\""
+        },
+        "answer": {
+          "0": "Merritt: She lifted one foot. From her, that's a letter.",
+          "1": "Merritt: She likes quiet. I'll tell the trunks to keep it down.",
+          "2": "Merritt: She's never read the door. I'll change it when she isn't looking."
+        }
+      },
+      "f4": {
+        "title": "Floor 4, by the speaking tube",
+        "open": "Hugo: We play up here so nobody has to hear us. Is somebody hearing us?",
+        "way": {
+          "0": "\"The hotel is right under you. They have been humming along.\"",
+          "1": "\"There's a radio shack over you. They have an aerial.\"",
+          "2": "\"You're not at the top, Hugo. You're in the middle of an audience.\""
+        },
+        "answer": {
+          "0": "Hugo: Humming? Which tune? We only have the one.",
+          "1": "Hugo: Then we've been on the air for years. I'd have combed my hair.",
+          "2": "Hugo: An audience. Right. Everybody, from the beginning, and this time together."
+        }
+      },
+      "bell": {
+        "title": "Floor 3, Mrs. Bell's case",
+        "open": "Mrs. Bell lies on her back on her sheet of silk.\nLeopold, with a wreath: I'm so sorry, dear. I brought the small one.",
+        "how": "Merritt has a glove on the lid. What do you do?",
+        "way": {
+          "rest": "Dim the lamp, check the water dish, leave her be",
+          "turn": "Turn her the right way up",
+          "cricket": "Offer her a cricket",
+          "tap": "Tap on the glass"
+        },
+        "answer": {
+          "rest": "The lamp goes down and the dish is full. Leopold leans the wreath on the desk, and everybody tiptoes.",
+          "turn": "Merritt's glove stays on the lid: No, dear. Her skin is soft and half off, and turning her can tear it.",
+          "cricket": "Merritt's glove stays on the lid: No, dear. A live cricket bites, and her fangs are as soft as wax.",
+          "tap": "Merritt's glove stays on the lid: No, dear. Tapping shakes her, and she can't get away from it."
+        },
+        "tell": "Dying ones curl up, right way up. She's on her back. She's busy."
+      },
+      "look": {
+        "before": "Mrs. Bell has turned down her cricket, and Merritt has taken it out again. She won't eat until she's done with whatever she's busy with.",
+        "on_back": "She's on her back. She's busy.",
+        "two": "Two Mrs. Bells. One of them is empty.",
+        "soft": "No cricket yet: she is soft all over, fangs too. Her water stays, and she eats when her fangs are hard and black.",
+        "hard": "Her fangs are hard and black. A cricket for her at dusk.",
+        "eats": "She took a cricket at dusk."
       }
     }
   },
@@ -322,7 +475,7 @@
     },
     "swap": {
       "one_way": "And if I'd liked the other one better?",
-      "off": "Nearly. I rent out rooms, darling. I do not rent out nearly."
+      "off": "Nearly, dear. I have stopped at nearly for years. It is never the floor."
     },
     "left": {
       "have": "That's what we have. What don't we have?",

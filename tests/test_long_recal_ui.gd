@@ -142,3 +142,298 @@ func test_the_phone_has_one_line_for_it() -> String:
 		if not seen[0].contains("open") or not seen[1].contains("standards ") or not seen[1].contains("suspect 1") or not seen[2].contains("standards in order") or seen[3] == seen[2] or not seen[3].contains("not requested"):
 			return "It should follow the farm: %s" % [seen]
 		return "" if gone and posted > 0 else "With nothing under way there is no line.")
+
+
+## Press and release at the same spot, through the viewport's normal inputs.
+func _zone_press(panel: LongRecalUI, how: String, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var event: InputEvent
+		match how:
+			"key":
+				var key := InputEventKey.new()
+				key.keycode = KEY_ENTER
+				key.physical_keycode = KEY_ENTER
+				key.pressed = down
+				event = key
+			"pad":
+				var pad := InputEventJoypadButton.new()
+				pad.button_index = JOY_BUTTON_A
+				pad.pressed = down
+				event = pad
+			"mouse":
+				var click := InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.position = at
+				click.global_position = at
+				click.pressed = down
+				event = click
+		panel.get_viewport().push_input(event, true)
+	await _frames(4)
+
+
+func _zone_answers(panel: LongRecalUI, host: Node) -> String:
+	for how: String in ["key", "pad", "mouse"]:
+		for reply: String in ["held", "count", "master", "already_up", "already_down", "up", "down"]:
+			host.burrow_end_state = BurrowCase.clean()
+			host.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+			if reply in ["down", "already_down"]:
+				host.burrow_end_state["sign"] = Recal.today()
+				host.burrow_end_state["rogue_mornings"] = 0
+			host.audit_held_day = Recal.today() if reply == "held" else 0
+			host.master_audit["status"] = "booked" if reply == "master" else ""
+			GameState.burrow_end_state = host.burrow_end_state.duplicate(true)
+			GameState.burrow_end_changed.emit()
+			panel.open()
+			await _frames()
+			var first: Button = panel.button_for("zone")
+			var yes: Button = panel.button_for("zone_yes")
+			var spot: Rect2 = first.get_global_rect()
+			if first.disabled or not yes.disabled:
+				return "The first press must be deliberate."
+			first.grab_focus()
+			await _zone_press(panel, how, spot.get_center())
+			yes = panel.button_for("zone_yes")
+			if yes.disabled or panel.button_for("zone").get_global_rect() != spot:
+				return "Yes must have a fixed separate spot."
+			yes.grab_focus()
+			var at: Vector2 = yes.get_global_rect().get_center()
+			# The host may change before the guest sees the next update.
+			match reply:
+				"count":
+					host.burrow_end_state["rogue_mornings"] = 4
+				"already_up":
+					host.burrow_end_state["sign"] = Recal.today()
+					host.burrow_end_state["rogue_mornings"] = 0
+				"already_down":
+					host.burrow_end_state["sign"] = 0
+			await _zone_press(panel, how, at)
+			var message: String = panel._note.text
+			var expected: String = ZoneSign.line(reply) % [4, ZoneSign.MORNINGS] if reply == "count" else ZoneSign.line(reply)
+			if message != PlayerText.glue(expected) or not panel.button_for("zone_yes").disabled:
+				return "%s: wrong answer or live Yes: %s." % [reply, message]
+			var book: Dictionary = host.burrow_end_state.duplicate(true)
+			await _zone_press(panel, how, at)
+			if host.burrow_end_state != book or panel._note.text != message or not panel.visible or RecoveryChain.is_running(host):
+				return "%s second %s changed the farm or the answer." % [reply, how]
+			# A moment later the key works again: Close isn't dead.
+			panel._eaten_ms = -LongRecalUI.BURST_MS
+			if how != "mouse":
+				await _zone_press(panel, how, at)
+				if panel.visible:
+					return "%s: Close stayed dead for the %s." % [reply, how]
+			panel.close()
+	return ""
+
+
+func test_sign_answers_do_not_repeat_solo_or_guest() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		GameState.set_world_seed(514)
+		var remote: Callable = FarmCommands.remote
+		var host: Node = preload("res://scripts/autoload/GameState.gd").new()
+		host.build_registry()
+		host.set_world_seed(514)
+		var why: String = await _zone_answers(bench._recal, GameState)
+		if why == "":
+			FarmCommands.guest = true
+			FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+				await _frames(1)
+				FarmCommands.guest = false
+				var answer: Variant = host.callv(action, args)
+				FarmCommands.guest = true
+				return answer
+			why = await _zone_answers(bench._recal, host)
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		host.free()
+		return why)
+
+
+func test_sign_friend_change_and_layout() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		GameState.set_world_seed(514)
+		var panel: LongRecalUI = bench._recal
+		var root: Window = bench.get_tree().root
+		var held_size: Vector2i = root.content_scale_size
+		var held_factor: float = root.content_scale_factor
+		root.content_scale_size = Vector2i(1536, 864)
+		var why: String = ""
+		for factor: float in [1.0, 1.15, 1.25]:
+			root.content_scale_factor = factor
+			GameState.burrow_end_state = BurrowCase.clean()
+			GameState.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+			GameState.burrow_end_changed.emit()
+			panel.open()
+			await _frames()
+			panel.button_for("zone").pressed.emit()
+			await _frames()
+			if panel.button_for("zone_yes").disabled:
+				why = "Yes should be armed."
+				break
+			GameState.burrow_end_state["sign"] = Recal.today()
+			GameState.burrow_end_state["rogue_mornings"] = 0
+			GameState.burrow_end_changed.emit()
+			await _frames()
+			if not panel.button_for("zone_yes").disabled or panel._note.text != ZoneSign.line("friend"):
+				why = "The friend's sign must disarm Yes."
+				break
+			panel.button_for("zone").pressed.emit()
+			await _frames()
+			GameState.burrow_end_state["sign"] = 0
+			GameState.burrow_end_changed.emit()
+			await _frames()
+			if not panel.button_for("zone_yes").disabled or panel._note.text != ZoneSign.line("friend"):
+				why = "A friend taking it down must disarm Yes."
+				break
+			if not panel.get_viewport_rect().encloses(panel._panel.get_global_rect()):
+				why = "The panel does not fit at %s." % factor
+				break
+			panel.close()
+		panel.close()
+		root.content_scale_size = held_size
+		root.content_scale_factor = held_factor
+		return why)
+
+
+func test_a_guests_start_under_the_sign_keeps_its_answer() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		Recal.let_slide(GameState)
+		var panel: LongRecalUI = bench._recal
+		GameState.burrow_end_state["sign"] = Recal.today()
+		panel.open()
+		await _frames()
+		var texts: String = " ".join(panel.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text))
+		for part: String in ["stops", "cost"]:
+			if not PlayerText.glue(ZoneSign.line(part)) in texts and not ZoneSign.line(part) in texts:
+				return "The page should say '%s'." % part
+		if not "take it down on any day" in texts.replace("\u00a0", " "):
+			return "The page should say that it can come down."
+		var remote: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+			await _frames(1)
+			return { "ok": true, "line": "Started." }
+		await panel._job("start")
+		# The farm's news comes after the answer.
+		GameState.burrow_end_state["sign"] = 0
+		GameState.burrow_end_changed.emit()
+		await _frames()
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		return "" if panel._note.text == "Started." else "The answer was wiped: %s" % panel._note.text)
+
+
+func test_a_burrow_change_leaves_the_bench_row() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		bench._result_label.text = "A result."
+		GameState.burrow_end_changed.emit()
+		await _frames()
+		return "" if bench._result_label.text == "A result." else "A friend's burrow work wiped the bench's result.")
+
+
+## Presses the focused or answered button once: at once after an answer it is swallowed, long after it works.
+func test_a_press_long_after_an_answer_works() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		GameState.set_world_seed(514)
+		var panel: LongRecalUI = bench._recal
+		for job: String in ["zone_yes", "start"]:
+			for how: String in ["key", "pad", "mouse"]:
+				for late: bool in [false, true]:
+					GameState.recal_state = RecoveryChain.clean()
+					Recal.let_slide(GameState)
+					GameState.burrow_end_state = BurrowCase.clean()
+					GameState.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+					GameState.burrow_end_changed.emit()
+					panel.open()
+					await _frames()
+					if job == "zone_yes":
+						panel.button_for("zone").pressed.emit()
+						await _frames()
+					var at: Vector2 = panel._close_button.get_global_rect().get_center()
+					panel._last_click = at
+					panel.button_for(job).pressed.emit()
+					await _frames()
+					if panel._note.text == "" or not (ZoneSign.is_up(GameState) if job == "zone_yes" else RecoveryChain.is_running(GameState)):
+						return "%s should be answered: %s" % [job, panel._note.text]
+					if late:
+						await bench.get_tree().create_timer(LongRecalUI.BURST_MS / 1000.0 + 0.1, true, false, true).timeout
+					panel._close_button.grab_focus()
+					await _zone_press(panel, how, at)
+					if panel.visible == late:
+						return "%s, %s: one press %s should %s." % [job, how, "long after" if late else "at once", "close the page" if late else "do nothing"]
+					panel.close()
+		return "")
+
+
+func test_the_bench_stays_out_of_focus_behind_the_page() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		GameState.set_world_seed(514)
+		GameState.recal_state = RecoveryChain.clean()
+		GameState.lab_xp = maxi(GameState.lab_xp, GameState.xp_for_level(60))
+		GameState.credibility = 100000
+		GameState.clean_audit_streak = 99
+		GameState.audit_held_day = 0
+		GameState.master_audit = { "status": "" }
+		GameState.master_audit_passed = false
+		var panel: LongRecalUI = bench._recal
+		var button: Button = bench._master_audit_button
+		var behind: Callable = func() -> String:
+			for control: Control in [button, bench._calibrate_button, bench._larder_crate_button, bench._recal_button, bench._close_button, bench._instrument_option]:
+				if control.focus_mode != Control.FOCUS_NONE:
+					return "%s can take the focus behind the page." % control.name
+			return "" if panel.is_ancestor_of(panel.get_viewport().gui_get_focus_owner()) else "The page lost the focus."
+		# A friend's change, then one's own take-down.
+		for own: bool in [false, true]:
+			GameState.burrow_end_state = BurrowCase.clean()
+			GameState.burrow_end_state["sign"] = Recal.today()
+			GameState.burrow_end_changed.emit()
+			if not button.disabled or button.focus_mode != Control.FOCUS_NONE:
+				return "Under the sign the master audit is shut."
+			bench._recal_button.pressed.emit()
+			await _frames()
+			var why: String = behind.call()
+			if why != "":
+				return "Opened: " + why
+			if own:
+				panel.button_for("zone").pressed.emit()
+				await _frames()
+				panel.button_for("zone_yes").pressed.emit()
+			else:
+				GameState.burrow_end_state["sign"] = 0
+				GameState.burrow_end_changed.emit()
+			await _frames()
+			if button.disabled:
+				return "With the sign down it can be asked for: %s" % GameState.master_audit_problem()
+			GameState.credibility_changed.emit(GameState.credibility)
+			bench._on_master_audit_state_changed()
+			await _frames()
+			why = behind.call()
+			if why != "":
+				return "Own %s, down: %s" % [own, why]
+			panel.close()
+			await _frames()
+			if button.focus_mode != Control.FOCUS_ALL or bench._close_button.focus_mode != Control.FOCUS_ALL:
+				return "Closed, the button takes the focus again."
+		return "")
+
+
+func test_the_bench_says_no_pod_day_under_the_sign() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		GameState.set_world_seed(514)
+		GameState.drop_pod_present = false
+		GameState.at_oirm.clear()
+		var top: String = ""
+		for id: String in GameState.standard_ids():
+			if not GameState.has_bench_reference(id) and not GameState.is_relay_disciplined(id):
+				top = id
+		if top == "":
+			return "No standard without a reference here."
+		GameState.burrow_end_state = BurrowCase.clean()
+		bench.open(top)
+		for up: bool in [false, true, false]:
+			GameState.burrow_end_state["sign"] = Recal.today() if up else 0
+			GameState.burrow_end_changed.emit()
+			await _frames()
+			var said: String = bench._result_label.text.replace("\u00a0", " ")
+			if said.contains("wait for the day %d pod" % GameState.next_audit_day(Recal.today())) == up or said.contains("No drop pod while") != up:
+				return "Sign %s, the bench: %s" % [up, said]
+		return "")

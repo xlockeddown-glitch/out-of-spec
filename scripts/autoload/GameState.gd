@@ -34,6 +34,7 @@ signal downstream_changed  # Rick's river quests (slice 391)
 signal pucker_changed  # Pucker Lake (slice 481)
 signal burrow_end_changed  # Burrow End: the keeper's book and Taddy's letter (slice 507)
 signal elevator_changed  # The Slowest Elevator (slice 530)
+signal umbra_changed  # Slice 560: The Umbra Society
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal line_changed  # A line of your own: the cards, the plan and the Standard-Bearer
@@ -701,6 +702,29 @@ var elevator_five: String:
 			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.SHEET_MIN).is_empty():
 				return ""
 		return "read"
+## The Tenants' Meeting (slice 536b): the three floors, the hotel's number, and Mrs. Bell's night,
+## which counts as kept once she was left in peace or it is over.
+var elevator_told: String:
+	get:
+		return "done" if ElevatorMeeting.all_told(elevator_state) else ""
+var elevator_swap: String:
+	get:
+		return "done" if int(elevator_state["swap"]) != 0 else ""
+var elevator_vigil: String:
+	get:
+		return "done" if elevator_state["rested"] or ElevatorMeeting.phase_now(elevator_state) == "over" else ""
+## Slice 560: The Umbra Society: see UmbraCase.
+var umbra_state: Dictionary = UmbraCase.clean()
+var umbra_stage: String:
+	get:
+		return umbra_state["stage"]
+## The Missing Floor (slice 537). An older book may be past these two without having written them down.
+var elevator_left: String:
+	get:
+		return "done" if int(elevator_state["left"]) != 0 or ElevatorCase.ORDER.find(elevator_stage) > ElevatorCase.ORDER.find("agreed") else ""
+var elevator_why: String:
+	get:
+		return "done" if elevator_state["why"] or ElevatorCase.ORDER.find(elevator_stage) > ElevatorCase.ORDER.find("agreed") else ""
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1417,7 +1441,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 ## needs neither, so walking off or the truck leaving never costs anybody their pay.
 func _coffee_hatch_problem(who: String, needs_truck: bool) -> String:
 	if FarmCommands.guest:
-		return "Only the host decides what Posy pours."
+		return "Only the host decides what Maple pours."
 	if who == MANAGER_ID or robots.has(who) or who not in players_present():
 		return CoffeeOrders.say("closed")
 	var pose: Dictionary = coffee_truck_pose()
@@ -1472,7 +1496,7 @@ func coffee_order_open() -> bool:
 	return not _coffee_tickets.is_empty()
 
 
-## Host: `player_id` asks Posy for the next customer. { ok, number, day, left } (left = paid
+## Host: `player_id` asks Maple for the next customer. { ok, number, day, left } (left = paid
 ## orders still open to them today after this one) or { ok: false, reason }. One open ticket per
 ## player: asking again hands back the same one. A number goes to one player and is never used again.
 func coffee_take_order(player_id: String = "") -> Dictionary:
@@ -1523,7 +1547,7 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 	if not CoffeeOrders.poured_ok(ordered, levels):
 		return { "ok": false, "reason": "That pour did not make sense." }
 	if float(Time.get_ticks_msec() - int(ticket["taken_ms"])) < CoffeeOrders.min_serve_s() * 1000.0:
-		return { "ok": false, "reason": "Posy is still pouring." }
+		return { "ok": false, "reason": "Maple is still pouring." }
 	if _coffee_served_by(who) >= CoffeeOrders.per_player_day() or _coffee_served_all() >= CoffeeOrders.per_farm_day():
 		return { "ok": false, "reason": CoffeeOrders.say("limit") }
 	var paid: Dictionary = CoffeeOrders.pay(ordered, levels)
@@ -1878,6 +1902,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"certainty_state",
 	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
+	"umbra_state",  # Slice 560
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"hygro_state", "hygro_secret",
@@ -1909,7 +1934,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "umbra_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -1969,8 +1994,9 @@ func saved_to_dict(fields: Array) -> Dictionary:
 
 ## Why `data` can't load, or "" if it can. Changes nothing. `came` (a part, see
 ## FarmSync): `data` is a farm in play but for these variables, each with how many of its rows were there
-## before. What looks at one variable alone then reads only what is new.
-func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
+## before. What looks at one variable alone then reads only what is new. `now` is `data`'s own clock in
+## farm days, for a caller that looks before GameClock is set to it.
+func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: float = NAN) -> String:
 	for key: String in ["world_seed", "rng_state"]:
 		if typeof(data.get(key)) != TYPE_INT:
 			return "'%s' is missing or not an integer." % key
@@ -2347,6 +2373,11 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return BurrowCase.problem(data["burrow_end_state"])
 	if data.has("elevator_state") and ElevatorCase.problem(data["elevator_state"]) != "":
 		return ElevatorCase.problem(data["elevator_state"])
+	# Slice 560
+	var umbra_now: float = GameClock.elapsed_days if is_nan(now) else now
+	var umbra_problem: String = UmbraCase.problem(data["umbra_state"], umbra_now) if data.has("umbra_state") else ""
+	if umbra_problem != "":
+		return umbra_problem
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2447,6 +2478,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 				return "'harvest_bin' has a field of the wrong type."
 			if not entry.get("square", false) is bool:
 				return "'harvest_bin' has a bad square flag."
+			if not entry.get("zone", false) is bool:
+				return "'harvest_bin' has a bad zone flag."
 	for cell: Variant in data["plantings"]:
 		if not cell is Vector3i or not _has_fields(data["plantings"][cell], ["crop_id"], ["days_grown", "out_of_band_days", "setpoint"]) or not _optional_fields(data["plantings"][cell], [], ["advance", "planted_day", "planted_at"]):
 			return "'plantings' has an entry that is not a planted cell."
@@ -2850,6 +2883,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	pucker_changed.emit()
 	burrow_end_changed.emit()
 	elevator_changed.emit()
+	umbra_changed.emit()  # Slice 560
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
@@ -3054,6 +3088,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			trade_day = int(value) if (value is int or value is float) else 0
 		elif field == "burrow_end_state":
 			burrow_end_state = BurrowCase.filled(value)
+		elif field == "umbra_state":  # Slice 560
+			umbra_state = UmbraCase.filled(value)
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
@@ -4350,8 +4386,16 @@ func _note_flare_start(delta_days: float) -> void:
 	if kestrel_present() and GameClock.elapsed_days - delta_days < _flare_start(GameClock.get_day_index()):
 		# One line: the first flare night the farm experiences leads with the green sky (nobody has
 		# a flare_night count yet), whichever day that is: a sleep or a save past day 10 still gets it.
-		post_phone("%sSolar flare tonight. Kestrel is at the dome airlock." % (
-			FIRST_FLARE_LINE + " " if _flare_nights_counted() == 0 else ""))
+		# Her paper on Taddy's board, each flare night until somebody signs it. In the same line: a place
+		# shows one phone line at a time, and a second one would take the warning's place.
+		var paper: String = ""
+		if BurrowCase.ORDER.find(burrow_end_stage) >= BurrowCase.ORDER.find("walkout") and burrow_end_state["signed"] == 0:
+			paper = " " + BurrowPaper.line("kestrel_sign" if ZoneSign.is_up(self) else "kestrel")
+		post_phone("%sSolar flare tonight. Kestrel is at the dome airlock.%s" % [
+			FIRST_FLARE_LINE + " " if _flare_nights_counted() == 0 else "", paper])
+		# The page of letters files a line under the name it starts with, so hers goes there by itself.
+		if paper != "":
+			Letters.keep(self, paper.strip_edges())
 		# Host only (guests follow the clock): one count of a flare night for the host, which
 		# Kestrel's quest first_flare_night offers on. A guest's count would only be a second one.
 		if not FarmCommands.guest:
@@ -7585,6 +7629,8 @@ func _everyone_away() -> bool:
 ## While one is held or armed it stands for any audit that falls due, so each audit is held once
 ## and the lab is never audited with nobody in it [PLACEHOLDER].
 func _audit_morning(day: int, cadence: int) -> void:
+	if ZoneSign.is_up(self):
+		return
 	if audit_held_day < 0:
 		if day > -audit_held_day:
 			audit_held_day = 0
@@ -7968,6 +8014,7 @@ func _on_day_started(day: int) -> void:
 	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
 	_note_exposure(true, day)
+	ZoneSign.dawn(self)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
@@ -8281,6 +8328,8 @@ static func master_audit_dict_problem(raw: Variant, passed_flag: Variant = null)
 func master_audit_problem() -> String:
 	if master_audit_passed:
 		return "The OIRM master audit is already passed."
+	if ZoneSign.is_up(self):
+		return ZoneSign.line("master_blocked")
 	var gate: String = lab_gate_problem(MASTER_AUDIT_GATE, "The master audit")
 	if gate != "":
 		return gate
@@ -15917,6 +15966,9 @@ func refresh_job_board(day: int) -> void:
 		_board_taken.clear()
 	var band: int = credibility_band_index()
 	_board_band = band
+	if ZoneSign.is_up(self):
+		jobs_changed.emit()
+		return
 	var eligible: Array[Dictionary] = []
 	for template: Dictionary in _job_templates():
 		var min_band: String = str(template.get("min_band", ""))
@@ -15961,6 +16013,8 @@ func active_job_text(job: Dictionary) -> String:
 
 ## One line when the board shows no offers.
 func job_board_note() -> String:
+	if ZoneSign.is_up(self):
+		return ZoneSign.line("board")
 	var open_band: String = jobs_open_band()
 	if open_band == "":
 		return ""
@@ -16524,6 +16578,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return QuietHouseDoor.DIG_REFUSAL
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
+	if UmbraCamp.on_footprint(at):  # slice 561
+		return UmbraCamp.DIG_REFUSAL
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -16591,6 +16647,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return QuietHouseDoor.DIG_REFUSAL
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
+	if UmbraCamp.on_footprint(at):  # slice 561
+		return UmbraCamp.DIG_REFUSAL
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -17785,6 +17843,9 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 	if Glitches.is_square(self, cell, GameClock.get_day_index()):
 		entry["square"] = true
 		entry["in_spec"] = false
+	# Settled here too: taking the sign down before the sale doesn't bring the full price back.
+	if ZoneSign.is_up(self):
+		entry["zone"] = true
 	plantings.erase(cell)
 	harvest_bin.append(entry)
 	var byproduct: String = str(crop(planting["crop_id"]).get("substrate_byproduct", ""))
@@ -17800,7 +17861,8 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 
 ## What Lin pays for one bin entry: base price in spec, less the crop's
 ## out-of-spec penalty if its soil left the band on any growing day. One with
-## corners brings its own lower share, whatever its soil was.
+## corners brings its own lower share, whatever its soil was. One in spec that the
+## Compliance Zone marks down (ZoneSign.marks_down) brings the off-spec price.
 ## Animal gift entries pay their fixed gift price from data/animals.json.
 func crop_sale_price(entry: Dictionary) -> int:
 	if entry.has("gift_id"):
@@ -17812,7 +17874,7 @@ func crop_sale_price(entry: Dictionary) -> int:
 	var base: int = int(spec.get("base_sell_credits", 0))
 	if entry.get("square", false):
 		return roundi(base * Glitches.square_share())
-	if entry.get("in_spec", false):
+	if entry.get("in_spec", false) and not ZoneSign.marks_down(self, entry):
 		return base
 	return roundi(base * (1.0 - float(spec.get("out_of_spec_penalty_pct", 0)) / 100.0))
 
@@ -17867,6 +17929,8 @@ func lin_bin_quote(player_id: String = "") -> String:
 		var item: String = gift_item_name(entry) if entry.has("gift_id") else str(crop(entry.crop_id).name)
 		if not entry.has("gift_id") and not entry.get("in_spec", false):
 			item += " (square)" if entry.get("square", false) else " (off spec)"
+		elif ZoneSign.marks_down(self, entry):
+			item += " (%s)" % ZoneSign.line("priced")
 		# What the seller is paid: net of any seed advance, so it adds up to the lot.
 		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
 		var line := "%s %s CR each" % [item, SP811.integer(lin_net_pays(entry, player_id))]
@@ -19661,6 +19725,11 @@ func elevator_tape(place: String, top_at: int, line: int, player_id: String = HO
 	return ElevatorBottom.tape(self, player_id, place, top_at, line)
 
 
+## The Tenants' Meeting (slice 536b): telling a floor, or a choice at Mrs. Bell's case.
+func elevator_do(what: String, choice: String, seen: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorMeeting.act(self, player_id, what, choice, seen)
+
+
 ## One job in the Quiet House (slice 422).
 func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.do_step(self, player_id, job, step)
@@ -19698,6 +19767,11 @@ func burrow_round(kind: String, day: int, seen: int, player_id: String = HOST_PL
 
 func burrow_order(number: int, kind: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowBook.order(self, player_id, number, kind)
+
+
+## The farm-wide sign at the calibration bench.
+func burrow_zone_sign(up: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ZoneSign.set_up(self, player_id, up)
 
 
 ## The Dealer Agreement on the same board (slice 514). `people` is how many names the page showed.

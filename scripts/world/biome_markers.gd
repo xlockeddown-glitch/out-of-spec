@@ -86,6 +86,7 @@ func _ready() -> void:
 	GameState.lab_xp_changed.connect(refresh_hints)
 	GameState.audit_completed.connect(_on_audit_completed)
 	GameState.farm_loaded.connect(refresh_hints)
+	GameState.burrow_end_changed.connect(_on_burrow_end_changed)
 	GameClock.day_started.connect(_on_day_started)
 	# A guest's clock never emits day_started; it emits this when it shows the host's time.
 	GameClock.guest_time_shown.connect(_on_guest_time_shown)
@@ -99,6 +100,15 @@ func _on_guest_time_shown() -> void:
 	var day: int = GameClock.get_day_index()
 	if day != _hint_day:
 		_hint_day = day
+		refresh_hints()
+
+
+## The farm's book changes for much besides the Compliance Zone sign.
+var _hint_zone: bool = false
+
+
+func _on_burrow_end_changed() -> void:
+	if _hint_zone != ZoneSign.is_up(GameState):
 		refresh_hints()
 
 
@@ -123,7 +133,8 @@ static func hint_for(id: StringName, lab_level: int, audits_done: int, audit_day
 func refresh_hints() -> void:
 	var level: int = GameState.lab_level()
 	var audits: int = GameState.audit_log.size()
-	var audit_day: int = GameState.next_audit_day(GameClock.get_day_index())
+	_hint_zone = ZoneSign.is_up(GameState)
+	var audit_day: int = 0 if _hint_zone else GameState.next_audit_day(GameClock.get_day_index())
 	for id: StringName in spoke_ids():
 		var post: Clickable = get_node_or_null("Sign_%s" % id) as Clickable
 		if post != null:

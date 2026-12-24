@@ -11,6 +11,11 @@ static func counted(state: Dictionary) -> bool:
 	return ElevatorCase.ORDER.find(state.stage) >= ElevatorCase.ORDER.find("counted")
 
 
+## Whether the car may be sent up there. The count only finds the stop; quest 6 opens it.
+static func top_open(state: Dictionary) -> bool:
+	return state.stage == ElevatorCase.TOP
+
+
 ## At the instant the gate closes the car is still at the old height.
 static func moving(car: Dictionary, now: float) -> bool:
 	return car.from != car.to and ElevatorCase._ridden(car, now) < 1.0
@@ -55,8 +60,9 @@ static func _problem(farm: Node, who: String, place: String, calling: bool) -> S
 		return line("out")
 	if place not in ElevatorCase.PLACES:
 		return line("unknown")
-	if place == ElevatorCase.TOP and not counted(state):
-		return line("locked")
+	# Once it is counted, the refusal is Merritt's.
+	if place == ElevatorCase.TOP and not top_open(state):
+		return line("not_yet" if counted(state) else "locked")
 	var car: Dictionary = state.car
 	if moving(car, GameClock.elapsed_days):
 		return line("moving")
@@ -95,7 +101,7 @@ static func ways(state: Dictionary, area_id: String, now: float) -> Array[Dictio
 		return open
 	var floor_id: String = ElevatorRooms.PREFIX + here
 	if inside:
-		open.append({ "id": "out", "to_area": floor_id, "to_cell": ElevatorRooms.gate_cell(floor_id) + Vector2i.DOWN })
+		open.append({ "id": "out", "to_area": floor_id, "to_cell": ElevatorRooms.out_of_car(floor_id) })
 	elif runs(state) and area_id == floor_id:
 		open.append({ "id": "in", "to_area": ElevatorRooms.CAR_ID, "to_cell": ElevatorRooms.STEP_OUT + Vector2i.DOWN })
 	return open

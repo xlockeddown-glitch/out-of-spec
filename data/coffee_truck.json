@@ -144,9 +144,9 @@
 		}
 	],
 	"vendor": {
-		"_note": "[PLACEHOLDER] Posy's words.",
-		"name": "Posy Brimble",
-		"verb_talk": "Talk to Posy",
+		"_note": "[PLACEHOLDER] Maple's words.",
+		"name": "Maple Brimble",
+		"verb_talk": "Talk to Maple",
 		"verb_timetable": "Read the timetable",
 		"daily": [
 			"Ice first, then coffee. That's the whole secret. The rest is showing off.",
@@ -223,7 +223,7 @@
 				"id": "roz",
 				"name": "Roz Tandy",
 				"lines": [
-					"Big one, Posy. The claim ate my whole morning.",
+					"Big one, Maple. The claim ate my whole morning.",
 					"Cold and plenty. I'll drink it standing in a puddle."
 				],
 				"thanks": [
@@ -291,7 +291,7 @@
 					"One cold one. I will know if it is warm."
 				],
 				"thanks": [
-					"Cold as a deep core. You still have it, Posy.",
+					"Cold as a deep core. You still have it, Maple.",
 					"Hm. Good. That is all I will say."
 				],
 				"shrug": [

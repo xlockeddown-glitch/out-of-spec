@@ -69,6 +69,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return QuietHouseDoor.DIG_REFUSAL
 	if BurrowEndDoor.on_footprint(cell):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
+	if UmbraCamp.on_footprint(cell):  # slice 561
+		return UmbraCamp.DIG_REFUSAL
 	if QuillShip.on_footprint(cell):  # slice 408
 		return QuillShip.dig_refusal(cell)
 	if BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell):

@@ -2,6 +2,15 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-23: Story chapter pictures (slice 576)
+
+The main story's five chapters each get one drawn picture: `assets/ui/chapters/arrival`, `trusted`, `approx`, `silk` and `export` (WebP, 1280 x 720, at most 400 kB each).
+
+- **An exception.** Concept art is a reference and stays out of the game. These five were drawn for the game, in the house style, and are shown only on the chapter card.
+- **No words in a picture.** Titles and lines are the game's own text, so they can be read at every text size and changed without a new drawing.
+- **Vance and the four inspector robots** had no fixed look before. The ones in "The Silk Standard" are the starting point when they get figures of their own.
+- `assets/ui/chapters/README.md` says what each picture shows, what was asked for and its SHA-256. `tools/chapter_art.py` cuts a drawing to size and writes the sum. A replaced picture has to be looked at again.
+
 ## 2026-12-22: Alien spiders have an ideal climate
 
 - **Decided (Ryan):** the alien morphs keep the ideal climates they have in the game, and `docs/canon.md` now lists them. The question came up with the Crystal Weaver, (24 ± 1.5) °C and (68 ± 4) %, and the Basalt Thermal-Vent, (34 ± 0.4) °C and (22 ± 1.5) %. No number changed.
@@ -4085,6 +4094,10 @@ Ryan approved the six recommended answers on 2026-12-04.
 - `CoopSession.PROTOCOL` stays 113: no message or save field changed, and the layout comes from shared data.
 - Review follow-ups (not in this slice): a probe found many seeds where `BiomeData.problems` reports "road touches the thing" for the Landing Field and Olympus roads (hill rocks, from slice 300), and `HillDressing._off_roads` guards only the Basalt road. Basalt small scatter is empty on about 11 % of seeds.
 
+## 2026-12-23: Burrow End: any lab may sign as Breeder (slice 519)
+
+Ryan's pick: the Dealer Agreement no longer asks for a Trusted lab. It asks for five kinds hatched and 40 young sold [PLACEHOLDER], and a lab of any standing may sign, before or after the big audit.
+
 ## 2026-12-16 Slice 338: pause and controls
 
 Playtest fixes to quitting, pad buttons that clashed, and the controls guide. The control table of 2026-11-26 above stays as it was; these rows change it.
@@ -4108,3 +4121,11 @@ Playtest fixes to quitting, pad buttons that clashed, and the controls guide. Th
 ## 2026-12-16 - Ground and lamps (slice 341)
 
 Plaza lamps follow the road lamps at night and in storms, with no unlock needed. The ground uses the blurred biome grid for subtle square patches, specks and cracks [PLACEHOLDER]. Vertex alpha keeps detail off roads and plazas. F8 sets biome_map on the ground shader, so level ground skips the season tint and the surface detail and shows the vertex colour times the base. F8 names the colours and darkens the apron so the land's edge stays clear.
+
+## 2026-12-23 - One look (slice 559)
+
+The game has one look, the cute one. The "Classic look" switch is gone from the settings, and a choice saved in an older settings file is ignored. The first reason is quality: every new model, ground and room was made for the cute look, and the plain one no longer showed the same game. The second is time: each change was built and tested twice.
+
+- Nothing new is made or tested for the plain look. Tests run once, in the cute look.
+- `cute_look=0` on the command line still draws the plain look while its code is taken out in slices of its own.
+- "Reduced effects" stays. It is about comfort and speed, not style.

@@ -19,7 +19,7 @@ const B_SHIFT: Array[String] = ["aggie", "wendell", "juniper"]
 ## What each one has that nobody else does, by node name. Both looks have it.
 const MARK := {"tamsin": "Clipboard", "ferro": "Spanner", "posy": "SeedlingJar", "dov": "FoldedArms", "quade": "StewardCap",
 	"aggie": "SideBraid", "wendell": "Ruler", "juniper": "PointingHand", "philippa": "RedPencil", "bertram": "CooksHat", "chet": "NeonVest",
-	"merritt": "PillboxCap", "aurelia": "GuestBook", "leopold": "Towels"}
+	"merritt": "PillboxCap", "aurelia": "GuestBook", "leopold": "Towels", "taddy": "NightLamp"}
 
 ## hip: how high the legs are. body: hips to neck. shoulder, waist, hips: half widths. leg: its
 ## half width. head: its size. free: how much the left and the right arm swing in a walk.
@@ -39,6 +39,8 @@ const SHAPE := {
 	"merritt": {"hip": 7.65, "body": 4.6, "shoulder": 1.6, "waist": 1.2, "hips": 1.5, "leg": 0.66, "head": 0.95, "free": [0.0, 0.0]},
 	"aurelia": {"hip": 6.1, "body": 4.3, "shoulder": 1.8, "waist": 1.6, "hips": 1.8, "leg": 0.85, "head": 0.97, "free": [0.0, 0.0]},
 	"leopold": {"hip": 5.7, "body": 5.1, "shoulder": 2.3, "waist": 2.7, "hips": 2.5, "leg": 1.25, "head": 1.02, "free": [0.0, 0.0]},
+	# Burrow End (slice 515a). BurrowPeople gives her her shape, in both looks.
+	"taddy": {"hip": 6.0, "body": 4.95, "shoulder": 1.75, "waist": 1.7, "hips": 1.95, "leg": 0.85, "head": 0.98, "free": [0.0, 0.0]},
 }
 ## The classic look's arms: how far the left and the right one turn to reach what they hold.
 const HOLD := {
@@ -81,7 +83,7 @@ static func hip_m(id: String) -> float:
 
 ## The arms and legs of one of these. `arms` and `legs` are the left and the right one.
 static func pose(id: String, arms: Array[Node3D], legs: Array[Node3D], front: float, reach: float, spread: float, time: float) -> void:
-	var cute: bool = CuteLook.enabled() or id in ElevatorPeople.IDS
+	var cute: bool = CuteLook.enabled() or id in ElevatorPeople.IDS or id in BurrowPeople.IDS
 	var free: Array = SHAPE[id]["free"]
 	for i: int in 2:
 		var side: float = NpcFigure.SIDES[i]
@@ -350,7 +352,7 @@ func _leg(side: float) -> void:
 		[hem * 0.96, hem, leg * 1.02, float(_shape["hips"]) * 0.56], pants, 14)
 	if _id in ["ferro", "aggie", "wendell", "juniper"]:  # The turn-up.
 		_clay.tube([Vector3(0, low - 0.1, 0.08), Vector3(0, low + 0.3, 0.06)], [hem * 1.08, hem * 1.08], pants.lightened(0.09), 14)
-	if _id in ["quade", "philippa", "bertram"] or _id in ElevatorPeople.IDS:
+	if _id in ["quade", "philippa", "bertram"] or _id in ElevatorPeople.IDS or _id in BurrowPeople.IDS:
 		return
 	if _id != "chet":
 		var knee: float = maxf(hip * 0.5, low + 0.7)

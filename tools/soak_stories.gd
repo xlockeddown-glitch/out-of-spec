@@ -152,7 +152,7 @@ static func coffee(farmer: RefCounted) -> void:
 		if GameState._coffee_tickets.has(ticket["number"]):
 			GameState._coffee_tickets[ticket["number"]]["taken_ms"] = -1000000  # its wait is in real seconds
 		var order: Dictionary = CoffeeOrders.order(GameState.world_seed, int(ticket["day"]), int(ticket["number"]))
-		await farmer.act(&"coffee_serve", [int(ticket["number"]), int(ticket["day"]), CoffeeOrders.pour_text(CoffeeOrders.posy_pour(order))])
+		await farmer.act(&"coffee_serve", [int(ticket["number"]), int(ticket["day"]), CoffeeOrders.pour_text(CoffeeOrders.seller_pour(order))])
 
 
 ## Odd jobs in the dome that no quest asks for: beds, shelves, trays' floor, the clothes on the robot.

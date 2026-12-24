@@ -1819,6 +1819,39 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 110, "phone": "[PLACEHOLDER] Merritt filed the sheet and ordered no plates. \"Paint takes a while to dry on some people.\"" }
     },
     {
+      "id": "tenants_meeting", "kind": "story", "giver": "orin", "title": "The Tenants' Meeting", "scope": "farm",
+      "gates": { "lab_level": 26, "quest_done": "someone_stays_down" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] The floors are in the wrong order and the people on them don't know. Somebody kind should tell them. I'd only explain.",
+      "any_order": true,
+      "steps": [
+        { "id": "told", "text": "[PLACEHOLDER] Tell Floors 1, 3 and 4 where they are: at the speaking tube on 1 and 4, and at Mrs. Bell's case on 3.",
+          "check": "state_is", "state": "elevator_told", "is": ["done"] },
+        { "id": "swap", "text": "[PLACEHOLDER] Measure Floor 2 both ways for Aurelia, and give the height at the hotel's desk.",
+          "check": "state_is", "state": "elevator_swap", "is": ["done"] },
+        { "id": "vigil", "text": "[PLACEHOLDER] Look in on Mrs. Bell in the evening, from 18:00, on Floor 3.",
+          "check": "state_is", "state": "elevator_vigil", "is": ["done"] },
+        { "id": "morning", "text": "[PLACEHOLDER] Look in on her in the morning.",
+          "check": "state_is", "state": "elevator_stage", "is": ["agreed", "counted", "top"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 130, "phone": "[PLACEHOLDER] Leopold has taken his wreath home and is very happy about it. The hotel is halfway now. Aurelia says it always was." }
+    },
+    {
+      "id": "the_missing_floor", "kind": "story", "giver": "orin", "title": "The Missing Floor", "scope": "farm",
+      "gates": { "lab_level": 32, "quest_done": "tenants_meeting" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] The drum is due its service, so I read the card aloud. Five thousand meters. I read it twice.",
+      "steps": [
+        { "id": "left", "text": "[PLACEHOLDER] Find the part of the shaft nobody mentions.",
+          "check": "state_is", "state": "elevator_left", "is": ["done"] },
+        { "id": "why", "text": "[PLACEHOLDER] Try every excuse for it, at the commissioning card.",
+          "check": "state_is", "state": "elevator_why", "is": ["done"] },
+        { "id": "stop", "text": "[PLACEHOLDER] Say how high the last stop is.",
+          "check": "state_is", "state": "elevator_stage", "is": ["counted", "top"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 150, "phone": "[PLACEHOLDER] Merritt has turned the light off in the car. She says five floors is what she announces." }
+    },
+    {
       "id": "opening_day", "kind": "story", "giver": "odile", "title": "Opening Day", "scope": "farm",
       "gates": { "lab_level": 40, "quest_done": "fan_nine" },
       "offer": { "when": "always" },

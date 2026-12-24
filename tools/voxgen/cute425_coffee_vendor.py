@@ -1,4 +1,4 @@
-"""Posy Brimble. The three children share a foot origin, as in the voxel rig."""
+"""Maple Brimble. The three children share a foot origin, as in the voxel rig."""
 from math import tau
 
 import numpy as np

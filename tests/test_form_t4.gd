@@ -561,3 +561,17 @@ func test_the_shipped_quest_is_right() -> String:
 			if stage not in TransferCase.STAGES:
 				return "Step %s names no stage: %s" % [step.id, stage]
 	return ""
+
+
+func test_no_reminder_of_an_audit_under_the_compliance_sign() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var why: String = reach(farm, "arrived")
+		if why != "":
+			return why
+		farm.transfer_kettle()
+		farm.burrow_end_state["sign"] = GameClock.get_day_index()
+		var said: Array[String] = sleep(farm, 10)
+		for text: String in said:
+			if text.contains("[TIME_OF_DAY]") or text.contains("1 (one) reminder"):
+				return "No audit comes: %s" % text
+		return "")

@@ -11,11 +11,13 @@ signal closed
 const TEXT: Color = ScopeTheme.INK
 const DIM: Color = ScopeTheme.INK_MUTED
 const ON_CREAM: Color = ScopeTheme.CARD_INK_MUTED
-## The scroll's height, as a share of the screen's [PLACEHOLDER].
-const SCROLL_SHARE: float = 0.48
-## What stands around the scroll at its tallest, px. A larger text size leaves less for the scroll.
-const AROUND_PX: float = 480.0
+## Leave a margin around the page at all text sizes [PLACEHOLDER].
+const PANEL_MARGIN: float = 24.0
+## How far a double click may slip, px, and how long repeated presses are still one burst [PLACEHOLDER].
+const SLIP_PX: float = 8.0
+const BURST_MS: int = 1000
 
+var _panel: PanelContainer
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _jobs: VBoxContainer
@@ -27,6 +29,13 @@ var _left: Array[String] = []
 ## CALL IT OFF was pressed once.
 var _sure: bool = false
 var _busy: bool = false
+var _zone_sure: bool = false
+var _zone_up: bool = false
+## After an answer the next press on the same spot (mouse, key or pad) does nothing.
+var _eaten_ms: int = -BURST_MS
+var _answer_at: Vector2 = Vector2.ZERO
+var _last_click: Vector2 = Vector2.ZERO
+var _zone_expected: int = -1
 ## Each opening's number: a late answer is not shown in a later one.
 var _visit: int = 0
 
@@ -44,6 +53,7 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.theme_type_variation = ScopeTheme.SHELL
 	panel.custom_minimum_size = Vector2(980, 0)
 	center.add_child(panel)
@@ -60,6 +70,7 @@ func _ready() -> void:
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
+	glass.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(glass)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override(&"separation", 8)
@@ -67,12 +78,15 @@ func _ready() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.custom_minimum_size.y = 60
 	inner.add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 6)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_rows)
 	_note = ScopeTheme.label("", ScopeTheme.AMBER, 18)
+	_note.custom_minimum_size.y = 64
 	inner.add_child(_note)
 	_jobs = VBoxContainer.new()
 	_jobs.add_theme_constant_override(&"separation", 6)
@@ -84,7 +98,7 @@ func _ready() -> void:
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
 	column.add_child(_close_button)
-	for changed: Signal in [GameState.recal_changed, GameState.oirm_changed, GameState.drift_exposure_changed, GameState.farm_loaded]:
+	for changed: Signal in [GameState.recal_changed, GameState.oirm_changed, GameState.drift_exposure_changed, GameState.farm_loaded, GameState.burrow_end_changed]:
 		changed.connect(_on_changed)
 	hide()
 
@@ -92,6 +106,26 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		ScopeTheme.refresh_badge(_glyph)
+
+
+## A new deliberate selection is needed after an answer, even when the host replies inline.
+func _input(event: InputEvent) -> void:
+	if not visible or PlaytestNotes.is_typing():
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_last_click = event.position
+	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+	if click and event.position.distance_to(_answer_at) <= SLIP_PX or event.is_action_pressed(&"ui_accept"):
+		# Only what follows the answer, or the last press eaten, at once: no button may stay dead.
+		if Time.get_ticks_msec() - _eaten_ms < BURST_MS:
+			_eaten_ms = Time.get_ticks_msec()
+			get_viewport().set_input_as_handled()
+	elif [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_focus_next", &"ui_focus_prev"].any(func(way: StringName) -> bool: return event.is_action_pressed(way)):
+		_let_press()
+
+
+func _let_press() -> void:
+	_eaten_ms = -BURST_MS
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -109,9 +143,13 @@ func open() -> void:
 	_sure = false
 	_busy = false
 	_note.text = ""
+	_zone_sure = false
+	_zone_up = ZoneSign.is_up(GameState)
+	_zone_expected = -1
+	_let_press()
 	if is_inside_tree():
 		var tall: float = get_viewport_rect().size.y
-		_scroll.custom_minimum_size.y = roundf(minf(tall * SCROLL_SHARE, tall - AROUND_PX))
+		_panel.custom_minimum_size.y = tall - PANEL_MARGIN
 	show()
 	_refresh()
 	_scroll.scroll_vertical = 0
@@ -127,6 +165,15 @@ func close() -> void:
 
 func _on_changed() -> void:
 	if visible and not _busy:
+		if _zone_up != ZoneSign.is_up(GameState):
+			_zone_sure = false
+			_zone_up = ZoneSign.is_up(GameState)
+			if _zone_expected != int(_zone_up):
+				_note.text = ZoneSign.line("friend")
+			_zone_expected = -1
+			_close_button.grab_focus()
+		if not _zone_up and not ZoneSign.offered(GameState):
+			_zone_sure = false
 		_refresh()
 
 
@@ -146,6 +193,11 @@ func _refresh() -> void:
 		for child: Node in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
+	if _zone_up or ZoneSign.offered(GameState):
+		_text(_rows, ZoneSign.line("sign"))
+		_text(_rows, ZoneSign.line("stops"))
+		_text(_rows, ZoneSign.line("cost"))
+		_text(_rows, ZoneSign.line("back") % ZoneSign.MORNINGS)
 	match GameState.recal_stage:
 		"offered":
 			_build_offer()
@@ -153,6 +205,8 @@ func _refresh() -> void:
 			_build_running(GameState.recal_stage)
 		_:
 			_build_stamps()
+	_button(_jobs, "zone", ZoneSign.line("take" if _zone_up else "hang"), _zone_up or ZoneSign.offered(GameState))
+	_button(_jobs, "zone_yes", ZoneSign.line("yes_take" if _zone_up else "yes_hang"), _zone_sure and (_zone_up or ZoneSign.offered(GameState)))
 	if was != "" and visible:
 		var next: Button = button_for(was)
 		(next if next != null and not next.disabled else _close_button).grab_focus()
@@ -185,6 +239,9 @@ func _build_offer() -> void:
 		_button(_rows, "tag:" + id, line("ui_row_leave" if left else "ui_row_tag") % [
 			GameState.instrument_name(id, true), RecoveryChain.offer_text(GameState, id)])
 		_text(_rows, line("ui_left_text") if left else TagOut.stops(GameState, id), DIM, 16)
+	var warning: Label = ScopeTheme.label(ZoneSign.line("start") if ZoneSign.is_up(GameState) else "", ON_CREAM, 16)
+	warning.custom_minimum_size.y = 24
+	_jobs.add_child(warning)
 	_button(_jobs, "start", line("ui_start"))
 
 
@@ -223,6 +280,14 @@ func _build_stamps() -> void:
 func _job(job: String) -> void:
 	if _busy:
 		return
+	if job == "zone":
+		if not _zone_up and not ZoneSign.offered(GameState):
+			return
+		_zone_sure = not _zone_sure
+		_refresh()
+		return
+	if job == "zone_yes" and not _zone_sure:
+		return
 	if job.begins_with("tag:"):
 		var id: String = job.trim_prefix("tag:")
 		if id in _left:
@@ -236,14 +301,20 @@ func _job(job: String) -> void:
 		_refresh()
 		return
 	_sure = false
+	_zone_sure = false
 	_busy = true
+	_answer_at = _last_click
 	var visit: int = _visit
 	var answer: Variant
 	match job:
+		"zone_yes":
+			_zone_expected = int(not _zone_up)
+			answer = await FarmCommands.request(&"burrow_zone_sign", [not _zone_up])
 		"start":
 			# Should they not all fit in a command's list, the tag comes off the rest after.
 			var left: Array[String] = _left.duplicate()
 			var packed: Array = RecoveryChain.pack(left)
+			_zone_expected = 0 if _zone_up else -1  # It takes the sign down: no friend did.
 			answer = await FarmCommands.request(&"recal_start", [packed])
 			if answer is Dictionary and answer.get("ok", false):
 				for id: String in left:
@@ -258,6 +329,11 @@ func _job(job: String) -> void:
 	if _visit != visit or not is_inside_tree():
 		return
 	_busy = false
+	_zone_up = ZoneSign.is_up(GameState)
+	_eaten_ms = Time.get_ticks_msec()
+	if _zone_expected == int(_zone_up) or not answer is Dictionary or not answer.get("ok", false):
+		_zone_expected = -1
+	_close_button.grab_focus()
 	_refresh()
 	_note.text = PlayerText.glue(WellUI.said_by(answer))
 	if get_viewport().gui_get_focus_owner() == null:

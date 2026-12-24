@@ -25,7 +25,7 @@ const MOONS: Dictionary[String, Array] = {
 	PhobosDeep2.SCENE_PATH: [&"hum", Shuttle.PHOBOS], DeimosDeep.SCENE_PATH: [&"hum", Shuttle.DEIMOS],
 }
 ## The places with something of their own to discover.
-const STORY_AREAS: Array[String] = [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID]
+const STORY_AREAS: Array[String] = [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID, BurrowEnd.ID]
 ## The generator's PEAK, and room for rounding.
 const PEAK_LIMIT: float = 0.71
 

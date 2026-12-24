@@ -242,6 +242,8 @@ func test_four_seven_eight_ten_and_eleven_keys_load_and_mend() -> String:
 		var save: Dictionary = farm.farm_to_dict()
 		for keys: int in [4, 7, 8, 10, 11]:
 			var state: Dictionary = _counted() if keys >= 10 else _book()
+			state.erase("rogue_mornings")
+			state.erase("sign")
 			if keys == 11:
 				state["signed"] = 18  # A clock behind it.
 			else:
@@ -269,7 +271,7 @@ func test_four_seven_eight_ten_and_eleven_keys_load_and_mend() -> String:
 				wanted["order"] = _card(7, TREE, 12, 12)
 			var why: String = HomesTest.new()._loaded(save, func(other: GameStateScript) -> String:
 				var book: Dictionary = other.burrow_end_state
-				if book.size() != 11 or book != wanted or BurrowCase.problem(book) != "":
+				if book.size() != 13 or book != wanted or BurrowCase.problem(book) != "":
 					return "Wrong book for %d keys: %s." % [keys, book]
 				if keys >= 10:
 					if not _said(other.burrow_order(7, TREE), "too_far_cards"):

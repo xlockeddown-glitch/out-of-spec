@@ -177,7 +177,7 @@ func _process(_delta: float) -> void:
 			_message.text = PlayerText.glue(BurrowCase.line("round/day"))
 		_refresh()
 	elif not _busy and _paper and (_people != GameState.players_present() or _detail.text != _paper_says()):
-		_refresh()  # People, their names and the farm's standing change without word from the book.
+		_refresh()  # People and their names change without word from the book.
 
 
 func _awake() -> bool:
@@ -292,6 +292,7 @@ func _draw_round(doors: int) -> void:
 
 
 func _draw_card() -> void:
+	_summary.add_theme_font_size_override(&"font_size", SMALL)
 	_summary.text = PlayerText.glue(BurrowCase.station_line(GameState, "cards"))
 	var pending: bool = not _card.is_empty() and _card["filled"] == 0 and _card["number"] != _sent
 	_buttons["send"].disabled = _busy or not pending
@@ -318,6 +319,7 @@ func _draw_paper() -> void:
 	_armed = _armed and ready_to_sign
 	_buttons["send"].disabled = _busy or not ready_to_sign
 	_buttons["yes"].visible = _armed
+	_summary.add_theme_font_size_override(&"font_size", BODY)
 	_summary.text = PlayerText.glue(BurrowPaper.line("text"))
 	_detail.text = _paper_says()
 	_help.text = PlayerText.glue(BurrowPaper.line("help")) if _show_help else ""

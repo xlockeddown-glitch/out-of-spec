@@ -60,7 +60,6 @@ const AREA_AIRS: Dictionary[String, StringName] = {
 	AquiferCrawl.ID: &"drips",
 	"elevator_lobby": &"hum", "elevator_car": &"hum", "elevator_f1": &"hum", "elevator_f2": &"hum",
 	"elevator_f3": &"hum", "elevator_f4": &"hum", "elevator_f5": &"hum", "elevator_top": &"hum",
-	BurrowEnd.ID: &"hum",
 }
 ## What is left of a background at a zone's hub. It swells to all of it at DEEPEST.
 const HUB_SHARE: float = 0.6
@@ -184,6 +183,8 @@ func _ready() -> void:
 	if air != &"":
 		add_child(_air(air, 1.0))
 	if _place is WalkAreaScene:
+		if (_place as WalkAreaScene).area.id == BurrowEnd.ID:
+			add_child(BurrowSounds.build(_place as WalkAreaScene))
 		return
 	for changed: Signal in [GameState.phobos_finds_changed, GameState.deimos_crates_changed, GameState.moon_finds_changed,
 			GameState.belt_finds_changed, GameState.strays_changed, GameState.deimos_cache_changed,

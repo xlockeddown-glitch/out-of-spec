@@ -20,7 +20,8 @@ const NO_FINE: String = "No fine"
 const WAIVED: String = "WAIVED (one-time warning)"
 const PHONE_FAILED: String = "VANCE: Written up: %s. The audit report, in the actions menu, says what to do about it."
 const PHONE_EXCUSED: String = "VANCE: Overdue, but excused while the standard was at OIRM: %s. Calibrate before the day %s audit."
-const NO_AUDIT: String = "No audit has been held yet. The next one is due on day %s at 06:00."
+const NO_AUDIT: String = "No audit has been held yet. %s"
+const NEXT_AUDIT: String = "The next one is due on day %s at 06:00."
 const OLD_AUDIT: String = "Only the verdict and the total are kept of this audit. The last %s audits are kept line by line."
 const EARLIER: String = "This is not the latest audit. What is still to be done, and the chains, are on the latest report."
 
@@ -126,7 +127,8 @@ static func page(farm: Node, index: int) -> Dictionary:
 	var log: Array = farm.audit_log
 	if index < 0 or index >= log.size():
 		return { "title": "AUDIT REPORT", "verdict": "", "tone": Tone.PLAIN, "sections": [],
-			"note": NO_AUDIT % SP811.integer(farm.next_audit_day(GameClock.get_day_index())) }
+			"note": NO_AUDIT % (ZoneSign.line("no_audits") if ZoneSign.is_up(farm)
+				else NEXT_AUDIT % SP811.integer(farm.next_audit_day(GameClock.get_day_index()))) }
 	var report: Dictionary = log[index]
 	var said: Dictionary = verdict(report)
 	var out: Dictionary = { "title": "AUDIT REPORT // DAY %s" % SP811.integer(int(report.get("day", 0))),
@@ -365,6 +367,8 @@ static func _not_judged(farm: Node, report: Dictionary) -> Dictionary:
 		var name: String = farm.instrument_name(id)
 		if not collapsed:
 			rows.append(_row([CertaintyCase.line("audit_unit") % name]))
+		elif waits.has(id) and ZoneSign.is_up(farm):
+			rows.append(_row([ZoneSign.line("waits") % [name, SP811.integer(int(waits[id])), ZoneSign.line("no_audits")]]))
 		elif waits.has(id):
 			rows.append(_row([CollapseCase.line("audit_waits") % [name, SP811.integer(int(waits[id])), SP811.integer(farm.next_audit_day(int(waits[id])))]]))
 		else:
@@ -377,7 +381,8 @@ static func _not_judged(farm: Node, report: Dictionary) -> Dictionary:
 			excused = farm._excused_units(day)
 		var id: String = line["instrument_id"]
 		# Once it has been calibrated its papers no longer say which trip it waited for.
-		var until: String = "calibrate before the day %s audit" % SP811.integer(int(excused[id])) if excused.has(id) else "calibrated since"
+		var until: String = ("calibrated since" if not excused.has(id) else ZoneSign.line("excused") if ZoneSign.is_up(farm)
+			else "calibrate before the day %s audit" % SP811.integer(int(excused[id])))
 		rows.append(_row(["%s: EXCUSED for being overdue (its standard was at OIRM when it fell due; %s)." % [farm.instrument_name(id), until]]))
 	return {} if rows.is_empty() else _section("not_judged", "NOT JUDGED", [], rows)
 

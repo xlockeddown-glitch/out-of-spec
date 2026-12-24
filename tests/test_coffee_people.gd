@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 503: Posy Brimble at The Ice Point's hatch, the people who wait beside it and Odalys in the
+## Slice 503: Maple Brimble at The Ice Point's hatch, the people who wait beside it and Odalys in the
 ## dome wear modelled bodies in the cute look, and those at the truck are never in anybody's way.
 
 const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR"]
@@ -373,12 +373,23 @@ func _fault(figure: Node3D, who: String) -> String:
 	return ""
 
 
-func test_posy_stands_at_her_counter_and_waves() -> String:
+## Slice 558: two people were called Posy. The one with the pea kept the name.
+func test_the_seller_shares_her_first_name_with_nobody() -> String:
+	var full: String = str(CoffeeTruck.row("vendor").get("name", ""))
+	var first: String = full.get_slice(" ", 0).to_lower()
+	if first == "" or not str(CoffeeTruck.row("vendor").get("verb_talk", "")).to_lower().ends_with(" " + first):
+		return "The hatch should name its seller: %s" % full
+	if first in NpcMoods.IDS or StoryPeople.MARK.has(first):
+		return "Somebody else is called %s already." % first
+	return ""
+
+
+func test_maple_stands_at_her_counter_and_waves() -> String:
 	return _at_stop("market_square", 0.8, func(view: CoffeeTruckView, _spots: Array[Vector3]) -> String:
 		if view._cast.is_empty() == CuteLook.enabled():
-			return "Posy has the wrong body for this look."
+			return "Maple has the wrong body for this look."
 		if view._vendor.position != CoffeeTruckView.VENDOR_AT or not view._lean.is_ancestor_of(view._vendor):
-			return "Posy should stand where the stand-in stood, and lean with the truck."
+			return "Maple should stand where the stand-in stood, and lean with the truck."
 		if not CuteLook.enabled():
 			return ""
 		var highest: float = 0.0
@@ -404,7 +415,7 @@ func test_a_model_that_cannot_be_read_gives_the_stand_in() -> String:
 		CastArt._parts[id] = {}
 	var fault: String = _at_stop("market_square", 0.8, func(view: CoffeeTruckView, _spots: Array[Vector3]) -> String:
 		if not view._cast.is_empty() or not view._vendor is ModelSlot or not (view._vendor as ModelSlot).has_model():
-			return "Posy should be the stand-in seller."
+			return "Maple should be the stand-in seller."
 		for person: Dictionary in view._queue._people:
 			if (person["node"] as Node3D).find_children("*", "MeshInstance3D", true, false).size() < 3:
 				return "%s should be a box body." % person["id"]

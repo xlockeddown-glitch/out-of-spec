@@ -47,7 +47,7 @@ static func _problem(farm: Node, who: String, what: String) -> String:
 
 static func look(farm: Node, who: String, what: String) -> Dictionary:
 	ElevatorBottom.check_hold(farm)
-	if not (what in ["gate", "tubes", "plate"] or CLUE_AT.has(what)):
+	if not (what in ["gate", "tubes", "plate", ElevatorMeeting.CASE] or CLUE_AT.has(what)):
 		return _no(line("wrong_room"))
 	var why: String = _problem(farm, who, what)
 	if why != "":
@@ -66,6 +66,8 @@ static func look(farm: Node, who: String, what: String) -> Dictionary:
 			return _plate(farm, ElevatorRooms.place_of_id(room))
 		"tubes":
 			return _tubes(farm)
+		ElevatorMeeting.CASE:
+			return ElevatorMeeting.look(farm)
 	# A clue: remembered, and never pointed out.
 	if what == "bell" and ElevatorCar.stands_at(state["car"], GameClock.elapsed_days) != "f5":
 		return _yes(ElevatorRoom.say(what))

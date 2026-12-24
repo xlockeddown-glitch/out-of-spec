@@ -18,11 +18,11 @@ static func _no(why: String) -> Dictionary:
 	return { "ok": false, "line": why }
 
 
-## Which barometer is at hand. Friends share the first one wherever they are. The second one is
+## Which barometer is at hand. Friends share the one that is up wherever they are. The other one is
 ## only at the lobby's own port when it is hanging there or held by `who`: never in the car, also
 ## while that stands at the lobby.
 static func has_meter(state: Dictionary, who: String, room: String, meter: String) -> bool:
-	if meter == ElevatorCase.FIRST:
+	if meter == ElevatorSwap.up_of(state):
 		return true
 	return room == ElevatorRooms.LOBBY_ID and state["second_at"] in [ElevatorCase.LOBBY, who]
 
@@ -68,8 +68,8 @@ static func _read_problem(farm: Node, who: String, meter: String, port: bool) ->
 		if state["second_at"] == "":
 			return line("second")
 		if state["second_at"] == ElevatorCase.LOBBY:
-			return line("second_lobby")
-		return line("second_held").format({ "who": CoopUI.player_name(state["second_at"], farm) })
+			return line(meter + "_lobby")
+		return line(meter + "_held").format({ "who": CoopUI.player_name(state["second_at"], farm) })
 	# A save with a reading from up there before the count would be turned away.
 	if place == ElevatorCase.TOP and not ElevatorCar.counted(state):
 		return line("top")
@@ -105,14 +105,15 @@ static func read(farm: Node, who: String, meter: String, port: bool) -> Dictiona
 		changed = true
 	var bottom_row: Dictionary = {}
 	var holder: String = str(state["second_at"])
+	var down: String = ElevatorSwap.bottom_meter(state)
 	if port and place != ElevatorCase.LOBBY and holder != "" and holder != ElevatorCase.LOBBY:
 		for old: Dictionary in state.readings:
-			if old.place == ElevatorCase.LOBBY and old.meter == ElevatorCase.SECOND and old.port and old.at == minute:
+			if old.place == ElevatorCase.LOBBY and old.meter == down and old.port and old.at == minute:
 				bottom_row = old
 				break
 		if bottom_row.is_empty():
-			bottom_row = { "place": ElevatorCase.LOBBY, "meter": ElevatorCase.SECOND, "port": true,
-				"pa": ElevatorCase.read_pa(farm.world_seed, ElevatorCase.LOBBY, ElevatorCase.SECOND, true, minute, state.front_from),
+			bottom_row = { "place": ElevatorCase.LOBBY, "meter": down, "port": true,
+				"pa": ElevatorCase.read_pa(farm.world_seed, ElevatorCase.LOBBY, down, true, minute, state.front_from),
 				"at": minute, "by": holder }
 			ElevatorCase.add_reading(state.readings, bottom_row)
 			changed = true
@@ -143,12 +144,10 @@ static func _answer_problem(farm: Node, who: String, what: String, values: Varia
 			if state.stage != "ordered":
 				return line("order_first" if state.stage == "running" else "filed")
 			return "" if sheet_ok(values) else line("bad_sheet")
-		"swap":  # Slice 536.
+		"swap":  # Answered at the hotel's desk: ElevatorSwap.answer().
 			return line("not_yet")
-		"left":  # Slice 537.
-			return line("not_yet")
-		"stop":  # Slice 537.
-			return line("not_yet")
+		"left", "why", "stop":  # The rest is ElevatorMissing's.
+			return ""
 	return line("no_answer")
 
 
@@ -223,10 +222,14 @@ static func _fair_row(place: String, meter: String) -> Dictionary:
 
 static func answer(farm: Node, who: String, what: String, sent: String) -> Dictionary:
 	ElevatorBottom.check_hold(farm)
+	if what == "swap" and _who_problem(farm, who) == "" and farm._walkers()._area_of(who) == ElevatorSwap.ROOM_ID:
+		return ElevatorSwap.answer(farm, who, sent)
 	var values: Variant = unpacked(sent)
 	var why: String = _answer_problem(farm, who, what, values)
 	if why != "":
 		return _no(why)
+	if what in ElevatorMissing.WHATS:
+		return ElevatorMissing.answer(farm, what, sent)
 	var state: Dictionary = farm.elevator_state
 	# These very heights were paid for: the same words again, free, on a full evening too.
 	if what == "sheet" and values == state["wrong"]:

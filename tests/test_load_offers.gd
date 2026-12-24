@@ -146,6 +146,21 @@ static func _before_someone(farm: Node) -> void:
 	farm.elevator_state.merge({ "stage": "ordered", "weights": ElevatorCase.WEIGHT_RIGHT }, true)
 
 
+static func _before_tenants(farm: Node) -> void:
+	_before_someone(farm)
+	farm.lab_xp = farm.xp_for_level(26)
+	_done(farm, ElevatorBottom.QUEST_ID)
+	farm.elevator_state.merge({ "stage": "measured", "matched": true, "second_at": "lobby",
+		"sheet": { "f1": 800, "f2": 2600, "f3": 1900, "f4": 3700, "f5": 4660 } }, true)
+
+
+static func _before_missing(farm: Node) -> void:
+	_before_tenants(farm)
+	farm.lab_xp = farm.xp_for_level(32)
+	_done(farm, ElevatorSwap.QUEST_ID)
+	farm.elevator_state.merge({ "stage": "agreed", "told": { "f1": 0, "f3": 1, "f4": 2 }, "swap": 2570, "molt_day": 4 }, true)
+
+
 static func _before_opening(farm: Node) -> void:
 	_before_fan(farm)
 	farm.lab_xp = farm.xp_for_level(40)
@@ -189,6 +204,9 @@ func _cases() -> Array:
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],
+		[ElevatorSwap.QUEST_ID, _before_tenants, "elevator_stage", "measured"],
+		# Slice 537
+		[ElevatorMissing.QUEST_ID, _before_missing, "elevator_stage", "agreed"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
 	]
 

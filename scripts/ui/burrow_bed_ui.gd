@@ -46,6 +46,8 @@ var _panel: PanelContainer = PanelContainer.new()
 var _buttons: Dictionary[String, Button] = {}
 var _values: Dictionary[String, Label] = {}
 var _leads: Array[Label] = []
+## What the station itself says, under the title. The first group to move in changes it.
+var _station_says: Label
 var _hidden_until_probes: Control
 var _before: Label
 var _band: Label
@@ -126,6 +128,7 @@ func _ready() -> void:
 	_center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 8)
 	_text(column, line(station), 32, ScopeTheme.INK)
+	_station_says = _text(column, "", SMALL, ScopeTheme.INK)
 	if station == BENCH:
 		_build_bench(column)
 	else:
@@ -412,6 +415,7 @@ func _refresh() -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	for button: Button in _buttons.values():
 		button.disabled = false
+	_station_says.text = PlayerText.glue(BurrowCase.station_line(GameState, station))
 	_records.text = PlayerText.glue(records_text(GameState.burrow_end_state["records"]))
 	if station == BENCH:
 		_refresh_bench()

@@ -36,9 +36,9 @@ const ACTIONS: Array[StringName] = [
 	&"certainty_step",
 	&"quiet_step", &"quiet_answer",
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
-	&"elevator_leave", &"elevator_match", &"elevator_tape",
+	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do",
 	&"burrow_step",
-	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign",
+	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_zone_sign",
 	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
@@ -76,7 +76,7 @@ const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"report
 ## bed they were put in.
 const BELOW_ONLY: Array[StringName] = [
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
-	&"elevator_leave", &"elevator_match", &"elevator_tape",
+	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do",
 	&"change_belt_depth", &"catch_belt_spider", &"take_prestige_spider", &"take_prestige_cell", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"drop_item", &"fetch_floater", &"buy_zone_gear",
 	&"buy_camp_supplies", &"buy_heater", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"catch_sentinel", &"change_depth", &"enter_vent", &"hit_boulder", &"leave_zone", &"mine_fissure",
 	&"open_test_pod", &"place_beacon", &"place_marker", &"read_cave_probe", &"repair_lift", &"set_interlock_override", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"survey_ore", &"take_find", &"take_find_result", &"use_lift", &"use_pump",
@@ -298,7 +298,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return refusal(action, HutCase.line("not_here"))
 	if reason == "" and action == &"certainty_step" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, CertaintyCase.line("not_here"))
-	if reason == "" and str(action).begins_with("recal_") and _farm().place_of(player_id) != ZonePresence.DOME:
+	if reason == "" and (str(action).begins_with("recal_") or action == &"burrow_zone_sign") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, RecoveryChain.line("not_here"))
 	if reason == "" and action == &"lay_substrate" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Lay substrate in a tank in the dome."

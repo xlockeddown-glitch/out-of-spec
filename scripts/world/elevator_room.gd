@@ -17,6 +17,10 @@ var button: ElevatorProps
 var rack: ElevatorProps
 var second_barometer: ElevatorProps
 var recorder: ElevatorProps
+## This floor's set (slice 543). Null in the lobby and the car. Later slices use furniture.piece(id).
+var furniture: ElevatorFloorProps = null
+## Slice 536b: on Floor 3, seen once Mrs. Bell was left in peace.
+var wreath: Node3D = null
 var _place: String
 var _card_on_gate: MeshInstance3D
 var _sound := AudioStreamPlayer.new()
@@ -38,6 +42,11 @@ const CREAM := Color("#fff0ce")
 const WOOD := Color("#935435")
 const DARK := Color("#3a2a33")
 const STEEL := Color("#9fb0b4")
+const LEAF := Color("#4f7a4a")
+## The wreath's middle, on the floor before the luggage desk and beside whoever looks into the case. [PLACEHOLDER]
+const WREATH_AT := Vector3(3.9, 0.28, -0.42)
+## Her lamp while she is left in peace. [PLACEHOLDER]
+const LAMP_LOW: float = 0.25
 
 
 static func hint(station: String) -> String:
@@ -99,6 +108,7 @@ func build(scene: WalkAreaScene) -> void:
 	_gauge(at["gauge"])
 	_plate(at["plate"])
 	button = _piece(_thing("Call", at["call"] + Vector3.UP * 1.25), "call_button")
+	furniture = ElevatorFurniture.furnish(self, _place)
 
 
 ## The far walls stand; the near ones are only a rim, so the room is seen into.
@@ -183,10 +193,14 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 	var opened: float = 1.0 if running and here and not moving else 0.0
 	if car != null:
 		car.gate(opened)
+		# Once the last stop is counted Merritt has its lamp out, until the car may go there.
+		car.lamps(state.stage != "counted")
 	if rack != null:
 		rack.plates(int(state.weights) / ElevatorCase.PLATE_KG)
 	if second_barometer != null:
 		second_barometer.visible = state["second_at"] != ""
+		# The one that stayed down hangs here: only the second one has the scuffs.
+		second_barometer.second(ElevatorSwap.bottom_meter(state) == ElevatorCase.SECOND)
 	if recorder != null:
 		recorder.visible = state["second_at"] != ""
 		recorder.run(int(state["recorder_from"]) >= 0)
@@ -199,6 +213,7 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 	else:
 		_card_on_gate.visible = not running
 		car.parts["body"].visible = not moving and here
+	_update_meeting(state)
 	if moving and here:
 		_expected = trip
 	elif not _expected.is_empty():
@@ -207,6 +222,63 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 			_ring(trip.to, ElevatorCar.counted(state))
 		_expected = {}
 	_advance_bell(delta)
+
+
+## Slice 536b: Mrs. Bell's pose, her lamp and the wreath, and the hotel's sign, each from the shared
+## clock and book. Called every frame, so only what differs is touched. The lid never opens.
+func _update_meeting(state: Dictionary) -> void:
+	if furniture == null:
+		return
+	if _place == ElevatorCase.SWAP_AT:
+		_show_sign(ElevatorMeeting.agreed(state))
+	elif _place == "f3":
+		var day: int = GameClock.get_day_index()
+		var bell_case: ElevatorFloorProps = furniture.piece("bell_case")
+		var tenant := bell_case.get_node(^"Soil/CaseTenant") as MrsBell
+		var pose: String = ElevatorMeeting.pose_for(state, day, GameClock.get_hour())
+		if tenant.pose_id != pose:
+			tenant.pose(pose)
+		var resting: bool = ElevatorMeeting.resting(state, day)
+		if wreath == null:
+			_make_wreath()
+		elif wreath.visible == resting:
+			return
+		wreath.visible = resting
+		bell_case.dim(LAMP_LOW if resting else 1.0)
+
+
+## Two lines need smaller letters: the board stays as it is.
+func _show_sign(halfway: bool) -> void:
+	var words: Node3D = furniture.piece("hotel_sign").get_node(^"Words")
+	if words.has_node(^"Under") == halfway:
+		return
+	var name_line := words.get_node(^"Letter") as Label3D
+	name_line.text = ElevatorRooms.word("halfway" if halfway else ElevatorFurniture.SIGN_KEY)
+	name_line.font_size = 30 if halfway else 40
+	name_line.position.y = 0.05 if halfway else 0.0
+	if not halfway:
+		words.get_node(^"Under").free()
+		return
+	var under := name_line.duplicate() as Label3D
+	under.name = "Under"
+	under.text = ElevatorRooms.word("halfway_under")
+	under.font_size = 20
+	under.position.y = -0.075
+	words.add_child(under)
+
+
+## Leopold's small one: green, with a few flowers, leaning on the front of the desk.
+func _make_wreath() -> void:
+	wreath = _thing("Wreath", WREATH_AT)
+	wreath.rotation_degrees.x = -14.0
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.15
+	ring.outer_radius = 0.27
+	wreath.add_child(TunnelLook.part(ring, Vector3.ZERO, TunnelLook.flat_mat(LEAF), Vector3(90.0, 0.0, 0.0)))
+	for index: int in 5:
+		var turn: float = TAU * index / 5.0
+		wreath.add_child(TunnelLook.part(TunnelLook.sphere(0.045), Vector3(sin(turn) * 0.21, cos(turn) * 0.21, 0.06),
+			TunnelLook.flat_mat(CREAM if index % 2 == 0 else BRASS)))
 
 
 func _ring(place: String, counted: bool) -> void:

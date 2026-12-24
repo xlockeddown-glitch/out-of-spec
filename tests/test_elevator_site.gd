@@ -240,8 +240,10 @@ func test_every_room_is_sound_and_everything_can_be_walked_to() -> String:
 				return "%s: the stairs door needs its free floor." % area_id
 		if area_id == ElevatorRooms.LOBBY_ID or area_id == ElevatorRooms.CAR_ID:
 			continue
-		if cells.size() + area.stairs.size() != 5:
-			return "%s has five stations." % area_id
+		# The hotel has its front desk besides, two floors their tube, and one Mrs. Bell's case.
+		var want: int = 6 if area_id in ["elevator_f1", "elevator_f2", "elevator_f3", "elevator_f4"] else 5
+		if cells.size() + area.stairs.size() != want:
+			return "%s has %d stations, not %d." % [area_id, cells.size() + area.stairs.size(), want]
 		for station: String in cells:
 			var before: Vector2i = (cells[station] as Vector2i) + Vector2i.DOWN
 			if not open.has(before) or cells.values().has(before):

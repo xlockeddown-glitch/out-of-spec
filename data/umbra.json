@@ -1,0 +1,54 @@
+{
+	"_note": "[PLACEHOLDER] The Umbra Society (slice 560): Phobos before the Sun, the light meters at four posts, the eleven viewers, and what counts as a right answer. Which viewer is bad (index 6), the gains and the clocks are invented; the sky is worked out. Read by UmbraSky and UmbraCase.",
+	"sky": {
+		"blur_km": 38.1,
+		"moon_km": 22.0,
+		"speed_km_s": 1.93,
+		"pass_middle_km": [-8.5, -4.0, 0.5, 5.0, 9.5]
+	},
+	"meters": {
+		"steady_lux": 41000.0,
+		"noise_share": 0.005,
+		"strip_from_s": -30.0,
+		"strip_step_s": 0.5,
+		"strip_readings": 121,
+		"steady_readings": 20,
+		"bottom_readings": 5,
+		"mark_share": 0.9,
+		"posts": [
+			{ "place": "camp", "meter": "A", "north_km": 0.0, "east_km": 0.0, "gain": 1.0, "clock_s": 0.0 },
+			{ "place": "East Stone", "meter": "B", "north_km": 0.0, "east_km": 24.0, "gain": 0.9, "clock_s": 2.4 },
+			{ "place": "North Stone", "meter": "C", "north_km": 10.0, "east_km": 0.0, "gain": 1.04, "clock_s": -1.7 },
+			{ "place": "South Stone", "meter": "D", "north_km": -10.0, "east_km": 0.0, "gain": 0.97, "clock_s": 0.9 }
+		]
+	},
+	"viewers": {
+		"cap_lux": 1.1,
+		"safe_lux": 1.3,
+		"lux": [0.3, 0.4, 0.5, 0.3, 0.4, 0.5, 1.7, 0.3, 0.4, 0.5, 0.4]
+	},
+	"limits": {
+		"loss": { "accept": [31.0, 35.0], "slips": { "two_meters": [[38.0, 42.0], [24.0, 28.0]], "what_was_left": [[65.0, 69.0]] } },
+		"moon": { "accept": [20.0, 24.0], "slips": { "width_not_area": [[12.0, 13.5]] } },
+		"speed": { "accept": [1.78, 2.08], "slips": { "clocks_unmatched": [[1.55, 1.70]], "clock_wrong_way": [[1.33, 1.47]], "time_it_stayed": [[1.02, 1.24]] } },
+		"width": { "share": 0.1 },
+		"flag": { "same_km": 0.9, "accept_km": 5.0, "wrong_side_km": 1.5 },
+		"dark_minutes": { "accept": [45.0, 51.0], "slips": { "mars_widest": [[52.5, 55.5]] } },
+		"dark_lux": { "accept": [2.6, 3.4], "slips": { "cap_forgotten": [[3.7, 4.5]] } }
+	},
+	"hints": {
+		"none_pass": "All eleven? Put the cap on it, dear, and tell me what it says about nothing.",
+		"all_pass": "One of these let in more than it should. I'd like it not to be mine.",
+		"two_meters": "That's one meter before and the other one after. They've never agreed. Ask each about itself.",
+		"what_was_left": "That's what was left. We came for what was taken.",
+		"width_not_area": "A third of the light is a third of the area, not a third of the width.",
+		"clocks_unmatched": "Your strips say the shadow took longer than it did. Have those clocks met?",
+		"clock_wrong_way": "The right 2.4 seconds, added the wrong way.",
+		"time_it_stayed": "That's how long it stayed. I want how long it traveled.",
+		"same_middle": "It isn't a tram. It moved between your two. It will move again.",
+		"wrong_side": "Right distance. Now, which way was it going?",
+		"mars_widest": "That's Mars at its widest. Does the Sun go behind the widest part?",
+		"cap_forgotten": "Cap on first. Even here. Especially here.",
+		"near": "Close. Which of your numbers do you trust least?"
+	}
+}

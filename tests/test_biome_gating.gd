@@ -315,3 +315,26 @@ func test_the_helpers_survive_odd_inputs() -> String:
 	if not RoadLamps.spots(&"nowhere").is_empty() or not RoadLamps.spots(&"farm").is_empty():
 		return "Lamps for an id that is not a spoke"
 	return ""
+
+
+func test_live_signs_follow_the_compliance_zone() -> String:
+	var days: float = GameClock.elapsed_days
+	var book: Dictionary = GameState.burrow_end_state.duplicate(true)
+	var result: String = _with_state(1, 0, func() -> String:
+		GameClock.elapsed_days = 0.0
+		GameState.burrow_end_state["sign"] = 0
+		var markers := BiomeMarkers.new()
+		_live(markers)
+		var lab := markers.get_node("Sign_lab_quarter") as Clickable
+		var basalt := markers.get_node("Sign_basalt_ridge") as Clickable
+		for up: bool in [true, false]:
+			GameState.burrow_end_state["sign"] = 1 if up else 0
+			GameState.burrow_end_changed.emit()
+			if not lab.hint.ends_with(ZoneSign.line("no_audits") if up else "morning 5."):
+				return "Sign %s, Lab Quarter: %s" % [up, lab.hint]
+			if not basalt.hint.ends_with("Lights up at lab level 5."):
+				return "Sign %s, Basalt: %s" % [up, basalt.hint]
+		return "")
+	GameState.burrow_end_state = book
+	GameClock.elapsed_days = days
+	return result

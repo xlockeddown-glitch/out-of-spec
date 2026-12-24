@@ -24,10 +24,10 @@ const FLOOR_CELLS: Dictionary = {
 const CELLS: Dictionary[String, Dictionary] = {
 	"elevator_lobby": {"card": Vector2i(3, 1), "gate": Vector2i(5, 1), "port": Vector2i(7, 1), "tubes": Vector2i(9, 1), "rack": Vector2i(1, 2)},
 	"elevator_car": {"bell": Vector2i(1, 1), "keys": Vector2i(1, 3), "port": Vector2i(3, 2), "lever": Vector2i(1, 2), "stool": Vector2i(2, 3)},
-	"elevator_f1": FLOOR_CELLS,
-	"elevator_f2": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(7, 1), "call": Vector2i(9, 1)},
-	"elevator_f3": FLOOR_CELLS,
-	"elevator_f4": FLOOR_CELLS,
+	"elevator_f1": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(5, 1), "call": Vector2i(7, 1), "tube": Vector2i(6, 1)},
+	"elevator_f2": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(7, 1), "call": Vector2i(9, 1), "desk": Vector2i(6, 3)},
+	"elevator_f3": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(5, 1), "call": Vector2i(7, 1), "case": Vector2i(5, 3)},
+	"elevator_f4": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(5, 1), "call": Vector2i(7, 1), "tube": Vector2i(6, 1)},
 	"elevator_f5": FLOOR_CELLS,
 	"elevator_top": FLOOR_CELLS,
 }
@@ -42,6 +42,8 @@ const COLORS: Dictionary[String, Array] = {
 const STEP_OUT := Vector2i(2, 1)
 const FROM_CAR := Vector2i(5, 2)
 const FROM_FLOOR := Vector2i(9, 3)
+## On these floors the furniture stands a step before the landing (slice 543): whoever leaves the car stays on it.
+const ON_LANDING: Array[String] = ["elevator_f1", "elevator_f4"]
 
 
 static func has(area_id: String) -> bool:
@@ -55,6 +57,11 @@ static func place_of_id(area_id: String) -> String:
 
 static func gate_cell(area_id: String) -> Vector2i:
 	return Vector2i(SIZES[area_id].x / 2, 1)
+
+
+## Where the car's gate puts a walker on this floor.
+static func out_of_car(area_id: String) -> Vector2i:
+	return gate_cell(area_id) + (Vector2i.ZERO if area_id in ON_LANDING else Vector2i.DOWN)
 
 
 static func word(key: String) -> String:
