@@ -299,7 +299,8 @@ static func problem(raw: Variant, now: float) -> String:
 		var owner: Variant = state.now_owner[post]
 		var down: float = presses[2 * post]
 		var up: float = presses[2 * post + 1]
-		if up != EMPTY and (down == EMPTY or up <= down):
+		# Before the tools open, older books can hold independent marks.
+		if state.stage == "blinked" and up != EMPTY and (down == EMPTY or up <= down):
 			return "'umbra_state' has a rising mark without an earlier falling mark."
 		if not owner is String or owner.length() > MAX_ID:
 			return "'umbra_state' has a bad owner."
