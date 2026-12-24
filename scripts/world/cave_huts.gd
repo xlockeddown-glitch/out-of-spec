@@ -3,6 +3,7 @@ extends RefCounted
 ## The small buildings of the cave zones: the mine's winch house and what the snow has left of the
 ## polar drill hut. Visual only.
 
+const SNOW_FOOT := Color(0.66, 0.73, 0.82)
 const PLANKS: Array[Color] = [Color(0.56, 0.38, 0.25), Color(0.49, 0.33, 0.22), Color(0.61, 0.43, 0.29)]
 const POST := Color(0.38, 0.25, 0.18)
 const STONE := Color(0.52, 0.45, 0.42)
@@ -150,6 +151,8 @@ static func drift(radius: float) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for point: Vector3 in points:
+		# Blue in the hollows and at the foot, so the snow has form and melts into the floor.
+		tool.set_color(SNOW_FOOT.lerp(SNOW, clampf(point.y / (0.36 * radius), 0.0, 1.0)))
 		tool.add_vertex(point)
 	for ring: int in RINGS:
 		for i: int in ROUND:
