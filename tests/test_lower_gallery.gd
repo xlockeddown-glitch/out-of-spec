@@ -48,6 +48,12 @@ func _walk(yard: RefCounted) -> String:
 	var why: String = ""
 	if not cave.nearest_target().hint.contains(Q.line("shut")):
 		why = "Missing cloth."
+	var had: Dictionary = GameState.quest_state
+	GameState.quest_state = {}
+	cave._interactions["gallery:radio"][0].call()
+	GameState.quest_state = had
+	if cave._hint.text != Q.line("idle"):
+		why = "Before the quest the radio said: " + cave._hint.text
 	GameState.side_state[Q.ID].stage = "agreed"
 	GameState.side_changed.emit()
 	await yard._physics()
@@ -56,6 +62,22 @@ func _walk(yard: RefCounted) -> String:
 	door_ray.collide_with_areas = true
 	if cave._interactions["gallery:cloth"][1].collision_layer or cave.get_world_3d().direct_space_state.intersect_ray(door_ray).get("collider") != cave._side_door_clicks[G.SLOPE]:
 		why = "The cloth still catches clicks on the open pillar."
+	# The mouse, on the thing itself: the ramp behind the radio, the radio, and the rest of the cave.
+	var aims: Array = []
+	var pillar: Vector3 = cave.area.cell_to_world(G.PILLAR)
+	for x: float in [-0.95, -0.45, 0.05]:
+		for z: float in [-0.4, 0.0, 0.4]:
+			aims.append(["door:" + G.SLOPE, pillar + Vector3(x, 0.25, z)])
+	var radio: Vector3 = cave.area.cell_to_world(G.RADIO)
+	for off: Vector3 in [Vector3(0, 0.96, 0.29), Vector3(-0.4, 0.4, 0.45), Vector3(0.4, 0.4, 0.45), Vector3(0, 1.26, 0)]:
+		aims.append(["gallery:radio", radio + off])
+	for stone: int in SingingCave.STONES.size():
+		aims.append(["echo_stone:%d" % stone, cave.area.cell_to_world(SingingCave.STONES[stone]) + Vector3.UP * 0.5])
+	for aim: Array in aims:
+		var ray := PhysicsRayQueryParameters3D.create(aim[1] + cave.camera.global_basis.z * 40, aim[1], 8)
+		ray.collide_with_areas = true
+		if cave.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != cave._interactions[aim[0]][1]:
+			why = "The mouse on %s at %s picks something else." % aim
 	var spots: Dictionary = {G.PILLAR: "door:" + G.SLOPE, G.RADIO: "gallery:radio", SingingCave.HATCH: "hatch"}
 	for stone: int in SingingCave.STONES.size():
 		spots[SingingCave.STONES[stone]] = "echo_stone:%d" % stone

@@ -445,10 +445,16 @@ func _gallery() -> void:
 	for x: float in [-0.23, 0.23]:
 		MaybeYardProps.drum(props, set_at + Vector3(x, 0.96, 0.31), 0.15, 0.07, LAMP, Vector3(90, 0, 0))
 	_into = self
-	_scene._click(set_at, _hint(GalleryQuests.line("radio")), _radio, "gallery:radio", true)
+	var set_click := _scene._click(set_at, _hint(GalleryQuests.line("radio")), _radio, "gallery:radio", true)
+	# No bigger than the radio: the usual box would hide the ramp behind it from the mouse.
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.15, 1.35, 0.95)
+	var shape := set_click.get_child(0) as CollisionShape3D
+	shape.shape = box
+	shape.position.y = box.size.y / 2 - set_click.position.y
 
 func _radio() -> void:
 	if not GameState.quest_state.has(GalleryQuests.ID):
-		_scene._toast(GalleryQuests.line("shut"))
+		_scene._toast(GalleryQuests.line("idle"))
 	else:
 		SideCardUI.open_for(self, GalleryQuests.ID, GalleryQuests.card.bind("radio"))
