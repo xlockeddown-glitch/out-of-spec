@@ -36,6 +36,19 @@ var _beat: float = -1.0
 var _raised: bool = false
 ## Slice 539: the figures standing here, by name -> [the figure, whose mood it shows].
 var _people: Dictionary[String, Array] = {}
+var _scene: WalkAreaScene
+## Slice 538b: the trio's music. Null outside the car.
+var _music: ElevatorMusic = null
+## Bodies that are no wall yet, because you may be standing in them -> their footprint.
+var _open_solids: Dictionary[StaticBody3D, Rect2] = {}
+
+## Against the car's free wall, clear of port, stool and spawn. Name, z, length and lining. [PLACEHOLDER]
+const TRIO: Array[Array] = [
+	["Case1", -1.45, 0.8, Color("#a8475a")], ["Case2", -0.25, 1.2, Color("#3f7f78")],
+	["Case3", 0.8, 0.6, Color("#c98f3a")], ["MusicStand", 1.6, 0.4],
+]
+const TRIO_X: float = 2.72
+const TRIO_DEPTH: float = 0.46
 
 const TURN_RATE: float = 5.0
 const WALL_M: float = 2.6
@@ -69,6 +82,7 @@ static func stairs_hint(area_id: String) -> String:
 
 func build(scene: WalkAreaScene) -> void:
 	name = "ElevatorRoom"
+	_scene = scene
 	var area: WalkArea = scene.area
 	# Half the floor, m.
 	var half := Vector2(float(area.width() - 2), float(area.height() - 2)) * (WalkArea.CELL_M / 2.0)
@@ -175,6 +189,8 @@ func _inside() -> void:
 	var keys: Node = car.get_node("Keys")
 	keys.name = "KeyBoard"
 	_piece(keys, "key_board")
+	_music = ElevatorMusic.new()
+	add_child(_music)
 
 
 func _lobby_gate(at: Vector3) -> void:
@@ -220,7 +236,7 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 		car.parts["body"].visible = not moving and here
 	_update_meeting(state)
 	if top != null:
-		top.update(state)
+		top.update(state, delta)
 	if moving and here:
 		_expected = trip
 	elif not _expected.is_empty():
@@ -229,6 +245,121 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 			_ring(trip.to, ElevatorCar.counted(state))
 		_expected = {}
 	_advance_bell(delta)
+	_update_lasts(state)
+
+
+## Slice 538b: what stays from the last stop on. Called every frame, so that it comes and goes while
+## somebody stands here, on every screen.
+func _update_lasts(state: Dictionary) -> void:
+	var lasts: bool = ElevatorLasts.lasts(state)
+	if _place == ElevatorRooms.CAR:
+		var playing: bool = ElevatorLasts.music(state, GameClock.get_hour())
+		if playing != has_node(^"MusicStand"):
+			_show_trio(playing)
+		_music.hushed = _beat >= 0.0 or _sound.playing
+	elif ElevatorLasts.has_sign(_place):
+		if lasts != has_node(^"HeightSign"):
+			if lasts:
+				_height_sign()
+			else:
+				_clear("HeightSign")
+		if _place == "f1" and lasts != has_node(^"SeedTrunk"):
+			if lasts:
+				_seed_trunk()
+			else:
+				_clear("SeedTrunk")
+	_close_solids()
+
+
+func _clear(node_name: String) -> void:
+	var thing: Node = get_node(node_name)
+	for body: StaticBody3D in _open_solids.keys():
+		if thing.is_ancestor_of(body):
+			_open_solids.erase(body)
+	thing.free()
+
+
+## A body for a thing that comes while people are about. It is no wall until you are out of it, so
+## nobody is caught inside.
+func _solid(thing: Node3D, size: Vector3) -> void:
+	var body: StaticBody3D = _scene._box_body(str(thing.name) + "Body", size, Vector3.UP * (size.y / 2.0))
+	body.input_ray_pickable = false
+	body.collision_layer = 0
+	thing.add_child(body)
+	_open_solids[body] = Rect2(thing.position.x - size.x / 2.0, thing.position.z - size.z / 2.0, size.x, size.z)
+
+
+func _close_solids() -> void:
+	if _open_solids.is_empty():
+		return
+	var at: Vector3 = to_local(_scene.walker.global_position)
+	for body: StaticBody3D in _open_solids.keys():
+		if not _open_solids[body].grow(Walker.FREE_M).has_point(Vector2(at.x, at.z)):
+			body.collision_layer = 1
+			_open_solids.erase(body)
+
+
+## The true height under the old plate, which stays as it is.
+func _height_sign() -> void:
+	var board: Node3D = _thing("HeightSign", (get_node(^"Plate") as Node3D).position + Vector3.UP * 1.38)
+	_box(board, Vector3(1.1, 0.24, 0.04), Vector3(0.0, 0.0, 0.02), CREAM)
+	var letters := Label3D.new()
+	letters.name = "Words"
+	letters.text = ElevatorLasts.sign_words(_place)
+	letters.position = Vector3(0.0, 0.0, 0.055)
+	letters.pixel_size = 0.003
+	letters.font_size = 40
+	letters.outline_size = 0
+	letters.modulate = DARK
+	board.add_child(letters)
+
+
+## Ansel's, shut. The bands stand out from the wood, or the two would flicker.
+func _seed_trunk() -> void:
+	var foot: Vector2 = ElevatorFurniture.TRUNK_SIZE
+	var trunk: Node3D = _thing("SeedTrunk", Vector3(ElevatorFurniture.TRUNK_AT.x, 0.0, ElevatorFurniture.TRUNK_AT.y))
+	_box(trunk, Vector3(foot.x - 0.06, 0.40, foot.y - 0.04), Vector3(0.0, 0.22, 0.0), WOOD)
+	_box(trunk, Vector3(foot.x - 0.03, 0.18, foot.y), Vector3(0.0, 0.51, 0.0), WOOD.darkened(0.2))
+	for side: float in [-0.3, 0.3]:
+		_box(trunk, Vector3(foot.x, 0.59, 0.07), Vector3(0.0, 0.32, side), BRASS)
+	_box(trunk, Vector3(0.04, 0.14, 0.12), Vector3(-foot.x / 2.0 + 0.02, 0.42, 0.0), BRASS)
+	_solid(trunk, Vector3(foot.x, 0.62, foot.y))
+
+
+## Three open cases and a music stand along the car's free wall. The men are away: see the stool's line.
+func _show_trio(playing: bool) -> void:
+	for spot: Array in TRIO:
+		var node_name: String = spot[0]
+		if not playing:
+			_clear(node_name)
+			continue
+		var long: float = spot[2]
+		var thing: Node3D = _thing(node_name, Vector3(TRIO_X, 0.0, spot[1]))
+		if node_name == "MusicStand":
+			_music_stand(thing)
+		else:
+			_open_case(thing, long, spot[3])
+		_solid(thing, Vector3(TRIO_DEPTH, 0.8, long))
+
+
+## The lid leans on the wall behind it. Each lining stands clear of its wood.
+func _open_case(thing: Node3D, long: float, lining: Color) -> void:
+	_box(thing, Vector3(0.36, 0.15, long), Vector3(-0.04, 0.09, 0.0), DARK)
+	_box(thing, Vector3(0.28, 0.03, long - 0.08), Vector3(-0.04, 0.17, 0.0), lining)
+	_box(thing, Vector3(0.05, 0.36, long), Vector3(0.18, 0.36, 0.0), DARK)
+	_box(thing, Vector3(0.03, 0.28, long - 0.08), Vector3(0.155, 0.36, 0.0), lining)
+
+
+func _music_stand(thing: Node3D) -> void:
+	_box(thing, Vector3(0.30, 0.03, 0.30), Vector3(0.0, 0.03, 0.0), DARK)
+	_round(thing, 0.02, 0.95, Vector3(0.0, 0.52, 0.0), STEEL)
+	var desk := Node3D.new()
+	desk.name = "Desk"
+	desk.position = Vector3(0.0, 1.10, 0.0)
+	desk.rotation_degrees.z = -20.0
+	thing.add_child(desk)
+	_box(desk, Vector3(0.03, 0.30, 0.38), Vector3.ZERO, DARK)
+	_box(desk, Vector3(0.02, 0.24, 0.30), Vector3(-0.02, 0.0, 0.0), CREAM)
 
 
 ## Slice 536b: Mrs. Bell's pose, her lamp and the wreath, and the hotel's sign, each from the shared

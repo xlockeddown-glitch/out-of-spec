@@ -135,7 +135,7 @@ func _ready() -> void:
 	# What the roll shows changes with these.
 	for changed: Signal in [GameState.crops_changed, GameState.blocks_changed, GameState.stone_changed,
 			GameState.upgrades_changed, GameState.farm_loaded, GameState.lab_changed,
-			GameState.oirm_changed, GameState.drift_exposure_changed]:
+			GameState.oirm_changed, GameState.drift_exposure_changed, GameState.elevator_changed]:
 		changed.connect(_on_changed)
 	GameState.ore_changed.connect(_on_changed.unbind(1))
 	GameState.credits_changed.connect(_on_changed.unbind(1))
@@ -266,7 +266,8 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 			var seed_id: String = GameState.current_seed()
 			if seed_id != "":
 				out.append(_slot("seed", "%s seeds" % GameState.crop_name(seed_id), "NEXT",
-					"Bought as planted, %s CR each" % SP811.integer(GameState.seed_cost(seed_id)), SEED_ICON))
+					"Bought as planted, %s CR each%s" % [SP811.integer(GameState.seed_cost(seed_id)),
+						ElevatorLasts.price_words(GameState.elevator_state, seed_id)], SEED_ICON))
 			var held: Dictionary = {}
 			var in_spec: Dictionary = {}
 			var square: Dictionary = {}

@@ -135,6 +135,8 @@ static func act(farm: Node, who: String, what: String, choice: String, seen: Str
 		if seen != "":
 			return _no(ElevatorQuests.line("wrong_room"))
 		return ElevatorTop.act(farm, who, what, choice)
+	if what == ElevatorLasts.TRUNK:
+		return ElevatorLasts.open_trunk(farm, who, choice, seen)
 	ElevatorBottom.check_hold(farm)
 	if not AT.has(what):
 		return _no(ElevatorQuests.line("wrong_room"))
