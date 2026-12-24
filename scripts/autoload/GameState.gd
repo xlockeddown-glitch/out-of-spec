@@ -4379,8 +4379,16 @@ func _note_flare_start(delta_days: float) -> void:
 	if kestrel_present() and GameClock.elapsed_days - delta_days < _flare_start(GameClock.get_day_index()):
 		# One line: the first flare night the farm experiences leads with the green sky (nobody has
 		# a flare_night count yet), whichever day that is: a sleep or a save past day 10 still gets it.
-		post_phone("%sSolar flare tonight. Kestrel is at the dome airlock." % (
-			FIRST_FLARE_LINE + " " if _flare_nights_counted() == 0 else ""))
+		# Her paper on Taddy's board, each flare night until somebody signs it. In the same line: a place
+		# shows one phone line at a time, and a second one would take the warning's place.
+		var paper: String = ""
+		if BurrowCase.ORDER.find(burrow_end_stage) >= BurrowCase.ORDER.find("walkout") and burrow_end_state["signed"] == 0:
+			paper = " " + BurrowPaper.line("kestrel_sign" if ZoneSign.is_up(self) else "kestrel")
+		post_phone("%sSolar flare tonight. Kestrel is at the dome airlock.%s" % [
+			FIRST_FLARE_LINE + " " if _flare_nights_counted() == 0 else "", paper])
+		# The page of letters files a line under the name it starts with, so hers goes there by itself.
+		if paper != "":
+			Letters.keep(self, paper.strip_edges())
 		# Host only (guests follow the clock): one count of a flare night for the host, which
 		# Kestrel's quest first_flare_night offers on. A guest's count would only be a second one.
 		if not FarmCommands.guest:
