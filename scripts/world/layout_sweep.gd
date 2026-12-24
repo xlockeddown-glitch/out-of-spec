@@ -36,6 +36,8 @@ static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
 	var fixed: Dictionary[Vector2i, String] = context["fixed"]
 	var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
 	for prop: Dictionary in BigScatter.props(world_seed):
+		if prop.cells.any(SnowBank.on_footprint):
+			continue
 		var size: Vector3 = prop["size"]
 		_box(obstacles, prop["at"], Vector2(size.x, size.z) * 0.5, str(prop["kind"]))
 	var targets: Dictionary[String, Vector2] = context["targets"]
@@ -323,6 +325,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 	result["Quiet House door"] = QuietCase.DOOR_AT  # slice 422: a player on foot goes the last 2 m
 	result["Burrow End door"] = BurrowCase.DOOR_AT  # slice 510: the same
 	result["Quill ship"] = SecondCase.spot(SecondCase.CLOCK_KEEPER) + Vector2(0.0, 1.5)  # in front of Ballast, not inside it  # slice 408: a player on foot goes the last 2 m
+	result["snow bank"] = SnowBank.FRONT + Vector2.DOWN * 2
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.

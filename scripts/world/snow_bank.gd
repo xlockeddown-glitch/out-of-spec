@@ -106,7 +106,7 @@ func _physics_process(_delta: float) -> void:
 	if _settle > 0:
 		return
 	for pose: Array in CoopWalkers.out.values():
-		if RiverSave._touches(_plan, Vector2(pose[0], pose[2]), 0.2, null):
+		if CoopWalkers.is_pose(pose) and RiverSave._touches(_plan, Vector2(pose[0], pose[2]), 0.2, null):
 			return
 	_waiting.transform = global_transform
 	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(_waiting):

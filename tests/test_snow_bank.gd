@@ -16,12 +16,17 @@ func test_nearest_clear_site() -> String:
 		return a.length_squared() < b.length_squared() if a.length_squared() != b.length_squared() else a > b)
 	var actual: Rect2 = foot
 	var why: String = "No site"
+	var blockers: Dictionary[String, int] = {}
 	for shift: Vector2 in candidates:
 		foot = Rect2(Vector2(18, -106) + shift - Site.HALF, Site.HALF * 2)
 		SnowBank._foot = foot
 		SnowBank._cells.clear()
 		why = _blocked()
+		if why != "":
+			var reason: String = why.get_slice(" at ", 0)
+			blockers[reason] = blockers.get(reason, 0) + 1
 		if why == "":
+			print("Bank rejects ", blockers)
 			why = "" if actual == foot else "Nearest clear site is %s" % foot
 			break
 	foot = actual
@@ -73,6 +78,7 @@ func test_seed_layers_with_and_without_the_site() -> String:
 	var paths: RefCounted = Old.Paths.new()
 	var old: RefCounted = Old.new()
 	var problem: String = ""
+	var lanes: Dictionary = LayoutSweep.lane_context()
 	var tracks: Dictionary[String, Vector2] = {}
 	var farm: Node = Farm.new()
 	farm.well_state = {"site": [Old.WELL_AT.x, Old.WELL_AT.y]}
@@ -84,9 +90,15 @@ func test_seed_layers_with_and_without_the_site() -> String:
 		paths._forget()
 		SnowBank._foot = Rect2(Vector2.ONE * 1000, Vector2.ONE)
 		var before: Array = _layers(world, paths, old)
+		var original: Dictionary = FrostDressing.feature_footprints(world).duplicate()
 		SnowBank._foot = foot
 		var after: Array = _layers(world, paths, old)
 		problem = _frost(world)
+		if FrostDressing.rolled_footprints(world) != original:
+			problem = "Original frost draw changed"
+		var reach: Dictionary = LayoutSweep.lane_result(world, lanes)
+		if reach.problem != "":
+			problem = reach.problem
 		FarmCommands.guest = true
 		if _layers(world, paths, old) != after or _frost(world) != "":
 			problem = "Guest layers differ"
@@ -114,16 +126,19 @@ func test_seed_layers_with_and_without_the_site() -> String:
 			break
 	FarmCommands.guest = guest
 	paths._enter_world(was)
-	paths._forget()
-	MapFillNear.reset()
+	_reset_layers(paths)
 	OrePocket.reset()
 	return problem
 
-func _layers(world: int, paths: RefCounted, old: RefCounted) -> Array:
+func _reset_layers(paths: RefCounted) -> void:
 	Site._cells.clear()
 	paths._forget()
 	SurfaceScatter.reset()
 	MapFillNear.reset()
+
+
+func _layers(world: int, paths: RefCounted, old: RefCounted) -> Array:
+	_reset_layers(paths)
 	var rolls: Array = []
 	var out: Array = old._laid(world, rolls)
 	out.append(["rolls", Vector2.ZERO, 0.0, false, hash([rolls, SurfaceScatter.props(world), BigScatter.props(world),
@@ -181,10 +196,21 @@ func _frost(world: int) -> String:
 		var box: Rect2 = last.feet[label]
 		if foot.intersects(box) or FrostDressing.on_quiet_ground(box) or (box != first.feet[label] and not foot.intersects(first.feet[label])):
 			return "Bad frost move " + label
-	for shape: Vector4 in last.rocks:
-		if not FrostDressing._footprint(shape) in last.feet.values():
-			return "Missing rock"
-	for piece: Dictionary in last.features:
+	var rocks: int = 0
+	if first.features.size() != last.features.size():
+		return "Feature count changed"
+	for label: String in last.feet:
+		if label.begins_with("Rock_"):
+			if rocks >= last.rocks.size() or FrostDressing._footprint(last.rocks[rocks]) != last.feet[label]:
+				return "Mismatched rock " + label
+			rocks += 1
+	if rocks != last.rocks.size() or rocks + last.features.size() != last.feet.size():
+		return "Missing rock"
+	for i: int in last.features.size():
+		var piece: Dictionary = last.features[i]
+		var prior: Dictionary = first.features[i]
+		if piece.label != prior.label or (piece != prior and not foot.intersects(first.feet[prior.label])):
+			return "Unrelated feature changed " + prior.label
 		if last.feet[piece.label] != FrostDressing._footprint(piece.shape):
 			return "Wrong drawing"
 		if piece.kind == FrostDressing.Kind.POOL and FrostDressing.pool_near(last.feet[piece.label].get_center(), 0, world) != piece:
@@ -206,8 +232,12 @@ func test_crowded_save_and_guest() -> String:
 	farm.rover_transforms[farm.ROVER] = Transform3D(Basis.IDENTITY, ClaimPatch.ground(wheel))
 	var stock: int = farm.stone
 	var credits: int = farm.credits
+	var edge: Vector2i = Terrain.cell_at(foot.position) + Vector2i.UP
+	farm.structures[edge] = {"kind": "wide_path", "rot": 1, "day_built": 1, "wear": 0}
+	stock += int(Structures.cost_of("wide_path").stone)
 	var was_guest: bool = FarmCommands.guest
 	var cells: Array[Vector2i] = Site.cells().keys()
+	cells.erase(edge + Vector2i.DOWN)
 	var hole: Vector2i = cells.pop_back()
 	farm.dug[hole] = 1
 	farm.pit_seep[hole] = 0.2
