@@ -527,3 +527,36 @@ func _now_page() -> String:
 
 func test_now_from_rack_on_both_sides() -> String:
 	return await _both_ways("blinked", UmbraMeters.rack_at(), _now_page)
+
+
+func _delayed_press() -> String:
+	_book("blinked")
+	var middle: float = _middle(31)
+	GameClock.elapsed_days = middle - 10.0 / 720.0
+	if not UmbraNowUI.open_for(_root(), UmbraSky.CAMP):
+		return "No timing page."
+	var page := _world._tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraNowUI
+	page._hold_until = 0
+	page._buttons.now.grab_focus()
+	_press("pad", Vector2.ZERO)
+	# The host will receive the request five seconds after the needle crossed.
+	GameClock.elapsed_days = middle - 5.0 / 720.0
+	await _world._frames(4)
+	if absf(_host.umbra_state.now[0] + 10.0) > 0.00001 or not page._buttons.now.disabled:
+		return "Receipt replaced the local stamp or armed a second press before sync."
+	_show()
+	if page._buttons.now.disabled or not page._up:
+		return "The shared down never armed the same thumb."
+	var before: Dictionary = GameState.umbra_state.duplicate(true)
+	page._hold_until = 0
+	page._buttons.now.pressed.emit()
+	GameState.umbra_state = UmbraCase.clean()
+	GameState.farm_loaded.emit()
+	await _world._frames(5)
+	if is_instance_valid(page) or GameState.umbra_state != UmbraCase.clean() or _host.umbra_state == before:
+		return "The late rising reply reached the loaded farm, or never came."
+	return ""
+
+
+func test_local_button_at_a_delayed_host_and_load() -> String:
+	return await _play(true, "blinked", UmbraMeters.rack_at(), _delayed_press)

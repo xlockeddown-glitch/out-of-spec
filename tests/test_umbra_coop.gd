@@ -82,7 +82,10 @@ func _phones(farm: Node, guest: Node, count: int, skew: int, thumb: float) -> St
 			return "Post %d at skew %d saved %s instead of local %s." % [event.post, skew, saved, event.seconds]
 	var marks: Array = farm.umbra_state.now
 	var gap: float = (marks[2] + marks[3] - marks[0] - marks[1]) / 2.0
-	var speed: float = snappedf(24.0 / gap, 0.01)
+	var crossing: Dictionary = Q.reading(farm.umbra_state, farm.world_seed, GameClock.elapsed_days)
+	if crossing.is_empty() or absf(crossing.gap - gap) > 0.00001 or crossing.east.offset != 0.0:
+		return "The desk changed the phone gap of %s s: %s." % [gap, crossing]
+	var speed: float = snappedf(24.0 / crossing.gap, 0.01)
 	if absf(gap - (12.435 - 2.0 * thumb)) > 0.001 or (thumb == 0.0 and absf(speed - 1.93) > 0.001):
 		return "The phones gave %s s, %s km/s." % [gap, speed]
 	var tell: Node = guest if skew != 0 else ends[0]
@@ -152,6 +155,26 @@ func test_leave_after_moving_preserves_other_half() -> String:
 		if not farm.umbra_now(false, GameClock.elapsed_days).ok or farm.umbra_state.now.count(UmbraCase.EMPTY) != 7:
 			return "A valid down kept the last pass."
 		return "")
+
+
+func test_last_guest_leaves_a_half_at_east() -> String:
+	return _net._play(func(farm: Node, guest: Node) -> String:
+		_start(farm)
+		GameClock.elapsed_days = UmbraMeters._middle(31)
+		if not _ride(farm, guest, 1) or not _net._ask(guest, &"umbra_now", [false, GameClock.elapsed_days]).ok:
+			return "Could not start East."
+		_net._walk(farm.local_player_id, UmbraMeters.rack_at())
+		if not farm.umbra_now(false, GameClock.elapsed_days).ok:
+			return "Could not start camp."
+		guest.leave()
+		if not _net._both(func() -> bool: return _net._host_end.players.size() == 1):
+			return "The last guest never left."
+		_net._stopped.clear()
+		CoopSession.players.assign(_net._host_end.players)
+		GameClock.elapsed_days += 0.01
+		if farm.umbra_state.now[2] != UmbraCase.EMPTY or farm.umbra_state.now_owner[1] != "":
+			return "The last guest left East occupied."
+		return "" if farm.umbra_now(true, GameClock.elapsed_days).ok else "The host lost the camp mark.")
 
 
 func test_same_edge_and_desk_races() -> String:
