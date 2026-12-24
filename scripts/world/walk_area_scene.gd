@@ -33,8 +33,6 @@ const POOL_COLOR := Color(0.30, 0.65, 0.95)
 ## Crawlspace dressing and lighting [PLACEHOLDER].
 const WATER := Color(0.12, 0.54, 0.66, 0.58)
 const WATER_TILE := Vector3(2, 0.04, 2)
-const LEDGE_LIP := Vector3(2, 0.08, 0.18)
-const CRACK_STRIP := Vector3(1.5, 0.025, 0.07)
 const HATCH_COLOR := Color(0.70, 0.62, 0.20)
 ## Slice 324 looks [PLACEHOLDER].
 const BREAKER_OFF_COLOR := Color(0.55, 0.20, 0.18)
@@ -1383,40 +1381,22 @@ func _build_floor_and_walls() -> void:
 					wall.input_ray_pickable = false
 					_root.add_child(wall)
 		return
-	var wall_mat: Material = _mat(area.look.get("wall", area.theme.get("wall", WALL_COLOR)))
-	# The cute look lays floor, walls, water and rubble as a few merged meshes (slice 469); the bodies are the same.
-	var merged: bool = CuteLook.enabled()
-	if merged:
-		CrawlGround.lay(_root, area, _vents.grate)
+	# Floor, walls, water and rubble are drawn as a few merged meshes (slice 469); the bodies are one to a cell.
+	CrawlGround.lay(_root, area, _vents.grate)
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
 			var at: Vector3 = area.cell_to_world(cell)
 			if area.char_at(cell) == WalkArea.WALL:
 				if _touches_floor(cell):
-					if not merged and area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID, BurrowEnd.ID] and not ElevatorRooms.has(area.id):  # These have their own cutaway walls (slices 376, 420, 422, 462, 510 and 531).
-						_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 				continue
-			if not merged:
-				# A room's own floor colour (slice 324), else its level's tint (slice 323), else the plain floor.
-				var room: Dictionary = area.room_at(cell)
-				var level: int = area.level_of(cell)
-				var base: Color = area.levels[level]["tint"] if level >= 0 else area.look.get("floor", area.theme.get("floor", FLOOR_COLOR))
-				if area.char_at(cell) == WalkArea.LEDGE:
-					base = CrawlGround.CHASM
-				var floor_mat: Material = _vents.floor_mat(area, cell, _mat(room.get("floor", base)))
-				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
 			if area.char_at(cell) == WalkArea.RUBBLE:
-				# A collapse: a heap of slabs, solid as a wall.
-				if not merged:
-					var rubble: Material = _mat(RUBBLE_COLOR)
-					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M * 0.95, 0.7, WalkArea.CELL_M * 0.9)), at + Vector3(0.0, 0.35, 0.0), rubble))
-					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.6, 1.2)), at + Vector3(0.3, 0.95, -0.2), _mat(RUBBLE_COLOR.lightened(0.15))))
+				# A collapse is as solid as a wall.
 				_root.add_child(_box_body("Rubble", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 			# A flood's own tile stays with its barrier, which goes when it drains.
-			if not merged or area.char_at(cell) == "F":
-				_dress_cell(cell, at)
+			if area.char_at(cell) == "F":
+				_flood_cell(at)
 
 
 ## One flat material per colour.
@@ -1427,25 +1407,15 @@ func _mat(color: Color) -> Material:
 
 
 
-func _dress_cell(cell: Vector2i, at: Vector3) -> void:
-	var tile := area.char_at(cell)
-	# A ledge is a drop over the chasm (slice 322) unless the area has a theme (slice 321), where it is liquid with a lip.
-	if tile in ["~", "F"] or (tile == "v" and not area.theme.is_empty()):
-		var water := TunnelLook.flat_mat_unique(WATER)
-		water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var surface := TunnelLook.part(TunnelLook.box(WATER_TILE), at + Vector3.UP * 0.08, water)
-		if tile == "F":
-			var barrier := _box_body("Flood", Vector3(2, 1.5, 2), at + Vector3.UP * 0.75)
-			surface.position -= barrier.position
-			barrier.add_child(surface)
-			_root.add_child(barrier)
-			flood_bodies.append(barrier)
-		else:
-			_root.add_child(surface)
-		if tile == "v":
-			_root.add_child(TunnelLook.part(TunnelLook.box(LEDGE_LIP), at + Vector3(0, 0.11, 0.9), TunnelLook.flat_mat(area.theme.get("accent", CACHE_COLOR))))
-	elif area.theme.has("cracks") and (cell.x + cell.y) % 3 == 0:
-		_root.add_child(TunnelLook.part(TunnelLook.box(CRACK_STRIP), at, TunnelLook.glow_mat(area.theme.accent, 1.5), Vector3(0, 32, 0)))
+func _flood_cell(at: Vector3) -> void:
+	var water := TunnelLook.flat_mat_unique(WATER)
+	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var surface := TunnelLook.part(TunnelLook.box(WATER_TILE), at + Vector3.UP * 0.08, water)
+	var barrier := _box_body("Flood", Vector3(2, 1.5, 2), at + Vector3.UP * 0.75)
+	surface.position -= barrier.position
+	barrier.add_child(surface)
+	_root.add_child(barrier)
+	flood_bodies.append(barrier)
 
 
 func _touches_floor(cell: Vector2i) -> bool:

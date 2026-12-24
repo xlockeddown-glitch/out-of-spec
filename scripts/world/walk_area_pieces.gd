@@ -1,7 +1,7 @@
 class_name WalkAreaPieces
 extends RefCounted
 ## The scene side of the puzzle pieces of a walk area (slice 322): heater, lamp, mirror, receiver,
-## ladder and winch, the beam, the thaw clock, the looks (icicles, lights, sky, raised alcove). The
+## ladder and winch, the beam, the thaw clock, the looks (lights, sky, the raised alcove's sign). The
 ## logic is WalkAreaState's; changes the farm keeps go through FarmCommands' `pull_walk_lever`
 ## (it works a mirror, a ladder, a winch or a frozen door by id), which also pays the XP (WalkAreaXp). Every look is a [PLACEHOLDER].
 
@@ -11,7 +11,6 @@ const MIRROR_COLOR := Color(0.75, 0.88, 0.95)
 const RECEIVER_COLOR := Color(0.35, 0.90, 0.55)
 const LADDER_COLOR := Color(0.60, 0.45, 0.25)
 const WINCH_COLOR := Color(0.55, 0.55, 0.60)
-const ICICLE_COLOR := Color(0.78, 0.92, 1.0)
 const BEAM_COLOR := Color(1.0, 0.95, 0.55)
 
 var scene: WalkAreaScene
@@ -140,18 +139,7 @@ func _build_looks(root: Node3D) -> void:
 		sun.light_color = Color(1.0, 0.82, 0.65)
 		sun.light_energy = 1.1
 		root.add_child(sun)
-	if bool(look.get("icicles", false)) and not CuteLook.enabled():  # CrawlGround has its own.
-		var mat: Material = TunnelLook.flat_mat(ICICLE_COLOR)
-		for y: int in area.height():
-			for x: int in area.width():
-				var cell := Vector2i(x, y)
-				if area.char_at(cell) == WalkArea.WALL and scene._touches_floor(cell) and (x * 7 + y * 13) % 3 == 0:
-					var h: float = 0.5 + float((x + y) % 3) * 0.25
-					root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.25, h, 0.25)), area.cell_to_world(cell) + Vector3(0.0, WalkArea.WALL_H_M + h / 2.0, 0.0), mat))
 	if not area.high_cells.is_empty():
-		var shelf: Material = TunnelLook.flat_mat(Color(0.85, 0.5, 0.35))
-		for cell: Vector2i in area.high_cells if not CuteLook.enabled() else [] as Array[Vector2i]:
-			root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.06, WalkArea.CELL_M)), area.cell_to_world(cell) + Vector3(0.0, 0.03, 0.0), shelf))
 		root.add_child(TunnelLook.label("HIGH ALCOVE", area.cell_to_world(area.high_cells[0]) + Vector3(0.0, 3.0, 0.0), Color(1.0, 0.8, 0.5)))
 
 
