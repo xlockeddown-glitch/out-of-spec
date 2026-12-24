@@ -771,3 +771,44 @@ func _guest_slip() -> String:
 
 func test_guest_sees_one_wait_after_sync() -> String:
 	return await _pages._play(true, "blinked", Q.spot(0), _guest_slip)
+
+
+func test_fetch_b_after_a_late_ride_then_report_in_the_morning() -> String:
+	return _meters._alone(func(farm: Node, w: Node, _heard: Array[int]) -> String:
+		_line(farm)
+		var who: String = farm.local_player_id
+		var area: String = UmbraStone.id_of(UmbraSky.EAST)
+		var shelf: Vector3 = WalkArea.get_area(area).cell_to_world(UmbraStone.SHELF)
+		var k := 31
+		while not Weather.storm_on(farm.world_seed, floori(_meters._middle(k)) + 1) and k < 511:
+			k += UmbraSky.SEASON
+		GameClock.elapsed_days = _meters._middle(k)
+		_meters._stand(w, who, UmbraMeters.rack_at())
+		if farm.umbra_do(Q.WATCH).ok or farm.umbra_state.out != 0:
+			return "Watching at camp supplied meters after Blink."
+		if not farm.umbra_set(0, true).ok:
+			return "No A for the late ride."
+		w.enter_area(who, area, [shelf.x, shelf.y, shelf.z, 0.0, 0.0])
+		if not farm.umbra_set(1, true).ok:
+			return "No B at East."
+		GameClock.elapsed_days += 0.1
+		if not UmbraMeters.kept(farm.umbra_state, GameClock.elapsed_days).strips.is_empty():
+			return "A late arrival produced a strip."
+		GameClock.elapsed_days = _meters._middle(k + 2) + 0.1
+		w.leave_area(who)
+		_meters._stand(w, who, UmbraMeters.rack_at())
+		if not farm.umbra_set(0, false).ok or farm.umbra_match().line != Q.line("out"):
+			return "The rack let B stay at East."
+		w.enter_area(who, area, [shelf.x, shelf.y, shelf.z, 0.0, 0.0])
+		if not farm.umbra_set(1, false).ok:
+			return "Could not fetch B."
+		w.leave_area(who)
+		_meters._stand(w, who, UmbraMeters.rack_at())
+		if not farm.umbra_match().ok:
+			return "The rack still refused after fetching B."
+		GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0
+		_meters._stand(w, who, Q.spot(Q.HESTER))
+		var read: Dictionary = Q.reading(farm.umbra_state, farm.world_seed, GameClock.elapsed_days)
+		if read.get("k", -1) != k + 2 or not farm.umbra_answer(Q.SPEED, snappedf(24.0 / read.gap, 0.01), 0).ok:
+			return "The next morning lost the next pass."
+		return "")
