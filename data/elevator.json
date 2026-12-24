@@ -78,7 +78,7 @@
       "desk": "Front desk",
       "tube": "Speaking tube",
       "case": "Mrs. Bell's case",
-      "seat": "Window seat"
+      "seat": "[PLACEHOLDER] Window seat"
     },
     "says": {
       "gate": "A card hangs on the shut gate: OUT OF ORDER SINCE THURSDAY.",
@@ -96,7 +96,7 @@
       "desk": "The guest book lies open. Beside every name it says: top floor.",
       "tube": "A speaking tube. Somebody at the other end is busy.",
       "case": "Mrs. Bell is at home, behind her bark. She has nothing to say.",
-      "seat": "A love seat under the window."
+      "seat": "[PLACEHOLDER] A love seat under the window."
     },
     "look": {
       "not_host": "Only the host can do that.",
@@ -411,10 +411,10 @@
       }
     },
     "top": {
-      "lever": "The sixth notch. Merritt looks at the stool, and then at you.",
+      "lever": "[PLACEHOLDER] The sixth notch. Merritt looks at the stool, and then at you.",
       "doze": "Doze off here",
       "said_title": "What Merritt said",
-      "back": "Back to the lever",
+      "back": "[PLACEHOLDER] Back to the lever",
       "said": [
         "\"I should like to go up. I should not like to go alone.\" Her hand is on the lever, on top of yours.",
         "\"She built it for the view. Constance. One room. She made the bed. She died before she could use it. I was thirty-nine.\"",
@@ -423,18 +423,18 @@
         "\"Floor 6.\" She takes her gloves off. \"Top.\""
       ],
       "clock": "The clock is paused.",
-      "already": "You are in bed already.",
-      "not_yet": "Not yet, dear.",
-      "dozed": "You close your eyes.",
-      "asleep": "You are dozing. Press %s to get up.",
+      "already": "[PLACEHOLDER] You are in bed already.",
+      "not_yet": "[PLACEHOLDER] Not yet, dear.",
+      "dozed": "[PLACEHOLDER] You close your eyes.",
+      "asleep": "[PLACEHOLDER] You are dozing. Press %s to get up.",
       "skip": "Skip",
       "read_first": "Read the port first, dear.",
-      "blank": "A new brass plate with nothing on it. A grease pencil hangs on a string.",
+      "blank": "[PLACEHOLDER] A new brass plate with nothing on it. A grease pencil hangs on a string.",
       "write": "Write it down",
       "written": "TOP. 5000 m. (Measured.)",
       "write_first": "Write it down first, dear. Then we sit.",
       "tea": "Aurelia Penhallow, down the speaking tube: \"Is it a better view?\" Merritt: \"It's a different one, Mrs. Penhallow. Yours has you in it.\"",
-      "after": "The seat is warm. Nobody needs to say a thing."
+      "after": "[PLACEHOLDER] The seat is warm. Nobody needs to say a thing."
     }
   },
   "strip": {

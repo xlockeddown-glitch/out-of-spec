@@ -8,8 +8,6 @@ const SECONDS: float = 40.0
 ## The car is at the doors, and the last of her words is said.
 const DOORS_S: float = 33.0
 const WORDS_AT: Array[float] = [1.0, 8.5, 17.0, 25.0, DOORS_S]
-## Skip does nothing before this: a second press on "Doze off here" must not take the ride away.
-const ARM_S: float = 0.6
 
 ## The height the car started from, and whether Merritt tells it: only on the first ride up.
 var from_m: float = 0.0
@@ -18,6 +16,7 @@ var age: float = 0.0
 var height_m: float = 0.0
 var skip: Button
 var words: Label
+var _lines: Array = []
 var _height: Label
 var _picture: Control
 var _blocked_before: bool
@@ -66,8 +65,9 @@ func _ready() -> void:
 	skip.theme_type_variation = ScopeTheme.PHONE_KEY
 	skip.custom_minimum_size = Vector2(200, 46)
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	skip.pressed.connect(_skip)
+	skip.pressed.connect(queue_free)
 	column.add_child(skip)
+	_lines = ElevatorTop.said() if story else []
 	_show_at(0.0)
 	skip.grab_focus()
 
@@ -82,11 +82,8 @@ func _show_at(seconds: float) -> void:
 	age = seconds
 	height_m = lerpf(from_m, ElevatorCase.height_of(ElevatorCase.TOP), smoothstep(0.0, DOORS_S, age))
 	_height.text = ElevatorPage.m_text(roundi(height_m))
-	if story:
-		var said: Array = ElevatorTop.said()
-		for at: int in mini(said.size(), WORDS_AT.size()):
-			if age >= WORDS_AT[at]:
-				words.text = PlayerText.glue(str(said[at]))
+	var index: int = WORDS_AT.bsearch(age, false) - 1
+	words.text = PlayerText.glue(_lines[index]) if index >= 0 and index < _lines.size() else ""
 	_picture.queue_redraw()
 
 
@@ -115,11 +112,6 @@ func _paint() -> void:
 	_picture.draw_rect(Rect2(x - 16.0, foot - 34.0, 32.0, 18.0), Color("#ffd98a"))
 
 
-func _skip() -> void:
-	if age >= ARM_S:
-		queue_free()
-
-
 func _exit_tree() -> void:
 	RoverController.input_blocked = _blocked_before
 	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
@@ -129,7 +121,7 @@ func _exit_tree() -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_skip()
+		queue_free()
 
 
 func _unhandled_input(_event: InputEvent) -> void:

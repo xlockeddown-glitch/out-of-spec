@@ -360,7 +360,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var stale: bool = action in BELOW_ONLY and _farm().place_of(player_id) in [ZonePresence.FARM, ZonePresence.DOME]
 	if not action in NO_WAKE and not stale:
 		CoopBeds.get_up(player_id)
-		if _farm().has_method(&"forget_car_bed"):
+		if action != &"get_up" and _farm().has_method(&"forget_car_bed"):
 			_farm().forget_car_bed(player_id)
 	var passed: Array = arguments.duplicate()
 	if action == &"start_minigame":

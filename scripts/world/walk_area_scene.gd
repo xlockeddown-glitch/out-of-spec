@@ -190,6 +190,8 @@ func _ready() -> void:
 		_build_singing_cave_props()
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
+		if area.id == ElevatorRooms.CAR_ID:
+			FarmCommands.answered.connect(_bed_answer)
 	_build_hud()
 	_readout.text = readout_text()
 	if area.id == MaybeShed.ID and MaybeUI.first_visit():
@@ -855,7 +857,7 @@ func _on_stairs(stair_id: String) -> void:
 ## Up or down: the same scene on the other floor, landing at the stair's cell. The rover's
 ## pose (ZoneDepth.arrive_at) is left as `begin` set it, for the real exit later.
 func use_stairs(stair_id: String) -> void:
-	if _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
+	if _asleep_in_car() or _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
 		return
 	var stair: Dictionary = {}
 	if ElevatorRooms.has(area.id):
@@ -1570,10 +1572,23 @@ func _talk_in_elevator(id: String) -> void:
 
 
 ## Slice 538a.
-func note_doze() -> void:
+func request_doze() -> Variant:
+	# The scene outlives the lever page, even if a guest closes it before the reply.
 	var book: Dictionary = GameState.elevator_state
 	_doze_note = {"day": GameClock.get_day_index(), "stage": book.stage,
-		"height": ElevatorCase.car_height(book.car, GameClock.elapsed_days), "slept": false}
+		"height": ElevatorCase.car_height(book.car, GameClock.elapsed_days), "slept": false, "accepted": false}
+	var answer: Variant = await FarmCommands.request(&"elevator_doze")
+	if not (answer is Dictionary and answer.get("ok", false)):
+		clear_doze_note()
+	elif not _doze_note.is_empty():
+		_doze_note.accepted = true
+	return answer
+
+
+func _bed_answer(action: StringName, _args: Array, answer: Variant) -> void:
+	# End Day can get us up between two updates from the host.
+	if action == &"get_up" and answer == "":
+		clear_doze_note()
 
 
 func clear_doze_note() -> void:
@@ -1589,15 +1604,17 @@ func _asleep_line() -> String:
 
 
 func _get_up_from_car() -> void:
-	clear_doze_note()
 	await FarmCommands.request(&"get_up")
 
 
 ## Holds a dozer still, and plays the ride once the night is over and the car stands at the top.
 ## A guest gets no day_started, so both show here; the book may come a moment after the clock.
 func _watch_doze() -> void:
-	walker.asleep = _asleep_in_car()
-	if _doze_note.is_empty():
+	if walker.asleep != _asleep_in_car():
+		walker.asleep = not walker.asleep
+		_hint_dirty = true
+		_toast_left = 0.0
+	if _doze_note.is_empty() or not _doze_note.accepted:
 		return
 	var book: Dictionary = GameState.elevator_state
 	if GameClock.get_day_index() > int(_doze_note.day):
@@ -1622,7 +1639,9 @@ func _open_ride() -> void:
 func _use_elevator(station: String) -> void:
 	if _asleep_in_car():
 		_toast(_asleep_line())
-	elif station == ElevatorTop.SEAT:
+	elif station == "stool" and ElevatorTop.offered(GameState):
+		ElevatorCarUI.open_for(self)
+	elif station == ElevatorTop.SEAT and GameState.elevator_stage == ElevatorCase.TOP:
 		if not _busy:
 			_busy = true
 			var answer: Variant = await FarmCommands.request(&"elevator_do", [ElevatorTop.TEA, "", ""])
@@ -1635,7 +1654,7 @@ func _use_elevator(station: String) -> void:
 			_toast(ElevatorTop.line("written"))
 		else:
 			ElevatorPlateUI.open_for(self)
-	elif station == ElevatorQuests.RACKand GameState.elevator_state["second_at"] == "" \
+	elif station == ElevatorQuests.RACK and GameState.elevator_state["second_at"] == "" \
 			and GameState.elevator_stage == "ordered" and GameState.quest_state.has(ElevatorBottom.QUEST_ID):
 		if not _busy:
 			_busy = true

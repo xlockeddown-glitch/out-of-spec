@@ -421,6 +421,8 @@ func _show_moods() -> void:
 
 ## Each looks at whoever is nearest: `walkers` are you and the friends here.
 func turn_people(walkers: Array[Node3D], delta: float) -> void:
+	if _place == ElevatorCase.TOP:
+		return  # Merritt came for the view.
 	for row: Array in _people.values():
 		var figure: NpcFigure = row[0]
 		var nearest: Vector3 = walkers[0].position - figure.position

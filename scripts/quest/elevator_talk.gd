@@ -28,8 +28,8 @@ static func line(key: String) -> String:
 static func place_of(state: Dictionary, id: String, hour: float = GameClock.get_hour()) -> Dictionary:
 	if not PLACES.has(id):
 		return {}
-	if id == "merritt" and ElevatorTop.merritt_up(state, hour):
-		return TOP_PLACE
+	if id == "merritt" and state.stage == ElevatorCase.TOP:
+		return TOP_PLACE if ElevatorTop.merritt_up(state, hour) else PLACES[id]
 	# Merritt is a voice in the tubes until she has been told there what the plates say.
 	var here: bool = ElevatorCase.LOBBY in state.get("stops", []) if id == "merritt" else ElevatorCar.runs(state)
 	return PLACES[id] if here else {}

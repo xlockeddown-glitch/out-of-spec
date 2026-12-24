@@ -933,6 +933,8 @@ var _campers: Dictionary = {}
 ## Host only: the players dozing in the elevator car (ElevatorTop), till they get up or the day turns. Not
 ## in _campers: a mark left there is a camp night already paid for.
 var _car_sleepers: Dictionary = {}
+## Only for simultaneous seat presses. Subsequent visits hear the shorter line.
+var _tea_company: Dictionary = {}
 ## The Aquifer's pools drained today: zone id -> { "day": int, "ids": [pool ids] }, like finds_taken.
 var pools_drained: Dictionary = {}
 ## The Aquifer's open seals shut today: zone id -> { "day": int, "ids": [seal ids] }, like pools_drained.
@@ -1950,7 +1952,7 @@ const NOT_SAVED: Array[String] = [
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2857,6 +2859,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_left_below.clear()
 	_campers.clear()
 	_car_sleepers.clear()
+	_tea_company.clear()
 	_rescue_notes.clear()
 	_ore_at_entry = -1
 	zone_heat_trip = false
@@ -3865,14 +3868,16 @@ func go_to_bed(player_id: String = "") -> String:
 
 
 func get_up(player_id: String = "") -> String:
-	_beds().get_up(_player(player_id))
-	forget_car_bed(_player(player_id))
+	var id: String = _player(player_id)
+	_beds().get_up(id)
+	_car_sleepers.erase(id)
 	return ""
 
 
-## No longer dozing in the elevator car: up, out of it or gone.
+## Wake only a car sleeper. A rescue may already have put somebody else to bed.
 func forget_car_bed(player_id: String) -> void:
-	_car_sleepers.erase(player_id)
+	if _car_sleepers.has(player_id):
+		get_up(player_id)
 
 
 ## The moon the player is on, or "".
@@ -7468,9 +7473,8 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		w.out.erase(flyer)
 		w.leave_riding(flyer)
 		rovers.release(flyer)
-		_beds().get_up(flyer)
+		get_up(flyer)
 		_campers.erase(flyer)
-		forget_car_bed(flyer)
 	# Any passenger who stayed behind on a flyer's rover is put on foot beside it.
 	for flyer: String in party:
 		w.drop_passengers(rover_for(flyer))
@@ -7718,9 +7722,8 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 		_reset_moon_dose(player_id)  # a dropped guest's folded dose does not wait at the farm for them
 		shuttle_trips_changed.emit()
 		return
-	_beds().get_up(player_id)  # up from the camp's bed, if they slept there
+	get_up(player_id)  # up from the camp's bed, if they slept there
 	_campers.erase(player_id)
-	forget_car_bed(player_id)
 	_phobos_wiped.erase(player_id)
 	_on_phobos_deck.erase(player_id)
 	_deimos_wiped.erase(player_id)
@@ -9593,8 +9596,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 			# (or was already rescued today and is finishing a late fade-in): do not wake them
 			# from bed before _tick_recall runs.
 			if not (player_id != local_player_id and _is_zone_place(place) and TunnelRecall.closed(GameClock.elapsed_days)):
-				(recall_beds if recall_beds != null else CoopBeds).get_up(player_id)
-				forget_car_bed(player_id)
+				get_up(player_id)
 			# A report after the hour (the clock parked at 05:59:59) is carried out now, not
 			# at a tick that never comes.
 			_tick_recall()

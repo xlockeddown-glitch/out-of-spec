@@ -15,7 +15,11 @@ static func open_for(from: WalkAreaScene) -> void:
 
 func _ready() -> void:
 	super()
-	(func() -> void: if is_inside_tree(): _buttons["write"].grab_focus()).call_deferred()
+	_harmless().grab_focus()
+
+
+func _harmless() -> Button:
+	return _buttons["write"] if _buttons["write"].visible else _close
 
 
 func _wide() -> float:
@@ -45,7 +49,6 @@ func _write() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
-	if not (answer is Dictionary and answer.get("ok", false)):
-		_say(WellUI.said_by(answer))
+	_say("" if answer is Dictionary and answer.get("ok", false) else WellUI.said_by(answer))
 	_refresh()
 	_settle()

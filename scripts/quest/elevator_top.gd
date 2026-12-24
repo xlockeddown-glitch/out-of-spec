@@ -38,8 +38,10 @@ static func offered(farm: Node) -> bool:
 
 
 static func doze_problem(farm: Node, who: String) -> String:
+	if farm._walkers()._area_of(who) != ElevatorRooms.CAR_ID:
+		return ElevatorQuests.line("wrong_room")
 	var why: String = ElevatorQuests._problem(farm, who, "lever")
-	if why == ElevatorQuests.line("near"):
+	if why != "":
 		why = ElevatorQuests._problem(farm, who, "stool")
 	if why != "":
 		return why
@@ -55,7 +57,6 @@ static func doze_problem(farm: Node, who: String) -> String:
 
 
 static func doze(farm: Node, who: String) -> Dictionary:
-	ElevatorBottom.check_hold(farm)
 	var why: String = doze_problem(farm, who)
 	if why != "":
 		return _no(why)
@@ -110,8 +111,14 @@ static func act(farm: Node, who: String, what: String, choice: String) -> Dictio
 		return _yes(line("written"))
 	if not written(state):
 		return _no(line("write_first"))
+	if choice != "":
+		return _no(ElevatorQuests.line("wrong_room"))
 	if state["tea_day"] != 0:
+		# Friends sitting together in the same host tick hear the exchange together.
+		if farm._tea_company.get("frame") == Engine.get_process_frames() and who != farm._tea_company.who:
+			return _yes(line("tea"))
 		return _yes(line("after"))
+	farm._tea_company = {"frame": Engine.get_process_frames(), "who": who}
 	state["tea_day"] = GameClock.get_day_index()
 	farm.elevator_changed.emit()
 	return _yes(line("tea"))

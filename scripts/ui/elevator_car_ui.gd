@@ -149,8 +149,7 @@ func _doze_off() -> void:
 	if _busy or _doze.disabled or is_queued_for_deletion():
 		return
 	_wait(true)
-	_scene.note_doze()  # Before the request: alone, the answer comes after the day has turned.
-	var answer: Variant = await FarmCommands.request(&"elevator_doze")
+	var answer: Variant = await _scene.request_doze()
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_dozed = answer is Dictionary and answer.get("ok", false)
@@ -158,8 +157,9 @@ func _doze_off() -> void:
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	if _dozed:
 		_close.grab_focus()
+		if _scene._asleep_in_car():
+			_message.text = _scene._asleep_line()
 	else:
-		_scene.clear_doze_note()
 		_doze.grab_focus()
 
 
@@ -176,5 +176,9 @@ func _input(event: InputEvent) -> void:
 		queue_free()
 
 
-func _unhandled_input(_event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
+	# The pad's A is also interact. A repeat goes to Close, never Get up.
+	if _dozed and event is InputEventKey and event.is_action_pressed(&"interact") and _scene._asleep_in_car():
+		queue_free()
+		_scene.use_nearest()
