@@ -32,8 +32,8 @@ static func make() -> PuckerCommodore:
 	fish._fish = Node3D.new()
 	fish._fish.name = "Fish"
 	fish.add_child(fish._fish)
-	if not (CuteLook.enabled() and fish._modelled()):
-		fish._plain()
+	if not fish._modelled():
+		fish._stand_in()
 	fish._bubble = fish._parts["body__Bubble"]
 	fish._bubble_at = fish._bubble.position
 	fish.advance(0.0)
@@ -95,8 +95,8 @@ func _modelled() -> bool:
 	return false
 
 
-## The plain look: the same fish in simple round pieces, in 0.1 m.
-func _plain() -> void:
+## For when his model cannot be used: the same fish in simple round pieces, in 0.1 m.
+func _stand_in() -> void:
 	var body := StoryClay.new()
 	body.ball(Vector3(0, 0, 0), Vector3(3.1, 2.95, 3.2), PEARL)
 	body.ball(Vector3(0, -0.35, 0.05), Vector3(2.8, 2.25, 2.9), BELLY)

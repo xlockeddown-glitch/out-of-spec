@@ -1,6 +1,6 @@
 class_name Asterisk
 extends Node3D
-## Asterisk the goat as a model, for the cute look: breathing, blinking, an ear that flicks and a
+## Asterisk the goat as a model: breathing, blinking, an ear that flicks and a
 ## head that turns now and then to see who is reading. Only looks, never a rule or a body. It lives
 ## in the town's own scene, so nothing runs while nobody is there, and with reduced effects it
 ## stands still.
@@ -20,7 +20,7 @@ var _nodes: Dictionary[String, MeshInstance3D] = {}
 var _time: float = 0.0
 
 
-## The goat, facing +X as the plain one does, or null where the model cannot be used.
+## The goat, facing +X as HullabalooTown's simple one does, or null where the model cannot be used.
 static func build() -> Asterisk:
 	var found: Dictionary = TadahArt.parts(model_path, NEEDED)
 	if found.is_empty():

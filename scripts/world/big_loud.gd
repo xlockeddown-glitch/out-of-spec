@@ -33,7 +33,7 @@ const PANEL_AT: Array[Vector2] = [Vector2(-8.6, 58.5), Vector2(8.6, 58.5), Vecto
 const PARTS: Array[String] = ["leg_0", "leg_1", "leg_2", "leg_3", "leg_4", "leg_5", "face",
 	"panel_checked", "panel_measured", "panel_powered", "panel_verdict", "sign"]
 
-## The modelled figure of the cute look. Without a whole one it is drawn in clay, as in the plain look.
+## The modelled figure. Without a whole one it is drawn in simple rounded clay.
 static var model_path: String = "res://assets/voxels_cute/big_loud.glb"
 
 var _model: Dictionary = {}
