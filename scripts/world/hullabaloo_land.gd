@@ -61,8 +61,9 @@ static func _edge(i: int) -> Vector2:
 	return p
 
 
+## The middle of the wash. It bends between the old far rocks, so that none of them hangs over a bank.
 static func _channel(z: float) -> float:
-	return -30.4 - 5.95 * smoothstep(-18, -6, z) - 4.4 * smoothstep(-4, 7, z) + 6.0 * smoothstep(13, 34, z) \
+	return -30.4 - 6.8 * smoothstep(-18, -6, z) - 4.35 * smoothstep(0, 13, z) + 5.95 * smoothstep(19, 30, z) \
 		+ 16.0 * smoothstep(33, 67, z) + 2.2 * sin(z * 0.22) * smoothstep(20, 40, z)
 
 

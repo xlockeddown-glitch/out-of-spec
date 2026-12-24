@@ -124,6 +124,10 @@ func _flat(heights: Dictionary[Vector2i, float], start: Vector2i) -> bool:
 
 func _feet(surface: TriangleMesh, mesh: Mesh, places: Array) -> String:
 	var box := mesh.get_aabb()
+	var sole: Dictionary[Vector3, bool] = {}
+	for corner: Vector3 in mesh.get_faces():
+		if corner.y < box.position.y + 0.02 * box.size.y:
+			sole[corner] = true
 	for pose: Transform3D in places:
 		var point := pose.origin
 		var y := _down(surface, Vector2(point.x, point.z))
@@ -131,6 +135,12 @@ func _feet(surface: TriangleMesh, mesh: Mesh, places: Array) -> String:
 		var depth := point.y - foot
 		if not is_finite(y) or foot > y + 0.002 or y - foot > box.size.y * pose.basis.y.length() * 0.5 or absf(point.y - y) > depth + 0.002:
 			return "Rock at %s has foot %f and ground %f." % [point, foot, y]
+		# The middle can stand firm while a side hangs over the wash, so try the whole sole.
+		for corner: Vector3 in sole:
+			var under: Vector3 = pose * corner
+			var ground := _down(surface, Vector2(under.x, under.z))
+			if is_finite(ground) and under.y > ground + 0.03:
+				return "Rock at %s hangs %f m over the ground at %s." % [point, under.y - ground, under]
 	return ""
 
 
