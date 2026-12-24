@@ -141,7 +141,7 @@ func test_cancel_on_each_line_restores_the_room() -> String:
 		var light := scene.visit._room.get_node("BenchLight") as OmniLight3D
 		var energy: float = light.light_energy
 		var blocked: bool = RoverController.input_blocked
-		var length: int = BurrowVisits.last_steps(GameState).size() + EXPECT.size()
+		var length: int = BurrowVisits.last_steps(GameState).size() + EXPECT.size() + 1  # Her greeting comes first.
 		for stop: int in length:
 			scene.use_nearest()
 			var panel: BurrowLastUi = scene.visit.panel

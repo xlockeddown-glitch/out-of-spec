@@ -550,3 +550,245 @@ func test_a_guest_replays_locally_even_without_a_camera_or_figure() -> String:
 		FarmCommands.guest = false
 		scene.camera = camera
 		return "" if ok else "Missing art stopped the guest's replay.")
+
+
+func _sit_down(scene: WalkAreaScene, last: int = 6) -> BurrowEndVisit:
+	_clock(21, 19.0)
+	GameState.burrow_end_state = _signed()
+	GameState.burrow_end_state["last"] = last
+	_stand(scene, "chairs")
+	scene.use_nearest()
+	scene.visit._process(0.0)
+	return scene.visit
+
+
+## How low the legs reach over the seat (x), and the boots before it (y).
+func _legs(model: WalkerModel, chair: Node3D) -> Vector2:
+	var low := Vector2(INF, INF)
+	var seat := Transform3D(Basis(Vector3.UP, BurrowEndVisit.CHAIR_TURN), chair.global_position).affine_inverse()
+	for leg: MeshInstance3D in model._legs:
+		for s: int in leg.mesh.get_surface_count():
+			for corner: Vector3 in leg.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				var at: Vector3 = seat * leg.global_transform * corner
+				if at.z > -0.3:
+					low.x = minf(low.x, at.y)
+				else:
+					low.y = minf(low.y, at.y)
+	return low
+
+
+func test_the_reader_sits_and_gets_up_every_way() -> String:
+	for how: String in ["end", "cancel", "walk", "load", "leaving", "carried out", "scene gone"]:
+		var why: String = Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+			var body: WalkerModel = scene.walker.model
+			_stand(scene, "chairs")
+			var stood: Vector3 = scene.walker.position
+			var visit: BurrowEndVisit = _sit_down(scene)
+			var pose: Array = CoopWalkers.in_area[HOST].pose.duplicate()
+			var chair := visit._room.get_node("Chair1") as Node3D
+			body.position.y = 0.0  # What the walker's own step does between two frames.
+			visit._process(0.1)
+			if not body.is_seated() or Vector2(body.global_position.x - chair.position.x, body.global_position.z - chair.position.z).length() > 0.2:
+				return "Not in the rust chair."
+			var low: Vector2 = _legs(body, chair)
+			if low.x < BurrowEndVisit.SEATS["chair1"] - 0.025 or absf(low.y - BurrowEndVisit.STOOLS["chair1"]) > 0.03:
+				return "Legs in the seat, or boots off the footstool: %s." % low
+			if scene.walker.position != stood or CoopWalkers.in_area[HOST].pose != pose:
+				return "Sitting moved the walker the others see."
+			var panel: BurrowLastUi = visit.panel
+			match how:
+				"end":
+					panel.index = panel.steps.size() - 1
+					panel._process(1.0)
+					panel.advance(0)
+					visit._process(0.0)
+					if panel.is_queued_for_deletion() or panel._panel.visible or not body.is_seated():
+						return "The last picture was not held."
+					panel._process(BurrowLastUi.HOLD_S + 0.1)
+				"cancel":
+					var cancel := InputEventAction.new()
+					cancel.action = &"ui_cancel"
+					cancel.pressed = true
+					panel._input(cancel)
+				"walk":
+					scene.walker.position.x -= 0.5
+				"load":
+					GameState.farm_loaded.emit()
+				"leaving":
+					scene._leaving = true
+				"carried out":
+					CoopWalkers.leave_area(HOST)
+				"scene gone":
+					visit.free()
+			if how != "scene gone":
+				visit._process(0.0)
+				if not panel.is_queued_for_deletion():
+					return "The talk stayed."
+				panel.free()
+				visit._process(0.0)
+			scene._leaving = false
+			if body.is_seated() or body.transform != Transform3D.IDENTITY or scene.area.is_solid(scene.area.world_to_cell(body.global_position)):
+				return "Not back on the feet and clear of the chair: %s." % body.transform
+			return "")
+		if why != "":
+			return how + ": " + why
+	return ""
+
+
+func test_a_second_reader_stands_beside_the_taken_chair() -> String:
+	var was: Array[String] = CoopSession.players.duplicate()
+	var readers: Array[String] = CoopSession.burrow_readers.duplicate()
+	CoopSession.players.assign([HOST, "player_2"])
+	var why: String = Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+		var visit: BurrowEndVisit = scene.visit
+		var body: WalkerModel = scene.walker.model
+		var chair: Vector3 = (visit._room.get_node("Chair1") as Node3D).position
+		var at: Vector3 = scene.area.cell_to_world(BurrowEnd.CELLS["chairs"])
+		# A replay while a friend reads, the friend's invitation, and two who pressed at once.
+		for how: String in ["replay", "invited", "at once"]:
+			CoopWalkers.enter_area("player_2", BurrowEnd.ID, [at.x, at.y, at.z, 0.0, 0.0])
+			scene._show_friends(1.0)
+			CoopSession.burrow_readers.assign(["player_2"] if how != "at once" else [])
+			if how == "replay":
+				_sit_down(scene)
+			else:
+				_clock(21, 19.0)
+				GameState.burrow_end_state = _signed()
+				GameState.burrow_end_state["last"] = 21
+				_stand(scene, "chairs")
+				visit._asked = how == "at once"
+				CoopSession._burrow_notice(true)
+				if how == "at once":
+					if not body.is_seated():
+						return "The first of two has no chair."
+					CoopSession.burrow_readers.assign(["player_2"])
+					visit._ask()  # The host answers that somebody was before them.
+			visit._process(0.0)
+			var friend: WalkerModel = scene.friends["player_2"]
+			if body.is_seated() or not friend.is_seated() or friend.global_position.distance_to(chair) > 0.6:
+				return how + ": two in one chair, or nobody in it."
+			var cell: Vector2i = scene.area.world_to_cell(body.global_position)
+			if scene.area.is_solid(cell) or body.global_position.y != 0.0 or body.global_position.distance_to(chair) > 2.5:
+				return how + ": not standing beside the chair."
+			# The friend walks off: up from the chair, wherever they go.
+			CoopWalkers.enter_area("player_2", BurrowEnd.ID, [at.x - 1.0, at.y, at.z, 0.0, 0.0])
+			visit._process(0.0)
+			if friend.is_seated():
+				return how + ": a walking friend still sits."
+			visit.panel.free()
+			if friend.is_seated() or body.is_seated() or body.transform != Transform3D.IDENTITY:
+				return how + ": somebody was left in the chair."
+			visit._again_ms = 0
+			visit._invited = false
+		return "")
+	CoopWalkers.leave_area("player_2")
+	CoopSession.players.assign(was)
+	CoopSession.burrow_readers = readers
+	return why
+
+
+## 1 when `person` looks straight into the camera, -1 when it sees the back of the head.
+func _faces(scene: WalkAreaScene, person: NpcFigure) -> float:
+	person.advance(0.0)
+	var front: Vector3 = -person._head.global_basis.z
+	var back: Vector3 = scene.camera.global_basis.z
+	return Vector2(front.x, front.z).normalized().dot(Vector2(back.x, back.z).normalized())
+
+
+func test_her_face_is_seen_at_the_chairs_and_on_the_last_line() -> String:
+	for still: bool in [false, true]:
+		var why: String = _effects(still, func() -> String:
+			return Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+				var visit: BurrowEndVisit = _sit_down(scene)
+				var panel: BurrowLastUi = visit.panel
+				if panel.steps[0].id != "greeting" or panel._words.text == "" or panel._speaker.text != "DR. LIN":
+					return "She did not open."
+				var look := ""
+				var answers := 0
+				for i: int in 64:
+					if panel._closing:
+						break
+					var step: Dictionary = panel.steps[panel.index]
+					look = step.get("look", look)
+					visit._process(3.0)
+					var seen: float = _faces(scene, visit.figure)
+					if look in ["chairs", "wide"] and seen < 0.6:
+						return "Her face is turned away at %s: %.2f." % [step.id, seen]
+					if look == "bays" and visit.figure.look_yaw <= 0.0:
+						return "She does not look at the beds at " + step.id
+					answers += int(step.has("answers") and look in ["chairs", "wide"])
+					panel._process(1.0)
+					panel.advance(0)
+				panel.free()
+				return "" if look == "wide" and answers > 0 else "The last line or the answers were not seen."))
+		if why != "":
+			return "%s: %s" % [still, why]
+	return ""
+
+
+func test_she_turns_when_spoken_to_in_the_first_chair() -> String:
+	return Rooms.new()._in_the_house("probes", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+		_clock(21, 19.0)
+		GameState.burrow_end_state = Book.new()._book()
+		scene.visit.refresh()
+		var lin: NpcFigure = scene.visit.figure
+		_stand(scene, "chairs")
+		scene.use_nearest()
+		scene.visit._process(3.0)
+		lin.advance(0.0)
+		var to: Vector3 = (scene.walker.position - lin.position) * Vector3(1, 0, 1)
+		if (-lin._head.global_basis.z * Vector3(1, 0, 1)).normalized().dot(to.normalized()) < 0.95:
+			return "She did not turn to the player."
+		scene.visit.stop()
+		scene.visit._process(3.0)
+		return "" if absf(lin.look_yaw) < 0.01 else "She kept staring.")
+
+
+func test_the_last_picture_holds_everybody_above_the_panel() -> String:
+	for still: bool in [false, true]:
+		var why: String = _effects(still, func() -> String:
+			return Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+				var visit: BurrowEndVisit = _sit_down(scene)
+				visit._rest("wide")
+				var before: float = scene.camera.ortho_size_m
+				visit._process(0.1)
+				if not still and absf(scene.camera.ortho_size_m - before) > 1.0:
+					return "It jumps out from the chairs."
+				visit._process(20.0)
+				scene.camera._process(0.0)
+				var eye: Transform3D = scene.camera.get_camera_transform().affine_inverse()
+				var high: float = scene.camera.size
+				var room: Node3D = visit._room
+				var taddy: Vector3 = Vector3(12, 0, -4)
+				var spots: Array[Vector3] = [taddy, taddy + Vector3(0, 1.7, 0)]
+				for id: String in ["Chair1", "Chair2", "Stove", "Bench"]:
+					var at: Vector3 = (room.get_node(id) as Node3D).global_position
+					spots.append_array([at, at + Vector3(0, 1.5, 0)])
+				for at: Vector3 in spots:
+					# From the top left corner, on a screen of 1600 by 900.
+					var seen := Vector2(800.0 + (eye * at).x / high * 900.0, 450.0 - (eye * at).y / high * 900.0)
+					if seen.x < 40.0 or seen.x > 1560.0 or seen.y < 20.0 or seen.y > 634.0:
+						return "%s is at %s." % [at, seen]
+				var tall: float = ((eye * (taddy + Vector3(0, 1.5, 0))).y - (eye * taddy).y) / high * 900.0
+				visit.panel.free()
+				return "" if tall >= 90.0 else "People are %.0f pixels tall." % tall))
+		if why != "":
+			return "%s: %s" % [still, why]
+	return ""
+
+
+func test_the_rooms_line_is_away_during_the_talk() -> String:
+	return Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+		_stand(scene, "chairs")
+		var top: float = scene._hint.offset_top
+		var visit: BurrowEndVisit = _sit_down(scene)
+		scene._toast("Somebody else's news.")
+		for i: int in 3:
+			scene._update_hint(0.1)
+			visit._process(0.1)
+			if scene._hint.visible:
+				return "The room's line shows behind the panel."
+		visit.panel.free()
+		scene._toast_left = 0.0
+		scene._update_hint(0.1)
+		return "" if scene._hint.is_visible_in_tree() and scene._hint.offset_top == top and scene._hint.text == BurrowEndRoom.hint("chairs") else "The room's line did not come back.")
