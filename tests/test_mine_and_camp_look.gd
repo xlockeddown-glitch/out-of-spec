@@ -6,7 +6,8 @@ extends RefCounted
 const SPAN: float = ColonyMine.ARCH_SPAN_M
 const HIGH: float = ColonyMine.ARCH_HEIGHT_M
 ## Pieces of the yard, and how deep a foot may be sunk in the ground.
-const YARD: Array[String] = ["Hut1/Hut", "Hut2/Hut", "Hut3/Hut", "Hut4/Hut", "Hut5/Hut", "RingStaysUp/ClothesLine", "EveryoneDown/Flags"]
+const YARD: Array[String] = ["Hut1/Hut", "Hut2/Hut", "Hut3/Hut", "Hut4/Hut", "Hut5/Hut", "RingStaysUp/ClothesLine", "EveryoneDown/Flags",
+	"EveryoneDown/QuadesBeans", "Camp/CampRadio"]
 const SUNK_M: float = 0.2
 ## What the boxes cost: draws and triangles, before this slice. A mine draws at most three rockfalls.
 const RUBBLE_WAS := Vector2i(10, 120)
@@ -45,6 +46,32 @@ func _bounds(points: PackedVector3Array) -> AABB:
 	for point: Vector3 in points:
 		box = box.expand(point)
 	return box
+
+
+## The box of every lump: triangles that hang together by their corners.
+func _lumps(corners: PackedVector3Array) -> Array[AABB]:
+	var ids: Dictionary[Vector3i, int] = {}
+	var up := PackedInt32Array()
+	var of := PackedInt32Array()
+	for corner: Vector3 in corners:
+		var key := Vector3i((corner * 5000.0).round())
+		if key not in ids:
+			ids[key] = up.size()
+			up.append(up.size())
+		of.append(ids[key])
+	var top: Callable = func(id: int) -> int:
+		while up[id] != id:
+			up[id] = up[up[id]]
+			id = up[id]
+		return id
+	for i: int in range(0, of.size(), 3):
+		up[top.call(of[i + 1])] = top.call(of[i])
+		up[top.call(of[i + 2])] = top.call(of[i])
+	var boxes: Dictionary[int, AABB] = {}
+	for i: int in of.size():
+		var id: int = top.call(of[i])
+		boxes[id] = boxes[id].expand(corners[i]) if id in boxes else AABB(corners[i], Vector3.ZERO)
+	return Array(boxes.values(), TYPE_AABB, &"", null)
 
 
 func _cost(root: Node) -> Vector2i:
@@ -92,36 +119,33 @@ func test_every_piece_stands_on_the_ground() -> String:
 
 func test_no_part_hangs_in_the_air() -> String:
 	return _each(func(what: String, piece: Node3D) -> String:
-		var boxes: Dictionary[String, AABB] = {}
+		var loose: Array[String] = []  # The part each lump is drawn in, and its box.
+		var boxes: Array[AABB] = []
+		var held: Array[AABB] = []
 		for part: MeshInstance3D in _models(piece):
-			boxes[str(part.name)] = _bounds(_drawn(piece, part))
-		var held: Array[String] = []
-		for part: String in boxes:
-			if boxes[part].position.y <= 0.005:
-				held.append(part)
+			for box: AABB in _lumps(_drawn(piece, part)):
+				if box.position.y <= 0.005:
+					held.append(box)
+				else:
+					loose.append(str(part.name))
+					boxes.append(box)
 		var i: int = 0
 		while i < held.size():
-			for part: String in boxes:
-				if part not in held and boxes[part].grow(0.005).intersects(boxes[held[i]]):
-					held.append(part)
+			for n: int in range(boxes.size() - 1, -1, -1):
+				if boxes[n].grow(0.005).intersects(held[i]):
+					held.append(boxes[n])
+					boxes.remove_at(n)
+					loose.remove_at(n)
 			i += 1
-		return "" if held.size() == boxes.size() else "%s: only %s are held up, of %s." % [what, held, boxes.keys()])
+		return "" if loose.is_empty() else "%s: %d lumps hang in the air, one of %s at %s." % [what, loose.size(), loose[0], boxes[0]])
 
 
 func test_no_bare_box_is_left() -> String:
-	var camp: GroundfallCamp = GroundfallCamp.build()
-	var problems: Array[String] = []
-	for path: String in ["EveryoneDown/QuadesBeans", "Camp/CampRadio"]:
-		for part: MeshInstance3D in _models(camp.get_node(path)):
-			if part.mesh is PrimitiveMesh:
-				problems.append("%s/%s is a bare %s." % [path, part.name, part.mesh.get_class()])
-	camp.free()
-	problems.append(_each(func(what: String, piece: Node3D) -> String:
+	return _each(func(what: String, piece: Node3D) -> String:
 		for part: MeshInstance3D in _models(piece):
 			if part.mesh is PrimitiveMesh:
 				return "%s/%s is a bare %s." % [what, part.name, part.mesh.get_class()]
-		return ""))
-	return " ".join(problems).strip_edges()
+		return "")
 
 
 func test_the_huts_door_window_and_roof_sit_on_its_walls() -> String:
@@ -150,8 +174,15 @@ func test_the_shirts_hang_on_the_line() -> String:
 	CampYard.clothes_line(line, GroundfallCamp.STRIPES)
 	var problems: Array[String] = []
 	var last: float = -INF
+	var rope: PackedVector3Array = _drawn(line, line.get_node("Line"))
 	for i: int in 4:
 		var shirt: MeshInstance3D = line.get_node("Shirt%d" % (i + 1))
+		var high: float = -INF  # The top of the rope that is drawn over this shirt.
+		for p: Vector3 in rope:
+			if absf(p.x - shirt.position.x) < 0.2:
+				high = maxf(high, p.y)
+		if absf(high - shirt.position.y) > 0.04:
+			problems.append("Shirt %d is at %.2f m, the drawn rope at %.2f." % [i + 1, shirt.position.y, high])
 		var box: AABB = _bounds(_drawn(line, shirt))
 		if box.end.y < shirt.position.y or box.position.y < 0.9:
 			problems.append("Shirt %d hangs from %.2f to %.2f m, the rope is at %.2f." % [i + 1, box.end.y, box.position.y, shirt.position.y])
@@ -171,6 +202,30 @@ func test_the_radio_set_reaches_its_mast() -> String:
 	if set_box.end.z < -0.02:
 		return "The set ends %.2f m short of the mast." % -set_box.end.z
 	return "" if speaker.intersects(set_box) else "The speaker is off the set."
+
+
+## The kit keeps every shape it made: another size or color must not get the first one back.
+func test_another_size_or_color_is_another_shape() -> String:
+	var problems: Array[String] = []
+	var reds: Array[Color] = [Color.DARK_RED, Color.FIREBRICK, Color.CRIMSON]
+	var size: Vector3 = GroundfallCamp.HUT_SIZE
+	var stripe: Color = GroundfallCamp.STRIPES[0]
+	var pairs: Dictionary[String, Array] = {
+		"Walls": [CampYard.hut.bind(stripe, size), CampYard.hut.bind(stripe, size + Vector3(0.2, 0, 0))],
+		"Shirt1": [CampYard.clothes_line.bind(GroundfallCamp.STRIPES), CampYard.clothes_line.bind(reds)],
+		"Flags": [CampYard.flags.bind(GroundfallCamp.STRIPES), CampYard.flags.bind(reds)],
+		"Beans": [CampYard.beans.bind(0.6), CampYard.beans.bind(0.8)],
+	}
+	for part: String in pairs:
+		var shapes: Array[Mesh] = []
+		for build: Callable in pairs[part]:
+			var hold := Node3D.new()
+			build.call(hold)
+			shapes.append((hold.get_node(part) as MeshInstance3D).mesh)
+			hold.free()
+		if shapes[0] == shapes[1]:
+			problems.append("%s: the second one is the first one's shape." % part)
+	return " ".join(problems)
 
 
 ## The kit's skins: closed shapes look outward, and a face's light comes from the side it faces.

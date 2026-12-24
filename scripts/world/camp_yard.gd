@@ -77,7 +77,7 @@ static func roof_y(x: float) -> float:
 
 static func hut(parent: Node3D, stripe: Color, size: Vector3) -> void:
 	var mark: String = stripe.to_html(false)
-	RoundKit.node(parent, "Walls", "camp_hut_walls", _walls.bind(size))
+	RoundKit.node(parent, "Walls", "camp_hut_walls_" + str(size), _walls.bind(size))
 	RoundKit.node(parent, "Roof", "camp_hut_roof_" + mark, _roof.bind(stripe))
 	RoundKit.node(parent, "Door", "camp_hut_door_" + mark, _door.bind(stripe.lightened(SHADE_LIFT)), DOOR_AT)
 	RoundKit.node(parent, "Step", "camp_hut_step", func(kit: RoundKit) -> void:
@@ -237,7 +237,7 @@ static func clothes_line(line: Node3D, tints: Array[Color]) -> void:
 	RoundKit.node(line, "Line", "camp_line", _poles.bind(1.9, 1.8, 0.07))
 	for i: int in 4:  # Shirts, at last. Nobody sleeps in these.
 		var x: float = i * 0.68 - 1.02
-		RoundKit.node(line, "Shirt%d" % (i + 1), "camp_shirt_%d" % (i % 3), _shirt.bind(tints[i % 3].lightened(SHADE_LIFT), i % 3),
+		RoundKit.node(line, "Shirt%d" % (i + 1), "camp_shirt_%d_%s" % [i % 3, tints[i % 3].to_html(false)], _shirt.bind(tints[i % 3].lightened(SHADE_LIFT), i % 3),
 			Vector3(x, _line_y(x, 1.8, 0.07), 0), Vector3(0, 0, [2.0, -1.5, 1.2, -0.6][i]))
 
 
@@ -283,7 +283,7 @@ static func _shirt(kit: RoundKit, tint: Color, style: int) -> void:
 
 ## Seven pennants on a rope.
 static func flags(piece: Node3D, tints: Array[Color]) -> void:
-	RoundKit.node(piece, "Flags", "camp_flags", func(kit: RoundKit) -> void:
+	RoundKit.node(piece, "Flags", "camp_flags_" + str(tints), func(kit: RoundKit) -> void:
 		_poles(kit, 2.2, 2.1, 0.1)
 		for n: int in 7:
 			var at_x: float = n * 0.4 - 1.2
@@ -304,7 +304,7 @@ static func flags(piece: Node3D, tints: Array[Color]) -> void:
 
 ## Four beans planted with care, roots up. `top` is the planter's rim.
 static func beans(piece: Node3D, top: float) -> void:
-	RoundKit.node(piece, "Beans", "camp_beans", func(kit: RoundKit) -> void:
+	RoundKit.node(piece, "Beans", "camp_beans_%.3f" % top, func(kit: RoundKit) -> void:
 		const ROOT := Color("#f2dcc0")
 		for i: int in 4:
 			var foot := Vector3(i * 0.4 - 0.6, top - 0.08, 0.0)
