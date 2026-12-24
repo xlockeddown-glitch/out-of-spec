@@ -4084,8 +4084,8 @@ func _build_valles_road() -> void:
 	var road := Node3D.new()
 	road.name = "CanyonRoad"
 	road.position = GameState.VALLES_PAD
-	for side: float in [-1.0, 1.0]:
-		VallesLook.add_banded_post(road, Vector3(side * 2.4, 0.0, 0.0), 3.0)
+	RoadLandmarks.ledges(world)
+	road.add_child(RoadLandmarks.valles())
 	road.add_child(TunnelLook.label("VALLES MARINERIS", Vector3(0.0, 3.6, 0.0), VallesLook.BAND_PALE))
 	world.add_child(road)
 	_valles_pad = ParkingPad.new()
@@ -4109,8 +4109,7 @@ func _build_olympus_track() -> void:
 	var track := Node3D.new()
 	track.name = "ClimbTrack"
 	track.position = GameState.OLYMPUS_PAD
-	for side: float in [-1.0, 1.0]:
-		OlympusLook.add_pillar(track, Vector3(side * 2.4, 0.0, 0.0), 3.0)
+	track.add_child(RoadLandmarks.olympus())
 	track.add_child(TunnelLook.label("OLYMPUS MONS", Vector3(0.0, 3.6, 0.0), OlympusLook.EMBER_PALE))
 	world.add_child(track)
 	_olympus_pad = ParkingPad.new()
@@ -4134,8 +4133,7 @@ func _build_polar_track() -> void:
 	var track := Node3D.new()
 	track.name = "PolarTrack"
 	track.position = GameState.POLAR_PAD
-	for side: float in [-1.0, 1.0]:
-		PolarLook.add_spire(track, Vector3(side * 2.4, 0.0, 0.0), 3.0, int(side) + 7)
+	track.add_child(RoadLandmarks.polar())
 	track.add_child(TunnelLook.label("POLAR CAPS", Vector3(0.0, 3.6, 0.0), PolarLook.ICE_PALE_BLUE))
 	world.add_child(track)
 	_polar_pad = ParkingPad.new()

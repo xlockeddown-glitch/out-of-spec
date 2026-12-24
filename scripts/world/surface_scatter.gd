@@ -638,6 +638,7 @@ static func nudge_saved_pose(pose: Transform3D, world_seed: int, dug: Dictionary
 	var at := Vector2(pose.origin.x, pose.origin.z)
 	# Slice 304: an old save may have parked the rover where a ring rock now stands.
 	var out_of_rock: Vector2 = HillDressing.clear_of_rocks(at, world_seed)
+	out_of_rock = RoadLandmarks.clear_of_canyon(out_of_rock)
 	out_of_rock = FarmBoulders.clear_of_rocks(out_of_rock, world_seed)
 	if out_of_rock != at:
 		pose.origin.y += Terrain.height(out_of_rock, dug) - Terrain.height(at, dug)
