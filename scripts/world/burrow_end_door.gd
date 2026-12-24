@@ -22,7 +22,46 @@ const LAMP_LIT := Color("#ff5a3c")
 const PANE := Color(0.72, 0.88, 0.86, 0.32)
 
 static var _cells: Dictionary[Vector2i, bool] = {}
+## The bars of the modeled house stand 0.99 m apart, with one more rail halfway up the roof (2.4 m from
+## the ridge) and the walls (1.46 m up).
+const GLASS_CODE: String = """
+shader_type spatial;
+uniform vec4 pane : source_color;
+varying vec3 spot;
+varying vec3 face;
+void vertex() {
+	spot = VERTEX;
+	face = NORMAL;
+}
+void fragment() {
+	bool gable = abs(face.z) > 0.7;
+	bool wall = abs(face.x) > 0.7;
+	float along = gable ? spot.x : spot.z;
+	float up = wall || gable ? spot.y : -abs(spot.x);
+	float rail = wall || gable ? 1.46 : -2.4;
+	float cell = floor(along / 0.99);
+	float side = along - cell * 0.99;
+	// The bars stand proud of the glass: a deep shade under one side, a thin one along the others.
+	float shade = 1.0 - smoothstep(0.03, 0.24, side);
+	shade = max(shade, 0.6 * (1.0 - smoothstep(0.03, 0.12, 0.99 - side)));
+	float below = rail - up;
+	shade = max(shade, below > 0.0 ? 1.0 - smoothstep(0.03, 0.26, below) : 0.6 * (1.0 - smoothstep(0.03, 0.12, -below)));
+	// The gleam: one broad band and a thin one beside it, not in the same place on every pane.
+	float row = up > rail ? 1.0 : 0.0;
+	float pick = fract(sin(cell * 12.9 + row * 7.3 + sign(spot.x) * 3.1) * 437.5);
+	float slant = side - 0.55 * (up - rail) + 0.9 * pick;
+	float near = abs(fract(slant / 1.9) - 0.5) * 1.9;
+	float thin = abs(fract(slant / 1.9 + 0.13) - 0.5) * 1.9;
+	float gleam = max(1.0 - smoothstep(0.05, 0.13, near), 0.6 * (1.0 - smoothstep(0.015, 0.05, thin)));
+	gleam *= (1.0 - shade) * (0.6 + 0.4 * pick);
+	ALBEDO = mix(mix(pane.rgb, pane.rgb * vec3(0.22, 0.34, 0.38), shade), vec3(1.0, 0.98, 0.92), gleam);
+	ALPHA = clamp(mix(pane.a * 0.55, pane.a + 0.26, shade) + 0.42 * gleam, 0.0, 0.85);
+	ROUGHNESS = 0.15;
+}
+"""
+
 static var _pane_paint: StandardMaterial3D
+static var _house_glass: ShaderMaterial
 
 var _lamp: MeshInstance3D
 ## Physics frames before the first look for a rover: a farm that has just opened can't feel one yet.
@@ -156,6 +195,17 @@ static func pane_paint() -> StandardMaterial3D:
 	return _pane_paint
 
 
+## The house's glass seen from outside: each pane is shaded where it sits in its bars, clearer in the
+## middle so the beds show, with a soft gleam across it.
+static func house_glass() -> ShaderMaterial:
+	if _house_glass == null:
+		var shader := Shader.new()
+		shader.code = GLASS_CODE
+		_house_glass = ShaderMaterial.new()
+		_house_glass.shader = shader
+		_house_glass.set_shader_parameter("pane", PANE)
+	return _house_glass
+
 static func _put(house: Node3D, prop_id: String, node_name: String, at: Vector3) -> BurrowEndProps:
 	var prop: BurrowEndProps = BurrowEndProps.make(prop_id)
 	prop.name = node_name
@@ -170,7 +220,15 @@ static func _glass_house(house: Node3D) -> void:
 	# door, so the floor lies over that.
 	var soil: Node3D = _named(house, "Floor", Vector3(0, FLOOR_UP_M, 0))
 	_block(soil, Vector3(HOUSE_SIZE.x - 0.1, 0.8, HOUSE_SIZE.z - 0.1), Vector3(0, -0.4, 0), WOOD)
-	_put(house, "house", "Shell", Vector3.ZERO)
+	var shell: BurrowEndProps = _put(house, "house", "Shell", Vector3.ZERO)
+	if not CuteLook.enabled():
+		return
+	# Only this house's own panes. The room inside keeps the plain glass they share.
+	for one: Node in shell.find_children("*", "MeshInstance3D", true, false):
+		var piece := one as MeshInstance3D
+		for surface: int in piece.mesh.get_surface_count():
+			if piece.mesh.surface_get_material(surface) == pane_paint():
+				piece.set_surface_override_material(surface, house_glass())
 
 
 ## On the ridge over the door: the game's camera sees the house from behind, so a lamp beside the door is hidden.
