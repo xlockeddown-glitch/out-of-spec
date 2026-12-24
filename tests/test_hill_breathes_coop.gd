@@ -73,7 +73,7 @@ func test_two_friends_share_the_readings_and_one_miss() -> String:
 			return "The second guest is missing."
 		CoopSession.players.assign(net._host_end.players)
 		var walkers: Node = farm._walkers()
-		Solo._set(farm, "found", 1 << HillQuests.LUNG)
+		Solo._put(farm, "found", 1 << HillQuests.LUNG)
 		Solo._go(walkers, _id(guest), "room")
 		Solo._go(walkers, _id(other), "barometer")
 		for ask: Array in [[guest, 5], [other, 6], [other, 7]]:

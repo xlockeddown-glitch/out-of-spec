@@ -193,13 +193,16 @@ static func _before_opening(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q6", "day": 1}
 
 
+## The quest waits in the morning queue, so the calendar's quests ahead of it are done here.
 static func _before_hill(farm: Node) -> void:
-	_before_opening(farm)
+	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
+			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
+		_done(farm, id)
 	_done(farm, VoteCase.QUEST)
 	farm.groundfall_state = Vote.LANDED.duplicate(true)
 	farm.groundfall_state.day = 1
 	farm.groundfall_state.ring.told = 1
-	farm.groundfall_state.vote = {"step": 4, "quade": true, "dov": true, "choice": "stay", "who": "", "day": 2, "met": 3}
+	farm.groundfall_state.vote = {"step": 4, "quade": true, "dov": true, "choice": "stay", "who": GameState.HOST_PLAYER_ID, "day": 2, "met": 3}
 
 
 func _cases() -> Array:

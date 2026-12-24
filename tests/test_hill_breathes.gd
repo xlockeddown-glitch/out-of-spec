@@ -36,7 +36,7 @@ static func _stand(walkers: Node, who: String, at: Vector2) -> void:
 
 
 ## Puts the quest at `stage` with `found`, as if it had been played to there.
-static func _set(farm: Node, stage: String, found: int = 0) -> void:
+static func _put(farm: Node, stage: String, found: int = 0) -> void:
 	farm.side_state[ID] = SideCase.EMPTY.duplicate()
 	farm.side_state[ID].stage = stage
 	farm.side_state[ID].found = found
@@ -124,7 +124,7 @@ func test_the_gaps_in_every_order_cost_nothing() -> String:
 		_go(walkers, GameState.HOST_PLAYER_ID, "room")
 		var clock: float = GameClock.elapsed_days
 		for order: Array in _orders(range(HillQuests.GAPS)):
-			_set(farm, "open")
+			_put(farm, "open")
 			for gap: int in order:
 				# Nothing on the page may tell the gap that breathes from one nobody has tried.
 				var page: String = str(HillQuests.room_card(farm.side_state[ID]))
@@ -146,7 +146,7 @@ func test_readings_in_every_order_and_both_ends() -> String:
 		var clock: float = GameClock.elapsed_days
 		for value: float in [124000.0, 144000.0, 164000.0]:
 			for order: Array in _orders(READS):
-				_set(farm, "found", 1 << HillQuests.LUNG)
+				_put(farm, "found", 1 << HillQuests.LUNG)
 				for thing: int in order:
 					_go(walkers, who, "room")
 					var early: Dictionary = farm.side_answer(ID, value)
@@ -174,7 +174,7 @@ func test_every_slip_has_its_hint_and_costs_an_hour() -> String:
 		for hint: String in slips:
 			for value: int in slips[hint]:
 				GameClock.elapsed_days = start
-				_set(farm, "found", HillQuests.ALL_READ | 1 << HillQuests.LUNG)
+				_put(farm, "found", HillQuests.ALL_READ | 1 << HillQuests.LUNG)
 				var answer: Dictionary = farm.side_answer(ID, value)
 				if answer.ok or answer.line != hint or farm.side_state[ID].stage != "found":
 					return "%d: %s" % [value, answer]
@@ -199,7 +199,7 @@ func test_only_a_person_at_the_right_place_does_it() -> String:
 		for deed: Array in [["", 0, "ferro", "step", "talk"], ["asked", 0, "crack", "step", "open"], ["open", 0, "room", "read", 3],
 				["found", 8, "barometer", "read", 6], ["found", 8, "barometer", "read", 7], ["found", 8, "room", "read", 5],
 				["found", full, "room", "answer", 144000.0], ["measured", full, "dov", "step", "talk"]]:
-			_set(farm, deed[0], deed[1])
+			_put(farm, deed[0], deed[1])
 			var held: Array = [farm.side_state.duplicate(true), GameClock.elapsed_days]
 			var ask: Callable = func(asker: String) -> bool: return SideCase.act(farm, asker, ID, deed[3], deed[4]).ok
 			for place: String in ["ferro", "crack", "room", "barometer", "dov"]:
@@ -278,7 +278,7 @@ func _on_farm(world: RefCounted, farm: Node) -> String:
 		return why
 	# The camp's own page stays in reach of everybody, at every stage.
 	for stage: String in ["", "asked", "open", "found", "measured"]:
-		_set(GameState, stage)
+		_put(GameState, stage)
 		for who: String in ["ferro", "dov", "tamsin", "posy"]:
 			await world._stand(GroundfallCamp.stand_at(who))
 			var here: Dictionary = farm.verb_target()
@@ -290,7 +290,7 @@ func _on_farm(world: RefCounted, farm: Node) -> String:
 			if not farm.verb_target().has("groundfall") or GroundfallUI.nearest_person() != off[0]:
 				return "At '%s' the old page for %s is out of reach." % [stage, off[0]]
 	var rock: CupboardCrack = farm.find_child("CupboardCrack", true, false)
-	_set(GameState, "")
+	_put(GameState, "")
 	GameState.side_changed.emit()
 	for deed: Array in [["ferro", "asked"], ["crack", "open"]]:
 		await world._stand(CupboardCrack.FRONT if deed[0] == "crack" else HillQuests.spot_of(deed[0]))
@@ -306,7 +306,7 @@ func _on_farm(world: RefCounted, farm: Node) -> String:
 		return "The crack didn't open in front of the player."
 	if (rock.find_child("Puff*", true, false) != null) == GameSettings.reduced_effects():
 		return "The dust doesn't follow the reduced effects setting."
-	_set(GameState, "found", 1 << HillQuests.LUNG)
+	_put(GameState, "found", 1 << HillQuests.LUNG)
 	GameState.side_changed.emit()
 	await world._stand(CampBarometer.AT + Vector2(0, 1.0))
 	world._tree().root.push_input(world._press(KEY_E))
@@ -378,7 +378,7 @@ func _room(scene: WalkAreaScene, tree: SceneTree) -> String:
 	var stages: Array[String] = ["", "asked", "open", "found", "measured", "told"]
 	for stage: String in stages:
 		var at: int = stages.find(stage)
-		_set(GameState, stage, 0b10001 if at == 2 else (0b11111 if at > 2 else 0))
+		_put(GameState, stage, 0b10001 if at == 2 else (0b11111 if at > 2 else 0))
 		GameState.side_changed.emit()
 		if seen.call("Thread") != (at >= 3) or seen.call("Plate") != (at >= 4):
 			return "The thread or the plate is wrong at '%s'." % stage
@@ -399,7 +399,7 @@ func _room(scene: WalkAreaScene, tree: SceneTree) -> String:
 	if why != "":
 		return why
 	# The number field takes all six digits, and the answer goes through.
-	_set(GameState, "found", HillQuests.ALL_READ | 1 << HillQuests.LUNG)
+	_put(GameState, "found", HillQuests.ALL_READ | 1 << HillQuests.LUNG)
 	var gap: Vector3 = scene.area.cell_to_world(AiringCupboard.CELLS.breathing_gap)
 	scene.walker.set_physics_process(false)
 	scene.walker.global_position = gap
@@ -426,7 +426,7 @@ func _lean(scene: WalkAreaScene, tree: SceneTree) -> String:
 		why = "Out of the wall is not the strip's own way out."
 	GameSettings.set_reduced_effects(true)
 	for stage: String in ["open", "found", "told"]:
-		_set(GameState, stage, 0b11111)
+		_put(GameState, stage, 0b11111)
 		GameState.side_changed.emit()
 		for hour: float in [9.0, 15.0, 22.0]:
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(12, hour)
