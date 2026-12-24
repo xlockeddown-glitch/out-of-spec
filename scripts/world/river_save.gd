@@ -46,7 +46,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + way_taken
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + way_taken
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -90,6 +90,17 @@ static func _settle_burrow_end(gs: Node) -> int:
 	if taken > 0 and gs.is_inside_tree():
 		gs.post_phone(BurrowCase.line("settle_phone"))
 	return taken
+
+
+## The Umbra Society's ground behind the radio mast (slice 561), kept free on every farm the same way.
+static func _settle_umbra_camp(gs: Node) -> int:
+	var mine: Callable = UmbraCamp.on_footprint
+	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
+	if taken > 0:
+		gs._lift_to_ground()  # a rover parked in a hole there stands on the filled ground
+	if taken > 0 and gs.is_inside_tree():
+		gs.post_phone(UmbraCamp.SETTLE_PHONE)
+	return taken + _move_pockets(gs, mine)  # ore grown there since could never be dug
 
 
 ## Where the Quills' ship lands (slice 408), kept free on every farm the same way.

@@ -76,6 +76,7 @@ func start(for_player: String, of_kind: String, with_commands: Node, with_words:
 		"bridge_": [BridgeCase.TABLE_AT, BridgeCase.MIDDLE_AT],
 		"quiet_": [QuietCase.HATCH_AT, QuietHouse.ID],
 		"burrow_": [BurrowCase.HATCH_AT, BurrowEnd.ID],
+		"umbra_": [UmbraCamp.CENTER + Vector2(0, 1.5)],  # the desk's south side (slice 561)
 		"maybe_": [MaybeCase.AREA],
 		"door_": [DoorGrease.spot()],
 		"walk_in_": [], "on_behalf_": [], "second_": [], "star_": [], "ping_": [PingCase.CASE_AT], "liar_": [LiarCase.BOARD_AT], "nana_": [NanaCase.RADIO_AT], "echo_": [EchoCase.NANA_AT], "hut_": [], "credential_": [],

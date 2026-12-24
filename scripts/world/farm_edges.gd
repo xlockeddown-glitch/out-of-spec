@@ -365,7 +365,7 @@ func _refresh() -> void:
 	_refresh_queued = false
 	_hidden.clear()
 	_kept_story = _story_cells()
-	var taken: Array = [GameState.dug.keys(), GameState.stone_pieces.keys(), _kept_story]
+	var taken: Array = [GameState.dug.keys(), GameState.stone_pieces.keys(), _kept_story, UmbraCamp.cells().keys()]
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
 		taken.append(Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))))

@@ -72,7 +72,7 @@ func test_pucker_is_clear_of_fixed_places() -> String:
 			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
 			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(),
 			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(),
-			QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints()]:
+			QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints(), UmbraCamp.landmark_footprints()]:
 		for key: String in feet:
 			var foot: Rect2 = feet[key]
 			var a: Vector2 = foot.position
