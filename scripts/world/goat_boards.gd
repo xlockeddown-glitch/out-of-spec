@@ -39,7 +39,7 @@ func _make() -> void:
 		boards.append(_board(G.HEIGHT[q], true))
 		signs.append(_board(G.SIGN[q], false))
 		signs[q].position = Town.spot_in(G.TEMPT[q], 0)
-		signs[q].rotation.y = -PI / 2
+		signs[q].rotation.y = -PI / 4  # Visible to both Asterisk and the walking camera.
 		for i: int in 2:
 			var pad := MoonKit.new(Town.GROUND)
 			if i == 0:
@@ -82,10 +82,12 @@ func _solid(kit: MoonKit, size: Vector3, up: float) -> StaticBody3D:
 func _board(height: float, wheels: bool) -> StaticBody3D:
 	var kit := MoonKit.new(Town.GROUND)
 	var width := 1.14 if wheels else 0.98
-	kit.box(Vector3.UP * 0.34, Vector3(width if wheels else 0.16, 0.46, 0.14), Town.TEAL)
 	if wheels:
+		kit.box(Vector3.UP * 0.34, Vector3(width, 0.46, 0.14), Town.TEAL)
 		for x: float in [-0.4, 0.4]:
 			kit.can(Vector3(x, 0.16, -0.11), 0.16, 0.22, Town.INK, 0.03, 12, 0, Town.MUSTARD, 1, Vector3(90, 0, 0))
+	else:
+		kit.box(Vector3.UP * 0.29, Vector3(0.16, 0.58, 0.14), Town.TEAL)
 	var body := _solid(kit, Vector3(width, height + 0.49, 0.2), 0.3 + height / 2)
 	var face := MoonKit.new(Town.GROUND)
 	face.box(Vector3.ZERO, Vector3(width, height, 0.17), Town.CREAM if wheels else Town.MAGENTA)
@@ -94,8 +96,11 @@ func _board(height: float, wheels: bool) -> StaticBody3D:
 	panel.mesh = face.finish()
 	panel.position.y = 0.54 + height / 2
 	body.add_child(panel)
-	var label := town._words("%.1f meters" % height, Vector3(0, 0.36 if wheels else panel.position.y, 0.1), 23, Town.CREAM, body)
-	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	var label := town._words("%.1f meters" % height, Vector3.UP * (height + 0.94), 32, Town.CREAM, body)
+	label.name = "Height"
+	label.outline_size = 7
+	label.outline_modulate = Town.INK
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	return body
 
 func _click(at: Vector2, words: String) -> void:
@@ -148,6 +153,9 @@ func refresh(farm: Node) -> void:
 	for i: int in 6:
 		pads[i].visible = away and i in [q * 2, q * 2 + 1]
 		clicks[i].enabled = pads[i].visible
+		var words := G.line("back") if lost >= 0 and i == q * 2 + lost else G.line("pad") % "AB"[i % 2]
+		clicks[i].hint = words
+		clicks[i].verb = words
 	_show(stand, q >= 0)
 	clicks[6].enabled = q >= 3
 	bite.visible = away and lost >= 0

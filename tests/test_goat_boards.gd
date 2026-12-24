@@ -48,13 +48,26 @@ func _field(hub: HullabalooHub, _left: Array[String]) -> String:
 		var sign: StaticBody3D = field.signs[q]
 		var h := (field.boards[q].get_node("Face") as MeshInstance3D).mesh.get_aabb().size.y
 		var s := (sign.get_node("Face") as MeshInstance3D).mesh.get_aabb().size.y
+		if absf(sign.global_basis.z.dot(hub.camera.global_basis.z)) < 0.4:
+			return "Sign edge-on to the camera."
+		for body: StaticBody3D in [sign, field.boards[q]]:
+			var base := body.get_child(0) as MeshInstance3D
+			var label := body.get_node("Height") as Label3D
+			var face := body.get_node("Face") as MeshInstance3D
+			if absf(base.mesh.get_aabb().position.y) > 0.01 or label.position.y <= face.position.y + face.mesh.get_aabb().end.y or not label.text.ends_with(" meters"):
+				return "Floating support or hidden height at %d." % q
 		var d := from.distance_to(sign.global_position)
 		if not sign.visible or not is_equal_approx(h, [0.5, 0.8, 1.2][q]) or not is_equal_approx(s, [1.2, 1.2, 0.8][q]) or not is_equal_approx(d, [12, 9, 5][q]):
 			return "Wrong faces at %d." % q
+		if field.pads[2 * q].global_position.distance_to(field.pads[2 * q + 1].global_position) <= 2 * (G.REACH + 0.5):
+			return "The host accepts both marks from one spot."
 		for i: int in 2:
 			var station := q * 2 + i
 			var click := field.clicks[station]
-			var dist := from.distance_to(Town.spot(G.PADS[q][i]))
+			var offset := field.pads[station].global_position - from
+			var dist := Vector2(offset.x, offset.z).length()
+			if not is_equal_approx(dist, [[4, 6], [7, 5], [7, 8]][q][i]):
+				return "Misplaced mark %d." % station
 			var words: String = " ".join(G.card(GameState.side_state[G.ID], station).lines)
 			if not click.enabled or not words.contains("%.1f meters tall" % h) or not words.contains("%.1f meters tall at %.0f meters" % [s, d]) \
 					or not words.contains("%s at %.0f meters" % ["AB"[i], dist]) or (h / dist > s / d) != (Solo.RIGHT[q] == 10 * (q + 1) + i + 1):
@@ -88,9 +101,12 @@ func _field(hub: HullabalooHub, _left: Array[String]) -> String:
 				var ask := PhysicsShapeQueryParameters3D.new()
 				ask.shape = Walker.capsule()
 				ask.exclude = [hub.walker.get_rid()]
-				ask.transform = Transform3D(Basis.IDENTITY, Town.spot(approach, 0.81))
-				if not hub.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty() or not _ray(hub, click, field.boards[q].get_node("Face").global_position):
-					return "Blocked rollback at %s." % code
+				for side: Vector2 in [approach, at * 2 - approach]:
+					_go(hub, side)
+					ask.transform = Transform3D(Basis.IDENTITY, Town.spot(side, 0.81))
+					if not cells.has((side * 2).round() / 2) or not hub.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty() \
+							or not _ray(hub, click, field.boards[q].get_node("Face").global_position) or not hub._can_prompt(click) or click.verb != "Roll it back":
+						return "Blocked rollback at %s from %s." % [code, side]
 				click.activate()
 				card = _page(hub)
 				if card == null or (card._stops.back() as Button).text != "Roll it back":
@@ -99,7 +115,7 @@ func _field(hub: HullabalooHub, _left: Array[String]) -> String:
 					return "Lost the paid sum."
 				(card._stops.back() as Button).pressed.emit()
 				card.free()
-				if field.bite.visible or field.boards[q].global_position.is_equal_approx(Town.spot(at)):
+				if field.bite.visible or not click.verb.begins_with("Check mark") or field.boards[q].global_position.is_equal_approx(Town.spot(at)):
 					return "Same-stage rollback not drawn."
 			click.set_hover(false)
 	if field.goat.transform != field.pen or not is_equal_approx(field.goat.position.y, 0.08) or hub.place_clicks.Goat.hint != "The goat":
