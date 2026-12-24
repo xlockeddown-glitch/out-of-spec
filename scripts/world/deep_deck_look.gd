@@ -46,15 +46,28 @@ class Sheet:
 	var normals := PackedVector3Array()
 	var tints := PackedColorArray()
 
+	## Point by point: arrays of three would be made and thrown away for every triangle.
 	func tri(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, ta: Color, tb: Color, tc: Color) -> void:
 		if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
-			verts.append_array([a, c, b])
-			normals.append_array([na, nc, nb])
-			tints.append_array([ta, tc, tb])
+			verts.push_back(a)
+			normals.push_back(na)
+			tints.push_back(ta)
+			verts.push_back(c)
+			normals.push_back(nc)
+			tints.push_back(tc)
+			verts.push_back(b)
+			normals.push_back(nb)
+			tints.push_back(tb)
 		else:
-			verts.append_array([a, b, c])
-			normals.append_array([na, nb, nc])
-			tints.append_array([ta, tb, tc])
+			verts.push_back(a)
+			normals.push_back(na)
+			tints.push_back(ta)
+			verts.push_back(b)
+			normals.push_back(nb)
+			tints.push_back(tb)
+			verts.push_back(c)
+			normals.push_back(nc)
+			tints.push_back(tc)
 
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, way: Vector3, tint: Color) -> void:
 		tri(a, b, c, way, way, way, tint, tint, tint)
