@@ -218,7 +218,7 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
 			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
 			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints(),
-			UmbraCamp.landmark_footprints()]:
+			UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints()]:
 		SurfaceScatter._mark_footprints(_blocked, feet)
 	for box: Vector4 in BiomeData.spots(world_seed):
 		SurfaceScatter._mark_box(_blocked, Vector2(box.x, box.y), Vector2(box.z, box.w))

@@ -249,6 +249,9 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	umbra.set_open(true)
 	_scene_colliders(result, umbra, Transform3D.IDENTITY)
 	umbra.free()
+	var crack: CupboardCrack = CupboardCrack.build()
+	_scene_colliders(result, crack, Transform3D.IDENTITY)
+	crack.free()
 	var quill_ship: QuillShip = QuillShip.build()  # slice 408
 	_scene_colliders(result, quill_ship, Transform3D.IDENTITY)
 	quill_ship.free()
