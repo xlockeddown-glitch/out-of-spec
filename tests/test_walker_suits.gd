@@ -3,9 +3,6 @@ extends RefCounted
 
 const LookProbe := preload("res://tests/look_probe.gd")
 
-## The cute figure is not made of boxes; test_walker_motion.gd keeps its hats under the name tag.
-const CLASSIC_TESTS: Array[String] = ["test_height_unchanged"]
-
 
 func _roster(ids: Array) -> Array[String]:
 	var roster: Array[String] = []
@@ -114,15 +111,12 @@ func test_set_suit_recolors_the_suit_only() -> String:
 			suits += 1
 		elif after[i].is_equal_approx(WalkerModel.SUIT):
 			problem = "a part is left in the old suit"
-		elif before[i] == WalkerModel.SUIT.darkened(0.25) and after[i] == blue.darkened(0.25):
-			continue  # The classic shoulder pads.
 		elif after[i] != before[i]:
 			problem = "a part that is not the suit changed color"
 	if problem != "":
 		return problem
-	# Two legs, two arms, torso and head. The cute figure also has two forearms.
-	var expected: int = 8 if CuteLook.enabled() else 6
-	return "" if suits == expected else "%d suit parts, expected %d" % [suits, expected]
+	# Two legs, two arms, two forearms, torso and head.
+	return "" if suits == 8 else "%d suit parts, expected 8" % suits
 
 
 ## What every surface of the model is drawn in.
@@ -164,18 +158,55 @@ func test_arms_swing_against_legs() -> String:
 	return problem
 
 
+func _effectively_visible(node: Node3D, stop_at: Node3D) -> bool:
+	var cur: Node3D = node
+	while cur != null:
+		if not cur.visible:
+			return false
+		if cur == stop_at:
+			break
+		cur = cur.get_parent_node_3d()
+	return true
+
+
 func test_height_unchanged() -> String:
 	var model := WalkerModel.new()
-	var top: float = 0.0
-	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var box: BoxMesh = mesh.mesh as BoxMesh
-		var at: float = mesh.position.y
-		if mesh.get_parent() != model:
-			at += (mesh.get_parent() as Node3D).position.y
-		top = maxf(top, at + box.size.y / 2.0)
+	var top: float = -INF
+	var mesh_count: int = 0
+	var boots_on_ground: int = 0
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or not _effectively_visible(mi, model):
+			continue
+		if mi == model._shadow or mi.name == &"Shadow" or (model._name_tag != null and (mi == model._name_tag or model._name_tag.is_ancestor_of(mi))):
+			continue
+		var pose: Transform3D = mi.transform
+		var parent: Node3D = mi.get_parent_node_3d()
+		while parent != null and parent != model:
+			pose = parent.transform * pose
+			parent = parent.get_parent_node_3d()
+		var box: AABB = pose * mi.mesh.get_aabb()
+		top = maxf(top, box.end.y)
+		mesh_count += 1
+		if String(mi.name) in ["BootL", "BootR"] and absf(box.position.y) <= 0.02:
+			boots_on_ground += 1
 	model.free()
-	if absf(top - 1.6) > 0.001:
-		return "top is %f m, expected 1.6" % top
+	if mesh_count == 0 or top == -INF:
+		return "walker has no visible standing geometry"
+	if boots_on_ground != 2:
+		return "expected 2 boots at ground level, found %d" % boots_on_ground
+	# Independent reference from the authored BODY scene's visible standing parts.
+	var body_scene: Node = (load(OperatorArt.BODY) as PackedScene).instantiate()
+	var expected_top: float = -INF
+	for node: Node in body_scene.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		if piece.mesh == null or String(piece.name) == "eyes_shut":
+			continue
+		var piece_box: AABB = piece.transform * piece.mesh.get_aabb()
+		expected_top = maxf(expected_top, piece_box.end.y)
+	body_scene.free()
+	if absf(top - expected_top) > 0.001:
+		return "top is %.4f m, expected %.4f m" % [top, expected_top]
 	return ""
 
 
@@ -210,19 +241,17 @@ func test_players_getting_out_together_try_different_spots() -> String:
 
 func test_boots_are_lighter_than_the_old_dark_ones() -> String:
 	var old_boots := Color("#1d222b")
-	var boot: Color = WalkerModel.CUTE_BOOT if CuteLook.enabled() else WalkerModel.BOOT
+	var boot: Color = WalkerModel.CUTE_BOOT
 	if boot.get_luminance() < old_boots.get_luminance() + 0.1:
 		return "The boots must be clearly lighter than #1d222b"
-	var boots: int = 0
+	var seen: Dictionary[String, int] = { "BootL": 0, "BootR": 0 }
 	var model := WalkerModel.new()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		# The cute figure's knee patches share the boot color, so its boots go by name.
-		if CuteLook.enabled() and not String(mesh.name) in ["BootL", "BootR"]:
-			continue
-		if LookProbe.material_of(mesh).albedo_color.is_equal_approx(boot):
-			boots += 1
+		var label: String = String(mesh.name)
+		if label in seen and LookProbe.material_of(mesh).albedo_color.is_equal_approx(boot):
+			seen[label] += 1
 	model.free()
-	return "" if boots == 2 else "Two boots must be drawn in the boot color, found %d" % boots
+	return "" if seen["BootL"] == 1 and seen["BootR"] == 1 else "BootL and BootR must each be drawn once in the boot color, found %s" % [seen]
 
 
 func test_two_players_are_told_apart_at_a_distance() -> String:

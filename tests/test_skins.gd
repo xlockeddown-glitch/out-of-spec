@@ -9,8 +9,8 @@ const ME: String = "player_1"
 const STEEL: String = "tractor_bare_steel"
 const KNEE: String = "tractor_redknee"
 const KNEE_SUIT: String = "suit_redknee"
-const MODELS: Array[String] = ["res://assets/voxels/tractor.glb", "res://assets/voxels/tractor_wide.glb",
-	"res://assets/voxels_cute/tractor.glb", "res://assets/voxels_cute/tractor_wide.glb"]
+const MODELS: Array[String] = ["res://assets/voxels_cute/tractor.glb", "res://assets/voxels_cute/tractor_wide.glb"]
+const SLOT_REQUESTS: Array[String] = ["res://assets/voxels/tractor.glb", "res://assets/voxels/tractor_wide.glb"]
 
 var _syncs: Array[Node] = []
 
@@ -169,11 +169,20 @@ func _paint_of(id: String) -> Color:
 	return Color(str(FinishLook.entry(id)["paint"]["color"]))
 
 
-## Every finish on all four tractor models, one at a time, with a second tractor beside it.
+## Every finish on both tractor widths (explicit cute files and slot-resolved paths), with a second tractor beside it.
 func test_paint_covers_each_model_and_only_that_one() -> String:
-	for path: String in MODELS:
-		var one: Node = (load(path) as PackedScene).instantiate()
-		var two: Node = (load(path) as PackedScene).instantiate()
+	var paths: Array[String] = MODELS.duplicate()
+	for req: String in SLOT_REQUESTS:
+		var resolved: String = CuteLook.model_path(req)
+		if not resolved.begins_with("res://assets/voxels_cute/") or not ResourceLoader.exists(resolved):
+			return "Slot request %s must resolve to an existing cute model, got '%s'." % [req, resolved]
+		paths.append(resolved)
+	for path: String in paths:
+		var scene: PackedScene = load(path) as PackedScene
+		if scene == null:
+			return "Could not load %s." % path
+		var one: Node = scene.instantiate()
+		var two: Node = scene.instantiate()
 		var stock: Color = _body(one)
 		var problem: String = "" if stock.a > 0.0 else "%s has no paint by name." % path
 		for id: String in FinishLook.ids_of(FinishLook.TRACTOR):
@@ -242,7 +251,20 @@ func test_a_suit_wears_it_and_the_pack_keeps_the_player_s_color() -> String:
 		CoopSession.players.assign([GameState.local_player_id, friend])
 		GameState.buy_finish(KNEE_SUIT, friend)
 		var model := WalkerModel.new()
+		var other := WalkerModel.new()
 		var problem: String = ""
+		var pack_body: MeshInstance3D = model._pack.get_child(0) as MeshInstance3D
+		var other_body: MeshInstance3D = other._pack.get_child(0) as MeshInstance3D
+		var roll_surface: int = -1
+		for surface: int in pack_body.mesh.get_surface_count():
+			if pack_body.mesh.surface_get_material(surface).resource_name == WalkerModel.PACK_ROLL:
+				roll_surface = surface
+				break
+		if roll_surface == -1:
+			other.free()
+			model.free()
+			return "Pack body must have a surface named %s." % WalkerModel.PACK_ROLL
+		var stock_roll: Material = pack_body.mesh.surface_get_material(roll_surface)
 		var own: Color = WalkerModel.suit_for(friend, CoopSession.players)
 		model.dress_suit(friend)
 		var before: Color = model._suit_materials[0].albedo_color
@@ -256,14 +278,25 @@ func test_a_suit_wears_it_and_the_pack_keeps_the_player_s_color() -> String:
 				problem = "The whole suit must take the finish."
 		if model._own_mark == null or model._own_mark.albedo_color != model._cloth(own):
 			problem = "The pack must show the player's own color."
+		if problem == "" and (pack_body.get_surface_override_material(roll_surface) == null or (pack_body.get_active_material(roll_surface) as StandardMaterial3D).albedo_color != model._cloth(own)):
+			problem = "Pack roll surface must be overridden with the player's own color."
+		if problem == "" and (other_body.get_surface_override_material(roll_surface) != null or other_body.get_active_material(roll_surface) != stock_roll):
+			problem = "A second walker sharing the pack mesh must remain unchanged."
 		# A screen says it again every frame.
 		model.dress_suit(friend)
-		if model._bands.size() != 2 or model._suit_materials[0].albedo_color != cloth:
+		if problem == "" and (model._bands.size() != 2 or model._suit_materials[0].albedo_color != cloth or pack_body.get_surface_override_material(roll_surface) == null):
 			problem = "Said again it must change nothing."
+		# Owner recolor updates the pack roll without altering the finish suit.
+		var recolor: Color = WalkerModel.GUEST_SUITS[1]
+		model.set_suit(recolor)
+		if problem == "" and ((pack_body.get_active_material(roll_surface) as StandardMaterial3D).albedo_color != model._cloth(recolor) or model._suit_materials[0].albedo_color != cloth):
+			problem = "Owner recolor must update the pack roll while keeping the finish suit."
+		model.dress_suit(friend)
 		GameState.wear_finish(FinishLook.PLAIN[FinishLook.SUIT], friend)
 		model.dress_suit(friend)
-		if model._suit_materials[0].albedo_color != before or not model._bands.is_empty() or (model._lid != null and model._lid.visible):
-			problem = "Taken off, the suit must be as it was."
+		if problem == "" and (model._suit_materials[0].albedo_color != before or not model._bands.is_empty() or pack_body.get_surface_override_material(roll_surface) != null or pack_body.get_active_material(roll_surface) != stock_roll):
+			problem = "Taken off, the suit and pack roll must be as they were."
+		other.free()
 		model.free()
 		return problem)
 
