@@ -5,7 +5,22 @@ extends Node3D
 const Town := HullabalooTown
 const FIELD := Vector2(Footnotes.MIDDLE.x, -Footnotes.MIDDLE.y)
 const PAD := Vector2(HullabalooHub.PAD_AT.x, -HullabalooHub.PAD_AT.y)
-const BED := Color("#AB6054")
+const BED := Color("#984E46")
+
+
+## The two tiers follow the same spine, with a shorter run and a narrower cap upstairs.
+const SPINES: Array[Array] = [
+	[Vector2(-48, 0), Vector2(-58, 15), Vector2(-45, 20), Vector2(-40, 33)],
+	[Vector2(-31, 23), Vector2(-23, 26), Vector2(-29, 38), Vector2(-22, 44)],
+	[Vector2(-7, 48), Vector2(-5, 52), Vector2(-10, 58), Vector2(1, 61)],
+	[Vector2(49, 39), Vector2(37, 51), Vector2(55, 53), Vector2(42, 65)],
+	[Vector2(49, -5), Vector2(50, 11), Vector2(57, 11), Vector2(56, 24)],
+	[Vector2(6, 75), Vector2(14, 79), Vector2(27, 78), Vector2(40, 75)],
+]
+
+
+# Headless renderers may discard the MultiMesh buffer.
+var stones: Array[Transform3D] = []
 
 
 static func build(town: HullabalooTown) -> void:
@@ -26,6 +41,16 @@ static func build(town: HullabalooTown) -> void:
 	ground.position = Vector3.ZERO
 	ground.material_override = null
 	ground.mesh = sheet.roll()
+	var surface := TriangleMesh.new()
+	surface.create_from_faces(ground.mesh.get_faces())
+	var relief := Relief.new(Town.GROUND)
+	relief.terraces(surface)
+	relief.arch()
+	var cliffs := MeshInstance3D.new()
+	cliffs.name = "Sandstone"
+	cliffs.mesh = relief.finish()
+	land.add_child(cliffs)
+	land._clusters(surface, rocks, relief.ledges)
 
 
 ## The old 96-sided disc, widened on the near side only. Keep every corner of the skyline.
@@ -33,12 +58,14 @@ static func _edge(i: int) -> Vector2:
 	var angle := PI * i / 48.0
 	var p: Vector2 = Town.GROUND_AT + Vector2(sin(angle), -cos(angle)) * Town.GROUND_M
 	p.x *= 1.0 + 0.4 * clampf(p.y / 16.0, 0, 1)
+	# At the east and west limits of the walk an ultrawide view reaches 59 meters.
+	p.x = maxf(p.x, 61.0 * smoothstep(-28, -8, p.y) * (1 - smoothstep(10, 28, p.y)))
 	p.y += 0.3 * maxf(0, p.y - Town.GROUND_AT.y)
 	return p
 
 
 static func _channel(z: float) -> float:
-	return -30.35 - 6.0 * smoothstep(-17, -6, z) - 4.4 * smoothstep(-4, 7, z) + 6.0 * smoothstep(13, 34, z) \
+	return -29.45 - 6.9 * smoothstep(-18, -6, z) - 4.4 * smoothstep(-4, 7, z) + 6.0 * smoothstep(13, 34, z) \
 		+ 16.0 * smoothstep(33, 67, z) + 2.2 * sin(z * 0.22) * smoothstep(20, 40, z)
 
 
@@ -94,10 +121,10 @@ class Sheet extends MoonKit:
 			var x := HullabalooLand._channel(z)
 			var width := 1.75 + 0.16 * cos(z * 0.38)
 			var divide := minf(edge.x - 2, HullabalooLand._ridge(z))
-			var strength := smoothstep(-19.7, -16.5, z) * (1 - smoothstep(74, 83.3, z))
+			var strength := smoothstep(-19.7, -17.5, z) * (1 - smoothstep(74, 83.3, z))
 			var depth := 0.8 * strength
 			row.append(_band(-edge.x, x - width, z, Town.GROUND.lerp(Town.FLOOR_ROSE, strength)))
-			var bank := Town.GROUND.lerp(Town.RUST, strength * 0.65)
+			var bank := Town.GROUND.lerp(Town.RUST, strength * 0.48)
 			row.append(_band(x - width, x - 0.57, z, bank, 0, depth))
 			row.append(_band(x - 0.57, x + 0.57, z, Town.GROUND.lerp(BED, strength), depth, depth))
 			row.append(_band(x + 0.57, x + width, z, bank, depth, 0))
@@ -119,12 +146,12 @@ class Sheet extends MoonKit:
 		var clearance := minf(p.length() - Town.WALK_M, minf(p.distance_to(FIELD) - Footnotes.RADIUS_M,
 			p.distance_to(PAD) - MoonLook.CUTE_PAD_RADIUS_M))
 		# Allow for a triangle's diagonal beyond the level apron and the old shelves.
-		var rise := smoothstep(4.5, 9, clearance)
+		var rise := smoothstep(5, 9.5, clearance)
 		var y := 0.0
 		if rise > 0:
 			var horizon := Town.GROUND_M - p.distance_to(Town.GROUND_AT)
 			if z < 0:
-				rise *= smoothstep(1.9, 5, horizon)
+				rise *= maxf(smoothstep(1.9, 5, horizon), smoothstep(-20, -10, z))
 			for seat: Vector3 in nearby:
 				rise *= smoothstep(seat.z + 0.65, seat.z + 2.9, p.distance_to(Vector2(seat.x, seat.y)))
 			var wash := absf(x - HullabalooLand._channel(z))
@@ -165,3 +192,153 @@ class Sheet extends MoonKit:
 			_matte.normals[u] += normal
 			_matte.normals[next] += normal
 			_matte.normals[v] += normal
+
+
+static func _height(surface: TriangleMesh, p: Vector2) -> float:
+	var hit := surface.intersect_segment(Vector3(p.x, 3, p.y), Vector3(p.x, -2, p.y))
+	return INF if hit.is_empty() else hit["position"].y
+
+
+class Relief extends MoonKit:
+	var ledges: Array[Vector3] = []
+
+	func terraces(surface: TriangleMesh) -> void:
+		for path: Array in SPINES:
+			var start: Vector2 = path[0]
+			var n := ceili(start.distance_to(path[3]) / 1.35)
+			var inset := 2 + int(absf(start.x)) % 3
+			var bottom: Array[Vector3] = []
+			var upper: Array[Vector3] = []
+			for i: int in n + 1:
+				var t := float(i) / n
+				var p := start.bezier_interpolate(path[1], path[2], path[3], t)
+				var along := start.bezier_derivative(path[1], path[2], path[3], t).normalized()
+				var out := Vector2(-along.y, along.x)
+				var radius := 2.15 + 0.24 * sin(i * 0.87) + 0.18 * cos(i * 1.68)
+				var across := Vector3(out.x, 0, out.y)
+				var center := Vector3(p.x, 0, p.y)
+				ledges.append(Vector3(p.x, p.y, radius))
+				var left := HullabalooLand._height(surface, p - out * radius)
+				var right := HullabalooLand._height(surface, p + out * radius)
+				var top := 0.76 + 0.09 * sin(i * 0.71)
+				var low := _section(center, across, radius * _width(i, n), left, right, top, 1.35)
+				_tier(bottom, low, along, i, n, Town.RUST, Town.GROUND_HIGH)
+				bottom = low
+				if i >= inset and i <= n - 2:
+					var width := (radius - 0.92 + 0.18 * cos(i * 0.53)) * _width(i - inset, n - inset - 2)
+					var mid := (left + right) * 0.5 + top
+					var tilt := (right - left) * 0.5 * width / radius
+					var high := _section(center, across, width, mid - tilt, mid + tilt, 0.65 + 0.11 * cos(i), 0.92)
+					_tier(upper, high, along, i - inset, n - inset - 2, Town.ORANGE, Town.GROUND_HIGH.lerp(Town.CREAM, 0.32))
+					upper = high
+
+	func _width(i: int, n: int) -> float:
+		return 0.32 + 0.68 * sqrt(minf(1, mini(i, n - i) * 0.5))
+
+	func _section(p: Vector3, across: Vector3, width: float, left: float, right: float, rise: float, depth: float) -> Array[Vector3]:
+		var a := p - across * width + Vector3.UP * (left + rise)
+		var b := p + across * width + Vector3.UP * (right + rise)
+		var lip := across * 0.18
+		return [a + Vector3.DOWN * depth, a + Vector3.DOWN * 0.18, a + lip,
+			b - lip, b + Vector3.DOWN * 0.18, b + Vector3.DOWN * depth]
+
+	func _tier(last: Array[Vector3], line: Array[Vector3], along: Vector2, i: int, n: int, side: Color, cap: Color) -> void:
+		if i > 0:
+			_strip(last, line, [side, cap, cap, cap, side])
+		if i == 0 or i == n:
+			var normal := Vector3(along.x, 0, along.y) * (-1 if i == 0 else 1)
+			for j: int in range(1, 5):
+				_tri(_matte, [line[0], line[j], line[j + 1]], [normal, normal, normal], side, true, 0.5)
+
+	# The west bend faces the road. The inner curve and both cheeks cast the shadow under the span.
+	func arch() -> void:
+		var last: Array[Vector3] = []
+		for i: int in 19:
+			var angle := PI * i / 18
+			var radial := Vector3(-cos(angle), sin(angle), 0)
+			var center := Vector3(-29.45, -0.44, -17.3) + radial * (2.32 + 0.1 * sin(angle * 5))
+			center.y += 0.78 * sin(angle)
+			var thick := 0.55 + 0.13 * cos(angle * 2) + 0.08 * sin(angle * 7)
+			var front := Vector3.BACK * (0.64 + 0.11 * cos(angle * 6))
+			var inside := center - radial * thick
+			var outside := center + radial * thick
+			var bevel := radial * 0.19
+			var line: Array[Vector3] = [inside + front * 0.65, inside + bevel + front, outside - bevel + front,
+				outside + front * 0.65, outside - front * 0.65, outside - bevel - front, inside + bevel - front,
+				inside - front * 0.65, inside + front * 0.65]
+			if i > 0:
+				_strip(line, last, [Town.RUST, Town.ORANGE, Town.GROUND_HIGH, Town.GROUND_HIGH,
+					Town.GROUND_HIGH, Town.ORANGE, Town.RUST, BED])
+			last = line
+
+	func _strip(a: Array[Vector3], b: Array[Vector3], colors: Array[Color]) -> void:
+		for j: int in colors.size():
+			var edge := a[j + 1] - a[j]
+			var normal := edge.cross(b[j] - a[j]).normalized()
+			var normals := [normal, normal, normal]
+			_tri(_matte, [a[j], b[j], b[j + 1]], normals, colors[j], true, 0.4)
+			_tri(_matte, [a[j], b[j + 1], a[j + 1]], normals, colors[j], true, 0.4)
+
+
+func _clusters(surface: TriangleMesh, rocks: Array[Transform3D], ledges: Array[Vector3]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 628
+	for rock: Transform3D in rocks:
+		ledges.append(Vector3(rock.origin.x, rock.origin.z, rock.basis.y.length()))
+	for rock: Transform3D in rocks:
+		var at := Vector2(rock.origin.x, rock.origin.z)
+		var size := rock.basis.y.length()
+		# Along the skyline the old mesas and spires already stand shoulder to shoulder.
+		if at.length() < Town.WALK_M + 1.5:
+			continue
+		var nearby: Array[Vector3] = []
+		for seat: Vector3 in ledges:
+			if at.distance_squared_to(Vector2(seat.x, seat.y)) < 100:
+				nearby.append(seat)
+		var turn := rng.randf_range(0, TAU)
+		for radius: float in [0.58 * size, 0.37 * size, 0.27, 0.19]:
+			turn += rng.randf_range(0.8, 1.65)
+			for attempt: int in 10:
+				var angle := turn + attempt * 2.4
+				var p := at + Vector2.from_angle(angle) * (size * 1.12 + radius)
+				if not _room(p, radius, nearby):
+					continue
+				var y := _height(surface, p)
+				if not is_finite(y):
+					continue
+				var tall := radius * rng.randf_range(0.9, 1.4)
+				var axis := Basis(Vector3.UP, angle).scaled_local(Vector3(radius, tall, radius * 0.77))
+				stones.append(Transform3D(axis, Vector3(p.x, y, p.y)))
+				var spot := Vector3(p.x, p.y, radius)
+				nearby.append(spot)
+				ledges.append(spot)
+				break
+	if stones.is_empty():
+		return
+	var chip := MoonKit.new(Town.GROUND)
+	chip.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0, -0.32), Vector2(0.84, -0.22), Vector2(1, 0.28),
+		Vector2(0.63, 0.84), Vector2(0, 1)]), Town.ORANGE, [Town.RUST, Town.RUST, Town.ORANGE, Town.GROUND_HIGH], 7)
+	var crowd := MultiMesh.new()
+	crowd.transform_format = MultiMesh.TRANSFORM_3D
+	crowd.mesh = chip.finish()
+	crowd.instance_count = stones.size()
+	for i: int in stones.size():
+		crowd.set_instance_transform(i, stones[i])
+	var drawn := MultiMeshInstance3D.new()
+	drawn.name = "Stones"
+	drawn.multimesh = crowd
+	add_child(drawn)
+
+
+func _room(p: Vector2, radius: float, nearby: Array[Vector3]) -> bool:
+	if p.length() < Town.WALK_M + 1.6 + radius or p.distance_to(PAD) < MoonLook.CUTE_PAD_RADIUS_M + 6 + radius \
+			or p.distance_to(FIELD) < Footnotes.RADIUS_M + 7.6 + radius:
+		return false
+	if p.y < 0 and p.distance_to(Town.GROUND_AT) + radius > Town.GROUND_M - 0.3:
+		return false
+	if absf(p.x - _channel(p.y)) < 2.2 + radius:
+		return false
+	for seat: Vector3 in nearby:
+		if p.distance_to(Vector2(seat.x, seat.y)) < seat.z + radius:
+			return false
+	return true
