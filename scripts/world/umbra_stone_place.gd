@@ -45,6 +45,14 @@ void fragment() {
 	rut *= 0.24 + 0.08 * sin(spot.z * 26.0);
 	float far = smoothstep(17.0, 34.0, length(spot.xz));
 	vec3 paint = pow(COLOR.rgb, vec3(2.2)) * (1.0 - rut * tracks) * mix(1.0, ridge, COLOR.a);
+	// Wind ripples in the sand, in drifts, none in a wheel's rut or by the ring: their slope turns the light.
+	vec2 at = spot.xz;
+	float way = dot(at, vec2(0.92, 0.39)) * 9.0 + 1.6 * sin(at.y * 0.7 + at.x * 0.25) + 0.7 * sin(at.y * 1.9);
+	float drift = smoothstep(-0.1, 0.7, sin(at.x * 0.43 + 1.3) * cos(at.y * 0.37 + 0.4) + 0.35 * sin(at.x * 0.9 - at.y * 0.8));
+	drift *= tracks * smoothstep(4.6, 6.5, length(at)) * (1.0 - far) * (1.0 - smoothstep(1.3, 0.9, abs(across)) * smoothstep(2.0, 4.0, at.y));
+	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	up.xz -= vec2(0.92, 0.39) * cos(way) * 0.22 * drift;
+	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	ALBEDO = paint * (1.0 - far);
 	EMISSION = haze * level * far;
 	ROUGHNESS = 0.95;
@@ -62,6 +70,7 @@ var _scene: WalkAreaScene
 var _sky: WorldEnvironment
 var _meter: MeshInstance3D
 var _busy: bool = false
+var _hold_until: int = 0
 var _verts: int = 0
 
 
@@ -69,10 +78,10 @@ var _verts: int = 0
 
 ## How high the ground lies at `at`, meters from the stone. Never under 0 where one can walk.
 static func height(at: Vector2, for_post: int) -> float:
-	var tall: float = 0.11 * (sin(at.x * 0.35 + 0.6) * cos(at.y * 0.42) + 1.0)
+	var tall: float = 0.2 * (sin(at.x * 0.35 + 0.6) * cos(at.y * 0.42) + 1.0)
 	# Flat round the rover and the landing.
 	tall *= smoothstep(2.2, 5.0, at.distance_to(Vector2(5, 4)))
-	tall += 0.6 * ridge_part(at)
+	tall += 0.85 * ridge_part(at)
 	var off: Vector2 = (at.abs() - FLOOR_HALF).max(Vector2.ZERO)
 	# The rise is lower on the camera's side, where it would stand before the view.
 	var side: float = lerpf(0.4, 1.0, smoothstep(-6.0, 6.0, at.dot(AWAY)))
@@ -197,7 +206,7 @@ func _build_ground() -> void:
 			var at := Vector2(x, z)
 			row.append(Vector3(x, height(at, post), z))
 			var shade: float = 0.13 * noise.get_noise_2dv(at) + 0.05 * noise.get_noise_2dv(at * 5.0)
-			var color: Color = base.lerp(_scene.area.look["wall"], ridge_part(at) * 0.6)
+			var color: Color = base.lerp(_scene.area.look["wall"], ridge_part(at) * 0.85)
 			color = color.lightened(shade) if shade > 0.0 else color.darkened(-shade)
 			color.a = ridge_weight(at)
 			tint.append(color)
@@ -437,11 +446,13 @@ func _refresh() -> void:
 
 
 func _press() -> void:
-	if _busy:
+	if _busy or Time.get_ticks_msec() < _hold_until:
 		return
 	_busy = true
 	var answer: Variant = await FarmCommands.request(&"umbra_set", [post, not is_out()])
 	_busy = false
+	# The host has its answer at once: a double press must not take the meter straight in again.
+	_hold_until = Time.get_ticks_msec() + UmbraPage.HOLD_MS
 	if is_inside_tree():
 		_scene._toast(WellUI.said_by(answer))
 
