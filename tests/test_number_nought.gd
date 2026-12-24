@@ -7,6 +7,10 @@ const Yard := preload("res://tests/test_maybe_yard.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 var area: WalkArea = WalkArea.get_area(N.ID)
 
+func test_guide_points_at_the_lid() -> String:
+	var place: String = QuestGuide.place_of(P.ID, "open")
+	return "" if QuestGuide.where_is(place).get("at") == P.HATCH_AT else "The hatch arrow misses the lid."
+
 func test_doors_and_saves() -> String:
 	var why: String = area.problem()
 	var farm: Node = Offers.new()._farm()
