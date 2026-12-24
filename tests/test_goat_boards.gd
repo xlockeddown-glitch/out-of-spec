@@ -216,3 +216,107 @@ func test_read_every_repaired_note_with_the_stick() -> String:
 			return "Read again should return to the top."
 		keys._press(KEY_RIGHT)
 		return "" if keys.root.gui_get_focus_owner() == page._close else "Cannot reach Close.")
+
+func test_same_stage_book_clears_a_loose_slip_and_old_reply() -> String:
+	return await town._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var field := hub.goat_boards
+		var row := SideCase.EMPTY.merged({"stage": "home", "value": 42.0}, true)
+		GameState.side_state[G.ID] = row
+		GameState.side_changed.emit()
+		_go(hub, G.STAND + Vector2.UP)
+		field.clicks[6].activate()
+		var page := _page(hub)
+		if page == null or field.notes[0].text != "*results may …":
+			return "The torn words did not reopen."
+		for value: float in [43, -43, 31]:
+			page._shell.note.text = "A later reply"
+			row.value = value
+			GameState.farm_loaded.emit()
+			GameState.side_changed.emit()
+			var words: Array[String] = []
+			for label: Label in page._lines.get_children():
+				words.append(label.text)
+			if page._shell.note.text != "" or page.get_viewport().gui_get_focus_owner() != page._again:
+				return "Old footer or focus survived."
+			if field.notes[0].text != ("*… contain moon" if value == 43 else "") or (field.notes[0].rotation.z != 0) != (value == 43):
+				return "The stand kept a later slip."
+			if " ".join(words).contains("That slip is loose") != (value != 31) or page._stops.size() != (3 if value == 43 else 5):
+				return "Stale hint or choices on the stand."
+		return "")
+
+func test_stop_a_roll_and_load_an_earlier_book() -> String:
+	var reduced := GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	var issue: String = await town._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		if not _start(hub):
+			return "Could not start the roll."
+		var field := hub.goat_boards
+		_go(hub, G.PADS[0][0])
+		GameState.side_answer(G.ID, 11.0)
+		if field.motion == null or not field.motion.is_running():
+			return "Missing roll."
+		GameSettings.set_reduced_effects(true)
+		if field.motion.is_running() or not field.goat.global_position.is_equal_approx(Town.spot(G.START[1])) or field.boards[0].collision_layer != 1:
+			return "Stopping the roll stranded the goat or board."
+		GameState.side_state[G.ID] = SideCase.EMPTY.duplicate()
+		GameState.farm_loaded.emit()
+		await town._frames()
+		for body: StaticBody3D in field.boards + field.signs + [field.stand]:
+			if body.visible or body.collision_layer != 0:
+				return "An earlier farm kept a solid."
+		for click: Clickable in field.clicks:
+			if click.enabled or click.input_ray_pickable:
+				return "An earlier farm kept a click."
+		return "" if field.goat.transform == field.pen and field.goat == field.town.get_node("GoatPen/Goat") else "Lost the goat.")
+	GameSettings.set_reduced_effects(reduced)
+	return issue
+
+func test_repeated_presses_through_repairs() -> String:
+	for device: int in 3:
+		var issue: String = await town._on(_repairs.bind(device))
+		if issue != "":
+			return issue
+	return ""
+
+func _repairs(hub: HullabalooHub, _left: Array[String], device: int) -> String:
+	if not _start(hub):
+		return "Missing repair start."
+	for q: int in 3:
+		_go(hub, G.PADS[q][[0, 1, 0][q]])
+		if not GameState.side_answer(G.ID, Solo.RIGHT[q]).ok:
+			return "Could not bring the goat home."
+	_go(hub, G.STAND + Vector2.UP)
+	var keys := Keys.new()
+	keys.root = hub.get_tree().root
+	hub.goat_boards.clicks[6].activate()
+	var page := _page(hub)
+	if page == null:
+		return "Missing stand."
+	var start := GameClock.elapsed_days
+	for step: Array in [[1, 43], [1, -43], [2, 141], [1, 53], [1, -53], [2, 152], [1, 63]]:
+		await town._frames(3)
+		page._hold_until = 0
+		for i: int in step[0]:
+			keys._press(KEY_DOWN, JOY_BUTTON_DPAD_DOWN if device == 1 else -1)
+		await town._frames(3)
+		var target := keys.root.gui_get_focus_owner()
+		if target != page._stops[1 + step[0]]:
+			return "Could not reach the slip for %s." % step[1]
+		if device == 2:
+			var point := target.get_global_rect().get_center()
+			for press: int in 2:
+				for down: bool in [true, false]:
+					var event := InputEventMouseButton.new()
+					event.button_index = MOUSE_BUTTON_LEFT
+					event.position = point
+					event.global_position = point
+					event.pressed = down
+					keys.root.push_input(event, true)
+		else:
+			for press: int in 2:
+				keys._press(KEY_ENTER, JOY_BUTTON_A if device == 1 else -1)
+		if GameState.side_state[G.ID].value != step[1] or page.is_queued_for_deletion() or keys.root.gui_get_focus_owner() != page._again:
+			return "Double press failed for device %d at %s." % [device, step[1]]
+		if step[1] == 53 and hub.goat_boards.notes[0].text != "*frame costs extra":
+			return "Lost the earlier repair."
+	return "" if is_equal_approx((GameClock.elapsed_days - start) * 24, 2) and QuestEngine.is_done(GameState, G.ID) else "Wrong cost for two torn slips."

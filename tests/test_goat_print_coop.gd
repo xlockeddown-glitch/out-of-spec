@@ -122,7 +122,7 @@ func _race(farm: Node, a: Node, b: Node, action: StringName, pair: Array, xp: in
 	var won: Variant = pair[0] if row.by == net._id(a) else pair[1]
 	if action == ANSWER and row.value != won:
 		return false
-	var hours: int = int(action == ANSWER and won == 12.0)
+	var hours: int = int(action == ANSWER and won in [12.0, 42.0, 43.0])
 	return writes.size() == count + 1 and absf((GameClock.elapsed_days - before) * 24 - hours) < 1e-7 \
 		and farm.lab_xp == earned + xp and int(first[0].ok) + int(second[0].ok) == int(hours == 0)
 
@@ -204,3 +204,50 @@ func test_friend_rolls_back_after_the_sender_leaves() -> String:
 				return "The guest still sees a bite."
 			Town.stand(farm, net._id(friend), _at(11))
 			return "" if net._ask(friend, ANSWER, [ID, 111.0]).ok else "Friend could not retry."))
+
+func test_two_guests_fit_different_slips() -> String:
+	for pair: Array in [[43.0, 41.0], [41.0, 43.0], [42.0, 43.0]]:
+		var issue: String = net._play(_slips.bind(pair))
+		if issue != "":
+			return issue
+	return ""
+
+func _slips(farm: Node, guest: Node, pair: Array) -> String:
+	_offer(farm)
+	var who: String = net._id(guest)
+	Town.stand(farm, who, HullabalooHub.PRU_AT)
+	net._ask(guest, STEP, [ID, "talk"])
+	for code: float in [11, 22, 31]:
+		Town.stand(farm, who, _at(code))
+		if not net._ask(guest, ANSWER, [ID, code]).ok:
+			return "Could not reach the stand."
+	var friend: Node = net._join()
+	if friend == null:
+		return "Second repairer missing."
+	CoopSession.players.assign(net._host_end.players)
+	Town.stand(farm, who, GoatPrint.STAND + Vector2.UP)
+	Town.stand(farm, net._id(friend), GoatPrint.STAND + Vector2.DOWN)
+	if not _race(farm, guest, friend, ANSWER, pair, 0):
+		return "More than one slip changed the farm for %s." % [pair]
+	net._host_sync.send_farm()
+	if not net._both(func() -> bool:
+		return guest.commands.state.side_state == farm.side_state and friend.commands.state.side_state == farm.side_state):
+		return "The two repairers saw different slips."
+	var row: Dictionary = farm.side_state[ID]
+	if row.value == 41:
+		return "" if row.stage == "first_back" else "The portrait did not stick."
+	var first: Node = guest if row.by == who else friend
+	var other: Node = friend if first == guest else guest
+	first.leave()
+	if not net._both(func() -> bool: return row.by not in net._host_end.players):
+		return "The first repairer did not leave."
+	CoopSession.players.assign(net._host_end.players)
+	GameClock.elapsed_days += 1
+	var now := GameClock.elapsed_days
+	if not net._ask(other, STEP, [ID, "open"]).ok or farm.side_state[ID].value != -row.value:
+		return "The remaining repairer could not lift yesterday's slip."
+	var old := _snapshot(farm)
+	net._ask(other, ANSWER, [ID, 41.0])
+	if _snapshot(farm) != old or not net._ask(other, ANSWER, [ID, 141.0]).ok or GameClock.elapsed_days != now:
+		return "A stale repair won or a fresh repair cost time."
+	return ""
