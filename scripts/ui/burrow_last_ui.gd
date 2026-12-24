@@ -12,7 +12,7 @@ var _replies: Array = []
 var _age: float = 0.0
 var _closing: bool = false
 var _hold: float = 0.0
-var _stick_held: bool = false
+var _pushed: Dictionary[int, bool] = {}
 var _blocked_before: bool
 var _focus_before: Control
 var _panel := PanelContainer.new()
@@ -121,11 +121,15 @@ func _input(event: InputEvent) -> void:
 	if _closing:
 		return
 	if event is InputEventJoypadMotion:
-		# A held stick sends many events. It moves the focus once.
-		var held: bool = absf(event.axis_value) >= 0.5
-		if event.axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y] or held == _stick_held:
+		# A held stick sends many events, on both axes. Each push moves the focus once.
+		if event.axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
 			return
-		_stick_held = held
+		var held: bool = absf(event.axis_value) >= 0.5
+		if held == _pushed.get(event.axis, false):
+			return
+		_pushed[event.axis] = held
+		if not held or _pushed.values().count(true) > 1:
+			return  # Let go, or a second axis joining the same push.
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return

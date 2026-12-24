@@ -1444,12 +1444,14 @@ func _on_land(at: Vector3) -> bool:
 	return maxf(absf(at.x), absf(at.z)) <= Terrain.HALF_M and not Terrain.is_deep(Vector2(at.x, at.z))
 
 
-## True if `what` changed and MOVING_MS went by, or STILL_MS did.
+## True if `what` changed and MOVING_MS went by, or STILL_MS did. Who is in the first talk at
+## Burrow End goes along with the steps, so a change in that counts too.
 func _is_due(what: Variant, now: int) -> bool:
-	if now - _sent_at < (STILL_MS if hash(what) == _sent_hash else MOVING_MS):
+	var mark: int = hash([what, session.burrow_reading, session.burrow_readers])
+	if now - _sent_at < (STILL_MS if mark == _sent_hash else MOVING_MS):
 		return false
 	_sent_at = now
-	_sent_hash = hash(what)
+	_sent_hash = mark
 	return true
 
 

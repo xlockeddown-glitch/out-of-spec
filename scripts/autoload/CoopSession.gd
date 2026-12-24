@@ -104,6 +104,8 @@ const PULSE_MS: int = 1500
 ## [PLACEHOLDER]. ENet goes on sending each piece, less and less often, and hands over nothing until the
 ## oldest is there. Twenty-five clocks sent into a gap of 8 s held the friend up for 10 s more.
 const HOLD_BACK_MS: int = 1500
+## How long after the invitation to the first talk a step without the mark may still be older than it. [PLACEHOLDER]
+const BURROW_SIT_GRACE_MS: int = 2000
 ## ENet takes answers that come later than the last ones for a full line, and holds back: it throws
 ## poses away before they are sent and lets one packet of the rest out at a time. On Wi-Fi that is only
 ## uneven, or after a farm that took a moment to load, it did so for many seconds, and a walker
@@ -142,6 +144,10 @@ var burrow_reading: bool = false
 var burrow_readers: Array[String] = []
 ## Guest: somebody is, by the host's last word.
 var burrow_talk_on: bool = false
+## Host: who sat down first, and until when a walking update without the mark is taken as older
+## than the invitation. A friend with a page open must not lose the talk to it.
+var _burrow_sitter: String = ""
+var _burrow_sat_until: int = 0
 ## Host: peer's player -> when a refusal of it was last logged.
 var _noted_at: Dictionary = {}
 ## A connection gets this long to be let in, and a command to be answered.
@@ -320,9 +326,11 @@ func tell_rover(rover_id: String, driver_id: String, pose: Array) -> void:
 ## The host takes attendance at the press. A snapshot, including a late join, cannot invite.
 func invite_burrow(inside: Array, sitter: String) -> void:
 	burrow_readers.assign([sitter])
+	_burrow_sitter = sitter
+	_burrow_sat_until = Time.get_ticks_msec() + BURROW_SIT_GRACE_MS
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
-			_send(id, [BURROW_SIT, _links[id]["player"] in inside])
+			_send(id, [BURROW_SIT, _links[id]["player"] in inside, _links[id]["player"] == sitter])
 	_burrow_notice(_local_id() in inside)
 
 
@@ -355,10 +363,13 @@ func tell_walkers(poses: Dictionary) -> void:
 		if pose.size() == 6 and pose[5] == BurrowEnd.ID and (burrow_reading if who == _local_id() else who in burrow_readers):
 			reading.append(who)
 	burrow_readers = reading
-	var message: PackedByteArray = var_to_bytes([WALKERS, poses] if reading.is_empty() else [WALKERS, poses, true])
+	var quiet: PackedByteArray = var_to_bytes([WALKERS, poses])
+	var marked: PackedByteArray = quiet if reading.is_empty() else var_to_bytes([WALKERS, poses, true])
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
-			_put(id, message, false)
+			# Nobody is told of their own reading: they would wait for themselves.
+			var others: bool = reading.any(func(who: String) -> bool: return who != _links[id]["player"])
+			_put(id, marked if others else quiet, false)
 
 
 ## Host: tells every guest who is riding as a passenger in which farm rover
@@ -654,9 +665,13 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 		# The shape is the sender's to get right; where it says it is, is judged later.
 		if not CoopWalkers.is_shape(message[1]):
 			return false
-		burrow_readers.erase(link["player"])
 		if message.size() == 3 and message[2] and message[1].size() == 6 and message[1][5] == BurrowEnd.ID:
-			burrow_readers.append(link["player"])
+			if not link["player"] in burrow_readers:
+				burrow_readers.append(link["player"])
+			if link["player"] == _burrow_sitter:
+				_burrow_sitter = ""  # They have the invitation: from here on, no mark means done.
+		elif link["player"] != _burrow_sitter or now > _burrow_sat_until:
+			burrow_readers.erase(link["player"])
 		walked.emit(link["player"], message[1])
 		return true
 	if not reliable:
@@ -835,9 +850,9 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		_farm_commands().guest = true
 		joined.emit(message[1])
 		return true
-	if _is_shape(message, [BURROW_SIT, TYPE_BOOL]):
+	if _is_shape(message, [BURROW_SIT, TYPE_BOOL, TYPE_BOOL]):
 		if _accepted:
-			burrow_talk_on = true
+			burrow_talk_on = not message[2]  # The one who sat down has the chair.
 			_burrow_notice(message[1])
 		return true
 	if _is_shape(message, [RECALL, TYPE_STRING]):
@@ -973,6 +988,7 @@ func _close() -> void:
 	burrow_readers.clear()
 	burrow_reading = false
 	burrow_talk_on = false
+	_burrow_sitter = ""
 	_forget_places()
 	if _own_id != "":
 		_farm_commands().remote = Callable()

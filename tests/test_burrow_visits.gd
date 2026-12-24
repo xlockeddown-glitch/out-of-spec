@@ -351,8 +351,11 @@ func test_the_first_sitting_over_the_wire() -> String:
 		var invited: Array = []
 		var called: Array = []
 		var writes: Array = []
+		var taken: Dictionary = {}
 		for end: Node in [wire._host_end, guest, other, outside]:
-			end.commands.state.burrow_invited.connect(func() -> void: invited.append(wire._id(end)))
+			end.commands.state.burrow_invited.connect(func() -> void:
+				invited.append(wire._id(end))
+				taken[wire._id(end)] = end.burrow_talk_goes_on())
 			end.commands.state.phone_message.connect(func(line: String) -> void:
 				if line == BurrowCase.line("visit/phone"):
 					called.append(wire._id(end)))
@@ -372,6 +375,21 @@ func test_the_first_sitting_over_the_wire() -> String:
 		before["burrow_end_state"]["last"] = 12
 		if farm.farm_to_dict() != before or not wire._sent(farm, guest.commands.state):
 			return "Changed more than last, or the guest did not receive it."
+		# Everybody but the one who sat down is told that the chair is taken, then and in every update after it.
+		var sitter: Node = guest if a[0].ok else other
+		for end: Node in [wire._host_end, guest, other]:
+			if taken[wire._id(end)] != (end != sitter):
+				return "%s heard the wrong thing about the chair." % wire._id(end)
+		var sat: Array = wire._host_walkers().in_area[wire._id(sitter)].pose + [BurrowEnd.ID]
+		sitter.burrow_reading = true
+		sitter.walk(sat)
+		if not wire._both(func() -> bool: return wire._host_end._burrow_sitter == ""):
+			return "The sitter's own mark never came."
+		outside.burrow_talk_on = false
+		sitter.burrow_talk_on = true
+		wire._host_end.tell_walkers({ wire._id(sitter): sat })
+		if not wire._both(func() -> bool: return outside.burrow_talk_on and not sitter.burrow_talk_on):
+			return "A player waits for their own reading, or a friend was not told of it."
 		# A reader who was not the sitter is still there when the sitter leaves.
 		var reader: Node = other if a[0].ok else guest
 		var who: String = wire._id(reader)
@@ -406,10 +424,84 @@ func test_only_yes_or_no_goes_over_the_wire() -> String:
 			wire._host_end._host_read(wire._host_end._links.keys()[0], var_to_bytes([CoopSession.WALK, pose, mark]), Time.get_ticks_msec(), false)
 			if not wire._host_end.burrow_readers.is_empty():
 				return "Took %s for a reading mark." % [mark]
-		for bad: Array in [[CoopSession.BURROW_SIT, ["player_1"]], [CoopSession.BURROW_SIT, 1], [CoopSession.WALKERS, {}, ["player_1"]]]:
+		for bad: Array in [[CoopSession.BURROW_SIT, ["player_1"], false], [CoopSession.BURROW_SIT, true, "player_1"], [CoopSession.BURROW_SIT, true], [CoopSession.WALKERS, {}, ["player_1"]]]:
 			if guest._guest_read(var_to_bytes(bad)) or guest.burrow_talk_on:
 				return "The guest took %s." % [bad]
 		return "")
+
+
+## Steps sent before the invitation came carry no mark. They must not end the talk for a friend who
+## still has a page open; the first step with the mark, or two seconds, ends that patience.
+func test_older_steps_do_not_undo_the_invitation() -> String:
+	var wire := Wire.new()
+	return wire._play(func(_farm: Node, guest: Node) -> String:
+		var who: String = wire._id(guest)
+		var host: Node = wire._host_end
+		var pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0, BurrowEnd.ID]
+		var step: Callable = func(marked: bool, later: int) -> bool:
+			host._links.values()[0]["tokens"] = 40.0
+			host._host_read(host._links.keys()[0], var_to_bytes([CoopSession.WALK, pose] + ([true] if marked else [])), Time.get_ticks_msec() + later, false)
+			return who in host.burrow_readers
+		host.invite_burrow([who], who)
+		if not step.call(false, 0):
+			return "A step older than the invitation ended the talk."
+		if not step.call(true, 0) or step.call(false, 0):
+			return "After the first mark, a step without it means done."
+		host.invite_burrow([who], who)
+		if step.call(false, CoopSession.BURROW_SIT_GRACE_MS + 100):
+			return "The host waits for ever for a sitter who never read."
+		# Starting or stopping to read is news: standing still, it goes out at once and not a second later.
+		var walkers: Node = wire._host_walkers()
+		var now: int = Time.get_ticks_msec() + 100000
+		var sent: Array = [walkers._is_due([1], now), walkers._is_due([1], now + CoopWalkers.MOVING_MS)]
+		host.burrow_readers.append(who)
+		sent.append(walkers._is_due([1], now + CoopWalkers.MOVING_MS))
+		host.burrow_reading = true
+		sent.append(walkers._is_due([1], now + CoopWalkers.MOVING_MS * 2))
+		host.burrow_reading = false
+		host.burrow_readers.clear()
+		return "" if sent == [true, false, true, true] else "Sent at the wrong times: %s." % [sent])
+
+
+## A guest's own room, told by the host's message alone: whoever sat down first has the chair, also when
+## a page was open at that moment, and a friend standing near it is not put into it.
+func test_a_guest_who_sat_down_first_has_the_chair() -> String:
+	var was: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, "player_2"])
+	var why: String = Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+		var visit: BurrowEndVisit = scene.visit
+		var at: Vector3 = scene.area.cell_to_world(BurrowEnd.CELLS["chairs"])
+		_clock(21, 19.0)
+		GameState.burrow_end_state = _signed()
+		GameState.burrow_end_state["last"] = 21
+		for how: String in ["first", "first, page open", "second", "not asked"]:
+			_stand(scene, "chairs")
+			CoopWalkers.enter_area("player_2", BurrowEnd.ID, [at.x, at.y, at.z, 0.0, 0.0])
+			scene._show_friends(1.0)
+			var first: bool = how.begins_with("first")
+			scene.keypad_panel.visible = how.ends_with("open")
+			visit._asked = how != "not asked"
+			CoopSession._accepted = true
+			var read: bool = CoopSession._guest_read(var_to_bytes([CoopSession.BURROW_SIT, true, first]))
+			visit._asked = false  # The answer to the press comes after it.
+			scene.keypad_panel.hide()
+			visit._process(0.0)
+			CoopSession._accepted = false
+			CoopSession.burrow_talk_on = false
+			if not read or not is_instance_valid(visit.panel):
+				return how + ": no talk."
+			var sits: Array = [scene.walker.model.is_seated(), scene.friends["player_2"].is_seated()]
+			visit.panel.free()
+			visit._again_ms = 0
+			visit._invited = false
+			if sits != [first, not first]:
+				return "%s: seated are %s." % [how, sits]
+		return "")
+	CoopSession._accepted = false
+	CoopSession.burrow_talk_on = false
+	CoopWalkers.leave_area("player_2")
+	CoopSession.players.assign(was)
+	return why
 
 
 ## Whatever ends the scene in the middle, this player gets everything back.

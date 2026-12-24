@@ -34,6 +34,7 @@ var _after := ""
 var _waiting := false
 var _asked := false
 var _invited := false
+var _first := false
 var _hint_place := ""
 var _origin: Vector3
 var _aim := Node3D.new()
@@ -172,6 +173,7 @@ func _ask() -> void:
 
 func _invite() -> void:
 	_invited = true
+	_first = _asked and not CoopSession.burrow_talk_goes_on()
 	if QuestsUI.other_panel_open(get_tree()):
 		_waiting = true
 	else:
@@ -185,7 +187,7 @@ func _talk(first: bool) -> void:
 	_after = ""
 	_begin()
 	_scene._hint.hide()  # The room's own line waits until the talk is over.
-	_taken = CoopSession.burrow_talk_goes_on() or (first and not _asked)
+	_taken = CoopSession.burrow_talk_goes_on() or (first and not _first)
 	var greeting: PackedStringArray = BurrowVisits.lin_line(GameState).split(": ", true, 1)
 	if not _still:
 		for child: Node in _room.get_children():
@@ -425,7 +427,7 @@ func _process(delta: float) -> void:
 		_after = ""
 	if _waiting and not QuestsUI.other_panel_open(get_tree()):
 		_waiting = false
-		if CoopSession.burrow_talk_goes_on():
+		if _first or CoopSession.burrow_talk_goes_on():  # Whoever sat down first gets the talk in any case.
 			_talk(true)
 	if not touring and not is_instance_valid(panel):
 		return

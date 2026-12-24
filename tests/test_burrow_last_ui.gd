@@ -111,13 +111,16 @@ func test_answers_wait_the_stick_steps_once_and_the_pace() -> String:
 		var why: String = ""
 		if not panel._buttons[1].visible or not panel._replies.is_empty():
 			why = "A second press picked an answer."
-		for push: Array in [[0.6, 1], [0.9, 1], [1.0, 1], [0.1, 1], [0.8, 2], [0.0, 2], [-0.9, 1]]:
+		# A real stick reports both axes. The other one wobbling, or joining in, is still the same push.
+		for push: Array in [[0.6, 1], [0.9, 1], [1.0, 1], [0.1, 1], [0.8, 2], [0.2, 2, JOY_AXIS_LEFT_X], [0.9, 2], [0.7, 2, JOY_AXIS_LEFT_X],
+				[1.0, 2], [0.0, 2, JOY_AXIS_LEFT_X], [0.9, 2], [0.0, 2], [-0.9, 1], [0.1, 1, JOY_AXIS_LEFT_X], [-1.0, 1], [0.0, 1],
+				[0.8, 2, JOY_AXIS_LEFT_X], [1.0, 2, JOY_AXIS_LEFT_X], [0.0, 2, JOY_AXIS_LEFT_X], [-0.7, 1, JOY_AXIS_LEFT_X]]:
 			var stick := InputEventJoypadMotion.new()
-			stick.axis = JOY_AXIS_LEFT_Y
+			stick.axis = push[2] if push.size() > 2 else JOY_AXIS_LEFT_Y
 			stick.axis_value = push[0]
 			panel._input(stick)
 			if why == "" and root.gui_get_focus_owner() != panel._buttons[push[1]]:
-				why = "The stick at %s is on the wrong answer." % push[0]
+				why = "The stick at %s is on the wrong answer." % [push]
 		panel.free()
 		return why)
 
