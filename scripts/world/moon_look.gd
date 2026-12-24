@@ -80,6 +80,8 @@ const TUNNEL_GRATE := Color(0.30, 0.32, 0.35)
 ## The deep decks' paint in the cute look (DeepDeckLook): Phobos' is slate and amber, Deimos' store is pale and rust.
 const PHOBOS_DEEP: Dictionary = { "floor": Color(0.37, 0.385, 0.42), "seam": Color(0.10, 0.10, 0.125), "bolt": Color(0.56, 0.55, 0.54),
 		"wall": Color(0.33, 0.37, 0.45), "foot": Color(0.18, 0.19, 0.23), "trim": Color(0.95, 0.64, 0.34), "cap": Color(0.24, 0.27, 0.34) }
+const PHOBOS_DEEP2: Dictionary = { "floor": Color(0.335, 0.37, 0.415), "seam": Color(0.085, 0.10, 0.14), "bolt": Color(0.61, 0.61, 0.60),
+		"wall": Color(0.31, 0.37, 0.46), "foot": Color(0.16, 0.19, 0.24), "trim": Color(0.98, 0.54, 0.27), "cap": Color(0.22, 0.26, 0.34) }
 const DEIMOS_DEEP: Dictionary = { "floor": Color(0.48, 0.50, 0.53), "seam": Color(0.14, 0.14, 0.17), "bolt": Color(0.68, 0.64, 0.58),
 		"wall": Color(0.45, 0.45, 0.47), "foot": Color(0.24, 0.24, 0.28), "trim": Color(0.79, 0.36, 0.24), "cap": Color(0.27, 0.285, 0.33) }
 const TUNNEL_PIPE_WARM: Color = ScopeTheme.TERRA
