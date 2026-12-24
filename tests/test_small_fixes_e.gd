@@ -44,9 +44,24 @@ func test_share_line_reaches_both_ticks_and_skips_the_words() -> String:
 				problem = "The share line should reach both ticks."
 				break
 			for piece: Vector2 in pieces:
-				for band: Rect2 in strip.text_bands():
-					if piece.x < band.end.y and piece.y > band.position.y:
-						problem = "The share line crosses a text row."
+				for word: Dictionary in strip.words():
+					var box: Rect2 = strip.word_box(word)
+					var x: float = strip.x_of(strip.share)
+					if x + 2.0 > box.position.x and x - 2.0 < box.end.x and piece.x < box.end.y and piece.y > box.position.y:
+						problem = "At %.2f the share line crosses '%s'." % [strip.share, word.said]
+		# Beside the heading the line runs on through the middle, and is not only a tick at each edge.
+		var title: Rect2 = Rect2()
+		for word: Dictionary in strip.words():
+			if word.said == strip.heading():
+				title = strip.word_box(word).grow(strip.LINE_WIDE)
+		for k: int in range(500, 1001):
+			strip.lay(k / 1000.0, mars)
+			var x: float = strip.x_of(strip.share)
+			var longest: float = 0.0
+			for piece: Vector2 in strip.share_lines():
+				longest = maxf(longest, piece.y - piece.x)
+			if (x < title.position.x or x > title.end.x) and longest < strip.size.y * 0.25:
+				problem = "At %.3f the share line's longest piece is only %.0f px." % [strip.share, longest]
 	strip.free()
 	return problem
 
@@ -188,6 +203,27 @@ func test_port_rows_keep_the_buttons_still() -> String:
 			CoopSession.players.assign(players)
 			return "" if fits else "The port's match title or holding status wraps at normal text size."
 		)
+	)
+
+
+## The cells have no place yet when the list is first drawn: its lines must be drawn again after that.
+func test_the_empty_rows_are_ruled_as_soon_as_the_page_opens() -> String:
+	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
+	return await ui._in_room(ElevatorRooms.LOBBY_ID, "ordered", func(scene: WalkAreaScene) -> String:
+		GameState.elevator_state.readings.clear()
+		var drawn: Array = []
+		scene.child_entered_tree.connect(func(child: Node) -> void:
+			if child is ElevatorPortUI:
+				child.ready.connect(func() -> void:
+					child._grid.draw.connect(func() -> void: drawn.assign(child._empty_row_lines()))))
+		var page := await ui._open(scene, "port") as ElevatorPortUI
+		if page == null:
+			return "The lobby port did not open."
+		await ui._world._frames(3)
+		var apart: Dictionary = {}
+		for y: float in drawn:
+			apart[roundi(y)] = true
+		return "" if apart.size() == ElevatorPortUI.ROWS else "The page drew its %d free rows at %s." % [ElevatorPortUI.ROWS, drawn]
 	)
 
 
@@ -351,9 +387,9 @@ func _shaft_peeks_over_wall(camera: Camera3D, parts: Array[Node], wall: Vector3)
 	return ""
 
 
-func _shaft_covers_gap(camera: Camera3D, parts: Array[Node], gate_z: float) -> String:
-	for x: float in [-1.05, -0.5, 0.0, 0.5, 1.05]:
-		for y: float in [0.85, 1.15, 1.45]:
+func _shaft_covers_gap(camera: Camera3D, parts: Array[Node], gate_z: float, xs: Array, ys: Array) -> String:
+	for x: float in xs:
+		for y: float in ys:
 			var point := Vector3(x, y, gate_z)
 			var direction: Vector3 = camera.project_ray_normal(camera.unproject_position(point))
 			var covered: bool = false
@@ -390,7 +426,7 @@ func test_the_lobby_shaft_is_hidden_above_the_gate() -> String:
 		var problem: String = _shaft_peeks_over_wall(scene.camera, parts, Vector3(0, ElevatorRoom.WALL_M, -half))
 		if problem != "":
 			return problem
-		return _shaft_covers_gap(scene.camera, parts, -half)
+		return _shaft_covers_gap(scene.camera, parts, -half, [-1.05, -0.5, 0.0, 0.5, 1.05], [0.85, 1.15, 1.45])
 	)
 
 
@@ -412,7 +448,7 @@ func test_the_car_shaft_stays_under_the_wall_through_the_ride() -> String:
 			moved = moved or room.shaft._rock[0].mesh != first
 			var problem: String = _shaft_peeks_over_wall(scene.camera, parts, Vector3(0, wall_top, -2.95))
 			if problem == "":
-				problem = _shaft_covers_gap(scene.camera, parts, ElevatorProps.GATE_Z)
+				problem = _shaft_covers_gap(scene.camera, parts, ElevatorProps.GATE_Z, [-1.4, -1.05, -0.5, 0.0, 0.5, 1.05, 1.4], [0.85, 1.45, 1.9, 2.3])
 			if problem != "":
 				return "At %s m, %s" % [room.shaft.height_m, problem]
 		return "" if moved and is_equal_approx(room.shaft.height_m, ElevatorCase.height_of(ElevatorCase.TOP)) else "The rock did not move from the lobby to the top."
