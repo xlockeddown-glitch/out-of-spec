@@ -71,6 +71,8 @@ func build(parent: WalkAreaScene) -> void:
 	_refresh()
 
 func _process(_delta: float) -> void:
+	if is_instance_valid(_pim) and not Q.pim_in_gallery(GameState):
+		_pim.free()
 	var at: Vector3 = scene.area.cell_to_world(G.CELLS.tubes)
 	var near: bool = scene.walker.position.distance_to(at) < 1.9
 	for friend: Node3D in scene.friends.values():
@@ -94,6 +96,8 @@ func _refresh() -> void:
 func reveal(nook: int, running: bool = false) -> void:
 	if is_instance_valid(_pim):
 		_pim.free()
+	if not Q.pim_in_gallery(GameState):
+		return
 	_pim = NpcFigure.make(BreakfastCase.KEEPER, true)
 	_pim.position = scene.area.cell_to_world(G.CELLS[str(nook)]) + Vector3(0.42, 0, -0.21)
 	_pim.rotation.y = -3 * PI / 4

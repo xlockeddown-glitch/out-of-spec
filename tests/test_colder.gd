@@ -131,6 +131,10 @@ func test_pim_has_one_place() -> String:
 	GameState.second_state[SomewhereCase.KEY] = SomewhereCase.clean()
 	GameState.quest_state = {SecondCase.QUEST_ID: {}}
 	GameState.breakfast_stage = ""
+	var main := preload("res://scripts/main_farm.gd").new()
+	var out := CoopWalkers.out.duplicate(true)
+	var pim := ClaimPatch.ground(SecondCase.spot(BreakfastCase.KEEPER))
+	CoopWalkers.stand(GameState.local_player_id, pim)
 	var ship := QuillShip.build()
 	(Engine.get_main_loop() as SceneTree).root.add_child(ship)
 	var why: String = ""
@@ -143,16 +147,28 @@ func test_pim_has_one_place() -> String:
 				GameClock.elapsed_days = GameClock.elapsed_at_hour(7, minute / 60.0)
 				ship._process(0)
 				var away: bool = stage in ["agreed", "halved", "bolted"] or (stage == "found" and minute in [600, 959])
+				for child: String in ["NameTag", "CuteBlobShadow"]:
+					if ship._pim.get_node(child).is_visible_in_tree() == away:
+						why = "Wrong ship " + child
+				if main._second_target().get("who", "") != ("" if away else BreakfastCase.KEEPER):
+					why = "Wrong ship prompt at %s, %d." % [stage, minute]
 				if Q.pim_in_gallery(GameState) != away or ship._away.visible != away or ship._pim.visible == away or (away and ship._pim.get_node("Solid").collision_layer != 0):
 					why = "Lost Pim at %s, %s, %d." % [choice, stage, minute]
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+		CoopWalkers.stand(GameState.local_player_id, pim + Vector3.LEFT)
+		if main._second_target().get("who") != SecondCase.CLOCK_KEEPER:
+			why = "The board took Ballast's prompt."
+		CoopWalkers.stand(GameState.local_player_id, pim)
+		GameState.quest_state[BreakfastCase.QUEST_ID] = {"done": -1}
 		for busy: String in ["offered", "read_one", "read_two"]:
 			GameState.breakfast_stage = busy
 			GameState.breakfast_changed.emit()
-			if Q.pim_in_gallery(GameState) or not ship._pim.visible:
+			if Q.pim_in_gallery(GameState) or not ship._pim.visible or main._second_target().get("second") != "breakfast":
 				why = "Breakfast lost Pim."
 		GameState.breakfast_stage = ""
 	ship.free()
+	main.free()
+	CoopWalkers.out = out
 	GameState.side_state = held[0]
 	GameState.second_state = held[1]
 	GameState.quest_state = held[2]

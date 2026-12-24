@@ -86,14 +86,15 @@ func _walk(yard: RefCounted) -> String:
 			if hit.is_empty() or hit.position.y < point.y - 0.001:
 				why += " Floating foot at %s." % point if why.length() < 350 else ""
 	var room: LowerGalleryRoom = hall.get_node("Area_lower_gallery/LowerGalleryRoom")
+	var saved: Array = [GameClock.elapsed_days, GameState.second_state, GameState.breakfast_stage]
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+	GameState.breakfast_stage = ""
 	for stage: String in ["bolted", "found"]:
 		GameState.side_state[Q.ID].stage = stage
 		GameState.side_changed.emit()
 		if not is_instance_valid(room._pim) or (room._pim.speed_mps > 0) != (stage == "bolted"):
 			why = "Missing dash or reveal."
-	var saved: Array = [GameClock.elapsed_days, GameState.second_state, GameState.breakfast_stage, GameState.side_state.duplicate(true)]
-	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
-	GameState.breakfast_stage = ""
+	saved.append(GameState.side_state.duplicate(true))
 	var nook: int = Q.daily_nook(GameState, 7)
 	for choice: String in SomewhereCase.CHOICES:
 		GameState.second_state = {SomewhereCase.KEY: {"choice": choice}}
@@ -106,6 +107,17 @@ func _walk(yard: RefCounted) -> String:
 		room.use(str(nook))
 		if hall._hint.text != Q.line(choice) or not is_instance_valid(room._pim) or saved[3] != GameState.side_state:
 			why = "Wrong daily reveal."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 16)
+		room._process(0)
+		if is_instance_valid(room._pim):
+			why = "Pim stayed behind after returning to the ship."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
+		room.use(str(nook))
+		GameState.breakfast_stage = "offered"
+		room._process(0)
+		if is_instance_valid(room._pim):
+			why = "Pim missed breakfast."
+		GameState.breakfast_stage = ""
 	GameClock.elapsed_days = saved[0]
 	GameState.second_state = saved[1]
 	GameState.breakfast_stage = saved[2]
