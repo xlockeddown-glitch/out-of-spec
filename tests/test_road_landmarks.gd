@@ -5,7 +5,8 @@ const FARM: PackedScene = preload("res://scenes/main_farm.tscn")
 const WORLD: String = "WorldView/WorldViewport/World"
 const PADS: Array[Vector3] = [GameState.VALLES_PAD, GameState.OLYMPUS_PAD, GameState.POLAR_PAD]
 const GATES: Array[String] = ["CanyonRoad", "ClimbTrack", "PolarTrack"]
-const SEEDS: Array[int] = [0, 7, 99]
+## 297 pushes the polar rock right up to the kept lane.
+const SEEDS: Array[int] = [0, 7, 99, 297]
 
 
 func _gate(i: int) -> Node3D:
