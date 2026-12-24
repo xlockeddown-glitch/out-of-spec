@@ -320,11 +320,18 @@ func test_the_older_cases_and_the_ending_run_with_the_yard_shut_and_open() -> St
 func test_the_gate_lets_out_beside_a_parked_rover() -> String:
 	var spot: Vector2 = _flat(MaybeShed.gate_spot())
 	var pad := Vector2(MaybeShed.PARK_PAD_SIZE.x, MaybeShed.PARK_PAD_SIZE.z) * 0.5
-	# The rover's own box, turned any way, with its middle anywhere on the pad.
+	# The rover's own box, turned any way, wherever it still touches the pad: that is parked.
+	var on_pad := PackedVector2Array([-pad, Vector2(pad.x, -pad.y), pad, Vector2(-pad.x, pad.y)])
 	for turn: int in 24:
-		for x: int in range(-4, 5):
-			for z: int in range(-4, 5):
-				var middle: Vector2 = MaybeShed.PARK_AT + pad * Vector2(x, z) / 4.0
+		for x: int in range(-16, 17):
+			for z: int in range(-16, 17):
+				var from_pad := Vector2(x, z) * 0.25
+				var middle: Vector2 = MaybeShed.PARK_AT + from_pad
+				var body := PackedVector2Array()
+				for corner: Vector2 in [Vector2(-0.8, -1.2), Vector2(0.8, -1.2), Vector2(0.8, 1.2), Vector2(-0.8, 1.2)]:
+					body.append(from_pad + corner.rotated(-TAU * turn / 24.0))
+				if Geometry2D.intersect_polygons(on_pad, body).is_empty():
+					continue
 				var off: Vector2 = (spot - middle).rotated(TAU * turn / 24.0).abs() - Vector2(0.8, 1.2)
 				if off.max(Vector2.ZERO).length() < WALKER_M:
 					return "A rover at %s stands on the gate's spot." % middle
@@ -429,7 +436,8 @@ func test_the_camera_sees_the_player_all_over_the_yard() -> String:
 		var parts: Array = []  # [name, where, its triangles, always in the way of every cell?]
 		for part: MeshInstance3D in scene._root.find_children("*", "MeshInstance3D", true, false):
 			var holder: String = str(part.get_parent().name)
-			if holder == "Steam" or not part.is_visible_in_tree():
+			# The roof's shade only casts a shadow; nobody sees the sheet itself.
+			if holder == "Steam" or part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or not part.is_visible_in_tree():
 				continue
 			var form: TriangleMesh = part.mesh.generate_triangle_mesh()
 			if form != null:

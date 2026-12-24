@@ -11,9 +11,10 @@ const PARK_STOPPED_MPS: float = ColonyRuin.PARK_STOPPED_MPS
 const PARK_PAD_SIZE := ColonyRuin.PARK_PAD_SIZE
 const FOOTPRINT_AT := Vector2(-59, -43)
 const FOOTPRINT_HALF := Vector2(9, 6)
-## The Test Yard's gate behind the pad, and where people come out of it (slice 604).
-const GATE_AT := Vector2(-56, -48.4)
-const GATE_SPOT := Vector2(-56, -47.4)
+## The Test Yard's gate behind the pad, and where people come out of it (slice 604). A rover that so
+## much as touches the pad counts as parked, so the spot lies a whole rover's length clear of it.
+const GATE_AT := Vector2(-51.4, -48.8)
+const GATE_SPOT := Vector2(-51.4, -48.25)
 const DIG_REFUSAL: String = "Leave the ground under The Maybe clear."
 const VERB: String = "Visit The Maybe"
 const SIGN_COLORS := {"maybe": Color("#764728"), "yes": Color("#166745"), "oops": Color("#b03347")}

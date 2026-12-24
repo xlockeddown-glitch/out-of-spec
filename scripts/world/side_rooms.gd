@@ -1,7 +1,7 @@
 class_name SideRooms
 extends RefCounted
 ## Doors between walkable rooms, or from a walkable room to the farm (slice 601).
-## Empty in the shipped game now: later slices add one row per door to `_build()`.
+## Each slice with such a door adds its rows to `_build()`.
 ##
 ## Row shape:
 ## {
