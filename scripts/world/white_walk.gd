@@ -12,6 +12,12 @@ const ROUTE: Array[Vector2i] = [Vector2i(2, 2), Vector2i(2, 17), Vector2i(17, 17
 const CELLS: Dictionary[String, Vector2i] = {
 	"post": ROUTE[0], "cairn1": ROUTE[1], "cairn2": ROUTE[2], "snowman": Vector2i(9, 3),
 }
+## Which click each drawn thing takes, on the walk and in the hut.
+const DRAWN: Dictionary[String, String] = {
+	"CardPost": "white_walk:post", "Cairn1": "white_walk:cairn1", "Cairn2": "white_walk:cairn2",
+	"Snowman": "white_walk:snowman", "BankExit": "door:snow_bank", "HutDoor": "door:relay_door",
+	"RelayDoor": "door:relay_door", "RoundTable": "relay_hut:table", "Dish": "relay_hut:dish", "Stove": "relay_hut:stove",
+}
 
 static var _lines: Dictionary = {}
 

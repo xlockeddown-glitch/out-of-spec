@@ -1317,7 +1317,10 @@ func _build_floor_and_walls() -> void:
 			for x: int in area.width():
 				var rim := Vector2i(x, z)
 				if area.is_solid(rim):
-					_root.add_child(_box_body("Wall", Vector3(2, 2, 2), area.cell_to_world(rim) + Vector3.UP))
+					# Nobody sees these walls, so a click goes through them to what is drawn there.
+					var wall: StaticBody3D = _box_body("Wall", Vector3(2, 2, 2), area.cell_to_world(rim) + Vector3.UP)
+					wall.input_ray_pickable = false
+					_root.add_child(wall)
 		return
 	var wall_mat: Material = _mat(area.look.get("wall", area.theme.get("wall", WALL_COLOR)))
 	# The cute look lays floor, walls, water and rubble as a few merged meshes (slice 469); the bodies are the same.
@@ -1584,6 +1587,18 @@ func _build_white_walk_props() -> void:
 	for target: Array in area.targets():
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), WhiteWalk.line("see_" + target[1])]
 		_click(area.cell_to_world(target[2]), hint, _toast.bind(WhiteWalk.line(target[1])), area.id + ":" + target[1], true)
+	# These things reach past the usual click box, so each gets one more around all that is drawn of it.
+	for drawn: String in WhiteWalk.DRAWN:
+		var part := _root.find_child(drawn, true, false) as MeshInstance3D
+		if part:
+			var click: Clickable = _interactions[WhiteWalk.DRAWN[drawn]][1]
+			var seen: AABB = part.mesh.get_aabb().grow(0.05)
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = seen.size
+			shape.shape = box
+			shape.position = seen.get_center() - click.position
+			click.add_child(shape)
 
 
 func _build_umbra_stone_props() -> void:

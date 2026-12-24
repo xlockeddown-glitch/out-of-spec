@@ -123,9 +123,7 @@ func _walk(scene: WalkAreaScene) -> String:
 		var head: Vector3 = body.position + Vector3.UP * 1.45
 		var eye: Vector3 = head + scene.camera.global_basis.z * 30
 		var space: PhysicsDirectSpaceState3D = scene.get_world_3d().direct_space_state
-		var pick := PhysicsRayQueryParameters3D.create(eye, click.global_position, 8)
-		pick.collide_with_areas = true
-		if space.intersect_ray(pick).get("collider") != click:
+		if _under_mouse(space, click.global_position + scene.camera.global_basis.z * 30, click.global_position) != click:
 			return "Wrong click area " + key
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(head, body.position + Vector3.DOWN, 1))
 		if hit.is_empty() or absf(hit.position.y) > 0.05:
@@ -142,6 +140,9 @@ func _walk(scene: WalkAreaScene) -> String:
 			scene.use_nearest()
 			if scene._hint.text != WhiteWalk.line(row[1]) or scene._hint.get_line_count() > 2:
 				return "Wrong use " + key
+	var missed: String = _clicks(scene)
+	if missed:
+		return missed
 	if area.id == RelayHut.ID:
 		for name: String in ["Bunk", "Notebook", "Stove", "Fan", "Dish", "Heater", "Lever", "RelayDoor", "GiftShelf", "RoundTable"]:
 			var part := scene.find_child(name, true, false) as MeshInstance3D
@@ -165,6 +166,16 @@ func _walk(scene: WalkAreaScene) -> String:
 			var inner := Vector3(side * 10, 0.03, z)
 			if _clear(body, outer, inner):
 				return "Shortcut through the bank at %s" % outer
+			for slant: float in [-0.7, 0.0, 0.7]:
+				body.position = outer
+				body.velocity = Vector3.ZERO
+				for step: int in 100:
+					body.walk(Vector3(-side, 0, slant).normalized(), 1.0 / 60.0)
+					# Past the turn the bank ends, and around it is the way through.
+					if body.position.z >= WhiteWalk.TURN_Z:
+						break
+					if body.position.x * side < 11.5 or body.position.y > 1.0:
+						return "Climbed the bank from %s to %s" % [outer, body.position]
 	# Take the inside path from the first turn, then walk it backwards.
 	var papers: Vector3 = area.cell_to_world(WhiteWalk.CELLS.snowman) + Vector3.UP * 0.03
 	var turn: Vector3 = area.cell_to_world(WhiteWalk.ROUTE[1]) + Vector3.UP * 0.03
@@ -183,6 +194,52 @@ func _walk(scene: WalkAreaScene) -> String:
 	if absf(end - start.z - 4) > 0.1:
 		return "Rope does not stop short of the post"
 	return _snow(scene)
+
+
+## What a mouse click there reaches: like the game, it looks at every layer and passes through what can't be picked.
+func _under_mouse(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Object:
+	var ray := PhysicsRayQueryParameters3D.create(from, to)
+	ray.collide_with_areas = true
+	var passed: Array[RID] = []
+	while true:
+		ray.exclude = passed
+		var hit: Dictionary = space.intersect_ray(ray)
+		if hit.is_empty() or hit.collider.input_ray_pickable:
+			return hit.get("collider")
+		passed.append(hit.rid)
+	return null
+
+
+## Every spot of a drawn thing that the camera sees must take that thing's click.
+func _clicks(scene: WalkAreaScene) -> String:
+	var toward: Vector3 = scene.camera.global_basis.z
+	var space: PhysicsDirectSpaceState3D = scene.get_world_3d().direct_space_state
+	var drawn: Dictionary[MeshInstance3D, TriangleMesh] = {}
+	for part: MeshInstance3D in scene._root.find_children("*", "MeshInstance3D", true, false):
+		drawn[part] = TriangleMesh.new()
+		drawn[part].create_from_faces(part.mesh.get_faces())
+	var things: int = 0
+	for name: String in WhiteWalk.DRAWN:
+		var thing := scene._root.find_child(name, true, false) as MeshInstance3D
+		if not thing:
+			continue
+		things += 1
+		var click: Clickable = scene._interactions[WhiteWalk.DRAWN[name]][1]
+		var faces: PackedVector3Array = thing.mesh.get_faces()
+		var seen: int = 0
+		@warning_ignore("integer_division")
+		for i: int in range(0, faces.size(), 3 * maxi(1, faces.size() / 600)):
+			var at: Vector3 = thing.to_global((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0)
+			if drawn.keys().any(func(part: MeshInstance3D) -> bool:
+				return not drawn[part].intersect_segment(part.to_local(at + toward * 0.02), part.to_local(at + toward * 30)).is_empty()):
+				continue
+			seen += 1
+			var got: Object = _under_mouse(space, at + toward * 30, at - toward)
+			if got != click:
+				return "A click on %s at %s reaches %s" % [name, at, got]
+		if seen < 10:
+			return "Too little of %s in sight: %d" % [name, seen]
+	return "" if things == (6 if scene.area.id == WhiteWalk.ID else 4) else "Only %d things to click" % things
 
 
 func _clear(body: PhobosWalker, a: Vector3, b: Vector3) -> bool:
