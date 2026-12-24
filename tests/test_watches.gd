@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Q := WatchesQuest
+const Q := preload("res://scripts/quest/watches_quest.gd")
 const ID: String = Q.ID
 const Loads := preload("res://tests/test_load_offers.gd")
 const Beds := preload("res://tests/test_beds_case.gd")

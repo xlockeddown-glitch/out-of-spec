@@ -193,6 +193,12 @@ static func _before_opening(farm: Node) -> void:
 
 
 static func _before_watches(farm: Node) -> void:
+	# Leave room in the morning queue, as for the tower.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.id == "seven_watches":
+			break
+		if QuestQueue.is_queued(quest) and quest.get("gates", {}).is_empty():
+			_done(farm, quest.id)
 	_done(farm, BedsCase.QUEST)
 	farm.quiet_state = {"step": 26, "met": true, "fed": true, "letters": true, "asks": 2, "watch": true,
 		"m4": true, "m2": true, "m1": true, "dead": 200, "most": 5000, "alarm": 4000,
