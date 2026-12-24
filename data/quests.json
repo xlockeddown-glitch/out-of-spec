@@ -1321,6 +1321,24 @@
       "rewards": {"credits": 0, "lab_xp": 150, "phone": "[PLACEHOLDER] I left a little space between the numbers. Just enough to get a fingernail in. Thank you."}
     },
     {
+      "_note": "Draft lines for the Field of Small Signs.",
+      "id": "twelve_hundred_tall", "kind": "story", "giver": "bunting", "title": "Twelve Hundred Tall", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "label_the_knob"},
+      "offer": {"when": "always"},
+      "offer_line": "Our tallest sign has lost its smallest print. Come to Ta-Dah!",
+      "steps": [
+        {"id": "asked", "text": "Ask Bunting about the tower on Hullabaloo.",
+          "check": "side_stage", "quest": "twelve_hundred_tall", "is": ["asked", "solved", "found", "chosen"]},
+        {"id": "solved", "text": "Ask Otto. Measure both shadows in the Footnotes. Give the height at the tower.",
+          "check": "side_stage", "quest": "twelve_hundred_tall", "is": ["solved", "found", "chosen"]},
+        {"id": "found", "text": "Find the missing footnote where the tower's shadow falls.",
+          "check": "side_stage", "quest": "twelve_hundred_tall", "is": ["found", "chosen"]},
+        {"id": "chosen", "text": "Choose how to finish the sign at the tower.",
+          "check": "side_stage", "quest": "twelve_hundred_tall", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,

@@ -88,6 +88,13 @@ static func _before_knob(farm: Node) -> void:
 	farm.hullabaloo_state.loud = {"stage": "shrunk"}
 
 
+static func _before_tower(farm: Node) -> void:
+	_before_knob(farm)
+	_done(farm, KnobCase.QUEST_ID)
+	farm.quest_state[KnobCase.QUEST_ID].steps_done = KnobCase.STAGES.slice(1)
+	farm.hullabaloo_state.knob = {"stage": "chosen", "read": [1, 2, 3, 4, 5], "until": 2.0, "edition": "festival"}
+
+
 static func _before_pucker(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(4)
 
@@ -178,6 +185,7 @@ static func _before_opening(farm: Node) -> void:
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
+		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],
 		["what_the_hygrometer_said", _before_hygro, "hygro_stage"],

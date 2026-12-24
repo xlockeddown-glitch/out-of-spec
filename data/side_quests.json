@@ -8,5 +8,40 @@
     "late": "The day has ended. Your choice stands.",
     "reading": "{name}  {value} {unit}"
   },
-  "quests": {}
+  "quests": {
+    "twelve_hundred_tall": {
+      "_note": "Draft dialogue, signs and card text.",
+      "festival": {
+        "bunting": "Meters! All 1200 of them! Ask Otto before he takes the sign down.",
+        "otto": "Take it down, or prove it.",
+        "right": "Bunting says “TWELVE HUNDRED! Of something! We were always very sure about the twelve hundred!”\nOtto says “It's true. I've checked it three times. I need to sit down.”"
+      },
+      "plain": {
+        "bunting": "It means meters. Even without the confetti. Ask Otto.",
+        "otto": "Take it down, or prove it. I'll hold the tape.",
+        "right": "Bunting says “TWELVE HUNDRED! Of something! We were always very sure about the twelve hundred!”\nOtto says “It's true. I've checked it three times. I need to sit down.”"
+      },
+      "pole": "The pole is %.2f m tall. Its shadow is %.2f m long.",
+      "tape": "The tape started at the wall. It's %.1f m to the tip. The tower is %.1f m wide.",
+      "note": "*centimeters.",
+      "question": "How tall is the tower in meters? A miss takes an hour.",
+      "missing": "Ask Otto and measure both shadows first.",
+      "seek": "Where did the footnote fall? Try the tip of the shadow.",
+      "wrong": "Another hour with the tape.",
+      "wall": "Where is the top? Not over the wall you measured from.",
+      "meters": "Right number for the sign. This card asks for meters.",
+      "compare": "Compare the two shadows. You got %.2f m for the pole and %.1f m from the tower wall.",
+      "together": "A friend just tried that one.",
+      "paint": "Paint CENTIMETERS, AND PROUD",
+      "footnote": "Stand the footnote up in front",
+      "thanks": "Otto checked the zip line too. Three times. Hop on!",
+      "Pole": "Measure the pole's shadow",
+      "Tip": "Check the tip of the shadow",
+      "Tower": "Read the tower card",
+      "Grip": "Ride to the pad",
+      "shut": "OUT OF ORDER*   *Waiting for Otto to check the tower.",
+      "idle": "1200 TALL*. The star is doing a lot of work.",
+      "closer": "Stand under the grip to ride."
+    }
+  }
 }
