@@ -158,6 +158,13 @@ func _walk(scene: WalkAreaScene) -> String:
 			var inner := Vector3(side * 10, 0.03, z)
 			if _clear(body, outer, inner):
 				return "Shortcut through the bank at %s" % outer
+	# Take the inside path from the first turn, then walk it backwards.
+	var papers: Vector3 = area.cell_to_world(WhiteWalk.CELLS.snowman) + Vector3.UP * 0.03
+	var turn: Vector3 = area.cell_to_world(WhiteWalk.ROUTE[1]) + Vector3.UP * 0.03
+	var inside := Vector3(-10, turn.y, turn.z)
+	var gap := Vector3(-10, turn.y, papers.z)
+	if not _clear(body, turn, inside) or not _clear(body, inside, gap) or not _clear(body, gap, papers):
+		return "Blocked path to the snowman or back"
 	var rope := scene.find_child("ReturnRope", true, false) as MeshInstance3D
 	if not rope or not is_equal_approx(rope.get_meta("length_m"), 86.0):
 		return "Wrong rope"

@@ -76,6 +76,16 @@ func test_refusals_and_guest_alone() -> String:
 			_say(w, who, WhiteWalk.ID, WhiteWalk.ROUTE[skip])
 			if w.spot(w.in_area[who].pose) != WalkArea.get_area(WhiteWalk.ID).cell_to_world(WhiteWalk.ROUTE[0]):
 				return "Host accepted the shortcut across the ridges"
+		var east := Vector2i(17, 15)
+		var west := Vector2i(2, 15)
+		var area: WalkArea = WalkArea.get_area(WhiteWalk.ID)
+		for cell: Vector2i in [WhiteWalk.ROUTE[1], WhiteWalk.ROUTE[2], east]:
+			_say(w, who, WhiteWalk.ID, cell)
+		if w.spot(w.in_area[who].pose) != area.cell_to_world(east):
+			return "Could not stand below the ridge end"
+		_say(w, who, WhiteWalk.ID, west)
+		if w.spot(w.in_area[who].pose) != area.cell_to_world(east):
+			return "Host let a guest through the solid ridge"
 		_say(w, who, RelayHut.ID, RelayHut.SPAWN)
 		if not w.is_in_area(who, WhiteWalk.ID):
 			return "Guest went straight from post to hut"

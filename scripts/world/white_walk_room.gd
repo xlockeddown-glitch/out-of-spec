@@ -57,7 +57,9 @@ static func _snow(st: SurfaceTool) -> void:
 			ripples += 0.32 * _ridge(fposmod(wind - 0.38 * x + 3, 6) - 3) * smoothstep(-1, 1, sin(x * 0.4))
 			var drift: float = smoothstep(0, 3, minf(minf(x + 12.8, 14.9 - x), 14.8 - z))
 			# A sheltered path inside the west ridge leads to the snowman.
-			drift *= smoothstep(0.3, 1.8, absf(x + 10.0))
+			# The grid spans a meter in x. Give the capsule a flat face on either side.
+			drift *= smoothstep(1.0, 2.0, absf(x + 10.0))
+			drift *= 1.0 - smoothstep(13.0, 14.0, z)
 			drift *= smoothstep(-11.3, -8.0, z + sin(x * 0.65) * 0.24)
 			for nook: Vector2 in [Vector2(0, -12), Vector2(-9, -11)]:
 				drift *= smoothstep(2, 4, Vector2(x, z).distance_to(nook))
@@ -68,7 +70,7 @@ static func _snow(st: SurfaceTool) -> void:
 			# share one flat strip across the north edge.
 			var crest: float = 1.82 + 0.18 * sin(wind) + 0.15 * cos(z * 0.67 + x)
 			var bank: float = 1.0 - smoothstep(0.0, 1.35, absf(absf(x) - WhiteWalk.RIDGE_X))
-			bank *= 1.0 - smoothstep(WhiteWalk.TURN_Z, WhiteWalk.TURN_Z + 0.7, z)
+			bank *= 1.0 - smoothstep(WhiteWalk.TURN_Z, WhiteWalk.RIDGE_END_Z, z)
 			var y: float = rim + crest * bank + drift * (island + ripples + 0.09 * (1 + cos(wind * 3)))
 			st.set_color(ICE.lerp(SNOW, clampf(0.54 + ripples * 0.9 + sin(wind * 1.4) * 0.15, 0, 1)))
 			st.add_vertex(Vector3(x, y, z))
