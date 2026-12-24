@@ -164,7 +164,9 @@ func test_strips() -> String:
 	var problems: Array = []
 	var gain: Array[float] = [1.0, 0.9, 1.04, 0.97]
 	var clock: Array[float] = [0.0, 2.4, -1.7, 0.9]
-	problems.append(_got("Clock differences", Array(UmbraSky.clock_offsets()), Array(clock)))
+	problems.append(_got("Clocks", UmbraSky.clock_offsets().size(), 4))
+	for post: int in 4:
+		problems.append(_about("Clock of post %d" % post, UmbraSky.clock_offsets()[post], clock[post], 1.0e-9))
 	for k: int in [7, 9, 11, 20, 22]:
 		for post: int in 4:
 			var strip: Dictionary = UmbraSky.strip(560, k, post)
@@ -414,9 +416,24 @@ func test_every_hint_is_used_and_has_words() -> String:
 func _broken() -> Array:
 	var extra: Dictionary = _full()
 	extra["passes"] = []
-	var short: Dictionary = _full()
-	short.erase("seen")
-	var out: Array = [extra, short]
+	var renamed: Dictionary = _full()
+	renamed.erase("seen")
+	renamed["sen"] = 15
+	var lost_posts: Dictionary = _full()
+	lost_posts.erase("strip_posts")
+	var out: Array = [extra, renamed, lost_posts]
+	# Numbers far past every limit, but finite, and none at all.
+	for key: String in ["viewers", "out", "since", "now_pass", "flag", "flag_pass", "seen", "wait_until"]:
+		for value: float in [1.0e300, -1.0e300, 1.0e19, INF, -INF, NAN]:
+			out.append(_with(key, value))
+	for value: float in [1.0e300, 1.0e19, INF, NAN]:
+		out.append(_with("strips", [7, 9, 11, value]))
+		out.append(_with("strip_posts", [1, 15, 3, value]))
+		out.append(_with("now", [value, -999.0, -999.0, -999.0, -999.0, -999.0, -999.0, -999.0]))
+	# Of a kind no field may be: read by nothing, refused by all.
+	for key: String in UmbraCase.KEYS:
+		for value: Variant in [null, {}, [[]], "x"]:
+			out.append(_with(key, value))
 	for row: Array in [
 			["stage", "noon"], ["stage", 1],
 			["viewers", -1], ["viewers", 4194304], ["viewers", 1.5], ["viewers", "3"], ["viewers", 2],
@@ -446,6 +463,7 @@ func test_the_state_and_its_limits() -> String:
 		_got("The keys", clean.keys(), Array(UmbraCase.KEYS)),
 		_got("Clean at the start", UmbraCase.problem(clean, 0.0), ""),
 		_got("Full", UmbraCase.problem(_full(), NOW), ""),
+		_got("Made this very moment", UmbraCase.problem(_with("since", NOW), NOW), ""),
 		_got("Every longest id", UmbraCase.problem(_with("by", ["x".repeat(64), "b", "c", "d"]), NOW), ""),
 		_got("Not a dictionary", UmbraCase.problem(null, NOW) != "", true),
 		_got("The data's viewers", UmbraCase.VIEWERS, (DataManager.get_value(UmbraCase.TABLE, "viewers/lux", []) as Array).size()),
@@ -478,8 +496,10 @@ func test_json_floats_come_back_as_ints() -> String:
 	for key: String in ["strips", "strip_posts"]:
 		if not (back[key] as Array).all(func(value: Variant) -> bool: return value is int) or back[key] != _full()[key]:
 			return "'%s' came back as %s." % [key, back[key]]
-	var older: Dictionary = UmbraCase.filled({ "stage": "timed", "out": 3 })
-	return _first([_got("An older key set, filled", UmbraCase.problem(older, NOW), ""),
+	var older: Dictionary = { "stage": "timed", "out": 3.0 }
+	var older_problem: String = UmbraCase.problem(older, NOW)
+	older = UmbraCase.filled(older)
+	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 14),
 		_got("Its stage", older["stage"], "timed"), _got("Its meters", older["out"], 3)])
 
 
@@ -511,6 +531,20 @@ func test_save_and_load() -> String:
 		why = SaveGame.restore(without)
 		if why != "" or GameState.umbra_state != UmbraCase.clean():
 			return "A save without the field gives %s (%s)." % [GameState.umbra_state, why]
+		# One from before the last keys came: they start clean.
+		var older: Dictionary = full.duplicate(true)
+		older["farm"]["umbra_state"].erase("by")
+		older["farm"]["umbra_state"].erase("wait_until")
+		var want: Dictionary = _with("by", [])
+		want["wait_until"] = 0.0
+		why = SaveGame.restore(older)
+		if why != "" or GameState.umbra_state != want:
+			return "An older save gives %s (%s)." % [GameState.umbra_state, why]
+		# A new farm keeps nothing of the one before.
+		GameClock.elapsed_days = 0.0
+		GameState.new_farm()
+		if GameState.umbra_state != UmbraCase.clean():
+			return "A new farm starts with %s." % GameState.umbra_state
 		GameClock.elapsed_days = NOW
 		GameState.umbra_state = _with("stage", "timed")
 		var before: Dictionary = GameState.farm_to_dict().duplicate(true)
@@ -585,6 +619,8 @@ func test_a_guest_gets_the_state() -> String:
 		var why: String = FarmSync.join(bytes, guest)
 		if why != "" or guest.umbra_state != _full() or heard != ["dark"]:
 			return "Joining gives %s, told %s (%s)." % [guest.umbra_state, heard, why]
+		if guest.world_seed != host.world_seed or UmbraSky.strip(guest.world_seed, 22, 2) != UmbraSky.strip(host.world_seed, 22, 2):
+			return "The guest reads another strip."
 		# A change while playing, whole farm and then only what changed.
 		FarmCommands.guest = false
 		var sent: Dictionary = FarmSync.marks_of(FarmSync.snapshot(host))
@@ -600,6 +636,27 @@ func test_a_guest_gets_the_state() -> String:
 			why = (way[1] as Callable).call(way[2], guest)
 			if why != "" or guest.umbra_state != _with("stage", "sided") or heard != ["sided"]:
 				return "The %s farm gives %s, told %s (%s)." % [way[0], guest.umbra_state, heard, why]
+		# Meters put out this very moment, sent to a guest whose clock is a little behind; then keys
+		# left out, as an older farm would.
+		for behind: float in [0.0, SECOND, GameClock.MAX_AHEAD_DAYS]:
+			FarmCommands.guest = false
+			GameClock.elapsed_days = NOW + 0.5
+			now_taken = FarmSync.snapshot(host)
+			sent = FarmSync.marks_of(now_taken)
+			host.umbra_state = _with("since", NOW + 0.5)
+			if behind == SECOND:
+				host.umbra_state.erase("by")
+			now_taken = FarmSync.snapshot(host)
+			part = FarmSync.part(now_taken, FarmSync.marks_of(now_taken), sent, [], host)
+			GameClock.elapsed_days = NOW + 0.5 - behind
+			FarmCommands.guest = true
+			why = FarmSync.update_part(part, guest)
+			var want: Dictionary = _with("since", NOW + 0.5)
+			if behind == SECOND:
+				want["by"] = []
+			if why != "" or guest.umbra_state != want:
+				return "A guest %s days behind has %s (%s)." % [behind, guest.umbra_state, why]
+			host.umbra_state = _full()
 		return "")
 	GameClock.seconds_per_day = speed
 	GameClock.paused = paused
