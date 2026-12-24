@@ -170,7 +170,7 @@ func test_port_rows_keep_the_buttons_still() -> String:
 				return "The lobby port did not open."
 			for capacity: int in [8, 4]:
 				state.readings.clear()
-				state.second_at = "" if capacity == 8 else ElevatorRooms.LOBBY_ID
+				state.second_at = "" if capacity == 8 else ElevatorCase.LOBBY
 				state.matched = capacity == 8
 				page._refresh()
 				await ui._world._frames(3)
@@ -448,8 +448,9 @@ func test_the_car_shaft_stays_under_the_wall_through_the_ride() -> String:
 		var moved: bool = false
 		var first: Mesh = room.shaft._rock[0].mesh
 		var wall_top: float = room.car.parts["body"].get_aabb().end.y
-		for step: int in range(101):
-			room.update_car(state, now + duration * step / 100.0, 0.0)
+		# 211 does not divide evenly into courses, so every step meets the rock at another place.
+		for step: int in range(212):
+			room.update_car(state, now + duration * step / 211.0, 0.0)
 			moved = moved or room.shaft._rock[0].mesh != first
 			var problem: String = _shaft_peeks_over_wall(scene.camera, parts, Vector3(0, wall_top, -2.95))
 			if problem == "":
