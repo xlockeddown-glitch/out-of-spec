@@ -105,6 +105,8 @@ func test_one_of_each_person() -> String:
 				GameState.side_state[ID].stage = stage
 				GameState.side_state[ID].wait_until = GameClock.get_day_index() + 121
 				GameState.side_changed.emit()
+			if room._flags.visible != (stage not in ["before", ""]) or room._kept.visible != (stage in ["party", "tomorrow", "rung"]):
+				why = "Lost the decorations at " + stage
 			var up: bool = stage in ["before", "tomorrow", "rung"]
 			for who: String in SticksCase.PEOPLE:
 				var note: bool = SticksCase.page(GameState, who, 20).said == BridgeCase.note(GameState, who)

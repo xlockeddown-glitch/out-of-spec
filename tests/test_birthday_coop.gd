@@ -74,4 +74,18 @@ func _play(farm: Node, guest: Node, share: bool) -> String:
 	var late: Node = net._join()
 	if late == null or late.commands.state.side_state != farm.side_state:
 		return "Late guest missed the party."
+	var held: Array = [GameState.side_state, GameState.quest_state, WalkAreaScene.area_id, WalkAreaScene.arrive_cell]
+	GameState.side_state = late.commands.state.side_state
+	GameState.quest_state = late.commands.state.quest_state
+	var scene: WalkAreaScene = Solo.new().yard._scene(BShift.ID)
+	var room := scene.find_child("BShiftRoom", true, false) as BShiftRoom
+	var kept: bool = room._flags.visible and room._kept.visible and room._hands.size() == 4 and room._kept.has_node("Presents")
+	scene.free()
+	CoopWalkers.forget()
+	GameState.side_state = held[0]
+	GameState.quest_state = held[1]
+	WalkAreaScene.area_id = held[2]
+	WalkAreaScene.arrive_cell = held[3]
+	if not kept:
+		return "No decorations on the late screen."
 	return ""

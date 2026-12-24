@@ -27,6 +27,11 @@ var _lunch := Node3D.new()
 var _stations: Dictionary[String, Clickable] = {}
 var _phone: Array[String] = []
 var _day: int
+var _flags: MeshInstance3D
+var _kept := Node3D.new()
+var _lock: MeshInstance3D
+var _hands: Array[Node3D] = []
+const PARTY: Dictionary[String, Vector3] = {"aggie": Vector3(5.3, 0, 3.1), "wendell": Vector3(8.12, 0, 0.45), "juniper": Vector3(6.35, 0, 1.25)}
 
 class Invitation extends SideCardUI:
 	var station: String
@@ -69,6 +74,7 @@ func build(scene: WalkAreaScene) -> void:
 	_table(_spot("juniper") + Vector3(1.6, 0, 1.0))
 	_ladder(scene.area.cell_to_world(scene.area.hatch_cell))
 	_lamps()
+	_birthday()
 	for who: String in SticksCase.PEOPLE:
 		_person(who)
 	for key: String in BShift.CELLS:
@@ -104,10 +110,19 @@ func _visit(key: String) -> void:
 func _refresh() -> void:
 	_day = GameClock.get_day_index()
 	_scene._hint_dirty = true
-	_lunch.visible = str(GameState.sticks_state.get("said", "")) == "lunch"
+	var stage: String = GameState.side_state[DeepLockers.QUEST].stage
+	_lock.visible = not DeepLockers.is_open(GameState)
+	_flags.visible = stage != ""
+	_kept.visible = stage in ["party", "rung"]
+	_lunch.visible = not _kept.visible and str(GameState.sticks_state.get("said", "")) == "lunch"
 	for who: String in _people:
 		var up: bool = BridgeCase.is_up(GameState, who)
 		_people[who].visible = not up
+		var at: Vector3 = PARTY[who] if not up and stage == "party" else _spot(who)
+		if who == "wendell" and stage == "aged":
+			at = _spot("book") + Vector3(1.12, 0, -0.38)
+		_people[who].position = at
+		_stations[who].position = at + Vector3.UP
 	for key: String in _stations:
 		var note: bool = key in _people and not _people[key].visible
 		_stations[key].hint = "[%s] %s" % [Controls.prompt(&"interact"), BridgeCase.line("verb_note") if note else SticksCase.line("stations/" + key)]
@@ -127,6 +142,11 @@ func _person(who: String) -> void:
 
 ## Everyone looks at whoever is nearest. They don't get many visitors.
 func _process(delta: float) -> void:
+	if _kept.visible:
+		for i: int in 2:
+			var hour: float = GameClock.get_hour() + i * GameClock.elapsed_days * BirthdayQuest.EXTRA_S / 3600.0
+			_hands[i * 2].rotation.z = -TAU * hour / 12
+			_hands[i * 2 + 1].rotation.z = -TAU * hour
 	if _day != GameClock.get_day_index():
 		_refresh()
 	if not _phone.is_empty() and _scene._toast_left <= 0 and not RoverController.input_blocked:
@@ -259,3 +279,48 @@ func _lamps() -> void:
 ## The cut end of a rib on the back wall.
 static func _hook(rib: int) -> Vector3:
 	return Vector3(RIBS_X[rib], 3.36, BACK_Z + 0.75)
+
+
+func _birthday() -> void:
+	var door: Vector3 = _scene.area.cell_to_world(BShift.DOWN) + Vector3(0.25, 0.03, 0.38)
+	RoundKit.node(self, "Steps", "deep_steps", func(k: RoundKit) -> void:
+		k.box(Vector3(1.28, 0.06, 1.04), DARK, Vector3.ZERO)
+		for i: int in 4:
+			k.rod(Vector3(-0.47, 0.05, i * 0.24 - 0.36), Vector3(0.47, 0.05, i * 0.24 - 0.36), 0.04, YELLOW), door)
+	_lock = RoundKit.node(self, "Padlock", "deep_lock", func(k: RoundKit) -> void:
+		k.box(Vector3(1.31, 0.09, 1.1), BShiftProps.GREEN, Vector3.UP * 0.13)
+		k.ring(0.16, 0.04, CREAM, Vector3.UP * 0.46, Vector3(90, 0, 0))
+		k.box(Vector3(0.49, 0.32, 0.2), YELLOW, Vector3.UP * 0.33)
+		k.ball(Vector3(0.11, 0.16, 0.05), DARK, Vector3(0, 0.33, 0.1)), door)
+	_flags = RoundKit.node(self, "Bunting", "birthday_flags", func(k: RoundKit) -> void:
+		var cord: Array[Vector3] = []
+		for i: int in 25:
+			var tip := Vector3(-8.4 + 0.7 * i, 3.93 - 0.38 * absf(sin(i * PI / 12)), -2.3)
+			cord.append(tip)
+			k.can(0.02, 0.25, 0.39, BShiftProps.LOCKER_TINTS[i % 7], tip + Vector3.DOWN * 0.39, Vector3(0, 30, 0), 3)
+		k.tube(cord, 0.018, CREAM))
+	_kept.name = "BirthdayShelf"
+	add_child(_kept)
+	RoundKit.node(_kept, "Presents", "birthday_gifts", _gifts, _spot("juniper") + Vector3(1.6, 0.565, 1))
+	for i: int in 2:
+		var at := Vector3(2.4 + i * 1.62, 2.73, -3.45)
+		RoundKit.node(_kept, "Clock", "birthday_face", func(k: RoundKit) -> void:
+			k.can(0.46, 0.46, 0.1, CREAM, Vector3.ZERO, Vector3(90, 0, 0))
+			k.ring(0.45, 0.045, YELLOW, Vector3(0, 0, 0.1), Vector3(90, 0, 0)), at)
+		var label: Label3D = _sign(DeepLockers.line("shift" if i == 0 else "birthdays"), at + Vector3(0, -0.61, 0.14), 0.0034, CREAM)
+		label.reparent(_kept, false)
+		for hand: int in 2:
+			_hands.append(RoundKit.node(_kept, "Hand", "hour" + str(hand), func(k: RoundKit) -> void:
+				k.rod(Vector3.ZERO, Vector3.UP * (0.24 + hand * 0.13), 0.035 - hand * 0.012, DARK), at + Vector3(0, 0, 0.15)))
+
+
+static func _gifts(k: RoundKit) -> void:
+	k.box(Vector3(0.18, 0.17, 0.16), BShiftProps.BLUE, Vector3(-0.31, 0.085, 0.07))
+	k.can(0.085, 0.065, 0.22, BShiftProps.GREEN, Vector3(-0.18, 0, 0.27))
+	k.ball(Vector3(0.16, 0.16, 0.16), YELLOW, Vector3(0.06, 0.08, 0.33))
+	k.can(0.09, 0.01, 0.26, BShiftProps.TERRACOTTA, Vector3(0.29, 0, 0.11))
+	k.box(Vector3(0.18, 0.04, 0.25), BShiftProps.MAUVE, Vector3(0, 0.02, -0.22))
+	k.ball(Vector3(0.28, 0.26, 0.2), BShiftProps.WOOD, Vector3(0, 0.13, 0.04))
+	k.ball(Vector3.ONE * 0.19, BShiftProps.WOOD, Vector3(0.07, 0.27, 0.04))
+	k.ball(Vector3.ONE * 0.04, DARK, Vector3(0.1, 0.29, 0.125))
+	k.can(0.045, 0.002, 0.1, YELLOW, Vector3(0.15, 0.26, 0.04), Vector3(0, 0, -90))

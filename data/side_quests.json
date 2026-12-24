@@ -29,6 +29,7 @@
       "left": {"5": "Five to go.", "4": "Four to go.", "3": "Three to go.", "2": "Two to go.", "1": "One to go.", "0": "All six. Time for cake."},
       "serve": "Give Juniper her presents",
       "party": "JUNIPER: So I'm *older*? I've been older this whole time? Do I get the questions back that I didn't ask?\nAGGIE: All of them.\nWENDELL: I've brought more paper.",
+      "shift": "SHIFT", "birthdays": "BIRTHDAYS",
       "room": "DEEP LOCKERS", "down": "Down to the Deep Lockers", "up": "Up the ladder",
       "hoist": "Bell hoist", "ride": "Ride the bell hoist up", "locked": "Wendell has the key.",
       "rows": "Locker rows", "boiler": "Cold boiler", "parcel": "Take parcel %d",
