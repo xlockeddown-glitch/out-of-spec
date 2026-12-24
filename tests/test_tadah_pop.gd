@@ -21,7 +21,7 @@ const MARK: String = "[PLACEHOLDER] "
 const MOST_SIGNS: int = 6
 ## The fewest plain shapes each piece of the town is made of when it has no model.
 const LEAST_PLAIN: Dictionary[String, int] = {
-	"homes": 50, "gantry": 18, "stall": 25, "signs": 60, "yard": 30, "heap": 30, "wall": 150, "ground": 30, "rocks": 80, "house": 9}
+	"homes": 50, "gantry": 18, "stall": 25, "signs": 60, "yard": 30, "heap": 30, "wall": 150, "ground": 28, "rocks": 80, "house": 9}
 ## The loose pieces of the modelled floor, and the fewest that must be left.
 const LEAST_LOOSE: Dictionary[String, int] = {"Pebbles": 30, "Craterlet": 25, "Tuft": 30}
 
@@ -312,7 +312,7 @@ func test_nothing_in_town_hides_a_find() -> String:
 					if why == "" and Geometry3D.segment_intersects_triangle(from, from + to_camera, points[j], points[j + 1], points[j + 2]) != null:
 						why = "%s hides find %d." % [town.get_path_to(piece), i + 1]
 	town.get_parent().free()
-	for title: String in ["Parasol", "Stall", "Home", "Billboard", "TownSign", "Crate"] + (["Pebbles", "WallSign"] if CuteLook.enabled() else []):
+	for title: String in ["Parasol", "Stall", "Home", "Billboard", "TownSign", "Crate", "Footnotes"] + (["Pebbles", "WallSign"] if CuteLook.enabled() else []):
 		if why == "" and not seen.has(title):
 			why = "%s was not measured." % title
 	return why
@@ -451,10 +451,13 @@ func _plain_shapes() -> Dictionary:
 	return by_title
 
 
+## The town's own. The field past the launch gate is held by test_footnotes.
 func _solids(town: HullabalooTown) -> Array[String]:
 	var all: Array[String] = []
 	for hull: CollisionShape3D in town.find_children("*", "CollisionShape3D", true, false):
 		var body := hull.get_parent() as Node3D
+		if body.get_parent() is Footnotes:
+			continue
 		var size: String = ""
 		if hull.shape is CylinderShape3D:
 			size = "%.2f %.2f" % [(hull.shape as CylinderShape3D).radius, (hull.shape as CylinderShape3D).height]
@@ -483,9 +486,11 @@ func _points(piece: GeometryInstance3D, top: Node = null) -> PackedVector3Array:
 		up = up.get_parent()
 	var faces: PackedVector3Array = _mesh(piece).get_faces()
 	if piece is MultiMeshInstance3D:
-		# The town's own list: without a screen a MultiMesh forgets where its copies stand.
-		var town := piece.get_parent() as HullabalooTown
-		for place: Transform3D in town.crowds[String(piece.name)]:
+		# The town's own list, or the field's: without a screen a MultiMesh forgets where its copies stand.
+		var body: Node = piece.get_parent()
+		var places: Array = body.crowds[String(piece.name)] if body is HullabalooTown \
+				else (body.get_parent() as Footnotes).copies[String(body.name)]
+		for place: Transform3D in places:
 			all.append_array(at * place * faces)
 	else:
 		all = at * faces

@@ -301,7 +301,7 @@ func test_the_register_hides_unseen_fish_and_shows_personal_bests() -> String:
 	return ""
 
 
-func test_register_art_and_all_seven_tabs_fit_at_each_text_size() -> String:
+func test_register_art_and_all_eight_tabs_fit_at_each_text_size() -> String:
 	return await StateHelper.new()._with_state(func() -> String:
 		GameState.new_farm()
 		var root: Window = (Engine.get_main_loop() as SceneTree).root
@@ -321,7 +321,7 @@ func test_register_art_and_all_seven_tabs_fit_at_each_text_size() -> String:
 				book.free()
 				break
 			var tabs: Array[Button] = book._tab_buttons.values()
-			if tabs.size() != 7 or tabs[1].text.to_upper() != "REGISTER" or tabs[0] != book._tab_buttons[Notebook.FISH]:
+			if tabs.size() != 8 or tabs[1].text.to_upper() != "REGISTER" or tabs[0] != book._tab_buttons[Notebook.FISH]:
 				problems.append("Register should be the tab after Fish.")
 			for tab: Button in tabs:
 				if not book._paper.get_global_rect().encloses(tab.get_global_rect()) or tab.size.x < tab.get_combined_minimum_size().x:
