@@ -78,6 +78,53 @@ func test_floor_piece_uses_the_first_matching_marker() -> String:
 	return "" if hangs_on_first else "The bell case missed the first desk's marker."
 
 
+func test_open_rack_keeps_its_draft_when_asked_to_open_again() -> String:
+	var rack: RefCounted = load("res://tests/test_elevator_rack_ui.gd").new()
+	return await rack._in_room("called", func(scene: WalkAreaScene) -> String:
+		var page: ElevatorRackUI = await rack._open(scene)
+		if page == null:
+			return "The rack page did not open."
+		await rack._press(page, "more")
+		var draft: int = page._total
+		ElevatorRackUI.open_for(scene)
+		var pages: Array[Node] = scene.get_children().filter(func(child: Node) -> bool: return child is ElevatorRackUI)
+		return "" if pages == [page] and page._total == draft else "A second open changed the rack page or its draft."
+	)
+
+
+func test_host_and_guest_set_the_rack_in_the_same_moment() -> String:
+	var coop: RefCounted = load("res://tests/test_elevator_coop.gd").new()
+	var net: RefCounted = coop._net
+	return net._play(func(farm: Node, guest: Node) -> String:
+		coop._start(farm)
+		farm.elevator_state = ElevatorCase.clean()
+		farm.elevator_state.stage = "called"
+		var quest: String = ElevatorQuests.QUEST_ID
+		farm.quest_state[quest] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [farm.local_player_id], "done": -1 }
+		for who: String in [farm.local_player_id, coop._id(guest)]:
+			coop._stand_at(who, ElevatorRooms.LOBBY_ID, "rack")
+		# The first wrong total costs an hour and a miss. The same current wrong total is free.
+		var now: float = GameClock.elapsed_days
+		var wrong: Array = coop._send(net._host_end, &"elevator_weigh", [1500])
+		var repeat: Array = coop._send(guest, &"elevator_weigh", [1500])
+		if not net._both(func() -> bool: return wrong.size() == 1 and repeat.size() == 1):
+			return "The two wrong totals did not both get replies."
+		if wrong[0].ok or repeat[0].ok or wrong[0].line != repeat[0].line or farm.elevator_state.miss != 1 \
+			or not is_equal_approx(GameClock.elapsed_days - now, ElevatorQuests.HOUR):
+			return "Repeating the current wrong total should count as one mistake."
+		var changes: Array[int] = []
+		farm.elevator_changed.connect(func() -> void: changes.append(1))
+		var set: Array = coop._send(net._host_end, &"elevator_weigh", [ElevatorCase.WEIGHT_RIGHT])
+		var already: Array = coop._send(guest, &"elevator_weigh", [ElevatorCase.WEIGHT_RIGHT])
+		if not net._both(func() -> bool: return set.size() == 1 and already.size() == 1):
+			return "The two right totals did not both get replies."
+		var steps: Array = farm.quest_state[quest].steps_done
+		if changes.size() != 1 or steps.count("weight") != 1 or farm.elevator_state.stage != "running":
+			return "The gate and its quest step should count once, got %s and %s." % [changes, steps]
+		return "" if set[0].ok and already[0].ok and already[0].line == ElevatorQuests.line("already_set") else "The second player should hear that the rack is already set."
+	)
+
+
 func test_port_rows_keep_the_buttons_still() -> String:
 	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
 	return await ui._text._at(1.0, func() -> String:
