@@ -399,15 +399,18 @@ func test_maple_stands_at_her_counter_and_waves() -> String:
 func test_a_model_that_cannot_be_read_gives_the_stand_in() -> String:
 	var broken: Array[String] = _customers()
 	broken.append_array([CoffeeTruckView.VENDOR_CAST, TransferSpot.OdalysFigure.CAST])
-	var whole: Dictionary = {}
 	for id: String in broken:
 		if not CastArt.has(id):
 			return "%s's model should be readable." % id
+	var whole: Dictionary = {}
+	for id: String in broken:
 		whole[id] = CastArt._parts[id]
 		CastArt._parts[id] = {}
 	var fault: String = _at_stop("market_square", 0.8, func(view: CoffeeTruckView, _spots: Array[Vector3]) -> String:
 		if not view._cast.is_empty() or not view._vendor is ModelSlot or not (view._vendor as ModelSlot).has_model():
 			return "Maple should be the stand-in seller."
+		if view._vendor.position != CoffeeTruckView.VENDOR_AT or not view._lean.is_ancestor_of(view._vendor):
+			return "The stand-in seller should stand at her window, and lean with the truck."
 		for person: Dictionary in view._queue._people:
 			var pieces: Array[Node] = (person["node"] as Node3D).find_children("*", "MeshInstance3D", true, false)
 			if pieces.size() < 3:
@@ -417,13 +420,35 @@ func test_a_model_that_cannot_be_read_gives_the_stand_in() -> String:
 					return "%s's %s should be rounded clay." % [person["id"], piece.name]
 		view._queue.live(0.1)
 		return "" if _drawn(view._queue) >= 3 else "The people should still come, in simple bodies.")
+	if fault == "":
+		fault = _stand_ins_carry_their_things()
 	var spot := TransferSpot.new()
 	spot._bring_her()
 	if fault == "" and not spot.odalys is WalkerModel:
 		fault = "Odalys should be the walking figure she was."
+	elif fault == "" and (spot.odalys_click == null or spot.odalys._name_tag == null or spot.odalys._name_tag.text != "Odalys"):
+		fault = "Odalys should keep her name and something to click."
 	spot.free()
 	for id: String in broken:
 		CastArt._parts[id] = whole[id]
+	return fault
+
+
+## Every customer's simple body, whoever is in the queue today: the cup, the pram or the stick is there.
+func _stand_ins_carry_their_things() -> String:
+	var carried: Dictionary[String, String] = {"cust_hauler_a": "Cup", "cust_hauler_b": "Cup", "cust_teen_b": "Cup",
+		"cust_parent_a": "Pram", "cust_parent_b": "Pram", "cust_elder_a": "Stick", "cust_elder_b": "Stick"}
+	var queue: CoffeeTruckQueue = CoffeeTruckQueue.make()
+	var fault: String = ""
+	for id: String in _customers():
+		var body: Node3D = queue._person(id, Vector2.ZERO, Vector2(0, 1))["node"]
+		for thing: String in ["Cup", "Pram", "Stick"]:
+			var piece := body.get_node_or_null(thing) as MeshInstance3D
+			if (piece != null) != (carried.get(id, "") == thing):
+				fault = "%s's simple body has the wrong things: look at the %s." % [id, thing.to_lower()]
+			elif piece != null and piece.mesh.get_surface_count() == 0:
+				fault = "%s's %s is empty." % [id, thing.to_lower()]
+	queue.free()
 	return fault
 
 

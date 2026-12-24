@@ -41,7 +41,7 @@ const SHAPE := {
 	"merritt": {"hip": 7.65, "body": 4.6, "shoulder": 1.6, "waist": 1.2, "hips": 1.5, "leg": 0.66, "head": 0.95, "free": [0.0, 0.0]},
 	"aurelia": {"hip": 6.1, "body": 4.3, "shoulder": 1.8, "waist": 1.6, "hips": 1.8, "leg": 0.85, "head": 0.97, "free": [0.0, 0.0]},
 	"leopold": {"hip": 5.7, "body": 5.1, "shoulder": 2.3, "waist": 2.7, "hips": 2.5, "leg": 1.25, "head": 1.02, "free": [0.0, 0.0]},
-	# Burrow End (slice 515a). BurrowPeople gives her her shape, in both looks.
+	# Burrow End (slice 515a). BurrowPeople gives her her shape.
 	"taddy": {"hip": 6.0, "body": 4.95, "shoulder": 1.75, "waist": 1.7, "hips": 1.95, "leg": 0.85, "head": 0.98, "free": [0.0, 0.0]},
 	# Umbra uses Quade's coat, sleeves and face if a model is missing.
 	"hester": {"hip": 5.0, "body": 4.5, "shoulder": 1.65, "waist": 1.5, "hips": 1.6, "leg": 0.85, "head": 0.98, "free": [0.0, 0.0]},
