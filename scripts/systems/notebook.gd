@@ -13,8 +13,10 @@ const SPIDERS: StringName = &"tarantulas"
 const RECIPES: StringName = &"recipes"
 const ANIMALS: StringName = &"animals"
 const COLONY: StringName = &"colony"
+const STORY: StringName = &"story"
 const BLOCKS: StringName = &"blocks"
-## The pages, in order: id and the words on the tab.
+## The pages, in order: id and the words on the tab. Story sits ahead of the gauge blocks so the
+## block tab stays last: turning back from the first page still lands on those blocks.
 const PAGES: Array[Dictionary] = [
 	{ "id": FISH, "label": "FISH" },
 	{ "id": REGISTER, "label": "REGISTER" },
@@ -22,6 +24,7 @@ const PAGES: Array[Dictionary] = [
 	{ "id": RECIPES, "label": "RECIPES" },
 	{ "id": ANIMALS, "label": "ANIMALS AND PETS" },
 	{ "id": COLONY, "label": "COLONY FINDS" },
+	{ "id": STORY, "label": "STORY" },
 	{ "id": BLOCKS, "label": "GAUGE BLOCKS" },
 ]
 const UNKNOWN: String = "???"
@@ -73,6 +76,8 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm))]
+		STORY:
+			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
 			return [_section("THE %s-PIECE SET" % SP811.integer(GaugeSet.size_count()), FARMS, _blocks(farm))]
 	return []
@@ -276,6 +281,17 @@ static func _decor(farm: Node) -> Array[Dictionary]:
 		out.append(_row(id, stock > 0 or placed.has(id) or _any_opened(farm, from), str(piece["name"]),
 			"Up in the house" if placed.has(id) else ("In the house store" if stock > 0 else "Found"),
 			PLACE_HINT % _giver_places(from) if not from.is_empty() else THANKS_HINT))
+	return out
+
+
+## The story chapters, in the order of the data. Open or not is the farm's own rule. Listing one
+## here does not mark it seen: the card can still come by itself, once, later.
+static func _story(farm: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chapter: Dictionary in StoryChapters.all():
+		var id: String = str(chapter.get("id", ""))
+		out.append(_row(id, StoryChapters.is_open(farm, id), str(chapter.get("title", "")),
+			str(chapter.get("line", "")), str(chapter.get("hint", ""))))
 	return out
 
 
