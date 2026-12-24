@@ -67,6 +67,17 @@ func test_matched_words_allow_for_barometer_scatter() -> String:
 	return "" if "about" in ElevatorSheet.line("matched").to_lower() else "The match claims an exact difference."
 
 
+func test_floor_piece_uses_the_first_matching_marker() -> String:
+	var floor_props := ElevatorFloorProps.new()
+	floor_props._set_down(["luggage_desk", Vector3(2, 0, 1), 0.0])
+	floor_props._set_down(["luggage_desk", Vector3(-2, 0, 1), 0.0])
+	floor_props._set_down(["bell_case", Vector3.ZERO, 0.0, "Case"])
+	var first: Node = floor_props.pieces[0].get_node("Case")
+	var hangs_on_first: bool = floor_props.pieces[2].get_parent() == first
+	floor_props.free()
+	return "" if hangs_on_first else "The bell case missed the first desk's marker."
+
+
 func test_port_rows_keep_the_buttons_still() -> String:
 	var ui: RefCounted = load("res://tests/test_elevator_ui.gd").new()
 	return await ui._text._at(1.0, func() -> String:
