@@ -2,10 +2,12 @@
 
     python tools/chapter_art.py <folder with the drawings>
 
-Reads <id>.png for every id below, cuts it to 16:9 about the middle, scales it to
-1280 x 720 and writes assets/ui/chapters/<id>.webp. Then it writes each file's
-SHA-256 into the table of assets/ui/chapters/README.md. Look at every picture again
-after a run: the test only knows that a file is the one the README names.
+Reads <id>.png for every id below that the folder holds (one redrawn picture is
+enough), cuts it to 16:9 about the middle, scales it to 1280 x 720 and writes
+assets/ui/chapters/<id>.webp, and each file's SHA-256 into the table of
+assets/ui/chapters/README.md. If anything is wrong with one of them, nothing is
+written. Look at every picture again after a run: the test only knows that a file is
+the one the README names.
 """
 
 import hashlib
@@ -43,22 +45,31 @@ def main() -> None:
     source = Path(sys.argv[1])
     readme = OUT / "README.md"
     text = readme.read_text(encoding="utf-8")
-    for name in IDS:
+    names = [name for name in IDS if (source / f"{name}.png").is_file()]
+    if not names:
+        sys.exit(f"{source} holds none of " + ", ".join(f"{name}.png" for name in IDS))
+    made: dict[str, bytes] = {}
+    for name in names:
         with Image.open(source / f"{name}.png") as drawn:
             small = cut(drawn)
         data = io.BytesIO()
         small.save(data, "WEBP", quality=QUALITY, method=6)
         raw = data.getvalue()
         if len(raw) > MOST_BYTES:
-            sys.exit(f"{name}: {len(raw)} bytes, at most {MOST_BYTES}")
-        (OUT / f"{name}.webp").write_bytes(raw)
+            sys.exit(f"{name}: {len(raw)} bytes, at most {MOST_BYTES}; nothing written")
         digest = hashlib.sha256(raw).hexdigest()
         text, found = re.subn(
             rf"(\| `{name}\.webp` \|[^\n]*\| `)[0-9a-f-]*(` \|)", rf"\g<1>{digest}\g<2>", text)
         if found != 1:
-            sys.exit(f"{name}: no row in {readme}")
+            sys.exit(f"{name}: no row in {readme}; nothing written")
+        made[name] = raw
         print(name, len(raw), digest[:12])
+    for name, raw in made.items():
+        (OUT / f"{name}.webp").write_bytes(raw)
     readme.write_text(text, encoding="utf-8", newline="\n")
+    left = [name for name in IDS if name not in made]
+    if left:
+        print("left as they were:", ", ".join(left))
 
 
 if __name__ == "__main__":

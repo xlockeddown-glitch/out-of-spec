@@ -39,6 +39,7 @@ func test_every_chapter_picture_is_small_and_the_one_in_the_readme() -> String:
 
 func test_no_picture_lies_there_without_a_name() -> String:
 	for file: String in DirAccess.get_files_at(DIR):
-		if file.get_extension() == "webp" and not NAMES.has(file.get_basename()):
-			return "%s is not a chapter picture this test knows" % file
+		var name: String = file.trim_suffix(".import")
+		if name != "README.md" and not (name.get_extension() == "webp" and NAMES.has(name.get_basename())):
+			return "%s is not a chapter picture this test knows, and it would ship with the game" % file
 	return ""
