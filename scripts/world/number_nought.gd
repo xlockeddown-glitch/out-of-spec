@@ -22,3 +22,21 @@ static func build() -> WalkArea:
 	area.look = {"wall": Color("#a05430"), "floor": Color("#cf9460"), "ambient": Color("#ffd7a1"),
 		"bg": Color("#341f24"), "ambient_energy": 0.82}
 	return area
+
+const DOOR: String = "nought_hatch"
+const ROPE: String = "nought_hoist"
+const FRONT := PatchQuests.HATCH_AT + Vector2(1.3, 1.3)
+const BACK := PatchQuests.HATCH_AT - Vector2(1.3, 1.3)
+
+static func is_open(farm: Node) -> bool:
+	return farm.side_state.get(PatchQuests.ID, SideCase.EMPTY).stage in ["open", "measured", "told", "settled"]
+
+static func doors() -> Array[Dictionary]:
+	return [
+		{"id": DOOR, "open": is_open, "ends": [
+			{"area": "", "spot": AiringCupboard.spot.bind(FRONT), "text": PatchQuests.line("enter")},
+			{"area": ID, "cell": LADDER, "land": LADDER, "text": PatchQuests.line("out")}]},
+		{"id": ROPE, "open": AiringCupboard.from_below, "ends": [
+			{"area": "", "spot": AiringCupboard.spot.bind(BACK), "text": PatchQuests.line("rope")},
+			{"area": ID, "cell": HOIST, "land": HOIST, "text": PatchQuests.line("up")}]},
+	]

@@ -200,6 +200,10 @@ func _ready() -> void:
 		_build_singing_cave_props()
 	if area.id == AiringCupboard.ID:
 		_build_airing_cupboard_props()
+	if area.id == NumberNought.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		NumberNoughtRoom.build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
