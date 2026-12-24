@@ -79,6 +79,24 @@ func test_two_guests_answer_together() -> String:
 				return "Two charges or writes for simultaneous guesses."
 		return "" if farm.side_state[ID].stage == "solved" else "No solution.")
 
+# The second guess lands frames later, still before its player could have read the hint.
+func test_a_guess_just_behind_is_free() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		Case.offer(farm, "festival")
+		farm.side_state[ID].merge({"stage": "asked", "found": 7}, true)
+		var friend: String = net._id(guest)
+		for who: String in [farm.local_player_id, friend]:
+			Case.stand(farm, who, Footnotes.TOWER)
+		farm.side_answer(ID, 10.0, friend)
+		var after: float = GameClock.elapsed_days
+		OS.delay_msec(200)
+		var reply: Dictionary = farm.side_answer(ID, 11.0)
+		if reply.ok or not reply.line.contains("A friend just tried") or GameClock.elapsed_days != after or farm.side_state[ID].value != 10.0:
+			return "The guess just behind was charged: %s." % reply
+		OS.delay_msec(Case.Tall.TOGETHER_MS)
+		farm.side_answer(ID, 11.0)
+		return "" if GameClock.elapsed_days > after and farm.side_state[ID].value == 11.0 else "A later guess is still held back.")
+
 func test_friend_sees_paint_in_place() -> String:
 	return await Case.TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 		return net._play(func(farm: Node, guest: Node) -> String:

@@ -9,9 +9,10 @@ const TIP := Vector2(13.87, -39.09)
 const HEIGHT_M: float = (TAPE_M + WIDTH_M / 2.0) * POLE_M / SHADE_M
 const OPTIONS: Array[String] = ["paint", "footnote"]
 
-# Friends can send guesses before either sees the hint.
+# Two friends can guess before either has read the other's hint: only the first one pays.
+const TOGETHER_MS: int = 1000
 static var _last_farm: int = 0
-static var _last_frame: int = -1
+static var _last_ms: int = -TOGETHER_MS
 
 static func line(key: String) -> String:
 	return str(DataManager.get_value(&"side_quests", "quests/" + ID + "/" + key))
@@ -46,7 +47,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	elif stage == "asked" and act == "answer":
 		if (row.found & 7) != 7:
 			return line("missing")
-		if _last_farm == farm.get_instance_id() and _last_frame == Engine.get_process_frames() and row.by != who:
+		if _last_farm == farm.get_instance_id() and Time.get_ticks_msec() - _last_ms < TOGETHER_MS and row.by != who:
 			return line("together")
 		spots.append(Footnotes.TOWER)
 	elif stage == "found" and act == "choose" and arg in OPTIONS:
@@ -77,13 +78,15 @@ func judge(farm: Node, _row: Dictionary, value: float) -> Dictionary:
 	if value >= snappedf(HEIGHT_M - 0.2, 0.1) and value <= snappedf(HEIGHT_M + 0.2, 0.1):
 		return {"right": true, "stage": "solved", "line": said(farm, "right")}
 	_last_farm = farm.get_instance_id()
-	_last_frame = Engine.get_process_frames()
-	var hint: String = line("compare") % [SHADE_M, TAPE_M]
+	_last_ms = Time.get_ticks_msec()
+	return {"right": false, "line": line("wrong"), "hint": hint(value)}
+
+static func hint(value: float) -> String:
 	if value >= 9.8 and value <= 10.2:
-		hint = line("wall")
-	elif value >= 1080 and value <= 1320:
-		hint = line("meters")
-	return {"right": false, "line": line("wrong"), "hint": hint}
+		return line("wall")
+	if value >= 1080 and value <= 1320:
+		return line("meters")
+	return line("compare") % [SHADE_M, TAPE_M]
 
 func choose(_farm: Node, row: Dictionary, _pick: String) -> Dictionary:
 	row.stage = "chosen"
@@ -97,6 +100,9 @@ static func card(row: Dictionary) -> Dictionary:
 	var page: Dictionary = {"title": "Twelve Hundred Tall", "lines": lines}
 	if row.stage == "asked":
 		lines.append(line("question") if row.found == 7 else line("missing"))
+		# The hint cost an hour, so it is still there when the card is opened again.
+		if row.value != 0.0:
+			lines.append(hint(row.value))
 		page.unit = "m"
 	elif row.stage == "solved":
 		lines.append(line("seek"))
