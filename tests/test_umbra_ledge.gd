@@ -242,6 +242,21 @@ func _prompts() -> String:
 	for i: int in 5:
 		if not _can_pick(hub.camera, hub.rope_click, UmbraLedge.POST + Vector3(-i, 1, 0)):
 			return "Deck rope misses the mouse at %d" % i
+	var keyed := "%s: press %s." % [UmbraLedge.line("there"), Controls.prompt(&"interact")]
+	hub._toast_left = 0.0
+	hub._process(0)
+	if hub._hint.text != keyed:
+		return "Beside the rope the bottom line must name the key, got %s" % hub._hint.text
+	hub.board_click.set_hover(true)
+	hub._process(0)
+	if hub._hint.text != hub.board_click.hint:
+		return "The board under the mouse keeps its own words"
+	hub.board_click.set_hover(false)
+	hub.walker.position += Vector3(6, 0, 6)
+	hub._process(0)
+	if hub._hint.text != PhobosWalker.hint_text():
+		return "Away from the rope the walking keys come back"
+	hub.walker.position = UmbraLedge.deck().land
 	hub.rope_click.set_hover(true)
 	hub._process(0)
 	if not hub._verb_prompt.visible or hub._verb_prompt.text != VerbPrompt.text_for("Follow rope"):
@@ -576,6 +591,33 @@ func _shelf() -> String:
 				return "Floating lamp at %s" % p
 	if ledge.lamps.size() < 14 or quadrants.size() < 4 or not ledge.get_node("Beads").material_override.emission_enabled:
 		return "The viewing place needs a ring of hooded beads"
+	var high: float = CoopWalkers.moon_rooms()[UmbraLedge.ROOM]["high"]
+	var top := Vector3.ZERO
+	for x: int in range(-100, 101):
+		for z: int in range(-80, 81):
+			var at := Vector3(x, 0, z) * 0.1
+			if room.area.is_solid(room.area.world_to_cell(at)):
+				continue
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 6, at, 1))
+			if not hit.is_empty() and hit.position.y > top.y:
+				top = hit.position
+	if top.y < 2.0:
+		return "The staff should be the highest thing to stand on, found %s" % top
+	walker.set_tether(false)
+	walker.position = top + Vector3.UP * 0.05
+	walker.velocity = Vector3.ZERO
+	for i: int in 30:
+		walker.walk(Vector3.ZERO, 1.0 / 60)
+	if walker.position.y < top.y - 0.1:
+		return "Slid off the staff"
+	var leap := 0.0
+	for i: int in 240:
+		walker.walk(Vector3.ZERO, 1.0 / 60, i == 0)
+		leap = maxf(leap, walker.position.y)
+	if leap < top.y + 1.0 or leap > high - 0.5:
+		return "The host's height limit %.1f m must clear a jump to %.2f m" % [high, leap]
+	walker.position = UmbraLedge.START
+	walker.velocity = Vector3.ZERO
 	walker.set_tether(true)
 	for i: int in 220:
 		walker.walk(Vector3.FORWARD, 1.0 / 60)

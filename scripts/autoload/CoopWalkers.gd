@@ -1726,8 +1726,8 @@ static func moon_rooms() -> Dictionary[String, Dictionary]:
 		for moon: String in MOON_DECKS:
 			_add_moon_room(moon, moon, 0, Vector2.ONE * PhobosWalker.EDGE_M, MOON_HIGH_M)
 		_moon_rooms[Shuttle.HULLABALOO]["field"] = Footnotes.center_xz()
-		# A jump and a step's hop above the ledge's highest floor (1.5 m).
-		_add_moon_room(UmbraLedge.ROOM, Shuttle.PHOBOS, 0, UmbraLedge.LIMIT, 3.0, UmbraLedge.START)
+		# Clear of a jump from the top of the ledge's highest solid, the measuring staff (2.4 m).
+		_add_moon_room(UmbraLedge.ROOM, Shuttle.PHOBOS, 0, UmbraLedge.LIMIT, 5.0, UmbraLedge.START)
 		_add_moon_room(MOON_TUNNEL, Shuttle.PHOBOS, 0, Vector2(PhobosServiceTunnel.HALF_LENGTH_M, PhobosServiceTunnel.HALF_WIDTH_M), PhobosServiceTunnel.WALL_HEIGHT_M)
 		_add_moon_room(MOON_DECK_1, Shuttle.PHOBOS, 0, Vector2(PhobosDepth.WIDTH, PhobosDepth.HEIGHT) * PhobosDepth.CELL_M * 0.5, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.cell_to_world(PhobosDepth.START_CELL), &"_on_phobos_deck")
 		# The flag of deck 1 stands for deck 2 as well, but a new day clears it there.

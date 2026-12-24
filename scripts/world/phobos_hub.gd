@@ -118,6 +118,8 @@ func _process(delta: float) -> void:
 		else:
 			var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
 			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
+			if pad_pick == null and _rope_in_reach():  # the key works here without a mouse on the rope
+				_hint.text = "%s: press %s." % [rope_click.hint, Controls.prompt(&"interact")]
 	if not _seen_trip and not _asking and not SceneSwitcher.swap_pending():
 		_since_s += delta
 		if _since_s > GRACE_S:
