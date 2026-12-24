@@ -2,8 +2,7 @@ class_name MrsBell
 extends Node3D
 ## Slice 540: Mrs. Bell, a Mexican Redknee of about twenty who lives at the hotel. She is a real
 ## tarantula and does no tricks: she sits, she walks out, and she molts. The spider herself is the
-## game's own redknee, plush in the cute look and voxels in the plain one; only her cork bark and
-## her silk are made here.
+## game's own plush redknee; only her cork bark and her silk are made here.
 ##
 ## Everything stays inside SPACE, with the origin in the middle on the soil and the front toward -z.
 ## Whoever makes her case puts the soil, the glass and the bell there: nothing ever stands on her.
@@ -15,8 +14,6 @@ const SPACE := Vector3(1.10, 0.45, 0.50)
 ## From foot to foot (TankRoom.leg_span): larger than a pet. [PLACEHOLDER], as every number below.
 const SPAN_M: float = 0.445
 const SKIN_SIZE: float = 0.94
-const PLAIN := "res://assets/voxels/mexican_redknee.glb"
-const PLAIN_SKIN := "res://assets/voxels/tarantula_exuvia.glb"
 ## Where she is in each pose, and how far she is turned from facing the front, degrees.
 const STANDS: Dictionary[String, Array] = {
 	"bark": [Vector3(-0.15, 0.0, -0.02), -78.0],
@@ -45,7 +42,7 @@ static var _meshes: Dictionary[String, ArrayMesh] = {}
 
 var pose_id: String = ""
 var _her: Node3D
-var _spider: Node3D
+var _spider: PlushSpider
 var _skin: Node3D
 var _silk: MeshInstance3D
 ## How high her back is over the ground when she stands.
@@ -71,11 +68,9 @@ func pose(id: String) -> void:
 	_her.position.y = _back_m + SILK_M if molting else 0.0
 	_silk.visible = molting
 	_skin.visible = pose_id == "bright"
-	var plush := _spider as PlushSpider
-	if plush != null:
-		PlushSpider.molt(plush, Molts.Stage.MOLTING if molting else Molts.Stage.BRIGHT, LOOSE if molting else 0.0)
-		plush.idles = pose_id == "out"
-		plush.resting = pose_id != "out"
+	PlushSpider.molt(_spider, Molts.Stage.MOLTING if molting else Molts.Stage.BRIGHT, LOOSE if molting else 0.0)
+	_spider.idles = pose_id == "out"
+	_spider.resting = pose_id != "out"
 
 
 func _assemble() -> void:
@@ -85,35 +80,30 @@ func _assemble() -> void:
 	_her = Node3D.new()
 	_her.name = "Her"
 	add_child(_her)
-	_spider = _sized(_body(false), SPAN_M)
+	_spider = _body(false)
+	_sized(_spider, SPAN_M)
 	_spider.name = "Spider"
 	_her.add_child(_spider)
 	_back_m = _bounds(_spider).end.y
 	_skin = Node3D.new()
 	_skin.name = "OldSkin"
 	_skin.position = SKIN_AT
-	_skin.rotation_degrees.y = SKIN_TURN if CuteLook.enabled() else 6.0
+	_skin.rotation_degrees.y = SKIN_TURN
 	add_child(_skin)
-	var husk: Node3D = _body(true)
-	if husk is PlushSpider:
-		husk.scale = _spider.scale * SKIN_SIZE
-	else:
-		_sized(husk, SPAN_M * SKIN_SIZE)
+	var husk: PlushSpider = _body(true)
+	husk.scale = _spider.scale * SKIN_SIZE
 	_skin.add_child(husk)
 
 
-static func _body(old: bool) -> Node3D:
-	if CuteLook.enabled():
-		return PlushSpider.make(SPECIES, PlushLooks.Form.ADULT, old)
-	return (load(PLAIN_SKIN if old else PLAIN) as PackedScene).instantiate() as Node3D
+static func _body(old: bool) -> PlushSpider:
+	return PlushSpider.make(SPECIES, PlushLooks.Form.ADULT, old)
 
 
 ## Scales `body` until its legs span `span`, and stands it on the origin.
-static func _sized(body: Node3D, span: float) -> Node3D:
+static func _sized(body: Node3D, span: float) -> void:
 	body.scale *= span / TankRoom.leg_span(body)
 	var box: AABB = _bounds(body)
 	body.position -= Vector3(box.get_center().x, box.position.y, box.get_center().z)
-	return body
 
 
 ## The box round everything `of` is made of, as its parent sees it.
