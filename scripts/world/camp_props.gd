@@ -36,9 +36,14 @@ func _ready() -> void:
 	add_child(_camp)
 	if _zone in CoopWalkers.WALK_ZONES:
 		_tent_body = TunnelWalker.prop_box(_camp, Vector3(0, 0.7, 0), Vector3(2.0, 1.4, 2.2))
-	_camp.add_child(_part(_tent_mesh(), Vector3(0.0, 0.7, 0.0), _flat(CANVAS)))
+	var deimos := _zone == Shuttle.DEIMOS
+	var tent := HubRocks.canopy() if deimos else _tent_mesh()
+	_camp.add_child(_part(tent, Vector3(0.0, 0.7, 0.0), null if deimos else _flat(CANVAS)))
 	_camp.add_child(_part(_box(Vector3(2.0, 0.04, 2.4)), Vector3(0.0, 0.02, 0.0), _flat(DARK)))
 	_camp.add_child(_part(_box(Vector3(0.5, 0.1, 1.6)), Vector3(1.25, 0.07, 0.0), _flat(ROLL)))
+	if deimos:
+		MoonProps.soften(_camp.get_child(-2))
+		HubRocks.fitting(_camp.get_child(-1) as MeshInstance3D, "roll")
 	_camp.add_child(_part(_cylinder(0.22, 0.5), Vector3(-1.25, 0.25, 0.9), _flat(STEEL)))
 	_camp.add_child(_part(_cylinder(0.14, 0.05), Vector3(-1.25, 0.52, 0.9), _glow(EMBER, 1.4)))
 	var light := OmniLight3D.new()

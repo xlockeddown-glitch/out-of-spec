@@ -125,3 +125,115 @@ static func _seated(kind: StringName, source: Mesh, fit: Transform3D, height: fl
 		mesh.surface_set_material(s, source.surface_get_material(s))
 	_made[key] = mesh
 	return mesh
+
+
+## The survey reads each fitting in its original frame. Fit the vertices, never
+## change the pivot, the axes of the node or its neighbors' clearance.
+static func fitting(piece: MeshInstance3D, style: String) -> void:
+	var size := piece.mesh.get_aabb().size
+	var key := style + str(size)
+	if not _made.has(key):
+		var k := MoonProps.Contour.new(MoonLook.STEEL)
+		match style:
+			"sheath", "strap", "roll":
+				# Rotate the turned ends onto the long axis before flattening the tube.
+				var rot := Vector3(90, 0, 0) if style == "roll" else Vector3(0, 0, -90)
+				var bevel := 0.18 if style == "strap" else 0.018
+				k.lathe(Vector3.ZERO, [Vector2(0, -1), Vector2(0.75, -1), Vector2(1, bevel - 1),
+						Vector2(1, 1 - bevel), Vector2(0.75, 1), Vector2(0, 1)], Color.WHITE, [], 8, 0, 0, rot)
+			"molt", "leg":
+				_curl(k, style == "leg")
+			"vent":
+				k.lathe(Vector3.ZERO, [Vector2(0.91, 0), Vector2(1, 0.05), Vector2(1, 0.15),
+						Vector2(0.91, 0.18), Vector2(0.9, 0.83), Vector2(1, 0.86),
+						Vector2(0.98, 0.95), Vector2(0.82, 1), Vector2(0, 1)], Color.WHITE, [], 12)
+			"panel":
+				# A dark rolled binding around the inset, with the front still at +0.06 m.
+				var wood := MoonLook.BOARD_WOOD
+				k.box(Vector3.ZERO, Vector3(2.96, 1.76, 0.12), wood, 0.046)
+				for side: float in [-1, 1]:
+					k.rod(Vector3(-1.44, side * 0.84, 0), Vector3(1.44, side * 0.84, 0), 0.06, wood.lightened(0.2))
+					k.rod(Vector3(side * 1.44, -0.85, 0), Vector3(side * 1.44, 0.85, 0), 0.06, wood.darkened(0.27))
+		k.fit(size)
+		_made[key] = k.finish()
+	piece.mesh = _made[key]
+	if style == "panel":
+		piece.material_override = null
+
+
+## A tapered empty shell curls back at the tip. The four legs use the same
+## section turned lengthwise with a tighter hook.
+static func _curl(k: MoonProps.Contour, leg: bool) -> void:
+	var turn := Basis(Vector3.UP, -PI * 0.5 if leg else 0.0)
+	for i: int in 10:
+		var t := i / 9.0
+		var a := lerpf(-0.8, 2.3 if leg else 1.7, t)
+		var center := Vector3(sin(a), -cos(a), 0.12 * sin(4 * t))
+		var r := (0.11 if leg else 0.38) * (1 - 0.65 * t)
+		if i in [0, 9]:
+			k.point(turn * center, Color.WHITE)
+			k.row(1, i == 0)
+		else:
+			for j: int in 8:
+				var b := TAU * j / 8.0
+				var rim := Vector3(-sin(a) * cos(b), cos(a) * cos(b), sin(b))
+				k.point(turn * (center + rim * r), Color.WHITE)
+			k.row(8)
+
+
+## A taut ridge between two bows. The hem rests flat against the whole mat.
+static func canopy() -> ArrayMesh:
+	if _made.has("tent"):
+		return _made.tent
+	var k := MoonProps.Contour.new(MoonGround.TAN)
+	var seam := Color("6f4837")
+	var cloth := Color("cb955c")
+	var tape := Color("ffdda2")
+	var arch: Array[Vector2] = [Vector2(0.99, 0.03), Vector2(-0.99, 0.03), Vector2(-1, 0.16),
+		Vector2(-0.97, 0.56), Vector2(-0.89, 0.78), Vector2(-0.68, 1.04), Vector2(-0.4, 1.24),
+		Vector2(-0.14, 1.34), Vector2(0, 1.36), Vector2(0.14, 1.34), Vector2(0.4, 1.24),
+		Vector2(0.68, 1.04), Vector2(0.89, 0.78), Vector2(0.97, 0.56), Vector2(1, 0.16)]
+	k.point(Vector3(0, 0.69, 1.08), seam)
+	k.row(1, true)
+	for z: float in [1.08, 1.04, 0.98, 0.55, 0, -0.55, -0.98, -1.04, -1.08]:
+		for p: Vector2 in arch:
+			var slack := maxf(0, 1 - z * z)
+			var y := p.y * (1 - 0.06 * slack * absf(p.x))
+			var color := cloth.lightened(0.17 * y)
+			if p.y < 0.18:
+				color = seam
+			elif absf(z) > 1.0 or absf(p.x) < 0.15:
+				color = tape
+			k.point(Vector3(p.x * (1 - 0.04 * slack), y, z), color)
+		k.row(arch.size())
+	k.point(Vector3(0, 0.69, -1.08), cloth)
+	k.row(1)
+	k.rod(Vector3(0, 1.355, -1.1), Vector3(0, 1.355, 1.1), 0.045, seam)
+	for side: float in [-1, 1]:
+		var peak := Vector3(0, 1.34, side * 1.065)
+		k.rod(peak, Vector3(0, 0.04, side * 1.065), 0.035, seam)
+		for x: float in [-0.62, 0.62]:
+			k.rod(Vector3(x, 0.04, side * 1.07), peak, 0.028, tape, 6)
+	for i: int in 10:
+		k.rod(Vector3(-0.84 + i * 0.18, 0.12, 1.083), Vector3(-0.75 + i * 0.18, 0.12, 1.083), 0.015, tape, 5)
+	k.fit(Vector3(2, 1.4, 2.2))
+	_made.tent = k.finish()
+	return _made.tent
+
+
+## Two round rings and two poles. Every star retains the size it drew.
+static func star(size: float) -> ArrayMesh:
+	var key := "star" + str(size)
+	if not _made.has(key):
+		var k := MoonProps.Contour.new(Color.WHITE)
+		k.point(Vector3.UP * 0.5, Color.WHITE)
+		k.row(1, true)
+		for y: float in [0.22, -0.22]:
+			for i: int in 8:
+				k.point(MoonProps._ring_at(0.5, TAU * i / 8, y), Color.WHITE)
+			k.row(8)
+		k.point(Vector3.DOWN * 0.5, Color.WHITE)
+		k.row(1)
+		k.fit(Vector3.ONE * size)
+		_made[key] = k.finish()
+	return _made[key]
