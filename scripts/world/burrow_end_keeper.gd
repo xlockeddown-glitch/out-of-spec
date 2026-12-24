@@ -37,10 +37,14 @@ func build(scene: WalkAreaScene) -> void:
 
 
 func _process(delta: float) -> void:
-	var nearest: Vector3 = _scene.walker.position - figure.position
-	for friend: Node3D in _scene.friends.values():
-		var offset: Vector3 = friend.position - figure.position
+	turn_to_nearest(_scene, figure, delta)
+
+
+static func turn_to_nearest(scene: WalkAreaScene, person: NpcFigure, delta: float) -> void:
+	var nearest: Vector3 = scene.walker.position - person.position
+	for friend: Node3D in scene.friends.values():
+		var offset: Vector3 = friend.position - person.position
 		if offset.length_squared() < nearest.length_squared():
 			nearest = offset
 	if nearest.length_squared() > 0.01:
-		figure.rotation.y = lerp_angle(figure.rotation.y, atan2(-nearest.x, -nearest.z), 1.0 - exp(-TURN_RATE * delta))
+		person.rotation.y = lerp_angle(person.rotation.y, atan2(-nearest.x, -nearest.z), 1.0 - exp(-TURN_RATE * delta))

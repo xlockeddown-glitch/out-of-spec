@@ -3,6 +3,7 @@ extends RefCounted
 ## The runner gives each run one look; run it with and without cute_look=0.
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
+const Books: GDScript = preload("res://tests/test_elevator_case.gd")
 const FLOORS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "top"]
 ## The brief's list, written out again so a piece dropped from ElevatorFurniture.SOLID is seen.
 const WANTED: Array[String] = [
@@ -39,7 +40,7 @@ const MOST_FLOOR: int = 60000
 const GRID_M: float = 0.05
 ## The cell beside the summit's love seat: SETS put the seat's end 4 cm from its middle, so a walker stands
 ## this far from the middle instead. No other cell may be on this list.
-const BESIDE: Dictionary[String, Vector2] = {"top kept seat": Vector2(0.0, 0.3)}
+const BESIDE: Dictionary[String, Vector2] = {"top kept seat": Vector2(0.0, 0.3), "top seat": Vector2(0.0, 0.3)}
 
 
 # --- Without a scene ------------------------------------------------------------------------
@@ -529,9 +530,22 @@ func test_e_and_a_click_reach_every_station() -> String:
 		for station: String in stations:
 			scene.walker.position = area.cell_to_world(stations[station])
 			scene.use_nearest()
-			if scene._hint.text != ElevatorRoom.say(station):
-				return "%s: E at the %s says '%s'" % [area.id, station, scene._hint.text]
 			var click: Clickable = scene._interactions["elevator:" + station][1]
+			# The trunk comes with the last stop. What it then says is the host's: see test_elevator_lasts.
+			var trunk: bool = station == ElevatorLasts.TRUNK
+			if trunk:
+				if click.enabled or scene._hint.text == ElevatorRoom.say(station):
+					return "%s: the trunk is there too soon" % area.id
+				var book: Dictionary = GameState.elevator_state
+				GameState.elevator_state = Books.new()._state(ElevatorCase.TOP)
+				scene._update_elevator(0.0)
+				var there: bool = click.enabled and scene.nearest_target().get("call") == scene._interactions["elevator:trunk"][0]
+				# The click stays on until the next frame, and gives the room's own line like the others.
+				GameState.elevator_state = book
+				if not there:
+					return "%s: the trunk cannot be reached after the last stop" % area.id
+			elif scene._hint.text != ElevatorRoom.say(station):
+				return "%s: E at the %s says '%s'" % [area.id, station, scene._hint.text]
 			var pixel: Vector2 = scene.camera.unproject_position(click.global_position)
 			var from: Vector3 = scene.camera.project_ray_origin(pixel)
 			var to: Vector3 = from + scene.camera.project_ray_normal(pixel) * scene.camera.far

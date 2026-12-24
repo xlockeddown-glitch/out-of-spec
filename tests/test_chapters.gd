@@ -137,6 +137,9 @@ func _open_all_on(farm: Node) -> void:
 	farm.certainty_state["collapse"] = { "day": 12, "folded": 0, "at_door": {} }
 	farm.master_audit_passed = true
 	farm.larder_state["stage"] = 7
+	farm.line_state["bearer"] = 4
+	farm.burrow_end_state["signed"] = 9
+	farm.burrow_end_state["sign"] = 11
 
 
 func test_1_rules_open_on_exact_state() -> String:
@@ -187,6 +190,28 @@ func test_1_rules_open_on_exact_state() -> String:
 	return ""
 
 
+func test_1b_the_other_endings_open_on_their_own_day() -> String:
+	var gs: GameStateScript = _fresh_gs()
+	var wrong: String = ""
+	for id: String in ["bearer", "breeder", "wild"]:
+		if StoryChapters.is_open(gs, id):
+			wrong = "%s must be closed on a new farm." % id
+	gs.line_state["bearer"] = 4
+	if StoryChapters.open_ids(gs) != ["arrival", "bearer"]:
+		wrong = "A named Standard-Bearer opens bearer alone, got %s." % [StoryChapters.open_ids(gs)]
+	gs.burrow_end_state["signed"] = 9
+	if StoryChapters.open_ids(gs) != ["arrival", "bearer", "breeder"]:
+		wrong = "A signed agreement opens breeder, got %s." % [StoryChapters.open_ids(gs)]
+	gs.burrow_end_state["sign"] = 11
+	if StoryChapters.open_ids(gs) != ["arrival", "bearer", "breeder", "wild"]:
+		wrong = "A hung sign opens wild, got %s." % [StoryChapters.open_ids(gs)]
+	gs.burrow_end_state["sign"] = 0
+	if StoryChapters.is_open(gs, "wild"):
+		wrong = "wild must close when the sign comes down."
+	gs.free()
+	return wrong
+
+
 func test_2_credibility_fall_keeps_trusted_open() -> String:
 	var gs: GameStateScript = _fresh_gs()
 	gs.change_credibility(30 - gs.credibility)
@@ -216,7 +241,7 @@ func test_3_approx_after_silk_still_shows_once() -> String:
 		return "" if not again else "approx showed more than once.")
 
 
-func test_4_old_save_shows_export_and_marks_all_five() -> String:
+func test_4_old_save_shows_export_and_marks_all_eight() -> String:
 	return await _with_env(func() -> String:
 		_open_all_on(GameState)
 		var watch := ChapterWatch.new()
@@ -224,9 +249,9 @@ func test_4_old_save_shows_export_and_marks_all_five() -> String:
 		watch.step(2.0)
 		if watch._card == null or watch._card.chapter_id != "export":
 			watch.free()
-			return "Expected export card for old save with all five open."
+			return "Expected export card for old save with all eight open."
 		watch.step(1.0)
-		for id: String in ["arrival", "trusted", "approx", "silk", "export"]:
+		for id: String in ["arrival", "trusted", "approx", "silk", "bearer", "breeder", "wild", "export"]:
 			if not QuestSeen.chapter_seen(id):
 				watch.free()
 				return "Expected %s to be marked seen." % id
@@ -235,7 +260,7 @@ func test_4_old_save_shows_export_and_marks_all_five() -> String:
 		watch.step(3.0)
 		var extra: bool = watch._card != null
 		watch.free()
-		return "" if not extra else "No card should follow after all five are marked.")
+		return "" if not extra else "No card should follow after all eight are marked.")
 
 
 ## `label` is the name blocker() gives for it.

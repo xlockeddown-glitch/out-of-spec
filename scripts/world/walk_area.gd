@@ -58,6 +58,8 @@ var scenery: Array[Dictionary] = []
 ## exit scene, the area has no hatch of its own: its way out is the stairs.
 var exit_scene: String = ""
 var exit_text: String = "Back up the hatch"
+## True when the area is only reached by side doors and has no hatch of its own.
+var no_hatch: bool = false
 ## Slice 322: the floor is slippery (the walker slides) [PLACEHOLDER].
 var slippery: bool = false
 ## Visual only: cells drawn raised, as a high ledge or alcove [PLACEHOLDER].
@@ -277,9 +279,9 @@ func is_solid(cell: Vector2i) -> bool:
 	return c == WALL or c == RUBBLE
 
 
-## True when the area has its own hatch out (the stairs-only floors do not).
+## True when the area has its own hatch out (stairs-only floors and side rooms do not).
 func has_exit() -> bool:
-	return exit_scene != "" or stairs.is_empty()
+	return not no_hatch and (exit_scene != "" or stairs.is_empty())
 
 
 func door_in(door_id: String) -> Dictionary:

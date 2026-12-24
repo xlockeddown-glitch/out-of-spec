@@ -134,8 +134,8 @@ func test_she_stands_in_the_free_corner() -> String:
 		var figure: NpcFigure = keeper.figure
 		if not figure.global_position.is_equal_approx(SPOT):
 			return "She stands at %s." % figure.global_position
-		if scene.area.is_solid(BurrowEndKeeper.CELL):
-			return "Her cell should stay free to walk on."
+		if not scene.area.is_solid(BurrowEndKeeper.CELL):
+			return "The room must keep walkers out of her cell."
 		if not keeper.find_children("*", "CollisionObject3D", true, false).is_empty():
 			return "Nothing of hers should be solid or clickable."
 		if (figure.get_node(^"MoodIcon") as Node3D).visible or not (figure.get_node(^"NameTag") as Label3D).visible:

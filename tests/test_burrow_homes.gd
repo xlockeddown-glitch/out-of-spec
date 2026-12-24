@@ -292,6 +292,7 @@ func test_old_and_new_books_load_and_play_on() -> String:
 		seven.erase("signed")
 		seven.erase("rogue_mornings")
 		seven.erase("sign")
+		seven.erase("last")
 		save["burrow_end_state"] = seven
 		why = _loaded(save, func(other: GameStateScript) -> String:
 			var answer: Dictionary = other.burrow_settle(KIND, 4)
@@ -366,6 +367,7 @@ func test_bad_books_are_refused_and_data_changes_no_verdict() -> String:
 		short.erase("signed")
 		short.erase("rogue_mornings")
 		short.erase("sign")
+		short.erase("last")
 		if keys == 4:
 			for key: String in ["probes", "records", "bays"]:
 				short.erase(key)

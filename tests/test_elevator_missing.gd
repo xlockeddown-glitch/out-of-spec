@@ -386,7 +386,7 @@ func test_reading_all_five_plates_earns_the_dates() -> String:
 func test_a_book_from_before_this_quest_plays_it_to_the_end() -> String:
 	return _alone(func() -> String:
 		var saved: Dictionary = GameState.farm_to_dict()
-		for key: String in ["left", "left_wrong", "why", "stop_wrong"]:
+		for key: String in ["left", "left_wrong", "why", "stop_wrong", "tea_day", "seeds"]:
 			saved["elevator_state"].erase(key)
 		var why: String = _b._quests._load(saved)
 		CoopWalkers.forget()

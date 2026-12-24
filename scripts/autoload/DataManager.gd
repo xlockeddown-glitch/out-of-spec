@@ -74,6 +74,7 @@ const DATA_FILES: Dictionary = {
 	&"burrow_end": "res://data/burrow_end.json",
 	&"elevator": "res://data/elevator.json",
 	&"umbra": "res://data/umbra.json",  # Slice 560
+	&"side_quests": "res://data/side_quests.json",
 	&"old_standards": "res://data/old_standards.json",
 	&"line": "res://data/line.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
