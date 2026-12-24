@@ -46,6 +46,10 @@ func test_refusals_and_guest_alone() -> String:
 		w.riding.erase(who)
 		w.out[who][1] = INF
 		why += _refused(farm, who, "foot")
+		w.out[who] = []
+		why += _refused(farm, who, "foot")
+		w.out.erase(who)
+		why += _refused(farm, who, "foot")
 		net._park(who, SnowBank.FRONT)
 		why += _refused(farm, who, "foot")
 		net._walk(who, SnowBank.MOUTH + Vector2.DOWN * 2.61)

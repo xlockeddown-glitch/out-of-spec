@@ -27,10 +27,12 @@ static func _problem(farm: Node, who: String) -> String:
 		return "host"
 	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
 		return "player"
+	var walkers: Node = farm._walkers()
+	if farm.place_of(who) != ZonePresence.FARM or farm.shuttle_trips.has(who) \
+			or walkers.is_in_area(who) or walkers.is_riding(who) or not walkers.is_pose(walkers.out.get(who)):
+		return "foot"
 	var at: Vector2 = ClaimCase.foot_of(farm, who)
-	if not at.is_finite() or not farm._walkers().spot(farm._walkers().out[who]).is_finite() \
-			or farm.place_of(who) != ZonePresence.FARM or farm.shuttle_trips.has(who) \
-			or farm._walkers().is_in_area(who) or farm._walkers().is_riding(who):
+	if not at.is_finite():
 		return "foot"
 	if at.distance_to(SnowBank.MOUTH) > WalkArea.REACH_M:
 		return "far"
