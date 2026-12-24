@@ -121,10 +121,14 @@ func _in_dome(dome: Node) -> String:
 	GameState.pairing_changed.emit()
 	if tank._pair.get_child_count() != 1 or tank._sac.visible or not _all_text(panel).contains("he has gone home") or not _all_text(panel).contains("A molt would shed it"):
 		return "Once they have mated he leaves, and she has the tank: %s" % _all_text(panel)
+	if not tank._pair.get_child(0) is PlushSpider or not (tank._pair.get_child(0) as PlushSpider).is_visible_in_tree():
+		return "She is in sight in the pairing tank when he has gone home."
 	GameState.pairing_state["stage"] = Pairing.SAC
 	GameState.pairing_changed.emit()
 	if not tank._sac.visible or tank._pair.get_child_count() != 1 or not _all_text(panel).contains("She guards it and turns it"):
 		return "The egg sac must show."
+	if not tank._pair.get_child(0) is PlushSpider or not (tank._pair.get_child(0) as PlushSpider).is_visible_in_tree():
+		return "She is in sight beside her egg sac."
 	GameState.pairing_state.merge({ "stage": "", "parents": [], "slings": { CURLY: 2, "cobalt_sentinel+curlyhair": 4 } }, true)
 	GameState.pairing_changed.emit()
 	if tank._sac.visible or tank._pair.get_child_count() != 0 or tank._tray.get_child_count() != 6 or not sentinel.is_visible_in_tree() or rig.visible:
@@ -132,7 +136,7 @@ func _in_dome(dome: Node) -> String:
 	if not main_spider.get_children().any(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible):
 		return "The Curlyhair must be back in its own tank."
 	var back: Array[Node] = main_spider.get_children().filter(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible)
-	if back.size() != 1 or not back[0] is PlushSpider:
+	if back.size() != 1 or not back[0] is PlushSpider or not (back[0] as PlushSpider).is_visible_in_tree():
 		return "One spider is back in the Curlyhair's tank, her plush, not %s." % str(back)
 	var esc := InputEventAction.new()
 	esc.action = &"ui_cancel"

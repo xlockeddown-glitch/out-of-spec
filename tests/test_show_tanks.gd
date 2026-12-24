@@ -188,11 +188,12 @@ func test_she_stirs_by_herself_and_her_tank_moves_nothing() -> String:
 			for part: Node in tank.find_children("*", "MeshInstance3D", true, false):
 				before[part] = _box_of(tank, part)
 			var legs: Array[Transform3D] = _legs(her)
-			for i: int in 20:
-				tank._process(0.5)
-			var moved: Array = before.keys().filter(func(part: Node) -> bool: return not _box_of(tank, part).is_equal_approx(before[part]))
-			if not moved.is_empty() or _legs(her) != legs:
-				return "%s: her tank moves %d meshes of a plush one, or her legs." % [id, moved.size()]
+			# Looked at after every step: a leg that is lifted and put down again counts too.
+			for i: int in 50:
+				tank._process(0.2)
+				var moved: Array = before.keys().filter(func(part: Node) -> bool: return not _box_of(tank, part).is_equal_approx(before[part]))
+				if not moved.is_empty() or _legs(her) != legs:
+					return "%s: after %.1f s her tank has moved %d meshes of a plush one, or her legs." % [id, (i + 1) * 0.2, moved.size()]
 			her._alive = true
 			her._look_left = 1.0e6
 			for i: int in 8:
