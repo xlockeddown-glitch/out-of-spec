@@ -393,3 +393,10 @@ func build(world_seed: int, dug: Dictionary[Vector2i, int]) -> void:
 		model(piece, MODELS[kind], EDGE_VOXEL_M)
 		index += 1
 	settle(dug)
+
+
+func _refresh() -> void:
+	super._refresh()
+	for piece: Node3D in _feet:
+		if CupboardCrack.footprint().intersects(_feet[piece]):
+			piece.hide()

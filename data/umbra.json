@@ -23,7 +23,8 @@
 		"round": "The Sun, round and whole.",
 		"bite": "Phobos has taken a bite.",
 		"inside": "All of Phobos is in front of the Sun.",
-		"night": "No Sun to show."
+		"night": "No Sun to show.",
+		"storm": "Dust over the Sun. Nothing to show."
 	},
 	"meters": {
 		"steady_lux": 41000.0,
@@ -70,6 +71,63 @@
 		"cap_forgotten": "Cap on first. Even here. Especially here.",
 		"near": "Close. Which of your numbers do you trust least?"
 	},
+	"society": {
+		"hello": "[PLACEHOLDER] TOTAL DARKNESS AT NOON. I wrote that. The brochure's a little strong. I was in a mood.",
+		"safety": "[PLACEHOLDER] Nobody looks at the Sun without a viewer that passed.",
+		"test": "[PLACEHOLDER] Take meter A to the Sun card. Each viewer should let through at most one part in 32 000. Bring me all eleven marks.",
+		"later": "[PLACEHOLDER] Come back in clear daylight, when the Sun is high. We can do the tests then.",
+		"ready": "[PLACEHOLDER] Eleven marks. Shall we see who gets to wear theirs?",
+		"shoes": "[PLACEHOLDER] Hester laughs. Then she doesn’t. “That’s mine. Thirty years old. Never once used.” Desmond gives her his. “I’ll be looking at my shoes.”",
+		"thanks": "[PLACEHOLDER] Thirty-one. One was fog, one was a train, and one was my wedding. Lovely wedding.",
+		"watch": "[PLACEHOLDER] Eleven guesses on the board. Stay here for a pass or set both meters out at the rack and go anywhere. Bring both strips from one pass.",
+		"loss": "[PLACEHOLDER] A cricket wouldn’t have noticed. What percentage of the light did we lose?",
+		"third": "[PLACEHOLDER] And I’d brought a torch. Now, about the moon…",
+		"moon": "[PLACEHOLDER] The Sun’s blur is {blur} km wide. How wide is the moon? Try a paper moon on the Sun.",
+		"fold": "[PLACEHOLDER] Hester folds the brochure. “Thirty-two.”",
+		"lin": "[PLACEHOLDER] I had nine tarantulas in view throughout. Not one of them looked up. Finally, some sense.",
+		"unknown": "[PLACEHOLDER] I can’t read that, dear.",
+		"closed": "[PLACEHOLDER] We aren’t taking answers to that one.",
+		"told": "[PLACEHOLDER] Somebody just told her.",
+		"wait": {
+			"marks": "[PLACEHOLDER] I’ll take another look at your marks in {n} min, dear.",
+			"loss": "[PLACEHOLDER] I’ll hear your figures in {n} min. I’m still taking bets.",
+			"moon": "[PLACEHOLDER] Give me {n} min to put the scissors away. Then I’ll listen."
+		},
+		"desmond": {
+			"first": "[PLACEHOLDER] Eleven ponchos, one invoice, no matches.",
+			"camped": "[PLACEHOLDER] I brought spare batteries. For the meters.",
+			"viewed": "[PLACEHOLDER] I'll mind the bags. Somebody should be able to see the bags.",
+			"paper": "[PLACEHOLDER] I cut out the little ones. She did the Sun.",
+			"blinked": "[PLACEHOLDER] I've budgeted for total darkness. I haven't budgeted for liking it.",
+			"marks": "[PLACEHOLDER] I can count them again. If that helps.",
+			"loss": "[PLACEHOLDER] We’ve time for a second look at the strips.",
+			"moon": "[PLACEHOLDER] I joined for the bookkeeping."
+		},
+		"members": [
+			"[PLACEHOLDER] Is it now?  —  It’s not now.",
+			"[PLACEHOLDER] Mine’s teal.",
+			"[PLACEHOLDER] Yours is NOT teal.",
+			"[PLACEHOLDER] Which Jane?",
+			"[PLACEHOLDER] Yes.",
+			"[PLACEHOLDER] I had ‘all of it’ in the pool.",
+			"[PLACEHOLDER] Do we clap?",
+			"[PLACEHOLDER] I blinked. Did I miss it?",
+			"[PLACEHOLDER] Bigger moon in my day."
+		],
+		"pool": "[PLACEHOLDER] Bertrand   ALL OF IT     ·     Pip   95 %     ·     Hester   90 %\nOlu   85 %     ·     Marta   80 %     ·     Jane   75 %     ·     Jane   70 %\nSoo-ah   60 %     ·     Wick   50 %     ·     Grandpa Teo   40 %     ·     Desmond   some",
+		"brochure": "[PLACEHOLDER] TOTAL DARKNESS AT NOON   ·   by Hester Loveday",
+		"clap": "[PLACEHOLDER] Clap.",
+		"talk": "[PLACEHOLDER] Talk to {name}",
+		"board": "[PLACEHOLDER] Read the board",
+		"board_title": "[PLACEHOLDER] The notice board",
+		"report": "[PLACEHOLDER] Tell Hester",
+		"cost": "[PLACEHOLDER] A wrong answer means an hour’s wait.",
+		"paper": "[PLACEHOLDER] {km} km",
+		"unit_loss": "[PLACEHOLDER] %",
+		"unit_moon": "[PLACEHOLDER] km",
+		"cover": "[PLACEHOLDER] Covers {share} %",
+		"moons": [10, 16, 21.9, 27, 34]
+	},
 	"meter_pages": {
 		"_note": "[PLACEHOLDER] Slice 563: reach at the Sun card and the meter rack, the hours with a Sun to look at, and every line of the two commands and the two pages. Read by UmbraMeters and the meter pages.",
 		"reach_m": 3.0,
@@ -100,7 +158,7 @@
 		"too_far": "Go nearer.",
 		"wrong_stage": "The viewers can't be marked now.",
 		"bad_viewer": "There is no such viewer.",
-		"no_sun": "No Sun, no reading.",
+		"no_sun": "The Sun is too low or hidden. No reading.",
 		"stale": "Somebody else marked that one. Look again.",
 		"same": "It is marked that way already.",
 		"marked": "Viewer {n}: {mark}.",

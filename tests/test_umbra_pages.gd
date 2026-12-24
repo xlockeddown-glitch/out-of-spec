@@ -139,6 +139,8 @@ func _words(page: UmbraPage, buttons: bool = true) -> String:
 	for node: Node in page.find_children("*", "Control", true, false):
 		if (node is Label or (buttons and node is Button)) and (node as Control).is_visible_in_tree():
 			out.append(str(node.get(&"text")))
+		if node is UmbraStripUI.Plot and node.is_visible_in_tree():
+			out.append_array(node.words())
 	return _plain("\n".join(out))
 
 
@@ -216,6 +218,8 @@ func _sides(page: UmbraStripUI, k: int, timed: bool) -> String:
 		if page._plots[post].timed != timed:
 			return "The graph's times should be %s." % timed
 	var words: String = _words(page)
+	if words.contains(UmbraMeters.line("axis_seconds")) != timed or (not timed and words.contains(UmbraMeters.line("axis_time"))):
+		return "Unexpected time axis: %s." % words
 	if words.contains("%") or RegEx.create_from_string("(?i)pass\\s*\\d").search(words) != null:
 		return "A share or a pass number: %s." % words
 	return "" if timed or RegEx.create_from_string("\\d ?s\\b").search(words) == null else "Seconds before 'blinked': %s." % words
@@ -225,6 +229,9 @@ func _strips() -> String:
 	var page: UmbraStripUI = await _open("strips") as UmbraStripUI
 	if page == null:
 		return "Rack unavailable at %s." % ClaimCase.foot_of(GameState, GameState.local_player_id)
+	for id: String in ["name_0", "name_1"]:
+		if not page._buttons[id].flat or not page._buttons[id].get_theme_stylebox("normal") is StyleBoxEmpty:
+			return "Meter heading %s still looks actionable." % id
 	if not page._none.visible or _plain(page._none.text) != UmbraMeters.line("no_strip"):
 		return "With no strip the page says so: %s." % _words(page)
 	_book("viewed", { "out": 3, "since": NOON })

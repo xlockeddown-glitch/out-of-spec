@@ -44,6 +44,7 @@ func _run() -> void:
 		"B_SHIFT_HATCH": ["res://scripts/quest/sticks_case.gd", "CENTER"],
 		"QUIET_HOUSE": ["res://scripts/quest/quiet_case.gd", "CENTER"],
 		"BURROW_END": ["res://scripts/quest/burrow_case.gd", "CENTER"],
+		"CUPBOARD_CRACK": ["res://scripts/world/cupboard_crack.gd", "CENTER"],
 		"UMBRA_CAMP": ["res://scripts/world/umbra_camp.gd", "CENTER"],
 		"LANDING_SLAB": ["res://scripts/world/landing_dressing.gd", "SLAB_AT"],
 		"SHUTTLE_TERMINAL": ["res://scripts/world/shuttle.gd", "TERMINAL_AT"],

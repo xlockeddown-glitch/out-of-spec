@@ -73,6 +73,9 @@ var _frame := Node3D.new()
 var _lesson_card := Node3D.new()
 var _towel := Node3D.new()
 var _kettle := Node3D.new()
+## The back door to the Test Yard (slice 604): its leaf, and the note on it while it is shut.
+var _back_leaf := Node3D.new()
+var _back_note := Node3D.new()
 
 
 static func caption(station: String) -> String:
@@ -115,6 +118,7 @@ func build(scene: WalkAreaScene) -> void:
 	_tube(area.cell_to_world(CELLS.tube))
 	_wall_of_sorry(area.cell_to_world(CELLS.wall))
 	_furnish()
+	_back_door(area.cell_to_world(MaybeYard.SHED_CELL))
 	GameState.maybe_changed.connect(_refresh)
 	_refresh()
 
@@ -176,6 +180,31 @@ func _refresh() -> void:
 	for id: String in sorry_cards:
 		sorry_cards[id].visible = id in state.solved
 	_ending()
+	var open: bool = MaybeYard.is_open(GameState)
+	_back_leaf.rotation_degrees.y = -100.0 if open else 0.0
+	_back_note.visible = not open
+	if _scene.is_node_ready():
+		_scene.refresh()  # Everyone in here can use the door at once.
+
+
+## A half door in the low front rim, clear of every machine. Its note faces the camera.
+func _back_door(at: Vector3) -> void:
+	var root := Node3D.new()
+	root.name = "BackDoor"
+	root.position = at + Vector3(0, 0, 1.0)
+	add_child(root)
+	for side: float in [-1.0, 1.0]:
+		MaybeYardProps.box(root, Vector3(side * 0.88, 0.62, 0), Vector3(0.18, 1.24, 0.2), WOOD)
+		MaybeYardProps.ball(root, Vector3(side * 0.88, 1.3, 0), Vector3(0.24, 0.2, 0.24), BRASS)
+	_back_leaf.name = "Leaf"
+	_back_leaf.position.x = -0.78
+	root.add_child(_back_leaf)
+	MaybeYardProps.box(_back_leaf, Vector3(0.78, 0.55, 0), Vector3(1.5, 1.0, 0.1), TEAL)
+	MaybeYardProps.ball(_back_leaf, Vector3(1.38, 0.6, 0.07), Vector3.ONE * 0.13, BRASS)
+	_back_note.name = "ShutNote"
+	root.add_child(_back_note)
+	MaybeYardProps.box(_back_note, Vector3(0, 0.62, 0.09), Vector3(1.16, 0.72, 0.05), CREAM, Vector3(0, 0, 4))
+	MaybeYardProps.words(_back_note, MaybeYard.SHUT_NOTE, Vector3(0, 0.62, 0.13), INK, 0.0026, Vector3(0, 0, 4))
 
 
 ## One old thermometer that moves with the signed form; a towel until then, a kettle after (slice 379).

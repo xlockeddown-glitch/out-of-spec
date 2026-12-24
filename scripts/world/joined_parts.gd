@@ -43,13 +43,16 @@ static func _join(root: Node3D, parts: Array[MeshInstance3D], look: Material, na
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var faces := PackedInt32Array()
+	# Reading a mesh back is the slow part, and many parts share one.
+	var read: Dictionary[Mesh, Array] = {}
 	for part: MeshInstance3D in parts:
 		var at: Transform3D = _from(root, part)
 		# A part squashed unevenly turns its normals the other way round.
 		var turn: Basis = at.basis.inverse().transposed()
 		var paint: Color = (part.material_override as StandardMaterial3D).albedo_color
-		for surface: int in part.mesh.get_surface_count():
-			var arrays: Array = part.mesh.surface_get_arrays(surface)
+		if not read.has(part.mesh):
+			read[part.mesh] = range(part.mesh.get_surface_count()).map(part.mesh.surface_get_arrays)
+		for arrays: Array in read[part.mesh]:
 			var first: int = corners.size()
 			corners.append_array(at * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 			for normal: Vector3 in arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array:

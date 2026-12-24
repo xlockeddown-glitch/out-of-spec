@@ -58,6 +58,8 @@ const AREA_AIRS: Dictionary[String, StringName] = {
 	OlympusCrawl.ID: &"draught",
 	PolarCrawl.ID: &"snow",
 	AquiferCrawl.ID: &"drips",
+	MaybeYard.ID: &"draught",  # Air through a patched roof.
+	AiringCupboard.ID: &"draught",  # The hill breathes.
 	"elevator_lobby": &"hum", "elevator_car": &"hum", "elevator_f1": &"hum", "elevator_f2": &"hum",
 	"elevator_f3": &"hum", "elevator_f4": &"hum", "elevator_f5": &"hum", "elevator_top": &"hum",
 }

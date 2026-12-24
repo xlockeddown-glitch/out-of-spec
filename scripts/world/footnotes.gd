@@ -35,7 +35,7 @@ const SLABS: Array[Vector3] = [Vector3(14.5, -29.5, 2.2), Vector3(6.5, -38.8, 2.
 ## Too low, or too deep under a roof, for a shadow to show.
 const FLAT: Array[String] = ["Floor", "Slabs", "Bowl", "Trail", "Craters", "Pebbles", "Hats"]
 ## Past the edge, where nobody gets.
-const OUT_OF_REACH: Array[String] = ["Shelves", "Steps", "FarMesa", "FarSpire"]
+const OUT_OF_REACH: Array[String] = ["Shelves", "FarMesa", "FarSpire"]
 
 # Keep the transforms too. A headless MultiMesh may discard its buffer.
 var copies: Dictionary[String, Array] = {}
@@ -127,7 +127,6 @@ static func build(town: HullabalooTown) -> void:
 	var field := Footnotes.new()
 	field.name = "Footnotes"
 	town.add_child(field)
-	_widen(town.get_node("Ground"))
 	field._floor()
 	field._rim()
 	field._beyond()
@@ -135,22 +134,6 @@ static func build(town: HullabalooTown) -> void:
 	field._signs(town)
 	field._booth()
 	field._trail()
-
-
-## At 21:9 each corner reaches 28 m sideways and 20.8 m along the ground.
-## Stretch the near half of the same disc, leaving the horizon behind Mars alone.
-static func _widen(disc: MeshInstance3D) -> void:
-	var arrays := disc.mesh.surface_get_arrays(0)
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for i: int in points.size():
-		var p := points[i]
-		p.x *= 1.0 + 0.4 * clampf((p.z + disc.position.z) / 16.0, 0, 1)
-		p.z += 0.3 * maxf(0, p.z)
-		points[i] = p
-	arrays[Mesh.ARRAY_VERTEX] = points
-	var wide := ArrayMesh.new()
-	wide.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	disc.mesh = wide
 
 
 ## One draw per set, with the same local frames for paint and collision.
@@ -182,6 +165,7 @@ func _set_down(title: String, mesh: Mesh, shapes: Array[Shape3D], frames: Array[
 		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if title == "Tower":
 		OccluderFade.convert_mesh(crowd.mesh)
+		body.input_ray_pickable = false  # Its card and the grip behind it have boxes of their own.
 	body.add_child(drawn)
 
 
@@ -378,9 +362,6 @@ func _beyond() -> void:
 	shelves.shelf(177, 292, 19.2, 22.2, 0.5, 1.0, HullabalooTown.ORANGE, HullabalooTown.GROUND_HIGH.lerp(HullabalooTown.CREAM, 0.35))
 	shelves.shelf(304, 412, 19.4, 22.0, 0.5, 1.15, HullabalooTown.ORANGE, HullabalooTown.GROUND_HIGH.lerp(HullabalooTown.CREAM, 0.35))
 	_place("Shelves", shelves, [HullabalooTown._stand(MIDDLE)])
-	var low := Piece.new(HullabalooTown.GROUND)
-	low.slab(1, 0.4, HullabalooTown.GROUND_HIGH, 0.35, 16)
-	var steps: Array[Transform3D] = []
 	var rocks: Dictionary[String, Array] = {"far_mesa": [], "far_spire": []}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 602
@@ -388,18 +369,41 @@ func _beyond() -> void:
 		var out := rng.randf_range(27, 47)
 		var at := MIDDLE + Vector2.from_angle(deg_to_rad(168 + i * 9.2)) * out
 		var size := rng.randf_range(0.8, 2.3)
-		if at.length() < 38 + size:
-			continue
-		if i % 3 == 0:
-			steps.append(HullabalooTown._stand(at, i * 40, Vector3(size * 2, 1, size * 1.5)))
-		else:
+		if i % 3 != 0 and at.length() >= 38 + size:
 			rocks["far_mesa" if i % 2 else "far_spire"].append(HullabalooTown._stand(at, i * 77, Vector3.ONE * size))
-	for i: int in 5:
-		var at := MIDDLE + Vector2.from_angle(deg_to_rad(-38 + i * 16)) * (29.5 + i % 2 * 5)
-		steps.append(HullabalooTown._stand(at, i * 65, Vector3(3.4 - i % 2, 1, 2.2)))
-	_place("Steps", low, steps)
 	var found: Dictionary = HullabalooTown.model("rocks")
 	for kind: String in rocks if not found.is_empty() else {}:
 		var where: Array[Transform3D] = []
 		where.assign(rocks[kind])
 		_loose(kind.to_pascal_case(), found[kind]["mesh"], where)
+
+
+# Share the wire's paint surface so only the lettering needs separate draws.
+func inscription(parent: Node3D, kit: MoonKit, pick: String, tip: Vector2) -> Array[Label3D]:
+	var labels: Array[Label3D] = []
+	if pick == "found":
+		return labels
+	if pick == "":
+		kit.box(HullabalooTown.spot_in(tip, 0.032), Vector3(1.1, 0.04, 0.62), HullabalooTown.MUSTARD)
+		return labels
+	var town := get_parent() as HullabalooTown
+	var face: Transform3D = copies["Tower"][0]
+	var turn: float = rad_to_deg(face.basis.get_euler().y)
+	var stamp := face * Vector3(0, 3.7, 1.82)
+	kit.can(stamp, 1.34, 0.07, HullabalooTown.CREAM, 0.02, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
+	kit.can(stamp + face.basis.z * 0.07, 1.22, 0.04, HullabalooTown.MAGENTA, 0.01, 28, 0, HullabalooTown.MAGENTA, 0, Vector3(90, turn, 0))
+	var seal: Label3D = town._words("CHECKED.\n3 TIMES.", stamp + face.basis.z * 0.13, 44, HullabalooTown.CREAM, parent)
+	seal.basis = face.basis
+	labels.append(seal)
+	if pick == "paint":
+		kit.box(face * Vector3(0, 6.57, 1.83), Vector3(3.56, 1.18, 0.08), HullabalooTown.MAGENTA, 0.02, turn)
+		var paint: Label3D = town._words("CENTIMETERS,\nAND PROUD", face * Vector3(0, 6.57, 1.89), 42, HullabalooTown.CREAM, parent)
+		paint.basis = face.basis
+		labels.append(paint)
+	else:
+		var at := face * Vector3(0, 0.6, 2.06)
+		kit.box(at, Vector3(3.5, 1.2, 0.12), HullabalooTown.CREAM, 0.04, turn)
+		var note: Label3D = town._words("*centimeters.", at + face.basis.z * 0.08, 50, HullabalooTown.INK, parent)
+		note.basis = face.basis
+		labels.append(note)
+	return labels

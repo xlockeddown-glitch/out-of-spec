@@ -2,7 +2,7 @@ extends RefCounted
 ## Where no fill piece may stand: on a quest site's footprint, or in the water of the river or the wash.
 
 
-## Not the Umbra camp: the fill is laid there as ever and not drawn, which test_umbra_site checks.
+## Umbra and the crack hide fill after layout. Their site tests check what is drawn.
 ## "" if a piece of this reach at `at` clears every quest site and the water, else what it hits.
 static func problem(at: Vector2, radius: float) -> String:
 	for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),

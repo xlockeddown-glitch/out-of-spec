@@ -76,7 +76,9 @@ static func title(area_id: String) -> String:
 	var place: String = place_of_id(area_id)
 	if place == CAR:
 		return word("car").to_upper()
-	var named: String = str(DataManager.get_value(ElevatorCase.TABLE, "names/" + place, ""))
+	var named: String = ElevatorCase.floor_name(place)
+	if place == ElevatorCase.SWAP_AT and ElevatorMeeting.agreed(GameState.elevator_state):
+		return named.to_upper()
 	var room: String = word("rooms/" + place)
 	return (named if room == "" else "%s: %s" % [named, room]).to_upper()
 

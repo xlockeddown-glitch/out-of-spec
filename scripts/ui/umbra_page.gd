@@ -85,7 +85,7 @@ func _ready() -> void:
 	var footer: HBoxContainer = _row(column)
 	_message = _text(footer, "", _layout.text, ScopeTheme.AMBER)
 	_message.custom_minimum_size.y = _layout.answer_height  # Two lines, so that an answer moves nothing.
-	_button(footer, "close", line("close"), close).size_flags_horizontal = Control.SIZE_SHRINK_END
+	_button(footer, "close", line("close"), _leave).size_flags_horizontal = Control.SIZE_SHRINK_END
 	_buttons["close"].custom_minimum_size.x = _layout.close_width
 	get_viewport().size_changed.connect(_fit)
 	GameState.umbra_changed.connect(_changed)
@@ -162,6 +162,7 @@ func _send(request: Callable) -> void:
 		_harmless().grab_focus()
 		return
 	_busy = true
+	_hold_until = Time.get_ticks_msec() + HOLD_MS
 	var answer: Variant = await request.call()
 	if _closing or not is_inside_tree():
 		return
@@ -177,6 +178,13 @@ func _changed() -> void:
 	if not _closing:
 		_refresh()
 		_settle()
+
+
+## The Close key. Where the focus comes to rest on it, the second half of a double press
+## must not take away the line just said.
+func _leave() -> void:
+	if _harmless() != _buttons["close"] or Time.get_ticks_msec() >= _hold_until:
+		close()
 
 
 func close() -> void:

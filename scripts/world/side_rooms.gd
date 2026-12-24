@@ -1,7 +1,7 @@
 class_name SideRooms
 extends RefCounted
 ## Doors between walkable rooms, or from a walkable room to the farm (slice 601).
-## Empty in the shipped game now: later slices add one row per door to `_build()`.
+## Each slice with such a door adds its rows to `_build()`.
 ##
 ## Row shape:
 ## {
@@ -33,6 +33,8 @@ static func _ensure() -> void:
 
 static func _build() -> void:
 	var rows: Array[Dictionary] = []
+	rows.append_array(MaybeYard.doors())  # Slice 604: from the shed to the Test Yard, and out to the farm.
+	rows.append_array(AiringCupboard.doors())
 	for entry: Dictionary in rows:
 		register(entry)
 

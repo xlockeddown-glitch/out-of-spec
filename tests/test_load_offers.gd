@@ -88,6 +88,13 @@ static func _before_knob(farm: Node) -> void:
 	farm.hullabaloo_state.loud = {"stage": "shrunk"}
 
 
+static func _before_tower(farm: Node) -> void:
+	_before_knob(farm)
+	_done(farm, KnobCase.QUEST_ID)
+	farm.quest_state[KnobCase.QUEST_ID].steps_done = KnobCase.STAGES.slice(1)
+	farm.hullabaloo_state.knob = {"stage": "chosen", "read": [1, 2, 3, 4, 5], "until": 2.0, "edition": "festival"}
+
+
 static func _before_pucker(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(4)
 
@@ -125,6 +132,16 @@ static func _before_fan(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(34)
 	_done(farm, "one_drop_at_a_time")
 	farm.pucker_state = {"mark": "q5", "day": 1}
+
+
+static func _before_poncho(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(15)
+
+
+static func _before_blink(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(18)
+	_done(farm, "bring_a_poncho")
+	farm.umbra_state["stage"] = "viewed"
 
 
 static func _before_going_up(farm: Node) -> void:
@@ -178,6 +195,7 @@ static func _before_opening(farm: Node) -> void:
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
+		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],
 		["what_the_hygrometer_said", _before_hygro, "hygro_stage"],
@@ -208,6 +226,8 @@ func _cases() -> Array:
 		["one_drop_at_a_time", _before_drop, "pucker_stage", "q4"],
 		["fan_nine", _before_fan, "pucker_stage", "q5"],
 		# Slice 534: by lab level, and then by the first of the two.
+		["bring_a_poncho", _before_poncho, "umbra_stage", ""],
+		["blink", _before_blink, "umbra_stage", "viewed"],
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],

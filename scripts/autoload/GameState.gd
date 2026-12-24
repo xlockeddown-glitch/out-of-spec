@@ -16622,6 +16622,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return BurrowEndDoor.DIG_REFUSAL
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
+	if CupboardCrack.on_footprint(at):
+		return AiringCupboard.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -16691,6 +16693,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return BurrowEndDoor.DIG_REFUSAL
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
+	if CupboardCrack.on_footprint(at):
+		return AiringCupboard.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -19164,6 +19168,11 @@ func nana_look(player_id: String = "") -> Dictionary:
 	return NanaCase.look(self, _player(player_id))
 
 
+## Into the Airing Cupboard by the camp's crack (slice 606). Checked by AiringCupboard on the host.
+func cupboard_enter(player_id: String = "") -> Dictionary:
+	return AiringCupboard.enter(self, _player(player_id))
+
+
 # --- The Singing Cave (slice 462) ---------------------------------------------------
 
 ## Each is checked by EchoCase on the host: who, where they stand, which step, and every value.
@@ -20473,3 +20482,13 @@ func umbra_view(index: int, pass_it: bool, seen: int, player_id: String = HOST_P
 ## Put a light meter out, or take it in.
 func umbra_set(post: int, out: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return UmbraMeters.do_set(self, player_id, post, out)
+
+
+# --- Slice 564: the Umbra Society's first two quests ---------------------------------
+
+func umbra_do(what: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraQuests.visit(self, player_id, what)
+
+
+func umbra_answer(what: int, value: float, second: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraQuests.answer(self, player_id, what, value, second)

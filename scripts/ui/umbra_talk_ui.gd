@@ -1,0 +1,143 @@
+class_name UmbraTalkUI
+extends UmbraPage
+
+var _who: int
+var _ask := -1
+var _speech: Label
+var _hint: Label
+var _unit: Label
+var _dial: HBoxContainer
+var _wheels: CurioWheels
+var _paper: HBoxContainer
+var _cover: Label
+var _moon: Control
+var _diameter: float
+var _until: float
+
+
+static func open_for(from: Node, who: int) -> bool:
+	if who not in [UmbraQuests.HESTER, UmbraQuests.BOARD] or not UmbraQuests.opened(GameState):
+		return false
+	var page := UmbraTalkUI.new()
+	page._who = who
+	if not _open(page, from):
+		return false
+	page._send(page._request.bind(who))
+	return true
+
+
+func _spot() -> Vector2:
+	return UmbraQuests.spot(_who)
+
+
+func _harmless() -> Button:
+	return _wheels.keys[0] if _dial.visible else _buttons["close"]
+
+
+func _build(column: VBoxContainer) -> void:
+	_text(column, UmbraQuests.words("board_title") if _who == UmbraQuests.BOARD else NpcFigure.NAMES["hester"], _layout.title)
+	_speech = _text(column, "")
+	_hint = _text(column, "", _layout.text, ScopeTheme.AMBER)
+	_paper = _row(column)
+	_moon = Control.new()
+	_moon.custom_minimum_size = Vector2.ONE * 126.0
+	_paper.add_child(_moon)
+	_moon.draw.connect(_draw_moon)
+	var tray: VBoxContainer = _column(_paper)
+	var sizes: HBoxContainer = _row(tray)
+	for km: float in DataManager.get_value(UmbraCase.TABLE, "society/moons", []):
+		_button(sizes, str(km), UmbraQuests.words("paper").format({"km": SP811.number(km, 1)}), _lay.bind(km))
+	_cover = _text(tray, "")
+	_dial = _row(column)
+	_wheels = CurioWheels.new({"kind": CurioCase.NOISEMAKER, "decimals": 1})
+	_dial.add_child(_wheels)
+	for i: int in _wheels.keys.size():
+		_buttons["digit%d" % i] = _wheels.keys[i]
+	_unit = _text(_dial, "", _layout.title)
+	_unit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # Or the row gives it the width of one letter.
+	_text(_dial, UmbraQuests.words("cost"))
+	_button(column, "report", UmbraQuests.words("report"), _report)
+
+
+func _draw_moon() -> void:
+	var center: Vector2 = _moon.size / 2.0
+	_moon.draw_circle(center, 60.0, ScopeTheme.AMBER, true, -1.0, true)
+	if _diameter > 0.0:
+		_moon.draw_circle(center, 60.0 * _diameter / UmbraSky.num("sky/blur_km"), ScopeTheme.SHADOW, true, -1.0, true)
+
+
+func _lay(km: float) -> void:
+	_diameter = km
+	var share: float = 100.0 * pow(km / UmbraSky.num("sky/blur_km"), 2.0)
+	_cover.text = PlayerText.glue(UmbraQuests.words("cover").format({"share": SP811.number(share, 1)}))
+	_moon.queue_redraw()
+
+
+func _refresh() -> void:
+	var state: Dictionary = GameState.umbra_state
+	var next: int = UmbraQuests.question(GameState) if _who == UmbraQuests.HESTER else -1
+	var changed: bool = next != _ask
+	if changed:
+		_ask = next
+		_wheels.retry()
+		_wheels._clear_digits()
+	_speech.text = PlayerText.glue(UmbraQuests.say(GameState, _who))
+	_hint.text = UmbraQuests.last_hint(state) if _who == UmbraQuests.HESTER else ""
+	_hint.visible = _hint.text != ""
+	_dial.visible = _ask in [UmbraQuests.LOSS, UmbraQuests.MOON] and UmbraQuests.paired(state)
+	_paper.visible = _dial.visible and _ask == UmbraQuests.MOON
+	_buttons["report"].visible = _dial.visible or (_ask == UmbraQuests.MARKS and not UmbraMeters.passed_list(state).is_empty())
+	_unit.text = UmbraQuests.words("unit_moon" if _ask == UmbraQuests.MOON else "unit_loss")
+	_off("report", UmbraQuests.waiting(state))
+	if changed:
+		_harmless().grab_focus()
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_until -= delta
+	if not _closing and _until <= 0.0:
+		_until = UmbraMeters.num("look_every_s")
+		_changed()
+
+
+func _report() -> void:
+	_send(_request.bind(_ask))
+
+
+func _request(what: int) -> Dictionary:
+	var answer: Dictionary
+	if what in [UmbraQuests.LOSS, UmbraQuests.MOON]:
+		answer = await FarmCommands.request(&"umbra_answer", [what, _wheels.answer(), 0])
+		_wheels.retry()  # The next digit begins a new number.
+	else:
+		answer = await FarmCommands.request(&"umbra_do", [what])
+	var said: String = answer.get("said", WellUI.said_by(answer))
+	# The changing prompt and the paid hint already have their own lines.
+	if what == UmbraQuests.HESTER and said.begins_with(UmbraQuests.words("hello")):
+		said = UmbraQuests.words("hello") + " " + UmbraQuests.words("safety")
+	elif answer.get("ok", false) and what in [UmbraQuests.HESTER, UmbraQuests.BOARD, UmbraQuests.MOON]:
+		said = ""
+	elif UmbraQuests.waiting(GameState.umbra_state) and said.begins_with(UmbraQuests.last_hint(GameState.umbra_state)):
+		said = ""
+	return {"line": said}
+
+
+func _input(event: InputEvent) -> void:
+	var focus := get_viewport().gui_get_focus_owner() as Button
+	if not _closing and not _busy and _dial.visible and focus != null:
+		if event is InputEventKey and _wheels.type_key(event, focus):
+			get_viewport().set_input_as_handled()
+			return
+		if focus in _wheels.keys:
+			var up: int = int(event.is_action_pressed(&"ui_up")) - int(event.is_action_pressed(&"ui_down"))
+			if up != 0:
+				if not event is InputEventJoypadMotion or _fresh_push(event):
+					_wheels.turn(focus, up)
+				get_viewport().set_input_as_handled()
+				return
+	super(event)
+	# After a step to the side, a digit goes into the wheel that has the focus.
+	if focus != null and focus in _wheels.keys and not focus.has_focus():
+		_wheels.moved()

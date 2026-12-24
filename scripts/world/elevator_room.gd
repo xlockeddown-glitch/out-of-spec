@@ -52,6 +52,13 @@ const TRIO_DEPTH: float = 0.46
 
 const TURN_RATE: float = 5.0
 const WALL_M: float = 2.6
+const LOBBY_SHAFT_DEPTH: float = 0.65
+const LOBBY_SHAFT_HEIGHT: float = 1.8
+## The room's camera looks as steeply down as it looks along z. So what stands behind the car's gate wall
+## is hidden by it as long as its height less its z is smaller than this, m: the wall's top edge has 6.15.
+const CAR_SHAFT_SIGHT: float = 6.1
+## A thinner slice of rock than this is left out, m.
+const THIN_ROCK: float = 0.03
 const RIM_M: float = 0.2
 const BRASS := Color("#d8a540")
 const CREAM := Color("#fff0ce")
@@ -138,7 +145,8 @@ func _walls(half: Vector2, tint: Color) -> void:
 		var wide: float = half.x + 0.2 - gap
 		for side: float in [-1.0, 1.0]:
 			_box(self, Vector3(wide, WALL_M, 0.2), Vector3(side * (gap + wide / 2.0), WALL_M / 2.0, -half.y - 0.1), tint)
-		_box(self, Vector3(2.0 * gap, WALL_M, 0.2), Vector3(0.0, WALL_M / 2.0, -half.y - 2.0), DARK)
+		var back := _thing("ShaftBacking", Vector3(0.0, LOBBY_SHAFT_HEIGHT / 2.0, -half.y - LOBBY_SHAFT_DEPTH))
+		_box(back, Vector3(2.0 * (gap + LOBBY_SHAFT_DEPTH), LOBBY_SHAFT_HEIGHT, 0.2), Vector3.ZERO, DARK)
 	else:
 		_box(self, Vector3(half.x * 2.0 + 0.4, WALL_M, 0.2), Vector3(0.0, WALL_M / 2.0, -half.y - 0.1), tint)
 	_box(self, Vector3(0.2, WALL_M, half.y * 2.0), Vector3(-half.x - 0.1, WALL_M / 2.0, 0.0), tint.darkened(0.1))
@@ -180,6 +188,8 @@ func _inside() -> void:
 	shaft = ElevatorProps.make("shaft")
 	shaft.position = ElevatorProps.SHAFT_AT
 	add_child(shaft)
+	shaft.parts["body"].hide()
+	_tuck_shaft()
 	_thing("Stairs", Vector3(0.0, 0.0, ElevatorProps.GATE_Z))
 	# The car supplies the wall markers and the stool.
 	lever = _piece(car.get_node("Lever"), "lever")
@@ -191,6 +201,28 @@ func _inside() -> void:
 	_piece(keys, "key_board")
 	_music = ElevatorMusic.new()
 	add_child(_music)
+
+
+## The shaft piece keeps its full stack for other uses. In the car the courses above the gate would show over
+## the wall: each is pressed towards the gate just far enough to stay out of sight, and the highest are left out.
+## The rock still fills the gate up to its top.
+func _tuck_shaft() -> void:
+	for part: MeshInstance3D in shaft._rock:
+		part.visible = _tuck(part)
+	for part: MeshInstance3D in shaft._stop:
+		part.visible = part.visible and _tuck(part)
+
+
+## Keeps the front of the piece where it is. False when nothing of it can stay.
+func _tuck(part: MeshInstance3D) -> bool:
+	var box: AABB = part.get_aabb()
+	var farthest: float = part.position.y + box.end.y - CAR_SHAFT_SIGHT - shaft.position.z
+	var deep: float = minf(box.end.z - farthest, box.size.z)
+	if deep < THIN_ROCK:
+		return false
+	part.scale.z = deep / box.size.z
+	part.position.z = box.end.z * (1.0 - part.scale.z)
+	return true
 
 
 func _lobby_gate(at: Vector3) -> void:
@@ -227,6 +259,7 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 		recorder.run(int(state["recorder_from"]) >= 0)
 	if inside:
 		shaft.height(ElevatorCase.car_height(trip, now))
+		_tuck_shaft()
 		lever.notch(ElevatorCase.PLACES.find(trip.to) if moving else 0)
 	elif landing != null:
 		landing.open(opened)
@@ -351,6 +384,11 @@ func _update_meeting(state: Dictionary) -> void:
 		return
 	if _place == ElevatorCase.SWAP_AT:
 		_show_sign(ElevatorMeeting.agreed(state))
+		var title: String = ElevatorRooms.title(_scene.area.id)
+		if _scene.area.title != title:
+			if is_instance_valid(_scene._hint) and _scene._hint.text == _scene.area.title:
+				_scene._hint.text = title
+			_scene.area.title = title
 	elif _place == "f3":
 		var day: int = GameClock.get_day_index()
 		var bell_case: ElevatorFloorProps = furniture.piece("bell_case")

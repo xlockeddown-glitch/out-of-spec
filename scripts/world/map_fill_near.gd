@@ -548,6 +548,12 @@ static func _drift(source: Vector2, i: int, distance: float, tries: int, large: 
 
 ## Cache only the last seed, like the underlying scatter tables.
 static func layout(world_seed: int) -> Array[Dictionary]:
+	return rolled_layout(world_seed).filter(func(piece: Dictionary) -> bool:
+		return not CupboardCrack.covers(piece.at, piece.radius))
+
+
+## Everything the seed rolls, also what the cupboard's rock now stands on, so nothing else moves.
+static func rolled_layout(world_seed: int) -> Array[Dictionary]:
 	_prepare(world_seed)
 	if not _pieces.is_empty():
 		return _pieces

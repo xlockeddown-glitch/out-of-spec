@@ -183,6 +183,9 @@ func test_nothing_a_seed_puts_out_is_on_the_camp() -> String:
 				bad.append("seed %d %s at %s" % [world_seed, layer, at])
 			elif on_camp:
 				left_out[layer] = left_out.get(layer, 0) + 1
+			elif thing.size() > 4 and thing[4]:
+				if drawn:
+					bad.append("seed %d %s still drawn at the crack at %s" % [world_seed, layer, at])
 			elif not drawn and layer not in ["scatter", "env"] and not UmbraCamp.covers(at, FAR_M):
 				bad.append("seed %d %s missing at %s, off the camp" % [world_seed, layer, at])
 		for plant: HillDressing.Placed in HillDressing.plants(world_seed):
@@ -240,7 +243,8 @@ func _laid(world_seed: int) -> Array[Array]:
 	land.add_child(edges)
 	edges.build(world_seed)
 	for i: int in edges.feet.size():
-		out.append(["edge", edges.feet[i]["at"], 0.0, not edges._hidden.has(i)])
+		out.append(["edge", edges.feet[i]["at"], 0.0, not edges._hidden.has(i),
+			edges.feet[i].cells.any(CupboardCrack.on_footprint)])
 	var borders := FarmBorders.new()
 	land.add_child(borders)
 	borders.build(world_seed)

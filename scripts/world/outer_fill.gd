@@ -654,6 +654,7 @@ func _refresh() -> void:
 	_refresh_queued = false
 	# Expand each structure once per edit, including its rotated footprint.
 	var built: Dictionary[Vector2i, bool] = UmbraCamp.cells().duplicate()
+	built.merge(CupboardCrack.cells())
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
 		for cell: Vector2i in Structures.footprint(origin, rec.kind, int(rec.get("rot", 0))):

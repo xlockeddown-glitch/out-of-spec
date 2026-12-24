@@ -129,7 +129,8 @@ var _b_shift_hatch: BShiftHatch  # slice 420
 var _sticks_bridge: SticksBridge  # slice 421
 var _quiet_house_door: QuietHouseDoor  # slice 422
 var _burrow_end_door: BurrowEndDoor  # slice 510
-var _umbra_camp: UmbraCamp  # slice 561
+var _umbra_camp: UmbraCamp
+var _society: UmbraCast
 var _umbra_sun_card: UmbraSunCard  # slice 562
 var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
@@ -319,6 +320,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
+	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load
@@ -330,8 +332,11 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
 	_burrow_end_door = BurrowEndDoor.build()  # slice 510: refreshes itself on burrow_end_changed and load
 	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
-	_umbra_camp = UmbraCamp.build()  # slice 561: hidden until slice 564 opens it
+	_umbra_camp = UmbraCamp.build()
 	$WorldView/WorldViewport/World.add_child(_umbra_camp)
+	GameState.quests_changed.connect(_open_umbra)
+	GameState.umbra_changed.connect(_open_umbra)
+	_open_umbra()
 	# --- slice 562: the Sun card's picture, at an opened camp ---
 	_umbra_sun_card = UmbraSunCard.new(_umbra_camp, _own_walker)
 	add_child(_umbra_sun_card)
@@ -526,7 +531,9 @@ func _ready() -> void:
 	_walkers.rover_for_id = rover_node_for_id
 	_walkers.other_rovers = other_rover_nodes
 	$WorldView/WorldViewport/World.add_child(_walkers)
-	$WorldView/WorldViewport/World.add_child(PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target))  # co-op signals
+	_umbra_sun_card.pings = PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target)
+	$WorldView/WorldViewport/World.add_child(_umbra_sun_card.pings)
+	_umbra_sun_card.process_priority = 1  # After this frame's arrows.
 	_animals = WildAnimals.new()
 	$WorldView/WorldViewport/World.add_child(_animals)
 	$WorldView/WorldViewport/World.add_child(FarmSounds.build(_rover))
@@ -935,7 +942,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1397,6 +1404,33 @@ func _nana_hint() -> String:
 	return PlaceBearing.line(next["name"], me, next["at"])
 
 
+## The crack or the rope, if the player on foot is near one.
+func _cupboard_target() -> Dictionary:
+	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	for at: Vector2 in [CupboardCrack.MOUTH, CupboardCrack.ROPE]:
+		if me.distance_to(at) <= AiringCupboard.REACH:
+			var rope: bool = at == CupboardCrack.ROPE
+			var verb: String = "rope" if rope else ("enter" if AiringCupboard.is_open(GameState) else "look")
+			return {"at": ClaimPatch.ground(at) + Vector3.UP, "verb": AiringCupboard.line(verb), "action": &"interact", "cupboard": rope}
+	return {}
+
+
+## The host decides; the screen changes only on its yes.
+func _ask_into_cupboard(rope: bool) -> void:
+	if rope:
+		_hud.push_log(AiringCupboard.line("below"))
+		return
+	var answer: Variant = await FarmCommands.request(&"cupboard_enter", [])
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(AiringCupboard.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
 ## Slice 462: E at the mouth of the singing cave, or at Nana Bea by the ship.
 func _echo_target() -> Dictionary:
 	if not CoopWalkers.on_foot():
@@ -1646,21 +1680,44 @@ func _burrow_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(BurrowCase.HATCH_AT) + Vector3.UP, "verb": BurrowCase.line("verb"), "action": &"interact", "burrow": true}
 
 
-## Slice 563: E on foot at the camp's Sun card, and from "viewed" on at the meter rack. They
-## stand 3 m apart, so the nearer one takes it.
+func _open_umbra() -> void:
+	var open: bool = UmbraQuests.opened(GameState)
+	if open and _society == null:
+		_society = UmbraCast.new(_umbra_camp, $WorldView/WorldViewport/World/Sun)
+	_umbra_camp.set_open(open)
+
+
+func _umbra_talk(what: int) -> void:
+	if what in [UmbraQuests.HESTER, UmbraQuests.BOARD]:
+		UmbraTalkUI.open_for(self, what)
+	else:
+		var reply: Dictionary = await FarmCommands.request(&"umbra_do", [what])
+		_society.speak(what, reply.get("said", WellUI.said_by(reply)))
+
+
+## E goes to the nearest person, board or meter.
 func _umbra_target() -> Dictionary:
-	if not CoopWalkers.on_foot() or GameState.umbra_stage == "":
+	if not CoopWalkers.on_foot() or _society == null or not _umbra_camp.is_open():
 		return {}
-	var spots: Array = [["card", UmbraMeters.card_at(), "verb_card"]]
+	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if not UmbraCamp.covers(foot, UmbraMeters.num("reach_m")):
+		return {}
+	var spots: Array = [[UmbraQuests.BOARD, UmbraQuests.spot(UmbraQuests.BOARD), UmbraQuests.words("board")]]
+	if GameState.umbra_stage != "":
+		spots.append(["card", UmbraMeters.card_at(), UmbraMeters.line("verb_card")])
 	if UmbraMeters.stage_index(GameState.umbra_state) >= UmbraCase.ORDER.find("viewed"):
-		spots.append(["rack", UmbraMeters.rack_at(), "verb_rack"])
+		spots.append(["rack", UmbraMeters.rack_at(), UmbraMeters.line("verb_rack")])
+	for i: int in _society.people.size():
+		if _society.people[i].visible:
+			var tag: NameTag = _society.people[i].get_node("NameTag")
+			spots.append([i, UmbraQuests.spot(i), UmbraQuests.words("talk").format({"name": tag.words})])
 	var nearest: Dictionary = {}
 	for spot: Array in spots:
 		if UmbraMeters.reach_problem(GameState, GameState.local_player_id, spot[1]) != "":
 			continue
 		var at: Vector3 = ClaimPatch.ground(spot[1]) + Vector3.UP
 		if nearest.is_empty() or _nearer_to_me(at, nearest["at"]):
-			nearest = {"at": at, "verb": UmbraMeters.line(spot[2]), "action": &"interact", "umbra": spot[0]}
+			nearest = {"at": at, "verb": spot[2], "action": &"interact", "umbra": spot[0]}
 	return nearest
 
 
@@ -2995,11 +3052,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()  # slice 510: Burrow End
 		_ask_into_burrow_end()
 	elif event.is_action_pressed(&"interact") and verb_target().has("umbra") and not QuestsUI.other_panel_open(get_tree()):
-		get_viewport().set_input_as_handled()  # slice 563: the Sun card and the meter rack
-		if verb_target()["umbra"] == "card":
-			UmbraMeterUI.open_for(self)
-		else:
-			UmbraStripUI.open_for(self)
+		get_viewport().set_input_as_handled()
+		var target: Variant = verb_target()["umbra"]
+		match target:
+			"card": UmbraMeterUI.open_for(self)
+			"rack": UmbraStripUI.open_for(self)
+			_: _umbra_talk(target)
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
 		RingUI.open_for(self)
@@ -3024,6 +3082,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("somewhere") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 473: the true address and the family's choice
 		_use_somewhere(verb_target())
+	elif event.is_action_pressed(&"interact") and verb_target().has("cupboard") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_ask_into_cupboard(verb_target()["cupboard"])
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("echo", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 462: into the singing cave, and Nana Bea by the ship
 		_use_echo(str(verb_target()["echo"]))

@@ -24,7 +24,7 @@ static func line(key: String) -> String:
 
 
 static func floor_name(place: String) -> String:
-	return str(DataManager.get_value(ElevatorCase.TABLE, "names/" + place, ""))
+	return ElevatorCase.floor_name(place)
 
 
 static func pa_text(pa: int) -> String:

@@ -7,7 +7,7 @@ extends RefCounted
 const HOUR: float = 1.0 / 24.0
 const MOST_M: int = 9999
 ## Slips that are about how the air was read, not about the answer: they cost nothing.
-const HOW: Array[String] = ["room", "late", "missing", "unmatched"]
+const HOW: Array[String] = ["room", "late", "missing", "no_height", "unmatched"]
 
 
 static func line(key: String) -> String:
