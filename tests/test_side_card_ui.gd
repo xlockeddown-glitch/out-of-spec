@@ -1,0 +1,125 @@
+extends RefCounted
+
+const ID: String = "soup_for_two"
+var root: Window
+var page: SideCardUI
+var sent: Array = []
+
+func _card(row: Dictionary) -> Dictionary:
+	var card: Dictionary = {"title": "Soup", "lines": ["Add the readings."]}
+	if row.found:
+		card.readings = [{"name": "Depth", "value": 6, "unit": "meters"}]
+	if row.stage == "pick":
+		card.choices = {"pea": "Pea", "bean": "Bean"}
+	elif row.stage == "many":
+		card.choices = {}
+		for i: int in 9:
+			card.choices[str(i)] = "Choice " + str(i)
+	elif row.stage == "ask":
+		card.unit = "meters"
+	return card
+
+func _request(action: StringName, args: Array) -> Dictionary:
+	sent.append([action, args])
+	await root.get_tree().process_frame
+	GameState.side_state[ID].stage = "pick" if action == &"side_answer" else "done"
+	GameState.side_changed.emit()
+	return {"ok": true, "line": "Done."}
+
+func _press(key: Key, pad: int = -1) -> void:
+	for down: bool in [true, false]:
+		var event: InputEvent
+		if pad >= 0:
+			var button := InputEventJoypadButton.new()
+			button.button_index = pad as JoyButton
+			button.pressed = down
+			event = button
+		else:
+			var typed := InputEventKey.new()
+			typed.keycode = key
+			typed.physical_keycode = key
+			typed.unicode = key if key < 128 else 0
+			typed.pressed = down
+			event = typed
+		root.push_input(event, true)
+
+func _exercise(pad: bool) -> String:
+	var go: int = JOY_BUTTON_DPAD_DOWN if pad else -1
+	var accept: int = JOY_BUTTON_A if pad else -1
+	await root.get_tree().process_frame
+	_press(KEY_DOWN, go)
+	if pad:
+		for i: int in 6:
+			_press(KEY_DOWN, go)
+		_press(KEY_ENTER, accept)
+	else:
+		_press(KEY_X)
+		_press(KEY_ENTER)
+		if not sent.is_empty() or page._shell.note.text != SideCase.words("number"):
+			return "Sent a non-number or gave no reason."
+		_press(KEY_BACKSPACE)
+		_press(KEY_6)
+	GameState.side_state[ID].found = 1
+	GameState.side_changed.emit()
+	if page._number.text != "6" or page._lines.get_child_count() != 2 or not page._lines.get_child(1).text.contains("6 meters"):
+		return "Lost input or missed a friend's reading. Field contains '%s'." % page._number.text
+	if pad:
+		for i: int in 8:
+			_press(KEY_DOWN, go)
+	_press(KEY_ENTER, accept)
+	_press(KEY_ENTER, accept)
+	for i: int in 3:
+		await root.get_tree().process_frame
+	if sent != [[&"side_answer", [ID, 6.0]]] or root.gui_get_focus_owner() != page._close:
+		return "Expected one answer and focus on Close. Got %s." % [sent]
+	page._hold_until = 0
+	_press(KEY_DOWN, go)
+	_press(KEY_ENTER, accept)
+	for i: int in 3:
+		await root.get_tree().process_frame
+	if sent.size() != 2 or sent.back() != [&"side_choose", [ID, "pea"]] or root.gui_get_focus_owner() != page._close:
+		return "Choice or focus failed."
+	GameState.side_state[ID].stage = "many"
+	GameState.side_changed.emit()
+	for i: int in 9:
+		_press(KEY_DOWN, go)
+	for i: int in 5:
+		await root.get_tree().process_frame
+	if root.gui_get_focus_owner() != page._stops.back() or not root.get_visible_rect().encloses(page._shell.panel.get_global_rect()):
+		return "The ninth choice or page is out of reach."
+	return ""
+
+func _run(pad: bool) -> String:
+	root = (Engine.get_main_loop() as SceneTree).root
+	var held: Array = [root.size, root.content_scale_size, root.content_scale_aspect, root.content_scale_factor,
+		FarmCommands.guest, FarmCommands.remote, GameState.side_state, Controls.last_device]
+	root.size = Vector2i(1280, 800)
+	GameSettings.fill(root)
+	root.content_scale_factor = 1.25
+	FarmCommands.guest = true
+	FarmCommands.remote = _request
+	GameState.side_state = SideCase.clean()
+	GameState.side_state[ID].stage = "ask"
+	page = SideCardUI.new()
+	page.quest = ID
+	page.describe = _card
+	root.add_child(page)
+	sent.clear()
+	var result: Variant = await _exercise(pad)
+	if is_instance_valid(page):
+		page.free()
+	root.size = held[0]
+	root.content_scale_size = held[1]
+	root.content_scale_aspect = held[2]
+	root.content_scale_factor = held[3]
+	FarmCommands.guest = held[4]
+	FarmCommands.remote = held[5]
+	GameState.side_state = held[6]
+	Controls.last_device = held[7]
+	return result if result is String else "Card stopped early."
+
+func test_keyboard() -> String:
+	return await _run(false)
+
+func test_pad() -> String:
+	return await _run(true)
