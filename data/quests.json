@@ -1852,6 +1852,21 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 150, "phone": "[PLACEHOLDER] Merritt has turned the light off in the car. She says five floors is what she announces." }
     },
     {
+      "id": "elevator_top", "kind": "story", "giver": "orin", "title": "Top", "scope": "farm",
+      "gates": { "lab_level": 38, "quest_done": "the_missing_floor" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] Merritt asked me to ring you. She has never asked me to ring anybody. She would like to go up, and she would not like to go alone.",
+      "steps": [
+        { "id": "doze", "text": "[PLACEHOLDER] Doze off in the elevator car.",
+          "check": "state_is", "state": "elevator_stage", "is": ["top"] },
+        { "id": "plate", "text": "[PLACEHOLDER] Read the port at the top and write the number down.",
+          "check": "state_is", "state": "elevator_plate_top", "is": ["done"] },
+        { "id": "seat", "text": "[PLACEHOLDER] Sit down by the window.",
+          "check": "state_is", "state": "elevator_tea", "is": ["done"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 180, "phone": "[PLACEHOLDER] Merritt went up. She says it is a long way to the last stop, and that she would do it again." }
+    },
+    {
       "id": "opening_day", "kind": "story", "giver": "odile", "title": "Opening Day", "scope": "farm",
       "gates": { "lab_level": 40, "quest_done": "fan_nine" },
       "offer": { "when": "always" },

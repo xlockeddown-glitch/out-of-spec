@@ -200,7 +200,7 @@ func _check_rooms() -> String:
 		var prop: ElevatorFloorProps = ElevatorFloorProps.make(id)
 		var at: Dictionary[String, Vector3] = {}
 		for station: String in ElevatorRooms.CELLS[area.id]:
-			if station in ["desk", "case"]:  # In front of a piece of furniture, not on the wall.
+			if station in ["desk", "case", "seat"]:  # In front of a piece of furniture, not on the wall.
 				if ElevatorRooms.CELLS[area.id][station] != ElevatorFurniture.KEEP_FREE[id][station]:
 					faults.append("%s has its %s away from the furniture's" % [id, station])
 				continue

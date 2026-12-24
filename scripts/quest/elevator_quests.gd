@@ -79,7 +79,8 @@ static func look(farm: Node, who: String, what: String) -> Dictionary:
 
 
 static func _plate(farm: Node, place: String) -> Dictionary:
-	# The top's plate is for a later slice.
+	if place == ElevatorCase.TOP and ElevatorTop.written(farm.elevator_state):
+		return _yes(ElevatorTop.line("written"))
 	if place not in ElevatorCase.FLOORS:
 		return _yes(ElevatorRoom.say("plate"))
 	var stops: Array = farm.elevator_state["stops"]

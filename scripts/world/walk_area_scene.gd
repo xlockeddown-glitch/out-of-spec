@@ -134,6 +134,10 @@ var _landing: Clickable
 var _elevator_people: Dictionary[String, Array] = {}
 var _can_board: bool = false
 var _running: bool = false
+## Slice 538a: the day, stage and height this screen saw before it asked to doze, for the ride.
+var _doze_note: Dictionary = {}
+## The note of a night that has ended with the car at the top: its picture waits for a free screen.
+var _ride_due: Dictionary = {}
 const HINT_MOVE_M: float = 0.05
 const HINT_EVERY_S: float = 0.1
 var _hint_cache: Dictionary = {}
@@ -188,6 +192,8 @@ func _ready() -> void:
 		_build_singing_cave_props()
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
+		if area.id == ElevatorRooms.CAR_ID:
+			FarmCommands.answered.connect(_bed_answer)
 	_build_hud()
 	_readout.text = readout_text()
 	if area.id == MaybeShed.ID and MaybeUI.first_visit():
@@ -290,6 +296,8 @@ func _process(delta: float) -> void:
 	_watch_leave(delta)
 	if _elevator != null:
 		_update_elevator(delta)
+	if area.id == ElevatorRooms.CAR_ID:
+		_watch_doze()
 	_refresh_s += delta
 	if _refresh_s >= 0.5:
 		_refresh_s = 0.0
@@ -511,6 +519,8 @@ func use_nearest() -> void:
 
 
 func nearest_target() -> Dictionary:
+	if _asleep_in_car():
+		return {"call": _get_up_from_car, "hint": _asleep_line()}
 	var best: String = ""
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
@@ -837,6 +847,9 @@ func show_log(log_id: String) -> void:
 
 
 func _on_stairs(stair_id: String) -> void:
+	if _asleep_in_car():
+		_toast(_asleep_line())
+		return
 	var stair: Dictionary = area.stair_in(stair_id)
 	if stair.is_empty() or not _near(area.cell_to_world(stair["cell"])):
 		return
@@ -846,7 +859,7 @@ func _on_stairs(stair_id: String) -> void:
 ## Up or down: the same scene on the other floor, landing at the stair's cell. The rover's
 ## pose (ZoneDepth.arrive_at) is left as `begin` set it, for the real exit later.
 func use_stairs(stair_id: String) -> void:
-	if _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
+	if _asleep_in_car() or _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
 		return
 	var stair: Dictionary = {}
 	if ElevatorRooms.has(area.id):
@@ -930,7 +943,7 @@ func _puzzle_pieces() -> Array[Array]:
 	if _landing != null and _landing.enabled:
 		found.append([area.cell_to_world(ElevatorRooms.gate_cell(area.id)), "elevator:landing"])
 	for person: String in _elevator_people:
-		for spot: Vector3 in ElevatorTalk.reach_spots(ElevatorTalk.PLACES[person]):
+		for spot: Vector3 in ElevatorTalk.reach_spots(ElevatorTalk.place_in(area.id, person)):
 			found.append([spot, ElevatorTalk.KEY + person])
 	for ladder: Dictionary in area.ladders:
 		found.append([area.cell_to_world(ladder["cell"]), "ladder:" + str(ladder["id"])])
@@ -1554,14 +1567,103 @@ func _add_elevator_person(id: String) -> void:
 
 ## Near means near the talk cell or one of the figures, as the host has it.
 func _talk_in_elevator(id: String) -> void:
-	if ElevatorTalk.in_reach(ElevatorTalk.PLACES[id], walker.global_position):
+	if ElevatorTalk.in_reach(ElevatorTalk.place_in(area.id, id), walker.global_position):
 		NpcTalk.talk(self, id)
 	else:
 		_toast("Too far.")
 
 
+## Slice 538a.
+func request_doze() -> Variant:
+	# The scene outlives the lever page, even if a guest closes it before the reply.
+	var book: Dictionary = GameState.elevator_state
+	_doze_note = {"day": GameClock.get_day_index(), "stage": book.stage,
+		"height": ElevatorCase.car_height(book.car, GameClock.elapsed_days), "slept": false, "accepted": false}
+	var answer: Variant = await FarmCommands.request(&"elevator_doze")
+	if not (answer is Dictionary and answer.get("ok", false)):
+		clear_doze_note()
+	elif not _doze_note.is_empty():
+		_doze_note.accepted = true
+	return answer
+
+
+func _bed_answer(action: StringName, _args: Array, answer: Variant) -> void:
+	# End Day can get us up between two updates from the host.
+	if action == &"get_up" and answer == "":
+		clear_doze_note()
+
+
+func clear_doze_note() -> void:
+	_doze_note = {}
+
+
+func _asleep_in_car() -> bool:
+	return area.id == ElevatorRooms.CAR_ID and GameState.local_player_id in CoopBeds.in_bed
+
+
+func _asleep_line() -> String:
+	return ElevatorTop.line("asleep") % Controls.prompt(&"interact")
+
+
+func _get_up_from_car() -> void:
+	await FarmCommands.request(&"get_up")
+
+
+## Holds a dozer still, and plays the ride once the night is over and the car stands at the top.
+## A guest gets no day_started, so both show here; the book may come a moment after the clock.
+func _watch_doze() -> void:
+	if walker.asleep != _asleep_in_car():
+		walker.asleep = not walker.asleep
+		_hint_dirty = true
+		_toast_left = 0.0
+	if not _ride_due.is_empty():
+		_open_ride()
+	if _doze_note.is_empty() or not _doze_note.accepted:
+		return
+	var book: Dictionary = GameState.elevator_state
+	if GameClock.get_day_index() > int(_doze_note.day):
+		if book.stage == ElevatorCase.TOP and book.car.from == ElevatorCase.TOP and book.car.to == ElevatorCase.TOP:
+			_ride_due = _doze_note
+			clear_doze_note()
+			_open_ride()
+	elif walker.asleep:
+		_doze_note.slept = true
+	elif _doze_note.slept:
+		clear_doze_note()  # Up again before the night was out.
+
+
+## Not over another page: closing that one would hand the input back in the wrong order.
+func _open_ride() -> void:
+	for child: Node in get_children():
+		if child is ElevatorCarUI:
+			remove_child(child)  # It gives the input back before the ride takes it.
+			child.queue_free()
+	if QuestsUI.other_panel_open(get_tree()) or PlaytestNotes.is_typing():
+		return
+	var note: Dictionary = _ride_due
+	_ride_due = {}
+	ElevatorRideUI.open_over(self, float(note.height), note.stage == "counted")
+
+
 func _use_elevator(station: String) -> void:
-	if station == ElevatorQuests.RACK and GameState.elevator_state["second_at"] == "" \
+	if _asleep_in_car():
+		_toast(_asleep_line())
+	elif station == "stool" and ElevatorTop.offered(GameState):
+		ElevatorCarUI.open_for(self)
+	elif station == ElevatorTop.SEAT and GameState.elevator_stage == ElevatorCase.TOP:
+		if not _busy:
+			_busy = true
+			var answer: Variant = await FarmCommands.request(&"elevator_do", [ElevatorTop.TEA, "", ""])
+			if is_inside_tree():
+				_busy = false
+				_toast(WellUI.said_by(answer))
+	elif station == ElevatorTop.PLATE and ElevatorRooms.place_of_id(area.id) == ElevatorCase.TOP \
+			and GameState.elevator_state["stage"] == ElevatorCase.TOP:
+		if ElevatorTop.written(GameState.elevator_state):
+			_toast(ElevatorTop.line("written"))
+		else:
+			ElevatorPlateUI.open_for(self)
+	elif station == ElevatorQuests.RACK and GameState.elevator_state["second_at"] == "" \
 			and GameState.elevator_stage == "ordered" and GameState.quest_state.has(ElevatorBottom.QUEST_ID):
 		if not _busy:
 			_busy = true

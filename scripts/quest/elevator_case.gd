@@ -27,7 +27,7 @@ const SWAP_AT: String = "f2"
 
 const KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
 	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong",
-	"up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong"]
+	"up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong", "tea_day"]
 ## The floors whose plate was read, and the lobby once Merritt was told.
 const STOPS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "lobby"]
 const CAR_KEYS: Array[String] = ["from", "to", "left"]
@@ -76,13 +76,14 @@ static func clean() -> Dictionary:
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
 		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [], "wrong": {},
 		"up": FIRST, "swap_wrong": 0, "rested": false, "left": 0, "left_wrong": 0, "why": false, "stop_wrong": 0,
+		"tea_day": 0,
 	}
 
 
-## Books saved before `stops`, `wrong`, the two of the hotel's question, `rested` or the four of the
-## missing floor get empty ones.
+## Books saved before `stops`, `wrong`, the two of the hotel's question, `rested`, the four of the
+## missing floor or `tea_day` get empty ones.
 static func filled(state: Dictionary) -> Dictionary:
-	if state.has_all(["stops", "wrong", "up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong"]):
+	if state.has_all(["stops", "wrong", "up", "swap_wrong", "rested", "left", "left_wrong", "why", "stop_wrong", "tea_day"]):
 		return state
 	var out: Dictionary = state.duplicate()
 	if not out.has("stops"):
@@ -95,7 +96,7 @@ static func filled(state: Dictionary) -> Dictionary:
 		out["swap_wrong"] = 0
 	if not out.has("rested"):
 		out["rested"] = false
-	for key: String in ["left", "left_wrong", "stop_wrong"]:
+	for key: String in ["left", "left_wrong", "stop_wrong", "tea_day"]:
 		if not out.has(key):
 			out[key] = 0
 	if not out.has("why"):
@@ -432,9 +433,9 @@ static func _each_once(raw: Variant, known: Array[String]) -> bool:
 ## Why a saved elevator_state can't be loaded, or "". It can't see the save's clock (the farm is
 ## looked at first), so times still to come are left to mend().
 static func problem(raw: Variant) -> String:
-	# Exactly the keys of today, or without the missing floor's four, then without `rested` as well,
-	# the hotel's two, `wrong` and `stops`; nothing between.
-	if not [0, 4, 5, 7, 8, 9].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
+	# Exactly the keys of today, or without `tea_day`, then without the missing floor's four as well,
+	# `rested`, the hotel's two, `wrong` and `stops`; nothing between.
+	if not [0, 1, 5, 6, 8, 9, 10].any(func(newer: int) -> bool: return _has_only(raw, KEYS.slice(0, KEYS.size() - newer))):
 		return "'elevator_state' must be a dictionary with exactly its own keys."
 	var state: Dictionary = raw
 	if not _one_of(state["stage"], ORDER):
@@ -500,6 +501,8 @@ static func problem(raw: Variant) -> String:
 			return "'elevator_state' has a bad '%s'." % key
 	if typeof(state.get("why", false)) != TYPE_BOOL:
 		return "'elevator_state' has a bad 'why'."
+	if not _int_in(state.get("tea_day", 0), 0, MAX_DAY):
+		return "'elevator_state' has a bad 'tea_day'."
 	return _reach_problem(state)
 
 
@@ -564,6 +567,8 @@ static func _reach_problem(state: Dictionary) -> String:
 			return "'elevator_state' has a reading from the top too early."
 	if state["stage"] != "top" and TOP in state["plates"]:
 		return "'elevator_state' has the top's plate too early."
+	if state.get("tea_day", 0) != 0 and (state["stage"] != "top" or not TOP in state["plates"]):
+		return "'elevator_state' has had tea before the top's plate was written."
 	return ""
 
 
@@ -608,6 +613,9 @@ static func mend(farm: Node) -> bool:
 	# Told late in the evening, she turns over tomorrow.
 	if state["molt_day"] > GameClock.get_day_index() + 1:
 		state["molt_day"] = GameClock.get_day_index() + 1
+		changed = true
+	if state["tea_day"] > GameClock.get_day_index():
+		state["tea_day"] = GameClock.get_day_index()
 		changed = true
 	# All is said and done and no day was written: she would never turn over.
 	ElevatorMeeting.set_molt_day(farm)

@@ -15,19 +15,29 @@ const PLACES: Dictionary[String, Dictionary] = {
 	"aurelia": {"area": "elevator_f2", "cell": Vector2i(7, 3),
 		"figures": {"aurelia": [Vector3(1.8, 0.0, -2.05), PI], "leopold": [Vector3(4.2, 0.0, -2.05), PI]}},
 }
+## Merritt upstairs (slice 538a), by the window at the last stop. ElevatorTop.merritt_up says when.
+const TOP_PLACE: Dictionary = {"area": "elevator_top", "cell": Vector2i(3, 2),
+	"figures": {"merritt": [Vector3(-2.9, 0.0, -1.6), PI / 2.0]}}
 
 
 static func line(key: String) -> String:
 	return ElevatorRooms.word("people/" + key)
 
 
-## The place, or {} while that person can't be met.
-static func place_of(state: Dictionary, id: String) -> Dictionary:
+## The place at this hour, or {} while that person can't be met.
+static func place_of(state: Dictionary, id: String, hour: float = GameClock.get_hour()) -> Dictionary:
 	if not PLACES.has(id):
 		return {}
+	if id == "merritt" and state.stage == ElevatorCase.TOP:
+		return TOP_PLACE if ElevatorTop.merritt_up(state, hour) else PLACES[id]
 	# Merritt is a voice in the tubes until she has been told there what the plates say.
 	var here: bool = ElevatorCase.LOBBY in state.get("stops", []) if id == "merritt" else ElevatorCar.runs(state)
 	return PLACES[id] if here else {}
+
+
+## Where `id` stands in a room that already has them: Merritt has two.
+static func place_in(area_id: String, id: String) -> Dictionary:
+	return TOP_PLACE if id == "merritt" and area_id == TOP_PLACE["area"] else PLACES[id]
 
 
 static func talk_spot(place: Dictionary) -> Vector3:

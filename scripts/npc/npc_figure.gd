@@ -91,7 +91,7 @@ const CAMPERS := {
 	"leopold": {"scale": 0.68, "width": 3.1, "cloth": Color("#cdb88f"), "pants": Color("#66673c"), "boots": Color("#7a4068"), "skin": Color("#edb592"), "hair": Color("#efebe6"), "trim": Color("#eadfc9")},
 	# The Umbra Society (slice 572) [PLACEHOLDER].
 	"hester": {"scale": 0.72, "width": 2.5, "cloth": Color("#e8a21c"), "pants": Color("#5c4b43"), "boots": Color("#4a3029"), "skin": Color("#dda883"), "hair": Color("#3b2824"), "trim": Color("#f0e2c4")},
-	"desmond": {"scale": 0.76, "width": 2.5, "cloth": Color("#1f2a4d"), "pants": Color("#2b3040"), "boots": Color("#24232e"), "skin": Color("#d6a17b"), "hair": Color("#2b2426"), "trim": Color("#f0e2c4")},
+	"desmond": {"scale": 0.76, "width": 2.5, "cloth": Color("#1f2a4e"), "pants": Color("#2b3040"), "boots": Color("#24232e"), "skin": Color("#d6a17b"), "hair": Color("#2b2426"), "trim": Color("#f0e2c4")},
 	"umbra_member": {"scale": 0.72, "width": 2.5, "cloth": Color("#2f8f8b"), "pants": Color("#554d46"), "boots": Color("#3b3029"), "skin": Color("#d6a17b"), "hair": Color("#362a27"), "trim": Color("#f0e2c4")},
 	# The side quests (slice 621) [PLACEHOLDER].
 	"edda": {"scale": 0.8, "width": 2.3, "cloth": Color("#21544a"), "pants": Color("#532e21"), "boots": Color("#343039"), "skin": Color("#cd8c65"), "hair": Color("#c8d2d5"), "trim": Color("#e07136")},

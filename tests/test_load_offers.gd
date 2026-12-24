@@ -161,6 +161,13 @@ static func _before_missing(farm: Node) -> void:
 	farm.elevator_state.merge({ "stage": "agreed", "told": { "f1": 0, "f3": 1, "f4": 2 }, "swap": 2570, "molt_day": 4 }, true)
 
 
+static func _before_top(farm: Node) -> void:
+	_before_missing(farm)
+	farm.lab_xp = farm.xp_for_level(38)
+	_done(farm, ElevatorMissing.QUEST_ID)
+	farm.elevator_state.merge({"stage": "counted", "left": 340, "why": true}, true)
+
+
 static func _before_opening(farm: Node) -> void:
 	_before_fan(farm)
 	farm.lab_xp = farm.xp_for_level(40)
@@ -207,6 +214,7 @@ func _cases() -> Array:
 		[ElevatorSwap.QUEST_ID, _before_tenants, "elevator_stage", "measured"],
 		# Slice 537
 		[ElevatorMissing.QUEST_ID, _before_missing, "elevator_stage", "agreed"],
+		[ElevatorTop.QUEST_ID, _before_top, "elevator_stage", "counted"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
 	]
 

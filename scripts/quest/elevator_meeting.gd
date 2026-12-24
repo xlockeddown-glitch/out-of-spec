@@ -131,6 +131,10 @@ static func page_for(farm: Node, place: String) -> String:
 
 ## elevator_do. `seen` is what the page showed: the way a floor was told or "", or her phase.
 static func act(farm: Node, who: String, what: String, choice: String, seen: String) -> Dictionary:
+	if what in [ElevatorTop.PLATE, ElevatorTop.TEA]:
+		if seen != "":
+			return _no(ElevatorQuests.line("wrong_room"))
+		return ElevatorTop.act(farm, who, what, choice)
 	ElevatorBottom.check_hold(farm)
 	if not AT.has(what):
 		return _no(ElevatorQuests.line("wrong_room"))
