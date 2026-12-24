@@ -42,6 +42,7 @@ class Picture:
 func _init(camp: UmbraCamp, own_walker: Callable) -> void:
 	name = "UmbraSunCard"
 	layer = LAYER
+	process_mode = Node.PROCESS_MODE_ALWAYS  # So it also gives way to the pause page, which stops the farm.
 	_camp = camp
 	_own_walker = own_walker
 
@@ -97,6 +98,8 @@ func _process(delta: float) -> void:
 	if _until_check <= 0.0:
 		_until_check = UmbraSky.num("pass_light/check_s")
 		_wanted = _wants_to_show()
+	if not _wanted and _seen <= 0.0:
+		return
 	var goal: float = 1.0 if _wanted else 0.0
 	_seen = goal if GameSettings.reduced_effects() else move_toward(_seen, goal, delta / UmbraSky.num("pass_light/fade_s"))
 	_panel.visible = _seen > 0.0
