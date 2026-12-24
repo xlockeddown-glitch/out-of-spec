@@ -1,0 +1,118 @@
+extends RefCounted
+
+const World := preload("res://tests/test_claim_world.gd")
+var _world := World.new()
+
+
+func _layout(camp: UmbraCamp, cast: UmbraCast, solids: Array[StaticBody3D]) -> String:
+	if cast.people.size() != 11:
+		return "Not eleven people."
+	var from := Vector2(3, 8)
+	for i: int in 11:
+		var person: NpcFigure = cast.people[i]
+		var at: Vector2 = UmbraQuests.spot(i)
+		if person.position.distance_to(ClaimPatch.ground(at)) > 0.01 or not person.visible:
+			return "Missing or floating person %d." % i
+		if i >= 2 and person.get_node("NameTag").text != UmbraPeople.MEMBERS[i - 2].name:
+			return "Member %d has the wrong name." % i
+		for j: int in i:
+			if at.distance_to(UmbraQuests.spot(j)) < 1.6:
+				return "Neighbors %d and %d." % [i, j]
+		for solid: StaticBody3D in solids:
+			var shape: CollisionShape3D = solid.get_child(0)
+			var center: Vector3 = shape.global_position
+			var size: Vector3 = shape.shape.size
+			var rect := Rect2(Vector2(center.x, center.z) - Vector2(size.x, size.z) / 2.0, Vector2(size.x, size.z))
+			if at.distance_to(at.clamp(rect.position, rect.end)) < 1.6:
+				return "%d crowds %s." % [i, solid.get_parent().name]
+		for end: Vector2 in [camp.DESK_AT, camp.RACK_AT, camp.SUN_CARD_AT]:
+			var offset: Vector2 = at - camp.CENTER
+			if offset.distance_to(Geometry2D.get_closest_point_to_segment(offset, from, end)) < 1.2:
+				return "Person %d blocks the way to %s." % [i, end]
+		for distance: float in [2.0, 5.0]:
+			cast.show_tags(at + Vector2.RIGHT * distance, null)
+			if person.get_node("NameTag").visible != (distance < 2.5 or i < 2):
+				return "Wrong tag %d at %s m." % [i, distance]
+		if UmbraQuests.say(GameState, i).is_empty():
+			return "Missing line for %d." % i
+	return ""
+
+
+func test_people_wait_for_clear_ground_then_clap_once() -> String:
+	var camp: UmbraCamp = UmbraCamp.build()
+	_world._tree().root.add_child(camp)
+	var sun := DirectionalLight3D.new()
+	camp.add_child(sun)
+	var solids: Array[StaticBody3D] = camp._solids.duplicate()
+	var cast := UmbraCast.new(camp, sun)
+	for i: int in 2:
+		var body: PhysicsBody3D = CharacterBody3D.new() if i == 0 else RigidBody3D.new()
+		if body is RigidBody3D:
+			body.freeze = true
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		body.add_child(shape)
+		body.position = ClaimPatch.ground(UmbraQuests.spot(i)) + Vector3.UP
+		body.name = "Block%d" % i
+		camp.add_child(body)
+	camp.set_open(true)
+	for tick: int in UmbraCamp.SETTLE_FRAMES + 4:
+		await _world._tree().physics_frame
+	cast._process(0.0)
+	var held: bool = not cast.people[0].visible and not cast.people[1].visible and cast.people[2].visible
+	for i: int in 2:
+		camp.get_node("Block%d" % i).free()
+	for tick: int in 4:
+		await _world._tree().physics_frame
+	cast._process(0.0)
+	var problem: String = _layout(camp, cast, solids)
+	var saved: float = GameClock.elapsed_days
+	GameClock.elapsed_days = UmbraPass._middle_days(7)
+	sun.rotation.y = 0.4
+	cast._process(0.1)
+	var clap: bool = cast._bubble.visible and cast._bubble.text == UmbraQuests.words("clap")
+	var back: bool = -cast.people[1].basis.z.dot(sun.basis.z) < -0.98
+	cast._process(5.0)
+	clap = clap and not cast._bubble.visible
+	GameClock.elapsed_days = saved
+	camp.free()
+	if not held or not clap or not back:
+		return "Waited %s, clapped once %s, back turned %s." % [held, clap, back]
+	return problem
+
+
+func test_opening_the_camp_and_talking_on_foot() -> String:
+	var saved: Dictionary = _world._saved()
+	var farm: Node = await _world._open_farm()
+	var got: Variant = await _talk(farm)
+	for node: Node in _world._tree().get_nodes_in_group(UmbraPage.GROUP):
+		node.free()
+	_world._end_farm(farm)
+	_world._put_back(saved)
+	return got if got is String else "Talk stopped early."
+
+
+func _talk(farm: Node) -> String:
+	if farm._umbra_camp.is_open():
+		return "Open before the offer."
+	GameState.lab_xp = GameState.xp_for_level(15)
+	var ids: Array[String] = [UmbraQuests.PONCHO]
+	QuestEngine.update(GameState, GameState.players_present(), true, {}, ids)
+	GameState.quests_changed.emit()
+	if not farm._umbra_camp.is_open():
+		return "No camp when accepted."
+	for tick: int in UmbraCamp.SETTLE_FRAMES + 3:
+		await _world._tree().physics_frame
+	await _world._stand(UmbraQuests.spot(2) + Vector2.RIGHT)
+	_world._tree().root.push_input(_world._press(KEY_E))
+	await _world._frames()
+	if farm._society._bubble.text != UmbraQuests.say(GameState, 2):
+		return "No member speech."
+	await _world._stand(UmbraQuests.spot(0) + Vector2.DOWN)
+	_world._tree().root.push_input(_world._press(KEY_E))
+	await _world._frames()
+	if GameState.umbra_stage != "camped" or _world._tree().get_first_node_in_group(UmbraPage.GROUP) == null:
+		return "Hester did not open the first step."
+	_world._tree().root.push_input(_world._press(KEY_ENTER))
+	await _world._frames()
+	return "" if _world._tree().get_first_node_in_group(UmbraPage.GROUP) == null else "Closing reopened Hester."
