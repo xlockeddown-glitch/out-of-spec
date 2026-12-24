@@ -399,6 +399,35 @@ func test_grace_after_a_swap() -> String:
 	return await _visit(_grace)
 
 
+func test_recall_during_a_failed_return_and_a_new_booking() -> String:
+	return await _visit(_interrupted)
+
+
+func _interrupted() -> String:
+	FarmCommands.guest = true
+	GameState.local_player_id = GUEST
+	GameState.shuttle_trips[GUEST] = _trip()
+	var room := _ledge()
+	room.use_nearest()
+	GameState.shuttle_trips.erase(GUEST)
+	GameState.shuttle_trips_changed.emit()
+	room.ledge.cancel()
+	GameState.shuttle_trips_changed.emit()
+	if _swaps != [SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.FARM_SCENE] or UmbraLedge.returning:
+		return "A failed swap forgot the guest was recalled"
+	room.free()
+	_swaps.clear()
+	GameState.shuttle_trips[GUEST] = _trip()
+	room = _ledge()
+	room.use_nearest()
+	room.free()
+	GameState.shuttle_trips[GUEST] = _trip(HOUR)
+	var hub := _make(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
+	if hub.walker.position != PhobosHub.ARRIVE_AT or UmbraLedge.returning:
+		return "The new booking inherited the old rope landing"
+	return ""
+
+
 func _grace() -> String:
 	GameState.shuttle_trips.clear()
 	var room := _ledge()

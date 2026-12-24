@@ -18,6 +18,7 @@ const DECK_STEP := Vector3(-2, 0, 0)
 const SHELF_STEP := Vector3(1.26, 0, 0.22)
 
 static var returning: bool = false
+static var _return_end: float = -1.0
 var ring := UmbraRing.new()
 var scene: WalkAreaScene
 var seen: bool = false
@@ -180,12 +181,15 @@ static func cancel_entry(hub: PhobosHub, previous: String, cell: Vector2i) -> vo
 
 static func clear_return() -> void:
 	returning = false
+	_return_end = -1.0
 	if GameState.farm_loaded.is_connected(clear_return):
 		GameState.farm_loaded.disconnect(clear_return)
 
 
 static func take_return() -> Vector3:
-	var land: Vector3 = deck().land if returning and UmbraRing.local().active else PhobosHub.ARRIVE_AT
+	var land := PhobosHub.ARRIVE_AT
+	if returning and UmbraRing.local().active and GameState.shuttle_trips[GameState.local_player_id].ends_at == _return_end:
+		land = deck().land
 	clear_return()
 	return land
 
@@ -268,7 +272,12 @@ func tick(delta: float) -> void:
 func back() -> void:
 	if scene._busy or scene._leaving or SceneSwitcher.swap_pending() or not seen:
 		return
+	var row: Dictionary = GameState.shuttle_trips.get(GameState.local_player_id, {})
+	if row.get("moon") != Shuttle.PHOBOS:
+		_trips_changed()
+		return
 	returning = true
+	_return_end = row.get("ends_at", -1.0)
 	GameState.farm_loaded.connect(clear_return)
 	_swap(SceneSwitcher.PHOBOS_SCENE)
 
@@ -280,13 +289,16 @@ func _swap(path: String) -> void:
 	if scene.change_scene.is_valid():
 		scene.change_scene.call(path)
 	else:
-		SceneSwitcher.go_to(path, cancel)
+		SceneSwitcher.go_to(path, cancel.bind(path))
 
 
-func cancel() -> void:
+func cancel(path: String = SceneSwitcher.PHOBOS_SCENE) -> void:
 	clear_return()
 	scene._leaving = false
-	seen = false
+	# A recall can arrive during a failed return. Keep that knowledge, but
+	# give a failed farm load a grace period before trying it again.
+	if path == SceneSwitcher.FARM_SCENE:
+		seen = false
 	grace = 0.0
 	_trips_changed()
 
