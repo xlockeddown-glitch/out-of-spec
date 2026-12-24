@@ -8,6 +8,8 @@ var _buttons: Dictionary[String, Button] = {}
 var _message: Label
 var _busy: bool = false
 var _locked: bool
+## The sixth notch before the count: it has no name and nothing to say.
+var _dead: bool
 
 
 static func open_for(scene: WalkAreaScene) -> void:
@@ -75,8 +77,9 @@ func _changed() -> void:
 		queue_free()
 		return
 	_locked = not ElevatorCar.top_open(GameState.elevator_state)
-	# A counted stop has its name, and still nothing to press.
+	# A counted stop has its name, and can be pressed: the host's refusal is Merritt's.
 	var counted: bool = ElevatorCar.counted(GameState.elevator_state)
+	_dead = not counted
 	_buttons[ElevatorCase.TOP].text = str(DataManager.get_value(ElevatorCase.TABLE, "names/top", "")) if counted else ""
 	_message.text = PlayerText.glue(ElevatorCar.line("not_yet" if counted else "locked")) if _locked else ""
 	_wait(_busy)
@@ -85,7 +88,7 @@ func _changed() -> void:
 func _wait(busy: bool) -> void:
 	_busy = busy
 	for place: String in _buttons:
-		_buttons[place].disabled = busy or (place == ElevatorCase.TOP and _locked)
+		_buttons[place].disabled = busy or (place == ElevatorCase.TOP and _dead)
 
 
 func _ask(place: String) -> void:

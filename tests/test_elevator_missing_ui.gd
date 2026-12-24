@@ -198,6 +198,19 @@ func test_a_friends_work_reaches_an_open_page() -> String:
 		await _t._world._frames(2)
 		if page._picked["left"].text != ElevatorPage.m_text(200) or not page._paid["left"].text.contains(ElevatorPage.m_text(4660)):
 			return "A friend's wrong number should not move the dial: %s, '%s'." % [page._picked["left"].text, page._paid["left"].text]
+		# This player pays for 200, and a friend's number takes its place: 200 stays paid, and says so.
+		await _dial(page, "left", [10])
+		await _t._press(page, "give_left")
+		await _t._world._frames(4)
+		var paid: float = GameClock.elapsed_days
+		st.left_wrong = 4660
+		GameState.elevator_changed.emit()
+		await _t._world._frames(2)
+		await _t._press(page, "give_left")
+		await _t._world._frames(4)
+		if GameClock.elapsed_days != paid or not page._message.text.contains(ElevatorPage.m_text(210)):
+			return "A number paid for says its words again: '%s'." % page._message.text
+		await _dial(page, "left", [10, 10])
 		# The friend finds it, and this screen has not heard yet.
 		st.left_wrong = 0
 		st.left = 340
@@ -247,7 +260,7 @@ func test_the_page_fits_at_each_text_size() -> String:
 		{ "left_wrong": 4660 },
 		{ "left": 340 },
 		{ "left": 340, "why": true, "stop_wrong": 340 },
-		{ "stage": "counted", "left": 340, "why": true, "seen": ["notch", "bell", "hook"], "plates": ["f1", "f2", "f3", "f4", "f5"] },
+		{ "stage": "counted", "left": 340, "why": true, "seen": ["notch", "bell", "hook"], "stops": ["f1", "f2", "f3", "f4", "f5", "lobby"] },
 	]
 	for size: float in GameSettings.TEXT_SIZES:
 		for more: Dictionary in books:
@@ -306,10 +319,23 @@ func test_the_levers_sixth_button_waits_for_the_top() -> String:
 			if page == null:
 				return "The lever's page did not open."
 			var button: Button = page._buttons[ElevatorCase.TOP]
-			if button.disabled != (row[1] != ""):
+			if button.disabled != (row[0] == "agreed"):
 				return "At %s the sixth button is wrong." % row[0]
 			if row[1] != "" and page._message.text != PlayerText.glue(ElevatorCar.line(row[1])):
 				return "At %s the page says '%s'." % [row[0], page._message.text]
+			if row[0] == "counted":
+				# Another refusal takes the line's place; the sixth button brings it back, by key and pad.
+				for pad: bool in [false, true]:
+					page._buttons[ElevatorCase.LOBBY].grab_focus()
+					await _t._again(pad)
+					await _t._world._frames(3)
+					if page._message.text != PlayerText.glue(ElevatorCar.line("here")):
+						return "The car is here already: '%s'." % page._message.text
+					button.grab_focus()
+					await _t._again(pad)
+					await _t._world._frames(3)
+					if page._message.text != PlayerText.glue(ElevatorCar.line("not_yet")) or _t._focus() != button or GameState.elevator_state.car.to != "lobby":
+						return "The sixth button says '%s', focus %s." % [page._message.text, _t._focus()]
 			return "")
 		if why != "":
 			return why

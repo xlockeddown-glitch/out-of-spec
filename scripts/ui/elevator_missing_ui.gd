@@ -193,13 +193,18 @@ func _give(what: String) -> void:
 	var value: int = _dial[what]
 	if _held() or value == 0:
 		return
-	# This number has its answer on the page: a second press by habit wipes nothing.
-	if value == int(GameState.elevator_state[what + "_wrong"]) or value == _sent[what]:
+	# This number was paid for: a second press by habit wipes nothing. Its words are said again
+	# when no line stands, or when a friend's number has taken their place on the page.
+	var shown: bool = value == int(GameState.elevator_state[what + "_wrong"])
+	if shown or value == _sent[what]:
+		if not shown or _message.text == "":
+			_say(line("desk_paid").format({ "height": m_text(value), "hint": ElevatorMissing.hint_for(what, value) }))
 		return
 	_send(what, str(value))
 
 
 func _send(what: String, text: String) -> void:
+	var was: int = _part
 	_busy = true
 	_refresh()
 	var answer: Variant = await FarmCommands.request(&"elevator_answer", [what, text])
@@ -217,6 +222,9 @@ func _send(what: String, text: String) -> void:
 				_left_found = text.to_int()
 		_say(WellUI.said_by(answer))
 	_refresh()
+	# On a guest the farm may have come long before the answer: only now does the focus move.
+	if _part != was:
+		_hold_until = Time.get_ticks_msec() + HOLD_MS
 	_settle()
 
 

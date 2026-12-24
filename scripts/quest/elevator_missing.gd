@@ -32,7 +32,12 @@ static func open(farm: Node) -> bool:
 ## number alone, so they are the same after a load and for a friend who comes later.
 static func paid_hint(state: Dictionary, what: String) -> String:
 	var wrong: int = int(state.get(what + "_wrong", 0))
-	return "" if wrong == 0 else ElevatorCase.hint(what, _slip(what, wrong))
+	return "" if wrong == 0 else hint_for(what, wrong)
+
+
+## What this number is told: "" for a right one.
+static func hint_for(what: String, value: int) -> String:
+	return ElevatorCase.hint(what, _slip(what, value))
 
 
 static func _slip(what: String, value: int) -> Dictionary:
@@ -56,7 +61,8 @@ static func closing_lines(state: Dictionary) -> Array[String]:
 			out.append(line("clue_" + clue))
 	if ElevatorCase.CLUES.all(func(clue: String) -> bool: return clue in state["seen"]):
 		out.append(line("clue_all"))
-	if ElevatorCase.FLOORS.all(func(place: String) -> bool: return place in state["plates"]):
+	# `stops` is where a look at a plate is kept; nothing in play writes `plates` yet.
+	if ElevatorCase.FLOORS.all(func(place: String) -> bool: return place in state["stops"]):
 		out.append(line("dates"))
 	return out
 

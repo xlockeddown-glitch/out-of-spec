@@ -242,7 +242,36 @@ func test_a_friend_hears_the_paid_words_for_free() -> String:
 				return "'%s' should be refused: %s." % [sent, got]
 			if before != farm.elevator_state or GameClock.elapsed_days != now:
 				return "'%s' should be free." % [sent]
-		return "")
+		var still: Variant = _b._net._ask(p2, &"elevator_answer", ["stop", "5000"])
+		return "" if still is Dictionary and still.ok else "The guest should still be there: %s." % [still])
+
+
+func test_two_friends_at_once_pay_one_hour() -> String:
+	return _b._net._play(func(farm: GameStateScript, p2: Node) -> String:
+		var p3: Node = _b._net._join()
+		if p3 == null:
+			return "Could not join."
+		_b._bottom_farm(farm, _agreed())
+		farm.quest_state[Q] = _quest(farm.players_present().duplicate())
+		for end: Node in [p2, p3]:
+			_b._stand_at(_b._id(end), LOBBY, "card")
+		var start: float = GameClock.elapsed_days
+		for sent: Array in [["4660", "4660"], ["340", "9660"]]:
+			for link: Dictionary in _b._net._host_end._links.values():
+				link["tokens"] = float(_b._net.SessionScript.BURST)
+			var one: Array = _b._net._request(p2, &"elevator_answer", ["left", sent[0]])
+			var two: Array = _b._net._request(p3, &"elevator_answer", ["left", sent[1]])
+			if not _b._net._both(func() -> bool: return not one.is_empty() and not two.is_empty()):
+				return "No answer to %s." % [sent]
+			if not one[0] is Dictionary or not two[0] is Dictionary:
+				return "%s: %s, %s." % [sent, one, two]
+			if sent[0] == "4660" and (one[0].line != two[0].line or int(one[0].has("cost")) + int(two[0].has("cost")) != 1):
+				return "The same wrong number at once is paid once: %s, %s." % [one, two]
+		if farm.elevator_state.left != 340 or farm.elevator_state.left_wrong != 0:
+			return "The right one stands: %s." % farm.elevator_state
+		# Whichever came first, 9660 may have cost an hour of its own.
+		var hours: int = roundi((GameClock.elapsed_days - start) / HOUR)
+		return "" if hours in [1, 2] and farm.elevator_state.miss == 2 + hours else "%d hours, miss %d." % [hours, farm.elevator_state.miss])
 
 
 func test_a_full_evening_gives_nothing_away() -> String:
@@ -330,15 +359,46 @@ func test_one_line_for_each_clue_seen_and_none_for_a_missed_one() -> String:
 				want.append(ElevatorMissing.line("clue_" + clue))
 		if seen.size() == 3:
 			want.append(ElevatorMissing.line("clue_all"))
-		var state: Dictionary = _agreed({ "seen": seen, "plates": ["f1", "f2", "f3", "f4"] })
+		var state: Dictionary = _agreed({ "seen": seen, "stops": ["f1", "f2", "f3", "f4"] })
 		var got: Array[String] = ElevatorMissing.closing_lines(state)
 		if got != want or "" in got:
 			return "With %s Merritt says %s." % [seen, got]
-		state["plates"] = ["f5", "f1", "f2", "f3", "f4"]
+		state["stops"] = ["f5", "f1", "f2", "f3", "f4"]
 		want.append(ElevatorMissing.line("dates"))
 		if ElevatorMissing.closing_lines(state) != want:
 			return "All five plates should add the dates: %s." % [ElevatorMissing.closing_lines(state)]
 	return ""
+
+
+func test_reading_all_five_plates_earns_the_dates() -> String:
+	return _alone(func() -> String:
+		var dates: String = ElevatorMissing.line("dates")
+		for place: String in ElevatorCase.FLOORS:
+			if dates == "" or dates in ElevatorMissing.closing_lines(GameState.elevator_state):
+				return "The dates come after all five plates, not before %s." % place
+			_b._at(ElevatorRooms.PREFIX + place, "plate")
+			if not _b._do(&"elevator_look", ["plate"]).ok:
+				return "The plate on %s can't be read." % place
+		return "" if ElevatorMissing.closing_lines(GameState.elevator_state)[-1] == dates else "All five plates were read, and she says nothing of the dates."
+	, { "stops": [] })
+
+
+func test_a_book_from_before_this_quest_plays_it_to_the_end() -> String:
+	return _alone(func() -> String:
+		var saved: Dictionary = GameState.farm_to_dict()
+		for key: String in ["left", "left_wrong", "why", "stop_wrong"]:
+			saved["elevator_state"].erase(key)
+		var why: String = _b._quests._load(saved)
+		CoopWalkers.forget()
+		if why != "":
+			return why
+		_b._at(LOBBY, "card")
+		for row: Array in [["left", "340"], ["why", "most"], ["stop", "5000"]]:
+			var got: Dictionary = _say(row[0], row[1])
+			if not got.ok:
+				return "%s: %s." % [row[0], got]
+		GameState.update_quests([], false)
+		return "" if _b._done(Q) else "An older book should finish it: %s." % _b._steps(Q))
 
 
 # --- The top ----------------------------------------------------------------------
