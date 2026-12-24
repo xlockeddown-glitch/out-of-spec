@@ -810,3 +810,341 @@ static func add_crates(group: Node3D, family: StringName, stack_at: Vector3, sta
 	CuteLook.add_blob_shadow(stack, Vector2(0.9, 0.75), 0.35)
 	var single: MeshInstance3D = place(group, "CrateLook", crate(family, single_size), single_at, single_yaw)
 	CuteLook.add_blob_shadow(single, Vector2(single_size.x * 0.85, single_size.z * 0.85), 0.35)
+
+
+## A continuous skin for worn stone, draped fabric and dust. Rows run from crown to
+## foot, clockwise around +Y. A single point closes a ring without a seam at the pole.
+class Contour extends MoonKit:
+	var _last: int
+	var _width: int
+	var _first: int
+
+	func point(p: Vector3, tint: Color) -> void:
+		_matte.vertices.append(p)
+		_matte.colours.append(tint)
+		_matte.normals.append(Vector3.ZERO)
+
+	func row(count: int, first: bool = false, loop: bool = true) -> void:
+		var start: int = _matte.vertices.size() - count
+		if first:
+			_first = start
+		else:
+			var n: int = maxi(count, _width)
+			for i: int in range(n if loop else n - 1):
+				var j: int = (i + 1) % n
+				var a: int = _last + i % _width
+				var b: int = start + j % count
+				if count > 1:
+					_face(a, start + i, b)
+				if _width > 1:
+					_face(a, b, _last + j)
+		_last = start
+		_width = count
+
+	## Record the continuous piece alongside the kit parts it supports.
+	func end_part() -> void:
+		_mark(_matte, _first)
+
+	func _face(a: int, b: int, c: int) -> void:
+		var v: PackedVector3Array = _matte.vertices
+		var normal: Vector3 = (v[c] - v[a]).cross(v[b] - v[a]).normalized()
+		_matte.indices.append_array([a, b, c])
+		_matte.normals[a] += normal
+		_matte.normals[b] += normal
+		_matte.normals[c] += normal
+
+	# Exact poles avoid slivers when the kit spins a tiny nonzero end radius.
+	func ball(at: Vector3, radius: float, colour: Color, segments: int = 10, glow: float = 0.0) -> void:
+		lathe(at, [Vector2(0, -radius), Vector2(0.72, -0.72) * radius, Vector2(radius, 0),
+			Vector2(0.72, 0.72) * radius, Vector2(0, radius)], colour, [], segments, glow)
+
+	func stripe(at: Vector3, width: float, depth: float, turn: float, tint: Color) -> void:
+		for x: float in [-0.5, 0.5]:
+			for z: float in [-0.5, 0.5]:
+				point(at + Vector3(width * x, 0, depth * z).rotated(Vector3.UP, turn), tint)
+			row(2, x < 0, false)
+
+	func finish() -> ArrayMesh:
+		for i: int in _matte.normals.size():
+			_matte.normals[i] = _matte.normals[i].normalized()
+		return super.finish()
+
+	## Fit the vertices themselves, since surveys read the untransformed mesh.
+	func fit(size: Vector3, center: Vector3 = Vector3.ZERO) -> void:
+		var bounds := AABB(_matte.vertices[0], Vector3.ZERO)
+		for p: Vector3 in _matte.vertices:
+			bounds = bounds.expand(p)
+		var scale_by: Vector3 = size / bounds.size
+		for i: int in _matte.vertices.size():
+			_matte.vertices[i] = (_matte.vertices[i] - bounds.get_center()) * scale_by + center
+			_matte.normals[i] /= scale_by
+
+
+static func wheel(k: MoonKit, at: Vector3, tint: Color) -> void:
+	k.lathe(at, [Vector2(0.16, 0), Vector2(0.2, -0.04), Vector2(0.24, 0), Vector2(0.2, 0.04), Vector2(0.16, 0)], tint, [], 12)
+	k.can(at - Vector3.UP * 0.12, 0.069, 0.18, STEEL, 0.02, 8)
+	for i: int in 3:
+		k.rod(at, at + _ring_at(0.2, TAU * i / 3, 0), 0.026, tint, 6)
+
+
+## Read the same alternating triangles as MoonGround, before its scattered pebbles.
+class Relief:
+	var grid := PackedVector3Array()
+	var width: int
+	var step: float
+
+	func _init(hub: Node3D) -> void:
+		var ground := hub.get_node_or_null("Relief") as MeshInstance3D
+		if ground != null:
+			grid = ground.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			while grid[width].z == grid[0].z:
+				width += 1
+			step = grid[width / 2 + 1].x
+
+	func height(p: Vector3) -> float:
+		if grid.is_empty():
+			return 0.0
+		var x: float = p.x / step + float(width / 2)
+		var z: float = p.z / step + float(width / 2)
+		var a: int = floori(z) * width + floori(x)
+		var dx: float = x - floorf(x)
+		var dz: float = z - floorf(z)
+		var right: int = 1
+		if (floori(z) + floori(x)) % 2:
+			a += 1
+			dx = 1.0 - dx
+			right = -1
+		if dx + dz > 1.0:
+			return grid[a + width + right].y * (dx + dz - 1.0) + grid[a + width].y * (1.0 - dx) + grid[a + right].y * (1.0 - dz)
+		return grid[a].y * (1.0 - dx - dz) + grid[a + right].y * dx + grid[a + width].y * dz
+
+	## Follow the slope without changing a drift's surveyed XZ footprint.
+	func seat(node: MeshInstance3D, drift: bool) -> void:
+		var points: PackedVector3Array = node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var low: float = INF
+		var high: float = -INF
+		if drift:
+			# The plane that lies closest to the ground all along the rim (least squares).
+			var rim: Array[Vector3] = []
+			var mean := Vector3.ZERO
+			for p: Vector3 in points:
+				if p.y < 0.001:
+					rim.append(Vector3(p.x, height(node.transform * p), p.z))
+					mean += rim[-1]
+			mean /= rim.size()
+			var xx: float = 0.0
+			var zz: float = 0.0
+			var xz: float = 0.0
+			var xh: float = 0.0
+			var zh: float = 0.0
+			for p: Vector3 in rim:
+				var d: Vector3 = p - mean
+				xx += d.x * d.x
+				zz += d.z * d.z
+				xz += d.x * d.z
+				xh += d.x * d.y
+				zh += d.z * d.y
+			var det: float = xx * zz - xz * xz
+			node.basis.x.y = (xh * zz - zh * xz) / det
+			node.basis.z.y = (zh * xx - xh * xz) / det
+		for p: Vector3 in points:
+			if p.y > 0.001:
+				continue
+			var at: Vector3 = node.transform * p
+			var ground: float = height(at) - at.y
+			low = minf(low, ground)
+			high = maxf(high, ground)
+		node.position.y += (low + high) * 0.5 - 0.001 if drift else low - 0.025
+
+
+static func stone(which: int, body: Color, dust: Color) -> ArrayMesh:
+	var key: String = "stone%d%s%s" % [which, body, dust]
+	if _built.has(key):
+		return _cached(key)
+	var k := Contour.new(dust)
+	for piece: int in (2 if which % 2 == 0 else 1):
+		var at := Vector3.ZERO if piece == 0 else Vector3(0.45, 0, -0.25)
+		var scale_by := Vector3.ONE if piece == 0 else Vector3(0.52, 0.58, 0.5)
+		var n: int = 13 if piece == 0 else 8
+		var cap: Color = body.lerp(dust.lightened(0.15), 0.68)
+		k.point(at + Vector3(-0.09, 1, 0.04) * scale_by, cap)
+		k.row(1, true)
+		for j: int in 6:
+			for i: int in n:
+				var a: float = TAU * i / n
+				var wobble: float = sin(which + a * 3) + 0.42 * cos(5 * a - which)
+				var r: float = [0.22, 0.34, 0.43, 0.46, 0.49, 0.56][j]
+				var y: float = [0.92, 0.78, 0.48, 0.29, 0.21, 0.0][j]
+				var p: Vector3 = _ring_at(r * (1 + 0.09 * wobble), a, y)
+				p.x = minf(p.x, 0.37 - 0.18 * y + 0.1 * p.z + (0.16 if j == 5 else 0.0))
+				p.y *= 1.0 + 0.08 * wobble
+				var tint: Color = [cap, body.lightened(0.08), body, body.darkened(0.15), dust, dust.darkened(0.2)][j]
+				k.point(at + p * scale_by, tint)
+			k.row(n)
+		k.end_part()
+	return _keep(key, k)
+
+
+static func drift(body: Color, crest: Color) -> ArrayMesh:
+	var key: String = "drift%s%s" % [body, crest]
+	if _built.has(key):
+		return _cached(key)
+	var k := Contour.new(body)
+	# A crescent: the wind climbs the long side to a wandering crest and drops off the short one, and the
+	# two horns trail downwind. The skirt keeps the ground's tone, so no edge shows on the plain.
+	for j: int in 13:
+		var u: float = j / 6.0 - 1.0
+		var tall: float = pow(1.0 - u * u, 0.8) * (1.0 + 0.12 * sin(5 * u + 1))
+		var half: float = 0.09 + 0.33 * sqrt(1.0 - u * u) * (1.0 + 0.13 * sin(4 * u))
+		var middle: float = 0.18 * u * u + 0.03 * sin(6 * u + 2)
+		for i: int in 9:
+			var v: float = [-1, -0.72, -0.44, -0.16, 0.1, 0.32, 0.5, 0.74, 1][i]
+			var rise: float = tall * ([0, 0.2, 0.42, 0.62, 0.86, 1, 0.62, 0.17, 0][i] as float)
+			# Two faint ripples ride the long side and fade toward the horns.
+			rise += tall * 0.1 * sin(v * 13 + u * 3) if i in [1, 2, 3] else 0.0
+			var tint: Color = body.lerp(crest, clampf(rise, 0, 1))
+			if i in [6, 7]:
+				tint = body.darkened(0.14 * tall)
+			k.point(Vector3(u * 0.5, rise, middle + half * v), tint)
+		k.row(9, j == 0, false)
+	k.fit(Vector3.ONE, Vector3.UP * 0.5)
+	k.end_part()
+	return _keep(key, k)
+
+
+static func tracks(k: MoonKit, at: Vector3, count: int, tint: Color) -> void:
+	for i: int in count:
+		var foot: Vector3 = at + Vector3(0.14 * (i % 2), 0, -0.24 * i)
+		k.box(foot, Vector3(0.102, 0.005, 0.11), tint, 0.002, 12)
+		k.box(foot + Vector3(0.02, 0, 0.093), Vector3(0.087, 0.005, 0.05), tint, 0.002, 12)
+
+
+static func camp_patch() -> ArrayMesh:
+	if _built.has("camp_patch"):
+		return _cached("camp_patch")
+	var k := Contour.new(MoonLook.CAMP_PATCH_COLOR)
+	k.point(Vector3.UP * 0.018, MoonLook.CAMP_PATCH_COLOR)
+	k.row(1, true)
+	for j: int in 3:
+		for i: int in 32:
+			var a: float = TAU * i / 32
+			var r: float = 2.56 + 0.53 * j + 0.13 * sin(a * 7) + 0.22 * cos(a * 3)
+			k.point(_ring_at(r, a, -0.039 if j == 2 else 0.018), MoonLook.CAMP_PATCH_RIM if j == 1 else MoonLook.CAMP_PATCH_COLOR)
+		k.row(32)
+	k.end_part()
+	for x: float in [-1.62, 0.76]:
+		tracks(k, Vector3(x, 0.019, 2.48), 6, MoonLook.CAMP_PATCH_COLOR.darkened(0.32))
+	for i: int in 9:
+		var r: float = 0.068 + i * 0.006
+		k.lathe(_ring_at(2.94 + 0.09 * sin(i), 1.2 * i, 0), [Vector2(r, -0.017), Vector2(0.78 * r, 0.036), Vector2(0, 0.048)], MoonLook.DEIMOS_RIM, [], 6)
+	return _keep("camp_patch", k)
+
+
+static func canvas() -> ArrayMesh:
+	if _built.has("canvas"):
+		return _cached("canvas")
+	var k := Contour.new(MoonLook.CAMP_WINDBREAK_PANEL)
+	var cord: Color = MoonLook.CAMP_WINDBREAK_STRIPE
+	for face: int in 2:
+		for j: int in 7:
+			var y: float = [0.74, 0.69, 0.59, 0.52, 0.37, 0.11, 0.06][j]
+			for i: int in 9:
+				var x: float = (i - 4) * (0.25 if face else -0.25)
+				var sag: float = (1.0 - x * x) * (0.08 + 0.1 * sin(4 * y))
+				var p := Vector3(x, y - 0.28 * sag, sag - 0.05 * y + 0.005 * face)
+				k.point(p, cord if j in [0, 2, 3, 6] else MoonLook.CAMP_WINDBREAK_PANEL)
+			k.row(9, j == 0, false)
+		k.end_part()
+	for x: float in [-1, 1]:
+		var bend := Vector3(x, 0.42, 0.01)
+		k.rod(Vector3(x, -0.04, 0), bend, 0.045, STEEL)
+		k.rod(bend, Vector3(x, 0.8, -0.05), 0.045, STEEL)
+		for y: float in [0.09, 0.64, 0.71]:
+			k.can(Vector3(x, y, -0.05 * y), 0.062, 0.05, cord, 0.015, 7)
+	k.box(Vector3(-0.26, 0.24, 0.147), Vector3(0.28, 0.18, 0.035), PATCH_CREAM, 0.01, -6, 0, Vector3(-8, 0, 10))
+	return _keep("canvas", k)
+
+
+static func find_case(data: bool) -> ArrayMesh:
+	var key: String = "data_case" if data else "padded_crate"
+	if _built.has(key):
+		return _cached(key)
+	var k := Contour.new(MoonLook.PHOBOS_RIM)
+	var amber: Color = FAMILY[&"phobos"]["accent"]
+	if data:
+		k.box(Vector3(0, 0.32, 0), Vector3(0.91, 0.66, 0.56), MoonLook.PHOBOS_STATION, 0.13)
+		for s: float in [-1, 1]:
+			for h: float in [0.112, 0.54]:
+				k.box(Vector3(s * 0.387, h, 0), Vector3(0.2, 0.25, 0.63), STEEL, 0.088)
+			k.rod(Vector3(s * 0.22, 0.62, 0), Vector3(s * 0.16, 0.81, 0), 0.045, amber)
+		k.rod(Vector3(-0.18, 0.81, 0), Vector3(0.18, 0.81, 0), 0.049, amber)
+		var tilt := Vector3(-32, 0, 0)
+		k.box(Vector3(0, 0.44, 0.25), Vector3(0.65, 0.44, 0.19), MoonLook.DARK_METAL, 0.075, 0, 0, tilt)
+		k.box(Vector3(0, 0.5, 0.33), Vector3(0.52, 0.28, 0.07), MoonLook.SCREEN_GLOW, 0.03, 0, 0.9, tilt)
+	else:
+		_crate_into(k, Vector3.ZERO, Vector3(0.95, 0.65, 0.85), MoonLook.CRATE_PHOBOS, STEEL)
+		k.box(Vector3(0, 0.546, 0), Vector3(0.99, 0.068, 0.89), amber, 0.03)
+		k.box(Vector3(0, 0.62, 0), Vector3(0.26, 0.13, 0.91), MoonLook.CRATE_PHOBOS_TRIM, 0.05)
+		k.box(Vector3(0, 0.52, 0.45), Vector3(0.18, 0.2, 0.06), amber)
+	return _keep(key, k)
+
+
+static func wipe_stop() -> ArrayMesh:
+	if _built.has("wipe_stop"):
+		return _cached("wipe_stop")
+	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	var trim: Color = MoonLook.DEIMOS_HAB_SKIRT
+	var enamel: Color = MoonLook.DEIMOS_HAB_BODY
+	k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.48, -0.02), Vector2(0.51, 0.06), Vector2(0.45, 0.13), Vector2(0.28, 0.19),
+		Vector2(0.24, 0.53), Vector2(0.32, 0.67), Vector2(0.56, 0.9), Vector2(0.59, 1.03), Vector2(0.55, 1.09),
+		Vector2(0.47, 1.09), Vector2(0.43, 0.96), Vector2(0.23, 0.8), Vector2(0, 0.8)]), enamel,
+		[trim, trim, STEEL, enamel, trim, enamel, trim, trim, enamel, enamel, STEEL, MoonLook.DARK_METAL], 20)
+	for s: float in [-1, 1]:
+		k.rod(Vector3(s * 0.3, 0.84, -0.34), Vector3(s * 0.3, 1.32, -0.4), 0.038, STEEL)
+	k.rod(Vector3(-0.35, 1.31, -0.4), Vector3(0.35, 1.31, -0.4), 0.043, trim)
+	k.rod(Vector3(-0.27, 1.31, -0.4), Vector3(0.27, 1.31, -0.4), 0.134, PATCH_CREAM, 14)
+	k.box(Vector3(0, 1.2, -0.26), Vector3(0.39, 0.26, 0.04), PATCH_CREAM, 0.016, 0, 0, Vector3(-15, 0, 0))
+	k.box(Vector3(0, 0.72, 0.42), Vector3(0.72, 0.37, 0.22), trim, 0.09)
+	k.box(Vector3(0, 0.73, 0.53), Vector3(0.56, 0.23, 0.07), MoonLook.SCREEN_GLOW, 0.03, 0, 0.85)
+	k.box(Vector3(0, 0.07, 0.47), Vector3(0.74, 0.12, 0.4), STEEL)
+	for i: int in 6:
+		k.box(Vector3(0.1 * i - 0.25, 0.13, 0.5), Vector3(0.046, 0.022, 0.21), MoonLook.DARK_METAL)
+	return _keep("wipe_stop", k)
+
+
+static func ladder_hatch() -> ArrayMesh:
+	if _built.has("ladder_hatch"):
+		return _cached("ladder_hatch")
+	var k := Contour.new(MoonLook.DEIMOS_DUST)
+	k.box(Vector3.UP * 0.053, Vector3(2, 0.15, 2), MoonLook.HATCH_RIM, 0.065)
+	k.box(Vector3.UP * 0.08, Vector3(1.64, 0.16, 1.64), MoonLook.DARK_METAL, 0.07)
+	for s: float in [-1, 1]:
+		for i: int in 3:
+			k.can(Vector3(s * 0.9, 0.12, 0.8 * (i - 1)), 0.054, 0.05, STEEL, 0.015, 6)
+		k.rod(Vector3(s * 0.34, 0.1, -0.5), Vector3(s * 0.34, 2.53, -0.5), 0.067, STEEL)
+		k.ball(Vector3(s * 0.34, 2.53, -0.5), 0.072, MoonLook.PAD_STRIPE)
+	for i: int in 6:
+		var at := Vector3(0, 0.32 + 0.4 * i, -0.5)
+		k.rod(at - Vector3.RIGHT * 0.34, at + Vector3.RIGHT * 0.34, 0.046, MoonLook.PAD_STRIPE)
+	wheel(k, Vector3(0, 0.25, 0.18), SOCK_RED)
+	return _keep("ladder_hatch", k)
+
+
+static func cache_mat() -> ArrayMesh:
+	if _built.has("cache_mat"):
+		return _cached("cache_mat")
+	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	for i: int in 12:
+		k.box(Vector3(0, 0.012, (i - 5.5) * 0.25), Vector3(4, 0.067, 0.244), MoonLook.DEIMOS_DUST_LIGHT.darkened(0.04 * (i % 3)), 0.03)
+	for x: float in [-1.77, 1.77]:
+		k.box(Vector3(x, 0.019, 0), Vector3(0.085, 0.061, 3), PATCH_CREAM, 0.027)
+	return _keep("cache_mat", k)
+
+
+static func stake() -> ArrayMesh:
+	if _built.has("stake"):
+		return _cached("stake")
+	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	k.can(Vector3.DOWN * 0.035, 0.04, 0.515, MoonLook.CAMP_STAKE_COLOR, 0.015, 7)
+	k.can(Vector3.UP * 0.41, 0.065, 0.06, MoonLook.CAMP_WINDBREAK_STRIPE, 0.015, 7)
+	return _keep("stake", k)

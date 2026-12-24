@@ -121,10 +121,10 @@ const CRATE_PHOBOS_TRIM: Color = ScopeTheme.TERRA_DARK
 const CRATE_DEIMOS: Color = ScopeTheme.ENAMEL_INSET
 const CRATE_DEIMOS_TRIM: Color = ScopeTheme.TERRA
 
-const DRIFT_PHOBOS := Color(0.17, 0.18, 0.20)
-const DRIFT_PHOBOS_LIGHT := Color(0.24, 0.25, 0.28)
-const DRIFT_DEIMOS := Color(0.49, 0.45, 0.39)
-const DRIFT_DEIMOS_LIGHT := Color(0.58, 0.53, 0.46)
+const DRIFT_PHOBOS := Color(0.30, 0.29, 0.295)
+const DRIFT_PHOBOS_LIGHT := Color(0.41, 0.39, 0.39)
+const DRIFT_DEIMOS := Color(0.40, 0.395, 0.40)
+const DRIFT_DEIMOS_LIGHT := Color(0.56, 0.525, 0.49)
 const SCATTER_SEED_PHOBOS: int = 5101
 const SCATTER_SEED_DEIMOS: int = 5202
 const SCATTER_DRIFTS_PHOBOS: int = 12
@@ -136,9 +136,10 @@ const SCATTER_MAX_RADIUS_M: float = 31.5
 const SPOT_CLEARANCE_M: float = 4.2
 
 const CAMP_PATCH_COLOR := Color(0.47, 0.42, 0.36)
+## Where the trampled patch starts to slope into the dust, on average round its uneven edge.
+const CAMP_PATCH_RADIUS_M: float = 3.09
 const CAMP_PATCH_RIM := Color(0.56, 0.50, 0.43)
 const CAMP_STAKE_COLOR: Color = ScopeTheme.INK_DIM
-const CAMP_WINDBREAK_FRAME: Color = ScopeTheme.SHADOW
 const CAMP_WINDBREAK_PANEL: Color = ScopeTheme.ENAMEL_LIP
 const CAMP_WINDBREAK_STRIPE: Color = ScopeTheme.TERRA
 
@@ -808,10 +809,7 @@ static func add_regolith_scatter(
 	parent.add_child(group)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var drift_mat: Material = TunnelLook.flat_mat(drift_col)
-	var drift_light_mat: Material = TunnelLook.flat_mat(drift_light_col)
-	var rock_mat: Material = TunnelLook.flat_mat(rock_col)
-	var rim_mat: Material = TunnelLook.flat_mat(rim_col)
+	var relief := MoonProps.Relief.new(parent)
 
 	var placed_drifts: int = 0
 	for _attempt: int in drift_count * 12:
@@ -824,15 +822,13 @@ static func add_regolith_scatter(
 		var d: float = rng.randf_range(0.95, 1.85)
 		var h: float = rng.randf_range(0.04, 0.07)
 		var yaw: float = rng.randf_range(-180.0, 180.0)
-		var mat_a: Material = drift_mat if placed_drifts % 2 == 0 else drift_light_mat
-		var mat_b: Material = drift_light_mat if placed_drifts % 2 == 0 else drift_mat
 		# One node a drift (slice 309), so the trail can lift a whole drift off the walked way.
 		var drift := Node3D.new()
 		drift.name = "Drift"
 		group.add_child(drift, true) # readable names: Drift, Drift2, ... so the trail finds every one
-		drift.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w, h, d)), Vector3(pos.x, h * 0.5, pos.z), mat_a, Vector3(0.0, yaw, 0.0)), placed_drifts, true))
-		drift.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w * 0.54, h * 0.75, d * 0.56)),
-				Vector3(pos.x + 0.14, h * 0.95, pos.z - 0.10), mat_b, Vector3(0.0, yaw + 16.0, 0.0)), placed_drifts + 2, true))
+		var dune := MoonProps.place(drift, "Crest", MoonProps.drift(drift_col, drift_light_col), pos, yaw)
+		dune.scale = Vector3(w, h, d)
+		relief.seat(dune, true)
 		placed_drifts += 1
 
 	var placed_rocks: int = 0
@@ -846,11 +842,13 @@ static func add_regolith_scatter(
 		var h: float = rng.randf_range(0.16, 0.38)
 		var d: float = rng.randf_range(0.24, 0.54)
 		var yaw: float = rng.randf_range(-180.0, 180.0)
-		var mat: Material = rock_mat if placed_rocks % 3 != 0 else rim_mat
-		group.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w, h, d)), Vector3(pos.x, h * 0.5, pos.z), mat, Vector3(0.0, yaw, 0.0)), placed_rocks))
-		if placed_rocks % 2 == 0:
-			group.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w * 0.52, h * 0.58, d * 0.50)),
-					Vector3(pos.x + w * 0.45, h * 0.28, pos.z - d * 0.25), rim_mat, Vector3(4.0, yaw + 24.0, -3.0)), placed_rocks + 3))
+		var which: int = 2 * (hash(pos) % 3) + placed_rocks % 2
+		var stone := MoonProps.place(group, "Stone", MoonProps.stone(which, rock_col, rim_col), pos, yaw)
+		stone.scale = Vector3(w, h, d)
+		relief.seat(stone, false)
+		# The foot is sunk to meet the slope. The top stays `h` over the deck, where the trail survey
+		# (ZoneTrailsOpen.FLAT_TOP_M) tells a stone to walk round from ground to walk on.
+		stone.scale.y = (h - stone.position.y) / stone.mesh.get_aabb().end.y
 		placed_rocks += 1
 	return group
 
@@ -890,38 +888,25 @@ static func add_deimos_camp_dressing(parent: Node3D, camp_at: Vector3) -> Node3D
 	var patch := Node3D.new()
 	patch.name = "CampDustPatch"
 	root.add_child(patch)
-	patch.add_child(TunnelLook.part(drum_mesh(3.6, 0.014, 12), Vector3(0.0, 0.007, 0.0), TunnelLook.flat_mat(CAMP_PATCH_COLOR)))
-	patch.add_child(TunnelLook.part(drum_mesh(2.9, 0.012, 12), Vector3(0.1, 0.011, -0.05), TunnelLook.flat_mat(CAMP_PATCH_RIM)))
+	var tracks := MoonProps.place(patch, "Tracks", MoonProps.camp_patch(), Vector3.ZERO)
+	# The trail lies on the trampled round itself, not on its pebbles nor on the square round it.
+	tracks.set_meta(ZoneTrailsOpen.GROUND_META, { "radius": CAMP_PATCH_RADIUS_M, "top": 0.018, "stands": [] as Array[Vector3] })
 
 	# Corner stakes and L-shaped low windbreak strictly outside CampProps & CampClick (|x| <= 2.2, |z| <= 1.5).
 	var perimeter := Node3D.new()
 	perimeter.name = "CampPerimeter"
 	root.add_child(perimeter)
-	var stake_mat: Material = TunnelLook.flat_mat(CAMP_STAKE_COLOR)
-	var frame_mat: Material = TunnelLook.flat_mat(CAMP_WINDBREAK_FRAME)
-	var panel_mat: Material = TunnelLook.flat_mat(CAMP_WINDBREAK_PANEL)
-	var stripe_mat: Material = TunnelLook.flat_mat(CAMP_WINDBREAK_STRIPE)
-
 	for corner: Vector3 in [
 		Vector3(-2.65, 0.0, -2.05),
 		Vector3(2.75, 0.0, -2.05),
 		Vector3(-2.65, 0.0, 2.05),
 		Vector3(2.75, 0.0, 2.05),
 	]:
-		perimeter.add_child(TunnelLook.part(TunnelLook.cylinder(0.04, 0.48), corner + Vector3(0.0, 0.24, 0.0), stake_mat))
-		perimeter.add_child(TunnelLook.part(TunnelLook.cylinder(0.06, 0.05), corner + Vector3(0.0, 0.44, 0.0), stripe_mat))
+		MoonProps.place(perimeter, "Stake", MoonProps.stake(), corner)
 
-	# North low windbreak wall at z = -2.25, x in [-2.3, 1.9].
-	perimeter.add_child(TunnelLook.part(TunnelLook.box(Vector3(4.2, 0.68, 0.12)), Vector3(-0.2, 0.40, -2.25), panel_mat))
-	perimeter.add_child(TunnelLook.part(TunnelLook.box(Vector3(4.26, 0.09, 0.14)), Vector3(-0.2, 0.56, -2.25), stripe_mat))
-	for px: float in [-2.25, -0.2, 1.85]:
-		perimeter.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.10, 0.80, 0.16)), Vector3(px, 0.40, -2.25), frame_mat))
-
-	# West low windbreak wing at x = -2.55, z in [-2.25, -0.25].
-	perimeter.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.12, 0.62, 2.0)), Vector3(-2.55, 0.37, -1.25), panel_mat))
-	perimeter.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.08, 2.04)), Vector3(-2.55, 0.52, -1.25), stripe_mat))
-	for pz: float in [-2.20, -0.30]:
-		perimeter.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.74, 0.10)), Vector3(-2.55, 0.37, pz), frame_mat))
+	for x: float in [-1.225, 0.825]:
+		MoonProps.place(perimeter, "Canvas", MoonProps.canvas(), Vector3(x, 0, -2.25)).scale.x = 1.025
+	MoonProps.place(perimeter, "Wing", MoonProps.canvas(), Vector3(-2.55, 0, -1.25), 90).scale = Vector3(0.95, 0.925, 1)
 	return root
 
 

@@ -24,6 +24,10 @@ const RIM_LIGHT_ENERGY: float = 1.1
 const BEACON_OFFSET := Vector3(-0.8, -0.3, 0.95)  # [PLACEHOLDER]
 ## The way-up beacon, from the first hold: on the rock top, clear of the hatch (z within 0.7) and grip.
 const WAY_UP_OFFSET := Vector3(0.0, -0.3, 1.0)  # [PLACEHOLDER]
+## Drawing only: how far a target's middle is above its rock's crown, how far its stand leans in along x,
+## and how far out from its middle the braces take hold, so their ends stay inside it.
+const STANDS: Dictionary[String, Vector3] = {"Sample": Vector3(0.55, -0.12, 0.18), "Hatch": Vector3(0.75, -0.75, 0.35),
+	"Drop": Vector3(0.75, 0.75, 0.12), "Station": Vector3(0.75, 0.75, 0.33)}
 
 static var local_depth: int = 1
 ## Extra lockout over the host gap: the host stamps on receipt, this clock on send [PLACEHOLDER].
@@ -184,14 +188,20 @@ func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, h
 	_claim.add_child(click)
 	_clickable(click, at, size, Shuttle.text(hint_key))
 	click.add_child(target_model(part_name, size, colour))
+	if STANDS.has(part_name):
+		var stand := MeshInstance3D.new()
+		stand.name = "Stand"
+		stand.mesh = BeltLook.stand(STANDS[part_name].x, STANDS[part_name].y, STANDS[part_name].z, colour)
+		click.add_child(stand)
 	click.clicked.connect(action)
 	return click
 
 
-## A hold's asteroid: a voxel rock that fills ROCK_SIZE, yawed by the hold's x as the old prism was.
+## A hold's asteroid: a worn rock that fills ROCK_SIZE, yawed by the hold's x as the old prism was.
 ## Seeded by the hold's place only, so host and guest see the same rock.
 static func rock_for(at: Vector3, index: int) -> Node3D:
-	var rock: Node3D = VoxelRock.rock(ROCK_SIZE, rock_tones(), roundi(at.x * 10.0) + index * 31, VoxelRock.Style.ASTEROID)
+	var rock := MeshInstance3D.new()
+	rock.mesh = BeltLook.asteroid(roundi(at.x * 10.0) + index * 31, ROCK_SIZE, rock_tones())
 	rock.name = "Rock"
 	rock.position = at + Vector3.DOWN
 	rock.rotation.y = at.x * 0.3
@@ -203,21 +213,10 @@ static func rock_tones() -> Array[Color]:
 	return [CLAIM_ROCK, CLAIM_ROCK.darkened(0.22), CLAIM_ROCK.lightened(0.14)]
 
 
-## The click target's look: a voxel model that fills the click box and keeps the target's colour.
+## The click target's look: a model that fills the click box and keeps the target's colour.
 static func target_model(part_name: String, size: Vector3, colour: Color) -> Node3D:
-	var kind: String = "gear"
-	match part_name:
-		"Grip":
-			kind = "grip"
-		"Sample":
-			kind = "find"
-		"Hatch":
-			kind = "hatch"
-		"Drop":
-			kind = "drop"
-		"Station":
-			kind = "station"
-	var node: MeshInstance3D = VoxelRock.prop(kind, size, colour)
+	var node := MeshInstance3D.new()
+	node.mesh = BeltLook.target(part_name, size, colour)
 	node.name = part_name
 	return node
 

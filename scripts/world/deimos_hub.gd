@@ -328,7 +328,7 @@ func _drum(part_name: String, at: Vector3, radius: float, height: float, colour:
 func _make_cache() -> Inspectable:
 	var at: Vector3 = DEIMOS_SPOTS["Cache"]
 	var ochre: Color = MoonLook.DEIMOS_CACHE
-	add_child(_part("CacheSwept", at + Vector3(0.0, 0.02, 0.0), Vector3(4.0, 0.04, 3.0), MoonLook.DEIMOS_DUST_LIGHT))
+	MoonProps.place(self, "CacheSwept", MoonProps.cache_mat(), at)
 	add_child(_part("CrateA", at + Vector3(-0.7, 0.5, 0.0), Vector3(1.2, 1.0, 1.0), ochre, true))
 	add_child(_part("CrateB", at + Vector3(0.7, 0.45, 0.2), Vector3(1.0, 0.9, 1.0), ochre.darkened(0.15), true))
 	add_child(_part("CrateC", at + Vector3(0.65, 0.4, -0.85), Vector3(1.1, 0.8, 0.9), ochre.lightened(0.1)))

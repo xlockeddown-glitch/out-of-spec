@@ -412,19 +412,15 @@ func _build_finds(day: int) -> void:
 	_show_finds()
 
 
-## The box-built prop of a find of `kind` (robot parts are a modelled heap in the cute look); Station deck 2 uses it too.
+## Both station decks share the same cases and heap of parts.
 static func find_prop(find_id: String, kind: String, at: Vector3) -> Node3D:
 	var prop := Node3D.new()
 	prop.name = "Find_%s" % find_id
 	prop.position = at
-	if kind == "station_data":
-		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.85, 0.65)), Vector3(0.0, 0.425, 0.0), TunnelLook.flat_mat(MoonLook.PHOBOS_STATION)))
-		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.68, 0.34, 0.08)), Vector3(0.0, 0.62, 0.34), TunnelLook.glow_mat(MoonLook.SCREEN_GLOW, 0.9)))
-	elif kind == "robot_parts" and RobotArt.available(RobotArt.PARTS):
+	if kind == "robot_parts" and RobotArt.available(RobotArt.PARTS):
 		RobotArt.add_parts(prop)
 	else:
-		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.62, 0.85)), Vector3(0.0, 0.31, 0.0), TunnelLook.flat_mat(MoonLook.CRATE_PHOBOS)))
-		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.10, 0.90)), Vector3(0.0, 0.64, 0.0), TunnelLook.flat_mat(MoonLook.PAD_STRIPE)))
+		MoonProps.place(prop, "Case", MoonProps.find_case(kind == "station_data"), Vector3.ZERO)
 	return prop
 
 

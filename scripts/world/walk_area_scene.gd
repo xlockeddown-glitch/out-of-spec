@@ -1489,16 +1489,8 @@ func _build_props() -> void:
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
-		var mesh := MeshInstance3D.new()
-		var crystal := PrismMesh.new()
-		crystal.size = Vector3(0.55, 0.65, 0.55)
-		var material := StandardMaterial3D.new()
-		var colors := {"ore": Color(0.79, 0.58, 0.43), "crystal": Color(0.65, 0.54, 0.87), "ice": Color(0.56, 0.86, 0.92)}
-		material.albedo_color = colors[node.kind]
-		mesh.mesh = crystal
-		mesh.material_override = material
-		mesh.position.y = -0.65
-		click.add_child(mesh)
+		var turn: int = posmod(node.cell.x + 2 * node.cell.y, 3)
+		MoonProps.place(click, "Deposit", CrawlMarks.ore(node.kind), Vector3.DOWN, 120.0 * turn)
 		deposit_clicks[node.id] = click
 	for cache: Dictionary in area.caches:
 		var at: Vector3 = area.cell_to_world(cache["cell"])
@@ -1510,7 +1502,7 @@ func _build_props() -> void:
 		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])), "cache:" + str(cache["id"]))
 	for pool: Dictionary in area.fishing_spots:
 		var at: Vector3 = area.cell_to_world(pool["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.05, 1.4)), at + Vector3(0.0, 0.025, 0.0), TunnelLook.flat_mat(POOL_COLOR)))
+		MoonProps.place(_root, "Pool", CrawlMarks.pool(), at)
 		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
 		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]))
 	pieces = WalkAreaPieces.new(self)
@@ -1520,7 +1512,7 @@ func _build_props() -> void:
 	_build_side_doors()
 	if area.has_exit():
 		var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
+		MoonProps.place(_root, "WayOut", CrawlMarks.hatch(), hatch_at)
 		if area.id != MaybeShed.ID:
 			_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))
 		hatch_click = _click(hatch_at, "%s: press %s." % [area.exit_text, Controls.prompt(&"interact")], _on_hatch, "hatch")
