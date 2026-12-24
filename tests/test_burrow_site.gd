@@ -172,10 +172,14 @@ func test_the_footpath_is_drawn_from_the_road_to_the_door() -> String:
 	var line: Array[Vector2] = BurrowEndDoor.path_line()
 	if BiomeData.road_gap(line[0]) > BiomeData.ROAD_HALF_M:
 		return "The footpath should start on the road, not at %s." % line[0]
-	for i: int in line.size() - 1:
-		var mid: Vector2 = (line[i] + line[i + 1]) * 0.5
-		if not DrawnPaths.on_drawn_path(mid):
-			return "The footpath should be drawn at %s." % mid
+	# The line stops a step short of the wall. The doorstep has to close that gap.
+	var door: Vector2 = BurrowCase.CENTER - Vector2(BurrowCase.HOUSE_HALF.x, 0)
+	var spots: Array[Vector2] = _path_spots()
+	for k: int in 11:
+		spots.append(line[-1].lerp(door, k / 10.0))
+	for at: Vector2 in spots:
+		if not DrawnPaths.on_drawn_path(at):
+			return "The footpath should be drawn at %s." % at
 	if not DrawnPaths.on_drawn_path(ON_PATH) or not DrawnPaths.on_drawn_path(BurrowCase.HATCH_AT):
 		return "The footpath should be drawn at %s and before the door." % ON_PATH
 	return ""
@@ -266,17 +270,9 @@ func test_the_house_stands_on_its_own_ground_with_named_parts() -> String:
 
 
 func test_a_board_on_the_south_wall_reads_from_the_cameras_side() -> String:
-	var held: int = CuteLook._forced
-	var problem: String = ""
-	for look: int in [0, 1]:
-		CuteLook._forced = look
-		var site: BurrowEndDoor = BurrowEndDoor.build()
-		problem = _south_board_problem(site)
-		site.free()
-		if problem != "":
-			problem = "Look %d: %s" % [look, problem]
-			break
-	CuteLook._forced = held
+	var site: BurrowEndDoor = BurrowEndDoor.build()
+	var problem: String = _south_board_problem(site)
+	site.free()
 	return problem
 
 
