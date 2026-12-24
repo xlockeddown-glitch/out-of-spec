@@ -144,6 +144,24 @@ func _feet(surface: TriangleMesh, mesh: Mesh, places: Array) -> String:
 	return ""
 
 
+## A crater's edge is a thin brim: it has to lie on the ground all the way round.
+func _rims(surface: TriangleMesh, mesh: Mesh, places: Array) -> String:
+	var brim: Dictionary[Vector3, bool] = {}
+	var wide := mesh.get_aabb().end.x
+	for corner: Vector3 in mesh.get_faces():
+		if Vector2(corner.x, corner.z).length() > wide * 0.97:
+			brim[corner] = true
+	if brim.size() < 6 or places.size() < 10:
+		return "Only %d brim corners on %d craters." % [brim.size(), places.size()]
+	for pose: Transform3D in places:
+		for corner: Vector3 in brim:
+			var at: Vector3 = pose * corner
+			var ground := _down(surface, Vector2(at.x, at.z))
+			if is_finite(ground) and absf(at.y - ground) > 0.05:
+				return "The crater at %s lies at %f where the ground is %f, at %s." % [pose.origin, at.y, ground, at]
+	return ""
+
+
 func test_every_rock_is_seated() -> String:
 	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 		var town: HullabalooTown = hub.get_node("Town")
@@ -159,6 +177,9 @@ func test_every_rock_is_seated() -> String:
 			var problem := _feet(surface, town.get_node(kind).multimesh.mesh, places)
 			if problem != "":
 				return kind + " " + problem
+		var rim := _rims(surface, town.get_node("Craterlet").multimesh.mesh, town.crowds["Craterlet"])
+		if rim != "":
+			return rim
 		var ground: MeshInstance3D = town.get_node("Ground")
 		var cliffs: MeshInstance3D = land.get_node("Sandstone")
 		var seats := TriangleMesh.new()
