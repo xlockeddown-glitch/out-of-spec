@@ -1,5 +1,14 @@
 class_name WhiteWalk
 extends RefCounted
+
+const ID: String = "white_walk"
+const DOOR: String = "snow_bank"
+const EXIT := Vector2i(2, 1)
+const ROUTE: Array[Vector2i] = [Vector2i(2, 2), Vector2i(2, 17), Vector2i(17, 17), Vector2i(17, 2)]
+const CELLS: Dictionary[String, Vector2i] = {
+	"post": ROUTE[0], "cairn1": ROUTE[1], "cairn2": ROUTE[2], "snowman": Vector2i(9, 3),
+}
+
 static var _lines: Dictionary = {}
 
 
@@ -7,3 +16,60 @@ static func line(key: String) -> String:
 	if _lines.is_empty():
 		_lines = JSON.parse_string(FileAccess.get_file_as_string("res://data/white_walk.json"))
 	return _lines[key]
+
+
+static func is_open(farm: Node) -> bool:
+	return HutCase.stage_of(farm) == "done"
+
+
+static func _problem(farm: Node, who: String) -> String:
+	if FarmCommands.guest:
+		return "host"
+	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
+		return "player"
+	var at: Vector2 = ClaimCase.foot_of(farm, who)
+	if not at.is_finite() or farm.place_of(who) != ZonePresence.FARM or farm.shuttle_trips.has(who) \
+			or farm._walkers().is_in_area(who) or farm._walkers().is_riding(who):
+		return "foot"
+	if at.distance_to(SnowBank.MOUTH) > WalkArea.REACH_M:
+		return "far"
+	if not is_open(farm):
+		return "closed"
+	return ""
+
+
+static func enter(farm: Node, who: String) -> Dictionary:
+	var why: String = _problem(farm, who)
+	if why != "":
+		return {"ok": false, "line": line(why)}
+	farm._walkers().open_side_door(who, DOOR, Time.get_ticks_msec())
+	return {"ok": true, "line": line("enter")}
+
+
+static func spot(farm: Node) -> Vector3:
+	var at: Vector2 = SnowBank.FRONT
+	return Vector3(at.x, Terrain.height(at, farm.dug), at.y)
+
+
+static func doors() -> Array[Dictionary]:
+	return [
+		{"id": DOOR, "open": is_open, "ends": [
+			{"area": "", "spot": spot, "text": line("enter")},
+			{"area": ID, "cell": EXIT, "land": ROUTE[0], "text": line("out")}]},
+		{"id": RelayHut.DOOR, "ends": [
+			{"area": ID, "cell": ROUTE[3], "land": ROUTE[3] + Vector2i.DOWN, "text": line("into")},
+			{"area": RelayHut.ID, "cell": RelayHut.EXIT, "land": RelayHut.SPAWN, "text": line("back")}]},
+	]
+
+
+static func build() -> WalkArea:
+	var area := WalkArea.new()
+	area.id = ID
+	area.title = line("title")
+	area.no_hatch = true
+	area.spawn_cell = ROUTE[0]
+	area.hatch_cell = EXIT
+	for row: int in 19:
+		area.rows.append("#".repeat(19) if row in [0, 18] else "#" + ".".repeat(17) + "#")
+	area.look = {"ambient": Color("#e2edff"), "bg": Color("#e1f0ff"), "ambient_energy": 0.94}
+	return area

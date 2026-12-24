@@ -157,6 +157,8 @@ static func _build() -> void:
 	_registry[BurrowEnd.ID] = BurrowEnd.build()
 	_registry[SingingCave.ID] = SingingCave.build()
 	_registry[AiringCupboard.ID] = AiringCupboard.build()
+	_registry[WhiteWalk.ID] = WhiteWalk.build()
+	_registry[RelayHut.ID] = RelayHut.build()
 	for post: int in UmbraStone.ID:
 		_registry[UmbraStone.ID[post]] = UmbraStone.build(post)
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
@@ -344,6 +346,10 @@ func targets() -> Array:
 	if id == AiringCupboard.ID:
 		for spot: String in AiringCupboard.CELLS:
 			out.append(["cupboard", spot, AiringCupboard.CELLS[spot]])
+	if id in [WhiteWalk.ID, RelayHut.ID]:
+		var spots: Dictionary = WhiteWalk.CELLS if id == WhiteWalk.ID else RelayHut.CELLS
+		for spot: String in spots:
+			out.append([id, spot, spots[spot]])
 	if UmbraStone.post_of(id) > 0:
 		out.append(["umbra", "meter", UmbraStone.SHELF])
 	if id == SingingCave.ID:

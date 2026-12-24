@@ -19177,6 +19177,10 @@ func cupboard_enter(player_id: String = "") -> Dictionary:
 	return AiringCupboard.enter(self, _player(player_id))
 
 
+func white_walk_enter(player_id: String = "") -> Dictionary:
+	return WhiteWalk.enter(self, _player(player_id))
+
+
 ## The Society's rover to a standing stone (slice 565). Checked by UmbraStone on the host.
 func umbra_ride(post: int, player_id: String = "") -> Dictionary:
 	return UmbraStone.enter(self, _player(player_id), post)
