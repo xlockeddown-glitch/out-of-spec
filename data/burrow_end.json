@@ -75,8 +75,8 @@
       {"say":"Why did you keep coming closer?","then":[{"who":"DR. LIN","line":"Because nobody here asked me to. If you had, I would still be on the porch."}]},
       {"say":"What's the uncertainty on that?","then":[{"who":"DR. LIN","line":"Half a chair. I moved it when nobody was looking."}]}
     ]},
-    {"id":"room","who":"DR. LIN","line":"I still jump. Taddy left room for that. She never once said I ought to try the next chair.","look":"door"},
-    {"id":"sign","who":"DR. LIN","line":"There is a sign at the dome that says things can be out of spec and nobody gets fined. I like that sign.","look":"door"},
+    {"id":"room","who":"DR. LIN","line":"I still jump. Taddy left room for that. She never once said I ought to try the next chair.","look":"chairs"},
+    {"id":"sign","who":"DR. LIN","line":"There is a sign at the dome that says things can be out of spec and nobody gets fined. I like that sign.","look":"chairs"},
     {"id":"rule","who":"DR. LIN","line":"Everything in here is allowed to stay behind its door until it is ready. I like that rule.","look":"door"},
     {"id":"tea","who":"TADDY","line":"I made tea and said nothing.","look":"chairs"},
     {"id":"nothing","who":"DR. LIN","line":"It was very good nothing.","look":"chairs"},

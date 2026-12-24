@@ -7,7 +7,7 @@ const FROM_H := 18.0
 const UNTIL_H := 21.0
 const EVERY := 3
 const PLACES: Dictionary[String, Vector2i] = {
-	"porch": Vector2i(1, 2), "chair1": Vector2i(12, 7), "chair2": Vector2i(11, 7),
+	"porch": Vector2i(2, 2), "chair1": Vector2i(12, 7), "chair2": Vector2i(11, 7),
 }
 
 

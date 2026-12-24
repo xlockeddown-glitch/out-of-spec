@@ -4,12 +4,14 @@ extends CanvasLayer
 
 signal looking(place: String)
 const WAIT_S := 0.3
+const HOLD_S := 1.6  # The last picture stays a moment after the last line.
 
 var steps: Array[Dictionary] = []
 var index: int = 0
 var _replies: Array = []
 var _age: float = 0.0
 var _closing: bool = false
+var _hold: float = 0.0
 var _stick_held: bool = false
 var _blocked_before: bool
 var _focus_before: Control
@@ -69,7 +71,9 @@ func _fit() -> void:
 
 func _show_step() -> void:
 	if index >= steps.size():
-		close()
+		_closing = true
+		_hold = HOLD_S
+		_panel.hide()
 		return
 	_age = 0.0
 	var step: Dictionary = steps[index] if _replies.is_empty() else _replies.front()
@@ -89,6 +93,10 @@ func _show_step() -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
+	if _hold > 0.0:
+		_hold -= delta
+		if _hold <= 0.0:
+			close()
 
 
 func advance(choice: int) -> void:

@@ -80,12 +80,27 @@ func build(scene: WalkAreaScene) -> void:
 	for id: String in ["chair1", "chair2"]:
 		var chair := _put(self, id, "Chair1" if id == "chair1" else "Chair2", scene.area.cell_to_world(BurrowVisits.PLACES[id]))
 		chair.rotation.y = BurrowEndVisit.CHAIR_TURN + PI - 0.95
+		_footstool(id)
 	for x: float in [0.0, 9.0]:
 		_light(self, Vector3(x, 2.8, 0), WARM, 0.9 if x == 0.0 else 1.5, 9.0)
 	if CuteLook.enabled():
 		# Two small lights for the keeper's end. They end short of the beds, where only red light is kind.
 		_light(self, _spot("stove") + Vector3(-0.75, 0.85, 2.35), EMBER, STOVE_LIGHT, 4.5, "StoveLight")
 		_light(self, _spot("bench") + Vector3(1.4, 2.2, -2.6), LAMPLIGHT, BENCH_LIGHT, 5.5, "BenchLight")
+
+
+## Short legs reach straight out over these cushions, so nobody's feet hang in the air.
+func _footstool(id: String) -> void:
+	var stool := _named("Footstool" + id.right(1), _scene.area.cell_to_world(BurrowVisits.PLACES[id]))
+	stool.rotation.y = BurrowEndVisit.CHAIR_TURN
+	var top: float = BurrowEndVisit.STOOLS[id]
+	var color: Color = Color("#a5522f") if id == "chair1" else Color("#5f7a4a")
+	for part: Array in [[0.29, top - 0.05, 0.0, color], [0.26, 0.05, top - 0.05, color.lightened(0.15)]]:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = part[0]
+		mesh.bottom_radius = part[0]
+		mesh.height = part[1]
+		stool.add_child(TunnelLook.part(mesh, Vector3(0, part[2] + part[1] * 0.5, BurrowEndVisit.STOOL_Z), TunnelLook.flat_mat(part[3])))
 
 
 func _spot(station: String) -> Vector3:

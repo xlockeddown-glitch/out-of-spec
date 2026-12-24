@@ -5,8 +5,19 @@ extends Node3D
 
 const TOUR_S := 20.0
 const WIDE_M := 26.0
-const CHAIR_TURN := 1.17  # From -Z toward the beds.
+const CHAIR_TURN := 0.15  # Between the beds on their left and each other's company.
+const LAST_AT := Vector3(11.0, 0.7, 2.0)  # Both chairs, the stove, the bench and Taddy.
+const LAST_M := 11.0
+const SEAT_FORWARD_M := 0.14
+const SUIT_UP_M := 0.055  # A suit is thicker than her skirt, and lies on the cushion, not in it.
+const BESIDE: Array[Vector3] = [Vector3(9.6, 0, 4.2), Vector3(11.2, 0, 4.2), Vector3(6.6, 0, 4.4)]  # On the floor before the chairs.
+const BESIDE_CLEAR_M := 0.7
+const LIN_TURN := { "bays": 1.0, "door": 1.0, "chairs": -1.7, "wide": -1.7 }  # From the chair's front, left is plus.
+const BODY_TURN := 0.45  # The most she turns in the seat. Her head does the rest.
 const SEATS := { "chair1": 0.415, "chair2": 0.46 }  # Tops of the worn and new cushions.
+const DRIFT_PER_S := 0.8  # Slowly out from the chairs at the end.
+const STOOLS := { "chair1": 0.4, "chair2": 0.45 }  # Just under the boots of whoever sits there.
+const STOOL_Z := -0.64  # Before the chair, still off the floor people walk on.
 const ROUTE := [1, 2, 3, 6, 5, 4]
 const CLEAR_M := 0.8  # She is not solid, so the player is moved out of her on the porch.
 const AGAIN_MS := 600  # A pad's second press on the last line must not start the talk again.
@@ -28,12 +39,16 @@ var _origin: Vector3
 var _aim := Node3D.new()
 var _camera_was: Array = []
 var _warm: Dictionary = {}
-var _hint_top: float
 var _look := ""
 var _elapsed := 0.0
 var _still := false
 var _door: Vector3
 var _again_ms := 0
+var _turn := 0.0
+var _taken := false  # Somebody else has the rust chair on this screen.
+var _drawn: WalkerModel  # This player's own body, while the talk moves it.
+var _friend := ""
+var _friend_at: Vector3
 
 
 func build(scene: WalkAreaScene, room: BurrowEndRoom) -> void:
@@ -70,6 +85,7 @@ func refresh() -> void:
 
 
 func _lin() -> void:
+	_turn = 0.0
 	figure = NpcFigure.make("lin")
 	figure.name = "Lin"
 	figure.position = _scene.area.cell_to_world(BurrowVisits.PLACES[_place])
@@ -81,7 +97,7 @@ func _lin() -> void:
 	if _place != "porch":
 		figure.rotation.y = CHAIR_TURN
 		figure.position.y = SEATS[_place] - FigurePoses.SEAT_M
-		figure.position += -figure.basis.z * 0.14
+		figure.position += -figure.basis.z * SEAT_FORWARD_M
 		figure.act(FigurePoses.SIT, true)
 		tag.position.y -= 0.3
 
@@ -145,6 +161,8 @@ func _ask() -> void:
 	if not is_inside_tree():
 		return
 	_asked = false
+	if reply.get("replay", false) and _invited:
+		_taken = true  # Two sat down at once, and the other was first.
 	if reply.get("replay", false):
 		if not _invited and not is_instance_valid(panel):
 			_talk(false)
@@ -166,12 +184,9 @@ func _talk(first: bool) -> void:
 	stop()
 	_after = ""
 	_begin()
-	# Leave her greeting above the low panel for the usual reading time.
-	_hint_top = _scene._hint.offset_top
-	_scene._hint.offset_top = -350.0
-	var greeting: String = BurrowVisits.lin_line(GameState)
-	if greeting != "":
-		_scene._toast(greeting)
+	_scene._hint.hide()  # The room's own line waits until the talk is over.
+	_taken = CoopSession.burrow_talk_goes_on() or (first and not _asked)
+	var greeting: PackedStringArray = BurrowVisits.lin_line(GameState).split(": ", true, 1)
 	if not _still:
 		for child: Node in _room.get_children():
 			if child is OmniLight3D:
@@ -179,10 +194,14 @@ func _talk(first: bool) -> void:
 	CoopSession.burrow_reading = first
 	panel = BurrowLastUi.new()
 	panel.steps = BurrowVisits.last_steps(GameState)
+	if greeting.size() == 2:
+		panel.steps.push_front({ "id": "greeting", "who": greeting[0], "line": greeting[1], "look": "chairs" })
 	panel.looking.connect(_rest)
 	panel.tree_exiting.connect(_finished)
 	add_child(panel)
 	refresh()
+	_sit()
+	_look_round(0.0)
 
 
 func _finished() -> void:
@@ -190,7 +209,8 @@ func _finished() -> void:
 		_again_ms = Time.get_ticks_msec() + AGAIN_MS
 	panel = null
 	if is_instance_valid(_scene._hint):
-		_scene._hint.offset_top = _hint_top
+		_scene._hint.show()
+		_scene._hint_dirty = true
 	CoopSession.burrow_reading = false
 	CoopSession.burrow_readers.erase(GameState.local_player_id)
 	_restore()
@@ -241,9 +261,9 @@ func _make_way() -> void:
 	away.y = 0.0
 	if away.length() >= CLEAR_M:
 		return
-	# The wall is close on her left, so that side is no way out.
-	if away.length() < 0.01 or away.x < 0.0:
-		away = Vector3.RIGHT
+	# The glass is close on her right, so that side is no way out.
+	if away.length() < 0.01 or away.x > 0.0:
+		away = Vector3.LEFT
 	var clear: Vector3 = figure.position + away.normalized() * CLEAR_M
 	_scene.walker.position = Vector3(clear.x, _scene.walker.position.y, clear.z)
 
@@ -257,7 +277,10 @@ func _frame(delta: float) -> void:
 	var camera: IsoCamera = _scene.camera
 	var at := Vector3.ZERO
 	var height: float = WIDE_M
-	if not _still:
+	if not touring and (_still or _look == "wide"):
+		at = LAST_AT
+		height = LAST_M
+	elif not _still:
 		match _look:
 			"chairs":
 				at = _scene.area.cell_to_world(BurrowEnd.CELLS["chairs"]) + Vector3(1, 0.7, 1)
@@ -268,6 +291,8 @@ func _frame(delta: float) -> void:
 			"door":
 				at = _door
 				height = 6.0
+	if _look == "wide" and not _still:
+		weight = 1.0 - exp(-DRIFT_PER_S * delta)
 	_aim.position = _aim.position.lerp(at, weight)
 	camera.show_height(lerpf(camera.ortho_size_m, height, weight))
 	camera.v_offset = lerpf(camera.v_offset, 0.0 if touring else -height * 0.14, weight)
@@ -280,8 +305,82 @@ func stop() -> void:
 		_restore()
 
 
+## Drawing only, on this screen: this player's body in the rust chair, or beside it if a friend has it.
+## The walker itself stays on the floor where it stood, so getting up is putting the body back.
+func _sit() -> void:
+	_drawn = _scene.walker.model
+	var seat := Transform3D(Basis(Vector3.UP, CHAIR_TURN), _scene.area.cell_to_world(BurrowVisits.PLACES["chair1"]))
+	seat.origin += Vector3(0, SEATS["chair1"] + SUIT_UP_M, 0) - seat.basis.z * SEAT_FORWARD_M
+	_seat_friend(seat)
+	_drawn.set_seated(not _taken)
+	if not _taken:
+		_drawn.global_transform = seat
+		return
+	var spot: Vector3 = BESIDE[0]
+	for place: Vector3 in BESIDE:
+		if not _scene.friends.values().any(func(friend: Node3D) -> bool: return friend.position.distance_to(place) < BESIDE_CLEAR_M):
+			spot = place
+			break
+	var to: Vector3 = _scene.area.cell_to_world(BurrowVisits.PLACES["chair2"]) - spot
+	_drawn.global_transform = Transform3D(Basis(Vector3.UP, atan2(-to.x, -to.z)), spot)
+
+
+## The one who sits is the friend by the chairs. Nobody sends more than where they stand.
+func _seat_friend(seat: Transform3D) -> void:
+	if _taken and _friend == "":
+		var best: float = WalkAreaScene.REACH_M
+		for id: String in _scene.friends:
+			var at: Vector3 = _scene.friends[id].position
+			var away: float = at.distance_to(_scene.area.cell_to_world(BurrowEnd.CELLS["chairs"]))
+			if away < best:
+				best = away
+				_friend = id
+				_friend_at = at
+	if _friend == "" or not _scene.friends.has(_friend):
+		return
+	var model: WalkerModel = _scene.friends[_friend]
+	var pose: Array = CoopWalkers.area_poses(BurrowEnd.ID).get(_friend, [])
+	if not CoopSession.burrow_talk_goes_on() or pose.is_empty() or CoopWalkers.spot(pose).distance_to(_friend_at) > 0.1:
+		if model.is_seated():
+			model.set_seated(false)
+			model.position = _friend_at
+		return
+	model.set_seated(true)
+	model.global_transform = seat
+
+
+func _stand_up() -> void:
+	if is_instance_valid(_drawn):
+		_drawn.set_seated(false)
+		_drawn.transform = Transform3D.IDENTITY
+	_drawn = null
+	if _friend != "" and is_instance_valid(_scene) and is_instance_valid(_scene.friends.get(_friend)):
+		var model: WalkerModel = _scene.friends[_friend]
+		model.set_seated(false)
+		model.position = _friend_at
+	_friend = ""
+	_taken = false
+
+
+## Dr. Lin looks at the beds while the talk is there, and else at who sits with her.
+func _look_round(delta: float) -> void:
+	if not is_instance_valid(figure) or _place == "porch":
+		return
+	var want := 0.0
+	if is_instance_valid(panel):
+		want = LIN_TURN.get(_look, 0.0)
+	elif _place == "chair1" and touring and _scene._toast_left > 0.0:
+		var to: Vector3 = _scene.walker.position - figure.position
+		want = clampf(wrapf(atan2(-to.x, -to.z) - CHAIR_TURN, -PI, PI), -1.7, 1.7)
+	_turn = lerpf(_turn, want, 1.0 if GameSettings.reduced_effects() else 1.0 - exp(-3.0 * delta))
+	var body: float = clampf(_turn, -BODY_TURN, BODY_TURN)
+	figure.rotation.y = CHAIR_TURN + body
+	figure.look_yaw = _turn - body
+
+
 func _restore() -> void:
 	_look = ""
+	_stand_up()
 	for light: OmniLight3D in _warm:
 		if is_instance_valid(light):
 			light.light_energy = _warm[light]
@@ -318,8 +417,8 @@ func _process(delta: float) -> void:
 	if _place == "porch" and is_instance_valid(figure):
 		BurrowEndKeeper.turn_to_nearest(_scene, figure, delta)
 		_make_way()
+	_look_round(delta)
 	if is_instance_valid(panel) and _scene._toast_left <= 0.0:
-		_scene._hint.offset_top = _hint_top
 		_scene._hint.text = ""  # The room's keys do nothing during the talk.
 	if _after != "" and _scene._toast_left <= 0.0:
 		_scene._toast(_after)
@@ -337,4 +436,6 @@ func _process(delta: float) -> void:
 	if touring and (_elapsed >= TOUR_S or QuestsUI.other_panel_open(get_tree())):
 		stop()
 	else:
+		if not touring:
+			_sit()  # The walker's own step would put the body back on its feet.
 		_frame(delta)
