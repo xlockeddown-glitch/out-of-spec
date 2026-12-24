@@ -1398,6 +1398,7 @@ func _nana_hint() -> String:
 	return PlaceBearing.line(next["name"], me, next["at"])
 
 
+## The crack or the rope, if the player on foot is near one.
 func _cupboard_target() -> Dictionary:
 	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	for at: Vector2 in [CupboardCrack.MOUTH, CupboardCrack.ROPE]:
@@ -1408,6 +1409,7 @@ func _cupboard_target() -> Dictionary:
 	return {}
 
 
+## The host decides; the screen changes only on its yes.
 func _ask_into_cupboard(rope: bool) -> void:
 	if rope:
 		_hud.push_log(AiringCupboard.line("below"))

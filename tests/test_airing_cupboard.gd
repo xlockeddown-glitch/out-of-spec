@@ -4,6 +4,10 @@ const Room: GDScript = preload("res://scripts/world/airing_cupboard.gd")
 const Vote: GDScript = preload("res://tests/test_vote_case.gd")
 var area: WalkArea = WalkArea.get_area(Room.ID)
 
+class Levered extends SideRules:
+	func stages() -> Array[String]:
+		return ["open"]
+
 func test_both_endings_change_the_running_farm() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var farm: Node = preload("res://scenes/main_farm.tscn").instantiate()
@@ -26,9 +30,47 @@ func test_both_endings_change_the_running_farm() -> String:
 		if rock.width < 1 or not Room.is_open(GameState) or GameState.vote_choice != ending:
 			why += " Wrong opening for " + ending
 		why += _cost(rock, 6000, 0)
+	why += await _way_from_camp(rock)
+	# A loaded or shared farm changes the rock as well, with nobody telling it.
+	SideCase.test_rules[Room.QUEST] = Levered
+	var open: Dictionary = GameState.farm_to_dict()
+	GameState.side_state = SideCase.clean()
+	GameState.side_changed.emit()
+	why += GameState.farm_from_dict(open)
+	SideCase.test_rules.erase(Room.QUEST)
+	if rock.width < 1:
+		why += " The rock missed a load."
 	farm.free()
 	CoopWalkers.forget()
 	return why + SaveGame.restore(held)
+
+## From the camp's table to the crack through whatever the running farm has solid there.
+func _way_from_camp(rock: CupboardCrack) -> String:
+	for i: int in 10:
+		await (Engine.get_main_loop() as SceneTree).physics_frame
+	if rock._body.collision_layer != 1:
+		return " The rock never turned solid."
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = SphereShape3D.new()
+	ask.shape.radius = 0.3
+	var todo: Array[Vector2i] = [Vector2i.ZERO]
+	var seen: Dictionary[Vector2i, bool] = {Vector2i.ZERO: true}
+	while todo:
+		var step: Vector2i = todo.pop_front()
+		var at: Vector2 = CupboardCrack.FRONT + Vector2(step) * 0.25
+		ask.transform.origin = ClaimPatch.ground(at) + Vector3.UP * 0.9
+		if rock.get_world_3d().direct_space_state.intersect_shape(ask):
+			if step == Vector2i.ZERO:
+				return " Something solid stands before the crack."
+			continue
+		if at.distance_to(VoteCase.TABLE_AT) < 2.0:
+			return ""
+		for side: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+			if not seen.has(step + side) and (step + side).length() < 80:
+				seen[step + side] = true
+				todo.append(step + side)
+	return " No way from the camp to the crack."
+
 
 func _cost(node: Node, limit: int, lamps: int) -> String:
 	var triangles: int = 0
@@ -36,6 +78,9 @@ func _cost(node: Node, limit: int, lamps: int) -> String:
 	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		triangles += mesh.mesh.get_faces().size() / 3
 		draws += mesh.mesh.get_surface_count()
+	for many: MultiMeshInstance3D in node.find_children("*", "MultiMeshInstance3D", true, false):
+		triangles += many.multimesh.mesh.get_faces().size() / 3 * many.multimesh.instance_count
+		draws += many.multimesh.mesh.get_surface_count()
 	var lights: int = node.find_children("*", "Light3D", true, false).size()
 	print("%s: %d triangles, %d lights, %d surfaces" % [node.name, triangles, lights, draws])
 	return "Over budget" if triangles > limit or lights > lamps or (lamps == 0 and draws > 3) else ""
@@ -103,6 +148,33 @@ func test_cost_and_every_walk_there_and_back() -> String:
 	WalkAreaScene.area_id = held
 	CoopWalkers.forget()
 	return why if heights.size() >= 3 else "Flat floor " + why
+
+func test_ledges_are_walked_over() -> String:
+	var held: String = WalkAreaScene.area_id
+	var scene: WalkAreaScene = _visit(Room.ID)
+	var body: PhobosWalker = scene.walker
+	body.set_physics_process(false)
+	var why: String = ""
+	for ledge: MeshInstance3D in scene.find_children("Ledge*", "MeshInstance3D", true, false):
+		var box: AABB = ledge.mesh.get_aabb()
+		for way: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var from: Vector3 = ledge.position + way * (absf(way.x) * box.size.x + absf(way.z) * box.size.z) * 0.36
+			body.position = from + Vector3.UP * (box.end.y + 0.05)
+			body.velocity = Vector3.ZERO
+			var top: float = 0.0
+			for i: int in 400:
+				await (Engine.get_main_loop() as SceneTree).physics_frame
+				var to: Vector3 = ledge.position - body.position if i > 30 else way
+				to.y = 0
+				body.walk(to.normalized() * minf(1.0, to.length() * 4.0), 1.0 / 60.0)
+				if i > 30:
+					top = body.position.y
+			if absf(top - box.end.y) > 0.08 or Vector2(body.position.x - ledge.position.x, body.position.z - ledge.position.z).length() > 0.3:
+				why += "%s from %s: stopped at %s. " % [ledge.name, way, body.position]
+	scene.free()
+	WalkAreaScene.area_id = held
+	CoopWalkers.forget()
+	return why
 
 func _walk(scene: WalkAreaScene) -> String:
 	var body: PhobosWalker = scene.walker

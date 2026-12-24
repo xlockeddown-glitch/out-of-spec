@@ -1,5 +1,7 @@
 class_name AiringCupboard
 extends RefCounted
+## The still hollow behind the crack by the Groundfall camp (slice 606): its plan, its two ways out, and
+## who may go in. Words are in data/airing_cupboard.json. Quest slice 607 sets the stage that opens it.
 
 const ID: String = "airing_cupboard"
 const QUEST: String = "the_hill_breathes"
@@ -16,14 +18,19 @@ const CELLS: Dictionary[String, Vector2i] = {
 
 static var _lines: Dictionary = {}
 
+
 static func line(key: String) -> String:
 	if _lines.is_empty():
 		_lines = JSON.parse_string(FileAccess.get_file_as_string("res://data/airing_cupboard.json"))
 	return _lines[key]
 
+
+## Open once the camp has voted and the quest has levered the crack.
 static func is_open(farm: Node) -> bool:
 	return VoteCase.stage_of(farm) == "settled" and SideCase.filled(farm.side_state)[QUEST].stage != ""
 
+
+## Why `who` can't go in, as the key of a line, or "". The host decides.
 static func _problem(farm: Node, who: String) -> String:
 	if FarmCommands.guest:
 		return "host"
@@ -38,6 +45,7 @@ static func _problem(farm: Node, who: String) -> String:
 		return "wide" if VoteCase.stage_of(farm) == "settled" else "thin"
 	return ""
 
+
 static func enter(farm: Node, who: String) -> Dictionary:
 	var why: String = _problem(farm, who)
 	if why != "":
@@ -45,11 +53,15 @@ static func enter(farm: Node, who: String) -> Dictionary:
 	farm._walkers().open_side_door(who, DOOR, Time.get_ticks_msec())
 	return {"ok": true, "line": line("enter")}
 
+
 static func spot(farm: Node, at: Vector2) -> Vector3:
 	return Vector3(at.x, Terrain.height(at, farm.dug), at.y)
 
+
+## The rope only goes well from below, so it is never a way in.
 static func from_below(_farm: Node) -> bool:
 	return false
+
 
 static func doors() -> Array[Dictionary]:
 	return [
@@ -60,6 +72,7 @@ static func doors() -> Array[Dictionary]:
 			{"area": "", "spot": spot.bind(CupboardCrack.BACK), "text": line("rope")},
 			{"area": ID, "cell": HOLE, "land": HOLE + Vector2i.DOWN, "text": line("up")}]},
 	]
+
 
 static func build() -> WalkArea:
 	var area := WalkArea.new()

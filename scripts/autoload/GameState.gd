@@ -19168,6 +19168,7 @@ func nana_look(player_id: String = "") -> Dictionary:
 	return NanaCase.look(self, _player(player_id))
 
 
+## Into the Airing Cupboard by the camp's crack (slice 606). Checked by AiringCupboard on the host.
 func cupboard_enter(player_id: String = "") -> Dictionary:
 	return AiringCupboard.enter(self, _player(player_id))
 

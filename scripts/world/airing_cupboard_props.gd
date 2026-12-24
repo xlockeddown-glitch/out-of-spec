@@ -1,72 +1,183 @@
 class_name AiringCupboardProps
 extends Node3D
+## What stands in the Airing Cupboard (slice 606). One function per thing, so each can be swapped for a
+## finer one later. All of it is made of lump(), so nothing has a machined edge. Tints are [PLACEHOLDER].
 
 const INK := Color("#182236")
 const PALE := Color("#e9d7ad")
 const CORD := Color("#dbae71")
 const RUST := Color("#994f3e")
 const SOCK := Color("#d45150")
+const ROCK := Color("#6d8496")
+const MOSS := Color("#86b06a")
+const SAND := Color("#c07a55")
+const ACROSS: int = 12
+const UPWARD: int = 7
 
-func stone(at: Vector3, size: Vector3, tint: Color, solid: bool = false) -> MeshInstance3D:
-	var part: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.21), at, TunnelLook.flat_mat(tint))
-	add_child(part)
-	if solid:
-		ClaimPatch.solid(part, size, Vector3.DOWN * size.y / 2)
+static var _made: Dictionary[String, Mesh] = {}
+
+
+## A worn stone of `size`. `square` 1 is an egg, less is blockier. Darker at the foot, lighter on top.
+static func lump(st: SurfaceTool, at: Vector3, size: Vector3, tint: Color, square: float = 0.6, turn := Basis.IDENTITY) -> void:
+	var rings: Array[PackedVector3Array] = []
+	var odd: float = at.x * 3.1 + at.z * 1.7 + size.y
+	for row: int in UPWARD + 1:
+		var tall: float = -cos(PI * row / UPWARD)
+		var wide: float = pow(sin(PI * row / UPWARD), square) if row % UPWARD else 0.0
+		var ring := PackedVector3Array()
+		for i: int in ACROSS:
+			var angle: float = TAU * i / ACROSS
+			var bump: float = 1.0 + 0.055 * sin(2.0 * angle + odd) + 0.04 * sin(3.0 * angle + odd * 2.0 + row)
+			var out := Vector3(signf(cos(angle)) * pow(absf(cos(angle)), square), 0, signf(sin(angle)) * pow(absf(sin(angle)), square)) * wide * bump
+			out.y = signf(tall) * pow(absf(tall), square)
+			ring.append(at + turn * (out * size * 0.5))
+		rings.append(ring)
+	for row: int in UPWARD:
+		var paint: Color = tint.darkened(0.16 * (1.0 - row / float(UPWARD - 1)))
+		for i: int in ACROSS:
+			var next: int = (i + 1) % ACROSS
+			if row > 0:
+				UmbraCamp._tri(st, rings[row][i], rings[row][next], rings[row + 1][next], paint)
+			if row < UPWARD - 1:
+				UmbraCamp._tri(st, rings[row][i], rings[row + 1][next], rings[row + 1][i], paint)
+
+
+## The mesh called `called`, drawn by `draw` the first time only: the room is built at every visit.
+static func made(parent: Node3D, called: String, draw: Callable) -> MeshInstance3D:
+	if not _made.has(called):
+		var st: SurfaceTool = UmbraCamp._begin()
+		draw.call(st)
+		var first: MeshInstance3D = UmbraCamp._finish(parent, st, called)
+		_made[called] = first.mesh
+		return first
+	var part := MeshInstance3D.new()
+	part.name = called
+	part.mesh = _made[called]
+	part.material_override = UmbraCamp._paint
+	parent.add_child(part)
 	return part
 
-func bench(at: Vector3) -> void:
-	stone(at + Vector3(0, 0.27, -0.98), Vector3(2.5, 0.58, 1.06), Color("#b7b596"), true)
-	stone(at + Vector3(0, 0.54, -0.98), Vector3(2.65, 0.19, 1.17), PALE)
 
+## Makes a part solid, as big as it is drawn.
+func _solid(part: MeshInstance3D) -> void:
+	var drawn: AABB = part.mesh.get_aabb()
+	ClaimPatch.solid(part, drawn.size, drawn.get_center() + Vector3.DOWN * drawn.size.y * 0.5)
+
+
+## A flat stone in the sun, on two others, worn pale where people will sit. Moss likes the light too.
+func bench(at: Vector3) -> void:
+	_solid(made(self, "Bench", func(st: SurfaceTool) -> void:
+		lump(st, at + Vector3(-0.74, 0.14, -0.96), Vector3(0.86, 0.5, 0.94), ROCK)
+		lump(st, at + Vector3(0.7, 0.13, -1.0), Vector3(0.98, 0.5, 0.9), ROCK.lightened(0.08))
+		lump(st, at + Vector3(0, 0.45, -0.98), Vector3(2.7, 0.36, 1.2), PALE, 0.62, Basis(Vector3.UP, 0.05))))
+	var poses: Array[Transform3D] = []
+	var tints: Array[Color] = []
+	for i: int in 16:
+		var round_it := Vector2.from_angle(i * 2.4) * Vector2(1.75 + 0.12 * (i % 4), 1.05 + 0.1 * (i % 3))
+		var size: float = 0.17 + 0.05 * ((i * 5) % 4)
+		poses.append(Transform3D(Basis(Vector3.UP, i).scaled(Vector3(size * 1.4, size * 0.7, size * 1.3)), at + Vector3(round_it.x, 0.03, round_it.y - 0.98)))
+		tints.append(MOSS.lightened(0.06 * (i % 3)))
+	add_child(CupboardCrack.pebbles("Moss", poses, tints))
+
+
+## Five slits in the back wall. Slice 607 measures them by name. The fourth tugs at a loose thread.
 func five_gaps(at: Vector3) -> void:
 	for i: int in 5:
-		var p: Vector3 = at + Vector3((i - 2) * 0.92, 0.82, -0.94)
-		var gap: MeshInstance3D = stone(p, Vector3(0.17, 1.45 + sin(i) * 0.32, 0.13), INK)
-		gap.name = "Gap%d" % i
+		var tall: float = 1.45 + sin(i) * 0.32
+		var gap: MeshInstance3D = made(self, "Gap%d" % i, func(st: SurfaceTool) -> void:
+			lump(st, Vector3.ZERO, Vector3(0.46, tall + 0.3, 0.26), ROCK.lightened(0.1), 0.85)
+			lump(st, Vector3(0, 0, 0.05), Vector3(0.23, tall, 0.26), INK, 1.0))
+		gap.position = at + Vector3((i - 2) * 0.92, 0.82, -0.94)
 		gap.rotation.z = cos(i * 4) * 0.19
 		if i == 3:
-			var thread: MeshInstance3D = stone(p + Vector3(0.17, -0.08, 0.23), Vector3(0.039, 0.035, 0.61), PALE)
-			thread.rotation.y = 0.6
-			thread.rotation.x = 0.31
+			var thread: MeshInstance3D = made(self, "Thread", func(yarn: SurfaceTool) -> void:
+				var last := Vector3.ZERO
+				for k: int in range(1, 8):
+					var next := Vector3(sin(k * 1.1) * 0.07, -0.012 * k * k, k * 0.1)
+					UmbraCamp._tube(yarn, last, next, Vector2.ONE * 0.022, PALE, 5)
+					last = next)
+			thread.position = gap.position + Vector3(0, -0.08, 0.17)
 			var tug: Tween = thread.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-			tug.tween_property(thread, "rotation:x", -0.12, 1.2)
-			tug.tween_property(thread, "rotation:x", 0.31, 2.2)
+			tug.tween_property(thread, "rotation:x", -0.42, 1.2)
+			tug.tween_property(thread, "rotation:x", 0.1, 2.2)
 
+
+## Three lines waiting for washing, with a few pegs left on them.
 func washing_lines() -> void:
-	var st: SurfaceTool = UmbraCamp._begin()
-	for i: int in 3:
-		var start := Vector3(-15.82, 2.87, -5.8 + i * 1.25)
-		var end := Vector3(-3.61 + i * 1.08, 2.73, -8.83)
-		for k: int in 12:
-			var a: Vector3 = start.lerp(end, k / 12.0) - Vector3.UP * sin(PI * k / 12) * 0.64
-			var b: Vector3 = start.lerp(end, (k + 1) / 12.0) - Vector3.UP * sin(PI * (k + 1) / 12) * 0.64
-			UmbraCamp._tube(st, a, b, Vector2.ONE * 0.031, PALE, 5)
-	UmbraCamp._finish(self, st, "WashingLines")
+	made(self, "WashingLines", func(st: SurfaceTool) -> void:
+		for i: int in 3:
+			var start := Vector3(-15.82, 2.87, -5.8 + i * 1.25)
+			var end := Vector3(-3.61 + i * 1.08, 2.73, -8.83)
+			var last: Vector3 = start
+			for k: int in range(1, 13):
+				var next: Vector3 = start.lerp(end, k / 12.0) - Vector3.UP * sin(PI * k / 12) * 0.64
+				UmbraCamp._tube(st, last, next, Vector2.ONE * 0.031, PALE, 5)
+				if (k + i) % 4 == 0 and k < 12:
+					lump(st, next + Vector3.DOWN * 0.07, Vector3(0.1, 0.3, 0.1), [SOCK, MOSS, CORD][(k / 4 + i) % 3])
+				last = next
+			for post: Vector3 in [start, end]:
+				UmbraCamp._tube(st, Vector3(post.x, 0, post.z - 0.12), post + Vector3.UP * 0.12, Vector2.ONE * 0.075, RUST)
+				lump(st, post + Vector3.UP * 0.14, Vector3(0.24, 0.24, 0.24), CORD, 1.0))
 
+
+## Pale stone that ran down the wall and set, old hooks in it, and a trough of earth with nothing in it.
 func pea_trough(at: Vector3) -> void:
-	stone(at + Vector3(0, 1.25, -1.23), Vector3(4.2, 2.6, 0.55), PALE)
-	stone(at + Vector3(0, 0.28, -0.71), Vector3(3.15, 0.57, 0.59), RUST, true)
-	stone(at + Vector3(0, 0.56, -0.71), Vector3(2.88, 0.055, 0.43), INK)
-	for i: int in range(-2, 3):
-		var hook: Vector3 = at + Vector3(i * 0.66, 1.64, -0.8)
-		stone(hook, Vector3(0.09, 0.1, 0.36), RUST)
-		stone(hook + Vector3(0, 0.07, 0.16), Vector3(0.09, 0.21, 0.09), RUST)
+	made(self, "PeaWall", func(st: SurfaceTool) -> void:
+		for i: int in 8:
+			var x: float = (i - 3.5) * 0.53
+			var tall: float = 2.25 + 0.55 * sin(i * 2.3)
+			lump(st, at + Vector3(x, tall * 0.5 - 0.1, -1.24 + 0.07 * cos(i * 1.9)), Vector3(0.84, tall, 0.7), PALE.darkened(0.05 * (i % 3)), 0.7)
+			lump(st, at + Vector3(x + 0.1, 0.08, -0.98), Vector3(0.78, 0.4, 0.62), PALE.darkened(0.12))
+		for i: int in range(-2, 3):
+			var hook: Vector3 = at + Vector3(i * 0.68, 1.6 + 0.07 * (i % 2), -0.95)
+			lump(st, hook, Vector3(0.22, 0.22, 0.16), RUST, 1.0)
+			var bend: Array[Vector3] = [hook, hook + Vector3(0, -0.05, 0.22), hook + Vector3(0, 0.01, 0.32), hook + Vector3(0, 0.15, 0.34)]
+			for k: int in 3:
+				UmbraCamp._tube(st, bend[k], bend[k + 1], Vector2.ONE * 0.045, RUST, 6))
+	_solid(made(self, "PeaTrough", func(st: SurfaceTool) -> void:
+		lump(st, at + Vector3(0, 0.27, -0.78), Vector3(3.2, 0.62, 0.66), RUST, 0.35)
+		lump(st, at + Vector3(0, 0.5, -0.78), Vector3(2.9, 0.22, 0.44), Color("#4a3330"), 0.4)))
 
+
+## The rope, the ring of roof it hangs from, and what fell in when the roof went.
 func rope(at: Vector3, top: Vector3) -> void:
-	var st: SurfaceTool = UmbraCamp._begin()
-	var anchor: Vector3 = top + Vector3(-1.18, 0, -0.46)
-	UmbraCamp._tube(st, at + Vector3.UP * 0.14, anchor, Vector2.ONE * 0.064, CORD)
-	for i: int in range(1, 10):
-		var knot: Vector3 = at.lerp(anchor, i * 0.1)
-		UmbraCamp._tube(st, knot, knot + Vector3.UP * 0.13, Vector2.ONE * 0.106, CORD)
-	for i: int in 14:
-		var p := Vector3(cos(i * TAU / 14), 0, sin(i * TAU / 14))
-		UmbraCamp._tube(st, top + p, top + p + Vector3.UP * (0.35 + sin(i) * 0.13), Vector2(0.48, 0.42), Color("#50647b"))
-		stone(at + p * (0.47 + 0.33 * sin(i)), Vector3(0.34, 0.19, 0.38) * (0.84 + cos(i) * 0.41), Color("#8ca3ad")).rotation.y = i
-	UmbraCamp._finish(self, st, "Skylight")
+	made(self, "Skylight", func(st: SurfaceTool) -> void:
+		var anchor: Vector3 = top + Vector3(-1.18, 0, -0.46)
+		UmbraCamp._tube(st, at + Vector3.UP * 0.14, anchor, Vector2.ONE * 0.064, CORD)
+		for i: int in range(1, 10):
+			var knot: Vector3 = at.lerp(anchor, i * 0.1)
+			UmbraCamp._tube(st, knot, knot + Vector3.UP * 0.13, Vector2.ONE * 0.106, CORD)
+		for i: int in 13:
+			var turn := Basis(Vector3.UP, -i * TAU / 13)
+			var away: float = 1.32 + 0.16 * sin(i * 2.7)
+			lump(st, top + turn * Vector3(away, 0.12 * sin(i * 1.9), 0), Vector3(0.95 + 0.4 * sin(i * 1.3), 0.62, 0.86), ROCK.darkened(0.1 * (i % 3)), 0.7, turn))
+	var poses: Array[Transform3D] = []
+	var tints: Array[Color] = []
+	for i: int in 18:
+		var size: float = 0.2 + 0.09 * ((i * 7) % 4)
+		var spot := Vector2.from_angle(i * 2.4) * sqrt(i / 18.0) * 1.05
+		poses.append(Transform3D(Basis(Vector3.UP, i).scaled(Vector3(size * 1.2, size * 0.7, size)), at + Vector3(spot.x, 0.03, spot.y)))
+		tints.append(ROCK.lightened(0.08 * (i % 4)))
+	add_child(CupboardCrack.pebbles("Fallen", poses, tints))
 
+
+## One striped sock, lying as it was dropped.
 func sock(at: Vector3) -> void:
-	for i: int in 6:
-		stone(at + Vector3(-0.14, 0.067, i * 0.12 - 0.32), Vector3(0.38, 0.13, 0.15), SOCK if i % 2 else PALE)
-	stone(at + Vector3(0.1, 0.08, 0.34), Vector3(0.78, 0.16, 0.35), SOCK)
-	stone(at + Vector3(0.45, 0.08, 0.34), Vector3(0.23, 0.16, 0.35), PALE)
+	made(self, "Sock", func(st: SurfaceTool) -> void:
+		for i: int in 8:
+			var from := Vector3(-0.2 + 0.02 * i, 0.11, i * 0.11 - 0.62)
+			UmbraCamp._tube(st, at + from, at + from + Vector3(0.02, 0, 0.115), Vector2(0.19, 0.09) * (1.12 if i == 0 else 1.0), PALE if i % 2 else SOCK, 10)
+		lump(st, at + Vector3(-0.03, 0.11, 0.34), Vector3(0.44, 0.22, 0.42), SOCK, 0.9)
+		for i: int in 3:
+			UmbraCamp._tube(st, at + Vector3(0.1 + i * 0.1, 0.11, 0.37), at + Vector3(0.205 + i * 0.1, 0.11, 0.38), Vector2(0.18, 0.09), SOCK if i % 2 else PALE, 10)
+		lump(st, at + Vector3(0.47, 0.11, 0.385), Vector3(0.36, 0.22, 0.37), SOCK, 0.9))
+
+
+## The way back to the farm: a dark crack between two boulders, with red sand blown in through it.
+func crack(at: Vector3) -> void:
+	made(self, "Crack", func(st: SurfaceTool) -> void:
+		lump(st, at + Vector3(0, 0.3, 0.12), Vector3(1.3, 0.95, 0.7), INK, 0.8)
+		for side: int in [-1, 1]:
+			lump(st, at + Vector3(side * 0.95, 0.4, 0.1), Vector3(0.95, 1.3 - side * 0.35, 0.95), ROCK, 0.7, Basis(Vector3.BACK, side * 0.16))
+			lump(st, at + Vector3(side * 1.5, 0.16, 0.0), Vector3(0.7, 0.6, 0.7), ROCK.darkened(0.1), 0.8)
+		lump(st, at + Vector3(0.1, 0.0, -0.8), Vector3(1.9, 0.14, 2.0), SAND, 1.0))
