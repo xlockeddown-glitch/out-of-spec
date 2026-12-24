@@ -58,6 +58,27 @@ func test_both_ways_round_the_crag_and_through_the_dent() -> String:
 		return "")
 
 
+func test_the_footprints_go_where_somebody_can_walk() -> String:
+	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		await hub.get_tree().physics_frame
+		await hub.get_tree().physics_frame
+		var ask := PhysicsShapeQueryParameters3D.new()
+		ask.shape = Walker.capsule()
+		ask.exclude = [hub.walker.get_rid()]
+		var space := hub.get_world_3d().direct_space_state
+		var blocked: Array[String] = []
+		for route: Array in Footnotes.trails():
+			for i: int in range(1, route.size()):
+				var from: Vector2 = route[i - 1]
+				var to: Vector2 = route[i]
+				for step: int in ceili(from.distance_to(to) / 0.1) + 1:
+					var at := from.move_toward(to, step * 0.1)
+					ask.transform = Transform3D(Basis.IDENTITY, HullabalooTown.spot(at, 0.81))
+					if not space.intersect_shape(ask, 1).is_empty():
+						blocked.append("%.1f, %.1f" % [at.x, at.y])
+		return "" if blocked.is_empty() else "Footprints lead through something at %s." % "; ".join(blocked))
+
+
 func _xz(at: Vector3) -> Vector2:
 	return Vector2(at.x, at.z)
 
@@ -314,6 +335,64 @@ func _shadow(field: Footnotes, key: String, base: Vector2, height: float, width:
 	if top < 3 or (key == "Tower" and roof.size.x * roof.size.z < 4) or absf(farthest - length) > 0.1:
 		return "%s has no level roof or casts to %f." % [key, farthest]
 	return ""
+
+
+## One step. The rounded stones may lift the walker, but gently.
+func _edge_step(walker: PhobosWalker, way: Vector2, middle: Vector2, speed: float) -> String:
+	var before := _xz(walker.position)
+	var low := walker.position.y
+	walker.velocity = Vector3(way.x, 0, way.y) * speed
+	walker.walk(Vector3(way.x, 0, way.y), 1.0 / 60)
+	var at := _xz(walker.position)
+	if minf(at.length() - 31, at.distance_to(middle) - 17) > 0.0001 or absf(walker.position.y - low) > 0.1 or absf(walker.position.y) > 1.2 \
+			or at.distance_to(before) > 2 * speed / 60 + 0.001:
+		return "Jumped from %s to %s at the edge." % [before, walker.position]
+	return ""
+
+
+## The far crags stand across the field's edge, so here the solids stay on.
+func test_the_edge_beside_the_crags_holds_and_lets_go() -> String:
+	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		await hub.get_tree().physics_frame
+		await hub.get_tree().physics_frame
+		var walker := hub.walker
+		walker.set_physics_process(false)
+		var ask := PhysicsShapeQueryParameters3D.new()
+		ask.shape = Walker.capsule()
+		ask.exclude = [walker.get_rid()]
+		var space := hub.get_world_3d().direct_space_state
+		var middle := _xz(HullabalooTown.spot(FIELD))
+		var speed := MoonGravity.speed_mps(walker.moon)
+		var tried := 0
+		var touched := 0
+		for i: int in 180:
+			var dir := Vector2.from_angle(i * TAU / 180)
+			var start := middle + dir * 16
+			ask.transform = Transform3D(Basis.IDENTITY, Vector3(start.x, 0.81, start.y))
+			if (middle + dir * 17).length() < 31 or not space.intersect_shape(ask, 1).is_empty():
+				continue
+			tried += 1
+			for side: float in [-0.7, 0.0, 0.7]:
+				var way := dir.rotated(side)
+				walker.position = Vector3(start.x, 0, start.y)
+				for tick: int in 90:
+					var problem := _edge_step(walker, way, middle, speed)
+					if problem != "":
+						return problem
+					touched += int(walker.get_slide_collision_count() > 0)
+				# From there at least one way must lead off again.
+				var held := walker.position
+				var got := 0.0
+				for back: int in 8:
+					walker.position = held
+					for tick: int in 40:
+						var problem := _edge_step(walker, (-dir).rotated(back * TAU / 8), middle, speed)
+						if problem != "":
+							return problem
+					got = maxf(got, _xz(walker.position).distance_to(_xz(held)))
+				if got < 1:
+					return "Stuck at the edge at %s." % held
+		return "" if tried > 60 and touched > 0 else "Only %d places tried, %d touches." % [tried, touched])
 
 
 func test_sun_from_the_live_hub() -> String:
