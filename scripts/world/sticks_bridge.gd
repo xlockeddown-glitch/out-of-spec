@@ -8,6 +8,7 @@ extends Node3D
 ## rovers off. Nothing here is on the farm's usual ways. Spots and looks are [PLACEHOLDER].
 
 const FACE_VIEW_DEG: float = ClaimPatch.FACE_VIEW_DEG
+const Edges = preload("res://scripts/world/water_edges.gd")
 const DECK_X: float = 81.0
 const DECK_HALF_X: float = 2.0
 const SPAN_NORTH: float = -37.0
@@ -220,60 +221,37 @@ func _build_table() -> void:
 	_sign(_radio, BridgeCase.line("sign_radio"), Vector3(0, 1.15, 0), 0.004)
 
 
-## Wind runs along the gap. The narrow ends curl across it, leaving lanes of bare soil.
-static func _shelf(tool: SurfaceTool, first: int, start: Vector2, finish: Vector2,
-		width: float, rows: int, phase: float) -> int:
-	const ACROSS := 9
-	for row: int in rows + 1:
-		var t := float(row) / rows
-		var wave := sin(phase + 8.0 * t) + 0.57 * sin(17.0 * t - phase)
-		var middle := start.lerp(finish, t)
-		middle.x += 0.23 * wave
-		var end := smoothstep(0.0, 0.22, minf(t, 1.0 - t))
-		var reach := width * (0.13 + 0.87 * sqrt(end)) * (0.78 + 0.19 * wave)
-		var split := smoothstep(0.14, 0.7, sin(11.0 * t + phase))
-		for col: int in ACROSS:
-			var across: float = [-1.0, -0.91, -0.79, -0.51, -0.28, -0.02, 0.31, 0.76, 1.0][col]
-			var grain := sin(17.3 * row + col * 41.7 + phase)
-			var half := minf(reach, middle.x - 78.02 if across < 0.0 else 85.98 - middle.x)
-			var at := middle + Vector2(across * half, (0.12 * across + 0.017 * grain) * half)
-			var flank := smoothstep(0.0, 0.43, maxf(78.98 - at.x, at.x - 83.1))
-			flank *= smoothstep(-60.0, -58.2, at.y) * (1.0 - smoothstep(-42.5, -40.1, at.y))
-			var profile: float = [0.0, 0.29, 0.85, 1.0, 0.70, 0.89, 0.71, 0.34, 0.0][col]
-			var rock := split * (1.0 - smoothstep(-0.46, 0.24, across + 0.13 * grain))
-			if col == 4:
-				profile -= split * 0.54
-			var h := (0.026 + 0.145 * flank) * profile * end * (0.91 + 0.08 * grain)
-			var cap := FROST.lerp(Color("#fffafa"), clampf(profile + grain * 0.32, 0.0, 1.0))
-			var ice := Color("#487199").lerp(cap, smoothstep(0.12, 0.72, profile))
-			var stone := Color("#40384c").lerp(Color("#927280"), profile * 0.84)
-			if col == 0 or col == ACROSS - 1 or row == 0 or row == rows:
-				h = -0.029
-			tool.set_color(ice.lerp(stone, rock))
-			tool.add_vertex(Vector3(at.x, CuteNearLook._ground_m(at) + h, at.y))
-			if row > 0 and col > 0:
-				var i := first + row * ACROSS + col
-				for corner: int in [i - ACROSS - 1, i - ACROSS, i - 1, i - 1, i - ACROSS, i]:
-					tool.add_index(corner)
-	return first + (rows + 1) * ACROSS
+## How high frost lies at `at`: a skin where people walk, in the middle and at the ends, and deeper beside it.
+static func _frost_m(at: Vector2) -> float:
+	var beside := smoothstep(0.0, 0.45, maxf(78.98 - at.x, at.x - 83.1))
+	return 0.036 + 0.12 * beside * smoothstep(-60.0, -58.6, at.y) * (1.0 - smoothstep(-42.2, -40.1, at.y))
 
 
+## Heaps of frost with bare runs between them, where the wind has cleared the ledge down to its rocks.
 static func _frost_mesh() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var next := _shelf(tool, 0, Vector2(79.5, -59.9), Vector2(79.0, -51.1), 1.08, 18, 1.7)
-	next = _shelf(tool, next, Vector2(79.0, -51.9), Vector2(79.84, -38.3), 1.12, 26, 4.3)
-	next = _shelf(tool, next, Vector2(84.3, -59.2), Vector2(84.93, -47.3), 1.24, 23, 2.6)
-	next = _shelf(tool, next, Vector2(84.4, -48.2), Vector2(83.3, -39.4), 1.48, 19, 0.3)
-	next = _shelf(tool, next, Vector2(81.3, -58.7), Vector2(82.2, -51.5), 1.1, 14, 0.9)
-	_shelf(tool, next, Vector2(81.7, -50.3), Vector2(81.2, -40.1), 0.84, 20, 3.4)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 1.0
-	tool.set_material(mat)
-	tool.generate_normals()
-	return tool.commit()
+	const ROOM := Rect2(78.02, -59.98, 7.96, 21.96)
+	# x, z, half across, half along.
+	const HEAPS: Array[Vector4] = [
+		Vector4(84.6, -57.3, 1.1, 1.6), Vector4(84.0, -56.0, 0.9, 1.3), Vector4(84.9, -54.4, 0.95, 1.5),
+		Vector4(84.5, -50.0, 1.35, 1.9), Vector4(85.1, -47.7, 0.8, 1.3), Vector4(84.4, -43.3, 1.3, 1.7), Vector4(84.9, -41.1, 0.95, 1.4),
+		Vector4(79.3, -57.4, 1.1, 1.5), Vector4(79.6, -55.9, 1.3, 1.7), Vector4(79.1, -51.2, 1.05, 1.6),
+		Vector4(79.9, -49.0, 1.3, 1.5), Vector4(79.2, -46.2, 1.1, 1.8), Vector4(79.5, -41.3, 1.3, 1.9),
+		Vector4(82.0, -57.0, 0.9, 1.3), Vector4(82.2, -49.4, 0.8, 1.4), Vector4(81.6, -43.6, 1.0, 1.5), Vector4(81.4, -52.7, 0.7, 1.0)]
+	# x, z, half width.
+	const ROCKS: Array[Vector3] = [
+		Vector3(84.7, -52.1, 0.42), Vector3(85.3, -51.6, 0.27), Vector3(84.1, -52.6, 0.20),
+		Vector3(84.8, -45.5, 0.44), Vector3(84.2, -45.0, 0.28), Vector3(85.3, -46.0, 0.18),
+		Vector3(78.46, -53.6, 0.34), Vector3(78.5, -52.95, 0.20), Vector3(78.46, -43.7, 0.34), Vector3(78.5, -44.4, 0.22)]
+	var edges := Edges.new()
+	for heap: Vector4 in HEAPS:
+		edges.drift(Vector2(heap.x, heap.y), Vector2(heap.z * 1.12, heap.w * 1.4), 0.5 * (Edges.wind(Vector2(heap.x, heap.y)) - 0.5), _frost_m, ROOM)
+	edges.iron = Color("#7a4d52")
+	edges.dust = Color("#d3a195")
+	edges.tallest = 0.10
+	for rock: Vector3 in ROCKS:
+		var at := Vector2(rock.x, rock.y)
+		edges._stone(at, rock.z, rock.y * 2.0, CuteNearLook._ground_m(at) - 0.03)
+	return edges.mesh()
 
 
 func _build_beam() -> void:

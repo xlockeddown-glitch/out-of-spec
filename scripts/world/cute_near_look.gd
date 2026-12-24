@@ -226,9 +226,12 @@ static func add_pool(parent: Node3D) -> void:
 		var from_m: float = way.length() * (out - shore[turn])
 		var gust: Vector2 = wind[turn]
 		var wet := lerpf(0.12, 0.38, gust.x)
-		var tongue := lerpf(0.47, 1.65, gust.y)
+		var tongue := lerpf(0.22, 1.75, gust.y * gust.y)
 		var colour := WET.lerp(SAND, smoothstep(-0.07, wet, from_m))
-		colour = colour.lerp(GROUND, smoothstep(0.45 * tongue, tongue + 0.45, from_m))
+		# Sand thins out in patches, not in an even glow.
+		var worn := from_m + 1.1 * (Shore.wind(at * 1.3) - 0.5) * smoothstep(0.1, 0.5, from_m)
+		colour = colour.lerp(GROUND, smoothstep(tongue - 0.15, tongue + 0.3, worn))
+		colour = colour.darkened(0.16 * Shore.wind(at * 2.1 + Vector2(5, 1)) * smoothstep(0.2, 0.5, from_m))
 		colour.a = 1.0 - smoothstep(0.75, 1.0, share)
 		tool.set_color(colour)
 		# Kept for settle_bank, which clears and restores the colour's own.
@@ -256,12 +259,12 @@ static func add_pool(parent: Node3D) -> void:
 
 	# Stay on the protected shelf. The wide southern ford passes between these outcrops.
 	var stones := Shore.new()
-	var turns: Array[int] = [0, 24, 48, 58, 86]
+	var turns: Array[int] = [0, 25, 48, 55, 71, 87]
 	for i: int in turns.size():
 		var turn := turns[i]
 		var out := _way(turn).normalized()
 		var at := Terrain.WASH_AT + _way(turn) * shore[turn] - out * (0.12 if i in [0, 2] else 0.025)
-		stones.group(at, out, [0.41, 0.33, 0.39, 0.30, 0.30][i], Terrain.WASH_LEVEL_M + WATER_LIFT_M, i)
+		stones.group(at, out, [0.44, 0.36, 0.42, 0.27, 0.40, 0.33][i], Terrain.WASH_LEVEL_M + WATER_LIFT_M, i)
 	var drawing := _drawn(stones.mesh(), "PondStones")
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(drawing)

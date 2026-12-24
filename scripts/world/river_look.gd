@@ -202,8 +202,8 @@ static func _lake_stones() -> ArrayMesh:
 		if plants.any(func(p: Vector2) -> bool: return p.distance_to(at) < 1.55):
 			continue
 		groups.append(at)
-		stones.group(at, out, 0.37 + 0.045 * cos(i), WestRiver.level_m(at) + WATER_LIFT_M, i)
-		if groups.size() == 7:
+		stones.group(at, out, 0.36 + 0.085 * cos(i * 1.9), WestRiver.level_m(at) + WATER_LIFT_M, i)
+		if groups.size() == 9:
 			break
 	return stones.mesh()
 
@@ -221,7 +221,7 @@ static func _bank(part: Rect2i) -> ArrayMesh:
 			var shelter := Shore.wind(at * 0.46 + Vector2(3, 5))
 			var wet := 0.12 + 0.26 * Shore.wind(at * 0.77)
 			var sand := SAND.lerp(Color("#dd9141"), Shore.wind(at * 2.6) * 0.45)
-			var rim := WET.darkened(0.19).lerp(sand, smoothstep(-0.21, wet, shore))
+			var rim := WET.darkened(0.19).lerp(sand, smoothstep(0.02, wet + 0.22, shore))
 			rim = rim.lerp(GROUND, smoothstep(0.21 + shelter * 0.54, 0.74 + shelter * 0.72, shore))
 			color = color.lerp(rim, smoothstep(53.0, 56.0, at.y))
 			y = _lake_height(at)

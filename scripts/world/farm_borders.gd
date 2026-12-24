@@ -30,6 +30,7 @@ const BIG_M: float = 0.5
 const HOUSE_AT := Vector2(94.0, 64.0)
 const HOUSE_CLEAR_M: float = 10.0
 const NEAR_M: float = 4.0
+const FINGER_LOBES: int = 24
 
 static var _drift_mesh: ArrayMesh
 static var _pebble_mesh: ArrayMesh
@@ -44,6 +45,7 @@ var _pebbles_drawn: MultiMesh
 ## `stones` has the ones drawn as a boulder first, and this many of them.
 var _large: int = 0
 var _drifts_drawn: MultiMesh
+## The frost and grit blown across the border by the ice pad (slice 552), drawn after the small stones.
 static var _made_fingers: Array[Dictionary] = []
 var _fingers: Array[Dictionary] = []
 
@@ -302,11 +304,12 @@ func build(world_seed: int) -> void:
 		_note(drift["cells"], stones.size() + i)
 	_fingers.assign(_made_fingers.map(copied))
 	for i: int in _fingers.size():
-		var finger := _fingers[i]
-		_note(finger.cells, stones.size() + drifts.size() + i)
+		var pose: Transform3D = _fingers[i]["pose"]
+		_fingers[i]["colour"] = _colour(Vector2(pose.origin.x, pose.origin.z), 1.0)
+		_note(_fingers[i]["cells"], stones.size() + drifts.size() + i)
 	_stones_drawn = _draw("Stones", boulder_mesh(), _large, true)
-	_pebbles_drawn = _draw("Pebbles", pebble_mesh(), stones.size() - _large, true)
-	_drifts_drawn = _draw("Drifts", drift_mesh(), drifts.size() + _fingers.size())
+	_pebbles_drawn = _draw("Pebbles", pebble_mesh(), stones.size() - _large + _fingers.size(), true)
+	_drifts_drawn = _draw("Drifts", drift_mesh(), drifts.size())
 	_refresh()
 
 
@@ -327,47 +330,54 @@ func _work_out(world_seed: int, extra: Array[Dictionary] = []) -> Dictionary[Str
 	return laid
 
 
-## Follow the two exposed crossings. Require both colors in the shader's coarse
-## sample neighborhood too. The road and plaza cells stay completely bare.
+## Frost blown out over the warm ground, and grit left lying in the frost, where the ice pad's road crosses the
+## border. Each finger is a few low lobes, smaller toward its tip. They lie among the small stones, whose
+## material keeps a piece's own color: the ground's gives everything near a border the color of that place.
 static func _blow_across(extra: Array[Dictionary], taken: Taken) -> void:
 	const COLD := &"frost_flats"
+	var edges: Array[Vector2] = []
 	for crossing: Dictionary in crossings():
-		var edge: Vector2 = crossing.at
-		if not Rect2(-22, -68, 32, 16).has_point(edge):
+		var over: Vector2 = crossing["over"]
+		for step: int in 3:
+			var at: Vector2 = crossing["at"] + over.orthogonal() * (step - 1) * LOOK_M / 3.0
+			if BiomeData.biome_at(at - over * 2.0) != BiomeData.biome_at(at + over * 2.0):
+				edges.append(_between(at - over * 2.0, at + over * 2.0))
+	var last: Array[Vector2] = []
+	for edge: Vector2 in edges:
+		if not Rect2(-22, -68, 32, 16).has_point(edge) or last.any(func(at: Vector2) -> bool: return at.distance_to(edge) < 2.4):
 			continue
-		var over: Vector2 = crossing.over
-		if BiomeData.biome_at(edge - over) == COLD:
-			over = -over
-		if BiomeData.biome_at(edge + over) != COLD or BiomeData.biome_at(edge - over) not in [&"badlands", &"lab_quarter"]:
+		var out: Vector2 = _over(edge)
+		if BiomeData.biome_at(edge + out * 0.8) == COLD:
+			out = -out
+		if BiomeData.biome_at(edge - out * 0.8) != COLD or BiomeData.biome_at(edge + out * 0.8) not in [&"badlands", &"lab_quarter"]:
 			continue
-		var cold: int = 0
-		var step := TerrainGround.BIOME_STEP_M
-		var center := edge.snappedf(step)
-		for i: int in 9:
-			cold += int(BiomeData.biome_at(center + Vector2(i % 3 - 1, floori(i / 3.0) - 1) * step) == COLD)
-		if cold == 0 or cold == 9:
-			continue
-		var phase := edge.x * 1.7 + edge.y
-		for j: int in 8:
-			if extra.size() >= 24:
-				return
-			var side := 1.0 if j % 2 else -1.0
-			var wave := sin(phase + j * 2.6)
-			var at := edge + over * side * (0.43 + 0.18 * j) + over.orthogonal() * (wave * 1.36)
-			var ice := BiomeData.biome_at(at) != COLD
-			var reach := (0.93 if ice else 0.61) + 0.25 * cos(phase + j)
-			var cells := _cells(at, reach, 0.2)
-			if not taken.has_room(at, reach * 0.77) or not taken.is_free(at, reach, cells):
-				continue
-			var turn := -over.angle() + 0.46 * wave + 0.17 * side
-			var tall := 0.12 + 0.047 * wave
-			# _lie shears vertically only. Even the widest bulge fits in reach.
-			var scale_by := Vector3(reach / 1.49, tall / 0.36, reach * (0.49 + wave * 0.11))
-			var basis := _lie(at) * Basis(Vector3.UP, turn).scaled_local(scale_by)
-			var tint := Color("#d8e9ff") if ice else Color("#d09258")
-			var pose := Transform3D(basis, Vector3(at.x, CuteNearLook._ground_m(at), at.y))
-			extra.append({"pose": pose, "colour": tint.srgb_to_linear() * PALEST * (0.94 + 0.12 * wave), "cells": cells.keys()})
-			taken.take(at, reach * 0.77)
+		var gust := WaterEdges.wind(edge * 0.7)
+		# A shorter one where there is no place for a long one, and between stones only a trickle.
+		if _finger(extra, taken, edge - out * 0.4, out.rotated(gust - 0.5), lerpf(0.68, 0.98, gust), 3) \
+				or _finger(extra, taken, edge - out * 0.2, out.rotated(0.5 - gust), 0.58, 3) \
+				or _finger(extra, taken, edge - out * 0.2, out.rotated(gust - 0.5), SMALL_M * 1.2, 3):
+			last.append(edge)
+			_finger(extra, taken, edge - out * 1.5 - out.orthogonal() * 1.5, -out.rotated(0.7), 0.46, 2)
+
+
+static func _finger(extra: Array[Dictionary], taken: Taken, at: Vector2, way: Vector2, reach: float, lobes: int) -> bool:
+	var ice: bool = lobes > 2
+	var pieces: Array[Dictionary] = []
+	for i: int in lobes:
+		var bend := way.rotated(0.55 * sin(at.x * 2.1 + i * 1.9))
+		var cells := _cells(at, reach, 0.2)
+		if extra.size() + lobes > FINGER_LOBES or not taken.has_room(at, reach * 0.35) or not taken.is_free(at, reach, cells):
+			return false
+		# _lie shears vertically only, so even the widest bulge stays within the reach.
+		var half := Vector3(reach / 1.2, lerpf(0.07, 0.14, reach), reach * (0.78 - 0.05 * i))
+		var tone := 0.94 + 0.12 * WaterEdges.wind(at * 3.0)
+		pieces.append({"pose": Transform3D(_lie(at) * Basis(Vector3.UP, -bend.angle()).scaled_local(half), Vector3(at.x, CuteNearLook._ground_m(at), at.y)),
+			"rock": (Color("#c9d8f2") if ice else Color("#c98a55")).srgb_to_linear() * tone, "cells": cells.keys()})
+		var next := reach * (0.86 if i % 2 else 0.74)
+		at += bend * (reach + next) * 0.52
+		reach = next
+	extra.append_array(pieces)
+	return true
 
 
 func _note(cells: Array, i: int) -> void:
@@ -377,8 +387,14 @@ func _note(cells: Array, i: int) -> void:
 
 func _pack() -> void:
 	_pack_into(_stones_drawn, stones.slice(0, _large), _hidden)
-	_pack_into(_pebbles_drawn, stones.slice(_large), _hidden, _large)
-	_pack_into(_drifts_drawn, drifts + _fingers, _hidden, stones.size())
+	# The fingers come after the drifts in _hidden, so that every older piece keeps its number.
+	var hidden: Dictionary = {}
+	for i: int in _hidden:
+		var at: int = i - _large if i < stones.size() else i - _large - drifts.size()
+		if i < stones.size() or i >= stones.size() + drifts.size():
+			hidden[at] = true
+	_pack_into(_pebbles_drawn, stones.slice(_large) + _fingers, hidden)
+	_pack_into(_drifts_drawn, drifts, _hidden, stones.size())
 
 
 ## A boulder with fewer faces, for the small stones.

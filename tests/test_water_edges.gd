@@ -71,7 +71,22 @@ func _feet(node: MeshInstance3D, faces: PackedVector3Array, lake: bool) -> Strin
 	for sheet: MeshInstance3D in node.get_parent().find_children("SoftWater*" if lake else "Water", "MeshInstance3D", false, false):
 		if not lake or sheet.mesh.get_aabb().end.z >= 53.0:
 			sheet_faces.append_array(sheet.global_transform * sheet.mesh.get_faces())
-	# Three rings of nine points, followed by a crown.
+	# The open edge under each stone: its sides are the ones only one triangle has.
+	var once: Dictionary[Vector2i, bool] = {}
+	var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for i: int in indices.size():
+		var p: int = indices[i]
+		var q: int = indices[i + 1 if i % 3 < 2 else i - 2]
+		var side := Vector2i(mini(p, q), maxi(p, q))
+		if not once.erase(side):
+			once[side] = true
+	if once.size() * 28 != v.size() * 9:
+		return "Unburied or torn stones at %s" % node.get_path()
+	for side: Vector2i in once:
+		for foot: Vector3 in [v[side.x], (v[side.x] + v[side.y]) * 0.5]:
+			if foot.y > _support(foot, faces) - 0.019:
+				return "%s foot contact lost at %s" % [node.name, foot]
+	# Three rings of nine points each. The crown comes last.
 	if v.size() < 9 * 28 or v.size() % 28:
 		return "Incomplete stone groups at %s" % node.get_path()
 	for first: int in range(0, v.size(), 28):
@@ -88,11 +103,7 @@ func _feet(node: MeshInstance3D, faces: PackedVector3Array, lake: bool) -> Strin
 				return "Editable ground under pond stone at %s" % p
 			elif absf(p.z - 9.8) < 0.9:
 				return "Ford blocked at %s" % p
-			if j < 9:
-				for foot: Vector3 in [p, p.lerp(v[first + (j + 1) % 9], 0.5)]:
-					if foot.y > _support(foot, faces) - 0.019:
-						return "%s foot contact lost at %s" % [node.name, foot]
-				under = under or p.y < sheet_y - 0.02
+			under = under or p.y < sheet_y - 0.02
 		if top.y > _support(top, faces) + 0.301 or colors[first].get_luminance() >= colors[first + 27].get_luminance():
 			return "High or dark shoulder at %s" % top
 		if under and top.y > sheet_y + 0.02:
@@ -203,10 +214,15 @@ func _seam(banks: Array[Node]) -> String:
 				var other: Array = first[x]
 				if absf(p.y - other[0]) > 0.001 or n.distance_to(other[1]) > 0.001 or not tint.is_equal_approx(other[2]):
 					return "Lake seam mismatch at %s" % p
+				other[3] += 1
 				pairs += 1
 			else:
-				first[x] = [p.y, n, tint]
-	return "" if pairs >= 6 and first.size() == pairs and upstream > 0 else "Missing lake seam or upstream samples"
+				first[x] = [p.y, n, tint, 1]
+	# A point only one tile draws has to be clear, out where the bank has faded.
+	var lone: int = 0
+	for x: int in first:
+		lone += int(first[x][3] == 1 and (first[x][2] as Color).a > 0.01)
+	return "" if pairs >= 6 and lone == 0 and upstream > 0 else "Missing lake seam or upstream samples: %d pairs, %d alone, %d upstream" % [pairs, lone, upstream]
 
 
 func test_lake_seam_shore_and_fishing() -> String:
@@ -266,6 +282,8 @@ func test_frost_relief_and_channels() -> String:
 			return "Frost beyond soil or through deck at %s" % p
 		if h <= 0.0:
 			continue
+		if (a[Mesh.ARRAY_NORMAL][i] as Vector3).y < 0.0:
+			return "Frost turned from the camera at %s" % p
 		if (p.x >= 79 and p.x <= 83 or p.z > -40) and h > 0.041:
 			why = "Frost on foot route at %s" % p
 		var row := floori(p.z)
@@ -361,13 +379,14 @@ func _border(b: FarmBorders, world_seed: int) -> String:
 		var at := _flat(pose.origin)
 		var cold: bool = BiomeData.biome_at(at) == &"frost_flats"
 		sides[cold] = true
-		if pose.basis.y.y * 0.36 < 0.06 or not Rect2(-25, -72, 38, 20).has_point(at):
+		if pose.basis.y.y < 0.06 or pose.basis.y.y > 0.2 or not Rect2(-25, -72, 38, 20).has_point(at):
 			return "Low or off-site frost at %s" % at
 		for cell: Vector2i in piece.cells:
 			if cell != Terrain.cell_at(at) and b.shown_on(cell) > 0 and not GameState.dug.has(cell):
 				outer = cell
-	var batch := b._drifts_drawn
-	if sides.size() < 2 or extra.size() > 24 or batch.instance_count != b.drifts.size() + extra.size() or outer == Vector2i.MAX:
+	# They lie in the small stones' batch, behind them, and hide under numbers past every older piece.
+	var batch := b._pebbles_drawn
+	if sides.size() < 2 or extra.size() > 24 or batch.instance_count != b.stones.size() - b._large + extra.size() or b._drifts_drawn.instance_count != b.drifts.size() or outer == Vector2i.MAX:
 		return "Missing border fingers or outer cells on seed %d" % world_seed
 	var before := batch.visible_instance_count
 	GameState.dug[outer] = 1
@@ -378,4 +397,4 @@ func _border(b: FarmBorders, world_seed: int) -> String:
 	if not gone or batch.visible_instance_count != before:
 		return "Drift edit or undo failed at %s" % outer
 	b.build(world_seed)
-	return "" if b._drifts_drawn.visible_instance_count == before else "Drifts changed on rebuild"
+	return "" if b._pebbles_drawn.visible_instance_count == before else "Drifts changed on rebuild"
