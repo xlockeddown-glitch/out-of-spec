@@ -45,7 +45,6 @@ const REFUSALS: Dictionary[String, String] = {
 	"bed/same": "Forged bed request with the exact same tried bed.",
 	"round/bad": "Forged round count outside zero to door count.",
 	"round/wait": "Forged round count before the walk-out finishes.",
-	"order/none": "Forged order request when no order card is on the board.",
 	"paper/before": "Forged signing request before the walk-out stage.",
 }
 
@@ -78,6 +77,11 @@ func _collect_lines(node: Dictionary, prefix: String, out: Dictionary[String, St
 			_collect_lines(value as Dictionary, full, out)
 		elif value is String:
 			out[full] = value
+
+
+## A page's text with plain spaces again.
+func _said(text: String) -> String:
+	return text.replace("\u00a0", " ").strip_edges()
 
 
 ## Notes every line of the file that `text`, as the player reads it, shows.
@@ -573,6 +577,9 @@ func _in_the_house() -> String:
 		if cards_page == null:
 			return "Cards page did not open."
 		_read(cards_page)  # says/cards_none & order/none
+		# The other line begins with the same words, so this one is asked for by itself.
+		if _said(cards_page._summary.text) != _lines["says/cards_none"] or _said(cards_page._detail.text) != _lines["order/none"]:
+			return "With nothing hatched and no card the page says '%s' and '%s'." % [cards_page._summary.text, cards_page._detail.text]
 		GameState.burrow_end_state["hatched"] = [CURLY]
 		GameState.burrow_end_state["order"] = BookTest.new()._card(1, CURLY, 11)
 		GameState.burrow_end_changed.emit()

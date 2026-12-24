@@ -95,8 +95,10 @@ func _kestrel_lines(gs: GameStateScript) -> int:
 func _paper_lines(gs: GameStateScript, elapsed: float) -> Array[String]:
 	var said: Array[String] = []
 	var note: Callable = func(text: String) -> void:
-		if text in [BurrowPaper.line("kestrel"), BurrowPaper.line("kestrel_sign")]:
-			said.append(text)
+		for line: String in [BurrowPaper.line("kestrel"), BurrowPaper.line("kestrel_sign")]:
+			if text.contains(line):
+				# Alone it would take the flare warning's place on the hint of a place like Burrow End.
+				said.append(line if text.contains("Solar flare tonight.") else "without the warning: " + line)
 	gs.phone_message.connect(note)
 	GameClock.elapsed_days = elapsed
 	gs._on_time_advanced(2.0 / 24.0)
