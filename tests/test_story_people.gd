@@ -29,8 +29,8 @@ func _bounds(figure: Node3D, from: Node = figure) -> AABB:
 
 
 func test_everyone_is_there_with_the_right_thing_at_a_sane_height() -> String:
-	if StoryPeople.SHAPE.keys().size() != 15 or not StoryPeople.SHAPE.has_all(NpcFigure.CAMPERS.keys()) or not StoryPeople.MARK.has_all(NpcFigure.CAMPERS.keys()):
-		return "Fourteen people and Chet each need a shape and a mark."
+	if StoryPeople.SHAPE.keys().size() != 18 or not StoryPeople.SHAPE.has_all(NpcFigure.CAMPERS.keys()) or not StoryPeople.MARK.has_all(NpcFigure.CAMPERS.keys()):
+		return "All story people need a shape and a mark."
 	var seen: Dictionary = {}
 	for id: String in NpcFigure.CAMPERS:
 		var figure: NpcFigure = _person(id)

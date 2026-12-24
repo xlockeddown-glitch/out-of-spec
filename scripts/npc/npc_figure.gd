@@ -12,7 +12,8 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet",
 	"odile": "Odile Brack",
-	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow"}
+	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow",
+	"hester": "Hester", "desmond": "Desmond", "umbra_member": "Pip"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -63,6 +64,9 @@ const LEAN_M := 0.11
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
 ## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
 const CAMPERS := {
+	"hester": {"scale": 0.72, "width": 2.5, "cloth": Color("#c8493c"), "pants": Color("#5c4b43"), "boots": Color("#5c4b43"), "skin": Color("#dda883"), "hair": Color("#3b2824"), "trim": Color("#f0e2c4")},
+	"desmond": {"scale": 0.76, "width": 2.5, "cloth": Color("#303b58"), "pants": Color("#3b3d42"), "boots": Color("#24232e"), "skin": Color("#d6a17b"), "hair": Color("#2b2426"), "trim": Color("#f0e2c4")},
+	"umbra_member": {"scale": 0.72, "width": 2.5, "cloth": Color("#66703f"), "pants": Color("#554d46"), "boots": Color("#3b3029"), "skin": Color("#d6a17b"), "hair": Color("#362a27"), "trim": Color("#f0e2c4")},
 	"tamsin": {"scale": 0.72, "width": 2.4, "cloth": Color("#f0b02c"), "pants": Color("#6b7040"), "boots": Color("#7d6248"), "skin": Color("#8a5433"), "hair": Color("#33241f"), "trim": Color("#f0e2c4")},
 	"ferro": {"scale": 0.76, "width": 3.0, "cloth": Color("#8a3426"), "pants": Color("#ad4430"), "boots": Color("#7d6248"), "skin": Color("#d08850"), "hair": Color("#5a3a26"), "trim": Color("#f0e2c4")},
 	"posy": {"scale": 0.64, "width": 2.4, "cloth": Color("#6a8240"), "pants": Color("#96794e"), "boots": Color("#7d6248"), "skin": Color("#f0b688"), "hair": Color("#6e4428"), "trim": Color("#8fd13f")},
@@ -132,6 +136,22 @@ static func make(npc_id: String, close: bool = false) -> NpcFigure:
 	return figure
 
 
+static func make_member_umbra(display_name: String, chosen_head: String, tint: Color, member_index: int) -> NpcFigure:
+	var figure := NpcFigure.new()
+	figure.npc_id = "umbra_member"
+	figure._body = figure._joint(figure, "Body", Vector3.ZERO)
+	figure._upper = figure._joint(figure._body, "Upper", Vector3(0, 3, 0))
+	figure._head = figure._joint(figure._upper, "Head", Vector3(0, 2.2, 0))
+	figure._hip_m = CastArt.build("umbra_member", figure._body, figure._upper, figure._head, figure._arms, figure._legs, chosen_head, tint)
+	figure._modelled = true
+	figure._billboards(false)
+	(figure.get_node(^"NameTag") as Label3D).text = display_name
+	figure.set_mood("neutral")
+	CastArt.apply_umbra_member(figure, chosen_head, tint, member_index)
+	figure.set_process(true)
+	return figure
+
+
 func _process(delta: float) -> void:
 	advance(delta)
 
@@ -173,7 +193,7 @@ func advance(delta: float) -> void:
 			lift += 0.11 * absf(sin(_time * 6.0))
 	_upper.position.y = _hip_m + lift
 	if _modelled:
-		CastArt.blink(_head, _time)
+		CastArt.blink(_head, _time, float(_head.get_meta("umbra_blink_offset", 0.0)))
 	for i: int in 2:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
@@ -387,6 +407,14 @@ func _build() -> void:
 	if npc_id in BurrowPeople.IDS:  # Slice 515a: so is Taddy.
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, BurrowPeople.new())
+		return
+	if npc_id in UmbraPeople.IDS:
+		if CastArt.has(npc_id):
+			_hip_m = CastArt.build(npc_id, _body, _upper, _head, _arms, _legs)
+			_modelled = true
+			return
+		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, UmbraPeople.new())
+		_hip_m = 5.4 * StoryClay.UNIT_M
 		return
 	if CAMPERS.has(npc_id) and CuteLook.enabled():
 		_hip_m = StoryPeople.hip_m(npc_id)
