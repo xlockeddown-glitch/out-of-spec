@@ -163,6 +163,12 @@ static func judge_width(km: float, seconds: float) -> String:
 	return "" if off <= absf(right) * num("limits/width/share") + SLACK else "near"
 
 
+## A width question must have a positive answer on the hundredths dial.
+static func can_report_width(seconds: float) -> bool:
+	var nearest: float = maxf(0.01, snappedf(seconds * UmbraSky.num("sky/speed_km_s"), 0.01))
+	return judge_width(nearest, seconds) == ""
+
+
 ## The pass to predict from two measured ones: the nearest other, at a tie the higher. 0 for
 ## two that are not two different passes.
 static func target_pass(a: int, b: int) -> int:
@@ -291,11 +297,17 @@ static func problem(raw: Variant, now: float) -> String:
 		return "'umbra_state' has the wrong number of owners."
 	for post: int in UmbraSky.POSTS:
 		var owner: Variant = state.now_owner[post]
+		var down: float = presses[2 * post]
+		var up: float = presses[2 * post + 1]
+		if up != EMPTY and (down == EMPTY or up <= down):
+			return "'umbra_state' has a rising mark without an earlier falling mark."
 		if not owner is String or owner.length() > MAX_ID:
 			return "'umbra_state' has a bad owner."
-		if owner != "" and (presses[2 * post] == EMPTY or presses[2 * post + 1] != EMPTY):
+		if owner != "" and (down == EMPTY or up != EMPTY):
 			return "'umbra_state' has an owner without a pending down."
-	if not _float_in(state.line_seconds, 0.0, 2.0 * MAX_PRESS_S) or (state.line_seconds > 0.0 and state.stage != "blinked"):
+	if not _float_in(state.line_seconds, 0.0, 2.0 * MAX_PRESS_S):
+		return "'umbra_state' has a bad camp duration."
+	if state.line_seconds > 0.0 and (state.stage != "blinked" or not can_report_width(state.line_seconds)):
 		return "'umbra_state' has a bad camp duration."
 	if state.stage == "blinked" and state.seen >= UmbraQuests.LINE_HINTS.size():
 		return "'umbra_state' has a bad timing hint."

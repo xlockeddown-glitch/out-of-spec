@@ -571,6 +571,23 @@ func test_the_state_and_its_limits() -> String:
 	return _first(problems)
 
 
+func test_only_ordered_marks_and_reportable_widths_load() -> String:
+	var book: Dictionary = UmbraCase.clean()
+	book.stage = "blinked"
+	book.now_pass = 22
+	book.now[3] = 2.0
+	for down: float in [UmbraCase.EMPTY, 2.0, 3.0]:
+		book.now[2] = down
+		if "rising mark" not in UmbraCase.problem(book, NOW):
+			return "Loaded a rise after %s." % down
+	book.now[2] = 1.0
+	book.line_seconds = 0.001
+	if "camp duration" not in UmbraCase.problem(book, NOW):
+		return "Loaded a width no player can enter."
+	book.line_seconds = 20.0
+	return UmbraCase.problem(book, NOW)
+
+
 func test_json_floats_come_back_as_ints() -> String:
 	var parsed: Variant = JSON.parse_string(JSON.stringify(_full()))
 	var problem: String = UmbraCase.problem(parsed, NOW)

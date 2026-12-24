@@ -363,9 +363,7 @@ static func reading(book: Dictionary, seed_value: int, days: float) -> Dictionar
 			continue
 		var gap: float = _middle(east) - _middle(camp)
 		var seconds: float = camp.up - camp.down
-		# Even a very short press must have a positive answer on a hundredths dial.
-		var nearest: float = maxf(0.01, snappedf(seconds * UmbraSky.num("sky/speed_km_s"), 0.01))
-		if gap > 0.0 and UmbraCase.judge_width(nearest, seconds) == "":
+		if gap > 0.0 and UmbraCase.can_report_width(seconds):
 			return {"k": k, "camp": camp, "east": east, "gap": gap, "seconds": seconds}
 	return {}
 
