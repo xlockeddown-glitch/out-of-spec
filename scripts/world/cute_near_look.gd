@@ -140,8 +140,10 @@ static func dress_sinkhole(world: Node3D) -> void:
 static func spring_shore() -> PackedFloat32Array:
 	var shore := PackedFloat32Array()
 	for turn: int in TURNS:
-		var way := Vector2.from_angle(TAU * turn / TURNS)
-		shore.append(1.24 + 0.52 * Shore.wind(way * 1.5 + Vector2(31, 7)) + 0.11 * sin(TAU * turn / TURNS * 3.0 + 1.0) + 0.05 * sin(TAU * turn / TURNS * 7.0))
+		var angle: float = TAU * turn / TURNS
+		var wander: float = 0.52 * Shore.wind(Vector2.from_angle(angle) * 1.5 + Vector2(31, 7)) + 0.11 * sin(angle * 3.0 + 1.0)
+		# The small, quick waves keep any stretch from running straight.
+		shore.append(1.24 + wander + 0.07 * sin(angle * 7.0) + 0.03 * sin(angle * 11.0 + 2.0))
 	return shore
 
 
@@ -158,12 +160,14 @@ static func _spring(at: Vector3) -> MeshInstance3D:
 	var middle := Vector2(at.x, at.z)
 	var sheet: float = at.y + SPRING_LIFT_M
 	var gusts := PackedFloat32Array()
+	var ends := PackedFloat32Array()
 	for turn: int in TURNS:
 		gusts.append(Shore.wind(Vector2.from_angle(TAU * turn / TURNS) * 2.2 + Vector2(3, 18)))
+		ends.append(lerpf(2.25, SPRING_REACH_M - 0.18, gusts[turn]) + 0.09 * (1.0 + sin(TAU * turn / TURNS * 13.0)))
 	var bank: ArrayMesh = _rings(SPRING_RINGS, func(tool: SurfaceTool, ring: int, turn: int) -> void:
 		var share: float = float(ring) / SPRING_RINGS
 		var way := Vector2.from_angle(TAU * turn / TURNS)
-		var out: float = lerpf(shore[turn] - 0.2, lerpf(2.25, SPRING_REACH_M, gusts[turn]), share)
+		var out: float = lerpf(shore[turn] - 0.2, ends[turn], share)
 		var spot: Vector2 = way * out
 		var from_m: float = out - shore[turn]
 		var tint: Color = WET.lerp(SAND.lerp(GROUND, 0.22), smoothstep(-0.05, lerpf(0.14, 0.34, gusts[turn]), from_m))
@@ -194,7 +198,7 @@ static func _spring(at: Vector3) -> MeshInstance3D:
 		var way: Vector2 = spot - middle
 		var turn: int = int(fposmod(way.angle(), TAU) / TAU * TURNS) % TURNS
 		var start: float = shore[turn] - 0.2
-		return _spring_m(spot, clampf((way.length() - start) / (lerpf(2.25, SPRING_REACH_M, gusts[turn]) - start), 0.0, 1.0), sheet, gusts[turn])
+		return _spring_m(spot, clampf((way.length() - start) / (ends[turn] - start), 0.0, 1.0), sheet, gusts[turn])
 	for i: int in SPRING_STONES.size():
 		var turn: int = SPRING_STONES[i]
 		var out := Vector2.from_angle(TAU * turn / TURNS)
