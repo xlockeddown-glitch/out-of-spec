@@ -16905,25 +16905,22 @@ func sign_moon(rock: String, moon_name: String, player_id: String = "") -> Strin
 
 
 ## Flies the party at the terminal to the farm's own moon: its own booking, with the day trip's party rules
-## (book_shuttle). No window, no level and no XP; the trip ends at the 02:00 recall. "" or why not, and
-## then nothing is charged.
+## (book_shuttle). No window, no level, no fare and no XP; the trip ends at the 02:00 recall. "" or why not.
 func book_own_moon(party_ids: Array, player_id: String = "") -> String:
 	var id: String = _player(player_id)
 	var problem: String = _booking_problem(id, party_ids)
 	if problem != "":
 		return problem
 	var party: Array[String] = shuttle_party(id)
-	problem = OwnMoon.trip_problem(own_moon, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days)
+	problem = OwnMoon.trip_problem(own_moon, lab_level(), shuttle_licensed, party.size(), GameClock.elapsed_days)
 	if problem == "" and not ZoneData.is_playable(StringName(Shuttle.OWN)):
 		problem = Shuttle.text("no_hub_text") % _place_word(Shuttle.OWN)
 	if problem != "":
 		return problem
-	var total: int = OwnMoon.fare() * party.size()
-	add_credits(-total)
 	var ends_at: float = OwnMoon.trip_end(GameClock.elapsed_days)
 	_fly_party(party, Shuttle.OWN, ends_at, false)
 	post_phone(OwnMoon.line("booked") % [own_moon["name"], Shuttle.clock_text(GameClock.elapsed_days),
-		SP811.integer(party.size()), SP811.integer(total), Shuttle.clock_text(ends_at)])
+		SP811.integer(party.size()), Shuttle.clock_text(ends_at)])
 	return ""
 
 
