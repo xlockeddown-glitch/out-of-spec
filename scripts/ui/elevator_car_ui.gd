@@ -17,16 +17,20 @@ var _stops: VBoxContainer
 var _said: VBoxContainer
 var _said_key: Button
 var _lever_line: Label
+## What the stool says at dusk (slice 538b), or "".
+var _stool_line: String = ""
 var _doze: Button
 var _close: Button
 ## One night to a page: alone the answer is back before a second press.
 var _dozed: bool = false
 
 
-static func open_for(scene: WalkAreaScene) -> void:
+## `said` stands in the lever line's place, so the page grows no taller.
+static func open_for(scene: WalkAreaScene, said: String = "") -> void:
 	if not QuestsUI.other_panel_open(scene.get_tree()):
 		var page := ElevatorCarUI.new()
 		page._scene = scene
+		page._stool_line = said
 		scene.add_child(page)
 
 
@@ -75,7 +79,7 @@ func _ready() -> void:
 	_message.custom_minimum_size.y = 72
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_stops.add_child(_message)
-	_lever_line = PlanBoardUI._label(PlayerText.glue(ElevatorTop.line("lever")), ScopeTheme.INK, 22)
+	_lever_line = PlanBoardUI._label(PlayerText.glue(_stool_line if _stool_line != "" else ElevatorTop.line("lever")), ScopeTheme.INK, 22)
 	_stops.add_child(_lever_line)
 	_doze = PlanBoardUI._button(ElevatorTop.line("doze"))
 	_doze.custom_minimum_size.y = 43

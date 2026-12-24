@@ -2207,9 +2207,10 @@ static func set_point_keys_text() -> String:
 
 
 func _on_soil_tilled(cell: Vector3i) -> void:
-	_hud.push_log("Tilled cell (%s, %s). %s again plants %s (%s CR seed); %s changes the seed; %s its starting set point." % [
+	_hud.push_log("Tilled cell (%s, %s). %s again plants %s (%s CR seed%s); %s changes the seed; %s its starting set point." % [
 		SP811.integer(cell.x), SP811.integer(cell.z), Controls.prompt(&"rover_till"), GameState.crop_name(GameState.current_seed()),
-		SP811.integer(GameState.seed_cost(GameState.current_seed())), Controls.prompt(&"cycle_seed"),
+		SP811.integer(GameState.seed_cost(GameState.current_seed())),
+		ElevatorLasts.price_words(GameState.elevator_state, GameState.current_seed()), Controls.prompt(&"cycle_seed"),
 		set_point_keys_text()])
 
 
@@ -3201,8 +3202,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"cycle_seed"):
 		get_viewport().set_input_as_handled()
 		var seed: String = GameState.cycle_seed()
-		_hud.push_log("SEED: %s, %s CR, %s days, soil moisture target %s %%" % [
+		_hud.push_log("SEED: %s, %s CR%s, %s days, soil moisture target %s %%" % [
 			GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed)),
+			ElevatorLasts.price_words(GameState.elevator_state, seed),
 			SP811.integer(int(GameState.crop(seed).get("growth_days", 0))),
 			SP811.number(float(GameState.crop(seed).get("soil_moisture_target", 0.0)) * 100.0, 0)])
 	elif not away and _setpoint_step(event) != 0:

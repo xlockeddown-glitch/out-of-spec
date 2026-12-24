@@ -70,6 +70,17 @@ static func piece(id: String, part: String, at: Vector3) -> ArrayMesh:
 			for row: Array in [[-8.0, 5.4, 12.0, PLUM], [-2.0, 6.6, 17.6, BLUE], [4.0, 4.6, 11.0, BRICK], [8.6, 4.2, 14.0, NIGHT]]:
 				clay.ball(Vector3(row[0], row[2] * 0.3, 0), Vector3(row[1], row[2] * 0.6, 4.4), row[3], Vector3.ZERO, 12, 0.6)
 				clay.ball(Vector3(row[0], row[2] * 0.65, 0), Vector3(row[1] * 0.55, row[2] * 0.7, 3.4), row[3], Vector3.ZERO, 12, 0.6)
+		"seed_trunk":
+			_box(clay, Vector3(0, 2.1, 0), Vector3(9.6, 4.0, 5.4), LEAF_DARK)
+			_box(clay, Vector3(0, 5.2, 0), Vector3(9.8, 2.4, 5.6), HONEY)
+		"horn_case": _open_case(clay, 7.6, PLUM, LEAF)
+		"slide_case": _open_case(clay, 11.6, BLUE, BRICK)
+		"fiddle_case": _open_case(clay, 5.6, DARK_WOOD, MUSTARD)
+		"music_stand":
+			clay.disc(Vector3(0, 0.3, 0), Vector2(1.8, 1.8), 0.6, NIGHT)
+			_bar(clay, Vector3(0, 0.4, 0), Vector3(0, 10.2, 0), 0.2, BRASS)
+			_box(clay, Vector3(0, 11.0, 0), Vector3(3.9, 3.0, 0.4), NIGHT, Vector3(-0.4, 0, 0))
+			_box(clay, Vector3(0, 11.1, 0.28), Vector3(3.2, 2.4, 0.2), WHITE, Vector3(-0.4, 0, 0))
 		"aerial": _aerial(clay)
 		"radio_bench": _radio_bench(clay)
 		"headphones":
@@ -259,6 +270,13 @@ static func _key_cabinet(clay: StoryClay) -> void:
 		var at := Vector3(-7.8 + 3.9 * (i % 5), 10.6 + 3.1 * (i / 5), -0.3)
 		_box(clay, at, Vector3(3.3, 2.5, 0.4), CREAM)
 		clay.ball(at + Vector3(0, -0.1, 0.35), Vector3(0.7, 1.5, 0.5), BRASS, Vector3.ZERO, 8)
+
+
+static func _open_case(clay: StoryClay, long: float, shell: Color, lining: Color) -> void:
+	_box(clay, Vector3(0, 0.7, 0.4), Vector3(long, 1.4, 3.2), shell)
+	_box(clay, Vector3(0, 1.4, 0.4), Vector3(long - 0.6, 0.2, 2.6), lining)
+	_box(clay, Vector3(0, 2.7, -1.4), Vector3(long, 3.4, 0.8), shell)
+	_box(clay, Vector3(0, 2.9, -1.0), Vector3(long - 0.6, 2.4, 0.2), lining)
 
 
 static func _trunk_wall(clay: StoryClay) -> void:

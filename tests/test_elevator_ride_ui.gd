@@ -268,6 +268,18 @@ func test_getting_up_and_sleeping_elsewhere_give_no_picture() -> String:
 	return ""
 
 
+## A guest dozes twice before the host has answered: the refusal of the second keeps the ride.
+func test_a_second_doze_before_the_answer_keeps_the_ride() -> String:
+	return await _in_car(func(scene: WalkAreaScene) -> String:
+		_guest()
+		scene.request_doze()
+		var second: Variant = await scene.request_doze()
+		if second is Dictionary and second.get("ok", false):
+			return "Setup: the second doze should be refused."
+		await _t._world._frames(3)
+		return "" if scene._doze_note.get("accepted", false) else "The second press lost the ride.")
+
+
 func test_lever_story_picture_and_plate_fit() -> String:
 	for size: float in GameSettings.TEXT_SIZES:
 		var why: String = await _t._text._at(size, func() -> String:
