@@ -18,6 +18,8 @@ const MOON_FLOOR: float = 0.40
 @export var night_energy: float = 0.16
 @export var min_ambient: float = MOON_FLOOR
 
+## Whose pass dims this sun: the camp, or a standing stone 10 to 24 km away (UmbraStonePlace).
+var post: int = UmbraSky.CAMP
 var _cute: bool = CuteLook.enabled()
 var _dawn_hour: float
 var _dusk_hour: float
@@ -84,7 +86,7 @@ func _process(_delta: float) -> void:
 
 	# Phobos before the Sun, from the clock alone. Reduced effects doesn't change it: it is slow
 	# (no flash), it is what the quest is about, and all players must see the same light.
-	var share: float = UmbraPass.share(GameClock.elapsed_days) if is_day else 1.0
+	var share: float = UmbraPass.share(GameClock.elapsed_days, post) if is_day else 1.0
 
 	if is_day:
 		light_energy = lerpf(night_energy, day_energy, sqrt(daylight)) * share

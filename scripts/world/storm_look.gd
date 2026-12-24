@@ -86,6 +86,8 @@ const SKY_TINT_STRENGTH: float = 0.5
 const FOG_NIGHT_MIN: float = DayNight.MOON_FLOOR
 
 @export var environment_node: WorldEnvironment
+## Whose pass dims the light here, as in DayNight.
+var post: int = UmbraSky.CAMP
 
 var _dust: CPUParticles3D
 var _sheets_root: Node3D
@@ -503,8 +505,8 @@ func start_devil() -> void:
 
 
 ## The level the hour would give without a pass, so Phobos doesn't turn the haze to evening.
-static func _hour_level(level: float) -> float:
-	return level / UmbraPass.share(GameClock.elapsed_days)
+func _hour_level(level: float) -> float:
+	return level / UmbraPass.share(GameClock.elapsed_days, post)
 
 
 ## Dust colours follow the hour (tan by day, grey-lilac at night) and thicken in a gust.

@@ -56,11 +56,11 @@ func _stand(walkers: Node, who: String, at: Vector2) -> void:
 
 
 ## "" when `act` is refused with that line, and nothing was written or told.
-func _no(what: String, farm: GameStateScript, heard: Array[int], key: String, act: Callable) -> String:
+func _no(what: String, farm: GameStateScript, heard: Array[int], key: String, act: Callable, stone: String = "") -> String:
 	var before: Dictionary = farm.umbra_state.duplicate(true)
 	heard[0] = 0
 	var answer: Dictionary = act.call()
-	if answer["ok"] or answer["line"] != UmbraMeters.line(key):
+	if answer["ok"] or answer["line"] != UmbraMeters.line(key).format({"name": stone}):
 		return "%s: %s, not '%s'." % [what, answer, key]
 	return "" if farm.umbra_state == before and heard[0] == 0 else "%s changed or told something." % what
 
@@ -172,14 +172,14 @@ func test_a_meter_goes_out_comes_in_and_is_refused() -> String:
 		var rows: Array = [
 			["Post -1", "bad_post", func() -> Dictionary: return farm.umbra_set(-1, true)],
 			["Post 4", "bad_post", func() -> Dictionary: return farm.umbra_set(4, true)],
-			["Meter C", "no_stand", func() -> Dictionary: return farm.umbra_set(2, true)],
-			["Meter D", "no_stand", func() -> Dictionary: return farm.umbra_set(3, true)],
+			["Meter C", "no_stand", func() -> Dictionary: return farm.umbra_set(2, true), "North Stone"],
+			["Meter D", "no_stand", func() -> Dictionary: return farm.umbra_set(3, true), "South Stone"],
 			["A out again", "already_out", func() -> Dictionary: return farm.umbra_set(0, true)],
 			["B in again", "already_in", func() -> Dictionary: return farm.umbra_set(1, false)],
 			["A stranger", "players_only", func() -> Dictionary: return farm.umbra_set(0, false, "nobody")],
 		]
 		for row: Array in rows:
-			var problem: String = _no(row[0], farm, heard, row[1], row[2])
+			var problem: String = _no(row[0], farm, heard, row[1], row[2], row[3] if row.size() > 3 else "")
 			if problem != "":
 				return problem
 		var take: Callable = func() -> Dictionary: return farm.umbra_set(0, false)
@@ -189,7 +189,7 @@ func test_a_meter_goes_out_comes_in_and_is_refused() -> String:
 			if problem != "":
 				return problem
 		farm.umbra_state["stage"] = "blinked"
-		var moved: String = _no("B from 'blinked' on", farm, heard, "no_stand", func() -> Dictionary: return farm.umbra_set(1, true))
+		var moved: String = _no("B from 'blinked' on", farm, heard, "no_stand", func() -> Dictionary: return farm.umbra_set(1, true), "East Stone")
 		farm.umbra_state["stage"] = "viewed"
 		_stand(walkers, who, UmbraMeters.rack_at() + Vector2(3.1, 0.0))
 		var far: String = _no("3.1 m away", farm, heard, "too_far", take)
