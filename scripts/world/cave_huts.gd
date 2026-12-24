@@ -66,9 +66,9 @@ static func winch_house() -> ArrayMesh:
 	for z: float in [-0.62, 0.62]:
 		for foot: float in [-0.34, 0.34]:
 			k.rod(DRUM + Vector3(foot, -DRUM.y + 0.03, z), DRUM + Vector3(0, 0, z), 0.07, POST)
-		k.can(DRUM + Vector3(0, 0, z * 0.8 - 0.05), 0.42, 0.1, IRON, 0.03, 16, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(90, 0, 0))
+		k.can(DRUM + Vector3(0, 0, z * 0.8 - 0.05), 0.42, 0.1, IRON, 0.03, 12, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(90, 0, 0))
 	for i: int in 7:
-		k.can(DRUM + Vector3(0, 0, -0.42 + 0.12 * i), 0.3 + 0.015 * (i % 2), 0.12, CABLE.darkened(0.1 * (i % 2)), 0.04, 14, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(90, 0, 0))
+		k.can(DRUM + Vector3(0, 0, -0.42 + 0.12 * i), 0.3 + 0.015 * (i % 2), 0.12, CABLE.darkened(0.1 * (i % 2)), 0.04, 10, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(90, 0, 0))
 	k.rod(DRUM + Vector3(0, 0, -0.95), DRUM + Vector3(0, 0, 0.75), 0.055, BRASS)
 	k.rod(DRUM + Vector3(0, 0, -0.9), DRUM + Vector3(-0.2, 0.26, -0.9), 0.045, BRASS)
 	k.rod(DRUM + Vector3(-0.2, 0.26, -0.88), DRUM + Vector3(-0.2, 0.26, -1.12), 0.05, ROOF[0])

@@ -198,9 +198,9 @@ func _mark(bucket: _Bucket, from_vertex: int) -> void:
 		return
 	var low: Vector3 = bucket.vertices[from_vertex]
 	var high: Vector3 = low
-	for i: int in range(from_vertex, bucket.vertices.size()):
-		low = low.min(bucket.vertices[i])
-		high = high.max(bucket.vertices[i])
+	for point: Vector3 in bucket.vertices.slice(from_vertex):
+		low = low.min(point)
+		high = high.max(point)
 	_parts.append(AABB(low, high - low))
 
 
@@ -218,12 +218,12 @@ func _shade(base: Color, world_y: float, normal_y: float, wear: float) -> Color:
 func _emit(bucket: _Bucket, vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array,
 		xform: Transform3D, colour: Color, painted: bool, wear: float) -> void:
 	var start: int = bucket.vertices.size()
-	for i: int in range(vertices.size()):
-		var point: Vector3 = xform * vertices[i]
-		var normal: Vector3 = (xform.basis * normals[i]).normalized()
-		bucket.vertices.append(point)
-		bucket.normals.append(normal)
-		bucket.colours.append(_shade(colour, point.y, normal.y, wear) if painted else colour)
+	var points: PackedVector3Array = xform * vertices
+	var turned: PackedVector3Array = Transform3D(xform.basis, Vector3.ZERO) * normals
+	bucket.vertices.append_array(points)
+	bucket.normals.append_array(turned)
+	for i: int in range(points.size()):
+		bucket.colours.append(_shade(colour, points[i].y, turned[i].y, wear) if painted else colour)
 	for idx: int in indices:
 		bucket.indices.append(start + idx)
 	_mark(bucket, start)
