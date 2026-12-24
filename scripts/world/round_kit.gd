@@ -258,7 +258,7 @@ func box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 =
 	skin(rows, [tint], true, kind)
 
 
-## A box with sharp edges and only 12 triangles: for what there is a lot of, or what is too small to see an edge on.
+## A box with sharp edges and only 16 triangles: for what there is a lot of, or what is too small to see an edge on.
 func square_box(size: Vector3, tint: Color, at: Vector3 = Vector3.ZERO) -> void:
 	var rows: Array[PackedVector3Array] = []
 	for step: Vector2 in [Vector2(0, -0.5), Vector2(1, -0.5), Vector2(1, 0.5), Vector2(0, 0.5)] as Array[Vector2]:
