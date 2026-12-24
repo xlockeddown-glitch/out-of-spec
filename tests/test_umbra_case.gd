@@ -327,7 +327,7 @@ func test_the_judging_table() -> String:
 		problems.append(_judged([[judge, NAN, "near"], [judge, INF, "near"], [judge, -INF, "near"]]))
 	# The width is 1.93 x seconds, give or take a tenth.
 	for row: Array in [[38.6, 20.0, ""], [34.74, 20.0, ""], [42.46, 20.0, ""], [34.73, 20.0, "near"],
-			[42.47, 20.0, "near"], [NAN, 20.0, "near"], [38.6, NAN, "near"], [INF, 20.0, "near"], [INF, INF, "near"]]:
+			[42.47, 20.0, "near"], [NAN, 20.0, "near"], [38.6, NAN, "near"], [INF, 20.0, "near"], [INF, INF, "near"], [0.0, 0.0, "near"], [-38.6, -20.0, "near"]]:
 		problems.append(_got("Width %s km in %s s" % [row[0], row[1]], UmbraCase.judge_width(row[0], row[1]), row[2]))
 	return _first(problems)
 

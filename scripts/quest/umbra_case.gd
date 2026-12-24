@@ -148,7 +148,7 @@ static func judge_speed(km_s: float) -> String:
 
 
 static func judge_width(km: float, seconds: float) -> String:
-	if not (is_finite(km) and is_finite(seconds)):
+	if not (is_finite(km) and is_finite(seconds)) or seconds <= 0.0:
 		return "near"
 	var right: float = UmbraSky.num("sky/speed_km_s") * seconds
 	return "" if absf(km - right) <= absf(right) * num("limits/width/share") + SLACK else "near"
