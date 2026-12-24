@@ -142,24 +142,10 @@ static func add_head_frame(parent: Node3D, at: Vector3) -> void:
 	parent.add_child(tower)
 
 
-## Weathered box over the winch with a roof lip and a shutter facing the yard [PLACEHOLDER].
+## The plank hut over the winch, its shutter facing the yard [PLACEHOLDER].
 static func add_winch_house(parent: Node3D, at: Vector3, rot_y_deg: float = 0.0) -> void:
-	var house := Node3D.new()
-	house.name = &"WinchHouse"
-	house.position = at
-	house.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
-	var trim: Material = flat_mat(RUST_IRON)
-	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.45, 2.2, 2.25)),
-			Vector3(0.0, 1.1, 0.0), flat_mat(TIMBER_AGED)))
-	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.78, 0.18, 2.60)),
-			Vector3(0.0, 2.29, 0.0), trim))
-	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.45, 1.65, 0.12)),
-			Vector3(0.0, 0.825, 1.14), flat_mat(IRON_DARK)))
-	for y: float in [0.38, 0.80, 1.22]:
-		house.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.38, 0.07, 0.05)),
-				Vector3(0.0, y, 1.22), trim))
-	house.add_child(TunnelLook.label("WINCH HOUSE", Vector3(0.0, 2.65, 0.0)))
-	parent.add_child(house)
+	var house: MeshInstance3D = MoonProps.place(parent, "WinchHouse", CaveHuts.winch_house(), at, rot_y_deg)
+	house.add_child(TunnelLook.label("WINCH HOUSE", Vector3(0.0, 2.95, 0.0)))
 
 
 ## Short abandoned steel rail track with timber sleepers and rusted tie plates
