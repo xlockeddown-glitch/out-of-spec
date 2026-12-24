@@ -261,6 +261,11 @@ func test_stool_line_follows_dusk_without_moving_focus() -> String:
 			var words: String = ElevatorLasts.line("stool") if is_equal_approx(hour, 18.0) else ElevatorTop.line("lever")
 			if page._lever_line.text != PlayerText.glue(words) or ui._focus() != page._close:
 				return "At %s the lever has '%s' or moved the focus." % [hour, page._lever_line.text]
+		# A guest's clock moves without a step of time: only its own signal tells the page.
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 18.0)
+		GameClock.guest_time_shown.emit()
+		if page._lever_line.text != PlayerText.glue(ElevatorLasts.line("stool")):
+			return "A guest's page did not follow the clock."
 		return ""
 	)
 
