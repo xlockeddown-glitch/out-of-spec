@@ -92,3 +92,30 @@ func test_light_mesh_and_opening_time() -> String:
 		var result: String = "Deep Lockers: %d triangles, %d lights, %d shadows, %d us vs cave %d us" % [faces, lights.size(), shadows, store, cave]
 		print(result)
 		return "" if faces <= 60000 and lights.size() == 4 and shadows == 1 and store <= cave + 4000 else result)
+
+
+## Three taps in every eight seconds, each with its puff of dust; with reduced
+## effects the taps stay and the puff goes.
+func test_the_pipe_taps_three_times() -> String:
+	return await yard._held(func() -> String:
+		var scene: WalkAreaScene = yard._scene(D.ID)
+		var room := scene.find_child("DeepLockersRoom", true, false) as DeepLockersRoom
+		room.set_process(false)
+		var before: bool = GameSettings.reduced_effects()
+		var issue: String = ""
+		for reduced: bool in [false, true]:
+			GameSettings.set_reduced_effects(reduced)
+			for round_no: int in 2:
+				room._beat = 7.5
+				var taps: int = 0
+				var puffs: int = 0
+				for i: int in 80:
+					room._tap.stop()
+					room._process(0.1)
+					taps += int(room._tap.playing)
+					puffs += int(room._dust.visible)
+				if taps != 3 or (puffs == 0) != reduced:
+					issue = "Reduced effects %s: %d taps, %d steps with dust in eight seconds." % [reduced, taps, puffs]
+		GameSettings.set_reduced_effects(before)
+		scene.free()
+		return issue)
