@@ -373,7 +373,7 @@ static func _finger(extra: Array[Dictionary], taken: Taken, at: Vector2, way: Ve
 	for i: int in lobes:
 		var bend := way.rotated(0.55 * sin(at.x * 2.1 + i * 1.9))
 		var cells := _cells(at, reach, 0.2)
-		if extra.size() + lobes > FINGER_LOBES or not taken.has_room(at, reach * 0.75) or not taken.is_free(at, reach, cells):
+		if extra.size() + lobes > FINGER_LOBES or not taken.has_room(at, reach * 0.95) or not taken.is_free(at, reach, cells):
 			return false
 		# _lie shears vertically only, so even the widest bulge stays within the reach.
 		var half := Vector3(reach / 1.2, lerpf(0.07, 0.14, reach), reach * (0.78 - 0.05 * i))

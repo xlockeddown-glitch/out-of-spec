@@ -398,8 +398,11 @@ func _border(b: FarmBorders, world_seed: int) -> String:
 		var cold: bool = BiomeData.biome_at(at) == &"frost_flats"
 		sides[cold] = true
 		for stone: Dictionary in b.stones:
-			if _flat(pose.affine_inverse() * (stone.pose as Transform3D).origin).length() < 1.0:
-				return "Frost or grit lies over a stone at %s on seed %d" % [at, world_seed]
+			# Its middle and eight places near its rim: a finger ends beside a stone, not inside it.
+			for turn: int in 9:
+				var rim := Vector3.ZERO if turn == 8 else Vector3(0.9, 0, 0).rotated(Vector3.UP, turn * TAU / 8.0)
+				if _flat(pose.affine_inverse() * ((stone.pose as Transform3D) * rim)).length() < 1.0:
+					return "Frost or grit lies over a stone at %s on seed %d" % [at, world_seed]
 		if pose.basis.y.y < 0.06 or pose.basis.y.y > 0.2 or not Rect2(-25, -72, 38, 20).has_point(at):
 			return "Low or off-site frost at %s" % at
 		for cell: Vector2i in piece.cells:
