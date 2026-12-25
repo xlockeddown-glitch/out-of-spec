@@ -1,7 +1,7 @@
 extends RoundKit
 ## Sizes and colours are [PLACEHOLDER].
 
-const P := MaybeYardProps
+const P := preload("res://scripts/world/maybe_yard_props.gd")
 const DEEP := Color("#4889b9")
 const ICE := Color("#91daf4")
 const PALE := Color("#d3edf4")
@@ -116,7 +116,7 @@ func ramp() -> void:
 func stand() -> void:
 	for side: int in [-1, 1]:
 		var x: float = side * 0.55
-		rod(Vector3(x, -0.09, -0.32), Vector3(x, 0.86, -0.29), 0.092, P.WOOD)
+		rod(Vector3(x, -0.09, -0.32), Vector3(x, 0.76, -0.29), 0.092, P.WOOD)
 		rod(Vector3(x, -0.09, 0.26), Vector3(x, 0.52, 0.05), 0.091, P.WOOD)
 	box(Vector3(1.97, 0.16, 1.39), P.WOOD, Vector3(0, 0.625, -0.07), Vector3(36, 0, 0), 0.14)
 	rod(Vector3(-0.94, 0.29, 0.51), Vector3(0.94, 0.29, 0.51), 0.051, P.BRASS)
@@ -131,7 +131,15 @@ func bowl() -> void:
 		var at := Vector3(0.31, 0.52 + 0.05 * sin(i * 5), 0).rotated(Vector3.UP, i * TAU / 7)
 		if i == 7:
 			at = Vector3.UP * 0.62
-		ball(Vector3(0.32, 0.21, 0.29), P.LAMP, at, Vector3(i * 8, 0, 0), 6)
+		# A bite out of the edge of each apricot.
+		var rows: Array[PackedVector3Array] = []
+		for cut: Vector2 in [Vector2(0, -0.1), Vector2(1, 0), Vector2(0.72, 0.08), Vector2(0, 0.11)]:
+			var row := PackedVector3Array()
+			for j: int in 9:
+				var way := Vector3.RIGHT.rotated(Vector3.UP, j * TAU / 9 + i)
+				row.append(at + Vector3.UP * cut.y + way * cut.x * (0.06 if j == 0 else 0.16))
+			rows.append(row)
+		skin(rows, [P.LAMP])
 
 
 func chimes() -> void:

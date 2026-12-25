@@ -148,7 +148,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	var solid := JoinedParts.solid(root, [snow, dial, green])
 	var tool := SurfaceTool.new()
 	tool.append_from(solid.mesh, 0, Transform3D.IDENTITY)
-	tool.append_from(fixed.mesh(), 0, Transform3D.IDENTITY)
+	tool.append_from(fixed.visible_mesh(), 0, Transform3D.IDENTITY)
 	solid.mesh = tool.commit()
 	var photo := SidePeople.photo()
 	photo.position = Vector3(-8, 1.08, -6.62)

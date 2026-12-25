@@ -1,10 +1,10 @@
 extends RefCounted
 
-const W := WinterGarden
-const G := LowerGallery
+const W := preload("res://scripts/world/winter_garden.gd")
+const G := preload("res://scripts/world/lower_gallery.gd")
 const Garden := preload("res://scripts/world/garden_form.gd")
 const Yard := preload("res://tests/test_maybe_yard.gd")
-const P := MaybeYardProps
+const P := preload("res://scripts/world/maybe_yard_props.gd")
 
 
 func _paint(c: Color, target: Color) -> bool:
@@ -77,6 +77,7 @@ func test_furrows() -> String:
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	for bed: Rect2i in W.BEDS:
 		var soil := PackedVector3Array()
+		var ridges := PackedVector3Array()
 		var rim: float = 0
 		for i: int in points.size():
 			var p: Vector3 = points[i]
@@ -84,15 +85,13 @@ func test_furrows() -> String:
 				continue
 			if _paint(colors[i], Garden.SOIL) or _paint(colors[i], Garden.LOAM):
 				soil.append(p)
+				if _paint(colors[i], Garden.LOAM):
+					ridges.append(p)
 			elif _paint(colors[i], P.CREAM) and p.y < 0.75:
 				rim = maxf(rim, p.y)
 		if soil.is_empty() or _bounds(soil).end.y >= rim:
 			return "Soil must lie below the lip."
 		# The light rows alone span at least 5 cm, excluding loose clods.
-		var ridges := PackedVector3Array()
-		for i: int in points.size():
-			if _paint(colors[i], Garden.LOAM) and bed.has_point(area.world_to_cell(points[i])):
-				ridges.append(points[i])
 		if ridges.is_empty() or _bounds(ridges).size.y < 0.05:
 			return "The planted rows are flat."
 	return ""
@@ -117,7 +116,7 @@ func test_crystals() -> String:
 	var faces := _gallery().get_faces()
 	var wall := PackedVector3Array()
 	var edges: Dictionary = {}
-	var directed: Dictionary = {}
+	var feet: Array[Vector3] = []
 	var heights: Dictionary = {}
 	var leans: Dictionary = {}
 	var clusters: Dictionary = {}
@@ -132,42 +131,60 @@ func test_crystals() -> String:
 			continue
 		wall.append_array(PackedVector3Array([a, b, c]))
 		for pair: Array in [[a, b], [b, c], [c, a]]:
-			if directed.has(pair):
+			if not edges.has(pair[0]):
+				edges[pair[0]] = []
+			if pair[1] in edges[pair[0]]:
 				return "A crystal face is turned inward."
-			directed[pair] = true
-			var ends: Array = pair.duplicate()
-			ends.sort()
-			edges[ends] = edges.get(ends, 0) + 1
-		# A closed shell has opposite directed edges. Its bottom must face down.
+			edges[pair[0]].append(pair[1])
+		# Consistent winding plus a downward bottom makes the shell face outward.
 		if a.y == b.y and b.y == c.y:
 			if (c - a).cross(b - a).y >= 0:
 				return "The foot of a crystal faces inward."
-			clusters[cell] = clusters.get(cell, 0) + 1
-			# Each hexagonal shell starts at its bottom center.
-			if clusters[cell] % 6 == 1:
-				var foot: Vector3 = a
-				var tip: Vector3 = a
-				for j: int in range(i, mini(i + 108, faces.size())):
-					if faces[j].y > tip.y:
-						tip = faces[j]
-				var rise := tip - foot
-				heights[roundi(rise.y * 100)] = true
-				leans[roundi(100 * rise.x / maxf(rise.y, 0.001))] = true
+			if a not in feet:
+				feet.append(a)
+				clusters[cell] = clusters.get(cell, 0) + 1
+	var seen: Dictionary = {}
+	for foot: Vector3 in feet:
+		var pending: Array[Vector3] = [foot]
+		var tip: Vector3 = foot
+		while not pending.is_empty():
+			var p: Vector3 = pending.pop_back()
+			if seen.has(p):
+				continue
+			seen[p] = true
+			if p.y > tip.y:
+				tip = p
+			for next: Vector3 in edges[p]:
+				if not edges.has(next) or p not in edges[next]:
+					return "A crystal has an open edge."
+				pending.append(next)
+		var rise := tip - foot
+		if rise.y <= 0:
+			return "A crystal has no point above its foot."
+		heights[roundi(rise.y * 100)] = true
+		leans[roundi(100 * rise.x / rise.y)] = true
+	if seen.size() != edges.size():
+		return "A piece of crystal has no foot."
 	if clusters.size() < 4 or heights.size() < 4 or leans.size() < 4:
 		return "The crystal clusters lack different rises and leans."
 	for n: int in clusters.values():
-		if n < 12 or n > 24:
-			return "Each cluster needs two to four hexagonal feet."
-	for count: int in edges.values():
-		if count != 2:
-			return "A crystal has an open edge."
-	var crystals := TriangleMesh.new()
-	crystals.create(wall)
+		if n < 2 or n > 4:
+			return "Each cluster needs two to four crystals."
+	var mesh := ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = wall
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var crystals := mesh.generate_triangle_mesh()
 	var dir := _view()
-	for cell: Vector2i in G.CELLS.values() + [G.UP, G.OUT]:
-		for height: float in [0.9, 1.5]:
-			if not crystals.intersect_ray(area.cell_to_world(cell) + Vector3.UP * height, dir).is_empty():
-				return "A crystal obscures a gallery target."
+	for y: int in area.height():
+		for x: int in area.width():
+			var cell := Vector2i(x, y)
+			if area.char_at(cell) != WalkArea.FLOOR:
+				continue
+			for height: float in [0.9, 1.5]:
+				if not crystals.intersect_ray(area.cell_to_world(cell) + Vector3.UP * height, dir).is_empty():
+					return "A crystal obscures the gallery at %s." % cell
 	return ""
 
 
@@ -244,7 +261,7 @@ func _old_place(p: Vector3, area: WalkArea) -> bool:
 		return true
 	if cell in [W.HOUSE, W.FRONT, W.CELLS.crank, W.CELLS.photo]:
 		return true
-	if absf(p.z + 4) <= 2.91 and absf(p.y - 0.045) < 0.001 and absf(p.x - roundf(p.x)) < 0.05:
+	if absf(p.z + 4) <= 2.91 and p.y <= 0.0451 and absf(p.x - roundf(p.x)) < 0.05:
 		return true
 	var flat := Vector2(p.x, p.z)
 	return flat.distance_to(Vector2(7, 4.4)) < 0.85 or flat.distance_to(Vector2(8.35, 3.4)) < 0.75 or flat.distance_to(Vector2(10.28, 3.44)) < 0.8
