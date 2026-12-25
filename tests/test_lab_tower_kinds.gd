@@ -88,3 +88,28 @@ func test_each_spot_gets_its_kind() -> String:
 	GameState.dug = saved_dug
 	GameState.stone_pieces = saved_stone
 	return fail
+
+
+## A stand-in fills in for a missing model, so ask which one is drawn, not only how tall it is.
+func test_each_kind_draws_its_model_in_place() -> String:
+	const FILES: Dictionary[LabTowerKinds.Kind, String] = {
+		LabTowerKinds.Kind.LATTICE: "lab_quarter_antenna",
+		LabTowerKinds.Kind.RADAR: "lab_quarter_radar",
+		LabTowerKinds.Kind.MAST: "lab_quarter_mast",
+		LabTowerKinds.Kind.RELAY: "lab_quarter_relay",
+	}
+	var wanted := Transform3D(Basis.from_scale(Vector3.ONE * 0.15), Vector3.ZERO)
+	for kind: LabTowerKinds.Kind in LabTowerKinds.Kind.values():
+		var piece := Node3D.new()
+		var tower: Node3D = LabTowerKinds.build(piece, kind)
+		var fail: String = ""
+		if tower == null or piece.get_child_count() != 1 or tower.get_parent() != piece:
+			fail = "Kind %d did not build one tower" % kind
+		elif tower.scene_file_path != "res://assets/voxels_cute/%s.glb" % FILES[kind]:
+			fail = "Kind %d draws '%s', not its model" % [kind, tower.scene_file_path]
+		elif not tower.transform.is_equal_approx(wanted):
+			fail = "Kind %d stands at %s" % [kind, tower.transform]
+		piece.free()
+		if fail != "":
+			return fail
+	return ""

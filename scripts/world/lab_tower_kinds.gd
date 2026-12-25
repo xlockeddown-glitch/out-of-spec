@@ -2,7 +2,8 @@ class_name LabTowerKinds
 extends RefCounted
 ## The four Lab Quarter comms towers (slice 317), one kind per pad so each reads apart by
 ## its outline, height and LED colour. Kind LATTICE is the existing voxel model
-## (lab_quarter_antenna.glb); the others are built here from VOXEL_M cubes in the same
+## (lab_quarter_antenna.glb); the others have models of their own (lab_quarter_<kind>.glb).
+## If one of those is missing, a stand-in is built here from VOXEL_M cubes in the lab
 ## palette (grey-blue plate, slate, dark steel) with one LED colour each. Every kind stands
 ## inside the antenna footprint (FOOT_VOXELS square), base at 0, centred on the origin.
 ## From the spot index alone, so host and guest show the same towers; nothing saved or sent.
@@ -60,12 +61,11 @@ static func height_m(kind: Kind) -> float:
 static func build(piece: Node3D, kind: Kind) -> Node3D:
 	if kind == Kind.LATTICE:
 		return LandmarkDressing.model(piece, LATTICE_MODEL, VOXEL_M)
-	if CuteLook.enabled():
-		var file := "lab_quarter_" + str(Kind.keys()[kind]).to_lower()
-		var model := LandmarkDressing.model(piece, file, VOXEL_M)
-		if model != null:
-			model.name = "Tower_%s" % Kind.keys()[kind]
-			return model
+	var file := "lab_quarter_" + str(Kind.keys()[kind]).to_lower()
+	var model := LandmarkDressing.model(piece, file, VOXEL_M)
+	if model != null:
+		model.name = "Tower_%s" % Kind.keys()[kind]
+		return model
 	var tower := MeshInstance3D.new()
 	tower.name = "Tower_%s" % Kind.keys()[kind]
 	tower.mesh = mesh(kind)
