@@ -57,7 +57,7 @@ static func outline(cell: Vector2i, slick: Array[Vector2i]) -> PackedVector2Arra
 					calm = minf(calm, smoothstep(0.0, 0.7, from_end))
 					continue
 				var corner: int = side if end == 0 else (side + 1) % 4
-				var bend: float = lerpf(0.75, 1.25, _pick(cell, 40 + corner))
+				var bend: float = lerpf(0.75, 1.2, _pick(cell, 40 + corner))
 				if from_end < bend:
 					var hub: Vector2 = way * (HALF - bend) + ahead * (HALF - bend) * (-1.0 if end == 0 else 1.0)
 					normal = (at - hub).normalized()
