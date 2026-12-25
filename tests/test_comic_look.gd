@@ -12,6 +12,9 @@ const SHARED: Array[String] = ["SaveGame", "FarmSync", "GameState", "CoopSync"]
 
 # Cleanup stays in the caller, so an error inside a check cannot leak its settings file.
 func _with_settings(check: Callable) -> String:
+	# The gate still runs every file with the old look too, where a camera has no cute pass. The runner sets this
+	# again before the next test.
+	CuteLook._forced = 1
 	var previous: String = GameSettings.path
 	var sharpness: float = (Engine.get_main_loop() as SceneTree).root.scaling_3d_scale
 	GameSettings.path = "user://test_comic_look.cfg"
@@ -492,6 +495,8 @@ func _press_all(patch: ComicPatch) -> String:
 		if (patch._split != null) != on or not patch._keys.text.contains("F2  Compare with and without: %s\n" % ("On" if on else "Off")):
 			return "F2 does not turn the split screen %s" % ("on" if on else "off")
 		problem = _wrong_cute_pass(patch.camera, ComicPatch.MAIN_LAYER, false)
+		if problem == "" and (_quads(patch.camera) != 1 or not patch.look.visible):
+			problem = "%d comic passes on the main camera, visible %s" % [_quads(patch.camera), patch.look.visible]
 		if on and problem == "":
 			problem = _wrong_plain_side(patch)
 		if problem != "":
