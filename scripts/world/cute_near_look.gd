@@ -29,8 +29,8 @@ const DEEP := Color("#236C80")
 ## reach, and the spokes its stones stand on.
 const SPRING_LIFT_M: float = 0.06
 const SPRING_REACH_M: float = 2.6
-const SPRING_RINGS: int = 14
-const SPRING_WATER_RINGS: int = 6
+const SPRING_RINGS: int = 11
+const SPRING_WATER_RINGS: int = 4
 const SPRING_STONES: Array[int] = [8, 37, 62, 80]
 
 const WATER_CODE: String = """

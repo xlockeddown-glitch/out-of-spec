@@ -8,7 +8,7 @@ extends RefCounted
 const MARGIN_M: float = 0.02
 ## The foot runs on this far under the ground at the rock's middle, for the low side of a slope.
 const BURIED_M: float = 0.6
-const AROUND: int = 30
+const AROUND: int = 24
 const DUST := Color("#C98B62")
 const SEAM := Color("#7E4A4C")
 const PALE := Color("#FFC08A")
@@ -96,13 +96,15 @@ static func _hump(points: PackedVector3Array, tints: PackedColorArray, tool: Sur
 	var tilt := Vector2(hump[7], hump[8]) * size.y * 0.5
 	var high: float = float(hump[4]) * size.y
 	# Broad worn faces, as shares of the half width.
+	var faces := PackedVector2Array()
+	for face: int in 6:
+		faces.append(Vector2.from_angle(TAU * (face + 0.55 * _pick(key, face)) / 6.0) / (0.86 + 0.14 * _pick(key, face + 10)))
 	var outline := PackedVector2Array()
 	for i: int in AROUND:
 		var way := Vector2.from_angle(TAU * i / AROUND)
 		var sum: float = 0.0
-		for face: int in 6:
-			var toward: float = maxf(way.dot(Vector2.from_angle(TAU * (face + 0.55 * _pick(key, face)) / 6.0)), 0.0) / (0.86 + 0.14 * _pick(key, face + 10))
-			sum += pow(toward, 9.0)
+		for face: Vector2 in faces:
+			sum += pow(maxf(way.dot(face), 0.0), 9.0)
 		outline.append(way / pow(sum, 1.0 / 9.0))
 	# Three chips off the shoulders. Their planes lean outward and up.
 	var chips: Array[Plane] = []
