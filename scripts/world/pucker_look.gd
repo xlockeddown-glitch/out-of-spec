@@ -1094,6 +1094,7 @@ static func _blue_fan() -> ArrayMesh:
 		# The water thins to nothing toward any bare spot next to it, so no edge shows on the bank.
 		var lowest: float = clears[i]
 		for step: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
+			@warning_ignore("integer_division")
 			var row: int = i / stride + step.y
 			var col: int = i % stride + step.x
 			if row >= 0 and row <= BLUE_ROWS and col >= 0 and col < stride:
@@ -1107,8 +1108,8 @@ static func _blue_fan() -> ArrayMesh:
 			var ids: Array[int] = [row * stride + col, row * stride + col + 1, (row + 1) * stride + col + 1, (row + 1) * stride + col]
 			var at := PackedVector2Array()
 			var colors := PackedColorArray()
-			# A quad goes where the ground is near the fan or none of it holds water. Every corner of
-			# an open edge is next to a bare spot, so the water there is 0.
+			# A quad is left out if the ground comes up to the fan at any corner, or if it holds no
+			# water at all. Every corner of an open edge is next to such a spot, so the water there is 0.
 			var wet: bool = true
 			var seen: bool = false
 			for id: int in ids:
