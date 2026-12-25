@@ -175,7 +175,7 @@ func test_each_kind_of_rock_is_there_and_out_of_the_way() -> String:
 
 func test_it_is_the_same_every_time() -> String:
 	return await _scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
-		var again: Array = UmbraGround.new(post, scene.area).ground()[0].surface_get_arrays(0)
+		var again: Array = UmbraGround.new(post, scene.area).ground().surface_get_arrays(0)
 		var shown: Array = _shown(place, "Ground").mesh.surface_get_arrays(0)
 		for which: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
 			if again[which] != shown[which]:

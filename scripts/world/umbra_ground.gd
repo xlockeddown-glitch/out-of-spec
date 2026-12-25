@@ -156,12 +156,13 @@ func _put(kind: int, at: Vector2, wide: float, rng: RandomNumberGenerator) -> vo
 
 # --- The ground ------------------------------------------------------------------------
 
-static func lines() -> PackedFloat32Array:
+## The grid's lines along one side: fine to FINE_M out, then each step `wider` times the last.
+static func lines(fine: float = STEP_M, wider: float = 1.2) -> PackedFloat32Array:
 	var half := PackedFloat32Array([0.0])
-	var step: float = STEP_M
+	var step: float = fine
 	while half[-1] < UmbraStonePlace.GROUND_HALF_M:
 		if half[-1] >= UmbraStonePlace.FINE_M:
-			step *= 1.2
+			step *= wider
 		half.append(half[-1] + step)
 	var out := PackedFloat32Array()
 	for i: int in range(half.size() - 1, 0, -1):
@@ -170,8 +171,30 @@ static func lines() -> PackedFloat32Array:
 	return out
 
 
-## The drawn ground, and the bare height() of the same points for the body under the feet: [ArrayMesh, ArrayMesh].
-func ground() -> Array[ArrayMesh]:
+## The body under the feet: bare height() on a grid of its own, for the drifts are for the eye.
+func solid() -> ConcavePolygonShape3D:
+	var axis: PackedFloat32Array = lines(0.5, 1.16)
+	var verts := PackedVector3Array()
+	for z: float in axis:
+		for x: float in axis:
+			verts.append(Vector3(x, UmbraStonePlace.height(Vector2(x, z), _post), z))
+	return _mesh(verts, _grid(axis.size())).create_trimesh_shape()
+
+
+static func _grid(n: int) -> PackedInt32Array:
+	var index := PackedInt32Array()
+	index.resize((n - 1) * (n - 1) * 6)
+	var next: int = 0
+	for j: int in n - 1:
+		for i: int in n - 1:
+			var a: int = j * n + i
+			for corner: int in [a, a + 1, a + n + 1, a, a + n + 1, a + n]:
+				index[next] = corner
+				next += 1
+	return index
+
+
+func ground() -> ArrayMesh:
 	var axis: PackedFloat32Array = lines()
 	var n: int = axis.size()
 	var verts := PackedVector3Array()
@@ -195,16 +218,6 @@ func ground() -> Array[ArrayMesh]:
 			var crest: float = 1.0 - absf(_swell.get_noise_2d(along * 2.3, across * 0.9 + 30.0)) * 2.6
 			lift[k] = clampf(crest, 0.0, 1.0) * (1.0 - 0.75 * bed) + bed * (0.25 + 0.4 * _fine.get_noise_2dv(at * 1.8))
 	_lay_dust(axis, lift, dust)
-	var index := PackedInt32Array()
-	index.resize((n - 1) * (n - 1) * 6)
-	var next: int = 0
-	for j: int in n - 1:
-		for i: int in n - 1:
-			var a: int = j * n + i
-			for corner: int in [a, a + 1, a + n + 1, a, a + n + 1, a + n]:
-				index[next] = corner
-				next += 1
-	var under: ArrayMesh = _mesh(verts, index)
 	var rough := PackedFloat32Array()
 	rough.resize(n * n)
 	var tints := PackedColorArray()
@@ -230,7 +243,7 @@ func ground() -> Array[ArrayMesh]:
 			var south: int = mini(j + 1, n - 1)
 			normals[j * n + i] = Vector3((rough[j * n + west] - rough[j * n + east]) / (axis[east] - axis[west]), 1.0,
 				(rough[north * n + i] - rough[south * n + i]) / (axis[south] - axis[north])).normalized()
-	return [_mesh(verts, index, normals, tints, stones), under]
+	return _mesh(verts, _grid(n), normals, tints, stones)
 
 
 static func _mesh(verts: PackedVector3Array, index: PackedInt32Array, normals := PackedVector3Array(),

@@ -222,10 +222,9 @@ func _finish(st: SurfaceTool, node_name: String) -> MeshInstance3D:
 
 func _build_ground() -> void:
 	_form = UmbraGround.new(post, _scene.area)
-	var made: Array[ArrayMesh] = _form.ground()
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
-	ground.mesh = made[0]
+	ground.mesh = _form.ground()
 	ground.material_override = ground_mat
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ground)
@@ -238,7 +237,7 @@ func _build_ground() -> void:
 	body.name = "GroundBody"
 	body.collision_mask = 0
 	var shape := CollisionShape3D.new()
-	shape.shape = made[1].create_trimesh_shape()  # Bare height(): the drifts are for the eye.
+	shape.shape = _form.solid()
 	body.add_child(shape)
 	add_child(body)
 
