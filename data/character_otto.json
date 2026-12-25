@@ -1,5 +1,5 @@
 {
-  "_note": "[PLACEHOLDER] Character writing for the Hullabaloo Run. Age: 71.",
+  "_note": "Character writing for the Hullabaloo Run. Age: 71. The lines were finished in slice 674.",
   "id": "otto",
   "name": "Ottoline “Otto” Marsh-Yeboah",
   "role": "Retired metrologist at the Prove-It Bench",
@@ -146,14 +146,14 @@
   },
   "quests": [],
   "stages": {
-    "met_bunting": "[PLACEHOLDER] Don't tell me what the box says. Tell me what the box did. Go see Fizz for a free sample.",
-    "sampled": "[PLACEHOLDER] You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
-    "read_two": "[PLACEHOLDER] Use that line to correct the third bath. Then check the repeat reading.",
-    "told_fizz": "[PLACEHOLDER] Try this scale and clock. And the gray box. Open it last.",
-    "three_boxes": "[PLACEHOLDER] Test the scale and the clock in either order. Open the gray box last.",
-    "scale_done": "[PLACEHOLDER] Now try the clock against relay time.",
-    "clock_done": "[PLACEHOLDER] Open the gray box now. See whether the handwritten label holds up.",
-    "gray_done": "[PLACEHOLDER] No claim, no color, handwritten. Of course it's the good one. Pin its Truth Stamp on the Brag Shelf.",
-    "shelved": "[PLACEHOLDER] A good claim is one you can check."
+    "met_bunting": "Every box here is very sure of itself. Go see Fizz for a free sample, and we'll find out.",
+    "sampled": "You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
+    "read_two": "Use that line to correct the third bath. Then check the repeat reading.",
+    "told_fizz": "Try this scale and clock. And the gray box. Open it last.",
+    "three_boxes": "Test the scale and the clock in either order. Open the gray box last.",
+    "scale_done": "Now try the clock against relay time.",
+    "clock_done": "Open the gray box now. See whether the handwritten label holds up.",
+    "gray_done": "No claim, no color, handwritten. Of course it's the good one. Pin its Truth Stamp on the Brag Shelf.",
+    "shelved": "A good claim is one you can check."
   }
 }

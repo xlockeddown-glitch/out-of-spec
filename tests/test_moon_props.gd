@@ -1,6 +1,6 @@
 extends RefCounted
-## The moons' and the belt's props in the cute look (slice 495): each one mesh built in code, shared by every
-## hub that stands one, with no collision of its own, and the classic look untouched.
+## The moons' and the belt's props (slice 495): each one mesh built in code, shared by every
+## hub that stands one, with no collision of its own, over old pieces that stay for their names and solids but are not seen.
 
 const Look: GDScript = preload("res://tests/helpers/look.gd")
 ## Where each hub puts its new props (names are the look nodes MoonProps adds).
@@ -43,6 +43,40 @@ const OLD: Dictionary = {
 		"CanLook": [["CanPlinth"], []], "BenchLook": [["BalanceBench"], []], "ConsoleDesk/ConsoleLook": [["Desk"], []],
 	},
 }
+## The old pieces standing unseen on each deck, by name, and how many unnamed flat ones lie with them. A piece missing here is
+## one that is seen; the cache's open lid comes and goes with the day, so it is left out.
+const UNSEEN: Dictionary = {
+	&"phobos": [["Crater", "DeckPlate", "HatchLid", "HatchPlate", "ResearchDesk", "ResearchScreen", "Station", "StationDome", "StationDoor"], 3],
+	&"deimos": [["Crater", "DeckPlate", "DeepHatchCollar", "DeepHatchLid", "DeepHatchPlate", "Dust", "HabBody", "HabDish", "HabDoor", "HabPortA", "HabRoof", "HabSkirt",
+		"PodGlass", "PodShell", "PodWarmth"], 5],
+	&"belt": [["BalanceBench", "BalanceMass", "BalanceSpring", "CanBody", "CanPlinth", "CanWindow", "ClaimHatch", "DeckPlate", "DeckRock", "HabBody", "HabDish", "HabDoor",
+		"HabMast", "HabRoof", "HabWindow", "RedTag", "RimEast", "RimNorth", "RimSouth", "RimWest", "ScaleHook", "ShopCounter", "Shop_anchor_line", "Shop_shielded_bag",
+		"Shop_suit_clip"], 0],
+	&"frostline": [["BalanceBench", "BalanceMass", "BalanceSpring", "BoardTrim", "CanBody", "CanPlinth", "CanWindow", "DeckPlate", "DeckRock", "DepthHatch", "RedTag",
+		"RimEast", "RimNorth", "RimSouth", "RimWest", "ScaleHook", "ShelterBack", "ShelterEast", "ShelterFloor", "ShelterLintel", "ShelterWest", "ShopCounter",
+		"Shop_heater", "Shop_ice_cleats", "Shop_shielded_bag"], 0],
+}
+## Where each hub's console desk stands (its middle), and the one box that stops the walker there.
+const CONSOLE_AT: Dictionary = {
+	&"phobos": Vector3(-6.0, 0.5, 3.0), &"deimos": Vector3(-6.0, 0.5, 3.0), &"belt": Vector3(-6.0, 0.5, 3.0), &"frostline": Vector3(-6.0, 0.5, 3.0),
+	&"hullabaloo": Vector3(16.829, 0.500, -12.021), &"own_moon": Vector3(-10.400, 3.743, 5.600),
+}
+const CONSOLE_SIZE := Vector3(1.4, 1.0, 0.7)
+## The only solids the props bring along: hub -> name -> [middle, drum radius, drum height].
+const EXTRA_SOLIDS: Dictionary = {
+	&"belt": { "BarrelWestSolid": [Vector3(6.5, 0.475, -8.95), 0.42, 0.95], "BarrelEastSolid": [Vector3(13.5, 0.425, -8.9), 0.4, 0.85] },
+}
+## The chair stands beside the pod, clear of the path to it.
+const CHAIR_AT := Vector3(17.16, 0.0, -2.0)
+## The cache on Deimos: its middle, and the old crates and straps that stand in for a missing model file.
+const CACHE_AT := Vector3(10.0, 0.0, -8.0)
+const CACHE_OLD: Dictionary = {
+	"CrateA": Vector3(9.3, 0.5, -8.0), "CrateB": Vector3(10.7, 0.45, -7.8), "CrateC": Vector3(10.65, 0.4, -8.85), "CacheDress": Vector3(10.0, 0.0, -8.0),
+}
+## The ship on the long-haul decks, and the gantry past its far side from where you land, so it hides none of it.
+const SHIP_AT := Vector3(-14.0, 0.0, 1.0)
+const GANTRY_AT := Vector3(-21.2, 2.0, 1.0)
+const GANTRY_SIZE := Vector3(0.6, 4.0, 5.0)
 ## The ground, and how far above it a prop's lowest point may sit (the cache dressing wraps crates, so it starts higher).
 const GROUND_SLACK_M: float = 0.06
 const TALLEST_M: float = 8.0
@@ -126,30 +160,161 @@ func test_the_consoles_keep_their_solid_and_the_own_moon_keeps_its_console() -> 
 		return problem) as String
 
 
-func test_the_classic_look_has_none_of_it() -> String:
-	return Look.with_look(false, func() -> String:
+func test_the_old_pieces_stay_unseen_under_the_new_ones() -> String:
+	return Look.with_look(true, func() -> String:
 		var problem: String = ""
-		for path: String in PLACES:
+		for hub_id: StringName in UNSEEN:
+			var path: String = HUBS[hub_id]
 			var hub: PhobosHub = _open(path)
-			for node_path: String in PLACES[path]:
-				if hub.get_node_or_null(node_path) != null:
-					problem = "%s: %s shows in the classic look." % [path, node_path]
-			if not (hub.get_node("ConsoleDesk/Desk") as MeshInstance3D).visible:
-				problem = "%s: the classic console is hidden." % path
-			# Every old box is still shown, no little solid came along, and the pod's solid is its old 1.6 m.
+			var hidden: Array[String] = []
+			var unnamed: int = 0
+			for child: Node in hub.get_children():
+				if not child is Node3D or (child as Node3D).visible or child.name == &"CacheOpened":
+					continue
+				if not String(child.name).begins_with("@"):
+					hidden.append(String(child.name))
+				elif child is MeshInstance3D:
+					unnamed += 1
+			hidden.sort()
+			var row: Array = UNSEEN[hub_id]
+			if hidden != Array(row[0], TYPE_STRING, &"", null) or unnamed != int(row[1]):
+				problem = "%s: unseen are %s and %d unnamed." % [hub_id, hidden, unnamed]
+			# Every old piece a new one stands in for is still there, unseen but for the board's panel and the cache's crates.
 			for look_name: String in (OLD[path] as Dictionary):
 				for old_name: String in ((OLD[path] as Dictionary)[look_name] as Array)[0]:
 					var old_node := hub.find_child(old_name, true, false) as Node3D
-					if old_node == null or not old_node.visible:
-						problem = "%s: the old %s is not shown in the classic look." % [path, old_name]
-			for extra: String in ["BarrelWestSolid", "BarrelEastSolid", "LoneChairSolid"]:
-				if hub.find_child(extra, true, false) != null:
-					problem = "%s: %s shows in the classic look." % [path, extra]
-			var classic_pod := _pod_box(hub)
-			if classic_pod != null and not (is_equal_approx(classic_pod.size.x, POD_WIDTH_M) and is_equal_approx(classic_pod.size.z, POD_DEPTH_M)):
-				problem = "%s: the classic pod solid is %s." % [path, classic_pod.size]
+					if old_node == null:
+						problem = "%s: the old %s is gone." % [hub_id, old_name]
+					elif old_node.visible != (old_name == "BoardPanel" or old_name.begins_with("Crate")):
+						problem = "%s: the old %s is %s." % [hub_id, old_name, "seen" if old_node.visible else "unseen"]
 			_drop(hub)
 		return problem) as String
+
+
+## One console, one box: the old desk's. The own moon keeps the plain console, all of it seen; every other hub has the new one only.
+func test_each_console_is_one_solid_and_only_the_own_moons_old_one_is_seen() -> String:
+	return Look.with_look(true, func() -> String:
+		var problem: String = ""
+		for hub_id: StringName in HUBS:
+			var hub: PhobosHub = _open(HUBS[hub_id] as String)
+			var plain: bool = hub_id == &"own_moon"
+			var desk_at: Vector3 = CONSOLE_AT[hub_id]
+			var pieces: int = 0
+			for child: Node in hub.get_node("ConsoleDesk").get_children():
+				if child is MeshInstance3D and child.name != &"ConsoleLook":
+					pieces += 1
+					if (child as MeshInstance3D).visible != plain:
+						problem = "%s: the console's old %s is %s." % [hub_id, child.name, "unseen" if plain else "seen"]
+			if pieces != 10:
+				problem = "%s: the old console has %d pieces." % [hub_id, pieces]
+			var look := hub.get_node_or_null("ConsoleDesk/ConsoleLook") as MeshInstance3D
+			if (look == null) != plain or (look != null and not look.is_visible_in_tree()):
+				problem = "%s: the new console is wrong." % hub_id
+			var boxes: Array[CollisionShape3D] = []
+			for body: Node in hub.find_children("*", "StaticBody3D", true, false):
+				for holder: Node in body.find_children("*", "CollisionShape3D", true, false):
+					var away: Vector3 = (holder as Node3D).global_position - desk_at
+					if Vector2(away.x, away.z).length() < 1.5:
+						boxes.append(holder as CollisionShape3D)
+			if boxes.size() != 1:
+				problem = "%s: %d solids stand at the console." % [hub_id, boxes.size()]
+			elif boxes[0].global_position.distance_to(desk_at) > 0.002 or not (boxes[0].shape is BoxShape3D) or not (boxes[0].shape as BoxShape3D).size.is_equal_approx(CONSOLE_SIZE):
+				problem = "%s: the console's solid changed." % hub_id
+			_drop(hub)
+		return problem) as String
+
+
+## The barrels and the lone chair stand on one deck each, at their own spots; the chair's solid is the pod's, never one of its own.
+func test_the_extra_solids_and_the_chair_stand_on_their_own_deck_only() -> String:
+	return Look.with_look(true, func() -> String:
+		var problem: String = ""
+		for hub_id: StringName in HUBS:
+			var hub: PhobosHub = _open(HUBS[hub_id] as String)
+			var wanted: Dictionary = EXTRA_SOLIDS.get(hub_id, {})
+			for extra: String in ["BarrelWestSolid", "BarrelEastSolid", "LoneChairSolid"]:
+				var body := hub.find_child(extra, true, false) as StaticBody3D
+				if (body != null) != wanted.has(extra):
+					problem = "%s: %s is %s." % [hub_id, extra, "missing" if body == null else "there"]
+				elif body != null:
+					var row: Array = wanted[extra]
+					var holders: Array[Node] = body.find_children("*", "CollisionShape3D", true, false)
+					var drum: CylinderShape3D = (holders[0] as CollisionShape3D).shape as CylinderShape3D if holders.size() == 1 else null
+					if drum == null or not is_equal_approx(drum.radius, row[1]) or not is_equal_approx(drum.height, row[2]):
+						problem = "%s: %s changed its shape." % [hub_id, extra]
+					elif not (holders[0] as Node3D).global_position.is_equal_approx(row[0]):
+						problem = "%s: %s moved to %s." % [hub_id, extra, (holders[0] as Node3D).global_position]
+			var chair := hub.find_child("LoneChair", true, false) as Node3D
+			if (chair != null) != (hub_id == &"deimos"):
+				problem = "%s: the lone chair is %s." % [hub_id, "missing" if chair == null else "there"]
+			elif chair != null and not chair.global_position.is_equal_approx(CHAIR_AT):
+				problem = "%s: the lone chair moved to %s." % [hub_id, chair.global_position]
+			_drop(hub)
+		return problem) as String
+
+
+func test_the_gantry_stands_past_the_ship_and_never_before_it() -> String:
+	return Look.with_look(true, func() -> String:
+		var problem: String = ""
+		for hub_id: StringName in [&"belt", &"frostline"]:
+			var hub: BeltHub = _open(HUBS[hub_id] as String) as BeltHub
+			var gantry := hub.get_node("DockGantry") as MeshInstance3D
+			var solids: Array[Node] = gantry.find_children("*", "CollisionShape3D", true, false)
+			if not hub.shuttle.global_position.is_equal_approx(SHIP_AT):
+				problem = "%s: the ship moved to %s." % [hub_id, hub.shuttle.global_position]
+			elif not gantry.global_position.is_equal_approx(GANTRY_AT):
+				problem = "%s: the gantry moved to %s." % [hub_id, gantry.global_position]
+			elif solids.size() != 1 or not (solids[0] as Node3D).global_position.is_equal_approx(GANTRY_AT) or not ((solids[0] as CollisionShape3D).shape as BoxShape3D).size.is_equal_approx(GANTRY_SIZE):
+				problem = "%s: the gantry's solid changed." % hub_id
+			# The old box is drawn no more: two posts and a header in its place.
+			elif gantry.mesh != null or gantry.find_children("*", "MeshInstance3D", true, false).size() < 3:
+				problem = "%s: the gantry is not the framed one." % hub_id
+			var signs: int = 0
+			for child: Node in hub.get_children():
+				if child is Label3D and (child as Label3D).text == "DOCK":
+					signs += 1
+					if not (child as Label3D).position.is_equal_approx(GANTRY_AT + Vector3(0.0, 2.9, 0.0)):
+						problem = "%s: the dock's sign moved to %s." % [hub_id, (child as Label3D).position]
+			if signs != 1:
+				problem = "%s: %d dock signs." % [hub_id, signs]
+			_drop(hub)
+		return problem) as String
+
+
+## The cache is always seen as one thing: its model where the file is there, else the old crates with their straps, in the same place.
+func test_the_cache_stands_with_or_without_its_model_file() -> String:
+	var files: String = CaveProps.folder
+	var problem: String = _cache_problem(true)
+	if problem == "":
+		CaveProps.folder = "res://no_such_folder/"
+		CaveProps._read.clear()
+		problem = _cache_problem(false)
+	CaveProps.folder = files
+	CaveProps._read.clear()
+	return problem
+
+
+func _cache_problem(has_file: bool) -> String:
+	return Look.with_look(true, func() -> String:
+		var problem: String = ""
+		var hub: PhobosHub = _open("res://scenes/deimos_hub.tscn")
+		var art := hub.get_node_or_null("CacheArt") as Node3D
+		if (art != null) != has_file:
+			problem = "the cache's model is %s." % ("missing" if has_file else "there with no file")
+		elif has_file and (not art.position.is_equal_approx(CACHE_AT) or not _is_drawn(art.get_node("Body"))):
+			problem = "the cache's model is not seen at its place."
+		for old_name: String in CACHE_OLD:
+			var old := hub.get_node_or_null(old_name) as Node3D
+			if old == null or not old.position.is_equal_approx(CACHE_OLD[old_name]):
+				problem = "the cache's %s is not at its place." % old_name
+			elif _is_drawn(old) == has_file:
+				problem = "the cache's %s is %s." % [old_name, "drawn through the model" if has_file else "not drawn, so nothing stands there"]
+		_drop(hub)
+		return problem) as String
+
+
+func _is_drawn(node: Node) -> bool:
+	var piece := node as MeshInstance3D
+	return piece != null and piece.mesh != null and piece.is_visible_in_tree() and piece.layers != 0
 
 
 ## The pod's solid grows only by the chair's reach, to the east: the intended size, so any other widening fails.

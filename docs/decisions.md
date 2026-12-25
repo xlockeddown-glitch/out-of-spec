@@ -4136,3 +4136,28 @@ The game has one look, the cute one. The "Classic look" switch is gone from the 
 - Nothing new is made or tested for the plain look. Tests run once, in the cute look.
 - `cute_look=0` on the command line still draws the plain look while its code is taken out in slices of its own.
 - "Reduced effects" stays. It is about comfort and speed, not style.
+
+## 2026-12-24 - Pucker Lake's words are finished (slice 673)
+
+The Pucker Lake quest line is the first to lose its draft tags. Lines that were already good kept every word; 42 were made shorter, clearer or funnier.
+
+- No key, field, number or fact changed, and the story is the same.
+- `tests/test_pucker_words.gd` keeps the tag out, checks each line's fields, and checks that no hint gives its answer.
+- Notes about tuning numbers in `data/pucker.json` keep the tag, because those numbers are still open. The player never sees them.
+- Odile's everyday talk in `data/character_odile.json` is still a draft, for a later slice.
+
+## 2026-12-24 - Everyday talk is finished (slice 674)
+
+The everyday lines of all fifteen people with a `data/character_*.json` file have lost their draft tags, Odile's too. Lines that were already good kept every word; 61 were made clearer, funnier or more like the person who says them.
+
+- No key, number, mood, reward or story fact changed, and nobody says a line at a new time.
+- `tests/test_character_words.gd` keeps the tag out, checks the fields and percent signs in each line, and lets no two people share a spoken line.
+- Six `_note` lines about writing and tuning keep the tag, because those numbers are still open. The player never sees them.
+
+## 2026-12-24 - Dispatches are finished (slice 675)
+
+All 175 draft lines in `data/dialogue_dispatches.json` have lost their draft tags: job offers, thank-yous, reminders, the export launch and the long recalibration. Lines that were already good kept every word; 31 were made clearer, funnier or more like the person who says them.
+
+- Five offers now say what their quest asks for: calibrations that are traceable, on time and not made before half the interval has run (two offers), balance samples on three different days, supplies for a night at the ice camp (and a heat cartridge only once the pack runs cold), and moving in and fitting out for the bigger lab.
+- `tests/test_dispatch_words.gd` keeps the tag out, checks the marks the code fills in, lets no two people share a line, and holds the counts, pay, depths and lab levels in the lines to those in the game's data.
+- The Pucker Lake entries in `docs/canon.md` lost their tags too, because Odile's lines were finished in slice 674.

@@ -3,8 +3,8 @@ extends Node3D
 ## The shuttle, the same one at Phobos, Deimos, the Belt, Frostline and the farm's Landing
 ## Field (slice 413). The origin is the pad's centre on the ground and the door side is +Z.
 ## The collision boxes stay on the pad and never move; everything seen of the ship is under
-## `Flyer`, which breathes, lands and takes off. The cute look shows CUTE_SHIP (nose +X), and
-## the classic look, or a missing file, the boxes this ship always was (nose -X).
+## `Flyer`, which breathes, lands and takes off. It shows CUTE_SHIP (nose +X), or plain boxes
+## in its place (nose -X) while that file is missing.
 ##
 ## Only a show: nothing here books, times or ends a trip. With reduced effects on, a flight
 ## is over as soon as it is asked for, nothing blinks or breathes, and the door snaps.
@@ -23,6 +23,9 @@ const CUTE_PAD: String = "res://assets/voxels_cute/env_shuttle_pad.glb"
 const CUTE_DRIFT: String = "res://assets/voxels_cute/env_shuttle_drift.glb"
 ## What it wears at each stop: one part `hat_<stop>` for each, and what glows on it.
 const CUTE_HATS: String = "res://assets/voxels_cute/env_shuttle_hats.glb"
+
+## The folder those models are looked for in. Tests point this somewhere else.
+static var folder: String = "res://assets/voxels_cute/"
 
 # --- What the model's parts do. Metres in the ship's own frame; tune these to the art. ---
 ## The door: hinged along its foot, modelled shut, and folded out and down until its far
@@ -97,11 +100,11 @@ const LAND_DUST_AT: float = 0.6
 const STEP_MAX_S: float = 0.05
 const DUST_MOON := Color(0.78, 0.75, 0.70)
 const DUST_FARM := Color(0.95, 0.76, 0.60)
-## How much darker the cute look's dust puffs are at their foot: they are drawn unlit, so they
+## How much darker the dust puffs are at their foot: they are drawn unlit, so they
 ## stay pale in the ship's own shadow, with their roundness painted on.
 const DUST_SHADE: float = 0.45
 
-## The hull's collision, and the classic look's boxes: name -> [centre, size].
+## The hull's collision, and what stands in for a missing model: name -> [centre, size].
 const BOXES: Dictionary[String, Array] = {
 	"ShuttleBody": [Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.2, 3.6)],
 	"ShuttleCockpit": [Vector3(-5.2, 1.9, 0.0), Vector3(2.0, 2.0, 2.6)],
@@ -144,8 +147,8 @@ var _dust_due: bool = false
 var _posed: Array = []
 
 
-## Parks a shuttle on the pad at `at`. `solid` gives it the hull's collision boxes, and in
-## the cute look the dock beside it. The colours are the classic look's.
+## Parks a shuttle on the pad at `at`. `solid` gives it the hull's collision boxes and
+## the dock beside it. The colours are for the boxes that stand in for a missing model.
 static func add(parent: Node3D, at: Vector3, hull_col: Color, wing_col: Color, solid: bool = true) -> ShuttleModel:
 	var ship := ShuttleModel.new()
 	ship.name = "Shuttle"
@@ -162,11 +165,10 @@ func _build(hull_col: Color, wing_col: Color, solid: bool) -> void:
 	flyer = Node3D.new()
 	flyer.name = "Flyer"
 	add_child(flyer)
-	if CuteLook.enabled():
-		_shadow = CuteLook.add_blob_shadow(self, SHADOW_HALF, SHADOW_ALPHA, SHADOW_LIFT_M)
+	_shadow = CuteLook.add_blob_shadow(self, SHADOW_HALF, SHADOW_ALPHA, SHADOW_LIFT_M)
 	var ship: Node3D = cute(CUTE_SHIP)
 	if ship == null:
-		_build_classic(hull_col, wing_col)
+		_build_stand_in(hull_col, wing_col)
 		return
 	use_model(ship)
 	var dock: Node3D = cute(CUTE_DOCK) if solid else null
@@ -176,11 +178,16 @@ func _build(hull_col: Color, wing_col: Color, solid: bool) -> void:
 		add_child(dock)
 
 
-## An instance of a cute model, or null in the classic look or while the file is not there.
+## Whether one of the models above is there.
+static func has_model(path: String) -> bool:
+	return ResourceLoader.exists(folder + path.get_file())
+
+
+## An instance of one of the models above, or null while its file is not there.
 static func cute(path: String) -> Node3D:
-	if not CuteLook.enabled() or not ResourceLoader.exists(path):
+	if not has_model(path):
 		return null
-	var scene := load(path) as PackedScene
+	var scene := load(folder + path.get_file()) as PackedScene
 	var model: Node3D = scene.instantiate() as Node3D if scene != null else null
 	if model != null:
 		_show_paint(model)
@@ -213,7 +220,8 @@ func _collider(part: String) -> StaticBody3D:
 	return body
 
 
-func _build_classic(hull_col: Color, wing_col: Color) -> void:
+## The boxes a player sees while the ship's model is missing.
+func _build_stand_in(hull_col: Color, wing_col: Color) -> void:
 	for part: String in BOXES:
 		var col: Color = hull_col if part == "ShuttleBody" else MoonLook.COCKPIT_GLASS if part == "ShuttleCockpit" else wing_col
 		var box: MeshInstance3D = TunnelLook.part(TunnelLook.box(BOXES[part][1]), BOXES[part][0], TunnelLook.flat_mat(col))
@@ -223,7 +231,7 @@ func _build_classic(hull_col: Color, wing_col: Color) -> void:
 
 
 ## Fits it out for a stop, `look` being the place's own (one of MoonLook's *_PAD): the dust it
-## blows up and, in the cute look, its hat. The hat flies with it.
+## blows up, and its hat. The hat flies with it.
 func suit(look: Dictionary) -> void:
 	dust_col = look.get("grit", DUST_FARM)
 	var hats: Node3D = cute(CUTE_HATS)
@@ -239,9 +247,17 @@ func suit(look: Dictionary) -> void:
 	flyer.add_child(hats)
 
 
-## Shows `ship` in the Flyer and finds the parts that move. Every part is optional: one the
-## model does not have just does nothing. (A test hands in a stand-in.)
+## Shows `ship` in the Flyer, in place of whatever was there, and finds the parts that move.
+## Every part is optional: one the model does not have just does nothing. (A test hands in a
+## stand-in.)
 func use_model(ship: Node3D) -> void:
+	for old: Node in flyer.get_children():
+		flyer.remove_child(old)
+		old.free()
+	_parts.clear()
+	_rest.clear()
+	_glows.clear()
+	_hold.clear()
 	ship.name = "Ship"
 	ModelSlot.apply_emission(ship, GLOW)
 	flyer.add_child(ship)
@@ -378,7 +394,7 @@ func _door_wanted() -> bool:
 
 
 ## Puts every part where the flight, the door and the clock have it. The clock alone moves
-## nothing with reduced effects on, in the classic boxes or on a ship that is out of sight, so
+## nothing with reduced effects on, in the stand-in boxes or on a ship that is out of sight, so
 ## those are left alone until something else changes.
 func _pose() -> void:
 	var still: bool = GameSettings.reduced_effects()
@@ -391,7 +407,7 @@ func _pose() -> void:
 		_shadow.visible = flyer.visible
 		_shadow.scale = Vector3.ONE * (1.0 - 0.7 * clampf(_height_m / CLIMB_TO_M, 0.0, 1.0))
 	if _parts.is_empty() and _glows.is_empty():
-		return  # the classic boxes only fly
+		return  # the stand-in boxes only fly
 	var breath: float = 0.0 if still or _burn > 0.0 else 0.5 - 0.5 * cos(TAU * _clock_s / BREATH_S)
 	flyer.scale.y = 1.0 + BREATH * breath
 	var open_deg: float = 90.0 + rad_to_deg(asin(clampf((DOOR_HINGE.y - door_rest_m) / DOOR_LENGTH_M, -1.0, 1.0)))
@@ -508,16 +524,10 @@ func _make_dust() -> CPUParticles3D:
 	shrink.add_point(Vector2(0.3, 1.0))
 	shrink.add_point(Vector2(1.0, 0.0))
 	dust.scale_amount_curve = shrink
-	if CuteLook.enabled():
-		var ball: SphereMesh = TunnelLook.sphere(0.45)
-		ball.height = 0.6
-		ball.material = _puff_mat()
-		dust.mesh = ball
-	else:
-		var cube := BoxMesh.new()
-		cube.size = Vector3.ONE * 0.55
-		cube.material = TunnelLook.flat_mat(dust_col)
-		dust.mesh = cube
+	var ball: SphereMesh = TunnelLook.sphere(0.45)
+	ball.height = 0.6
+	ball.material = _puff_mat()
+	dust.mesh = ball
 	return dust
 
 

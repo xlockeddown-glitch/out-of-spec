@@ -4,7 +4,6 @@ extends RefCounted
 ## walker, flights that can be cut short, and swaps that wait for a take-off without ever
 ## losing the player. The ship itself is mostly a stand-in with the same part names.
 
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const SETTINGS: String = "user://test_shuttle_model_settings.cfg"
 const DOOR_EDGE := Vector3(0.6, 0.95 + ShuttleModel.DOOR_LENGTH_M, 2.05)
 
@@ -29,11 +28,19 @@ func _cleanup() -> void:
 	_nodes.clear()
 
 
-## A parked shuttle showing the stand-in model, at `at`.
+## Runs `check` as if the shuttle's model files were missing.
+func _without_models(check: Callable) -> Variant:
+	var was: String = ShuttleModel.folder
+	ShuttleModel.folder = "res://nowhere/"
+	var result: Variant = check.call()
+	ShuttleModel.folder = was
+	return result
+
+
+## A parked shuttle showing the test's own model in place of the real one, at `at`.
 func _ship(at: Vector3 = Vector3.ZERO, solid: bool = true) -> ShuttleModel:
 	var holder: Node3D = _keep(Node3D.new())
-	var ship: ShuttleModel = Look.with_look(false, func() -> ShuttleModel:
-		return ShuttleModel.add(holder, at, Color.WHITE, Color.GRAY, solid))
+	var ship: ShuttleModel = ShuttleModel.add(holder, at, Color.WHITE, Color.GRAY, solid)
 	ship.use_model(_stand_in())
 	ship.set_process(false)  # the test moves the time
 	return ship
@@ -86,22 +93,113 @@ func _tree_lines(node: Node) -> Array[String]:
 	return lines
 
 
-func test_it_is_built_parked_and_the_same_every_time_in_both_looks() -> String:
+## What is wrong with what is seen in the Flyer, or "": the real ship alone, or without its
+## model the hull's boxes alone, each where it belongs.
+func _seen_problem(ship: ShuttleModel, real: bool) -> String:
+	var seen: Array = ship.flyer.get_children().map(func(node: Node) -> String: return String(node.name))
+	if real:
+		var model := ship.flyer.get_node_or_null(^"Ship") as Node3D
+		if seen != ["Ship"] or model.scene_file_path != ShuttleModel.CUTE_SHIP or model.transform != Transform3D.IDENTITY:
+			return "the real ship stands there alone, not %s." % [seen]
+		return ""
+	if seen.size() != ShuttleModel.BOXES.size() + 1 or not seen.has("ShuttleDetail"):
+		return "only the hull's boxes stand in for the ship, not %s." % [seen]
+	for part: String in ShuttleModel.BOXES:
+		var box := ship.flyer.get_node_or_null(part) as MeshInstance3D
+		if box == null or not box.visible or box.position != ShuttleModel.BOXES[part][0] or (box.mesh as BoxMesh).size != ShuttleModel.BOXES[part][1]:
+			return "%s is not drawn in its place." % part
+	return ""
+
+
+func test_it_is_built_parked_and_the_same_every_time_with_or_without_its_model() -> String:
 	var problems: Array[String] = []
-	for cute: bool in [true, false]:
+	for real: bool in [true, false]:
 		var lines: Array = []
 		for i: int in 2:
 			var holder: Node3D = _keep(Node3D.new())
-			var ship: ShuttleModel = Look.with_look(cute, func() -> ShuttleModel:
-				return ShuttleModel.add(holder, Vector3(3.0, 0.0, 2.0), Color.WHITE, Color.GRAY))
+			var build: Callable = func() -> ShuttleModel:
+				return ShuttleModel.add(holder, Vector3(3.0, 0.0, 2.0), Color.WHITE, Color.GRAY)
+			var ship: ShuttleModel = build.call() if real else _without_models(build)
 			lines.append(_tree_lines(ship))
 			if ship.is_flying() or ship.is_away() or ship.is_door_open() or ship.flyer.transform != Transform3D.IDENTITY:
-				problems.append("cute %s: it must be built parked with its door shut." % cute)
-			if ship.flyer.get_child_count() == 0:
-				problems.append("cute %s: there is no ship to see." % cute)
+				problems.append("model %s: it must be built parked with its door shut." % real)
+			var wrong: String = _seen_problem(ship, real)
+			if wrong != "":
+				problems.append("model %s: %s" % [real, wrong])
+			if ship.nose() != (Vector3.RIGHT if real else Vector3.LEFT):
+				problems.append("model %s: its nose points %s." % [real, ship.nose()])
 		if lines[0] != lines[1]:
-			problems.append("cute %s: two builds differ." % cute)
+			problems.append("model %s: two builds differ." % real)
 	_cleanup()
+	return "\n".join(problems)
+
+
+## A model handed to a ship takes the place of the one it had: there is never a second ship.
+func test_a_model_handed_over_replaces_the_old_one() -> String:
+	var ship: ShuttleModel = _ship()
+	var seen: Array[Node] = ship.flyer.get_children()
+	var problem: String = ""
+	if seen.size() != 1 or seen[0].name != &"Ship" or seen[0].scene_file_path != "":
+		problem = "The new model stands there alone: %s" % [seen]
+	else:
+		for part: String in ship._parts:
+			if not seen[0].is_ancestor_of(ship._parts[part]):
+				problem = "%s is not the new model's." % part
+	_cleanup()
+	return problem
+
+
+## Nothing of the old model is kept either: a ship in the air with no power, with its hat on,
+## gets a model that lacks some parts and has others elsewhere. Its parts are posed from where
+## they are on the new one, and only its own lamps are at hand.
+func test_a_model_handed_over_leaves_nothing_of_the_old_one_behind() -> String:
+	var was: String = GameSettings.path
+	_reduced(true)  # a ship that does not change is posed once only: the new model must be, too
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _real_ship()
+	ship.suit(MoonLook.PHOBOS_PAD)
+	ship.lit = false
+	ship.hover(5.0)
+	ship._process(0.05)
+	var old_glows: Array[BaseMaterial3D] = []
+	for glows: Array in ship._glows.values():
+		old_glows.append_array(glows)
+	if ship._hold.is_empty() or not ship._glows.has("emit_hat_phobos") or not ship._parts.has("bubble") or not is_equal_approx(ship._burn, 1.0):
+		problems.append("Setup: the old ship has a hold, a hat with a lamp and a bubble, and is up.")
+	var model: Node3D = _stand_in()
+	for gone: String in ["bubble", "lid_b", "emit_cabin"]:
+		model.get_node(gone).free()
+	(model.get_node(^"legs") as Node3D).position = Vector3(0.0, 0.25, 0.5)
+	ship.use_model(model)
+	var parts: Array = ["door", "emit_flame_a", "emit_flame_b", "emit_thruster_a", "emit_thruster_b", "legs", "lid_a", "pod_a", "pod_b"]
+	for kept: Dictionary in [ship._parts, ship._rest]:
+		var names: Array = kept.keys()
+		names.sort()
+		if names != parts:
+			problems.append("Only the new model's parts are at hand: %s" % [names])
+	var lamps: Array = ship._glows.keys()
+	lamps.sort()
+	if lamps != ["emit_flame_a", "emit_flame_b", "emit_lamp_a", "emit_thruster_a", "emit_thruster_b"]:
+		problems.append("Only the new model's lamps are at hand: %s" % [lamps])
+	for glows: Array in ship._glows.values():
+		if glows.is_empty() or glows.any(func(glow: BaseMaterial3D) -> bool: return old_glows.has(glow)):
+			problems.append("A lamp of the old model is still at hand.")
+	if not ship._hold.is_empty():
+		problems.append("The old hold is still at hand.")
+	# Nothing about the ship has changed, but the new model has yet to be put as the ship is.
+	ship._process(0.05)
+	if not _part(ship, "legs").position.is_equal_approx(Vector3(0.0, 0.8, 0.5)):
+		problems.append("In the air the new legs are tucked up: %s" % _part(ship, "legs").position)
+	if not is_equal_approx(_part(ship, "pod_a").quaternion.get_angle(), deg_to_rad(72.0)):
+		problems.append("The new engines point down.")
+	if not is_equal_approx(_energy(ship, "emit_lamp_a"), 0.18):
+		problems.append("With no power the new lamps are dark: %.2f" % _energy(ship, "emit_lamp_a"))
+	ship.hover(0.0)
+	ship._process(0.05)
+	if not _part(ship, "legs").position.is_equal_approx(Vector3(0.0, 0.25, 0.5)):
+		problems.append("Down again, the new legs are where the new model has them: %s" % _part(ship, "legs").position)
+	_cleanup()
+	_settings_back(was)
 	return "\n".join(problems)
 
 
@@ -251,7 +349,7 @@ func test_the_door_opens_onto_its_step_for_a_walker_and_shuts_behind_them() -> S
 
 ## The real model has every part that the stand-in has, or that part would never move or light up.
 func test_the_model_has_all_the_parts_that_move() -> String:
-	var ship: Node3D = Look.with_look(true, func() -> Node3D: return ShuttleModel.cute(ShuttleModel.CUTE_SHIP))
+	var ship: Node3D = ShuttleModel.cute(ShuttleModel.CUTE_SHIP)
 	if ship == null:
 		return "There is no model."
 	var missing: Array[String] = []
@@ -301,21 +399,23 @@ func test_its_eyes_blink_and_droop_on_a_pad_with_no_power() -> String:
 
 
 ## Every place the shuttle stands has a hat of its own in the file, and the ship wears that
-## one only, lamp and all. It takes off with the ship. None in the classic look.
+## one only, lamp and all. It takes off with the ship. While the hats' file is missing
+## it wears none, and nor do the boxes that stand in for a missing ship.
 func test_it_wears_the_hat_of_the_place_and_takes_it_along() -> String:
 	var problems: Array[String] = []
 	var hats: Array[String] = []
 	for look: Dictionary in [MoonLook.PHOBOS_PAD, MoonLook.DEIMOS_PAD, MoonLook.BELT_PAD, MoonLook.FROST_PAD, MoonLook.FARM_PAD]:
-		for cute: bool in [true, false]:
+		for there: bool in [true, false]:
 			var holder: Node3D = _keep(Node3D.new())
-			var ship: ShuttleModel = Look.with_look(cute, func() -> ShuttleModel:
-				var made: ShuttleModel = ShuttleModel.add(holder, Vector3.ZERO, Color.WHITE, Color.GRAY)
-				made.suit(look)
-				return made)
+			var ship: ShuttleModel = ShuttleModel.add(holder, Vector3.ZERO, Color.WHITE, Color.GRAY)
+			if there:
+				ship.suit(look)
+			else:
+				_without_models(func() -> void: ship.suit(look))
 			var hat: Node = ship.flyer.get_node_or_null(^"Hat")
-			if not cute:
-				if hat != null:
-					problems.append("No hat in the classic look (%s)." % look["hat"])
+			if not there:
+				if hat != null or _seen_problem(ship, true) != "":
+					problems.append("With no hats to wear the ship is as it was (%s)." % look["hat"])
 				continue
 			var worn: Array[String] = []
 			if hat != null:
@@ -329,6 +429,15 @@ func test_it_wears_the_hat_of_the_place_and_takes_it_along() -> String:
 			if worn != ["hat_" + String(look["hat"])]:
 				problems.append("At %s it wears %s." % [look["hat"], worn])
 			hats.append_array(worn)
+		var boxes: ShuttleModel = _without_models(func() -> ShuttleModel:
+			var made: ShuttleModel = ShuttleModel.add(_keep(Node3D.new()) as Node3D, Vector3.ZERO, Color.WHITE, Color.GRAY)
+			var before: Array[String] = _tree_lines(made)
+			made.suit(look)
+			if _tree_lines(made) != before:
+				problems.append("The box ship is as it was before it was fitted out (%s)." % look["hat"])
+			return made)
+		if boxes.flyer.has_node(^"Hat") or _seen_problem(boxes, false) != "":
+			problems.append("The box ship wears no hat (%s): %s" % [look["hat"], _seen_problem(boxes, false)])
 	for hat: String in hats:
 		if hats.count(hat) != 1:
 			problems.append("%s is worn at two places." % hat)
@@ -819,9 +928,8 @@ func test_the_farm_shuttle_makes_way_and_flies_the_others() -> String:
 	if pad.ship.dust_col != ShuttleModel.DUST_FARM:
 		problems.append("The ship is fitted out for the farm.")
 	var on_slab := Vector3(LandingDressing.SLAB_AT.x, pad.landing.slab_top_now(), LandingDressing.SLAB_AT.y)
-	# In the cute look the hubs' round pad lies on the slab, and the ship stands on that.
-	if CuteLook.enabled():
-		on_slab.y += MoonLook.CUTE_PAD_TOP_M * (pad.landing.get_node(^"Deck") as Node3D).scale.y
+	# The hubs' round pad lies on the slab, and the ship stands on that.
+	on_slab.y += MoonLook.CUTE_PAD_TOP_M * (pad.landing.get_node(^"Deck") as Node3D).scale.y
 	if not pad.position.is_equal_approx(on_slab) or not pad.visible or pad.ship.lit != pad.landing.is_lit():
 		problems.append("It stands on the slab, lit when the slab is: %s" % pad.position)
 	if not pad.find_children("*", "CollisionObject3D", true, false).is_empty():
@@ -864,6 +972,27 @@ func test_the_farm_shuttle_makes_way_and_flies_the_others() -> String:
 	return "\n".join(problems)
 
 
+## With no model files there is no round pad on the slab either: the box ship stands right on the
+## slab's own top, in its middle.
+func test_the_farm_shuttle_stands_on_the_bare_slab_without_its_model() -> String:
+	var pad: PadShuttle = _without_models(_farm)
+	var problems: Array[String] = []
+	if pad.landing.has_node(^"Deck") or _seen_problem(pad.ship, false) != "":
+		problems.append("Setup: a box ship and no round pad. %s" % _seen_problem(pad.ship, false))
+	var slab := pad.landing.get_node(^"Slab") as MeshInstance3D
+	var drawn: AABB = slab.global_transform * slab.get_aabb()
+	var middle := Vector3(0.0, drawn.end.y, 106.0)
+	if not pad.visible or not pad.global_position.is_equal_approx(middle) or not pad.ship.flyer.global_position.is_equal_approx(middle):
+		problems.append("It stands on the slab at %s, not at %s." % [middle, pad.ship.flyer.global_position])
+	# The hull's box, at the farm's 0.7 of its size: its middle 1.12 m up, its foot on the slab.
+	var hull := pad.ship.flyer.get_node(^"ShuttleBody") as MeshInstance3D
+	var body: AABB = hull.global_transform * hull.get_aabb()
+	if not hull.global_position.is_equal_approx(middle + Vector3.UP * 1.12) or absf(body.position.y - drawn.end.y) > 0.001:
+		problems.append("Its hull is drawn %.3f m over the slab." % (body.position.y - drawn.end.y))
+	_cleanup()
+	return "\n".join(problems)
+
+
 # --- The real model: its shape, its hinges and its weight (slice 498) ---
 
 const MOST_TRIANGLES: int = 60000
@@ -882,11 +1011,10 @@ const HEAD_M: float = 1.45
 const MIRROR_M: float = 0.004
 
 
-## The real ship in the cute look, with the time in the test's hands.
+## The real ship, with the time in the test's hands.
 func _real_ship() -> ShuttleModel:
 	var holder: Node3D = _keep(Node3D.new())
-	var ship: ShuttleModel = Look.with_look(true, func() -> ShuttleModel:
-		return ShuttleModel.add(holder, Vector3.ZERO, Color.WHITE, Color.GRAY))
+	var ship: ShuttleModel = ShuttleModel.add(holder, Vector3.ZERO, Color.WHITE, Color.GRAY)
 	ship.set_process(false)
 	return ship
 
@@ -926,7 +1054,7 @@ func _pose(ship: ShuttleModel, door: float, burn: float, height_m: float, clock_
 
 func test_the_model_is_light_enough_to_draw() -> String:
 	var problems: Array[String] = []
-	var model: Node3D = Look.with_look(true, func() -> Node3D: return ShuttleModel.cute(ShuttleModel.CUTE_SHIP))
+	var model: Node3D = ShuttleModel.cute(ShuttleModel.CUTE_SHIP)
 	var triangles: int = 0
 	var surfaces: int = 0
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
@@ -1102,7 +1230,7 @@ func test_no_part_of_the_model_floats_free() -> String:
 	var ship: ShuttleModel = _real_ship()
 	for state: String in ["shut", "open", "with its hat"]:
 		if state == "with its hat":
-			Look.with_look(true, func() -> void: ship.suit(MoonLook.PHOBOS_PAD))
+			ship.suit(MoonLook.PHOBOS_PAD)
 			if not _names(ship).has("hat_phobos"):
 				problems.append("The ship put on no hat.")
 		_pose(ship, float(state == "open"), 0.0, 0.0)

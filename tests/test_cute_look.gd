@@ -6,49 +6,61 @@ const CuteProps := preload("res://scripts/world/cute_props.gd")
 
 
 func test_model_paths_follow_the_look() -> String:
-	CuteLook._forced = 0
+	var previous: int = CuteLook._forced
+	CuteLook._forced = 1
 	var problem: String = ""
 	var path: String = "res://assets/voxels/tractor.glb"
-	if CuteLook.enabled() or CuteLook.model_path(path) != path:
-		problem = "Disabled model lookup changed the shipped path"
-	var camera := Camera3D.new()
-	CuteLook.install(camera)
-	if camera.get_child_count() != 0:
-		problem = "Disabled install added a camera child"
-	camera.free()
-	CuteLook._forced = 1
 	var missing: String = "res://assets/voxels/test_cute_missing.glb"
 	if CuteLook.model_path(missing) != missing:
 		problem = "Missing variant must fall back to the original path"
 	var alternate: String = "res://assets/voxels_cute/tractor.glb"
-	if ResourceLoader.exists(alternate) and CuteLook.model_path(path) != alternate:
+	if not ResourceLoader.exists(alternate) or CuteLook.model_path(path) != alternate:
 		problem = "Existing cute model was not selected"
+	var camera := Camera3D.new()
+	for again: int in 3:
+		CuteLook.install(camera)
+		if camera.get_child_count() != 1 or not camera.has_node("CutePost"):
+			problem = "Install %d left %d camera children, not one CutePost" % [again + 1, camera.get_child_count()]
+	camera.free()
+	CuteLook._forced = previous
 	return problem
 
 
-## Slice 360: the nature placers load through CuteLook, and a zone prop's cached mesh follows the toggle.
+## Slice 360: the nature placers load through CuteLook, and a zone prop's stale cached mesh is replaced.
 func test_nature_placers_swap() -> String:
 	for script_path: String in ["env_dressing", "hill_dressing", "farm_grid", "zone_scatter", "big_scatter",
 			"belt_hub", "belt_claim", "ore_fissure", "tunnel_rock", "landmark_dressing"]:
 		var script := load("res://scripts/world/%s.gd" % script_path) as GDScript
 		if script == null or not script.source_code.contains("CuteLook.model_path("):
 			return "%s does not load through CuteLook.model_path" % script_path
-	CuteLook._forced = 0
+	var previous: int = CuteLook._forced
+	CuteLook._forced = 1
 	ZoneScatter.reset()
 	var problem: String = ""
+	var kind: StringName = &"polar_ice_spire"
 	var shipped: String = "res://assets/voxels/polar_ice_spire.glb"
 	var cute: String = "res://assets/voxels_cute/polar_ice_spire.glb"
-	var off_mesh: Mesh = ZoneScatter._model_mesh(&"polar_ice_spire", shipped)
-	if CuteLook.model_path(shipped) != shipped or ZoneScatter._model_sources.get(&"polar_ice_spire", "") != shipped:
-		problem = "Cute look off still swapped the zone prop"
-	CuteLook._forced = 1
-	if ResourceLoader.exists(cute):
-		if CuteLook.model_path(shipped) != cute:
-			problem = "Cute nature model was not selected"
-		var on_mesh: Mesh = ZoneScatter._model_mesh(&"polar_ice_spire", shipped)
-		if ZoneScatter._model_sources.get(&"polar_ice_spire", "") != cute or (off_mesh != null and on_mesh == off_mesh):
-			problem = "Zone prop cache reused the shipped mesh after turning the cute look on"
-	CuteLook._forced = 0
+	# The prop's own mesh, and where it sits in its model.
+	var model: Node = (load(cute) as PackedScene).instantiate()
+	var part := model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mesh: Mesh = part.mesh
+	var offset: Transform3D = ZoneScatter._offset_in(part, model)
+	model.free()
+	# A mesh kept from another file, as after a changed look or a model that arrived later.
+	var stale := BoxMesh.new()
+	ZoneScatter._model_meshes[kind] = stale
+	ZoneScatter._model_offsets[kind] = Transform3D(Basis.IDENTITY, Vector3(5.0, 6.0, 7.0))
+	ZoneScatter._model_sources[kind] = shipped
+	if CuteLook.model_path(shipped) != cute:
+		problem = "Cute nature model was not selected"
+	var shown: Mesh = ZoneScatter._model_mesh(kind, shipped)
+	if ZoneScatter._model_sources.get(kind, "") != cute or shown != mesh or ZoneScatter._model_meshes[kind] != mesh:
+		problem = "Zone prop cache kept a mesh from another file"
+	elif not (ZoneScatter._model_offsets[kind] as Transform3D).is_equal_approx(offset):
+		problem = "Zone prop cache kept the place of a mesh from another file"
+	elif ZoneScatter._model_mesh(kind, shipped) != shown:
+		problem = "Zone prop mesh was not cached"
+	CuteLook._forced = previous
 	ZoneScatter.reset()
 	return problem
 
@@ -70,18 +82,20 @@ func test_cute_rover_scale_once() -> String:
 	var loadouts := GameState.player_loadouts
 	var shipped := CuteLook.rover_scale
 	var problem := ""
-	# The shipped size, then one where scaling twice or not at all shows. Then the classic rover.
-	for look: Array in [[true, shipped], [true, 1.2], [false, 1.2]]:
-		CuteLook._forced = int(look[0])
+	if shipped != 1.0:
+		problem = "The shipped rover scale is %s, not 1" % shipped
+	# The shipped size, then one where scaling twice or not at all shows.
+	for size: float in [1.0, 1.2]:
+		CuteLook._forced = 1
 		LookHelper.forget_models()
-		CuteLook.rover_scale = look[1]
+		CuteLook.rover_scale = size
 		GameState.player_loadouts = {}
 		var scope := Node3D.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(scope)
 		var result: Variant = _check_rover_scale(scope)
 		scope.free()
 		if problem == "" and result != "":
-			problem = "cute=%s scale=%s: %s" % [look[0], look[1], result]
+			problem = "scale=%s: %s" % [size, result]
 	CuteLook.rover_scale = shipped
 	GameState.player_loadouts = loadouts
 	CuteLook._forced = previous
@@ -89,26 +103,64 @@ func test_cute_rover_scale_once() -> String:
 	return problem
 
 
-func test_classic_soil_and_outer_ring() -> String:
+## The two soil tiles: painted by the ground shader, lowered a little, and made on a private library.
+func test_soil_and_outer_ring() -> String:
 	var previous: int = CuteLook._forced
-	var problem := ""
-	for cute: bool in [false, true]:
-		CuteLook._forced = int(cute)
-		LookHelper.forget_models()
-		var grid := FarmGrid.new()
-		(Engine.get_main_loop() as SceneTree).root.add_child(grid)
-		for id: int in [FarmGrid.Tile.SOIL_UNTILLED, FarmGrid.Tile.SOIL_TILLED]:
-			var material := grid.mesh_library.get_item_mesh(id).surface_get_material(0)
-			if (material is ShaderMaterial) != cute:
-				problem = "Unexpected soil material with cute=%s" % cute
-		grid.free()
-		var world := Node3D.new()
-		OuterFill.install(world)
-		if world.get_child_count() != int(cute):
-			problem = "Unexpected outer ring with cute=%s" % cute
-		world.free()
+	CuteLook._forced = 1
+	LookHelper.forget_models()
+	var problem: String = _check_soil()
+	var world := Node3D.new()
+	OuterFill.install(world)
+	if world.get_child_count() != 1 or not world.get_child(0) is OuterFill:
+		problem = "The outer ring is missing or not alone"
+	world.free()
 	CuteLook._forced = previous
 	LookHelper.forget_models()
+	return problem
+
+
+## Every tile of a library: its mesh, place and materials, and what those are painted with.
+func _tiles(library: MeshLibrary) -> Array:
+	var out: Array = []
+	for id: int in library.get_item_list():
+		var mesh: Mesh = library.get_item_mesh(id)
+		out.append([id, mesh, library.get_item_mesh_transform(id), mesh.get_aabb()])
+		for surface: int in mesh.get_surface_count():
+			var material := mesh.surface_get_material(surface) as BaseMaterial3D
+			out.append([material, material.albedo_color, material.albedo_texture, material.roughness])
+	return out
+
+
+func _check_soil() -> String:
+	var source := load("res://assets/voxels/soil_tiles.tres") as MeshLibrary
+	var before: Array = _tiles(source)
+	var grid := FarmGrid.new()
+	# The size it has in the farm scene.
+	grid.cell_size = Vector3(2.0, 0.2, 2.0)
+	grid.mesh_library_override = source
+	(Engine.get_main_loop() as SceneTree).root.add_child(grid)
+	var problem: String = ""
+	var shades: Dictionary[int, float] = {FarmGrid.Tile.SOIL_UNTILLED: 1.0, FarmGrid.Tile.SOIL_TILLED: 0.9}
+	for id: int in shades:
+		var mesh: Mesh = grid.mesh_library.get_item_mesh(id)
+		var bounds: AABB = source.get_item_mesh_transform(id) * source.get_item_mesh(id).get_aabb()
+		var size := Vector3(1.988, bounds.size.y, 1.988)
+		var material := mesh.surface_get_material(0) as ShaderMaterial
+		if material == null or material.shader != load("res://assets/shaders/ground.gdshader"):
+			problem = "Soil tile %d is not painted by the ground shader" % id
+		elif material.get_shader_parameter("cute_amount") != 1.0 or material.get_shader_parameter("farm_tile") != true or material.get_shader_parameter("farm_shade") != shades[id]:
+			problem = "Soil tile %d has the wrong paint" % id
+		elif not mesh.get_aabb().size.is_equal_approx(size):
+			problem = "Soil tile %d is %s, not %s" % [id, mesh.get_aabb().size, size]
+		elif not grid.mesh_library.get_item_mesh_transform(id).is_equal_approx(Transform3D(Basis.IDENTITY, bounds.get_center() + Vector3.DOWN * 0.12)):
+			problem = "Soil tile %d is not 12 cm lower than it was given" % id
+		# Other things are cut from the same rounded box, so the soil's paint may not reach it.
+		var shared: Mesh = CuteLook.box_mesh(size, 0.07)
+		if mesh == shared or shared.surface_get_material(0) != null:
+			problem = "Soil tile %d painted the shared box" % id
+	if grid.mesh_library == source or _tiles(source) != before:
+		problem = "The soil changed the tiles it was given"
+	grid.free()
 	return problem
 
 
@@ -135,16 +187,6 @@ func _check_rover_scale(scope: Node3D) -> String:
 	var copy := RoverController.spawn_peer_from(rover, "rover_peer")
 	copy.keep_parked_on_exit = true
 	scope.add_child(copy)
-	if not CuteLook.enabled():
-		for body: RoverController in [rover, copy]:
-			var slot := body.get_node("VisualRoot") as ModelSlot
-			if not is_equal_approx(slot.model_scale, 0.1) or body.has_node("CuteBlobShadow") or body.has_meta(&"cute_rover_scaled"):
-				return "The classic %s took on cute parts" % body.name
-			if (body.get_node("Headlights") as RoverLights).position != lamp_at:
-				return "The classic headlights moved"
-		if rover._look_node == null or not rover._look_node.scale.is_equal_approx(Vector3.ONE):
-			return "The classic loadout changed size"
-		return ""
 	var scale := CuteLook.rover_scale
 	for body: RoverController in [rover, copy]:
 		var slot := body.get_node("VisualRoot") as ModelSlot
@@ -254,6 +296,7 @@ func test_cute_farm_names() -> String:
 
 
 func test_cute_lantern_normals_and_rebuild() -> String:
+	var previous: int = CuteLook._forced
 	CuteLook._forced = 1
 	var problem := ""
 	var lamps := RoadLamps.new()
@@ -268,8 +311,9 @@ func test_cute_lantern_normals_and_rebuild() -> String:
 		var radial := Vector3(points[i].x, 0, points[i].z)
 		if radial.length() > 0.01 and normals[i].dot(radial.normalized()) < -0.01:
 			problem = "Cute lantern normal points into the pole"
-	if head.material_override == null:
-		problem = "Cute lamp Head has no material after refresh"
+	var bulbs: String = _check_bulbs(lamps)
+	if bulbs != "":
+		problem = bulbs
 	lamps.build({})
 	var again: int = 0
 	for found: Node in lamps.find_children("Head", "MeshInstance3D", true, false):
@@ -277,30 +321,75 @@ func test_cute_lantern_normals_and_rebuild() -> String:
 			again += 1
 	if first == 0 or again != first:
 		problem = "Rebuilding cute lamps changed the Head count"
+	bulbs = _check_bulbs(lamps)
+	if bulbs != "":
+		problem = "After a rebuild: " + bulbs
 	lamps.free()
-	CuteLook._forced = 0
-	var plain := RoadLamps.new()
-	plain.build({})
-	var box := plain.find_child("Head", true, false) as MeshInstance3D
-	if box == null or not box.mesh is BoxMesh:
-		problem = "Switch-off road lamp head is not the box"
-	plain.free()
+	CuteLook._forced = previous
 	return problem
+
+
+## Every lamp has one round bulb, 28 cm across, on top of its 1.1 m post, in the paint of its state.
+func _check_bulbs(lamps: RoadLamps) -> String:
+	for id: StringName in RoadLamps.lamp_ids():
+		var count: int = DrawnPosts.lamps(id).size()
+		if lamps.lamp_count(id) != count:
+			return "%s has %d lamps, not %d" % [id, lamps.lamp_count(id), count]
+		for index: int in count:
+			var post: Node3D = null
+			for child: Node in lamps.get_children():
+				# A rebuild's old posts stay under names of their own until the frame ends.
+				if not child.is_queued_for_deletion() and child == lamps._heads[id][index].get_parent():
+					post = child
+			if post == null:
+				return "%s lamp %d has no post" % [id, index]
+			var found: Array[Node] = post.find_children("Head", "MeshInstance3D", true, false)
+			if found.size() != 1:
+				return "%s lamp %d has %d heads" % [id, index, found.size()]
+			var head := found[0] as MeshInstance3D
+			var bulb := head.mesh as SphereMesh
+			if bulb == null or not head.visible or not is_equal_approx(bulb.radius, 0.14) or not is_equal_approx(bulb.height, 0.28):
+				return "%s lamp %d has no round bulb" % [id, index]
+			if not head.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0.0, 1.24, 0.0))):
+				return "%s lamp %d has its bulb at %s" % [id, index, head.transform]
+			if head.material_override == null or head.material_override != RoadLamps.head_material(lamps.is_lit(id) and RoadLamps.glow_now()):
+				return "%s lamp %d has the wrong bulb material after refresh" % [id, index]
+	return ""
 
 
 func test_colony_entrance() -> String:
-	CuteLook._forced = 0
-	var plain := ColonyRuin.build_entrance()
+	var previous: int = CuteLook._forced
 	CuteLook._forced = 1
-	var cute := ColonyRuin.build_entrance()
-	var problem := ""
-	if plain.has_node("ColonyHab") or not cute.has_node("ColonyHab"):
-		problem = "Colony habitat did not follow the cute switch"
-	elif _hab_layout(plain) != _hab_layout(cute):
-		problem = "Cute habitat changed collision or label"
-	plain.free()
-	cute.free()
+	var entrance := ColonyRuin.build_entrance()
+	var problem: String = _check_entrance(entrance)
+	entrance.free()
+	CuteLook._forced = previous
 	return problem
+
+
+## The whole entrance, written down: the habitat's own model, four solid blocks and one sign.
+func _check_entrance(entrance: Node3D) -> String:
+	if entrance.get_child_count() != 3 or not entrance.has_node("ColonyHab"):
+		return "The entrance has other parts than its body, habitat and sign"
+	var hab := entrance.get_node("ColonyHab") as Node3D
+	if hab.scene_file_path != "res://assets/voxels_cute/colony_hab.glb" or hab.find_children("*", "MeshInstance3D", true, false).is_empty():
+		return "The habitat is not the shipped model"
+	if not hab.transform.is_equal_approx(Transform3D.IDENTITY) or not hab.visible:
+		return "The habitat model moved or is hidden"
+	var at := Vector3(94.0, Terrain.height(Vector2(94.0, 10.0), {}, true), 10.0)
+	var written: Array = [Transform3D(Basis.IDENTITY, at), Transform3D.IDENTITY, 1, 0]
+	for block: Array in [
+		[Vector3(1.5, 1.3, 0.0), Vector3(5.0, 2.6, 7.0)],
+		[Vector3(2.4, 1.7, -2.6), Vector3(2.2, 3.4, 2.4)],
+		[Vector3(0.6, 0.9, 3.0), Vector3(2.0, 1.8, 2.6)],
+		[Vector3(-1.4, 0.5, -3.4), Vector3(1.4, 1.0, 1.4)],
+	]:
+		written.append([true, Transform3D(Basis.IDENTITY, block[0]), block[1], false])
+	# A place sign: light letters with 35% of the colony's own yellow.
+	var letters: Color = Color("#EEF6F4").lerp(Color(0.95, 0.80, 0.35), 0.35)
+	written.append(["OLD COLONY HAB", Transform3D(Basis.IDENTITY, Vector3(-1.0, 3.6, 0.0)), letters])
+	var layout: Array = _hab_layout(entrance)
+	return "" if layout == written else "Habitat collision or label changed: %s, written is %s" % [layout, written]
 
 
 func _hab_layout(entrance: Node3D) -> Array:

@@ -1,17 +1,14 @@
 class_name RiverLook
 extends RefCounted
-## Slice 388: how the West River is drawn: stepped columns with drifting streaks in the
-## standard look, a smooth sheet and a sand bank in the cute one, reeds and stones along
-## both, and a fish that leaps now and then. Only drawn, and the same on every PC but
-## for the fish: what stops a rover is WestRiver's.
+## Slice 388: how the West River is drawn: a smooth sheet, a sand bank, reeds and stones
+## along them, and a fish that leaps now and then. Only drawn, and the same on every PC
+## but for the fish: what stops a rover is WestRiver's.
 ## Every number and color here is a [PLACEHOLDER].
 
 const Shore = preload("res://scripts/world/water_edges.gd")
 
 ## The river is drawn in tiles this long, so those out of sight are not drawn.
 const TILE_M: int = 21
-## The streaks' pattern comes round again after this far.
-const PATTERN_M: float = 96.0
 ## The smooth sheet's squares.
 const SHEET_M: float = 0.5
 const WATER_LIFT_M: float = 0.03
@@ -37,15 +34,6 @@ const PLANTS: Dictionary[String, Vector3] = {
 }
 
 
-## Whether the cute look is on. Looked up by name, as a build may not have it.
-static func soft() -> bool:
-	for entry: Dictionary in ProjectSettings.get_global_class_list():
-		if str(entry.get("class", "")) == "CuteLook":
-			var script: Script = load(str(entry.get("path", ""))) as Script
-			return script != null and bool(script.call(&"enabled"))
-	return false
-
-
 static func _ground(at: Vector2) -> float:
 	var none: Dictionary[Vector2i, int] = {}
 	return Terrain.height(at, none, true)
@@ -59,24 +47,15 @@ static func shallow(at: Vector2) -> float:
 
 # --- The water ----------------------------------------------------------------------
 
-static func add_water(parent: Node3D, is_soft: bool) -> void:
+static func add_water(parent: Node3D) -> void:
 	var area: Rect2i = WestRiver.AREA
 	@warning_ignore("integer_division")
 	for tile: int in area.size.y / TILE_M:
 		var part := Rect2i(area.position.x, area.position.y + tile * TILE_M, area.size.x, TILE_M)
-		if is_soft:
-			_tile(parent, part, "SoftWater", _sheet.bind(part))
-			_tile(parent, part, "Bank", _bank.bind(part))
-			continue
-		var water := VoxelWater.new()
-		water.name = "Water"
-		parent.add_child(water, true)
-		water.fill_levels(Rect2(part),
-			func(at: Vector2) -> float: return WestRiver.level_m(at) if WestRiver.shore_m(at) < 0.0 else -INF,
-			func(at: Vector2) -> float: return _ground(at) if WestRiver.shore_m(at) < 0.5 else INF,
-			func(at: Vector2) -> Color: return Color(fposmod(WestRiver.along_m(at), PATTERN_M), WestRiver.shore_m(at), WestRiver.current(at), shallow(at)))
+		_tile(parent, part, "SoftWater", _sheet.bind(part))
+		_tile(parent, part, "Bank", _bank.bind(part))
 
-	if is_soft and Terrain.river_cut:
+	if Terrain.river_cut:
 		if not _tiles.has("LakeStones"):
 			_tiles["LakeStones"] = _lake_stones()
 		_drawn(parent, _tiles["LakeStones"], "LakeStones")

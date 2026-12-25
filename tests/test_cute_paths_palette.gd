@@ -1,16 +1,16 @@
 extends RefCounted
 
 
-# Keep cleanup in the caller so an error inside a check cannot leak the mode.
+# Keep cleanup in the caller so an error inside a check cannot leak the look.
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 
-func _in_mode(cute: bool, check: Callable) -> String:
+func _in_look(check: Callable) -> String:
 	var previous: int = CuteLook._forced
 	var config: ConfigFile = GameSettings._file
 	var loaded: String = GameSettings._loaded_from
 	GameSettings._file = ConfigFile.new()
 	GameSettings._loaded_from = GameSettings.path
-	CuteLook._forced = int(cute)
+	CuteLook._forced = 1
 	LookHelper.forget_models()
 	var scope := Node3D.new()
 	var result: Variant = check.call(scope)
@@ -22,18 +22,23 @@ func _in_mode(cute: bool, check: Callable) -> String:
 	return result if result is String else "Palette check did not finish"
 
 
-func test_original_paths() -> String:
-	return _in_mode(false, _check_original)
+## The older five-band road, asked for by argument: it goes together with that argument.
+func test_original_road_math() -> String:
+	return _in_look(_check_original)
+
+
+func test_cute_ribbon() -> String:
+	return _in_look(_check_ribbon)
 
 
 func test_paths_palette() -> String:
-	return _in_mode(true, _check_cute)
+	return _in_look(_check_cute)
 
 
 func _check_original(scope: Node3D) -> String:
 	var bands: Array[Array] = RoadSurface.bands(false)
-	if CuteLook.enabled() or bands.size() != 5:
-		return "Expected the original five road bands by default"
+	if bands.size() != 5:
+		return "Expected the original five road bands"
 	if TerrainGround.ROAD_TINT != Color(0.716, 0.559, 0.323, 0.0) or TerrainGround.PLAZA_TINT != Color(0.8, 0.66, 0.42, 0.0):
 		return "Original road or plaza paint changed"
 	if bands[2][3] != TerrainGround.ROAD_TINT or bands[1][3] != Color(0.56, 0.42, 0.24, 0.0) or bands[0][3] != Color(0.84, 0.72, 0.5, 0.0):
@@ -78,7 +83,7 @@ func _check_original(scope: Node3D) -> String:
 		start = finish
 	if not TerrainGround.ground_colour(&"farm", false).is_equal_approx(BiomeData.ground_tint(&"farm").srgb_to_linear()):
 		return "Original biome multiplier changed"
-	var ground: TerrainGround = _painted_ground(scope)
+	var ground: TerrainGround = _painted_ground(scope, false)
 	if ground.surface_colour(Vector2(29, -10)) != TerrainGround.ROAD_TINT:
 		return "Original road paint changed"
 	var plaza := Color(TerrainGround.ROAD_TINT.lerp(TerrainGround.PLAZA_TINT, 0.9), 0.0)
@@ -117,8 +122,82 @@ func _check_band_rows(points: PackedVector3Array, from: float, to: float, lift: 
 	return ""
 
 
-func _painted_ground(scope: Node3D) -> TerrainGround:
+## The same bent line as the original road's. Its two spans are too short for a rounded bend, so
+## each is a road of its own: five sample rows and a round cap at either end.
+func _check_ribbon(_scope: Node3D) -> String:
+	var bands: Array[Array] = RoadSurface.bands(true)
+	if bands != [[-1.5, 1.5, 0.05, CuteLook.SAND.srgb_to_linear()]] or RoadSurface.reach_m(true) != 1.5:
+		return "The road's one band or its clearance changed: %s" % [bands]
+	var line: Array = [Vector2(-2, 0), Vector2.ZERO, Vector2(0, 2)]
+	var arrays: Array = RoadSurface.line_mesh(line, {}, null, true).surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	# Each span: 4 strips of 8 quads, and 6 steps of 14 triangles in each cap.
+	if points.size() != 2 * (4 * 48 + 2 * 6 * 42):
+		return "The ribbon has %d vertices" % points.size()
+	var half: int = points.size() / 2
+	for span: int in 2:
+		var fault: String = _check_span(points.slice(span * half, (span + 1) * half),
+				(arrays[Mesh.ARRAY_COLOR] as PackedColorArray).slice(span * half, (span + 1) * half),
+				(arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).slice(span * half, (span + 1) * half),
+				line[span], line[span + 1])
+		if fault != "":
+			return "Span %d: %s" % [span, fault]
+	return ""
+
+
+## Every vertex of a two metre span, against the written cross section: metres from the middle line,
+## and the swatch there. Every place of the straight part and of both caps has to be reached.
+func _check_span(points: PackedVector3Array, colours: PackedColorArray, uv: PackedVector2Array,
+		from: Vector2, to: Vector2) -> String:
+	var section: Dictionary[float, Color] = {
+		0.0: CuteLook.SAND, 0.45: CuteLook.SAND, 1.16: CuteLook.SAND, 1.26: CuteLook.RIM, 1.5: CuteLook.CLAY,
+	}
+	var along: Vector2 = (to - from).normalized()
+	var wanted: Dictionary[String, bool] = {}
+	for offset: float in section:
+		for row: int in 5:
+			for sign_of: int in [-1, 1]:
+				wanted["%.2f row %.1f" % [offset * sign_of + 0.0, row * 0.5]] = false
+		for step: int in range(-5, 6):
+			if offset > 0.0:
+				wanted["%.2f start %d" % [offset, step * 15]] = false
+				wanted["%.2f end %d" % [offset, step * 15]] = false
+	for i: int in points.size():
+		var flat := Vector2(points[i].x, points[i].z) - from
+		var t: float = flat.dot(along)
+		var s: float = flat.dot(along.orthogonal())
+		var past: float = t if t < 0.0 else maxf(t - 2.0, 0.0)
+		var offset: float = Vector2(past, s).length()
+		var found: float = -1.0
+		for written: float in section:
+			if absf(offset - written) < 0.001:
+				found = written
+		if found < 0.0:
+			return "vertex %s lies %.3f m from the middle" % [points[i], offset]
+		var key: String = "%.2f row %.1f" % [found * (1.0 if s > -0.0005 else -1.0) + 0.0, t]
+		if absf(past) > 0.0005:
+			key = "%.2f %s %d" % [found, "start" if past < 0.0 else "end", roundi(rad_to_deg(atan2(s, absf(past))))]
+		if not wanted.has(key):
+			return "vertex %s is off the sample rows (%s)" % [points[i], key]
+		wanted[key] = true
+		# Highest in the middle, 2.5 cm over the ground at the edge.
+		if absf(points[i].y - (0.025 + 0.055 * (1.0 - found * found / 2.25))) > 0.001:
+			return "vertex %s has the wrong lift" % points[i]
+		var tint: Color = section[found].srgb_to_linear()
+		var delta := Vector4(colours[i].r - tint.r, colours[i].g - tint.g, colours[i].b - tint.b, colours[i].a - 1.0).abs()
+		if delta[delta.max_axis_index()] > 1.0 / 255.0:
+			return "%.2f m from the middle is painted %s, not %s" % [found, colours[i], tint]
+		if not uv[i].is_equal_approx(Vector2(0.0 if found == 1.5 else 1.0, 1.5 - found)):
+			return "%.2f m from the middle has the coverage %s" % [found, uv[i]]
+	for key: String in wanted:
+		if not wanted[key]:
+			return "nothing at %s" % key
+	return ""
+
+
+func _painted_ground(scope: Node3D, cute: bool) -> TerrainGround:
 	var ground := TerrainGround.new()
+	ground.cute = cute
 	scope.add_child(ground)
 	ground._tints.resize((2 * ground.half_m + 1) ** 2)
 	ground._tints.fill(Color.WHITE)
@@ -127,7 +206,7 @@ func _painted_ground(scope: Node3D) -> TerrainGround:
 
 
 func _check_cute(scope: Node3D) -> String:
-	var ground: TerrainGround = _painted_ground(scope)
+	var ground: TerrainGround = _painted_ground(scope, true)
 	ground._heights.resize(ground._tints.size())
 	if ground.surface_colour(Vector2(6, 32)) != Color.WHITE:
 		return "Plaza colour must come only from the shared field"
@@ -175,7 +254,7 @@ func _check_cute(scope: Node3D) -> String:
 
 
 func test_cute_geometry() -> String:
-	return _in_mode(true, _check_geometry)
+	return _in_look(_check_geometry)
 
 
 func _check_geometry(_scope: Node3D) -> String:
@@ -227,17 +306,62 @@ func _check_geometry(_scope: Node3D) -> String:
 
 func test_cute_sky_and_haze() -> String:
 	var elapsed := GameClock.elapsed_days
-	var problem := _in_mode(true, _check_sky)
+	var problem := _in_look(_check_sky)
 	GameClock.elapsed_days = elapsed
 	return problem
 
 
-func test_original_environment() -> String:
-	return _in_mode(false, _check_sky)
+func test_one_install_after_repeated_calls() -> String:
+	return _in_look(_check_repeated_install)
+
+
+## A later call may not tint the light twice or add a post, nor may a second scene that is given
+## the same Environment after the first one is gone.
+func _check_repeated_install(scope: Node3D) -> String:
+	var original := Environment.new()
+	original.ambient_light_color = Color(0.2, 0.4, 0.6)
+	original.sky = Sky.new()
+	var source := ProceduralSkyMaterial.new()
+	original.sky.sky_material = source
+	var lighting: Array = _lighting(original)
+	var colours: Array[Color] = _sky_colours(source)
+	for scene: int in 2:
+		var place := Node3D.new()
+		var camera := Camera3D.new()
+		var world := WorldEnvironment.new()
+		var sun := DirectionalLight3D.new()
+		world.environment = original
+		for part: Node in [camera, world, sun]:
+			place.add_child(part)
+		scope.add_child(place)
+		var first: Array = []
+		for again: int in 3:
+			CuteLook.install(camera)
+			var env: Environment = world.environment
+			if camera.get_child_count() != 1 or not camera.has_node("CutePost"):
+				return "Scene %d has %d camera children after install %d" % [scene, camera.get_child_count(), again + 1]
+			if not env.ambient_light_color.is_equal_approx(Color(0.2, 0.4, 0.6).lerp(CuteLook.AMBIENT, 0.15)):
+				return "Scene %d has the ambient tint %s after install %d" % [scene, env.ambient_light_color, again + 1]
+			var now: Array = [env, camera.get_child(0), sun.light_color, sun.shadow_blur]
+			now += _lighting(env) + _sky_colours(env.sky.sky_material)
+			if again == 0:
+				first = now
+			elif now != first:
+				return "Install %d changed scene %d again" % [again + 1, scene]
+			if env == original or env.sky == original.sky or env.sky.sky_material == source:
+				return "Scene %d draws with the shared Environment or sky" % scene
+			if _lighting(original) != lighting or _sky_colours(source) != colours:
+				return "Install changed the shared Environment or sky"
+		place.free()
+	return ""
+
+
+func _sky_colours(sky: ProceduralSkyMaterial) -> Array[Color]:
+	return [sky.sky_top_color, sky.sky_horizon_color, sky.ground_bottom_color, sky.ground_horizon_color]
 
 
 func test_cute_cave_lighting() -> String:
-	return _in_mode(true, _check_caves)
+	return _in_look(_check_caves)
 
 
 func _check_caves(scope: Node3D) -> String:
@@ -273,7 +397,7 @@ func _check_sky(scope: Node3D) -> String:
 	var source := ProceduralSkyMaterial.new()
 	original.sky.sky_material = source
 	var lighting := _lighting(original)
-	var before: Array[Color] = [source.sky_top_color, source.sky_horizon_color, source.ground_bottom_color, source.ground_horizon_color]
+	var before: Array[Color] = _sky_colours(source)
 	world.environment = original
 	scope.add_child(camera)
 	scope.add_child(world)
@@ -281,17 +405,11 @@ func _check_sky(scope: Node3D) -> String:
 	scope.add_child(sun)
 	sun.environment_node = world
 	sun._ready()
-	var original_sun := sun.light_color
 	CuteLook.install(camera)
 	var env: Environment = world.environment
 	var sky := env.sky.sky_material as ProceduralSkyMaterial
 	if _lighting(original) != lighting:
 		return "Install changed the shared Environment"
-	if not CuteLook.enabled():
-		if env != original or sun.light_color != original_sun or before != [sky.sky_top_color,
-				sky.sky_horizon_color, sky.ground_bottom_color, sky.ground_horizon_color]:
-			return "Disabled install changed the Environment, sky or sun"
-		return ""
 	if env == original or sky == source or sun._sky_material() != sky:
 		return "Cute sky must leave the shipped resources untouched"
 	if sky.sky_top_color != Color("#82BCEC") or sky.sky_horizon_color != Color("#FFC9A3"):
@@ -300,7 +418,6 @@ func _check_sky(scope: Node3D) -> String:
 		return "Cute sunlight or ambient tint missing"
 	# Force a season update to prove it writes only to the installed copy.
 	sky.sky_top_color = Color.BLACK
-	CuteLook._forced = 0
 	LookHelper.forget_models()
 	for hour: float in [12.0, 19.5, 0.0, 12.0]:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, hour)
@@ -313,7 +430,7 @@ func _check_sky(scope: Node3D) -> String:
 			return "Cute lighting changed dusk"
 		if hour == 0.0 and (sun.light_color != DayNight.COLOR_MOON or not is_equal_approx(env.ambient_light_energy, sun.min_ambient)):
 			return "Cute lighting changed the moon or night ambient floor"
-	if before != [source.sky_top_color, source.sky_horizon_color, source.ground_bottom_color, source.ground_horizon_color]:
+	if before != _sky_colours(source):
 		return "Installation or DayNight modified the source sky"
 	var problem: String = ""
 	if sky.sky_top_color != CuteLook.SKY or sky.sky_horizon_color != CuteLook.HORIZON:
@@ -383,7 +500,7 @@ func test_drawn_destinations() -> String:
 
 func test_ground_ready_and_rebuild() -> String:
 	GameState.new_farm()
-	var result: String = _in_mode(true, _check_rebuild)
+	var result: String = _in_look(_check_rebuild)
 	GameState.new_farm()
 	return result
 
@@ -410,7 +527,6 @@ func _check_rebuild(scope: Node3D) -> String:
 			return "Missing visible cap at %s" % at
 	if _inset(field, 2.25, 32) <= 0.0 or _inset(field, 2, 32) >= 0.0:
 		return "Station Square must cross the west radius at 3.75 m"
-	CuteLook._forced = 0
 	LookHelper.forget_models()
 	# The drawn extension beyond the protected road is diggable.
 	var cell := Vector3i(0, 0, 50)
@@ -439,18 +555,31 @@ func _check_rebuild(scope: Node3D) -> String:
 			return "Missing marker cut at %s" % centre
 	if _inset(roads._cuts, 0, 103) < 0.0 or _inset(roads._cuts, 0, 101) > 0.0:
 		return "Mask must cut the slab but leave its approach"
-	# The running scene keeps its latched mode. A subsequent scene reads OFF.
-	var fresh := Node3D.new()
-	var plain := TerrainGround.new()
-	plain.name = "Ground"
-	plain.material = source
-	plain.half_m = 8
-	var ribbons := RoadSurface.new()
-	fresh.add_child(plain)
-	fresh.add_child(ribbons)
-	scope.add_child(fresh)
-	if plain.cute or ribbons._mask != null or ribbons.get_child_count() == 0 or source.get_shader_parameter("path_field") != null:
-		return "Fresh OFF scene retained the cute field"
+	# A second scene over the same shared material, then one more after that is gone.
+	var used: Array[Material] = [source, ground.material]
+	for again: int in 2:
+		var fresh := Node3D.new()
+		var other := TerrainGround.new()
+		other.name = "Ground"
+		other.material = source
+		other.half_m = 8
+		var paving := RoadSurface.new()
+		fresh.add_child(other)
+		fresh.add_child(paving)
+		scope.add_child(fresh)
+		if used.has(other.material) or paving.material != other.material:
+			return "Scene %d has no ground material of its own" % (again + 2)
+		if paving._mask == null or paving._mask == roads._mask or paving.get_child_count() != 0:
+			return "Scene %d has no paving mask of its own, or ribbons" % (again + 2)
+		var paved: Texture2D = other.material.get_shader_parameter("path_field")
+		if paved == null or _inset(paved.get_image(), 2.25, 32) <= 0.0 or _inset(paved.get_image(), 2, 32) >= 0.0:
+			return "Scene %d has no paving" % (again + 2)
+		if source.get_shader_parameter("path_field") != null:
+			return "The shared ground material was painted"
+		used.append(other.material)
+		fresh.free()
+	if ground.material.get_shader_parameter("path_field") == null or roads.material != ground.material:
+		return "The first scene lost its paving with the others"
 	return ""
 
 
@@ -474,7 +603,7 @@ func test_shader_swatches_match_their_hex() -> String:
 
 
 func test_switched_off_adjustments_stay_off() -> String:
-	return _in_mode(true, _check_adjustments)
+	return _in_look(_check_adjustments)
 
 
 func _check_adjustments(scope: Node3D) -> String:

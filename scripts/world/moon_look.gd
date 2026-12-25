@@ -50,7 +50,7 @@ const DARK_METAL: Color = ScopeTheme.SHADOW
 const STEEL: Color = ScopeTheme.INK_DIM
 const CREAM: Color = ScopeTheme.ENAMEL_TOP
 # What tells the stops' landing pads apart [PLACEHOLDER]: `grit` is what lies over the rim and is
-# blown up by the shuttle, `plates` and `marks` are the cute pad's paint (Phobos has it as
+# blown up by the shuttle, `plates` and `marks` are the pad's paint (Phobos has it as
 # modelled), `number` is the stop's own, painted as that many dots, and `hat` is what the
 # shuttle wears there. Home has no grit and no number.
 const PHOBOS_PAD := { "grit": Color(0.43, 0.41, 0.39), "plates": Color("#44646a"), "marks": Color("#EE6941"), "number": 1, "hat": "phobos", "drifts": "ab" }
@@ -75,7 +75,7 @@ const TUNNEL_SKY := Color(0.03, 0.025, 0.022)
 const CONDUIT_AMBIENT := Color(0.66, 0.72, 0.79)
 const OLD_COOLANT := Color(0.20, 0.52, 0.51)
 const TUNNEL_GRATE := Color(0.30, 0.32, 0.35)
-## The deep decks' paint in the cute look (DeepDeckLook): Phobos' is slate and amber, Deimos' store is pale and rust.
+## The deep decks' paint (DeepDeckLook): Phobos' is slate and amber, Deimos' store is pale and rust.
 const PHOBOS_DEEP: Dictionary = { "floor": Color(0.37, 0.385, 0.42), "seam": Color(0.10, 0.10, 0.125), "bolt": Color(0.56, 0.55, 0.54),
 		"wall": Color(0.33, 0.37, 0.45), "foot": Color(0.18, 0.19, 0.23), "trim": Color(0.95, 0.64, 0.34), "cap": Color(0.24, 0.27, 0.34) }
 const PHOBOS_DEEP2: Dictionary = { "floor": Color(0.335, 0.37, 0.415), "seam": Color(0.085, 0.10, 0.14), "bolt": Color(0.61, 0.61, 0.60),
@@ -225,8 +225,7 @@ static func add_crater(parent: Node3D, at: Vector3, radius: float, floor_col: Co
 	pit.material_override = TunnelLook.flat_mat(floor_col)
 	pit.position = Vector3(at.x, 0.03 + lift, at.z)
 	parent.add_child(pit)
-	if CuteLook.enabled():
-		pit.visible = false  # the bowl and its rim are part of MoonGround's mesh there
+	pit.visible = false  # the bowl and its rim are part of MoonGround's mesh
 	var rim_mat: Material = TunnelLook.flat_mat(rim_col)
 	var segs: int = 8
 	for i: int in segs:
@@ -267,7 +266,7 @@ static func add_outer_rocks(parent: Node3D, moon_salt: int, boulder_col: Color, 
 	return group
 
 
-## The drifts on the cute pad's rim, away from every way off it: those of the model's three that
+## The drifts on the pad model's rim, away from every way off it: those of the model's three that
 ## the place has (`drifts` in its *_PAD). The pad's ground meta speaks for what is under the pad
 ## node, so the painted trails take no notice of them.
 static func _add_drift(pad: Node3D, grit: Color, drifts: String) -> void:
@@ -291,14 +290,14 @@ static func _add_drift(pad: Node3D, grit: Color, drifts: String) -> void:
 	pad.add_child(drift)
 
 
-## The cute look's pad model: its flat floor, and the four bumpers on its edge (x, z, radius).
+## The pad model: its flat floor, and the four bumpers on its edge (x, z, radius).
 const CUTE_PAD_RADIUS_M: float = 8.56
 const CUTE_PAD_TOP_M: float = 0.108
 const CUTE_PAD_BUMPERS: Array[Vector3] = [Vector3(4.13, 6.61, 0.5), Vector3(-5.52, 5.52, 0.5),
 		Vector3(-4.13, -6.61, 0.5), Vector3(5.52, -5.52, 0.5)]
 
 
-## The dots of a cute pad's number lie in a row round its rim, on the camera's side, clear of the
+## The dots of a pad's number lie in a row round its rim, on the camera's side, clear of the
 ## paths and of the painted marks: their size, how far out, the row's middle and their spacing.
 const PIP_RADIUS_M: float = 0.33
 const PIP_OUT_M: float = 6.88
@@ -307,7 +306,7 @@ const PIP_STEP_DEG: float = 7.5
 const PIP_LIFT_M: float = 0.012
 
 
-## The cute look's round pad in a place's own paint (`look` is one of the *_PAD), or null in the classic look. The model's
+## The round pad in a place's own paint (`look` is one of the *_PAD), or null while its model is missing. The model's
 ## materials are named by their colours: the plates, the one that was replaced, the joints
 ## between them, and the marks on the rim.
 static func cute_pad(look: Dictionary) -> Node3D:
@@ -347,8 +346,8 @@ static func _pips(number: int) -> Node3D:
 	return pips
 
 
-## The lander pad under the shuttle (visual only): one model in the cute look; in the classic
-## look a drum with a rim, markings, corner bollards and teal approach strips [PLACEHOLDER].
+## The lander pad under the shuttle (visual only): one model, or while that is missing a drum
+## with a rim, markings and corner bollards [PLACEHOLDER].
 ## `look` is the place's own (one of the *_PAD).
 static func add_lander_pad(parent: Node3D, at: Vector3, hex_style: bool, look: Dictionary) -> Node3D:
 	var round_pad: Node3D = cute_pad(look)
@@ -394,7 +393,7 @@ static func add_lander_pad(parent: Node3D, at: Vector3, hex_style: bool, look: D
 	return detail
 
 
-## Visual detail on the classic look's shuttle boxes (ShuttleModel), in the ship's own frame:
+## Visual detail on the boxes that stand in for a missing ship (ShuttleModel), in the ship's own frame:
 ## the origin is the pad's centre and the nose is -X (zero collision) [PLACEHOLDER].
 static func add_shuttle_detail(parent: Node3D, hull_col: Color, wing_col: Color) -> Node3D:
 	var detail := Node3D.new()
@@ -703,13 +702,13 @@ static func add_mars_horizon_glow(parent: Node3D, mars_at: Vector3, mars_radius:
 
 
 ## Small emissive pad edge lights around the lander pad rim (zero collision, no OmniLight3D) [PLACEHOLDER].
-## The cute look's pad has lamps of its own on its rim, so there the group stays empty.
+## The pad model has lamps of its own on its rim, so with it the group stays empty.
 static func add_pad_edge_lights(parent: Node3D, at: Vector3, hex_style: bool) -> Node3D:
 	var group := Node3D.new()
 	group.name = "PadEdgeLights"
 	group.position = Vector3(at.x, 0.0, at.z)
 	parent.add_child(group)
-	if CuteLook.enabled() and ResourceLoader.exists(ShuttleModel.CUTE_PAD):
+	if ShuttleModel.has_model(ShuttleModel.CUTE_PAD):
 		return group
 	var sides: int = 6 if hex_style else 8
 	var housing_mat: Material = TunnelLook.flat_mat(DARK_METAL)
@@ -735,30 +734,19 @@ static func add_utility_props(parent: Node3D, is_deimos: bool) -> Node3D:
 	parent.add_child(group)
 	var cable_mat: Material = TunnelLook.flat_mat(CABLE_SHEATH)
 	var stripe_mat: Material = TunnelLook.flat_mat(CABLE_STRIPE)
-	var steel_mat: Material = TunnelLook.flat_mat(STEEL)
-	var crate_mat: Material = TunnelLook.flat_mat(CRATE_DEIMOS if is_deimos else CRATE_PHOBOS)
-	var trim_mat: Material = TunnelLook.flat_mat(CRATE_DEIMOS_TRIM if is_deimos else CRATE_PHOBOS_TRIM)
 	if not is_deimos:
 		# Flat cable trunks along Phobos Station's front base (clear of StationDoor, Board, HookSign).
 		_add_cable_run(group, Vector3(-4.2, 0.0, -10.22), 8.2, 0.0, cable_mat, stripe_mat)
 		_add_cable_run(group, Vector3(5.9, 0.0, -10.22), 4.0, 0.0, cable_mat, stripe_mat)
 		_add_cable_run(group, Vector3(-9.5, 0.0, -8.3), 4.8, 90.0, cable_mat, stripe_mat)
 		# Cargo crate stack beside Station's west flank and compact crate on the east flank.
-		if CuteLook.enabled():
-			MoonProps.add_crates(group, &"phobos", Vector3(-9.9, 0.0, -11.6), 10.0, Vector3(13.8, 0.0, -12.8), -14.0, Vector3(1.05, 0.72, 0.85))
-		else:
-			_add_crate_stack(group, Vector3(-9.9, 0.0, -11.6), crate_mat, trim_mat, steel_mat, 10.0)
-			_add_crate_single(group, Vector3(13.8, 0.0, -12.8), Vector3(1.05, 0.72, 0.85), crate_mat, trim_mat, -14.0)
+		MoonProps.add_crates(group, &"phobos", Vector3(-9.9, 0.0, -11.6), 10.0, Vector3(13.8, 0.0, -12.8), -14.0, Vector3(1.05, 0.72, 0.85))
 	else:
 		# Flat cable run along Deimos Hab's west flank (clear of Board, Cache, Pod, Camp).
 		_add_cable_run(group, Vector3(-1.8, 0.0, -15.2), 3.4, 90.0, cable_mat, stripe_mat)
 		_add_cable_run(group, Vector3(9.6, 0.0, -14.0), 2.4, 90.0, cable_mat, stripe_mat)
 		# Outpost supply crates tucked on the west and east flanks of the Hab drum.
-		if CuteLook.enabled():
-			MoonProps.add_crates(group, &"deimos", Vector3(-1.5, 0.0, -16.8), -12.0, Vector3(9.7, 0.0, -15.6), 16.0, Vector3(1.0, 0.68, 0.82))
-		else:
-			_add_crate_stack(group, Vector3(-1.5, 0.0, -16.8), crate_mat, trim_mat, steel_mat, -12.0)
-			_add_crate_single(group, Vector3(9.7, 0.0, -15.6), Vector3(1.0, 0.68, 0.82), crate_mat, trim_mat, 16.0)
+		MoonProps.add_crates(group, &"deimos", Vector3(-1.5, 0.0, -16.8), -12.0, Vector3(9.7, 0.0, -15.6), 16.0, Vector3(1.0, 0.68, 0.82))
 	return group
 
 
@@ -775,25 +763,6 @@ static func _add_cable_run(parent: Node3D, at: Vector3, length_m: float, yaw_deg
 		run.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.14, 0.065, 0.26)), Vector3(t * (length_m - 0.5), 0.035, 0.0), stripe_mat))
 	for piece: MeshInstance3D in run.get_children():
 		HubRocks.fitting(piece, "sheath" if piece.get_index() < 2 else "strap")
-
-
-static func _add_crate_stack(parent: Node3D, at: Vector3, body_mat: Material, trim_mat: Material, steel_mat: Material, yaw_deg: float) -> void:
-	var stack := Node3D.new()
-	stack.position = at
-	stack.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
-	parent.add_child(stack)
-	_add_crate_single(stack, Vector3(0.0, 0.0, 0.0), Vector3(1.15, 0.78, 0.90), body_mat, trim_mat, 0.0)
-	_add_crate_single(stack, Vector3(0.06, 0.78, -0.04), Vector3(0.84, 0.56, 0.68), body_mat, steel_mat, 14.0)
-
-
-static func _add_crate_single(parent: Node3D, at: Vector3, size: Vector3, body_mat: Material, trim_mat: Material, yaw_deg: float) -> void:
-	var crate := Node3D.new()
-	crate.position = at
-	crate.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
-	parent.add_child(crate)
-	crate.add_child(TunnelLook.part(TunnelLook.box(size), Vector3(0.0, size.y * 0.5, 0.0), body_mat))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(size.x + 0.06, 0.08, size.z + 0.06)), Vector3(0.0, size.y * 0.78, 0.0), trim_mat))
-	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(size.x + 0.04, 0.08, size.z + 0.04)), Vector3(0.0, 0.06, 0.0), trim_mat))
 
 
 ## Deterministic regolith drifts and small rocks scattered clear of every walkable

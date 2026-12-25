@@ -259,7 +259,7 @@ func _build_sky() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = SUN_DEG
 	sun.light_energy = 1.25
-	sun.shadow_enabled = CuteLook.enabled()
+	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = FAR_M
 	sun.directional_shadow_fade_start = 1.0
@@ -304,8 +304,7 @@ func _build_person(npc_id: String, spot_name: String, hint_text: String) -> void
 	stand.add_child(figure)
 	people[npc_id] = figure
 	ClaimPatch.solid(stand, Vector3(0.9, 2.2, 0.9))
-	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(stand, Vector2(0.75, 0.75))
+	CuteLook.add_blob_shadow(stand, Vector2(0.75, 0.75))
 	var click := _clickable(Clickable.new(), _spots()[spot_name] + Vector3.UP * 1.1, Vector3(1.8, 2.4, 1.8), PlayerText.clean(hint_text),
 		NpcTalk.verb(npc_id), func() -> bool: return not _busy and _in_reach(spot_name))
 	click.name = spot_name + "Click"

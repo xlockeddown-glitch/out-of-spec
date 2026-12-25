@@ -114,7 +114,7 @@ func _build_sky() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = SUN_DEG
 	sun.light_energy = 1.1
-	sun.shadow_enabled = CuteLook.enabled()
+	sun.shadow_enabled = true
 	add_child(sun)
 	# The camera only ever looks one way, so the sky hangs in its directions.
 	var eye := IsoCamera.new()

@@ -150,12 +150,12 @@
     ],
     "dishes": {
       "liked": {
-        "reed_porridge": "[PLACEHOLDER] Porridge! Proper porridge, that a spoon can stand up in. Ondine pulls a face at it. All the more for us.",
-        "berry_broth": "[PLACEHOLDER] Oh, that's hot all the way down. I'll have it in the good cup. They're all the good cup."
+        "reed_porridge": "Porridge! Proper porridge, that a spoon can stand up in. Ondine pulls a face at it. All the more for us.",
+        "berry_broth": "Oh, that's hot all the way down. I'll have it in the good cup. They're all the good cup."
       },
-      "neutral": "[PLACEHOLDER] You cooked, love? For me? Sit down. We'll have half each, and I'll have the bigger half.",
+      "neutral": "You cooked, love? For me? Sit down. We'll have half each, and I'll have the bigger half.",
       "disliked": {
-        "trail_bar": "[PLACEHOLDER] A trail bar. I wedged a wheel with one of these once. It held for two days. Thank you, love."
+        "trail_bar": "A trail bar. I wedged a wheel with one of these once. It held for two days. Thank you, love."
       }
     },
     "replies": {

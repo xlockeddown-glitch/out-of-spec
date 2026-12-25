@@ -312,7 +312,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-50.0, 30.0, 0.0)
 	sun.light_energy = 1.1
-	sun.shadow_enabled = CuteLook.enabled()
+	sun.shadow_enabled = true
 	add_child(sun)
 	# The deck: one flat slab to stand on, with shallow cratered basins and outer ridges.
 	var floor_body := StaticBody3D.new()
@@ -325,10 +325,9 @@ func _build_world() -> void:
 	floor_shape.position.y = -0.5
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
-	add_child(_flat_only(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.PHOBOS_DECK)))
+	add_child(_unseen(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.PHOBOS_DECK)))
 	var pits: Array[Vector3] = MoonPlans.craters(MOON, GameState.world_seed)
-	if CuteLook.enabled():
-		MoonGround.add(self, MoonGround.PHOBOS, pits)
+	MoonGround.add(self, MoonGround.PHOBOS, pits)
 	for i: int in pits.size():
 		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.PHOBOS_CRATER, MoonLook.PHOBOS_RIM, 11 + i)
 	MoonLook.add_outer_rocks(self, 101, MoonLook.PHOBOS_BOULDER, MoonLook.PHOBOS_RIM, false)
@@ -373,14 +372,13 @@ func _build_world() -> void:
 	hatch_click.clicked.connect(_on_hatch)
 	desk_click.clicked.connect(_on_desk)
 	hook_click.inspected.connect(_toast)
-	if CuteLook.enabled():
-		MoonProps.dress_phobos(self, SPOTS["Desk"], SPOTS["Hatch"])
+	MoonProps.dress_phobos(self, SPOTS["Desk"], SPOTS["Hatch"])
 	_add_scatter()
 	if _moon() == MOON:
 		rope_click = UmbraLedge.mount(self)
 
 
-## Which family the hub's props are built in (slice 495): the cute look's console and hatch follow it. The player's own
+## Which family the hub's props are built in (slice 495): the console and the hatch follow it. The player's own
 ## moon says none and keeps the old console.
 func _prop_family() -> StringName:
 	return &"phobos"
@@ -478,14 +476,14 @@ func _build_hud() -> void:
 	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS + ActionsMenuUI.SIGNAL_ACTIONS))
 
 
-## A coloured box. `solid` also stops the walker (layer 1).
-## A flat piece of ground that only the classic look shows: the cute look lays MoonGround over the same place. It
-## stays there unseen, as the trail survey reads the ground's height off it.
-func _flat_only(piece: Node3D) -> Node3D:
-	piece.visible = not CuteLook.enabled()
+## A flat piece of ground or a wall that is never drawn: MoonGround lays its own mesh over the same place. It stays
+## there for its name, its size and its solid, as the trail survey reads the ground's height off it.
+func _unseen(piece: Node3D) -> Node3D:
+	piece.visible = false
 	return piece
 
 
+## A coloured box. `solid` also stops the walker (layer 1).
 func _part(part_name: String, at: Vector3, size: Vector3, colour: Color, solid: bool = false) -> Node3D:
 	var box := MeshInstance3D.new()
 	box.name = part_name
@@ -549,7 +547,7 @@ func _make_console() -> Clickable:
 	# Above the desk, not on the screen: a billboard on the glass is cut by the screen from the camera's angle.
 	root.add_child(_label(_console_label(), Vector3(0.0, 2.1, 0.0)))
 	add_child(root)
-	if CuteLook.enabled() and _prop_family() != &"" and MoonProps.gets(_prop_hub(), &"console"):
+	if _prop_family() != &"" and MoonProps.gets(_prop_hub(), &"console"):
 		MoonProps.dress_console(root, _prop_family())
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint(), _console_verb(), _can_prompt_console)
 	click.name = "Console"
