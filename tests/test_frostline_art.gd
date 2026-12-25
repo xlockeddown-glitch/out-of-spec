@@ -13,6 +13,22 @@ const SIGN_CLEAR_M: float = 0.2
 ## Two goods look different when the mean of their paint is this far apart.
 const COLOUR_APART: float = 0.12
 
+## The solids the new props stand over: name -> [middle, size].
+const SOLIDS: Dictionary = {
+	"ShopCounter": [Vector3(3.0, 0.5, -6.0), Vector3(5.4, 1.0, 1.2)], "DepthHatch": [Vector3(6.0, 1.0, 4.0), Vector3(2.6, 2.0, 1.4)],
+	"ShelterBack": [Vector3(10.0, 1.5, -14.2), Vector3(5.6, 3.0, 0.4)], "ShelterWest": [Vector3(7.3, 1.5, -12.0), Vector3(0.4, 3.0, 4.4)],
+	"ShelterEast": [Vector3(12.7, 1.5, -12.0), Vector3(0.4, 3.0, 4.4)],
+}
+## The loose rocks round the deck's edge: where each lies (x, z), with how wide it is as y.
+const ROCKS: Array[Vector3] = [
+	Vector3(-13.851, 1.54, -15.383), Vector3(10.278, 0.7, 18.542), Vector3(23.143, 1.82, 1.618), Vector3(-2.122, 0.98, -20.189), Vector3(-10.566, 1.54, 16.270),
+	Vector3(22.386, 0.7, -0.782), Vector3(12.638, 0.98, 18.736), Vector3(-5.125, 0.7, -19.125), Vector3(21.631, 1.26, 4.994), Vector3(3.369, 0.98, 19.105),
+	Vector3(-13.824, 2.1, -14.315), Vector3(-0.363, 1.26, 20.797), Vector3(-12.406, 1.26, -14.785), Vector3(19.604, 0.7, 5.994), Vector3(-16.606, 1.54, -10.784),
+	Vector3(6.489, 1.26, -19.972), Vector3(7.658, 1.26, 18.042), Vector3(-6.395, 2.1, 22.301), Vector3(22.186, 0.98, 0.775), Vector3(22.693, 1.82, 4.824),
+	Vector3(-3.082, 2.1, -19.457), Vector3(14.283, 0.98, 18.282), Vector3(-9.950, 1.54, 17.234), Vector3(-7.812, 0.7, 20.352), Vector3(21.725, 1.82, -6.229),
+	Vector3(21.817, 0.98, 1.909),
+]
+
 
 func _root() -> Window:
 	return (Engine.get_main_loop() as SceneTree).root
@@ -126,56 +142,54 @@ func test_no_sign_is_covered_and_no_way_is_blocked() -> String:
 		return problem) as String
 
 
-## The same solids in the same places with either look, and each loose rock fills the box of the voxel rock it stands in for.
-func test_solids_and_rock_sizes_match_the_classic_look() -> String:
-	var classic: Array = Look.with_look(false, _solids_and_rocks) as Array
-	var cute: Array = Look.with_look(true, _solids_and_rocks) as Array
-	for key: String in (classic[0] as Dictionary):
-		if (cute[0] as Dictionary).get(key) != (classic[0] as Dictionary)[key]:
-			return "the solid %s changed." % key
-	if classic[2] != 0 or cute[2] != _rock_count(cute):
-		return "%d of %d rocks are ice rocks in the cute look, %d in the plain one." % [cute[2], _rock_count(cute), classic[2]]
-	if cute[3] != "":
-		return "%s brings a solid of its own." % cute[3]
-	var before: Array = classic[1]
-	var after: Array = cute[1]
-	if before.size() < 5 or before.size() != after.size():
-		return "%d rocks before, %d after." % [before.size(), after.size()]
-	for i: int in range(before.size()):
-		var old: AABB = before[i]
-		var now: AABB = after[i]
-		if now.get_center().distance_to(old.get_center()) > old.size.length() * 0.15 or now.size.length() > old.size.length() * 1.2 or now.size.length() < old.size.length() * 0.7:
-			return "rock %d is %s where the old one was %s." % [i, now, old]
+## The solids are the layout's boxes, and each loose rock is an ice rock that fills the box set out for it, at its own place.
+func test_solids_and_ice_rocks_fill_the_boxes_set_out_for_them() -> String:
+	return Look.with_look(true, func() -> String:
+		var hub: PhobosHub = _open(FROSTLINE)
+		var problem: String = _solids_problem(hub)
+		if problem == "":
+			problem = _rocks_problem(hub)
+		_drop(hub)
+		return problem) as String
+
+
+func _solids_problem(hub: Node3D) -> String:
+	for solid_name: String in SOLIDS:
+		var row: Array = SOLIDS[solid_name]
+		var holders: Array[Node] = hub.get_node(solid_name).find_children("*", "CollisionShape3D", true, false)
+		if holders.size() != 1:
+			return "%s has %d solids." % [solid_name, holders.size()]
+		var holder := holders[0] as CollisionShape3D
+		if not holder.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, row[0])) or not (holder.shape as BoxShape3D).size.is_equal_approx(row[1]):
+			return "the solid %s changed." % solid_name
+	for look_name: String in NODES:
+		if not hub.get_node(look_name).find_children("*", "CollisionObject3D", true, false).is_empty():
+			return "%s brings a solid of its own." % look_name
 	return ""
 
 
-func _rock_count(found: Array) -> int:
-	return (found[1] as Array).size()
-
-
-## The solids, the boxes of the rocks, how many of them are ice rocks, and the first new prop that has a solid in it.
-func _solids_and_rocks() -> Array:
-	var hub: PhobosHub = _open(FROSTLINE)
-	var solids: Dictionary = {}
-	for old_name: String in ["ShopCounter", "DepthHatch", "ShelterBack", "ShelterWest", "ShelterEast"]:
-		for holder: Node in hub.get_node(old_name).find_children("*", "CollisionShape3D", true, false):
-			solids[old_name] = [(holder as Node3D).global_transform, ((holder as CollisionShape3D).shape as BoxShape3D).size]
+func _rocks_problem(hub: PhobosHub) -> String:
 	var ice: Array[Mesh] = []
 	for kind: int in range(FrostlineProps.ROCK_KINDS):
 		ice.append(FrostlineProps.rock(kind))
-	var icy: int = 0
-	var rocks: Array[AABB] = []
+	var count: int = 0
 	for child: Node in hub.get_node("DeckDressing").get_children():
-		if String(child.name).begins_with("DeckRock"):
-			var piece := child as MeshInstance3D
-			if piece == null:
-				piece = child.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-			rocks.append(piece.global_transform * piece.mesh.get_aabb())
-			icy += int(ice.has(piece.mesh))
-	var solid_look: String = ""
-	for look_name: String in ["IceShopLook", "IceHatchLook", "ShelterLook", "BoardLook"]:
-		var look: Node = hub.find_child(look_name, true, false)
-		if look != null and not look.find_children("*", "CollisionObject3D", true, false).is_empty():
-			solid_look = look_name
-	_drop(hub)
-	return [solids, rocks, icy, solid_look]
+		count += int(String(child.name).begins_with("DeckRock"))
+	# The layout says how far each rock is turned; where it lies and how wide it is are written down here.
+	var layout: Array[Dictionary] = BeltHub.deck_rocks(MoonPlans.craters(hub._moon(), GameState.world_seed))
+	if count != ROCKS.size() or layout.size() != ROCKS.size():
+		return "%d rocks for %d places, not %d." % [count, layout.size(), ROCKS.size()]
+	for i: int in range(ROCKS.size()):
+		var piece := hub.get_node_or_null("DeckDressing/DeckRock%d" % i) as MeshInstance3D
+		if piece == null or not ice.has(piece.mesh) or not piece.is_visible_in_tree():
+			return "rock %d is not a seen ice rock." % i
+		var wide: float = ROCKS[i].y
+		var at := Vector3(ROCKS[i].x, wide * 0.3, ROCKS[i].z)
+		if piece.global_position.distance_to(at) > 0.002:
+			return "rock %d lies at %s, not %s." % [i, piece.global_position, at]
+		var size := Vector3(wide, wide * 0.6, wide * 0.85)
+		var old: AABB = Transform3D(Basis(Vector3.UP, deg_to_rad(float(int(layout[i]["hash"]) % 90))), at) * AABB(-size * 0.5, size)
+		var now: AABB = piece.global_transform * piece.mesh.get_aabb()
+		if now.get_center().distance_to(old.get_center()) > old.size.length() * 0.15 or now.size.length() > old.size.length() * 1.2 or now.size.length() < old.size.length() * 0.7:
+			return "rock %d is %s where its box is %s." % [i, now, old]
+	return ""

@@ -97,7 +97,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -25.0, 0.0)
 	sun.light_energy = 1.0
-	sun.shadow_enabled = CuteLook.enabled()
+	sun.shadow_enabled = true
 	add_child(sun)
 	# The deck: one flat slab, smoother pale blue-grey, with tan dust drifts and subtle craters.
 	var floor_body := StaticBody3D.new()
@@ -110,15 +110,14 @@ func _build_world() -> void:
 	floor_shape.position.y = -0.5
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
-	add_child(_flat_only(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.DEIMOS_DECK)))
+	add_child(_unseen(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.DEIMOS_DECK)))
 	var drifts: Array[Vector3] = MoonPlans.dust(GameState.world_seed)
 	for i: int in drifts.size():
 		var dust: Vector3 = drifts[i]
 		var top: float = DUST_BASE_M + DUST_STEP_M * float(i)
-		add_child(_flat_only(_drum("Dust", Vector3(dust.x, top - 0.02, dust.y), dust.z, 0.04, MoonLook.DEIMOS_DUST if i % 2 == 0 else MoonLook.DEIMOS_DUST_LIGHT, 14)))
+		add_child(_unseen(_drum("Dust", Vector3(dust.x, top - 0.02, dust.y), dust.z, 0.04, MoonLook.DEIMOS_DUST if i % 2 == 0 else MoonLook.DEIMOS_DUST_LIGHT, 14)))
 	var pits: Array[Vector3] = MoonPlans.craters(DEIMOS, GameState.world_seed)
-	if CuteLook.enabled():
-		MoonGround.add(self, MoonGround.DEIMOS, pits, drifts)
+	MoonGround.add(self, MoonGround.DEIMOS, pits, drifts)
 	for i: int in pits.size():
 		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i, CRATER_LIFT_M + CRATER_STEP_M * float(i))
 	MoonLook.add_outer_rocks(self, 202, MoonLook.DEIMOS_BOULDER, MoonLook.DEIMOS_RIM, true)
@@ -187,11 +186,10 @@ func _build_world() -> void:
 	_refresh_camp_hint()
 	deep_hatch_click = _make_deep_hatch()
 	deep_hatch_click.clicked.connect(_on_deep_hatch)
-	if CuteLook.enabled():
-		MoonProps.dress_deimos(self, Vector3(4.0, 0.0, -15.0), DEIMOS_SPOTS["Pod"], DEEP_HATCH_AT)
-		if _cache_art != null:
-			# Its straps fit the old crates and stay shut; only the shadow it carries is still drawn.
-			CaveProps.undraw(get_node_or_null(^"CacheDress"))
+	MoonProps.dress_deimos(self, Vector3(4.0, 0.0, -15.0), DEIMOS_SPOTS["Pod"], DEEP_HATCH_AT)
+	if _cache_art != null:
+		# Its straps fit the old crates and stay shut; only the shadow it carries is still drawn.
+		CaveProps.undraw(get_node_or_null(^"CacheDress"))
 	_add_scatter()
 
 

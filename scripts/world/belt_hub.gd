@@ -29,10 +29,8 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Balance": Vector3(-2.0, 0.0, 8.0), # [PLACEHOLDER] the weighing bench (slice 53)
 }
 ## The dock gantry's centre, from the pad's [PLACEHOLDER]: past the end of the ship the camera sees
-## least of, so it frames the ship and hides none of it. The classic look keeps it on the deck's
-## side, where the deck's walks and clutter were laid out round it.
+## least of, so it frames the ship and hides none of it.
 const GANTRY_OFFSET := Vector3(-7.2, 2.0, 0.0)
-const GANTRY_OFFSET_CLASSIC := Vector3(5.6, 2.0, 0.0)
 ## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
 ## The outpost hab's middle.
@@ -155,7 +153,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-35.0, 40.0, 0.0)
 	sun.light_energy = 0.9
-	sun.shadow_enabled = CuteLook.enabled()
+	sun.shadow_enabled = true
 	add_child(sun)
 	MoonLook.add_starfield(self, 4303, 110)
 	# The deck: one flat slab of rock with a plate of bolted panels on it, and a low rim.
@@ -169,11 +167,10 @@ func _build_world() -> void:
 	floor_shape.position.y = -0.5
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
-	add_child(_flat_only(_part("DeckRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_M * 2.0, 0.2, HALF_M * 2.0), _deck_color())))
-	add_child(_flat_only(_part("DeckPlate", Vector3(-2.0, 0.02, 0.0), Vector3(30.0, 0.06, 22.0), _plate_color())))
+	add_child(_unseen(_part("DeckRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_M * 2.0, 0.2, HALF_M * 2.0), _deck_color())))
+	add_child(_unseen(_part("DeckPlate", Vector3(-2.0, 0.02, 0.0), Vector3(30.0, 0.06, 22.0), _plate_color())))
 	_build_rim()
-	if CuteLook.enabled():
-		MoonGround.add(self, _ground(), MoonPlans.craters(_moon(), GameState.world_seed))
+	MoonGround.add(self, _ground(), MoonPlans.craters(_moon(), GameState.world_seed))
 	_build_ground_dressing()
 	_build_drifters()
 	_build_dock()
@@ -188,9 +185,8 @@ func _build_world() -> void:
 	_build_shop()
 	_build_can()
 	_build_balance()
-	if CuteLook.enabled():
-		MoonProps.dress_belt(self, HAB_AT, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], BELT_SPOTS["Can"], BELT_SPOTS["Balance"])
-		_dress_own_props()
+	MoonProps.dress_belt(self, HAB_AT, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], BELT_SPOTS["Can"], BELT_SPOTS["Balance"])
+	_dress_own_props()
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(_moon()))
 	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "", VERB_CAMP, _can_prompt_camp)
@@ -206,7 +202,7 @@ func _build_world() -> void:
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 
 
-## Cute-look props only a hub built from this one has. Called before the trail is laid, so the dashes go round them.
+## Props only a hub built from this one has. Called before the trail is laid, so the dashes go round them.
 func _dress_own_props() -> void:
 	pass
 
@@ -428,10 +424,10 @@ func _build_walker() -> void:
 ## Four low rim rocks round the deck's edge, solid, so the walker cannot leave the rock.
 func _build_rim() -> void:
 	var span: float = HALF_M * 2.0
-	add_child(_flat_only(_part("RimNorth", Vector3(0.0, 0.7, -HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true)))
-	add_child(_flat_only(_part("RimSouth", Vector3(0.0, 0.7, HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true)))
-	add_child(_flat_only(_part("RimWest", Vector3(-HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true)))
-	add_child(_flat_only(_part("RimEast", Vector3(HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true)))
+	add_child(_unseen(_part("RimNorth", Vector3(0.0, 0.7, -HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true)))
+	add_child(_unseen(_part("RimSouth", Vector3(0.0, 0.7, HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true)))
+	add_child(_unseen(_part("RimWest", Vector3(-HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true)))
+	add_child(_unseen(_part("RimEast", Vector3(HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true)))
 
 
 ## Tumbling boxes of rock past the edge: the belt itself, scenery only.
@@ -458,10 +454,9 @@ func _build_dock() -> void:
 	MoonLook.add_pad_edge_lights(self, at, false)
 	shuttle = ShuttleModel.add(self, at, HULL, HULL_WING)
 	shuttle.suit(_pad_look())
-	var gantry: Vector3 = at + (GANTRY_OFFSET if CuteLook.enabled() else GANTRY_OFFSET_CLASSIC)
+	var gantry: Vector3 = at + GANTRY_OFFSET
 	add_child(_part("DockGantry", gantry, Vector3(0.6, 4.0, 5.0), HAB, true))
-	if CuteLook.enabled():
-		CuteProps.dock(get_node("DockGantry") as MeshInstance3D)
+	CuteProps.dock(get_node("DockGantry") as MeshInstance3D)
 	add_child(_label("DOCK", gantry + Vector3.UP * 2.9))
 	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"), VERB_LOOK)
 	dock_click.name = "Dock"
@@ -572,7 +567,7 @@ func _on_hatch() -> void:
 		SceneSwitcher.go_to(BeltClaim.SCENE_PATH)
 
 
-## Whose ground the cute look lays here (MoonGround.LOOKS).
+## Whose ground is laid here (MoonGround.LOOKS).
 func _ground() -> StringName:
 	return MoonGround.BELT
 
