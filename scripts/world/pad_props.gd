@@ -281,12 +281,16 @@ func disc(at: Vector3, wide: float, tint: Color, sides: int) -> void:
 func sheet(rows: Array[PackedVector3Array], tint_at: Callable, closed: bool = true) -> void:
 	var first: int = points.size()
 	var wide: int = rows[0].size()
+	var plain: bool = base == Color.WHITE
+	var own: Color = base.srgb_to_linear()
 	for row: PackedVector3Array in rows:
 		for at: Vector3 in row:
 			points.append(at)
-			var want: Color = (tint_at.call(at) as Color).srgb_to_linear()
-			var own: Color = base.srgb_to_linear()
-			colors.append(Color(minf(want.r / own.r, 1.0), minf(want.g / own.g, 1.0), minf(want.b / own.b, 1.0)).linear_to_srgb())
+			var want: Color = tint_at.call(at)
+			if not plain:
+				want = want.srgb_to_linear()
+				want = Color(minf(want.r / own.r, 1.0), minf(want.g / own.g, 1.0), minf(want.b / own.b, 1.0)).linear_to_srgb()
+			colors.append(want)
 	var sums := PackedVector3Array()
 	sums.resize(rows.size() * wide)
 	var up: float = 0.0
@@ -295,14 +299,24 @@ func sheet(rows: Array[PackedVector3Array], tint_at: Callable, closed: bool = tr
 		for j: int in (wide if closed else wide - 1):
 			var a: int = i * wide + j
 			var b: int = i * wide + (j + 1) % wide
-			for three: Vector3i in [Vector3i(a, b, a + wide), Vector3i(b, b + wide, a + wide)]:
-				var out: Vector3 = (points[first + three.z] - points[first + three.x]).cross(points[first + three.y] - points[first + three.x])
-				if out.length_squared() < 1e-14:
-					continue
+			var d: int = b + wide
+			var c: int = a + wide
+			var middle: Vector3 = points[first + b]
+			var under: Vector3 = points[first + c]
+			var out: Vector3 = (under - points[first + a]).cross(middle - points[first + a])
+			if out.length_squared() >= 1e-14:
 				up += out.y
-				faces.append_array([three.x, three.y, three.z])
-				for corner: int in [three.x, three.y, three.z]:
-					sums[corner] += out
+				faces.append_array([a, b, c])
+				sums[a] += out
+				sums[b] += out
+				sums[c] += out
+			out = (under - middle).cross(points[first + d] - middle)
+			if out.length_squared() >= 1e-14:
+				up += out.y
+				faces.append_array([b, d, c])
+				sums[b] += out
+				sums[d] += out
+				sums[c] += out
 	var way: float = 1.0 if up >= 0.0 else -1.0
 	for i: int in range(0, faces.size(), 3):
 		order.append_array([first + faces[i], first + faces[i + (1 if way > 0.0 else 2)], first + faces[i + (2 if way > 0.0 else 1)]])

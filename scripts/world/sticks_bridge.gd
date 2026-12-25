@@ -234,22 +234,38 @@ static func _frost_m(at: Vector2) -> float:
 ## One heap: a thin skin of frost that breaks up over the ground, and on it a drift with a round back,
 ## steep and blue on the side away from the wind.
 static func _drift(edges: Edges, at: Vector2, half: Vector2, turn: float, room: Rect2) -> void:
-	const AROUND: int = 30
+	const AROUND: int = 26
 	const REACH: Array[float] = [0.22, 0.44, 0.60, 0.70, 0.78, 0.90, 1.0]
 	const RISE: Array[float] = [0.98, 0.93, 0.78, 0.36, 0.12, 0.09, 0.0]
 	var lee := Vector2(0.16, 0.2) * half.x
+	# Each heap keeps its own distance from the room's edge, so they don't end on one line.
+	var inside: Rect2 = room.grow(-0.6 * Edges.wind(at * 1.7))
+	var least: float = 1.0
+	var toes := PackedVector2Array()
+	var lees := PackedFloat32Array()
+	var grains := PackedFloat32Array()
+	for i: int in AROUND:
+		var way := Vector2.from_angle(TAU * i / AROUND)
+		var lobe: float = 0.72 + 0.40 * Edges.wind(at + way * 1.6) + 0.045 * sin(i * 2.7 + at.y)
+		var spoke: Vector2 = (way * half * lobe).rotated(turn)
+		# A spoke gets shorter the nearer it comes to the room's edge, and never bends: the drift stays
+		# round there, and its rings can't cross.
+		var past := spoke / Vector2(inside.end.x - at.x if spoke.x > 0.0 else at.x - inside.position.x, inside.end.y - at.y if spoke.y > 0.0 else at.y - inside.position.y)
+		var cut: float = pow(1.0 + pow(past.x, 4.0) + pow(past.y, 4.0), -0.25)
+		least = minf(least, cut)
+		toes.append(at + spoke * cut)
+		lees.append(smoothstep(-0.2, 0.9, way.rotated(turn).dot(Vector2(0.55, 0.83))))
+		grains.append(0.0)
+	lee *= least
 	for ring: int in REACH.size():
+		var out: float = smoothstep(0.15, 0.5, REACH[ring])
 		for i: int in AROUND:
-			var way := Vector2.from_angle(TAU * i / AROUND)
-			var lobe: float = 0.72 + 0.40 * Edges.wind(at + way * 1.6) + 0.045 * sin(i * 2.7 + at.y) * smoothstep(0.7, 1.0, REACH[ring])
-			var toe: Vector2 = at + (way * half * lobe).rotated(turn)
-			var inside: Rect2 = room.grow(-0.35 * Edges.wind(toe * 2.3))
-			toe = toe.clamp(inside.position, inside.end)
-			var p: Vector2 = (at + lee * (1.0 - REACH[ring])).lerp(toe, REACH[ring])
-			var grain: float = Edges.wind(p * 3.1)
+			var p: Vector2 = (at + lee * (1.0 - REACH[ring])).lerp(toes[i], REACH[ring])
+			if ring < 4:  # The thin skin goes on with the drift's grain.
+				grains[i] = Edges.wind(p * 3.1)
+			var grain: float = grains[i]
 			var high: float = -0.03 if ring == REACH.size() - 1 else _frost_m(p) * RISE[ring] * (0.88 + 0.12 * grain)
-			var shade: float = smoothstep(-0.2, 0.9, way.rotated(turn).dot(Vector2(0.55, 0.83))) * smoothstep(0.15, 0.5, REACH[ring])
-			var tint: Color = Edges.CAP.lerp(Edges.FROST, 0.35 + 0.35 * grain + 0.4 * REACH[ring]).lerp(SNOW_SHADE, 0.95 * shade)
+			var tint: Color = Edges.CAP.lerp(Edges.FROST, 0.35 + 0.35 * grain + 0.4 * REACH[ring]).lerp(SNOW_SHADE, 0.95 * lees[i] * out)
 			if ring >= 4:
 				tint = [SNOW_SHADE.lerp(THIN, 0.4), THIN.lerp(Edges.FROST, 0.4 * grain), THIN_EDGE][ring - 4]
 			edges.tool.set_color(tint)

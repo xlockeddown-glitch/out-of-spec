@@ -106,7 +106,7 @@ static func deck(parent: Node3D, half_x: float, span: float, deep: float) -> voi
 			var tint: Color = MUSTARD if end > 0.0 else GREEN
 			_boards(kit, half_x, end * JOIN_M, end * span * 0.5, 0.0, int(end) + 1)
 			for side: float in [-1.0, 1.0]:
-				_curb(kit, Vector3(side * (half_x - 0.2), CURB_M, end * (JOIN_M - 0.1)), Vector3(side * (half_x - 0.2), CURB_M, end * span * 0.5), tint)
+				_curb(kit, Vector3(side * (half_x - 0.2), CURB_M, end * (JOIN_M - 0.1)), Vector3(side * (half_x - 0.2), CURB_M, end * (span * 0.5 - 0.075)), tint)
 				# The painted beam that carries the boards, set back under their ends, and its braces.
 				var x: float = side * (half_x - 0.13)
 				kit.box(Vector3(0.14, 0.24, span * 0.5 - 0.02), tint, Vector3(x, -BOARD_M - 0.12, end * span * 0.25), Vector3.ZERO, 0.04)
@@ -121,7 +121,7 @@ static func deck(parent: Node3D, half_x: float, span: float, deep: float) -> voi
 			for z: float in [-0.3, 0.3]:
 				kit.can(0.1, 0.085, 0.04, MUSTARD if z > 0.0 else GREEN, Vector3((x - 2.5) * 0.58, -0.005, z), Vector3.ZERO, 6, 0.0)
 		for side: float in [-1.0, 1.0]:
-			kit.box(Vector3(0.2, 0.42, 1.0), STEEL, Vector3(side * (half_x - 0.12), -0.13, 0), Vector3.ZERO, 0.05)
+			kit.box(Vector3(0.2, 0.42, 1.0), STEEL, Vector3(side * (half_x - 0.1), -0.13, 0), Vector3.ZERO, 0.05)
 		kit.box(Vector3(half_x * 2.0 - 0.36, deep + 0.1, span), CARBON, Vector3(0, -deep * 0.5 - 0.17, 0), Vector3.ZERO, 0.01, 0.01))
 
 
