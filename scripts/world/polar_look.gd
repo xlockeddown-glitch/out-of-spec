@@ -13,7 +13,6 @@ const CORE_AMBER := Color(0.98, 0.78, 0.42)
 const FLOOR_SNOW := Color(0.84, 0.90, 0.95)
 const LAYER_TONES: Array[Color] = [ICE_WHITE, ICE_PALE_BLUE, SNOW_WHITE, DUST_GREY, ICE_DEEP_BLUE]
 const ROCK_ROUGHNESS: float = 0.35
-const ICE_ALPHA: float = 0.86
 
 
 ## Deterministic integer hash from coordinates and salt (no global RNG) [PLACEHOLDER].
@@ -34,16 +33,8 @@ static func add_ice_layers(parent: Node3D, at: Vector3, size: Vector2, height: f
 	stack.name = "IceLayers"
 	stack.position = at
 	parent.add_child(stack)
-	var layers: int = 4
-	var thick: float = height / float(layers)
-	for i: int in layers:
-		var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 61 + salt + i)
-		var shrink: float = 1.0 - 0.07 * float(i) - float(h % 7) * 0.01
-		stack.add_child(TunnelLook.part(
-			TunnelLook.box(Vector3(size.x * shrink, thick * 0.94, size.y * shrink)),
-			Vector3(float(h % 5 - 2) * 0.05, thick * (float(i) + 0.5), float((h / 5) % 5 - 2) * 0.05),
-			ice_mat(LAYER_TONES[(h / 3) % LAYER_TONES.size()], ICE_ALPHA)
-		))
+	var key: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 61 + salt)
+	stack.add_child(Forms.layers(size, height, key))
 	return stack
 
 

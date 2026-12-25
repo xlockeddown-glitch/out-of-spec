@@ -94,3 +94,33 @@ static func _ice_material() -> StandardMaterial3D:
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	return mat
+
+
+## Four beds share a wavering cut. Each has its own chips and a rolled lip.
+static func layers(size: Vector2, height: float, key: int) -> MeshInstance3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = key
+	var pile := CaveRocks.Pile.new(PolarLook.SNOW_WHITE)
+	var tones: Array[Color] = [PolarLook.ICE_DEEP_BLUE, Color(0.78, 0.55, 0.56), PolarLook.ICE_PALE_BLUE, PolarLook.SNOW_WHITE]
+	var cuts: Array[float] = [0.0, 0.36, 0.44, 0.77, 1.0]
+	var phase: float = rng.randf_range(0.0, TAU)
+	for bed: int in 4:
+		var edge := PackedVector3Array()
+		for i: int in 24:
+			var a: float = TAU * i / 24.0
+			var x: float = signf(cos(a)) * pow(absf(cos(a)), 0.46)
+			var z: float = signf(sin(a)) * pow(absf(sin(a)), 0.46)
+			var scale: float = 1.0 if i % 6 == 0 else rng.randf_range(0.89, 1.0)
+			var wave: float = 0.034 * sin(a * 2.0 + phase) + 0.016 * cos(a * 5.0)
+			edge.append(Vector3(x * size.x * scale * 0.5, wave * height, z * size.y * scale * 0.5))
+		for row: int in 4:
+			var t: float = [0.0, 0.17, 0.82, 1.0][row]
+			var y: float = lerpf(cuts[bed], cuts[bed + 1], t)
+			var width: float = (1.0 - bed * 0.044) * (0.92 if row in [0, 3] else 1.0)
+			var rim := PackedVector3Array()
+			var centre: Vector3 = Vector3.UP * height * y
+			for p: Vector3 in edge:
+				var ripple: float = t if bed == 0 else (1.0 - t if bed == 3 else 1.0)
+				rim.append(centre + Vector3(p.x * width, p.y * ripple, p.z * width))
+			_ring(pile, rim, centre, tones[bed], row == 0, row == 3)
+	return TunnelLook.part(pile.broken(), Vector3.ZERO, _ice_material())
