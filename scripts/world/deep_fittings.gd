@@ -406,7 +406,7 @@ const BED_HIGHEST_M: float = 0.5
 const BED_STEPS: int = 30
 const EARTH := Color("#8a5c3f")
 const EARTH_LIGHT := Color("#b98358")
-const EARTH_DAMP := Color("#3d271d")
+const EARTH_DAMP := Color("#3d271e")
 const PEBBLE := Color("#a8988a")
 ## Hills and hollows of the soil: where, how wide, how high. They keep to what the young never walk on.
 const HILLS: Array[Vector4] = [
@@ -517,7 +517,7 @@ static func dug() -> ArrayMesh:
 
 ## The label's board, 3.0 by 1.06: a dark face in a round-cornered frame. Its middle is at zero and its face looks at +Z.
 static func board(size: Vector2, face: Color, rim: Color) -> ArrayMesh:
-	return _made("board", func(k: Kit) -> void:
+	return _made("board %s %s %s" % [size, face, rim], func(k: Kit) -> void:
 		var corner: float = 0.17
 		var thick: float = 0.045
 		var line: PackedVector2Array = _round_rect(size - Vector2.ONE * thick, corner)
@@ -554,7 +554,7 @@ static func _round_rect(size: Vector2, corner: float) -> PackedVector2Array:
 
 ## The board's round post, 0.6 high, with a cap.
 static func post(tint: Color) -> ArrayMesh:
-	return _made("post", func(k: Kit) -> void:
+	return _made("post %s" % tint, func(k: Kit) -> void:
 		k.can(Vector3.DOWN * 0.05, 0.05, 0.63, tint, 0.015, 10, 0, Color(0, 0, 0, 0), 0)
 		k.ball(Vector3.UP * 0.6, 0.06, tint, 10)
 		k.join(_lump(0.13, EARTH), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3.ZERO)))
