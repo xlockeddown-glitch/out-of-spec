@@ -122,11 +122,12 @@ static func _hollow(rock: String, at: Vector2) -> float:
 static func _tint(rock: String, at: Vector3) -> Color:
 	var look: Dictionary = OwnMoonModel.LOOKS.get(rock, OwnMoonModel.LOOKS["snowball"])
 	var flat := Vector2(at.x, at.z)
-	return _grained((look["ground"] as Color).lerp(look["hollow"], 0.85 * _hollow(rock, flat)), at, rock)
+	return grained((look["ground"] as Color).lerp(look["hollow"], 0.85 * _hollow(rock, flat)), at, _noise(rock))
 
 
-static func _grained(tint: Color, at: Vector3, rock: String) -> Color:
-	var grain: float = _noise(rock).get_noise_3dv(at * 3.0)
+## `tint` with the rock's own grain at `at`.
+static func grained(tint: Color, at: Vector3, noise: FastNoiseLite) -> Color:
+	var grain: float = noise.get_noise_3dv(at * 3.0)
 	return tint.darkened(clampf(0.05 + 0.14 * grain, 0.0, 0.25))
 
 
@@ -142,8 +143,7 @@ static func dents(rock: String) -> ArrayMesh:
 	if not _dented.has(rock):
 		var shape: Dictionary = shape_of(rock)
 		var look: Dictionary = OwnMoonModel.LOOKS.get(rock, OwnMoonModel.LOOKS["snowball"])
-		_dented[rock] = OwnMoonDents.over(mesh(rock), SEGMENTS, RINGS, shape["half"], shape["hollows"], SUN, look, _noise(rock),
-			_grained.bind(rock))
+		_dented[rock] = OwnMoonDents.over(mesh(rock), SEGMENTS, RINGS, shape["half"], shape["hollows"], SUN, look, _noise(rock))
 	return _dented[rock]
 
 

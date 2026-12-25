@@ -73,10 +73,9 @@ class Dent:
 
 
 ## The hollows' own mesh, over the top half of a rock's skin (`rings` by `segments` squares, two triangles each, from
-## the top down) wherever `hollows` lie. `sun` is the way to the sun, `look` the rock's colors, and `grain` roughens a
-## color at a place as the rock's own are.
+## the top down) wherever `hollows` lie. `sun` is the way to the sun, `look` the rock's colors and `noise` its grain.
 static func over(skin: ArrayMesh, segments: int, rings: int, half: Vector2, hollows: Array, sun: Vector3, look: Dictionary,
-		noise: FastNoiseLite, grain: Callable) -> ArrayMesh:
+		noise: FastNoiseLite) -> ArrayMesh:
 	var parts: Array = skin.surface_get_arrays(0)
 	var stone: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
 	var facing: PackedVector3Array = parts[Mesh.ARRAY_NORMAL]
@@ -108,32 +107,42 @@ static func over(skin: ArrayMesh, segments: int, rings: int, half: Vector2, holl
 	var tints := PackedColorArray()
 	var index := PackedInt32Array()
 	var known := PackedInt32Array()  # which point of this mesh a point of the fine net is, plus 1; 0 before it is made
-	known.resize((top * DOWN + 1) * segments * ROUND)
+	var wide: int = segments * ROUND
+	known.resize((top * DOWN + 1) * wide)
+	var ground: Color = look["ground"]
 	for square: int in reached.size():
 		if reached[square] == 0:
 			continue
+		var here: Array[Dent] = []
+		for d: int in dents.size():
+			if reached[square] >> d & 1:
+				here.append(dents[d])
+		# The square's corners. The skin's own two triangles are [a, b, c] and [b, d, c].
+		var a: int = order[square * 6]
+		var b: int = order[square * 6 + 1]
+		var c: int = order[square * 6 + 2]
+		var d: int = order[square * 6 + 4]
 		var net := PackedInt32Array()
 		for i: int in DOWN + 1:
+			var down: float = float(i) / DOWN
 			for j: int in ROUND + 1:
-				var k: int = (square / segments * DOWN + i) * segments * ROUND + (square % segments * ROUND + j) % (segments * ROUND)
+				var k: int = (square / segments * DOWN + i) * wide + (square % segments * ROUND + j) % wide
 				if known[k] == 0:
-					# On the skin's own two triangles: [a, b, c] and [b, d, c].
-					var down: float = float(i) / DOWN
 					var along: float = float(j) / ROUND
-					var low: bool = down + along > 1.0
-					var corners: PackedInt32Array = order.slice(square * 6 + (3 if low else 0), square * 6 + (6 if low else 3))
-					var share := Vector3(1.0 - down, down + along - 1.0, 1.0 - along) if low else Vector3(1.0 - down - along, along, down)
-					var at := Vector3.ZERO
-					var up := Vector3.ZERO
-					for c: int in 3:
-						at += stone[corners[c]] * share[c]
-						up += facing[corners[c]] * share[c]
+					var at: Vector3
+					var up: Vector3
+					if down + along > 1.0:
+						at = stone[d] + (stone[c] - stone[d]) * (1.0 - along) + (stone[b] - stone[d]) * (1.0 - down)
+						up = facing[d] + (facing[c] - facing[d]) * (1.0 - along) + (facing[b] - facing[d]) * (1.0 - down)
+					else:
+						at = stone[a] + (stone[b] - stone[a]) * along + (stone[c] - stone[a]) * down
+						up = facing[a] + (facing[b] - facing[a]) * along + (facing[c] - facing[a]) * down
 					up = up.normalized()
 					verts.append(at + up * PROUD_M)
 					normals.append(up)
-					tints.append(grain.call(look["ground"], at))
+					tints.append(OwnMoonGround.grained(ground, at, noise))
 					known[k] = verts.size()
-					_shape(verts.size() - 1, at, dents, colors, normals, tints)
+					_shape(verts.size() - 1, at, here, colors, normals, tints)
 				net.append(known[k] - 1)
 		for i: int in DOWN:
 			for j: int in ROUND:
