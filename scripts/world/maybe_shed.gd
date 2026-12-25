@@ -114,7 +114,7 @@ static func parked_at_entrance(rover_at: Vector3, speed_mps: float) -> bool:
 
 
 static func model(parent: Node3D, file: String, voxel_m: float) -> Node3D:
-	if ResourceLoader.exists("res://assets/voxels/" + file + ".glb"):
+	if ResourceLoader.exists(CuteLook.model_path("res://assets/voxels/" + file + ".glb")):
 		return LandmarkDressing.model(parent, file, voxel_m)
 	return null
 

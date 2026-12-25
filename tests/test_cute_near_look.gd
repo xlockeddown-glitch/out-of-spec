@@ -150,6 +150,25 @@ func test_post_is_one_soft_pillar() -> String:
 	return problem
 
 
+## With no model for it, the gate post is a stack of boxes, one for each band.
+func test_bands_of_boxes_stand_in_when_the_posts_model_is_missing() -> String:
+	var held: Mesh = CuteNearLook.mesh_of(&"cute_banded_post")
+	CuteNearLook._meshes[&"cute_banded_post"] = null
+	var parent := Node3D.new()
+	var post: Node3D = VallesLook.add_banded_post(parent, Vector3(2.0, 0.5, -3.0), 1.8)
+	CuteNearLook._meshes[&"cute_banded_post"] = held
+	var problem: String = ""
+	if held == null or post.get_child_count() != 6 or post.position != Vector3(2.0, 0.5, -3.0):
+		problem = "The stand-in post has %d parts at %s" % [post.get_child_count(), post.position]
+	else:
+		for i: int in 6:
+			var band := post.get_child(i) as MeshInstance3D
+			if not band.mesh is BoxMesh or not (band.mesh as BoxMesh).size.is_equal_approx(Vector3(0.5, 0.3, 0.5)) or not band.position.is_equal_approx(Vector3(0.0, 0.15 + 0.3 * i, 0.0)):
+				problem = "Band %d is wrong, at %s" % [i, band.position]
+	parent.free()
+	return problem
+
+
 func _scatter_mesh(kind: StringName) -> Mesh:
 	var scatter := SurfaceScatter.new()
 	var mesh: Mesh = scatter._mesh_of(kind)

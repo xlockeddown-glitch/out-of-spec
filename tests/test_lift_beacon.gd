@@ -430,6 +430,43 @@ func test_beacon_restyle_covers_post_and_lamp_and_is_null_safe() -> String:
 	return problem
 
 
+## The marker is a round post with a round lamp on it. Both wear the color of the lift's state, and nothing else changes.
+func test_beacon_is_a_round_post_and_lamp_in_the_color_of_its_state() -> String:
+	var problem := ""
+	for start: bool in [false, true]:
+		var beacon: Node3D = LiftBeacon.make(start)
+		for repaired: bool in [start, not start, start]:
+			LiftBeacon.set_repaired(beacon, repaired)
+			var post := beacon.get_node("Post") as MeshInstance3D
+			var lamp := beacon.get_node("Lamp") as MeshInstance3D
+			var pole := post.mesh as CylinderMesh
+			var globe := lamp.mesh as SphereMesh
+			if beacon.get_child_count() != 2 or post.get_child_count() != 2 or lamp.get_child_count() != 2:
+				problem = "The beacon has other parts than its post, its lamp and their two rings each."
+			elif pole == null or not is_equal_approx(pole.height, 2.4) or not is_equal_approx(pole.bottom_radius, 0.068):
+				problem = "The post is not the round one."
+			elif globe == null or not is_equal_approx(globe.radius, 0.17):
+				problem = "The lamp is not the round one."
+			elif not post.position.is_equal_approx(Vector3(0.0, 1.2, 0.0)) or not lamp.position.is_equal_approx(Vector3(0.0, 2.57, 0.0)):
+				problem = "The post is at %s and the lamp at %s." % [post.position, lamp.position]
+			elif LiftBeacon.is_broken(beacon) == repaired:
+				problem = "is_broken is wrong for repaired=%s." % repaired
+			for part: MeshInstance3D in [post, lamp]:
+				var paint := part.material_override as StandardMaterial3D
+				var want: Color = Color("#ffb000") if repaired else Color("#6a2418")
+				if paint == null or not paint.albedo_color.is_equal_approx(want) or not paint.emission.is_equal_approx(want):
+					problem = "%s has the wrong color for repaired=%s." % [part.name, repaired]
+				elif not paint.emission_enabled or not is_equal_approx(paint.emission_energy_multiplier, 2.6 if repaired else 0.25):
+					problem = "%s glows wrongly for repaired=%s." % [part.name, repaired]
+		beacon.free()
+	var bare := Node3D.new()
+	LiftBeacon.set_repaired(bare, true)
+	if LiftBeacon.is_broken(bare):
+		problem = "A beacon without a lamp is not broken."
+	bare.free()
+	return problem
+
+
 func test_moon_beacon_restyles_on_lifts_changed() -> String:
 	var snap := _snapshot()
 	var held_lifts: Dictionary = GameState.lifts_repaired.duplicate(true)

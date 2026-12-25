@@ -1,9 +1,10 @@
 extends SceneTree
-## Slice 426: saves the comic test patch at every Brochure Style level, in the cute and the classic
-## look, with a comparison shot, close-ups and pairs of frames a small camera step apart. Then it
+## Slice 426: saves the comic test patch at every Brochure Style level, with
+## a comparison shot, close-ups and pairs of frames a small camera step apart. Then it
 ## prints the GPU time of each level. Needs a window (not headless) and its own user folder:
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1920x1080 \
 ##     --script res://tools/comic_look_capture.gd -- out=<abs dir> [shots=0] [gpu=0]
+## The game has one look, so there is no look argument.
 ## Game classes are loaded in _run: autoloads do not exist while this script compiles.
 
 const LEVELS: Array[String] = ["off", "light", "full"]
@@ -46,13 +47,10 @@ func _run() -> void:
 	_patch = (load("res://scenes/comic_patch.tscn") as PackedScene).instantiate()
 	root.add_child(_patch)
 	print("size ", root.get_texture().get_size())
-	for cute: bool in [true, false]:
-		_patch.call("set_cute", cute)
-		var look: String = "cute" if cute else "classic"
-		if not args.has("shots=0"):
-			await _shots(look)
-		if not args.has("gpu=0"):
-			await _gpu(look)
+	if not args.has("shots=0"):
+		await _shots()
+	if not args.has("gpu=0"):
+		await _gpu()
 	root.remove_child(_patch)
 	_patch.free()
 	quit(0)
@@ -73,12 +71,12 @@ func _save(title: String) -> void:
 	print("saved ", title)
 
 
-func _shots(look: String) -> void:
+func _shots() -> void:
 	var walker: Node3D = _patch.get(&"walker") as Node3D
 	var start: Vector3 = walker.position
 	for level: int in LEVELS.size():
 		_settings.call("set_comic_look", level)
-		var title: String = "%s_%s" % [look, LEVELS[level]]
+		var title: String = "cute_" + LEVELS[level]
 		_camera().set(&"follow_smoothing", 0.0)
 		# Longer than the fade in.
 		await create_timer(1.0).timeout
@@ -99,7 +97,7 @@ func _shots(look: String) -> void:
 		await _steps(title)
 	_patch.call("set_split", true)
 	await _settle()
-	await _save(look + "_split")
+	await _save("cute_split")
 	_patch.call("set_split", false)
 
 
@@ -119,7 +117,7 @@ func _steps(title: String) -> void:
 	_patch.process_mode = Node.PROCESS_MODE_INHERIT
 
 
-func _gpu(look: String) -> void:
+func _gpu() -> void:
 	_patch.call("show_gpu", true)
 	for level: int in LEVELS.size():
 		_settings.call("set_comic_look", level)
@@ -129,5 +127,5 @@ func _gpu(look: String) -> void:
 			await process_frame
 			times.append(float(_patch.call("gpu_ms")))
 		times.sort()
-		print("gpu %s %s median %.3f p95 %.3f" % [look, LEVELS[level], times[times.size() / 2], times[times.size() * 95 / 100]])
+		print("gpu cute %s median %.3f p95 %.3f" % [LEVELS[level], times[times.size() / 2], times[times.size() * 95 / 100]])
 	_patch.call("show_gpu", false)

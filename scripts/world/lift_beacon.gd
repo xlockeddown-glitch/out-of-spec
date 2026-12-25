@@ -34,26 +34,17 @@ static func make(repaired: bool = true) -> Node3D:
 	var beacon := Node3D.new()
 	beacon.name = "LiftBeacon"
 	var amber := _material(repaired)
-	var box := BoxMesh.new()
-	box.size = POST_SIZE
-	box.material = amber
 	var post := MeshInstance3D.new()
 	post.name = "Post"
-	post.mesh = box
 	post.position.y = POST_SIZE.y * 0.5
 	beacon.add_child(post)
-	var cap_mesh := BoxMesh.new()
-	cap_mesh.size = Vector3(0.34, 0.34, 0.34)
-	cap_mesh.material = amber
 	var cap := MeshInstance3D.new()
 	cap.name = "Lamp"
-	cap.mesh = cap_mesh
 	cap.position.y = POST_SIZE.y + 0.17
 	beacon.add_child(cap)
-	if CuteLook.enabled():
-		CuteProps.marker(post, cap)
-		post.material_override = amber
-		cap.material_override = amber
+	CuteProps.marker(post, cap)
+	post.material_override = amber
+	cap.material_override = amber
 	return beacon
 
 
@@ -74,10 +65,7 @@ static func set_repaired(beacon: Node3D, repaired: bool) -> void:
 	var mat := _material(repaired)
 	for part: String in ["Post", "Lamp"]:
 		var mesh := beacon.get_node_or_null(part) as MeshInstance3D
-		var box: BoxMesh = null if mesh == null else mesh.mesh as BoxMesh
-		if box != null:
-			box.material = mat
-		elif mesh != null and CuteLook.enabled():
+		if mesh != null:
 			mesh.material_override = mat
 
 
@@ -85,12 +73,6 @@ static func set_repaired(beacon: Node3D, repaired: bool) -> void:
 static func is_broken(beacon: Node3D) -> bool:
 	if not is_instance_valid(beacon):
 		return false
-	var mesh := beacon.get_node_or_null("Lamp") as MeshInstance3D
-	var box: BoxMesh = null if mesh == null else mesh.mesh as BoxMesh
-	if box == null:
-		if mesh != null and CuteLook.enabled():
-			var glow := mesh.material_override as StandardMaterial3D
-			return glow != null and glow.emission_energy_multiplier < EMISSION_ENERGY * 0.5
-		return false
-	var mat := box.material as StandardMaterial3D
-	return mat != null and mat.emission_energy_multiplier < EMISSION_ENERGY * 0.5
+	var lamp := beacon.get_node_or_null("Lamp") as MeshInstance3D
+	var glow: StandardMaterial3D = null if lamp == null else lamp.material_override as StandardMaterial3D
+	return glow != null and glow.emission_energy_multiplier < EMISSION_ENERGY * 0.5

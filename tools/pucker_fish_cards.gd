@@ -1,8 +1,9 @@
 extends SceneTree
 ## Draws the ten Pucker Lake catch-card pictures (slice 490): 256x160, see-through, from the models.
-## Needs a real window (not --headless). Run from the project folder, in the classic-or-cute choice that suits:
-##   godot --path . --resolution 800x600 --script tools/pucker_fish_cards.gd -- cute_look=1
-## Optional: out=<folder> to write somewhere else (the default is assets/ui/pucker_fish).
+## Needs a real window (not --headless). Run from the project folder:
+##   godot --path . --resolution 800x600 --script tools/pucker_fish_cards.gd
+## The game has one look, so there is no look argument.
+## Optional: -- out=<folder> to write somewhere else (the default is assets/ui/pucker_fish).
 
 const CARD := Vector2i(256, 160)
 const SUPER: int = 4

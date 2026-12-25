@@ -237,12 +237,10 @@ static func _glass_house(house: Node3D) -> void:
 	var soil: Node3D = _named(house, "Floor", Vector3(0, FLOOR_UP_M, 0))
 	_block(soil, Vector3(HOUSE_SIZE.x - 0.1, 0.8, HOUSE_SIZE.z - 0.1), Vector3(0, -0.4, 0), WOOD)
 	var shell: BurrowEndProps = _put(house, "house", "Shell", Vector3.ZERO)
-	if not CuteLook.enabled():
-		return
 	# Only this house's own panes. The room inside keeps the plain glass they share.
 	for one: Node in shell.find_children("*", "MeshInstance3D", true, false):
 		var piece := one as MeshInstance3D
-		# The plain body's boxes keep the plain glass. The model has one surface of glass.
+		# The model has one surface of glass. A body built of boxes keeps the glass it has.
 		var mesh := piece.mesh as ArrayMesh
 		if mesh == null:
 			continue

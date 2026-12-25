@@ -246,7 +246,7 @@ func gather_context() -> Dictionary:
 		game_time = str(clock.call("format_now")).replace("DAY ", "Day ").replace("  ", ", ")
 	return {
 		"date": date, "time": "%02d:%02d:%02d" % [date.hour, date.minute, date.second],
-		"clock": game_time, "where": _location(), "look": _look(), "build": _build(),
+		"clock": game_time, "where": _location(), "look": "cute", "build": _build(),
 	}
 
 
@@ -279,28 +279,6 @@ func _location() -> String:
 		var pos: Vector3 = body.global_position
 		place += " (%s %.1f, %s %.1f, %s %.1f)" % ["x", pos.x, "y", pos.y, "z", pos.z]
 	return place
-
-
-static func _look() -> String:
-	for entry: Dictionary in ProjectSettings.get_global_class_list():
-		if str(entry.get("class", "")) != "CuteLook":
-			continue
-		var path: String = str(entry.get("path", ""))
-		if path.is_empty() or not ResourceLoader.exists(path):
-			continue
-		var script: Script = load(path) as Script
-		if script != null and _has_enabled(script) and bool(script.call(&"enabled")):
-			return "cute"
-	return "standard"
-
-
-static func _has_enabled(script: Script) -> bool:
-	if script.has_method(&"enabled"):
-		return true
-	for method: Dictionary in script.get_script_method_list():
-		if str(method.get("name", "")) == "enabled":
-			return true
-	return false
 
 
 static func _build() -> String:

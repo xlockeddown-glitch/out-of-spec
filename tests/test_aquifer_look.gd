@@ -42,16 +42,16 @@ func _count_lights(node: Node) -> int:
 	return n
 
 
-## The plain look keeps its count of boxes. The cute one is a single model: its parts and its size.
-func _is_drawn(prop: Node3D, plain_meshes: int, wide_m: float, parts: Array[String] = []) -> bool:
+## The prop is a single model: its parts and its size.
+func _is_drawn(prop: Node3D, wide_m: float, parts: Array[String] = []) -> bool:
 	var art: Node3D = prop.get_node_or_null("Art") as Node3D
 	if art == null:
-		return not CuteLook.enabled() and _count_type(prop, "MeshInstance3D") >= plain_meshes
+		return false
 	for part: String in parts + (["Body"] as Array[String]):
 		if art.get_node_or_null(part) as MeshInstance3D == null:
 			return false
 	var size: Vector3 = (art.get_node("Body") as MeshInstance3D).get_aabb().size
-	return CuteLook.enabled() and size.x >= wide_m and size.x <= wide_m * 2.0
+	return size.x >= wide_m and size.x <= wide_m * 2.0
 
 
 func _count_named_prefix(node: Node, prefix: String) -> int:
@@ -136,10 +136,12 @@ func _snapshot_blocks(rock: Node3D) -> Array[String]:
 	var blocks: MultiMeshInstance3D = rock.get_node_or_null("Blocks") as MultiMeshInstance3D
 	if blocks == null or blocks.multimesh == null:
 		return out
-	var mm: MultiMesh = blocks.multimesh
-	for i: int in mm.instance_count:
-		var p: Vector3 = mm.get_instance_transform(i).origin.snapped(Vector3(0.01, 0.01, 0.01))
-		out.append("%s|%s" % [str(p), mm.get_instance_color(i).to_html(false)])
+	# From the rock's own notes: a headless MultiMesh keeps neither places nor colors.
+	var places: Array[Transform3D] = blocks.get_meta(&"blocks")
+	var colors: Array[Color] = blocks.get_meta(&"colors")
+	for i: int in blocks.multimesh.instance_count:
+		var p: Vector3 = places[i].origin.snapped(Vector3(0.01, 0.01, 0.01))
+		out.append("%s|%s" % [str(p), colors[i].to_html(false)])
 	return out
 
 
@@ -168,7 +170,7 @@ func test_aquifer_look_builders_create_visual_nodes_without_collision() -> Strin
 		problem = "PipeRun missing pipes, flanges, or brackets."
 	elif _count_type(streak, "MeshInstance3D") < 4:
 		problem = "MineralStreak missing pale mineral strips."
-	elif crate.name != "PumpCrate" or not _is_drawn(crate, 12, 1.0) or _count_type(crate, "Label3D") != 1:
+	elif crate.name != "PumpCrate" or not _is_drawn(crate, 1.0) or _count_type(crate, "Label3D") != 1:
 		problem = "PumpCrate missing expected name, meshes, or label."
 	elif valve.name != "Valve_s0" or valve.get_node_or_null("ValveWheel") == null or valve.get_node_or_null("WaterJet") == null:
 		problem = "Seal valve missing Valve_s0, ValveWheel, or WaterJet."
@@ -343,8 +345,7 @@ func test_collision_area_positions_and_light_budget_unchanged_in_hub_and_depth_o
 	_root().add_child(hub)
 	var hub_world: Node3D = hub.get_node("WorldView/WorldViewport/World") as Node3D
 	var hub_rock: AquiferRock = hub_world.get_node("Rock") as AquiferRock
-	var hub_blocks: MultiMeshInstance3D = hub_rock.get_node("Blocks") as MultiMeshInstance3D
-	var hub_mat: StandardMaterial3D = (hub_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+	var hub_rock_problem: String = RockLook.problem(hub_rock, AquiferDepth.ZONE)
 	var hub_exit: Area3D = hub_world.get_node_or_null("ExitPad") as Area3D
 	var hub_pool: MeshInstance3D = hub._water.get_node_or_null("Pool_") as MeshInstance3D
 	var hub_crate: Node3D = hub._depth_props.get_node_or_null("PumpCrate") as Node3D
@@ -362,10 +363,8 @@ func test_collision_area_positions_and_light_budget_unchanged_in_hub_and_depth_o
 	var expected_hub_shapes: int = _count_type(base_hub_rock, "CollisionShape3D")
 	_free(base_hub_rock)
 
-	# The cute look draws the rock with its own meshes, so the classic material is read in the classic look only.
-	if not CuteLook.enabled() and (not hub_mat.albedo_color.is_equal_approx(AquiferLook.ROCK_TINT) \
-			or not is_equal_approx(hub_mat.roughness, AquiferLook.ROCK_ROUGHNESS)):
-		problem = "Hub AquiferRock material not styled with AquiferLook."
+	if hub_rock_problem != "":
+		problem = hub_rock_problem
 	elif _count_type(hub_world, "Area3D") != 1:
 		problem = "Hub Area3D count changed (expected 1 ExitPad, got %d)." % _count_type(hub_world, "Area3D")
 	elif hub_exit == null or hub_exit.position != GameState.TUNNEL_EXIT:
@@ -415,8 +414,7 @@ func test_collision_area_positions_and_light_budget_unchanged_in_hub_and_depth_o
 		_root().add_child(depth_scene)
 		var d_world: Node3D = depth_scene.get_node("WorldView/WorldViewport/World") as Node3D
 		var d_rock: AquiferRock = d_world.get_node("Rock") as AquiferRock
-		var d_blocks: MultiMeshInstance3D = d_rock.get_node("Blocks") as MultiMeshInstance3D
-		var d_mat: StandardMaterial3D = (d_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+		var d_rock_problem: String = RockLook.problem(d_rock, AquiferDepth.ZONE, 1)
 		var d_exit: Area3D = d_world.get_node_or_null("ExitPad") as Area3D
 		var d_total_lights: int = _count_lights(depth_scene)
 		var layout: Dictionary = AquiferDepth.layout(SEED, 1, day)
@@ -426,8 +424,8 @@ func test_collision_area_positions_and_light_budget_unchanged_in_hub_and_depth_o
 		var expected_d_shapes: int = _count_type(base_d_rock, "CollisionShape3D")
 		_free(base_d_rock)
 
-		if not CuteLook.enabled() and not d_mat.albedo_color.is_equal_approx(AquiferLook.ROCK_TINT):
-			problem = "Depth 1 AquiferRock material not styled with AquiferLook.ROCK_TINT."
+		if d_rock_problem != "":
+			problem = d_rock_problem
 		elif _count_type(d_world, "Area3D") != 1:
 			problem = "Depth 1 Area3D count changed (expected 1 ExitPad, got %d)." % _count_type(d_world, "Area3D")
 		elif d_exit == null or d_exit.position != GameState.TUNNEL_EXIT:
@@ -536,12 +534,11 @@ func test_sibling_zones_do_not_get_aquifer_look() -> String:
 		_root().add_child(tubes)
 		var t_world: Node3D = tubes.get_node("WorldView/WorldViewport/World") as Node3D
 		var t_rock: TunnelRock = t_world.get_node("Rock") as TunnelRock
-		var t_blocks: MultiMeshInstance3D = t_rock.get_node("Blocks") as MultiMeshInstance3D
-		var t_mat: StandardMaterial3D = (t_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+		var t_rock_problem: String = RockLook.problem(t_rock, ZoneDepth.ZONE)
 		if t_rock is AquiferRock:
 			problem = "Lava Tubes Rock must not be an AquiferRock."
-		elif not CuteLook.enabled() and not t_mat.albedo_color.is_equal_approx(Color.WHITE):
-			problem = "Lava Tubes rock material was tinted: %s" % [t_mat.albedo_color]
+		elif t_rock_problem != "":
+			problem = t_rock_problem
 		elif t_world.get_node_or_null("AquiferDecor") != null:
 			problem = "Lava Tubes scene must not have AquiferDecor."
 		_free(tubes)
@@ -556,12 +553,11 @@ func test_sibling_zones_do_not_get_aquifer_look() -> String:
 		_root().add_child(mine)
 		var m_world: Node3D = mine.get_node("WorldView/WorldViewport/World") as Node3D
 		var m_rock: TunnelRock = m_world.get_node("Rock") as TunnelRock
-		var m_blocks: MultiMeshInstance3D = m_rock.get_node("Blocks") as MultiMeshInstance3D
-		var m_mat: StandardMaterial3D = (m_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+		var m_rock_problem: String = RockLook.problem(m_rock, MineDepth.ZONE)
 		if m_rock is AquiferRock or not (m_rock is MineRock):
 			problem = "Colony Mine Rock must be MineRock, not AquiferRock."
-		elif not CuteLook.enabled() and not m_mat.albedo_color.is_equal_approx(MineLook.ROCK_TINT):
-			problem = "Colony Mine rock material was altered: %s" % [m_mat.albedo_color]
+		elif m_rock_problem != "":
+			problem = m_rock_problem
 		elif m_world.get_node_or_null("AquiferDecor") != null:
 			problem = "Colony Mine scene must not have AquiferDecor."
 		_free(mine)
@@ -576,12 +572,11 @@ func test_sibling_zones_do_not_get_aquifer_look() -> String:
 		_root().add_child(ice)
 		var i_world: Node3D = ice.get_node("WorldView/WorldViewport/World") as Node3D
 		var i_rock: TunnelRock = i_world.get_node("Rock") as TunnelRock
-		var i_blocks: MultiMeshInstance3D = i_rock.get_node("Blocks") as MultiMeshInstance3D
-		var i_mat: StandardMaterial3D = (i_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+		var i_rock_problem: String = RockLook.problem(i_rock, IceDepth.ZONE)
 		if i_rock is AquiferRock or not (i_rock is IceRock):
 			problem = "Ice Caves Rock must be IceRock, not AquiferRock."
-		elif not CuteLook.enabled() and not i_mat.albedo_color.is_equal_approx(IceLook.ROCK_TINT):
-			problem = "Ice Caves rock material was altered: %s" % [i_mat.albedo_color]
+		elif i_rock_problem != "":
+			problem = i_rock_problem
 		elif i_world.get_node_or_null("AquiferDecor") != null:
 			problem = "Ice Caves scene must not have AquiferDecor."
 		_free(ice)

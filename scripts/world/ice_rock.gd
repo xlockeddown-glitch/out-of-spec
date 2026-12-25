@@ -39,9 +39,7 @@ func _apply_ice_rock_look() -> void:
 			IceLook.STRATA_SILT,
 			IceLook.GLACIER_CYAN,
 		]
-		for i: int in mm.instance_count:
-			var origin: Vector3 = mm.get_instance_transform(i).origin
-			var base_col: Color = mm.get_instance_color(i)
+		_repaint_blocks(func(origin: Vector3, base_col: Color) -> Color:
 			var h: int = IceLook.hash_int(roundi(origin.x * 2.0), roundi(origin.z * 2.0), roundi(origin.y * 4.0) + 53)
 			var frac: float = float(h % 100) / 100.0
 			if origin.y > 0.3:
@@ -49,11 +47,11 @@ func _apply_ice_rock_look() -> void:
 				var band_idx: int = absi(int(floor(origin.y * 1.45)) + (h % 2)) % strata.size()
 				var tint: Color = strata[band_idx]
 				var weight: float = 0.45 + frac * 0.25
-				mm.set_instance_color(i, base_col.lerp(tint, weight))
+				return base_col.lerp(tint, weight)
 			else:
 				# Slick pale-blue ice floor with frosted patches [PLACEHOLDER].
 				var floor_col: Color = IceLook.FROST_WHITE if (h % 5 == 0) else (IceLook.ICE_PALE if (h % 2 == 0) else IceLook.ICE_BLUE)
-				mm.set_instance_color(i, base_col.lerp(floor_col, 0.36 + frac * 0.22))
+				return base_col.lerp(floor_col, 0.36 + frac * 0.22))
 
 	# Give any magma tiles a deep glacial cyan ice look.
 	var magma: MultiMeshInstance3D = get_node_or_null("Magma") as MultiMeshInstance3D

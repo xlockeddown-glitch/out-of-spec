@@ -244,6 +244,55 @@ func _daylight(face: MeshInstance3D, size: Vector2, side: float, lowest: float) 
 	return ""
 
 
+## The voxel wall the strata replaced, kept here only as the yardstick for the build time.
+func _voxel_plan(size: Vector2, height: float, world_seed: int, salt: int) -> Array[Dictionary]:
+	# floori, so the cells never pass the footprint (roundi could add half a cell).
+	var nx: int = maxi(8, floori((size.x + 1e-4) / VallesLook.WALL_VOXEL_M.x))
+	var nz: int = maxi(2, floori((size.y + 1e-4) / VallesLook.WALL_VOXEL_M.z))
+	var ny: int = maxi(VallesLook.WALL_BAND_CELLS * 2, floori((height + 1e-4) / VallesLook.WALL_VOXEL_M.y))
+	var s: int = world_seed * 31 + salt
+	var runs: Array[Dictionary] = []
+	var count: int = 2 + VoxelRock.hash_int(s, 1, 0, 296) % 2
+	var jitter_max: int = maxi(1, nx / (count * 5))
+	var cut: int = 0
+	for r: int in count:
+		var next_cut: int = nx
+		if r < count - 1:
+			next_cut = nx * (r + 1) / count + VoxelRock.hash_int(s, r, 2, 296) % (jitter_max * 2 + 1) - jitter_max
+		# One cell of z shift, so the runs stand out of line.
+		var z_shift: int = VoxelRock.hash_int(s, r, 3, 296) % 2
+		var voxels: Dictionary[Vector3i, Color] = {}
+		for x: int in range(cut, next_cut):
+			var chunk: int = x / 4
+			var top: int = ny - VoxelRock.hash_int(s, chunk, 4, 296) % 4
+			if VoxelRock.hash_int(s, x, 5, 296) % 4 == 0:
+				top -= 1
+			for zl: int in nz:
+				var column: int = maxi(VallesLook.WALL_BAND_CELLS, top)
+				var face: bool = zl == 0 or zl == nz - 1
+				if face:
+					# The faces step in by up to two cells, and notch deeper now and then.
+					column -= 1 + VoxelRock.hash_int(s, x / 2, zl + 6, 296) % 3
+					if VoxelRock.hash_int(s, x, zl + 9, 296) % 9 == 0:
+						column -= 2 + VoxelRock.hash_int(s, x, zl + 12, 296) % 2
+				column = clampi(column, 2, ny)
+				var jitter: int = VoxelRock.hash_int(s, x / 3, zl / 2 + 15, 296) % 3 - 1
+				for y: int in column:
+					voxels[Vector3i(x, y, zl + z_shift)] = _voxel_tone(y, jitter, y == column - 1, s, x, zl)
+		runs.append({ "voxels": voxels })
+		cut = next_cut
+	return runs
+
+
+func _voxel_tone(y: int, jitter: int, is_top: bool, s: int, x: int, z: int) -> Color:
+	var band: int = VallesLook.wall_band(y, jitter)
+	var base: Color = VallesLook.BANDS[band]
+	if band == VallesLook.BANDS.size() - 1 or is_top:
+		base = VallesLook.WALL_CAP.lerp(VallesLook.BANDS[band], 0.25 if VoxelRock.hash_int(s, x, z, 17) % 10 == 0 else 0.0)
+	var f: float = 0.92 + float(VoxelRock.hash_int(s, x * 7 + y, z, 18) % 17) * 0.01
+	return Color(clampf(base.r * f, 0.0, 1.0), clampf(base.g * f, 0.0, 1.0), clampf(base.b * f, 0.0, 1.0), 1.0)
+
+
 func test_build_time_against_the_voxel_mesh_builder() -> String:
 	var walls: Array[Array] = _walls(VallesDepth.HUB_PLANS[0])
 	var old_us: int = 0
@@ -258,7 +307,7 @@ func test_build_time_against_the_voxel_mesh_builder() -> String:
 		# Conservative baseline. The original builder also carved and drew loose stones.
 		started = Time.get_ticks_usec()
 		for w: Array in walls:
-			for run: Dictionary in VallesLook.wall_plan(w[1], HEIGHT, value, w[2], [], w[3]):
+			for run: Dictionary in _voxel_plan(w[1], HEIGHT, value, w[2]):
 				VoxelRock.mesh_from(run.voxels, VallesLook.WALL_VOXEL_M)
 		old_us += Time.get_ticks_usec() - started
 	print("Valles average build, three walls. Strata %d us, voxel meshes %d us." % [new_us / 3, old_us / 3])

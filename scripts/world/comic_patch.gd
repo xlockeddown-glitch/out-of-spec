@@ -2,7 +2,7 @@ class_name ComicPatch
 extends Node3D
 ## A small walkable test patch for the inked comic look (slice 426). Not part of the game: no
 ## travel, no quests, no farm, and nothing is saved but the player's own "Brochure Style" pick.
-## F1 changes the level, F2 compares with and without, F3 swaps the cute look, F4 shows GPU time.
+## F1 changes the level, F2 compares with and without, F4 shows GPU time.
 
 const HALF_M: float = 20.0
 const STEP_UP_M: float = 1.2
@@ -44,13 +44,11 @@ var _split: Control
 var _plain_view: SubViewport
 var _plain_camera: Camera3D
 var _gpu_shown: bool = false
-var _forced_before: int = -1
 
 
 func _ready() -> void:
 	# After the look has lined the camera up with whole pixels.
 	process_priority = 200
-	_forced_before = CuteLook._forced
 	_model = WalkerModel.new(GameState.local_player_id)
 	var shape := CollisionShape3D.new()
 	shape.shape = Walker.capsule()
@@ -65,10 +63,6 @@ func _ready() -> void:
 	_build_hud()
 	_build_stage()
 	GameSettings.bus().comic_look_changed.connect(_show_keys.unbind(1))
-
-
-func _exit_tree() -> void:
-	CuteLook._forced = _forced_before
 
 
 func _build_stage() -> void:
@@ -216,11 +210,11 @@ static func _star() -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
-## A painted box; `solid` stops the walker. Rounded in the cute look, as the game's own boxes are.
+## A painted box; `solid` stops the walker. Its edges are round, as on the game's own boxes, unless `rounded` is off.
 func _box(title: String, at: Vector3, size: Vector3, color: Color, solid: bool, rounded: bool = true) -> MeshInstance3D:
 	var made := MeshInstance3D.new()
 	made.name = title
-	if rounded and CuteLook.enabled():
+	if rounded:
 		made.mesh = CuteLook.box_mesh(size)
 	else:
 		var plain := BoxMesh.new()
@@ -275,26 +269,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			GameSettings.set_comic_look((GameSettings.comic_look() + 1) % ComicLook.NAMES.size())
 		KEY_F2:
 			set_split(_split == null)
-		KEY_F3:
-			set_cute(not CuteLook.enabled())
 		KEY_F4:
 			show_gpu(not _gpu_shown)
 		_:
 			return
 	get_viewport().set_input_as_handled()
 	_show_keys()
-
-
-## Builds the patch again in the other look. Only this scene does that: the game waits for a restart.
-func set_cute(cute: bool) -> void:
-	var split: bool = _split != null
-	set_split(false)
-	ComicLook.leave(camera)
-	remove_child(_stage)
-	_stage.queue_free()
-	CuteLook._forced = int(cute)
-	_build_stage()
-	set_split(split)
 
 
 # --- The comparison ---------------------------------------------------------
@@ -326,7 +306,7 @@ func set_split(on: bool) -> void:
 	_plain_camera = Camera3D.new()
 	_plain_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_plain_camera.far = VIEW_M
-	_plain_camera.cull_mask = camera.cull_mask & ~MAIN_LAYER
+	_plain_camera.cull_mask = (camera.cull_mask | PLAIN_LAYER) & ~MAIN_LAYER
 	camera.cull_mask &= ~PLAIN_LAYER
 	var cute := camera.get_node_or_null(^"CutePost") as MeshInstance3D
 	if cute != null:
@@ -403,7 +383,6 @@ func _show_keys() -> void:
 		"WASD  Walk",
 		"F1  Brochure Style: %s%s" % [ComicLook.NAMES[picked], held],
 		"F2  Compare with and without: %s" % ("On" if _split != null else "Off"),
-		"F3  Look underneath: %s" % ("Cute" if CuteLook.enabled() else "Classic"),
 		"F4  GPU time: %s" % (SP811.number(gpu_ms(), 2) + " ms" if _gpu_shown else "Off"),
 	]
 	_keys.text = "\n".join(lines)

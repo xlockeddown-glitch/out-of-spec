@@ -1,7 +1,8 @@
 extends SceneTree
 ## Slice 425: The Ice Point at each stop, on the road, and a shift at its hatch, in the real farm.
 ## Needs a window and its own user folder:
-##   godot --path . --resolution 1600x900 --script res://tools/coffee_truck_capture.gd -- out=<abs dir> cute_look=1 [only=park,drive,shift]
+##   godot --path . --resolution 1600x900 --script res://tools/coffee_truck_capture.gd -- out=<abs dir> [only=park,drive,shift]
+## The game has one look, so there is no look argument.
 
 const SETTLE_FRAMES: int = 45
 ## Hours to look for the truck on the road at.

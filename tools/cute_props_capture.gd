@@ -2,8 +2,8 @@ extends SceneTree
 ## Slice 365 close-ups: rocks, wilted crops and the script-built lift, gantry and
 ## beacon rack on a soil plane.
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 \
-##     --script res://tools/cute_props_capture.gd -- cute_look=1 out=<abs dir>
-## The command MUST include `cute_look=1`. Needs a window (not headless).
+##     --script res://tools/cute_props_capture.gd -- out=<abs dir>
+## The game has one look, so there is no look argument. Needs a window (not headless).
 
 const GROUPS: Array = [
 	["A_rocks", 16.0, 4.6, [
@@ -35,16 +35,6 @@ func _run() -> void:
 			_out = arg.substr(4)
 	if _out.is_empty():
 		printerr("usage: -- out=<abs dir>")
-		quit(1)
-		return
-	if not OS.get_cmdline_user_args().has("cute_look=1"):
-		printerr("cute look is off: add `cute_look=1` after `--`")
-		push_error("cute look is off")
-		quit(1)
-		return
-	if not (load("res://scripts/world/cute_look.gd") as GDScript).call("enabled"):
-		printerr("cute look is off: add `cute_look=1` after `--`")
-		push_error("cute look is off")
 		quit(1)
 		return
 	var mk: Error = DirAccess.make_dir_recursive_absolute(_out)

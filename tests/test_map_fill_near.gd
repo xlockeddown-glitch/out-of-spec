@@ -1,7 +1,6 @@
 extends RefCounted
 ## Independent samples from the road renderer and authored scene, with no live edits.
 
-const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
 const SEEDS := [1, 357, 9001, 369]
 const FARM := "res://scenes/main_farm.tscn"
@@ -38,6 +37,9 @@ func _scene(node: Node3D, parent: Transform3D) -> void:
 
 
 func _geometry() -> void:
+	# Read once: a second call would add every road and circle again.
+	if not _roads.is_empty():
+		return
 	var farm := (load(FARM) as PackedScene).instantiate()
 	_scene(farm.get_node("WorldView/WorldViewport/World"), Transform3D.IDENTITY)
 	farm.free()
@@ -461,33 +463,65 @@ func test_drawing_and_edits() -> String:
 	return issue
 
 
-func test_switch_off() -> String:
+## The farm carries the near fill once, right after the scatter it reads its places from, with every piece of
+## the seed's own layout drawn at its spot and none on a pad or road. Leaving and coming back changes nothing.
+func test_farm_has_it_once() -> String:
+	_geometry()
 	var held := SaveGame.snapshot()
-	var previous: int = CuteLook._forced
-	var config := GameSettings._file
-	var loaded := GameSettings._loaded_from
-	GameSettings._file = ConfigFile.new()
-	GameSettings._loaded_from = GameSettings.path
-	CuteLook._forced = 0
-	LookHelper.forget_models()
-	var farm := (load(FARM) as PackedScene).instantiate()
-	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
-	var world := farm.get_node("WorldView/WorldViewport/World")
-	var ok := not CuteLook.enabled() and world.has_node("SurfaceScatter") and not world.has_node("MapFillNear")
-	farm.free()
-	CuteLook._forced = previous
-	LookHelper.forget_models()
-	GameSettings._file = config
-	GameSettings._loaded_from = loaded
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	MapFillNear.reset()
+	var issue := ""
+	var first: Array[Transform3D] = []
+	var layers := 0
+	for visit: int in 2:
+		var farm := (load(FARM) as PackedScene).instantiate()
+		(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+		var world := farm.get_node("WorldView/WorldViewport/World")
+		var fills: Array[MapFillNear] = []
+		for child: Node in world.find_children("*", "", true, false):
+			if child is MapFillNear:
+				fills.append(child)
+		if fills.size() != 1 or fills[0].name != &"MapFillNear" or fills[0].get_parent() != world:
+			issue = "The farm has %d near fills, not one" % fills.size()
+		elif fills[0].get_index() != world.get_node("SurfaceScatter").get_index() + 1:
+			issue = "The near fill must come right after the scatter"
+		else:
+			issue = _whole(fills[0])
+			if issue.is_empty() and visit == 0:
+				first = fills[0]._poses.duplicate()
+				layers = fills[0].get_child_count()
+			elif issue.is_empty() and (first != fills[0]._poses or layers != fills[0].get_child_count()):
+				issue = "Coming back changed the near fill"
+		farm.free()
+		if not issue.is_empty():
+			break
 	SaveGame.restore(held)
-	return "" if ok else "Original farm must omit MapFillNear"
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	MapFillNear.reset()
+	return issue
 
 
-func test_switch_on_and_new_seed() -> String:
+func _whole(node: MapFillNear) -> String:
+	var pieces := MapFillNear.layout(GameState.world_seed)
+	if pieces.is_empty() or node._poses.size() != pieces.size() or node.get_child_count() == 0:
+		return "The farm draws %d of %d near pieces" % [node._poses.size(), pieces.size()]
+	for layer: Node in node.get_children():
+		if not layer is MultiMeshInstance3D or not layer.visible or layer.multimesh == null or layer.multimesh.mesh == null:
+			return "A layer of the near fill draws nothing"
+	for i: int in pieces.size():
+		var at := Vector2(node._poses[i].origin.x, node._poses[i].origin.z)
+		if not at.is_equal_approx(pieces[i].at):
+			return "Near piece %d stands at %s, not %s" % [i, at, pieces[i].at]
+		var hit := _check(pieces[i])
+		if not hit.is_empty():
+			return "Near piece %d hits %s" % [i, hit]
+	return ""
+
+
+func test_new_seed() -> String:
 	var held := SaveGame.snapshot()
-	var previous: int = CuteLook._forced
-	CuteLook._forced = 1
-	LookHelper.forget_models()
 	var farm := (load(FARM) as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
 	var node := farm.get_node_or_null("WorldView/WorldViewport/World/MapFillNear") as MapFillNear
@@ -507,8 +541,6 @@ func test_switch_on_and_new_seed() -> String:
 				issue = "New seed kept the old decoration"
 				break
 	farm.free()
-	CuteLook._forced = previous
-	LookHelper.forget_models()
 	SaveGame.restore(held)
 	SurfaceScatter.reset()
 	EnvScatter.reset()

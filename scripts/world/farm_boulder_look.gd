@@ -43,7 +43,7 @@ static var _meshes: Dictionary[StringName, ArrayMesh] = {}
 ## Puts the rock's look in `slot`, over the shared boulder model, which stays there unseen. A rock with a
 ## plain model node, not a slot, keeps it.
 static func dress(id: StringName, slot: ModelSlot, solid: CollisionShape3D) -> void:
-	if slot == null or not CuteLook.enabled() or not LOOKS.has(id) or not slot.has_model() or slot.has_node("Layers"):
+	if slot == null or not LOOKS.has(id) or not slot.has_model() or slot.has_node("Layers"):
 		return
 	for part: Node in slot.get_children():
 		if part is Node3D:

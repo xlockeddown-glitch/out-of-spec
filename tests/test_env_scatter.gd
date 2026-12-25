@@ -275,6 +275,46 @@ func test_variants_swap_with_season() -> String:
 	return ""
 
 
+## The suffix each season asks for.
+const SEASON_SUFFIX: Dictionary[StringName, String] = {&"spring": "", &"summer": "_mossy", &"autumn": "_rain", &"winter": "_snow"}
+
+
+## No model is in this folder, so its variants exist only as the files that are drawn for them.
+func test_a_variant_that_exists_only_as_the_drawn_file_is_picked() -> String:
+	CuteLook._forced = 1 # The runner sets the look again before each test.
+	var base: String = "res://assets/voxels_gone/boulder_a.glb"
+	for season: StringName in SEASON_SUFFIX:
+		var want: String = "res://assets/voxels_gone/boulder_a%s.glb" % SEASON_SUFFIX[season]
+		if ResourceLoader.exists(want) or not ResourceLoader.exists("res://assets/voxels_cute/" + want.get_file()):
+			return "%s must exist only as the drawn file." % want
+		var got: String = EnvScatter.variant_path(base, season, false)
+		if got != want:
+			return "%s picked %s, not the asked-for path %s." % [season, got, want]
+	return ""
+
+
+func test_a_drift_wins_over_every_season() -> String:
+	CuteLook._forced = 1 # The runner sets the look again before each test.
+	for folder: String in ["voxels", "voxels_gone"]:
+		for season: StringName in SEASON_SUFFIX:
+			var got: String = EnvScatter.variant_path("res://assets/%s/boulder_b.glb" % folder, season, true)
+			if got != "res://assets/%s/boulder_b_overrun.glb" % folder:
+				return "%s with a drift picked %s." % [season, got]
+	return ""
+
+
+func test_a_variant_that_exists_nowhere_keeps_the_base() -> String:
+	CuteLook._forced = 1 # The runner sets the look again before each test.
+	# These two have variants in the old folder only, so none in the folder that is not there.
+	for base: String in ["res://assets/voxels_gone/basalt_column_cluster.glb", "res://assets/voxels_gone/bitterberry_shrub.glb"]:
+		for season: StringName in SEASON_SUFFIX:
+			for drift: bool in [false, true]:
+				var got: String = EnvScatter.variant_path(base, season, drift)
+				if got != base:
+					return "%s picked %s, which nothing is drawn for." % [season, got]
+	return ""
+
+
 func test_seeds_differ_and_dressing_places_models() -> String:
 	EnvScatter.reset()
 	var a: Array[Dictionary] = EnvScatter.permanent_props(SEEDS[0])
