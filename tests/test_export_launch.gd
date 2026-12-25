@@ -4,7 +4,6 @@ extends "res://tests/coop_net.gd"
 ## leaves nothing behind, collides with nothing, gives the view back on a key press, and the
 ## export still pays once. Every node is freed.
 
-const Look: GDScript = preload("res://tests/helpers/look.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const SHIPPED: Dictionary = {
 	"stage": 6, "crate": "consumed", "crate_count": 6, "calibrated": ["gauge", "thermometer", "scale"],
@@ -272,6 +271,91 @@ func test_far_from_the_pad_the_climb_passes_the_screen_and_the_view_stays() -> S
 	)
 
 
+## What is wrong with a rocket's shape, or "": a round hull under a round cap, with its orange
+## seal and flame round too, each in its place, and nothing built of cubes.
+func _rocket_problem(rocket: Node3D) -> String:
+	var hull: bool = false
+	var cap: bool = false
+	for node: Node in rocket.find_children("*", "GeometryInstance3D", true, false):
+		var part := node as MeshInstance3D
+		if part == null or part.mesh is BoxMesh:
+			return "%s is made of cubes." % node
+		if part.get_parent() != rocket:
+			continue
+		if part.mesh is CylinderMesh and part.position.is_equal_approx(Vector3.UP * (ExportLaunch.FOOT_M + ExportLaunch.HULL_M * 0.5)):
+			var tube := part.mesh as CylinderMesh
+			hull = hull or (is_equal_approx(tube.height, ExportLaunch.HULL_M) and is_equal_approx(tube.top_radius, ExportLaunch.HULL_RADIUS_M) and tube.bottom_radius == tube.top_radius)
+		if part.mesh is SphereMesh and part.position.is_equal_approx(Vector3.UP * (ExportLaunch.FOOT_M + ExportLaunch.HULL_M)):
+			cap = cap or is_equal_approx((part.mesh as SphereMesh).radius, ExportLaunch.HULL_RADIUS_M)
+	if not hull or not cap:
+		return "It has lost its round hull (%s) or cap (%s)." % [hull, cap]
+	var seal := rocket.get_node_or_null(^"OrangeSeal") as Node3D
+	if seal == null or seal.get_child_count() != 2 or not is_equal_approx(seal.position.y, ExportLaunch.FOOT_M + ExportLaunch.HULL_M * 0.27):
+		return "Its seal is not in its place."
+	for i: int in 2:
+		var wax := (seal.get_child(i) as MeshInstance3D).mesh as CylinderMesh
+		if wax == null or not is_equal_approx(wax.top_radius, ExportLaunch.SEAL_RADIUS_M * [1.0, 0.55][i]):
+			return "Its seal is not two round pieces."
+		# Flat against the hull (0.8 m) on the side the farm camera sees, its face just outside it.
+		var out := Vector3(0.70711, 0.0, 0.70711)
+		var disc: Transform3D = seal.transform * (seal.get_child(i) as Node3D).transform
+		var level := Vector3(disc.origin.x, 0.0, disc.origin.z)
+		if not is_equal_approx(absf(disc.basis.y.dot(out)), 1.0) or level.distance_to(out * level.length()) > 0.001:
+			return "Its seal does not lie flat on the hull's camera side: %s" % disc
+		var face_m: float = level.dot(out) + wax.height * 0.5
+		if absf(face_m - [0.826, 0.866][i]) > 0.001:
+			return "Its seal's face is %.3f m from the hull's middle." % face_m
+	var flame := rocket.get_node_or_null(^"Flame") as Node3D
+	if flame == null or flame.get_child_count() != 2 or not flame.position.is_equal_approx(Vector3.UP * (ExportLaunch.FOOT_M - 0.3)):
+		return "Its flame is not under the nozzle."
+	for node: Node in flame.get_children():
+		var cone := (node as MeshInstance3D).mesh as CylinderMesh
+		if cone == null or cone.radial_segments != 16:
+			return "Its flame is not round."
+	return ""
+
+
+func _is_ball(puffs: CPUParticles3D, radius_m: float) -> bool:
+	var ball := puffs.mesh as SphereMesh
+	return ball != null and is_equal_approx(ball.radius, radius_m) and is_equal_approx(ball.height, radius_m * 2.0)
+
+
+## The rocket on its slab and the one that passes a far player's screen, and the puffs of both.
+func test_the_rocket_and_its_puffs_are_round() -> String:
+	return _with_launch(func(farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
+		(farm.get(&"larder_state") as Dictionary)["seal"] = "orange"
+		launch.play()
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 0.5)
+		var near: String = _rocket_problem(launch._rocket)
+		if near != "":
+			return "On the slab: %s" % near
+		if not _is_ball(launch._dust, 0.55) or launch._dust.position != launch._pad() + Vector3.UP * 0.3:
+			return "The dust is balls, blown from the slab."
+		if not _is_ball(launch._trail, 0.5) or not launch._trail.position.is_equal_approx(launch._rocket.position + Vector3.UP * 0.2):
+			return "The trail is balls, left at the rocket's foot."
+		while launch.playing():
+			launch.step(0.05)
+		launch.camera.target.global_position = ON_FARM
+		launch.play()
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 0.5)
+		if launch._far == null:
+			return "Setup: a far player sees the climb go past."
+		var far: String = _rocket_problem(launch._far)
+		if far != "":
+			return "Far away: %s" % far
+		if not _is_ball(launch._far_trail, 0.5 * ExportLaunch.FAR_SCALE):
+			return "The far trail is balls too."
+		for later: float in [0.0, 1.0]:
+			var before: Vector3 = launch._far.global_position
+			_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 0.5 + later)
+			if later > 0.0 and before.distance_to(launch._far.global_position) < 1.0:
+				return "Setup: the far rocket flies on."
+			if not launch._far_trail.emitting or not launch._far_trail.global_position.is_equal_approx(launch._far.global_position):
+				return "The far trail is left at the far rocket's foot, not at %s." % launch._far_trail.global_position
+		return ""
+	)
+
+
 func test_nothing_collides_and_reduced_effects_calm_it() -> String:
 	return _with_launch(func(_farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
 		launch.play()
@@ -400,29 +484,54 @@ func _makes_way(launch: ExportLaunch, pad: PadShuttle) -> String:
 	return ""
 
 
-func test_the_parked_shuttle_clears_the_slab_for_the_rocket_in_both_looks() -> String:
-	for cute: bool in [true, false]:
+## Runs `check` as if the shuttle's model files were missing.
+func _without_models(check: Callable) -> Variant:
+	var was: String = ShuttleModel.folder
+	ShuttleModel.folder = "res://nowhere/"
+	var result: Variant = check.call()
+	ShuttleModel.folder = was
+	return result
+
+
+## Has the parked shuttle do what `start` says, then plays a launch past it.
+func _launch_past(launch: ExportLaunch, pad: PadShuttle, start: String, real: bool) -> String:
+	if pad.ship.flyer.has_node(^"Ship") != real or pad.ship.flyer.has_node(^"ShuttleBody") == real:
+		return "Setup: the real ship, or the boxes in its place."
+	if start == "hovering":
+		CoopWalkers.out["player_9"] = [pad.position.x, pad.position.y, pad.position.z, 0.0]
+		_tick(pad, 1.0)
+		CoopWalkers.out.clear()
+		if pad.ship.flyer.position.y <= 0.0:
+			return "Setup: the ship must be off the ground."
+	elif start.begins_with("landing"):
+		pad.ship.land()
+	elif start.begins_with("leaving"):
+		pad.ship.take_off()
+	_tick(pad, STARTS[start])
+	launch.play()
+	return _makes_way(launch, pad)
+
+
+## The Landing Fields and shuttles still in the tree: none, once a check is over, or they would
+## spoil the ones after it.
+func _left_parked() -> int:
+	return _root().get_children().filter(func(node: Node) -> bool: return node is PadShuttle or node is LandingDressing).size()
+
+
+func test_the_parked_shuttle_clears_the_slab_for_the_rocket_with_or_without_its_model() -> String:
+	for real: bool in [true, false]:
 		for start: String in STARTS:
-			var problem: String = Look.with_look(cute, func() -> String:
+			var fly: Callable = func() -> String:
 				return _with_launch(func(_farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
 					var pad: PadShuttle = _parked(launch)
-					if start == "hovering":
-						CoopWalkers.out["player_9"] = [pad.position.x, pad.position.y, pad.position.z, 0.0]
-						_tick(pad, 1.0)
-						CoopWalkers.out.clear()
-						if pad.ship.flyer.position.y <= 0.0:
-							return "Setup: the ship must be off the ground."
-					elif start.begins_with("landing"):
-						pad.ship.land()
-					elif start.begins_with("leaving"):
-						pad.ship.take_off()
-					_tick(pad, STARTS[start])
-					launch.play()
-					var found: String = _makes_way(launch, pad)
+					var found: String = _launch_past(launch, pad, start, real)
 					_drop_parked(pad)
-					return found))
+					return found)
+			var problem: String = fly.call() if real else _without_models(fly)
+			if _left_parked() != 0:
+				problem += " %d of the Landing Field and its shuttle are left in the tree." % _left_parked()
 			if problem != "":
-				return "%s look, %s: %s" % ["Cute" if cute else "Classic", start, problem]
+				return "Model %s, %s: %s" % [real, start, problem]
 	return ""
 
 
@@ -458,6 +567,8 @@ func test_the_shuttle_clears_the_slab_on_a_guests_screen_too_and_hides_with_redu
 			camera.free()
 			other.free()
 			return found)
+		if _left_parked() != 0:
+			problem += " %d of the Landing Fields and shuttles are left in the tree." % _left_parked()
 		if problem != "":
 			return "Reduced effects %s: %s" % [reduced, problem]
 	return ""
