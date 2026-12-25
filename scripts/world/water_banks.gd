@@ -20,9 +20,9 @@ const WADE_M: float = 2.6
 const ACROSS: int = 9
 const TOE := Color("#6B4537")
 const DAMP := Color("#8C5B43")
-const CREST := Color("#DDB98A")
-const EARTH := Color("#B8745A")
-const BACK := Color("#84483A")
+const CREST := Color("#DDB98B")
+const EARTH := Color("#B8745B")
+const BACK := Color("#84483B")
 ## What the lip lies low beside, and from how far: the fishing spots and the pump house.
 const LOW_BY: Array[Vector3] = [Vector3(-40.0, 20.0, 2.4), Vector3(-64.0, 57.0, 2.4), Vector3(-38.0, 11.3, 3.6)]
 
@@ -224,7 +224,7 @@ static func _pebbles(tool: SurfaceTool, count: int, i: int, spots: PackedVector2
 ## One smooth pebble with its foot in the ground at `at`.
 static func pebble(tool: SurfaceTool, count: int, at: Vector3, wide: float, high: float, turn: float) -> int:
 	const SIDES: int = 7
-	var tone: Color = [Color("#D9B08A"), Color("#B98472"), Color("#9A8088"), Color("#E4C9A4")][int(turn * 10.0) % 4]
+	var tone: Color = [Color("#D9B08B"), Color("#B98472"), Color("#9A8088"), Color("#E4C9A4")][int(turn * 10.0) % 4]
 	for ring: int in 2:
 		for side: int in SIDES:
 			var angle: float = TAU * side / SIDES
@@ -274,7 +274,7 @@ static func _tuft(tool: SurfaceTool, count: int, at: Vector3, high: float, which
 		var tall: float = high * (0.72 + 0.28 * sin(which + i * 2.4))
 		var lean: float = tall * (0.25 + 0.5 * float(i % 3) / 2.0)
 		var side: Vector2 = way.orthogonal() * 0.055
-		var tip: Color = Color("#E9C46F").lerp(Color("#C98F4A"), float(i % 4) / 4.0)
+		var tip: Color = Color("#E9C46F").lerp(Color("#C98F4B"), float(i % 4) / 4.0)
 		tool.set_normal(Vector3(way.x * 0.5, 1.0, way.y * 0.5).normalized())
 		for part: Vector3 in [Vector3(0.0, -0.05, 0.6), Vector3(0.35, 0.55, 1.0), Vector3(1.0, 1.0, 0.0)]:
 			tool.set_color(Color("#A8743F").lerp(tip, clampf(part.y * 1.3, 0.0, 1.0)))
