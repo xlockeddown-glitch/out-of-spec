@@ -1,11 +1,15 @@
 """The whole prop must survive HillDressing's first-mesh-only loader."""
+import hashlib
 import json
+from pathlib import Path
 import struct
 
 import numpy as np
 import pytest
 
 from build_cute_props import OUT, PROPS, write_prop
+
+CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json").read_text(encoding="utf-8"))
 
 
 def bounds(doc):
@@ -23,11 +27,11 @@ def test_prop(name, tmp_path):
     assert len(data) < 320_000
     length, = struct.unpack_from("<I", data, 12)
     doc = json.loads(data[20:20 + length])
-    shipped = (OUT.parent / "voxels" / target.name).read_bytes()
-    size, = struct.unpack_from("<I", shipped, 12)
-    assert np.allclose(bounds(doc), bounds(json.loads(shipped[20:20 + size])))
+    contract = CONTRACTS[name]
+    assert np.allclose(bounds(doc), np.array([contract["min"], contract["max"]], dtype=float))
     # Not byte-for-byte: sin/cos differ slightly between platforms.
     committed = (OUT / target.name).read_bytes()
+    assert hashlib.sha256(committed).hexdigest() != contract["sha256"]
     count, = struct.unpack_from("<I", committed, 12)
     saved = json.loads(committed[20:20 + count])
     assert [a["count"] for a in saved["accessors"]] == [a["count"] for a in doc["accessors"]]

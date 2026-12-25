@@ -1,5 +1,6 @@
 """Check the actual coffee GLBs, welding coincident paint and normal seams per node."""
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -8,13 +9,10 @@ import numpy as np
 from build_coffee import NECK, SHOULDER
 
 
+CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json").read_text(encoding="utf-8"))
 MODELS = {
-    "coffee_truck": ((-11, 3, -22), (15, 43, 22),
-                     ["awning", "body", "cup", "emit_headlamps", "emit_lamp", "glass"]),
-    "coffee_wheel": ((-3, -8.4, -8.4), (3, 8.4, 8.4), ["wheel"]),
-    "coffee_vendor": ((-13, 0, -9), (11, 38, 9), ["arm_wave", "body", "head"]),
-    "coffee_cup": ((-2.5, 0, -2.5), (2.5, 9, 2.5), ["cup", "glass"]),
-    "coffee_stop": ((-7, 0, -7), (7, 50, 7), ["body", "cup", "glass"]),
+    name: (tuple(CONTRACTS[name]["min"]), tuple(CONTRACTS[name]["max"]), list(CONTRACTS[name]["parts"]))
+    for name in ("coffee_truck", "coffee_wheel", "coffee_vendor", "coffee_cup", "coffee_stop")
 }
 # A -90 degree Y rotation takes the vendor's -Z to the serving side (+X).
 HATCH_ROTATION = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])
@@ -33,7 +31,8 @@ def read(path):
                              a["count"] * (3 if a["type"] == "VEC3" else 1),
                              28+length+v["byteOffset"]).reshape(-1, 3)
 
-    assert doc["nodes"][0]["name"] == path.stem
+    contract = CONTRACTS[path.stem]
+    assert doc["nodes"][0]["name"] == contract["root"] == path.stem
     assert doc["nodes"][0]["children"] == list(range(1, len(doc["nodes"])))
     assert [n["name"] for n in doc["nodes"][1:]] == MODELS[path.stem][2]
     for node in doc["nodes"]:
@@ -125,6 +124,8 @@ def check(path):
 if __name__ == "__main__":
     assets = Path(__file__).resolve().parents[2] / "assets"
     for model in MODELS:
-        classic, cute = [check(assets / folder / (model+".glb")) for folder in ("voxels", "voxels_cute")]
-        assert classic == cute
+        cute_path = assets / "voxels_cute" / (model + ".glb")
+        assert hashlib.sha256(cute_path.read_bytes()).hexdigest() != CONTRACTS[model]["sha256"]
+        cute = check(cute_path)
+        assert cute == CONTRACTS[model]["parts"]
     print("Vendor rotation centres in model space", {"arm_wave": SHOULDER, "head": NECK})

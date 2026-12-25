@@ -1,0 +1,3484 @@
+{
+  "aud1t": {
+    "root": "aud1t",
+    "parts": [
+      "emit_eye",
+      "emit_lift_ring",
+      "shell"
+    ],
+    "min": [
+      -2.5,
+      -2.5,
+      -2.5
+    ],
+    "max": [
+      2.5,
+      2.5,
+      2.5
+    ],
+    "sha256": "28e67f36e9bc8292d02fca4053bdc23d8372b73df6b63dcb04154a13d34729a7",
+    "origin": "center",
+    "unit": 0.2,
+    "size_voxels": [
+      5,
+      5,
+      5
+    ],
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "basalt_arch": {
+    "root": "basalt_arch",
+    "parts": [
+      "arch",
+      "emit_lava"
+    ],
+    "min": [
+      -13.0,
+      0.0,
+      -13.0
+    ],
+    "max": [
+      13.0,
+      50.0,
+      13.0
+    ],
+    "sha256": "3a7230221a73a962e462a5182cd37090c7975f9d32ddcc4a6c9c6c724eda65b9",
+    "unit": 0.1,
+    "glowing_materials": [
+      "emit_FF8846",
+      "emit_FFE18B"
+    ]
+  },
+  "basalt_column_cluster": {
+    "root": "basalt_column_cluster",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      14.0,
+      5.0
+    ],
+    "sha256": "fda8568c25e29bdf4df47f4b6e5dcd5351f22a97fe95533bd8c9f70327c6742a",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      2.8,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "basalt_fault": {
+    "root": "basalt_fault",
+    "parts": [
+      "crust",
+      "emit_lava",
+      "logs"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -8.0
+    ],
+    "max": [
+      10.0,
+      7.0,
+      8.0
+    ],
+    "sha256": "b4823122cbb4485aa5756ca62fddb09ed31aeced69fe6eb32a5bd3c22628a88a",
+    "unit": 0.1,
+    "glowing_materials": [
+      "emit_FF713C",
+      "emit_FFDA72"
+    ]
+  },
+  "basalt_organ": {
+    "root": "basalt_organ",
+    "parts": [
+      "emit_lava",
+      "pipes"
+    ],
+    "min": [
+      -9.0,
+      0.0,
+      -7.0
+    ],
+    "max": [
+      8.0,
+      51.0,
+      7.0
+    ],
+    "sha256": "c096b583d9302e9015829c9ef3ee0e26e209aa9bf0ab98d95bc88eaf55629e0a",
+    "unit": 0.1,
+    "glowing_materials": [
+      "emit_FF793F",
+      "emit_FFE690"
+    ]
+  },
+  "bitterberry_shrub": {
+    "root": "bitterberry_shrub",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      9.0,
+      5.0
+    ],
+    "sha256": "5d545f1f5dad497888f1250419155b4726358f0119c24c3c00d8dc1c6e2e435b",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.0,
+      0.9,
+      1.0
+    ]
+  },
+  "boulder_a": {
+    "root": "boulder_a",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -12.5,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      12.5,
+      20.0,
+      10.0
+    ],
+    "sha256": "9d2865e6c2d65a173033353d40a78b29961ea5056e3946d6f7a92fab1e155960",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      5.0,
+      4.0,
+      4.0
+    ],
+    "byte_budget": 319999
+  },
+  "boulder_a_mossy": {
+    "root": "boulder_a_mossy",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -12.5,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      12.5,
+      21.0,
+      10.0
+    ],
+    "sha256": "0d737a78033cddb922484bf4cbc3df36f462780a86428b6b32d0d5f2d18d8812",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_a_overrun": {
+    "root": "boulder_a_overrun",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -12.5,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      12.5,
+      21.0,
+      10.0
+    ],
+    "sha256": "d0fd4e5f9645f3c6b3f50e3b67249627ecba579a0db55495f925f2b93e74a7e6",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_a_rain": {
+    "root": "boulder_a_rain",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -12.5,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      12.5,
+      20.0,
+      10.0
+    ],
+    "sha256": "fbea997b9913574dec70489057b82d8d422b4d44ec74eadeaaa8a86bef31e9d1",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_a_snow": {
+    "root": "boulder_a_snow",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -12.5,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      12.5,
+      22.0,
+      10.0
+    ],
+    "sha256": "464b9ba744e851ffec0042af3929b9c5091d0b4bd5345d9b48c6c81f7649830e",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_b": {
+    "root": "boulder_b",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -12.5
+    ],
+    "max": [
+      10.0,
+      18.0,
+      12.5
+    ],
+    "sha256": "60e70d0bde8b6d6421848ea08bdbf4d9dba43cf8d6633dbb39f159d63e0def92",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      4.0,
+      3.6,
+      5.0
+    ],
+    "byte_budget": 319999
+  },
+  "boulder_b_mossy": {
+    "root": "boulder_b_mossy",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -12.5
+    ],
+    "max": [
+      10.0,
+      18.0,
+      12.5
+    ],
+    "sha256": "32aebee86c6dccfca0226075ef4e4ea4fd52ae133a1df8b15f938fe5d06344ad",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_b_overrun": {
+    "root": "boulder_b_overrun",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -12.5
+    ],
+    "max": [
+      10.0,
+      19.0,
+      12.5
+    ],
+    "sha256": "071cfecdf9096b44eb1fc28bc7da8fdea27e5d0d6d354e5415844d7606231bed",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_b_rain": {
+    "root": "boulder_b_rain",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -12.5
+    ],
+    "max": [
+      10.0,
+      18.0,
+      12.5
+    ],
+    "sha256": "801455decc9fc825c8d77e73109330b89b268c8e0215ade611ca076e0db5ff3e",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_b_snow": {
+    "root": "boulder_b_snow",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -12.5
+    ],
+    "max": [
+      10.0,
+      20.0,
+      12.5
+    ],
+    "sha256": "519ae2659e137881ae5595b0e20d496ca499bc4ed620590f1c62cf9919bdadc0",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_c": {
+    "root": "boulder_c",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      10.0,
+      20.0,
+      10.0
+    ],
+    "sha256": "0a2f80d34c83e67d571164cb42bb684f5d53a0ef34412560fd14e86d134cb4e0",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      4.0,
+      4.0,
+      4.0
+    ],
+    "byte_budget": 319999
+  },
+  "boulder_c_mossy": {
+    "root": "boulder_c_mossy",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      10.0,
+      21.0,
+      10.0
+    ],
+    "sha256": "a141ea88d1baf2ad4d42c54506d1196755cecd930fc298b8f6806a810fa29b59",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_c_overrun": {
+    "root": "boulder_c_overrun",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      10.0,
+      20.0,
+      10.0
+    ],
+    "sha256": "c9c054a697aafa9a620faa1a9b94210b06aa7f2f3b5e1532bcf576f29a80fa6b",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_c_rain": {
+    "root": "boulder_c_rain",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      10.0,
+      20.0,
+      10.0
+    ],
+    "sha256": "944b888181ac7e8c32e04ec4e3ce1d52fc06a60fc9948b81e355be0310c9ff38",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_c_snow": {
+    "root": "boulder_c_snow",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -10.0
+    ],
+    "max": [
+      10.0,
+      22.0,
+      10.0
+    ],
+    "sha256": "aa381f1e12cd021de1c17e878eba4f78d57973f2be38555ad14609dd649baf1d",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_d": {
+    "root": "boulder_d",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -7.5,
+      0.0,
+      -7.5
+    ],
+    "max": [
+      7.5,
+      15.0,
+      7.5
+    ],
+    "sha256": "39caa51211dd1434ecc025d614344f62e532b1e64e0d99b9ca32cc30213b8e2e",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      3.0,
+      3.0,
+      3.0
+    ],
+    "byte_budget": 319999
+  },
+  "boulder_d_mossy": {
+    "root": "boulder_d_mossy",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.5,
+      0.0,
+      -7.5
+    ],
+    "max": [
+      7.5,
+      15.0,
+      7.5
+    ],
+    "sha256": "05b59407f50c3a51d38e050a90490edd07220f8545d022aad552be589ac2aa36",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_d_overrun": {
+    "root": "boulder_d_overrun",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.5,
+      0.0,
+      -7.5
+    ],
+    "max": [
+      7.5,
+      15.0,
+      7.5
+    ],
+    "sha256": "a64d0d1ae471acdac1d9c052e17983a248fc46c72f63efddcec323a5ff37cc5f",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_d_rain": {
+    "root": "boulder_d_rain",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.5,
+      0.0,
+      -7.5
+    ],
+    "max": [
+      7.5,
+      15.0,
+      7.5
+    ],
+    "sha256": "bb42b6d06be9a045a0552e2173997a92418ba422e5c2d25de57021345ab5d4ac",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "boulder_d_snow": {
+    "root": "boulder_d_snow",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.5,
+      0.0,
+      -7.5
+    ],
+    "max": [
+      7.5,
+      17.0,
+      7.5
+    ],
+    "sha256": "c5925569167e4a331b5356503d25a2024c9917e48703beca94ab369b12ba93a0",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "bram_bay": {
+    "root": "bram_bay",
+    "parts": [
+      "bram",
+      "emit_scope",
+      "emit_torque_wrench",
+      "emit_work_lamp",
+      "floor",
+      "frame",
+      "props",
+      "roof"
+    ],
+    "min": [
+      -12.0,
+      -1.0,
+      -12.5
+    ],
+    "max": [
+      13.0,
+      17.0,
+      7.5
+    ],
+    "sha256": "e3a8d4d0a02b140db165d661525f3ccc25cdbf5e969fd08eaf017aa7c9f2fa7e",
+    "unit": 0.2,
+    "size_voxels": [
+      25,
+      18,
+      20
+    ],
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623",
+      "emit_FF5A5F"
+    ]
+  },
+  "brazilian_black": {
+    "root": "brazilian_black",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -3.5,
+      0.0,
+      -3.5
+    ],
+    "max": [
+      3.5,
+      3.0,
+      3.5
+    ],
+    "sha256": "458dc3f2e40d59c85a45ffbbeac908b4d90266d706ee9486b185ed8fac4fe4ab",
+    "origin": "footprint center on the ground",
+    "unit": 0.1,
+    "size_voxels": [
+      7,
+      3,
+      7
+    ]
+  },
+  "cal_pad_sign": {
+    "root": "cal_pad_sign",
+    "parts": [
+      "emit_beacon",
+      "emit_display",
+      "prop"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -1.5
+    ],
+    "max": [
+      3.0,
+      9.0,
+      1.5
+    ],
+    "sha256": "b171417ff25b49631e8af7536efe1d73704b64b7c910817d7bc379916c765a77",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      1.6,
+      1.8,
+      1.0
+    ],
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "cal_station": {
+    "root": "cal_station",
+    "parts": [
+      "emit_meter",
+      "emit_screen",
+      "kit"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      6.0,
+      8.0,
+      4.0
+    ],
+    "sha256": "294b1886aa069345f71e17a69f2ba47c68e57363b577faf8c25c5e26333db77e",
+    "origin": "on the bench top at the station center",
+    "unit": 0.1,
+    "glowing_materials": [
+      "emit_38E1C6"
+    ]
+  },
+  "cavern_crystal_grotto": {
+    "root": "cavern_crystal_grotto",
+    "parts": [
+      "emit_crystal",
+      "rock"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      10.0,
+      6.0
+    ],
+    "sha256": "e0209c2e6f5ac9e06ad5069769223d56e466c77e53c3de3e8a2c56b74d06355f",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.4,
+      2.0,
+      2.4
+    ],
+    "glowing_materials": [
+      "emit_38E1C6"
+    ]
+  },
+  "city_farm_pumping_engine": {
+    "root": "city_farm_pumping_engine",
+    "parts": [
+      "emit_data_line",
+      "emit_gauge",
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      8.0,
+      10.0,
+      4.0
+    ],
+    "sha256": "30c145af26f3744a65c9f8e91f4160ba053511bd10b9adc8eff597639c4352e6",
+    "origin": "ground level",
+    "unit": 0.2,
+    "glowing_materials": [
+      "emit_B86B1A",
+      "emit_F5A623"
+    ]
+  },
+  "cobalt_body": {
+    "root": "cobalt_body",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      3.0,
+      5.0,
+      6.0
+    ],
+    "sha256": "53d9eec73d7daf24efc2ca57c1c842a9166bb8f3f332fef2cd86f4a50486d9d2",
+    "origin": "ground level",
+    "unit": 0.025,
+    "size_voxels": [
+      8,
+      5,
+      12
+    ]
+  },
+  "cobalt_leg": {
+    "root": "cobalt_leg",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -1.0
+    ],
+    "max": [
+      3.0,
+      4.0,
+      1.0
+    ],
+    "sha256": "9d9a5a364a1ba24ebcb60c0ed88707d1007f64b7c0dcef8f491b16382342e82f",
+    "origin": "ground level",
+    "unit": 0.025,
+    "size_voxels": [
+      6,
+      4,
+      2
+    ]
+  },
+  "coffee_cup": {
+    "root": "coffee_cup",
+    "parts": [
+      "cup",
+      "glass"
+    ],
+    "min": [
+      -2.5,
+      0.0,
+      -2.5
+    ],
+    "max": [
+      2.5,
+      9.0,
+      2.5
+    ],
+    "sha256": "de4194ecda5578bcd0172b2ace9e5312bfaf54b4784db2cb33da99cbb3239a95",
+    "origin": "the foot",
+    "unit": 0.05,
+    "size_m": [
+      0.25,
+      0.45,
+      0.25
+    ]
+  },
+  "coffee_stop": {
+    "root": "coffee_stop",
+    "parts": [
+      "body",
+      "cup",
+      "glass"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -7.0
+    ],
+    "max": [
+      7.0,
+      50.0,
+      7.0
+    ],
+    "sha256": "2e5df1503139bfcdd922cf0ec905aaad34050a2161997abb098dc031f87f3b1a",
+    "origin": "ground center",
+    "unit": 0.05,
+    "size_m": [
+      0.7,
+      2.5,
+      0.7
+    ]
+  },
+  "coffee_truck": {
+    "root": "coffee_truck",
+    "parts": [
+      "awning",
+      "body",
+      "cup",
+      "emit_headlamps",
+      "emit_lamp",
+      "glass"
+    ],
+    "min": [
+      -11.0,
+      3.0,
+      -22.0
+    ],
+    "max": [
+      15.0,
+      43.0,
+      22.0
+    ],
+    "sha256": "49b495de2561764ac87bf69293172a7141f8599350928fe00e1a44446135d716",
+    "origin": "ground center",
+    "unit": 0.1,
+    "size_m": [
+      2.6,
+      4.0,
+      4.4
+    ],
+    "glowing_materials": [
+      "emit_F5A623"
+    ]
+  },
+  "coffee_vendor": {
+    "root": "coffee_vendor",
+    "parts": [
+      "arm_wave",
+      "body",
+      "head"
+    ],
+    "min": [
+      -13.0,
+      0.0,
+      -9.0
+    ],
+    "max": [
+      11.0,
+      38.0,
+      9.0
+    ],
+    "sha256": "e739934dd4dbc20cf66dd6009d41fb291883c7783a59f685ff813b12922a8942",
+    "origin": "the feet",
+    "unit": 0.05,
+    "size_m": [
+      1.2,
+      1.9,
+      0.9
+    ]
+  },
+  "coffee_wheel": {
+    "root": "coffee_wheel",
+    "parts": [
+      "wheel"
+    ],
+    "min": [
+      -3.0,
+      -8.399999618530273,
+      -8.399999618530273
+    ],
+    "max": [
+      3.0,
+      8.399999618530273,
+      8.399999618530273
+    ],
+    "sha256": "b3bf0fbc7706b998bc1f44b759112b2597c01f481aad0c5563c7fe1c10fed2bd",
+    "origin": "the hub",
+    "unit": 0.05,
+    "size_m": [
+      0.3,
+      0.84,
+      0.84
+    ]
+  },
+  "cracked_crater": {
+    "root": "cracked_crater",
+    "parts": [
+      "bowl"
+    ],
+    "min": [
+      -16.0,
+      0.0,
+      -15.0
+    ],
+    "max": [
+      14.0,
+      4.0,
+      15.0
+    ],
+    "sha256": "869fe80dcfa1261195564149fe64df7e481b355275f43a7eb92758333804c1d3",
+    "origin": "ground center",
+    "unit": 0.1
+  },
+  "crop_stage_0": {
+    "root": "crop_stage_0",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      3.0,
+      3.0,
+      3.0
+    ],
+    "sha256": "86f63fae42797bc90c63d940997a5c4a24baafed20b5003007c787ef628e19b6",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "crop_stage_1": {
+    "root": "crop_stage_1",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      4.0,
+      6.0,
+      3.0
+    ],
+    "sha256": "f18559c0f10ca1d1ce8fc3a890f99e7e37adbdc030eeb8b5fb459717829dadf2",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "crop_stage_2": {
+    "root": "crop_stage_2",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      10.0,
+      5.0
+    ],
+    "sha256": "8ea70d624456a4e58ecfc13a420753ded8f57ec95410adce9044527d0ef3d8c2",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "crop_stage_3": {
+    "root": "crop_stage_3",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      14.0,
+      6.0
+    ],
+    "sha256": "551e76bad5a89c5f52779a450544f021bb23f0521c477931c916e28c95d14efa",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "crop_stage_wilted": {
+    "root": "crop_stage_wilted",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      10.0,
+      6.0
+    ],
+    "sha256": "f7954ada366abdffc2d901eae11d5ef1fd77dc452c749afe897cec420ac44f3d",
+    "origin": "ground level",
+    "unit": 0.1,
+    "byte_budget": 319999
+  },
+  "crystal_ore_fissure": {
+    "root": "crystal_ore_fissure",
+    "parts": [
+      "emit_crystals",
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      8.0,
+      5.0
+    ],
+    "sha256": "0242ba14db55e6929276623e338a765d26187d4934c2808d9a6e3b60fde85c26",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      1.6,
+      2.0
+    ],
+    "glowing_materials": [
+      "emit_38E1C6"
+    ]
+  },
+  "crystal_ore_fissure_depleted": {
+    "root": "crystal_ore_fissure_depleted",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      5.0,
+      5.0
+    ],
+    "sha256": "2a57e824459730a632d0323dd461993e9636276dcd80e11e8a278b7c40af36eb",
+    "origin": "ground level",
+    "unit": 0.2
+  },
+  "curlyhair": {
+    "root": "curlyhair",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -3.5,
+      -1.5,
+      -3.5
+    ],
+    "max": [
+      3.5,
+      1.5,
+      3.5
+    ],
+    "sha256": "0d1e4f9ddc0c7477d5d50c51d8cdd916016c057d7e161f2d42a1426ba99bcf19",
+    "origin": "center",
+    "unit": 0.1,
+    "size_voxels": [
+      7,
+      3,
+      7
+    ]
+  },
+  "dome_bench": {
+    "root": "dome_bench",
+    "parts": [
+      "bench"
+    ],
+    "min": [
+      -18.0,
+      0.0,
+      -8.0
+    ],
+    "max": [
+      18.0,
+      10.0,
+      8.0
+    ],
+    "sha256": "18e3bb0c3f0fe9a91e22bbb6fdf0258b5b7c7da5a1634ac16c12450c84f6ae34",
+    "origin": "on the floor at the table center",
+    "unit": 0.1,
+    "size_m": [
+      3.6,
+      1.0,
+      1.6
+    ]
+  },
+  "dome_goat": {
+    "root": "dome_goat",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -7.0
+    ],
+    "max": [
+      4.0,
+      14.0,
+      7.0
+    ],
+    "sha256": "f5ff4e46d2034351483fbd2c54502acaa79aba3a63893258d85a7d3a94d7b98b",
+    "origin": "footprint center on the ground",
+    "unit": 0.1,
+    "size_voxels": [
+      8,
+      14,
+      14
+    ]
+  },
+  "dome_hen": {
+    "root": "dome_hen",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -2.5,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      2.5,
+      6.0,
+      3.0
+    ],
+    "sha256": "9872303ea87d2db50dd447e67616e2635e731cfd12940fff2c25d8b3d95d16b9",
+    "origin": "footprint center on the ground",
+    "unit": 0.1,
+    "size_voxels": [
+      5,
+      6,
+      6
+    ]
+  },
+  "dome_hvac_chiller": {
+    "root": "dome_hvac_chiller",
+    "parts": [
+      "emit_diagnostic",
+      "emit_status_bar",
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      4.0,
+      8.0,
+      4.0
+    ],
+    "sha256": "edc8e0d4f3ee1a0517eba88d8dd14616d0ba0c96abc944570eb8bad5d294e0af",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      1.6,
+      1.6
+    ],
+    "triangle_budget": 5000,
+    "glowing_materials": [
+      "emit_1A7F8E",
+      "emit_38E1C6"
+    ]
+  },
+  "dome_rabbit": {
+    "root": "dome_rabbit",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      3.0,
+      8.0,
+      3.0
+    ],
+    "sha256": "d36eab83a1c5a90a8878cde56782649a5eec96b565d49a1aad7379c6535c5acb",
+    "origin": "footprint center on the ground",
+    "unit": 0.1,
+    "size_voxels": [
+      6,
+      8,
+      6
+    ]
+  },
+  "dome_room": {
+    "root": "dome_room",
+    "parts": [
+      "emit_airlock_ring",
+      "emit_lamps",
+      "emit_panel",
+      "floor",
+      "lamps",
+      "shell"
+    ],
+    "min": [
+      -36.0,
+      -1.0,
+      -20.0
+    ],
+    "max": [
+      36.0,
+      29.0,
+      30.0
+    ],
+    "sha256": "99d7cabe99a83f63848f9c0ddebe61b64b2fb0ca49f1773c125d0ba87c2a5541",
+    "origin": "room origin (floor top at 0)",
+    "unit": 0.2,
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "drop_pod": {
+    "root": "drop_pod",
+    "parts": [
+      "emit_beacon",
+      "emit_hatch",
+      "hull"
+    ],
+    "min": [
+      -9.0,
+      0.0,
+      -9.0
+    ],
+    "max": [
+      9.0,
+      21.0,
+      9.0
+    ],
+    "sha256": "bd09d564578b493e46f66e2f3f1335c0434a5902ab127c733ac792e128a4b5f8",
+    "unit": 0.2,
+    "size_voxels": [
+      18,
+      21,
+      18
+    ],
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "dry_gulch_straight": {
+    "root": "dry_gulch_straight",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      6.0,
+      5.0
+    ],
+    "sha256": "3998912e2a30d0ed694f6b10eddea61568e9c4b4f32a054a19dc61a917fe31c3",
+    "origin": "center of the 2.0 m cell on the ground",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "env_basalt_rubble_variant": {
+    "root": "env_basalt_rubble_variant",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      7.0,
+      6.0,
+      6.0
+    ],
+    "sha256": "d02cdbafe7b6db3725ae89912e218c859763c9ef6b30beea59105a9ec066ca26",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      0.6,
+      1.2
+    ],
+    "byte_budget": 319999
+  },
+  "env_crater_rim_small": {
+    "root": "env_crater_rim_small",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      10.0,
+      6.0,
+      5.0
+    ],
+    "sha256": "b40da64edbc765e34bf7dd93abc8d1f45c04b954a800a40376f764e85b137d6a",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      2.0,
+      0.6,
+      1.0
+    ],
+    "triangle_budget": 3500
+  },
+  "env_dust_devil_track": {
+    "root": "env_dust_devil_track",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -12.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      12.0,
+      1.0,
+      6.0
+    ],
+    "sha256": "8b54938a03cfd1e8672b4b490d9c1abefebf0e3b450e7fe794d115d86294e53e",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      2.4,
+      0.1,
+      1.2
+    ],
+    "triangle_budget": 3500
+  },
+  "env_dust_drift": {
+    "root": "env_dust_drift",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      8.0,
+      4.0,
+      5.0
+    ],
+    "sha256": "74c9204009088c8f663ff3c4d2ea41d0c6f466de41ca547a65eb616d9ba52328",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.6,
+      0.4,
+      1.0
+    ],
+    "triangle_budget": 3500
+  },
+  "env_frost_patch": {
+    "root": "env_frost_patch",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -8.0
+    ],
+    "max": [
+      8.0,
+      2.0,
+      8.0
+    ],
+    "sha256": "64f2fb29d9bcfa0d30bab7e93af8dd6ec0784d2a65c7a096862ce631a4a829d5",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.6,
+      0.2,
+      1.6
+    ]
+  },
+  "env_frost_rock": {
+    "root": "env_frost_rock",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      6.0,
+      9.0,
+      5.0
+    ],
+    "sha256": "2ee1fa84a75e810df794d8fb662c6a29378a0078e04164569b2e8674ddeb5cdf",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.2,
+      0.9,
+      1.0
+    ],
+    "byte_budget": 319999
+  },
+  "env_greenhouse_moss_patch": {
+    "root": "env_greenhouse_moss_patch",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      7.0,
+      6.0,
+      6.0
+    ],
+    "sha256": "33be1a3b108866ea71840166e44d2a511d5a27e29ee479269df769dd745a48a7",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      0.6,
+      1.2
+    ],
+    "triangle_budget": 3500
+  },
+  "env_greenhouse_moss_patch_dormant": {
+    "root": "env_greenhouse_moss_patch_dormant",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      7.0,
+      5.0,
+      6.0
+    ],
+    "sha256": "1a996d427df31dee6ad6752d5d6d5b0294d76714a865d3d70a0ca578665ec13b",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      0.5,
+      1.2
+    ]
+  },
+  "env_hematite_blueberries": {
+    "root": "env_hematite_blueberries",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      3.0,
+      6.0
+    ],
+    "sha256": "72f14754bd14ae2f97b14ddeb2bcb523266a77cd7a451d1e0a45bc721ce49e3e",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.2,
+      0.3,
+      1.2
+    ]
+  },
+  "env_ice_cliff_chunk": {
+    "root": "env_ice_cliff_chunk",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      8.0,
+      12.0,
+      5.0
+    ],
+    "sha256": "1717f5b76ad02552ca2bcaffaa523eb82b7a3d285bb22a2eda1f4844c06ae46d",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.6,
+      1.2,
+      1.0
+    ]
+  },
+  "env_layered_outcrop": {
+    "root": "env_layered_outcrop",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      10.0,
+      14.0,
+      6.0
+    ],
+    "sha256": "1423e7b7fbbc157da0bb649933acd5c55e167818bb119ae45fc116de54c9a28a",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      2.0,
+      1.4,
+      1.2
+    ],
+    "byte_budget": 319999
+  },
+  "env_lichen_crust_rock": {
+    "root": "env_lichen_crust_rock",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      8.0,
+      5.0
+    ],
+    "sha256": "099e79a349a39872ec05bfc6ec6f7d885fd5914ec4ff32f884e62a4c4e4b01aa",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.0,
+      0.8,
+      1.0
+    ],
+    "byte_budget": 319999
+  },
+  "env_old_lander_debris": {
+    "root": "env_old_lander_debris",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      8.0,
+      8.0,
+      6.0
+    ],
+    "sha256": "65d6d74914310551cd1959a1a2fe87e9619b1589e46f0f16446cdd5d8e6e3252",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.6,
+      0.8,
+      1.2
+    ]
+  },
+  "env_storm_marker_beacon": {
+    "root": "env_storm_marker_beacon",
+    "parts": [
+      "emit_beacon",
+      "prop"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      3.0,
+      16.0,
+      3.0
+    ],
+    "sha256": "0af10a4e2c1eebf37b32302a44c137f84d5e5d742189de11a44fbc933f197119",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      0.6,
+      1.6,
+      0.6
+    ],
+    "glowing_materials": [
+      "emit_F5A623"
+    ]
+  },
+  "env_survey_stake_flag": {
+    "root": "env_survey_stake_flag",
+    "parts": [
+      "emit_flag_light",
+      "prop"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      3.0,
+      18.0,
+      3.0
+    ],
+    "sha256": "f332c0c310379dca8108a74d8857c667381855928db0cc5db9cdd018f1f23986",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      0.6,
+      1.8,
+      0.6
+    ],
+    "glowing_materials": [
+      "emit_38E1C6"
+    ]
+  },
+  "env_ventifact_rock": {
+    "root": "env_ventifact_rock",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      7.0,
+      12.0,
+      5.0
+    ],
+    "sha256": "8a3f930f63d2d5363314e84a36b21097754f9b8877c314fa4cb06a626a76ba1e",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      1.2,
+      1.0
+    ],
+    "byte_budget": 319999
+  },
+  "env_ventifact_rock_b": {
+    "root": "env_ventifact_rock_b",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      8.0,
+      7.0,
+      6.0
+    ],
+    "sha256": "2251a6c18b599a1e53653a2a61bdb0cf38acb4bea2f3fddf39f0026cdcf08c78",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.6,
+      0.7,
+      1.2
+    ],
+    "byte_budget": 319999
+  },
+  "env_wind_sock_mast": {
+    "root": "env_wind_sock_mast",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      7.0,
+      20.0,
+      3.0
+    ],
+    "sha256": "1558db3fe10ab47e986d973263c7121471e6bfb2bbeba2aa61c2f7a831db2084",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      2.0,
+      0.6
+    ]
+  },
+  "field_hanging_scale": {
+    "root": "field_hanging_scale",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      4.0,
+      16.0,
+      3.0
+    ],
+    "sha256": "b77989f2465c55e25d098ec1a79f628875e4bfa42444cd4db830334d99dcab8d",
+    "unit": 0.05
+  },
+  "field_survey_tripod": {
+    "root": "field_survey_tripod",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -3.5,
+      0.0,
+      -3.5
+    ],
+    "max": [
+      3.5,
+      14.0,
+      3.5
+    ],
+    "sha256": "5922c61ec0fbd98471065ef62dc6fbf8476171c2e80558a051d9e9d7e8e74cce",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "frozen_pond": {
+    "root": "frozen_pond",
+    "parts": [
+      "pond"
+    ],
+    "min": [
+      -22.0,
+      0.0,
+      -15.0
+    ],
+    "max": [
+      21.0,
+      4.0,
+      17.0
+    ],
+    "sha256": "052794b86fa09d0d3b33a5685ab9739edfe762d8ec7ed7199973e72f655d737b",
+    "origin": "ground center",
+    "unit": 0.1
+  },
+  "fuel_can": {
+    "root": "fuel_can",
+    "parts": [
+      "cap",
+      "handle",
+      "tank"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -2.0
+    ],
+    "max": [
+      4.0,
+      10.0,
+      2.0
+    ],
+    "sha256": "56a374b516a6245a6528124cad77fc700de03279f70a0dda7534160de875e263",
+    "origin": "base center",
+    "unit": 0.05,
+    "size_m": [
+      0.4,
+      0.5,
+      0.2
+    ],
+    "triangle_budget": 4000,
+    "byte_budget": 200000
+  },
+  "geodesic_lab": {
+    "root": "geodesic_lab",
+    "parts": [
+      "emit_airlock_ring",
+      "emit_base_ring",
+      "emit_beacon",
+      "emit_core",
+      "emit_lab_l1",
+      "emit_lab_l2",
+      "emit_lab_l3",
+      "emit_status",
+      "floor",
+      "glass",
+      "shell"
+    ],
+    "min": [
+      -25.0,
+      0.0,
+      -30.0
+    ],
+    "max": [
+      25.0,
+      38.0,
+      25.0
+    ],
+    "sha256": "65d6e0d2d4ea46b44b3b160b3729d47ed83b00b95760db9a1678c936c67bdad6",
+    "origin": "dome centre at ground level",
+    "unit": 0.2,
+    "triangle_budget": 45000,
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "gulch_bend_corner": {
+    "root": "gulch_bend_corner",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      6.0,
+      5.0
+    ],
+    "sha256": "365ba7fbb9de7350f243c88915b37abf3deb24f6b9618e9daff77447b94348e6",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      1.2,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "gulch_culvert_bridge": {
+    "root": "gulch_culvert_bridge",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      6.0,
+      5.0
+    ],
+    "sha256": "2c3d7227be1f204f3d069715944ad5018dc0feb8dbce1bf250704d773e23115d",
+    "origin": "the base",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      1.2,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "harvest_crate": {
+    "root": "harvest_crate",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      5.0,
+      6.0,
+      4.0
+    ],
+    "sha256": "728164df751faff31901a251d71624ef3e55c2a59864e574c8b56b4241c55e9c",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.0,
+      0.6,
+      0.8
+    ]
+  },
+  "irrigation_junction": {
+    "root": "irrigation_junction",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      8.0,
+      6.0
+    ],
+    "sha256": "17b7a7ee9acb266f77e7b9f4b39b49ca2a0540364ad42cd5fe1edbddad0abbca",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "lab_quarter_antenna": {
+    "root": "lab_quarter_antenna",
+    "parts": [
+      "emit_light",
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      36.0,
+      5.0
+    ],
+    "sha256": "514f1c17599af716d4e21466677740cbec35e613912f0bb3b80e48799a770db0",
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "lab_quarter_pad": {
+    "root": "lab_quarter_pad",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -12.0,
+      0.0,
+      -12.0
+    ],
+    "max": [
+      12.0,
+      3.0,
+      12.0
+    ],
+    "sha256": "139c587da244e86aa48b33d7c3b83f106618f2f1e823256b08a2a470d67da8a8"
+  },
+  "live_tarantula": {
+    "root": "live_tarantula",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -3.5,
+      0.0,
+      -3.5
+    ],
+    "max": [
+      3.5,
+      3.0,
+      3.5
+    ],
+    "sha256": "cdedc71fe5d7848775f41c7380dcc7cb17c2ae5225b6f8c605490e905a18f93b",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_voxels": [
+      7,
+      3,
+      7
+    ]
+  },
+  "maybe_robot": {
+    "root": "maybe_robot",
+    "parts": [
+      "arm",
+      "bail",
+      "brush",
+      "cart",
+      "cheeks",
+      "ear",
+      "eye",
+      "handle",
+      "mitt",
+      "paint",
+      "pot",
+      "rail",
+      "rollers",
+      "shell",
+      "smile",
+      "ties",
+      "vents"
+    ],
+    "min": [
+      -14.0,
+      0.0,
+      -12.0
+    ],
+    "max": [
+      14.0,
+      32.0,
+      12.0
+    ],
+    "sha256": "dcb479b7b8e9618b37f126dbbbafe7f51a7069173b311ee871b76484de80a84f",
+    "origin": "floor level",
+    "unit": 0.05,
+    "size_m": [
+      1.4,
+      1.6,
+      1.2
+    ]
+  },
+  "mesa_arch_span": {
+    "root": "mesa_arch_span",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      7.0,
+      12.0,
+      5.0
+    ],
+    "sha256": "f39bb11af6f083ead844057662d4bd5c5d4a73ef254a9f07c3fda92184bb57b5",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.8,
+      2.4,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "mesa_butte_stack": {
+    "root": "mesa_butte_stack",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      14.0,
+      6.0
+    ],
+    "sha256": "83624e7e8205a514de268826f21f835771715772eaebbdd4677a9b06728ef326",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.4,
+      2.8,
+      2.4
+    ],
+    "byte_budget": 319999
+  },
+  "mesa_dry_stump": {
+    "root": "mesa_dry_stump",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      4.0,
+      6.0,
+      3.0
+    ],
+    "sha256": "299e24c213c72ad483cf72a7abdf4822bd2fa77e211dd6749aac7d09830351a7",
+    "origin": "ground level",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "mesa_scrub_bush": {
+    "root": "mesa_scrub_bush",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      5.0,
+      8.0,
+      5.0
+    ],
+    "sha256": "1431dc610fa4fa9cea1825fbf3d5a9fc5ed14cbff0bcacd79d8a8ea94d2c0953",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      1.6,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "mexican_redknee": {
+    "root": "mexican_redknee",
+    "parts": [
+      "spider"
+    ],
+    "min": [
+      -3.5,
+      0.0,
+      -3.5
+    ],
+    "max": [
+      3.5,
+      3.0,
+      3.5
+    ],
+    "sha256": "9369585d5c38773a12f8c95894b0b1bcf18f05b369c4f26cdabe404f50f12e20",
+    "origin": "footprint center on the ground",
+    "unit": 0.1,
+    "size_voxels": [
+      7,
+      3,
+      7
+    ]
+  },
+  "ore_fissure": {
+    "root": "ore_fissure",
+    "parts": [
+      "emit_crystals",
+      "rock"
+    ],
+    "min": [
+      -4.0,
+      -2.0,
+      -4.0
+    ],
+    "max": [
+      4.0,
+      5.0,
+      4.0
+    ],
+    "sha256": "eeac650916537fb046aadcaca6bc12e919180787bfe02080e8493b3d1630c180",
+    "unit": 0.2,
+    "size_voxels": [
+      8,
+      7,
+      8
+    ],
+    "glowing_materials": [
+      "emit_38E1C6"
+    ]
+  },
+  "ore_sorting_skip": {
+    "root": "ore_sorting_skip",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      7.0,
+      10.0,
+      6.0
+    ],
+    "sha256": "2de22a2fbd5642b788eda6f9b4cfaa8fd37698239d4cd03a8c36c711b7751e73",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      1.0,
+      1.2
+    ]
+  },
+  "plateau_poppy": {
+    "root": "plateau_poppy",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      4.0,
+      11.0,
+      4.0
+    ],
+    "sha256": "91454783f400826e4d5018fc400ab200697bd44d0bd9e6bc83dcd564a0d3638d",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      0.8,
+      1.1,
+      0.8
+    ]
+  },
+  "plateau_rim_corner": {
+    "root": "plateau_rim_corner",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      10.0,
+      5.0
+    ],
+    "sha256": "ba99d545a8a485fa705950de34d6090c4b3a2f3d527fbe175926ace7303f67c1",
+    "origin": "center of the 2.0 m cell on the ground",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "plateau_rim_straight": {
+    "root": "plateau_rim_straight",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      10.0,
+      5.0
+    ],
+    "sha256": "e14de598720a7b499e9daafa077bbe4f75dc093a61d6bb91f8b7117ca4bfe52f",
+    "origin": "center of the 2.0 m cell on the ground",
+    "unit": 0.2,
+    "byte_budget": 319999
+  },
+  "plateau_weather_mast": {
+    "root": "plateau_weather_mast",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      5.0,
+      18.0,
+      4.0
+    ],
+    "sha256": "a10daaba2239d6f06dd58355ececa671a8d020ddadf987269587242c06179aa4",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "polar_frost_drift": {
+    "root": "polar_frost_drift",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -12.0,
+      0.0,
+      -7.0
+    ],
+    "max": [
+      11.0,
+      10.0,
+      7.0
+    ],
+    "sha256": "be1282b733b81d30f9e863c0638f3e697e874b1dba01fbe99d8ba0a3303e344f",
+    "unit": 0.1
+  },
+  "polar_ice_spire": {
+    "root": "polar_ice_spire",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      7.0,
+      24.0,
+      7.0
+    ],
+    "sha256": "3b8ef1c3dd5199abdd983a292b6fe8020d2651af2adffd1edf87c398e627d975",
+    "unit": 0.1
+  },
+  "portable_core_drill": {
+    "root": "portable_core_drill",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      16.0,
+      6.0
+    ],
+    "sha256": "6721cb83b9d468b0103e54002ae0b3e6a8e9e325b217389af12c0aba3aafe1b9",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.2,
+      1.6,
+      1.2
+    ]
+  },
+  "px1_rotary_table": {
+    "root": "px1_rotary_table",
+    "parts": [
+      "emit_display",
+      "prop"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      3.0,
+      3.0,
+      3.0
+    ],
+    "sha256": "252d19937a35959809f4e4a8c2dbd7f27180267236b8757738bae3dd7175ddc5",
+    "origin": "footprint center on the ground",
+    "unit": 0.1,
+    "glowing_materials": [
+      "emit_38E1C6"
+    ]
+  },
+  "relay_mast": {
+    "root": "relay_mast",
+    "parts": [
+      "emit_bay_lamp",
+      "emit_beacon",
+      "emit_fiber",
+      "mast"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      7.0,
+      35.0,
+      7.0
+    ],
+    "sha256": "0d6dbe6508d6e04100077fa86418b43981f7f2a1c3e3dc2902ce0efe9aaab2cb",
+    "unit": 0.5,
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "retaining_wall_endcap": {
+    "root": "retaining_wall_endcap",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      3.0,
+      9.0,
+      5.0
+    ],
+    "sha256": "b60f44dffe5f9d33387e281a846616f43e4945a028839ecf3b687367414a9c74",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      1.2,
+      1.8,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "rim_inner_corner": {
+    "root": "rim_inner_corner",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      10.0,
+      5.0
+    ],
+    "sha256": "3cbc957bff7bfb610c917943cf30ed4c9fb8a6ab91c181a228097d757813ca13",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "rim_overhang_shelf": {
+    "root": "rim_overhang_shelf",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      10.0,
+      5.0
+    ],
+    "sha256": "f65f940c8a83759306dfef11d9a777806916971a0ad0a6bf4fc3933e563db563",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "river_pump_house": {
+    "root": "river_pump_house",
+    "parts": [
+      "back",
+      "bearing",
+      "bed",
+      "bolts",
+      "braces",
+      "branch",
+      "cable",
+      "casting",
+      "conduit",
+      "controls",
+      "crest",
+      "deck",
+      "feet",
+      "gable",
+      "lamp",
+      "lintel",
+      "main",
+      "motor",
+      "pane",
+      "porthole",
+      "posts",
+      "rails",
+      "ridge",
+      "roof",
+      "shaft",
+      "shoes",
+      "siding",
+      "stone",
+      "switch",
+      "trim",
+      "vent"
+    ],
+    "min": [
+      -40.0,
+      0.0,
+      -18.0
+    ],
+    "max": [
+      40.0,
+      64.0,
+      32.0
+    ],
+    "sha256": "96c2a6e24a33a880310554380e6e5e9addda018878687a2d082b58f37d34ef46",
+    "origin": "ground center",
+    "unit": 0.05,
+    "size_m": [
+      4.0,
+      3.2,
+      2.5
+    ]
+  },
+  "river_pump_wheel": {
+    "root": "river_pump_wheel",
+    "parts": [
+      "hub",
+      "rim",
+      "spokes"
+    ],
+    "min": [
+      -1.5,
+      -6.0,
+      -6.0
+    ],
+    "max": [
+      1.5,
+      6.0,
+      6.0
+    ],
+    "sha256": "7ed7b2fe93116b72db80b90668bbabae491c38c22faf23b5d81150cfb1843ec5",
+    "origin": "center",
+    "unit": 0.05,
+    "size_m": [
+      0.15,
+      0.6,
+      0.6
+    ]
+  },
+  "rover_docking_pad": {
+    "root": "rover_docking_pad",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -11.0,
+      0.0,
+      -13.0
+    ],
+    "max": [
+      11.0,
+      3.0,
+      13.0
+    ],
+    "sha256": "35cb64018641fd286af042c118bb45d8161005d4cf2be07fe2cc0a35d8e2bb55",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      2.2,
+      0.3,
+      2.6
+    ]
+  },
+  "scatter_pebbles_cluster": {
+    "root": "scatter_pebbles_cluster",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      5.0,
+      3.0,
+      4.0
+    ],
+    "sha256": "c694635ed7d3af00cc965b34f4a838ff6dc4afe34673ee9ca1854321d03e79e5",
+    "origin": "ground level",
+    "unit": 0.2
+  },
+  "seismic_thumper": {
+    "root": "seismic_thumper",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      4.0,
+      10.0,
+      4.0
+    ],
+    "sha256": "bf3a260d1eaf30b2700d951a9c14d6c2eeb79975168feee14720f2b3860bc2dc",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      0.8,
+      1.0,
+      0.8
+    ]
+  },
+  "shipping_pallet": {
+    "root": "shipping_pallet",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      7.0,
+      3.0,
+      6.0
+    ],
+    "sha256": "41e415b6a2af99ee191cacdebf12d22dff7ed423a120d18645b774ddec7a0b73",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      0.3,
+      1.2
+    ]
+  },
+  "snow_pebbles": {
+    "root": "snow_pebbles",
+    "parts": [
+      "stones"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      6.0,
+      2.0,
+      4.0
+    ],
+    "sha256": "637960338a346e12a271c90aabb35bdef26a0c25cec429e121a1c9d57c66c52c",
+    "origin": "ground center",
+    "unit": 0.1
+  },
+  "soil_moisture_probe": {
+    "root": "soil_moisture_probe",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -1.5,
+      0.0,
+      -1.5
+    ],
+    "max": [
+      1.5,
+      10.0,
+      1.5
+    ],
+    "sha256": "aff8f0051942e79419e8e2c9631821f4b6b2d04ba14bb67468aef0eeb089225b",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "solar_array_skid": {
+    "root": "solar_array_skid",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      8.0,
+      12.0,
+      6.0
+    ],
+    "sha256": "c5f668ea3ad841b86c2d0f3ffbd727abbf7d80e1f33104bd2ff615d614aa35bd",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "steam_vent": {
+    "root": "steam_vent",
+    "parts": [
+      "emit_crystal",
+      "emit_throat",
+      "vent"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -8.0
+    ],
+    "max": [
+      8.0,
+      5.0,
+      8.0
+    ],
+    "sha256": "a9a29704011e61c3c072bf62677f0e8e40864da6c180ccf7777f7bfddb80895b",
+    "origin": "ground center",
+    "unit": 0.1,
+    "glowing_materials": [
+      "emit_F0A363",
+      "emit_F58C46",
+      "emit_FFC857",
+      "emit_FFE1A0"
+    ]
+  },
+  "steering_encoder_jig": {
+    "root": "steering_encoder_jig",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      3.0,
+      4.0,
+      3.0
+    ],
+    "sha256": "2e3f98993a332a7869a4c728f129720705109b413261941221ae6cddba055640",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "sub_sump_cistern": {
+    "root": "sub_sump_cistern",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      8.0,
+      5.0
+    ],
+    "sha256": "8116433fdcbef7823e60d0d6ce33a2775012f9081a247f40c4a85e5b4187d9dc",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      1.6,
+      2.0
+    ]
+  },
+  "terrace_mid_deck": {
+    "root": "terrace_mid_deck",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      7.0,
+      5.0
+    ],
+    "sha256": "ebd6eea6385afa2cc2aa523b678a61a07641cf9f43ac35e689b3af28694f7dd8",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      1.4,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "terrace_ramp_block": {
+    "root": "terrace_ramp_block",
+    "parts": [
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      9.0,
+      5.0
+    ],
+    "sha256": "ba27b0f362f03c648afe0f156b3c075dea97fdbddbc5fcecddf49435f0696d58",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      1.8,
+      2.0
+    ],
+    "byte_budget": 319999
+  },
+  "terrace_switchback_block": {
+    "root": "terrace_switchback_block",
+    "parts": [
+      "emit_crystal",
+      "rock"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      12.0,
+      6.0
+    ],
+    "sha256": "f8af2dca7af3f166bb509cd2e455ce05eea841e82ab7da4f639049cbdbf5cfe3",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.4,
+      2.4,
+      2.4
+    ],
+    "byte_budget": 319999,
+    "glowing_materials": [
+      "emit_38E1C6"
+    ]
+  },
+  "terrace_upper_bluff": {
+    "root": "terrace_upper_bluff",
+    "parts": [
+      "emit_crystal",
+      "rock"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      14.0,
+      5.0
+    ],
+    "sha256": "a964b27a089fa81a401ea30509eae48d11e9f50fa4749227a100d45670b2c2fe",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      2.0,
+      2.8,
+      2.0
+    ],
+    "byte_budget": 319999,
+    "glowing_materials": [
+      "emit_38E1C6"
+    ]
+  },
+  "terrarium": {
+    "root": "terrarium",
+    "parts": [
+      "decor",
+      "emit_heat_lamp",
+      "frame",
+      "glass",
+      "lamp",
+      "substrate"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      7.0,
+      15.0,
+      5.0
+    ],
+    "sha256": "c1f5b2c49715f76cb51478ba80f160b736fcf3e2a1eb63d599ffb8e3de9a736d",
+    "origin": "on the bench",
+    "unit": 0.1,
+    "size_voxels": [
+      14,
+      15,
+      10
+    ],
+    "glowing_materials": [
+      "emit_F5A623"
+    ]
+  },
+  "tractor": {
+    "root": "tractor",
+    "parts": [
+      "body",
+      "emit_beacon",
+      "emit_headlights",
+      "glass",
+      "wheels"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -12.0
+    ],
+    "max": [
+      8.0,
+      19.0,
+      13.0
+    ],
+    "sha256": "6c3ce1839827bcecafba6184b3b2641294205d44e10a2997864a04917d7ccea3",
+    "origin": "ground level, center of the wheelbase",
+    "unit": 0.1,
+    "size_voxels": [
+      16,
+      19,
+      25
+    ],
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "tractor_wide": {
+    "root": "tractor_wide",
+    "parts": [
+      "body",
+      "emit_beacon",
+      "emit_headlights",
+      "emit_roof_lights",
+      "glass",
+      "wheels"
+    ],
+    "min": [
+      -10.0,
+      0.0,
+      -12.0
+    ],
+    "max": [
+      10.0,
+      19.0,
+      13.0
+    ],
+    "sha256": "305ed125a157833787ebd3fdb98928c09d17c2cea523bbdc37d16521522e9e00",
+    "origin": "ground level, center of the wheelbase",
+    "unit": 0.1,
+    "size_voxels": [
+      20,
+      19,
+      25
+    ],
+    "glowing_materials": [
+      "emit_38E1C6",
+      "emit_F5A623"
+    ]
+  },
+  "tuber_stage_0": {
+    "root": "tuber_stage_0",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      3.0,
+      3.0,
+      3.0
+    ],
+    "sha256": "5fa8e8e98e93b31d863e7fc6042c43b8b583a3cfb9f076792bdf3ac832e4a7c2",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "tuber_stage_1": {
+    "root": "tuber_stage_1",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -3.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      3.0,
+      5.0,
+      3.0
+    ],
+    "sha256": "985382aaceb21198076e67aaea41931e71448f45c2c21f6c7fda5b4df5df6d37",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "tuber_stage_2": {
+    "root": "tuber_stage_2",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      8.0,
+      5.0
+    ],
+    "sha256": "7c252ba91d474bd3ebb5e86f4c409b173fa935b4ecf64501a46b6537f910e230",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "tuber_stage_3": {
+    "root": "tuber_stage_3",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      7.0,
+      6.0
+    ],
+    "sha256": "c2b165a566c2c372c72e24f317c84e72f5ba2018a3e2703813d6d85fdd1f3fcd",
+    "origin": "ground level",
+    "unit": 0.1
+  },
+  "tuber_stage_wilted": {
+    "root": "tuber_stage_wilted",
+    "parts": [
+      "crop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      6.0,
+      5.0,
+      6.0
+    ],
+    "sha256": "2ceb5ccb2fc756a9fc8eb9a9de00bc14cd7c07fd9fb785482793e4f1d3ccaeea",
+    "origin": "ground level",
+    "unit": 0.1,
+    "byte_budget": 319999
+  },
+  "twin_column_air_dryer": {
+    "root": "twin_column_air_dryer",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      5.0,
+      14.0,
+      4.0
+    ],
+    "sha256": "3b9af2f711c6fe0e591aa8420b4aecf7436bb08c364f2f2f9b380303adb56bbc",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.0,
+      1.4,
+      0.8
+    ]
+  },
+  "water_cistern": {
+    "root": "water_cistern",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -8.0
+    ],
+    "max": [
+      8.0,
+      18.0,
+      8.0
+    ],
+    "sha256": "6c93d32347173b2d8bd4dd5a5ebcb8c6fdd6176fb113f599a9b8a2b839859076",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.6,
+      1.8,
+      1.6
+    ]
+  },
+  "well_gauge": {
+    "root": "well_gauge",
+    "parts": [
+      "bezel",
+      "dial",
+      "post",
+      "stem",
+      "stub",
+      "valve"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      8.0,
+      30.0,
+      5.0
+    ],
+    "sha256": "0e18ff24b0654c08a13594c120cd4ac64e7c467deb2e37fc69ecc04f4e8dd89e",
+    "origin": "ground center",
+    "unit": 0.05,
+    "size_m": [
+      0.8,
+      1.5,
+      0.5
+    ]
+  },
+  "well_rig": {
+    "root": "well_rig",
+    "parts": [
+      "bands",
+      "bit",
+      "bolts",
+      "braces",
+      "cap",
+      "collar",
+      "crank",
+      "crown",
+      "deck",
+      "flag",
+      "flywheel",
+      "hose",
+      "mast",
+      "motor",
+      "patch",
+      "pulley",
+      "rod",
+      "shoes",
+      "staff",
+      "tie",
+      "vents"
+    ],
+    "min": [
+      -30.0,
+      0.0,
+      -30.0
+    ],
+    "max": [
+      30.0,
+      68.0,
+      30.0
+    ],
+    "sha256": "ccb147a81d843fb0404e68ec4293ed57b84421a52ee827681d51ad0ce17f3712",
+    "origin": "ground center",
+    "unit": 0.05,
+    "size_m": [
+      3.0,
+      3.4,
+      3.0
+    ]
+  },
+  "woodlands_generator": {
+    "root": "woodlands_generator",
+    "parts": [
+      "emit_terminal",
+      "prop"
+    ],
+    "min": [
+      -7.5,
+      0.0,
+      -5.5
+    ],
+    "max": [
+      7.5,
+      11.0,
+      5.5
+    ],
+    "sha256": "70a2811d8cb035573cfcb3f7496cdfd85140e6c349f5af7dbbaae533ac4847ee",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      3.0,
+      2.2,
+      2.2
+    ],
+    "glowing_materials": [
+      "emit_00F0FF"
+    ]
+  },
+  "zone_aquifer_mineral_crust": {
+    "root": "zone_aquifer_mineral_crust",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      7.0,
+      5.0,
+      6.0
+    ],
+    "sha256": "4c9203b3ec380d59f939fc0803b88f97997996d08d060f15c783e879b9c833b0",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      0.5,
+      1.2
+    ]
+  },
+  "zone_basalt_pillar_stub": {
+    "root": "zone_basalt_pillar_stub",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      4.0,
+      8.0,
+      4.0
+    ],
+    "sha256": "8e064caf97950ec9928dd37749656dc499921ee6c7c16d07442cae4ec377126e",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      1.6,
+      1.6,
+      1.6
+    ],
+    "byte_budget": 319999
+  },
+  "zone_belt_ore_chunk": {
+    "root": "zone_belt_ore_chunk",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      8.0,
+      5.0
+    ],
+    "sha256": "b95d696cfae8e77d673af47009ba809eaba299a78ecf6a67367667c483973d0b",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.0,
+      0.8,
+      1.0
+    ]
+  },
+  "zone_lava_glass_shard": {
+    "root": "zone_lava_glass_shard",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -5.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      5.0,
+      12.0,
+      5.0
+    ],
+    "sha256": "5a10c3bada52163109cda37649012d105209b898bd8830c1496f1e1baef38818",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.0,
+      1.2,
+      1.0
+    ]
+  },
+  "zone_moon_regolith_boulder": {
+    "root": "zone_moon_regolith_boulder",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -4.0
+    ],
+    "max": [
+      4.0,
+      6.0,
+      4.0
+    ],
+    "sha256": "a7c0711f3fbd46a29e54b218c2383d7a23c51e038aba94469e4a2ec6d7a12920",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      1.6,
+      1.2,
+      1.6
+    ],
+    "byte_budget": 319999
+  },
+  "zone_olympus_lava_bomb": {
+    "root": "zone_olympus_lava_bomb",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -6.0,
+      0.0,
+      -5.0
+    ],
+    "max": [
+      6.0,
+      9.0,
+      5.0
+    ],
+    "sha256": "00c54eddcefe278e9bdca7e9036e0a044d114cdc6c7184d647ca11427a49b0a4",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.2,
+      0.9,
+      1.0
+    ]
+  },
+  "zone_phobos_grooved_rock": {
+    "root": "zone_phobos_grooved_rock",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      4.0,
+      5.0,
+      3.0
+    ],
+    "sha256": "36a2855541329b6148095f0649ecca0a95305d818cc52fbfc6376fa2601ab714",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      1.6,
+      1.0,
+      1.2
+    ],
+    "byte_budget": 319999
+  },
+  "zone_polar_co2_slab": {
+    "root": "zone_polar_co2_slab",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -7.0,
+      0.0,
+      -6.0
+    ],
+    "max": [
+      7.0,
+      6.0,
+      6.0
+    ],
+    "sha256": "437aaf832db3ce45f7f9fefa8f18bfb752c987c5187522e90bb3379db257de41",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.4,
+      0.6,
+      1.2
+    ]
+  },
+  "zone_salt_crust": {
+    "root": "zone_salt_crust",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -8.0,
+      0.0,
+      -8.0
+    ],
+    "max": [
+      8.0,
+      3.0,
+      8.0
+    ],
+    "sha256": "e749852e752c356628467008559963aa6e856d1d3063446f970ec5e4e43b5584",
+    "origin": "ground level",
+    "unit": 0.1,
+    "size_m": [
+      1.6,
+      0.3,
+      1.6
+    ]
+  },
+  "zone_valles_layered_slab": {
+    "root": "zone_valles_layered_slab",
+    "parts": [
+      "prop"
+    ],
+    "min": [
+      -4.0,
+      0.0,
+      -3.0
+    ],
+    "max": [
+      4.0,
+      6.0,
+      3.0
+    ],
+    "sha256": "2b411fe5ded5911607f10e35fa1e5d18bdd1b7c4e594561fcf5ed36601272868",
+    "origin": "ground level",
+    "unit": 0.2,
+    "size_m": [
+      1.6,
+      1.2,
+      1.2
+    ],
+    "triangle_budget": 3500
+  }
+}
