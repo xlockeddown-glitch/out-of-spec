@@ -45,8 +45,11 @@ const SHAPES: Dictionary[String, Dictionary] = {
 ## Along the picture and away from the camera, on the ground (x, z): IsoCamera's yaw is 45 degrees.
 const RIGHT := Vector2(0.70710678, -0.70710678)
 const AWAY := Vector2(-0.70710678, -0.70710678)
+## The way to OwnMoonHub's sun (its SUN_DEG): which wall of a hollow lies in shade.
+const SUN := Vector3(-0.159, 0.643, 0.749)
 
 static var _made: Dictionary[String, ArrayMesh] = {}
+static var _dented: Dictionary[String, ArrayMesh] = {}
 static var _noises: Dictionary[String, FastNoiseLite] = {}
 static var _level_at: Dictionary[String, Dictionary] = {}
 
@@ -119,9 +122,13 @@ static func _hollow(rock: String, at: Vector2) -> float:
 static func _tint(rock: String, at: Vector3) -> Color:
 	var look: Dictionary = OwnMoonModel.LOOKS.get(rock, OwnMoonModel.LOOKS["snowball"])
 	var flat := Vector2(at.x, at.z)
-	var made: Color = (look["ground"] as Color).lerp(look["hollow"], 0.85 * _hollow(rock, flat))
-	var grain: float = _noise(rock).get_noise_3dv(at * 3.0)
-	return made.darkened(clampf(0.05 + 0.14 * grain, 0.0, 0.25))
+	return grained((look["ground"] as Color).lerp(look["hollow"], 0.85 * _hollow(rock, flat)), at, _noise(rock))
+
+
+## `tint` with the rock's own grain at `at`.
+static func grained(tint: Color, at: Vector3, noise: FastNoiseLite) -> Color:
+	var grain: float = noise.get_noise_3dv(at * 3.0)
+	return tint.darkened(clampf(0.05 + 0.14 * grain, 0.0, 0.25))
 
 
 ## The whole rock, shared between landings.
@@ -129,6 +136,15 @@ static func mesh(rock: String) -> ArrayMesh:
 	if not _made.has(rock):
 		_made[rock] = _soft(rock)
 	return _made[rock]
+
+
+## The form of its hollows, laid over the rock's skin where they lie. Shared between landings too.
+static func dents(rock: String) -> ArrayMesh:
+	if not _dented.has(rock):
+		var shape: Dictionary = shape_of(rock)
+		var look: Dictionary = OwnMoonModel.LOOKS.get(rock, OwnMoonModel.LOOKS["snowball"])
+		_dented[rock] = OwnMoonDents.over(mesh(rock), SEGMENTS, RINGS, shape["half"], shape["hollows"], SUN, look, _noise(rock))
+	return _dented[rock]
 
 
 ## A point of the rock's skin: `down` 0 on top, PI at the bottom, `round` the way round.
@@ -160,7 +176,7 @@ static func _soft(rock: String) -> ArrayMesh:
 	return surface.commit()
 
 
-## What a walker stands on: the ground out to a little past WALK_M, as one even net of heights.
+## What a walker stands on: the ground out to a little past WALK_M, as one even net of heights. It shows the hollows.
 static func body(rock: String) -> StaticBody3D:
 	var made := StaticBody3D.new()
 	made.name = "Ground"
@@ -180,4 +196,17 @@ static func body(rock: String) -> StaticBody3D:
 	shape.shape = net
 	shape.scale = Vector3.ONE * 0.5  # evenly, as a shape must be scaled: so the heights above are twice as high
 	made.add_child(shape)
+	# What the hollows look like hangs under the net, so that the ground stays one body with one shape.
+	var worn := MeshInstance3D.new()
+	worn.name = "Dents"
+	worn.mesh = dents(rock)
+	worn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# As OwnMoonHub's rock under it.
+	var skin := StandardMaterial3D.new()
+	skin.vertex_color_use_as_albedo = true
+	skin.vertex_color_is_srgb = true
+	skin.roughness = 0.95
+	worn.material_override = skin
+	worn.scale = Vector3.ONE / shape.scale
+	shape.add_child(worn)
 	return made
