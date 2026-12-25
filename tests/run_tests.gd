@@ -13,6 +13,9 @@ const SHUFFLE_TIMEOUT_S: float = 900.0
 const MAX_MESSAGES: int = 5
 const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
+const SETTINGS_FILE: String = "user://test_run_settings.cfg"
+## A file whose tests leave stand-ins in the model caches says `const FRESH_MODELS_EACH_TEST := true`.
+const FRESH_MODELS_EACH_TEST: String = "FRESH_MODELS_EACH_TEST"
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 ## State the runner puts back before each file, beside the live farm (GameState, see _farm_values):
@@ -27,10 +30,6 @@ const RESET_PER_FILE: Dictionary = {
 	"res://scripts/world/zone_depth.gd": [&"arrive_pending"],
 }
 
-## The look given on the command line: 1 cute, 0 classic, -1 not given.
-var _asked_look: int = -1
-## The look the last test ran in.
-var _last_look: int = -1
 var _limit_s: float = TIMEOUT_S
 var _limit: SceneTreeTimer = null
 
@@ -119,9 +118,7 @@ func _run_tests() -> void:
 	(load("res://scripts/world/hazard_hints.gd") as GDScript).set(&"path", "user://test_run_hazards_seen.cfg")
 	(load("res://scripts/ui/coop_addresses.gd") as GDScript).set(&"path", "user://test_run_coop_addresses.cfg")
 	# Nor the player's real settings file (slice 195).
-	(load("res://scripts/game_settings.gd") as GDScript).set(&"path", "user://test_run_settings.cfg")
-	DirAccess.remove_absolute("user://test_run_settings.cfg")
-	(load("res://scripts/game_settings.gd") as GDScript).call(&"reset")
+	_reset_settings()
 	# Nor which quests the player has already looked at.
 	(load("res://scripts/quests/quest_seen.gd") as GDScript).set(&"path", "user://test_run_quests_seen.cfg")
 	DirAccess.remove_absolute("user://test_run_quests_seen.cfg")
@@ -135,15 +132,10 @@ func _run_tests() -> void:
 	for file: String in DirAccess.get_files_at(dir):
 		if file.begins_with("test_") and file.ends_with(".gd"):
 			files.append(file)
-	# Leave the look switch visible to CuteLook but out of the test file filters.
-	var filters: PackedStringArray = OS.get_cmdline_user_args()
-	filters.erase("cute_look=1")
-	filters.erase("cute_look=0")
-	filters.erase("cute_look")
-	_asked_look = int((load("res://scripts/world/cute_look.gd") as GDScript).get(&"_forced"))
-	var parsed: Dictionary = TestFilter.parse(filters, OS.get_cmdline_args())
+	var parsed: Dictionary = TestFilter.parse(OS.get_cmdline_user_args(), OS.get_cmdline_args())
 	var patterns: Array[String] = parsed["patterns"]
-	var problem: String = parsed["error"]
+	var stale: String = _stale_look_argument(OS.get_cmdline_args() + OS.get_cmdline_user_args())
+	var problem: String = parsed["error"] if stale.is_empty() else stale
 	var shuffle: String = parsed["shuffle"]
 	if problem.is_empty() and not shuffle.is_empty():
 		files.assign(TestFilter.mix(PackedStringArray(files), shuffle))
@@ -196,6 +188,9 @@ func _run_tests() -> void:
 		# A test that pressed a button and never let go would steer the next file's menus.
 		for action: StringName in InputMap.get_actions():
 			Input.action_release(action)
+		# Nor may it leave a setting, or a model, mesh or layout that the next file would be drawn with.
+		_reset_settings()
+		LookHelper.forget_models()
 		var script: GDScript = load(dir.path_join(file)) as GDScript
 		if script == null or not script.can_instantiate() or script.get_instance_base_type() != &"RefCounted":
 			print("FAIL %s: expected a loadable RefCounted script" % file)
@@ -225,27 +220,12 @@ func _run_tests() -> void:
 			print("FAIL %s: script error while the suite was constructed: %s" % [file, _errors.message_from(errors_before_new)])
 			failed += 1
 			continue
-		# Tests see the shipped look. A file that pins the classic one says `const LOOK := "classic"`;
-		# one that pins only some of its tests lists them in `const CLASSIC_TESTS: Array[String]`.
-		var pinned: Variant = script.get_script_constant_map().get("LOOK", "classic")
-		if pinned != "classic":
-			print("FAIL %s: LOOK must be \"classic\" or left out, got %s" % [file, pinned])
-			failed += 1
-			continue
-		var classic: bool = script.get_script_constant_map().has("LOOK")
-		var classic_tests: Array = script.get_script_constant_map().get("CLASSIC_TESTS", [])
-		var unknown: Array = classic_tests.filter(func(named: Variant) -> bool: return not String(named) in methods)
-		if not unknown.is_empty():
-			print("FAIL %s: CLASSIC_TESTS names no test: %s" % [file, unknown])
-			failed += 1
-			continue
-		# A file that sets the look itself may leave models of the other look behind: drop them after each test.
-		var flips_look: bool = script.source_code.contains("_forced")
+		var fresh_models: bool = script.get_script_constant_map().get(FRESH_MODELS_EACH_TEST, false) == true
 		for method_name: String in methods:
 			var label: String = "%s::%s" % [file, method_name]
 			# A test that must wait for a physics frame may await; the rest return at once.
-			var reason: String = await _run_one(suite, method_name, classic or method_name in classic_tests)
-			if flips_look:
+			var reason: String = await _run_one(suite, method_name)
+			if fresh_models:
 				LookHelper.forget_models()
 			if reason.is_empty():
 				print("PASS %s" % label)
@@ -272,6 +252,23 @@ func _run_tests() -> void:
 	if not shuffle.is_empty():
 		print("MIXED ORDER: --shuffle=%s gives this order again." % shuffle)
 	_finish(1 if failed > 0 else 0)
+
+
+## The switch between two looks is gone. A script that still passes it must hear so, and not get a
+## green run of something it did not ask for.
+static func _stale_look_argument(args: PackedStringArray) -> String:
+	for arg: String in args:
+		if arg.trim_prefix("--").begins_with("cute_look"):
+			return "'%s' is gone: there is one look and no switch for it. Leave the argument out." % arg
+	return ""
+
+
+## Every setting back to a new player's, in a file of the runner's own.
+func _reset_settings() -> void:
+	var settings: GDScript = load("res://scripts/game_settings.gd") as GDScript
+	settings.set(&"path", SETTINGS_FILE)
+	DirAccess.remove_absolute(SETTINGS_FILE)
+	settings.call(&"reset")
 
 
 ## Every variable of the live farm that is plain data, copied. Those that hold an object (the
@@ -303,15 +300,8 @@ static func _copy(value: Variant) -> Variant:
 ## a script error was logged while it ran, or if it returns anything but a String. A test
 ## that hits a script error is aborted by Godot and a typed `-> String` method then returns
 ## "", which the old runner counted as a pass; the logger is what catches it.
-func _run_one(suite: RefCounted, method_name: String, classic: bool = false) -> String:
+func _run_one(suite: RefCounted, method_name: String) -> String:
 	var errors_before: int = _errors.count()
-	# A look left behind by the last test must not reach this one.
-	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
-	var forced: int = 0 if classic else (_asked_look if _asked_look >= 0 else 1)
-	look.set(&"_forced", forced)
-	if forced != _last_look:
-		LookHelper.forget_models()
-		_last_look = forced
 	# The ring around the farm follows the world seed (slice 300): every test starts on seed 0, the base ring.
 	var state: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"GameState")
 	if state != null:

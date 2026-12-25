@@ -155,7 +155,7 @@ Before pushing: open the project in Godot 4.7 with no errors or warnings in Outp
 
 Tests: `godot --headless --path . --script res://tests/run_tests.gd` (on Windows, use the `Godot_v4.7.2-stable_win64_console.exe` build so the command waits and returns the exit code). On a fresh clone, open the project once in the editor or run `godot --headless --path . --editor --import` first so Godot discovers the script classes.
 
-**Full gate:** `tools/gate.sh` runs every check in one go, on Linux and in Git Bash on Windows: import, all tests and a boot check in both looks (cute and classic), and the SP 811 check. It needs bash, Python 3.9 or later and Godot 4.7: set `GODOT` to the Godot executable, or have `godot` on your PATH.
+**Full gate:** `tools/gate.sh` runs every check in one go, on Linux and in Git Bash on Windows: import, a boot check, all tests, and the SP 811 check. It needs bash, Python 3.9 or later and Godot 4.7: set `GODOT` to the Godot executable, or have `godot` on your PATH.
 
 ```bash
 GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64 tools/gate.sh

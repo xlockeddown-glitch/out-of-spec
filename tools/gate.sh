@@ -3,7 +3,7 @@
 #
 #   tools/gate.sh [--jobs=<n>] [--only=<pattern>] [--wait | --no-wait]
 #
-# Steps: import, all tests and a boot check in both looks, and the SP 811 check. The screen
+# Steps: import, a boot check, all tests, and the SP 811 check. The screen
 # gets one line per step plus the names of failing tests; everything else goes to log files.
 #
 #   GODOT            the Godot executable; without it, `godot` on PATH. On Windows, use the
@@ -32,7 +32,7 @@
 set -u
 
 TEST_LIMIT_S=3600   # for one test process; the runner has its own, shorter watchdog
-STEP_LIMIT_S=600    # for the import and for each boot
+STEP_LIMIT_S=600    # for the import and for the boot
 MIN_FREE_KB=4194304 # --wait: memory that must be free before a test process starts (4 GB)
 MAX_OTHER_RUNS=1    # --wait: other test runs allowed to be going (fewer than two)
 SPACING_S=6         # --wait: seconds between the starts of test processes
@@ -186,14 +186,14 @@ start() {
 	pid_of[$1]=$!
 }
 
-# start_tests <name> <look> [<--only=...>]: one test process. Godot also writes its own log,
+# start_tests <name> [<--only=...>]: one test process. Godot also writes its own log,
 # <name>.own.log. Results are read from that one: test_runner_exit_code.gd starts more test
 # runners, and on Linux their FAIL and "Tests:" lines land in this process's console too.
 start_tests() {
-	local name=$1 look=$2
-	shift 2
+	local name=$1
+	shift
 	start "$name" "$TEST_LIMIT_S" --log-file "$(native "$run/$name.own.log")" \
-		--script res://tests/run_tests.gd -- "$@" "cute_look=$look"
+		--script res://tests/run_tests.gd -- "$@"
 }
 
 # problems <log> <pattern>: matching lines, shortened, at most a few.
@@ -265,68 +265,56 @@ elif [ -n "$only" ]; then
 	parts=("$only")
 fi
 
-looks=(cute classic)
-look_number() { [ "$1" = cute ] && echo 1 || echo 0; }
-for look in "${looks[@]}"; do
-	start "boot-$look" "$STEP_LIMIT_S" --quit-after 120 -- "cute_look=$(look_number "$look")"
+start boot "$STEP_LIMIT_S" --quit-after 120
+wait "${pid_of[boot]}"
+code=$?
+unset "pid_of[boot]"
+if [ $code -eq 0 ] && ! grep -qiE 'error|warning' "$run/boot.log"; then
+	line boot ok ""
+else
+	failed=1
+	line boot FAILED "exit $code, see boot.log"
+	problems "$run/boot.log" '[Ee][Rr][Rr][Oo][Rr]|[Ww][Aa][Rr][Nn][Ii][Nn][Gg]'
+fi
+
+for i in "${!parts[@]}"; do
+	start_tests "tests-$((i + 1))" ${parts[$i]:+"--only=${parts[$i]}"}
 done
-for look in "${looks[@]}"; do
-	log="$run/boot-$look.log"
-	wait "${pid_of[boot-$look]}"
+
+pass=0 fail=0 files=0 word=ok notes=""
+: >"$run/failed.txt"
+for i in "${!parts[@]}"; do
+	name="tests-$((i + 1))"
+	log="$run/$name.own.log"
+	wait "${pid_of[$name]}" 2>/dev/null
 	code=$?
-	unset "pid_of[boot-$look]"
-	if [ $code -eq 0 ] && ! grep -qiE 'error|warning' "$log"; then
-		line "boot, $look" ok ""
-	else
-		failed=1
-		line "boot, $look" FAILED "exit $code, see boot-$look.log"
-		problems "$log" '[Ee][Rr][Rr][Oo][Rr]|[Ww][Aa][Rr][Nn][Ii][Nn][Gg]'
-	fi
-done
-
-# Both looks are queued at once, so a free job never waits for the other look to end.
-for look in "${looks[@]}"; do
-	for i in "${!parts[@]}"; do
-		start_tests "tests-$look-$((i + 1))" "$(look_number "$look")" ${parts[$i]:+"--only=${parts[$i]}"}
-	done
-done
-
-for look in "${looks[@]}"; do
-	pass=0 fail=0 files=0 word=ok notes=""
-	: >"$run/failed-$look.txt"
-	for i in "${!parts[@]}"; do
-		name="tests-$look-$((i + 1))"
-		log="$run/$name.own.log"
-		wait "${pid_of[$name]}" 2>/dev/null
-		code=$?
-		unset "pid_of[$name]"
-		[ -f "$log" ] || : >"$log"
-		tr -d '\r' <"$log" | grep '^FAIL ' >>"$run/failed-$look.txt"
-		# "Tests: <n> passed, <n> failed", and "SUBSET RUN: <n> of <n> test files".
-		read -r _ p _ f _ < <(tr -d '\r' <"$log" | grep '^Tests: ' | tail -n 1) || p=""
-		read -r _ _ ran _ < <(tr -d '\r' <"$log" | grep '^SUBSET RUN: ' | tail -n 1) || ran=$total
-		if [ -z "$p" ]; then
-			word=INCOMPLETE
-			notes+="    $name stopped before its \"Tests:\" line (exit $code), see $name.log"$'\n'
-			continue
-		fi
-		pass=$((pass + p)) fail=$((fail + f)) files=$((files + ran))
-		if [ "$code" -ne 0 ] || [ "$f" -ne 0 ]; then
-			[ $word = INCOMPLETE ] || word=FAILED
-			[ "$f" -ne 0 ] || notes+="    $name exited $code although no test failed, see $name.log"$'\n'
-		fi
-	done
-	# A pass needs results from every test file.
-	if [ $((pass + fail)) -eq 0 ] || { [ -z "$only" ] && [ "$files" -ne "$total" ]; }; then
+	unset "pid_of[$name]"
+	[ -f "$log" ] || : >"$log"
+	tr -d '\r' <"$log" | grep '^FAIL ' >>"$run/failed.txt"
+	# "Tests: <n> passed, <n> failed", and "SUBSET RUN: <n> of <n> test files".
+	read -r _ p _ f _ < <(tr -d '\r' <"$log" | grep '^Tests: ' | tail -n 1) || p=""
+	read -r _ _ ran _ < <(tr -d '\r' <"$log" | grep '^SUBSET RUN: ' | tail -n 1) || ran=$total
+	if [ -z "$p" ]; then
 		word=INCOMPLETE
+		notes+="    $name stopped before its \"Tests:\" line (exit $code), see $name.log"$'\n'
+		continue
 	fi
-	line "tests, $look" $word "$pass passed, $fail failed, $files of $total files"
-	printf '%s' "$notes"
-	cut -c1-300 "$run/failed-$look.txt" | head -n $MAX_NAMES | sed 's/^/    /'
-	more=$(($(wc -l <"$run/failed-$look.txt") - MAX_NAMES))
-	[ $more -le 0 ] || echo "    and $more more, see failed-$look.txt"
-	case $word in FAILED) failed=1 ;; INCOMPLETE) incomplete=1 ;; esac
+	pass=$((pass + p)) fail=$((fail + f)) files=$((files + ran))
+	if [ "$code" -ne 0 ] || [ "$f" -ne 0 ]; then
+		[ $word = INCOMPLETE ] || word=FAILED
+		[ "$f" -ne 0 ] || notes+="    $name exited $code although no test failed, see $name.log"$'\n'
+	fi
 done
+# A pass needs results from every test file.
+if [ $((pass + fail)) -eq 0 ] || { [ -z "$only" ] && [ "$files" -ne "$total" ]; }; then
+	word=INCOMPLETE
+fi
+line tests $word "$pass passed, $fail failed, $files of $total files"
+printf '%s' "$notes"
+cut -c1-300 "$run/failed.txt" | head -n $MAX_NAMES | sed 's/^/    /'
+more=$(($(wc -l <"$run/failed.txt") - MAX_NAMES))
+[ $more -le 0 ] || echo "    and $more more, see failed.txt"
+case $word in FAILED) failed=1 ;; INCOMPLETE) incomplete=1 ;; esac
 
 # ---- result ----------------------------------------------------------------------------
 

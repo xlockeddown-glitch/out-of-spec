@@ -28,5 +28,5 @@ start: unlocked
 ## Learned notes
 <!-- Only this section is edited after runs. Cap 1500 characters. -->
 Round 5, cloud. The farm draws one picture in 1 to 10 s in software: stop the SubViewports between pictures and it plays eight times faster. Press real key events, not actions, or presses leak past open panels.
-Classic look. Counting the signs in one view found the crowd in the dome: 17 on day 1, 27 on day 60. Go into zones by the console, not by changing the scene, or you are sent home.
+Counting the signs in one view found the crowd in the dome: 17 on day 1, 27 on day 60. Go into zones by the console, not by changing the scene, or you are sent home.
 Next: the crawls and drill hut by sign, night in every zone, the outer moons after they get props.

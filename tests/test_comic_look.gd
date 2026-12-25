@@ -2,6 +2,8 @@ extends RefCounted
 ## Slice 426: the inked comic look. It comes and goes without leaving a trace on the scene, only
 ## Full hatches, and its setting stays on this computer.
 
+## Its checks fill or swap cached models, so the runner drops them after each test.
+const FRESH_MODELS_EACH_TEST := true
 const SHADERS: Array[String] = ["res://assets/shaders/comic_post.gdshader", "res://assets/shaders/comic_sky.gdshader",
 	"res://assets/shaders/comic_rim.gdshader", "res://assets/shaders/comic_sprite_rim.gdshader"]
 const CUTE_POST := "res://assets/shaders/cute_post.gdshader"
@@ -12,9 +14,6 @@ const SHARED: Array[String] = ["SaveGame", "FarmSync", "GameState", "CoopSync"]
 
 # Cleanup stays in the caller, so an error inside a check cannot leak its settings file.
 func _with_settings(check: Callable) -> String:
-	# The gate still runs every file with the old look too, where a camera has no cute pass. The runner sets this
-	# again before the next test.
-	CuteLook._forced = 1
 	var previous: String = GameSettings.path
 	var sharpness: float = (Engine.get_main_loop() as SceneTree).root.scaling_3d_scale
 	GameSettings.path = "user://test_comic_look.cfg"

@@ -4136,7 +4136,7 @@ Plaza lamps follow the road lamps at night and in storms, with no unlock needed.
 The game has one look, the cute one. The "Classic look" switch is gone from the settings, and a choice saved in an older settings file is ignored. The first reason is quality: every new model, ground and room was made for the cute look, and the plain one no longer showed the same game. The second is time: each change was built and tested twice.
 
 - Nothing new is made or tested for the plain look. Tests run once, in the cute look.
-- `cute_look=0` on the command line still draws the plain look while its code is taken out in slices of its own.
+- The plain look's code is gone (slice 665). `cute_look` on the command line does nothing in the game, and the test runner refuses it.
 - "Reduced effects" stays. It is about comfort and speed, not style.
 
 ## 2026-12-24 - Pucker Lake's words are finished (slice 673)

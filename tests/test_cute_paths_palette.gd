@@ -1,21 +1,21 @@
 extends RefCounted
 
 
-# Keep cleanup in the caller so an error inside a check cannot leak the look.
+## Its checks fill or swap cached models, so the runner drops them after each test.
+const FRESH_MODELS_EACH_TEST := true
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 
+
+# Keep cleanup in the caller so an error inside a check cannot leak its settings.
 func _in_look(check: Callable) -> String:
-	var previous: int = CuteLook._forced
 	var config: ConfigFile = GameSettings._file
 	var loaded: String = GameSettings._loaded_from
 	GameSettings._file = ConfigFile.new()
 	GameSettings._loaded_from = GameSettings.path
-	CuteLook._forced = 1
 	LookHelper.forget_models()
 	var scope := Node3D.new()
 	var result: Variant = check.call(scope)
 	scope.free()
-	CuteLook._forced = previous
 	LookHelper.forget_models()
 	GameSettings._file = config
 	GameSettings._loaded_from = loaded

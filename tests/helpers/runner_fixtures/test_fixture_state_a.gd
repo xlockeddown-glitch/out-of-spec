@@ -21,6 +21,12 @@ func test_leaves_state_behind() -> String:
 	GameState.credits += 12345
 	GameState.steering.error += 3.0
 	ZoneDepth.arrive_pending = true
+	# A choice in the settings file, a file of its own, and a model drawn from a stand-in.
+	GameSettings.set_reduced_effects(true)
+	GameSettings.path = "user://fixture_settings.cfg"
+	GameSettings.set_reduced_effects(true)
+	ZoneScatter._model_meshes[&"fixture"] = BoxMesh.new()
+	GameState.world_seed = 357
 	var press := InputEventJoypadButton.new()
 	press.button_index = JOY_BUTTON_DPAD_UP
 	press.pressed = true

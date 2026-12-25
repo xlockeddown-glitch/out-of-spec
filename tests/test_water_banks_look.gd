@@ -40,7 +40,7 @@ func _ford() -> Ford:
 
 
 func _cute(check: Callable) -> String:
-	return str(LookHelper.with_look(true, check))
+	return str(LookHelper.with_fresh_models(check))
 
 
 func _edges(river: Node) -> Array[MeshInstance3D]:

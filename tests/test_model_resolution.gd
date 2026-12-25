@@ -2,6 +2,8 @@ extends RefCounted
 ## A model that is asked for by its old path is drawn from the file that path stands for. Only that file has to
 ## exist. These tests use the shipped files and write none.
 
+## Its checks fill or swap cached models, so the runner drops them after each test.
+const FRESH_MODELS_EACH_TEST := true
 ## In both folders, in the drawn one only, in the old one only, and in neither.
 const BOTH := "res://assets/voxels/boulder_a.glb"
 const DRAWN_ONLY := "res://assets/voxels/colony_hab.glb"
@@ -26,7 +28,6 @@ func _cases() -> Dictionary[String, String]:
 
 
 func test_the_example_files_are_where_the_tests_need_them() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	for asked: String in _cases():
 		var old: bool = ResourceLoader.exists(asked)
 		var drawn: bool = ResourceLoader.exists("res://assets/voxels_cute/" + asked.get_file())
@@ -36,7 +37,6 @@ func test_the_example_files_are_where_the_tests_need_them() -> String:
 
 
 func test_a_path_stands_for_the_file_that_is_drawn() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	var cases: Dictionary[String, String] = _cases()
 	for asked: String in cases:
 		var want: String = cases[asked] if cases[asked] != "" else asked
@@ -46,7 +46,6 @@ func test_a_path_stands_for_the_file_that_is_drawn() -> String:
 
 
 func test_a_slot_draws_the_file_and_remembers_what_was_asked() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	var cases: Dictionary[String, String] = _cases()
 	for asked: String in cases:
 		var slot := ModelSlot.new()
@@ -72,7 +71,6 @@ func test_a_slot_draws_the_file_and_remembers_what_was_asked() -> String:
 
 
 func test_an_ore_fissure_draws_the_file_or_its_stand_in() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	var held: String = OreFissure.model_path
 	if held != "res://assets/voxels/crystal_ore_fissure.glb":
 		return "The fissures ask for %s." % held
@@ -98,7 +96,6 @@ func test_an_ore_fissure_draws_the_file_or_its_stand_in() -> String:
 
 
 func test_a_maybe_shed_part_needs_only_the_drawn_file() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	var cases: Dictionary[String, String] = _cases()
 	for asked: String in cases:
 		var parent := Node3D.new()
@@ -150,7 +147,6 @@ func _built_paths() -> Array[String]:
 
 
 func test_something_is_drawn_for_every_path_the_game_puts_together() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	var asked: Array[String] = _built_paths()
 	if EnvScatter.VARIANT_BASES.size() != 6 or not asked.has("res://assets/voxels/tuber_stage_wilted.glb"):
 		return "The list of paths is not whole."
@@ -178,7 +174,6 @@ func _scene_files(folder: String) -> Array[String]:
 
 
 func test_something_is_drawn_for_every_slot_in_the_scenes() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	var files: Array[String] = _scene_files(SCENES)
 	var seen: Dictionary[String, bool] = {}
 	var slots: int = 0

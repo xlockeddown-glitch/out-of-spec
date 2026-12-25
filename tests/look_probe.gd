@@ -1,6 +1,5 @@
 extends RefCounted
-## Reads what a mesh is drawn with in either look: the classic look puts materials on the mesh,
-## the cute one mostly puts them over it.
+## Reads what a mesh is drawn with: the material over the mesh, or else the one on it.
 
 
 static func material_of(node: MeshInstance3D) -> StandardMaterial3D:

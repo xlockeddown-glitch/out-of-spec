@@ -62,7 +62,7 @@ func _corners(hub: Node3D, node_name: String) -> Array:
 
 
 func test_only_frostline_gets_its_props() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		var own: Array[Mesh] = [FrostlineProps.shop(), FrostlineProps.hatch(), FrostlineProps.shelter(), FrostlineProps.board()]
 		for kind: int in range(FrostlineProps.ROCK_KINDS):
@@ -82,7 +82,7 @@ func test_only_frostline_gets_its_props() -> String:
 
 
 func test_the_goods_stand_where_they_are_clicked_and_differ() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		var hub: PhobosHub = _open(FROSTLINE)
 		var corners: Array = _corners(hub, "IceShopLook")
@@ -115,7 +115,7 @@ func test_the_goods_stand_where_they_are_clicked_and_differ() -> String:
 
 
 func test_no_sign_is_covered_and_no_way_is_blocked() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		var hub: PhobosHub = _open(FROSTLINE)
 		for node_name: String in NODES:
@@ -144,7 +144,7 @@ func test_no_sign_is_covered_and_no_way_is_blocked() -> String:
 
 ## The solids are the layout's boxes, and each loose rock is an ice rock that fills the box set out for it, at its own place.
 func test_solids_and_ice_rocks_fill_the_boxes_set_out_for_them() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var hub: PhobosHub = _open(FROSTLINE)
 		var problem: String = _solids_problem(hub)
 		if problem == "":

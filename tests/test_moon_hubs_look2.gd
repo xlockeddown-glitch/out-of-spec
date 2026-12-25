@@ -70,11 +70,11 @@ func _world_xz_rect(mi: MeshInstance3D) -> Rect2:
 
 ## The pad has lamps of its own, so its group of small lit boxes is there and empty.
 func test_starfield_and_second_pass_props_are_deterministic() -> String:
-	return preload("res://tests/helpers/look.gd").with_look(true, _second_pass_problem) as String
+	return preload("res://tests/helpers/look.gd").with_fresh_models(_second_pass_problem) as String
 
 
-## This check, the shadow one and the light one still take the look: test_hub_rocks.gd calls them with it.
-func _second_pass_problem(_cute: bool = true) -> String:
+## test_hub_rocks.gd runs this check, the shadow one and the light one too.
+func _second_pass_problem() -> String:
 	var checks: Array[Dictionary] = [
 		{
 			"scene": SceneSwitcher.PHOBOS_SCENE,
@@ -304,10 +304,10 @@ const SKIES: Dictionary = {
 
 ## Every outpost's sun throws shadows, and never one from a star or from Mars.
 func test_the_sun_throws_shadows_but_the_sky_does_not() -> String:
-	return preload("res://tests/helpers/look.gd").with_look(true, _shadow_problem) as String
+	return preload("res://tests/helpers/look.gd").with_fresh_models(_shadow_problem) as String
 
 
-func _shadow_problem(_cute: bool = true) -> String:
+func _shadow_problem() -> String:
 	for path: String in SceneSwitcher.HUB_SCENES:
 		if not SKIES.has(path):
 			return "%s is not in the table of skies." % path
@@ -337,10 +337,10 @@ func _shadow_problem(_cute: bool = true) -> String:
 
 ## The pads have lamps of their own in place of a row of small lit boxes.
 func test_light_budget_and_pad_edge_lights_have_no_omnilights() -> String:
-	return preload("res://tests/helpers/look.gd").with_look(true, _light_problem) as String
+	return preload("res://tests/helpers/look.gd").with_fresh_models(_light_problem) as String
 
 
-func _light_problem(_cute: bool = true) -> String:
+func _light_problem() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
 	var p_lights: int = _count_type(phobos, "OmniLight3D")

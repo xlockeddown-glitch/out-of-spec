@@ -2,6 +2,8 @@ extends RefCounted
 ## Slice 559: everyone plays in the one look. The "Classic look" switch of slice 387 is gone, and a
 ## settings file that still holds its choice changes nothing.
 
+## Its checks fill or swap cached models, so the runner drops them after each test.
+const FRESH_MODELS_EACH_TEST := true
 const SETTINGS: String = "user://test_look_setting.cfg"
 
 
@@ -11,7 +13,6 @@ func _with_settings(check: Callable) -> String:
 	GameSettings.path = SETTINGS
 	DirAccess.remove_absolute(SETTINGS)
 	GameSettings.reset()
-	CuteLook._forced = -1
 	var result: Variant = check.call()
 	DirAccess.remove_absolute(SETTINGS)
 	GameSettings.path = previous
@@ -30,30 +31,40 @@ func _pick_the_old_classic() -> void:
 func test_everyone_gets_the_one_look() -> String:
 	return _with_settings(func() -> String:
 		var rock := "res://assets/voxels/boulder_a_mossy.glb"
-		if not CuteLook.enabled() or CuteLook.model_path(rock) == rock:
+		var drawn := "res://assets/voxels_cute/boulder_a_mossy.glb"
+		if CuteLook.model_path(rock) != drawn:
 			return "A new player does not get the look"
 		_pick_the_old_classic()
-		if not CuteLook.enabled() or CuteLook.model_path(rock) == rock:
+		if CuteLook.model_path(rock) != drawn:
 			return "A choice kept from the old switch still changes the look"
 		# The other choices in that file still count, and saving one does no harm.
 		GameSettings.set_reduced_effects(true)
 		GameSettings.reset()
-		if not GameSettings.reduced_effects() or not CuteLook.enabled():
+		if not GameSettings.reduced_effects() or CuteLook.model_path(rock) != drawn:
 			return "An old settings file lost a new choice"
 		GameSettings.set_reduced_effects(false)
 		return "")
 
 
-func test_the_command_line_can_still_draw_the_plain_one() -> String:
+## The runner turns `cute_look=0` away (test_runner_exit_code.gd). The game starts with it, and draws the same.
+func test_nothing_kept_from_the_old_switch_changes_what_a_camera_gets() -> String:
 	return _with_settings(func() -> String:
-		for row: Array in [[["cute_look=1"], 1], [["cute_look"], 1], [["cute_look=0"], 0], [[], -1], [["--only=x"], -1]]:
-			if CuteLook._look_in(PackedStringArray(row[0])) != row[1]:
-				return "Wrong look for %s" % [row[0]]
-		for forced: int in [-1, 0, 1]:
-			CuteLook._forced = forced
-			if CuteLook.enabled() != (forced != 0):
-				return "Wrong look for cute_look at %d" % forced
-		return "")
+		_pick_the_old_classic()
+		for reduced: bool in [false, true]:
+			GameSettings.set_reduced_effects(reduced)
+			var world := Node3D.new()
+			var sun := DirectionalLight3D.new()
+			var camera := Camera3D.new()
+			world.add_child(sun)
+			world.add_child(camera)
+			CuteLook.install(camera)
+			var posts: int = camera.find_children("CutePost", "MeshInstance3D", false, false).size()
+			var is_lit: bool = is_equal_approx(sun.shadow_blur, 0.6) and sun.light_color == CuteLook.SUN
+			world.free()
+			if posts != 1 or not is_lit:
+				return "With reduced effects %s a camera has %d cute passes, and its sun is right: %s" % [reduced, posts, is_lit]
+		var code: String = (load("res://scripts/world/cute_look.gd") as GDScript).source_code
+		return "The look reads the command line or the settings" if code.contains("cmdline") or code.contains("GameSettings") else "")
 
 
 func test_the_menus_have_no_look_switch() -> String:

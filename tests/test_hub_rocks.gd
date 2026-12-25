@@ -448,7 +448,7 @@ func test_hub_placements_and_survey() -> String:
 
 
 func test_cute_hub_contracts() -> String:
-	# Run just the cute cases of the mixed suites, including both sides of
+	# Run the hub checks of the other suites, including both sides of
 	# each site's clearance and the solids at the chair and console.
 	var pins := preload("res://tests/test_moon_hubs_look2.gd").new()
 	var props := preload("res://tests/test_moon_props.gd").new()
@@ -457,7 +457,7 @@ func test_cute_hub_contracts() -> String:
 	var checks: Array[Callable] = [
 			pins.test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged,
 			pins.test_new_props_keep_clear_of_spots_and_camp_footprint,
-			pins._second_pass_problem.bind(true), pins._shadow_problem.bind(true), pins._light_problem.bind(true),
+			pins._second_pass_problem, pins._shadow_problem, pins._light_problem,
 			pins.test_mars_halo_culls_front_faces_and_has_no_wide_box,
 			hubs.test_phobos_and_deimos_hubs_build_deterministically,
 			hubs.test_named_nodes_exist_on_both_hubs,
