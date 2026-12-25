@@ -1145,11 +1145,11 @@ static func _red_reach(angle: float, salt: float) -> float:
 ## middle, a rusty pink at the rim that fades into the lake, a few lighter strokes like the lake's.
 ## `dim` darkens it for the Drip.
 static func _red_tint(angle: float, share: float, salt: float, dim: float) -> Color:
-	var color: Color = RED_DEEP.lerp(RED_MID, smoothstep(0.0, 0.6, share)).lerp(RED_RIM, smoothstep(0.55, 1.0, share))
+	var color: Color = RED_DEEP.lerp(RED_MID, smoothstep(0.0, 0.6, share)).lerp(RED_RIM, smoothstep(0.7, 1.0, share))
 	var inside: float = smoothstep(0.12, 0.4, share) * (1.0 - smoothstep(0.78, 0.95, share))
 	var stroke: float = smoothstep(0.8, 1.0, sin(3.0 * angle + 7.0 * share + 1.3 + salt)) + 0.7 * smoothstep(0.82, 1.0, sin(5.0 * angle - 5.0 * share + 0.4 + salt))
 	color = color.lerp(RED_STROKE, minf(stroke, 1.0) * inside * 0.4)
-	var strength: float = RED_ALPHA * (1.0 - smoothstep(0.55, 1.0, share))
+	var strength: float = RED_ALPHA * (1.0 - smoothstep(0.72, 1.0, share))
 	return Color(color.r * dim, color.g * dim, color.b * dim, strength)
 
 
