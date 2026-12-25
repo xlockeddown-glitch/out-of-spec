@@ -304,6 +304,10 @@ static func _set_problem(edges: FarmEdges, world_seed: int, places: Array[Vector
 		if DisplayServer.get_name() != "headless" and not drawings[shape].get_instance_transform(slots[shape]).is_equal_approx(pose):
 			return "Seed %d draws the boulder of %s elsewhere" % [world_seed, rock["at"]]
 		slots[shape] += 1
+	for rib: Dictionary in edges.ribs:
+		if DisplayServer.get_name() != "headless" and not drawings[2].get_instance_transform(slots[2]).is_equal_approx(rib["pose"]):
+			return "Seed %d draws the rib of %s elsewhere" % [world_seed, rib["at"]]
+		slots[2] += 1
 	for shape: int in drawings.size():
 		if drawings[shape].visible_instance_count != slots[shape]:
 			return "Seed %d draws %d rocks of shape %d, expected %d" % [world_seed, drawings[shape].visible_instance_count, shape, slots[shape]]

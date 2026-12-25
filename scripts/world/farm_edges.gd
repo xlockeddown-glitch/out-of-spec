@@ -339,12 +339,35 @@ func build(world_seed: int) -> void:
 		rock["rock"] = rock_colour(rock["kind"], rock["tone"])
 		if rock["size"].x >= SKIRT_FROM_M:
 			_skirt(rock, skirts.size())
+	ribs = _ribs(world_seed)
+	_by_shape[2].append_array(ribs)
 	_drifts = feet + skirts
 	_feet_drawn = _draw("Feet", foot_mesh(), _drifts.size())
 	_bank_drawn = _draw("Bank", boulder_mesh(), _by_shape[0].size(), true)
 	_slabs_drawn = _draw("Slabs", slab_mesh(), _by_shape[1].size(), true)
 	_plates_drawn = _draw("Plates", plate_mesh(), _by_shape[2].size(), true)
 	_refresh()
+
+
+## [PLACEHOLDER] A handful of long flakes per side, nearly parallel with the bank.
+func _ribs(world_seed: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var half: float = Terrain.HALF_M
+	for side: int in 4:
+		var angle: float = side * PI * 0.5
+		for i: int in 6:
+			var run: float = (i + lerpf(0.16, 0.84, _roll(world_seed, side, i, 61))) * half / 3.0 - half
+			var deep: float = lerpf(9.0, 24.0, _roll(world_seed, side, i, 62))
+			var at := Vector2(run, -half - deep).rotated(angle)
+			var turn: float = -angle + lerpf(-0.36, 0.36, _roll(world_seed, side, i, 63))
+			var size := Vector3(lerpf(2.9, 4.2, _roll(world_seed, side, i, 64)),
+					lerpf(0.65, 0.98, _roll(world_seed, side, i, 65)), lerpf(0.60, 0.94, _roll(world_seed, side, i, 66)))
+			var kind: StringName = BiomeData.biome_at(at.clampf(-half, half))
+			var tone: float = lerpf(0.85, 1.02, _roll(world_seed, side, i, 67))
+			out.append({"at": at, "size": size, "shape": 2, "turn": turn, "kind": kind, "tone": tone,
+				"pose": _on_bank(at, Basis(Vector3.UP, turn).scaled_local(size)),
+				"colour": _colour(at, 1.0), "rock": rock_colour(kind, tone)})
+	return out
 
 
 ## [PLACEHOLDER] Three broken arcs of soil, their pebbles facing away from the stone.
