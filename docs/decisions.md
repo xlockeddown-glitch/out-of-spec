@@ -4181,3 +4181,12 @@ All 114 draft lines of the lab handbook (`data/lab_handbook.json`) and all 89 dr
 - A milestone is a promise, so it now says only what the game does at that level today, with the game's own numbers. A level that does nothing says "Nothing new yet." When a slice gives such a level something to do, it changes the line too.
 - `tests/test_handbook_words.gd` keeps the tag out, checks the {fields} of every handbook line, lets no two lines be the same, and holds every number in a milestone, and the things it names, to the rules and data behind them.
 - Three notes in `data/skills.json` keep the tag, because the numbers they explain are still being tuned.
+
+## 2026-12-24 - "Somewhere to Be" and the curio boxes are finished (slice 678)
+
+All 188 draft lines in `data/somewhere_to_be.json` and `data/curios.json` have lost their draft tags. Lines that were already good kept every word; 23 were made clearer.
+
+- The Prove-It Bench now says three rules it had left out: only the first dip in the third bath counts, a clock's gain is the average of its two runs, and a minus sign means the clock lost time.
+- Refusals say what to do next, and the hint for the total with the stars alone says plainly why the total must be bigger.
+- `tests/test_somewhere_curio_words.gd` keeps the tag out, checks the marks the code fills in, lets no two lines be the same, and holds the numbers in the lines to the game's own.
+- Numbers that are still being tuned keep their tag in the two notes.
