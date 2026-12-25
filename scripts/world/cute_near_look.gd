@@ -340,8 +340,9 @@ static func add_pool(parent: Node3D) -> void:
 	var bank: ArrayMesh = _rings(BANK_RINGS, func(tool: SurfaceTool, ring: int, turn: int) -> void:
 		var share: float = float(ring) / BANK_RINGS
 		var way: Vector2 = _way(turn)
-		# The sand starts under the water and follows the ground up out of it.
-		var out: float = lerpf(shore[turn] * 0.75, Terrain.WASH_REACH + 0.25, pow(share, 1.5))
+		# The sand starts under the water, also where it reaches in, and follows the ground up out of it.
+		var start: float = minf(shore[turn] * 0.75, shore[turn] - (pond_reach_m(wind[turn]) + 0.35) / way.length())
+		var out: float = lerpf(start, Terrain.WASH_REACH + 0.25, pow(share, 1.5))
 		var at: Vector2 = Terrain.WASH_AT + way * out
 		var from_m: float = way.length() * (out - shore[turn])
 		var gust: Vector2 = wind[turn]
