@@ -135,6 +135,8 @@ void fragment() {
 	float deposit = pocket * wall * steep * COLOR.a;
 	rock *= 1.0 - 0.26 * deposit * (1.0 - smoothstep(width, width + 0.025, dist));
 	float vein = deposit * (1.0 - smoothstep(width * 0.45, width + 0.008, dist));
+	// Thin rock at the broken edge would be all vein.
+	vein *= edge > 0.5 ? 0.4 : 1.0;
 	rock = mix(rock, vein_color.rgb, vein * vein_mix);
 	ALBEDO = rock * tint.rgb;
 	EMISSION = vein_color.rgb * vein * 0.03;

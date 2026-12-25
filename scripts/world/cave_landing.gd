@@ -28,10 +28,10 @@ const UNDER := Color("#141822")
 const TOUCH: Dictionary[String, Array] = {
 	ZoneDepth.ZONE: [Color("#4a4166"), Color("#7a67b0"), Color("#c89bff")],
 	MineDepth.ZONE: [Color("#5b4a3f"), Color("#6e5145"), Color("#a97c52")],
-	AquiferDepth.ZONE: [Color("#33504f"), Color("#3f6a67"), Color("#a9ece4")],
+	AquiferDepth.ZONE: [Color("#263d42"), Color("#3f6a67"), Color("#a9ece4")],
 	IceDepth.ZONE: [Color("#46566c"), Color("#d5e6f4"), Color("#f4fbff")],
 	OlympusDepth.ZONE: [Color("#54362f"), Color("#cf6a40"), Color("#ffc46b")],
-	PolarDepth.ZONE: [Color("#4b5668"), Color("#eef4fa"), Color("#ffffff")],
+	PolarDepth.ZONE: [Color("#3d4759"), Color("#eef4fa"), Color("#ffffff")],
 	VallesDepth.ZONE: [Color("#584033"), Color("#96694c"), Color("#c4946a")],
 }
 
@@ -126,7 +126,7 @@ static func _lights(kit: RoundKit) -> void:
 		for along: float in [-0.92, 0.0, 0.92] as Array[float]:
 			var at: Vector3 = kit.frame * Vector3(along, 0.0, HALF_M - 0.155)
 			var y: float = RIM_M * rim_share(at)
-			kit.box(Vector3(0.74, 0.05, 0.13), CYAN, Vector3(along, y + 0.006, HALF_M - 0.155), Vector3.ZERO, 0.062, 0.022, RoundKit.GLOW)
+			kit.box(Vector3(0.84, 0.05, 0.15), CYAN, Vector3(along, y + 0.006, HALF_M - 0.155), Vector3.ZERO, 0.062, 0.022, RoundKit.GLOW)
 	kit.frame = Transform3D.IDENTITY
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:

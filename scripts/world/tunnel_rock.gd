@@ -550,6 +550,9 @@ func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[
 	var node := MultiMeshInstance3D.new()
 	node.name = blocks_name
 	node.multimesh = multi
+	if multi.use_custom_data:
+		node.set_meta(&"blocks", blocks)  # For the tests: a headless MultiMesh keeps none of it.
+		node.set_meta(&"front", front)
 	add_child(node)
 	if blocks_name == "Blocks" and CuteLook.enabled() and material is StandardMaterial3D:
 		_cute_rock(node, material as StandardMaterial3D)
