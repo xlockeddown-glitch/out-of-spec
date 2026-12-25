@@ -6,12 +6,16 @@ extends RefCounted
 ## Only drawn, over RiverLook's flat bank: what stops a rover, the water's level and the real
 ## shore stay WestRiver's. Every number and color here is a [PLACEHOLDER].
 
-## The drawn water's edge lies this far inside the real shore at most, and never outside it.
-const REACH_M: float = 0.6
+## The drawn water's edge lies this far inside the real shore at most. Outside it is only what
+## easing the corners of a shore known a meter apart gives, never more than STRAY_M.
+const REACH_M: float = 0.7
+const STRAY_M: float = 0.3
 ## The lip is never higher than this over the bank, nor ends farther than this from the shore.
 const LIP_M: float = 0.27
 const OUT_M: float = 1.6
 const STEP_M: float = 0.5
+## Shallow water this far in from the shore is a way through, not only the river's edge.
+const WADE_M: float = 2.6
 ## Points across the strip, from under the water to under the ground.
 const ACROSS: int = 9
 const TOE := Color("#6B4537")
@@ -95,14 +99,13 @@ static func meshes(tiles: Array[Rect2i], bank_m: Callable, bank_color: Callable,
 	var rows: int = spots.size()
 	var points := PackedVector3Array()
 	var colors := PackedColorArray()
-	var crests: Array[Vector3] = []
 	for i: int in rows:
 		var at: Vector2 = spots[i]
 		var low_by: Array[Vector3] = LOW_BY.duplicate()
 		for plant: Vector2 in plants:
 			if absf(plant.x - at.x) < 1.7 and absf(plant.y - at.y) < 1.7:
-				low_by.append(Vector3(plant.x, plant.y, 0.9))
-		crests.append(_row(points, colors, at, outs[i], low_by, bank_m, bank_color))
+				low_by.append(Vector3(plant.x, plant.y, 1.2))
+		_row(points, colors, at, outs[i], low_by, bank_m, bank_color)
 	var normals := PackedVector3Array()
 	for i: int in rows:
 		for k: int in ACROSS:
@@ -111,7 +114,7 @@ static func meshes(tiles: Array[Rect2i], bank_m: Callable, bank_color: Callable,
 			normals.append(over.cross(along).normalized())
 	var out: Array[ArrayMesh] = []
 	for tile: Rect2i in tiles:
-		out.append(_piece(tile, points, normals, colors, spots, outs, crests, low_places(plants)))
+		out.append(_piece(tile, points, normals, colors, spots, low_places(plants)))
 	return out
 
 
@@ -122,10 +125,12 @@ static func low_places(plants: Array[Vector2]) -> Array[Vector2]:
 	return out
 
 
-## One row across the strip. Returns how far out its crest is, the lip's height and the water's level.
-static func _row(points: PackedVector3Array, colors: PackedColorArray, at: Vector2, out: Vector2, low_by: Array[Vector3], bank_m: Callable, bank_color: Callable) -> Vector3:
+## One row across the strip, from under the water to under the ground behind the lip.
+static func _row(points: PackedVector3Array, colors: PackedColorArray, at: Vector2, out: Vector2, low_by: Array[Vector3], bank_m: Callable, bank_color: Callable) -> void:
 	var reach: float = reach_m(at)
 	var lip: float = _lip_m(at, reach, low_by)
+	# Where a rover wades out of the ford the lip is worn down to a beach.
+	lip *= 1.0 - 0.75 * RiverLook.shallow(at - out * WADE_M)
 	var open: float = open_shore(at)
 	var sheet: float = WestRiver.level_m(at) + RiverLook.WATER_LIFT_M
 	var crest: float = 0.62 + 0.24 * sin(at.x * 0.9 + at.y * 0.7) * sin(at.x * 0.31 - at.y * 0.47) + 0.08 * sin(at.x * 2.7 - at.y * 1.9)
@@ -157,10 +162,9 @@ static func _row(points: PackedVector3Array, colors: PackedColorArray, at: Vecto
 		# By the bridge the strip goes under the flat bank instead of ending in a cut edge.
 		points.append(Vector3(spot.x, y - 0.2 * (1.0 - smoothstep(0.0, 0.35, open)), spot.y))
 		colors.append(tone)
-	return Vector3(crest, lip, sheet)
 
 
-static func _piece(tile: Rect2i, points: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, spots: PackedVector2Array, outs: PackedVector2Array, crests: Array[Vector3], keep_off: Array[Vector2]) -> ArrayMesh:
+static func _piece(tile: Rect2i, points: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, spots: PackedVector2Array, keep_off: Array[Vector2]) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rows: int = spots.size()
@@ -184,7 +188,7 @@ static func _piece(tile: Rect2i, points: PackedVector3Array, normals: PackedVect
 			for index: int in [near + k, far + k, near + k + 1, near + k + 1, far + k, far + k + 1]:
 				tool.add_index(index)
 		if i % 8 == 0:
-			count = _pebbles(tool, count, i, spots, outs, crests, points, keep_off)
+			count = _pebbles(tool, count, i, spots, points, keep_off)
 			last = -1
 	if count == 0:
 		return null
@@ -197,7 +201,7 @@ static func _piece(tile: Rect2i, points: PackedVector3Array, normals: PackedVect
 
 
 ## A loose group of pebbles on the beach by row `i`, or none: a big flat one and small ones round it.
-static func _pebbles(tool: SurfaceTool, count: int, i: int, spots: PackedVector2Array, outs: PackedVector2Array, crests: Array[Vector3], points: PackedVector3Array, keep_off: Array[Vector2]) -> int:
+static func _pebbles(tool: SurfaceTool, count: int, i: int, spots: PackedVector2Array, points: PackedVector3Array, keep_off: Array[Vector2]) -> int:
 	var roll: int = hash(i * 7 + 633)
 	if roll % 10 < 3:
 		return count

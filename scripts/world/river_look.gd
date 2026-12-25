@@ -171,7 +171,8 @@ static func _drawn(parent: Node3D, mesh: ArrayMesh, called: String) -> void:
 
 
 ## Where the river's own measure turns sharply, as in the ford's bend, or where the line of equal
-## distance from the shore runs across the flow: a stroke there would be a hook. 1 there and 0 along an even reach, for each whole meter of the river's area.
+## distance from the shore runs across the flow: a stroke there would be a hook. 1 there and 0
+## along an even reach, for each whole meter of the river's area.
 static func _kinks() -> Dictionary[Vector2i, float]:
 	var ways: Dictionary[Vector2i, Vector2] = {}
 	var closed: Dictionary[Vector2i, float] = {}
