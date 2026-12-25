@@ -17,7 +17,7 @@
   "sealed_clear": "LIN: Pressed and set. Whole means unopened. If anyone checks later, the seal is evidence of that. For the silk itself, there is the certificate.",
   "sealed_cloudy": "LIN: Pressed and set. It is a little cloudy, but the wax only has to show the crate stayed shut. The certificate is the proof about the silk.",
   "keepsake": " The crate wears an orange seal of %s wax, pressed with the lab's own mark.",
-  "need_silk": "There is no silk crate to seal yet. Collect the first Larder harvest at the landing pad.",
+  "need_silk": "There is no silk crate to seal yet. It comes with the first Larder harvest.",
   "flown": "The silk crate has already flown.",
   "need_wax": "There is no wax to seal with yet. Sell Bram a marmalade drum first.",
   "already": "The crate is already sealed.",

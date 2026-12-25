@@ -4213,5 +4213,5 @@ The draft tag is gone from every line a player reads in `data/umbra.json`, `data
 The draft tag is gone from every line a player reads in the last eight data files that had one: the shuttle and its notice boards, the wax seal, the elevator's last rooms, Kestrel's Long List, two rats, a tortoise and a robot vacuum. Nearly all of the 106 lines were good and stay word for word; eight were reworded.
 
 - The tag stays on notes about numbers that are still being tuned, and on eight design notes in `data/zones.json` that no screen shows.
-- The two refusals at the seal now say what to do first: collect the first Larder harvest, or sell Bram a marmalade drum.
+- The two refusals at the seal now say what is missing: the silk crate comes with the first Larder harvest, and the wax from selling Bram a marmalade drum.
 - `tests/test_last_draft_words.gd` keeps the tag out, holds the lines to the fields and percent marks the code fills in and to the game's own numbers, and lets no two lines be the same unless they are listed.

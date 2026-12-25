@@ -228,12 +228,25 @@ const FACT_WORDS: Array[Array] = [
 	["economy/shuttle/moon_lift_done", "depth 3", 3.0, "moon lift"],
 	["economy/shuttle/moon_lift_wrong", "depth 3", 3.0, "moon lift"],
 	["economy/shuttle/recovery_text", "twice the fare", 2.0, "early flight"],
+	["economy/shuttle/expedition_closed_text", "between 02:00 and 06:00", 2.0, "recall hour"],
+	["economy/shuttle/expedition_closed_text", "between 02:00 and 06:00", 6.0, "first hour"],
+	["economy/shuttle/expedition_warn_text", "before 02:00", 2.0, "recall hour"],
+	["economy/shuttle/expedition_bedded_text", "02:00", 2.0, "recall hour"],
+	["economy/shuttle/expedition_camped_text", "02:00", 2.0, "recall hour"],
+	["economy/shuttle/expedition_flown_text", "02:00", 2.0, "recall hour"],
+	["economy/shuttle/belt_drop_hint", "06:00", 6.0, "first hour"],
 ]
 ## The words for a number. A line with one of them has to be looked at.
 const NUMBER_WORDS: String = ("zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen"
 		+ "|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand"
 		+ "|million|billion|dozen|half|quarter|once|twice|both|first|second|third|fourth|fifth|sixth|seventh|eighth"
-		+ "|ninth|tenth|eleventh|double|doubles|pair")
+		+ "|ninth|tenth|eleventh|twelfth|thirteenth|\\w+teenth|twentieth|\\d+(?:st|nd|rd|th)|double|doubles|triple|couple|pair")
+## Lin's three answers about the seal, word for word: a new wording has to be read for what it claims.
+const SEAL_SAYS: Dictionary[String, String] = {
+	"wrong": "LIN: Oh, nearly. A whole seal tells you nobody opened the crate. It cannot see inside. The certificate says whether the silk is in tolerance, and that is a different piece of paper. Have another go.",
+	"sealed_clear": "LIN: Pressed and set. Whole means unopened. If anyone checks later, the seal is evidence of that. For the silk itself, there is the certificate.",
+	"sealed_cloudy": "LIN: Pressed and set. It is a little cloudy, but the wax only has to show the crate stayed shut. The certificate is the proof about the silk.",
+}
 ## Where the lines of this slice stand, by the start of their path: their numbers have to be listed.
 const COUNTED: Array[String] = ["orange_seal/", "showpieces/", "elevator/site/things/", "elevator/site/says/", "elevator/site/lasts/", "elevator/site/top/", "show_tarantulas/lines/", "pets/species/", "economy/shuttle/", "quest_places/places/", "props/spinner_tank/"]
 ## Every number such a line names, in digits or words. A new or changed one has to be looked at here.
@@ -267,8 +280,8 @@ const NUMBERS: Dictionary[String, String] = {
 	"economy/shuttle/belt_float_exempt": "one",
 	"economy/shuttle/belt_drop_hint": "06 00",
 	"economy/shuttle/moon_board_news/4": "one",
-	"economy/shuttle/prestige_cell_taken": "0.01",
-	"economy/shuttle/prestige_cell_plaque": "0.01",
+	"economy/shuttle/prestige_cell_taken": "triple 0.01",
+	"economy/shuttle/prestige_cell_plaque": "triple 0.01",
 	"economy/shuttle/moon_deep_lift": "3 first",
 	"economy/shuttle/moon_lift_hint": "3",
 	"economy/shuttle/moon_lift_done": "3",
@@ -369,6 +382,8 @@ func _facts() -> Dictionary[String, float]:
 		"tether station": float(BeltHazards.STATION_DEPTH),
 		"moon lift": float(MoonDepth.LIFT_DEPTH),
 		"early flight": float(shuttle["recovery_times"]),
+		"recall hour": TunnelRecall.number("rescue_hour", -1.0),
+		"first hour": fposmod(24.0 - TunnelRecall.at_hour(1, 0.0) * 24.0, 24.0),  # a day starts at this hour
 	}
 
 
@@ -452,7 +467,7 @@ func test_every_number_is_listed() -> String:
 ## The seal shows that nobody opened the crate. No line may say it shows that the silk is good.
 func test_the_seal_never_vouches_for_the_silk() -> String:
 	var lines: Dictionary[String, String] = _lines()
-	for key: String in ["wrong", "sealed_clear", "sealed_cloudy"]:
-		if not "certificate" in lines["orange_seal/" + key].to_lower():
-			return "%s no longer says that the silk's proof is the certificate: %s" % [key, lines["orange_seal/" + key]]
+	for key: String in SEAL_SAYS:
+		if lines["orange_seal/" + key] != SEAL_SAYS[key]:
+			return "%s changed. Check that it doesn't say the seal proves the silk: %s" % [key, lines["orange_seal/" + key]]
 	return ""

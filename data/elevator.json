@@ -447,7 +447,7 @@
       ],
       "clock": "The clock is paused.",
       "already": "You are in bed already.",
-      "not_yet": "Not yet, dear. See what is still open in your quest list.",
+      "not_yet": "Not yet, dear.",
       "dozed": "You close your eyes.",
       "asleep": "You are dozing. Press %s to get up.",
       "skip": "Skip",
