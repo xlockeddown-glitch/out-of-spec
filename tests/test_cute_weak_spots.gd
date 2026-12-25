@@ -11,7 +11,9 @@ func test_landing_and_flow_materials() -> String:
 	var problem := ""
 	var hover_boxes: Array = []
 	var scatter := SurfaceScatter.new()
-	var shard_bounds: AABB
+	# The size a shard was made to be, in meters. Glass and the mast have one look, so both runs ask the same.
+	var shard_size := Vector3(0.3125, 0.5, 0.25)
+	var shard_bounds := AABB(shard_size * -0.5, shard_size)
 	var post_boxes: Array = []
 	var interaction_boxes: Array = []
 	for cute: bool in [false, true, false]:
@@ -29,7 +31,7 @@ func test_landing_and_flow_materials() -> String:
 		var tip := mast.find_child("Cap", true, false) as MeshInstance3D
 		var screen := landing.get_node("Terminal/Screen") as MeshInstance3D
 		for part: MeshInstance3D in [tip, screen]:
-			if not (part.mesh is SphereMesh if cute else part.mesh is BoxMesh):
+			if not (part.mesh is SphereMesh if cute or part == tip else part.mesh is BoxMesh):
 				problem = "Unexpected %s mesh with cute=%s" % [part.name, cute]
 		var pair := []
 		for click: Clickable in [mast.get_node("HoverHint"), landing.terminal_click]:
@@ -45,12 +47,10 @@ func test_landing_and_flow_materials() -> String:
 			var mask := steam.albedo_texture as GradientTexture2D
 			if not ring.mesh is SphereMesh or mask == null or mask.fill != GradientTexture2D.FILL_RADIAL:
 				problem = "Expected a rounded mound and radial steam"
-			if not shard is SphereMesh or not shard_bounds.grow(0.0001).encloses(shard.get_aabb()):
-				problem = "Glass pebbles should fit inside the original shard dimensions"
-		else:
-			shard_bounds = shard.get_aabb()
-			if not ring.mesh is CylinderMesh or steam.albedo_texture != null or not shard is PrismMesh:
-				problem = "The plain vent or glass shard changed"
+		elif not ring.mesh is CylinderMesh or steam.albedo_texture != null:
+			problem = "The plain vent changed"
+		if not shard is SphereMesh or not shard_bounds.grow(0.0001).encloses(shard.get_aabb()):
+			problem = "Glass pebbles should fit inside the original shard dimensions"
 		var boxes: Array = []
 		for cap: MeshInstance3D in ridge._lane_caps:
 			if not (cap.mesh is SphereMesh if cute else cap.mesh is BoxMesh):

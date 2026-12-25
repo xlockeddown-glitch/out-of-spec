@@ -143,7 +143,7 @@ func test_small_scatter_has_its_rounded_shapes() -> String:
 	return problem
 
 
-## Clutter that lands on a drawn path is left out of what is drawn. No world rolls any there today, so
+## Clutter that lands on a drawn path is left out of what is drawn. The world this test builds rolls none there, so
 ## one piece of scrub is put on the middle of a path, and one 6 m beside it, which stays.
 func test_no_clutter_is_drawn_on_a_path() -> String:
 	var saved: int = GameState.world_seed
