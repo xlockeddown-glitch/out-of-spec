@@ -82,7 +82,7 @@ const MAY_REPEAT: Dictionary[String, String] = {
 }
 ## A sender, a severity and a condition are labels, not talk.
 const NOT_TALK: Array[String] = ["sender", "severity", "when"]
-## Every number a line promises that the quest also holds: the line, its words with the number in
+## The numbers a line promises that the quest also holds: the line, its words with the number in
 ## front, the quest, and where the number stands in it. The words must be in the line, and their
 ## number must be the quest's.
 const PROMISES: Array[Array] = [
@@ -103,12 +103,15 @@ const PROMISES: Array[Array] = [
 	["oirm", "belt_balance_job_done", "200 lab XP", "belt_balance_job", "rewards/lab_xp"],
 	["oirm", "core_for_the_lab_done", "120 CR", "core_for_the_lab", "rewards/credits"],
 	["oirm", "core_for_the_lab_done", "150 lab XP", "core_for_the_lab", "rewards/lab_xp"],
+	["oirm", "paperwork_from_orbit_done", "100 CR", "paperwork_from_orbit", "rewards/credits"],
 	["oirm", "count_the_dose_done", "100 CR", "count_the_dose", "rewards/credits"],
 	["oirm", "count_the_dose_done", "150 lab XP", "count_the_dose", "rewards/lab_xp"],
 	["bram", "the_gate_key_offer", "two fissures", "the_gate_key", "steps/0/at_least"],
 	["bram", "the_gate_key_done", "Two fissures", "the_gate_key", "steps/0/at_least"],
 	["bram", "brams_ore_run_offer", "five fissures", "brams_ore_run", "steps/0/at_least"],
 	["bram", "brams_ore_run_done", "Five fissures", "brams_ore_run", "steps/0/at_least"],
+	["bram", "daily_ore_offer", "Two ore", "daily_bram_ore", "steps/0/at_least"],
+	["bram", "daily_ore_done", "Two ore", "daily_bram_ore", "steps/0/at_least"],
 	["bram", "old_props_offer", "two rockfalls", "old_props", "steps/0/at_least"],
 	["bram", "old_props_offer", "depth 3", "old_props", "steps/1/depth"],
 	["bram", "old_props_done", "Two rooms", "old_props", "steps/0/at_least"],
@@ -117,7 +120,7 @@ const PROMISES: Array[Array] = [
 	["bram", "colonists_set_done", "Three cases", "colonists_set", "steps/0/at_least"],
 	["bram", "three_veins_offer", "three different kinds of vein", "three_veins", "steps/0/at_least"],
 	["bram", "three_veins_done", "Three kinds of vein", "three_veins", "steps/0/at_least"],
-	["vance", "on_the_dot_offer", "five instruments", "on_the_dot", "steps/0/at_least"],
+	["vance", "on_the_dot_offer", "five calibrations", "on_the_dot", "steps/0/at_least"],
 	["vance", "on_the_dot_done", "Five", "on_the_dot", "steps/0/at_least"],
 	["vance", "deimos_survey_offer", "two nights", "deimos_survey", "steps/1/at_least"],
 	["vance", "deimos_survey_done", "Two nights", "deimos_survey", "steps/1/at_least"],
@@ -128,6 +131,11 @@ const PROMISES: Array[Array] = [
 	["odalys", "cold_calibration_offer", "depth 3", "cold_calibration", "steps/1/depth"],
 	["orin", "cool_hand_offer", "Twice", "cool_hand", "steps/0/at_least"],
 	["orin", "cool_hand_done", "Twice", "cool_hand", "steps/0/at_least"],
+	["orin", "beacon_run_offer", "Three", "beacon_run", "steps/0/at_least"],
+	["orin", "beacon_run_done", "Three little lights", "beacon_run", "steps/0/at_least"],
+	["orin", "missing_blocks_offer", "three", "missing_blocks", "steps/0/at_least"],
+	["lin", "daily_reeds_offer", "Three Biscuit Reeds", "daily_lin_reeds", "steps/0/at_least"],
+	["lin", "daily_reeds_done", "Three", "daily_lin_reeds", "steps/0/at_least"],
 	["orin", "daily_vents_offer", "three different vents", "daily_orin_vents", "steps/0/at_least"],
 	["orin", "daily_vents_done", "Three jars", "daily_orin_vents", "steps/0/at_least"],
 	["rill", "daily_river_offer", "catch two", "daily_rill_river", "steps/0/at_least"],
@@ -145,7 +153,7 @@ const LEVELS: Array[Array] = [
 	["oirm", "intrinsic_silk_offer", "level 56", "intrinsic_silk_contract"],
 ]
 const WORDS: Dictionary[String, int] = {
-	"two": 2, "twice": 2, "three": 3, "five": 5, "eight": 8,
+	"two": 2, "twice": 2, "three": 3, "five": 5, "eight": 8, "ten": 10,
 }
 
 
@@ -203,6 +211,12 @@ func _number(words: String) -> int:
 	return -1
 
 
+## True if `line` holds `words` whole: "8 traceable" is not in "18 traceable", nor "level 35" in
+## "level 350".
+func _says(line: String, words: String) -> bool:
+	return RegEx.create_from_string("(?<!\\w)(?<!\\d )%s(?!\\w)" % words).search(line) != null
+
+
 func test_no_line_still_has_the_draft_tag() -> String:
 	var lines: Dictionary[String, String] = _lines()
 	if lines.size() < 500:
@@ -256,13 +270,13 @@ func test_nobody_says_the_same_line_twice() -> String:
 	return ""
 
 
-func test_every_number_in_a_line_is_the_quests_number() -> String:
+func test_the_numbers_a_line_promises_are_the_quests_numbers() -> String:
 	var lines: Dictionary[String, String] = _lines()
 	for row: Array in PROMISES:
 		var path: String = "npcs/%s/quests/%s" % [row[0], row[1]]
 		var words: String = row[2]
 		var quest: Dictionary = _quest(row[3])
-		if not words in lines.get(path, ""):
+		if not _says(lines.get(path, ""), words):
 			return "%s no longer says '%s': %s" % [path, words, lines.get(path, "")]
 		if not path in JSON.stringify(quest).replace("\\/", "/"):
 			return "The quest '%s' does not use %s." % [row[3], path]
@@ -271,7 +285,7 @@ func test_every_number_in_a_line_is_the_quests_number() -> String:
 			return "%s says '%s', but %s of '%s' is %s." % [path, words, row[4], row[3], real]
 	for row: Array in LEVELS:
 		var path: String = "npcs/%s/quests/%s" % [row[0], row[1]]
-		if not row[2] in lines.get(path, ""):
+		if not _says(lines.get(path, ""), row[2]):
 			return "%s no longer says '%s': %s" % [path, row[2], lines.get(path, "")]
 		var level: int = -1
 		for gate: Dictionary in _raw(SKILLS).get("lab_gates", []):
@@ -279,6 +293,15 @@ func test_every_number_in_a_line_is_the_quests_number() -> String:
 				level = int(gate["level"])
 		if level != _number(row[2]):
 			return "%s says '%s', but the gate '%s' opens at %d." % [path, row[2], row[3], level]
+	# What Bram takes off stands with the one-use rewards.
+	var off: int = -1
+	for reward: Dictionary in _raw(QUESTS).get("one_use_rewards", []):
+		if reward.get("id") == "bram_discount_10":
+			off = int(reward["pct"])
+	for key: String in ["brams_ore_run_offer", "brams_ore_run_done"]:
+		var line: String = lines.get("npcs/bram/quests/" + key, "")
+		if off != _number("ten") or not _says(line.to_lower(), "ten percent"):
+			return "Bram takes %d %% off, and %s says: %s" % [off, key, line]
 	# The bigger lab's price stands in data/economy.json, not in the quest.
 	var offer: String = lines.get("npcs/bram/quests/greenhouse_four_offer", "")
 	var price: Dictionary = {}
