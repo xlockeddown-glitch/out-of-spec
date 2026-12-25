@@ -98,9 +98,13 @@ func _build_depth_decor() -> void:
 ## grid), at `hang_m` for the icicles.
 func _add_frost_and_icicles(grid: PackedStringArray, layout_data: Dictionary, hang_m: float) -> void:
 	var day: int = _built_day if _below else 0
+	var ice: Array[PackedVector2Array] = []
+	for cell: Vector2i in _slick:
+		var middle: Vector3 = TunnelRock.at_in(grid, cell)
+		ice.append(Transform2D(0.0, Vector2(middle.x, middle.z)) * IceSheets.outline(cell, _slick))
 	for entry: Dictionary in IceDressing.frost(GameState.world_seed, IceDepth.ZONE, _built_depth, day, grid, layout_data):
 		var at: Vector3 = TunnelRock.at_in(grid, entry["cell"])
-		IceLook.add_frost_patch(_decor, at, entry["size"], float(entry["yaw"]))
+		IceLook.add_frost_patch(_decor, at, entry["size"], float(entry["yaw"]), ice)
 	for entry: Dictionary in IceDressing.icicles(GameState.world_seed, IceDepth.ZONE, _built_depth, day, grid, layout_data):
 		IceLook.add_icicle_cluster(_decor, IceDressing.icicle_position(grid, entry, hang_m), float(entry["width"]), 0.85, float(entry["yaw"]))
 
@@ -136,8 +140,13 @@ func _build_ice_hazards() -> void:
 		return
 	_slick = IceSlick.slick_cells(GameState.world_seed, _built_depth, _built_day)
 	var grid: PackedStringArray = ZoneDepth.local_layout["grid"]
+	# Ice and frost are both the built day's, so each is drawn knowing where the other lies.
+	var frost: Array[Transform2D] = []
+	for entry: Dictionary in IceDressing.frost(GameState.world_seed, IceDepth.ZONE, _built_depth, _built_day, grid, ZoneDepth.local_layout):
+		var at: Vector3 = TunnelRock.at_in(grid, entry["cell"])
+		frost.append(IceSheets.frost_ground(Vector2(at.x, at.z), entry["size"], float(entry["yaw"])))
 	for cell: Vector2i in _slick:
-		IceLook.add_slick_patch(_decor, TunnelRock.at_in(grid, cell))
+		IceLook.add_slick_patch(_decor, TunnelRock.at_in(grid, cell), cell, _slick, frost)
 
 
 ## The host's own rover rolling onto a slick cell: the host decides the skid (GameState.ice_rolled

@@ -49,7 +49,6 @@ const HEATER_LIGHT_RANGE_M: float = 6.0
 ## Default prop proportions, in metres [PLACEHOLDER].
 const ICICLE_COUNT_DEFAULT: int = 5
 const ICICLE_CORNICE_H: float = 0.12
-const FROST_SLAB_H: float = 0.025
 const DRILL_RACK_W: float = 1.65
 const DRILL_RACK_H: float = 1.75
 
@@ -199,56 +198,37 @@ static func add_icicle_cluster(parent: Node3D, at: Vector3, width_m: float = 2.2
 	return cluster
 
 
-## A slick cell: one glassy cyan slab, a little under a cell, flush to the floor (visual only,
-## no collision) [PLACEHOLDER].
-static func add_slick_patch(parent: Node3D, at: Vector3) -> Node3D:
+## The clear ice of the slippery `cell`, about its middle `at`, joined to the other cells of `slick`
+## (visual only, no collision).
+static func add_slick_patch(parent: Node3D, at: Vector3, cell: Vector2i, slick: Array[Vector2i], frost: Array[Transform2D] = []) -> Node3D:
 	var patch := Node3D.new()
 	patch.name = &"SlickPatch"
 	patch.position = at
-	patch.add_child(TunnelLook.part(
-		TunnelLook.box(Vector3(2.7, 0.03, 2.7)),
-		Vector3(0.0, 0.015, 0.0),
-		ice_mat(GLACIER_CYAN, 0.06, 0.6)
-	))
+	var near: Array[Transform2D] = []
+	for ground: Transform2D in frost:
+		near.append(Transform2D(ground.x, ground.y, ground.origin - Vector2(at.x, at.z)))
+	patch.add_child(TunnelLook.part(IceSheets.slick_mesh(cell, slick, near), Vector3.ZERO, null))
 	parent.add_child(patch, true)
 	return patch
 
 
-## Thin glazed frost & rime patch flush to the floor (visual only, no
-## collision, safe for the rover to drive over) [PLACEHOLDER].
-static func add_frost_patch(parent: Node3D, at: Vector3, size: Vector2, rot_y_deg: float = 0.0) -> Node3D:
+## A crust of frost with tufts of rime on it, `size` large at most. It is not slippery: the rover drives
+## over it (visual only, no collision). No tuft stands in the ice inside the lines `ice`, on `parent`'s ground.
+static func add_frost_patch(parent: Node3D, at: Vector3, size: Vector2, rot_y_deg: float = 0.0, ice: Array[PackedVector2Array] = []) -> Node3D:
 	var patch := Node3D.new()
 	patch.name = &"FrostPatch"
 	patch.position = at
 	patch.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
-	var glaze_mat: Material = ice_mat(ICE_PALE, 0.14, FROST_ALPHA)
-	var blue_mat: Material = ice_mat(ICE_BLUE, 0.16, FROST_ALPHA)
-	var rime_mat: Material = ice_mat(FROST_WHITE, 0.36, 0.88)
-
-	patch.add_child(TunnelLook.part(
-		TunnelLook.box(Vector3(size.x, FROST_SLAB_H, size.y)),
-		Vector3(0.0, FROST_SLAB_H * 0.5, 0.0),
-		glaze_mat
-	))
-	patch.add_child(TunnelLook.part(
-		TunnelLook.box(Vector3(size.x * 0.72, FROST_SLAB_H * 0.9, size.y * 0.68)),
-		Vector3(size.x * 0.08, FROST_SLAB_H * 0.95, -size.y * 0.06),
-		blue_mat,
-		Vector3(0.0, 14.0, 0.0)
-	))
-	for i: int in 3:
-		var h: int = hash_int(i + roundi(at.x * 2.0), roundi(at.z * 2.0), 103 + i)
-		var ox: float = ((float(h % 100) / 100.0) - 0.5) * size.x * 0.65
-		var oz: float = ((float((h / 13) % 100) / 100.0) - 0.5) * size.y * 0.65
-		var rw: float = 0.28 + 0.22 * (float((h / 29) % 10) / 10.0)
-		var rd: float = 0.22 + 0.18 * (float((h / 37) % 10) / 10.0)
-		patch.add_child(TunnelLook.part(
-			TunnelLook.box(Vector3(rw, 0.018, rd)),
-			Vector3(ox, FROST_SLAB_H + 0.009, oz),
-			rime_mat,
-			Vector3(0.0, float(h % 45), 0.0)
-		))
-
+	var key := Vector2i(roundi(at.x * 2.0), roundi(at.z * 2.0))
+	patch.add_child(TunnelLook.part(IceSheets.frost_mesh(size, key), Vector3.ZERO, null))
+	var places: Array[Transform3D] = IceSheets.tufts(size, key)
+	for i: int in places.size():
+		var foot: Vector3 = patch.transform * places[i].origin
+		if IceSheets.in_ice(Vector2(foot.x, foot.z), places[i].basis.get_scale().x, ice):
+			continue
+		var tuft: MeshInstance3D = TunnelLook.part(IceSheets.tuft_mesh(i), Vector3.ZERO, null)
+		tuft.transform = places[i]
+		patch.add_child(tuft)
 	parent.add_child(patch, true)
 	return patch
 
