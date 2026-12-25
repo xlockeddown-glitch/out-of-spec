@@ -13,6 +13,14 @@ const ROCK_SIZE := Vector3(3.8, 1.4, 3.1)  # [PLACEHOLDER]
 ## The claim's rock is lighter than the hub's, and a cool rim light skims its top, so it reads
 ## against the black sky [PLACEHOLDER].
 const CLAIM_ROCK := Color(0.52, 0.49, 0.47)
+## The rock's worn edge, and its small pits: where (x, z) and how wide (radius, m).
+const WORN_EDGE := Color(0.76, 0.71, 0.65)
+const WORN_PITS: Array[Vector3] = [Vector3(-0.95, -0.62, 0.24), Vector3(0.72, 0.95, 0.17), Vector3(-1.02, 0.30, 0.16)]
+const PIT_SIDES := 18
+## A pit from its middle out: how far (radii), how high over the stone (m), how its wall leans, how pale it is.
+const PIT_FORM: Array[Vector4] = [Vector4(0.02, 0.010, 0.0, 0.10), Vector4(0.50, 0.012, -0.25, 0.10), Vector4(0.78, 0.028, -0.75, 0.38),
+	Vector4(0.98, 0.038, -0.10, 0.85), Vector4(1.18, 0.026, 0.30, 0.62), Vector4(1.60, -0.04, 0.20, 0.46)]
+static var _worn: Dictionary[ArrayMesh, ArrayMesh] = {}
 ## The committed ore chunk (10 x 8 x 10 voxels) and its voxel size: about 0.8 m across.
 const ORE_CHUNK_PATH: String = "res://assets/voxels/zone_belt_ore_chunk.glb"
 const ORE_CHUNK_VOXEL_M: float = 0.08
@@ -201,11 +209,79 @@ func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, h
 ## Seeded by the hold's place only, so host and guest see the same rock.
 static func rock_for(at: Vector3, index: int) -> Node3D:
 	var rock := MeshInstance3D.new()
-	rock.mesh = BeltLook.asteroid(roundi(at.x * 10.0) + index * 31, ROCK_SIZE, rock_tones())
+	var plain: ArrayMesh = BeltLook.asteroid(roundi(at.x * 10.0) + index * 31, ROCK_SIZE, rock_tones())
+	if not _worn.has(plain):
+		_worn[plain] = _worn_rock(plain)
+	rock.mesh = _worn[plain]
 	rock.name = "Rock"
 	rock.position = at + Vector3.DOWN
 	rock.rotation.y = at.x * 0.3
+	# Turned back by the rock's yaw: the pits keep clear of the grip and the beacons, which do not turn with it.
+	var pits := MeshInstance3D.new()
+	pits.name = "Pits"
+	pits.mesh = _pits(plain, rock.basis)
+	pits.rotation.y = -rock.rotation.y
+	pits.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rock.add_child(pits)
 	return rock
+
+
+## The belt's stone as the claim shows it: its edge worn pale. Only its colors change, so its shape and what stands
+## on it stay.
+static func _worn_rock(plain: ArrayMesh) -> ArrayMesh:
+	var made := ArrayMesh.new()
+	for s: int in plain.get_surface_count():
+		var parts: Array = plain.surface_get_arrays(s)
+		var points: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = parts[Mesh.ARRAY_NORMAL]
+		var tints: PackedColorArray = parts[Mesh.ARRAY_COLOR]
+		for i: int in points.size():
+			var out: float = Vector2(points[i].x / ROCK_SIZE.x, points[i].z / ROCK_SIZE.z).length() * 2.0
+			tints[i] = tints[i].lerp(WORN_EDGE, 0.62 * smoothstep(0.66, 0.84, out) * smoothstep(0.05, 0.45, normals[i].y))
+		parts[Mesh.ARRAY_COLOR] = tints
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+		made.surface_set_material(s, plain.surface_get_material(s))
+	return made
+
+
+## The small pits in the crown of `plain`, each a worn rim round a dark floor. The stone's own points lie too far
+## apart for them, so they are a skin of their own, just proud of it.
+static func _pits(plain: ArrayMesh, turn: Basis) -> ArrayMesh:
+	var stone: PackedVector3Array = plain.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	var index := PackedInt32Array()
+	for pit: Vector3 in WORN_PITS:
+		# As high as the stone gets under it, so that none of the floor sinks in.
+		var high: float = 0.0
+		for stony: Vector3 in stone:
+			var p: Vector3 = turn * stony
+			if p.y > 0.0 and Vector2(p.x - pit.x, p.z - pit.y).length() < pit.z + 0.12:
+				high = maxf(high, p.y)
+		var first: int = points.size()
+		for ring: int in PIT_FORM.size():
+			var row: Vector4 = PIT_FORM[ring]
+			for i: int in PIT_SIDES:
+				var way := Vector2.from_angle(TAU * i / PIT_SIDES)
+				var worn: float = 1.0 + 0.10 * sin(2.0 * way.angle() + pit.x * 9.0) + 0.03 * sin(5.0 * way.angle() + pit.y * 7.0)
+				points.append(Vector3(pit.x + way.x * pit.z * row.x * worn, high + row.y, pit.y + way.y * pit.z * row.x * worn))
+				normals.append(Vector3(way.x * row.z, 1.0, way.y * row.z).normalized())
+				tints.append(CLAIM_ROCK.darkened(0.40).lerp(WORN_EDGE, row.w))
+				if ring > 0:
+					var a: int = first + (ring - 1) * PIT_SIDES
+					var b: int = (i + 1) % PIT_SIDES
+					index.append_array([a + i, a + i + PIT_SIDES, a + b, a + b, a + i + PIT_SIDES, a + b + PIT_SIDES])
+	var parts: Array = []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = points
+	parts[Mesh.ARRAY_NORMAL] = normals
+	parts[Mesh.ARRAY_COLOR] = tints
+	parts[Mesh.ARRAY_INDEX] = index
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	made.surface_set_material(0, plain.surface_get_material(0))
+	return made
 
 
 ## CLAIM_ROCK as three tones (darker grit, the base, a pale vein).
