@@ -20,6 +20,7 @@ const SPINES: Array[Array] = [
 
 # Headless renderers may discard the MultiMesh buffer.
 var stones: Array[Transform3D] = []
+var crowds: Dictionary[String, Array] = {}
 
 
 static func build(town: HullabalooTown) -> void:
@@ -47,7 +48,9 @@ static func build(town: HullabalooTown) -> void:
 	cliffs.name = "Sandstone"
 	cliffs.mesh = relief.finish()
 	land.add_child(cliffs)
+	var ledges := relief.ledges.duplicate()
 	land._clusters(town, sheet, rocks, relief)
+	preload("res://scripts/world/hullabaloo_ground_form.gd").new().build(land, town, sheet, rocks, ledges)
 
 
 ## The old 96-sided disc, widened on the near side only. Keep every corner of the skyline.
