@@ -698,6 +698,8 @@ func test_the_words_are_in_the_screen_font_and_american() -> String:
 			continue
 		if str(table[key]).contains(PlayerText.TAG):
 			return "Still a draft: " + key
+		if str(table[key]).strip_edges() == "":
+			return "An empty line: " + key
 		var text: String = SomewhereCase.line(key).replace("\n", "")
 		for i: int in text.length():
 			if not font.has_char(text.unicode_at(i)):

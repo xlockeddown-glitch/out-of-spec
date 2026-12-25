@@ -23,7 +23,7 @@
   "on_foot": "Get out and walk first.",
   "not_yet": "Not yet. Another step comes before this one. Your quest list shows it.",
   "done_already": "That part is done.",
-  "already": "You have that one already. Ask the others for theirs.",
+  "already": "You have that one already. Ask someone else by the ship for theirs.",
   "bad_part": "That isn't one of the three. Pick the stars, the clock or the tape.",
   "bad_number": "Turn the dials to a distance above zero first.",
   "bad_choice": "That isn't one of the two. Pick go or stay.",
