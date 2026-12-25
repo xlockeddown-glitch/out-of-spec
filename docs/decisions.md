@@ -4017,6 +4017,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - Co-op PROTOCOL 106: scatter keeps clear of exit signposts, so prop layouts differ from 105.
 - Every depth now has a way-up beacon (Ice Caves, moons, outer moons and belt had none).
+
 ## 2026-12-07: Cal-log readers (slice 229)
 
 - A partial `cal_log` entry is now skipped, as in slice 221's `recall()`, by the load rebuild of `last_cal_records` (which also needs `as_left` and `as_found_in_tolerance`, read by the bench and the CALIBRATE cards), `_recall_after_robot_failure` and `_robot_suspect_cals_since_good`. `traceability_chain` was already covered through `_last_traceable_record`; it only gained a test.
@@ -4068,6 +4069,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 - A bend whose switchback is blocked on both sides (road 5, near (65.5, 16.5)) now slides the piece along the road legs (`RoadEdges.BEND_SLIDE_M`, 1.5 then 3.0 m, back then onward, outer then inner side), placed before that bend's own endcaps. A last-pass slide was tried and failed: the bend's own endcaps then leave no room. Only bends that were blocked change; a neighbouring endcap may be lost where the slid piece takes its room (tested). Same `_try` clearance rules.
 - `test_pieces_stand_at_bends_and_slopes_only` requires a switchback of the same road within 6 m of every bend (strict, every seed); `test_bend_slide_only_adds` checks pieces are lost only next to a slid switchback, and the slid piece's clearance and road line.
 - `CoopSession.PROTOCOL` stays 111: visual only.
+
 ## 2026-12-09 Slice 261: The Station's Last Log
 
 - Built the Phobos story quest `stations_last_log` (Odalys, kind story, scope farm, zone phobos) that the slice 172 audit ("Phobos content check") listed as never built. Offered once a player has reached Phobos (`reached_phobos`); one step `read`, counter `read_station_log` with `ever` true. Pays 1 quest point and 150 lab XP. Odalys's offer and done lines are in `data/dialogue_dispatches.json`.
@@ -4171,3 +4173,11 @@ All 157 draft lines players see in `data/quests.json` have lost their draft tags
 - BIG LOUD's thank-you comes to the phone from Bunting, so she now quotes it.
 - `tests/test_quest_words.gd` keeps the tag out, lets no two lines be the same, and holds the counts, distances and times in the lines to the game's own numbers.
 - Numbers and pay that are still being tuned keep their tag in the notes.
+
+## 2026-12-24 - The handbook and the skills list are finished (slice 677)
+
+All 114 draft lines of the lab handbook (`data/lab_handbook.json`) and all 89 draft milestones of the skills list (`data/skills.json`) have lost their draft tags. In the handbook 106 lines kept every word and 8 were made clearer.
+
+- A milestone is a promise, so it now says only what the game does at that level today, with the game's own numbers. A level that does nothing says "Nothing new yet." When a slice gives such a level something to do, it changes the line too.
+- `tests/test_handbook_words.gd` keeps the tag out, checks the {fields} of every handbook line, lets no two lines be the same, and holds every number in a milestone, and the things it names, to the rules and data behind them.
+- Three notes in `data/skills.json` keep the tag, because the numbers they explain are still being tuned.
