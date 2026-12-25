@@ -382,6 +382,9 @@ func _build_blocks() -> void:
 	var rock: Array[Transform3D] = []
 	var rock_colors: Array[Color] = []
 	var pebbles: Array[Vector3] = []
+	var front: Dictionary[int, Color] = {}  # a block at the edge toward the camera: how it sags
+	var hanging: Array[Transform3D] = []
+	var hangs_from: PackedInt32Array = []
 	var magma: Array[Transform3D] = []
 	var magma_colors: Array[Color] = []
 	var half: float = CELL_M * 0.5
@@ -399,6 +402,8 @@ func _build_blocks() -> void:
 					if tile(cell + side) == "." and cell + side != ZoneDepth.UP_CELL:
 						_bloom(at(cell) + Vector3(side.x, 0, side.y) * 1.82, 0.46 + _hash(x, y) * 0.28, seams)
 						break
+			var out_x: bool = cute and kind == "#" and not _is_drawn(cell + Vector2i.RIGHT)
+			var out_z: bool = cute and kind == "#" and not _is_drawn(cell + Vector2i.DOWN)
 			for east: int in 2:
 				for south: int in 2:
 					var part: Vector3 = at(cell) + Vector3((east - 0.5) * half, 0.0, (south - 0.5) * half)
@@ -435,6 +440,10 @@ func _build_blocks() -> void:
 							if join_z:
 								part.z += half * 0.5
 								size.z += half
+							var last_x: bool = out_x and (join_x or east == 1)
+							var last_z: bool = out_z and (join_z or south == 1)
+							if out_x or out_z:
+								front[rock.size()] = CaveLedge.sag(last_x, last_z, low_wall, pick, pick2)
 							rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, size))
 							rock_colors.append(color)
 						elif low_wall:
@@ -478,6 +487,12 @@ func _build_blocks() -> void:
 							var scree_col: Color = TunnelLook.BASALT_MID if aquifer else TunnelLook.REGOLITH
 							rock.append(_block(part + Vector3(ox, SCREE_HEIGHT_M * 0.5, oz), Vector3(SCREE_FOOTPRINT_M, SCREE_HEIGHT_M, SCREE_FOOTPRINT_M * 0.85)))
 							rock_colors.append(scree_col)
+			if out_x:
+				CaveLedge.hang(at(cell), Vector3.RIGHT, out_z, _hash, hanging)
+			if out_z:
+				CaveLedge.hang(at(cell), Vector3.BACK, out_x, _hash, hanging)
+			while hangs_from.size() < hanging.size():
+				hangs_from.append(rock.size() - 1)
 	var stone := StandardMaterial3D.new()
 	stone.vertex_color_use_as_albedo = true
 	stone.vertex_color_is_srgb = true
@@ -485,7 +500,9 @@ func _build_blocks() -> void:
 	if ZoneDepth.local_zone == AquiferDepth.ZONE:
 		stone.albedo_color = Color.WHITE.lerp(ScopeTheme.TEAL, 0.25)  # wet, ice-cemented rock [PLACEHOLDER]
 		stone.roughness = 0.5
-	_add_blocks("Blocks", rock, rock_colors, stone)
+	_add_blocks("Blocks", rock, rock_colors, stone, front)
+	if not hanging.is_empty():
+		CaveLedge.add_to(get_node("Blocks") as MultiMeshInstance3D, hanging, hangs_from, _hash)
 	if not pebbles.is_empty():
 		_add_pebbles(pebbles)
 	if seams != null:
@@ -512,7 +529,7 @@ func _block(middle: Vector3, size: Vector3) -> Transform3D:
 	return Transform3D(Basis.from_scale(size), middle)
 
 
-func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[Color], material: Material) -> void:
+func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[Color], material: Material, front: Dictionary[int, Color] = {}) -> void:
 	var mesh := BoxMesh.new()
 	if blocks_name == "Blocks" and CuteLook.enabled():
 		mesh.subdivide_width = 3
@@ -522,11 +539,14 @@ func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = true
+	multi.use_custom_data = not front.is_empty()
 	multi.mesh = mesh
 	multi.instance_count = blocks.size()
 	for i: int in blocks.size():
 		multi.set_instance_transform(i, blocks[i])
 		multi.set_instance_color(i, colors[i])
+		if multi.use_custom_data:
+			multi.set_instance_custom_data(i, front.get(i, Color(0, 0, 0, 0)))
 	var node := MultiMeshInstance3D.new()
 	node.name = blocks_name
 	node.multimesh = multi
@@ -734,6 +754,7 @@ func _cave_light(ambient: Color, sun: Color, backdrop: Color) -> void:
 		sky.environment = sky.environment.duplicate() as Environment
 		sky.environment.ambient_light_color = ambient
 		sky.environment.background_color = backdrop
+		CaveLedge.match_backdrop(get_node("Blocks") as MultiMeshInstance3D)
 	var lamp := get_node_or_null("../Lamp") as DirectionalLight3D
 	if lamp != null:
 		lamp.light_color = sun
