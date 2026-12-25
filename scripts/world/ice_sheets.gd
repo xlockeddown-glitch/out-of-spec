@@ -9,9 +9,17 @@ const CELL_M: float = TunnelRock.CELL_M
 const OVER_M: float = 0.2
 const SHORT_M: float = 0.12
 const CORNER_M: float = 0.62
-## How high the ice stands. Frost lies lower, so where the two meet the ice is always on top.
+## How high the ice and the frost's crust stand, and the ice's rim: thin on bare floor. Where it meets frost it
+## stands over the crust and the feathers and has an upright edge down to the floor, so the ice lies on top.
 const ICE_TOP_M: float = 0.05
 const FROST_TOP_M: float = 0.016
+const RIM_M: float = 0.004
+const RIM_ON_FROST_M: float = 0.036
+## Cracks stay this far inside the ice's own line, and this far from a side shared with other ice.
+const CRACK_FREE_M: float = 0.05
+const CRACK_JOINED_M: float = 0.022
+## A tuft of size 1 leans out this far from its middle.
+const TUFT_REACH_M: float = 0.21
 
 const _SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const _STEPS: int = 9
@@ -78,8 +86,9 @@ static func _inside(at: Vector2, bare: Array[Vector2i]) -> float:
 
 
 ## The ice of one slippery cell: a low sheet with a thick pale edge and a dark, clear middle, a few cracks and
-## bubbles in it and one soft shine.
-static func slick_mesh(cell: Vector2i, slick: Array[Vector2i]) -> ArrayMesh:
+## bubbles in it and one soft shine. `frost` holds the frost patches near it (see `frost_ground`), about the
+## cell's middle.
+static func slick_mesh(cell: Vector2i, slick: Array[Vector2i], frost: Array[Transform2D] = []) -> ArrayMesh:
 	var bare: Array[Vector2i] = []
 	for y: int in range(-1, 2):
 		for x: int in range(-1, 2):
@@ -102,7 +111,8 @@ static func slick_mesh(cell: Vector2i, slick: Array[Vector2i]) -> ArrayMesh:
 			var swell := Vector3(sin(world.x * 1.9 + world.y * 0.7), 0, sin(world.y * 2.3 - world.x * 0.9)) * 0.07
 			var lean: float = 0.9 * (1.0 - smoothstep(0.02, 0.2, deep))
 			var out := Vector3(rim.x, 0, rim.y).normalized() * lean
-			tool.dot(Vector3(at.x, lerpf(0.004, ICE_TOP_M, smoothstep(0.0, 0.14, deep)), at.y), _ice_color(deep), Vector3.UP + out + swell)
+			var low: float = lerpf(RIM_M, RIM_ON_FROST_M, _on_frost(at, frost))
+			tool.dot(Vector3(at.x, lerpf(low, ICE_TOP_M, smoothstep(0.0, 0.14, deep)), at.y), _ice_color(deep), Vector3.UP + out + swell)
 	var wide: int = _RINGS.size()
 	for spoke: int in count:
 		var a: int = 1 + spoke * wide
@@ -110,8 +120,36 @@ static func slick_mesh(cell: Vector2i, slick: Array[Vector2i]) -> ArrayMesh:
 		tool.indices.append_array([0, a, b])
 		for ring: int in wide - 1:
 			tool.indices.append_array([a + ring, a + ring + 1, b + ring, b + ring, a + ring + 1, b + ring + 1])
-	_ice_marks(tool, cell)
+	for spoke: int in count:
+		var next: int = (spoke + 1) % count
+		if not (cell + _SIDES[spoke / _STEPS]) in slick and maxf(_on_frost(edge[spoke], frost), _on_frost(edge[next], frost)) > 0.0:
+			_upright(tool, tool.vertices[(spoke + 1) * wide], tool.vertices[(next + 1) * wide])
+	_ice_marks(tool, cell, edge, slick)
 	return tool.mesh(_ice_mat())
+
+
+## The ground a frost patch may cover, as the picture of a circle of radius 1. `yaw_deg` is its turn.
+static func frost_ground(at: Vector2, size: Vector2, yaw_deg: float) -> Transform2D:
+	return Transform2D(-deg_to_rad(yaw_deg), size * 0.5, 0.0, at)
+
+
+## 1 on frost and up to 0.35 m from it (farther than two points of the ice's line lie apart), 0 well away.
+static func _on_frost(at: Vector2, frost: Array[Transform2D]) -> float:
+	var most: float = 0.0
+	for ground: Transform2D in frost:
+		var off: float = ((ground.affine_inverse() * at).length() - 1.0) * minf(ground.x.length(), ground.y.length())
+		most = maxf(most, 1.0 - smoothstep(0.35, 0.75, off))
+	return most
+
+
+## The ice's edge between two points of its line, down to the floor.
+static func _upright(tool: Sheet, from: Vector3, to: Vector3) -> void:
+	var first: int = tool.vertices.size()
+	var out: Vector3 = (to - from).cross(Vector3.DOWN)
+	for at: Vector3 in [from, to]:
+		tool.dot(at, _ice_color(0.0), out)
+		tool.dot(Vector3(at.x, 0.0, at.z), _ice_color(0.0), out)
+	tool.indices.append_array([first, first + 1, first + 2, first + 2, first + 1, first + 3])
 
 
 static func _ice_color(deep: float) -> Color:
@@ -123,7 +161,7 @@ static func _ice_color(deep: float) -> Color:
 
 
 ## Cracks, bubbles and the shine, just over the sheet.
-static func _ice_marks(tool: Sheet, cell: Vector2i) -> void:
+static func _ice_marks(tool: Sheet, cell: Vector2i, edge: PackedVector2Array, slick: Array[Vector2i]) -> void:
 	const HIGH: float = ICE_TOP_M + 0.006
 	var white := Color(0.93, 0.98, 1.0, 0.8)
 	var first: float = TAU * _pick(cell, 10)
@@ -131,13 +169,26 @@ static func _ice_marks(tool: Sheet, cell: Vector2i) -> void:
 		var turn: float = first + TAU * (crack + 0.5 * _pick(cell, 11 + crack)) / 3.0
 		var at: Vector2 = Vector2.from_angle(first) * 0.22
 		var wide: float = 0.042
+		var path: Array[Vector2] = [at]
+		var branch: Array[Vector2] = []
 		for piece: int in 3:
 			turn += 0.9 * (_pick(cell, 20 + crack * 5 + piece) - 0.5)
 			var to: Vector2 = at + Vector2.from_angle(turn) * lerpf(0.28, 0.5, _pick(cell, 60 + crack * 5 + piece))
-			tool.strip(at, to, wide, wide * 0.62, HIGH, white)
+			var part: float = _part_on_ice(at, to, cell, edge, slick)
 			if piece == 1:
-				tool.strip(at, at + Vector2.from_angle(turn + 0.9) * 0.24, wide * 0.7, 0.004, HIGH, white)
+				branch = [at, at + Vector2.from_angle(turn + 0.9) * 0.24]  # ends within 1 m of the middle
+			# A crack that meets the ice's edge ends there; a mere stub is left out.
+			if part * at.distance_to(to) > 0.12:
+				path.append(at.lerp(to, part))
+			if part < 1.0:
+				break
 			at = to
+		for piece: int in path.size() - 1:
+			# It runs out thin wherever it ends.
+			var narrow: float = 0.004 if piece == path.size() - 2 and piece < 2 else wide * 0.62
+			tool.strip(path[piece], path[piece + 1], wide, narrow, HIGH, white)
+			if piece == 1 and not branch.is_empty():
+				tool.strip(branch[0], branch[1], wide * 0.7, 0.004, HIGH, white)
 			wide *= 0.62
 	for bubble: int in 6:
 		var far: float = lerpf(0.35, 1.0, _pick(cell, 80 + bubble))
@@ -147,6 +198,25 @@ static func _ice_marks(tool: Sheet, cell: Vector2i) -> void:
 	# Up and to the left on the screen, slanted as a shine is drawn.
 	tool.disc(Vector2(-0.62, -0.2) + Vector2(_pick(cell, 5), _pick(cell, 6)) * 0.2, Vector2(0.5, 0.1), -0.35, HIGH + 0.008,
 			Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.0), 12)
+
+
+## How much of the way `from` `to` lies on the ice of `cell`, clear of its line: 1 is all of it.
+static func _part_on_ice(from: Vector2, to: Vector2, cell: Vector2i, edge: PackedVector2Array, slick: Array[Vector2i]) -> float:
+	const TRIES: int = 20
+	# Nearly every crack ends far from the line, and no point of the line lies nearer than 1.3 m.
+	if maxf(from.length(), to.length()) < 1.2:
+		return 1.0
+	for i: int in range(1, TRIES + 1):
+		var at: Vector2 = from.lerp(to, float(i) / TRIES)
+		var off: bool = not Geometry2D.is_point_in_polygon(at, edge)
+		for spoke: int in edge.size():
+			if off:
+				break
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, edge[spoke], edge[(spoke + 1) % edge.size()])
+			off = at.distance_to(near) < (CRACK_JOINED_M if (cell + _SIDES[spoke / _STEPS]) in slick else CRACK_FREE_M)
+		if off:
+			return float(i - 1) / TRIES
+	return 1.0
 
 
 static func _ice_mat() -> StandardMaterial3D:
@@ -214,6 +284,17 @@ static func _tuft_at(key: Vector2i, size: Vector2, index: int) -> Vector2:
 	return Vector2.from_angle(turn) * size * lerpf(0.13, 0.27, _pick(key, 150 + index))
 
 
+## True where a tuft of size `big` at `at` would touch the ice inside one of the lines `ice`.
+static func in_ice(at: Vector2, big: float, ice: Array[PackedVector2Array]) -> bool:
+	for line: PackedVector2Array in ice:
+		if Geometry2D.is_point_in_polygon(at, line):
+			return true
+		for i: int in line.size():
+			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[i], line[(i + 1) % line.size()])) < TUFT_REACH_M * big:
+				return true
+	return false
+
+
 ## Tufts of rime on a frost patch: position, turn and size.
 static func tufts(size: Vector2, key: Vector2i) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
@@ -249,6 +330,7 @@ static func _crust_mat() -> StandardMaterial3D:
 		_crust.vertex_color_is_srgb = true
 		_crust.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_crust.roughness = 0.95
+		_crust.render_priority = -1  # before the ice, which lies over it and is see-through
 	return _crust
 
 

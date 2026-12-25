@@ -49,7 +49,6 @@ const HEATER_LIGHT_RANGE_M: float = 6.0
 ## Default prop proportions, in metres [PLACEHOLDER].
 const ICICLE_COUNT_DEFAULT: int = 5
 const ICICLE_CORNICE_H: float = 0.12
-const FROST_SLAB_H: float = 0.025
 const DRILL_RACK_W: float = 1.65
 const DRILL_RACK_H: float = 1.75
 
@@ -201,18 +200,21 @@ static func add_icicle_cluster(parent: Node3D, at: Vector3, width_m: float = 2.2
 
 ## The clear ice of the slippery `cell`, about its middle `at`, joined to the other cells of `slick`
 ## (visual only, no collision).
-static func add_slick_patch(parent: Node3D, at: Vector3, cell: Vector2i, slick: Array[Vector2i]) -> Node3D:
+static func add_slick_patch(parent: Node3D, at: Vector3, cell: Vector2i, slick: Array[Vector2i], frost: Array[Transform2D] = []) -> Node3D:
 	var patch := Node3D.new()
 	patch.name = &"SlickPatch"
 	patch.position = at
-	patch.add_child(TunnelLook.part(IceSheets.slick_mesh(cell, slick), Vector3.ZERO, null))
+	var near: Array[Transform2D] = []
+	for ground: Transform2D in frost:
+		near.append(Transform2D(ground.x, ground.y, ground.origin - Vector2(at.x, at.z)))
+	patch.add_child(TunnelLook.part(IceSheets.slick_mesh(cell, slick, near), Vector3.ZERO, null))
 	parent.add_child(patch, true)
 	return patch
 
 
 ## A crust of frost with tufts of rime on it, `size` large at most. It is not slippery: the rover drives
-## over it (visual only, no collision).
-static func add_frost_patch(parent: Node3D, at: Vector3, size: Vector2, rot_y_deg: float = 0.0) -> Node3D:
+## over it (visual only, no collision). No tuft stands in the ice inside the lines `ice`, on `parent`'s ground.
+static func add_frost_patch(parent: Node3D, at: Vector3, size: Vector2, rot_y_deg: float = 0.0, ice: Array[PackedVector2Array] = []) -> Node3D:
 	var patch := Node3D.new()
 	patch.name = &"FrostPatch"
 	patch.position = at
@@ -221,6 +223,9 @@ static func add_frost_patch(parent: Node3D, at: Vector3, size: Vector2, rot_y_de
 	patch.add_child(TunnelLook.part(IceSheets.frost_mesh(size, key), Vector3.ZERO, null))
 	var places: Array[Transform3D] = IceSheets.tufts(size, key)
 	for i: int in places.size():
+		var foot: Vector3 = patch.transform * places[i].origin
+		if IceSheets.in_ice(Vector2(foot.x, foot.z), places[i].basis.get_scale().x, ice):
+			continue
 		var tuft: MeshInstance3D = TunnelLook.part(IceSheets.tuft_mesh(i), Vector3.ZERO, null)
 		tuft.transform = places[i]
 		patch.add_child(tuft)

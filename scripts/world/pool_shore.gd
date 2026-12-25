@@ -53,6 +53,7 @@ static func waterline(rect: Rect2i, corner: Vector2) -> Array[Dictionary]:
 
 ## The shore as one mesh: the rock with all its stones, and a tint for the shallow band and the damp floor.
 ## `water` is the height of the water's surface. No loose stones along the `rocky` cells or near the `clear` spots.
+## The flat slabs do run on into the rock there, up to a meter deep, where its walls hide them.
 static func mesh(rect: Rect2i, corner: Vector2, water: float, drained: bool, shallow: bool, rocky: Array[Vector2i],
 		clear: Array[Vector2], rock: Material, tint: Material) -> ArrayMesh:
 	var line: Array[Dictionary] = waterline(rect, corner)
@@ -204,14 +205,15 @@ static func bed(rect: Rect2i, corner: Vector2, water: float, material: Material)
 		var turn: float = TAU * (puddle + 0.6 * CaveRocks._pick(key, 50 + puddle)) / 2.0
 		var at: Vector2 = middle.lerp(rims[int(turn / TAU * rims.size()) % rims.size()], lerpf(0.16, 0.4, CaveRocks._pick(key, 53 + puddle)))
 		var big: float = lerpf(0.55, 0.85, CaveRocks._pick(key, 56 + puddle))
-		var high: float = water + 0.052
+		# The two may overlap. Their layers alternate, 2 mm apart, so that they flow together and never flicker.
+		var high: float = water + 0.052 + 0.002 * puddle
 		# Two ovals that overlap: a puddle is never quite round.
 		var next: Vector2 = at + Vector2.from_angle(turn + 0.5) * big * 0.7
 		tool.disc(at, Vector2(big, big * 0.62) * 1.2, turn, high, _DAMP_BED.darkened(0.3), _silt_color(at, 0.4), 14)
-		tool.disc(next, Vector2(big, big * 0.7) * 0.72, turn + 1.0, high + 0.002, _DAMP_BED.darkened(0.3), _silt_color(at, 0.4), 14)
-		tool.disc(at, Vector2(big, big * 0.62), turn, high + 0.005, _PUDDLE, _PUDDLE.lightened(0.06), 14)
-		tool.disc(next, Vector2(big, big * 0.7) * 0.55, turn + 1.0, high + 0.007, _PUDDLE, _PUDDLE.lightened(0.06), 14)
-		tool.disc(at + Vector2(-0.2, -0.1) * big, Vector2(big * 0.34, big * 0.07), -0.35, high + 0.011, Color(0.55, 0.74, 0.74), _PUDDLE.lightened(0.15), 8)
+		tool.disc(next, Vector2(big, big * 0.7) * 0.72, turn + 1.0, high + 0.004, _DAMP_BED.darkened(0.3), _silt_color(at, 0.4), 14)
+		tool.disc(at, Vector2(big, big * 0.62), turn, high + 0.008, _PUDDLE, _PUDDLE.lightened(0.06), 14)
+		tool.disc(next, Vector2(big, big * 0.7) * 0.55, turn + 1.0, high + 0.012, _PUDDLE, _PUDDLE.lightened(0.06), 14)
+		tool.disc(at + Vector2(-0.2, -0.1) * big, Vector2(big * 0.34, big * 0.07), -0.35, high + 0.016, Color(0.55, 0.74, 0.74), _PUDDLE.lightened(0.15), 8)
 	return tool.mesh(material)
 
 

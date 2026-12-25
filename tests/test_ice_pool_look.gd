@@ -20,7 +20,7 @@ class View extends RefCounted:
 	func _init(leaning: Vector2 = Vector2.ZERO) -> void:
 		lean = leaning
 
-	func add(mesh: Mesh, at: Vector3, plain: Color = Color.WHITE, surface: int = -1) -> void:
+	func add(mesh: Mesh, at: Vector3, plain: Color = Color.WHITE, surface: int = -1, turn: Basis = Basis.IDENTITY) -> void:
 		for s: int in mesh.get_surface_count():
 			if surface >= 0 and s != surface:
 				continue
@@ -39,7 +39,7 @@ class View extends RefCounted:
 				var high := Vector3.ZERO
 				var tone := PackedColorArray()
 				for c: int in 3:
-					var point: Vector3 = points[order[i + c]] + at
+					var point: Vector3 = turn * points[order[i + c]] + at
 					flat.append(Vector2(point.x, point.z) - lean * point.y)
 					high[c] = point.y
 					tone.append(tones[order[i + c]] if not tones.is_empty() else plain)
@@ -288,6 +288,174 @@ func test_ice_and_frost_are_not_solid_and_never_flicker() -> String:
 	return problem
 
 
+func test_cracks_bubbles_and_shine_stay_inside_the_ice() -> String:
+	var shapes: Array[Array] = [[], [Vector2i.RIGHT], [Vector2i.UP, Vector2i.DOWN], [Vector2i.LEFT, Vector2i.DOWN, Vector2i(-1, 1)],
+			[Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT], [Vector2i.ONE, Vector2i.LEFT]]
+	var places: Array[Vector2i] = [Vector2i(12, 7)]  # alone, its cracks once ran far over the edge
+	for y: int in 14:
+		for x: int in 24:
+			places.append(Vector2i(x, y))
+	var many: int = 0
+	for shape: Array in shapes:
+		var long: float = 0.0
+		for cell: Vector2i in places:
+			var slick: Array[Vector2i] = [cell]
+			for side: Vector2i in shape:
+				slick.append(cell + side)
+			var line: PackedVector2Array = IceSheets.outline(cell, slick)
+			var points: PackedVector3Array = IceSheets.slick_mesh(cell, slick).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var marks: int = 0
+			var far: float = 0.0
+			for point: Vector3 in points:
+				if point.y < 0.0555:
+					continue  # the sheet itself, 5 cm high
+				marks += 1
+				var at := Vector2(point.x, point.z)
+				far = maxf(far, at.length())
+				# A side is shared where the line runs on the cell's straight edge toward slippery ice.
+				var room: float = INF
+				var shared: bool = false
+				for i: int in line.size():
+					var near: float = at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[i], line[(i + 1) % line.size()]))
+					if near < room:
+						room = near
+						shared = cell + [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT][i / 9] in slick
+				if not Geometry2D.is_point_in_polygon(at, line):
+					return "a crack, bubble or shine of %s lies %.3f m outside its ice (with %s)." % [cell, room, shape]
+				if not shared and room < 0.02:
+					return "a crack, bubble or shine of %s lies only %.3f m inside the ice's line (with %s)." % [cell, room, shape]
+			# Three cracks of two pieces or more, six bubbles of 9 points, the shine of 13.
+			if marks < 3 * 2 * 4 + 6 * 9 + 13:
+				return "the ice of %s has lost its cracks: %d points." % [cell, marks]
+			many += marks
+			long += far
+		if long / places.size() < 1.3:
+			return "the cracks reach only %.2f m from the middle on average (with %s)." % [long / places.size(), shape]
+	return "" if many > 200000 else "only %d points looked at." % many
+
+
+## The points of the line round the ice of `slick` that no other slippery cell shares, on a floor of `grid`.
+func _free_line(slick: Array[Vector2i], grid: PackedStringArray) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for cell: Vector2i in slick:
+		var middle: Vector3 = TunnelRock.at_in(grid, cell)
+		var line: PackedVector2Array = IceSheets.outline(cell, slick)
+		for i: int in line.size():
+			if not cell + [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT][i / 9] in slick:
+				out.append(line[i] + Vector2(middle.x, middle.z))
+	return out
+
+
+## Looks at every place where the drawn ice and frost under `decor` meet. `line` is the ice's free line. Adds to
+## `counts`: places with both, points of the line over frost, tufts.
+func _meeting(decor: Node3D, line: PackedVector2Array, counts: Array[int]) -> String:
+	var ice := View.new()
+	var feet := PackedVector2Array()
+	for patch: Node3D in decor.find_children("SlickPatch*", "Node3D", true, false):
+		var skin: MeshInstance3D = patch.get_child(0)
+		ice.add(skin.mesh, patch.position)
+		for point: Vector3 in skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+			if point.y < 0.001:
+				feet.append(Vector2(point.x + patch.position.x, point.z + patch.position.z))
+	for patch: Node3D in decor.find_children("FrostPatch*", "Node3D", true, false):
+		var frost := View.new()
+		frost.add((patch.get_child(0) as MeshInstance3D).mesh, patch.position, Color.WHITE, -1, patch.basis)
+		var places := PackedVector2Array()
+		var middle := Vector2(patch.position.x, patch.position.z)
+		for y: int in range(-34, 35):
+			for x: int in range(-34, 35):
+				places.append(middle + Vector2(x, y) * 0.05)
+		# The rim is the thinnest part of the ice: look just inside its line as well.
+		for at: Vector2 in line:
+			if at.distance_to(middle) > 2.5 or frost.hits(at).is_empty():
+				continue
+			counts[1] += 1
+			for way: int in 8:
+				places.append(at + Vector2.from_angle(TAU * way / 8.0) * 0.004)
+			var closed: bool = false
+			for foot: Vector2 in feet:
+				closed = closed or foot.distance_to(at) < 0.001
+			if not closed:
+				return "the ice's edge hangs open over the frost at %s." % at
+		for at: Vector2 in places:
+			var under: Array[Array] = frost.hits(at)
+			var over: Array[Array] = ice.hits(at)
+			if under.is_empty() or over.is_empty():
+				continue
+			counts[0] += 1
+			if float(over[-1][0]) < float(under[0][0]) + 0.008:
+				return "the ice stands %.3f m and the frost %.3f m high at %s." % [over[-1][0], under[0][0], at]
+		for part: Node in patch.get_children().slice(1):
+			counts[2] += 1
+			var tuft: MeshInstance3D = part
+			for point: Vector3 in tuft.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+				var at: Vector3 = patch.transform * (tuft.transform * point)
+				if not ice.hits(Vector2(at.x, at.z)).is_empty():
+					return "a tuft of frost stands in the ice at %s." % at
+	return ""
+
+
+func test_the_zone_draws_its_ice_over_its_frost() -> String:
+	var old_seed: int = GameState.world_seed
+	var old_layout: Dictionary = ZoneDepth.local_layout
+	var problem: String = ""
+	var counts: Array[int] = [0, 0, 0]
+	for number: int in 24:
+		var day: int = 1 + number % 3  # the slippery cells and the frost change with the day
+		GameState.world_seed = SEED + number / 3
+		ZoneDepth.local_layout = IceDepth.layout(GameState.world_seed, 1, day)
+		var grid: PackedStringArray = ZoneDepth.local_layout["grid"]
+		var zone := IceCaves.new()
+		zone._decor = Node3D.new()
+		zone.add_child(zone._decor)
+		zone._below = true
+		zone._built_depth = 1
+		zone._built_day = day
+		zone._build_ice_hazards()
+		zone._add_frost_and_icicles(grid, ZoneDepth.local_layout, IceDressing.HANG_M)
+		problem = _meeting(zone._decor, _free_line(zone._slick, grid), counts)
+		zone.free()
+		if problem != "":
+			problem = "seed %d, day %d: %s" % [GameState.world_seed, day, problem]
+			break
+	GameState.world_seed = old_seed
+	ZoneDepth.local_layout = old_layout
+	if problem == "" and (counts[0] < 5000 or counts[2] < 250):
+		problem = "too little looked at: %s." % [counts]
+	return problem
+
+
+## Frost laid across the ice's line on every side, which real floors seldom show.
+func test_ice_lies_on_frost_along_its_whole_line() -> String:
+	var grid := PackedStringArray()
+	for y: int in 12:
+		grid.append(".".repeat(12))
+	var counts: Array[int] = [0, 0, 0]
+	for number: int in 24:
+		var cell := Vector2i(3 + number % 5, 3 + number / 5)
+		var slick: Array[Vector2i] = [cell]
+		if number % 2 == 1:
+			slick.append(cell + Vector2i.RIGHT)
+		var middle: Vector3 = TunnelRock.at_in(grid, cell)
+		var way: Vector2 = Vector2.from_angle(TAU * number / 24.0) * (1.2 + 0.1 * (number % 5))
+		var at: Vector3 = middle + Vector3(way.x, 0.0, way.y)
+		var size := Vector2(2.2 + 0.2 * (number % 6), 2.0 + 0.2 * (number % 5))
+		var yaw: float = -20.0 + 7.0 * (number % 6)
+		var decor := Node3D.new()
+		var ground: Array[Transform2D] = [IceSheets.frost_ground(Vector2(at.x, at.z), size, yaw)]
+		var lines: Array[PackedVector2Array] = []
+		for other: Vector2i in slick:
+			var there: Vector3 = TunnelRock.at_in(grid, other)
+			IceLook.add_slick_patch(decor, there, other, slick, ground)
+			lines.append(Transform2D(0.0, Vector2(there.x, there.z)) * IceSheets.outline(other, slick))
+		IceLook.add_frost_patch(decor, at, size, yaw, lines)
+		var problem: String = _meeting(decor, _free_line(slick, grid), counts)
+		decor.free()
+		if problem != "":
+			return "patch %d: %s" % [number, problem]
+	return "" if counts[0] > 5000 and counts[1] > 100 and counts[2] > 10 else "too little looked at: %s." % [counts]
+
+
 # ------------------------------------------------------------------ the pools
 
 func test_a_pool_keeps_its_bounds_and_its_water() -> String:
@@ -418,6 +586,37 @@ func test_a_drained_bed_is_uneven_and_a_wet_pool_has_none() -> String:
 		if low < 0.001 or high - low < 0.03 or tones.size() < 20:
 			return "the bed of %s is a flat plate (%.3f to %.3f m, %d colors)." % [entry[0], low, high, tones.size()]
 	return ""
+
+
+func test_overlapping_puddles_never_share_a_height() -> String:
+	var rects: Dictionary[Rect2i, bool] = {}
+	for number: int in 24:
+		for pool: Dictionary in AquiferDepth.layout(SEED + number, 1 + number % 6, 1)["pools"]:
+			rects[pool["rect"]] = true
+	var crossed: int = 0
+	for rect: Rect2i in rects:
+		var arrays: Array = PoolShore.bed(rect, Vector2.ZERO, 0.0, null).surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		# The puddles are the flat ovals over the mud's cracks (5 cm), each a fan round its first point.
+		var ovals: Dictionary[int, PackedVector2Array] = {}
+		for i: int in range(0, order.size(), 3):
+			if points[order[i]].y > 0.051:
+				if not ovals.has(order[i]):
+					ovals[order[i]] = PackedVector2Array()
+				ovals[order[i]].append(Vector2(points[order[i + 1]].x, points[order[i + 1]].z))
+		var starts: Array[int] = ovals.keys()
+		if starts.size() != 10:
+			return "the bed of %s has %d ovals of water, not two puddles of five." % [rect, starts.size()]
+		for a: int in starts.size():
+			for b: int in a:
+				if Geometry2D.intersect_polygons(ovals[starts[a]], ovals[starts[b]]).is_empty():
+					continue
+				crossed += int(a >= 5 and b < 5)
+				var apart: float = absf(points[starts[a]].y - points[starts[b]].y)
+				if apart < 0.0015:
+					return "two ovals of water in the bed of %s overlap %.4f m apart." % [rect, apart]
+	return "" if crossed >= 20 else "puddles meet only %d times in %d pools." % [crossed, rects.size()]
 
 
 func test_the_same_place_gives_the_same_shape() -> String:
