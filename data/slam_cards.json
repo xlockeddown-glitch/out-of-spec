@@ -1,30 +1,30 @@
 {
-  "_note": "First meetings in Ta-Dah, slice 428. Every word is a [PLACEHOLDER]. Bunting, Otto, Fizz, Pru and BIG LOUD (scripts/world/big_loud.gd) are in town; anyone marked later has no figure there yet.",
+  "_note": "First meetings in Ta-Dah, slice 428. The words were finished in slice 679. Bunting, Otto, Fizz, Pru and BIG LOUD (scripts/world/big_loud.gd) are in town; anyone marked later has no figure there yet.",
   "cards": [
     {
       "id": "bunting",
       "name": "BUNTING OKAFOR-LUND",
-      "line": "[PLACEHOLDER] Known for: noise."
+      "line": "Known for: noise."
     },
     {
       "id": "otto",
       "name": "OTTO",
-      "line": "[PLACEHOLDER] Known for: asking for the receipt."
+      "line": "Known for: asking for the receipt."
     },
     {
       "id": "fizz",
       "name": "FIZZ ALDOUS",
-      "line": "[PLACEHOLDER] Known for: very small print."
+      "line": "Known for: very small print."
     },
     {
       "id": "pru",
       "name": "PRU GLOSSOP",
-      "line": "[PLACEHOLDER] Known for: The first page."
+      "line": "Known for: the first page."
     },
     {
       "id": "big_loud",
       "name": "BIG LOUD",
-      "line": "[PLACEHOLDER] Known for: Loud. Allegedly."
+      "line": "Known for: Loud. Allegedly."
     }
   ]
 }

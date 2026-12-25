@@ -4190,3 +4190,12 @@ All 188 draft lines in `data/somewhere_to_be.json` and `data/curios.json` have l
 - Refusals say what to do next, and the hint for the total with the stars alone says plainly why the total must be bigger.
 - `tests/test_somewhere_curio_words.gd` keeps the tag out, checks the marks the code fills in, lets no two lines be the same, and holds the numbers in the lines to the game's own.
 - Numbers that are still being tuned keep their tag in the two notes.
+
+## 2026-12-24 - The words of Hullabaloo are finished (slice 679)
+
+All 138 draft lines in `data/loudest.json`, `data/hullabaloo.json`, `data/hullabaloo_run.json` and `data/slam_cards.json` have lost their draft tags. Lines that were already good kept every word; 14 were made clearer or more like the person who says them.
+
+- Refusals in the duel and at the bench now point to the quest list, or say what is missing.
+- Fizz and Bunting end their duel lines with exclamation marks, as they do everywhere else.
+- `tests/test_hullabaloo_words.gd` keeps the tag out, checks the marks the code fills in, lets no two lines be the same, and holds the numbers in the lines, in digits or words, to the game's own.
+- Numbers that are still being tuned keep their tag in the notes of the run and the duel.

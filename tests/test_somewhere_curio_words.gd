@@ -9,8 +9,9 @@ const NOTE_PREFIX: String = "_"
 ## Text that may keep the tag, by its path, and why. Nothing else may. Today nothing needs it: only
 ## the two notes about tuning numbers still have it.
 const MAY_KEEP_TAG: Dictionary[String, String] = {}
-## Texts that are not lines: ids, kinds, units, colors and Otto's two stamps.
-const NOT_LINES: Array[String] = ["id", "name", "test", "unit", "color"]
+## Keys whose text no player reads: the ids, the test a kind needs, and the colors. Names and
+## units are shown, so they are checked like any other line.
+const NOT_LINES: Array[String] = ["id", "test", "color"]
 ## How many values the code puts in each line. Every mark is a %s. A line that isn't here has none.
 const MARKS: Dictionary[String, int] = {
 	"somewhere_to_be/talked": 1,
@@ -111,8 +112,7 @@ func _walk(value: Variant, path: String, out: Dictionary[String, String]) -> voi
 		for key: String in value:
 			if key.begins_with(NOTE_PREFIX):
 				continue
-			var is_test_name: bool = path.begins_with("curios/tests/")
-			if value[key] is String and key in NOT_LINES and not is_test_name:
+			if value[key] is String and key in NOT_LINES:
 				continue
 			_walk(value[key], "%s/%s" % [path, key], out)
 
@@ -156,11 +156,21 @@ func _facts() -> Dictionary[String, float]:
 		"letters": float(SomewhereCase.AFTER_LINES),
 		"letter days": float(budget["interval_days"]),
 		"bench hours": CurioCase.wrong_minutes() / 60.0,
-		"boast": 1.0,
+		"boast": float(CurioCase.boasts_total(CurioCase.with_boast({}, 0))),
 		"baths": float([CurioCase.ICE_C, CurioCase.WARM_C].size()),
 		"weighings": float((CurioCase.SCATTERS[0] as Array).size()),
-		"runs": 2.0,
+		"runs": float(_clock_runs()),
 	}
+
+
+## How many runs the test gives a clock from the pile, or 0 when no clock turned up.
+func _clock_runs() -> int:
+	for day: int in 40:
+		for i: int in CurioCase.finds_per_day():
+			var found: Dictionary = CurioCase.find(1, day, i)
+			if found["kind"] == CurioCase.CLOCK:
+				return (found["readings"]["runs"] as Array).size()
+	return 0
 
 
 func test_no_line_still_has_the_draft_tag() -> String:
@@ -232,7 +242,7 @@ func test_every_digit_is_listed() -> String:
 		for hit: RegExMatch in digits.search_all(lines[path]):
 			found.append(hit.get_string())
 		# Every noisemaker's level is claimed and measured at 1 m.
-		var wanted: String = "1" if path.begins_with("curios/kinds/noisemaker/") else known.get(path, "")
+		var wanted: String = "1" if path.begins_with("curios/kinds/noisemaker/claims/") else known.get(path, "")
 		if " ".join(found) != wanted:
 			return "%s has the numbers '%s', not '%s': %s" % [path, " ".join(found), wanted, lines[path]]
 	return ""
@@ -247,4 +257,16 @@ func test_the_bench_says_which_reading_counts() -> String:
 	var solved: Dictionary = CurioCase.solve(CurioCase.THERMOMETER, readings, 0.5)
 	readings["again"] = 24.6
 	var other: Dictionary = CurioCase.solve(CurioCase.THERMOMETER, readings, 0.5)
-	return "" if is_equal_approx(solved["answer"], other["answer"]) else "The second dip changes the answer."
+	if not is_equal_approx(solved["answer"], other["answer"]):
+		return "The second dip changes the answer."
+	# Off comes the 0.5 of the ice, and then the scale that turns 40 degrees into 40.8.
+	var third: float = (25.0 - 0.5) / ((41.3 - 0.5) / 40.0)
+	if not is_equal_approx(solved["answer"], third):
+		return "The third bath is %s, not %s." % [solved["answer"], third]
+	var runs: String = _lines()["curios/tests/two_runs/asks"]
+	for words: String in ["on average", "minus sign"]:
+		if not words in runs:
+			return "The clock's question must say '%s': %s" % [words, runs]
+	# The mean of the two runs, and a clock that loses time has a minus sign.
+	var clock: Dictionary = CurioCase.solve(CurioCase.CLOCK, { "runs": [-1.20, -1.80] }, 5.0)
+	return "" if is_equal_approx(clock["answer"], -216.0) else "The clock gains %s s a day, not -216." % clock["answer"]
