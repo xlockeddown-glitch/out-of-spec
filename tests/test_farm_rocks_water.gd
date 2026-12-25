@@ -49,7 +49,7 @@ func test_boulders_stand_in_the_ground_inside_their_solids() -> String:
 			var pose: Transform3D = (rocks.get_node(String(id)) as Node3D).global_transform.affine_inverse() * drawing.global_transform
 			var top: float = -INF
 			var spokes: Dictionary[int, Vector2] = {}
-			for raw: Vector3 in _points(drawing.mesh):
+			for raw: Vector3 in _points(drawing.mesh) + _along_the_foot(drawing.mesh):
 				var p: Vector3 = pose * raw
 				top = maxf(top, p.y)
 				if not solid.grow(MARGIN_M).has_point(Vector3(p.x, maxf(p.y, solid.position.y), p.z)):
@@ -237,6 +237,19 @@ func _spring_world() -> Node3D:
 
 func _points(mesh: Mesh) -> PackedVector3Array:
 	return mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+
+
+## Points along the edges of the lowest ring: between two corners the foot must be in the ground too.
+func _along_the_foot(mesh: Mesh) -> PackedVector3Array:
+	var foot := PackedVector3Array()
+	var faces: PackedVector3Array = mesh.get_faces()
+	var low: float = mesh.get_aabb().position.y + 0.01
+	for i: int in faces.size():
+		var next: Vector3 = faces[i - 2 if i % 3 == 2 else i + 1]
+		if faces[i].y < low and next.y < low:
+			for step: int in range(1, 4):
+				foot.append(faces[i].lerp(next, step / 4.0))
+	return foot
 
 
 ## The bank's points on each spoke, from the middle out. The mesh does not keep them in order.
