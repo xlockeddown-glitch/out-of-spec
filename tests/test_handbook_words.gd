@@ -12,6 +12,7 @@ const FISH: String = "res://data/fish.json"
 const DECOR: String = "res://data/decor.json"
 const RECIPES: String = "res://data/recipes.json"
 const FAB: String = "res://data/fab_recipes.json"
+const UPGRADES: String = "res://data/upgrades.json"
 ## Text that may keep the tag, and why. Nothing else may.
 const MAY_KEEP_TAG: Dictionary[String, String] = {
 	"skills _note": "A note on tuning: the XP, levels and shares it explains are still open.",
@@ -97,7 +98,7 @@ const OPEN_BY: Array[Array] = [
 	["fabrication", 60, "pressure fittings", "parts", "pressure_fitting"],
 	["fabrication", 60, "ice pickaxe", "parts", "ice_pickaxe"],
 	["fabrication", 60, "servo housings", "parts", "servo_housing"],
-	["fabrication", 99, "crystal chandelier", "parts", "decor_crystal_chandelier"],
+	["fabrication", 99, "Crystal Chandelier", "parts", "decor_crystal_chandelier"],
 	["hand_mining", 10, "stone", "nodes", "stone_seam"],
 	["hand_mining", 10, "ironstone", "nodes", "ironstone_vein"],
 	["hand_mining", 30, "basalt", "nodes", "basalt_nodule"],
@@ -107,13 +108,13 @@ const OPEN_BY: Array[Array] = [
 	["hand_mining", 60, "citrine", "nodes", "citrine_pocket"],
 	["hand_mining", 60, "vug crystals", "nodes", "vug_crystals"],
 	["hand_mining", 99, "glacial crystal", "nodes", "glacial_crystal"],
-	["mechanics", 10, "rovers", "training", "repair_rover"],
-	["mechanics", 10, "suits", "training", "repair_suit"],
-	["mechanics", 30, "robot servos", "training", "robot_servo"],
-	["mechanics", 60, "robot bushings", "training", "robot_bushings"],
-	["mechanics", 60, "suits", "training", "service_suit_valves"],
-	["mechanics", 99, "rover frames", "training", "service_rover_frame"],
-	["mechanics", 99, "suit liners", "training", "service_suit_liner"],
+	["mechanics", 10, "rovers", "upgrades", "repair_rover"],
+	["mechanics", 10, "suits", "upgrades", "repair_suit"],
+	["mechanics", 30, "robot servos", "upgrades", "robot_servo"],
+	["mechanics", 60, "robot bushings", "upgrades", "robot_bushings"],
+	["mechanics", 60, "suits", "upgrades", "service_suit_valves"],
+	["mechanics", 99, "rover frames", "upgrades", "service_rover_frame"],
+	["mechanics", 99, "suit liners", "upgrades", "service_suit_liner"],
 ]
 
 
@@ -196,7 +197,15 @@ func _own_level(place: String, id: String) -> int:
 				for row: Dictionary in skill.get("training", []):
 					if row["source"] == id:
 						return int(row["min_level"])
+		"upgrades":
+			return int(_record(_jobs(), id).get("min_level", -1))
 	return -1
+
+
+## Every repair, service and upgrade that Mechanics opens, from the table the game reads.
+func _jobs() -> Array:
+	var table: Dictionary = _raw(UPGRADES)
+	return (table["repairs"] as Array) + (table["upgrades"] as Array)
 
 
 ## What an effect in data/skills.json cuts (or adds) at `level`, in percent.
@@ -383,27 +392,39 @@ func test_what_a_milestone_names_is_open_by_its_level() -> String:
 	return ""
 
 
-## A piece of decor you can only craft names the Fabrication level it needs.
+## Wherever Decorating names a piece you can only craft, it names the Fabrication level too.
 func test_a_milestone_names_the_second_skill_a_crafted_piece_needs() -> String:
 	var lines: Dictionary[String, String] = _milestones()
 	var crafted: int = 0
-	for row: Array in OPEN_BY:
-		if row[3] != "decor" or _record(_raw(DECOR)["pieces"], row[4]).get("source", "") != "craft":
+	var named: int = 0
+	for piece: Dictionary in _raw(DECOR)["pieces"]:
+		if piece.get("source", "") != "craft":
 			continue
 		crafted += 1
-		if not _says(lines["%s %d" % [row[0], row[1]]], "Fabrication %d" % _own_level("parts", row[4])):
-			return "%s %d doesn't say which Fabrication level '%s' needs." % [row[0], row[1], row[2]]
-	return "" if crafted == 2 else "%d crafted pieces were read, not 2." % crafted
+		for path: String in lines:
+			if not path.begins_with("decorating ") or not _says(lines[path].to_lower(), str(piece["name"]).to_lower()):
+				continue
+			named += 1
+			if not _says(lines[path], "With Fabrication %d, the %s" % [_own_level("parts", piece["id"]), piece["name"]]):
+				return "%s doesn't say which Fabrication level '%s' needs: %s" % [path, piece["name"], lines[path]]
+	return "" if crafted == 18 and named == 2 else "%d crafted pieces were read, not 18, and %d were named, not 2." % [crafted, named]
 
 
-## "Nothing new yet." is only said when no training and no unlock opens since the milestone before.
+## "Nothing new yet." is only said when no training and no unlock opens since the milestone before,
+## and never by a skill with an effect, because an effect grows with every level.
 func test_a_level_with_nothing_new_opens_nothing() -> String:
 	var skills: Dictionary = _raw(SKILLS)
 	var quiet: int = 0
+	var growing: Dictionary[String, String] = {}
+	for effect: Dictionary in skills["effects"]:
+		for key: String in ["skill", "legacy_skill"]:
+			if effect.has(key):
+				growing[str(effect[key])] = str(effect["id"])
 	for skill: Dictionary in skills["skills"]:
 		var opens: Dictionary[String, int] = {}
 		for row: Dictionary in skill.get("training", []):
-			opens[str(row["source"])] = int(row["min_level"])
+			# Some sources stand here more than once, each time with a level of its own.
+			opens["%s from %d" % [row["source"], int(row["min_level"])]] = int(row["min_level"])
 		for row: Dictionary in skills["unlocks"]:
 			var needs: Dictionary = row.get("requires", {row["skill"]: row["level"]})
 			if needs.has(skill["id"]):
@@ -413,6 +434,8 @@ func test_a_level_with_nothing_new_opens_nothing() -> String:
 			var level: int = int(milestone["level"])
 			if str(milestone["text"]).begins_with(NOTHING_YET):
 				quiet += 1
+				if skill["id"] in growing:
+					return "%s %d says nothing is new, but '%s' grows with every level." % [skill["id"], level, growing[skill["id"]]]
 				for thing: String in opens:
 					if opens[thing] > before and opens[thing] <= level:
 						return "%s %d says nothing is new, but '%s' opens at %d." % [skill["id"], level, thing, opens[thing]]
@@ -440,9 +463,14 @@ func test_level_99_opens_every_structure_recipe_fish_tray_and_decor_piece() -> S
 			levels["node " + str(row["id"])] = int(row["min_level"])
 	for skill: Dictionary in _raw(SKILLS)["skills"]:
 		for row: Dictionary in skill.get("training", []):
-			levels["training " + str(row["source"])] = int(row["min_level"])
+			levels["training %s from %d" % [row["source"], int(row["min_level"])]] = int(row["min_level"])
+	for row: Dictionary in _jobs():
+		levels["job " + str(row["id"])] = int(row["min_level"])
 	for level: int in HydroRules.SLOT_LEVELS:
 		levels["tray from %d" % level] = level
+	for kind: String in ["structure", "recipe", "fish", "decor", "part", "node", "training", "job", "tray"]:
+		if not levels.keys().any(func(thing: String) -> bool: return thing.begins_with(kind + " ")):
+			return "Nothing of the kind '%s' was read." % kind
 	if levels.size() < 100:
 		return "Only %d things were read." % levels.size()
 	for thing: String in levels:

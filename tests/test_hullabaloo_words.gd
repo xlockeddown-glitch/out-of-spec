@@ -97,7 +97,7 @@ const WORDS: Dictionary[String, float] = {
 ## The other words for a number. A line with one of them has to be looked at too.
 const MORE_WORDS: String = ("zero|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty"
 		+ "|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|quarter|once|twice|both"
-		+ "|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth")
+		+ "|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|double|pair")
 ## Every number a line names, in digits or words. A new or changed one has to be looked at here.
 const NUMBERS: Dictionary[String, String] = {
 	"loudest/lines/loud_measured": "hundred",
@@ -238,8 +238,11 @@ func test_every_number_in_a_line_is_the_games_number() -> String:
 	var facts: Dictionary[String, float] = _facts()
 	for row: Array in FACT_WORDS:
 		var text: String = lines.get(row[0], "")
-		# Whole numbers only: "one meter" isn't found in "twenty-one meters", nor "a hundred" in "a hundred and fifty".
-		if RegEx.create_from_string("(?<![\\w.-])%s(?!\\w)(?!(\\W+and)?\\W+(%s)\\b)" % [row[1], _number_words()]).search(text) == null:
+		# Whole numbers only: "one meter" isn't found in "twenty-one meters", nor "a hundred" in "a hundred and fifty",
+		# "a hundred and Fifty", "a hundred and 50" or "a hundred and a half".
+		# A capital after a line break starts a new count: "ELEVEN FANS", then "AND ONE GOAT".
+		var more: String = "(?!(\\W+and)?\\W+(%s)\\b)(?!(?i:([^\\w\\n]+and([^\\w\\n]+an?)?)?[^\\w\\n]+(\\d|(%s)\\b)))" % [_number_words(), _number_words()]
+		if RegEx.create_from_string("(?<![\\w.-])%s(?!\\w)%s" % [row[1], more]).search(text) == null:
 			return "%s no longer says '%s': %s" % [row[0], row[1], text]
 		if not is_equal_approx(facts[row[2]], _number(row[1])):
 			return "%s says '%s', but %s is %s." % [row[0], row[1], row[2], facts[row[2]]]
@@ -268,6 +271,7 @@ func test_every_number_is_listed() -> String:
 func test_the_duel_waits_for_ottos_bench_quest() -> String:
 	for quest: Dictionary in _raw("quests")["quests"]:
 		if quest["id"] == LoudCase.QUEST_ID:
-			var alone: bool = quest["gates"] == { "quest_done": "four_decimals" } and not quest.has("any_gate") and not quest.has("after")
-			return "" if alone and quest["giver"] == "bunting" else "The duel waits for something else: %s." % quest["gates"]
+			var extra: Array = ["any_gate", "after"].filter(func(key: String) -> bool: return quest.has(key))
+			var alone: bool = quest["gates"] == { "quest_done": "four_decimals" } and extra.is_empty()
+			return "" if alone and quest["giver"] == "bunting" else "The duel waits for something else: gates %s, giver %s, extra keys %s." % [quest["gates"], quest["giver"], extra]
 	return "The duel's quest is gone."

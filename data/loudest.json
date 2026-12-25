@@ -95,6 +95,6 @@
     "already": "Somebody has just done that one. Check your quest list for anything left.",
     "stand_on_mark": "Stand on the marked circle this step asks for, then answer.",
     "not_ready": "Not yet. Check your quest list for the next step.",
-    "not_open": "Nobody has asked for a duel yet. When Otto's bench quest is done, Bunting will ask you."
+    "not_open": "Nobody has asked for a duel yet. Bunting will ask you, some time after Otto's bench quest is done."
   }
 }
