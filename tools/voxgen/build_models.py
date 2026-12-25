@@ -1310,16 +1310,28 @@ def inside_assets(path: Path) -> bool:
     return resolved == assets or assets in resolved.parents
 
 
-def parse_out_arg(argv: list[str] | None, default: Path) -> tuple[Path, bool, list[str]]:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if "--out" not in args:
-        return default, False, args
-    i = args.index("--out")
-    if i + 1 >= len(args):
-        sys.exit("--out needs a folder")
-    out = Path(args[i + 1])
-    del args[i:i + 2]
-    return out, True, args
+def parse_out_arg(argv: list[str] | None, default: Path,
+                  allowed: tuple[str, ...] | None = ()) -> tuple[Path, bool, list[str]]:
+    """Take `--out DIR` or `--out=DIR` out of the arguments: (folder, was it given, the rest).
+
+    Anything left that is not in `allowed` stops the script, so a mistyped option never writes
+    into the default folder. `allowed=None` lets plain words through (sheet names), not options.
+    """
+    out: Path | None = None
+    rest: list[str] = []
+    args = iter(sys.argv[1:] if argv is None else argv)
+    for arg in args:
+        if arg == "--out" or arg.startswith("--out="):
+            folder = next(args, "") if arg == "--out" else arg.partition("=")[2]
+            if not folder or folder.startswith("--"):
+                sys.exit("--out needs a folder")
+            out = Path(folder)
+        else:
+            rest.append(arg)
+    unknown = [a for a in rest if (a.startswith("-") if allowed is None else a not in allowed)]
+    if unknown:
+        sys.exit(f"unexpected arguments: {' '.join(unknown)}")
+    return (default, False, rest) if out is None else (out, True, rest)
 
 
 def skip_contracted(name: str, out: Path, explicit_out: bool = True) -> bool:
@@ -1332,9 +1344,7 @@ def _metres(value: float) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    out, explicit_out, rest = parse_out_arg(argv, OUT)
-    if rest:
-        sys.exit(f"unexpected arguments: {' '.join(rest)}")
+    out, explicit_out, _ = parse_out_arg(argv, OUT)
     skipped: list[str] = []
     for build, voxel_m in MODELS:
         m = build()

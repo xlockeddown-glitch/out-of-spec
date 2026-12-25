@@ -662,7 +662,7 @@ def preview_sheet(truck, wheel):
 
 
 def main(argv=None):
-    out, explicit_out, rest = bm.parse_out_arg(argv, OUT)
+    out, explicit_out, rest = bm.parse_out_arg(argv, OUT, ("--preview",))
     models = coffee_truck(), coffee_wheel()
     for model in (*models, coffee_vendor(), coffee_cup(), coffee_stop()):
         export(model, out if explicit_out else None)

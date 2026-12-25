@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import runpy
 import struct
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +14,7 @@ import pytest
 
 import build_coffee
 import build_fuel
+import build_maybe
 import build_models as bm
 import build_new_sheets
 import build_rig
@@ -121,12 +125,19 @@ CREATURE_TOLERANCE: dict[str, float] = {
     "dome_goat": 0.5,
     "dome_rabbit": 0.5,
     "live_tarantula": 0.5,
+    # curlyhair also moved its origin from the center to the ground (see FLOOR_ORIGIN).
     "curlyhair": 0.5,
     "mexican_redknee": 0.5,
     "brazilian_black": 0.5,
     "cobalt_body": 0.3,
     "cobalt_leg": 0.3,
 }
+
+# Every cute creature stands on the ground. Only these old models had their origin elsewhere.
+FLOOR_ORIGIN: frozenset[str] = frozenset({"curlyhair"})
+
+# Contract grid sizes that differ from the old mesh: cobalt_body's sheet is 8 wide, its body 6.
+GRID_WIDER_THAN_MESH: dict[str, list[float]] = {"cobalt_body": [6.0, 5.0, 12.0]}
 
 # Models tested with exact zero-tolerance bounds in test_cute_near_nature.py.
 EXACT_BOUNDS_MODELS: frozenset[str] = frozenset({
@@ -223,6 +234,7 @@ def validate_cute_glb(name: str, data: bytes, contract: dict) -> None:
         want_size = np.asarray(contract["size_voxels"], dtype=float)
         got_size = g_max - g_min
         assert abs(g_min[1]) <= 1e-5, (name, g_min)
+        assert (abs(c_min[1]) > 1e-5) == (name in FLOOR_ORIGIN), (name, c_min)
         for got, want in zip(got_size, want_size):
             assert abs(got - want) <= want * tol + 1e-9, (name, got_size.tolist(), want_size.tolist())
     elif name in ALLOWED_BOUNDS_DELTAS:
@@ -382,6 +394,60 @@ def test_catches_renamed_part():
         check_classic(cup)
 
 
+def test_grid_sizes_match_recorded_bounds():
+    for name, contract in CONTRACTS.items():
+        if "size_voxels" in contract:
+            mesh = np.asarray(contract["max"], dtype=float) - np.asarray(contract["min"], dtype=float)
+            want = GRID_WIDER_THAN_MESH.get(name, contract["size_voxels"])
+            assert mesh.tolist() == pytest.approx(want), name
+
+
+# Every script that takes its folder from build_models, found by its import.
+OLD_FOLDER_SCRIPTS = sorted(
+    p.name for p in VOXGEN.glob("*.py")
+    if re.search(r"^from build_models import .*\bOUT\b", p.read_text(encoding="utf-8"), re.M)
+    and not p.name.startswith("test_"))
+
+
+def test_old_folder_scripts_are_found():
+    assert {"build_maybe.py", "build_fuel.py", "build_rig.py", "build_substrates.py"} <= set(OLD_FOLDER_SCRIPTS)
+
+
+@pytest.mark.parametrize("script", OLD_FOLDER_SCRIPTS)
+def test_script_never_writes_contracted_models_into_assets(script, tmp_path, monkeypatch):
+    fake_assets = tmp_path / "assets"
+    (fake_assets / "voxels" / "source").mkdir(parents=True)
+    monkeypatch.setattr(bm, "ASSETS", fake_assets)
+    monkeypatch.setattr(bm, "OUT", fake_assets / "voxels")
+    monkeypatch.setattr(sys, "argv", [script])
+    runpy.run_path(str(VOXGEN / script), run_name="__main__")
+    written = {p.stem for p in fake_assets.rglob("*") if p.suffix in (".glb", ".vox")}
+    assert written or script == "build_river_pump.py", "the script wrote nothing"
+    assert not written & set(CONTRACTS), sorted(written & set(CONTRACTS))
+
+
+def test_out_argument_is_read_the_same_everywhere(tmp_path, monkeypatch):
+    default = tmp_path / "default"
+    assert bm.parse_out_arg([], default) == (default, False, [])
+    for args in (["--out", "x"], ["--out=x"]):
+        assert bm.parse_out_arg(args, default) == (Path("x"), True, [])
+    assert bm.parse_out_arg(["--preview", "--out=x"], default, ("--preview",)) == (Path("x"), True, ["--preview"])
+    for args in (["--out"], ["--out="], ["--out", "--preview"], ["--uot=x"], ["x"]):
+        with pytest.raises(SystemExit) as stop:
+            bm.parse_out_arg(args, default, ("--preview",))
+        assert stop.value.code
+    assert bm.parse_out_arg(["name:0.2"], default, None) == (default, False, ["name:0.2"])
+
+    monkeypatch.setattr(bm, "OUT", default)
+    for module in (build_coffee, build_fuel, build_maybe, build_rig, build_river_pump):
+        monkeypatch.setattr(module, "OUT", default)
+    for module in (bm, build_coffee, build_fuel, build_maybe, build_new_sheets, build_rig, build_river_pump):
+        with pytest.raises(SystemExit) as stop:
+            module.main(["--uot=x"])
+        assert stop.value.code, module.__name__
+    assert not default.exists()
+
+
 def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path, monkeypatch, capsys):
     fake_assets = tmp_path / "assets"
     fake_voxels = fake_assets / "voxels"
@@ -415,6 +481,13 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     assert (rig_ext / "well_rig.glb").exists()
     assert (rig_ext / "well_gauge.glb").exists()
     assert (rig_ext / "well_pipe.glb").exists()
+
+    # `--out=DIR` does the same, and build_maybe writes its robot only out there.
+    build_rig.main([f"--out={outside / 'rig2'}"])
+    assert (outside / "rig2" / "well_rig.glb").exists()
+    build_maybe.main([f"--out={outside / 'maybe'}"])
+    assert (outside / "maybe" / "maybe_robot.glb").exists()
+    capsys.readouterr()
 
     # 2. build_fuel: skips fuel_can by default, writes the 5 non-contracted fuel props.
     fuel_default = fake_assets / "voxels_fuel"

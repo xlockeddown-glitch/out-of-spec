@@ -269,7 +269,7 @@ def preview_sheet(models):
 
 
 def main(argv=None):
-    out, explicit_out, rest = bm.parse_out_arg(argv, OUT)
+    out, explicit_out, rest = bm.parse_out_arg(argv, OUT, ("--preview",))
     models = (well_rig(), well_pipe(), well_gauge())
     for model in models:
         if bm.skip_contracted(model.name, out, explicit_out):

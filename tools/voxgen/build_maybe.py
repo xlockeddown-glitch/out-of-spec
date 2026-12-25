@@ -2,10 +2,10 @@
 
 Add --preview for the contact sheet (Pillow 10.1 or later).
 """
-import sys
 from math import atan2, cos, exp, hypot, pi, sin
 from pathlib import Path
 
+import build_models as bm
 from build_models import OUT
 from voxlib import Model
 
@@ -943,12 +943,21 @@ def preview_sheet(models):
     sheet.save(Path(__file__).parent / "sheets" / "maybe.png")
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    out, explicit_out, rest = bm.parse_out_arg(argv, OUT, ("--preview",))
     models = (maybe_shed(), maybe_chute(), maybe_robot(), maybe_heater(), maybe_cannon(),
               maybe_door(), maybe_scale(), maybe_choir(), maybe_kettle(), maybe_old_thermometer())
     for model in models:
-        model.write_glb(OUT / f"{model.name}.glb")
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        if bm.skip_contracted(model.name, out, explicit_out):
+            print(f"Skipped {model.name} (has model contract)")
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        model.write_glb(out / f"{model.name}.glb")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, model.size())
-    if "--preview" in sys.argv:
+    if "--preview" in rest:
         preview_sheet(models)
+
+
+if __name__ == "__main__":
+    main()

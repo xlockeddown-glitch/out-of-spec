@@ -34,7 +34,7 @@ def palette(name: str) -> tuple[dict[str, str], dict[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> None:
-    out, explicit_out, args = bm.parse_out_arg(argv, bm.OUT)
+    out, explicit_out, args = bm.parse_out_arg(argv, bm.OUT, None)
     failed = 0
     skipped: list[str] = []
     for arg in args:
