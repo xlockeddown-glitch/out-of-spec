@@ -4199,3 +4199,11 @@ All 138 draft lines in `data/loudest.json`, `data/hullabaloo.json`, `data/hullab
 - Fizz and Bunting end their duel lines with exclamation marks, as they do everywhere else.
 - `tests/test_hullabaloo_words.gd` keeps the tag out, checks the marks the code fills in, lets no two lines be the same, and holds the numbers in the lines, in digits or words, to the game's own.
 - Numbers that are still being tuned keep their tag in the notes of the run and the duel.
+
+## 2026-12-25 - The words of the Umbra Society, the knob and the claim are finished (slice 680)
+
+The draft tag is gone from every line a player reads in `data/umbra.json`, `data/knob.json` and `data/claim_case.json`. Most lines were good and stay word for word; 23 were reworded.
+
+- The tag stays only on six notes, for numbers that are still being tuned. No player sees a note.
+- A hint has to hold for every wrong answer that brings it up, and may not hand over the answer. Roz's hint about adding the empty hook was false for a hook that reads below zero, so it changed.
+- `tests/test_umbra_knob_words.gd` holds the lines to the fields and percent marks the code fills in, to the numbers in the case scripts, and to one line per place. A line with a new number has to be listed.
