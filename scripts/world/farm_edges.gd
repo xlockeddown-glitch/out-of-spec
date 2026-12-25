@@ -24,8 +24,6 @@ const SKIRT_FROM_M: float = 1.4
 ## [PLACEHOLDER] Loose pebbles on the last stretch before the edge: one place for each such length, and how deep it is.
 const STRAY_STEP_M: float = 3.2
 const STRAY_DEEP_M: float = 13.0
-## [PLACEHOLDER] Half width where loose soil and chips gather at the foot of a boulder.
-const SKIRT_FROM_M: float = 1.4
 ## [PLACEHOLDER] Loose pebbles on the open ground of two bare biomes: how many are tried, and how far from its middle.
 const STONY: Dictionary[StringName, int] = {&"basalt_ridge": 130, &"frost_flats": 70}
 const STONY_REACH_M: float = 48.0
@@ -383,17 +381,19 @@ func _skirt(rock: Dictionary, index: int) -> void:
 			continue
 		var normal: Vector2 = (way / wide).rotated(-rock["turn"])
 		var face := Basis(Vector3.UP, atan2(normal.x, normal.y))
-		var pose: Transform3D = _on_bank(at, face.scaled(Vector3.ONE * scale_m))
+		var pose: Transform3D = _on_bank(at, face.scaled(Vector3.ONE * scale_m), FOOT_REACH_M)
 		skirts.append({"at": at, "pose": pose, "colour": _colour(at, 1.0)})
 
 
 ## Take the slope across the footprint so that long pieces follow the bank.
-static func _on_bank(at: Vector2, basis: Basis) -> Transform3D:
-	var x := Vector2(basis.x.x, basis.x.z) * 0.5
+static func _on_bank(at: Vector2, basis: Basis, reach: float = 1.0) -> Transform3D:
+	var y: float = bank_y(at)
+	var x := Vector2(basis.x.x, basis.x.z) * reach
 	var z := Vector2(basis.z.x, basis.z.z) * 0.5
-	basis.x.y = bank_y(at + x) - bank_y(at - x)
+	# Seat one end even on a sharp crest.
+	basis.x.y = (bank_y(at + x) - y) / reach
 	basis.z.y = bank_y(at + z) - bank_y(at - z)
-	return Transform3D(basis, Vector3(at.x, bank_y(at), at.y))
+	return Transform3D(basis, Vector3(at.x, y, at.y))
 
 
 ## A piece upright but with its foot along the slope of the land at `at`.
