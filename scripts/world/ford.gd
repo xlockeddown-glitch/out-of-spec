@@ -21,12 +21,6 @@ static func area() -> Rect2:
 	return Rect2(Terrain.WASH_AT - Terrain.WASH_RADII, Terrain.WASH_RADII * 2.0)
 
 
-## The natural ground in the wash; no water anywhere else.
-static func ground_m(at: Vector2) -> float:
-	var none: Dictionary[Vector2i, int] = {}
-	return Terrain.height(at, none) if Terrain.wash_out(at) < 1.0 else INF
-
-
 static func blocks() -> Array[Rect2]:
 	if _blocks.is_empty():
 		var box: Rect2 = area()
@@ -46,16 +40,9 @@ static func gap_m(at: Vector2) -> float:
 
 
 func _ready() -> void:
-	if CuteLook.enabled():
-		CuteNearLook.add_pool(self)
-		GameState.terrain_changed.connect(_settle_bank)
-		_settle_bank()
-		_build_blocks()
-		return
-	var water := VoxelWater.new()
-	water.name = "Water"
-	water.fill(area(), Terrain.WASH_LEVEL_M, ground_m)
-	add_child(water)
+	CuteNearLook.add_pool(self)
+	GameState.terrain_changed.connect(_settle_bank)
+	_settle_bank()
 	_build_blocks()
 
 

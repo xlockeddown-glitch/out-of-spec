@@ -31,8 +31,6 @@ const CACHE_COLOR := Color(0.25, 0.60, 0.70)
 ## Slice 326: the fishing pool's marker colour [PLACEHOLDER].
 const POOL_COLOR := Color(0.30, 0.65, 0.95)
 ## Crawlspace dressing and lighting [PLACEHOLDER].
-const WATER := Color(0.12, 0.54, 0.66, 0.58)
-const WATER_TILE := Vector3(2, 0.04, 2)
 const HATCH_COLOR := Color(0.70, 0.62, 0.20)
 ## Slice 324 looks [PLACEHOLDER].
 const BREAKER_OFF_COLOR := Color(0.55, 0.20, 0.18)
@@ -1408,11 +1406,9 @@ func _mat(color: Color) -> Material:
 
 
 func _flood_cell(at: Vector3) -> void:
-	var water := TunnelLook.flat_mat_unique(WATER)
-	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var surface := TunnelLook.part(TunnelLook.box(WATER_TILE), at + Vector3.UP * 0.08, water)
+	var surface: MeshInstance3D = CrawlWater.flood(area, area.world_to_cell(at))
 	var barrier := _box_body("Flood", Vector3(2, 1.5, 2), at + Vector3.UP * 0.75)
-	surface.position -= barrier.position
+	surface.position = at - barrier.position
 	barrier.add_child(surface)
 	_root.add_child(barrier)
 	flood_bodies.append(barrier)
