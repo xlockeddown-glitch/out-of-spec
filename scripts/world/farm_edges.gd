@@ -56,6 +56,10 @@ var _seed: int
 var _by_cell: Dictionary[Vector2i, PackedInt32Array] = {}
 var _feet_drawn: MultiMesh
 var _bank_drawn: MultiMesh
+var _slabs_drawn: MultiMesh
+var _plates_drawn: MultiMesh
+## Keep layout order within each drawing.
+var _by_shape: Array[Array] = []
 ## The feet an edit has taken away for now, by index.
 var _hidden: Dictionary[int, bool] = {}
 ## What the last packing saw: the camera's place in steps and the size of its view.
@@ -232,7 +236,7 @@ static func _fits(at: Vector2, cells: Dictionary[Vector2i, bool], open: Dictiona
 	return not (Terrain.is_deep(at, true) or PuckerLake.reserved(at, 1.0) or OuterFill.on_drawn_path(at, 0.7))
 
 
-## The boulders past the edge, all of them outside the land: `at`, `size` (half widths and height), `turn`, `tone`.
+## The boulders past the edge, all of them outside the land: `at`, `size` (half widths and height), `turn`, `tone`, `kind`, `shape`.
 static func layout_boulders(world_seed: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var half: float = Terrain.HALF_M
@@ -272,7 +276,18 @@ static func _boulder(out: Array[Dictionary], world_seed: int, at: Vector2, size:
 	var tall: float = minf(size * TALL[kind] * lerpf(0.62, 1.35, _roll(world_seed, i, n, 22)), 0.45 * out_m + 0.2)
 	tall = minf(tall, maxf(0.35 * size, out_m - GroundRelief.drawn_rise(at, Terrain.HALF_M)))
 	out.append({"at": at, "size": Vector3(wide.x, tall, wide.y), "kind": kind, "turn": _roll(world_seed, i, n, 23) * TAU,
-		"tone": lerpf(0.86, 1.10, _roll(world_seed, i, n, 24))})
+		"tone": lerpf(0.86, 1.10, _roll(world_seed, i, n, 24)), "shape": _shape(kind, size, _roll(world_seed, i, n, 27))})
+
+
+## [PLACEHOLDER] More standing slabs in rough country, more flakes in the frost and among the small stones.
+static func _shape(kind: StringName, size: float, roll: float) -> int:
+	var slab: float = 0.39 if kind == &"basalt_ridge" or kind == &"badlands" else 0.18
+	var plate: float = 0.32 if kind == &"frost_flats" else 0.10
+	if size < 0.8:
+		plate += 0.28
+	if roll < plate:
+		return 2
+	return 1 if roll >= 1.0 - slab else 0
 
 
 ## How far a boulder of size 1 reaches from its middle.
@@ -301,7 +316,9 @@ func build(world_seed: int) -> void:
 		foot["colour"] = _colour(at, foot["tone"])
 		for cell: Vector2i in foot["cells"]:
 			_by_cell.get_or_add(cell, PackedInt32Array()).append(i)
+	_by_shape = [[] as Array[Dictionary], [] as Array[Dictionary], [] as Array[Dictionary]]
 	for rock: Dictionary in boulders:
+		_by_shape[rock["shape"]].append(rock)
 		var at: Vector2 = rock["at"]
 		var turn: float = rock["turn"]
 		var lean := Basis(Vector3(cos(turn * 3.0), 0.0, sin(turn * 3.0)), LEAN)
@@ -309,7 +326,9 @@ func build(world_seed: int) -> void:
 		rock["colour"] = _colour(at, 1.0)
 		rock["rock"] = rock_colour(rock["kind"], rock["tone"])
 	_feet_drawn = _draw("Feet", foot_mesh(), feet.size())
-	_bank_drawn = _draw("Bank", boulder_mesh(), boulders.size(), true)
+	_bank_drawn = _draw("Bank", boulder_mesh(), _by_shape[0].size(), true)
+	_slabs_drawn = _draw("Slabs", slab_mesh(), _by_shape[1].size(), true)
+	_plates_drawn = _draw("Plates", plate_mesh(), _by_shape[2].size(), true)
 	_refresh()
 
 
@@ -401,10 +420,12 @@ func _view() -> Array:
 	return [Vector2(at.x + camera.h_offset, at.y + camera.v_offset).snappedf(VIEW_STEP_M), size.snappedf(VIEW_STEP_M), turn]
 
 
-## Put the pieces in view first in both lists and draw only those.
+## Draw only the pieces in view.
 func _pack() -> void:
 	_pack_into(_feet_drawn, feet, _hidden)
-	_pack_into(_bank_drawn, boulders, {})
+	_pack_into(_bank_drawn, _by_shape[0], {})
+	_pack_into(_slabs_drawn, _by_shape[1], {})
+	_pack_into(_plates_drawn, _by_shape[2], {})
 
 
 ## `first` is the number the list's first piece has in `hidden`.
@@ -487,11 +508,10 @@ static func foot_mesh() -> ArrayMesh:
 static func boulder_mesh() -> ArrayMesh:
 	if _boulder_mesh == null:
 		_boulder_mesh = _cut_rock([
-			Vector4(-1.04, 0.28, 0.38, -0.08), Vector4(-0.91, 0.43, 0.70, -0.06),
-			Vector4(-0.60, 0.47, 0.84, 0.01), Vector4(-0.44, 0.91, 0.93, 0.06),
-			Vector4(-0.20, 1.00, 0.95, 0.07), Vector4(0.22, 0.94, 0.77, -0.14),
-			Vector4(0.36, 0.71, 0.80, 0.01), Vector4(0.78, 0.65, 0.68, 0.12),
-			Vector4(1.02, 0.39, 0.35, 0.08)], 0.0)
+			Vector4(-1.04, 0.32, 0.42, -0.08), Vector4(-0.64, 0.46, 0.82, 0.01),
+			Vector4(-0.46, 0.94, 0.92, 0.06), Vector4(-0.15, 1.00, 0.95, 0.07),
+			Vector4(0.24, 0.91, 0.74, -0.15), Vector4(0.39, 0.63, 0.80, 0.06),
+			Vector4(1.01, 0.48, 0.39, 0.12)], 0.0)
 	return _boulder_mesh
 
 

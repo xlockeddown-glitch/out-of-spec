@@ -175,13 +175,17 @@ func test_drawn_only_and_cheap() -> String:
 		if drawing.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			problem = "%s casts a shadow" % drawing.name
 	# The farthest zoom, over the corners, the edges and two crowded places.
-	var each := Vector2i(_triangles(FarmEdges.foot_mesh()), _triangles(FarmEdges.boulder_mesh()))
+	var each: Dictionary[MultiMesh, int] = {}
+	for drawing: MultiMeshInstance3D in drawings:
+		each[drawing.multimesh] = _triangles(drawing.multimesh.mesh)
 	var turn := Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0))
 	for at: Vector2 in [Vector2(118, 118), Vector2(-118, -118), Vector2(118, 0), Vector2(0, -118), Vector2(20, -80), BiomeData.centre(&"basalt_ridge")]:
 		var seen: Vector3 = Vector3(at.x, 0.0, at.y) * turn
 		edges._seen = [Vector2(seen.x, seen.y).snappedf(FarmEdges.VIEW_STEP_M), Vector2(72.0, 42.0), turn]
 		edges._pack()
-		var count: int = edges._feet_drawn.visible_instance_count * each.x + edges._bank_drawn.visible_instance_count * each.y
+		var count: int = 0
+		for multi: MultiMesh in each:
+			count += multi.visible_instance_count * each[multi]
 		if edges._feet_drawn.visible_instance_count == edges.feet.size() or count > 30000:
 			problem = "%d triangles in view at %s" % [count, at]
 	edges.free()
@@ -259,7 +263,7 @@ static func _eligible(world_seed: int, filler: Array[Dictionary]) -> Array[Vecto
 
 ## What is wrong with the edges drawn for `world_seed`: each place where one belongs has exactly one.
 static func _set_problem(edges: FarmEdges, world_seed: int, places: Array[Vector2]) -> String:
-	if edges.get_children().map(func(child: Node) -> String: return child.name) != ["Feet", "Bank"]:
+	if edges.get_children().map(func(child: Node) -> String: return child.name) != ["Feet", "Bank", "Slabs", "Plates"]:
 		return "Seed %d has the drawings %s" % [world_seed, edges.get_children()]
 	if edges.feet.size() != places.size():
 		return "Seed %d has %d drifts on %d places" % [world_seed, edges.feet.size(), places.size()]
@@ -282,16 +286,23 @@ static func _set_problem(edges: FarmEdges, world_seed: int, places: Array[Vector
 		if DisplayServer.get_name() != "headless" and not edges._feet_drawn.get_instance_transform(slot).is_equal_approx(pose):
 			return "Seed %d draws the drift of %s elsewhere" % [world_seed, places[i]]
 		slot += 1
-	if edges._feet_drawn.visible_instance_count != slot or edges._bank_drawn.visible_instance_count != edges.boulders.size():
-		return "Seed %d draws %d drifts, not %d, and %d boulders" % [world_seed, edges._feet_drawn.visible_instance_count, slot, edges._bank_drawn.visible_instance_count]
-	# The bank is packed in the order it was laid, and nothing in it is ever hidden.
+	if edges._feet_drawn.visible_instance_count != slot:
+		return "Seed %d draws %d drifts, expected %d" % [world_seed, edges._feet_drawn.visible_instance_count, slot]
+	# Each part of the bank is packed in layout order, and nothing in it is ever hidden.
+	var drawings: Array[MultiMesh] = [edges._bank_drawn, edges._slabs_drawn, edges._plates_drawn]
+	var slots: Array[int] = [0, 0, 0]
 	for i: int in edges.boulders.size():
 		var rock: Dictionary = edges.boulders[i]
 		var pose: Transform3D = rock["pose"]
 		if Vector2(pose.origin.x, pose.origin.z).distance_to(rock["at"]) > 0.001 or not pose.basis.get_scale().is_equal_approx(rock["size"]):
 			return "Seed %d has the boulder of %s at %s" % [world_seed, rock["at"], pose]
-		if DisplayServer.get_name() != "headless" and not edges._bank_drawn.get_instance_transform(i).is_equal_approx(pose):
+		var shape: int = rock["shape"]
+		if DisplayServer.get_name() != "headless" and not drawings[shape].get_instance_transform(slots[shape]).is_equal_approx(pose):
 			return "Seed %d draws the boulder of %s elsewhere" % [world_seed, rock["at"]]
+		slots[shape] += 1
+	for shape: int in drawings.size():
+		if drawings[shape].visible_instance_count != slots[shape]:
+			return "Seed %d draws %d rocks of shape %d, expected %d" % [world_seed, drawings[shape].visible_instance_count, shape, slots[shape]]
 	var bank: Array = edges.boulders.map(func(rock: Dictionary) -> Array: return [str(rock["kind"]), Vector2i((rock["at"] as Vector2).floor())])
 	var tops: float = 0.0
 	for rock: Dictionary in edges.boulders:
