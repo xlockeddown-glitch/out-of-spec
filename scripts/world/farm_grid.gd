@@ -36,6 +36,9 @@ const SQUARE_LEAVES_UP_M: float = 0.26
 const SQUARE_CHECK_S: float = 0.5
 ## What Glitches.corners() last said here. The farm day it was last told is GameState.corners_told_day.
 var _corners: String = ""
+var _soil := FieldSoil.new()
+## The soil tiles' top over their cell's middle.
+var _soil_top: float = 0.0
 var _any_square: bool = false
 
 
@@ -45,6 +48,7 @@ func _ready() -> void:
 	elif mesh_library == null:
 		mesh_library = _build_greybox_library()
 	_soften_soil_tiles()
+	_soil.build_clods(self, map_to_local(Vector3i.ZERO).y + _soil_top)
 	_cute_border()
 	_fill_plot()
 	GameState.crops_changed.connect(refresh_crops)
@@ -102,6 +106,9 @@ func takes_work(cell: Vector3i) -> bool:
 func _on_soil_tilled(cell: Vector3i) -> void:
 	if get_cell_item(cell) == Tile.SOIL_UNTILLED:
 		set_cell_item(cell, Tile.SOIL_TILLED)
+		_soil.mark(cell, true)
+		_soil.show_cells()
+		_soil.lay_clods(cell)
 		tile_changed.emit(cell, Tile.SOIL_TILLED)
 
 
@@ -114,6 +121,10 @@ func _fill_plot() -> void:
 	for tilled: Variant in GameState.tilled_cells:
 		if get_cell_item(tilled as Vector3i) == Tile.SOIL_UNTILLED:
 			set_cell_item(tilled as Vector3i, Tile.SOIL_TILLED)
+	for cell: Vector3i in get_used_cells():
+		_soil.mark(cell, get_cell_item(cell) == Tile.SOIL_TILLED)
+		_soil.lay_clods(cell)
+	_soil.show_cells()
 	refresh_crops()
 
 
@@ -247,7 +258,7 @@ func _add_box_item(lib: MeshLibrary, id: int, item_name: String, color: Color) -
 	lib.set_item_mesh(id, mesh)
 
 
-## Replace the voxel tiles on a private library, preserving their surface height.
+## Replace the voxel tiles on a private library with packed soil and with rows, inside the same outer size.
 func _soften_soil_tiles() -> void:
 	mesh_library = mesh_library.duplicate() as MeshLibrary
 	for id: int in [Tile.SOIL_UNTILLED, Tile.SOIL_TILLED]:
@@ -256,27 +267,36 @@ func _soften_soil_tiles() -> void:
 			continue
 		var original := mesh_library.get_item_mesh_transform(id)
 		var bounds: AABB = original * source.get_aabb()
-		# Hairline gap. The old 5 cm crack plus a deep chamfer read as black grid lines.
+		# The hairline between the meshes is closed by the shader, which draws each tile out to its cell's edge.
 		var size := Vector3(cell_size.x - 0.012, bounds.size.y, cell_size.z - 0.012)
-		var mesh := CuteLook.box_mesh(size, 0.07).duplicate() as Mesh
+		var mesh: ArrayMesh = FieldSoil.tile_mesh(id == Tile.SOIL_TILLED, size)
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/shaders/ground.gdshader") as Shader
 		material.set_shader_parameter("cute_amount", 1.0)
 		material.set_shader_parameter("farm_tile", true)
 		material.set_shader_parameter("farm_shade", 0.9 if id == Tile.SOIL_TILLED else 1.0)
+		material.set_shader_parameter("tilled_cells", _soil.texture)
+		material.set_shader_parameter("soil_top", size.y * 0.5)
+		material.set_shader_parameter("furrow_m", FieldSoil.FURROW_M)
+		material.set_shader_parameter("packed_m", FieldSoil.PACKED_M + FieldSoil.WORN_M)
+		material.set_shader_parameter("packed_swell_m", FieldSoil.PACKED_M)
 		mesh.surface_set_material(0, material)
 		mesh_library.set_item_mesh(id, mesh)
+		# Nothing lies under the soil for its shade to fall on.
+		mesh_library.set_item_mesh_cast_shadow(id, RenderingServer.SHADOW_CASTING_SETTING_OFF)
 		# Tops just over the ground, so tyres and boots stand on the soil, not in it.
 		_soil_drop_m = CuteLook.SOIL_DROP_M
+		_soil_top = bounds.end.y - _soil_drop_m
 		mesh_library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, bounds.get_center() + Vector3.DOWN * _soil_drop_m))
 
-## One batch of flattened clay patches, stones and fanned leaves outside the plot.
+## A low lip of earth round the plot, and one batch of stones and fanned leaves outside it.
 func _cute_border() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 357
 	var plot: Rect2i = GameState.PLOT
 	var first := map_to_local(Vector3i(plot.position.x, 0, plot.position.y))
-	var corner := Vector3(first.x - cell_size.x * 0.5, -global_position.y, first.z - cell_size.z * 0.5)
+	var stands: Vector3 = global_position
+	var corner := Vector3(first.x - cell_size.x * 0.5, -stands.y, first.z - cell_size.z * 0.5)
 	var span := Vector3(plot.size.x * cell_size.x, 0, plot.size.y * cell_size.z)
 	var pieces: Array[Transform3D] = []
 	var colors: Array[Color] = []
@@ -292,11 +312,10 @@ func _cute_border() -> void:
 		var distance := 0.0
 		while distance < along.dot(span):
 			var edge := start + along * distance
-			var width := rng.randf_range(0.12, 0.46)
-			# Unit-diameter ellipsoids. The inner edge meets the cell boundary.
-			var patch := Vector3(rng.randf_range(0.7, 1.65), 0.045, width)
-			pieces.append(Transform3D(frame * Basis.from_scale(patch), edge + outward * width * 0.5))
-			colors.append(Color("#C88761").darkened(rng.randf_range(0.0, 0.14)))
+			rng.randf_range(0.12, 0.46)
+			# The lip lies here (FieldSoil.lip_mesh). These throws keep the grass and stones where they were.
+			rng.randf_range(0.7, 1.65)
+			rng.randf_range(0.0, 0.14)
 			var at := edge + outward * rng.randf_range(0.36, 1.15)
 			if rng.randf() < 0.52:
 				for blade: int in range(-2, 3):
@@ -331,3 +350,9 @@ func _cute_border() -> void:
 	border.multimesh = batch
 	border.name = "FieldBorder"
 	add_child(border)
+	var lip := MeshInstance3D.new()
+	lip.name = "FieldLip"
+	lip.mesh = FieldSoil.lip_mesh(Vector2(stands.x + corner.x, stands.z + corner.z), Vector2(span.x, span.z))
+	lip.position = corner
+	lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lip)
