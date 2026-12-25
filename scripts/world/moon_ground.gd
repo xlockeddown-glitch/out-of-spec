@@ -22,13 +22,16 @@ const GRAIN_M := 11.0
 
 ## reach: half of the walked square, m. step: how far apart the points are. edge: where the ground starts to fall
 ## away (a rounded square, `bend` its corners). berm: the bank round a place with a solid rim.
+## sun: the way to the hub's own sun. A place that has one gets MoonGroundForm's craters and drifts.
 const LOOKS: Dictionary = {
 	PHOBOS: { "reach": 34.5, "step": 0.46, "edge": 39.4, "bend": 5.0, "drop": 0.17, "berm": 0.0,
 		"ground": Color(0.285, 0.285, 0.31), "light": Color(0.40, 0.39, 0.405), "hollow": Color(0.135, 0.14, 0.17), "rim": Color(0.53, 0.505, 0.50),
-		"deep": Color(0.03, 0.028, 0.035), "swell": 1.5, "small": 26, "pebbles": 210, "salt": 11 },
+		"deep": Color(0.03, 0.028, 0.035), "swell": 1.5, "small": 26, "pebbles": 210, "salt": 11,
+		"sun": Vector3(0.321, 0.766, 0.557) },
 	DEIMOS: { "reach": 34.5, "step": 0.46, "edge": 39.4, "bend": 5.0, "drop": 0.17, "berm": 0.0,
 		"ground": Color(0.40, 0.415, 0.445), "light": Color(0.50, 0.50, 0.505), "hollow": Color(0.265, 0.28, 0.33), "rim": Color(0.60, 0.575, 0.54),
-		"deep": Color(0.035, 0.038, 0.05), "swell": 1.9, "small": 14, "pebbles": 130, "salt": 23 },
+		"deep": Color(0.035, 0.038, 0.05), "swell": 1.9, "small": 14, "pebbles": 130, "salt": 23,
+		"sun": Vector3(-0.314, 0.669, 0.673) },
 	BELT: { "reach": 24.2, "step": 0.40, "edge": 27.0, "bend": 7.0, "drop": 0.26, "berm": 1.25,
 		"ground": Color(0.33, 0.285, 0.255), "light": Color(0.45, 0.385, 0.33), "hollow": Color(0.165, 0.145, 0.145), "rim": Color(0.55, 0.46, 0.385),
 		"deep": Color(0.03, 0.026, 0.028), "swell": 1.6, "small": 18, "pebbles": 240, "salt": 37 },
@@ -162,6 +165,11 @@ static func _court(x: float, z: float, ragged: float) -> float:
 	return pow(pow(u, 3.2) + pow(v, 3.2), 1.0 / 3.2) + ragged * 0.22
 
 
+## How high the walked ground lies for a form of `form` m.
+static func walked(form: float) -> float:
+	return clampf(form / BOOST - 0.02, WALK_LOW_M, WALK_HIGH_M)
+
+
 static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vector3]) -> ArrayMesh:
 	var look: Dictionary = LOOKS[place]
 	var reach: float = look["reach"]
@@ -171,19 +179,26 @@ static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vecto
 	var n: int = axis.size()
 	var broad: FastNoiseLite = _noise(salt, 0.035)
 	var fine: FastNoiseLite = _noise(salt + 1, 0.16)
-	# The form (m, as deep as it looks), how much of it is hollow, rim and laid dust.
+	# The form (m, as deep as it looks), how much of it is hollow and rim.
+	var worn: bool = look.has("sun")
+	var field := MoonGroundForm.Field.new(axis, reach) if worn else null
 	var form := PackedFloat32Array()
 	var hollow := PackedFloat32Array()
 	var rim := PackedFloat32Array()
-	var tan_dust := PackedFloat32Array()
 	form.resize(n * n)
 	hollow.resize(n * n)
 	rim.resize(n * n)
+	var tan_dust := PackedFloat32Array()  # how much laid dust covers a point, and how light and thick it lies
+	var heap := PackedFloat32Array()
 	tan_dust.resize(n * n)
+	heap.resize(n * n)
+	var grit := PackedFloat32Array()
+	grit.resize(n * n)
 	var swell: float = look["swell"]
 	for j: int in n:
 		for i: int in n:
-			form[j * n + i] = swell * broad.get_noise_2d(axis[i], axis[j]) + 0.16 * fine.get_noise_2d(axis[i], axis[j])
+			grit[j * n + i] = fine.get_noise_2d(axis[i], axis[j])
+			form[j * n + i] = swell * broad.get_noise_2d(axis[i], axis[j]) + 0.16 * grit[j * n + i]
 	# The planned craters, then a few small ones of the ground's own.
 	var bowls: Array[Vector3] = pits.duplicate()
 	var rng := RandomNumberGenerator.new()
@@ -192,27 +207,23 @@ static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vecto
 		var small := Vector3(rng.randf_range(-reach, reach), rng.randf_range(-reach, reach), lerpf(1.1, 2.4, pow(rng.randf(), 2.0)))
 		if place != BELT or not COURT.has_point(Vector2(small.x, small.y)):
 			bowls.append(small)
-	for bowl: Vector3 in bowls:
-		var deep: float = 0.44 * bowl.z
-		for j: int in range(axis.bsearch(bowl.y - bowl.z * 1.7), axis.bsearch(bowl.y + bowl.z * 1.7)):
-			for i: int in range(axis.bsearch(bowl.x - bowl.z * 1.7), axis.bsearch(bowl.x + bowl.z * 1.7)):
-				var off: float = Vector2(axis[i] - bowl.x, axis[j] - bowl.y).length() / bowl.z
-				off *= 1.0 + 0.10 * fine.get_noise_2d(axis[i] * 1.6 + 40.0, axis[j] * 1.6)
-				var k: int = j * n + i
-				var lip: float = exp(-pow((off - 1.06) / 0.14, 2.0))
-				form[k] += deep * (-1.0 + smoothstep(0.32, 1.0, off)) + 0.36 * deep * lip
-				hollow[k] = maxf(hollow[k], 1.0 - smoothstep(0.70, 0.95, off))
-				rim[k] = maxf(rim[k], lip)
-	for pool: Vector3 in dust:
-		var wide: float = pool.z * 1.5
-		for j: int in range(axis.bsearch(pool.y - wide), axis.bsearch(pool.y + wide)):
-			for i: int in range(axis.bsearch(pool.x - wide), axis.bsearch(pool.x + wide)):
-				var off: float = Vector2(axis[i] - pool.x, axis[j] - pool.y).length() / pool.z
-				off += 0.36 * broad.get_noise_2d(axis[i] * 3.0 + 90.0, axis[j] * 3.0)
-				var k: int = j * n + i
-				var much: float = 1.0 - smoothstep(0.92, 1.03, off)
-				tan_dust[k] = maxf(tan_dust[k], much)
-				form[k] += 0.42 * much
+	if worn:
+		for i: int in bowls.size():
+			MoonGroundForm.crater(field, bowls[i], look["sun"], 1.0 if i < pits.size() else 0.5, fine)
+		for pool: Vector3 in dust:
+			MoonGroundForm.drift(axis, tan_dust, heap, form, pool, broad, fine)
+	else:
+		for bowl: Vector3 in bowls:
+			var deep: float = 0.44 * bowl.z
+			for j: int in range(axis.bsearch(bowl.y - bowl.z * 1.7), axis.bsearch(bowl.y + bowl.z * 1.7)):
+				for i: int in range(axis.bsearch(bowl.x - bowl.z * 1.7), axis.bsearch(bowl.x + bowl.z * 1.7)):
+					var off: float = Vector2(axis[i] - bowl.x, axis[j] - bowl.y).length() / bowl.z
+					off *= 1.0 + 0.10 * fine.get_noise_2d(axis[i] * 1.6 + 40.0, axis[j] * 1.6)
+					var k: int = j * n + i
+					var lip: float = exp(-pow((off - 1.06) / 0.14, 2.0))
+					form[k] += deep * (-1.0 + smoothstep(0.32, 1.0, off)) + 0.36 * deep * lip
+					hollow[k] = maxf(hollow[k], 1.0 - smoothstep(0.70, 0.95, off))
+					rim[k] = maxf(rim[k], lip)
 	if place == PHOBOS:
 		for j: int in n:
 			for i: int in n:
@@ -232,6 +243,10 @@ static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vecto
 	verts.resize(n * n)
 	light.resize(n * n)
 	tints.resize(n * n)
+	var bare := PackedColorArray()  # the tint and the form without craters
+	var level := PackedFloat32Array()
+	bare.resize(n * n)
+	level.resize(n * n)
 	var bend: float = look["bend"]
 	var berm: float = look["berm"]
 	var ground: Color = look["ground"]
@@ -241,7 +256,7 @@ static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vecto
 			var k: int = j * n + i
 			var x: float = axis[i]
 			var z: float = axis[j]
-			var rough: float = fine.get_noise_2d(x, z)
+			var rough: float = grit[k]
 			var wide: float = broad.get_noise_2d(x + 200.0, z)
 			var f: float = form[k]
 			var tint: Color = ground.lerp(bright, smoothstep(-0.40, 0.55, wide + 0.6 * rough))
@@ -255,20 +270,28 @@ static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vecto
 				else:
 					f = lerpf(f, 0.22 * f + 0.10, on) + 0.10 * shore
 					tint = tint.lerp(PACKED.lightened(0.10 * wide).darkened(maxf(0.0, -0.25 * rough)), 0.86 * on)
-			tint = tint.lerp(TAN.lerp(TAN_LIGHT, smoothstep(-0.2, 0.3, rough + wide)), 0.94 * tan_dust[k])
 			tint = tint.lerp(look["hollow"], 0.55 * hollow[k]).lerp(look["rim"], 0.70 * rim[k])
 			tint = tint.darkened(clampf(-0.30 * rough, 0.0, 0.18))
-			var walked: float = clampf(f / BOOST - 0.02, WALK_LOW_M, WALK_HIGH_M)
+			if worn:
+				var at_field: int = (j * field.wide + i) * 2
+				if tan_dust[k] > 0.0:
+					tint = tint.lerp(TAN.lerp(TAN_LIGHT, heap[k]), tan_dust[k])
+				bare[k] = tint
+				level[k] = f
+				if field.crest[at_field] > 0.0:  # a crater reaches here
+					tint = MoonGroundForm.paint(field, at_field, tint, look)
+					f += field.form[at_field]
+			var low: float = walked(f)
 			var apart: float = maxf(absf(x), absf(z)) - reach
-			var y: float = walked
+			var y: float = low
 			var seen: float = f
 			if apart > 0.0:
 				var free: float = smoothstep(0.0, 1.6, apart)
 				var bank: float = berm * (0.92 + 1.1 * broad.get_noise_2d(x * 2.6, z * 2.6)) * smoothstep(0.0, 1.35, apart)
 				var out: float = pow(pow(absf(x), bend) + pow(absf(z), bend), 1.0 / bend) + 3.0 * broad.get_noise_2d(x * 0.8 + 70.0, z * 0.8)
 				var fall: float = maxf(0.0, out - edge)
-				y = lerpf(walked, f * 0.8 * exp(-fall * 0.25), free) + bank - float(look["drop"]) * fall * fall
-				seen = lerpf(f, y, free)
+				y = lerpf(low, f * 0.8 * exp(-fall * 0.25), free) + bank - float(look["drop"]) * fall * fall
+				seen = lerpf(seen, y, free)
 				if berm > 0.0:
 					tint = tint.lerp(bright if place == BELT else look["rim"], 0.5 * clampf(bank, 0.0, 1.0))
 				tint = tint.lerp(look["deep"], smoothstep(0.0, 7.5, fall))
@@ -286,7 +309,10 @@ static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vecto
 			normals[j * n + i] = Vector3(-(light[j * n + i1] - light[j * n + i0]) / (axis[i1] - axis[i0]), 1.0,
 					-(light[j1 * n + i] - light[j0 * n + i]) / (axis[j1] - axis[j0])).normalized()
 	var index := PackedInt32Array()
-	_weave(index, n, n)
+	if worn:
+		MoonGroundForm.weave(verts, normals, tints, index, field, bare, level, look)
+	else:
+		_weave(index, n, n)
 	# Stones and cracks lie on the same mesh, so all of it is one draw.
 	var stones := 0
 	while stones < int(look["pebbles"]):
@@ -296,6 +322,8 @@ static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vecto
 		if place == ICE and _court(at.x, at.y, 0.0) < 1.12:
 			continue
 		_stone(verts, normals, tints, index, Vector3(at.x, -0.02, at.y), size, ground.lerp(look["rim"], rng.randf_range(0.15, 0.8)), rng)
+	for pool: Vector3 in dust:
+		MoonGroundForm.grains(verts, normals, tints, index, axis, tan_dust, pool, TAN, reach)
 	if place == ICE:
 		for _k: int in 9:
 			var from := Vector2(rng.randf_range(-13.0, 9.0), rng.randf_range(-8.0, 8.0))
