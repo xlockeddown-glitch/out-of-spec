@@ -72,10 +72,6 @@ const FLAME_M: float = 2.6
 const COUNT_SCALE: float = 3.4
 ## The reading is longer than a count, so it is drawn smaller to stay on a screen at the terminal.
 const READING_SCALE: float = 2.2
-const VOXEL_M: float = 0.2
-const STEEL := Color(0.62, 0.64, 0.66)
-const STEEL_DARK := Color(0.3, 0.32, 0.35)
-const RUST := Color(0.66, 0.36, 0.24)
 const DUST := Color(0.8, 0.6, 0.46)
 const SMOKE := Color(0.9, 0.87, 0.82)
 ## The pad lights' own warm glow.
@@ -382,10 +378,7 @@ func _far_at(along: float) -> Vector3:
 static func build_rocket(with_seal: bool = false) -> Node3D:
 	var rocket := Node3D.new()
 	rocket.name = "Rocket"
-	if CuteLook.enabled():
-		_cute_rocket(rocket)
-	else:
-		_voxel_rocket(rocket)
+	_shape_rocket(rocket)
 	if with_seal:
 		_orange_seal(rocket)
 	return rocket
@@ -399,12 +392,8 @@ static func _orange_seal(rocket: Node3D) -> void:
 	dot.position = Vector3.UP * (FOOT_M + HULL_M * 0.27) + side * HULL_RADIUS_M * 0.97
 	dot.rotation.y = PI * 0.25
 	rocket.add_child(dot)
-	if CuteLook.enabled():
-		CuteProps.round_part(dot, Vector3.ZERO, SEAL_RADIUS_M, 0.1, SEAL_ORANGE).rotation.x = PI * 0.5
-		CuteProps.round_part(dot, Vector3.BACK * 0.04, SEAL_RADIUS_M * 0.55, 0.1, SEAL_MARK).rotation.x = PI * 0.5
-	else:
-		dot.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.6, 0.6, 0.12)), Vector3.ZERO, TunnelLook.flat_mat(SEAL_ORANGE)))
-		dot.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.28, 0.28, 0.12)), Vector3.BACK * 0.04, TunnelLook.flat_mat(SEAL_MARK)))
+	CuteProps.round_part(dot, Vector3.ZERO, SEAL_RADIUS_M, 0.1, SEAL_ORANGE).rotation.x = PI * 0.5
+	CuteProps.round_part(dot, Vector3.BACK * 0.04, SEAL_RADIUS_M * 0.55, 0.1, SEAL_MARK).rotation.x = PI * 0.5
 
 
 ## The crate went up sealed: the farm's saved seal, read now.
@@ -412,7 +401,7 @@ func sealed() -> bool:
 	return str((farm.get(&"larder_state") as Dictionary).get("seal", "")) != ""
 
 
-static func _cute_rocket(rocket: Node3D) -> void:
+static func _shape_rocket(rocket: Node3D) -> void:
 	var r: float = HULL_RADIUS_M
 	var middle: float = FOOT_M + HULL_M * 0.5
 	var top: float = FOOT_M + HULL_M
@@ -443,43 +432,6 @@ static func _cute_rocket(rocket: Node3D) -> void:
 		CuteProps.round_part(fin, Vector3(r + 0.62, 0.16, 0.0), 0.22, 0.32, CuteProps.INK, true)
 
 
-static func _voxel_rocket(rocket: Node3D) -> void:
-	var voxels: Dictionary[Vector3i, Color] = {}
-	var hull: int = roundi((FOOT_M + HULL_M) / VOXEL_M)
-	var foot: int = roundi(FOOT_M / VOXEL_M)
-	var high: int = hull + 6
-	for y: int in range(foot - 1, high):
-		var radius: float = HULL_RADIUS_M / VOXEL_M
-		var tone: Color = STEEL
-		if y < foot:
-			radius *= 0.6
-			tone = STEEL_DARK
-		elif y >= hull:
-			radius *= sqrt(1.0 - float(y - hull) / 6.5)
-			tone = RUST
-		elif y == foot or y == hull - 1:
-			tone = STEEL_DARK
-		elif y in [hull - 9, hull - 7]:
-			tone = Color.WHITE
-		for x: int in range(-5, 5):
-			for z: int in range(-5, 5):
-				if Vector2(x + 0.5, z + 0.5).length() <= radius:
-					voxels[Vector3i(x, y, z)] = tone
-	# Four fins down to the slab, two voxels thick.
-	for y: int in foot + 5:
-		for out: int in range(3, 7 if y < foot + 2 else 5):
-			for wide: int in [-1, 0]:
-				for cell: Vector3i in [Vector3i(out, y, wide), Vector3i(-out - 1, y, wide), Vector3i(wide, y, out), Vector3i(wide, y, -out - 1)]:
-					if not voxels.has(cell):
-						voxels[cell] = RUST
-	var body := MeshInstance3D.new()
-	body.name = "Hull"
-	body.mesh = VoxelRock.mesh_from(voxels, Vector3.ONE * VOXEL_M)
-	body.material_override = VoxelRock.material()
-	body.position.y = high * VOXEL_M * 0.5
-	rocket.add_child(body)
-
-
 ## Hangs under the nozzle, point down.
 static func _build_flame() -> Node3D:
 	var flame := Node3D.new()
@@ -491,7 +443,7 @@ static func _build_flame() -> Node3D:
 		cone.top_radius = HULL_RADIUS_M * 0.6 * size
 		cone.bottom_radius = 0.02
 		cone.height = FLAME_M * size
-		cone.radial_segments = 16 if CuteLook.enabled() else 4
+		cone.radial_segments = 16
 		var part := TunnelLook.part(cone, Vector3.DOWN * FLAME_M * size * 0.5, TunnelLook.glow_mat(CuteLook.CREAM if core else FLAME, 2.2))
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if core:
@@ -501,19 +453,14 @@ static func _build_flame() -> Node3D:
 	return flame
 
 
-## Solid puffs that swell and shrink away: balls in the cute look, cubes in the classic one.
+## Solid balls that swell and shrink away.
 static func _puffs(title: String, amount: int, tint: Color, size_m: float) -> CPUParticles3D:
-	var mesh: PrimitiveMesh
-	if CuteLook.enabled():
-		var ball := SphereMesh.new()
-		ball.radius = size_m
-		ball.height = size_m * 2.0
-		ball.radial_segments = 12
-		ball.rings = 6
-		mesh = ball
-	else:
-		mesh = TunnelLook.box(Vector3.ONE * size_m * 1.5)
-	mesh.material = TunnelLook.flat_mat(tint)
+	var ball := SphereMesh.new()
+	ball.radius = size_m
+	ball.height = size_m * 2.0
+	ball.radial_segments = 12
+	ball.rings = 6
+	ball.material = TunnelLook.flat_mat(tint)
 	var swell := Curve.new()
 	swell.add_point(Vector2(0.0, 0.45))
 	swell.add_point(Vector2(0.25, 1.0))
@@ -523,7 +470,7 @@ static func _puffs(title: String, amount: int, tint: Color, size_m: float) -> CP
 	puffs.emitting = false
 	puffs.amount = amount
 	puffs.lifetime = PUFF_LIFE_S
-	puffs.mesh = mesh
+	puffs.mesh = ball
 	puffs.local_coords = false
 	puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	puffs.direction = Vector3.DOWN
