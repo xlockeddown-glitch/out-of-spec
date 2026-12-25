@@ -1,4 +1,6 @@
 """Checks for the cute creature sheets and builder (Lane 358)."""
+import hashlib
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -6,6 +8,8 @@ import pytest
 
 import build_cute_creatures as cc
 import build_models as bm
+
+CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json").read_text(encoding="utf-8"))
 
 # Shipped footprint (w, h, d) in voxels from the original sheets, and how far the cute size
 # may differ. Hen/rabbit/goat stay within ~25 %; the tarantula is 1 voxel taller on a 3-voxel base.
@@ -38,7 +42,11 @@ def test_model_non_empty_and_fits_bounds(name):
 
 def test_sheets_match_original_names():
     assert set(cc.NAMES) == set(SHIPPED_SIZE)
-    assert all((cc.SHIPPED / f"{n}.glb").exists() for n in cc.NAMES)
+    assert set(cc.NAMES) <= set(CONTRACTS)
+    for n in cc.NAMES:
+        cute_bytes = (cc.DEFAULT_OUT / f"{n}.glb").read_bytes()
+        assert hashlib.sha256(cute_bytes).hexdigest() != CONTRACTS[n]["sha256"], n
+        assert CONTRACTS[n]["parts"] == [cc.PART], n
     assert cc.SHEET_DIR.name == "sheets_cute"
 
 

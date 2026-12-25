@@ -10,6 +10,7 @@ import sys
 
 import numpy as np
 
+import build_models as bm
 from cute_mesh_glb import MeshModel
 from voxlib import Model, _FACES
 
@@ -578,7 +579,7 @@ def coffee_vendor():
     return m
 
 
-def source_sheet(m):
+def source_sheet(m, folder=None):
     """Layer tokens follow the same axes as the .vox, preserving part names."""
     lo, hi = m.bounds()
     keys = sorted(set(m.voxels.values()))
@@ -593,12 +594,19 @@ def source_sheet(m):
         for z in range(hi[2], lo[2]-1, -1):
             cells = [tokens.get(m.voxels.get((x, y, z)), "..") for x in range(hi[0], lo[0]-1, -1)]
             lines.append(f"Y={z-lo[2]:02d}  " + " ".join(cells))
-    path = Path(__file__).parent / "sheets" / (m.name+".txt")
+    sheet_dir = Path(__file__).parent / "sheets" if folder is None else Path(folder)
+    sheet_dir.mkdir(parents=True, exist_ok=True)
+    path = sheet_dir / (m.name+".txt")
     path.write_text("\n".join(lines)+"\n", encoding="utf-8")
 
 
-def export(m):
+def export(m, out=None):
     """Close each part independently, including the hidden faces behind lamps."""
+    explicit_out = out is not None
+    target = OUT if out is None else Path(out)
+    if bm.skip_contracted(m.name, target, explicit_out):
+        print(f"Skipped {m.name} (has model contract)")
+        return
     mesh = MeshModel(m.name)
     mesh.glass_parts = m.glass_parts
     groups = defaultdict(lambda: ([], [], []))
@@ -624,10 +632,11 @@ def export(m):
             xz = p[:, ::2]
             xz *= np.minimum(1., 2.5 / np.maximum(1., np.linalg.norm(xz, axis=1)))[:, None]
         mesh.add(part, color, (p, n, f))
-    mesh.write_glb(OUT / (m.name + ".glb"))
-    (OUT / "source").mkdir(exist_ok=True)
-    m.write_vox(OUT / "source" / (m.name + ".vox"))
-    source_sheet(m)
+    target.mkdir(parents=True, exist_ok=True)
+    mesh.write_glb(target / (m.name + ".glb"))
+    (target / "source").mkdir(parents=True, exist_ok=True)
+    m.write_vox(target / "source" / (m.name + ".vox"))
+    source_sheet(m, None if target.resolve() == OUT.resolve() else target / "sheets")
 
 
 def preview_sheet(truck, wheel):
@@ -652,9 +661,14 @@ def preview_sheet(truck, wheel):
     sheet.save(Path(__file__).parent / "sheets/coffee.png")
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    out, explicit_out, rest = bm.parse_out_arg(argv, OUT)
     models = coffee_truck(), coffee_wheel()
     for model in (*models, coffee_vendor(), coffee_cup(), coffee_stop()):
-        export(model)
-    if "--preview" in sys.argv:
+        export(model, out if explicit_out else None)
+    if "--preview" in rest:
         preview_sheet(*models)
+
+
+if __name__ == "__main__":
+    main()

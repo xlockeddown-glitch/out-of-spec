@@ -8,14 +8,17 @@ These are first passes built from the spec, not final art.
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from voxlib import Model  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+ASSETS = ROOT / "assets"
 OUT = ROOT / "assets" / "voxels"
 
 # Semantic palette (docs/art/voxel_models.md)
@@ -1295,22 +1298,59 @@ MODELS = [
 ]
 
 
+@lru_cache(maxsize=1)
+def contracted_models() -> frozenset[str]:
+    path = Path(__file__).resolve().parent / "model_contracts.json"
+    return frozenset(json.loads(path.read_text(encoding="utf-8")))
+
+
+def inside_assets(path: Path) -> bool:
+    resolved = Path(path).resolve()
+    assets = ASSETS.resolve()
+    return resolved == assets or assets in resolved.parents
+
+
+def parse_out_arg(argv: list[str] | None, default: Path) -> tuple[Path, bool, list[str]]:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if "--out" not in args:
+        return default, False, args
+    i = args.index("--out")
+    if i + 1 >= len(args):
+        sys.exit("--out needs a folder")
+    out = Path(args[i + 1])
+    del args[i:i + 2]
+    return out, True, args
+
+
+def skip_contracted(name: str, out: Path, explicit_out: bool = True) -> bool:
+    return name in contracted_models() and (not explicit_out or inside_assets(out))
+
+
 def _metres(value: float) -> str:
     """0.025 -> "0.025", 2.0 -> "2"."""
     return f"{value:.3f}".rstrip("0").rstrip(".")
 
 
-def main() -> None:
-    (OUT / "source").mkdir(parents=True, exist_ok=True)
+def main(argv: list[str] | None = None) -> None:
+    out, explicit_out, rest = parse_out_arg(argv, OUT)
+    if rest:
+        sys.exit(f"unexpected arguments: {' '.join(rest)}")
+    skipped: list[str] = []
     for build, voxel_m in MODELS:
         m = build()
+        if skip_contracted(m.name, out, explicit_out):
+            skipped.append(m.name)
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
         bordered = 0 if m.name in BORDER_SKIP else m.border_lit(SHADOW, BORDER_MAX_PART_VOXELS)
-        m.write_glb(OUT / f"{m.name}.glb")
-        m.write_vox(OUT / "source" / f"{m.name}.vox")
+        m.write_glb(out / f"{m.name}.glb")
+        m.write_vox(out / "source" / f"{m.name}.vox")
         w, h, d = m.size()
         print(f"{m.name:13} {w:3} x {h:3} x {d:3} voxels = "
               f"{_metres(w * voxel_m)} m x {_metres(h * voxel_m)} m x {_metres(d * voxel_m)} m, "
               f"{len(m.voxels):5} voxels, {len(m.colors()):2} colors, {bordered:3} bordered")
+    if skipped:
+        print(f"Skipped {len(skipped)} contracted models: {', '.join(skipped)}")
 
 
 if __name__ == "__main__":

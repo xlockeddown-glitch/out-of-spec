@@ -1,4 +1,5 @@
 """Rebuild the tractor fuel props with python tools/voxgen/build_fuel.py."""
+import build_models as bm
 from build_models import OUT, SHADOW
 from voxlib import Model
 
@@ -258,9 +259,18 @@ def prover_can() -> Model:
     return m
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    out, explicit_out, _ = bm.parse_out_arg(argv, OUT)
     for model in (fuel_can(), fuel_dipstick(), bram_fuel_stand(),
                   farm_fuel_tank(), farm_fuel_pump(), prover_can()):
-        model.write_glb(OUT / f"{model.name}.glb")
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        if bm.skip_contracted(model.name, out, explicit_out):
+            print(f"Skipped {model.name} (has model contract)")
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        model.write_glb(out / f"{model.name}.glb")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, model.size())
+
+
+if __name__ == "__main__":
+    main()

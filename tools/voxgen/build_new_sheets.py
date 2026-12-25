@@ -33,24 +33,22 @@ def palette(name: str) -> tuple[dict[str, str], dict[str, str]]:
     return colors, parts
 
 
-def main() -> None:
-    args = sys.argv[1:]
-    out = bm.OUT
-    if "--out" in args:
-        i = args.index("--out")
-        if i + 1 >= len(args):
-            sys.exit("--out needs a folder")
-        out = Path(args[i + 1])
-        del args[i:i + 2]
-    (out / "source").mkdir(parents=True, exist_ok=True)
+def main(argv: list[str] | None = None) -> None:
+    out, explicit_out, args = bm.parse_out_arg(argv, bm.OUT)
     failed = 0
+    skipped: list[str] = []
     for arg in args:
         name, _, scale = arg.partition(":")
         voxel_m = float(scale) if scale else 0.1
+        if bm.skip_contracted(name, out, explicit_out):
+            skipped.append(name)
+            print(f"SKIP {name}: has model contract")
+            continue
         try:
             colors, parts = palette(name)
             m = bm.prop_sheet(name, colors, "prop", parts)
             m.border_lit(bm.SHADOW, bm.BORDER_MAX_PART_VOXELS)
+            (out / "source").mkdir(parents=True, exist_ok=True)
             m.write_glb(out / f"{name}.glb")
             m.write_vox(out / "source" / f"{name}.vox")
             w, h, d = m.size()
