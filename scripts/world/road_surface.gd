@@ -1,18 +1,13 @@
 class_name RoadSurface
 extends Node3D
-## Cute play bakes one distance field onto the ground. The original look
-## and shaderless previews use ribbons.
-## A crisp road surface (slice 317): one flat-coloured ribbon along every road line
-## (BiomeData.road_lines()), so a road reads with sharp edges at any zoom instead of the
-## 1 m vertex-colour blur under it. Across the road, from the middle out: the sand body,
-## a darker edge line just inside each edge, and a lighter kerb strip just outside it.
-## Each band has its own vertices, so the colours meet in a hard line.
-## The ribbon follows the ground (Terrain.height) every STEP_M along and at most STEP_M
-## across, lifted a few cm so it never z-fights; where two roads meet the bodies sit
-## highest, so one road's body covers the other's lines.
-## Display only: no collision, no shadows, no height change, nothing saved or sent. It
-## uses the ground's own material, so it lights and takes the season tint like the ground.
-## A quad over a dug cell is left out, so a pit beside the road shows as a pit.
+## The roads. The game bakes one distance field onto the ground's own shader, so roads, plazas
+## and doorsteps are painted there and this node draws nothing itself.
+## A ground without a shader (a preview, or a missing one) gets ribbons instead: one along
+## every road line (BiomeData.road_lines()), sand in the middle with a darker rim, round at
+## both ends. A ribbon follows the ground (Terrain.height) every STEP_M along, crowned a few
+## cm over it so it never z-fights.
+## Display only: no collision, no shadows, no height change, nothing saved or sent.
+## A dug cell is left out of the field and of a ribbon, so a pit beside the road shows as a pit.
 ## All sizes and colours [PLACEHOLDER].
 
 ## A quarter-metre field on the ground itself. Expand every stroke by 0.7 m,
@@ -24,27 +19,14 @@ const ORIGIN := Vector2.ONE * Terrain.HALF_M
 const SWEEP: int = ceili((FILLET_M + 0.5) * SCALE)
 
 const STEP_M: float = 0.5
-const EDGE_LINE_M: float = 0.15
-const KERB_M: float = 0.25
-## How far each band sits over the ground.
+## The road's lift over the ground. line_mesh crowns it: more in the middle, less at the edges.
 const BODY_LIFT_M: float = 0.05
-const LINE_LIFT_M: float = 0.045
-const KERB_LIFT_M: float = 0.035
-## Vertex colours in the ground's own space (TerrainGround tints, times the shader base).
-## Zero alpha keeps the ground shader's surface detail off every band.
-const BODY_TINT: Color = TerrainGround.ROAD_TINT
-const LINE_TINT := Color(0.56, 0.42, 0.24, 0.0)
-const KERB_TINT := Color(0.84, 0.72, 0.5, 0.0)
 const RIM_AT_M: float = BiomeData.ROAD_HALF_M * 0.84
 const BODY_AT_M: float = BiomeData.ROAD_HALF_M * (1.16 / 1.5)
 const CAP_STEPS: int = 6
-## The sharpest corner mitre stretch at a waypoint.
-const MITRE_MAX: float = 1.4
-
-## The ground's material; left empty, the sibling Ground's is used.
+## The sibling Ground's material, once it is ready. Set it only where there is no Ground.
 var material: Material
 var _ground: TerrainGround
-var _cute: bool
 var _cuts: Image
 var _mask: ImageTexture
 
@@ -53,58 +35,21 @@ var _lines: Array[Array] = []
 
 
 ## The bands across a road as [from, to, lift, tint], from one side to the other.
-static func bands(cute: bool) -> Array[Array]:
+static func bands() -> Array[Array]:
 	var half: float = BiomeData.ROAD_HALF_M
-	if cute:
-		return [[-half, half, BODY_LIFT_M, CuteLook.SAND.srgb_to_linear()]]
-	var inner: float = half - EDGE_LINE_M
-	return [
-		[-half - KERB_M, -half, KERB_LIFT_M, KERB_TINT],
-		[-half, -inner, LINE_LIFT_M, LINE_TINT],
-		[-inner, inner, BODY_LIFT_M, BODY_TINT],
-		[inner, half, LINE_LIFT_M, LINE_TINT],
-		[half, half + KERB_M, KERB_LIFT_M, KERB_TINT],
-	]
+	return [[-half, half, BODY_LIFT_M, CuteLook.SAND.srgb_to_linear()]]
 
 
 ## BiomeData.segment_gap clamps to both endpoints, so the half-width clearance
 ## around a finite segment already includes both semicircular caps.
-static func reach_m(cute: bool) -> float:
-	return BiomeData.ROAD_HALF_M if cute else BiomeData.ROAD_HALF_M + KERB_M
+static func reach_m() -> float:
+	return BiomeData.ROAD_HALF_M
 
 
-## The across offsets of every column edge, band by band (each band split to <= STEP_M).
-static func _columns(band: Array) -> PackedFloat32Array:
-	var from: float = band[0]
-	var to: float = band[1]
-	var count: int = maxi(1, ceili((to - from) / STEP_M - 0.001))
-	var out := PackedFloat32Array()
-	for k: int in count + 1:
-		out.append(lerpf(from, to, float(k) / count))
-	return out
-
-
-## A line resampled every STEP_M or less, keeping its waypoints, as [point, side] pairs:
-## `side` is the unit across vector, stretched at a waypoint so the bands keep their width.
-static func samples(line: Array, cute: bool) -> Array[Array]:
-	var out: Array[Array] = []
-	if cute:
-		return _rounded_samples(line)
-	var count: int = line.size()
-	if count < 2:
-		return out
-	for i: int in count - 1:
-		var a: Vector2 = line[i]
-		var b: Vector2 = line[i + 1]
-		var steps: int = maxi(1, ceili(a.distance_to(b) / STEP_M))
-		var last: int = steps if i == count - 2 else steps - 1
-		for k: int in range(0, last + 1):
-			var at: Vector2 = a.lerp(b, float(k) / steps)
-			var side: Vector2 = (b - a).normalized().orthogonal()
-			if k == 0 and i > 0:
-				side = _mitre(line[i - 1], a, b)
-			out.append([at, side])
-	return out
+## A line resampled every STEP_M or less with its bends rounded, as [point, side] pairs:
+## `side` is the unit across vector.
+static func samples(line: Array) -> Array[Array]:
+	return _rounded_samples(line)
 
 
 ## Tangent arcs trimmed to leave room for the next bend on short segments.
@@ -166,15 +111,6 @@ static func _capped_rows(rows: Array[Array]) -> Array[Array]:
 	return result
 
 
-static func _mitre(before: Vector2, at: Vector2, after: Vector2) -> Vector2:
-	var one: Vector2 = (at - before).normalized().orthogonal()
-	var two: Vector2 = (after - at).normalized().orthogonal()
-	var middle: Vector2 = (one + two).normalized()
-	if middle == Vector2.ZERO:
-		return two
-	return middle / maxf(middle.dot(two), 1.0 / MITRE_MAX)
-
-
 ## The shown ground's height at `at`: TerrainGround's own triangles over its 1 m points
 ## (each square split from (x+1, z) to (x, z+1)), so the lift is measured from the
 ## surface actually drawn. `cache` keeps point heights between calls.
@@ -208,15 +144,16 @@ static func pad_rects() -> Array[Rect2]:
 
 ## One road line's ribbon, its quads over `dug` cells or a marker pad left out. Null when
 ## nothing shows.
-static func line_mesh(line: Array, dug: Dictionary[Vector2i, int], ground: TerrainGround, cute: bool) -> ArrayMesh:
-	var rows: Array[Array] = samples(line, cute)
+static func line_mesh(line: Array, dug: Dictionary[Vector2i, int], ground: TerrainGround) -> ArrayMesh:
+	var rows: Array[Array] = samples(line)
 	if rows.size() < 2:
 		return null
 	var cache: Dictionary[Vector2i, float] = {}
 	var bounds := Rect2(line[0], Vector2.ZERO)
 	for point: Vector2 in line:
 		bounds = bounds.expand(point)
-	bounds = bounds.grow(reach_m(cute) * MITRE_MAX)
+	# A little past the edge, so no pad the road only touches is missed.
+	bounds = bounds.grow(reach_m() + 0.1)
 	var pads: Array[Rect2] = []
 	for pad: Rect2 in pad_rects():
 		if pad.intersects(bounds, true):
@@ -224,16 +161,12 @@ static func line_mesh(line: Array, dug: Dictionary[Vector2i, int], ground: Terra
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var tints := PackedColorArray()
-	if cute:
-		rows = _capped_rows(rows)
+	rows = _capped_rows(rows)
 	var rim: Color = CuteLook.RIM.srgb_to_linear()
 	var coverage := PackedVector2Array()
-	for band: Array in bands(cute):
-		var across: PackedFloat32Array = _columns(band)
-		if cute:
-			var half: float = BiomeData.ROAD_HALF_M
-			across = PackedFloat32Array([-half, -RIM_AT_M, -BODY_AT_M, -half * 0.3, 0.0, half * 0.3, BODY_AT_M, RIM_AT_M, half])
-		var lift: float = band[2]
+	var half: float = BiomeData.ROAD_HALF_M
+	for band: Array in bands():
+		var across := PackedFloat32Array([band[0], -RIM_AT_M, -BODY_AT_M, -half * 0.3, 0.0, half * 0.3, BODY_AT_M, RIM_AT_M, band[1]])
 		var tint: Color = band[3]
 		var previous := PackedVector3Array()
 		for row: Array in rows:
@@ -247,26 +180,22 @@ static func line_mesh(line: Array, dug: Dictionary[Vector2i, int], ground: Terra
 				var flat: Vector2 = at + side * s
 				if row.size() == 3:
 					flat = at + side.rotated(row[2] * signf(s)) * s
-				if cute:
-					lift = 0.025 + 0.055 * (1.0 - pow(s / BiomeData.ROAD_HALF_M, 2.0))
+				var lift: float = 0.025 + 0.055 * (1.0 - pow(s / half, 2.0))
 				current.append(Vector3(flat.x, ground_m(flat, dug, cache) + lift, flat.y))
 			if not previous.is_empty():
 				for k: int in across.size() - 1:
 					var columns: Array[int] = []
 					var made: Array[Vector3] = _quad(previous[k], previous[k + 1], current[k], current[k + 1], dug, pads, columns)
 					for m: int in range(0, made.size(), 2):
-						points.append(made[m])
+						var vertex: Vector3 = made[m]
+						points.append(vertex)
 						normals.append(made[m + 1])
-						if cute:
-							var vertex: Vector3 = made[m]
-							var offset: float = absf(across[k + columns[m >> 1]])
-							var colour: Color = tint.lerp(rim, smoothstep(BODY_AT_M, RIM_AT_M, offset))
-							var soil: Color = ground.surface_colour(Vector2(vertex.x, vertex.z)) if ground != null else CuteLook.CLAY.srgb_to_linear()
-							var edge: bool = offset >= BiomeData.ROAD_HALF_M
-							tints.append(soil if edge else Color(colour, soil.a))
-							coverage.append(Vector2(0.0 if edge else 1.0, BiomeData.ROAD_HALF_M - offset))
-						else:
-							tints.append(tint)
+						var offset: float = absf(across[k + columns[m >> 1]])
+						var colour: Color = tint.lerp(rim, smoothstep(BODY_AT_M, RIM_AT_M, offset))
+						var soil: Color = ground.surface_colour(Vector2(vertex.x, vertex.z)) if ground != null else CuteLook.CLAY.srgb_to_linear()
+						var edge: bool = offset >= half
+						tints.append(soil if edge else Color(colour, soil.a))
+						coverage.append(Vector2(0.0 if edge else 1.0, half - offset))
 			previous = current
 	if points.is_empty():
 		return null
@@ -275,8 +204,7 @@ static func line_mesh(line: Array, dug: Dictionary[Vector2i, int], ground: Terra
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = tints
-	if cute:
-		arrays[Mesh.ARRAY_TEX_UV] = coverage
+	arrays[Mesh.ARRAY_TEX_UV] = coverage
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -406,14 +334,10 @@ func _update_mask() -> void:
 func _ready() -> void:
 	_ground = get_parent().get_node_or_null("Ground") as TerrainGround
 	if _ground != null:
-		# Ground fixes `cute` when it is built; only the cute look waits for its material.
-		_cute = _ground.cute
-		if _cute and not _ground.is_node_ready():
+		# The ground copies its material when it is ready; the field goes on that copy.
+		if not _ground.is_node_ready():
 			await _ground.ready
-		if material == null or _cute:
-			material = _ground.material
-	else:
-		_cute = CuteLook.enabled()
+		material = _ground.material
 	if material == null:
 		var plain := StandardMaterial3D.new()
 		plain.vertex_color_use_as_albedo = true
@@ -421,7 +345,7 @@ func _ready() -> void:
 		material = plain
 	_lines = BiomeData.road_lines()
 	_dug = GameState.dug.duplicate()
-	if _cute and material is ShaderMaterial:
+	if material is ShaderMaterial:
 		_build_field(material)
 	else:
 		for i: int in _lines.size():
@@ -435,7 +359,7 @@ func _build(index: int) -> void:
 	if old != null:
 		remove_child(old)
 		old.free()
-	var mesh: ArrayMesh = line_mesh(_lines[index], _dug, _ground, _cute)
+	var mesh: ArrayMesh = line_mesh(_lines[index], _dug, _ground)
 	if mesh == null:
 		return
 	var ribbon := MeshInstance3D.new()
@@ -446,8 +370,8 @@ func _build(index: int) -> void:
 	add_child(ribbon)
 
 
-## Cute ground chunks already follow the new heights. Refresh their cutouts.
-## Original ribbons rebuild only the lines near changed cells.
+## The ground chunks already follow the new heights, so only the field's cutouts are refreshed.
+## Ribbons are rebuilt for the lines near changed cells.
 func _on_terrain_changed() -> void:
 	var now: Dictionary[Vector2i, int] = GameState.dug.duplicate()
 	var changed: Array[Vector2i] = []
@@ -463,7 +387,7 @@ func _on_terrain_changed() -> void:
 	if _cuts != null:
 		_update_mask()
 		return
-	var reach: float = reach_m(_cute) + Terrain.CELL_M * 2.0
+	var reach: float = reach_m() + Terrain.CELL_M * 2.0
 	for i: int in _lines.size():
 		var line: Array = _lines[i]
 		for cell: Vector2i in changed:

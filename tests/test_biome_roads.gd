@@ -6,11 +6,9 @@ extends RefCounted
 
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
-## These read the classic look's road colours off the ground; the cute look paints its own. The digging rules in this file run in both looks.
-const CLASSIC_TESTS: Array[String] = [
-	"test_a_road_is_painted_and_ground_off_it_is_not",
-	"test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it",
-]
+## The road's two swatches, written down.
+const SAND := Color("#F0CD8C")
+const RIM := Color("#C58F55")
 
 const WITH_ROAD: Array[StringName] = [&"lab_quarter", &"badlands", &"basalt_ridge", &"frost_flats", &"landing_field"]
 
@@ -23,6 +21,33 @@ func _ground() -> TerrainGround:
 	var ground := TerrainGround.new()
 	ground._ready()
 	return ground
+
+
+## The game's ground with its shader and the roads beside it, in the tree and ready. `roads` false
+## leaves the roads out.
+func _shipped(roads: bool = true) -> Node3D:
+	var holder := Node3D.new()
+	var ground := TerrainGround.new()
+	ground.name = "Ground"
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/ground.gdshader")
+	ground.material = mat
+	holder.add_child(ground)
+	(Engine.get_main_loop() as SceneTree).root.add_child(holder)
+	if roads:
+		var surface := RoadSurface.new()
+		surface.name = "Roads"
+		holder.add_child(surface)
+	return holder
+
+
+func _picture(ground: TerrainGround, key: String) -> Image:
+	return ((ground.material as ShaderMaterial).get_shader_parameter(key) as Texture2D).get_image()
+
+
+## A road picture at `at`, as metres inside (over zero) or outside its edge.
+func _inset(picture: Image, at: Vector2) -> float:
+	return picture.get_pixelv(Vector2i((at + RoadSurface.ORIGIN) * RoadSurface.SCALE)).r * 2.0 - 1.0
 
 
 func _distance(a: Color, b: Color) -> float:
@@ -130,29 +155,67 @@ func test_a_row_with_a_road_field_is_refused() -> String:
 	return "A row with a road field passed"
 
 
+## Where the drawing leaves a road's own line: at a fork, a door or a pad it takes a shorter way.
+## Numbers of points of _along; everywhere else on its line a road must be painted.
+const DRAWN_ELSEWHERE: Dictionary[StringName, Array] = {
+	&"lab_quarter": [73, 77, 78],
+	&"badlands": [71, 72],
+	&"basalt_ridge": [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+	&"frost_flats": [0, 1, 2, 3, 4, 76, 77],
+	&"landing_field": [],
+}
+## Stretches with nothing else drawn near them: their number, counted from the farm.
+const LONE_STRETCHES: Dictionary[StringName, Array] = {
+	&"lab_quarter": [0, 1, 2],
+	&"badlands": [1, 3, 4],
+	&"frost_flats": [1, 3, 4],
+	&"landing_field": [2, 3, 4],
+}
+
+
 func test_a_road_is_painted_and_ground_off_it_is_not() -> String:
-	var ground := _ground()
+	var holder: Node3D = _shipped()
+	var fail: String = _paint_fault(holder.get_node("Ground") as TerrainGround)
+	holder.free()
+	return fail
+
+
+func _paint_fault(ground: TerrainGround) -> String:
+	var shader := ground.material as ShaderMaterial
+	if shader.get_shader_parameter("cute_sand") != SAND or shader.get_shader_parameter("cute_rim") != RIM:
+		return "The roads are not painted in the written sand and rim"
+	var field: Image = _picture(ground, "path_field")
+	var cuts: Image = _picture(ground, "path_cuts")
 	var lean: PackedColorArray = ground._biome_lean()
-	var fail: String = ""
 	for id: StringName in WITH_ROAD:
+		var points: Array[Vector2] = _along(id)
+		for i: int in points.size():
+			if not i in DRAWN_ELSEWHERE[id] and _inset(field, points[i]) <= 0.0:
+				return "%s: point %d of the road, %s, is not painted" % [id, i, points[i]]
 		var pair: Array[Vector2i] = _on_and_off(id)
 		var on: Vector2i = pair[0]
 		var off: Vector2i = pair[1]
 		if BiomeData.road_gap(Vector2(on)) > BiomeData.ROAD_HALF_M or BiomeData.road_gap(Vector2(off)) < 3.0:
-			fail = "%s: the test points %s and %s are not on and off the road" % [id, on, off]
-			break
-		var plain_on: Color = ground._tint(Terrain.natural(on)) * lean[ground._index(on.x, on.y)]
-		var plain_off: Color = ground._tint(Terrain.natural(off)) * lean[ground._index(off.x, off.y)]
-		var got_on: Color = ground._tints[ground._index(on.x, on.y)]
-		var got_off: Color = ground._tints[ground._index(off.x, off.y)]
-		if _distance(got_on, TerrainGround.ROAD_TINT) >= _distance(plain_on, TerrainGround.ROAD_TINT):
-			fail = "%s: the ground on the road at %s is no nearer the road colour than plain ground" % [id, on]
-			break
-		if _distance(got_off, plain_off) > 0.001:
-			fail = "%s: ground 5 m off the road at %s was painted" % [id, off]
-			break
-	ground.free()
-	return fail
+			return "%s: the test points %s and %s are not on and off the road" % [id, on, off]
+		# The drawn frost road leaves the mine door beside its line; it is back on it at the next stretch.
+		var shown := Vector2(15, -25) if id == &"frost_flats" else Vector2(on)
+		if BiomeData.road_gap(shown) > BiomeData.ROAD_HALF_M or _inset(field, shown) < 0.4 or _inset(cuts, shown) > 0.0:
+			return "%s: the road at %s is not painted" % [id, shown]
+		if _inset(field, Vector2(off)) > -0.99:
+			return "%s: ground 5 m off the road at %s was painted" % [id, off]
+		# The paint is the shader's alone: the ground's own tints know no road.
+		for at: Vector2i in [on, off]:
+			var i: int = ground._index(at.x, at.y)
+			if _distance(ground._tints[i], ground._tint(Terrain.natural(at)) * lean[i]) > 0.001:
+				return "%s: the road is mixed into the ground's own tint at %s" % [id, at]
+		var line: Array[Vector2] = BiomeData.road(id)
+		for i: int in LONE_STRETCHES.get(id, []):
+			var mid: Vector2 = line[i].lerp(line[i + 1], 0.5)
+			var side: Vector2 = (line[i + 1] - line[i]).orthogonal().normalized()
+			for s: float in [-1.0, 1.0]:
+				if _inset(field, mid + side * s * 1.1) <= 0.0 or _inset(field, mid + side * s * 1.8) >= 0.0:
+					return "%s: the paint does not end at the road's edge beside %s" % [id, mid]
+	return ""
 
 
 func _colours_at(ground: TerrainGround, at: Vector2i) -> Color:
@@ -173,39 +236,50 @@ func test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it() -> String:
 	# Paint fades out before the last point under the ribbon, so the 1 m blend between
 	# points ends under the ribbon's edge, not beside it.
 	var last: float = BiomeData.ROAD_HALF_M - TerrainGround.ROAD_PAINT_INSET_M + TerrainGround.ROAD_PAINT_FADE_M
-	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > RoadSurface.reach_m(false) + 0.1:
-		return "Road paint reaches %.2f m, blending past the ribbon's %.2f m" % [last + 1.0, RoadSurface.reach_m(false)]
-	var ground := _ground()
+	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > 1.85:
+		return "Road paint reaches %.2f m, blending past the road's edge" % (last + 1.0)
+	var saved: Dictionary[Vector2i, int] = GameState.dug.duplicate()
+	var holder: Node3D = _shipped()
+	var fail: String = _dig_fault(holder.get_node("Ground") as TerrainGround, holder.get_node("Roads") as RoadSurface)
+	GameState.dug = saved
+	holder.free()
+	return fail
+
+
+## Digging under the frost road takes the paint off the dug cell alone.
+func _dig_fault(ground: TerrainGround, roads: RoadSurface) -> String:
 	var lean: PackedColorArray = ground._biome_lean()
-	var fail: String = ""
-	# Slice 335: every point along the frost road is painted as its gap to the road says, and
-	# a point well off it is plain (plaza paint is a separate tint, so points near a plaza are skipped).
 	for at: Vector2 in _along(&"frost_flats"):
 		var vertex := Vector2i(at.round())
-		if fail != "" or StationPlazas.near(Vector2(vertex), 3.0):
-			continue
-		var plain: Color = ground._tint(Terrain.natural(vertex)) * lean[ground._index(vertex.x, vertex.y)]
-		var weight: float = TerrainGround.paint_weight(BiomeData.road_gap(Vector2(vertex)))
-		var want: Color = plain.lerp(TerrainGround.ROAD_TINT, TerrainGround.ROAD_STRENGTH * weight)
-		if _distance(ground._tints[ground._index(vertex.x, vertex.y)], want) > 0.005:
-			fail = "The road's ground at %s is not painted as its gap says" % vertex
-	var side: Vector2i = _on_and_off(&"frost_flats")[1]
-	var plain_side: Color = ground._tint(Terrain.natural(side)) * lean[ground._index(side.x, side.y)]
-	if fail == "" and _distance(ground._tints[ground._index(side.x, side.y)], plain_side) > 0.001:
-		fail = "The ground 5 m off the road at %s is painted" % side
-	# The redrawn chunk keeps the paint, in the mesh's own colours.
-	var on: Vector2i = _on_and_off(&"frost_flats")[0]
-	var before: Color = ground._tints[ground._index(on.x, on.y)]
-	ground.show_dug({Terrain.cell_at(Vector2(on) + Vector2(0.5, 0.5)): 1})
-	var after: Color = ground._tints[ground._index(on.x, on.y)]
-	var shown: Color = _colours_at(ground, on)
-	var plain_on: Color = ground._tint(Terrain.natural(on)) * lean[ground._index(on.x, on.y)]
-	if fail == "" and before != after:
-		fail = "Digging changed the road's paint"
-	if fail == "" and (_distance(shown, after) > 0.02 or _distance(shown, plain_on) < 0.03):
-		fail = "The redrawn chunk at %s shows %s, not the road paint %s" % [on, shown, after]
-	ground.free()
-	return fail
+		var i: int = ground._index(vertex.x, vertex.y)
+		if _distance(ground._tints[i], ground._tint(Terrain.natural(vertex)) * lean[i]) > 0.001:
+			return "The road's ground at %s is tinted besides the paint" % vertex
+	var on := Vector2i(15, -25)
+	var cell: Vector2i = Terrain.cell_at(Vector2(on) + Vector2(0.5, 0.5))
+	var field: Image = _picture(ground, "path_field")
+	# The mask itself: a headless run never copies a changed picture into its texture.
+	var cuts: Image = roads._coverage_mask()
+	if roads._mask == null or (ground.material as ShaderMaterial).get_shader_parameter("path_cuts") != roads._mask:
+		return "The ground does not use the roads' own mask"
+	var tints: PackedColorArray = ground._tints.duplicate()
+	if _inset(field, Vector2(on) + Vector2(0.5, 0.5)) < 0.4:
+		return "The road is not painted at %s" % on
+	GameState.dug[cell] = 1
+	ground.show_dug(GameState.dug)
+	GameState.terrain_changed.emit()
+	if ground._tints != tints or _picture(ground, "path_field").get_data() != field.get_data():
+		return "Digging changed the road's paint"
+	if _distance(_colours_at(ground, on), tints[ground._index(on.x, on.y)]) > 0.02:
+		return "The redrawn chunk at %s shows %s, not its own tint" % [on, _colours_at(ground, on)]
+	# The dug cell is cut out of the paint, whole; every other part of it is as before.
+	var want: Image = cuts.duplicate()
+	var texels: int = Terrain.CELL_M * RoadSurface.SCALE
+	want.fill_rect(Rect2i(Vector2i((Vector2(cell * Terrain.CELL_M) + RoadSurface.ORIGIN) * RoadSurface.SCALE), Vector2i.ONE * texels), Color.WHITE)
+	if want.get_data() == cuts.get_data():
+		return "The cell %s was cut before it was dug" % cell
+	if roads._coverage_mask().get_data() != want.get_data():
+		return "Digging %s did not cut that cell, and only that cell, out of the paint" % cell
+	return ""
 
 
 ## The shader multiplies a vertex colour by this base, so it is what the eye sees.
@@ -222,22 +296,49 @@ func test_a_road_shows_against_the_ground_of_its_own_biome_flat_and_on_a_hill() 
 		var leaned: Color = lean[ground._index(on.x, on.y)]
 		for height: float in [0.0, 3.0]:
 			var plain: Color = ground._tint(height) * leaned
-			var road: Color = plain.lerp(TerrainGround.ROAD_TINT, TerrainGround.ROAD_STRENGTH)
-			var seen: float = absf((plain.r - road.r) * SHADER_BASE.r) + absf((plain.g - road.g) * SHADER_BASE.g) + absf((plain.b - road.b) * SHADER_BASE.b)
-			if seen < MIN_SEPARATION:
-				fail = "%s: a road on ground %.0f m high differs from its ground by only %.3f after the shader" % [id, height, seen]
+			for swatch: Color in [SAND, RIM]:
+				var road: Color = swatch.srgb_to_linear()
+				var seen: float = absf((plain.r - road.r) * SHADER_BASE.r) + absf((plain.g - road.g) * SHADER_BASE.g) + absf((plain.b - road.b) * SHADER_BASE.b)
+				if seen < MIN_SEPARATION:
+					fail = "%s: a road on ground %.0f m high differs from its ground by only %.3f after the shader" % [id, height, seen]
 	ground.free()
 	return fail
 
 
+## Everything of the ground that has a height: its points, its collision, its drawn chunks, its place.
+func _heights_of(ground: TerrainGround) -> Array:
+	var drawn: Array[PackedVector3Array] = []
+	for chunk: Vector2i in ground._chunks:
+		drawn.append((ground._chunks[chunk].mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	var places: Array[Transform3D] = [ground.transform]
+	for child: Node in ground.get_children():
+		if child is Node3D:
+			places.append((child as Node3D).transform)
+	return [ground._heights.duplicate(), ground._shape.map_data, drawn, places]
+
+
 func test_the_road_changes_no_height() -> String:
 	# The heights are Terrain's alone; the paint only reads them.
-	var ground := _ground()
-	var on := Vector2i(BiomeData.road(&"badlands")[2].round())
-	var natural: float = Terrain.natural(on)
-	var shown: float = ground._heights[ground._index(on.x, on.y)]
-	ground.free()
-	return "" if is_equal_approx(natural, shown) else "A road point stands at %f, the natural ground at %f" % [shown, natural]
+	var holder: Node3D = _shipped(false)
+	var ground := holder.get_node("Ground") as TerrainGround
+	var fail: String = ""
+	for id: StringName in WITH_ROAD:
+		for at: Vector2 in _along(id):
+			var on := Vector2i(at.round())
+			var natural: float = Terrain.point_height(on, GameState.dug)
+			var shown: float = ground._heights[ground._index(on.x, on.y)]
+			if not is_equal_approx(natural, shown):
+				fail = "%s: a road point stands at %f, the natural ground at %f" % [id, shown, natural]
+	var before: Array = _heights_of(ground)
+	holder.add_child(RoadSurface.new())
+	var after: Array = _heights_of(ground)
+	for i: int in before.size():
+		if fail == "" and before[i] != after[i]:
+			fail = "The roads moved the ground's %s" % ["points", "collision", "drawn chunks", "place"][i]
+	if fail == "" and (ground.material as ShaderMaterial).get_shader_parameter("path_field") == null:
+		fail = "The roads were not built"
+	holder.free()
+	return fail
 
 
 func test_a_road_cell_cannot_be_dug_or_built_on_but_old_digging_loads() -> String:
