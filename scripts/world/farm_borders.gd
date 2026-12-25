@@ -1,6 +1,6 @@
 class_name FarmBorders
 extends FarmEdges
-## Where two biomes meet inside the land (cute look only, slice 504): stones of both kinds lie across the
+## Where two biomes meet inside the land (slice 504): stones of both kinds lie across the
 ## border and thin out over some metres, with low drifts of earth along it. The step in the ground itself is
 ## drawn by the ground's shader. Drawn only, like OuterFill's pieces: nothing here has a body, so walking,
 ## driving, digging and building stay as they are, and a stone goes when its ground is dug or built on.
@@ -51,8 +51,6 @@ var _fingers: Array[Dictionary] = []
 
 
 static func install(world: Node, ground: TerrainGround) -> void:
-	if not CuteLook.enabled():
-		return
 	var borders := FarmBorders.new()
 	borders.name = "FarmBorders"
 	borders._ground = ground

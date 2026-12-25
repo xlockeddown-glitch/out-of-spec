@@ -1,6 +1,6 @@
 class_name GroundPieces
 extends FarmEdges
-## The small real things along the edges of the farm's ground (cute look only, slice 551): clods and pebbles on
+## The small real things along the edges of the farm's ground (slice 551): clods and pebbles on
 ## the shoulders of the roads, tufts where the lawn thins out, and earth blown against the corners of the pads,
 ## with a foot of shade round them. The form itself is light in ground.gdshader, as the land's points are 1 m apart.
 ## Drawn only: no bodies, nothing saved, and no other layout reads it. Every number is a [PLACEHOLDER].
@@ -53,8 +53,6 @@ var _shade_cut: Dictionary[Vector2i, bool] = {}
 
 
 static func install(world: Node, ground: TerrainGround) -> void:
-	if not CuteLook.enabled():
-		return
 	var pieces := GroundPieces.new()
 	pieces.name = "GroundPieces"
 	pieces._ground = ground

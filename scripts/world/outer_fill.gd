@@ -1,6 +1,6 @@
 class_name OuterFill
 extends Node3D
-## Cute-only surface miniatures. Distances and recipe radii are metres.
+## Surface miniatures. Distances and recipe radii are metres.
 const ROOT := "res://assets/voxels_cute/"
 const CHUNK := 32.0
 const GAP := 4.0
@@ -483,8 +483,7 @@ func _work_out(world_seed: int) -> void:
 
 
 static func install(world: Node) -> void:
-	if CuteLook.enabled():
-		world.add_child(OuterFill.new())
+	world.add_child(OuterFill.new())
 
 
 func _ready() -> void:

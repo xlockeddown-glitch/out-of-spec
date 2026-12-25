@@ -1,7 +1,6 @@
 extends RefCounted
 
 
-const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
 const PINNED: Array = [[1, 380, 1080767014], [2, 375, 1807978003], [4, 373, 2600221895], [357, 330, 3529469414]]  # [seed, pieces, hash]; recorded again when the ground round the Zero Stone was kept clear (the fill lays itself round it), as was done for the Quiet House and the landing ground (before: 380, 324, 373, 349 pieces)
 
@@ -225,27 +224,105 @@ func test_drawn_path_points() -> String:
 	return "Open ground %s counted as a drawn path" % far if OuterFill.on_drawn_path(far, 0.0) else ""
 
 
-func test_install_follows_cute_look() -> String:
-	var world := Node3D.new()
-	var old_path := GameSettings.path
-	var old_flag: int = CuteLook._forced
-	GameSettings.path = "user://test_outer_fill_off.cfg"
-	CuteLook._forced = 0
-	LookHelper.forget_models()
-	OuterFill.install(world)
-	var empty := world.get_child_count() == 0
-	CuteLook._forced = 1
-	LookHelper.forget_models()
-	OuterFill.install(world)
-	var installed := world.get_child_count() == 1 and world.get_child(0) is OuterFill
-	CuteLook._forced = old_flag
-	LookHelper.forget_models()
-	GameSettings.path = old_path
-	GameSettings.reset()
-	world.free()
-	if not empty:
-		return "Disabled look added outer dressing"
-	return "" if installed else "Cute look did not add outer dressing"
+## The farm gets one fill with every piece drawn once at its place. Another farm lays its own in place of it, a
+## second visit gives the same again, and nothing outlives its world.
+func test_install_gives_one_fill() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var saved := GameState.world_seed
+	# What earlier tests put away has to be gone before anything is counted.
+	await tree.process_frame
+	await tree.process_frame
+	var heard := _listeners()
+	var at_root := tree.root.get_child_count()
+	var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	var problem := ""
+	for visit: int in 2:
+		GameState.world_seed = 357
+		var world := Node3D.new()
+		tree.root.add_child(world)
+		OuterFill.install(world)
+		var fill := world.get_child(0) as OuterFill if world.get_child_count() == 1 else null
+		if fill == null or fill.name != &"OuterFill":
+			problem = "Installing gave %s" % [world.get_children()]
+		for world_seed: int in [357, 7, 357]:
+			if problem != "":
+				break
+			GameState.world_seed = world_seed
+			GameState.world_seed_changed.emit()
+			await tree.process_frame
+			await tree.process_frame
+			problem = _drawn_problem(fill, world_seed)
+		world.free()
+		if problem == "" and (_listeners() != heard or tree.root.get_child_count() != at_root or Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > orphans):
+			problem = "The fill left something behind on visit %d" % visit
+	GameState.world_seed = saved
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	return problem
+
+
+func _listeners() -> Array[int]:
+	var out: Array[int] = []
+	for change: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.world_seed_changed]:
+		out.append(change.get_connections().size())
+	return out
+
+
+## Every piece of a fresh layout has one copy of its own model, at its own place, and there is nothing else.
+func _drawn_problem(fill: OuterFill, world_seed: int) -> String:
+	var plan := OuterFill.new()
+	plan.layout(world_seed)
+	var places := plan.pieces
+	plan.free()
+	var steam := places.filter(func(p: Dictionary) -> bool: return p.model == "steam_vent").size()
+	if fill.find_children("*", "CPUParticles3D", true, false).size() != steam or fill.get_child_count() != fill._groups.size() + steam:
+		return "Seed %d has %d outer nodes for %d groups and %d vents" % [world_seed, fill.get_child_count(), fill._groups.size(), steam]
+	var over := {}
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), GameState.dug, GameState.stone_pieces]:
+		over.merge(cells)
+	for origin: Vector2i in GameState.structures:
+		for cell: Vector2i in Structures.footprint(origin, str(GameState.structures[origin].kind), int(GameState.structures[origin].get("rot", 0))):
+			over[cell] = true
+	var drawn := {}
+	for drawing: MultiMeshInstance3D in fill.find_children("*", "MultiMeshInstance3D", true, false):
+		var group: Dictionary = {}
+		for one: Dictionary in fill._groups.values():
+			if one.multi == drawing.multimesh:
+				group = one
+		if group.is_empty():
+			return "Seed %d keeps an old drawing" % world_seed
+		var slot := 0
+		for i: int in group.ids:
+			if drawn.has(i) or i >= places.size() or drawing.multimesh.mesh != fill._model_info(places[i].model).mesh:
+				return "Seed %d draws piece %d twice or with another model" % [world_seed, i]
+			drawn[i] = true
+			# Only what something covers may be hidden.
+			var covered: bool = places[i].cells.any(func(cell: Vector2i) -> bool: return over.has(cell))
+			if fill._hidden.has(i) != covered:
+				return "Seed %d has the %s of %s %s" % [world_seed, places[i].model, places[i].at, "drawn on covered ground" if covered else "hidden"]
+			var pose: Transform3D = fill.pieces[i].pose
+			var at := drawing.position + pose.origin
+			# The foot is sunk a little into the ground: 0.012 m, and up to 0.13 m more where the ground is uneven.
+			var foot: float = at.y + drawing.multimesh.mesh.get_aabb().position.y * pose.basis.y.length()
+			if places[i].has("support"):
+				# A crate stands on its pallet, a wreck lies a quarter up its crater.
+				var under: Dictionary = fill.pieces[places[i].support]
+				var tall: float = fill._model_info(under.model).mesh.get_aabb().size.y * under.pose.basis.y.length()
+				foot -= tall if places[i].model == "harvest_crate" else tall * 0.25
+			var sunk: float = Terrain.height(places[i].at, {}, true) - foot
+			if sunk < 0.011 or sunk > 0.143:
+				return "Seed %d has the %s of %s sunk by %.3f m" % [world_seed, places[i].model, places[i].at, sunk]
+			if covered:
+				continue
+			if Vector2(at.x, at.z).distance_to(places[i].at) > 0.01:
+				return "Seed %d has the %s of %s at %s" % [world_seed, places[i].model, places[i].at, at]
+			# Without a display the engine keeps no drawn places to read.
+			if DisplayServer.get_name() != "headless" and not drawing.multimesh.get_instance_transform(slot).is_equal_approx(pose):
+				return "Seed %d draws the %s of %s elsewhere" % [world_seed, places[i].model, places[i].at]
+			slot += 1
+		if drawing.multimesh.visible_instance_count != slot:
+			return "Seed %d shows %d of %d pieces" % [world_seed, drawing.multimesh.visible_instance_count, slot]
+	return "" if drawn.size() == places.size() else "Seed %d draws %d of %d pieces" % [world_seed, drawn.size(), places.size()]
 
 
 func test_render_only_and_edits() -> String:

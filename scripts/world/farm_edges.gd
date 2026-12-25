@@ -1,6 +1,6 @@
 class_name FarmEdges
 extends Node3D
-## Where things meet the ground, and where the map ends (cute look only, slice 470).
+## Where things meet the ground, and where the map ends (slice 470).
 ## Low drifts of earth with rounded pebbles lie round the feet of rocks and landmarks, and past the
 ## driving limit a bank of rounded boulders closes the land. Drawn only: nothing here has a body,
 ## and no other layout reads it. The drifts wear the ground's own material, so they take each biome's
@@ -64,8 +64,6 @@ var _night: float = -1.0
 
 
 static func install(world: Node, ground: TerrainGround) -> void:
-	if not CuteLook.enabled():
-		return
 	var edges := FarmEdges.new()
 	edges.name = "FarmEdges"
 	edges._ground = ground

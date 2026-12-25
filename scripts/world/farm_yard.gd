@@ -60,28 +60,7 @@ func _refresh() -> void:
 				piece.visible = false
 
 
-static var _hose: TorusMesh
-
-
 static func _tool_rack(piece: Node3D) -> void:
-	if CuteLook.enabled():
-		CuteProps.tool_rack(piece)
-		for part: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
-			part.visibility_range_end = RANGE_M
-		return
-	var frame := Color(0.32, 0.37, 0.40)
-	for x: float in [-0.63, 0.63]:
-		primitive(piece, "box", Vector3(0.12, 1.12, 0.48), Vector3(x, 0.55, 0.0), frame)
-	primitive(piece, "box", Vector3(1.37, 0.12, 0.5), Vector3.UP * 1.08, frame)
-	primitive(piece, "box", Vector3(1.37, 0.1, 0.5), Vector3.UP * 0.18, frame)
-	if _hose == null:
-		_hose = TorusMesh.new()
-		_hose.inner_radius = 0.16
-		_hose.outer_radius = 0.28
-		_hose.rings = 12
-		_hose.ring_segments = 6
-	var coil: MeshInstance3D = primitive(piece, "cylinder", Vector3.ONE, Vector3(-0.26, 0.58, 0.25), Color(0.17, 0.25, 0.27))
-	coil.mesh = _hose
-	coil.rotation_degrees.x = 90.0
-	primitive(piece, "box", Vector3(0.06, 0.57, 0.06), Vector3(0.31, 0.74, 0.19), Color(0.55, 0.36, 0.19))
-	primitive(piece, "box", Vector3(0.24, 0.12, 0.09), Vector3(0.31, 0.49, 0.19), frame)
+	CuteProps.tool_rack(piece)
+	for part: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		part.visibility_range_end = RANGE_M

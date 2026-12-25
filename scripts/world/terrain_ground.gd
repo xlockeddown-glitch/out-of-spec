@@ -103,6 +103,8 @@ func _ready() -> void:
 		shader.set_shader_parameter("cute_sand", CuteLook.SAND)
 		shader.set_shader_parameter("cute_rim", CuteLook.RIM)
 		shader.set_shader_parameter("relief", GroundRelief.picture())
+		if half_m == Terrain.HALF_M:
+			shader.set_shader_parameter("under_field_m", FieldSoil.LAND_DOWN_M)
 	# The rover looks for the ground under it before the scene shows what was dug.
 	assert((2 * half_m) % CHUNK_M == 0, "half_m must make whole chunks")
 	_dug = GameState.dug.duplicate()
@@ -365,7 +367,7 @@ func _build(chunk: Vector2i) -> void:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = tints
 	arrays[Mesh.ARRAY_TEX_UV2] = walls
-	arrays[Mesh.ARRAY_INDEX] = _chunk_indices()
+	arrays[Mesh.ARRAY_INDEX] = _with_plot_corners(chunk)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_chunks[chunk].mesh = mesh
@@ -381,6 +383,23 @@ func _chunk_indices() -> PackedInt32Array:
 				var here: int = x * side + z
 				_faces.append_array([here, here + side, here + 1, here + side, here + side + 1, here + 1])
 	return _faces
+
+
+## The chunk's triangles, with the square meter in two corners of the farm plot split the other way. The drawn land is
+## let down under the plot (ground.gdshader), and with the usual split half of that square would stay up in the furrows.
+func _with_plot_corners(chunk: Vector2i) -> PackedInt32Array:
+	var faces: PackedInt32Array = _chunk_indices()
+	if half_m != Terrain.HALF_M:
+		return faces
+	var side: int = CHUNK_M + 1
+	for corner: Vector2i in [GameState.PLOT.position * 2, GameState.PLOT.end * 2 - Vector2i.ONE]:
+		var at: Vector2i = corner - chunk
+		if Rect2i(0, 0, CHUNK_M, CHUNK_M).has_point(at):
+			var here: int = at.x * side + at.y
+			var turned := PackedInt32Array([here, here + side, here + side + 1, here, here + side + 1, here + 1])
+			var first: int = (at.x * CHUNK_M + at.y) * 6
+			faces = faces.slice(0, first) + turned + faces.slice(first + 6)
+	return faces
 
 
 func _normal(x: int, z: int) -> Vector3:

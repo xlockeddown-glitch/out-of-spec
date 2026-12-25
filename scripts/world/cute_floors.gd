@@ -1,6 +1,6 @@
 class_name CuteFloors
 extends RefCounted
-## Lifts the cute look's outdoor floors clear of the ground and of each other, so two level faces
+## Lifts the outdoor floors clear of the ground and of each other, so two level faces
 ## never share a height and flicker (slice 364). Only meshes move: areas, triggers and colliders
 ## stay where the rules put them. Runs once, when the farm scene has been built.
 
@@ -19,10 +19,8 @@ const SKIRT_M: float = 0.5
 
 
 static func lift(world: Node3D) -> void:
-	# Both looks: the ground rises under the sinkhole and used to bury half of its flat discs.
+	# The ground rises under the sinkhole and used to bury half of its flat discs.
 	_lift_sinkhole(world)
-	if not CuteLook.enabled():
-		return
 	_raise(world.get_node_or_null("BramBay/Visual"), BAY_LIFT_M)
 	_raise(world.get_node_or_null("RoverPadModel"), DOCK_LIFT_M)
 	var gulch: Node = world.get_node_or_null("Gulch")
