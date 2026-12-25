@@ -4171,3 +4171,12 @@ All 157 draft lines players see in `data/quests.json` have lost their draft tags
 - BIG LOUD's thank-you comes to the phone from Bunting, so she now quotes it.
 - `tests/test_quest_words.gd` keeps the tag out, lets no two lines be the same, and holds the counts, distances and times in the lines to the game's own numbers.
 - Numbers and pay that are still being tuned keep their tag in the notes.
+
+## 2026-12-24 - "Somewhere to Be" and the curio boxes are finished (slice 678)
+
+All 188 draft lines in `data/somewhere_to_be.json` and `data/curios.json` have lost their draft tags. Lines that were already good kept every word; 23 were made clearer.
+
+- The Prove-It Bench now says three rules it had left out: only the first dip in the third bath counts, a clock's gain is the average of its two runs, and a minus sign means the clock lost time.
+- Refusals say what to do next, and the hint for the total with the stars alone says plainly why the total must be bigger.
+- `tests/test_somewhere_curio_words.gd` keeps the tag out, checks the marks the code fills in, lets no two lines be the same, and holds the numbers in the lines to the game's own.
+- Numbers that are still being tuned keep their tag in the two notes.
