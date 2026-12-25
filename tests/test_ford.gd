@@ -1,9 +1,6 @@
 extends RefCounted
 ## The wash under the arch: where it is, what it changes, and what it stops.
 
-## The classic look's voxel water; the cute pool is in test_cute_near_look.gd.
-const CLASSIC_TESTS: Array[String] = ["test_water_is_drawn_where_the_ground_is_wet"]
-
 const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 ## Fixed terrain seed so scatter placement never makes these tests flaky.
@@ -12,6 +9,10 @@ const SEED: int = 424242
 ## height in 1/256 m, hashed as 17 * 31 + height each, in order, over the old 160 m
 ## land (the ring added later has no wash).
 const LAND_HASH: int = 93351249
+## The height the pool is drawn at: 3 cm over the water's own level.
+const SHEET_M: float = 1.73
+## The pool's points in each ring.
+const TURNS: int = 96
 
 var _none: Dictionary[Vector2i, int] = {}
 
@@ -129,19 +130,45 @@ func test_the_water_is_deep_in_the_middle_and_held_by_the_ground() -> String:
 	return "" if shallow > 60 and deep > 15 else "There is %d shallow and %d deep." % [shallow, deep]
 
 
+func _flat_area(outline: PackedVector2Array) -> float:
+	var twice: float = 0.0
+	for index: int in outline.size():
+		twice += outline[index].cross(outline[(index + 1) % outline.size()])
+	return absf(twice) * 0.5
+
+
 func test_water_is_drawn_where_the_ground_is_wet() -> String:
 	var ford: Ford = _ford()
-	var water: VoxelWater = ford.get_node("Water")
-	var problem: String = ""
-	if water.places.size() < 100:
-		problem = "Only %d water columns." % water.places.size()
-	for place: Transform3D in water.places:
-		var at := Vector2(place.origin.x, place.origin.z)
-		if Terrain.wash_out(at) > 1.0:
-			problem = "A column at %s is outside the wash." % at
-		if place.origin.y + place.basis.y.length() * 0.5 > Terrain.WASH_LEVEL_M + 0.01:
-			problem = "A column at %s is over the water's level." % at
+	var water := ford.get_node("Water") as MeshInstance3D
+	var shown: bool = water.is_visible_in_tree() and water.global_transform == Transform3D.IDENTITY
+	var points: PackedVector3Array = water.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var faces: PackedVector3Array = water.mesh.get_faces()
 	ford.free()
+	var problem: String = "" if shown else "The drawn water is hidden or moved."
+	var edge := PackedVector2Array()
+	for index: int in points.size():
+		var at := Vector2(points[index].x, points[index].z)
+		if index >= points.size() - TURNS:
+			edge.append(at)
+		if Terrain.wash_out(at) > 1.0:
+			problem = "The drawn water at %s is outside the wash." % at
+		if absf(points[index].y - SHEET_M) > 0.0005:
+			problem = "The drawn water at %s stands at %.4f m." % [at, points[index].y]
+	# The faces fill the whole outline: their areas from above add up to its own.
+	var filled: float = 0.0
+	for face: int in range(0, faces.size(), 3):
+		filled += _flat_area(PackedVector2Array([Vector2(faces[face].x, faces[face].z), Vector2(faces[face + 1].x, faces[face + 1].z), Vector2(faces[face + 2].x, faces[face + 2].z)]))
+	# Ten rings of 96 quads.
+	if faces.size() != 1920 * 3 or absf(filled - _flat_area(edge)) > 0.05:
+		problem = "The water's %d faces fill %.2f of its %.2f m2." % [faces.size() / 3.0, filled, _flat_area(edge)]
+	# Wet half meters under the sheet. How it meets its bank is in test_ford_pool.gd.
+	var wet: int = 0
+	for x: int in range(-14, 15):
+		for z: int in range(-10, 11):
+			var at: Vector2 = Terrain.WASH_AT + Vector2(x, z) * 0.5
+			wet += int(Terrain.water_depth_m(at) > 0.0 and Geometry2D.is_point_in_polygon(at, edge))
+	if wet < 100:
+		problem = "Only %d wet places show water." % wet
 	return problem
 
 
