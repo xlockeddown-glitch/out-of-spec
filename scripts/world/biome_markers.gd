@@ -147,11 +147,6 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
-	var slab_material: StandardMaterial3D = VoxelLook.pad_material(BiomeData.PAD_HALF_M)
-	var post_material := StandardMaterial3D.new()
-	post_material.albedo_color = Color(0.35, 0.27, 0.2)
-	var board_material := StandardMaterial3D.new()
-	board_material.albedo_color = Color(0.9, 0.85, 0.6)
 	for id: StringName in spoke_ids():
 		var at: Vector2 = BiomeData.marker(id)
 		var top: float = -INF
@@ -162,10 +157,6 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		top += SLAB_LIFT_M
 		var slab := MeshInstance3D.new()
 		slab.name = "Pad_%s" % id
-		var slab_mesh := BoxMesh.new()
-		slab_mesh.size = Vector3(BiomeData.PAD_HALF_M * 2.0, SLAB_THICKNESS_M, BiomeData.PAD_HALF_M * 2.0)
-		slab_mesh.material = slab_material
-		slab.mesh = slab_mesh
 		slab.position = Vector3(at.x, top - SLAB_THICKNESS_M * 0.5, at.y)
 		add_child(slab)
 		var sign_at := Vector2(at.x + SIGN_OFFSET_M, at.y)
@@ -181,25 +172,14 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		shape.position = Vector3(0.0, POST_HEIGHT_M * 0.5, 0.0)
 		post.add_child(shape)
 		var pole := MeshInstance3D.new()
-		var pole_mesh := CylinderMesh.new()
-		pole_mesh.top_radius = 0.06
-		pole_mesh.bottom_radius = 0.06
-		pole_mesh.height = POST_HEIGHT_M
-		pole_mesh.material = post_material
-		pole.mesh = pole_mesh
 		pole.position = Vector3(0.0, POST_HEIGHT_M * 0.5, 0.0)
 		post.add_child(pole)
 		var board := MeshInstance3D.new()
-		var board_mesh := BoxMesh.new()
-		board_mesh.size = BOARD_SIZE
-		board_mesh.material = board_material
-		board.mesh = board_mesh
 		board.position = Vector3(0.0, POST_HEIGHT_M - BOARD_SIZE.y * 0.5, 0.0)
 		post.add_child(board)
-		if CuteLook.enabled():
-			CuteProps.sign(pole, board, POST_HEIGHT_M, BOARD_SIZE)
-			board.material_override = TunnelLook.flat_mat(CuteProps.INK)
-			CuteProps.parking_mark(board, BOARD_SIZE.z * 0.5)
-			CuteProps.marker_deck(slab, slab_mesh.size)
+		CuteProps.sign(pole, board, POST_HEIGHT_M, BOARD_SIZE)
+		board.material_override = TunnelLook.flat_mat(CuteProps.INK)
+		CuteProps.parking_mark(board, BOARD_SIZE.z * 0.5)
+		CuteProps.marker_deck(slab, Vector3(BiomeData.PAD_HALF_M * 2.0, SLAB_THICKNESS_M, BiomeData.PAD_HALF_M * 2.0))
 		add_child(post)
 	refresh_hints()

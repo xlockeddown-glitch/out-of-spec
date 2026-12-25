@@ -6,10 +6,9 @@ extends Node3D
 
 const CuteProps := preload("res://scripts/world/cute_props.gd")
 
-## Slot size in meters [PLACEHOLDER]: up the tank's body, in a steel frame.
+## Slot size in meters [PLACEHOLDER]: up the tank's body, in a cream frame.
 const SLOT_SIZE: Vector3 = Vector3(0.5, 1.2, 0.04)
 const FRAME_SIZE: Vector3 = Vector3(0.62, 1.32, 0.03)
-const FRAME_COLOR := Color("#6c7a89")
 ## The water rises in these steps [PLACEHOLDER].
 const STEPS: int = 20
 const SLOT_COLOR := Color("#1d222b")
@@ -21,7 +20,7 @@ var _color: Color = VoxelWater.SHALLOW
 
 
 func _ready() -> void:
-	var frame: MeshInstance3D = _box(FRAME_SIZE, CuteProps.CREAM if CuteLook.enabled() else FRAME_COLOR)
+	var frame: MeshInstance3D = _box(FRAME_SIZE, CuteProps.CREAM)
 	frame.position.y = SLOT_SIZE.y * 0.5
 	add_child(frame)
 	var slot: MeshInstance3D = _box(SLOT_SIZE, SLOT_COLOR)
@@ -70,12 +69,7 @@ func _dim() -> void:
 
 func _box(size: Vector3, color: Color) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
-	if CuteLook.enabled():
-		node.mesh = CuteProps.panel(size)
-	else:
-		var mesh := BoxMesh.new()
-		mesh.size = size
-		node.mesh = mesh
+	node.mesh = CuteProps.panel(size)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 1.0
