@@ -16,6 +16,11 @@ const WOOD := Color("#b07c48")
 const WOOD_DARK := Color("#83562f")
 const TEAL := Color("#63e8d4")
 
+const BOARDS: Array[Color] = [Color("#c79a63"), Color("#b98a55"), Color("#d0a670"), Color("#bd9468")]
+const WORN := Color("#ead0a2")
+const EARTH := Color("#94543c")
+const EARTH_TOP := Color("#d19a68")
+
 const HALF_M: float = 12.0
 const HALF_WIDE: float = 0.8
 ## Each half ends in a tongue that lies beside the other's. Its bolt holes are this far from the join.
@@ -27,6 +32,15 @@ const SHOW_LEAST_M: float = 0.22
 ## The steel stick on the table, and how much longer the brass one is.
 const STICK_M: float = 0.92
 const HAIR_M: float = 0.04
+## The deck's boards: how thick, how far apart they start and the gap between them.
+const BOARD_M: float = 0.10
+const BOARD_WIDE_M: float = 0.38
+const GAP_M: float = 0.034
+## Half of the steel plate at the join, and how high the middle of the edge pole runs.
+const JOIN_M: float = 0.6
+const CURB_M: float = 0.045
+## How far in from a ramp's buried toe its sill lies.
+const SILL_IN_M: float = 0.68
 
 
 ## One half of the beam, from the join along +Z, edged in `tint`.
@@ -85,47 +99,113 @@ static func pin_rest(parent: Node3D, rest_m: float, at: Vector3) -> void:
 		kit.ball(Vector3.ONE * 0.15, TEAL, Vector3(0, 0.76, 0), Vector3.ZERO, 8, RoundKit.GLOW), at + Vector3(0.5, rest_m - 0.12, 0))
 
 
-## The finished deck about its middle, its top at 0: a mustard half and a green one, bolted together.
+## The finished deck about its middle, its boards' tops at 0: a mustard half and a green one, bolted together.
 static func deck(parent: Node3D, half_x: float, span: float, deep: float) -> void:
 	RoundKit.node(parent, "Plates", "bridge_deck", func(kit: RoundKit) -> void:
-		const ROWS: int = 14
-		var long: float = (span - 1.2) / ROWS
-		for i: int in ROWS:
-			var z: float = (i + 0.5) * long + (0.0 if i < ROWS / 2 else 1.2) - span * 0.5
-			for side: int in 2:
-				var wide: float = half_x - 0.14
-				_plate(kit, Vector3(wide - 0.03, 0.12, long - 0.05), Vector3((side - 0.5) * wide, -0.06, z), CREAM if (i + side) % 2 == 0 else CREAM_SHADE)
+		for end: float in [-1.0, 1.0]:
+			var tint: Color = MUSTARD if end > 0.0 else GREEN
+			_boards(kit, half_x, end * JOIN_M, end * span * 0.5, 0.0, int(end) + 1)
+			for side: float in [-1.0, 1.0]:
+				_curb(kit, Vector3(side * (half_x - 0.2), CURB_M, end * (JOIN_M - 0.1)), Vector3(side * (half_x - 0.2), CURB_M, end * span * 0.5), tint)
+				# The painted beam that carries the boards, set back under their ends, and its braces.
+				var x: float = side * (half_x - 0.13)
+				kit.box(Vector3(0.14, 0.24, span * 0.5 - 0.02), tint, Vector3(x, -BOARD_M - 0.12, end * span * 0.25), Vector3.ZERO, 0.04)
+				for i: int in 6:
+					var from: float = end * (0.4 + i * 1.92)
+					kit.rod(Vector3(x, -0.26, from), Vector3(x, -deep, from + end * 0.96), 0.055, GREEN_DARK, 6)
+					kit.rod(Vector3(x, -0.26, from + end * 1.92), Vector3(x, -deep, from + end * 0.96), 0.055, GREEN_DARK, 6)
+					kit.ball(Vector3(0.18, 0.2, 0.2), STEEL, Vector3(x, -0.26, from), Vector3.ZERO, 6)
 		# The join: one plate over both halves, and every hole has its bolt.
 		kit.box(Vector3(half_x * 2.0 - 0.32, 0.12, 1.16), STEEL, Vector3(0, -0.06, 0), Vector3.ZERO, 0.08, 0.02)
 		for x: int in 6:
 			for z: float in [-0.3, 0.3]:
 				kit.can(0.1, 0.085, 0.04, MUSTARD if z > 0.0 else GREEN, Vector3((x - 2.5) * 0.58, -0.005, z), Vector3.ZERO, 6, 0.0)
-		for end: float in [-1.0, 1.0]:
-			var tint: Color = MUSTARD if end > 0.0 else GREEN
-			for side: float in [-1.0, 1.0]:
-				kit.box(Vector3(0.16, 0.28, span * 0.5 - 0.02), tint, Vector3(side * (half_x - 0.08), -0.04, end * span * 0.25), Vector3.ZERO, 0.04)
-				for i: int in 6:  # Braces down the side.
-					var from: float = end * (0.4 + i * 1.92)
-					var x: float = side * (half_x - 0.07)
-					kit.rod(Vector3(x, -0.18, from), Vector3(x, -deep, from + end * 0.96), 0.055, GREEN_DARK, 6)
-					kit.rod(Vector3(x, -0.18, from + end * 1.92), Vector3(x, -deep, from + end * 0.96), 0.055, GREEN_DARK, 6)
-					kit.ball(Vector3(0.12, 0.2, 0.2), STEEL, Vector3(x, -0.18, from), Vector3.ZERO, 6)
-				kit.box(Vector3(0.17, 0.32, 0.9), STEEL, Vector3(side * (half_x - 0.08), -0.04, 0), Vector3.ZERO, 0.03)
-		kit.box(Vector3(half_x * 2.0 - 0.3, deep + 0.1, span), CARBON, Vector3(0, -deep * 0.5 - 0.17, 0), Vector3.ZERO, 0.01, 0.01))
+		for side: float in [-1.0, 1.0]:
+			kit.box(Vector3(0.2, 0.42, 1.0), STEEL, Vector3(side * (half_x - 0.12), -0.13, 0), Vector3.ZERO, 0.05)
+		kit.box(Vector3(half_x * 2.0 - 0.36, deep + 0.1, span), CARBON, Vector3(0, -deep * 0.5 - 0.17, 0), Vector3.ZERO, 0.01, 0.01))
 
 
-## A ramp's skin over its solid box of `size`, edged in `tint`.
+## Boards across the way from `from` to `to`, their tops at `top`. Their ends don't line up, and feet and
+## wheels have worn them pale in the middle. `pick` varies them from one stretch to the next.
+static func _boards(kit: RoundKit, half_x: float, from: float, to: float, top: float, pick: int) -> void:
+	var count: int = roundi(absf(to - from) / BOARD_WIDE_M)
+	var step: float = (to - from) / count
+	var half_wide: float = (absf(step) - GAP_M) * 0.5
+	for i: int in count:
+		var middle: float = from + (i + 0.5) * step
+		var chance: float = fposmod(sin((i + pick * 40) * 12.9898) * 43758.5453, 1.0)
+		var wood: Color = BOARDS[(i * 3 + pick + int(chance * 3.0)) % BOARDS.size()]
+		var skew: float = (chance - 0.5) * 0.008
+		var low: float = top - 0.012 * fposmod(chance * 7.0, 1.0)
+		var left: float = -half_x + 0.01 + 0.10 * fposmod(chance * 13.0, 1.0)
+		var right: float = half_x - 0.01 - 0.10 * fposmod(chance * 29.0, 1.0)
+		var rows: Array[PackedVector3Array] = []
+		for cut: Vector3 in [Vector3(left, 0.0, 0), Vector3(left, 0.88, 0.012), Vector3(left + 0.03, 1, 0), Vector3(-1.15, 1, 0), Vector3(-0.75, 1, 0.003), Vector3(-0.35, 1, 0.004), Vector3(0.35, 1, 0.004), Vector3(0.75, 1, 0.003), Vector3(1.15, 1, 0), Vector3(right - 0.03, 1, 0), Vector3(right, 0.88, 0.012), Vector3(right, 0.0, 0)]:
+			var row := PackedVector3Array()
+			for corner: Vector2 in [Vector2(-1, -BOARD_M), Vector2(-1, -0.022), Vector2(-0.88, 0), Vector2(0.88, 0), Vector2(1, -0.022), Vector2(1, -BOARD_M)]:
+				var y: float = corner.y - cut.z if corner.y > -BOARD_M else corner.y
+				row.append(Vector3(cut.x, low + lerpf(-BOARD_M * 0.5, y, cut.y), middle + corner.x * half_wide * cut.y + cut.x * skew))
+			rows.append(row)
+		var end_grain: Color = wood.darkened(0.16)
+		var worn: Color = wood.lerp(WORN, 0.45 + 0.25 * chance)
+		kit.skin(rows, [end_grain, end_grain, wood, wood, wood.lerp(worn, 0.55), worn, worn, wood.lerp(worn, 0.55), wood, wood, end_grain, end_grain] as Array[Color])
+		for side: float in [-1.0, 1.0]:
+			for nail: float in [-0.5, 0.5]:
+				var head := Vector3(side * 1.52, low + 0.006, middle + nail * half_wide)
+				var near := PackedVector3Array([head + Vector3.LEFT * 0.03, head + Vector3.BACK * 0.03])
+				var far := PackedVector3Array([head + Vector3.FORWARD * 0.03, head + Vector3.RIGHT * 0.03])
+				kit.skin_from([near, far] as Array[PackedVector3Array], [STEEL_DARK] as Array[Color], head + Vector3.DOWN)
+
+
+## A painted pole along the edge, tied down with cord.
+static func _curb(kit: RoundKit, from: Vector3, to: Vector3, tint: Color) -> void:
+	kit.rod(from, to, 0.062, tint, 8)
+	for end: Vector3 in [from, to]:
+		kit.ball(Vector3.ONE * 0.15, tint.darkened(0.12), end, Vector3.ZERO, 8)
+	var ties: int = maxi(1, roundi(from.distance_to(to) / 1.9))
+	for i: int in ties:
+		var at: Vector3 = from.lerp(to, (i + 0.5) / ties)
+		for beside: float in [-0.035, 0.035]:
+			var along: Vector3 = (to - from).normalized() * beside
+			kit.rod(at + along - (to - from).normalized() * 0.03, at + along + (to - from).normalized() * 0.03, 0.082, CREAM_SHADE, 8)
+
+
+## A ramp's skin over its solid box of `size`, edged in `tint`: the deck's boards, with cleats a wheel can
+## hold. It ends on a sill in packed earth.
 static func ramp(parent: Node3D, size: Vector3, tint: Color, at: Vector3, turn: Vector3) -> void:
 	RoundKit.node(parent, "Ramp", "bridge_ramp_%.2f_%s" % [size.z, tint.to_html()], func(kit: RoundKit) -> void:
-		kit.box(Vector3(size.x - 0.2, size.y - 0.1, size.z), CARBON, Vector3(0, -0.05, 0), Vector3.ZERO, 0.01, 0.01)
-		for i: int in 3:
-			var long: float = size.z / 3.0
-			var z: float = (i - 1) * long
-			_plate(kit, Vector3(size.x - 0.34, 0.12, long - 0.05), Vector3(0, size.y * 0.5 - 0.06, z), CREAM if i % 2 == 0 else CREAM_SHADE)
-			for strip: float in [-0.25, 0.25]:  # Something for a wheel to hold.
-				kit.box(Vector3(size.x - 1.0, 0.03, 0.1), STEEL_DARK, Vector3(0, size.y * 0.5 + 0.005, z + strip * long), Vector3.ZERO, 0.02, 0.01)
+		var end: float = signf(turn.x)
+		var top: float = size.y * 0.5
+		var toe: float = end * size.z * 0.5
+		kit.box(Vector3(size.x - 0.36, size.y - 0.13, size.z - 0.1), CARBON, Vector3(0, -0.065, 0), Vector3.ZERO, 0.01, 0.01)
+		_boards(kit, size.x * 0.5, -toe, toe - end * 0.14, top, 5 + int(end))
+		for i: int in 5:
+			kit.box(Vector3(size.x - 1.3, 0.035, 0.09), WOOD_DARK, Vector3(0, top + 0.008, end * (i - 2) * size.z * 0.19), Vector3.ZERO, 0.03, 0.012)
 		for side: float in [-1.0, 1.0]:
-			kit.box(Vector3(0.16, 0.24, size.z), tint, Vector3(side * (size.x * 0.5 - 0.08), size.y * 0.5 - 0.04, 0), Vector3.ZERO, 0.04), at, turn)
+			var x: float = side * (size.x * 0.5 - 0.2)
+			_curb(kit, Vector3(x, top + CURB_M, -toe), Vector3(x, top + CURB_M, toe - end * SILL_IN_M), tint)
+			kit.box(Vector3(0.14, 0.24, size.z - 0.1), tint, Vector3(side * (size.x * 0.5 - 0.13), top - BOARD_M - 0.12, 0), Vector3.ZERO, 0.04)
+		_sill(kit, size.x * 0.5, top, toe, end, tan(absf(deg_to_rad(turn.x)))), at, turn)
+
+
+## The log across a ramp where it comes out of the ground, and the earth trodden up to it: the toe itself lies
+## a little under the ground. `slope` turns the ramp's own level back to the ground's.
+static func _sill(kit: RoundKit, half_x: float, top: float, toe: float, end: float, slope: float) -> void:
+	const AROUND: int = 22
+	var log_at: float = toe - end * SILL_IN_M
+	kit.rod(Vector3(-half_x + 0.04, top - 0.05, log_at), Vector3(half_x - 0.04, top - 0.05, log_at), 0.085, WOOD_DARK, 8)
+	for side: float in [-1.0, 1.0]:
+		kit.can(0.085, 0.07, 0.02, WOOD, Vector3(side * (half_x - 0.04), top - 0.05, log_at), Vector3(0, 0, -side * 90.0), 8, 0.0)
+	var rows: Array[PackedVector3Array] = []
+	for ring: Vector2 in [Vector2(0.0, -0.4), Vector2(1.0, -0.12), Vector2(0.9, 0.055), Vector2(0.68, 0.098), Vector2(0.0, 0.108)]:
+		var row := PackedVector3Array()
+		for i: int in AROUND:
+			var way := Vector2.from_angle(TAU * i / AROUND)
+			var lobe: float = 1.0 + 0.09 * sin(i * 2.3 + end) + 0.05 * sin(i * 4.1)
+			var out: float = way.y * 0.55 * lobe * ring.x - 0.12
+			row.append(Vector3(signf(way.x) * pow(absf(way.x), 0.55) * (half_x + 0.2) * lobe * ring.x, top + ring.y + slope * out, toe + end * out))
+		rows.append(row)
+	kit.skin(rows, [EARTH, EARTH.darkened(0.12), EARTH, EARTH_TOP, EARTH_TOP] as Array[Color])
 
 
 static func post(parent: Node3D, size: Vector3) -> void:
