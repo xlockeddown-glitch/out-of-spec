@@ -35,7 +35,30 @@ uniform float ridge = 1.0;
 uniform float level = 1.0;
 uniform vec3 haze : source_color;
 uniform float tracks = 0.0;
+uniform sampler2D relief : filter_linear_mipmap, repeat_enable, hint_default_black;
 varying vec3 spot;
+vec3 dice(vec2 cell) {
+	return fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 437.5);
+}
+// Round grains, one to a cell, more of them the stonier it is: their slope, their tone, and the shade at their foot.
+vec4 gravel(vec2 at, float much) {
+	vec4 sum = vec4(0.0);
+	if (much < 0.02) {
+		return sum;
+	}
+	vec2 cell = floor(at);
+	vec3 luck = dice(cell);
+	float wide = mix(0.2, 0.42, luck.z);
+	vec2 off = at - cell - mix(vec2(wide), vec2(1.0 - wide), luck.xy);
+	off += 0.05 * sin(off.yx * 9.0 + luck.xy * 6.0);
+	float out_by = length(off) / wide;
+	float here = step(fract(luck.z * 7.3), much * 0.85);
+	float body = smoothstep(1.0, 0.86, out_by) * here;
+	sum.xy = off / wide * 0.75 * body;
+	sum.z = mix(-0.22, 0.42, fract(luck.x * 5.1)) * body;
+	sum.w = smoothstep(1.4, 0.95, out_by) * here * (1.0 - body);
+	return sum;
+}
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -51,7 +74,16 @@ void fragment() {
 	float drift = smoothstep(-0.1, 0.7, sin(at.x * 0.43 + 1.3) * cos(at.y * 0.37 + 0.4) + 0.35 * sin(at.x * 0.9 - at.y * 0.8));
 	drift *= tracks * smoothstep(4.6, 6.5, length(at)) * (1.0 - far) * (1.0 - smoothstep(1.3, 0.9, abs(across)) * smoothstep(2.0, 4.0, at.y));
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	up.xz -= vec2(0.92, 0.39) * cos(way) * 0.22 * drift;
+	up.xz -= vec2(0.92, 0.39) * cos(way) * 0.34 * drift * (1.0 - UV.x);
+	// Small dents everywhere, and a bed of gravel where it is stony (UV.x).
+	vec4 dents = texture(relief, at / 3.1);
+	float near = tracks * (1.0 - far);
+	up.xz -= (dents.xy - 0.5) * 0.4 * near;
+	paint *= 1.0 + (dents.z - 0.5) * 0.12 * near;
+	vec4 grit = gravel(at * 5.2, UV.x) + gravel(at.yx * 8.7 + 3.0, UV.x) * vec4(0.7, 0.7, 0.8, 0.8);
+	up.xz += grit.xy * near;
+	paint *= 1.0 + (grit.z - 0.35 * grit.w) * near;
+	paint *= 1.0 + 0.05 * cos(way + 1.2) * drift * (1.0 - UV.x);
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	ALBEDO = paint * (1.0 - far);
 	EMISSION = haze * level * far;
@@ -74,6 +106,7 @@ var _meter: MeshInstance3D
 var _busy: bool = false
 var _hold_until: int = 0
 var _verts: int = 0
+var _form: UmbraGround
 
 
 # --- The ground ------------------------------------------------------------------------
@@ -188,45 +221,24 @@ func _finish(st: SurfaceTool, node_name: String) -> MeshInstance3D:
 
 
 func _build_ground() -> void:
-	var lines: Array[float] = [0.0]
-	var step: float = 0.5
-	while lines[-1] < GROUND_HALF_M:
-		if lines[-1] >= FINE_M:
-			step *= 1.16
-		lines.append(lines[-1] + step)
-		lines.push_front(-lines[-1])
-	var noise := FastNoiseLite.new()
-	noise.seed = 565 + post
-	noise.frequency = 0.16
-	var base: Color = _scene.area.look["floor"]
-	var rows: Array[PackedVector3Array] = []
-	var tints: Array[PackedColorArray] = []
-	for z: float in lines:
-		var row := PackedVector3Array()
-		var tint := PackedColorArray()
-		for x: float in lines:
-			var at := Vector2(x, z)
-			row.append(Vector3(x, height(at, post), z))
-			var shade: float = 0.13 * noise.get_noise_2dv(at) + 0.05 * noise.get_noise_2dv(at * 5.0)
-			var color: Color = base.lerp(_scene.area.look["wall"], ridge_part(at) * 0.85)
-			color = color.lightened(shade) if shade > 0.0 else color.darkened(-shade)
-			color.a = ridge_weight(at)
-			tint.append(color)
-		rows.append(row)
-		tints.append(tint)
-	var st: SurfaceTool = _begin()
-	_skin(st, rows, tints)
-	var ground: MeshInstance3D = _finish(st, "Ground")
+	_form = UmbraGround.new(post, _scene.area)
+	var made: Array[ArrayMesh] = _form.ground()
+	var ground := MeshInstance3D.new()
+	ground.name = "Ground"
+	ground.mesh = made[0]
+	ground.material_override = ground_mat
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ground)
 	var own: ShaderMaterial = ground_mat
 	ground_mat = own.duplicate()  # The rocks' copy: a wheel leaves no track on a rock.
 	own.set_shader_parameter(&"tracks", 1.0)
+	own.set_shader_parameter(&"relief", GroundRelief.picture())
 	_mats = [own, ground_mat]
 	var body := StaticBody3D.new()
 	body.name = "GroundBody"
 	body.collision_mask = 0
 	var shape := CollisionShape3D.new()
-	shape.shape = ground.mesh.create_trimesh_shape()
+	shape.shape = made[1].create_trimesh_shape()  # Bare height(): the drifts are for the eye.
 	body.add_child(shape)
 	add_child(body)
 
@@ -237,54 +249,9 @@ var _mats: Array[ShaderMaterial] = []
 
 ## Rocks on the rise round the edge, and small stones a foot steps over inside it.
 func _build_rocks() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 565 + post
 	var st: SurfaceTool = _begin()
-	var laid: int = 0
-	while laid < 80:
-		var small: bool = laid >= 50
-		var at := Vector2(rng.randf_range(-15, 15), rng.randf_range(-13, 13))
-		var near_camera: bool = at.dot(AWAY) < 0.0
-		var wide: float = rng.randf_range(0.05, 0.14) if small else rng.randf_range(0.2, 0.4 if near_camera else 0.9)
-		var off: Vector2 = (at.abs() - FLOOR_HALF).max(Vector2.ZERO)
-		var on_track: bool = at.y > 2.0 and absf(at.x - 6.0 - 0.02 * pow(at.y - 4.0, 2.0)) < TRACK_HALF_M + 0.3 + wide
-		if on_track or small != (off == Vector2.ZERO) or (not small and (off.length() < wide * 1.4 or off.length() > 5.0)):
-			continue
-		if small and at.length() < 1.6:
-			continue
-		_rock(st, rng, at, wide)
-		laid += 1
+	_form.shape(func(rows: Array[PackedVector3Array], tints: Array[PackedColorArray]) -> void: _skin(st, rows, tints))
 	_finish(st, "Rocks")
-
-
-func _rock(st: SurfaceTool, rng: RandomNumberGenerator, at: Vector2, wide: float) -> void:
-	# The whole foot is in the ground, so the lowest ground under its edge counts.
-	var low: float = height(at, post)
-	for k: int in 8:
-		low = minf(low, height(at + Vector2.from_angle(TAU * k / 8.0) * wide * 1.2, post))
-	var foot := Vector3(at.x, low - SUNK_M, at.y)
-	var tint: Color = (_scene.area.look["wall"] as Color).darkened(rng.randf_range(0.0, 0.25))
-	tint.a = ridge_weight(at)
-	var turn: float = rng.randf() * TAU
-	var tall: float = wide * rng.randf_range(0.7, 1.1)
-	var rows: Array[PackedVector3Array] = []
-	var tints: Array[PackedColorArray] = []
-	for i: int in 5:
-		var row := PackedVector3Array()
-		var tilt: float = PI * 0.5 * i / 4.0
-		for j: int in 9:
-			var angle: float = turn + TAU * (j % 8) / 8.0
-			var bump: float = 1.0 + 0.16 * sin(angle * 2.0 + turn * 3.0) + 0.08 * sin(angle * 3.0 + i)
-			row.append(foot + Vector3(sin(angle) * bump * wide * sin(tilt), cos(tilt) * tall + SUNK_M, cos(angle) * bump * wide * sin(tilt)))
-		if i == 4:
-			for j: int in 9:
-				row[j].y = foot.y  # Straight down into the ground.
-		rows.append(row)
-		var paint := PackedColorArray()
-		paint.resize(9)
-		paint.fill(tint)
-		tints.append(paint)
-	_skin(st, rows, tints)
 
 
 ## How deep the letter is cut at a point of the stone's face, 0 to 1.
