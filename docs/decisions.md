@@ -4161,3 +4161,13 @@ All 175 draft lines in `data/dialogue_dispatches.json` have lost their draft tag
 - Five offers now say what their quest asks for: calibrations that are traceable, on time and not made before half the interval has run (two offers), balance samples on three different days, supplies for a night at the ice camp (and a heat cartridge only once the pack runs cold), and moving in and fitting out for the bigger lab.
 - `tests/test_dispatch_words.gd` keeps the tag out, checks the marks the code fills in, lets no two people share a line, and holds the counts, pay, depths and lab levels in the lines to those in the game's data.
 - The Pucker Lake entries in `docs/canon.md` lost their tags too, because Odile's lines were finished in slice 674.
+
+## 2026-12-24 - Quest text is finished (slice 676)
+
+All 157 draft lines players see in `data/quests.json` have lost their draft tags: offers, step texts, thank-yous, two titles and the keepsake cards. Lines that were already good kept every word; 26 were made clearer, funnier or more like the person who says them. Nine finished step texts changed too, because they left out a rule.
+
+- The seven steps that ask for a night at a camp now say that it uses up one night's supplies. The nights at Deimos are booked with their supplies, so that step stayed as it was.
+- "On the Dot" and "Intrinsic Silk" now say which calibrations count: traceable, on time, and only once half the instrument's interval has passed.
+- BIG LOUD's thank-you comes to the phone from Bunting, so she now quotes it.
+- `tests/test_quest_words.gd` keeps the tag out, lets no two lines be the same, and holds the counts, distances and times in the lines to the game's own numbers.
+- Numbers and pay that are still being tuned keep their tag in the notes.
