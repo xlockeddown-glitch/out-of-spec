@@ -41,6 +41,8 @@ const ROCK_SHADER: Shader = preload("res://assets/shaders/edge_rock.gdshader")
 
 static var _foot_mesh: ArrayMesh
 static var _boulder_mesh: ArrayMesh
+static var _slab_mesh: ArrayMesh
+static var _plate_mesh: ArrayMesh
 static var _rock: ShaderMaterial
 
 var feet: Array[Dictionary] = []
@@ -480,15 +482,61 @@ static func foot_mesh() -> ArrayMesh:
 	return _foot_mesh
 
 
-## A rounded boulder with worn layers, one metre in half width, sunk a little.
+## [PLACEHOLDER] Cross sections along x: height, half depth and the drift of the spine along z.
+## The two shelves end at different heights. A bite out of the near shoulder breaks the longer one.
 static func boulder_mesh() -> ArrayMesh:
 	if _boulder_mesh == null:
-		var surface := SurfaceTool.new()
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# Worn layers: a dark foot, a pale band, a ledge, and a sunlit top.
-		var rings: Array[Vector3] = [Vector3(1.02, -0.32, 0.72), Vector3(1.0, 0.18, 1.02), Vector3(0.93, 0.44, 1.62),
-			Vector3(0.80, 0.56, 1.22), Vector3(0.74, 0.80, 1.78), Vector3(0.44, 0.96, 2.02)]
-		_dome(surface, 0, Vector3.ZERO, Vector2.ONE, 1.0, 11, rings, Vector2(1.0, 2.1), 0.17)
-		surface.generate_normals()
-		_boulder_mesh = surface.commit()
+		_boulder_mesh = _cut_rock([
+			Vector4(-1.04, 0.28, 0.38, -0.08), Vector4(-0.91, 0.43, 0.70, -0.06),
+			Vector4(-0.60, 0.47, 0.84, 0.01), Vector4(-0.44, 0.91, 0.93, 0.06),
+			Vector4(-0.20, 1.00, 0.95, 0.07), Vector4(0.22, 0.94, 0.77, -0.14),
+			Vector4(0.36, 0.71, 0.80, 0.01), Vector4(0.78, 0.65, 0.68, 0.12),
+			Vector4(1.02, 0.39, 0.35, 0.08)], 0.0)
 	return _boulder_mesh
+
+
+## [PLACEHOLDER] A narrow seam between the two tilted teeth.
+static func slab_mesh() -> ArrayMesh:
+	if _slab_mesh == null:
+		_slab_mesh = _cut_rock([
+			Vector4(-0.88, 0.36, 0.23, 0.06), Vector4(-0.75, 0.90, 0.40, 0.04),
+			Vector4(-0.37, 1.00, 0.48, -0.02), Vector4(-0.24, 0.93, 0.46, -0.05),
+			Vector4(-0.14, 0.53, 0.39, -0.08), Vector4(-0.02, 0.79, 0.46, 0.02),
+			Vector4(0.34, 0.84, 0.41, 0.08), Vector4(0.56, 0.64, 0.20, 0.10)], 0.46)
+	return _slab_mesh
+
+
+## [PLACEHOLDER] A buried flake with a worn lip at one end.
+static func plate_mesh() -> ArrayMesh:
+	if _plate_mesh == null:
+		_plate_mesh = _cut_rock([
+			Vector4(-1.10, 0.06, 0.21, 0.05), Vector4(-0.76, 0.29, 0.64, 0.08),
+			Vector4(0.10, 0.43, 0.78, -0.05), Vector4(0.79, 0.50, 0.56, -0.12),
+			Vector4(1.06, 0.32, 0.27, -0.08)], 0.0)
+	return _plate_mesh
+
+
+## Join the bevelled sections, then close both ends. The shear keeps the split open as the slab leans.
+static func _cut_rock(cuts: Array[Vector4], lean: float) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for cut: Vector4 in cuts:
+		# [PLACEHOLDER] The foot, the two rounded shoulders and a gently sloping crown.
+		var top: float = cut.y
+		var bevel: float = minf(top * 0.42, 0.18)
+		for point: Vector2 in [Vector2(-0.97, -0.32), Vector2(-1.0, top - bevel),
+				Vector2(-0.66, top), Vector2(0.58, top - 0.3 * bevel),
+				Vector2(1.0, top - 1.25 * bevel), Vector2(0.94, -0.32)]:
+			surface.add_vertex(Vector3(cut.x + lean * point.y, point.y, cut.w + point.x * cut.z))
+	var end: int = (cuts.size() - 1) * 6
+	for start: int in range(0, end, 6):
+		for i: int in 6:
+			var a: int = start + i
+			var b: int = start + (i + 1) % 6
+			for corner: int in [a, a + 6, b, b, a + 6, b + 6]:
+				surface.add_index(corner)
+	for i: int in range(1, 5):
+		for corner: int in [0, i, i + 1, end, end + i + 1, end + i]:
+			surface.add_index(corner)
+	surface.generate_normals()
+	return surface.commit()
