@@ -25,6 +25,22 @@ func _painted_ball() -> ArrayMesh:
 	return made
 
 
+## A flat-sided ball without an index: every face has three corners of its own.
+func _loose_ball() -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	var corners: PackedVector3Array = _painted_ball().get_faces()
+	var normals := PackedVector3Array()
+	for i: int in range(0, corners.size(), 3):
+		var out: Vector3 = (corners[i + 2] - corners[i]).cross(corners[i + 1] - corners[i]).normalized()
+		normals.append_array([out, out, out])
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return made
+
+
 func test_every_corner_keeps_its_place_its_paint_and_its_side() -> String:
 	var root := Node3D.new()
 	var inner := Node3D.new()
@@ -33,7 +49,12 @@ func test_every_corner_keeps_its_place_its_paint_and_its_side() -> String:
 		_part(root, TunnelLook.box(Vector3(1.0, 2.0, 3.0)), Color(0.8, 0.2, 0.1), Transform3D(Basis(Vector3.UP, 0.7), Vector3(1.0, 0.0, 0.0))),
 		_part(inner, TunnelLook.sphere(0.5), Color(0.1, 0.4, 0.9), Transform3D(Basis.from_scale(Vector3(0.2, 1.0, 0.6)), Vector3(0.0, 0.0, 3.0))),
 		_part(inner, _painted_ball(), Color(0.3, 0.7, 0.2), Transform3D(Basis.IDENTITY, Vector3(-2.0, 0.0, 0.0))),
+		_part(inner, _loose_ball(), Color(0.9, 0.6, 0.1), Transform3D(Basis(Vector3.RIGHT, 0.4), Vector3(2.0, 1.0, 0.0))),
 	]
+	if parts[3].mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] != null:
+		root.free()
+		inner.free()
+		return "The loose ball has an index, so parts without one go untested."
 	root.add_child(inner)
 	var faces := PackedVector3Array()
 	var paints: Array[Color] = []

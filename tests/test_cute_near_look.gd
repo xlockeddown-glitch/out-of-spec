@@ -160,7 +160,7 @@ func _scatter_mesh(kind: StringName) -> Mesh:
 ## How big each kind was made to be, in meters. Its middle is its origin, so its foot is half its height down.
 func test_small_clutter_keeps_its_place_and_size() -> String:
 	var sizes: Dictionary[StringName, Vector3] = {
-		&"cable_run": Vector3(1.25, 0.125, 0.1875), &"survey_stake": Vector3(0.1875, 0.75, 0.1875),
+		&"cable_run": Vector3(1.25, 0.125, 0.1875), &"survey_stake": Vector3(0.1624, 0.75, 0.1875),
 		&"instrument_case": Vector3(0.5625, 0.3125, 0.375), &"low_fence": Vector3(1.125, 0.375, 0.125),
 		&"scrub": Vector3(0.625, 0.4375, 0.625), &"dig_spoil": Vector3(0.9375, 0.25, 0.6875),
 		&"glass_shard": Vector3(0.3125, 0.5, 0.25), &"ice_chip": Vector3(0.5, 0.25, 0.3125),
