@@ -464,7 +464,7 @@ static func soil() -> ArrayMesh:
 			if _free(Vector2(x, z)) < 0.5:
 				continue
 			var tint: Color = _earth(x, TOP_M + 0.12, z) if clod else PEBBLE.darkened(dice.randf_range(0.0, 0.35))
-			k.join(_lump(size, tint), Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(1.0, 0.62, dice.randf_range(0.7, 1.0))), Vector3(x, soil_height(x, z) + size * 0.2, z)))
+			k.join(_lump(size, tint), Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(1.0, 0.62, dice.randf_range(0.7, 1.0))), Vector3(x, minf(soil_height(x, z) + size * 0.2, BED_HIGHEST_M - size * 0.62), z)))
 			placed += 1)
 
 
@@ -487,8 +487,8 @@ static func dug() -> ArrayMesh:
 	return _made("dug", func(k: Kit) -> void:
 		var round_steps: int = 26
 		# Rings from the foot over the crest into the hole: how wide, and how high at the back and at the front.
-		var rings: Array[Vector3] = [Vector3(0.66, -0.02, -0.02), Vector3(0.58, 0.035, 0.015), Vector3(0.48, 0.115, 0.03), Vector3(0.38, 0.175, 0.04),
-			Vector3(0.29, 0.19, 0.038), Vector3(0.21, 0.17, 0.025), Vector3(0.2, 0.12, 0.014), Vector3(0.22, 0.05, 0.008), Vector3(0.2, 0.006, 0.006)]
+		var rings: Array[Vector3] = [Vector3(0.66, -0.02, -0.02), Vector3(0.58, 0.035, 0.015), Vector3(0.48, 0.115, 0.03), Vector3(0.38, 0.165, 0.04),
+			Vector3(0.29, 0.178, 0.038), Vector3(0.21, 0.162, 0.025), Vector3(0.2, 0.12, 0.014), Vector3(0.22, 0.05, 0.008), Vector3(0.2, 0.006, 0.006)]
 		for ring: int in rings.size():
 			for i: int in round_steps:
 				var angle: float = TAU * i / round_steps
@@ -511,7 +511,7 @@ static func dug() -> ArrayMesh:
 			pile.lathe(Vector3.ZERO, PackedVector2Array([Vector2(1, -0.1), Vector2(0.86, 0.35), Vector2(0.55, 0.8), Vector2(0.2, 1), Vector2(0, 1.02)]), EARTH_LIGHT, [EARTH, EARTH, EARTH_LIGHT, EARTH_LIGHT], 12, 0, 0)
 			k.join(pile, Transform3D(Basis.from_scale(Vector3(heap.z, heap.w, heap.z)), Vector3(heap.x, 0, heap.y)))
 		for clod: Vector4 in [Vector4(0.36, 0.07, 0.36, 0.05), Vector4(0.62, 0.09, 0.44, 0.06), Vector4(0.44, 0.09, 0.62, 0.045), Vector4(0.14, 0.065, 0.74, 0.04),
-				Vector4(0.8, 0.07, 0.24, 0.045), Vector4(0.98, 0.02, 0.5, 0.04), Vector4(0.62, 0.02, 0.88, 0.035), Vector4(-0.36, 0.14, -0.1, 0.045), Vector4(0.02, 0.17, -0.36, 0.04)]:
+				Vector4(0.8, 0.07, 0.24, 0.045), Vector4(0.98, 0.02, 0.5, 0.04), Vector4(0.62, 0.02, 0.88, 0.035), Vector4(-0.36, 0.14, -0.1, 0.045), Vector4(0.02, 0.15, -0.36, 0.04)]:
 			k.join(_lump(clod.w, EARTH if clod.w > 0.042 else PEBBLE), Transform3D(Basis.IDENTITY, Vector3(clod.x, clod.y, clod.z))))
 
 
