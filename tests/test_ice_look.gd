@@ -4,12 +4,6 @@ extends RefCounted
 ## Mine isolation, zero added collision on decorations, fresh materials, and
 ## clean teardown with restored GameState.
 
-## These read the classic rock's material. The cute rock has its own shader, coloured by the blocks alone.
-const CLASSIC_TESTS: Array[String] = [
-	"test_ice_caves_scene_builds_with_ice_look_in_hub_and_depth_one",
-	"test_lava_tubes_and_colony_mine_do_not_get_ice_look",
-]
-
 const SEED: int = 424242
 
 
@@ -39,16 +33,16 @@ func _count_type(node: Node, class_str: String) -> int:
 	return n
 
 
-## The plain look keeps its count of boxes. The cute one is a single model: its parts and its size.
-func _is_drawn(prop: Node3D, plain_meshes: int, wide_m: float, parts: Array[String] = []) -> bool:
+## The prop is a single model: its parts and its size.
+func _is_drawn(prop: Node3D, wide_m: float, parts: Array[String] = []) -> bool:
 	var art: Node3D = prop.get_node_or_null("Art") as Node3D
 	if art == null:
-		return not CuteLook.enabled() and _count_type(prop, "MeshInstance3D") >= plain_meshes
+		return false
 	for part: String in parts + (["Body"] as Array[String]):
 		if art.get_node_or_null(part) as MeshInstance3D == null:
 			return false
 	var size: Vector3 = (art.get_node("Body") as MeshInstance3D).get_aabb().size
-	return CuteLook.enabled() and size.x >= wide_m and size.x <= wide_m * 2.0
+	return size.x >= wide_m and size.x <= wide_m * 2.0
 
 
 func _count_named_prefix(node: Node, prefix: String) -> int:
@@ -106,7 +100,7 @@ func test_ice_look_builders_create_visual_nodes_without_collision() -> String:
 		problem = "FrozenProbe missing ice mound or probe parts."
 	elif _count_type(rack, "MeshInstance3D") < 16:
 		problem = "DrillRack missing frame, core tubes, or auger."
-	elif crate.name != "HeaterCrate" or not _is_drawn(crate, 14, 0.8) \
+	elif crate.name != "HeaterCrate" or not _is_drawn(crate, 0.8) \
 			or _count_type(crate, "OmniLight3D") != 1 or _count_type(crate, "Label3D") != 1:
 		problem = "HeaterCrate missing expected name, meshes, warm light, or label."
 	elif mat_a == mat_b:
@@ -132,16 +126,14 @@ func test_ice_caves_scene_builds_with_ice_look_in_hub_and_depth_one() -> String:
 	_root().add_child(hub)
 	var hub_world: Node3D = hub.get_node("WorldView/WorldViewport/World") as Node3D
 	var hub_rock: IceRock = hub_world.get_node("Rock") as IceRock
-	var hub_blocks: MultiMeshInstance3D = hub_rock.get_node("Blocks") as MultiMeshInstance3D
-	var hub_mat: StandardMaterial3D = (hub_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+	var hub_rock_problem: String = RockLook.problem(hub_rock, IceDepth.ZONE)
 	var hub_decor: Node3D = hub_world.get_node_or_null("IceDecor") as Node3D
 	var hub_crate: Node3D = hub._depth_props.get_node_or_null("HeaterCrate") as Node3D
 	var hub_sign: Node3D = hub._depth_props.get_node_or_null("NoticeSign") as Node3D
 	var hub_hatch: Node3D = hub._depth_props.get_node_or_null("Hatch") as Node3D
 
-	if not hub_mat.albedo_color.is_equal_approx(IceLook.ROCK_TINT) \
-			or not is_equal_approx(hub_mat.roughness, IceLook.ROCK_ROUGHNESS):
-		problem = "Hub IceRock material was not styled with IceLook (%s, rough %.2f)." % [hub_mat.albedo_color, hub_mat.roughness]
+	if hub_rock_problem != "":
+		problem = hub_rock_problem
 	elif hub_decor == null or _count_named_prefix(hub_decor, "IcicleCluster") < 2 \
 			or _count_named_prefix(hub_decor, "FrostPatch") < 2 \
 			or _count_named_prefix(hub_decor, "FrozenProbe") != 1 \
@@ -165,12 +157,11 @@ func test_ice_caves_scene_builds_with_ice_look_in_hub_and_depth_one() -> String:
 		_root().add_child(depth_scene)
 		var d_world: Node3D = depth_scene.get_node("WorldView/WorldViewport/World") as Node3D
 		var d_rock: IceRock = d_world.get_node("Rock") as IceRock
-		var d_blocks: MultiMeshInstance3D = d_rock.get_node("Blocks") as MultiMeshInstance3D
-		var d_mat: StandardMaterial3D = (d_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+		var d_rock_problem: String = RockLook.problem(d_rock, IceDepth.ZONE)
 		var d_decor: Node3D = d_world.get_node_or_null("IceDecor") as Node3D
 
-		if not d_mat.albedo_color.is_equal_approx(IceLook.ROCK_TINT):
-			problem = "Depth 1 IceRock was not styled with IceLook.ROCK_TINT."
+		if d_rock_problem != "":
+			problem = d_rock_problem
 		elif d_decor == null or _count_named_prefix(d_decor, "IcicleCluster") < 2 \
 				or _count_named_prefix(d_decor, "FrostPatch") < 2 \
 				or _count_named_prefix(d_decor, "FrozenProbe") != 1 \
@@ -202,12 +193,11 @@ func test_lava_tubes_and_colony_mine_do_not_get_ice_look() -> String:
 	_root().add_child(tubes)
 	var t_world: Node3D = tubes.get_node("WorldView/WorldViewport/World") as Node3D
 	var t_rock: TunnelRock = t_world.get_node("Rock") as TunnelRock
-	var t_blocks: MultiMeshInstance3D = t_rock.get_node("Blocks") as MultiMeshInstance3D
-	var t_mat: StandardMaterial3D = (t_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+	var t_rock_problem: String = RockLook.problem(t_rock, ZoneDepth.ZONE)
 	if t_rock is IceRock:
 		problem = "Lava Tubes Rock must not be an IceRock."
-	elif not t_mat.albedo_color.is_equal_approx(Color.WHITE):
-		problem = "Lava Tubes rock material was tinted: %s" % [t_mat.albedo_color]
+	elif t_rock_problem != "":
+		problem = t_rock_problem
 	elif t_world.get_node_or_null("IceDecor") != null:
 		problem = "Lava Tubes scene must not have IceDecor."
 	_free(tubes)
@@ -221,12 +211,11 @@ func test_lava_tubes_and_colony_mine_do_not_get_ice_look() -> String:
 		_root().add_child(mine)
 		var m_world: Node3D = mine.get_node("WorldView/WorldViewport/World") as Node3D
 		var m_rock: TunnelRock = m_world.get_node("Rock") as TunnelRock
-		var m_blocks: MultiMeshInstance3D = m_rock.get_node("Blocks") as MultiMeshInstance3D
-		var m_mat: StandardMaterial3D = (m_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+		var m_rock_problem: String = RockLook.problem(m_rock, MineDepth.ZONE)
 		if m_rock is IceRock or not (m_rock is MineRock):
 			problem = "Colony Mine Rock must remain MineRock."
-		elif not m_mat.albedo_color.is_equal_approx(MineLook.ROCK_TINT):
-			problem = "Colony Mine rock material was altered: %s" % [m_mat.albedo_color]
+		elif m_rock_problem != "":
+			problem = m_rock_problem
 		elif m_world.get_node_or_null("IceDecor") != null:
 			problem = "Colony Mine scene must not have IceDecor."
 		_free(mine)

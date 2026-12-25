@@ -3,12 +3,6 @@ extends RefCounted
 ## depth 1 visual dressing and rock tinting, Lava Tubes isolation, zero added
 ## collision on decorations, and clean teardown with restored GameState.
 
-## These read the classic rock's material. The cute rock has its own shader, coloured by the blocks alone.
-const CLASSIC_TESTS: Array[String] = [
-	"test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one",
-	"test_lava_tubes_does_not_get_mine_look",
-]
-
 const SEED: int = 424242
 
 
@@ -38,16 +32,16 @@ func _count_type(node: Node, script_type: String) -> int:
 	return n
 
 
-## The plain look keeps its count of boxes. The cute one is a single model: its parts and its size.
-func _is_drawn(prop: Node3D, plain_meshes: int, wide_m: float, parts: Array[String] = []) -> bool:
+## The prop is a single model: its parts and its size.
+func _is_drawn(prop: Node3D, wide_m: float, parts: Array[String] = []) -> bool:
 	var art: Node3D = prop.get_node_or_null("Art") as Node3D
 	if art == null:
-		return not CuteLook.enabled() and _count_type(prop, "MeshInstance3D") >= plain_meshes
+		return false
 	for part: String in parts + (["Body"] as Array[String]):
 		if art.get_node_or_null(part) as MeshInstance3D == null:
 			return false
 	var size: Vector3 = (art.get_node("Body") as MeshInstance3D).get_aabb().size
-	return CuteLook.enabled() and size.x >= wide_m and size.x <= wide_m * 2.0
+	return size.x >= wide_m and size.x <= wide_m * 2.0
 
 
 func _count_named_prefix(node: Node, prefix: String) -> int:
@@ -115,7 +109,7 @@ func test_mine_look_builders_create_visual_nodes_without_collision() -> String:
 		problem = "TimberSet missing expected meshes or hanging dead lamp."
 	elif _count_type(rail, "MeshInstance3D") < 10:
 		problem = "RailTrack missing expected sleepers/rails."
-	elif not _is_drawn(lamp, 5, 0.4, ["Rod", "Hook"]) or _count_type(lamp, "OmniLight3D") != 0:
+	elif not _is_drawn(lamp, 0.4, ["Rod", "Hook"]) or _count_type(lamp, "OmniLight3D") != 0:
 		problem = "DeadLamp must have meshes and zero OmniLight3D nodes."
 	elif _count_type(sign_node, "MeshInstance3D") < 6 or _count_type(sign_node, "Label3D") < 2:
 		problem = "StencilSign missing backing meshes or stencil labels."
@@ -123,7 +117,7 @@ func test_mine_look_builders_create_visual_nodes_without_collision() -> String:
 		problem = "Mine rubble missing expected boulders/timbers."
 	elif _count_type(arch, "MeshInstance3D") < 10:
 		problem = "Shored arch missing expected timber posts/beams."
-	elif crate.name != "PropCrate" or not _is_drawn(crate, 12, 0.8) or _count_type(crate, "Label3D") != 1:
+	elif crate.name != "PropCrate" or not _is_drawn(crate, 0.8) or _count_type(crate, "Label3D") != 1:
 		problem = "PropCrate missing expected name, meshes, or label."
 	elif _has_collision(host):
 		problem = "MineLook visual builders must never add collision bodies."
@@ -146,8 +140,7 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 	_root().add_child(hub)
 	var hub_world: Node3D = hub.get_node("WorldView/WorldViewport/World") as Node3D
 	var hub_rock: MineRock = hub_world.get_node("Rock") as MineRock
-	var hub_blocks: MultiMeshInstance3D = hub_rock.get_node("Blocks") as MultiMeshInstance3D
-	var hub_mat: StandardMaterial3D = (hub_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+	var hub_rock_problem: String = RockLook.problem(hub_rock, MineDepth.ZONE)
 	var hub_decor: Node3D = hub_world.get_node_or_null("MineDecor") as Node3D
 	var hub_props: ZoneDepthProps = _props_of(hub)
 	var hub_crate: Node3D = hub_props.get_node_or_null("PropCrate") as Node3D if hub_props != null else null
@@ -156,8 +149,8 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 
 	if hub_props == null:
 		problem = "Hub _depth_props is missing, null or empty."
-	elif not hub_mat.albedo_color.is_equal_approx(MineLook.ROCK_TINT):
-		problem = "Hub MineRock was not tinted with MineLook.ROCK_TINT: %s" % [hub_mat.albedo_color]
+	elif hub_rock_problem != "":
+		problem = hub_rock_problem
 	elif hub_decor == null or _count_named_prefix(hub_decor, "TimberSet") < 3 \
 			or _count_named_prefix(hub_decor, "RailTrack") < 1 \
 			or _count_named_prefix(hub_decor, "DeadLamp") < 1 \
@@ -185,13 +178,12 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 		_root().add_child(depth_scene)
 		var d_world: Node3D = depth_scene.get_node("WorldView/WorldViewport/World") as Node3D
 		var d_rock: MineRock = d_world.get_node("Rock") as MineRock
-		var d_blocks: MultiMeshInstance3D = d_rock.get_node("Blocks") as MultiMeshInstance3D
-		var d_mat: StandardMaterial3D = (d_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+		var d_rock_problem: String = RockLook.problem(d_rock, MineDepth.ZONE)
 		var d_decor: Node3D = d_world.get_node_or_null("MineDecor") as Node3D
 		var d_falls: Node3D = d_world.get_node_or_null("Rockfalls") as Node3D
 
-		if not d_mat.albedo_color.is_equal_approx(MineLook.ROCK_TINT):
-			problem = "Depth 1 MineRock was not tinted with MineLook.ROCK_TINT."
+		if d_rock_problem != "":
+			problem = d_rock_problem
 		elif d_decor == null or _count_named_prefix(d_decor, "TimberSet") < 2 \
 				or _count_named_prefix(d_decor, "RailTrack") < 1 \
 				or _count_named_prefix(d_decor, "StencilSign") < 1:
@@ -351,15 +343,14 @@ func test_lava_tubes_does_not_get_mine_look() -> String:
 	_root().add_child(tubes)
 	var world: Node3D = tubes.get_node("WorldView/WorldViewport/World") as Node3D
 	var rock: TunnelRock = world.get_node("Rock") as TunnelRock
-	var blocks: MultiMeshInstance3D = rock.get_node("Blocks") as MultiMeshInstance3D
-	var mat: StandardMaterial3D = (blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+	var rock_problem: String = RockLook.problem(rock, ZoneDepth.ZONE)
 	var mine_decor: Node = world.get_node_or_null("MineDecor")
 
 	var problem: String = ""
 	if rock is MineRock:
 		problem = "Lava Tubes Rock must not be a MineRock."
-	elif not mat.albedo_color.is_equal_approx(Color.WHITE):
-		problem = "Lava Tubes rock material was tinted: %s" % [mat.albedo_color]
+	elif rock_problem != "":
+		problem = rock_problem
 	elif mine_decor != null:
 		problem = "Lava Tubes scene must not have MineDecor."
 	elif not TunnelLook.flat_mat(TunnelLook.BRASS).albedo_color.is_equal_approx(brass_before):

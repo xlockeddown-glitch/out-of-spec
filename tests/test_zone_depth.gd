@@ -979,3 +979,44 @@ func test_the_farms_ground_does_not_lift_the_tunnel_rover() -> String:
 	var y: float = gs.parked_rover_transform(gs.TUNNEL_ROVER).origin.y
 	gs.free()
 	return "" if is_equal_approx(y, -50.0) else "The farm's ground lifted the tunnel rover to %f." % y
+
+
+## A mended lift stands on two upright posts with a level beam; a broken one has its right post
+## down and out, its beam hanging and rubble at its foot.
+func test_the_lift_shows_whether_it_is_mended() -> String:
+	# repaired -> [where the right post stands, its lean in degrees, the beam's place, its lean, the sign]
+	var want: Dictionary[bool, Array] = {
+		true: [Vector3(1, 1.4, -1), 0.0, Vector3(0, 2.75, -1.04), 0.0, "LIFT"],
+		false: [Vector3(1.5, 1.21, -1), 28.0, Vector3(0, 2.4, -1.04), -14.0, "LIFT: BROKEN"],
+	}
+	var parts: Dictionary[bool, int] = {}
+	for repaired: bool in want:
+		var props := ZoneDepthProps.new()
+		props.build_lift(0, repaired)
+		var lift: Node3D = props.get_node_or_null("Lift") as Node3D
+		var posts: Array[Array] = []
+		var beam: bool = false
+		var words: Array[String] = []
+		for node: Node in lift.get_children():
+			if node is Label3D:
+				words.append((node as Label3D).text)
+			var part := node as MeshInstance3D
+			if part == null:
+				continue
+			var at: Vector3 = part.position
+			var lean: float = snappedf(part.rotation_degrees.z, 0.01)
+			# The posts are the only parts on the back edge between the deck and the beam.
+			if is_equal_approx(at.z, -1.0) and at.y > 1.0 and at.y < 2.0:
+				posts.append([at, lean])
+			beam = beam or (at.is_equal_approx(want[repaired][2]) and is_equal_approx(lean, want[repaired][3]))
+		parts[repaired] = lift.find_children("*", "MeshInstance3D", true, false).size()
+		props.free()
+		var there: Array[Array] = [[Vector3(-1, 1.4, -1), 0.0], [want[repaired][0], want[repaired][1]]]
+		if posts.size() != 2 or not (posts[0][0] as Vector3).is_equal_approx(there[0][0]) or posts[0][1] != there[0][1] \
+				or not (posts[1][0] as Vector3).is_equal_approx(there[1][0]) or posts[1][1] != there[1][1]:
+			return "Lift (repaired %s): the posts are %s, not %s." % [repaired, posts, there]
+		if not beam:
+			return "Lift (repaired %s): the beam is not where it should be." % repaired
+		if not want[repaired][4] in words:
+			return "Lift (repaired %s): its sign says %s." % [repaired, words]
+	return "" if parts[false] > parts[true] else "The broken lift has no damaged socket or rubble (%d parts, %d mended)." % [parts[false], parts[true]]
