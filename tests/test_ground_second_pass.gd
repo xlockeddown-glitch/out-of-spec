@@ -8,6 +8,10 @@ const TracksTest: GDScript = preload("res://tests/test_story_tracks.gd")
 const SEEDS: Array[int] = [357, 7]
 ## A border stone has the other biome no farther off than this.
 const NEAR_BORDER_M: float = 10.0
+## A small piece lies on the drawn ground, which is this near the true height.
+const SMALL_OFF_M: float = 0.08
+## [seed, stones, drifts, hash of each one's rock and cell]. Record them again only when the borders are meant to change.
+const LAID: Array = [[357, 1145, 59, 743851776], [7, 1181, 51, 1538791275]]
 
 
 static func _borders(world_seed: int) -> FarmBorders:
@@ -291,13 +295,216 @@ func test_the_bank_rises_past_the_edge() -> String:
 		return "" if low > 0.9 and sum > 1.6 else "The bank is %.2f m high on average and %.2f m at its lowest" % [sum, low])
 
 
-func test_plain_look_has_none() -> String:
-	return LookHelper.with_look(false, func() -> String:
+## The numbers of the pieces that something covers: a dug, paved or built cell, or what stands there for the story.
+static func _covered(pieces: Array) -> Array[int]:
+	var over: Dictionary = {}
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), GameState.dug, GameState.stone_pieces]:
+		over.merge(cells)
+	for cell: Vector2i in PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state)):
+		over[cell] = true
+	for origin: Vector2i in GameState.structures:
+		var built: Dictionary = GameState.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, str(built.get("kind", "")), int(built.get("rot", 0))):
+			over[cell] = true
+	var out: Array[int] = []
+	for i: int in pieces.size():
+		if pieces[i]["cells"].any(func(cell: Vector2i) -> bool: return over.has(cell)):
+			out.append(i)
+	return out
+
+
+## Whether exactly these pieces are hidden.
+static func _hides(edges: FarmEdges, want: Array[int]) -> bool:
+	var hidden: Array = edges._hidden.keys()
+	hidden.sort()
+	return hidden == want
+
+
+## The small pieces: each kind drawn once with its own mesh, on the ground, and none hidden but what is covered.
+static func _small_problem(small: GroundPieces, world_seed: int) -> String:
+	if small.get_children().map(func(child: Node) -> String: return child.name) != ["Clods", "Tufts", "Heaps", "PadShade"]:
+		return "Seed %d has the small drawings %s" % [world_seed, small.get_children()]
+	var covered: Array[int] = _covered(small.clods + small.tufts + small.heaps)
+	if not _hides(small, covered):
+		return "Seed %d hides the small pieces %s, not %s" % [world_seed, small._hidden.keys(), covered]
+	small._seen = []
+	small._hidden.clear()
+	small._pack()
+	for part: Array in [["Clods", GroundPieces.clod_mesh(), small.clods], ["Tufts", GroundPieces.tuft_mesh(), small.tufts], ["Heaps", GroundPieces.heap_mesh(), small.heaps]]:
+		var multi: MultiMesh = (small.get_node(str(part[0])) as MultiMeshInstance3D).multimesh
+		var pieces: Array = part[2]
+		if multi.mesh != part[1] or pieces.is_empty() or multi.visible_instance_count != pieces.size():
+			return "Seed %d draws %d of %d %s, or with another mesh" % [world_seed, multi.visible_instance_count, pieces.size(), part[0]]
+		for i: int in pieces.size():
+			var pose: Transform3D = pieces[i]["pose"]
+			var at: Vector2 = pieces[i]["at"]
+			# The drawn ground is flat between its points, so it leaves the true height by a little.
+			if Vector2(pose.origin.x, pose.origin.z).distance_to(at) > 0.001 or absf(pose.origin.y - Terrain.height(at, {}, true)) > SMALL_OFF_M:
+				return "Seed %d has one of its %s off its place %s: %s" % [world_seed, part[0], at, pose.origin]
+			if DisplayServer.get_name() != "headless" and not multi.get_instance_transform(i).is_equal_approx(pose):
+				return "Seed %d draws one of its %s of %s elsewhere" % [world_seed, part[0], at]
+	# Three rings of 40 points round every pad.
+	var shade := (small.get_node(^"PadShade") as MeshInstance3D).mesh as ArrayMesh
+	var points: PackedVector3Array = shade.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if shade != null and shade.get_surface_count() == 1 else PackedVector3Array()
+	var pads: Array[StringName] = []
+	pads.assign(BiomeMarkers.spoke_ids())
+	if points.size() != 120 * pads.size():
+		return "Seed %d has %d points of shade round %d pads" % [world_seed, points.size(), pads.size()]
+	for i: int in points.size():
+		var off: float = Vector2(points[i].x, points[i].z).distance_to(BiomeData.marker(pads[i / 120]))
+		if off < 1.9 or off > 3.1:
+			return "Seed %d has the shade of %s %.2f m from its middle" % [world_seed, pads[i / 120], off]
+	return ""
+
+
+## All that is laid of the small pieces, to compare two visits: each one's pose and color, and the shade.
+static func _small_laid(small: GroundPieces) -> int:
+	var laid: Array = (small.clods + small.tufts + small.heaps).map(func(piece: Dictionary) -> Array: return [piece["pose"], piece["colour"]])
+	laid.append((small.get_node(^"PadShade") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	return hash(laid)
+
+
+## The recorded places all have their piece, drawn once and where it was laid. The other tests here keep them off
+## the ground that is not theirs.
+static func _set_problem(borders: FarmBorders, world_seed: int) -> String:
+	if borders.get_children().map(func(child: Node) -> String: return child.name) != ["Stones", "Pebbles", "Drifts"]:
+		return "Seed %d has the drawings %s" % [world_seed, borders.get_children()]
+	var laid: Array = (borders.stones + borders.drifts + borders._fingers).map(func(piece: Dictionary) -> Array:
+		var at: Vector3 = (piece["pose"] as Transform3D).origin
+		return [str(piece.get("kind", "")), Terrain.cell_at(Vector2(at.x, at.z))])
+	for pin: Array in LAID:
+		if pin[0] == world_seed and (borders.stones.size() != pin[1] or borders.drifts.size() != pin[2] or str(laid).hash() != pin[3]):
+			return "The borders of seed %d changed: %d stones, %d drifts, hash %d" % [world_seed, borders.stones.size(), borders.drifts.size(), str(laid).hash()]
+	# The fingers are counted last.
+	var covered: Array[int] = _covered(borders.stones + borders.drifts + borders._fingers)
+	if not _hides(borders, covered):
+		return "Seed %d hides the border pieces %s, not %s" % [world_seed, borders._hidden.keys(), covered]
+	# No camera's view and nothing hidden: every piece is drawn, in the order it was laid.
+	borders._seen = []
+	borders._hidden.clear()
+	borders._pack()
+	var large: int = borders._large
+	for part: Array in [["Stones", borders.stones.slice(0, large), FarmEdges.boulder_mesh()], ["Pebbles", borders.stones.slice(large) + borders._fingers, FarmBorders.pebble_mesh()], ["Drifts", borders.drifts, FarmBorders.drift_mesh()]]:
+		var multi: MultiMesh = (borders.get_node(str(part[0])) as MultiMeshInstance3D).multimesh
+		if multi.mesh != part[2]:
+			return "Seed %d draws its %s with another mesh" % [world_seed, part[0]]
+		var pieces: Array = part[1]
+		if multi.visible_instance_count != pieces.size():
+			return "Seed %d draws %d pieces of %d" % [world_seed, multi.visible_instance_count, pieces.size()]
+		for i: int in pieces.size():
+			var pose: Transform3D = pieces[i]["pose"]
+			# Without a display the engine keeps no drawn places to read.
+			if DisplayServer.get_name() != "headless" and not multi.get_instance_transform(i).is_equal_approx(pose):
+				return "Seed %d draws the border piece of %s elsewhere" % [world_seed, pose.origin]
+			if pieces[i].has("at") and pose.origin.distance_to(Vector3(pieces[i]["at"].x, Terrain.height(pieces[i]["at"], {}, true), pieces[i]["at"].y)) > 0.01:
+				return "Seed %d has a border piece off its place %s" % [world_seed, pieces[i]["at"]]
+	return ""
+
+
+static func _listeners() -> Array[int]:
+	var out: Array[int] = []
+	for change: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.second_changed, GameState.world_seed_changed]:
+		out.append(change.get_connections().size())
+	return out
+
+
+## The farm gets one set of border stones and one of the small ground pieces. Another farm lays its own in place
+## of them, a second visit gives the same again, and nothing outlives its world.
+func test_every_border_has_its_pieces_once() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var saved: int = GameState.world_seed
+	# What earlier tests put away has to be gone before anything is counted.
+	await tree.process_frame
+	await tree.process_frame
+	var listeners: Array[int] = _listeners()
+	var at_root: int = tree.root.get_child_count()
+	var orphans: float = Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	var small: Dictionary[int, int] = {}
+	var problem: String = ""
+	for visit: int in 2:
+		GameState.world_seed = SEEDS[0]
 		var world := Node3D.new()
+		tree.root.add_child(world)
+		OuterFill.install(world)
 		FarmBorders.install(world, null)
-		var count: int = world.get_child_count()
+		GroundPieces.install(world, null)
+		var borders := world.get_node_or_null(^"FarmBorders") as FarmBorders
+		var pieces := world.get_node_or_null(^"GroundPieces") as GroundPieces
+		if borders == null or pieces == null or world.get_child_count() != 3:
+			problem = "Installing gave %s" % [world.get_children()]
+		for world_seed: int in [SEEDS[0], SEEDS[1], SEEDS[0]]:
+			if problem != "":
+				break
+			GameState.world_seed = world_seed
+			GameState.world_seed_changed.emit()
+			await tree.process_frame
+			await tree.process_frame
+			problem = _set_problem(borders, world_seed)
+			if problem == "":
+				problem = _small_problem(pieces, world_seed)
+			if problem == "" and small.get_or_add(world_seed, _small_laid(pieces)) != _small_laid(pieces):
+				problem = "The small pieces of seed %d are not the ones laid the first time" % world_seed
 		world.free()
-		return "" if count == 0 else "The plain look has border stones")
+		if problem == "" and (_listeners() != listeners or tree.root.get_child_count() != at_root or Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > orphans):
+			problem = "The borders left something behind on visit %d" % visit
+	GameState.world_seed = saved
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	return problem
+
+
+## Each floor goes up by its own height, so none lies level with the ground or with its neighbor.
+func test_every_floor_is_lifted_by_its_own_height() -> String:
+	var world := Node3D.new()
+	var want: Dictionary[String, float] = {"BramBay/Visual": 0.03, "RoverPadModel": 0.07, "Gulch/One": 0.03, "Gulch/Two": 0.03, "BramBay": 0.0, "Gulch": 0.0}
+	for i: int in LabQuarterDressing.ROAD_SPOTS.size():
+		want["LabQuarterDressing/Pad_%d" % i] = 0.015 * i
+		want["LabQuarterDressing/Antenna_%d" % i] = 0.015 * i
+	for path: String in want:
+		var parent: Node = world
+		for part: String in path.split("/"):
+			if not parent.has_node(part):
+				var node := Node3D.new()
+				node.name = part
+				node.position.y = 1.0
+				parent.add_child(node)
+			parent = parent.get_node(part)
+	CuteFloors.lift(world)
+	var problem: String = ""
+	for path: String in want:
+		var up: float = (world.get_node(path) as Node3D).position.y - 1.0
+		if problem == "" and absf(up - want[path]) > 0.0001:
+			problem = "%s goes up %.3f m, not %.3f" % [path, up, want[path]]
+	world.free()
+	return problem
+
+
+## The slab of the ice ramp comes out just over the ground in front of it.
+func test_the_ice_ramp_comes_out_over_the_ground() -> String:
+	var world := Node3D.new()
+	var ramp := Node3D.new()
+	ramp.name = "IceRamp"
+	ramp.position = GameState.ICE_PAD
+	world.add_child(ramp)
+	# As main_farm.gd lays it: 4 m wide, 0.3 m thick, 3 m long, 12 degrees down toward the front.
+	var slab := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(4.0, 0.3, 3.0)
+	slab.mesh = box
+	slab.position = Vector3(0.0, 0.3, 1.2)
+	slab.rotation_degrees.x = 12.0
+	ramp.add_child(slab)
+	CuteFloors.lift(world)
+	var up: float = ramp.position.y
+	world.free()
+	# The slab's front top edge is 0.135 m over the ramp's own height and 2.698 m in front of it.
+	var ground: float = -INF
+	for x: float in [-2.0, 0.0, 2.0]:
+		ground = maxf(ground, Terrain.height(Vector2(GameState.ICE_PAD.x + x, GameState.ICE_PAD.z + 2.698), {}, true))
+	if absf(ground - 1.064) > 0.01:
+		return "The ground in front of the ramp is %.4f m high" % ground
+	var over: float = up + 0.135 - ground
+	return "" if absf(over - 0.03) < 0.005 else "The ramp ends %.4f m over the ground, not 0.03" % over
 
 
 ## South and east the camera sees the bank's back: a lip that drops behind its top, with gaps in it. The other two
