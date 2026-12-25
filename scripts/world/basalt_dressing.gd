@@ -31,9 +31,7 @@ const ENTRANCE_CLEAR_M: float = 4.0
 const PUFF_COUNT: int = 8
 const PUFF_LIFETIME_S: float = 3.0
 const PUFF_RISE_M_S: float = 0.9
-const PUFF_SIZE_M: float = 0.5
-## Steam colour, neutral grey (Ryan Nov 27: "a bit greyer"; was 0.85/0.88/0.92) [PLACEHOLDER].
-const PUFF_GREY: Color = Color(0.66, 0.66, 0.66)
+const PUFF_SIZE_M: float = 0.65
 
 static var _spots: Array[Vector2] = []
 static var _spots_ready: bool = false
@@ -53,7 +51,6 @@ var _lane_lit_material: StandardMaterial3D
 var _flow: MeshInstance3D
 var _flow_extras: Array[Node3D] = []
 var _flow_day: int = -1
-static var _flow_texture: ImageTexture
 static var _cobbles: ImageTexture
 var _lane_lit: bool = false
 
@@ -169,27 +166,17 @@ func _process(_delta: float) -> void:
 	_apply_flow_season()
 
 
-static func _vent_mesh(cute: bool) -> PrimitiveMesh:
-	var ring_material := StandardMaterial3D.new()
-	ring_material.roughness = 1.0
-	if cute:
-		ring_material.albedo_color = Color("#654654")
-		var mound := SphereMesh.new()
-		mound.radius = FOOT_RADIUS_M
-		mound.height = RING_HEIGHT_M * 2.0
-		mound.radial_segments = 24
-		mound.rings = 12
-		mound.material = ring_material
-		return mound
-	ring_material.albedo_color = Color(0.1, 0.1, 0.12)
-	var ring_mesh := CylinderMesh.new()
-	ring_mesh.top_radius = LIP_RADIUS_M
-	ring_mesh.bottom_radius = FOOT_RADIUS_M
-	ring_mesh.height = RING_HEIGHT_M
-	ring_mesh.radial_segments = 8
-	ring_mesh.rings = 1
-	ring_mesh.material = ring_material
-	return ring_mesh
+static func _vent_mesh() -> SphereMesh:
+	var clay := StandardMaterial3D.new()
+	clay.roughness = 1.0
+	clay.albedo_color = Color("#654654")
+	var mound := SphereMesh.new()
+	mound.radius = FOOT_RADIUS_M
+	mound.height = RING_HEIGHT_M * 2.0
+	mound.radial_segments = 24
+	mound.rings = 12
+	mound.material = clay
+	return mound
 
 
 ## A raised clay lip leaves the darker centre visible under the steam.
@@ -215,26 +202,24 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_vents.clear()
 	_flow = null
 	_flow_extras.clear()
-	var cute := CuteLook.enabled()
-	var ring_mesh := _vent_mesh(cute)
-	var lip_mesh := _vent_lip() if cute else null
+	var ring_mesh := _vent_mesh()
+	var lip_mesh := _vent_lip()
 	var puff_material := StandardMaterial3D.new()
 	puff_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	puff_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	puff_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	puff_material.billboard_keep_scale = true
 	puff_material.vertex_color_use_as_albedo = true
-	puff_material.albedo_color = Color("#F5EAE0") if cute else PUFF_GREY
-	if cute:
-		puff_material.albedo_texture = CuteLook._blob_texture()
-		puff_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	puff_material.albedo_color = Color("#F5EAE0")
+	puff_material.albedo_texture = CuteLook._blob_texture()
+	puff_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	var puff_mesh := QuadMesh.new()
-	puff_mesh.size = Vector2.ONE * (0.65 if cute else PUFF_SIZE_M)
+	puff_mesh.size = Vector2.ONE * PUFF_SIZE_M
 	puff_mesh.material = puff_material
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 0.0))
 	fade.set_color(1, Color(1, 1, 1, 0.0))
-	fade.add_point(0.2, Color(1, 1, 1, 0.55 if cute else 0.35))
+	fade.add_point(0.2, Color(1, 1, 1, 0.55))
 	var index: int = 0
 	for at: Vector2 in spots():
 		var vent := Node3D.new()
@@ -244,14 +229,12 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		ring.name = "Ring"
 		ring.mesh = ring_mesh
 		vent.add_child(ring)
-		if cute:
-			var lip := MeshInstance3D.new()
-			lip.mesh = lip_mesh
-			lip.position.y = RING_HEIGHT_M - 0.03
-			ring.add_child(lip)
+		var lip := MeshInstance3D.new()
+		lip.mesh = lip_mesh
+		lip.position.y = RING_HEIGHT_M - 0.03
+		ring.add_child(lip)
 		var puff := CPUParticles3D.new()
-		if cute:
-			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		puff.name = "Puff"
 		puff.amount = PUFF_COUNT
 		puff.lifetime = PUFF_LIFETIME_S
@@ -337,7 +320,7 @@ func _seat(vent: Node3D, dug: Dictionary[Vector2i, int]) -> void:
 	var ring := vent.get_node("Ring") as MeshInstance3D
 	ring.scale = Vector3(1.0, height / RING_HEIGHT_M, 1.0)
 	# Bury the lower half of the mound so its widest part meets the ground.
-	ring.position = Vector3.ZERO if ring.mesh is SphereMesh else Vector3(0.0, height * 0.5, 0.0)
+	ring.position = Vector3.ZERO
 	(vent.get_node("Puff") as Node3D).position = Vector3(0.0, height, 0.0)
 
 
@@ -406,23 +389,20 @@ static func _lane_marker_clear(foot: Rect2, points: Array, half: float) -> bool:
 
 func _build_landmarks() -> void:
 	_lane_caps.clear()
-	var cute := CuteLook.enabled()
-	var globe: SphereMesh
-	if cute:
-		globe = SphereMesh.new()
-		globe.radius = 0.165
-		globe.height = 0.24
-		globe.radial_segments = 16
-		globe.rings = 8
+	var globe := SphereMesh.new()
+	globe.radius = 0.165
+	globe.height = 0.24
+	globe.radial_segments = 16
+	globe.rings = 8
 	if _lane_unlit_material == null:
 		# Lane cap colours and glow strength [PLACEHOLDER].
 		_lane_unlit_material = StandardMaterial3D.new()
+		_lane_unlit_material.albedo_color = Color("#ED8750")
 		_lane_lit_material = StandardMaterial3D.new()
 		_lane_lit_material.albedo_color = Color(0.92, 0.62, 0.27)
 		_lane_lit_material.emission_enabled = true
 		_lane_lit_material.emission = Color(1.0, 0.7, 0.3)
 		_lane_lit_material.emission_energy_multiplier = 2.0
-	_lane_unlit_material.albedo_color = Color("#ED8750") if cute else Color(0.32, 0.21, 0.10)
 	_landmarks = LandmarkDressing.new()
 	_landmarks.name = "Landmarks"
 	add_child(_landmarks)
@@ -432,24 +412,17 @@ func _build_landmarks() -> void:
 		if label == "CooledFlow":
 			_flow_surface(piece)
 		elif label.begins_with("LaneMarker_"):
-			var cap: MeshInstance3D
-			if cute:
-				LandmarkDressing.primitive(piece, "cylinder", Vector3(0.28, 0.17, 0.28),
-					Vector3.UP * 0.02, Color("#664653"))
-				LandmarkDressing.primitive(piece, "cylinder", Vector3(0.21, 0.29, 0.21),
-					Vector3.UP * 0.24, CuteLook.CLAY)
-				LandmarkDressing.primitive(piece, "cylinder", Vector3(0.32, 0.07, 0.32),
-					Vector3.UP * 0.37, Color("#F1B553"))
-				cap = MeshInstance3D.new()
-				cap.mesh = globe
-				cap.position.y = 0.46
-				cap.visibility_range_end = LandmarkDressing.RANGE_M
-				piece.add_child(cap)
-			else:
-				LandmarkDressing.primitive(piece, "box", Vector3(0.23, 0.55, 0.23),
-					Vector3.UP * 0.21, Color(0.27, 0.28, 0.32))
-				cap = LandmarkDressing.primitive(piece, "box", Vector3(0.33, 0.12, 0.33),
-					Vector3.UP * 0.52, _lane_unlit_material.albedo_color)
+			LandmarkDressing.primitive(piece, "cylinder", Vector3(0.28, 0.17, 0.28),
+				Vector3.UP * 0.02, Color("#664653"))
+			LandmarkDressing.primitive(piece, "cylinder", Vector3(0.21, 0.29, 0.21),
+				Vector3.UP * 0.24, CuteLook.CLAY)
+			LandmarkDressing.primitive(piece, "cylinder", Vector3(0.32, 0.07, 0.32),
+				Vector3.UP * 0.37, Color("#F1B553"))
+			var cap := MeshInstance3D.new()
+			cap.mesh = globe
+			cap.position.y = 0.46
+			cap.visibility_range_end = LandmarkDressing.RANGE_M
+			piece.add_child(cap)
 			cap.name = "Cap"
 			_lane_caps.append(cap)
 			LandmarkDressing.add_hint(piece, LANE_POST_HINT,
@@ -457,20 +430,10 @@ func _build_landmarks() -> void:
 	refresh()
 
 
-# [PLACEHOLDER] Cooled crust with a lighter rim and dark cracks.
-const FLOW_CRUST := Color(0.20, 0.21, 0.24)
-const FLOW_RIM := Color(0.40, 0.42, 0.46)
+# [PLACEHOLDER] How dull the cooled flow is, and how high its hover box reaches over it.
 const FLOW_ROUGHNESS: float = 0.86
-const FLOW_TEXELS: int = 128
-const FLOW_GRAIN_SALT: int = 313
-const FLOW_GRAIN_DARKNESS: float = 0.30
-const FLOW_CRACK_WIDTH: float = 0.065
-const FLOW_CRACK_SWEEP := Vector2(0.09, 0.12)
-const FLOW_CRACK_WARP: float = 0.16
-const FLOW_CRACK_WARP_AMPLITUDE: float = 0.55
-const FLOW_CRACK_DARKNESS: float = 0.52
 const FLOW_HINT_HEIGHT_M: float = 1.6
-## Rubble and a column sitting on the crust. Offsets are metres from the clearing centre.
+## Rubble and a column sitting on the flow. Offsets are metres from the clearing centre.
 const FLOW_BITS: Array[Dictionary] = [
 	{"file": "env_basalt_rubble_variant", "at": Vector2(1.8, -1.1), "voxel_m": 0.14, "yaw": 18.0},
 	{"file": "basalt_column_cluster", "at": Vector2(-2.4, 1.2), "voxel_m": 0.11, "yaw": -24.0},
@@ -486,22 +449,17 @@ func _flow_surface(piece: Node3D) -> void:
 	var at := Vector2(piece.position.x, piece.position.z)
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cute := CuteLook.enabled()
-	if cute:
-		_rounded_flow(surface, at, piece.position.y)
-		_flow_stones(surface, at, piece.position.y)
-	else:
-		_crust_tiles(surface, at, piece.position.y)
+	_rounded_flow(surface, at, piece.position.y)
+	_flow_stones(surface, at, piece.position.y)
 	surface.index()
 	surface.generate_normals()
 	var floor_mesh := MeshInstance3D.new()
 	floor_mesh.mesh = surface.commit()
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color.WHITE
-	material.vertex_color_use_as_albedo = not cute
 	material.roughness = FLOW_ROUGHNESS
-	material.albedo_texture = _cobble_texture() if cute else _crust_texture()
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if cute else BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material.albedo_texture = _cobble_texture()
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	floor_mesh.material_override = material
 	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	floor_mesh.visibility_range_end = LandmarkDressing.RANGE_M
@@ -518,30 +476,28 @@ func _flow_surface(piece: Node3D) -> void:
 		_flow_extras.append(model)
 	_apply_flow_season()
 	# The hover box is solid, so its footprint must not follow the drawn outline.
-	var footprint: Mesh = floor_mesh.mesh
-	if cute:
-		var plain := SurfaceTool.new()
-		plain.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_crust_tiles(plain, at, piece.position.y)
-		footprint = plain.commit()
-	var bounds: AABB = floor_mesh.transform * footprint.get_aabb()
+	var bounds: AABB = _flow_footprint(at, piece.position.y)
 	bounds.size.y += FLOW_HINT_HEIGHT_M
 	LandmarkDressing.add_hint(piece, COOLED_FLOW_HINT, bounds)
 
 
-static func _crust_tiles(surface: SurfaceTool, at: Vector2, base_y: float) -> void:
+## The box round the whole ground tiles inside the clearing, which the hover box is made from.
+static func _flow_footprint(at: Vector2, base_y: float) -> AABB:
 	var limit: int = floori(FLOW_RADIUS_M)
+	var low := Vector3.INF
+	var high := -Vector3.INF
 	for z: int in range(-limit, limit):
 		for x: int in range(-limit, limit):
 			var tile := Vector2(x, z)
 			if (tile + Vector2.ONE * 0.5).length() > FLOW_RADIUS_M - 0.5:
 				continue
-			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
 				var offset: Vector2 = tile + corner
 				var height: float = Terrain.height(at + offset, {}, true) - base_y
-				surface.set_color(FLOW_CRUST.lerp(FLOW_RIM, clampf(offset.length() / FLOW_RADIUS_M, 0.0, 1.0)))
-				surface.set_uv(Vector2.ONE * 0.5 + offset / (ceilf(FLOW_RADIUS_M) * 2.0))
-				surface.add_vertex(Vector3(offset.x, height + LandmarkDressing.PAINT_LIFT_M, offset.y))
+				var point := Vector3(offset.x, height + LandmarkDressing.PAINT_LIFT_M, offset.y)
+				low = low.min(point)
+				high = high.max(point)
+	return AABB(low, high - low)
 
 
 static func _flow_radius(angle: float) -> float:
@@ -664,21 +620,6 @@ static func _cobble_texture() -> ImageTexture:
 	image.generate_mipmaps()
 	_cobbles = ImageTexture.create_from_image(image)
 	return _cobbles
-
-
-static func _crust_texture() -> ImageTexture:
-	if _flow_texture == null:
-		var image := Image.create(FLOW_TEXELS, FLOW_TEXELS, false, Image.FORMAT_RGB8)
-		for z: int in FLOW_TEXELS:
-			for x: int in FLOW_TEXELS:
-				var grain: float = float(VoxelRock.hash_int(x, 0, z, FLOW_GRAIN_SALT) % 256) / 255.0
-				var tone: Color = Color.WHITE.darkened(grain * FLOW_GRAIN_DARKNESS)
-				var fissure: float = sin(x * FLOW_CRACK_SWEEP.x + z * FLOW_CRACK_SWEEP.y) + sin(z * FLOW_CRACK_WARP) * FLOW_CRACK_WARP_AMPLITUDE
-				if absf(fissure) < FLOW_CRACK_WIDTH:
-					tone = tone.darkened(FLOW_CRACK_DARKNESS)
-				image.set_pixel(x, z, tone)
-		_flow_texture = ImageTexture.create_from_image(image)
-	return _flow_texture
 
 
 func _apply_flow_season() -> void:
