@@ -67,11 +67,22 @@ const DRAIN_WATER_AT := Vector3(1.185, 0.17, 0.0825)
 const DRUM_AT := Vector2(76.8, -91.2)
 
 const NORTH_MOUTH := Vector2(92.0, -100.0)
-const BLUE_M: float = 3.4
-## The fan lies this high over the water, and only where the ground is this far under it.
+const BLUE_M: float = 4.4
+## The fan lies this high over the water: under the shine (1.022 m) by height, yet drawn after it,
+## because its render priority is 1 and the shine's 0. Both orders hold, so it never flickers.
 const BLUE_UP_M: float = 0.011
-const BLUE_CLEAR_M: float = 0.03
-const BLUE := Color(0.10, 0.56, 0.96, 0.95)
+## Where the ground is less than this under the fan there is no fan (it would flicker with the
+## ground), and the water beside such a spot is 0; it is full a further BLUE_FADE_M deeper.
+const BLUE_CLEAR_M: float = 0.01
+const BLUE_FADE_M: float = 0.06
+## The fan's first row lies this far up the stream's side of the mouth.
+const BLUE_LEAD_M: float = 0.03
+const BLUE := Color(0.16, 0.62, 1.0, 0.95)
+## The stream's own light blue, and its half width, where the fan begins at the mouth.
+const BLUE_MOUTH := Color(0.55, 0.82, 0.93, 0.9)
+const BLUE_MOUTH_HALF_M: float = 0.34
+const BLUE_ROWS: int = 19
+const BLUE_COLS: int = 24
 const FLOATS_AT: Array[Vector2] = [Vector2(86.1, -87.3), Vector2(92.0, -87.3), Vector2(97.9, -87.3)]
 const RAFT_AT := Vector2(95.6, -92.6)
 const BUOYS_AT: Array[Vector2] = [
@@ -81,8 +92,6 @@ const REFUGE_AT := Vector2(83.2, -92.0)
 ## The Drip, the end of an old drain: the other home the fish can have, over deep water.
 const DRIP_AT := Vector2(84.8, -95.2)
 const DRIP_M: float = 0.9
-## The two faces are 6 cm above and below the surface, clear of the shine and float ropes.
-const POOL_DEPTH_M: float = 0.12
 ## Pickle Cove's wall of stones runs this far out from the pool, on the lake side.
 const REFUGE_WALL_M: float = 1.85
 const REFUGE_STONE := Color("#8d8479")
@@ -92,6 +101,17 @@ const ALGAE := Color("#5dff8a")
 ## The water's edge, its middle and the bed, halfway from red to turquoise.
 const MILK: Array[Color] = [Color(0.95, 0.96, 0.93, 0.8), Color(0.89, 0.92, 0.89, 0.88), Color(0.85, 0.83, 0.77)]
 const REFUGE_M: float = 1.2
+## The red water: dark and dense in the middle, rusty pink at the rim, over the shine.
+const RED_DEEP := Color(0.42, 0.05, 0.05)
+const RED_MID := Color(0.62, 0.08, 0.06)
+const RED_RIM := Color(0.93, 0.50, 0.42)
+const RED_STROKE := Color(0.95, 0.36, 0.26)
+const RED_ALPHA: float = 0.92
+const RED_EMBER := Color(0.55, 0.08, 0.05)
+const RED_RINGS: int = 10
+const RED_TURNS: int = 48
+const RED_UP_M: float = 0.045
+const RED_DOME_M: float = 0.02
 const REFUGE_RING_M: float = 1.45
 const REFUGE_FLOATS: int = 14
 const DOCK_AT := Vector2(85.55, -88.7)
@@ -1053,43 +1073,128 @@ static func _basket() -> MeshInstance3D:
 	return _joined(pieces)
 
 
-## The blue water that comes in at the north mouth, spreading south from the origin.
+## The blue water that comes in at the north mouth, spreading south from the origin. It starts as
+## wide as the stream and the stream's own light blue, then opens into soft fingers that thin out
+## into the lake with no edge. Rows run out from the mouth, columns across.
 static func _blue_fan() -> ArrayMesh:
 	var cache: Dictionary[Vector2i, float] = {}
+	var stride: int = BLUE_COLS + 1
+	var spots := PackedVector2Array()
+	var tints := PackedColorArray()
+	var clears := PackedFloat32Array()
+	for row: int in BLUE_ROWS + 1:
+		for col: int in BLUE_COLS + 1:
+			var local: Vector2 = _blue_spot(row, col)
+			var spot: Vector2 = NORTH_MOUTH + local
+			var ground: float = maxf(_ground(spot), RoadSurface.ground_m(spot, {}, cache))
+			var clear_m: float = PuckerLake.WATER_LEVEL_M + BLUE_UP_M - ground
+			spots.append(local)
+			clears.append(clear_m)
+	for i: int in spots.size():
+		# The water thins to nothing toward any bare spot next to it, so no edge shows on the bank.
+		var lowest: float = clears[i]
+		for step: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
+			@warning_ignore("integer_division")
+			var row: int = i / stride + step.y
+			var col: int = i % stride + step.x
+			if row >= 0 and row <= BLUE_ROWS and col >= 0 and col < stride:
+				lowest = minf(lowest, clears[row * stride + col])
+		tints.append(_blue_tint(spots[i], smoothstep(BLUE_CLEAR_M, BLUE_CLEAR_M + BLUE_FADE_M, lowest)))
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	for ring: int in 12:
-		for turn: int in 32:
+	for row: int in BLUE_ROWS:
+		for col: int in BLUE_COLS:
+			var ids: Array[int] = [row * stride + col, row * stride + col + 1, (row + 1) * stride + col + 1, (row + 1) * stride + col]
 			var at := PackedVector2Array()
-			for step: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-				at.append(Vector2.from_angle(PI * (turn + step.y) / 32.0) * BLUE_M * (ring + step.x) / 12.0)
-			if _blue_clear(at, cache):
-				_quad(tool, at, y, _blues(at))
+			var colors := PackedColorArray()
+			# A quad is left out if the ground comes up to the fan at any corner, or if it holds no
+			# water at all. Every corner of an open edge is next to such a spot, so the water there is 0.
+			var wet: bool = true
+			var seen: bool = false
+			for id: int in ids:
+				at.append(spots[id])
+				colors.append(tints[id])
+				wet = wet and clears[id] >= BLUE_CLEAR_M
+				seen = seen or tints[id].a > 0.0
+			if wet and seen:
+				_quad(tool, at, y, colors)
 	return _finish(tool, 1)
 
 
-## Whether a square of the fan stays well clear of the ground under every corner and its middle.
-static func _blue_clear(at: PackedVector2Array, cache: Dictionary[Vector2i, float]) -> bool:
-	var middle: Vector2 = (at[0] + at[1] + at[2] + at[3]) * 0.25
-	for point: Vector2 in [at[0], at[1], at[2], at[3], middle]:
-		var spot: Vector2 = NORTH_MOUTH + point
-		var ground: float = maxf(_ground(spot), RoadSurface.ground_m(spot, {}, cache))
-		if PuckerLake.WATER_LEVEL_M + BLUE_UP_M - ground < BLUE_CLEAR_M:
-			return false
-	return true
+## How far to each side the fan reaches `along` meters from the mouth: the stream's own width at
+## first, opening out with the distance.
+static func _blue_half(along: float) -> float:
+	return BLUE_MOUTH_HALF_M + (BLUE_M * 0.5 - BLUE_MOUTH_HALF_M) * pow(along / BLUE_M, 0.85)
 
 
-## Nothing is drawn past the shore, however wide the fan opens.
-static func _blues(at: PackedVector2Array) -> PackedColorArray:
-	var out := PackedColorArray()
-	for point: Vector2 in at:
-		# It runs out in fingers.
-		var reach: float = BLUE_M * (0.84 + 0.10 * sin(point.angle() * 7.0 + 0.8) + 0.06 * sin(point.angle() * 12.0))
-		var share: float = smoothstep(0.0, 0.55, 1.0 - point.length() / reach) * (0.55 + 0.45 * (1.0 - point.length() / BLUE_M))
-		var wet: float = smoothstep(1.0, 0.95, _share(NORTH_MOUTH + point + Vector2(0.0, 0.4)))
-		out.append(Color(BLUE, BLUE.a * share * wet))
-	return out
+## How far from the mouth a row of the fan lies: the rows are close together at the mouth, where
+## the water is shallow and the eye is on it, and spread out beyond. The first lies on the bank.
+static func _blue_along(row: int) -> float:
+	return -BLUE_LEAD_M + (BLUE_M + BLUE_LEAD_M) * pow(float(row) / BLUE_ROWS, 2.4)
+
+
+## Where the fan's grid point lies, relative to the mouth. The strip is as wide as the stream at
+## the mouth and opens out with the distance.
+static func _blue_spot(row: int, col: int) -> Vector2:
+	var along: float = _blue_along(row)
+	var half: float = _blue_half(maxf(along, 0.0))
+	return Vector2(half * (2.0 * float(col) / BLUE_COLS - 1.0) * 1.25, along)
+
+
+## The fan's color and strength at `local`, `wet` being how far it is from the bank.
+static func _blue_tint(local: Vector2, wet: float) -> Color:
+	var angle: float = atan2(local.x, local.y + 0.6)
+	# It runs out in fingers: some reach far, others stop short.
+	var reach: float = BLUE_M * (0.70 + 0.22 * sin(angle * 6.0 + 0.8) + 0.10 * sin(angle * 11.0 + 2.1))
+	var half: float = _blue_half(maxf(local.y, 0.0))
+	var along: float = smoothstep(0.0, 0.45, 1.0 - local.y / reach)
+	var across: float = 1.0 - smoothstep(0.3, 1.0, absf(local.x) / (half * 1.25))
+	# Past the mouth the water breaks into fingers with thinner water between them.
+	var fingers: float = smoothstep(-0.5, 0.5, sin(angle * 9.0 + 1.1) + 0.5 * sin(angle * 14.0 + 0.3))
+	across *= lerpf(1.0, 0.12 + 0.88 * fingers, smoothstep(0.5, 1.8, local.y))
+	var mix_to: float = smoothstep(0.1, 1.6, local.y)
+	var color: Color = BLUE_MOUTH.lerp(BLUE, mix_to)
+	return Color(color, BLUE_MOUTH.a * lerpf(1.0, 0.85, mix_to) * along * across * wet)
+
+
+## How far out the red water goes at `angle`, as a share of `radius_m`: uneven, never past the radius.
+static func _red_reach(angle: float, salt: float) -> float:
+	return 0.88 + 0.075 * sin(2.0 * angle + 0.9 + salt) + 0.04 * sin(3.0 * angle + 2.3 + 2.0 * salt) + 0.02 * sin(5.0 * angle + 4.1 + 3.0 * salt)
+
+
+## The color and strength of the red water `share` of the way out at `angle`: dark and dense in the
+## middle, a rusty pink at the rim that fades into the lake, a few lighter strokes like the lake's.
+## `dim` darkens it for the Drip.
+static func _red_tint(angle: float, share: float, salt: float, dim: float) -> Color:
+	var color: Color = RED_DEEP.lerp(RED_MID, smoothstep(0.0, 0.6, share)).lerp(RED_RIM, smoothstep(0.7, 1.0, share))
+	var inside: float = smoothstep(0.12, 0.4, share) * (1.0 - smoothstep(0.78, 0.95, share))
+	var stroke: float = smoothstep(0.8, 1.0, sin(3.0 * angle + 7.0 * share + 1.3 + salt)) + 0.7 * smoothstep(0.82, 1.0, sin(5.0 * angle - 5.0 * share + 0.4 + salt))
+	color = color.lerp(RED_STROKE, minf(stroke, 1.0) * inside * 0.4)
+	var strength: float = RED_ALPHA * (1.0 - smoothstep(0.72, 1.0, share))
+	return Color(color.r * dim, color.g * dim, color.b * dim, strength)
+
+
+## A pool of red water out of rings and turns, centered on the origin, a little over the shine.
+static func _red_water(radius_m: float, salt: float, dim: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var y := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	for ring: int in RED_RINGS:
+		for turn: int in RED_TURNS:
+			var at := PackedVector2Array()
+			var colors := PackedColorArray()
+			for step: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var angle: float = TAU * (turn + step.y) / RED_TURNS
+				var share: float = (ring + step.x) / RED_RINGS
+				at.append(Vector2.from_angle(angle) * radius_m * _red_reach(angle, salt) * share)
+				colors.append(_red_tint(angle, share, salt, dim))
+			# A gentle dome: the middle is the highest, so the pool always shows over the shine.
+			for corner: int in 4:
+				var out: float = (ring + (1.0 if corner == 1 or corner == 2 else 0.0)) / RED_RINGS
+				y[corner] = RED_UP_M + RED_DOME_M * (1.0 - out * out)
+			_quad(tool, at, y, colors)
+	return _finish(tool, 1)
 
 
 ## The largest a label's letters may be on a board of `room` meters.
@@ -1630,8 +1735,7 @@ class View extends Node3D:
 	## Pickle Cove, kept sour for the fish that need it: still red, inside its own closed string of
 	## floats, with a low wall of stones on the lake side and a gap in it for the dace.
 	func _add_refuge(holder: Node3D) -> void:
-		var shape: Mesh = TunnelLook.cylinder(REFUGE_M, POOL_DEPTH_M)
-		_red_pool(holder, REFUGE_AT, shape, Color(0.86, 0.16, 0.08, 0.85), 0.9)
+		_red_pool(holder, REFUGE_AT, PuckerLook._red_water(REFUGE_M, 0.0, 1.0), 0.25)
 		var pieces: Array[Array] = []
 		for i: int in REFUGE_FLOATS:
 			var off: Vector2 = Vector2.from_angle(TAU * i / REFUGE_FLOATS) * REFUGE_RING_M
@@ -1659,7 +1763,7 @@ class View extends Node3D:
 	## The Drip: a round red pool, dim under half a stone roof on short pillars, with algae that glows.
 	## The roof covers only the north half: the camera looks from the south and still sees the pool.
 	func _add_refuge_drip(holder: Node3D) -> void:
-		_red_pool(holder, DRIP_AT, TunnelLook.cylinder(DRIP_M, POOL_DEPTH_M), Color(0.55, 0.09, 0.05, 0.9), 0.3)
+		_red_pool(holder, DRIP_AT, PuckerLook._red_water(DRIP_M, 1.7, 0.62), 0.1)
 		var stones: Array[Array] = []
 		for x: float in [-0.8, 0.8]:
 			for z: float in [-0.15, -0.65]:
@@ -1685,15 +1789,13 @@ class View extends Node3D:
 		_raise_mesh(holder, green, PuckerLook.on_water(DRIP_AT))
 
 
-	## A refuge's water: over the shine and still red.
-	func _red_pool(holder: Node3D, at: Vector2, shape: Mesh, color: Color, energy: float) -> void:
-		var glow := StandardMaterial3D.new()
-		glow.albedo_color = color
-		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	## A refuge's water: over the shine and still red, with only a faint ember of glow (the vertex
+	## colors carry the look, so the rim fades out and the middle stays dark).
+	func _red_pool(holder: Node3D, at: Vector2, shape: Mesh, energy: float) -> void:
+		var glow: StandardMaterial3D = (shape.surface_get_material(0) as StandardMaterial3D).duplicate()
 		glow.emission_enabled = true
-		glow.emission = Color(color, 1.0)
+		glow.emission = RED_EMBER
 		glow.emission_energy_multiplier = energy
-		glow.render_priority = 1
 		var pool := MeshInstance3D.new()
 		pool.name = "RefugePool"
 		pool.mesh = shape
