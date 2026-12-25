@@ -16,6 +16,8 @@ const LOW_M: float = 0.8
 const RISE_M: float = 0.72
 ## Nobody's middle comes nearer to a wall than this: loose stones lie inside it, m.
 const EDGE_M: float = 0.3
+## Where the rock's far side ends, under the floor, m.
+const FOOT_M: float = -0.3
 const PIT_M: float = 1.1
 const CHASM := Color(0.05, 0.03, 0.03)
 const SHELF := Color(0.85, 0.5, 0.35)
@@ -281,6 +283,8 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 			var other: String = _area.char_at(cell + AROUND[side])
 			if (other != WalkArea.WALL) if walled else (other != WalkArea.LEDGE) if pit else (other == WalkArea.WALL):
 				near.append(_far[side])
+		var turn: Vector2i = _outer_corner(cell) if walled else Vector2i.ZERO
+		var face: Vector2i = _open_side(cell) if walled else Vector2i.ZERO
 		for j: int in SIDES + 1:
 			for i: int in SIDES + 1:
 				var spot: int = (cell.y * SIDES + j) * row + cell.x * SIDES + i
@@ -290,6 +294,8 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				var away: float = 2.0
 				for far: PackedFloat32Array in near:
 					away = minf(away, far[j * (SIDES + 1) + i])
+				if turn != Vector2i.ZERO:
+					away = _corner_away(turn, i, j)
 				var big: float = broad.get_noise_2d(at.x, at.z)
 				var small: float = lumps.get_noise_2d(at.x, at.z)
 				var form: float = 0.5 * big + 0.3 * small
@@ -299,7 +305,12 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				if walled:
 					var up: float = smoothstep(0.0, RISE_M, away - 0.16 * clampf(0.5 + small, 0.0, 1.0))
 					var high: float = _top_at(tops, at - corner) * (1.0 + 0.3 * small + 0.25 * big)
-					at.y = lerpf(at.y, high, up) - 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
+					at.y = lerpf(at.y, high, up)
+					if _area.id == MaybeYard.ID:
+						at.y -= 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
+					else:
+						# The rock's far side comes down to below the floor, however high it stands: no gap under it.
+						at.y = lerpf(at.y, FOOT_M * (1.0 + small), pow(clampf((away - 1.25) / 0.75, 0.0, 1.0), 1.6))
 					light = lerpf(form, at.y, up)
 					tint = own.lightened(clampf(0.18 * up + 0.35 * small, 0.0, 0.36)).darkened(0.35 * (1.0 - smoothstep(0.0, 0.5, up)))
 				elif pit:
@@ -320,6 +331,10 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					tint = tint.lightened(clampf(0.22 * form, 0.0, 0.12)).darkened(clampf(-0.3 * form, 0.0, 0.14) + 0.30 * (1.0 - smoothstep(0.0, 0.55, away)))
 				if walled and away > 1.99 and _area.id == MaybeYard.ID:
 					at = _rounded(at, cell)
+				elif turn != Vector2i.ZERO:
+					at = _turned(at, cell, turn, away * (1.0 - _broken(away, small)))
+				elif face != Vector2i.ZERO:
+					at += Vector3(face.x, 0.0, face.y) * away * _broken(away, small)
 				slot[spot] = _verts.size()
 				spots.append(spot)
 				_verts.append(at)
@@ -365,6 +380,9 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				var out := Vector3(cos(turn), 0.0, sin(turn)) * (0.62 if k < 6 else 0.0)
 				_stone(_area.cell_to_world(nook) + out + Vector3.UP * (tops[nook.y * _wide + nook.x] - 0.12), _rng.randf_range(0.42, 0.6), wall_tint.lightened(0.18))
 	for cell: Vector2i in cells:
+		if _wall(_area, cell) and _outer_corner(cell) != Vector2i.ZERO:
+			_corner_stones(cell, _outer_corner(cell), tops[cell.y * _wide + cell.x], wall_tint)
+	for cell: Vector2i in cells:
 		if not _wall(_area, cell):
 			if _area.char_at(cell) == WalkArea.FLOOR:
 				_loose_stones(cell, wall_tint)
@@ -389,6 +407,65 @@ func _rounded(at: Vector3, cell: Vector2i) -> Vector3:
 	if not least.is_finite() or least.length() <= WalkArea.CELL_M:
 		return at
 	return at - least.limit_length(least.length() - WalkArea.CELL_M)
+
+
+## The way from an outer corner of the rock to the one floor cell it touches; zero for every other wall cell.
+func _outer_corner(cell: Vector2i) -> Vector2i:
+	var found := Vector2i.ZERO
+	if _area.id == MaybeYard.ID:
+		return found  # It has its own round corners.
+	for side: Vector2i in AROUND:
+		if _wall(_area, cell + side):
+			continue
+		if side.x == 0 or side.y == 0 or found != Vector2i.ZERO:
+			return Vector2i.ZERO
+		found = side
+	return found
+
+
+## How far point i, j of a corner's cell is from the floor once the corner is round, m. The square's rim is at one
+## distance all round, so the whole slope turns the corner and nothing is cut off at a limit.
+static func _corner_away(turn: Vector2i, i: int, j: int) -> float:
+	return maxf(i if turn.x < 0 else SIDES - i, j if turn.y < 0 else SIDES - j) * STEP
+
+
+## The one side on which a wall has floor beside it; zero for a wall with more than one, or none.
+func _open_side(cell: Vector2i) -> Vector2i:
+	var found := Vector2i.ZERO
+	if _area.id == MaybeYard.ID:
+		return found
+	for side: Vector2i in AROUND.slice(0, 4):
+		if not _wall(_area, cell + side):
+			if found != Vector2i.ZERO:
+				return Vector2i.ZERO
+			found = side
+	return found
+
+
+## The share of the way out that has broken off the rock's far side: a ragged foot, not a ruled one.
+static func _broken(away: float, small: float) -> float:
+	return smoothstep(1.0, 2.0, away) * clampf(0.12 + 0.55 * small, 0.0, 0.3)
+
+
+## `at` moved in toward the floor's corner until it is `away` from it.
+func _turned(at: Vector3, cell: Vector2i, turn: Vector2i, away: float) -> Vector3:
+	var hub: Vector3 = _area.cell_to_world(cell) + Vector3(turn.x, 0.0, turn.y) * WalkArea.CELL_M * 0.5
+	var out := Vector3(at.x - hub.x, 0.0, at.z - hub.z)
+	if out.length() < 0.001:
+		return at
+	out = out.normalized() * away
+	return Vector3(hub.x + out.x, at.y, hub.z + out.z)
+
+
+## Rock that came off an outer corner and lies against it.
+func _corner_stones(cell: Vector2i, turn: Vector2i, top: float, tint: Color) -> void:
+	var hub: Vector3 = _area.cell_to_world(cell) + Vector3(turn.x, 0.0, turn.y) * WalkArea.CELL_M * 0.5
+	for k: int in 3:
+		var way: float = PI * 0.25 + (k - 1.0) * 0.42 + _rng.randf_range(-0.12, 0.12)
+		var size: float = _rng.randf_range(0.26, 0.5)
+		var far: float = _rng.randf_range(1.36, 1.5)
+		var high: float = lerpf(top, FOOT_M, pow(clampf((far - 1.25) / 0.75, 0.0, 1.0), 1.6))
+		_stone(hub + Vector3(-turn.x * cos(way) * far, high - size * 0.55, -turn.y * sin(way) * far), size, tint.lightened(_rng.randf_range(0.08, 0.24)))
 
 
 ## The height the walls round `from_corner` stand to, eased from one cell to the next.
