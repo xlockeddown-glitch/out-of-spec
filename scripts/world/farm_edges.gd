@@ -52,6 +52,7 @@ static var _rock: ShaderMaterial
 var feet: Array[Dictionary] = []
 var boulders: Array[Dictionary] = []
 var skirts: Array[Dictionary] = []
+var ribs: Array[Dictionary] = []
 var _drifts: Array[Dictionary] = []
 ## The camera pans and zooms without turning.
 var _projected: Dictionary[MultiMesh, PackedVector2Array] = {}
@@ -508,12 +509,16 @@ func _pack_into(multi: MultiMesh, all: Array[Dictionary], hidden: Dictionary, fi
 		if hidden.has(first + i):
 			continue
 		var pose: Transform3D = all[i]["pose"]
-		multi.set_instance_transform(shown, pose)
-		multi.set_instance_color(shown, all[i]["colour"])
-		if multi.use_custom_data:
-			multi.set_instance_custom_data(shown, all[i]["rock"])
+		_write_copy(multi, shown, pose, all[i]["colour"], all[i]["rock"] if multi.use_custom_data else Color.WHITE)
 		shown += 1
 	multi.visible_instance_count = shown
+
+
+func _write_copy(multi: MultiMesh, slot: int, pose: Transform3D, tint: Color, stone: Color) -> void:
+	multi.set_instance_transform(slot, pose)
+	multi.set_instance_color(slot, tint)
+	if multi.use_custom_data:
+		multi.set_instance_custom_data(slot, stone)
 
 
 ## How many drifts may be drawn on `cell`.
