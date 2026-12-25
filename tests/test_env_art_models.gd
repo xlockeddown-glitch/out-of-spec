@@ -32,7 +32,7 @@ func _first_mesh(node: Node) -> MeshInstance3D:
 
 
 func _check(model: String) -> String:
-	var path: String = "res://assets/voxels/%s.glb" % model
+	var path: String = CuteLook.model_path("res://assets/voxels/%s.glb" % model)
 	if not ResourceLoader.exists(path):
 		return "%s is missing." % path
 	var scene: PackedScene = load(path) as PackedScene
@@ -64,7 +64,7 @@ func test_season_variants_load() -> String:
 
 func test_glow_parts_are_split_out() -> String:
 	for model: String in GLOW_PARTS:
-		var scene: PackedScene = load("res://assets/voxels/%s.glb" % model) as PackedScene
+		var scene: PackedScene = load(CuteLook.model_path("res://assets/voxels/%s.glb" % model)) as PackedScene
 		if scene == null:
 			return "%s did not load." % model
 		var root: Node = scene.instantiate()

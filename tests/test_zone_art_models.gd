@@ -24,7 +24,7 @@ func _first_mesh(node: Node) -> MeshInstance3D:
 
 func test_zone_models_load() -> String:
 	for model: String in ZONE_MODELS:
-		var path: String = "res://assets/voxels/%s.glb" % model
+		var path: String = CuteLook.model_path("res://assets/voxels/%s.glb" % model)
 		if not ResourceLoader.exists(path):
 			return "%s is missing." % path
 		var scene: PackedScene = load(path) as PackedScene
