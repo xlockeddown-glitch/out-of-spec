@@ -39,7 +39,7 @@ const RADIO_AT := Vector2(82.8, -46.0)
 const CUP_AT := Vector2(82.8, -50.0)
 const FROST := Color("#a9d8ea")
 ## The shaded side of a drift, and the thin frost round it, where the ground begins to show.
-const SNOW_SHADE := Color("#6f97cc")
+const SNOW_SHADE := Color("#6f97cb")
 const THIN := Color("#b3cbe0")
 const THIN_EDGE := Color("#a792a6")
 const CARBON := Color("#2b2d33")
