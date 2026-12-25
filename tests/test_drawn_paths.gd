@@ -1,8 +1,7 @@
 extends RefCounted
-## The cute look's drawn paths: each end square on its target, all of it on ground nobody can dig
+## The drawn paths: each end square on its target, all of it on ground nobody can dig
 ## (but for a listed few doorsteps), and no post, rock or boulder standing on it.
 
-const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const SEEDS: Array[int] = [0, 7, 1234, 99991]
 ## Worlds for the hill rock check.
 const ROCK_SEEDS: Array[int] = [0, 1234, 424253, 7, 99, 2024, 31337, 555555, 8675309, 1000003]
@@ -247,27 +246,78 @@ func test_posts_do_not_depend_on_seed_or_order() -> String:
 	return "" if path == path_again else "The path moved with the seed or the order"
 
 
-## Working out the drawing leaves the gameplay spots alone.
+## Where the game itself puts lamps, signs and roads; the drawing starts from these.
+func _gameplay_spots() -> Array:
+	var row: Array = [PathNetwork.lines().duplicate(true)]
+	for id: StringName in RoadLamps.lamp_ids():
+		row.append(RoadLamps.spots(id).duplicate())
+	for plaza: Dictionary in StationLayout.plazas():
+		row.append([StationPlazas.lamp_spots(plaza), StationPlazas.sign_at(plaza), StationPlazas.sign_yaw(plaza)])
+	row.append(ExitSignposts.signs().duplicate(true))
+	return row
+
+
+## Working out the drawing leaves the gameplay spots alone, whichever is asked for first.
 func test_gameplay_spots_stay() -> String:
-	var was: int = CuteLook._forced
-	var found: Array = []
-	for cute: bool in [false, true]:
-		CuteLook._forced = int(cute)
-		LookHelper.forget_models()
-		_forget()
-		if cute:
-			_all_lamps()
-		var row: Array = [PathNetwork.lines().duplicate(true)]
-		for id: StringName in RoadLamps.lamp_ids():
-			row.append(RoadLamps.spots(id).duplicate())
-		for plaza: Dictionary in StationLayout.plazas():
-			row.append([StationPlazas.lamp_spots(plaza), StationPlazas.sign_at(plaza), StationPlazas.sign_yaw(plaza)])
-		row.append(ExitSignposts.signs().duplicate(true))
-		found.append(row)
-	CuteLook._forced = was
-	LookHelper.forget_models()
 	_forget()
-	return "" if found[0] == found[1] else "The look moved a gameplay spot"
+	var before: Array = _gameplay_spots()
+	_all_lamps()
+	var after: Array = _gameplay_spots()
+	_forget()
+	_all_lamps()
+	var drawn_first: Array = _gameplay_spots()
+	_forget()
+	if (before[1] as Array).is_empty():
+		return "Precondition: the first road has lamps"
+	return "" if before == after and before == drawn_first else "Drawing the posts moved a gameplay spot"
+
+
+## The dressing's own layout does not know the drawn paths, so the builder has to leave out what
+## would stand on one. No farm we test has such a piece today: these are put there by hand.
+func test_dressing_is_left_out_where_it_would_stand_on_a_path() -> String:
+	var line: Array[Vector2] = DrawnPaths.line(0)
+	var on_path: Vector2 = line[0].lerp(line[1], 0.5)
+	var clear: Array[Vector2] = [Vector2(-24.0, 22.0), Vector2(30.0, 30.0)]
+	var prop: Dictionary = EnvScatter.permanent_props(7)[0].duplicate()
+	var props: Array[Dictionary] = []
+	for at: Vector2 in [clear[0], on_path, clear[1]]:
+		var one: Dictionary = prop.duplicate()
+		one["at"] = at
+		props.append(one)
+	var decals: Array[Dictionary] = []
+	var decal: Dictionary = EnvScatter.season_decals(7, 22)[0]
+	for at: Vector2 in [on_path, clear[0], clear[1]]:
+		var one: Dictionary = decal.duplicate()
+		one["at"] = at
+		decals.append(one)
+	var dressing := EnvDressing.new()
+	dressing.build(7, 1)
+	var problem: String = ""
+	var there := Node3D.new()
+	dressing.add_child(there)
+	dressing._populate(there, props)
+	var stand: Array[Vector2] = []
+	for node: Node3D in there.get_children():
+		stand.append(Vector2(node.position.x, node.position.z))
+	if stand != clear:
+		problem = "Dressing stands at %s, want %s" % [stand, clear]
+	dressing._build_decals(decals)
+	var lie: Array[Vector2] = []
+	for group: Dictionary in dressing._decal_groups:
+		for spot: Dictionary in group["spots"]:
+			lie.append(spot["at"])
+		if (group["multi"] as MultiMesh).instance_count != (group["spots"] as Array).size():
+			problem = "A patch is drawn that is not listed"
+	lie.sort()
+	if lie != clear:
+		problem = "Patches lie at %s, want %s" % [lie, clear]
+	# The same farm built again has the same pieces, not twice as many.
+	var stood: int = dressing.get_node(^"Permanent").get_child_count()
+	dressing.build(7, 1)
+	if stood < 30 or dressing.get_node(^"Permanent").get_child_count() != stood:
+		problem = "%d pieces, and %d after a second build" % [stood, dressing.get_node(^"Permanent").get_child_count()]
+	dressing.free()
+	return problem
 
 
 ## The deepest any part of a box reaches into the drawn path.

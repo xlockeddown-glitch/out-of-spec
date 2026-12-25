@@ -240,35 +240,60 @@ func _board_box(foot: Vector3, yaw: float, post_m: float, board: Vector3) -> Rec
 	return out
 
 
-## Both looks' signs are checked, whichever look the run has: the cute look stands them elsewhere.
-func test_new_place_labels_cover_no_sign_and_no_other_label() -> String:
+## A spot on the bare ground, `up_m` over it.
+func _over(at: Vector2, up_m: float) -> Vector3:
 	var none: Dictionary[Vector2i, int] = {}
-	var ground := func(at: Vector2, up_m: float) -> Vector3: return Vector3(at.x, Terrain.height(at, none) + up_m, at.y)
-	var others: Array = [["FARM NOTICE BOARD", _label_box("FARM NOTICE BOARD", NoticeBoard.FARM_POSITION + Vector3.UP * PlaceLabels.HEIGHT_M)]]
+	return Vector3(at.x, Terrain.height(at, none) + up_m, at.y)
+
+
+## The boxes of every plaza sign, road sign and road sign's label on that picture, as [name, box].
+## `drawn`: where they stand; else the layout's own spots, which the drawn ones start from.
+func _sign_boxes(drawn: bool) -> Array[Array]:
+	var out: Array[Array] = []
 	for plaza: Dictionary in StationLayout.plazas():
-		var spots: Array = [[StationPlazas.sign_at(plaza), StationPlazas.sign_yaw(plaza)], [DrawnPosts.plaza_sign(plaza), DrawnPosts.plaza_sign_yaw(plaza)]]
-		for spot: Array in spots:
-			others.append(["the sign of %s" % plaza["name"], _board_box(ground.call(spot[0], 0.0), spot[1], StationPlazas.SIGN_POST_M, StationPlazas.BOARD_SIZE)])
+		var at: Vector2 = DrawnPosts.plaza_sign(plaza) if drawn else StationPlazas.sign_at(plaza)
+		var yaw: float = DrawnPosts.plaza_sign_yaw(plaza) if drawn else StationPlazas.sign_yaw(plaza)
+		out.append(["the sign of %s" % plaza["name"], _board_box(_over(at, 0.0), yaw, StationPlazas.SIGN_POST_M, StationPlazas.BOARD_SIZE)])
 	for entry: Dictionary in ExitSignposts.signs():
 		var direction: Vector2 = entry["direction"]
-		for at: Vector2 in [entry["at"], DrawnPosts.exit_sign(entry)]:
-			others.append(["the road sign to %s" % entry["name"], _board_box(ground.call(at, 0.0), atan2(-direction.x, -direction.y), ExitSignposts.POST_HEIGHT_M, ExitSignposts.BOARD_SIZE)])
-			others.append(["the road sign's label for %s" % entry["name"],
-					_label_box(ExitSignposts.text_for(str(entry["name"]), entry["distance_m"]), ground.call(at, ExitSignposts.BILLBOARD_HEIGHT_M))])
-	var entries: Array[Dictionary] = PlaceLabels.entries()
+		var at: Vector2 = DrawnPosts.exit_sign(entry) if drawn else entry["at"]
+		out.append(["the road sign to %s" % entry["name"], _board_box(_over(at, 0.0), atan2(-direction.x, -direction.y), ExitSignposts.POST_HEIGHT_M, ExitSignposts.BOARD_SIZE)])
+		out.append(["the road sign's label for %s" % entry["name"],
+				_label_box(ExitSignposts.text_for(str(entry["name"]), entry["distance_m"]), _over(at, ExitSignposts.BILLBOARD_HEIGHT_M))])
+	return out
+
+
+## The first of `others` that a plaza's or the dome's name covers, or "".
+func _covered(others: Array[Array]) -> String:
 	var plazas: Array = StationLayout.plazas().map(func(plaza: Dictionary) -> String: return str(plaza["name"]).to_upper())
-	for i: int in entries.size():
-		var mine: String = entries[i]["name"]
+	var checked: int = 0
+	for entry: Dictionary in PlaceLabels.entries():
+		var mine: String = entry["name"]
 		if mine != PlaceLabels.DOME_NAME and not mine in plazas:
 			continue
-		var box: Rect2 = _label_box(mine, ground.call(entries[i]["at"], entries[i]["height_m"]))
+		checked += 1
+		var box: Rect2 = _label_box(mine, _over(entry["at"], entry["height_m"]))
 		for other: Array in others:
-			if box.intersects(other[1]):
+			if other[0] != mine and box.intersects(other[1]):
 				return "%s covers %s" % [mine, other[0]]
-		for j: int in entries.size():
-			if i != j and box.intersects(_label_box(entries[j]["name"], ground.call(entries[j]["at"], entries[j]["height_m"]))):
-				return "%s covers %s" % [mine, entries[j]["name"]]
-	return ""
+	return "" if checked == plazas.size() + 1 else "Only %d names were checked" % checked
+
+
+func test_new_place_labels_cover_no_sign_and_no_other_label() -> String:
+	var others: Array[Array] = _sign_boxes(true)
+	others.append(["FARM NOTICE BOARD", _label_box("FARM NOTICE BOARD", NoticeBoard.FARM_POSITION + Vector3.UP * PlaceLabels.HEIGHT_M)])
+	var names: Dictionary[String, bool] = {}
+	for entry: Dictionary in PlaceLabels.entries():
+		names[entry["name"]] = true
+		others.append([entry["name"], _label_box(entry["name"], _over(entry["at"], entry["height_m"]))])
+	if names.size() != PlaceLabels.entries().size():
+		return "Two places share a name, so this can't tell their labels apart"
+	return _covered(others)
+
+
+## The layout's own sign spots stay in the open too: the drawn signs fall back to them.
+func test_new_place_labels_keep_off_the_layouts_sign_spots() -> String:
+	return _covered(_sign_boxes(false))
 
 
 func test_place_labels_keep_clear_of_each_other() -> String:

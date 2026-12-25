@@ -115,61 +115,40 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
-	var pole_material := StandardMaterial3D.new()
-	pole_material.albedo_color = Color(0.3, 0.3, 0.33)
 	_heads.clear()
 	_glowing = RoadLamps.glow_now()
 	var lamp_material := RoadLamps.head_material(_glowing)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.32, 0.26, 0.2)
 	for plaza: Dictionary in StationLayout.plazas():
 		var id: String = String(plaza.get("id", ""))
 		var index: int = 0
-		for at: Vector2 in (DrawnPosts.plaza_lamps(plaza) if CuteLook.enabled() else lamp_spots(plaza)):
+		for at: Vector2 in DrawnPosts.plaza_lamps(plaza):
 			var post := Node3D.new()
 			post.name = "Lamp_%s_%d" % [id, index]
 			post.position = Vector3(at.x, Terrain.height(at, dug), at.y)
 			post.set_meta("spot", at)
 			var pole := MeshInstance3D.new()
-			var pole_mesh := CylinderMesh.new()
-			pole_mesh.top_radius = 0.04
-			pole_mesh.bottom_radius = 0.05
-			pole_mesh.height = POST_HEIGHT_M
-			pole_mesh.material = pole_material
-			pole.mesh = pole_mesh
 			pole.position = Vector3(0.0, POST_HEIGHT_M * 0.5, 0.0)
 			post.add_child(pole)
 			var head := MeshInstance3D.new()
 			head.name = "Head"
-			var head_mesh := BoxMesh.new()
-			head_mesh.size = Vector3(HEAD_SIZE_M, HEAD_SIZE_M, HEAD_SIZE_M)
-			head.mesh = head_mesh
 			head.material_override = lamp_material
 			_heads.append(head)
 			head.position = Vector3(0.0, POST_HEIGHT_M + HEAD_SIZE_M * 0.5, 0.0)
 			post.add_child(head)
-			if CuteLook.enabled():
-				CuteProps.lantern(pole, head, POST_HEIGHT_M, HEAD_SIZE_M)
+			CuteProps.lantern(pole, head, POST_HEIGHT_M, HEAD_SIZE_M)
 			add_child(post)
 			index += 1
-		var sign_spot: Vector2 = DrawnPosts.plaza_sign(plaza) if CuteLook.enabled() else sign_at(plaza)
+		var sign_spot: Vector2 = DrawnPosts.plaza_sign(plaza)
 		var board_post := Node3D.new()
 		board_post.name = "Sign_%s" % id
 		board_post.position = Vector3(sign_spot.x, Terrain.height(sign_spot, dug), sign_spot.y)
-		board_post.rotation.y = DrawnPosts.plaza_sign_yaw(plaza) if CuteLook.enabled() else sign_yaw(plaza)
+		board_post.rotation.y = DrawnPosts.plaza_sign_yaw(plaza)
 		board_post.set_meta("spot", sign_spot)
 		var sign_pole := MeshInstance3D.new()
-		var sign_pole_mesh := BoxMesh.new()
-		sign_pole_mesh.size = Vector3(0.12, SIGN_POST_M, 0.12)
-		sign_pole_mesh.material = wood
-		sign_pole.mesh = sign_pole_mesh
 		sign_pole.position = Vector3(0.0, SIGN_POST_M * 0.5, 0.0)
 		board_post.add_child(sign_pole)
 		var board := MeshInstance3D.new()
 		board.name = "Board"
-		var board_mesh := BoxMesh.new()
-		board_mesh.size = BOARD_SIZE
-		board.mesh = board_mesh
 		board.position = Vector3(0.0, SIGN_POST_M - BOARD_SIZE.y * 0.5 - 0.05, 0.0)
 		board_post.add_child(board)
 		var label := Label3D.new()
@@ -181,8 +160,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		label.outline_size = 0
 		label.position = Vector3(0.0, 0.0, BOARD_SIZE.z * 0.5 + 0.005)
 		board.add_child(label)
-		if CuteLook.enabled():
-			CuteProps.sign(sign_pole, board, SIGN_POST_M, BOARD_SIZE)
-			board.material_override = TunnelLook.flat_mat(CuteProps.INK)
-			label.modulate = CuteProps.CREAM
+		CuteProps.sign(sign_pole, board, SIGN_POST_M, BOARD_SIZE)
+		board.material_override = TunnelLook.flat_mat(CuteProps.INK)
+		label.modulate = CuteProps.CREAM
 		add_child(board_post)
