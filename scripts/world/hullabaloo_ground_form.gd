@@ -219,7 +219,7 @@ func _skirts(spots: Array[Vector3]) -> void:
 				continue
 			var wide := edge.length() * rng.randf_range(0.38, 0.57)
 			var depth := spot.z * rng.randf_range(0.16, 0.245)
-			var p := hull[i].lerp(hull[i + 1], 0.5) + out * depth
+			var p := hull[i].lerp(hull[i + 1], 0.5) + out * depth * 1.04
 			var reach := Vector2(wide, depth).length()
 			var clear := _clear(p, reach, near)
 			if not clear:
@@ -227,7 +227,7 @@ func _skirts(spots: Array[Vector3]) -> void:
 				depth *= 0.58
 				reach = Vector2(wide, depth).length()
 			var field := p - HullabalooLand.FIELD
-			if (not clear and not _clear(p, reach, near)) or (field.length() < 24.6 + reach and field.y > -6):
+			if (not clear and not _clear(p, reach, near)) or (field.length() < 24.6 + reach and field.y > -21.5):
 				continue
 			var rise := 0.06 if _flat(p, reach) else spot.z * rng.randf_range(0.16, 0.26)
 			_place("Clay" if placed == 0 else "Flake", p, out, wide, depth, rise)
