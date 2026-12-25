@@ -16,6 +16,15 @@ const MOUTH_MOST_HALF_M: float = 0.6
 const STREAM_BLUE := Color(0.55, 0.82, 0.93)
 ## The glow of a pool at night, as its brightest channel: an ember, not a lamp.
 const GLOW_MOST: float = 0.2
+## The Drip's radius is 0.9 m, the cove's 1.2 m. The uneven outline may pass the radius by a few cm.
+const DRIP_RADIUS_M: float = 0.9
+const COVE_RADIUS_M: float = 1.2
+const DRIP_REACH_MOST_M: float = 0.92
+## The blue must begin within this of the mouth, and be no more than this strong at its first vertices.
+const START_WITHIN_M: float = 0.08
+const START_MOST: float = 0.5
+## Along an open edge of the blue the strength is at most this.
+const BORDER_MOST: float = 0.03
 const POOL_TRIANGLES_MOST: int = 1000
 const FAN_TRIANGLES_MOST: int = 1000
 ## What each stage shows of the three things, written out (stages 0 to 7).
@@ -46,7 +55,8 @@ func _grab(view: PuckerLook.View, feature: String, stage: int, middle: Vector2) 
 		"spots": arrays[Mesh.ARRAY_VERTEX], "colors": arrays[Mesh.ARRAY_COLOR], "at": mesh.position,
 		"bottom": mesh.position.y + mesh.mesh.get_aabb().position.y, "surfaces": (mesh.mesh as ArrayMesh).get_surface_count(),
 		"emission": glow.emission, "energy": glow.emission_energy_multiplier, "glows": glow.emission_enabled,
-		"priority": glow.render_priority, "middle": middle,
+		"priority": glow.render_priority, "middle": middle, "material": glow,
+		"source": mesh.mesh.surface_get_material(0),
 	}
 
 
@@ -95,6 +105,10 @@ func test_red_water_stays_inside_the_floats_at_every_angle() -> String:
 		for bin: int in 24:
 			if drip[bin] > 1.0:
 				return "the Drip's water reaches %.2f m at bin %d." % [drip[bin], bin]
+			if drip[bin] > DRIP_REACH_MOST_M:
+				return "the Drip's water reaches %.2f m at bin %d, past its own %.1f m radius." % [drip[bin], bin, DRIP_RADIUS_M]
+			if drip[bin] < 0.5:
+				return "the Drip's water has a gap or is stubby at bin %d: %.2f m." % [bin, drip[bin]]
 		return "")
 
 
@@ -247,6 +261,21 @@ func test_the_blue_starts_at_the_mouth_as_wide_and_as_pale_as_the_stream() -> St
 	for i: int in spots.size():
 		if colors[i].a > 0.05 and spots[i].z < 0.2 and absf(spots[i].x) > MOUTH_MOST_HALF_M:
 			return "the blue is %.2f m wide to a side at the mouth." % absf(spots[i].x)
+	# The water begins at the mouth itself, softly, and is as wide as the stream there.
+	if nearest > START_WITHIN_M:
+		return "the blue first shows %.2f m from the mouth, over %.2f m." % [nearest, START_WITHIN_M]
+	var wide: float = 0.0
+	var rows_near: Dictionary[int, bool] = {}
+	for i: int in spots.size():
+		if spots[i].z <= START_WITHIN_M and colors[i].a > START_MOST:
+			return "the blue is already %.2f strong %.2f m from the mouth: a hard start." % [colors[i].a, spots[i].z]
+		if colors[i].a > 0.05 and spots[i].z < 0.2:
+			wide = maxf(wide, absf(spots[i].x))
+			rows_near[roundi(spots[i].z * 1000.0)] = true
+	if wide < 0.25:
+		return "the blue is only %.2f m to a side near the mouth, the stream is about 0.4." % wide
+	if rows_near.size() < 2:
+		return "only %d rows of the blue lie in the first 0.2 m." % rows_near.size()
 	return ""
 
 
@@ -346,6 +375,9 @@ func test_the_blue_is_bluer_than_the_lake() -> String:
 	return ""
 
 
+## The fan begins at the mouth, where the ground lies only 0.011 m under it, so "land" here is
+## where the ground is up to the fan or over it. Water over ground less than 0.03 m under the
+## fan stays pale (0.25 at most), and none is drawn where the ground is at the fan's height.
 func test_no_blue_is_drawn_over_land() -> String:
 	var data: Array = _fan()
 	var spots: PackedVector3Array = data[0]
@@ -356,14 +388,138 @@ func test_no_blue_is_drawn_over_land() -> String:
 			continue
 		var at: Vector2 = MOUTH_AT + Vector2(spots[i].x, spots[i].z)
 		var ground: float = maxf(PuckerLook._ground(at), RoadSurface.ground_m(at, {}, cache))
-		if 1.0 + 0.011 - ground < 0.03 - 0.0001:
+		if 1.0 + 0.011 - ground < 0.0:
 			return "blue is drawn over land at %s: %.3f m of water." % [at, 1.011 - ground]
+		if 1.0 + 0.011 - ground < 0.03 and colors[i].a > 0.25:
+			return "blue is %.2f strong at %s with only %.3f m of water." % [colors[i].a, at, 1.011 - ground]
 	for i: int in range(0, spots.size() - 2, 3):
 		var middle: Vector2 = MOUTH_AT + Vector2(spots[i].x + spots[i + 1].x + spots[i + 2].x, spots[i].z + spots[i + 1].z + spots[i + 2].z) / 3.0
 		var ground: float = maxf(PuckerLook._ground(middle), RoadSurface.ground_m(middle, {}, cache))
-		if 1.011 - ground < 0.03 - 0.0001 and (colors[i].a + colors[i + 1].a + colors[i + 2].a) > 0.03:
+		if 1.011 - ground < -0.0001 and (colors[i].a + colors[i + 1].a + colors[i + 2].a) > 0.1:
 			return "blue is drawn over land in a triangle at %s." % middle
 	return ""
+
+
+## The edges used by one triangle only, as pairs of vertex numbers.
+func _open_edges(spots: PackedVector3Array) -> Array[Vector2i]:
+	var uses: Dictionary[String, int] = {}
+	var ends: Dictionary[String, Vector2i] = {}
+	for first: int in range(0, spots.size() - 2, 3):
+		for k: int in 3:
+			var a: int = first + k
+			var b: int = first + (k + 1) % 3
+			var ka: String = "%d,%d" % [roundi(spots[a].x * 1000.0), roundi(spots[a].z * 1000.0)]
+			var kb: String = "%d,%d" % [roundi(spots[b].x * 1000.0), roundi(spots[b].z * 1000.0)]
+			var key: String = ka + "|" + kb if ka < kb else kb + "|" + ka
+			uses[key] = uses.get(key, 0) + 1
+			ends[key] = Vector2i(a, b)
+	var open: Array[Vector2i] = []
+	for key: String in uses:
+		if uses[key] == 1:
+			open.append(ends[key])
+	return open
+
+
+func test_the_blue_has_no_strength_along_any_open_edge() -> String:
+	var data: Array = _fan()
+	var spots: PackedVector3Array = data[0]
+	var colors: PackedColorArray = data[1]
+	var open: Array[Vector2i] = _open_edges(spots)
+	if open.size() < 10:
+		return "the blue has only %d open edges: the check looks at nothing." % open.size()
+	for edge: Vector2i in open:
+		for id: int in [edge.x, edge.y]:
+			if colors[id].a > BORDER_MOST:
+				return "the blue is %.2f strong on an open edge at (%.2f, %.2f): a cut." % [colors[id].a, spots[id].x, spots[id].z]
+	return ""
+
+
+## For each of a pool's 48 rays, its vertices as [meters out, strength, luminance], nearest first.
+func _rays(pool: Dictionary) -> Dictionary[int, Array]:
+	var rays: Dictionary[int, Array] = {}
+	var spots: PackedVector3Array = pool["spots"]
+	var colors: PackedColorArray = pool["colors"]
+	for i: int in spots.size():
+		var off := Vector2(spots[i].x, spots[i].z)
+		if off.length() < 0.01:
+			continue
+		var ray: int = posmod(roundi(off.angle() / TAU * 48.0), 48)
+		if not rays.has(ray):
+			rays[ray] = []
+		rays[ray].append([off.length(), colors[i].a, colors[i].get_luminance()])
+	for ray: int in rays:
+		rays[ray].sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return rays
+
+
+func test_each_pool_thins_out_toward_its_own_rim_along_every_ray() -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
+		for pool: Dictionary in [_cove(view), _drip(view)]:
+			var radius: float = COVE_RADIUS_M if pool["middle"] == COVE_AT else DRIP_RADIUS_M
+			var rays: Dictionary[int, Array] = _rays(pool)
+			if rays.size() != 48:
+				return "a pool has %d rays, not 48." % rays.size()
+			for ray: int in rays:
+				var line: Array = rays[ray]
+				var reach: float = line[-1][0]
+				if reach < 0.65 * radius:
+					return "ray %d of a %.1f m pool reaches only %.2f m." % [ray, radius, reach]
+				var middle: float = 0.0
+				var rim: float = 0.0
+				var in_middle: int = 0
+				var in_rim: int = 0
+				for k: int in line.size():
+					if k > 0 and line[k][1] > line[k - 1][1] + 0.002:
+						return "ray %d of a %.1f m pool gets stronger toward the rim: %.2f at %.2f m." % [ray, radius, line[k][1], line[k][0]]
+					if line[k][0] >= 0.95 * reach and line[k][1] > 0.02:
+						return "ray %d of a %.1f m pool is still %.2f strong at its own reach %.2f m." % [ray, radius, line[k][1], reach]
+					if line[k][0] <= 0.3 * reach:
+						middle += line[k][1]
+						in_middle += 1
+					elif line[k][0] >= 0.8 * reach:
+						rim += line[k][1]
+						in_rim += 1
+				if in_middle == 0 or in_rim == 0:
+					return "ray %d of a %.1f m pool has no vertex in its middle or rim." % [ray, radius]
+				if rim / in_rim > 0.6 * middle / in_middle:
+					return "ray %d of a %.1f m pool: the rim (%.2f) is nearly as strong as the middle (%.2f)." % [ray, radius, rim / in_rim, middle / in_middle]
+		return "")
+
+
+func test_each_pool_has_its_own_material_and_leaves_the_source_alone() -> String:
+	return _on_a_lake(func(root: Node3D) -> String:
+		var view: PuckerLook.View = _view(root)
+		var cove: Dictionary = _cove(view)
+		var drip: Dictionary = _drip(view)
+		for pool: Dictionary in [cove, drip]:
+			var own := pool["material"] as StandardMaterial3D
+			var source := pool["source"] as StandardMaterial3D
+			if own == null or source == null:
+				return "a pool lacks its own material or a source material."
+			if own == source:
+				return "a pool draws with the shared mesh material, not its own copy."
+			if source.emission_enabled:
+				return "the source material of a pool got an emission: other users of it glow."
+			if not own.emission_enabled:
+				return "the pool's own material does not glow."
+			for material: StandardMaterial3D in [own, source]:
+				if not material.vertex_color_use_as_albedo:
+					return "a pool material does not use the vertex colors."
+				if material.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
+					return "a pool material is not see-through."
+		if cove["material"] == drip["material"]:
+			return "the cove and the Drip share one material."
+		return "")
+
+
+## How many nodes of that name are really visible in the tree.
+func _seen_in(called: String, view: PuckerLook.View) -> int:
+	var seen: int = 0
+	for node: Node in view._stage_root.find_children(called, "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).is_visible_in_tree():
+			seen += 1
+	return seen
 
 
 func test_each_stage_shows_the_same_pools_and_inflow_as_before() -> String:
@@ -371,8 +527,8 @@ func test_each_stage_shows_the_same_pools_and_inflow_as_before() -> String:
 		var view: PuckerLook.View = _view(root)
 		for stage: int in 8:
 			view.set_stage(stage, false)
-			var fans: int = view._stage_root.find_children("BlueFan", "MeshInstance3D", true, false).size()
-			var pools: int = view._stage_root.find_children("RefugePool", "MeshInstance3D", true, false).size()
+			var fans: int = _seen_in("BlueFan", view)
+			var pools: int = _seen_in("RefugePool", view)
 			if fans != (1 if stage in BLUE_STAGES else 0):
 				return "stage %d draws %d blue inflows." % [stage, fans]
 			if pools != (1 if stage in COVE_STAGES else 0):
@@ -382,7 +538,7 @@ func test_each_stage_shows_the_same_pools_and_inflow_as_before() -> String:
 		view.set_stage(5, false, ["refuge_drip"])
 		if view._features.has("refuge") or _mesh_of(view, "refuge_drip", "RefugePool") == null:
 			return "choosing the Drip should show only the Drip."
-		var pools: int = view._stage_root.find_children("RefugePool", "MeshInstance3D", true, false).size()
+		var pools: int = _seen_in("RefugePool", view)
 		return "" if pools == 1 else "choosing the Drip drew %d pools." % pools)
 
 
@@ -394,6 +550,8 @@ func test_the_water_adds_no_collider_and_keeps_its_names() -> String:
 			var holder: Node = view._features[feature]
 			if not holder.find_children("*", "CollisionObject3D", true, false).is_empty():
 				return "%s has a collider." % feature
+			if not holder.find_children("*", "Light3D", true, false).is_empty():
+				return "%s has a light." % feature
 		for pair: Array in [["blue_fan", "BlueFan"], ["refuge", "RefugePool"], ["refuge", "RefugeFloats"], ["refuge", "RefugeWall"]]:
 			var node: Node = (view._features[pair[0]] as Node).get_node_or_null(pair[1])
 			if node == null:
@@ -401,10 +559,28 @@ func test_the_water_adds_no_collider_and_keeps_its_names() -> String:
 			if pair[1] in ["BlueFan", "RefugePool"] and node.get_child_count() != 0:
 				return "%s has children." % pair[1]
 		view.set_stage(5, false, ["refuge_drip"])
+		var drip: Node = view._features["refuge_drip"]
+		if not drip.find_children("*", "CollisionObject3D", true, false).is_empty():
+			return "the Drip has a collider."
+		if not drip.find_children("*", "Light3D", true, false).is_empty():
+			return "the Drip has a light."
 		for name: String in ["RefugePool", "DripRoof", "DripAlgae"]:
 			if (view._features["refuge_drip"] as Node).get_node_or_null(name) == null:
 				return "%s is gone." % name
 		return "")
+
+
+## What a node of the water looks like now: its place, glow, size and every vertex color.
+func _snapshot(view: PuckerLook.View, pairs: Array) -> Array:
+	var pass_seen: Array = []
+	for pair: Array in pairs:
+		var node := (view._features[pair[0]] as Node).get_node(pair[1]) as MeshInstance3D
+		var glow: float = 0.0
+		if node.material_override is StandardMaterial3D:
+			glow = (node.material_override as StandardMaterial3D).emission_energy_multiplier
+		var colors: PackedColorArray = (node.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		pass_seen.append([node.position, node.scale, node.rotation, glow, node.mesh.get_aabb(), colors])
+	return pass_seen
 
 
 func test_reduced_effects_hold_the_water_still() -> String:
@@ -414,20 +590,22 @@ func test_reduced_effects_hold_the_water_still() -> String:
 		GameSettings.set_reduced_effects(true)
 		var seen: Array[Array] = []
 		for round: int in 2:
-			var pass_seen: Array = []
-			for pair: Array in [["blue_fan", "BlueFan"], ["refuge", "RefugePool"]]:
-				var node := (view._features[pair[0]] as Node).get_node(pair[1]) as MeshInstance3D
-				var glow: float = 0.0
-				if node.material_override is StandardMaterial3D:
-					glow = (node.material_override as StandardMaterial3D).emission_energy_multiplier
-				pass_seen.append([node.position, node.scale, node.rotation, glow, node.mesh.get_aabb()])
-			seen.append(pass_seen)
+			seen.append(_snapshot(view, [["blue_fan", "BlueFan"], ["refuge", "RefugePool"]]))
 			for i: int in 100:
 				view._process(0.1)
 		var moving: Variant = view._shine_mat.get_shader_parameter("moving")
+		# The Drip stands in no other stage's view, so it is looked at on its own.
+		view.set_stage(5, false, ["refuge_drip"])
+		var drip: Array[Array] = []
+		for round: int in 2:
+			drip.append(_snapshot(view, [["refuge_drip", "RefugePool"]]))
+			for i: int in 100:
+				view._process(0.1)
 		GameSettings.set_reduced_effects(false)
 		if seen[0] != seen[1]:
 			return "the water moved with reduced effects on."
+		if drip[0] != drip[1]:
+			return "the Drip moved with reduced effects on."
 		return "" if moving == 0.0 else "the shine still moves with reduced effects.")
 
 
@@ -461,22 +639,36 @@ func test_the_water_stays_within_the_budget() -> String:
 		return "")
 
 
-func test_the_water_lies_in_a_fixed_order_over_the_lake_and_under_the_shine() -> String:
+func test_the_blue_lies_under_the_shine_by_height_and_over_it_by_priority_and_the_pools_over_both() -> String:
 	return _on_a_lake(func(root: Node3D) -> String:
 		var view: PuckerLook.View = _view(root)
 		view.set_stage(7, false)
-		# The water level is 1.0 m and the shine sheet lies 0.022 m above it.
+		# The water level is 1.0 m and the shine sheet lies 0.022 m above it (a trickle's edge dips to 1.02).
+		var shine := root.get_node("PuckerShine") as MeshInstance3D
+		var shine_low: float = shine.position.y + shine.mesh.get_aabb().position.y
+		var shine_priority: int = (shine.material_override as Material).render_priority
+		if shine_low < 1.019 or shine_low > 1.023:
+			return "the shine's lowest point is %.3f m, not about 1.02." % shine_low
+		if shine_priority != 0:
+			return "the shine's render priority is %d, not 0." % shine_priority
 		var fan: MeshInstance3D = _fan_node(view)
 		var fan_material := fan.material_override as BaseMaterial3D
 		if fan_material == null:
 			fan_material = fan.mesh.surface_get_material(0) as BaseMaterial3D
+		var fan_top: float = fan.position.y + fan.mesh.get_aabb().end.y
 		if fan.position.y > 1.022 - 0.005:
 			return "the blue is %.3f m, too near the shine." % fan.position.y
-		if fan_material.render_priority < 1 or fan_material.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
-			return "the blue is not drawn in a fixed order."
+		if fan_top > shine_low - 0.005:
+			return "the blue's top, %.3f m, is not under the shine, %.3f m." % [fan_top, shine_low]
+		if fan_material.render_priority <= shine_priority or fan_material.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
+			return "the blue is not drawn after the shine in a fixed order."
 		var cove: Dictionary = _cove(view)
-		if cove["bottom"] < 1.022 + 0.01:
-			return "the red water's lowest point, %.3f m, lies too low." % cove["bottom"]
-		if cove["priority"] < 1:
-			return "the red water is not drawn in a fixed order."
+		var drip: Dictionary = _drip(view)
+		for pool: Dictionary in [cove, drip]:
+			if pool["bottom"] < shine_low + 0.01:
+				return "the red water's lowest point, %.3f m, lies too low." % pool["bottom"]
+			if pool["priority"] <= shine_priority or pool["priority"] < 1:
+				return "the red water is not drawn after the shine in a fixed order."
+			if (pool["material"] as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
+				return "the red water is not see-through in a fixed order."
 		return "")

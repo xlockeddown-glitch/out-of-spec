@@ -68,14 +68,20 @@ const DRUM_AT := Vector2(76.8, -91.2)
 
 const NORTH_MOUTH := Vector2(92.0, -100.0)
 const BLUE_M: float = 4.4
-## The fan lies this high over the water, and only where the ground is this far under it.
+## The fan lies this high over the water: under the shine (1.022 m) by height, yet drawn after it,
+## because its render priority is 1 and the shine's 0. Both orders hold, so it never flickers.
 const BLUE_UP_M: float = 0.011
-const BLUE_CLEAR_M: float = 0.03
+## Where the ground is less than this under the fan there is no fan (it would flicker with the
+## ground), and the water beside such a spot is 0; it is full a further BLUE_FADE_M deeper.
+const BLUE_CLEAR_M: float = 0.01
+const BLUE_FADE_M: float = 0.06
+## The fan's first row lies this far up the stream's side of the mouth.
+const BLUE_LEAD_M: float = 0.03
 const BLUE := Color(0.16, 0.62, 1.0, 0.95)
 ## The stream's own light blue, and its half width, where the fan begins at the mouth.
 const BLUE_MOUTH := Color(0.55, 0.82, 0.93, 0.9)
 const BLUE_MOUTH_HALF_M: float = 0.34
-const BLUE_ROWS: int = 18
+const BLUE_ROWS: int = 19
 const BLUE_COLS: int = 24
 const FLOATS_AT: Array[Vector2] = [Vector2(86.1, -87.3), Vector2(92.0, -87.3), Vector2(97.9, -87.3)]
 const RAFT_AT := Vector2(95.6, -92.6)
@@ -1084,8 +1090,15 @@ static func _blue_fan() -> ArrayMesh:
 			var clear_m: float = PuckerLake.WATER_LEVEL_M + BLUE_UP_M - ground
 			spots.append(local)
 			clears.append(clear_m)
-			# Faded out well before the ground comes up, so no edge shows on the bank.
-			tints.append(_blue_tint(local, smoothstep(BLUE_CLEAR_M, BLUE_CLEAR_M + 0.12, clear_m)))
+	for i: int in spots.size():
+		# The water thins to nothing toward any bare spot next to it, so no edge shows on the bank.
+		var lowest: float = clears[i]
+		for step: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
+			var row: int = i / stride + step.y
+			var col: int = i % stride + step.x
+			if row >= 0 and row <= BLUE_ROWS and col >= 0 and col < stride:
+				lowest = minf(lowest, clears[row * stride + col])
+		tints.append(_blue_tint(spots[i], smoothstep(BLUE_CLEAR_M, BLUE_CLEAR_M + BLUE_FADE_M, lowest)))
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
@@ -1094,6 +1107,8 @@ static func _blue_fan() -> ArrayMesh:
 			var ids: Array[int] = [row * stride + col, row * stride + col + 1, (row + 1) * stride + col + 1, (row + 1) * stride + col]
 			var at := PackedVector2Array()
 			var colors := PackedColorArray()
+			# A quad goes where the ground is near the fan or none of it holds water. Every corner of
+			# an open edge is next to a bare spot, so the water there is 0.
 			var wet: bool = true
 			var seen: bool = false
 			for id: int in ids:
@@ -1112,11 +1127,17 @@ static func _blue_half(along: float) -> float:
 	return BLUE_MOUTH_HALF_M + (BLUE_M * 0.5 - BLUE_MOUTH_HALF_M) * pow(along / BLUE_M, 0.85)
 
 
+## How far from the mouth a row of the fan lies: the rows are close together at the mouth, where
+## the water is shallow and the eye is on it, and spread out beyond. The first lies on the bank.
+static func _blue_along(row: int) -> float:
+	return -BLUE_LEAD_M + (BLUE_M + BLUE_LEAD_M) * pow(float(row) / BLUE_ROWS, 2.4)
+
+
 ## Where the fan's grid point lies, relative to the mouth. The strip is as wide as the stream at
 ## the mouth and opens out with the distance.
 static func _blue_spot(row: int, col: int) -> Vector2:
-	var along: float = BLUE_M * float(row) / BLUE_ROWS
-	var half: float = _blue_half(along)
+	var along: float = _blue_along(row)
+	var half: float = _blue_half(maxf(along, 0.0))
 	return Vector2(half * (2.0 * float(col) / BLUE_COLS - 1.0) * 1.25, along)
 
 
@@ -1125,7 +1146,7 @@ static func _blue_tint(local: Vector2, wet: float) -> Color:
 	var angle: float = atan2(local.x, local.y + 0.6)
 	# It runs out in fingers: some reach far, others stop short.
 	var reach: float = BLUE_M * (0.70 + 0.22 * sin(angle * 6.0 + 0.8) + 0.10 * sin(angle * 11.0 + 2.1))
-	var half: float = _blue_half(local.y)
+	var half: float = _blue_half(maxf(local.y, 0.0))
 	var along: float = smoothstep(0.0, 0.45, 1.0 - local.y / reach)
 	var across: float = 1.0 - smoothstep(0.3, 1.0, absf(local.x) / (half * 1.25))
 	# Past the mouth the water breaks into fingers with thinner water between them.
