@@ -4,7 +4,8 @@ extends Node3D
 const G := preload("res://scripts/world/winter_garden.gd")
 const Q := preload("res://scripts/quest/watches_quest.gd")
 const P := preload("res://scripts/world/maybe_yard_props.gd")
-const ICE := Color("#d3edf4")
+const Form := preload("res://scripts/world/garden_form.gd")
+const ICE := Form.ICE
 const IRON := Color("#395563")
 const LINE := Vector3(4, 0, -4)
 static var _scenery: PackedScene
@@ -93,6 +94,8 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	if _scenery != null:
 		return _scenery.instantiate() as Node3D
 	var root := Node3D.new()
+	var fixed := Form.new()
+	var slot := Form.new()
 	var snow: Node3D = P._group(root, "Snow")
 	var glass: StandardMaterial3D = TunnelLook.flat_mat_unique(Color(0.58, 0.88, 0.97, 0.48))
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -103,36 +106,23 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	for side: int in 2:
 		var frame: Node3D = P._group(root, "Eaves%d" % side, Vector3(0, 0, -9) if side == 0 else Vector3(-11, 0, 0))
 		frame.rotation.y = -PI / 2 * side
+		fixed.frame = frame.transform
 		for i: int in range(-5 if side == 0 else -3, 5 if side == 0 else 4):
 			for j: int in 4:
 				var at := Vector3(i * 2, 3.05 + sin(j * 0.39) * 1.65, 1.65 * (1 - cos(j * 0.39)))
 				var turn := Vector3(-78 + j * 22, 0, 0)
 				frame.add_child(TunnelLook.part(pane, at, glass, turn))
-				if i % 2 == 0 or i == 3:
-					P.box(frame, at + Vector3.LEFT, Vector3(0.09, 0.15, 0.77), IRON, turn)
-				if j > 1:
-					var slot: bool = side == 0 and i == 2
-					P.box(snow if slot else frame, at + Vector3.UP * 0.12 + (frame.position if slot else Vector3.ZERO),
-						Vector3(1.96, 0.18 + 0.05 * posmod(i, 3), 0.69), ICE, turn)
 			if i % 2 == 0 or i == 3:
-				P.drum(frame, Vector3(i * 2 - 1, 1.45, 0), 0.07, 3.1, IRON)
+				fixed.rib(i * 2 - 1)
+			if side == 0 and i == 2:
+				slot.frame = frame.transform
+				slot.drift(i)
+			else:
+				fixed.drift(i)
 	var green := P._group(root, "Flowers")
-	var bud := SphereMesh.new()
-	bud.radial_segments = 5
-	bud.rings = 2
+	var flowers := Form.new()
 	for bed: Rect2i in G.BEDS:
-		var at: Vector3 = area.cell_to_world(bed.position) + Vector3(1, 0, 1)
-		P.box(root, at + Vector3.UP * 0.24, Vector3(4, 0.64, 4), P.STEEL)
-		P.box(root, at + Vector3.UP * 0.51, Vector3(4.02, 0.18, 4.02), P.CREAM)
-		for i: int in 9:
-			P.box(root, at + Vector3(0, 0.59, (i - 4) * 0.4), Vector3(3.65, 0.13, 0.39), P.BRASS.lightened(i % 3 * 0.1))
-			var sprout: Vector3 = at + Vector3(i % 3 - 1, 0.66, floorf(i / 3.0) - 1)
-			for sign_x: int in [-1, 1]:
-				var leaf := P._part(root if i == 4 else green, bud, sprout + Vector3(0.15 * sign_x, 0.23, 0),
-					Color("#68aa63") if sign_x == 1 else Color("#368572"), Vector3(i * 3, 0, -34 * sign_x))
-				leaf.scale = Vector3(0.29, 0.69, 0.27)
-			if i % 2 == 0:
-				P._part(green, bud, sprout + Vector3.UP * 0.54, P.RED if i % 4 else P.CREAM).scale = Vector3(0.31, 0.38, 0.31)
+		fixed.bed(area.cell_to_world(bed.position) + Vector3(1, 0, 1), flowers, bed.position.x)
 	for i: int in range(-4, 5):
 		P.box(root, LINE + Vector3(i, 0, 0), Vector3(0.09, 0.09, 5.8 if i == 0 else 0.6), P.BRASS)
 	var pit := MaybeYardRoom.ledge()
@@ -177,9 +167,13 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	for x: float in [-8.6, -7.4]:
 		P.drum(root, Vector3(x, 0.42, -6.62), 0.08, 1.05, P.WOOD)
 	JoinedParts.clear(root, glass, "Panes")
-	JoinedParts.solid(snow)
-	JoinedParts.solid(green)
-	JoinedParts.solid(root, [snow, dial, green])
+	slot.finish(snow)
+	flowers.finish(green)
+	var solid := JoinedParts.solid(root, [snow, dial, green])
+	var tool := SurfaceTool.new()
+	tool.append_from(solid.mesh, 0, Transform3D.IDENTITY)
+	tool.append_from(fixed.mesh(), 0, Transform3D.IDENTITY)
+	solid.mesh = tool.commit()
 	var photo := SidePeople.photo()
 	photo.position = Vector3(-8, 1.08, -6.62)
 	photo.rotation.y = -0.75 * PI
