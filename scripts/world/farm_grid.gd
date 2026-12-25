@@ -288,7 +288,7 @@ func _soften_soil_tiles() -> void:
 		_soil_top = bounds.end.y - _soil_drop_m
 		mesh_library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, bounds.get_center() + Vector3.DOWN * _soil_drop_m))
 
-## One batch of flattened clay patches, stones and fanned leaves outside the plot.
+## A low lip of earth round the plot, and one batch of stones and fanned leaves outside it.
 func _cute_border() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 357
@@ -310,11 +310,10 @@ func _cute_border() -> void:
 		var distance := 0.0
 		while distance < along.dot(span):
 			var edge := start + along * distance
-			var width := rng.randf_range(0.12, 0.46)
-			# Unit-diameter ellipsoids. The inner edge meets the cell boundary.
-			var patch := Vector3(rng.randf_range(0.7, 1.65), 0.045, width)
-			pieces.append(Transform3D(frame * Basis.from_scale(patch), edge + outward * width * 0.5))
-			colors.append(Color("#C88761").darkened(rng.randf_range(0.0, 0.14)))
+			rng.randf_range(0.12, 0.46)
+			# The lip lies here (FieldSoil.lip_mesh). These throws keep the grass and stones where they were.
+			rng.randf_range(0.7, 1.65)
+			rng.randf_range(0.0, 0.14)
 			var at := edge + outward * rng.randf_range(0.36, 1.15)
 			if rng.randf() < 0.52:
 				for blade: int in range(-2, 3):
@@ -349,3 +348,9 @@ func _cute_border() -> void:
 	border.multimesh = batch
 	border.name = "FieldBorder"
 	add_child(border)
+	var lip := MeshInstance3D.new()
+	lip.name = "FieldLip"
+	lip.mesh = FieldSoil.lip_mesh(Vector2(global_position.x + corner.x, global_position.z + corner.z), Vector2(span.x, span.z))
+	lip.position = corner
+	lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lip)

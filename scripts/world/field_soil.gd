@@ -21,6 +21,12 @@ const LAND_DOWN_M: float = 0.17
 const CLODS_A_CELL: int = 3
 const _CLOD_COLORS: Array[Color] = [Color("#C98358"), Color("#B56A45"), Color("#D79A70"), Color("#A67468")]
 
+## The lip of earth round the plot: its highest point and how far it reaches out over the grass, m. [PLACEHOLDER]
+const LIP_M: float = 0.07
+const LIP_OUT_M: float = 0.55
+## The lip rises over this stretch beside a road's strip. [PLACEHOLDER]
+const LIP_CLEAR_M: float = 1.0
+
 const _TILLED_X: Array[float] = [-1.0, -0.72, -0.3, 0.3, 0.72, 1.0]
 const _PACKED_XZ: Array[float] = [-1.0, -0.86, -0.62, -0.2, 0.2, 0.62, 0.86, 1.0]
 const _STEPS_A_ROW: int = 8
@@ -157,3 +163,45 @@ func lay_clods(cell: Vector3i) -> void:
 				middle.x + x * _grid.cell_size.x * 0.5, _top + high - thick * 0.5, middle.z + z * _grid.cell_size.z * 0.5)))
 		var color: Color = _CLOD_COLORS[rng.randi_range(0, 2 if tilled else 3)].darkened(0.30 if tilled else 0.10)
 		clods.multimesh.set_instance_color(first + i, color.darkened(rng.randf_range(0.0, 0.15)).srgb_to_linear())
+
+
+## The lip round a plot whose first corner lies at `corner` in the world and which is `span` large. Its origin is that corner.
+## It sinks into the ground where a road meets the field.
+static func lip_mesh(corner: Vector2, span: Vector2) -> ArrayMesh:
+	const STEPS: int = 72
+	# How far out each point lies, as a part of the lip's width, and how high, as a part of its height.
+	const ACROSS: Array[Vector2] = [Vector2(-0.32, -0.6), Vector2(-0.04, 0.65), Vector2(0.24, 1.0), Vector2(0.62, 0.55), Vector2(1.0, -0.35)]
+	var noise := FastNoiseLite.new()
+	noise.seed = 631
+	noise.frequency = 0.5
+	var middle: Vector2 = span * 0.5
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corners: Array[Vector2] = [Vector2.ZERO, Vector2(span.x, 0.0), span, Vector2(0.0, span.y)]
+	var ring: int = STEPS * 4
+	for i: int in ring:
+		var from: Vector2 = corners[i / STEPS]
+		var edge: Vector2 = from.lerp(corners[(i / STEPS + 1) % 4], float(i % STEPS) / STEPS)
+		var out: Vector2 = (edge - middle) / middle
+		out = Vector2(signf(out.x) if absf(out.x) > 0.999 else 0.0, signf(out.y) if absf(out.y) > 0.999 else 0.0).normalized()
+		var rough: float = noise.get_noise_2dv(edge)
+		var wide: float = LIP_OUT_M * clampf(0.62 + 1.5 * rough, 0.22, 1.0)
+		var free: float = smoothstep(0.0, LIP_CLEAR_M, BiomeData.road_gap(corner + edge) - BiomeData.ROAD_HALF_M)
+		var high: float = LIP_M * clampf(0.55 + 1.4 * noise.get_noise_2dv(edge * 1.3 + Vector2(90.0, 0.0)), -0.1, 1.0)
+		for part: Vector2 in ACROSS:
+			var at: Vector2 = edge + out * wide * part.x
+			tool.set_color(Color("#8E5038").lerp(Color("#B87048"), clampf(0.5 + 0.9 * rough + 0.3 * part.y, 0.0, 1.0)).srgb_to_linear())
+			tool.add_vertex(Vector3(at.x, high * part.y * free - 0.05 * (1.0 - free), at.y))
+	var side: int = ACROSS.size()
+	for i: int in ring:
+		for part: int in side - 1:
+			var here: int = i * side + part
+			var next: int = ((i + 1) % ring) * side + part
+			for point: int in [here, here + 1, next, here + 1, next + 1, next]:
+				tool.add_index(point)
+	tool.generate_normals()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	tool.set_material(material)
+	return tool.commit()
