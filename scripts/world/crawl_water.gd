@@ -86,14 +86,28 @@ static func sheet(area: WalkArea, cell: Vector2i, at: Vector3, verts: PackedVect
 			var out := Vector3(x - 1.0, high, z - 1.0)
 			if kind == "F":
 				out.y = lerpf(RIM_M, high, smoothstep(0.0, 0.35, shore))
-				# A flood stands against the rock, whose foot slopes: it goes on under it.
-				for side: Vector2i in CrawlGround.AROUND.slice(0, 4):
-					if area.char_at(cell + side) == WalkArea.WALL and out.x * side.x + out.z * side.y > 0.99:
-						out += Vector3(side.x, 0.0, side.y) * UNDER_M
+				out += _under(area, cell, Vector2(out.x, out.z))
 			verts.append(at + out)
 			normals.append(Vector3.UP)
 			tints.append(Color(depth, 0.0, 0.0, cover))
 	MoonGround._weave(index, SIDES + 1, SIDES + 1, first)
+
+
+## How far the flood's edge goes on under the rock at `out`, a place in the cell from its middle. A flood stands against
+## the rock, whose foot slopes. Beside an open side of that rock it stops at its cell: the rock is still too low there to
+## cover it, and it would hang out over the slope.
+static func _under(area: WalkArea, cell: Vector2i, out: Vector2) -> Vector3:
+	var push := Vector2.ZERO
+	for side: Vector2i in CrawlGround.AROUND.slice(0, 4):
+		if area.char_at(cell + side) != WalkArea.WALL or out.dot(side) < 0.99:
+			continue
+		var far: float = UNDER_M
+		for next: Vector2i in [Vector2i(side.y, side.x), -Vector2i(side.y, side.x)]:
+			if area.char_at(cell + side + next) != WalkArea.WALL:
+				far = minf(far, UNDER_M * smoothstep(0.2, 0.4, 1.0 - out.dot(next)))
+		push += Vector2(side) * far
+	push = push.limit_length(UNDER_M)
+	return Vector3(push.x, 0.0, push.y)
 
 
 ## The flood over one cell, round the cell's middle.

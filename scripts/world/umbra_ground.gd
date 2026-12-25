@@ -17,6 +17,7 @@ const FLAT_ONES: int = 14
 const SMALL_M: float = 0.42  # A rock less wide than this is made with fewer faces.
 const LOW_M: float = 0.07  # No stone on the walkable ground is taller: a foot steps over it.
 const STEP_OVER_M: float = 0.098  # Nor does one stand higher than this over the ground beside it, dust and all.
+const CLIMB_M: float = 0.045  # The most the ground may climb under one, or it would lie half buried.
 
 
 ## One rock: what kind, where, how wide, and how much of it is under the ground, 0 to 1.
@@ -137,11 +138,13 @@ func _crowded(at: Vector2, wide: float) -> bool:
 	return false
 
 
-## True where the ground falls away under a stone, whose low side would stand up too high.
+## True where the ground falls away under a stone, whose low side would stand up too high, or climbs so far beside it
+## that its other side would lie buried.
 func _slopes(at: Vector2, wide: float) -> bool:
 	var top: float = UmbraStonePlace.height(at, _post)
 	for k: int in 6:
-		if top - UmbraStonePlace.height(at + Vector2.from_angle(TAU * k / 6.0) * wide, _post) > 0.03:
+		var up: float = UmbraStonePlace.height(at + Vector2.from_angle(TAU * k / 6.0) * wide, _post) - top
+		if up < -0.03 or up > CLIMB_M:
 			return true
 	return false
 
@@ -302,13 +305,15 @@ func _tint(at: Vector2, part: float, bed: float, dust: float) -> Color:
 	return color
 
 
-## The height the ground is drawn at, on the triangle that lies there. Known once ground() has run.
+## The height the ground is drawn at, on the triangle that lies there. Past the last line it is that of the edge.
 func drawn(at: Vector2) -> float:
+	if _drawn.is_empty():
+		ground()
 	var n: int = _axis.size()
 	var i: int = clampi(_axis.bsearch(at.x, false) - 1, 0, n - 2)
 	var j: int = clampi(_axis.bsearch(at.y, false) - 1, 0, n - 2)
-	var x: float = (at.x - _axis[i]) / (_axis[i + 1] - _axis[i])
-	var z: float = (at.y - _axis[j]) / (_axis[j + 1] - _axis[j])
+	var x: float = clampf((at.x - _axis[i]) / (_axis[i + 1] - _axis[i]), 0.0, 1.0)
+	var z: float = clampf((at.y - _axis[j]) / (_axis[j + 1] - _axis[j]), 0.0, 1.0)
 	var a: float = _drawn[j * n + i]
 	var d: float = _drawn[(j + 1) * n + i + 1]
 	if x > z:
@@ -331,22 +336,24 @@ func _heaped(rock: Rock) -> float:
 
 ## All of them, laid in one skin after the other with `high(rows, tints)`, or with `low` where a foot steps over them.
 func shape(high: Callable, low: Callable) -> void:
-	if _drawn.is_empty():
-		ground()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1565 + _post
 	for rock: Rock in rocks:
 		var skin: Callable = low if rock.tall <= LOW_M else high
-		# The whole foot is in the ground, so the lowest ground under its edge counts.
-		var foot: float = UmbraStonePlace.height(rock.at, _post)
-		var top: float = foot
+		var top: float = UmbraStonePlace.height(rock.at, _post)
+		# The whole foot is in the ground, so the lowest ground under its edge counts: the dust as it lies, and between those
+		# places the ground as it is drawn, as far out as the widest foot goes.
+		var down: float = top
 		for k: int in 6:
-			foot = minf(foot, UmbraStonePlace.height(rock.at + Vector2.from_angle(TAU * k / 6.0) * rock.wide * 1.2, _post))
+			down = minf(down, UmbraStonePlace.height(rock.at + Vector2.from_angle(TAU * k / 6.0) * rock.wide * 1.2, _post))
+		var foot: float = down
+		for k: int in 12:
+			foot = minf(foot, drawn(rock.at + Vector2.from_angle(TAU * k / 12.0) * rock.wide * 1.25))
 		# Its height counts from the ground one sees, or the dust would bury the low ones. A step still clears them.
 		var heaped: float = _heaped(rock)
 		if _off_floor(rock.at) == 0.0:
 			# On a slope the lower side of its top, two thirds of the way out, stands the highest over the ground.
-			heaped = clampf(STEP_OVER_M - rock.tall - (top - foot) * 0.66, 0.0, heaped)
+			heaped = clampf(STEP_OVER_M - rock.tall - (top - down) * 0.66, 0.0, heaped)
 		top += heaped
 		foot -= UmbraStonePlace.SUNK_M
 		# Three tones: the ridge's red, a pale one and a dark one.
@@ -414,7 +421,8 @@ func _slab(skin: Callable, rng: RandomNumberGenerator, stand: Vector3, rock: Roc
 	_turned(skin, stand, turn, profile, 7 if small else 9, 0.2, tone, foot, Vector2.from_angle(turn) * rock.wide * 0.12)
 
 
-## Three blunt splinters that lean apart, the middle one tallest, each broken off at a slant.
+## Three blunt splinters that lean apart, the middle one tallest, each broken off at a slant. One that
+## stands higher up a slope counts its height from the ground there, out to the far edge of its top, or it would be buried.
 func _shards(skin: Callable, rng: RandomNumberGenerator, stand: Vector3, rock: Rock, foot: float, top: float, tone: Color) -> void:
 	var turn: float = rng.randf() * TAU
 	for k: int in 3:
@@ -422,6 +430,7 @@ func _shards(skin: Callable, rng: RandomNumberGenerator, stand: Vector3, rock: R
 		var tall: float = rock.tall * [1.0, 0.68, 0.45][k]
 		var wide: float = rock.wide * [0.6, 0.5, 0.42][k]
 		var by: Vector2 = way * rock.wide * [0.12, 0.55, 0.6][k]
+		var from: float = maxf(top, maxf(drawn(rock.at + by), drawn(rock.at + by + way * wide * 0.6)))
 		var slant: Vector2 = Vector2.from_angle(rng.randf() * TAU) * 0.3
 		var rows: Array[PackedVector3Array] = []
 		var tints: Array[PackedColorArray] = []
@@ -436,7 +445,7 @@ func _shards(skin: Callable, rng: RandomNumberGenerator, stand: Vector3, rock: R
 				var side: int = (j / 2) % 6
 				var angle: float = turn + k + TAU * (side + (0.0 if j % 2 == 0 else 0.42)) / 6.0
 				var out := Vector2.from_angle(-angle) * wide * step.x * (1.0 + 0.16 * sin(side * 2.3 + turn * 5.0))
-				var high: float = top + tall * step.y * (1.0 + out.dot(slant) / wide) if step.y > 0.0 else foot
+				var high: float = from + tall * step.y * (1.0 + out.dot(slant) / wide) if step.y > 0.0 else foot
 				var lean: Vector2 = way * tall * 0.18 * step.y
 				row.append(stand + Vector3(by.x + out.x + lean.x, high, by.y + out.y + lean.y))
 				paint.append(tint.darkened(0.03 * (side % 3)))

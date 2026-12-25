@@ -127,6 +127,13 @@ func test_the_wheels_lane_is_flat_and_free() -> String:
 				for side: float in [-0.7, 0.0, 0.7]:
 					if form._fits(lane + Vector2(side, 0), wide):
 						return "a rock %.2f m wide may lie in the lane at %s" % [wide, lane]
+		# On the walked floor the small stones ask another question, and the drifts ask it too.
+		for k: int in 10:
+			var y: float = 2.5 + 0.5 * k
+			for side: float in [-0.7, 0.0, 0.7]:
+				var spot := Vector2(6.0 + 0.02 * (y - 4.0) * (y - 4.0) + side, y)
+				if form.kept_flat(spot) <= 0.0:
+					return "a small stone may lie in the lane at %s" % spot
 		return "")
 
 
@@ -168,6 +175,13 @@ func test_no_rock_is_buried_in_the_drawn_dust() -> String:
 			peaks.append_array(_peaks(parts[Mesh.ARRAY_VERTEX], parts[Mesh.ARRAY_INDEX]))
 		if peaks.size() < form.rocks.size():
 			return "%d stones for %d rocks" % [peaks.size(), form.rocks.size()]
+		# Each splinter counts by itself: three to a bunch, and all of them out of the dust.
+		var bunches: int = form.rocks.filter(func(rock: UmbraGround.Rock) -> bool: return rock.kind == UmbraGround.SHARDS).size()
+		if peaks.size() != form.rocks.size() + 2 * bunches:
+			return "%d stones for %d rocks, %d of them bunches" % [peaks.size(), form.rocks.size(), bunches]
+		for peak: Vector3 in peaks:
+			if peak.y - _drawn(axis, ground, Vector2(peak.x, peak.z)) < 0.015:
+				return "the stone at %s is buried" % peak
 		# Each peak belongs to the rock whose middle is nearest, for its size.
 		var top: Dictionary[int, Vector3] = {}
 		for peak: Vector3 in peaks:
@@ -264,6 +278,8 @@ func test_each_kind_of_rock_is_there_and_out_of_the_way() -> String:
 		var slim: Dictionary[int, float] = {}
 		var crown: Dictionary[int, float] = {}
 		var tall: Dictionary[int, int] = {}
+		var axis: PackedFloat32Array = UmbraGround.lines()
+		var ground: PackedVector3Array = _shown(place, "Ground").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var verts := PackedVector3Array()
 		for called: String in ["Rocks", "Pebbles"]:
 			verts.append_array(_shown(place, called).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
@@ -296,6 +312,75 @@ func test_each_kind_of_rock_is_there_and_out_of_the_way() -> String:
 			if absf(at.x) < UmbraStonePlace.FLOOR_HALF.x and absf(at.y) < UmbraStonePlace.FLOOR_HALF.y \
 					and point.y - UmbraStonePlace.height(at, post) > UmbraGround.LOW_M + 0.03:
 				return "a rock %.2f m high stands on the walked ground at %s" % [point.y - UmbraStonePlace.height(at, post), at]
+			if absf(at.x) < 9.0 and absf(at.y) < 7.0 and point.y - _drawn(axis, ground, at) > 0.1:
+				return "a rock stands %.3f m out of the ground one sees at %s" % [point.y - _drawn(axis, ground, at), at]
+		return "")
+
+
+## One rock laid by hand, and its stones as they are drawn: the rows of each from its foot or its top on.
+func _laid(form: UmbraGround, kind: int, at: Vector2, wide: float, tall: float, copies: int) -> Array[Array]:
+	form.rocks.clear()
+	for k: int in copies:
+		var rock := UmbraGround.Rock.new()
+		rock.kind = kind
+		rock.at = at
+		rock.wide = wide
+		rock.tall = tall
+		form.rocks.append(rock)
+	var out: Array[Array] = []
+	var keep := func(rows: Array[PackedVector3Array], _tints: Array[PackedColorArray]) -> void: out.append(rows)
+	form.shape(keep, keep)
+	return out
+
+
+## The dice of the three posts are kind. These are places where they could lay a rock with other numbers: on the steepest
+## of the rise, each turned many ways.
+func test_a_rock_on_a_slope_is_neither_buried_nor_in_the_air() -> String:
+	return await _scenes._at_each(func(scene: WalkAreaScene, _place: UmbraStonePlace, post: int) -> String:
+		var form := UmbraGround.new(post, scene.area)
+		var spots: Array[Array] = [[UmbraGround.SHARDS, Vector2(-12, -10), 0.7, 0.59], [UmbraGround.SHARDS, Vector2(-11.1, -11.21), 0.7, 0.59],
+			[UmbraGround.SLAB, Vector2(-10.2, -10.8), 0.95, 0.4], [UmbraGround.BOULDER, Vector2(-13.72, -4.94), 0.9, 0.6]]
+		for spot: Array in spots:
+			if not UmbraGround.new(post, scene.area)._off_floor(spot[1]) > 1.0:
+				return "%s is no place on the rise" % spot[1]
+			var stones: Array[Array] = _laid(form, spot[0], spot[1], spot[2], spot[3], 40)
+			if stones.size() != (120 if spot[0] == UmbraGround.SHARDS else 40):
+				return "%d stones at %s" % [stones.size(), spot[1]]
+			for rows: Array in stones:
+				var peak := Vector3.DOWN * 99.0
+				var foot: float = INF
+				for row: PackedVector3Array in rows:
+					for at: Vector3 in row:
+						peak = at if at.y > peak.y else peak
+						foot = minf(foot, at.y)
+				# The last splinter is 0.45 of the first one's height.
+				if peak.y - form.drawn(Vector2(peak.x, peak.z)) < 0.1:
+					return "a stone at %s looks %.2f m out of the slope" % [spot[1], peak.y - form.drawn(Vector2(peak.x, peak.z))]
+				for row: PackedVector3Array in rows:
+					for at: Vector3 in row:
+						if at.y < foot + 0.001 and at.y - form.drawn(Vector2(at.x, at.z)) > -0.04:
+							return "the foot of the stone at %s is only %.3f m in the ground" % [spot[1], form.drawn(Vector2(at.x, at.z)) - at.y]
+		# A low slab does not go where the ground climbs over its other side.
+		for at: Vector2 in [Vector2(-6.3, 6.0), Vector2(-6.5, 0.7)]:
+			if not form._slopes(at, 0.41):
+				return "a slab may lie half buried at %s" % at
+		return "")
+
+
+## Whoever asks first makes the ground, and past its last line it goes on as its edge.
+func test_the_ground_answers_before_it_is_drawn_and_past_its_edge() -> String:
+	return await _scenes._at_each(func(scene: WalkAreaScene, _place: UmbraStonePlace, post: int) -> String:
+		var drawn: float = UmbraGround.new(post, scene.area).drawn(Vector2(2.3, -5.1))
+		var form := UmbraGround.new(post, scene.area)
+		var verts: PackedVector3Array = form.ground().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var axis: PackedFloat32Array = UmbraGround.lines()
+		if absf(drawn - _drawn(axis, verts, Vector2(2.3, -5.1))) > 0.001:
+			return "asked first, the ground says %.3f m" % drawn
+		var edge: float = axis[axis.size() - 1]
+		for at: Vector2 in [Vector2(edge, 3.3), Vector2(3.3, edge), Vector2(-edge, 3.3), Vector2(3.3, -edge)]:
+			var past: float = form.drawn(at + at.sign() * Vector2(9.0 if absf(at.x) == edge else 0.0, 9.0 if absf(at.y) == edge else 0.0))
+			if absf(past - form.drawn(at)) > 0.001:
+				return "9 m past the edge at %s the ground lies at %.2f m, not %.2f" % [at, past, form.drawn(at)]
 		return "")
 
 
