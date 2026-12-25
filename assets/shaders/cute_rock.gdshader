@@ -24,6 +24,12 @@ uniform float relief_deep = 0.0;
 uniform float painted = 0.0;
 uniform float painted_gain = 1.0;
 
+// The cave floor's broken edge (CaveLedge). INSTANCE_CUSTOM: sag (m), turn, unused, 1 for a front block and 2 for a hanging rock.
+// Those darken downward and end in the backdrop's color at lost_m. 0 is off.
+uniform vec4 backdrop : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float lost_m = 0.0;
+
+varying flat float edge;
 varying vec3 world_at;
 varying vec3 world_normal;
 
@@ -49,15 +55,26 @@ void vertex() {
 	vec3 w = VERTEX;
 	vec3 center = MODEL_MATRIX[3].xyz;
 	vec3 extent = 0.5 * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	if (center.y + extent.y > 0.25 && extent.x > 0.8) {
+	edge = INSTANCE_CUSTOM.w;
+	if ((center.y + extent.y > 0.25 && extent.x > 0.8) || edge > 1.5) {
 		// Project box corners onto a rounded core and lean each crown separately.
 		vec3 local = w - center;
-		vec3 core = extent - vec3(0.46);
+		float bend = edge > 1.5 ? min(0.5, min(extent.x, min(extent.y, extent.z)) * 0.8) : 0.46;
+		vec3 core = extent - vec3(bend);
 		vec3 closest = clamp(local, -core, core);
-		w = center + closest + normalize(local - closest) * 0.46;
+		w = center + closest + normalize(local - closest) * bend;
 		float crown = smoothstep(0.0, 1.0, local.y / extent.y);
 		w.xz += crown * vec2(sin(center.z * 1.6), cos(center.x * 1.3)) * 0.29;
-		w.y += crown * dot(local.xz, vec2(sin(center.x), cos(center.z))) * 0.23;
+		float tilt = crown * dot(local.xz, vec2(sin(center.x), cos(center.z))) * 0.23;
+		w.y += edge > 1.5 ? min(tilt, 0.0) : tilt;
+		if (edge > 0.5) {
+			// Each stone of the edge lies its own way.
+			vec2 round_middle = w.xz - center.xz;
+			float c = cos(INSTANCE_CUSTOM.y);
+			float s = sin(INSTANCE_CUSTOM.y);
+			w.xz = center.xz + vec2(c * round_middle.x + s * round_middle.y, c * round_middle.y - s * round_middle.x);
+			w.y -= INSTANCE_CUSTOM.x;
+		}
 	}
 	float up = smoothstep(0.15, 0.6, w.y);
 	vec3 p = w * 0.42;
@@ -73,7 +90,7 @@ void fragment() {
 	// Facet normal from the screen: the pushed boxes are no longer square.
 	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	face *= sign(dot(face, VIEW));
-	float wall = smoothstep(0.05, 0.4, world_at.y);
+	float wall = max(smoothstep(0.05, 0.4, world_at.y), step(0.5, edge));
 	vec3 facing = (INV_VIEW_MATRIX * vec4(face, 0.0)).xyz;
 	// The ground keeps its mesh's soft light, and bends it by the picture. COLOR.a is 0 on what people built.
 	float ground = (1.0 - wall) * smoothstep(0.55, 0.8, facing.y);
@@ -118,8 +135,17 @@ void fragment() {
 	float deposit = pocket * wall * steep * COLOR.a;
 	rock *= 1.0 - 0.26 * deposit * (1.0 - smoothstep(width, width + 0.025, dist));
 	float vein = deposit * (1.0 - smoothstep(width * 0.45, width + 0.008, dist));
+	// Thin rock at the broken edge would be all vein.
+	vein *= edge > 0.5 ? 0.4 : 1.0;
 	rock = mix(rock, vein_color.rgb, vein * vein_mix);
 	ALBEDO = rock * tint.rgb;
 	EMISSION = vein_color.rgb * vein * 0.03;
 	ROUGHNESS = roughness_value;
+	if (edge > 0.5 && lost_m > 0.0) {
+		float deep = clamp((0.15 - world_at.y + 0.5 * (mottle - 0.5)) / lost_m, 0.0, 1.0);
+		float lost = smoothstep(0.25, 1.0, deep);
+		ALBEDO *= mix(1.0, 0.6, smoothstep(0.0, 0.5, deep)) * (1.0 - lost);
+		EMISSION = mix(EMISSION, backdrop.rgb, lost);
+		SPECULAR = 0.5 * (1.0 - lost);
+	}
 }
