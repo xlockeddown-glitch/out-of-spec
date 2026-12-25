@@ -16,11 +16,11 @@ var _boarding: float = 0.0
 ## What the phone says: the warning, the flip, or with reduced effects just the fact.
 static func line(cause: String, at: Phase, reduced: bool) -> String:
 	if reduced:
-		return "%s is due: steering is unsure of itself. [PLACEHOLDER]" % cause
+		return "%s is due: steering is unsure of itself." % cause
 	if at == Phase.WARNING:
-		return "WARNING: left and right are about to swap. %s is due. [PLACEHOLDER]" % cause
+		return "WARNING: left and right are about to swap. %s is due." % cause
 	if at == Phase.FLIPPING:
-		return "L = R  Left and right are swapped. [PLACEHOLDER]"
+		return "L = R  Left and right are swapped."
 	return ""
 
 

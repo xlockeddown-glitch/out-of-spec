@@ -20242,7 +20242,7 @@ func larder_export(player_id: String = "") -> String:
 	var with_crops: String = " with the crops on the same rocket" if crops_sold > 0 else ""
 	var wax: String = OrangeSeal.sealed_with(larder_state)
 	var keepsake: String = OrangeSeal.line("keepsake") % wax if wax != "" else ""
-	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s.%s" % [
+	post_phone("EXPORT: Lin sealed the certified silk%s, and Kestrel signed the manifest (%s CR). Chain: %s.%s" % [
 		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT, keepsake])
 	larder_changed.emit()
 	# One source for Odalys's Sunsetting call: the larder_export quest's reward. If the quest chain did not
