@@ -14,6 +14,7 @@ const WIND := Vector2(0.92, 0.39)  # The way it blows; the paint's ripples lie a
 const BIG: int = 24
 const PEBBLES: int = 110
 const FLAT_ONES: int = 14
+const SMALL_M: float = 0.42  # A rock less wide than this is made with fewer faces.
 const LOW_M: float = 0.07  # No stone on the walkable ground is taller: a foot steps over it.
 
 
@@ -274,11 +275,12 @@ func _tint(at: Vector2, part: float, bed: float, dust: float) -> Color:
 
 # --- The rocks -------------------------------------------------------------------------
 
-## All of them, laid in one skin after the other with `skin(rows, tints)`.
-func shape(skin: Callable) -> void:
+## All of them, laid in one skin after the other with `high(rows, tints)`, or with `low` where a foot steps over them.
+func shape(high: Callable, low: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1565 + _post
 	for rock: Rock in rocks:
+		var skin: Callable = low if rock.tall <= LOW_M else high
 		# The whole foot is in the ground, so the lowest ground under its edge counts.
 		var foot: float = UmbraStonePlace.height(rock.at, _post)
 		var top: float = foot
@@ -327,23 +329,27 @@ func _turned(skin: Callable, stand: Vector3, turn: float, profile: Array, sides:
 
 ## More block than ball: a broad worn top, full shoulders, and the widest part low down.
 func _boulder(skin: Callable, rng: RandomNumberGenerator, stand: Vector3, rock: Rock, foot: float, top: float, tone: Color) -> void:
+	var small: bool = rock.wide < SMALL_M
 	var tall: float = rock.tall
 	var profile: Array = []
-	for step: Vector2 in [Vector2(0, 1), Vector2(0.42, 0.97), Vector2(0.74, 0.82), Vector2(0.93, 0.55), Vector2(1, 0.22)]:
+	for step: Vector2 in [Vector2(0, 1), Vector2(0.62, 0.9), Vector2(0.96, 0.45)] if small \
+			else [Vector2(0, 1), Vector2(0.42, 0.97), Vector2(0.74, 0.82), Vector2(0.93, 0.55), Vector2(1, 0.22)]:
 		profile.append(Vector2(step.x * rock.wide, top + step.y * tall))
 	profile.append(Vector2(rock.wide * 0.98, foot))
-	_turned(skin, stand, rng.randf() * TAU, profile, 10, 0.17, tone, foot,
+	_turned(skin, stand, rng.randf() * TAU, profile, 8 if small else 10, 0.17, tone, foot,
 		Vector2.from_angle(rng.randf() * TAU) * rock.wide * 0.18)
 
 
 ## Two layers of flat rock with worn edges, the upper one set back.
 func _slab(skin: Callable, rng: RandomNumberGenerator, stand: Vector3, rock: Rock, foot: float, top: float, tone: Color) -> void:
 	var turn: float = rng.randf() * TAU
+	var small: bool = rock.wide < SMALL_M
 	var profile: Array = []
-	for step: Vector2 in [Vector2(0, 1), Vector2(0.62, 0.97), Vector2(0.72, 0.84), Vector2(0.74, 0.6), Vector2(0.95, 0.52), Vector2(1.04, 0.34)]:
+	for step: Vector2 in [Vector2(0, 1), Vector2(0.66, 0.95), Vector2(0.74, 0.6), Vector2(1.0, 0.46)] if small \
+			else [Vector2(0, 1), Vector2(0.62, 0.97), Vector2(0.72, 0.84), Vector2(0.74, 0.6), Vector2(0.95, 0.52), Vector2(1.04, 0.34)]:
 		profile.append(Vector2(step.x * rock.wide, top + step.y * rock.tall))
 	profile.append(Vector2(rock.wide * 1.04, foot))
-	_turned(skin, stand, turn, profile, 9, 0.2, tone, foot, Vector2.from_angle(turn) * rock.wide * 0.12)
+	_turned(skin, stand, turn, profile, 7 if small else 9, 0.2, tone, foot, Vector2.from_angle(turn) * rock.wide * 0.12)
 
 
 ## Three blunt splinters that lean apart, the middle one tallest, each broken off at a slant.

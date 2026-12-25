@@ -249,9 +249,16 @@ var _mats: Array[ShaderMaterial] = []
 
 ## Rocks on the rise round the edge, and small stones a foot steps over inside it.
 func _build_rocks() -> void:
+	var low: Array[Array] = []
 	var st: SurfaceTool = _begin()
-	_form.shape(func(rows: Array[PackedVector3Array], tints: Array[PackedColorArray]) -> void: _skin(st, rows, tints))
+	_form.shape(func(rows: Array[PackedVector3Array], tints: Array[PackedColorArray]) -> void: _skin(st, rows, tints),
+		func(rows: Array[PackedVector3Array], tints: Array[PackedColorArray]) -> void: low.append([rows, tints]))
 	_finish(st, "Rocks")
+	# What a foot steps over throws no shadow worth drawing it twice for.
+	st = _begin()
+	for one: Array in low:
+		_skin(st, one[0], one[1])
+	_finish(st, "Pebbles").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## How deep the letter is cut at a point of the stone's face, 0 to 1.
