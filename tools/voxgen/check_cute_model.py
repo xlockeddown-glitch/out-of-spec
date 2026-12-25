@@ -1,24 +1,22 @@
-"""Check a voxel-scale MeshModel against its classic GLB before export."""
+"""Check a voxel-scale MeshModel against its recorded classic contract before export."""
 import json
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
 
-def check_classic(model):
-    path = Path(__file__).resolve().parents[2] / "assets/voxels" / (model.name + ".glb")
-    with path.open("rb") as f:
-        f.seek(12)
-        size = int.from_bytes(f.read(4), "little")
-        assert f.read(4) == b"JSON"
-        doc = json.loads(f.read(size))
+@lru_cache(maxsize=1)
+def _contracts():
+    path = Path(__file__).resolve().parent / "model_contracts.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
-    # Both writers bake positions and use a single root with one child per part.
-    names = [node["name"] for node in doc["nodes"]]
+
+def check_classic(model):
+    contract = _contracts()[model.name]
+    names = [contract["root"], *contract["parts"]]
     assert [model.name, *sorted(model.parts)] == names, (model.name, names, sorted(model.parts))
-    positions = [doc["accessors"][prim["attributes"]["POSITION"]]
-                 for mesh in doc["meshes"] for prim in mesh["primitives"]]
-    expected = (np.min([p["min"] for p in positions], axis=0),
-                np.max([p["max"] for p in positions], axis=0))
+    expected = (np.asarray(contract["min"], dtype=float),
+                np.asarray(contract["max"], dtype=float))
     bounds = model.bounds()
     assert np.allclose(bounds, expected, rtol=0, atol=1e-5), (model.name, bounds, expected)

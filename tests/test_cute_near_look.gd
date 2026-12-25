@@ -6,9 +6,9 @@ const CUTE_SCATTER: Array[StringName] = [&"scrub", &"dig_spoil", &"low_fence", &
 const SPRING_AT := Vector3(-30.0, 0.297031, -46.0)
 
 
-## Runs `check` in one look, with the caches dropped on the way in and out.
-func _with_look(cute: bool, check: Callable) -> Variant:
-	return LookHelper.with_look(cute, check)
+## Runs `check` with the caches dropped on the way in and out.
+func _with_fresh_models(check: Callable) -> Variant:
+	return LookHelper.with_fresh_models(check)
 
 
 func _bodies(ford: Ford) -> Array:
@@ -26,7 +26,7 @@ func _ford() -> Ford:
 
 
 func test_pool_is_soft_and_stops_a_rover_where_it_did() -> String:
-	var ford: Ford = _with_look(true, _ford)
+	var ford: Ford = _with_fresh_models(_ford)
 	var blocks: Array = [
 		[Vector3(63.0, 2.7, 7.55), Vector3(5.0, 4.0, 0.5)],
 		[Vector3(63.0, 2.7, 8.05), Vector3(6.0, 4.0, 0.5)],
@@ -105,7 +105,7 @@ func test_no_sand_hangs_over_a_dug_hole() -> String:
 
 
 func test_digging_by_the_pool_reaches_the_bank() -> String:
-	var ford: Ford = _with_look(true, _ford)
+	var ford: Ford = _with_fresh_models(_ford)
 	var bank := ford.get_node("Bank") as MeshInstance3D
 	var cell: Vector2i = Terrain.cell_at(Terrain.WASH_AT + Vector2(0.0, Terrain.WASH_RADII.y + 3.0))
 	var middle: Vector2 = Vector2(cell * Terrain.CELL_M) + Vector2.ONE * Terrain.CELL_M * 0.5
@@ -114,7 +114,7 @@ func test_digging_by_the_pool_reaches_the_bank() -> String:
 	GameState.dug = {cell: 1} as Dictionary[Vector2i, int]
 	GameState.terrain_changed.emit()
 	var dug: float = _sand_over(bank, middle)
-	var late: Ford = _with_look(true, _ford)
+	var late: Ford = _with_fresh_models(_ford)
 	var loaded: float = _sand_over(late.get_node("Bank") as MeshInstance3D, middle)
 	GameState.dug = was
 	GameState.terrain_changed.emit()
@@ -130,13 +130,13 @@ func test_digging_by_the_pool_reaches_the_bank() -> String:
 
 func test_a_missing_model_keeps_the_plain_look() -> String:
 	var check := func() -> bool: return CuteNearLook.mesh_of(&"no_such_model") == null and CuteNearLook.scatter_mesh(&"no_such_kind", 1.0) == null
-	return "" if _with_look(true, check) else "A missing model must give no mesh"
+	return "" if _with_fresh_models(check) else "A missing model must give no mesh"
 
 
 func test_post_is_one_soft_pillar() -> String:
 	var parent := Node3D.new()
 	var build := func() -> Node3D: return VallesLook.add_banded_post(parent, Vector3(2.0, 0.5, -3.0), 1.6)
-	var post: Node3D = _with_look(true, build)
+	var post: Node3D = _with_fresh_models(build)
 	var pillar := post.get_child(0) as MeshInstance3D
 	var box: AABB = pillar.transform * pillar.mesh.get_aabb()
 	var problem: String = ""
@@ -188,8 +188,8 @@ func test_small_clutter_keeps_its_place_and_size() -> String:
 	if sizes.size() != SurfaceScatter.SMALL.size():
 		return "There are %d kinds, not %d" % [SurfaceScatter.SMALL.size(), sizes.size()]
 	for kind: StringName in sizes:
-		var mesh: Mesh = _with_look(true, _scatter_mesh.bind(kind))
-		var model: Mesh = _with_look(true, CuteNearLook.mesh_of.bind(StringName("cute_scatter_" + kind)))
+		var mesh: Mesh = _with_fresh_models(_scatter_mesh.bind(kind))
+		var model: Mesh = _with_fresh_models(CuteNearLook.mesh_of.bind(StringName("cute_scatter_" + kind)))
 		if (model != null) != (kind in CUTE_SCATTER):
 			return "%s has a soft model: %s" % [kind, model != null]
 		if model != null and mesh.get_faces().size() != model.get_faces().size():
@@ -211,8 +211,8 @@ func test_sinkhole_is_dressed_once() -> String:
 		var disc := CSGCylinder3D.new()
 		disc.name = called
 		world.add_child(disc)
-	_with_look(true, CuteNearLook.dress_sinkhole.bind(world))
-	_with_look(true, CuteNearLook.dress_sinkhole.bind(world))
+	_with_fresh_models(CuteNearLook.dress_sinkhole.bind(world))
+	_with_fresh_models(CuteNearLook.dress_sinkhole.bind(world))
 	var problem: String = ""
 	var spring := world.get_node_or_null("SoftSinkhole") as MeshInstance3D
 	if spring == null or (world.get_node("SinkholeRim") as Node3D).visible or (world.get_node("SinkholeHollow") as Node3D).visible:

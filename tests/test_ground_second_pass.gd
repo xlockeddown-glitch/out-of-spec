@@ -201,7 +201,7 @@ func test_each_farm_has_its_own_layout() -> String:
 
 ## The worn tracks still end at their doors with the border boulders on the land, and go round those.
 func test_story_tracks_still_reach_their_doors() -> String:
-	return LookHelper.with_look(true, func() -> String:
+	return LookHelper.with_fresh_models(func() -> String:
 		var open: Dictionary[String, Vector2] = TracksTest.new()._all_open()
 		for world_seed: int in SEEDS:
 			# The farm's own names, so that the tracks find the pieces the way they do in play.
@@ -280,7 +280,7 @@ func test_rock_has_its_own_colour() -> String:
 
 ## The bank past the edge clearly rises, and the land itself stays as it was.
 func test_the_bank_rises_past_the_edge() -> String:
-	return LookHelper.with_look(true, func() -> String:
+	return LookHelper.with_fresh_models(func() -> String:
 		var low: float = INF
 		var sum: float = 0.0
 		for i: int in 400:
@@ -510,7 +510,7 @@ func test_the_ice_ramp_comes_out_over_the_ground() -> String:
 ## South and east the camera sees the bank's back: a lip that drops behind its top, with gaps in it. The other two
 ## sides have none.
 func test_south_and_east_banks_have_a_broken_lip() -> String:
-	return LookHelper.with_look(true, func() -> String:
+	return LookHelper.with_fresh_models(func() -> String:
 		for side: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT]:
 			var lips: int = 0
 			var gaps: int = 0

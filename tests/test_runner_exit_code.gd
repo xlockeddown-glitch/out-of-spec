@@ -12,15 +12,18 @@ const KILL_WAIT_MS: int = 5000
 const POLL_MS: int = 50
 ## The variables Godot builds user:// from: Windows and Linux only (not macOS).
 const DATA_VARS: Array[String] = ["APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]
-## Case name -> [argument, wanted exit code, marker, time limit]. The marker shows the child
+## Case name -> [arguments with a space between, wanted exit code, marker, time limit]. The marker shows the child
 ## ended for the reason under test, not some other fault. "watchdog" runs a fixture that
 ## sleeps far longer than its time limit so the parent must kill it.
 const CASES: Dictionary = {
 	"pass": ["--only=fixture_pass", 0, "Tests: 1 passed, 0 failed", LIMIT_S],
 	"fail": ["--only=fixture_fail", 1, "test_fails_on_purpose: deliberate failure", LIMIT_S],
 	"unmatched": ["--only=no_such_file", 1, "no test file matches 'no_such_file'", LIMIT_S],
-	"state": ["--only=fixture_state", 0, "Tests: 2 passed, 0 failed", LIMIT_S],
+	"state": ["--only=fixture_state", 0, "Tests: 3 passed, 0 failed", LIMIT_S],
 	"bad": ["--only=", 1, "empty value in '--only='", LIMIT_S],
+	"look_off": ["--only=fixture_pass cute_look=0", 1, "FAIL 'cute_look=0' is gone", LIMIT_S],
+	"look_on": ["cute_look=1 --only=fixture_pass", 1, "FAIL 'cute_look=1' is gone", LIMIT_S],
+	"look_bare": ["cute_look", 1, "FAIL 'cute_look' is gone", LIMIT_S],
 	"watchdog": ["--only=fixture_hang", 0, "", WATCHDOG_LIMIT_S],
 }
 
@@ -44,7 +47,19 @@ func test_a_bad_pattern_exits_1() -> String:
 	return _expect("bad")
 
 
-## The first fixture moves the clock and leaves a player on foot; the second must not see it.
+## A script that still asks for one of the two old looks must not get a green run, nor any run at all.
+func test_a_look_argument_exits_1_and_runs_nothing() -> String:
+	for name: String in ["look_off", "look_on", "look_bare"]:
+		var problem: String = _expect(name)
+		if problem != "":
+			return problem
+		var text: String = _result(name)["text"]
+		if not text.contains("Tests: 0 passed, 1 failed") or text.contains("PASS "):
+			return "'%s' still ran tests: %s" % [CASES[name][0], _tail(text)]
+	return ""
+
+
+## The first fixture moves the clock, leaves a player on foot, a setting and a model; the second must not see it.
 func test_every_file_starts_from_the_same_state() -> String:
 	return _expect("state")
 
@@ -157,8 +172,8 @@ func _spawn(argument: String, root: String) -> int:
 	var pid: int = OS.create_process(OS.get_executable_path(), PackedStringArray([
 		"--headless", "--path", ProjectSettings.globalize_path("res://"),
 		"--log-file", root.path_join("run.log"),
-		"--script", "res://tests/run_tests.gd", "--", argument,
-	]))
+		"--script", "res://tests/run_tests.gd", "--",
+	]) + argument.split(" "))
 	for variable: String in before:
 		if before[variable] == null:
 			OS.unset_environment(variable)

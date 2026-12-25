@@ -16,6 +16,7 @@ from build_marmalade import (AMBER, BARK, BISCUIT, BRASS, BRONZE, CEDAR, CREAM, 
                              MINT, MOSS, OAK, ORANGE, PEEL, PINE, RED, RUST, SAGE,
                              SEA, SILVER, SKY, THREAD, TIN)
 from build_maybe import disc, preview, stack
+import build_models as bm
 from build_models import OUT
 from voxlib import Model
 
@@ -398,15 +399,24 @@ def preview_sheet(house, wheel):
     sheet.save(Path(__file__).parent / "sheets" / "river_pump.png")
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    out, explicit_out, rest = bm.parse_out_arg(argv, OUT, ("--preview",))
     models = (river_pump_house(), river_pump_wheel())
     for model in models:
-        path = OUT / f"{model.name}.glb"
+        if bm.skip_contracted(model.name, out, explicit_out):
+            print(f"Skipped {model.name} (has model contract)")
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        path = out / f"{model.name}.glb"
         model.write_glb(path)
         if model.name == "river_pump_house":
             compact_glb(path)
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, "x/y/z (m)", tuple(n / 20 for n in model.size()), path.stat().st_size, "bytes")
     print("Wheel centre (m)", tuple(n / 20 for n in MOUNT))
-    if "--preview" in sys.argv:
+    if "--preview" in rest:
         preview_sheet(*models)
+
+
+if __name__ == "__main__":
+    main()

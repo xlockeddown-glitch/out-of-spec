@@ -33,31 +33,18 @@ const BLOB_LIFT_M: float = 0.05
 ## the tyres and boots stand (the voxel tiles' tops are 0.15 m up).
 const SOIL_DROP_M: float = 0.12
 
-## The sun's shadow blur in each look [PLACEHOLDER]. The default shadow filter takes few samples, so a
-## wider blur breaks up into dots (it was 2.5 cute and 1.0 classic).
+## The sun's shadow blur [PLACEHOLDER]. The default shadow filter takes few samples, so a wider blur
+## breaks up into dots (it was 2.5).
 const SHADOW_BLUR: float = 0.6
-const CLASSIC_SHADOW_BLUR: float = 0.5
 
-## Everyone plays in the one look (Ryan, Dec 23). The plain one before it is on its way out: only
-## `-- cute_look=0` and the tests of it still draw it, and the players' setting is gone.
-static var _forced: int = _look_in(OS.get_cmdline_user_args())
 static var _pad_textures: Dictionary[float, ImageTexture] = {}
 static var _boxes: Dictionary = {}
 static var _blob: GradientTexture2D = null
 
 
-static func enabled() -> bool:
-	return _forced != 0
-
-
-static func _look_in(args: PackedStringArray) -> int:
-	if args.has("cute_look=0"):
-		return 0
-	return 1 if args.has("cute_look=1") or args.has("cute_look") else -1
-
-
+## The file that is drawn for `path`: its namesake in voxels_cute, or `path` itself where there is none.
 static func model_path(path: String) -> String:
-	if not enabled() or path.is_empty():
+	if path.is_empty():
 		return path
 	var alternate: String = "res://assets/voxels_cute/" + path.get_file()
 	return alternate if ResourceLoader.exists(alternate) else path
@@ -216,11 +203,6 @@ static func _blob_texture() -> GradientTexture2D:
 ## Install once per camera, after its projection has been chosen.
 static func install(camera: Camera3D) -> void:
 	if camera.has_meta(&"cute_look_installed"):
-		return
-	if not enabled():
-		var sun := _around(camera, "DirectionalLight3D") as DirectionalLight3D
-		if sun != null:
-			sun.shadow_blur = CLASSIC_SHADOW_BLUR
 		return
 	camera.set_meta(&"cute_look_installed", true)
 	var quad := QuadMesh.new()

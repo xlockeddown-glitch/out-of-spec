@@ -1,5 +1,6 @@
 """Checks for the cuter nature models (cute_nature.py, build_cute_nature.py)."""
 import ast
+import hashlib
 import json
 import struct
 import subprocess
@@ -12,7 +13,13 @@ import build_cute_nature as bcn
 import cute_nature as cn
 
 ROOT = Path(__file__).resolve().parents[2]
+CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json").read_text(encoding="utf-8"))
 SEASON = ("_mossy", "_rain", "_snow", "_overrun")
+
+
+def contract_bounds(name):
+    contract = CONTRACTS[name]
+    return tuple(contract["min"]) + tuple(contract["max"])
 
 
 @pytest.fixture(scope="module")
@@ -230,8 +237,7 @@ def glb_bounds(path):
 def test_committed_glb_bounds_match_shipped(name):
     cute = ROOT / "assets" / "voxels_cute" / (name + ".glb")
     assert cute.exists(), name
-    assert glb_bounds(cute) == pytest.approx(
-        glb_bounds(ROOT / "assets" / "voxels" / (name + ".glb")), abs=1e-5)
+    assert glb_bounds(cute) == pytest.approx(contract_bounds(name), abs=1e-5)
 
 
 def assert_same_geometry(first, second):
@@ -270,8 +276,7 @@ def test_export_bounds_and_determinism(name, tmp_path):
     filename = name + ".glb"
     assert_same_geometry(first / filename, second / filename)
     assert_same_geometry(first / filename, ROOT / "assets/voxels_cute" / filename)
-    assert glb_bounds(first / filename) == pytest.approx(
-        glb_bounds(ROOT / "assets" / "voxels" / filename), abs=1e-5)
+    assert glb_bounds(first / filename) == pytest.approx(contract_bounds(name), abs=1e-5)
 
 
 @pytest.mark.parametrize("name", cn.NATURE)
@@ -309,5 +314,4 @@ def test_export_parts_and_geometry(name):
 @pytest.mark.parametrize("name", cn.NATURE)
 def test_committed_glb_is_not_a_copy_of_shipped(name):
     cute = (ROOT / "assets" / "voxels_cute" / (name + ".glb")).read_bytes()
-    shipped = (ROOT / "assets" / "voxels" / (name + ".glb")).read_bytes()
-    assert cute != shipped, name
+    assert hashlib.sha256(cute).hexdigest() != CONTRACTS[name]["sha256"], name

@@ -1,4 +1,5 @@
 """Checks for the cuter structure models (cute_structures.py, build_cute_structures.py)."""
+import hashlib
 import json
 import struct
 from pathlib import Path
@@ -12,6 +13,12 @@ import cute_structures as cs
 from voxlib import Model
 
 ROOT = Path(__file__).resolve().parents[2]
+CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json").read_text(encoding="utf-8"))
+
+
+def contract_bounds(name):
+    contract = CONTRACTS[name]
+    return tuple(contract["min"]) + tuple(contract["max"])
 
 
 @pytest.fixture(scope="module")
@@ -174,8 +181,8 @@ def glb_bounds(path):
 def test_committed_glb_bounds_match_shipped(name):
     cute = ROOT / "assets" / "voxels_cute" / (name + ".glb")
     assert cute.exists(), name
-    assert glb_bounds(cute) == pytest.approx(
-        glb_bounds(ROOT / "assets" / "voxels" / (name + ".glb")), abs=1e-5)
+    assert hashlib.sha256(cute.read_bytes()).hexdigest() != CONTRACTS[name]["sha256"], name
+    assert glb_bounds(cute) == pytest.approx(contract_bounds(name), abs=1e-5)
 
 
 # Slice 357's smooth tractors have round tyres and omit the rear hitch.
@@ -186,8 +193,10 @@ def test_committed_glb_bounds_match_shipped(name):
 ])
 def test_tractor_bounds_and_origin_vs_shipped(name, delta):
     filename = name + ".glb"
-    cute = glb_bounds(ROOT / "assets/voxels_cute" / filename)
-    shipped = glb_bounds(ROOT / "assets/voxels" / filename)
+    cute_path = ROOT / "assets/voxels_cute" / filename
+    assert hashlib.sha256(cute_path.read_bytes()).hexdigest() != CONTRACTS[name]["sha256"], name
+    cute = glb_bounds(cute_path)
+    shipped = contract_bounds(name)
     assert cute[1] == shipped[1] == 0
     assert cute[0] + cute[3] == pytest.approx(shipped[0] + shipped[3], abs=1e-5)
     assert tuple(c - s for c, s in zip(cute, shipped)) == pytest.approx(delta, abs=1e-5)
@@ -202,8 +211,7 @@ def test_export_bounds_and_determinism(name, tmp_path):
     exported = (first / filename).read_bytes()
     assert exported == (ROOT / "assets/voxels_cute" / filename).read_bytes()
     assert exported == (second / filename).read_bytes()
-    assert glb_bounds(first / filename) == pytest.approx(
-        glb_bounds(ROOT / "assets" / "voxels" / filename), abs=1e-5)
+    assert glb_bounds(first / filename) == pytest.approx(contract_bounds(name), abs=1e-5)
 
 
 @pytest.mark.parametrize("name", cs.HEROES)

@@ -114,7 +114,7 @@ func _drop(node: Node) -> void:
 
 
 func test_the_cute_look_stands_each_prop_with_no_collision() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		for path: String in PLACES:
 			var hub: PhobosHub = _open(path)
@@ -129,7 +129,7 @@ func test_the_cute_look_stands_each_prop_with_no_collision() -> String:
 
 
 func test_the_hubs_share_one_mesh_and_one_painted_material() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		var first: PhobosHub = _open("res://scenes/phobos_hub.tscn")
 		var second: PhobosHub = _open("res://scenes/phobos_hub.tscn")
@@ -145,7 +145,7 @@ func test_the_hubs_share_one_mesh_and_one_painted_material() -> String:
 
 
 func test_the_consoles_keep_their_solid_and_the_own_moon_keeps_its_console() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		for path: String in PLACES:
 			var hub: PhobosHub = _open(path)
@@ -161,7 +161,7 @@ func test_the_consoles_keep_their_solid_and_the_own_moon_keeps_its_console() -> 
 
 
 func test_the_old_pieces_stay_unseen_under_the_new_ones() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		for hub_id: StringName in UNSEEN:
 			var path: String = HUBS[hub_id]
@@ -193,7 +193,7 @@ func test_the_old_pieces_stay_unseen_under_the_new_ones() -> String:
 
 ## One console, one box: the old desk's. The own moon keeps the plain console, all of it seen; every other hub has the new one only.
 func test_each_console_is_one_solid_and_only_the_own_moons_old_one_is_seen() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		for hub_id: StringName in HUBS:
 			var hub: PhobosHub = _open(HUBS[hub_id] as String)
@@ -226,7 +226,7 @@ func test_each_console_is_one_solid_and_only_the_own_moons_old_one_is_seen() -> 
 
 ## The barrels and the lone chair stand on one deck each, at their own spots; the chair's solid is the pod's, never one of its own.
 func test_the_extra_solids_and_the_chair_stand_on_their_own_deck_only() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		for hub_id: StringName in HUBS:
 			var hub: PhobosHub = _open(HUBS[hub_id] as String)
@@ -253,7 +253,7 @@ func test_the_extra_solids_and_the_chair_stand_on_their_own_deck_only() -> Strin
 
 
 func test_the_gantry_stands_past_the_ship_and_never_before_it() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		for hub_id: StringName in [&"belt", &"frostline"]:
 			var hub: BeltHub = _open(HUBS[hub_id] as String) as BeltHub
@@ -294,7 +294,7 @@ func test_the_cache_stands_with_or_without_its_model_file() -> String:
 
 
 func _cache_problem(has_file: bool) -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		var hub: PhobosHub = _open("res://scenes/deimos_hub.tscn")
 		var art := hub.get_node_or_null("CacheArt") as Node3D
@@ -319,7 +319,7 @@ func _is_drawn(node: Node) -> bool:
 
 ## The pod's solid grows only by the chair's reach, to the east: the intended size, so any other widening fails.
 func test_the_pod_solid_grows_only_as_far_as_the_chair() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		var hub: PhobosHub = _open("res://scenes/deimos_hub.tscn")
 		var box := _pod_box(hub)
@@ -370,7 +370,7 @@ func test_a_prop_is_built_the_same_twice_and_stays_light() -> String:
 
 
 func test_each_hub_gets_exactly_the_pieces_the_table_says() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		for hub_id: StringName in HUBS:
 			var hub: PhobosHub = _open(HUBS[hub_id] as String)
@@ -388,7 +388,7 @@ func test_each_hub_gets_exactly_the_pieces_the_table_says() -> String:
 
 ## Since slice 500 Frostline has a shop of its own: the old counter and goods are unseen, their solid and click areas unchanged.
 func test_frostline_has_its_own_shop_and_keeps_its_sign() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		var hub: PhobosHub = _open("res://scenes/moon_hub.tscn")
 		var counter := hub.get_node_or_null("ShopCounter") as Node3D
@@ -426,7 +426,7 @@ func test_frostline_has_its_own_shop_and_keeps_its_sign() -> String:
 
 
 func test_the_belt_shop_sign_stands_over_the_awning() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		var hub: PhobosHub = _open("res://scenes/belt_hub.tscn")
 		var shop := hub.get_node("ShopLook") as MeshInstance3D
@@ -445,7 +445,7 @@ func test_the_belt_shop_sign_stands_over_the_awning() -> String:
 
 
 func test_every_new_prop_is_seen_grounded_in_place_and_not_oversized() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		for path: String in PLACES:
 			var hub: PhobosHub = _open(path)
@@ -467,7 +467,7 @@ func test_every_new_prop_is_seen_grounded_in_place_and_not_oversized() -> String
 
 
 func test_no_part_of_a_prop_floats_clear_of_the_rest() -> String:
-	return Look.with_look(true, func() -> String:
+	return Look.with_fresh_models(func() -> String:
 		var problem: String = ""
 		MoonProps._built.clear()
 		MoonProps._part_boxes.clear()

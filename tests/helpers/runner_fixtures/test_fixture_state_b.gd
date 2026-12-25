@@ -1,5 +1,8 @@
 extends RefCounted
-## Fixture for test_runner_exit_code.gd: runs after test_fixture_state_a.gd.
+## Fixture for test_runner_exit_code.gd: runs after test_fixture_state_a.gd. Its own tests must not
+## reach each other either.
+
+const FRESH_MODELS_EACH_TEST := true
 
 
 func test_starts_clean() -> String:
@@ -25,4 +28,19 @@ func test_starts_clean() -> String:
 		return "the last file's rover is still due to arrive in a zone"
 	if Input.is_action_pressed(&"ui_up"):
 		return "a button the last file pressed is still held"
+	if GameSettings.path != "user://test_run_settings.cfg" or GameSettings.reduced_effects():
+		return "the last file's setting is still on, or its settings file still in use: %s" % GameSettings.path
+	if not ZoneScatter._model_meshes.is_empty():
+		return "a model from the last file is still kept"
+	if GameState.world_seed != 0:
+		return "the farm kept the last file's seed %d" % GameState.world_seed
+	# For the next test in this file.
+	ZoneScatter._model_meshes[&"fixture"] = BoxMesh.new()
+	GameState.world_seed = 357
 	return ""
+
+
+func test_the_next_test_starts_clean() -> String:
+	if not ZoneScatter._model_meshes.is_empty():
+		return "a model from the last test is still kept"
+	return "" if GameState.world_seed == 0 else "the farm kept the last test's seed %d" % GameState.world_seed

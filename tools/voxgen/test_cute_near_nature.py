@@ -1,6 +1,8 @@
 """Check rounded scatter GLBs against shipped bounds and expected cute surfaces."""
 import contextlib
+import hashlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -12,6 +14,8 @@ import numpy as np
 import build_cute_near_nature as cli
 from cute_near_nature import NEAR_NATURE
 from test_cute_fill_props import read_glb
+
+CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json").read_text(encoding="utf-8"))
 
 # Original min/max in voxel units and material names in primitive order.
 TARGETS = {
@@ -40,12 +44,13 @@ class TestNearNature(unittest.TestCase):
         self.assertEqual(self.files.keys(), TARGETS.keys())
         for name, (low, high, _) in TARGETS.items():
             with self.subTest(name=name):
+                contract = CONTRACTS[name]
                 doc, points, triangles = read_glb(self.files[name])
                 np.testing.assert_array_equal(points.min(0), low)
                 np.testing.assert_array_equal(points.max(0), high)
-                _, shipped, _ = read_glb((cli.SHIPPED / (name + ".glb")).read_bytes())
-                np.testing.assert_array_equal(points.min(0), shipped.min(0))
-                np.testing.assert_array_equal(points.max(0), shipped.max(0))
+                np.testing.assert_array_equal(points.min(0), np.asarray(contract["min"], dtype="<f4"))
+                np.testing.assert_array_equal(points.max(0), np.asarray(contract["max"], dtype="<f4"))
+                self.assertNotEqual(hashlib.sha256(self.files[name]).hexdigest(), contract["sha256"])
                 vertices = sum(doc["accessors"][p["attributes"]["POSITION"]]["count"]
                                for p in doc["meshes"][0]["primitives"])
                 self.assertLess(vertices, 65535)
