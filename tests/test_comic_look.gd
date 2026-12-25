@@ -496,6 +496,10 @@ func _press_all(patch: ComicPatch) -> String:
 			problem = _wrong_plain_side(patch)
 		if problem != "":
 			return "Split %s: %s" % ["on" if on else "off", problem]
+		if not on:
+			await _drawn_frame()
+			if patch.find_children("*", "Camera3D", true, false) != [patch.camera]:
+				return "The plain half stays behind when the split closes"
 	# The plain side goes where the main camera goes.
 	patch.camera.follow_smoothing = 0.0
 	var from: Vector3 = patch.camera.global_position
