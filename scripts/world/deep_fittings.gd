@@ -527,14 +527,14 @@ static func board(size: Vector2, face: Color, rim: Color) -> ArrayMesh:
 				k.point(Vector3(point.x * layer.x, point.y * layer.x, layer.y), face)
 			k.row(line.size(), layer.x == 0.0 and layer.y < 0.0)
 		k.end_part()
-		# The frame is a round rod led along the edge.
+		# The frame is a round rod led along the edge. It is flatter behind, so the board stays inside its bed.
 		for i: int in line.size() + 1:
 			var here: Vector2 = line[i % line.size()]
 			var ahead: Vector2 = (line[(i + 1) % line.size()] - line[posmod(i - 1, line.size())]).normalized()
 			var out := Vector3(ahead.y, -ahead.x, 0)
 			for step: int in 8:
 				var angle: float = -TAU * step / 8.0
-				k.point(Vector3(here.x, here.y, 0) + out * cos(angle) * thick * 0.5 + Vector3.BACK * sin(angle) * 0.055, rim)
+				k.point(Vector3(here.x, here.y, 0) + out * cos(angle) * thick * 0.5 + Vector3.BACK * sin(angle) * (0.055 if angle < -PI else 0.034), rim)
 			k.row(8, i == 0)
 		k.end_part()
 		for x: float in [-1, 1]:
