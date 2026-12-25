@@ -11,7 +11,8 @@ const NOTE_PREFIX: String = "_"
 const MAY_KEEP_TAG: Dictionary[String, String] = {}
 ## Keys whose text no player reads: ids, the kind of a gadget, picture names and colors.
 const NOT_LINES: Array[String] = ["id", "kind", "art", "color"]
-## How many values the code puts in each line. Every mark is a %s. A line that isn't here has none.
+## How many values each line has to take. Every mark is a %s. A line that isn't here has none.
+## This table is written by hand from the case scripts, so a new value there has to be added here too.
 const MARKS: Dictionary[String, int] = {
 	"loudest/lines/panel_measured": 2,
 	"loudest/lines/otto_lent": 1,
@@ -60,13 +61,17 @@ const MARKS: Dictionary[String, int] = {
 	"hullabaloo_run/pieces/clock/verdict": 1,
 	"hullabaloo_run/pieces/gray/claim_words": 1,
 }
-## Words that places share on purpose.
-const MAY_REPEAT: Dictionary[String, String] = {
-	"%s m": "both marks for the meter show their distance",
-	"Read": "the same action at several places",
-	"Look": "the same action at several places",
-	"FREE SCENERY": "three signs, one joke",
-	"BIG LOUD": "the name, in the duel and on the card",
+## Words that places share on purpose, and the lines that say them. Nowhere else may.
+const MAY_REPEAT: Dictionary[String, Array] = {
+	# Both marks for the meter show their distance.
+	"%s m": ["loudest/lines/mark_near", "loudest/lines/mark_far"],
+	# The same action at several places.
+	"Read": ["hullabaloo/places/Junk/verb", "hullabaloo/places/FieldHouse/verb", "hullabaloo/places/Gantry/verb", "hullabaloo/places/Homes/verb"],
+	"Look": ["hullabaloo/places/Goat/verb", "hullabaloo/places/FreeA/verb", "hullabaloo/places/FreeB/verb", "hullabaloo/places/FreeC/verb"],
+	# Three signs, one joke.
+	"FREE SCENERY": ["hullabaloo/places/FreeA/sign", "hullabaloo/places/FreeB/sign", "hullabaloo/places/FreeC/sign"],
+	# The name, in the duel and on the card.
+	"BIG LOUD": ["loudest/lines/big_loud", "slam_cards/cards/big_loud/name"],
 }
 ## [line, the words with the number, what the number is called in _facts()].
 const FACT_WORDS: Array[Array] = [
@@ -80,7 +85,6 @@ const FACT_WORDS: Array[Array] = [
 	["loudest/lines/hint_crowd_once", "one doubling", "first doubling"],
 	["loudest/lines/cost_one", "one hour", "duel hours"],
 	["loudest/lines/wrong", "An hour", "duel hours"],
-	["loudest/lines/not_open", "three boxes", "boxes"],
 	["hullabaloo/places/Homes/says", "Eleven people", "people"],
 	["hullabaloo/signs/2", "ELEVEN FANS", "people"],
 	["hullabaloo_run/pieces/clock/verdict", "two runs", "clock runs"],
@@ -90,6 +94,10 @@ const WORDS: Dictionary[String, float] = {
 	"a": 1.0, "an": 1.0, "one": 1.0, "two": 2.0, "three": 3.0, "four": 4.0, "five": 5.0, "six": 6.0,
 	"seven": 7.0, "eight": 8.0, "nine": 9.0, "ten": 10.0, "eleven": 11.0, "twelve": 12.0,
 }
+## The other words for a number. A line with one of them has to be looked at too.
+const MORE_WORDS: String = ("zero|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty"
+		+ "|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|quarter|once|twice|both"
+		+ "|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth")
 ## Every number a line names, in digits or words. A new or changed one has to be looked at here.
 const NUMBERS: Dictionary[String, String] = {
 	"loudest/lines/loud_measured": "hundred",
@@ -101,14 +109,16 @@ const NUMBERS: Dictionary[String, String] = {
 	"loudest/lines/hint_power": "ten",
 	"loudest/lines/hint_crowd_once": "one",
 	"loudest/lines/already": "one",
-	"loudest/lines/not_open": "three",
 	"hullabaloo/lines/leaflet": "third one",
-	"hullabaloo/lines/voucher_held": "once",
+	"hullabaloo/lines/voucher_held": "first once",
 	"hullabaloo/lines/phobos_first": "once",
 	"hullabaloo/places/Junk/says": "one",
 	"hullabaloo/places/Homes/says": "eleven nine one one",
 	"hullabaloo/places/FreeA/says": "one",
 	"hullabaloo/places/FreeC/says": "twice",
+	"hullabaloo/places/Gantry/says": "first",
+	"hullabaloo_run/lines/open_last": "first",
+	"slam_cards/cards/pru/line": "first",
 	"hullabaloo/signs/2": "eleven one",
 	"hullabaloo_run/pieces/whisperer/name": "9000",
 	"hullabaloo_run/pieces/scale/name": "four",
@@ -169,8 +179,6 @@ func _facts() -> Dictionary[String, float]:
 		"step times": pow(10.0, LoudCase.num("power_step_db") / 10.0),
 		"first doubling": log(float(_raw("loudest")["doublings"][0]) / LoudCase.num("claim_m")) / log(2.0),
 		"duel hours": LoudCase.num("wrong_minutes") / 60.0,
-		# The Whisperer is Fizz's free sample; the others are Otto's boxes.
-		"boxes": float(pieces.size() - 1),
 		"people": _homes_people(),
 		"clock runs": float((pieces["clock"]["readings"]["runs"] as Array).size()),
 		"bench hours": float(_raw("hullabaloo_run")["wrong_minutes"]) / 60.0,
@@ -219,7 +227,7 @@ func test_no_two_lines_are_the_same() -> String:
 	var lines: Dictionary[String, String] = _lines()
 	for path: String in lines:
 		var text: String = lines[path]
-		if text in said and not text in MAY_REPEAT:
+		if text in said and not (path in MAY_REPEAT.get(text, []) and said[text] in MAY_REPEAT[text]):
 			return "%s and %s are the same line: %s" % [said[text], path, text]
 		said[text] = path
 	return ""
@@ -230,18 +238,22 @@ func test_every_number_in_a_line_is_the_games_number() -> String:
 	var facts: Dictionary[String, float] = _facts()
 	for row: Array in FACT_WORDS:
 		var text: String = lines.get(row[0], "")
-		# Whole words only: "one meter" isn't found in "twenty-one meters".
-		if RegEx.create_from_string("(?<![\\w.-])%s(?![\\w])" % row[1]).search(text) == null:
+		# Whole numbers only: "one meter" isn't found in "twenty-one meters", nor "a hundred" in "a hundred and fifty".
+		if RegEx.create_from_string("(?<![\\w.-])%s(?!\\w)(?!(\\W+and)?\\W+(%s)\\b)" % [row[1], _number_words()]).search(text) == null:
 			return "%s no longer says '%s': %s" % [row[0], row[1], text]
 		if not is_equal_approx(facts[row[2]], _number(row[1])):
 			return "%s says '%s', but %s is %s." % [row[0], row[1], row[2], facts[row[2]]]
 	return ""
 
 
+## The words that name a number, for a search. "A" and "an" are left out: most of them name none.
+func _number_words() -> String:
+	return "%s|%s" % ["|".join(WORDS.keys().filter(func(word: String) -> bool: return word != "a" and word != "an")), MORE_WORDS]
+
+
 ## A line can't name a number that this test doesn't know, in digits or in words.
 func test_every_number_is_listed() -> String:
-	var numbers: RegEx = RegEx.create_from_string("(?i)\\b(\\d+(\\.\\d+)?|half|quarter|%s|hundred|thousand|once|twice|third)\\b"
-			% "|".join(WORDS.keys().filter(func(word: String) -> bool: return word != "a" and word != "an")))
+	var numbers: RegEx = RegEx.create_from_string("(?i)\\b(\\d+(\\.\\d+)?|%s)\\b" % _number_words())
 	var lines: Dictionary[String, String] = _lines()
 	for path: String in lines:
 		var found: PackedStringArray = []
@@ -252,9 +264,10 @@ func test_every_number_is_listed() -> String:
 	return ""
 
 
-## Otto says the duel opens after the boxes, and the quest table must agree.
-func test_the_duel_waits_for_ottos_boxes() -> String:
+## The refusal says that Bunting asks once Otto's bench quest is done, and the quest table must agree.
+func test_the_duel_waits_for_ottos_bench_quest() -> String:
 	for quest: Dictionary in _raw("quests")["quests"]:
 		if quest["id"] == LoudCase.QUEST_ID:
-			return "" if quest["gates"]["quest_done"] == "four_decimals" else "The duel waits for something else."
+			var alone: bool = quest["gates"] == { "quest_done": "four_decimals" } and not quest.has("any_gate") and not quest.has("after")
+			return "" if alone and quest["giver"] == "bunting" else "The duel waits for something else: %s." % quest["gates"]
 	return "The duel's quest is gone."
