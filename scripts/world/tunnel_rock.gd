@@ -89,16 +89,10 @@ const WALL_LIGHTEN_MAX: float = 0.03
 const ARCH_DARKEN: float = 0.15
 const TEAL: Color = ScopeTheme.TEAL
 const AMBER: Color = ScopeTheme.AMBER
-## Deterministic wall strata, regolith scree, and seam thresholds [PLACEHOLDER].
+## How far the floor's color goes toward regolith, and how seldom stones lie on it [PLACEHOLDER].
 const REGOLITH_BLEND_MAX: float = 0.24
 const SCREE_THRESHOLD: float = 0.76
-const SCREE_HEIGHT_M: float = 0.05
-const PEBBLES_M: Array[float] = [0.17, 0.11, 0.08]  # the cute look's round stones
-const SCREE_FOOTPRINT_M: float = 0.34
-const SEAM_ICE_THRESHOLD: float = 0.90
-const SEAM_ORE_THRESHOLD: float = 0.84
-const SEAM_AQUIFER_ICE_THRESHOLD: float = 0.78
-const SEAM_BAND_HEIGHT_M: float = 0.26
+const PEBBLES_M: Array[float] = [0.17, 0.11, 0.08]  # the round stones on the floor
 const ARCH_GUSSET_HEIGHT_M: float = 0.24
 const ARCH_FADE_SPEED: float = 3.0
 
@@ -385,7 +379,6 @@ func _add_shape(body_name: String, layer: int, middle: Vector3, shape: Shape3D) 
 
 
 func _build_blocks() -> void:
-	var cute := CuteLook.enabled()
 	var seams := Node3D.new() if _cute_basalt() else null
 	var rock: Array[Transform3D] = []
 	var rock_colors: Array[Color] = []
@@ -411,8 +404,8 @@ func _build_blocks() -> void:
 					if tile(cell + side) == "." and cell + side != ZoneDepth.UP_CELL:
 						_bloom(at(cell) + Vector3(side.x, 0, side.y) * 1.82, 0.46 + _hash(x, y) * 0.28, seams)
 						break
-			var out_x: bool = cute and kind == "#" and not _drawn_once(cell + Vector2i.RIGHT, drawn)
-			var out_z: bool = cute and kind == "#" and not _drawn_once(cell + Vector2i.DOWN, drawn)
+			var out_x: bool = kind == "#" and not _drawn_once(cell + Vector2i.RIGHT, drawn)
+			var out_z: bool = kind == "#" and not _drawn_once(cell + Vector2i.DOWN, drawn)
 			for east: int in 2:
 				for south: int in 2:
 					var part: Vector3 = at(cell) + Vector3((east - 0.5) * half, 0.0, (south - 0.5) * half)
@@ -430,72 +423,40 @@ func _build_blocks() -> void:
 					var color: Color = BASALT_FLOOR.darkened(pick * FLOOR_DARKEN_MAX)
 					if kind == "#":
 						var low_wall: bool = _hides_floor(cell)
-						# Cute look: neighbours rise and fall together (outcrops, not bricks).
-						var rise: float = _cute_rise(part, pick) if cute else pick
+						# Neighbors rise and fall together (outcrops, not bricks).
+						var rise: float = _cute_rise(part, pick)
 						top_m = 0.5 + 0.35 * rise if low_wall else 2.2 + 1.2 * rise
 						color = BASALT.lightened(pick * WALL_LIGHTEN_MAX)
-						if cute:
-							# Overlapping columns bury the rounded shoulders of interior edges.
-							# Mix full outcrops, long ribs and split shoulders in each cell.
-							var layout := _hash(x + 37, y + 53)
-							var join_x := layout < 0.48
-							var join_z := layout < 0.21 or (layout >= 0.48 and layout < 0.76)
-							if (join_x and east == 1) or (join_z and south == 1):
-								continue
-							var size := Vector3(half * (1.14 + 0.16 * pick2), top_m + 1.0, half * (1.3 - 0.16 * pick2))
-							if join_x:
-								part.x += half * 0.5
-								size.x += half
-							if join_z:
-								part.z += half * 0.5
-								size.z += half
-							var last_x: bool = out_x and (join_x or east == 1)
-							var last_z: bool = out_z and (join_z or south == 1)
-							if out_x or out_z:
-								front[rock.size()] = CaveLedge.sag(last_x, last_z, low_wall, pick, pick2)
-							rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, size))
-							rock_colors.append(color)
-						elif low_wall:
-							rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, Vector3(half, top_m + 1.0, half)))
-							rock_colors.append(color)
-						else:
-							# Banded basalt strata: dark base course, mid banded course, optional seam/cap [PLACEHOLDER].
-							var base_h: float = top_m * 0.42
-							var mid_h: float = top_m * 0.36
-							var cap_h: float = top_m - base_h - mid_h
-							rock.append(_block(part + Vector3.UP * (base_h - 1.0) * 0.5, Vector3(half, base_h + 1.0, half)))
-							rock_colors.append(color.darkened(0.10))
-							rock.append(_block(part + Vector3.UP * (base_h + mid_h * 0.5), Vector3(half * 0.99, mid_h, half * 0.99)))
-							var mid_col: Color = color if aquifer else color.lerp(TunnelLook.REGOLITH_DARK, pick2 * 0.18)
-							rock_colors.append(mid_col)
-							rock.append(_block(part + Vector3.UP * (base_h + mid_h + cap_h * 0.5), Vector3(half * 0.96, cap_h, half * 0.96)))
-							rock_colors.append(color.lightened(0.02))
-							# Occasional deterministic ice-seam or ore-vein wall stripe [PLACEHOLDER].
-							var ice_cut: float = SEAM_AQUIFER_ICE_THRESHOLD if aquifer else SEAM_ICE_THRESHOLD
-							if pick2 >= ice_cut:
-								rock.append(_block(part + Vector3.UP * (base_h + mid_h * 0.5), Vector3(half + 0.04, SEAM_BAND_HEIGHT_M, half + 0.04)))
-								rock_colors.append(TunnelLook.ICE)
-							elif not aquifer and pick2 >= SEAM_ORE_THRESHOLD:
-								rock.append(_block(part + Vector3.UP * (base_h + mid_h * 0.35), Vector3(half + 0.04, SEAM_BAND_HEIGHT_M, half + 0.04)))
-								rock_colors.append(TunnelLook.quartz_base_color())
-								rock.append(_block(part + Vector3.UP * (base_h + mid_h * 0.35), Vector3(half + 0.06, SEAM_BAND_HEIGHT_M * 0.45, half * 0.45)))
-								rock_colors.append(TEAL)
+						# Overlapping columns bury the rounded shoulders of interior edges.
+						# Mix full outcrops, long ribs and split shoulders in each cell.
+						var layout := _hash(x + 37, y + 53)
+						var join_x := layout < 0.48
+						var join_z := layout < 0.21 or (layout >= 0.48 and layout < 0.76)
+						if (join_x and east == 1) or (join_z and south == 1):
+							continue
+						var size := Vector3(half * (1.14 + 0.16 * pick2), top_m + 1.0, half * (1.3 - 0.16 * pick2))
+						if join_x:
+							part.x += half * 0.5
+							size.x += half
+						if join_z:
+							part.z += half * 0.5
+							size.z += half
+						var last_x: bool = out_x and (join_x or east == 1)
+						var last_z: bool = out_z and (join_z or south == 1)
+						if out_x or out_z:
+							front[rock.size()] = CaveLedge.sag(last_x, last_z, low_wall, pick, pick2)
+						rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, size))
+						rock_colors.append(color)
 					else:
 						if aquifer and ZoneDepth.local_depth == 0 and kind == "w":
 							top_m = AquiferDepth.HUB_WATER_Y - 0.04
-						# Packed regolith floor tint (kept cool in Aquifer) + occasional scree [PLACEHOLDER].
+						# Packed regolith floor tint (kept cool in Aquifer) + a few round stones [PLACEHOLDER].
 						if not aquifer:
 							color = color.lerp(TunnelLook.REGOLITH_DARK, pick2 * REGOLITH_BLEND_MAX)
 						rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, Vector3(half, top_m + 1.0, half)))
 						rock_colors.append(color)
-						if kind == "." and cute and pick2 >= SCREE_THRESHOLD:
+						if kind == "." and pick2 >= SCREE_THRESHOLD:
 							pebbles.append(part + Vector3((pick - 0.5) * half * 0.6, 0.0, (pick2 - 0.88) * half * 2.4))
-						elif kind == "." and not cute and pick2 >= SCREE_THRESHOLD:
-							var ox: float = (pick - 0.5) * half * 0.45
-							var oz: float = (pick2 - 0.85) * half * 0.9
-							var scree_col: Color = TunnelLook.BASALT_MID if aquifer else TunnelLook.REGOLITH
-							rock.append(_block(part + Vector3(ox, SCREE_HEIGHT_M * 0.5, oz), Vector3(SCREE_FOOTPRINT_M, SCREE_HEIGHT_M, SCREE_FOOTPRINT_M * 0.85)))
-							rock_colors.append(scree_col)
 			if out_x:
 				CaveLedge.hang(at(cell), Vector3.RIGHT, out_z, _hash, hanging)
 			if out_z:
@@ -540,7 +501,7 @@ func _block(middle: Vector3, size: Vector3) -> Transform3D:
 
 func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[Color], material: Material, front: Dictionary[int, Color] = {}) -> void:
 	var mesh := BoxMesh.new()
-	if blocks_name == "Blocks" and CuteLook.enabled():
+	if blocks_name == "Blocks":
 		mesh.subdivide_width = 3
 		mesh.subdivide_depth = 3
 		mesh.subdivide_height = 4
@@ -563,19 +524,19 @@ func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[
 		node.set_meta(&"blocks", blocks)  # For the tests: a headless MultiMesh keeps none of it.
 		node.set_meta(&"front", front)
 	add_child(node)
-	if blocks_name == "Blocks" and CuteLook.enabled() and material is StandardMaterial3D:
+	if blocks_name == "Blocks" and material is StandardMaterial3D:
 		_cute_rock(node, material as StandardMaterial3D)
 
 
-## Cute look only: a wall part's height pick from a smooth field over the map, with a
+## A wall part's height pick from a smooth field over the map, with a
 ## little of its own hash, so tops roll instead of stepping part by part.
 func _cute_rise(part: Vector3, pick: float) -> float:
 	var wave: float = sin(part.x * 0.31 + 1.7) * cos(part.z * 0.27 - 0.6) * 0.5 + sin((part.x + part.z) * 0.13) * 0.25
 	return clampf(0.5 + wave * 1.5 + (pick - 0.5) * 0.55, -0.45, 1.6)
 
 
-## Cute look only: the rock blocks get the outcrop shader (cute_rock.gdshader). Its
-## colour means are set next frame, after a zone (Olympus) has repainted the blocks.
+## The rock blocks get the outcrop shader (cute_rock.gdshader). Its
+## color means are set next frame, after a zone (Olympus) has repainted the blocks.
 func _cute_rock(node: MultiMeshInstance3D, stone: StandardMaterial3D) -> void:
 	node.extra_cull_margin = 1.5
 	var cute := ShaderMaterial.new()
@@ -601,7 +562,7 @@ func _cute_rock(node: MultiMeshInstance3D, stone: StandardMaterial3D) -> void:
 		_cute_rock_means.call_deferred(node, cute)
 
 
-## Cute look only: small groups of rounded stones on the floor (slice 469). They hang on Blocks, so a rebuild clears them.
+## Small groups of rounded stones on the floor (slice 469). They hang on Blocks, so a rebuild clears them.
 func _add_pebbles(places: Array[Vector3]) -> void:
 	var mesh: ArrayMesh = CrawlGround.pebble()
 	var multi := MultiMesh.new()
@@ -756,7 +717,7 @@ func _build_piece(cell: Vector2i, kind: String) -> void:
 
 
 func _cute_basalt() -> bool:
-	return CuteLook.enabled() and ZoneDepth.local_zone == ZoneDepth.ZONE
+	return ZoneDepth.local_zone == ZoneDepth.ZONE
 
 
 # Apply after the camera has installed the shared cute lighting.

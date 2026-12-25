@@ -18,8 +18,7 @@ func _ready() -> void:
 		_breakdown = ZoneDepth.local_layout["blocks"]
 	super._ready()
 	_apply_olympus_look()
-	if CuteLook.enabled():
-		_cave_light.call_deferred(Color("#FFCCAA"), Color("#FFE0AC"), Color8(68, 32, 42))
+	_cave_light.call_deferred(Color("#FFCCAA"), Color("#FFE0AC"), Color8(68, 32, 42))
 
 
 ## The slabs replace the wall meshes on their cells. TunnelRock still builds the collision.
@@ -34,11 +33,6 @@ func _apply_olympus_look() -> void:
 	var blocks: MultiMeshInstance3D = get_node_or_null("Blocks") as MultiMeshInstance3D
 	if blocks != null and blocks.multimesh != null:
 		var mm: MultiMesh = blocks.multimesh
-		var box_mesh: BoxMesh = mm.mesh as BoxMesh
-		if box_mesh != null and box_mesh.material is StandardMaterial3D:
-			var stone := box_mesh.material as StandardMaterial3D
-			stone.roughness = OlympusLook.ROCK_ROUGHNESS
-			stone.metallic = 0.0
 		for i: int in mm.instance_count:
 			var origin: Vector3 = mm.get_instance_transform(i).origin
 			var base_col: Color = mm.get_instance_color(i)

@@ -928,22 +928,23 @@ const _WALLS: Array = [
 ]
 
 
+## The drawn walls of a seed: every mesh's place, points and colors, fallen blocks too.
 func _wall_signature(world_seed: int) -> String:
 	var allow: Callable = VallesHub.wall_foot_allows(world_seed)
+	var holder := Node3D.new()
 	var parts: PackedStringArray = []
 	for w: Array in _WALLS:
-		for run: Dictionary in VallesLook.wall_plan(w[1], VallesLook.WALL_HEIGHT_M, world_seed, w[2]):
-			var voxels: Dictionary[Vector3i, Color] = run["voxels"]
-			var h: int = voxels.size()
-			for cell: Vector3i in voxels:
-				h = (h * 31 + cell.x * 7 + cell.y * 13 + cell.z * 17 + int(voxels[cell].r * 255.0)) & 0x7fffffff
-			parts.append(str(h))
-		for block: Dictionary in VallesLook.fallen_plan(w[0], w[1], world_seed, w[2], w[3], allow):
-			parts.append("%s%s" % [block["cells"], block["at"]])
+		var wall: Node3D = VallesLook.add_band_wall(holder, w[0], w[1], VallesLook.WALL_HEIGHT_M, world_seed, w[2], w[3], allow)
+		for mi: MeshInstance3D in wall.find_children("*", "MeshInstance3D", true, false):
+			var arrays: Array = mi.mesh.surface_get_arrays(0)
+			parts.append("%s%s %d %d" % [mi.name, mi.position, hash(arrays[Mesh.ARRAY_VERTEX]), hash(arrays[Mesh.ARRAY_COLOR])])
+	holder.free()
 	return ",".join(parts)
 
 
 func test_the_same_seed_builds_the_same_walls_and_another_seed_differs() -> String:
+	if _wall_signature(1210).count("FallenBlock") < 5:
+		return "The walls to compare have no fallen blocks."
 	if _wall_signature(1210) != _wall_signature(1210):
 		return "The same seed drew two different canyon walls."
 	if _wall_signature(1210) == _wall_signature(77):
@@ -952,32 +953,44 @@ func test_the_same_seed_builds_the_same_walls_and_another_seed_differs() -> Stri
 
 
 func test_a_wall_stays_inside_its_old_footprint_and_is_not_a_flat_box() -> String:
+	var problem: String = ""
+	var holder := Node3D.new()
 	for w: Array in _WALLS:
-		var size: Vector2 = w[1]
-		var tops: Dictionary = {}
-		for run: Dictionary in VallesLook.wall_plan(size, VallesLook.WALL_HEIGHT_M, 1210, w[2]):
-			var voxels: Dictionary[Vector3i, Color] = run["voxels"]
-			for cell: Vector3i in voxels:
-				var z_hi: float = -size.y * 0.5 + float(cell.z + 1) * VallesLook.WALL_VOXEL_M.z
-				if cell.x < 0 or cell.y < 0 or cell.z < 0:
-					return "A wall voxel is below the footprint's lower bound at %s." % cell
-				var x_hi: float = float(cell.x + 1) * VallesLook.WALL_VOXEL_M.x
-				if z_hi > size.y * 0.5 + VallesLook.WALL_OFFSET_M + 0.001 or x_hi > size.x + 0.001:
-					return "A wall voxel leaves the old footprint at %s." % cell
-				if float(cell.y + 1) * VallesLook.WALL_VOXEL_M.y > VallesLook.WALL_HEIGHT_M + 0.001:
-					return "A wall voxel is taller than the old wall."
-				var col := Vector2i(cell.x, cell.z)
-				tops[col] = maxi(int(tops.get(col, 0)), cell.y)
-				if voxels[cell].is_equal_approx(VallesLook.SALT_WHITE):
-					return "A wall voxel is flat salt white."
-			if voxels.is_empty():
-				return "A wall run is empty."
-		var distinct: Dictionary = {}
-		for col: Vector2i in tops:
-			distinct[tops[col]] = true
-		if distinct.size() < 5:
-			return "A wall is a flat slab (%d distinct column tops)." % distinct.size()
-	return ""
+		var wall: Node3D = VallesLook.add_band_wall(holder, w[0], w[1], VallesLook.WALL_HEIGHT_M, 1210, w[2], w[3])
+		for run: String in ["Run0", "Run1"]:
+			if problem == "":
+				problem = _run_problem(wall.get_node_or_null(run) as MeshInstance3D, w[1], w[3])
+				problem = problem if problem == "" else "Wall %d, %s: %s" % [w[2], run, problem]
+	holder.free()
+	return problem
+
+
+## One drawn side of a wall: inside the footprint, a stepped crest, and no salt white on top.
+func _run_problem(run: MeshInstance3D, size: Vector2, side: float) -> String:
+	if run == null or run.mesh.get_surface_count() == 0:
+		return "A wall run is empty."
+	var arrays: Array = run.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = run.transform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var tops: Dictionary[int, int] = {}
+	for i: int in points.size():
+		var p: Vector3 = points[i]
+		var out: float = p.z * side
+		if absf(p.x) > size.x * 0.5 + 0.001 or out < -size.y * 0.5 - 0.001 or out > size.y * 0.5 + VallesLook.WALL_OFFSET_M + 0.001:
+			return "It leaves the old footprint at %s." % p
+		# The crest waves a little around the wall's height.
+		if p.y < -0.001 or p.y > VallesLook.WALL_HEIGHT_M + 0.4:
+			return "It is too tall or below the floor at %s." % p
+		var column: int = roundi(p.x * 1000.0)
+		if not tops.has(column) or p.y > points[tops[column]].y:
+			tops[column] = i
+	var heights: Dictionary[int, bool] = {}
+	for i: int in tops.values():
+		heights[roundi(points[i].y * 20.0)] = true
+		var tone: Color = colors[i]
+		if absf(tone.r - VallesLook.WALL_CAP.r) + absf(tone.g - VallesLook.WALL_CAP.g) + absf(tone.b - VallesLook.WALL_CAP.b) > 0.02:
+			return "The crest is %s, not the weathered rock tone, at %s." % [tone, points[i]]
+	return "" if heights.size() >= 5 else "It is a flat slab (%d distinct crest heights)." % heights.size()
 
 
 func test_fallen_blocks_stay_within_the_wall_ends_and_inside_the_nominal_face() -> String:
@@ -1002,18 +1015,34 @@ func test_fallen_blocks_stay_within_the_wall_ends_and_inside_the_nominal_face() 
 
 
 func test_a_notch_never_cuts_the_rearmost_layer_of_a_wall_run() -> String:
-	var everything: Array[Dictionary] = [{ "xlo": -1.0, "xhi": 100.0, "zlo": -1.0, "zhi": 100.0, "h": 5.0 }]
+	# One block over the whole wall's foot, so every cross section is notched as deep as it goes.
+	var size := Vector2(14.0, 1.2)
+	var everything: Array[Dictionary] = [{"cells": Vector3i(40, 12, 2), "colour": VallesLook.CLAY_RED, "salt": 1, "at": Vector3(0.0, 2.4, 0.0)}]
 	for side: float in [1.0, -1.0]:
-		for run: Dictionary in VallesLook.wall_plan(Vector2(14.0, 1.2), VallesLook.WALL_HEIGHT_M, 1210, 1, everything, side):
-			var voxels: Dictionary[Vector3i, Color] = run["voxels"]
-			var found: bool = false
-			for cell: Vector3i in voxels:
-				if cell.y == 0:
-					found = true
-					if (side > 0.0 and cell.z > 1) or (side < 0.0 and cell.z < 3):
-						return "A fully carved run kept a front-layer foot cell at %s." % cell
-			if not found:
-				return "A fully carved wall run lost its rearmost layer (floor side %.0f)." % side
+		var wall := Node3D.new()
+		VallesStrata.build(wall, size, VallesLook.WALL_HEIGHT_M, 1210, 2, side, everything)
+		var face := wall.get_node("Run0") as MeshInstance3D
+		var points: PackedVector3Array = face.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var solid := TriangleMesh.new()
+		solid.create_from_faces(face.mesh.get_faces())
+		wall.free()
+		var foot: int = 0
+		for p: Vector3 in points:
+			if p.y > 0.81:  # the notch ends at the lowest shelf
+				continue
+			foot += 1
+			var left: float = p.z * side + size.y * 0.5
+			if left > 0.3:
+				return "A fully carved wall kept a front layer %.2f meters thick at %s." % [left, p]
+			if left < 0.1:
+				return "A notch cut into the rearmost layer at %s (floor side %.0f)." % [p, side]
+		if foot == 0:
+			return "A fully carved wall lost its foot (floor side %.0f)." % side
+		for step: int in 70:
+			var x: float = -6.9 + step * 0.2
+			for y: float in [0.1, 0.5, 0.9]:
+				if solid.intersect_segment(Vector3(x, y, side * 3.0), Vector3(x, y, side * -3.0)).is_empty():
+					return "A notch cut a hole through the wall at %.1f, %.1f (floor side %.0f)." % [x, y, side]
 	return ""
 
 
