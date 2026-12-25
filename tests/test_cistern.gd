@@ -331,6 +331,23 @@ func test_a_full_plot_for_a_day_does_not_empty_it_on_current_numbers() -> String
 	return "" if level > 0.0 else "With the current numbers a full plot must not empty it in a day (revisit the pause if they change)."
 
 
+func test_the_glass_is_a_dark_slot_in_a_cream_frame() -> String:
+	var gauge := CisternGauge.new()
+	gauge._ready()
+	var frame := gauge.get_child(0) as MeshInstance3D
+	var slot := gauge.get_child(1) as MeshInstance3D
+	var around: Color = (frame.material_override as StandardMaterial3D).albedo_color
+	var inside: Color = (slot.material_override as StandardMaterial3D).albedo_color
+	var wide: Vector3 = frame.mesh.get_aabb().size
+	var narrow: Vector3 = slot.mesh.get_aabb().size
+	gauge.free()
+	if not around.is_equal_approx(CisternGauge.CuteProps.CREAM) or not inside.is_equal_approx(CisternGauge.SLOT_COLOR):
+		return "The frame is %s and the slot %s" % [around, inside]
+	if wide.x <= narrow.x or wide.y <= narrow.y:
+		return "The frame (%s) does not surround the slot (%s)" % [wide, narrow]
+	return ""
+
+
 func test_the_glass_is_big_enough_to_read() -> String:
 	if CisternGauge.SLOT_SIZE.x < 0.5 or CisternGauge.SLOT_SIZE.y < 1.2:
 		return "The glass must be at least 0.5 m wide and 1.2 m tall, got %s" % CisternGauge.SLOT_SIZE

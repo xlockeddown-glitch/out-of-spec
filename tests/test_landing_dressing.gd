@@ -190,6 +190,34 @@ func test_posts_keep_their_tops_and_reach_the_dug_ground() -> String:
 	return result
 
 
+func test_a_stretched_gantry_post_keeps_its_trims_their_own_size() -> String:
+	var found: Dictionary[String, Vector4] = LandingDressing.parts()
+	var dressing: LandingDressing = _dressed()
+	var plain := MeshInstance3D.new()
+	LandingDressing.CuteProps.column(plain, LandingDressing.GANTRY_HEIGHT_M,
+			LandingDressing.GANTRY_POST_M * 1.65, LandingDressing.CuteProps.INK)
+	_nodes.append(plain)
+	var dug: Dictionary[Vector2i, int] = _cells_under(found["gantry_west"], 3)
+	dressing.settle(dug)
+	var post := dressing.get_node("Gantry/Post_west") as MeshInstance3D
+	var problem: String = ""
+	if post.scale.y < 1.2:
+		problem = "The dug post is not stretched (%.2f), so this checks nothing" % post.scale.y
+	elif post.get_child_count() != plain.get_child_count() or plain.get_child_count() == 0:
+		problem = "The post has %d trims, a new one %d" % [post.get_child_count(), plain.get_child_count()]
+	else:
+		var half: float = LandingDressing.GANTRY_HEIGHT_M * 0.5
+		for i: int in plain.get_child_count():
+			var fresh := plain.get_child(i) as Node3D
+			var trim := post.get_child(i) as Node3D
+			var tall: float = trim.scale.y * post.scale.y
+			var from_end: float = (half - absf(trim.position.y)) * post.scale.y
+			if absf(tall - fresh.scale.y) > 0.001 or absf(from_end - (half - absf(fresh.position.y))) > 0.001:
+				problem = "Trim %d is %.2f times its size, %.2f m from the post's end" % [i, tall / fresh.scale.y, from_end]
+	_cleanup()
+	return problem
+
+
 func test_a_post_reaches_one_dug_cell_under_its_middle() -> String:
 	# One 2 m cell dug under the west post's middle: a post under 1 m wide must
 	# still find that low ground, not only its corners' (review round 2).

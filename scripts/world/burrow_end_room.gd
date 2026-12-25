@@ -191,28 +191,31 @@ func _red_lamp() -> void:
 func _bay(i: int) -> void:
 	var side: float = -1.0 if i < BAY_X.size() else 1.0
 	var bay: Node3D = _named("Bay%d" % (i + 1), Vector3(BAY_X[i % BAY_X.size()], 0, side * BAY_Z))
-	_box(bay, Vector3(0, SOIL_TOP_M - SOIL_M * 0.5, 0), Vector3(BAY_M - 0.2, SOIL_M, BAY_M - 0.2), SOIL).name = "Soil"
+	# The plain block only says where the soil is and is never drawn. What is seen is the uneven bed.
+	var soil: MeshInstance3D = _box(bay, Vector3(0, SOIL_TOP_M - SOIL_M * 0.5, 0), Vector3(BAY_M - 0.2, SOIL_M, BAY_M - 0.2), SOIL)
+	soil.name = "Soil"
+	soil.visible = false
+	MoonProps.place(bay, "Mound", DeepFittings.soil(), Vector3.ZERO).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# One frame, used six times. It is turned so that its front is at the walk.
 	_put(bay, "bay", "Glass").rotation.y = 0.0 if side > 0.0 else PI
 	# A tried bed shows turned earth. A right one has the burrow's mouth and its name on a tag.
 	var dug := Node3D.new()
 	dug.name = "Dug"
 	bay.add_child(dug)
-	_box(dug, Vector3(-0.7, SOIL_TOP_M + 0.08, 0), Vector3(1.3, 0.16, 1.1), SOIL.lightened(0.18))
-	_box(dug, Vector3(-0.7, SOIL_TOP_M + 0.17, 0), Vector3(0.45, 0.02, 0.4), DARK)
+	MoonProps.place(dug, "Burrow", DeepFittings.dug(), Vector3(BurrowHomes.START.x, SOIL_TOP_M, BurrowHomes.START.y))
 	var tag := Node3D.new()
 	tag.name = "Tag"
 	# Keep the post and its shadow off the line in both rows of beds.
 	tag.position = Vector3(-0.95, SOIL_TOP_M, -1.85)
 	bay.add_child(tag)
-	_box(tag, Vector3(0, 0.3, 0), Vector3(0.08, 0.6, 0.08), WOOD)
+	MoonProps.place(tag, "Post", DeepFittings.post(WOOD), Vector3.ZERO)
 	# At the back edge and low: behind the young, and a person on the walk still shows over it.
 	var board := Node3D.new()
 	board.name = "Board"
 	board.position = Vector3(0.65, 0.59, 0.05)
 	board.rotation_degrees.x = -15.0
 	tag.add_child(board)
-	_box(board, Vector3.ZERO, Vector3(3.0, 1.06, 0.06), WOOD.darkened(0.35))
+	MoonProps.place(board, "Plate", DeepFittings.board(Vector2(3.0, 1.06), WOOD.darkened(0.35), WOOD.lightened(0.3)), Vector3.ZERO)
 	_words(board, Substrates.species_name(BurrowSoil.KINDS[i]), Vector3(0, 0, 0.05), 0.0064, 2.9)
 	(board.get_child(-1) as Label3D).line_spacing = -20.0  # Two lines on a low board.
 

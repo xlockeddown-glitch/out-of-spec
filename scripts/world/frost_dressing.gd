@@ -28,11 +28,6 @@ const APPROACH_LENGTH_M: float = 12.0
 ## Kept open to each side of where a player stands before the Quiet House's door, m [PLACEHOLDER].
 const DOOR_CLEAR_M: float = 4.0
 const ROCK_COLOR := Color(0.82, 0.9, 0.96)
-## The classic look's cubes: across a rock, and the side of a pool's or heave's square in metres [PLACEHOLDER].
-const ROCK_CELLS: int = 12
-const PATCH_CELL_M: float = 0.2
-## How far down the edge squares reach, into the ground.
-const PATCH_SKIRT_M: float = 0.3
 
 enum Kind { ROCK, HEAVE, RIDGE, POOL, VENT, BOULDERS }
 
@@ -44,14 +39,13 @@ const RADII: Array[Vector2] = [
 	Vector2(0.55, 1.15), Vector2(1.4, 2.9), Vector2(1.9, 3.3),
 	Vector2(1.5, 2.8), Vector2(0.7, 1.2), Vector2(1.6, 2.6),
 ]
-const BOULDER_MODELS: Array[String] = ["boulder_a", "boulder_b", "boulder_c", "boulder_d"]
 
 class Layout:
 	var rocks: Array[Vector4] = []
 	var features: Array[Dictionary] = []
 	var feet: Dictionary[String, Rect2] = {}
 
-## [PLACEHOLDER] The cute patches from the middle out: share of the outline, height, m, dullness, and how lumpy.
+## [PLACEHOLDER] The patches from the middle out: share of the outline, height, m, dullness, and how lumpy.
 const POOL_RINGS: Array[Vector4] = [
 	Vector4(0.0, 0.03, 0.0, 0.0), Vector4(0.42, 0.03, 0.0, 0.0), Vector4(0.66, 0.035, 0.0, 0.0), Vector4(0.70, 0.05, 1.0, 0.5),
 	Vector4(0.76, 0.17, 1.0, 1.0), Vector4(0.84, 0.22, 1.0, 1.0), Vector4(0.92, 0.13, 1.0, 1.0), Vector4(0.98, -0.06, 1.0, 0.0),
@@ -398,10 +392,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_landmarks.settle(dug)
 
 
-## A ball 2 m across: cubes in the classic look, round in the cute one.
+## A round ball 2 m across.
 static func _rock_mesh() -> Mesh:
-	if not CuteLook.enabled():
-		return VoxelShapes.ball(2.0, ROCK_CELLS)
 	var mesh := SphereMesh.new()
 	mesh.radius = 1.0
 	mesh.height = 2.0
@@ -424,14 +416,11 @@ func _add_feature(feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
 			var patch := MeshInstance3D.new()
 			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var material := StandardMaterial3D.new()
-			var pool: bool = feature["kind"] == Kind.POOL
-			material.roughness = 0.16 if pool else 0.92
 			material.vertex_color_use_as_albedo = true
 			material.vertex_color_is_srgb = true
-			if CuteLook.enabled():
-				# Smooth ice, dull snow: the patch's own mesh says which is which.
-				material.roughness = 1.0
-				material.roughness_texture = _wet_to_dull()
+			# Smooth ice, dull snow: the patch's own mesh says which is which.
+			material.roughness = 1.0
+			material.roughness_texture = _wet_to_dull()
 			patch.material_override = material
 			node.add_child(patch)
 		Kind.RIDGE:
@@ -473,21 +462,15 @@ func _add_feature(feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
 			puffs.position.y = mound.scale.y * 5.0
 		Kind.BOULDERS:
 			var count: int = 4 + roll % 5
-			var cute := CuteLook.enabled()
 			for i: int in count:
 				var variation: int = SurfaceScatter.cell_hash(roll, i, 0, LAYOUT_SALT)
 				var distance: float = shape.z * lerpf(0.44, 0.73, float(variation & 255) / 255.0)
 				var offset := Vector2.from_angle(angle + TAU * float(i) / float(count)) * distance
 				var size_roll := float((variation >> 16) & 255) / 255.0
-				var boulder: Node3D
-				if cute:
-					var size := shape.z * lerpf(0.15, 0.24, size_roll)
-					var snow := Color("#E7F6FF") if variation & 256 else Color("#C4E4EF")
-					boulder = LandmarkDressing.primitive(node, "sphere", Vector3(1.0, 0.83, 0.78) * size,
-						Vector3.ZERO, snow)
-				else:
-					var file: String = BOULDER_MODELS[(variation >> 8) % BOULDER_MODELS.size()]
-					boulder = LandmarkDressing.model(node, file, shape.z * lerpf(0.009, 0.014, size_roll))
+				var size := shape.z * lerpf(0.15, 0.24, size_roll)
+				var snow := Color("#E7F6FF") if variation & 256 else Color("#C4E4EF")
+				var boulder: Node3D = LandmarkDressing.primitive(node, "sphere", Vector3(1.0, 0.83, 0.78) * size,
+					Vector3.ZERO, snow)
 				boulder.position = _offset(offset)
 				boulder.rotation.y = float(variation % 32) * TAU / 32.0
 	_seat_feature(node, feature, dug)
@@ -513,7 +496,7 @@ func _seat_feature(node: Node3D, feature: Dictionary, dug: Dictionary[Vector2i, 
 	if kind == Kind.VENT:
 		node.position.y = Terrain.height(at, dug) - 0.11
 		return
-	var sink := 0.025 if kind == Kind.BOULDERS and CuteLook.enabled() else 0.11
+	var sink := 0.025 if kind == Kind.BOULDERS else 0.11
 	for prop: Node3D in node.get_children():
 		var point := at + Vector2(prop.position.x, prop.position.z)
 		prop.position.y = Terrain.height(point, dug) - sink
@@ -540,45 +523,7 @@ static func _ground_patch(shape: Vector4, roll: int, pool: bool, dug: Dictionary
 		var radius: float = shape.z * lerpf(0.64, 0.98, float(noise & 255) / 255.0)
 		outline.append(Vector2.from_angle(TAU * float(i) / SIDES) * radius)
 	var at := Vector2(shape.x, shape.y)
-	if CuteLook.enabled():
-		return _soft_patch(at, outline, pool, dug)
-	return _stepped_patch(at, outline, pool, dug)
-
-
-## The same outline in square steps: a heave rises in three, and a pool lies inside a white rim.
-static func _stepped_patch(at: Vector2, outline: PackedVector2Array, pool: bool, dug: Dictionary[Vector2i, int]) -> ArrayMesh:
-	const ICE := Color(0.33, 0.58, 0.69)
-	const PALE_ICE := Color(0.45, 0.69, 0.79)
-	const SNOW := Color(0.87, 0.94, 0.97)
-	const SHADED_SNOW := Color(0.77, 0.86, 0.92)
-	var tops: Dictionary[Vector2i, float] = {}
-	var tints: Dictionary[Vector2i, Color] = {}
-	var cache: Dictionary[Vector2i, float] = {}
-	var reach: float = 0.0
-	for corner: Vector2 in outline:
-		reach = maxf(reach, corner.length())
-	var cells: int = ceili(reach / PATCH_CELL_M)
-	for x: int in range(-cells, cells):
-		for z: int in range(-cells, cells):
-			var middle: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * PATCH_CELL_M
-			# How far out this square is, as a share of the way to the edge.
-			var turn: float = fposmod(middle.angle(), TAU) / TAU * outline.size()
-			var side: int = int(turn) % outline.size()
-			var edge: float = lerpf(outline[side].length(), outline[(side + 1) % outline.size()].length(), turn - floorf(turn))
-			var share: float = middle.length() / edge
-			if share > 1.0:
-				continue
-			var cell := Vector2i(x, z)
-			var lift: float
-			if pool:
-				var rim: bool = share > 0.82
-				lift = 0.12 if rim else 0.06
-				tints[cell] = SNOW if rim else (PALE_ICE if SurfaceScatter.cell_hash(0, x, z, LAYOUT_SALT) % 8 == 0 else ICE)
-			else:
-				lift = 0.18 if share < 0.45 else (0.12 if share < 0.76 else 0.06)
-				tints[cell] = SNOW if share < 0.76 else SHADED_SNOW
-			tops[cell] = RoadSurface.ground_m(at + middle, dug, cache) + lift
-	return VoxelShapes.columns(tops, tints, PATCH_CELL_M, PATCH_SKIRT_M)
+	return _soft_patch(at, outline, pool, dug)
 
 
 ## Round each seeded corner with a quadratic arc between the adjacent midpoints.
@@ -740,14 +685,7 @@ func _build_landmarks() -> void:
 	var pole := Node3D.new()
 	pole.rotation_degrees.z = -12.0
 	mast.add_child(pole)
-	var cap: MeshInstance3D
-	if CuteLook.enabled():
-		cap = _cute_mast(pole)
-	else:
-		LandmarkDressing.primitive(pole, "box", Vector3(0.4, PROBE_MAST_HEIGHT_M, 0.4),
-			Vector3.UP * (PROBE_MAST_HEIGHT_M * 0.5), Color(0.27, 0.31, 0.34), 0.0)
-		cap = LandmarkDressing.primitive(pole, "box", Vector3(0.65, 0.36, 0.65),
-			Vector3.UP * PROBE_MAST_HEIGHT_M, Color(0.95, 0.48, 0.19), 0.0)
+	var cap: MeshInstance3D = _mast(pole)
 	cap.name = "Cap"
 	var glow := cap.material_override.duplicate() as StandardMaterial3D
 	glow.emission_enabled = true
@@ -762,13 +700,13 @@ func _build_landmarks() -> void:
 		var rock: Node3D = _landmarks.place(label, feet[label])
 		rock.rotation.y = float(i) * 1.7
 		var height: float = 1.2 + float(i % 3) * 0.23
-		LandmarkDressing.primitive(rock, "rock", Vector3(1.25, height, 1.6),
+		LandmarkDressing.primitive(rock, "sphere", Vector3(1.25, height, 1.6),
 			Vector3(-0.49, 0.22, 0.0), ROCK_COLOR)
-		LandmarkDressing.primitive(rock, "rock", Vector3(1.0, height * 0.76, 1.45),
+		LandmarkDressing.primitive(rock, "sphere", Vector3(1.0, height * 0.76, 1.45),
 			Vector3(0.55, 0.16, -0.12), Color(0.67, 0.77, 0.83))
 
 
-static func _cute_mast(pole: Node3D) -> MeshInstance3D:
+static func _mast(pole: Node3D) -> MeshInstance3D:
 	const CORAL := Color("#F4874C")
 	const TEAL := Color("#46757B")
 	LandmarkDressing.primitive(pole, "cylinder", Vector3(0.46, PROBE_MAST_HEIGHT_M - 0.3, 0.46),

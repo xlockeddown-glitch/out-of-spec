@@ -1,7 +1,7 @@
 class_name LandingDressing
 extends Node3D
 ## The shuttle pad and its terminal at the Landing Field (docs/design/biomes.md
-## section 6, step 12): a flat concrete slab with edge lights, a small gantry over
+## section 6, step 12): a flat cream slab with edge lights, a small gantry over
 ## the way in and a terminal post with a screen beside it. Scene dressing built the
 ## same on every machine from the constants below: nothing saved, nothing sent.
 ## The edge lights are emissive heads (no OmniLight), dark until the Landing
@@ -35,8 +35,8 @@ const GANTRY_X_M: float = 3.0
 const GANTRY_POST_M: float = 0.4
 const GANTRY_HEIGHT_M: float = 5.0
 const GANTRY_BEAM_M: float = 0.35
-## In the cute look the hubs' round pad lies on the slab, this much of its size: it reaches the
-## slab's edges, and leaves the corners.
+## The hubs' round pad lies on the slab, this much of its size: it reaches the slab's edges,
+## and leaves the corners.
 const DECK_SCALE: float = SLAB_HALF_M / MoonLook.CUTE_PAD_RADIUS_M
 ## A built thing keeps this far (plus its own half-width) from a built thing, a
 ## rock or a fissure, and from a lamp.
@@ -63,7 +63,7 @@ var _terminal_post: MeshInstance3D
 var _screen: MeshInstance3D
 var _click_shape: CollisionShape3D
 var _slab: MeshInstance3D
-## The round pad on the slab, or null in the classic look.
+## The round pad on the slab, or null if its model is missing.
 var _deck: Node3D
 var _gantry: Node3D
 var _terminal: Node3D
@@ -269,15 +269,6 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		_lit_material.emission_enabled = true
 		_lit_material.emission = Color(1.0, 0.7, 0.3)
 		_lit_material.emission_energy_multiplier = 2.5
-	var concrete: StandardMaterial3D
-	if CuteLook.enabled():
-		concrete = CuteLook.cream_pad(SLAB_HALF_M)
-	else:
-		concrete = StandardMaterial3D.new()
-		concrete.albedo_texture = VoxelLook.pad_texture(SLAB_HALF_M, Color(0.56, 0.52, 0.48), 1)
-		concrete.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		concrete.roughness = 0.95
-		VoxelLook.pad_mapping(concrete, SLAB_HALF_M)
 	var screen_material := StandardMaterial3D.new()
 	screen_material.albedo_color = Color(0.1, 0.4, 0.38)
 	screen_material.emission_enabled = true
@@ -289,7 +280,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_slab.name = "Slab"
 	var slab_mesh := BoxMesh.new()
 	slab_mesh.size = Vector3(SLAB_HALF_M * 2.0, SLAB_THICKNESS_M, SLAB_HALF_M * 2.0)
-	slab_mesh.material = concrete
+	slab_mesh.material = CuteLook.cream_pad(SLAB_HALF_M)
 	_slab_mesh = slab_mesh
 	_slab.mesh = slab_mesh
 	add_child(_slab)
@@ -317,40 +308,23 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_gantry = Node3D.new()
 	_gantry.name = "Gantry"
 	for key: String in ["gantry_west", "gantry_east"]:
-		var post := VoxelRock.prop("counter", Vector3(GANTRY_POST_M, GANTRY_HEIGHT_M, GANTRY_POST_M), PROP_STEEL)
+		var post := MeshInstance3D.new()
 		post.name = "Post_" + key.trim_prefix("gantry_")
 		post.position = Vector3(found[key].x, 0.0, found[key].y)
+		CuteProps.column(post, GANTRY_HEIGHT_M, GANTRY_POST_M * 1.65, CuteProps.INK)
 		_gantry.add_child(post)
 		_posts.append(post)
-	var beam := VoxelRock.prop("counter", Vector3(GANTRY_X_M * 2.0 + GANTRY_POST_M, GANTRY_BEAM_M, GANTRY_POST_M), PROP_STEEL)
+	var beam := MeshInstance3D.new()
 	beam.name = "Beam"
 	beam.position = Vector3(0.0, 0.0, GANTRY_Z_M)
+	CuteProps.header(beam, GANTRY_X_M * 2.0 + GANTRY_POST_M, GANTRY_POST_M, CuteProps.CORAL)
 	_gantry.add_child(beam)
 	_beam = beam
-	if CuteLook.enabled():
-		for post: MeshInstance3D in _posts:
-			CuteProps.column(post, GANTRY_HEIGHT_M, GANTRY_POST_M * 1.65, CuteProps.INK)
-		CuteProps.header(beam, GANTRY_X_M * 2.0 + GANTRY_POST_M, GANTRY_POST_M, CuteProps.CORAL)
 	add_child(_gantry)
 	# The terminal: a post, a screen on its north face and a clickable box.
 	_terminal = Node3D.new()
 	_terminal.name = "Terminal"
-	if CuteLook.enabled():
-		_build_cute_kiosk(screen_material)
-	else:
-		_terminal_post = VoxelRock.prop("station", Vector3(TERMINAL_HALF.x * 2.0, TERMINAL_HEIGHT_M, TERMINAL_HALF.y * 2.0), PROP_STEEL)
-		_terminal_post.name = "Kiosk"
-		_terminal.add_child(_terminal_post)
-		var screen := MeshInstance3D.new()
-		screen.name = "Screen"
-		var screen_mesh := BoxMesh.new()
-		screen_mesh.size = Vector3(TERMINAL_HALF.x * 2.0 - 0.1, 0.55, 0.05)
-		screen_mesh.material = screen_material
-		screen.mesh = screen_mesh
-		screen.position = Vector3(0.0, 0.0, -TERMINAL_HALF.y - 0.05)
-		screen.rotation_degrees = Vector3(12.0, 0.0, 0.0)
-		_screen = screen
-		_terminal.add_child(screen)
+	_build_kiosk(screen_material)
 	terminal_click = Clickable.new()
 	terminal_click.name = "TerminalClick"
 	terminal_click.collision_layer = 8
@@ -378,7 +352,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 
 
 ## The barrel stretches with the ground. The display stays just below the canopy.
-func _build_cute_kiosk(screen_material: StandardMaterial3D) -> void:
+func _build_kiosk(screen_material: StandardMaterial3D) -> void:
 	const TEAL := Color("#397577")
 	const APRICOT := Color("#F58C50")
 	var barrel := CylinderMesh.new()
@@ -446,12 +420,11 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 		_larder_crate.position = Vector3(CRATE_AT.x, Terrain.height(CRATE_AT, dug), CRATE_AT.y)
 
 
-## Stretches the voxel post between the ground and its fixed top.
+## Stretches a post between the ground and its fixed top; its trims keep their own height.
 func _seat(post: MeshInstance3D, foot: float, top: float, height: float) -> void:
 	post.position.y = (top + foot) * 0.5
 	post.scale.y = (top - foot) / height
-	if CuteLook.enabled():
-		CuteProps.hold_trims(post, height)
+	CuteProps.hold_trims(post, height)
 
 
 ## Lights the pad when the Landing Field is open, dark otherwise, and refreshes the Larder crate.
@@ -493,7 +466,7 @@ func slab_top_now() -> float:
 	return _slab.position.y + _slab_mesh.size.y * 0.5
 
 
-## Where the shuttle stands: on the round pad in the cute look, else on the slab.
+## Where the shuttle stands: on the round pad, or on the slab if the pad's model is missing.
 func deck_now() -> Vector3:
 	var up: float = MoonLook.CUTE_PAD_TOP_M * DECK_SCALE if _deck != null else 0.0
 	return Vector3(SLAB_AT.x, slab_top_now() + up, SLAB_AT.y)
@@ -511,7 +484,6 @@ const CARGO_Z_M: Array[float] = [99.0, 103.0, 107.0]
 const TANK_SPOTS: Array[Vector2] = [Vector2(12, 95), Vector2(12, 98)]
 const POST_SPOTS: Array[Vector2] = [Vector2(-5.5, 93), Vector2(5.5, 95), Vector2(-5.5, 108), Vector2(5.5, 108)]
 const TAXI_YELLOW := Color(0.86, 0.64, 0.25)
-const PROP_STEEL := Color(0.32, 0.34, 0.36) # [PLACEHOLDER]
 ## [PLACEHOLDER] Voxel props standing in for the old flat crates, drums and lamp posts.
 const CARGO_FILES: PackedStringArray = ["harvest_crate", "ore_sorting_skip", "shipping_pallet"]
 const CARGO_VOXEL_M: Array[float] = [0.18, 0.13, 0.13]

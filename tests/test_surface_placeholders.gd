@@ -2,7 +2,26 @@ extends RefCounted
 ## Slice 313: irregular stones, voxel landing props, crust, decals, crystal fissures.
 
 ## These measure the classic look's voxel props; the cute ones are round.
-const CLASSIC_TESTS: Array[String] = ["test_landing_props_are_not_plain_primitives", "test_cooled_flow_is_a_crust_not_a_flat_colour"]
+# The model each landing prop shows and how large it stands, in meters to a voxel.
+const LANDING_MODELS: Dictionary[String, Array] = {
+	"Generator": ["woodlands_generator", Vector3(0.2, 0.2, 0.2)],
+	"PumpingEngine": ["city_farm_pumping_engine", Vector3(0.2, 0.2, 0.2)],
+	"ScrapHeap": ["env_old_lander_debris", Vector3(0.12, 0.12, 0.12)],
+	"ScrapCargo": ["ore_sorting_skip", Vector3(0.13, 0.13, 0.13)],
+	"ScrapTank": ["sub_sump_cistern", Vector3(0.13, 0.13, 0.13)],
+	"Tank_0": ["water_cistern", Vector3(0.08, 0.08, 0.08)],
+	"Tank_1": ["twin_column_air_dryer", Vector3(0.12, 0.12, 0.12)],
+	"Cargo_0_0": ["harvest_crate", Vector3(0.18, 0.18, 0.18)],
+	"Cargo_0_1": ["shipping_pallet", Vector3(0.13, 0.13, 0.13)],
+	"Cargo_0_2": ["ore_sorting_skip", Vector3(0.13, 0.13, 0.13)],
+	"Cargo_1_0": ["ore_sorting_skip", Vector3(0.13, 0.13, 0.13)],
+	"Cargo_1_1": ["harvest_crate", Vector3(0.18, 0.18, 0.18)],
+	"Cargo_1_2": ["shipping_pallet", Vector3(0.13, 0.13, 0.13)],
+	"LightPost_0": ["plateau_weather_mast", Vector3(0.07, 0.15, 0.08)],
+	"LightPost_1": ["plateau_weather_mast", Vector3(0.07, 0.15, 0.08)],
+	"LightPost_2": ["plateau_weather_mast", Vector3(0.07, 0.15, 0.08)],
+	"LightPost_3": ["plateau_weather_mast", Vector3(0.07, 0.15, 0.08)],
+}
 
 
 func test_stone_meshes_match_the_seed() -> String:
@@ -66,22 +85,41 @@ func test_stone_blocks_are_not_cubes() -> String:
 func test_landing_props_are_not_plain_primitives() -> String:
 	var dressing := LandingDressing.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(dressing)
-	var labels: PackedStringArray = ["Tank_0", "Tank_1", "ScrapHeap", "ScrapCargo", "ScrapTank", "LightPost_0"]
-	for x: int in LandingDressing.CARGO_X_M.size():
-		for z: int in LandingDressing.CARGO_Z_M.size():
-			labels.append("Cargo_%d_%d" % [x, z])
-	var problem := ""
-	for label: String in labels:
-		var piece: Node = dressing.get_node_or_null("Landmarks/" + label)
-		if piece == null or _only_primitives(piece):
-			problem = "%s is still only boxes and cylinders" % label
-			break
-	for path: String in ["Terminal/Kiosk", "Gantry/Beam", "Gantry/Post_west", "Gantry/Post_east"]:
-		var prop := dressing.get_node(path) as MeshInstance3D
-		if problem.is_empty() and (prop == null or not prop.mesh is ArrayMesh):
-			problem = "%s has no voxel mesh" % path
+	var problem: String = _landing_problem(dressing)
 	dressing.free()
 	return problem
+
+
+func _landing_problem(dressing: LandingDressing) -> String:
+	var feet: Dictionary[String, Rect2] = LandingDressing.landmark_footprints()
+	for label: String in feet:
+		# The approach dashes are paint on the ground.
+		if not label.begins_with("Taxi_") and not LANDING_MODELS.has(label):
+			return "%s is not in this test's list" % label
+	for label: String in LANDING_MODELS:
+		var piece := dressing.get_node_or_null("Landmarks/" + label) as Node3D
+		if piece == null or _only_primitives(piece):
+			return "%s is still only boxes and cylinders" % label
+		var model := piece.get_child(0) as Node3D
+		if model.scene_file_path.get_file() != "%s.glb" % LANDING_MODELS[label][0]:
+			return "%s shows %s" % [label, model.scene_file_path]
+		var turn: float = 25.0 if label == "ScrapTank" else 0.0
+		if model.position != Vector3.ZERO or not model.scale.is_equal_approx(LANDING_MODELS[label][1]) or absf(model.rotation_degrees.z - turn) > 0.01:
+			return "%s's model stands wrong: %s" % [label, model.transform]
+		if not Vector2(piece.position.x, piece.position.z).is_equal_approx(feet[label].get_center()):
+			return "%s left its footprint" % label
+	for path: String in ["Terminal/Kiosk", "Gantry/Post_west", "Gantry/Post_east"]:
+		var post := dressing.get_node_or_null(path) as MeshInstance3D
+		if post == null or not post.mesh is CylinderMesh:
+			return "%s is not a round column" % path
+		# A bare cylinder has no trims; these have at least four, all of them round.
+		var trims: Array[Node] = post.find_children("*", "MeshInstance3D", true, false)
+		if trims.size() < 4 or trims.any(func(trim: Node) -> bool: return (trim as MeshInstance3D).mesh is BoxMesh):
+			return "%s is a bare cylinder or has square trims" % path
+	var beam := dressing.get_node_or_null("Gantry/Beam") as MeshInstance3D
+	if beam == null or not beam.mesh is ArrayMesh or beam.find_children("*", "MeshInstance3D", true, false).size() < 10:
+		return "Gantry/Beam is a bare box"
+	return ""
 
 
 func test_arch_clutter_is_not_a_tan_box() -> String:
@@ -112,26 +150,53 @@ func test_decals_are_not_flat_discs() -> String:
 func test_cooled_flow_is_a_crust_not_a_flat_colour() -> String:
 	var dressing := BasaltDressing.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(dressing)
-	var flow := dressing.get_node("Landmarks/CooledFlow").get_child(0) as MeshInstance3D
-	var mat := flow.material_override as StandardMaterial3D
-	var problem := ""
-	if mat == null or mat.emission_enabled:
-		problem = "cooled flow should stay a non-emissive material"
-	elif mat.albedo_texture == null or not mat.vertex_color_use_as_albedo:
-		problem = "cooled flow has no grain texture or rim tint"
-	else:
-		var cols: PackedColorArray = flow.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-		var varied := false
-		for c: Color in cols:
-			if not c.is_equal_approx(cols[0]):
-				varied = true
-				break
-		if cols.size() < 2 or not varied:
-			problem = "cooled flow is a single flat colour"
-		elif dressing.get_node("Landmarks/CooledFlow").get_child_count() < 2:
-			problem = "cooled flow has no rubble relief"
+	var problem: String = _flow_problem(dressing.get_node("Landmarks/CooledFlow") as Node3D)
 	dressing.free()
 	return problem
+
+
+func _flow_problem(piece: Node3D) -> String:
+	for node: Node in piece.find_children("*", "MeshInstance3D", true, false):
+		var drawn := node as MeshInstance3D
+		for i: int in drawn.mesh.get_surface_count():
+			var paint := drawn.get_active_material(i) as BaseMaterial3D
+			if paint != null and paint.emission_enabled:
+				return "cooled flow glows on %s" % drawn.name
+	var flow := piece.get_child(0) as MeshInstance3D
+	var mat := flow.material_override as StandardMaterial3D
+	if mat == null or mat.albedo_texture == null:
+		return "cooled flow has no cobble texture"
+	var pixels: Image = mat.albedo_texture.get_image()
+	var colors: Dictionary[int, bool] = {}
+	var dark: float = 1.0
+	var light: float = 0.0
+	for y: int in range(0, pixels.get_height(), 4):
+		for x: int in range(0, pixels.get_width(), 4):
+			var pixel: Color = pixels.get_pixel(x, y)
+			colors[pixel.to_rgba32()] = true
+			dark = minf(dark, pixel.get_luminance())
+			light = maxf(light, pixel.get_luminance())
+	# Measured: 620 colors, brightness 0.21 to 0.47.
+	if colors.size() < 300 or light - dark < 0.2:
+		return "cooled flow is close to one flat color (%d colors, %.2f to %.2f)" % [colors.size(), dark, light]
+	# The bed lies PAINT_LIFT_M over the ground; measured, 735 stone points stand over 0.1 m, the highest 0.298 m.
+	var high: int = 0
+	var top: float = 0.0
+	for point: Vector3 in (flow.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+		var at: Vector3 = piece.position + point
+		var lift: float = at.y - Terrain.height(Vector2(at.x, at.z), {}, true)
+		high += int(lift > 0.1)
+		top = maxf(top, lift)
+	if high < 600 or top < 0.25 or top > 0.35:
+		return "cooled flow has no stones above its bed (%d high points, top %.2f m)" % [high, top]
+	for i: int in BasaltDressing.FLOW_BITS.size():
+		var bit: Dictionary = BasaltDressing.FLOW_BITS[i]
+		var spot: Vector2 = bit["at"]
+		var ground: float = Terrain.height(Vector2(piece.position.x, piece.position.z) + spot, {}, true) - piece.position.y
+		var model := piece.get_child(i + 1) as Node3D
+		if model.scene_file_path.get_file() != "%s.glb" % bit["file"] or not model.position.is_equal_approx(Vector3(spot.x, ground, spot.y)):
+			return "cooled flow bit %d is %s at %s" % [i, model.scene_file_path, model.position]
+	return ""
 
 
 func test_fissure_crystals_keep_their_stone() -> String:
