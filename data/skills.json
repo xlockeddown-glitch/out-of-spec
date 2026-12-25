@@ -421,7 +421,7 @@
         { "level": 10, "text": "Make basic parts and a stone pickaxe." },
         { "level": 30, "text": "Make a crystal pickaxe and a Crystal Lantern." },
         { "level": 60, "text": "Make pressure fittings, an ice pickaxe and servo housings." },
-        { "level": 99, "text": "Make a crystal chandelier." } ] },
+        { "level": 99, "text": "Make a Crystal Chandelier." } ] },
     { "id": "trading", "display_name": "Trading", "scope": "player", "group": "Social", "training": [
       { "min_level": 1, "xp": 25, "source": "trade_sell_greens" },
       { "min_level": 6, "xp": 40, "source": "trade_buy_stone" },
