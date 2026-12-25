@@ -409,28 +409,19 @@ static func add_walkway(parent: Node3D, at: Vector3, rot_y_deg: float, index: in
 	return holder
 
 
-## The shore of a pool: broken wet rock that slopes under the water, a pale shelf seen through it, a
-## damp margin on the floor, and stones on the bed of a shallow or drained one (visual only).
-static func add_pool_trim(parent: Node3D, box: Rect2, rect: Rect2i, drained: bool, shallow: bool) -> void:
+## The shore of a pool: broken rock that slopes into the water, a pale shallow band seen through it, a damp
+## margin on the floor, stones in groups, and the silt of a drained one (visual only).
+static func add_pool_trim(parent: Node3D, _box: Rect2, rect: Rect2i, drained: bool, shallow: bool) -> void:
 	# The top of the water slab; `parent` hangs three centimeters under the slab's middle.
 	var water: float = parent.position.y + 0.03 + 0.025
 	var clear: Array[Vector2] = []
 	if parent.position.y < -0.1:  # the hub's pool, with the walkway along its edge
 		for spot: Vector3 in WALKWAY_SPOTS:
 			clear.append(Vector2(spot.x, spot.y))
-	_add_shore(parent, [rect], water, not drained, clear, [])
-	if not drained and not shallow:
-		return
-	var bed := CaveRocks.Pile.new(SILT_DAMP)
-	for i: int in 9:
-		var h: int = hash_int(rect.position.x, rect.position.y, 300 + i)
-		var at := Vector3(lerpf(box.position.x + 1.0, box.end.x - 1.0, float(h % 97) / 96.0), water - 0.02,
-				lerpf(box.position.y + 1.0, box.end.y - 1.0, float((h >> 5) % 89) / 88.0))
-		var big: float = 0.24 + 0.09 * float(i % 4)
-		CaveRocks._lay(bed, h % 997, at, Vector3(big * 1.3, big * 0.36, big), POOL_ROCK_TONES[i % 3], CaveRocks.ROUGH)
-	var stones: ArrayMesh = bed.broken()
-	stones.surface_set_material(0, _pool_rock())
-	parent.add_child(TunnelLook.part(stones, Vector3(0, -parent.position.y, 0), null))
+	var down := Vector3(0, -parent.position.y, 0)
+	parent.add_child(TunnelLook.part(PoolShore.mesh(rect, _first_corner(), water, drained, shallow, _rocky(), clear, _pool_rock(), _pool_tint()), down, null))
+	if drained:
+		parent.add_child(TunnelLook.part(PoolShore.bed(rect, _first_corner(), water, _pool_rock()), down, null))
 
 
 ## One shore round the depth's standing water, which is laid out in many slabs. The pools have their own.
@@ -443,21 +434,25 @@ static func add_basin_shore(parent: Node3D, basins: Array, pools: Array) -> void
 	var shore := Node3D.new()
 	shore.name = "BasinShore"
 	parent.add_child(shore)
-	_add_shore(shore, rects, 0.055, true, [], taken)
+	var mesh: ArrayMesh = CaveRocks.shore(_cells_of(rects), _first_corner(), 0.055, POOL_ROCK_TONES, POOL_SHELF, true, _rocky(), _cells_of(taken), [],
+			_pool_rock(), _pool_tint())
+	shore.add_child(TunnelLook.part(mesh, Vector3.ZERO, null))
 
 
-static func _add_shore(parent: Node3D, rects: Array[Rect2i], water: float, wet: bool, clear: Array[Vector2], taken: Array[Rect2i]) -> void:
-	var cells: Array[Vector2i] = _cells_of(rects)
+## Where cell 0, 0 begins, in meters.
+static func _first_corner() -> Vector2:
+	return AquiferDepth.pool_metres({ "rect": Rect2i(0, 0, 1, 1) }).position
+
+
+## The rock cells of the depth the player is in.
+static func _rocky() -> Array[Vector2i]:
 	var rocky: Array[Vector2i] = []
 	var map: PackedStringArray = ZoneDepth.local_layout.get("grid", PackedStringArray()) if ZoneDepth.local_depth > 0 else PackedStringArray()
 	for y: int in map.size():
 		for x: int in map[y].length():
 			if map[y][x] == "#":
 				rocky.append(Vector2i(x, y))
-	var corner: Vector2 = AquiferDepth.pool_metres({ "rect": Rect2i(0, 0, 1, 1) }).position
-	var mesh: ArrayMesh = CaveRocks.shore(cells, corner, water, POOL_ROCK_TONES, POOL_SHELF, wet, rocky, _cells_of(taken), clear,
-			_pool_rock(), _pool_tint())
-	parent.add_child(TunnelLook.part(mesh, Vector3(0, -parent.position.y, 0), null))
+	return rocky
 
 
 static func _cells_of(rects: Array[Rect2i]) -> Array[Vector2i]:
