@@ -162,7 +162,7 @@ func test_chunks_share_one_mesh_for_each_plant_model() -> String:
 func test_a_second_farm_reuses_the_river_and_the_models() -> String:
 	var rivers: Array[Node3D] = [Node3D.new(), Node3D.new()]
 	for river: Node3D in rivers:
-		RiverLook.add_water(river, true)
+		RiverLook.add_water(river)
 	var problem: String = ""
 	if rivers[0].get_child_count() == 0 or rivers[0].get_child_count() != rivers[1].get_child_count():
 		problem = "The second river has other tiles"

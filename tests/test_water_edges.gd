@@ -235,7 +235,7 @@ func test_lake_seam_shore_and_fishing() -> String:
 	if why == "":
 		why = _sections(banks, true)
 	var other := Node3D.new()
-	RiverLook.add_water(other, true)
+	RiverLook.add_water(other)
 	var stones := other.get_node_or_null("LakeStones") as MeshInstance3D
 	if why == "" and (not stones or stones.mesh != river.get_node("LakeStones").mesh):
 		why = "Lake stones rebuilt on second open"
