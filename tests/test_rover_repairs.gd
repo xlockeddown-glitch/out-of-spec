@@ -288,7 +288,7 @@ func test_quest_data_takes_only_own_on_the_repair_counter() -> String:
 	if quest.is_empty():
 		return _end("kestrel_clean_repair is missing.")
 	var step: Dictionary = quest["steps"][0]
-	if step.get("rover") != "own" or step.get("counter") != "repair_rover" or not "your own rover" in str(step.get("text", "")) or not str(step.get("text", "")).begins_with("[PLACEHOLDER] "):
+	if step.get("rover") != "own" or step.get("counter") != "repair_rover" or str(step.get("text", "")) != "Repair your own rover once.":
 		return _end("Kestrel's repair step should count the player's own rover and say so: %s" % step)
 	var shipped: String = QuestEngine.data_problem(quest, character)
 	if shipped != "":

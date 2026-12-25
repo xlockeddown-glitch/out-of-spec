@@ -4145,3 +4145,11 @@ The Pucker Lake quest line is the first to lose its draft tags. Lines that were 
 - `tests/test_pucker_words.gd` keeps the tag out, checks each line's fields, and checks that no hint gives its answer.
 - Notes about tuning numbers in `data/pucker.json` keep the tag, because those numbers are still open. The player never sees them.
 - Odile's everyday talk in `data/character_odile.json` is still a draft, for a later slice.
+
+## 2026-12-24 - Everyday talk is finished (slice 674)
+
+The everyday lines of all fifteen people with a `data/character_*.json` file have lost their draft tags, Odile's too. Lines that were already good kept every word; 61 were made clearer, funnier or more like the person who says them.
+
+- No key, number, mood, reward or story fact changed, and nobody says a line at a new time.
+- `tests/test_character_words.gd` keeps the tag out, checks the fields and percent signs in each line, and lets no two people share a spoken line.
+- Six `_note` lines about writing and tuning keep the tag, because those numbers are still open. The player never sees them.
