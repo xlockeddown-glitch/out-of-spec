@@ -38,6 +38,10 @@ const DECK_STANDS: Dictionary = { "aggie": Vector2(82.5, -47.2), "wendell": Vect
 const RADIO_AT := Vector2(82.8, -46.0)
 const CUP_AT := Vector2(82.8, -50.0)
 const FROST := Color("#a9d8ea")
+## The shaded side of a drift, and the thin frost round it, where the ground begins to show.
+const SNOW_SHADE := Color("#6f97cc")
+const THIN := Color("#b3cbe0")
+const THIN_EDGE := Color("#a792a6")
 const CARBON := Color("#2b2d33")
 const PLANK: Array[Color] = [Color("#c79a63"), Color("#b98a55")]
 const STEEL := Color("#8fa0a6")
@@ -227,6 +231,39 @@ static func _frost_m(at: Vector2) -> float:
 	return 0.036 + 0.12 * beside * smoothstep(-60.0, -58.6, at.y) * (1.0 - smoothstep(-42.2, -40.1, at.y))
 
 
+## One heap: a thin skin of frost that breaks up over the ground, and on it a drift with a round back,
+## steep and blue on the side away from the wind.
+static func _drift(edges: Edges, at: Vector2, half: Vector2, turn: float, room: Rect2) -> void:
+	const AROUND: int = 30
+	const REACH: Array[float] = [0.22, 0.44, 0.60, 0.70, 0.78, 0.90, 1.0]
+	const RISE: Array[float] = [0.98, 0.93, 0.78, 0.36, 0.12, 0.09, 0.0]
+	var lee := Vector2(0.16, 0.2) * half.x
+	for ring: int in REACH.size():
+		for i: int in AROUND:
+			var way := Vector2.from_angle(TAU * i / AROUND)
+			var lobe: float = 0.72 + 0.40 * Edges.wind(at + way * 1.6) + 0.045 * sin(i * 2.7 + at.y) * smoothstep(0.7, 1.0, REACH[ring])
+			var toe: Vector2 = at + (way * half * lobe).rotated(turn)
+			var inside: Rect2 = room.grow(-0.35 * Edges.wind(toe * 2.3))
+			toe = toe.clamp(inside.position, inside.end)
+			var p: Vector2 = (at + lee * (1.0 - REACH[ring])).lerp(toe, REACH[ring])
+			var grain: float = Edges.wind(p * 3.1)
+			var high: float = -0.03 if ring == REACH.size() - 1 else _frost_m(p) * RISE[ring] * (0.88 + 0.12 * grain)
+			var shade: float = smoothstep(-0.2, 0.9, way.rotated(turn).dot(Vector2(0.55, 0.83))) * smoothstep(0.15, 0.5, REACH[ring])
+			var tint: Color = Edges.CAP.lerp(Edges.FROST, 0.35 + 0.35 * grain + 0.4 * REACH[ring]).lerp(SNOW_SHADE, 0.95 * shade)
+			if ring >= 4:
+				tint = [SNOW_SHADE.lerp(THIN, 0.4), THIN.lerp(Edges.FROST, 0.4 * grain), THIN_EDGE][ring - 4]
+			edges.tool.set_color(tint)
+			edges.tool.add_vertex(Vector3(p.x, CuteNearLook._ground_m(p) + high, p.y))
+			var a: int = edges.first + ring * AROUND + i
+			var b: int = edges.first + ring * AROUND + (i + 1) % AROUND
+			for index: int in ([a, b, edges.first + REACH.size() * AROUND] if ring == 0 else [a - AROUND, a, b - AROUND, b - AROUND, a, b]):
+				edges.tool.add_index(index)
+	at += lee
+	edges.tool.set_color(Edges.CAP)
+	edges.tool.add_vertex(Vector3(at.x, CuteNearLook._ground_m(at) + _frost_m(at), at.y))
+	edges.first += REACH.size() * AROUND + 1
+
+
 ## Heaps of frost with bare runs between them, where the wind has cleared the ledge down to its rocks.
 static func _frost_mesh() -> ArrayMesh:
 	const ROOM := Rect2(78.02, -59.98, 7.96, 21.96)
@@ -244,7 +281,7 @@ static func _frost_mesh() -> ArrayMesh:
 		Vector3(78.46, -53.6, 0.34), Vector3(78.5, -52.95, 0.20), Vector3(78.46, -43.7, 0.34), Vector3(78.5, -44.4, 0.22)]
 	var edges := Edges.new()
 	for heap: Vector4 in HEAPS:
-		edges.drift(Vector2(heap.x, heap.y), Vector2(heap.z * 1.2, heap.w * 1.7), 0.5 * (Edges.wind(Vector2(heap.x, heap.y)) - 0.5), _frost_m, ROOM)
+		_drift(edges, Vector2(heap.x, heap.y), Vector2(heap.z * 1.2, heap.w * 1.7), 0.5 * (Edges.wind(Vector2(heap.x, heap.y)) - 0.5), ROOM)
 	edges.iron = Color("#7a4d52")
 	edges.dust = Color("#d3a195")
 	edges.tallest = 0.10
