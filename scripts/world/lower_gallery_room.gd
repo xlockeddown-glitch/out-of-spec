@@ -4,7 +4,8 @@ extends Node3D
 const G := preload("res://scripts/world/lower_gallery.gd")
 const Q := preload("res://scripts/quest/gallery_quests.gd")
 const P := preload("res://scripts/world/maybe_yard_props.gd")
-const ICE := Color("#91daf4")
+const Form := preload("res://scripts/world/gallery_form.gd")
+const ICE := Form.ICE
 const TINT: Array[Color] = [Color("#eb727c"), Color("#66dccc"), Color("#ffd076")]
 static var _scenery: PackedScene
 var scene: WalkAreaScene
@@ -170,6 +171,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 		return _scenery.instantiate() as Node3D
 	var root := Node3D.new()
 	root.name = "Scenery"
+	var art := Form.new()
 	for key: String in G.CELLS:
 		var prop: Node3D = P._group(root, key, area.cell_to_world(G.CELLS[key]))
 		if key.is_valid_int():
@@ -187,15 +189,15 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 				P.solid_box(pit, 2, 2)
 				for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 					if area.char_at(cell + side) != WalkArea.LEDGE:
-						P.box(pit, Vector3(side.x, 0.14, side.y) * 0.96, Vector3(2, 0.52, 0.2), ICE, Vector3(0, side.x * 90, 0))
+						art.pit_edge(at, side, x + y * 3 + side.x)
 			elif area.char_at(cell) == WalkArea.WALL and (x == 0 or y == 0) and rock_top(area, cell) > 2:
-				P.drum(root, at + Vector3.UP * 1.6, 0.65, 4.2, ICE, Vector3(0, 0, 6), 0.03)
+				art.cluster(at + Vector3.UP * rock_top(area, cell), x + y * 7)
 	for end: Vector2i in [G.UP, G.OUT]:
 		var ramp := P._group(root, "Slope" if end == G.UP else "Slide", area.cell_to_world(end))
 		P.box(ramp, Vector3(0, 0.2, 0), Vector3(1.88, 0.6, 1.3), P.WOOD, Vector3(0, 0, -23))
 		for z: float in [-0.67, 0.67]:
 			P.box(ramp, Vector3(0, 0.35, z), Vector3(1.9, 0.7, 0.12), P.BRASS, Vector3(0, 0, -23))
-	JoinedParts.solid(root)
+	art.join(root)
 	for child: Node in root.find_children("*", "", true, false):
 		child.owner = root
 	_scenery = PackedScene.new()
