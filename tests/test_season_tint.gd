@@ -1,8 +1,5 @@
 extends RefCounted
-## Slice 315: spring, summer and autumn read clearly apart by ground tint and sky; winter is unchanged.
-
-## The cute look keeps one sky all year.
-const CLASSIC_TESTS: Array[String] = ["test_day_night_writes_the_season_sky"]
+## Slice 315: spring, summer and autumn read clearly apart by ground tint; the sky keeps its colors all year.
 
 const TINTED: Array[StringName] = [&"spring", &"summer", &"autumn"]
 const MIN_GROUND_GAP: float = 0.25
@@ -86,40 +83,119 @@ func test_sky_table_has_no_winter_and_hands_out_copies() -> String:
 	return ""
 
 
-## Drives DayNight's sky update on a bare node (no tree): season colours go on, winter restores the
-## scene's own, and a held storm look is left alone.
-func test_day_night_writes_the_season_sky() -> String:
-	var env_node := WorldEnvironment.new()
-	env_node.environment = Environment.new()
-	env_node.environment.sky = Sky.new()
-	var mat := ProceduralSkyMaterial.new()
-	env_node.environment.sky.sky_material = mat
-	var winter_top: Color = mat.sky_top_color
-	var dn := DayNight.new()
-	dn.environment_node = env_node
-	dn._default_sky_top = mat.sky_top_color
-	dn._default_sky_horizon = mat.sky_horizon_color
-	dn._has_default_sky = true
+const SKY := Color("#82BCEC")
+const HORIZON := Color("#FFC9A3")
+## A day in each season.
+const DAYS: Dictionary[StringName, int] = {&"spring": 3, &"summer": 10, &"autumn": 17, &"winter": 24}
+
+
+## The sun over a sky of its own, in the tree.
+func _sun(sky: ProceduralSkyMaterial) -> DayNight:
+	var world := WorldEnvironment.new()
+	world.environment = Environment.new()
+	world.environment.sky = Sky.new()
+	world.environment.sky.sky_material = sky
+	var sun := DayNight.new()
+	sun.environment_node = world
+	sun.add_child(world)
+	(Engine.get_main_loop() as SceneTree).root.add_child(sun)
+	return sun
+
+
+## The sky's colors are the same in every season and at every hour. A held storm look is left alone, and
+## what it leaves behind is painted over.
+func test_the_sky_keeps_its_colors_all_year() -> String:
+	var sky := ProceduralSkyMaterial.new()
+	var own: Color = sky.sky_top_color
 	var held_days: float = GameClock.elapsed_days
-	var result: String = ""
-	GameClock.elapsed_days = 2.5 # day 3: spring
-	dn._update_season_sky()
-	if mat.sky_top_color != EnvScatter.sky_season(&"spring")[&"sky_top"]:
-		result = "spring sky not written"
-	GameClock.elapsed_days = 9.5 # day 10: summer
-	StormLook.sky_held = true
-	dn._update_season_sky()
+	var held_look: bool = StormLook.sky_held
 	StormLook.sky_held = false
-	if result == "" and mat.sky_top_color != EnvScatter.sky_season(&"spring")[&"sky_top"]:
-		result = "sky written while a storm look held it"
-	dn._update_season_sky()
-	if result == "" and mat.sky_top_color != EnvScatter.sky_season(&"summer")[&"sky_top"]:
-		result = "summer sky not written after the hold ended"
-	GameClock.elapsed_days = 23.5 # day 24: winter
-	dn._update_season_sky()
-	if result == "" and mat.sky_top_color != winter_top:
-		result = "winter did not restore the scene sky"
+	var sun: DayNight = _sun(sky)
+	var result: String = ""
+	for season: StringName in DAYS:
+		for hour: float in [0.0, 6.0, 12.0, 19.0]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(DAYS[season], hour)
+			if EnvScatter.season_for_day(GameClock.get_day_index()) != season:
+				result = "Day %d is not in %s" % [DAYS[season], season]
+			sun._process(0.0)
+			if sky.sky_top_color != SKY or sky.sky_horizon_color != HORIZON:
+				result = "The sky in %s at %.0f h is %s over %s" % [season, hour, sky.sky_top_color, sky.sky_horizon_color]
+		sky.sky_top_color = Color.BLACK
+		StormLook.sky_held = true
+		sun._process(0.0)
+		StormLook.sky_held = false
+		if sky.sky_top_color != Color.BLACK:
+			result = "sky written while a storm look held it"
+		sun._process(0.0)
+		if sky.sky_top_color != SKY:
+			result = "The sky did not come back after the hold in %s" % season
 	GameClock.elapsed_days = held_days
-	dn.free()
-	env_node.free()
+	StormLook.sky_held = held_look
+	# The scene's own colors come back a frame after it has gone: run what it left for that frame now.
+	var frame: Signal = (Engine.get_main_loop() as SceneTree).process_frame
+	var before: Array[Callable] = []
+	for link: Dictionary in frame.get_connections():
+		before.append(link["callable"])
+	sun.get_parent().remove_child(sun)
+	for link: Dictionary in frame.get_connections():
+		if not link["callable"] in before:
+			(link["callable"] as Callable).call()
+	if result == "" and sky.sky_top_color != own:
+		result = "The scene's own sky did not come back"
+	sun.free()
+	return result
+
+
+## Noon is bright and near white, dusk low and orange, night dim and blue, in every season.
+func test_the_daylight_varies_under_that_sky() -> String:
+	var held_days: float = GameClock.elapsed_days
+	var sun: DayNight = _sun(ProceduralSkyMaterial.new())
+	var result: String = ""
+	for season: StringName in DAYS:
+		# Hour, energy of the light, its color, brightness of the sky.
+		for row: Array in [[12.0, 1.0, Color(1.0, 0.936, 0.835), 1.0], [19.4, 0.282, Color(1.0, 0.637, 0.406), 0.413], [0.0, 0.16, Color(0.55, 0.65, 1.0), 0.40]]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(DAYS[season], row[0])
+			var share: float = UmbraPass.share(GameClock.elapsed_days, sun.post) if row[0] > 0.0 else 1.0
+			sun._process(0.0)
+			var light: Color = sun.light_color
+			var want: Color = row[2]
+			var at: String = "%s at %.1f h" % [season, row[0]]
+			if absf(sun.light_energy - row[1] * share) > 0.01:
+				result = "The light in %s has the energy %.3f" % [at, sun.light_energy]
+			if maxf(absf(light.r - want.r), maxf(absf(light.g - want.g), absf(light.b - want.b))) > 0.01:
+				result = "The light in %s is %s, not %s" % [at, light, want]
+			if absf(sun.environment_node.environment.background_energy_multiplier - row[3] * share) > 0.01:
+				result = "The sky in %s has the energy %.3f" % [at, sun.environment_node.environment.background_energy_multiplier]
+	GameClock.elapsed_days = held_days
+	sun.get_parent().remove_child(sun)
+	sun.free()
+	return result
+
+
+## The ground's own material gets each season's tint as the day comes, and the shader leans the ground to it.
+func test_each_season_tints_the_built_ground() -> String:
+	# As written in the season table (sRGB; the alpha is how far the ground leans).
+	var written: Dictionary[StringName, Color] = {
+		&"spring": Color(0.36, 0.70, 0.28, 0.45), &"summer": Color(0.95, 0.68, 0.26, 0.42),
+		&"autumn": Color(0.64, 0.26, 0.10, 0.55), &"winter": Color(0.86, 0.91, 1.0, 0.38),
+	}
+	var held_days: float = GameClock.elapsed_days
+	var ground := TerrainGround.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/ground.gdshader") as Shader
+	ground.material = mat
+	(Engine.get_main_loop() as SceneTree).root.add_child(ground)
+	var result: String = ""
+	for season: StringName in DAYS:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(DAYS[season], 12.0)
+		ground._process(0.0)
+		var want: Color = written[season].srgb_to_linear()
+		var got: Variant = (ground.material as ShaderMaterial).get_shader_parameter("season_tint")
+		if not got is Color or not (got as Color).is_equal_approx(Color(want.r, want.g, want.b, written[season].a)):
+			result = "In %s the ground is tinted %s" % [season, got]
+	GameClock.elapsed_days = held_days
+	ground.get_parent().remove_child(ground)
+	ground.free()
+	if result == "" and not mat.shader.code.contains("ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a * 0.25);"):
+		result = "The painted field no longer leans to the season's tint"
 	return result

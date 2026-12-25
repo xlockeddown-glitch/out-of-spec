@@ -8,7 +8,7 @@ const MIN_APART: float = 0.06
 
 
 func _seen(id: StringName) -> Color:
-	return TerrainGround.ground_colour(id, false) * TerrainGround.GROUND_BASE
+	return TerrainGround.ground_colour(id) * TerrainGround.GROUND_BASE
 
 
 func _is_green(c: Color) -> bool:
@@ -39,8 +39,15 @@ func test_the_open_ground_is_red_brown_basalt_dark_frost_pale() -> String:
 	var badlands: Color = _seen(&"badlands")
 	if not (badlands.r > badlands.g * 1.3 and badlands.g > badlands.b):
 		return "Badlands ground is not red-brown"
-	if _seen(&"basalt_ridge").get_luminance() > 0.06:
+	# Dark for this land: under 0.1, and the darkest of all.
+	var basalt: float = _seen(&"basalt_ridge").get_luminance()
+	if basalt > 0.1:
 		return "Basalt ground is not dark"
+	for id: StringName in BiomeData.ids():
+		if id != &"basalt_ridge" and _seen(id).get_luminance() < basalt * 1.4:
+			return "%s ground is nearly as dark as the basalt" % id
+		if id != &"frost_flats" and _seen(id).get_luminance() > _seen(&"frost_flats").get_luminance() * 0.9:
+			return "%s ground is nearly as pale as the frost" % id
 	if _seen(&"frost_flats").get_luminance() < 0.3:
 		return "Frost ground is not pale"
 	return ""
@@ -51,26 +58,15 @@ func test_the_farm_green_fades_into_the_rust_without_a_step() -> String:
 	ground._ready()
 	var fail: String = ""
 	var green_at: int = 0
-	# Read the built tints. The path network's roads cross every row out of the farm, and
-	# their paint is meant to step, so compare only neighbours that are both off the paint.
-	var paint_m: float = BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M + Terrain.CELL_M
+	# Read the built tints, one a metre. The roads are the shader's paint alone, so no step is left out.
 	var last: Color = ground._tints[ground._index(0, 3)]
-	var last_painted: bool = BiomeData.road_gap(Vector2(0, 3)) < paint_m
-	var compared: int = 0
 	for x: int in range(1, 60):
-		# The tints are per vertex, one a metre.
 		var here: Color = ground._tints[ground._index(x, 3)]
-		var painted: bool = BiomeData.road_gap(Vector2(x, 3)) < paint_m
 		if _is_green(here):
 			green_at = x
-		if not painted and not last_painted:
-			compared += 1
-			if absf(here.r - last.r) + absf(here.g - last.g) + absf(here.b - last.b) > 0.12:
-				fail = "The ground steps by more than 0.12 between %d m and %d m" % [x - 1, x]
+		if absf(here.r - last.r) + absf(here.g - last.g) + absf(here.b - last.b) > 0.12:
+			fail = "The ground steps by more than 0.12 between %d m and %d m" % [x - 1, x]
 		last = here
-		last_painted = painted
-	if compared < 40:
-		fail = "Only %d steps of the transect are off the road paint" % compared
 	if green_at < 15:
 		fail = "The green ends %d m from the farm middle" % green_at
 	if _is_green(last):
