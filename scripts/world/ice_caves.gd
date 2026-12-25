@@ -137,7 +137,7 @@ func _build_ice_hazards() -> void:
 	_slick = IceSlick.slick_cells(GameState.world_seed, _built_depth, _built_day)
 	var grid: PackedStringArray = ZoneDepth.local_layout["grid"]
 	for cell: Vector2i in _slick:
-		IceLook.add_slick_patch(_decor, TunnelRock.at_in(grid, cell))
+		IceLook.add_slick_patch(_decor, TunnelRock.at_in(grid, cell), cell, _slick)
 
 
 ## The host's own rover rolling onto a slick cell: the host decides the skid (GameState.ice_rolled
