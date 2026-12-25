@@ -67,6 +67,8 @@ static func lay(root: Node3D, area: WalkArea, grate: Material) -> void:
 		_show(root, "CrawlCracks", made.cracks, TunnelLook.glow_mat(area.theme.accent, 1.5))
 	if made.has("grate"):
 		_show(root, "CrawlGrate", made.grate, grate)
+	if area.id == ElevatorRooms.LOBBY_ID:
+		ElevatorLobby.lay(root)
 
 
 ## One rounded stone about 1 m wide, for TunnelRock's floors.
