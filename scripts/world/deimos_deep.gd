@@ -217,7 +217,6 @@ func _build_deck(day: int) -> void:
 	floor_body.add_child(floor_shape)
 	_deck_root.add_child(floor_body)
 
-	var drum_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_HAB_BODY)
 	var cell_m: float = DeimosDepth.CELL_M
 	var wall_h: float = DeimosDepth.WALL_HEIGHT_M
 
@@ -230,7 +229,7 @@ func _build_deck(day: int) -> void:
 				var at: Vector3 = DeimosDepth.cell_to_world(cell)
 				# Occasional tidy storage drum on a full-height bulkhead (decor, zero colliders).
 				if y < DeimosDepth.HEIGHT - 1 and (x + y) % 5 == 0:
-					_deck_root.add_child(TunnelLook.part(TunnelLook.cylinder(0.32, 0.90), at + Vector3(0.0, wall_h + 0.45, 0.0), drum_mat))
+					_deck_root.add_child(TunnelLook.part(DeepFittings.canister(), at + Vector3(0.0, wall_h + 0.45, 0.0), null))
 				var body := StaticBody3D.new()
 				body.collision_layer = 1
 				var shape := CollisionShape3D.new()
