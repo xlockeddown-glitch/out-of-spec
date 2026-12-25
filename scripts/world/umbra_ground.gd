@@ -115,7 +115,7 @@ func _scatter() -> void:
 		# A few pebbles lie anywhere.
 		if stony(at) < (0.15 if flat else rng.randf_range(0.0, 0.9)) and (flat or laid % 6 != 0):
 			continue
-		if _crowded(at, wide):
+		if _crowded(at, wide) or _slopes(at, wide):
 			continue
 		_put(SLAB if flat else PEBBLE, at, wide, rng)
 		rocks[-1].tall = minf(rocks[-1].tall, LOW_M)
@@ -130,6 +130,15 @@ func _fits(at: Vector2, wide: float) -> bool:
 func _crowded(at: Vector2, wide: float) -> bool:
 	for other: Rock in rocks:
 		if at.distance_to(other.at) < (wide + other.wide) * 0.95:
+			return true
+	return false
+
+
+## True where the ground falls away under a stone, whose low side would stand up too high.
+func _slopes(at: Vector2, wide: float) -> bool:
+	var top: float = UmbraStonePlace.height(at, _post)
+	for k: int in 6:
+		if top - UmbraStonePlace.height(at + Vector2.from_angle(TAU * k / 6.0) * wide, _post) > 0.03:
 			return true
 	return false
 
