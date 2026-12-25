@@ -37,6 +37,8 @@ const SQUARE_CHECK_S: float = 0.5
 ## What Glitches.corners() last said here. The farm day it was last told is GameState.corners_told_day.
 var _corners: String = ""
 var _soil := FieldSoil.new()
+## The soil tiles' top over their cell's middle.
+var _soil_top: float = 0.0
 var _any_square: bool = false
 
 
@@ -46,6 +48,7 @@ func _ready() -> void:
 	elif mesh_library == null:
 		mesh_library = _build_greybox_library()
 	_soften_soil_tiles()
+	_soil.build_clods(self, map_to_local(Vector3i.ZERO).y + _soil_top)
 	_cute_border()
 	_fill_plot()
 	GameState.crops_changed.connect(refresh_crops)
@@ -105,6 +108,7 @@ func _on_soil_tilled(cell: Vector3i) -> void:
 		set_cell_item(cell, Tile.SOIL_TILLED)
 		_soil.mark(cell, true)
 		_soil.show_cells()
+		_soil.lay_clods(cell)
 		tile_changed.emit(cell, Tile.SOIL_TILLED)
 
 
@@ -119,6 +123,7 @@ func _fill_plot() -> void:
 			set_cell_item(tilled as Vector3i, Tile.SOIL_TILLED)
 	for cell: Vector3i in get_used_cells():
 		_soil.mark(cell, get_cell_item(cell) == Tile.SOIL_TILLED)
+		_soil.lay_clods(cell)
 	_soil.show_cells()
 	refresh_crops()
 
@@ -280,6 +285,7 @@ func _soften_soil_tiles() -> void:
 		mesh_library.set_item_mesh_cast_shadow(id, RenderingServer.SHADOW_CASTING_SETTING_OFF)
 		# Tops just over the ground, so tyres and boots stand on the soil, not in it.
 		_soil_drop_m = CuteLook.SOIL_DROP_M
+		_soil_top = bounds.end.y - _soil_drop_m
 		mesh_library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, bounds.get_center() + Vector3.DOWN * _soil_drop_m))
 
 ## One batch of flattened clay patches, stones and fanned leaves outside the plot.

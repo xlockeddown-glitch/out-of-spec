@@ -58,6 +58,8 @@ uniform sampler2D tilled_cells : filter_nearest, repeat_disable, hint_default_bl
 uniform float soil_top = 0.1;
 uniform float furrow_m = 0.075;
 uniform float packed_m = 0.034;
+// [PLACEHOLDER] How much darker the border between two cells is at most.
+uniform float border_hint = 0.24;
 // How far the drawn land is let down where the field covers it, so it doesn't show in the furrows. Only play sets it.
 uniform float under_field_m = 0.0;
 
@@ -158,8 +160,23 @@ vec3 farm_mottle(vec2 at, vec3 soil) {
 	return soil * mix(vec3(0.91, 0.87, 0.90), vec3(1.06, 1.12, 1.04), ochre);
 }
 
+// How far `at` is from the nearest edge between two plates of cracked soil, m.
+float dry_crack(vec2 at) {
+	const float PLATE_M = 0.78;
+	vec2 p = at / PLATE_M;
+	vec2 home = floor(p);
+	vec2 best = vec2(8.0);
+	for (int i = 0; i < 9; i++) {
+		vec2 cell = home + vec2(float(i % 3), float(i / 3)) - 1.0;
+		float seed = cell_hash(cell + 17.0);
+		float far = length(cell + 0.15 + 0.7 * vec2(fract(seed * 57.0), fract(seed * 191.0)) - p);
+		best = far < best.x ? vec2(far, best.x) : vec2(best.x, min(best.y, far));
+	}
+	return 0.5 * PLATE_M * (best.y - best.x);
+}
+
 // Soil nobody has worked yet: dry and packed.
-vec3 packed_soil(vec2 at) {
+vec3 packed_soil(vec2 at, float pixel) {
 	vec2 q = at / 15.0 + vec2(37.4, 91.7);
 	vec2 warp = vec2(value_noise(q * 0.8 + vec2(3.1, 7.7)), value_noise(q * 0.8 + vec2(11.3, 2.9)));
 	q += (warp - 0.5) * 1.8;
@@ -174,7 +191,22 @@ vec3 packed_soil(vec2 at) {
 	float pass_a = at.y + 4.3 - 0.23 * at.x - 0.85 * sin(at.x * 0.39);
 	float pass_b = at.x - 4.8 + 0.34 * at.y + 1.1 * sin(at.y * 0.31);
 	float rut = min(abs(abs(pass_a) - 0.65), abs(abs(pass_b) - 0.65));
-	return soil * (1.0 - 0.09 * (1.0 - smoothstep(0.035, 0.21, rut)));
+	soil *= 1.0 - 0.09 * (1.0 - smoothstep(0.035, 0.21, rut));
+
+	// Bleached where it dried out most, and there it has cracked into plates.
+	float dry = smoothstep(0.50, 0.74, 0.7 * value_noise(at * 0.38 + 71.0) + 0.3 * value_noise(at * 1.6 + 23.0));
+	soil = mix(soil, soil_rose.rgb * vec3(1.10, 1.02, 0.86), 0.30 * dry);
+	float thin = dry_crack(at + 0.16 * (vec2(value_noise(at * 2.3), value_noise(at * 2.3 + 9.0)) - 0.5));
+	float line = 1.0 - smoothstep(0.012, 0.045 + 0.6 * pixel, thin);
+	return soil * (1.0 - 0.34 * dry * line * (1.0 - smoothstep(0.05, 0.12, pixel)));
+}
+
+// The soft, broken trace of the border between two cells, 0 to 1. [PLACEHOLDER] widths.
+float worn_border(vec2 at) {
+	vec2 off = 1.0 - 2.0 * abs(fract(at / 2.0) - 0.5);
+	off += 0.05 * (value_noise(at * 2.1 + 40.0) - 0.5);
+	float near = 1.0 - smoothstep(0.01, 0.13, min(off.x, off.y));
+	return near * mix(0.40, 1.0, smoothstep(0.35, 0.62, value_noise(at * 1.15 + 55.0)));
 }
 
 // Turned soil: moist and dark down in the furrow, drier and crumbly on the ridge. [PLACEHOLDER] shades.
@@ -182,7 +214,7 @@ vec3 turned_soil(vec2 at, float high, float pixel) {
 	vec3 soil = farm_mottle(at, mix(soil_tilled.rgb, soil_brown.rgb, 0.2));
 	float crumbs = (value_noise(at * 13.0) - 0.5) * (1.0 - smoothstep(0.03, 0.09, pixel));
 	float dry = smoothstep(0.15, 0.95, high + 0.45 * crumbs);
-	return soil * mix(vec3(0.60, 0.58, 0.62), vec3(1.16, 1.10, 1.02), dry) * (1.0 + 0.30 * crumbs);
+	return soil * mix(vec3(0.62, 0.60, 0.64), vec3(1.36, 1.27, 1.14), dry) * (1.0 + 0.30 * crumbs);
 }
 
 // How far `at` lies inside the tilled cells (m, up to 1), or below 0 how far outside them. `cell` is the cell it is in.
@@ -331,6 +363,15 @@ void vertex() {
 				NORMAL = normalize(vec3(NORMAL.x * worked, NORMAL.y, NORMAL.z * worked));
 				// No row is quite straight.
 				VERTEX.z += 0.11 * (value_noise(vec2(at.x * 0.55, at.y * 0.2) + 19.0) - 0.5) * worked;
+			} else {
+				// Low swells, and a worn border that comes and goes, so that no two cells are alike.
+				vec2 off = 1.0 - abs(at - middle);
+				float inner = smoothstep(0.0, 0.5, min(off.x, off.y));
+				float swell = value_noise(at * 0.8 + 63.0);
+				vec2 rise = vec2(value_noise((at + vec2(0.2, 0.0)) * 0.8 + 63.0), value_noise((at + vec2(0.0, 0.2)) * 0.8 + 63.0)) - swell;
+				low -= 0.020 * inner * swell;
+				float trace = 0.5 * smoothstep(0.35, 0.62, value_noise(at * 1.15 + 55.0));
+				NORMAL = normalize(vec3(NORMAL.xz * trace - 0.45 * rise, NORMAL.y).xzy);
 			}
 			VERTEX.y = soil_top - low - sunk;
 		}
@@ -374,7 +415,8 @@ void fragment() {
 		float margin = tilled_margin(at, field_cell);
 		float crumbled = margin + 0.34 * (value_noise(at * 2.9) - 0.5) + 0.26 * (value_noise(at * 8.0 + 5.0) - 0.5);
 		float turned = smoothstep(-0.05, 0.06 + pixel, crumbled);
-		ALBEDO = mix(packed_soil(at), turned_soil(at, mix(0.55, ridge, smoothstep(0.0, 0.4, margin)), pixel), turned);
+		ALBEDO = mix(packed_soil(at, pixel), turned_soil(at, mix(0.55, ridge, smoothstep(0.0, 0.4, margin)), pixel), turned);
+		ALBEDO *= 1.0 - border_hint * worn_border(at);
 		vec2 lumps = vec2(value_noise(at * 1.9), value_noise(at * 1.9 + 31.7)) - 0.5;
 		vec2 crumbs = (vec2(value_noise(at * 7.0), value_noise(at * 7.0 + 31.7)) - 0.5) * (1.0 - smoothstep(0.04, 0.12, pixel));
 		NORMAL = normalize((VIEW_MATRIX * vec4(leaned(up, 0.10 * lumps + 0.30 * turned * crumbs), 0.0)).xyz);

@@ -17,6 +17,10 @@ const WORN_M: float = 0.012
 ## How far the drawn land under the plot is let down, so that it doesn't show in the furrows. Its collider stays. [PLACEHOLDER]
 const LAND_DOWN_M: float = 0.17
 
+## Clods and pebbles in each cell: crumbs down in the furrows of a tilled one, pressed into a packed one. [PLACEHOLDER]
+const CLODS_A_CELL: int = 3
+const _CLOD_COLORS: Array[Color] = [Color("#C98358"), Color("#B56A45"), Color("#D79A70"), Color("#A67468")]
+
 const _TILLED_X: Array[float] = [-1.0, -0.72, -0.3, 0.3, 0.72, 1.0]
 const _PACKED_XZ: Array[float] = [-1.0, -0.86, -0.62, -0.2, 0.2, 0.62, 0.86, 1.0]
 const _STEPS_A_ROW: int = 8
@@ -24,6 +28,10 @@ const _STEPS_A_ROW: int = 8
 ## Red is 1 where a cell is tilled, one pixel a cell of GameState.PLOT.
 var texture: ImageTexture
 var _picture: Image
+## One batch for the whole plot, or null outside play. A tilled cell's own few are moved, no other's.
+var clods: MultiMeshInstance3D
+var _grid: GridMap
+var _top: float = 0.0
 
 
 func _init() -> void:
@@ -95,3 +103,57 @@ static func tile_mesh(tilled: bool, size: Vector3) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+## Adds the clods to `grid`. `top` is the height of the tiles' top in it. They lie nowhere until lay_clods().
+func build_clods(grid: GridMap, top: float) -> void:
+	var shape := SphereMesh.new()
+	shape.radius = 0.5
+	shape.height = 1.0
+	shape.radial_segments = 6
+	shape.rings = 2
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	shape.material = material
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	batch.mesh = shape
+	batch.instance_count = GameState.PLOT.get_area() * CLODS_A_CELL
+	clods = MultiMeshInstance3D.new()
+	clods.name = "FieldClods"
+	clods.multimesh = batch
+	clods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grid = grid
+	_top = top
+	grid.add_child(clods)
+
+
+## Lays the clods of one cell as its soil is now.
+func lay_clods(cell: Vector3i) -> void:
+	var at: Vector2i = Vector2i(cell.x, cell.z) - GameState.PLOT.position
+	if clods == null or cell.y != 0 or not Rect2i(Vector2i.ZERO, GameState.PLOT.size).has_point(at):
+		return
+	var tilled: bool = is_marked(cell)
+	var first: int = (at.y * GameState.PLOT.size.x + at.x) * CLODS_A_CELL
+	var middle: Vector3 = _grid.map_to_local(cell)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(cell) + (1 if tilled else 0)
+	# They lie in a loose group, a big one and what broke off it, not strewn evenly.
+	var group := Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6))
+	var row: float = (rng.randi_range(0, ROWS - 1) * 2 - 1.0) / ROWS
+	for i: int in CLODS_A_CELL:
+		var x: float = clampf(group.x + rng.randf_range(-0.3, 0.3), -0.85, 0.85)
+		# In a furrow, against the foot of a ridge.
+		var z: float = clampf(row + rng.randf_range(-0.10, 0.10) if tilled else group.y + rng.randf_range(-0.3, 0.3), -0.85, 0.85)
+		var wide: float = rng.randf_range(0.20, 0.34) if i == 0 else rng.randf_range(0.09, 0.17)
+		var under: float = height_at(tilled, x, z)
+		# Pressed in: its top is never over the tile's.
+		var high: float = minf(under + wide * (0.42 if tilled else 0.16), -0.002)
+		var thick: float = wide * (0.8 if tilled else 0.3)
+		var form := Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(wide, thick, wide * rng.randf_range(0.65, 0.95)))
+		clods.multimesh.set_instance_transform(first + i, Transform3D(form, Vector3(
+				middle.x + x * _grid.cell_size.x * 0.5, _top + high - thick * 0.5, middle.z + z * _grid.cell_size.z * 0.5)))
+		var color: Color = _CLOD_COLORS[rng.randi_range(0, 2 if tilled else 3)].darkened(0.30 if tilled else 0.10)
+		clods.multimesh.set_instance_color(first + i, color.darkened(rng.randf_range(0.0, 0.15)).srgb_to_linear())
