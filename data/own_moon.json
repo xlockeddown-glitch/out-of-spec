@@ -23,7 +23,7 @@
     "host_only": "Only the host signs for the farm.",
     "no_name": "A moon needs a name first.",
     "jar": "%s of %s CR in the jar",
-    "jar_note": "What is in the jar is not in the wallet. Take it out any time before you sign.",
+    "jar_note": "What is in the jar is not in the wallet. Take it out any time before the farm signs.",
     "wait_host": "The jar is full. Waiting for the host to sign.",
     "sign_hint": "The jar is full. Pick your rock, name it and sign.",
     "last_word": "No way back after this. The jar goes to Kestrel, and %s is yours for good.",

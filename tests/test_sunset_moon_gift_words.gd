@@ -110,3 +110,20 @@ func test_each_line_keeps_its_fields() -> String:
 		if _marks(lines[path]) != MARKS.get(path, ""):
 			return "%s has the fields '%s', not '%s'" % [path, _marks(lines[path]), MARKS.get(path, "")]
 	return ""
+
+
+## A person's first line is always the one said on the gift's first morning. The evening before, it was
+## still a scaffold, so that line can't tell of using it then.
+func test_first_lines_fit_the_first_morning() -> String:
+	var seen: int = 0
+	for id: String in StationGifts.ids():
+		var people: Dictionary = StationGifts.row(id)["people"]
+		for who: String in people:
+			var first: String = people[who][0]
+			if StationGifts.said_by(who, {id: {"by": "Ada", "day": 4}}, 5, 1) != first:
+				return "%s doesn't start with their first line about %s" % [who, id]
+			seen += 1
+			for word: String in ["yesterday", "last night", "every day", "keep going", "always"]:
+				if first.to_lower().contains(word):
+					return "%s says '%s' on the first morning of %s" % [who, word, id]
+	return "" if seen >= 10 else "only %d first lines" % seen

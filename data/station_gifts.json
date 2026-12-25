@@ -28,7 +28,7 @@
         { "kind": "lamp", "at": [1.65, 26.75], "size": [0.24, 0.24], "height": 1.9, "turn": 0 }
       ],
       "people": {
-        "bram": ["Sat on your bench last night, Doc. Did nothing at all. I was busy with it for an hour.", "That bench on the Square holds two people and one argument. Lin and I tested it."],
+        "bram": ["That bench on the Square holds two people and one argument. Lin and I tested it.", "Sat on your bench last night, Doc. Did nothing at all. I was busy with it for an hour."],
         "lin": ["There is a bench now. I have sat on it. It did not need a label.", "I read my notebook under your lamp. The light is warm. The notebook did not mind."]
       }
     },
@@ -77,7 +77,7 @@
         { "kind": "shelter", "at": [85.3, 24.95], "size": [2.3, 1.7], "height": 2.4, "turn": 0 }
       ],
       "people": {
-        "roz": ["I waited at the East Post yesterday. I wasn't waiting for anything. There's a kettle.", "Best shelter out east. I'm not saying it's the only one. I'm saying I counted."],
+        "roz": ["Best shelter out east. I'm not saying it's the only one. I'm saying I counted.", "I waited at the East Post yesterday. I wasn't waiting for anything. There's a kettle."],
         "posy": ["A kettle! At the East Post! On my own route! I had a cup. Don't tell the truck."]
       }
     }
