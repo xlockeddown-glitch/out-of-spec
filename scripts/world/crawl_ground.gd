@@ -16,6 +16,8 @@ const LOW_M: float = 0.8
 const RISE_M: float = 0.72
 ## Nobody's middle comes nearer to a wall than this: loose stones lie inside it, m.
 const EDGE_M: float = 0.3
+## Where the rock's far side ends, under the floor, m.
+const FOOT_M: float = -0.3
 const PIT_M: float = 1.1
 const CHASM := Color(0.05, 0.03, 0.03)
 const SHELF := Color(0.85, 0.5, 0.35)
@@ -33,7 +35,6 @@ const AROUND: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vec
 static var _laid: Dictionary[String, Dictionary] = {}
 static var _skins: Dictionary[String, ShaderMaterial] = {}
 static var _pebble: ArrayMesh
-static var _water: StandardMaterial3D
 ## [side of AROUND][j * (SIDES + 1) + i]: how far a point of a cell is from that neighbour, m.
 static var _far: Array[PackedFloat32Array] = []
 
@@ -61,11 +62,13 @@ static func lay(root: Node3D, area: WalkArea, grate: Material) -> void:
 	if made.has("walls"):
 		_show(root, "CrawlWalls", made.walls, CrawlWalls.skin(CrawlWalls.is_vent(area)))
 	if made.has("water"):
-		_show(root, "CrawlWater", made.water, _water_mat())
+		_show(root, "CrawlWater", made.water, CrawlWater.mat())
 	if made.has("cracks"):
 		_show(root, "CrawlCracks", made.cracks, TunnelLook.glow_mat(area.theme.accent, 1.5))
 	if made.has("grate"):
 		_show(root, "CrawlGrate", made.grate, grate)
+	if area.id == ElevatorRooms.LOBBY_ID:
+		ElevatorLobby.lay(root)
 
 
 ## One rounded stone about 1 m wide, for TunnelRock's floors.
@@ -118,16 +121,6 @@ static func _skin(area: WalkArea) -> ShaderMaterial:
 		_skins.clear()
 	_skins[area.id] = made
 	return made
-
-
-static func _water_mat() -> StandardMaterial3D:
-	if _water == null:
-		_water = StandardMaterial3D.new()
-		_water.albedo_color = WalkAreaScene.WATER
-		_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_water.roughness = 0.18
-		_water.vertex_color_use_as_albedo = true
-	return _water
 
 
 # --- What a cell is ---------------------------------------------------------------
@@ -213,10 +206,8 @@ func _build(area: WalkArea) -> Dictionary:
 				rock.append(cell)
 			if kind == WalkArea.RUBBLE:
 				_heap(cell)
-			if kind == "~" or kind == WalkArea.LEDGE and not area.theme.is_empty():
+			if kind == "~" or CrawlWater.is_channel(area, cell):
 				water.append(cell)
-				if kind == WalkArea.LEDGE:
-					_kerb(cell)
 			elif kind != "F" and area.theme.has("cracks") and (x + y) % 3 == 0:
 				cracks.append(cell)
 	if area.id in PLATED:
@@ -225,7 +216,8 @@ func _build(area: WalkArea) -> Dictionary:
 		_rock_field(rock, tops)
 	made.ground = _take()
 	if not water.is_empty():
-		_ripples(water)
+		for cell: Vector2i in water:
+			CrawlWater.sheet(area, cell, area.cell_to_world(cell), _verts, _normals, _tints, _index)
 		made.water = _take()
 	if not cracks.is_empty():
 		for cell: Vector2i in cracks:
@@ -293,6 +285,8 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 			var other: String = _area.char_at(cell + AROUND[side])
 			if (other != WalkArea.WALL) if walled else (other != WalkArea.LEDGE) if pit else (other == WalkArea.WALL):
 				near.append(_far[side])
+		var turn: Vector2i = _outer_corner(cell) if walled else Vector2i.ZERO
+		var face: Vector2i = _open_side(cell) if walled else Vector2i.ZERO
 		for j: int in SIDES + 1:
 			for i: int in SIDES + 1:
 				var spot: int = (cell.y * SIDES + j) * row + cell.x * SIDES + i
@@ -302,6 +296,8 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				var away: float = 2.0
 				for far: PackedFloat32Array in near:
 					away = minf(away, far[j * (SIDES + 1) + i])
+				if turn != Vector2i.ZERO:
+					away = _corner_away(turn, i, j)
 				var big: float = broad.get_noise_2d(at.x, at.z)
 				var small: float = lumps.get_noise_2d(at.x, at.z)
 				var form: float = 0.5 * big + 0.3 * small
@@ -311,11 +307,18 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				if walled:
 					var up: float = smoothstep(0.0, RISE_M, away - 0.16 * clampf(0.5 + small, 0.0, 1.0))
 					var high: float = _top_at(tops, at - corner) * (1.0 + 0.3 * small + 0.25 * big)
-					at.y = lerpf(at.y, high, up) - 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
+					at.y = lerpf(at.y, high, up)
+					if not _open_rock(_area):
+						at.y -= 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
+					else:
+						# The rock's far side comes down to below the floor, however high it stands: no gap under it.
+						at.y = lerpf(at.y, FOOT_M * (1.0 + small), pow(clampf((away - 1.25) / 0.75, 0.0, 1.0), 1.6))
 					light = lerpf(form, at.y, up)
 					tint = own.lightened(clampf(0.18 * up + 0.35 * small, 0.0, 0.36)).darkened(0.35 * (1.0 - smoothstep(0.0, 0.5, up)))
 				elif pit:
-					var down: float = smoothstep(0.0, 0.42, away + 0.1 * small)
+					# A bank that holds water has worn back here and there; a dry ledge breaks off where it is marked.
+					var wet: bool = CrawlWater.is_channel(_area, cell)
+					var down: float = smoothstep(0.0, 0.42, away + 0.1 * small - (CrawlWater.worn(at.x, at.z) if wet else 0.0))
 					var drop: float = 0.65 if _area.id == DeepLockers.ID else PIT_M
 					at.y = lerpf(at.y, -drop * (1.0 + 0.3 * small), down)
 					light = at.y
@@ -330,6 +333,10 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					tint = tint.lightened(clampf(0.22 * form, 0.0, 0.12)).darkened(clampf(-0.3 * form, 0.0, 0.14) + 0.30 * (1.0 - smoothstep(0.0, 0.55, away)))
 				if walled and away > 1.99 and _area.id == MaybeYard.ID:
 					at = _rounded(at, cell)
+				elif turn != Vector2i.ZERO:
+					at = _turned(at, cell, turn, away * (1.0 - _broken(away, small)))
+				elif face != Vector2i.ZERO:
+					at += Vector3(face.x, 0.0, face.y) * away * _broken(away, small)
 				slot[spot] = _verts.size()
 				spots.append(spot)
 				_verts.append(at)
@@ -375,9 +382,14 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				var out := Vector3(cos(turn), 0.0, sin(turn)) * (0.62 if k < 6 else 0.0)
 				_stone(_area.cell_to_world(nook) + out + Vector3.UP * (tops[nook.y * _wide + nook.x] - 0.12), _rng.randf_range(0.42, 0.6), wall_tint.lightened(0.18))
 	for cell: Vector2i in cells:
+		if _wall(_area, cell) and _outer_corner(cell) != Vector2i.ZERO:
+			_corner_stones(cell, _outer_corner(cell), tops[cell.y * _wide + cell.x], wall_tint)
+	for cell: Vector2i in cells:
 		if not _wall(_area, cell):
 			if _area.char_at(cell) == WalkArea.FLOOR:
 				_loose_stones(cell, wall_tint)
+			elif CrawlWater.is_channel(_area, cell):
+				_bank(cell)
 		elif bool(_area.look.get("icicles", false)) and (cell.x * 7 + cell.y * 13) % 3 == 0:
 			var foot: Vector3 = _area.cell_to_world(cell) + Vector3.UP * tops[cell.y * _wide + cell.x] * 0.8
 			for k: int in 3:
@@ -397,6 +409,71 @@ func _rounded(at: Vector3, cell: Vector2i) -> Vector3:
 	if not least.is_finite() or least.length() <= WalkArea.CELL_M:
 		return at
 	return at - least.limit_length(least.length() - WalkArea.CELL_M)
+
+
+## Whether the rock's far side comes down in a broken slope with round corners. Only a crawl's does: the ledges, beams and
+## arches of the other rooms rest on the full rock behind them, and the Maybe yard has corners of its own.
+static func _open_rock(area: WalkArea) -> bool:
+	return area.id.ends_with("_crawl")
+
+
+## The way from an outer corner of the rock to the one floor cell it touches; zero for every other wall cell.
+func _outer_corner(cell: Vector2i) -> Vector2i:
+	var found := Vector2i.ZERO
+	if not _open_rock(_area):
+		return found
+	for side: Vector2i in AROUND:
+		if _wall(_area, cell + side):
+			continue
+		if side.x == 0 or side.y == 0 or found != Vector2i.ZERO:
+			return Vector2i.ZERO
+		found = side
+	return found
+
+
+## How far point i, j of a corner's cell is from the floor once the corner is round, m. The square's rim is at one
+## distance all round, so the whole slope turns the corner and nothing is cut off at a limit.
+static func _corner_away(turn: Vector2i, i: int, j: int) -> float:
+	return maxf(i if turn.x < 0 else SIDES - i, j if turn.y < 0 else SIDES - j) * STEP
+
+
+## The one side on which a wall has floor beside it; zero for a wall with more than one, or none.
+func _open_side(cell: Vector2i) -> Vector2i:
+	var found := Vector2i.ZERO
+	if not _open_rock(_area):
+		return found
+	for side: Vector2i in AROUND.slice(0, 4):
+		if not _wall(_area, cell + side):
+			if found != Vector2i.ZERO:
+				return Vector2i.ZERO
+			found = side
+	return found
+
+
+## The share of the way out that has broken off the rock's far side: a ragged foot, not a ruled one.
+static func _broken(away: float, small: float) -> float:
+	return smoothstep(1.0, 2.0, away) * clampf(0.12 + 0.55 * small, 0.0, 0.3)
+
+
+## `at` moved in toward the floor's corner until it is `away` from it.
+func _turned(at: Vector3, cell: Vector2i, turn: Vector2i, away: float) -> Vector3:
+	var hub: Vector3 = _area.cell_to_world(cell) + Vector3(turn.x, 0.0, turn.y) * WalkArea.CELL_M * 0.5
+	var out := Vector3(at.x - hub.x, 0.0, at.z - hub.z)
+	if out.length() < 0.001:
+		return at
+	out = out.normalized() * away
+	return Vector3(hub.x + out.x, at.y, hub.z + out.z)
+
+
+## Rock that came off an outer corner and lies against it.
+func _corner_stones(cell: Vector2i, turn: Vector2i, top: float, tint: Color) -> void:
+	var hub: Vector3 = _area.cell_to_world(cell) + Vector3(turn.x, 0.0, turn.y) * WalkArea.CELL_M * 0.5
+	for k: int in 3:
+		var way: float = PI * 0.25 + (k - 1.0) * 0.42 + _rng.randf_range(-0.12, 0.12)
+		var size: float = _rng.randf_range(0.26, 0.5)
+		var far: float = _rng.randf_range(1.36, 1.5)
+		var high: float = lerpf(top, FOOT_M, pow(clampf((far - 1.25) / 0.75, 0.0, 1.0), 1.6))
+		_stone(hub + Vector3(-turn.x * cos(way) * far, high - size * 0.55, -turn.y * sin(way) * far), size, tint.lightened(_rng.randf_range(0.08, 0.24)))
 
 
 ## The height the walls round `from_corner` stand to, eased from one cell to the next.
@@ -428,6 +505,23 @@ func _loose_stones(cell: Vector2i, tint: Color) -> void:
 			var size: float = _rng.randf_range(0.05, 0.13)
 			var at: Vector3 = _area.cell_to_world(cell) + out * (1.0 - _rng.randf_range(0.0, 0.10)) + Vector3(out.z, 0.0, out.x) * _rng.randf_range(-0.85, 0.85)
 			_stone(at - Vector3.UP * 0.03, size, tint.lightened(_rng.randf_range(0.05, 0.25)))
+
+
+## Worn stones along a channel's rim, on the water's side of it: they show where the floor ends.
+func _bank(cell: Vector2i) -> void:
+	for side: int in 4:
+		if CrawlWater.is_channel(_area, cell + AROUND[side]):
+			continue
+		var out := Vector3(AROUND[side].x, 0.0, AROUND[side].y)
+		var along: float = -0.98
+		while along < 0.9:
+			# A few broad ones, small ones between them, and gaps where the bank is bare.
+			var size: float = _rng.randf_range(0.20, 0.31) if _rng.randf() < 0.35 else _rng.randf_range(0.07, 0.15)
+			along += size * 0.9
+			var at: Vector3 = _area.cell_to_world(cell) + Vector3(out.z, 0.0, out.x) * along
+			var back: float = CrawlWater.worn(at.x + out.x, at.z + out.z) * 0.8 + size * _rng.randf_range(0.35, 0.8)
+			_stone(at + out * (1.0 - back) - Vector3.UP * (size * 0.38 + 0.02), size, CrawlWater.BANK.darkened(_rng.randf_range(0.0, 0.34)))
+			along += size * 0.7 + (_rng.randf_range(0.15, 0.45) if _rng.randf() < 0.3 else 0.0)
 
 
 func _stone(at: Vector3, size: float, tint: Color) -> void:
@@ -527,37 +621,7 @@ func _grate(cell: Vector2i) -> void:
 		_slab(corner + Vector3(0.0, 0.0, 0.25 * k), Vector3(2, 0, 0), Vector3(0, 0, 0.25), Vector3.UP, Color.WHITE, Color.WHITE, 0.05, 0.034)
 
 
-## The lip of a ledge that has liquid in it.
-func _kerb(cell: Vector2i) -> void:
-	var tint := Color(_area.theme.get("accent", WalkAreaScene.CACHE_COLOR), 0.0)
-	var at: Vector3 = _area.cell_to_world(cell) + Vector3(-1.0, 0.15, 0.81)
-	_slab(at, Vector3(2, 0, 0), Vector3(0, 0, 0.18), Vector3.UP, tint, tint.darkened(0.2), 0.04, 0.1)
-
-
 # --- Water and cracks -------------------------------------------------------------
-
-## One sheet over all the wet cells, its ripples only in the light.
-func _ripples(cells: Array[Vector2i]) -> void:
-	var waves: FastNoiseLite = MoonGround._noise(73, 0.5)
-	for cell: Vector2i in cells:
-		var corner: Vector3 = _area.cell_to_world(cell) - Vector3(1, 0, 1) * WalkArea.CELL_M * 0.5
-		var first: int = _verts.size()
-		for j: int in 6:
-			for i: int in 6:
-				var at: Vector3 = corner + Vector3(i, 0, j) * 0.4 + Vector3.UP * 0.1
-				_verts.append(at)
-				# It thins out and pales where it meets dry floor.
-				var shore: float = 2.0
-				for side: Vector2i in AROUND:
-					var other: String = _area.char_at(cell + side)
-					if cell + side not in cells and other != WalkArea.WALL and other != "F":
-						var off := Vector2(0.4 * i if side.x < 0 else 2.0 - 0.4 * i if side.x > 0 else 0.0, 0.4 * j if side.y < 0 else 2.0 - 0.4 * j if side.y > 0 else 0.0)
-						shore = minf(shore, off.length())
-				var deep: float = smoothstep(0.0, 0.8, shore + 0.3 * waves.get_noise_2d(at.x, at.z + 9.0))
-				_tints.append(Color(1.0, 1.0, 1.0, lerpf(0.3, 1.0, deep)) if _area.char_at(cell) == "~" else Color.WHITE)
-				_normals.append(Vector3(waves.get_noise_2d(at.x, at.z) * 0.7, 1.0, waves.get_noise_2d(at.x + 40.0, at.z) * 0.7).normalized())
-		MoonGround._weave(_index, 6, 6, first)
-
 
 ## A crack that wanders over its cell and thins out at both ends.
 func _crack(cell: Vector2i) -> void:
