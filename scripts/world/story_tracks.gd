@@ -41,8 +41,6 @@ const LIFT_M: float = 0.05
 ## The start comes out from under the road; the end thins out.
 const FADE_IN_M: float = 1.5
 const FADE_OUT_M: float = 4.5
-const ALPHA: float = 0.42
-const TINT := Color("#d9c9a0")
 ## The line sways this much, over about this far, so it looks driven and not surveyed.
 const SWAY_M: float = 0.45
 const SWAY_LONG_M: float = 17.0
@@ -652,11 +650,8 @@ static func strength(along: float, whole: float) -> float:
 static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], covered: Dictionary[Vector2i, bool], from_track: bool = false) -> ArrayMesh:
 	if line.size() < 2:
 		return null
-	var tint: Color = TINT.srgb_to_linear()
 	var heights: Dictionary[Vector2i, float] = {}
 	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var tints := PackedColorArray()
 	var presses := PackedVector2Array()
 	var ways := PackedVector2Array()
 	var order := PackedInt32Array()
@@ -689,17 +684,11 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 			for k: int in 4:
 				var y: float = RoadSurface.ground_m(corners[k], dug, heights) + LIFT_M
 				points.append(Vector3(corners[k].x, y, corners[k].y))
-				tints.append(Color(tint, ALPHA * show if k == 1 or k == 2 else 0.0))
 				var press: float = show
 				if beside[i] == 1:
 					press *= smoothstep(ROAD_FADE_FROM_M, ROAD_FADE_TO_M, -DrawnPaths.inset_at(corners[k]))
 				presses.append(Vector2(offs[k], press))
 				ways.append(across)
-			var back: Vector3 = Vector3(ahead.x, (RoadSurface.ground_m(middle + ahead * 0.5, dug, heights) - RoadSurface.ground_m(middle - ahead * 0.5, dug, heights)), ahead.y)
-			var normal: Vector3 = (points[first] - points[first + 3]).cross(back).normalized()
-			normal *= signf(normal.y)
-			for k: int in 4:
-				normals.append(normal)
 			if before:
 				for k: int in 3:
 					var a: int = first - 4 + k
@@ -710,8 +699,7 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = tints
+	# All that the pressed shader reads: how far across the rut and how strong, then the way across.
 	arrays[Mesh.ARRAY_TEX_UV] = presses
 	arrays[Mesh.ARRAY_TEX_UV2] = ways
 	arrays[Mesh.ARRAY_INDEX] = order
@@ -720,7 +708,7 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 	return mesh
 
 
-## The ruts' paint: they darken and lighten the lit ground under them, so they never shine either.
+## The ruts' paint: they darken and lighten the lit ground under them, so they never shine.
 static func pressed_material() -> ShaderMaterial:
 	if _pressed == null:
 		_pressed = ShaderMaterial.new()

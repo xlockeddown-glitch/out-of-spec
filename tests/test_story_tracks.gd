@@ -386,19 +386,26 @@ func test_it_lies_flat_and_never_shines() -> String:
 		return problem
 	var line: PackedVector2Array = StoryTracks.plan(7, _all_open())["hatch"]
 	var arrays: Array = StoryTracks.mesh_of(line, {}, {}).surface_get_arrays(0)
-	var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var presses: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var most: float = 0.0
 	for i: int in points.size():
-		most = maxf(most, tints[i].a)
+		if presses[i].y < 0.0 or presses[i].y > 1.0:
+			return "The track is pressed in by %.2f at %s, want 0 to 1." % [presses[i].y, points[i]]
+		most = maxf(most, presses[i].y)
 		var gap: float = points[i].y - Terrain.height(Vector2(points[i].x, points[i].z), {}, true)
 		if gap < 0.0 or gap > 0.15:
 			return "The track is %.2f m off the ground at %s." % [gap, points[i]]
-		if normals[i].y < 0.7:
-			return "The track is lit from the wrong side at %s: %s." % [points[i], normals[i]]
-	if most > 0.5 or most < 0.2:
-		return "The track should be faint: %.2f." % most
+	for i: int in range(0, order.size(), 3):
+		var a: Vector3 = points[order[i]]
+		var face: Vector3 = (points[order[i + 1]] - a).cross(points[order[i + 2]] - a)
+		if face.length() < 0.0001 or absf(face.normalized().y) < 0.7:
+			return "The track stands on edge or has an empty piece at %s." % a
+	if most < 0.7:
+		return "The track can hardly be seen: %.2f at its strongest." % most
+	if arrays[Mesh.ARRAY_COLOR] != null or arrays[Mesh.ARRAY_NORMAL] != null:
+		return "The track carries colors or normals that its paint never reads."
 	var whole: float = 40.0
 	if StoryTracks.strength(whole * 0.5, whole) < 0.99 or StoryTracks.strength(whole - 1.0, whole) > 0.3 or StoryTracks.strength(whole, whole) > 0.01:
 		return "The track should thin out at its end."
