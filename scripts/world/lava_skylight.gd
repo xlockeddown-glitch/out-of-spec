@@ -16,7 +16,7 @@ const BEAM_RADIUS_M: float = 0.85
 const BEAM_HEIGHT_M: float = TunnelRock.ARCH_HIGH_M
 const BEAM_ALPHA: float = 0.62
 const POOL_ALPHA: float = 0.42
-## Pale rubble around the hole, in metres [PLACEHOLDER]. A group is its bearing in degrees, its
+## Pale rubble around the hole, in meters [PLACEHOLDER]. A group is its bearing in degrees, its
 ## place as a share of the radius, and how many stones it has.
 const RUBBLE_GROUPS: Array[Vector3] = [Vector3(20, 1.0, 5), Vector3(118, 1.12, 3), Vector3(205, 0.95, 6), Vector3(292, 1.1, 2)]
 const RUBBLE_RADIUS_M: float = 1.15
