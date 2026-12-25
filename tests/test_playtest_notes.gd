@@ -44,6 +44,27 @@ func test_append() -> String:
 	return "" if content.contains("> one\n\n## ") and content.ends_with("> two\n\n") else "Wrong note order"
 
 
+## The look is written as it always was, in its place between the spot and the build.
+func test_a_saved_note_names_the_look() -> String:
+	var notes: Notes = Notes.new()
+	var folder: String = "user://playtest_notes_look_%d" % Time.get_ticks_usec()
+	notes.base_dir = folder
+	var look: Variant = notes.gather_context().get("look")
+	var path: String = notes.save_note("one")
+	notes.free()
+	var facts: Array[String] = []
+	for line: String in FileAccess.get_file_as_string(path).split("\n"):
+		if line.begins_with("- "):
+			facts.append(line)
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(folder)
+	if look != "cute":
+		return "The note's look is %s" % look
+	if facts.size() != 3 or not facts[0].begins_with("- Where: ") or facts[1] != "- Look: cute" or not facts[2].begins_with("- Build: "):
+		return "The saved note says %s" % [facts]
+	return ""
+
+
 func _key(code: Key) -> InputEventKey:
 	var key := InputEventKey.new()
 	key.physical_keycode = code

@@ -30,7 +30,7 @@ func _body_contains(body: StaticBody3D, at: Vector2) -> bool:
 
 func test_models_exist_and_load_without_fallbacks() -> String:
 	for file: String in MODELS:
-		if not ResourceLoader.exists("res://assets/voxels/%s.glb" % file):
+		if not ResourceLoader.exists(CuteLook.model_path("res://assets/voxels/%s.glb" % file)):
 			return "assets/voxels/%s.glb is missing." % file
 	var site: RiverPumpSite = RiverPumpSite.build()
 	var problem: String = ""

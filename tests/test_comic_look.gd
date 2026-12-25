@@ -4,6 +4,7 @@ extends RefCounted
 
 const SHADERS: Array[String] = ["res://assets/shaders/comic_post.gdshader", "res://assets/shaders/comic_sky.gdshader",
 	"res://assets/shaders/comic_rim.gdshader", "res://assets/shaders/comic_sprite_rim.gdshader"]
+const CUTE_POST := "res://assets/shaders/cute_post.gdshader"
 const VIEW_PX := Vector2i(1280, 720)
 ## Everything that saves or sends game state.
 const SHARED: Array[String] = ["SaveGame", "FarmSync", "GameState", "CoopSync"]
@@ -11,8 +12,10 @@ const SHARED: Array[String] = ["SaveGame", "FarmSync", "GameState", "CoopSync"]
 
 # Cleanup stays in the caller, so an error inside a check cannot leak its settings file.
 func _with_settings(check: Callable) -> String:
+	# The gate still runs every file with the old look too, where a camera has no cute pass. The runner sets this
+	# again before the next test.
+	CuteLook._forced = 1
 	var previous: String = GameSettings.path
-	var forced: int = CuteLook._forced
 	var sharpness: float = (Engine.get_main_loop() as SceneTree).root.scaling_3d_scale
 	GameSettings.path = "user://test_comic_look.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
@@ -22,7 +25,6 @@ func _with_settings(check: Callable) -> String:
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = previous
 	GameSettings.reset()
-	CuteLook._forced = forced
 	(Engine.get_main_loop() as SceneTree).root.scaling_3d_scale = sharpness
 	return result if result is String else "The check did not finish"
 
@@ -122,7 +124,7 @@ func test_leaving_puts_everything_back() -> String:
 		var world := place.get_node(^"World") as WorldEnvironment
 		var sun := place.get_node(^"Sun") as DirectionalLight3D
 		var cute := camera.get_node_or_null(^"CutePost") as Node3D
-		if CuteLook.enabled() and cute == null:
+		if cute == null:
 			return "The camera has no cute pass to swap"
 		var environment: Environment = world.environment
 		var world_before: Dictionary = _values(environment)
@@ -130,7 +132,7 @@ func test_leaving_puts_everything_back() -> String:
 		var camera_before: Dictionary = _values(camera)
 		var children: int = camera.get_child_count()
 		ComicLook.enter(camera, place, 0.0)
-		if _quads(camera) != 1 or (cute != null and cute.visible):
+		if _quads(camera) != 1 or cute.visible:
 			return "The comic pass did not take the cute one's place"
 		var walked: String = await _walk_on_pixels(camera, 1.0)
 		if walked != "":
@@ -145,7 +147,7 @@ func test_leaving_puts_everything_back() -> String:
 		if world.environment != environment or _values(environment) != world_before:
 			return "The place's own environment changed"
 		ComicLook.leave(camera)
-		if _quads(camera) != 0 or camera.get_child_count() != children or (cute != null and not cute.visible):
+		if _quads(camera) != 0 or camera.get_child_count() != children or not cute.visible:
 			return "Leaving did not bring the cute pass back"
 		if _values(camera) != camera_before or _values(sun) != sun_before or _values(environment) != world_before:
 			return "Leaving left something changed on the camera, the sun or the environment"
@@ -193,6 +195,8 @@ func test_entering_twice_makes_one_pass() -> String:
 func test_only_full_hatches() -> String:
 	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
 		var cute := camera.get_node_or_null(^"CutePost") as Node3D
+		if cute == null:
+			return "The camera has no cute pass to swap"
 		var look: ComicLook = ComicLook.enter(camera, place, 0.0)
 		var children: int = camera.get_child_count()
 		# Full comes first and again in between, so what it set has to be taken off.
@@ -201,7 +205,7 @@ func test_only_full_hatches() -> String:
 			var ink := look.material_override as ShaderMaterial
 			var hatched: bool = ink.get_shader_parameter(&"hatch") != null or ink.get_shader_parameter(&"halftone") != null
 			if picked == 0:
-				if look.visible or camera.environment != null or (cute != null and not cute.visible):
+				if look.visible or camera.environment != null or not cute.visible:
 					return "Off still draws the comic look"
 			elif not look.visible or hatched != (picked == 2):
 				return "%s: visible %s, hatched %s" % [ComicLook.NAMES[picked], look.visible, hatched]
@@ -428,38 +432,171 @@ func test_see_through_things_get_a_line_only_while_the_look_is_on() -> String:
 		return "" if water.material_overlay == own else "Leaving did not give the water its own overlay back")
 
 
+func _open_patch(under: Node) -> ComicPatch:
+	var patch := (load("res://scenes/comic_patch.tscn") as PackedScene).instantiate() as ComicPatch
+	under.add_child(patch)
+	return patch
+
+
+## The cute passes on one camera, whatever they are called.
+func _cute_passes(camera: Camera3D) -> Array[MeshInstance3D]:
+	var found: Array[MeshInstance3D] = []
+	for node: Node in camera.find_children("*", "MeshInstance3D", true, false):
+		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
+		if paint != null and paint.shader.resource_path == CUTE_POST:
+			found.append(node as MeshInstance3D)
+	return found
+
+
+## One cute pass on this camera, in its place, on this layer, and showing or not.
+func _wrong_cute_pass(camera: Camera3D, layer: int, shown: bool) -> String:
+	var passes: Array[MeshInstance3D] = _cute_passes(camera)
+	if passes.size() != 1:
+		return "%d cute passes on %s" % [passes.size(), camera.name]
+	var cute: MeshInstance3D = passes[0]
+	if cute != camera.get_node_or_null(^"CutePost") or cute.transform != Transform3D.IDENTITY:
+		return "The cute pass is not at its place on the camera"
+	if cute.layers != layer or cute.visible != shown:
+		return "The cute pass is on layer %d, visible %s" % [cute.layers, cute.visible]
+	return ""
+
+
 func test_the_patch_opens_and_its_keys_work() -> String:
 	return await _with_settings(func() -> String:
-		CuteLook._forced = 1
-		var patch := (load("res://scenes/comic_patch.tscn") as PackedScene).instantiate() as ComicPatch
-		(Engine.get_main_loop() as SceneTree).root.add_child(patch)
-		var problem: String = _press_all(patch)
+		var tree := Engine.get_main_loop() as SceneTree
+		var patch: ComicPatch = _open_patch(tree.root)
+		var problem: String = await _press_all(patch)
+		var camera: IsoCamera = patch.camera
 		patch.free()
-		if problem == "" and CuteLook._forced != 1:
-			problem = "Closing the patch left its look switched"
+		if problem == "" and is_instance_valid(camera):
+			problem = "Closing the patch left its camera"
 		return problem)
 
 
 func _press_all(patch: ComicPatch) -> String:
 	if _quads(patch.camera) != 1:
 		return "The patch does not open in the comic look"
+	var stage: Node3D = patch._stage
+	# It opens on Light. The cute pass shows only where the comic one does not.
+	var problem: String = _wrong_cute_pass(patch.camera, ComicPatch.MAIN_LAYER, false)
+	if problem != "":
+		return "Light: " + problem
 	for wanted: int in [2, 0]:
 		_press(patch, KEY_F1)
 		if GameSettings.comic_look() != wanted:
 			return "F1 does not go on to %s" % ComicLook.NAMES[wanted]
-	_press(patch, KEY_F2)
-	if patch._split == null:
-		return "F2 does not split the screen"
+		problem = _wrong_cute_pass(patch.camera, ComicPatch.MAIN_LAYER, wanted == 0)
+		if problem != "" or patch.look.visible != (wanted != 0):
+			return "%s: the comic pass visible %s. %s" % [ComicLook.NAMES[wanted], patch.look.visible, problem]
+	_press(patch, KEY_F1)
+	# The comparison comes and goes with its key, over and over.
+	for on: bool in [true, false, true]:
+		_press(patch, KEY_F2)
+		if (patch._split != null) != on or not patch._keys.text.contains("F2  Compare with and without: %s\n" % ("On" if on else "Off")):
+			return "F2 does not turn the split screen %s" % ("on" if on else "off")
+		problem = _wrong_cute_pass(patch.camera, ComicPatch.MAIN_LAYER, false)
+		if problem == "" and (_quads(patch.camera) != 1 or not patch.look.visible):
+			problem = "%d comic passes on the main camera, visible %s" % [_quads(patch.camera), patch.look.visible]
+		if on and problem == "":
+			problem = _wrong_plain_side(patch)
+		if problem != "":
+			return "Split %s: %s" % ["on" if on else "off", problem]
+		if not on:
+			await _drawn_frame()
+			if patch.find_children("*", "Camera3D", true, false) != [patch.camera]:
+				return "The plain half stays behind when the split closes"
+	# The plain side goes where the main camera goes.
+	patch.camera.follow_smoothing = 0.0
+	var from: Vector3 = patch.camera.global_position
+	patch.walker.position += Vector3(3.0, 0.0, 2.0)
+	await _drawn_frame()
+	await _drawn_frame()
+	if patch.camera.global_position.distance_to(from) < 1.0:
+		return "Test setup: the camera did not move"
+	problem = _wrong_plain_side(patch)
+	if problem != "":
+		return "After a walk: " + problem
+	# F3 swapped the look once. It is nobody's key now.
+	var before: String = patch._keys.text
 	_press(patch, KEY_F3)
-	if CuteLook.enabled() or patch.camera.has_node(^"CutePost") or _quads(patch.camera) != 1 or patch._split == null:
-		return "F3 does not show the same thing in the classic look"
+	if patch._stage != stage or patch._split == null or patch._keys.text != before or before.contains("F3"):
+		return "F3 still does something"
 	_press(patch, KEY_F2)
 	_press(patch, KEY_F4)
-	return "" if patch._split == null and patch._gpu_shown else "F2 or F4 does not switch"
+	if patch._split != null or not patch._gpu_shown:
+		return "F2 or F4 does not switch"
+	_press(patch, KEY_F4)
+	return "F4 does not switch back" if patch._gpu_shown else ""
+
+
+## The half without the comic look: one cute pass of its own, none of the comic one, and the same view.
+func _wrong_plain_side(patch: ComicPatch) -> String:
+	var plain: Camera3D = patch._plain_camera
+	var problem: String = _wrong_cute_pass(plain, ComicPatch.PLAIN_LAYER, true)
+	if problem != "":
+		return problem
+	if _quads(plain) != 0 or plain.cull_mask & ComicPatch.MAIN_LAYER or not plain.cull_mask & ComicPatch.PLAIN_LAYER or patch.camera.cull_mask & ComicPatch.PLAIN_LAYER:
+		return "The two halves see each other's pass"
+	if not plain.global_transform.is_equal_approx(patch.camera.global_transform) or plain.size != patch.camera.size:
+		return "The plain half looks somewhere else"
+	return ""
 
 
 func _press(patch: ComicPatch, code: Key) -> void:
+	patch._unhandled_key_input(_key(code))
+
+
+func _key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.keycode = code
+	event.physical_keycode = code
 	event.pressed = true
-	patch._unhandled_key_input(event)
+	return event
+
+
+## A crate and a bare box by name: where it stands, how big it is, and whether its edges are round.
+func test_the_patch_rounds_its_boxes_but_not_the_ground() -> String:
+	return await _with_settings(func() -> String:
+		var patch: ComicPatch = _open_patch((Engine.get_main_loop() as SceneTree).root)
+		var problem: String = ""
+		for row: Array in [["Crate", Vector3(5.0, 0.6, 0.0), Vector3.ONE * 1.2, true], ["Wall", Vector3(0.5, 1.5, -4.0), Vector3(5.0, 3.0, 0.5), true],
+				["CodeBox", Vector3(8.0, 0.75, 5.0), Vector3(2.4, 1.5, 0.8), true], ["SignBoard", Vector3(-0.6, 1.35, 8.2), Vector3(1.9, 0.7, 0.12), true],
+				["Ground", Vector3(0.0, -0.5, 0.0), Vector3(40.0, 1.0, 40.0), false], ["Water", Vector3(-9.0, 0.06, 9.0), Vector3(3.0, 0.1, 3.0), false]]:
+			var box := patch._stage.get_node_or_null(NodePath(row[0])) as MeshInstance3D
+			if box == null or box.position != row[1] or not box.mesh.get_aabb().size.is_equal_approx(row[2]):
+				problem = "%s is not in its place or not its size" % row[0]
+			elif row[3] and box.mesh != CuteLook.box_mesh(row[2]):
+				problem = "%s has not got the game's round edges" % row[0]
+			elif not row[3] and not box.mesh is BoxMesh:
+				problem = "%s is not a bare box" % row[0]
+		patch.free()
+		return problem)
+
+
+## Real key events, in a view with the playtest note box in it, as in the game.
+func test_the_patch_keys_rest_while_a_note_is_typed() -> String:
+	return await _with_settings(func() -> String:
+		var view := SubViewport.new()
+		view.size = VIEW_PX
+		view.own_world_3d = true
+		(Engine.get_main_loop() as SceneTree).root.add_child(view)
+		var patch: ComicPatch = _open_patch(view)
+		var notes: Node = (load("res://scripts/autoload/PlaytestNotes.gd") as GDScript).new()
+		notes.set(&"base_dir", "user://test_comic_look_notes")
+		view.add_child(notes)
+		var problem: String = ""
+		view.push_input(_key(KEY_F11))
+		if not notes.call("is_open"):
+			problem = "Test setup: the note box did not open"
+		for code: Key in [KEY_F1, KEY_F2, KEY_F4]:
+			view.push_input(_key(code))
+		if patch._split != null or patch._gpu_shown or GameSettings.comic_look() != 1:
+			problem = "A key of the patch worked while a note was typed"
+		view.push_input(_key(KEY_ESCAPE))
+		notes.set(&"_closing", false)  # As on the next frame.
+		for code: Key in [KEY_F1, KEY_F2, KEY_F4]:
+			view.push_input(_key(code))
+		if problem == "" and (patch._split == null or not patch._gpu_shown or GameSettings.comic_look() != 2):
+			problem = "The keys do not work again once the note is closed"
+		view.free()
+		return problem)

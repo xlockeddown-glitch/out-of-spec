@@ -3,7 +3,8 @@ extends SceneTree
 ## PNGs at a fixed clear-day noon and seed, and the frame time at each view.
 ## Needs a window (not headless) and its own user folder, so no save is touched:
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 --disable-vsync \
-##     --script res://tools/map_fill_capture.gd -- out=<abs dir> [cute_look=1] [only=01,02]
+##     --script res://tools/map_fill_capture.gd -- out=<abs dir> [only=01,02]
+## The game has one look, so there is no look argument.
 ## Game classes are loaded in _run: autoloads do not exist while this script compiles.
 
 ## [name, spot on the ground, ortho size]

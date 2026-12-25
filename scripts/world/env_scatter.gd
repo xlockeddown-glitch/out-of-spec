@@ -327,6 +327,7 @@ static func model_path(model: StringName) -> String:
 
 
 ## Seasonal/drift variant path for supported bases, falling back to `base_path` if missing.
+## A variant counts when the file that would be drawn for it exists. The answer is the asked-for path, not that file.
 static func variant_path(base_path: String, season: StringName, drift: bool) -> String:
 	var file_name: String = base_path.get_file()
 	if not file_name in VARIANT_BASES:
@@ -335,7 +336,7 @@ static func variant_path(base_path: String, season: StringName, drift: bool) -> 
 	var ext: String = base_path.get_extension()
 	if drift:
 		var overrun: String = "%s_overrun.%s" % [stem, ext]
-		if ResourceLoader.exists(overrun):
+		if ResourceLoader.exists(CuteLook.model_path(overrun)):
 			return overrun
 	var suffix: String = ""
 	match season:
@@ -349,7 +350,7 @@ static func variant_path(base_path: String, season: StringName, drift: bool) -> 
 			suffix = ""
 	if suffix != "":
 		var seasonal: String = "%s%s.%s" % [stem, suffix, ext]
-		if ResourceLoader.exists(seasonal):
+		if ResourceLoader.exists(CuteLook.model_path(seasonal)):
 			return seasonal
 	return base_path
 

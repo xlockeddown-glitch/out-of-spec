@@ -3,7 +3,8 @@ extends SceneTree
 ## character close-up, the phone), at a fixed clear-day noon, camera and seed.
 ## Needs a window (not headless) and its own user folder, so no save is touched:
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 \
-##     --script res://tools/cute_look_capture.gd -- out=<abs dir> [cute_look=1]
+##     --script res://tools/cute_look_capture.gd -- out=<abs dir>
+## The game has one look, so there is no look argument.
 ## Also writes models.txt next to the shots: every ModelSlot model in view.
 ## Game classes are loaded in _run: autoloads do not exist while this script compiles.
 

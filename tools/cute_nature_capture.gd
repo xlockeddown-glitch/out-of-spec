@@ -1,8 +1,8 @@
 extends SceneTree
 ## Lane 360 close-ups: lines up the nature models on a soil plane and saves PNGs.
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 \
-##     --script res://tools/cute_nature_capture.gd -- cute_look=1 out=<abs dir>
-## The command MUST include `cute_look=1`; the script exits 1 if CuteLook is off.
+##     --script res://tools/cute_nature_capture.gd -- out=<abs dir>
+## The game has one look, so there is no look argument.
 ## Needs a window (not headless). Uses the shipped model scales.
 
 const GROUPS: Array = [
@@ -41,16 +41,6 @@ func _run() -> void:
 			_out = arg.substr(4)
 	if _out.is_empty():
 		printerr("usage: -- out=<abs dir>")
-		quit(1)
-		return
-	if not OS.get_cmdline_user_args().has("cute_look=1"):
-		printerr("cute look is off: add `cute_look=1` after `--`")
-		push_error("cute look is off")
-		quit(1)
-		return
-	if not (load("res://scripts/world/cute_look.gd") as GDScript).call("enabled"):
-		printerr("cute look is off: add `cute_look=1` after `--`")
-		push_error("cute look is off")
 		quit(1)
 		return
 	var mk: Error = DirAccess.make_dir_recursive_absolute(_out)

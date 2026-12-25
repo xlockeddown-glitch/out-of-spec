@@ -133,6 +133,45 @@ func test_the_entrance_is_kept_clear_and_parking_is_checked() -> String:
 	return problem
 
 
+## The boxes that stand in for the habitat's model, written down: middle, size and color.
+const STAND_IN: Array = [
+	[Vector3(1.5, 1.3, 0.0), Vector3(5.0, 2.6, 7.0), "7a4d38"],
+	[Vector3(2.4, 1.7, -2.6), Vector3(2.2, 3.4, 2.4), "7a4d38"],
+	[Vector3(0.6, 0.9, 3.0), Vector3(2.0, 1.8, 2.6), "7a4d38"],
+	[Vector3(-1.4, 0.5, -3.4), Vector3(1.4, 1.0, 1.4), "7a4d38"],
+	[Vector3(-0.4, 0.3, -0.2), Vector3(3.0, 0.6, 5.0), "b3805c"],
+	[Vector3(-1.1, 0.6, 0.0), Vector3(0.4, 2.2, 2.6), "9e9e94"],
+	[Vector3(-1.2, 0.3, 0.0), Vector3(0.5, 1.6, 1.6), "262629"],
+	[Vector3(-2.0, 0.043867, 0.0), Vector3(1.0, 0.2, 1.8), "b3805c"],
+	[Vector3(-3.0, 0.084687, 0.0), Vector3(1.0, 0.2, 1.8), "b3805c"],
+	[Vector3(-4.0, 0.12375, 0.0), Vector3(1.0, 0.2, 1.8), "b3805c"],
+]
+
+
+func test_boxes_stand_in_when_the_habitats_model_is_missing() -> String:
+	var held: String = ColonyRuin.hab_path
+	ColonyRuin.hab_path = "res://assets/voxels_cute/no_such_hab.glb"
+	var entrance: Node3D = ColonyRuin.build_entrance()
+	ColonyRuin.hab_path = held
+	var drawn: Array[Node] = entrance.find_children("*", "MeshInstance3D", true, false)
+	var problem: String = ""
+	if entrance.has_node("ColonyHab"):
+		problem = "The habitat's model is drawn without its file."
+	elif drawn.size() != STAND_IN.size():
+		problem = "%d boxes stand in, not %d." % [drawn.size(), STAND_IN.size()]
+	elif entrance.get_node("OutcropBody").get_child_count() != ColonyRuin.OUTCROP_BLOCKS.size():
+		problem = "The stand-in has other solids than the habitat."
+	else:
+		for i: int in STAND_IN.size():
+			var box := drawn[i] as MeshInstance3D
+			var size: Vector3 = (box.mesh as BoxMesh).size
+			var color: String = (box.material_override as StandardMaterial3D).albedo_color.to_html(false)
+			if box.position.distance_to(STAND_IN[i][0]) > 0.0001 or not size.is_equal_approx(STAND_IN[i][1]) or color != STAND_IN[i][2] or not box.visible:
+				problem = "Box %d is %s big at %s in %s." % [i, size, box.position, color]
+	entrance.free()
+	return problem
+
+
 func _scene() -> WalkAreaScene:
 	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
 	var tree: SceneTree = Engine.get_main_loop()

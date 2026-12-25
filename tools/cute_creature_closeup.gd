@@ -1,6 +1,7 @@
 extends SceneTree
-## Lane 358 close-ups: the four creatures on clay ground, shipped or cute models.
-##   godot --path . --resolution 1200x700 --script res://tools/cute_creature_closeup.gd -- out=<abs png> [cute_look=1]
+## Lane 358 close-ups: the four creatures on clay ground.
+##   godot --path . --resolution 1200x700 --script res://tools/cute_creature_closeup.gd -- out=<abs png> [set=spiders]
+## The game has one look, so there is no look argument.
 var NAMES: Array = ["dome_hen", "dome_goat", "dome_rabbit", "live_tarantula"]
 const SPIDERS: Array = ["live_tarantula", "curlyhair", "mexican_redknee", "brazilian_black"]
 const SCALE: float = 0.1
@@ -15,7 +16,6 @@ func _run() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("out="):
 			out = arg.substr(4)
-	var cute: bool = OS.get_cmdline_user_args().has("cute_look=1")
 	var spiders: bool = OS.get_cmdline_user_args().has("set=spiders")
 	if spiders:
 		NAMES = SPIDERS
@@ -25,7 +25,7 @@ func _run() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#BFD3E6")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#C9B8E8") if cute else Color("#9AA0B0")
+	env.ambient_light_color = Color("#C9B8E8")
 	env.ambient_light_energy = 0.8
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -40,12 +40,11 @@ func _run() -> void:
 	ground.mesh = plane
 	ground.position.y = -0.05
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#C99070") if cute else Color("#8A6A52")
+	mat.albedo_color = Color("#C99070")
 	ground.material_override = mat
 	scene.add_child(ground)
-	var base: String = "res://assets/voxels_cute/" if cute else "res://assets/voxels/"
 	for i: int in NAMES.size():
-		var packed: PackedScene = load(base + str(NAMES[i]) + ".glb") as PackedScene
+		var packed: PackedScene = load("res://assets/voxels_cute/" + str(NAMES[i]) + ".glb") as PackedScene
 		var node := packed.instantiate() as Node3D
 		node.scale = Vector3.ONE * SCALE
 		node.position = Vector3(-2.2 + 1.1 * i, 0.0, 0.0) if spiders else Vector3(-1.8 + 1.2 * i, 0.0, 0.0)
@@ -64,9 +63,8 @@ func _run() -> void:
 	cam.position = Vector3(0, 1.6, 3.0)
 	cam.look_at(Vector3(0.0, 0.25, 0.0))
 	cam.current = true
-	if cute:
-		var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
-		look.call("install", cam)
+	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
+	look.call("install", cam)
 	for i: int in 30:
 		await process_frame
 	await RenderingServer.frame_post_draw

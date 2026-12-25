@@ -18,6 +18,9 @@ const FALLBACK_TINT := Color(0.19, 0.55, 0.53) # [PLACEHOLDER]
 
 @export var fissure_id: StringName = &""
 
+## The model that is asked for. Tests change it.
+static var model_path: String = MODEL_PATH
+
 var _visual: Node3D
 
 
@@ -60,8 +63,10 @@ func _refresh() -> void:
 
 
 func _build_visual() -> Node3D:
-	if ResourceLoader.exists(MODEL_PATH):
-		var scene := load(CuteLook.model_path(MODEL_PATH)) as PackedScene
+	# The file that is drawn is worked out first: only that one has to exist.
+	var path: String = CuteLook.model_path(model_path)
+	if ResourceLoader.exists(path):
+		var scene := load(path) as PackedScene
 		var model: Node3D = null
 		if scene != null:
 			var loaded: Node = scene.instantiate()
@@ -72,7 +77,7 @@ func _build_visual() -> Node3D:
 			model.scale = Vector3.ONE * MODEL_SCALE
 			_accent_crystals(model)
 			return model
-		push_warning("OreFissure: %s is not a scene; using voxel fallback." % MODEL_PATH)
+		push_warning("OreFissure: %s is not a scene; using voxel fallback." % path)
 	var crystals := VoxelRock.prop("find", FALLBACK_SIZE, FALLBACK_TINT)
 	_accent_crystals(crystals, true)
 	var root := Node3D.new()
