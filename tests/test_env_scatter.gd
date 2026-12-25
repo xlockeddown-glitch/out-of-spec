@@ -1,6 +1,8 @@
 extends RefCounted
 ## EnvScatter and EnvDressing: biome-weighted permanent props and day-driven seasonal scatter.
 
+## Its checks fill or swap cached models, so the runner drops them after each test.
+const FRESH_MODELS_EACH_TEST := true
 const SEEDS: Array[int] = [7, 99, 424242]
 
 var _blocked_cache: Dictionary = {}
@@ -281,7 +283,6 @@ const SEASON_SUFFIX: Dictionary[StringName, String] = {&"spring": "", &"summer":
 
 ## No model is in this folder, so its variants exist only as the files that are drawn for them.
 func test_a_variant_that_exists_only_as_the_drawn_file_is_picked() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	var base: String = "res://assets/voxels_gone/boulder_a.glb"
 	for season: StringName in SEASON_SUFFIX:
 		var want: String = "res://assets/voxels_gone/boulder_a%s.glb" % SEASON_SUFFIX[season]
@@ -294,7 +295,6 @@ func test_a_variant_that_exists_only_as_the_drawn_file_is_picked() -> String:
 
 
 func test_a_drift_wins_over_every_season() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	for folder: String in ["voxels", "voxels_gone"]:
 		for season: StringName in SEASON_SUFFIX:
 			var got: String = EnvScatter.variant_path("res://assets/%s/boulder_b.glb" % folder, season, true)
@@ -304,7 +304,6 @@ func test_a_drift_wins_over_every_season() -> String:
 
 
 func test_a_variant_that_exists_nowhere_keeps_the_base() -> String:
-	CuteLook._forced = 1 # The runner sets the look again before each test.
 	# These two have variants in the old folder only, so none in the folder that is not there.
 	for base: String in ["res://assets/voxels_gone/basalt_column_cluster.glb", "res://assets/voxels_gone/bitterberry_shrub.glb"]:
 		for season: StringName in SEASON_SUFFIX:

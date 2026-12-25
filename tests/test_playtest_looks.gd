@@ -338,18 +338,12 @@ static func _sheet_problem(mesh: Mesh, middle: Vector2, dug: Dictionary[Vector2i
 
 ## Wider than this, the default shadow filter breaks up into dots.
 func test_shadows_stay_narrow_enough_to_be_solid() -> String:
-	var check := func() -> String:
-		var world := Node3D.new()
-		var sun := DirectionalLight3D.new()
-		var camera := Camera3D.new()
-		world.add_child(sun)
-		world.add_child(camera)
-		CuteLook.install(camera)
-		var blur: float = sun.shadow_blur
-		world.free()
-		return "" if blur < 0.61 else "The sun's shadow blur is %.1f" % blur
-	for cute: bool in [true, false]:
-		var problem: String = LookHelper.with_look(cute, check)
-		if problem != "":
-			return problem
-	return ""
+	var world := Node3D.new()
+	var sun := DirectionalLight3D.new()
+	var camera := Camera3D.new()
+	world.add_child(sun)
+	world.add_child(camera)
+	CuteLook.install(camera)
+	var blur: float = sun.shadow_blur
+	world.free()
+	return "" if blur < 0.61 else "The sun's shadow blur is %.1f" % blur

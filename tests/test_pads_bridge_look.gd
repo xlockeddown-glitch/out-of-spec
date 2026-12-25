@@ -103,7 +103,7 @@ static func _world_of(node: Node3D) -> Transform3D:
 
 ## Runs `check` with every marker pad and the farm's two pads in the cute look: name to node.
 func _with_pads(check: Callable) -> String:
-	return LookHelper.with_look(true, func() -> String:
+	return LookHelper.with_fresh_models(func() -> String:
 		var markers := BiomeMarkers.new()
 		markers.build({})
 		var farm := (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
@@ -233,7 +233,7 @@ func test_pads_have_the_same_areas_and_no_new_solids() -> String:
 
 
 func _with_site(check: Callable) -> String:
-	return LookHelper.with_look(true, func() -> String:
+	return LookHelper.with_fresh_models(func() -> String:
 		var site: SticksBridge = SticksBridge.build()
 		(Engine.get_main_loop() as SceneTree).root.add_child(site)
 		var problem: String = check.call(site)

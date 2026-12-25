@@ -1,13 +1,13 @@
 extends RefCounted
+## test_look_setting.gd covers that nothing a player or a script kept can change the look.
 
+## Its checks fill or swap cached models, so the runner drops them after each test.
+const FRESH_MODELS_EACH_TEST := true
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const CuteProps := preload("res://scripts/world/cute_props.gd")
-## The look is local to each PC; test_look_setting.gd covers the default and the menu switch.
 
 
-func test_model_paths_follow_the_look() -> String:
-	var previous: int = CuteLook._forced
-	CuteLook._forced = 1
+func test_model_paths_and_one_post_for_each_camera() -> String:
 	var problem: String = ""
 	var path: String = "res://assets/voxels/tractor.glb"
 	var missing: String = "res://assets/voxels/test_cute_missing.glb"
@@ -22,7 +22,6 @@ func test_model_paths_follow_the_look() -> String:
 		if camera.get_child_count() != 1 or not camera.has_node("CutePost"):
 			problem = "Install %d left %d camera children, not one CutePost" % [again + 1, camera.get_child_count()]
 	camera.free()
-	CuteLook._forced = previous
 	return problem
 
 
@@ -33,8 +32,6 @@ func test_nature_placers_swap() -> String:
 		var script := load("res://scripts/world/%s.gd" % script_path) as GDScript
 		if script == null or not script.source_code.contains("CuteLook.model_path("):
 			return "%s does not load through CuteLook.model_path" % script_path
-	var previous: int = CuteLook._forced
-	CuteLook._forced = 1
 	ZoneScatter.reset()
 	var problem: String = ""
 	var kind: StringName = &"polar_ice_spire"
@@ -60,7 +57,6 @@ func test_nature_placers_swap() -> String:
 		problem = "Zone prop cache kept the place of a mesh from another file"
 	elif ZoneScatter._model_mesh(kind, shipped) != shown:
 		problem = "Zone prop mesh was not cached"
-	CuteLook._forced = previous
 	ZoneScatter.reset()
 	return problem
 
@@ -78,7 +74,6 @@ func test_box_mesh() -> String:
 
 
 func test_cute_rover_scale_once() -> String:
-	var previous: int = CuteLook._forced
 	var loadouts := GameState.player_loadouts
 	var shipped := CuteLook.rover_scale
 	var problem := ""
@@ -86,7 +81,6 @@ func test_cute_rover_scale_once() -> String:
 		problem = "The shipped rover scale is %s, not 1" % shipped
 	# The shipped size, then one where scaling twice or not at all shows.
 	for size: float in [1.0, 1.2]:
-		CuteLook._forced = 1
 		LookHelper.forget_models()
 		CuteLook.rover_scale = size
 		GameState.player_loadouts = {}
@@ -98,15 +92,12 @@ func test_cute_rover_scale_once() -> String:
 			problem = "scale=%s: %s" % [size, result]
 	CuteLook.rover_scale = shipped
 	GameState.player_loadouts = loadouts
-	CuteLook._forced = previous
 	LookHelper.forget_models()
 	return problem
 
 
 ## The two soil tiles: painted by the ground shader, lowered a little, and made on a private library.
 func test_soil_and_outer_ring() -> String:
-	var previous: int = CuteLook._forced
-	CuteLook._forced = 1
 	LookHelper.forget_models()
 	var problem: String = _check_soil()
 	var world := Node3D.new()
@@ -114,7 +105,6 @@ func test_soil_and_outer_ring() -> String:
 	if world.get_child_count() != 1 or not world.get_child(0) is OuterFill:
 		problem = "The outer ring is missing or not alone"
 	world.free()
-	CuteLook._forced = previous
 	LookHelper.forget_models()
 	return problem
 
@@ -239,7 +229,6 @@ func test_post_shader() -> String:
 
 ## Slice 365: cute props keep the broken/repaired look, the seasonal paths and the gantry trims.
 func test_cute_props_switch_on() -> String:
-	CuteLook._forced = 1
 	var problem: String = ""
 	if CuteLook.model_path("res://assets/voxels/boulder_a_mossy.glb") != "res://assets/voxels_cute/boulder_a_mossy.glb":
 		problem = "Mossy boulder has no cute model"
@@ -266,7 +255,6 @@ func test_cute_props_switch_on() -> String:
 
 
 func test_cute_farm_names() -> String:
-	CuteLook._forced = 1
 	var problem := ""
 	var lamps := RoadLamps.new()
 	lamps.build({})
@@ -296,8 +284,6 @@ func test_cute_farm_names() -> String:
 
 
 func test_cute_lantern_normals_and_rebuild() -> String:
-	var previous: int = CuteLook._forced
-	CuteLook._forced = 1
 	var problem := ""
 	var lamps := RoadLamps.new()
 	lamps.build({})
@@ -325,7 +311,6 @@ func test_cute_lantern_normals_and_rebuild() -> String:
 	if bulbs != "":
 		problem = "After a rebuild: " + bulbs
 	lamps.free()
-	CuteLook._forced = previous
 	return problem
 
 
@@ -358,12 +343,9 @@ func _check_bulbs(lamps: RoadLamps) -> String:
 
 
 func test_colony_entrance() -> String:
-	var previous: int = CuteLook._forced
-	CuteLook._forced = 1
 	var entrance := ColonyRuin.build_entrance()
 	var problem: String = _check_entrance(entrance)
 	entrance.free()
-	CuteLook._forced = previous
 	return problem
 
 

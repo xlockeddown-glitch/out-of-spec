@@ -2,6 +2,8 @@ extends RefCounted
 ## In the cute look no outdoor floor may lie within a centimetre of the ground or of another floor
 ## over it, or the two flicker. Worked out from the meshes the farm scene really shows.
 
+## Its checks fill or swap cached models, so the runner drops them after each test.
+const FRESH_MODELS_EACH_TEST := true
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const GRID_M: float = 0.1
 const CLOSE_M: float = 0.01
@@ -478,8 +480,6 @@ const SCATTER: Array[String] = ["HillDressing", "FrostDressing", "EnvDressing"]
 
 ## The farm scene, kept only while `check` runs.
 func _with_farm(check: Callable) -> Variant:
-	var was: int = CuteLook._forced
-	CuteLook._forced = 1
 	LookHelper.forget_models()
 	GameState.new_farm()
 	# A new farm rolls its own seed, and the rocks move with it.
@@ -489,7 +489,6 @@ func _with_farm(check: Callable) -> Variant:
 	var result: Variant = check.call(farm)
 	farm.free()
 	GameState.new_farm()
-	CuteLook._forced = was
 	LookHelper.forget_models()
 	return result
 
@@ -745,7 +744,7 @@ func test_the_lift_stops_walkers_at_its_posts() -> String:
 			var at: Vector3 = post[0]
 			written.append([snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001), false, LIFT_LAYER, 0, post[1]])
 		written.sort_custom(func(left: Array, right: Array) -> bool: return str(left) < str(right))
-		var real: Array = LookHelper.with_look(true, _lift_colliders.bind(repaired))
+		var real: Array = LookHelper.with_fresh_models(_lift_colliders.bind(repaired))
 		if real != written:
 			problem = "The lift's colliders are wrong (repaired %s): %s is written, %s is there" % [repaired, written, real]
 	ZoneDepth.local_zone = zone

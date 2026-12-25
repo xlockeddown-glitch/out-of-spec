@@ -1,9 +1,9 @@
 extends RefCounted
-## Drops the models, meshes and worked-out layouts that are cached for one look (slice 300 cute look).
+## Drops the models, meshes and worked-out layouts that are cached while the farm is built (slice 300).
 ## The runner parses before the autoloads exist, so scripts are reached with load(), not class names.
 
 
-## Call it when the look changes, and again when it changes back, so each look is built fresh.
+## Call it before a check that must see models built fresh, and again after one that changed them.
 static func forget_models() -> void:
 	for file: String in ["zone_scatter", "env_scatter", "hill_dressing", "frost_dressing", "landing_dressing",
 			"basalt_dressing", "road_lamps", "map_fill_near"]:
@@ -16,13 +16,9 @@ static func forget_models() -> void:
 		(load("res://scripts/world/%s.gd" % file) as GDScript).call(&"reset")
 
 
-## Runs `check` with the look forced (1 cute, 0 classic), dropping the caches on the way in and out.
-static func with_look(cute: bool, check: Callable) -> Variant:
-	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
-	var was: int = int(look.get(&"_forced"))
-	look.set(&"_forced", int(cute))
+## Runs `check` on models built fresh for it, and leaves none of them behind.
+static func with_fresh_models(check: Callable) -> Variant:
 	forget_models()
 	var result: Variant = check.call()
-	look.set(&"_forced", was)
 	forget_models()
 	return result
