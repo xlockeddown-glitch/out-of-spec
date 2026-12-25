@@ -86,8 +86,8 @@
 		"fold": "Hester folds the brochure. “Thirty-two.”",
 		"lin": "I had nine tarantulas in view throughout. Not one of them looked up. Finally, some sense.",
 		"unknown": "I can’t read that, dear. Would you write it again?",
-		"closed": "That one isn’t open right now. Ask Hester what’s next.",
-		"told": "Hester already has an answer to that one.",
+		"closed": "That one isn’t open right now.",
+		"told": "Somebody already gave Hester an answer to that one.",
 		"wait": {
 			"marks": "I’ll take another look at your marks in {n} min, dear.",
 			"loss": "I’ll hear your figures in {n} min. I’m still taking bets.",

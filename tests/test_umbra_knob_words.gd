@@ -6,8 +6,10 @@ const FILES: Array[String] = ["umbra", "knob", "claim_case"]
 ## The only key that is a note, which a player never reads. A note may keep the tag for numbers that
 ## are still being tuned.
 const NOTE: String = "_note"
-## Texts that no player reads, by the end of their path: names the code looks a post or a color up by.
-const NOT_LINES: Array[String] = ["/place", "/meter", "/layout/shade", "/layout/panel"]
+## Texts this test leaves out: the posts' short names, by the start of their path, and the names the code
+## looks a color up by, by the end of it.
+const NOT_UNDER: String = "umbra/meters/posts/"
+const NOT_LINES: Array[String] = ["/layout/shade", "/layout/panel"]
 ## Text that may keep the tag, by its path, and why. Nothing else may. Today nothing needs it.
 const MAY_KEEP_TAG: Dictionary[String, String] = {}
 ## The {fields} and percent marks of each line, in order. The case scripts fill them in. A line that
@@ -30,6 +32,7 @@ const MARKS: Dictionary[String, String] = {
 	"umbra/line_test/speed": "{day} % {camp} {east} {km}",
 	"umbra/line_test/row": "{place} {source} {down} {up} {offset}",
 	"umbra/line_test/width": "{time}",
+	"umbra/meter_pages/meter": "{letter}",
 	"umbra/meter_pages/selected": "{name}",
 	"umbra/meter_pages/seconds": "{s}",
 	"umbra/meter_pages/marked": "{n} {mark}",
@@ -235,7 +238,7 @@ func _raw(file: String) -> Dictionary:
 ## Every line under `value`, as "path" -> text, without the notes and the texts nobody reads.
 func _walk(value: Variant, path: String, out: Dictionary[String, String]) -> void:
 	if value is String:
-		if not NOT_LINES.any(func(end: String) -> bool: return path.ends_with(end)):
+		if not path.begins_with(NOT_UNDER) and not NOT_LINES.any(func(end: String) -> bool: return path.ends_with(end)):
 			out[path] = value
 	elif value is Array:
 		for i: int in (value as Array).size():
@@ -298,7 +301,7 @@ func _whole(words: String) -> RegEx:
 
 func test_no_line_still_has_the_draft_tag() -> String:
 	var lines: Dictionary[String, String] = _lines()
-	if lines.size() < 319:
+	if lines.size() < 321:
 		return "Only %d lines were read." % lines.size()
 	for path: String in lines:
 		if PlayerText.TAG.strip_edges() in lines[path] and not path in MAY_KEEP_TAG:
