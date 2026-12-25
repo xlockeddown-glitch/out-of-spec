@@ -23,7 +23,83 @@ const CANISTER_M: float = 0.9
 static var _built: Dictionary[String, ArrayMesh] = {}
 
 
+## The kit's own parts, worked out ring by ring and corner by corner instead of triangle by triangle: a deck builds all
+## its pieces while the player waits at the hatch. The shapes and the paint are those of MoonKit.
 class Kit extends MoonProps.Contour:
+	## The corners of CuteLook's rounded box: their sides, which of them the bevel moves in, their normals and triangles.
+	static var _sides: PackedVector3Array = []
+	static var _moved: PackedVector3Array = []
+	static var _facing: PackedVector3Array = []
+	static var _faces: PackedInt32Array = []
+
+	func box(at: Vector3, size: Vector3, colour: Color, round_m: float = 0.06, yaw_deg: float = 0.0,
+			glow: float = 0.0, rot_deg: Vector3 = Vector3.ZERO, wear: float = 1.0) -> void:
+		if _sides.is_empty():
+			_learn_box()
+		var bucket: _Bucket = _bucket(colour, glow)
+		var turn := Basis.IDENTITY
+		if yaw_deg != 0.0 or rot_deg != Vector3.ZERO:
+			turn = Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(yaw_deg + rot_deg.y), deg_to_rad(rot_deg.z)))
+		var half: Vector3 = size * 0.5
+		var smallest: float = minf(size.x, minf(size.y, size.z))
+		var bevel: float = clampf(round_m, 0.02 * smallest, 0.45 * smallest)
+		var normals: PackedVector3Array = Transform3D(turn, Vector3.ZERO) * _facing
+		var start: int = bucket.vertices.size()
+		for i: int in _sides.size():
+			var point: Vector3 = at + turn * (_sides[i] * half - _moved[i] * bevel)
+			bucket.vertices.append(point)
+			bucket.colours.append(_shade(colour, point.y, normals[i].y, wear) if glow <= 0.0 else colour)
+		bucket.normals.append_array(normals)
+		for index: int in _faces:
+			bucket.indices.append(start + index)
+
+	func _learn_box() -> void:
+		var arrays: Array = CuteLook.box_mesh(Vector3.ONE * 2.0, 0.25).surface_get_arrays(0)
+		_facing = arrays[Mesh.ARRAY_NORMAL]
+		_faces = arrays[Mesh.ARRAY_INDEX]
+		for corner: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			_sides.append(corner.sign())
+			_moved.append((corner.sign() - corner) * 2.0)
+
+	func lathe(at: Vector3, profile: PackedVector2Array, colour: Color, colours: Array = [],
+			segments: int = SEGMENTS, glow: float = 0.0, wear: float = 1.0, _rot_deg: Vector3 = Vector3.ZERO) -> void:
+		var bucket: _Bucket = _bucket(colour, glow)
+		var round_way := PackedVector3Array()
+		for k: int in segments + 1:
+			round_way.append(Vector3(cos(TAU * k / segments), 0.0, sin(TAU * k / segments)))
+		for band: int in profile.size() - 1:
+			var a: Vector2 = profile[band]
+			var b: Vector2 = profile[band + 1]
+			if a.x <= 0.0 and b.x <= 0.0:
+				continue
+			var slope: Vector2 = Vector2(b.y - a.y, a.x - b.x).normalized()
+			var tint: Color = colour if colours.is_empty() else colours[mini(band, colours.size() - 1)]
+			var low: Color = _shade(tint, at.y + a.y, slope.y, wear) if glow <= 0.0 else tint
+			var high: Color = _shade(tint, at.y + b.y, slope.y, wear) if glow <= 0.0 else tint
+			var start: int = bucket.vertices.size()
+			for way: Vector3 in round_way:
+				bucket.vertices.append(at + Vector3(way.x * a.x, a.y, way.z * a.x))
+				bucket.vertices.append(at + Vector3(way.x * b.x, b.y, way.z * b.x))
+				var normal := Vector3(way.x * slope.x, slope.y, way.z * slope.x)
+				bucket.normals.append(normal)
+				bucket.normals.append(normal)
+				bucket.colours.append(low)
+				bucket.colours.append(high)
+			for k: int in segments:
+				var i: int = start + k * 2
+				if a.x > 0.0:
+					bucket.indices.append_array([i, i + 2, i + 3])
+				if b.x > 0.0:
+					bucket.indices.append_array([i, i + 3, i + 1])
+
+	func rod(from: Vector3, to: Vector3, radius: float, colour: Color, segments: int = 8) -> void:
+		var pole := Kit.new(dust)
+		var length: float = from.distance_to(to)
+		pole.can(Vector3.ZERO, radius, length, colour, radius * 0.5, segments, 0.0, Color(0, 0, 0, 0), 0.0)
+		var up: Vector3 = (to - from) / maxf(length, 0.0001)
+		var axis: Vector3 = Vector3.UP.cross(up)
+		join(pole, Transform3D(Basis.IDENTITY if axis.length() < 0.0001 else Basis(axis.normalized(), Vector3.UP.angle_to(up)), from))
+
 	## Adds another kit's parts, turned and moved. Their paint stays as it was put on.
 	func join(other: Kit, at: Transform3D) -> void:
 		_pour(other._matte, _matte, at)
@@ -38,7 +114,10 @@ class Kit extends MoonProps.Contour:
 		to.colours.append_array(from.colours)
 		for index: int in from.indices:
 			to.indices.append(start + index)
-		_mark(to, start)
+
+	## The list of parts is for MoonProps' own survey.
+	func _mark(_of: _Bucket, _from_vertex: int) -> void:
+		pass
 
 
 static func _made(key: String, draw: Callable) -> ArrayMesh:
