@@ -1,9 +1,6 @@
 extends RefCounted
 ## The natural land: hills a rover can climb, that leave the farm and its uplink be.
 
-## The cute ground is one painted field, with its own colours.
-const CLASSIC_TESTS: Array[String] = ["test_level_ground_keeps_its_color"]
-
 const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const STEEPEST_DEG: float = 15.0
 const ANTENNA_M: float = 2.0
@@ -157,18 +154,41 @@ func _not_on_level(of: Node, under: Transform3D) -> String:
 	return ""
 
 
+## The farm's ground, written down (sRGB).
+const FARM_GREEN := Color("#75B660")
+
+
 ## Level ground has no height tint; only a biome's own colour (step 5) may tint it, and
 ## the farm's is its green, and the blend reaches only a few metres into it, so level
-## ground on the whole plot is exactly the farm green.
+## ground on the whole plot is exactly the farm green. It is drawn and walked on at height 0.
 func test_level_ground_keeps_its_color() -> String:
 	var ground := TerrainGround.new()
 	ground._ready()
 	var problem: String = ""
-	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
-		for z: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
-			if Terrain.is_level(Vector2(x, z)) and absi(x) <= int(BiomeData.PLOT_HALF_M) and absi(z) <= int(BiomeData.PLOT_HALF_M) and not ground._tints[ground._index(x, z)].is_equal_approx(TerrainGround.ground_colour(&"farm", false)):
+	var green: Color = FARM_GREEN.srgb_to_linear()
+	var plot: int = int(BiomeData.PLOT_HALF_M)
+	var level: Dictionary[Vector2i, bool] = {}
+	for x: int in range(-plot, plot + 1):
+		for z: int in range(-plot, plot + 1):
+			if not Terrain.is_level(Vector2(x, z)):
+				continue
+			level[Vector2i(x, z)] = false
+			var i: int = ground._index(x, z)
+			if not ground._tints[i].is_equal_approx(green):
 				problem = "Level ground is tinted at (%d, %d)." % [x, z]
-	if ground._tints[ground._index(48, 47)].is_equal_approx(TerrainGround.ground_colour(&"farm", false)):
+			if ground._heights[i] != 0.0 or ground._shape.map_data[i] != 0.0:
+				problem = "Level ground at (%d, %d) stands at %.3f m and is walked on at %.3f m." % [x, z, ground._heights[i], ground._shape.map_data[i]]
+	for chunk: Vector2i in ground._chunks:
+		var drawn: MeshInstance3D = ground._chunks[chunk]
+		for point: Vector3 in drawn.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := Vector2i(roundi(point.x), roundi(point.z))
+			if level.has(at):
+				level[at] = true
+				if absf(point.y + drawn.position.y + ground.position.y) > 0.001:
+					problem = "Level ground at %s is drawn at %.3f m." % [at, point.y + drawn.position.y]
+	if level.size() != (2 * plot + 1) ** 2 or level.values().has(false):
+		problem = "Some of the plot is not level, or not drawn."
+	if ground._tints[ground._index(48, 47)].is_equal_approx(green):
 		problem = "A hill must not look like level ground."
 	ground.free()
 	return problem

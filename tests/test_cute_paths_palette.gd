@@ -22,36 +22,12 @@ func _in_look(check: Callable) -> String:
 	return result if result is String else "Palette check did not finish"
 
 
-## The ground's older road paint, asked for by its own look input: it goes together with that input.
-func test_original_ground_paint() -> String:
-	return _in_look(_check_original)
-
-
 func test_cute_ribbon() -> String:
 	return _in_look(_check_ribbon)
 
 
 func test_paths_palette() -> String:
 	return _in_look(_check_cute)
-
-
-func _check_original(scope: Node3D) -> String:
-	if TerrainGround.ROAD_TINT != Color(0.716, 0.559, 0.323, 0.0) or TerrainGround.PLAZA_TINT != Color(0.8, 0.66, 0.42, 0.0):
-		return "Original road or plaza paint changed"
-	var shader := load("res://assets/shaders/ground.gdshader") as Shader
-	if not shader.code.contains("uniform float cute_amount = 0.0;") or not shader.code.contains("uniform vec4 base = vec4(0.6, 0.6, 0.6, 1.0);"):
-		return "Ground shader defaults changed"
-	if not shader.code.contains("ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);") or not shader.code.contains("ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);"):
-		return "Original ground shading changed"
-	if not TerrainGround.ground_colour(&"farm", false).is_equal_approx(BiomeData.ground_tint(&"farm").srgb_to_linear()):
-		return "Original biome multiplier changed"
-	var ground: TerrainGround = _painted_ground(scope, false)
-	if ground.surface_colour(Vector2(29, -10)) != TerrainGround.ROAD_TINT:
-		return "Original road paint changed"
-	var plaza := Color(TerrainGround.ROAD_TINT.lerp(TerrainGround.PLAZA_TINT, 0.9), 0.0)
-	if not ground.surface_colour(Vector2(6, 32)).is_equal_approx(plaza):
-		return "Original plaza paint changed"
-	return ""
 
 
 ## A bent line whose two spans are too short for a rounded bend, so
@@ -127,18 +103,16 @@ func _check_span(points: PackedVector3Array, colours: PackedColorArray, uv: Pack
 	return ""
 
 
-func _painted_ground(scope: Node3D, cute: bool) -> TerrainGround:
+func _painted_ground(scope: Node3D) -> TerrainGround:
 	var ground := TerrainGround.new()
-	ground.cute = cute
 	scope.add_child(ground)
 	ground._tints.resize((2 * ground.half_m + 1) ** 2)
 	ground._tints.fill(Color.WHITE)
-	ground._paint_roads()
 	return ground
 
 
 func _check_cute(scope: Node3D) -> String:
-	var ground: TerrainGround = _painted_ground(scope, true)
+	var ground: TerrainGround = _painted_ground(scope)
 	ground._heights.resize(ground._tints.size())
 	if ground.surface_colour(Vector2(6, 32)) != Color.WHITE:
 		return "Plaza colour must come only from the shared field"
@@ -156,8 +130,11 @@ func _check_cute(scope: Node3D) -> String:
 	if CuteLook.BIOMES[&"farm"] != Color("#75B660") or CuteLook.BIOMES[&"frost_flats"] != Color("#B9B9E4"):
 		return "Lawn or frost differs from the palette"
 	for id: StringName in CuteLook.BIOMES:
-		if not TerrainGround.ground_colour(id, true).is_equal_approx(CuteLook.BIOMES[id].srgb_to_linear()):
+		if not TerrainGround.ground_colour(id).is_equal_approx(CuteLook.BIOMES[id].srgb_to_linear()):
 			return "Ground swatch mismatch for %s" % id
+	var code: String = (load("res://assets/shaders/ground.gdshader") as Shader).code
+	if not code.contains("uniform float cute_amount = 0.0;") or not code.contains("uniform vec4 base = vec4(0.6, 0.6, 0.6, 1.0);"):
+		return "Ground shader defaults changed"
 	var bend: Array = [Vector2(-8, 0), Vector2.ZERO, Vector2(0, 8)]
 	var curved: int = 0
 	for row: Array in RoadSurface.samples(bend):

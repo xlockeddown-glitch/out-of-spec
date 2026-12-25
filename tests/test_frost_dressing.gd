@@ -272,16 +272,17 @@ func test_a_rock_is_dressing_only() -> String:
 	return problem
 
 
-## Guards pure Frost ground only; near the biome edge the paint blends with a neighbour's.
+## The road's sand and its rim (sRGB, written down) against pure Frost ground, level and on a hill.
 func test_the_road_still_shows_against_the_frost_ground() -> String:
 	var ground := TerrainGround.new()
-	var tint: Color = TerrainGround.ground_colour(&"frost_flats", false)
+	var tint: Color = TerrainGround.ground_colour(&"frost_flats")
 	var worst: float = INF
 	for height: float in [0.0, 1.0, 2.0, 3.0]:
 		var plain: Color = ground._tint(height) * tint
-		var road: Color = plain.lerp(TerrainGround.ROAD_TINT, TerrainGround.ROAD_STRENGTH)
-		var seen: float = absf((plain.r - road.r) * SHADER_BASE.r) + absf((plain.g - road.g) * SHADER_BASE.g) + absf((plain.b - road.b) * SHADER_BASE.b)
-		worst = minf(worst, seen)
+		for swatch: Color in [Color("#F0CD8C"), Color("#C58F55")]:
+			var road: Color = swatch.srgb_to_linear()
+			var seen: float = absf((plain.r - road.r) * SHADER_BASE.r) + absf((plain.g - road.g) * SHADER_BASE.g) + absf((plain.b - road.b) * SHADER_BASE.b)
+			worst = minf(worst, seen)
 	ground.free()
 	if worst < MIN_ROAD_CONTRAST:
 		return "The Frost road differs from its ground by only %.3f after the shader" % worst

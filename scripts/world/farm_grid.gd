@@ -28,7 +28,7 @@ const DEFAULT_CROP_MODEL_SET := "crop_stage"
 const CROP_VOXEL_M := 0.1
 
 var _crop_models: Dictionary[Vector3i, Node3D] = {}
-## Cute look: how far the soil tiles (and the crops on them) sit below the voxel tiles.
+## How far the soil tiles (and the crops on them) sit below the voxel tiles.
 var _soil_drop_m: float = 0.0
 ## The side of a turnip with corners [PLACEHOLDER], and how far its leaves are lifted onto it.
 const SQUARE_M: float = 0.62
@@ -44,9 +44,8 @@ func _ready() -> void:
 		mesh_library = mesh_library_override
 	elif mesh_library == null:
 		mesh_library = _build_greybox_library()
-	if CuteLook.enabled():
-		_soften_soil_tiles()
-		_cute_border()
+	_soften_soil_tiles()
+	_cute_border()
 	_fill_plot()
 	GameState.crops_changed.connect(refresh_crops)
 	GameState.soil_tilled.connect(_on_soil_tilled)
@@ -131,7 +130,7 @@ func refresh_crops() -> void:
 			_crop_models.erase(cell)
 	for key: Variant in GameState.plantings:
 		var cell: Vector3i = key
-		# The path actually loaded, so toggling the cute look re-swaps shown crops.
+		# The path actually loaded, so a crop is swapped when its model is another one.
 		var path: String = CuteLook.model_path(_crop_model_path(cell))
 		var square: bool = Glitches.is_square(GameState, cell, day)
 		_any_square = _any_square or square
@@ -211,11 +210,7 @@ func _make_square_model(path: String) -> Node3D:
 	var cube := MeshInstance3D.new()
 	cube.name = "Cube"
 	var size := Vector3.ONE * SQUARE_M
-	if CuteLook.enabled():
-		cube.mesh = CuteLook.box_mesh(size, 0.08)
-	else:
-		cube.mesh = BoxMesh.new()
-		(cube.mesh as BoxMesh).size = size
+	cube.mesh = CuteLook.box_mesh(size, 0.08)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = 0.9

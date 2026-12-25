@@ -6,10 +6,8 @@ extends RefCounted
 
 ## The Basalt ground, after the shader, is at most this share of the Badlands' and
 ## of the farm hub's brightness [PLACEHOLDER].
-const DARK_VS_BADLANDS: float = 0.66
+const DARK_VS_BADLANDS: float = 0.68
 const DARK_VS_HUB: float = 0.56
-## The cute look's ground colours are its own, so this brightness ranking holds in the classic look only.
-const CLASSIC_TESTS: Array[String] = ["test_basalt_ground_reads_apart_from_the_badlands_and_the_hub"]
 
 var _nodes: Array[Node] = []
 
@@ -39,7 +37,7 @@ func _lamps() -> RoadLamps:
 
 
 func _on_screen(id: StringName) -> Color:
-	return TerrainGround.ground_colour(id, CuteLook.enabled()) * TerrainGround.GROUND_BASE
+	return TerrainGround.ground_colour(id) * TerrainGround.GROUND_BASE
 
 
 func test_every_listed_vent_passes_and_lies_in_the_ridge() -> String:
@@ -295,6 +293,10 @@ func test_basalt_ground_reads_apart_from_the_badlands_and_the_hub() -> String:
 		return "Basalt (%.3f) is not clearly darker than the Badlands (%.3f)" % [basalt, badlands]
 	if basalt > hub * DARK_VS_HUB:
 		return "Basalt (%.3f) is not clearly darker than the hub (%.3f)" % [basalt, hub]
+	# Badlands is a warm red-brown, so the ridge is told from it by its hue as well: violet, with more blue than green.
+	var violet: Color = _on_screen(&"basalt_ridge")
+	if violet.b < violet.g * 1.5 or violet.b < violet.r:
+		return "Basalt is not violet beside the Badlands: %s" % violet
 	return ""
 
 

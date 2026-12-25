@@ -137,17 +137,15 @@ func test_a_new_hole_marks_the_drawn_ground() -> String:
 	dug[Vector2i(17, 14)] = 1
 	ground.show_dug(dug)
 	var fail: String = ""
-	if ground.cute and (before > 0.3 or _highest_mark(ground) < 0.9):
+	if before > 0.3 or _highest_mark(ground) < 0.9:
 		fail = "The new hole's sides carry no mark: %s, and %s before" % [_highest_mark(ground), before]
-	if not ground.cute and before >= 0.0:
-		fail = "The plain look carries wall marks"
 	var seen: Dictionary[Vector2i, Vector2] = {}
 	for chunk: Vector2i in ground._chunks:
 		var arrays: Array = ground._chunks[chunk].mesh.surface_get_arrays(0)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		for n: int in points.size():
 			var at := Vector2i(roundi(points[n].x), roundi(points[n].z))
-			var mark: float = arrays[Mesh.ARRAY_TEX_UV2][n].x if ground.cute else 0.0
+			var mark: float = arrays[Mesh.ARRAY_TEX_UV2][n].x
 			var here := Vector2(points[n].y, mark)
 			if fail == "" and not seen.get(at, here).is_equal_approx(here):
 				fail = "Two squares disagree at %s: %s and %s" % [at, seen[at], here]

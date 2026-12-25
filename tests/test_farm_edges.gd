@@ -210,11 +210,4 @@ func test_plain_look_has_none() -> String:
 		FarmEdges.install(world, null)
 		var count: int = world.get_child_count()
 		world.free()
-		if count != 0:
-			return "The plain look has farm edges"
-		# Its bank past the edge is the old low one.
-		for i: int in 400:
-			var at := Vector2(Terrain.HALF_M + GroundRelief.BANK_AT_M, float(i) * 0.6 - 120.0)
-			if GroundRelief.rise(at, GroundRelief.BANK_AT_M) > GroundRelief.BANK_M + GroundRelief.DUNE_M:
-				return "The plain look's bank has grown"
-		return "")
+		return "" if count == 0 else "The plain look has farm edges")
