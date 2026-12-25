@@ -17,6 +17,14 @@ const CORNERS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)
 const BESIDE: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 ## The steepest the light sees any ground: past this the cute look's bands turn a wall black.
 const STEEP := 0.72
+## The ice cave's floor: clear old ice, the frost between, and the way the sheen lies over the ice.
+const CLEAR_ICE := Color(0.17, 0.44, 0.62)
+const SHEEN := Color(0.62, 0.86, 0.95)
+const FROST := Color(0.66, 0.80, 0.88)
+const CLEFT := Color(0.09, 0.22, 0.36)
+## Where the cave's cracks begin (x, z) and which way they run, radians.
+const CRACKS: Array[Vector3] = [Vector3(-5.8, 5.9, -0.12), Vector3(3.4, -5.6, 0.55), Vector3(9.6, 2.2, 2.5), Vector3(-10.2, 0.4, 0.9)]
+const SHEEN_WAY := Vector2(0.45, 0.89)
 
 
 ## What the craters do to the ground, on a net twice as fine as the ground's own, which has every second point of it:
@@ -257,3 +265,83 @@ static func _between(i: int, j: int, verts: PackedVector3Array, normals: PackedV
 	normals.append(Vector3(slope.x, 1.0, slope.y).normalized())
 	tints.append(paint(field, k, bare[from].lerp(bare[to], 0.5), look))
 	return verts.size() - 1
+
+
+## The ice cave's floor at (x, z), `into` m past the foot of its wall: how smooth the ice is there, how thick the
+## frost lies, both 0 to 1, and the form they add (m).
+static func cave_floor(x: float, z: float, into: float, broad: FastNoiseLite, lumps: FastNoiseLite) -> Vector3:
+	var lie: float = broad.get_noise_2d(x * 1.5 + 50.0, z * 1.5 - 20.0) + 0.16 * lumps.get_noise_2d(x * 1.7, z * 1.7 + 9.0)
+	# Snow and rubble bank up at the foot of the wall.
+	var foot: float = smoothstep(-1.25, 0.0, into + 0.9 * lumps.get_noise_2d(x * 0.8 - 40.0, z * 0.8))
+	var clear: float = smoothstep(-0.01, 0.045, lie) * (1.0 - smoothstep(0.05, 0.4, foot))
+	var frost: float = maxf(smoothstep(-0.02, -0.16, lie) * 0.75, foot)
+	var grit: float = lumps.get_noise_2d(x * 4.0, z * 4.0)
+	# The frost ends in a low lip where the ice begins.
+	var lip: float = exp(-pow((lie + 0.03) / 0.04, 2.0)) * (1.0 - foot)
+	return Vector3(clear, frost, 0.10 * (1.0 - clear) + 0.07 * lip + 0.10 * grit * frost + 0.60 * foot * foot)
+
+
+## The floor's color for what `cave_floor` said of it, over the bare `tint`.
+static func cave_tint(tint: Color, x: float, z: float, lie: Vector3, into: float, lumps: FastNoiseLite) -> Color:
+	var made: Color = tint.lerp(FROST, clampf(lie.y * (0.60 + 0.5 * lumps.get_noise_2d(x * 3.0 + 7.0, z * 3.0)), 0.0, 0.8))
+	# Long soft streaks lie across the clear ice, all one way.
+	var across: float = Vector2(x, z).dot(SHEEN_WAY)
+	var streak: float = smoothstep(0.55, 1.0, sin(across * 2.1 + 5.0 * lumps.get_noise_2d(x * 0.25, z * 0.25)))
+	made = made.lerp(CLEAR_ICE.lerp(SHEEN, 0.42 * streak), 0.85 * lie.x)
+	return made.darkened(0.12 * smoothstep(-2.2, -0.9, into) * (1.0 - lie.y))
+
+
+## A few pressure cracks across the cave's floor: a dark cleft with a raised lip on both sides.
+static func cave_cracks(verts: PackedVector3Array, normals: PackedVector3Array, tints: PackedColorArray, index: PackedInt32Array,
+		half: Vector2, lamps: Array[Vector3]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 638
+	var clear_of: Array[Vector3] = [MoonDepth.HATCH_UP_AT, MoonDepth.HATCH_DOWN_AT, MoonDepth.LIFT_AT]
+	clear_of.append_array(lamps)
+	for start: Vector3 in CRACKS:
+		var at := Vector2(start.x, start.y)
+		var way: float = start.z
+		var line := PackedVector2Array([at])
+		for _k: int in 13:
+			way += rng.randf_range(-0.9, 0.9)
+			way = lerpf(way, start.z, 0.45)
+			at += Vector2.from_angle(way) * rng.randf_range(0.28, 0.6)
+			var far: float = 1.0 if absf(at.x) < half.x - 0.6 and absf(at.y) < half.y - 0.6 else 0.0
+			for spot: Vector3 in clear_of:
+				far = minf(far, Vector2(spot.x, spot.z).distance_to(at) - 1.3)
+			if far <= 0.0:
+				break
+			line.append(at)
+			if _k == 5:
+				_cleft(verts, normals, tints, index, _branch(at, way + (0.9 if rng.randf() < 0.5 else -0.9), rng), 0.035)
+		if line.size() > 3:
+			_cleft(verts, normals, tints, index, line, 0.06)
+
+
+static func _branch(from: Vector2, way: float, rng: RandomNumberGenerator) -> PackedVector2Array:
+	var line := PackedVector2Array([from])
+	for _k: int in 4:
+		way += rng.randf_range(-0.4, 0.4)
+		line.append(line[-1] + Vector2.from_angle(way) * rng.randf_range(0.22, 0.42))
+	return line
+
+
+## One cleft along `line`, `wide` m to each lip in the middle and closed at both ends.
+static func _cleft(verts: PackedVector3Array, normals: PackedVector3Array, tints: PackedColorArray, index: PackedInt32Array,
+		line: PackedVector2Array, wide: float) -> void:
+	var first: int = verts.size()
+	for i: int in line.size():
+		var way: Vector2 = (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized().orthogonal()
+		var open: float = wide * (0.10 + 0.90 * sin(PI * (i + 0.5) / line.size()))
+		# From one side to the other: the foot of a lip, its top, the cleft's two edges and the far lip.
+		for part: Vector4 in [Vector4(-2.6, -0.03, -0.35, 0.0), Vector4(-1.1, 0.030, -0.15, 0.0), Vector4(-0.7, 0.022, 0.9, 1.0),
+				Vector4(0.7, 0.022, -0.9, 1.0), Vector4(1.1, 0.030, 0.15, 0.0), Vector4(2.6, -0.03, 0.35, 0.0)]:
+			var at: Vector2 = line[i] + way * part.x * open
+			verts.append(Vector3(at.x, part.y, at.y))
+			normals.append(Vector3(way.x * part.z, 1.0, way.y * part.z).normalized())
+			tints.append(CLEFT if part.w > 0.0 else (FROST if absf(part.x) < 2.0 else FROST.lerp(CLEAR_ICE, 0.45)))
+	for i: int in line.size() - 1:
+		for c: int in 5:
+			var a: int = first + i * 6 + c
+			MoonGround._face(index, verts, a, a + 1, a + 6, Vector3.UP)
+			MoonGround._face(index, verts, a + 1, a + 7, a + 6, Vector3.UP)

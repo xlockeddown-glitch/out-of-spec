@@ -55,7 +55,7 @@ const GROOVE_WAY := Vector2(0.86, 0.51)
 
 ## The cave: the inner faces of its walls, m.
 const CAVE_HALF := Vector2(11.45, 7.45)
-const CAVE_STEP := 0.3
+const CAVE_STEP := 0.22
 const CAVE_OUT_M := 3.4
 const CAVE_FLOOR := Color(0.27, 0.47, 0.60)
 const CAVE_FLOOR_LIGHT := Color(0.42, 0.64, 0.74)
@@ -559,14 +559,18 @@ static func _cave_mesh(lamps: Array[Vector3]) -> ArrayMesh:
 			var high: float = lerpf(2.5, 0.95, near) * (1.0 + 0.75 * big + 0.35 * small)
 			var up: float = smoothstep(0.0, 1.15, into)
 			var f: float = 0.75 * big + 0.22 * small
+			var tint: Color = CAVE_FLOOR.lerp(CAVE_FLOOR_LIGHT, smoothstep(-0.18, 0.4, big + 0.5 * small))
+			if into < 0.4:
+				var lie: Vector3 = MoonGroundForm.cave_floor(x, z, into, broad, lumps)
+				f = f * (1.0 - 0.6 * lie.x) + lie.z
+				tint = MoonGroundForm.cave_tint(tint, x, z, lie, into, lumps)
 			var y: float = lerpf(clampf(f / 18.0 - 0.02, WALK_LOW_M, WALK_HIGH_M), maxf(high, 0.3), up)
 			y += up * 0.35 * lumps.get_noise_2d(x * 2.2 + 30.0, z * 2.2)
 			y -= 0.5 * pow(maxf(0.0, into - 1.6), 2.0)
-			var tint: Color = CAVE_FLOOR.lerp(CAVE_FLOOR_LIGHT, smoothstep(-0.18, 0.4, big + 0.5 * small))
 			# Bands of old ice run through the rock.
 			var band: float = smoothstep(0.55, 0.95, sin(y * 5.2 + big * 7.0 + x * 0.35))
 			var rock: Color = CAVE_ROCK.lerp(CAVE_ROCK_LIGHT, clampf(0.35 + small + 0.35 * band, 0.0, 1.0))
-			tint = tint.darkened(0.42 * smoothstep(-1.5, 0.15, into)).lerp(rock, smoothstep(0.05, 0.35, into))
+			tint = tint.darkened(0.30 * smoothstep(-0.25, 0.10, into)).lerp(rock, smoothstep(0.05, 0.35, into))
 			fade.append(smoothstep(0.95, 1.9, into))
 			verts.append(Vector3(x, y, z))
 			seen.append(Vector3(x, lerpf(f, y, up), z))
@@ -602,6 +606,10 @@ static func _cave_mesh(lamps: Array[Vector3]) -> ArrayMesh:
 		_stone(verts, normals, tints, index, Vector3(at.x, -0.02, at.y), rng.randf_range(0.06, 0.2), CAVE_ROCK_LIGHT, rng)
 		for v: int in range(first, verts.size()):
 			tints[v] = _cave_light(tints[v], verts[v], normals[v], lamps)
+	var first_crack: int = verts.size()
+	MoonGroundForm.cave_cracks(verts, normals, tints, index, CAVE_HALF, lamps)
+	for v: int in range(first_crack, verts.size()):
+		tints[v] = _cave_light(tints[v], verts[v], normals[v], lamps)
 	return _arrays(verts, normals, tints, index)
 
 
