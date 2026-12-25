@@ -131,6 +131,11 @@ func test_vents_sit_on_the_ground_with_the_lip_above_every_edge() -> String:
 		var top: float = node.position.y + (node.get_node("Puff") as Node3D).position.y
 		if absf(node.position.y - Terrain.height(at, none)) > 0.5:
 			problem = "A vent at %s is off the ground" % at
+		# The mound's middle lies at the ground, so its top half shows and no gap opens under it.
+		var ring := node.get_node("Ring") as MeshInstance3D
+		var mound: AABB = ring.transform * ring.mesh.get_aabb()
+		if absf(mound.get_center().y) > 0.01 or absf(node.position.y + mound.end.y - top) > 0.01:
+			problem = "The mound of the vent at %s stands from %s to %s" % [at, mound.position.y, mound.end.y]
 		for x: int in range(-1, 2):
 			for z: int in range(-1, 2):
 				var edge: float = Terrain.height(at + Vector2(x, z) * BasaltDressing.LIP_RADIUS_M, none)
