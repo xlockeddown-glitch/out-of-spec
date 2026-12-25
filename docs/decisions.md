@@ -4161,3 +4161,11 @@ All 175 draft lines in `data/dialogue_dispatches.json` have lost their draft tag
 - Five offers now say what their quest asks for: calibrations that are traceable, on time and not made before half the interval has run (two offers), balance samples on three different days, supplies for a night at the ice camp (and a heat cartridge only once the pack runs cold), and moving in and fitting out for the bigger lab.
 - `tests/test_dispatch_words.gd` keeps the tag out, checks the marks the code fills in, lets no two people share a line, and holds the counts, pay, depths and lab levels in the lines to those in the game's data.
 - The Pucker Lake entries in `docs/canon.md` lost their tags too, because Odile's lines were finished in slice 674.
+
+## 2026-12-24 - The handbook and the skills list are finished (slice 677)
+
+All 114 draft lines of the lab handbook (`data/lab_handbook.json`) and all 89 draft milestones of the skills list (`data/skills.json`) have lost their draft tags. In the handbook 106 lines kept every word and 8 were made clearer.
+
+- A milestone is a promise, so it now says only what the game does at that level today, with the game's own numbers. A level that does nothing says "Nothing new yet." When a slice gives such a level something to do, it changes the line too.
+- `tests/test_handbook_words.gd` keeps the tag out, checks the {fields} of every handbook line, lets no two lines be the same, and holds every number in a milestone, and the things it names, to the rules and data behind them.
+- Three notes in `data/skills.json` keep the tag, because the numbers they explain are still being tuned.
