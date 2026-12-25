@@ -2,9 +2,10 @@ extends RefCounted
 ## The farm's stones and earth at things' feet and the bank past its edge (slice 470): in nobody's
 ## way, only where they belong, the same each time, and cheap.
 
-const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
 const SEEDS: Array[int] = [357, 7]
+## [seed, boulders, hash of each one's rock and cell]. Record them again only when the bank is meant to change.
+const BANKS: Array = [[357, 1129, 2649644612], [7, 1170, 2184284590]]
 
 
 static func _filler(world_seed: int) -> Array[Dictionary]:
@@ -204,10 +205,134 @@ func test_building_again_keeps_no_more() -> String:
 	return "" if FarmEdges.foot_mesh() == foot else "The mesh was made twice"
 
 
-func test_plain_look_has_none() -> String:
-	return LookHelper.with_look(false, func() -> String:
+## Every place the recipe tries, worked out here by itself: `at`, the `cells` under it and whether it is `inside`.
+static func _tried(world_seed: int, filler: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var roll: Callable = FarmEdges._roll
+	var index: int = 0
+	for anchor: Dictionary in FarmEdges.anchors(world_seed, filler):
+		index += 1
+		var half: Vector2 = anchor["half"]
+		var count: int = maxi(4, roundi(TAU * sqrt(half.length_squared() * 0.5) / 1.25))
+		for i: int in count:
+			if roll.call(world_seed, index, i, 2) * 100.0 < 34.0:
+				continue
+			var way := Vector2.from_angle(roll.call(world_seed, index, 0, 1) * TAU + TAU * (i + 0.5 * roll.call(world_seed, index, i, 3)) / count)
+			var reach: float = pow(pow(absf(way.x) / half.x, 3.0) + pow(absf(way.y) / half.y, 3.0), -1.0 / 3.0)
+			var size: float = lerpf(0.7, 1.25, roll.call(world_seed, index, i, 4)) * clampf(half.length() / 2.2, 0.65, 1.15)
+			out.append(_place(anchor["at"] + way * (reach + 0.1 * size), size, 119.0))
+	for i: int in 300:
+		var along: float = (i + roll.call(world_seed, i, 0, 31)) * 3.2
+		var deep: float = 1.5 + 13.0 * pow(roll.call(world_seed, i, 0, 32), 1.6)
+		var on_side := Vector2(clampf(fposmod(along, 240.0) - 120.0, -118.5, 118.5), deep - 120.0)
+		out.append(_place(on_side.rotated(floori(along / 240.0) * PI * 0.5), lerpf(0.7, 1.5, roll.call(world_seed, i, 0, 33)), INF))
+	for stony: Array in [[&"basalt_ridge", 130], [&"frost_flats", 70]]:
+		for i: int in stony[1]:
+			var at: Vector2 = BiomeData.centre(stony[0]) + Vector2.from_angle(TAU * roll.call(world_seed, i, stony[1], 41)) * 48.0 * sqrt(roll.call(world_seed, i, stony[1], 42))
+			var place: Dictionary = _place(at, lerpf(0.8, 1.7, roll.call(world_seed, i, stony[1], 43)), 118.5)
+			place["inside"] = place["inside"] and BiomeData.biome_at(at) == stony[0]
+			out.append(place)
+	return out
+
+
+static func _place(at: Vector2, size: float, limit: float) -> Dictionary:
+	var cells: Dictionary[Vector2i, bool] = {}
+	SurfaceScatter._mark_circle(cells, at, 0.75 * size)
+	return {"at": at, "cells": cells.keys(), "inside": maxf(absf(at.x), absf(at.y)) <= limit}
+
+
+## The places where a drift belongs: all of those tried, less the ones on ground that is kept clear.
+static func _eligible(world_seed: int, filler: Array[Dictionary]) -> Array[Vector2]:
+	var kept: Dictionary[Vector2i, bool] = FarmEdges.keep_clear(world_seed)
+	var out: Array[Vector2] = []
+	for place: Dictionary in _tried(world_seed, filler):
+		var at: Vector2 = place["at"]
+		var open: bool = place["inside"] and not Terrain.is_deep(at, true) and not PuckerLake.reserved(at, 1.0) and not OuterFill.on_drawn_path(at, 0.7)
+		for cell: Vector2i in place["cells"]:
+			open = open and not (kept.has(cell) or BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell)
+				or WestRiver.is_near(cell) or PuckerLake.clear_cell(cell))
+		if open:
+			out.append(at)
+	return out
+
+
+## What is wrong with the edges drawn for `world_seed`: each place where one belongs has exactly one.
+static func _set_problem(edges: FarmEdges, world_seed: int, places: Array[Vector2]) -> String:
+	if edges.get_children().map(func(child: Node) -> String: return child.name) != ["Feet", "Bank"]:
+		return "Seed %d has the drawings %s" % [world_seed, edges.get_children()]
+	if edges.feet.size() != places.size():
+		return "Seed %d has %d drifts on %d places" % [world_seed, edges.feet.size(), places.size()]
+	# No camera's view: all that is not hidden is drawn.
+	edges._seen = []
+	edges._pack()
+	var story: Dictionary = {}
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells()]:
+		story.merge(cells)
+	var slot: int = 0
+	for i: int in places.size():
+		if edges.feet[i]["at"].distance_to(places[i]) > 0.001:
+			return "Seed %d has no drift at %s" % [world_seed, places[i]]
+		if edges.feet[i]["cells"].any(func(cell: Vector2i) -> bool: return story.has(cell)):
+			continue
+		var pose: Transform3D = edges.feet[i]["pose"]
+		if pose.origin.distance_to(Vector3(places[i].x, Terrain.height(places[i], {}, true), places[i].y)) > 0.01:
+			return "Seed %d has the drift of %s at %s" % [world_seed, places[i], pose.origin]
+		# Without a display the engine keeps no drawn places to read.
+		if DisplayServer.get_name() != "headless" and not edges._feet_drawn.get_instance_transform(slot).is_equal_approx(pose):
+			return "Seed %d draws the drift of %s elsewhere" % [world_seed, places[i]]
+		slot += 1
+	if edges._feet_drawn.visible_instance_count != slot or edges._bank_drawn.visible_instance_count != edges.boulders.size():
+		return "Seed %d draws %d drifts, not %d, and %d boulders" % [world_seed, edges._feet_drawn.visible_instance_count, slot, edges._bank_drawn.visible_instance_count]
+	var bank: Array = edges.boulders.map(func(rock: Dictionary) -> Array: return [str(rock["kind"]), Vector2i((rock["at"] as Vector2).floor())])
+	for pin: Array in BANKS:
+		if pin[0] == world_seed and (bank.size() != pin[1] or str(bank).hash() != pin[2]):
+			return "The bank of seed %d changed: %d boulders, hash %d" % [world_seed, bank.size(), str(bank).hash()]
+	return ""
+
+
+static func _listeners() -> Array[int]:
+	var out: Array[int] = []
+	for change: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.second_changed, GameState.world_seed_changed]:
+		out.append(change.get_connections().size())
+	return out
+
+
+## The farm gets one full set of edges. Another farm lays its own in place of it, a second visit gives the same
+## again, and nothing outlives its world.
+func test_every_place_has_its_edge_once() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var saved: int = GameState.world_seed
+	# What earlier tests put away has to be gone before anything is counted.
+	await tree.process_frame
+	await tree.process_frame
+	var listeners: Array[int] = _listeners()
+	var at_root: int = tree.root.get_child_count()
+	var places: Dictionary[int, Array] = {}
+	var problem: String = ""
+	for visit: int in 2:
+		GameState.world_seed = SEEDS[0]
 		var world := Node3D.new()
+		tree.root.add_child(world)
+		OuterFill.install(world)
 		FarmEdges.install(world, null)
-		var count: int = world.get_child_count()
+		var edges := world.get_node_or_null(^"FarmEdges") as FarmEdges
+		if edges == null or world.get_child_count() != 2:
+			problem = "Installing gave %s" % [world.get_children()]
+		for world_seed: int in [SEEDS[0], SEEDS[1], SEEDS[0]]:
+			if problem != "":
+				break
+			GameState.world_seed = world_seed
+			GameState.world_seed_changed.emit()
+			await tree.process_frame
+			await tree.process_frame
+			if not places.has(world_seed):
+				places[world_seed] = _eligible(world_seed, _filler(world_seed))
+			problem = _set_problem(edges, world_seed, places[world_seed])
+		var orphans: float = Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 		world.free()
-		return "" if count == 0 else "The plain look has farm edges")
+		if problem == "" and (_listeners() != listeners or tree.root.get_child_count() != at_root or Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > orphans):
+			problem = "The edges left something behind on visit %d" % visit
+	GameState.world_seed = saved
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	return problem

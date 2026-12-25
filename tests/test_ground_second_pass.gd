@@ -8,6 +8,8 @@ const TracksTest: GDScript = preload("res://tests/test_story_tracks.gd")
 const SEEDS: Array[int] = [357, 7]
 ## A border stone has the other biome no farther off than this.
 const NEAR_BORDER_M: float = 10.0
+## [seed, stones, drifts, hash of each one's rock and cell]. Record them again only when the borders are meant to change.
+const LAID: Array = [[357, 1145, 59, 743851776], [7, 1181, 51, 1538791275]]
 
 
 static func _borders(world_seed: int) -> FarmBorders:
@@ -291,13 +293,112 @@ func test_the_bank_rises_past_the_edge() -> String:
 		return "" if low > 0.9 and sum > 1.6 else "The bank is %.2f m high on average and %.2f m at its lowest" % [sum, low])
 
 
-func test_plain_look_has_none() -> String:
-	return LookHelper.with_look(false, func() -> String:
+## The recorded places all have their piece, drawn once and where it was laid. The other tests here keep them off
+## the ground that is not theirs.
+static func _set_problem(borders: FarmBorders, world_seed: int) -> String:
+	if borders.get_children().map(func(child: Node) -> String: return child.name) != ["Stones", "Pebbles", "Drifts"]:
+		return "Seed %d has the drawings %s" % [world_seed, borders.get_children()]
+	var laid: Array = (borders.stones + borders.drifts + borders._fingers).map(func(piece: Dictionary) -> Array:
+		var at: Vector3 = (piece["pose"] as Transform3D).origin
+		return [str(piece.get("kind", "")), Terrain.cell_at(Vector2(at.x, at.z))])
+	for pin: Array in LAID:
+		if pin[0] == world_seed and (borders.stones.size() != pin[1] or borders.drifts.size() != pin[2] or str(laid).hash() != pin[3]):
+			return "The borders of seed %d changed: %d stones, %d drifts, hash %d" % [world_seed, borders.stones.size(), borders.drifts.size(), str(laid).hash()]
+	# No camera's view and nothing hidden: every piece is drawn, in the order it was laid.
+	borders._seen = []
+	borders._hidden.clear()
+	borders._pack()
+	var large: int = borders._large
+	for part: Array in [[borders._stones_drawn, borders.stones.slice(0, large)], [borders._pebbles_drawn, borders.stones.slice(large) + borders._fingers], [borders._drifts_drawn, borders.drifts]]:
+		var multi: MultiMesh = part[0]
+		var pieces: Array = part[1]
+		if multi.visible_instance_count != pieces.size():
+			return "Seed %d draws %d pieces of %d" % [world_seed, multi.visible_instance_count, pieces.size()]
+		for i: int in pieces.size():
+			var pose: Transform3D = pieces[i]["pose"]
+			# Without a display the engine keeps no drawn places to read.
+			if DisplayServer.get_name() != "headless" and not multi.get_instance_transform(i).is_equal_approx(pose):
+				return "Seed %d draws the border piece of %s elsewhere" % [world_seed, pose.origin]
+			if pieces[i].has("at") and pose.origin.distance_to(Vector3(pieces[i]["at"].x, Terrain.height(pieces[i]["at"], {}, true), pieces[i]["at"].y)) > 0.01:
+				return "Seed %d has a border piece off its place %s" % [world_seed, pieces[i]["at"]]
+	return ""
+
+
+static func _listeners() -> Array[int]:
+	var out: Array[int] = []
+	for change: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.second_changed, GameState.world_seed_changed]:
+		out.append(change.get_connections().size())
+	return out
+
+
+## The farm gets one set of border stones and one of the small ground pieces. Another farm lays its own in place
+## of them, a second visit gives the same again, and nothing outlives its world.
+func test_every_border_has_its_pieces_once() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var saved: int = GameState.world_seed
+	# What earlier tests put away has to be gone before anything is counted.
+	await tree.process_frame
+	await tree.process_frame
+	var listeners: Array[int] = _listeners()
+	var at_root: int = tree.root.get_child_count()
+	var small: Dictionary[int, Array] = {}
+	var problem: String = ""
+	for visit: int in 2:
+		GameState.world_seed = SEEDS[0]
 		var world := Node3D.new()
+		tree.root.add_child(world)
+		OuterFill.install(world)
 		FarmBorders.install(world, null)
-		var count: int = world.get_child_count()
+		GroundPieces.install(world, null)
+		var borders := world.get_node_or_null(^"FarmBorders") as FarmBorders
+		var pieces := world.get_node_or_null(^"GroundPieces") as GroundPieces
+		if borders == null or pieces == null or world.get_child_count() != 3:
+			problem = "Installing gave %s" % [world.get_children()]
+		for world_seed: int in [SEEDS[0], SEEDS[1], SEEDS[0]]:
+			if problem != "":
+				break
+			GameState.world_seed = world_seed
+			GameState.world_seed_changed.emit()
+			await tree.process_frame
+			await tree.process_frame
+			problem = _set_problem(borders, world_seed)
+			var count: Array = [pieces.get_child_count(), pieces.clods.size(), pieces.tufts.size(), pieces.heaps.size()]
+			if problem == "" and (count.has(0) or small.get_or_add(world_seed, count) != count):
+				problem = "The small pieces of seed %d are %s, first %s" % [world_seed, count, small[world_seed]]
+		var orphans: float = Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 		world.free()
-		return "" if count == 0 else "The plain look has border stones")
+		if problem == "" and (_listeners() != listeners or tree.root.get_child_count() != at_root or Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > orphans):
+			problem = "The borders left something behind on visit %d" % visit
+	GameState.world_seed = saved
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	return problem
+
+
+## Each floor goes up by its own height, so none lies level with the ground or with its neighbor.
+func test_every_floor_is_lifted_by_its_own_height() -> String:
+	var world := Node3D.new()
+	var want: Dictionary[String, float] = {"BramBay/Visual": 0.03, "RoverPadModel": 0.07, "Gulch/One": 0.03, "Gulch/Two": 0.03, "BramBay": 0.0, "Gulch": 0.0}
+	for i: int in LabQuarterDressing.ROAD_SPOTS.size():
+		want["LabQuarterDressing/Pad_%d" % i] = 0.015 * i
+		want["LabQuarterDressing/Antenna_%d" % i] = 0.015 * i
+	for path: String in want:
+		var parent: Node = world
+		for part: String in path.split("/"):
+			if not parent.has_node(part):
+				var node := Node3D.new()
+				node.name = part
+				node.position.y = 1.0
+				parent.add_child(node)
+			parent = parent.get_node(part)
+	CuteFloors.lift(world)
+	var problem: String = ""
+	for path: String in want:
+		var up: float = (world.get_node(path) as Node3D).position.y - 1.0
+		if absf(up - want[path]) > 0.0001:
+			problem = "%s goes up %.3f m, not %.3f" % [path, up, want[path]]
+	world.free()
+	return problem
 
 
 ## South and east the camera sees the bank's back: a lip that drops behind its top, with gaps in it. The other two
