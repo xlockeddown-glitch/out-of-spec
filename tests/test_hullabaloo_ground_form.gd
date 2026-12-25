@@ -244,3 +244,31 @@ func test_outer_groups_and_aprons() -> String:
 		if aprons.size() < 20:
 			return "Too few free rocks have rubble at their feet."
 		return "" if ribs >= 3 and plates >= 6 else "Missing long ribs or cracked earth.")
+
+
+func _middles(mesh: Mesh) -> Dictionary[Vector3, bool]:
+	var middles: Dictionary[Vector3, bool] = {}
+	var points := mesh.get_faces()
+	for i: int in range(0, points.size(), 3):
+		middles[((points[i] + points[i + 1] + points[i + 2]) / 3.0).snappedf(0.0001)] = true
+	return middles
+
+
+# Mars is drawn without its far half: the camera must still see all of the near one.
+func test_mars_keeps_the_side_the_camera_sees() -> String:
+	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var mars: MeshInstance3D = hub.get_node("Town/Mars")
+		var whole := SphereMesh.new()
+		whole.radius = 0.5
+		whole.height = 1.0
+		whole.radial_segments = 64
+		whole.rings = 32
+		var kept := _middles(mars.mesh)
+		var toward: Vector3 = (mars.global_basis.inverse() * (hub.get("camera") as Camera3D).global_basis.z).normalized()
+		var seen: int = 0
+		for middle: Vector3 in _middles(whole):
+			if middle.normalized().dot(toward) > 0.02:
+				seen += 1
+				if not kept.has(middle):
+					return "Mars has a hole at %s." % middle
+		return "" if seen > 1500 else "Only %d faces looked at." % seen)
