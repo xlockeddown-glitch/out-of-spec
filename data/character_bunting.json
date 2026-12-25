@@ -150,12 +150,12 @@
     ],
     "dishes": {
       "liked": {
-        "two_berry_trifle": "[PLACEHOLDER] IT HAS LAYERS! It's a dish with a SECOND HALF! I'm going to announce every single spoon!",
-        "squash_slices": "[PLACEHOLDER] SQUASH! In SLICES! The town now has a hot kitchen smell! That's one more thing than it had this morning!"
+        "two_berry_trifle": "IT HAS LAYERS! It's a dish with a SECOND HALF! I'm going to announce every single spoon!",
+        "squash_slices": "SQUASH! In SLICES! The town now has a hot kitchen smell! That's one more thing than it had this morning!"
       },
-      "neutral": "[PLACEHOLDER] HOT FOOD! From a VISITOR! I'll eat it slowly, so that the others can watch!",
+      "neutral": "HOT FOOD! From a VISITOR! I'll eat it slowly, so that the others can watch!",
       "disliked": {
-        "thin_air_broth": "[PLACEHOLDER] Broth! It's very! It's ever so! No, I can't do it, it's a WHISPER in a bowl! Thank you!"
+        "thin_air_broth": "Broth! It's very! It's ever so! No, I can't do it, it's a WHISPER in a bowl! Thank you!"
       }
     },
     "replies": {

@@ -1,5 +1,5 @@
 {
-  "_note": "[PLACEHOLDER] Character writing for Merritt Upshaw (slice 539). Age: 58. Every line here can show on the first day, so none may tell what the story tells later; tests/test_elevator_people.gd holds the list. Lines that depend on the story are in data/elevator.json, site/people.",
+  "_note": "Character writing for Merritt Upshaw (slice 539). Age: 58. Every line here can show on the first day, so none may tell what the story tells later; tests/test_elevator_people.gd holds the list. Lines that depend on the story are in data/elevator.json, site/people. The lines were finished in slice 674.",
   "id": "merritt",
   "name": "Merritt Upshaw",
   "role": "Elevator attendant",
@@ -12,15 +12,15 @@
       "reason": "Everything is running to the timetable.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] Going up. Slowly.",
-        "[PLACEHOLDER] Mind the gap. It is four kilometers.",
-        "[PLACEHOLDER] It is four o'clock, whatever the clock says. I am having tea. Thank you for your patience.",
-        "[PLACEHOLDER] The car leaves when the doors have closed. Not before. I've checked."
+        "Going up. Slowly.",
+        "Mind the gap. It is four kilometers.",
+        "It is four o'clock, whatever the clock says. I am having tea. Thank you for your patience.",
+        "The car leaves when the doors have closed. Not before. I've checked."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] You stand very well. Most people lean.",
-        "[PLACEHOLDER] I've kept your usual spot. It's the one by the lever.",
-        "[PLACEHOLDER] Good morning, whatever the hour. I announced you before you came in. I hope that's all right."
+        "You stand very well. Most people lean.",
+        "I've kept your usual spot. It's the one by the lever.",
+        "Good morning, whatever the hour. I announced you before you came in. I hope that's all right."
       ]
     },
     "pleased": {
@@ -29,14 +29,14 @@
       "reason": "Somebody remembered the attendant.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] Doors opening. I do like saying that.",
-        "[PLACEHOLDER] A very smooth ride today. I may have hummed.",
-        "[PLACEHOLDER] I've polished the lever. Do look, but please don't touch.",
-        "[PLACEHOLDER] Tea will be at four. There may be a biscuit. I'll announce it."
+        "Doors opening. I do like saying that.",
+        "A very smooth ride today. I may have hummed.",
+        "I've polished the lever. Do look, but please don't touch.",
+        "Tea will be at four. There may be a biscuit. I'll announce it."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] There you are. I was about to announce that I was hoping you'd come.",
-        "[PLACEHOLDER] I've put a second cup out. It is a formal invitation."
+        "There you are. I was about to announce that I was hoping you'd come.",
+        "I've put a second cup out. It is a formal invitation."
       ]
     },
     "hushed": {
@@ -45,14 +45,14 @@
       "reason": "Listening to the cables.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] Quietly, please. I'm listening to the cables.",
-        "[PLACEHOLDER] No announcements for a moment. That was the announcement.",
-        "[PLACEHOLDER] The car is resting. So am I. We'll both be ready shortly.",
-        "[PLACEHOLDER] I'm having my tea without announcing it. Please don't tell anybody."
+        "Quietly, please. I'm listening to the cables.",
+        "No announcements for a moment. That was the announcement.",
+        "The car is resting. So am I. We'll both be ready shortly.",
+        "I'm having my tea without announcing it. Please don't tell anybody."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] You needn't say anything. You're good at that.",
-        "[PLACEHOLDER] Stand here with me a minute. It's a quiet sort of day."
+        "You needn't say anything. You're good at that.",
+        "Stand here with me a minute. It's a quiet sort of day."
       ]
     }
   },
@@ -117,7 +117,7 @@
       "id": "ask_day",
       "text": "How long have you done this?",
       "replies": {
-        "steady": "[PLACEHOLDER] Nineteen years. We've been up eleven thousand times. It feels like one long trip with stops."
+        "steady": "Nineteen years. We've been up eleven thousand times. It feels like one long trip with stops."
       },
       "moods": [],
       "min_friendship": 0
@@ -126,7 +126,7 @@
       "id": "ask_about_floors",
       "text": "What do you do between floors?",
       "replies": {
-        "steady": "[PLACEHOLDER] I stand. It's a skill. People fidget."
+        "steady": "I stand. It's a skill. People fidget."
       },
       "moods": [],
       "min_friendship": 0
@@ -135,7 +135,7 @@
       "id": "ask_best_floor",
       "text": "What's the best floor?",
       "replies": {
-        "steady": "[PLACEHOLDER] Whichever one the doors open on. That's what I tell people."
+        "steady": "Whichever one the doors open on. That's what I tell people."
       },
       "moods": [],
       "min_friendship": 2
@@ -150,27 +150,27 @@
     ],
     "dishes": {
       "liked": {
-        "berry_broth": "[PLACEHOLDER] It stays in the cup. Thank you.",
-        "lantern_toast": "[PLACEHOLDER] Toast I can hold level. How thoughtful."
+        "berry_broth": "It stays in the cup. Thank you.",
+        "lantern_toast": "Toast I can hold level. How thoughtful."
       },
-      "neutral": "[PLACEHOLDER] I'll put it on the stool. It may ride.",
+      "neutral": "A hot lunch. I may even sit down for it.",
       "disliked": {
-        "five_alarm_chilli": "[PLACEHOLDER] It is a small car."
+        "five_alarm_chilli": "It is a small car."
       }
     },
     "replies": {
-      "liked": "[PLACEHOLDER] Berries that don't roll. You've thought about this. Thank you.",
-      "neutral": "[PLACEHOLDER] I'll put it on the stool. It may ride.",
-      "disliked": "[PLACEHOLDER] They're lively. The car isn't."
+      "liked": "Berries that don't roll. You've thought about this. Thank you.",
+      "neutral": "I'll put it on the stool. It may ride.",
+      "disliked": "They're lively. The car isn't."
     }
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] What you brought me rode beautifully. Not a drop, not a crumb.",
-    "gift_disliked": "[PLACEHOLDER] Your parcel has settled down now. We both have.",
-    "quest_done": "[PLACEHOLDER] You did that properly, and in order. I notice such things.",
-    "quest_declined": "[PLACEHOLDER] Not this trip, then. There's always another car. It's this one.",
-    "quest_ignored": "[PLACEHOLDER] I held the doors a while. Then I closed them. No harm done."
+    "gift_liked": "What you brought me rode beautifully. Not a drop, not a crumb.",
+    "gift_disliked": "Your parcel has settled down now. We both have.",
+    "quest_done": "You did that properly, and in order. I notice such things.",
+    "quest_declined": "Not this trip, then. There's always another car. It's this one.",
+    "quest_ignored": "I held the doors a while. Then I closed them. No harm done."
   },
   "quests": []
 }
