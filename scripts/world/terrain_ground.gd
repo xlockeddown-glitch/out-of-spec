@@ -103,6 +103,8 @@ func _ready() -> void:
 		shader.set_shader_parameter("cute_sand", CuteLook.SAND)
 		shader.set_shader_parameter("cute_rim", CuteLook.RIM)
 		shader.set_shader_parameter("relief", GroundRelief.picture())
+		if half_m == Terrain.HALF_M:
+			shader.set_shader_parameter("under_field_m", FieldSoil.LAND_DOWN_M)
 	# The rover looks for the ground under it before the scene shows what was dug.
 	assert((2 * half_m) % CHUNK_M == 0, "half_m must make whole chunks")
 	_dug = GameState.dug.duplicate()

@@ -36,6 +36,7 @@ const SQUARE_LEAVES_UP_M: float = 0.26
 const SQUARE_CHECK_S: float = 0.5
 ## What Glitches.corners() last said here. The farm day it was last told is GameState.corners_told_day.
 var _corners: String = ""
+var _soil := FieldSoil.new()
 var _any_square: bool = false
 
 
@@ -102,6 +103,8 @@ func takes_work(cell: Vector3i) -> bool:
 func _on_soil_tilled(cell: Vector3i) -> void:
 	if get_cell_item(cell) == Tile.SOIL_UNTILLED:
 		set_cell_item(cell, Tile.SOIL_TILLED)
+		_soil.mark(cell, true)
+		_soil.show_cells()
 		tile_changed.emit(cell, Tile.SOIL_TILLED)
 
 
@@ -114,6 +117,9 @@ func _fill_plot() -> void:
 	for tilled: Variant in GameState.tilled_cells:
 		if get_cell_item(tilled as Vector3i) == Tile.SOIL_UNTILLED:
 			set_cell_item(tilled as Vector3i, Tile.SOIL_TILLED)
+	for cell: Vector3i in get_used_cells():
+		_soil.mark(cell, get_cell_item(cell) == Tile.SOIL_TILLED)
+	_soil.show_cells()
 	refresh_crops()
 
 
@@ -247,7 +253,7 @@ func _add_box_item(lib: MeshLibrary, id: int, item_name: String, color: Color) -
 	lib.set_item_mesh(id, mesh)
 
 
-## Replace the voxel tiles on a private library, preserving their surface height.
+## Replace the voxel tiles on a private library with packed soil and with rows, inside the same outer size.
 func _soften_soil_tiles() -> void:
 	mesh_library = mesh_library.duplicate() as MeshLibrary
 	for id: int in [Tile.SOIL_UNTILLED, Tile.SOIL_TILLED]:
@@ -256,16 +262,22 @@ func _soften_soil_tiles() -> void:
 			continue
 		var original := mesh_library.get_item_mesh_transform(id)
 		var bounds: AABB = original * source.get_aabb()
-		# Hairline gap. The old 5 cm crack plus a deep chamfer read as black grid lines.
+		# The hairline between the meshes is closed by the shader, which draws each tile out to its cell's edge.
 		var size := Vector3(cell_size.x - 0.012, bounds.size.y, cell_size.z - 0.012)
-		var mesh := CuteLook.box_mesh(size, 0.07).duplicate() as Mesh
+		var mesh: ArrayMesh = FieldSoil.tile_mesh(id == Tile.SOIL_TILLED, size)
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/shaders/ground.gdshader") as Shader
 		material.set_shader_parameter("cute_amount", 1.0)
 		material.set_shader_parameter("farm_tile", true)
 		material.set_shader_parameter("farm_shade", 0.9 if id == Tile.SOIL_TILLED else 1.0)
+		material.set_shader_parameter("tilled_cells", _soil.texture)
+		material.set_shader_parameter("soil_top", size.y * 0.5)
+		material.set_shader_parameter("furrow_m", FieldSoil.FURROW_M)
+		material.set_shader_parameter("packed_m", FieldSoil.PACKED_M + FieldSoil.WORN_M)
 		mesh.surface_set_material(0, material)
 		mesh_library.set_item_mesh(id, mesh)
+		# Nothing lies under the soil for its shade to fall on.
+		mesh_library.set_item_mesh_cast_shadow(id, RenderingServer.SHADOW_CASTING_SETTING_OFF)
 		# Tops just over the ground, so tyres and boots stand on the soil, not in it.
 		_soil_drop_m = CuteLook.SOIL_DROP_M
 		mesh_library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, bounds.get_center() + Vector3.DOWN * _soil_drop_m))
