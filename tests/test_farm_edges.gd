@@ -229,8 +229,9 @@ static func _tried(world_seed: int, filler: Array[Dictionary]) -> Array[Dictiona
 	for stony: Array in [[&"basalt_ridge", 130], [&"frost_flats", 70]]:
 		for i: int in stony[1]:
 			var at: Vector2 = BiomeData.centre(stony[0]) + Vector2.from_angle(TAU * roll.call(world_seed, i, stony[1], 41)) * 48.0 * sqrt(roll.call(world_seed, i, stony[1], 42))
-			var place: Dictionary = _place(at, lerpf(0.8, 1.7, roll.call(world_seed, i, stony[1], 43)), 118.5)
-			place["inside"] = place["inside"] and BiomeData.biome_at(at) == stony[0]
+			var place: Dictionary = _place(at, lerpf(0.8, 1.7, roll.call(world_seed, i, stony[1], 43)), INF)
+			# These stay short of their limit, the ones round a foot may lie on theirs.
+			place["inside"] = maxf(absf(at.x), absf(at.y)) < 118.5 and BiomeData.biome_at(at) == stony[0]
 			out.append(place)
 	return out
 
@@ -283,6 +284,14 @@ static func _set_problem(edges: FarmEdges, world_seed: int, places: Array[Vector
 		slot += 1
 	if edges._feet_drawn.visible_instance_count != slot or edges._bank_drawn.visible_instance_count != edges.boulders.size():
 		return "Seed %d draws %d drifts, not %d, and %d boulders" % [world_seed, edges._feet_drawn.visible_instance_count, slot, edges._bank_drawn.visible_instance_count]
+	# The bank is packed in the order it was laid, and nothing in it is ever hidden.
+	for i: int in edges.boulders.size():
+		var rock: Dictionary = edges.boulders[i]
+		var pose: Transform3D = rock["pose"]
+		if Vector2(pose.origin.x, pose.origin.z).distance_to(rock["at"]) > 0.001 or not pose.basis.get_scale().is_equal_approx(rock["size"]):
+			return "Seed %d has the boulder of %s at %s" % [world_seed, rock["at"], pose]
+		if DisplayServer.get_name() != "headless" and not edges._bank_drawn.get_instance_transform(i).is_equal_approx(pose):
+			return "Seed %d draws the boulder of %s elsewhere" % [world_seed, rock["at"]]
 	var bank: Array = edges.boulders.map(func(rock: Dictionary) -> Array: return [str(rock["kind"]), Vector2i((rock["at"] as Vector2).floor())])
 	var tops: float = 0.0
 	for rock: Dictionary in edges.boulders:
@@ -310,6 +319,7 @@ func test_every_place_has_its_edge_once() -> String:
 	await tree.process_frame
 	var listeners: Array[int] = _listeners()
 	var at_root: int = tree.root.get_child_count()
+	var orphans: float = Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var places: Dictionary[int, Array] = {}
 	var problem: String = ""
 	for visit: int in 2:
@@ -331,7 +341,6 @@ func test_every_place_has_its_edge_once() -> String:
 			if not places.has(world_seed):
 				places[world_seed] = _eligible(world_seed, _filler(world_seed))
 			problem = _set_problem(edges, world_seed, places[world_seed])
-		var orphans: float = Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 		world.free()
 		if problem == "" and (_listeners() != listeners or tree.root.get_child_count() != at_root or Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > orphans):
 			problem = "The edges left something behind on visit %d" % visit

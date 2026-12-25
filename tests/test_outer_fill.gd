@@ -234,6 +234,7 @@ func test_install_gives_one_fill() -> String:
 	await tree.process_frame
 	var heard := _listeners()
 	var at_root := tree.root.get_child_count()
+	var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var problem := ""
 	for visit: int in 2:
 		GameState.world_seed = 357
@@ -251,7 +252,6 @@ func test_install_gives_one_fill() -> String:
 			await tree.process_frame
 			await tree.process_frame
 			problem = _drawn_problem(fill, world_seed)
-		var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 		world.free()
 		if problem == "" and (_listeners() != heard or tree.root.get_child_count() != at_root or Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > orphans):
 			problem = "The fill left something behind on visit %d" % visit
@@ -277,6 +277,12 @@ func _drawn_problem(fill: OuterFill, world_seed: int) -> String:
 	var steam := places.filter(func(p: Dictionary) -> bool: return p.model == "steam_vent").size()
 	if fill.find_children("*", "CPUParticles3D", true, false).size() != steam or fill.get_child_count() != fill._groups.size() + steam:
 		return "Seed %d has %d outer nodes for %d groups and %d vents" % [world_seed, fill.get_child_count(), fill._groups.size(), steam]
+	var over := {}
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), GameState.dug, GameState.stone_pieces]:
+		over.merge(cells)
+	for origin: Vector2i in GameState.structures:
+		for cell: Vector2i in Structures.footprint(origin, str(GameState.structures[origin].kind), int(GameState.structures[origin].get("rot", 0))):
+			over[cell] = true
 	var drawn := {}
 	for drawing: MultiMeshInstance3D in fill.find_children("*", "MultiMeshInstance3D", true, false):
 		var group: Dictionary = {}
@@ -290,10 +296,24 @@ func _drawn_problem(fill: OuterFill, world_seed: int) -> String:
 			if drawn.has(i) or i >= places.size() or drawing.multimesh.mesh != fill._model_info(places[i].model).mesh:
 				return "Seed %d draws piece %d twice or with another model" % [world_seed, i]
 			drawn[i] = true
-			if fill._hidden.has(i):
-				continue
+			# Only what something covers may be hidden.
+			var covered: bool = places[i].cells.any(func(cell: Vector2i) -> bool: return over.has(cell))
+			if fill._hidden.has(i) != covered:
+				return "Seed %d has the %s of %s %s" % [world_seed, places[i].model, places[i].at, "drawn on covered ground" if covered else "hidden"]
 			var pose: Transform3D = fill.pieces[i].pose
 			var at := drawing.position + pose.origin
+			# The foot is sunk a little into the ground: 0.012 m, and up to 0.13 m more where the ground is uneven.
+			var foot: float = at.y + drawing.multimesh.mesh.get_aabb().position.y * pose.basis.y.length()
+			if places[i].has("support"):
+				# A crate stands on its pallet, a wreck lies a quarter up its crater.
+				var under: Dictionary = fill.pieces[places[i].support]
+				var tall: float = fill._model_info(under.model).mesh.get_aabb().size.y * under.pose.basis.y.length()
+				foot -= tall if places[i].model == "harvest_crate" else tall * 0.25
+			var sunk: float = Terrain.height(places[i].at, {}, true) - foot
+			if sunk < 0.011 or sunk > 0.143:
+				return "Seed %d has the %s of %s sunk by %.3f m" % [world_seed, places[i].model, places[i].at, sunk]
+			if covered:
+				continue
 			if Vector2(at.x, at.z).distance_to(places[i].at) > 0.01:
 				return "Seed %d has the %s of %s at %s" % [world_seed, places[i].model, places[i].at, at]
 			# Without a display the engine keeps no drawn places to read.
