@@ -60,6 +60,7 @@ const FACT_WORDS: Array[Array] = [
 	["the_old_one", "endings/release/phone", "2000 CR", "old_one"],
 	["bring_a_poncho", "steps/viewers/text", "all eleven viewers", "viewers"],
 	["label_the_knob", "steps/dial_read/text", "all five working positions", "positions"],
+	["the_missing_floor", "offer_line", "Five thousand", "top"],
 	["going_up", "steps/door/text", "2 game hours", "drive"],
 	["going_up", "steps/ride/text", "all five floors", "floors"],
 	["floor_by_floor", "steps/order/text", "the five tags", "floors"],
@@ -69,8 +70,10 @@ const FACT_WORDS: Array[Array] = [
 ]
 const WORDS: Dictionary[String, int] = {
 	"twice": 2, "two": 2, "three": 3, "five": 5, "six": 6, "eight": 8, "eleven": 11,
+	"five thousand": 5000,
 }
 ## The steps where a calibration counts only if it is traceable and half of its interval has run.
+## One that asks for "interval_evidence" also passes over the first one after an untraceable adjustment.
 const HALF_INTERVAL: Array[String] = ["on_the_dot/steps/on_time", "intrinsic_silk/steps/calibrations",
 	"second_contract/steps/calibrations"]
 
@@ -122,10 +125,17 @@ func _number(words: String) -> float:
 	var found: RegExMatch = RegEx.create_from_string("\\d+(\\.\\d+)?").search(words)
 	if found != null:
 		return found.get_string().to_float()
+	if words.to_lower() in WORDS:
+		return WORDS[words.to_lower()]
 	for word: String in words.to_lower().replace(",", "").split(" "):
 		if word in WORDS:
 			return WORDS[word]
 	return -1.0
+
+
+## Whether the line has these words as whole words: "5 traceable" is not in "15 traceable".
+func _says(line: String, words: String) -> bool:
+	return RegEx.create_from_string("(?<![\\w.])\\Q%s\\E(?!\\w)" % words).search(line) != null
 
 
 ## Numbers the lines name that stand in the game's rules and not in the quest.
@@ -136,6 +146,8 @@ func _facts() -> Dictionary[String, float]:
 		"old_one": float(_raw("res://data/downstream.json")["release_cr"]),
 		"viewers": float((_at(_raw("res://data/umbra.json"), "viewers/lux") as Array).size()),
 		"positions": float((knob["readings"] as Array).size()),
+		"dial": float(knob["positions"]),
+		"top": float(ElevatorCase.TOP_M),
 		"drive": VallesDepth.FIRST_DRIVE_HOURS,
 		"floors": float(ElevatorCase.FLOORS.size()),
 		"sheet": float(ElevatorCase.SHEET_MIN),
@@ -187,11 +199,14 @@ func test_every_number_in_a_line_is_the_games_number() -> String:
 	var facts: Dictionary[String, float] = _facts()
 	for row: Array in PROMISES + FACT_WORDS:
 		var text: String = str(_at(raw, "quests/%s/%s" % [row[0], row[1]]))
-		if not str(row[2]) in text:
+		if not _says(text, str(row[2])):
 			return "%s, %s no longer says '%s': %s" % [row[0], row[1], row[2], text]
 		var real: Variant = facts[row[3]] if row in FACT_WORDS else _at(raw, "quests/%s/%s" % [row[0], row[3]])
 		if real == null or not is_equal_approx(float(real), _number(row[2])):
 			return "%s says '%s', but %s is %s." % [row[0], row[2], row[3], real]
+	var plate: String = str(_at(raw, "keepsakes/dial_plate/text"))
+	if not _says(plate, "Positions 1 to %d" % int(facts["dial"])):
+		return "The dial has %d positions, but its plate says: %s" % [int(facts["dial"]), plate]
 	return ""
 
 
@@ -200,10 +215,13 @@ func test_a_step_names_what_a_night_and_a_calibration_need() -> String:
 	var nights: int = 0
 	for quest: Dictionary in raw["quests"]:
 		for step: Dictionary in quest["steps"]:
+			var strict: bool = (step.get("where", {}) as Dictionary).get("interval_evidence") == true
+			if strict != ("first one after an untraceable adjustment does not count" in str(step["text"])):
+				return "%s: its check and its line differ on an untraceable adjustment: %s" % [quest["id"], step["text"]]
 			if str(step.get("counter", "")).begins_with("camp_night"):
 				nights += 1
-				if not "one night's supplies" in str(step["text"]):
-					return "%s does not say that the night uses supplies: %s" % [quest["id"], step["text"]]
+				if not "one night's supplies" in str(step["text"]) or not "sold at the camp" in str(step["text"]):
+					return "%s does not say that the night uses supplies, or where they are sold: %s" % [quest["id"], step["text"]]
 	if nights != 7:
 		return "%d steps ask for a night at a camp, not 7." % nights
 	for path: String in HALF_INTERVAL:
