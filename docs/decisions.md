@@ -4207,3 +4207,11 @@ The draft tag is gone from every line a player reads in `data/umbra.json`, `data
 - The tag stays only on six notes, for numbers that are still being tuned. No player sees a note.
 - A hint has to hold for every wrong answer that brings it up, and may not hand over the answer. Roz's hint about adding the empty hook was false for a hook that reads below zero, so it changed.
 - `tests/test_umbra_knob_words.gd` holds the lines to the fields and percent marks the code fills in, to the numbers in the case scripts, and to one line per place. A line with a new number has to be listed.
+
+## 2026-12-25 - The last draft lines in the data files are finished (slice 682)
+
+The draft tag is gone from every line a player reads in the last eight data files that had one: the shuttle and its notice boards, the wax seal, the elevator's last rooms, Kestrel's Long List, two rats, a tortoise and a robot vacuum. Nearly all of the 106 lines were good and stay word for word; seven were reworded.
+
+- The tag stays on notes about numbers that are still being tuned, and on eight design notes in `data/zones.json` that no screen shows.
+- The two refusals at the seal now say what is missing: the silk crate comes with the first Larder harvest, and the wax from selling Bram a marmalade drum.
+- `tests/test_last_draft_words.gd` keeps the tag out, holds the lines to the fields and percent marks the code fills in and to the game's own numbers, and lets no two lines be the same unless they are listed.

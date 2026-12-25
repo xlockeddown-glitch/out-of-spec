@@ -1,10 +1,10 @@
 {
-  "_note": "Kestrel's show tarantulas (SpecialPets): three famous real species, for money alone. They earn nothing, spin nothing for the farm and can't be bred. Prices and lines are [PLACEHOLDER]. The facts in 'home' and 'fact' are not: each has its source in 'source', opened on Dec 22, 2026. 'inside_m' is the inside of her tank: length, height, depth. She is drawn a third of it from foot to foot, the way 'habit' says: 'ground' along the floor, 'tree' upward, 'both' for one that does either. The three sizes keep about the real order: T. blondi largest, C. cyaneopubescens smallest.",
+  "_note": "Kestrel's show tarantulas (SpecialPets): three famous real species, for money alone. They earn nothing, spin nothing for the farm and can't be bred. Prices are [PLACEHOLDER]; the lines were finished in slice 682. The facts in 'home' and 'fact' are not: each has its source in 'source', opened on Dec 22, 2026. 'inside_m' is the inside of her tank: length, height, depth. She is drawn a third of it from foot to foot, the way 'habit' says: 'ground' along the floor, 'tree' upward, 'both' for one that does either. The three sizes keep about the real order: T. blondi largest, C. cyaneopubescens smallest.",
   "lines": {
     "tab": "PETS",
-    "intro": "[PLACEHOLDER] Animals, and one that thinks it is. The big spiders were hatched in care, never taken from the wild.",
-    "bought_companion": "[PLACEHOLDER] [Kestrel] %s, %s CR. Sold. Call them out in the pets panel.",
-    "bought_tarantula": "[PLACEHOLDER] [Kestrel] %s, %s CR. Sold. Her tank hangs in the dome already. Lin feeds her.",
+    "intro": "Animals, and one that thinks it is. The big spiders were hatched in care, never taken from the wild.",
+    "bought_companion": "[Kestrel] %s, %s CR. Sold. Call them out in the pets panel.",
+    "bought_tarantula": "[Kestrel] %s, %s CR. Sold. Her tank hangs in the dome already. Lin feeds her.",
     "none": "Kestrel has no such animal on the list.",
     "owned_companion": "You have that one already.",
     "owned_tarantula": "The farm has her already.",
