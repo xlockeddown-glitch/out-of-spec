@@ -4,8 +4,8 @@ extends RefCounted
 
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
 const SEEDS: Array[int] = [357, 7]
-## [seed, boulders, hash of each one's rock and cell]. Record them again only when the bank is meant to change.
-const BANKS: Array = [[357, 1129, 2649644612], [7, 1170, 2184284590]]
+## [seed, boulders, hash of each one's rock and cell, all their tops added up in meters]. Record them again only when the bank is meant to change.
+const BANKS: Array = [[357, 1129, 2649644612, 4025.62], [7, 1170, 2184284590, 4290.54]]
 
 
 static func _filler(world_seed: int) -> Array[Dictionary]:
@@ -284,9 +284,12 @@ static func _set_problem(edges: FarmEdges, world_seed: int, places: Array[Vector
 	if edges._feet_drawn.visible_instance_count != slot or edges._bank_drawn.visible_instance_count != edges.boulders.size():
 		return "Seed %d draws %d drifts, not %d, and %d boulders" % [world_seed, edges._feet_drawn.visible_instance_count, slot, edges._bank_drawn.visible_instance_count]
 	var bank: Array = edges.boulders.map(func(rock: Dictionary) -> Array: return [str(rock["kind"]), Vector2i((rock["at"] as Vector2).floor())])
+	var tops: float = 0.0
+	for rock: Dictionary in edges.boulders:
+		tops += rock["pose"].origin.y + rock["size"].y
 	for pin: Array in BANKS:
-		if pin[0] == world_seed and (bank.size() != pin[1] or str(bank).hash() != pin[2]):
-			return "The bank of seed %d changed: %d boulders, hash %d" % [world_seed, bank.size(), str(bank).hash()]
+		if pin[0] == world_seed and (bank.size() != pin[1] or str(bank).hash() != pin[2] or absf(tops - pin[3]) > 0.5):
+			return "The bank of seed %d changed: %d boulders, hash %d, tops %.2f" % [world_seed, bank.size(), str(bank).hash(), tops]
 	return ""
 
 
