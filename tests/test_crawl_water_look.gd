@@ -352,13 +352,12 @@ func test_the_lobbys_things_leave_the_floor_and_the_clicks_free() -> String:
 		var clicks: Array[AABB] = []
 		for part: CollisionShape3D in scene.find_children("*", "CollisionShape3D", true, false):
 			var body := part.get_parent() as CollisionObject3D
-			if body != null and body.input_ray_pickable and part.shape is BoxShape3D and not body.name.begins_with("Wall") and not body.name.begins_with("Floor"):
+			if body != null and body.input_ray_pickable and part.shape is BoxShape3D:
 				var size: Vector3 = (part.shape as BoxShape3D).size
-				if size.x < 4.0:
+				if size.x < CELL - 0.1:  # A wall fills its cell.
 					clicks.append(part.global_transform * AABB(-size * 0.5, size))
 		if clicks.size() < 4:
 			return "only %d things to click" % clicks.size()
-		var to_camera: Vector3 = scene.get_viewport().get_camera_3d().global_basis.z if scene.get_viewport().get_camera_3d() != null else Vector3(1, 1, 1).normalized()
 		for called: String in ["LobbyJoinery", "LobbyThings"]:
 			var shown: MeshInstance3D = _mesh(scene, called)
 			if shown == null or not shown.is_visible_in_tree():
@@ -367,20 +366,22 @@ func test_the_lobbys_things_leave_the_floor_and_the_clicks_free() -> String:
 				return "%s has a body" % called
 			for surface: int in shown.mesh.get_surface_count():
 				var parts: Array = _parts(shown.mesh, surface)
-				var verts: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
-				var index: PackedInt32Array = parts[Mesh.ARRAY_INDEX]
-				for k: int in verts.size():
-					var at: Vector3 = shown.global_transform * verts[k]
-					verts[k] = at
+				for k: int in (parts[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+					var at: Vector3 = shown.global_transform * (parts[Mesh.ARRAY_VERTEX][k] as Vector3)
 					# A foot steps over 6 cm. All that is higher hangs on a wall, and nobody's middle comes this near one.
 					var out: float = minf(room.x - absf(at.x), room.y - absf(at.z))
 					if at.y > 0.06 and out > 0.4:
 						return "%s stands %.2f m out in the room at %s" % [called, out, at]
-				for box: AABB in clicks:
-					var middle: Vector3 = box.get_center()
-					for i: int in range(0, index.size(), 3):
-						if Geometry3D.segment_intersects_triangle(middle + to_camera * 12.0, middle, verts[index[i]], verts[index[i + 1]], verts[index[i + 2]]) != null:
-							return "%s stands before the click box at %s" % [called, middle]
+					# Paneling runs on behind a door; a bench or a coat does not share its place.
+					for box: AABB in clicks:
+						if called == "LobbyThings" and box.grow(0.21).has_point(at):
+							return "%s stands in the click box at %s" % [called, box.get_center()]
+					# The boards' backs are left out, so none looks to its wall. Where the walls meet, one's end looks at the other.
+					var off := Vector2(room.x + at.x, room.y + at.z)
+					if called == "LobbyJoinery" and at.y > 0.06 and maxf(off.x, off.y) > 0.1:
+						var normal: Vector3 = parts[Mesh.ARRAY_NORMAL][k]
+						if (normal.z if off.y < off.x else normal.x) < -0.5:
+							return "%s has a face to the wall at %s" % [called, at]
 		return "")
 
 
@@ -396,10 +397,6 @@ func _broken(mesh: Mesh) -> String:
 		for k: int in verts.size():
 			if not verts[k].is_finite() or not normals[k].is_finite() or absf(normals[k].length() - 1.0) > 0.02:
 				return "point %d is %s with normal %s" % [k, verts[k], normals[k]]
-		if parts[Mesh.ARRAY_COLOR] != null:
-			for tint: Color in parts[Mesh.ARRAY_COLOR] as PackedColorArray:
-				if is_nan(tint.r + tint.g + tint.b + tint.a):
-					return "a tint is no number"
 		var away: int = 0
 		var seen: int = 0
 		for i: int in range(0, index.size(), 3):

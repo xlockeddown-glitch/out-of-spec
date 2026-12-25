@@ -37,13 +37,16 @@ func test_the_drawn_ground_is_where_the_feet_are() -> String:
 		if verts.size() != axis.size() * axis.size():
 			return "the ground is no grid of %d" % axis.size()
 		var highest: float = 0.0
+		# At the grid's own points height() is exact, so all that lies over it is drift.
+		for at: Vector3 in verts:
+			if absf(at.x) < 9.0 and absf(at.z) < 7.0:
+				highest = maxf(highest, at.y - UmbraStonePlace.height(Vector2(at.x, at.z), post))
 		for x: int in range(-36, 37):
 			for z: int in range(-28, 29):
 				var at := Vector2(x, z) * 0.25 * 0.999
 				var over: float = _drawn(axis, verts, at) - UmbraStonePlace.height(at, post)
 				if not absf(over) <= NEAR_M:
 					return "the ground is drawn %.3f m over height() at %s" % [over, at]
-				highest = maxf(highest, over)
 		if highest < 0.015:
 			return "there is no drift anywhere"
 		# Things stand on bare ground: nothing sinks in and nothing hangs.
@@ -79,7 +82,7 @@ func _spread(numbers: PackedFloat32Array) -> float:
 
 
 func test_the_light_on_the_ground_varies_everywhere() -> String:
-	return await _scenes._at_each(func(_scene: WalkAreaScene, place: UmbraStonePlace, _post: int) -> String:
+	return await _scenes._at_each(func(_scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		var parts: Array = _shown(place, "Ground").mesh.surface_get_arrays(0)
 		var to_sun := Vector3(0.7, 0.6, 0.4).normalized()
 		# Six parts of the walkable ground: none is a flat sheet.
@@ -91,7 +94,11 @@ func test_the_light_on_the_ground_varies_everywhere() -> String:
 			for k: int in (parts[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
 				var at: Vector3 = parts[Mesh.ARRAY_VERTEX][k]
 				if Rect2(from, Vector2(6, 7)).has_point(Vector2(at.x, at.z)):
-					light.append((parts[Mesh.ARRAY_NORMAL][k] as Vector3).dot(to_sun))
+					# Without the light that the slope under the feet has anyway.
+					var spot := Vector2(at.x, at.z)
+					var bare := Vector3(UmbraStonePlace.height(spot - Vector2(0.36, 0), post) - UmbraStonePlace.height(spot + Vector2(0.36, 0), post), 0.72,
+						UmbraStonePlace.height(spot - Vector2(0, 0.36), post) - UmbraStonePlace.height(spot + Vector2(0, 0.36), post)).normalized()
+					light.append((parts[Mesh.ARRAY_NORMAL][k] as Vector3).dot(to_sun) - bare.dot(to_sun))
 					tints.append((parts[Mesh.ARRAY_COLOR][k] as Color).get_luminance())
 					stones.append((parts[Mesh.ARRAY_TEX_UV][k] as Vector2).x)
 			if _spread(light) < 0.02:
@@ -101,6 +108,18 @@ func test_the_light_on_the_ground_varies_everywhere() -> String:
 			if _spread(stones) < 0.08:
 				return "the gravel at %s is all one: %.3f" % [from, _spread(stones)]
 		return "")
+
+
+## How wide a mesh is near its top round a spot: the points in the upper quarter of `up` over `from`, m across.
+func _crown(verts: PackedVector3Array, at: Vector2, wide: float, from: float, up: float) -> float:
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+	for point: Vector3 in verts:
+		var spot := Vector2(point.x, point.z)
+		if spot.distance_to(at) <= wide and point.y > from + up * 0.75:
+			low = low.min(spot)
+			high = high.max(spot)
+	return (high - low).length()
 
 
 ## The highest point of a mesh within `wide` of a spot.
@@ -117,6 +136,8 @@ func test_each_kind_of_rock_is_there_and_out_of_the_way() -> String:
 		var form := UmbraGround.new(post, scene.area)
 		var met: Dictionary[int, int] = {}
 		var slim: Dictionary[int, float] = {}
+		var crown: Dictionary[int, float] = {}
+		var tall: Dictionary[int, int] = {}
 		var verts := PackedVector3Array()
 		for called: String in ["Rocks", "Pebbles"]:
 			verts.append_array(_shown(place, called).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
@@ -126,6 +147,8 @@ func test_each_kind_of_rock_is_there_and_out_of_the_way() -> String:
 				return "no rock looks out of the ground at %s" % rock.at
 			met[rock.kind] = met.get(rock.kind, 0) + 1
 			if rock.tall > UmbraGround.LOW_M:
+				tall[rock.kind] = tall.get(rock.kind, 0) + 1
+				crown[rock.kind] = crown.get(rock.kind, 0.0) + _crown(verts, rock.at, rock.wide * 1.3, UmbraStonePlace.height(rock.at, post), up) / rock.wide
 				slim[rock.kind] = slim.get(rock.kind, 0.0) + up / rock.wide
 				if UmbraGround._off_track(rock.at) < rock.wide:
 					return "a rock lies in the wheels' way at %s" % rock.at
@@ -134,10 +157,14 @@ func test_each_kind_of_rock_is_there_and_out_of_the_way() -> String:
 				return "only %d rocks of kind %d" % [met.get(kind, 0), kind]
 		if met.get(UmbraGround.PEBBLE, 0) < 60:
 			return "only %d pebbles" % met.get(UmbraGround.PEBBLE, 0)
-		# A slab lies, a splinter stands.
-		var flat: float = slim[UmbraGround.SLAB] / met[UmbraGround.SLAB]
-		if flat * 1.8 > slim[UmbraGround.SHARDS] / met[UmbraGround.SHARDS]:
+		for kind: int in tall:
+			slim[kind] /= tall[kind]
+			crown[kind] /= tall[kind]
+		# A slab lies and is broad on top, a splinter stands and ends in a point.
+		if slim[UmbraGround.SLAB] * 1.8 > slim[UmbraGround.SHARDS]:
 			return "slabs and splinters are as tall as each other"
+		if crown[UmbraGround.SHARDS] * 1.3 > crown[UmbraGround.SLAB]:
+			return "splinters are as broad on top as slabs"
 		for point: Vector3 in verts:
 			var at := Vector2(point.x, point.z)
 			if absf(at.x) < UmbraStonePlace.FLOOR_HALF.x and absf(at.y) < UmbraStonePlace.FLOOR_HALF.y \
@@ -162,6 +189,13 @@ func test_the_meshes_are_whole_and_within_the_budget() -> String:
 			var why: String = _crawls._broken(_shown(place, called).mesh)
 			if why != "":
 				return "%s: %s" % [called, why]
+			# Nothing lies on its back: what looks down is only the underside of a leaning rock.
+			var normals: PackedVector3Array = _shown(place, called).mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+			var down: int = 0
+			for normal: Vector3 in normals:
+				down += 1 if normal.y < -0.1 else 0
+			if down > normals.size() / 10:
+				return "%s: %d of %d points look down" % [called, down, normals.size()]
 		var surfaces: int = 0
 		var tris: int = 0
 		for shown: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
