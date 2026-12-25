@@ -279,6 +279,7 @@ func _soften_soil_tiles() -> void:
 		material.set_shader_parameter("soil_top", size.y * 0.5)
 		material.set_shader_parameter("furrow_m", FieldSoil.FURROW_M)
 		material.set_shader_parameter("packed_m", FieldSoil.PACKED_M + FieldSoil.WORN_M)
+		material.set_shader_parameter("packed_swell_m", FieldSoil.PACKED_M)
 		mesh.surface_set_material(0, material)
 		mesh_library.set_item_mesh(id, mesh)
 		# Nothing lies under the soil for its shade to fall on.

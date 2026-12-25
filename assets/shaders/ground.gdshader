@@ -58,6 +58,8 @@ uniform sampler2D tilled_cells : filter_nearest, repeat_disable, hint_default_bl
 uniform float soil_top = 0.1;
 uniform float furrow_m = 0.075;
 uniform float packed_m = 0.034;
+// How far the mesh of packed soil swells up inside its border. It is worn down from there, unevenly, m.
+uniform float packed_swell_m = 0.022;
 // [PLACEHOLDER] How much darker the border between two cells is at most.
 uniform float border_hint = 0.24;
 // How far the drawn land is let down where the field covers it, so it doesn't show in the furrows. Only play sets it.
@@ -355,7 +357,7 @@ void vertex() {
 		if (low < 0.12) {
 			float sunk = 0.010 * value_noise(at * 0.9);
 			if (farm_shade < 0.99) {
-				// Rows run out over half a metre before soil that isn't tilled, not all at the same place.
+				// Rows run out over half a meter before soil that isn't tilled, not all at the same place.
 				float margin = tilled_margin(at, field_cell) - 0.16 * value_noise(at * 1.7 + 4.0);
 				float worked = smoothstep(0.0, 0.42, margin);
 				ridge = worked * clamp(1.0 - low / furrow_m, 0.0, 1.0);
@@ -369,7 +371,7 @@ void vertex() {
 				float inner = smoothstep(0.0, 0.5, min(off.x, off.y));
 				float swell = value_noise(at * 0.8 + 63.0);
 				vec2 rise = vec2(value_noise((at + vec2(0.2, 0.0)) * 0.8 + 63.0), value_noise((at + vec2(0.0, 0.2)) * 0.8 + 63.0)) - swell;
-				low -= 0.020 * inner * swell;
+				low += inner * (packed_swell_m - 0.020 * swell);
 				float trace = 0.5 * smoothstep(0.35, 0.62, value_noise(at * 1.15 + 55.0));
 				NORMAL = normalize(vec3(NORMAL.xz * trace - 0.45 * rise, NORMAL.y).xzy);
 			}

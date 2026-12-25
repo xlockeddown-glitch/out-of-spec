@@ -80,10 +80,21 @@ func _number(name: String) -> float:
 	return found.get_string(1).to_float() if found != null else NAN
 
 
+## Packed soil as the shader draws it at its lowest: the mesh swells up to the tile's old top, and is worn down again.
+func _worn_points(mesh: Mesh) -> Dictionary[Vector2, float]:
+	var points: Dictionary[Vector2, float] = _top_points(mesh)
+	if not FileAccess.get_file_as_string(SHADER).contains("low += inner * (packed_swell_m - 0.020 * swell);"):
+		return points
+	var half: float = mesh.get_aabb().end.x
+	for point: Vector2 in points:
+		points[point] -= FieldSoil.PACKED_M * smoothstep(0.0, 0.5, 1.0 - maxf(absf(point.x), absf(point.y)) / half)
+	return points
+
+
 func test_tilled_soil_has_rows_and_packed_soil_has_none() -> String:
 	var grid := _grid()
 	var tilled: Dictionary[Vector2, float] = _top_points(grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_TILLED))
-	var packed: Dictionary[Vector2, float] = _top_points(grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_UNTILLED))
+	var packed: Dictionary[Vector2, float] = _worn_points(grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_UNTILLED))
 	grid.free()
 	var rows: Dictionary[float, int] = {}
 	for point: Vector2 in tilled:
@@ -137,6 +148,8 @@ func test_nothing_leaves_the_old_outer_size_and_crops_stand_on_the_soil() -> Str
 		var now: AABB = grid.mesh_library.get_item_mesh_transform(id) * grid.mesh_library.get_item_mesh(id).get_aabb()
 		if now.end.y > old.end.y - CuteLook.SOIL_DROP_M + 0.0001 or now.position.y < old.position.y - CuteLook.SOIL_DROP_M - 0.0001:
 			problem = "Tile %d now goes from %.3f to %.3f m" % [id, now.position.y, now.end.y]
+		if absf(now.size.y - old.size.y) > 0.0001:
+			problem = "Tile %d is %.3f m high, not %.3f" % [id, now.size.y, old.size.y]
 		if now.size.x > 1.9881 or now.size.z > 1.9881:
 			problem = "Tile %d is %s wide" % [id, now.size]
 	var cell := Vector3i(1, 0, 1)
@@ -193,7 +206,7 @@ func test_tilled_soil_is_darker_than_packed_soil() -> String:
 ## the soil on a border was 24 % darker than the soil beside it, and is 9 % darker now.
 func test_the_border_between_cells_is_weaker_than_it_was_but_there() -> String:
 	var grid := _grid()
-	var points: Dictionary[Vector2, float] = _top_points(grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_UNTILLED))
+	var points: Dictionary[Vector2, float] = _worn_points(grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_UNTILLED))
 	var mesh: Mesh = grid.mesh_library.get_item_mesh(FarmGrid.Tile.SOIL_UNTILLED)
 	var old: Mesh = CuteLook.box_mesh(mesh.get_aabb().size, 0.07)
 	grid.free()

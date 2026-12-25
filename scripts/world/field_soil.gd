@@ -84,7 +84,10 @@ static func tile_mesh(tilled: bool, size: Vector3) -> ArrayMesh:
 	const STEP: float = 0.01
 	for x: float in across:
 		for z: float in along:
-			points.append(Vector3(x * half.x, half.y + height_at(tilled, x, z), z * half.z))
+			# Packed soil swells up to the tile's old top inside its border. The shader wears it down again, unevenly,
+			# to about height_at(), so the mesh keeps the tile's outer size and the drawn soil never leaves it.
+			var swell: float = 0.0 if tilled else PACKED_M * smoothstep(0.0, 0.5, 1.0 - maxf(absf(x), absf(z)))
+			points.append(Vector3(x * half.x, half.y + height_at(tilled, x, z) + swell, z * half.z))
 			# The next cell's height is this cell's again from its other side, so normals meet at the border.
 			var rise := Vector2(
 					height_at(tilled, wrapf(x + STEP, -1.0, 1.0), z) - height_at(tilled, wrapf(x - STEP, -1.0, 1.0), z),
