@@ -186,8 +186,8 @@
       "description": "Catching what lives in the aquifer's cold water.",
       "milestones": [
         { "level": 10, "text": "You can fish the aquifer pool (from level 3)." },
-        { "level": 30, "text": "You can fish the cave pool and the ice hole (from level 22)." },
-        { "level": 60, "text": "You can fish the Frost Flats ice hole and the hot basalt pool (from level 50)." },
+        { "level": 30, "text": "You can fish the cave pool (from level 12) and the ice hole (from level 22)." },
+        { "level": 60, "text": "You can fish the Frost Flats ice hole (from level 35) and the hot basalt pool (from level 50)." },
         { "level": 99, "text": "No fish is above your level, not even the rarest." } ] },
     { "id": "field_ops", "display_name": "Field Ops", "scope": "player", "group": "Field", "training": [ { "min_level": 1, "xp": 10, "source": "mine_fissure"  } ],
       "description": "Work out in the zones, earned by mining fissures; steering drift is Driving's now.",
@@ -269,7 +269,7 @@
       "milestones": [
         { "level": 10, "text": "Extract stone and ironstone." },
         { "level": 30, "text": "Extract basalt, quartz and ice." },
-        { "level": 60, "text": "Extract glacial ice and rare crystals." },
+        { "level": 60, "text": "Extract clear ice, citrine and vug crystals." },
         { "level": 99, "text": "Mine the glacial crystal deposit." } ] },
     { "id": "building", "display_name": "Building", "scope": "player", "group": "Field", "training": [
         { "min_level": 1, "xp": 8, "source": "build_fence" },
@@ -419,8 +419,8 @@
       "description": "Make parts, pickaxes and decor at the fabrication bench.",
       "milestones": [
         { "level": 10, "text": "Make basic parts and a stone pickaxe." },
-        { "level": 30, "text": "Make crystal tools and pressure fittings." },
-        { "level": 60, "text": "Make ice tools and servo housings." },
+        { "level": 30, "text": "Make a crystal pickaxe and a Crystal Lantern." },
+        { "level": 60, "text": "Make pressure fittings, an ice pickaxe and servo housings." },
         { "level": 99, "text": "Make a crystal chandelier." } ] },
     { "id": "trading", "display_name": "Trading", "scope": "player", "group": "Social", "training": [
       { "min_level": 1, "xp": 25, "source": "trade_sell_greens" },
@@ -459,10 +459,10 @@
     { "id": "decorating", "display_name": "Decorating", "scope": "player", "group": "Social", "training": [{ "min_level": 1, "xp": 25, "source": "decor_place_furniture" }, { "min_level": 3, "xp": 35, "source": "decor_hang_wall" }, { "min_level": 5, "xp": 45, "source": "decor_lay_floor" }, { "min_level": 7, "xp": 55, "source": "decor_light_room" }, { "min_level": 9, "xp": 65, "source": "decor_place_plant" }, { "min_level": 12, "xp": 75, "source": "decor_place_keepsake" }, { "min_level": 15, "xp": 85, "source": "decor_place_shop" }, { "min_level": 18, "xp": 95, "source": "decor_mount_trophy" }, { "min_level": 21, "xp": 105, "source": "decor_display_dish" }, { "min_level": 24, "xp": 115, "source": "decor_place_pet_bed" }, { "min_level": 27, "xp": 125, "source": "decor_place_loot" }, { "min_level": 30, "xp": 135, "source": "decor_place_ruin" }, { "min_level": 33, "xp": 150, "source": "decor_room_set" }, { "min_level": 36, "xp": 165, "source": "decor_trophy_five_star" }, { "min_level": 40, "xp": 180, "source": "decor_place_crafted_1" }, { "min_level": 43, "xp": 195, "source": "decor_display_rare_dish" }, { "min_level": 46, "xp": 210, "source": "decor_trophy_rare" }, { "min_level": 50, "xp": 230, "source": "decor_place_crafted_2" }, { "min_level": 54, "xp": 250, "source": "decor_decorate_bigger" }, { "min_level": 58, "xp": 270, "source": "decor_decorate_loft" }, { "min_level": 62, "xp": 290, "source": "decor_place_large" }, { "min_level": 66, "xp": 310, "source": "decor_fill_room" }, { "min_level": 70, "xp": 340, "source": "decor_trophy_legendary" }, { "min_level": 74, "xp": 370, "source": "decor_place_crafted_3" }, { "min_level": 78, "xp": 400, "source": "decor_decorate_storey" }, { "min_level": 82, "xp": 430, "source": "decor_place_quest" }, { "min_level": 86, "xp": 460, "source": "decor_three_themes" }, { "min_level": 90, "xp": 490, "source": "decor_all_floors" }, { "min_level": 95, "xp": 520, "source": "decor_masterpiece" }],
       "description": "Making the farm and the habitat feel like home.",
       "milestones": [
-        { "level": 10, "text": "11 decor slots, and the Crystal Lantern." },
+        { "level": 10, "text": "11 decor slots. With Fabrication 26, the Crystal Lantern." },
         { "level": 30, "text": "21 decor slots, and the Wall Lamp. With Building 50, a loft." },
-        { "level": 60, "text": "36 decor slots, and the Crystal Arch. With Building 70, a second floor." },
-        { "level": 99, "text": "55 decor slots, and every decor piece is open." } ] }
+        { "level": 60, "text": "36 decor slots. With Fabrication 66, the Crystal Arch. With Building 70, a second floor." },
+        { "level": 99, "text": "55 decor slots, and you can place every decor piece." } ] }
   ],
   "xp_sources": [
     { "id": "pet_feed_hen", "skill": "taming", "xp": 30, "how": "Leave feed for the wild Dome Hen group." },

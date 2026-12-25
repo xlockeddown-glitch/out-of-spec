@@ -11,6 +11,7 @@ const PETS: String = "res://data/pets.json"
 const FISH: String = "res://data/fish.json"
 const DECOR: String = "res://data/decor.json"
 const RECIPES: String = "res://data/recipes.json"
+const FAB: String = "res://data/fab_recipes.json"
 ## Text that may keep the tag, and why. Nothing else may.
 const MAY_KEEP_TAG: Dictionary[String, String] = {
 	"skills _note": "A note on tuning: the XP, levels and shares it explains are still open.",
@@ -90,6 +91,29 @@ const OPEN_BY: Array[Array] = [
 	["decorating", 10, "Crystal Lantern", "decor", "decor_crystal_lantern"],
 	["decorating", 30, "Wall Lamp", "decor", "decor_shop_wall_lamp"],
 	["decorating", 60, "Crystal Arch", "decor", "decor_crystal_arch"],
+	["fabrication", 10, "stone pickaxe", "parts", "stone_pickaxe"],
+	["fabrication", 30, "crystal pickaxe", "parts", "crystal_pickaxe"],
+	["fabrication", 30, "Crystal Lantern", "parts", "decor_crystal_lantern"],
+	["fabrication", 60, "pressure fittings", "parts", "pressure_fitting"],
+	["fabrication", 60, "ice pickaxe", "parts", "ice_pickaxe"],
+	["fabrication", 60, "servo housings", "parts", "servo_housing"],
+	["fabrication", 99, "crystal chandelier", "parts", "decor_crystal_chandelier"],
+	["hand_mining", 10, "stone", "nodes", "stone_seam"],
+	["hand_mining", 10, "ironstone", "nodes", "ironstone_vein"],
+	["hand_mining", 30, "basalt", "nodes", "basalt_nodule"],
+	["hand_mining", 30, "quartz", "nodes", "quartz_seam"],
+	["hand_mining", 30, "ice", "nodes", "frost_crust"],
+	["hand_mining", 60, "clear ice", "nodes", "clear_ice"],
+	["hand_mining", 60, "citrine", "nodes", "citrine_pocket"],
+	["hand_mining", 60, "vug crystals", "nodes", "vug_crystals"],
+	["hand_mining", 99, "glacial crystal", "nodes", "glacial_crystal"],
+	["mechanics", 10, "rovers", "training", "repair_rover"],
+	["mechanics", 10, "suits", "training", "repair_suit"],
+	["mechanics", 30, "robot servos", "training", "robot_servo"],
+	["mechanics", 60, "robot bushings", "training", "robot_bushings"],
+	["mechanics", 60, "suits", "training", "service_suit_valves"],
+	["mechanics", 99, "rover frames", "training", "service_rover_frame"],
+	["mechanics", 99, "suit liners", "training", "service_suit_liner"],
 ]
 
 
@@ -137,7 +161,7 @@ func _says(line: String, words: String) -> bool:
 
 
 func _whole(words: String) -> RegEx:
-	return RegEx.create_from_string("(?<!\\w)(?<!\\d[ .])%s(?!\\w)(?!\\.\\d)" % words.replace(".", "\\."))
+	return RegEx.create_from_string("(?<!\\w)(?<!\\d[ .])%s(?!\\w)(?!\\.\\d)" % words.replace(".", "\\.").replace("(", "\\(").replace(")", "\\)"))
 
 
 func _record(rows: Array, id: String) -> Dictionary:
@@ -161,6 +185,17 @@ func _own_level(place: String, id: String) -> int:
 			return int(_record(_raw(PETS)["species"], id).get("min_level", -1))
 		"decor":
 			return int(_record(_raw(DECOR)["pieces"], id).get("min_decorating_level", -1))
+		"parts":
+			return int(_record(_raw(FAB)["recipes"], id).get("min_level", -1))
+		"nodes":
+			for area: String in HandMining.NODES:
+				if not _record(HandMining.NODES[area], id).is_empty():
+					return int(_record(HandMining.NODES[area], id)["min_level"])
+		"training":
+			for skill: Dictionary in _raw(SKILLS)["skills"]:
+				for row: Dictionary in skill.get("training", []):
+					if row["source"] == id:
+						return int(row["min_level"])
 	return -1
 
 
@@ -205,11 +240,15 @@ func _numbers() -> Array[Array]:
 		["taming", 30, "level %s", _own_level("pets", "goat")],
 		["taming", 60, "level %s", _own_level("pets", "cobalt_sentinel")],
 		["fishing", 10, "level %s", _own_level("spots", "aquifer_pool")],
-		["fishing", 30, "level %s", maxi(_own_level("spots", "cave_pool"), _own_level("spots", "ice_hole"))],
-		["fishing", 60, "level %s", maxi(_own_level("spots", "frost_hole"), _own_level("spots", "lava_pool"))],
+		["fishing", 30, "cave pool (from level %s)", _own_level("spots", "cave_pool")],
+		["fishing", 30, "ice hole (from level %s)", _own_level("spots", "ice_hole")],
+		["fishing", 60, "Frost Flats ice hole (from level %s)", _own_level("spots", "frost_hole")],
+		["fishing", 60, "hot basalt pool (from level %s)", _own_level("spots", "lava_pool")],
 		["navigation", 10, "level %s", WalkAreaScene.MAP_LEVEL],
 		["prospecting", 10, "up from %s m", ProspectRules.survey_range(1)],
 		["prospecting", 99, "%s % chance", ProspectRules.rare_chance(99) * 100.0],
+		["decorating", 10, "Fabrication %s, the Crystal Lantern", _own_level("parts", "decor_crystal_lantern")],
+		["decorating", 60, "Fabrication %s, the Crystal Arch", _own_level("parts", "decor_crystal_arch")],
 		["decorating", 30, "Building %s", loft["building"]],
 		["decorating", 60, "Building %s", storey["building"]],
 	]
@@ -344,6 +383,43 @@ func test_what_a_milestone_names_is_open_by_its_level() -> String:
 	return ""
 
 
+## A piece of decor you can only craft names the Fabrication level it needs.
+func test_a_milestone_names_the_second_skill_a_crafted_piece_needs() -> String:
+	var lines: Dictionary[String, String] = _milestones()
+	var crafted: int = 0
+	for row: Array in OPEN_BY:
+		if row[3] != "decor" or _record(_raw(DECOR)["pieces"], row[4]).get("source", "") != "craft":
+			continue
+		crafted += 1
+		if not _says(lines["%s %d" % [row[0], row[1]]], "Fabrication %d" % _own_level("parts", row[4])):
+			return "%s %d doesn't say which Fabrication level '%s' needs." % [row[0], row[1], row[2]]
+	return "" if crafted == 2 else "%d crafted pieces were read, not 2." % crafted
+
+
+## "Nothing new yet." is only said when no training and no unlock opens since the milestone before.
+func test_a_level_with_nothing_new_opens_nothing() -> String:
+	var skills: Dictionary = _raw(SKILLS)
+	var quiet: int = 0
+	for skill: Dictionary in skills["skills"]:
+		var opens: Dictionary[String, int] = {}
+		for row: Dictionary in skill.get("training", []):
+			opens[str(row["source"])] = int(row["min_level"])
+		for row: Dictionary in skills["unlocks"]:
+			var needs: Dictionary = row.get("requires", {row["skill"]: row["level"]})
+			if needs.has(skill["id"]):
+				opens[str(row["id"])] = int(needs[skill["id"]])
+		var before: int = 1
+		for milestone: Dictionary in skill["milestones"]:
+			var level: int = int(milestone["level"])
+			if str(milestone["text"]).begins_with(NOTHING_YET):
+				quiet += 1
+				for thing: String in opens:
+					if opens[thing] > before and opens[thing] <= level:
+						return "%s %d says nothing is new, but '%s' opens at %d." % [skill["id"], level, thing, opens[thing]]
+			before = level
+	return "" if quiet == 35 else "%d quiet levels were read, not 35." % quiet
+
+
 func test_level_99_opens_every_structure_recipe_fish_tray_and_decor_piece() -> String:
 	var levels: Dictionary[String, int] = {}
 	for row: Dictionary in Structures.KINDS:
@@ -357,6 +433,14 @@ func test_level_99_opens_every_structure_recipe_fish_tray_and_decor_piece() -> S
 		levels["fish " + str(row["id"])] = int(row["min_fishing_level"])
 	for row: Dictionary in _raw(DECOR)["pieces"]:
 		levels["decor " + str(row["id"])] = int(row.get("min_decorating_level", 1))
+	for row: Dictionary in _raw(FAB)["recipes"]:
+		levels["part " + str(row["id"])] = int(row["min_level"])
+	for area: String in HandMining.NODES:
+		for row: Dictionary in HandMining.NODES[area]:
+			levels["node " + str(row["id"])] = int(row["min_level"])
+	for skill: Dictionary in _raw(SKILLS)["skills"]:
+		for row: Dictionary in skill.get("training", []):
+			levels["training " + str(row["source"])] = int(row["min_level"])
 	for level: int in HydroRules.SLOT_LEVELS:
 		levels["tray from %d" % level] = level
 	if levels.size() < 100:
