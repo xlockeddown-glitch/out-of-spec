@@ -445,6 +445,11 @@ def test_out_argument_is_read_the_same_everywhere(tmp_path, monkeypatch):
         with pytest.raises(SystemExit) as stop:
             module.main(["--uot=x"])
         assert stop.value.code, module.__name__
+    # Only build_new_sheets takes plain words; elsewhere a forgotten `--out` must stop the script.
+    for module in (bm, build_coffee, build_fuel, build_maybe, build_rig, build_river_pump):
+        with pytest.raises(SystemExit) as stop:
+            module.main(["some_folder"])
+        assert stop.value.code, module.__name__
     assert not default.exists()
 
 
