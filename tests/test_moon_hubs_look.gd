@@ -324,6 +324,56 @@ func test_one_real_ship_stands_at_every_stop_on_its_old_boxes() -> String:
 	return problem
 
 
+## The middle of the stand-in pad, and where its lamps stand from there (x, z): the amber and teal
+## ones along the edge, in turn, and the beacons on the bollards.
+const PAD_MIDDLE := Vector3(-14.0, 0.0, 1.0)
+const EDGE_LAMPS: Dictionary[int, Array] = {
+	8: [Vector2(7.3448, 3.0423), Vector2(3.0423, 7.3448), Vector2(-3.0423, 7.3448), Vector2(-7.3448, 3.0423), Vector2(-7.3448, -3.0423), Vector2(-3.0423, -7.3448), Vector2(3.0423, -7.3448), Vector2(7.3448, -3.0423)],
+	6: [Vector2(6.8849, 3.975), Vector2(0.0, 7.95), Vector2(-6.8849, 3.975), Vector2(-6.8849, -3.975), Vector2(0.0, -7.95), Vector2(6.8849, -3.975)],
+}
+const BEACONS: Dictionary[int, Array] = {
+	8: [Vector2(7.2, 0.0), Vector2(5.0912, 5.0912), Vector2(0.0, 7.2), Vector2(-5.0912, 5.0912), Vector2(-7.2, 0.0), Vector2(-5.0912, -5.0912), Vector2(0.0, -7.2), Vector2(5.0912, -5.0912)],
+	6: [Vector2(7.2, 0.0), Vector2(3.6, 6.2354), Vector2(-3.6, 6.2354), Vector2(-7.2, 0.0), Vector2(-3.6, -6.2354), Vector2(3.6, -6.2354)],
+}
+
+
+## What is wrong with a lamp of the stand-in pad, or "": `foot` stands at `at` (x, z) from the
+## pad's middle, `foot_y` up, and `lamp` right over it at `lamp_y`, shining in `color`.
+func _lamp_problem(foot: MeshInstance3D, lamp: MeshInstance3D, at: Vector2, foot_y: float, lamp_y: float, color: Color, energy: float) -> String:
+	var over: Vector3 = PAD_MIDDLE + Vector3(at.x, 0.0, at.y)
+	if foot.global_position.distance_to(over + Vector3.UP * foot_y) > 0.001 or lamp.global_position.distance_to(over + Vector3.UP * lamp_y) > 0.001:
+		return "a lamp stands at %s on %s, not at %s." % [lamp.global_position, foot.global_position, over]
+	var glow := lamp.material_override as StandardMaterial3D
+	if not lamp.is_visible_in_tree() or glow == null or not glow.emission_enabled or glow.emission != color or not is_equal_approx(glow.emission_energy_multiplier, energy):
+		return "the lamp at %s does not glow as it should." % at
+	return ""
+
+
+## What is wrong with where the stand-in pad's drum, rim and lamps are, or "".
+func _drum_problem(hub: PhobosHub, sides: int) -> String:
+	var drums: Dictionary[String, Array] = { "Pad": [0.05, 8.0, 0.1], "PadRim": [0.02, 8.6, 0.06] }
+	for part: String in drums:
+		var seen := hub.get_node(part) as MeshInstance3D
+		var drum := seen.mesh as CylinderMesh
+		if not seen.is_visible_in_tree() or not seen.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, PAD_MIDDLE + Vector3.UP * drums[part][0])):
+			return "%s is not in its place: %s" % [part, seen.global_transform]
+		if drum == null or drum.radial_segments != sides or not is_equal_approx(drum.top_radius, drums[part][1]) or not is_equal_approx(drum.bottom_radius, drums[part][1]) or not is_equal_approx(drum.height, drums[part][2]):
+			return "%s has lost its shape." % part
+	var edge: Array[Node] = hub.get_node("PadEdgeLights").get_children()
+	var bollards: Array[Node] = hub.get_node("PadDetail").get_children().slice(2)  # after the cross
+	for i: int in sides:
+		var at: Vector2 = EDGE_LAMPS[sides][i]
+		var wrong: String = _lamp_problem(edge[2 * i], edge[2 * i + 1], at, 0.09, 0.145, [ScopeTheme.AMBER, ScopeTheme.TEAL][i % 2], 0.85)
+		var along: Vector3 = (edge[2 * i + 1] as Node3D).global_basis.x
+		if wrong == "" and absf(along.dot(Vector3(at.x, 0.0, at.y).normalized())) > 0.001:
+			wrong = "the lamp at %s does not lie along the edge." % at
+		if wrong == "":
+			wrong = _lamp_problem(bollards[2 * i], bollards[2 * i + 1], BEACONS[sides][i], 0.2, 0.34, ScopeTheme.TEAL, 0.55)
+		if wrong != "":
+			return wrong
+	return ""
+
+
 ## With its model files missing the ship is still there: its boxes drawn right where the hull
 ## collides, with their detail (in the ship's own frame, under the Flyer), on a flat drum pad with
 ## its lamps. No half of the real ship is left beside them.
@@ -351,6 +401,8 @@ func test_boxes_and_a_drum_pad_stand_in_for_missing_models() -> String:
 				problem = "%s: the drum pad changed." % path
 			elif hub.get_node("PadEdgeLights").get_child_count() != 2 * sides:
 				problem = "%s: the drum pad has lost its lamps." % path
+			elif _drum_problem(hub, sides) != "":
+				problem = "%s: %s" % [path, _drum_problem(hub, sides)]
 			_drop(hub)
 		return problem) as String
 

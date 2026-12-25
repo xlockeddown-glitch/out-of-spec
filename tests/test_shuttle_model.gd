@@ -149,6 +149,60 @@ func test_a_model_handed_over_replaces_the_old_one() -> String:
 	return problem
 
 
+## Nothing of the old model is kept either: a ship in the air with no power, with its hat on,
+## gets a model that lacks some parts and has others elsewhere. Its parts are posed from where
+## they are on the new one, and only its own lamps are at hand.
+func test_a_model_handed_over_leaves_nothing_of_the_old_one_behind() -> String:
+	var was: String = GameSettings.path
+	_reduced(true)  # a ship that does not change is posed once only: the new model must be, too
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _real_ship()
+	ship.suit(MoonLook.PHOBOS_PAD)
+	ship.lit = false
+	ship.hover(5.0)
+	ship._process(0.05)
+	var old_glows: Array[BaseMaterial3D] = []
+	for glows: Array in ship._glows.values():
+		old_glows.append_array(glows)
+	if ship._hold.is_empty() or not ship._glows.has("emit_hat_phobos") or not ship._parts.has("bubble") or not is_equal_approx(ship._burn, 1.0):
+		problems.append("Setup: the old ship has a hold, a hat with a lamp and a bubble, and is up.")
+	var model: Node3D = _stand_in()
+	for gone: String in ["bubble", "lid_b", "emit_cabin"]:
+		model.get_node(gone).free()
+	(model.get_node(^"legs") as Node3D).position = Vector3(0.0, 0.25, 0.5)
+	ship.use_model(model)
+	var parts: Array = ["door", "emit_flame_a", "emit_flame_b", "emit_thruster_a", "emit_thruster_b", "legs", "lid_a", "pod_a", "pod_b"]
+	for kept: Dictionary in [ship._parts, ship._rest]:
+		var names: Array = kept.keys()
+		names.sort()
+		if names != parts:
+			problems.append("Only the new model's parts are at hand: %s" % [names])
+	var lamps: Array = ship._glows.keys()
+	lamps.sort()
+	if lamps != ["emit_flame_a", "emit_flame_b", "emit_lamp_a", "emit_thruster_a", "emit_thruster_b"]:
+		problems.append("Only the new model's lamps are at hand: %s" % [lamps])
+	for glows: Array in ship._glows.values():
+		if glows.is_empty() or glows.any(func(glow: BaseMaterial3D) -> bool: return old_glows.has(glow)):
+			problems.append("A lamp of the old model is still at hand.")
+	if not ship._hold.is_empty():
+		problems.append("The old hold is still at hand.")
+	# Nothing about the ship has changed, but the new model has yet to be put as the ship is.
+	ship._process(0.05)
+	if not _part(ship, "legs").position.is_equal_approx(Vector3(0.0, 0.8, 0.5)):
+		problems.append("In the air the new legs are tucked up: %s" % _part(ship, "legs").position)
+	if not is_equal_approx(_part(ship, "pod_a").quaternion.get_angle(), deg_to_rad(72.0)):
+		problems.append("The new engines point down.")
+	if not is_equal_approx(_energy(ship, "emit_lamp_a"), 0.18):
+		problems.append("With no power the new lamps are dark: %.2f" % _energy(ship, "emit_lamp_a"))
+	ship.hover(0.0)
+	ship._process(0.05)
+	if not _part(ship, "legs").position.is_equal_approx(Vector3(0.0, 0.25, 0.5)):
+		problems.append("Down again, the new legs are where the new model has them: %s" % _part(ship, "legs").position)
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
 func test_the_collision_stays_on_the_pad_while_the_ship_flies() -> String:
 	var was: String = GameSettings.path
 	_reduced(false)
@@ -346,7 +400,7 @@ func test_its_eyes_blink_and_droop_on_a_pad_with_no_power() -> String:
 
 ## Every place the shuttle stands has a hat of its own in the file, and the ship wears that
 ## one only, lamp and all. It takes off with the ship. While the hats' file is missing
-## it wears none.
+## it wears none, and nor do the boxes that stand in for a missing ship.
 func test_it_wears_the_hat_of_the_place_and_takes_it_along() -> String:
 	var problems: Array[String] = []
 	var hats: Array[String] = []
@@ -375,6 +429,15 @@ func test_it_wears_the_hat_of_the_place_and_takes_it_along() -> String:
 			if worn != ["hat_" + String(look["hat"])]:
 				problems.append("At %s it wears %s." % [look["hat"], worn])
 			hats.append_array(worn)
+		var boxes: ShuttleModel = _without_models(func() -> ShuttleModel:
+			var made: ShuttleModel = ShuttleModel.add(_keep(Node3D.new()) as Node3D, Vector3.ZERO, Color.WHITE, Color.GRAY)
+			var before: Array[String] = _tree_lines(made)
+			made.suit(look)
+			if _tree_lines(made) != before:
+				problems.append("The box ship is as it was before it was fitted out (%s)." % look["hat"])
+			return made)
+		if boxes.flyer.has_node(^"Hat") or _seen_problem(boxes, false) != "":
+			problems.append("The box ship wears no hat (%s): %s" % [look["hat"], _seen_problem(boxes, false)])
 	for hat: String in hats:
 		if hats.count(hat) != 1:
 			problems.append("%s is worn at two places." % hat)
@@ -906,6 +969,27 @@ func test_the_farm_shuttle_makes_way_and_flies_the_others() -> String:
 	CoopWalkers.out.assign(held_out)
 	_cleanup()
 	_settings_back(was)
+	return "\n".join(problems)
+
+
+## With no model files there is no round pad on the slab either: the box ship stands right on the
+## slab's own top, in its middle.
+func test_the_farm_shuttle_stands_on_the_bare_slab_without_its_model() -> String:
+	var pad: PadShuttle = _without_models(_farm)
+	var problems: Array[String] = []
+	if pad.landing.has_node(^"Deck") or _seen_problem(pad.ship, false) != "":
+		problems.append("Setup: a box ship and no round pad. %s" % _seen_problem(pad.ship, false))
+	var slab := pad.landing.get_node(^"Slab") as MeshInstance3D
+	var drawn: AABB = slab.global_transform * slab.get_aabb()
+	var middle := Vector3(0.0, drawn.end.y, 106.0)
+	if not pad.visible or not pad.global_position.is_equal_approx(middle) or not pad.ship.flyer.global_position.is_equal_approx(middle):
+		problems.append("It stands on the slab at %s, not at %s." % [middle, pad.ship.flyer.global_position])
+	# The hull's box, at the farm's 0.7 of its size: its middle 1.12 m up, its foot on the slab.
+	var hull := pad.ship.flyer.get_node(^"ShuttleBody") as MeshInstance3D
+	var body: AABB = hull.global_transform * hull.get_aabb()
+	if not hull.global_position.is_equal_approx(middle + Vector3.UP * 1.12) or absf(body.position.y - drawn.end.y) > 0.001:
+		problems.append("Its hull is drawn %.3f m over the slab." % (body.position.y - drawn.end.y))
+	_cleanup()
 	return "\n".join(problems)
 
 

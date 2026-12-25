@@ -296,6 +296,15 @@ func _rocket_problem(rocket: Node3D) -> String:
 		var wax := (seal.get_child(i) as MeshInstance3D).mesh as CylinderMesh
 		if wax == null or not is_equal_approx(wax.top_radius, ExportLaunch.SEAL_RADIUS_M * [1.0, 0.55][i]):
 			return "Its seal is not two round pieces."
+		# Flat against the hull (0.8 m) on the side the farm camera sees, its face just outside it.
+		var out := Vector3(0.70711, 0.0, 0.70711)
+		var disc: Transform3D = seal.transform * (seal.get_child(i) as Node3D).transform
+		var level := Vector3(disc.origin.x, 0.0, disc.origin.z)
+		if not is_equal_approx(absf(disc.basis.y.dot(out)), 1.0) or level.distance_to(out * level.length()) > 0.001:
+			return "Its seal does not lie flat on the hull's camera side: %s" % disc
+		var face_m: float = level.dot(out) + wax.height * 0.5
+		if absf(face_m - [0.826, 0.866][i]) > 0.001:
+			return "Its seal's face is %.3f m from the hull's middle." % face_m
 	var flame := rocket.get_node_or_null(^"Flame") as Node3D
 	if flame == null or flame.get_child_count() != 2 or not flame.position.is_equal_approx(Vector3.UP * (ExportLaunch.FOOT_M - 0.3)):
 		return "Its flame is not under the nozzle."
@@ -334,7 +343,16 @@ func test_the_rocket_and_its_puffs_are_round() -> String:
 		var far: String = _rocket_problem(launch._far)
 		if far != "":
 			return "Far away: %s" % far
-		return "" if _is_ball(launch._far_trail, 0.5 * ExportLaunch.FAR_SCALE) else "The far trail is balls too."
+		if not _is_ball(launch._far_trail, 0.5 * ExportLaunch.FAR_SCALE):
+			return "The far trail is balls too."
+		for later: float in [0.0, 1.0]:
+			var before: Vector3 = launch._far.global_position
+			_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 0.5 + later)
+			if later > 0.0 and before.distance_to(launch._far.global_position) < 1.0:
+				return "Setup: the far rocket flies on."
+			if not launch._far_trail.emitting or not launch._far_trail.global_position.is_equal_approx(launch._far.global_position):
+				return "The far trail is left at the far rocket's foot, not at %s." % launch._far_trail.global_position
+		return ""
 	)
 
 
@@ -475,30 +493,43 @@ func _without_models(check: Callable) -> Variant:
 	return result
 
 
+## Has the parked shuttle do what `start` says, then plays a launch past it.
+func _launch_past(launch: ExportLaunch, pad: PadShuttle, start: String, real: bool) -> String:
+	if pad.ship.flyer.has_node(^"Ship") != real or pad.ship.flyer.has_node(^"ShuttleBody") == real:
+		return "Setup: the real ship, or the boxes in its place."
+	if start == "hovering":
+		CoopWalkers.out["player_9"] = [pad.position.x, pad.position.y, pad.position.z, 0.0]
+		_tick(pad, 1.0)
+		CoopWalkers.out.clear()
+		if pad.ship.flyer.position.y <= 0.0:
+			return "Setup: the ship must be off the ground."
+	elif start.begins_with("landing"):
+		pad.ship.land()
+	elif start.begins_with("leaving"):
+		pad.ship.take_off()
+	_tick(pad, STARTS[start])
+	launch.play()
+	return _makes_way(launch, pad)
+
+
+## The Landing Fields and shuttles still in the tree: none, once a check is over, or they would
+## spoil the ones after it.
+func _left_parked() -> int:
+	return _root().get_children().filter(func(node: Node) -> bool: return node is PadShuttle or node is LandingDressing).size()
+
+
 func test_the_parked_shuttle_clears_the_slab_for_the_rocket_with_or_without_its_model() -> String:
 	for real: bool in [true, false]:
 		for start: String in STARTS:
 			var fly: Callable = func() -> String:
 				return _with_launch(func(_farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
 					var pad: PadShuttle = _parked(launch)
-					if pad.ship.flyer.has_node(^"Ship") != real or pad.ship.flyer.has_node(^"ShuttleBody") == real:
-						return "Setup: the real ship, or the boxes in its place."
-					if start == "hovering":
-						CoopWalkers.out["player_9"] = [pad.position.x, pad.position.y, pad.position.z, 0.0]
-						_tick(pad, 1.0)
-						CoopWalkers.out.clear()
-						if pad.ship.flyer.position.y <= 0.0:
-							return "Setup: the ship must be off the ground."
-					elif start.begins_with("landing"):
-						pad.ship.land()
-					elif start.begins_with("leaving"):
-						pad.ship.take_off()
-					_tick(pad, STARTS[start])
-					launch.play()
-					var found: String = _makes_way(launch, pad)
+					var found: String = _launch_past(launch, pad, start, real)
 					_drop_parked(pad)
 					return found)
 			var problem: String = fly.call() if real else _without_models(fly)
+			if _left_parked() != 0:
+				problem += " %d of the Landing Field and its shuttle are left in the tree." % _left_parked()
 			if problem != "":
 				return "Model %s, %s: %s" % [real, start, problem]
 	return ""
@@ -536,6 +567,8 @@ func test_the_shuttle_clears_the_slab_on_a_guests_screen_too_and_hides_with_redu
 			camera.free()
 			other.free()
 			return found)
+		if _left_parked() != 0:
+			problem += " %d of the Landing Fields and shuttles are left in the tree." % _left_parked()
 		if problem != "":
 			return "Reduced effects %s: %s" % [reduced, problem]
 	return ""
