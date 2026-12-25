@@ -2,7 +2,7 @@ class_name ZoneMood
 extends MeshInstance3D
 ## The mood of an underground floor: lamps out, smoke and an old inspection camera in the Colony Mine,
 ## frost and an aurora in the Ice Caves, steam and drips in the Flooded Aquifer, and so on. One see-through picture over the whole view, so it adds no lights and no
-## instances, and it looks the same over the cute and the classic look. Local only: every player works
+## instances. Local only: every player works
 ## the mood out from the farm's seed, the depth and the day, and nothing is saved or sent.
 ##
 ## To use it in a zone:

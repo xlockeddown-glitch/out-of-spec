@@ -24,20 +24,18 @@ func _apply_mine_rock_look() -> void:
 			var stone := box_mesh.material as StandardMaterial3D
 			stone.albedo_color = MineLook.ROCK_TINT
 			stone.roughness = MineLook.ROCK_ROUGHNESS
-		for i: int in mm.instance_count:
-			var origin: Vector3 = mm.get_instance_transform(i).origin
-			var base_col: Color = mm.get_instance_color(i)
+		_repaint_blocks(func(origin: Vector3, base_col: Color) -> Color:
 			var h: int = MineLook.hash_int(roundi(origin.x * 2.0), roundi(origin.z * 2.0), roundi(origin.y * 4.0) + 31)
 			var frac: float = float(h % 100) / 100.0
 			if origin.y > 0.3:
 				# Rust-red and ochre ore-stained wall bands [PLACEHOLDER].
 				var stain: Color = MineLook.ORE_OCHRE if (h % 5 == 0) else MineLook.ORE_RUST
 				var weight: float = 0.22 + frac * 0.24
-				mm.set_instance_color(i, base_col.lerp(stain, weight))
+				return base_col.lerp(stain, weight)
 			else:
 				# Packed iron-oxide mine dust across floor cells [PLACEHOLDER].
 				var dust: Color = MineLook.ORE_DARK if (h % 3 == 0) else MineLook.ORE_RUST
-				mm.set_instance_color(i, base_col.lerp(dust, 0.14 + frac * 0.12))
+				return base_col.lerp(dust, 0.14 + frac * 0.12))
 
 	# Tint arch lintels and timber ribs (each is a fresh StandardMaterial3D per arch).
 	for middle: Vector3 in _lintels:

@@ -979,3 +979,108 @@ func test_the_farms_ground_does_not_lift_the_tunnel_rover() -> String:
 	var y: float = gs.parked_rover_transform(gs.TUNNEL_ROVER).origin.y
 	gs.free()
 	return "" if is_equal_approx(y, -50.0) else "The farm's ground lifted the tunnel rover to %f." % y
+
+
+## A mended lift stands on two upright posts with a level beam; a broken one has its right post
+## down and out, its beam hanging and rubble at its foot.
+func test_the_lift_shows_whether_it_is_mended() -> String:
+	# repaired -> [where the right post stands, its lean in degrees, the beam's place, its lean, the sign]
+	var want: Dictionary[bool, Array] = {
+		true: [Vector3(1, 1.4, -1), 0.0, Vector3(0, 2.75, -1.04), 0.0, "LIFT"],
+		false: [Vector3(1.5, 1.21, -1), 28.0, Vector3(0, 2.4, -1.04), -14.0, "LIFT: BROKEN"],
+	}
+	var parts: Dictionary[bool, int] = {}
+	for repaired: bool in want:
+		var props := ZoneDepthProps.new()
+		props.build_lift(0, repaired)
+		var lift: Node3D = props.get_node_or_null("Lift") as Node3D
+		var posts: Array[Array] = []
+		var beam: bool = false
+		var words: Array[String] = []
+		for node: Node in lift.get_children():
+			if node is Label3D:
+				words.append((node as Label3D).text)
+			var part := node as MeshInstance3D
+			if part == null:
+				continue
+			var at: Vector3 = part.position
+			var lean: float = snappedf(part.rotation_degrees.z, 0.01)
+			# The posts are the only parts on the back edge between the deck and the beam.
+			if is_equal_approx(at.z, -1.0) and at.y > 1.0 and at.y < 2.0:
+				posts.append([at, lean])
+			beam = beam or (at.is_equal_approx(want[repaired][2]) and is_equal_approx(lean, want[repaired][3]))
+		parts[repaired] = lift.find_children("*", "MeshInstance3D", true, false).size()
+		props.free()
+		var there: Array[Array] = [[Vector3(-1, 1.4, -1), 0.0], [want[repaired][0], want[repaired][1]]]
+		if posts.size() != 2 or not (posts[0][0] as Vector3).is_equal_approx(there[0][0]) or posts[0][1] != there[0][1] \
+				or not (posts[1][0] as Vector3).is_equal_approx(there[1][0]) or posts[1][1] != there[1][1]:
+			return "Lift (repaired %s): the posts are %s, not %s." % [repaired, posts, there]
+		if not beam:
+			return "Lift (repaired %s): the beam is not where it should be." % repaired
+		if not want[repaired][4] in words:
+			return "Lift (repaired %s): its sign says %s." % [repaired, words]
+	return "" if parts[false] > parts[true] else "The broken lift has no damaged socket or rubble (%d parts, %d mended)." % [parts[false], parts[true]]
+
+
+## Of all the things drawn in the hub and the depths only the lift's posts, the rack and the notice
+## board stop anybody. The rest is there to be seen, or walked through to be used.
+func test_only_the_lift_the_rack_and_the_board_are_solid() -> String:
+	# The lift is solid only in a zone people walk in, whatever test ran before.
+	var zone: String = ZoneDepth.local_zone
+	ZoneDepth.local_zone = ZoneDepth.ZONE
+	var hub := LavaHubProps.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	hub.show_placed([LavaHub.spot_ids()[0]])
+	var props := ZoneDepthProps.new()
+	props.build_hatch(0)
+	var lifts: Dictionary[bool, Dictionary] = {}
+	for repaired: bool in [true, false]:
+		props.build_lift(0, repaired)
+		lifts[repaired] = _solid_in(props)
+	props.build_finds({ "finds": [
+		{ "id": "a", "kind": "ore", "cell": Vector2i(1, 1) },
+		{ "id": "b", "kind": "mineral", "cell": Vector2i(2, 1) },
+		{ "id": "c", "kind": "sample", "cell": Vector2i(3, 1) },
+	] }, [])
+	props.build_vents([{ "id": "v1", "cell": Vector2i(4, 1), "period": 0.1, "phase": 0.0 }])
+	var fall: Dictionary = { "cells": [Vector2i(2, 1)], "beside": Vector2i(1, 1), "cleared": false }
+	var falls: Dictionary[bool, Dictionary] = {}
+	for cleared: bool in [false, true]:
+		fall["cleared"] = cleared
+		props.build_rockfall({ "grid": PackedStringArray(["#####", "#...#", "#####"]), "fall": fall })
+		var pile: Node = props.get_node_or_null("Rockfall")
+		falls[cleared] = {
+			"parts": 0 if pile == null else pile.find_children("*", "MeshInstance3D", true, false).size() + int(pile is MeshInstance3D),
+			"solid": _solid_in(props),
+		}
+	var in_hub: Dictionary[String, int] = _solid_in(hub)
+	var drawn: Array[String] = []
+	for node: Node in props.get_children():
+		drawn.append(String(node.name))
+	hub.free()
+	props.free()
+	ZoneDepth.local_zone = zone
+	for repaired: bool in lifts:
+		if lifts[repaired] != ({ "Lift": 2 } as Dictionary[String, int]):
+			return "Solid with the lift (repaired %s): %s." % [repaired, lifts[repaired]]
+	if in_hub != ({ "BeaconRack": 1, "NoticeBoard": 1 } as Dictionary[String, int]):
+		return "Solid in the hub: %s." % in_hub
+	for thing: String in ["Hatch", "Lift", "Find_a", "Find_b", "Find_c", "Vent_v1", "Rockfall"]:
+		if not thing in drawn:
+			return "%s was not built, so it proves nothing." % thing
+	for cleared: bool in falls:
+		# One pile, or three loose stones.
+		if falls[cleared]["parts"] != (3 if cleared else 1):
+			return "The rockfall (cleared %s) has %d parts." % [cleared, falls[cleared]["parts"]]
+		if falls[cleared]["solid"] != ({ "Lift": 2 } as Dictionary[String, int]):
+			return "Solid with the rockfall (cleared %s): %s." % [cleared, falls[cleared]["solid"]]
+	return ""
+
+
+## The name of each thing under `parent` that has collision bodies -> how many.
+func _solid_in(parent: Node) -> Dictionary[String, int]:
+	var out: Dictionary[String, int] = {}
+	for node: Node in parent.find_children("*", "CollisionObject3D", true, false):
+		var thing: String = String(parent.get_path_to(node)).get_slice("/", 0)
+		out[thing] = out.get(thing, 0) + 1
+	return out

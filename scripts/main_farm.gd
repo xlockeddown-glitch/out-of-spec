@@ -271,10 +271,9 @@ func _place_boulders() -> void:
 
 func _ready() -> void:
 	GameSettings.apply_sound_volume()
-	if CuteLook.enabled():
-		CuteProps.tunnel($WorldView/WorldViewport/World/TunnelMouth)
-		CuteProps.cal_pad(_cal_pad, false)
-		CuteProps.cal_pad(_tunnel_pad, true)
+	CuteProps.tunnel($WorldView/WorldViewport/World/TunnelMouth)
+	CuteProps.cal_pad(_cal_pad, false)
+	CuteProps.cal_pad(_tunnel_pad, true)
 	GameState.world_seed_changed.connect(_place_boulders)
 	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
@@ -416,10 +415,9 @@ func _ready() -> void:
 	var scatter := SurfaceScatter.new()
 	scatter.name = "SurfaceScatter"
 	$WorldView/WorldViewport/World.add_child(scatter)
-	if CuteLook.enabled():
-		var near_fill := MapFillNear.new()
-		near_fill.name = "MapFillNear"
-		$WorldView/WorldViewport/World.add_child(near_fill)
+	var near_fill := MapFillNear.new()
+	near_fill.name = "MapFillNear"
+	$WorldView/WorldViewport/World.add_child(near_fill)
 	var env := EnvDressing.new()
 	env.name = "EnvDressing"
 	$WorldView/WorldViewport/World.add_child(env)
@@ -4010,8 +4008,7 @@ func _build_notice_board() -> void:
 	var world: Node3D = $WorldView/WorldViewport/World
 	var board: Node3D = LavaHubProps.board_node("FARM NOTICE BOARD")
 	board.position = NoticeBoard.FARM_POSITION
-	if CuteLook.enabled():
-		CuteProps.notice_board(board)
+	CuteProps.notice_board(board)
 	board.add_child(QuestBoardMarker.new())
 	world.add_child(board)
 	_notice_pad = ParkingPad.new()
@@ -4077,22 +4074,18 @@ func _build_mine_gate() -> void:
 	gate.position = GameState.MINE_PAD
 	for side: float in [-1.0, 1.0]:
 		var post := TunnelLook.part(TunnelLook.box(Vector3(0.5, 3.2, 0.5)), Vector3(side * 2.2, 1.6, 0.0), TunnelLook.flat_mat(TunnelLook.TIMBER))
-		if CuteLook.enabled():
-			CuteProps.farm_post(post, 3.2, 0.54)
+		CuteProps.farm_post(post, 3.2, 0.54)
 		gate.add_child(post)
 	var beam := TunnelLook.part(TunnelLook.box(Vector3(5.2, 0.45, 0.6)), Vector3(0.0, 3.3, 0.0), TunnelLook.flat_mat(TunnelLook.TIMBER_LIGHT))
-	if CuteLook.enabled():
-		CuteProps.header(beam, 5.2, 0.45, CuteProps.CORAL, CuteProps.Sign.BEACONS)
+	CuteProps.header(beam, 5.2, 0.45, CuteProps.CORAL, CuteProps.Sign.BEACONS)
 	gate.add_child(beam)
 	_mine_gate_panels = Node3D.new()
 	_mine_gate_panels.name = "Leaves"
 	for side: float in [-1.0, 1.0]:
 		var leaf := TunnelLook.part(TunnelLook.box(Vector3(1.9, 2.8, 0.18)), Vector3(side * 1.0, 1.4, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL))
-		if CuteLook.enabled():
-			CuteProps.gate_leaf(leaf, side)
+		CuteProps.gate_leaf(leaf, side)
 		_mine_gate_panels.add_child(leaf)
-	if CuteLook.enabled():
-		CuteProps.gate_lock(_mine_gate_panels)
+	CuteProps.gate_lock(_mine_gate_panels)
 	gate.add_child(_mine_gate_panels)
 	_mine_gate_label = TunnelLook.label("", Vector3(0.0, 3.9, 0.0), TunnelLook.BRASS)
 	gate.add_child(_mine_gate_label)
@@ -4122,14 +4115,12 @@ func _build_ice_ramp() -> void:
 	for side: float in [-1.0, 1.0]:
 		var post := TunnelLook.part(TunnelLook.box(Vector3(0.4, 3.0, 0.4)), Vector3(side * 2.4, 1.5, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL))
 		ramp.add_child(post)
-		if CuteLook.enabled():
-			CuteProps.ice_post(post)
+		CuteProps.ice_post(post)
 	var wall := IceLook.add_ice_wall(ramp, Vector3(0.0, 0.0, -1.0), Vector2(5.0, 1.6), 2.4)
 	var slab: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(4.0, 0.3, 3.0)), Vector3(0.0, 0.3, 1.2), TunnelLook.flat_mat(IceLook.ICE_BLUE))
 	slab.rotation_degrees = Vector3(12.0, 0.0, 0.0)
 	ramp.add_child(slab)
-	if CuteLook.enabled():
-		CuteProps.ice_ramp(wall, slab)
+	CuteProps.ice_ramp(wall, slab)
 	ramp.add_child(TunnelLook.label("POLAR ICE CAVES", Vector3(0.0, 3.6, 0.0), IceLook.ICE_PALE))
 	world.add_child(ramp)
 	_ice_pad = ParkingPad.new()
