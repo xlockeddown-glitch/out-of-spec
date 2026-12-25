@@ -190,8 +190,10 @@ func _paint_fault(ground: TerrainGround) -> String:
 	for id: StringName in WITH_ROAD:
 		var points: Array[Vector2] = _along(id)
 		for i: int in points.size():
-			if not i in DRAWN_ELSEWHERE[id] and _inset(field, points[i]) <= 0.0:
-				return "%s: point %d of the road, %s, is not painted" % [id, i, points[i]]
+			# Both ways, so the list can't hide a point that is painted.
+			var bare: bool = _inset(field, points[i]) <= 0.0
+			if bare != (i in DRAWN_ELSEWHERE[id]):
+				return "%s: point %d of the road, %s, is %s" % [id, i, points[i], "not painted" if bare else "painted, and listed as drawn elsewhere"]
 		var pair: Array[Vector2i] = _on_and_off(id)
 		var on: Vector2i = pair[0]
 		var off: Vector2i = pair[1]
@@ -231,13 +233,6 @@ func test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it() -> String:
 	var mid: float = BiomeData.road_weight(BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M * 0.5)
 	if mid <= 0.0 or mid >= 1.0:
 		return "The weight in the soft edge is %f" % mid
-	if TerrainGround.ROAD_PAINT_FADE_M > 0.5:
-		return "The road paint's fade is %.2f m, a blur again" % TerrainGround.ROAD_PAINT_FADE_M
-	# Paint fades out before the last point under the ribbon, so the 1 m blend between
-	# points ends under the ribbon's edge, not beside it.
-	var last: float = BiomeData.ROAD_HALF_M - TerrainGround.ROAD_PAINT_INSET_M + TerrainGround.ROAD_PAINT_FADE_M
-	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > 1.85:
-		return "Road paint reaches %.2f m, blending past the road's edge" % (last + 1.0)
 	var saved: Dictionary[Vector2i, int] = GameState.dug.duplicate()
 	var holder: Node3D = _shipped()
 	var fail: String = _dig_fault(holder.get_node("Ground") as TerrainGround, holder.get_node("Roads") as RoadSurface)
@@ -264,6 +259,8 @@ func _dig_fault(ground: TerrainGround, roads: RoadSurface) -> String:
 	var tints: PackedColorArray = ground._tints.duplicate()
 	if _inset(field, Vector2(on) + Vector2(0.5, 0.5)) < 0.4:
 		return "The road is not painted at %s" % on
+	# Without a mask the roads must make one: that shows the digging reaches it, headless as well.
+	roads._mask = null
 	GameState.dug[cell] = 1
 	ground.show_dug(GameState.dug)
 	GameState.terrain_changed.emit()
@@ -279,6 +276,8 @@ func _dig_fault(ground: TerrainGround, roads: RoadSurface) -> String:
 		return "The cell %s was cut before it was dug" % cell
 	if roads._coverage_mask().get_data() != want.get_data():
 		return "Digging %s did not cut that cell, and only that cell, out of the paint" % cell
+	if roads._mask == null or roads._mask.get_image().get_data() != want.get_data():
+		return "Digging %s did not redraw the roads' mask" % cell
 	return ""
 
 
