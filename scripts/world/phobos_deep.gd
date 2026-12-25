@@ -295,16 +295,7 @@ func _build_hatch_up(at: Vector3) -> Clickable:
 	root.position = at
 	_deck_root.add_child(root)
 	WayUpBeacon.add_at(root, WayUpBeacon.HATCH_OFFSET)
-	var rim_mat: Material = TunnelLook.flat_mat(MoonLook.HATCH_RIM)
-	var dark_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
-	var steel_mat: Material = TunnelLook.flat_mat(MoonLook.STEEL)
-	var brass_mat: Material = TunnelLook.flat_mat(MoonLook.PAD_STRIPE)
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.0, 0.10, 2.0)), Vector3(0.0, 0.05, 0.0), rim_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.5, 0.06, 1.5)), Vector3(0.0, 0.11, 0.0), dark_mat))
-	for sx: float in [-0.34, 0.34]:
-		root.add_child(TunnelLook.part(TunnelLook.cylinder(0.04, 2.8), Vector3(sx, 1.4, -0.5), steel_mat))
-	for i: int in 6:
-		root.add_child(TunnelLook.part(TunnelLook.cylinder(0.025, 0.68), Vector3(0.0, 0.35 + float(i) * 0.42, -0.5), brass_mat, Vector3(0.0, 0.0, 90.0)))
+	MoonProps.place(root, "Ladder", MoonProps.ladder_hatch(), Vector3.ZERO)
 	root.add_child(TunnelLook.label("UP TO TUNNEL", Vector3(0.0, 2.2, 0.0), MoonLook.SCREEN_GLOW))
 
 	var click := Clickable.new()
@@ -350,12 +341,7 @@ func _build_wipe_stop(at: Vector3) -> Clickable:
 	root.name = "WipeStopProp"
 	root.position = at
 	_deck_root.add_child(root)
-	var base_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_STATION)
-	var trim_mat: Material = TunnelLook.flat_mat(MoonLook.PAD_STRIPE)
-	var glow_mat: Material = TunnelLook.glow_mat(MoonLook.SCREEN_GLOW, 0.85)
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.2, 1.1, 0.8)), Vector3(0.0, 0.55, 0.0), base_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.26, 0.10, 0.86)), Vector3(0.0, 1.12, 0.0), trim_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 0.35, 0.08)), Vector3(0.0, 0.85, 0.42), glow_mat))
+	MoonProps.place(root, "Basin", DeepFittings.wipe_stop(), Vector3.ZERO)
 	root.add_child(_register_station_label(TunnelLook.label("WIPE STOP", Vector3(0.0, 1.65, 0.0), MoonLook.SCREEN_GLOW)))
 
 	var click := Clickable.new()
@@ -456,8 +442,6 @@ func _update_station_labels() -> void:
 
 
 func _build_larder() -> void:
-	var trim: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_STATION_TRIM)
-	var steel: Material = TunnelLook.flat_mat(MoonLook.STEEL)
 	var door_at: Vector3 = PhobosDepth.cell_to_world(LarderWing.BULKHEAD)
 	var door_size := Vector3(0.45, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.CELL_M)
 	var door_center: Vector3 = door_at + Vector3.UP * door_size.y * 0.5
@@ -465,20 +449,15 @@ func _build_larder() -> void:
 	_larder_door.name = "LarderBulkhead"
 	_larder_door.position = door_center
 	_larder_door.add_child(_larder_shape(door_size))
-	_larder_door.add_child(TunnelLook.part(TunnelLook.box(door_size), Vector3.ZERO, steel))
+	MoonProps.place(_larder_door, "Leaves", DeepFittings.cold_door(), Vector3.DOWN * door_size.y * 0.5)
 	_deck_root.add_child(_larder_door)
-	var header_size := Vector3(0.65, 0.24, PhobosDepth.CELL_M)
-	var header_at: Vector3 = door_at + Vector3.UP * (door_size.y - header_size.y * 0.5)
-	_deck_root.add_child(TunnelLook.part(TunnelLook.box(header_size), header_at, trim))
+	MoonProps.place(_deck_root, "LarderFrame", DeepFittings.door_frame(), door_at)
 	_station_label(LarderWing.TITLE, door_at + Vector3(0.0, 3.8, 0.0))
 	_larder_door_click = _larder_click("LarderBulkheadClick", door_center, door_size, _on_larder_bulkhead.bind(door_at))
 
 	var dock: Vector3 = PhobosDepth.cell_to_world(LarderWing.DOCK)
-	_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.16, 1.6)), dock + Vector3.UP * 0.08, trim))
-	_larder_crate_prop = TunnelLook.part(TunnelLook.box(Vector3(1.2, 0.95, 1.0)), dock + Vector3.UP * 0.635,
-		TunnelLook.flat_mat(MoonLook.CRATE_PHOBOS))
-	_larder_crate_prop.name = "LarderCrate"
-	_deck_root.add_child(_larder_crate_prop)
+	MoonProps.place(_deck_root, "LarderDock", DeepFittings.dock(), dock)
+	_larder_crate_prop = MoonProps.place(_deck_root, "LarderCrate", DeepFittings.store_crate(), dock + Vector3.UP * 0.635)
 	_larder_controls.clear()
 	_larder_bed_lights.clear()
 	_larder_controls["dock"] = _build_larder_control("dock", LarderWing.DOCK, FarmCommands.request.bind(&"larder_dock"), false)
@@ -487,18 +466,14 @@ func _build_larder() -> void:
 		var cell: Vector2i = LarderWing.BEDS[instrument]
 		_larder_controls[instrument] = _build_larder_control(instrument, cell, FarmCommands.request.bind(&"larder_calibrate", [instrument]), true)
 		var at: Vector3 = PhobosDepth.cell_to_world(cell) + Vector3(0.0, 0.86, 0.51)
-		var light: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.68, 0.22, 0.06)), at,
-			TunnelLook.glow_mat(MoonLook.SCREEN_GLOW, 0.9))
-		_deck_root.add_child(light)
-		_larder_bed_lights[instrument] = light
+		_larder_bed_lights[instrument] = MoonProps.place(_deck_root, "BedLight_" + instrument, DeepFittings.bed_light(), at)
 	_show_larder()
 
 
 func _build_larder_control(id: String, cell: Vector2i, command: Callable, needs_wing: bool) -> Clickable:
 	var at: Vector3 = PhobosDepth.cell_to_world(cell)
 	if id != "dock":
-		_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.25, 1.1, 1.0)), at + Vector3.UP * 0.55,
-			TunnelLook.flat_mat(MoonLook.PHOBOS_STATION)))
+		MoonProps.place(_deck_root, "Larder%sStand" % id.capitalize(), DeepFittings.release() if id == "release" else DeepFittings.bed(id), at)
 	_station_label(LarderWing.LABELS[id], at + Vector3.UP * 1.45)
 	return _larder_click("Larder_" + id, at + Vector3.UP * 0.6, Vector3(1.8, 1.2, 1.6),
 		_on_larder_control.bind(at, command, needs_wing))
