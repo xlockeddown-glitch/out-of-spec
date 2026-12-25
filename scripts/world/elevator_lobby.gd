@@ -20,6 +20,7 @@ const RUNNER_TOP_M: float = 0.028
 const PATTERN_M: float = 0.01
 const RAIL_M: float = 0.9
 const SKIRTING_M: float = 0.24
+const END_M: float = 0.006
 ## Where the three things hang: along the far wall (x), and along the side wall (z), m.
 const SEAT_X: float = -5.85
 const BUCKETS_X: float = 6.0
@@ -97,14 +98,15 @@ func _joinery() -> ArrayMesh:
 func _panels(from: float, to: float) -> void:
 	var long: float = to - from
 	var mid: float = (from + to) / 2.0
-	_slab(Vector3(mid, RAIL_M / 2.0, 0.01), Vector3(long, RAIL_M, 0.02), PANEL)
+	# Boards that lie over each other end one step apart, or their ends would flicker.
+	_slab(Vector3(mid, RAIL_M / 2.0, 0.01), Vector3(long - 4.0 * END_M, RAIL_M, 0.02), PANEL)
 	_slab(Vector3(mid, SKIRTING_M / 2.0, 0.03), Vector3(long, SKIRTING_M, 0.06), DARK_WOOD)
 	_slab(Vector3(mid, SKIRTING_M + 0.02, 0.022), Vector3(long, 0.04, 0.044), WOOD)
 	_slab(Vector3(mid, RAIL_M - 0.05, 0.03), Vector3(long, 0.1, 0.06), WOOD)
 	_slab(Vector3(mid, RAIL_M + 0.012, 0.04), Vector3(long, 0.024, 0.08), GOLD)
 	var fields: int = maxi(1, roundi(long / 0.95))
 	for i: int in fields + 1:
-		_slab(Vector3(clampf(from + long * i / fields, from + 0.05, to - 0.05), RAIL_M / 2.0, 0.02), Vector3(0.1, RAIL_M, 0.04), WOOD)
+		_slab(Vector3(clampf(from + long * i / fields, from + 0.05 + END_M, to - 0.05 - END_M), RAIL_M / 2.0, 0.02), Vector3(0.1, RAIL_M, 0.04), WOOD)
 
 
 ## A board with its front edges taken off, so they catch the light. Its back is against the wall and left out.

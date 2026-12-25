@@ -16,6 +16,7 @@ const PEBBLES: int = 110
 const FLAT_ONES: int = 14
 const SMALL_M: float = 0.42  # A rock less wide than this is made with fewer faces.
 const LOW_M: float = 0.07  # No stone on the walkable ground is taller: a foot steps over it.
+const STEP_OVER_M: float = 0.098  # Nor does one stand higher than this over the ground beside it, dust and all.
 
 
 ## One rock: what kind, where, how wide, and how much of it is under the ground, 0 to 1.
@@ -34,6 +35,8 @@ var _floor: Color
 var _swell: FastNoiseLite
 var _fine: FastNoiseLite
 var _things: Array[Vector2] = []  # The middles of the cells things stand at.
+var _axis: PackedFloat32Array  # The drawn ground: its grid's lines, and the height at each point.
+var _drawn := PackedFloat32Array()
 
 
 func _init(post: int, area: WalkArea) -> void:
@@ -233,6 +236,10 @@ func ground() -> ArrayMesh:
 		verts[k].y += up
 		stones[k].x *= 1.0 - dust[k]  # The dust has buried the gravel there.
 		tints[k] = _tint(at, part, stones[k].x, dust[k])
+	_axis = axis
+	_drawn.resize(n * n)
+	for k: int in n * n:
+		_drawn[k] = verts[k].y
 	var normals := PackedVector3Array()
 	normals.resize(n * n)
 	for j: int in n:
@@ -295,10 +302,37 @@ func _tint(at: Vector2, part: float, bed: float, dust: float) -> Color:
 	return color
 
 
+## The height the ground is drawn at, on the triangle that lies there. Known once ground() has run.
+func drawn(at: Vector2) -> float:
+	var n: int = _axis.size()
+	var i: int = clampi(_axis.bsearch(at.x, false) - 1, 0, n - 2)
+	var j: int = clampi(_axis.bsearch(at.y, false) - 1, 0, n - 2)
+	var x: float = (at.x - _axis[i]) / (_axis[i + 1] - _axis[i])
+	var z: float = (at.y - _axis[j]) / (_axis[j + 1] - _axis[j])
+	var a: float = _drawn[j * n + i]
+	var d: float = _drawn[(j + 1) * n + i + 1]
+	if x > z:
+		var b: float = _drawn[j * n + i + 1]
+		return a + (b - a) * x + (d - b) * z
+	var c: float = _drawn[(j + 1) * n + i]
+	return a + (c - a) * z + (d - c) * x
+
+
+## How far drifts and dust stand over height() at a rock, at the most, m.
+func _heaped(rock: Rock) -> float:
+	var most: float = maxf(0.0, drawn(rock.at) - UmbraStonePlace.height(rock.at, _post))
+	for k: int in 6:
+		var at: Vector2 = rock.at + Vector2.from_angle(TAU * k / 6.0) * rock.wide
+		most = maxf(most, drawn(at) - UmbraStonePlace.height(at, _post))
+	return most
+
+
 # --- The rocks -------------------------------------------------------------------------
 
 ## All of them, laid in one skin after the other with `high(rows, tints)`, or with `low` where a foot steps over them.
 func shape(high: Callable, low: Callable) -> void:
+	if _drawn.is_empty():
+		ground()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1565 + _post
 	for rock: Rock in rocks:
@@ -308,6 +342,12 @@ func shape(high: Callable, low: Callable) -> void:
 		var top: float = foot
 		for k: int in 6:
 			foot = minf(foot, UmbraStonePlace.height(rock.at + Vector2.from_angle(TAU * k / 6.0) * rock.wide * 1.2, _post))
+		# Its height counts from the ground one sees, or the dust would bury the low ones. A step still clears them.
+		var heaped: float = _heaped(rock)
+		if _off_floor(rock.at) == 0.0:
+			# On a slope the lower side of its top, two thirds of the way out, stands the highest over the ground.
+			heaped = clampf(STEP_OVER_M - rock.tall - (top - foot) * 0.66, 0.0, heaped)
+		top += heaped
 		foot -= UmbraStonePlace.SUNK_M
 		# Three tones: the ridge's red, a pale one and a dark one.
 		var tone: Color = [_wall.darkened(0.08), Color("#b98a6c"), Color("#7a4b3c")][rng.randi() % 3]

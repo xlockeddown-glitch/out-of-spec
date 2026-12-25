@@ -308,7 +308,7 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					var up: float = smoothstep(0.0, RISE_M, away - 0.16 * clampf(0.5 + small, 0.0, 1.0))
 					var high: float = _top_at(tops, at - corner) * (1.0 + 0.3 * small + 0.25 * big)
 					at.y = lerpf(at.y, high, up)
-					if _area.id == MaybeYard.ID:
+					if not _open_rock(_area):
 						at.y -= 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
 					else:
 						# The rock's far side comes down to below the floor, however high it stands: no gap under it.
@@ -411,11 +411,17 @@ func _rounded(at: Vector3, cell: Vector2i) -> Vector3:
 	return at - least.limit_length(least.length() - WalkArea.CELL_M)
 
 
+## Whether the rock's far side comes down in a broken slope with round corners. Only a crawl's does: the ledges, beams and
+## arches of the other rooms rest on the full rock behind them, and the Maybe yard has corners of its own.
+static func _open_rock(area: WalkArea) -> bool:
+	return area.id.ends_with("_crawl")
+
+
 ## The way from an outer corner of the rock to the one floor cell it touches; zero for every other wall cell.
 func _outer_corner(cell: Vector2i) -> Vector2i:
 	var found := Vector2i.ZERO
-	if _area.id == MaybeYard.ID:
-		return found  # It has its own round corners.
+	if not _open_rock(_area):
+		return found
 	for side: Vector2i in AROUND:
 		if _wall(_area, cell + side):
 			continue
@@ -434,7 +440,7 @@ static func _corner_away(turn: Vector2i, i: int, j: int) -> float:
 ## The one side on which a wall has floor beside it; zero for a wall with more than one, or none.
 func _open_side(cell: Vector2i) -> Vector2i:
 	var found := Vector2i.ZERO
-	if _area.id == MaybeYard.ID:
+	if not _open_rock(_area):
 		return found
 	for side: Vector2i in AROUND.slice(0, 4):
 		if not _wall(_area, cell + side):

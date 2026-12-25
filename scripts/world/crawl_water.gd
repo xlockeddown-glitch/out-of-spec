@@ -14,6 +14,10 @@ const STEP: float = WalkArea.CELL_M / SIDES
 const ROUND_M: float = 1.0
 ## How far a flood goes on under the foot of a wall, m.
 const UNDER_M: float = 0.4
+## A flood is as wide as its barrier, so it can be seen right up to its rim: foam there (the shader draws all of a sheet
+## over 0.32), and the water comes down to this height, m.
+const FOAM: float = 0.36
+const RIM_M: float = 0.07
 const BANK := Color("#8fa3a8")
 
 static var _mat: ShaderMaterial
@@ -72,11 +76,16 @@ static func sheet(area: WalkArea, cell: Vector2i, at: Vector3, verts: PackedVect
 			if channel:
 				depth = smoothstep(0.1, 0.85, shore - wear)
 			else:
-				# A pool and a flood thin out on a ragged line inside their cells.
+				# A pool thins out on a ragged line inside its cell. On that line a flood only turns to foam,
+				# now a thin line and now a broad one, so its straight rim does not look cut.
 				cover = clampf((shore - wear) / 0.5, 0.0, 1.0)
+				if kind == "F":
+					var wide: float = clampf(1.0 + 3.0 * _wear.get_noise_2d(world.x * 1.8, world.z * 1.8 + 40.0), 0.4, 1.8)
+					cover = lerpf(FOAM, 1.0, clampf(shore / wide, 0.0, 1.0))
 				depth = smoothstep(0.0, 1.5, shore - wear) * (0.34 if kind == "~" else 0.62) + (0.0 if kind == "~" else 0.12)
 			var out := Vector3(x - 1.0, high, z - 1.0)
 			if kind == "F":
+				out.y = lerpf(RIM_M, high, smoothstep(0.0, 0.35, shore))
 				# A flood stands against the rock, whose foot slopes: it goes on under it.
 				for side: Vector2i in CrawlGround.AROUND.slice(0, 4):
 					if area.char_at(cell + side) == WalkArea.WALL and out.x * side.x + out.z * side.y > 0.99:

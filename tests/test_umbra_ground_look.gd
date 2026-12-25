@@ -8,6 +8,8 @@ const SURFACES: int = 109 + 5
 const TRIS: int = 56076 + 15000
 ## The drawn ground is never farther than this over the ground one stands on, m.
 const NEAR_M: float = 0.04
+## The body's grid as it was before the slice: its lines on one side of the middle past the even half meters, m.
+const BODY_FAR: Array[float] = [12.58, 13.2528, 14.0332, 14.9386, 15.9887, 17.2069, 18.6200, 20.2592, 22.1607, 24.3664, 26.9251, 29.8931, 33.3360, 37.3297, 41.9625, 47.3365]
 
 var _scenes: RefCounted = SCENES.new()
 var _crawls: RefCounted = CRAWLS.new()
@@ -66,6 +68,130 @@ func test_the_drawn_ground_is_where_the_feet_are() -> String:
 		for k: int in range(0, faces.size(), 7):
 			if absf(faces[k].y - UmbraStonePlace.height(Vector2(faces[k].x, faces[k].z), post)) > 0.002:
 				return "the body at %s is not at height()" % faces[k]
+		return "")
+
+
+func test_the_body_has_the_grid_it_always_had() -> String:
+	return await _scenes._at_each(func(_scene: WalkAreaScene, place: UmbraStonePlace, _post: int) -> String:
+		var body := place.find_child("GroundBody", true, false) as StaticBody3D
+		var faces: PackedVector3Array = ((body.get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces()
+		var wanted: Array[float] = []
+		for k: int in 25:
+			wanted.append(k * 0.5)
+		wanted.append_array(BODY_FAR)
+		# 81 lines each way, so 80 x 80 squares of two faces.
+		if faces.size() != 80 * 80 * 6:
+			return "the body has %d points" % faces.size()
+		for axis: int in [0, 2]:
+			var met: Dictionary[int, bool] = {}
+			for at: Vector3 in faces:
+				var near: int = 0
+				while near < 40 and absf(at[axis]) > wanted[near] + 0.01:
+					near += 1
+				if absf(absf(at[axis]) - wanted[near]) > 0.01:
+					return "the body has a line at %.3f m" % at[axis]
+				met[near if at[axis] >= 0.0 else -near] = true
+			if met.size() != 81:
+				return "the body has %d lines, not 81" % met.size()
+		return "")
+
+
+## How far a spot is from the middle of the lane the rover's wheels take, m.
+func _off_lane(at: Vector2) -> float:
+	return absf(at.x - 6.0 - 0.02 * (at.y - 4.0) * (at.y - 4.0)) if at.y > 2.0 else INF
+
+
+func test_the_wheels_lane_is_flat_and_free() -> String:
+	return await _scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+		var parts: Array = _shown(place, "Ground").mesh.surface_get_arrays(0)
+		var met: int = 0
+		for at: Vector3 in parts[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+			var spot := Vector2(at.x, at.z)
+			if at.z < 11.0 and _off_lane(spot) < 0.9:
+				met += 1
+				if absf(at.y - UmbraStonePlace.height(spot, post)) > 0.001:
+					return "a drift lies %.3f m high in the lane at %s" % [at.y - UmbraStonePlace.height(spot, post), spot]
+		if met < 40:
+			return "only %d points of the lane were met" % met
+		for called: String in ["Rocks", "Pebbles"]:
+			for at: Vector3 in _shown(place, called).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+				if _off_lane(Vector2(at.x, at.z)) < 0.72:
+					return "%s lie in the lane at %s" % [called, at]
+		# Whatever the dice say: no rock of any size may be laid there.
+		var form := UmbraGround.new(post, scene.area)
+		form.rocks.clear()
+		for k: int in 9:
+			var y: float = 7.6 + 0.5 * k
+			var lane := Vector2(6.0 + 0.02 * (y - 4.0) * (y - 4.0), y)
+			for wide: float in [0.07, 0.3]:
+				for side: float in [-0.7, 0.0, 0.7]:
+					if form._fits(lane + Vector2(side, 0), wide):
+						return "a rock %.2f m wide may lie in the lane at %s" % [wide, lane]
+		return "")
+
+
+## The separate stones of a mesh: for each, its highest point.
+func _peaks(verts: PackedVector3Array, index: PackedInt32Array) -> PackedVector3Array:
+	var ids: Dictionary[Vector3i, int] = {}
+	var own := PackedInt32Array()
+	var up := PackedInt32Array()
+	for at: Vector3 in verts:
+		var key := Vector3i((at * 2000.0).round())
+		if not ids.has(key):
+			ids[key] = up.size()
+			up.append(up.size())
+		own.append(ids[key])
+	var root := func(k: int) -> int:
+		while up[k] != k:
+			up[k] = up[up[k]]
+			k = up[k]
+		return k
+	for i: int in range(0, index.size(), 3):
+		for k: int in [1, 2]:
+			up[root.call(own[index[i]])] = root.call(own[index[i + k]])
+	var best: Dictionary[int, Vector3] = {}
+	for k: int in verts.size():
+		var one: int = root.call(own[k])
+		if not best.has(one) or verts[k].y > best[one].y:
+			best[one] = verts[k]
+	return PackedVector3Array(best.values())
+
+
+func test_no_rock_is_buried_in_the_drawn_dust() -> String:
+	return await _scenes._at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+		var form := UmbraGround.new(post, scene.area)
+		var axis: PackedFloat32Array = UmbraGround.lines()
+		var ground: PackedVector3Array = _shown(place, "Ground").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var peaks := PackedVector3Array()
+		for called: String in ["Rocks", "Pebbles"]:
+			var parts: Array = _crawls._parts(_shown(place, called).mesh)
+			peaks.append_array(_peaks(parts[Mesh.ARRAY_VERTEX], parts[Mesh.ARRAY_INDEX]))
+		if peaks.size() < form.rocks.size():
+			return "%d stones for %d rocks" % [peaks.size(), form.rocks.size()]
+		# Each peak belongs to the rock whose middle is nearest, for its size.
+		var top: Dictionary[int, Vector3] = {}
+		for peak: Vector3 in peaks:
+			var whose: int = -1
+			var least: float = INF
+			for k: int in form.rocks.size():
+				var off: float = form.rocks[k].at.distance_to(Vector2(peak.x, peak.z)) / form.rocks[k].wide
+				if off < least:
+					least = off
+					whose = k
+			if not top.has(whose) or peak.y > top[whose].y:
+				top[whose] = peak
+		for k: int in form.rocks.size():
+			var rock: UmbraGround.Rock = form.rocks[k]
+			if not top.has(k):
+				return "no stone was drawn for the rock at %s" % rock.at
+			# The highest dust round it: how far it stands over height(), taken at the peak's own spot.
+			var dust: float = -INF
+			for turn: int in 9:
+				var at: Vector2 = rock.at + (Vector2.from_angle(TAU * turn / 8.0) * rock.wide if turn < 8 else Vector2.ZERO)
+				dust = maxf(dust, _drawn(axis, ground, at) - UmbraStonePlace.height(at, post))
+			var clear: float = minf(top[k].y - UmbraStonePlace.height(rock.at, post) - dust, top[k].y - _drawn(axis, ground, Vector2(top[k].x, top[k].z)))
+			if clear < rock.tall * 0.6 or clear < 0.012:
+				return "a rock %.3f m tall looks only %.3f m out of the dust at %s" % [rock.tall, clear, rock.at]
 		return "")
 
 
@@ -180,6 +306,21 @@ func test_it_is_the_same_every_time() -> String:
 		for which: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
 			if again[which] != shown[which]:
 				return "a second visit shows another ground"
+		# The rocks laid once more, from nothing.
+		place._form = UmbraGround.new(post, scene.area)
+		var had: int = place.get_child_count()
+		place._build_rocks()
+		if place.get_child_count() != had + 2:
+			return "the rocks are not two meshes"
+		for which: int in 2:
+			var called: String = ["Rocks", "Pebbles"][which]
+			var first: Array = _shown(place, called).mesh.surface_get_arrays(0)
+			var second: Array = (place.get_child(had + which) as MeshInstance3D).mesh.surface_get_arrays(0)
+			if (first[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+				return "%s have no points" % called
+			for part: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
+				if first[part] != second[part]:
+					return "a second visit shows other %s" % called
 		return "")
 
 

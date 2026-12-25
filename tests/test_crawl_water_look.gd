@@ -267,6 +267,69 @@ func test_the_flood_is_there_shut_and_gone_when_drained() -> String:
 		return shows.call(false))
 
 
+## The shader draws all of a sheet whose vertex alpha is over 0.32, and nothing of it under 0.22.
+const SEEN: float = 0.33
+
+
+func test_a_flood_is_seen_right_up_to_its_barrier() -> String:
+	var ids: Array[String] = []
+	for id: String in WalkArea.ids():
+		var area: WalkArea = WalkArea.get_area(id)
+		if not _cells(area, func(cell: Vector2i) -> bool: return area.char_at(cell) == "F").is_empty():
+			ids.append(id)
+	if not "aquifer_crawl" in ids:
+		return "Only %s have a flood." % [ids]
+	return _in(ids, func(scene: WalkAreaScene, area: WalkArea) -> String:
+		var pale: int = 0
+		var clear: int = 0
+		for body: StaticBody3D in scene.flood_bodies:
+			var size: Vector3 = ((body.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D).shape as BoxShape3D).size
+			var parts: Array = _parts((body.get_node("FloodWater") as MeshInstance3D).mesh)
+			var verts: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+			var tints: PackedColorArray = parts[Mesh.ARRAY_COLOR]
+			var index: PackedInt32Array = parts[Mesh.ARRAY_INDEX]
+			# Points all over the barrier, and a finger's width inside its four sides and corners.
+			for x: int in 21:
+				for z: int in 21:
+					var at := Vector2((x / 10.0 - 1.0) * (size.x * 0.5 - 0.005), (z / 10.0 - 1.0) * (size.z * 0.5 - 0.005))
+					var met: float = -1.0
+					for i: int in range(0, index.size(), 3):
+						var a: Vector3 = verts[index[i]]
+						var b: Vector3 = verts[index[i + 1]]
+						var c: Vector3 = verts[index[i + 2]]
+						var part: Vector3 = Geometry3D.get_triangle_barycentric_coords(Vector3(at.x, 0, at.y), Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z), Vector3(c.x, 0, c.z))
+						if part.x > -0.001 and part.y > -0.001 and part.z > -0.001:
+							met = tints[index[i]].a * part.x + tints[index[i + 1]].a * part.y + tints[index[i + 2]].a * part.z
+							break
+					if met < SEEN:
+						return "the flood %s stops a walker at %s, where its water has alpha %.2f" % [area.world_to_cell(body.global_position), at, met]
+					pale += 1 if met < 0.5 else 0
+					clear += 1 if met > 0.9 else 0
+		# Foam along the rim, open water inside: no tile of one color.
+		if pale < 60 or clear < 120:
+			return "%d places have foam and %d open water" % [pale, clear]
+		return "")
+
+
+func test_a_pool_still_thins_out_inside_its_cells() -> String:
+	return _in(["aquifer_crawl"], func(scene: WalkAreaScene, area: WalkArea) -> String:
+		var pools: Array[Vector2i] = _cells(area, func(cell: Vector2i) -> bool: return area.char_at(cell) == "~")
+		var parts: Array = _parts(_mesh(scene, "CrawlWater").mesh)
+		var rim: int = 0
+		for k: int in (parts[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			var at: Vector3 = parts[Mesh.ARRAY_VERTEX][k]
+			if at.y < 0.0:
+				continue
+			for side: Vector2i in CrawlGround.AROUND.slice(0, 4):
+				# Just past the point: dry floor.
+				var past: Vector2i = area.world_to_cell(at + Vector3(side.x, 0, side.y) * 0.02)
+				if not past in pools and area.char_at(past) != WalkArea.WALL and _off_any(area, pools, at) < 0.001:
+					rim += 1
+					if (parts[Mesh.ARRAY_COLOR][k] as Color).a > 0.2:
+						return "a pool ends in a cut line at %s" % at
+		return "" if rim >= 20 else "only %d points on the pools' rims" % rim)
+
+
 # --- The rock's corners ----------------------------------------------------------------
 
 func _rock_crawls() -> Array[String]:
@@ -383,6 +446,115 @@ func test_the_lobbys_things_leave_the_floor_and_the_clicks_free() -> String:
 						if (normal.z if off.y < off.x else normal.x) < -0.5:
 							return "%s has a face to the wall at %s" % [called, at]
 		return "")
+
+
+func test_no_two_boards_of_the_lobby_end_in_one_plane() -> String:
+	return _in([ElevatorRooms.LOBBY_ID], func(scene: WalkAreaScene, _area: WalkArea) -> String:
+		var parts: Array = _parts(_mesh(scene, "LobbyJoinery").mesh)
+		var verts: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = parts[Mesh.ARRAY_NORMAL]
+		# The upright faces, four corners each as two triangles: [the way it looks, where it lies, its box].
+		var faces: Array[Array] = []
+		for i: int in range(0, verts.size(), 6):
+			var axis: int = 0 if absf(normals[i].x) > 0.99 else 2 if absf(normals[i].z) > 0.99 else -1
+			if axis < 0:
+				continue
+			var low := Vector2(INF, INF)
+			var high := Vector2(-INF, -INF)
+			for k: int in 6:
+				var flat := Vector2(verts[i + k][2 - axis], verts[i + k].y)
+				low = low.min(flat)
+				high = high.max(flat)
+			faces.append([axis, signf(normals[i][axis]), verts[i][axis], Rect2(low, high - low)])
+		if faces.size() < 60:
+			return "only %d upright faces" % faces.size()
+		for a: int in faces.size():
+			for b: int in a:
+				if faces[a][0] == faces[b][0] and faces[a][1] == faces[b][1] and absf(faces[a][2] - faces[b][2]) < 0.003:
+					var both: Rect2 = (faces[a][3] as Rect2).intersection(faces[b][3])
+					if both.size.x > 0.002 and both.size.y > 0.002:
+						return "two boards share the plane %s = %.3f at %s" % ["x" if faces[a][0] == 0 else "z", faces[a][2], both]
+		return "")
+
+
+func test_the_runner_lies_on_the_lobbys_floor() -> String:
+	return _in([ElevatorRooms.LOBBY_ID], func(scene: WalkAreaScene, area: WalkArea) -> String:
+		var floor_parts: Array = _parts(_mesh(scene, "CrawlGround").mesh)
+		var ground: PackedVector3Array = floor_parts[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = floor_parts[Mesh.ARRAY_INDEX]
+		var over: Dictionary[Vector2i, PackedInt32Array] = {}
+		for i: int in range(0, index.size(), 3):
+			over.get_or_add(area.world_to_cell((ground[index[i]] + ground[index[i + 1]] + ground[index[i + 2]]) / 3.0), PackedInt32Array()).append(i)
+		var parts: Array = _parts(_mesh(scene, "LobbyJoinery").mesh)
+		var verts: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+		var met: int = 0
+		for i: int in range(0, verts.size(), 3):
+			var at: Vector3 = (verts[i] + verts[i + 1] + verts[i + 2]) / 3.0
+			if (parts[Mesh.ARRAY_NORMAL][i] as Vector3).y < 0.9 or at.y > 0.08 or minf(9.0 - absf(at.x), 4.0 - absf(at.z)) < 0.4:
+				continue
+			for k: int in over.get(area.world_to_cell(at), PackedInt32Array()):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(at + Vector3.UP, Vector3.DOWN, ground[index[k]], ground[index[k + 1]], ground[index[k + 2]])
+				if hit != null:
+					met += 1
+					if at.y - (hit as Vector3).y < 0.005:
+						return "the runner at %s lies only %.4f m over the floor" % [at, at.y - (hit as Vector3).y]
+		return "" if met > 800 else "only %d places of the runner were met" % met)
+
+
+## The rooms that are cut in rock and are no crawl, as they were before the slice: how many points their rock and floor
+## have, and the sums of how far each lies from the middle and how high. Ledges and beams rest on that rock.
+const ROOMS: Dictionary[String, Array] = {
+	"airing_cupboard": [8663, 74081.1, 5018.7, 53767.5], "deep_lockers": [6739, 47524.9, 1340.2, 34442.3],
+	"lower_gallery": [11256, 105418.8, 4068.1, 72080.7], "number_nought": [8383, 71875.1, 4046.4, 46397.2],
+	"relay_hut": [1528, 5593.8, 583.7, 3857.4], "singing_cave": [8821, 76726.9, 4275.1, 55202.5],
+	"white_walk": [14161, 138974.7, 1880.6, 138625.0], "winter_garden": [6377, 42426.1, 2849.6, 36400.0],
+	"maybe_yard": [9418, 83520.5, 2464.6, 58691.6],
+}
+
+
+func test_the_rock_of_the_other_rooms_is_as_it_was() -> String:
+	for id: String in ROOMS:
+		var verts: PackedVector3Array = (CrawlGround.new()._build(WalkArea.get_area(id)).ground as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var sum := Vector3.ZERO
+		for at: Vector3 in verts:
+			sum += Vector3(absf(at.x), at.y, absf(at.z))
+		var was := Vector3(ROOMS[id][1], ROOMS[id][2], ROOMS[id][3])
+		if verts.size() != int(ROOMS[id][0]) or sum.distance_to(was) > 5.0:
+			return "%s has %d points that sum to %s, not %d and %s" % [id, verts.size(), sum, ROOMS[id][0], was]
+	return ""
+
+
+## The crawls built once more, from nothing, against the ones on show.
+func test_a_crawl_is_the_same_every_time() -> String:
+	for id: String in _rock_crawls() + ["elevator_lobby"]:
+		var root := Node3D.new()
+		var area: WalkArea = WalkArea.get_area(id)
+		CrawlGround.lay(root, area, null)
+		var shown: Array = (root.get_node("CrawlGround") as MeshInstance3D).mesh.surface_get_arrays(0)
+		var water: Array = (root.get_node("CrawlWater") as MeshInstance3D).mesh.surface_get_arrays(0) if root.has_node("CrawlWater") else []
+		root.free()
+		var made: Dictionary = CrawlGround.new()._build(area)
+		if (shown[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 100:
+			return "%s has no ground" % id
+		if shown != (made.ground as ArrayMesh).surface_get_arrays(0):
+			return "a second visit shows another rock in %s" % id
+		if not water.is_empty() and water != (made.water as ArrayMesh).surface_get_arrays(0):
+			return "a second visit shows other water in %s" % id
+	return ""
+
+
+func test_no_other_room_gets_the_lobbys_things() -> String:
+	var met: int = 0
+	for id: String in WalkArea.ids():
+		var root := Node3D.new()
+		CrawlGround.lay(root, WalkArea.get_area(id), null)
+		var lobby: bool = root.has_node("LobbyJoinery") and root.has_node("LobbyThings")
+		var some: bool = root.has_node("LobbyJoinery") or root.has_node("LobbyThings")
+		root.free()
+		met += 1
+		if lobby != (id == "elevator_lobby") or some != lobby:
+			return "%s %s the lobby's things" % [id, "has" if some else "lacks"]
+	return "" if met > 20 else "only %d rooms" % met
 
 
 # --- All of it -------------------------------------------------------------------------
