@@ -4153,3 +4153,11 @@ The everyday lines of all fifteen people with a `data/character_*.json` file hav
 - No key, number, mood, reward or story fact changed, and nobody says a line at a new time.
 - `tests/test_character_words.gd` keeps the tag out, checks the fields and percent signs in each line, and lets no two people share a spoken line.
 - Six `_note` lines about writing and tuning keep the tag, because those numbers are still open. The player never sees them.
+
+## 2026-12-24 - Dispatches are finished (slice 675)
+
+All 175 draft lines in `data/dialogue_dispatches.json` have lost their draft tags: job offers, thank-yous, reminders, the export launch and the long recalibration. Lines that were already good kept every word; 31 were made clearer, funnier or more like the person who says them.
+
+- Five offers now say what their quest asks for: calibrations that are traceable, on time and not made before half the interval has run (two offers), balance samples on three different days, supplies for a night at the ice camp (and a heat cartridge only once the pack runs cold), and moving in and fitting out for the bigger lab.
+- `tests/test_dispatch_words.gd` keeps the tag out, checks the marks the code fills in, lets no two people share a line, and holds the counts, pay, depths and lab levels in the lines to those in the game's data.
+- The Pucker Lake entries in `docs/canon.md` lost their tags too, because Odile's lines were finished in slice 674.

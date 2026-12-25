@@ -449,12 +449,12 @@ func test_the_words_keep_the_secrets() -> String:
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bridge.json"))
 	table.erase("_note")
 	var words: String = JSON.stringify(table).to_lower()
-	# The raw file: the tag is taken off when the game loads it.
+	# The raw file: a draft tag would be taken off when the game loads it.
 	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue_dispatches.json")).npcs.odalys.quests
 	for called: String in ["the_bridge_that_doesnt_fit_offer", "the_bridge_that_doesnt_fit_done", "whose_meter_offer", "whose_meter_done", "whose_meter_done_bar", "whose_meter_done_cards"]:
 		var said: String = str(lines.get(called, ""))
-		if not said.begins_with("[PLACEHOLDER]"):
-			return "Odalys has no tagged %s." % called
+		if said.contains("[PLACEHOLDER]") or not said.ends_with(" Warmly, Dispatch."):
+			return "Odalys has no finished %s." % called
 		words += said.to_lower()
 	for secret: String in ["hollis", "colony one", "first crew", "night shift", "silk", "national", "primary standard"]:
 		if words.contains(secret):

@@ -226,107 +226,107 @@
         "daily_ore_done": "Two ore. So you were out that way.",
         "to_the_click_offer": "Your wheel nuts are due, Doc. Bring her into the bay and do them yourself this time. Five nuts, star order. Pull until the wrench clicks, then stop.",
         "to_the_click_done": "Five nuts, and the wheel is still on. I have seen worse from people with certificates.",
-        "the_gate_key_offer": "[PLACEHOLDER] The old colony mine has a gate on the plateau road, and I have the key. I do not hand it to anyone who has not worked rock. Mine two fissures in the tubes and it is yours.",
-        "the_gate_key_done": "[PLACEHOLDER] Two fissures, clean. Here is the key. The gate on the plateau road is open. The roof in there is old, so bring shoring.",
+        "the_gate_key_offer": "The old colony mine has a gate on the plateau road, and I have the key. I do not hand it to anyone who has not worked rock. Mine two fissures in the tubes and it is yours.",
+        "the_gate_key_done": "Two fissures, clean. Here is the key. The gate on the plateau road is open. The roof in there is old, so bring shoring.",
         "to_the_click_reference": "Every one of them right on the click. I checked. I always check. You can keep the wrench.",
-        "greenhouse_four_offer": "[PLACEHOLDER] You have outgrown that closet you call a lab, Doc. Six hundred credits and four ore buys you a bigger one. I will not do the paperwork, but I will say I told you so.",
-        "greenhouse_four_done": "[PLACEHOLDER] Bigger walls, same bad coffee. Go on, put a bench in the new space. The next refit is on me.",
-        "brams_ore_run_offer": "[PLACEHOLDER] Ore does not walk to the rover. Mine five fissures yourself, with your own hands, and I will take ten percent off the next standard I sell you.",
-        "brams_ore_run_done": "[PLACEHOLDER] Five fissures, and you only complained twice. Ten percent off your next standard. The ore goes in the farm's pile, so we both won.",
-        "old_props_offer": "[PLACEHOLDER] Those first-drift timbers have been holding on habit since the founding crew left. Buy props at the hub crate and shore two rockfalls down there. Then repair the lift at depth 3. Do that and I will square Dana Pike for a day in your lab.",
-        "old_props_done": "[PLACEHOLDER] Two rooms wedged tight and the depth 3 lift running again. That roof will outlast the both of us now. Dana Pike has a day on my tab whenever you book her at the console.",
-        "colonists_set_offer": "[PLACEHOLDER] The first machinists left latched block cases in the side rooms when they pulled out. Most are behind fallen rock. Open three of those cases yourself, Doc, and keep whatever blocks your set is still short.",
-        "colonists_set_done": "[PLACEHOLDER] Three cases pried open, and good steel back on a bench instead of under rubble. Keep the empty cedar box. The latch still works.",
-        "three_veins_offer": "[PLACEHOLDER] Olympus is one long tube under a hole in the roof, and the veins in its walls are worth a look. Bring me samples from three different kinds of vein. Watch your suit: the tube is hot, and away from the skylight it all looks the same. Leave a marker so the phone can point you home.",
-        "three_veins_done": "[PLACEHOLDER] Three kinds of vein, three clean samples. Good rock. Here is the lab credit.",
+        "greenhouse_four_offer": "You have outgrown that closet you call a lab, Doc. Six hundred credits and four ore buys you a bigger one. Move in, and fit out a space you never had. I will not do the paperwork, but I will say I told you so.",
+        "greenhouse_four_done": "Bigger walls, same bad coffee. Go on, put a bench in the new space. The next refit is on me.",
+        "brams_ore_run_offer": "Ore does not walk to the rover. Mine five fissures yourself, with your own hands, and I will take ten percent off the next standard I sell you.",
+        "brams_ore_run_done": "Five fissures, and you only complained twice. Ten percent off your next standard. The ore goes in the farm's pile, so we both won.",
+        "old_props_offer": "Those first-drift timbers have been holding on habit since the founding crew left. Buy props at the hub crate and shore two rockfalls down there. Then repair the lift at depth 3. Do that and I will square Dana Pike for a day in your lab.",
+        "old_props_done": "Two rooms wedged tight and the depth 3 lift running again. That roof will outlast the both of us now. Dana Pike has a day on my tab whenever you book her at the console.",
+        "colonists_set_offer": "The first machinists left latched block cases in the side rooms when they pulled out. Most are behind fallen rock. Open three of those cases yourself, Doc, and keep whatever blocks your set is still short.",
+        "colonists_set_done": "Three cases pried open, and good steel back on a bench instead of under rubble. Keep the empty cedar box. The latch still works.",
+        "three_veins_offer": "Olympus is one long tube under a hole in the roof, and the veins in its walls are worth a look. Bring me samples from three different kinds of vein. Watch your suit: the tube is hot, and away from the skylight it all looks the same. Leave a marker so the phone can point you home.",
+        "three_veins_done": "Three kinds of vein, three clean samples. The lab credit is yours. Good rock, too, and I do not say that to every rock.",
         "door_grease_offer": "I kept a jar back from your drum, Doc. It is for your dome door, which hisses. Do not grease it yet. Shut it, hold the pressure and write down what it loses. Then grease it and do it again. I trust wax. I trust two numbers more.",
         "door_grease_done": "Less loss, and by more than your doubt. That is a better door. I have not said perfect. Keep the jar. The next one is for the first silk crate out of here.",
-        "night_shift_in_the_mine_offer": "[PLACEHOLDER] There is a camp pitched in the old winch yard now. Bring supplies, park the rover beside it, sleep a night there, and haul up one find from the drifts below.",
-        "night_shift_in_the_mine_done": "[PLACEHOLDER] A night in the yard and a find from the drifts. Good work, Doc. Here is the lab credit.",
-        "stars_through_the_roof_offer": "[PLACEHOLDER] The roof of the Olympus tube fell in before anyone was here to blame for it. By day the hole lets the sun in. By night, I am told, it fills up with stars. There is a camp on the landing now, Doc, and the tent runs cool. Bring supplies, park the rover beside the tent and sleep the night. Then tell me if it is worth the climb.",
-        "stars_through_the_roof_done": "[PLACEHOLDER] So you lay on your back under a hole in a volcano and counted until you lost count. That is the best use anyone has made of that tube. Worth the climb, then. I will take your word for it.",
-        "daily_wheels_offer": "[PLACEHOLDER] You have put some distance on those wheels, Doc. Bring her into the bay and torque the nuts before one of the wheels takes a day off.",
-        "daily_wheels_done": "[PLACEHOLDER] All five tight. You and the wheels may go on seeing each other."
+        "night_shift_in_the_mine_offer": "There is a camp pitched in the old winch yard now. Bring supplies, park the rover beside it, sleep a night there, and haul up one find from the drifts below. Do not wait for the winch to help, Doc. It has retired.",
+        "night_shift_in_the_mine_done": "A night in the yard and a find from the drifts. It has been a long time since anybody said good morning to that yard. Good work, Doc.",
+        "stars_through_the_roof_offer": "The roof of the Olympus tube fell in before anyone was here to blame for it. By day the hole lets the sun in. By night, I am told, it fills up with stars. There is a camp on the landing now, Doc, and the tent runs cool. Bring supplies, park the rover beside the tent and sleep the night. Then tell me if it is worth the climb.",
+        "stars_through_the_roof_done": "So you lay on your back under a hole in a volcano and counted until you lost count. That is the best use anyone has made of that tube. Worth the climb, then. I will take your word for it.",
+        "daily_wheels_offer": "You have put some distance on those wheels, Doc. Bring her into the bay and torque the nuts before one of the wheels takes a day off.",
+        "daily_wheels_done": "All five tight. You and the wheels may go on seeing each other."
       }
     },
     "lin": {
       "name": "Dr. Lin",
       "pairing": {
-        "first": "[PLACEHOLDER] Yours are all girls, so I borrow a gentleman of the same species from another keeper. Start with the Curlyhair. She forgives a lot.",
-        "hatched": "[PLACEHOLDER] They hatched! Hundreds of them, all legs, and very sure of themselves. I counted the legs on one. Eight. I feel good about the rest."
+        "first": "Yours are all girls, so I borrow a gentleman of the same species from another keeper. Start with the Curlyhair. She forgives a lot.",
+        "hatched": "They hatched! Hundreds of them, all legs, and very sure of themselves. I counted the legs on one. Eight. I feel good about the rest."
       },
       "quests": {
-        "thirsty_probe_offer": "[PLACEHOLDER] Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil.",
+        "thirsty_probe_offer": "Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil.",
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
         "first_water_offer": "Till a cell of the plot, then plant a seed in it. The cistern waters planted ground at dawn. That is all the watering you do.",
         "first_water_done": "Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
-        "read_the_probe_offer": "[PLACEHOLDER] Everybody here believes the soil probe. Read it, then ask whether it is right.",
+        "read_the_probe_offer": "Everybody here believes the soil probe. Read it, then ask whether it is right.",
         "read_the_probe_done": "That is what it says. Whether it is right is a different question.",
         "first_calibration_offer": "Calibrate any instrument at the bench in the dome. The hygrometer is overdue.",
         "first_calibration_done": "One calibration, on the record. I have a job about the soil probe next: The Thirsty Probe.",
         "thirsty_probe_reference": "I checked your zero against my own scale. Twice. I found nothing to complain about. I did look.",
         "daily_reeds_offer": "Three Biscuit Reeds, in spec.",
         "daily_reeds_done": "Three. In spec. I weighed them anyway.",
-        "daily_hens_offer": "[PLACEHOLDER] The hens are at my window. They keep better time than your clock does. One scoop, please.",
-        "daily_hens_done": "[PLACEHOLDER] Fed. They have stopped staring at me. I have checked twice.",
-        "burrow_end_lamp_offer": "[PLACEHOLDER] A note came for you, by way of me. Burrow End, east of the farm. The lamp is lit. I was afraid of spiders once. I am only passing on the note.",
-        "burrow_end_lamp_done": "[PLACEHOLDER] You went in, and you came out again. Good. I had a cup of tea ready, in case. I drank it."
+        "daily_hens_offer": "The hens are at my window. They keep better time than your clock does. One scoop, please.",
+        "daily_hens_done": "Fed. They have stopped staring at me. I have stopped staring back.",
+        "burrow_end_lamp_offer": "A note came for you, by way of me. Burrow End, east of the farm. The lamp is lit. I was afraid of spiders once. I am only passing on the note.",
+        "burrow_end_lamp_done": "You went in, and you came out again. Good. I had a cup of tea ready, in case. I drank it."
       },
-      "first_molt": "[PLACEHOLDER] One of your spiders is lying on her back. She is not dead. She is molting, and she has done it before. Do not help.",
-      "two_sulking": "[PLACEHOLDER] More than one of your spiders is facing the wall. One is a mood. Two is a second opinion.",
-      "corners_one": "[PLACEHOLDER] This turnip has corners.",
-      "corners_many": "[PLACEHOLDER] These turnips have corners. Eight each. I counted."
+      "first_molt": "One of your spiders is lying on her back. She is not dead. She is molting, and she has done it before. Do not help.",
+      "two_sulking": "More than one of your spiders is facing the wall. One is a mood. Two is a second opinion.",
+      "corners_one": "This turnip has corners.",
+      "corners_many": "These turnips have corners. Eight each. They stack very well."
     },
     "vance": {
       "name": "Inspector Vance",
       "quests": {
         "every_sticker_counts_done": "One audit with nothing to write down. The stickers on your bench mean something now. Keep them that way.",
-        "shuttle_exam_offer": "[PLACEHOLDER] The shuttle takes people whose paperwork holds up. One clean calibration at the bench, traceable and on time, by your own hand, and the farm gets its license.",
-        "shuttle_exam_done": "[PLACEHOLDER] Traceable and on time. The license is the farm's; mind the recall hour on the way back.",
-        "on_the_dot_offer": "[PLACEHOLDER] Anyone can calibrate. I want to see five instruments calibrated on the day they are due, by your own hand, and none of them a day late.",
-        "on_the_dot_done": "[PLACEHOLDER] Five on the day. Here is something to keep time by. Do not be late for the next one.",
-        "deimos_survey_offer": "[PLACEHOLDER] OIRM wants a survey of Deimos, and a survey takes nights. Your permit is in order. Book an expedition at the pad, sleep two nights at the outpost camp, and come home when the shuttle brings you. Leave early and it does not count.",
-        "deimos_survey_done": "[PLACEHOLDER] Two nights logged and you came home on the shuttle's own schedule. The survey is filed. The permit stands.",
-        "a_core_to_certify_offer": "[PLACEHOLDER] You have been down into the ice. The layered cores there are worth more than scrap if OIRM puts a stamp on them. Pull one, put it in the cold box, and send it up on the pod.",
-        "a_core_to_certify_done": "[PLACEHOLDER] Core certified and logged. The stratigraphy is clean and the chain of custody holds. Here is the lab credit and a certificate for your own ledger.",
-        "the_sump_sample_offer": "[PLACEHOLDER] The water under the Aquifer hub is a sample OIRM would like logged properly, and that takes a night. There is a camp by the pool now. Bring supplies, park the rover beside it, sleep there, and take one find from the depths while you are down. Mind your pack; wet rations spoil.",
-        "the_sump_sample_done": "[PLACEHOLDER] A night by the sump and a find from below. The log is in order. Here is the lab credit.",
-        "dry_boots_offer": "[PLACEHOLDER] The Aquifer form has a line for what lies past the deep water, and yours still says NOT INSPECTED. The crate in the hub sells a pump. The water is back by morning, so drain and cross on the same day. Wading a shallow pool does not count.",
-        "dry_boots_done": "[PLACEHOLDER] One find from the far side, and dry boots. I have crossed out NOT and initialed the change. Carry on.",
-        "layer_by_layer_offer": "[PLACEHOLDER] The Valles Marineris walls are a book of layers, and OIRM wants three pages of it. Take layered cores from three different bands of the wall and bring the count back. Mind the wind on the open floor and the thin air; the talus at the wall feet is out of the gusts.",
-        "layer_by_layer_done": "[PLACEHOLDER] Three bands, three cores, and the layers line up. Here is the lab credit.",
-        "under_the_cap_offer": "[PLACEHOLDER] The polar cap keeps a record of old climates in its layers, and OIRM has none from the troughs. Drive north, go down into the ice and take one old-climate core. Mind the cold and the white-out.",
-        "under_the_cap_done": "[PLACEHOLDER] One core from under the cap, still cold in its layers. The lab credit is yours.",
-        "a_night_in_the_wind_offer": "[PLACEHOLDER] The canyon wind comes and goes by the hour, and no one has logged a whole night of it. There is a camp at the landing now, pitched under the rock where the gusts miss it, with air of its own. Bring supplies, park the rover beside the tent and sleep the night. The logger writes down the wind. A log needs a witness, and that is you.",
-        "a_night_in_the_wind_done": "[PLACEHOLDER] The wind log is complete: every gust of the night with its hour beside it, and one line near dawn that says only 'quiet'. I would normally query that. I have let it stand.",
-        "daily_core_offer": "[PLACEHOLDER] One more core from the Valles walls, any band. OIRM keeps asking for more pages.",
-        "daily_core_done": "[PLACEHOLDER] Another core logged. The book gets thicker.",
-        "window_dressing_offer": "[PLACEHOLDER] The Phobos window does not wait for paperwork. Calibrate a gauge out in a zone, not on the farm or in the dome, and do it before the next window opens. A gauge from the field is worth ten from the shelf.",
-        "window_dressing_done": "[PLACEHOLDER] A gauge calibrated in the field, and in time for the window. Here is the lab credit.",
-        "daily_due_offer": "[PLACEHOLDER] A gauge calibrated before its due day never has to explain itself to me. Do one today, please, while the date is still on your side.",
-        "daily_due_done": "[PLACEHOLDER] Done early, and on the record. I had a red pen ready. I have put it away."
+        "shuttle_exam_offer": "The shuttle takes people whose paperwork holds up. One clean calibration at the bench, traceable and on time, by your own hand, and the farm gets its license.",
+        "shuttle_exam_done": "Traceable and on time. The license is the farm's; mind the recall hour on the way back.",
+        "on_the_dot_offer": "Anyone can calibrate. I want five calibrations by your own hand, traceable, and none of them a day late. Nor too early, please: one made before half its interval has run tells me nothing.",
+        "on_the_dot_done": "Five, and every one in time. Here is something to keep it by. Do not be late for the next one.",
+        "deimos_survey_offer": "OIRM wants a survey of Deimos, and a survey takes nights. Your permit is in order. Book an expedition at the pad, sleep two nights at the outpost camp, and come home when the shuttle brings you. Leave early and it does not count.",
+        "deimos_survey_done": "Two nights logged and you came home on the shuttle's own schedule. The survey is filed. The permit stands.",
+        "a_core_to_certify_offer": "You have been down into the ice. The layered cores there are worth more than scrap if OIRM puts a stamp on them. Pull one, put it in the cold box, and send it up on the pod. It will travel better than most inspectors.",
+        "a_core_to_certify_done": "Core certified and logged. The layers are in order, and so is the list of everyone who touched it. Here is the lab credit, and a certificate for your own ledger.",
+        "the_sump_sample_offer": "The water under the Aquifer hub is a sample OIRM would like logged properly, and that takes a night. There is a camp by the pool now. Bring supplies, park the rover beside it, sleep there, and take one find from the depths while you are down. Mind your pack; wet rations spoil.",
+        "the_sump_sample_done": "A night by the sump and a find from below. The log is in order. It is also damp, so I have hung it up to dry before I file it.",
+        "dry_boots_offer": "The Aquifer form has a line for what lies past the deep water, and yours still says NOT INSPECTED. The crate in the hub sells a pump. The water is back by morning, so drain and cross on the same day. Wading a shallow pool does not count.",
+        "dry_boots_done": "One find from the far side, and dry boots. I have crossed out NOT and initialed the change. Carry on.",
+        "layer_by_layer_offer": "The Valles Marineris walls are a book of layers, and OIRM wants three pages of it. Take layered cores from three different bands of the wall and bring the count back. Mind the wind on the open floor and the thin air; the talus at the wall feet is out of the gusts.",
+        "layer_by_layer_done": "Three bands, three cores, and the layers line up. The oldest is at the bottom, which is how I like a file.",
+        "under_the_cap_offer": "The polar cap keeps a record of old climates in its layers, and OIRM has none from the troughs. Drive north, go down into the ice and take one old-climate core. Mind the cold and the white-out. The cap keeps better records than most labs, and it keeps them colder.",
+        "under_the_cap_done": "One core from under the cap, still cold in its layers. It was keeping records long before anyone thought to ask for them. The lab credit is yours.",
+        "a_night_in_the_wind_offer": "The canyon wind comes and goes by the hour, and no one has logged a whole night of it. There is a camp at the landing now, pitched under the rock where the gusts miss it, with air of its own. Bring supplies, park the rover beside the tent and sleep the night. The logger writes down the wind. A log needs a witness, and that is you.",
+        "a_night_in_the_wind_done": "The wind log is complete: every gust of the night with its hour beside it, and one line near dawn that says only 'quiet'. I would normally query that. I have let it stand.",
+        "daily_core_offer": "One more core from the Valles walls, any band. OIRM keeps asking for more pages.",
+        "daily_core_done": "Another core logged. OIRM has asked how long the book is. I have told them it is a canyon.",
+        "window_dressing_offer": "The Phobos window does not wait for paperwork. Calibrate a gauge out in a zone, not on the farm or in the dome, and do it before the next window opens. A gauge from the field is worth ten from the shelf.",
+        "window_dressing_done": "A gauge calibrated in the field, and in time for the window. The window will not thank you. I do.",
+        "daily_due_offer": "A gauge calibrated before its due day never has to explain itself to me. Do one today, please, while the date is still on your side.",
+        "daily_due_done": "Done early, and on the record. I had a red pen ready. I have put it away."
       }
     },
     "oirm": {
       "name": "OIRM",
       "quests": {
         "first_contract_done": "Contract on file. A lab that holds a run of on-time calibrations is a lab we can plan around.",
-        "second_contract_offer": "[PLACEHOLDER] Your first contract is on file and your lab is at level 35. OIRM has a longer run for you: 8 traceable, on-time calibrations by your own hand. Complete them for 400 CR and 900 lab XP.",
-        "second_contract_done": "[PLACEHOLDER] Eight traceable, on-time calibrations on file. The second contract is closed; 400 CR is credited to your lab account.",
+        "second_contract_offer": "Your first contract is on file and your lab is at level 35. OIRM has a longer run for you: 8 traceable, on-time calibrations by your own hand. Complete them for 400 CR and 900 lab XP.",
+        "second_contract_done": "Eight traceable, on-time calibrations on file. The second contract is closed; 400 CR is credited to your lab account.",
         "paperwork_from_orbit_offer": "Your lab is of a size we take paperwork from. An account opens when you send us a standard you bought.",
         "paperwork_from_orbit_done": "Account open, one standard received, one certificate issued. 100 CR is credited toward your next trip.",
-        "master_audit_offer": "[PLACEHOLDER] Your lab has our trust and has reached level 52. Keep up a run of clean audits, then request the two-morning master audit from the bench when your chain, climate, interlocks and robots are in order. Passing it earns Accredited standing.",
-        "master_audit_done": "[PLACEHOLDER] Two clean mornings on file. The master audit certificate is issued. Mars has a surface lab we can cross-examine without wincing.",
-        "intrinsic_silk_offer": "[PLACEHOLDER] Your master audit is on file at level 56. OIRM is ready to recognize a surface primary: seat an Orbital Silk-Spinner spool in the relay dish, hold 3 whole Crystal Weaver silk spools, and log 5 traceable, on-time calibrations by hand. Nobody on the surface sells a Crystal Weaver. Kestrel might, on a solar flare night.",
-        "intrinsic_silk_done": "[PLACEHOLDER] Intrinsic silk standard recognized. Your traceability chain now ends at your conservatory. 800 CR and 2 000 lab XP credited.",
-        "colony_wildlife_survey_offer": "[PLACEHOLDER] The colony registry requires yearly weights of the feral stock around your farm. Weigh a hen, a goat and a rabbit with the hanging field scale. Only readings from a calibrated scale are accepted.",
-        "colony_wildlife_survey_done": "[PLACEHOLDER] Three species logged on a calibrated scale. The colony registry is updated; 120 CR and 150 lab XP are credited to your account.",
-        "belt_balance_job_offer": "[PLACEHOLDER] The belt outpost has a spring balance and a standard mass. A scale reads weight and there is none out there, so time the swing instead. Weigh the day's sample on a calibrated inertial balance, three days running if you can.",
-        "core_for_the_lab_offer": "[PLACEHOLDER] The lab wants a sealed core of the moon's shell ice, from depth 4 or lower where the layers are clean. Keep it cold and bring it up.",
-        "core_for_the_lab_done": "[PLACEHOLDER] Core received and sealed in the cold box. The lab register is updated; 120 CR and 150 lab XP are credited.",
-        "count_the_dose_offer": "[PLACEHOLDER] A badge counts what you take. Carry it down, read it at the shelter and log it. It drifts like any instrument, so check it against the shelter's reference first.",
-        "count_the_dose_done": "[PLACEHOLDER] Badge read and logged against the shelter's reference. The dose register is updated; 100 CR and 150 lab XP are credited.",
-        "belt_balance_job_done": "[PLACEHOLDER] Three samples timed and logged against the standard mass. The belt register is updated; 150 CR and 200 lab XP are credited."
+        "master_audit_offer": "Your lab has our trust and has reached level 52. Keep up a run of clean audits, then request the two-morning master audit from the bench when your chain, climate, interlocks and robots are in order. Passing it earns Accredited standing.",
+        "master_audit_done": "Two clean mornings on file. The master audit certificate is issued. Mars has a surface lab we can cross-examine without wincing.",
+        "intrinsic_silk_offer": "Your master audit is on file at level 56. OIRM is ready to recognize a surface primary: seat an Orbital Silk-Spinner spool in the relay dish, hold 3 whole Crystal Weaver silk spools, and log 5 traceable, on-time calibrations by hand, each with half its interval run. Nobody on the surface sells a Crystal Weaver. Kestrel might, on a solar flare night.",
+        "intrinsic_silk_done": "Intrinsic silk standard recognized. Your traceability chain now ends at your conservatory. 800 CR and 2 000 lab XP credited.",
+        "colony_wildlife_survey_offer": "The colony registry requires yearly weights of the feral stock around your farm. Weigh a hen, a goat and a rabbit with the hanging field scale. Only readings from a calibrated scale are accepted.",
+        "colony_wildlife_survey_done": "Three species logged on a calibrated scale. The colony registry is updated; 120 CR and 150 lab XP are credited to your account.",
+        "belt_balance_job_offer": "The belt outpost has a spring balance and a standard mass. A scale reads weight and there is none out there, so time the swing instead. Weigh the day's sample on a calibrated inertial balance, on three different days.",
+        "core_for_the_lab_offer": "The lab wants a sealed core of the moon's shell ice, from depth 4 or lower where the layers are clean. Keep it cold and bring it up.",
+        "core_for_the_lab_done": "Core received and sealed in the cold box. The lab register is updated; 120 CR and 150 lab XP are credited.",
+        "count_the_dose_offer": "A badge counts what you take. Carry it down, read it at the shelter and log it. It drifts like any instrument, so check it against the shelter's reference first.",
+        "count_the_dose_done": "Badge read and logged against the shelter's reference. The dose register is updated; 100 CR and 150 lab XP are credited.",
+        "belt_balance_job_done": "Three samples timed and logged against the standard mass. The belt register is updated; 150 CR and 200 lab XP are credited."
       }
     },
     "odalys": {
@@ -335,49 +335,49 @@
         "warmly_dispatch_offer": "This is Odalys Brandt at BNH Dispatch. Every message BNH sends you goes through my desk first. Inspector Vance's first audit is on the schedule. Have the stickers on your bench in date when he lands.",
         "warmly_dispatch_clean": "Your first audit is on file with nothing in it for me to relay. I had three apology templates ready and have put them back in the drawer. Warmly, Dispatch.",
         "warmly_dispatch_grace": "Your first audit is on file. The form says warning, so that is what I filed. Someone sat up with your paperwork so that it would say no more than that, and left a mug on your bench. I am told the ring comes out. I would not hurry. Warmly, Dispatch.",
-        "bad_air_good_ground_offer": "[PLACEHOLDER] A laundry pod has asked me for permission to land. I don’t have a form for that. I gave it the flat ground west of your farm, and it has painted its own cross. Would you look? Warmly, Dispatch.",
-        "bad_air_good_ground_done": "[PLACEHOLDER] I have filed four people under Laundry, Incoming. It was the only form with room for a pea. Thank you for looking. Warmly, Dispatch.",
-        "something_knocks_back_offer": "[PLACEHOLDER] An old pipe under Basalt Ridge is knocking. Three knocks, then a wait, then three more. I have no form for a pipe. It is a short walk east of your farm. Would you knock back? Warmly, Dispatch.",
-        "something_knocks_back_done": "[PLACEHOLDER] I looked up B Shift. BNH has them down as “due back shortly”. That was twenty-six years ago. I have asked who signs Form 12. Nobody has said “not me” yet, but I can hear them thinking it. Warmly, Dispatch.",
-        "the_bridge_that_doesnt_fit_offer": "[PLACEHOLDER] There is a beam across the frost by the B Shift hatch, and it is thirty-three millimeters too long. Two sides have written to me about it. Each has enclosed the other’s mistake. Would you take a look? Warmly, Dispatch.",
-        "the_bridge_that_doesnt_fit_done": "[PLACEHOLDER] I have a bridge on file, and nobody to blame for it. The form has a box for blame. I have drawn a small bridge in it. Warmly, Dispatch.",
-        "whose_meter_offer": "[PLACEHOLDER] Both sides of the bridge have asked me whose meter it is. I said I would ask you. They are waiting in the middle of it, and being very polite. Warmly, Dispatch.",
-        "whose_meter_done": "[PLACEHOLDER] Form 12 has come in, signed. B Shift is off duty. I read it twice, because I liked it. Warmly, Dispatch.",
-        "whose_meter_done_bar": "[PLACEHOLDER] Form 12 has come in, signed. B Shift is off duty. There is a note pinned to it asking who warms the bar house on Sundays. Eleven people have volunteered. Warmly, Dispatch.",
-        "whose_meter_done_cards": "[PLACEHOLDER] Form 12 has come in, signed. B Shift is off duty. It came with a card that says ASK HOW COLD IT IS. I asked. It was fine. I have kept the card. Warmly, Dispatch.",
-        "everything_is_lovely_offer": "[PLACEHOLDER] I found a rest house on the old map, north of your farm. Its last report says everything is lovely. So does the one before it, and the ninety before that. I would like one number. Would you walk over? Warmly, Dispatch.",
-        "everything_is_lovely_done": "[PLACEHOLDER] Two hundred and twelve letters. I run a post office of sorts, and I have had to sit down. Nobody is to post them yet. They should be handed over properly, by a person. Warmly, Dispatch.",
-        "the_meter_that_cant_shout_offer": "[PLACEHOLDER] A storm watch is up and it is two days off. The Quiet House says its meter has never once alarmed. I used to find that sort of thing comforting. Would you check that it can? Warmly, Dispatch.",
-        "the_meter_that_cant_shout_done": "[PLACEHOLDER] I heard the bell from here. That can’t be true, but I am leaving it in. A meter that never rings is only a clock with nothing on it. Thank you for asking it the hard question. Warmly, Dispatch.",
-        "forty_eight_beds_offer": "[PLACEHOLDER] The Quiet House has a bell now. It also has a shelter with 48 places, and a Mr. Ngo whispered down the line to ask, places for what? I looked for a form. There isn’t one. Would you go and count with him? Warmly, Dispatch.",
-        "forty_eight_beds_done": "[PLACEHOLDER] The storm has gone by, and everybody is having breakfast. I have closed the file. I opened it again, to look at the number. Thank you. Warmly, Dispatch.",
-        "forty_eight_beds_done_one": "[PLACEHOLDER] A small card has reached me by post. It says EVERYONE IS HERE. IT IS COLD. IT IS GOOD. I have put it where I can see it. I asked the first hard question on my list today, and I didn’t offer anyone tea. Warmly, Dispatch.",
-        "forty_eight_beds_done_two": "[PLACEHOLDER] I rang the Quiet House this morning. It said the number, and then hello. I found that I didn’t mind the order. I have written 41 on my pad, and I am leaving it there. Warmly, Dispatch.",
-        "the_wall_says_53_offer": "[PLACEHOLDER] The camp’s radio has a voice on it, and it isn’t mine. A Steward Quade is calling from orbit about a wall. I would like to be helpful, and I don’t have a form for walls. Would you answer it? Warmly, Dispatch.",
-        "the_wall_says_53_done": "[PLACEHOLDER] I have thirty-five days on file, give or take. I did not round it up. I wanted to. Warmly, Dispatch.",
-        "how_many_can_stay_offer": "[PLACEHOLDER] Steward Quade has asked the next question, which is how many of them can stay. She asked it very politely. Ferro has the scrubber card at the camp radio. Warmly, Dispatch.",
-        "how_many_can_stay_done": "[PLACEHOLDER] I listened in. I am sorry, and I would do it again. She said the safe number out loud and nobody argued with it. I have started a form for seventy. Warmly, Dispatch.",
-        "the_vote_offer": "[PLACEHOLDER] The ring voted on what comes next and it is a tie. I counted it twice, which is once more than I am asked to. They would like you to say it, at the camp table. There is no hurry, and there is soup. Warmly, Dispatch.",
-        "the_vote_done_stay": "[PLACEHOLDER] I have moved seventy people from one column to another and left the light on. There is a small box for you. I waved, at my desk. It is a large desk. Warmly, Dispatch.",
-        "the_vote_done_down": "[PLACEHOLDER] I have closed Evenkeel’s file and opened two hundred and forty. There is a small box for you. The lamp is entered under “still on”. Warmly, Dispatch.",
+        "bad_air_good_ground_offer": "A laundry pod has asked me for permission to land. I don’t have a form for that. I gave it the flat ground west of your farm, and it has painted its own cross. Would you look? Warmly, Dispatch.",
+        "bad_air_good_ground_done": "I have filed four people under Laundry, Incoming. It was the only form with room for a pea. Thank you for looking. Warmly, Dispatch.",
+        "something_knocks_back_offer": "An old pipe under Basalt Ridge is knocking. Three knocks, then a wait, then three more. I have been answering on my desk, but I don’t think it carries. It is a short walk east of your farm. Would you knock back? Warmly, Dispatch.",
+        "something_knocks_back_done": "I looked up B Shift. BNH has them down as “due back shortly”. That was twenty-six years ago. I have asked who signs Form 12. Nobody has said “not me” yet, but I can hear them thinking it. Warmly, Dispatch.",
+        "the_bridge_that_doesnt_fit_offer": "There is a beam across the frost by the B Shift hatch, and it is thirty-three millimeters too long. Two sides have written to me about it. Each has enclosed the other’s mistake. Would you take a look? Warmly, Dispatch.",
+        "the_bridge_that_doesnt_fit_done": "I have a bridge on file, and nobody to blame for it. The form has a box for blame. I have drawn a small bridge in it. Warmly, Dispatch.",
+        "whose_meter_offer": "Both sides of the bridge have asked me whose meter it is. I said I would ask you. They are waiting in the middle of it, and being very polite. Warmly, Dispatch.",
+        "whose_meter_done": "Form 12 has come in, signed. B Shift is off duty. I read it twice, because I liked it. Warmly, Dispatch.",
+        "whose_meter_done_bar": "Form 12 has come in, signed. B Shift is off duty. There is a note pinned to it asking who warms the bar house on Sundays. Eleven people have volunteered. Warmly, Dispatch.",
+        "whose_meter_done_cards": "Form 12 has come in, signed. B Shift is off duty. It came with a card that says ASK HOW COLD IT IS. I asked. It was fine. I have kept the card. Warmly, Dispatch.",
+        "everything_is_lovely_offer": "I found a rest house on the old map, north of your farm. Its last report says everything is lovely. So does the one before it, and the ninety before that. I would like one number. Would you walk over? Warmly, Dispatch.",
+        "everything_is_lovely_done": "Two hundred and twelve letters. I run a post office of sorts, and I have had to sit down. Nobody is to post them yet. They should be handed over properly, by a person. Warmly, Dispatch.",
+        "the_meter_that_cant_shout_offer": "A storm watch is up and it is two days off. The Quiet House says its meter has never once alarmed. I used to find that sort of thing comforting. Would you check that it can? Warmly, Dispatch.",
+        "the_meter_that_cant_shout_done": "I heard the bell from here. That can’t be true, but I am leaving it in. A meter that never rings is only a clock with nothing on it. Thank you for asking it the hard question. Warmly, Dispatch.",
+        "forty_eight_beds_offer": "The Quiet House has a bell now. It also has a shelter with 48 places, and a Mr. Ngo whispered down the line to ask, places for what? I looked for a form. There isn’t one. Would you go and count with him? Warmly, Dispatch.",
+        "forty_eight_beds_done": "The storm has gone by, and everybody is having breakfast. I have closed the file. I opened it again, to look at the number. Thank you. Warmly, Dispatch.",
+        "forty_eight_beds_done_one": "A small card has reached me by post. It says EVERYONE IS HERE. IT IS COLD. IT IS GOOD. I have put it where I can see it. I asked the first hard question on my list today, and I didn’t offer anyone tea. Warmly, Dispatch.",
+        "forty_eight_beds_done_two": "I rang the Quiet House this morning. It said the number, and then hello. I found that I didn’t mind the order. I have written 41 on my pad, and I am leaving it there. Warmly, Dispatch.",
+        "the_wall_says_53_offer": "The camp’s radio has a voice on it, and it isn’t mine. A Steward Quade is calling from orbit about a wall. I would like to be helpful, but I can’t see her wall from my desk. Would you answer it? Warmly, Dispatch.",
+        "the_wall_says_53_done": "I have thirty-five days on file, give or take. I did not round it up. I wanted to. Warmly, Dispatch.",
+        "how_many_can_stay_offer": "Steward Quade has asked the next question, which is how many of them can stay. She asked it very politely. Ferro has the scrubber card at the camp radio. Warmly, Dispatch.",
+        "how_many_can_stay_done": "I listened in. I am sorry, and I would do it again. She said the safe number out loud and nobody argued with it. I have started a form for seventy. Warmly, Dispatch.",
+        "the_vote_offer": "The ring voted on what comes next and it is a tie. I counted it twice, which is once more than I am asked to. They would like you to say it, at the camp table. There is no hurry, and there is soup. Warmly, Dispatch.",
+        "the_vote_done_stay": "I have moved seventy people from one column to another and left the light on. There is a small box for you. I waved, at my desk. It is a large desk. Warmly, Dispatch.",
+        "the_vote_done_down": "I have closed Evenkeel’s file and opened two hundred and forty. There is a small box for you. The lamp is entered under “still on”. Warmly, Dispatch.",
         "daily_block_offer": "Check the rover's steering encoder against a block for me.",
         "daily_block_done": "The steering check is on file. Warmly, Dispatch.",
         "a_clean_line_offer": "Dispatch again. Your uplink reaches my desk a little late and a little chewed. I am told you have a silk spool on the shelf. Seat it in the relay, and take your time lowering it. The slot is narrower than it looks.",
         "a_clean_line_done": "Your line is on my board and it is holding. I have filed the old static under weather. Warmly, Dispatch.",
-        "cold_calibration_offer": "[PLACEHOLDER] Dispatch. A soil probe that reads well in your plot has told you nothing about the ice. Read it at depth 2 of the caves, then again at the lift at depth 3 once that is running. I will file both.",
-        "cold_calibration_done": "[PLACEHOLDER] Both cold readings are on file, one at depth and one at the lift. I have put them in the folder marked winter, which is all of them. Warmly, Dispatch.",
+        "cold_calibration_offer": "Dispatch. A soil probe that reads well in your plot has told you nothing about the ice. Read it at depth 2 of the caves, then again at the lift at depth 3 once that is running. I will file both.",
+        "cold_calibration_done": "Both cold readings are on file, one at depth and one at the lift. I have put them in the folder marked winter, which is all of them. Warmly, Dispatch.",
         "strays_offer": "Dispatch. You have been on Phobos. The old station kept tarantulas, and when the station was shut a few were never counted out. They have been living in the warm service tunnel since, and the logbook does not know them. Catch one. I have no paperwork for it and would like to have some.",
         "strays_done": "A station tarantula, caught in the tunnel and now in the dome's records. I have filed it as stock, which it was before it was a stray. Warmly, Dispatch.",
         "stations_last_log_offer": "Dispatch. The old Phobos station is still drawing power, and so is the research desk in the hub. Its log screen was never switched off. Someone ought to read it. Warmly, Dispatch.",
         "stations_last_log_done": "Thank you for reading it. The last entry stops in the middle of a sentence, and I have filed it exactly like that. Warmly, Dispatch.",
         "a_clean_line_reference": "That went in dead center. I heard the line clear from here, and I am four hundred kilometers up. Warmly, Dispatch.",
-        "gossamer_link_offer": "[PLACEHOLDER] Dispatch. The Gossamer relay constellation is overhead, and its ground antenna needs zero-expansion reticle silk. No supplier on file sells the spider that spins it. Kestrel, at the dome door on solar flare nights, does not keep files. Seat a whole Orbital Silk-Spinner spool in the relay dish and bring the dish azimuth back into tolerance, traceable and on time. Warmly, Dispatch.",
-        "gossamer_link_done": "[PLACEHOLDER] Gossamer link is up on my board. Your rover uplink lag drops an extra 20 % while that Silk-Spinner spool stays whole in the dish. Swap it out or damage it and the link stutters until one is seated again. Warmly, Dispatch.",
-        "larder_offer": "[PLACEHOLDER] Dispatch. The Larder robots on Phobos pinged the relay this week. They run a stale schedule and they are asking for a colony. Raise 6 Orbital Silk-Spinner spools in tolerance, have Lin crate them, and fly the crate up. Warmly, Dispatch.",
-        "larder_done": "[PLACEHOLDER] The Larder robots have their schedule and a colony to certify against. First harvest will come down on the pad. Warmly, Dispatch.",
-        "larder_harvest_waiting": "[PLACEHOLDER] Dispatch. The Larder's first harvest crate has landed at the farm pad. Pick it up there when you are ready to ship. Warmly, Dispatch.",
-        "larder_export_offer": "[PLACEHOLDER] Dispatch. The first silk harvest is a few days out and will come down to the pad. Collect it there and launch the export with Lin and Kestrel at the terminal. Warmly, Dispatch.",
-        "larder_export_done": "[PLACEHOLDER] Project Sunsetting is cancelled — paused for learnings, officially. Lin sealed the silk and Kestrel has the export crew manifest. That is the end of the line. Warmly, Dispatch."
+        "gossamer_link_offer": "Dispatch. The Gossamer relay constellation is overhead, and its ground antenna needs zero-expansion reticle silk. No supplier on file sells the spider that spins it. Kestrel, at the dome door on solar flare nights, does not keep files. Seat a whole Orbital Silk-Spinner spool in the relay dish and bring the dish azimuth back into tolerance, traceable and on time. Warmly, Dispatch.",
+        "gossamer_link_done": "Gossamer link is up on my board. Your rover uplink lag drops an extra 20 % while that Silk-Spinner spool stays whole in the dish. Swap it out or damage it and the link stutters until one is seated again. Warmly, Dispatch.",
+        "larder_offer": "Dispatch. The Larder robots on Phobos pinged the relay this week. They run a stale schedule and they are asking for a colony. Raise 6 Orbital Silk-Spinner spools in tolerance, have Lin crate them, and fly the crate up. They have said please in three file formats. Warmly, Dispatch.",
+        "larder_done": "The Larder robots have their schedule and a colony to certify against. First harvest will come down on the pad. Warmly, Dispatch.",
+        "larder_harvest_waiting": "Dispatch. The Larder's first harvest crate has landed at the farm pad. Pick it up there when you are ready to ship. Warmly, Dispatch.",
+        "larder_export_offer": "Dispatch. The first silk harvest is a few days out and will come down to the pad. Collect it there and launch the export with Lin and Kestrel at the terminal. Warmly, Dispatch.",
+        "larder_export_done": "Project Sunsetting is canceled. The memo says “paused for learnings”, which is how BNH spells it. Lin sealed the silk and Kestrel has the export crew manifest. That was the last item on my list. I have started a nicer list. Warmly, Dispatch."
       }
     },
     "chet": {
@@ -404,22 +404,22 @@
         "terracotta_knee_done": "That should keep the dust off the encoder. The rover might hold a straight line through the bend now. I still have a beacon to plant there.",
         "beacon_run_offer": "The tunnels go dark past the first bend. There is a rack by the mouth with my beacons on it. Take one, set it down deeper in, and come back for the next. Three, if you would.",
         "beacon_run_done": "Three little lights where there were none. You can find your way home now. So can I, if I ever come down.",
-        "everybodys_map_is_wrong_offer": "Five pins. I put them in. I would like somebody else to look at them. Every cross is where my map says a pin is. The flags are dusted over, so set up the tripod to pick them out. Pin five has no flag left at all. [PLACEHOLDER]",
-        "everybodys_map_is_wrong_done": "Put it in the log. My name, spelled properly. [PLACEHOLDER]",
-        "wrong_address_offer": "A ship has just set down north of you, out past the frost flats. Its captain says she has arrived and would like to know where we are. Go and say hello. Be polite. She was. [PLACEHOLDER]",
-        "wrong_address_done": "So it isn't her clock. Two maps and now a ship, and still 40 m between them. I would like a third opinion that does not come from me. [PLACEHOLDER]",
-        "who_is_lost_offer": "Captain Quill takes her place from the stars. She says they have never been wrong about her. Borrow her scope. Sight from her ship and from our datum, after dark. I would like to be on the line while you do. I won't talk. [PLACEHOLDER]",
-        "who_is_lost_done": "Nobody moves a colony for the length of a greenhouse. The maps get a correction in the morning. My name on it, spelled properly. Then I may sit down for a while. [PLACEHOLDER]",
+        "everybodys_map_is_wrong_offer": "Five pins. I put them in. I would like somebody else to look at them. Every cross is where my map says a pin is. The flags are dusted over, so set up the tripod to pick them out. Pin five has no flag left at all.",
+        "everybodys_map_is_wrong_done": "Put it in the log. My name, spelled properly.",
+        "wrong_address_offer": "A ship has just set down north of you, out past the frost flats. Its captain says she has arrived and would like to know where we are. Go and say hello. Be polite. She was.",
+        "wrong_address_done": "So it isn't her clock. Two maps and now a ship, and still 40 m between them. I would like a third opinion that does not come from me.",
+        "who_is_lost_offer": "Captain Quill takes her place from the stars. She says they have never been wrong about her. Borrow her scope. Sight from her ship and from our datum, after dark. I would like to be on the line while you do. I won't talk.",
+        "who_is_lost_done": "Nobody moves a colony for the length of a greenhouse. The maps get a correction in the morning. My name on it, spelled properly. Then I may sit down for a while.",
         "two_sunsets_offer": "The shaft looks different at dusk and at dawn, and I never stayed to see both. There is a camp by the hub now: a tent, a heater, a bedroll. Bring supplies, park the rover beside it and sleep the night there. Tell me what the rock does.",
         "two_sunsets_done": "One night, two sunsets, and you are still in one piece. The rock was kinder than I thought. Mind the supplies next time.",
-        "cool_hand_offer": "[PLACEHOLDER] The vents down there breathe. Hot for a while, cool for a while. Drive through a hot one and no needle jumps, but every meter wears the encoder and the tire gauge like two until you are out, and you find that at the bench. Take the rover through on the cool half. Twice, so I know it was not luck.",
-        "cool_hand_done": "[PLACEHOLDER] Twice through, and the drift is no worse than the driving. I used to count the breaths out loud. You just waited. That is the better way.",
-        "daily_vents_offer": "[PLACEHOLDER] The vents change their breath and I like to keep track. Three samples, three different vents, if you are going down.",
-        "daily_vents_done": "[PLACEHOLDER] Three jars of bad air. Thank you. I will open them outside.",
-        "a_night_on_the_ice_offer": "[PLACEHOLDER] The ice does not forgive a cold pack. There is a camp by the hub now, with a heater of its own. Buy a cartridge at the crate first, park the rover beside the tent and sleep the night. Then tell me how the ice sounds at night.",
-        "a_night_on_the_ice_done": "[PLACEHOLDER] You woke warm, which is more than I managed. The ice talks all night, they say. Good work.",
-        "a_night_at_the_pole_offer": "[PLACEHOLDER] The spiral troughs go quiet after dark. There is a camp by the landing now: bring supplies, park the rover beside the tent, and sleep the night there. Tell me how the polar ice sounds.",
-        "a_night_at_the_pole_done": "[PLACEHOLDER] One night on the cap, and you woke in one piece. The wind out there has its own voice."
+        "cool_hand_offer": "The vents down there breathe. Hot for a while, cool for a while. Drive through a hot one and no needle jumps, but until you are out, every meter wears the encoder and the tire gauge like two. You find that out later, at the bench. Take the rover through on the cool half. Twice, so I know it was not luck.",
+        "cool_hand_done": "Twice through, and the drift is no worse than the driving. I used to count the breaths out loud. You just waited. That is the better way.",
+        "daily_vents_offer": "The vents change their breath and I like to keep track. Three samples, three different vents, if you are going down.",
+        "daily_vents_done": "Three jars of bad air. Thank you. I will open them outside.",
+        "a_night_on_the_ice_offer": "The ice does not forgive a cold pack. If yours is past half cold, buy a heater cartridge at the hub crate first. There is a camp by the hub now, with a heater of its own. Bring supplies, park the rover beside the tent and sleep the night. Then tell me how the ice sounds.",
+        "a_night_on_the_ice_done": "You woke warm, which is more than I managed. So the ice talks all night. I thought it only did that with me.",
+        "a_night_at_the_pole_offer": "The spiral troughs go quiet after dark. There is a camp by the landing now: bring supplies, park the rover beside the tent, and sleep the night there. Then tell me how quiet it gets. I keep a list.",
+        "a_night_at_the_pole_done": "One night on the cap. So it is quiet out there until the wind remembers something. I will put that on the list."
       },
       "hub": {
         "rack_take": "One beacon, off the rack. Now set it down further in.",
@@ -433,69 +433,69 @@
     "aud1t": {
       "name": "AUD-1T",
       "quests": {
-        "aud1t_gauge_offer": "[PLACEHOLDER] *chime* This unit's tire gauge has fined you for years. It was never calibrated. This unit requests calibration. An envelope is under your airlock.",
-        "aud1t_gauge_again": "[PLACEHOLDER] *chime* The envelope is under your airlock again. The gauge is still uncalibrated. This unit is still waiting.",
-        "aud1t_gauge_done": "[PLACEHOLDER] *chime* Calibration received. This unit's gauge now reads true. Its fines will be correct. Please remain compliant."
+        "aud1t_gauge_offer": "*chime* This unit's tire gauge has fined you for years. It was never calibrated. This unit requests calibration. An envelope is under your airlock.",
+        "aud1t_gauge_again": "*chime* The envelope is under your airlock again. The gauge is still uncalibrated. This unit is still waiting.",
+        "aud1t_gauge_done": "*chime* Calibration received. This unit's gauge now reads true. Its fines will be correct. Please remain compliant."
       }
     },
     "kestrel": {
       "name": "Kestrel",
       "pairing": {
-        "bought": "[PLACEHOLDER] Good legs, good temper, and I know a warm place for every one. I was never here. Neither were they."
+        "bought": "Good legs, good temper, and I know a warm place for every one. I was never here. Neither were they."
       },
       "quests": {
-        "a_quiet_crate_offer": "[PLACEHOLDER] So you made it out to Deimos. There is a warm crate on the pad that does not belong to OIRM and does not open for polite knocking. Take my proof, pop the latch, and keep whatever has eight legs inside. No certificate.",
-        "a_quiet_crate_done": "[PLACEHOLDER] Latch off, stock moved, nobody filed a form. Keep the dome warm for it. We are square.",
-        "test_pod_offer": "[PLACEHOLDER] Polar ice, huh. There was a trial pod down there, heated, sealed, nobody left to sign it off. Open it once a day, take whatever is breathing inside, and do not ask who paid for it. No certificate. If the cold does not suit you, a standard from me counts as a favour too.",
-        "test_pod_done": "[PLACEHOLDER] Seal broken, tenant moved, and your name on nothing. Keep it warm. That is the last of my favours for the year.",
-        "first_flare_night_offer": "[PLACEHOLDER] Last night the link dropped and the sky went green. I was at your dome door with a case of reference standards and no paperwork. Flare nights, every week. Buy one and keep it quiet.",
-        "first_flare_night_done": "[PLACEHOLDER] One standard, no paperwork, and the sky is back to its usual colour. I will be at the door next flare. Bring credits, not questions.",
-        "daily_gifts_offer": "[PLACEHOLDER] The animals left something out by their corner of the farm. Pick it up before the wind does. Good stock should not lie on the ground.",
-        "daily_gifts_done": "[PLACEHOLDER] Collected, and not blown away. That is half of my trade."
+        "a_quiet_crate_offer": "So you made it out to Deimos. There is a warm crate on the pad that does not belong to OIRM and does not open for polite knocking. Take my proof, pop the latch, and keep whatever has eight legs inside. No certificate.",
+        "a_quiet_crate_done": "Latch off, stock moved, nobody filed a form. Keep the dome warm for it. We are square.",
+        "test_pod_offer": "Polar ice. Good place, few questions. There was a trial pod down there, heated, sealed, nobody left to sign it off. Open it once a day, take whatever is breathing inside, and do not ask who paid for it. No certificate. If the cold does not suit you, a standard from me counts as a favor too.",
+        "test_pod_done": "Seal broken, tenant moved, and your name on nothing. Keep it warm. That is the last of my favors for the year.",
+        "first_flare_night_offer": "Last night the link dropped and the sky went green. I was at your dome door with a case of reference standards and no paperwork. Flare nights, every week. Buy one and keep it quiet.",
+        "first_flare_night_done": "One standard, no paperwork, and the sky is back to its usual color. I will be at the door next flare. Bring credits, not questions.",
+        "daily_gifts_offer": "The animals left something out by their corner of the farm. Pick it up before the wind does. Good stock should not lie on the ground.",
+        "daily_gifts_done": "Collected, and not blown away. That is half of my trade."
       }
     },
     "rill": {
       "name": "Rick Stewart",
       "quests": {
-        "daily_river_offer": "[PLACEHOLDER] The river looks fine to me, but I'm not a fish. Could you catch two and see what they think?",
-        "daily_river_done": "[PLACEHOLDER] Two fish, and both of them cross about it. I've written down \"lively\"."
+        "daily_river_offer": "The river looks fine to me, but I'm not a fish. Could you catch two and see what they think?",
+        "daily_river_done": "Two fish, and both of them cross about it. I've written down \"lively\"."
       }
     },
     "roz": {
       "name": "Roz Tandy",
       "quests": {
-        "daily_holes_offer": "[PLACEHOLDER] Dig me three holes where nobody's dug. I've got a feeling about one of them. I won't say which.",
-        "daily_holes_done": "[PLACEHOLDER] Three good holes! I had the right feeling about the second one. The feeling was \"hole\".",
-        "daily_rover_offer": "[PLACEHOLDER] My rover's in a puddle because I said I'd fix it tomorrow. Yours rattles. Fix it today.",
-        "daily_rover_done": "[PLACEHOLDER] Hear that? Nothing! That's how a rover sounds when it isn't in a puddle.",
-        "daily_seam_offer": "[PLACEHOLDER] There's a Stone Seam in the old mine's crawlspace. Knock a bit loose for me? I'd like to look at something and be sure what it is.",
-        "daily_seam_done": "[PLACEHOLDER] That's a rock. I said so before I even looked. Best guess I've made all week."
+        "daily_holes_offer": "Dig me three holes where nobody's dug. I've got a feeling about one of them. I won't say which.",
+        "daily_holes_done": "Three good holes! I had the right feeling about the second one. The feeling was \"hole\".",
+        "daily_rover_offer": "My rover's in a puddle because I said I'd fix it tomorrow. Yours rattles. Fix it today.",
+        "daily_rover_done": "Hear that? Nothing! That's how a rover sounds when it isn't in a puddle.",
+        "daily_seam_offer": "There's a Stone Seam in the old mine's crawlspace. Knock a bit loose for me? I'd like to look at something and be sure what it is.",
+        "daily_seam_done": "That's a rock. I said so before I even looked. Best guess I've made all week."
       }
     },
     "tibby": {
       "name": "Dr. Tibby Overton",
       "quests": {
-        "daily_hello_offer": "[PLACEHOLDER] I'm testing hello. Would you say it to two people and see if it still works? I'd go, but I'm holding something that mustn't be put down.",
-        "daily_hello_done": "[PLACEHOLDER] Two out, two back! And it worked the first time. Oh, I'm going to sit and think about that.",
-        "daily_dish_offer": "[PLACEHOLDER] I've forgotten lunch, or I've had it twice. Would you cook something? If it goes wrong, that's still a result.",
-        "daily_dish_done": "[PLACEHOLDER] You cooked, and the pan's still a pan. I'm calling that a pass."
+        "daily_hello_offer": "I'm testing hello. Would you say it to two people and see if it still works? I'd go, but I'm holding something that mustn't be put down.",
+        "daily_hello_done": "Two out, two back! And it worked the first time. Oh, I'm going to sit and think about that.",
+        "daily_dish_offer": "I've forgotten lunch, or I've had it twice. Would you cook something? If it goes wrong, that's still a result.",
+        "daily_dish_done": "You cooked, and the pan's still a pan. I'm calling that a pass."
       }
     },
     "ondine": {
       "name": "Captain Ondine Quill",
       "quests": {
-        "breakfast_at_sunset_offer": "[PLACEHOLDER] We've just sat down to breakfast. Lovely sunset. Would you come by and take a look at our spare clock?",
-        "breakfast_at_sunset_done": "[PLACEHOLDER] Pim has drawn you a place at the table. Bring a spoon.",
-        "three_rings_offer": "[PLACEHOLDER] You there with the clocks. My mother is in our supply pod, and the pod is somewhere on your farm. It answers when I call. It says 'here'. PIM: It's not lost, it's shy! Come to the ship and I will lend you something to time it with.",
-        "three_rings_done": "[PLACEHOLDER] An empty pod and a warm teapot. She has gone out to rescue us. Thank you. Pim says the three rings are going on the wall, and I am to say where the wall is.",
-        "kindest_liar_offer": "[PLACEHOLDER] Before we go looking for Mother's rover I want to know how far to trust the ranges we plan by. Ballast checks its range eye every morning against a brass stud in the hold, and writes it all down. Ask it for a page, would you? It adores being asked.",
-        "kindest_liar_done": "[PLACEHOLDER] A log I can plan by, and a robot that says its errors out loud. Wide rings, then, and an honest search. Ballast says it knows how fast Mother's rover left, to a real number. I think we had better hear it.",
-        "nana_at_large_offer": "[PLACEHOLDER] The radio has been blinking at us for days. I think it's Mother. Ballast thinks it's a fault. Would you answer it? She likes a new voice, and she has heard all of ours.",
-        "nana_at_large_done": "[PLACEHOLDER] Found, fed, and quite sure she rescued us. She won't come out of that cave until she has finished the echo. We'll need a way in. Not today.",
-        "singing_cave_offer": "[PLACEHOLDER] She has the kettle on in there, and she won't say where. She says we'll hear her. We do. From everywhere. Would you go in and find which one is her?",
-        "singing_cave_done": "[PLACEHOLDER] That's five chairs at our table, counting yours, and nobody is missing. I've checked twice. The ship is nearly ready to go somewhere. Or to stay. I'll need to think about that one.",
-        "somewhere_to_be_offer": "[PLACEHOLDER] Before anything else, the colony needs its true place put back on the maps. Will you help us mark it honestly?",
-        "somewhere_to_be_done": "[PLACEHOLDER] This morning I wrote our address on a tag. Pim turned it over and wrote yours on the other side. Same address. We left it that way."
+        "breakfast_at_sunset_offer": "We've just sat down to breakfast. Lovely sunset. Would you come by and take a look at our spare clock?",
+        "breakfast_at_sunset_done": "Pim has drawn you a place at the table. Bring a spoon.",
+        "three_rings_offer": "You there with the clocks. My mother is in our supply pod, and the pod is somewhere on your farm. It answers when I call. It says 'here'. PIM: It's not lost, it's shy! Come to the ship and I will lend you something to time it with.",
+        "three_rings_done": "An empty pod and a warm teapot. She has gone out to rescue us. Thank you. Pim says the three rings are going on the wall, and I am to say where the wall is.",
+        "kindest_liar_offer": "Before we go looking for Mother's rover I want to know how far to trust the ranges we plan by. Ballast checks its range eye every morning against a brass stud in the hold, and writes it all down. Ask it for a page, would you? It adores being asked.",
+        "kindest_liar_done": "A log I can plan by, and a robot that says its errors out loud. Wide rings, then, and an honest search. Ballast says it knows how fast Mother's rover left, to a real number. I think we had better hear it.",
+        "nana_at_large_offer": "The radio has been blinking at us for days. I think it's Mother. Ballast thinks it's a fault. Would you answer it? She likes a new voice, and she has heard all of ours.",
+        "nana_at_large_done": "Found, fed, and quite sure she rescued us. She won't come out of that cave until she has finished the echo. We'll need a way in. Not today.",
+        "singing_cave_offer": "She has the kettle on in there, and she won't say where. She says we'll hear her. We do. From everywhere. Would you go in and find which one is her?",
+        "singing_cave_done": "That's five chairs at our table, counting yours, and nobody is missing. I've checked twice. The ship is nearly ready to go somewhere. Or to stay. I'll need to think about that one.",
+        "somewhere_to_be_offer": "Before anything else, the colony needs its true place put back on the maps. Will you help us mark it honestly?",
+        "somewhere_to_be_done": "This morning I wrote our address on a tag. Pim turned it over and wrote yours on the other side. Same address. We left it that way."
       }
     },
     "masa": {
@@ -503,11 +503,11 @@
       "quests": {
         "masa_public_lease_offer": "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', so here is the cheat sheet. Start at the farm board. Dr. Lin left your first water and soil-probe notices there. - Desk 4, MASA",
         "masa_public_lease_done": "Orientation filed. The lease still calls your rover 'self-orienting equipment'. - Desk 4, MASA",
-        "masa_as_found_offer": "[PLACEHOLDER] A word about your soil probe. If that probe is out of spec, your crops can grow dry or waterlogged and sell to Dr. Lin for less. Calibrate the soil probe at the bench. Freeze the as-found reading first. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
+        "masa_as_found_offer": "A word about your soil probe. If that probe is out of spec, your crops can grow dry or waterlogged and sell to Dr. Lin for less. Calibrate the soil probe at the bench. Freeze the as-found reading first. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
         "masa_as_found_done": "As-found reading on file. That is the whole job. - Desk 4, MASA",
         "masa_sticky_catch_offer": "One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. If the catch cup fails to collect water, don't kick the cup. Calibrate the hygrometer at the bench with the humidity generator. - Desk 4, MASA",
         "masa_sticky_catch_done": "BNH regrets that the expired sticker is 'within the spirit of the lease'. - Desk 4, MASA",
-        "masa_sticky_catch_out": "[PLACEHOLDER] Our tunnel logger counted eight quiet feet this morning, so your Cobalt Sentinel is out today. Lights off, slow wheels. If you miss it, it will come out again another morning. - Desk 4, MASA",
+        "masa_sticky_catch_out": "Our tunnel logger counted eight quiet feet this morning, so your Cobalt Sentinel is out today. Lights off, slow wheels. If you miss it, it will come out again another morning. - Desk 4, MASA",
         "masa_pulling_to_starboard_offer": "Rover pulling? The Steering Encoder drifts with distance. You can run ZERO STEERING on your phone for a quick fix, but BNH doesn't count a field zero as a calibration. Bring it to the rotary table when you're back. - Desk 4, MASA",
         "masa_pulling_to_starboard_done": "A field zero is a courtesy, not a calibration. Please file accordingly. - Desk 4, MASA",
         "masa_silk_in_the_uplink_offer": "Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Collect a spool from your Curlyhair and seat it at the dish. - Desk 4, MASA",
@@ -527,56 +527,56 @@
     "phobos_desk": {
       "name": "The Phobos desk",
       "quests": {
-        "daily_stray_offer": "[PLACEHOLDER] Welcome to Phobos. Mind the step, and mind the tarantulas. Could you catch one down in the service tunnel? The night shift has stopped going in, and we don't have a night shift.",
-        "daily_stray_done": "[PLACEHOLDER] That's one fewer in the tunnel. It had a name already. We're all very sorry, and we're naming the next one."
+        "daily_stray_offer": "Welcome to Phobos. Mind the step, and mind the tarantulas. Could you catch one down in the service tunnel? The night shift has stopped going in, and we don't have a night shift.",
+        "daily_stray_done": "That's one fewer in the tunnel. It had a name already. We're all very sorry, and we're naming the next one."
       }
     },
     "phobos_stores": {
       "name": "The Phobos stores",
       "quests": {
-        "daily_data_offer": "[PLACEHOLDER] The old crew left their numbers lying about on the station decks. Could you pick up one set? We'd go ourselves, but we read the last one and we're still upset.",
-        "daily_data_done": "[PLACEHOLDER] Got it. Page one is a gauge reading. Page two is an apology for page one."
+        "daily_data_offer": "The old crew left their numbers lying about on the station decks. Could you pick up one set? We'd go ourselves, but we read the last one and we're still upset.",
+        "daily_data_done": "Got it. Page one is a gauge reading. Page two is an apology for page one."
       }
     },
     "deimos_stores": {
       "name": "The Deimos stores",
       "quests": {
-        "daily_crate_offer": "[PLACEHOLDER] You didn't see us. But our list is one crate short, so please open one down in Deep stores. Any you like. We'll write down whatever it turns out to be.",
-        "daily_crate_done": "[PLACEHOLDER] Thank you. The list now says \"crate, opened\". It's the best entry we've had all month."
+        "daily_crate_offer": "You didn't see us. But our list is one crate short, so please open one down in Deep stores. Any you like. We'll write down whatever it turns out to be.",
+        "daily_crate_done": "Thank you. The list now says \"crate, opened\". It's the best entry we've had all month."
       }
     },
     "deimos_watch": {
       "name": "The Deimos watch",
       "quests": {
-        "daily_cache_offer": "[PLACEHOLDER] The warm crate by the outpost is humming again. You've got Kestrel's word, so the lock will let you. Open it, please, and tell us it was nothing.",
-        "daily_cache_done": "[PLACEHOLDER] Nothing, you say. Good. Then we can stop standing in front of it."
+        "daily_cache_offer": "The warm crate by the outpost is humming again. You've got Kestrel's word, so the lock will let you. Open it, please, and tell us it was nothing.",
+        "daily_cache_done": "Nothing, you say. Good. Then we can stop standing in front of it."
       }
     },
     "belt_kitchen": {
       "name": "The belt outpost's kitchen",
       "quests": {
-        "daily_sample_offer": "[PLACEHOLDER] Dinner keeps leaving the table. Fetch one metal sample from the claims, would you? We want to put something heavy on the tablecloth.",
-        "daily_sample_done": "[PLACEHOLDER] It left with the tablecloth. We've learned something about \"heavy\". Thank you."
+        "daily_sample_offer": "Dinner keeps leaving the table. Fetch one metal sample from the claims, would you? We want to put something heavy on the tablecloth.",
+        "daily_sample_done": "It left with the tablecloth. We've learned something about \"heavy\". Thank you."
       }
     },
     "belt_dock": {
       "name": "The belt outpost's dock",
       "quests": {
-        "daily_pair_offer": "[PLACEHOLDER] There's a buyer who wants two metal samples that match. Nothing out here matches. Take two from the claims and we'll stand well back and squint.",
-        "daily_pair_done": "[PLACEHOLDER] Two. From over here they look the same. We've told the buyer to stand over here."
+        "daily_pair_offer": "There's a buyer who wants two metal samples that match. Nothing out here matches. Take two from the claims and we'll stand well back and squint.",
+        "daily_pair_done": "Two. From over here they look the same. We've told the buyer to stand over here."
       }
     }
   },
   "export_launch": {
-    "count": "[PLACEHOLDER] SPACEFLUX-SI: Crate seals verified. Ignition in {count}.",
-    "hold": "[PLACEHOLDER] SPACEFLUX-SI: Holding. Time to ignition is {reading}, k = 2. I do not launch on a bare number. Resuming.",
-    "lin": "[PLACEHOLDER] LIN: There it goes. I sealed those crates myself, and I checked the hygrometer first. Twice.",
-    "seal_read": "[PLACEHOLDER] SPACEFLUX-SI: Orange seal on the crate: whole. That is evidence the crate stayed shut. It is not proof of the silk inside. The certificate covers that.",
-    "seal": "[PLACEHOLDER] LIN: Look at that little orange dot going up. That is our wax, and our mark pressed in it. Bram will say it was basalt. Let him.",
-    "kestrel": "[PLACEHOLDER] KESTREL, calling: That manifest has my name on it. My own name, for the first time since Greenhouse Four. Thank your spiders for me."
+    "count": "SPACEFLUX-SI: Crate seals verified. Ignition in {count}.",
+    "hold": "SPACEFLUX-SI: Holding. Time to ignition is {reading}, k = 2. I do not launch on a bare number. Resuming.",
+    "lin": "LIN: There it goes. I sealed those crates myself, and I checked the hygrometer first. I would still like one more look.",
+    "seal_read": "SPACEFLUX-SI: Orange seal on the crate: whole. That is evidence the crate stayed shut. It is not proof of the silk inside. The certificate covers that.",
+    "seal": "LIN: Look at that little orange dot going up. That is our wax, and our mark pressed in it. Bram will say it was basalt. Let him.",
+    "kestrel": "KESTREL, calling: That manifest has my name on it. My own name, for the first time since Greenhouse Four. Thank your spiders for me."
   },
   "long_recal": {
-    "_note": "The Long Recal (scripts/metrology/recovery_chain.gd). Every line is [PLACEHOLDER].",
+    "_note": "The Long Recal (scripts/metrology/recovery_chain.gd). Every line was finished in slice 675.",
     "fault_overdue": "overdue",
     "fault_suspect": "suspect after a recall",
     "fault_away": "at OIRM until day %s",
@@ -668,7 +668,7 @@
     "ui_stop": "CALL IT OFF",
     "ui_stop_sure": "CALL IT OFF? PRESS AGAIN",
     "ui_close": "BACK",
-    "quest_offer": "[PLACEHOLDER] The Long Recal is open. Top of the chain first, then down, no shortcuts. It stays open until you take it. Warmly, Dispatch.",
-    "quest_done": "[PLACEHOLDER] Returned to spec. I have filed it under good news. The folder was empty. Warmly, Dispatch."
+    "quest_offer": "The Long Recal is open. Top of the chain first, then down, no shortcuts. It stays open until you take it. Warmly, Dispatch.",
+    "quest_done": "Returned to spec. I have filed it under good news. The folder was empty. Warmly, Dispatch."
   }
 }

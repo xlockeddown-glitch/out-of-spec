@@ -68,8 +68,8 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Aurelia Penhallow | Hotelier, 66 (slices 539 and 540) [PLACEHOLDER] | Grand, quick, a little afraid; holds her guest book like a shield. She/her |
 | Leopold Penhallow | Does the rooms at the hotel, 69 (slices 539 and 540) [PLACEHOLDER] | Mild, in apron and slippers, always with one towel too many. He/him |
 | Mrs. Bell | The hotel's Mexican Redknee tarantula, about 20 (slice 540) [PLACEHOLDER] | A real tarantula: wears nothing, does no tricks |
-| Odile Brack | Lifeguard of Pucker Lake, 61 (slices 480 to 491) [PLACEHOLDER] | Broad shoulders, faded red jacket, white bathing cap, whistle, binoculars; calm, watchful, dry; talks as if the beach were full; certified by post and can't swim (hinted); she/her |
-| The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) [PLACEHOLDER] | Pearly, round, serious; patrols the south shore and speaks in bubbles |
+| Odile Brack | Lifeguard of Pucker Lake, 61 (slices 480 to 491) | Broad shoulders, faded red jacket, white bathing cap, whistle, binoculars; calm, watchful, dry; talks as if the beach were full; certified by post and can't swim (hinted); she/her |
+| The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) | Pearly, round, serious; patrols the south shore and speaks in bubbles |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 
@@ -101,13 +101,13 @@ Nana Bea was met in person in the singing cave (slice 462) [PLACEHOLDER]. The ca
 
 **BIG LOUD** (slice 431) [PLACEHOLDER] reads ads aloud as it walks the ring road on six legs. Nobody had ever asked it to prove the big number on its sign. In Bunting's Claim Duel, Otto lends the players a meter and a calibrator. Each answer sheds a panel. BIG LOUD paints itself a new sign, FAIRLY LOUD, and discovers it can hear Asterisk.
 
-**Pucker Lake** (slices 480 to 491) [PLACEHOLDER] is the bowl of sour red water northeast of the farm, kept by Odile Brack and patrolled by The Commodore. It starts sour and red and clears through eight stages as a line of seven quests neutralizes it.
+**Pucker Lake** (slices 480 to 491) is the bowl of sour red water northeast of the farm, kept by Odile Brack and patrolled by The Commodore. It starts sour and red and clears through eight stages as a line of seven quests neutralizes it.
 
-**The North Drain** (slices 480 to 491) [PLACEHOLDER] is the first mine crew's old drain behind the stuck iron door in the headwall on Pucker Lake's west pad.
+**The North Drain** (slices 480 to 491) is the first mine crew's old drain behind the stuck iron door in the headwall on Pucker Lake's west pad.
 
 **Fan 9** (slices 480 to 491) [PLACEHOLDER] is a fan on B Shift's list, marked "Keep on" with the reason left blank.
 
-**Pucker Lake fish** (slices 480 to 491) [PLACEHOLDER]: ten species live in Pucker Lake (pucker dace, rustwhisker mudminnow, grumble tetra, dribble goby, pickle eel, bathing cap bream, towel stripe darter, waterwing sunfish, parasol char, blue hour trout).
+**Pucker Lake fish** (slices 480 to 491): ten species live in Pucker Lake (pucker dace, rustwhisker mudminnow, grumble tetra, dribble goby, pickle eel, bathing cap bream, towel stripe darter, waterwing sunfish, parasol char, blue hour trout).
 
 **The Upshaw Elevator** (slices 531 to 543) [PLACEHOLDER] climbs very slowly from a lobby at Valles past five floors. Merritt Upshaw keeps the lobby and the car; Aurelia and Leopold Penhallow keep the hotel on Floor 2, and are one friendship, Aurelia's. Merritt knows that there is one more stop and has never gone up to it; nothing hints at it before the stage "counted", when she only says "not yet", and she tells of it from "top" on. The Penhallows believe that their hotel is the summit; that it is halfway, with people above it, is said only from "agreed" on, and Leopold had wondered. Their everyday lines never speak of Mrs. Bell, who lies on her back in a molt: only the quests tell that. Constance Upshaw, Merritt's mother, built the elevator and died nineteen years ago of an ordinary illness; she is named only from "top" on.
 
