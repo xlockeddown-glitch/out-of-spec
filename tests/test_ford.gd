@@ -11,6 +11,8 @@ const SEED: int = 424242
 const LAND_HASH: int = 93351249
 ## The height the pool is drawn at: 3 cm over the water's own level.
 const SHEET_M: float = 1.73
+## The pool's points in each ring.
+const TURNS: int = 96
 
 var _none: Dictionary[Vector2i, int] = {}
 
@@ -128,20 +130,37 @@ func test_the_water_is_deep_in_the_middle_and_held_by_the_ground() -> String:
 	return "" if shallow > 60 and deep > 15 else "There is %d shallow and %d deep." % [shallow, deep]
 
 
+func _flat_area(outline: PackedVector2Array) -> float:
+	var twice: float = 0.0
+	for index: int in outline.size():
+		twice += outline[index].cross(outline[(index + 1) % outline.size()])
+	return absf(twice) * 0.5
+
+
 func test_water_is_drawn_where_the_ground_is_wet() -> String:
 	var ford: Ford = _ford()
-	var points: PackedVector3Array = (ford.get_node("Water") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var water := ford.get_node("Water") as MeshInstance3D
+	var shown: bool = water.is_visible_in_tree() and water.global_transform == Transform3D.IDENTITY
+	var points: PackedVector3Array = water.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var faces: PackedVector3Array = water.mesh.get_faces()
 	ford.free()
-	var problem: String = ""
+	var problem: String = "" if shown else "The drawn water is hidden or moved."
 	var edge := PackedVector2Array()
 	for index: int in points.size():
 		var at := Vector2(points[index].x, points[index].z)
-		if index >= points.size() - CuteNearLook.TURNS:
+		if index >= points.size() - TURNS:
 			edge.append(at)
 		if Terrain.wash_out(at) > 1.0:
 			problem = "The drawn water at %s is outside the wash." % at
 		if absf(points[index].y - SHEET_M) > 0.0005:
 			problem = "The drawn water at %s stands at %.4f m." % [at, points[index].y]
+	# The faces fill the whole outline: their areas from above add up to its own.
+	var filled: float = 0.0
+	for face: int in range(0, faces.size(), 3):
+		filled += _flat_area(PackedVector2Array([Vector2(faces[face].x, faces[face].z), Vector2(faces[face + 1].x, faces[face + 1].z), Vector2(faces[face + 2].x, faces[face + 2].z)]))
+	# Ten rings of 96 quads.
+	if faces.size() != 1920 * 3 or absf(filled - _flat_area(edge)) > 0.05:
+		problem = "The water's %d faces fill %.2f of its %.2f m2." % [faces.size() / 3.0, filled, _flat_area(edge)]
 	# Wet half meters under the sheet. How it meets its bank is in test_ford_pool.gd.
 	var wet: int = 0
 	for x: int in range(-14, 15):
