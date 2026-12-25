@@ -4,6 +4,25 @@ extends RefCounted
 ## has a camera-facing copy of its board text.
 
 const ORIGIN := Vector2(10.0, -4.0)
+## The voxel dome and coffee truck these labels were set by, in their own voxels, as measured from the files
+## before those went: the dome's top, and boxes that hold every corner the truck had.
+const OLD_DOME_TOP: float = 38.0
+const OLD_TRUCK: Array[AABB] = [
+	AABB(Vector3(-9.0, 0.0, -22.0), Vector3(18.0, 14.0, 1.0)),  # nose
+	AABB(Vector3(-10.0, 0.0, -21.0), Vector3(20.0, 22.0, 2.0)),  # windscreen
+	AABB(Vector3(-11.0, 0.0, -19.0), Vector3(22.0, 26.0, 4.0)),  # cab
+	AABB(Vector3(-9.0, 0.0, -17.0), Vector3(18.0, 29.0, 9.0)),  # cab roof
+	AABB(Vector3(-9.0, 0.0, -18.0), Vector3(10.0, 39.0, 10.0)),  # hood
+	AABB(Vector3(-11.0, 0.0, -15.0), Vector3(22.0, 14.0, 7.0)),  # sides of the cab
+	AABB(Vector3(-11.0, 0.0, -8.0), Vector3(22.0, 30.0, 25.0)),  # sides
+	AABB(Vector3(-10.0, 0.0, -8.0), Vector3(20.0, 30.0, 27.0)),  # roof
+	AABB(Vector3(9.0, 0.0, -5.0), Vector3(6.0, 36.0, 21.0)),  # awning
+	AABB(Vector3(-1.0, 0.0, 3.0), Vector3(4.0, 43.0, 9.0)),  # straw
+	AABB(Vector3(-7.0, 0.0, -3.0), Vector3(14.0, 41.0, 13.0)),  # cup and glass
+	AABB(Vector3(-9.0, 0.0, 10.0), Vector3(18.0, 36.0, 6.0)),  # crates
+	AABB(Vector3(-9.0, 0.0, 15.0), Vector3(17.0, 34.0, 4.0)),  # rack
+	AABB(Vector3(-11.0, 0.0, 16.0), Vector3(22.0, 29.0, 6.0)),  # tail
+]
 
 var _nodes: Array[Node] = []
 
@@ -159,12 +178,13 @@ func test_the_dome_label_sits_on_the_dome_in_the_farm_scene() -> String:
 	farm.free()
 	if Vector2(at.x, at.z).distance_to(PlaceLabels.DOME_AT) > 0.1:
 		return "The dome stands at %s, its label at %s" % [at, PlaceLabels.DOME_AT]
-	for file: String in [path, "res://assets/voxels_cute/" + path.get_file()]:
-		var model: Node = (load(file) as PackedScene).instantiate()
-		var top: float = 0.0
-		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
-			top = maxf(top, ((node as MeshInstance3D).transform * (node as MeshInstance3D).mesh.get_aabb()).end.y * scale_m)
-		model.free()
+	var file: String = "res://assets/voxels_cute/" + path.get_file()
+	var model: Node = (load(file) as PackedScene).instantiate()
+	var drawn_top: float = 0.0
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		drawn_top = maxf(drawn_top, ((node as MeshInstance3D).transform * (node as MeshInstance3D).mesh.get_aabb()).end.y * scale_m)
+	model.free()
+	for top: float in [drawn_top, OLD_DOME_TOP * scale_m]:
 		# On the picture the name is on the glass, not above the top, where it hung under Bram's
 		# feet behind the dome. It hangs before the dome's front, so its own height says nothing.
 		var front: Vector2 = PlaceLabels.DOME_AT + PlaceLabels.DOME_FRONT
@@ -197,10 +217,11 @@ func _label_box(text: String, at: Vector3) -> Rect2:
 	return Rect2(_on_screen(at) - size * 0.5, size)
 
 
-## The iced coffee truck's own shape is measured, parked at each plaza it stops at.
+## The iced coffee truck's own shape is measured, parked at each plaza it stops at, and the boxes the voxel
+## truck filled with it: the label was set to clear those.
 func test_a_plaza_name_floats_clear_of_the_coffee_truck_parked_there() -> String:
 	var none: Dictionary[Vector2i, int] = {}
-	var model: Node = (load(CoffeeTruckView.TRUCK_MODEL) as PackedScene).instantiate()
+	var model: Node = (load("res://assets/voxels_cute/" + CoffeeTruckView.TRUCK_MODEL.get_file()) as PackedScene).instantiate()
 	var points: PackedVector3Array = []
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
@@ -210,6 +231,11 @@ func test_a_plaza_name_floats_clear_of_the_coffee_truck_parked_there() -> String
 	model.free()
 	if points.is_empty():
 		return "The truck's model has no shape to measure"
+	# Every voxel corner on each box, so none of the old truck's own corners is left out.
+	for box: AABB in OLD_TRUCK:
+		for x: int in range(int(box.position.x), int(box.end.x) + 1):
+			for z: int in range(int(box.position.z), int(box.end.z) + 1):
+				points.append(Vector3(x, box.end.y, z) * CoffeeTruckView.BODY_SCALE)
 	var checked: int = 0
 	for entry: Dictionary in PlaceLabels.entries():
 		for stop: Dictionary in CoffeeTruck.stops():
