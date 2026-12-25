@@ -37,6 +37,9 @@ func _scene(node: Node3D, parent: Transform3D) -> void:
 
 
 func _geometry() -> void:
+	# Read once: a second call would add every road and circle again.
+	if not _roads.is_empty():
+		return
 	var farm := (load(FARM) as PackedScene).instantiate()
 	_scene(farm.get_node("WorldView/WorldViewport/World"), Transform3D.IDENTITY)
 	farm.free()

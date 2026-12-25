@@ -2,7 +2,6 @@ extends RefCounted
 ## Slice 661: the farm's own places as the real scene builds them. Each place shows its rounded shape and
 ## not the box it was made from, once, at its exact spot. Every number here is written out on purpose.
 
-const CuteProps := preload("res://scripts/world/cute_props.gd")
 const FARM := "res://scenes/main_farm.tscn"
 const MOUTH := "res://assets/voxels_cute/tunnel_mouth.glb"
 
@@ -120,6 +119,7 @@ func test_notice_board() -> String:
 			_shape(board, "Board", Vector3(0, 1.12, 0), Vector3(1.94, 1.04, 0.18), 0),
 			_shape(board, "Canopy", Vector3(0, 1.66, 0), Vector3(2.12, 0.42, 0.21), 0),
 			"" if hidden == 12 else "%d of the 12 plain boxes are hidden" % hidden,
+			"" if board.get_child_count() == 20 else "The notice board holds %d pieces, not 20" % board.get_child_count(),
 			"" if board.find_children("*", "QuestBoardMarker", false, false).size() == 1 else "The board lost its quest marker",
 			_no_boxes(board),
 		] as Array[String]))
@@ -134,16 +134,27 @@ func _boxes_hidden(place: Node, count: int) -> String:
 	return "" if boxes.size() == count else "%s has %d boxes, not %d" % [place.name, boxes.size(), count]
 
 
-func _pad(world: Node3D, id: String, at: Vector3, body: ArrayMesh) -> String:
+## A pad shows one rounded shape of its own; the tools and the sign on it are models further down.
+## The rim is drawn first and the last stud last.
+func _pad(world: Node3D, id: String, at: Vector3, size: Vector3, points: int, rim: String, stud: String) -> String:
 	var pad := world.get_node(id) as Area3D
-	var found := 0
-	for child: Node in pad.get_children():
-		if child is MeshInstance3D and (child as MeshInstance3D).mesh == body:
-			found += 1
-			if child.name != &"PadBody" or not child.visible or child.transform != Transform3D.IDENTITY:
-				return "%s has its rounded pad out of place" % id
-	if found != 1 or pad.position != at:
-		return "%s has %d of its own rounded pads, at %s" % [id, found, pad.position]
+	var shapes := pad.find_children("*", "MeshInstance3D", false, false)
+	if shapes.size() != 1 or pad.position != at:
+		return "%s has %d shapes, not one, at %s" % [id, shapes.size(), pad.position]
+	var body := shapes[0] as MeshInstance3D
+	if body.name != &"PadBody" or not body.is_visible_in_tree() or body.transform != Transform3D.IDENTITY:
+		return "%s has its rounded pad out of place" % id
+	if not body.mesh is ArrayMesh or body.mesh.get_surface_count() != 1:
+		return "%s is not the rounded pad" % id
+	if body.mesh.get_aabb().size.distance_to(size) > 0.001:
+		return "%s is %s, not %s" % [id, body.mesh.get_aabb().size, size]
+	var arrays: Array = body.mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	if colors.size() != points:
+		return "%s has %d points, not %d" % [id, colors.size(), points]
+	var seen := [colors[0].to_html(false), colors[points - 1].to_html(false)]
+	if seen != [rim, stud]:
+		return "%s has a rim and studs of %s, not %s" % [id, seen, [rim, stud]]
 	return _boxes_hidden(pad, 5)
 
 
@@ -160,15 +171,18 @@ func test_tunnel_mouth_and_pads() -> String:
 			return "The tunnel mouth has %d models, at %s" % [models, mouth.position]
 		return _first([
 			_boxes_hidden(mouth, 8),
-			_pad(world, "FieldCalPad", Vector3(13.5, 0, 15), PadProps.cal_pad(CuteProps.CORAL, CuteProps.GOLD, CuteProps.INK)),
-			_pad(world, "TunnelPad", Vector3(20.5, 0, -15.5), PadProps.entrance_pad(CuteProps.GOLD, CuteProps.INK)),
+			_pad(world, "FieldCalPad", Vector3(13.5, 0, 15), Vector3(4.0054, 0.144, 4.0043), 1680, "954128", "ffbd50"),
+			_pad(world, "TunnelPad", Vector3(20.5, 0, -15.5), Vector3(4.0054, 0.132, 4.0043), 1576, "29595d", "ffbd50"),
 		] as Array[String]))
 
 
 ## The shadow lies on the ground under the body: hung on the model it would lean and tip with it.
-func test_tractor_shadow_hangs_on_the_body() -> String:
+func test_tractor_shadow_and_readout() -> String:
 	return _on_farm(func(_farm: Node, world: Node3D) -> String:
 		var rover := world.get_node("Rover") as RoverController
+		var readout := rover.get_node("CabReadout") as Node3D
+		if not readout.position.is_equal_approx(Vector3(0, 1.48, 0.84)):
+			return "The tractor's readout is not on the back of the cab roof: %s" % readout.position
 		var shadows := rover.find_children("CuteBlobShadow", "Node3D", true, false)
 		if shadows.size() != 1 or shadows[0].get_parent() != rover:
 			return "The tractor needs one shadow, on its body and not on its model"
