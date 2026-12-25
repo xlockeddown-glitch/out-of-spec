@@ -34,6 +34,29 @@ func test_plaza_heads_follow_the_clock_and_storm() -> String:
 	return fail
 
 
+## Every road lamp in the scene stands at its worked-out place beside the drawn path, on the ground.
+func test_road_lamps_stand_at_their_places() -> String:
+	var lamps := RoadLamps.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(lamps)
+	var fail: String = ""
+	var count: int = 0
+	for id: StringName in RoadLamps.lamp_ids():
+		var places: Array[Vector2] = DrawnPosts.lamps(id)
+		for i: int in places.size():
+			var post := lamps.get_node_or_null("Lamp_%s_%d" % [id, i]) as Node3D
+			var at: Vector2 = places[i]
+			var want := Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
+			count += 1
+			if post == null or not post.global_position.is_equal_approx(want):
+				fail = "Lamp %d of %s does not stand at %s" % [i, id, want]
+			elif DrawnPaths.inset_at(Vector2(post.global_position.x, post.global_position.z)) > -0.3:
+				fail = "Lamp %d of %s stands on the path" % [i, id]
+	if fail == "" and (count == 0 or lamps.find_children("Lamp_*", "Node3D", false, false).size() != count):
+		fail = "%d lamps are wanted, other posts stand" % count
+	lamps.free()
+	return fail
+
+
 ## The game leaves out a plaza lamp that has no room beside the drawn paths.
 func _lamps_wanted() -> int:
 	var wanted: int = 0
