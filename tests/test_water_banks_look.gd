@@ -250,6 +250,59 @@ func test_neighboring_tiles_meet_in_one_row() -> String:
 		return _said(problems))
 
 
+## The strip stops at the bridge's walls, in four places: up and down the river on both banks.
+func test_the_bank_dives_on_each_side_of_the_bridge() -> String:
+	return _cute(func() -> String:
+		var river: WestRiver = _river()
+		var points := PackedVector3Array()
+		for edge: MeshInstance3D in _edges(river):
+			points.append_array(edge.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		river.free()
+		var walk: Array[PackedVector2Array] = WaterBanks._shore()
+		var rows: int = walk[0].size()
+		var ends: int = 0
+		var problems: Array[String] = []
+		for i: int in rows:
+			var next: int = (i + 1) % rows
+			var shut: bool = WaterBanks.open_shore(walk[0][i]) <= 0.0
+			if shut == (WaterBanks.open_shore(walk[0][next]) <= 0.0):
+				continue
+			ends += 1
+			# The strip has to start or stop at the row by the wall, which lies under the ground.
+			var row: int = i if shut else next
+			var at: Vector2 = walk[0][row]
+			var drawn: int = 0
+			var over: float = -INF
+			for point: Vector3 in points:
+				var from: Vector2 = Vector2(point.x, point.z) - at
+				if from.length() < 2.5 and absf(from.cross(walk[1][row])) < 0.002:
+					drawn += 1
+					over = maxf(over, point.y - RiverLook._lake_height(Vector2(point.x, point.z)))
+			if drawn < WaterBanks.ACROSS or over > -0.1:
+				problems.append("at %s it has %d points, the highest %.3f m over the flat bank" % [at, drawn, over])
+		if ends != 4:
+			problems.append("it ends in %d places, not 4" % ends)
+		return "" if problems.is_empty() else "By the bridge the bank ends in the open: %s." % "; ".join(problems))
+
+
+## What is drawn once is kept for the next farm, so a farm without the river must keep nothing.
+func test_a_farm_without_the_river_keeps_no_water() -> String:
+	return _cute(func() -> String:
+		var kept: Dictionary = RiverLook._tiles.duplicate()
+		var was: bool = Terrain.river_cut
+		RiverLook._tiles.clear()
+		Terrain.river_cut = false
+		var holder := Node3D.new()
+		RiverLook.add_water(holder)
+		var drawn: int = holder.get_child_count()
+		var left: int = RiverLook._tiles.size()
+		holder.free()
+		Terrain.river_cut = was
+		RiverLook._tiles.clear()
+		RiverLook._tiles.merge(kept)
+		return "" if drawn == 0 and left == 0 else "Without the river, %d pieces are drawn and %d kept." % [drawn, left])
+
+
 func test_no_plant_and_no_fishing_spot_is_buried() -> String:
 	return _cute(func() -> String:
 		var river: WestRiver = _river()

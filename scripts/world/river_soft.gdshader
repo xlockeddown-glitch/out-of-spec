@@ -65,7 +65,7 @@ void fragment() {
 	float run = strokes(vec2(down, across), vec2(3.3, 0.46), 0.42, t);
 	// None on the flat of the river's middle, where the distance from the shore hardly changes and
 	// a stroke would smear into a patch.
-	float steep = length(vec2(dFdx(shore_m), dFdy(shore_m))) / (length(dFdx(spot)) + length(dFdy(spot)));
+	float steep = length(vec2(dFdx(shore_m), dFdy(shore_m))) / max(length(dFdx(spot)) + length(dFdy(spot)), 1e-5);
 	run *= smoothstep(0.2, 0.36, steep);
 	// Still water: level strokes as the camera sees them, hardly drifting.
 	vec2 still = vec2(spot.x - spot.y, spot.x + spot.y) * 0.7071;

@@ -60,22 +60,29 @@ static func _lip_m(at: Vector2, reach: float, low_by: Array[Vector3]) -> float:
 
 
 ## The real shore as one closed walk with the water on one side, a point every STEP_M:
-## [where, which way is out].
+## [where, which way is out]. Empty if the walk finds no way on or never comes round again.
 static func _shore() -> Array[PackedVector2Array]:
 	var line: Array[Vector3] = WestRiver.line_points()
 	var at := Vector2(line[0].x + line[0].z, line[0].y)
 	var spots := PackedVector2Array()
 	var outs := PackedVector2Array()
+	var closed: bool = false
 	for i: int in 1500:
 		var out := Vector2(
 			WestRiver.shore_m(at + Vector2(0.4, 0.0)) - WestRiver.shore_m(at - Vector2(0.4, 0.0)),
 			WestRiver.shore_m(at + Vector2(0.0, 0.4)) - WestRiver.shore_m(at - Vector2(0.0, 0.4))).normalized()
+		if out == Vector2.ZERO:
+			break
 		at -= out * WestRiver.shore_m(at)
 		if i > 10 and at.distance_to(spots[0]) < STEP_M * 0.75:
+			closed = true
 			break
 		spots.append(at)
 		outs.append(out)
 		at += out.orthogonal() * STEP_M
+	if not closed:
+		push_error("The river's shore does not close, so its edge is not drawn.")
+		return [PackedVector2Array(), PackedVector2Array()]
 	# The shore is known a meter apart, so its corners are eased a little.
 	for turn: int in 2:
 		var eased := spots.duplicate()
@@ -171,7 +178,10 @@ static func _piece(tile: Rect2i, points: PackedVector3Array, normals: PackedVect
 	var count: int = 0
 	var last: int = -1
 	for i: int in rows:
-		if spots[i].y < tile.position.y or spots[i].y >= tile.end.y or open_shore(spots[i]) <= 0.0:
+		if spots[i].y < tile.position.y or spots[i].y >= tile.end.y:
+			continue
+		# Only what has a closed row at both ends is left out, so the strip dives on each side of the bridge.
+		if open_shore(spots[i]) <= 0.0 and open_shore(spots[(i + 1) % rows]) <= 0.0:
 			continue
 		for row: int in [i, (i + 1) % rows]:
 			if row == last:

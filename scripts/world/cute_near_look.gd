@@ -348,20 +348,20 @@ static func add_pool(parent: Node3D) -> void:
 		var gust: Vector2 = wind[turn]
 		var reach := pond_reach_m(gust)
 		var crest := _pond_crest_m(gust)
-		var colour := WET
+		var color := WET
 		if from_m < crest + 0.7:
 			var lip := POND_LIP.darkened(0.12 * Shore.wind(at * 2.1 + Vector2(5, 1)))
-			colour = WET.darkened(0.12).lerp(lip, smoothstep(-reach + 0.03, lerpf(-reach, crest, 0.7), from_m))
+			color = WET.darkened(0.12).lerp(lip, smoothstep(-reach + 0.03, lerpf(-reach, crest, 0.7), from_m))
 			# The back of the lip lies in its own shade, and the ground round it is damp in uneven patches.
-			colour = colour.lerp(POND_BACK, smoothstep(crest + 0.04, crest + 0.34, from_m))
+			color = color.lerp(POND_BACK, smoothstep(crest + 0.04, crest + 0.34, from_m))
 		if from_m > crest + 0.36:
 			var worn := from_m - crest + 1.3 * (Shore.wind(at * 1.1) - 0.5)
 			var damp := POND_DAMP.lerp(GROUND, smoothstep(0.35, 2.0, worn))
-			colour = colour.lerp(damp, smoothstep(crest + 0.36, crest + 0.7, from_m))
-		colour.a = 1.0 - smoothstep(0.75, 1.0, share)
-		tool.set_color(colour)
-		# Kept for settle_bank, which clears and restores the colour's own.
-		tool.set_uv(Vector2(colour.a, 0.0))
+			color = color.lerp(damp, smoothstep(crest + 0.36, crest + 0.7, from_m))
+		color.a = 1.0 - smoothstep(0.75, 1.0, share)
+		tool.set_color(color)
+		# Kept for settle_bank, which clears and restores the color's own.
+		tool.set_uv(Vector2(color.a, 0.0))
 		tool.add_vertex(Vector3(at.x, _bank_m(at, from_m, gust), at.y)))
 	bank.surface_set_material(0, _sand())
 	var beach: MeshInstance3D = _drawn(bank, "Bank")

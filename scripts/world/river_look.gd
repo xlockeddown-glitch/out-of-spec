@@ -49,25 +49,27 @@ static func shallow(at: Vector2) -> float:
 # --- The water ----------------------------------------------------------------------
 
 static func add_water(parent: Node3D) -> void:
+	# What is drawn once is kept for the next farm, so nothing is kept from land without the river.
+	if not Terrain.river_cut:
+		return
 	var parts: Array[Rect2i] = _parts()
 	for part: Rect2i in parts:
 		_tile(parent, part, "SoftWater", _sheet.bind(part))
 		_tile(parent, part, "Bank", _bank.bind(part))
 
-	if Terrain.river_cut:
-		if not _tiles.has("ShoreEdge 0"):
-			var plants: Array[Vector2] = []
-			for places: Array in plant_places().values():
-				for pose: Transform3D in places:
-					plants.append(Vector2(pose.origin.x, pose.origin.z))
-			var edges: Array[ArrayMesh] = Banks.meshes(parts, _lake_height, _bank_color, plants)
-			for i: int in edges.size():
-				_tiles["ShoreEdge %d" % i] = edges[i]
-		for i: int in parts.size():
-			_drawn(parent, _tiles["ShoreEdge %d" % i], "ShoreEdge")
-		if not _tiles.has("LakeStones"):
-			_tiles["LakeStones"] = _lake_stones()
-		_drawn(parent, _tiles["LakeStones"], "LakeStones")
+	if not _tiles.has("ShoreEdge 0"):
+		var plants: Array[Vector2] = []
+		for places: Array in plant_places().values():
+			for pose: Transform3D in places:
+				plants.append(Vector2(pose.origin.x, pose.origin.z))
+		var edges: Array[ArrayMesh] = Banks.meshes(parts, _lake_height, _bank_color, plants)
+		for i: int in edges.size():
+			_tiles["ShoreEdge %d" % i] = edges[i]
+	for i: int in parts.size():
+		_drawn(parent, _tiles["ShoreEdge %d" % i], "ShoreEdge")
+	if not _tiles.has("LakeStones"):
+		_tiles["LakeStones"] = _lake_stones()
+	_drawn(parent, _tiles["LakeStones"], "LakeStones")
 
 
 static func _parts() -> Array[Rect2i]:
