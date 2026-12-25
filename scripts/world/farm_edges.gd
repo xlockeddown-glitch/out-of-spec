@@ -19,9 +19,13 @@ const FOOT_GAPS: int = 34
 const FOOT_REACH_M: float = 0.75
 ## [PLACEHOLDER] Boulder groups along the edge: one for each such length.
 const GROUP_STEP_M: float = 4.0
+## [PLACEHOLDER] Half width where loose soil and chips gather at the foot of a boulder.
+const SKIRT_FROM_M: float = 1.4
 ## [PLACEHOLDER] Loose pebbles on the last stretch before the edge: one place for each such length, and how deep it is.
 const STRAY_STEP_M: float = 3.2
 const STRAY_DEEP_M: float = 13.0
+## [PLACEHOLDER] Half width where loose soil and chips gather at the foot of a boulder.
+const SKIRT_FROM_M: float = 1.4
 ## [PLACEHOLDER] Loose pebbles on the open ground of two bare biomes: how many are tried, and how far from its middle.
 const STONY: Dictionary[StringName, int] = {&"basalt_ridge": 130, &"frost_flats": 70}
 const STONY_REACH_M: float = 48.0
@@ -47,6 +51,11 @@ static var _rock: ShaderMaterial
 
 var feet: Array[Dictionary] = []
 var boulders: Array[Dictionary] = []
+var skirts: Array[Dictionary] = []
+var _drifts: Array[Dictionary] = []
+## The camera pans and zooms without turning.
+var _projected: Dictionary[MultiMesh, PackedVector2Array] = {}
+var _turn: Basis
 var _ground: TerrainGround
 ## The cells no drift may touch, kept for the border stones (FarmBorders).
 var kept: Dictionary[Vector2i, bool] = {}
@@ -300,6 +309,8 @@ func build(world_seed: int) -> void:
 		child.free()
 	_seed = world_seed
 	_by_cell.clear()
+	_projected.clear()
+	skirts.clear()
 	var filler: Array[Dictionary] = []
 	var outer := get_node_or_null("../OuterFill") as OuterFill if get_parent() else null
 	if outer != null:
@@ -325,11 +336,40 @@ func build(world_seed: int) -> void:
 		rock["pose"] = Transform3D(lean * Basis(Vector3.UP, turn).scaled_local(rock["size"]), Vector3(at.x, bank_y(at), at.y))
 		rock["colour"] = _colour(at, 1.0)
 		rock["rock"] = rock_colour(rock["kind"], rock["tone"])
-	_feet_drawn = _draw("Feet", foot_mesh(), feet.size())
+		if rock["size"].x >= SKIRT_FROM_M:
+			_skirt(rock, skirts.size())
+	_drifts = feet + skirts
+	_feet_drawn = _draw("Feet", foot_mesh(), _drifts.size())
 	_bank_drawn = _draw("Bank", boulder_mesh(), _by_shape[0].size(), true)
 	_slabs_drawn = _draw("Slabs", slab_mesh(), _by_shape[1].size(), true)
 	_plates_drawn = _draw("Plates", plate_mesh(), _by_shape[2].size(), true)
 	_refresh()
+
+
+## [PLACEHOLDER] Three broken arcs of soil, their pebbles facing away from the stone.
+func _skirt(rock: Dictionary, index: int) -> void:
+	var size: Vector3 = rock["size"]
+	var wide := Vector2(size.x, size.z * (0.48 if rock["shape"] == 1 else 0.87))
+	var start: float = TAU * _roll(_seed, index, 0, 51)
+	for i: int in 3:
+		var way := Vector2.from_angle(start + TAU * i / 3.0 + 0.45 * _roll(_seed, index, i, 52))
+		var at: Vector2 = rock["at"] + (wide * way).rotated(-rock["turn"])
+		var scale_m: float = lerpf(1.0, 1.5, _roll(_seed, index, i, 53))
+		if maxf(absf(at.x), absf(at.y)) - Terrain.HALF_M < scale_m + EDGE_CLEAR_M:
+			continue
+		var normal: Vector2 = (way / wide).rotated(-rock["turn"])
+		var face := Basis(Vector3.UP, atan2(normal.x, normal.y))
+		var pose: Transform3D = _on_bank(at, face.scaled(Vector3.ONE * scale_m))
+		skirts.append({"at": at, "pose": pose, "colour": _colour(at, 1.0)})
+
+
+## Take the slope across the footprint so that long pieces follow the bank.
+static func _on_bank(at: Vector2, basis: Basis) -> Transform3D:
+	var x := Vector2(basis.x.x, basis.x.z) * 0.5
+	var z := Vector2(basis.z.x, basis.z.z) * 0.5
+	basis.x.y = bank_y(at + x) - bank_y(at - x)
+	basis.z.y = bank_y(at + z) - bank_y(at - z)
+	return Transform3D(basis, Vector3(at.x, bank_y(at), at.y))
 
 
 ## A piece upright but with its foot along the slope of the land at `at`.
@@ -422,10 +462,24 @@ func _view() -> Array:
 
 ## Draw only the pieces in view.
 func _pack() -> void:
-	_pack_into(_feet_drawn, feet, _hidden)
+	if not _seen.is_empty() and (_projected.is_empty() or _turn != _seen[2]):
+		_turn = _seen[2]
+		_project(_feet_drawn, _drifts)
+		_project(_bank_drawn, _by_shape[0])
+		_project(_slabs_drawn, _by_shape[1])
+		_project(_plates_drawn, _by_shape[2])
+	_pack_into(_feet_drawn, _drifts, _hidden)
 	_pack_into(_bank_drawn, _by_shape[0], {})
 	_pack_into(_slabs_drawn, _by_shape[1], {})
 	_pack_into(_plates_drawn, _by_shape[2], {})
+
+
+func _project(multi: MultiMesh, pieces: Array[Dictionary]) -> void:
+	var points := PackedVector2Array()
+	for piece: Dictionary in pieces:
+		var at: Vector3 = piece["pose"].origin
+		points.append(Vector2(_turn.x.dot(at), _turn.y.dot(at)))
+	_projected[multi] = points
 
 
 ## `first` is the number the list's first piece has in `hidden`.
@@ -440,13 +494,20 @@ func _pack_into(multi: MultiMesh, all: Array[Dictionary], hidden: Dictionary, fi
 		reach = (_seen[1] as Vector2) * 0.5 + Vector2.ONE * (VIEW_MARGIN_M + VIEW_STEP_M * 0.75)
 		right = (_seen[2] as Basis).x
 		up = (_seen[2] as Basis).y
+	var points: PackedVector2Array = _projected.get(multi, PackedVector2Array())
 	var shown: int = 0
 	for i: int in all.size():
+		if not points.is_empty():
+			var delta: Vector2 = points[i] - middle
+			if absf(delta.x) > reach.x or absf(delta.y) > reach.y:
+				continue
+		elif not _seen.is_empty():
+			var at: Vector3 = all[i]["pose"].origin
+			if absf(right.dot(at) - middle.x) > reach.x or absf(up.dot(at) - middle.y) > reach.y:
+				continue
 		if hidden.has(first + i):
 			continue
 		var pose: Transform3D = all[i]["pose"]
-		if absf(right.dot(pose.origin) - middle.x) > reach.x or absf(up.dot(pose.origin) - middle.y) > reach.y:
-			continue
 		multi.set_instance_transform(shown, pose)
 		multi.set_instance_color(shown, all[i]["colour"])
 		if multi.use_custom_data:

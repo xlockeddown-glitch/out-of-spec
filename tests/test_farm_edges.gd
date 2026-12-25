@@ -186,7 +186,7 @@ func test_drawn_only_and_cheap() -> String:
 		var count: int = 0
 		for multi: MultiMesh in each:
 			count += multi.visible_instance_count * each[multi]
-		if edges._feet_drawn.visible_instance_count == edges.feet.size() or count > 30000:
+		if edges._feet_drawn.visible_instance_count == edges.feet.size() + edges.skirts.size() or count > 30000:
 			problem = "%d triangles in view at %s" % [count, at]
 	edges.free()
 	return problem
@@ -285,6 +285,10 @@ static func _set_problem(edges: FarmEdges, world_seed: int, places: Array[Vector
 		# Without a display the engine keeps no drawn places to read.
 		if DisplayServer.get_name() != "headless" and not edges._feet_drawn.get_instance_transform(slot).is_equal_approx(pose):
 			return "Seed %d draws the drift of %s elsewhere" % [world_seed, places[i]]
+		slot += 1
+	for skirt: Dictionary in edges.skirts:
+		if DisplayServer.get_name() != "headless" and not edges._feet_drawn.get_instance_transform(slot).is_equal_approx(skirt["pose"]):
+			return "Seed %d draws the skirt of %s elsewhere" % [world_seed, skirt["at"]]
 		slot += 1
 	if edges._feet_drawn.visible_instance_count != slot:
 		return "Seed %d draws %d drifts, expected %d" % [world_seed, edges._feet_drawn.visible_instance_count, slot]
