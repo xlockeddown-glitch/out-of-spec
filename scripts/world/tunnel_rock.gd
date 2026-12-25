@@ -304,6 +304,14 @@ func _is_drawn(cell: Vector2i) -> bool:
 	return false
 
 
+## The same, but each cell is only worked out once: the edge asks for its neighbors too, and the
+## 25 tiles of each add up when a cave opens.
+func _drawn_once(cell: Vector2i, known: Dictionary[Vector2i, bool]) -> bool:
+	if not known.has(cell):
+		known[cell] = _is_drawn(cell)
+	return known[cell]
+
+
 ## True if tall rock here would hide the floor behind it from the camera.
 func _hides_floor(cell: Vector2i) -> bool:
 	for y: int in range(-2, 1):
@@ -385,6 +393,7 @@ func _build_blocks() -> void:
 	var front: Dictionary[int, Color] = {}  # a block at the edge toward the camera: how it sags
 	var hanging: Array[Transform3D] = []
 	var hangs_from: PackedInt32Array = []
+	var drawn: Dictionary[Vector2i, bool] = {}
 	var magma: Array[Transform3D] = []
 	var magma_colors: Array[Color] = []
 	var half: float = CELL_M * 0.5
@@ -395,15 +404,15 @@ func _build_blocks() -> void:
 			if kind == "~":
 				if (x + y) % 2 == 0:
 					_add_light(at(cell) + Vector3.UP * 1.5, AMBER, 1.6, 8.0)
-			if kind == "#" and not _is_drawn(cell):
+			if kind == "#" and not _drawn_once(cell, drawn):
 				continue
 			if seams != null and kind == "#" and _hash(x + 19, y + 73) < 0.38:
 				for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
 					if tile(cell + side) == "." and cell + side != ZoneDepth.UP_CELL:
 						_bloom(at(cell) + Vector3(side.x, 0, side.y) * 1.82, 0.46 + _hash(x, y) * 0.28, seams)
 						break
-			var out_x: bool = cute and kind == "#" and not _is_drawn(cell + Vector2i.RIGHT)
-			var out_z: bool = cute and kind == "#" and not _is_drawn(cell + Vector2i.DOWN)
+			var out_x: bool = cute and kind == "#" and not _drawn_once(cell + Vector2i.RIGHT, drawn)
+			var out_z: bool = cute and kind == "#" and not _drawn_once(cell + Vector2i.DOWN, drawn)
 			for east: int in 2:
 				for south: int in 2:
 					var part: Vector3 = at(cell) + Vector3((east - 0.5) * half, 0.0, (south - 0.5) * half)
