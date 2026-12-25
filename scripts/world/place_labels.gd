@@ -39,7 +39,7 @@ static func entries() -> Array[Dictionary]:
 	out.append({"name": "BRAM'S STALL", "at": StationLayout.site_at(StationLayout.BRAM_BAY_STOP), "height_m": HEIGHT_M})
 	out.append({"name": "RIVER PUMP", "at": RiverPumpSite.HOUSE_AT, "height_m": HEIGHT_M})
 	out.append({"name": DOME_NAME, "at": DOME_AT + DOME_FRONT, "height_m": DOME_HEIGHT_M})
-	# Over the plaza's middle, not its sign: the sign stands elsewhere in the cute look, the middle doesn't.
+	# Over the plaza's middle, not its sign: the sign stands at the rim, wherever the drawn paths leave room.
 	for plaza: Dictionary in StationLayout.plazas():
 		out.append({"name": String(plaza.get("name", "")).to_upper(), "at": StationLayout.point(plaza.get("at")), "height_m": PLAZA_HEIGHT_M})
 	return out

@@ -14,11 +14,11 @@ const SKY_COLOR := Color(0.84, 0.76, 0.67)
 const DUST_COLOR := Color(0.62, 0.54, 0.46)
 const BEAM_RADIUS_M: float = 0.85
 const BEAM_HEIGHT_M: float = TunnelRock.ARCH_HIGH_M
-const BEAM_ALPHA: float = 0.16
-const POOL_ALPHA: float = 0.45
-const POOL_HEIGHT_M: float = 0.04
-## Pale rubble ring around the hole, in metres [PLACEHOLDER].
-const RUBBLE_COUNT: int = 6
+const BEAM_ALPHA: float = 0.62
+const POOL_ALPHA: float = 0.42
+## Pale rubble around the hole, in meters [PLACEHOLDER]. A group is its bearing in degrees, its
+## place as a share of the radius, and how many stones it has.
+const RUBBLE_GROUPS: Array[Vector3] = [Vector3(20, 1.0, 5), Vector3(118, 1.12, 3), Vector3(205, 0.95, 6), Vector3(292, 1.1, 2)]
 const RUBBLE_RADIUS_M: float = 1.15
 const RUBBLE_SIZE_M: float = 0.16
 
@@ -86,8 +86,8 @@ static func position(layout_data: Dictionary, world_seed: int, zone: String, dep
 	return TunnelRock.at(chosen)
 
 
-## A pale shaft of sky from the floor to the roof, a faint pool of light, and a
-## ring of rubble under the hole. No collision and no Light3D: the depth's light
+## A pale shaft of sky from the floor to the roof, a soft pool of light, and
+## loose rubble under the hole. No collision and no Light3D: the depth's light
 ## budget is already spent, so the pool is unshaded (self-lit) only.
 static func build(parent: Node3D, at: Vector3) -> Node3D:
 	var skylight := Node3D.new()
@@ -95,38 +95,21 @@ static func build(parent: Node3D, at: Vector3) -> Node3D:
 	skylight.position = at
 	parent.add_child(skylight)
 
-	var beam_mat := StandardMaterial3D.new()
-	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	beam_mat.albedo_color = Color(SKY_COLOR, BEAM_ALPHA)
-	var beam := TunnelLook.part(
-		TunnelLook.cylinder(BEAM_RADIUS_M, BEAM_HEIGHT_M),
-		Vector3.UP * BEAM_HEIGHT_M * 0.5, beam_mat
-	)
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	skylight.add_child(beam)
-
-	var pool_mat := StandardMaterial3D.new()
-	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pool_mat.albedo_color = Color(SKY_COLOR, POOL_ALPHA)
-	var pool := TunnelLook.part(
-		TunnelLook.cylinder(BEAM_RADIUS_M * 0.9, POOL_HEIGHT_M),
-		Vector3.UP * (POOL_HEIGHT_M * 0.5), pool_mat
-	)
-	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	skylight.add_child(pool)
-
-	var dust: Material = TunnelLook.flat_mat(DUST_COLOR)
-	for index: int in RUBBLE_COUNT:
-		var angle: float = TAU * float(index) / float(RUBBLE_COUNT)
-		var chip := TunnelLook.part(
-			TunnelLook.box(Vector3(RUBBLE_SIZE_M, RUBBLE_SIZE_M * 0.6, RUBBLE_SIZE_M * 0.8)),
-			Vector3(cos(angle) * RUBBLE_RADIUS_M, RUBBLE_SIZE_M * 0.3, sin(angle) * RUBBLE_RADIUS_M),
-			dust,
-			Vector3(0.0, rad_to_deg(angle), 8.0)
-		)
-		chip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		skylight.add_child(chip)
+	SkyShaft.add_to(skylight, SKY_COLOR.lightened(0.35), BEAM_RADIUS_M, BEAM_HEIGHT_M, BEAM_ALPHA, POOL_ALPHA, 12)
+	var rubble: MeshInstance3D = RoundKit.node(skylight, "Rubble", "lava_skylight_rubble", _rubble)
+	rubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return skylight
+
+
+## Rounded stones that fell with the roof, in loose groups: a big one, and smaller ones against it.
+static func _rubble(kit: RoundKit) -> void:
+	for group: Vector3 in RUBBLE_GROUPS:
+		var way: float = deg_to_rad(group.x)
+		var middle := Vector3(cos(way), 0, sin(way)) * RUBBLE_RADIUS_M * group.y
+		for i: int in int(group.z):
+			var pick: float = fposmod(sin(group.x + i * 12.9) * 4375.85, 1.0)
+			var size: float = RUBBLE_SIZE_M * (2.3 if i == 0 else 0.75 + 0.9 * pick)
+			var beside: float = way + TAU * (i / group.z + 0.2 * pick)
+			var out: Vector3 = Vector3(cos(beside), 0, sin(beside)) * (0.0 if i == 0 else 0.17 + 0.13 * pick + size * 0.3)
+			var tone: Color = DUST_COLOR.darkened(0.22 * pick) if i % 2 == 0 else DUST_COLOR.lightened(0.14 * pick)
+			kit.ball(Vector3(size, size * 0.72, size * 0.84), tone, middle + out + Vector3.UP * size * 0.24, Vector3(12.0 * pick, pick * 300.0, 9.0), 9)

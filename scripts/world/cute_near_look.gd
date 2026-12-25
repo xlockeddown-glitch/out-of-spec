@@ -8,6 +8,7 @@ const MODELS: String = "res://assets/voxels_cute/%s.glb"
 const POST_HEIGHT_M: float = 3.0
 
 const Shore = preload("res://scripts/world/water_edges.gd")
+const Banks = preload("res://scripts/world/water_banks.gd")
 
 ## The pool's outline is worked out in this many directions.
 const TURNS: int = 96
@@ -22,6 +23,12 @@ const CLEAR_M: float = 1.75
 const SAND := Color("#D39F60")
 const WET := Color("#94583B")
 const GROUND := Color("#AD6346")
+## The pond's lip of earth: how high at most, and how far it reaches in over the water at most.
+const POND_LIP_M: float = 0.27
+const POND_REACH_M: float = 0.5
+const POND_LIP := Color("#DDB283")
+const POND_BACK := Color("#8A4C3B")
+const POND_DAMP := Color("#7F4335")
 const SHALLOW := Color("#459FA2")
 const DEEP := Color("#236C80")
 
@@ -33,27 +40,7 @@ const SPRING_RINGS: int = 11
 const SPRING_WATER_RINGS: int = 4
 const SPRING_STONES: Array[int] = [8, 37, 62, 80]
 
-const WATER_CODE: String = """
-shader_type spatial;
-render_mode specular_disabled;
-varying float shore_m;
-varying vec2 spot;
-void vertex() {
-	shore_m = UV.x;
-	spot = VERTEX.xz;
-}
-void fragment() {
-	float wobble = 0.05 * sin(spot.x * 2.1 + TIME * 0.5) + 0.05 * sin(spot.y * 2.7 - TIME * 0.4);
-	float foam = 1.0 - smoothstep(0.10, 0.17, shore_m + wobble * 0.6);
-	float swell = sin(spot.x * 0.9 + spot.y * 1.7 + 0.6 * sin(spot.x * 0.7 - TIME * 0.2) + TIME * 0.25);
-	float glint = smoothstep(0.965, 0.99, swell) * smoothstep(0.4, 1.0, shore_m);
-	ALBEDO = mix(COLOR.rgb * (1.0 + 0.05 * swell), vec3(0.78, 0.9, 0.86), max(foam * 0.85, glint * 0.14));
-	ROUGHNESS = 1.0;
-}
-"""
-
 static var _meshes: Dictionary[StringName, Mesh] = {}
-static var _water_look: ShaderMaterial
 static var _sand_look: StandardMaterial3D
 
 
@@ -221,13 +208,9 @@ static func _spring(at: Vector3) -> MeshInstance3D:
 	return spring
 
 
-## The rippling look of still water, one for the ford and the spring.
+## The look of still water, one for the ford and the spring, and the river's own.
 static func _water() -> ShaderMaterial:
-	if _water_look == null:
-		_water_look = ShaderMaterial.new()
-		_water_look.shader = Shader.new()
-		_water_look.shader.code = WATER_CODE
-	return _water_look
+	return RiverLook.water_look()
 
 
 ## A bank's sand, which thins out into the ground. Both banks share it.
@@ -286,9 +269,11 @@ static func shoreline() -> PackedFloat32Array:
 	return shore
 
 
-static func _rings(rings: int, point: Callable) -> ArrayMesh:
+static func _rings(rings: int, point: Callable, lapped: bool = false) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if lapped:
+		tool.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 	for ring: int in rings + 1:
 		for turn: int in TURNS:
 			point.call(tool, ring, turn)
@@ -311,16 +296,33 @@ static func _bank_m(at: Vector2, from_m: float, gust: Vector2) -> float:
 		lie = maxf(lie, _ground_m(at + Vector2.from_angle(TAU * side / 8.0) * 0.1))
 	lie += BANK_LIFT_M
 	# Close the gap under the sheet before its last edge, even on the low stretches.
-	var level := Terrain.WASH_LEVEL_M + WATER_LIFT_M + 0.017 + minf(from_m, 0.5) * 0.29
+	var level := Terrain.WASH_LEVEL_M + WATER_LIFT_M + 0.017 + minf(from_m + pond_reach_m(gust), 0.5) * 0.29
 	lie = maxf(lie, lerpf(level, lie, smoothstep(0.34, 1.0, from_m)))
-	var ridge := from_m - 0.23 * gust.y
-	var tongue := lerpf(0.22, 1.75, gust.y * gust.y)
-	return lie + 0.14 * gust.x * smoothstep(-0.56, 0.03, ridge) * (1.0 - smoothstep(0.05, tongue, ridge))
+	# Up from the water in a round slope, then down again behind in a short steep one.
+	var crest := _pond_crest_m(gust)
+	if from_m > crest + 0.5:
+		return lie
+	var high := lerpf(0.07, POND_LIP_M, gust.x)
+	return lie + high * smoothstep(-pond_reach_m(gust), crest, from_m) * (1.0 - smoothstep(crest + 0.08, crest + 0.5, from_m))
+
+
+## How far the pond's bank reaches in over the water on a spoke: small bars and bites.
+static func pond_reach_m(gust: Vector2) -> float:
+	return POND_REACH_M * smoothstep(0.3, 1.0, gust.y)
+
+
+static func _pond_crest_m(gust: Vector2) -> float:
+	return 0.36 + 0.3 * gust.y
 
 
 ## Smooth water and the sandy bank round it, for Ford in the cute look.
 static func add_pool(parent: Node3D) -> void:
 	var shore: PackedFloat32Array = shoreline()
+	# Both ends of the wrap sample the same wind field. Hold it along each spoke.
+	var wind: Array[Vector2] = []
+	for turn: int in TURNS:
+		var edge := Terrain.WASH_AT + _way(turn) * shore[turn]
+		wind.append(Vector2(Shore.wind(edge * 0.79), Shore.wind(edge * 0.57 + Vector2(9, 4))))
 	var water: ArrayMesh = _rings(WATER_RINGS, func(tool: SurfaceTool, ring: int, turn: int) -> void:
 		var share: float = float(ring) / WATER_RINGS
 		var reach: Vector2 = _way(turn) * shore[turn]
@@ -328,36 +330,38 @@ static func add_pool(parent: Node3D) -> void:
 		var shore_m: float = reach.length() * (1.0 - share)
 		tool.set_uv(Vector2(shore_m, 0.0))
 		tool.set_color(SHALLOW.lerp(DEEP, smoothstep(0.2, 2.2, shore_m)).srgb_to_linear())
-		tool.add_vertex(Vector3(at.x, Terrain.WASH_LEVEL_M + WATER_LIFT_M, at.y)))
+		tool.set_custom(0, Color(pond_reach_m(wind[turn]) if shore_m < 2.0 else 0.0, 0.0, 0.0))
+		tool.add_vertex(Vector3(at.x, Terrain.WASH_LEVEL_M + WATER_LIFT_M, at.y)), true)
 	water.surface_set_material(0, _water())
 	var pool: MeshInstance3D = _drawn(water, "Water")
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(pool)
 
-	# Both ends of the wrap sample the same wind field. Hold it along each spoke.
-	var wind: Array[Vector2] = []
-	for turn: int in TURNS:
-		var edge := Terrain.WASH_AT + _way(turn) * shore[turn]
-		wind.append(Vector2(Shore.wind(edge * 0.79), Shore.wind(edge * 0.57 + Vector2(9, 4))))
 	var bank: ArrayMesh = _rings(BANK_RINGS, func(tool: SurfaceTool, ring: int, turn: int) -> void:
 		var share: float = float(ring) / BANK_RINGS
 		var way: Vector2 = _way(turn)
-		# The sand starts under the water and follows the ground up out of it.
-		var out: float = lerpf(shore[turn] * 0.75, Terrain.WASH_REACH + 0.25, pow(share, 1.5))
+		# The sand starts under the water, also where it reaches in, and follows the ground up out of it.
+		var start: float = minf(shore[turn] * 0.75, shore[turn] - (pond_reach_m(wind[turn]) + 0.35) / way.length())
+		var out: float = lerpf(start, Terrain.WASH_REACH + 0.25, pow(share, 1.5))
 		var at: Vector2 = Terrain.WASH_AT + way * out
 		var from_m: float = way.length() * (out - shore[turn])
 		var gust: Vector2 = wind[turn]
-		var wet := lerpf(0.12, 0.38, gust.x)
-		var tongue := lerpf(0.22, 1.75, gust.y * gust.y)
-		var colour := WET.lerp(SAND, smoothstep(-0.07, wet, from_m))
-		# Sand thins out in patches, not in an even glow.
-		var worn := from_m + 1.1 * (Shore.wind(at * 1.3) - 0.5) * smoothstep(0.1, 0.5, from_m)
-		colour = colour.lerp(GROUND, smoothstep(tongue - 0.15, tongue + 0.3, worn))
-		colour = colour.darkened(0.16 * Shore.wind(at * 2.1 + Vector2(5, 1)) * smoothstep(0.2, 0.5, from_m))
-		colour.a = 1.0 - smoothstep(0.75, 1.0, share)
-		tool.set_color(colour)
-		# Kept for settle_bank, which clears and restores the colour's own.
-		tool.set_uv(Vector2(colour.a, 0.0))
+		var reach := pond_reach_m(gust)
+		var crest := _pond_crest_m(gust)
+		var color := WET
+		if from_m < crest + 0.7:
+			var lip := POND_LIP.darkened(0.12 * Shore.wind(at * 2.1 + Vector2(5, 1)))
+			color = WET.darkened(0.12).lerp(lip, smoothstep(-reach + 0.03, lerpf(-reach, crest, 0.7), from_m))
+			# The back of the lip lies in its own shade, and the ground round it is damp in uneven patches.
+			color = color.lerp(POND_BACK, smoothstep(crest + 0.04, crest + 0.34, from_m))
+		if from_m > crest + 0.36:
+			var worn := from_m - crest + 1.3 * (Shore.wind(at * 1.1) - 0.5)
+			var damp := POND_DAMP.lerp(GROUND, smoothstep(0.35, 2.0, worn))
+			color = color.lerp(damp, smoothstep(crest + 0.36, crest + 0.7, from_m))
+		color.a = 1.0 - smoothstep(0.75, 1.0, share)
+		tool.set_color(color)
+		# Kept for settle_bank, which clears and restores the color's own.
+		tool.set_uv(Vector2(color.a, 0.0))
 		tool.add_vertex(Vector3(at.x, _bank_m(at, from_m, gust), at.y)))
 	bank.surface_set_material(0, _sand())
 	var beach: MeshInstance3D = _drawn(bank, "Bank")
@@ -383,6 +387,12 @@ static func add_pool(parent: Node3D) -> void:
 	var drawing := _drawn(stones.mesh(), "PondStones")
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(drawing)
+
+	var growth: ArrayMesh = Banks.growth([4, 14, 33, 37, 52, 63, 67, 78, 91], func(turn: int, from_m: float) -> Vector3:
+		var way: Vector2 = _way(turn)
+		var at: Vector2 = Terrain.WASH_AT + way * (shore[turn] + from_m / way.length())
+		return Vector3(at.x, _bank_m(at, from_m, wind[turn]), at.y))
+	parent.add_child(_drawn(growth, "PondGrass"))
 
 
 ## Clears the bank where the ground under it has been dug or levelled, so no sand hangs over a

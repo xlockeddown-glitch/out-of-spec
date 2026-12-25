@@ -20,7 +20,6 @@ const MOON_FLOOR: float = 0.40
 
 ## Whose pass dims this sun: the camp, or a standing stone 10 to 24 km away (UmbraStonePlace).
 var post: int = UmbraSky.CAMP
-var _cute: bool = CuteLook.enabled()
 var _dawn_hour: float
 var _dusk_hour: float
 var _dawn_yaw_deg: float
@@ -28,13 +27,10 @@ var _dusk_yaw_deg: float
 var _min_elevation_deg: float
 var _max_elevation_deg: float
 var _twilight_hours: float
-## Slice 315 season sky: the scene's own colours (winter), and the season last written.
+## The scene's own sky colors, put back on exit.
 var _default_sky_top: Color
 var _default_sky_horizon: Color
 var _has_default_sky: bool = false
-var _sky_season: StringName = &""
-var _sky_top_written: Color
-var _sky_horizon_written: Color
 
 
 func _ready() -> void:
@@ -98,7 +94,7 @@ func _process(_delta: float) -> void:
 			fposmod(_dawn_hour - hour, GameClock.HOURS_PER_DAY))
 		light_color = COLOR_LOW_SUN.lerp(COLOR_MOON, clampf(hours_into_night / _twilight_hours, 0.0, 1.0))
 
-	if _cute and is_day:
+	if is_day:
 		light_color = light_color.lerp(CuteLook.SUN, daylight * 0.5)
 
 	if environment_node and environment_node.environment:
@@ -106,16 +102,16 @@ func _process(_delta: float) -> void:
 		var level: float = lerpf(min_ambient, 1.0, daylight) * share
 		env.background_energy_multiplier = level
 		env.ambient_light_energy = level
-	_update_season_sky()
+	_update_sky()
 
 
 ## The sky material is shared with the packed scene: put the scene's own colours back on exit
-## so a reload never captures a past season as the winter default.
+## so a reload never takes the colors written here for the scene's own.
 func _exit_tree() -> void:
 	var sky_material: ProceduralSkyMaterial = _sky_material()
 	if not _has_default_sky or sky_material == null:
 		return
-	# StormLook may restore its saved (season) colours as it leaves too: put ours back after it.
+	# StormLook may restore its saved colours as it leaves too: put ours back after it.
 	var top: Color = _default_sky_top
 	var horizon: Color = _default_sky_horizon
 	var restore := func() -> void:
@@ -134,30 +130,15 @@ func _sky_material() -> ProceduralSkyMaterial:
 	return environment_node.environment.sky.sky_material as ProceduralSkyMaterial
 
 
-## Sets the sky to the season's colours (winter: the scene's own). Writes only when the season
-## changed or someone else (StormLook restoring after a storm) changed the colours since.
-## Leaves the sky alone on a storm day: StormLook owns it then.
-func _update_season_sky() -> void:
-	if not _has_default_sky:
+## Keeps the sky in its year-round colors, also after someone else (StormLook restoring after a storm)
+## changed them. Leaves the sky alone while a storm look holds it: before it does (a storm day entered
+## fresh) these go on first, so the storm tint always starts from them.
+func _update_sky() -> void:
+	if not _has_default_sky or StormLook.sky_held:
 		return
 	var sky_material: ProceduralSkyMaterial = _sky_material()
 	if sky_material == null:
 		return
-	# While a storm look holds the sky it owns it; before it does (a storm day entered
-	# fresh) the season sky goes on first, so the storm tint always starts from it.
-	if StormLook.sky_held:
-		_sky_season = &""
-		return
-	var season: StringName = EnvScatter.season_for_day(GameClock.get_day_index())
-	if season == _sky_season and sky_material.sky_top_color == _sky_top_written \
-			and sky_material.sky_horizon_color == _sky_horizon_written:
-		return
-	var sky: Dictionary = EnvScatter.sky_season(season)
-	_sky_top_written = sky.get(&"sky_top", _default_sky_top)
-	_sky_horizon_written = sky.get(&"sky_horizon", _default_sky_horizon)
-	if _cute:
-		_sky_top_written = CuteLook.SKY
-		_sky_horizon_written = CuteLook.HORIZON
-	sky_material.sky_top_color = _sky_top_written
-	sky_material.sky_horizon_color = _sky_horizon_written
-	_sky_season = season
+	if sky_material.sky_top_color != CuteLook.SKY or sky_material.sky_horizon_color != CuteLook.HORIZON:
+		sky_material.sky_top_color = CuteLook.SKY
+		sky_material.sky_horizon_color = CuteLook.HORIZON

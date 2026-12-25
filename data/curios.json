@@ -1,5 +1,5 @@
 {
-  "_note": "Returns Mountain and the Prove-It Bench (CurioCase), slice 429. Every word and every number here is a [PLACEHOLDER].",
+  "_note": "Returns Mountain and the Prove-It Bench (CurioCase), slice 429. The words were finished in slice 678; every number here is still a [PLACEHOLDER].",
   "finds_per_day": 6,
   "carry_limit": 3,
   "shelf_size": 12,
@@ -21,11 +21,11 @@
       "resolution": 0.01,
       "tolerance": 0.02,
       "claims": {
-        "plain": { "value": 0.5, "words": "[PLACEHOLDER] Repeats to %s °C. Probably!" },
-        "handy": { "value": 0.2, "words": "[PLACEHOLDER] Repeats to %s °C. Every time!" },
-        "swanky": { "value": 0.1, "words": "[PLACEHOLDER] REPEATS TO %s °C! Chefs weep!" },
-        "outrageous": { "value": 0.05, "words": "[PLACEHOLDER] REPEATS TO %s °C!! Feel a thought warm up!!" },
-        "preposterous": { "value": 0.02, "words": "[PLACEHOLDER] REPEATS TO %s °C!!! KNOWS THE WEATHER BEFORE THE WEATHER DOES!!!" }
+        "plain": { "value": 0.5, "words": "Repeats to %s °C. Probably!" },
+        "handy": { "value": 0.2, "words": "Repeats to %s °C. Every time!" },
+        "swanky": { "value": 0.1, "words": "REPEATS TO %s °C! Chefs weep!" },
+        "outrageous": { "value": 0.05, "words": "REPEATS TO %s °C!! Feel a thought warm up!!" },
+        "preposterous": { "value": 0.02, "words": "REPEATS TO %s °C!!! KNOWS THE WEATHER BEFORE THE WEATHER DOES!!!" }
       }
     },
     "scale": {
@@ -36,11 +36,11 @@
       "resolution": 0.001,
       "tolerance": 0.0006,
       "claims": {
-        "plain": { "value": 0.05, "words": "[PLACEHOLDER] Steady to %s g. Good enough for soup!" },
-        "handy": { "value": 0.02, "words": "[PLACEHOLDER] Steady to %s g. Weighs a stamp!" },
-        "swanky": { "value": 0.01, "words": "[PLACEHOLDER] STEADY TO %s g! Weighs a promise!" },
-        "outrageous": { "value": 0.005, "words": "[PLACEHOLDER] STEADY TO %s g!! Weighs a rumor!!" },
-        "preposterous": { "value": 0.002, "words": "[PLACEHOLDER] STEADY TO %s g!!! WEIGHS YOUR DOUBTS AND FINDS THEM LIGHT!!!" }
+        "plain": { "value": 0.05, "words": "Steady to %s g. Good enough for soup!" },
+        "handy": { "value": 0.02, "words": "Steady to %s g. Weighs a stamp!" },
+        "swanky": { "value": 0.01, "words": "STEADY TO %s g! Weighs a promise!" },
+        "outrageous": { "value": 0.005, "words": "STEADY TO %s g!! Weighs a rumor!!" },
+        "preposterous": { "value": 0.002, "words": "STEADY TO %s g!!! WEIGHS YOUR DOUBTS AND FINDS THEM LIGHT!!!" }
       }
     },
     "clock": {
@@ -51,11 +51,11 @@
       "resolution": 1.44,
       "tolerance": 0.2,
       "claims": {
-        "plain": { "value": 60.0, "words": "[PLACEHOLDER] Steady to %s s a day. Roughly on time!" },
-        "handy": { "value": 30.0, "words": "[PLACEHOLDER] Steady to %s s a day. Never miss lunch!" },
-        "swanky": { "value": 15.0, "words": "[PLACEHOLDER] STEADY TO %s s A DAY! Trains set themselves by it!" },
-        "outrageous": { "value": 5.0, "words": "[PLACEHOLDER] STEADY TO %s s A DAY!! The sun checks with us!!" },
-        "preposterous": { "value": 0.0000273785, "never": true, "words": "[PLACEHOLDER] LOSES 1 SECOND IN 100 YEARS!!! ASK ANYONE IN 100 YEARS!!!" }
+        "plain": { "value": 60.0, "words": "Steady to %s s a day. Roughly on time!" },
+        "handy": { "value": 30.0, "words": "Steady to %s s a day. Never miss lunch!" },
+        "swanky": { "value": 15.0, "words": "STEADY TO %s s A DAY! Trains set themselves by it!" },
+        "outrageous": { "value": 5.0, "words": "STEADY TO %s s A DAY!! The sun checks with us!!" },
+        "preposterous": { "value": 0.0000273785, "never": true, "words": "LOSES 1 SECOND IN 100 YEARS!!! ASK ANYONE IN 100 YEARS!!!" }
       }
     },
     "noisemaker": {
@@ -66,90 +66,90 @@
       "resolution": 0.1,
       "tolerance": 0.1,
       "claims": {
-        "plain": { "value": 80.0, "words": "[PLACEHOLDER] A full %s dB at 1 m. Wakes the goat!" },
-        "handy": { "value": 90.0, "words": "[PLACEHOLDER] A full %s dB at 1 m. Wakes the street!" },
-        "swanky": { "value": 100.0, "words": "[PLACEHOLDER] A FULL %s dB AT 1 m! Wakes the town!" },
-        "outrageous": { "value": 110.0, "words": "[PLACEHOLDER] A FULL %s dB AT 1 m!! Wakes Mars!!" },
-        "preposterous": { "value": 140.0, "never": true, "words": "[PLACEHOLDER] A FULL %s dB AT 1 m!!! HEARD LAST WEEK!!!" }
+        "plain": { "value": 80.0, "words": "A full %s dB at 1 m. Wakes the goat!" },
+        "handy": { "value": 90.0, "words": "A full %s dB at 1 m. Wakes the street!" },
+        "swanky": { "value": 100.0, "words": "A FULL %s dB AT 1 m! Wakes the town!" },
+        "outrageous": { "value": 110.0, "words": "A FULL %s dB AT 1 m!! Wakes Mars!!" },
+        "preposterous": { "value": 140.0, "never": true, "words": "A FULL %s dB AT 1 m!!! HEARD LAST WEEK!!!" }
       }
     }
   },
   "tests": {
     "two_baths": {
-      "name": "[PLACEHOLDER] Two baths",
-      "asks": "[PLACEHOLDER] In ice (true %s °C) it reads %s °C. In the warm bath (true %s °C) it reads %s °C. In the third bath it reads %s °C, and when dipped again %s °C. What is the third bath's true temperature, in °C?",
-      "mistakes": { "offset_only": "[PLACEHOLDER] Does a fixed error grow?" },
-      "general": "[PLACEHOLDER] From ice to the warm bath it climbed from %s °C to %s °C while the truth climbed %s °C. How many shown degrees is one true degree?"
+      "name": "Two baths",
+      "asks": "In ice (true %s °C) it reads %s °C. In the warm bath (true %s °C) it reads %s °C. In the third bath it reads %s °C, and when dipped again %s °C. Going by the first dip, what is the third bath's true temperature, in °C?",
+      "mistakes": { "offset_only": "You took off the error it has in ice. Is it off by just as much in the warm bath?" },
+      "general": "From ice to the warm bath it climbed from %s °C to %s °C while the truth climbed %s °C. How many shown degrees is one true degree?"
     },
     "five_weighings": {
-      "name": "[PLACEHOLDER] Five weighings",
-      "asks": "[PLACEHOLDER] Five weighings of the %s g mass: %s g. What is the scale's bias, in g?",
-      "mistakes": { "largest": "[PLACEHOLDER] One weighing is one opinion. What do all five say together?" },
-      "general": "[PLACEHOLDER] The five readings run from %s g to %s g, and the mass is %s g. Take their mean, then take the mass away."
+      "name": "Five weighings",
+      "asks": "Five weighings of the %s g mass: %s g. What is the scale's bias, in g?",
+      "mistakes": { "largest": "One weighing is one opinion. What do all five say together?" },
+      "general": "The five readings run from %s g to %s g, and the mass is %s g. Take their mean, then take the mass away."
     },
     "two_runs": {
-      "name": "[PLACEHOLDER] Two runs",
-      "asks": "[PLACEHOLDER] Two runs of %s s against relay time. It gained %s s, then %s s. How many seconds does it gain a day?",
-      "mistakes": { "per_run": "[PLACEHOLDER] That is what one run gains. How many runs of that length fit in a day?" },
-      "general": "[PLACEHOLDER] It gained %s s and %s s in runs of %s s. Take the mean, then scale it up to the %s s of a day."
+      "name": "Two runs",
+      "asks": "Two runs of %s s against relay time. It gained %s s, then %s s. (A minus sign means it lost time.) How many seconds does it gain a day, on average?",
+      "mistakes": { "per_run": "That is what one run gains. How many runs of that length fit in a day?" },
+      "general": "It gained %s s and %s s in runs of %s s. Take the mean, then scale it up to the %s s of a day."
     },
     "meter": {
-      "name": "[PLACEHOLDER] The meter and the calibrator",
-      "asks": "[PLACEHOLDER] The meter reads %s dB from the %s dB calibrator, and %s dB from the gadget at 1 m. What is the gadget's real level, in dB?",
-      "mistakes": { "added": "[PLACEHOLDER] The meter reads high or low by a fixed amount. You put that error on twice: take it off." },
-      "general": "[PLACEHOLDER] The meter showed %s dB for a true %s dB. Whatever it is wrong by there, it is wrong by here."
+      "name": "The meter and the calibrator",
+      "asks": "The meter reads %s dB from the %s dB calibrator, and %s dB from the gadget at 1 m. What is the gadget's real level, in dB?",
+      "mistakes": { "added": "The meter reads high or low by a fixed amount. You put that error on twice: take it off." },
+      "general": "The meter showed %s dB for a true %s dB. Whatever it is wrong by there, it is wrong by here."
     }
   },
   "bench": {
-    "title": "[PLACEHOLDER] Prove-It Bench",
-    "boasts": "[PLACEHOLDER] %s Boasts   /   %s left today   /   Proudly worth nothing!",
-    "close": "[PLACEHOLDER] Close",
-    "waiting": "[PLACEHOLDER] Untested",
-    "empty": "[PLACEHOLDER] Got room for a gadget? Dig one out of Returns Mountain!",
-    "box": "[PLACEHOLDER] %s %s",
-    "carrier": "[PLACEHOLDER] Carried by %s",
-    "choose": "[PLACEHOLDER] Which test fits this gadget?",
-    "ice": "[PLACEHOLDER] Ice",
-    "warm": "[PLACEHOLDER] Warm bath",
-    "third": "[PLACEHOLDER] Third bath",
-    "again": "[PLACEHOLDER] Again",
-    "relay": "[PLACEHOLDER] Relay time",
-    "run": "[PLACEHOLDER] Run %s",
-    "reference": "[PLACEHOLDER] Calibrator",
-    "gadget": "[PLACEHOLDER] Gadget",
-    "wheels": "[PLACEHOLDER] Type a number or turn the wheels. Left and right pick one. Up and down turn it.",
-    "cost": "[PLACEHOLDER] A wrong answer costs %s hour.",
-    "prove": "[PLACEHOLDER] PROVE IT",
-    "next": "[PLACEHOLDER] Next gadget",
-    "gone": "[PLACEHOLDER] That gadget moved on. The bench is all yours.",
-    "otto_box": "[PLACEHOLDER] Otto's box: %s",
-    "quest_note": "[PLACEHOLDER] This one is Otto's. It takes no room in your bag and earns no Boasts.",
-    "read_baths": "[PLACEHOLDER] Read it in both baths",
-    "baths_need": "[PLACEHOLDER] Two baths, two numbers. Give the Whisperer a dip in each.",
-    "baths_done": "[PLACEHOLDER] Ice bath (true %s °C): reads %s °C. Warm bath (true %s °C): reads %s °C.",
-    "gray_locked": "[PLACEHOLDER] Still taped shut. Test the scale and the clock first.",
-    "pin_shelf": "[PLACEHOLDER] Pin its Truth Stamp on the Brag Shelf",
-    "quest_empty": "[PLACEHOLDER] That is all of Otto's boxes for now. Ask Otto what comes next.",
-    "pinned": "[PLACEHOLDER] Pinned! It's on the Brag Shelf, handwriting and all."
+    "title": "Prove-It Bench",
+    "boasts": "%s Boasts   /   %s left today   /   Proudly worth nothing!",
+    "close": "Close",
+    "waiting": "Untested",
+    "empty": "Got room for a gadget? Dig one out of Returns Mountain!",
+    "box": "%s %s",
+    "carrier": "Carried by %s",
+    "choose": "Which test fits this gadget?",
+    "ice": "Ice",
+    "warm": "Warm bath",
+    "third": "Third bath",
+    "again": "Again",
+    "relay": "Relay time",
+    "run": "Run %s",
+    "reference": "Calibrator",
+    "gadget": "Gadget",
+    "wheels": "Type a number or turn the wheels. Left and right pick one. Up and down turn it.",
+    "cost": "A wrong answer costs %s hour.",
+    "prove": "PROVE IT",
+    "next": "Next gadget",
+    "gone": "That gadget moved on. The bench is all yours.",
+    "otto_box": "Otto's box: %s",
+    "quest_note": "This one is Otto's. It takes no room in your bag and earns no Boasts.",
+    "read_baths": "Read it in both baths",
+    "baths_need": "Two baths, two numbers. Give the Whisperer a dip in each.",
+    "baths_done": "Ice bath (true %s °C): reads %s °C. Warm bath (true %s °C): reads %s °C.",
+    "gray_locked": "Still taped shut. Test the scale and the clock first.",
+    "pin_shelf": "Pin its Truth Stamp on the Brag Shelf",
+    "quest_empty": "That is all of Otto's boxes for now. Ask Otto what comes next.",
+    "pinned": "Pinned! It's on the Brag Shelf, handwriting and all."
   },
   "lines": {
-    "host_only": "[PLACEHOLDER] Only the host decides the mountain and the bench.",
-    "not_here": "[PLACEHOLDER] Returns Mountain and the Prove-It Bench are on Hullabaloo.",
-    "yesterday": "[PLACEHOLDER] That was yesterday's pile. Look again.",
-    "no_find": "[PLACEHOLDER] There is no such box on the mountain today.",
-    "taken": "[PLACEHOLDER] Somebody dug that one out already.",
-    "hands_full": "[PLACEHOLDER] You carry %s untested gadgets already. Prove one at the bench first.",
-    "no_curio": "[PLACEHOLDER] There is no such untested gadget.",
-    "no_test": "[PLACEHOLDER] The bench has no such test.",
-    "wrong_test": "[PLACEHOLDER] %s is for a %s. This is a %s: it needs %s. No time lost.",
-    "not_a_number": "[PLACEHOLDER] The bench needs one plain number.",
+    "host_only": "Only the host runs the mountain and the bench.",
+    "not_here": "Returns Mountain and the Prove-It Bench are on Hullabaloo.",
+    "yesterday": "That was yesterday's pile. Look again.",
+    "no_find": "That box isn't on the mountain today. See what else is there.",
+    "taken": "Somebody dug that one out already. See what's left.",
+    "hands_full": "You carry %s untested gadgets already. Prove one at the bench first.",
+    "no_curio": "That gadget isn't waiting for a test. Pick another one.",
+    "no_test": "That test doesn't suit this gadget. Pick another test.",
+    "wrong_test": "%s: that test is for a %s. This is a %s. Try this one: %s. No time lost.",
+    "not_a_number": "The bench needs one plain number.",
     "truth": "TRUTH STAMP",
     "out": "OUT OF SPEC",
-    "verdict_lives": "[PLACEHOLDER] %s. The box says: %s The bench measured %s %s. It lives up to its claim.",
-    "verdict_misses": "[PLACEHOLDER] %s. The box says: %s The bench measured %s %s. It misses its claim %s times over.",
-    "boast": "[PLACEHOLDER] 1 Boast earned. Boasts buy nothing. That is the point.",
-    "boast_capped": "[PLACEHOLDER] No Boast this time: the farm has had its %s for today.",
-    "shelf_full": "[PLACEHOLDER] The Brag Shelf holds %s. The %s %s went back on the mountain.",
-    "wrong": "[PLACEHOLDER] Not that. 1 hour passes while the bench cools down."
+    "verdict_lives": "%s. The box says: %s The bench measured %s %s. It lives up to its claim.",
+    "verdict_misses": "%s. The box says: %s The bench measured %s %s. It misses its claim by a factor of %s.",
+    "boast": "1 Boast earned. Boasts buy nothing. That is the point.",
+    "boast_capped": "No Boast this time: the farm has had its %s for today.",
+    "shelf_full": "The Brag Shelf holds %s. The %s %s went back on the mountain.",
+    "wrong": "Not that. 1 hour passes while the bench cools down."
   }
 }

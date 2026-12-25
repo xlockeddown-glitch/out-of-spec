@@ -1,11 +1,11 @@
 {
-  "_note": "Quests (docs/design/quests_levels_story.md section 5). Every number is a [PLACEHOLDER]. Read by scripts/quests/quest_engine.gd, which only watches what GameState already keeps. A quest: kind (story, lab, personal, daily), giver (a cast id), title, scope (farm, or player: each player's own, kept on the farm and in a guest's own file), gates (lab_level, band, skill {id, level}, total_level, quest_points, quest_done: all must hold), offer (when: always, day_at_least with day, or any step check with its fields), offer_line (what the giver says with the offer: a path in dialogue_dispatches.json or the line itself), steps (in order unless any_order is true) and rewards (credits, lab_xp, xp_<skill id>, quest_points, xp_certificate, phone: a path in dialogue_dispatches.json or the line itself). xp_certificate is the XP one certificate is worth: each player who took part is given one and spends it on one skill of their own (SKILLS, K). It is sized to the quest, not the player, so the 10 % curve makes it lift a low level a lot and a high level a little. A step: id, text, check and its fields, at_least (1 if left out). The count and counter checks count from the day the quest was accepted unless ever is true. In a quest done in order, a later count or counter step counts from when the step before it was done (unless ever is true), so what is done early is not counted for a later step. Checks: zone_visited (zone), depth_reached (zone, depth) and find_in_zone (zone, find or species) read the saved zone records (reached_<zone>, depth and find: counts; a player's own in a player quest, any player's in a farm quest), stat_at_least (stat), flag (flag), band_at_least (band), owns_standard (standard_id), lab_size, count (log, where), state_is (state, is: one value or a list), level (skill: a skill id, lab or total), counter (counter: a source id of data/skills.json, or crops_sold_in_spec with where { crop_id }: what Lin has bought in spec). A step may carry minigame (a mini-game's id: set_the_zero or hold_the_reading, the two bench games; the instrument decides which of the two is played, MinigameScore.game_for, so the step must name a game its instrument plays by the data, MinigameScore.games_in_data, or the quest does not load): it must be a count of cal_log rows whose where names one instrument_id, and while it is the quest's open step the bench opens that game for that instrument, on a farm that has calibrated its kind before too. The step is done by its check alone, so a skip or a poor try does it as a plain calibration does. A score of 60 or more is kept with the step; when the quest is paid, Fine (80) adds 10 % of the quest's credits and Reference (95) adds 20 % [ASSUMPTION], and at Reference the giver also says the step's minigame_line (a path in dialogue_dispatches.json or the line itself). Lab and daily quests pay no quest points. closed_when (when: a step check with its fields): a quest that was never offered is marked done with nothing paid once this holds, for an offer that can no longer come. A quest id and a step id are kept in saves and must never be renamed; a quest must have steps, each a dictionary with its own id. A quest may have endings (a list of { id, when and that check's fields, phone }): when it is paid, the giver says the phone line of the first ending whose check holds, in place of the reward's phone; an ending's when is always, day_at_least or a step check, and is looked at before the quest is paid; every ending pays the same, and which one it was is not kept. The count logs are cal_log, job_log, audit_log, certificates and oirm_trips. Quests are offered each morning and when a farm is opened, not after a command. The lab-level gates of the design's unlock table (section 3.4) are in data/skills.json lab_gates, not here; a quest's own gates lab_level is its own offer level, and the daily asks' must say the level of the daily_asks row. any_gate (a list of gates dictionaries): at least one of them must hold, beside gates, which must all hold; this is how a quest says 'credibility 20, or lab level 6'. The gate credibility is the farm's credibility points. A farm's quest may have a job: a job as data/economy.json's templates are (id, customer, item, discipline, min_tier, pay, due_in_days, bench_minutes; no min_band and no area), handed out by the quest into active_jobs and never on the board, with the quest's id on it and on its job_log row (quest). It is handed out when the quest is offered, whatever the lab can do yet, and again on any morning or farm opening that finds the quest open with no such job accepted and no such row in job_log, so a job that ran out or was dropped comes back as often as it takes (the giver then says job_again_line); a quest's job that runs out costs no credibility. A job with flat_cut_pct is cut once by that much when it is late, untraceable or both, in place of the board's two cuts; the credibility points and the job XP are a board job's. The check quest_job (quest: the quest's id) is 1 once that job is accepted or done. S3's envelope, its 200 CR, its half, the three days and the pressure gauge are [PLACEHOLDER]. A quest of kind daily is a daily ask (section 6, D2): scope player, no quest points, and one a day for each player. Each morning (and when a farm is opened, or a guest comes in) a player who holds none of today's is given one of the asks whose gates and offer hold for them, picked by the farm's seed, the day and the player, so host, guest and reload agree. Its entry sits with the player's own quests and `accepted` is its day; an ask of another day is taken out on the next look, done or not, with nothing paid and nothing lost, and can be asked again. The offer is posted as the giver's line and 'Today's ask:' with the step. Counting starts when the ask is given. A counter step with whose: farm counts every player's doing, in a player's own quest too: the asks about what the farm shares (Orin's row on the plot, Bram's ore from the fissures) use it, with an offer that needs enough left (plot_untilled, fissures_open), so another player using the plot or the fissures moves the ask on and never puts it out of reach. A daily ask does not travel in a guest's file, and its XP certificate is given every time it is done and stays on the farm that gave it. Two checks for offers: found_blocks (how many reference blocks the farm has dug up) and plot_untilled (how many plot cells are still to till), so an ask that could not be done is not picked. The counter check_with_block:<instrument id> is a player's checks of that instrument against a block (GameState.check_with_block; it gives no XP). daily_lin_reeds counts what Lin bought from the whole farm, as crops_sold_in_spec always does, and is offered only once she has bought three in-spec reeds [PLACEHOLDER], so never before a reed can be ripe. The asks' sizes, the 30 to 60 CR and the 25 XP certificate are [PLACEHOLDER]. A step may instead carry minigame wring_the_blocks (section 7, mini-game 2): it must be a counter of build_block_stack, a player's built stacks of gauge blocks (GameState.build_block_stack, key J; it gives no XP). The build is the game: the length is the sum of pieces the farm holds, a skip or a poor try builds the stack as a good try does, and a score of 60 or more is kept with the step as Set the Zero's is. The bonus for Fine and Reference is also paid on the quest's skill XP (xp_<skill id>), by the same share [ASSUMPTION], so a quest with no credits has one. The gate found_blocks is how many reference blocks the farm has dug up. The counter blocks_found is the same number as a counter, so a step of it is 'find that many more'. A counter ending in * adds up every count that starts with what is before it: check_with_block:* is a check of any instrument. A reward may be keepsake: the id of one in keepsakes below (display_name, text). A reward may be one_use: the id of one in one_use_rewards below (display_name, holder player or farm, pct for a discount, text, held_line, used_line). It is held on the farm (one_use_held, saved) until the action it is for uses it on its own and says so on the phone: bram_discount_10 (holder player: 10 % off the next standard Bram sells, shown in his catalog while it is held; the gates still apply) and free_lab_refit (holder farm: the next lab space cleared costs nothing [ASSUMPTION], the day it takes stays). A player's reward is for a player's own quest, the farm's for a farm quest; no daily ask pays one. The 10 % and the lines are [PLACEHOLDER]. A keepsake is for show and gives no power. It is only for a player's own quest that is not a daily ask and has no closed_when, and nothing is saved for it: a player holds the keepsakes of their own quests that are done. missing_blocks is P3 (section 5.4): its 3 blocks, its 150 Earthworks XP and Orin's lines are [PLACEHOLDER]. A step may instead carry minigame thread_the_spool (section 7, mini-game 5): it must be a counter of slot_spool, the spools seated in the relay. While it is a player's open step, seating a spool on the farm screen opens the game first. The seat is the same whatever the score: the same spool, the same lag. A score of 60 or more is kept with the step as the others are, and it also multiplies that seat's own Husbandry XP and lab XP (MinigameScore.GRADES xp: 1.15, 1.3, 1.5). a_clean_line is the quest that carries it: offered on a morning with a spool in stock, and its 60 CR, 100 lab XP and Odalys' lines are [PLACEHOLDER]. A step may instead carry minigame torque_to_spec (section 7, mini-game 4): it must be a counter of service_wheels, Bram's wheel services. While it is a player's open step, the wheel service in Bram's bay opens the game first: five nuts in star order. The service is the same whatever the score: the same meters, the same distance to the next one. A score of 60 or more is kept with the step as the others are, and it also multiplies that service's own Robotics XP and lab XP (MinigameScore.GRADES xp: 1.15, 1.3, 1.5). One more check for offers: wheels_due (1 while the rover's wheel nuts are due). to_the_click is the quest that carries the game: offered on a morning with the nuts due, and its 60 CR, 100 lab XP and Bram's lines are [PLACEHOLDER]. A quest may carry zone (a zone id of data/zones.json): the zone's notice board lists it. A step may check beacons_placed (how many of the Lava Tubes' beacon spots have a beacon; the farm's, whoever set them down; not a counting check, so one set down before the quest was offered counts, and at_least may not be more than the spots there are). beacon_run is zones build step 5: its gate (lab level 5), its three beacons, its 1 quest point, its 50 XP certificate and Orin's lines are [PLACEHOLDER]. A quest may carry board (farm): the farm notice board lists it, as a zone's board lists its zone's quests. A step may carry prompt (an input action): the board adds what to press for it, built when it is shown and never kept here. first_water, read_the_probe and first_calibration are the three starter jobs (docs/design/biomes.md section 4): Lin gives all three, offered on day 1 or 2 only (offer day_at_most, with day and unless_taken: the quest whose being under way closes the offer), so an old save is never given them, and they come before thirsty_probe in this list so a day-2 morning offers them before that quest closes the offer; a count where key that starts with not_ matches rows whose value differs (first_calibration counts a traceable row not performed by the Manager, so zeroing the steering and the audit grace do not count); first_water is one step, a plant_crop, so a plot with no cell left to till can still finish it; the counter read_probe is a player's looks at the soil probe, by the interact key on foot or a click (GameState.read_probe; it gives no XP). Their 25, 25 and 50 CR and lab XP are [PLACEHOLDER]. A quest may carry camp (a zone id that has a camp, Camp): taking the quest opens that zone's camp for the farm (GameState.open_camp), where a night is going to bed with no rescue fee. The counter camp_night is a player's nights at a camp (GameState.go_to_bed there; it gives no XP). strays is Phobos part 2 (zones build step 17): offered once a player has reached Phobos (the counter reached_<moon>, a player's arrivals on a moon, gives no XP), done by the player's first catch of a stray (find_in_zone, phobos, banded_regolith_runner, counted by GameState.catch_stray; a save from before slice 268 gets that find from its catch_stray count on load); its 100 Husbandry XP and Odalys' lines are [PLACEHOLDER]. two_sunsets is zones build step 12: its gate (lab level 5), its one night, its 30 XP certificate and Orin's lines are [PLACEHOLDER]. old_props and colonists_set are the Colony Mine's two quests (zones build step 14 follow-up): old_props (lab, Bram, farm, lab level 12 and the_gate_key done) counts shore_room across the farm (2 rockfalls; the lift step waits until the Mine has a lift) and pays 300 lab XP and a lab_sitter one-use; colonists_set (personal, Bram, player, Earthworks 5 or the_gate_key done) counts open_colonist_case per player (3 cases) and pays 150 Earthworks XP and the colonists_case keepsake [PLACEHOLDER]. a_core_to_certify is the Ice Caves lab quest (Vance, farm, zone ice_caves): offered at lab level 12 (the OIRM account a send needs) once the farm has visited the Ice Caves (reached_ice_caves), steps count take_ice_core then ice_core_certified in order, and pays 300 lab XP and a 50 XP certificate [PLACEHOLDER]. daily_vance_core is a fifth daily ask (Vance, player, lab level 3 and layer_by_layer done, offered once reached_valles_marineris) that counts one take_valles_core; its 50 CR, the one core and the lines are [PLACEHOLDER]. probe_read (zone, depth, at_lift): the player's own saved reads of the soil probe below ground (any player's in a farm quest), so an earlier read counts; only the Ice Caves record them, and at_lift only at a lift depth (a read at the repaired lift there). field_calibrated (zone optional, before_window: a moon, as phobos): the player's own latest calibration made in a zone (any player's in a farm quest; GameState.field_calibrations, saved; the farm and the dome do not count, and on a moon only the Larder wing's does), kept when no window of that moon has started between then and now; a window that opens makes it stale and the player calibrates again, and a step already done stays done. A save from before slice 218 has none. window_dressing is the Phobos lab quest (Vance, farm, offered once reached_phobos, lab level 12); its 300 lab XP and the lines are [PLACEHOLDER].",
+  "_note": "Quests (docs/design/quests_levels_story.md section 5). Every number is a [PLACEHOLDER]. Read by scripts/quests/quest_engine.gd, which only watches what GameState already keeps. A quest: kind (story, lab, personal, daily), giver (a cast id), title, scope (farm, or player: each player's own, kept on the farm and in a guest's own file), gates (lab_level, band, skill {id, level}, total_level, quest_points, quest_done: all must hold), offer (when: always, day_at_least with day, or any step check with its fields), offer_line (what the giver says with the offer: a path in dialogue_dispatches.json or the line itself), steps (in order unless any_order is true) and rewards (credits, lab_xp, xp_<skill id>, quest_points, xp_certificate, phone: a path in dialogue_dispatches.json or the line itself). xp_certificate is the XP one certificate is worth: each player who took part is given one and spends it on one skill of their own (SKILLS, K). It is sized to the quest, not the player, so the 10 % curve makes it lift a low level a lot and a high level a little. A step: id, text, check and its fields, at_least (1 if left out). The count and counter checks count from the day the quest was accepted unless ever is true. In a quest done in order, a later count or counter step counts from when the step before it was done (unless ever is true), so what is done early is not counted for a later step. Checks: zone_visited (zone), depth_reached (zone, depth) and find_in_zone (zone, find or species) read the saved zone records (reached_<zone>, depth and find: counts; a player's own in a player quest, any player's in a farm quest), stat_at_least (stat), flag (flag), band_at_least (band), owns_standard (standard_id), lab_size, count (log, where), state_is (state, is: one value or a list), level (skill: a skill id, lab or total), counter (counter: a source id of data/skills.json, or crops_sold_in_spec with where { crop_id }: what Lin has bought in spec). A step may carry minigame (a mini-game's id: set_the_zero or hold_the_reading, the two bench games; the instrument decides which of the two is played, MinigameScore.game_for, so the step must name a game its instrument plays by the data, MinigameScore.games_in_data, or the quest does not load): it must be a count of cal_log rows whose where names one instrument_id, and while it is the quest's open step the bench opens that game for that instrument, on a farm that has calibrated its kind before too. The step is done by its check alone, so a skip or a poor try does it as a plain calibration does. A score of 60 or more is kept with the step; when the quest is paid, Fine (80) adds 10 % of the quest's credits and Reference (95) adds 20 % [ASSUMPTION], and at Reference the giver also says the step's minigame_line (a path in dialogue_dispatches.json or the line itself). Lab and daily quests pay no quest points. closed_when (when: a step check with its fields): a quest that was never offered is marked done with nothing paid once this holds, for an offer that can no longer come. A quest id and a step id are kept in saves and must never be renamed; a quest must have steps, each a dictionary with its own id. A quest may have endings (a list of { id, when and that check's fields, phone }): when it is paid, the giver says the phone line of the first ending whose check holds, in place of the reward's phone; an ending's when is always, day_at_least or a step check, and is looked at before the quest is paid; every ending pays the same, and which one it was is not kept. The count logs are cal_log, job_log, audit_log, certificates and oirm_trips. Quests are offered each morning and when a farm is opened, not after a command. The lab-level gates of the design's unlock table (section 3.4) are in data/skills.json lab_gates, not here; a quest's own gates lab_level is its own offer level, and the daily asks' must say the level of the daily_asks row. any_gate (a list of gates dictionaries): at least one of them must hold, beside gates, which must all hold; this is how a quest says 'credibility 20, or lab level 6'. The gate credibility is the farm's credibility points. A farm's quest may have a job: a job as data/economy.json's templates are (id, customer, item, discipline, min_tier, pay, due_in_days, bench_minutes; no min_band and no area), handed out by the quest into active_jobs and never on the board, with the quest's id on it and on its job_log row (quest). It is handed out when the quest is offered, whatever the lab can do yet, and again on any morning or farm opening that finds the quest open with no such job accepted and no such row in job_log, so a job that ran out or was dropped comes back as often as it takes (the giver then says job_again_line); a quest's job that runs out costs no credibility. A job with flat_cut_pct is cut once by that much when it is late, untraceable or both, in place of the board's two cuts; the credibility points and the job XP are a board job's. The check quest_job (quest: the quest's id) is 1 once that job is accepted or done. S3's envelope, its 200 CR, its half, the three days and the pressure gauge are [PLACEHOLDER]. A quest of kind daily is a daily ask (section 6, D2): scope player, no quest points, and one a day for each player. Each morning (and when a farm is opened, or a guest comes in) a player who holds none of today's is given one of the asks whose gates and offer hold for them, picked by the farm's seed, the day and the player, so host, guest and reload agree. Its entry sits with the player's own quests and `accepted` is its day; an ask of another day is taken out on the next look, done or not, with nothing paid and nothing lost, and can be asked again. The offer is posted as the giver's line and 'Today's ask:' with the step. Counting starts when the ask is given. A counter step with whose: farm counts every player's doing, in a player's own quest too: the asks about what the farm shares (Orin's row on the plot, Bram's ore from the fissures) use it, with an offer that needs enough left (plot_untilled, fissures_open), so another player using the plot or the fissures moves the ask on and never puts it out of reach. A daily ask does not travel in a guest's file, and its XP certificate is given every time it is done and stays on the farm that gave it. Two checks for offers: found_blocks (how many reference blocks the farm has dug up) and plot_untilled (how many plot cells are still to till), so an ask that could not be done is not picked. The counter check_with_block:<instrument id> is a player's checks of that instrument against a block (GameState.check_with_block; it gives no XP). daily_lin_reeds counts what Lin bought from the whole farm, as crops_sold_in_spec always does, and is offered only once she has bought three in-spec reeds [PLACEHOLDER], so never before a reed can be ripe. The asks' sizes, the 30 to 60 CR and the 25 XP certificate are [PLACEHOLDER]. A step may instead carry minigame wring_the_blocks (section 7, mini-game 2): it must be a counter of build_block_stack, a player's built stacks of gauge blocks (GameState.build_block_stack, key J; it gives no XP). The build is the game: the length is the sum of pieces the farm holds, a skip or a poor try builds the stack as a good try does, and a score of 60 or more is kept with the step as Set the Zero's is. The bonus for Fine and Reference is also paid on the quest's skill XP (xp_<skill id>), by the same share [ASSUMPTION], so a quest with no credits has one. The gate found_blocks is how many reference blocks the farm has dug up. The counter blocks_found is the same number as a counter, so a step of it is 'find that many more'. A counter ending in * adds up every count that starts with what is before it: check_with_block:* is a check of any instrument. A reward may be keepsake: the id of one in keepsakes below (display_name, text). A reward may be one_use: the id of one in one_use_rewards below (display_name, holder player or farm, pct for a discount, text, held_line, used_line). It is held on the farm (one_use_held, saved) until the action it is for uses it on its own and says so on the phone: bram_discount_10 (holder player: 10 % off the next standard Bram sells, shown in his catalog while it is held; the gates still apply) and free_lab_refit (holder farm: the next lab space cleared costs nothing [ASSUMPTION], the day it takes stays). A player's reward is for a player's own quest, the farm's for a farm quest; no daily ask pays one. The 10 % and the lines are [PLACEHOLDER]. A keepsake is for show and gives no power. It is only for a player's own quest that is not a daily ask and has no closed_when, and nothing is saved for it: a player holds the keepsakes of their own quests that are done. missing_blocks is P3 (section 5.4): its 3 blocks, its 150 Earthworks XP and Orin's lines are [PLACEHOLDER]. A step may instead carry minigame thread_the_spool (section 7, mini-game 5): it must be a counter of slot_spool, the spools seated in the relay. While it is a player's open step, seating a spool on the farm screen opens the game first. The seat is the same whatever the score: the same spool, the same lag. A score of 60 or more is kept with the step as the others are, and it also multiplies that seat's own Husbandry XP and lab XP (MinigameScore.GRADES xp: 1.15, 1.3, 1.5). a_clean_line is the quest that carries it: offered on a morning with a spool in stock, and its 60 CR, 100 lab XP and Odalys' lines are [PLACEHOLDER]. A step may instead carry minigame torque_to_spec (section 7, mini-game 4): it must be a counter of service_wheels, Bram's wheel services. While it is a player's open step, the wheel service in Bram's bay opens the game first: five nuts in star order. The service is the same whatever the score: the same meters, the same distance to the next one. A score of 60 or more is kept with the step as the others are, and it also multiplies that service's own Robotics XP and lab XP (MinigameScore.GRADES xp: 1.15, 1.3, 1.5). One more check for offers: wheels_due (1 while the rover's wheel nuts are due). to_the_click is the quest that carries the game: offered on a morning with the nuts due, and its 60 CR, 100 lab XP and Bram's lines are [PLACEHOLDER]. A quest may carry zone (a zone id of data/zones.json): the zone's notice board lists it. A step may check beacons_placed (how many of the Lava Tubes' beacon spots have a beacon; the farm's, whoever set them down; not a counting check, so one set down before the quest was offered counts, and at_least may not be more than the spots there are). beacon_run is zones build step 5: its gate (lab level 5), its three beacons, its 1 quest point, its 50 XP certificate and Orin's lines are [PLACEHOLDER]. A quest may carry board (farm): the farm notice board lists it, as a zone's board lists its zone's quests. A step may carry prompt (an input action): the board adds what to press for it, built when it is shown and never kept here. first_water, read_the_probe and first_calibration are the three starter jobs (docs/design/biomes.md section 4): Lin gives all three, offered on day 1 or 2 only (offer day_at_most, with day and unless_taken: the quest whose being under way closes the offer), so an old save is never given them, and they come before thirsty_probe in this list so a day-2 morning offers them before that quest closes the offer; a count where key that starts with not_ matches rows whose value differs (first_calibration counts a traceable row not performed by the Manager, so zeroing the steering and the audit grace do not count); first_water is one step, a plant_crop, so a plot with no cell left to till can still finish it; the counter read_probe is a player's looks at the soil probe, by the interact key on foot or a click (GameState.read_probe; it gives no XP). Their 25, 25 and 50 CR and lab XP are [PLACEHOLDER]. A quest may carry camp (a zone id that has a camp, Camp): taking the quest opens that zone's camp for the farm (GameState.open_camp), where a night is going to bed with no rescue fee. The counter camp_night is a player's nights at a camp (GameState.go_to_bed there; it gives no XP). strays is Phobos part 2 (zones build step 17): offered once a player has reached Phobos (the counter reached_<moon>, a player's arrivals on a moon, gives no XP), done by the player's first catch of a stray (find_in_zone, phobos, banded_regolith_runner, counted by GameState.catch_stray; a save from before slice 268 gets that find from its catch_stray count on load); its 100 Husbandry XP and Odalys' lines are [PLACEHOLDER]. two_sunsets is zones build step 12: its gate (lab level 5), its one night, its 30 XP certificate and Orin's lines are [PLACEHOLDER]. old_props and colonists_set are the Colony Mine's two quests (zones build step 14 follow-up): old_props (lab, Bram, farm, lab level 12 and the_gate_key done) counts shore_room across the farm (2 rockfalls; the lift step waits until the Mine has a lift) and pays 300 lab XP and a lab_sitter one-use; colonists_set (personal, Bram, player, Earthworks 5 or the_gate_key done) counts open_colonist_case per player (3 cases) and pays 150 Earthworks XP and the colonists_case keepsake [PLACEHOLDER]. a_core_to_certify is the Ice Caves lab quest (Vance, farm, zone ice_caves): offered at lab level 12 (the OIRM account a send needs) once the farm has visited the Ice Caves (reached_ice_caves), steps count take_ice_core then ice_core_certified in order, and pays 300 lab XP and a 50 XP certificate [PLACEHOLDER]. daily_vance_core is a fifth daily ask (Vance, player, lab level 3 and layer_by_layer done, offered once reached_valles_marineris) that counts one take_valles_core; its 50 CR, the one core and the lines are [PLACEHOLDER]. probe_read (zone, depth, at_lift): the player's own saved reads of the soil probe below ground (any player's in a farm quest), so an earlier read counts; only the Ice Caves record them, and at_lift only at a lift depth (a read at the repaired lift there). field_calibrated (zone optional, before_window: a moon, as phobos): the player's own latest calibration made in a zone (any player's in a farm quest; GameState.field_calibrations, saved; the farm and the dome do not count, and on a moon only the Larder wing's does), kept when no window of that moon has started between then and now; a window that opens makes it stale and the player calibrates again, and a step already done stays done. A save from before slice 218 has none. window_dressing is the Phobos lab quest (Vance, farm, offered once reached_phobos, lab level 12); its 300 lab XP is a [PLACEHOLDER]. The lines were finished in slice 675.",
   "_pace_note": "Who goes first (QuestQueue). A farm quest that opens by the calendar alone waits its turn: two new ones a morning at most, and none while the farm has plenty open. queue (true or false) says it where the rule would guess wrong. after ({ quest id: step id, or an empty text for the whole quest }): two givers want the same act, or this one talks about what the first asks for, so this quest waits until the first has had it. Its own steps then carry ever, so what is done is not asked for again. offer_line_ahead: what the giver says when a step was done before the quest came. A day_at_most offer may have from, its first day.",
   "pace": {
     "_note": "[PLACEHOLDER] The queue's numbers (QuestQueue). new_a_morning: new quests a morning at most. full_at: with this many open the queue stands still. full_wait_days: a farm that stays full still gets the next one this many days after the last.",
     "new_a_morning": 2, "full_at": 5, "full_wait_days": 3
   },
-  "_pets_note": "[PLACEHOLDER] Companion quest text, Taming gate and goal count.",
+  "_pets_note": "[PLACEHOLDER] Taming gate and goal count. The words were finished by slice 676.",
   "quests": [
     {
       "id": "a_small_companion", "kind": "personal", "giver": "lin", "title": "A Small Companion",
@@ -56,7 +56,7 @@
       "offer": { "when": "state_is", "state": "contract_state", "is": ["complete", "fulfilled", "waived"] },
       "offer_line": "npcs/oirm/quests/second_contract_offer",
       "steps": [
-        { "id": "calibrations", "text": "Complete 8 traceable, on-time calibrations by your own hand (a unit counts again once half its interval has passed).",
+        { "id": "calibrations", "text": "Complete 8 traceable, on-time calibrations by your own hand. A unit counts, and counts again, only after half its interval has passed. The first one after an untraceable adjustment does not count.",
           "check": "count", "log": "cal_log",
           "where": { "traceable": true, "on_time": true, "interval_evidence": true, "not_performed_by": "Manager", "programmed_by": "" },
           "at_least": 8 }
@@ -80,7 +80,7 @@
       "offer": { "when": "day_at_most", "day": 2, "unless_taken": "thirsty_probe" },
       "offer_line": "npcs/lin/quests/read_the_probe_offer",
       "steps": [
-        { "id": "read", "text": "[PLACEHOLDER] On foot, walk up to the soil probe just outside the plot, on its south side, and look at what it says.", "prompt": "interact",
+        { "id": "read", "text": "On foot, walk up to the soil probe just outside the plot, on its south side, and look at what it says.", "prompt": "interact",
           "check": "counter", "counter": "read_probe" }
       ],
       "rewards": { "credits": 25, "lab_xp": 25, "phone": "npcs/lin/quests/read_the_probe_done" }
@@ -241,7 +241,7 @@
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/vance/quests/daily_core_done" }
     },
     {
-      "_note": "[PLACEHOLDER] The Lava Tubes' daily ask (zones.md 10.3). vent_samples_left (an offer check): how many of today's vent samples nobody has taken; each vent on depths 1 to 3 gives one a day (ZoneHazards.samples_for), taken with GameState.take_find and paid as REWARDS vent_sample says. whose farm: the samples are shared, so a friend's count too. Asked once Beacon Run is done. Its 50 CR, 25 XP certificate, the three samples and Orin's lines are [PLACEHOLDER].",
+      "_note": "[PLACEHOLDER] The Lava Tubes' daily ask (zones.md 10.3). vent_samples_left (an offer check): how many of today's vent samples nobody has taken; each vent on depths 1 to 3 gives one a day (ZoneHazards.samples_for), taken with GameState.take_find and paid as REWARDS vent_sample says. whose farm: the samples are shared, so a friend's count too. Asked once Beacon Run is done. Its 50 CR, 25 XP certificate and the three samples are [PLACEHOLDER]. Orin's lines were finished in slice 675.",
       "id": "daily_orin_vents", "kind": "daily", "giver": "orin", "title": "Vent Samples", "scope": "player",
       "gates": { "lab_level": 3, "quest_done": "beacon_run" },
       "offer": { "when": "vent_samples_left", "at_least": 3 },
@@ -253,7 +253,7 @@
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/orin/quests/daily_vents_done" }
     },
     {
-      "_note": "[PLACEHOLDER] Ten more daily asks: their sizes, pay and lines. Offer checks of their own (DailyOffers): due_ahead (instruments that can be calibrated today ahead of the due day so that it counts as interval evidence; it goes by due days and certificates, never by an instrument's hidden error), feed_for (group: the feed in the bin while that group is not fed; 3 asked for, so one is left for the hens when a friend feeds the other two groups), animal_gifts (groups with something waiting), dishes_ready (dishes the player knows and has everything for), people_to_greet (Bram and Dr. Lin, not talked to today), own_rover_repair (the bench would repair the player's rover now), deposit_open (area, deposit: grown back and workable). The givers who come with a quest of their own ask only after it. cook_* counts cook_fail too. daily_vance_due counts anyone's calibration, a robot's too, since the instruments are shared.",
+      "_note": "[PLACEHOLDER] Ten more daily asks: their sizes and pay. The lines were finished in slice 675. Offer checks of their own (DailyOffers): due_ahead (instruments that can be calibrated today ahead of the due day so that it counts as interval evidence; it goes by due days and certificates, never by an instrument's hidden error), feed_for (group: the feed in the bin while that group is not fed; 3 asked for, so one is left for the hens when a friend feeds the other two groups), animal_gifts (groups with something waiting), dishes_ready (dishes the player knows and has everything for), people_to_greet (Bram and Dr. Lin, not talked to today), own_rover_repair (the bench would repair the player's rover now), deposit_open (area, deposit: grown back and workable). The givers who come with a quest of their own ask only after it. cook_* counts cook_fail too. daily_vance_due counts anyone's calibration, a robot's too, since the instruments are shared.",
       "id": "daily_rill_river", "kind": "daily", "giver": "rill", "title": "Two from the River", "scope": "player",
       "gates": { "lab_level": 3, "quest_done": "somethings_biting" },
       "offer": { "when": "always" },
@@ -347,7 +347,7 @@
       "offer": { "when": "due_ahead" },
       "offer_line": "npcs/vance/quests/daily_due_offer",
       "steps": [
-        { "id": "calibrate", "text": "Calibrate an instrument that is at least halfway through its interval and not overdue, against a standard that is in date.",
+        { "id": "calibrate", "text": "Calibrate an instrument that is at least halfway through its interval and not overdue, against a standard that is in date. The first one after an untraceable adjustment does not count.",
           "check": "count", "log": "cal_log", "where": { "traceable": true, "on_time": true, "interval_evidence": true } }
       ],
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/vance/quests/daily_due_done" }
@@ -398,7 +398,7 @@
       "id": "what_the_hygrometer_said", "kind": "story", "giver": "lin", "title": "What the Hygrometer Said", "scope": "farm",
       "gates": { "quest_done": "greenhouse_four" },
       "offer": { "when": "always" },
-      "offer_line": "You've moved into Greenhouse Four. I haven't been inside for two years. There's a loose panel by the airlock, and an old hygrometer behind it. Would you look? I'll wait out here. [PLACEHOLDER]",
+      "offer_line": "You've moved into Greenhouse Four. I haven't been inside for two years. There's a loose panel by the airlock, and an old hygrometer behind it. Would you look? I'll wait out here.",
       "steps": [
         { "id": "open", "text": "Take the loose panel off, on the back wall of the dome, left of the airlock.",
           "check": "state_is", "state": "hygro_stage", "is": ["open", "clues", "tied", "fixed", "named", "done"] },
@@ -411,7 +411,7 @@
         { "id": "verdict", "text": "Say what went wrong in Greenhouse Four, and what would have caught it.",
           "check": "state_is", "state": "hygro_stage", "is": ["done"] }
       ],
-      "rewards": { "lab_xp": 120, "phone": "I read it standing up. Then I read it sitting down, in the greenhouse. I've some apologies to make, and some of them have eight legs. [PLACEHOLDER]" }
+      "rewards": { "lab_xp": 120, "phone": "I read it standing up. Then I read it sitting down, in the greenhouse. I've some apologies to make, and some of them have eight legs." }
     },
     {
       "id": "brams_ore_run", "kind": "personal", "giver": "bram", "title": "Bram's Ore Run", "scope": "player",
@@ -450,7 +450,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/vance/quests/on_the_dot_offer",
       "steps": [
-        { "id": "on_time", "text": "Calibrate five instruments on time, yourself.",
+        { "id": "on_time", "text": "Complete 5 traceable, on-time calibrations by your own hand. A unit counts, and counts again, only after half its interval has passed.",
           "check": "counter", "counter": "calibrate_on_time", "at_least": 5 }
       ],
       "rewards": { "xp_certificate": 100, "keepsake": "pocket_watch", "phone": "npcs/vance/quests/on_the_dot_done" }
@@ -655,22 +655,22 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/singing_cave_done" }
     },
     {
-      "id": "somewhere_to_be", "kind": "story", "giver": "ondine", "title": "[PLACEHOLDER] Somewhere to Be", "scope": "farm",
+      "id": "somewhere_to_be", "kind": "story", "giver": "ondine", "title": "Somewhere to Be", "scope": "farm",
       "gates": { "quest_done": "singing_cave" },
       "offer": { "when": "always" },
       "offer_line": "npcs/ondine/quests/somewhere_to_be_offer",
       "steps": [
-        { "id": "talk", "text": "[PLACEHOLDER] Talk to Captain Ondine Quill by the ship about leaving the colony with a true address.", "prompt": "interact",
+        { "id": "talk", "text": "Talk to Captain Ondine Quill by the ship about leaving the colony with a true address.", "prompt": "interact",
           "check": "state_is", "state": "somewhere_stage", "is": ["talked", "budget", "answered", "stone", "choice", "waiting", "done"] },
-        { "id": "give_or_takes", "text": "[PLACEHOLDER] Collect the star, clock, and tape give or takes from Ondine, Ballast, and Pim, in any order.", "prompt": "interact",
+        { "id": "give_or_takes", "text": "Collect the star, clock, and tape give or takes from Ondine, Ballast, and Pim, in any order.", "prompt": "interact",
           "check": "state_is", "state": "somewhere_stage", "is": ["budget", "answered", "stone", "choice", "waiting", "done"] },
-        { "id": "budget", "text": "[PLACEHOLDER] Combine the independent give or takes with Ondine and choose which one is worth improving first.", "prompt": "interact",
+        { "id": "budget", "text": "Combine the independent give or takes with Ondine and choose which one is worth improving first.", "prompt": "interact",
           "check": "state_is", "state": "somewhere_stage", "is": ["stone", "choice", "waiting", "done"] },
-        { "id": "stone", "text": "[PLACEHOLDER] Set the Zero Stone at the colony's datum.", "prompt": "interact",
+        { "id": "stone", "text": "Set the Zero Stone at the colony's datum.", "prompt": "interact",
           "check": "state_is", "state": "somewhere_stage", "is": ["choice", "waiting", "done"] },
-        { "id": "choice", "text": "[PLACEHOLDER] Back at the ship, choose go or stay. Read both futures, then press again to confirm.", "prompt": "interact",
+        { "id": "choice", "text": "Back at the ship, choose go or stay. Read both futures, then press again to confirm.", "prompt": "interact",
           "check": "state_is", "state": "somewhere_stage", "is": ["waiting", "done"] },
-        { "id": "morning", "text": "[PLACEHOLDER] Visit the ship in the morning to see what the family made.",
+        { "id": "morning", "text": "Visit the ship in the morning to see what the family made.",
           "check": "state_is", "state": "somewhere_stage", "is": ["done"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/somewhere_to_be_done" }
@@ -681,13 +681,13 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/orin/quests/two_sunsets_offer",
       "steps": [
-        { "id": "night", "text": "Survey the shaft over a night: park the rover at the Lava Tubes camp and go to bed there.",
+        { "id": "night", "text": "Survey the shaft over a night: park the rover at the Lava Tubes camp and go to bed there. A night there uses up one night's supplies, sold at the camp.",
           "check": "counter", "counter": "camp_night" }
       ],
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/two_sunsets_done" }
     },
     {
-      "_note": "[PLACEHOLDER] Cool Hand (zones.md 10.3). The counter cool_vent_pass is the vents a player has driven through on their cool half (GameState.watch_vents, ZoneHazards.passed_cool; no XP): in by one side and out by another, never hot on the way, and no blast on that trip. Offered once Beacon Run is done. Its gate, the two passes, the 100 Field Ops XP (Bram's Ore Run pays the same) and Orin's lines are [PLACEHOLDER].",
+      "_note": "[PLACEHOLDER] Cool Hand (zones.md 10.3). The counter cool_vent_pass is the vents a player has driven through on their cool half (GameState.watch_vents, ZoneHazards.passed_cool; no XP): in by one side and out by another, never hot on the way, and no blast on that trip. Offered once Beacon Run is done. Its gate, the two passes, the 100 Field Ops XP (Bram's Ore Run pays the same) are [PLACEHOLDER]. Orin's lines were finished in slice 675.",
       "id": "cool_hand", "kind": "personal", "giver": "orin", "title": "Cool Hand", "scope": "player", "zone": "lava_tubes",
       "gates": { "lab_level": 5, "quest_done": "beacon_run" },
       "offer": { "when": "always" },
@@ -710,7 +710,7 @@
       "rewards": { "xp_husbandry": 100, "phone": "npcs/odalys/quests/strays_done" }
     },
     {
-      "_note": "[PLACEHOLDER] lab_xp 150 is about a third of a level in the 21-40 band on the 99-level curve (xp_for_level, GameState.gd). Slice 260 rebalances other placeholders. stations_last_log is Phobos story (zones.md 10.3): offered once a player has reached Phobos, done by the first read of the old log on the research desk in the Phobos hub (the counter read_station_log, GameState.read_station_log, no XP); its 1 quest point, 150 lab XP and Odalys' lines are [PLACEHOLDER].",
+      "_note": "[PLACEHOLDER] lab_xp 150 is about a third of a level in the 21-40 band on the 99-level curve (xp_for_level, GameState.gd). Slice 260 rebalances other placeholders. stations_last_log is Phobos story (zones.md 10.3): offered once a player has reached Phobos, done by the first read of the old log on the research desk in the Phobos hub (the counter read_station_log, GameState.read_station_log, no XP); its 1 quest point and 150 lab XP are [PLACEHOLDER]. Odalys' lines were finished in slice 675.",
       "id": "stations_last_log", "kind": "story", "giver": "odalys", "title": "The Station's Last Log", "scope": "farm", "zone": "phobos",
       "gates": {},
       "offer": { "when": "counter", "counter": "reached_phobos", "at_least": 1 },
@@ -848,7 +848,7 @@
       "offer_line": "npcs/vance/quests/the_sump_sample_offer",
       "any_order": true,
       "steps": [
-        { "id": "night", "text": "Park the rover at the Flooded Aquifer camp and go to bed there.",
+        { "id": "night", "text": "Park the rover at the Flooded Aquifer camp and go to bed there. A night there uses up one night's supplies, sold at the camp.",
           "check": "counter", "counter": "camp_night_flooded_aquifer" },
         { "id": "sample", "text": "Take one find from the Flooded Aquifer's depths.",
           "check": "counter", "counter": "take_aquifer_find" }
@@ -873,7 +873,7 @@
       "offer": { "when": "counter", "counter": "reached_ice_caves", "at_least": 1 },
       "offer_line": "npcs/orin/quests/a_night_on_the_ice_offer",
       "steps": [
-        { "id": "night", "text": "Park the rover at the Polar Ice Caves camp and go to bed there. If your pack is past half cold, buy a heater cartridge at the hub crate first.",
+        { "id": "night", "text": "Park the rover at the Polar Ice Caves camp and go to bed there. A night there uses up one night's supplies, sold at the camp. If your pack is past half cold, buy a heater cartridge at the hub crate first.",
           "check": "counter", "counter": "camp_night_ice_caves" }
       ],
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/a_night_on_the_ice_done" }
@@ -885,7 +885,7 @@
       "offer_line": "npcs/bram/quests/night_shift_in_the_mine_offer",
       "any_order": true,
       "steps": [
-        { "id": "night", "text": "Park the rover at the Abandoned Colony Mine camp and go to bed there.",
+        { "id": "night", "text": "Park the rover at the Abandoned Colony Mine camp and go to bed there. A night there uses up one night's supplies, sold at the camp.",
           "check": "counter", "counter": "camp_night_colony_mine" },
         { "id": "find", "text": "Take one find from the Abandoned Colony Mine's depths.",
           "check": "counter", "counter": "take_mine_find" }
@@ -898,7 +898,7 @@
       "offer": { "when": "counter", "counter": "reached_polar_caps", "at_least": 1 },
       "offer_line": "npcs/orin/quests/a_night_at_the_pole_offer",
       "steps": [
-        { "id": "night", "text": "Park the rover at the Polar Caps camp and go to bed there.",
+        { "id": "night", "text": "Park the rover at the Polar Caps camp and go to bed there. A night there uses up one night's supplies, sold at the camp.",
           "check": "counter", "counter": "camp_night_polar_caps" }
       ],
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/a_night_at_the_pole_done" }
@@ -998,7 +998,7 @@
           "check": "relay_spool", "species": "orbital_silk_spinner" },
         { "id": "crystal_silk", "text": "Hold 3 whole Crystal Weaver silk spools in stock. Kestrel sells the spider on solar flare nights.",
           "check": "silk_stock", "species": "crystal_weaver", "at_least": 3 },
-        { "id": "calibrations", "text": "Complete 5 traceable, on-time calibrations by your own hand after this contract opens.",
+        { "id": "calibrations", "text": "Complete 5 traceable, on-time calibrations by your own hand after this contract opens. A unit counts, and counts again, only after half its interval has passed. The first one after an untraceable adjustment does not count.",
           "check": "count", "log": "cal_log",
           "where": { "traceable": true, "on_time": true, "interval_evidence": true, "not_performed_by": "Manager", "programmed_by": "" },
           "at_least": 5 }
@@ -1017,7 +1017,7 @@
       "rewards": { "lab_xp": 400, "phone": "npcs/vance/quests/layer_by_layer_done" }
     },
     {
-      "_note": "[PLACEHOLDER] Slice 269 (zones.md 10.3, slice 172 audit: polar_caps had finds but no quest). A lab quest in the polar band (60-72, lab_level 60), offered at the gate with no visit needed so it sends the player there; done by the first old-climate ice core any player takes at the Polar Caps (find_in_zone, find 'core'). lab_xp 400, the step text and Vance's lines are [PLACEHOLDER].",
+      "_note": "[PLACEHOLDER] Slice 269 (zones.md 10.3, slice 172 audit: polar_caps had finds but no quest). A lab quest in the polar band (60-72, lab_level 60), offered at the gate with no visit needed so it sends the player there; done by the first old-climate ice core any player takes at the Polar Caps (find_in_zone, find 'core'). lab_xp 400 is a [PLACEHOLDER]. The step text and Vance's lines were finished in slices 675 and 676.",
       "id": "under_the_cap", "kind": "lab", "giver": "vance", "title": "Under the Cap", "scope": "farm", "zone": "polar_caps",
       "gates": { "lab_level": 60 },
       "offer": { "when": "always" },
@@ -1093,12 +1093,12 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 1 },
       "after": { "first_water": "", "read_the_probe": "" },
-      "offer_line_ahead": "[PLACEHOLDER] Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', and Dr. Lin's notes say you managed it: ground tilled, seed in, probe read. - Desk 4, MASA",
+      "offer_line_ahead": "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', and Dr. Lin's notes say you managed it: ground tilled, seed in, probe read. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_public_lease_offer",
       "steps": [
         { "id": "till", "text": "Till a cell of the plot with the rover.", "prompt": "rover_till",
           "check": "counter", "counter": "till", "ever": true },
-        { "id": "read", "text": "[PLACEHOLDER] On foot, walk up to the soil probe just outside the plot, on its south side, and look at what it says.", "prompt": "interact",
+        { "id": "read", "text": "On foot, walk up to the soil probe just outside the plot, on its south side, and look at what it says.", "prompt": "interact",
           "check": "counter", "counter": "read_probe", "ever": true }
       ],
       "rewards": { "credits": 40, "lab_xp": 0, "phone": "npcs/masa/quests/masa_public_lease_done" }
@@ -1108,7 +1108,7 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 2 },
       "after": { "thirsty_probe": "cal" },
-      "offer_line_ahead": "[PLACEHOLDER] Saw your soil-probe calibration, with the as-found reading written down first. Keep that order. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
+      "offer_line_ahead": "Saw your soil-probe calibration, with the as-found reading written down first. Keep that order. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_as_found_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate the soil probe at the bench. Freeze the as-found reading first.",
@@ -1121,7 +1121,7 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 2 },
       "after": { "first_calibration": "" },
-      "offer_line_ahead": "[PLACEHOLDER] One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. You have calibrated it since, so the catch cup has a number it can use. - Desk 4, MASA",
+      "offer_line_ahead": "One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. You have calibrated it since, so the catch cup has a number it can use. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_sticky_catch_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate the hygrometer at the bench with the humidity generator.",
@@ -1148,7 +1148,7 @@
       "id": "masa_silk_in_the_uplink", "kind": "story", "giver": "masa", "title": "Silk in the Uplink", "scope": "farm",
       "gates": {},
       "offer": { "when": "day_at_least", "day": 3 },
-      "offer_line_ahead": "[PLACEHOLDER] Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Our log says your tarantula has started without us. - Desk 4, MASA",
+      "offer_line_ahead": "Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Our log says your tarantula has started without us. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_silk_in_the_uplink_offer",
       "steps": [
         { "id": "collect", "text": "Collect a silk spool from your Curlyhair.",
@@ -1225,100 +1225,100 @@
       "gates": {},
       "queue": true,
       "offer": {"when": "state_is", "state": "hullabaloo_stage", "is": ["offered", "landed", "met_bunting", "met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"]},
-      "offer_line": "[PLACEHOLDER] THE PROVE-IT BENCH AWAITS!",
+      "offer_line": "One FREE trip to Hullabaloo! Every claim gets tested at the Prove-It Bench! Some of them even survive!",
       "steps": [
-        { "id": "offered", "text": "[PLACEHOLDER] Check the phone for Bunting’s leaflet and its free trip voucher.",
+        { "id": "offered", "text": "Check the phone for Bunting’s leaflet and its free trip voucher.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["offered", "landed", "met_bunting", "met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
-        { "id": "landed", "text": "[PLACEHOLDER] Fly to Hullabaloo from the shuttle pad. The window opens at 09:00.",
+        { "id": "landed", "text": "Fly to Hullabaloo from the shuttle pad. The window opens at 09:00.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["landed", "met_bunting", "met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
-        { "id": "met_bunting", "text": "[PLACEHOLDER] Talk to Bunting in Ta-Dah.",
+        { "id": "met_bunting", "text": "Talk to Bunting in Ta-Dah.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["met_bunting", "met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
-        { "id": "met_otto", "text": "[PLACEHOLDER] Talk to Otto at the Prove-It Bench.",
+        { "id": "met_otto", "text": "Talk to Otto at the Prove-It Bench.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] }
       ],
-      "rewards": {"credits": 0, "lab_xp": 60, "phone": "[PLACEHOLDER] WELCOME TO THE BENCH!"}
+      "rewards": {"credits": 0, "lab_xp": 60, "phone": "WELCOME to the bench! Otto liked you! I could tell, she used a whole sentence!"}
     },
     {
       "id": "as_advertised", "kind": "story", "giver": "fizz", "title": "As Advertised", "scope": "farm",
       "gates": {"quest_done": "free_trip"},
       "queue": true,
       "offer": {"when": "state_is", "state": "hullabaloo_stage", "is": ["met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"]},
-      "offer_line": "[PLACEHOLDER] Come see my free sample!",
+      "offer_line": "Come and get your free Whisperer! It's the best thermometer in Hullabaloo! It says so on the box, and I wrote the box!",
       "steps": [
-        { "id": "sampled", "text": "[PLACEHOLDER] Talk to Fizz for the free Whisperer thermometer.",
+        { "id": "sampled", "text": "Talk to Fizz for the free Whisperer thermometer.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
-        { "id": "read_two", "text": "[PLACEHOLDER] Put the Whisperer in both reference baths at the Prove-It Bench.",
+        { "id": "read_two", "text": "Put the Whisperer in both reference baths at the Prove-It Bench.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
-        { "id": "solved", "text": "[PLACEHOLDER] Enter the corrected third-bath reading at the bench.",
+        { "id": "solved", "text": "Enter the corrected third-bath reading at the bench.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
-        { "id": "told_fizz", "text": "[PLACEHOLDER] Tell Fizz what the thermometer did.",
+        { "id": "told_fizz", "text": "Tell Fizz what the thermometer did.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] }
       ],
-      "rewards": {"credits": 0, "lab_xp": 60, "phone": "[PLACEHOLDER] A feature I had not described!"}
+      "rewards": {"credits": 0, "lab_xp": 60, "phone": "A feature I had not described! I'll describe it on the next box, in very lovely ink!"}
     },
     {
       "id": "four_decimals", "kind": "story", "giver": "otto", "title": "Four Decimals, None of Them True", "scope": "farm",
       "gates": {"quest_done": "as_advertised"},
       "queue": true,
       "offer": {"when": "state_is", "state": "hullabaloo_stage", "is": ["told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"]},
-      "offer_line": "[PLACEHOLDER] Three boxes. Open the gray one last.",
+      "offer_line": "Three boxes. Open the gray one last.",
       "steps": [
-        { "id": "three_boxes", "text": "[PLACEHOLDER] Talk to Otto for three boxes.",
+        { "id": "three_boxes", "text": "Talk to Otto for three boxes.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
-        { "id": "scale_done", "text": "[PLACEHOLDER] Test the scale at the Prove-It Bench. You can test the clock first.",
+        { "id": "scale_done", "text": "Test the scale at the Prove-It Bench. You can test the clock first.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["scale_done", "clock_done", "gray_done", "shelved"] },
-        { "id": "clock_done", "text": "[PLACEHOLDER] Test the clock against relay time at the Prove-It Bench.",
+        { "id": "clock_done", "text": "Test the clock against relay time at the Prove-It Bench.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["clock_done", "gray_done", "shelved"] },
-        { "id": "gray_done", "text": "[PLACEHOLDER] Open the gray box and test its thermometer at the bench.",
+        { "id": "gray_done", "text": "Open the gray box and test its thermometer at the bench.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["gray_done", "shelved"] },
-        { "id": "shelved", "text": "[PLACEHOLDER] Pin the Truth Stamp on the Brag Shelf.",
+        { "id": "shelved", "text": "Pin the Truth Stamp on the Brag Shelf.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["shelved"] }
       ],
-      "rewards": {"credits": 0, "lab_xp": 80, "phone": "[PLACEHOLDER] A good claim is one you can check."}
+      "rewards": {"credits": 0, "lab_xp": 80, "phone": "The gray box never raised its voice. It gave a number you could check, and you checked it."}
     },
     {
       "id": "loudest_in_the_system", "kind": "story", "giver": "bunting", "title": "Loudest in the System", "scope": "farm",
       "gates": {"quest_done": "four_decimals"},
       "queue": true,
       "offer": {"when": "state_is", "state": "loud_stage", "is": ["", "lent", "checked", "measured", "powered", "verdict", "shrunk"]},
-      "offer_line": "[PLACEHOLDER] A Claim Duel in Ta-Dah! BIG LOUD has a claim and Otto has a meter! Bring your manners!",
+      "offer_line": "A Claim Duel in Ta-Dah! BIG LOUD has a claim and Otto has a meter! Bring your manners!",
       "steps": [
-        { "id": "lent", "text": "[PLACEHOLDER] Borrow Otto's sound meter and calibrator.",
+        { "id": "lent", "text": "Borrow Otto's sound meter and calibrator.",
           "check": "state_is", "state": "loud_stage", "is": ["lent", "checked", "measured", "powered", "verdict", "shrunk"] },
-        { "id": "checked", "text": "[PLACEHOLDER] Visit BIG LOUD on the ring road and check the meter with the calibrator.",
+        { "id": "checked", "text": "Visit BIG LOUD on the ring road and check the meter with the calibrator.",
           "check": "state_is", "state": "loud_stage", "is": ["checked", "measured", "powered", "verdict", "shrunk"] },
-        { "id": "measured", "text": "[PLACEHOLDER] Measure BIG LOUD at the mark by its feet.",
+        { "id": "measured", "text": "Take a reading at the mark by BIG LOUD's feet, then work out the real level.",
           "check": "state_is", "state": "loud_stage", "is": ["measured", "powered", "verdict", "shrunk"] },
-        { "id": "powered", "text": "[PLACEHOLDER] Say how much sound power the claim was.",
+        { "id": "powered", "text": "Work out how many times the real sound power BIG LOUD's claim would need.",
           "check": "state_is", "state": "loud_stage", "is": ["powered", "verdict", "shrunk"] },
-        { "id": "verdict", "text": "[PLACEHOLDER] Predict the level at the crowd's mark.",
+        { "id": "verdict", "text": "Walk to the crowd's mark and work out the level there before you look at the meter.",
           "check": "state_is", "state": "loud_stage", "is": ["verdict", "shrunk"] },
-        { "id": "shrunk", "text": "[PLACEHOLDER] Show BIG LOUD the numbers.",
+        { "id": "shrunk", "text": "Show BIG LOUD the numbers.",
           "check": "state_is", "state": "loud_stage", "is": ["shrunk"] }
       ],
-      "rewards": {"credits": 0, "lab_xp": 80, "phone": "[PLACEHOLDER] I am fairly audible. This is nice."}
+      "rewards": {"credits": 0, "lab_xp": 80, "phone": "BIG LOUD asked me to pass this on: \"I am fairly audible. This is nice.\" I have never been so PROUD of a small number!"}
     },
     {
       "id": "label_the_knob", "kind": "story", "giver": "pru", "title": "Label the Knob", "scope": "farm",
       "gates": {"quest_done": "loudest_in_the_system"},
       "queue": true,
       "offer": {"when": "state_is", "state": "knob_stage", "is": ["", "asked", "dial_read", "doubled", "dial_labelled", "honest_hour", "chosen"]},
-      "offer_line": "[PLACEHOLDER] I only meant to make the first page pretty. Then the printer was the planet.",
+      "offer_line": "I only meant to make the first page pretty. Then the printer was the planet.",
       "steps": [
-        { "id": "asked", "text": "[PLACEHOLDER] Talk to Pru at the Field House in Ta-Dah.",
+        { "id": "asked", "text": "Talk to Pru at the Field House in Ta-Dah.",
           "check": "state_is", "state": "knob_stage", "is": ["asked", "dial_read", "doubled", "dial_labelled", "honest_hour", "chosen"] },
-        { "id": "dial_read", "text": "[PLACEHOLDER] Read the window light at all five working positions.",
+        { "id": "dial_read", "text": "Read the window light at all five working positions.",
           "check": "state_is", "state": "knob_stage", "is": ["dial_read", "doubled", "dial_labelled", "honest_hour", "chosen"] },
-        { "id": "doubled", "text": "[PLACEHOLDER] Predict the next reading.",
+        { "id": "doubled", "text": "Work out what the next position will read. Watch how the light changes from click to click.",
           "check": "state_is", "state": "knob_stage", "is": ["doubled", "dial_labelled", "honest_hour", "chosen"] },
-        { "id": "dial_labelled", "text": "[PLACEHOLDER] Label the dial and check the old setting against the logbook.",
+        { "id": "dial_labelled", "text": "Label the dial and check the old setting against the logbook.",
           "check": "state_is", "state": "knob_stage", "is": ["dial_labelled", "honest_hour", "chosen"] },
-        { "id": "honest_hour", "text": "[PLACEHOLDER] Let Pru turn down the Field for an Honest Hour.",
+        { "id": "honest_hour", "text": "Let Pru turn down the Field for an Honest Hour.",
           "check": "state_is", "state": "knob_stage", "is": ["honest_hour", "chosen"] },
-        { "id": "chosen", "text": "[PLACEHOLDER] Choose an edition for Ta-Dah at the Field House window.",
+        { "id": "chosen", "text": "Choose an edition for Ta-Dah at the Field House window.",
           "check": "state_is", "state": "knob_stage", "is": ["chosen"] }
       ],
-      "rewards": {"credits": 0, "lab_xp": 150, "phone": "[PLACEHOLDER] I left a little space between the numbers. Just enough to get a fingernail in. Thank you."}
+      "rewards": {"credits": 0, "lab_xp": 150, "phone": "I left a little space between the numbers. Just enough to get a fingernail in. Thank you."}
     },
     {
       "_note": "Draft lines for the Field of Small Signs.",
@@ -1339,7 +1339,7 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
-      "_note": "[PLACEHOLDER] Draft quest and phone text.",
+      "_note": "Quest and phone text finished by slice 676.",
       "id": "colder_said_the_robot", "kind": "story", "giver": "pim", "title": "Colder, Said the Robot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "somewhere_to_be"}, "offer": {"when": "always"},
       "offer_line": "Hide and seek! I'm under the singing cave and I'm not coming out until I'm found. Ballast knows where. Ballast is not allowed to tell.",
@@ -1356,7 +1356,7 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Again! Again tomorrow!"}
     },
     {
-      "_note": "[PLACEHOLDER] Draft offer, steps and phone line.",
+      "_note": "Offer, steps and phone line finished by slice 676.",
       "id": "seven_watches", "kind": "story", "giver": "philippa", "title": "Seven Watches", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "forty_eight_beds"}, "offer": {"when": "always"},
       "offer_line": "My sister flies over at two with her radio open. I have been cross with her for years and I would like to be punctual about it. What time is it?",
@@ -1372,7 +1372,7 @@
       "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "We have agreed to disagree again next week."}
     },
     {
-      "_note": "[PLACEHOLDER] Draft lines for Tibby's cloud oven.",
+      "_note": "Lines for Tibby's cloud oven, finished by slice 676.",
       "id": "a_small_cloud", "kind": "story", "giver": "tibby", "title": "A Small Cloud Follows You Home", "scope": "farm",
       "side": true, "queue": true, "gates": {},
       "offer": {"when": "state_is", "state": "maybe_yard_stage", "is": ["open"]},
@@ -1394,7 +1394,7 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "White and sleepy, every time now. Sorry about the weather!"}
     },
     {
-      "_note": "[PLACEHOLDER] Offer, directions and phone line.",
+      "_note": "Offer, directions and phone line finished by slice 676.",
       "id": "the_goat_ate_the_small_print", "kind": "story", "giver": "pru", "title": "The Goat Ate the Small Print", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "twelve_hundred_tall"},
       "offer": {"when": "always"},
@@ -1418,7 +1418,7 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Asterisk is home. The fine print is finer than ever."}
     },
     {
-      "_note": "Draft lines [PLACEHOLDER].",
+      "_note": "Lines finished by slice 676.",
       "id": "the_hill_breathes", "kind": "story", "giver": "ferro", "title": "The Hill Breathes", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
       "offer": {"when": "always"},
@@ -1438,7 +1438,7 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "We measured a whole cave we can't see, by listening to it breathe. I still say good morning."}
     },
     {
-      "_note": "Drafts [PLACEHOLDER] except the first sentence.",
+      "_note": "Lines finished by slice 676.",
       "id": "the_well_that_wandered", "kind": "story", "giver": "roz", "title": "The Well That Wandered", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "door_grease"},
       "offer": {"when": "always"},
@@ -1466,7 +1466,7 @@
       "gates": {},
       "queue": true,
       "offer": { "when": "state_is", "state": "claim_stage", "is": ["called", "met", "scooped", "weighed", "lined", "staked"] },
-      "offer_line": "Come out to the Marmalade Patch. Bring boots. [PLACEHOLDER]",
+      "offer_line": "There's a puddle of something orange on my claim. It isn't marmalade. I checked. Come out to the Marmalade Patch, and bring boots.",
       "steps": [
         { "id": "meet", "text": "Find Roz Tandy at her claim and talk to her.",
           "check": "state_is", "state": "claim_stage", "is": ["met", "scooped", "weighed", "lined", "staked"] },
@@ -1475,33 +1475,33 @@
         { "id": "weigh", "text": "Weigh the wax on the board's hook scale.",
           "check": "state_is", "state": "claim_stage", "is": ["weighed", "lined", "staked"] }
       ],
-      "rewards": { "credits": 60, "lab_xp": 40, "phone": "That's real wax, weighed right! Now let's find where it comes from. [PLACEHOLDER]" }
+      "rewards": { "credits": 60, "lab_xp": 40, "phone": "That's real wax, and now it's got a real weight. Next we find out where it comes from." }
     },
     {
       "id": "two_lines_and_a_stake", "kind": "story", "giver": "roz", "title": "Two Lines and a Stake", "scope": "farm",
       "gates": {},
       "offer": { "when": "state_is", "state": "claim_stage", "is": ["weighed", "lined", "staked"] },
-      "offer_line": "Shoot two lines at the seam from the rover, then stake where they cross. [PLACEHOLDER]",
+      "offer_line": "The seam's down there somewhere, and I'm not digging up the whole patch to find it. Shoot two lines at it from the rover, then stake where they cross.",
       "steps": [
         { "id": "line", "text": "Stop the rover near the claim and survey: that shoots a line at the seam.",
           "check": "state_is", "state": "claim_stage", "is": ["lined", "staked"] },
         { "id": "stake", "text": "Plant a stake within 0.75 m of the seam.",
           "check": "state_is", "state": "claim_stage", "is": ["staked"] }
       ],
-      "rewards": { "credits": 120, "lab_xp": 80, "phone": "Staked! The Marmalade Patch is on the map, and so are you. [PLACEHOLDER]" }
+      "rewards": { "credits": 120, "lab_xp": 80, "phone": "Staked! The Marmalade Patch is on the map, and so are you." }
     },
     {
       "id": "first_barrel", "kind": "story", "giver": "roz", "title": "First Barrel", "scope": "farm",
       "gates": {},
       "offer": { "when": "state_is", "state": "barrel_stage", "is": ["capped", "set", "sold"] },
-      "offer_line": "Fit a pump to that well. I'll weigh your first tank of wax for the claim office. [PLACEHOLDER]",
+      "offer_line": "A well without a pump is just a hole with big plans. Fit a pump to that one, and I'll weigh your first tank of wax for the claim office.",
       "steps": [
         { "id": "setup", "text": "Set up the pump and tank on the well pad.",
           "check": "state_is", "state": "barrel_stage", "is": ["set", "sold"] },
         { "id": "sell", "text": "Fill the tank and sell it to the claim office.",
           "check": "state_is", "state": "barrel_stage", "is": ["sold"] }
       ],
-      "rewards": { "credits": 100, "lab_xp": 80, "phone": "First barrel weighed and paid for. Good work out there! [PLACEHOLDER]" }
+      "rewards": { "credits": 100, "lab_xp": 80, "phone": "First barrel weighed and paid for. That's not a puddle anymore. That's a business." }
     },
     {
       "id": "door_grease", "kind": "story", "giver": "bram", "title": "Door Grease", "scope": "farm",
@@ -1518,16 +1518,16 @@
       ],
       "rewards": { "credits": 0, "lab_xp": 60, "phone": "npcs/bram/quests/door_grease_done" }
     },
-    {"id": "somethings_biting", "kind": "story", "giver": "rill", "title": "Something's Biting", "scope": "farm", "gates": {}, "offer": {"when": "day_at_least", "day": 4}, "offer_line": "I'm Rick. I keep the pump on the river. The fish are biting, if you've got a rod. [PLACEHOLDER]", "steps": [{"id": "fish", "text": "Catch a fish in the West River.", "check": "state_is", "state": "downstream_stage", "is": ["fish", "smell", "panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "smell", "text": "Tell Rick Stewart about it, at the pump house on the west bank.", "check": "state_is", "state": "downstream_stage", "is": ["smell", "panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 40, "lab_xp": 30, "phone": "Rick here. I sniffed the river. You're right. Coins. [PLACEHOLDER]"}},
-    {"id": "says_its_fine", "kind": "story", "giver": "rill", "title": "The Plant That Says It's Fine", "scope": "farm", "gates": {"quest_done": "somethings_biting"}, "offer": {"when": "always"}, "offer_line": "The water plant says it's fine. Come and hear it say so. [PLACEHOLDER]", "steps": [{"id": "panel", "text": "Ask Rick to read you the plant's panel.", "check": "state_is", "state": "downstream_stage", "is": ["panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "tap", "text": "Open the tap with Rick.", "check": "state_is", "state": "downstream_stage", "is": ["tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 40, "lab_xp": 30, "phone": "Every light is green and I don't know what green means any more. [PLACEHOLDER]"}},
-    {"id": "two_gauges_one_pipe", "kind": "story", "giver": "rill", "title": "Two Gauges, One Pipe", "scope": "farm", "gates": {"quest_done": "says_its_fine"}, "offer": {"when": "always"}, "offer_line": "There are two gauges on one pipe and they don't agree. Help me find out which one to believe? [PLACEHOLDER]", "steps": [{"id": "gauge", "text": "Get a WD-1 reference gauge. Rick has one to lend.", "check": "state_is", "state": "downstream_stage", "is": ["gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "pump", "text": "At the pump, make both gauges read true and get it running steady.", "check": "state_is", "state": "downstream_stage", "is": ["pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "report", "text": "Tell Rick the pump is running.", "check": "state_is", "state": "downstream_stage", "is": ["pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 80, "lab_xp": 60, "phone": "I can hear the pump from my bed. It's the best thing I've ever heard. [PLACEHOLDER]"}},
-    {"id": "bucket_and_stopwatch", "kind": "story", "giver": "rill", "title": "Bucket and Stopwatch", "scope": "farm", "gates": {"quest_done": "two_gauges_one_pipe"}, "offer": {"when": "always"}, "offer_line": "The flow meter's got a number. I'd like to know if it's a true one. [PLACEHOLDER]", "steps": [{"id": "meter", "text": "Prove the flow meter with the test tank and the stopwatch.", "check": "state_is", "state": "downstream_stage", "is": ["meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "report", "text": "Tell Rick how the meter did.", "check": "state_is", "state": "downstream_stage", "is": ["meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 80, "lab_xp": 60, "phone": "I timed the kettle with your stopwatch. It's slower than it says on the box. [PLACEHOLDER]"}},
-    {"id": "what_the_panel_heard", "kind": "story", "giver": "rill", "title": "What the Panel Heard", "scope": "farm", "gates": {"quest_done": "bucket_and_stopwatch"}, "offer": {"when": "always"}, "offer_line": "The meter's right. The panel's wrong. They're on the same wire! [PLACEHOLDER]", "steps": [{"id": "range", "text": "At the plant's panel, feed it a known current and set the range so it reads true.", "check": "state_is", "state": "downstream_stage", "is": ["range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "report", "text": "Tell Rick what the panel had wrong.", "check": "state_is", "state": "downstream_stage", "is": ["range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 100, "lab_xp": 70, "phone": "I put a note on the panel. It says CHECK ME. [PLACEHOLDER]"}},
-    {"id": "in_equals_out", "kind": "story", "giver": "rill", "title": "In Equals Out", "scope": "farm", "gates": {"quest_done": "what_the_panel_heard"}, "offer": {"when": "always"}, "offer_line": "One last sum: what goes in has to come out somewhere. Then there'll be water to send. [PLACEHOLDER]", "steps": [{"id": "balance", "text": "Get the whole plant right and balance what goes in with what comes out.", "check": "state_is", "state": "downstream_stage", "is": ["balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "choose", "text": "Tell Rick where the first clean water goes: the farm or the colony.", "check": "state_is", "state": "downstream_stage", "is": ["first_water", "delivered", "old_one", "ending"]}, {"id": "deliver", "text": "Send that water from the clean tank.", "check": "state_is", "state": "downstream_stage", "is": ["delivered", "old_one", "ending"]}], "endings": [{"id": "farm", "when": "state_is", "state": "downstream_water_choice", "is": ["farm"], "phone": "The first of it went to your farm. The crops don't know how lucky they are. [PLACEHOLDER]"}, {"id": "colony", "when": "state_is", "state": "downstream_water_choice", "is": ["colony"], "phone": "The colony rang. Nobody said anything for a bit. They were drinking it. [PLACEHOLDER]"}], "rewards": {"credits": 140, "lab_xp": 90, "phone": "In equals out! [PLACEHOLDER]"}},
-    {"id": "the_old_one", "kind": "story", "giver": "rill", "title": "The Old One", "scope": "farm", "gates": {"quest_done": "in_equals_out"}, "offer": {"when": "always"}, "offer_line": "The water's running clean, and something very old has come back to the lake. [PLACEHOLDER]", "steps": [{"id": "land", "text": "Catch the Old One from the shore of the lake.", "check": "state_is", "state": "downstream_stage", "is": ["old_one", "ending"]}, {"id": "decide", "text": "Back at the pump house with Rick, keep the Old One or let it go.", "check": "state_is", "state": "downstream_stage", "is": ["ending"]}], "endings": [{"id": "keep", "when": "state_is", "state": "downstream_fish_choice", "is": ["keep"], "phone": "I wrote him down. One Old One, measured properly. Come and fish any time. [PLACEHOLDER]"}, {"id": "release", "when": "state_is", "state": "downstream_fish_choice", "is": ["release"], "phone": "He went by the pump house this morning. Slowly, like he owns it. The colony paid 2000 CR to have him back. [PLACEHOLDER]"}], "rewards": {"credits": 160, "lab_xp": 100, "phone": "What a fish. [PLACEHOLDER]"}},
-    {"id": "short_measure", "kind": "story", "giver": "bram", "title": "Short Measure", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "short_stage", "is": ["ready", "heard", "scale", "weighed", "named", "quiet", "vance"]}, "offer_line": "BNH left a buying meter in the yard, by the notice board. It has a very big sticker. I'd rather not talk about it. [PLACEHOLDER]", "steps": [{"id": "ask", "text": "Walk up to BNH's meter in the yard by the Farm Notice Board and ask Bram about it.", "check": "state_is", "state": "short_stage", "is": ["heard", "scale", "weighed", "named", "quiet", "vance"]}, {"id": "check", "text": "Check Bram's own scale with the stamped 50 kg weight.", "check": "state_is", "state": "short_stage", "is": ["scale", "weighed", "named", "quiet", "vance"]}, {"id": "weigh", "text": "Weigh a half drum and a full drum on both scales.", "check": "state_is", "state": "short_stage", "is": ["weighed", "named", "quiet", "vance"]}, {"id": "name", "text": "Read the sticker's small print and name what is wrong with the meter.", "check": "state_is", "state": "short_stage", "is": ["named", "quiet", "vance"]}, {"id": "settle", "text": "Get Bram his money: settle it quietly or send it to Vance.", "check": "state_is", "state": "short_stage", "is": ["quiet", "vance"]}], "endings": [{"id": "quiet", "when": "state_is", "state": "short_stage", "is": ["quiet"], "phone": "BNH found my missing kilograms down the back of something. I'm buying a bench. There'll be a plaque. [PLACEHOLDER]"}, {"id": "vance", "when": "state_is", "state": "short_stage", "is": ["vance"], "phone": "Dispatch wrote to me: \"The meter was accurate at the weight at which it was accurate. Warmly, Dispatch.\" I'm framing it over the new bench. [PLACEHOLDER]"}], "rewards": {"lab_xp": 80, "phone": "Scales disagree. Not mine, though. [PLACEHOLDER]"}},
-    {"id": "calibrating_chet", "kind": "story", "giver": "chet", "title": "Calibrating Chet", "scope": "farm", "gates": {"quest_done": ["certified_in_three_fonts", "everybodys_map_is_wrong"]}, "offer": {"when": "always"}, "offer_line": "Chet here, by radio. I'm snowed in up at the first crew's old hut. I'm fine! I've got soup. I'd just like somebody to check a number for me. There's a radio in your dome. Tell nobody. [PLACEHOLDER]", "steps": [{"id": "call", "text": "Answer Chet on the radio in the dome.", "check": "state_is", "state": "chet_stage", "is": ["heard", "guessed", "named", "used", "judged", "measured", "done"]}, {"id": "guesses", "text": "Have Chet guess three things with the size printed on them.", "check": "state_is", "state": "chet_stage", "is": ["guessed", "named", "used", "judged", "measured", "done"]}, {"id": "name", "text": "Say what is wrong with his eye.", "check": "state_is", "state": "chet_stage", "is": ["named", "used", "judged", "measured", "done"]}, {"id": "judge", "text": "Correct his fuel guess, then say if it can tell you whether the drum outlasts the storm.", "check": "state_is", "state": "chet_stage", "is": ["judged", "measured", "done"]}, {"id": "measure", "text": "Talk Chet through measuring the drum with the 10 L can.", "check": "state_is", "state": "chet_stage", "is": ["measured", "done"]}, {"id": "settle", "text": "Get him enough margin to say yes, and say it.", "check": "state_is", "state": "chet_stage", "is": ["done"]}], "rewards": {"lab_xp": 80, "phone": "Fuel. Guess: 40 L. Then I measured it. I've put both in the notebook, so nobody feels left out. [PLACEHOLDER]"}},
-    {"id": "three_shifts_as_chet", "kind": "story", "giver": "chet", "title": "Three Shifts as Chet", "scope": "farm", "gates": {"quest_done": "calibrating_chet"}, "offer": {"when": "always"}, "offer_line": "Chet again. A bit of slope has come down over the hut's door. I'm fine! Bram's lot are digging. While I wait, would you do my rounds from the radio? I've lots of everything. I just can't say how much lots is. [PLACEHOLDER]", "steps": [{"id": "start", "text": "Take a shift as Chet from the radio in the dome.", "check": "state_is", "state": "hut_stage", "is": ["soup", "air", "dish", "door", "done"]}, {"id": "soup", "text": "Turn “loads” of soup into days, give or take.", "check": "state_is", "state": "hut_stage", "is": ["air", "dish", "door", "done"]}, {"id": "air", "text": "Measure the air the fan really moves, and find out why it’s so little.", "check": "state_is", "state": "hut_stage", "is": ["dish", "door", "done"]}, {"id": "dish", "text": "Point the dish by finding both sides of its best spot.", "check": "state_is", "state": "hut_stage", "is": ["door", "done"]}, {"id": "door", "text": "Let Bram’s crew in.", "check": "state_is", "state": "hut_stage", "is": ["done"]}], "rewards": {"lab_xp": 80, "phone": "You’ve got the notebook now. Mind the page with soup on it. It’s the soup page. [PLACEHOLDER]"}},
+    {"id": "somethings_biting", "kind": "story", "giver": "rill", "title": "Something's Biting", "scope": "farm", "gates": {}, "offer": {"when": "day_at_least", "day": 4}, "offer_line": "I'm Rick. I keep the pump on the river. The fish are biting, if you've got a rod.", "steps": [{"id": "fish", "text": "Catch a fish in the West River.", "check": "state_is", "state": "downstream_stage", "is": ["fish", "smell", "panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "smell", "text": "Tell Rick Stewart about it, at the pump house on the west bank.", "check": "state_is", "state": "downstream_stage", "is": ["smell", "panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 40, "lab_xp": 30, "phone": "Rick here. I sniffed the river. You're right. Coins."}},
+    {"id": "says_its_fine", "kind": "story", "giver": "rill", "title": "The Plant That Says It's Fine", "scope": "farm", "gates": {"quest_done": "somethings_biting"}, "offer": {"when": "always"}, "offer_line": "The water plant says it's fine. Come and hear it say so.", "steps": [{"id": "panel", "text": "Ask Rick to read you the plant's panel.", "check": "state_is", "state": "downstream_stage", "is": ["panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "tap", "text": "Open the tap with Rick.", "check": "state_is", "state": "downstream_stage", "is": ["tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 40, "lab_xp": 30, "phone": "Every light is green and I don't know what green means any more."}},
+    {"id": "two_gauges_one_pipe", "kind": "story", "giver": "rill", "title": "Two Gauges, One Pipe", "scope": "farm", "gates": {"quest_done": "says_its_fine"}, "offer": {"when": "always"}, "offer_line": "There are two gauges on one pipe and they don't agree. Help me find out which one to believe?", "steps": [{"id": "gauge", "text": "Get a WD-1 reference gauge. Rick has one to lend.", "check": "state_is", "state": "downstream_stage", "is": ["gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "pump", "text": "At the pump, make both gauges read true and get it running steady.", "check": "state_is", "state": "downstream_stage", "is": ["pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "report", "text": "Tell Rick the pump is running.", "check": "state_is", "state": "downstream_stage", "is": ["pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 80, "lab_xp": 60, "phone": "I can hear the pump from my bed. It's the best thing I've ever heard."}},
+    {"id": "bucket_and_stopwatch", "kind": "story", "giver": "rill", "title": "Bucket and Stopwatch", "scope": "farm", "gates": {"quest_done": "two_gauges_one_pipe"}, "offer": {"when": "always"}, "offer_line": "The flow meter's got a number. I'd like to know if it's a true one.", "steps": [{"id": "meter", "text": "Prove the flow meter with the test tank and the stopwatch.", "check": "state_is", "state": "downstream_stage", "is": ["meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "report", "text": "Tell Rick how the meter did.", "check": "state_is", "state": "downstream_stage", "is": ["meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 80, "lab_xp": 60, "phone": "I timed the kettle with your stopwatch. It's slower than it says on the box."}},
+    {"id": "what_the_panel_heard", "kind": "story", "giver": "rill", "title": "What the Panel Heard", "scope": "farm", "gates": {"quest_done": "bucket_and_stopwatch"}, "offer": {"when": "always"}, "offer_line": "The meter's right. The panel's wrong. They're on the same wire!", "steps": [{"id": "range", "text": "At the plant's panel, feed it a known current and set the range so it reads true.", "check": "state_is", "state": "downstream_stage", "is": ["range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "report", "text": "Tell Rick what the panel had wrong.", "check": "state_is", "state": "downstream_stage", "is": ["range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 100, "lab_xp": 70, "phone": "I put a note on the panel. It says CHECK ME."}},
+    {"id": "in_equals_out", "kind": "story", "giver": "rill", "title": "In Equals Out", "scope": "farm", "gates": {"quest_done": "what_the_panel_heard"}, "offer": {"when": "always"}, "offer_line": "One last sum: what goes in has to come out somewhere. Then there'll be water to send.", "steps": [{"id": "balance", "text": "Get the whole plant right and balance what goes in with what comes out.", "check": "state_is", "state": "downstream_stage", "is": ["balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "choose", "text": "Tell Rick where the first clean water goes: the farm or the colony.", "check": "state_is", "state": "downstream_stage", "is": ["first_water", "delivered", "old_one", "ending"]}, {"id": "deliver", "text": "Send that water from the clean tank.", "check": "state_is", "state": "downstream_stage", "is": ["delivered", "old_one", "ending"]}], "endings": [{"id": "farm", "when": "state_is", "state": "downstream_water_choice", "is": ["farm"], "phone": "The first of it went to your farm. The crops don't know how lucky they are."}, {"id": "colony", "when": "state_is", "state": "downstream_water_choice", "is": ["colony"], "phone": "The colony rang. Nobody said anything for a bit. They were drinking it."}], "rewards": {"credits": 140, "lab_xp": 90, "phone": "In equals out. I did the sum again to be sure, and then I just listened to it."}},
+    {"id": "the_old_one", "kind": "story", "giver": "rill", "title": "The Old One", "scope": "farm", "gates": {"quest_done": "in_equals_out"}, "offer": {"when": "always"}, "offer_line": "The water's running clean, and something very old has come back to the lake.", "steps": [{"id": "land", "text": "Catch the Old One from the shore of the lake.", "check": "state_is", "state": "downstream_stage", "is": ["old_one", "ending"]}, {"id": "decide", "text": "Back at the pump house with Rick, keep the Old One or let it go.", "check": "state_is", "state": "downstream_stage", "is": ["ending"]}], "endings": [{"id": "keep", "when": "state_is", "state": "downstream_fish_choice", "is": ["keep"], "phone": "I wrote him down. One Old One, measured properly. Come and fish any time."}, {"id": "release", "when": "state_is", "state": "downstream_fish_choice", "is": ["release"], "phone": "He went by the pump house this morning. Slowly, like he owns it. The colony paid 2000 CR to have him back."}], "rewards": {"credits": 160, "lab_xp": 100, "phone": "What a fish."}},
+    {"id": "short_measure", "kind": "story", "giver": "bram", "title": "Short Measure", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "short_stage", "is": ["ready", "heard", "scale", "weighed", "named", "quiet", "vance"]}, "offer_line": "BNH left a buying meter in the yard, by the notice board. It has a very big sticker. I'd rather not talk about it.", "steps": [{"id": "ask", "text": "Walk up to BNH's meter in the yard by the Farm Notice Board and ask Bram about it.", "check": "state_is", "state": "short_stage", "is": ["heard", "scale", "weighed", "named", "quiet", "vance"]}, {"id": "check", "text": "Check Bram's own scale with the stamped 50 kg weight.", "check": "state_is", "state": "short_stage", "is": ["scale", "weighed", "named", "quiet", "vance"]}, {"id": "weigh", "text": "Weigh a half drum and a full drum on both scales.", "check": "state_is", "state": "short_stage", "is": ["weighed", "named", "quiet", "vance"]}, {"id": "name", "text": "Read the sticker's small print and name what is wrong with the meter.", "check": "state_is", "state": "short_stage", "is": ["named", "quiet", "vance"]}, {"id": "settle", "text": "Get Bram his money: settle it quietly or send it to Vance.", "check": "state_is", "state": "short_stage", "is": ["quiet", "vance"]}], "endings": [{"id": "quiet", "when": "state_is", "state": "short_stage", "is": ["quiet"], "phone": "BNH found my missing kilograms down the back of something. I'm buying a bench. There'll be a plaque."}, {"id": "vance", "when": "state_is", "state": "short_stage", "is": ["vance"], "phone": "Dispatch wrote to me: \"The meter was accurate at the weight at which it was accurate. Warmly, Dispatch.\" I'm framing it over the new bench."}], "rewards": {"lab_xp": 80, "phone": "Scales disagree. Not mine, though."}},
+    {"id": "calibrating_chet", "kind": "story", "giver": "chet", "title": "Calibrating Chet", "scope": "farm", "gates": {"quest_done": ["certified_in_three_fonts", "everybodys_map_is_wrong"]}, "offer": {"when": "always"}, "offer_line": "Chet here, by radio. I'm snowed in up at the first crew's old hut. I'm fine! I've got soup. I'd just like somebody to check a number for me. There's a radio in your dome. Tell nobody.", "steps": [{"id": "call", "text": "Answer Chet on the radio in the dome.", "check": "state_is", "state": "chet_stage", "is": ["heard", "guessed", "named", "used", "judged", "measured", "done"]}, {"id": "guesses", "text": "Have Chet guess three things with the size printed on them.", "check": "state_is", "state": "chet_stage", "is": ["guessed", "named", "used", "judged", "measured", "done"]}, {"id": "name", "text": "Say what is wrong with his eye.", "check": "state_is", "state": "chet_stage", "is": ["named", "used", "judged", "measured", "done"]}, {"id": "judge", "text": "Correct his fuel guess, then say if it can tell you whether the drum outlasts the storm.", "check": "state_is", "state": "chet_stage", "is": ["judged", "measured", "done"]}, {"id": "measure", "text": "Talk Chet through measuring the drum with the 10 L can.", "check": "state_is", "state": "chet_stage", "is": ["measured", "done"]}, {"id": "settle", "text": "Get him enough margin to say yes, and say it.", "check": "state_is", "state": "chet_stage", "is": ["done"]}], "rewards": {"lab_xp": 80, "phone": "Fuel. Guess: 40 L. Then I measured it. I've put both in the notebook, so nobody feels left out."}},
+    {"id": "three_shifts_as_chet", "kind": "story", "giver": "chet", "title": "Three Shifts as Chet", "scope": "farm", "gates": {"quest_done": "calibrating_chet"}, "offer": {"when": "always"}, "offer_line": "Chet again. A bit of slope has come down over the hut's door. I'm fine! Bram's lot are digging. While I wait, would you do my rounds from the radio? I've lots of everything. I just can't say how much lots is.", "steps": [{"id": "start", "text": "Take a shift as Chet from the radio in the dome.", "check": "state_is", "state": "hut_stage", "is": ["soup", "air", "dish", "door", "done"]}, {"id": "soup", "text": "Turn “loads” of soup into days, give or take.", "check": "state_is", "state": "hut_stage", "is": ["air", "dish", "door", "done"]}, {"id": "air", "text": "Measure the air the fan really moves, and find out why it’s so little.", "check": "state_is", "state": "hut_stage", "is": ["dish", "door", "done"]}, {"id": "dish", "text": "Point the dish by finding both sides of its best spot.", "check": "state_is", "state": "hut_stage", "is": ["door", "done"]}, {"id": "door", "text": "Let Bram’s crew in.", "check": "state_is", "state": "hut_stage", "is": ["done"]}], "rewards": {"lab_xp": 80, "phone": "You’ve got the notebook now. Mind the page with soup on it. It’s the soup page."}},
     {"id": "bad_air_good_ground", "kind": "story", "giver": "odalys", "title": "Bad Air, Good Ground", "scope": "farm", "gates": {"quest_done": "first_calibration", "lab_level": 8}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/bad_air_good_ground_offer",
       "steps": [
         {"id": "meet", "text": "Knock on the laundry pod west of the farm. There’s a cross painted beside it.", "check": "state_is", "state": "groundfall_stage", "is": ["met", "read", "spanned", "solved", "explained", "landed"]},
@@ -1564,12 +1564,12 @@
         {"id": "down", "when": "state_is", "state": "vote_choice", "is": ["down"], "phone": "npcs/odalys/quests/the_vote_done_down"}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1}},
-    {"id": "r1_reads_light", "kind": "story", "giver": "bram", "title": "R-1 Reads Light", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "old_std_stage", "is": ["ready", "heard", "mass", "judged", "effect", "done"]}, "offer_line": "You found R-1? The old hab's kilogram? Put it on the tray in your dome and give me a shout. I've a weight that's in date. [PLACEHOLDER]", "steps": [{"id": "ask", "text": "At the old standards tray in the dome, ask Bram about R-1.", "check": "state_is", "state": "old_std_stage", "is": ["heard", "mass", "judged", "effect", "done"]}, {"id": "mass", "text": "Compare R-1 with Bram's weight both ways round, then say if it's inside its limit.", "check": "state_is", "state": "old_std_stage", "is": ["mass", "judged", "effect", "done"]}, {"id": "rest", "text": "Do the same for the old gauge block and the old thermometer. The thermometer was in the hab's command room.", "check": "state_is", "state": "old_std_stage", "is": ["judged", "effect", "done"]}, {"id": "effect", "text": "Work out what a light R-1 did to the old lab's scale.", "check": "state_is", "state": "old_std_stage", "is": ["effect", "done"]}, {"id": "file", "text": "Write R-1's record and put it on the shelf.", "check": "state_is", "state": "old_std_stage", "is": ["done"]}], "rewards": {"lab_xp": 90, "phone": "Keep the case another week, Doc. I don't weigh much I haven't already lifted. [PLACEHOLDER]"}},
-    {"id": "standard_bearer", "kind": "story", "giver": "kestrel", "title": "A Line of Your Own", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "line_stage", "is": ["raised", "measured", "second", "third", "done"]}, "offer_line": "You raised those yourself? Then give each one a card: its mother, its father, its thread. Pair like with like for three generations, measure every one, and I'll call the best of them a Standard-Bearer. No spider loses by it. The ones you don't pair still spin. [PLACEHOLDER]", "steps": [{"id": "measure", "text": "At the pairing tank, open YOUR LINE and measure the thread of a grown spider you raised.", "check": "state_is", "state": "line_stage", "is": ["measured", "second", "third", "done"]}, {"id": "second", "text": "Plan a pair from your own line and hatch their clutch: generation 2.", "check": "state_is", "state": "line_stage", "is": ["second", "third", "done"]}, {"id": "third", "text": "Pair again and raise generation 3 until they are grown.", "check": "state_is", "state": "line_stage", "is": ["third", "done"]}, {"id": "name", "text": "Measure every card behind a grown spider of generation 3 or later, then name the Standard-Bearer.", "check": "state_is", "state": "line_stage", "is": ["done"]}], "rewards": {"lab_xp": 120, "phone": "Every card behind this one measured, and the doubt counted against it, not for it. That is a line, not a lucky spider. I'll tell the other keepers. [PLACEHOLDER]"}},
+    {"id": "r1_reads_light", "kind": "story", "giver": "bram", "title": "R-1 Reads Light", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "old_std_stage", "is": ["ready", "heard", "mass", "judged", "effect", "done"]}, "offer_line": "You found R-1? The old hab's kilogram? Put it on the tray in your dome and give me a shout. I've a weight that's in date.", "steps": [{"id": "ask", "text": "At the old standards tray in the dome, ask Bram about R-1.", "check": "state_is", "state": "old_std_stage", "is": ["heard", "mass", "judged", "effect", "done"]}, {"id": "mass", "text": "Compare R-1 with Bram's weight both ways round, then say if it's inside its limit.", "check": "state_is", "state": "old_std_stage", "is": ["mass", "judged", "effect", "done"]}, {"id": "rest", "text": "Do the same for the old gauge block and the old thermometer. The thermometer was in the hab's command room.", "check": "state_is", "state": "old_std_stage", "is": ["judged", "effect", "done"]}, {"id": "effect", "text": "Work out what a light R-1 did to the old lab's scale.", "check": "state_is", "state": "old_std_stage", "is": ["effect", "done"]}, {"id": "file", "text": "Write R-1's record and put it on the shelf.", "check": "state_is", "state": "old_std_stage", "is": ["done"]}], "rewards": {"lab_xp": 90, "phone": "Keep the case another week, Doc. I don't weigh much I haven't already lifted."}},
+    {"id": "standard_bearer", "kind": "story", "giver": "kestrel", "title": "A Line of Your Own", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "line_stage", "is": ["raised", "measured", "second", "third", "done"]}, "offer_line": "You raised those yourself? Then give each one a card: its mother, its father, its thread. Pair like with like for three generations, measure every one, and I'll call the best of them a Standard-Bearer. No spider loses by it. The ones you don't pair still spin.", "steps": [{"id": "measure", "text": "At the pairing tank, open YOUR LINE and measure the thread of a grown spider you raised.", "check": "state_is", "state": "line_stage", "is": ["measured", "second", "third", "done"]}, {"id": "second", "text": "Plan a pair from your own line and hatch their clutch: generation 2.", "check": "state_is", "state": "line_stage", "is": ["second", "third", "done"]}, {"id": "third", "text": "Pair again and raise generation 3 until they are grown.", "check": "state_is", "state": "line_stage", "is": ["third", "done"]}, {"id": "name", "text": "Measure every card behind a grown spider of generation 3 or later, then name the Standard-Bearer.", "check": "state_is", "state": "line_stage", "is": ["done"]}], "rewards": {"lab_xp": 120, "phone": "Every card behind this one measured, and the doubt counted against it, not for it. That is a line, not a lucky spider. I'll tell the other keepers."}},
     {"id": "form_t4", "kind": "story", "giver": "odalys", "title": "Form T-4", "scope": "farm", "gates": {"quest_done": "larder_export"},
-      "_note": "Slice 21 (docs/design/story-acts). TransferCase brings the form on the first morning after the audit that follows the export. [PLACEHOLDER] words and pay.",
+      "_note": "Slice 21 (docs/design/story-acts). TransferCase brings the form on the first morning after the audit that follows the export. [PLACEHOLDER] pay. The words were finished by slice 676.",
       "offer": {"when": "state_is", "state": "transfer_stage", "is": ["draft", "signed", "case", "certified", "arrived", "resident"]},
-      "offer_line": "Attachment sent in error. Please disregard Form T-4. It is not finished. It has not been finished for 2 y. Warmly, Dispatch. [PLACEHOLDER]",
+      "offer_line": "Attachment sent in error. Please disregard Form T-4. It is not finished. It has not been finished for 2 y. Warmly, Dispatch.",
       "steps": [
         {"id": "sign", "text": "Read Form T-4 by the calibration bench in the dome, and countersign it. The lab has to be Accredited.", "check": "state_is", "state": "transfer_stage", "is": ["signed", "case", "certified", "arrived", "resident"]},
         {"id": "case", "text": "Wait for the courier pod in the morning.", "check": "state_is", "state": "transfer_stage", "is": ["case", "certified", "arrived", "resident"]},
@@ -1579,23 +1579,23 @@
       ],
       "rewards": {"quest_points": 1, "lab_xp": 1500} },
     {"id": "form_c1", "kind": "story", "giver": "odalys", "title": "Form C-1", "scope": "farm", "gates": {},
-      "_note": "Slice 448 (FormC1): the form of Sora-7, the fourth robot, after its first days of work. Its offer is the one phone line there is. Either answer ends it. [PLACEHOLDER] words and pay.",
+      "_note": "Slice 448 (FormC1): the form of Sora-7, the fourth robot, after its first days of work. Its offer is the one phone line there is. Either answer ends it. [PLACEHOLDER] pay. The words were finished by slice 676.",
       "offer": {"when": "state_is", "state": "credential_stage", "is": ["posted", "locked", "exam", "sponsored", "suspended"]},
-      "offer_line": "Your robot Sora-7 has filled in Form C-1, a request to be examined. It hangs on the corkboard in your dome. It needs a sponsor, or a no. It has no closing date. [PLACEHOLDER]",
+      "offer_line": "Your robot Sora-7 has filled in Form C-1, a request to be examined. It hangs on the corkboard in your dome. It needs a sponsor, or a no. It has no closing date.",
       "steps": [
         {"id": "answer", "text": "Read Form C-1 on the corkboard in the dome. Sponsor Sora-7, or keep the lock.", "check": "state_is", "state": "credential_stage", "is": ["locked", "exam", "sponsored", "suspended"]}
       ],
       "rewards": {"quest_points": 1, "lab_xp": 150} },
     {"id": "blind_capsule", "kind": "story", "giver": "odalys", "title": "The Blind Capsule", "scope": "farm", "gates": {"quest_done": "form_c1"},
-      "_note": "Slice 448 (FormC1): the proficiency test, once Sora-7 is sponsored. [PLACEHOLDER] words and pay.",
+      "_note": "Slice 448 (FormC1): the proficiency test, once Sora-7 is sponsored. [PLACEHOLDER] pay. The words were finished by slice 676.",
       "offer": {"when": "state_is", "state": "credential_stage", "is": ["exam", "sponsored", "suspended"]},
-      "offer_line": "OIRM is sending a sealed capsule for Sora-7’s test. You measure it, it measures it, and nobody peeks. I don’t know the value either. I did ask. [PLACEHOLDER]",
+      "offer_line": "OIRM is sending a sealed capsule for Sora-7’s test. You measure it, it measures it, and nobody peeks. I don’t know the value either. I did ask.",
       "steps": [
         {"id": "test", "text": "At the corkboard in the dome, measure the sealed capsule and state your uncertainty. Sora-7 has to agree with you: En up to 1.", "check": "state_is", "state": "credential_stage", "is": ["sponsored", "suspended"]}
       ],
       "rewards": {"quest_points": 1, "lab_xp": 300} },
     {"id": "the_long_recal", "kind": "story", "giver": "odalys", "title": "The Long Recal", "scope": "farm", "gates": {},
-      "_note": "Story acts, slices 7 and 8 (RecoveryChain). Offered at WONKY or worse. [PLACEHOLDER] words and pay.",
+      "_note": "Story acts, slices 7 and 8 (RecoveryChain). Offered at WONKY or worse. [PLACEHOLDER] pay. The words were finished by slice 676.",
       "offer": {"when": "state_is", "state": "recal_stage", "is": ["offered", "running", "clean", "asked", "stamped"]},
       "offer_line": "long_recal/quest_offer",
       "steps": [
@@ -1611,7 +1611,7 @@
       "offer": { "when": "counter", "counter": "reached_valles_marineris", "at_least": 1 },
       "offer_line": "npcs/vance/quests/a_night_in_the_wind_offer",
       "steps": [
-        { "id": "night", "text": "Park the rover at the Valles Marineris camp and go to bed there.",
+        { "id": "night", "text": "Park the rover at the Valles Marineris camp and go to bed there. A night there uses up one night's supplies, sold at the camp.",
           "check": "counter", "counter": "camp_night_valles_marineris" }
       ],
       "rewards": { "xp_certificate": 50, "phone": "npcs/vance/quests/a_night_in_the_wind_done" }
@@ -1622,7 +1622,7 @@
       "offer": { "when": "counter", "counter": "reached_olympus_caves", "at_least": 1 },
       "offer_line": "npcs/bram/quests/stars_through_the_roof_offer",
       "steps": [
-        { "id": "night", "text": "Park the rover at the Olympus Mons camp and go to bed there.",
+        { "id": "night", "text": "Park the rover at the Olympus Mons camp and go to bed there. A night there uses up one night's supplies, sold at the camp.",
           "check": "counter", "counter": "camp_night_olympus_caves" }
       ],
       "rewards": { "xp_certificate": 55, "phone": "npcs/bram/quests/stars_through_the_roof_done" }
@@ -1654,7 +1654,7 @@
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/whose_meter_done"}},
     {
-      "_note": "[PLACEHOLDER] Draft offer, steps and thanks.",
+      "_note": "Offer, steps and thanks finished by slice 676.",
       "id": "eight_months_late", "kind": "story", "giver": "wendell", "title": "Eight Months Late", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "whose_meter"}, "offer": {"when": "always"},
       "offer_line": "We have come down for Juniper's birthday. She turns 24 on Tuesday. Might you hold the other end of the bunting? In triplicate, if possible.",
@@ -1668,20 +1668,20 @@
       "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you. We shall celebrate on Earth time from now on."}
     },
     {"id": "all_gauges_are_fine", "kind": "story", "giver": "chet", "title": "All Gauges Are Fine", "scope": "farm", "gates": {"quest_done": "calibrating_chet"},
-      "_note": "Certainty Plus (docs/design/story-acts, slice 11). CertaintyCase brings the call. Hearing it is the whole quest: subscribing is not asked for. [PLACEHOLDER] words and pay, here and in presumed_innocent.",
+      "_note": "Certainty Plus (docs/design/story-acts, slice 11). CertaintyCase brings the call. Hearing it is the whole quest: subscribing is not asked for. [PLACEHOLDER] pay, here and in presumed_innocent. The words were finished by slice 676.",
       "offer": {"when": "state_is", "state": "certainty_stage", "is": ["called", "heard", "subscribed"]},
-      "offer_line": "Big news! I've been bought. I can't say by whom, but there are stickers. Pick up the radio in your dome, I've got a script. [PLACEHOLDER]",
+      "offer_line": "Big news! I've been bought. I can't say by whom, but there are stickers. Pick up the radio in your dome, I've got a script.",
       "steps": [
         {"id": "answer", "text": "Answer the radio in the dome. Hearing the offer costs nothing, and you don't have to take it.", "check": "state_is", "state": "certainty_stage", "is": ["heard", "subscribed"]}
       ],
-      "rewards": {"lab_xp": 40, "phone": "Thanks for not hanging up. They count those. [PLACEHOLDER]"} },
+      "rewards": {"lab_xp": 40, "phone": "Thanks for not hanging up. They count those."} },
     {"id": "presumed_innocent", "kind": "story", "giver": "kestrel", "title": "Presumed Innocent", "scope": "farm", "gates": {"quest_done": "all_gauges_are_fine"},
       "offer": {"when": "state_is", "state": "certainty_stage", "is": ["heard", "subscribed"]},
-      "offer_line": "Green stickers all over the colony. Start a folder. What the sticker said, what you found. Put the good ones in too, or it's just another sticker. [PLACEHOLDER]",
+      "offer_line": "Green stickers all over the colony. Start a folder. What the sticker said, what you found. Put the good ones in too, or it's just another sticker.",
       "steps": [
         {"id": "folder", "text": "Take 8 traceable as-founds from under Certainty Plus stickers. Your own instruments count, and so do customers' items from the job board.", "check": "count", "log": "certainty_log", "where": {"traceable": true}, "at_least": 8, "ever": true}
       ],
-      "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask. [PLACEHOLDER]"} },
+      "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask."} },
     {"id": "burrow_end_lamp", "kind": "story", "giver": "lin", "title": "The Lamp Is Lit", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "burrow_end_stage", "is": ["open", "met", "probes", "beds", "settled", "walkout", "counted"]}, "offer_line": "npcs/lin/quests/burrow_end_lamp_offer",
       "steps": [
         {"id": "enter", "text": "Follow the footpath east of the farm to Burrow End. Walk up to the red lamp and go in.", "check": "state_is", "state": "burrow_end_stage", "is": ["met", "probes", "beds", "settled", "walkout", "counted"]}
@@ -1704,28 +1704,28 @@
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}},
     {"id": "mass_approx", "kind": "story", "giver": "odalys", "title": "Mass: Approx.", "scope": "farm", "gates": {"quest_done": "all_gauges_are_fine"},
-      "_note": "The collapse (docs/design/story-acts, slice 12). CollapseCase brings it and ends it: after some walk-ins, or after some mornings with none, so it can't get stuck. [PLACEHOLDER] words and pay.",
+      "_note": "The collapse (docs/design/story-acts, slice 12). CollapseCase brings it and ends it: after some walk-ins, or after some mornings with none, so it can't get stuck. [PLACEHOLDER] pay. The words were finished by slice 676.",
       "offer": {"when": "state_is", "state": "collapse_stage", "is": ["wonky"]},
-      "offer_line": "People are walking to your airlock with their instruments, one a day. You may help them or not. I would, but I'm in orbit, and I'm biased. [PLACEHOLDER]",
+      "offer_line": "People are walking to your airlock with their instruments, one a day. You may help them or not. I would, but I'm in orbit, and I'm biased.",
       "steps": [
         {"id": "walk_ins", "text": "Until Certainty Plus folds, take in what the walk-ins bring to the airlock and give it a traceable calibration. Nobody has to be helped.", "check": "state_is", "state": "collapse_stage", "is": ["folded"]}
       ],
-      "rewards": {"lab_xp": 120, "quest_points": 1, "phone": "They've taken the sign down. Someone has written 'approx.' on the wall where it was. I have asked that it stay. [PLACEHOLDER]"} },
+      "rewards": {"lab_xp": 120, "quest_points": 1, "phone": "They've taken the sign down. Someone has written 'approx.' on the wall where it was. I have asked that it stay."} },
     {"id": "on_behalf_of", "kind": "story", "giver": "odalys", "title": "On Behalf Of", "scope": "farm", "gates": {},
-      "_note": "The colony's own instruments, after the collapse (slice 440). OnBehalfCase brings it and ends it; if nobody takes it, it closes itself with nothing paid. [PLACEHOLDER] words and pay.",
+      "_note": "The colony's own instruments, after the collapse (slice 440). OnBehalfCase brings it and ends it; if nobody takes it, it closes itself with nothing paid. [PLACEHOLDER] pay. The words were finished by slice 676.",
       "offer": {"when": "state_is", "state": "on_behalf_stage", "is": ["heard", "referenced", "worked", "done"]},
       "closed_when": {"when": "state_is", "state": "on_behalf_stage", "is": ["tidied"]},
-      "offer_line": "Three things of the colony's are still wrong, and nobody is paid to mind. Dot minds. Do them in any order, but settle what you measure against, or it's one more opinion. [PLACEHOLDER]",
+      "offer_line": "Three things of the colony's are still wrong, and nobody is paid to mind. Dot minds. Do them in any order, but settle what you measure against, or it's one more opinion.",
       "steps": [
         {"id": "reference", "text": "At your airlock, settle with Dot Plimsoll what the colony's instruments get measured against.", "check": "state_is", "state": "on_behalf_stage", "is": ["referenced", "worked", "done"]},
         {"id": "stops", "text": "Put three things right where they stand: the scale on Station Square, the door in the Works Yard and the rover on Market Square. Any order.", "check": "state_is", "state": "on_behalf_stage", "is": ["worked", "done"]},
         {"id": "label", "text": "Go back to Dot, and choose what to put where her last green sticker was.", "check": "state_is", "state": "on_behalf_stage", "is": ["done"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "I've put it on your wall: returned to spec, on behalf of the colony. It's for everybody who only wanted lunch, a lift or the right door. [PLACEHOLDER]"} },
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "I've put it on your wall: returned to spec, on behalf of the colony. It's for everybody who only wanted lunch, a lift or the right door."} },
     {"id": "chet_delivers", "kind": "story", "giver": "chet", "title": "Chet Delivers", "scope": "farm", "gates": {},
-      "_note": "Chet carries instruments to OIRM and guesses what the crates weigh (slice 449). ChetErrands opens it a few mornings after the fold and ends it with the tenth crate. No hurry and no pay. [PLACEHOLDER] words and pay.",
+      "_note": "Chet carries instruments to OIRM and guesses what the crates weigh (slice 449). ChetErrands opens it a few mornings after the fold and ends it with the tenth crate. No hurry and no pay. [PLACEHOLDER] pay. The words were finished by slice 676.",
       "offer": {"when": "state_is", "state": "errands_stage", "is": ["open", "running", "done"]},
-      "offer_line": "Chet here. I've got a van and no company, so I'm a courier now. Anything of yours that has to go to OIRM, I'll run it there and back. Quicker than the usual, a bit extra. I'll even tell you what the crate weighs. [PLACEHOLDER]",
+      "offer_line": "Chet here. I've got a van and no company, so I'm a courier now. Anything of yours that has to go to OIRM, I'll run it there and back. Quicker than the usual, a bit extra. I'll even tell you what the crate weighs.",
       "steps": [
         {"id": "crates", "text": "When an instrument is due at OIRM, choose SEND WITH CHET at the calibration bench. Ten crates, in your own time. His guesses are on the radio in your dome, under Chet’s crates.", "check": "state_is", "state": "errands_stage", "is": ["done"]}
       ],
@@ -1744,7 +1744,7 @@
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/forty_eight_beds_done"}},
     {
-      "_note": "[PLACEHOLDER] Landing asks: daily asks of the people where the shuttle lands. `zone` makes one: it is given when a player lands there (QuestEngine.landed), or in the morning to one who wakes there and stays the day, and never on the farm. Offer checks (DailyOffers): strays_loose (today's strays nobody has caught), landing_finds (zone, and kind on Phobos: today's finds the player can still take), cache_shut (they hold Kestrel's proof and today's cache is shut). All counters are the farm's, since the finds are shared. find:deimos:* also counts a new spider out of the smuggler cache. The belt's sample weighing is left out on purpose: whether the balance is in tolerance is its hidden error, so an ask could be impossible, or give it away. Pay is 30 to 50 CR beside a fare of 40 CR (Phobos, Deimos) or 150 CR (the belt), so an ask never pays for its flight. Givers, sizes, pay and lines are [PLACEHOLDER].",
+      "_note": "[PLACEHOLDER] Landing asks: daily asks of the people where the shuttle lands. `zone` makes one: it is given when a player lands there (QuestEngine.landed), or in the morning to one who wakes there and stays the day, and never on the farm. Offer checks (DailyOffers): strays_loose (today's strays nobody has caught), landing_finds (zone, and kind on Phobos: today's finds the player can still take), cache_shut (they hold Kestrel's proof and today's cache is shut). All counters are the farm's, since the finds are shared. find:deimos:* also counts a new spider out of the smuggler cache. The belt's sample weighing is left out on purpose: whether the balance is in tolerance is its hidden error, so an ask could be impossible, or give it away. Pay is 30 to 50 CR beside a fare of 40 CR (Phobos, Deimos) or 150 CR (the belt), so an ask never pays for its flight. Givers, sizes and pay are [PLACEHOLDER]. The lines were finished in slice 675.",
       "id": "daily_phobos_stray", "kind": "daily", "giver": "phobos_desk", "zone": "phobos", "title": "One for the Desk", "scope": "player",
       "gates": { "lab_level": 3 },
       "offer": {"when": "strays_loose"},
@@ -1805,21 +1805,21 @@
       "rewards": {"credits": 50, "xp_certificate": 25, "phone": "npcs/belt_dock/quests/daily_pair_done"}
     },
     {
-      "id": "breakfast_at_sunset", "kind": "story", "giver": "ondine", "title": "[PLACEHOLDER] Breakfast at Sunset", "scope": "farm",
+      "id": "breakfast_at_sunset", "kind": "story", "giver": "ondine", "title": "Breakfast at Sunset", "scope": "farm",
       "side": true,
       "gates": { "quest_done": "wrong_address" },
       "offer": { "when": "always" },
       "offer_line": "npcs/ondine/quests/breakfast_at_sunset_offer",
       "steps": [
-        { "id": "offered", "text": "[PLACEHOLDER] Ask Captain Quill about breakfast at the ship.",
+        { "id": "offered", "text": "Ask Captain Quill about breakfast at the ship.",
           "check": "state_is", "state": "breakfast_stage", "is": ["offered", "read_one", "read_two", "solved", "told"] },
-        { "id": "read_one", "text": "[PLACEHOLDER] With Pim at the ship, read the spare at the first relay signal.",
+        { "id": "read_one", "text": "With Pim at the ship, read the spare at the first relay signal.",
           "check": "state_is", "state": "breakfast_stage", "is": ["read_one", "read_two", "solved", "told"] },
-        { "id": "read_two", "text": "[PLACEHOLDER] Read the next morning signal in Pim's log.",
+        { "id": "read_two", "text": "Read the next morning signal in Pim's log.",
           "check": "state_is", "state": "breakfast_stage", "is": ["read_two", "solved", "told"] },
-        { "id": "solved", "text": "[PLACEHOLDER] With Pim, find the shortfall in the day and the gain on the clock.",
+        { "id": "solved", "text": "With Pim, work out how far the day setting falls short and how much the clock gains.",
           "check": "state_is", "state": "breakfast_stage", "is": ["solved", "told"] },
-        { "id": "told", "text": "[PLACEHOLDER] Tell Captain Quill how to set the spare.",
+        { "id": "told", "text": "Tell Captain Quill how to set the spare.",
           "check": "state_is", "state": "breakfast_stage", "is": ["told"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/breakfast_at_sunset_done" }
@@ -1930,131 +1930,131 @@
       "id": "bring_a_poncho", "kind": "story", "giver": "hester", "title": "Bring a Poncho", "scope": "farm",
       "gates": { "lab_level": 15 },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] We're camped behind your radio mast. Don't be alarmed by the singing.",
+      "offer_line": "We're camped behind your radio mast. Don't be alarmed by the singing.",
       "steps": [
-        { "id": "camp", "text": "[PLACEHOLDER] Meet Hester at the Umbra Society desk, 24 m west of the radio mast.",
+        { "id": "camp", "text": "Meet Hester at the Umbra Society desk, 24 m west of the radio mast.",
           "check": "state_is", "state": "umbra_stage", "is": ["camped", "viewed", "blinked", "timed", "centered", "sided", "dark"] },
-        { "id": "viewers", "text": "[PLACEHOLDER] In clear daylight, test all eleven viewers with meter A at the Sun card. Tell Hester which passed.",
+        { "id": "viewers", "text": "In clear daylight, test all eleven viewers with meter A at the Sun card. Tell Hester which passed.",
           "check": "state_is", "state": "umbra_stage", "is": ["viewed", "blinked", "timed", "centered", "sided", "dark"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 60, "phone": "[PLACEHOLDER] Desmond’s viewer fits me. I’ve put mine back in its little case." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 60, "phone": "Desmond’s viewer fits me. I’ve put mine back in its little case." }
     },
     {
       "id": "blink", "kind": "story", "giver": "hester", "title": "Blink", "scope": "farm",
       "gates": { "lab_level": 18, "quest_done": "bring_a_poncho" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] Tomorrow, or thereabouts. Bring a chair.",
+      "offer_line": "The moon is due across the Sun tomorrow, or thereabouts. I expect dust. Bring a chair.",
       "steps": [
-        { "id": "pass", "text": "[PLACEHOLDER] Be at camp for a pass or put both meters out and go anywhere. Read both strips at the rack. Tell Hester the share lost and the moon’s width.",
+        { "id": "pass", "text": "Be at camp for a pass, or put both meters out first and go anywhere. Then read both strips at the rack, and tell Hester the share lost and the moon’s width.",
           "check": "state_is", "state": "umbra_stage", "is": ["blinked", "timed", "centered", "sided", "dark"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 70, "phone": "[PLACEHOLDER] I don't mind being wrong. I mind being early." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 70, "phone": "I don't mind being wrong. I mind being early." }
     },
     {
       "id": "stand_in_a_line", "kind": "story", "giver": "hester", "title": "Stand in a Line", "scope": "farm",
       "gates": { "lab_level": 23, "quest_done": "blink" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] If it's going to disappoint us, I'd like to know how fast.",
+      "offer_line": "If it's going to disappoint us, I'd like to know how fast.",
       "steps": [
-        { "id": "speed", "text": "[PLACEHOLDER] Start at the rack. Take the Society rover to East Stone. Leave meters or friends at camp and East. Report the shadow’s speed and width to Hester.",
+        { "id": "speed", "text": "Take the Society rover from the rack to East Stone. For one pass, leave a meter or a friend at camp and at East. Then tell Hester the shadow’s speed and width.",
           "check": "state_is", "state": "umbra_stage", "is": ["timed", "centered", "sided", "dark"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "[PLACEHOLDER] I’ve timed the disappointment. A personal best." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "I’ve timed the disappointment. A personal best." }
     },
     {
       "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
       "gates": { "lab_level": 12 },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] The elevator in the canyon phoned me. It said: \"The elevator is out of order. I have informed the elevator.\" Merritt Upshaw would like somebody to have a look.",
+      "offer_line": "The elevator in the canyon phoned me. It said: \"The elevator is out of order. I have informed the elevator.\" Merritt Upshaw would like somebody to have a look.",
       "steps": [
-        { "id": "door", "text": "[PLACEHOLDER] The drive to the canyon takes 2 game hours. Find the brass door at the Canyon road and read the card on the gate.",
+        { "id": "door", "text": "The drive to the canyon takes 2 game hours. Find the brass door at the Canyon road and read the card on the gate.",
           "check": "state_is", "state": "elevator_stage", "is": ["called", "running", "ordered", "measured", "agreed", "counted", "top"] },
-        { "id": "weight", "text": "[PLACEHOLDER] Set the counterweight at the rack in the lobby.",
+        { "id": "weight", "text": "Set the counterweight at the rack in the lobby.",
           "check": "state_is", "state": "elevator_stage", "is": ["running", "ordered", "measured", "agreed", "counted", "top"] },
-        { "id": "ride", "text": "[PLACEHOLDER] Ride to all five floors and read each plate.",
+        { "id": "ride", "text": "Ride to all five floors and read each plate.",
           "check": "state_is", "state": "elevator_ride", "is": ["all", "told"] },
-        { "id": "told", "text": "[PLACEHOLDER] Tell Merritt what the plates say, at the speaking tubes in the lobby.",
+        { "id": "told", "text": "Tell Merritt what the plates say, at the speaking tubes in the lobby.",
           "check": "state_is", "state": "elevator_ride", "is": ["told"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 70, "phone": "[PLACEHOLDER] Merritt says every plate says TOP and it was good of you to check them all. The elevator has not phoned since. I miss it a little." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 70, "phone": "Merritt says every plate says TOP and it was good of you to check them all. The elevator has not phoned since. I miss it a little." }
     },
     {
       "id": "floor_by_floor", "kind": "story", "giver": "orin", "title": "Floor by Floor", "scope": "farm",
       "gates": { "lab_level": 16, "quest_done": "going_up" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] I have bet Merritt my thermos that Floor 3 is under Floor 2. She has the thermos. You have a barometer.",
+      "offer_line": "I have bet Merritt my thermos that Floor 3 is under Floor 2. She has the thermos. You have a barometer.",
       "steps": [
-        { "id": "read", "text": "[PLACEHOLDER] At the brass ports, read each floor and the lobby less than an hour apart.",
+        { "id": "read", "text": "At the brass ports, read each floor and the lobby less than an hour apart.",
           "check": "state_is", "state": "elevator_book", "is": ["read"] },
-        { "id": "order", "text": "[PLACEHOLDER] Hang the five tags in the lobby, lowest to highest.",
+        { "id": "order", "text": "Hang the five tags in the lobby, lowest to highest.",
           "check": "state_is", "state": "elevator_stage", "is": ["ordered", "measured", "agreed", "counted", "top"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 90, "phone": "[PLACEHOLDER] I have my thermos back. Merritt says, \"They're numbered in the order I stopped.\" I have decided not to argue with that." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 90, "phone": "I have my thermos back. Merritt says, \"They're numbered in the order I stopped.\" I have decided not to argue with that." }
     },
     {
       "id": "someone_stays_down", "kind": "story", "giver": "orin", "title": "Someone Stays Down", "scope": "farm",
       "gates": { "lab_level": 20, "quest_done": "floor_by_floor" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] Merritt wants true heights, and a dust front is moving the air. There is a second barometer by the drum house.",
+      "offer_line": "Merritt wants true heights, and a dust front is moving the air. There is a second barometer by the drum house.",
       "steps": [
-        { "id": "fetch", "text": "[PLACEHOLDER] Fetch the second barometer from the rack by the drum house in the lobby.",
+        { "id": "fetch", "text": "Fetch the second barometer from the rack by the drum house in the lobby.",
           "check": "state_is", "state": "elevator_second", "is": ["fetched", "met"] },
-        { "id": "match", "text": "[PLACEHOLDER] Hang both barometers at the lobby port and say how far apart they read.",
+        { "id": "match", "text": "Hang both barometers at the lobby port and say how far apart they read.",
           "check": "state_is", "state": "elevator_second", "is": ["met"] },
-        { "id": "ports", "text": "[PLACEHOLDER] Read every floor and the lobby at most 5 minutes apart.",
+        { "id": "ports", "text": "Read every floor and the lobby at most 5 minutes apart.",
           "check": "state_is", "state": "elevator_five", "is": ["read"] },
-        { "id": "sheet", "text": "[PLACEHOLDER] File the five heights on the commissioning card in the lobby.",
+        { "id": "sheet", "text": "File the five heights on the commissioning card in the lobby.",
           "check": "state_is", "state": "elevator_stage", "is": ["measured", "agreed", "counted", "top"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 110, "phone": "[PLACEHOLDER] Merritt filed the sheet and ordered no plates. \"Paint takes a while to dry on some people.\"" }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 110, "phone": "Merritt filed the sheet and ordered no plates. \"Paint takes a while to dry on some people.\"" }
     },
     {
       "id": "tenants_meeting", "kind": "story", "giver": "orin", "title": "The Tenants' Meeting", "scope": "farm",
       "gates": { "lab_level": 26, "quest_done": "someone_stays_down" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] The floors are in the wrong order and the people on them don't know. Somebody kind should tell them. I'd only explain.",
+      "offer_line": "The floors are in the wrong order and the people on them don't know. Somebody kind should tell them. I'd only explain.",
       "any_order": true,
       "steps": [
-        { "id": "told", "text": "[PLACEHOLDER] Tell Floors 1, 3 and 4 where they are: at the speaking tube on 1 and 4, and at Mrs. Bell's case on 3.",
+        { "id": "told", "text": "Tell Floors 1, 3 and 4 where they are: at the speaking tube on 1 and 4, and at Mrs. Bell's case on 3.",
           "check": "state_is", "state": "elevator_told", "is": ["done"] },
-        { "id": "swap", "text": "[PLACEHOLDER] Measure Floor 2 both ways for Aurelia, and give the height at the hotel's desk.",
+        { "id": "swap", "text": "Measure Floor 2 both ways for Aurelia, and give the height at the hotel's desk.",
           "check": "state_is", "state": "elevator_swap", "is": ["done"] },
-        { "id": "vigil", "text": "[PLACEHOLDER] Look in on Mrs. Bell in the evening, from 18:00, on Floor 3.",
+        { "id": "vigil", "text": "Look in on Mrs. Bell in the evening, from 18:00, on Floor 3.",
           "check": "state_is", "state": "elevator_vigil", "is": ["done"] },
-        { "id": "morning", "text": "[PLACEHOLDER] Look in on her in the morning.",
+        { "id": "morning", "text": "Look in on her in the morning.",
           "check": "state_is", "state": "elevator_stage", "is": ["agreed", "counted", "top"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 130, "phone": "[PLACEHOLDER] Leopold has taken his wreath home and is very happy about it. The hotel is halfway now. Aurelia says it always was." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 130, "phone": "Leopold has taken his wreath home and is very happy about it. The hotel is halfway now. Aurelia says it always was." }
     },
     {
       "id": "the_missing_floor", "kind": "story", "giver": "orin", "title": "The Missing Floor", "scope": "farm",
       "gates": { "lab_level": 32, "quest_done": "tenants_meeting" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] The drum is due its service, so I read the card aloud. Five thousand meters. I read it twice.",
+      "offer_line": "The drum is due its service, so I read the card aloud. Five thousand meters. I read it twice.",
       "steps": [
-        { "id": "left", "text": "[PLACEHOLDER] Find the part of the shaft nobody mentions.",
+        { "id": "left", "text": "At the commissioning card in the lobby, work out how much shaft is left over.",
           "check": "state_is", "state": "elevator_left", "is": ["done"] },
-        { "id": "why", "text": "[PLACEHOLDER] Try every excuse for it, at the commissioning card.",
+        { "id": "why", "text": "At the same card, give what is left over every excuse there is.",
           "check": "state_is", "state": "elevator_why", "is": ["done"] },
-        { "id": "stop", "text": "[PLACEHOLDER] Say how high the last stop is.",
+        { "id": "stop", "text": "At the card, work out how high the last stop is from the lobby.",
           "check": "state_is", "state": "elevator_stage", "is": ["counted", "top"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 150, "phone": "[PLACEHOLDER] Merritt has turned the light off in the car. She says five floors is what she announces." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 150, "phone": "Merritt has turned the light off in the car. She says five floors is what she announces." }
     },
     {
       "id": "elevator_top", "kind": "story", "giver": "orin", "title": "Top", "scope": "farm",
       "gates": { "lab_level": 38, "quest_done": "the_missing_floor" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] Merritt asked me to ring you. She has never asked me to ring anybody. She would like to go up, and she would not like to go alone.",
+      "offer_line": "Merritt asked me to ring you. She has never asked me to ring anybody. She would like to go up, and she would not like to go alone.",
       "steps": [
-        { "id": "doze", "text": "[PLACEHOLDER] Doze off in the elevator car.",
+        { "id": "doze", "text": "Doze off in the elevator car, by the lever, and sleep until morning.",
           "check": "state_is", "state": "elevator_stage", "is": ["top"] },
-        { "id": "plate", "text": "[PLACEHOLDER] Read the port at the top and write the number down.",
+        { "id": "plate", "text": "Read the port at the top, then write the number on the blank plate.",
           "check": "state_is", "state": "elevator_plate_top", "is": ["done"] },
-        { "id": "seat", "text": "[PLACEHOLDER] Sit down by the window.",
+        { "id": "seat", "text": "Sit down by the window.",
           "check": "state_is", "state": "elevator_tea", "is": ["done"] }
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 180, "phone": "[PLACEHOLDER] Merritt went up. She says it is a long way to the last stop, and that she would do it again." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 180, "phone": "Merritt went up. She says it is a long way to the last stop, and that she would do it again." }
     },
     {
       "id": "opening_day", "kind": "story", "giver": "odile", "title": "Opening Day", "scope": "farm",
@@ -2078,29 +2078,29 @@
   ],
   "keepsakes": [
     { "id": "first_brochure", "display_name": "Pru's first brochure, framed",
-      "text": "[PLACEHOLDER] The ink is still bright. In the margin, in pencil, a tiny plan for a much bigger town." },
+      "text": "The ink is still bright. In the margin, in pencil, a tiny plan for a much bigger town." },
     { "id": "dial_plate", "display_name": "Labeled dial plate",
-      "text": "[PLACEHOLDER] 1 to 7, doubling. Each number has just enough room." },
+      "text": "Positions 1 to 7, and the light doubles at every click. Each number has just enough room." },
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
       "text": "Orin's old block case. The felt still holds the shape of every block that was ever in it." },
     { "id": "aggies_stick", "display_name": "Aggie’s stick",
-      "text": "[PLACEHOLDER] Two meters of aluminum, worn smooth in the middle. Both sides signed it. Somebody small has added a bird." },
+      "text": "Two meters of aluminum, worn smooth in the middle. Both sides signed it. Somebody small has added a bird." },
     { "id": "wendells_card", "display_name": "Wendell’s card",
-      "text": "[PLACEHOLDER] Laminated, twice. It says: ASK HOW COLD IT IS." },
+      "text": "Laminated, twice. It says: ASK HOW COLD IT IS." },
     { "id": "pocket_watch", "display_name": "Pocket watch",
-      "text": "[PLACEHOLDER] A brass pocket watch. It runs a little slow, and it has never once been late." },
+      "text": "A brass pocket watch. It runs a little slow, and it has never once been late." },
     { "id": "colonists_case", "display_name": "Colonist's case",
-      "text": "[PLACEHOLDER] A latched cedar block case from the first mine crew, stamped with a shop number nobody files under anymore." },
+      "text": "A latched cedar block case from the first mine crew, stamped with a shop number nobody files under anymore." },
     { "id": "quades_monitor", "display_name": "Quade’s spare monitor",
-      "text": "[PLACEHOLDER] The ring’s old wall monitor, honest now. It shows the ring’s air, live, and the number is a little lower every week. On the back, in pencil: “Sorry about the 53.”" },
+      "text": "The ring’s old wall monitor, honest now. It shows the ring’s air, live, and the number is a little lower every week. On the back, in pencil: “Sorry about the 53.”" },
     { "id": "ring_door_number", "display_name": "The ring’s door number",
-      "text": "[PLACEHOLDER] A brass 1 from Evenkeel’s front door. There was only ever the one door. They numbered it anyway, in case of visitors." },
+      "text": "A brass 1 from Evenkeel’s front door. There was only ever the one door. They numbered it anyway, in case of visitors." },
     { "id": "chets_notebook", "display_name": "A page of Chet’s notebook",
-      "text": "[PLACEHOLDER] Soup, air, dish. Every line has a guess, a number, a unit and a give or take. In the margin: “Turns out I had less than loads, and I was fine.”" },
+      "text": "Soup, air, dish. Every line has a guess, a number, a unit and a give or take. In the margin: “Turns out I had less than loads, and I was fine.”" },
     { "id": "hush_first_card", "display_name": "Hush’s first card",
-      "text": "[PLACEHOLDER] A small printed card, still a bit crooked. It says: IT IS 14 °C. I AM SORRY. HERE IS A BLANKET." },
+      "text": "A small printed card, still a bit crooked. It says: IT IS 14 °C. I AM SORRY. HERE IS A BLANKET." },
     { "id": "alarm_bell", "display_name": "A brass bell",
-      "text": "[PLACEHOLDER] The little bell from the Quiet House’s new alarm. They fitted a bigger one. It has rung once, on time." }
+      "text": "The little bell from the Quiet House’s new alarm. They fitted a bigger one. It has rung once, on time." }
   ],
   "one_use_rewards": [
     { "id": "bram_discount_10", "display_name": "Bram's discount (10 % off your next standard)", "holder": "player", "pct": 10,

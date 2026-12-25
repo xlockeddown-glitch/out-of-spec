@@ -50,17 +50,16 @@ func _prove(gs: GameStateScript, index: int, who: String = HOST) -> Dictionary:
 	return gs.test_curio(curio, _test_of(gs, curio), _answer(gs, curio), who)
 
 
-func _all_marked(node: Variant) -> bool:
+func _all_finished(node: Variant) -> bool:
 	if node is Dictionary:
 		for key: Variant in node:
-			# The two stamps are the slice's own words.
-			if not key in ["truth", "out"] and not _all_marked(node[key]):
+			if not _all_finished(node[key]):
 				return false
 		return true
-	return not node is String or str(node).begins_with("[PLACEHOLDER]")
+	return not node is String or (str(node) != "" and not str(node).contains("[PLACEHOLDER]"))
 
 
-func test_the_data_is_marked_and_the_chances_sum_to_100() -> String:
+func test_the_words_are_finished_and_the_chances_sum_to_100() -> String:
 	var sum: int = 0
 	for row: Dictionary in CurioCase.rarities():
 		sum += int(row["chance_pct"])
@@ -73,10 +72,10 @@ func test_the_data_is_marked_and_the_chances_sum_to_100() -> String:
 			return "Rarity %s has the wrong chances: %s" % [id, row]
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/curios.json"))
 	if not str(raw.get("_note", "")).contains("[PLACEHOLDER]"):
-		return "data/curios.json must say its words and numbers are placeholders."
+		return "data/curios.json must say its numbers are placeholders."
 	for group: String in ["tests", "lines"]:
-		if not _all_marked(raw[group]):
-			return "Every line in '%s' must be marked [PLACEHOLDER]." % group
+		if not _all_finished(raw[group]):
+			return "Every line in '%s' must be finished, with no draft tag." % group
 	if CurioCase.finds_per_day() != 6 or CurioCase.carry_limit() != 3 or CurioCase.shelf_size() != 12 or CurioCase.boasts_per_day() != 6 or CurioCase.wrong_minutes() != 60.0:
 		return "6 finds a day, 3 carried, a shelf of 12, 6 Boasts a day, 1 hour for a wrong answer."
 	for kind_id: String in CurioCase.KINDS:
@@ -88,8 +87,9 @@ func test_the_data_is_marked_and_the_chances_sum_to_100() -> String:
 			var claim: Dictionary = CurioCase.claim(kind_id, row["id"])
 			# The game strips the mark as it loads the table, so read the file itself.
 			var written: Variant = ((raw["kinds"] as Dictionary)[kind_id]["claims"] as Dictionary).get(row["id"], {})
-			if claim.is_empty() or not str((written as Dictionary).get("words", "")).begins_with("[PLACEHOLDER]"):
-				return "%s %s needs a claim marked as a placeholder." % [row["id"], kind_id]
+			var words: String = str((written as Dictionary).get("words", ""))
+			if claim.is_empty() or words == "" or words.contains("[PLACEHOLDER]"):
+				return "%s %s needs a finished claim." % [row["id"], kind_id]
 			var value: float = claim["value"]
 			var tighter: bool = value > last if kind_id == CurioCase.NOISEMAKER else value < last
 			if not tighter:
@@ -207,8 +207,8 @@ func test_the_four_worked_examples() -> String:
 		if wrong["right"] or wrong["mistake"] != row[6]:
 			return "%s: %s is the common mistake '%s': %s" % [row[0], row[5], row[6], wrong]
 	var grows: Dictionary = CurioCase.judge({ "kind": CurioCase.THERMOMETER, "readings": cases[0][1], "claim": 0.5 }, 20.10)
-	if not str(grows["hint"]).ends_with("Does a fixed error grow?"):
-		return "Taking off only the offset is answered with 'Does a fixed error grow?': %s" % grows["hint"]
+	if not str(grows["hint"]).ends_with("Is it off by just as much in the warm bath?"):
+		return "Taking off only the offset is answered with 'Is it off by just as much in the warm bath?': %s" % grows["hint"]
 	# The noisemaker lives up when its real level is at least its claim.
 	if not CurioCase.solve(CurioCase.NOISEMAKER, cases[3][1], 100.0)["lives_up"] or CurioCase.solve(CurioCase.NOISEMAKER, cases[3][1], 100.1)["lives_up"]:
 		return "100.0 dB lives up to 100 dB and not to 100.1 dB."

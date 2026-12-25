@@ -21,7 +21,7 @@ const ROCK_ROUGHNESS: float = 0.95
 ## The shaft's height and radius, in metres: a hole in a roof high above the hall.
 const SHAFT_HEIGHT_M: float = 16.0
 const SHAFT_RADIUS_M: float = 2.6
-const SHAFT_ALPHA: float = 0.06
+const SHAFT_ALPHA: float = 0.29
 ## The pool of light on the floor (kept faint so a find lying in it still reads).
 const POOL_ALPHA: float = 0.22
 const SHAFT_LIGHT_ENERGY: float = 3.0
@@ -43,33 +43,15 @@ static func rock_mat(color: Color, roughness: float = ROCK_ROUGHNESS) -> Standar
 	return material
 
 
-## A shaft of light standing on the floor at `at`: a pale, see-through cylinder from the floor to the
+## A shaft of light standing on the floor at `at`: a pale, soft beam from the floor to the
 ## hole in the roof, a warm light at its foot and a pool of light on the floor. Visual only.
 static func add_skylight(parent: Node3D, at: Vector3) -> Node3D:
 	var shaft := Node3D.new()
 	shaft.name = "Skylight"
 	shaft.position = at
 	parent.add_child(shaft)
-	var beam_mat := StandardMaterial3D.new()
-	beam_mat.albedo_color = Color(SKY_LIGHT, SHAFT_ALPHA)
-	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# Slice 297: the beam never writes depth, so it cannot hide a find or its label behind it.
-	beam_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	beam_mat.render_priority = -1
-	shaft.add_child(TunnelLook.part(
-		TunnelLook.cylinder(SHAFT_RADIUS_M, SHAFT_HEIGHT_M),
-		Vector3(0.0, SHAFT_HEIGHT_M * 0.5, 0.0),
-		beam_mat
-	))
-	var pool_mat := StandardMaterial3D.new()
-	pool_mat.albedo_color = Color(SKY_LIGHT, POOL_ALPHA)
-	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pool_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	pool_mat.render_priority = -1
-	shaft.add_child(TunnelLook.part(TunnelLook.cylinder(SHAFT_RADIUS_M * 0.9, 0.04), Vector3(0.0, 0.03, 0.0), pool_mat))
+	SkyShaft.add_to(shaft, SKY_LIGHT, SHAFT_RADIUS_M, SHAFT_HEIGHT_M, SHAFT_ALPHA, POOL_ALPHA, 18)
 	var light := OmniLight3D.new()
 	light.name = "SkylightLamp"
 	light.light_color = SKY_LIGHT

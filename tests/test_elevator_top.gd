@@ -135,7 +135,7 @@ func test_car_and_bed_give_the_same_morning() -> String:
 						return "No morning in the car at %s." % hour
 					var car: Dictionary = _morning_values()
 					# The arrival itself is told once. All else on the phone is the same, in the same order.
-					var told: String = "QUEST Top: step done. Next: Read the port at the top and write the number down."
+					var told: String = "QUEST Top: step done. Next: Read the port at the top, then write the number on the blank plate."
 					if car.phone_log.count(told) != 1 or bed.phone_log.has(told):
 						return "The phone should tell the arrival once, and only after the car."
 					car.phone_log.erase(told)

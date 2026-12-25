@@ -6,7 +6,7 @@ extends StaticBody3D
 const CHUNK_M: int = 16
 ## [PLACEHOLDER] How far the ground apron runs on past the land's edge, metres.
 const APRON_M: float = 80.0
-## Ground this steep, in metres a metre, starts to be a wall in the cute look, and is one. Hills stay under 0.27.
+## Ground this steep, in metres a metre, starts to be a wall, and is one. Hills stay under 0.27.
 const WALL_FROM: float = 0.28
 const WALL_TO: float = 0.42
 ## The least the ground's form shows, under the lowest sun and the moon [PLACEHOLDER].
@@ -21,35 +21,15 @@ const HIGH_M: float = 6.0
 const LOW_M: float = -1.0
 ## What the ground shader multiplies every vertex colour by (assets/shaders/ground.gdshader
 ## `base`): a plain grey that keeps the lit ground from washing out, so each biome's
-## ground_tint is its colour as seen (sRGB) at this brightness [PLACEHOLDER].
+## swatch (CuteLook.BIOMES) is seen at this brightness [PLACEHOLDER].
 const GROUND_BASE := Color(0.6, 0.6, 0.6)
-## How far the real ground goes toward its biome's ground_tint, 0 (none) to 1 (all)
-## [PLACEHOLDER]. It multiplies the height tint, so hills still read.
-const BIOME_STRENGTH: float = 1.0
 ## The biome colour is looked up every BIOME_STEP_M metres and averaged over the
 ## neighbouring BIOME_BLUR cells each way, then smoothed between, so a biome edge
 ## fades over about 2 * (BIOME_BLUR + 1) * BIOME_STEP_M metres [PLACEHOLDER].
 const BIOME_STEP_M: int = 4
 const BIOME_BLUR: int = 1
-## A road's paint (BiomeData road lines): the tint leans this far toward ROAD_TINT
-## inside the strip, 0 to 1, fading over BiomeData.ROAD_EDGE_M (paint_weight) [PLACEHOLDER]. A
-## vertex colour is 8 bits, 0 to 1, so the road is a pale dusty sand (#dcc59a as
-## seen), paler than the Badlands' rust and the Basalt, Landing and Lab grounds
-## [PLACEHOLDER].
-const ROAD_TINT := Color(0.716, 0.559, 0.323, 0.0)
-const ROAD_STRENGTH: float = 1.0
-## A station plaza's paving (slice 334): paler than the road [PLACEHOLDER].
-const PLAZA_TINT := Color(0.8, 0.66, 0.42, 0.0)
-const PLAZA_STRENGTH: float = 0.9
-## The crisp road ribbon (RoadSurface, slice 317) draws the road's edges, so the paint
-## stays this far inside the strip: full only within ROAD_HALF_M - ROAD_PAINT_INSET_M of
-## the line, gone by ROAD_EDGE_M past that. With 1 m points between, the blend then ends
-## under the ribbon instead of as a fuzzy halo beside it [PLACEHOLDER].
-const ROAD_PAINT_INSET_M: float = 1.0
-const ROAD_PAINT_FADE_M: float = 0.3
 
 @export var material: Material
-var cute: bool = CuteLook.enabled()
 ## How far the land reaches from its middle. Only LandMeasure sets it, before the
 ## ground is added, to build a bigger land than play has: 2 * half_m must be a
 ## multiple of CHUNK_M, and show_dug (digging) is for play's size only.
@@ -62,7 +42,7 @@ var _chunks: Dictionary[Vector2i, MeshInstance3D] = {}
 var _shape := HeightMapShape3D.new()
 ## The ground at every point, row by row along z.
 var _heights := PackedFloat32Array()
-## Natural tint in the same order. Alpha is the fraction free of paint.
+## Natural tint in the same order. Its alpha, 1 here, is how much of the surface detail the shader shows.
 var _tints := PackedColorArray()
 ## One chunk's triangles by index, built on first use and shared.
 static var _faces := PackedInt32Array()
@@ -78,7 +58,7 @@ var _biome_note: CanvasLayer
 var _season_key: String = ""
 ## How strong the shader's slopes are now (_follow_sun).
 var _sun_height: float = 1.0
-## 0 by day and 1 at night, for what lies near the land's edge (cute look only).
+## 0 by day and 1 at night, for what lies near the land's edge.
 var night: float = 0.0
 
 
@@ -106,8 +86,7 @@ func _process(_delta: float) -> void:
 	var shader := material as ShaderMaterial
 	if shader == null:
 		return
-	if cute:
-		_follow_sun(shader)
+	_follow_sun(shader)
 	var season: StringName = EnvScatter.season_for_day(GameClock.get_day_index())
 	if String(season) == _season_key:
 		return
@@ -116,7 +95,7 @@ func _process(_delta: float) -> void:
 
 
 func _ready() -> void:
-	if cute and material is ShaderMaterial:
+	if material is ShaderMaterial:
 		material = material.duplicate() as ShaderMaterial
 		var shader := material as ShaderMaterial
 		shader.set_shader_parameter("cute_amount", 1.0)
@@ -142,8 +121,6 @@ func _ready() -> void:
 				var natural_m: float = Terrain.natural_on(Vector2i(x, z), half_m)
 				_heights[_index(x, z)] = natural_m
 				_tints[_index(x, z)] = _tint(natural_m)
-	if half_m == Terrain.HALF_M:
-		_paint_roads()
 	_shape.map_width = 2 * half_m + 1
 	_shape.map_depth = 2 * half_m + 1
 	_shape.map_data = _heights
@@ -217,51 +194,6 @@ func _apron_colour(at: Vector2) -> Color:
 	var point := Vector2i(at.clampf(-half_m, half_m).round())
 	var index: int = _index(point.x, point.y)
 	return _biome_tints[index] * 0.5 if _biome_view else _tints[index]
-
-
-## How far a ground point `gap` metres from a road line leans to the road colour.
-static func paint_weight(gap: float) -> float:
-	var full: float = BiomeData.ROAD_HALF_M - ROAD_PAINT_INSET_M
-	if gap <= full:
-		return 1.0
-	if gap >= full + ROAD_PAINT_FADE_M:
-		return 0.0
-	return smoothstep(1.0, 0.0, (gap - full) / ROAD_PAINT_FADE_M)
-
-
-## Mixes the road colour into the tint of every point well inside a road's strip, with a
-## short fade. Only the points near each road line are visited. Paint only: no height.
-func _paint_roads() -> void:
-	if cute:
-		# RoadSurface bakes roads and plazas together on the private material.
-		return
-	var weights: Dictionary[int, float] = {}
-	var reach: float = BiomeData.ROAD_HALF_M - ROAD_PAINT_INSET_M + ROAD_PAINT_FADE_M
-	for line: Array in BiomeData.road_lines():
-		for i: int in range(line.size() - 1):
-			var low: Vector2 = line[i].min(line[i + 1]) - Vector2(reach, reach)
-			var high: Vector2 = line[i].max(line[i + 1]) + Vector2(reach, reach)
-			for z: int in range(maxi(floori(low.y), -half_m), mini(ceili(high.y), half_m) + 1):
-				for x: int in range(maxi(floori(low.x), -half_m), mini(ceili(high.x), half_m) + 1):
-					var weight: float = paint_weight(BiomeData.segment_gap(Vector2(x, z), line[i], line[i + 1]))
-					var index: int = _index(x, z)
-					if weight > weights.get(index, 0.0):
-						weights[index] = weight
-	for index: int in weights:
-		_tints[index] = _tints[index].lerp(ROAD_TINT, ROAD_STRENGTH * weights[index])
-	# Slice 334: each station plaza is paved a little paler than the road, with a short soft edge.
-	for plaza: Dictionary in StationLayout.plazas():
-		var middle: Vector2 = StationLayout.point(plaza.get("at"))
-		var radius: float = StationLayout.plaza_radius(plaza)
-		for z: int in range(maxi(floori(middle.y - radius - 1.0), -half_m), mini(ceili(middle.y + radius + 1.0), half_m) + 1):
-			for x: int in range(maxi(floori(middle.x - radius - 1.0), -half_m), mini(ceili(middle.x + radius + 1.0), half_m) + 1):
-				var gap: float = Vector2(x, z).distance_to(middle) - radius
-				if gap < 1.0:
-					var index: int = _index(x, z)
-					# Even the slightly translucent paving covers all the detail.
-					var cover: float = clampf(1.0 - gap, 0.0, 1.0)
-					var tint: Color = _tints[index]
-					_tints[index] = Color(tint.lerp(PLAZA_TINT, PLAZA_STRENGTH * cover), tint.a * (1.0 - cover))
 
 
 ## Paints the ground by biome (true) or restores its own tints (false), a debug view.
@@ -426,15 +358,13 @@ func _build(chunk: Vector2i) -> void:
 			points.append(_point(x, z))
 			normals.append(_normal(x, z))
 			tints.append(shown[_index(x, z)])
-			if cute:
-				walls.append(Vector2(_wall(x, z), 0.0))
+			walls.append(Vector2(_wall(x, z), 0.0))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = tints
-	if cute:
-		arrays[Mesh.ARRAY_TEX_UV2] = walls
+	arrays[Mesh.ARRAY_TEX_UV2] = walls
 	arrays[Mesh.ARRAY_INDEX] = _chunk_indices()
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -492,7 +422,7 @@ func _biome_lean() -> PackedColorArray:
 		for i: int in n:
 			var id: StringName = BiomeData.biome_at(Vector2(i * BIOME_STEP_M - half_m, j * BIOME_STEP_M - half_m))
 			if not by_id.has(id):
-				by_id[id] = ground_colour(id, cute)
+				by_id[id] = ground_colour(id)
 			coarse[j * n + i] = by_id[id]
 			match id:
 				&"badlands": weights[j * n + i] = Color(1, 0, 0, 0)
@@ -525,13 +455,12 @@ func _biome_lean() -> PackedColorArray:
 		var shader := material as ShaderMaterial
 		shader.set_shader_parameter("detail_map", ImageTexture.create_from_image(detail))
 		shader.set_shader_parameter("half_m", float(half_m))
-		if cute:
-			var swatches := PackedVector3Array()
-			for id: StringName in SHADER_BIOMES:
-				var swatch: Color = ground_colour(id, true)
-				swatches.append(Vector3(swatch.r, swatch.g, swatch.b))
-			shader.set_shader_parameter("kind_map", ImageTexture.create_from_image(kind))
-			shader.set_shader_parameter("biome_colours", swatches)
+		var swatches := PackedVector3Array()
+		for id: StringName in SHADER_BIOMES:
+			var swatch: Color = ground_colour(id)
+			swatches.append(Vector3(swatch.r, swatch.g, swatch.b))
+		shader.set_shader_parameter("kind_map", ImageTexture.create_from_image(kind))
+		shader.set_shader_parameter("biome_colours", swatches)
 	var lean := PackedColorArray()
 	lean.resize(_heights.size())
 	for z: int in range(-half_m, half_m + 1):
@@ -548,13 +477,10 @@ func _biome_lean() -> PackedColorArray:
 	return lean
 
 
-## The colour the vertex carries on level ground in biome `id`: its ground_tint (an
-## sRGB colour as seen) in the shader's linear terms, led by BIOME_STRENGTH from white.
-static func ground_colour(id: StringName, use_cute: bool) -> Color:
-	if use_cute:
-		var swatch: Color = CuteLook.BIOMES.get(id, CuteLook.CLAY)
-		return swatch.srgb_to_linear()
-	return Color.WHITE.lerp(BiomeData.ground_tint(id).srgb_to_linear(), BIOME_STRENGTH)
+## The colour the vertex carries on level ground in biome `id`: its swatch, in the shader's linear terms.
+static func ground_colour(id: StringName) -> Color:
+	var swatch: Color = CuteLook.BIOMES.get(id, CuteLook.CLAY)
+	return swatch.srgb_to_linear()
 
 
 func _tint(natural_m: float) -> Color:

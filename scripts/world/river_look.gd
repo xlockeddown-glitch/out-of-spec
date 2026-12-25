@@ -6,6 +6,7 @@ extends RefCounted
 ## Every number and color here is a [PLACEHOLDER].
 
 const Shore = preload("res://scripts/world/water_edges.gd")
+const Banks = preload("res://scripts/world/water_banks.gd")
 
 ## The river is drawn in tiles this long, so those out of sight are not drawn.
 const TILE_M: int = 21
@@ -48,17 +49,56 @@ static func shallow(at: Vector2) -> float:
 # --- The water ----------------------------------------------------------------------
 
 static func add_water(parent: Node3D) -> void:
-	var area: Rect2i = WestRiver.AREA
-	@warning_ignore("integer_division")
-	for tile: int in area.size.y / TILE_M:
-		var part := Rect2i(area.position.x, area.position.y + tile * TILE_M, area.size.x, TILE_M)
+	# What is drawn once is kept for the next farm, so nothing is kept from land without the river.
+	if not Terrain.river_cut:
+		return
+	var parts: Array[Rect2i] = _parts()
+	for part: Rect2i in parts:
 		_tile(parent, part, "SoftWater", _sheet.bind(part))
 		_tile(parent, part, "Bank", _bank.bind(part))
 
-	if Terrain.river_cut:
-		if not _tiles.has("LakeStones"):
-			_tiles["LakeStones"] = _lake_stones()
-		_drawn(parent, _tiles["LakeStones"], "LakeStones")
+	if not _tiles.has("ShoreEdge 0"):
+		var plants: Array[Vector2] = []
+		for places: Array in plant_places().values():
+			for pose: Transform3D in places:
+				plants.append(Vector2(pose.origin.x, pose.origin.z))
+		var edges: Array[ArrayMesh] = Banks.meshes(parts, _lake_height, _bank_color, plants)
+		for i: int in edges.size():
+			_tiles["ShoreEdge %d" % i] = edges[i]
+	for i: int in parts.size():
+		_drawn(parent, _tiles["ShoreEdge %d" % i], "ShoreEdge")
+	if not _tiles.has("LakeStones"):
+		_tiles["LakeStones"] = _lake_stones()
+	_drawn(parent, _tiles["LakeStones"], "LakeStones")
+
+
+static func _parts() -> Array[Rect2i]:
+	var area: Rect2i = WestRiver.AREA
+	var out: Array[Rect2i] = []
+	@warning_ignore("integer_division")
+	for tile: int in area.size.y / TILE_M:
+		out.append(Rect2i(area.position.x, area.position.y + tile * TILE_M, area.size.x, TILE_M))
+	return out
+
+
+## The one look of all this water: the river, its lake, the pond and the spring. It holds still
+## while the player asks for reduced effects.
+static func water_look() -> ShaderMaterial:
+	if _soft == null:
+		_soft = ShaderMaterial.new()
+		_soft.shader = SOFT
+		_settle_water()
+		GameSettings.bus().reduced_effects_changed.connect(_settle_water.unbind(1))
+	return _soft
+
+
+static func _settle_water() -> void:
+	_soft.set_shader_parameter(&"moving", 0.0 if GameSettings.reduced_effects() else 1.0)
+
+
+static var _soft: ShaderMaterial
+const ROUND: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1)]
+static var _kink: Dictionary[Vector2i, float] = {}
 
 
 ## The river's drawn tiles, kept: the river is the same on every farm, digging or not.
@@ -78,6 +118,8 @@ static func _tile(parent: Node3D, part: Rect2i, called: String, make: Callable) 
 static func _grid(part: Rect2i, in_m: float, out_m: float, point: Callable) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if in_m == -INF:
+		tool.set_custom_format(0, SurfaceTool.CUSTOM_RG_FLOAT)
 	var wide: Vector2i = Vector2i(Vector2(part.size) / SHEET_M)
 	var near := PackedFloat32Array()
 	near.resize((wide.x + 1) * (wide.y + 1))
@@ -130,15 +172,60 @@ static func _drawn(parent: Node3D, mesh: ArrayMesh, called: String) -> void:
 	parent.add_child(drawing, true)
 
 
+## Where the river's own measure turns sharply, as in the ford's bend, or where the line of equal
+## distance from the shore runs across the flow: a stroke there would be a hook. 1 there and 0
+## along an even reach, for each whole meter of the river's area.
+static func _kinks() -> Dictionary[Vector2i, float]:
+	var ways: Dictionary[Vector2i, Vector2] = {}
+	var closed: Dictionary[Vector2i, float] = {}
+	var area: Rect2i = WestRiver.AREA
+	for x: int in range(area.position.x, area.end.x):
+		for z: int in range(area.position.y, area.end.y):
+			var at := Vector2(x, z)
+			var shore: float = WestRiver.shore_m(at)
+			if shore < 1.5:
+				var here: float = WestRiver.along_m(at)
+				ways[Vector2i(x, z)] = Vector2(WestRiver.along_m(at + Vector2.RIGHT) - here, WestRiver.along_m(at + Vector2.DOWN) - here)
+				var fall := Vector2(WestRiver.shore_m(at + Vector2.RIGHT) - shore, WestRiver.shore_m(at + Vector2.DOWN) - shore)
+				var slant: float = inverse_lerp(0.22, 0.5, absf(fall.dot(ways[Vector2i(x, z)])) / maxf(fall.length(), 0.03))
+				# And over the river's flat middle, where a stroke would smear.
+				closed[Vector2i(x, z)] = clampf(maxf(slant, inverse_lerp(0.4, 0.15, fall.length())), 0.0, 1.0)
+	var out: Dictionary[Vector2i, float] = {}
+	for cell: Vector2i in ways:
+		var way: Vector2 = ways[cell]
+		var even: float = 1.0 - absf(way.length() - 1.0)
+		var shut: float = closed[cell]
+		for by: Vector2i in [Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
+			even = minf(even, way.dot(ways.get(cell + by, way)))
+			shut = maxf(shut, closed.get(cell + by, 0.0))
+			shut = maxf(shut, closed.get(cell - by, 0.0))
+		out[cell] = maxf(clampf(inverse_lerp(0.93, 0.8, even), 0.0, 1.0), shut)
+	# Round each spot that is farther from the shore than all about it, a stroke would close on itself.
+	for cell: Vector2i in ways:
+		var here: float = WestRiver.shore_m(Vector2(cell))
+		var top: bool = here < -0.6
+		for by: Vector2i in ROUND:
+			if not top:
+				break
+			top = WestRiver.shore_m(Vector2(cell + by)) >= here
+		if top:
+			out[cell] = 1.0
+			for by: Vector2i in ROUND:
+				out[cell + by] = 1.0
+	return out
+
+
 static func _sheet(part: Rect2i) -> ArrayMesh:
-	var look := ShaderMaterial.new()
-	look.shader = SOFT
+	if _kink.is_empty():
+		_kink = _kinks()
 	# It runs on under the banks, which hide its square edge.
 	return _with_material(_grid(part, -INF, 0.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
 		tool.set_color(SHALLOW.lerp(DEEP, smoothstep(0.2, 2.2, -shore)).srgb_to_linear())
 		tool.set_uv(Vector2(-shore, WestRiver.along_m(at)))
 		tool.set_uv2(Vector2(WestRiver.current(at), shallow(at)))
-		return WestRiver.level_m(at) + WATER_LIFT_M), look)
+		# Only the lap line near the shore asks how far the bank reaches in.
+		tool.set_custom(0, Color(Banks.reach_m(at) if shore > -2.0 else 0.0, _kink.get(Vector2i(at.round()), 0.0) if shore < 0.5 else 0.0, 0.0))
+		return WestRiver.level_m(at) + WATER_LIFT_M), water_look())
 
 
 ## How solid the bank's strip is at a point: 1 where it hides the water's edge under it.
@@ -188,6 +275,21 @@ static func _lake_stones() -> ArrayMesh:
 	return stones.mesh()
 
 
+## The flat bank's color. The sand runs out into the ground sooner here and later there.
+static func _bank_color(at: Vector2, shore: float) -> Color:
+	var spread: float = 0.5 + 0.3 * sin(at.x * 0.53 - at.y * 0.79) + 0.2 * sin(at.x * 1.3 + at.y * 0.9 + 1.7)
+	var color: Color = WET.lerp(SAND, smoothstep(0.0, 0.4, shore)).lerp(GROUND, smoothstep(0.25 + 0.4 * spread, 0.75 + 0.7 * spread, shore))
+	if at.y > WestRiver.LAKE_Z and WestRiver.is_lake(at):
+		var shelter := Shore.wind(at * 0.46 + Vector2(3, 5))
+		var wet := 0.12 + 0.26 * Shore.wind(at * 0.77)
+		var sand := SAND.lerp(Color("#dd9141"), Shore.wind(at * 2.6) * 0.45)
+		var rim := WET.darkened(0.19).lerp(sand, smoothstep(0.02, wet + 0.22, shore))
+		rim = rim.lerp(GROUND, smoothstep(0.21 + shelter * 0.54, 0.74 + shelter * 0.72, shore))
+		return color.lerp(rim, smoothstep(53.0, 56.0, at.y))
+	# The sand runs out before the bridge's walls instead of ending in a cut edge there.
+	return color.lerp(GROUND, 1.0 - Banks.open_shore(at))
+
+
 static func _bank(part: Rect2i) -> ArrayMesh:
 	var look := StandardMaterial3D.new()
 	look.vertex_color_use_as_albedo = true
@@ -195,15 +297,9 @@ static func _bank(part: Rect2i) -> ArrayMesh:
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.roughness = 1.0
 	return _with_material(_grid(part, -1.0, 1.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
-		var color: Color = WET.lerp(SAND, smoothstep(0.0, 0.4, shore)).lerp(GROUND, smoothstep(0.6, 1.4, shore))
+		var color: Color = _bank_color(at, shore)
 		var y := _ground(at) + BANK_LIFT_M
 		if at.y > WestRiver.LAKE_Z and WestRiver.is_lake(at):
-			var shelter := Shore.wind(at * 0.46 + Vector2(3, 5))
-			var wet := 0.12 + 0.26 * Shore.wind(at * 0.77)
-			var sand := SAND.lerp(Color("#dd9141"), Shore.wind(at * 2.6) * 0.45)
-			var rim := WET.darkened(0.19).lerp(sand, smoothstep(0.02, wet + 0.22, shore))
-			rim = rim.lerp(GROUND, smoothstep(0.21 + shelter * 0.54, 0.74 + shelter * 0.72, shore))
-			color = color.lerp(rim, smoothstep(53.0, 56.0, at.y))
 			y = _lake_height(at)
 			var dx := _lake_height(at + Vector2.LEFT * 0.25) - _lake_height(at + Vector2.RIGHT * 0.25)
 			var dz := _lake_height(at + Vector2.UP * 0.25) - _lake_height(at + Vector2.DOWN * 0.25)

@@ -691,13 +691,15 @@ func test_every_line_named_in_the_scripts_exists() -> String:
 func test_the_words_are_in_the_screen_font_and_american() -> String:
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE_PATH))
 	if not str(table.get("_note", "")).contains("[PLACEHOLDER]"):
-		return "The table should say its lines are placeholders."
+		return "The table should say its numbers are placeholders."
 	var font: Font = load(FONT_PATH)
 	for key: String in table:
 		if key.begins_with("_") or key == "budget":
 			continue
-		if not str(table[key]).begins_with(PlayerText.TAG):
-			return "Missing placeholder on " + key
+		if str(table[key]).contains(PlayerText.TAG):
+			return "Still a draft: " + key
+		if str(table[key]).strip_edges() == "":
+			return "An empty line: " + key
 		var text: String = SomewhereCase.line(key).replace("\n", "")
 		for i: int in text.length():
 			if not font.has_char(text.unicode_at(i)):

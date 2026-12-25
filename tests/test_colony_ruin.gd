@@ -828,7 +828,17 @@ func test_a_guest_works_the_puzzles_through_the_host() -> String:
 	if not farm.walk_area_state(LOWER).bulkhead_open("bh_store"):
 		return _end_with("The guest's heaves must open the bulkhead.")
 	# The keypad's code never leaves the host: not in the farm sent to guests, nor in a refusal.
-	var hex: String = FarmSync.capture(farm).hex_encode()
+	var sent: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "The guest's farm")
+	if sent.has("problem"):
+		return _end_with(sent["problem"])
+	# A guest's hashed id is 64 random hex digits, which hold the code by chance in one run of about a
+	# thousand. So only the ids that are plain hashes are left out; everything else sent is searched.
+	var ids: Dictionary = sent["data"]["farm"]["guest_ids"]
+	for hashed: String in ids.keys():
+		if hashed.length() != 64 or not hashed.is_valid_hex_number():
+			return _end_with("A guest's id is a hash, not %s." % hashed)
+	sent["data"]["farm"]["guest_ids"] = ids.values()
+	var hex: String = var_to_bytes(sent["data"]).hex_encode()
 	if not hex.contains("kp_command".to_utf8_buffer().hex_encode()):
 		return _end_with("The sync check must see the walk areas it is checking.")
 	if hex.contains(ColonyRuin.KEYPAD_CODE.to_utf8_buffer().hex_encode()):

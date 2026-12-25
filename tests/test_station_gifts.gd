@@ -4,7 +4,6 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
-const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const SEEDS: Array[int] = [0, 7, 99, 424242]
 const ME: String = "player_1"
 
@@ -305,12 +304,9 @@ static func _points(ground: Rect2) -> Array[Vector2]:
 
 
 ## Off every road and drawn path, lamp, sign, timetable post, the truck's way, the colony's props
-## and the people's rounds, in both looks; at home on its plaza.
+## and the people's rounds; at home on its plaza. The layout's own spots for lamps and signs stay free too.
 func test_nothing_stands_in_anybodys_way() -> String:
-	var problems: PackedStringArray = []
-	for cute: bool in [true, false]:
-		problems.append_array(LookHelper.with_look(cute, _in_the_way))
-	return "\n".join(problems)
+	return "\n".join(_in_the_way())
 
 
 func _in_the_way() -> PackedStringArray:
@@ -423,10 +419,9 @@ func test_a_walker_crosses_every_plaza() -> String:
 			var front: Vector2 = ground.get_center() + way * (absf(ground.size.dot(way)) * 0.5 + 0.7)
 			if not ErrandPath.is_free(space, front):
 				problems.append("Nobody can stand in front of %s, at %s." % [row[0], front])
-			if CuteLook.enabled():
-				for cell: Vector2i in MapFillNear.laid_out(GameState.world_seed):
-					if Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(ground):
-						problems.append("The dressing at %s stands in %s." % [cell, row[0]])
+			for cell: Vector2i in MapFillNear.laid_out(GameState.world_seed):
+				if Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(ground):
+					problems.append("The dressing at %s stands in %s." % [cell, row[0]])
 		farm.free()
 		return "\n".join(problems.slice(0, 12)))
 

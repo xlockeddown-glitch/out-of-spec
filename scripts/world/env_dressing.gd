@@ -134,7 +134,7 @@ func _build_decals(list: Array[Dictionary]) -> void:
 	var buckets: Dictionary[String, Array] = {}
 	var order: PackedStringArray = []
 	for decal: Dictionary in list:
-		if CuteLook.enabled() and DrawnPaths.on_drawn_path(decal["at"], float(decal["rx"])):
+		if DrawnPaths.on_drawn_path(decal["at"], float(decal["rx"])):
 			continue
 		var kind := StringName(decal["kind"])
 		var variant: int = _decal_variant(decal["at"])
@@ -160,7 +160,7 @@ func _build_decals(list: Array[Dictionary]) -> void:
 
 func _populate(parent: Node3D, props: Array[Dictionary]) -> void:
 	for prop: Dictionary in props:
-		if CuteLook.enabled() and DrawnPaths.on_drawn_path(prop["at"], 0.5):
+		if DrawnPaths.on_drawn_path(prop["at"], 0.5):
 			continue
 		var scene: PackedScene = _load_scene(prop["model"])
 		if scene == null:
@@ -185,7 +185,7 @@ static func draw_scale(prop: Dictionary) -> float:
 
 
 func _load_scene(model: StringName) -> PackedScene:
-	# Keyed by the loaded path, so toggling the cute look never reuses the other scene.
+	# Keyed by the loaded path: several names may share one model file.
 	var path: String = CuteLook.model_path(EnvScatter.model_path(model))
 	var key := StringName(path)
 	if _scene_cache.has(key):

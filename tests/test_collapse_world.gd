@@ -77,7 +77,7 @@ func test_the_rover_only_turns_left_and_follows_the_clock() -> String:
 	return "" if WonkyColony.rover_pose(5012.25) == WonkyColony.rover_pose(5012.25) else "Everybody sees it in the same place."
 
 
-## Inside a plaza, where nobody digs or builds, and off its lamps and sign in both looks.
+## Inside a plaza, where nobody digs or builds, and off its lamps and sign, both where they are drawn and where the layout has them.
 func test_the_props_stand_on_clear_ground() -> String:
 	var reach: float = Vector2(WonkyColony.ROVER_RING_M + WonkyColony.ROVER_HALF_M, WonkyColony.ROVER_HALF_M).length()
 	for row: Array in [[WonkyColony.ROVER_AT, reach], [WonkyColony.SCALE_AT, 0.5], [WonkyColony.DOOR_AT, 1.3]]:
@@ -87,7 +87,7 @@ func test_the_props_stand_on_clear_ground() -> String:
 				plaza = one
 		if plaza.is_empty():
 			return "%s isn't on a plaza." % row[0]
-		for post: Vector2 in StationPlazas.lamp_spots(plaza) + DrawnPosts.plaza_lamps(plaza) + [StationPlazas.sign_at(plaza)]:
+		for post: Vector2 in StationPlazas.lamp_spots(plaza) + DrawnPosts.plaza_lamps(plaza) + [StationPlazas.sign_at(plaza), DrawnPosts.plaza_sign(plaza)]:
 			if post.distance_to(row[0]) < row[1] + 0.2:
 				return "%s stands in the post at %s." % [row[0], post]
 	for at: Vector2 in CollapseCase.SPOTS:

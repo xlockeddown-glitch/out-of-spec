@@ -18,10 +18,10 @@ func _built(world_seed: int) -> RoadEdges:
 	return edges
 
 
-## The pieces that get drawn: the cute look leaves out those on a drawn path.
+## The pieces that get drawn: those on a drawn path are left out.
 func _kept(world_seed: int) -> Array[Dictionary]:
 	return RoadEdges.pieces(world_seed).filter(func(entry: Dictionary) -> bool:
-		return not CuteLook.enabled() or not RoadEdges.corners(entry["kind"], entry["at"], entry["yaw"]).any(DrawnPaths.on_drawn_path.bind(0.3)))
+		return not RoadEdges.corners(entry["kind"], entry["at"], entry["yaw"]).any(DrawnPaths.on_drawn_path.bind(0.3)))
 
 
 func _cleanup() -> void:

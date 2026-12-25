@@ -34,16 +34,6 @@ albedo_color = Color(0.9, 0.55, 0.12, 1)
 [sub_resource type="StandardMaterial3D" id="MatDark"]
 albedo_color = Color(0.12, 0.12, 0.13, 1)
 
-[sub_resource type="StandardMaterial3D" id="MatCyanGlow"]
-albedo_color = Color(0, 0, 0, 1)
-emission_enabled = true
-emission = Color(0.2196, 0.8824, 0.7765, 1)
-emission_energy_multiplier = 1.2
-
-[sub_resource type="StandardMaterial3D" id="MatCalPad"]
-albedo_color = Color(0.1137, 0.1333, 0.1686, 1)
-roughness = 0.9
-
 [sub_resource type="BoxShape3D" id="CalPadShape"]
 size = Vector3(4, 3, 4)
 
@@ -136,31 +126,6 @@ script = ExtResource("16_pad")
 [node name="Shape" type="CollisionShape3D" parent="WorldView/WorldViewport/World/ExitPad"]
 position = Vector3(0, 1.5, 0)
 shape = SubResource("CalPadShape")
-
-[node name="Slab" type="CSGBox3D" parent="WorldView/WorldViewport/World/ExitPad"]
-position = Vector3(0, 0.02, 0)
-size = Vector3(4, 0.04, 4)
-material = SubResource("MatCalPad")
-
-[node name="EdgeN" type="CSGBox3D" parent="WorldView/WorldViewport/World/ExitPad"]
-position = Vector3(0, 0.05, -1.9)
-size = Vector3(4, 0.03, 0.2)
-material = SubResource("MatCyanGlow")
-
-[node name="EdgeS" type="CSGBox3D" parent="WorldView/WorldViewport/World/ExitPad"]
-position = Vector3(0, 0.05, 1.9)
-size = Vector3(4, 0.03, 0.2)
-material = SubResource("MatCyanGlow")
-
-[node name="EdgeW" type="CSGBox3D" parent="WorldView/WorldViewport/World/ExitPad"]
-position = Vector3(-1.9, 0.05, 0)
-size = Vector3(0.2, 0.03, 3.6)
-material = SubResource("MatCyanGlow")
-
-[node name="EdgeE" type="CSGBox3D" parent="WorldView/WorldViewport/World/ExitPad"]
-position = Vector3(1.9, 0.05, 0)
-size = Vector3(0.2, 0.03, 3.6)
-material = SubResource("MatCyanGlow")
 
 [node name="Daylight" type="OmniLight3D" parent="WorldView/WorldViewport/World/ExitPad"]
 position = Vector3(0, 3, 1.5)

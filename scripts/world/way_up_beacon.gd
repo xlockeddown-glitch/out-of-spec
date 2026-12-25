@@ -18,6 +18,7 @@ static func wanted(depth: int) -> bool:
 
 
 static func add_to_pad(pad: Node3D, depth: int) -> void:
+	CaveLanding.add_to(pad, ZoneDepth.local_zone)
 	if wanted(depth):
 		var beacon := make()
 		beacon.position = PAD_OFFSET

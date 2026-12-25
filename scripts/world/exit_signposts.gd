@@ -42,8 +42,6 @@ var _labels: Dictionary[StringName, Label3D] = {}
 var _billboards: Dictionary[StringName, Label3D] = {}
 var _lit: Dictionary[StringName, bool] = {}
 var _posts: Array[Node3D] = []
-var _unlit_material: StandardMaterial3D
-var _lit_material: StandardMaterial3D
 
 
 ## Every sign as {id, kind ("exit" or "fork"), name, at, direction, distance_m, road}:
@@ -181,19 +179,9 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_labels.clear()
 	_billboards.clear()
 	_lit.clear()
-	if _unlit_material == null:
-		_unlit_material = StandardMaterial3D.new()
-		_unlit_material.albedo_color = Color(0.2, 0.2, 0.22)
-		_lit_material = StandardMaterial3D.new()
-		_lit_material.albedo_color = Color(0.95, 0.85, 0.6)
-		_lit_material.emission_enabled = true
-		_lit_material.emission = Color(1.0, 0.7, 0.3)
-		_lit_material.emission_energy_multiplier = 1.5
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.32, 0.26, 0.2)
 	for entry: Dictionary in signs():
 		var id: StringName = entry["id"]
-		var at: Vector2 = DrawnPosts.exit_sign(entry) if CuteLook.enabled() else entry["at"]
+		var at: Vector2 = DrawnPosts.exit_sign(entry)
 		var direction: Vector2 = entry["direction"]
 		var post := Node3D.new()
 		post.name = "Sign_%s" % id
@@ -202,17 +190,10 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		# lies on top and points along the road (local -z).
 		post.rotation.y = atan2(-direction.x, -direction.y)
 		var pole := MeshInstance3D.new()
-		var pole_mesh := BoxMesh.new()
-		pole_mesh.size = Vector3(0.12, POST_HEIGHT_M, 0.12)
-		pole_mesh.material = wood
-		pole.mesh = pole_mesh
 		pole.position = Vector3(0.0, POST_HEIGHT_M * 0.5, 0.0)
 		post.add_child(pole)
 		var board := MeshInstance3D.new()
 		board.name = "Board"
-		var board_mesh := BoxMesh.new()
-		board_mesh.size = BOARD_SIZE
-		board.mesh = board_mesh
 		board.position = Vector3(0.0, POST_HEIGHT_M - BOARD_SIZE.y * 0.5 - 0.05, 0.0)
 		post.add_child(board)
 		var label := Label3D.new()
@@ -230,7 +211,6 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		var shaft := MeshInstance3D.new()
 		var shaft_mesh := BoxMesh.new()
 		shaft_mesh.size = Vector3(0.12, 0.04, 0.5)
-		shaft_mesh.material = wood
 		shaft.mesh = shaft_mesh
 		shaft.position = Vector3(0.0, 0.03, -0.1)
 		arrow.add_child(shaft)
@@ -238,15 +218,13 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 			var wing := MeshInstance3D.new()
 			var wing_mesh := BoxMesh.new()
 			wing_mesh.size = Vector3(0.1, 0.04, 0.3)
-			wing_mesh.material = wood
 			wing.mesh = wing_mesh
 			wing.position = Vector3(0.1 * side, 0.03, -0.3)
 			wing.rotation.y = 0.7 * side
 			arrow.add_child(wing)
 		post.add_child(arrow)
-		if CuteLook.enabled():
-			CuteProps.sign(pole, board, POST_HEIGHT_M, BOARD_SIZE)
-			CuteProps.arrow_trim(arrow)
+		CuteProps.sign(pole, board, POST_HEIGHT_M, BOARD_SIZE)
+		CuteProps.arrow_trim(arrow)
 		# The same text again, floating and facing the camera, big enough to read from the cab.
 		var billboard: Label3D = TunnelLook.label(label.text, Vector3(0.0, BILLBOARD_HEIGHT_M, 0.0), BILLBOARD_UNLIT)
 		billboard.name = BILLBOARD_NAME
@@ -266,12 +244,8 @@ func refresh() -> void:
 	for id: StringName in _boards:
 		var open: bool = RoadLamps.is_open(id, level, audits)
 		_lit[id] = open
-		if CuteLook.enabled():
-			_boards[id].material_override = TunnelLook.glow_mat(CuteProps.CREAM, 1.15) if open else TunnelLook.flat_mat(CuteProps.INK)
-			_labels[id].modulate = CuteProps.INK if open else CuteProps.CREAM
-		else:
-			_boards[id].material_override = _lit_material if open else _unlit_material
-			_labels[id].modulate = Color(0.1, 0.07, 0.03) if open else Color(0.55, 0.55, 0.6)
+		_boards[id].material_override = TunnelLook.glow_mat(CuteProps.CREAM, 1.15) if open else TunnelLook.flat_mat(CuteProps.INK)
+		_labels[id].modulate = CuteProps.INK if open else CuteProps.CREAM
 		_billboards[id].modulate = BILLBOARD_LIT if open else BILLBOARD_UNLIT
 
 
