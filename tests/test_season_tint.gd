@@ -107,6 +107,7 @@ func _sun(sky: ProceduralSkyMaterial) -> DayNight:
 func test_the_sky_keeps_its_colors_all_year() -> String:
 	var sky := ProceduralSkyMaterial.new()
 	var own: Color = sky.sky_top_color
+	var own_horizon: Color = sky.sky_horizon_color
 	var held_days: float = GameClock.elapsed_days
 	var held_look: bool = StormLook.sky_held
 	StormLook.sky_held = false
@@ -121,13 +122,14 @@ func test_the_sky_keeps_its_colors_all_year() -> String:
 			if sky.sky_top_color != SKY or sky.sky_horizon_color != HORIZON:
 				result = "The sky in %s at %.0f h is %s over %s" % [season, hour, sky.sky_top_color, sky.sky_horizon_color]
 		sky.sky_top_color = Color.BLACK
+		sky.sky_horizon_color = Color.BLACK
 		StormLook.sky_held = true
 		sun._process(0.0)
 		StormLook.sky_held = false
-		if sky.sky_top_color != Color.BLACK:
+		if sky.sky_top_color != Color.BLACK or sky.sky_horizon_color != Color.BLACK:
 			result = "sky written while a storm look held it"
 		sun._process(0.0)
-		if sky.sky_top_color != SKY:
+		if sky.sky_top_color != SKY or sky.sky_horizon_color != HORIZON:
 			result = "The sky did not come back after the hold in %s" % season
 	GameClock.elapsed_days = held_days
 	StormLook.sky_held = held_look
@@ -140,7 +142,7 @@ func test_the_sky_keeps_its_colors_all_year() -> String:
 	for link: Dictionary in frame.get_connections():
 		if not link["callable"] in before:
 			(link["callable"] as Callable).call()
-	if result == "" and sky.sky_top_color != own:
+	if result == "" and (sky.sky_top_color != own or sky.sky_horizon_color != own_horizon):
 		result = "The scene's own sky did not come back"
 	sun.free()
 	return result
