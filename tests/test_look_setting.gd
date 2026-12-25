@@ -58,7 +58,7 @@ func test_nothing_kept_from_the_old_switch_changes_what_a_camera_gets() -> Strin
 			world.add_child(sun)
 			world.add_child(camera)
 			CuteLook.install(camera)
-			var posts: int = camera.find_children("CutePost", "MeshInstance3D", false, false).size()
+			var posts: int = camera.find_children("*", "MeshInstance3D", true, false).size()
 			var is_lit: bool = is_equal_approx(sun.shadow_blur, 0.6) and sun.light_color == CuteLook.SUN
 			world.free()
 			if posts != 1 or not is_lit:
