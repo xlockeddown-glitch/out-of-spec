@@ -1,7 +1,8 @@
 class_name RockLook
 extends RefCounted
-## What each underground zone's rock must be drawn with, for the tests. The blocks' own colors
-## can't be read without a window, so this reads the shader that draws them and the arches.
+## What each underground zone's rock must be drawn with, for the tests: the shader that draws the
+## blocks, the arches, and the color painted on each block. A MultiMesh keeps no colors without a
+## window, so those are read from what the rock notes on its Blocks.
 
 const SHADER: String = "res://assets/shaders/cute_rock.gdshader"
 ## Written out, not read from the game, so that a changed or borrowed color shows.
@@ -19,6 +20,20 @@ const DRAWN: Dictionary[String, Dictionary] = {
 	"valles_marineris": { "tint": Color.WHITE, "rough": 1.0 },
 }
 
+## The mean color of the floor blocks and of the wall blocks, as [red, green, blue], in the hub and
+## at depth 1. Measured from the game, then written out.
+const PAINTED: Dictionary[String, Array] = {
+	"lava_tubes": [[[0.3233, 0.3319, 0.3714], [0.2709, 0.3004, 0.3497]], [[0.3548, 0.3496, 0.3850], [0.2711, 0.3007, 0.3499]]],
+	"colony_mine": [[[0.3780, 0.3226, 0.3339], [0.3470, 0.2889, 0.2909]], [[0.3786, 0.3235, 0.3350], [0.3372, 0.2870, 0.2952]]],
+	"ice_caves": [[[0.5443, 0.5934, 0.6430], [0.5083, 0.5849, 0.6471]], [[0.5439, 0.5931, 0.6428], [0.5118, 0.5849, 0.6441]]],
+	"flooded_aquifer": [[[0.2866, 0.3487, 0.3837], [0.2359, 0.2962, 0.3279]], [[0.2856, 0.3479, 0.3829], [0.2372, 0.2965, 0.3282]]],
+	"olympus_caves": [[[0.2817, 0.2723, 0.2911], [0.2595, 0.2524, 0.2676]], [[0.2819, 0.2724, 0.2911], [0.2550, 0.2495, 0.2659]]],
+	"polar_caps": [[[0.6087, 0.6432, 0.6875], [0.5958, 0.6479, 0.6986]], [[0.6219, 0.6529, 0.6966], [0.5983, 0.6504, 0.7008]]],
+	"valles_marineris": [[[0.4924, 0.3993, 0.3646], [0.4814, 0.3584, 0.3298]], [[0.4927, 0.3997, 0.3651], [0.4784, 0.3696, 0.3421]]],
+}
+## Farther than another seed's or day's map moves a mean at depth 1 (0.002).
+const PAINT_TOLERANCE: float = 0.003
+
 
 ## The material the rock blocks are drawn with, or null if it is not the rock shader.
 static func skin(rock: Node) -> ShaderMaterial:
@@ -32,8 +47,49 @@ static func skin(rock: Node) -> ShaderMaterial:
 	return made if made != null and made.shader != null and made.shader.resource_path == SHADER else null
 
 
-## Why `rock`, just built, is not drawn as the rock of `zone`, or "".
-static func problem(rock: TunnelRock, zone: String) -> String:
+## Why `rock`, just built at `depth` (0 or 1), is not drawn as the rock of `zone`, or "".
+static func problem(rock: TunnelRock, zone: String, depth: int = 0) -> String:
+	var wrong: String = skin_problem(rock, zone)
+	return wrong if wrong != "" else paint_problem(rock, zone, depth)
+
+
+## The same for the colors painted on the blocks alone.
+static func paint_problem(rock: TunnelRock, zone: String, depth: int) -> String:
+	var node: Node = rock.get_node("Blocks")
+	var blocks: Array[Transform3D] = node.get_meta(&"blocks")
+	var colors: Array[Color] = node.get_meta(&"colors")
+	if colors.size() != blocks.size() or colors.size() != (node as MultiMeshInstance3D).multimesh.instance_count:
+		return "%s: %d places and %d colors are noted for the blocks." % [zone, blocks.size(), colors.size()]
+	var sums: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var counts: Array[int] = [0, 0]
+	for i: int in blocks.size():
+		var wall: int = int(blocks[i].origin.y > -0.3)
+		sums[wall] += Vector3(colors[i].r, colors[i].g, colors[i].b)
+		counts[wall] += 1
+	for wall: int in 2:
+		var part: String = ["floor", "wall"][wall]
+		if counts[wall] < 100:
+			return "%s: only %d %s blocks at depth %d." % [zone, counts[wall], part, depth]
+		var real: Vector3 = sums[wall] / counts[wall]
+		if apart(real, painted(zone, depth, wall)) > PAINT_TOLERANCE:
+			return "%s: the %s blocks at depth %d are painted %s, not %s." % [zone, part, depth, real, painted(zone, depth, wall)]
+	return ""
+
+
+## The written mean of the floor (0) or wall (1) blocks.
+static func painted(zone: String, depth: int, wall: int) -> Vector3:
+	var tone: Array = PAINTED[zone][depth][wall]
+	return Vector3(tone[0], tone[1], tone[2])
+
+
+## How far apart two colors are, in the channel that differs most.
+static func apart(left: Vector3, right: Vector3) -> float:
+	var gap: Vector3 = (left - right).abs()
+	return maxf(gap.x, maxf(gap.y, gap.z))
+
+
+## The same for the material and the arches alone.
+static func skin_problem(rock: TunnelRock, zone: String) -> String:
 	var want: Dictionary = DRAWN[zone]
 	var made: ShaderMaterial = skin(rock)
 	if made == null:

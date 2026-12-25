@@ -29,9 +29,7 @@ func _apply_aquifer_rock_look() -> void:
 			stone.albedo_color = AquiferLook.ROCK_TINT
 			stone.roughness = AquiferLook.ROCK_ROUGHNESS
 			stone.metallic = AquiferLook.WET_ROCK_METALLIC
-		for i: int in mm.instance_count:
-			var origin: Vector3 = mm.get_instance_transform(i).origin
-			var base_col: Color = mm.get_instance_color(i)
+		_repaint_blocks(func(origin: Vector3, base_col: Color) -> Color:
 			var h: int = AquiferLook.hash_int(roundi(origin.x * 2.0), roundi(origin.z * 2.0), roundi(origin.y * 4.0) + 43)
 			var frac: float = float(h % 100) / 100.0
 			if origin.y > 0.3:
@@ -44,11 +42,11 @@ func _apply_aquifer_rock_look() -> void:
 				else:
 					tint = AquiferLook.WET_ROCK_TEAL if (h % 3 == 0) else (AquiferLook.WET_ROCK_DARK if (h % 3 == 1) else AquiferLook.WET_ROCK_MID)
 					weight = 0.42 + frac * 0.24
-				mm.set_instance_color(i, base_col.lerp(tint, weight))
+				return base_col.lerp(tint, weight)
 			else:
 				# Slick dark wet floor with occasional deeper damp puddles [PLACEHOLDER].
 				var floor_col: Color = AquiferLook.FLOOR_PUDDLE if (h % 4 == 0) else AquiferLook.FLOOR_SLICK
-				mm.set_instance_color(i, base_col.lerp(floor_col, 0.38 + frac * 0.20))
+				return base_col.lerp(floor_col, 0.38 + frac * 0.20))
 
 	# Tint arch lintels and overhead ribs (each is a fresh StandardMaterial3D per arch).
 	for middle: Vector3 in _lintels:

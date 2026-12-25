@@ -520,12 +520,27 @@ func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[
 	var node := MultiMeshInstance3D.new()
 	node.name = blocks_name
 	node.multimesh = multi
+	if blocks_name == "Blocks":
+		# A headless MultiMesh keeps none of this, so the zones paint from here and the tests read it.
+		node.set_meta(&"blocks", blocks)
+		node.set_meta(&"colors", colors)
 	if multi.use_custom_data:
-		node.set_meta(&"blocks", blocks)  # For the tests: a headless MultiMesh keeps none of it.
 		node.set_meta(&"front", front)
 	add_child(node)
 	if blocks_name == "Blocks" and material is StandardMaterial3D:
 		_cute_rock(node, material as StandardMaterial3D)
+
+
+## Paints every rock block anew: `paint` is given the block's middle and its color, and returns the new one.
+func _repaint_blocks(paint: Callable) -> void:
+	var node := get_node_or_null("Blocks") as MultiMeshInstance3D
+	if node == null or node.multimesh == null:
+		return
+	var blocks: Array[Transform3D] = node.get_meta(&"blocks")
+	var colors: Array[Color] = node.get_meta(&"colors")
+	for i: int in blocks.size():
+		colors[i] = paint.call(blocks[i].origin, colors[i])
+		node.multimesh.set_instance_color(i, colors[i])
 
 
 ## A wall part's height pick from a smooth field over the map, with a

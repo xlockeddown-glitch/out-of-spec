@@ -959,14 +959,15 @@ func test_a_wall_stays_inside_its_old_footprint_and_is_not_a_flat_box() -> Strin
 		var wall: Node3D = VallesLook.add_band_wall(holder, w[0], w[1], VallesLook.WALL_HEIGHT_M, 1210, w[2], w[3])
 		for run: String in ["Run0", "Run1"]:
 			if problem == "":
-				problem = _run_problem(wall.get_node_or_null(run) as MeshInstance3D, w[1], w[3])
+				problem = _run_problem(wall.get_node_or_null(run) as MeshInstance3D, w[1], w[3], run == "Run0" or w[3] < 0.0)
 				problem = problem if problem == "" else "Wall %d, %s: %s" % [w[2], run, problem]
 	holder.free()
 	return problem
 
 
 ## One drawn side of a wall: inside the footprint, a stepped crest, and no salt white on top.
-func _run_problem(run: MeshInstance3D, size: Vector2, side: float) -> String:
+## `sculpted` is false for the flat back of a wall nobody sees from behind.
+func _run_problem(run: MeshInstance3D, size: Vector2, side: float, sculpted: bool) -> String:
 	if run == null or run.mesh.get_surface_count() == 0:
 		return "A wall run is empty."
 	var arrays: Array = run.mesh.surface_get_arrays(0)
@@ -984,6 +985,18 @@ func _run_problem(run: MeshInstance3D, size: Vector2, side: float) -> String:
 		var column: int = roundi(p.x * 1000.0)
 		if not tops.has(column) or p.y > points[tops[column]].y:
 			tops[column] = i
+	# Below the rim the crown is shaded, so compare the hue alone. The last deposit ends 0.39 m or more down.
+	var crown: Vector3 = Vector3(0.60, 0.44, 0.32).normalized()
+	var rows: int = 0
+	for i: int in points.size():
+		var down: float = points[tops[roundi(points[i].x * 1000.0)]].y - points[i].y
+		if down > 0.35 or down < 0.01:
+			continue
+		rows += 1
+		if Vector3(colors[i].r, colors[i].g, colors[i].b).normalized().distance_to(crown) > 0.022:
+			return "The crown is %s, not the weathered rock tone, %.2f m below the rim at %s." % [colors[i], down, points[i]]
+	if sculpted and rows < tops.size() * 2:
+		return "Only %d crown points under %d rim points." % [rows, tops.size()]
 	var heights: Dictionary[int, bool] = {}
 	for i: int in tops.values():
 		heights[roundi(points[i].y * 20.0)] = true

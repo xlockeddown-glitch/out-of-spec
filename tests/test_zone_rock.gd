@@ -51,52 +51,75 @@ func _with_rocks(depths: Array[int], copies: int, check: Callable) -> String:
 
 
 func test_every_zone_keeps_its_own_rock_and_material_beside_the_others() -> String:
-	return _with_rocks([0, 1], 2, func(built: Array[Array]) -> String:
-		var owners: Dictionary[Material, String] = {}
-		var arches: int = 0
-		for entry: Array in built:
-			var rock: TunnelRock = entry[2]
-			var who: String = "%s depth %d" % [entry[0], entry[1]]
-			var wrong: String = RockLook.problem(rock, entry[0])
-			if wrong != "":
-				return "Depth %d, %s" % [entry[1], wrong]
-			var mine: Array[Material] = [RockLook.skin(rock)]
-			for middle: Vector3 in rock._lintels:
-				mine.append_array([rock._lintels[middle], rock._lintel_trims[middle]] as Array[Material])
-			for material: Material in mine:
-				if owners.has(material):
-					return "%s shares a material with %s." % [who, owners[material]]
-				owners[material] = who
-			arches += rock._lintels.size()
-		return "" if arches > 0 else "No arch was built, so the arch colors prove nothing.")
+	return _with_rocks([0, 1], 2, _material_problem)
+
+
+## `repainted` is false for rock whose zone colors a rebuild has taken off.
+func _material_problem(built: Array[Array], repainted: bool = true) -> String:
+	var owners: Dictionary[Material, String] = {}
+	var arches: int = 0
+	for entry: Array in built:
+		var rock: TunnelRock = entry[2]
+		var who: String = "%s depth %d" % [entry[0], entry[1]]
+		var wrong: String = RockLook.skin_problem(rock, entry[0])
+		# The Lava Tubes paint while they build, so theirs must always be right.
+		if wrong == "" and (repainted or entry[0] == "lava_tubes"):
+			wrong = RockLook.paint_problem(rock, entry[0], entry[1])
+		if wrong != "":
+			return "Depth %d, %s" % [entry[1], wrong]
+		var mine: Array[Material] = [RockLook.skin(rock)]
+		for middle: Vector3 in rock._lintels:
+			mine.append_array([rock._lintels[middle], rock._lintel_trims[middle]] as Array[Material])
+		for material: Material in mine:
+			if owners.has(material):
+				return "%s shares a material with %s." % [who, owners[material]]
+			owners[material] = who
+		arches += rock._lintels.size()
+	return "" if arches > 0 else "No arch was built, so the arch colors prove nothing."
+
+
+func test_no_two_zones_are_painted_alike() -> String:
+	for zone: String in ZONES:
+		for other: String in ZONES:
+			for wall: int in 2:
+				for at: Array in [[0, 0], [0, 1], [1, 0], [1, 1]]:
+					var gap: float = RockLook.apart(RockLook.painted(zone, at[0], wall), RockLook.painted(other, at[1], wall))
+					# Ten times what RockLook lets a mean be off.
+					if zone != other and gap < 0.03:
+						return "%s and %s are %.3f apart (wall %d, depths %s)." % [zone, other, gap, wall, at]
+	return "" if RockLook.PAINT_TOLERANCE <= 0.003 else "RockLook lets the colors be too far off."
 
 
 func test_only_the_rock_blocks_wear_the_rock_shader() -> String:
-	return _with_rocks([0, 1], 1, func(built: Array[Array]) -> String:
-		var magma: int = 0
-		var ledges: int = 0
-		for entry: Array in built:
-			var rock: TunnelRock = entry[2]
-			for node: Node in rock.find_children("*", "GeometryInstance3D", true, false):
-				if node.name == "Blocks" and node.get_parent() == rock:
+	return _with_rocks([0, 1], 1, _shader_problem)
+
+
+## Why anything but the rock blocks wears the rock shader, or "".
+func _shader_problem(built: Array[Array]) -> String:
+	var magma: int = 0
+	var ledges: int = 0
+	for entry: Array in built:
+		var rock: TunnelRock = entry[2]
+		for node: Node in rock.find_children("*", "GeometryInstance3D", true, false):
+			if node.name == "Blocks" and node.get_parent() == rock:
+				continue
+			for material: Material in _materials(node as GeometryInstance3D):
+				# The rocks under the drawn edge are more of the same rock.
+				if rock.get_path_to(node) == ^"Blocks/Ledge" and material == RockLook.skin(rock):
+					ledges += 1
 					continue
-				for material: Material in _materials(node as GeometryInstance3D):
-					# The rocks under the drawn edge are more of the same rock.
-					if rock.get_path_to(node) == ^"Blocks/Ledge" and material == RockLook.skin(rock):
-						ledges += 1
-						continue
-					var shader: Shader = (material as ShaderMaterial).shader if material is ShaderMaterial else null
-					if shader != null and shader.resource_path == RockLook.SHADER:
-						return "%s depth %d: %s wears the rock shader." % [entry[0], entry[1], rock.get_path_to(node)]
-			var pool: MultiMeshInstance3D = rock.get_node_or_null("Magma") as MultiMeshInstance3D
-			if pool == null:
-				return "%s depth %d has no Magma group." % [entry[0], entry[1]]
-			if entry[0] == "lava_tubes":
-				var molten := (pool.multimesh.mesh as PrimitiveMesh).material as ShaderMaterial
-				if molten == null or molten.shader.resource_path != "res://assets/shaders/magma.gdshader":
-					return "Lava Tubes depth %d: the magma has lost its shader." % entry[1]
-				magma += pool.multimesh.instance_count
-		return "" if magma > 0 and ledges > 0 else "Too little was built: %d magma blocks, %d ledges." % [magma, ledges])
+				var shader: Shader = (material as ShaderMaterial).shader if material is ShaderMaterial else null
+				if shader != null and shader.resource_path == RockLook.SHADER:
+					return "%s depth %d: %s wears the rock shader." % [entry[0], entry[1], rock.get_path_to(node)]
+		var pool: MultiMeshInstance3D = rock.get_node_or_null("Magma") as MultiMeshInstance3D
+		if pool == null:
+			return "%s depth %d has no Magma group." % [entry[0], entry[1]]
+		if entry[0] == "lava_tubes":
+			var molten := (pool.multimesh.mesh as PrimitiveMesh).material as ShaderMaterial
+			if molten == null or molten.shader.resource_path != "res://assets/shaders/magma.gdshader":
+				return "Lava Tubes depth %d: the magma has lost its shader." % entry[1]
+			magma += pool.multimesh.instance_count
+	return "" if magma > 0 and ledges > 0 else "Too little was built: %d magma blocks, %d ledges." % [magma, ledges]
 
 
 func _materials(node: GeometryInstance3D) -> Array[Material]:
@@ -115,11 +138,34 @@ func _materials(node: GeometryInstance3D) -> Array[Material]:
 
 
 func test_the_rock_is_solid_where_the_map_says_and_nowhere_else() -> String:
+	return _with_rocks([0, 1], 1, _body_problem)
+
+
+## Why any of the rocks is not solid where its map says, or "".
+func _body_problem(built: Array[Array]) -> String:
+	for entry: Array in built:
+		var wrong: String = _solid_problem(entry[2], entry[3])
+		if wrong != "":
+			return "%s depth %d: %s" % [entry[0], entry[1], wrong]
+	return ""
+
+
+## A passage that opens rebuilds the rock in place. In the game that happens only in the Lava Tubes.
+func test_a_rebuilt_rock_is_still_the_rock_of_its_zone() -> String:
 	return _with_rocks([0, 1], 1, func(built: Array[Array]) -> String:
 		for entry: Array in built:
-			var wrong: String = _solid_problem(entry[2], entry[3])
+			var rock: TunnelRock = entry[2]
+			GameState.rover_zone = entry[0]
+			GameState.rover_depth = entry[1]
+			rock._enter_tree()  # the map is the last built rock's: back to this one's
+			var before: Node = rock.get_node("Blocks")
+			var many: int = (before as MultiMeshInstance3D).multimesh.instance_count
+			rock.rebuild_from_layout()
+			if is_instance_valid(before) or (rock.get_node("Blocks") as MultiMeshInstance3D).multimesh.instance_count != many:
+				return "%s depth %d: the blocks were not built again, all %d." % [entry[0], entry[1], many]
+		for wrong: String in [_material_problem(built, false), _shader_problem(built), _body_problem(built)]:
 			if wrong != "":
-				return "%s depth %d: %s" % [entry[0], entry[1], wrong]
+				return "Rebuilt. " + wrong
 		return "")
 
 

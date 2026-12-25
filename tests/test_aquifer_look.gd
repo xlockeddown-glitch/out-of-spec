@@ -136,10 +136,12 @@ func _snapshot_blocks(rock: Node3D) -> Array[String]:
 	var blocks: MultiMeshInstance3D = rock.get_node_or_null("Blocks") as MultiMeshInstance3D
 	if blocks == null or blocks.multimesh == null:
 		return out
-	var mm: MultiMesh = blocks.multimesh
-	for i: int in mm.instance_count:
-		var p: Vector3 = mm.get_instance_transform(i).origin.snapped(Vector3(0.01, 0.01, 0.01))
-		out.append("%s|%s" % [str(p), mm.get_instance_color(i).to_html(false)])
+	# From the rock's own notes: a headless MultiMesh keeps neither places nor colors.
+	var places: Array[Transform3D] = blocks.get_meta(&"blocks")
+	var colors: Array[Color] = blocks.get_meta(&"colors")
+	for i: int in blocks.multimesh.instance_count:
+		var p: Vector3 = places[i].origin.snapped(Vector3(0.01, 0.01, 0.01))
+		out.append("%s|%s" % [str(p), colors[i].to_html(false)])
 	return out
 
 
@@ -412,7 +414,7 @@ func test_collision_area_positions_and_light_budget_unchanged_in_hub_and_depth_o
 		_root().add_child(depth_scene)
 		var d_world: Node3D = depth_scene.get_node("WorldView/WorldViewport/World") as Node3D
 		var d_rock: AquiferRock = d_world.get_node("Rock") as AquiferRock
-		var d_rock_problem: String = RockLook.problem(d_rock, AquiferDepth.ZONE)
+		var d_rock_problem: String = RockLook.problem(d_rock, AquiferDepth.ZONE, 1)
 		var d_exit: Area3D = d_world.get_node_or_null("ExitPad") as Area3D
 		var d_total_lights: int = _count_lights(depth_scene)
 		var layout: Dictionary = AquiferDepth.layout(SEED, 1, day)
