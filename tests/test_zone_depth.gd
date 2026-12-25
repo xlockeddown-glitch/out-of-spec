@@ -1020,3 +1020,57 @@ func test_the_lift_shows_whether_it_is_mended() -> String:
 		if not want[repaired][4] in words:
 			return "Lift (repaired %s): its sign says %s." % [repaired, words]
 	return "" if parts[false] > parts[true] else "The broken lift has no damaged socket or rubble (%d parts, %d mended)." % [parts[false], parts[true]]
+
+
+## Of all the things drawn in the hub and the depths only the lift's posts, the rack and the notice
+## board stop anybody. The rest is there to be seen, or walked through to be used.
+func test_only_the_lift_the_rack_and_the_board_are_solid() -> String:
+	var hub := LavaHubProps.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	hub.show_placed([LavaHub.spot_ids()[0]])
+	var props := ZoneDepthProps.new()
+	props.build_hatch(0)
+	props.build_lift(0, false)
+	props.build_finds({ "finds": [
+		{ "id": "a", "kind": "ore", "cell": Vector2i(1, 1) },
+		{ "id": "b", "kind": "mineral", "cell": Vector2i(2, 1) },
+		{ "id": "c", "kind": "sample", "cell": Vector2i(3, 1) },
+	] }, [])
+	props.build_vents([{ "id": "v1", "cell": Vector2i(4, 1), "period": 0.1, "phase": 0.0 }])
+	var fall: Dictionary = { "cells": [Vector2i(2, 1)], "beside": Vector2i(1, 1), "cleared": false }
+	var falls: Dictionary[bool, Dictionary] = {}
+	for cleared: bool in [false, true]:
+		fall["cleared"] = cleared
+		props.build_rockfall({ "grid": PackedStringArray(["#####", "#...#", "#####"]), "fall": fall })
+		var pile: Node = props.get_node_or_null("Rockfall")
+		falls[cleared] = {
+			"parts": 0 if pile == null else pile.find_children("*", "MeshInstance3D", true, false).size() + int(pile is MeshInstance3D),
+			"solid": _solid_in(props),
+		}
+	var in_hub: Dictionary[String, int] = _solid_in(hub)
+	var drawn: Array[String] = []
+	for node: Node in props.get_children():
+		drawn.append(String(node.name))
+	hub.free()
+	props.free()
+	if in_hub != ({ "BeaconRack": 1, "NoticeBoard": 1 } as Dictionary[String, int]):
+		return "Solid in the hub: %s." % in_hub
+	for thing: String in ["Hatch", "Lift", "Find_a", "Find_b", "Find_c", "Vent_v1", "Rockfall"]:
+		if not thing in drawn:
+			return "%s was not built, so it proves nothing." % thing
+	for cleared: bool in falls:
+		# One pile, or three loose stones.
+		if falls[cleared]["parts"] != (3 if cleared else 1):
+			return "The rockfall (cleared %s) has %d parts." % [cleared, falls[cleared]["parts"]]
+		if falls[cleared]["solid"] != ({ "Lift": 2 } as Dictionary[String, int]):
+			return "Solid with the rockfall (cleared %s): %s." % [cleared, falls[cleared]["solid"]]
+	return ""
+
+
+## The name of each thing under `parent` that has collision bodies -> how many.
+func _solid_in(parent: Node) -> Dictionary[String, int]:
+	var out: Dictionary[String, int] = {}
+	for node: Node in parent.find_children("*", "CollisionObject3D", true, false):
+		var thing: String = String(parent.get_path_to(node)).get_slice("/", 0)
+		out[thing] = out.get(thing, 0) + 1
+	return out
