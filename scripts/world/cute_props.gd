@@ -1,6 +1,7 @@
 extends RefCounted
 ## Visual trim only. Moving and terrain-seated parts carry their own decorations.
 
+
 enum Sign { FLIGHT, BEACONS, LIFT, BROKEN }
 
 const INK := Color("#364869")
@@ -382,38 +383,21 @@ static func gate_lock(leaves: Node3D) -> void:
 
 static func cal_pad(pad_area: Area3D, entrance: bool) -> void:
 	_hide_boxes(pad_area)
-	# Each layer's top stands 12 mm over the last. Closer than a centimetre, they flicker.
-	plaque(pad_area, Vector3.UP * 0.017, Vector3(4, 0.034, 4), INK)
-	plaque(pad_area, Vector3.UP * 0.0355, Vector3(3.94, 0.021, 3.94), CORAL)
-	plaque(pad_area, Vector3.UP * 0.048, Vector3(3.61, 0.02, 3.61), CREAM)
-	round_part(pad_area, Vector3.UP * 0.064, 1.29, 0.012, Color("#438F95"))
-	round_part(pad_area, Vector3.UP * 0.076, 1.16, 0.012, Color("#FFE2A4"))
-	for i: int in 4:
-		var angle := PI * 0.5 * i
-		var stud := Vector3(cos(angle), 0, sin(angle)) * 1.59
-		round_part(pad_area, stud + Vector3.UP * 0.061, 0.13, 0.018, GOLD)
-	if entrance:
-		for side: float in [-1.0, 1.0]:
-			for z: float in [-0.32, 0.31]:
-				var bar := block(pad_area, Vector3(side * 0.31, 0.086, z), Vector3(0.89, 0.018, 0.23), INK)
-				bar.rotation.y = -side * 0.61
-	else:
-		round_part(pad_area, Vector3.UP * 0.088, 0.42, 0.012, CORAL)
-		for i: int in 4:
-			var angle := PI * 0.5 * i
-			var tick := Vector3(cos(angle), 0, sin(angle)) * 0.8
-			block(pad_area, tick + Vector3.UP * 0.086, Vector3(0.34, 0.018, 0.16), INK).rotation.y = -angle
+	var pad := MeshInstance3D.new()
+	pad.name = "PadBody"
+	pad.mesh = PadProps.entrance_pad(GOLD, INK) if entrance else PadProps.cal_pad(CORAL, GOLD, INK)
+	pad_area.add_child(pad)
 
 
 static func marker_deck(slab: MeshInstance3D, size: Vector3) -> void:
-	slab.mesh = panel(size)
-	slab.material_override = TunnelLook.flat_mat(CORAL)
-	var y := size.y * 0.5
-	plaque(slab, Vector3.UP * y, Vector3(size.x - 0.33, 0.025, size.z - 0.33), CREAM)
-	for side: float in [-1.0, 1.0]:
-		block(slab, Vector3(side * 1.1, y + 0.019, 0), Vector3(0.15, 0.022, 2.7), GOLD)
-		for end: float in [-1.0, 1.0]:
-			round_part(slab, Vector3(side * 1.38, y + 0.019, end * 1.32), 0.102, 0.024, INK)
+	var top: float = size.y * 0.5 + 0.0125
+	slab.mesh = PadProps.marker_body(CORAL, top)
+	slab.material_override = PadProps.paint(CORAL)
+	var deck := MeshInstance3D.new()
+	deck.name = "PadTop"
+	deck.mesh = PadProps.marker_top(CREAM, GOLD, INK, top)
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # It lies inside the body's own shadow.
+	slab.add_child(deck)
 
 
 static func parking_mark(board: MeshInstance3D, depth: float) -> void:
