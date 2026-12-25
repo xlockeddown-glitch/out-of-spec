@@ -6,7 +6,6 @@ const Q := preload("res://scripts/quest/watches_quest.gd")
 const P := preload("res://scripts/world/maybe_yard_props.gd")
 const Form := preload("res://scripts/world/garden_form.gd")
 const ICE := Form.ICE
-const IRON := Color("#395563")
 const LINE := Vector3(4, 0, -4)
 static var _scenery: PackedScene
 var _scene: WalkAreaScene
@@ -123,6 +122,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	var flowers := Form.new()
 	for bed: Rect2i in G.BEDS:
 		fixed.bed(area.cell_to_world(bed.position) + Vector3(1, 0, 1), flowers, bed.position.x)
+	fixed.paving(LINE)
 	for i: int in range(-4, 5):
 		P.box(root, LINE + Vector3(i, 0, 0), Vector3(0.09, 0.09, 5.8 if i == 0 else 0.6), P.BRASS)
 	var pit := MaybeYardRoom.ledge()
@@ -131,41 +131,17 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	for cell: Vector2i in [G.HOUSE, G.FRONT]:
 		var door := P._group(root, "Door" + str(cell.x), area.cell_to_world(cell))
 		door.rotation.y = PI / 2 if cell == G.HOUSE else 0
-		for i: int in 2:
-			P.box(door, Vector3(0, 1.1, -0.84 + 0.08 * i), Vector3(1.85 - i * 0.22, 2.36 - i * 0.2, 0.14), IRON if i == 0 else P.TEAL)
-		P.drum(door, Vector3(0, 1.6, -0.67), 0.47, 0.09, ICE, Vector3(90, 0, 0))
-		P.ball(door, Vector3(0.59, 0.92, -0.6), Vector3.ONE * 0.19, P.BRASS)
+		fixed.door(door.transform)
 	var crank := P._group(root, "Crank", Vector3(-2, 0, -8.5))
 	P.solid_drum(crank, 0.18)
-	P.drum(crank, Vector3.UP * 1.8, 0.13, 3.75, IRON)
-	var wheel := TorusMesh.new()
-	wheel.inner_radius = 0.51
-	wheel.outer_radius = 0.68
-	wheel.rings = 24
-	wheel.ring_segments = 8
-	P._part(crank, wheel, Vector3(0, 1.38, 0.2), P.RED, Vector3(90, 0, 0))
-	for i: int in 3:
-		P.drum(crank, Vector3(0, 1.38, 0.2), 0.045, 1.15, P.BRASS, Vector3(0, 0, i * 60))
-	P.drum(crank, Vector3(0, 1.95, 0.43), 0.09, 0.5, P.WOOD, Vector3(90, 0, 0))
+	fixed.crank(crank.transform)
 	for at: Vector3 in [Vector3(10.28, 0, 3.44), Vector3(7, 0, 4.4), Vector3(8.35, 0, 3.4)]:
-		var chair: bool = at.x > 8 and at.x < 9
 		P.solid_drum(P._group(root, "Foot", at), 0.68 if at.x == 7 else 0.31)
-		P.drum(root, at + Vector3.UP * 0.3, 0.31, 0.72, P.WOOD, Vector3.ZERO, 0.14)
-		P.drum(root, at + Vector3.UP * 0.68, 0.82 if at.x == 7 else 0.51, 0.13, P.BRICK if chair else P.WOOD)
-		if chair:
-			P.box(root, at + Vector3(0, 1, -0.43), Vector3(0.86, 0.76, 0.14), P.BRICK)
+		fixed.furniture(at)
 	var radio := P._group(root, "Radio", Vector3(10.28, 1.17, 3.44))
-	P.box(radio, Vector3.ZERO, Vector3(1.21, 0.88, 0.65), P.RUST)
-	P.box(radio, Vector3(0, 0, 0.32), Vector3(1.06, 0.73, 0.06), IRON)
-	var dial := P.box(radio, Vector3(0, 0.19, 0.37), Vector3(0.86, 0.19, 0.05), P.LAMP)
+	fixed.radio(radio.transform)
+	var dial := P.box(radio, Vector3(0, 0.19, 0.39), Vector3(0.86, 0.19, 0.05), P.LAMP)
 	P._glow(dial, P.LAMP, 2)
-	for x: float in [-0.38, 0.38]:
-		P.drum(radio, Vector3(x, -0.16, 0.39), 0.116, 0.15, P.BRASS, Vector3(90, 0, 0))
-	for i: int in 3:
-		P.drum(radio, Vector3(i * 0.23 - 0.23, 0.56, 0), 0.085, 0.27, P.CREAM)
-	P.box(root, Vector3(-8, 1, -6.62), Vector3(1.68, 0.16, 0.74), P.WOOD)
-	for x: float in [-8.6, -7.4]:
-		P.drum(root, Vector3(x, 0.42, -6.62), 0.08, 1.05, P.WOOD)
 	JoinedParts.clear(root, glass, "Panes")
 	slot.finish(snow)
 	flowers.finish(green)

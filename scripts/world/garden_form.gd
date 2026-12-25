@@ -104,3 +104,83 @@ func _plant(k: RoundKit, p: Vector3, i: int) -> void:
 		k.ball(Vector3.ONE * 0.21, P.BRASS, head + Vector3.UP * 0.07, Vector3.ZERO, 6)
 	else:
 		k.ball(Vector3(0.38, 0.3, 0.38) * (0.58 if kind == 2 else 1.0), LEAF, head, Vector3.ZERO, 7)
+
+
+func door(at: Transform3D) -> void:
+	frame = at
+	for i: int in 3:
+		box(Vector3(1.86 - i * 0.17, 0.13, 2.4 - i * 0.1), [IRON, P.BRASS, P.TEAL][i],
+			Vector3(0, 1.08, -0.86 + 0.075 * i), Vector3(90, 0, 0), 0.57 - i * 0.07)
+	var pane := Vector3(0, 1.6, -0.62)
+	ring(0.455, 0.075, IRON, pane, Vector3(90, 0, 0))
+	ball(Vector3(0.85, 0.85, 0.19), ICE, pane)
+	rod(pane + Vector3(-0.19, 0, 0.09), pane + Vector3(0, 0.22, 0.09), 0.037, P.CREAM)
+	tube([Vector3(0.56, 1.11, -0.66), Vector3(0.56, 1.1, -0.49),
+		Vector3(0.56, 0.77, -0.49), Vector3(0.56, 0.76, -0.66)], 0.067, P.BRASS)
+
+
+func crank(at: Transform3D) -> void:
+	frame = at
+	can(0.16, 0.12, 3.75, IRON, Vector3.DOWN * 0.075, Vector3.ZERO, 10)
+	can(0.18, 0.18, 0.22, P.BRASS, Vector3.DOWN * 0.06)
+	for y: float in [0.61, 2.22, 3.42]:
+		can(0.154, 0.154, 0.11, P.STEEL, Vector3.UP * y)
+	var hub := Vector3(0, 1.38, 0.2)
+	ring(0.595, 0.098, P.RED, hub, Vector3(90, 0, 0), 24)
+	for i: int in 3:
+		var spoke := Vector3.UP.rotated(Vector3.BACK, i * PI / 3) * 0.57
+		rod(hub - spoke, hub + spoke, 0.052, P.BRASS)
+	can(0.2, 0.17, 0.37, IRON, hub - Vector3.BACK * 0.18, Vector3(90, 0, 0))
+	ball(Vector3(0.23, 0.23, 0.09), P.BRASS, hub + Vector3.BACK * 0.19)
+	can(0.09, 0.115, 0.49, P.WOOD, Vector3(0, 1.95, 0.2), Vector3(90, 0, 0))
+
+
+func furniture(at: Vector3) -> void:
+	frame = pose(at)
+	var chair: bool = at.x > 8 and at.x < 9
+	var wide: bool = at.x == 7
+	var r: float = 0.82 if wide else 0.51
+	for i: int in 4:
+		var foot := Vector3(1, 0, 1).rotated(Vector3.UP, i * PI / 2) * (0.41 if wide else 0.16)
+		tube([foot - Vector3.UP * 0.08, foot * 0.85 + Vector3.UP * 0.58], 0.072, P.WOOD, 7, 1.35)
+	can(r * 0.78, r, 0.17, P.WOOD, Vector3.UP * 0.49)
+	if chair:
+		for x: float in [-0.33, 0.33]:
+			rod(Vector3(x, 0.57, -0.35), Vector3(x, 1.31, -0.46), 0.06, P.WOOD)
+		box(Vector3(0.91, 0.21, 0.58), P.BRICK, Vector3(0, 1.18, -0.44), Vector3(97, 0, 0), 0.22)
+		ball(Vector3(1.05, 0.27, 1.05), P.BRICK, Vector3.UP * 0.66)
+	else:
+		can(r, r, 0.15, P.RUST, Vector3.UP * 0.59, Vector3.ZERO, 18)
+		ring(r - 0.11, 0.022, P.WOOD, Vector3.UP * 0.735)
+
+
+func radio(at: Transform3D) -> void:
+	frame = at
+	box(Vector3(1.24, 0.72, 0.91), P.RUST, Vector3.ZERO, Vector3(90, 0, 0), 0.19, 0.12)
+	box(Vector3(1.1, 0.08, 0.74), IRON, Vector3.BACK * 0.34, Vector3(90, 0, 0), 0.15)
+	for x: float in [-0.38, 0.38]:
+		can(0.125, 0.11, 0.14, P.BRASS, Vector3(x, -0.14, 0.37), Vector3(90, 0, 0))
+	for i: int in 4:
+		var y: float = -0.24 + 0.077 * i
+		rod(Vector3(-0.19, y, 0.39), Vector3(0.19, y, 0.39), 0.021, P.STEEL)
+	for i: int in 3:
+		can(0.083, 0.083, 0.17, P.CREAM, Vector3(i * 0.23 - 0.23, 0.43, 0.15), Vector3.ZERO, 8)
+	tube([Vector3(-0.42, 0.4, -0.1), Vector3(-0.37, 0.69, -0.1),
+		Vector3(0.37, 0.69, -0.1), Vector3(0.42, 0.4, -0.1)], 0.05, IRON)
+	frame = pose(Vector3(-8, 0, -6.62))
+	box(Vector3(1.68, 0.16, 0.74), P.WOOD, Vector3.UP, Vector3.ZERO, 0.18)
+	for x: float in [-0.6, 0.6]:
+		for z: float in [-0.2, 0.2]:
+			can(0.07, 0.09, 1.05, P.WOOD, Vector3(x, -0.1, z), Vector3.ZERO, 7)
+
+
+func paving(at: Vector3) -> void:
+	frame = pose(at)
+	for i: int in [-2, -1, 0, 1, 2]:
+		var stone := Vector3(1.8 * i, -0.05, 0)
+		box(Vector3(1.79, 0.158, 1.26 + 0.08 * cos(i)), P.CLOUD if i % 2 else P.STEEL, stone, Vector3.ZERO, 0.16)
+		if i != 0:
+			box(Vector3(0.29, 0.16, 0.07), P.STEEL if i % 2 else P.CLOUD,
+				stone + Vector3(0.56, 0, 0.43), Vector3(0, i * 8, 0), 0.03)
+	for z: float in [-1.84, 1.84]:
+		box(Vector3(1.72, 0.158, 2.25), P.STEEL, Vector3(0, -0.05, z), Vector3.ZERO, 0.21)
