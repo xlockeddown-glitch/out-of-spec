@@ -2,8 +2,9 @@ extends SceneTree
 ## Slice 412: the same five screens in the cute look, for comparing UI fonts.
 ## Needs a window and its own user folder, so no save is touched:
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1920x1080 \
-##     --script res://tools/font_capture.gd -- out=<abs dir> cute_look=1 \
+##     --script res://tools/font_capture.gd -- out=<abs dir> \
 ##     [font=res://... size=<design px> body_font=res://... body_size=<design px>]
+## The game has one look, so there is no look argument.
 ## Game classes are loaded in _run: autoloads do not exist while this script compiles.
 
 const QUESTS: int = 6

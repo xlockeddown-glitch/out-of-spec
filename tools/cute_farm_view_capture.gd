@@ -1,7 +1,8 @@
 extends SceneTree
 ## Slice 365: the real farm view and close shots of its landmarks, at a fixed clear noon and seed.
 ## Needs a window and its own user folder:
-##   godot --path . --resolution 1600x900 --script res://tools/cute_farm_view_capture.gd -- out=<abs dir> cute_look=1
+##   godot --path . --resolution 1600x900 --script res://tools/cute_farm_view_capture.gd -- out=<abs dir>
+## The game has one look, so there is no look argument.
 
 ## [name, spot on the ground, ortho size]
 const VIEWS: Array = [

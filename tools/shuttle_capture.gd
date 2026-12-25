@@ -1,7 +1,8 @@
 extends SceneTree
 ## Slice 413: the parked shuttle at normal game zoom on each moon hub and on the farm's Landing Field.
 ## Needs a window and its own user folder:
-##   godot --path . --resolution 1600x900 --script res://tools/shuttle_capture.gd -- out=<abs dir> cute_look=1
+##   godot --path . --resolution 1600x900 --script res://tools/shuttle_capture.gd -- out=<abs dir>
+## The game has one look, so there is no look argument.
 ## Optional: only=<name,name>, near=1 (a close shot as well) and show=1 (close shots of the door
 ## open, a take-off and a landing as well).
 

@@ -2,7 +2,8 @@ extends SceneTree
 ## Slice 370: before and after PNGs of the outer biomes, and the mean frame time at each
 ## view, from the farm scene at a fixed clear-day noon and seed.
 ## Needs a window (not headless) and its own user folder, so no save is touched:
-##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 --script res://tools/map_fill_far_capture.gd -- out=<abs dir> [cute_look=1] [only=<name part>] [before=1]
+##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 --script res://tools/map_fill_far_capture.gd -- out=<abs dir> [only=<name part>] [before=1]
+## The game has one look, so there is no look argument.
 ## before=1 removes this slice's OuterFill, so the pair differs by nothing else. It does not call
 ## new_farm: that picks a random seed first, and SurfaceScatter keeps its first keep-clear mask.
 

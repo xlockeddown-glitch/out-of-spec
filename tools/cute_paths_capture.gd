@@ -4,7 +4,8 @@ extends SceneTree
 ## placed on a road instead of the rover.
 ## Needs a window (not headless) and its own user folder, so no save is touched:
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 \
-##     --script res://tools/cute_paths_capture.gd -- out=<abs dir> [cute_look=1]
+##     --script res://tools/cute_paths_capture.gd -- out=<abs dir>
+## The game has one look, so there is no look argument.
 ## Game classes are loaded in _run: autoloads do not exist while this script compiles.
 
 ## [name, biome id whose road to follow, metres along that road from the farm's door

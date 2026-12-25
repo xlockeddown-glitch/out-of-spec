@@ -4,7 +4,8 @@ extends SceneTree
 ## stand out in each mood against the same floor without one.
 ## Needs a window (not headless) and its own user folder, so no save is touched:
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --script res://tools/mine_moods_capture.gd -- \
-##     out=<abs dir> what=plans|moods|measure [depth=<n>] [reduced] [cute_look=0]
+##     out=<abs dir> what=plans|moods|measure [depth=<n>] [reduced]
+## The game has one look, so there is no look argument.
 ## Game classes are loaded in _run: autoloads do not exist while this script compiles.
 
 const SETTLE_FRAMES: int = 30
