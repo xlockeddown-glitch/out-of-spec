@@ -1,7 +1,6 @@
 extends RefCounted
 ## Visual trim only. Moving and terrain-seated parts carry their own decorations.
 
-const PadProps := preload("res://scripts/world/pad_props.gd")
 
 enum Sign { FLIGHT, BEACONS, LIFT, BROKEN }
 

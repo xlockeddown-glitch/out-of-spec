@@ -58,7 +58,7 @@ class Drawn:
 		var drawn := node as MeshInstance3D
 		if drawn != null and drawn.mesh != null and (only.is_empty() or String(node.name) in only):
 			meshes += 1
-			boxes += int(drawn.mesh is BoxMesh)
+			boxes += int(drawn.mesh is PrimitiveMesh)
 			for surface: int in drawn.mesh.get_surface_count():
 				_surface(drawn, surface, pose)
 		for child: Node in node.get_children():
@@ -89,7 +89,7 @@ class Drawn:
 	func over_cost(piece: String) -> String:
 		var most: Vector2i = COST[piece]
 		if boxes > 0 or meshes > most.y or faces.size() / 3 > most.x or faces.is_empty():
-			return "The %s is drawn with %d triangles in %d meshes, %d of them bare boxes" % [piece, faces.size() / 3, meshes, boxes]
+			return "The %s is drawn with %d triangles in %d meshes, %d of them bare shapes" % [piece, faces.size() / 3, meshes, boxes]
 		return ""
 
 
@@ -272,6 +272,11 @@ func test_boards_lie_close_and_at_walking_height() -> String:
 			if ramp.rotation.x == 0.0:
 				continue
 			ramps += 1
+			# It is drawn where its solid is, at the same slope.
+			var solids: Array[Node] = site.find_children("*", "CollisionShape3D", true, false).filter(func(shape: CollisionShape3D) -> bool:
+				return shape.global_position.distance_to(ramp.global_position) < 0.003 and shape.global_basis.is_equal_approx(ramp.global_basis))
+			if solids.size() != 1:
+				return "The ramp drawn at %s has no solid just there" % ramp.global_position
 			# In the ramp's own level its top is half a meter up; its sill end lies in the earth.
 			ramp.transform = Transform3D.IDENTITY
 			var drawn := Drawn.new(ramp)
@@ -375,6 +380,63 @@ func test_snow_lies_in_drifts_at_the_same_places() -> String:
 		if steep < 16:
 			return "Only %d of 48 ways off the drifts are steep" % steep
 		return "")
+
+
+## People walk down the middle and into the hut: the snow is a skin there and deep only beside the way.
+func test_snow_stays_low_where_people_walk() -> String:
+	return _with_site(func(site: SticksBridge) -> String:
+		var frost := Drawn.new(site.get_node("Called/Frost"))
+		var hut := Rect2(SticksBridge.HUT_AT, Vector2.ZERO).grow_individual(1.2, 0.8, 1.2, 0.8)
+		var most: Dictionary[String, float] = { "way": 0.0, "west": 0.0, "east": 0.0 }
+		var spots: Dictionary[String, int] = { "way": 0, "west": 0, "east": 0 }
+		for ix: int in 90:
+			for iz: int in 240:
+				var at := Vector2(78.05 + ix * 0.1, -61.0 + iz * 0.1)
+				var hit: Dictionary = frost.seen(at.x, at.y)
+				if hit.is_empty():
+					continue
+				if hut.has_point(at):
+					return "Snow lies in the hut at %s" % at
+				if (hit["tint"] as Color).r - (hit["tint"] as Color).b > 0.05:
+					continue  # A rock.
+				var side: String = "west" if at.x < 78.98 else ("way" if at.x < 83.1 else "east")
+				spots[side] += 1
+				most[side] = maxf(most[side], float(hit["y"]) - CuteNearLook._ground_m(at))
+		if spots["way"] < 3000 or spots["west"] < 500 or spots["east"] < 2000:
+			return "Too little snow to judge: %s" % spots
+		if most["way"] > 0.05:
+			return "Snow lies %.3f m deep where people walk" % most["way"]
+		if most["west"] < 0.07 or most["east"] < 0.12:
+			return "The drifts beside the way are only %.3f and %.3f m deep" % [most["west"], most["east"]]
+		return "")
+
+
+## Drawn pieces are kept by name for the next caller, so another size or color has to be another piece.
+func test_another_size_or_color_is_another_piece() -> String:
+	var red := Color(0.8, 0.3, 0.3)
+	var blue := Color(0.3, 0.3, 0.8)
+	var pairs: Dictionary[String, Array] = {
+		"marker body": [PadProps.marker_body(red, 0.1), PadProps.marker_body(blue, 0.1), PadProps.marker_body(red, 0.2)],
+		"marker top": [PadProps.marker_top(red, blue, blue, 0.1), PadProps.marker_top(blue, blue, blue, 0.1), PadProps.marker_top(red, red, blue, 0.1), PadProps.marker_top(red, blue, red, 0.1)],
+		"farm pad": [PadProps.cal_pad(red, blue, blue), PadProps.cal_pad(blue, blue, blue), PadProps.cal_pad(red, red, blue), PadProps.cal_pad(red, blue, red)],
+		"way in": [PadProps.entrance_pad(red, blue), PadProps.entrance_pad(blue, blue), PadProps.entrance_pad(red, red)]}
+	var hosts: Array[Node3D] = [Node3D.new(), Node3D.new()]
+	for i: int in 2:
+		var x: float = 1.0 + 0.5 * i
+		BridgeProps.post(hosts[i], Vector3(0.2, x, 0.2))
+		BridgeProps.table(hosts[i], Vector3(x, 0.1, 0.8))
+		BridgeProps.pin_rest(hosts[i], x, Vector3.ZERO)
+		BridgeProps.deck(hosts[i], x, 4.0, 0.3)
+		BridgeProps.ramp(hosts[i], Vector3(3, x, 4), red, Vector3.ZERO, Vector3.ZERO)
+	for piece: String in ["PostBody", "TableTop", "PinRest", "Plates", "Ramp"]:
+		pairs[piece] = hosts.map(func(host: Node3D) -> Mesh: return (host.get_node(piece) as MeshInstance3D).mesh)
+	for host: Node3D in hosts:
+		host.free()
+	for piece: String in pairs:
+		for i: int in pairs[piece].size():
+			if pairs[piece].find(pairs[piece][i]) != i:
+				return "Two different kinds of %s share one drawing" % piece
+	return "" if PadProps.marker_body(red, 0.1) == pairs["marker body"][0] else "The same marker is drawn twice"
 
 
 ## Snow comes and goes with the same steps of the story.

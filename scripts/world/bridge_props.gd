@@ -90,7 +90,7 @@ static func show_miss(north: Node3D, south: Node3D, off_mm: float) -> void:
 
 ## What one end of the beam should sit on, with its pin.
 static func pin_rest(parent: Node3D, rest_m: float, at: Vector3) -> void:
-	RoundKit.node(parent, "PinRest", "bridge_rest", func(kit: RoundKit) -> void:
+	RoundKit.node(parent, "PinRest", str("bridge_rest ", rest_m), func(kit: RoundKit) -> void:
 		kit.box(Vector3(1.0, 0.7, 0.8), CREAM_SHADE, Vector3(0, 0.05, 0), Vector3.ZERO, 0.12, 0.08)
 		kit.box(Vector3(0.76, rest_m - 0.44, 0.56), CREAM, Vector3(0, rest_m * 0.5 + 0.1, 0), Vector3.ZERO, 0.1, 0.05)
 		kit.box(Vector3(0.84, 0.12, 0.62), GREEN, Vector3(0, rest_m - 0.08, 0), Vector3.ZERO, 0.1, 0.04), at)
@@ -101,7 +101,7 @@ static func pin_rest(parent: Node3D, rest_m: float, at: Vector3) -> void:
 
 ## The finished deck about its middle, its boards' tops at 0: a mustard half and a green one, bolted together.
 static func deck(parent: Node3D, half_x: float, span: float, deep: float) -> void:
-	RoundKit.node(parent, "Plates", "bridge_deck", func(kit: RoundKit) -> void:
+	RoundKit.node(parent, "Plates", str("bridge_deck ", [half_x, span, deep]), func(kit: RoundKit) -> void:
 		for end: float in [-1.0, 1.0]:
 			var tint: Color = MUSTARD if end > 0.0 else GREEN
 			_boards(kit, half_x, end * JOIN_M, end * span * 0.5, 0.0, int(end) + 1)
@@ -173,7 +173,7 @@ static func _curb(kit: RoundKit, from: Vector3, to: Vector3, tint: Color) -> voi
 ## A ramp's skin over its solid box of `size`, edged in `tint`: the deck's boards, with cleats a wheel can
 ## hold. It ends on a sill in packed earth.
 static func ramp(parent: Node3D, size: Vector3, tint: Color, at: Vector3, turn: Vector3) -> void:
-	RoundKit.node(parent, "Ramp", "bridge_ramp_%.2f_%s" % [size.z, tint.to_html()], func(kit: RoundKit) -> void:
+	RoundKit.node(parent, "Ramp", str("bridge_ramp ", [size, tint, turn.x]), func(kit: RoundKit) -> void:
 		var end: float = signf(turn.x)
 		var top: float = size.y * 0.5
 		var toe: float = end * size.z * 0.5
@@ -209,7 +209,7 @@ static func _sill(kit: RoundKit, half_x: float, top: float, toe: float, end: flo
 
 
 static func post(parent: Node3D, size: Vector3) -> void:
-	RoundKit.node(parent, "PostBody", "bridge_post", func(kit: RoundKit) -> void:
+	RoundKit.node(parent, "PostBody", str("bridge_post ", size), func(kit: RoundKit) -> void:
 		kit.box(Vector3(size.x + 0.06, 0.14, size.z + 0.06), GREEN_DARK, Vector3(0, 0.05, 0), Vector3.ZERO, 0.06)
 		kit.can(size.x * 0.5, size.x * 0.42, size.y - 0.12, GREEN, Vector3.ZERO, Vector3.ZERO, 12, 0.02)
 		kit.can(size.x * 0.56, size.x * 0.56, 0.09, CREAM, Vector3(0, size.y * 0.55, 0), Vector3.ZERO, 12)
@@ -219,7 +219,7 @@ static func post(parent: Node3D, size: Vector3) -> void:
 
 ## A wooden trestle with the two sticks on it. They start level at the left, and don't end level.
 static func table(parent: Node3D, size: Vector3) -> void:
-	RoundKit.node(parent, "TableTop", "bridge_table", func(kit: RoundKit) -> void:
+	RoundKit.node(parent, "TableTop", str("bridge_table ", size), func(kit: RoundKit) -> void:
 		for i: int in 4:
 			kit.box(Vector3(size.x, 0.07, size.z / 4.0 - 0.012), WOOD if i % 2 == 0 else WOOD.lightened(0.07), Vector3(0, size.y - 0.035, (i - 1.5) * size.z / 4.0), Vector3.ZERO, 0.02)
 		for side: float in [-1.0, 1.0]:

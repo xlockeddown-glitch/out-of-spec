@@ -1,3 +1,4 @@
+class_name PadProps
 extends RefCounted
 ## The pads the rover parks on: a rounded rim with worn slabs inside it, seated in packed earth.
 ## Everything is drawn into one or two meshes with painted corners, so a pad costs no more than two
@@ -42,7 +43,7 @@ static func paint(color: Color) -> StandardMaterial3D:
 	return _paints[color]
 
 
-## A mesh drawn once by `draw` and kept, in the paint of `color`.
+## A mesh drawn once by `draw` and kept, in the paint of `color`. Its key names every size and color it is drawn with.
 static func made(key: String, color: Color, draw: Callable) -> ArrayMesh:
 	if not _made.has(key):
 		var kit := new()
@@ -63,12 +64,12 @@ static func made(key: String, color: Color, draw: Callable) -> ArrayMesh:
 
 ## A marker pad's coral body: the mesh of the slab itself, whose top is at `top`.
 static func marker_body(coral: Color, top: float) -> ArrayMesh:
-	return made("marker_body_%.3f" % top, coral, func(kit) -> void: kit.rim(coral, top, top + 0.02))
+	return made(str("marker body ", [coral, top]), coral, func(kit: PadProps) -> void: kit.rim(coral, top, top + 0.02))
 
 
 ## What lies in and round that body: two rows of worn slabs, two parking lines and four studs.
 static func marker_top(cream: Color, gold: Color, ink: Color, top: float) -> ArrayMesh:
-	return made("marker_top_%.3f" % top, cream, func(kit) -> void:
+	return made(str("marker top ", [cream, gold, ink, top]), cream, func(kit: PadProps) -> void:
 		kit.seat(top, 0.42)
 		kit.slabs(PackedFloat32Array([0.0]), PackedFloat32Array([-0.58, 0.60]), top, 0.8)
 		for side: float in [-1.0, 1.0]:
@@ -81,7 +82,7 @@ static func marker_top(cream: Color, gold: Color, ink: Color, top: float) -> Arr
 ## A calibration pad: four slabs with a round target on them.
 static func cal_pad(coral: Color, gold: Color, ink: Color) -> ArrayMesh:
 	const TOP: float = 0.058
-	return made("cal", Color.WHITE, func(kit) -> void:
+	return made(str("cal ", [coral, gold, ink]), Color.WHITE, func(kit: PadProps) -> void:
 		kit.rim(coral, TOP, 0.080)
 		kit.seat(TOP, 0.09)
 		kit.slabs(PackedFloat32Array([0.0]), PackedFloat32Array([0.0]), TOP, 0.0)
@@ -96,7 +97,7 @@ static func cal_pad(coral: Color, gold: Color, ink: Color) -> ArrayMesh:
 ## A pad before a way in: a teal rim, and two broad arrows over three rows of slabs.
 static func entrance_pad(gold: Color, ink: Color) -> ArrayMesh:
 	const TOP: float = 0.058
-	return made("entrance", Color.WHITE, func(kit) -> void:
+	return made(str("entrance ", [gold, ink]), Color.WHITE, func(kit: PadProps) -> void:
 		kit.rim(TEAL, TOP, 0.080)
 		kit.seat(TOP, 0.09)
 		kit.slabs(PackedFloat32Array([-0.62, 0.62]), PackedFloat32Array([0.0]), TOP, 0.55)
@@ -283,6 +284,7 @@ func sheet(rows: Array[PackedVector3Array], tint_at: Callable, closed: bool = tr
 	var wide: int = rows[0].size()
 	var plain: bool = base == Color.WHITE
 	var own: Color = base.srgb_to_linear()
+	own = Color(maxf(own.r, 0.001), maxf(own.g, 0.001), maxf(own.b, 0.001))  # Never divide by an empty channel.
 	for row: PackedVector3Array in rows:
 		for at: Vector3 in row:
 			points.append(at)
