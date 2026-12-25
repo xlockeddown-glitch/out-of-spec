@@ -62,7 +62,10 @@ class Kit extends MoonProps.Contour:
 			_moved.append((corner.sign() - corner) * 2.0)
 
 	func lathe(at: Vector3, profile: PackedVector2Array, colour: Color, colours: Array = [],
-			segments: int = SEGMENTS, glow: float = 0.0, wear: float = 1.0, _rot_deg: Vector3 = Vector3.ZERO) -> void:
+			segments: int = SEGMENTS, glow: float = 0.0, wear: float = 1.0, rot_deg: Vector3 = Vector3.ZERO) -> void:
+		if segments < 3 or rot_deg != Vector3.ZERO:
+			push_error("This kit's lathe needs 3 segments or more and stands upright. Turn the part with join().")
+			return
 		var bucket: _Bucket = _bucket(colour, glow)
 		var round_way := PackedVector3Array()
 		for k: int in segments + 1:
@@ -98,7 +101,9 @@ class Kit extends MoonProps.Contour:
 		pole.can(Vector3.ZERO, radius, length, colour, radius * 0.5, segments, 0.0, Color(0, 0, 0, 0), 0.0)
 		var up: Vector3 = (to - from) / maxf(length, 0.0001)
 		var axis: Vector3 = Vector3.UP.cross(up)
-		join(pole, Transform3D(Basis.IDENTITY if axis.length() < 0.0001 else Basis(axis.normalized(), Vector3.UP.angle_to(up)), from))
+		if axis.length() < 0.0001:
+			axis = Vector3.RIGHT  # Straight up or straight down.
+		join(pole, Transform3D(Basis(axis.normalized(), Vector3.UP.angle_to(up)), from))
 
 	## Adds another kit's parts, turned and moved. Their paint stays as it was put on.
 	func join(other: Kit, at: Transform3D) -> void:
@@ -110,7 +115,10 @@ class Kit extends MoonProps.Contour:
 	func _pour(from: _Bucket, to: _Bucket, at: Transform3D) -> void:
 		var start: int = to.vertices.size()
 		to.vertices.append_array(at * from.vertices)
-		to.normals.append_array(Transform3D(at.basis, Vector3.ZERO) * from.normals)
+		# The inverse transpose keeps a normal upright on its face when the scale is uneven.
+		var upright := Transform3D(at.basis.inverse().transposed(), Vector3.ZERO)
+		for normal: Vector3 in upright * from.normals:
+			to.normals.append(normal.normalized())
 		to.colours.append_array(from.colours)
 		for index: int in from.indices:
 			to.indices.append(start + index)
@@ -126,6 +134,11 @@ static func _made(key: String, draw: Callable) -> ArrayMesh:
 		draw.call(kit)
 		_built[key] = kit.finish()
 	return _built[key]
+
+
+## A cache key with the exact values. Text would round them.
+static func _key(piece: String, values: Array) -> String:
+	return piece + " " + var_to_bytes(values).hex_encode()
 
 
 static func _pose(at: Vector3, turn_deg: Vector3 = Vector3.ZERO) -> Transform3D:
@@ -347,7 +360,7 @@ static func _scale(k: Kit) -> void:
 
 ## The lit bar of a calibrated bed. Its middle is at y = 0.
 static func bed_light() -> ArrayMesh:
-	return _made("bed_light", func(k: Kit) -> void:
+	return _made("light_bar", func(k: Kit) -> void:
 		k.box(Vector3.ZERO, Vector3(0.66, 0.15, 0.06), MoonLook.SCREEN_GLOW, 0.028, 0, 0.9))
 
 
@@ -517,7 +530,7 @@ static func dug() -> ArrayMesh:
 
 ## The label's board, 3.0 by 1.06: a dark face in a round-cornered frame. Its middle is at zero and its face looks at +Z.
 static func board(size: Vector2, face: Color, rim: Color) -> ArrayMesh:
-	return _made("board %s %s %s" % [size, face, rim], func(k: Kit) -> void:
+	return _made(_key("board", [size, face, rim]), func(k: Kit) -> void:
 		var corner: float = 0.17
 		var thick: float = 0.045
 		var line: PackedVector2Array = _round_rect(size - Vector2.ONE * thick, corner)
@@ -552,18 +565,18 @@ static func _round_rect(size: Vector2, corner: float) -> PackedVector2Array:
 	return line
 
 
-## The board's round post, 0.6 high, with a cap.
+## The board's round post, 0.6 high, with a cap. The earth at its foot lies toward +Z, off the pane behind it.
 static func post(tint: Color) -> ArrayMesh:
-	return _made("post %s" % tint, func(k: Kit) -> void:
+	return _made(_key("post", [tint]), func(k: Kit) -> void:
 		k.can(Vector3.DOWN * 0.05, 0.05, 0.63, tint, 0.015, 10, 0, Color(0, 0, 0, 0), 0)
 		k.ball(Vector3.UP * 0.6, 0.06, tint, 10)
-		k.join(_lump(0.13, EARTH), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3.ZERO)))
+		k.join(_lump(0.13, EARTH), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3.BACK * 0.07)))
 
 
-## A round hoop for lathe(): `radius` to the middle of its rod.
+## A round hoop for lathe(): `radius` to the middle of its rod. It runs counterclockwise, so its faces look out.
 static func _hoop(radius: float, thick: float) -> PackedVector2Array:
 	var line := PackedVector2Array()
 	for i: int in 9:
-		var angle: float = -TAU * i / 8.0
+		var angle: float = TAU * i / 8.0
 		line.append(Vector2(radius + cos(angle) * thick, sin(angle) * thick))
 	return line

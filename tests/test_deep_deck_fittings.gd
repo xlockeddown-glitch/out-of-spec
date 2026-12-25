@@ -33,9 +33,20 @@ func _on_deck(script: GDScript, check: Callable) -> String:
 	var scene: Node = (load(script.SCENE_PATH) as PackedScene).instantiate()
 	_tree().root.add_child(scene)
 	await _tree().process_frame
-	var problem: String = check.call(scene)
+	var held: Array = [GameState.larder_state, GameState.quest_state]
+	var problem: String = await check.call(scene)
 	scene.free()
+	GameState.larder_state = held[0]
+	GameState.quest_state = held[1]
 	return problem
+
+
+## Puts the crate and the bed lights in a state in which they are shown.
+func _set_larder(crate: String, calibrated: Array) -> void:
+	GameState.larder_state = GameState.larder_state.duplicate(true)
+	GameState.larder_state["crate"] = crate
+	GameState.larder_state["calibrated"] = calibrated
+	GameState.larder_changed.emit()
 
 
 func _in_the_beds(check: Callable) -> String:
@@ -52,10 +63,10 @@ func _meshes(of: Node, shown_only: bool = true) -> Array[MeshInstance3D]:
 	return found.filter(func(one: MeshInstance3D) -> bool: return one.mesh != null and (one.is_visible_in_tree() or not shown_only))
 
 
-## The triangles of a node, shown or not, seen from `above`.
+## The triangles a node really draws, seen from `above`. Hidden meshes do not count.
 func _faces(of: Node, above: Node3D) -> PackedVector3Array:
 	var found: PackedVector3Array = []
-	for one: MeshInstance3D in _meshes(of, false):
+	for one: MeshInstance3D in _meshes(of):
 		found.append_array(above.global_transform.affine_inverse() * one.global_transform * one.mesh.get_faces())
 	return found
 
@@ -95,15 +106,15 @@ func _cost(of: Array[Node]) -> Vector2i:
 	return cost
 
 
-func _click_fault(root: Node, title: String, at: Vector3, size: Vector3) -> String:
+func _click_fault(root: Node, title: String, at: Vector3, size: Vector3, layer: int = 8) -> String:
 	var click := root.get_node_or_null(title) as Clickable
 	if click == null:
 		return "There is no click %s." % title
 	var shape := click.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
 	if not click.position.is_equal_approx(at) or not (shape.shape as BoxShape3D).size.is_equal_approx(size) or not shape.position.is_zero_approx():
 		return "%s is at %s, %s big." % [title, click.position, (shape.shape as BoxShape3D).size]
-	if click.collision_mask != 0 or click.collision_layer not in [0, 8]:
-		return "%s is on another layer." % title
+	if click.collision_mask != 0 or click.collision_layer != layer:
+		return "%s is on layer %d, not %d." % [title, click.collision_layer, layer]
 	return ""
 
 
@@ -112,11 +123,14 @@ func _click_fault(root: Node, title: String, at: Vector3, size: Vector3) -> Stri
 func test_phobos_clicks_stay_and_each_has_its_modeled_piece() -> String:
 	return await _on_deck(PhobosDeep, func(scene: PhobosDeep) -> String:
 		var root: Node3D = scene._deck_root
+		# The quest is not on the books, so the bulkhead is shut and nothing behind it can be used.
+		GameState.quest_state = {}
+		_set_larder("at_dock", [])
 		for title: String in PHOBOS_CLICKS:
 			var one: Array = PHOBOS_CLICKS[title]
 			var cell: Vector3 = PhobosDepth.cell_to_world(one[0])
 			var at: Vector3 = cell + Vector3.UP * one[1]
-			var fault: String = _click_fault(root, title, at, one[2])
+			var fault: String = _click_fault(root, title, at, one[2], 0 if title.begins_with("Larder_") else 8)
 			if fault != "":
 				return fault
 			var faces: PackedVector3Array = []
@@ -126,6 +140,8 @@ func test_phobos_clicks_stay_and_each_has_its_modeled_piece() -> String:
 				fault = _bare(root.get_node(path))
 				if fault != "":
 					return fault
+				if _faces(root.get_node(path), root).is_empty():
+					return "%s is not shown." % path
 				faces.append_array(_faces(root.get_node(path), root))
 			# Something is drawn in the middle half of the click box.
 			var middle := AABB(at - one[2] * 0.25, one[2] * 0.5)
@@ -173,6 +189,7 @@ func test_every_face_looks_outward() -> String:
 		"frame": DeepFittings.door_frame(), "door": DeepFittings.cold_door(), "dock": DeepFittings.dock(), "crate": DeepFittings.store_crate(),
 		"gauge": DeepFittings.bed("gauge"), "thermometer": DeepFittings.bed("thermometer"), "scale": DeepFittings.bed("scale"),
 		"release": DeepFittings.release(), "canister": DeepFittings.canister(), "soil": DeepFittings.soil(), "dug": DeepFittings.dug(),
+		"board": DeepFittings.board(Vector2(3.0, 1.06), Color.BROWN, Color.TAN), "post": DeepFittings.post(Color.BROWN), "bed light": DeepFittings.bed_light(),
 	}
 	for title: String in pieces:
 		for surface: int in pieces[title].get_surface_count():
@@ -185,6 +202,115 @@ func test_every_face_looks_outward() -> String:
 				var out: Vector3 = normals[index[i]] + normals[index[i + 1]] + normals[index[i + 2]]
 				if not out.is_finite() or (face.length() > 0.000001 and face.dot(out) <= 0.0):
 					return "The %s has a face that looks inward at %s." % [title, points[index[i]]]
+	return ""
+
+
+func _kit() -> DeepFittings.Kit:
+	return DeepFittings.Kit.new(Color.GRAY)
+
+
+## What a mesh holds. It is negative when the mesh is inside out, whatever its normals say.
+func _volume(mesh: Mesh) -> float:
+	var faces: PackedVector3Array = mesh.get_faces()
+	var sum: float = 0.0
+	for i: int in range(0, faces.size(), 3):
+		sum += faces[i].dot(faces[i + 2].cross(faces[i + 1])) / 6.0
+	return sum
+
+
+## Each kind of part on its own, since the test above only compares a face with its own normal.
+func test_no_part_is_inside_out() -> String:
+	var hoop: DeepFittings.Kit = _kit()
+	hoop.lathe(Vector3.ZERO, DeepFittings._hoop(0.3, 0.04), Color.RED, [], 20)
+	var can: DeepFittings.Kit = _kit()
+	can.can(Vector3.ZERO, 0.1, 0.5, Color.RED, 0.02, 20)
+	var rod: DeepFittings.Kit = _kit()
+	rod.rod(Vector3.ZERO, Vector3(0.3, 0.0, 0.4), 0.1, Color.RED, 20)
+	var clump: DeepFittings.Kit = DeepFittings._lump(0.1, Color.RED)
+	# A little under the full bodies: a ring, two drums and a ball in cubic meters.
+	var parts: Dictionary[String, Array] = {
+		"hoop": [hoop.finish(), 0.0075, 0.0095], "can": [can.finish(), 0.0135, 0.0158],
+		"rod": [rod.finish(), 0.012, 0.0158], "clump": [clump.finish(), 0.002, 0.0042],
+	}
+	for title: String in parts:
+		var volume: float = _volume(parts[title][0])
+		if volume < parts[title][1] or volume > parts[title][2]:
+			return "The %s holds %.5f cubic meters." % [title, volume]
+	var arrays: Array = (parts["hoop"][0] as ArrayMesh).surface_get_arrays(0)
+	for i: int in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+		var at: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+		var middle: Vector3 = Vector3(at.x, 0, at.z).normalized() * 0.3
+		if (at - middle).normalized().dot(arrays[Mesh.ARRAY_NORMAL][i]) < 0.85:
+			return "The hoop's normal at %s looks into its rod." % at
+	return ""
+
+
+## A clump is a ball pressed flat. Its light has to fall as on the flat shape, painted or lit.
+func test_a_flattened_part_keeps_true_normals() -> String:
+	for glow: float in [0.0, 1.0]:
+		var ball: DeepFittings.Kit = _kit()
+		ball.ball(Vector3.ZERO, 0.2, Color.RED, 24, glow)
+		var flat: DeepFittings.Kit = _kit()
+		flat.join(ball, Transform3D(Basis(Vector3.UP, 0.7).scaled(Vector3(1.0, 0.4, 0.8)), Vector3(1, 2, 3)))
+		# Read before the mesh is made, since a mesh stores only the direction.
+		for normal: Vector3 in flat._bucket(Color.RED, glow).normals:
+			if absf(normal.length() - 1.0) > 0.001:
+				return "With glow %.0f a normal is %.3f long." % [glow, normal.length()]
+		var mesh: ArrayMesh = flat.finish()
+		var arrays: Array = mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		if index.is_empty() or absf(mesh.get_aabb().size.y - 0.16) > 0.001:
+			return "Setup: the ball is not flat."
+		for i: int in range(0, index.size(), 3):
+			var face: Vector3 = (points[index[i + 2]] - points[index[i]]).cross(points[index[i + 1]] - points[index[i]]).normalized()
+			for k: int in 3:
+				var normal: Vector3 = normals[index[i + k]]
+				if normal.dot(face) < 0.98:
+					return "With glow %.0f the normal %s stands on a face that looks to %s." % [glow, normal, face]
+	return ""
+
+
+func test_a_rod_reaches_its_end_in_every_direction() -> String:
+	for way: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.BACK, Vector3(0.6, -0.8, 0)]:
+		var kit: DeepFittings.Kit = _kit()
+		kit.rod(Vector3.ZERO, way * 0.5, 0.02, Color.RED)
+		var mesh: ArrayMesh = kit.finish()
+		var least: float = 9.0
+		var most: float = -9.0
+		for point: Vector3 in mesh.get_faces():
+			least = minf(least, point.dot(way))
+			most = maxf(most, point.dot(way))
+		if absf(least) > 0.001 or absf(most - 0.5) > 0.001 or _volume(mesh) <= 0.0:
+			return "A rod to %s runs from %.3f to %.3f along its way." % [way, least, most]
+	return ""
+
+
+## The kit's own lathe cannot tilt a part. It has to refuse and not draw it upright. Its two errors in the log are meant.
+func test_the_lathe_refuses_what_it_cannot_draw() -> String:
+	var tilted: DeepFittings.Kit = _kit()
+	tilted.can(Vector3.ZERO, 0.1, 0.5, Color.RED, 0.02, 8, 0.0, Color(0, 0, 0, 0), 1.0, Vector3(90, 0, 0))
+	var thin: DeepFittings.Kit = _kit()
+	thin.can(Vector3.ZERO, 0.1, 0.5, Color.RED, 0.02, 2)
+	return "" if tilted._matte.vertices.is_empty() and thin._matte.vertices.is_empty() else "The lathe drew a part it cannot turn or close."
+
+
+func test_each_piece_has_a_cache_key_of_its_own() -> String:
+	if DeepFittings.bed_light() == DeepFittings.bed("light"):
+		return "The bed light and a bed share one mesh."
+	var size := Vector2(1.0, 0.5)
+	var tint := Color(0.5, 0.4, 0.3)
+	var near := Color(0.50001, 0.4, 0.3)
+	if tint == near:
+		return "Setup: the two colors are one."
+	if DeepFittings.post(tint) == DeepFittings.post(near):
+		return "Two posts of different colors share one mesh."
+	var board: ArrayMesh = DeepFittings.board(size, tint, tint)
+	if board in [DeepFittings.board(size, near, tint), DeepFittings.board(size, tint, near), DeepFittings.board(Vector2(1.000001, 0.5), tint, tint)]:
+		return "Two different boards share one mesh."
+	if DeepFittings.post(tint) != DeepFittings.post(Color(0.5, 0.4, 0.3)) or board != DeepFittings.board(size, tint, tint):
+		return "The same piece is built twice."
 	return ""
 
 
@@ -223,6 +349,7 @@ func test_the_release_and_the_beds_do_not_look_alike() -> String:
 
 func test_each_bed_light_sits_in_its_console() -> String:
 	return await _on_deck(PhobosDeep, func(scene: PhobosDeep) -> String:
+		_set_larder("at_dock", ["gauge", "thermometer", "scale"])
 		for instrument: String in GameState.LARDER_INSTRUMENTS:
 			var light: MeshInstance3D = scene._larder_bed_lights[instrument]
 			var at: Vector3 = PhobosDepth.cell_to_world(LarderWing.BEDS[instrument]) + Vector3(0.0, 0.86, 0.51)
@@ -239,9 +366,10 @@ func test_each_bed_light_sits_in_its_console() -> String:
 ## The quest by its real calls. After each one the live deck shows what the farm's books say.
 func test_the_larder_shows_each_state_of_the_quest() -> String:
 	var larder: RefCounted = Larder.new()
-	var held: Array = [GameState.larder_state, GameState.quest_state]
-	var problem: String = await _on_deck(PhobosDeep, func(scene: PhobosDeep) -> String:
-		return larder._with_farm(func(farm: GameStateScript, commands: Node) -> String:
+	# After each step: the larder's state, the quests, whether the bulkhead is shut, and the step's name.
+	var seen: Array[Array] = []
+	return await _on_deck(PhobosDeep, func(scene: PhobosDeep) -> String:
+		var fault: String = larder._with_farm(func(farm: GameStateScript, commands: Node) -> String:
 			var root: Node3D = scene._deck_root
 			var steps: Array[Array] = [
 				["", [], true, false, 0], ["larder_crate", [], false, false, 0], ["larder_dock", [], false, true, 0],
@@ -279,17 +407,44 @@ func test_the_larder_shows_each_state_of_the_quest() -> String:
 				for title: String in ["LarderFrame", "LarderDock", "LarderReleaseStand", "LarderGaugeStand", "LarderThermometerStand", "LarderScaleStand"]:
 					if not (root.get_node(title) as Node3D).is_visible_in_tree():
 						return "%s %s is gone." % [name_now, title]
+				seen.append([farm.larder_state.duplicate(true), farm.quest_state.duplicate(true), step[2], name_now])
 			return ""
 		)
+		if fault != "":
+			return fault
+		if seen.size() != 7:
+			return "Setup: %d steps were seen." % seen.size()
+		# Once more with a frame between, since the solid changes its layer at the end of one.
+		for one: Array in seen:
+			GameState.larder_state = one[0]
+			GameState.quest_state = one[1]
+			GameState.larder_changed.emit()
+			await _tree().process_frame
+			fault = _layer_fault(scene._deck_root, one[2])
+			if fault != "":
+				return "%s %s" % [one[3], fault]
+		return ""
 	)
-	GameState.larder_state = held[0]
-	GameState.quest_state = held[1]
-	return problem
+
+
+## The layers of all bodies on the deck with the bulkhead shut or open. 1 stops the walker, 8 takes a click.
+func _layer_fault(root: Node, shut: bool) -> String:
+	var layers: Dictionary[String, int] = { "HatchUp": 8, "LiftDown": 8, "WipeStop": 8, "LarderBulkhead": 1 if shut else 0, "LarderBulkheadClick": 8 if shut else 0 }
+	for title: String in ["dock", "release", "gauge", "thermometer", "scale"]:
+		layers["Larder_" + title] = 0 if shut else 8
+		if (root.get_node("Larder_" + title) as Clickable).enabled == shut:
+			return "Larder_%s is enabled wrongly." % title
+	for title: String in layers:
+		var layer: int = (root.get_node(title) as CollisionObject3D).collision_layer
+		if layer != layers[title]:
+			return "%s is on layer %d, not %d." % [title, layer, layers[title]]
+	return ""
 
 
 func test_the_crate_stands_on_the_dock() -> String:
 	return await _on_deck(PhobosDeep, func(scene: PhobosDeep) -> String:
 		var root: Node3D = scene._deck_root
+		_set_larder("at_dock", [])
 		var dock: AABB = _bounds(_faces(root.get_node("LarderDock"), root))
 		var crate: AABB = _bounds(_faces(root.get_node("LarderCrate"), root))
 		var plate: float = 0.0
@@ -311,6 +466,7 @@ func test_one_canister_stands_where_each_drum_stood() -> String:
 					places.append(DeimosDepth.cell_to_world(Vector2i(x, y)) + Vector3.UP * 3.65)
 		var mesh: ArrayMesh = DeepFittings.canister()
 		var found: int = 0
+		var used: Array[Vector3] = []
 		for one: MeshInstance3D in _meshes(scene._deck_root):
 			if one.mesh != mesh:
 				if one.position.y > 3.3 and places.any(func(at: Vector3) -> bool: return one.position.distance_to(at) < 1.0):
@@ -319,6 +475,9 @@ func test_one_canister_stands_where_each_drum_stood() -> String:
 			found += 1
 			if not places.any(func(at: Vector3) -> bool: return one.position.is_equal_approx(at)):
 				return "A canister stands at %s." % one.position
+			if used.any(func(at: Vector3) -> bool: return one.position.is_equal_approx(at)):
+				return "Two canisters stand at %s." % one.position
+			used.append(one.position)
 			var box: AABB = one.transform * mesh.get_aabb()
 			if absf(box.position.y - 3.2) > 0.03 or maxf(box.size.x, box.size.z) > 2.0:
 				return "A canister does not stand on its wall: %s." % box
@@ -376,6 +535,58 @@ func test_the_soil_is_uneven_and_never_reaches_the_glass() -> String:
 	)
 
 
+## Where the glass of a bed begins, read from the drawn panes: the inner faces and how high they stand.
+func _panes(bay: Node3D) -> Dictionary[String, float]:
+	var inner: Dictionary[String, float] = {}
+	for one: MeshInstance3D in _meshes(bay.get_node("Glass")):
+		for surface: int in one.mesh.get_surface_count():
+			var paint := one.get_active_material(surface) as BaseMaterial3D
+			if paint == null or paint.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+			var arrays: Array = one.mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = bay.global_transform.affine_inverse() * one.global_transform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for i: int in range(0, index.size(), 3):
+				var box: AABB = AABB(points[index[i]], Vector3.ZERO).expand(points[index[i + 1]]).expand(points[index[i + 2]])
+				for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+					if box.size[axis] > 0.001 or box.size[2 - axis] < 2.0:
+						continue
+					var side: String = "%s%s" % ["x" if axis == Vector3.AXIS_X else "z", "+" if box.position[axis] > 0.0 else "-"]
+					inner[side] = minf(inner.get(side, 9.0), absf(box.position[axis]))
+					inner["low"] = minf(inner.get("low", 9.0), box.position.y)
+					inner["high"] = maxf(inner.get("high", -9.0), box.end.y)
+	return inner
+
+
+## How far the part of `faces` between the pane's foot and its top stays off the nearest pane. Negative is through it.
+func _off_the_glass(faces: PackedVector3Array, panes: Dictionary[String, float]) -> float:
+	var least: float = 9.0
+	for i: int in range(0, faces.size(), 3):
+		var part: PackedVector3Array = Geometry3D.clip_polygon(faces.slice(i, i + 3), Plane(Vector3.UP, panes["high"]))
+		part = Geometry3D.clip_polygon(part, Plane(Vector3.DOWN, -panes["low"]))
+		for point: Vector3 in part:
+			least = minf(least, minf(minf(panes["x+"] - point.x, panes["x-"] + point.x), minf(panes["z+"] - point.z, panes["z-"] + point.z)))
+	return least
+
+
+func test_nothing_in_a_bed_goes_through_its_glass() -> String:
+	return await _in_the_beds(func(_world: RefCounted, room: Node3D) -> String:
+		for i: int in 6:
+			var bay: Node3D = room.get_node("Bay%d" % (i + 1))
+			var panes: Dictionary[String, float] = _panes(bay)
+			if not panes.has_all(["x+", "x-", "z+", "z-"]) or panes["high"] - panes["low"] < 0.2:
+				return "Setup: Bay%d has no four panes: %s." % [i + 1, panes]
+			for title: String in ["Mound", "Dug", "Tag/Post", "Tag/Board"]:
+				var faces: PackedVector3Array = _faces(bay.get_node(title), bay)
+				if faces.is_empty():
+					return "Setup: Bay%d does not show its %s." % [i + 1, title]
+				var off: float = _off_the_glass(faces, panes)
+				if off > 8.0 or off < 0.01:
+					return "Bay%d's %s is %.3f m off the glass." % [i + 1, title, off]
+		return ""
+	)
+
+
 func _vertex_near(arrays: Array, at: Vector2) -> int:
 	var best: int = 0
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -407,6 +618,8 @@ func test_the_young_and_the_doors_stand_on_the_soil() -> String:
 			var top: float = _top(faces, spot.x, spot.y)
 			if absf(top - BurrowEndRoom.SOIL_TOP_M) > FLAT_M or top > BurrowEndRoom.SOIL_TOP_M + 0.004:
 				return "The soil is at %.3f under %s, and feet at %.2f." % [top, spot, BurrowEndRoom.SOIL_TOP_M]
+		# By night the young are out of their burrow.
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 22.0)
 		for kind: String in BurrowSoil.KINDS:
 			GameState.burrow_end_state["homes"][kind] = { "count": 6, "day": GameClock.get_day_index() - 1, "walk": -1.0 }
 		GameState.burrow_end_changed.emit()
@@ -415,6 +628,8 @@ func test_the_young_and_the_doors_stand_on_the_soil() -> String:
 			var node: Node3D = bay.get_node_or_null("Home/" + title)
 			if node == null:
 				return "There is no %s." % title
+			if _faces(node, bay).is_empty():
+				return "%s is not shown." % title
 			var feet: AABB = _bounds(_faces(node, bay))
 			var ground: float = _top(faces, feet.get_center().x, feet.get_center().z)
 			# The silk ring lies half in the soil, so the door is measured at its middle.
