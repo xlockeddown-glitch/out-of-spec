@@ -119,13 +119,13 @@
     },
     "dishes": {
       "liked": {
-        "pod_mash": "[PLACEHOLDER] Pods with the popping already done! I'll have it at my bench. I've been told I can't have the loud ones at my bench.",
-        "two_berry_trifle": "[PLACEHOLDER] One spoonful, then another, and they matched! Oh, I could do this all afternoon."
+        "pod_mash": "Pods with the popping already done! I'll have it at my bench. I've been told I can't have the loud ones at my bench.",
+        "two_berry_trifle": "One spoonful, then another, and they matched! Oh, I could do this all afternoon."
       },
       "disliked": {
-        "turnip_soup": "[PLACEHOLDER] That's so kind. It's the turnip I have trouble with, and now it's gone everywhere. I'll try a small spoon."
+        "turnip_soup": "That's so kind. It's the turnip I have trouble with, and now it's gone everywhere. I'll try a small spoon."
       },
-      "neutral": "[PLACEHOLDER] You made this? With a pan and everything? I'll wash the dish and bring it back. I'll try to bring back the same one."
+      "neutral": "You made this? With a pan and everything? I'll wash the dish and bring it back. I'll try to bring back the same one."
     }
   },
   "friend_at": 20,

@@ -1,5 +1,5 @@
 {
-  "_note": "Format: docs/design/character_format.md. Writing for slice 373: Bram by GPT, Dr. Lin by Claude, Kestrel by Grok, then one editor pass. The [PLACEHOLDER] tags come off when Ryan approves the lines.",
+  "_note": "Format: docs/design/character_format.md. Writing for slice 373: Bram by GPT, Dr. Lin by Claude, Kestrel by Grok, then one editor pass. The lines were finished in slice 674.",
   "id": "bram",
   "name": "Bram",
   "role": "Scrapyard rover mechanic",
@@ -9,55 +9,55 @@
     "steady": {
       "label": "Steady",
       "icon": "=",
-      "reason": "[PLACEHOLDER] Bram has the right socket within reach.",
+      "reason": "Bram has the right socket within reach.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] Hello, Doc. Mind the tray of screws. That's a whole afternoon in there.",
-        "[PLACEHOLDER] I like a dent with good edges. Gives you somewhere to put the next dent.",
-        "[PLACEHOLDER] This one's a signal booster. You can tell by how often I have to say it twice.",
-        "[PLACEHOLDER] The torque figure's right there on the sheet. I'll use the long handle instead.",
-        "[PLACEHOLDER] If a tread squeaks once per turn, you can save time by listening to the first turn."
+        "Hello, Doc. Mind the tray of screws. That's a whole afternoon in there.",
+        "I like a dent with good edges. Gives you somewhere to put the next dent.",
+        "This one's a signal booster. You can tell by how often I have to say it twice.",
+        "The torque figure's right there on the sheet. I'll use the long handle instead.",
+        "If a tread squeaks once per turn, you can save time by listening to the first turn."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] Put your mug next to mine, Doc. That's the dry end of the bench.",
-        "[PLACEHOLDER] Here, hold the light. I'll tell you which bit of the manual we're about to fold over.",
-        "[PLACEHOLDER] Sit on that spare tread, Doc. I've beaten the lumps out of it."
+        "Put your mug next to mine, Doc. That's the dry end of the bench.",
+        "Here, hold the light. We're about to skip a page of the manual.",
+        "Sit on that spare tread, Doc. I've beaten the lumps out of it."
       ]
     },
     "cheerful": {
       "label": "Cheerful",
       "icon": "+",
-      "reason": "[PLACEHOLDER] Bram has a bolt turning the right way.",
+      "reason": "Bram has a bolt turning the right way.",
       "price_scale": 0.95,
       "lines": [
-        "[PLACEHOLDER] Doc! Look at that thread. You could charge admission to turn that nut.",
-        "[PLACEHOLDER] Found the little washer. It was under my boot all week. Lovely day.",
-        "[PLACEHOLDER] Lovely sound, that click. Could put a frame around it if it sat still.",
-        "[PLACEHOLDER] Look at the fuel rack. Handles all facing out. Anybody would think we had a shelf inspector.",
-        "[PLACEHOLDER] Even the grease cap went on straight. I'd sign something if you put it in front of me quick."
+        "Doc! Look at that thread. You could charge admission to turn that nut.",
+        "Found the little washer. It was under my boot all week. Lovely day.",
+        "Lovely sound, that click. Could put a frame around it if it sat still.",
+        "Look at that fuel rack. Every handle facing out. Somebody might think I'm tidy.",
+        "Even the grease cap went on straight. I'd sign a form today. Quick, before it wears off."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] Come have a look at this, Doc. That clean patch on the bearing is the bit I've been waiting for.",
-        "[PLACEHOLDER] Got a minute? I'd rather show you this fit than write three lines about it.",
-        "[PLACEHOLDER] Take the good stool. I'll be up and down to admire the thing anyway."
+        "Come have a look at this, Doc. That clean patch on the bearing is the bit I've been waiting for.",
+        "Got a minute? I'd rather show you this fit than write three lines about it.",
+        "Take the good stool. I'll be up and down to admire the thing anyway."
       ]
     },
     "grumpy": {
       "label": "Grumpy",
       "icon": "-",
-      "reason": "[PLACEHOLDER] Bram is picking a sticker off his thumb.",
+      "reason": "Bram is picking a sticker off his thumb.",
       "price_scale": 1.05,
       "lines": [
-        "[PLACEHOLDER] Careful, Doc. That little packet says easy open. It's already had the scissors.",
-        "[PLACEHOLDER] The arrow on the cap has rubbed off. Plenty of room left for the part number, mind.",
-        "[PLACEHOLDER] Whole sheet for the battery. One little box for the actual reading.",
-        "[PLACEHOLDER] I've got the nut loose. Now the wrench is stuck. We're making progress sideways.",
-        "[PLACEHOLDER] If they want the sticker parallel to the tread, they can get down here and sight along it."
+        "Careful, Doc. That little packet says easy open. It's already had the scissors.",
+        "The arrow on the cap has rubbed off. Plenty of room left for the part number, mind.",
+        "Whole sheet for the battery. One little box for the actual reading.",
+        "I've got the nut loose. Now the wrench is stuck. We're making progress sideways.",
+        "If they want the sticker parallel to the tread, they can get down here and sight along it."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] Stay a bit, Doc. I've about used up the conversation in this hinge.",
-        "[PLACEHOLDER] Kettle's there. Have the mug with the handle. Mine can cool a while.",
-        "[PLACEHOLDER] You ever get a form stuck to your sleeve? I've been showing this one the whole workshop."
+        "Stay a bit, Doc. I've about used up the conversation in this hinge.",
+        "Kettle's there. Have the mug with the handle. Mine can cool a while.",
+        "You ever get a form stuck to your sleeve? I've been showing this one the whole workshop."
       ]
     }
   },
@@ -66,13 +66,13 @@
       "mood": "grumpy",
       "chance": 15,
       "strength": 40,
-      "reason": "[PLACEHOLDER] Bram tore a fuel receipt right through the total."
+      "reason": "Bram tore a fuel receipt right through the total."
     },
     {
       "mood": "cheerful",
       "chance": 20,
       "strength": 40,
-      "reason": "[PLACEHOLDER] Bram found a missing socket in the tray."
+      "reason": "Bram found a missing socket in the tray."
     }
   ],
   "triggers": [
@@ -81,7 +81,7 @@
       "mood": "cheerful",
       "strength": 40,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Bram likes a reading he can put his thumb on.",
+      "reason": "Bram likes a reading he can put his thumb on.",
       "is": "good"
     },
     {
@@ -89,21 +89,21 @@
       "mood": "cheerful",
       "strength": 25,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Bram appreciates a job turned around."
+      "reason": "Bram likes a machine that goes out better than it came in."
     },
     {
       "on": "storm",
       "mood": "grumpy",
       "strength": 40,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] Bram is wiping grit off his tools."
+      "reason": "Bram is wiping grit off his tools."
     },
     {
       "on": "calibration",
       "mood": "grumpy",
       "strength": 30,
       "friendship": -1,
-      "reason": "[PLACEHOLDER] Bram sees another reading that needs work.",
+      "reason": "Bram sees another reading that needs work.",
       "is": "poor"
     },
     {
@@ -111,14 +111,14 @@
       "mood": "cheerful",
       "strength": 10,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Bram has someone to chinwag with."
+      "reason": "Bram had somebody to chat with."
     },
     {
       "on": "choice",
       "mood": "cheerful",
       "strength": 10,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Bram is pleased someone asked.",
+      "reason": "Bram is pleased someone asked.",
       "is": "ask_day"
     },
     {
@@ -126,7 +126,7 @@
       "mood": "cheerful",
       "strength": 25,
       "friendship": 5,
-      "reason": "[PLACEHOLDER] Bram has something good for his lunch.",
+      "reason": "Bram has something good for his lunch.",
       "is": "liked"
     },
     {
@@ -134,7 +134,7 @@
       "mood": "steady",
       "strength": 10,
       "friendship": 1,
-      "reason": "[PLACEHOLDER] Bram makes room for the gift.",
+      "reason": "Bram makes room for the gift.",
       "is": "neutral"
     },
     {
@@ -142,7 +142,7 @@
       "mood": "grumpy",
       "strength": 25,
       "friendship": -3,
-      "reason": "[PLACEHOLDER] Bram has doubts about his snack.",
+      "reason": "Bram has doubts about his snack.",
       "is": "disliked"
     },
     {
@@ -150,27 +150,27 @@
       "mood": "cheerful",
       "strength": 35,
       "friendship": 3,
-      "reason": "[PLACEHOLDER] Bram has signed the weight slip for a drum of marmalade."
+      "reason": "Bram has signed the weight slip for a drum of marmalade."
     }
   ],
   "choices": [
     {
       "id": "ask_day",
-      "text": "[PLACEHOLDER] How's your day?",
+      "text": "How's your day?",
       "replies": {
-        "steady": "[PLACEHOLDER] Three things in bits. Two of them on purpose. Pretty ordinary, Doc.",
-        "grumpy": "[PLACEHOLDER] Dropped a screw in the parts tray and spent an hour finding it. It was in my pocket.",
-        "cheerful": "[PLACEHOLDER] Had a job go so well I checked the back of the sheet for more instructions."
+        "steady": "Three things in bits. Two of them on purpose. Pretty ordinary, Doc.",
+        "grumpy": "Three forms came in, and one part. The part doesn't fit. The forms fit lovely.",
+        "cheerful": "Had a job go so well I checked the back of the sheet for more instructions."
       },
       "moods": [],
       "min_friendship": 0
     },
     {
       "id": "ask_about_lin",
-      "text": "[PLACEHOLDER] How's Lin?",
+      "text": "How's Lin?",
       "replies": {
-        "steady": "[PLACEHOLDER] Lin buys the crops here in the bay. Keep your crop on the scale and your wrench off it. She's quite right about that.",
-        "cheerful": "[PLACEHOLDER] Good setup, that. Lin deals in things with roots and I deal in things with wheels. Plenty of room till somebody puts a crate down."
+        "steady": "Lin buys the crops, here in the bay. Crops go on her scale. Wrenches don't. She's told me.",
+        "cheerful": "Good setup, that. Lin deals in things with roots and I deal in things with wheels. Plenty of room till somebody puts a crate down."
       },
       "moods": [
         "steady",
@@ -180,10 +180,10 @@
     },
     {
       "id": "ask_about_kestrel",
-      "text": "[PLACEHOLDER] What do you make of Kestrel?",
+      "text": "What do you make of Kestrel?",
       "replies": {
-        "steady": "[PLACEHOLDER] Kestrel? Puts a lot of care into the standards she sells. I'd trust her to pack my feeler gauges.",
-        "grumpy": "[PLACEHOLDER] Kestrel only turns up at the dome door on flare nights. Odd hours for a trader. Good eye for a standard, though."
+        "steady": "Kestrel? Puts a lot of care into the standards she sells. I'd trust her to pack my feeler gauges.",
+        "grumpy": "Kestrel only turns up at the dome door on flare nights. Odd hours for a trader. Good eye for a standard, though."
       },
       "moods": [
         "grumpy"
@@ -192,9 +192,9 @@
     },
     {
       "id": "ask_work",
-      "text": "[PLACEHOLDER] What do you work on?",
+      "text": "What do you work on?",
       "replies": {
-        "steady": "[PLACEHOLDER] Treads, batteries, signal boosters, and fuel cans. The can even comes with the cap on."
+        "steady": "Treads, batteries, signal boosters, and fuel cans. If it rolls, beeps or sloshes, it's mine."
       },
       "moods": [],
       "min_friendship": 0
@@ -208,39 +208,39 @@
       "bubble_pods"
     ],
     "replies": {
-      "liked": "[PLACEHOLDER] Biscuit reed! Good solid crunch. You can eat it over a parts tray and hear where the crumbs land.",
-      "neutral": "[PLACEHOLDER] Thanks, Doc. I'll clear a bit of bench for that.",
-      "disliked": "[PLACEHOLDER] Oh, bubble pods. I'd have to eat those with a drip tray under my chin. Thanks all the same."
+      "liked": "Biscuit reed! Good solid crunch. You can eat it over a parts tray and hear where the crumbs land.",
+      "neutral": "Thanks, Doc. I'll clear a bit of bench for that.",
+      "disliked": "Oh, bubble pods. I'd have to eat those with a drip tray under my chin. Thanks all the same."
     },
     "dishes": {
       "liked": {
-        "squash_slices": "[PLACEHOLDER] Not hungry, me. I'll just see if they stack level. No. Better have the top one. And that one.",
-        "reed_loaf": "[PLACEHOLDER] I've eaten, Doc. I'll only tidy the crust off for you. And the other crust. And what's holding them apart."
+        "squash_slices": "Not hungry, me. I'll just see if they stack level. No. Better have the top one. And that one.",
+        "reed_loaf": "I've eaten, Doc. I'll only tidy the crust off for you. And the other crust. And what's holding them apart."
       },
       "disliked": {
-        "pod_mash": "[PLACEHOLDER] Pod mash. So somebody's already popped them. That's worse, somehow. Thanks all the same."
+        "pod_mash": "Pod mash. So somebody's already popped them. That's worse, somehow. Thanks all the same."
       },
-      "neutral": "[PLACEHOLDER] A whole dish? Not that I'm hungry. Set it down there, mind the tray of screws."
+      "neutral": "A whole dish? Not that I'm hungry. Set it down there and I'll stand guard."
     }
   },
   "errand_lines": {
-    "fetch": "[PLACEHOLDER] Your tractor's fine, Doc. It's missing a drive coupling, that's all, and I left the good one on the field cal pad. Follow the lights, it's no distance.",
-    "fit": "[PLACEHOLDER] That's the one, Doc. On the tractor with it. Push till it clicks, then get in and stop being polite to it."
+    "fetch": "Your tractor's fine, Doc. It's missing a drive coupling, that's all, and I left the good one on the field cal pad. Follow the lights, it's no distance.",
+    "fit": "That's the one, Doc. On the tractor with it. Push till it clicks, then get in and stop being polite to it."
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] Still thinking about what you brought me. Best lunch this bay has seen in a while.",
-    "gift_disliked": "[PLACEHOLDER] If you bring me pods again, I'll fetch the rag first. Saves reaching with both hands full.",
-    "quest_done": "[PLACEHOLDER] Good of you to do that job, Doc. I gave the bench a thump in your honor.",
-    "quest_declined": "[PLACEHOLDER] That favor I asked about? I've put the sheet under the wrench, out of the way.",
-    "quest_ignored": "[PLACEHOLDER] The little favor slip's curled up at the corners. I'll put a fresh one out when I need it."
+    "gift_liked": "Still thinking about what you brought me. Best lunch this bay has seen in a while.",
+    "gift_disliked": "If you bring me pods again, I'll fetch the rag first. Saves reaching with both hands full.",
+    "quest_done": "Good of you to do that job, Doc. I told the rover about it.",
+    "quest_declined": "That favor I asked about? I've put the sheet under the wrench, out of the way.",
+    "quest_ignored": "The little favor slip's curled up at the corners. I'll put a fresh one out when I need it."
   },
   "quests": [
     {
       "id": "bram_mood_request",
       "kind": "personal",
       "giver": "bram",
-      "title": "[PLACEHOLDER] One Good Reading",
+      "title": "One Good Reading",
       "scope": "player",
       "accept": true,
       "gates": {
@@ -255,11 +255,11 @@
           "at_least": 2
         }
       },
-      "offer_line": "[PLACEHOLDER] I've got a lovely clear tick box here, Doc. Let's put a proper number behind it.",
+      "offer_line": "I've got a lovely clear tick box here, Doc. Let's put a proper number behind it.",
       "steps": [
         {
           "id": "request",
-          "text": "[PLACEHOLDER] Calibrate 1 gauge at the bench.",
+          "text": "Calibrate 1 gauge at the bench.",
           "check": "counter",
           "counter": "calibrate_player",
           "at_least": 1
@@ -267,14 +267,14 @@
       ],
       "rewards": {
         "credits": 20,
-        "phone": "[PLACEHOLDER] Lovely. I've given the tick a nice sharp tail."
+        "phone": "Lovely. I've given the tick a nice sharp tail."
       }
     },
     {
       "id": "bram_flat_bits",
       "kind": "personal",
       "giver": "bram",
-      "title": "[PLACEHOLDER] Room for a Wheel",
+      "title": "Room for a Wheel",
       "scope": "player",
       "accept": true,
       "gates": {
@@ -289,11 +289,11 @@
           "at_least": 5
         }
       },
-      "offer_line": "[PLACEHOLDER] All those nice round wheels and hardly anything out there with a straight edge. I'll chip in for a bit of path.",
+      "offer_line": "All those nice round wheels and hardly anything out there with a straight edge. I'll chip in for a bit of path.",
       "steps": [
         {
           "id": "path",
-          "text": "[PLACEHOLDER] Build 4 path pieces.",
+          "text": "Build 4 path pieces.",
           "check": "counter",
           "counter": "build_path",
           "at_least": 4
@@ -301,14 +301,14 @@
       ],
       "rewards": {
         "credits": 25,
-        "phone": "[PLACEHOLDER] Four flat bits. A lovely sight to anyone who works on suspension."
+        "phone": "Four flat bits. A lovely sight to anyone who works on suspension."
       }
     },
     {
       "id": "bram_running_fit",
       "kind": "personal",
       "giver": "bram",
-      "title": "[PLACEHOLDER] Running Fit",
+      "title": "Running Fit",
       "scope": "player",
       "accept": true,
       "gates": {
@@ -323,11 +323,11 @@
           "at_least": 12
         }
       },
-      "offer_line": "[PLACEHOLDER] I gave that rover a good thump in all the right places. Take it out and put some distance on it, Doc. See what stays on.",
+      "offer_line": "I gave that rover a good thump in all the right places. Take it out and put some distance on it, Doc. See what stays on.",
       "steps": [
         {
           "id": "drive",
-          "text": "[PLACEHOLDER] Drive 500 meters.",
+          "text": "Drive 500 meters.",
           "check": "counter",
           "counter": "drive_distance",
           "at_least": 10
@@ -335,14 +335,14 @@
       ],
       "rewards": {
         "credits": 40,
-        "phone": "[PLACEHOLDER] 500 meters and nothing fell off. Told you it only wanted a thump."
+        "phone": "500 meters and nothing fell off. Told you it only wanted a thump."
       }
     },
     {
       "id": "bram_leg_work",
       "kind": "personal",
       "giver": "bram",
-      "title": "[PLACEHOLDER] Manual Mileage",
+      "title": "Manual Mileage",
       "scope": "player",
       "accept": true,
       "gates": {
@@ -357,11 +357,11 @@
           "at_least": 0
         }
       },
-      "offer_line": "[PLACEHOLDER] I've had enough of staring at wheels today. Will you put a little distance on the boots for me? I'd like a mileage figure with no space for a part number.",
+      "offer_line": "I've had enough of wheels today. Go for a walk for me, Doc? I'd like one mileage figure that doesn't come with a tread to fix.",
       "steps": [
         {
           "id": "walk",
-          "text": "[PLACEHOLDER] Walk 400 meters on foot.",
+          "text": "Walk 400 meters on foot.",
           "check": "counter",
           "counter": "walk_on_foot",
           "at_least": 4
@@ -369,7 +369,7 @@
       ],
       "rewards": {
         "credits": 15,
-        "phone": "[PLACEHOLDER] 400 meters. Two boots. Nothing for my parts tray. Grand."
+        "phone": "400 meters. Two boots. Nothing for my parts tray. Grand."
       }
     },
     {
@@ -378,8 +378,8 @@
       "scope": "player",
       "accept": true,
       "kind": "personal",
-      "title": "[PLACEHOLDER] A Seam That Stays",
-      "offer_line": "[PLACEHOLDER] The seam on a suit's gone again, and I've got a rover that wants both my hands. Patch one up for me, Doc. Your own suit will do.",
+      "title": "A Seam That Stays",
+      "offer_line": "The seam on a suit's gone again, and I've got a rover that wants both my hands. Patch one up for me, Doc. Your own suit will do.",
       "gates": {
         "mood": {
           "npc": "bram",
@@ -395,7 +395,7 @@
       "steps": [
         {
           "id": "patch",
-          "text": "[PLACEHOLDER] Perform 1 suit patch.",
+          "text": "Perform 1 suit patch.",
           "check": "counter",
           "counter": "repair_suit",
           "at_least": 1
@@ -403,7 +403,7 @@
       ],
       "rewards": {
         "credits": 35,
-        "phone": "[PLACEHOLDER] Suit patched. A seam that stays shut is a rare thing out here."
+        "phone": "Suit patched. A seam that stays shut is a rare thing out here."
       }
     }
   ]

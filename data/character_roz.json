@@ -120,13 +120,13 @@
     },
     "dishes": {
       "liked": {
-        "squash_soup": "[PLACEHOLDER] Soup! It's the same orange as the Patch. I'm going to tell people it came out of the ground here.",
-        "trail_bar": "[PLACEHOLDER] I sat on one of these for a week once and it was fine. The bar was fine too. Thank you!"
+        "squash_soup": "Soup! It's the same orange as the Patch. I'm going to tell people it came out of the ground here.",
+        "trail_bar": "I sat on one of these for a week once and it was fine. The bar was fine too. Thank you!"
       },
       "disliked": {
-        "pod_hotpot": "[PLACEHOLDER] That's a whole pot of pods. I can hear them settling. I'll be brave from over there. Thank you!"
+        "pod_hotpot": "That's a whole pot of pods. I can hear them settling. I'll be brave from over there. Thank you!"
       },
-      "neutral": "[PLACEHOLDER] A proper meal, out on the claim! I'll eat it standing up. The seat's where the puddle is."
+      "neutral": "A proper meal, out on the claim! I'll eat it standing up. The seat's where the puddle is."
     }
   },
   "friend_at": 20,

@@ -1,5 +1,5 @@
 {
-  "_note": "[PLACEHOLDER] Character writing for the Hullabaloo Run. Age: 41.",
+  "_note": "Character writing for the Hullabaloo Run. Age: 41. The lines were finished in slice 674.",
   "id": "fizz",
   "name": "Fennimore “Fizz” Aldous",
   "role": "Sells gadgets in boxes he designs",
@@ -147,10 +147,10 @@
   },
   "quests": [],
   "stages": {
-    "met_otto": "[PLACEHOLDER] The Whisperer is yours! Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
-    "solved": "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational. It's a feature I hadn't described!",
-    "sampled": "[PLACEHOLDER] Give the Whisperer a dip at Otto’s bench!",
-    "read_two": "[PLACEHOLDER] A reading in every bath! I call that versatility!",
-    "told_fizz": "[PLACEHOLDER] I knew the box needed more adjectives!"
+    "met_otto": "The Whisperer is yours! Free! It's the best price I've ever thought of!",
+    "solved": "It's reading high! High is a direction. High is aspirational. It's a feature I hadn't described!",
+    "sampled": "Give the Whisperer a dip at Otto’s bench!",
+    "read_two": "A reading in every bath! I call that versatility!",
+    "told_fizz": "I knew the box needed more adjectives!"
   }
 }

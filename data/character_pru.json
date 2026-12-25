@@ -1,5 +1,5 @@
 {
-  "_note": "[PLACEHOLDER] Pru Glossop, 34, she/her. Layout artist in Ta-Dah.",
+  "_note": "Pru Glossop, 34, she/her. Layout artist in Ta-Dah. The lines were finished in slice 674.",
   "id": "pru",
   "name": "Pru Glossop",
   "role": "Layout artist running the Brochure Field",
@@ -7,60 +7,60 @@
   "drift": 40,
   "moods": {
     "wary": {
-      "label": "Anxious", "icon": "?", "reason": "[PLACEHOLDER] The left margin moved overnight.",
+      "label": "Anxious", "icon": "?", "reason": "The left margin moved overnight.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] I only meant to make the first page pretty. Then the printer was the planet.",
-        "[PLACEHOLDER] I measure the gap between the T and the a every morning. Just in case."
+        "I only meant to make the first page pretty. Then the printer was the planet.",
+        "I measure the gap between the T and the a every morning. Just in case."
       ],
-      "friend_lines": ["[PLACEHOLDER] Sit here by the window. I've left room for your elbows."]
+      "friend_lines": ["Sit here by the window. I've left room for your elbows."]
     },
     "pleased": {
-      "label": "Pleased", "icon": "*", "reason": "[PLACEHOLDER] Somebody saved me a place.",
+      "label": "Pleased", "icon": "*", "reason": "Somebody saved me a place.",
       "price_scale": 1.0,
-      "lines": ["[PLACEHOLDER] See the space between the two words? That's my best work."],
-      "friend_lines": ["[PLACEHOLDER] I can tell you this. I put us both in the picture on the back."]
+      "lines": ["See the space between the two words? That's my best work."],
+      "friend_lines": ["I can tell you this. I put us both in the picture on the back."]
     }
   },
   "daily": [],
   "triggers": [
-    {"on":"talk", "mood":"wary", "strength":0, "friendship":2, "reason":"[PLACEHOLDER] A visitor at the window."},
-    {"on":"choice", "is":"ask_about_kerning", "mood":"pleased", "strength":10, "friendship":2, "reason":"[PLACEHOLDER] Somebody noticed the spacing!"},
-    {"on":"quest_done", "mood":"pleased", "strength":20, "friendship":3, "reason":"[PLACEHOLDER] We found room for every label."},
-    {"on":"gift", "is":"liked", "mood":"pleased", "strength":20, "friendship":5, "reason":"[PLACEHOLDER] A lovely surprise."},
-    {"on":"gift", "is":"neutral", "mood":"wary", "strength":0, "friendship":2, "reason":"[PLACEHOLDER] A present for my desk."},
-    {"on":"gift", "is":"disliked", "mood":"wary", "strength":0, "friendship":1, "reason":"[PLACEHOLDER] Someone thought of me."}
+    {"on":"talk", "mood":"wary", "strength":0, "friendship":2, "reason":"A visitor at the window."},
+    {"on":"choice", "is":"ask_about_kerning", "mood":"pleased", "strength":10, "friendship":2, "reason":"Somebody noticed the spacing!"},
+    {"on":"quest_done", "mood":"pleased", "strength":20, "friendship":3, "reason":"We found room for every label."},
+    {"on":"gift", "is":"liked", "mood":"pleased", "strength":20, "friendship":5, "reason":"A lovely surprise."},
+    {"on":"gift", "is":"neutral", "mood":"wary", "strength":0, "friendship":2, "reason":"A present for my desk."},
+    {"on":"gift", "is":"disliked", "mood":"wary", "strength":0, "friendship":1, "reason":"Someone thought of me."}
   ],
   "choices": [
-    {"id":"ask_day", "text":"[PLACEHOLDER] How's your day?", "moods":[], "min_friendship":0,
-      "replies":{"wary":"[PLACEHOLDER] Asterisk ate the corner of my proof. I do hope it was the blank one.",
-        "pleased":"[PLACEHOLDER] All the names fit on the page. Even Bunting's."}},
-    {"id":"ask_about_kerning", "text":"[PLACEHOLDER] What's kerning?", "moods":[], "min_friendship":0,
-      "replies":{"wary":"[PLACEHOLDER] The space you give a pair of letters. The a likes to tuck under the T a little.",
-        "pleased":"[PLACEHOLDER] Look at Ta-Dah. That T is holding an umbrella over the a. I did that."}},
-    {"id":"ask_home", "text":"[PLACEHOLDER] What's on the last page?", "moods":[], "min_friendship":10,
-      "replies":{"wary":"[PLACEHOLDER] The walk home. I left the lights on in all the windows.",
-        "pleased":"[PLACEHOLDER] Our street at supper. You can see Otto setting a second plate."}}
+    {"id":"ask_day", "text":"How's your day?", "moods":[], "min_friendship":0,
+      "replies":{"wary":"Asterisk ate the corner of my proof. I do hope it was the blank one.",
+        "pleased":"All the names fit on the page. Even Bunting's."}},
+    {"id":"ask_about_kerning", "text":"What's kerning?", "moods":[], "min_friendship":0,
+      "replies":{"wary":"The space you give a pair of letters. The a likes to tuck under the T a little.",
+        "pleased":"Look at Ta-Dah. That T is holding an umbrella over the a. I did that."}},
+    {"id":"ask_home", "text":"What's on the last page?", "moods":[], "min_friendship":10,
+      "replies":{"wary":"The walk home. I left the lights on in all the windows.",
+        "pleased":"Our street at supper. You can see Otto setting a second plate."}}
   ],
   "gifts": {
     "liked": [], "disliked": [],
     "dishes": {
-      "liked": {"squash_slices":"[PLACEHOLDER] Look at those even spaces! May I draw them first?",
-        "two_berry_trifle":"[PLACEHOLDER] Those colors together! I have just the inks."},
-      "neutral": "[PLACEHOLDER] I nearly forgot lunch. Thank you.",
-      "disliked": {"thin_air_broth":"[PLACEHOLDER] I worry about soup near the proofs. I'll take it outside."}
+      "liked": {"squash_slices":"Look at those even spaces! May I draw them first?",
+        "two_berry_trifle":"Those colors together! I have just the inks."},
+      "neutral": "I nearly forgot lunch. Thank you.",
+      "disliked": {"thin_air_broth":"I worry about soup near the proofs. I'll take it outside."}
     },
-    "replies": {"liked":"[PLACEHOLDER] Oh, that's beautiful. Right by the window, I think.",
-      "neutral":"[PLACEHOLDER] For me? Let me move these papers.",
-      "disliked":"[PLACEHOLDER] A little tricky to place. Thank you for thinking of me."}
+    "replies": {"liked":"Oh, that's beautiful. Right by the window, I think.",
+      "neutral":"For me? Let me move these papers.",
+      "disliked":"A little tricky to place. Thank you for thinking of me."}
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked":"[PLACEHOLDER] I drew your present in the margin so I could keep it.",
-    "gift_disliked":"[PLACEHOLDER] I found a place for your present after all.",
-    "quest_done":"[PLACEHOLDER] I still run a finger over those numbers each morning.",
-    "quest_declined":"[PLACEHOLDER] I'll leave a space in case you change your mind.",
-    "quest_ignored":"[PLACEHOLDER] I left that page turned down for you."
+    "gift_liked":"I drew your present in the margin so I could keep it.",
+    "gift_disliked":"I found a place for your present after all.",
+    "quest_done":"I still run a finger over those numbers each morning.",
+    "quest_declined":"I'll leave a space in case you change your mind.",
+    "quest_ignored":"I left that page turned down for you."
   },
   "quests": []
 }
