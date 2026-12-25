@@ -171,6 +171,7 @@ static func water_mat(color: Color, roughness: float, alpha: float) -> StandardM
 	material.roughness = roughness
 	material.metallic = WATER_METALLIC
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.render_priority = -2  # under the shore's tint, which is under every label
 	return material
 
 
@@ -474,7 +475,8 @@ static func _pool_rock() -> StandardMaterial3D:
 	return _pool_rock_mat
 
 
-## The shelf and the damp margin: a tint that fades with the vertices, drawn after the water.
+## The shelf and the damp margin: a tint that fades with the vertices, drawn after the water and before
+## the labels over it.
 static func _pool_tint() -> StandardMaterial3D:
 	if _pool_tint_mat == null:
 		_pool_tint_mat = StandardMaterial3D.new()
@@ -482,7 +484,7 @@ static func _pool_tint() -> StandardMaterial3D:
 		_pool_tint_mat.vertex_color_is_srgb = true
 		_pool_tint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_pool_tint_mat.roughness = FLOOR_ROUGHNESS
-		_pool_tint_mat.render_priority = 1
+		_pool_tint_mat.render_priority = -1
 	return _pool_tint_mat
 
 

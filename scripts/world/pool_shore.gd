@@ -82,6 +82,7 @@ static func mesh(rect: Rect2i, corner: Vector2, water: float, drained: bool, sha
 			pile.colors.append(ring[2])
 		# The shallow band is wide in one place and narrow in the next.
 		var wide: float = 0.65 + 0.35 * sin(float(spoke["round"]) * 2.0 + TAU * CaveRocks._pick(key, 8))
+		wide *= minf(1.0, (float(spoke["room"]) - pull) * 0.42)  # spokes crowd in the middle, which would crease it
 		for ring: Array in [[pull + 1.5 * wide, Color(AquiferLook.POOL_SHELF, 0.0)], [pull + 0.8 * wide, Color(AquiferLook.POOL_SHELF, 0.34)],
 				[pull + 0.3 * wide, Color(AquiferLook.POOL_SHELF.lerp(pale, 0.5), 0.62)], [pull - 0.02, Color(pale, 0.85)]]:
 			film.vertices.append(_along(spoke, -minf(ring[0], float(spoke["room"]) * 0.97), water + 0.012))

@@ -225,6 +225,12 @@ func test_an_ice_sheet_has_a_natural_line_and_no_seam() -> String:
 			area += line[p].cross(line[(p + 1) % line.size()]) * 0.5
 		if absf(area) > box.get_area() * 0.93:
 			return "the ice of %s fills %.0f %% of its box, as a square does." % [cell, 100.0 * absf(area) / box.get_area()]
+		for way: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+			var reach: float = 0.0
+			for point: Vector2 in line:
+				reach = maxf(reach, point.dot(way.normalized()))
+			if reach > CELL_M * 0.5 * sqrt(2.0) - 0.08:
+				return "the ice of %s has a sharp corner toward %s." % [cell, way]
 	# Two neighbors have the same points on the edge they share.
 	var pair: Array[Vector2i] = [Vector2i(4, 4), Vector2i(5, 4)]
 	var one: PackedVector2Array = IceSheets.outline(pair[0], pair)
@@ -371,6 +377,10 @@ func test_deep_shallow_and_drained_pools_can_be_told_apart() -> String:
 			var view := View.new()
 			var slab: MeshInstance3D = drawn["slab"]
 			view.add(slab.mesh, slab.position, (slab.get_active_material(0) as StandardMaterial3D).albedo_color)
+			var under: int = (slab.get_active_material(0) as StandardMaterial3D).render_priority
+			var tint: int = (drawn["shore"][0] as MeshInstance3D).get_active_material(1).render_priority
+			if tint >= 0 or (kind != "drained" and under >= tint):
+				return "the %s pool %s is drawn in the wrong order (water %d, band %d): the band must lie on the water and under its label (0)." % [kind, rect, under, tint]
 			for part: MeshInstance3D in drawn["shore"]:
 				view.add(part.mesh, _place(part))
 			(drawn["zone"] as Node).free()
