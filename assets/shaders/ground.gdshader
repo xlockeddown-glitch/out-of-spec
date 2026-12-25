@@ -34,6 +34,8 @@ uniform vec4 crack = vec4(0.07, 0.08, 0.0, 0.0);
 // [PLACEHOLDER] Broken seams follow a narrow contour through the patches.
 uniform float seam_width = 0.026;
 uniform float seam_break = 0.35;
+// 1 is the painted field: the ground and the soil tiles set it. 0 is the vertex color alone,
+// for a material nobody set up; the biome map over the ground takes that way too.
 uniform float cute_amount = 0.0;
 // Stone paving: red 0.5 is a paved edge, one metre across its range; green is 1 at a plaza centre, falling 1 a metre.
 uniform sampler2D path_plazas : filter_linear, repeat_disable, hint_default_black;
