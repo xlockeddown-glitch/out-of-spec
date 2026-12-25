@@ -10,6 +10,21 @@ func _part(parent: Node3D, mesh: Mesh, color: Color, at: Transform3D) -> MeshIns
 	return made
 
 
+## A round mesh with an index, and paint of its own at every corner that joining must replace.
+func _painted_ball() -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radial_segments = 7
+	ball.rings = 4
+	var arrays: Array = ball.get_mesh_arrays()
+	var paint := PackedColorArray()
+	for corner: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		paint.append(Color(corner.x + 0.5, corner.y + 0.5, corner.z + 0.5))
+	arrays[Mesh.ARRAY_COLOR] = paint
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return made
+
+
 func test_every_corner_keeps_its_place_its_paint_and_its_side() -> String:
 	var root := Node3D.new()
 	var inner := Node3D.new()
@@ -17,7 +32,7 @@ func test_every_corner_keeps_its_place_its_paint_and_its_side() -> String:
 	var parts: Array[MeshInstance3D] = [
 		_part(root, TunnelLook.box(Vector3(1.0, 2.0, 3.0)), Color(0.8, 0.2, 0.1), Transform3D(Basis(Vector3.UP, 0.7), Vector3(1.0, 0.0, 0.0))),
 		_part(inner, TunnelLook.sphere(0.5), Color(0.1, 0.4, 0.9), Transform3D(Basis.from_scale(Vector3(0.2, 1.0, 0.6)), Vector3(0.0, 0.0, 3.0))),
-		_part(inner, VoxelShapes.ball(1.0, 5), Color(0.3, 0.7, 0.2), Transform3D(Basis.IDENTITY, Vector3(-2.0, 0.0, 0.0))),
+		_part(inner, _painted_ball(), Color(0.3, 0.7, 0.2), Transform3D(Basis.IDENTITY, Vector3(-2.0, 0.0, 0.0))),
 	]
 	root.add_child(inner)
 	var faces := PackedVector3Array()
