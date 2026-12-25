@@ -1,9 +1,6 @@
 extends RefCounted
 ## The wash under the arch: where it is, what it changes, and what it stops.
 
-## The classic look's voxel water; the cute pool is in test_cute_near_look.gd.
-const CLASSIC_TESTS: Array[String] = ["test_water_is_drawn_where_the_ground_is_wet"]
-
 const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 ## Fixed terrain seed so scatter placement never makes these tests flaky.
@@ -12,6 +9,10 @@ const SEED: int = 424242
 ## height in 1/256 m, hashed as 17 * 31 + height each, in order, over the old 160 m
 ## land (the ring added later has no wash).
 const LAND_HASH: int = 93351249
+## The pool's outline is found in steps, so it may end this little past the wash's edge.
+const WASH_ROUNDING: float = 0.001
+## The least share of the wet ground that the pool is drawn over.
+const MIN_COVERED: float = 0.8
 
 var _none: Dictionary[Vector2i, int] = {}
 
@@ -129,20 +130,48 @@ func test_the_water_is_deep_in_the_middle_and_held_by_the_ground() -> String:
 	return "" if shallow > 60 and deep > 15 else "There is %d shallow and %d deep." % [shallow, deep]
 
 
+## The pool's sheet, seen from above: inside the wash, at the water's level, and over nearly all of the wet ground.
 func test_water_is_drawn_where_the_ground_is_wet() -> String:
 	var ford: Ford = _ford()
-	var water: VoxelWater = ford.get_node("Water")
+	var water := ford.get_node("Water") as MeshInstance3D
+	var to_farm: Transform3D = water.global_transform
+	var corners := PackedVector2Array()
 	var problem: String = ""
-	if water.places.size() < 100:
-		problem = "Only %d water columns." % water.places.size()
-	for place: Transform3D in water.places:
-		var at := Vector2(place.origin.x, place.origin.z)
-		if Terrain.wash_out(at) > 1.0:
-			problem = "A column at %s is outside the wash." % at
-		if place.origin.y + place.basis.y.length() * 0.5 > Terrain.WASH_LEVEL_M + 0.01:
-			problem = "A column at %s is over the water's level." % at
+	for raw: Vector3 in water.mesh.get_faces():
+		var point: Vector3 = to_farm * raw
+		var at := Vector2(point.x, point.z)
+		corners.append(at)
+		if Terrain.wash_out(at) > 1.0 + WASH_ROUNDING:
+			problem = "The water at %s is outside the wash (%.4f)." % [at, Terrain.wash_out(at)]
+		if absf(point.y - Terrain.WASH_LEVEL_M - CuteNearLook.WATER_LIFT_M) > 0.001:
+			problem = "The water at %s is %.3f m high." % [at, point.y]
 	ford.free()
-	return problem
+	if problem != "":
+		return problem
+	if not _is_covered(corners, Terrain.WASH_DEEP_AT):
+		return "No water is drawn over the deep middle."
+	var wet: int = 0
+	var covered: int = 0
+	for x: int in range(-28, 29):
+		for z: int in range(-20, 21):
+			var at: Vector2 = Terrain.WASH_AT + Vector2(x, z) * 0.25
+			if Terrain.water_depth_m(at) <= 0.0:
+				continue
+			wet += 1
+			var is_drawn: bool = _is_covered(corners, at)
+			covered += int(is_drawn)
+			if Terrain.is_deep(at) and not is_drawn:
+				return "No water is drawn over the deep ground at %s." % at
+	# The shore is smoothed, so a little of the shallow rim stays under the bank's sand.
+	return "" if wet > 400 and covered > wet * MIN_COVERED else "Water is drawn over %d of %d wet places." % [covered, wet]
+
+
+## True when a triangle of `corners` (three points each) lies over `at`.
+func _is_covered(corners: PackedVector2Array, at: Vector2) -> bool:
+	for i: int in range(0, corners.size(), 3):
+		if Geometry2D.point_is_inside_triangle(at, corners[i], corners[i + 1], corners[i + 2]):
+			return true
+	return false
 
 
 func test_deep_water_stops_a_rover_and_shallow_water_does_not() -> String:

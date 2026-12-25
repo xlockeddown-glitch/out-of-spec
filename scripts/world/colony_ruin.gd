@@ -72,6 +72,8 @@ const ROOM_COLORS: Dictionary = {
 	"upper_corridor": Color(0.42, 0.38, 0.34),
 }
 
+## The habitat that is drawn on the surface. Without its file the outcrop of boxes stands there. Tests change it.
+static var hab_path: String = "res://assets/voxels_cute/colony_hab.glb"
 static var _logs_data: Dictionary = {}
 
 
@@ -252,7 +254,7 @@ static func parked_at_entrance(rover_at: Vector3, speed_mps: float) -> bool:
 	return Vector2(rover_at.x, rover_at.z).distance_to(PARK_AT) <= PARK_REACH_M and absf(speed_mps) <= PARK_STOPPED_MPS
 
 
-## Both looks share the outcrop body and the entrance label.
+## The solid outcrop and the label are the same with the habitat's model and with its stand-in.
 static func build_entrance() -> Node3D:
 	var root := Node3D.new()
 	root.name = "ColonyRuinEntrance"
@@ -270,9 +272,7 @@ static func build_entrance() -> Node3D:
 		shape.shape = box
 		shape.position = block[1]
 		body.add_child(shape)
-	var hab: PackedScene
-	if CuteLook.enabled():
-		hab = load("res://assets/voxels_cute/colony_hab.glb") as PackedScene
+	var hab: PackedScene = load(hab_path) as PackedScene if ResourceLoader.exists(hab_path) else null
 	if hab != null:
 		var model := hab.instantiate()
 		model.name = "ColonyHab"
@@ -283,6 +283,7 @@ static func build_entrance() -> Node3D:
 	return root
 
 
+## Stands in for the habitat's model when its file is missing.
 static func _build_outcrop(root: Node3D) -> void:
 	var rock: Material = TunnelLook.flat_mat(OUTCROP_COLOR)
 	var drift: Material = TunnelLook.flat_mat(DRIFT_COLOR)
@@ -295,9 +296,8 @@ static func _build_outcrop(root: Node3D) -> void:
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 1.6, 1.6)), Vector3(-1.2, 0.3, 0.0), TunnelLook.flat_mat(Color(0.15, 0.15, 0.16))))
 	for step: int in 3:
 		var at := Vector3(-2.0 - float(step), -0.2 + float(step) * 0.12, 0.0)
-		if CuteLook.enabled():
-			# Each step's top clears the ground under it, so the two do not flicker.
-			at.y = maxf(at.y, LandingDressing.highest_under(Vector4(ENTRANCE_AT.x + at.x, ENTRANCE_AT.y, 0.5, 0.9), {}, true) - root.position.y - 0.1 + CuteFloors.CLEAR_M)
+		# Each step's top clears the ground under it, so the two do not flicker.
+		at.y = maxf(at.y, LandingDressing.highest_under(Vector4(ENTRANCE_AT.x + at.x, ENTRANCE_AT.y, 0.5, 0.9), {}, true) - root.position.y - 0.1 + CuteFloors.CLEAR_M)
 		root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.2, 1.8)), at, drift))
 
 

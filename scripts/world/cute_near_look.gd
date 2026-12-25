@@ -1,8 +1,8 @@
 class_name CuteNearLook
 extends RefCounted
 ## Soft stand-ins for the last stepped shapes near the farm: the arch hill's pool, the
-## flooded cave hole, the canyon gate posts and the smallest clutter. Cute look only, and
-## only drawn: what stops a rover, the pads and the scatter's places stay as they are.
+## flooded cave hole, the canyon gate posts and the smallest clutter. Only
+## drawn: what stops a rover, the pads and the scatter's places stay as they are.
 
 const MODELS: String = "res://assets/voxels_cute/%s.glb"
 const POST_HEIGHT_M: float = 3.0
@@ -75,8 +75,6 @@ static func _tinted(mesh: Mesh) -> Mesh:
 ## The soft mesh for a kind of small clutter, middle at the origin as the scatter's plain
 ## shapes are; null where the plain shape stays.
 static func scatter_mesh(kind: StringName, height_m: float) -> Mesh:
-	if not CuteLook.enabled():
-		return null
 	var key := StringName("scatter_%s_%.3f" % [kind, height_m])
 	if _meshes.has(key):
 		return _meshes[key]
@@ -100,9 +98,9 @@ static func _drawn(mesh: Mesh, called: String) -> MeshInstance3D:
 	return drawing
 
 
-## Dresses `post` as one soft pillar. False when the plain look's boxes are wanted.
+## Dresses `post` as one soft pillar. False when its model is missing, and the boxes are wanted.
 static func add_post(post: Node3D, height: float) -> bool:
-	var mesh: Mesh = mesh_of(&"cute_banded_post") if CuteLook.enabled() else null
+	var mesh: Mesh = mesh_of(&"cute_banded_post")
 	if mesh == null:
 		return false
 	var drawing: MeshInstance3D = _drawn(mesh, "SoftPost")
@@ -115,7 +113,7 @@ static func add_post(post: Node3D, height: float) -> bool:
 static func dress_sinkhole(world: Node3D) -> void:
 	var rim := world.get_node_or_null("SinkholeRim") as Node3D
 	var hollow := world.get_node_or_null("SinkholeHollow") as Node3D
-	if rim == null or hollow == null or world.has_node("SoftSinkhole") or not CuteLook.enabled():
+	if rim == null or hollow == null or world.has_node("SoftSinkhole"):
 		return
 	rim.visible = false
 	hollow.visible = false
@@ -315,7 +313,7 @@ static func _pond_crest_m(gust: Vector2) -> float:
 	return 0.36 + 0.3 * gust.y
 
 
-## Smooth water and the sandy bank round it, for Ford in the cute look.
+## Smooth water and the sandy bank round it, for Ford.
 static func add_pool(parent: Node3D) -> void:
 	var shore: PackedFloat32Array = shoreline()
 	# Both ends of the wrap sample the same wind field. Hold it along each spoke.
