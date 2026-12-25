@@ -53,6 +53,8 @@ void fragment() {
 """
 
 static var _meshes: Dictionary[StringName, Mesh] = {}
+static var _water_look: ShaderMaterial
+static var _sand_look: StandardMaterial3D
 
 
 ## The single mesh of one of this look's own models, or null when it is missing.
@@ -172,7 +174,9 @@ static func _spring(at: Vector3) -> MeshInstance3D:
 		var from_m: float = out - shore[turn]
 		var tint: Color = WET.lerp(SAND.lerp(GROUND, 0.22), smoothstep(-0.05, lerpf(0.14, 0.34, gusts[turn]), from_m))
 		tint = tint.darkened(0.14 * Shore.wind(spot * 2.6 + middle))
-		tint.a = 1.0 - smoothstep(0.62, 1.0, share + 0.3 * (Shore.wind(spot * 2.0 + Vector2(8, 2)) - 0.5) * smoothstep(0.4, 0.8, share))
+		# The sand thins out in patches, and all of it is gone at the outer edge.
+		var patchy: float = smoothstep(0.4, 0.8, share) * (1.0 - smoothstep(0.8, 1.0, share))
+		tint.a = 1.0 - smoothstep(0.62, 1.0, share + 0.3 * (Shore.wind(spot * 2.0 + Vector2(8, 2)) - 0.5) * patchy)
 		tool.set_color(tint)
 		tool.add_vertex(Vector3(spot.x, _spring_m(middle + spot, share, sheet, gusts[turn]) - at.y, spot.y)))
 	bank.surface_set_material(0, _sand())
@@ -217,23 +221,24 @@ static func _spring(at: Vector3) -> MeshInstance3D:
 	return spring
 
 
-## The rippling look of still water.
+## The rippling look of still water, one for the ford and the spring.
 static func _water() -> ShaderMaterial:
-	var ripple := Shader.new()
-	ripple.code = WATER_CODE
-	var look := ShaderMaterial.new()
-	look.shader = ripple
-	return look
+	if _water_look == null:
+		_water_look = ShaderMaterial.new()
+		_water_look.shader = Shader.new()
+		_water_look.shader.code = WATER_CODE
+	return _water_look
 
 
-## A bank's sand, which thins out into the ground.
+## A bank's sand, which thins out into the ground. Both banks share it.
 static func _sand() -> StandardMaterial3D:
-	var sand := StandardMaterial3D.new()
-	sand.vertex_color_use_as_albedo = true
-	sand.vertex_color_is_srgb = true
-	sand.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sand.roughness = 1.0
-	return sand
+	if _sand_look == null:
+		_sand_look = StandardMaterial3D.new()
+		_sand_look.vertex_color_use_as_albedo = true
+		_sand_look.vertex_color_is_srgb = true
+		_sand_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sand_look.roughness = 1.0
+	return _sand_look
 
 
 ## The height of the drawn ground: the same triangles as TerrainGround's.

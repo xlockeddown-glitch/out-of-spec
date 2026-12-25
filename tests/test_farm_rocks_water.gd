@@ -5,12 +5,19 @@ extends RefCounted
 const SEEDS: Array[int] = [0, 1, 3, 5, 7, 357]
 ## How far a boulder may be drawn past its solid.
 const MARGIN_M: float = 0.02
-## The old boulder models and the old sinkhole model together, in triangles.
+## The old boulder models' triangles and draws.
 const OLD_ROCK_TRIANGLES: int = 11516
 const OLD_ROCK_DRAWS: int = 11
 const SPRING_TRIANGLES: int = 5000
 const SPRING_DRAWS: int = 3
+## What the old boulders (11 draws, 11536 triangles) and the old sinkhole model (1 draw, 4896)
+## took together. The new ones together must stay inside it, with nothing on top.
+const OLD_TOGETHER := Vector2i(12, 16432)
 const HAZE_TRIANGLES: int = 40
+## The gate took 2 draws and 3986 triangles before its haze was drawn anew, which may take 40 more.
+const GATE_LIMIT := Vector2i(2, 4026)
+## Burrow End took this many before its panes, which must not add any.
+const BURROW_LIMIT := Vector2i(18, 17098)
 const STRAIGHT_M: float = 1.0
 ## Closer to a chord than this and the edge between its ends looks ruled.
 const RULED_M: float = 0.02
@@ -55,10 +62,21 @@ func test_boulders_stand_in_the_ground_inside_their_solids() -> String:
 				if not solid.grow(MARGIN_M).has_point(Vector3(p.x, maxf(p.y, solid.position.y), p.z)):
 					problem = "%s is drawn past its solid at %s" % [id, p]
 				# Every way out from the middle, the foot must end under the ground.
-				var way: int = roundi(Vector2(p.x, p.z).angle() / TAU * 16.0)
+				var way: int = posmod(roundi(Vector2(p.x, p.z).angle() / TAU * 16.0), 16)
 				var clear: float = height + p.y - CuteNearLook._ground_m(at + Vector2(p.x, p.z))
 				var known: Vector2 = spokes.get(way, Vector2(INF, 0.0))
 				spokes[way] = Vector2(minf(known.x, clear), 0.0)
+			if spokes.size() != 16:
+				problem = "%s has points on %d of 16 ways out" % [id, spokes.size()]
+			# And the foot's own edge is under the ground at every point of it.
+			var edge: PackedVector3Array = _open_edge(drawing.mesh)
+			if edge.size() < 100:
+				problem = "%s has a foot of only %d points" % [id, edge.size()]
+			for raw: Vector3 in edge:
+				var p: Vector3 = pose * raw
+				var over: float = height + p.y - CuteNearLook._ground_m(at + Vector2(p.x, p.z))
+				if over > -0.05:
+					problem = "The foot of %s is %.2f m over the ground at %s on seed %d" % [id, over, p, value]
 			for way: int in spokes:
 				if spokes[way].x > -0.05:
 					problem = "%s hangs %.2f m over the ground on seed %d" % [id, spokes[way].x, value]
@@ -69,7 +87,7 @@ func test_boulders_stand_in_the_ground_inside_their_solids() -> String:
 	return problem
 
 
-## Mined out it goes, and it shrinks with each hit, as the old model did.
+## The drawn rock hangs in the old model's slot, once, and nothing else in the slot shows.
 func test_boulders_keep_their_own_model_slot() -> String:
 	var rocks: Node3D = _rocks()
 	var problem: String = ""
@@ -84,6 +102,36 @@ func test_boulders_keep_their_own_model_slot() -> String:
 			problem = "%s was dressed twice" % id
 	rocks.get_parent().queue_free()
 	return problem
+
+
+## Mined out it goes, and it shrinks with each hit, as the old model did.
+func test_boulders_shrink_with_each_hit_and_go() -> String:
+	var saved: Dictionary[StringName, int] = GameState.boulder_hits.duplicate()
+	GameState.boulder_hits.clear()
+	var rocks: Node3D = _rocks()
+	var problem: String = ""
+	var scales: Array[float] = [1.0, 0.94, 0.88, 0.82, 0.76]
+	for id: StringName in FarmBoulders.ROCKS:
+		var drawing := rocks.get_node("%s/Model/Layers" % id) as MeshInstance3D
+		for hits: int in 6:
+			GameState.boulder_hits[id] = hits
+			GameState.boulders_changed.emit()
+			if drawing.is_visible_in_tree() != (hits < 5):
+				problem = "%s is drawn wrongly after %d hits" % [id, hits]
+			if hits < 5 and absf(drawing.global_basis.get_scale().y - scales[hits]) > 0.001:
+				problem = "%s is %.3f of its size after %d hits" % [id, drawing.global_basis.get_scale().y, hits]
+	rocks.get_parent().free()
+	GameState.boulder_hits = saved
+	GameState.boulders_changed.emit()
+	return problem
+
+
+func test_a_boulder_is_built_for_the_size_of_its_solid() -> String:
+	var small: ArrayMesh = FarmBoulderLook.mesh_of(&"RockD", Vector3(3, 3, 3))
+	if FarmBoulderLook.mesh_of(&"RockD", Vector3(3, 3, 3)) != small:
+		return "The same rock was built twice"
+	var tall: float = FarmBoulderLook.mesh_of(&"RockD", Vector3(3, 6, 3)).get_aabb().end.y
+	return "" if absf(tall - 6.0) < 0.2 else "A rock for a 6 m solid is %.2f m high" % tall
 
 
 func test_solids_are_the_old_ones() -> String:
@@ -129,6 +177,77 @@ func test_the_spring_has_no_ruled_edge() -> String:
 	return ""
 
 
+## The sand is gone at its outer edge, unevenly before it, and nothing lies beyond it.
+func test_the_spring_thins_out_and_keeps_the_way_round_clear() -> String:
+	var saved: int = GameState.world_seed
+	var problem: String = ""
+	for value: int in SEEDS:
+		GameState.world_seed = value
+		var world: Node3D = _spring_world()
+		var spring := world.get_node("SoftSinkhole") as MeshInstance3D
+		var found: String = _spring_problem(spring)
+		if problem == "" and found != "":
+			problem = "%s on seed %d" % [found, value]
+		world.free()
+	GameState.world_seed = saved
+	return problem
+
+
+func _spring_problem(spring: MeshInstance3D) -> String:
+	var pieces: Array[Node] = [spring]
+	pieces.append_array(spring.find_children("*", "", true, false))
+	if not spring.has_node("SpringStones") or not spring.has_node("Water"):
+		return "The spring has lost its stones or its water"
+	for one: Node in pieces:
+		if one is CollisionObject3D or one is CollisionShape3D:
+			return "%s is a solid" % one.name
+		var piece := one as MeshInstance3D
+		if piece == null:
+			continue
+		# The old rim's radius. The way round the sinkhole starts there.
+		var pose: Transform3D = Transform3D.IDENTITY if piece == spring else piece.transform
+		for surface: int in piece.mesh.get_surface_count():
+			for raw: Vector3 in piece.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				var p: Vector3 = pose * raw
+				if Vector2(p.x, p.z).length() > 2.601:
+					return "%s reaches %.2f m out" % [piece.name, Vector2(p.x, p.z).length()]
+	var arrays: Array = spring.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var alphas: Dictionary[Vector3, float] = {}
+	for i: int in points.size():
+		alphas[points[i]] = tints[i].a
+	var outer := Vector2(INF, 0.0)
+	var before := Vector2(INF, 0.0)
+	for spoke: PackedVector3Array in _spokes(PackedVector3Array(alphas.keys())):
+		var last: Vector3 = spoke[spoke.size() - 1]
+		var next: Vector3 = spoke[spoke.size() - 2]
+		if alphas[last] > 0.001:
+			return "The bank's outer edge still covers %.2f" % alphas[last]
+		outer = Vector2(minf(outer.x, Vector2(last.x, last.z).length()), maxf(outer.y, Vector2(last.x, last.z).length()))
+		before = Vector2(minf(before.x, alphas[next]), maxf(before.y, alphas[next]))
+	if outer.y - outer.x < 0.2:
+		return "The bank's outer edge is a circle, %.2f to %.2f m out" % [outer.x, outer.y]
+	if before.y - before.x < 0.15:
+		return "The bank thins out evenly, %.2f to %.2f" % [before.x, before.y]
+	return ""
+
+
+func test_the_spring_and_the_ford_share_their_paints() -> String:
+	var world: Node3D = _spring_world()
+	var ford := Node3D.new()
+	CuteNearLook.add_pool(ford)
+	var spring := world.get_node("SoftSinkhole") as MeshInstance3D
+	var problem: String = ""
+	if (spring.get_node("Water") as MeshInstance3D).get_active_material(0) != (ford.get_node("Water") as MeshInstance3D).get_active_material(0):
+		problem = "The water has two paints"
+	elif spring.get_active_material(0) != (ford.get_node("Bank") as MeshInstance3D).get_active_material(0):
+		problem = "The sand has two paints"
+	world.free()
+	ford.free()
+	return problem
+
+
 ## The measure itself finds a ruled edge.
 func test_a_square_edge_counts_as_straight() -> String:
 	var square := PackedVector2Array()
@@ -162,6 +281,57 @@ func test_the_haze_is_thin_where_people_walk() -> String:
 	return problem
 
 
+## The haze fades out at both sides, and is thin at every height up to a walker's, not only at its corners.
+func test_the_haze_has_soft_sides_and_stays_thin_up_to_a_walkers_height() -> String:
+	var gate: Node3D = RoadLandmarks.valles()
+	var haze := gate.find_child("Haze", true, false) as MeshInstance3D
+	var pose: Transform3D = Transform3D(Basis.IDENTITY, GameState.VALLES_PAD) * gate.transform * haze.transform
+	var arrays: Array = haze.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var indices := PackedInt32Array()
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		indices = arrays[Mesh.ARRAY_INDEX]
+	else:
+		indices = PackedInt32Array(range(points.size()))
+	gate.free()
+	# Each height's two ends, along the way the haze is wide.
+	var across := Vector3(0.707107, 0, -0.707107)
+	var ends: Dictionary[int, Vector4] = {}
+	for i: int in points.size():
+		var row: int = roundi(points[i].y * 100.0)
+		var along: float = points[i].dot(across)
+		var known: Vector4 = ends.get(row, Vector4(INF, 0.0, -INF, 0.0))
+		if along < known.x:
+			known = Vector4(along, tints[i].a, known.z, known.w)
+		if along > known.z:
+			known = Vector4(known.x, known.y, along, tints[i].a)
+		ends[row] = known
+	for row: int in ends:
+		if ends[row].z - ends[row].x < 1.0 or ends[row].y > 0.001 or ends[row].w > 0.001:
+			return "The haze ends in a line at its side: %s" % ends[row]
+	var low: float = INF
+	var tried: int = 0
+	for corner: int in range(0, indices.size(), 3):
+		for a: int in 17:
+			for b: int in 17 - a:
+				var share := Vector3(a, b, 16 - a - b) / 16.0
+				var p := Vector3.ZERO
+				var cover: float = 0.0
+				for k: int in 3:
+					p += pose * points[indices[corner + k]] * share[k]
+					cover += tints[indices[corner + k]].a * share[k]
+				var up: float = p.y - CuteNearLook._ground_m(Vector2(p.x, p.z))
+				low = minf(low, up)
+				if up <= WALKER_M:
+					tried += 1
+					if cover > THIN:
+						return "The haze covers %.2f of a walker, %.2f m over the ground" % [cover, up]
+	if low < 0.0 or low > 0.1:
+		return "The haze starts %.2f m over the ground" % low
+	return "" if tried > 100 else "Only %d points of the haze were at a walker's height" % tried
+
+
 func test_only_the_house_outside_wears_the_deep_panes() -> String:
 	var house: Node3D = BurrowEndDoor.build()
 	var panes: int = 0
@@ -177,31 +347,109 @@ func test_only_the_house_outside_wears_the_deep_panes() -> String:
 	return problem if panes > 0 else "The house has no panes"
 
 
+## The house's glass is laid on a copy: the shared model, its paint and every other piece stay as they were.
+func test_the_deep_panes_leave_the_shared_model_alone() -> String:
+	var paint: StandardMaterial3D = BurrowEndDoor.pane_paint()
+	if not paint.albedo_color.is_equal_approx(BurrowEndDoor.PANE) or paint.albedo_texture != null or paint.next_pass != null:
+		return "The plain glass has changed"
+	var house: Node3D = BurrowEndDoor.build()
+	var problem: String = _pane_problem(house.find_child("Shell", true, false) as Node3D)
+	house.free()
+	if problem != "":
+		return problem
+	var room: Dictionary[String, int] = {"house": 1, "porch": 1, "bay": 1, "shell": 0}
+	for id: String in room:
+		var prop: Node3D = BurrowEndProps.make(id)
+		var panes: int = 0
+		for one: Node in prop.find_children("*", "MeshInstance3D", true, false):
+			var piece := one as MeshInstance3D
+			for surface: int in piece.mesh.get_surface_count():
+				panes += int(piece.get_active_material(surface) == paint)
+				if piece.get_active_material(surface) == BurrowEndDoor.house_glass():
+					problem = "The shared %s wears the house's glass" % id
+		if panes != room[id]:
+			problem = "The shared %s has %d plain panes" % [id, panes]
+		prop.free()
+	return problem
+
+
+## Each piece of the house against the same piece fresh from the shared model.
+func _pane_problem(shell: Node3D) -> String:
+	var fresh: Node3D = BurrowEndProps.make("house")
+	var problem: String = ""
+	for one: Node in fresh.find_children("*", "MeshInstance3D", true, false):
+		var old: Mesh = (one as MeshInstance3D).mesh
+		var piece := shell.get_node_or_null(fresh.get_path_to(one)) as MeshInstance3D
+		if piece == null or piece.mesh.get_surface_count() != old.get_surface_count():
+			problem = "%s has other surfaces than the model" % one.name
+			continue
+		var rest: Array[Material] = []
+		var glass: int = 0
+		for surface: int in old.get_surface_count():
+			if old.surface_get_material(surface) == BurrowEndDoor.pane_paint():
+				glass += 1
+				var plain: Array = old.surface_get_arrays(surface)
+				var last: int = piece.mesh.get_surface_count() - 1
+				var laid: Array = piece.mesh.surface_get_arrays(last)
+				var spots := PackedVector2Array()
+				if laid[Mesh.ARRAY_TEX_UV] != null:
+					spots = laid[Mesh.ARRAY_TEX_UV]
+				var box := Rect2(spots[0] if spots.size() > 0 else Vector2.ZERO, Vector2.ZERO)
+				for spot: Vector2 in spots:
+					box = box.expand(spot)
+				if piece.mesh == old:
+					problem = "The panes are laid on the shared mesh"
+				elif laid[Mesh.ARRAY_VERTEX] != plain[Mesh.ARRAY_VERTEX]:
+					problem = "The panes have moved"
+				elif spots.size() != (laid[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() or box.size.x < 0.5 or box.size.y < 0.5:
+					problem = "The picture is not laid over the panes: %s" % box
+			else:
+				rest.append((one as MeshInstance3D).get_active_material(surface))
+		if glass > 1:
+			problem = "%s has %d surfaces of glass, and only one gets the deep panes" % [one.name, glass]
+		for surface: int in rest.size():
+			if piece.get_active_material(surface) != rest[surface]:
+				problem = "Surface %d of %s has another paint" % [surface, one.name]
+	fresh.free()
+	return problem
+
+
 func test_no_bare_boxes_and_inside_the_budget() -> String:
 	var rocks: Node3D = _rocks()
 	var world: Node3D = _spring_world()
 	var gate: Node3D = RoadLandmarks.valles()
-	var problem: String = ""
+	var burrow: Node3D = BurrowEndDoor.build()
+	var problems := PackedStringArray()
 	var spent: Array[Vector2i] = []
-	for root: Node3D in [rocks, world.get_node("SoftSinkhole") as Node3D, gate]:
+	for root: Node3D in [rocks, world.get_node("SoftSinkhole") as Node3D, gate, burrow]:
 		var sum := Vector2i.ZERO
 		for one: Node in root.find_children("*", "GeometryInstance3D", true, false) + [root]:
-			if not one is GeometryInstance3D or not _shown(one as Node3D, root):
+			if not one is GeometryInstance3D or one is Label3D or not _shown(one as Node3D, root):
 				continue
-			if one is CSGShape3D or not one is MeshInstance3D or (one as MeshInstance3D).mesh is PrimitiveMesh:
-				problem = "%s is a bare shape" % one.name
+			# The house's floor slab was a box before, and is one still.
+			var slab: bool = root == burrow and one.get_parent().name == "Floor"
+			if one is CSGShape3D or not one is MeshInstance3D or ((one as MeshInstance3D).mesh is PrimitiveMesh and not slab):
+				problems.append("%s is a bare shape" % one.name)
 				continue
 			var mesh: Mesh = (one as MeshInstance3D).mesh
 			sum += Vector2i(mesh.get_surface_count(), mesh.get_faces().size() / 3)
 		spent.append(sum)
 	if spent[0].x > OLD_ROCK_DRAWS or spent[0].y > OLD_ROCK_TRIANGLES:
-		problem = "The boulders take %d draws and %d triangles" % [spent[0].x, spent[0].y]
+		problems.append("The boulders take %d draws and %d triangles" % [spent[0].x, spent[0].y])
 	if spent[1].x > SPRING_DRAWS or spent[1].y > SPRING_TRIANGLES:
-		problem = "The spring takes %d draws and %d triangles" % [spent[1].x, spent[1].y]
+		problems.append("The spring takes %d draws and %d triangles" % [spent[1].x, spent[1].y])
+	var together: Vector2i = spent[0] + spent[1]
+	if together.x > OLD_TOGETHER.x or together.y > OLD_TOGETHER.y:
+		problems.append("The boulders and the spring together take %d draws and %d triangles" % [together.x, together.y])
+	if spent[2].x > GATE_LIMIT.x or spent[2].y > GATE_LIMIT.y:
+		problems.append("The gate takes %d draws and %d triangles" % [spent[2].x, spent[2].y])
+	if spent[3].x > BURROW_LIMIT.x or spent[3].y > BURROW_LIMIT.y:
+		problems.append("Burrow End takes %d draws and %d triangles" % [spent[3].x, spent[3].y])
 	rocks.get_parent().queue_free()
 	world.free()
 	gate.free()
-	return problem
+	burrow.free()
+	return "; ".join(problems)
 
 
 func _shown(one: Node3D, root: Node3D) -> bool:
@@ -250,6 +498,25 @@ func _along_the_foot(mesh: Mesh) -> PackedVector3Array:
 			for step: int in range(1, 4):
 				foot.append(faces[i].lerp(next, step / 4.0))
 	return foot
+
+
+## Points along every open edge, the corners too: an edge that only one triangle has. The top is closed.
+func _open_edge(mesh: Mesh) -> PackedVector3Array:
+	var uses: Dictionary[String, int] = {}
+	var edges: Dictionary[String, PackedVector3Array] = {}
+	var faces: PackedVector3Array = mesh.get_faces()
+	for i: int in faces.size():
+		var a: Vector3 = faces[i]
+		var b: Vector3 = faces[i - 2 if i % 3 == 2 else i + 1]
+		var key: String = "%s %s" % ([a, b] if a < b else [b, a])
+		uses[key] = uses.get(key, 0) + 1
+		edges[key] = PackedVector3Array([a, b])
+	var points := PackedVector3Array()
+	for key: String in uses:
+		if uses[key] == 1:
+			for step: int in 5:
+				points.append(edges[key][0].lerp(edges[key][1], step / 4.0))
+	return points
 
 
 ## The bank's points on each spoke, from the middle out. The mesh does not keep them in order.

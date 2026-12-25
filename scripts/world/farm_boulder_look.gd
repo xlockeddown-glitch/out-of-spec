@@ -4,8 +4,6 @@ extends RefCounted
 ## chips off the shoulders and a bank of dust round the foot. Only drawn: each one fills the solid it
 ## always had, and the big scatter's rocks keep their own models. Looks are [PLACEHOLDER].
 
-## How far a rock may be drawn past the sides and the top of its solid.
-const MARGIN_M: float = 0.02
 ## The foot runs on this far under the ground at the rock's middle, for the low side of a slope.
 const BURIED_M: float = 0.6
 const AROUND: int = 24
@@ -56,11 +54,12 @@ static func dress(id: StringName, slot: ModelSlot, solid: CollisionShape3D) -> v
 	slot.add_child(drawing)
 
 
-## The rock's mesh, its foot at the origin.
+## The rock's mesh for a solid of this size, its foot at the origin.
 static func mesh_of(id: StringName, size: Vector3) -> ArrayMesh:
-	if not _meshes.has(id):
-		_meshes[id] = _build(id, size)
-	return _meshes[id]
+	var key := StringName("%s %s" % [id, size])
+	if not _meshes.has(key):
+		_meshes[key] = _build(id, size)
+	return _meshes[key]
 
 
 static func _build(id: StringName, size: Vector3) -> ArrayMesh:

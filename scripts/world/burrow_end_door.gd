@@ -242,9 +242,13 @@ static func _glass_house(house: Node3D) -> void:
 	# Only this house's own panes. The room inside keeps the plain glass they share.
 	for one: Node in shell.find_children("*", "MeshInstance3D", true, false):
 		var piece := one as MeshInstance3D
-		for surface: int in piece.mesh.get_surface_count():
-			if piece.mesh.surface_get_material(surface) == pane_paint():
-				piece.mesh = _with_panes(piece.mesh as ArrayMesh, surface)
+		# The plain body's boxes keep the plain glass. The model has one surface of glass.
+		var mesh := piece.mesh as ArrayMesh
+		if mesh == null:
+			continue
+		for surface: int in mesh.get_surface_count():
+			if mesh.surface_get_material(surface) == pane_paint():
+				piece.mesh = _with_panes(mesh, surface)
 				piece.set_surface_override_material(piece.mesh.get_surface_count() - 1, house_glass())
 				break
 
