@@ -4139,7 +4139,7 @@ The game has one look, the cute one. The "Classic look" switch is gone from the 
 
 ## 2026-12-24 - Pucker Lake's words are finished (slice 673)
 
-The Pucker Lake quest line is the first to lose its draft tags. Lines that were already good kept every word; 43 were made shorter, clearer or funnier.
+The Pucker Lake quest line is the first to lose its draft tags. Lines that were already good kept every word; 42 were made shorter, clearer or funnier.
 
 - No key, field, number or fact changed, and the story is the same.
 - `tests/test_pucker_words.gd` keeps the tag out, checks each line's fields, and checks that no hint gives its answer.

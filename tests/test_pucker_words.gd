@@ -11,7 +11,14 @@ const SHARED: Dictionary[String, String] = {
 	"res://data/skills.json": "pucker_lake",
 	"res://data/quest_places.json": "pucker_shore",
 }
-const SCRIPT_FOLDERS: Array[String] = ["res://scripts/ui", "res://scripts/world"]
+const SCRIPT_FOLDERS: Array[String] = ["res://scripts/quest", "res://scripts/ui", "res://scripts/world"]
+## The fact each of these hints is there for: without it the hint sends the player the wrong way.
+const CLUES: Dictionary[String, String] = {
+	"hint_rust_1_8": "ten times",
+	"hint_rust_2": "ten times",
+	"hint_middling": "Lower is sourer",
+	"hint_soaked": "white under an orange skin",
+}
 ## Text that may keep the tag, and why. Nothing else may.
 const MAY_KEEP_TAG: Dictionary[String, String] = {
 	"_note": "for whoever edits the file: numbers still to be tuned",
@@ -203,7 +210,7 @@ func _answers() -> Dictionary[String, Array]:
 	return {
 		"fished": [PuckerCase._with("3+7"), ph],
 		"set": [PuckerCase._with("3+7"), ph],
-		"sours": ["100", "hundred", "Rust"],
+		"sours": ["100", "hundred", "ten times ten", "Rust"],
 		"basket": ["coat", "coated", "rust"],
 		"drops": [str(roundi(PuckerCase.lake_volume_m3()))],
 		"titrated": [PuckerCase.dose_choices()[2], PuckerCase.doubt_choices()[1]],
@@ -214,13 +221,27 @@ func _answers() -> Dictionary[String, Array]:
 	}
 
 
+## A number without the zeros at its end: 3.5 gives 3.50 away as well.
+func _short(number: String) -> String:
+	return number.rstrip("0").trim_suffix(".") if "." in number else number
+
+
 ## Is `answer` in `text` as a whole word or number? 9 is not in 9.5, nor in 19.
 func _says(text: String, answer: String) -> bool:
 	var whole := RegEx.create_from_string("(?i)(?<![\\w.])%s(?!\\w|\\.\\d)" % answer.replace(".", "\\."))
 	return whole.search(text) != null
 
 
+func test_hints_keep_their_clue() -> String:
+	for key: String in CLUES:
+		if not CLUES[key] in PuckerCase.line(key):
+			return "%s lost its clue: %s" % [key, PuckerCase.line(key)]
+	return ""
+
+
 func test_hints_differ_and_never_give_the_answer() -> String:
+	if _short("3.50") != "3.5" or _short("20") != "20":
+		return "The test cannot shorten a number."
 	if not _says("It is 9.", "9") or _says("It is 9.5, or 19.", "9") or not _says("Jar b, then.", "B"):
 		return "The test cannot find an answer in a line."
 	var answers: Dictionary[String, Array] = _answers()
@@ -243,6 +264,6 @@ func test_hints_differ_and_never_give_the_answer() -> String:
 			for answer: String in answers[mark]:
 				if answer == "":
 					return "The answer to %s is empty." % mark
-				if _says(hint, answer):
+				if _says(hint, answer) or _says(hint, _short(answer)):
 					return "The hint %s gives the answer to %s (%s): %s" % [miss, mark, answer, hint]
 	return "" if seen == LISTED_HINTS else "%d hints were read, not %d." % [seen, LISTED_HINTS]
