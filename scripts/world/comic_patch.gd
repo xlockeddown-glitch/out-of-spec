@@ -306,7 +306,7 @@ func set_split(on: bool) -> void:
 	_plain_camera = Camera3D.new()
 	_plain_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_plain_camera.far = VIEW_M
-	_plain_camera.cull_mask = camera.cull_mask & ~MAIN_LAYER
+	_plain_camera.cull_mask = (camera.cull_mask | PLAIN_LAYER) & ~MAIN_LAYER
 	camera.cull_mask &= ~PLAIN_LAYER
 	var cute := camera.get_node_or_null(^"CutePost") as MeshInstance3D
 	if cute != null:
