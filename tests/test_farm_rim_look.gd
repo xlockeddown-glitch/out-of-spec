@@ -128,6 +128,39 @@ func test_shapes_round_the_land() -> String:
 	return ""
 
 
+## Compare the share of each cut across the same farms.
+func test_shape_preferences() -> String:
+	var kinds: Dictionary[StringName, Vector3i] = {}
+	var ordinary := Vector3i.ZERO
+	var small := Vector2i.ZERO
+	var large := Vector2i.ZERO
+	for world_seed: int in SEEDS:
+		for rock: Dictionary in FarmEdges.layout_boulders(world_seed):
+			var kind: StringName = rock["kind"]
+			var slab: int = int(rock["shape"] == 1)
+			var plate: int = int(rock["shape"] == 2)
+			var sample := Vector3i(slab, plate, 1)
+			if kind in [&"basalt_ridge", &"badlands", &"frost_flats"]:
+				kinds[kind] = kinds.get(kind, Vector3i.ZERO) + sample
+			else:
+				ordinary += sample
+			# [PLACEHOLDER] The half width where small flakes become more common.
+			if rock["size"].x < 0.8:
+				small += Vector2i(plate, 1)
+			else:
+				large += Vector2i(plate, 1)
+	if small.x * large.y <= large.x * small.y:
+		return "Small stones have too few plates."
+	for kind: StringName in kinds:
+		var count: Vector3i = kinds[kind]
+		if kind == &"frost_flats":
+			if count.y * ordinary.z <= ordinary.y * count.z:
+				return "The frost has too few plates."
+		elif count.x * ordinary.z <= ordinary.x * count.z:
+			return "Too few standing slabs in %s." % kind
+	return ""
+
+
 ## A different patch of dust at every position.
 class Tint extends TerrainGround:
 	func _apron_colour(at: Vector2) -> Color:
