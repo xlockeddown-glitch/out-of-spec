@@ -13,6 +13,7 @@ const SHRINK_PER_HIT: float = 0.06
 
 
 func _ready() -> void:
+	FarmBoulderLook.dress(name, _model as ModelSlot, _shape)
 	GameState.boulders_changed.connect(_refresh)
 	_refresh()
 
