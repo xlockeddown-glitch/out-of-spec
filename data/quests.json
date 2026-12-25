@@ -1828,103 +1828,103 @@
       "id": "pucker_up", "kind": "story", "giver": "odile", "title": "Pucker Up", "scope": "farm",
       "gates": { "lab_level": 4 },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] There's a lake out here and it needs a second opinion. Mine is that it stings.",
+      "offer_line": "There's a lake out here and it needs a second opinion. Mine is that it stings.",
       "steps": [
-        { "id": "met", "text": "[PLACEHOLDER] Meet Odile Brack at her chair on Pucker Lake's south-east shore.",
+        { "id": "met", "text": "Meet Odile Brack at her chair on Pucker Lake's southeast shore.",
           "check": "state_is", "state": "pucker_stage", "is": ["met", "fished", "set", "q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "fished", "text": "[PLACEHOLDER] Catch one odd fish in Pucker Lake. Odile lets it go again.",
+        { "id": "fished", "text": "Catch one odd fish in Pucker Lake. Odile lets it go again.",
           "check": "state_is", "state": "pucker_stage", "is": ["fished", "set", "q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "set", "text": "[PLACEHOLDER] At Odile's chair, set her pH meter with the right two bottles.",
+        { "id": "set", "text": "At Odile's chair, set her pH meter with the right two bottles.",
           "check": "state_is", "state": "pucker_stage", "is": ["set", "q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "q1", "text": "[PLACEHOLDER] At Odile's chair, tell her the lake's pH.",
+        { "id": "q1", "text": "At Odile's chair, tell her the lake's pH.",
           "check": "state_is", "state": "pucker_stage", "is": ["q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
-      "rewards": { "quest_points": 1, "lab_xp": 40, "phone": "[PLACEHOLDER] The floats are out, on your number. The Commodore has inspected them and has notes." }
+      "rewards": { "quest_points": 1, "lab_xp": 40, "phone": "The floats are out, on your number. The Commodore has inspected them and has notes." }
     },
     {
       "id": "ten_times_sourer", "kind": "story", "giver": "odile", "title": "Ten Times Sourer", "scope": "farm",
       "gates": { "lab_level": 9, "quest_done": "pucker_up" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] Three streams run in. One of them is the culprit. I've been glaring at all three to be fair.",
+      "offer_line": "Three streams run in. One of them is the culprit. I've been glaring at all three to be fair.",
       "steps": [
-        { "id": "flows", "text": "[PLACEHOLDER] On foot, fill a bucket where each stream meets the lake: the Rust in the west, the Clean in the north, the Middling in the east.",
+        { "id": "flows", "text": "On foot, fill a bucket where each stream meets the lake: the Rust in the west, the Clean in the north, the Middling in the east.",
           "check": "state_is", "state": "pucker_stage", "is": ["flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "sours", "text": "[PLACEHOLDER] Dip the pH meter in the same three streams: Rust in the west, Clean in the north, Middling in the east.",
+        { "id": "sours", "text": "Dip the pH meter in the same three streams: Rust in the west, Clean in the north, Middling in the east.",
           "check": "state_is", "state": "pucker_stage", "is": ["sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "culprit", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, tell her which stream brings the acid, and how many times as much.",
+        { "id": "culprit", "text": "At Odile's chair on the southeast shore, tell her which stream brings the most acid, and how many times as much as the next worst.",
           "check": "state_is", "state": "pucker_stage", "is": ["culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "q2", "text": "[PLACEHOLDER] Set the settling pan down by the old mine door, at the lake's west end.",
+        { "id": "q2", "text": "Set the settling pan down by the old mine door, at the lake's west end.",
           "check": "state_is", "state": "pucker_stage", "is": ["q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
-      "rewards": { "quest_points": 1, "lab_xp": 60, "phone": "[PLACEHOLDER] The water's gone a shade less angry. I've changed the board. It took me eleven years to need to." }
+      "rewards": { "quest_points": 1, "lab_xp": 60, "phone": "The water's gone a shade less angry. I've changed the board. It took me eleven years to need to." }
     },
     {
       "id": "the_stone_that_quit", "kind": "story", "giver": "odile", "title": "The Stone That Quit", "scope": "farm",
       "gates": { "lab_level": 16, "quest_done": "ten_times_sourer" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] The colony sent limestone. It worked for a day. Now it just sits there. I know the feeling.",
+      "offer_line": "The colony sent limestone. It worked for a day. Now it just sits there. I know the feeling.",
       "steps": [
-        { "id": "basket", "text": "[PLACEHOLDER] On foot at the Rust Trickle's mouth in the west, weigh the limestone basket in, wait a day or talk to Odile, and weigh it again.",
+        { "id": "basket", "text": "On foot at the Rust Trickle's mouth in the west, weigh the limestone basket in, wait a day or talk to Odile, and weigh it again.",
           "check": "state_is", "state": "pucker_stage", "is": ["basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "why", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, tell her why the basket got heavier.",
+        { "id": "why", "text": "At Odile's chair on the southeast shore, tell her why the basket got heavier.",
           "check": "state_is", "state": "pucker_stage", "is": ["why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "drum", "text": "[PLACEHOLDER] On foot at the Rust Trickle's mouth in the west, build the tumbling drum.",
+        { "id": "drum", "text": "On foot at the Rust Trickle's mouth in the west, build the tumbling drum.",
           "check": "state_is", "state": "pucker_stage", "is": ["drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "q3", "text": "[PLACEHOLDER] Wait a day or talk to Odile, then weigh the drum at the Rust Trickle's mouth.",
+        { "id": "q3", "text": "Wait a day or talk to Odile, then weigh the drum at the Rust Trickle's mouth.",
           "check": "state_is", "state": "pucker_stage", "is": ["q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
-      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "[PLACEHOLDER] Reeds are up by the shore and the drum's turning on the west trickle. It's amber today." }
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "Reeds are up by the shore, and the water's amber today. I've asked the reeds to stay where they are." }
     },
     {
       "id": "how_much_lake", "kind": "story", "giver": "odile", "title": "How Much Lake", "scope": "farm",
       "gates": { "lab_level": 22, "quest_done": "the_stone_that_quit" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] To fix a lake you have to know how much of it there is. I've only ever counted the people in it.",
+      "offer_line": "To fix a lake you have to know how much of it there is. I've only ever counted the people in it.",
       "steps": [
-        { "id": "line", "text": "[PLACEHOLDER] On foot at the sounding place on the east shore, hold the sounding line against the meter stick.",
+        { "id": "line", "text": "On foot at the sounding place on the east shore, hold the sounding line against the meter stick.",
           "check": "state_is", "state": "pucker_stage", "is": ["line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "drops", "text": "[PLACEHOLDER] From the sounding place on the east shore, send the raft to sound all five squares.",
+        { "id": "drops", "text": "From the sounding place on the east shore, send the raft to sound all five squares.",
           "check": "state_is", "state": "pucker_stage", "is": ["drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "volume", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, tell her the lake's volume.",
+        { "id": "volume", "text": "At Odile's chair on the southeast shore, tell her the lake's volume.",
           "check": "state_is", "state": "pucker_stage", "is": ["volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "q4", "text": "[PLACEHOLDER] Five buoys are moored and the number goes up on the hut.",
+        { "id": "q4", "text": "Five buoys are moored and the number goes up on the hut.",
           "check": "state_is", "state": "pucker_stage", "is": ["q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
-      "rewards": { "quest_points": 1, "lab_xp": 90, "phone": "[PLACEHOLDER] Five buoys out and the raft's moored. Nobody's to dive off the raft." }
+      "rewards": { "quest_points": 1, "lab_xp": 90, "phone": "We have five buoys and a raft now. They're for looking at." }
     },
     {
       "id": "one_drop_at_a_time", "kind": "story", "giver": "odile", "title": "One Drop at a Time", "scope": "farm",
       "gates": { "lab_level": 28, "quest_done": "how_much_lake" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] The Commodore wants to know what happens to him. So do I, frankly.",
+      "offer_line": "The Commodore wants to know what happens to him. So do I, frankly.",
       "steps": [
-        { "id": "titrated", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, drip base into a jar of lake until it reaches pH 7.",
+        { "id": "titrated", "text": "At Odile's chair on the southeast shore, drip base into a jar of lake until it reaches pH 7.",
           "check": "state_is", "state": "pucker_stage", "is": ["titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "dosed", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, tell her how much limestone powder the lake needs, and how sure you are.",
+        { "id": "dosed", "text": "At Odile's chair on the southeast shore, tell her how much limestone powder the lake needs, and how sure you are.",
           "check": "state_is", "state": "pucker_stage", "is": ["dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "refuge", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, choose where the sour fish will live for good.",
+        { "id": "refuge", "text": "At Odile's chair on the southeast shore, choose where the sour fish will live for good.",
           "check": "state_is", "state": "pucker_stage", "is": ["refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "q5", "text": "[PLACEHOLDER] Guess at Odile's chair, then go on foot to the sounding place on the east shore and send out the first half.",
+        { "id": "q5", "text": "Guess at Odile's chair, then go on foot to the sounding place on the east shore and send out the first half of the powder.",
           "check": "state_is", "state": "pucker_stage", "is": ["q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
-      "rewards": { "quest_points": 1, "lab_xp": 110, "phone": "[PLACEHOLDER] Half's in, and the lake's gone turquoise. The Commodore is pretending not to look." }
+      "rewards": { "quest_points": 1, "lab_xp": 110, "phone": "Half's in, and the lake's gone turquoise. The Commodore is pretending not to look." }
     },
     {
       "id": "fan_nine", "kind": "story", "giver": "odile", "title": "Fan Nine", "scope": "farm",
       "gates": { "lab_level": 34, "quest_done": "one_drop_at_a_time" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] The drum's eating twice the stone it did. Then twice that. Something upstairs is getting worse.",
+      "offer_line": "The drum ate twice as much stone as before. Then twice that. Something upstream is getting worse.",
       "steps": [
-        { "id": "log", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, read the stone log and say how long a full hopper lasts now.",
+        { "id": "log", "text": "At Odile's chair on the southeast shore, read the stone log and say how long a full hopper lasts now.",
           "check": "state_is", "state": "pucker_stage", "is": ["log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "drains", "text": "[PLACEHOLDER] Walk to the stone headwall on Pucker Lake's west shore and measure all three old drains.",
+        { "id": "drains", "text": "Walk to the stone headwall on Pucker Lake's west shore and measure all three old drains.",
           "check": "state_is", "state": "pucker_stage", "is": ["drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "door", "text": "[PLACEHOLDER] At Odile's chair, say which drain is really the sourest.",
+        { "id": "door", "text": "At Odile's chair, say which drain is really the sourest.",
           "check": "state_is", "state": "pucker_stage", "is": ["door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "q6", "text": "[PLACEHOLDER] At the headwall's open door, on foot, switch off Fan 9 and then shut the water gate.",
+        { "id": "q6", "text": "At the headwall's open door, on foot, switch off Fan 9 and then shut the water gate.",
           "check": "state_is", "state": "pucker_stage", "is": ["q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
-      "rewards": { "quest_points": 1, "lab_xp": 130, "phone": "[PLACEHOLDER] Fan's off and the water's back over the rock. The drum can eat like a normal drum again." }
+      "rewards": { "quest_points": 1, "lab_xp": 130, "phone": "Fan's off and the water's back over the rock. The drum can eat like a normal drum again." }
     },
     {
       "id": "bring_a_poncho", "kind": "story", "giver": "hester", "title": "Bring a Poncho", "scope": "farm",
@@ -2060,20 +2060,20 @@
       "id": "opening_day", "kind": "story", "giver": "odile", "title": "Opening Day", "scope": "farm",
       "gates": { "lab_level": 40, "quest_done": "fan_nine" },
       "offer": { "when": "always" },
-      "offer_line": "[PLACEHOLDER] I've washed the towels. All forty. I'd like somebody to need one.",
+      "offer_line": "I've washed the towels. All forty. I'd like somebody to need one.",
       "steps": [
-        { "id": "jars", "text": "[PLACEHOLDER] At Odile's chair on Pucker Lake's southeast shore, pick the jar a trout could live in.",
+        { "id": "jars", "text": "At Odile's chair on Pucker Lake's southeast shore, pick the jar a trout could live in.",
           "check": "state_is", "state": "pucker_stage", "is": ["jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "poured", "text": "[PLACEHOLDER] On foot at the dock end of the shore, pour four fifths of the lime. Then take a second look with the tube at Odile's chair.",
+        { "id": "poured", "text": "On foot at the dock end of the shore, pour four fifths of the lime. Then test a fresh jar at Odile's chair.",
           "check": "state_is", "state": "pucker_stage", "is": ["poured", "clear", "stocked", "q7"] },
-        { "id": "clear", "text": "[PLACEHOLDER] At Odile's chair, work out how much more lime the lake needs.",
+        { "id": "clear", "text": "At Odile's chair, work out how much more lime the lake needs.",
           "check": "state_is", "state": "pucker_stage", "is": ["clear", "stocked", "q7"] },
-        { "id": "stocked", "text": "[PLACEHOLDER] Walk to the dock end of the shore and let the young trout out of the crate.",
+        { "id": "stocked", "text": "Walk to the dock end of the shore and let the young trout out of the crate.",
           "check": "state_is", "state": "pucker_stage", "is": ["stocked", "q7"] },
-        { "id": "q7", "text": "[PLACEHOLDER] Talk to Odile at her chair to open the lake.",
+        { "id": "q7", "text": "Talk to Odile at her chair to open the lake.",
           "check": "state_is", "state": "pucker_stage", "is": ["q7"] }
       ],
-      "rewards": { "quest_points": 1, "lab_xp": 150, "decor": "decor_lifeguard_chair", "phone": "[PLACEHOLDER] Pucker Lake is open. There's a lifeguard chair for the dome. Mind the ceiling." }
+      "rewards": { "quest_points": 1, "lab_xp": 150, "decor": "decor_lifeguard_chair", "phone": "There's a lifeguard chair for the dome. Mind the ceiling." }
     }
   ],
   "keepsakes": [

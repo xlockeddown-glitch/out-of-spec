@@ -4136,3 +4136,12 @@ The game has one look, the cute one. The "Classic look" switch is gone from the 
 - Nothing new is made or tested for the plain look. Tests run once, in the cute look.
 - `cute_look=0` on the command line still draws the plain look while its code is taken out in slices of its own.
 - "Reduced effects" stays. It is about comfort and speed, not style.
+
+## 2026-12-24 - Pucker Lake's words are finished (slice 673)
+
+The Pucker Lake quest line is the first to lose its draft tags. Lines that were already good kept every word; 43 were made shorter, clearer or funnier.
+
+- No key, field, number or fact changed, and the story is the same.
+- `tests/test_pucker_words.gd` keeps the tag out, checks each line's fields, and checks that no hint gives its answer.
+- Notes about tuning numbers in `data/pucker.json` keep the tag, because those numbers are still open. The player never sees them.
+- Odile's everyday talk in `data/character_odile.json` is still a draft, for a later slice.
