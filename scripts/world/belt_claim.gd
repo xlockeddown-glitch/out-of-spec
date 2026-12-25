@@ -17,9 +17,10 @@ const CLAIM_ROCK := Color(0.52, 0.49, 0.47)
 const WORN_EDGE := Color(0.76, 0.71, 0.65)
 const WORN_PITS: Array[Vector3] = [Vector3(-0.95, -0.62, 0.24), Vector3(0.72, 0.95, 0.17), Vector3(-1.02, 0.30, 0.16)]
 const PIT_SIDES := 18
-## A pit from its middle out: how far (radii), how high over the stone (m), how its wall leans, how pale it is.
-const PIT_FORM: Array[Vector4] = [Vector4(0.02, 0.010, 0.0, 0.10), Vector4(0.50, 0.012, -0.25, 0.10), Vector4(0.78, 0.028, -0.75, 0.38),
-	Vector4(0.98, 0.038, -0.10, 0.85), Vector4(1.18, 0.026, 0.30, 0.62), Vector4(1.60, -0.04, 0.20, 0.46)]
+## A pit from its middle out: how far (radii), how high over the stone (m; under 0.02, so
+## that a beacon on the stone still stands clear), how its wall leans, how pale it is.
+const PIT_FORM: Array[Vector4] = [Vector4(0.02, 0.006, 0.0, 0.10), Vector4(0.50, 0.007, -0.25, 0.10), Vector4(0.78, 0.013, -0.75, 0.38),
+	Vector4(0.98, 0.016, -0.10, 0.85), Vector4(1.18, 0.012, 0.30, 0.62), Vector4(1.60, -0.04, 0.20, 0.46)]
 static var _worn: Dictionary[ArrayMesh, ArrayMesh] = {}
 ## The committed ore chunk (10 x 8 x 10 voxels) and its voxel size: about 0.8 m across.
 const ORE_CHUNK_PATH: String = "res://assets/voxels/zone_belt_ore_chunk.glb"

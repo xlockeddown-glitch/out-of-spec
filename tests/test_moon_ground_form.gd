@@ -63,13 +63,16 @@ class Laid:
 	var index: PackedInt32Array
 	var of_ground := PackedByteArray()
 
-	func _init(mesh: ArrayMesh) -> void:
+	func _init(mesh: ArrayMesh, all_ground: bool = false) -> void:
 		var parts: Array = mesh.surface_get_arrays(0)
 		points = parts[Mesh.ARRAY_VERTEX]
 		normals = parts[Mesh.ARRAY_NORMAL]
 		tints = parts[Mesh.ARRAY_COLOR]
 		index = parts[Mesh.ARRAY_INDEX]
 		of_ground.resize(points.size())
+		if all_ground:
+			of_ground.fill(1)
+			return
 		# The ground is all that hangs together with its point nearest the middle; each stone is a piece of its own.
 		var first: int = 0
 		for i: int in points.size():
@@ -207,8 +210,9 @@ func test_craters() -> String:
 
 
 ## What is wrong with the light of the hollow at `bowl` (x, z, radius), or nothing. `rim` and `walls` are how much
-## brighter the rim is than the ground outside, and the lit wall than the one in shade.
-func _bowl(skin: Laid, bowl: Vector3, sun: Vector3, rim: float, walls: float, low: float = -INF) -> String:
+## brighter the rim is than the ground outside, and the lit wall than the one in shade. `outer` has the ground outside,
+## where that is a skin of its own.
+func _bowl(skin: Laid, bowl: Vector3, sun: Vector3, rim: float, walls: float, low: float = -INF, outer: Laid = null) -> String:
 	var toward := Vector2(sun.x, sun.z).normalized()
 	var at_rim := Vector2.ZERO
 	var outside := Vector2.ZERO
@@ -222,13 +226,17 @@ func _bowl(skin: Laid, bowl: Vector3, sun: Vector3, rim: float, walls: float, lo
 		var one := Vector2(skin.light(i, sun), 1.0)
 		if off > 0.95 and off < 1.12:
 			at_rim += Vector2(skin.tints[i].get_luminance(), 1.0)
-		elif off > 1.8:
+		elif off > 1.8 and outer == null:
 			outside += Vector2(skin.tints[i].get_luminance(), 1.0)
 		elif off > 0.6 and off < 0.88:
 			if at.normalized().dot(toward) > 0.75:
 				shaded += one
 			elif at.normalized().dot(toward) < -0.75:
 				lit += one
+	if outer != null:
+		for i: int in outer.near(bowl.x, bowl.y, bowl.z * 2.4):
+			if outer.points[i].y > low and Vector2(outer.points[i].x - bowl.x, outer.points[i].z - bowl.y).length() > bowl.z * 1.8:
+				outside += Vector2(outer.tints[i].get_luminance(), 1.0)
 	if at_rim.y < 8.0 or outside.y < 8.0 or shaded.y < 3.0 or lit.y < 3.0:
 		return "too few points round the hollow at %s" % bowl
 	if at_rim.x / at_rim.y < outside.x / outside.y + rim:
@@ -306,7 +314,7 @@ func test_faces_and_normals() -> String:
 		meshes["deimos %d" % world_seed] = _hub(MoonGround.DEIMOS, world_seed)
 		meshes["phobos %d" % world_seed] = _hub(MoonGround.PHOBOS, world_seed)
 	for rock: String in OWN_HEIGHTS:
-		meshes[rock] = OwnMoonGround.mesh(rock)
+		meshes[rock] = OwnMoonGround.dents(rock)
 	var stone: Node3D = BeltClaim.rock_for(Vector3(4.0, 1.0, -2.0), 1)
 	meshes["claim pits"] = (stone.get_node("Pits") as MeshInstance3D).mesh as ArrayMesh
 	stone.free()
@@ -355,43 +363,59 @@ func test_own_moon_keeps_its_shape() -> String:
 		ground.free()
 		if why != "":
 			return why
-		# What is drawn lies on what is walked on. The points put into the hollows (after the skin's own 73 rings of
-		# 120) lie on the skin's flat triangles, so they may cut across a rough place.
-		var drawn: PackedVector3Array = Laid.new(OwnMoonGround.mesh(rock)).points
-		for i: int in drawn.size():
-			var p: Vector3 = drawn[i]
-			if Vector2(p.x, p.z).length() < 14.0 and p.y > 0.0:
-				var gap: float = absf(p.y - OwnMoonGround.height(rock, Vector2(p.x, p.z)))
-				if gap > (0.001 if i < 73 * 120 else 0.10):
-					return "%s is drawn %.3f m off its ground at %s." % [rock, gap, p]
+		# What is drawn lies on what is walked on. The hollows' own skin follows the rock's flat triangles, so it may cut
+		# across a rough place.
+		var lifted: float = OwnMoonDents.PROUD_M
+		for drawn: ArrayMesh in [OwnMoonGround.mesh(rock), OwnMoonGround.dents(rock)]:
+			var on_rock: bool = drawn == OwnMoonGround.mesh(rock)
+			for p: Vector3 in Laid.new(drawn).points:
+				if Vector2(p.x, p.z).length() < 14.0 and p.y > 0.0:
+					var gap: float = absf(p.y - OwnMoonGround.height(rock, Vector2(p.x, p.z)))
+					if gap > (0.001 if on_rock else 0.10 + lifted):
+						return "%s is drawn %.3f m off its ground at %s." % [rock, gap, p]
 	return ""
 
 
 func test_own_moon_hollows() -> String:
 	for rock: String in OWN_HEIGHTS:
-		var skin := Laid.new(OwnMoonGround.mesh(rock))
+		var skin := Laid.new(OwnMoonGround.dents(rock), true)
+		var outer := Laid.new(OwnMoonGround.mesh(rock))
 		# The snowball is almost white already, so its rims can be only a touch paler.
 		var paler: float = 0.002 if rock == "snowball" else 0.02
 		for hollow: Array in OwnMoonGround.shape_of(rock)["hollows"]:
 			var at: Vector2 = hollow[0]
-			var why: String = _bowl(skin, Vector3(at.x, at.y, hollow[1]), OWN_SUN, paler, 0.08, -4.5)
+			var why: String = _bowl(skin, Vector3(at.x, at.y, hollow[1]), OWN_SUN, paler, 0.08, -4.5, outer)
 			if why != "":
 				return "%s: %s" % [rock, why]
 	return ""
 
 
-## The cave floor is clear ice and frost, not one gray.
+## The cave floor is clear ice and frost, not one gray, and has form for the light.
 func test_cave_floor() -> String:
 	var skin := Laid.new(_cave())
 	var lights: Array[float] = []
+	var blues: Array[float] = []  # how much of the color is blue: clear ice is deep, frost is pale
+	var leans: Array[float] = []
 	for i: int in skin.points.size():
 		var p: Vector3 = skin.points[i]
 		if skin.of_ground[i] == 1 and absf(p.x) < 10.0 and absf(p.z) < 6.0:
 			lights.append(skin.tints[i].get_luminance())
+			blues.append(skin.tints[i].s)
+			leans.append(1.0 - skin.normals[i].y)
 	lights.sort()
-	var dark: float = lights[lights.size() / 10]
-	var bright: float = lights[lights.size() * 9 / 10]
-	return "" if bright - dark > 0.12 else "The cave floor runs from %.3f to %.3f only." % [dark, bright]
+	blues.sort()
+	leans.sort()
+	var lean: float = leans[leans.size() * 9 / 10]
+	if _spread(lights) < 0.25 or _spread(blues) < 0.25:
+		return "The cave floor is one color: its light spans %.3f, its blue %.3f." % [_spread(lights), _spread(blues)]
+	if lean < 0.03:
+		return "The cave floor is flat for the light: it leans %.3f only." % lean
+	return ""
+
+
+## How far the tenth from the top lies over the tenth from the bottom of a sorted list.
+func _spread(sorted: Array[float]) -> float:
+	return sorted[sorted.size() * 9 / 10] - sorted[sorted.size() / 10]
 
 
 func test_claim_rocks() -> String:
@@ -448,7 +472,7 @@ func test_claim_rocks() -> String:
 	return ""
 
 
-## No more than 40,000 triangles more than before slice 638, all of it in the one mesh a place had.
+## No more than 40,000 triangles more than before slice 638, in the one mesh a place had; the own moon's hollows are a second one.
 func test_budget() -> String:
 	var most: Dictionary[String, int] = {"deimos": 120700, "phobos": 122100, "cave": 53100, "snowball": 57200, "potato": 57200, "thimble": 57200}
 	for what: String in most:
@@ -456,8 +480,8 @@ func test_budget() -> String:
 		match what:
 			"deimos", "phobos": mesh = _hub(StringName(what), 357)
 			"cave": mesh = _cave()
-			_: mesh = OwnMoonGround.mesh(what)
-		var triangles: int = mesh.surface_get_array_index_len(0) / 3
+			_: mesh = OwnMoonGround.dents(what)
+		var triangles: int = mesh.surface_get_array_index_len(0) / 3 + (17280 if OWN_HEIGHTS.has(what) else 0)
 		if mesh.get_surface_count() != 1 or triangles > most[what]:
 			return "%s has %d triangles in %d surfaces." % [what, triangles, mesh.get_surface_count()]
 	var rock: Node3D = BeltClaim.rock_for(Vector3(4.0, 1.0, -2.0), 1)
