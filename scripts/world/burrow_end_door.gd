@@ -23,45 +23,13 @@ const PANE := Color(0.72, 0.88, 0.86, 0.32)
 
 static var _cells: Dictionary[Vector2i, bool] = {}
 ## The bars of the modeled house stand 0.99 m apart, with one more rail halfway up the roof (2.4 m from
-## the ridge) and the walls (1.46 m up).
-const GLASS_CODE: String = """
-shader_type spatial;
-uniform vec4 pane : source_color;
-varying vec3 spot;
-varying vec3 face;
-void vertex() {
-	spot = VERTEX;
-	face = NORMAL;
-}
-void fragment() {
-	bool gable = abs(face.z) > 0.7;
-	bool wall = abs(face.x) > 0.7;
-	float along = gable ? spot.x : spot.z;
-	float up = wall || gable ? spot.y : -abs(spot.x);
-	float rail = wall || gable ? 1.46 : -2.4;
-	float cell = floor(along / 0.99);
-	float side = along - cell * 0.99;
-	// The bars stand proud of the glass: a deep shade under one side, a thin one along the others.
-	float shade = 1.0 - smoothstep(0.03, 0.24, side);
-	shade = max(shade, 0.6 * (1.0 - smoothstep(0.03, 0.12, 0.99 - side)));
-	float below = rail - up;
-	shade = max(shade, below > 0.0 ? 1.0 - smoothstep(0.03, 0.26, below) : 0.6 * (1.0 - smoothstep(0.03, 0.12, -below)));
-	// The gleam: one broad band and a thin one beside it, not in the same place on every pane.
-	float row = up > rail ? 1.0 : 0.0;
-	float pick = fract(sin(cell * 12.9 + row * 7.3 + sign(spot.x) * 3.1) * 437.5);
-	float slant = side - 0.55 * (up - rail) + 0.9 * pick;
-	float near = abs(fract(slant / 1.9) - 0.5) * 1.9;
-	float thin = abs(fract(slant / 1.9 + 0.13) - 0.5) * 1.9;
-	float gleam = max(1.0 - smoothstep(0.05, 0.13, near), 0.6 * (1.0 - smoothstep(0.015, 0.05, thin)));
-	gleam *= (1.0 - shade) * (0.6 + 0.4 * pick);
-	ALBEDO = mix(mix(pane.rgb, pane.rgb * vec3(0.22, 0.34, 0.38), shade), vec3(1.0, 0.98, 0.92), gleam);
-	ALPHA = clamp(mix(pane.a * 0.55, pane.a + 0.26, shade) + 0.42 * gleam, 0.0, 0.85);
-	ROUGHNESS = 0.15;
-}
-"""
+## the ridge) and the walls (1.46 m up). One pane of that glass in pixels: four stand side by side in its
+## picture, and two of them gleam.
+const PANE_PX := Vector2i(32, 64)
+const PANE_WIDE_M: float = 0.99
 
 static var _pane_paint: StandardMaterial3D
-static var _house_glass: ShaderMaterial
+static var _house_glass: StandardMaterial3D
 
 var _lamp: MeshInstance3D
 ## Physics frames before the first look for a rover: a farm that has just opened can't feel one yet.
@@ -197,14 +165,62 @@ static func pane_paint() -> StandardMaterial3D:
 
 ## The house's glass seen from outside: each pane is shaded where it sits in its bars, clearer in the
 ## middle so the beds show, with a soft gleam across it.
-static func house_glass() -> ShaderMaterial:
+static func house_glass() -> StandardMaterial3D:
 	if _house_glass == null:
-		var shader := Shader.new()
-		shader.code = GLASS_CODE
-		_house_glass = ShaderMaterial.new()
-		_house_glass.shader = shader
-		_house_glass.set_shader_parameter("pane", PANE)
+		# A picture on the usual see-through paint: a shader of its own would make the farm open 11 ms later.
+		_house_glass = StandardMaterial3D.new()
+		_house_glass.albedo_texture = ImageTexture.create_from_image(_pane_picture())
+		_house_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_house_glass.roughness = 0.15
 	return _house_glass
+
+
+static func _pane_picture() -> Image:
+	var picture := Image.create(PANE_PX.x * 4, PANE_PX.y, false, Image.FORMAT_RGBA8)
+	var deep := Color(PANE.r * 0.50, PANE.g * 0.61, PANE.b * 0.64, PANE.a + 0.26)
+	var clear := Color(PANE, PANE.a * 0.55)
+	for pane: int in 4:
+		var left: int = pane * PANE_PX.x
+		# The bars stand proud of the glass: a deep shade under two sides, a thin one along the others.
+		for step: int in 8:
+			var from := Vector2i(step, step)
+			var to: Vector2i = PANE_PX - Vector2i(step / 2, step / 2)
+			picture.fill_rect(Rect2i(from + Vector2i(left, 0), to - from), deep.lerp(clear, smoothstep(0.0, 7.0, step)))
+		if pane % 2 == 1:
+			continue
+		# The gleam: a soft slanted band, brightest in its middle, higher up on one pane than on the other.
+		var start: float = 27.0 if pane == 0 else 38.0
+		for y: int in range(8, PANE_PX.y - 6):
+			for ring: int in 4:
+				var low: int = clampi(roundi(start - y * 0.45) - 7 + ring, 8, PANE_PX.x - 5)
+				var high: int = clampi(roundi(start - y * 0.45) + 7 - ring, 8, PANE_PX.x - 5)
+				if high > low:
+					var bright := Color(0.95, 0.98, 0.95, clear.a + 0.24)
+					picture.fill_rect(Rect2i(left + low, y, high - low, 1), clear.lerp(bright, (ring + 1) / 4.0))
+	picture.generate_mipmaps()
+	return picture
+
+
+## `mesh` with the pane picture laid on its glass, `surface`: one pane between two bars. The rest is as it was.
+static func _with_panes(mesh: ArrayMesh, surface: int) -> ArrayMesh:
+	var arrays: Array = mesh.surface_get_arrays(surface)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var spots := PackedVector2Array()
+	for i: int in points.size():
+		var p: Vector3 = points[i]
+		var gable: bool = absf(normals[i].z) > 0.7
+		# Up from the middle bar: on the walls by height, on the roof by the way to the ridge.
+		var up: float = (p.y - 1.46) / 0.62 if gable or absf(normals[i].x) > 0.7 else (2.4 - absf(p.x)) / 2.43
+		spots.append(Vector2((p.x if gable else p.z) / (PANE_WIDE_M * 4.0), -up))
+	arrays[Mesh.ARRAY_TEX_UV] = spots
+	var laid := mesh.duplicate() as ArrayMesh
+	laid.shadow_mesh = null
+	laid.surface_remove(surface)
+	laid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	laid.surface_set_material(laid.get_surface_count() - 1, pane_paint())
+	return laid
+
 
 static func _put(house: Node3D, prop_id: String, node_name: String, at: Vector3) -> BurrowEndProps:
 	var prop: BurrowEndProps = BurrowEndProps.make(prop_id)
@@ -228,7 +244,9 @@ static func _glass_house(house: Node3D) -> void:
 		var piece := one as MeshInstance3D
 		for surface: int in piece.mesh.get_surface_count():
 			if piece.mesh.surface_get_material(surface) == pane_paint():
-				piece.set_surface_override_material(surface, house_glass())
+				piece.mesh = _with_panes(piece.mesh as ArrayMesh, surface)
+				piece.set_surface_override_material(piece.mesh.get_surface_count() - 1, house_glass())
+				break
 
 
 ## On the ridge over the door: the game's camera sees the house from behind, so a lamp beside the door is hidden.
