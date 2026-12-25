@@ -17,7 +17,8 @@ static func _ring(pile: CaveRocks.Pile, rim: PackedVector3Array, centre: Vector3
 		var p: Vector3 = rim[i]
 		pile.vertices.append(p)
 		var out := Vector3(p.x - centre.x, 0.0, p.z - centre.z).normalized()
-		pile.normals.append((out + Vector3.UP * (1.5 if last else 0.0)).normalized())
+		var up: float = 1.5 if last else (0.0 if first else 0.45)
+		pile.normals.append((out + Vector3.UP * up).normalized())
 		pile.colors.append(tint)
 		var a: int = start + i
 		var b: int = start + (i + 1) % n
@@ -77,12 +78,13 @@ static func spire(parent: Node3D, height: float, key: int) -> void:
 			height, rng.randf_range(0.33, 0.40))
 	var count: int = rng.randi_range(2, 4)
 	for i: int in count:
-		var turn: float = 0.42 + TAU * i / count + rng.randf_range(-0.24, 0.24)
+		# Keep the short pair either side of the main crystal in the fixed view.
+		var turn: float = -0.58 + TAU * i / count + rng.randf_range(-0.24, 0.24)
 		var out := Vector3(cos(turn), 0.0, sin(turn))
-		_crystal(ice, rng, out * 0.33, out * rng.randf_range(0.15, 0.27),
-				height * (0.66 - 0.12 * i + rng.randf_range(-0.05, 0.05)), rng.randf_range(0.17, 0.23))
+		_crystal(ice, rng, out * 0.33, out * rng.randf_range(0.19, 0.28),
+				height * (0.66 - 0.12 * i + rng.randf_range(-0.05, 0.05)), rng.randf_range(0.20, 0.25))
 	_mound(snow, rng, Vector3.ZERO, Vector3(0.74, 0.24, 0.70))
-	_mound(snow, rng, shoulder, Vector3(0.24, 0.11, 0.15))
+	_mound(snow, rng, shoulder, Vector3(rng.randf_range(0.21, 0.30), 0.13, 0.17))
 	var spike := TunnelLook.part(ice.broken(), Vector3.ZERO, _ice_material())
 	spike.name = "Spike"
 	parent.add_child(spike)
@@ -124,3 +126,26 @@ static func layers(size: Vector2, height: float, key: int) -> MeshInstance3D:
 				rim.append(centre + Vector3(p.x * width, p.y * ripple, p.z * width))
 			_ring(pile, rim, centre, tones[bed], row == 0, row == 3)
 	return TunnelLook.part(pile.broken(), Vector3.ZERO, _ice_material())
+
+
+## Unit footprints, scaled along the wall or turned on the open floor.
+static func patch(bank: bool) -> ArrayMesh:
+	var pile := CaveRocks.Pile.new(PolarLook.FLOOR_SNOW)
+	var tones: Array[Color] = [PolarLook.ICE_PALE_BLUE, PolarLook.ICE_WHITE, PolarLook.SNOW_WHITE]
+	var widths: Array[float] = [1.0, 0.83, 0.52]
+	if not bank:
+		tones = [PolarLook.FLOOR_SNOW, PolarLook.ICE_PALE_BLUE, PolarLook.ICE_DEEP_BLUE.lerp(BLUE, 0.28)]
+		widths = [1.0, 0.88, 0.68]
+	var levels: Array[float] = [0.0, 0.52, 0.94]
+	for row: int in 3:
+		var rim := PackedVector3Array()
+		var centre := Vector3.UP * levels[row]
+		for i: int in 16:
+			var a: float = TAU * i / 16.0
+			var r: float = widths[row] * (0.83 + 0.12 * sin(a * 3.0) + 0.05 * cos(a * 7.0))
+			rim.append(centre + Vector3(cos(a) * r, 0.0, sin(a) * r))
+		_ring(pile, rim, centre, tones[row], row == 0, row == 2)
+	var mesh := pile.mesh()
+	if not bank:
+		mesh.surface_set_material(0, _ice_material())
+	return mesh
