@@ -82,6 +82,9 @@ func build(land: HullabalooLand, town: HullabalooTown, ground: HullabalooLand.Sh
 		start = end
 	for pit: Transform3D in town.crowds.get("Craterlet", []):
 		_rim(pit, spots)
+	for pit: Transform3D in town.crowds.get("Craterlet", []):
+		spots.append(Vector3(pit.origin.x, pit.origin.z, pit.basis.x.length() * 1.08))
+	_skirts(spots)
 	_draw(land, "Shale", HullabalooTown.FLOOR_ROSE, HullabalooTown.GROUND_HIGH)
 	_draw(land, "Clay", HullabalooTown.RUST, HullabalooTown.GROUND)
 	_draw(land, "Flake", HullabalooLand.BED, HullabalooTown.ORANGE)
@@ -194,3 +197,40 @@ func _rim(pit: Transform3D, spots: Array[Vector3]) -> void:
 		if _clear(at, width * 1.2, near):
 			var flat := not outer or _flat(at, width * 1.2)
 			_place("Flake", at, out.orthogonal(), width, width * (0.18 if flat else 0.7), 0.045 if flat else width * 0.68)
+
+
+# Follow the faces along the front of each foot, leaving the skyline as it was.
+func _skirts(spots: Array[Vector3]) -> void:
+	for spot: Vector3 in feet:
+		var center := Vector2(spot.x, spot.y)
+		if center.y < -10:
+			continue
+		var near := _near(center, spot.z * 2.5, spots)
+		near.erase(spot)
+		var hull := feet[spot]
+		var placed := 0
+		for j: int in 2 * (hull.size() - 1):
+			var i := j % (hull.size() - 1)
+			var edge := hull[i + 1] - hull[i]
+			var out := edge.orthogonal().normalized()
+			if j >= hull.size() - 1 and placed > 0:
+				break
+			if (out.y < -0.55) != (j >= hull.size() - 1):
+				continue
+			var wide := edge.length() * rng.randf_range(0.38, 0.57)
+			var depth := spot.z * rng.randf_range(0.16, 0.245)
+			var p := hull[i].lerp(hull[i + 1], 0.5) + out * depth
+			var reach := Vector2(wide, depth).length()
+			var clear := _clear(p, reach, near)
+			if not clear:
+				wide *= 0.53
+				depth *= 0.58
+				reach = Vector2(wide, depth).length()
+			var field := p - HullabalooLand.FIELD
+			if (not clear and not _clear(p, reach, near)) or (field.length() < 24.6 + reach and field.y > -6):
+				continue
+			var rise := 0.06 if _flat(p, reach) else spot.z * rng.randf_range(0.16, 0.26)
+			_place("Clay" if placed == 0 else "Flake", p, out, wide, depth, rise)
+			placed += 1
+			if placed == 3:
+				break
