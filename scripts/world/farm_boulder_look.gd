@@ -11,7 +11,7 @@ const BURIED_M: float = 0.6
 const AROUND: int = 24
 const DUST := Color("#C98B62")
 const SEAM := Color("#7E4A4C")
-const PALE := Color("#FFC08A")
+const PALE := Color("#FFC08B")
 
 ## The color each rock had before, and its humps: middle x, z, half width x, z, height, lean x, z, tilt
 ## of the layers x, z. All are shares, stretched to fill the solid at the end.

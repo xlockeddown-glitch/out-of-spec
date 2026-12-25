@@ -340,7 +340,7 @@ func _lookout(at: Vector3) -> void:
 func _haze(at: Vector3) -> void:
 	var haze := UmbraCamp._begin()
 	var levels: Array[float] = [0.05, 0.7, 1.2, 1.7, 2.15, 2.6]
-	var air: Array[Color] = [Color("#e3b7ae", 0.0), Color("#e6c1b4", 0.12), Color("#ecd0bf", 0.32), Color("#f2dfcc", 0.44), Color("#f4e3cc", 0.26), Color("#f6e6cc", 0.0)]
+	var air: Array[Color] = [Color("#e3b7ae", 0.0), Color("#e6c1b4", 0.12), Color("#ecd0bf", 0.32), Color("#f2dfcc", 0.44), Color("#f4e3cb", 0.26), Color("#f6e6cb", 0.0)]
 	var sides: Array[float] = [-0.76, -0.36, 0.0, 0.36, 0.76]
 	var thick: Array[float] = [0.0, 0.75, 1.0, 0.75, 0.0]
 	for i: int in levels.size() - 1:
