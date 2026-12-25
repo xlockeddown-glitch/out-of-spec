@@ -318,6 +318,169 @@ static func canister() -> ArrayMesh:
 			k.ball(way * 0.34 + Vector3.UP * (low + 0.55), 0.036, STEEL, 6))
 
 
+# --- Burrow End's beds ------------------------------------------------------------------------
+
+const BED_M: float = BurrowEndRoom.BAY_M - 0.2
+const TOP_M: float = BurrowEndRoom.SOIL_TOP_M
+## Nothing of a bed may stand higher. The glass is at 0.55.
+const BED_HIGHEST_M: float = 0.5
+const BED_STEPS: int = 30
+const EARTH := Color("#8a5c3f")
+const EARTH_LIGHT := Color("#b98358")
+const EARTH_DAMP := Color("#3d271d")
+const PEBBLE := Color("#a8988a")
+## Hills and hollows of the soil: where, how wide, how high. They keep to what the young never walk on.
+const HILLS: Array[Vector4] = [
+	Vector4(0.36, -0.12, 0.52, 0.17), Vector4(0.12, 0.42, 0.36, 0.08), Vector4(-1.62, -0.95, 0.5, 0.15), Vector4(-1.7, 0.5, 0.42, 0.11),
+	Vector4(1.72, 0.7, 0.4, 0.12), Vector4(1.74, -0.7, 0.36, 0.1), Vector4(-0.55, 1.72, 0.36, 0.09), Vector4(0.72, 1.75, 0.34, 0.1),
+	Vector4(-1.75, 1.7, 0.4, 0.1), Vector4(0.45, -0.75, 0.3, -0.07), Vector4(0.6, 0.62, 0.25, -0.06),
+]
+
+
+## How high the soil of a bed stands, from its middle. Flat where the young sit and walk and where the doors are.
+static func soil_height(x: float, z: float) -> float:
+	var at := Vector2(x, z)
+	var rise: float = 0.022 * sin(x * 7.3 + z * 3.1) + 0.016 * sin(z * 8.9 - x * 2.3)
+	for hill: Vector4 in HILLS:
+		var near: float = 1.0 - at.distance_squared_to(Vector2(hill.x, hill.y)) / (hill.z * hill.z)
+		if near > 0.0:
+			rise += hill.w * near * near * (3.0 - 2.0 * near)
+	return TOP_M + minf(rise, 0.18) * _free(at) - 0.001
+
+
+## 0 on the young's ground, 1 clear of it.
+static func _free(at: Vector2) -> float:
+	var clear: float = at.distance_to(BurrowHomes.START) - 0.78
+	var last: Vector2 = BurrowHomes.START
+	for next: Vector2 in BurrowHomes.PATH:
+		clear = minf(clear, at.distance_to(Geometry2D.get_closest_point_to_segment(at, last, next)) - 0.24)
+		last = next
+	for mouth: Vector2 in BurrowHomes.MOUTHS:
+		clear = minf(clear, at.distance_to(mouth) - 0.3)
+	# The post of the label stands in level soil too.
+	clear = minf(clear, at.distance_to(Vector2(-0.95, -1.85)) - 0.12)
+	return smoothstep(0.15, 0.4, clear)
+
+
+## The soil of one bed: a soft uneven top with pebbles and clumps, damp along the west and north.
+static func soil() -> ArrayMesh:
+	return _made("soil", func(k: Kit) -> void:
+		var half: float = BED_M * 0.5
+		for i: int in BED_STEPS + 1:
+			for j: int in BED_STEPS + 1:
+				var x: float = lerpf(-half, half, float(j) / BED_STEPS)
+				var z: float = lerpf(half, -half, float(i) / BED_STEPS)
+				var y: float = soil_height(x, z)
+				k.point(Vector3(x, y, z), _earth(x, y, z))
+			k.row(BED_STEPS + 1, i == 0, false)
+		k.end_part()
+		var dice := RandomNumberGenerator.new()  # Its own dice: the farm's stay as they are.
+		dice.seed = 639
+		var placed: int = 0
+		while placed < 34:
+			var x: float = dice.randf_range(-half + 0.12, half - 0.12)
+			var z: float = dice.randf_range(-half + 0.12, half - 0.12)
+			var size: float = dice.randf_range(0.03, 0.075)
+			var clod: bool = dice.randf() < 0.6
+			if _free(Vector2(x, z)) < 0.5:
+				continue
+			var tint: Color = _earth(x, TOP_M + 0.12, z) if clod else PEBBLE.darkened(dice.randf_range(0.0, 0.35))
+			k.join(_lump(size, tint), Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(1.0, 0.62, dice.randf_range(0.7, 1.0))), Vector3(x, soil_height(x, z) + size * 0.2, z)))
+			placed += 1)
+
+
+static func _earth(x: float, y: float, z: float) -> Color:
+	var damp: float = smoothstep(0.1, 1.5, -(x + z) * 0.5 + 0.16 * sin(x * 4.0) + 0.12 * sin(z * 5.0))
+	var speck: float = 0.035 * sin(x * 31.0 + z * 17.0) + 0.03 * sin(z * 43.0 - x * 23.0)
+	var tint: Color = EARTH.lerp(EARTH_LIGHT, clampf((y - TOP_M) * 7.0 + 0.1, 0.0, 1.0)).lerp(EARTH_DAMP, damp * 0.8)
+	return tint.lightened(speck) if speck > 0.0 else tint.darkened(-speck * 2.0)
+
+
+static func _lump(radius: float, tint: Color) -> Kit:
+	var k := Kit.new(tint)
+	k.ball(Vector3.ZERO, radius, tint, 7)
+	return k
+
+
+## A burrow just dug: a rounded mouth whose roof leans over the hole, and the earth thrown out before it.
+## Its middle is the burrow's, on the soil. The mouth looks at the camera, which never turns.
+static func dug() -> ArrayMesh:
+	return _made("dug", func(k: Kit) -> void:
+		var round_steps: int = 26
+		# Rings from the foot over the crest into the hole: how wide, and how high at the back and at the front.
+		var rings: Array[Vector3] = [Vector3(0.66, -0.02, -0.02), Vector3(0.58, 0.035, 0.015), Vector3(0.48, 0.115, 0.03), Vector3(0.38, 0.175, 0.04),
+			Vector3(0.29, 0.19, 0.038), Vector3(0.21, 0.17, 0.025), Vector3(0.2, 0.12, 0.014), Vector3(0.22, 0.05, 0.008), Vector3(0.2, 0.006, 0.006)]
+		for ring: int in rings.size():
+			for i: int in round_steps:
+				var angle: float = TAU * i / round_steps
+				var back: float = smoothstep(-0.75, 0.45, cos(angle))
+				var lumpy: float = 1.0 + (0.05 * sin(angle * 3.0 + 1.0) + 0.035 * sin(angle * 7.0)) * (1.0 if ring < 5 else 0.3)
+				# The roof leans over the hole at the back only.
+				var wide: float = rings[ring].x * lumpy
+				if ring in [4, 5, 6]:
+					wide = lerpf(0.25, wide, back)
+				var high: float = lerpf(rings[ring].z, rings[ring].y, back) * (lumpy if ring < 5 else 1.0)
+				var tint: Color = EARTH_LIGHT.lerp(EARTH, clampf((ring - 2) / 3.0, 0.0, 1.0)) if ring < 6 else EARTH_DAMP.lerp(Color(0.05, 0.03, 0.03), (ring - 5) / 3.0)
+				k.point(Vector3(cos(angle + PI * 0.75) * wide, high, -sin(angle + PI * 0.75) * wide), tint)
+			k.row(round_steps, ring == 0)
+		k.point(Vector3(0, 0.006, 0), Color(0.03, 0.02, 0.02))
+		k.row(1)
+		k.end_part()
+		# The thrown-out earth lies in a fan toward the camera.
+		for heap: Vector4 in [Vector4(0.56, 0.52, 0.3, 0.13), Vector4(0.22, 0.72, 0.23, 0.09), Vector4(0.76, 0.18, 0.22, 0.095), Vector4(0.86, 0.66, 0.17, 0.06)]:
+			var pile := Kit.new(EARTH)
+			pile.lathe(Vector3.ZERO, PackedVector2Array([Vector2(1, -0.1), Vector2(0.86, 0.35), Vector2(0.55, 0.8), Vector2(0.2, 1), Vector2(0, 1.02)]), EARTH_LIGHT, [EARTH, EARTH, EARTH_LIGHT, EARTH_LIGHT], 12, 0, 0)
+			k.join(pile, Transform3D(Basis.from_scale(Vector3(heap.z, heap.w, heap.z)), Vector3(heap.x, 0, heap.y)))
+		for clod: Vector4 in [Vector4(0.36, 0.07, 0.36, 0.05), Vector4(0.62, 0.09, 0.44, 0.06), Vector4(0.44, 0.09, 0.62, 0.045), Vector4(0.14, 0.065, 0.74, 0.04),
+				Vector4(0.8, 0.07, 0.24, 0.045), Vector4(0.98, 0.02, 0.5, 0.04), Vector4(0.62, 0.02, 0.88, 0.035), Vector4(-0.36, 0.14, -0.1, 0.045), Vector4(0.02, 0.17, -0.36, 0.04)]:
+			k.join(_lump(clod.w, EARTH if clod.w > 0.042 else PEBBLE), Transform3D(Basis.IDENTITY, Vector3(clod.x, clod.y, clod.z))))
+
+
+## The label's board, 3.0 by 1.06: a dark face in a round-cornered frame. Its middle is at zero and its face looks at +Z.
+static func board(size: Vector2, face: Color, rim: Color) -> ArrayMesh:
+	return _made("board", func(k: Kit) -> void:
+		var corner: float = 0.17
+		var thick: float = 0.045
+		var line: PackedVector2Array = _round_rect(size - Vector2.ONE * thick, corner)
+		# Back, edge and face are one closed plate.
+		for layer: Vector2 in [Vector2(0, -0.03), Vector2(1, -0.03), Vector2(1, 0.03), Vector2(0, 0.03)]:
+			for point: Vector2 in line:
+				k.point(Vector3(point.x * layer.x, point.y * layer.x, layer.y), face)
+			k.row(line.size(), layer.x == 0.0 and layer.y < 0.0)
+		k.end_part()
+		# The frame is a round rod led along the edge.
+		for i: int in line.size() + 1:
+			var here: Vector2 = line[i % line.size()]
+			var ahead: Vector2 = (line[(i + 1) % line.size()] - line[posmod(i - 1, line.size())]).normalized()
+			var out := Vector3(ahead.y, -ahead.x, 0)
+			for step: int in 8:
+				var angle: float = -TAU * step / 8.0
+				k.point(Vector3(here.x, here.y, 0) + out * cos(angle) * thick * 0.5 + Vector3.BACK * sin(angle) * 0.055, rim)
+			k.row(8, i == 0)
+		k.end_part()
+		for x: float in [-1, 1]:
+			for y: float in [-1, 1]:
+				k.ball(Vector3(x * (size.x * 0.5 - 0.075), y * (size.y * 0.5 - 0.075), 0.02), 0.045, BurrowEndRoom.CREAM, 8))
+
+
+## The corners go counterclockwise, seen from +Z.
+static func _round_rect(size: Vector2, corner: float) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	for quarter: int in 4:
+		var middle := Vector2(1 if quarter in [0, 3] else -1, 1 if quarter < 2 else -1) * (size * 0.5 - Vector2.ONE * corner)
+		for i: int in 5:
+			line.append(middle + Vector2.from_angle(PI * 0.5 * (quarter + i / 4.0)) * corner)
+	return line
+
+
+## The board's round post, 0.6 high, with a cap.
+static func post(tint: Color) -> ArrayMesh:
+	return _made("post", func(k: Kit) -> void:
+		k.can(Vector3.DOWN * 0.05, 0.05, 0.63, tint, 0.015, 10, 0, Color(0, 0, 0, 0), 0)
+		k.ball(Vector3.UP * 0.6, 0.06, tint, 10)
+		k.join(_lump(0.13, EARTH), Transform3D(Basis.from_scale(Vector3(1, 0.4, 1)), Vector3.ZERO)))
+
+
 ## A round hoop for lathe(): `radius` to the middle of its rod.
 static func _hoop(radius: float, thick: float) -> PackedVector2Array:
 	var line := PackedVector2Array()
