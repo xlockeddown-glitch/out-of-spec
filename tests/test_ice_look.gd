@@ -157,7 +157,7 @@ func test_ice_caves_scene_builds_with_ice_look_in_hub_and_depth_one() -> String:
 		_root().add_child(depth_scene)
 		var d_world: Node3D = depth_scene.get_node("WorldView/WorldViewport/World") as Node3D
 		var d_rock: IceRock = d_world.get_node("Rock") as IceRock
-		var d_rock_problem: String = RockLook.problem(d_rock, IceDepth.ZONE)
+		var d_rock_problem: String = RockLook.problem(d_rock, IceDepth.ZONE, 1)
 		var d_decor: Node3D = d_world.get_node_or_null("IceDecor") as Node3D
 
 		if d_rock_problem != "":

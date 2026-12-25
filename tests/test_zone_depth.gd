@@ -1025,12 +1025,18 @@ func test_the_lift_shows_whether_it_is_mended() -> String:
 ## Of all the things drawn in the hub and the depths only the lift's posts, the rack and the notice
 ## board stop anybody. The rest is there to be seen, or walked through to be used.
 func test_only_the_lift_the_rack_and_the_board_are_solid() -> String:
+	# The lift is solid only in a zone people walk in, whatever test ran before.
+	var zone: String = ZoneDepth.local_zone
+	ZoneDepth.local_zone = ZoneDepth.ZONE
 	var hub := LavaHubProps.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
 	hub.show_placed([LavaHub.spot_ids()[0]])
 	var props := ZoneDepthProps.new()
 	props.build_hatch(0)
-	props.build_lift(0, false)
+	var lifts: Dictionary[bool, Dictionary] = {}
+	for repaired: bool in [true, false]:
+		props.build_lift(0, repaired)
+		lifts[repaired] = _solid_in(props)
 	props.build_finds({ "finds": [
 		{ "id": "a", "kind": "ore", "cell": Vector2i(1, 1) },
 		{ "id": "b", "kind": "mineral", "cell": Vector2i(2, 1) },
@@ -1053,6 +1059,10 @@ func test_only_the_lift_the_rack_and_the_board_are_solid() -> String:
 		drawn.append(String(node.name))
 	hub.free()
 	props.free()
+	ZoneDepth.local_zone = zone
+	for repaired: bool in lifts:
+		if lifts[repaired] != ({ "Lift": 2 } as Dictionary[String, int]):
+			return "Solid with the lift (repaired %s): %s." % [repaired, lifts[repaired]]
 	if in_hub != ({ "BeaconRack": 1, "NoticeBoard": 1 } as Dictionary[String, int]):
 		return "Solid in the hub: %s." % in_hub
 	for thing: String in ["Hatch", "Lift", "Find_a", "Find_b", "Find_c", "Vent_v1", "Rockfall"]:

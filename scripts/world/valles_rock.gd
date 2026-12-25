@@ -25,19 +25,20 @@ func _apply_valles_look() -> void:
 			stone.roughness = VallesLook.ROCK_ROUGHNESS
 			stone.metallic = 0.0
 		var band_h: float = VallesLook.WALL_HEIGHT_M / float(VallesLook.BANDS.size())
-		for i: int in mm.instance_count:
-			if ZoneDepth.local_depth == 0:
-				mm.set_instance_transform(i, ElevatorDoor.rock_behind(mm.get_instance_transform(i)))
-			var origin: Vector3 = mm.get_instance_transform(i).origin
-			var base_col: Color = mm.get_instance_color(i)
+		if ZoneDepth.local_depth == 0:
+			var places: Array[Transform3D] = blocks.get_meta(&"blocks")
+			for i: int in places.size():
+				places[i] = ElevatorDoor.rock_behind(places[i])
+				mm.set_instance_transform(i, places[i])
+		_repaint_blocks(func(origin: Vector3, base_col: Color) -> Color:
 			var h: int = VallesLook.hash_int(roundi(origin.x * 2.0), roundi(origin.z * 2.0), roundi(origin.y * 4.0) + 59)
 			var frac: float = float(h % 100) / 100.0
 			if origin.y > 0.3:
 				# The wall's bands, by height: the same colours as the cores [PLACEHOLDER].
 				var band: int = clampi(int(floor(origin.y / band_h)), 0, VallesLook.BANDS.size() - 1)
-				mm.set_instance_color(i, base_col.lerp(VallesLook.band_color(band), 0.5 + frac * 0.25))
+				return base_col.lerp(VallesLook.band_color(band), 0.5 + frac * 0.25)
 			else:
-				mm.set_instance_color(i, base_col.lerp(VallesLook.FLOOR_DUST, 0.35 + frac * 0.2))
+				return base_col.lerp(VallesLook.FLOOR_DUST, 0.35 + frac * 0.2))
 	for middle: Vector3 in _lintels:
 		var lintel: StandardMaterial3D = _lintels[middle]
 		lintel.albedo_color = Color(VallesLook.SHALE_RUST, lintel.albedo_color.a)

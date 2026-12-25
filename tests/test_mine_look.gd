@@ -178,7 +178,7 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 		_root().add_child(depth_scene)
 		var d_world: Node3D = depth_scene.get_node("WorldView/WorldViewport/World") as Node3D
 		var d_rock: MineRock = d_world.get_node("Rock") as MineRock
-		var d_rock_problem: String = RockLook.problem(d_rock, MineDepth.ZONE)
+		var d_rock_problem: String = RockLook.problem(d_rock, MineDepth.ZONE, 1)
 		var d_decor: Node3D = d_world.get_node_or_null("MineDecor") as Node3D
 		var d_falls: Node3D = d_world.get_node_or_null("Rockfalls") as Node3D
 
