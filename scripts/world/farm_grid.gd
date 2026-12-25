@@ -294,7 +294,8 @@ func _cute_border() -> void:
 	rng.seed = 357
 	var plot: Rect2i = GameState.PLOT
 	var first := map_to_local(Vector3i(plot.position.x, 0, plot.position.y))
-	var corner := Vector3(first.x - cell_size.x * 0.5, -global_position.y, first.z - cell_size.z * 0.5)
+	var stands: Vector3 = global_position
+	var corner := Vector3(first.x - cell_size.x * 0.5, -stands.y, first.z - cell_size.z * 0.5)
 	var span := Vector3(plot.size.x * cell_size.x, 0, plot.size.y * cell_size.z)
 	var pieces: Array[Transform3D] = []
 	var colors: Array[Color] = []
@@ -350,7 +351,7 @@ func _cute_border() -> void:
 	add_child(border)
 	var lip := MeshInstance3D.new()
 	lip.name = "FieldLip"
-	lip.mesh = FieldSoil.lip_mesh(Vector2(global_position.x + corner.x, global_position.z + corner.z), Vector2(span.x, span.z))
+	lip.mesh = FieldSoil.lip_mesh(Vector2(stands.x + corner.x, stands.z + corner.z), Vector2(span.x, span.z))
 	lip.position = corner
 	lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lip)
