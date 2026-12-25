@@ -85,6 +85,7 @@ func build(land: HullabalooLand, town: HullabalooTown, ground: HullabalooLand.Sh
 	for pit: Transform3D in town.crowds.get("Craterlet", []):
 		spots.append(Vector3(pit.origin.x, pit.origin.z, pit.basis.x.length() * 1.08))
 	_skirts(spots)
+	_outer(land, spots)
 	_draw(land, "Shale", HullabalooTown.FLOOR_ROSE, HullabalooTown.GROUND_HIGH)
 	_draw(land, "Clay", HullabalooTown.RUST, HullabalooTown.GROUND)
 	_draw(land, "Flake", HullabalooLand.BED, HullabalooTown.ORANGE)
@@ -106,7 +107,7 @@ func _draw(land: HullabalooLand, key: String, side: Color, cap: Color) -> void:
 	land.add_child(drawn)
 
 
-func _place(key: String, at: Vector2, out: Vector2, wide: float, deep: float, rise: float) -> void:
+func _place(key: String, at: Vector2, out: Vector2, wide: float, deep: float, rise: float, lift: float = 0) -> void:
 	var y := sheet.height(at)
 	if not is_finite(y):
 		return
@@ -117,7 +118,7 @@ func _place(key: String, at: Vector2, out: Vector2, wide: float, deep: float, ri
 	if at.length() > HullabalooTown.WALK_M + 1.5:
 		x.y = (sheet.height(at + along) - sheet.height(at - along)) * 0.5
 		z.y = (sheet.height(at + across) - sheet.height(at - across)) * 0.5
-	var pose := Transform3D(Basis(x, Vector3.UP * rise, z), Vector3(at.x, y, at.y))
+	var pose := Transform3D(Basis(x, Vector3.UP * rise, z), Vector3(at.x, y + lift, at.y))
 	if pose.is_finite():
 		crowds[key].append(pose)
 
@@ -234,3 +235,25 @@ func _skirts(spots: Array[Vector3]) -> void:
 			placed += 1
 			if placed == 3:
 				break
+
+
+# Long ribs in pairs. Across the grain, leave narrow cracks between the plates.
+func _outer(land: HullabalooLand, spots: Array[Vector3]) -> void:
+	var kept := HullabalooTown._keep_off()
+	for group: Vector3 in [Vector3(-46, 9, 1.36), Vector3(43, 23, -0.36), Vector3(-17, 47, 0.55),
+			Vector3(-43, 38, -0.42), Vector3(31, 67, -0.27), Vector3(54, 49, 1.26)]:
+		var at := Vector2(group.x, group.y)
+		var along := Vector2.from_angle(group.z)
+		var out := -along.orthogonal()
+		var near := _near(at, 8, spots)
+		for i: int in 5:
+			var offset: Vector2 = [Vector2.ZERO, Vector2(-1.1, 0.95), Vector2(1.4, -1.5),
+				Vector2(2.94, -1.74), Vector2(2.2, -2.87)][i]
+			var p := at + along * offset.x + out * offset.y
+			var wide: float = [2.18, 1.49, 0.87, 0.79, 0.93][i]
+			var depth: float = [0.57, 0.36, 0.75, 0.71, 0.72][i]
+			var reach := Vector2(wide, depth).length()
+			if not land._room(p, reach, near) or not _clear(p, reach, near) or not HullabalooTown._is_clear(Vector2(p.x, -p.y), reach, kept):
+				continue
+			var rise: float = [0.53, 0.32, 0.2, 0.17, 0.24][i]
+			_place("Clay" if i % 2 else "Shale", p, out.rotated(rng.randf_range(-0.14, 0.14)), wide, depth, rise, rise * 0.08 if i % 2 == 0 else 0.0)

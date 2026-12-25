@@ -217,3 +217,30 @@ func _seated(town: HullabalooTown) -> String:
 func test_feet_and_clearances() -> String:
 	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 		return _seated(hub.get_node("Town")))
+
+
+func test_outer_groups_and_aprons() -> String:
+	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var town: HullabalooTown = hub.get_node("Town")
+		var land: HullabalooLand = town.get_node("Land")
+		var field: Footnotes = town.get_node("Footnotes")
+		var aprons := {}
+		var ribs := 0
+		var plates := 0
+		for key: String in land.crowds:
+			for pose: Transform3D in land.crowds[key]:
+				var at := Vector2(pose.origin.x, pose.origin.z)
+				if pose.basis.x.length() > 1.5 and pose.basis.x.length() > 3 * pose.basis.z.length():
+					ribs += 1
+					if not land._room(at, 1.5, []):
+						return "A long rib at %s enters the quiet ground." % at
+				if pose.basis.z.length() > 0.6 and pose.basis.y.length() < 0.28 and at.length() > 40:
+					plates += 1
+				for kind: String in ["FarMesa", "FarSpire"]:
+					for rock: Transform3D in town.crowds[kind] + field.copies[kind]:
+						var p := Vector2(rock.origin.x, rock.origin.z)
+						if p.y > -10 and at.distance_to(p) < 1.8 * rock.basis.y.length():
+							aprons[p] = true
+		if aprons.size() < 20:
+			return "Too few free rocks have rubble at their feet."
+		return "" if ribs >= 3 and plates >= 6 else "Missing long ribs or cracked earth.")
