@@ -1,10 +1,9 @@
 extends RefCounted
-## The soft stand-ins near the farm: drawn in the cute look only, and nothing solid.
+## The soft shapes near the farm: the right ones are drawn, where they belong, and nothing is solid.
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const CUTE_SCATTER: Array[StringName] = [&"scrub", &"dig_spoil", &"low_fence", &"survey_stake", &"instrument_case", &"cable_run", &"scrap"]
-## Built from cubes in the plain look (test_playtest_looks.gd checks them).
-const CUBED_SCATTER: Array[StringName] = [&"scrub", &"dig_spoil", &"ice_chip"]
+const SPRING_AT := Vector3(-30.0, 0.297031, -46.0)
 
 
 ## Runs `check` in one look, with the caches dropped on the way in and out.
@@ -26,20 +25,24 @@ func _ford() -> Ford:
 	return ford
 
 
-func test_pool_changes_only_what_is_drawn() -> String:
-	var plain: Ford = _with_look(false, _ford)
-	var cute: Ford = _with_look(true, _ford)
+func test_pool_is_soft_and_stops_a_rover_where_it_did() -> String:
+	var ford: Ford = _with_look(true, _ford)
+	var blocks: Array = [
+		[Vector3(63.0, 2.7, 7.55), Vector3(5.0, 4.0, 0.5)],
+		[Vector3(63.0, 2.7, 8.05), Vector3(6.0, 4.0, 0.5)],
+		[Vector3(63.0, 2.7, 8.55), Vector3(6.0, 4.0, 0.5)],
+	]
+	var found: Array = _bodies(ford)
 	var problem: String = ""
-	if not plain.get_node("Water") is VoxelWater or plain.has_node("Bank"):
-		problem = "The plain look must keep its voxel water and no bank"
-	elif cute.get_node("Water") is VoxelWater or not cute.has_node("Bank"):
-		problem = "The cute look needs smooth water and a bank"
-	elif _bodies(plain).is_empty() or _bodies(plain) != _bodies(cute):
-		problem = "The look moved what stops a rover"
-	elif not cute.find_children("*", "CollisionObject3D", true, false).size() == _bodies(plain).size():
-		problem = "The soft pool added something solid"
-	plain.free()
-	cute.free()
+	if ford.get_node("Water") is VoxelWater or not ford.has_node("Bank"):
+		problem = "The pool needs smooth water and a bank"
+	elif found.size() != blocks.size() or ford.find_children("*", "CollisionObject3D", true, false).size() != blocks.size():
+		problem = "The soft pool has another number of solid things"
+	else:
+		for index: int in blocks.size():
+			if found[index][0].distance_to(blocks[index][0]) > 0.001 or found[index][1].distance_to(blocks[index][1]) > 0.001:
+				problem = "What stops a rover is at %s" % [found[index]]
+	ford.free()
 	return problem
 
 
@@ -130,21 +133,19 @@ func test_a_missing_model_keeps_the_plain_look() -> String:
 	return "" if _with_look(true, check) else "A missing model must give no mesh"
 
 
-func test_posts_follow_the_look() -> String:
+func test_post_is_one_soft_pillar() -> String:
 	var parent := Node3D.new()
-	var build := func() -> Node3D: return VallesLook.add_banded_post(parent, Vector3.ZERO, 1.6)
-	var plain: Node3D = _with_look(false, build)
-	var cute: Node3D = _with_look(true, build)
+	var build := func() -> Node3D: return VallesLook.add_banded_post(parent, Vector3(2.0, 0.5, -3.0), 1.6)
+	var post: Node3D = _with_look(true, build)
+	var pillar := post.get_child(0) as MeshInstance3D
+	var box: AABB = pillar.transform * pillar.mesh.get_aabb()
 	var problem: String = ""
-	if plain.get_child_count() != VallesLook.BANDS.size():
-		problem = "The plain post must keep one box a band"
-	elif cute.get_child_count() != 1:
-		problem = "The cute post is one soft pillar"
-	else:
-		var pillar := cute.get_child(0) as MeshInstance3D
-		var tall: float = pillar.mesh.get_aabb().size.y * pillar.scale.y
-		if absf(tall - 1.6) > 0.1:
-			problem = "The cute post is %.2f m tall" % tall
+	if post.get_child_count() != 1 or pillar.name != &"SoftPost":
+		problem = "The post is not one soft pillar"
+	elif post.position != Vector3(2.0, 0.5, -3.0) or absf(box.position.y) > 0.05:
+		problem = "The post stands at %s, its foot at %.2f" % [post.position, box.position.y]
+	elif absf(box.size.y - 1.6) > 0.1:
+		problem = "The post is %.2f m tall" % box.size.y
 	parent.free()
 	return problem
 
@@ -156,42 +157,52 @@ func _scatter_mesh(kind: StringName) -> Mesh:
 	return mesh
 
 
+## How big each kind was made to be, in meters. Its middle is its origin, so its foot is half its height down.
 func test_small_clutter_keeps_its_place_and_size() -> String:
-	for kind: StringName in SurfaceScatter.SMALL:
-		var plain: Mesh = _with_look(false, _scatter_mesh.bind(kind))
-		var cute: Mesh = _with_look(true, _scatter_mesh.bind(kind))
-		if not plain is PrimitiveMesh and not kind in CUBED_SCATTER:
-			return "%s changed in the plain look" % kind
-		if cute is PrimitiveMesh:
-			if kind in CUTE_SCATTER:
-				return "%s is still a plain shape in the cute look" % kind
-			continue
-		var old: AABB = plain.get_aabb()
-		var new: AABB = cute.get_aabb()
-		if absf(new.position.y - old.position.y) > 0.04:
+	var sizes: Dictionary[StringName, Vector3] = {
+		&"cable_run": Vector3(1.25, 0.125, 0.1875), &"survey_stake": Vector3(0.1875, 0.75, 0.1875),
+		&"instrument_case": Vector3(0.5625, 0.3125, 0.375), &"low_fence": Vector3(1.125, 0.375, 0.125),
+		&"scrub": Vector3(0.625, 0.4375, 0.625), &"dig_spoil": Vector3(0.9375, 0.25, 0.6875),
+		&"glass_shard": Vector3(0.3125, 0.5, 0.25), &"ice_chip": Vector3(0.5, 0.25, 0.3125),
+		&"scrap": Vector3(0.6875, 0.1875, 0.5),
+	}
+	if sizes.size() != SurfaceScatter.SMALL.size():
+		return "There are %d kinds, not %d" % [SurfaceScatter.SMALL.size(), sizes.size()]
+	for kind: StringName in sizes:
+		var mesh: Mesh = _with_look(true, _scatter_mesh.bind(kind))
+		var model: Mesh = _with_look(true, CuteNearLook.mesh_of.bind(StringName("cute_scatter_" + kind)))
+		if (model != null) != (kind in CUTE_SCATTER):
+			return "%s has a soft model: %s" % [kind, model != null]
+		if model != null and mesh.get_faces().size() != model.get_faces().size():
+			return "%s is not drawn with its soft model" % kind
+		if (mesh is PrimitiveMesh) == (kind in CUTE_SCATTER):
+			return "%s is a %s" % [kind, mesh.get_class()]
+		var box: AABB = mesh.get_aabb()
+		if absf(box.position.y + sizes[kind].y * 0.5) > 0.04:
 			return "%s does not stand on the ground" % kind
 		for axis: int in 3:
-			if new.size[axis] > old.size[axis] * 1.25 + 0.05:
-				return "%s grew from %s to %s" % [kind, old.size, new.size]
+			if box.size[axis] > sizes[kind][axis] * 1.25 + 0.05:
+				return "%s grew from %s to %s" % [kind, sizes[kind], box.size]
 	return ""
 
 
-func test_sinkhole_is_only_dressed_in_the_cute_look() -> String:
-	for cute: bool in [false, true]:
-		var world := Node3D.new()
-		for called: String in ["SinkholeRim", "SinkholeHollow"]:
-			var disc := CSGCylinder3D.new()
-			disc.name = called
-			world.add_child(disc)
-		_with_look(cute, CuteNearLook.dress_sinkhole.bind(world))
-		_with_look(cute, CuteNearLook.dress_sinkhole.bind(world))
-		var hidden: bool = not (world.get_node("SinkholeRim") as Node3D).visible
-		var problem: String = "" if hidden == cute and world.has_node("SoftSinkhole") == cute else "The sinkhole does not follow the look (%s)" % cute
-		if world.get_child_count() != (3 if cute else 2):
-			problem = "Dressing the sinkhole again added another"
-		if world.find_children("*", "CollisionObject3D", true, false).size() > 0:
-			problem = "The soft sinkhole is solid"
-		world.free()
-		if problem != "":
-			return problem
-	return ""
+func test_sinkhole_is_dressed_once() -> String:
+	var world := Node3D.new()
+	for called: String in ["SinkholeRim", "SinkholeHollow"]:
+		var disc := CSGCylinder3D.new()
+		disc.name = called
+		world.add_child(disc)
+	_with_look(true, CuteNearLook.dress_sinkhole.bind(world))
+	_with_look(true, CuteNearLook.dress_sinkhole.bind(world))
+	var problem: String = ""
+	var spring := world.get_node_or_null("SoftSinkhole") as MeshInstance3D
+	if spring == null or (world.get_node("SinkholeRim") as Node3D).visible or (world.get_node("SinkholeHollow") as Node3D).visible:
+		problem = "The spring is missing, or a flat disc still shows"
+	elif world.get_child_count() != 3:
+		problem = "Dressing the sinkhole again added another"
+	elif world.find_children("*", "CollisionObject3D", true, false).size() > 0:
+		problem = "The soft sinkhole is solid"
+	elif spring.position.distance_to(SPRING_AT) > 0.001:
+		problem = "The spring is at %s" % spring.position
+	world.free()
+	return problem

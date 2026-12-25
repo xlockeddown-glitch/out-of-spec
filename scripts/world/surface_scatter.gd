@@ -754,7 +754,7 @@ func build(world_seed: int) -> void:
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true
-	for index: int in (_transforms.size() if CuteLook.enabled() else 0):
+	for index: int in _transforms.size():
 		if DrawnPaths.on_drawn_path(Vector2(_transforms[index].origin.x, _transforms[index].origin.z), 0.4):
 			_landmark_hidden[index] = true
 	# _hidden stays empty here, so the first _refresh() hides these in the MultiMesh.
@@ -816,10 +816,8 @@ func _add_group(group: Vector3i, kind: StringName) -> void:
 
 
 func _mesh_of(kind: StringName) -> Mesh:
-	var cute_shard := kind == &"glass_shard" and CuteLook.enabled()
-	var key := &"glass_pebble" if cute_shard else kind
-	if _meshes.has(key):
-		return _meshes[key]
+	if _meshes.has(kind):
+		return _meshes[kind]
 	var recipe: Array = SMALL[kind]
 	var size: Vector3 = Vector3(recipe[1]) / _PARTS
 	var soft: Mesh = CuteNearLook.scatter_mesh(kind, size.y)
@@ -827,13 +825,10 @@ func _mesh_of(kind: StringName) -> Mesh:
 		_meshes[kind] = soft
 		return soft
 	var mesh: Mesh
+	var is_glass: bool = kind == &"glass_shard"
 	match recipe[0]:
-		# Plants, dirt and ice are cubes like the models beside them. Glass keeps its sharp faces.
-		Shape.CYLINDER when kind == &"scrub" and not CuteLook.enabled():
-			mesh = VoxelShapes.stub(size, 0.6)
-		Shape.PRISM when kind != &"glass_shard" and not CuteLook.enabled():
-			mesh = VoxelShapes.ridge(size)
-		Shape.PRISM when cute_shard:
+		# Glass is a pebble worn smooth. The other kinds get here only when their model is missing.
+		Shape.PRISM when is_glass:
 			var pebble := SphereMesh.new()
 			pebble.radius = minf(size.x, size.z) * 0.5
 			pebble.height = size.y
@@ -857,11 +852,11 @@ func _mesh_of(kind: StringName) -> Mesh:
 			box.size = size
 			mesh = box
 	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = not cute_shard
-	if cute_shard:
+	material.vertex_color_use_as_albedo = not is_glass
+	if is_glass:
 		material.albedo_color = Color("#A094C6")
 	mesh.surface_set_material(0, material)
-	_meshes[key] = mesh
+	_meshes[kind] = mesh
 	return mesh
 
 

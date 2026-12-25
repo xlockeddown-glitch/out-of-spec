@@ -85,9 +85,6 @@ func _refresh() -> void:
 
 
 static func _mesh(shape: String) -> Mesh:
-	# A rock is a cube-built ball beside the voxel models, and round beside the soft ones.
-	if shape == "rock":
-		shape = "sphere" if CuteLook.enabled() else "voxel_ball"
 	if not _meshes.has(shape):
 		match shape:
 			"cylinder":
@@ -102,8 +99,6 @@ static func _mesh(shape: String) -> Mesh:
 				sphere.radial_segments = 20
 				sphere.rings = 10
 				_meshes[shape] = sphere
-			"voxel_ball":
-				_meshes[shape] = VoxelShapes.ball(1.0, 8)
 			_:
 				_meshes[shape] = BoxMesh.new()
 	return _meshes[shape]
