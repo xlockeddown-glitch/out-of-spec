@@ -1,85 +1,85 @@
 {
-  "_note": "Hullabaloo and its town Ta-Dah (Hullabaloo, HullabalooHub), slice 427. Every word here is a [PLACEHOLDER].",
+  "_note": "Hullabaloo and its town Ta-Dah (Hullabaloo, HullabalooHub), slice 427. The words were finished in slice 679.",
   "lines": {
-    "leaflet": "[PLACEHOLDER] [Bunting] VISIT HULLABALOO! Mars has a third moon now! We painted it ourselves! Voucher enclosed: one day trip, whole party, FREE! Hand it in at the shuttle terminal!",
-    "voucher_held": "[PLACEHOLDER] Leaflet voucher: the first trip is free for the whole party. It works once.",
-    "voucher_total": "[PLACEHOLDER] To Hullabaloo: %s CR in total, on the leaflet's voucher.",
-    "phobos_first": "[PLACEHOLDER] The shuttle has no chart for Hullabaloo yet. Fly to Phobos once, and the chart comes with it.",
-    "fizz_far": "[PLACEHOLDER] Fizz is up on Hullabaloo, selling boxes to anyone who stands still.",
-    "pru_far": "[PLACEHOLDER] Pru is at the Field House on Hullabaloo.",
-    "pru_hint": "[PLACEHOLDER] Pru Glossop, layout artist",
-    "otto_far": "[PLACEHOLDER] Otto is up on Hullabaloo, checking the thermometer again.",
-    "bunting_far": "[PLACEHOLDER] Bunting is up on Hullabaloo. If you listen hard, you can nearly hear them.",
+    "leaflet": "[Bunting] VISIT HULLABALOO! Mars has a third moon now! We painted it ourselves! Voucher enclosed: one day trip, whole party, FREE! Hand it in at the shuttle terminal!",
+    "voucher_held": "Leaflet voucher: the first trip is free for the whole party. It works once.",
+    "voucher_total": "To Hullabaloo: %s CR in total, on the leaflet's voucher.",
+    "phobos_first": "The shuttle has no chart for Hullabaloo yet. Fly to Phobos once, and the chart comes with it.",
+    "fizz_far": "Fizz is up on Hullabaloo, selling boxes to anyone who stands still.",
+    "pru_far": "Pru is up on Hullabaloo, at the Field House, straightening a margin.",
+    "pru_hint": "Pru Glossop, layout artist",
+    "otto_far": "Otto is up on Hullabaloo, checking the thermometer again.",
+    "bunting_far": "Bunting is up on Hullabaloo. If you listen hard, you can nearly hear them.",
     "console": "BROCHURE EXPRESS",
-    "console_hint": "[PLACEHOLDER] Brochure Express. Departs when it feels ready. Returns when it remembers. Home, free, any time",
+    "console_hint": "Brochure Express. Departs when it feels ready. Returns when it remembers. Home is free, any time.",
     "town_sign": "TA-DAH",
     "talk_hint": "Bunting Okafor-Lund, the town's voice",
-    "fizz_hint": "[PLACEHOLDER] Fennimore \"Fizz\" Aldous, gadget seller",
-    "otto_hint": "[PLACEHOLDER] Ottoline \"Otto\" Marsh-Yeboah, retired metrologist",
-    "dig": "[PLACEHOLDER] Dig out",
-    "box": "[PLACEHOLDER] %s %s. %s",
-    "dug": "[PLACEHOLDER] You dug up treasure! %s %s.",
-    "carrying": "[PLACEHOLDER] You carry %s of %s.",
-    "empty_pile": "[PLACEHOLDER] Returns Mountain is empty! Fresh returns tomorrow!",
-    "shelf_sign": "[PLACEHOLDER] BRAG SHELF",
-    "shelf_hint": "[PLACEHOLDER] Brag Shelf. Read again for the next verdict.",
-    "empty_shelf": "[PLACEHOLDER] Nothing to brag about yet. The shelf is very proud of its dust.",
-    "shelf_piece": "[PLACEHOLDER] %s of %s. %s %s. %s"
+    "fizz_hint": "Fennimore \"Fizz\" Aldous, gadget seller",
+    "otto_hint": "Ottoline \"Otto\" Marsh-Yeboah, retired metrologist",
+    "dig": "Dig out",
+    "box": "%s %s. %s",
+    "dug": "You dug up treasure! %s %s.",
+    "carrying": "You carry %s of %s.",
+    "empty_pile": "Returns Mountain is empty! Fresh returns tomorrow!",
+    "shelf_sign": "BRAG SHELF",
+    "shelf_hint": "Brag Shelf. Read again for the next verdict.",
+    "empty_shelf": "Nothing to brag about yet. The shelf is very proud of its dust.",
+    "shelf_piece": "%s of %s. %s %s. %s"
   },
   "places": {
     "Bench": {
       "sign": "PROVE-IT BENCH",
-      "verb": "[PLACEHOLDER] Test a box",
-      "hint": "[PLACEHOLDER] Prove-It Bench. Test a gadget from Returns Mountain.",
-      "says": "[PLACEHOLDER] Bring a gadget from Returns Mountain. We'll check its claim together."
+      "verb": "Test a box",
+      "hint": "Prove-It Bench. Test a gadget from Returns Mountain.",
+      "says": "Bring a gadget from Returns Mountain. We'll check its claim together."
     },
     "Junk": {
       "sign": "RETURNS MOUNTAIN",
       "verb": "Read",
-      "hint": "[PLACEHOLDER] Returns Mountain. Dig out a box and try it at the Prove-It Bench.",
-      "says": "[PLACEHOLDER] Returns Mountain! Boxes left today: %s. Every one a former favorite!"
+      "hint": "Returns Mountain. Dig out a box and try it at the Prove-It Bench.",
+      "says": "Returns Mountain! Boxes left today: %s. Every one a former favorite!"
     },
     "FieldHouse": {
       "sign": "FIELD HOUSE",
       "verb": "Read",
       "hint": "The door of the Field House",
-      "says": "[PLACEHOLDER] The Brochure Field lives here. It makes everything look printed. Please do not feed it. Tours start when we find the light switch."
+      "says": "The Brochure Field lives here. It makes everything look printed. Please do not feed it. Tours start when we find the light switch."
     },
     "Gantry": {
       "sign": "THE GANTRY",
       "verb": "Read",
       "hint": "A tower with a very big horn",
-      "says": "[PLACEHOLDER] Reserved for something loud. The horn came first. We are waiting for the rest."
+      "says": "Reserved for something loud. The horn came first. We are waiting for the rest."
     },
     "Goat": {
       "sign": "ASTERISK",
       "verb": "Look",
       "hint": "The goat",
-      "says": "[PLACEHOLDER] Asterisk the goat. Terms and conditions apply."
+      "says": "Asterisk the goat. Terms and conditions apply."
     },
     "Homes": {
       "sign": "HOMES",
       "verb": "Read",
       "hint": "A row of small round houses",
-      "says": "[PLACEHOLDER] Eleven people live here. Nine are asleep, one is painting, and one is telling you about it."
+      "says": "Eleven people live here. Nine are asleep, one is painting, and one is telling you about it."
     },
     "FreeA": {
       "sign": "FREE SCENERY",
       "verb": "Look",
       "hint": "Scenery, no charge",
-      "says": "[PLACEHOLDER] Free scenery. One mountain per visitor. Please put it back."
+      "says": "Free scenery. One mountain per visitor. Please put it back."
     },
     "FreeB": {
       "sign": "FREE SCENERY",
       "verb": "Look",
       "hint": "More scenery, no charge",
-      "says": "[PLACEHOLDER] That is Mars. It is not ours, but the view is, and the view is free."
+      "says": "That is Mars. It is not ours, but the view is, and the view is free."
     },
     "FreeC": {
       "sign": "FREE SCENERY",
       "verb": "Look",
       "hint": "Scenery with rocks in it",
-      "says": "[PLACEHOLDER] Genuine orange rocks. Painted twice, so you know they are genuine."
+      "says": "Genuine orange rocks. Painted twice, so you know they are genuine."
     }
   },
   "billboards": [
@@ -101,8 +101,8 @@
     }
   ],
   "signs": [
-    "[PLACEHOLDER] BEST AIR HERE*\n*ONLY AIR HERE",
-    "[PLACEHOLDER] NEW DOME!*\n*SOME OF IT",
-    "[PLACEHOLDER] ELEVEN FANS*\n*AND ONE GOAT"
+    "BEST AIR HERE*\n*ONLY AIR HERE",
+    "NEW DOME!*\n*SOME OF IT",
+    "ELEVEN FANS*\n*AND ONE GOAT"
   ]
 }

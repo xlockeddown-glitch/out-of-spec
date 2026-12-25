@@ -17,7 +17,6 @@ const HEAD_M: float = 1.6
 ## Things that stand in a solid of their own: how far a shape may lean out of it, below head height. The
 ## awning over a door and the seats round a parasol always did.
 const LEAN_M: Dictionary[String, float] = {"Home": 0.6, "Gantry": 0.35, "Parasol": 0.75, "Crate": 0.25, "ReturnsMountain": 0.75}
-const MARK: String = "[PLACEHOLDER] "
 const MOST_SIGNS: int = 6
 ## The fewest plain shapes each piece of the town is made of when it has no model, as slice 597 counted them.
 const LEAST_PLAIN: Dictionary[String, int] = {
@@ -403,16 +402,16 @@ func _flags_amiss() -> String:
 	return why if why != "" or flags.size() >= 4 else "There are no flags."
 
 
-## The new signs are few, marked as not final, shown without the mark, and fit their boards.
+## The new signs are few, finished, and fit their boards.
 func test_the_small_signs() -> String:
 	var said: Array = DataManager.get_value(Hullabaloo.TABLE, "signs", [])
 	if said.is_empty() or said.size() > MOST_SIGNS or said.size() != HullabalooTown.WALL_SIGNS.size():
 		return "There are %d small signs." % said.size()
-	# The game takes the mark off as it reads the file, so the file itself is asked.
+	# The game takes the draft tag off as it reads the file, so the file itself is asked.
 	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/hullabaloo.json"))
 	for line: String in file["signs"]:
-		if not line.begins_with(MARK) or line.count("*") != 2:
-			return "'%s' should be marked, and own up to something." % line
+		if line.contains(PlayerText.TAG.strip_edges()) or line.count("*") != 2:
+			return "'%s' should be finished, and own up to something." % line
 	var town: HullabalooTown = _town()
 	var why: String = ""
 	var shown: int = 0

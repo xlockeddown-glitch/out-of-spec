@@ -1,14 +1,14 @@
 {
-  "_note": "The Hullabaloo Run, quests one through three. Every number and player line is [PLACEHOLDER].",
+  "_note": "The Hullabaloo Run, quests one through three. Every number is [PLACEHOLDER]; the player lines were finished in slice 679.",
   "wrong_minutes": 60,
   "pieces": {
     "whisperer": {
-      "name": "[PLACEHOLDER] Whisperer 9000",
+      "name": "Whisperer 9000",
       "kind": "thermometer",
       "color": "d6368f",
       "claim": 0.05,
       "tolerance": 0.01,
-      "claim_words": "[PLACEHOLDER] Repeats to %s °C!",
+      "claim_words": "Repeats to %s °C!",
       "readings": {
         "ice": 0.3,
         "warm": 40.5,
@@ -17,12 +17,12 @@
       }
     },
     "scale": {
-      "name": "[PLACEHOLDER] Four-decimal scale",
+      "name": "Four-decimal scale",
       "kind": "scale",
       "color": "f0b429",
       "claim": 0.002,
       "tolerance": 0.001,
-      "claim_words": "[PLACEHOLDER] Steady to %s g!",
+      "claim_words": "Steady to %s g!",
       "readings": {
         "weighings": [
           100.412,
@@ -32,32 +32,32 @@
           100.414
         ]
       },
-      "verdict": "[PLACEHOLDER] The readings cluster: it is precise. The mean is far from the reference mass: it is inaccurate. Its bias is %s g.",
+      "verdict": "The readings sit close together, so it is precise. Their mean is far from the reference mass, so it is inaccurate. Its bias is %s g.",
       "answer_decimals": 3
     },
     "clock": {
-      "name": "[PLACEHOLDER] Clock",
+      "name": "Clock",
       "kind": "clock",
       "color": "4fb4e6",
       "claim": 5.0,
       "tolerance_pct": 5,
-      "claim_words": "[PLACEHOLDER] Steady to %s s a day!",
+      "claim_words": "Steady to %s s a day!",
       "readings": {
         "runs": [
           1.79,
           1.81
         ]
       },
-      "verdict": "[PLACEHOLDER] The clock gains %s s a day. Its two runs agree closely, but it needs correcting.",
+      "verdict": "The clock gains %s s a day. Its two runs agree closely, but it needs correcting.",
       "answer_decimals": 0
     },
     "gray": {
-      "name": "[PLACEHOLDER] Plain gray box",
+      "name": "Plain gray box",
       "kind": "thermometer",
       "color": "969696",
       "claim": 0.05,
       "tolerance": 0.005,
-      "claim_words": "[PLACEHOLDER] Handwritten: repeats to %s °C.",
+      "claim_words": "Handwritten: repeats to %s °C.",
       "readings": {
         "ice": 0.01,
         "warm": 40.03,
@@ -67,14 +67,14 @@
     }
   },
   "lines": {
-    "ask_landed": "[PLACEHOLDER] Hi! We just landed.",
-    "ask_met_bunting": "[PLACEHOLDER] Bunting sent me. Is any of this stuff true?",
-    "ask_met_otto": "[PLACEHOLDER] Otto says you give free samples.",
-    "ask_solved": "[PLACEHOLDER] Your Whisperer reads high.",
-    "ask_told_fizz": "[PLACEHOLDER] Fizz calls that a feature.",
-    "bunting_landed": "[PLACEHOLDER] WELCOME TO HULLABALOO! Take your questions to Otto at the Prove-It Bench!",
-    "not_ready": "[PLACEHOLDER] That step is not ready yet.",
-    "open_last": "[PLACEHOLDER] Open it last. Test the scale and clock first.",
-    "wrong": "[PLACEHOLDER] An hour passes while the bench cools down."
+    "ask_landed": "Hi! We just landed.",
+    "ask_met_bunting": "Bunting sent me. Is any of this stuff true?",
+    "ask_met_otto": "Otto says you give free samples.",
+    "ask_solved": "Your Whisperer reads high.",
+    "ask_told_fizz": "Fizz calls that a feature.",
+    "bunting_landed": "You LANDED! Welcome to Hullabaloo! Take your questions to Otto at the Prove-It Bench!",
+    "not_ready": "That isn't the next step. Your quest list shows what is.",
+    "open_last": "Open it last. Test the scale and clock first.",
+    "wrong": "An hour passes while the bench cools down."
   }
 }
