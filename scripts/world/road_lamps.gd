@@ -50,8 +50,6 @@ var _poll_s: float = 0.0
 const POLL_S: float = 0.5 # [PLACEHOLDER]
 var _heads: Dictionary[StringName, Array] = {}
 var _posts: Array[Node3D] = []
-static var _unlit_material: StandardMaterial3D
-static var _lit_material: StandardMaterial3D
 
 
 ## What carries lamps: the spoke biomes, then the zones with a branch road.
@@ -225,17 +223,7 @@ static func glow_now() -> bool:
 
 ## Shared by the roads and the always-open plazas.
 static func head_material(glowing: bool) -> StandardMaterial3D:
-	if CuteLook.enabled():
-		return TunnelLook.glow_mat(CuteProps.GOLD, 2.5) if glowing else TunnelLook.flat_mat(CuteProps.CREAM)
-	if _unlit_material == null:
-		_unlit_material = StandardMaterial3D.new()
-		_unlit_material.albedo_color = Color(0.16, 0.16, 0.18)
-		_lit_material = StandardMaterial3D.new()
-		_lit_material.albedo_color = Color(1.0, 0.82, 0.5)
-		_lit_material.emission_enabled = true
-		_lit_material.emission = Color(1.0, 0.7, 0.3)
-		_lit_material.emission_energy_multiplier = 2.5
-	return _lit_material if glowing else _unlit_material
+	return TunnelLook.glow_mat(CuteProps.GOLD, 2.5) if glowing else TunnelLook.flat_mat(CuteProps.CREAM)
 
 
 func _on_audit_completed(_report: Dictionary) -> void:
@@ -254,33 +242,21 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_posts.clear()
 	_heads.clear()
 	_lit.clear()
-	var pole_material := StandardMaterial3D.new()
-	pole_material.albedo_color = Color(0.3, 0.3, 0.33)
 	for id: StringName in lamp_ids():
 		var heads: Array = []
 		var index: int = 0
-		for at: Vector2 in (DrawnPosts.lamps(id) if CuteLook.enabled() else spots(id)):
+		for at: Vector2 in DrawnPosts.lamps(id):
 			var post := Node3D.new()
 			post.name = "Lamp_%s_%d" % [id, index]
 			post.position = Vector3(at.x, Terrain.height(at, dug), at.y)
 			var pole := MeshInstance3D.new()
-			var pole_mesh := CylinderMesh.new()
-			pole_mesh.top_radius = 0.04
-			pole_mesh.bottom_radius = 0.05
-			pole_mesh.height = POST_HEIGHT_M
-			pole_mesh.material = pole_material
-			pole.mesh = pole_mesh
 			pole.position = Vector3(0.0, POST_HEIGHT_M * 0.5, 0.0)
 			post.add_child(pole)
 			var head := MeshInstance3D.new()
 			head.name = "Head"
-			var head_mesh := BoxMesh.new()
-			head_mesh.size = Vector3(HEAD_SIZE_M, HEAD_SIZE_M, HEAD_SIZE_M)
-			head.mesh = head_mesh
 			head.position = Vector3(0.0, POST_HEIGHT_M + HEAD_SIZE_M * 0.5, 0.0)
 			post.add_child(head)
-			if CuteLook.enabled():
-				CuteProps.lantern(pole, head, POST_HEIGHT_M, HEAD_SIZE_M)
+			CuteProps.lantern(pole, head, POST_HEIGHT_M, HEAD_SIZE_M)
 			add_child(post)
 			_posts.append(post)
 			heads.append(head)

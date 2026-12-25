@@ -6,9 +6,9 @@ extends Node3D
 ## Only drawn. Not in PathNetwork: digging, building, rocks and driving stay as they are, and
 ## nothing is saved or sent. A track is there once its place is (is_open), never before, and not
 ## while finding the place is the puzzle: quest_places.json's "finds" has the knocking pipe.
-## Its way is worked out from the world seed and what is open, so every screen in the same look
-## draws the same one. It goes round water, steep ground, rocks and buildings, and in the cute
-## look also round the decorations only that look has. With no clean way there is no track.
+## Its way is worked out from the world seed and what is open, so every screen draws the
+## same one. It goes round water, steep ground, rocks, buildings and decorations. With no clean
+## way there is no track.
 ## Where the ground is dug or built on, that piece of it is left out.
 ## Every number here is a [PLACEHOLDER].
 
@@ -28,7 +28,7 @@ const FORKS: Dictionary[String, Array] = {
 const GAUGE_HALF_M: float = 0.72
 const RUT_HALF_M: float = 0.15
 const SOFT_M: float = 0.16
-## The cute look presses the ruts into the ground: shade and light on what lies there, this far to each side.
+## The ruts are pressed into the ground: shade and light on what lies there, this far to each side.
 const PRESSED_HALF_M: float = 0.42
 ## Beside a road the pressed marks thin out over this strip and are gone at its sandy edge, m from the drawn path.
 const ROAD_FADE_FROM_M: float = 0.15
@@ -41,9 +41,6 @@ const LIFT_M: float = 0.05
 ## The start comes out from under the road; the end thins out.
 const FADE_IN_M: float = 1.5
 const FADE_OUT_M: float = 4.5
-const ALPHA: float = 0.42
-const CUTE_TINT := Color("#d9c9a0")
-const CLASSIC_TINT := Color("#a08a66")
 ## The line sways this much, over about this far, so it looks driven and not surveyed.
 const SWAY_M: float = 0.45
 const SWAY_LONG_M: float = 17.0
@@ -180,7 +177,7 @@ static func _things(id: String, at: Vector2) -> Array[Vector3]:
 # --- The way there -------------------------------------------------------------------
 
 ## Every open place's track on `world_seed`, from its road to its door; empty for one with no
-## clean way. `open` is what doors() gives, `dressing` what a look adds (x, z, radius).
+## clean way. `open` is what doors() gives, `dressing` the decorations about (x, z, radius).
 static func plan(world_seed: int, open: Dictionary[String, Vector2], dressing: Array[Vector3] = []) -> Dictionary[String, PackedVector2Array]:
 	var out: Dictionary[String, PackedVector2Array] = {}
 	var ground := Clear.new(world_seed, open, dressing)
@@ -438,12 +435,11 @@ class Clear:
 			_box(ColonyRuin.ENTRANCE_AT + Vector2(block[1].x, block[1].z), Vector2(block[0].x, block[0].z) * 0.5)
 		for gate: Vector3 in BigScatter.surface_ways_in():
 			_box(Vector2(gate.x, gate.z), Vector2.ONE * BiomeData.PAD_HALF_M)
-		# Signs and lamps, where this look draws them.
-		var cute: bool = CuteLook.enabled()
+		# Signs and lamps, where they are drawn.
 		for entry: Dictionary in ExitSignposts.signs():
-			_box(DrawnPosts.exit_sign(entry) if cute else entry["at"], Vector2.ONE * 0.6)
+			_box(DrawnPosts.exit_sign(entry), Vector2.ONE * 0.6)
 		for id: StringName in RoadLamps.lamp_ids():
-			for at: Vector2 in DrawnPosts.lamps(id) if cute else RoadLamps.spots(id):
+			for at: Vector2 in DrawnPosts.lamps(id):
 				_box(at, Vector2.ONE * 0.4)
 		for id: String in ["camp", "claim", "hatch", "house", "ship"]:
 			_circles.append_array(StoryTracks._things(id, Vector2.ZERO))
@@ -552,7 +548,7 @@ func step() -> void:
 		_draw_track(_todo.pop_front())
 
 
-## What the cute look has put on the land round here.
+## The decorations that stand on the land round here.
 func _dressing() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var pieces: Array[Dictionary] = []
@@ -592,13 +588,13 @@ func _drop(id: String) -> void:
 func _draw_track(id: String) -> void:
 	_drop(id)
 	_seen[id] = _edits_by(_lines[id], _covered())
-	var mesh: ArrayMesh = mesh_of(_lines[id], GameState.dug, _covered(), CuteLook.enabled(), AFTER.has(id))
+	var mesh: ArrayMesh = mesh_of(_lines[id], GameState.dug, _covered(), AFTER.has(id))
 	if mesh == null:
 		return
 	var drawn := MeshInstance3D.new()
 	drawn.name = id
 	drawn.mesh = mesh
-	drawn.material_override = pressed_material() if CuteLook.enabled() else _material()
+	drawn.material_override = pressed_material()
 	drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(drawn)
 
@@ -651,23 +647,19 @@ static func strength(along: float, whole: float) -> float:
 
 ## Both ruts along `line`, lying on the drawn ground; no piece where a corner is on a covered
 ## cell. `from_track`: it leaves another track, not a road. Null when nothing shows.
-static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], covered: Dictionary[Vector2i, bool], cute: bool, from_track: bool = false) -> ArrayMesh:
+static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], covered: Dictionary[Vector2i, bool], from_track: bool = false) -> ArrayMesh:
 	if line.size() < 2:
 		return null
-	var tint: Color = (CUTE_TINT if cute else CLASSIC_TINT).srgb_to_linear()
 	var heights: Dictionary[Vector2i, float] = {}
 	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var tints := PackedColorArray()
 	var presses := PackedVector2Array()
 	var ways := PackedVector2Array()
 	var order := PackedInt32Array()
 	var whole: float = (line.size() - 1) * STEP_M
 	var hide_m: float = 0.0 if from_track else BiomeData.ROAD_HALF_M - 0.5
 	var beside := PackedByteArray()
-	if cute:
-		for at: Vector2 in line:
-			beside.append(int(DrawnPaths.on_drawn_path(at, GAUGE_HALF_M + PRESSED_HALF_M + ROAD_FADE_TO_M)))
+	for at: Vector2 in line:
+		beside.append(int(DrawnPaths.on_drawn_path(at, GAUGE_HALF_M + PRESSED_HALF_M + ROAD_FADE_TO_M)))
 	for side: float in [-1.0, 1.0]:
 		var before: bool = false
 		for i: int in line.size():
@@ -680,9 +672,8 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 			var show: float = strength(along - hide_m, whole - hide_m) * worn
 			var wide: float = RUT_HALF_M * lerpf(0.55, 1.0, show)
 			var corners := PackedVector2Array()
-			# Room for the crumbled sides, which the pressed look has (slice 551).
-			var outer: float = PRESSED_HALF_M if cute else wide + SOFT_M
-			var offs: Array[float] = [-outer, -wide, wide, outer]
+			# Room for the crumbled sides (slice 551).
+			var offs: Array[float] = [-PRESSED_HALF_M, -wide, wide, PRESSED_HALF_M]
 			for off: float in offs:
 				corners.append(middle + across * off)
 			var free: bool = show > 0.004 and not covered.has(Terrain.cell_at(corners[0])) and not covered.has(Terrain.cell_at(corners[3]))
@@ -693,17 +684,11 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 			for k: int in 4:
 				var y: float = RoadSurface.ground_m(corners[k], dug, heights) + LIFT_M
 				points.append(Vector3(corners[k].x, y, corners[k].y))
-				tints.append(Color(tint, ALPHA * show if k == 1 or k == 2 else 0.0))
 				var press: float = show
-				if cute and beside[i] == 1:
+				if beside[i] == 1:
 					press *= smoothstep(ROAD_FADE_FROM_M, ROAD_FADE_TO_M, -DrawnPaths.inset_at(corners[k]))
 				presses.append(Vector2(offs[k], press))
 				ways.append(across)
-			var back: Vector3 = Vector3(ahead.x, (RoadSurface.ground_m(middle + ahead * 0.5, dug, heights) - RoadSurface.ground_m(middle - ahead * 0.5, dug, heights)), ahead.y)
-			var normal: Vector3 = (points[first] - points[first + 3]).cross(back).normalized()
-			normal *= signf(normal.y)
-			for k: int in 4:
-				normals.append(normal)
 			if before:
 				for k: int in 3:
 					var a: int = first - 4 + k
@@ -714,30 +699,16 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = tints
-	if cute:
-		arrays[Mesh.ARRAY_TEX_UV] = presses
-		arrays[Mesh.ARRAY_TEX_UV2] = ways
+	# All that the pressed shader reads: how far across the rut and how strong, then the way across.
+	arrays[Mesh.ARRAY_TEX_UV] = presses
+	arrays[Mesh.ARRAY_TEX_UV2] = ways
 	arrays[Mesh.ARRAY_INDEX] = order
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
 
-## Lit like the ground and never brighter: no glow and no shine, so night and storms cover it.
-static func _material() -> StandardMaterial3D:
-	var out := StandardMaterial3D.new()
-	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	out.vertex_color_use_as_albedo = true
-	out.roughness = 1.0
-	out.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	out.cull_mode = BaseMaterial3D.CULL_DISABLED
-	out.render_priority = -1
-	return out
-
-
-## The cute look's ruts: they darken and lighten the lit ground under them, so they never shine either.
+## The ruts' paint: they darken and lighten the lit ground under them, so they never shine.
 static func pressed_material() -> ShaderMaterial:
 	if _pressed == null:
 		_pressed = ShaderMaterial.new()

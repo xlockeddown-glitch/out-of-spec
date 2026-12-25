@@ -234,16 +234,17 @@ func test_the_driven_line_misses_every_fixed_solid() -> String:
 	return "" if worst.is_empty() else "The truck drives through solids: %s" % [worst]
 
 
-func test_the_drive_misses_every_lamp_sign_and_board_in_both_looks() -> String:
+func test_the_drive_misses_every_lamp_sign_and_board() -> String:
 	# They have no collision, so nothing but this keeps the truck from driving through one.
+	# The layout's own spots, which the drawn ones start from, stay free as well.
 	var things: Dictionary = {}
 	for plaza: Dictionary in StationLayout.plazas():
 		var id: String = str(plaza["id"])
 		for lamp: Vector2 in StationPlazas.lamp_spots(plaza):
-			things[lamp] = "a classic lamp of %s" % id
+			things[lamp] = "the layout's lamp spot of %s" % id
 		for lamp: Vector2 in DrawnPosts.plaza_lamps(plaza):
 			things[lamp] = "a lamp of %s" % id
-		things[StationPlazas.sign_at(plaza)] = "the classic sign of %s" % id
+		things[StationPlazas.sign_at(plaza)] = "the layout's sign spot of %s" % id
 		things[DrawnPosts.plaza_sign(plaza)] = "the sign of %s" % id
 	for stop: Dictionary in CoffeeTruck.stops():
 		if (stop["post"] as Vector2) != Vector2.INF:

@@ -366,25 +366,46 @@ func test_the_rules_of_the_ground_stay_as_they_are() -> String:
 
 ## Lit as the ground is: no glow, no shine, no shadow. It lies on the ground, and fades at the end.
 func test_it_lies_flat_and_never_shines() -> String:
-	var material: StandardMaterial3D = StoryTracks._material()
-	if material.emission_enabled or material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or material.specular_mode != BaseMaterial3D.SPECULAR_DISABLED:
+	# The ruts only darken or lighten the ground already lit under them: multiplied in, with no light of their own.
+	var material: ShaderMaterial = StoryTracks.pressed_material()
+	var code: String = material.shader.code
+	if not code.contains("blend_mul") or not code.contains("unshaded") or not code.contains("shadows_disabled") or code.contains("EMISSION") or material.next_pass != null:
 		return "The track shines at night."
+	_close_all()
+	GameState.world_seed = 7
+	GameState.quest_state = { GroundfallCase.QUEST: { "step": 0 }, QuietCase.QUEST: { "step": 0 } }
+	var tracks: StoryTracks = _in_tree()
+	var drawn: Array[Node] = tracks.get_children()
+	var problem: String = "" if drawn.size() == 2 else "%d tracks drawn, want 2." % drawn.size()
+	for track: MeshInstance3D in drawn:
+		if track.material_override != material or track.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			problem = "The track to the %s isn't pressed into the ground, or casts a shadow." % track.name
+	tracks.free()
+	_close_all()
+	if problem != "":
+		return problem
 	var line: PackedVector2Array = StoryTracks.plan(7, _all_open())["hatch"]
-	for cute: bool in [true, false]:
-		var arrays: Array = StoryTracks.mesh_of(line, {}, {}, cute).surface_get_arrays(0)
-		var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var most: float = 0.0
-		for i: int in points.size():
-			most = maxf(most, tints[i].a)
-			var gap: float = points[i].y - Terrain.height(Vector2(points[i].x, points[i].z), {}, true)
-			if gap < 0.0 or gap > 0.15:
-				return "The track is %.2f m off the ground at %s." % [gap, points[i]]
-			if normals[i].y < 0.7:
-				return "The track is lit from the wrong side at %s: %s." % [points[i], normals[i]]
-		if most > 0.5 or most < 0.2:
-			return "The track should be faint: %.2f." % most
+	var arrays: Array = StoryTracks.mesh_of(line, {}, {}).surface_get_arrays(0)
+	var presses: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var most: float = 0.0
+	for i: int in points.size():
+		if presses[i].y < 0.0 or presses[i].y > 1.0:
+			return "The track is pressed in by %.2f at %s, want 0 to 1." % [presses[i].y, points[i]]
+		most = maxf(most, presses[i].y)
+		var gap: float = points[i].y - Terrain.height(Vector2(points[i].x, points[i].z), {}, true)
+		if gap < 0.0 or gap > 0.15:
+			return "The track is %.2f m off the ground at %s." % [gap, points[i]]
+	for i: int in range(0, order.size(), 3):
+		var a: Vector3 = points[order[i]]
+		var face: Vector3 = (points[order[i + 1]] - a).cross(points[order[i + 2]] - a)
+		if face.length() < 0.0001 or absf(face.normalized().y) < 0.7:
+			return "The track stands on edge or has an empty piece at %s." % a
+	if most < 0.7:
+		return "The track can hardly be seen: %.2f at its strongest." % most
+	if arrays[Mesh.ARRAY_COLOR] != null or arrays[Mesh.ARRAY_NORMAL] != null:
+		return "The track carries colors or normals that its paint never reads."
 	var whole: float = 40.0
 	if StoryTracks.strength(whole * 0.5, whole) < 0.99 or StoryTracks.strength(whole - 1.0, whole) > 0.3 or StoryTracks.strength(whole, whole) > 0.01:
 		return "The track should thin out at its end."

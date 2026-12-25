@@ -17,6 +17,14 @@ const ABOVE_GROUND_M: float = 0.05
 const ROAD_SAMPLE_M: float = 0.5
 ## Scatter seeds checked for props on plazas.
 const SCATTER_SEEDS: Array[int] = [0, 7, 99, 424242]
+## Where each plaza's sign was seen to stand well: beside the drawn paths, hiding no prompt.
+const SIGN_SPOTS: Dictionary[String, Vector2] = {
+	"station_square": Vector2(1.0, 32.0),
+	"science_plaza": Vector2(-40.0, -66.0),
+	"works_yard": Vector2(8.5, -47.33),
+	"market_square": Vector2(-11.0, 82.804),
+	"east_post": Vector2(93.214, 24.17),
+}
 
 
 func _gap_to_box(at: Vector2, box: Vector4) -> float:
@@ -265,12 +273,10 @@ func test_plazas_build_follow_the_ground_and_free() -> String:
 	var plazas := StationPlazas.new()
 	var none: Dictionary[Vector2i, int] = {}
 	plazas.build(none)
-	var want: int = StationLayout.plazas().size() * (StationPlazas.LAMPS_PER_PLAZA + 1)
-	if CuteLook.enabled():
-		# One sign each, and the lamps that have room beside the drawn paths.
-		want = StationLayout.plazas().size()
-		for plaza: Dictionary in StationLayout.plazas():
-			want += DrawnPosts.plaza_lamps(plaza).size()
+	# One sign each, and the lamps that have room beside the drawn paths.
+	var want: int = StationLayout.plazas().size()
+	for plaza: Dictionary in StationLayout.plazas():
+		want += DrawnPosts.plaza_lamps(plaza).size()
 	var problem: String = ""
 	if plazas.get_child_count() != want:
 		problem = "Built %d posts, expected %d." % [plazas.get_child_count(), want]
@@ -285,6 +291,52 @@ func test_plazas_build_follow_the_ground_and_free() -> String:
 			problem = "terrain_changed did not set the post back on the ground."
 	plazas.free()
 	return problem
+
+
+## The built posts themselves: each sign at its reviewed place beside the path, turned to its plaza's
+## middle and lettered cream on ink; each lamp at its drawn place with the round lantern head. A
+## second build puts up the same ones and no more.
+func test_built_plaza_signs_and_lamps_stand_in_place() -> String:
+	var plazas := StationPlazas.new()
+	var none: Dictionary[Vector2i, int] = {}
+	plazas.build(none)
+	var first: int = plazas.get_child_count()
+	plazas.build(none)
+	var problems: PackedStringArray = []
+	if plazas.get_child_count() != first:
+		problems.append("%d posts, and %d after a second build." % [first, plazas.get_child_count()])
+	if SIGN_SPOTS.size() != StationLayout.plazas().size():
+		problems.append("%d plazas, but %d reviewed sign places." % [StationLayout.plazas().size(), SIGN_SPOTS.size()])
+	for plaza: Dictionary in StationLayout.plazas():
+		var id: String = plaza["id"]
+		var post := plazas.get_node_or_null("Sign_%s" % id) as Node3D
+		if post == null or not SIGN_SPOTS.has(id):
+			problems.append("%s has no sign, or no reviewed place for one." % id)
+			continue
+		var at := Vector2(post.position.x, post.position.z)
+		if at.distance_to(SIGN_SPOTS[id]) > 0.01:
+			problems.append("The sign of %s is at %s, not %s." % [id, at, SIGN_SPOTS[id]])
+		if DrawnPaths.on_drawn_path(at, 1.0):
+			problems.append("The sign of %s is less than 1 m from a path." % id)
+		var front := Vector2(post.basis.z.x, post.basis.z.z)
+		if front.dot(at.direction_to(StationLayout.point(plaza["at"]))) < 0.9999:
+			problems.append("The sign of %s doesn't face its plaza's middle." % id)
+		var board := post.get_node(^"Board") as MeshInstance3D
+		if (board.material_override as StandardMaterial3D).albedo_color != StationPlazas.CuteProps.INK or board.mesh is BoxMesh:
+			problems.append("The sign of %s has a stand-in board." % id)
+		if (board.get_node(^"Text") as Label3D).modulate != StationPlazas.CuteProps.CREAM:
+			problems.append("The sign of %s is lettered in another color." % id)
+		var lamps: Array[Vector2] = DrawnPosts.plaza_lamps(plaza)
+		if lamps.is_empty() or plazas.has_node("Lamp_%s_%d" % [id, lamps.size()]):
+			problems.append("%s has the wrong number of lamps." % id)
+		for i: int in lamps.size():
+			var lamp := plazas.get_node_or_null("Lamp_%s_%d" % [id, i]) as Node3D
+			if lamp == null or not Vector2(lamp.position.x, lamp.position.z).is_equal_approx(lamps[i]):
+				problems.append("Lamp %d of %s isn't at %s." % [i, id, lamps[i]])
+			elif not (lamp.get_node(^"Head") as MeshInstance3D).mesh is SphereMesh:
+				problems.append("Lamp %d of %s has a stand-in head." % [i, id])
+	plazas.free()
+	return "\n".join(problems)
 
 
 func test_links_and_junctions_are_known_and_on_the_map() -> String:

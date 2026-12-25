@@ -2,7 +2,6 @@ extends RefCounted
 ## The farm ground's form (slice 551): what lies along the edges of roads, lawn and pads, the relief the wheel
 ## tracks are drawn with, and the numbers in the ground's shader that must agree with the masks it reads.
 
-const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const SEEDS: Array[int] = [357, 7]
 const CuteProps: GDScript = preload("res://scripts/world/cute_props.gd")
 const FEET_M: float = 0.03
@@ -168,14 +167,40 @@ func test_pieces_go_when_their_ground_is_used() -> String:
 	return problem
 
 
-func test_plain_look_has_none() -> String:
-	return LookHelper.with_look(false, func() -> String:
-		var world := Node3D.new()
-		GroundPieces.install(world, null)
-		var count: int = world.get_child_count()
-		world.free()
-		return "" if count == 0 else "The plain look has ground pieces")
-
+## Named spots: open soil takes a piece; a pad, the river, the lake, the notice board, the plot, a road and the
+## map's edge take none. Building twice lays the same pieces and no more.
+func test_pieces_only_on_open_ground_and_never_twice() -> String:
+	for world_seed: int in SEEDS:
+		var taken: Dictionary[Vector2i, bool] = GroundPieces._taken(world_seed)
+		for at: Vector2 in [Vector2(-24, 22), Vector2(30, 30)]:
+			if GroundPieces._free(at, 0.3, taken).is_empty():
+				return "Open soil at %s takes no piece" % at
+		var closed: Dictionary[String, Vector2] = {"the Badlands pad": BiomeData.marker(&"badlands"), "the river": Vector2(-47, 21),
+			"the lake": Vector2(85, -89), "the notice board": Vector2(NoticeBoard.FARM_POSITION.x, NoticeBoard.FARM_POSITION.z),
+			"the plot": Vector2.ZERO, "a road": Vector2(22, 12), "the map's edge": Vector2(Terrain.HALF_M - 1.0, 0.0)}
+		for place: String in closed:
+			if not GroundPieces._free(closed[place], 0.3, taken).is_empty():
+				return "A piece may lie on %s" % place
+	var pieces: GroundPieces = _pieces()
+	var counts: Array[int] = [pieces.get_child_count(), pieces.clods.size(), pieces.tufts.size(), pieces.heaps.size()]
+	var problem: String = ""
+	for piece: Dictionary in pieces.clods + pieces.tufts:
+		var at: Vector2 = piece["at"]
+		for pad: Dictionary in GroundPieces.pads():
+			var off: Vector2 = (at - pad["at"]).abs()
+			if maxf(off.x, off.y) < GroundPieces.PAD_HALF_M:
+				problem = "Something lies on the pad at %s" % pad["at"]
+		if WestRiver.is_near(Terrain.cell_at(at)) or PuckerLake.reserved(at):
+			problem = "Something lies in the water at %s" % at
+	pieces.build(GameState.world_seed)
+	var again: Array[int] = [pieces.get_child_count(), pieces.clods.size(), pieces.tufts.size(), pieces.heaps.size()]
+	if counts != again or counts[0] != 4:
+		problem = "%s drawings and pieces, and %s after a second build" % [counts, again]
+	for drawn: Array in [["Clods", counts[1]], ["Tufts", counts[2]], ["Heaps", counts[3]]]:
+		if (pieces.get_node(NodePath(drawn[0])) as MultiMeshInstance3D).multimesh.instance_count != drawn[1]:
+			problem = "%s are drawn twice, or not at all" % drawn[0]
+	pieces.free()
+	return problem
 
 ## The ruts: closed from step to step, fading at both ends, no wider than the strip they are drawn on.
 func test_ruts_are_pressed_in_and_fade() -> String:
@@ -191,7 +216,7 @@ func test_ruts_are_pressed_in_and_fade() -> String:
 	var line := PackedVector2Array()
 	for i: int in 80:
 		line.append(Vector2(-100.0 + i * StoryTracks.STEP_M, 4.0))
-	var arrays: Array = StoryTracks.mesh_of(line, {}, {}, true).surface_get_arrays(0)
+	var arrays: Array = StoryTracks.mesh_of(line, {}, {}).surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var press: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var ways: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
@@ -432,7 +457,7 @@ func test_a_track_beside_a_road_leaves_the_road_clean() -> String:
 		for id: String in lines:
 			if lines[id].is_empty():
 				continue
-			var arrays: Array = StoryTracks.mesh_of(lines[id], {}, {}, true, StoryTracks.AFTER.has(id)).surface_get_arrays(0)
+			var arrays: Array = StoryTracks.mesh_of(lines[id], {}, {}, StoryTracks.AFTER.has(id)).surface_get_arrays(0)
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var press: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
