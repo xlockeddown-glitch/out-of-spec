@@ -387,6 +387,19 @@ func test_own_moon_hollows() -> String:
 			var why: String = _bowl(skin, Vector3(at.x, at.y, hollow[1]), OWN_SUN, paler, 0.08, -4.5, outer)
 			if why != "":
 				return "%s: %s" % [rock, why]
+			# The shade is in the colors too, not only in the way the wall leans.
+			var toward := Vector2(OWN_SUN.x, OWN_SUN.z).normalized()
+			var shade := Vector2.ZERO
+			var middle := Vector2.ZERO
+			for i: int in skin.near(at.x, at.y, float(hollow[1]) * 0.88):
+				var off: Vector2 = (Vector2(skin.points[i].x, skin.points[i].z) - at) / float(hollow[1])
+				var one := Vector2(skin.tints[i].get_luminance(), 1.0)
+				if off.length() < 0.35:
+					middle += one
+				elif off.length() > 0.6 and off.normalized().dot(toward) > 0.75:
+					shade += one
+			if shade.y < 3.0 or middle.y < 3.0 or shade.x / shade.y > middle.x / middle.y - 0.04:
+				return "%s: the shaded wall at %s is colored %.3f, the hollow's middle %.3f" % [rock, at, _mean(shade.x, int(shade.y)), _mean(middle.x, int(middle.y))]
 	return ""
 
 
