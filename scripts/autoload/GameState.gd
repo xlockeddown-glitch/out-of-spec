@@ -23,6 +23,7 @@ signal belt_finds_changed
 signal moon_finds_changed
 signal star_pictures_changed
 signal slab_changed
+signal stray_cases_changed
 signal forage_changed
 signal skipping_changed
 signal crockery_changed
@@ -597,6 +598,7 @@ var crockery: Dictionary = {}
 var tray_site: Vector2 = Vector2.ZERO
 var slab_climbs: Dictionary = {}
 var slab_total: int = 0
+var stray_cases: Dictionary = {}
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
@@ -1990,7 +1992,7 @@ const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "k
 	"own_moon",
 	"lamp_strings", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
-	"show_tarantulas",
+	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
 	"crockery", "station_gifts"]
@@ -2496,6 +2498,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return StarPictures.BAD
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad crockery record."
+	if not StrayCases.valid(data.get("stray_cases", {}), data.get("guest_ids", {})):
+		return "Invalid stray_cases record."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -3032,6 +3036,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	moon_finds_changed.emit()
 	star_pictures_changed.emit()
 	slab_changed.emit()
+	stray_cases_changed.emit()
 	forage_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -5417,6 +5422,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 		var player_id: String = guest_ids[hashed]
 		if not player_id in players:
 			guest_ids.erase(hashed)
+			if stray_cases.get("players", {}).erase(player_id):
+				stray_cases_changed.emit()
 			player_skill_xp.erase(player_id)
 			star_finds.erase(player_id)
 			star_night.get("done", {}).erase(player_id)
@@ -18961,6 +18968,34 @@ func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> 
 	_award_xp("slab_%d" % grade, who)
 	slab_changed.emit()
 	return ""
+
+
+func open_stray_case(day: int, which: int, presses: String, claim: String, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var walkers := _walkers()
+	var poses: Dictionary = walkers.moon_poses(Shuttle.DEIMOS)
+	if FarmCommands.guest or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or place_of(who) != Shuttle.DEIMOS \
+			or depth_of(who) != 0 or walkers.is_riding(who) \
+			or who in CoopBeds.in_bed or not poses.has(who) or not StrayCases.near(walkers.spot(poses[who])):
+		return {"ok": false, "reason": "Stand by the trolley on Deimos."}
+	var players: Dictionary = stray_cases.get("players", {})
+	var row: Dictionary = players.get(who, {})
+	var mask := StrayCases.mask(row, day)
+	if day != GameClock.get_day_index() or which not in [0, 1] or mask & (1 << which):
+		return {"ok": false, "reason": "That case is no longer waiting."}
+	var lock := StrayCases.new()
+	lock.order = StrayCases.pins(world_seed, day, which)
+	var total: int = stray_cases.get("total", 0)
+	if not lock.replay(presses, claim) or total >= StrayCases.MAX_COUNT:
+		return {"ok": false, "reason": "The lock record didn't match."}
+	var opened: int = row.get("opened", 0)
+	var inside := StrayCases.inside(world_seed, opened)
+	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(claim == "clean"),
+		"day": day, "mask": mask | (1 << which)}
+	stray_cases = {"total": total + 1, "players": players}
+	_award_xp("stray_" + claim, who)
+	stray_cases_changed.emit()
+	return {"ok": true, "grade": claim, "inside": inside}
 
 
 func forage_taken_today() -> Array[String]:

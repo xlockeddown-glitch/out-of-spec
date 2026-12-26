@@ -8,7 +8,7 @@ extends Node
 const ACTIONS: Array[StringName] = [
 	&"take_flat_stone", &"skip_stone",
 	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"mend_crockery", &"climb_slab", &"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
+	&"mend_crockery", &"climb_slab", &"open_stray_case", &"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
@@ -76,7 +76,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"mend_lamps", &"mend_crockery", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"mend_lamps", &"mend_crockery", &"open_stray_case", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -112,7 +112,7 @@ const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not 
 ## What someone on a moon (or on a long haul) may ask for: the way home (a haul has the recovery flight), saying where they are, and
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
-const ON_A_MOON: Array[StringName] = [&"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence",
+const ON_A_MOON: Array[StringName] = [&"open_stray_case", &"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence",
 	&"climb_slab", &"plant_moon_flag", &"mend_lamps", &"take_hullabaloo_find", &"test_curio", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
 	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
@@ -233,7 +233,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 ## What has its own way on from no answer: a place is said again until the host takes it, and the airlock
 ## says where its player still is (SceneSwitcher). Any other press is not sent twice (CoopSession._ask).
 static func asks_again(action: StringName) -> bool:
-	return action in SIDE_ACTIONS or action == &"use_airlock"
+	return action in SIDE_ACTIONS or action in [&"use_airlock", &"open_stray_case"]
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
@@ -472,7 +472,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			var nobody: Array[String] = []
 			_farm().update_quests(nobody, false)
 		return result
-	if setup or action in [&"overhaul_tractor", &"overhaul_robot", &"mend_lamps"] or (action == &"npc_show" and result != ""):
+	if setup or action in [&"open_stray_case", &"overhaul_tractor", &"overhaul_robot", &"mend_lamps"] or (action == &"npc_show" and result != ""):
 		return result
 	if action == &"burrow_last":
 		if result["ok"]:

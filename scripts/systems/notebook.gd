@@ -96,7 +96,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
-				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, [line])]
+				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, [line]), _section("LOST PROPERTY", YOURS, _cases(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -349,6 +349,13 @@ static func _old_standards(farm: Node) -> Array[Dictionary]:
 			out.append(_row(id, farm.colony_item_count(id) > 0 or _any_opened(farm, givers[id]), item_name(id),
 				"Found in the %s" % _giver_places(givers[id]), PLACE_HINT % _giver_places(givers[id])))
 	return out
+
+
+static func _cases(farm: Node, player: String) -> Array[Dictionary]:
+	var row: Dictionary = farm.stray_cases.get("players", {}).get(player, {})
+	var n: int = row.get("opened", 0)
+	var counts := "%s opened, %s clean, %d of 12 things" % [SP811.integer(n), SP811.integer(row.get("clean", 0)), mini(12, n)]
+	return [_row("stray_cases", n > 0, "Stray cases", counts, "Try the luggage trolley on Deimos.")]
 
 
 static func _socks(farm: Node) -> Array[Dictionary]:

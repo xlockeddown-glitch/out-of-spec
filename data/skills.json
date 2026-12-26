@@ -11,6 +11,7 @@
     "turnip": ["Dust Turnip", "Reach 24 meters."]
   },
   "crockery": { "_note": "[PLACEHOLDER] Two trays per player per day, twelve pots in six days. Six pieces, four turns, up to 64 moves. Clean through one miss pays 4 Archaeology XP, good through three pays 3, held together pays 2. The daily maximum of 8 is less than a 10 XP log and matches two level 1 stones in ten minutes of forage. Reach 3 m. Three sites and up to three names. Counts cap at 1000000." },
+  "_stray_cases_note": "[PLACEHOLDER] Two stray cases per player per day, 5 and 7 pins. Clean at 11 and 17 presses, tidy at 17 and 27, otherwise open. Pay 3, 2 or 1 Bypass XP. Shelf at 1, 5, 12, 24 and 40, up to 3 names. 12 keepsakes. Reach 3 meters. At most 55 presses on the wire.",
   "level_curve": {
     "max_level": 99,
     "base_xp": 50,
@@ -402,7 +403,10 @@
         { "level": 30, "text": "Nothing new yet." },
         { "level": 60, "text": "Nothing new yet." },
         { "level": 99, "text": "Your certificates can carry the title Suit Ops 99." } ] },
-    { "id": "bypass", "display_name": "Bypass", "scope": "player", "group": "On foot", "training": [],
+    { "id": "bypass", "display_name": "Bypass", "scope": "player", "group": "On foot", "training": [
+      { "min_level": 1, "xp": 1, "source": "stray_open" },
+      { "min_level": 1, "xp": 2, "source": "stray_tidy" },
+      { "min_level": 1, "xp": 3, "source": "stray_clean" } ],
       "description": "Getting past locked doors and stuck hatches.",
       "milestones": [
         { "level": 10, "text": "Nothing new yet." },
@@ -807,6 +811,9 @@
     { "id": "build_large", "skill": "building", "xp": 18, "how": "raise large buildings" },
     { "id": "repair_structure", "skill": "building", "xp": 6, "how": "repair structures" },
     { "id": "upgrade_structure", "skill": "building", "xp": 12, "how": "upgrade structures" },
+    { "id": "stray_open", "skill": "bypass", "xp": 1, "how": "open a stray case on Deimos" },
+    { "id": "stray_tidy", "skill": "bypass", "xp": 2, "how": "make a tidy job of a stray case" },
+    { "id": "stray_clean", "skill": "bypass", "xp": 3, "how": "make a clean job of a stray case" },
     { "id": "forage_lettuce", "skill": "scavenging", "xp": 8, "how": "pick stubborn lettuce" },
     { "id": "forage_mint", "skill": "scavenging", "xp": 9, "how": "pick wandering mint" },
     { "id": "forage_radish", "skill": "scavenging", "xp": 10, "how": "pick volunteer radish" },
