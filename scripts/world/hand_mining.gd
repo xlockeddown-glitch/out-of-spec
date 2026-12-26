@@ -156,7 +156,7 @@ static func award(farm: Node, node: Dictionary, player_id: String) -> String:
 		farm.cooking_changed.emit()
 		return ""
 	# Wear emits workshop_changed once the seam, the stock and the XP are already written.
-	MechRules.wear(farm, "suit", MechRules.SUIT_WEAR_PER_NODE)
+	MechRules.wear(farm, "suit", MechRules.SUIT_WEAR_PER_NODE * SkillPaths.factor(farm, "suit_wear", player_id))
 	farm.workshop_changed.emit()
 	return ""
 

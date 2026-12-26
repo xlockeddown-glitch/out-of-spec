@@ -98,6 +98,7 @@ func show_loadout(parts: Dictionary) -> void:
 	_parts = cleaned
 	if _walker != null:
 		_walker.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
+		_walker.wear_pins_of(GameState.local_player_id)
 		_walker.set_loadout(cleaned)
 	_refresh_tractor_base()
 	_set_tractor_look(cleaned)
