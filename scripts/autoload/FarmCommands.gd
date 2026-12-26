@@ -30,7 +30,7 @@ const ACTIONS: Array[StringName] = [
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
 	&"door_hold", &"door_grease", &"door_wipe",
-	&"coffee_take_order", &"coffee_serve", &"coffee_buy",
+	&"coffee_shift", &"coffee_take_order", &"coffee_serve", &"coffee_buy",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
 	&"credential_sponsor", &"credential_lock", &"credential_measure", &"credential_submit", &"credential_retake", &"credential_keep",
@@ -77,7 +77,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"npc_conversation", &"npc_prompt", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"coffee_shift", &"npc_conversation", &"npc_prompt", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -167,7 +167,7 @@ var _waiting_id: int = 0
 ## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
 ## never held back, not even by another one: the host takes commands in the order they were sent, so
 ## it can't pass the take it follows, and it does nothing for a player who has no seat.
-const SIDE_ACTIONS: Array[StringName] = [&"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
+const SIDE_ACTIONS: Array[StringName] = [&"coffee_shift", &"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -245,7 +245,7 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
-	if action in [&"hut_leave", &"npc_conversation", &"npc_prompt"]:
+	if action in [&"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt"]:
 		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
@@ -482,7 +482,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
 	if action == &"solve_false_weight":
 		return result
-	if action in [&"npc_conversation", &"npc_prompt", &"report_place", &"use_airlock", &"climb_slab"]:
+	if action in [&"coffee_shift", &"npc_conversation", &"npc_prompt", &"report_place", &"use_airlock", &"climb_slab"]:
 		# Travel and slab practice have no quest steps.
 		return result
 	if bench:

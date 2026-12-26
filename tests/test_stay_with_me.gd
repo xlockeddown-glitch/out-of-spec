@@ -158,3 +158,140 @@ func test_an_open_screen_survives_dawn_then_says_goodbye() -> String:
 		screen.free()
 		holder.free()
 		return problem)
+
+
+func _at_hatch(farm: GameStateScript, gid: String) -> Vector2:
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 9.0 - 2.0 / 60.0)
+	farm.coffee_truck = CoffeeTruck.placed(GameClock.elapsed_days)
+	var pose: Dictionary = farm.coffee_truck_pose()
+	for who: String in [HOST, gid]:
+		_walk(who, pose.hatch)
+	return pose.at
+
+
+func _customer(farm: GameStateScript, guest: Node, who: String, index: int) -> String:
+	var ticket: Dictionary = _tell(guest, who, &"coffee_shift", [1, true]) if index == 0 else _tell(guest, who, &"coffee_take_order", [])
+	if not ticket.ok:
+		return "No ticket %d for %s: %s" % [index, who, ticket]
+	farm._coffee_tickets[ticket.number].taken_ms -= 10000
+	var order: Dictionary = CoffeeOrders.order(farm.world_seed, ticket.day, ticket.number)
+	var pour: String = CoffeeOrders.pour_text(CoffeeOrders.seller_pour(order))
+	var paid: Dictionary = _tell(guest, who, &"coffee_serve", [ticket.number, ticket.day, pour])
+	return "" if paid.ok else "Unpaid: %s" % [paid]
+
+
+func _drive(farm: GameStateScript, seconds: float) -> void:
+	GameClock.elapsed_days += seconds / GameClock.seconds_per_day
+	farm.tick_coffee_truck(seconds)
+
+
+func test_truck_waits_between_customers_for_both_shifts() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		var parked: Vector2 = _at_hatch(farm, gid)
+		for index: int in CoffeeOrders.shift_max():
+			for who: String in [HOST, gid]:
+				var problem: String = _customer(farm, guest, who, index)
+				if problem != "":
+					return problem
+			if farm.coffee_order_open():
+				return "No ticket should be open between customers."
+			_drive(farm, CoffeeTruck.order_hold_s() + 10.0)
+			if index + 1 < CoffeeOrders.shift_max():
+				if farm.coffee_truck_pose().at != parked or farm._coffee_shifts.size() != 2:
+					return "The truck drove away between customers."
+				if farm.coffee_shift(2, true, gid).ok:
+					return "Cannot restart a shift after closing."
+		if not farm._coffee_shifts.is_empty() or farm.coffee_truck_pose().at == parked:
+			return "The last customer should let the truck leave."
+		return "")
+
+
+func test_stop_one_shift_then_lose_the_guest() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		var parked: Vector2 = _at_hatch(farm, gid)
+		_host_end.player_left.connect(farm.forget_place)
+		for who: String in [HOST, gid]:
+			var problem: String = _customer(farm, guest, who, 0)
+			if problem != "":
+				return problem
+		var late: Node = _join()
+		if late == null or not late.commands.state._coffee_shifts.is_empty() or late.commands.state.coffee_truck_pose().at != parked:
+			return "A late join must see the truck without owning a shift."
+		_tell(guest, HOST, &"coffee_shift", [1, false])
+		_drive(farm, 55)
+		if farm._coffee_shifts.keys() != [gid] or farm.coffee_truck_pose().at != parked or farm.coffee_shift(2, true, HOST).ok:
+			return "The guest alone should have a shift, even with the host at the hatch."
+		guest.leave()
+		_stopped.clear()
+		if not _both(func() -> bool: return farm._coffee_shifts.is_empty()):
+			return "The guest took the truck keys."
+		_drive(farm, 10)
+		return "" if farm.coffee_truck_pose().at != parked else "The truck stayed after disconnect.")
+
+
+func test_shift_save_clock_jump_and_timeout() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		for token: int in range(1, 6):
+			var parked: Vector2 = _at_hatch(farm, gid)
+			_walk(gid, parked + Vector2(12, 12))
+			if farm.coffee_shift(token, true, gid).ok or farm.coffee_shift(token, false, gid).ok:
+				return "Remote shift from a distance."
+			_walk(gid, farm.coffee_truck_pose().hatch)
+			if not farm.coffee_shift(token, true, gid).ok or farm.coffee_shift(token, true, gid).ok:
+				return "Start must work once."
+			_drive(farm, 55)
+			if farm.coffee_truck_pose().at != parked:
+				return "An open shift ticket should outlast a lone order."
+			match token:
+				1:
+					var saved: Dictionary = farm.farm_to_dict()
+					if saved.has("_coffee_shifts") or saved.coffee_truck != CoffeeTruck.placed(GameClock.elapsed_days) or farm.farm_from_dict(saved) != "":
+						return "The saved truck should follow its timetable."
+				2:
+					GameClock.elapsed_days += 0.25
+					_drive(farm, 0.1)
+					if farm.coffee_truck_pose().at != CoffeeTruck.pose(CoffeeTruck.placed(GameClock.elapsed_days), GameClock.get_hour()).at:
+						return "The clock jump lost the truck."
+				3:
+					farm._coffee_shifts[gid].until -= int(CoffeeOrders.shift_max() * CoffeeOrders.ticket_s() * 1000)
+					_drive(farm, 0.1)
+				4:
+					_walk(gid, parked + Vector2(12, 12))
+					_drive(farm, 0.1)
+				5: farm.clear_other_places()
+			if not farm._coffee_shifts.is_empty() or farm.coffee_order_open():
+				return "Still held after case %d." % token
+		return "")
+
+
+func test_closing_the_hatch_screen_ends_the_shift() -> String:
+	var state := preload("res://tests/test_planboard_kestrel_ui.gd").new()
+	return await state._with_state(func() -> String:
+		var before: Dictionary = CoopWalkers.out.duplicate(true)
+		var who: String = GameState.local_player_id
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.99)
+		GameState.coffee_truck = CoffeeTruck.placed(GameClock.elapsed_days)
+		var at: Vector2 = GameState.coffee_truck_pose().hatch
+		CoopWalkers.out[who] = [at.x, 0.0, at.y, 0.0, 0.0]
+		var screen := CoffeeTruckUI.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(screen)
+		screen._work_shift()
+		var problem: String = ""
+		if not GameState._coffee_shifts.has(who):
+			problem = "The first pour had no shift."
+		screen.close()
+		screen.free()
+		if GameState._coffee_shifts.has(who) or GameState.coffee_order_open():
+			problem = "Close left a shift or ticket behind."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 9.1)
+		screen = CoffeeTruckUI.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(screen)
+		if screen.button_for("shift") != null or screen._buttons["shift"].text != CoffeeOrders.say("next_stop"):
+			problem = "A late arrival should see the next stop message."
+		screen.free()
+		CoopWalkers.out.assign(before)
+		GameState._last_shift.erase(who)
+		return problem)

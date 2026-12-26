@@ -216,6 +216,20 @@ static func day_hour(clock: float) -> float:
 	return 6.0 + fposmod(clock, 1.0) * 24.0 if is_finite(clock) else 6.0
 
 
+## A truck still serving a shift may have missed its departure.
+static func shifts_open(id: String, clock: float) -> bool:
+	var index: int = _stop_index(id)
+	if index < 0 or id == HOME:
+		return false
+	var list: Array = _plan()["stops"]
+	var hour: float = day_hour(clock)
+	return hour >= float(list[index]["leave"]) and hour < _next_leave(list, index)
+
+
+static func jumped(now: Dictionary, clock: float, seconds: float, spd: float) -> bool:
+	return now.is_empty() or absf((clock - float(now["clock"])) - seconds / spd) > JUMP_DAYS
+
+
 ## Where on the loop the timetable has the truck at a clock hour (any 24 h hour is taken).
 static func scheduled_s(hour: float) -> float:
 	var plan: Dictionary = _plan()
@@ -389,7 +403,7 @@ static func step(state: Variant, clock: float, seconds: float, people: Array[Vec
 	var spd: float = seconds_per_day if is_finite(seconds_per_day) and seconds_per_day > 1.0 else 720.0
 	var left: float = 0.0 if is_nan(seconds) else clampf(seconds, 0.0, SECONDS_MAX)
 	var now: Dictionary = clean(state)
-	if now.is_empty() or absf((clock - float(now["clock"])) - left / spd) > JUMP_DAYS:
+	if jumped(now, clock, left, spd):
 		var put: Dictionary = placed(clock)
 		return _unstick(plan, put, people, vehicles, figures)
 	var length: float = plan["length"]

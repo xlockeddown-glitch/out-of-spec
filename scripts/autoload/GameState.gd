@@ -846,6 +846,8 @@ var credential_stage: String:
 var coffee_book: Dictionary = {}
 ## Host only, not saved: open tickets { number: { player, day, taken_ms, until_ms } }.
 var _coffee_tickets: Dictionary = {}
+var _coffee_shifts: Dictionary[String, Dictionary] = {}
+var _last_shift: Dictionary[String, int] = {}
 var door_stage: String:
 	get:
 		return DoorGrease.stage_of(self)
@@ -1545,9 +1547,24 @@ func _coffee_sweep() -> void:
 		var ticket: Dictionary = _coffee_tickets[number]
 		if int(ticket["day"]) != today or now >= int(ticket["until_ms"]):
 			_coffee_tickets.erase(number)
+			_coffee_shifts.erase(ticket.player)
+	for who: String in _coffee_shifts.keys():
+		var shift: Dictionary = _coffee_shifts[who]
+		if shift.day != today or now >= shift.until or not _at_shift(who):
+			_coffee_forget(who)
+
+
+func _at_shift(who: String) -> bool:
+	if place_of(who) != ZonePresence.FARM or _in_transit.has(who) or not _walkers().is_out_on_farm(who) or _walkers().is_in_area(who):
+		return false
+	var pose: Dictionary = coffee_truck_pose()
+	var spot: Vector3 = _walkers().spot(_walkers().out[who])
+	var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else 0.0
+	return pose.get("serving", false) and Vector2(spot.x, spot.z).distance_to(pose.hatch) <= CoffeeOrders.talk_m() + slack
 
 
 func _coffee_forget(player_id: String) -> void:
+	_coffee_shifts.erase(player_id)
 	for number: Variant in _coffee_tickets.keys():
 		if str(_coffee_tickets[number]["player"]) == player_id:
 			_coffee_tickets.erase(number)
@@ -1570,6 +1587,33 @@ func coffee_order_open() -> bool:
 		return false
 	_coffee_sweep()
 	return not _coffee_tickets.is_empty()
+
+
+# The first ticket starts the shift. Its screen alone can stop it, and a
+# repeated request cannot move the deadline. Later tickets use coffee_take_order.
+func coffee_shift(token: int, start: bool, player_id: String) -> Dictionary:
+	var closed: Dictionary = {"ok": false, "reason": CoffeeOrders.say("next_stop")}
+	if FarmCommands.guest or token <= 0 or player_id not in players_present():
+		return closed
+	if not start:
+		if _coffee_shifts.get(player_id, {}).get("token") != token:
+			return closed
+		_coffee_forget(player_id)
+		return {"ok": true}
+	if token <= _last_shift.get(player_id, 0) or _coffee_shifts.has(player_id):
+		return closed
+	if not _at_shift(player_id):
+		return {"ok": false, "reason": CoffeeOrders.say("far")}
+	if not CoffeeTruck.shifts_open(coffee_truck_pose().stop, GameClock.elapsed_days):
+		return closed
+	var ticket: Dictionary = coffee_take_order(player_id)
+	if ticket.ok:
+		if coffee_truck.is_empty():
+			coffee_truck = CoffeeTruck.placed(GameClock.elapsed_days)
+		var limit: int = int(CoffeeOrders.shift_max() * CoffeeOrders.ticket_s() * 1000.0)
+		_last_shift[player_id] = token
+		_coffee_shifts[player_id] = {"token": token, "served": 0, "day": ticket.day, "until": Time.get_ticks_msec() + limit}
+	return ticket
 
 
 ## Host: `player_id` asks Maple for the next customer. { ok, number, day, left } (left = paid
@@ -1618,6 +1662,9 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 	if ticket.is_empty() or str(ticket["player"]) != who or int(ticket["day"]) != day or day != int(coffee_book["day"]):
 		return { "ok": false, "reason": "That order is not yours to serve." }
 	_coffee_tickets.erase(number)
+	# A burnt ticket ends a shift too. Restore it only after a successful pour.
+	var shift: Dictionary = _coffee_shifts.get(who, {})
+	_coffee_shifts.erase(who)
 	var ordered: Dictionary = CoffeeOrders.order(world_seed, day, number)
 	var levels: Array = CoffeeOrders.parse_pour(poured)
 	if not CoffeeOrders.poured_ok(ordered, levels):
@@ -1628,6 +1675,9 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 		return { "ok": false, "reason": CoffeeOrders.say("limit") }
 	var paid: Dictionary = CoffeeOrders.pay(ordered, levels)
 	(coffee_book["served"] as Dictionary)[who] = _coffee_served_by(who) + 1
+	if not shift.is_empty() and shift.served + 1 < CoffeeOrders.shift_max() and _coffee_room(who) > 0:
+		shift.served += 1
+		_coffee_shifts[who] = shift
 	add_credits(int(paid["pay"]))
 	coffee_book_changed.emit()
 	return { "ok": true, "pay": int(paid["pay"]), "tip": int(paid["tip"]), "in_spec": bool(paid["in_spec"]) }
@@ -2020,7 +2070,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -2038,6 +2088,9 @@ const NOT_SAVED: Array[String] = [
 func farm_to_dict() -> Dictionary:
 	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
 	_save_elevator_air(out["cold_since"])
+	# FarmSync reads saved_to_dict directly and still sees the actual truck.
+	if not _coffee_shifts.is_empty():
+		out["coffee_truck"] = CoffeeTruck.placed(GameClock.elapsed_days)
 	return out
 
 
@@ -10264,6 +10317,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 func forget_place(player_id: String) -> void:
 	_end_visit(player_id)
 	_last_talk.erase(player_id)
+	_last_shift.erase(player_id)
 	_air_stay.erase(player_id)
 	MarmaladeRun.return_drum(self, rover_for(player_id))
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
@@ -13131,12 +13185,17 @@ func _npc_farm_places() -> Array[Vector2]:
 
 
 func _clear_visits() -> void:
+	for who: String in _coffee_shifts.keys():
+		_coffee_forget(who)
+	_last_shift.clear()
 	_talks.clear()
 	_last_talk.clear()
 	_prompts.clear()
 
 
 func _end_visit(who: String) -> void:
+	if _coffee_shifts.has(who):
+		_coffee_forget(who)
 	_talks.erase(who)
 	_prompts.erase(who)
 
@@ -13306,6 +13365,15 @@ func _on_clock_ran_coffee_truck(delta_days: float) -> void:
 func tick_coffee_truck(seconds: float) -> void:
 	if FarmCommands.guest or not is_finite(seconds) or seconds <= 0.0:
 		return
+	if not _coffee_shifts.is_empty():
+		_coffee_sweep()
+		if CoffeeTruck.jumped(coffee_truck, GameClock.elapsed_days, seconds, GameClock.seconds_per_day):
+			for who: String in _coffee_shifts.keys():
+				_coffee_forget(who)
+		elif not _coffee_shifts.is_empty():
+			# Keep even a truck serving just short of the plaza exactly here.
+			coffee_truck.clock = GameClock.elapsed_days
+			return
 	# Read every tick: a place half a second old is up to 2 m behind the truck.
 	_truck_people.clear()
 	_truck_vehicles.clear()
