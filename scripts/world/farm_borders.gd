@@ -233,7 +233,7 @@ static func open_ground(world_seed: int) -> Taken:
 	for feet: Dictionary in [ColonyRuin.landmark_footprints(), FarmYard.landmark_footprints(), SurveyPins.landmark_footprints(),
 			BurrowEndDoor.landmark_footprints(), LandingDressing.landmark_footprints(), LabQuarterDressing.landmark_footprints(),
 			FrostDressing.landmark_footprints(), RelayArchLandmarks.landmark_footprints(), BasaltDressing.landmark_footprints(),
-			UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints(), SnowBank.landmark_footprints()]:
+			Structures.Lots.footprints(), UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints(), SnowBank.landmark_footprints()]:
 		_open_ground.boxes.append_array(feet.values())
 	_open_ground.boxes.append_array([SticksBridge.footprint(), HonestyTin.FOOTPRINT, RobotStand.FOOTPRINT])
 	for id: String in StationGifts.ids():

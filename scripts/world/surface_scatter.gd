@@ -692,7 +692,7 @@ static func nearest_clear_cell(start: Vector2i, blocked: Dictionary[Vector2i, bo
 ## Mirrors BigScatter.refresh: any edit on a footprint cell hides the prop.
 static func _big_prop_hidden(index: int, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> bool:
 	for cell: Vector2i in _big_footprints[index]:
-		if dug.get(cell, 0) > 0 or pieces.has(cell) or UmbraCamp.on_footprint(cell) or CupboardCrack.on_footprint(cell) or SnowBank.on_footprint(cell):
+		if dug.get(cell, 0) > 0 or pieces.has(cell) or Structures.Lots.cells().has(cell) or UmbraCamp.on_footprint(cell) or CupboardCrack.on_footprint(cell) or SnowBank.on_footprint(cell):
 			return true
 	return false
 
@@ -751,6 +751,7 @@ func build(world_seed: int) -> void:
 	landmark_cells.merge(UmbraCamp.cells())
 	landmark_cells.merge(CupboardCrack.cells())
 	landmark_cells.merge(SnowBank.cells())
+	landmark_cells.merge(Structures.Lots.cells())
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true

@@ -17530,6 +17530,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return QuietHouseDoor.DIG_REFUSAL
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
+	if Structures.Lots.cells().has(at):
+		return Structures.Lots.KEEP
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
@@ -17603,6 +17605,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return QuietHouseDoor.DIG_REFUSAL
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
+	if Structures.Lots.cells().has(at):
+		return Structures.Lots.KEEP
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):

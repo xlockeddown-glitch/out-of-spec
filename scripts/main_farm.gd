@@ -375,6 +375,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
 	_burrow_end_door = BurrowEndDoor.build()  # slice 510: refreshes itself on burrow_end_changed and load
 	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
+	$WorldView/WorldViewport/World.add_child(Structures.Lots.new())
 	_umbra_camp = UmbraCamp.build()
 	$WorldView/WorldViewport/World.add_child(_umbra_camp)
 	GameState.quests_changed.connect(_open_umbra)

@@ -710,6 +710,8 @@ func _refresh() -> void:
 	# A plant is gone under a stone piece as under digging.
 	var gone: Dictionary[Vector2i, int] = GameState.dug.duplicate()
 	gone.merge(GameState.stone_pieces)
+	for cell: Vector2i in Structures.Lots.cells():
+		gone[cell] = 1
 	for multi: MultiMesh in _drawn:
 		var shown: int = 0
 		for placed: Placed in _drawn[multi]:

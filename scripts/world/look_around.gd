@@ -83,6 +83,7 @@ func rebuild() -> void:
 	_reserved = UmbraCamp.cells().duplicate()
 	_reserved.merge(CupboardCrack.cells())
 	_reserved.merge(SnowBank.cells())
+	_reserved.merge(Structures.Lots.cells())
 	read_words(FILE)
 	if words.is_empty():
 		return
@@ -142,7 +143,7 @@ func _environment(grid: Dictionary, props: Array[Dictionary]) -> void:
 	for piece: Dictionary in props:
 		var at: Vector2 = piece.at
 		if piece.model in SMALL or CupboardCrack.covers(at, EnvDressing.CAMP_GAP_M) \
-				or SnowBank.covers(at, EnvDressing.CAMP_GAP_M) or UmbraCamp.covers(at, EnvDressing.CAMP_GAP_M):
+				or Structures.Lots.covers(at, EnvDressing.CAMP_GAP_M) or SnowBank.covers(at, EnvDressing.CAMP_GAP_M) or UmbraCamp.covers(at, EnvDressing.CAMP_GAP_M):
 			continue
 		var half: Vector2 = _env.half_sizes[piece.model] * EnvDressing.draw_scale(piece)
 		add(grid, piece.model, at, half, [Terrain.cell_at(at)], piece.yaw)
