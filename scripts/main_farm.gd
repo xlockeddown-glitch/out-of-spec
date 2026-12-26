@@ -334,6 +334,10 @@ func _ready() -> void:
 	if Terrain.river_cut:
 		_bottles = BottleView.new()
 		$WorldView/WorldViewport/World.add_child(_bottles)
+		var chart := preload("res://scripts/ui/bottle_chart.gd").new()
+		chart.world = _world_view
+		chart.post = _bottles
+		_hud.get_parent().add_child(chart)
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
 	if Terrain.pucker_cut:
