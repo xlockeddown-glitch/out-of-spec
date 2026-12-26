@@ -471,8 +471,8 @@ func test_guest_on_foot_and_riding() -> String:
 		walkers.out.erase(who)
 		walkers.riding[who] = farm.ROVER
 		var riding: String = _works(guest, &"npc_show", ["bram", SPIDER])
-		if riding.contains(CoopWalkers.RIDING_REFUSAL) or riding == "":
-			return "A passenger was turned away or paid twice: " + riding
+		if riding != "You've already shown them something today.":
+			return "A passenger must reach the once-a-day rule: " + riding
 		walkers.riding.erase(who)
 		return "")
 
@@ -531,10 +531,15 @@ func test_stick_in_the_show_list_only() -> String:
 		hold.axis = JOY_AXIS_LEFT_Y
 		hold.axis_value = -1.0
 		Input.parse_input_event(hold)
+		Input.flush_buffered_events()
+		if Input.get_joy_axis(0, JOY_AXIS_LEFT_Y) != -1.0:
+			errors.append("Setup: the stick is not held.")
 		talk = _talk("bram")
 		helper._find_button(talk, SHOW).pressed.emit()
 		await sizes._frames()
 		start = _at(talk)
+		if start < 0 or talk._stops[start].text != ConversationUI.BACK:
+			errors.append("The list must open on Never mind.")
 		_held(view, 0, -1.0)
 		if _at(talk) != start:
 			errors.append("A stick held as the list opened moved the focus.")
@@ -542,9 +547,10 @@ func test_stick_in_the_show_list_only() -> String:
 		_held(view, 0, -1.0)
 		if _at(talk) != posmod(start - 1, talk._stops.size()):
 			errors.append("A fresh push after letting go must move.")
+		talk.free()
 		hold.axis_value = 0.0
 		Input.parse_input_event(hold)
-		talk.free()
+		Input.flush_buffered_events()
 		return "\n".join(errors))
 
 
@@ -554,21 +560,25 @@ func test_closing_with_a_reply_pending() -> String:
 		var sizes := Sizes.new()
 		_catch(GameState, ME)
 		var remote_before: Callable = FarmCommands.remote
-		FarmCommands.remote = func(_action: StringName, _arguments: Array) -> String:
+		var sent: Array[StringName] = []
+		# The greeting is answered before the guest's slow line starts, so only the show waits.
+		var talk: ConversationUI = _talk("bram")
+		FarmCommands.remote = func(action: StringName, _arguments: Array) -> String:
+			sent.append(action)
 			await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
 			return ""
 		FarmCommands.guest = true
-		var talk: ConversationUI = _talk("bram")
 		helper._find_button(talk, SHOW).pressed.emit()
 		await sizes._frames()
+		var opened: bool = talk._picking_show and talk._choices[0].has_meta(&"item")
 		talk._choices[0].pressed.emit()
-		var pending: bool = talk._busy
+		var pending: bool = talk._busy and sent == ([&"npc_show"] as Array[StringName])
 		talk.close()
 		await (Engine.get_main_loop() as SceneTree).create_timer(0.6).timeout
 		FarmCommands.remote = remote_before
 		FarmCommands.guest = false
-		if not pending:
-			return "Setup: the reply never waited."
+		if not opened or not pending:
+			return "Setup: the show never waited: " + str(sent)
 		if is_instance_valid(talk) or (Engine.get_main_loop() as SceneTree).get_first_node_in_group(ConversationUI.GROUP) != null:
 			return "The talk stayed open after closing."
 		return "")
