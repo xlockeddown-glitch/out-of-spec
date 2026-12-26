@@ -29,6 +29,9 @@ var _panel: PanelContainer
 var _fit_queued: bool = false
 var _steps: Dictionary[String, Button] = {}
 var _tracks: Dictionary[String, PathTrack] = {}
+var _path_cards: Array[PanelContainer] = []
+var _arrival: Tween
+var _rising: Array[PanelContainer] = []
 var _visit: int = 0
 var _picked: String = ""
 var _hint: Label
@@ -157,6 +160,7 @@ func _ready() -> void:
 	_toast.hide()
 	_earned = SkillPaths.earned(GameState, GameState.local_player_id)
 	GameState.farm_loaded.connect(_loaded)
+	GameSettings.bus().reduced_effects_changed.connect(_stop_motion.unbind(1))
 	GameState.skill_leveled.connect(_level)
 	GameState.skill_picks_changed.connect(_on_picks_changed)
 	GameState.skill_xp_changed.connect(_on_xp_changed)
@@ -251,6 +255,35 @@ func open() -> void:
 	show()
 	_scroll.scroll_vertical = 0
 	_focus_soon(_close_button)
+	_arrive()
+
+
+func _arrive() -> void:
+	if GameSettings.reduced_effects():
+		return
+	_rising.assign(_path_cards if _paths.visible else _cards.values())
+	_rise(0.0)
+	_arrival = create_tween()
+	_arrival.tween_method(_rise, 0.0, 0.32, 0.32)
+	_arrival.tween_callback(_rising.clear)
+
+
+# One clock for the whole page, including cards laid out a few frames later.
+func _rise(seconds: float) -> void:
+	for i: int in _rising.size():
+		var card: Control = _rising[i]
+		var left: float = 1.0 - smoothstep(0.0, 0.17, seconds - 0.15 * i / maxi(1, _rising.size() - 1))
+		card.modulate.a = 1.0 - 0.65 * left
+		# Move only the paint. Scrolling and clicks use the original rectangle.
+		RenderingServer.canvas_item_set_transform(card.get_canvas_item(), card.get_transform().translated(Vector2.DOWN * 7 * left))
+
+
+func _stop_motion() -> void:
+	if _arrival != null:
+		_arrival.kill()
+		_arrival = null
+		_rise(0.32)
+		_rising.clear()
 
 
 ## Focus to `target` now and a frame later, unless something else took it or the view was closed.
@@ -295,6 +328,7 @@ func _focus_under() -> Control.FocusMode:
 ## Brings the view up to date: the lab's card, the total, the spend button, and the card of each
 ## skill whose XP is not the one it shows.
 func _refresh() -> void:
+	_stop_motion()
 	_changed = false
 	refreshes += 1
 	while _cards.size() <= _ids.size():
@@ -490,6 +524,7 @@ func _exit_tree() -> void:
 
 func close() -> void:
 	_visit += 1
+	_stop_motion()
 	hide()
 	RoverController.input_blocked = _blocked
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
@@ -552,6 +587,7 @@ func _flip() -> void:
 	_refresh()
 	if visible:
 		_focus_soon(_steps.values()[0] if paths else _page)
+		_arrive()
 
 
 ## An overlay sits above the ink. Keep the usual ring but leave its centre clear.
@@ -681,6 +717,7 @@ func _build_paths() -> void:
 		SkillPaths.book().levels_per_point, SkillPaths.book().max_points], TEXT))
 	for path: Dictionary in SkillPaths.book().paths:
 		var card := FieldPanel.card(column)
+		_path_cards.append(card.get_parent() as PanelContainer)
 		var track := PathTrack.new(path)
 		_tracks[path.name] = track
 		var face := _striped_face(track.thread)
