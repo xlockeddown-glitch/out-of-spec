@@ -404,3 +404,19 @@ func test_old_crawl_save_opens_in_hub_with_tractor() -> String:
 	var hub: bool = SaveGame.open_scene == SceneSwitcher.TUNNELS_SCENE and GameState.rover_lent and not GameState.trip_on_foot
 	SaveGame.restore(original)
 	return "" if hub and reason == "" else "Old crawl should open in the hub. " + reason
+
+
+## At the tube mouth on foot the prompt shows with E, and E is the key that goes in.
+func test_mouth_prompt_shows_the_key_that_enters() -> String:
+	var errand: RefCounted = preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(live: Node) -> String:
+		live._world_camera.look_at_from_position(GameState.TUNNEL_PAD + Vector3(10, 14, 10), GameState.TUNNEL_PAD)
+		errand._stand(live, GameState.TUNNEL_PAD + Vector3(1.5, 0.0, 1.5))
+		var target: Dictionary = live.verb_target()
+		if target.get("verb") != live.VERB_TUNNEL or target.get("action") != &"interact":
+			return "The mouth offers %s." % target
+		live._update_verb_prompt()
+		if not live._verb_prompt.visible or not live.VERB_TUNNEL in live._verb_prompt.text:
+			return "The mouth's prompt is missing."
+		errand._stand(live, GameState.TUNNEL_PAD + Vector3(20.0, 0.0, 20.0))
+		return "" if live.verb_target().get("verb") != live.VERB_TUNNEL else "Offered far from the mouth.")

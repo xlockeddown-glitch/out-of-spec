@@ -965,7 +965,7 @@ func verb_target() -> Dictionary:
 		return {}
 	if CoopWalkers.on_foot():
 		if _by_tubes() and not TunnelRecall.closed(GameClock.elapsed_days):
-			return {"at": GameState.TUNNEL_PAD, "verb": VERB_TUNNEL}
+			return {"at": GameState.TUNNEL_PAD, "verb": VERB_TUNNEL, "action": &"interact"}
 		var tractor_target: Dictionary = _tractor_target()
 		if not tractor_target.is_empty():
 			return tractor_target
