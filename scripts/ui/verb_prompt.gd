@@ -34,6 +34,7 @@ var _hidden_labels: Array[Label3D] = []
 var _shown_verb: String = ""
 var _shown_action: StringName = &""
 var _shown_pad: bool = false
+var _shown_tail: String = ""
 var _has_text: bool = false
 
 
@@ -112,18 +113,19 @@ func _clear_labels_under() -> void:
 
 
 ## Marks `screen` (pixels, in this label's parent) with the prompt. Hidden while
-## the screen is held. Returns whether it is showing.
-func point_at(screen: Vector2, verb: String, action: StringName = &"interact") -> bool:
+## the screen is held. `tail` follows the first line ("  +2 more", more lines). Returns whether it is showing.
+func point_at(screen: Vector2, verb: String, action: StringName = &"interact", tail: String = "") -> bool:
 	if not is_inside_tree() or screen_held(get_tree()):
 		clear()
 		return false
 	var pad: bool = Controls.shown_pad()
-	if not _has_text or verb != _shown_verb or action != _shown_action or pad != _shown_pad:
+	if not _has_text or verb != _shown_verb or action != _shown_action or pad != _shown_pad or tail != _shown_tail:
 		_shown_verb = verb
+		_shown_tail = tail
 		_shown_action = action
 		_shown_pad = pad
 		_has_text = true
-		text = text_for(verb, action)
+		text = text_for(verb, action) + tail
 		# The size follows the text.
 		reset_size()
 	visible = true

@@ -7,9 +7,12 @@ var _helper: State = State.new()
 var _errors: Array[String] = []
 
 
-func _talk(id: String, viewport: Viewport = null) -> ConversationUI:
+func _talk(id: String, viewport: Viewport = null, talked: bool = true) -> ConversationUI:
 	var who: String = GameState.local_player_id
-	GameState._talked_on[who] = {id: GameClock.get_day_index()}
+	if talked:
+		GameState._talked_on[who] = {id: GameClock.get_day_index()}
+	else:
+		GameState._talked_on.erase(who)
 	GameState.harvest_bin.assign([{"crop_id": "lensberry", "in_spec": true}])
 	GameState.dome_species_id = &"curlyhair"
 	var talk := ConversationUI.new()
@@ -17,6 +20,15 @@ func _talk(id: String, viewport: Viewport = null) -> ConversationUI:
 	talk._character = NpcMoods.definition(id)
 	(_helper._tree().root if viewport == null else viewport).add_child(talk)
 	return talk
+
+
+## Moods and Odile's opening, so Bram and Lin have an offer and Odile has Open.
+func _stage() -> void:
+	GameClock.elapsed_days = _helper._flare_time()
+	GameState.npc_moods.bram = {"mood": "cheerful", "strength": 40, "reason": "Test", "fired": {}}
+	GameState.npc_moods.lin = {"mood": "pleased", "strength": 40, "reason": "Test", "fired": {}}
+	GameState.pucker_state = {"mark": "stocked", "day": 2}
+	GameState.quest_state[PuckerCase.QUEST_OPENING] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 
 
 func _names(talk: ConversationUI) -> Array:
@@ -67,7 +79,12 @@ func test_all_actions_and_first_page() -> String:
 			if not GameState.npc_mood_quest(id, who).is_empty():
 				expected.append_array(["Accept", "Not now"])
 			var seen: Array = _names(talk)
-			if seen.size() > 4 or talk._stops.size() != seen.size() + 1 or talk._stops.back() != talk._close_button:
+			var lake: int = 0 if talk._open_button == null or not talk._open_button.is_inside_tree() else 1
+			if lake == 1:
+				if talk._choices.has(talk._open_button) or talk._open_button.text.begins_with("%d." % (seen.size() + 1)):
+					_errors.append(id + " numbered the lake button")
+				seen.append(talk._open_button.get_meta(&"stop"))
+			if seen.size() > 4 + lake or talk._stops.size() != seen.size() + 1 or talk._stops.back() != talk._close_button:
 				_errors.append(id + " crowded first page")
 			if (id in ["bram", "lin"] and seen.slice(0, 2) != ["Accept", "Not now"]) or not expected.all(seen.has):
 				_errors.append("%s missing first-page step %s on %s" % [id, expected, seen])
@@ -81,9 +98,10 @@ func test_all_actions_and_first_page() -> String:
 					expected.append("%s (%s CR)" % [row.name, SP811.integer(row.price)])
 			if Talk.MORE in seen:
 				seen.erase(Talk.MORE)
-				_key(talk, KEY_4)
+				var more_at: int = _names(talk).find(Talk.MORE)
+				_key(talk, (KEY_1 + more_at) as Key)
 				if talk._path.is_empty():
-					_errors.append(id + " key 4 missed More")
+					_errors.append(id + " number key missed More")
 					break
 				seen.append_array(_names(talk))
 			if id == PuckerCase.NPC and not talk._path.is_empty():
@@ -118,7 +136,7 @@ func test_bedding_and_back() -> String:
 				_press(talk, page)
 				if page == Talk.BED and esc:
 					_key(talk, KEY_4)
-					if GameState.credits != 60 or not talk._choices[0].has_focus():
+					if GameState.credits != 60 or not _helper._find_button(talk, Talk.BACK).has_focus():
 						_errors.append("Unnumbered key spent money or moved focus.")
 					for count: int in [1, 2]:
 						_key(talk, KEY_1)
@@ -129,7 +147,7 @@ func test_bedding_and_back() -> String:
 						_errors.append("Missing bedding refusal.")
 					GameClock.elapsed_days += 1
 					talk._refresh()
-					if not talk._choices[0].has_focus():
+					if not _helper._find_button(talk, Talk.BACK).has_focus():
 						_errors.append("Day change moved the focus.")
 				_back(talk, esc, page)
 			_back(talk, esc, Talk.MORE)
@@ -228,25 +246,160 @@ func test_choices_stay_in_view() -> String:
 				view.size_2d_override = Vector2i(Vector2(size) / scale)
 				view.size_2d_override_stretch = true
 				_helper._tree().root.add_child(view)
-				var talk: ConversationUI = _talk("lin", view)
-				for id: String in GameState.crop_ids():
-					GameState.harvest_bin.append({"crop_id": id, "in_spec": true})
-				for path: Array in [[], [Talk.MORE], [Talk.GIFT], [Talk.SHOW], [Talk.BED]]:
-					talk._path.assign(path)
-					talk._reply = "A long answer. ".repeat(80)
-					talk._refresh()
-					await sizes._frames()
-					var where: String = "%s at %s %s" % [path, scale, size]
-					var outside: String = sizes._outside(talk)
-					if outside != "" or talk._scroll.size.y < 90 or talk._answer.get_theme_font_size(&"font_size") < 24:
-						_errors.append(where + " text or panel: " + outside)
-					for label: Label in talk._rows.find_children("*", "Label", true, false):
-						if label.get_theme_font_size(&"font_size") < 20 or label.get_visible_line_count() < label.get_line_count() or label.size.x > talk._scroll.size.x:
-							_errors.append(where + " clipped " + label.text.left(20))
-					for b: Button in talk._stops:
-						if b.get_theme_font_size(&"font_size") < 22 or b.size.y < maxf(48, b.get_minimum_size().y) or talk._scroll.is_ancestor_of(b) or b.get_global_rect().intersects(talk._scroll.get_global_rect()):
-							_errors.append(where + " lost " + b.text)
+				for who: String in ["lin", "bram", PuckerCase.NPC]:
+					await _in_view(view, who, scale, size, sizes)
 				view.free()
+		return "\n".join(_errors))
+
+
+func _in_view(view: SubViewport, who: String, scale: float, size: Vector2i, sizes: Sizes) -> void:
+	_stage()
+	var talk: ConversationUI = _talk(who, view)
+	for id: String in GameState.crop_ids():
+		GameState.harvest_bin.append({"crop_id": id, "in_spec": true})
+	var paths: Array = [[], [Talk.MORE], [Talk.GIFT], [Talk.SHOW], [Talk.BED]] if who == "lin" else [[], [Talk.MORE]]
+	for path: Array in paths:
+		talk._path.assign(path)
+		talk._reply = "A long answer. ".repeat(80)
+		talk._refresh()
+		await sizes._frames()
+		var where: String = "%s %s at %s %s" % [who, path, scale, size]
+		var outside: String = sizes._outside(talk)
+		if outside != "" or talk._scroll.size.y < 90 or talk._answer.get_theme_font_size(&"font_size") < 24:
+			_errors.append(where + " text or panel: " + outside)
+		for label: Label in talk._rows.find_children("*", "Label", true, false):
+			if label.get_theme_font_size(&"font_size") < 20 or label.get_visible_line_count() < label.get_line_count() or label.size.x > talk._scroll.size.x:
+				_errors.append(where + " clipped " + label.text.left(20))
+		for b: Button in talk._stops:
+			if b.get_theme_font_size(&"font_size") < 22 or b.size.y < maxf(48, b.get_minimum_size().y) or talk._scroll.is_ancestor_of(b) or b.get_global_rect().intersects(talk._scroll.get_global_rect()):
+				_errors.append(where + " lost " + b.text)
+	talk.free()
+
+
+func _on_safe(talk: ConversationUI) -> bool:
+	var focused: Control = talk.get_viewport().gui_get_focus_owner()
+	return focused is Button and focused in talk._stops and focused.has_meta(&"safe") and focused != talk._close_button and focused != talk._open_button \
+		and focused.get_meta(&"stop", "") not in ["Accept", "Not now"]
+
+
+func test_first_focus_is_safe() -> String:
+	_errors.clear()
+	return await _helper._with_state(func() -> String:
+		_stage()
+		for id: String in ["bram", "lin", PuckerCase.NPC]:
+			for talked: bool in ([true] if id == PuckerCase.NPC else [false, true]):
+				var talk: ConversationUI = _talk(id, null, talked)
+				await _helper._tree().process_frame
+				await _helper._tree().process_frame
+				if not is_instance_valid(talk):
+					_errors.append("%s (talked %s) closed itself" % [id, talked])
+					continue
+				if not _on_safe(talk):
+					_errors.append("%s (talked %s) did not open on a plain choice: %s" % [id, talked, talk.get_viewport().gui_get_focus_owner()])
+				# Busy holds it on Goodbye; the end of the wait goes to a plain choice, not Accept.
+				talk._busy = true
+				talk._refresh()
+				if not talk._close_button.has_focus():
+					_errors.append(id + " busy should rest on Goodbye")
+				talk._busy = false
+				talk._first_focus = true
+				talk._refresh()
+				if not _on_safe(talk):
+					_errors.append("%s after the wait: %s" % [id, talk.get_viewport().gui_get_focus_owner()])
+				# Focus the player moved is not taken back.
+				var moved: Button = talk._stops[talk._stops.size() - 1]
+				moved.grab_focus()
+				talk._refresh()
+				if not talk.get_viewport().gui_get_focus_owner() is Button or talk.get_viewport().gui_get_focus_owner().get_meta(&"stop", "") != moved.get_meta(&"stop", ""):
+					_errors.append(id + " refresh took the focus the player moved")
+				talk.free()
+		return "\n".join(_errors))
+
+
+func test_back_while_busy_and_spacer() -> String:
+	_errors.clear()
+	return await _helper._with_state(func() -> String:
+		_stage()
+		var talk: ConversationUI = _talk("lin")
+		await _helper._tree().process_frame
+		await _helper._tree().process_frame
+		var goodbye_before: Rect2 = talk._close_button.get_global_rect()
+		_press(talk, Talk.MORE)
+		await _helper._tree().process_frame
+		await _helper._tree().process_frame
+		if talk._close_button.get_global_rect() != goodbye_before:
+			_errors.append("Goodbye moved on a page")
+		var back: Button = _helper._find_button(talk, Talk.BACK)
+		if back == null:
+			_errors.append("No Back on a page")
+		elif back.get_global_rect().intersects(talk._close_button.get_global_rect()) and talk._close_button.visible:
+			_errors.append("Back and Goodbye share a place")
+		_press(talk, Talk.BED)
+		talk._busy = true
+		_key(talk, KEY_ESCAPE)
+		if not talk._closing:
+			_errors.append("Esc while busy on a page did not leave")
+		talk.free()
+		return "\n".join(_errors))
+
+
+func test_offer_stays_with_accept_and_answers_stay() -> String:
+	_errors.clear()
+	return await _helper._with_state(func() -> String:
+		_stage()
+		var talk: ConversationUI = _talk("bram")
+		var stops: Array[Button] = [Button.new(), Button.new(), Button.new()]
+		stops[0].set_meta(&"stop", "x")
+		stops[1].set_meta(&"stop", "Accept")
+		stops[2].set_meta(&"stop", "Not now")
+		if talk._take(stops, 0, 2) != 1 or talk._take(stops, 0, 3) != 3 or talk._take(stops, 1, 1) != 1:
+			_errors.append("Accept must stay with Not now")
+		for b: Button in stops:
+			b.free()
+		await _helper._tree().process_frame
+		var offer: bool = _names(talk).has("Accept")
+		if offer and (not _names(talk).has("Not now") or talk._offer_labels.is_empty() or not talk._offer_labels.all(func(l: Label) -> bool: return is_instance_valid(l) and l.is_inside_tree())):
+			_errors.append("The offer text must stay with Accept")
+		talk.free()
+		talk = _talk("lin")
+		talk._reply = "Kept answer"
+		_press(talk, Talk.MORE)
+		if talk._reply != "Kept answer":
+			_errors.append("Turning a page cleared the answer")
+		_key(talk, KEY_ESCAPE)
+		await _helper._tree().process_frame
+		if talk._reply != "Kept answer":
+			_errors.append("Esc cleared the answer")
+		talk.free()
+		return "\n".join(_errors))
+
+
+func test_emptied_second_gift_page_goes_back_one() -> String:
+	_errors.clear()
+	return await _helper._with_state(func() -> String:
+		var talk: ConversationUI = _talk("lin")
+		var held: Dictionary = GameState.dishes_held.duplicate(true)
+		GameState.dishes_held[GameState.local_player_id] = {}
+		for id: String in Cooking.recipe_ids().slice(0, 4):
+			GameState.dishes_held[GameState.local_player_id][id] = 1
+		for id: String in GameState.crop_ids():
+			GameState.harvest_bin.append({"crop_id": id, "in_spec": true})
+		if Talk.GIFT not in _names(talk):
+			_press(talk, Talk.MORE)
+		var root: Array = talk._path.duplicate()
+		_press(talk, Talk.GIFT)
+		if Talk.MORE not in _names(talk):
+			_errors.append("Need a second gift page for this check %s %s" % [talk._path, _names(talk)])
+		else:
+			_press(talk, Talk.MORE)
+			var on: Array = talk._path.duplicate()
+			GameState.harvest_bin.assign([{"crop_id": "lensberry", "in_spec": true}])
+			GameState.dishes_held[GameState.local_player_id] = {}
+			talk._refresh()
+			if talk._path != on.slice(0, on.size() - 1) or Talk.GIFT not in talk._path:
+				_errors.append("An emptied page 2 should go back one page: %s from %s (root %s)" % [talk._path, on, root])
+		talk.free()
+		GameState.dishes_held.assign(held)
 		return "\n".join(_errors))
 
 
@@ -283,6 +436,27 @@ func test_hidden_tractor_keys() -> String:
 		farm._update_verb_prompt(1700)
 		if not "+2 more" in farm._dip_prompt.text:
 			return "Moving did not fold the list."
+		var main_rect: Rect2 = farm._verb_prompt.get_rect()
+		farm._update_verb_prompt(3400)
+		if farm._dip_prompt.get_rect().intersects(main_rect) and farm._verb_prompt.visible:
+			return "The unfolded list covers the main prompt."
+		var shown: Array = [Controls.last_device, Controls.pad_present_override]
+		Controls.pad_present_override = true
+		Controls.last_device = Controls.Device.PAD
+		Controls.reset_shown()
+		for at: int in [3500, 5200]:
+			farm._update_verb_prompt(at)
+			var verb_line: String = VerbPrompt.text_for(farm._dip_prompt._shown_verb, farm._dip_prompt._shown_action)
+			var lines: PackedStringArray = farm._dip_prompt.text.split("\n")
+			if lines[0].count("LB + RB") > 2 or not farm._dip_prompt.text.begins_with(verb_line) or farm._dip_prompt.text.count(verb_line) != 1:
+				Controls.last_device = shown[0]
+				Controls.pad_present_override = shown[1]
+				Controls.reset_shown()
+				return "Pad prompt repeats its first verb: '%s'" % farm._dip_prompt.text
+		Controls.last_device = shown[0]
+		Controls.pad_present_override = shown[1]
+		Controls.reset_shown()
+		farm._update_verb_prompt(5300)
 		var remote: Callable = FarmCommands.remote
 		var asked: Array[StringName] = []
 		FarmCommands.guest = true

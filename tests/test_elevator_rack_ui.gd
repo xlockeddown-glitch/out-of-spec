@@ -221,11 +221,37 @@ func test_a_friend_never_moves_your_total() -> String:
 		GameState.elevator_state.stage = "running"
 		GameState.elevator_changed.emit()
 		await _world._frames(2)
-		if not page._close.has_focus() or page._kg.text != _total(950) or not page._message.text.begins_with("Already set. Nothing to do here."):
+		if not page._close.has_focus() or page._total != 950 or not page._message.text.begins_with("Already set. Nothing to do here."):
 			return "The page should say so and leave the draft alone: '%s'." % page._message.text
 		var before: String = var_to_str([GameState.elevator_state, GameClock.elapsed_days])
 		await _again(true)
 		return "" if _page(scene) == null and before == var_to_str([GameState.elevator_state, GameClock.elapsed_days]) else "Nothing is left to send.")
+
+
+## A friend's change while the answer is out leaves the page's words and total alone,
+## and a guest told "ok" before its farm has caught up still ends on Close.
+func test_a_friend_while_busy_and_a_guest_before_sync() -> String:
+	return await _in_room("called", func(scene: WalkAreaScene) -> String:
+		var page: ElevatorRackUI = await _open(scene)
+		page._busy = true
+		var said: String = page._message.text
+		GameState.elevator_state.miss = 2
+		GameState.elevator_changed.emit()
+		await _world._frames(2)
+		if page._message.text != said or page._total != 900:
+			return "A friend's miss while busy changed the page: '%s'." % page._message.text
+		page._busy = false
+		var tree: SceneTree = _world._tree()
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+			await tree.process_frame
+			return { "ok": true }
+		page._total = ElevatorCase.WEIGHT_RIGHT
+		page._send()
+		await _world._frames(4)
+		if not page._done or not page._close.has_focus() or page._buttons["set"].is_visible_in_tree():
+			return "A guest's ok before the sync should end on Close."
+		return "")
 
 
 func test_the_hint_is_there_again() -> String:

@@ -248,6 +248,9 @@ const HINT_FONT_SIZE: int = 30
 ## [PLACEHOLDER] How far up from the bottom of the world view the hint line reaches, px;
 ## the verb prompt keeps clear of it.
 const HINT_CLEAR_PX: float = 90.0
+const OFFER_ACTIONS: Array[StringName] = [&"fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"wheel_service"]
+## [PLACEHOLDER] Meters the player may drift and still count as standing still.
+const STAND_STILL_M: float = 0.05
 ## Slice 336: discs along the errand, far enough apart to read at the farm zoom.
 const TRACTOR_MARK_STEP_M: float = 2.5
 ## Off the way by this much, the dots are laid again from the player [PLACEHOLDER].
@@ -2157,7 +2160,7 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	var can: Dictionary = event_fuel_target() if fuel else {}
 	var wheels: Dictionary = _setup_target()
 	if tank.is_empty() and wheels.is_empty():
-		_verb_prompt.remove_meta(&"standing")
+		_forget_standing()
 		_calibrate_prompt.clear()
 		_dip_prompt.clear()
 		_point_verb(_fuel_prompt, can, Vector2(0, 48))
@@ -2169,8 +2172,6 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	var due: bool = not wheels.is_empty() and GameState.wheels_due()
 	var offers: Array[Dictionary] = [can if low else {}, gauge, wheels if due else {}, dip,
 		{} if low else can, {} if due else wheels]
-	var labels: Dictionary[StringName, VerbPrompt] = {&"fuel_can": _fuel_prompt, &"dip_fuel_tank": _dip_prompt,
-		&"calibrate_fuel_gauge": _calibrate_prompt, &"wheel_service": _setup_prompt}
 	var first: Dictionary = {}
 	var rest: Array[Dictionary] = []
 	for offer: Dictionary in offers:
@@ -2179,34 +2180,64 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 				first = offer
 			else:
 				rest.append(offer)
-	for action: StringName in labels:
+	for action: StringName in OFFER_ACTIONS:
 		if action != first.get("action", &""):
-			labels[action].clear()
+			_offer_prompt(action).clear()
+	# The first line goes through text_for on its own; the count or the list follows it.
+	var folded: String = "  +%d more" % rest.size()
+	var tail: String = ""
 	if rest.is_empty():
-		_verb_prompt.remove_meta(&"standing")
+		_forget_standing()
 	elif CoopWalkers.out.has(GameState.local_player_id):
 		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[GameState.local_player_id])
-		if _verb_prompt.get_meta(&"standing", Vector3.INF) != spot:
+		if not _verb_prompt.has_meta(&"standing") or (_verb_prompt.get_meta(&"standing") as Vector3).distance_to(spot) > STAND_STILL_M:
 			_verb_prompt.set_meta(&"standing", spot)
 			_verb_prompt.set_meta(&"since", now)
 		if now - int(_verb_prompt.get_meta(&"since")) < 1500:
-			first.verb += "  +%d more" % rest.size()
+			tail = folded
 		else:
 			for other: Dictionary in rest:
-				first.verb += "\n" + VerbPrompt.text_for(other.verb, other.action)
+				tail += "\n" + VerbPrompt.text_for(other.verb, other.action)
+	else:
+		_forget_standing()
+		tail = folded
 	if first.is_empty():
 		return
-	var extra: VerbPrompt = labels[first.action]
-	_point_verb(extra, first, Vector2(0, -48))
+	var extra: VerbPrompt = _offer_prompt(first.action)
+	_point_verb(extra, first, Vector2(0, -48), tail)
 	if not extra.visible or not _verb_prompt.visible:
 		return
 	# At the top edge the whole list may have to sit below the main verb.
 	var main: Rect2 = _verb_prompt.get_rect().grow(6)
 	if main.intersects(extra.get_rect()):
-		var bottom: float = main.position.y
-		if bottom - extra.size.y < VerbPrompt.EDGE_PX:
-			bottom = main.end.y + extra.size.y
-		extra.point_at(Vector2(extra.get_rect().get_center().x, bottom + VerbPrompt.LIFT_PX), first.verb, first.action)
+		_flip_below(extra, main, first, tail)
+		# Low on the screen the clamp can put the list back over the main verb: fold it.
+		if tail.contains("\n") and main.intersects(extra.get_rect()):
+			_flip_below(extra, main, first, folded)
+
+
+func _forget_standing() -> void:
+	if _verb_prompt.has_meta(&"standing"):
+		_verb_prompt.remove_meta(&"standing")
+
+
+func _offer_prompt(action: StringName) -> VerbPrompt:
+	match action:
+		&"fuel_can":
+			return _fuel_prompt
+		&"dip_fuel_tank":
+			return _dip_prompt
+		&"calibrate_fuel_gauge":
+			return _calibrate_prompt
+	return _setup_prompt
+
+
+func _flip_below(extra: VerbPrompt, main: Rect2, first: Dictionary, tail: String) -> void:
+	var bottom: float = main.position.y
+	extra.point_at(Vector2(extra.get_rect().get_center().x, bottom + VerbPrompt.LIFT_PX), first.verb, first.action, tail)
+	if bottom - extra.size.y < VerbPrompt.EDGE_PX:
+		bottom = main.end.y + extra.size.y
+		extra.point_at(Vector2(extra.get_rect().get_center().x, bottom + VerbPrompt.LIFT_PX), first.verb, first.action, tail)
 
 
 ## Wheel service needs a driver. On foot that key is free, even beside a full rack.
@@ -2231,7 +2262,7 @@ func fuel_prompts_shown() -> bool:
 	return not _on_errand() and not GameState.tractor_locked(str(tank.get("rover_id", "")))
 
 
-func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
+func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: String = "") -> void:
 	var camera: Camera3D = _world_camera
 	var view: PhoneWorldView = _world_view
 	if prompt == null or target.is_empty() or camera == null:
@@ -2248,7 +2279,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 		if _pucker_lake != null and _pucker_lake.opening() != null:
 			prompt.floor_px = maxf(prompt.floor_px, _pucker_lake.opening().caption_height())
 	prompt.label_origin = view.position
-	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName)
+	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName, tail)
 
 
 ## The local player on foot and every rover in the scene, parked ones too, as circles the size

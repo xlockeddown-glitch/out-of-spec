@@ -27,6 +27,9 @@ var _open_button: Button = null
 ## No other button may ever occupy the place where Open appears.
 var _lake_slot: HBoxContainer
 var _busy: bool = false
+## True until the first drawn page has put focus on a safe button.
+var _first_focus: bool = true
+var _offer_labels: Array[Label] = []
 const MORE: String = "More..."
 const GIFT: String = "Give a gift"
 const SHOW: String = "Show them something"
@@ -282,7 +285,7 @@ func _refocus() -> void:
 		return
 	if focused is Button and focused in _stops:
 		return
-	(_close_button if _left_dome or _busy or _open_button != null else _stops[0]).grab_focus()
+	(_close_button if _left_dome or _busy else _safe_stop()).grab_focus()
 
 
 func _begin_talk() -> void:
@@ -399,7 +402,7 @@ func _turn(page: String) -> String:
 	else:
 		_path.append(page)
 		# Show opens on Back so a second press cannot spend today's turn.
-		_return_to = BACK if page == SHOW else "first"
+		_return_to = BACK if page in [SHOW, BED] else "first"
 	return ""
 
 
@@ -454,7 +457,7 @@ func _refresh() -> void:
 			for child: Node in box.get_children():
 				box.remove_child(child)
 				child.queue_free()
-	_back_slot.hide()
+	_offer_labels.clear()
 	_choices.clear()
 	_stops.clear()
 	var who: String = GameState.local_player_id
@@ -507,7 +510,7 @@ func _refresh() -> void:
 	if _path.is_empty():
 		_greeting(who, day, mood, friendship)
 	elif _path == [MORE]:
-		_label("How are they?  " + str(mood.reason), SkillsUI.TEXT, 24)
+		_label("How are they? " + str(mood.reason), SkillsUI.TEXT, 24)
 		var memory: Array = bond.memory
 		if not memory.is_empty() and day - int(memory.back().day) <= 3:
 			_label(_character.memory_lines.get(memory.back().kind, ""), SkillsUI.DIM, 20)
@@ -525,10 +528,15 @@ func _refresh() -> void:
 		offer = GameState.npc_mood_quest(npc_id, who)
 		_draw_talk(offer, gifts, mood, who)
 	if not _paginate():
-		_path.clear()
-		_return_to = ""
+		# An emptied page goes back one page.
+		_return_to = MORE if _path.pop_back() == MORE else ""
 		_refresh()
 		return
+	var offer_shown: bool = _stops.any(func(button: Button) -> bool: return button.get_meta(&"stop", "") == "Accept")
+	if not offer_shown:
+		for line: Label in _offer_labels:
+			_rows.remove_child(line)
+			line.queue_free()
 	_stops.append(_close_button)
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button
@@ -537,6 +545,8 @@ func _refresh() -> void:
 		if _return_to != "":
 			focus_index = _index_of_stop(_return_to, 0)
 			_return_to = ""
+		elif _first_focus and (focus_index < 0 or focused == _close_button):
+			focus_index = _stops.find(_safe_stop())
 		elif on_item != "":
 			focus_index = _choices.size()
 			for index: int in _choices.size():
@@ -549,13 +559,14 @@ func _refresh() -> void:
 		target = _stops[clampi(focus_index, 0, _stops.size() - 1)]
 		if target == _open_button and on_stop != target.get_meta(&"stop"):
 			target = _close_button
+		_first_focus = false
 	if not PlaytestNotes.is_open():
 		if _reading and _answer != null:
 			# Keep the answer in view and a second press away from the offer and Close.
 			PadPlace._take(_rows, _answer, false)
 		else:
 			target.grab_focus()
-	var offer_id: String = offer.get("id", "") if _path.is_empty() else ""
+	var offer_id: String = offer.get("id", "") if offer_shown else ""
 	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
 		_seen_offer = offer_id
 		_seen_day = day
@@ -634,10 +645,10 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		for topic: Dictionary in DownstreamCase.topics(GameState, who):
 			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
 	if not offer.is_empty():
-		if _path.is_empty():
-			_label(str(offer["title"]), SkillsUI.TEAL, 22)
-			_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 26)
-			_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 24)
+		# Dropped again if the buttons land on a page that is not this one.
+		_offer_labels.append(_label(str(offer["title"]), SkillsUI.TEAL, 22))
+		_offer_labels.append(_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 26))
+		_offer_labels.append(_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 24))
 		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
 		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
 	var talk_count: int = 0
@@ -646,13 +657,13 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			break
 		talk_count += 1
 		var replies: Dictionary = choice["replies"]
-		_add_action(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]]))
+		_add_action(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]])).set_meta(&"safe", true)
 	if not gifts.is_empty():
-		_add_action(GIFT, _turn.bind(GIFT))
+		_add_action(GIFT, _turn.bind(GIFT), "", true).set_meta(&"safe", true)
 	if ShowAndTell.available(GameState, npc_id, who):
-		_add_action(SHOW, _turn.bind(SHOW))
+		_add_action(SHOW, _turn.bind(SHOW), "", true).set_meta(&"safe", true)
 	if npc_id == "lin":
-		_add_action(BED, _turn.bind(BED))
+		_add_action(BED, _turn.bind(BED), "", true).set_meta(&"safe", true)
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
 		_offered_open = true
 		_open_button = _add_action(PuckerCase.line("talk_open"), _pucker_do.bind("open", ""), PuckerCase.line("done_q7"))
@@ -698,60 +709,74 @@ func _record_offer() -> void:
 		_refresh()
 
 
-func _add_action(line: String, ask: Callable, reply: String = "") -> Button:
-	var button: Button = _button(line, _act.bind(ask, reply))
+func _add_action(line: String, ask: Callable, reply: String = "", turn: bool = false) -> Button:
+	var button: Button = _button(line, _act.bind(ask, reply, turn))
 	button.set_meta(&"stop", line)
 	_stops.append(button)
 	return button
+
+
+## The first button focus may rest on when a talk opens: a choice or a page, never an
+## offer, a purchase, Open or Goodbye (Goodbye only when nothing else is left).
+func _safe_stop() -> Button:
+	for button: Button in _stops:
+		if button.get_meta(&"safe", false):
+			return button
+	return _close_button
+
+
+## Buttons to keep from `start`: Accept stays on one page with Not now.
+func _take(items: Array[Button], start: int, count: int) -> int:
+	if count > 1 and items[start + count - 1].get_meta(&"stop", "") == "Accept":
+		return count - 1
+	return count
 
 
 ## Lay out only the current slice. Reserve a place for Open before splitting the list.
 func _paginate() -> bool:
 	var items: Array[Button] = _stops
 	_stops = []
-	if _open_button != null:
-		items.erase(_open_button)
+	# Open is not a numbered choice: it stays out of the list and the keys.
+	var open: Button = _open_button
+	if open != null:
+		items.erase(open)
 	var sub: bool = _picking_gift or _picking_show or BED in _path
 	var depth: int = 0
 	for page: String in _path:
 		depth = depth + 1 if page == MORE else 0
 	var start: int = 0
-	var limit: int = 6 if sub else 4 - int(_open_button != null)
+	var limit: int = 6 if sub else 4 - int(open != null)
 	for level: int in depth:
 		if items.size() - start <= limit:
 			start = items.size()
 			break
-		start += limit - 1
+		start += _take(items, start, limit - 1)
 		limit = 6
 	var more: bool = items.size() - start > limit
+	var keep: int = _take(items, start, limit - 1) if more else items.size() - start
 	for i: int in items.size():
-		if i >= start and i < start + limit - int(more):
+		if i >= start and i < start + keep:
 			_stops.append(items[i])
 		else:
 			items[i].free()
-	if _open_button != null:
-		if _path.is_empty():
-			_stops.append(_open_button)
-		else:
-			_open_button.free()
-			_open_button = null
+	if open != null and not _path.is_empty():
+		open.free()
+		_open_button = null
+		open = null
 	if _stops.is_empty() and not _path.is_empty():
 		return false
 	if more:
-		_add_action(MORE, _turn.bind(MORE))
+		_add_action(MORE, _turn.bind(MORE), "", true).set_meta(&"safe", true)
 	_choices.assign(_stops)
 	if not _path.is_empty():
-		_add_action(BACK, _turn.bind(BACK))
+		_add_action(BACK, _turn.bind(BACK), "", true)
 	_actions.columns = 2 if _choices.size() > 4 else 1
 	var pair: HBoxContainer
 	for i: int in _stops.size():
 		var button: Button = _stops[i]
 		if i < mini(4, _choices.size()):
 			button.text = "%d. %s" % [i + 1, button.text]
-		if button == _open_button:
-			_lake_slot.add_child(button)
-		elif button.get_meta(&"stop") == BACK:
-			_back_slot.show()
+		if button.get_meta(&"stop") == BACK:
 			_back_slot.add_child(button)
 		elif button.get_meta(&"stop") in ["Accept", "Not now"]:
 			if pair == null:
@@ -762,13 +787,13 @@ func _paginate() -> bool:
 			pair.add_child(button)
 		else:
 			_actions.add_child(button)
-	if _open_button != null:
-		_stops.erase(_open_button)
-		_stops.append(_open_button)  # Always one step up from Close.
+	if open != null:
+		_lake_slot.add_child(open)
+		_stops.append(open)  # Always one step up from Close.
 	return true
 
 
-func _act(ask: Callable, reply: String) -> void:
+func _act(ask: Callable, reply: String, turn: bool = false) -> void:
 	if _busy or _closing:
 		return
 	# A press can arrive before the first frame of the new day.
@@ -781,10 +806,12 @@ func _act(ask: Callable, reply: String) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
-	_reply = problem if problem != "" else reply
+	# Turning a page keeps the answer above it.
+	if problem != "" or not turn:
+		_reply = problem if problem != "" else reply
 	_scroll.scroll_vertical = 0
 	_refresh()
-	if _reply != "" and not _reading:
+	if _reply != "" and not _reading and not turn:
 		# A farm signal can rebuild the answer before layout settles.
 		await get_tree().process_frame
 		if is_inside_tree() and is_instance_valid(_answer) and _scroll.is_ancestor_of(_answer):
@@ -806,8 +833,9 @@ func _input(event: InputEvent) -> void:
 	if _closing:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
-		if not _path.is_empty():
-			_act(_turn.bind(BACK), "")
+		# Back waits for a busy request, as Goodbye does not: leave instead.
+		if not _path.is_empty() and not _busy:
+			_act(_turn.bind(BACK), "", true)
 		else:
 			close()
 		return

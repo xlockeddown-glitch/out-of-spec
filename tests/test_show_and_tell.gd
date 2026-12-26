@@ -278,9 +278,9 @@ func _list() -> String:
 		return "Back closed the whole talk."
 	await sizes._frames()
 	var show: Button = _on_page(talk, SHOW)
-	var scroll: Control = talk._panel
-	if not scroll.get_global_rect().grow(1).encloses(show.get_global_rect()):
-		errors.append("Show outside scroll: %s in %s" % [show.get_global_rect(), scroll.get_global_rect()])
+	var panel: Control = talk._panel
+	if not panel.get_global_rect().grow(1).encloses(show.get_global_rect()):
+		errors.append("Show outside the panel: %s in %s" % [show.get_global_rect(), panel.get_global_rect()])
 	_click(show)
 	if helper._find_button(talk, "Back") == null:
 		talk.free()
