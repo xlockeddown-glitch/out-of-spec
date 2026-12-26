@@ -1,6 +1,6 @@
 extends RefCounted
 
-const G := LowerGallery
+const G := preload("res://scripts/world/lower_gallery.gd")
 const Finds := preload("res://tests/test_room_finds.gd")
 const Yard := preload("res://tests/test_maybe_yard.gd")
 const POOL: String = "gallery_pool"
@@ -60,7 +60,7 @@ func _check_prompt(hall: WalkAreaScene) -> String:
 		if (hall.nearest_target().get("call") == target[0]) != (offset < 0):
 			return "Wrong prompt at the edge of reach."
 	# Stand closer to the water while the goat is still in reach.
-	var view: WalkAreaScene.CaveMeeting = hall.cave_meeting
+	var view := hall.cave_meeting
 	view.meeting = {"id": "gallery_goat", "kind": "gallery_goat"}
 	view.position = hall.area.cell_to_world(Meetings.ROOMS.gallery_goat.cells[0])
 	view.set_process(true)
@@ -68,3 +68,77 @@ func _check_prompt(hall: WalkAreaScene) -> String:
 	if view.target().is_empty() or hall.nearest_target() != view.target():
 		return "Fishing took the goat's prompt."
 	return ""
+
+
+const Deep := preload("res://tests/test_deep_water.gd")
+const Catches := preload("res://tests/test_pucker_fishing.gd")
+const State := preload("res://scripts/autoload/GameState.gd")
+const ME: String = GameState.HOST_PLAYER_ID
+const PRIZE: String = "fish_deep_complete"
+const FISH: Array[String] = ["hush_minnow", "lamp_darter", "humming_loach"]
+
+
+func test_gallery_fish_bite_only_here() -> String:
+	if Fishing.gate_reason(POOL, 7).is_empty() or Fishing.gate_reason(POOL, 8) != "":
+		return "The Listening pool opens at level 8."
+	var levels: Array[int] = [8, 18, 26]
+	var kinds: Array[String] = ["common", "uncommon", "rare"]
+	for i: int in FISH.size():
+		var row: Dictionary = Fishing.species(FISH[i])
+		if row.spots != [POOL] or row.page != "deep" or row.rarity != kinds[i]:
+			return "Wrong water, page or rarity for " + FISH[i]
+		if Fishing.eligible(POOL, levels[i] - 1) != FISH.slice(0, i) or Fishing.eligible(POOL, levels[i]) != FISH.slice(0, i + 1):
+			return "Wrong first bite for " + FISH[i]
+	for spot: StringName in Fishing.spot_ids():
+		var bites: Array[String] = Fishing.eligible(spot, 99)
+		for id: String in FISH:
+			if (id in bites) != (spot == POOL):
+				return "%s at %s." % [id, spot]
+	return "" if Fishing.eligible(POOL, 99) == FISH else "Unexpected bite in the gallery."
+
+
+func test_best_hour_against_both_open_neighbours() -> String:
+	var deep := Deep.new()
+	for level: int in range(8, 100):
+		var pay: int = deep._hour(POOL, level)
+		var aquifer: int = deep._hour("aquifer_pool", level)
+		var seep: int = deep._hour("seep_pool", level)
+		var expected: int = 101 if level < 18 else (254 if level < 26 else 605)
+		if level in [8, 15, 18, 26]:
+			print("Fishing %d, gallery %d CR, aquifer %d CR, seep %d CR" % [level, pay, aquifer, seep])
+		if pay != expected or pay > aquifer or (level >= 15 and pay > seep):
+			return "Wrong best hour at level %d, %d CR against %d and %d CR." % [level, pay, aquifer, seep]
+	return ""
+
+
+func test_nine_old_fish_keep_the_prize_but_leave_three_hints() -> String:
+	var prior: State = Catches.new()._farm()
+	var loaded: State = Catches.new()._farm()
+	var problems: Array[String] = []
+	for spot: String in ["seep_pool", "drill_well", "vent_pool"]:
+		for id: String in Deep.KINDS[spot]:
+			Fishing.reel(prior, ME, {"ok": true, "spot": spot, "species": id}, 700)
+	for paid: bool in [false, true]:
+		if paid:
+			prior.fish_paid.get_or_add(ME, {})[PRIZE] = true
+			prior.add_skill_xp(ME, Fishing.SKILL, 60, PRIZE)
+		var save: Dictionary = bytes_to_var(var_to_bytes(prior.farm_to_dict()))
+		var why: String = loaded.farm_from_dict(save)
+		var sections: Array[Dictionary] = Notebook.sections(Notebook.DEEP, loaded, ME)
+		if why != "" or Notebook.tally(sections) != [9, 12]:
+			problems.append("Could not reopen the nine-fish page. " + why)
+			continue
+		for row: Dictionary in sections[0].rows:
+			if row.id in FISH and (row.found or row.name != "???" or row.text != "Listening pool"):
+				problems.append("Spoiled " + row.id)
+		for id: String in FISH + ["lamp_darter"]:
+			if not Fishing.reel(loaded, ME, {"ok": true, "spot": POOL, "species": id}, 700).ok:
+				problems.append("Could not reel in " + id)
+			var complete: bool = paid or not Fishing.log_entry(loaded, ME, FISH.back()).is_empty()
+			if loaded.action_xp(PRIZE, ME) != (60 if complete else 0) or loaded.fish_paid.get(ME, {}).has(PRIZE) != complete:
+				problems.append("Early, lost or repeated prize at " + id)
+		if Notebook.tally(Notebook.sections(Notebook.DEEP, loaded, ME)) != [12, 12]:
+			problems.append("The three new cards did not finish the page.")
+	prior.free()
+	loaded.free()
+	return "\n".join(problems)

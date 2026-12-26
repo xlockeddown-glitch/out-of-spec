@@ -184,3 +184,40 @@ func test_gallery_host_refuses_without_changing_the_farm() -> String:
 				return "A refusal changed the farm, line or clock at %s." % [attempt]
 		return ""
 	)
+
+
+func test_gallery_two_lines_and_late_guest_at_level_eight() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var host: String = farm.local_player_id
+		var level: int = farm.xp_for_level(8)
+		var edge: float = WalkArea.REACH_M + _host_end.commands.walkers.AREA_SLACK_M
+		_stand_by_pool(host, LowerGallery.ID)
+		farm.add_skill_xp(host, Fishing.SKILL, level)
+		if not _host_end.commands.execute(host, &"fish_bite", ["gallery_pool"]).ok:
+			return "No host bite in the gallery."
+		for joining: bool in [false, true]:
+			var end: Node = _join() if joining else guest
+			if end == null:
+				return "The late guest could not join."
+			var copy: GameStateScript = end.commands.state
+			if joining and (copy.fish_log != farm.fish_log or copy.fish_paid != farm.fish_paid):
+				return "The late guest missed the first catch or visit."
+			var who: String = copy.local_player_id
+			farm.add_skill_xp(who, Fishing.SKILL, level)
+			_stand_by_pool(who, LowerGallery.ID, edge - 0.01)
+			var bite: Variant = _ask(end, &"fish_bite", ["gallery_pool"])
+			if not bite is Dictionary or not bite.get("ok", false) or not farm._fish_bites.has_all([host, who]):
+				return "Missing one of two lines at the gallery pool."
+			farm._fish_bites[who].t -= Fishing.MIN_REEL_MSEC
+			var got: Variant = _ask(end, &"fish_reel", [750])
+			if not got is Dictionary or got.get("spot") != "gallery_pool" or got.get("species") != "hush_minnow":
+				return "Wrong gallery catch for " + who
+			Fishing.apply_reply(copy, who, got)
+			if copy.fish_log != farm.fish_log or copy.fish_bags != farm.fish_bags or farm.action_xp("fish_gallery_pool", who) != 16:
+				return "Wrong gallery log, bag or XP for " + who
+		farm._fish_bites[host].t -= Fishing.MIN_REEL_MSEC
+		var landed: Variant = _host_end.commands.execute(host, &"fish_reel", [750])
+		if not landed is Dictionary or landed.get("species") != "hush_minnow" or farm.fish_log.size() != 3:
+			return "The host lost a fish while the guests cast."
+		return ""
+	)
