@@ -144,3 +144,29 @@ func test_guest_late_join_and_forgetting() -> String:
 		if who in farm.chimes.players or farm.chimes.total != 2 or not net._both(func() -> bool: return late.commands.state.chimes == farm.chimes):
 			return "Lost the corner or kept a guest."
 		return farm.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict()))))
+
+func test_corner_steps_and_cost() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var town := hub.get_node("Town") as HullabalooTown
+		var triangles := 0
+		var surfaces := 0
+		for piece: MeshInstance3D in town.get_node("Chimes").find_children("*", "MeshInstance3D", true, false):
+			triangles += MoonKit.triangles(piece.mesh)
+			surfaces += piece.mesh.get_surface_count()
+		print("Chimes: %d triangles in %d surfaces" % [triangles, surfaces])
+		if triangles > 4500 or triangles < 1000 or surfaces != 6 or town.band.size() != 5:
+			return "Bad corner budget."
+		var steps := [1, 5, 12, 24, 40]
+		for i: int in 5:
+			for total: int in [steps[i] - 1, steps[i]]:
+				GameState.chimes = {"total": total, "players": {ME: {"count": total, "sets": 0}}}
+				GameState.chimes_changed.emit()
+				for j: int in 5:
+					if town.band[j].visible != (total >= steps[j]):
+						return "Wrong addition at %d." % total
+				if town.musicians.text.is_empty() != (total < 40):
+					return "Names at the wrong step."
+		GameState.player_loadouts["player_4"] = {"name":"[Oops\n"}
+		GameState.chimes.players = {ME: {"count": 1}, "player_2":{"count":3}, "player_3":{"count":4}, "player_4":{"count":32}}
+		GameState.chimes_changed.emit()
+		return "" if town.musicians.text.begins_with("Oops") and town.musicians.text.split("\n").size() == 3 else "Bad names.")

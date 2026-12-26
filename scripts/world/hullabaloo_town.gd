@@ -106,6 +106,7 @@ static func build(parent: Node3D) -> HullabalooTown:
 	town._billboards()
 	town._lamps()
 	town._lamp_box()
+	town._chimes()
 	town._outside()
 	Footnotes.build(town)
 	HullabalooLand.build(town)
@@ -907,24 +908,100 @@ func _strand(from_deg: float, to_deg: float) -> void:
 	add_child(part)
 	strands.append(part)
 
+const Chimes := preload("res://scripts/world/play_it_back.gd")
+const ENAMEL := [MAGENTA, ORANGE, MUSTARD, GLOW, Color("#B7A3FF")]
+var band: Array[MeshInstance3D] = []
+var musicians: Label3D
+
+# The whole band grows on the same two posts, leaving the road open.
+func _chimes() -> void:
+	var stand := _group("Chimes", Chimes.AT)
+	ClaimPatch.solid(stand, Vector3(2.36, 2, 0.9))
+	RoundKit.node(stand, "Stand", "chime_stand", func(k: RoundKit) -> void:
+		for x: float in [-0.99, 0.99]:
+			k.lathe([Vector2(0.22, 0), Vector2(0.22, 0.16), Vector2(0.08, 0.25), Vector2(0.16, 0.58),
+				Vector2(0.09, 0.76), Vector2(0.1, 1.96), Vector2(0.17, 2.06), Vector2(0.09, 2.2), Vector2(0.09, 3)],
+				[PLUM, MUSTARD, TEAL, PLUM, TEAL, MUSTARD, ORANGE, TEAL], Vector3(x, 0, -0.18), Vector3.ZERO, 9)
+		for y: float in [0.62, 1.75]:
+			k.rod(Vector3(-1, y, -0.15), Vector3(1, y, -0.15), 0.09, WOOD)
+		for i: int in 5:
+			var x := (i - 2) * 0.36
+			k.can(0.153, 0.153, 1.36 - i * 0.14, ENAMEL[i], Vector3(x, 0.56 + i * 0.14, 0), Vector3.ZERO, 9)
+			k.ball(Vector3.ONE * 0.09, INK, Vector3(x, 1.73, 0.14), Vector3.ZERO, 6)
+		k.lathe([Vector2(0, 0), Vector2(0.23, 0.04), Vector2(0.27, 0.24), Vector2(0.28, 0.31), Vector2(0.44, 0.35),
+			Vector2(0.42, 0.4), Vector2(0.22, 0.34), Vector2(0.18, 0.19), Vector2(0, 0.19)],
+			[PLUM, PLUM, MAGENTA, PLUM, PLUM, MUSTARD, INK, INK], Vector3(0, 0.05, 0.32), Vector3.ZERO, 12)
+		for i: int in 3:
+			k.can(0.068, 0.068, 0.03, ENAMEL[i], Vector3((i - 1) * 0.13, 0.25, 0.33), Vector3.ZERO, 7, 0)
+		k.ball(Vector3(3.12, 0.91, 0.29), PLUM, Vector3(0, 3, -0.23), Vector3(-35, 0, 0), 16))
+	var sign := _words("PLAY IT BACK", Vector3(0, 3.09, -0.09), 36, CREAM, stand)
+	sign.name = "PlaySign"
+	sign.rotation_degrees.x = -35
+	for i: int in 5:
+		var key := "Band%d" % i
+		band.append(RoundKit.node(stand, key, "chimes_" + key, _addition.bind(i)))
+	musicians = _words("", Vector3(0, 4.99, -0.17), 32, INK, band[4])
+	musicians.rotation_degrees.x = -35
+	GameState.chimes_changed.connect(_chime_band)
+	GameState.loadouts_changed.connect(_chime_band)
+	_chime_band()
+
+func _addition(k: RoundKit, stage: int) -> void:
+	match stage:
+		0:
+			k.rod(Vector3(-1, 2.45, -0.15), Vector3(1, 2.45, -0.15), 0.03, INK)
+			for i: int in 5:
+				k.ball(Vector3(0.34, 0.39, 0.34), ENAMEL[4 - i], Vector3((i - 2) * 0.42, 2.29, -0.12), Vector3.ZERO, 8)
+		1:
+			k.lathe([Vector2(0.35, 0), Vector2(0.36, 0.09), Vector2(0.33, 0.45), Vector2(0.36, 0.54), Vector2(0, 0.54)],
+				[MUSTARD, MAGENTA, MUSTARD, CREAM], Vector3(-0.87, 0.04, 0.18), Vector3(15, 0, 0), 12)
+			for side: int in [-1, 1]:
+				k.rod(Vector3(-0.87 + side * 0.25, 0.54, 0.58), Vector3(-0.87 - side * 0.2, 0.68, 0.16), 0.032, WOOD)
+		2:
+			k.lathe([Vector2(0.09, 0), Vector2(0.11, 0.34), Vector2(0.22, 0.52), Vector2(0.38, 0.64), Vector2(0.37, 0.7),
+				Vector2(0.13, 0.51), Vector2(0, 0.46)], [ORANGE, MUSTARD, MUSTARD, CREAM, ORANGE, INK],
+				Vector3(0.66, 0.12, 0), Vector3(43, 0, -19), 12)
+		3:
+			for i: int in 3:
+				var at := Vector3((i - 1) * 0.63, 3.62, -0.51)
+				k.ball(Vector3(0.59, 0.66, 0.53), ENAMEL[i + 2], at, Vector3.ZERO, 9)
+				for side: int in [-1, 1]:
+					k.ball(Vector3.ONE * 0.09, INK, at + Vector3(side * 0.11, 0.13, 0.21), Vector3.ZERO, 6)
+				k.can(0.09, 0, 0.18, ORANGE, at + Vector3(0, 0.04, 0.24), Vector3(70, 0, 0), 6, 0)
+		4:
+			for side: int in [-1, 1]:
+				k.rod(Vector3(side, 3, -0.27), Vector3(side, 4.8, -0.37), 0.06, TEAL)
+			k.ball(Vector3(3.3, 1.4, 0.32), CREAM, Vector3(0, 4.86, -0.36), Vector3(-35, 0, 0), 16)
+			k.lathe([Vector2(1.57, 0), Vector2(1.55, 0.13), Vector2(0.26, 0.59), Vector2(0, 0.68)],
+				[MUSTARD, MAGENTA, PLUM], Vector3(0, 6.36, -0.35), Vector3.ZERO, 14)
+
+func _chime_band() -> void:
+	for i: int in band.size():
+		band[i].visible = GameState.chimes.get("total", 0) >= Chimes.STEPS[i]
+	_leaders(GameState.chimes, musicians, band[4].visible, 2.7)
+
 func _hang() -> void:
 	var book := GameState.lamp_strings
 	for i: int in strands.size():
 		strands[i].visible = book.get("total", 0) >= Lamps.STEPS[i]
+	_leaders(book, menders, strands.back().visible, TAG_WIDE_M - 0.4)
+	lamp_tag.visible = not menders.text.is_empty()
+	lamp_tag.process_mode = Node.PROCESS_MODE_INHERIT if lamp_tag.visible else Node.PROCESS_MODE_DISABLED
+
+func _leaders(book: Dictionary, label: Label3D, show_names: bool, width: float) -> void:
 	var names: Array[String] = []
-	if strands.back().visible:
+	if show_names:
 		var ids: Array = book.players.keys()
 		ids.sort_custom(func(a: String, b: String) -> bool:
 			return book.players[a].count > book.players[b].count if book.players[a].count != book.players[b].count else a < b)
 		for id: String in ids.slice(0, 3):
 			names.append(CoopUI.player_name(id))
-	menders.text = "\n".join(names)
+	label.text = "\n".join(names)
 	# Wide enough for the longest name a player may have.
-	var font: Font = menders.font if menders.font else ThemeDB.fallback_font
-	var wide := font.get_multiline_string_size(menders.text, HORIZONTAL_ALIGNMENT_CENTER, -1, menders.font_size).x * 0.01
-	menders.pixel_size = 0.01 * minf(1.0, (TAG_WIDE_M - 0.4) / maxf(wide, 0.01))
-	lamp_tag.visible = not names.is_empty()
-	lamp_tag.process_mode = Node.PROCESS_MODE_INHERIT if lamp_tag.visible else Node.PROCESS_MODE_DISABLED
+	var font: Font = label.font if label.font else ThemeDB.fallback_font
+	var wide := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size).x * 0.01
+	label.pixel_size = 0.01 * minf(1.0, width / maxf(wide, 0.01))
+
 
 
 func _lamps() -> void:
@@ -1030,6 +1107,7 @@ static func _keep_off() -> Array[Vector3]:
 			HullabalooHub.READ_AT["FieldHouse"], HullabalooHub.READ_AT["Bench"], BigLoud.near_mark(), BigLoud.far_mark()]:
 		add.call(at, 0.9)
 	add.call(Lamps.AT, 0.86)
+	add.call(Chimes.AT, 1.35)
 	add.call(CONSOLE_AT, 1.3)
 	add.call(NOTICES_AT, 1.3)
 	add.call(ReturnsMountain.SHELF_AT, 1.4)
