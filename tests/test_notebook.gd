@@ -581,6 +581,7 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 func _find_all(farm: Node, player: String) -> void:
 	farm.kite_books[player] = {"day": 0, "paid": 1, "won": Kites.designs().keys().filter(func(id: String) -> bool: return id != "hen")}
 	farm.lamp_strings = {"total": 40, "players": {player: {"day": 14, "mask": 1, "count": 40, "neat": 40}}}
+	farm.crockery = {"shelf": Crockery.WARE.keys(), "counts": {player: 12}, "day": 1, "done": {}}
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })

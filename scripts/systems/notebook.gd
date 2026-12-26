@@ -92,7 +92,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
-				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player))]
+				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -308,6 +308,13 @@ static func _lamps(book: Dictionary, player: String) -> Array[Dictionary]:
 		var words := "Mend %d in Hullabaloo." % step
 		rows.append(_row("strand_%d" % step, total >= step, "String %d" % (rows.size() + 1), "Hung at %d." % step, words))
 	rows[0].text = "%s mended. %s. %s neat by you." % [SP811.integer(total), next, SP811.integer(neat)]
+	return rows
+
+
+static func _crockery(farm: Node) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for item: String in Crockery.WARE:
+		rows.append(_row("pot_" + item, item in farm.crockery.get("shelf", []), item, Crockery.WARE[item][1], "not mended yet"))
 	return rows
 
 

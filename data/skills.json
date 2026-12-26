@@ -10,6 +10,7 @@
     "moth": ["Lamp Moth", "Fly at dusk."],
     "turnip": ["Dust Turnip", "Reach 24 meters."]
   },
+  "crockery": { "_note": "[PLACEHOLDER] Two trays per player per day, twelve pots in six days. Six pieces, four turns, up to 64 moves. Clean through one miss pays 4 Archaeology XP, good through three pays 3, held together pays 2. The daily maximum of 8 is less than a 10 XP log and matches two level 1 stones in ten minutes of forage. Reach 3 m. Three sites and up to three names. Counts cap at 1000000." },
   "level_curve": {
     "max_level": 99,
     "base_xp": 50,
