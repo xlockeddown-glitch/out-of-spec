@@ -31,7 +31,7 @@ const ACTIONS: Array[StringName] = [
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
 	&"credential_sponsor", &"credential_lock", &"credential_measure", &"credential_submit", &"credential_retake", &"credential_keep",
-	&"groundfall_step", &"groundfall_answer", &"sticks_step",
+	&"groundfall_step", &"groundfall_answer", &"sticks_step", &"read_dial",
 	&"ring_step", &"ring_answer",
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
 	&"vote_step", &"vote_choose",

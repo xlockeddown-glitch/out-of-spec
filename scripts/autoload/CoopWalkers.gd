@@ -82,7 +82,7 @@ const ON_FOOT: Array[StringName] = [
 	&"coffee_take_order", &"coffee_serve", &"coffee_buy",
 	&"read_farm_board",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
-	&"groundfall_step", &"groundfall_answer", &"sticks_step",
+	&"groundfall_step", &"groundfall_answer", &"sticks_step", &"read_dial",
 	&"ring_step", &"ring_answer",
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
 	&"vote_step", &"vote_choose",
