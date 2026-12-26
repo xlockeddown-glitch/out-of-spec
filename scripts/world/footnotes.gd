@@ -323,7 +323,7 @@ func inscription(parent: Node3D, kit: MoonKit, pick: String, tip: Vector2) -> Ar
 	var face: Transform3D = copies["Tower"][0]
 	var turn: float = rad_to_deg(face.basis.get_euler().y)
 	var stamp := face * Vector3(0, 3.7, 1.82)
-	kit.can(stamp - face.basis.z * 0.03, 1.34, 0.13, HullabalooTown.CREAM, 0.02, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
+	kit.can(stamp - face.basis.z * 0.06, 1.34, 0.13, HullabalooTown.CREAM, 0.02, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
 	kit.can(stamp + face.basis.z * 0.07, 1.22, 0.04, HullabalooTown.MAGENTA, 0.01, 28, 0, HullabalooTown.MAGENTA, 0, Vector3(90, turn, 0))
 	var seal: Label3D = town._words("CHECKED.\n3 TIMES.", stamp + face.basis.z * 0.13, 44, HullabalooTown.CREAM, parent)
 	seal.basis = face.basis

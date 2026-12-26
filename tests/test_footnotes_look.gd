@@ -238,7 +238,7 @@ func test_quest_signs_sit_on_the_tower() -> String:
 						front = maxf(front, p.z)
 				var y: float = (bands[pick][i].x + bands[pick][i].y) / 2
 				var hit := wall.intersect_segment(Vector3(0, y, 3), Vector3(0, y, 0))
-				if hit.is_empty() or back > hit.position.z + 0.01:
+				if hit.is_empty() or back > hit.position.z + 0.001:
 					return "%s: a sign floats off the tower at %.2f m." % [pick, y]
 				if fronts[i] < front + 0.005 or fronts[i] > front + 0.06:
 					return "%s: a text is not on its sign at %.2f m." % [pick, y]
