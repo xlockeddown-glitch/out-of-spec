@@ -15,16 +15,19 @@ func _ready() -> void:
 	_apply_polar_look()
 
 
+## TunnelRock builds a fresh mesh and ShaderMaterial per zone. The ledge inherits it too.
+func _cute_rock(node: MultiMeshInstance3D, stone: StandardMaterial3D) -> void:
+	super._cute_rock(node, stone)
+	var skin := (node.multimesh.mesh as BoxMesh).material as ShaderMaterial
+	skin.set_shader_parameter("polar_ice", true)
+	skin.set_shader_parameter("cap_blue", PolarLook.Forms.BLUE)
+	skin.set_shader_parameter("cap_frost", PolarLook.ICE_PALE_BLUE)
+	skin.set_shader_parameter("cap_snow", PolarLook.SNOW_WHITE)
+	skin.set_shader_parameter("packed_snow", PolarLook.FLOOR_SNOW)
+
+
 func _apply_polar_look() -> void:
-	var blocks: MultiMeshInstance3D = get_node_or_null("Blocks") as MultiMeshInstance3D
-	if blocks != null and blocks.multimesh != null:
-		var mm: MultiMesh = blocks.multimesh
-		var box_mesh: BoxMesh = mm.mesh as BoxMesh
-		if box_mesh != null and box_mesh.material is StandardMaterial3D:
-			var stone := box_mesh.material as StandardMaterial3D
-			stone.albedo_color = PolarLook.ICE_WHITE
-			stone.roughness = PolarLook.ROCK_ROUGHNESS
-			stone.metallic = 0.05
+	if has_node("Blocks"):
 		_repaint_blocks(func(origin: Vector3, base_col: Color) -> Color:
 			var h: int = PolarLook.hash_int(roundi(origin.x * 2.0), roundi(origin.z * 2.0), roundi(origin.y * 4.0) + 97)
 			var frac: float = float(h % 100) / 100.0

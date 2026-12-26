@@ -1,10 +1,9 @@
 class_name PolarLook
 extends RefCounted
-## The Polar Caps' look: a whiter palette than the Ice Caves', layered ice and snow, and
-## primitive-mesh builders for a stack of ice layers, a spire and the old-climate core rack at the
-## spiral's centre. Primitives only, no art files; never mutates TunnelLook's cached materials.
+## The Polar Caps' ice, snow and old-climate core rack.
 ## Every colour, size and hash choice is a [PLACEHOLDER].
 
+const Forms := preload("res://scripts/world/polar_forms.gd")
 const SNOW_WHITE := Color(0.96, 0.98, 1.0)
 const ICE_WHITE := Color(0.86, 0.93, 0.97)
 const ICE_PALE_BLUE := Color(0.70, 0.84, 0.93)
@@ -14,7 +13,6 @@ const CORE_AMBER := Color(0.98, 0.78, 0.42)
 const FLOOR_SNOW := Color(0.84, 0.90, 0.95)
 const LAYER_TONES: Array[Color] = [ICE_WHITE, ICE_PALE_BLUE, SNOW_WHITE, DUST_GREY, ICE_DEEP_BLUE]
 const ROCK_ROUGHNESS: float = 0.35
-const ICE_ALPHA: float = 0.86
 
 
 ## Deterministic integer hash from coordinates and salt (no global RNG) [PLACEHOLDER].
@@ -35,16 +33,8 @@ static func add_ice_layers(parent: Node3D, at: Vector3, size: Vector2, height: f
 	stack.name = "IceLayers"
 	stack.position = at
 	parent.add_child(stack)
-	var layers: int = 4
-	var thick: float = height / float(layers)
-	for i: int in layers:
-		var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 61 + salt + i)
-		var shrink: float = 1.0 - 0.07 * float(i) - float(h % 7) * 0.01
-		stack.add_child(TunnelLook.part(
-			TunnelLook.box(Vector3(size.x * shrink, thick * 0.94, size.y * shrink)),
-			Vector3(float(h % 5 - 2) * 0.05, thick * (float(i) + 0.5), float((h / 5) % 5 - 2) * 0.05),
-			ice_mat(LAYER_TONES[(h / 3) % LAYER_TONES.size()], ICE_ALPHA)
-		))
+	var key: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 61 + salt)
+	stack.add_child(Forms.layers(size, height, key))
 	return stack
 
 
@@ -54,56 +44,14 @@ const SPIRE_BASE_RADIUS_M := 0.7
 const SPIRE_FOOTPRINT_M := Vector2(SPIRE_BASE_RADIUS_M * 2.0 + 0.2, SPIRE_BASE_RADIUS_M * 2.0 + 0.2)
 
 
-## Metres per voxel of a spike [PLACEHOLDER].
-const SPIKE_VOXEL_M: float = 0.15
-
-
-## The voxels of an ice spike `height` tall: a stack of rings that narrow toward the tip, a little
-## ragged at the rim, pale ice with the top few layers light blue. Only a function of the arguments
-## (`seed_value` comes from the world seed and the spire's place), never the global RNG.
-static func spike_voxels(height: float, base_radius: float, seed_value: int) -> Dictionary[Vector3i, Color]:
-	var voxels: Dictionary[Vector3i, Color] = {}
-	var layers: int = maxi(4, roundi(height / SPIKE_VOXEL_M))
-	var reach: int = ceili(base_radius / SPIKE_VOXEL_M) + 1
-	for y: int in layers:
-		var t: float = float(y) / float(layers)
-		var ring: float = base_radius * pow(1.0 - t, 1.25) + SPIKE_VOXEL_M * 0.4
-		for x: int in range(-reach, reach + 1):
-			for z: int in range(-reach, reach + 1):
-				var h: int = VoxelRock.hash_int(x, y, z, seed_value)
-				var d: float = Vector2(float(x), float(z)).length() * SPIKE_VOXEL_M
-				var wobble: float = (float(h % 5) - 2.0) * 0.03
-				if d > ring + wobble and not (x == 0 and z == 0):
-					continue
-				var tone: Color = ICE_WHITE.lerp(ICE_PALE_BLUE, 0.5 * t + float(h % 7) * 0.03)
-				if y >= layers - 3:
-					tone = ICE_PALE_BLUE.lerp(ICE_DEEP_BLUE, 0.25 + float(h % 4) * 0.1)
-				elif y < 2:
-					tone = SNOW_WHITE
-				voxels[Vector3i(x, y, z)] = tone
-	return voxels
-
-
-## A tall ice spire as a voxel spike: a stack of narrowing rings on a snow base, a little
-## light-blue at the tip. Its place (the cell) never moves; `world_seed` varies only its shape
-## (width, ragged rim, turn). Visual only.
+## The cell stays fixed. Only the cluster varies with the seed.
 static func add_spire(parent: Node3D, at: Vector3, height: float, salt: int = 0, world_seed: int = 0) -> Node3D:
 	var spire := Node3D.new()
 	spire.name = "IceSpire"
 	spire.position = at
 	parent.add_child(spire)
 	var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 67 + salt + world_seed * 31)
-	var base_radius: float = 0.45 + float(h % 5) * 0.05
-	var mesh: ArrayMesh = VoxelRock.mesh_from(spike_voxels(height, base_radius, h), Vector3.ONE * SPIKE_VOXEL_M)
-	mesh.surface_set_material(0, VoxelRock.material())
-	var spike := MeshInstance3D.new()
-	spike.name = "Spike"
-	spike.mesh = mesh
-	# mesh_from centres the box on the origin: lift it onto the floor (its x/z centre stays on the cell).
-	spike.position = Vector3(0.0, mesh.get_aabb().size.y * 0.5, 0.0)
-	spike.rotation_degrees = Vector3(0.0, float((h / 5) % 90), 0.0)
-	spire.add_child(spike)
-	spire.add_child(TunnelLook.part(TunnelLook.cylinder(SPIRE_BASE_RADIUS_M, 0.12), Vector3(0.0, 0.06, 0.0), ice_mat(SNOW_WHITE, 0.95, 0.5)))
+	Forms.spire(spire, height, h)
 	return spire
 
 
@@ -145,3 +93,70 @@ static func add_sign_trim(board: Node3D) -> void:
 	board.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.14, 0.07, 0.26)), Vector3(0.0, 1.75, 0.0), ice_mat(SNOW_WHITE, 0.96, 0.6)))
 	for x: float in [-0.82, 0.82]:
 		board.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.36, 0.05, 0.36)), Vector3(x, 0.025, 0.0), ice_mat(ICE_PALE_BLUE, 0.9)))
+
+
+## Use the same clear cells as the dressing and the dashes already laid by the scene.
+static func add_floor(parent: Node3D, depth: int, layout: Dictionary, world_seed: int, day: int,
+		dashes: Array[Transform3D]) -> void:
+	var grid := ZoneTrails.grid_of(PolarDepth.ZONE, depth, layout, world_seed)
+	var clear := ZoneScatter.zone_keep_clear(PolarDepth.ZONE, depth, layout, world_seed, day)
+	if depth == 0:
+		clear[PolarCrawl.HUB_HATCH_CELL] = true
+	var trail: Array[Rect2] = []
+	for dash: Transform3D in dashes:
+		var box: AABB = dash * AABB(-Vector3.ONE * 0.5, Vector3.ONE)
+		trail.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(0.14))
+	var banks: Array[Transform3D] = []
+	var ice: Array[Transform3D] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash_int(world_seed, depth, 643)
+	for cell: Vector2i in ZoneScatter.floor_cells(grid):
+		if clear.has(cell):
+			continue
+		var at: Vector3 = TunnelRock.at_in(grid, cell)
+		if TunnelRock.POOL.grow(TunnelRock.CELL_M).has_point(Vector2(at.x, at.z)):
+			continue
+		var wall := Vector3.ZERO
+		for side: Vector2i in ZoneTrails.SIDES:
+			if not ZoneTrails.is_floor(grid, cell + side):
+				wall = Vector3(side.x, 0.0, side.y)
+				break
+		var bank: bool = wall != Vector3.ZERO and rng.randf() < 0.56
+		if not bank and rng.randf() > 0.30:
+			continue
+		var places: Array[Transform3D] = banks if bank else ice
+		# At most 120 patches of 96 triangles each.
+		if places.size() >= (80 if bank else 40):
+			continue
+		var turn: float = atan2(wall.x, wall.z) if bank else rng.randf_range(-0.5, 0.5)
+		var size := Vector3(rng.randf_range(1.18, 1.50), 0.08, rng.randf_range(0.64, 0.92))
+		if bank:
+			at += wall * 1.27
+		else:
+			size.y = 0.021
+			size.z += 0.24
+		at.y = -0.002
+		var basis := Basis(Vector3.UP, turn) * Basis.from_scale(size)
+		var half: Vector3 = basis.x.abs() + basis.z.abs()
+		var area := Rect2(at.x - half.x, at.z - half.z, half.x * 2.0, half.z * 2.0)
+		if not trail.any(func(dash: Rect2) -> bool: return dash.intersects(area)):
+			places.append(Transform3D(basis, at))
+	_draw_floor(parent, banks, true)
+	_draw_floor(parent, ice, false)
+
+
+static func _draw_floor(parent: Node3D, places: Array[Transform3D], bank: bool) -> void:
+	if places.is_empty():
+		return
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = Forms.patch(bank)
+	multi.instance_count = places.size()
+	for i: int in places.size():
+		multi.set_instance_transform(i, places[i])
+	var node := MultiMeshInstance3D.new()
+	node.name = "SnowBanks" if bank else "IcePatches"
+	node.multimesh = multi
+	node.set_meta(&"places", places)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)

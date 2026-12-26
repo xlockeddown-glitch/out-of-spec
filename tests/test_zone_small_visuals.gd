@@ -55,19 +55,16 @@ func test_dust_discs_keep_off_the_sites_the_pad_and_the_craters() -> String:
 
 
 func test_a_spike_is_the_same_for_the_same_seed_and_differs_for_another() -> String:
-	var a: Dictionary[Vector3i, Color] = PolarLook.spike_voxels(3.0, 0.5, 1210)
-	var b: Dictionary[Vector3i, Color] = PolarLook.spike_voxels(3.0, 0.5, 1210)
-	if a.size() != b.size() or a.is_empty():
-		return "The same seed gave different spikes (%d against %d voxels)." % [a.size(), b.size()]
-	for key: Vector3i in a:
-		if not b.has(key) or b[key] != a[key]:
-			return "The same seed gave a different voxel at %s." % key
-	var c: Dictionary[Vector3i, Color] = PolarLook.spike_voxels(3.0, 0.5, 77)
-	var differs: bool = c.size() != a.size()
-	for key: Vector3i in a:
-		if not c.has(key) or c[key] != a[key]:
-			differs = true
-	return "" if differs else "Two seeds gave the identical spike."
+	var holder := Node3D.new()
+	var spikes: Array[Array] = []
+	for world_seed: int in [1210, 1210, 77]:
+		var spire := PolarLook.add_spire(holder, Vector3.ZERO, 3.0, 0, world_seed)
+		var spike := spire.get_node("Spike") as MeshInstance3D
+		spikes.append(spike.mesh.surface_get_arrays(0))
+	holder.free()
+	if (spikes[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty() or spikes[0] != spikes[1]:
+		return "The same seed did not give the same spike mesh and colors."
+	return "" if spikes[0] != spikes[2] else "Two seeds gave the identical spike."
 
 
 func test_a_spike_stays_on_its_cell_and_is_wound_clockwise() -> String:
