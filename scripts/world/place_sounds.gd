@@ -22,7 +22,7 @@ const DB: Dictionary[StringName, float] = {
 	&"snow": -28.0, &"drips": -24.0, &"suit": -26.0, &"hum": -27.0,
 	# What happens.
 	&"horn": -16.0, &"take": -17.0, &"shuttle": -21.0, &"thump": -12.0, &"land": -18.0,
-	&"step": -24.0, &"lever": -12.0, &"door": -12.0,
+	&"lever": -12.0, &"door": -12.0,
 	# Heard in the dome and on the farm too.
 	&"no": -15.0, &"phone": -22.0, &"spool": -17.0, &"stamp": -9.0,
 }
@@ -76,9 +76,6 @@ const HUB_SHARE: float = 0.6
 const DEEPEST: int = 6
 
 ## See SceneSounds._table.
-const STEPS: Dictionary[StringName, Array] = {
-	&"step": [preload("res://assets/sounds/place_step.wav"), DB[&"step"], 0.25, true],
-}
 const CRAWL: Dictionary[StringName, Array] = {
 	&"lever": [preload("res://assets/sounds/place_lever.wav"), DB[&"lever"], 0.3, false],
 	&"door": [preload("res://assets/sounds/place_door.wav"), DB[&"door"], 0.5, false],
@@ -198,9 +195,10 @@ func _ready() -> void:
 		&"suit": _floor = &"dust"
 	if _place is WalkAreaScene and (_place as WalkAreaScene).area.id == SingingCave.ID:
 		_floor = &"stone"
-	_table = STEPS.duplicate() if _crawlspace() else MOONS
-	if _crawlspace() and air != &"":
-		_table.merge(CRAWL)
+	if not _crawlspace():
+		_table = MOONS
+	elif air != &"":
+		_table = CRAWL.duplicate()
 	super()
 	if air != &"":
 		add_child(_air(air, 1.0))

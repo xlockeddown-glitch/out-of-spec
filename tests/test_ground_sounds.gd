@@ -83,22 +83,163 @@ func test_two_drivers_share_one_pair_of_loops_and_each_power_unit_has_a_voice() 
 			if sound._motor.stream in voices or not sound._roll.playing or sound._rolling != own:
 				return "Wrong motor for " + power
 			voices.append(sound._motor.stream)
-		var start: int = Time.get_ticks_usec()
-		for frame: int in 1200:
-			sound._step_loops(1.0 / 60.0)
-		print("Two vehicles, FarmSounds loops, mean microseconds per frame ", (Time.get_ticks_usec() - start) / 1200.0)
 		var flat: float = sound._motor.pitch_scale
 		own.position.y += 0.4
 		sound._process(0.23)
-		if sound._motor.pitch_scale >= flat or voices.size() != 4 or sound._fleet.size() != 2:
+		if sound._motor.pitch_scale >= flat or voices.size() != 4:
 			return "Missing load or voice."
 		own._speed_mps = 0.0
 		suite._step(sound, 0.5)
-		if sound._rolling != friend or sound._motor_share > FarmSounds.OTHERS_SHARE:
+		if sound._rolling != friend or sound._motor_share <= 0.0 or sound._motor_share > FarmSounds.OTHERS_SHARE:
 			return "The other motor did not take over quietly."
 		friend._speed_mps = 0.0
 		suite._step(sound, 0.6)
 		return "" if suite._heard == [&"start", &"stop"] and not sound._roll.playing and not sound._motor.playing else str(suite._heard))
+
+
+func test_a_rover_that_replaces_another_is_heard_without_a_new_start() -> String:
+	var suite: FarmTest = FarmTest.new()
+	return await suite._on_farm(func(_farm: Node, sound: FarmSounds) -> String:
+		var own: RoverController = sound.rover
+		var first: RoverController = _friend(own, "rover_2")
+		suite._step(sound, 1.0)
+		if sound._rolling != first or suite._heard != [&"start"]:
+			return "The friend's motor was not heard: %s" % [suite._heard]
+		var count: int = own.get_tree().get_node_count_in_group(GameState.LIVE_ROVER_GROUP)
+		first.free()
+		var second: RoverController = _friend(own, "rover_3")
+		if own.get_tree().get_node_count_in_group(GameState.LIVE_ROVER_GROUP) != count:
+			return "This check needs as many rovers as before."
+		suite._step(sound, 1.0)
+		if sound._rolling != second or not sound._motor.playing:
+			return "The rover that came instead is silent."
+		second._speed_mps = 0.0
+		suite._step(sound, 1.0)
+		return "" if suite._heard == [&"start", &"stop"] else "Heard %s" % [suite._heard])
+
+
+func _friend(own: RoverController, id: String) -> RoverController:
+	var friend: RoverController = RoverController.spawn_peer_from(own, id)
+	own.get_parent().add_child(friend)
+	friend.global_position = own.global_position + Vector3.RIGHT * 3.0
+	friend.visible = true
+	friend._speed_mps = 7.0
+	return friend
+
+
+func test_a_motor_changes_in_a_fade_and_unknown_parts_get_the_plain_one() -> String:
+	var suite: FarmTest = FarmTest.new()
+	return await suite._on_farm(func(_farm: Node, sound: FarmSounds) -> String:
+		var own: RoverController = sound.rover
+		own._look_parts = {Loadout.POWER: &"silk_coil_harmonic_cell", Loadout.CHASSIS: &"standard_utility_cab"}
+		own._speed_mps = 6.0
+		suite._step(sound, 1.0)
+		var silk: AudioStream = FarmSounds.MOTORS[&"silk_coil_harmonic_cell"]
+		var full: float = sound._motor.volume_linear
+		for parts: Dictionary in [{Loadout.POWER: &"from_a_later_build", Loadout.CHASSIS: &"also_later"}, {}]:
+			own._look_parts = parts
+			sound._check_s = 0.0
+			sound._process(0.05)
+			if parts and (sound._motor.stream != silk or sound._motor.volume_linear >= full):
+				return "The motor was cut, not faded."
+			suite._step(sound, 1.0)
+			if sound._motor.stream != FarmSounds.MOTOR or not sound._motor.playing or sound._effort != 1.0:
+				return "Unknown parts %s gave %s at %s" % [parts, sound._motor.stream, sound._effort]
+		return "")
+
+
+func test_boots_never_cut_off_another_sound_and_stay_under_the_tyres() -> String:
+	var suite: FarmTest = FarmTest.new()
+	var problem: String = await suite._on_farm(func(_farm: Node, sound: FarmSounds) -> String:
+		if sound._boots_voice != null:
+			return "A voice for boots before the first step."
+		var phone: AudioStreamPlayer = sound._voices[sound._voice]
+		sound.ask(&"phone")
+		sound._process(0.01)
+		var next: int = sound._voice
+		for i: int in 2 * SceneSounds.VOICES:
+			sound._boot(sound._ground.take(&"road"))
+		if sound._voice != next or phone.stream != FarmSounds.SOUNDS[&"phone"][0] or not phone.playing:
+			return "Boots took a voice from the phone."
+		return "" if is_equal_approx(sound._boots_voice.volume_db, SceneSounds.STEP_DB) else "Boots at %s dB" % sound._boots_voice.volume_db)
+	if problem != "":
+		return problem
+	var music: GDScript = load("res://tests/test_quiet_music.gd")
+	var quietest: float = INF
+	for kind: StringName in GroundSounds.ROLLS:
+		quietest = minf(quietest, music.new()._rms_db(GroundSounds.ROLLS[kind].resource_path) + FarmSounds.ROLL_DB)
+	for kind: StringName in GroundSounds.ROLLS:
+		for i: int in 3:
+			var boot: float = music.new()._rms_db("res://assets/sounds/boot_%s%d.wav" % [kind, i]) + SceneSounds.STEP_DB
+			if boot >= quietest:
+				return "Boot %s%d comes out at %.1f dB, the quietest tyres at %.1f dB." % [kind, i, boot, quietest]
+	return ""
+
+
+func test_tilled_ground_the_bridge_and_the_sump() -> String:
+	var suite: FarmTest = FarmTest.new()
+	var kept: Array = [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+	var problem: String = await suite._on_farm(func(_farm: Node, sound: FarmSounds) -> String:
+		var grid: FarmGrid = sound.rover.soil_grid
+		var cell := Vector3i(1, 0, 2)
+		var at: Vector3 = grid.to_global(grid.map_to_local(cell))
+		GameState.tilled_cells.erase(cell)
+		var bare: StringName = GroundSounds.surface(at, grid, "")
+		GameState.tilled_cells[cell] = true
+		var tilled: StringName = GroundSounds.surface(at, grid, "")
+		GameState.tilled_cells.erase(cell)
+		var bridge: Vector2 = WestRiver.bridge_at()
+		var deck: StringName = GroundSounds.surface(Vector3(bridge.x, 0, bridge.y), grid, "")
+		return "" if bare == &"dust" and tilled == &"soil" and deck == &"road" else "Bare %s, tilled %s, bridge %s" % [bare, tilled, deck])
+	if problem != "":
+		return problem
+	var found: Dictionary[StringName, bool] = {}
+	for depth: int in range(1, 7):
+		ZoneDepth.follow(depth, GameState.world_seed, 1)
+		for x: int in range(-30, 31):
+			for z: int in range(-30, 31):
+				var at := Vector2(x, z)
+				var kind: StringName = GroundSounds.surface(Vector3(x, 0, z), null, ZoneDepth.ZONE)
+				if (kind == &"wet") != (TunnelRock.drawn_ground_m(at) < TunnelRock.WATER_M):
+					problem = "The tunnel's floor at %s sounds like %s." % [at, kind]
+				found[kind] = true
+	ZoneDepth.set_local(kept[0], kept[1], kept[2])
+	return problem if problem != "" or found.size() == 2 else "The tunnels only sound like %s." % [found.keys()]
+
+
+func test_the_farms_walker_steps_only_on_the_ground() -> String:
+	var suite: FarmTest = FarmTest.new()
+	return await suite._on_farm(func(_farm: Node, sound: FarmSounds) -> String:
+		var camera := sound.get_viewport().get_camera_3d() as IsoCamera
+		var walker := Walker.new()
+		sound.get_parent().add_child(walker)
+		camera.target = walker
+		walker.global_position = sound.rover.global_position + Vector3(3, 6, 0)
+		var heard: Array[int] = []
+		for grounded: bool in [false, true]:
+			for i: int in (300 if grounded else 0):
+				walker.velocity = Vector3.DOWN * 8.0
+				walker.move_and_slide()
+				if walker.is_on_floor():
+					break
+			if walker.is_on_floor() != grounded:
+				camera.target = sound.rover
+				walker.free()
+				return "The walker should %s the ground here." % ("reach" if grounded else "be above")
+			suite._heard.clear()
+			_stride(walker.model, sound)
+			heard.append(suite._heard.count(&"step"))
+		camera.target = sound.rover
+		walker.free()
+		return "" if heard == [0, 1] else "Steps in the air and on the ground: %s" % [heard])
+
+
+## One swing of the walk that ends with the foot down.
+func _stride(model: WalkerModel, sound: SceneSounds) -> void:
+	model.speed_mps = 3.0
+	for phase: float in [0.0, PI]:
+		model._motion._phase = phase
+		sound._process(0.1)
 
 
 func test_boot_takes_and_no_step_when_still_riding_or_airborne() -> String:
@@ -139,4 +280,4 @@ func test_a_seat_silences_the_walk_even_before_the_camera_moves() -> String:
 		CoopWalkers.riding.erase(GameState.local_player_id)
 		camera.target = sound.rover
 		walker.free()
-		return "" if suite._heard == [&"step"] else "Walking then riding gave %s" % [suite._heard])
+		return "" if suite._heard == [&"step"] and sound._boots_voice.playing else "Walking then riding gave %s" % [suite._heard])

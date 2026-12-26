@@ -59,23 +59,33 @@ Mono PCM at 32 000 Hz. Peak and RMS use full scale as 1. The last two columns 
 | roll_stone | 2 | 128044 | 0.700 | 0.138 | −24 | −27.1 | −41.2 |
 | roll_wet | 2 | 128044 | 0.700 | 0.152 | −24 | −27.1 | −40.3 |
 
-At full music volume, each tune peaks at −25.1 dBFS and averages about −41 to −42 dBFS, near the places' own backgrounds. At the initial setting it averages about −46 dBFS. The phone peaks at −22.1 dBFS on the farm and −25.1 dBFS at its quietest, a refusal at −18.1 dBFS and a find at −20.1 dBFS. The five files total 15 232 220 bytes. Across the five loop seams the largest change is 26 counts in signed 16-bit PCM.
+At full music volume, each tune peaks at −25.1 dBFS and averages about −41 to −42 dBFS, near the places' own backgrounds. At the initial setting it averages about −46 dBFS. The phone peaks at −23.1 dBFS on the farm and −25.1 dBFS at its quietest, a refusal at −18.1 dBFS and a find at −20.1 dBFS. The five files total 15 232 220 bytes. Across the five loop seams the largest change is 26 counts in signed 16-bit PCM.
 
-Pucker Lake's laugh (−24 dB) and whistle (−22 dB) came down with the river, so nothing at the lake is louder than the water.
+Pucker Lake's laugh (−24 dB) and whistle (−22 dB) came down with the river. The river plays at 0.3 of its loudness by the still lake (−35.6 dBFS peak, −49.0 dBFS RMS), so the lake's own sounds stand above it there. The full river peaks at −25.1 dBFS with an RMS of −38.5 dBFS.
+
+| At the lake, full share | gain dB | peak dBFS | RMS dBFS |
+|---|---:|---:|---:|
+| pucker_whistle | −22 | −25.1 | −34.5 |
+| pucker_lap | −22 | −25.1 | −43.3 |
+| pucker_drum | −23 | −26.1 | −48.7 |
+| pucker_laugh | −24 | −27.1 | −43.4 |
+| pucker_trickle | −24 | −27.1 | −47.3 |
+| pucker_radio | −25 | −28.1 | −40.4 |
+| pucker_reeds | −27 | −30.1 | −47.4 |
 
 ## Where the radio yields
 
 | Place or event | Music |
 |---|---|
 | Farm | Day from 05:00 until 18:00, otherwise evening and night |
-| Pucker Lake, including Fan 9, radio, drums, reeds, streams, water and skipping beach | Stops when the lake sounds |
-| Leaking dome door | Stops within hearing of the hiss |
+| Pucker Lake, including Fan 9, radio, drums, reeds, streams, water and skipping beach | Fades out in half a second when the lake sounds |
+| Leaking dome door | Fades out in half a second within hearing of the hiss |
 | Quiet House, Singing Cave, B Shift, Maybe Shed, Burrow End | Silent throughout |
 | Lower Gallery, including tuning tubes, Listening pool and chimes | Silent throughout |
 | Slowest Elevator, including Hugo’s trio and bell | Silent in all eight rooms |
 | White Walk, Deep Lockers, Airing Cupboard, Winter Garden, Maybe Yard, Number Nought | Silent for the pan, knocks, breath, crank, thunder and drum |
 | Hullabaloo and its town cues | Silent throughout |
-| Storm, any modal screen including Echo, Ring, Sticks, Vote, Groundfall, Bridge, Door Grease, Crockery, Quiet House, Burrow beds and Lots | Stops immediately |
+| Storm, any modal screen including Echo, Ring, Sticks, Vote, Groundfall, Bridge, Door Grease, Crockery, Quiet House, Burrow beds and Lots | Fades out in half a second. A solo pause does the same, and the tune does not come back at once |
 | Lava Tubes, Flooded Aquifer, Colony Mine, Ice Caves, Valles, Olympus and Polar Caps, their crawlspaces and Vent Maze | Cave tune under ordinary air and drips |
 | Phobos, Deimos, belt, claims, outer moons, moon caves, own moon and Umbra ledge | Moon tune |
 | Dome, Relay Hut, both Colony Ruin levels, Phobos service tunnel and decks, Deimos deck | Indoor tune under ordinary air |

@@ -141,12 +141,6 @@ def shuttle():
     return out + 0.05 * band(1.15, 900, 2600) * bump(t, 0.0, 1.12, 0.05)
 
 
-def step():
-    """One boot in grit."""
-    t = clock(0.22)
-    return 0.6 * clunk(t, 0.0) + 0.8 * band(0.22, 260, 1300) * bump(t, 0.005, 0.14, 0.2)
-
-
 def lever():
     """Clack, and it seats."""
     t = clock(0.45)
@@ -163,7 +157,7 @@ def door():
 
 
 LOOPS = [rumble, timber, ice, wind, draught, snow, suit, hum]
-SOUNDS = LOOPS + [thump, take, shuttle, step, lever, door]
+SOUNDS = LOOPS + [thump, take, shuttle, lever, door]
 
 if __name__ == "__main__":
     kit.write(SOUNDS, LOOPS, "place", 4500)

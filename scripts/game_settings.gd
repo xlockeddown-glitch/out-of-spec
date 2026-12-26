@@ -119,7 +119,7 @@ static func sound_volume() -> float:
 
 ## Heard at once, but only written by save_sound_volume(): a slider being dragged calls this many times.
 static func set_sound_volume(volume: float) -> void:
-	_config().set_value("sound", "volume", clampf(volume, 0.0, 1.0))
+	_config().set_value("sound", "volume", clampf(volume, 0.0, 1.0) if is_finite(volume) else 1.0)
 	apply_sound_volume()
 
 
@@ -132,7 +132,7 @@ static func music_volume() -> float:
 
 
 static func set_music_volume(volume: float) -> void:
-	_config().set_value("sound", "music", clampf(volume, 0.0, 1.0))
+	_config().set_value("sound", "music", clampf(volume, 0.0, 1.0) if is_finite(volume) else 0.6)
 	bus().emit_signal(&"music_changed")
 
 

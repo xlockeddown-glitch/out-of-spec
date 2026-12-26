@@ -14,6 +14,7 @@ const REDUCED_TEXT: String = "Reduced effects"
 const BROCHURE_TEXT: String = "Brochure Style: %s"
 const BROCHURE_HELD: String = " (%s while effects are reduced)"
 const BROCHURE_HINT: String = "Ink outlines and flat colors in places drawn like a comic."
+const MUSIC_TEXT: String = "Music volume"
 const VOLUME_TEXT: String = "Sound volume"
 const TEXT_SIZE_TEXT: String = "Text size: %s"
 ## A name for each of GameSettings.TEXT_SIZES.
@@ -262,12 +263,12 @@ func _music_row(parent: Node) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
 	parent.add_child(row)
-	var caption: Label = ScopeTheme.label("MUSIC", ScopeTheme.INK, FONT_TEXT)
+	var caption: Label = ScopeTheme.label(MUSIC_TEXT, ScopeTheme.INK, FONT_TEXT)
 	caption.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(caption)
 	music = HSlider.new()
 	music.name = "MusicVolume"
-	music.step = 1.0
+	music.step = 5.0
 	music.max_value = 100.0
 	music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	music.size_flags_vertical = Control.SIZE_SHRINK_CENTER

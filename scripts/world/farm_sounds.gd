@@ -54,6 +54,10 @@ const RIVER_FAR_M: float = WestRiver.REACH_M
 ## What is left of it by the still lake.
 const LAKE_SHARE: float = 0.3
 
+const ROLL_DB: float = -24.0
+## How fast a loop leaves and comes back when its stream changes, per second.
+const SWAP_PER_S: float = 6.0
+
 ## How fast the motor's pitch moves, per second.
 const PITCH_PER_S: float = 2.0
 
@@ -62,8 +66,9 @@ var rover: RoverController
 var below: bool = false
 var _ground := GroundSounds.new()
 var _roll := AudioStreamPlayer.new()
-var _fleet: Array[Node] = []
 var _rolling: RoverController
+## Whether a motor was heard on the last frame, even if its rover is gone by now.
+var _moving: bool = false
 var _check_s: float = 0.0
 var _candidate: StringName
 var _surface: StringName
@@ -74,6 +79,9 @@ var _distance_share: float = 0.0
 var _motor := AudioStreamPlayer.new()
 var _river := AudioStreamPlayer.new()
 var _motor_share: float = 0.0
+## The power unit's sound, once the one playing has faded out.
+var _next_motor: AudioStream = MOTOR
+var _motor_fade: float = 1.0
 var _river_share: float = 0.0
 ## The digging when last looked at, to tell a changed cell.
 var _dug: Dictionary[Vector2i, int] = {}
@@ -120,8 +128,10 @@ func _hush() -> void:
 	_roll.stop()
 	_river.stop()
 	_motor_share = 0.0
+	_motor_fade = 1.0
 	_river_share = 0.0
 	_rolling = null
+	_moving = false
 	_check_s = 0.0
 	_surface = &""
 	_fade = 0.0
@@ -168,12 +178,7 @@ func _step_motor(delta: float) -> void:
 	var loudest: float = 0.0
 	var best: RoverController
 	var ride: String = CoopWalkers.riding_rover(GameState.local_player_id)
-	if _fleet.size() != get_tree().get_node_count_in_group(GameState.LIVE_ROVER_GROUP):
-		_fleet = get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP)
-	for node: Node in _fleet:
-		if not is_instance_valid(node) or not node.is_inside_tree():
-			_fleet.clear()
-			break
+	for node: Node in get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP):
 		var other := node as RoverController
 		if other == null or not other.visible or other.is_stopped():
 			continue
@@ -182,9 +187,9 @@ func _step_motor(delta: float) -> void:
 		if share > loudest:
 			loudest = share
 			best = other
-	if best != null and _rolling == null:
+	if best != null and not _moving:
 		ask(&"start")
-	elif best == null and is_instance_valid(_rolling) and _rolling.is_stopped() and _rolling.visible:
+	elif best == null and _moving and is_instance_valid(_rolling) and _rolling.is_stopped() and _rolling.visible:
 		ask(&"stop")
 	_check_s -= delta
 	if best != null:
@@ -196,14 +201,20 @@ func _step_motor(delta: float) -> void:
 		_motor.pitch_scale = move_toward(_motor.pitch_scale, pitch, PITCH_PER_S * delta)
 		_roll.pitch_scale = motor_pitch(best.speed_mps())
 	_rolling = best
+	_moving = best != null
 	_motor_share = move_toward(_motor_share, loudest, FADE_PER_S * delta)
-	_set_loop(_motor, _motor_share, MOTOR_DB)
+	# Fade out then back in on the same player, as the tyres do below.
+	var swapping: bool = _motor.stream != _next_motor
+	_motor_fade = move_toward(_motor_fade, 0.0 if swapping else 1.0, SWAP_PER_S * delta)
+	if swapping and (_motor_fade == 0.0 or not _motor.playing):
+		_motor.stream = _next_motor
+	_set_loop(_motor, _motor_share * _motor_fade, MOTOR_DB)
 	# Fade out then back in on the same player, even with several drivers.
 	var changing: bool = _surface != &"" and _roll.stream != GroundSounds.ROLLS[_surface]
-	_fade = move_toward(_fade, 0.0 if changing else 1.0, 6.0 * delta)
+	_fade = move_toward(_fade, 0.0 if changing else 1.0, SWAP_PER_S * delta)
 	if changing and _fade == 0.0:
 		_roll.stream = GroundSounds.ROLLS[_surface]
-	_set_loop(_roll, _motor_share * _fade if _surface != &"" else 0.0, -24.0)
+	_set_loop(_roll, _motor_share * _fade if _surface != &"" else 0.0, ROLL_DB)
 	if _motor_share == 0.0:
 		_surface = &""
 		_check_s = 0.0
@@ -231,10 +242,9 @@ func _sample(best: RoverController) -> void:
 		_surface = kind
 	_candidate = kind
 	var parts: Dictionary = best.look_parts()
-	var stream: AudioStream = MOTORS[parts[Loadout.POWER]]
-	if _motor.stream != stream:
-		_motor.stream = stream
-	_effort = CAB[parts[Loadout.CHASSIS]]
+	# A part this build does not know, from a newer friend, gets the plain motor.
+	_next_motor = MOTORS.get(parts.get(Loadout.POWER), MOTOR)
+	_effort = CAB.get(parts.get(Loadout.CHASSIS), 1.0)
 	if (best == _rolling and pos.y > _last_y + 0.06) or GameState.marmalade_state.get("drum_at") == best.rover_id:
 		_effort *= 0.87
 	_last_y = pos.y

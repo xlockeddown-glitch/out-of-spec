@@ -110,6 +110,10 @@ func _refresh_motor(immediate: bool) -> void:
 		_set_loop(_players[&"hum"], 0.0, LOOPS[&"hum"][5])
 
 
+func is_sounding() -> bool:
+	return _sounding
+
+
 func _step_loops(delta: float) -> void:
 	var at: Vector2 = _ear()
 	# Every spot lies inside BOUNDS, and so does every point that has a shore.
