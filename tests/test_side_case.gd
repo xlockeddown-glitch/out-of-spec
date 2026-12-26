@@ -225,6 +225,13 @@ func test_command_types() -> String:
 				return "Accepted a bad argument."
 	return ""
 
+func test_tune_stages_survive_the_book() -> String:
+	for stage: String in ["heard", "apart", "one", "two", "three", "played"]:
+		var why: String = SideCase.problem({"nana_says_its_in_tune": {"stage": stage, "found": 143}}, null)
+		if why != "":
+			return why
+	return ""
+
 func test_no_real_quests() -> String:
 	var before: Dictionary = GameState.quest_state.duplicate(true)
 	var book: Dictionary = GameState.side_state.duplicate(true)

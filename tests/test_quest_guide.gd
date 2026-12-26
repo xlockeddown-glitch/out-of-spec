@@ -198,6 +198,13 @@ func test_a_step_that_is_a_hunt_never_gets_an_arrow() -> String:
 		return "" if QuestGuide.place_of("door_grease", "before") == "cal_lab" else "Other steps lost their place.")
 
 
+func test_nana_sends_us_from_the_ship_to_the_cave() -> String:
+	for step: String in ["heard", "apart", "one", "two", "three", "played"]:
+		if QuestGuide.place_of("nana_says_its_in_tune", step) != ("nana_home" if step == "heard" else "nana_cave"):
+			return "Lost Nana's tubes at " + step
+	return ""
+
+
 func test_every_goat_step_leads_back_to_the_shuttle() -> String:
 	for step: String in ["loose", "closer", "turning", "home", "first_back", "second_back", "mended"]:
 		if QuestGuide.place_of("the_goat_ate_the_small_print", step) != "shuttle_terminal":
