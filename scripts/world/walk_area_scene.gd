@@ -110,6 +110,7 @@ var _vents := VentLook.new()
 var pieces: WalkAreaPieces
 ## Player id -> the model a friend in this area is shown with.
 var friends: Dictionary = {}
+var quest_sounds: QuestSounds
 ## Where scene swaps go; only tests set it.
 var change_scene: Callable = Callable()
 
@@ -1024,6 +1025,8 @@ func use_side_door(door_id: String) -> void:
 		return
 	_by_side_door = true
 	if target_area == "":
+		if quest_sounds != null:
+			quest_sounds.depart(door_id)
 		_leave_to_farm(door_id)
 		return
 	_swap_to_area(target_area, SideRooms.lands(other, GameState).back())
@@ -1337,6 +1340,8 @@ func _xp_for_aid(object_id: String) -> void:
 
 func _show_friends(delta: float) -> void:
 	var poses: Dictionary = CoopWalkers.area_poses(area.id)
+	if quest_sounds != null and area.id in [LowerGallery.ID, NumberNought.ID]:
+		quest_sounds.walkers(poses, area)
 	for player_id: Variant in friends.keys():
 		if not poses.has(player_id) or player_id == GameState.local_player_id:
 			(friends[player_id] as Node).queue_free()

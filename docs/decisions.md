@@ -4227,3 +4227,7 @@ PLAY TOGETHER ON THIS PC on the title screen starts a second copy on another mon
 - A controller that is unplugged is asked for again with a press. Swapping lets go of both before either is taken.
 - The second copy has effects but no music or background sounds. A new looping sound has to be listed in `scripts/autoload/TwoScreens.gd` as one or the other.
 - The two copies talk about controllers and closing over a small line of their own. The co-op messages, `PROTOCOL` and the save format did not change.
+
+## 2026-12-26 - The people and places of the side quests are canon (slice 627)
+
+The side quests can add people and places of their own. `docs/canon.md` now names six more neighbors and the places in the fifteen quests, and says what stays there after the players go home. Where the players get a choice, the book leaves it to them.

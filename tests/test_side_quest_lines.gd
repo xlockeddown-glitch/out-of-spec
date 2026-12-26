@@ -1,0 +1,95 @@
+extends RefCounted
+## Each quest gets its own rule script and just the places that use its words.
+const ALSO: Dictionary[String, String] = {
+	"soup_for_two": "white_air white_walk walk_area_scene",
+	"nine_out_of_ten": "fizz_stand hullabaloo_hub",
+	"the_goat_ate_the_small_print": "goat_boards",
+	"eight_months_late": "deep_lockers deep_lockers_room b_shift_room walk_area_scene quest/bridge_case",
+	"twelve_hundred_tall": "hullabaloo_hub zip_line",
+	"colder_said_the_robot": "lower_gallery lower_gallery_room singing_cave_room quill_ship",
+	"nana_says_its_in_tune": "tuning_tubes main_farm",
+	"seven_watches": "winter_garden winter_garden_room quiet_house_room walk_area_scene",
+	"the_tray_that_stood_still": "ui/maybe_ui",
+	"soup_for_a_spider": "ui/maybe_ui",
+	"a_small_cloud": "ui/maybe_ui dip_test",
+	"the_hill_breathes": "airing_cupboard_props",
+	"the_honest_dipstick": "main_farm",
+	"geralds_thirty": "main_farm",
+	"the_well_that_wandered": "number_nought number_nought_room",
+}
+
+## Pattern, function that builds it, and only the values it can take.
+const BUILT: Dictionary[String, Array] = {
+	"soup_for_two": [["ate_%s", "card", ["bread", "lemon", "spoons"]]],
+	"the_goat_ate_the_small_print": [
+		["claim%d", "card", [0, 1, 2]], ["note%d", "card", [0, 1, 2]], ["scrap%d", "card", [0, 1, 2]]],
+	"eight_months_late": [
+		["%d", "read", [0, 1, 2]], ["read%d", "card", [0, 1, 2]], ["left/%d", "read", [0, 1, 2, 3, 4, 5]],
+		["%s_note", "_use", ["rows", "boiler", "chart"]]],
+	"twelve_hundred_tall": [
+		["festival/%s", "said", ["bunting", "otto", "right"]], ["plain/%s", "said", ["bunting", "otto", "right"]]],
+	"colder_said_the_robot": [["%s_hint", "use", ["snacks", "tubes"]], ["%s", "use", ["go", "stay"]]],
+	"seven_watches": [
+		["owners/%d", "reading", [0, 1, 2, 3, 4, 5, 6]], ["sources/%d", "reading", [0, 1, 2]],
+		["spots/%s", "build", ["crank", "noon", "beds", "radio", "photo"]]],
+	"the_tray_that_stood_still": [["spots/%s", "freshen", ["asked", "thrown", "still", "doubled", "named"]]],
+	"soup_for_a_spider": [["spots/%s", "freshen", ["asked", "refused", "read", "known", "set", "served"]]],
+	"a_small_cloud": [
+		["ask/%s", "card", ["timed", "lagged", "baked"]], ["said/%s", "choose", ["yard", "dome"]],
+		["spots/%s", "freshen", ["open", "plate", "card", "dip", "stop", "counted"]]],
+	"the_hill_breathes": [
+		["quade_%s", "step", ["stay", "down"]], ["missing_%d", "missing", [5, 6, 7]], ["take_%d", "barometer_card", [6, 7]]],
+	"geralds_thirty": [
+		["sown_%s", "choose", ["all", "some"]], ["grown_%s", "card", ["all", "some"]], ["posy_%s", "_peas_target", ["all", "some"]]],
+	"the_well_that_wandered": [["see_%s", "build", ["mark", "tip", "shelf", "label", "chalk", "drum", "tank"]]],
+}
+
+
+func _keys(value: Variant, prefix: String = "") -> Array[String]:
+	var keys: Array[String] = []
+	if value is String:
+		keys.append(prefix.trim_suffix("/"))
+	elif value is Array:
+		for i: int in value.size():
+			keys.append_array(_keys(value[i], prefix + str(i) + "/"))
+	else:
+		for part: String in value:
+			if part != "_note":
+				keys.append_array(_keys(value[part], prefix + part + "/"))
+	return keys
+
+
+func _source(quest: String) -> String:
+	var source: String = SideCase.RULES[quest].source_code
+	var others: String = ALSO.get(quest, "")
+	for file: String in others.split(" ", false):
+		var path: String = file if "/" in file or file == "main_farm" else "world/" + file
+		source += FileAccess.get_file_as_string("res://scripts/%s.gd" % path)
+	var code: PackedStringArray = []
+	for line: String in source.split("\n"):
+		code.append(line.get_slice("#", 0))
+	return "\n".join(code)
+
+
+func test_every_quest_line_has_a_caller() -> String:
+	var quests: Dictionary = DataManager.get_value(&"side_quests", "quests")
+	if quests.size() != 15 or not quests.has_all(SideCase.KEYS):
+		return "Expected all fifteen side quests."
+	if not quests.has_all(BUILT.keys()):
+		return "A line pattern names a quest that no longer exists."
+	for quest: String in quests:
+		var source: String = _source(quest)
+		var keys: Array[String] = _keys(quests[quest])
+		var generated: Array[String] = []
+		for row: Array in BUILT.get(quest, []):
+			if row[2].is_empty() or ("func %s(" % row[1]) not in source:
+				return "%s no longer builds %s in %s" % [quest, row[0], row[1]]
+			for arg: Variant in row[2]:
+				var key: String = row[0] % arg
+				if key not in keys:
+					return "%s/%s is missing for %s in %s" % [quest, key, row[0], row[1]]
+				generated.append(key)
+		for key: String in keys:
+			if key not in generated and ('"%s"' % key) not in source:
+				return "%s/%s has no caller" % [quest, key]
+	return ""
