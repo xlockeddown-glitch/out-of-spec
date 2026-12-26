@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Slab := PracticeSlab
+const Slab := preload("res://scripts/world/practice_slab.gd")
 
 func _slow(r: PracticeSlab) -> int:
 	var seen: Dictionary = {Slab.START: true}
@@ -56,3 +56,92 @@ func test_edges_slopers_and_jugs() -> String:
 	if r.reason(rested, 1, 1) == "" or r.reason(rested, 0, 1) != "":
 		return "An edge can rest through just one move."
 	return ""
+
+const State := preload("res://scripts/autoload/GameState.gd")
+const ME := GameState.HOST_PLAYER_ID
+
+func _host(check: Callable) -> String:
+	var state := State.new()
+	state.build_registry()
+	state.set_world_seed(84)
+	var commands: Node = FarmCommands.get_script().new()
+	commands.state = state
+	state.walkers_node = CoopWalkers.get_script().new()
+	commands.walkers = state.walkers_node
+	state.player_places[ME] = [Shuttle.PHOBOS, 0]
+	state.shuttle_trips[ME] = {"moon": Shuttle.PHOBOS, "ends_at": GameClock.elapsed_days + 0.3}
+	state.walkers_node.on_moon[ME] = {"moon": Shuttle.PHOBOS, "pose": [3, 0, 27.99, 0, 0]}
+	var day := GameClock.get_day_index()
+	var answer: String = check.call(state, commands, day, Slab.pack(Slab.route(84, day, 0).shortest))
+	state.walkers_node.free()
+	state.free()
+	commands.free()
+	return answer
+
+func test_host_replays_every_move_or_changes_nothing() -> String:
+	return _host(func(f: State, commands: Node, day: int, path: String) -> String:
+		var position: Dictionary = f.walkers_node.on_moon[ME]
+		for why: String in ["wrong moon", "tunnel", "far", "riding", "nan", "moves"]:
+			f.player_places[ME] = [Shuttle.DEIMOS if why == "wrong moon" else Shuttle.PHOBOS, 0]
+			position.moon = "tunnel" if why == "tunnel" else Shuttle.PHOBOS
+			position.pose[2] = NAN if why == "nan" else (28.01 if why == "far" else 27.99)
+			f.walkers_node.riding.clear()
+			if why == "riding":
+				f.walkers_node.riding[ME] = "rover"
+			var before := var_to_bytes(f.farm_to_dict())
+			var cases: Array = [[day, 0, path]]
+			if why == "moves":
+				cases = [[day, 0, Slab.pack("e")], [day, 0, path + path], [day, 0, ""], [day, 0, "smooth"],
+					[day, 0, path.left(1).repeat(65)], [day, 2, path], [day - 1, 0, path], [NAN, 0, path], [day, 0, {}], []]
+			for args: Array in cases:
+				if commands.execute(ME, &"climb_slab", args) == "" or before != var_to_bytes(f.farm_to_dict()):
+					return "Paid or changed state for " + why + str(args)
+		return "")
+
+func test_only_two_daily_routes_pay() -> String:
+	return _host(func(f: State, commands: Node, day: int, path: String) -> String:
+		var hard := Slab.pack(Slab.route(84, day, 1).shortest)
+		for route: int in [0, 1, 0]:
+			var result: String = commands.execute(ME, &"climb_slab", [day, route, path if route == 0 else hard])
+			if (result == "") != (f.slab_total <= 2 and (route == 1 or f.slab_total == 1)):
+				return "Unexpected daily result " + result
+		var xp := f.skill_xp("climbing", ME)
+		if f.slab_total != 2 or xp != 6 or xp > 2 * int(Forage.KINDS.stone.xp):
+			return "Two smooth routes should pay less than two stones."
+		var page: Array[Dictionary] = Notebook.sections(Notebook.COLONY, f, ME)
+		var line: Dictionary = page.back().rows.front()
+		if line.text != "2 routes, 2 smooth" or Notebook.tally([page.back()]) != [1, 1]:
+			return "The notebook lost a climb."
+		return "")
+
+func test_shared_count_survives_save_and_forgetting() -> String:
+	var f := State.new()
+	f.build_registry()
+	f.set_world_seed(34)
+	f.guest_ids = {"hash": "player_2"}
+	f.next_player_number = 3
+	f.slab_total = 50
+	f.slab_climbs["player_2"] = {"day": 0, "easy": 3, "hard": 1, "total": 50, "smooth": 23}
+	var book := f.farm_to_dict()
+	var errors: Array[String] = []
+	f.slab_total = 0
+	if f.farm_from_dict(book) != "" or f.slab_total != 50 or f.slab_climbs != book.slab_climbs:
+		errors.append("Save lost the fifth flag.")
+	f._forget_a_guest([])
+	if not f.slab_climbs.is_empty() or f.slab_total != 50 or f.farm_dict_problem(f.farm_to_dict()) != "":
+		errors.append("Forgetting a guest took their flag.")
+	for bad: Variant in [null, NAN, INF, -1, "2", [], {}, 1000000001]:
+		for key: String in ["day", "total", "easy", "hard", "smooth", "slab_total"]:
+			var broken := book.duplicate(true)
+			if key == "slab_total":
+				broken.slab_total = bad
+			else:
+				broken.slab_climbs.player_2[key] = bad
+			if f.farm_dict_problem(broken) == "":
+				errors.append("Accepted " + key)
+	book.erase("slab_climbs")
+	book.erase("slab_total")
+	if f.farm_from_dict(book) != "" or f.slab_total or not f.slab_climbs.is_empty():
+		errors.append("Inherited climbs.")
+	f.free()
+	return str(errors) if errors else ""

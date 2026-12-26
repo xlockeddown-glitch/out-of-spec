@@ -21,6 +21,7 @@ signal vent_spider_changed  # the vent spider hides for today, or her resin wrap
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
+signal slab_changed
 signal forage_changed
 signal meetings_changed
 signal belt_spider_changed
@@ -572,6 +573,8 @@ var belt_finds_taken: Dictionary = {}
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
 var forage_taken: Dictionary = {}
+var slab_climbs: Dictionary = {}
+var slab_total: int = 0
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
@@ -1928,7 +1931,8 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = [
+	"slab_climbs", "slab_total", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -2592,6 +2596,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	if data.get("next_player_number", 2) < 2:
 		return "'next_player_number' is below 2."
 	var guests: Dictionary = data.get("guest_ids", {})
+	if not PracticeSlab.valid(data.get("slab_climbs", {}), data.get("slab_total", 0), guests.values()):
+		return "The practice slab record is damaged."
 	for key: Variant in guests:
 		if not key is String or not guests[key] is String or guests.values().count(guests[key]) > 1:
 			return "'guest_ids' has an entry that is not a player."
@@ -2975,6 +2981,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
+	slab_changed.emit()
 	forage_changed.emit()
 	meetings_changed.emit()
 	dose_changed.emit()
@@ -5327,6 +5334,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 		if not player_id in players:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
+			if slab_climbs.erase(player_id):
+				slab_changed.emit()
 			dial_days.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
@@ -18795,6 +18804,33 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	_award_xp("meet_" + meeting.kind, who)
 	meetings_changed.emit()
 	return line
+
+
+func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var walkers: Node = _walkers()
+	var pose: Array = walkers.moon_poses(Shuttle.PHOBOS).get(who, [])
+	if FarmCommands.guest or place_of(who) != Shuttle.PHOBOS or depth_of(who) != 0 or walkers.is_riding(who) \
+			or shuttle_trips.get(who, {}).get("moon") != Shuttle.PHOBOS or pose.is_empty() \
+			or not PracticeSlab.in_reach(walkers.spot(pose)):
+		return "Walk over to the slab on Phobos."
+	if day != GameClock.get_day_index() or route not in [0, 1]:
+		return "New routes are up."
+	var row := PracticeSlab.today(slab_climbs.get(who, {}), day)
+	var key: String = PracticeSlab.NAMES[route]
+	if row[key] != 0:
+		return "Already climbed today."
+	var grade: int = PracticeSlab.route(world_seed, day, route).replay(moves)
+	if grade < 0 or slab_total >= PracticeSlab.MAX_COUNT:
+		return "Check the route."
+	row[key] = grade + 1
+	row.total += 1
+	row.smooth += int(grade == 2)
+	slab_climbs[who] = row
+	slab_total += 1
+	_award_xp("slab_%d" % grade, who)
+	slab_changed.emit()
+	return ""
 
 
 func forage_taken_today() -> Array[String]:

@@ -78,9 +78,13 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		ANIMALS:
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
 		COLONY:
+			var climbs: Dictionary = farm.slab_climbs.get(player, {})
+			var line := _row("practice_slab", not climbs.is_empty(), "Practice slab",
+				"%s routes, %s smooth" % [SP811.integer(climbs.get("total", 0)), SP811.integer(climbs.get("smooth", 0))],
+				"Ring the bell on Phobos.")
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("ON FOOT", YOURS, [line])]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:

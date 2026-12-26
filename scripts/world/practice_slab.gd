@@ -7,7 +7,7 @@ const BELL := 18
 const LIMIT := 192
 const FLAGS := [1, 6, 15, 30, 50]
 const GRADES := ["got there", "good", "smooth"]
-const SITE := Vector3(3, 0, 17)
+const SITE := Vector3(3, 0, 19)
 static var _today: Dictionary[String, Array] = {}
 var points: Array[Vector2] = []
 var kinds: Array[int] = []
@@ -134,3 +134,35 @@ func replay(text: String) -> int:
 
 static func flags(total: int) -> int:
 	return FLAGS.filter(func(n: int) -> bool: return total >= n).size()
+
+const MAX_COUNT := 1000000000
+const NAMES := ["easy", "hard"]
+
+static func today(row: Dictionary, day: int) -> Dictionary:
+	if row.get("day") == day:
+		return row
+	return {"day": day, "easy": 0, "hard": 0, "total": row.get("total", 0), "smooth": row.get("smooth", 0)}
+
+static func valid(rows: Variant, total: Variant, guests: Array) -> bool:
+	if not total is int or total < 0 or total > MAX_COUNT or not rows is Dictionary or rows.size() > GameState.MAX_KNOWN_GUESTS + 1:
+		return false
+	var left: int = total
+	for who: Variant in rows:
+		if not who is String or (who != GameState.HOST_PLAYER_ID and who not in guests):
+			return false
+		var row: Variant = rows[who]
+		if not row is Dictionary or row.size() != 5:
+			return false
+		for key: String in ["day", "easy", "hard", "total", "smooth"]:
+			if not row.get(key) is int or row[key] < 0 or row[key] > (3 if key in NAMES else MAX_COUNT):
+				return false
+		var paid: int = int(row.easy > 0) + int(row.hard > 0)
+		var best: int = int(row.easy == 3) + int(row.hard == 3)
+		if paid == 0 or row.smooth < best or row.total - row.smooth < paid - best:
+			return false
+		left -= row.total
+	# A forgotten climber leaves their flags behind.
+	return left >= 0
+
+static func in_reach(at: Vector3) -> bool:
+	return at.is_finite() and (at - SITE).slide(Vector3.UP).length() <= PhobosHub.REACH_M
