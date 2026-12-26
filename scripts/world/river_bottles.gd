@@ -3,6 +3,8 @@ extends RefCounted
 
 const HOURS: Array[int] = [8, 12, 17]
 const REACH: float = 2.5
+## Game minutes the host still counts a bottle's earlier spots, so reading the chart can't lose a right answer to drift.
+const GRACE_MIN: int = 90
 const SHELVES: Array[int] = [1, 6, 15, 30, 60]
 const BANK := Vector2(-43, 24.4)
 const COURSE: Array[Vector2] = [Vector2(-42.2, 17), Vector2(-42.5, 20.5), Vector2(-44.5, 23.5), Vector2(-47.5, 25.8), Vector2(-50.5, 28)]
@@ -47,8 +49,8 @@ static func position_at(day: int, slot: int, days: float) -> Vector2:
 
 # Each bay has a different rock group and a different number of trees.
 # The two clues rule out different bays, one by each landmark.
-static func chart(day: int, slot: int) -> Dictionary:
-	var seed_value: int = ZoneDepth.stream(754, "bay", slot, day)
+static func chart(day: int, slot: int, world_seed: int) -> Dictionary:
+	var seed_value: int = ZoneDepth.stream(world_seed, "bay", slot, day)
 	var rocks: Array[int] = [0, 1, 2]
 	var trees: Array[int] = [1, 2, 3]
 	for i: int in [2, 1]:
@@ -59,8 +61,8 @@ static func chart(day: int, slot: int) -> Dictionary:
 	return {"rocks": rocks, "trees": trees, "no_rock": rocks[first], "no_tree": trees[second]}
 
 
-static func answer(day: int, slot: int) -> int:
-	var map: Dictionary = chart(day, slot)
+static func answer(day: int, slot: int, world_seed: int) -> int:
+	var map: Dictionary = chart(day, slot, world_seed)
 	for bay: int in 3:
 		if map.rocks[bay] != map.no_rock and map.trees[bay] != map.no_tree:
 			return bay
@@ -76,7 +78,8 @@ static func summary(reads: PackedInt32Array) -> String:
 	for code: int in reads:
 		var day: int = floori(code / 3.0)
 		days[day] = days.get(day, 0) + 1
-	return "%s read, %d of 18 letters, %s days with all three." % [SP811.integer(reads.size()), mini(18, reads.size()), SP811.integer(days.values().count(3))]
+	var whole: int = days.values().count(3)
+	return "%s read, %d of 18 letters, %s with all three." % [SP811.integer(reads.size()), mini(18, reads.size()), ("1 day" if whole == 1 else SP811.integer(whole) + " days")]
 
 
 static func valid(raw: Variant, guests: Array) -> bool:
@@ -115,15 +118,17 @@ static func claim(farm: Node, who: String, day: int, slot: int, bay: int) -> Str
 		return "Stand on the riverbank."
 	var at: Vector2 = position_at(day, slot, GameClock.elapsed_days)
 	var post: Dictionary = farm.bottle_post
-	var reads: PackedInt32Array = receipts(post, who)
+	# A copy: a refusal must leave the saved row alone.
+	var reads: PackedInt32Array = receipts(post, who).duplicate()
 	var code: int = 3 * day + slot
-	if at.is_finite() and code in reads and answer(day, slot) == bay:
+	var right: int = answer(day, slot, farm.world_seed)
+	if at.is_finite() and code in reads and right == bay:
 		return ALREADY
-	# The longest leg is under 4.6 m. Ten game minutes of drift cost under 0.8 m.
-	var slack: float = 0.0 if who == farm.HOST_PLAYER_ID else CoopWalkers.AREA_SLACK_M + 0.8
-	if not at.is_finite() or foot.distance_to(at) > REACH + slack or code in reads:
+	# The chart stays open while the bottle drifts, so any spot from the last GRACE_MIN minutes counts.
+	var slack: float = 0.0 if who == farm.HOST_PLAYER_ID else CoopWalkers.AREA_SLACK_M
+	if not at.is_finite() or not _was_near(foot, day, slot, REACH + slack) or code in reads:
 		return "Try the reeds when it drifts past."
-	if answer(day, slot) != bay:
+	if right != bay:
 		return WRONG
 	var next: Dictionary = {"total": post.get("total", 0) + 1, "readers": post.get("readers", {}).duplicate()}
 	reads.append(code)
@@ -134,6 +139,13 @@ static func claim(farm: Node, who: String, day: int, slot: int, bay: int) -> Str
 	farm._award_xp("read_bottle", who)
 	farm.bottles_changed.emit()
 	return ""
+
+
+static func _was_near(foot: Vector2, day: int, slot: int, reach: float) -> bool:
+	for back: int in GRACE_MIN + 1:
+		if foot.distance_to(position_at(day, slot, GameClock.elapsed_days - back / 1440.0)) <= reach:
+			return true
+	return false
 
 
 static func letter(reads: PackedInt32Array, day: int, slot: int) -> String:

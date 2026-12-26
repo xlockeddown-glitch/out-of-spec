@@ -97,7 +97,7 @@ func _process(_delta: float) -> void:
 	if day >= 0 and not expired and day != GameClock.get_day_index():
 		expired = true
 		if page.visible or pick >= 0:
-			GameState.phone_message.emit("New day! The last chart still awaits word." if waiting or pick >= 0 else "Fresh mail today!")
+			GameState.phone_message.emit("New day! The last chart still awaits word." if waiting else "New day. The last chart was not confirmed." if pick >= 0 else "Fresh mail today!")
 		dismiss()
 		if not waiting:
 			pick = -1
@@ -137,7 +137,7 @@ func open() -> void:
 			var tilt: float = Pads.axis_value(pad, axis)
 			if absf(tilt) >= DialUI.STICK_REST:
 				held[Vector2i(pad, axis)] = int(signf(tilt))
-	chart = Rules.chart(day, slot)
+	chart = Rules.chart(day, slot, GameState.world_seed)
 	hints.text = "Not by the %s. Not by %s." % [Rules.MARKS[chart.no_rock], ["", "one tree", "two trees", "three trees"][chart.no_tree]]
 	message.text = "Try as often as you like." if pick < 0 else "No reply yet. Send it again."
 	paid = false
@@ -187,6 +187,9 @@ func reply(answer: String) -> void:
 	if answer in ["", Rules.ALREADY]:
 		message.text = "Saved. Waiting for the letter."
 		paid = true
+		retry.hide()
+		if page.visible:
+			close.grab_focus()
 	elif answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
 		message.text = "No reply yet. Send it again."
 		retry.show()

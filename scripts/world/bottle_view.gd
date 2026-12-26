@@ -51,6 +51,9 @@ func _ready() -> void:
 	RoundKit.node(self, "Reeds", "mail_reeds", _reeds, Vector3(-50.65, -0.6, 27.62))
 	GameState.farm_loaded.connect(reset)
 	GameState.bottles_changed.connect(reset)
+	GameState.loadouts_changed.connect(_board)
+	CoopSession.player_joined.connect(_board.unbind(1))
+	CoopSession.player_left.connect(_board.unbind(1))
 	reset()
 
 
@@ -73,13 +76,19 @@ func show_rack(total: int) -> void:
 	if levels > 0:
 		_glass(rack)
 	names.visible = levels == 5
-	if names.visible:
-		var rows: Dictionary = GameState.bottle_post.get("readers", {})
-		var ids: Array = rows.keys()
-		ids.sort_custom(func(a: String, b: String) -> bool: return a.naturalcasecmp_to(b) < 0 if rows[a].size() == rows[b].size() else rows[a].size() > rows[b].size())
-		names.text = "TOP READERS"
-		for who: String in ids.slice(0, 3):
-			names.text += "\n" + CoopUI.player_name(who)
+	_board()
+
+
+# Names change when someone renames, joins or leaves, so this reruns on those.
+func _board() -> void:
+	if not names.visible:
+		return
+	var rows: Dictionary = GameState.bottle_post.get("readers", {})
+	var ids: Array = rows.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return a.naturalcasecmp_to(b) < 0 if rows[a].size() == rows[b].size() else rows[a].size() > rows[b].size())
+	names.text = "TOP READERS"
+	for who: String in ids.slice(0, 3):
+		names.text += "\n" + CoopUI.player_name(who)
 
 
 func _process(delta: float) -> void:

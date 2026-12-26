@@ -3,18 +3,19 @@ extends "res://tests/coop_farm.gd"
 const Rules: GDScript = preload("res://scripts/world/river_bottles.gd")
 const World: GDScript = preload("res://tests/test_claim_world.gd")
 const ME: String = GameState.HOST_PLAYER_ID
+const SEED: int = 754
 const REEDS := Vector2(-49, 29)
 
 
 func test_exactly_one_bay() -> String:
 	for day: int in 200:
 		for slot: int in 3:
-			var chart: Dictionary = Rules.chart(day, slot)
+			var chart: Dictionary = Rules.chart(day, slot, SEED)
 			var fits: Array[int] = []
 			for bay: int in 3:
 				if chart.rocks[bay] != chart.no_rock and chart.trees[bay] != chart.no_tree:
 					fits.append(bay)
-			if fits != [Rules.answer(day, slot)]:
+			if fits != [Rules.answer(day, slot, SEED)]:
 				return "Day %d, bottle %d leaves %s." % [day, slot, fits]
 	return ""
 
@@ -76,7 +77,7 @@ func test_host_checks_place() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		farm.player_places[ME] = [ZonePresence.DOME, 0]
 		var before: Dictionary = farm.farm_to_dict()
-		if farm.read_bottle(0, 0, Rules.answer(0, 0), ME) == "" or before != farm.farm_to_dict():
+		if farm.read_bottle(0, 0, Rules.answer(0, 0, SEED), ME) == "" or before != farm.farm_to_dict():
 			return "A walker in the dome collected river mail."
 		return "")
 
@@ -86,7 +87,7 @@ func test_refusals_change_nothing() -> String:
 		var commands: Node = preload("res://scripts/autoload/FarmCommands.gd").new()
 		commands.state = farm
 		commands.walkers = farm.walkers_node
-		var right: int = Rules.answer(0, 0)
+		var right: int = Rules.answer(0, 0, SEED)
 		var before: Dictionary = farm.farm_to_dict()
 		var failed: bool = false
 		for args: Array in [[0, 0, NAN], [0, 0, {}], [0, 0, "x".repeat(9000)], [0], [1, 0, right], [0, -1, right], [0, 0, 3], [0, 0, (right + 1) % 3]]:
@@ -116,7 +117,7 @@ func test_three_a_day_and_letters() -> String:
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 22)
 			var before: int = farm.skill_xp("navigation", ME)
 			for slot: int in [2, 0, 1]:
-				var right: int = Rules.answer(day, slot)
+				var right: int = Rules.answer(day, slot, SEED)
 				if farm.read_bottle(day, slot, right, ME) != "":
 					return "Missing bottle."
 				var kept: Dictionary = farm.farm_to_dict()
@@ -137,14 +138,14 @@ func test_three_a_day_and_letters() -> String:
 			if not got.has("data") or farm.farm_from_dict(got.data.farm) != "" or farm.bottle_post != book.bottle_post:
 				return "Lost the post on day %d. %s" % [day, got.get("problem", "")]
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(0, 22)
-		if farm.read_bottle(0, 0, Rules.answer(0, 0), ME) != Rules.ALREADY or farm.bottle_post.total != 21:
+		if farm.read_bottle(0, 0, Rules.answer(0, 0, SEED), ME) != Rules.ALREADY or farm.bottle_post.total != 21:
 			return "Clock rollback erased a receipt."
 		return "")
 
 
 func test_bad_and_old_books() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
-		farm.read_bottle(0, 0, Rules.answer(0, 0), ME)
+		farm.read_bottle(0, 0, Rules.answer(0, 0, SEED), ME)
 		var book: Dictionary = farm.farm_to_dict()
 		var many := PackedInt32Array()
 		many.resize(10001)
@@ -260,7 +261,7 @@ func _controls(world: World, chart: Node) -> String:
 	if chart.page.visible or RoverController.input_blocked or GameState.bottle_post != saved:
 		return "Closing took the bottle."
 	chart.prompt.pressed.emit()
-	var right: int = Rules.answer(chart.day, chart.slot)
+	var right: int = Rules.answer(chart.day, chart.slot, GameState.world_seed)
 	var wrong: Button = chart.bays[(right + 1) % 3]
 	wrong.pressed.emit()
 	if not wrong.disabled or GameState.bottle_post != saved:
@@ -287,3 +288,86 @@ func _controls(world: World, chart: Node) -> String:
 	if chart.page.visible or RoverController.input_blocked:
 		return "Chart stayed open across dawn."
 	return problem
+
+
+func test_seeded_by_the_world_and_wording() -> String:
+	var differs: bool = false
+	for day: int in 40:
+		for slot: int in 3:
+			if Rules.chart(day, slot, 5) != Rules.chart(day, slot, 5):
+				return "Same seed, different chart."
+			differs = differs or Rules.chart(day, slot, 5) != Rules.chart(day, slot, 6)
+	if not differs:
+		return "Every world gets the same charts."
+	var one: String = Rules.summary(PackedInt32Array([0, 1, 2]))
+	var two: String = Rules.summary(PackedInt32Array([0, 1, 2, 3, 4, 5]))
+	var none: String = Rules.summary(PackedInt32Array([0, 1]))
+	if not one.ends_with("1 day with all three.") or not two.ends_with("2 days with all three.") or not none.ends_with("0 days with all three."):
+		return "Wrong wording: %s / %s / %s" % [one, two, none]
+	return ""
+
+
+func test_full_log_refusal_changes_nothing() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var row := PackedInt32Array()
+		for code: int in range(1, 10001):
+			row.append(code)
+		farm.bottle_post = {"total": 10000, "readers": {ME: row}}
+		var answer: String = farm.read_bottle(0, 0, Rules.answer(0, 0, SEED), ME)
+		var kept: PackedInt32Array = Rules.receipts(farm.bottle_post, ME)
+		if answer != "The log is full.":
+			return "Expected a full log, got '%s'." % answer
+		if kept.size() != 10000 or farm.bottle_post.total != 10000 or not Rules.valid(farm.bottle_post, []):
+			return "A refusal edited the saved row: %d codes, total %d." % [kept.size(), farm.bottle_post.total]
+		return "")
+
+
+# A foot on the bank between `low` and `high` metres from `near`, or INF.
+func _bank_point(near: Vector2, low: float, high: float, fits: Callable) -> Vector2:
+	for step: int in range(0, 20):
+		for angle: int in 72:
+			var foot: Vector2 = near + Vector2.from_angle(angle * PI / 36) * lerpf(low, high, step / 19.0)
+			if Rules.bank(foot) and WestRiver.shore_m(foot) >= 0 and fits.call(foot):
+				return foot
+	return Vector2.INF
+
+
+# How far the foot is from the nearest spot the bottle held within the grace window.
+func _nearest(foot: Vector2, day: int, slot: int, now: float) -> float:
+	var best: float = INF
+	for back: int in Rules.GRACE_MIN + 1:
+		best = minf(best, foot.distance_to(Rules.position_at(day, slot, now - back / 1440.0)))
+	return best
+
+
+func test_drift_never_costs_a_right_answer() -> String:
+	var paused: bool = GameClock.paused
+	GameClock.paused = false
+	var why: String = _farm(func(farm: GameStateScript) -> String:
+		var first: float = GameClock.elapsed_at_hour(0, 8) + 30.0 / 1440.0
+		var slow: float = first + 45.0 / 1440.0
+		var late: float = first + 150.0 / 1440.0
+		var start: Vector2 = Rules.position_at(0, 0, first)
+		var right: int = Rules.answer(0, 0, SEED)
+		var foot: Vector2 = _bank_point(start, 2.0, 2.45, func(at: Vector2) -> bool:
+			return at.distance_to(Rules.position_at(0, 0, slow)) > Rules.REACH + 0.2 and _nearest(at, 0, 0, late) > Rules.REACH + 0.2)
+		if not foot.is_finite():
+			return "No bank spot for the drift test."
+		farm.walkers_node.stand(ME, Vector3(foot.x, 0, foot.y))
+		GameClock.elapsed_days = late
+		var gone: String = farm.read_bottle(0, 0, right, ME)
+		if gone == "" or not farm.bottle_post.is_empty():
+			return "Someone who left long ago still read it: '%s'." % gone
+		GameClock.elapsed_days = slow
+		var cost: String = farm.read_bottle(0, 0, right, ME)
+		if cost != "" or farm.bottle_post.get("total", 0) != 1:
+			return "Slow reading lost a right answer: '%s'." % cost
+		# At dawn the bottle is gone for everyone, even next to where it was.
+		farm.bottle_post = {}
+		GameClock.elapsed_days = 0.0
+		farm.walkers_node.stand(ME, Vector3(REEDS.x, 0, REEDS.y))
+		if farm.read_bottle(0, 0, right, ME) == "" or not farm.bottle_post.is_empty():
+			return "A bottle was read after it vanished."
+		return "")
+	GameClock.paused = paused
+	return why

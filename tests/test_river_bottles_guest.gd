@@ -31,7 +31,7 @@ func test_two_readers_replay_and_late_join() -> String:
 		if WestRiver.shore_m(bank) < 0:
 			return "Second reader is in the water."
 		_walk(rival, bank)
-		var args: Array = [7, 0, Rules.answer(7, 0)]
+		var args: Array = [7, 0, Rules.answer(7, 0, farm.world_seed)]
 		var first: Variant = _ask(guest, &"read_bottle", args)
 		if first != "":
 			return "Ten minutes of drift cost the guest a bottle: %s." % first
@@ -68,4 +68,44 @@ func test_two_readers_replay_and_late_join() -> String:
 		for end: Node in [other, late]:
 			if not _both(func() -> bool: return end.commands.state.bottle_post == farm.bottle_post):
 				return "A guest kept the forgotten reader."
+		return "")
+
+
+func _gap(foot: Vector2, now: float) -> float:
+	var best: float = INF
+	for back: int in Rules.GRACE_MIN + 1:
+		best = minf(best, foot.distance_to(Rules.position_at(7, 1, now - back / 1440.0)))
+	return best
+
+
+func test_guest_just_beyond_the_slack() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12.0 + 20.0 / 60.0)
+		_days[guest] = GameClock.elapsed_days
+		var who: String = guest.commands.state.local_player_id
+		var reach: float = Rules.REACH + CoopWalkers.AREA_SLACK_M
+		var args: Array = [7, 1, Rules.answer(7, 1, farm.world_seed)]
+		var now: Vector2 = Rules.position_at(7, 1, GameClock.elapsed_days)
+		var out := Vector2.INF
+		var near := Vector2.INF
+		for step: int in 60:
+			for angle: int in 72:
+				var foot: Vector2 = now + Vector2.from_angle(angle * PI / 36) * (1.0 + step * 0.08)
+				if not Rules.bank(foot) or WestRiver.shore_m(foot) < 0:
+					continue
+				var gap: float = _gap(foot, GameClock.elapsed_days)
+				if not out.is_finite() and gap > reach + 0.1 and gap < reach + 0.4:
+					out = foot
+				if not near.is_finite() and gap < reach - 0.1 and gap > reach - 0.4:
+					near = foot
+		if not out.is_finite() or not near.is_finite():
+			return "No spots on either side of the slack."
+		_walk(who, out)
+		var far: Variant = _ask(guest, &"read_bottle", args)
+		if far == "" or not farm.bottle_post.is_empty():
+			return "A guest beyond the slack read it: %s." % far
+		_walk(who, near)
+		var close: Variant = _ask(guest, &"read_bottle", args)
+		if close != "" or farm.bottle_post.get("total", 0) != 1:
+			return "A guest inside the slack was refused: %s." % close
 		return "")
