@@ -25,6 +25,11 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 				return "%s never received %s." % [player, id]
 		if not _synced(farm, copy, who):
 			return "The guest missed %s." % id
+		if QuestEngine.daily_ask(copy, HOST) != ask or QuestEngine.daily_ask(copy, who) != ask:
+			return "The guest's copy does not hold the host's %s." % id
+		var rows: Array = QuestLog.build(QuestEngine.daily_quests(), copy.quest_state, copy.player_quest_state.get(HOST, {})).open
+		if not rows.any(func(row: Dictionary) -> bool: return row.id == id):
+			return "The guest cannot read the host's %s in the list." % id
 		Busy.do_ask(farm, id, HOST)
 		QuestEngine._update_dailies(farm, choices, both, false)
 		if not QuestEngine.daily_done(farm, HOST):
@@ -44,6 +49,29 @@ func _synced(farm: GameStateScript, copy: GameStateScript, who: String) -> bool:
 	_host_sync.tick(_now)
 	return _both(func() -> bool:
 		return copy.player_quest_state == farm.player_quest_state and QuestEngine.daily_ask(copy, who) == QuestEngine.daily_ask(farm, who))
+
+
+func test_a_guest_does_the_pockets_and_the_frost() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		var both: Array[String] = [HOST, who]
+		farm.lab_xp = farm.xp_for_level(3)
+		for id: String in [Busy.POCKETS, Busy.FROST]:
+			Busy.morning(farm, id, GameClock.get_day_index() + 14)
+			Busy.finish_gates(farm, id)
+			var ask: Dictionary = Busy.quest(id)
+			var choices: Array[Dictionary] = [ask]
+			QuestEngine._update_dailies(farm, choices, both, true)
+			var before: int = farm.credits
+			Busy.do_ask(farm, id, who)
+			QuestEngine._update_dailies(farm, choices, both, false)
+			for player: String in both:
+				if not QuestEngine.daily_done(farm, player):
+					return "%s did not see the guest finish %s." % [player, id]
+			if farm.credits != before + 2 * ask.rewards.credits or not _synced(farm, copy, who):
+				return "Wrong payment or sync for %s." % id
+		return "")
 
 
 func test_two_players_reach_for_the_same_pebbles() -> String:

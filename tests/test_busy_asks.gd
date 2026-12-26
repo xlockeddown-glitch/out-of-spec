@@ -269,3 +269,180 @@ func test_save_that_knows_only_the_previous_asks() -> String:
 		if QuestEngine.daily_ask(farm, HOST) != held or farm.player_quest_state[HOST][held.id] != entry:
 			return "Loading the new pool changed the held ask."
 		return "")
+
+
+func _at_hour(day: int, hour: float) -> void:
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(day, hour)
+
+
+func test_the_last_night_of_the_day_is_over_at_dawn() -> String:
+	return Ground.new()._with_farm(func(farm: Farm, finds: Array[Dictionary]) -> String:
+		farm.lab_xp = farm.xp_for_level(3)
+		var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
+		var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
+		# Hour, then what is left of: the wild visit, night rabbits, frost, pockets, pebbles.
+		var rows: Array = [[12.0, 6, 2, 4, 15, 8], [dusk + 1.0, 6, 2, 4, 15, 8], [1.0, 6, 2, 4, 15, 8], [dawn - 0.1, 6, 2, 4, 15, 8],
+			[dawn + 0.1, 6, 0, 0, 15, 8], [5.0, 6, 0, 0, 15, 8], [5.9, 6, 0, 0, 15, 8]]
+		for row: Array in rows:
+			_at_hour(3, row[0])
+			var got: Array[int] = [left(farm, WILD), left(farm, NIGHT), left(farm, FROST), left(farm, POCKETS), left(farm, PEBBLE)]
+			if got != [row[1], row[2], row[3], row[4], row[5]]:
+				return "At %s the asks looked at %s." % [row[0], got]
+		var visits: Array[Dictionary] = Meetings.for_day(farm.world_seed, 3)
+		var rabbits: Dictionary = visits.filter(func(m: Dictionary) -> bool: return m.kind == "night_rabbits" and not farm.meeting_covered(m.at))[0]
+		var by_day: Dictionary = visits.filter(func(m: Dictionary) -> bool: return not Meetings.KINDS[m.kind].night and not farm.meeting_covered(m.at))[0]
+		var frost: Dictionary = finds.filter(func(f: Dictionary) -> bool: return f.kind == "frost")[0]
+		# The game itself agrees: at dawn the night things are gone and the day ones can be met.
+		_at_hour(3, 5.0)
+		_stand(farm, HOST, rabbits.at)
+		farm.meet_animal(rabbits.id, 3, HOST)
+		_stand(farm, HOST, frost.at)
+		if farm.met_today(rabbits.id, HOST) or farm.take_forage(frost.id, 3, HOST) == "":
+			return "Night things could be had at dawn."
+		_stand(farm, HOST, by_day.at)
+		farm.meet_animal(by_day.id, 3, HOST)
+		if not farm.met_today(by_day.id, HOST):
+			return "A daytime animal could not be met at dawn."
+		_at_hour(3, 1.0)
+		var other: Dictionary = visits.filter(func(m: Dictionary) -> bool: return not Meetings.KINDS[m.kind].night and m.id != by_day.id and not farm.meeting_covered(m.at))[0]
+		_stand(farm, HOST, other.at)
+		farm.meet_animal(other.id, 3, HOST)
+		if farm.met_today(other.id, HOST):
+			return "A daytime animal was met in the middle of the night."
+		return "")
+
+
+func test_a_guest_who_joins_late_is_asked_only_what_is_left() -> String:
+	return Ground.new()._with_farm(func(farm: Farm, _finds: Array[Dictionary]) -> String:
+		farm.lab_xp = farm.xp_for_level(3)
+		for id: String in [WILD, NIGHT, FROST]:
+			finish_gates(farm, id)
+		# Hour, then whether the night ask, the frost ask and the wild ask can come.
+		var rows: Array = [[12.0, true, true, true], [20.0, true, true, true], [2.0, true, true, true], [4.0, true, true, true],
+			[4.6, false, false, true], [5.5, false, false, true]]
+		for row: Array in rows:
+			_at_hour(3, row[0])
+			for i: int in 3:
+				var ask: Dictionary = quest([NIGHT, FROST, WILD][i])
+				var alone: Array[String] = ["player_2"]
+				var given: bool = QuestEngine.pick_daily(farm, [ask] as Array[Dictionary], "player_2", 3) == ask
+				QuestEngine._update_dailies(farm, [ask] as Array[Dictionary], alone, true)
+				var held: bool = QuestEngine.daily_ask(farm, "player_2") == ask
+				farm.player_quest_state.erase("player_2")
+				if given != row[1 + i] or held != row[1 + i]:
+					return "At %s a guest coming in was %s %s." % [row[0], "not asked" if row[1 + i] else "asked", ask.id]
+		return "")
+
+
+func test_work_used_up_stops_the_ask() -> String:
+	for id: String in [WILD, NIGHT, HEN, POCKETS, PEBBLE, FROST]:
+		var problem: String = Ground.new()._with_farm(_used_up.bind(id))
+		if problem != "":
+			return "%s. %s" % [id, problem]
+	return ""
+
+
+func _used_up(farm: Farm, _finds: Array[Dictionary], id: String) -> String:
+	var ask: Dictionary = quest(id)
+	var alone: Array[String] = [HOST]
+	morning(farm, id, 21)
+	prepare(farm, id)
+	farm.lab_xp = farm.xp_for_level(3)
+	finish_gates(farm, id)
+	var day: int = GameClock.get_day_index()
+	_at_hour(day, 21.0 if id in [NIGHT, FROST] else 12.0)
+	if not QuestEngine.is_offered(farm, ask, alone, HOST):
+		return "Not asked while the work was there."
+	var kind: String = str(ask.offer.get("kind", ""))
+	match id:
+		WILD, NIGHT:
+			for m: Dictionary in Meetings.for_day(farm.world_seed, day):
+				if (m.kind == kind if kind != "" else not Meetings.KINDS[m.kind].night) and not farm.meeting_covered(m.at):
+					_stand(farm, HOST, m.at)
+					farm.meet_animal(m.id, day, HOST)
+		HEN:
+			do_ask(farm, HEN, HOST)
+		_:
+			for find: Dictionary in Forage.for_day(farm.world_seed, day):
+				if (find.kind == kind if kind != "" else not Forage.KINDS[find.kind].night) and not farm.forage_covered(find.at):
+					_stand(farm, HOST, find.at)
+					farm.take_forage(find.id, day, HOST)
+	farm.player_quest_state.erase(HOST)
+	if left(farm, id) != 0 or QuestEngine.is_offered(farm, ask, alone, HOST):
+		return "Still asked with all of it used up."
+	if not QuestEngine.pick_daily(farm, [ask] as Array[Dictionary], HOST, day).is_empty():
+		return "Picked with all of it used up."
+	return ""
+
+
+func test_the_box_ask_by_cash_licence_and_place() -> String:
+	return Ground.new()._with_farm(func(farm: Farm, _finds: Array[Dictionary]) -> String:
+		GameClock.elapsed_days = 16.0
+		farm.shuttle_licensed = true
+		farm._count_quest_action(HOST, farm.REACHED_PREFIX + Shuttle.PHOBOS)
+		farm.credits = Shuttle.fare()
+		if farm.hullabaloo_voucher == Hullabaloo.HELD or left(farm, BOX) != 1:
+			return "Cash for the fare should be enough without a voucher."
+		farm.credits = Shuttle.fare() - 1
+		if left(farm, BOX) != 0:
+			return "Asked with less than the fare."
+		farm.credits = Shuttle.fare()
+		farm.shuttle_licensed = false
+		if left(farm, BOX) != 0:
+			return "Asked of someone with no licence."
+		farm.hullabaloo_voucher = Hullabaloo.HELD
+		if left(farm, BOX) != 0:
+			return "A voucher is no licence."
+		# Already there: the flight, the licence and the fare no longer matter, nor does the hour.
+		farm.credits = 0
+		farm.hullabaloo_voucher = ""
+		farm.player_places[HOST] = [Shuttle.HULLABALOO, 0]
+		_at_hour(17, 14.0)
+		if left(farm, BOX) != 1:
+			return "Sent away from Ta-Dah after one."
+		farm.player_places.erase(HOST)
+		if left(farm, BOX) != 0:
+			return "Asked after the window with no one there."
+		return "")
+
+
+func test_a_held_new_ask_survives_a_reload_and_is_paid_once() -> String:
+	return Ground.new()._with_farm(func(farm: Farm, _finds: Array[Dictionary]) -> String:
+		var ask: Dictionary = quest(POCKETS)
+		var alone: Array[String] = [HOST]
+		morning(farm, POCKETS, 21)
+		farm.lab_xp = farm.xp_for_level(3)
+		var day: int = GameClock.get_day_index()
+		_at_hour(day, 12.0)
+		QuestEngine._update_dailies(farm, [ask] as Array[Dictionary], alone, true)
+		var found: Array[Dictionary] = Forage.for_day(farm.world_seed, day).filter(func(f: Dictionary) -> bool: return not Forage.KINDS[f.kind].night and not farm.forage_covered(f.at))
+		_stand(farm, HOST, found[0].at)
+		if farm.take_forage(found[0].id, day, HOST) != "":
+			return "Could not pick up the first one."
+		QuestEngine._update_dailies(farm, [ask] as Array[Dictionary], alone, true)
+		var entry: Dictionary = farm.player_quest_state[HOST][POCKETS].duplicate(true)
+		if QuestEngine.daily_done(farm, HOST) or entry.shown.is_empty():
+			return "Expected a started ask."
+		var saved: Dictionary = str_to_var(var_to_str(farm.farm_to_dict()))
+		farm.player_quest_state.clear()
+		var problem: String = farm.farm_from_dict(saved)
+		if problem != "":
+			return problem
+		farm.update_quests_on_load()
+		if QuestEngine.daily_ask(farm, HOST) != ask or farm.player_quest_state[HOST][POCKETS] != entry:
+			return "The reload lost the half-done ask."
+		var before: int = farm.credits
+		for i: int in range(1, 3):
+			_stand(farm, HOST, found[i].at)
+			farm.take_forage(found[i].id, day, HOST)
+		for i: int in 2:
+			QuestEngine._update_dailies(farm, [ask] as Array[Dictionary], alone, true)
+			if not QuestEngine.daily_done(farm, HOST) or farm.credits != before + ask.rewards.credits or farm.held_xp_certificates(HOST).size() != 1:
+				return "Wrong payment on look %d after the reload." % (i + 1)
+		var paid: int = farm.credits
+		_at_hour(day + 1, 7.0)
+		QuestEngine._update_dailies(farm, [ask] as Array[Dictionary], alone, true)
+		var next: Dictionary = farm.player_quest_state.get(HOST, {}).get(POCKETS, {})
+		if next.is_empty() or int(next.accepted) != day + 1 or int(next.done) >= 0 or farm.credits != paid:
+			return "The next morning did not roll the ask over without pay."
+		return "")

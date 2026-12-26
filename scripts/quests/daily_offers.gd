@@ -131,25 +131,80 @@ static func deposit_open(farm: Node, area_id: String, deposit_id: String, player
 		and (str(node["tool"]) == "" or HandMining.has_pickaxe(farm.tools, node["tool"]))
 
 
-## A named visit can wait until dark. Only the farm has buildings over the sites.
+## Layouts worked out once while one pick runs (begin_pick / end_pick), keyed by what they
+## are drawn from. Nothing is kept outside a pick, so nothing old can be served.
+static var _layouts: Dictionary = {}
+static var _picking: bool = false
+
+
+## Starts a pick: the ground, meeting and cave layouts of a day are drawn once for all asks
+## and players looked at until end_pick(). They hold the seed, the day and the ground only,
+## and nothing is changed in between.
+static func begin_pick() -> void:
+	_layouts = {}
+	_picking = true
+
+
+static func end_pick() -> void:
+	_layouts = {}
+	_picking = false
+
+
+static func _layout(what: String, farm: Node, day: int) -> Array[Dictionary]:
+	var key: String = "%s/%d/%d" % [what, int(farm.world_seed), day]
+	if _picking and _layouts.has(key):
+		return _layouts[key]
+	var made: Array[Dictionary]
+	match what:
+		"cave":
+			made = Meetings.cave_for_day(farm.world_seed, day)
+		"meet":
+			made = Meetings.for_day(farm.world_seed, day)
+		_:
+			made = Forage.for_day(farm.world_seed, day)
+	if _picking:
+		_layouts[key] = made
+	return made
+
+
+## True while a night thing can still happen before the ask's day turns (at the morning, 06:00):
+## it is night now, or the evening is still to come. From dawn to the turn it is not.
+static func night_left(farm: Node) -> bool:
+	return farm.forage_night() or GameClock.get_hour() >= GameClock.DAY_START_HOUR
+
+
+## True while a daytime thing can still happen before the turn: it is day now, or the dawn
+## comes before the turn (Meetings and Forage allow day things from dawn on).
+static func day_left(farm: Node) -> bool:
+	return not farm.forage_night() or DataManager.get_number(&"day_night", "dawn_hour", 4.5) < GameClock.DAY_START_HOUR
+
+
+## A named visit can wait until dark. Only the farm has buildings over the sites. Night
+## animals are asked after only while a night is left today, the others while a day is.
 static func meetings_left(farm: Node, kind: String, player_id: String) -> int:
 	var day: int = GameClock.get_day_index()
 	var cave: bool = kind in Meetings.CAVES
-	var visits: Array[Dictionary] = Meetings.cave_for_day(farm.world_seed, day) if cave else Meetings.for_day(farm.world_seed, day)
+	var visits: Array[Dictionary] = _layout("cave" if cave else "meet", farm, day)
 	var left: int = 0
 	for visit: Dictionary in visits:
 		if (kind != "" and visit.kind != kind) or (kind == "" and Meetings.KINDS[visit.kind].night):
+			continue
+		# A cave has no night or day.
+		if not cave and not (night_left(farm) if Meetings.KINDS[visit.kind].night else day_left(farm)):
 			continue
 		if not farm.met_today(visit.id, player_id) and (cave or not farm.meeting_covered(visit.at)):
 			left += 1
 	return left
 
 
+## Finds of a kind: frost cannot be picked up once the last night of the day is over.
 static func finds_lying(farm: Node, kind: String) -> int:
 	var taken: Array[String] = farm.forage_taken_today()
 	var left: int = 0
-	for find: Dictionary in Forage.for_day(farm.world_seed, GameClock.get_day_index()):
+	for find: Dictionary in _layout("forage", farm, GameClock.get_day_index()):
 		if (kind != "" and find.kind != kind) or (kind == "" and Forage.KINDS[find.kind].night):
+			continue
+		if Forage.KINDS[find.kind].night and not night_left(farm):
 			continue
 		if find.id not in taken and not farm.forage_covered(find.at):
 			left += 1
