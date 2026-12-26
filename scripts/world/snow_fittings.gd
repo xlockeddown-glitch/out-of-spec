@@ -31,10 +31,13 @@ static func mitten(st: SurfaceTool, at: Vector3, side: int) -> void:
 	puff(st, at - turn.y * 0.15, Vector3(0.255, 0.12, 0.19), PALE, turn)
 
 
-static func stake(st: SurfaceTool, p: Vector3, leg: int, first: bool) -> void:
-	UmbraCamp._tube(st, p + Vector3.DOWN, p + Vector3.UP * 0.15, Vector2.ONE * 0.094, RUST)
+static func stake(st: SurfaceTool, p: Vector3, leg: int, first: bool, last: bool) -> void:
+	UmbraCamp._tube(st, p + Vector3.DOWN, p + Vector3.UP * (0.11 if last else 0.15), Vector2.ONE * 0.094, RUST)
 	var cap: Vector3 = p + Vector3(0.014, 0.18, 0.044 if first else 0)
-	puff(st, cap, Vector3(0.29, 0.154, 0.27), SNOW)
+	if last:  # Tuck the snow away from the door.
+		puff(st, p + Vector3(0.038, 0.146, 0.043), Vector3(0.23, 0.126, 0.228), SNOW)
+	else:
+		puff(st, cap, Vector3(0.29, 0.154, 0.27), SNOW)
 	puff(st, p, Vector3(0.272, 0.194, 0.19 if first else 0.26), SOCK, Basis(Vector3.BACK, 0.22))
 	puff(st, p + Vector3(0.075, -0.06, 0.082), Vector3(0.11, 0.24, 0.11), SOCK, Basis(Vector3.BACK, 0.43))
 	# The west path is level. At the other two edges snow banks up beyond the last floor cell.
@@ -83,5 +86,36 @@ static func strand(st: SurfaceTool, a: Vector3, b: Vector3, leg: int) -> void:
 			if j == 18:
 				UmbraCamp._tri(st, p, p + u, p + v, SOCK)
 		if j % 3 == 0 and (j > 0 or leg == 0):
-			stake(st, p, leg, leg == 0 and j == 0)
+			stake(st, p, leg, leg == 0 and j == 0, leg == 2 and j == 18)
 		last = p
+
+
+# The outer face of the door and the mug sit outside the old click boxes.
+static func hut(kit: RoundKit, door: Vector3, table: Vector3) -> void:
+	var steel := Color("#aab6bd")
+	var wood := Color("#9b7350")
+	var wall := Color("#7d8f96")
+	var warm := Color("#ffcf87")
+	for i: int in 5:
+		var x: float = (i - 2) * 2.08
+		kit.box(Vector3(2.068, 0.4, 0.53), wall, Vector3(x, 0.08, 3.18), Vector3.ZERO, 0.13, 0.098)
+		kit.box(Vector3(2.058, 0.137, 0.46), wood, Vector3(x, 0.25, 3.18), Vector3.ZERO, 0.1)
+		for side: int in [-1, 1]:
+			kit.ball(Vector3(0.088, 0.041, 0.088), steel, Vector3(x + side * 0.85, 0.318, 3.18), Vector3.ZERO, 8)
+	kit.frame = RoundKit.pose(door, Vector3(0, 90, 0))
+	for side: int in [-1, 1]:
+		kit.box(Vector3(0.21, 2.22, 0.38), wall, Vector3(side * 0.82, 1.07, 0.024), Vector3.ZERO, 0.09)
+	kit.box(Vector3(1.93, 0.26, 0.4), steel, Vector3(0, 2.15, 0.03), Vector3.ZERO, 0.108, 0.08)
+	for i: int in range(-2, 3):
+		kit.box(Vector3(0.29, 2.06, 0.14), wood if i & 1 else RUST, Vector3(i * 0.292, 1, 0.137))
+	for y: float in [0.47, 1.65]:
+		kit.box(Vector3(0.49, 0.13, 0.1), steel, Vector3(-0.55, y, 0.213))
+	kit.box(Vector3(0.23, 0.5, 0.08), INK, Vector3(0.51, 1.14, 0.216), Vector3.ZERO, 0.035)
+	kit.can(0.094, 0.108, 0.135, warm, Vector3(0.51, 1.14, 0.23), Vector3(90, 0, 0))
+	kit.ball(Vector3(0.29, 0.28, 0.21), warm, Vector3(0.51, 1.14, 0.365))
+	kit.frame = RoundKit.pose(table + Vector3(-0.12, 0.965, -0.08))
+	kit.ring(0.135, 0.014, wood, Vector3(0.37, 0.002, 0.14), Vector3.ZERO, 16, RoundKit.MATTE, 0.49)
+	kit.lathe([Vector2.ZERO, Vector2(0.114, 0), Vector2(0.142, 0.042), Vector2(0.154, 0.26),
+		Vector2(0.14, 0.277), Vector2(0.121, 0.26), Vector2(0.118, 0.21), Vector2(0, 0.21)],
+		[SOCK, SOCK, SOCK, PALE, PALE, PALE, INK])
+	kit.ring(0.086, 0.032, PALE, Vector3(0.164, 0.154, 0), Vector3(90, 0, 0), 12)

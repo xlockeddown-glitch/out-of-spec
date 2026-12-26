@@ -1,6 +1,8 @@
 class_name RelayHutRoom
 extends AiringCupboardProps
 
+const Snow := preload("res://scripts/world/snow_fittings.gd")
+# Sizes and colours are [PLACEHOLDER].
 const WALL := Color("#7d8f96")
 const DARK := Color("#2c333a")
 const STEEL := Color("#aab6bd")
@@ -20,9 +22,12 @@ func build(area: WalkArea) -> void:
 	made(self, "Dish", _dish.bind(area.cell_to_world(RelayHut.CELLS.dish) + Vector3.FORWARD))
 	made(self, "Lever", _lever)
 	_solid(made(self, "Heater", _heater))
-	made(self, "RelayDoor", _door.bind(area.cell_to_world(RelayHut.EXIT) + Vector3.RIGHT))
+	var door: Vector3 = area.cell_to_world(RelayHut.EXIT) + Vector3.RIGHT
+	var table: Vector3 = area.cell_to_world(RelayHut.CELLS.table) + Vector3.FORWARD * 1.5
+	made(self, "RelayDoor", _door.bind(door))
 	made(self, "GiftShelf", _shelf)
-	_solid(made(self, "RoundTable", _table.bind(area.cell_to_world(RelayHut.CELLS.table) + Vector3.FORWARD * 1.5)))
+	_solid(made(self, "RoundTable", _table.bind(table)))
+	RoundKit.node(self, "HutDetails", "HutDetails", Snow.hut.bind(door, table))
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 3.1, 0.7)
 	lamp.light_color = WARM
@@ -45,13 +50,15 @@ static func _shell(st: SurfaceTool) -> void:
 		for i: int in range(-3, 4):
 			var h: float = 0.45 if side == 1 or i >= 2 else 2.65
 			lump(st, Vector3(5.24 * side, h * 0.45, i), Vector3(0.54, h, 1.46), WALL.darkened(0.2))
-	lump(st, Vector3(0, 0.08, 3.18), Vector3(10.5, 0.42, 0.55), WALL, 0.42)
 
 
 static func _bunk(st: SurfaceTool) -> void:
 	lump(st, Vector3(-4.27, 0.26, -2.08), Vector3(1.48, 0.54, 2.74), WOOD)
 	lump(st, Vector3(-4.27, 0.62, -1.87), Vector3(1.39, 0.37, 2.15), SOCK)
 	lump(st, Vector3(-4.27, 0.71, -2.97), Vector3(1.19, 0.38, 0.65), SNOW)
+	lump(st, Vector3(-4.27, 0.793, -2.48), Vector3(1.35, 0.169, 0.36), RED, 0.42)
+	for z: float in [-2.43, -2.35]:
+		lump(st, Vector3(-4.27, 0.854, z), Vector3(1.27, 0.053, 0.055), PALE)
 
 
 static func _book(st: SurfaceTool) -> void:
@@ -85,6 +92,8 @@ static func _dish(st: SurfaceTool, at: Vector3) -> void:
 		lump(st, at + Vector3(1.14, 1.1 + 0.25 * i, 0.27), Vector3.ONE * 0.2, Color("#6fdc74"))
 	UmbraCamp._tube(st, at + Vector3(0, 1.21, 0.43), at + Vector3(0.42, 0.74, 0.43), Vector2.ONE * 0.075, RED)
 	lump(st, at + Vector3(0.42, 0.74, 0.51), Vector3(0.18, 0.18, 0.39), RED)
+	Snow.puff(st, at + Vector3(0.49, 0.81, 0.56), Vector3(0.13, 0.16, 0.135), RED)
+	Snow.puff(st, at + Vector3(0.42, 0.74, 0.437), Vector3(0.232, 0.225, 0.09), PALE)
 
 
 static func _lever(st: SurfaceTool) -> void:
@@ -106,8 +115,23 @@ static func _door(st: SurfaceTool, at: Vector3) -> void:
 
 static func _shelf(st: SurfaceTool) -> void:
 	lump(st, Vector3(-4.91, 1.31, 0.34), Vector3(0.62, 0.2, 1.73), CORD, 0.42)
+	for i: int in 3:
+		var h: float = 0.38 + 0.072 * i
+		lump(st, Vector3(-4.81, 1.406 + h * 0.5, -0.28 + 0.142 * i), Vector3(0.32, h, 0.135), [SOCK, PALE, WALL][i], 0.39)
+		lump(st, Vector3(-4.656, 1.51, -0.28 + 0.142 * i), Vector3(0.024, 0.064, 0.108), WARM)
+	for i: int in 2:
+		var at := Vector3(-4.85, 1.53 + i * 0.126, 0.72)
+		Snow.puff(st, at, Vector3(0.42, 0.29, 0.42), STEEL if i else DARK)
+		Snow.puff(st, at + Vector3.UP * 0.067, Vector3(0.46, 0.085, 0.46), SNOW)
 
 
 static func _table(st: SurfaceTool, at: Vector3) -> void:
-	lump(st, at + Vector3.UP * 0.4, Vector3(0.73, 0.87, 0.73), WOOD)
+	for side: int in [-1, 1]:
+		for end: int in [-1, 1]:
+			var foot := at + Vector3(0.365 * side, 0.06, 0.342 * end)
+			var joint := at + Vector3(0.274 * side, 0.8, 0.26 * end)
+			UmbraCamp._tube(st, foot, joint, Vector2.ONE * 0.102, WOOD)
+			Snow.puff(st, foot, Vector3(0.254, 0.19, 0.254), WOOD)
+			Snow.puff(st, joint + Vector3.DOWN * 0.13, Vector3(0.261, 0.154, 0.261), CORD)
+	lump(st, at + Vector3.UP * 0.773, Vector3(1.45, 0.155, 1.31), WOOD, 0.92)
 	lump(st, at + Vector3.UP * 0.86, Vector3(1.62, 0.23, 1.49), CORD, 0.88)

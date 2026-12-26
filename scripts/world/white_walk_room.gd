@@ -187,5 +187,5 @@ func _rope(path: Array[Vector3]) -> void:
 		for i: int in 3:
 			Snow.strand(st, path[i], path[i + 1], i)
 		Snow.banks(st)
-		UmbraCamp._tube(st, path[3], path[3] + Vector3.FORWARD * 0.85, Vector2.ONE * 0.05, SOCK, 6))
+		UmbraCamp._tube(st, path[3], path[3] + Vector3.FORWARD * 0.85, Vector2.ONE * 0.045, SOCK, 6))
 	rope.set_meta("length_m", length_m)
