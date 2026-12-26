@@ -24,6 +24,7 @@ signal moon_finds_changed
 signal star_pictures_changed
 signal slab_changed
 signal stray_cases_changed
+signal false_weights_changed
 signal forage_changed
 signal skipping_changed
 signal crockery_changed
@@ -586,6 +587,8 @@ var moon_finds_taken: Dictionary = {}
 var star_finds: Dictionary = {}
 var star_night: Dictionary = {}
 var star_board: Array[String] = []
+## The belt table's sets put right (FalseWeight.valid): the farm's total and a row for each player.
+var false_weights: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
 var kite_books: Dictionary = {}
 var kite_best: Dictionary = {}
@@ -1965,7 +1968,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "kite_books", "kite_best",
-	"slab_climbs", "slab_total", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+	"slab_climbs", "slab_total", "false_weights", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -2500,6 +2503,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad crockery record."
 	if not StrayCases.valid(data.get("stray_cases", {}), data.get("guest_ids", {})):
 		return "Invalid stray_cases record."
+	if not FalseWeight.valid(data.get("false_weights", {})):
+		return "Invalid false_weights record."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -3037,6 +3042,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	star_pictures_changed.emit()
 	slab_changed.emit()
 	stray_cases_changed.emit()
+	false_weights_changed.emit()
 	forage_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -5429,6 +5435,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			star_night.get("done", {}).erase(player_id)
 			if slab_climbs.erase(player_id):
 				slab_changed.emit()
+			if false_weights.get("rows", {}).erase(player_id):
+				false_weights_changed.emit()
 			dial_days.erase(player_id)
 			skip_records.get("best", {}).erase(player_id)
 			Skipping.drop_pocketed(self, player_id)
@@ -18850,6 +18858,32 @@ func log_dose_badge(player_id: String = "") -> Dictionary:
 
 
 # --- Belt claims ---------------------------------------------------------------
+
+func solve_false_weight(day: int, kind: int, named: int, proof: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var walkers: Node = _walkers()
+	var entry: Dictionary = walkers.on_moon.get(who, {})
+	# A guest's last step may arrive after the answer. The prompt keeps the plain reach.
+	var reach: float = FalseWeight.REACH + (0.0 if who == HOST_PLAYER_ID else CoopWalkers.AREA_SLACK_M)
+	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0 or walkers.is_riding(who) or CoopBeds.in_bed.has(who) \
+			or entry.get("moon") != Shuttle.BELT or not walkers.spot(entry.pose).distance_to(FalseWeight.TABLE) <= reach:
+		return "Stand beside the round table at the belt."
+	if day != GameClock.get_day_index() or kind not in [0, 1]:
+		return "The prospectors have brought fresh sets."
+	var game := FalseWeight.new(kind, FalseWeight.answer(world_seed, day, kind))
+	if not game.proves(named, proof):
+		return "Those weighings do not prove it."
+	var previous: Dictionary = FalseWeight.row(false_weights, who)
+	if FalseWeight.receipt(previous, day, kind) >= 0:
+		return FalseWeight.SAVED
+	var next: Dictionary = FalseWeight.record(false_weights, who, day, kind, game.grade())
+	if next.is_empty():
+		return "No more sets for now."
+	false_weights = next
+	_award_xp("weight_" + game.grade(), who)
+	false_weights_changed.emit()
+	return ""
+
 
 func _on_belt_trip(who: String) -> bool:
 	return place_of(who) == BeltDepth.ZONE and str(shuttle_trips.get(who, {}).get("moon", "")) == BeltDepth.ZONE

@@ -584,6 +584,7 @@ func _find_all(farm: Node, player: String) -> void:
 	farm.crockery = {"shelf": Crockery.WARE.keys(), "counts": {player: 12}, "day": 1, "done": {}}
 	farm.slab_climbs[player] = {"total": 1200, "smooth": 123}
 	farm.stray_cases = {"total": 40, "players": {player: {"day": 20, "mask": 3, "opened": 40, "clean": 12}}}
+	farm.false_weights = FalseWeight.record({}, player, 0, 0, "neat")
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })

@@ -58,6 +58,7 @@ const SHOWN_BY: Dictionary = {
 	&"crockery_changed": ["crockery"],
 	&"slab_changed": ["slab_climbs", "slab_total"],
 	&"stray_cases_changed": ["stray_cases"],
+	&"false_weights_changed": ["false_weights"],
 	&"forage_changed": ["forage_taken", "shopping_lists"],
 	&"meetings_changed": ["animals_met"],
 	&"moon_finds_changed": ["moon_finds_taken"],

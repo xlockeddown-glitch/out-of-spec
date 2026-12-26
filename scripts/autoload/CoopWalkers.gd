@@ -60,7 +60,7 @@ const FARTHEST_M: float = 500.0
 const ON_FOOT: Array[StringName] = [
 	&"take_flat_stone", &"skip_stone",
 	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"mend_crockery", &"climb_slab", &"open_stray_case", &"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
+	&"mend_crockery", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
