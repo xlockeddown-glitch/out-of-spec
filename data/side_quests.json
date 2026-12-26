@@ -309,6 +309,8 @@
       "_note": "[PLACEHOLDER] Prompt and button captions, speaker labels and tank label.",
       "title": "The Honest Dipstick",
       "talk": "Talk to Edda Fairweather",
+      "speaker": "Edda Fairweather",
+      "hatch": "Roz, down the hatch",
       "read": "Read the gauge book",
       "measure": "Dip the tank",
       "visit": "Look for the visitor",

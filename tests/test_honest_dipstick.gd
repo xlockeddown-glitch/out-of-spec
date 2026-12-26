@@ -6,6 +6,10 @@ const Well := preload("res://tests/test_well_wandered.gd")
 const ID: String = D.ID
 const HOST: String = Well.Host
 
+const Yard := preload("res://tests/test_maybe_yard.gd")
+const Cup := preload("res://tests/test_airing_cupboard.gd")
+var tray := preload("res://tests/test_tea_tray.gd").new()
+
 static func offer(farm: Node) -> void:
 	farm.quest_state.erase(ID)
 	farm.side_state[ID] = SideCase.EMPTY.duplicate()
@@ -55,10 +59,6 @@ func test_limits_and_hints() -> String:
 			elif result.line != hint or not D.card(farm.side_state[ID]).lines.has(hint): return "Hint at %s" % value
 		return "")
 
-const Yard := preload("res://tests/test_maybe_yard.gd")
-const Cup := preload("res://tests/test_airing_cupboard.gd")
-var tray := preload("res://tests/test_tea_tray.gd").new()
-
 func test_only_one_edda_and_real_walk() -> String:
 	return await tray.cloud._here(func(yard: Yard) -> String:
 		offer(GameState)
@@ -91,6 +91,7 @@ func _places(yard: Yard, scene: WalkAreaScene, patch: ClaimPatch) -> String:
 				var stick := outside.find_child("Dipstick", true, false) as MeshInstance3D
 				var bounds: AABB = outside.global_transform.affine_inverse() * stick.global_transform * stick.get_aabb()
 				if outside._poses.pose != "sit" or bounds.position.y < 0 or bounds.position.x < 0.28 or bounds.end.y < 2: return "Seated rule %s" % bounds
+				if not _cuts(stick, 5): return "Missing marks on the new stick."
 			if here and hour > 19.5 and stage in ["looked", "known"]:
 				var cost: String = Cup.new()._cost(scene._root, 60000, 4)
 				if cost != "": return cost
@@ -107,6 +108,34 @@ func _places(yard: Yard, scene: WalkAreaScene, patch: ClaimPatch) -> String:
 		ray.collide_with_areas = true
 		if scene.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != click: return "Can't point at " + spot
 	return ""
+
+# Count the dark bands on the actual mesh, from the foot of the rule.
+func _cuts(stick: MeshInstance3D, count: int) -> bool:
+	var arrays: Array = stick.mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var seen: Dictionary = {}
+	for i: int in points.size():
+		if colors[i].to_html() != MaybeYardProps.INK.to_html(): continue
+		for mark: int in range(1, 6):
+			if absf(points[i].y * 100 - D.height(mark)) <= 1.71:
+				seen[mark] = true
+	return seen.keys() == range(1, count + 1)
+
+func test_the_patch_stays_clear() -> String:
+	if not ClaimCase.in_footprint(D.PATCH, -0.9): return "Seat off kept ground."
+	for point: Vector2 in [ClaimCase.ROZ_AT, ClaimCase.ROVER_AT, ClaimCase.BOARD_AT, PatchQuests.HATCH_AT]:
+		if point.distance_to(D.PATCH) < 3.5: return "Crowded spot at %s" % point
+	return Well.First.new()._with_farm(func(farm: Node, _w: Node) -> String:
+		for seed_value: int in range(1, 51):
+			farm.set_world_seed(seed_value)
+			for seam: Array in ClaimCase.draw_secret(seed_value).seams:
+				farm.claim_state.stake = {"good": true, "seam": seam}
+				var site: Vector2 = WellRig.pad_for(farm).site
+				farm.well_state = {"stage": "done", "site": [site.x, site.y]}
+				if site.distance_to(D.PATCH) < 5 or PatchQuests.stake_at(farm).distance_to(D.PATCH) < D.REACH:
+					return "Well or stake too near Edda at seed %d." % seed_value
+		return "")
 
 func test_keys_and_pad_at_large_text() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
@@ -135,7 +164,7 @@ func _play(yard: Yard, pad: bool) -> String:
 	var why: String = "" if farm.verb_target().get("patch") == "enter" else "Lost hatch."
 	await world._stand(ClaimCase.ROZ_AT + Vector2.RIGHT)
 	if farm.verb_target().get("npc") != "roz": why += "Lost Roz."
-	await world._stand(D.PATCH + Vector2.RIGHT * 0.7)
+	await world._stand(D.PATCH + Vector2(1.3, -0.4))
 	if farm.verb_target().get("patch") != "edda": why += "Lost Edda."
 	tray.keys._press(KEY_E, JOY_BUTTON_A if pad else -1)
 	await world._frames()
@@ -175,6 +204,7 @@ func _use(scene: WalkAreaScene, pad: bool) -> String:
 	start = GameClock.elapsed_days
 	for i: int in 5:
 		_press(page, pad)
+		if not _cuts(scene._root.get_node("NumberNought/Rule"), i + 1): return "Wrong cut."
 		if D.marks(GameState.side_state[ID]) != i + 1 or not page._said.has(PlayerText.glue(D.line("pour", i + 1))): return "Pour %d" % i
 	if GameClock.elapsed_days != start or page._number == null: return "No question or charged early."
 	await scene.get_tree().process_frame

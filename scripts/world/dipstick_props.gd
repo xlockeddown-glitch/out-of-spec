@@ -4,6 +4,8 @@ extends RefCounted
 const D := preload("res://scripts/quest/dipstick_quest.gd")
 const Art := preload("res://scripts/world/maybe_yard_props.gd")
 const HONEY := Color("#ff962c")
+const HOLE := Vector3(-0.83, 1.41, 0)
+static var _far: Dictionary[Mesh, ArrayMesh] = {}
 
 static func rule(kit: RoundKit, count: int) -> void:
 	kit.can(0.032, 0.032, 2.05, Art.CREAM)
@@ -38,12 +40,12 @@ static func visitor(parent: Node3D, where: String) -> void:
 	var edda := figure(parent, where)
 	for part: MeshInstance3D in edda.find_children("*", "MeshInstance3D", true, false):
 		if part.mesh is ArrayMesh: part.mesh = _cellar_mesh(part.mesh)
-	edda.position = Vector3(-1.37, 0, 0.22)
-	edda.rotation.y = -PI / 6
 	if where != "jar":
 		edda.position = Vector3(-1.57, 0, 0.34)
 		edda.rotation.y = ClaimPatch.yaw_for(ClaimPatch.FACE_VIEW_DEG)
 		return
+	edda.position = Vector3(-1.37, 0, 0.22)
+	edda.rotation.y = -PI / 6
 	var hand := edda.find_child("Dipstick", true, false) as Node3D
 	if hand == null: return
 	var arm: Node3D = hand.get_parent()
@@ -59,8 +61,6 @@ static func visitor(parent: Node3D, where: String) -> void:
 	var wax := MeshInstance3D.new()
 	wax.mesh = stream.mesh()
 	parent.add_child(wax)
-
-const HOLE := Vector3(-0.83, 1.41, 0)
 
 static func tank(kit: RoundKit) -> void:
 	var side := Vector3(0, 0, -90)
@@ -90,8 +90,6 @@ static func tank(kit: RoundKit) -> void:
 		kit.ring(0.14, 0.026, Art.INK, can + Vector3.UP * 0.55, Vector3(90, 0, 0))
 
 # Use the imported distance meshes in the wide cellar view. Keep the farm model intact.
-static var _far: Dictionary[Mesh, ArrayMesh] = {}
-
 static func _cellar_mesh(mesh: ArrayMesh) -> ArrayMesh:
 	if not _far.has(mesh):
 		var surfaces: Array = mesh.get("_surfaces")

@@ -4,9 +4,6 @@ extends SideRules
 const ID: String = "the_honest_dipstick"
 const STAGES: Array[String] = ["asked", "looked", "caught", "marked", "known", "given"]
 
-func stages() -> Array[String]:
-	return STAGES
-
 const TANK_L: int = 2000
 const TANK_CM: int = 120
 const CAN_L: int = 100
@@ -19,11 +16,15 @@ const REACH: float = 2.8
 static var _last_farm: int
 static var _last_ms: int
 
+func stages() -> Array[String]:
+	return STAGES
+
 static func litres(x: float) -> float:
 	var chord: float = 1.0 - 2.0 * x
 	return (acos(chord) - 2.0 * chord * sqrt(x * (1.0 - x))) / PI * TANK_L
 
 static func height(mark: int) -> float:
+	if mark == 0: return 0.0
 	var low: float = 0.0
 	var high: float = 1.0
 	for i: int in 32:
@@ -72,7 +73,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		# A friend's correct answer has already turned the page.
 		if _last_farm == farm.get_instance_id() and row.by != who and Time.get_ticks_msec() - _last_ms < PatchQuests.TOGETHER_MS:
 			return PatchQuests.line("together")
-		if stage == "marked" and marks(row) == MARKS: return ""
+		if stage == "marked" and (row.found & (HINT - 1)) == HINT - 1: return ""
 	if talk and stage == "looked": return "" if farm.forage_night() else line("day")
 	if talk and stage == "known": return ""
 	if act == "read":
@@ -89,7 +90,7 @@ func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
 
 func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
 	var said: String = line("book" if thing == 0 else "dip") if thing < 2 else line("pour", thing - 1)
-	if thing < 2 and row.found & 3 == 3:
+	if thing < 2 and (row.found & 3) == 3:
 		row.stage = "looked"
 		said += "\n" + line("looked")
 	elif thing == MARKS + 1:
@@ -154,5 +155,5 @@ static func card(row: Dictionary) -> Dictionary:
 		page.action = &"side_step"
 		page.choices = {"talk": line("give")}
 	elif row.stage == "given":
-		lines.append_array([line("given"), line("roz")])
+		lines.append_array([line("speaker"), line("given"), line("hatch"), line("roz")])
 	return page
