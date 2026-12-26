@@ -103,6 +103,9 @@ func test_two_sets_per_day() -> String:
 		var xp: int = farm.skill_xp("metrology_theory", HOST)
 		if xp != 6 or xp > Forage.KINDS.pebble.xp or farm.false_weights.total != 2:
 			return "A day should pay one striped pebble."
+		var pebble: Dictionary = ZoneDepth.find_in(Forage.current(farm.world_seed), "pebble_0")
+		if pebble.is_empty() or Vector2(pebble.at).length() > Walker.SPEED_MPS * 600 or xp > DataManager.get_record(&"skills","forage_pebble","xp_sources").xp:
+			return "More than a reachable forage pick in ten minutes."
 		if commands.execute(HOST, SOLVE, _args(farm)) != W.SAVED or paid != farm.farm_to_dict():
 			return "Third set paid or lost its receipt."
 		GameClock.elapsed_days -= 1
@@ -125,6 +128,12 @@ func test_save_keeps_shared_count() -> String:
 		farm.put_farm(saved)
 		if farm.false_weights != saved.false_weights:
 			return "Lost a solve."
+		for key: String in ["day","count","neat","today"]:
+			for value: Variant in [null, false, -1, 1000000001, {}, NAN, ["0neat","0neat"], ["1found","0sound","1neat"]]:
+				var corrupt: Dictionary = saved.false_weights.duplicate(true)
+				corrupt.rows[HOST][key] = value
+				if W.valid(corrupt):
+					return "Invalid %s passed" % key
 		var player: String = "player_2"
 		farm.guest_ids["guest"] = player
 		farm.false_weights = W.record(farm.false_weights, player, 0, 1, "sound")
@@ -165,6 +174,8 @@ func test_round_table_stand_and_clearance() -> String:
 		var triangles: int = MoonKit.triangles(table.mesh)
 		if triangles > 3700 or table.mesh.get_surface_count() != 1 or (triangles > previous) != (total in WeightTable.STEPS or total == 0):
 			bad.append("Stand at %d has %d triangles." % [total, triangles])
+		if total == 40:
+			print("Full brass display: %d mesh triangles, %d surface, plus %d text characters." % [triangles, table.mesh.get_surface_count(), table.board.text.length()+table.leaders.text.length()])
 		previous = triangles
 		if table.leaders.visible != (total == 40):
 			bad.append("Sign at %d" % total)
@@ -208,7 +219,9 @@ func test_controls_rollover_and_retry() -> String:
 	tree.root.add_child(hub)
 	var day: float = GameClock.elapsed_days
 	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
+	var places: Dictionary = GameState.player_places.duplicate(true)
 	var who: String = GameState.local_player_id
+	GameState.player_places[who] = [Shuttle.BELT,0]
 	GameState.shuttle_trips[who] = {"moon": Shuttle.BELT, "ends_at": day+2}
 	hub.walker.position = W.TABLE + Vector3.RIGHT*2
 	var errors: Array[String] = []
@@ -233,6 +246,13 @@ func test_controls_rollover_and_retry() -> String:
 	pad.button_index = JOY_BUTTON_X
 	pad.pressed = true
 	ui._input(pad)
+	var scale: float = tree.root.content_scale_factor
+	tree.root.content_scale_factor = GameSettings.TEXT_SIZES.back()
+	await tree.process_frame
+	await tree.process_frame
+	if ui.origin().x < 0 or ui.origin().y < 0:
+		errors.append("Text outside window.")
+	tree.root.content_scale_factor = scale
 	if ui.left != 1 or ui.right != 2:
 		errors.append("Keys or pad.")
 	var click := InputEventMouseButton.new()
@@ -252,17 +272,55 @@ func test_controls_rollover_and_retry() -> String:
 	ui.reply("Too far.")
 	if ui.saved or not ui.message.contains("wasn't saved"):
 		errors.append("Refusal.")
-	ui.reply(FarmCommands.MAYBE_DONE_TEXT)
+	# The host saved the first press, but its reply and patch have not arrived.
+	var remote: Callable = FarmCommands.remote
+	var host: Node = GameState.get_script().new()
+	host.build_registry()
+	host.set_world_seed(GameState.world_seed)
+	host.walkers_node = CoopWalkers.get_script().new()
+	Belt.new()._arrive(host, who)
+	_at(host,2)
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		FarmCommands.guest = false
+		var result: String = host.callv(action,args + [who])
+		FarmCommands.guest = true
+		return null if result == "" else result
+	ui.cursor = 10
+	ui.press()
 	if ui.saved or ui.game != game or not ui.retry:
 		errors.append("Lost proof.")
-	ui.reply(W.SAVED)
-	if not ui.saved:
+	ui.press()
+	if not ui.saved or host.false_weights.get("total") != 1 or host.skill_xp("metrology_theory",who) != 3:
 		errors.append("Retry.")
+	FarmCommands.remote = remote
+	FarmCommands.guest = false
+	host.walkers_node.free()
+	host.free()
+	for leave: String in ["walk","recovery","menu","trip"]:
+		var blocker := Control.new()
+		match leave:
+			"walk": hub.walker.position.x += 4
+			"recovery": GameState.shuttle_trips[who].ends_at -= 0.1
+			"menu":
+				tree.root.add_child(blocker)
+				blocker.add_to_group(QuestsUI.MODAL_GROUP)
+			"trip": GameState.shuttle_trips.erase(who)
+		ui._process(0)
+		if not ui.is_queued_for_deletion():
+			errors.append(leave)
+		ui.free()
+		blocker.free()
+		GameState.shuttle_trips[who] = {"moon": Shuttle.BELT, "ends_at": day+2}
+		hub.walker.position = W.TABLE + Vector3.RIGHT*2
+		hub._open_table()
+		ui = hub.get_node("UI/FalseWeight")
 	GameClock.elapsed_days = floorf(day)+1
 	ui._process(0)
 	if not ui.is_queued_for_deletion():
 		errors.append("06:00")
 	hub.free()
 	GameState.shuttle_trips = trips
+	GameState.player_places = places
 	GameClock.elapsed_days = day
 	return ", ".join(errors)

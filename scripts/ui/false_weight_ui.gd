@@ -3,6 +3,7 @@ extends Control
 
 const W = preload("res://scripts/systems/false_weight.gd")
 const CARD := Vector2(1320, 770)
+const WOOD := Color("936141")
 const GOLD := Color("ffcf67")
 const INK := Color("192537")
 const PAPER := Color("fff1d2")
@@ -51,7 +52,8 @@ func _process(_delta: float) -> void:
 	if day != GameClock.get_day_index():
 		hub._toast("Fresh sets have arrived. Come and try them!")
 		queue_free()
-	elif get_tree().paused or not hub._near_table() or not hub._has_trip() or GameState.shuttle_trips[who].ends_at != end \
+	elif get_tree().paused or not hub._near_table() or not hub._has_trip() or GameState.shuttle_trips.get(who, {}).get("ends_at") != end \
+			or GameState.place_of(who) != Shuttle.BELT or GameState.depth_of(who) != 0 \
 			or QuestsUI.other_panel_open(get_tree(), self) or RoverController.input_blocked:
 		queue_free()
 
@@ -237,7 +239,12 @@ func _draw() -> void:
 		for edge: int in [-1,1]:
 			draw_line(top,center+Vector2.RIGHT*104*edge, PAPER,3,true)
 		draw_colored_polygon([center+Vector2(-110,0),center+Vector2(110,0),center+Vector2(74,25),center+Vector2(-74,25)],GOLD)
-		_text(_numbers(left if side < 0 else right),center.x,center.y-8,28,MINT,158)
+		var weights: PackedStringArray = _numbers(left if side < 0 else right).split(" ",false)
+		for i: int in weights.size():
+			var foot: Vector2 = center + Vector2((i%5 - (mini(5,weights.size()-5*(i/5))-1)*0.5)*32,-31*(i/5))
+			draw_circle(foot-Vector2(0,27),6,GOLD)
+			draw_style_box(ScopeTheme.box(GOLD,WOOD,2,6),Rect2(foot-Vector2(15,25),Vector2(30,25)))
+			_text(weights[i],foot.x,foot.y-5,18,INK,28)
 		_text("LEFT" if side<0 else "RIGHT",center.x,center.y+20,17,INK)
 	draw_circle(Vector2(450,151),19,Color.CORAL)
 	_text("Weighings   %d" % history.size(),1060,127,22,GOLD)
@@ -270,8 +277,6 @@ func _draw() -> void:
 	var labels: Array[String] = ["Weigh","Saved" if saved else ("Send again" if retry else claim),"Start again","Harder set" if n==9 else "Easy set","More results","Close"]
 	for i: int in labels.size():
 		var rect: Rect2 = slot(n+i)
-		var disabled: bool = (i<3 and (saved or sending)) or (i==1 and game.count()!=1) or (i==4 and history.size()<=8)
+		var disabled: bool = (i<3 and (saved or sending)) or (i==0 and game.count()==1) or (i==1 and game.count()!=1) or (i==4 and history.size()<=8)
 		draw_style_box(ScopeTheme.box(Color("304861"),MINT if cursor==n+i else WOOD,5 if cursor==n+i else 1,15),rect)
 		_text(labels[i],rect.get_center().x,727,22,Color.LIGHT_SLATE_GRAY if disabled else PAPER,191)
-
-const WOOD := Color("936141")

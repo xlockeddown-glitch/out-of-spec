@@ -68,7 +68,7 @@ func refresh() -> void:
 		k.lathe(pan, PackedVector2Array([Vector2.ZERO,Vector2(0.36,0.13),Vector2(0.38,0.18),Vector2(0.32,0.18),Vector2(0,0.045)]), BRASS, [BRASS,EDGE,EDGE,WOOD], 12)
 		for i: int in 3:
 			k.rod(end, pan + Vector3.UP*0.16 + Vector3.RIGHT.rotated(Vector3.UP,TAU*i/3)*0.35, 0.017, EDGE, 4)
-	_paint(k, board, Vector3(0.42,3.23,-1.05), 5.65)
+	_paint(k, board, Vector3(0.75,3.35,-0.92), 5.45)
 	k.box(Vector3(-3.9,0.32,0), Vector3(4.4,0.64,1.14), TEAL, 0.22)
 	var total: int = GameState.false_weights.get("total", 0)
 	for i: int in STEPS.size():
@@ -79,8 +79,19 @@ func refresh() -> void:
 		k.can(at, r, r*2.15, BRASS, r*0.2, 12, 0, EDGE)
 		k.can(at + Vector3.UP*r*1.28, r*1.04, 0.17, RIBBONS[i], 0.02, 12)
 		at.y += r*2.15
-		k.frustum(at, r*0.3, r*0.24, r*0.38, WOOD, 8)
-		k.frustum(at + Vector3.UP*r*0.36, r*[0.3,0.68,0.35,0.84,0.5][i], r*[0.56,0.24,0.8,0.72,0.94][i], r*0.56, BRASS, 4+i)
+		var grip: Vector3 = at + Vector3.UP*r*0.65
+		if i < 4:
+			k.frustum(at, r*0.3, r*0.24, r*0.65, WOOD, 8)
+		match i:
+			0: k.ball(grip, r*0.54, BRASS, 7)
+			1: k.frustum(grip, r*0.8, r*0.12, r*0.62, BRASS, 5)
+			2: k.rod(grip - Vector3.RIGHT*r, grip + Vector3.RIGHT*r, r*0.3, BRASS, 7)
+			3: k.frustum(grip, r*0.28, r*0.9, r*0.65, BRASS, 8)
+			4:
+				for side: int in [-1,1]:
+					var corner: Vector3 = grip + Vector3.RIGHT*r*side*0.68
+					k.rod(at + Vector3.RIGHT*r*side*0.5, corner, 0.09, BRASS, 6)
+					k.rod(corner, grip + Vector3.UP*r*0.65, 0.09, EDGE, 6)
 	leaders.visible = total >= STEPS.back()
 	if leaders.visible:
 		var rows: Dictionary = GameState.false_weights.rows
@@ -90,5 +101,5 @@ func refresh() -> void:
 		for who: String in ids.slice(0,3):
 			names.append(CoopUI.player_name(who))
 		leaders.text = "\n".join(names)
-		_paint(k, leaders, Vector3(-4.45,3.34,-0.56), 5.25)
+		_paint(k, leaders, Vector3(-4.9,3.34,-0.48), 5.5)
 	mesh = k.finish()
