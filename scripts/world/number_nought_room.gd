@@ -55,7 +55,7 @@ func refresh(farm: Node = GameState) -> void:
 	if has_node("Rule"): get_node("Rule").free()
 	if count >= 0:
 		RoundKit.node(self, "Rule", "wax_rule_%d" % count, DipstickProps.rule.bind(count),
-			get_node("Scenery/Tank").position + Vector3(-1.05, 0, 0.55))
+			get_node("Scenery/Tank").position + Vector3(-1.99, 0, 0.54))
 
 func _show_tape(tape: MeshInstance3D) -> void:
 	tape.visible = (GameState.side_state[P.ID].found & 48) == 48

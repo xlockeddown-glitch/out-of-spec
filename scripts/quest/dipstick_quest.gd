@@ -14,7 +14,7 @@ const POUR_L: int = 2 * CAN_L
 const MARKS: int = TANK_L / (2 * POUR_L)
 const QUARTER: float = 0.25
 const HINT: int = 1 << 7
-const PATCH := Vector2(-85.6, 80)
+const PATCH := Vector2(-87.2, 81.4)
 const REACH: float = 2.8
 static var _last_farm: int
 static var _last_ms: int
@@ -41,7 +41,7 @@ static func line(key: String, mark: int = 0) -> String:
 		"gap": SP811.integer(even - actual), "upper": SP811.integer(roundi(litres(1 - QUARTER))),
 		"upper_even": SP811.integer(TANK_L - even), "across": SP811.integer(TANK_CM),
 		"height": SP811.number(height(mark), 1) if mark else SP811.number(TANK_CM * QUARTER, 0),
-		"litres": SP811.integer(mark * POUR_L), "can": SP811.integer(CAN_L)})
+		"liters": SP811.integer(mark * POUR_L), "can": SP811.integer(CAN_L)})
 
 static func marks(row: Dictionary) -> int:
 	var count: int = 0

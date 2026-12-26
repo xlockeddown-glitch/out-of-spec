@@ -324,7 +324,7 @@
       "caught": "It's Edda. She has a jar of her own wax, and she's tipping it *in*.",
       "eyes": "Forty years I've read a stick. I thought it was my eyes. I'd rather it was thieves.",
       "empty": "Roz has pumped the tank empty for you. Pour in measured cans, and mark a blank stick each time.",
-      "pour": "{litres} L in. The wax is {height} cm up. You cut a mark.",
+      "pour": "{liters} L in. The wax is {height} cm up. You cut a mark.",
       "marked": "The marks start far apart, and crowd together toward the middle.",
       "question": "How much does the tank really hold a quarter of the way up, at {height} cm?",
       "even": "That's what the even marks say. Look at yours: where is {height} cm?",

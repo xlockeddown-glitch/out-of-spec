@@ -38,18 +38,19 @@ static func visitor(parent: Node3D, where: String) -> void:
 	var edda := figure(parent, where)
 	for part: MeshInstance3D in edda.find_children("*", "MeshInstance3D", true, false):
 		if part.mesh is ArrayMesh: part.mesh = _cellar_mesh(part.mesh)
-	edda.position = Vector3(-1.28, 0, -0.34)
-	edda.rotation.y = -PI / 2
+	edda.position = Vector3(-1.37, 0, 0.22)
+	edda.rotation.y = -PI / 6
 	if where != "jar":
+		edda.position = Vector3(-1.57, 0, 0.34)
 		edda.rotation.y = ClaimPatch.yaw_for(ClaimPatch.FACE_VIEW_DEG)
 		return
 	var hand := edda.find_child("Dipstick", true, false) as Node3D
 	if hand == null: return
 	var arm: Node3D = hand.get_parent()
-	arm.rotation.x = 1.3
+	arm.rotation.x = 1.48
 	var grip: Vector3 = edda.transform * edda._body.transform * edda._upper.transform * arm.transform * hand.position
 	var jar := Art._group(parent, "Jar", grip + Vector3.UP * 0.11)
-	jar.rotation.z = deg_to_rad(-115)
+	jar.rotation_degrees = Vector3(0, 32, -112)
 	Art.drum(jar, Vector3.ZERO, 0.13, 0.31, HONEY)
 	Art.drum(jar, Vector3.UP * 0.15, 0.11, 0.06, Art.CREAM)
 	Art.drum(jar, Vector3.DOWN * 0.1, 0.135, 0.047, Art.TEAL)
