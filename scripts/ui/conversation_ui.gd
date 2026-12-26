@@ -14,9 +14,13 @@ var _status: Label
 var _speaker: Label
 var _place: Label
 var _dirty: bool = false
+var _mouse_down: bool = false
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _actions: GridContainer
+var _detail: Label
+const BADGES := {"": "?", "liked": "+", "neutral": "=", "disliked": "−"}
+const OPINIONS := {"": "Not tried yet", "liked": "Liked", "neutral": "Neutral", "disliked": "Disliked"}
 var _back_slot: HBoxContainer
 var _close_button: Button
 var _choices: Array[Button] = []
@@ -125,6 +129,7 @@ func _ready() -> void:
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(shade)
 	_panel = PaperPanel.new(_character.role)
+	_panel.title.size.x = 430
 	shade.add_child(_panel)
 	_status = PaperPanel.label("", 20)
 	_status.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -142,7 +147,9 @@ func _ready() -> void:
 	_portrait.show_person(npc_id, _character.name)
 	_speaker = PaperPanel.label(_character.name, 26)
 	_speaker.add_theme_font_override(&"font", NotebookUI.hand_font())
+	_speaker.size.x = 204
 	_place = PaperPanel.label(_where(), 20, PaperPanel.STAMP)
+	_place.size.x = 204
 	for line: Label in [_speaker, _place]:
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(line)
@@ -157,12 +164,16 @@ func _ready() -> void:
 	column.add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows.add_theme_constant_override(&"separation", 8)
+	_rows.add_theme_constant_override(&"separation", 5)
 	_scroll.add_child(_rows)
 	_actions = GridContainer.new()
 	_actions.add_theme_constant_override(&"h_separation", 12)
 	_actions.add_theme_constant_override(&"v_separation", 10)
 	column.add_child(_actions)
+	_detail = PaperPanel.label("", 20)
+	_detail.size.x = 450
+	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_detail)
 	_close_button = _button("Goodbye", close)
 	_close_button.custom_minimum_size.x = 150
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -177,6 +188,7 @@ func _ready() -> void:
 	footer.add_child(_close_button)
 	_face_in_dome = npc_id == "lin" and GameState.beside_in_dome(npc_id, GameState.local_player_id)
 	get_viewport().size_changed.connect(_fit)
+	_panel.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
 	GameState.farm_loaded.connect(close)
 	GameState.npc_moods_changed.connect(_changed)
 	GameState.quests_changed.connect(_changed)
@@ -221,7 +233,7 @@ func _where() -> String:
 func _fit() -> void:
 	var extent: Vector2 = get_viewport().get_visible_rect().size
 	extent.x *= FieldPhoneHUD.left_anchor(extent)
-	_panel.size = Vector2(820, 510).min(extent - Vector2(24, 24))
+	_panel.size = Vector2(820, 524).min(extent - Vector2(24, 24))
 	_panel.position = ((extent - _panel.size) * 0.5).floor()
 
 
@@ -283,7 +295,7 @@ func close() -> void:
 
 func _process(delta: float) -> void:
 	# A farm signal between mouse down and up must leave the pressed button in place.
-	if _dirty and not _busy and not _stops.any(func(key: Button) -> bool: return key.is_pressed()):
+	if _dirty and not _busy and not _mouse_down:
 		_refresh()
 	if PlaytestNotes.is_open():
 		_note_was_open = true
@@ -381,6 +393,8 @@ func _label(line: String, color: Color, font_size: int) -> Label:
 		return null
 	var size: int = maxi(font_size, 24 if color == PaperPanel.INK else 20)
 	var label: Label = PaperPanel.label(PlayerText.glue(line), size, color)
+	label.add_theme_font_override(&"font", NotebookUI.hand_font())
+	label.size.x = 450
 	_rows.add_child(label)
 	return label
 
@@ -394,7 +408,9 @@ func _story(line: String, live: bool = true) -> void:
 
 
 func _button(line: String, action: Callable) -> Button:
-	return PaperPanel.button(line, action)
+	var button: Button = PaperPanel.button(line, action)
+	button.size.x = 225
+	return button
 
 
 ## What this player can give today: [{ "id", "name", "count", "dish" }], the bin's crops in the
@@ -426,8 +442,8 @@ func _draw_gifts(gifts: Array[Dictionary]) -> void:
 		var known: String = NpcMoods.gift_known(GameState, npc_id, item["id"], GameState.local_player_id)
 		if known != "":
 			line += " (%s)" % { "liked": "they liked this", "neutral": "they were polite about this", "disliked": "they did not like this" }[known]
-		_add_action(line, _give.bind(item["id"]), NpcMoods.gift_reply(npc_id, item["id"]))
-		_stops[-1].set_meta(&"item", item["id"])
+		var key: Button = _add_action(line, _give.bind(item.id), NpcMoods.gift_reply(npc_id, item.id))
+		_tile(key, item.id, item.name, item.count, known, &"pot" if item.dish else &"block")
 
 
 func _turn(page: String) -> String:
@@ -453,8 +469,69 @@ func _draw_bedding() -> void:
 func _draw_show(items: Dictionary, own: Dictionary) -> void:
 	_label("Show a page. You aren't giving anything away.", PaperPanel.STAMP, 22)
 	for key: String in items:
-		_add_action(items[key], _show_page.bind(key), ShowAndTell.reply(npc_id, key, own))
-		_stops[-1].set_meta(&"item", key)
+		var button: Button = _add_action(items[key], _show_page.bind(key), ShowAndTell.reply(npc_id, key, own))
+		var known: String = ""
+		if own.get("shown", {}).has(key):
+			known = "liked" if DataManager.get_value(ShowAndTell.TABLE, npc_id + "/favorite") == key else "neutral"
+		var page := StringName(key.get_slice(":", 0))
+		_tile(button, key, items[key], 1, known, NotebookUI.STICKERS[page][0])
+
+
+func _tile(key: Button, id: String, title: String, count: int, known: String, kind: StringName) -> void:
+	key.set_meta(&"item", id)
+	key.set_meta(&"known", known)
+	key.set_meta(&"kind", kind)
+	key.set_meta(&"count", count)
+	var note: String = OPINIONS[known]
+	if _picking_show and known == "neutral":
+		note = "Shown before"
+	key.tooltip_text = key.text
+	key.set_meta(&"detail", "%s · %s" % [title, note])
+
+
+## Only the four items on the current page need pictures. Keep the full button
+## name for screen readers and draw the number, count and stamp around the art.
+func _picture(key: Button, number: int) -> void:
+	var id: String = key.get_meta(&"item")
+	key.autowrap_mode = TextServer.AUTOWRAP_OFF
+	key.clip_text = true
+	key.custom_minimum_size.y = 108
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_disabled_color"]:
+		key.add_theme_color_override(state, Color.TRANSPARENT)
+	var path: String = "res://assets/icons/%s.png" % id
+	var art: Control
+	if _picking_gift and ResourceLoader.exists(path):
+		var image := TextureRect.new()
+		image.texture = load(path) as Texture2D
+		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art = image
+	else:
+		art = NotebookSticker.new(key.get_meta(&"kind"), true, id, 60)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key.add_child(art)
+	art.size = Vector2(60, 60)
+	art.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+	art.position.y -= 8
+	var number_tag: Label = PaperPanel.label(str(number), 18)
+	var badge: Label = PaperPanel.label(BADGES[key.get_meta(&"known")], 24, PaperPanel.STAMP)
+	badge.name = "Badge"
+	var count: Label = PaperPanel.label(SP811.integer(key.get_meta(&"count")), 20)
+	for tag: Label in [number_tag, badge, count]:
+		tag.autowrap_mode = TextServer.AUTOWRAP_OFF
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		key.add_child(tag)
+	number_tag.position = Vector2(7, 3)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	badge.position.x -= 7
+	count.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	count.position.y -= 4
+	key.focus_entered.connect(_describe.bind(key))
+	key.mouse_entered.connect(_describe.bind(key))
+
+
+func _describe(key: Button) -> void:
+	_detail.text = key.get_meta(&"detail")
 
 
 func _show_page(key: String) -> String:
@@ -487,6 +564,7 @@ func _refresh() -> void:
 	var focus_index: int = PadPlace.button_index(_stops, focused)
 	var on_item: String = focused.get_meta(&"item", "") if focus_index >= 0 else ""
 	var on_stop: String = focused.get_meta(&"stop", "") if focus_index >= 0 else ""
+	_detail.hide()
 	_open_button = null
 	for box: Container in [_rows, _actions, _back_slot, _lake_slot]:
 		if box != null:
@@ -529,6 +607,13 @@ func _refresh() -> void:
 	var gifts: Array[Dictionary] = _gifts()
 	if _picking_gift and gifts.is_empty():
 		_path.clear()
+	elif _picking_gift and on_item != "" and _return_to == "":
+		# The item can change pages when a friend takes something earlier in the bin.
+		var index: int = gifts.find_custom(func(item: Dictionary) -> bool: return item.id == on_item)
+		if index >= 0:
+			_path.resize(_path.find(GIFT) + 1)
+			for page: int in floori(index / 4.0):
+				_path.append(MORE)
 	var friendship: int = int(bond["friendship"])
 	_status.text = "%s     Friendship %d / 100" % [mood.label, friendship]
 	if _path.is_empty():
@@ -640,9 +725,11 @@ func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void
 		_story(DownstreamCase.now_line(GameState), DownstreamCase.next_mark(GameState) != "")
 	if npc_id == Hullabaloo.BUNTING:
 		_story(CurioCase.announcement(GameState.world_seed, day, true), false)
-	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
+	# Before the first stage, an empty lookup would print the whole list of lines.
+	var stage: String = HullabalooCase.stage(GameState.hullabaloo_state)
+	if npc_id in Hullabaloo.PEOPLE and stage != "" and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
 		_story(HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id),
-				HullabalooCase.stage(GameState.hullabaloo_state) != "shelved")
+				stage != "shelved")
 	if LoudCase.open(GameState):
 		_story(LoudCase.talk_line(GameState.hullabaloo_state, npc_id))
 	if KnobCase.open(GameState):
@@ -807,19 +894,20 @@ func _paginate() -> bool:
 	var open: Button = _open_button
 	if open != null:
 		items.erase(open)
-	var sub: bool = _picking_gift or _picking_show or BED in _path
+	var grid: bool = _picking_gift or _picking_show
+	var sub: bool = grid or BED in _path
 	var depth: int = 0
 	for page: String in _path:
 		depth = depth + 1 if page == MORE else 0
 	var start: int = 0
 	var limit: int = 5 if sub else 4 - int(open != null)
 	for level: int in depth:
-		if items.size() - start <= limit:
+		if items.size() - start <= (4 if grid else limit):
 			start = items.size()
 			break
 		start += _take(items, start, limit - 1)
 		limit = 5
-	var more: bool = items.size() - start > limit
+	var more: bool = items.size() - start > (4 if grid else limit)
 	var keep: int = _take(items, start, limit - 1) if more else items.size() - start
 	for i: int in items.size():
 		if i >= start and i < start + keep:
@@ -838,16 +926,27 @@ func _paginate() -> bool:
 	if not _path.is_empty():
 		_add_action(BACK, _turn.bind(BACK), "", true)
 	_actions.columns = 2 if _choices.size() > 2 else 1
-	if not _choices.is_empty():
+	if grid:
+		_actions.columns = 4
+		_detail.show()
+		_describe(_choices[0])
+	elif not _choices.is_empty():
 		PaperPanel.set_primary(_choices[0], true)
 	for i: int in _stops.size():
 		var button: Button = _stops[i]
 		if i < mini(4, _choices.size()):
 			button.text = "%d. %s" % [i + 1, button.text]
-		if button.get_meta(&"stop") == BACK:
+		if button.get_meta(&"stop") == BACK or (grid and button.get_meta(&"stop") == MORE):
 			_back_slot.add_child(button)
 		else:
 			_actions.add_child(button)
+			if grid:
+				_picture(button, i + 1)
+	if grid:
+		while _actions.get_child_count() < 4:
+			var gap := Control.new()
+			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_actions.add_child(gap)
 	if open != null:
 		_lake_slot.add_child(open)
 		_stops.append(open)  # Always one step up from Close.
@@ -884,6 +983,8 @@ func _act(ask: Callable, reply: String, turn: bool = false) -> void:
 ## Consume keyboard and pad events before the phone, pause menu or world see them.
 ## Mouse events use the full-screen GUI shade and normal button signals.
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_mouse_down = event.pressed
 	# A playtest note over the talk takes every key; F11 is the note's own key.
 	if PlaytestNotes.is_typing() or PlaytestNotes.is_open():
 		return
