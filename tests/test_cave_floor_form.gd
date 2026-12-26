@@ -103,6 +103,8 @@ const FITTINGS: Dictionary[String, Array] = {
 		["drum", Vector3(-0.45, 0.8, 1.85), Vector3(1.6, 1.6, 1.6)],
 	],
 	"number_nought": [
+		["box", Vector3(10, 0.8, -3), Vector3(1.8, 1.6, 1.28)],
+		["box", Vector3(11.41, 0.8, -3), Vector3(1, 1.6, 1.24)],
 		["box", Vector3(9, 0.8, 5), Vector3(4, 1.6, 4)],
 	],
 	"relay_hut": [

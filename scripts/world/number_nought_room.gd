@@ -20,6 +20,10 @@ static func build(scene: WalkAreaScene) -> void:
 	room.add_child(_fixed_scenery(scene.area))
 	for spot: String in N.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), P.line("see_" + spot)]
+		if spot == "tank":
+			var click := scene._click(scene.area.cell_to_world(N.CELLS.tank), hint, room._open.bind(scene), "nought:tank", true)
+			click.position.z -= 0.8
+			continue
 		var use: Callable = scene._toast.bind(P.line(spot))
 		if spot in ["mark", "tip"]:
 			use = SideCardUI.open_for.bind(scene, P.ID, P.card.bind(spot))
@@ -78,6 +82,11 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	art.ball(Vector3(0.58, 0.12, 0.4), JAM)
 	_wood(root, area, art)
 	_drum(root, art)
+	var tank := Art._group(root, "Tank", area.cell_to_world(N.CELLS.tank) + Vector3.FORWARD)
+	art.frame = RoundKit.pose(tank.position)
+	DipstickProps.tank(art)
+	Art.solid_box(tank, 1.8, 1.28)
+	Art.solid_box(Art._group(tank, "Book", Vector3(1.41, 0, 0)), 1.0, 1.24)
 	var solid := MeshInstance3D.new()
 	solid.name = "Solid"
 	solid.mesh = art.mesh()
@@ -123,3 +132,49 @@ static func _drum(root: Node3D, art: Fittings) -> void:
 		var foot := Vector3(-3, 0.305 + i * 0.16, 1)
 		art.can(0.07, 0.07, 0.19, Art.STEEL if i & 1 else Art.INK, foot, Vector3.ZERO, 8, 0.018)
 	art.can(0.68, 0.68, 0.25, Art.WOOD, Vector3(-3, -0.025, 1))
+
+func _open(scene: WalkAreaScene) -> void:
+	if QuestsUI.other_panel_open(scene.get_tree()): return
+	if GameState.side_state[D.ID].stage in ["", "given"]:
+		scene._toast(P.line("see_tank"))
+		return
+	var page := TankCard.new()
+	page.quest = D.ID
+	page.describe = D.card
+	scene.add_child(page)
+
+class TankCard extends SideCardUI:
+	func _ready() -> void:
+		super()
+		GameState.farm_loaded.connect(_loaded)
+		_pictures = EndView.new()
+		_lines.get_parent().add_child(_pictures)
+		_lines.get_parent().move_child(_pictures, _actions.get_index())
+		GameState.side_changed.connect(_pictures.queue_redraw)
+
+class EndView extends SideCardUI.Pictures:
+	func _ready() -> void:
+		custom_minimum_size.y = 140
+		set_process(false)
+
+	func _draw() -> void:
+		var row: Dictionary = GameState.side_state[D.ID]
+		var count: int = D.marks(row)
+		var old: bool = row.stage in ["asked", "looked"]
+		var level: float = D.QUARTER if old else D.height(count) / D.TANK_CM
+		var center := Vector2(size.x / 2 - 20, 70)
+		var radius: float = 60.0
+		draw_circle(center, radius + 5, Art.STEEL, true, -1, true)
+		draw_circle(center, radius, ScopeTheme.ENAMEL_TOP, true, -1, true)
+		if level > 0 and (not old or row.found & 2):
+			var angle: float = acos(1 - 2 * level)
+			var wax := PackedVector2Array()
+			for i: int in 49:
+				wax.append(center + Vector2.DOWN.rotated(angle * (i / 24.0 - 1)) * radius)
+			draw_colored_polygon(wax, DipstickProps.HONEY)
+		var foot := center + Vector2(radius + 30, radius)
+		draw_line(foot, foot + Vector2.UP * radius * 2, Art.WOOD, 9)
+		for i: int in range(1, (4 if old else count) + 1):
+			var fraction: float = i * D.QUARTER if old else D.height(i) / D.TANK_CM
+			var at := foot + Vector2.UP * fraction * radius * 2
+			draw_line(at - Vector2.RIGHT * 9, at + Vector2.RIGHT * 9, ScopeTheme.INK, 3)

@@ -21,7 +21,7 @@ static var _last_ms: int
 
 static func litres(x: float) -> float:
 	var chord: float = 1.0 - 2.0 * x
-	return TANK_L * (acos(chord) - 2.0 * chord * sqrt(x * (1.0 - x))) / PI
+	return (acos(chord) - 2.0 * chord * sqrt(x * (1.0 - x))) / PI * TANK_L
 
 static func height(mark: int) -> float:
 	var low: float = 0.0
@@ -124,3 +124,35 @@ static func wanted(farm: Node, who: String, other: Dictionary) -> Dictionary:
 	if distance > REACH or distance >= at.distance_to(ClaimCase.ROZ_AT): return other
 	if other and distance >= at.distance_to(other.at): return other
 	return {"at": PATCH, "job": "edda", "verb": line("talk")}
+
+static func card(row: Dictionary) -> Dictionary:
+	var lines: Array[String] = []
+	var page: Dictionary = {"title": line("title"), "lines": lines, "again": line("again")}
+	if row.stage in ["asked", "looked"]:
+		page.choices = {}
+		page.action = &"side_read"
+		for i: int in 2:
+			if row.found & (1 << i): lines.append(line("book" if i == 0 else "dip"))
+			else: page.choices[i] = line("read" if i == 0 else "measure")
+		if row.stage == "looked":
+			lines.append(line("looked"))
+			page.action = &"side_step"
+			page.choices = {"talk": line("visit")}
+	elif row.stage in ["caught", "marked"]:
+		var count: int = marks(row)
+		if row.stage == "caught":
+			if count == 0: lines.append_array([line("caught"), line("eyes"), line("empty")])
+			page.action = &"side_read"
+			page.choices = {count + 2: line("fill")}
+		for i: int in range(1, count + 1): lines.append(line("pour", i))
+		if row.stage == "marked":
+			lines.append_array([line("marked"), line("question")])
+			page.unit = "L"
+			if row.found & HINT: lines.append(hint(row.value))
+	elif row.stage == "known":
+		lines.append_array([line("known"), line("half")])
+		page.action = &"side_step"
+		page.choices = {"talk": line("give")}
+	elif row.stage == "given":
+		lines.append_array([line("given"), line("roz")])
+	return page
