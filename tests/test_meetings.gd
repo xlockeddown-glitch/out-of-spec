@@ -396,6 +396,8 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 			return pass_problem
 	for id: String in ["file_0", "chicks_0", "night_rabbits_0"]:
 		var wait_problem := _long_wait(farm, view, ZoneDepth.find_in({"finds": view.groups}, id))
+		if wait_problem == "":
+			wait_problem = _circled(farm, view, ZoneDepth.find_in({"finds": view.groups}, id))
 		if wait_problem != "":
 			return "%s: %s" % [id, wait_problem]
 	var change := await _day_change(world, view)
@@ -438,6 +440,9 @@ func _prompt_beside_rover_and_ping(world: World, farm: Node, view: MeetingsView,
 	view._last = Vector2.INF
 	await world._park(farm, spot + Vector2(4, 0))
 	await world._stand(spot + Vector2(0, 1.5))
+	# The walker follows its place on the physics step, which a fast machine can run less often than a frame.
+	for i: int in 2:
+		await view.get_tree().physics_frame
 	if not farm._walkers.rover_in_reach() or not farm.verb_target().has("meeting"):
 		return "A parked rover took E from the goat: %s" % farm.verb_target()
 	if not farm.walker_caption().ends_with(FarmWalkers.GET_IN_CAPTION):
@@ -549,6 +554,61 @@ func _long_wait(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 		problem = "They hang %.2f m up while someone waits." % highest
 	if problem == "" and m.paused != 0.0:
 		problem = "Still %.1f minutes behind the clock after everyone left." % m.paused
+	GameClock.elapsed_days = began
+	CoopWalkers.out["player_1"] = out
+	m.prev = -1.0
+	m.paused = 0.0
+	return problem
+
+
+## A car parks close, drives two and a half laps round the group and leaves. Nobody floats beside it or whirls after it.
+func _circled(farm: Node, view: MeetingsView, m: Dictionary) -> String:
+	var home: Vector2 = m.at
+	var began := GameClock.elapsed_days
+	var out: Array = CoopWalkers.out["player_1"]
+	var far := home + Vector2(0, 40)
+	CoopWalkers.out["player_1"] = [far.x, 0.0, far.y, 0.0, 0.0]
+	var cars: Array[RoverController] = [farm._rover]
+	m.shown = 1.0
+	m.prev = -1.0
+	m.paused = 0.0
+	var before: Array[Vector2] = []
+	var problem := ""
+	var swept := 0.0
+	for step: int in 3000:
+		GameClock.elapsed_days += 0.05 / 1440.0
+		# In to 5.7 m, parked, round at 6 m/s, then straight off.
+		var gap := maxf(5.7, 12.0 - step * 0.1) + maxf(0, step - 1700) * 0.1
+		var lap := clampf(step - 400, 0, 933) / 933.0 * TAU * 2.5
+		var place := home + Vector2.from_angle(lap) * gap
+		farm._rover.global_transform = Transform3D(Basis(Vector3.UP, -lap), ForageView._ground(place) + Vector3.UP * 0.4)
+		view._pose(m, far, cars, 0.016)
+		for i: int in m.poses.size():
+			var at := Vector2(m.poses[i].origin.x, m.poses[i].origin.z)
+			if i < before.size():
+				var moved := at.distance_to(before[i])
+				if moved > 0.3:
+					problem = "%d moved %.2f m in one frame at step %d of the car's loop." % [i, moved, step]
+				if i == 0 and step >= 1700 and step < 1800:
+					swept += moved
+				before[i] = at
+			else:
+				before.append(at)
+			var high: float = m.poses[i].origin.y - ForageView._ground(at).y
+			var parked := step > 200 and step < 400 or step > 1500 and step < 1700
+			if parked and not m.has("stone") and high > 0.02:
+				problem = "%d hangs %.2f m up beside a parked car." % [i, high]
+		if problem != "":
+			break
+	if problem == "" and swept > 10:
+		problem = "Swept %.1f m round its home as the car left." % swept
+	if problem == "" and Meetings.KINDS[m.kind].radius > 0:
+		# A guest's clock may step back a little while the group is still catching up.
+		m.paused = 5.0
+		GameClock.elapsed_days -= 0.02 / 1440.0
+		view._pose(m, far, cars, 0.016)
+		if m.paused < 4.9:
+			problem = "A clock stepping back dropped the catch-up to %.1f." % m.paused
 	GameClock.elapsed_days = began
 	CoopWalkers.out["player_1"] = out
 	m.prev = -1.0
