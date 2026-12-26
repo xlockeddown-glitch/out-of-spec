@@ -5,6 +5,7 @@
     "_note": "[PLACEHOLDER] The queue's numbers (QuestQueue). new_a_morning: new quests a morning at most. full_at: with this many open the queue stands still. full_wait_days: a farm that stays full still gets the next one this many days after the last.",
     "new_a_morning": 2, "full_at": 5, "full_wait_days": 3
   },
+  "_forage_note": "[PLACEHOLDER] Paw prints, burrow heap and dew pearl names, hours, prizes, training, ask amounts and time to finish.",
   "_pets_note": "[PLACEHOLDER] Taming gate and goal count. The words were finished by slice 676.",
   "quests": [
     {
@@ -428,6 +429,28 @@
           "check": "counter", "counter": "forage_frost", "whose": "farm" }
       ],
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/rill/quests/daily_rill_frost_done" }
+    },
+    {
+      "id": "daily_lin_tracks", "kind": "daily", "giver": "lin", "title": "Little Feet", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "finds_lying", "kind": "heap" },
+      "offer_line": "npcs/lin/quests/daily_lin_tracks_offer",
+      "steps": [
+        { "id": "tracks", "text": "Follow the paw prints out past the fence and search the burrow heap.",
+          "check": "counter", "counter": "forage_heap", "whose": "farm" }
+      ],
+      "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/lin/quests/daily_lin_tracks_done" }
+    },
+    {
+      "id": "daily_rill_dew", "kind": "daily", "giver": "rill", "title": "A Very Small Pond", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "finds_lying", "kind": "dew", "at_least": 2 },
+      "offer_line": "npcs/rill/quests/daily_rill_dew_offer",
+      "steps": [
+        { "id": "dew", "text": "Pick up two dew pearls on the farm before they dry.",
+          "check": "counter", "counter": "forage_dew", "whose": "farm", "at_least": 2 }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/rill/quests/daily_rill_dew_done" }
     },
     {
       "id": "daily_orin_doors", "kind": "daily", "giver": "orin", "title": "Count Them Again", "scope": "player",
