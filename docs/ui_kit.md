@@ -8,7 +8,7 @@ Check before every push:
 python tools/check_copy_and_ui.py
 ```
 
-It counts raw colors and old style helpers per file in `scripts/ui/`. What was there before is listed in `tools/copy_ui_baseline.json`; only an increase fails. After a cleanup, lower the list with `--write-baseline`. Never use that to let new problems in.
+It counts raw colors and old style helpers per file in `scripts/ui/`. What was there before is listed in `tools/copy_ui_baseline.json`; an increase fails, and so does a list longer than what is left. After a cleanup, run it with `--lower-baseline`, which never lets a new problem in. `--write-baseline` allows everything there is: use it only after merging branches, and read what it prints.
 
 The rest of this page is for the builder and the reviewer to check by eye.
 
@@ -31,7 +31,7 @@ Every screen uses one of two looks. Don't make a third.
 1. **At most 5 main actions at once.** CLOSE and tabs don't count. Put the rest behind DETAILS or on the next page.
 2. **No raw colors.** No `Color("#...")`, `Color(0.1, ...)` or `Color8()` in `scripts/ui/`, except in the files that own a look. Add a named color there if one is missing.
 3. **No new uses of `PlanBoardUI` or `SkillsUI` style helpers.** Use `FieldPanel` and `ScopeTheme`.
-4. **A gray button says why.** Use `FieldPanel.says_why(button)` or a short chip such as "Needs Lab 12".
+4. **A gray button says why.** Put the reason in its text ("Needs Lab 12") and call `FieldPanel.says_why(button)`, which keeps that text readable while the button is off.
 5. **Think twice before adding a `*_ui.gd` file for a story episode.** Talking, choosing, giving and showing belong in `ConversationUI`, with the words in `data/`. Shared widgets for comparing two things, setting a dial and stamping a clue are planned. Until they exist, a story that needs one of those may have its own screen, built from `FieldPanel` parts.
 6. **Color is never the only sign.** Pair it with a word or a shape.
 7. **It fits at the largest text size** on a small window, and long lists scroll.
