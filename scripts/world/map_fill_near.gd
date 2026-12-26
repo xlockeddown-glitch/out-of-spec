@@ -656,6 +656,8 @@ static func rolled_layout(world_seed: int) -> Array[Dictionary]:
 
 # Immutable geometry and the natural height field are common to every farm.
 static var _models: Dictionary[StringName, Mesh] = {}
+## Keep the drawn layout for inspection without rolling or filtering it again.
+var pieces: Array[Dictionary] = []
 var _batches: Array[MultiMesh] = []
 var _members: Array[Array] = []
 var _patch_data: Dictionary[int, Color] = {}
@@ -707,7 +709,7 @@ func build(world_seed: int) -> void:
 			loaded[kind] = ResourceLoader.load(path, "PackedScene") as PackedScene
 	var scatter := get_node_or_null("../SurfaceScatter") as SurfaceScatter if get_parent() else null
 	_prepare(world_seed, scatter)
-	var pieces := layout(world_seed)
+	pieces = layout(world_seed)
 	for kind: StringName in pending:
 		loaded[kind] = ResourceLoader.load_threaded_get(pending[kind]) as PackedScene
 	for kind: StringName in loaded:
