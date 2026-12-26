@@ -17,6 +17,7 @@ const RULES: Dictionary = {
 	"the_goat_ate_the_small_print": preload("res://scripts/quest/goat_print.gd"),
 	"the_well_that_wandered": preload("res://scripts/quest/patch_quests.gd"),
 	"the_tray_that_stood_still": preload("res://scripts/quest/tray_quest.gd"),
+	"soup_for_a_spider": preload("res://scripts/quest/soup_quest.gd"),
 	"a_small_cloud": preload("res://scripts/quest/yard_quests.gd"),
 	"seven_watches": preload("res://scripts/quest/watches_quest.gd"),
 	"colder_said_the_robot": preload("res://scripts/quest/gallery_quests.gd"),
