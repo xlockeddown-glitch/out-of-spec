@@ -627,7 +627,10 @@ func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:
 			var verb: String = "Dip the tank" if dip else "Calibrate fuel gauge"
 			if action in preload("res://tests/test_farm_commands.gd").NO_SCREEN_YET or action not in menu or action not in ControlsGuideUI.listed_actions():
 				problem = "%s must have a screen, a menu entry and a guide entry." % action
-			if not prompt.visible or prompt.text != VerbPrompt.text_for(verb, action):
+			var expected: String = VerbPrompt.text_for(verb, action)
+			if farm and not dip:
+				expected += "  +1 more"
+			if not prompt.visible or prompt.text != expected:
 				problem = "%s should prompt for %s, got '%s'." % [file, verb, prompt.text]
 			if Controls.menu_name(action) != verb.to_upper():
 				problem = "%s must name the same verb in the pad menu." % action

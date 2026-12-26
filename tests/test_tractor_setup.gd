@@ -180,17 +180,19 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 		if farm._setup_prompt.visible or _press(farm) != null:
 			return "Wrong owner."
 		GameState.rover_owners[TRACTOR] = HOST
+		var now: int = Time.get_ticks_msec()
 		for dipped: bool in [false, true]:
 			errand._stand(farm, Vector3(-22.0 if dipped else -18.0, 0.05, 0.0))
 			farm._dipped_rover = TRACTOR if dipped else ""
-			farm._update_verb_prompt(0)
+			farm._update_verb_prompt(now)
 			var extra: VerbPrompt = farm._calibrate_prompt if dipped else farm._dip_prompt
 			if not farm._verb_prompt.visible or not extra.visible or farm._setup_prompt.visible or farm._fuel_prompt.visible or farm._calibrate_prompt.visible != dipped:
 				return "Expected just the main verb and the next gauge step."
-			farm._update_verb_prompt(1500)
+			now += 1500
+			farm._update_verb_prompt(now)
 			for target: Dictionary in [farm._setup_target(), farm.event_fuel_target(), RoverFuel.gauge_verb(GameState.fuel_gauge_target(), &"dip_fuel_tank")]:
 				if not extra.text.contains(VerbPrompt.text_for(target.verb, target.action)) or extra.get_rect().intersects(farm._verb_prompt.get_rect()):
-					return "Folded list lost " + target.verb
+					return "Folded list lost %s in %s" % [target.verb, extra.text]
 			if dipped and farm.verb_target().get("action") != &"get_out_in":
 				return "Getting in disappeared beside the tractor."
 			if not dipped and (farm.verb_target().verb != FarmPumpUI.VERB or not FarmWalkers.GET_IN_CAPTION in farm.walker_caption()):
@@ -199,7 +201,7 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 		var camera: Camera3D = farm._world_camera
 		var home: Transform3D = camera.global_transform
 		camera.global_position += camera.global_basis.y * camera.size
-		farm._update_verb_prompt(1600)
+		farm._update_verb_prompt(now + 100)
 		if not farm._calibrate_prompt.visible or not farm._verb_prompt.visible or farm._calibrate_prompt.get_rect().intersects(farm._verb_prompt.get_rect()):
 			return "The screen edge buried a key."
 		camera.global_transform = home
