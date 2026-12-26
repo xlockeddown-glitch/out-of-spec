@@ -1506,6 +1506,7 @@ func _ask_into_white_walk() -> void:
 	if answer is Dictionary and answer.get("ok", false):
 		_moving = true
 		WalkAreaScene.begin(WhiteWalk.ID, _rover.global_transform)
+		WalkAreaScene.arrive_cell = SideRooms.lands(SideRooms.other_end(SideRooms.door(WhiteWalk.DOOR), ""), GameState).back()
 		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	else:
 		_hud.push_log(WellUI.said_by(answer))

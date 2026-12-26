@@ -33,7 +33,8 @@ func build(area: WalkArea) -> void:
 		elif i < 3:
 			_solid(made(self, "Cairn%d" % i, _cairn.bind(at, i)))
 		else:
-			_solid(made(self, "HutDoor", _door.bind(at)))
+			# The light hangs out in front, so a long count and a short one both end in its reach.
+			_solid(made(self, "HutDoor", _door.bind(at + Vector3.FORWARD * 0.8)))
 		var lantern: MeshInstance3D = made(self, "Lantern", _lantern)
 		lantern.name = "Lantern%d" % i
 		lantern.position = at + Vector3.UP * (1.34 if i < 3 else 2.35)

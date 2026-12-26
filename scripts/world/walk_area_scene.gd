@@ -545,7 +545,7 @@ func refresh() -> void:
 		var open: bool = not entry.is_empty() and SideRooms.is_open_from(entry, area.id, GameState)
 		var click: Clickable = _side_door_clicks[door_id]
 		if door_id == RelayHut.DOOR and area.id == WhiteWalk.ID:
-			click.hint = "%s: press %s." % [WhiteWalk.line("into"), Controls.prompt(&"interact")] if open else SupperQuest.line("shut")
+			click.hint = "%s: press %s." % [WhiteWalk.line("into"), Controls.prompt(&"interact")] if open else WhiteWalk.shut_line(GameState)
 			open = true # The unseen door can still answer a click.
 		if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID:
 			click.hint = WatchesQuest.key_hint("enter") if open else WatchesQuest.line("frozen")
@@ -977,7 +977,7 @@ func use_stairs(stair_id: String) -> void:
 
 func _on_side_door(door_id: String) -> void:
 	if door_id == RelayHut.DOOR and area.id == WhiteWalk.ID and not WhiteWalk.door_open(GameState):
-		_toast(SupperQuest.line("shut"))
+		_toast(WhiteWalk.shut_line(GameState))
 		return
 	if door_id == DeepLockers.LADDER and area.id == BShift.ID and not DeepLockers.is_open(GameState):
 		_toast(DeepLockers.line("locked"))
@@ -1012,7 +1012,7 @@ func use_side_door(door_id: String) -> void:
 	if target_area == "":
 		_leave_to_farm(door_id)
 		return
-	_swap_to_area(target_area, other["land"])
+	_swap_to_area(target_area, SideRooms.lands(other, GameState).back())
 
 
 ## Out to the farm by a side door ("": beside the rover), not by the way this visit came in.

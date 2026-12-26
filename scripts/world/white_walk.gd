@@ -38,7 +38,7 @@ static func mark(index: int) -> Vector2:
 
 
 static func lantern(index: int) -> Vector2:
-	return mark(index) + [Vector2.LEFT, Vector2.LEFT, Vector2.RIGHT * 0.9, Vector2.UP * 1.4][index]
+	return mark(index) + [Vector2.LEFT, Vector2.LEFT, Vector2.RIGHT * 0.9, Vector2.UP * 0.6][index]
 
 
 static func air_is_clear(farm: Node) -> bool:
@@ -47,6 +47,22 @@ static func air_is_clear(farm: Node) -> bool:
 
 static func door_open(farm: Node) -> bool:
 	return farm.side_state[SupperQuest.ID].stage in ["", "arrived", "eaten", "home"]
+
+
+## Why the hut door stays shut from outside.
+static func shut_line(farm: Node) -> String:
+	return SupperQuest.line("card_first" if air_is_clear(farm) else "shut")
+
+
+## In the white a leg starts at the last light found, on whichever side of the ridges that is, so anyone
+## coming in joins there. The earlier lights count too: a guest's screen can be one find behind the host.
+static func lands(farm: Node, usual: Vector2i) -> Array[Vector2i]:
+	var stage: String = farm.side_state[SupperQuest.ID].stage
+	if stage == "arrived":
+		return ROUTE.slice(0, SupperQuest.LEGS) + ([ROUTE[3] + Vector2i.DOWN] as Array[Vector2i])
+	if stage in SupperQuest.WALK:
+		return ROUTE.slice(0, SupperQuest.WALK.find(stage) + 1)
+	return [usual]
 
 
 static func _problem(farm: Node, who: String) -> String:
@@ -85,9 +101,10 @@ static func doors() -> Array[Dictionary]:
 	return [
 		{"id": DOOR, "open": is_open, "ends": [
 			{"area": "", "spot": spot, "text": line("enter")},
-			{"area": ID, "cell": EXIT, "land": ROUTE[0], "text": line("out")}]},
+			{"area": ID, "cell": EXIT, "land": ROUTE[0], "lands": lands.bind(ROUTE[0]), "text": line("out")}]},
 		{"id": RelayHut.DOOR, "open": door_open, "ends": [
-			{"area": ID, "cell": ROUTE[3], "land": ROUTE[3] + Vector2i.DOWN, "text": line("into")},
+			{"area": ID, "cell": ROUTE[3], "land": ROUTE[3] + Vector2i.DOWN,
+				"lands": lands.bind(ROUTE[3] + Vector2i.DOWN), "text": line("into")},
 			{"area": RelayHut.ID, "cell": RelayHut.EXIT, "land": RelayHut.SPAWN, "text": line("back")}]},
 	]
 

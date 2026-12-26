@@ -1517,7 +1517,7 @@ func _is_guest() -> bool:
 ## "I left", with the room's name behind it.
 const SIDE_LEFT_TAG: String = "left:"
 
-## Host: player -> [{ "area", "land", "at", "from" }], one for each door they may have gone
+## Host: player -> [{ "door", "area", "lands", "at", "from" }], one for each door they may have gone
 ## through. "from" is the room they left by it, "" for a door opened on the farm.
 var _side_passes: Dictionary = {}
 ## Host: player -> ids of the doors open and in reach at their last accepted pose, so a door
@@ -1541,7 +1541,7 @@ func open_side_door(player_id: String, door_id: String, now: int = Time.get_tick
 		return
 	var other: Dictionary = SideRooms.other_end(entry, "")
 	_side_left.erase(player_id)
-	_side_passes[player_id] = [{ "area": other["area"], "land": other["land"], "at": now, "from": "" }]
+	_side_passes[player_id] = [{ "door": door_id, "area": other["area"], "lands": SideRooms.lands(other, farm), "at": now, "from": "" }]
 
 
 ## Guest: the host does not have this player in the room their screen shows.
@@ -1584,7 +1584,7 @@ func _note_side_doors(player_id: String, room: String, at: Vector3, now: int, go
 		var entry: Dictionary = SideRooms.door(id)
 		var other: Dictionary = SideRooms.other_end(entry, room)
 		if other["area"] != "":
-			passes.append({ "area": other["area"], "land": other["land"], "at": now, "from": room })
+			passes.append({ "door": id, "area": other["area"], "lands": SideRooms.lands(other, farm), "at": now, "from": room })
 			continue
 		var distance: float = at.distance_to(area.cell_to_world(SideRooms.end_in(entry, room)["cell"]))
 		if distance <= nearest:
@@ -1618,9 +1618,12 @@ func _may_enter_side_room(player_id: String, area: WalkArea, at: Vector3, now: i
 	if from == "" and not left.is_empty() and left[0] == area.id:
 		ok = now - int(left[2]) <= ARRIVAL_MS and at.distance_to(left[1]) <= AREA_ENTRY_M
 	for noted: Dictionary in _side_passes.get(player_id, []):
-		if noted["area"] == area.id and now - int(noted["at"]) <= ARRIVAL_MS \
-				and at.distance_to(area.cell_to_world(noted["land"])) <= AREA_ENTRY_M:
-			ok = true
+		if noted["area"] != area.id or now - int(noted["at"]) > ARRIVAL_MS:
+			continue
+		# As it was at the door, and as it is now: a friend may have moved the story on in between.
+		var end: Dictionary = SideRooms.other_end(SideRooms.door(noted["door"]), noted["from"])
+		for land: Vector2i in noted["lands"] + SideRooms.lands(end, farm):
+			ok = ok or at.distance_to(area.cell_to_world(land)) <= AREA_ENTRY_M
 	if ok:
 		_wipe_passes(player_id)
 		_side_left.erase(player_id)

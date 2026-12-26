@@ -18,6 +18,7 @@ func test_both_sums() -> String:
 func test_every_possible_draw() -> String:
 	# Seeds select the odd lot and the compass bias. Exhaust their product.
 	for draw: int in 54:
+		# The compass reads low by the bias, so holding the bearing on it leads this far clockwise.
 		var bias: int = 1 + draw % 2
 		var foot: Vector2 = WhiteWalk.mark(0)
 		for leg: int in range(1, 4):
@@ -29,9 +30,12 @@ func test_every_possible_draw() -> String:
 			var walked: float = 0
 			while Q.count(walked, slips) < 30:
 				walked += Walker.SPEED_MPS / 60
-			foot += Vector2.UP.rotated(deg_to_rad(Q.BEARINGS[leg - 1] + bias)) * walked
-			if absi(Q.count(30, slips) - 30) != 1 or foot.distance_to(WhiteWalk.lantern(leg)) > 3:
-				return "Miss on leg %d of draw %d." % [leg, draw]
+			var path: Vector2 = Vector2.UP.rotated(deg_to_rad(Q.BEARINGS[leg - 1] + bias)) * walked
+			foot += path
+			# On from where the last leg ended, or afresh from the cairn, where a load or a door puts you.
+			for at: Vector2 in [foot, WhiteWalk.mark(leg - 1) + path]:
+				if absi(Q.count(30, slips) - 30) != 1 or at.distance_to(WhiteWalk.lantern(leg)) > 3:
+					return "Miss on leg %d of draw %d." % [leg, draw]
 	return ""
 
 func _stand(farm: Node, who: String, at: Vector2) -> void:
@@ -48,6 +52,47 @@ func test_weather_and_both_sides_of_each_door() -> String:
 				return "Bad outside gate " + stage
 			if WhiteWalk.air_is_clear(farm) != (stage in ["", "called", "packed", "home"]):
 				return "Wrong weather " + stage
+		return "")
+
+func test_every_bias_a_save_can_have() -> String:
+	return Solo.new()._with(func(farm: Node, _who: String) -> String:
+		for world: int in 40:
+			farm.set_world_seed(world)
+			if Q.bias(farm) not in [-1, -2]:
+				return "The draws above miss a bias of %d." % Q.bias(farm)
+		return "")
+
+func test_landings_follow_the_walk() -> String:
+	return Solo.new()._with(func(farm: Node, _who: String) -> String:
+		var walk: WalkArea = WalkArea.get_area(WhiteWalk.ID)
+		var hut: Vector2i = WhiteWalk.ROUTE[3] + Vector2i.DOWN
+		for stage: String in [""] + Q.new().stages():
+			farm.side_state[Q.ID].stage = stage
+			var from_farm: Vector2i = SideRooms.lands(SideRooms.other_end(SideRooms.door(WhiteWalk.DOOR), ""), farm).back()
+			var from_hut: Vector2i = SideRooms.lands(SideRooms.other_end(SideRooms.door(RelayHut.DOOR), RelayHut.ID), farm).back()
+			var leg: int = Q.WALK.find(stage)
+			var want: Array = [WhiteWalk.ROUTE[0], hut]
+			if leg >= 0:
+				want = [WhiteWalk.ROUTE[leg], WhiteWalk.ROUTE[leg]]
+			elif stage == "arrived":
+				want = [hut, hut]
+			if [from_farm, from_hut] != want or walk.is_solid(from_farm) or walk.is_solid(from_hut):
+				return "Landed at %s and %s in '%s'." % [from_farm, from_hut, stage]
+			if leg >= 0:
+				var light: Vector2 = WhiteWalk.lantern(leg + 1)
+				if WhiteWalk.crosses_ridge(walk.cell_to_world(from_farm), Vector3(light.x, 0, light.y)):
+					return "Snow between the landing and the next light in " + stage
+		return "")
+
+func test_the_shut_door_says_why() -> String:
+	return Solo.new()._with(func(farm: Node, _who: String) -> String:
+		for stage: String in Q.new().stages():
+			farm.side_state[Q.ID].stage = stage
+			if WhiteWalk.door_open(farm):
+				continue
+			var want: String = Q.line("card_first" if stage in ["called", "packed"] else "shut")
+			if WhiteWalk.shut_line(farm) != want:
+				return "Wrong reason in %s: %s" % [stage, WhiteWalk.shut_line(farm)]
 		return "")
 
 func test_stop_short_sideways_and_past() -> String:
@@ -190,7 +235,7 @@ func _play(index: int) -> String:
 		var lost: String = _lost(air)
 		if lost:
 			return lost
-	var why: String = _walk(air)
+	var why: String = await _walk(air, index >= 2)
 	if why:
 		return why
 	scene.change_scene = func(_path: String) -> void: pass
@@ -246,7 +291,18 @@ func _play(index: int) -> String:
 	hut = scene._root.get_node("RelayHut")
 	return "" if not hut._chet and hut._gift.name == "Supper_" + pick else "Wrong revisit."
 
-func _walk(air: WhiteAir) -> String:
+## Out by the hatch and back in, mid-leg: the next light must still be 30 counted meters away.
+func _reenter(leg: int) -> String:
+	WalkAreaScene.arrive_cell = SideRooms.lands(SideRooms.other_end(SideRooms.door(WhiteWalk.DOOR), ""), GameState).back()
+	_visit(WhiteWalk.ID)
+	await keys.root.get_tree().physics_frame
+	scene._air._process(0)
+	var mark: Vector2 = WhiteWalk.mark(leg)
+	if scene._dist(Vector3(mark.x, 0, mark.y)) > 0.1 or scene._air.counted or scene._air._rope.visible:
+		return "Came back in at %s for leg %d." % [scene.walker.position, leg + 1]
+	return ""
+
+func _walk(air: WhiteAir, index_reenters: bool) -> String:
 	for i: int in 3:
 		var target: int = Q.BEARINGS[i]
 		var stick: Vector2 = [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)][i]
@@ -259,8 +315,19 @@ func _walk(air: WhiteAir) -> String:
 				return "Wrong compass."
 			if air.counted >= 30:
 				break
+		if i > 0 and index_reenters:
+			var again: String = await _reenter(i)
+			if again:
+				return again
+			air = scene._air
+			for tick: int in 900:
+				scene.walker.walk(Walker.heading(stick, scene.camera.global_basis), 1.0 / 60)
+				air._process(1.0 / 60)
+				if air.counted >= 30:
+					break
 		scene._process(0)
-		if not scene.nearest_target().hint.contains(Q.line("look")) or air.counted != 30:
+		# From the cairn itself the far bank can stop you a step short of 30, in sight of the light.
+		if not scene.nearest_target().hint.contains(Q.line("look")) or air.counted < (29 if index_reenters else 30):
 			return "Could not stop at 30 on leg %d, got %d at %s" % [i + 1, air.counted, scene.walker.position]
 		scene.use_nearest()
 		air._process(0)

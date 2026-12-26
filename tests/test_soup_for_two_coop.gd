@@ -63,7 +63,7 @@ func _walk(farm: Node, guest: Node, mode: String) -> String:
 				return "Wrong way through the hut door in white air."
 			var w: Node = farm._walkers()
 			w.leave_area(net._id(guest))
-			preload("res://tests/test_white_walk_coop.gd").new()._say(w, net._id(guest), WhiteWalk.ID, ROAD[3] + Vector2i.DOWN)
+			preload("res://tests/test_white_walk_coop.gd").new()._say(w, net._id(guest), WhiteWalk.ID, ROAD[0])
 			if not w.is_in_area(net._id(guest), WhiteWalk.ID):
 				return "Wind trapped a friend inside."
 		if mode == "shared" and task[3] in ["first", "home"] and (WhiteWalk.air_is_clear(farm) != (task[3] == "home") or not _late(farm)):
@@ -76,6 +76,50 @@ func _walk(farm: Node, guest: Node, mode: String) -> String:
 	net._host_sync.send_farm()
 	var copy: Node = guest.commands.state
 	return "" if net._both(func() -> bool: return QuestEngine.is_done(copy, ID) and copy.side_state == farm.side_state) else "Lost ending."
+
+## Leg by leg, a guest who went home comes back in at the last light, and nowhere further on.
+func test_guest_comes_back_mid_walk() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		_offer(farm)
+		var w: Node = farm._walkers()
+		var who: String = net._id(guest)
+		var walk := preload("res://tests/test_white_walk_coop.gd").new()
+		for task: Array in TASKS.slice(0, 5):
+			if not _do(farm, net._host_end, task):
+				return "Failed at " + task[3]
+			var leg: int = SupperQuest.WALK.find(task[3])
+			if leg < 0:
+				continue
+			for cell: Vector2i in [ROAD[3], ROAD[leg]]:
+				w.leave_area(who)
+				w._side_left.erase(who)
+				w.open_side_door(who, WhiteWalk.DOOR, Time.get_ticks_msec())
+				walk._say(w, who, WhiteWalk.ID, cell)
+				if w.is_in_area(who, WhiteWalk.ID) != (cell == ROAD[leg]):
+					return "Wrong answer at %s in %s." % [cell, task[3]]
+		# Through the door in one stage, on the snow in the next.
+		w.leave_area(who)
+		farm.side_state[ID].stage = "first"
+		w.open_side_door(who, WhiteWalk.DOOR, Time.get_ticks_msec())
+		farm.side_state[ID].stage = "second"
+		walk._say(w, who, WhiteWalk.ID, ROAD[2])
+		return "" if w.is_in_area(who, WhiteWalk.ID) else "A friend's find shut the guest out.")
+
+## Joined in the storm, home with everyone: the point is theirs too.
+func test_late_friend_shares_the_point() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		_offer(farm)
+		for task: Array in TASKS.slice(0, 4):
+			if not _do(farm, guest, task):
+				return "Failed at " + task[3]
+		var late: Node = net._join()
+		if late == null or WhiteWalk.air_is_clear(late.commands.state):
+			return "The late friend missed the storm."
+		CoopSession.players.assign(net._host_end.players)
+		for task: Array in TASKS.slice(4):
+			if not _do(farm, late if task[0] == 3 else guest, task):
+				return "Failed at " + task[3]
+		return "" if farm.quest_points.get(net._id(late), {}).get(ID) == 1 else "No point for the late friend.")
 
 func _snapshot(farm: Node) -> Array:
 	return [farm.side_state, farm.quest_state, farm.quest_points, farm.lab_xp, farm.credits, GameClock.elapsed_days].duplicate(true)

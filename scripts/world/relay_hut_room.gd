@@ -166,6 +166,7 @@ func _supper() -> void:
 	var pick: String = row.pick if row.stage in ["eaten", "home"] else ""
 	if _gift and _gift.name != "Supper_" + pick:
 		_gift.free()
+		_gift = null
 	if pick and not _gift:
 		_gift = made(self, "Supper_" + pick, _present.bind(pick))
 
