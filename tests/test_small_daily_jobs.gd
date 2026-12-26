@@ -363,8 +363,9 @@ func _gauge_result(said: String) -> String:
 
 
 func test_the_calibration_gauge_keeps_its_own_result_text() -> String:
-	var shown: String = _gauge_result("").get_slice("|", 0)
-	var score: int = int(_gauge_result("").get_slice("|", 1))
+	var result: String = _gauge_result("")
+	var shown: String = result.get_slice("|", 0)
+	var score: int = int(result.get_slice("|", 1))
 	if shown != MinigameScore.result_text(score, MinigameScore.HOLD_THE_READING) or not shown.contains("score"):
 		return "The calibration use lost its result text: '%s'" % shown
 	var urn: String = _gauge_result(SticksCase.line("urn_result")).get_slice("|", 0)
@@ -375,20 +376,60 @@ func test_the_calibration_gauge_keeps_its_own_result_text() -> String:
 
 func test_a_clock_set_back_repays_none_of_the_three() -> String:
 	return preload("res://tests/test_burrow_homes.gd").new()._with_farm(func(farm: Farm, _walkers: Node) -> String:
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(10, 12.0)
-		var today: int = GameClock.get_day_index()
-		# Paid on days 10 and 11, then the clock goes back to day 10.
-		for ahead: int in [1, 0, -3]:
-			farm.sticks_state = GREETED.duplicate()
-			farm.sticks_state.logged_day = today + ahead
-			farm.burrow_end_state = Book.new()._counted()
-			farm.burrow_end_state.doors_day = today + ahead
-			farm.boasts = {"total": 1, "day": 0, "today": 1, "featured_day": today + ahead}
-			farm.update_quests_on_load()
-			var want: int = mini(today + ahead, today)
-			if farm.sticks_state.logged_day != want or farm.burrow_end_state.doors_day != want or farm.boasts.featured_day != want:
-				return "Days %d, %d and %d, not %d, after a clock set back by %d." % [farm.sticks_state.logged_day, farm.burrow_end_state.doors_day, farm.boasts.featured_day, want, -ahead]
-		# Tomorrow is a new day for all three again.
-		if farm.sticks_state.logged_day == today + 1 or farm.boasts.featured_day == today + 1:
-			return "A day in the past locked tomorrow out."
+		# Check a rewind across the story rounds and another after them.
+		for today: int in [10, 21]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(today, 12.0)
+			for ahead: int in [-3, 0, 1]:
+				farm.sticks_state = GREETED.duplicate()
+				farm.sticks_state.logged_day = today + ahead
+				farm.burrow_end_state = Book.new()._counted()
+				farm.burrow_end_state.doors_day = today + ahead
+				farm.boasts = {"total": 1, "day": 0, "today": 1, "featured_day": today + ahead}
+				farm.update_quests_on_load()
+				var want: int = mini(today + ahead, today)
+				if farm.sticks_state.logged_day != want or farm.burrow_end_state.doors_day != want or farm.boasts.featured_day != want:
+					return "Days %d, %d and %d, not %d, after a clock set back by %d." % [farm.sticks_state.logged_day, farm.burrow_end_state.doors_day, farm.boasts.featured_day, want, -ahead]
+		# Day 22 was paid before winding back to day 21.
+		var current: int = GameClock.get_day_index()
+		for day: int in [current, current + 1]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 20.0)
+			var why: String = _try_jobs(farm, day, day == current + 1)
+			if why != "":
+				return why
 		return "")
+
+
+func _try_jobs(farm: Farm, day: int, pay: bool) -> String:
+	var walkers: Node = farm._walkers()
+	var who: String = farm.local_player_id
+	farm.player_places.erase(who)
+	walkers.on_moon.erase(who)
+	var at: Vector3 = WalkArea.get_area(BShift.ID).cell_to_world(BShift.CELLS.book)
+	walkers.enter_area(who, BShift.ID, [at.x, at.y, at.z, 0.0, 0.0])
+	var urn: Dictionary = farm.sticks_step("log", day)
+	Book.HomesTest.new()._stand(walkers, who, "bays")
+	var doors: Dictionary = farm.burrow_round(KIND, day, BurrowBook.at_home(KIND, 6, day))
+	walkers.leave_area(who)
+	farm.player_places[who] = [Shuttle.HULLABALOO, 0]
+	at = HullabalooTown.spot(HullabalooHub.READ_AT.Bench)
+	walkers.on_moon[who] = {"moon": Shuttle.HULLABALOO, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
+	var piece: Dictionary = piece_for(farm.world_seed, day)
+	if piece.is_empty():
+		return "No featured box on day %d." % day
+	# A repeat of the very same box is refused. A different one can still get a stamp.
+	if pay:
+		farm.curios = CurioCase.with_carried(farm.curios, piece.curio, who)
+	else:
+		farm.curios = CurioCase.with_shelved({}, farm.world_seed, piece.curio)[0]
+	var answer: float = CurioCase.solve(piece.kind, piece.readings, piece.claim).answer
+	var box: Dictionary = farm.test_curio(piece.curio, CurioCase.kind(piece.kind).test, answer)
+	if not pay and [urn.line, doors.line, box.get("reason")] != [SticksCase.line("urn_again"), BurrowCase.line("round/logged"), CurioCase.line("already")]:
+		return "Wrong refusal after winding back: %s %s %s" % [urn, doors, box]
+	if [urn.ok, doors.ok, box.ok] != [pay, pay, pay] or (pay and not box.right):
+		return "Wrong result on day %d: %s %s %s" % [day, urn, doors, box]
+	for skill: String in ["uncertainty", "husbandry", "calibration"]:
+		if farm.skill_xp(skill, who) != (30 if pay else 0):
+			return "Wrong %s pay on day %d." % [skill, day]
+	if [farm.sticks_state.logged_day, farm.burrow_end_state.doors_day, farm.boasts.featured_day] != [day, day, day]:
+		return "The three jobs did not record day %d." % day
+	return ""

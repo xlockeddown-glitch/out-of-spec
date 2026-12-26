@@ -160,6 +160,14 @@ func test_finished_meshes_and_walkways() -> String:
 	return ""
 
 
+func test_rim_when_the_plate_is_up() -> String:
+	var saved: Dictionary = GameState.side_state[HillQuests.ID]
+	GameState.side_state[HillQuests.ID] = SideCase.EMPTY.merged({"stage": "measured", "found": HillQuests.ALL_READ}, true)
+	var why: String = await _check(A.ID, _forms)
+	GameState.side_state[HillQuests.ID] = saved
+	return why
+
+
 func _forms(scene: WalkAreaScene) -> String:
 	var area: WalkArea = scene.area
 	var deep: bool = area.id == D.ID
@@ -170,6 +178,8 @@ func _forms(scene: WalkAreaScene) -> String:
 			return "Missing " + called
 		if not deep:
 			var plate := scene.find_child("Plate", true, false) as MeshInstance3D
+			if called == "PlateRim" and GameState.side_state[HillQuests.ID].stage == "measured" and not part.is_visible_in_tree():
+				return "The measured plate has no visible rim."
 			var words := plate.get_child(0) as Label3D
 			var mesh: TriangleMesh = part.mesh.generate_triangle_mesh()
 			for x: float in [-0.55, 0, 0.55]:

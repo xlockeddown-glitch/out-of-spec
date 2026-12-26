@@ -32,6 +32,9 @@ func _play(farm: Node, guest: Node, split: bool) -> String:
 	var cr: int = farm.credits
 	for i: int in TASKS.size():
 		var task: Array = TASKS[i]
+		if not split:
+			var why: String = _reload(farm)
+			if why != "": return why
 		var by: String = Solo.HOST if split and i % 2 == 0 else who
 		farm._walkers().in_area.erase(who)
 		net._walk(who, PatchQuests.HATCH_AT)
@@ -73,7 +76,19 @@ func _play(farm: Node, guest: Node, split: bool) -> String:
 		net._host_sync.send_farm()
 		if not net._both(func() -> bool: return guest.commands.state.side_state == farm.side_state): return "Lost a reading."
 	if not _free(farm, guest, TALK) or not QuestEngine.is_done(guest.commands.state, ID): return "Duplicate or missing finish."
+	var issue: String = _reload(farm)
+	if issue != "": return issue
 	return "" if farm.lab_xp == xp + 80 and farm.credits == cr and farm.quest_points[who][ID] == 1 else "Wrong reward."
+
+func _reload(farm: Node) -> String:
+	var saves := Solo.Well.Offers.new()
+	var copy: Node = saves._farm()
+	var why: String = copy.farm_from_dict(saves._saved(farm))
+	var row: Dictionary = farm.side_state[ID]
+	if copy.side_state[ID] != row or D.location(copy) != D.location(farm) or QuestEngine.is_done(copy, ID) != QuestEngine.is_done(farm, ID):
+		why += " Edda or her marks changed on load at " + row.stage
+	copy.free()
+	return why
 
 func test_answer_races_and_late_joins() -> String:
 	return await Solo.Yard.new()._held(func() -> String:

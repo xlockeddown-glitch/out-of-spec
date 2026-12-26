@@ -176,12 +176,24 @@ func _play(yard: Yard, pad: bool) -> String:
 	if farm.verb_target().get("patch") != "edda": why += "Lost Edda."
 	tray.keys._press(KEY_E, JOY_BUTTON_A if pad else -1)
 	await world._frames()
+	tray.keys._press(KEY_E, JOY_BUTTON_A if pad else -1)
+	await world._frames()
+	if PlayerText.glue(D.line("calm")) not in world._log(farm): why += " Lost Edda's reminder."
 	world._end_farm(farm)
 	if why != "" or GameState.side_state[ID].stage != "asked": return why + " Missed greeting."
 	var scene: WalkAreaScene = yard._scene(N.ID, N.CELLS.tank)
 	scene.walker.set_physics_process(false)
 	why = await _use(scene, pad)
 	scene.free()
+	if why != "": return why
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(8, 8)
+	farm = await world._open_farm()
+	await world._stand(D.PATCH + Vector2(1.3, -0.4))
+	tray.keys._press(KEY_E, JOY_BUTTON_A if pad else -1)
+	await world._frames()
+	if farm.verb_target().get("patch") != "edda" or PlayerText.glue(D.line("seat")) not in world._log(farm):
+		why = "Edda at her seat lost her line."
+	world._end_farm(farm)
 	return why
 
 func _press(page: SideCardUI, pad: bool, index: int = 2) -> void:
