@@ -133,3 +133,19 @@ func test_restoring_only_the_offset_signals() -> String:
 	var observed: float = hygro.observed_error
 	gs.free()
 	return "" if seen == [observed] else "A restored offset alone must signal once with the new reading: %s vs %s" % [seen, observed]
+
+
+func test_grade_fields_are_checked_before_any_change() -> String:
+	var sensor: DriftingSensor = DriftingSensor.from_config("soil_probe")
+	sensor.settle_grade(98, "player_2", "Bean")
+	var saved: Dictionary = sensor.to_dict()
+	var copy: DriftingSensor = DriftingSensor.from_config("soil_probe")
+	if not copy.apply_dict(JSON.parse_string(JSON.stringify(saved))) or copy.to_dict() != saved:
+		return "The grade and its signer did not survive JSON."
+	for bad: Dictionary in [{"first_grade": 1}, {"first_grade": "Deluxe"}, {"first_grade": "Ungraded"},
+			{"graded_by": []}, {"graded_name": null}, {"graded_name": "a".repeat(65)}]:
+		var state: Dictionary = saved.merged(bad, true)
+		state.error = 1.0
+		if copy.apply_dict(state) or copy.to_dict() != saved:
+			return "Bad grade changed the unit: %s" % bad
+	return ""

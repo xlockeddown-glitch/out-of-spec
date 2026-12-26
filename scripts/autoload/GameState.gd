@@ -2684,6 +2684,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 				return "Sensor '%s' has a '%s' that is not a finite number." % [id, key]
 		# Instruments no longer in the data are skipped on load, not refused.
 		probe.instrument_id = str(id)
+		probe.first_grade = sensors[id].first_grade if sensors.has(id) else ""
 		if (sensors.has(str(id)) or str(id) in robot_sensors) and not probe.apply_dict(state):
 			return "Sensor '%s' can't load." % id
 	for id: String in data.get("tagged_instruments", []):
@@ -3039,6 +3040,14 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	rng.state = data["rng_state"]
 	# Listeners hold these sensors, so they are restored in place.
 	var states: Dictionary = fresh.sensors_to_dict()
+	if not part:
+		# Buying a standard also sets last_cal_day. Only the log distinguishes a
+		# completed calibration (even on day zero) from commissioning or a remote zero.
+		for record: Dictionary in data.get("cal_log", []):
+			var id: String = record["instrument_id"]
+			if states.get(id, {}).has("first_grade") and not data["sensors"].get(id, {}).has("first_grade") \
+					and record["standard_id"] != "" and record.get("traceable", true):
+				states[id]["first_grade"] = MinigameScore.STANDARD_GRADE
 	for id: Variant in data["sensors"]:
 		if states.has(id):
 			var rate: float = states[id]["usage_drift_rate"]
@@ -3753,6 +3762,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		_untraceable_since_cal.erase(instrument_id)
 	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
 	if traceable:
+		if sensor.grade_due() and MinigameScore.counts_for(performed_by, robot_id):
+			sensor.settle_grade(tried, performed_by, CoopUI.player_name(performed_by, self))
 		suspect_units.erase(instrument_id)  # redone after a recall
 		# A standard's interval stays as it is, as at OIRM [ASSUMPTION].
 		if sensor.role == "standard":
@@ -4353,9 +4364,15 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", performed_by)
 	if GameClock.waits_within(minutes / 1440.0):
 		return { "ok": false, "refused": true, "reason": NO_TIME_TONIGHT }
+	var settling: bool = sensor.grade_due()
 	var record: Dictionary = calibrate(instrument_id, performed_by, true, minutes)
 	if record.is_empty() or record.get("refused", false):
 		return record
+	# Only this answer gets the reveal. Another player's screen may sync first.
+	if settling and not sensor.grade_due():
+		record = record.duplicate()
+		record["unit_grade"] = sensor.first_grade
+		record["graded_name"] = sensor.graded_name
 	if minutes > 0.0:
 		GameClock.advance(minutes / 1440.0)
 	return record

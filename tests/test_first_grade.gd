@@ -1,0 +1,112 @@
+extends RefCounted
+
+const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
+const Commands: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const Net: GDScript = preload("res://tests/test_star_coop.gd")
+const UNITS: Array[String] = ["terrarium_thermometer", "dome_pressure", "rover_tire_pressure",
+	"relay_timebase", "field_hanging_scale", "inertial_balance", "soil_probe"]
+const ID: String = "soil_probe"
+const CAL: StringName = &"calibrate_at_bench"
+
+
+func _run(body: Callable) -> String:
+	var saved: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.0
+	var farm: Farm = Farm.new()
+	farm.build_registry()
+	var commands: Commands = Commands.new()
+	commands.state = farm
+	var result: Variant = body.call(farm, commands)
+	commands.free()
+	farm.free()
+	GameClock.elapsed_days = saved
+	return result if result is String else "The test stopped early."
+
+
+func test_only_the_seven_can_set_a_grade_at_the_bench() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		for id: String in farm.sensors:
+			var unit: DriftingSensor = farm.get_sensor(id)
+			if unit.grade_due() != (id in UNITS):
+				return "Wrong eligibility for " + id
+		# The pressure controller takes over the dome. Olympus caches supply both tier 3 standards.
+		for standard: String in ["field_meter_dc", "reference_gauge", "pressure_controller", "rubidium_reference"]:
+			farm._grant_found_standard(standard)
+		for id: String in UNITS:
+			if id not in farm.bench_unit_ids() or MinigameScore.games_in_data(id).is_empty():
+				return "Missing bench game for " + id
+			var reply: Dictionary = commands.execute("player_1", CAL, [id, 98])
+			if reply.get("unit_grade") != "Once-in-a-Sol" or reply.get("grade") != "Reference":
+				return "Could not grade %s at the bench: %s" % [id, reply]
+		return "")
+
+
+func test_each_limit_skip_and_second_calibration() -> String:
+	for row: Array in [[-1, "Standard"], [0, "Standard"], [59, "Standard"], [60, "Good"], [79, "Good"],
+			[80, "Fine"], [94, "Fine"], [95, "Reference"], [97, "Reference"], [98, "Once-in-a-Sol"], [100, "Once-in-a-Sol"]]:
+		var problem: String = _run(func(farm: Farm, commands: Commands) -> String:
+			var unit: DriftingSensor = farm.get_sensor(ID)
+			farm.player_loadouts["player_2"] = {"name": "Sprout"}
+			var args: Array = [ID] if row[0] < 0 else [ID, row[0]]
+			var answer: Dictionary = commands.execute("player_2", CAL, args)
+			if answer.get("unit_grade") != row[1] or answer.get("graded_name") != "Sprout":
+				return "Wrong reveal for %s: %s" % [row, answer]
+			if farm.cal_log.back().has("unit_grade") or farm.cal_log.back().has("zero_score"):
+				return "The reveal and raw score belong only on the reply."
+			MinigameScore.arm(farm, ID, 80)
+			var later: Dictionary = farm.calibrate_at_bench(ID)
+			if later.get("grade") != "Fine" or later.has("unit_grade") or unit.first_grade != row[1] \
+					or unit.graded_by != "player_2" or unit.graded_name != "Sprout":
+				return "Second calibration rewrote the first for %s." % [row]
+			return "")
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_refusal_adjustment_and_manager_leave_the_game_due() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		var sensor: DriftingSensor = farm.get_sensor(ID)
+		farm.at_oirm[sensor.calibrated_by] = 2
+		var refused: Dictionary = commands.execute("player_1", CAL, [ID, 99])
+		if not refused.get("refused", false) or not sensor.grade_due():
+			return "A refused calibration used the chance."
+		farm.at_oirm.clear()
+		farm.calibrate(ID, "", false)
+		var manager: Dictionary = farm.calibrate(ID, farm.MANAGER_ID)
+		if not manager.get("traceable", false) or not sensor.grade_due():
+			return "The Manager or remote zero settled a grade."
+		farm.get_sensor(sensor.calibrated_by).cal_due_day = -1
+		var adjusted: Dictionary = commands.execute("player_1", CAL, [ID, 99])
+		if adjusted.get("traceable", true) or not sensor.grade_due() or sensor.graded_by != "":
+			return "An adjustment settled a grade."
+		return "")
+
+
+func test_guests_race_and_a_late_joiner_gets_the_winner() -> String:
+	var net: Net = Net.new()
+	return net._play(func(farm: Node, one: Node) -> String:
+		var two: Node = net._join()
+		if two == null:
+			return "Second guest could not join."
+		CoopSession.players.assign(net._host_end.players)
+		farm.get_sensor("gravimetric_kit").cal_due_day = 1000
+		for link: Dictionary in net._host_end._links.values():
+			link.tokens = float(net._host_end.BURST)
+		var replies: Array = net._race(one, two, CAL, [ID, 95])
+		var winner: String = ""
+		for answer: Dictionary in replies:
+			if answer.has("unit_grade"):
+				if winner != "" or answer.unit_grade != "Reference" or answer.graded_name != answer.performed_name:
+					return "Bad or duplicate reveal: %s" % [replies]
+				winner = answer.performed_by
+		if replies.size() != 2 or winner == "" or farm.get_sensor(ID).graded_by != winner:
+			return "Expected one guest to settle it: %s" % [replies]
+		net._host_sync.tick(1000000)
+		if not net._both(func() -> bool:
+				return one.commands.state.get_sensor(ID).graded_by == winner and two.commands.state.get_sensor(ID).graded_by == winner):
+			return "The guests missed the grade update."
+		var late: Node = net._join()
+		if late == null or late.commands.state.get_sensor(ID).to_dict() != farm.get_sensor(ID).to_dict():
+			return "Late joiner missed the settled unit."
+		return "")

@@ -119,6 +119,11 @@ var next_operator_scale: float = 1.0
 ## and is written on its record (GameState.calibrate). Not saved.
 var next_score: int = -1
 
+## Empty for instruments outside the program. Keep the name even if the player leaves.
+var first_grade: String = ""
+var graded_by: String = ""
+var graded_name: String = ""
+
 var _sign: float = 1.0
 var _rng := RandomNumberGenerator.new()
 
@@ -172,6 +177,8 @@ static func from_config(p_instrument_id: String, p_max_error: float = INF) -> Dr
 	if DataManager.get_value(CONFIG_TABLE, base + "/as_left_residual") != null:
 		sensor.as_left_residual = DataManager.get_number(CONFIG_TABLE, base + "/as_left_residual", 0.0)
 	sensor.role = str(DataManager.get_value(CONFIG_TABLE, base + "/role", sensor.role))
+	if DataManager.get_value(CONFIG_TABLE, base + "/first_grade", false) == true:
+		sensor.first_grade = MinigameScore.UNGRADED
 	sensor.display_name = str(DataManager.get_value(CONFIG_TABLE, base + "/display_name", p_instrument_id))
 	sensor.short_name = str(DataManager.get_value(CONFIG_TABLE, base + "/short_name", sensor.display_name))
 	sensor.resolution = DataManager.get_number(CONFIG_TABLE, base + "/resolution", 0.0)
@@ -211,7 +218,7 @@ static func from_config(p_instrument_id: String, p_max_error: float = INF) -> Dr
 ## Write it with JSON.stringify(..., full_precision = true); floats can still
 ## change in the last few bits.
 func to_dict() -> Dictionary:
-	return {
+	var state: Dictionary = {
 		"instrument_id": instrument_id,
 		"error": error,
 		"reference_offset": reference_offset,
@@ -225,6 +232,38 @@ func to_dict() -> Dictionary:
 		"rng_seed": str(_rng.seed),
 		"rng_state": str(_rng.state),
 	}
+	if first_grade != "":
+		state["first_grade"] = first_grade
+		state["graded_by"] = graded_by
+		state["graded_name"] = graded_name
+	return state
+
+
+func grade_due() -> bool:
+	return first_grade == MinigameScore.UNGRADED
+
+
+func settle_grade(score: int, who: String, player_name: String) -> void:
+	first_grade = MinigameScore.unit_grade(score)
+	graded_by = who
+	graded_name = player_name
+
+
+func _valid_grade(data: Dictionary) -> bool:
+	for key: String in ["first_grade", "graded_by", "graded_name"]:
+		if not data.get(key, "") is String or str(data.get(key, "")).length() > 64:
+			return false
+	if not data.has("first_grade"):
+		return not data.has("graded_by") and not data.has("graded_name")
+	if first_grade == "":
+		return false
+	var grade: String = data["first_grade"]
+	var who: String = data.get("graded_by", "")
+	var title: String = data.get("graded_name", "")
+	if who == "" or title == "":
+		# A legacy Standard has no signer.
+		return who == "" and title == "" and grade in [MinigameScore.UNGRADED, MinigameScore.STANDARD_GRADE]
+	return grade in [MinigameScore.STANDARD_GRADE, MinigameScore.RARE] or grade in MinigameScore.grade_names()
 
 
 ## Restores what to_dict() wrote. Keys that are missing keep their current
@@ -246,6 +285,13 @@ func apply_dict(data: Dictionary) -> bool:
 	if data.has("calibrated_by") and typeof(data["calibrated_by"]) != TYPE_STRING:
 		push_warning("DriftingSensor: %s state has a bad 'calibrated_by'; not loaded." % instrument_id)
 		return false
+	if not _valid_grade(data):
+		push_warning("DriftingSensor: invalid unit grade for %s." % instrument_id)
+		return false
+	if data.has("first_grade"):
+		first_grade = data["first_grade"]
+		graded_by = data.get("graded_by", "")
+		graded_name = data.get("graded_name", "")
 	# Setting the seed resets the generator, so the state goes in after it.
 	if data.has("rng_seed"):
 		_rng.seed = str(data["rng_seed"]).to_int()
