@@ -134,6 +134,8 @@ func test_f_out_in_and_camera_at_each_depth() -> String:
 		var walkers: TunnelWalkers = _walkers()
 		if not _out() or walkers._own == null or walkers.camera.target != walkers._own:
 			return _finish("F did not get out and follow the walker at depth %d: %s" % [depth, _hud()._log_lines])
+		# When E has a target it takes priority over boarding.
+		_scene.set("_hub_near", {})
 		var verb: Dictionary = _scene.call("verb_target")
 		if verb.get("action") != &"get_out_in" or verb.get("verb") != "Get in rover":
 			return _finish("The walker's boarding prompt is missing")
@@ -150,7 +152,7 @@ func test_f_out_in_and_camera_at_each_depth() -> String:
 	return ""
 
 
-func test_on_foot_e_and_dig_refuse_and_drive_keys_walk() -> String:
+func test_on_foot_e_uses_the_walker_and_drive_keys_walk() -> String:
 	await _open()
 	_key(KEY_F)
 	await _settle()
@@ -158,18 +160,22 @@ func test_on_foot_e_and_dig_refuse_and_drive_keys_walk() -> String:
 		return _finish("Could not get out")
 	var pad: ParkingPad = _scene.get("_exit_pad")
 	pad.rover_inside = true
-	_hud()._log_lines.clear()
+	var rack: Vector3 = LavaHub.rack_position() + Vector3.BACK * 2.0
+	CoopWalkers.moved(rack, 0.0, 0.0)
+	_scene.call("_process", 0.0)
+	if _scene.call("verb_target").get("verb") != _scene.VERB_RACK:
+		return _finish("The rack beside the walker wins over the tractor on the pad")
+	GameState.quest_state["beacon_run"] = {"done": -1, "steps_done": []}
 	_key(KEY_E)
-	if not _said(CoopWalkers.REFUSAL) or SceneSwitcher.is_busy():
-		return _finish("E operated the exit from on foot")
+	if not _scene.get("_holding_beacon") or SceneSwitcher.is_busy():
+		return _finish("E must take a beacon on foot")
 	pad.rover_inside = false
-	_scene.set("_hub_near", {"kind": "hatch", "id": ""})
-	_hud()._log_lines.clear()
-	_key(KEY_E)
-	if not _said(CoopWalkers.REFUSAL) or GameState.rover_depth != 0:
-		return _finish("E operated the way down from on foot")
+	CoopWalkers.moved(_walkers()._own.global_position, 0.0, 0.0)
 	var lights: bool = GameState.rover_lights
-	for key: Key in [KEY_G, KEY_H, KEY_L, KEY_R, KEY_SPACE]:
+	_key(KEY_L)
+	if not _scene.call("_lamp_on") or lights != GameState.rover_lights:
+		return _finish("L on foot switches only the suit lamp")
+	for key: Key in [KEY_G, KEY_H, KEY_R, KEY_SPACE]:
 		_hud()._log_lines.clear()
 		_key(key)
 		if not _said(CoopWalkers.REFUSAL) or lights != GameState.rover_lights:

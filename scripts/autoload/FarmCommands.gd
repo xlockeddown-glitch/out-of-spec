@@ -6,7 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
-	&"solve_false_weight",
+	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
@@ -188,6 +188,7 @@ func _ready() -> void:
 	_methods_of(_farm().get_script() as GDScript)
 	CoopSession.player_left.connect(clear_round_helpers)
 	GameState.farm_loaded.connect(clear_round_helpers.bind(""))
+	GameState.farm_loaded.connect(cancel_wait)
 
 
 ## Does `action` for the player at this screen and returns GameState's own answer,
@@ -219,6 +220,9 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 		_waiting_side.erase(_side_key(action, arguments))
 	elif _waiting_id == my_id:
 		_waiting = false
+	elif action in CoopWalkers.TUBE_ACTIONS or action in [&"walk_tubes", &"borrow_tractor"]:
+		# The wait was cut off after the press went out: the host may have done it, and paid for it.
+		return refusal(action, MAYBE_DONE_TEXT)
 	# A tank dip returns both readings on success and plain text on refusal.
 	var valid: bool = typeof(answer) == _method(action)["return"]["type"]
 	if action == &"dip_fuel_tank":
@@ -342,7 +346,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M + slack:
 			return "Too far."
 	var starts_at_rover: bool = reason == "" and action == &"start_minigame" and arguments[0] == CoopWatch.ROVER
-	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover:
+	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover \
+			and not (action in [&"walk_tubes", &"borrow_tractor"] and _walkers().is_out_on_farm(player_id)) \
+			and not (action in CoopWalkers.TUBE_ACTIONS and _walkers().is_in_zone(player_id) and _farm().rover_zone == ZoneDepth.ZONE and _farm().place_of(player_id) == ZoneDepth.ZONE):
 		reason = on_foot_line(action, arguments, player_id)
 	if reason == "" and action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge"] and not _farm().fuel_actor_near(player_id, str(arguments[0])):
 		reason = "Stand on foot beside the rover."

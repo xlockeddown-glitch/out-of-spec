@@ -410,7 +410,7 @@ func test_who_goes_or_loads_is_in_the_rover() -> String:
 	return _end_with("" if _until(func() -> bool: return not mine.is_out("player_2")) else "Who leaves is in the rover")
 
 
-func test_on_foot_below_the_rover_s_commands_are_refused() -> String:
+func test_on_foot_below_only_the_rover_s_commands_need_boarding() -> String:
 	var all: Array = _pair()
 	var mine: Node = all[2]
 	var state: Node = mine.farm
@@ -432,8 +432,9 @@ func test_on_foot_below_the_rover_s_commands_are_refused() -> String:
 	if mine.rovers.driver(TUNNEL) != "":
 		return _end_with("A tunnel walker cannot lease the trip rover")
 	for ask: Array in asked:
-		if commands.execute("player_2", ask[0], ask[1]) != WalkersScript.REFUSAL:
-			return _end_with("On foot below, %s is refused" % ask[0])
+		var reason: String = commands.execute("player_2", ask[0], ask[1])
+		if reason == "" or (reason == WalkersScript.REFUSAL) != (ask[0] == &"move_rover"):
+			return _end_with("Only driving needs boarding. %s got %s" % [ask[0], reason])
 	if commands.is_within_reach(&"remove_structure", [Vector3i.ZERO], "player_2"):
 		return _end_with("A tunnel walker has no reach to a farm cell")
 	if not mine.is_in_zone("player_2") or state.rover_depth != 1 or state.rover_zone != ZONE:

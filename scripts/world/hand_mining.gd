@@ -99,14 +99,48 @@ static func mine(farm: Node, area_id: String, node_id: String, player_id: String
 	var day := floori(GameClock.elapsed_days)
 	if not available(state, node, day):
 		return Shuttle.text("moon_find_taken") if node.kind == "green" else "This deposit is depleted."
+	var why: String = problem(farm, node, player_id)
+	if why != "":
+		return why
+	state.node_taken_days[node_id] = day
+	farm.save_walk_area(area_id, state)
+	return award(farm, node, player_id)
+
+
+# Draw on the original floor so clearing the rubble never moves a seam.
+static func tube_seams(world_seed: int, depth: int, day: int) -> Array[Dictionary]:
+	var seams: Array[Dictionary] = []
+	var layout: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth, day)
+	if layout.is_empty():
+		return seams
+	var blocked: Dictionary = ZoneDepth.ring_cells(depth, 1)
+	for item: Dictionary in layout.finds + ZoneHazards.vents_for(world_seed, ZoneDepth.ZONE, depth, day):
+		blocked[item.cell] = true
+	var options: Array[Vector2i] = []
+	for cell: Vector2i in ZoneDepth.reachable(layout.grid, ZoneDepth.START_CELL):
+		if cell.x in [10, 11, 12, 13] and not blocked.has(cell) and cell != layout.fall.get("beside"):
+			options.append(cell)
+	var base: int = ZoneDepth.stream(world_seed, ZoneDepth.ZONE, depth, day)
+	for index: int in 3:
+		if options.is_empty():
+			break
+		var cell: Vector2i = options.pop_at(ZoneDepth.draw(base, 810 + index, options.size()))
+		var node: Dictionary = NODES.mine_crawl[0] if index < 2 else NODES.lava_crawl[1]
+		seams.append({"kind": "seam", "cell": cell, "id": "d%d_seam%d" % [depth, index], "node": node})
+	return seams
+
+
+static func problem(farm: Node, node: Dictionary, player_id: String) -> String:
 	var skill: String = node.get("skill", "hand_mining")
 	if farm.skill_level(skill, player_id) < int(node.min_level):
 		return "Requires %s %d." % [DataManager.get_record(&"skills", skill, "skills").get("display_name", skill), int(node.min_level)]
 	var tool: String = node.tool
 	if tool != "" and not has_pickaxe(farm.tools, tool):
 		return "Requires a %s." % FabRules.material_name(tool)
-	state.node_taken_days[node_id] = day
-	farm.save_walk_area(area_id, state)
+	return ""
+
+
+static func award(farm: Node, node: Dictionary, player_id: String) -> String:
 	var count: int = int(node.count)
 	match node.reward:
 		"stone":

@@ -993,6 +993,8 @@ func verb_target() -> Dictionary:
 			return {"at": ride_node.global_position, "verb": VERB_HOP_OFF, "action": &"get_out_in"}
 		return {}
 	if CoopWalkers.on_foot():
+		if _by_tubes() and not TunnelRecall.closed(GameClock.elapsed_days):
+			return {"at": GameState.TUNNEL_PAD, "verb": VERB_TUNNEL, "action": &"interact"}
 		var tractor_target: Dictionary = _tractor_target()
 		if not tractor_target.is_empty():
 			return tractor_target
@@ -1066,6 +1068,8 @@ func verb_target() -> Dictionary:
 		if _walkers != null:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
+				if CoopWalkers.can_borrow(other.rover_id):
+					return {"at": other.global_position, "verb": "Borrow tractor", "action": &"get_out_in"}
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
 		if last.is_empty():
@@ -3570,6 +3574,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
+	elif event.is_action_pressed(&"interact") and _by_tubes():
+		get_viewport().set_input_as_handled()
+		_enter_zone(TUNNELS_ZONE)
 	elif event.is_action_pressed(&"interact") and CoopWalkers.on_foot() and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: before the on-foot swallow, after everything else a walker's E does.
 		get_viewport().set_input_as_handled()
@@ -4213,6 +4220,20 @@ func _get_out_or_in() -> void:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null:
 				CoopWalkers.asking = true
+				if CoopWalkers.can_borrow(other.rover_id):
+					var id: String = other.rover_id
+					var reply: String = await FarmCommands.request(&"borrow_tractor", [id])
+					CoopWalkers.asking = false
+					if not is_inside_tree():
+						return
+					if reply != "":
+						_hud.push_log(reply)
+						return
+					CoopWalkers.went_in()
+					CoopWalkers.borrowed[own] = id
+					_rover.set_rover_id(id)
+					_sync_other_rovers()
+					return
 				var ride_err: String = await FarmCommands.request(&"ride_rover", [other.rover_id])
 				CoopWalkers.asking = false
 				if ride_err == "" and is_inside_tree():
@@ -4245,6 +4266,9 @@ func _get_out_or_in() -> void:
 	CoopWalkers.asking = false
 	if problem == "" and is_inside_tree():
 		CoopWalkers.went_out(at.x, at.z)
+		if _rover.rover_id != GameState.rover_for(own):
+			CoopWalkers.borrowed.erase(own)
+			_on_farm_loaded_rovers()
 		_robots_ui.hide()
 		_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 	elif is_inside_tree():
@@ -4305,6 +4329,10 @@ func _build_colony_ruin() -> void:
 
 ## Takes the rover in and goes with it: into the tunnels at the mouth, or down the
 ## Aquifer's sinkhole.
+func _by_tubes() -> bool:
+	return CoopWalkers.is_out_on_farm(GameState.local_player_id) and GameState.within_reach(CoopWalkers.spot(CoopWalkers.pose_of(GameState.local_player_id)), GameState.TUNNEL_PAD)
+
+
 func _enter_zone(zone: StringName) -> void:
 	if _moving:
 		return
@@ -4313,7 +4341,7 @@ func _enter_zone(zone: StringName) -> void:
 	# asked on its own screen before the command goes to the host.
 	# Skipped when the host will refuse anyway (the mouth is closed after the
 	# rescue hour, or someone else drives): the player then sees only that refusal.
-	var refused: bool = TunnelRecall.closed(GameClock.elapsed_days) or not CoopRovers.driver(GameState.rover_here(GameState.local_player_id)) in ["", GameState.local_player_id]
+	var refused: bool = TunnelRecall.closed(GameClock.elapsed_days) or (not _by_tubes() and not CoopRovers.driver(GameState.rover_here(GameState.local_player_id)) in ["", GameState.local_player_id])
 	var warning: String = "" if refused else ZoneData.warning_text(zone, GameState.lab_level())
 	var label: String = "SINKHOLE" if zone == AQUIFER_ZONE else ("MINE GATE" if zone == MINE_ZONE else ("ICE RAMP" if zone == ICE_ZONE else ("CANYON ROAD" if zone == VALLES_ZONE else ("CLIMB TRACK" if zone == OLYMPUS_ZONE else ("POLAR TRACK" if zone == POLAR_ZONE else "TUNNEL MOUTH")))))
 	# A sealed gate says so and nothing else happens (no warning, no command).
@@ -4322,7 +4350,7 @@ func _enter_zone(zone: StringName) -> void:
 		return
 	if warning != "" and _tunnel_warned_day != int(GameClock.elapsed_days):
 		_tunnel_warned_day = int(GameClock.elapsed_days)
-		_hud.push_log("%s: %s Press %s again to go in, or drive off the pad to stay." % [label, warning, Controls.prompt(&"interact")])
+		_hud.push_log("%s: %s Press %s again to go in, or leave the pad to stay." % [label, warning, Controls.prompt(&"interact")])
 		return
 	_tunnel_warned_day = -1
 	if zone == VALLES_ZONE and not GameState.zones_unlocked.has(String(zone)):
@@ -4332,6 +4360,17 @@ func _enter_zone(zone: StringName) -> void:
 	if zone == POLAR_ZONE and not GameState.zones_unlocked.has(String(zone)):
 		_hud.push_log(label + ": " + PolarDepth.first_drive_text())
 	_moving = true
+	if zone == TUNNELS_ZONE:
+		var reply: String = await FarmCommands.request(&"walk_tubes")
+		if not is_inside_tree():
+			return
+		if reply != "":
+			_moving = false
+			_hud.push_log(label + ": " + reply)
+		else:
+			_move_granted = true
+			_on_rover_place_changed()
+		return
 	var problem: String = await FarmCommands.request(&"move_rover_aquifer" if zone == AQUIFER_ZONE else (&"move_rover_mine" if zone == MINE_ZONE else (&"move_rover_ice" if zone == ICE_ZONE else (&"move_rover_valles" if zone == VALLES_ZONE else (&"move_rover_olympus" if zone == OLYMPUS_ZONE else (&"move_rover_polar" if zone == POLAR_ZONE else &"move_rover"))))), [true])
 	if not is_inside_tree():
 		return
@@ -4345,7 +4384,7 @@ func _enter_zone(zone: StringName) -> void:
 
 ## A guest's copy of the farm may come after the host's yes.
 func _on_rover_place_changed() -> void:
-	if _move_granted and _rover.away_text() != "":
+	if _move_granted and (GameState.rover_zone == ZoneDepth.ZONE or _rover.away_text() != ""):
 		_move_granted = false
 		SceneSwitcher.go_to(SceneSwitcher.scene_for_zone(GameState.rover_zone))
 	elif not _moving:

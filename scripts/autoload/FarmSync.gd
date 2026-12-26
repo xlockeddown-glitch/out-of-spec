@@ -21,7 +21,7 @@ const TOGETHER: Dictionary = {
 	"well_state": ["barrel_state"],
 	"enclosures": ["tank_substrates"],
 	"walk_collectibles": ["decor_found"], "decor_found": ["walk_collectibles"],
-	"rover_zone": ["rover_depth", "rover_lent", "rover_lent_from"],
+	"rover_zone": ["trip_on_foot", "_ore_at_entry", "rover_depth", "rover_lent", "rover_lent_from"],
 	"rover_lent": ["rover_zone", "rover_depth", "rover_lent_from"], "rover_lent_from": ["rover_zone", "rover_depth", "rover_lent"],
 }
 ## Big variables that GameState.farm_dict_problem() reads by themselves, or only with the others of
@@ -111,7 +111,7 @@ const SHOWN_BY: Dictionary = {
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
 	&"house_changed": ["house_state", "decor_found"],
-	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "rover_lent", "rover_lent_from", "zones_unlocked"],
+	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "trip_on_foot", "rover_lent", "rover_lent_from", "zones_unlocked"],
 	&"rovers_changed": ["rover_owners"],
 	&"routes_changed": ["rover_routes"],
 	&"battery_changed": ["rover_battery"],

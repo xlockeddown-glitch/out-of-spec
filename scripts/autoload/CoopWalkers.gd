@@ -107,6 +107,11 @@ const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 ## Zones where a player may walk beside the trip rover (slice 367: the Basalt Tunnels).
 ## A later zone adds a line.
+const TUBE_ACTIONS: Array[StringName] = [
+	&"take_find", &"take_find_result", &"place_beacon", &"clear_loose_basalt",
+	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
+	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone", &"set_rover_lights",
+]
 const WALK_ZONES: Array[String] = [ZoneDepth.ZONE]
 ## Getting out anywhere off the farm that is not a walkable zone at the rover's depth.
 const NOT_HERE: String = "You can't get out here yet."
@@ -125,6 +130,9 @@ const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
+## A friend can drive a parked tractor until they step out. Ownership never changes.
+var borrowed: Dictionary = {}
+var suit_lamps: Dictionary = {}
 ## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
 ## Its own pose space: no farm ground checks, and a rover leaving the farm does not clear it.
 ## WALK and WALKERS carry the area id after the five movement values.
@@ -177,6 +185,8 @@ var _area_at: Dictionary = {}
 var _left_room: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
+var _grid_key: Array = []
+var _grid: PackedStringArray
 ## Host: who has asked at the hatch and may be down in B Shift, player -> true, until they climb
 ## out or leave the game (slice 420). A load keeps it: somebody may be standing down there.
 var _hatch_pass: Dictionary = {}
@@ -480,7 +490,7 @@ func away_from_own_rover() -> bool:
 ## Host: "" or why not.
 func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_msec()) -> String:
 	prune_zone()
-	var rover_id: String = farm.rover_for(player_id)
+	var rover_id: String = borrowed.get(player_id, farm.rover_for(player_id))
 	if is_out(player_id):
 		return "You are already out."
 	if is_riding(player_id):
@@ -498,8 +508,9 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 	if not at.is_finite() or not _on_land(at):
 		return "There is no room to get out here."
 	at.y = Terrain.height(Vector2(x, z), farm.dug)
-	if not _near_rover(player_id, at):
+	if not _near_rover_id(rover_id, at):
 		return "The rover is too far away."
+	borrowed.erase(player_id)
 	out[player_id] = [at.x, at.y, at.z, 0.0, 0.0]
 	_heard_at[player_id] = now
 	_reach.erase(player_id)
@@ -508,7 +519,7 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 
 ## Host: out of the trip rover in a walkable zone, at the rover's depth. "" or why not.
 func _get_out_in_zone(player_id: String, place: String, x: float, z: float, now: int) -> String:
-	if not _with_zone_rover(player_id, place):
+	if farm.trip_on_foot or not _with_zone_rover(player_id, place):
 		return NOT_HERE
 	var rover_id: String = farm.TUNNEL_ROVER
 	if not rovers.driver(rover_id) in ["", player_id]:
@@ -564,7 +575,12 @@ func _in_pool(at: Vector3, edge_m: float = TunnelRock.DEEP_EDGE_M) -> bool:
 ## Between two honest poses the straight line may clip the pool's corner that the walker
 ## went round, so only there the pool is a body's radius smaller.
 func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
-	var map: PackedStringArray = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, GameClock.get_day_index(), farm.rover_zone, farm.basalt_cleared)
+	var day: int = GameClock.get_day_index()
+	var key: Array = [farm.rover_zone, farm.world_seed, day, farm.rover_depth, ZoneDepth.basalt_cleared_today(farm.basalt_cleared, day, farm.rover_depth)]
+	if key != _grid_key:
+		_grid_key = key
+		_grid = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, day, farm.rover_zone, farm.basalt_cleared)
+	var map: PackedStringArray = _grid
 	var steps: int = maxi(1, ceili(from.distance_to(to) / Walker.RADIUS_M))
 	for step: int in range(1, steps + 1):
 		var at: Vector3 = to if step == steps else from.lerp(to, float(step) / steps)
@@ -596,6 +612,27 @@ func _put_in_zone(player_id: String, zone: String, depth: int, pose: Array) -> v
 ## rescue, a tow, a trip's end), or the day changed (the rock map is redrawn). Each tick
 ## and on every rover_place_changed, on every screen. A guest judges by the rover and the
 ## day and its own place; where the others are is the host's word (WALKERS).
+func arrive_below(who: String) -> void:
+	if not farm.trip_on_foot or is_in_area(who):
+		return
+	var at: Vector3 = farm.parked_rover_transform(GameState.TUNNEL_ROVER, GameState.TUNNEL_START).origin
+	out.erase(who)
+	in_zone[who] = {"zone": ZoneDepth.ZONE, "depth": farm.rover_depth, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
+	_zone_day = GameClock.get_day_index()
+	_heard_at[who] = Time.get_ticks_msec() + ARRIVAL_MS
+	_reach.erase(who)
+
+
+func at_mouth(who: String) -> void:
+	for offset: Vector3 in [Vector3.BACK, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD]:
+		var at: Vector3 = GameState.TUNNEL_PAD + offset * 3.0
+		if _on_land(at) and not farm.farm_rover_ids().any(func(id: String) -> bool: return farm.parked_rover_transform(id).origin.distance_to(at) < 2.0):
+			at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)
+			stand(who, at, Time.get_ticks_msec() + ARRIVAL_MS)
+			return
+	stand(who, GameState.TUNNEL_PAD, Time.get_ticks_msec() + ARRIVAL_MS)
+
+
 func prune_zone() -> void:
 	if in_zone.is_empty():
 		return
@@ -609,6 +646,10 @@ func prune_zone() -> void:
 		if keep and (not guest or player_id == farm.local_player_id):
 			var where: Array = _player_place(player_id)
 			keep = where == [entry["zone"], entry["depth"]]
+		if not keep and farm.trip_on_foot and entry.zone == ZoneDepth.ZONE and (guest or farm.place_of(player_id) == entry.zone):
+			if new_day or entry.depth != farm.rover_depth:
+				arrive_below(player_id)
+			continue
 		if not keep:
 			_go_in(player_id)
 			_sent_at = -STILL_MS
@@ -641,7 +682,15 @@ func heard(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 
 
 ## Host: "" or why not.
+func can_borrow(id: String) -> bool:
+	return farm.trip_on_foot and id != GameState.TUNNEL_ROVER and is_in_zone(farm.owner_of_rover(id), ZoneDepth.ZONE) and not farm.tractor_locked(id)
+
+
 func get_in(player_id: String) -> String:
+	if borrowed.values().has(farm.rover_for(player_id)):
+		return "A friend is driving it."
+	if farm.trip_on_foot and farm.place_of(player_id) == ZoneDepth.ZONE:
+		return "The tractor stayed on the farm."
 	if is_riding(player_id):
 		return "Hop off first."
 	# A zone walker gets into the trip rover: the farm's tractor job is not theirs. One
@@ -803,7 +852,15 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 		if not _is_guest() and speed_mps > 0.0:
 			_count_walk(farm.local_player_id, spot(entry["pose"]), at)
 		entry["pose"] = pose
+		if not _is_guest():
+			farm.watch_tube_walker(farm.local_player_id)
 		var wire_pose: Array = pose + [zone_tag(entry["zone"], entry["depth"])]
+		if _is_guest() and entry.zone == ZoneDepth.ZONE:
+			var crossing: Dictionary = entry.get_or_add("pass", {})
+			var cell: Vector2i = ZoneHazards.cell_of(at)
+			if crossing.get("last", cell) != cell:
+				crossing["from"] = crossing.last
+			crossing["last"] = cell
 		if _is_guest() and _is_due(wire_pose, now):
 			session.walk(wire_pose)
 		return
@@ -841,7 +898,7 @@ func tick(now: int) -> void:
 	for player_id: String in out.keys() + in_zone.keys():
 		if player_id == farm.local_player_id:
 			continue
-		if not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS:
+		if not player_id in session.players or (now - _heard_at.get(player_id, 0) > SILENT_MS and not (is_in_zone(player_id) and farm.trip_on_foot)):
 			_go_in(player_id)
 	for player_id: String in in_area.keys():
 		if player_id != farm.local_player_id and (not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS):
@@ -969,6 +1026,8 @@ func _tractor_job_open() -> bool:
 func forget() -> void:
 	finders.clear()
 	_clear_cups()
+	borrowed.clear()
+	suit_lamps.clear()
 	in_zone.clear()
 	on_moon.clear()
 	for player_id: String in in_area:
@@ -1061,6 +1120,12 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 			ElevatorBottom.check_hold(farm)
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
+		if room == LavaCrawl.ID and farm.trip_on_foot and farm.place_of(player_id) == ZoneDepth.ZONE:
+			farm._set_place(player_id, ZoneDepth.ZONE, farm.rover_depth)
+			arrive_below(player_id)
+			if farm.rover_depth == 0:
+				var mouth: Vector3 = LavaCrawl.hub_position()
+				in_zone[player_id].pose = [mouth.x, 0.0, mouth.z, 0.0, 0.0]
 		var left_by_side_farm: bool = false
 		if not _is_guest():
 			left_by_side_farm = _note_side_doors(player_id, room, last_at, now)
@@ -1349,6 +1414,9 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		return _may_enter_burrow_end(player_id, area, at)
 	if area.id == SingingCave.ID:  # slice 462
 		return _may_enter_cave(player_id, area, at)
+	if area.id == LavaCrawl.ID and is_in_zone(player_id, ZoneDepth.ZONE):
+		var origin: Variant = farm.tunnel_actor(player_id)
+		return farm.rover_depth == 0 and origin != null and LavaCrawl.near_hub_hatch(origin) and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 	if is_out(player_id):
 		return false
 	if ElevatorRooms.has(area.id):
@@ -1477,6 +1545,7 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 		_count_walk(player_id, from, to, speed * maxf(0.0, (now - heard) / 1000.0) + WALK_SLACK_M)
 	_reach[player_id] = [left - distance, now]
 	entry["pose"] = said
+	farm.watch_tube_walker(player_id)
 
 
 ## Host: keeps the guest where it was (so everyone else sees it there), logs it
@@ -1543,7 +1612,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			if out.has(own) and mine_zone == null:
 				out[own] = mine
 			elif in_zone.has(own) and mine_zone != null and in_zone[own]["zone"] == mine_zone["zone"] and in_zone[own]["depth"] == mine_zone["depth"]:
-				in_zone[own]["pose"] = mine
+				in_zone[own] = mine_zone
 	elif asking or now - _own_changed_at <= GRACE_MS:
 		out.erase(own)
 		in_zone.erase(own)
@@ -1575,6 +1644,8 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 func _on_player_left(player_id: String) -> void:
 	farm.return_jar(player_id)
+	borrowed.erase(player_id)
+	suit_lamps.erase(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
 	_hatch_pass.erase(player_id)

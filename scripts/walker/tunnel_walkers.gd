@@ -5,10 +5,11 @@ extends FarmWalkers
 var zone: String
 var depth: int
 var grid: PackedStringArray
+var _lamp: OmniLight3D
 
 
 func _exit_tree() -> void:
-	if CoopWalkers.is_in_zone(GameState.local_player_id, zone):
+	if not GameState.trip_on_foot and CoopWalkers.is_in_zone(GameState.local_player_id, zone):
 		CoopWalkers.went_in()
 
 
@@ -34,12 +35,19 @@ func _physics_process(_delta: float) -> void:
 		walker.rotation.y = rover.global_rotation.y
 		_own = walker
 		add_child(walker)
+		_lamp = OmniLight3D.new()
+		_lamp.position = Vector3.UP * 1.5
+		_lamp.omni_range = 10.0
+		_lamp.light_energy = 2.4
+		_lamp.light_color = Color("fff3d4")
+		walker.add_child(_lamp)
 	elif not _own.global_position.is_equal_approx(at):
 		# moved() records our position every step. CoopWalkers already filters
 		# guest corrections, so even a small remaining change is authoritative.
 		_own.global_position = at
 		_own.velocity = Vector3.ZERO
 	(_own as TunnelWalker).grid = grid
+	_lamp.visible = CoopWalkers.suit_lamps.get(own, false)
 	_show_own(own)
 
 

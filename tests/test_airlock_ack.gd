@@ -140,7 +140,7 @@ func test_race2_field_rover_leave_zone_keeps_rover_while_other_guest_in_transit(
 	gs.player_places["player_2"] = [ZonePresence.DOME, 0]
 	gs.player_places["player_3"] = [ZonePresence.DOME, 0]
 	_at(12.0, func() -> void: gs.fast_travel(ZONE, "player_3"))
-	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_EXIT)
+	_walk_to_exit(gs, "player_3")
 	var ack: Array[String] = []
 	_at(12.0, func() -> void: ack.append(gs.use_airlock(ZONE, "player_2")))
 	var left: String = gs.leave_zone("player_3")
@@ -148,8 +148,8 @@ func test_race2_field_rover_leave_zone_keeps_rover_while_other_guest_in_transit(
 		problems.append("Expected both airlock ack and leave_zone to succeed: '%s', '%s'" % [ack[0], left])
 	if gs.rover_zone != ZONE or not gs.rover_transforms.has(gs.TUNNEL_ROVER):
 		problems.append("Field rover must NOT be released while guest A is in transit into the zone.")
-	if gs.place_of("player_3") != ZonePresence.DOME:
-		problems.append("Guest B should still be moved to the dome.")
+	if gs.place_of("player_3") != ZonePresence.FARM:
+		problems.append("Guest B should still walk out to the farm.")
 	gs.free()
 
 	# Order 2: guest B leaves first (releasing the field rover), then guest A's
@@ -158,14 +158,21 @@ func test_race2_field_rover_leave_zone_keeps_rover_while_other_guest_in_transit(
 	rev.player_places["player_2"] = [ZonePresence.DOME, 0]
 	rev.player_places["player_3"] = [ZonePresence.DOME, 0]
 	_at(12.0, func() -> void: rev.fast_travel(ZONE, "player_3"))
-	rev.rover_transforms[rev.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, rev.TUNNEL_EXIT)
-	rev.leave_zone("player_3")
+	_walk_to_exit(rev, "player_3")
+	if rev.leave_zone("player_3") != "":
+		problems.append("The last one in the zone should walk out.")
 	var refused: Array[String] = []
 	_at(12.0, func() -> void: refused.append(rev.use_airlock(ZONE, "player_2")))
 	if refused[0] == "" or not rev.in_transit_of("player_2").is_empty():
 		problems.append("Airlock into a zone whose field rover was released must be refused: '%s'" % refused[0])
 	rev.free()
+	CoopWalkers.forget()
 	return "\n".join(problems)
+
+
+## A console trip to the tubes is on foot, so its walker leaves from the exit.
+func _walk_to_exit(gs: GameStateScript, who: String) -> void:
+	CoopWalkers._put_in_zone(who, ZONE, 0, [gs.TUNNEL_EXIT.x, 0.0, gs.TUNNEL_EXIT.z, 0.0, 0.0])
 
 
 # --- Race 3: depth 1 & console RE_PARK ---------------------------------------
