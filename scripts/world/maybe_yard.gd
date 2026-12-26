@@ -23,12 +23,12 @@ const OPENED_BY: String = "seed_cannon"
 ## Where a player stands to use each thing. Slice 605 hangs its quest on the first four, by name.
 const CELLS: Dictionary[String, Vector2i] = {
 	"cloud_oven": Vector2i(3, 6), "dip_baths": Vector2i(15, 6),
-	"tea_tray": Vector2i(6, 10), "thimble_kitchen": Vector2i(13, 1),
+	"tea_tray": Vector2i(6, 10), "yard_lamp": Vector2i(8, 10), "thimble_kitchen": Vector2i(13, 1),
 	"scones": Vector2i(1, 5),
 	"plan_umbrella": Vector2i(1, 8), "plan_ladder": Vector2i(1, 9), "plan_silence": Vector2i(1, 10),
 }
 const NAMES: Dictionary[String, String] = {
-	"cloud_oven": "Cloud oven", "dip_baths": "Dip baths", "tea_tray": "Tea tray",
+	"cloud_oven": "Cloud oven", "dip_baths": "Dip baths", "tea_tray": "Tea tray", "yard_lamp": "Yard lamp",
 	"thimble_kitchen": "Thimble kitchen", "scones": "Plate of scones",
 	"plan_umbrella": "Plan: shoe umbrella", "plan_ladder": "Plan: ladder for one leg",
 	"plan_silence": "Plan: a louder silence",
@@ -36,7 +36,7 @@ const NAMES: Dictionary[String, String] = {
 const LINES: Dictionary[String, String] = {
 	"cloud_oven": "Makes clouds. Bakes scones. Will not say which first.",
 	"dip_baths": "One is a bath. One is a mistake.",
-	"tea_tray": "Tested to one cup.",
+	"tea_tray": "Tested to one cup.", "yard_lamp": "Yard lamp.",
 	"thimble_kitchen": "Serves forty. Forty what is not written down.",
 	"scones": "Fossils? No. Tuesday's.",
 	"plan_umbrella": "A shoe umbrella. Stamped NO. The other shoe got wet.",

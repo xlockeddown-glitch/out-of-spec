@@ -36,9 +36,53 @@ static var _scenery: PackedScene
 static var _stripes: Array[ArrayMesh] = []  ## One tarp's cloth, shared by all while the roof is built.
 
 
+var _tray: Node3D
+var _top: Node3D
+var _crumbs: Node3D
+var _stage: String = ""
+var _flight: float = 1.0
+const LAND := Vector3(-2.4, RIM_M, 2.6)
+
+func _tea() -> void:
+	var stage: String = TrayQuest.stage_now()
+	var slow: bool = stage == "braked"
+	_top.get_node("Blur").visible = not slow
+	_top.get_node("Spokes").visible = slow
+	_tray.get_node("Lamp/Face/Dial").text = str(TrayQuest.LAMP_SECOND if stage in ["doubled", "named", "braked"] else TrayQuest.LAMP_FIRST)
+	_crumbs.visible = stage in ["thrown", "still", "doubled", "named"]
+	# Only a live first look throws it. A visitor sees where it landed.
+	if _stage == "asked" and stage == "thrown" and not GameSettings.reduced_effects():
+		_flight = 0.0
+	elif not _crumbs.visible:
+		_flight = 1.0
+	_stage = stage
+	set_process(slow or _flight < 1.0)
+	_process(0.0)
+
+func _process(delta: float) -> void:
+	if _stage == "braked":
+		_top.rotate_y(TAU * delta / 60.0)
+		return
+	if _flight < 1.0:
+		_flight = 1.0 if GameSettings.reduced_effects() else minf(1.0, _flight + delta / 0.9)
+	if _flight == 1.0:
+		_crumbs.position = LAND
+		set_process(false)
+	else:
+		var at := Vector3(0, 1.1, -0.63).lerp(LAND, _flight)
+		_crumbs.position = at + Vector3.UP * 5.0 * _flight * (1.0 - _flight)
+
+
 func build(scene: WalkAreaScene) -> void:
 	name = "MaybeYardRoom"
 	add_child(_fixed_scenery(scene.area))
+	_tray = MaybeYardProps.tea_tray()
+	_tray.position = Vector3(-5.5, 0, 9.8)
+	add_child(_tray)
+	_top = _tray.get_node("Pedestal/Top")
+	_crumbs = _tray.get_node("Crumbs")
+	_tea()
+	GameState.side_changed.connect(_tea)
 	_weather()
 	GameState.side_changed.connect(_weather)
 	DipTest.put_in(self, scene)
@@ -107,7 +151,6 @@ static func props() -> Array[Array]:
 	var out: Array[Array] = [
 		[MaybeYardProps.cloud_oven(), Vector3(-13.0, 0, -3.0)],
 		[MaybeYardProps.dip_baths(), Vector3(14.4, 0, -2.0)],
-		[MaybeYardProps.tea_tray(), Vector3(-5.0, 0, 10.0)],
 		[MaybeYardProps.thimble_stove(), Vector3(8.0, 0, -10.7)],
 		[MaybeYardProps.machine_heap(), Vector3(0, 0, 0.8)],
 		[MaybeYardProps.scones(), Vector3(-16.5, 0, -2.6)],

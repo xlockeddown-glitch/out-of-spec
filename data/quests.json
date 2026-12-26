@@ -1394,6 +1394,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "White and sleepy, every time now. Sorry about the weather!"}
     },
     {
+      "_note": "[PLACEHOLDER] Step directions and reasons in quest_places.",
+      "id": "the_tray_that_stood_still", "kind": "story", "giver": "tibby", "title": "The Tray That Stood Still", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "a_small_cloud"},
+      "offer": {"when": "always"},
+      "offer_line": "My tea tray is perfectly still. It has also thrown a scone over the wall. Can you look?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tibby about the tea tray at the Maybe.",
+          "check": "side_stage", "quest": "the_tray_that_stood_still", "is": ["asked", "thrown", "still", "doubled", "named", "braked"]},
+        {"id": "thrown", "text": "Look at the tea tray in the Test Yard.",
+          "check": "side_stage", "quest": "the_tray_that_stood_still", "is": ["thrown", "still", "doubled", "named", "braked"]},
+        {"id": "still", "text": "Look at the tray from the yard lamp.",
+          "check": "side_stage", "quest": "the_tray_that_stood_still", "is": ["still", "doubled", "named", "braked"]},
+        {"id": "doubled", "text": "Turn the lamp to 16 blinks a second and look again.",
+          "check": "side_stage", "quest": "the_tray_that_stood_still", "is": ["doubled", "named", "braked"]},
+        {"id": "named", "text": "Find the speed at the tea tray.",
+          "check": "side_stage", "quest": "the_tray_that_stood_still", "is": ["named", "braked"]},
+        {"id": "braked", "text": "Set the brake at the tea tray.",
+          "check": "side_stage", "quest": "the_tray_that_stood_still", "is": ["braked"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "It really is still now. I checked without the camera. Sorry about the scones!"}
+    },
+    {
       "_note": "Offer, directions and phone line finished by slice 676.",
       "id": "the_goat_ate_the_small_print", "kind": "story", "giver": "pru", "title": "The Goat Ate the Small Print", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "twelve_hundred_tall"},
