@@ -6,7 +6,7 @@ const LADDER := Vector2i(1, 8)
 const HOIST := Vector2i(11, 8)
 const CELLS: Dictionary[String, Vector2i] = {
 	"mark": Vector2i(5, 2), "tip": Vector2i(9, 2), "shelf": Vector2i(12, 1),
-	"label": Vector2i(1, 5), "chalk": Vector2i(6, 6), "drum": Vector2i(14, 8)}
+	"label": Vector2i(1, 5), "chalk": Vector2i(6, 6), "drum": Vector2i(14, 8), "tank": Vector2i(13, 4)}
 
 static func build() -> WalkArea:
 	var area := WalkArea.new()
