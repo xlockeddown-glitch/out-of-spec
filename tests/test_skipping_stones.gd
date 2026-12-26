@@ -229,3 +229,121 @@ func test_paths_miss_the_dock_swimmers_and_lines() -> String:
 				if BiomeData.segment_gap(p, bank, bank.move_toward(PuckerLake.CENTER, 6)) < 1.8:
 					return "Crossed a line."
 		return "" if paths >= 10 else "Too few clear lanes.")
+
+
+func test_beach_controls_interruptions_and_budget() -> String:
+	var world: World = World.new()
+	var saved := world._saved()
+	var paused: bool = GameClock.paused
+	var effects := GameSettings.reduced_effects()
+	var scale_before := world._tree().root.content_scale_factor
+	world._tree().root.content_scale_factor = GameSettings.TEXT_SIZES[-1]
+	GameClock.paused = true
+	GameState.pucker_state.mark = "q7"
+	GameState.skip_records = {}
+	GameState.skip_day = {}
+	var farm: Node = await world._open_farm()
+	var result: Variant = await _beach(world, farm, farm._skipping)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameSettings.set_reduced_effects(effects)
+	world._tree().root.content_scale_factor = scale_before
+	GameClock.paused = paused
+	return result if result is String else "Beach stopped early."
+
+
+func _beach(world: World, farm: Node, panel: Control) -> String:
+	var view: Node = panel.beach
+	if view.cairn.visible or view.loose.visible_instance_count != 6:
+		return "Wrong fresh beach."
+	await world._stand(view.sites[0])
+	var key := world._press(KEY_SPACE)
+	var root := world._tree().root
+	root.push_input(key)
+	await world._frames()
+	if view.loose.visible_instance_count != 5:
+		return "Space missed the stone."
+	await world._stand(EDGE)
+	if not farm._frost_pool_chosen() or not panel.visible or not panel._caption.text.contains("Skip a stone"):
+		return "Need both fishing and skipping."
+	var before: Dictionary = GameState.skip_day.duplicate(true)
+	for reason: String in ["load", "disconnect", "day", "rover", "stage", "timeout", "cancel"]:
+		await world._stand(EDGE)
+		root.push_input(key)
+		if panel.slot < 0:
+			return "No hold for " + reason
+		match reason:
+			"load": GameState.farm_loaded.emit()
+			"disconnect":
+				if not CoopSession.lost.is_connected(panel.cancel):
+					return "Missing disconnect."
+				CoopWalkers.forgotten.emit()
+			"day":
+				GameClock.elapsed_days += 1
+				panel._process(0.0)
+				GameClock.elapsed_days -= 1
+			"rover":
+				CoopWalkers.out.erase(ME)
+				panel._process(0.0)
+			"stage":
+				GameState.pucker_state.mark = "q6"
+				GameState.pucker_changed.emit()
+				if view.loose.visible_instance_count or panel.visible:
+					return "Stones on sour water."
+				GameState.pucker_state.mark = "q7"
+				GameState.farm_loaded.emit()
+			"timeout": panel._process(5.0)
+			"cancel": root.push_input(world._press(KEY_ESCAPE))
+		var release: InputEventKey = key.duplicate()
+		release.pressed = false
+		root.push_input(release)
+		if panel.slot >= 0 or before != GameState.skip_day:
+			return "Interruption spent the stone: " + reason
+	await world._stand(EDGE)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_RIGHT_STICK
+	pad.pressed = true
+	root.push_input(pad)
+	if panel.slot < 0:
+		return "Pad could not start."
+	panel.cancel()
+	await world._frames()
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = panel.get_global_rect().get_center()
+	mouse.pressed = true
+	root.push_input(mouse, true)
+	panel._process(Rules.SECONDS * Rules.MIDDLE)
+	if panel.slot < 0 or panel._caption.size.x > panel.size.x or not panel.world.clear_rect().encloses(panel.get_rect()):
+		return "Mouse or text layout failed at slot %d, %s in %s." % [panel.slot, panel._caption.size, panel.get_rect()]
+	mouse.pressed = false
+	root.push_input(mouse, true)
+	if not view.cairn.visible or GameState.skip_records.get("hops") != 9 or view._flights.get_child_count() != 1:
+		return "Release did not show nine."
+	var flight: Node3D = view._flights.get_child(0)
+	for reduced: bool in [false, true]:
+		GameSettings.set_reduced_effects(reduced)
+		var n := flight.get_child_count()
+		view._splash(flight, flight.get_child(1), flight.get_child(0).position, 0)
+		if flight.get_child_count() - n != (1 if reduced else 2):
+			return "Wrong number of rings."
+	var triangles: int = 0
+	for pair: Array in [[view.loose.mesh, 6], [view.cairn.mesh, 1], [flight.get_child(2).mesh, 24]]:
+		var mesh: Mesh = pair[0]
+		if mesh.get_surface_count() != 1:
+			return "Split surface."
+		triangles += mesh.get_faces().size() / 3 * int(pair[1])
+	print("  Six stones, nine on the cairn and 24 rings: %d triangles." % triangles)
+	if triangles > 4000:
+		return "Over budget."
+	await world._stand(PuckerCase.ODILE_AT)
+	if farm.verb_target().get("npc") != PuckerCase.NPC:
+		return "Lost Odile."
+	var spot: Vector2 = view.sites[1] + view.sites[1].direction_to(PuckerLake.CENTER) * -2
+	await world._stand(spot)
+	await world._park(farm, spot + PuckerLake.CENTER.direction_to(spot) * 3.5)
+	for i: int in 2:
+		await world._tree().physics_frame
+	if farm.verb_target().get("action") != &"get_out_in" or view.target().is_empty():
+		return "Lost the rover beside the stone: %s, %s." % [farm.verb_target(), view.target()]
+	return ""

@@ -125,6 +125,8 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _pucker_lake: PuckerLake  # slice 481
+const SkipRound: GDScript = preload("res://scripts/ui/skipping_round.gd")
+var _skipping: SkipRound
 var _pucker_asking: bool = false  # slice 483: a job at the lake is out
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
@@ -325,6 +327,12 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
+	if Terrain.pucker_cut:
+		_skipping = SkipRound.new()
+		_skipping.world = _world_view
+		_skipping.beach = SkipRound.View.new()
+		_pucker_lake.add_child(_skipping.beach)
+		_hud.get_parent().add_child(_skipping)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	$WorldView/WorldViewport/World.add_child(SnowBank.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
