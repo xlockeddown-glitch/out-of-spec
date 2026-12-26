@@ -175,7 +175,7 @@ static func _draw_piece(kit: RoundKit, shape: String) -> void:
 			kit.ball(Vector3.ONE * 0.15, Color.WHITE, Vector3(-0.11, 0.66, 0.16), Vector3.ZERO, 6, RoundKit.GLASS)
 		"print":
 			# The toes lead along local -Z. Rounded sides stand proud of the soil.
-			var honey := Color("#ffb34d")
+			var honey := Color("#ffb34e")
 			for side: int in [-1, 1]:
 				var pad := Vector3(side * 0.22, 0, 0.12 - side * 0.22)
 				kit.lathe([Vector2.ZERO, Vector2(0.16, 0), Vector2(0.19, 0.08), Vector2(0.14, 0.16), Vector2(0, 0.2)],

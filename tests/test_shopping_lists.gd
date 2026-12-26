@@ -91,7 +91,7 @@ func test_star_tin_and_the_general_ask() -> String:
 		if farm.take_forage(star.id, 3, HOST) != "It has gone out." or farm.crystal_ore != ore or not farm.forage_taken.is_empty():
 			return "A star survived dawn or said the wrong thing."
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 22.0)
-		if DailyOffers.finds_lying(farm, "") != 18 or farm.take_forage(star.id, 3, HOST) != "" or farm.crystal_ore != ore + 1:
+		if DailyOffers.finds_lying(farm, "") != 20 or farm.take_forage(star.id, 3, HOST) != "" or farm.crystal_ore != ore + 1:
 			return "Wrong night count or no ore."
 		for id: String in ["list_0", "tin_0"]:
 			_ground._stand(farm, _slot(farm, id).at)
@@ -101,12 +101,12 @@ func test_star_tin_and_the_general_ask() -> String:
 			return "Star, list and tin should all count."
 		farm.stone = StonePieces.MAX_STONE - 1
 		farm.walk_collectibles.nutrient_pack = WalkAreaState.COUNT_MAX
-		if DailyOffers.finds_lying(farm, "") != 4 or DailyOffers.finds_lying(farm, "pebble") != 1:
-			return "Only one stone, two packets and a chip will fit."
+		if DailyOffers.finds_lying(farm, "") != 5 or DailyOffers.finds_lying(farm, "pebble") != 1:
+			return "Expected a print plus one stone, two packets and a chip."
 		farm.walk_collectibles.clear()
 		for i: int in WalkAreaState.COLLECTIBLES_MAX - 1:
 			farm.walk_collectibles[str(i)] = 1
-		if DailyOffers.finds_lying(farm, "") != 4:
+		if DailyOffers.finds_lying(farm, "") != 5:
 			return "Promised two new kinds with one slot free."
 		return "")
 

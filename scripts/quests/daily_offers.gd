@@ -161,7 +161,7 @@ static func _layout(what: String, farm: Node, day: int) -> Array[Dictionary]:
 		"meet":
 			made = Meetings.for_day(farm.world_seed, day)
 		_:
-			made = Forage.for_day(farm.world_seed, day)
+			made = Forage.current(farm.world_seed).finds
 	if _picking:
 		_layouts[key] = made
 	return made
@@ -199,13 +199,27 @@ static func meetings_left(farm: Node, kind: String, player_id: String) -> int:
 
 ## Finds of a kind: frost cannot be picked up once the last night of the day is over.
 static func finds_lying(farm: Node, kind: String) -> int:
+	# Leave an hour to find the trail or two leaves before the ask expires.
+	var day: int = GameClock.get_day_index()
+	var morning: int = Forage.dew_morning()
+	if kind in ["heap", "dew"]:
+		var end: float = GameClock.elapsed_at_hour(day, Forage.DRY_HOUR) if kind == "dew" and morning == day else float(day)
+		if GameClock.elapsed_days + 1.0 / GameClock.HOURS_PER_DAY > end:
+			return 0
 	var taken: Array[String] = farm.forage_taken_today()
+	var finds := _layout("forage", farm, day)
+	var next: String = Forage.next_track(farm, finds, taken)
 	var left: int = 0
 	var counts: Dictionary[String, int] = {}
-	for find: Dictionary in _layout("forage", farm, GameClock.get_day_index()):
+	for find: Dictionary in finds:
 		if not Forage.available(find.kind, farm.shopping_lists):
 			continue
-		if (kind != "" and find.kind != kind) or (kind == "" and (find.kind == "list" or Forage.KINDS[find.kind].night)):
+		if (kind != "" and find.kind != kind) or (kind == "" and Forage.KINDS[find.kind].night):
+			continue
+		if find.kind == "dew" and morning < 0:
+			continue
+		# A named heap can still be reached. Pockets only counts the next step.
+		if kind != "heap" and find.id in Forage.TRAIL and find.id != next:
 			continue
 		if Forage.KINDS[find.kind].night and not night_left(farm):
 			continue

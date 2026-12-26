@@ -245,3 +245,131 @@ func test_drawings_and_xp_rows() -> String:
 			return "Wrong triangle count on %s." % kind
 	view.free()
 	return Ground.new().test_scavenging_training_matches_the_finds()
+
+
+func test_no_complete_row_no_trail() -> String:
+	var ground := FarmBorders.open_ground(384)
+	var held := ground.open
+	ground.open = {}
+	for edge: int in 4:
+		for i: int in Forage.WIDTH * Forage.BAND:
+			ground.open[Terrain.cell_at(Forage._candidate(i, edge, true))] = false
+	var finds: Array[Dictionary] = []
+	Forage._place_trail(0, ground, finds, [])
+	ground.open = held
+	return "" if finds.is_empty() else "Left a broken trail."
+
+
+func test_asks_have_time_room_and_a_finish() -> String:
+	for id: String in ["daily_lin_tracks", "daily_rill_dew"]:
+		var why: String = Ground.new()._with_farm(_ask_day.bind(id))
+		if why != "":
+			return "%s. %s" % [id, why]
+	return ""
+
+
+func _ask_day(farm: GameStateScript, finds: Array[Dictionary], id: String) -> String:
+	var ask := DataManager.get_record(&"quests", id, "quests")
+	var trail: bool = id == "daily_lin_tracks"
+	if ask.is_empty() or QuestEngine.data_problem(ask) != "" or ask.gates.size() != 1 or ask.gates.lab_level != 3 or ask.steps[0].whose != "farm":
+		return "Missing or invalid farm ask %s. %s" % [ask, QuestEngine.data_problem(ask)]
+	if ask.rewards.size() != 3 or ask.rewards.credits != (50 if trail else 40) or ask.rewards.xp_certificate != 25:
+		return "Wrong daily pay."
+	for path: String in [ask.offer_line, ask.rewards.phone]:
+		if QuestEngine.phone_line(path) in ["", path]:
+			return "No line at %s." % path
+	var choices: Array[Dictionary] = [ask]
+	var alone: Array[String] = [HOST]
+	farm.lab_xp = farm.xp_for_level(3)
+	for hour: float in [4.0, 4.5, 5.9, 6.0, 7.99, 8.0, 12.0]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, hour)
+		var expected: bool = hour != 5.9 if trail else hour in [4.5, 6.0]
+		if (QuestEngine.pick_daily(farm, choices, HOST, 3) == ask) != expected:
+			return "Wrong offer at %s." % GameClock.format_now()
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 6.0)
+	var item: String = "hydro_berries" if trail else "hydro_greens"
+	farm.walk_collectibles[item] = WalkAreaState.COUNT_MAX - (0 if trail else 1)
+	if QuestEngine.is_offered(farm, ask, alone, HOST):
+		return "Asked with no room."
+	farm.walk_collectibles.clear()
+	var draw := {"finds": finds}
+	for slot: String in (["heap_0"] if trail else ["dew_0", "dew_1"]):
+		farm.stone_pieces[Terrain.cell_at(ZoneDepth.find_in(draw, slot).at)] = 1
+	if QuestEngine.is_offered(farm, ask, alone, HOST):
+		return "Asked through paving."
+	farm.stone_pieces.clear()
+	QuestEngine._update_dailies(farm, choices, alone, true)
+	if QuestEngine.daily_ask(farm, HOST) != ask:
+		return "No offer."
+	var before: int = farm.credits
+	for slot: String in (Forage.TRAIL if trail else ["dew_0", "dew_1"]):
+		Ground.new()._stand(farm, ZoneDepth.find_in(draw, slot).at)
+		if farm.take_forage(slot, 3, HOST) != "":
+			return "Missed %s." % slot
+		QuestEngine._update_dailies(farm, choices, alone, false)
+		if QuestEngine.daily_done(farm, HOST) != (slot in ["heap_0", "dew_1"]):
+			return "Wrong progress after %s." % slot
+	QuestEngine._update_dailies(farm, choices, alone, false)
+	if farm.credits != before + ask.rewards.credits or farm.held_xp_certificates(HOST).values() != [25]:
+		return "Expected payment once."
+	if not QuestEngine.pick_daily(farm, choices, "player_2", 3).is_empty():
+		return "Offered used ground to a late guest."
+	return ""
+
+
+func test_general_count_sees_only_the_next_step_and_remaining_papers() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		if DailyOffers.finds_lying(farm, "") != 20:
+			return "Expected 18 goods, one paper and one print."
+		for i: int in Forage.LIST_COUNT:
+			farm.shopping_lists.append(Forage.next_list(farm.world_seed, farm.shopping_lists))
+		for hour: float in [4.0, 4.5, 6.0, 7.99, 8.0]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(3, hour)
+			if DailyOffers.finds_lying(farm, "") != (22 if hour in [4.5, 6.0, 7.99] else 19):
+				return "Wrong count without papers at %s." % GameClock.format_now()
+		for id: String in Forage.TRAIL:
+			Ground.new()._stand(farm, ZoneDepth.find_in({"finds": finds}, id).at)
+			if farm.take_forage(id, 3, HOST) != "" or DailyOffers.finds_lying(farm, "") != (18 if id == "heap_0" else 19):
+				return "Count jumped after %s." % id
+		return "")
+
+
+const World: GDScript = preload("res://tests/test_claim_world.gd")
+
+
+func test_trail_on_camera() -> String:
+	var world: World = World.new()
+	var saved: Dictionary = world._saved()
+	var paused: bool = GameClock.paused
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 6.5)
+	GameState.forage_taken = {}
+	var farm: Node = await world._open_farm()
+	farm._world_camera.follow_smoothing = 0.0
+	var why: String = await _follow(world, farm, farm._forage)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = paused
+	return why
+
+
+func _follow(world: World, farm: Node, view: ForageView) -> String:
+	var camera := view.get_viewport().get_camera_3d()
+	for id: String in ["print_0", "print_1", "print_2", "heap_0", "dew_0"]:
+		var spot := ZoneDepth.find_in({"finds": view.left}, id)
+		var trail := view.left.filter(func(f: Dictionary) -> bool: return f.id in Forage.TRAIL)
+		if spot.is_empty() or trail.size() != int(id in Forage.TRAIL):
+			return "Wrong visible step at %s." % id
+		await world._stand(spot.at + Vector2.ONE * 0.4)
+		await world._frames(3)
+		if not camera.is_position_in_frustum(ForageView._ground(spot.at)) or farm.verb_target().get("forage") != spot:
+			return "No view or prompt at %s. Got %s." % [spot, farm.verb_target()]
+		if spot.kind == "print":
+			var facing: Vector3 = -view._groups["print"].get_instance_transform(0).basis.z
+			if not Vector2(facing.x, facing.z).is_equal_approx(spot.stride):
+				return "The toes point away from the next print."
+		world._tree().root.push_input(world._press(KEY_E))
+		await world._frames(3)
+		if view.left.has(spot):
+			return "E left %s in place." % id
+	return ""
