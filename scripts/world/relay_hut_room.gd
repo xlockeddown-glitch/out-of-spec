@@ -93,7 +93,7 @@ static func _dish(st: SurfaceTool, at: Vector3) -> void:
 	UmbraCamp._tube(st, at + Vector3(0, 1.21, 0.43), at + Vector3(0.42, 0.74, 0.43), Vector2.ONE * 0.075, RED)
 	lump(st, at + Vector3(0.42, 0.74, 0.51), Vector3(0.18, 0.18, 0.39), RED)
 	Snow.puff(st, at + Vector3(0.49, 0.81, 0.56), Vector3(0.13, 0.16, 0.135), RED)
-	Snow.puff(st, at + Vector3(0.42, 0.74, 0.437), Vector3(0.232, 0.225, 0.09), PALE)
+	Snow.puff(st, at + Vector3(0.42, 0.74, 0.437), Vector3(0.232, 0.178, 0.09), PALE)
 
 
 static func _lever(st: SurfaceTool) -> void:

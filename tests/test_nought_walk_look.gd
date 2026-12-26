@@ -10,6 +10,7 @@ const BOUNDS := {
 	"HutDoor": AABB(Vector3(14.33555, -2.4, -16.06738), Vector3(3.300873, 4.805, 1.527451)),
 	"BankExit": AABB(Vector3(-15.75085, -2.4, -17.90878), Vector3(3.446813, 4.805, 1.301678)),
 	"Snowman": AABB(Vector3(-0.954292, -0.15, -13.79931), Vector3(1.905527, 2.14, 1.140926)),
+	"Dish": AABB(Vector3(1.211709, 0.65, -3.136486), Vector3(2.267956, 1.79, 0.848572)),
 	"RoundTable": AABB(Vector3(-0.859087, -0.035, -0.222119), Vector3(1.685719, 1.01, 1.402704)),
 	"RelayDoor": AABB(Vector3(4.6861, -0.085, -0.919421), Vector3(0.465513, 2.33, 1.832223)),
 	"Bunk": AABB(Vector3(-5.01335, -0.01, -3.372113), Vector3(1.519336, 0.91, 2.657185)),
@@ -47,10 +48,20 @@ func _visit(id: String, path: String, check: Callable) -> String:
 	why += check.call(room, scene.camera.global_basis.z)
 	var drawn: Array = _drawn(room)
 	scene.free()
+	# Draw it all again: a kept mesh would always match itself.
+	var props: Dictionary = AiringCupboardProps._made.duplicate()
+	var kit: Dictionary = RoundKit._made.duplicate()
+	var scenery: PackedScene = NumberNoughtRoom._scenery
+	AiringCupboardProps._made.clear()
+	RoundKit._made.clear()
+	NumberNoughtRoom._scenery = null
 	scene = tools._visit(id)
 	if _drawn(scene._root.get_node(path)) != drawn:
 		why += "The mesh changed on the second visit."
 	scene.free()
+	AiringCupboardProps._made.assign(props)
+	RoundKit._made.assign(kit)
+	NumberNoughtRoom._scenery = scenery
 	WalkAreaScene.area_id = old
 	WalkAreaScene.arrive_cell = arrival
 	CoopWalkers.forget()
@@ -257,7 +268,7 @@ func _near(points: Array[Vector3], at: Vector3, radius: float) -> bool:
 
 func _hut(room: Node3D, eye: Vector3) -> String:
 	var names: Array[String] = ["RoundTable", "GiftShelf", "RelayDoor", "Bunk", "HutDetails"]
-	var why: String = _forms(room, names)
+	var why: String = _forms(room, names + (["Dish"] as Array[String]))
 	if why:
 		return why
 	for name: String in ["GiftShelf", "HutDetails"]:
