@@ -76,7 +76,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return no
 	var row: Dictionary = farm.side_state[ID]
 	var q := STAGES.find(stage)
-	var at := HullabalooHub.PRU_AT
+	var at: Vector2
 	var reach := HullabalooHub.NEAR_M
 	if stage != "":
 		if q < 0 or act not in ["answer", "step"]:
@@ -106,8 +106,13 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		reach = REACH if q < 3 else 2.5
 	elif act != "step" or arg != "talk":
 		return no
+	if QuestEngine.is_done(farm, ID):
+		return no
+	var here := Vector2(pose[0], pose[2])
+	if stage == "":
+		return "" if TownRounds.in_reach(Hullabaloo.PRU, here, reach + 0.5) else no
 	var world := HullabalooTown.spot(at)
-	if QuestEngine.is_done(farm, ID) or Vector2(pose[0], pose[2]).distance_to(Vector2(world.x, world.z)) > reach + 0.5:
+	if here.distance_to(Vector2(world.x, world.z)) > reach + 0.5:
 		return no
 	return ""
 

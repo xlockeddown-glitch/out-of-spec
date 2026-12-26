@@ -37,11 +37,15 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if pose.is_empty():
 		return no
 	var spots: Array[Vector2] = []
+	var here := Vector2(pose[0], pose[2])
+	var reach := HullabalooHub.NEAR_M + 0.5
 	var row: Dictionary = farm.side_state[ID]
 	if stage == "" and act == "step" and arg == "talk":
-		spots.append(HullabalooHub.BUNTING_AT)
+		return "" if TownRounds.in_reach(Hullabaloo.BUNTING, here, reach) else no
 	elif stage == "asked" and act == "read" and arg in [0, 1]:
-		spots.append(HullabalooHub.OTTO_AT if arg == 0 else Footnotes.POLE)
+		if arg == 0:
+			return "" if TownRounds.in_reach(Hullabaloo.OTTO, here, reach) else no
+		spots.append(Footnotes.POLE)
 	elif act == "read" and ((stage == "asked" and arg == 2) or (stage == "solved" and arg == 3)):
 		spots.assign([TIP, Footnotes.TOWER])
 	elif stage == "asked" and act == "answer":
@@ -54,7 +58,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		spots.append(Footnotes.TOWER)
 	for spot: Vector2 in spots:
 		var at: Vector3 = HullabalooTown.spot(spot)
-		if Vector2(pose[0], pose[2]).distance_to(Vector2(at.x, at.z)) <= HullabalooHub.NEAR_M + 0.5:
+		if here.distance_to(Vector2(at.x, at.z)) <= reach:
 			return ""
 	return no
 
