@@ -369,3 +369,268 @@ func test_long_verdict_fits_and_refresh_keeps_focus_and_scroll() -> String:
 	root.content_scale_size = canvas
 	root.size = window
 	return problem
+
+
+func _short(bench: CalBenchUI) -> String:
+	for text: String in [bench._summary.text] + Array(bench._warning.text.split("\n")):
+		if text.length() > 60:
+			return "Too long for the simple view (%d): %s" % [text.length(), text]
+	return ""
+
+
+func test_a_reopened_row_says_in_one_short_line_what_matters() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.calibrate(HYGRO)
+		var clean: Dictionary = GameState.last_cal_records[HYGRO].duplicate(true)
+		bench.open(HYGRO)
+		if not bench._summary.text.begins_with("Calibrate to check") or bench._warning.visible:
+			return "A clean pass keeps the next step: %s / %s" % [bench._summary.text, bench._warning.text]
+		var cases: Array[Array] = [
+			["failed", {"result": CalUncertainty.FAIL, "as_found_in_tolerance": false}, "summary"],
+			["too close", {"result": CalUncertainty.INDETERMINATE}, "summary"],
+			["suspect", {"suspect": true}, "warning"],
+			["not traceable", {"traceable": false, "standard_problem": "overdue"}, "warning"],
+			["not traceable", {"standard_overdue": true}, "warning"]]
+		for row: Array in cases:
+			GameState.last_cal_records[HYGRO] = clean.merged(row[1], true)
+			bench.open(HYGRO)
+			var where: Label = bench._summary if row[2] == "summary" else bench._warning
+			if not where.is_visible_in_tree() or not where.text.to_lower().contains(row[0]) or _short(bench) != "":
+				return "%s should show on the main bench: %s / %s %s" % [row[0], bench._summary.text, bench._warning.text, _short(bench)]
+			if bench._summary.text == bench._result_label.text or bench._result_label.is_visible_in_tree():
+				return "The line must not repeat the full record text."
+			if where == bench._warning and bench._warning.get_theme_color(&"font_color") != ScopeTheme.AMBER:
+				return "Warnings are amber."
+		GameState.last_cal_records[HYGRO] = clean
+		GameState.set_tag_out(HYGRO, true)
+		GameState.get_sensor(HYGRO).cal_due_day = GameClock.get_day_index() - 1
+		bench.open(HYGRO)
+		var said: String = bench._warning.text.to_lower()
+		GameState.set_tag_out(HYGRO, false)
+		if not said.contains("tagged") or not said.contains("overdue") or _short(bench) != "":
+			return "Tagged and overdue must show: %s" % said
+		return "")
+
+
+func test_simple_line_follows_the_result_and_the_full_text_agrees() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.get_sensor(Glitch.CHAMBER).error = 0.0
+		var sensor: DriftingSensor = GameState.get_sensor(HYGRO)
+		var middle: float = (bench._limit + sensor.mpe) * 0.5
+		for row: Array in [[25.0, "Failed", "FAIL"], [middle, "Too close", "INDETERMINATE"], [0.0, "Passed", "AS-FOUND"]]:
+			sensor.error = row[0]
+			bench.open(HYGRO)
+			await bench._on_calibrate_pressed()
+			if not bench._summary.text.contains(row[1]) or not bench._result_label.text.contains(row[2]) \
+					or not bench._left_col.is_visible_in_tree():
+				return "%s: %s / %s" % [row[1], bench._summary.text, bench._result_label.text]
+		# A new row after a result starts clean.
+		bench._on_row_picked(bench._ids.find(PROBE))
+		if bench._left_col.visible or bench._calibrated or bench._summary.text.begins_with("Passed"):
+			return "The result of the last row stayed: " + bench._summary.text
+		return "")
+
+
+func test_job_done_and_sent_to_oirm_say_the_same_in_both_texts() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		bench.open(_job())
+		await bench._on_calibrate_pressed()
+		if bench._summary.text == "" or bench._summary.text != bench._result_label.text or "REFUSED" in bench._summary.text:
+			return "Job done: %s / %s" % [bench._summary.text, bench._result_label.text]
+		bench.open(Glitch.CHAMBER)
+		await bench._on_send_pressed()
+		if not bench._summary.text.contains("OIRM") or not bench._result_label.text.contains("OIRM"):
+			return "Sent: %s / %s" % [bench._summary.text, bench._result_label.text]
+		return "")
+
+
+func test_web_brushed_says_so_without_hiding_a_refusal() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.get_sensor(HYGRO).cal_due_day = GameClock.get_day_index() - 8
+		bench.open(HYGRO)
+		if bench._glitch_layer.web_id != HYGRO:
+			return "Needs a web."
+		await bench._on_calibrate_pressed()
+		if bench._summary.text != CalBenchUI.BRUSHED_SUMMARY or not bench._result_label.text.contains("Web brushed off"):
+			return "Brushed: %s / %s" % [bench._summary.text, bench._result_label.text]
+		GameClock.elapsed_days += 1.0
+		bench.open(HYGRO)
+		GameState.set_tag_out(Glitch.CHAMBER, true)
+		bench._brush_web()
+		var reason: String = GameState.bench_problem(HYGRO)
+		return "" if reason != "" and bench._summary.text == reason else "A refusal was overwritten: " + bench._summary.text)
+
+
+func test_the_line_is_read_again_when_the_reason_clears_and_never_over_a_result() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		GameState.set_tag_out(Glitch.CHAMBER, true)
+		bench.open(HYGRO)
+		var reason: String = bench._summary.text
+		if reason.begins_with("Calibrate") or reason != GameState.bench_problem(HYGRO):
+			return "Needs a refusal: " + reason
+		bench._calibrate_button.text = "MARK"
+		GameState.tagged_instruments.erase(Glitch.CHAMBER)
+		GameState.oirm_changed.emit()
+		if not bench._summary.text.begins_with("Calibrate to check") or bench._calibrate_button.text != "MARK":
+			return "Stale or reselected: %s / %s" % [bench._summary.text, bench._calibrate_button.text]
+		# The same on a day change.
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(Glitch.DAY, 5.9)
+		bench.open(HYGRO)
+		var late: String = bench._summary.text
+		GameClock.elapsed_days += 0.5
+		GameClock.time_advanced.emit(0.5)
+		GameClock.morning_waits = false
+		if late != GameState.NO_TIME_TONIGHT or bench._summary.text == late:
+			return "Day change: %s then %s" % [late, bench._summary.text]
+		# A game, a waiting request and a finished result keep their text.
+		bench.open(HYGRO)
+		GameState.set_tag_out(Glitch.CHAMBER, true)
+		bench._fixed_game.show()
+		var shown: String = bench._summary.text
+		GameState.oirm_changed.emit()
+		bench._fixed_game.hide()
+		if bench._summary.text != shown:
+			return "A game's line was replaced."
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Dictionary:
+			await host_reply
+			return {"refused": true, "reason": "Host answer."}
+		bench._calibrate_button.pressed.emit()
+		GameState.tagged_instruments.erase(Glitch.CHAMBER)
+		GameState.oirm_changed.emit()
+		var waiting_kept: bool = bench._summary.text == shown
+		host_reply.emit()
+		if not waiting_kept or not bench._summary.text.contains("Host answer."):
+			return "A waiting request's line was replaced: " + bench._summary.text
+		FarmCommands.guest = false
+		bench.open(HYGRO)
+		await bench._on_calibrate_pressed()
+		var done: String = bench._summary.text
+		GameState.set_tag_out(Glitch.CHAMBER, true)
+		GameState.oirm_changed.emit()
+		GameClock.time_advanced.emit(0.0)
+		return "" if bench._summary.text == done and bench._calibrated else "A finished result was replaced: " + bench._summary.text)
+
+
+func test_toggling_details_keeps_a_result_and_a_running_game() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		await bench._on_calibrate_pressed()
+		var summary: String = bench._summary.text
+		var result: String = bench._result_label.text
+		for step: int in 2:
+			bench._details_button.pressed.emit()
+			if bench._summary.text != summary or bench._result_label.text != result or not bench._calibrated \
+					or not bench._left_col.is_visible_in_tree():
+				return "Toggling changed a finished result."
+		bench.open(HYGRO)
+		bench._fixed_game.show()
+		var reading: String = bench._found_value.text
+		for step: int in 2:
+			bench._details_button.pressed.emit()
+			if not bench._fixed_game.visible or bench._found_value.text != reading or bench._current_id != HYGRO:
+				return "Toggling disturbed a bench game."
+		bench._fixed_game.hide()
+		return "")
+
+
+func test_a_new_farm_closes_the_bench_and_a_new_visit_starts_clean() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		await bench._on_calibrate_pressed()
+		GameState.farm_loaded.emit()
+		if bench.visible:
+			return "A loaded farm left the bench open."
+		bench.open(HYGRO)
+		return "" if not bench._calibrated and not bench._left_col.visible and bench._summary.text.begins_with("Calibrate") else "A result outlived the farm: " + bench._summary.text)
+
+
+func test_long_line_and_two_line_warning_fit_with_chet_or_overhaul() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var scale: float = root.content_scale_factor
+	var canvas: Vector2i = root.content_scale_size
+	var window: Vector2i = root.size
+	root.content_scale_size = Vector2i(1280, 720)
+	root.size = root.content_scale_size
+	root.content_scale_factor = 1.25
+	var problem: String = await _at(func(bench: CalBenchUI) -> String:
+		for extra: String in ["chet", "overhaul"]:
+			bench.open(HYGRO)
+			bench._open_tween.custom_step(1.0)
+			bench._summary.text = "Last check: failed. ".repeat(6)
+			bench._warning.text = "Tagged out. A traceable calibration clears it.\nCalibration is overdue."
+			bench._warning.show()
+			(bench._chet_button if extra == "chet" else bench._overhaul).show()
+			await _settle()
+			var outside: String = preload("res://tests/test_text_size.gd").new()._outside(bench)
+			if outside != "" or not bench._warning.is_visible_in_tree():
+				return "With %s: %s" % [extra, outside]
+		return "")
+	root.content_scale_factor = scale
+	root.content_scale_size = canvas
+	root.size = window
+	return problem
+
+
+func test_a_held_down_key_scrolls_to_the_end_and_a_fresh_press_leaves() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var scale: float = root.content_scale_factor
+	var canvas: Vector2i = root.content_scale_size
+	var window: Vector2i = root.size
+	root.content_scale_size = Vector2i(1280, 720)
+	root.size = root.content_scale_size
+	root.content_scale_factor = 1.25
+	var problem: String = await _at(func(bench: CalBenchUI) -> String:
+		bench.open(HYGRO)
+		bench._open_tween.custom_step(1.0)
+		bench._result_label.text = "A long verdict that goes on. ".repeat(40)
+		bench._details_button.pressed.emit()
+		await _settle()
+		var bar: VScrollBar = bench._details.get_v_scroll_bar()
+		if not bar.visible:
+			return "Needs something to scroll."
+		bench._details_button.grab_focus()
+		var last: int = -1
+		for count: int in 80:
+			var held := InputEventKey.new()
+			held.keycode = KEY_DOWN
+			held.pressed = true
+			held.echo = count > 0
+			root.push_input(held)
+			if count > 0 and bench._details.scroll_vertical < last:
+				return "The page went backwards."
+			last = bench._details.scroll_vertical
+			if count < 3 and not bench._details_button.has_focus() and bench._details.scroll_vertical < bar.max_value - bar.page:
+				return "Focus slipped away at repeat %d, scroll %d of %s." % [count, last, bar.max_value - bar.page]
+		if bench._details.scroll_vertical < int(bar.max_value - bar.page) - 1 or not bench._details_button.has_focus():
+			return "A held key stopped at %d of %s, focus %s." % [bench._details.scroll_vertical, bar.max_value - bar.page, root.gui_get_focus_owner()]
+		var fresh := InputEventKey.new()
+		fresh.keycode = KEY_DOWN
+		fresh.pressed = true
+		root.push_input(fresh)
+		return "" if not bench._details_button.has_focus() else "A fresh press at the end must leave.")
+	root.content_scale_factor = scale
+	root.content_scale_size = canvas
+	root.size = window
+	return problem
+
+
+func test_settings_survive_a_failed_save_and_a_stored_value_of_the_wrong_type() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		MinigameSettings.path = "user://no_such_folder_773/settings.cfg"
+		MinigameSettings._file = null
+		bench.open(HYGRO)
+		bench._details_button.pressed.emit()
+		if not bench._details.visible or not MinigameSettings.bench_details(GameState.local_player_id, false) \
+				or FileAccess.file_exists(MinigameSettings.path + ".tmp"):
+			return "A failed save must not break the toggle or leave a temp file."
+		MinigameSettings.path = Glitch.SETTINGS_PATH
+		MinigameSettings._file = null
+		for stored: Variant in [1, "true", 0.0, null]:
+			MinigameSettings._config().set_value(MinigameSettings.SECTION, "bench_details_" + GameState.local_player_id, stored)
+			if MinigameSettings.bench_details(GameState.local_player_id, true) != true \
+					or MinigameSettings.bench_details(GameState.local_player_id, false) != false:
+				return "A stored %s must fall back to the farm's stage." % [stored]
+			bench.open(HYGRO)
+			if bench._details.visible != GameState.has_oirm_account():
+				return "A stored %s changed the opening view." % [stored]
+		return "")

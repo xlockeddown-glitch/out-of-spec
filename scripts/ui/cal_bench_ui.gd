@@ -39,6 +39,9 @@ var _waiting_for_overhaul: bool = false
 var _showing_reveal: bool = false
 ## That result's text and colour, and the budget it was done with.
 var _finished_summary: String = ""
+## What _select last wrote to the short line; only that text may be re-read when the day or the books change.
+var _row_summary_shown: String = ""
+const BRUSHED_SUMMARY: String = "Web brushed off. Nothing was adjusted."
 var _finished_text: String = ""
 var _finished_color: Color
 var _finished_budget: Dictionary = {}
@@ -255,11 +258,12 @@ func _input(event: InputEvent) -> void:
 		return
 	# From LESS, read the numbers a page at a time before reaching the settings.
 	if _bench_on and _details.visible and _details_button.has_focus():
-		var direction: int = int(event.is_action_pressed(&"ui_down")) - int(event.is_action_pressed(&"ui_up"))
+		# A held key repeats as echoes: keep scrolling, and leave only on a fresh press.
+		var direction: int = int(event.is_action_pressed(&"ui_down", true)) - int(event.is_action_pressed(&"ui_up", true))
 		var before: int = _details.scroll_vertical
 		if direction != 0:
 			_details.scroll_vertical += direction * maxi(1, int(_details.size.y) - 32)
-			if before != _details.scroll_vertical:
+			if before != _details.scroll_vertical or event.is_echo():
 				get_viewport().set_input_as_handled()
 
 
@@ -597,12 +601,14 @@ func _on_pod_or_oirm_changed() -> void:
 		_show_send_core()
 		_show_master_audit()
 		_show_larder_crate()
+		_refresh_reason()
 		_wire_focus()
 
 
 func _on_master_audit_state_changed() -> void:
 	if not visible:
 		return
+	_refresh_reason()
 	_show_master_audit()
 	_show_larder_crate()
 	_wire_focus()
@@ -640,6 +646,7 @@ func _on_upgrades_changed() -> void:
 	_rebuild_list()
 	var index: int = _ids.find(_current_id)
 	_instrument_option.select(index)
+	_refresh_reason()
 	if index >= 0 and not _calibrated and (_current_id.begins_with(JOB_PREFIX)
 			or _has_reference != GameState.has_bench_reference(_current_id)
 			or _budget.get("standard_id", "") != GameState.calibration_budget(_current_id).get("standard_id", "")):
@@ -649,6 +656,7 @@ func _on_upgrades_changed() -> void:
 ## A shown job can become impossible as the clock runs (the cancel cutoff
 ## gets too close): redraw it when its button would change.
 func _on_time_advanced() -> void:
+	_refresh_reason()
 	# A new day can be another game.
 	if visible and _game_name_day != GameClock.get_day_index():
 		_show_game_name()
@@ -774,6 +782,7 @@ func _select(index: int) -> void:
 	_warning.hide()
 	_summary.text = ""
 	_waiting_for_overhaul = false
+	_row_summary_shown = ""
 	_show_unit_grade(null if _current_id.begins_with(JOB_PREFIX) else GameState.get_sensor(_current_id))
 	_glitch_layer.web_id = ""
 	_game_name_label.hide()
@@ -841,19 +850,68 @@ func _select(index: int) -> void:
 	if first != "":
 		_calibrate_button.disabled = true
 		_result_label.text = "%s\n%s" % [first, _result_label.text]
-	var problem: String = GameState.bench_problem(_current_id)
-	_summary.text = "Calibrate to check and adjust the reading."
-	if _send_button.visible:
-		_summary.text = "Send it to OIRM or calibrate it here."
-	if _glitch_layer.web_id != "":
-		_summary.text = BenchGlitchLayer.WEB_TEXT
-	elif problem != "":
-		_summary.text = problem
+	_summary.text = _row_summary()
+	_row_summary_shown = _summary.text
 	_risk = _risk_text()
 	_warn_about_standard(standard_id)
 	if _risk != "":
 		_result_label.text = "%s\n%s" % [_risk, _result_label.text]
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
+
+
+## The one short line for a row nobody has touched yet: what is in the way, else how the last
+## calibration went, else the next step.
+func _row_summary() -> String:
+	if _glitch_layer.web_id != "":
+		return BenchGlitchLayer.WEB_TEXT
+	var problem: String = GameState.bench_problem(_current_id)
+	if problem != "":
+		return problem
+	var last: String = _last_verdict()
+	if last != "":
+		return last
+	return "Send it to OIRM or calibrate it here." if _send_button.visible else "Calibrate to check and adjust the reading."
+
+
+## "Last check: failed." and the like, or "" when it passed or there is no record.
+func _last_verdict() -> String:
+	var record: Dictionary = GameState.last_cal_records.get(_current_id, {})
+	if record.is_empty():
+		return ""
+	match str(record.get("result", "pass" if record.get("as_found_in_tolerance", true) else "fail")):
+		CalUncertainty.FAIL:
+			return "Last check: failed."
+		CalUncertainty.INDETERMINATE:
+			return "Last check: too close to call."
+	return ""
+
+
+## Short lines for what needs action on a row, as words (colour is only the amber of the label).
+func _record_notes() -> PackedStringArray:
+	var notes: PackedStringArray = []
+	if _calibrated or _current_id.begins_with(JOB_PREFIX) or GameState.get_sensor(_current_id) == null:
+		return notes
+	if GameState.is_tagged(_current_id):
+		notes.append("Tagged %s. A traceable calibration clears it." % TagOut.TAG)
+	if GameState.get_sensor(_current_id).is_overdue(GameClock.get_day_index()):
+		notes.append("Calibration is overdue.")
+	var record: Dictionary = GameState.last_cal_records.get(_current_id, {})
+	if record.get("suspect", false):
+		notes.append("Last calibration is suspect (recalled).")
+	elif record.get("standard_overdue", false) or record.get("standard_problem", "") != "" or not record.get("traceable", true):
+		notes.append("Last calibration was not traceable.")
+	return notes
+
+
+## Day change, tag off, a pod: re-read what stops the row, but only while the line still shows what
+## _select wrote. A finished result, a game, a waiting request or a refusal stays as it is.
+func _refresh_reason() -> void:
+	if not visible or _row_summary_shown == "" or _summary.text != _row_summary_shown or _calibrated \
+			or _game_is_up() or FarmCommands._waiting or _current_id.begins_with(JOB_PREFIX):
+		return
+	_row_summary_shown = _row_summary()
+	_summary.text = _row_summary_shown
+	_warn_about_standard(_budget.get("standard_id", ""))
 
 
 ## Keep the cost of a bad reference in sight even when another button gives an answer.
@@ -869,6 +927,7 @@ func _warn_about_standard(reference: String) -> void:
 		var own_fault: String = GameState.standard_problem(_current_id)
 		if own_fault != "":
 			notes.append("This standard is %s. Work done with it is not traceable." % own_fault)
+	notes.append_array(_record_notes())
 	_warning.text = "\n".join(notes)
 	_warning.visible = not notes.is_empty()
 
@@ -1466,6 +1525,8 @@ func _show_webbed() -> void:
 func _brush_web() -> void:
 	BenchGlitchLayer.brush(GameState, GameClock.get_day_index(), _current_id)
 	_pick_again()
+	if GameState.bench_problem(_current_id) == "":
+		_summary.text = BRUSHED_SUMMARY
 	_result_label.text = "%s\n%s" % [BenchGlitchLayer.BRUSHED_TEXT, _result_label.text]
 
 
