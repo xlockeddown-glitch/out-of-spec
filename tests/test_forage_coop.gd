@@ -18,7 +18,7 @@ func _share(farm: GameStateScript, guest: Node) -> String:
 	var who: String = copy.local_player_id
 	var day: int = GameClock.get_day_index()
 	var today := Forage.for_day(farm.world_seed, day)
-	if today.size() != 20 or today != Forage.for_day(copy.world_seed, day):
+	if today.size() != 26 or today != Forage.for_day(copy.world_seed, day):
 		return "The guest got a different list."
 	var packet: Dictionary = ZoneDepth.find_in({"finds": today}, "packet_0")
 	var start: int = TradeRules.stock(farm, Forage.good(packet.kind))

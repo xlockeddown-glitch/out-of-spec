@@ -52,7 +52,7 @@ const SHOWN_BY: Dictionary = {
 	&"spider_care_changed": ["spider_care"],
 	&"strays_changed": ["strays_caught"],
 	&"belt_finds_changed": ["belt_finds_taken"],
-	&"forage_changed": ["forage_taken"],
+	&"forage_changed": ["forage_taken", "shopping_lists"],
 	&"meetings_changed": ["animals_met"],
 	&"moon_finds_changed": ["moon_finds_taken"],
 	&"belt_spider_changed": ["belt_spider_day"],

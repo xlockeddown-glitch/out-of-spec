@@ -1,6 +1,8 @@
 class_name ForageView
 extends Node3D
 
+signal list_found
+
 var day: int = -1
 var left: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
@@ -8,7 +10,14 @@ var _groups: Dictionary[String, MultiMesh] = {}
 var _last_at: Vector2 = Vector2.INF
 var _target: Dictionary = {}
 var _asking: bool = false
+var _waiting: bool = false
+var _stop_waiting: Callable = Callable()
 var _sound := AudioStreamPlayer.new()
+
+
+func _exit_tree() -> void:
+	if _stop_waiting.is_valid():
+		_stop_waiting.call()
 
 
 func _ready() -> void:
@@ -45,11 +54,11 @@ func refresh() -> void:
 	var taken: Array[String] = GameState.forage_taken_today()
 	for find: Dictionary in _spots:
 		var spec: Dictionary = Forage.KINDS[find.kind]
-		if find.id in taken or (spec.night and not night) or GameState.forage_covered(find.at):
+		if find.id in taken or not Forage.available(find.kind, GameState.shopping_lists) or (spec.night and not night) or GameState.forage_covered(find.at):
 			continue
 		left.append(find)
 		# Both flowers share one drawing. The salty one has pink petals.
-		var shape: String = "frost" if spec.night else find.kind
+		var shape: String = spec.get("shape", find.kind)
 		if not _groups.has(shape):
 			_groups[shape] = _make_group(shape)
 		var group: MultiMesh = _groups[shape]
@@ -80,12 +89,39 @@ func pick_up(use: Dictionary) -> String:
 		return ""
 	_asking = true
 	var find: Dictionary = use.forage
+	var before: int = GameState.shopping_lists.size()
 	var answer: String = await FarmCommands.request(&"take_forage", [find.id, use.day])
 	_asking = false
 	if answer != "" or not is_inside_tree():
 		return answer
 	_sound.play()
+	if find.kind == "list":
+		if GameState.shopping_lists.size() > before:
+			list_found.emit()
+		else:
+			_wait_for_list(before)
+		return ""
 	return "Picked up %s." % TradeRules.good_name(Forage.good(find.kind))
+
+
+# A guest's farm copy may still be waiting for a full resync. Show the card once it holds the new list.
+func _wait_for_list(before: int) -> void:
+	if _waiting:
+		return
+	_waiting = true
+	var check := func() -> void:
+		if GameState.shopping_lists.size() <= before or not _waiting:
+			return
+		_stop_waiting.call()
+		list_found.emit()
+	_stop_waiting = func() -> void:
+		_waiting = false
+		if GameState.forage_changed.is_connected(check):
+			GameState.forage_changed.disconnect(check)
+		if GameState.farm_loaded.is_connected(check):
+			GameState.farm_loaded.disconnect(check)
+	GameState.forage_changed.connect(check)
+	GameState.farm_loaded.connect(check)
 
 
 func _make_group(shape: String) -> MultiMesh:
@@ -93,7 +129,12 @@ func _make_group(shape: String) -> MultiMesh:
 	group.transform_format = MultiMesh.TRANSFORM_3D
 	group.use_colors = true
 	group.mesh = RoundKit.made("forage_" + shape, _draw_piece.bind(shape))
-	group.instance_count = 5 if shape == "frost" else Forage.KINDS[shape].spots
+	var capacity: int = 0
+	for kind: String in Forage.KINDS:
+		var spec: Dictionary = Forage.KINDS[kind]
+		if spec.get("shape", kind) == shape:
+			capacity += spec.spots
+	group.instance_count = capacity
 	group.visible_instance_count = 0
 	var drawing := MultiMeshInstance3D.new()
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -125,3 +166,30 @@ static func _draw_piece(kit: RoundKit, shape: String) -> void:
 			for i: int in 7:
 				kit.leaf(0.55, 0.32, Color("#e2ffff"), Vector3.UP * 0.28, Vector3(0, i * 360.0 / 7, 18))
 			kit.ball(Vector3(0.33, 0.29, 0.33), cream, Vector3.UP * 0.39, Vector3.ZERO, 8)
+		"tin":
+			var steel := Color("#b2ebfd")
+			var red := Color("#ff5950")
+			kit.lathe([Vector2.ZERO, Vector2(0.43, 0), Vector2(0.46, 0.09), Vector2(0.41, 0.15),
+				Vector2(0.39, 0.38), Vector2(0.45, 0.44), Vector2(0.42, 0.49), Vector2(0.36, 0.49), Vector2(0, 0.39)],
+				[steel, steel, red, cream, red, steel, steel, Color("#413964")], Vector3.ZERO, Vector3.ZERO, 12)
+			kit.ball(Vector3(0.84, 0.12, 0.82), steel, Vector3(0.09, 0.75, -0.04), Vector3(-42, -68, 0), 10)
+		"list":
+			kit.box(Vector3(0.76, 0.14, 0.84), cream, Vector3(0, 0.1, 0.04), Vector3.ZERO, 0.09)
+			kit.can(0.13, 0.13, 0.76, cream, Vector3(-0.38, 0.19, -0.33), Vector3(0, 0, -90), 8)
+			for i: int in 3:
+				kit.ball(Vector3(0.49 - 0.06 * i, 0.06, 0.09), Color("#59406e"), Vector3(-0.03 * i, 0.18, i * 0.16 - 0.08), Vector3.ZERO, 6)
+			kit.ball(Vector3(0.33, 0.25, 0.31), Color("#50c3bb"), Vector3(0.23, 0.26, 0.29), Vector3.ZERO, 8)
+		"star":
+			# Plump tips and a pale rim in one unlit surface, even in deep shade.
+			var rows: Array[PackedVector3Array] = []
+			for step: Vector2 in [Vector2(0, -0.12), Vector2(1, 0.03), Vector2(0.94, 0.13), Vector2(0.76, 0.23), Vector2(0, 0.31)]:
+				var row := PackedVector3Array()
+				for tip: int in 5:
+					# A rounded point, then the hollow before the next one.
+					for edge: Vector2 in [Vector2(-10, 0.46), Vector2(0, 0.53), Vector2(10, 0.46), Vector2(36, 0.24)]:
+						var angle: float = deg_to_rad(tip * 72 - 45 + edge.x)
+						var r: float = step.x * edge.y
+						row.append(Vector3(sin(angle) * r, step.y, -cos(angle) * r))
+				rows.append(row)
+			kit.skin(rows, [Color("#f18929"), Color("#f99718"), Color("#ffc32a"), Color("#ffda52")], true, RoundKit.GLOW)
+			kit.ring(0.605, 0.032, Color("#e5d3ac"), Vector3.UP * 0.045, Vector3.ZERO, 16, RoundKit.GLOW)

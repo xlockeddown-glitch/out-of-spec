@@ -569,6 +569,7 @@ var belt_finds_taken: Dictionary = {}
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
 var forage_taken: Dictionary = {}
+var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
 ## Host-run (catch_belt_spider), saved, synced via belt_spider_changed.
@@ -1949,7 +1950,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
 	"hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
@@ -2444,6 +2445,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
+	var lists_problem: String = Forage.lists_problem(data.get("shopping_lists", []))
+	if lists_problem != "":
+		return lists_problem
 	var meeting_problem := Meetings.record_problem(data.get("animals_met", {}))
 	if meeting_problem != "":
 		return meeting_problem
@@ -17049,7 +17053,8 @@ func place_decor(piece_id: String, cell: Vector3i, rot: int, player_id: String =
 	_take_decor_stock(piece_id)
 	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": stored_rot, "floor": floor_idx, "by": _player(player_id), "extra": {} }
 	(house_state["pieces"] as Array).append(entry)
-	_award_house_xp(entry, player_id, int(check["level"]))
+	if piece_id != Forage.FRIDGE:
+		_award_house_xp(entry, player_id, int(check["level"]))
 	house_changed.emit()
 	return ""
 
@@ -18621,11 +18626,11 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	if find_id in forage_taken_today():
 		return "Someone already picked it up."
 	var find: Dictionary = ZoneDepth.find_in({"finds": Forage.for_day(world_seed, day)}, find_id)
-	if find.is_empty():
+	if find.is_empty() or not Forage.available(find.kind, shopping_lists):
 		return "There is nothing there."
 	var spec: Dictionary = Forage.KINDS[find.kind]
 	if spec.night and not forage_night():
-		return "The frost has melted."
+		return spec.get("gone", "The frost has melted.")
 	if forage_covered(find.at):
 		return "It is covered up."
 	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
@@ -18635,9 +18640,16 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	if full != "":
 		return full
 	forage_taken = PhobosDepth.with_taken(forage_taken, day, find_id)
-	TradeRules._add(self, good, spec.count)
+	if find.kind == "list":
+		shopping_lists.append(Forage.next_list(world_seed, shopping_lists))
+		if shopping_lists.size() == Forage.LIST_COUNT:
+			decor_found[Forage.FRIDGE] = int(decor_found.get(Forage.FRIDGE, 0)) + 1
+			house_changed.emit()
+	else:
+		TradeRules._add(self, good, spec.count)
 	_award_xp("forage_" + find.kind, who)
-	TradeRules._announce(self, good)
+	if good != "":
+		TradeRules._announce(self, good)
 	forage_changed.emit()
 	return ""
 

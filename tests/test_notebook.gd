@@ -581,6 +581,8 @@ func _find_all(farm: Node, player: String) -> void:
 		var area: WalkArea = WalkArea.get_area(area_id)
 		farm.walk_areas[area_id] = { "levers": [], "looted": area.caches.map(func(c: Dictionary) -> String: return str(c["id"])),
 			"logs": area.logs.map(func(l: Dictionary) -> String: return str(l["id"])) }
+	for paper: Dictionary in DataManager.get_records(&"shopping_lists", "lists"):
+		farm.shopping_lists.append(paper.id)
 	for piece: Dictionary in House.pieces():
 		farm.decor_found[str(piece["id"])] = 1
 	for id: String in ["trusted", "approx", "silk", "bearer", "breeder", "wild", "export"]:
