@@ -241,6 +241,9 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 	var name: String = Forage.KINDS[find.kind].name
 	if not label.visible or not label.text.contains(name + "  Pick up") or farm.verb_target().get("forage") != find:
 		return "Missing prompt at %s. Got %s." % [find, label.text]
+	var why: String = await _beside_others(world, farm, find)
+	if why != "":
+		return why
 	var before := TradeRules.stock(GameState, Forage.good(find.kind))
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames(3)
@@ -255,6 +258,27 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 	GameClock.elapsed_days = 4.0
 	GameClock.day_started.emit(5)
 	return "" if view.day == 5 and _drawn(view) == 15 else "No fresh finds on the next day."
+
+
+## A person, a prop or the pool nearer than the find keeps E, even with no room for the find.
+func _beside_others(world: World, farm: Node, find: Dictionary) -> String:
+	var me: Vector2 = find.at + Vector2.RIGHT
+	var figure: Node3D = farm._npc_view.figure("bram")
+	var home: Vector3 = figure.global_position
+	var shown: bool = figure.visible
+	var why: String = ""
+	figure.visible = true
+	for gap: float in [0.5, 1.6]:
+		figure.global_position = Vector3(me.x + gap, home.y, me.y)
+		var talks: bool = farm._npc_target().get("npc", "") == "bram"
+		var near: bool = gap < 1
+		if not talks or (farm._npc_chosen() == "bram") != near or farm.verb_target().has("forage") == near:
+			why = "Bram %.1f m away, find 1 m away: %s, %s." % [gap, farm._npc_target(), farm.verb_target()]
+			break
+	figure.global_position = home
+	figure.visible = shown
+	await world._frames()
+	return why
 
 
 func _drawn(view: ForageView) -> int:

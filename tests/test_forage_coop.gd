@@ -29,6 +29,9 @@ func _share(farm: GameStateScript, guest: Node) -> String:
 		return "The guest used the host's position."
 	_walk(HOST, Vector2.ZERO)
 	_walk(who, packet.at)
+	# What the guest's farm view redraws on.
+	var redraws: Array[int] = [0]
+	copy.forage_changed.connect(func() -> void: redraws[0] += 1)
 	var got := _send(guest, packet)
 	if not _both(func() -> bool: return not got.is_empty()) or got[0] != "":
 		return "A guest beside the packet could not take it. %s" % [got]
@@ -36,6 +39,8 @@ func _share(farm: GameStateScript, guest: Node) -> String:
 	_host_sync.tick(_now)
 	if not _both(func() -> bool: return copy.forage_taken_today() == [packet.id]):
 		return "The packet remained on the guest's screen."
+	if redraws[0] == 0:
+		return "Nothing told the guest's farm to redraw."
 	for state: GameStateScript in [farm, copy]:
 		if state.skill_xp("scavenging", who) != 5 or state.skill_xp("scavenging", HOST) != 0:
 			return "Wrong player earned Scavenging XP."
@@ -63,4 +68,14 @@ func _share(farm: GameStateScript, guest: Node) -> String:
 			return "Missing or double pickup."
 		if state.skill_xp("scavenging", HOST) != 4 or state.skill_xp("scavenging", who) != 5:
 			return "Both players got paid for the stone."
-	return ""
+	# A guest hears no day_started. The host's clock going past 06:00 has to say it.
+	redraws[0] = 0
+	var now: float = GameClock.elapsed_days
+	var clock: Dictionary = FarmSync.clock(farm)
+	clock["elapsed_days"] = now + 1.0
+	var was_guest: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	var refused: String = FarmSync.follow_clock(clock, copy)
+	FarmCommands.guest = was_guest
+	GameClock.elapsed_days = now
+	return "" if refused == "" and redraws[0] == 1 else "The new day drew the guest's finds %d times. %s" % [redraws[0], refused]
