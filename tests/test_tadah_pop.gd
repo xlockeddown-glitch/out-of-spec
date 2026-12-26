@@ -8,9 +8,9 @@ const MOST: Dictionary[String, int] = {
 	"homes": 75000, "gantry": 15000, "stall": 15000, "signs": 24000, "yard": 25000, "heap": 15000, "wall": 30000,
 	"ground": 15000, "rocks": 15000, "house": 15000}
 const MOST_MB: float = 6.0
-## What the whole town drew when slice 597 measured it. It may cost less, never more.
-const TOWN_TRIANGLES: int = 281724
-const TOWN_SURFACES: int = 298
+## Measured with the lamp strings, their crate and sign, and the complete chime stand.
+const TOWN_TRIANGLES: int = 290117
+const TOWN_SURFACES: int = 320
 ## What lies on the ground may be this high where people walk.
 const FLAT_M: float = 0.0505
 const HEAD_M: float = 1.6
@@ -27,6 +27,9 @@ const LEAST_LOOSE: Dictionary[String, int] = {"Pebbles": 30, "Craterlet": 25, "T
 ## or the radius and height of a drum), where its middle is and how it is turned. Walls go by degrees from the
 ## right. A thing that is moved on purpose is measured again and changed here.
 const SOLIDS: Dictionary[String, String] = {
+	"lamp crate": "(1.30, 0.78, 0.95) (-15.25, 0.39, 6.00) (0.00, 0.00, 0.00)",
+	"lamp tag": "(3.80, 2.30, 0.30) (-15.60, 1.15, 15.20) (0.00, 0.00, 0.00)",
+	"chimes": "(2.36, 2.00, 0.90) (4.55, 1.00, 4.45) (0.00, 0.00, 0.00)",
 	"ground": "(130.00, 1.00, 130.00) (0.00, -0.50, 0.00) (0.00, 0.00, 0.00)", "tower": "1.70 4.00 (0.00, 2.00, 0.00) (0.00, 0.00, 0.00)",
 	"field house": "3.35 4.00 (4.60, 2.00, -13.00) (0.00, 0.00, 0.00)", "prize stall": "(3.40, 2.40, 1.40) (-13.00, 1.20, 2.40) (0.00, 0.00, 0.00)",
 	"returns mountain": "2.70 3.00 (-8.25, 1.50, 10.25) (0.00, 0.00, 0.00)", "goat pen": "2.70 3.00 (9.00, 1.50, 11.00) (0.00, 0.00, 0.00)",
@@ -524,7 +527,10 @@ func _solids(town: HullabalooTown) -> Array[String]:
 			size = "%.2f %.2f" % [(hull.shape as CylinderShape3D).radius, (hull.shape as CylinderShape3D).height]
 		elif hull.shape is BoxShape3D:
 			size = "%.2v" % (hull.shape as BoxShape3D).size
-		all.append(("%s %.2v %.2v" % [size, body.position, body.rotation]).replace("-0.00", "0.00"))
+		var at := body.transform * hull.transform
+		if body.get_parent() != town:
+			at = (body.get_parent() as Node3D).transform * at
+		all.append(("%s %.2v %.2v" % [size, at.origin, body.rotation]).replace("-0.00", "0.00"))
 	all.sort()
 	return all
 
