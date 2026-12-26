@@ -64,11 +64,12 @@ func _wheel(at: Vector3, kind: int) -> void:
 	# Leave an open wedge facing up and towards the aisle. Close the two cut faces.
 	var rows: Array[PackedVector3Array] = []
 	var gap: float = [0.0, 1.46, 1.23, 2.1][kind]
+	var start: float = 0.82 + gap * 0.5
 	for step: Vector2 in [Vector2(-0.25, 0), Vector2(-0.25, 0.29), Vector2(-0.21, 0.35),
 			Vector2(0.21, 0.35), Vector2(0.25, 0.29), Vector2(0.25, 0)]:
 		var arc := PackedVector3Array()
 		for j: int in 15:
-			var a: float = 0.82 + gap * 0.5 + (TAU - gap) * j / 14
+			var a: float = start + (TAU - gap) * j / 14
 			arc.append(at + Vector3(step.x, step.y * cos(a), step.y * sin(a)))
 		rows.append(arc)
 	skin(rows, [rind], false)
@@ -77,13 +78,17 @@ func _wheel(at: Vector3, kind: int) -> void:
 		for i: int in 3:
 			cut.append(PackedVector3Array([rows[i][j], rows[5 - i][j]]))
 		skin_from(cut, [GOLD], at + Vector3(0, -0.2, -0.2))
+	if kind == 1:
+		# Small eyes in the cut face.
+		for eye: Vector3 in [Vector3(-0.11, 0.21, 0.048), Vector3(0.117, 0.108, 0.035), Vector3(0.079, 0.266, 0.024)]:
+			ball(Vector3(eye.z * 2, 0.017, eye.z * 2), Art.BRASS, at + Vector3(eye.x, eye.y * cos(start), eye.y * sin(start)), Vector3.ZERO, 8)
 	if kind == 3:
 		for x: float in [-0.14, 0.14]:
 			var tie: Array[Vector3] = []
 			for j: int in 15:
 				tie.append(rows[2][j] + Vector3.RIGHT * (x + 0.21))
-			tube(tie, 0.023, Art.BRASS)
-		ball(Vector3(0.14, 0.105, 0.12), Art.CREAM, at + Vector3(0.14, 0.35, -0.068), Vector3.ZERO, 8)
+			tube(tie, 0.032, Art.BRASS)
+		ball(Vector3(0.165, 0.126, 0.136), Art.CREAM, at + Vector3(0.14, 0.35, -0.068), Vector3.ZERO, 8)
 
 
 func crate(at: Vector3) -> void:
@@ -128,5 +133,5 @@ func hoist(at: Vector3) -> void:
 		can(0.89, 0.89, 0.13, Art.STEEL, Vector3(x + 0.065, 1, 0), SIDE, 18)
 	can(0.74, 0.74, 0.06, Art.RUST, Vector3(1.49, 1, 0), SIDE, 18)
 	can(0.23, 0.21, 0.19, Art.BRASS, Vector3(1.62, 1, 0), SIDE)
-	rod(Vector3(1.63, 1, 0), Vector3(1.63, 1.4, 0.42), 0.089, Art.INK)
-	can(0.109, 0.105, 0.36, GOLD, Vector3(1.95, 1.4, 0.42), SIDE)
+	rod(Vector3(1.63, 1, 0), Vector3(1.63, 1.53, -0.25), 0.089, Art.INK)
+	can(0.109, 0.105, 0.36, GOLD, Vector3(1.95, 1.53, -0.25), SIDE)
