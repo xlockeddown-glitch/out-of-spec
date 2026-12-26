@@ -5,20 +5,32 @@ const ROWS := {
 	"west_lot": {"center": Vector2(-44, -10), "mail": Vector2(2, 3.6),
 		"place": "west_parcel", "errand": Vector2(14, -2), "check": 18, "offset": 0, "error": 3,
 		"people": {
-			"juna": {"name": "Juna Tack", "house": "teal_tall", "porch": "clocks",
+			"juna": {"cast": "cust_clerk_b", "name": "Juna Tack", "house": "teal_tall", "porch": "clocks",
+				"lines": ["Thank you. I've been home for five minutes. I got here three minutes ago.",
+					"I fixed the slow clock. Now it waits for the others.",
+					"Oswin sent a loaf from his new place. It arrived right on the crumb."],
 				"letter": "Juna Tack here. I mend clocks. I'm early even by my own.",
 				"ask": "Bram saved me a tiny spring. Pick it up by his bay.", "take": "Take the spring"},
-			"oswin": {"name": "Oswin Fell", "house": "magenta_dome", "porch": "oven",
+			"oswin": {"cast": "cust_hauler_a", "name": "Oswin Fell", "house": "magenta_dome", "porch": "oven",
+				"lines": ["Thanks for the kitchen. The first slice is yours. Both ends, if you like.",
+					"The kiln asked what kind of sensor this was. I put down rye.",
+					"Juna's postcard beat the mail. She's settled in already."],
 				"letter": "Oswin Fell here. I bake bread in a sensor kiln. It knows when it's done.",
 				"ask": "Fetch my loaf pan by Bram's bay. He straightened the corners.", "take": "Take the loaf pan"},
 		}},
 	"south_lot": {"center": Vector2(-10, 36), "mail": Vector2(3.6, 1),
 		"place": "south_parcel", "errand": Vector2(-6, 13), "check": 24, "offset": 1, "error": -2,
 		"people": {
-			"ida": {"name": "Ida Moss", "house": "plum_twin", "porch": "signs",
+			"ida": {"cast": "cust_clerk_a", "name": "Ida Moss", "house": "plum_twin", "porch": "signs",
+				"lines": ["Thank you. I painted HOME on the door. On the inside, for me.",
+					"I touched up the wet paint sign. Now it's right again.",
+					"Barnaby found a place on a hill. He sent a blank card and called it fog."],
 				"letter": "Ida Moss here. I paint signs. Your mailbox could use a comma.",
 				"ask": "My brush is by the soil probe. I was fixing the word soil.", "take": "Take the brush"},
-			"barnaby": {"name": "Barnaby Rook", "house": "mustard_tall", "porch": "wind",
+			"barnaby": {"cast": "cust_elder_a", "name": "Barnaby Rook", "house": "mustard_tall", "porch": "wind",
+				"lines": ["Thanks for the porch. A fine breeze lives here too.",
+					"I gave that gust a B. It brought my hat back.",
+					"Ida sent a sign from her new house. It says THIS SIDE UP on both sides."],
 				"letter": "Barnaby Rook here. I collect wind. Yours has good manners.",
 				"ask": "Fetch the ribbon by the soil probe. It caught a promising gust.", "take": "Take the ribbon"},
 		}},
@@ -180,16 +192,14 @@ func _physics_process(delta: float) -> void:
 
 func _build(id: String, pick: String) -> void:
 	var site: Node3D = get_node(id)
-	var home := Node3D.new()
+	var home := LotHouse.new()
 	home.name = "Home"
 	home.set_meta("owner_id", pick)
-	home.position = ClaimPatch.ground(ROWS[id].center)
+	home.position = ClaimPatch.ground(ROWS[id].center + Vector2(0, -0.7))
 	site.get_child(0).hide()
 	site.add_child(home)
 	var person: Dictionary = ROWS[id].people[pick]
-	var model := TadahArt.hang(HullabalooTown.model("homes"), person.house, home)
-	var bounds := model.get_aabb()
-	ClaimPatch.solid(home, bounds.size, Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z))
+	home.furnish(person, pick)
 
 func target() -> Dictionary:
 	var who: String = GameState.local_player_id
@@ -200,6 +210,14 @@ func target() -> Dictionary:
 		var at := mailbox(id)
 		var away: bool = row.stage == "level" and rule.near(GameState, who, ROWS[id].errand, HillQuests.OFFER_M)
 		var verb := "Read the letters" if row.stage == "" else "Check the mailbox"
+		var home := get_node_or_null(id + "/Home") as LotHouse
+		if home:
+			var spot: Vector3 = home.owner_figure.global_position
+			if rule.near(GameState, who, Vector2(spot.x, spot.z), HillQuests.TALK_M):
+				var person: Dictionary = ROWS[id].people[row.pick]
+				return {"at": spot + Vector3.UP, "verb": "Talk to " + person.name, "action": &"interact",
+					"lot": id, "said": person.lines[posmod(GameClock.get_day_index() - int(row.wait_until), person.lines.size())]}
+			continue
 		if away:
 			at = ROWS[id].errand
 			verb = ROWS[id].people[row.pick].take
@@ -213,3 +231,130 @@ func open(spot: Dictionary) -> void:
 func _describe(row: Dictionary, id: String, away: bool) -> Dictionary:
 	var rule := SideCase.rules(id) as SideCase.LotQuest
 	return rule.card(row, away)
+
+# Each house owns its window material. The town keeps its original colors.
+class LotHouse extends Node3D:
+	var owner_figure: NpcFigure
+	var window := StandardMaterial3D.new()
+	var hands: Array[Node3D] = []
+	var wheels: Array[Node3D] = []
+	var puffs: Array[Node3D] = []
+	var elapsed := 0.0
+	var last_minute := -1
+	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
+	var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
+
+	func furnish(person: Dictionary, pick: String) -> void:
+		var model := TadahArt.hang(HullabalooTown.model("homes"), person.house, self)
+		var bounds := model.get_aabb()
+		for index: int in model.mesh.get_surface_count():
+			if model.mesh.surface_get_material(index).resource_name == "glow":
+				model.set_surface_override_material(index, window)
+		var width := bounds.size.x
+		ClaimPatch.solid(self, Vector3(width, bounds.size.y, 3.2))
+		var kit := RoundKit.new()
+		kit.square_box(Vector3(width, 0.3, 3.2), WOOD, Vector3.DOWN * 0.13)
+		var porch := Node3D.new()
+		porch.name = person.porch
+		add_child(porch)
+		porch.position = _foot(Vector2(-1.1, 2.7))
+		porch.rotation.y = PI / 4
+		var base := MeshInstance3D.new()
+		base.mesh = kit.mesh()
+		add_child(base)
+		kit = RoundKit.new()
+		match person.porch:
+			"clocks": _clocks(kit, porch)
+			"oven": _oven(kit, porch)
+			"signs": _signs(kit)
+			"wind": _wind(kit, porch)
+		var details := MeshInstance3D.new()
+		details.mesh = kit.mesh()
+		porch.add_child(details)
+		ClaimPatch.solid(porch, Vector3(1.6, 1.3, 1.1))
+		owner_figure = NpcFigure.make(person.cast)
+		owner_figure.name = pick
+		owner_figure.npc_id = pick
+		owner_figure.get_node("NameTag").words = person.name
+		owner_figure.position = _foot(Vector2(2, 2.6))
+		owner_figure.rotation.y = -3 * PI / 4
+		add_child(owner_figure)
+		GameSettings.bus().reduced_effects_changed.connect(_reduce)
+		_reduce(GameSettings.reduced_effects())
+
+	func _foot(offset: Vector2) -> Vector3:
+		return ClaimPatch.ground(Vector2(position.x, position.z) + offset) - position
+
+	func _reduce(on: bool) -> void:
+		owner_figure.set_process(not on)
+		last_minute = -1
+		_process(0)
+
+	func _clocks(kit: RoundKit, porch: Node3D) -> void:
+		kit.square_box(Vector3(1.9, 0.2, 0.7), WOOD, Vector3.UP * 0.8)
+		for side: int in [-1, 1]:
+			kit.square_box(Vector3(0.2, 0.8, 0.5), WOOD, Vector3(side * 0.7, 0.4, 0))
+		for i: int in range(-1, 2):
+			var hub := Vector3(i * 0.6, 1.2, 0)
+			kit.box(Vector3(0.6, 0.7, 0.4), HONEY if i == 0 else RED, hub)
+			kit.can(0.25, 0.25, 0.06, CREAM, hub + Vector3.BACK * 0.2, Vector3(90, 0, 0))
+			for n: int in 2:
+				var hand := RoundKit.new()
+				hand.square_box(Vector3(0.045, 0.14 + n * 0.08, 0.04), TEAL, Vector3.UP * (0.07 + n * 0.04))
+				var bar := MeshInstance3D.new()
+				bar.mesh = hand.mesh()
+				bar.position = hub + Vector3.BACK * (0.25 + n * 0.04)
+				bar.rotation.z = i * (1.2 + n)
+				porch.add_child(bar)
+				if i == 0: hands.append(bar)
+
+	func _oven(kit: RoundKit, porch: Node3D) -> void:
+		kit.box(Vector3(1.6, 1.4, 1.2), RED, Vector3.UP * 0.7)
+		kit.box(Vector3(1.1, 0.7, 0.2), Color("#482f3a"), Vector3(0, 0.7, 0.6))
+		kit.box(Vector3(0.8, 0.3, 0.3), HONEY, Vector3(0, 0.5, 0.7))
+		kit.square_box(Vector3(0.4, 1, 0.4), WOOD, Vector3(0.4, 1.8, 0))
+		kit.square_box(Vector3(0.6, 0.2, 0.6), CREAM, Vector3(0.4, 2.3, 0))
+		for i: int in 3:
+			puffs.append(RoundKit.node(porch, "Puff%d" % i, "kiln_puff", func(puff: RoundKit) -> void:
+				puff.box(Vector3.ONE * 0.3, CREAM)))
+
+	func _signs(kit: RoundKit) -> void:
+		for side: int in [-1, 1]:
+			kit.box(Vector3(0.1, 2, 0.2), WOOD, Vector3(0.4 + side * 0.3, 1, 0), Vector3(0, 0, 14 * side))
+		kit.square_box(Vector3(1, 1, 0.1), CREAM, Vector3(0.4, 1.2, 0.2))
+		for i: int in 3:
+			var paint: Color = [TEAL, RED, HONEY][i]
+			kit.square_box(Vector3(0.7 - i * 0.1, 0.1, 0.1), paint, Vector3(0.4, 1.5 - 0.3 * i, 0.3))
+			kit.box(Vector3(0.4, 1.5 - i * 0.2, 0.1), paint, Vector3(-0.55, 0.7 - i * 0.1, 0.2 * i), Vector3(0, 0, 18 - i * 12))
+
+	func _wind(kit: RoundKit, porch: Node3D) -> void:
+		for i: int in 3:
+			var hub := Vector3((i - 1) * 0.7, 1.4 + 0.5 * i, 0)
+			kit.rod(Vector3(hub.x, 0, 0), hub, 0.07, WOOD)
+			for band: int in 3:
+				kit.square_box(Vector3(0.3, 0.3, 0.3), RED if band != 1 else CREAM, hub - Vector3(0, band * 0.1, 0.2 + 0.3 * band))
+			wheels.append(RoundKit.node(porch, "Fan%d" % i, "wind_fan", func(fan: RoundKit) -> void:
+				for k: int in 4:
+					fan.frame = Transform3D(Basis(Vector3.BACK, k * PI / 2), Vector3.ZERO)
+					fan.square_box(Vector3(0.15, 0.3, 0.1), TEAL if k % 2 else HONEY, Vector3(0.05, 0.16, 0)), hub + Vector3.BACK * 0.15))
+
+	func _process(delta: float) -> void:
+		var hour := GameClock.get_hour()
+		var still := GameSettings.reduced_effects()
+		if int(hour * 60) != last_minute:
+			var night := hour < dawn or hour >= dusk
+			window.albedo_color = Color("#ffd082") if night else Color("#a8e0dd")
+			window.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if night else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			if not hands.is_empty() and (last_minute < 0 or not still):
+				hands[0].rotation.z = -TAU * hour / 12
+				hands[1].rotation.z = -TAU * fmod(hour, 1)
+			for puff: Node3D in puffs:
+				puff.visible = not still and hour >= 6 and hour < 12
+			last_minute = int(hour * 60)
+		if still or GameClock.paused: return
+		elapsed += delta
+		for wheel: Node3D in wheels: wheel.rotate_z(delta * 2)
+		for i: int in puffs.size():
+			var age := fmod(elapsed * 0.5 + i / 3.0, 1)
+			puffs[i].position = Vector3(0.4 + age * 0.5, 2.55 + age, 0)
+			puffs[i].scale = Vector3.ONE * (1.0 - age)

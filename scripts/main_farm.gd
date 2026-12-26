@@ -3565,7 +3565,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		LiarUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and verb_target().has("lot") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
-		_lots.open(verb_target())
+		var spot: Dictionary = verb_target()
+		if spot.has("said"):
+			_hud.push_log(spot.said)
+		else:
+			_lots.open(spot)
 	elif event.is_action_pressed(&"interact") and verb_target().has("meeting") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var line := await _meetings.meet(verb_target())
