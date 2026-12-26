@@ -258,6 +258,22 @@ func test_screen_moves_controller_and_interruptions() -> String:
 		page._input(stick)
 		if page.cursor != 4:
 			errors.append("Stick or D-pad.")
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = page.size / 2 - Vector2(440, 360) + page._point(1)
+		page._gui_input(click)
+		var key := InputEventKey.new()
+		key.keycode = KEY_LEFT
+		key.pressed = true
+		page._input(key)
+		if page.hand != 1 or page.cursor != 0:
+			errors.append("Mouse and keyboard lost the hand.")
+		press.button_index = JOY_BUTTON_A
+		press.pressed = true
+		page._input(press)
+		if page.hand != 0:
+			errors.append("Pad could not pick a hand.")
 		page.pick(Slab.BELL)
 		if page.path != "" or page.state != Slab.START or page.note == "":
 			errors.append("A bad move cost something.")
@@ -307,21 +323,34 @@ func test_refusal_retry_and_long_wander() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
 	var page := SlabUI.new(hub)
 	hub.get_node("UI").add_child(page)
-	var answers: Array = ["Too far.", null, ""]
 	var sent: Array = []
 	FarmCommands.guest = true
 	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
 		sent.append(args)
-		return answers.pop_front()
+		return "Too far." if sent.size() == 1 else null
 	_play(page, page.route.shortest)
 	if page.paid[0] or not page.note.contains("wasn't saved"):
 		errors.append("A refusal showed as finished.")
 	_play(page, "EA".repeat(200) + page.route.shortest)
 	if not page.retry or page.paid[0] or page.route.replay(sent.back()[2]) != 0 or page.moves <= Slab.LIMIT:
 		errors.append("Lost or upgraded a long route.")
-	page.pick(SlabUI.RESET)
-	if sent.size() != 3 or sent[1] != sent[2] or page.paid[0] != 1:
-		errors.append("Did not resend the same climb.")
+	var saved := _host(func(f: State, commands: Node, _day: int, _path: String) -> String:
+		f.set_world_seed(GameState.world_seed)
+		FarmCommands.remote = func(action: StringName, args: Array) -> String:
+			sent.append(args)
+			FarmCommands.guest = false
+			var reply: String = commands.execute(ME, action, args)
+			FarmCommands.guest = true
+			return reply
+		page.pick(SlabUI.RESET)
+		FarmCommands.guest = false
+		if sent.size() != 3 or sent[1] != sent[2] or page.paid[0] != 1:
+			return "Did not resend the same climb."
+		if commands.execute(ME, &"climb_slab", sent[1]) == "" or f.skill_xp("climbing", ME) != 1 or f.slab_total != 1:
+			return "Late first request paid again."
+		return "")
+	if saved != "":
+		errors.append(saved)
 	FarmCommands.guest = false
 	FarmCommands.remote = Callable()
 	hub.free()
