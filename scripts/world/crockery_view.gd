@@ -61,7 +61,7 @@ func _stock() -> void:
 static func build(shelf: Array) -> ArrayMesh:
 	var kit := RoundKit.new()
 	# A level plinth beds into the slight fall at the edge of the outcrop.
-	kit.box(Vector3(1.98, 0.13, 0.88), WOOD.darkened(0.35), Vector3.ZERO, 0.13)
+	kit.box(Vector3(1.98, 0.13, 0.88), WOOD.darkened(0.35), Vector3.ZERO, Vector3.ZERO, 0.13)
 	for side: int in [-1, 1]:
 		for lean: int in [-1, 1]:
 			kit.rod(Vector3(-0.51 + side * 0.31, 0.06, lean * 0.29), Vector3(-0.51 + side * 0.31, 0.74, -lean * 0.2), 0.053, WOOD, 6)
