@@ -69,3 +69,118 @@ func _check_day(today: Array[Dictionary], kept: Dictionary[Vector2i, bool], reac
 	if worth != 88 or worth >= 4 * int(GameState.crop("biscuit_reed").base_sell_credits):
 		return "Finds worth %d CR should come in below four Biscuit Reeds." % worth
 	return ""
+
+
+func _with_farm(check: Callable) -> String:
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 12.0)
+	var farm := State.new()
+	farm.build_registry()
+	farm.set_world_seed(384)
+	farm.walkers_node = CoopWalkers.get_script().new()
+	var problem: String = check.call(farm, Forage.for_day(farm.world_seed, 3))
+	farm.walkers_node.free()
+	farm.free()
+	GameClock.elapsed_days = held
+	return problem
+
+
+func _stand(farm: State, at: Vector2) -> void:
+	farm.walkers_node.stand(HOST, Vector3(at.x, 0, at.y))
+
+
+func test_reach_cover_and_one_payment() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var find: Dictionary = today.front()
+		var item: String = Forage.good(find.kind)
+		var before: int = TradeRules.stock(farm, item)
+		var calls: Array[bool] = []
+		farm.forage_changed.connect(func() -> void: calls.append(true))
+		if farm.take_forage(find.id, 3, HOST) == "":
+			return "Picked it up from the tractor."
+		_stand(farm, find.at + Vector2.RIGHT * 3.51)
+		if farm.take_forage(find.id, 3, HOST) == "":
+			return "Reached too far."
+		_stand(farm, find.at + Vector2.RIGHT * 3.5)
+		if farm.take_forage(find.id, 2, HOST) == "" or farm.take_forage("bogus", 3, HOST) == "":
+			return "Took a stale or unknown find."
+		var cell := Terrain.cell_at(find.at)
+		farm.structures[cell - Vector2i.ONE] = {"kind": "shed", "rot": 0}
+		if farm.take_forage(find.id, 3, HOST) == "" or today != Forage.for_day(farm.world_seed, 3):
+			return "A shed moved a find or allowed a pickup through its floor."
+		farm.structures.clear()
+		farm.plantings[Vector3i(cell.x, 0, cell.y)] = {}
+		if farm.take_forage(find.id, 3, HOST) == "":
+			return "Took a find under a planting."
+		farm.plantings.clear()
+		if not calls.is_empty() or not farm.forage_taken.is_empty() or TradeRules.stock(farm, item) != before:
+			return "Refusal changed the farm."
+		if farm.take_forage(find.id, 3, HOST) != "" or farm.take_forage(find.id, 3, HOST) != "Someone already picked it up.":
+			return "The first press should work and the second say it is gone."
+		if calls.size() != 1 or farm.forage_taken_today() != [find.id] or TradeRules.stock(farm, item) != before + 1 or farm.skill_xp("scavenging", HOST) != 4:
+			return "Expected exactly one item, payment and signal."
+		return "")
+
+
+func test_frost_waits_for_dusk() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var flower: Dictionary = today.back()
+		_stand(farm, flower.at)
+		if farm.take_forage(flower.id, 3, HOST) == "" or not farm.forage_taken_today().is_empty():
+			return "Took frost in daylight."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 19.5)
+		if farm.take_forage(flower.id, 3, HOST) != "" or farm.walk_collectibles.get("ice_salt") != 1:
+			return "No salt at dusk."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 4.5)
+		var other: Dictionary = today[-2]
+		_stand(farm, other.at)
+		if farm.take_forage(other.id, 3, HOST) == "":
+			return "A flower survived dawn."
+		return "")
+
+
+func test_save_old_broken_and_next_day() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var find: Dictionary = today.front()
+		_stand(farm, find.at)
+		if farm.take_forage(find.id, 3, HOST) != "":
+			return "Could not pick up before saving."
+		var book := farm.farm_to_dict()
+		farm.forage_taken = {}
+		if farm.farm_from_dict(book) != "" or farm.forage_taken_today() != [find.id]:
+			return "Reload lost the find."
+		var old := book.duplicate(true)
+		old.erase("forage_taken")
+		if farm.farm_from_dict(old) != "" or not farm.forage_taken.is_empty():
+			return "An older book inherited a find."
+		for bad: Variant in [1, {"day": -1, "ids": []}, {"day": 3}, {"day": 3, "ids": "bad"},
+				{"day": 3, "ids": ["missing"]}, {"day": 3, "ids": [find.id, find.id]}, {"day": 3, "ids": [5]}]:
+			old.forage_taken = bad
+			if not farm.farm_from_dict(old).contains("forage_taken"):
+				return "Accepted a broken record %s." % [bad]
+		old.forage_taken = {"day": 0, "ids": [find.id]}
+		if farm.farm_from_dict(old) != "" or not farm.forage_taken.is_empty() or farm.farm_from_dict(book) != "":
+			return "Day zero or a valid reload failed."
+		GameClock.elapsed_days += 1.0
+		if not farm.forage_taken_today().is_empty() or not farm.farm_to_dict().forage_taken.is_empty():
+			return "Yesterday's find stayed taken."
+		if farm.farm_from_dict(book) != "" or not farm.forage_taken.is_empty():
+			return "Load kept yesterday's record."
+		var next := Forage.for_day(farm.world_seed, 4)
+		_stand(farm, next.front().at)
+		if farm.take_forage(find.id, 4, HOST) != "" or farm.forage_taken_today() != [find.id]:
+			return "Could not take the new day's stone."
+		return "")
+
+
+func test_scavenging_training_matches_the_finds() -> String:
+	var training: Array = DataManager.get_record(&"skills", "scavenging", "skills").training
+	if training.size() != 6 or Forage.KINDS.size() != 6:
+		return "Expected six finds and six training rows."
+	var last: int = 0
+	for row: Dictionary in training:
+		var kind: String = row.source.trim_prefix("forage_")
+		if not Forage.KINDS.has(kind) or row.xp != Forage.KINDS[kind].xp or row.min_level <= last or row.min_level > 40:
+			return "Wrong training row %s." % row
+		last = int(row.min_level)
+	return ""
