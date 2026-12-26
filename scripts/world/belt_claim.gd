@@ -340,7 +340,7 @@ func _physics_process(delta: float) -> void:
 func _push_to(index: int) -> void:
 	if _busy or _leaving or not _seen_trip:
 		return
-	var charge: float = 1.0 if not PlaytestNotes.is_typing() and Input.is_physical_key_pressed(KEY_SHIFT) else 0.5
+	var charge: float = 1.0 if not PlaytestNotes.is_typing() and Pads.is_physical_key_down(KEY_SHIFT) else 0.5
 	drift.push_off(drift.holds[index] - drift.position, charge)
 
 

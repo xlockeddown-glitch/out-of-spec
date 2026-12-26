@@ -264,7 +264,7 @@ func test_two_switches_solo_must_fit_the_hold() -> String:
 
 ## Every puzzle in order, with the air each leg between refill stations takes at the walking pace.
 ## BFS shortest path, 2 m cells, 4 m/s: the whole tour is about 160 s against a limit of 75 s a visit.
-## The worst leg between refill stations (R1 to R2, about 70 s) fits, and the tour is more than twice the
+## The worst leg between refill stations (R1 to R2, about 73 s) fits, and the tour is more than twice the
 ## limit, so two refills are a must.
 func test_the_area_is_solvable_in_order_and_each_air_leg_fits() -> String:
 	var area: WalkArea = _area()

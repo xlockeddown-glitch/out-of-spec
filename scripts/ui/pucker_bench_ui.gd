@@ -159,7 +159,8 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
-		_let_go()
+		if what == NOTIFICATION_PAUSED or not Pads.outlasts_focus():
+			_let_go()
 
 
 ## A friend answered, or this player did: drawn again only when it would look different.

@@ -21,6 +21,63 @@ var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
 var _before: Control
 
+## Only a guessed angle steps. The two observations never move.
+class Pictures extends Control:
+	var views: Array
+	var second: bool = false
+	var elapsed: float = 0.0
+
+	func _ready() -> void:
+		custom_minimum_size.y = 108
+		GameSettings.bus().reduced_effects_changed.connect(_reduce)
+		_reduce(GameSettings.reduced_effects())
+
+	func _reduce(on: bool) -> void:
+		second = false
+		elapsed = 0.0
+		set_process(not on and views.back().has("next"))
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		elapsed += delta
+		if elapsed >= 0.6:
+			elapsed = 0.0
+			second = not second
+			queue_redraw()
+
+	func angles(view: Dictionary) -> Array[float]:
+		var turns: Array[float] = [view.turn]
+		if view.has("next"):
+			if GameSettings.reduced_effects():
+				turns.append(view.next)
+			elif second:
+				turns[0] = view.next
+		return turns
+
+	func _draw() -> void:
+		var width: float = size.x / views.size()
+		for i: int in views.size():
+			var turns: Array[float] = angles(views[i])
+			var spacing: float = width / turns.size()
+			var radius: float = minf(36.0, spacing * 0.44)
+			for j: int in turns.size():
+				var center := Vector2(width * i + spacing * (j + 0.5), 39)
+				draw_circle(center, radius, ScopeTheme.AMBER, true, -1, true)
+				draw_circle(center, radius - 3, ScopeTheme.ENAMEL_TOP, true, -1, true)
+				for spoke: int in TrayQuest.SPOKES:
+					var angle: float = TAU * (turns[j] + float(spoke) / TrayQuest.SPOKES)
+					draw_line(center, center + Vector2.from_angle(angle) * (radius - 5), MaybeYardProps.TEAL, 5, true)
+				draw_circle(center, 6, ScopeTheme.TERRA, true, -1, true)
+			draw_string(get_theme_default_font(), Vector2(i * width, 101), views[i].caption, HORIZONTAL_ALIGNMENT_CENTER, width, 20, ScopeTheme.INK)
+
+var _pictures: Pictures
+
+func _loaded() -> void:
+	if not FarmCommands.guest:
+		_shell.note.text = ""
+		if is_instance_valid(_number):
+			_number.clear()
+
 static func open_for(parent: Node, id: String, make_card: Callable) -> void:
 	if QuestsUI.other_panel_open(parent.get_tree()):
 		return
@@ -84,7 +141,24 @@ func _refresh() -> void:
 	var action: StringName = card.get("action", &"side_choose")
 	var again: String = card.get("again", "")
 	var shown: Array = [row.stage, action, choices, card.get("unit"), again]
-	if again != "":
+	if card.has("pictures"):
+		if not GameState.farm_loaded.is_connected(_loaded):
+			GameState.farm_loaded.connect(_loaded)
+		shown.append(card.pictures)
+		if shown != _shown:
+			if _pictures != null:
+				_pictures.free()
+				_pictures = null
+			if not card.pictures.is_empty():
+				_pictures = Pictures.new()
+				_pictures.views = card.pictures
+				_lines.get_parent().add_child(_pictures)
+				_lines.get_parent().move_child(_pictures, _actions.get_index())
+			# New evidence leaves the draft and focus alone.
+			if shown.slice(0, -1) == _shown.slice(0, -1):
+				_shown = shown.duplicate(true)
+				return
+	elif again != "":
 		shown.append(row)
 	if shown == _shown:
 		return  # Keep the player's number while friends take readings.

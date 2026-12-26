@@ -70,7 +70,7 @@ static func note_event(event: InputEvent) -> void:
 
 
 static func pad_connected() -> bool:
-	return pad_present_override or not Input.get_connected_joypads().is_empty()
+	return pad_present_override or not Pads.connected().is_empty()
 
 
 ## Whether prompts show the pad: it is the last device used and one is plugged in.

@@ -174,4 +174,5 @@ func land() -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_EXIT_TREE]:
-		land()
+		if what in [NOTIFICATION_PAUSED, NOTIFICATION_EXIT_TREE] or not Pads.outlasts_focus():
+			land()
