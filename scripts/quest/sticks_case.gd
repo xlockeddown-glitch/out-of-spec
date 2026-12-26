@@ -158,7 +158,7 @@ static func _guard(farm: Node, who: String, job: String, step: int) -> String:
 		var walkers: Node = farm._walkers()
 		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
 		var book: Vector3 = WalkArea.get_area(BShift.ID).cell_to_world(BShift.CELLS["book"])
-		if at.distance_to(book) > WalkArea.REACH_M:
+		if Vector2(at.x - book.x, at.z - book.z).length() > WalkArea.REACH_M:
 			return line("book_far")
 		if stage_of(farm) != "greeted":
 			return line("greet_first")

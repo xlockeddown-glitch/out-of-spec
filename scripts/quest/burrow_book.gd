@@ -37,7 +37,7 @@ static func count(farm: Node, who: String, kind: String, day: int, seen: int) ->
 		return BurrowSoil._reply(false, BurrowCase.line("round/wait"))
 	if SpiderHabits.part_now(kind) == SpiderHabits.Part.DAY:
 		return BurrowSoil._reply(false, BurrowCase.line("round/dusk"))
-	if day != GameClock.get_day_index():
+	if day != GameClock.get_day_index() or day > BurrowCase.MAX_DAY:
 		return BurrowSoil._reply(false, BurrowCase.line("round/day"))
 	if seen < 0 or seen > home["count"]:
 		return BurrowSoil._reply(false, BurrowCase.line("round/bad"))
@@ -50,7 +50,7 @@ static func count(farm: Node, who: String, kind: String, day: int, seen: int) ->
 	if not rows.is_empty() and rows.back()["day"] == day:
 		if rows.back()["seen"] != seen:
 			return BurrowSoil._reply(false, BurrowCase.line("round/written"))
-		return BurrowSoil._reply(true, BurrowCase.line("round/logged") if paid else done)
+		return BurrowSoil._reply(not paid, BurrowCase.line("round/logged") if paid else done)
 	if paid:
 		return BurrowSoil._reply(false, BurrowCase.line("round/logged"))
 	if seen != at_home(kind, home["count"], day):
