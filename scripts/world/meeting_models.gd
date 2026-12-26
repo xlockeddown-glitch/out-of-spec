@@ -8,6 +8,28 @@ const RED := Color("#ee3446")
 const PINK := Color("#ff9392")
 
 
+static var _coat: ShaderMaterial
+
+
+static func model(kind: String, draw: Callable) -> ArrayMesh:
+	if _coat == null:
+		# A little of each colour survives in the dark, leaving noses and eyes dark too.
+		_coat = ShaderMaterial.new()
+		_coat.shader = Shader.new()
+		_coat.shader.code = """
+shader_type spatial;
+void fragment() {
+	ALBEDO = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
+	ROUGHNESS = 0.9;
+	EMISSION = ALBEDO * 0.11;
+}
+"""
+	var mesh := RoundKit.made("meeting_" + kind, draw)
+	if mesh.surface_get_material(0) != _coat:
+		mesh.surface_set_material(0, _coat)
+	return mesh
+
+
 static func _eye(kit: RoundKit, at: Vector3, width: float) -> void:
 	kit.ball(Vector3(1, 1.16, 0.78) * width, INK, at, Vector3.ZERO, 8)
 	kit.ball(Vector3.ONE * width * 0.32, Color.WHITE, at + Vector3(0.1, 0.26, -0.32) * width, Vector3.ZERO, 4)

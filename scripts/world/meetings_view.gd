@@ -53,10 +53,10 @@ func _layout() -> void:
 		var spec: Dictionary = Meetings.KINDS[m.kind]
 		total += spec.count
 		var birds: bool = m.kind == "chicks"
-		var mesh := RoundKit.made("meeting_" + spec.animal, Callable(Models, spec.animal))
+		var mesh := Models.model(spec.animal, Callable(Models, spec.animal))
 		var drawing := _batch(self, mesh, 1 if birds else spec.count)
 		if birds:
-			m.chicks = _batch(drawing, RoundKit.made("meeting_chick", Models.chick), spec.count - 1)
+			m.chicks = _batch(drawing, Models.model("chick", Models.chick), spec.count - 1)
 		drawing.visible = false
 		m.node = drawing
 		m.poses = []
