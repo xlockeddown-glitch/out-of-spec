@@ -31,7 +31,7 @@ var _steps: Dictionary[String, Button] = {}
 var _tracks: Dictionary[String, PathTrack] = {}
 var _path_cards: Array[PanelContainer] = []
 var _arrival: Tween
-var _rising: Array[PanelContainer] = []
+var _rising: Array[Control] = []
 var _lift: Dictionary[Control, float] = {}
 var _edges: Array[Panel] = []
 var _breath: float = 0.0
@@ -190,6 +190,8 @@ func _process(delta: float) -> void:
 		# Ready before the first press of K.
 		if _cards.size() <= _ids.size():
 			_make_next_card()
+		elif _toast_time <= 0:
+			set_process(false)
 		return
 	if _changed:
 		_refresh(true)
@@ -241,6 +243,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open() -> void:
+	set_process(true)
 	if not visible:
 		_blocked = RoverController.input_blocked
 		_before = get_viewport().gui_get_focus_owner()
@@ -271,7 +274,7 @@ func _arrive() -> void:
 	_rise(0.0)
 	_arrival = create_tween()
 	_arrival.tween_method(_rise, 0.0, 0.32, 0.32)
-	_arrival.tween_callback(_rising.clear)
+	_arrival.finished.connect(_rising.clear)
 
 
 # One clock for the whole page, including cards laid out a few frames later.
@@ -288,7 +291,7 @@ func _offset(card: Control, drop: float) -> void:
 	RenderingServer.canvas_item_set_transform(card.get_canvas_item(), card.get_transform().translated(Vector2.DOWN * drop))
 
 
-func _paint(delta: float) -> void:
+func _paint(delta: float, settle: bool = false) -> void:
 	if _paths.visible:
 		_breath = fmod(_breath + delta, 3.2)
 		for edge: Panel in _edges:
@@ -304,7 +307,7 @@ func _paint(delta: float) -> void:
 			target = target.get_parent_control()
 	for card: Control in _lift.keys():
 		var hot: bool = card.has_focus() or hover == card or (hover != null and card.is_ancestor_of(hover))
-		_lift[card] = move_toward(_lift[card], 2.0 if hot else 0.0, delta * 22)
+		_lift[card] = move_toward(_lift[card], 2.0 if hot else 0.0, 2.0 if settle else delta * 22)
 		if card not in _rising:
 			_offset(card, -_lift[card])
 		if _lift[card] == 0:
@@ -374,6 +377,7 @@ func _focus_under() -> Control.FocusMode:
 ## Brings the view up to date: the lab's card, the total, the spend button, and the card of each
 ## skill whose XP is not the one it shows.
 func _refresh(live: bool = false) -> void:
+	var phase: float = _breath
 	_stop_motion()
 	_changed = false
 	refreshes += 1
@@ -403,6 +407,10 @@ func _refresh(live: bool = false) -> void:
 		if every or GameState.skill_xp(id) != _shown_xp[id]:
 			_write_card(id, glide)
 	_refresh_spend()
+	# A background update must not restart the pulse or lift the same key twice.
+	if visible and not GameSettings.reduced_effects():
+		_breath = phase
+		_paint(0.0, true)
 
 
 func _queue_fit() -> void:
@@ -602,6 +610,7 @@ func close() -> void:
 	_visit += 1
 	_stop_motion()
 	hide()
+	set_process(_toast_time > 0)
 	RoverController.input_blocked = _blocked
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
 		_before.grab_focus()
@@ -629,6 +638,7 @@ func _level(player: String, _skill: String, _now: int) -> void:
 		var total: int = SkillPaths.earned(GameState, GameState.local_player_id)
 		if total > _earned:
 			_toast_time = 3.0
+			set_process(true)
 		_earned = total
 
 
@@ -692,6 +702,7 @@ class HeldMark extends Control:
 
 	func _init() -> void:
 		name = &"HeldMark"
+		pivot_offset = Vector2(10, 10)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		offset_left = -30
@@ -806,7 +817,6 @@ class PathTrack extends Control:
 			keys[moving].add_child(mark)
 		else:
 			mark = keys[moving].get_node("HeldMark") as HeldMark
-		mark.pivot_offset = Vector2(10, 10)
 		set_process(true)
 		_process(0.0)
 
@@ -817,8 +827,10 @@ class PathTrack extends Control:
 			mark.modulate.a = 1.0
 			if moving == count:
 				mark.free()
+				mark = null
 			moving = -1
 			pin.queue_redraw()
+		progress = 0.0
 		pulse = 0.0
 		set_process(false)
 		queue_redraw()
@@ -831,11 +843,11 @@ class PathTrack extends Control:
 			return
 		pulse = 0.0 if reverse else 1.0 - progress
 		var pop: float = sin(PI * smoothstep(0.32, 0.92, progress))
-		card.pivot_offset = card.size * 0.5
 		card.scale = Vector2.ONE * (1.0 + pop * (-0.008 if reverse else 0.008))
 		mark.modulate.a = smoothstep(0.32, 0.5, progress)
 		mark.scale = Vector2.ONE * (1.0 + 0.45 * (1.0 - smoothstep(0.4, 0.68, progress)))
-		pin.queue_redraw()
+		if moving == keys.size() - 1:
+			pin.queue_redraw()
 		queue_redraw()
 
 
@@ -848,10 +860,11 @@ func _build_paths() -> void:
 		_path_cards.append(card.get_parent() as PanelContainer)
 		var track := PathTrack.new(path)
 		track.card = _path_cards.back()
+		track.card.pivot_offset_ratio = Vector2.ONE * 0.5
 		_tracks[path.name] = track
 		var face := _striped_face(track.thread)
 		face.bg_color = ScopeTheme.GLASS_DEEP.lerp(track.thread, 0.09)
-		(card.get_parent() as PanelContainer).add_theme_stylebox_override(&"panel", face)
+		track.card.add_theme_stylebox_override(&"panel", face)
 		var title := FieldPanel.side_by_side(card)
 		title.add_child(track.pin)
 		var words := ScopeTheme.label(path.name, track.thread.lightened(0.25), 20)
@@ -973,6 +986,8 @@ func _choose() -> void:
 		_hint.text = "%s, step %d: %s" % [path.name, path.steps.find(id) + 1, answer]
 	if visible:
 		_refresh()
-	if visible and answer == "" and visit == _visit and who == GameState.local_player_id \
-			and (id in GameState.skill_picks.get(who, [])) != held and not GameSettings.reduced_effects():
-		_tracks[SkillPaths.path_for(id).name].flash(held)
+	if visible and answer == "" and visit == _visit and who == GameState.local_player_id and not GameSettings.reduced_effects():
+		var track: PathTrack = _tracks[SkillPaths.path_for(id).name]
+		# A newer host snapshot may have moved the end of the line again.
+		if track.path.steps.find(id) == (track.count if held else track.count - 1):
+			track.flash(held)

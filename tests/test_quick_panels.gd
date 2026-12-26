@@ -57,7 +57,11 @@ func _texts(root: Node) -> Array[String]:
 
 
 func _lines(card: Node) -> Array:
-	return card.get_child(0).get_children().map(func(line: Label) -> String: return line.text)
+	var rows: Array[Node] = card.get_child(0).get_children()
+	var bar := rows.pop_back() as ProgressBar
+	if bar == null or bar.name != &"LevelBar":
+		return ["Missing level bar after the skill text."]
+	return rows.map(func(line: Label) -> String: return line.text)
 
 
 # --- One refresh a frame -----------------------------------------------------------
