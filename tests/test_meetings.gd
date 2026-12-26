@@ -453,6 +453,10 @@ func _prompt_beside_rover_and_ping(world: World, farm: Node, view: MeetingsView,
 		problem = "The ping quest's map took E from the goat: %s" % farm.verb_target()
 	var empty: Vector2 = spot + Vector2(0, -30)
 	await world._stand(empty)
+	# The walker's body follows in a physics step, which two drawn frames may not include.
+	for step: int in 3:
+		await world._tree().physics_frame
+	await world._frames()
 	if problem == "" and farm.verb_target().get("ping", "") != "map":
 		problem = "The ping quest lost its map with no animal near: %s" % farm.verb_target()
 	GameState.quest_state.erase(PingCase.QUEST_ID)
