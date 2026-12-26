@@ -440,19 +440,18 @@ func test_hidden_tractor_keys() -> String:
 		farm._update_verb_prompt(3400)
 		if farm._dip_prompt.get_rect().intersects(main_rect) and farm._verb_prompt.visible:
 			return "The unfolded list covers the main prompt."
-		# The wheel service is a menu-only verb: on a pad its first line must not say it twice.
+		# On a pad the menu path can spell the verb out: the first line must not say it twice.
 		var shown: Array = [Controls.last_device, Controls.pad_present_override]
 		Controls.pad_present_override = true
 		Controls.last_device = Controls.Device.PAD
 		Controls.reset_shown()
-		farm._dipped_rover = ""
-		GameState.wheel_meters = GameState.wheel_service_due_m()
+		errand._stand(farm, Vector3(-21.8, 0.05, 0))
 		var bad: String = ""
 		for at: int in [4000, 4100, 5800]:
 			farm._update_verb_prompt(at)
-			var prompt: VerbPrompt = farm._setup_prompt
+			var prompt: VerbPrompt = farm._dip_prompt
 			var verb_line: String = VerbPrompt.text_for(prompt._shown_verb, prompt._shown_action)
-			if not prompt.visible or not prompt.text.begins_with(verb_line) or prompt.text.count(prompt._shown_verb) != 1 or prompt.text.split("\n")[0].count("LB + RB") > 1:
+			if not prompt.visible or not prompt.text.begins_with(verb_line) or prompt.text.split("\n")[0].to_lower().count(prompt._shown_verb.to_lower()) > 1 or not prompt.text.contains("more") == (at != 5800):
 				bad = "Pad prompt repeats its first verb: '%s'" % prompt.text
 				break
 		Controls.last_device = shown[0]
