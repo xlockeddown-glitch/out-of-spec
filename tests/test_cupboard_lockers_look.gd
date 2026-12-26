@@ -35,6 +35,7 @@ func _lockers(scene: WalkAreaScene) -> String:
 			var door := AABB()
 			var back: float = -1.0
 			var hook: bool = false
+			var visible_hook: bool = false
 			for i: int in points.size():
 				var p: Vector3 = points[i] - at
 				if absf(p.x) > 0.3 or absf(p.z) > 0.45:
@@ -49,15 +50,20 @@ func _lockers(scene: WalkAreaScene) -> String:
 				if color.is_equal_approx(P.LOCKER_TINTS[index]) and p.y > 0.24 and p.y < 2.03 and p.z > 0.128:
 					door = AABB(p, Vector3.ZERO) if door.position == Vector3.ZERO else door.expand(p)
 				if color.is_equal_approx(P.MUSTARD) and p.y > 1.45 and p.y < 1.7:
+					hook = true
 					var ray: Vector3 = scene.camera.global_basis.z
 					var hit: Dictionary = shell.intersect_ray(points[i] + ray * 6, -ray)
 					if not hit.is_empty() and hit.position.distance_to(points[i]) < 0.012:
-						hook = true
+						visible_hook = true
+			if not hook:
+				return "Missing coat hook at %s." % at
 			if feet.size() != 4 or handle.size.y < 0.19 or handle.size.z < 0.04:
 				return "Missing feet or pull at %s." % at
 			if back < 0 or door.size.x < 0.42 or door.size.y < 1.7 or door.position.z <= back + 0.006:
 				return "No separate door at %s." % at
-			if door.size.z > 0.14 and hook:
+			if door.size.z > 0.14:
+				if not visible_hook:
+					return "The open door hides its hook at %s." % at
 				opened += 1
 	return "" if opened in [1, 2] else "Expected a visible hook through an open door."
 
@@ -75,8 +81,10 @@ func _readings(scene: WalkAreaScene) -> String:
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var numbers: Array[String] = ["730", "2920", "5110", "5111"]
+	var signs: Dictionary = {D.line("chart_note").get_slice(".", 0): chart + Vector3(-0.61, 1.87, 0)}
 	for i: int in 4:
 		var y: float = [0.87, 1.29, 1.6, 1.6][i]
+		signs[numbers[i]] = chart + Vector3(-0.61, y + (0.14 if i == 3 else 0.0), 0.1)
 		var mark: Vector3 = chart + Vector3(-0.661, y, -0.265 if i == 3 else -0.04)
 		var cut: bool = false
 		for j: int in points.size():
@@ -88,12 +96,14 @@ func _readings(scene: WalkAreaScene) -> String:
 		if str(sign.get_parent().name).begins_with("Parcel"):
 			if not sign.no_depth_test or sign.billboard != BaseMaterial3D.BILLBOARD_ENABLED:
 				return "The parcel number can be hidden."
-		else:
-			numbers.erase(sign.text)
-			if not mesh.intersect_ray(sign.global_position, eye).is_empty():
-				return "Hidden sign " + sign.text
-	if not numbers.is_empty():
-		return "Missing numbers " + str(numbers)
+		elif signs.has(sign.text):
+			if not sign.global_position.is_equal_approx(signs[sign.text]) or not sign.visible:
+				return "Moved or hidden sign " + sign.text
+			signs.erase(sign.text)
+		if not mesh.intersect_ray(sign.global_position, eye).is_empty():
+			return "Covered sign " + sign.text
+	if not signs.is_empty():
+		return "Missing signs " + str(signs.keys())
 	for i: int in range(3, 9):
 		var parcel := scene.find_child("Parcel%d" % i, true, false) as MeshInstance3D
 		var spot: Vector3 = scene.area.cell_to_world(D.CELLS[str(i)])

@@ -26,9 +26,10 @@ static func locker(k: RoundKit, at: Vector3, index: int, ajar: bool) -> void:
 	k.box(Vector3(0.55, 0.03, 1.86), P.DARK, Vector3(0, 1.14, front), FRONT, 0.07)
 	if ajar:
 		k.box(Vector3(0.56, 0.075, 0.24), tint, Vector3(0, 0.2, 0.18))
-		k.tube([Vector3(0.109, 1.68, 0.11), Vector3(0.11, 1.5, 0.14), Vector3(0.17, 1.455, 0.155),
-				Vector3(0.236, 1.5, 0.16), Vector3(0.236, 1.56, 0.16)], 0.025, P.MUSTARD)
-		k.ball(Vector3.ONE * 0.068, P.CREAM, Vector3(0.236, 1.56, 0.16), Vector3.ZERO, 6)
+	# The hook tucks behind the door when shut.
+	k.tube([Vector3(0.109, 1.68, 0.11), Vector3(0.11, 1.5, 0.14), Vector3(0.17, 1.455, 0.155),
+			Vector3(0.236, 1.5, 0.16), Vector3(0.236, 1.56, 0.16)], 0.025, P.MUSTARD)
+	k.ball(Vector3.ONE * 0.068, P.CREAM, Vector3(0.236, 1.56, 0.16), Vector3.ZERO, 6)
 	k.frame *= RoundKit.pose(Vector3(-0.24, 1.14, front + 0.056), Vector3(0, -19 if ajar else 0, 0))
 	k.box(Vector3(0.49, 0.054, 1.77), tint, Vector3(0.24, 0, 0), FRONT, 0.074, 0.02)
 	for y: float in [-0.61, 0.58]:
@@ -150,6 +151,7 @@ static func bell(k: RoundKit, at: Vector3, lift: bool) -> void:
 
 
 static func _hoist(k: RoundKit) -> void:
+	k.rod(Vector3.UP * 2.76, Vector3.UP * 3, 0.044, P.STEEL_DARK)
 	for j: int in 3:
 		k.ring(0.68, 0.05, P.MUSTARD, Vector3.UP * (0.01 + j * 0.21), Vector3.ZERO, 16)
 	k.can(0.64, 0.64, 0.07, P.WOOD, Vector3.DOWN * 0.02, Vector3.ZERO, 16)
