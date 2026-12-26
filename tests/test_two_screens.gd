@@ -5,6 +5,7 @@ extends RefCounted
 
 const TwoScreensScript: GDScript = preload("res://scripts/autoload/TwoScreens.gd")
 const TitleScene: PackedScene = preload("res://scenes/title_menu.tscn")
+const HousePad: GDScript = preload("res://tests/test_house_pad.gd")
 const A: int = JOY_BUTTON_A
 const B: int = JOY_BUTTON_B
 const PID: int = 4242
@@ -54,6 +55,18 @@ class Ear extends Node:
 
 	func _input(event: InputEvent) -> void:
 		heard.append(event)
+
+
+## A line that is still being dialed.
+class Dialing extends "res://scripts/autoload/TwoScreens.gd".Line:
+	func _init() -> void:
+		super(StreamPeerTCP.new())
+
+	func is_open() -> bool:
+		return true
+
+	func is_through() -> bool:
+		return false
 
 
 ## One copy with stand-ins, and what they were told.
@@ -475,6 +488,10 @@ func test_no_other_script_asks_for_keys_or_controllers_itself() -> String:
 	var raw := RegEx.create_from_string("Input\\.(get_connected_joypads|is_key_pressed|is_physical_key_pressed|is_mouse_button_pressed|is_anything_pressed|is_joy_button_pressed|get_joy_axis|start_joy_vibration|get_joy_name|get_joy_guid)")
 	# The device these ask about comes from Pads, or from an event that got through.
 	var known: Dictionary = { "actions_menu_ui.gd": 1, "hut_ui.gd": 2, "skills_ui.gd": 1 }
+	# The mouse's place and its buttons, and events that a script makes up.
+	var around := RegEx.create_from_string("\\b(get_mouse_position|get_local_mouse_position|get_global_mouse_position|mouse_get_position|mouse_get_button_state|get_mouse_button_mask|get_last_mouse_velocity|get_last_mouse_screen_velocity|parse_input_event)\\b")
+	# All that is allowed: the actions menu presses an action for the player who picked it.
+	var allowed: Dictionary = { "actions_menu_ui.gd": ["parse_input_event"] }
 	var folders: Array[String] = ["res://scripts"]
 	var looked: int = 0
 	while not folders.is_empty():
@@ -488,6 +505,9 @@ func test_no_other_script_asks_for_keys_or_controllers_itself() -> String:
 			var found: Array[RegExMatch] = raw.search_all(FileAccess.get_file_as_string(folder.path_join(file)))
 			if found.size() > int(known.get(file, 0)) or (not found.is_empty() and not found[0].get_string(1) in ["is_joy_button_pressed", "get_joy_axis"]):
 				return "%s asks Input.%s; ask Pads." % [file, found[0].get_string(1)]
+			var uses: Array = around.search_all(FileAccess.get_file_as_string(folder.path_join(file))).map(func(use: RegExMatch) -> String: return use.get_string(1))
+			if uses != allowed.get(file, []):
+				return "%s goes round Pads with %s." % [file, uses]
 	return "" if looked > 100 else "Only %d scripts were read." % looked
 
 
@@ -504,6 +524,87 @@ func test_the_window_hands_its_events_to_the_filter() -> String:
 		var devices: Array = ear.heard.map(func(event: InputEvent) -> int: return event.device)
 		ear.free()
 		return "" if devices == [0, 0] and not Input.ignore_joypad_on_unfocused_application else "The game heard controllers %s." % [devices])
+
+
+## Player 2 has no keyboard, but what the game sends to itself must arrive.
+func test_the_actions_menu_works_in_both_copies() -> String:
+	return await _with(func(_bench: Bench) -> String:
+		for with_keys: bool in [true, false]:
+			var ear := Ear.new()
+			_tree().root.add_child(ear)
+			Pads.turn_on(with_keys)
+			Pads.claim(1)
+			var menu := ActionsMenuUI.new()
+			menu._send(&"ui_page_down")
+			await _tree().process_frame
+			Input.flush_buffered_events()
+			await _tree().process_frame
+			Pads.hear(_key())
+			var heard: Array = ear.heard.filter(func(event: InputEvent) -> bool: return event is InputEventAction).map(func(event: InputEventAction) -> Array: return [event.action, event.pressed])
+			var typed: int = ear.heard.filter(func(event: InputEvent) -> bool: return event is InputEventKey).size()
+			menu.free()
+			ear.free()
+			if heard != [[&"ui_page_down", true], [&"ui_page_down", false]]:
+				return "With the keyboard %s: the game heard %s." % [with_keys, heard]
+			if typed != (1 if with_keys else 0):
+				return "With the keyboard %s: %d keys were heard." % [with_keys, typed]
+		return "")
+
+
+## Both windows can say where the mouse is. Only player 1's furniture follows it.
+func test_the_mouse_moves_only_player_ones_furniture() -> String:
+	return await _with(func(_bench: Bench) -> String:
+		var home: RefCounted = HousePad.new()
+		return await home._in_the_dome(func(_dome: Node, _house: HouseUI, wing: HouseWing) -> String:
+			for mine: bool in [false, true]:
+				Pads.turn_on(mine)
+				Pads.claim(0)
+				# Both start as if the mouse had been used last.
+				Controls.last_device = Controls.Device.KEY
+				wing.start_placement(HousePad.CHAIR, 0)
+				await home._frames()
+				if wing._by_buttons == mine:
+					return "Mouse %s: the ghost starts with the wrong one." % mine
+				var from: Vector2i = wing._cell
+				_point(wing, Vector2(1.5, 2.5))
+				await home._frames()
+				if wing._by_buttons == mine or wing._cell != (Vector2i(1, 2) if mine else from):
+					return "Mouse %s: it went from %s to %s." % [mine, from, wing._cell]
+				from = wing._cell
+				Pads.hear(_button(0, JOY_BUTTON_DPAD_RIGHT))
+				Pads.hear(_button(0, JOY_BUTTON_DPAD_RIGHT, false))
+				_point(wing, Vector2(2.5, 1.5))
+				await home._frames()
+				if wing._by_buttons == mine or wing._cell != (Vector2i(2, 1) if mine else from + Vector2i.RIGHT):
+					return "Mouse %s: after a step from %s it is at %s." % [mine, from, wing._cell]
+				if not mine:
+					Pads.hear(_button(0, A))
+					Pads.hear(_button(0, A, false))
+					await home._frames()
+					if home._placed().size() != 1:
+						return "Player 2's button must place it."
+				wing.cancel_placement()
+				# The name over a piece that the mouse is on.
+				wing.view_floor(0)
+				_point(wing, Vector2(home._placed()[0]["cell"]) + Vector2(0.5, 0.5))
+				if not mine:
+					# Not even where it was before the two were linked.
+					wing._pointer = _tree().root.get_mouse_position()
+					wing._by_list = false
+				await home._frames()
+				if wing._tag.visible != mine:
+					return "Mouse %s: the name over the piece is %s." % [mine, wing._tag.visible]
+				wing.restore_camera()
+			return ""))
+
+
+## Moves the mouse over this copy's window, whoever it belongs to.
+func _point(wing: HouseWing, cell: Vector2) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = _tree().root.get_final_transform() * wing._camera.unproject_position(wing.to_global(Vector3(cell.x, 0.0, cell.y) * HouseWing.CELL_M))
+	move.global_position = move.position
+	Input.parse_input_event(move)
+	Input.flush_buffered_events()
 
 
 # --- Who has which controller ------------------------------------------------------------------
@@ -621,6 +722,28 @@ func test_swapping_lets_go_before_it_takes() -> String:
 		return "" if "drop" in _says(_turn(bench)) and bench.copy.asking and Pads.claimed == Pads.NOBODY else "With three controllers both must press again.")
 
 
+func test_a_second_swap_waits_for_the_first() -> String:
+	return await _with(func(bench: Bench) -> String:
+		var problem: String = _together(bench, 0)
+		if problem != "" or _says(_claims(bench, 1)) != ["yours"]:
+			return "Not together: %s" % problem
+		bench.copy.swap()
+		if bench.copy.swap() != "" or bench.copy.asking:
+			return "The second press must do nothing."
+		# Player 2's press on the same button comes through the line.
+		_tell(bench, { "say": "swap" })
+		if _says(_turn(bench)) != ["swap"]:
+			return "The second copy must be asked once."
+		_tell(bench, { "say": "swapped" })
+		_turn(bench)
+		if Pads.claimed != 1 or bench.copy._other != 0 or bench.copy.asking:
+			return "Swapped, player 1 has %d and player 2 %d." % [Pads.claimed, bench.copy._other]
+		bench.copy.swap()
+		_tell(bench, { "say": "swapped" })
+		_turn(bench)
+		return "" if Pads.claimed == 0 and bench.copy._other == 1 else "Answered, it must swap again.")
+
+
 func test_an_unplugged_controller_is_asked_for_again() -> String:
 	return await _with(func(bench: Bench) -> String:
 		var problem: String = _together(bench, 0)
@@ -707,6 +830,27 @@ func test_player_two_gets_a_controller_only_from_the_first_copy() -> String:
 		_turn(bench)
 		bench.copy.swap()
 		return "" if _says(_turn(bench)) == ["swap"] and bench.copy._ui.shown().contains(TwoScreensScript.ASK_SECOND) else "Player 2's swap goes through the first copy.", true)
+
+
+## A cold start or a slow disk: its first frame comes a minute late.
+func test_a_slow_second_copy_that_is_on_the_line_stays() -> String:
+	var problem: String = await _with(func(bench: Bench) -> String:
+		OS.delay_msec(20)
+		bench.ms += 60000
+		var late: String = _on_line(bench)
+		return late if late != "" else "" if bench.quits[0] == 0 else "It is on the line and must stay.", true)
+	if problem != "":
+		return problem
+	return await _with(func(bench: Bench) -> String:
+		bench.copy._line.close()
+		bench.copy._line = Dialing.new()
+		bench.ms += 5900
+		bench.copy._process(0.0)
+		if bench.quits[0] != 0:
+			return "It has six seconds to get through."
+		bench.ms += 200
+		bench.copy._process(0.0)
+		return "" if bench.quits[0] == 1 else "Not through after six seconds, it must close.", true)
 
 
 func test_the_second_copy_closes_with_the_farm() -> String:

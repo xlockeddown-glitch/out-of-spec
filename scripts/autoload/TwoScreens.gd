@@ -508,7 +508,8 @@ func swap() -> String:
 	if second:
 		_line.tell({ "say": "swap" })
 		return ""
-	if step != Step.TOGETHER:
+	# Until the second copy has answered, the swap or the asking before this one still goes on.
+	if step != Step.TOGETHER or _unsure:
 		return ""
 	var pads: Array = Pads.list.call()
 	if pads.size() < 2:
@@ -596,7 +597,8 @@ func _close_late() -> void:
 func _follow() -> void:
 	if _closing:
 		return
-	if _line == null or not _line.is_open() or (_line_new and int(ticks.call()) > _deadline):
+	# On the line it is in time, however late its first frame comes.
+	if _line == null or not _line.is_open() or (_line_new and not _line.is_through() and int(ticks.call()) > _deadline):
 		_leave()
 		return
 	if _line_new and _line.is_through():

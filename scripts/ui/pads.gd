@@ -84,7 +84,8 @@ static func passes(event: InputEvent) -> bool:
 		return true
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		return claimed != NOBODY and event.device == claimed
-	return keys
+	# No device makes these: the game sends them to itself, as the actions menu does.
+	return keys or event is InputEventAction
 
 
 static func _note(event: InputEvent) -> void:
@@ -151,6 +152,16 @@ static func is_physical_key_down(key: Key) -> bool:
 
 static func is_mouse_down(button: MouseButton) -> bool:
 	return _hears_keys() and Input.is_mouse_button_pressed(button)
+
+
+static func has_mouse() -> bool:
+	return _hears_keys()
+
+
+## Where the mouse is on `viewport`. A window is told that also while the mouse is the other
+## copy's; for this one it then stays at `before`.
+static func mouse_at(viewport: Viewport, before: Vector2) -> Vector2:
+	return viewport.get_mouse_position() if has_mouse() else before
 
 
 static func _hears_keys() -> bool:
