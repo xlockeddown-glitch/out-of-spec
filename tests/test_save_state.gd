@@ -503,16 +503,19 @@ func test_unit_grade_legacy_and_day_zero() -> String:
 	var id: String = gs.SOIL_PROBE_ID
 	MinigameScore.arm(gs, id, 80)
 	gs.calibrate(id)
+	gs.overhaul_unit(id)
 	var book: Dictionary = gs.farm_to_dict()
 	var problem: String = other.farm_from_dict(book)
 	var state: Dictionary = book.sensors[id]
 	if other.get_sensor(id).first_grade != "Fine" or state.graded_by != gs.local_player_id or state.graded_name == "":
 		problem += "Missing grade or signer."
+	if state.overhaul != "pending" or not other.get_sensor(id).grade_due():
+		problem += "The paid chance was lost on load."
 	state.first_grade = "Deluxe"
 	if other.farm_from_dict(book) == "" or other.get_sensor(id).first_grade != "Fine":
 		problem += "A corrupt book landed."
 	for unit: Dictionary in book.sensors.values():
-		for key: String in ["first_grade", "graded_by", "graded_name"]:
+		for key: String in ["first_grade", "graded_by", "graded_name", "overhaul"]:
 			unit.erase(key)
 	problem += other.farm_from_dict(book)
 	if other.get_sensor(id).first_grade != "Standard" or other.get_sensor(id).graded_name != "":

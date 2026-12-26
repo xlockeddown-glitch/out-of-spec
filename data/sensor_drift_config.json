@@ -1,7 +1,8 @@
 {
   "unit_grades": {
-    "_note": "Once-in-a-Sol, its cutoff and the drift factors [PLACEHOLDER].",
+    "_note": "Once-in-a-Sol, its cutoff, the drift factors and the overhaul price [PLACEHOLDER].",
     "rare_from": 98,
+    "overhaul_cr": 800,
     "colors": {
       "Ungraded": "#C7D6E4",
       "Standard": "#EEF6F4",

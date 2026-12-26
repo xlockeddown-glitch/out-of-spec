@@ -94,6 +94,14 @@ static func unit_grade(score: int) -> String:
 	return RARE if score >= cutoff else grade_name(score)
 
 
+## The table is best first. Ties keep the original signature.
+static func improves_unit(candidate: String, previous: String) -> bool:
+	var grades: Array[String] = grade_names()
+	grades.push_front(RARE)
+	grades.append(STANDARD_GRADE)
+	return grades.find(candidate) < grades.find(previous)
+
+
 ## What is left of the as-left residual at this score: 1.0 for a skip or a poor try.
 static func residual_factor(score: int) -> float:
 	for grade: Dictionary in GRADES:

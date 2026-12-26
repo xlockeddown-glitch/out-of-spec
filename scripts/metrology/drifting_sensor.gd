@@ -129,6 +129,8 @@ var first_grade: String = "":
 		_drift_factor = DataManager.get_number(CONFIG_TABLE, "unit_grades/drift/" + value, 1.0) if value != "" else 1.0
 var graded_by: String = ""
 var graded_name: String = ""
+## Empty until paid, pending until the next hand calibration, then used.
+var overhaul: String = ""
 
 var _sign: float = 1.0
 var _rng := RandomNumberGenerator.new()
@@ -242,15 +244,31 @@ func to_dict() -> Dictionary:
 		state["first_grade"] = first_grade
 		state["graded_by"] = graded_by
 		state["graded_name"] = graded_name
+		state["overhaul"] = overhaul
 	return state
 
 
 func grade_due() -> bool:
-	return first_grade == MinigameScore.UNGRADED
+	return first_grade == MinigameScore.UNGRADED or overhaul == "pending"
+
+
+static func overhaul_cost() -> int:
+	return int(DataManager.get_number(CONFIG_TABLE, "unit_grades/overhaul_cr", 800))
+
+
+func can_overhaul() -> bool:
+	return first_grade not in ["", MinigameScore.UNGRADED, MinigameScore.RARE] and overhaul == ""
 
 
 func settle_grade(score: int, who: String, player_name: String) -> void:
-	first_grade = MinigameScore.unit_grade(score)
+	if not grade_due():
+		return
+	var candidate: String = MinigameScore.unit_grade(score)
+	if overhaul == "pending":
+		overhaul = "used"
+		if not MinigameScore.improves_unit(candidate, first_grade):
+			return
+	first_grade = candidate
 	graded_by = who
 	graded_name = player_name
 
@@ -260,10 +278,15 @@ func _valid_grade(data: Dictionary) -> bool:
 		if not data.get(key, "") is String or str(data.get(key, "")).length() > 64:
 			return false
 	if not data.has("first_grade"):
-		return not data.has("graded_by") and not data.has("graded_name")
+		return not data.has("graded_by") and not data.has("graded_name") and not data.has("overhaul")
 	if first_grade == "":
 		return false
 	var grade: String = data["first_grade"]
+	var chance: Variant = data.get("overhaul", "")
+	if not chance is String or chance not in ["", "pending", "used"]:
+		return false
+	if (grade == MinigameScore.UNGRADED and chance != "") or (grade == MinigameScore.RARE and chance == "pending"):
+		return false
 	var who: String = data.get("graded_by", "")
 	var title: String = data.get("graded_name", "")
 	if who == "" or title == "":
@@ -298,6 +321,7 @@ func apply_dict(data: Dictionary) -> bool:
 		first_grade = data["first_grade"]
 		graded_by = data.get("graded_by", "")
 		graded_name = data.get("graded_name", "")
+		overhaul = data.get("overhaul", "")
 	# Setting the seed resets the generator, so the state goes in after it.
 	if data.has("rng_seed"):
 		_rng.seed = str(data["rng_seed"]).to_int()

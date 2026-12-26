@@ -165,3 +165,116 @@ func test_largest_bench_warning_interruption_reveal_and_reopening() -> String:
 			return await _fits(bench))
 	root.content_scale_factor = before
 	return problem
+
+
+func test_overhaul_improves_or_keeps_the_grade_and_signer() -> String:
+	for score: int in [100, 95, 80, 59, -1]:
+		var why: String = _run(func(farm: Farm, commands: Commands) -> String:
+			var sensor: DriftingSensor = farm.get_sensor(ID)
+			farm.credits = 2400
+			commands.execute("player_1", CAL, [ID, 80])
+			var rate: float = sensor.daily_drift()
+			var bought: String = commands.execute("player_2", &"overhaul_unit", [ID])
+			if bought != "" or farm.credits != 1600 or sensor.first_grade != "Fine" or sensor.daily_drift() != rate:
+				return "Payment changed the grade or drift: " + bought
+			if not sensor.grade_due() or not MinigameScore.is_due(farm, ID, "player_2", false) \
+					or MinigameScore.allowed(farm, ID, "player_2", 95) != 95:
+				return "The paid game was lost."
+			if commands.execute("player_2", &"overhaul_unit", [ID]) == "" or farm.credits != 1600:
+				return "Paid twice before trying."
+			farm.calibrate(ID, farm.MANAGER_ID)
+			farm.at_oirm[sensor.calibrated_by] = 3
+			commands.execute("player_1", CAL, [ID, 100])
+			farm.at_oirm.clear()
+			if not sensor.grade_due():
+				return "A refusal or the Manager spent the chance."
+			var args: Array = [ID] if score < 0 else [ID, score]
+			var answer: Dictionary = commands.execute("player_2", CAL, args)
+			var best: String = "Once-in-a-Sol" if score == 100 else "Reference" if score == 95 else "Fine"
+			var who: String = "player_2" if score > 80 else "player_1"
+			if sensor.first_grade != best or sensor.graded_by != who or sensor.grade_due() \
+					or answer.get("unit_grade") != best or answer.get("graded_name") != CoopUI.player_name(who, farm):
+				return "Wrong result for retry %d: %s." % [score, answer]
+			if commands.execute("player_1", &"overhaul_unit", [ID]) == "" or farm.credits != 1600:
+				return "The used chance was sold again."
+			return "")
+		if why != "":
+			return why
+	return ""
+
+
+func test_overhaul_refusals_are_free() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		farm.credits = 800
+		for id: String in [ID, "hygrometer", "missing", "gravimetric_kit"]:
+			if commands.execute("player_1", &"overhaul_unit", [id]) == "" or farm.credits != 800:
+				return "Could buy an overhaul for " + id
+		commands.execute("player_1", CAL, [ID, 100])
+		if commands.execute("player_1", &"overhaul_unit", [ID]) == "" or farm.credits != 800:
+			return "The best grade was sold a retry."
+		commands.execute("player_1", CAL, ["field_hanging_scale"])
+		farm.credits = 799
+		var refused: String = commands.execute("player_1", &"overhaul_unit", ["field_hanging_scale"])
+		if not refused.contains("800 CR") or farm.credits != 799 or farm.get_sensor("field_hanging_scale").grade_due():
+			return "Insufficient funds should leave the offer alone: " + refused
+		for args: Array in [[{}], [ID, 0], [ID, "player_3"]]:
+			if commands.problem(&"overhaul_unit", args) == "":
+				return "The host accepted a forged price, player or instrument."
+		return "")
+
+
+func test_guests_race_for_one_overhaul_and_sync_it() -> String:
+	var net: Net = Net.new()
+	return net._play(func(farm: Node, one: Node) -> String:
+		farm.get_sensor("gravimetric_kit").cal_due_day = 1000
+		farm.calibrate(ID)
+		farm.credits = 1600
+		var two: Node = net._join()
+		if two == null:
+			return "Second guest could not join."
+		CoopSession.players.assign(net._host_end.players)
+		for link: Dictionary in net._host_end._links.values():
+			link.tokens = float(net._host_end.BURST)
+		var replies: Array = net._race(one, two, &"overhaul_unit", [ID])
+		if replies.size() != 2 or replies.count("") != 1 or farm.credits != 800:
+			return "Expected one purchase: %s" % [replies]
+		net._host_sync.tick(1000000)
+		if not net._both(func() -> bool:
+				return one.commands.state.credits == 800 and two.commands.state.get_sensor(ID).overhaul == "pending"):
+			return "The payment or chance failed to sync."
+		var reply: Dictionary = net._ask(one, CAL, [ID, 98])
+		var late: Node = net._join()
+		if reply.get("unit_grade") != "Once-in-a-Sol" or late == null or late.commands.state.get_sensor(ID).overhaul != "used":
+			return "The guest's second chance did not stick."
+		return "")
+
+
+func test_overhaul_confirmation_focus_and_paid_hint() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var before: float = root.content_scale_factor
+	root.content_scale_factor = GameSettings.TEXT_SIZES.back()
+	var problem: String = await BenchTest.new()._at_bench(func() -> void:
+		GameState.calibrate(ID)
+		GameState.credits = 800,
+		func(bench: CalBenchUI) -> String:
+			bench.open(ID)
+			if not bench._overhaul.visible or bench._pay.visible:
+				return "Missing overhaul offer."
+			bench._overhaul.pressed.emit()
+			var why: String = await _fits(bench)
+			if why != "" or not bench._pay.visible or not "800 CR" in bench._pay.text or bench._pay.has_focus():
+				return "The price and a safe focus must come first. " + why
+			bench._overhaul.pressed.emit()
+			if bench._pay.visible or GameState.credits != 800:
+				return "A second press spent money."
+			bench._overhaul.pressed.emit()
+			bench._pay.pressed.emit()
+			if GameState.credits != 0 or bench._pay.visible or not bench._instrument_option.has_focus():
+				return "Payment did not land safely."
+			bench.close()
+			bench.open(ID)
+			if not bench._grade_line.visible or not "Overhaul paid" in bench._grade_line.text or bench._overhaul.visible:
+				return "The paid chance should still show on reopening."
+			return await _fits(bench))
+	root.content_scale_factor = before
+	return problem

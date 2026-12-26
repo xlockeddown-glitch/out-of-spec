@@ -3664,6 +3664,8 @@ func _on_rover_entered_cal_pad() -> void:
 	var line: String = "FIELD CAL PAD: press " + Controls.prompt(&"interact") + " to calibrate %s." % " and ".join(names)
 	if not GameState.is_in_service(GameState.TIRE_ID):
 		line += " The tire gauge needs the WD-1 reference gauge. Bram sells it."
+	elif GameState.get_sensor(GameState.TIRE_ID).overhaul == "pending":
+		line += " This uses the tire gauge's paid try. Play at the bench to improve it."
 	elif GameState.get_sensor(GameState.TIRE_ID).grade_due():
 		line += " Here the tire gauge gets Standard. Try the bench for a higher grade."
 	_hud.push_log(line)
@@ -3697,7 +3699,8 @@ func _field_cal_one(id: String) -> void:
 		_hud.push_log("FIELD CAL %s REFUSED: %s" % [label, str(record["reason"])])
 		return
 	if record.has("unit_grade"):
-		_hud.push_log("Tire gauge unit grade: %s. Graded by %s." % [record.unit_grade, record.graded_name])
+		var by: String = " Graded by %s." % record.graded_name if record.graded_name != "" else ""
+		_hud.push_log("Tire gauge unit grade: %s." % record.unit_grade + by)
 	var verdict: String = ("NOT TRACEABLE (standard %s)" % record["standard_problem"] if record.get("standard_problem", "") != ""
 		else str(record["result"]).to_upper())
 	_hud.push_log("FIELD CAL %s %s  As-found %s  As-left %s  Due %s  (%d min)" % [

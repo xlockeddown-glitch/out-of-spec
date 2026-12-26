@@ -4354,6 +4354,28 @@ func _player(player_id: String) -> String:
 	return player_id if player_id != "" else local_player_id
 
 
+## The host sells one fresh try. Mark it before the payment signals to listeners.
+func overhaul_unit(instrument_id: String, player_id: String = "") -> String:
+	var unit: DriftingSensor = get_sensor(instrument_id)
+	if unit == null or unit.first_grade == "":
+		return "That instrument cannot be overhauled."
+	if unit.overhaul != "":
+		return "This unit has already had its overhaul."
+	if unit.grade_due():
+		return "Calibrate this unit first."
+	if not unit.can_overhaul():
+		return "This unit already has the top grade."
+	var price: int = DriftingSensor.overhaul_cost()
+	if credits < price:
+		return "An overhaul costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
+	var problem: String = bench_problem(instrument_id, player_id)
+	if problem != "":
+		return problem
+	unit.overhaul = "pending"
+	add_credits(-price)
+	return ""
+
+
 ## The player's bench calibration: calibrate() against the standard, then the
 ## bench time passes on the game clock (instruments keep drifting meanwhile).
 ## The record gains "bench_minutes". `performed_by` is as in calibrate(). A
@@ -4366,6 +4388,7 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 	if GameClock.waits_within(minutes / 1440.0):
 		return { "ok": false, "refused": true, "reason": NO_TIME_TONIGHT }
 	var settling: bool = sensor.grade_due()
+	var previous_grade: String = sensor.first_grade
 	var record: Dictionary = calibrate(instrument_id, performed_by, true, minutes)
 	if record.is_empty() or record.get("refused", false):
 		return record
@@ -4374,6 +4397,7 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 		record = record.duplicate()
 		record["unit_grade"] = sensor.first_grade
 		record["graded_name"] = sensor.graded_name
+		record["grade_kept"] = previous_grade == sensor.first_grade
 	if minutes > 0.0:
 		GameClock.advance(minutes / 1440.0)
 	return record

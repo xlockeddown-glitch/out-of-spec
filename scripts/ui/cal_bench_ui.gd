@@ -34,6 +34,8 @@ var instruments_only: bool = false
 var _current_id: String = ""
 ## The shown result is from this session's calibration.
 var _calibrated: bool = false
+var _waiting_for_overhaul: bool = false
+var _showing_reveal: bool = false
 ## That result's text and colour, and the budget it was done with.
 var _finished_text: String = ""
 var _finished_color: Color
@@ -81,6 +83,8 @@ const STEADY_HOLD_MARGINAL: String = "%s; without it TUR %s:1, marginal, under %
 @onready var _left_meter: BandMeter = %LeftMeter
 @onready var _mpe_label: Label = %MpeLabel
 @onready var _standard_label: Label = %StandardLabel
+@onready var _overhaul: Button = %Overhaul
+@onready var _pay: Button = %Pay
 @onready var _unit_grade: Label = %UnitGrade
 @onready var _grade_line: Label = %GradeLine
 @onready var _result_label: Label = %ResultLabel
@@ -176,6 +180,8 @@ func _ready() -> void:
 	GameState.larder_changed.connect(_on_master_audit_state_changed)
 	GameState.quests_changed.connect(_on_master_audit_state_changed)
 	GameState.jobs_changed.connect(_on_jobs_changed)
+	_overhaul.pressed.connect(_ask_overhaul)
+	_pay.pressed.connect(_buy_overhaul)
 	GameState.calibration_recorded.connect(_grade_changed)
 	GameState.farm_loaded.connect(_on_farm_loaded)
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
@@ -283,6 +289,12 @@ func _dress() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
+	# The charge and a friend's purchase can arrive together with other spending.
+	# Follow this unit, even when the total credits did not change.
+	if (_overhaul.visible or _waiting_for_overhaul) and GameState.get_sensor(_current_id).overhaul != "" and not _game_is_up():
+		if _pay.has_focus() or _overhaul.has_focus():
+			_instrument_option.grab_focus()
+		_pick_again()
 	for glyph: Label in _glyphs:
 		ScopeTheme.refresh_badge(glyph)
 		# A shows only on the button that has the focus (A on the pickers opens them).
@@ -343,7 +355,7 @@ func _show_chain(instrument_id: String) -> void:
 func _bench_focus(on: bool) -> void:
 	_bench_on = on
 	var mode: Control.FocusMode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
-	for control: Control in [_instrument_option, _careful_check, _game_option, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
+	for control: Control in [_instrument_option, _careful_check, _game_option, _overhaul, _pay, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
 		control.focus_mode = mode
 		if not on and control.has_focus():
 			control.release_focus()
@@ -373,7 +385,16 @@ func _wire_focus() -> void:
 	_chet_button.focus_neighbor_top = _chet_button.get_path_to(_send_button)
 	for top: Control in [_instrument_option, _careful_check]:
 		top.focus_neighbor_bottom = top.get_path_to(row[0])
-	_game_option.focus_neighbor_bottom = _game_option.get_path_to(_close_button)
+	_game_option.focus_neighbor_bottom = _game_option.get_path_to(_overhaul if _overhaul.visible else _close_button)
+	if _overhaul.visible:
+		_overhaul.focus_neighbor_left = _overhaul.get_path_to(_pay if _pay.visible else _overhaul)
+		_overhaul.focus_neighbor_right = ^"."
+		_pay.focus_neighbor_right = _pay.get_path_to(_overhaul)
+		_pay.focus_neighbor_left = ^"."
+		for key: Button in [_overhaul, _pay]:
+			key.focus_neighbor_top = key.get_path_to(_game_option)
+			key.focus_neighbor_bottom = key.get_path_to(_calibrate_button)
+		_calibrate_button.focus_neighbor_top = _calibrate_button.get_path_to(_overhaul)
 
 
 ## Instruments in service right now: buying a Tier 1 standard from Bram adds
@@ -553,10 +574,54 @@ func _on_farm_loaded() -> void:
 		close()
 
 
-func _grade_changed(record: Dictionary) -> void:
-	if visible and record.get("instrument_id") == _current_id and not _calibrated:
+func _ask_overhaul() -> void:
+	if _pay.visible:
 		_show_unit_grade(GameState.get_sensor(_current_id))
-		_show_game_name()
+	else:
+		_grade_line.text = "One more try? You keep the better grade."
+		_grade_line.show()
+		_pay.text = "PAY %s CR" % SP811.integer(DriftingSensor.overhaul_cost())
+		_pay.show()
+		# Cancel stays under the pointer. A second press is free.
+		_overhaul.custom_minimum_size.x = _overhaul.get_combined_minimum_size().x
+		_overhaul.text = "CANCEL"
+		_overhaul.grab_focus()
+	_wire_focus()
+
+
+func _buy_overhaul() -> void:
+	if not _pay.visible:
+		return
+	var visit: int = _visit
+	_instrument_option.grab_focus()
+	_pay.hide()
+	_overhaul.hide()
+	_wire_focus()
+	var reason: String = await FarmCommands.request(&"overhaul_unit", [_current_id])
+	if visit != _visit:
+		return
+	if reason != "":
+		_show_unit_grade(GameState.get_sensor(_current_id))
+		_show_refusal("", {"reason": reason})
+		_wire_focus()
+	elif GameState.get_sensor(_current_id).overhaul == "":
+		# A guest can hear the answer before the paid game reaches the bench.
+		_waiting_for_overhaul = true
+		_grade_line.text = "Overhaul paid. Waiting for the bench."
+		_calibrate_button.disabled = true
+	else:
+		_pick_again()
+
+
+func _grade_changed(record: Dictionary) -> void:
+	if not visible or record.get("instrument_id") != _current_id or _showing_reveal:
+		return
+	# A second player's answer may beat the sync that carries the winner.
+	if _pay.has_focus() or _overhaul.has_focus():
+		_instrument_option.grab_focus()
+	_show_unit_grade(GameState.get_sensor(_current_id))
+	_show_game_name()
+	_wire_focus()
 
 
 func _grade_color(grade: String) -> Color:
@@ -568,6 +633,11 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 	_unit_grade.visible = grade != ""
 	$Panel/Content/Glass/GlassBox/InstrumentRow/InstrumentCaption.visible = grade == ""
 	_grade_line.hide()
+	_pay.hide()
+	_overhaul.text = "OVERHAUL"
+	_showing_reveal = answer.has("unit_grade")
+	_overhaul.visible = not _calibrated and unit != null and unit.can_overhaul()
+	_grade_line.get_parent().visible = grade != ""
 	if grade == "":
 		return
 	var ink: Color = _grade_color(grade)
@@ -576,10 +646,15 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 	_grade_line.add_theme_color_override(&"font_color", ink)
 	if answer.has("unit_grade"):
 		# Only the host's answer says this press settled it. A sync can arrive first.
-		_grade_line.text = "%s!  A little star for the bench.  Graded by %s." % [grade, answer.graded_name]
+		var cheer: String = "Your best grade stays!" if answer.grade_kept else "A little star for the bench!"
+		var by: String = "  Graded by %s." % answer.graded_name if answer.graded_name != "" else ""
+		_grade_line.text = "%s!  %s%s" % [grade, cheer, by]
 		_grade_line.show()
 		if grade in ["Fine", "Reference", MinigameScore.RARE]:
 			EverydaySounds.ask(&"open")
+	elif unit.overhaul == "pending":
+		_grade_line.text = "Overhaul paid. Your next calibration keeps the better grade."
+		_grade_line.show()
 	elif unit.grade_due():
 		_grade_line.text = "Ungraded. This first calibration sets its grade for good."
 		_grade_line.show()
@@ -587,10 +662,11 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 
 func _select(index: int) -> void:
 	_current_id = _ids[index]
+	_calibrated = false
+	_waiting_for_overhaul = false
 	_show_unit_grade(null if _current_id.begins_with(JOB_PREFIX) else GameState.get_sensor(_current_id))
 	_glitch_layer.web_id = ""
 	_game_name_label.hide()
-	_calibrated = false
 	_risk = ""
 	_away = _away_text()
 	_has_reference = GameState.has_bench_reference(_current_id)
@@ -990,6 +1066,7 @@ func _on_calibrate_pressed() -> void:
 	_calibrate_button.disabled = true
 	var sensor: DriftingSensor = GameState.get_sensor(_current_id)
 	_show_unit_grade(sensor, record)
+	_wire_focus()
 	_instrument_option.grab_focus()
 	# Judged as the host did, with the standard it used.
 	_limit = record["acceptance_limit"]
