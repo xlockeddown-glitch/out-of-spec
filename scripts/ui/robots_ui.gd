@@ -5,6 +5,7 @@ extends Control
 
 ## The phone fills the screen from this fraction of its width (field_phone_hud.tscn).
 const PHONE_LEFT_ANCHOR: float = FieldPhoneHUD.LEFT_ANCHOR
+const Setup: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
 const TEAL: Color = ScopeTheme.TEAL
 const AMBER: Color = ScopeTheme.AMBER
 const TEXT: Color = ScopeTheme.INK
@@ -12,9 +13,13 @@ const DIM: Color = ScopeTheme.INK_MUTED
 
 ## The Loom uses the same card editor without the bay controls.
 var cards_only: bool = false
+var play_setup: Callable
+var stopped: Callable
+var _setup: Setup
 
-## Emitted, just before the view hides, only when the player closes it
-## (the CLOSE button or ui_cancel); not when it is hidden any other way.
+## Emitted, just before the view hides, when the player closes it (the CLOSE
+## button or ui_cancel) and when loading a book closes it; not when it is hidden
+## any other way.
 signal closed
 
 var _funds: Label
@@ -54,6 +59,9 @@ func _ready() -> void:
 	_keyboard.cancelled.connect(_on_keyboard_cancelled)
 	add_child(_keyboard)
 	GameState.robots_changed.connect(_on_robots_changed)
+	if not cards_only:
+		GameState.farm_loaded.connect(_loaded)
+		visibility_changed.connect(_on_visibility_changed)
 	# The other player may calibrate a commissioning robot's sensor.
 	GameState.calibration_recorded.connect(_on_robots_changed.unbind(1))
 	hide()
@@ -95,7 +103,24 @@ func open() -> void:
 	_focus_row("")
 
 
+func _loaded() -> void:
+	_typed.clear()
+	_armed_id = ""
+	_how_id = ""
+	_result.text = ""
+	if visible:
+		_close()
+
+
+func _on_visibility_changed() -> void:
+	if not visible and is_instance_valid(_setup):
+		_setup.queue_free()
+
+
 func _on_robots_changed() -> void:
+	if is_instance_valid(_setup) and (not GameState.robots.has(_setup.robot_id) or (not _setup.busy and _setup.seen != _setup.snapshot())):
+		# Gone, or another player set or bought it: never under a running round.
+		_setup.queue_free()
 	if visible:
 		_refresh()
 
@@ -136,7 +161,7 @@ func _build_rows() -> void:
 
 ## A robot's name with its state: the words of the line and a chip.
 func _add_head(text: String, id: String) -> void:
-	var state: PanelContainer = DomeShell.chip("RELEASED", DomeShell.GOOD)
+	var state: PanelContainer
 	match GameState.robots[id]["state"]:
 		"assembling":
 			state = DomeShell.chip("ASSEMBLING", DomeShell.OFF)
@@ -145,6 +170,8 @@ func _add_head(text: String, id: String) -> void:
 				state = DomeShell.chip("OVERRIDDEN", DomeShell.BAD)
 			elif GameState.robot_bad_sensor_names(id) != "":
 				state = DomeShell.chip("HOLDING", DomeShell.CARE)
+			else:
+				state = DomeShell.chip("RELEASED", DomeShell.GOOD)
 		_:
 			state = DomeShell.chip("COMMISSIONING", DomeShell.CARE)
 	_card.add_child(DomeShell.row(ScopeTheme.label(text, TEXT, 22), [state]))
@@ -180,8 +207,44 @@ func _add_robot_rows(id: String) -> void:
 			PadPlace.tag(release, id, true)
 			release.pressed.connect(_on_release_pressed.bind(id))
 			_card.add_child(release)
+			_add_joint_rows(id)
 	if GameState.lab_gate_open(Cosmetics.GATE_ROBOT_PAINT):
 		_add_cosmetic_rows(id)
+
+
+func _add_joint_rows(id: String) -> void:
+	var grade: String = GameState.robot_grade(id)
+	_card.add_child(ScopeTheme.label("Grade: " + grade, MinigameScore.grade_color(grade), 20))
+	var chance: String = GameState.robots[id].get("overhaul", "")
+	if grade != MinigameScore.RARE and chance != "used":
+		var buy: bool = grade != MinigameScore.UNGRADED and chance != "pending"
+		var joints: Button = DomeShell.long_key("OVERHAUL" if buy else "SET THE JOINTS")
+		PadPlace.tag(joints, id + " joints", true)
+		joints.pressed.connect(_on_joints_pressed.bind(id))
+		_card.add_child(joints)
+
+
+func _on_joints_pressed(id: String) -> void:
+	if is_instance_valid(_setup) or not GameState.robots.has(id):
+		return
+	if stopped.is_valid() and not stopped.call():
+		_result.text = "Stop the rover first."
+		return
+	_armed_id = ""
+	_result.text = ""
+	_shell.panel.hide()
+	_setup = Setup.new()
+	_setup.robot_id = id
+	_setup.play = play_setup
+	_setup.tree_exited.connect(_setup_closed.bind(id))
+	add_child(_setup)
+
+
+func _setup_closed(id: String) -> void:
+	_setup = null
+	_shell.panel.show()
+	if is_visible_in_tree():
+		_focus_row(id + " joints")
 
 
 func _add_cosmetic_rows(id: String) -> void:
@@ -316,6 +379,8 @@ func _add_card_rows(id: String) -> void:
 	if credential != "":
 		_card.add_child(ScopeTheme.label(credential, TEXT, 18))
 	_add_proposal_rows(id)
+	if not cards_only:
+		_add_joint_rows(id)
 	if not cards.is_empty():
 		_card.add_child(ScopeTheme.label(JigProposal.works_as(cards), DIM, 18))
 	if ReviewPlan.in_force(GameState.robots[id]):

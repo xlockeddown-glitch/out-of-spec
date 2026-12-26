@@ -578,14 +578,14 @@ func test_spent_certificates_are_never_crowded_out() -> String:
 ## Not a fixture: the game's own quests must fit a guest's record.
 func test_the_shipped_quests_fit_a_record() -> String:
 	var all: Array[Dictionary] = QuestEngine.quests()
-	var own: int = 0
+	var progress: Dictionary = {}
 	for quest: Dictionary in all:
 		var id: String = str(quest.get("id", ""))
 		if not ProfileScript._is_name(id):
 			return "Quest id '%s' is not a name a record can keep." % id
 		if str(quest.get("scope", "farm")) != "player":
 			continue
-		own += 1
+		progress[id] = {"done": 1, "steps_done": [], "shown": {}}
 		var steps: Array = quest.get("steps", [])
 		if steps.size() > ProfileScript.MOST_STEPS:
 			return "Quest '%s' has %d steps; a record keeps %d (CoopProfile.MOST_STEPS)." % [id, steps.size(), ProfileScript.MOST_STEPS]
@@ -594,8 +594,16 @@ func test_the_shipped_quests_fit_a_record() -> String:
 				return "Quest '%s' has a step id a record can't keep." % id
 	if all.is_empty() or all.size() > ProfileScript.MOST_QUESTS:
 		return "data/quests.json has %d quests; a record keeps points and certificates for %d (CoopProfile.MOST_QUESTS)." % [all.size(), ProfileScript.MOST_QUESTS]
-	if own > ProfileScript.MOST_PROGRESS:
-		return "data/quests.json has %d player quests; a record keeps progress in %d (CoopProfile.MOST_PROGRESS)." % [own, ProfileScript.MOST_PROGRESS]
+	# Give the guest every player quest. Daily asks must stay on the farm.
+	var farm: GameStateScript = GameStateScript.new()
+	farm.player_quest_state["player_2"] = progress
+	var sent := QuestEngine.travelling(farm, "player_2")
+	farm.free()
+	if progress.size() != 65 or sent.size() != 32 or sent.size() > ProfileScript.MOST_PROGRESS:
+		return "Expected 32 of 65 player quests to fit the guest record. Got %d of %d." % [sent.size(), progress.size()]
+	for id: String in progress:
+		if sent.has(id) == QuestEngine.is_daily_id(id):
+			return "Wrong travel rule for %s." % id
 	return ""
 
 

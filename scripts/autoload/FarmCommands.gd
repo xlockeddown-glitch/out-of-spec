@@ -6,7 +6,8 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
-	&"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor",
+	&"take_flat_stone", &"skip_stone",
+	&"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
@@ -74,7 +75,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"setup_tractor", &"overhaul_tractor", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -124,7 +125,7 @@ const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## or seat_allowed for the relay, or service_allowed for the wheel nuts) and
 ## pays only the helper validated and recorded when the round started via
 ## start_minigame (MinigameHelper.host_allows).
-const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor"]
+const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot"]
 
 ## Actions done here and not by the farm: they change nothing on it but the sender's XP.
 const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
@@ -368,6 +369,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason != "":
 		return refusal(action, reason)
 	var passed: Array = arguments.duplicate()
+	# A refused beach action must never wake a player or update quests.
+	if action in [&"take_flat_stone", &"skip_stone"]:
+		passed.append(player_id)
+		var thrown: String = _farm().callv(action, passed)
+		if action == &"skip_stone" and thrown == "":
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return thrown
 	# The box can be old. It is the test on the bench that must be fresh.
 	if action == &"test_curio":
 		var test_id: String = passed[1].get_slice("@", 0)
@@ -396,7 +405,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var bench: bool = action == &"calibrate_at_bench"
 	var seat: bool = action == &"slot_spool_into_relay"
 	var service: bool = action == &"service_wheels"
-	var setup: bool = action == &"setup_tractor"
+	var setup: bool = action in [&"setup_tractor", &"setup_robot"]
 	var own_count: int = _own_count(action)
 	if scored and passed.size() == own_count + 2:
 		passed.pop_back()
@@ -446,7 +455,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
-	if setup or action == &"overhaul_tractor":
+	if setup or action in [&"overhaul_tractor", &"overhaul_robot"]:
 		return result
 	if action == &"burrow_last":
 		if result["ok"]:

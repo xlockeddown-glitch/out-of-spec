@@ -67,7 +67,11 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		FISH:
 			return [_section("CATCH LOG", YOURS, _fish(farm, player))]
 		REGISTER:
-			return [_section("ODILE'S REGISTER", YOURS, _register(farm, player, "pucker"))]
+			var best: int = farm.skip_records.get("best", {}).get(player, 0)
+			var whose: String = YOURS
+			if best > 0:
+				whose += "   Best skip  %d %s" % [best, "hop" if best == 1 else "hops"]
+			return [_section("ODILE'S REGISTER", whose, _register(farm, player, "pucker"))]
 		DEEP:
 			if Fishing.knows_deep_water(farm, player):
 				return [_section("Deep water", YOURS, _register(farm, player, "deep"))]

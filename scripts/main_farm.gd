@@ -125,6 +125,8 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _pucker_lake: PuckerLake  # slice 481
+const SkipRound: GDScript = preload("res://scripts/ui/skipping_round.gd")
+var _skipping: SkipRound
 var _pucker_asking: bool = false  # slice 483: a job at the lake is out
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
@@ -325,6 +327,12 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
+	if Terrain.pucker_cut:
+		_skipping = SkipRound.new()
+		_skipping.world = _world_view
+		_skipping.beach = SkipRound.View.new()
+		_pucker_lake.add_child(_skipping.beach)
+		_hud.get_parent().add_child(_skipping)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	$WorldView/WorldViewport/World.add_child(SnowBank.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
@@ -616,6 +624,8 @@ func _ready() -> void:
 	landing.terminal_click.clicked.connect(_open_shuttle_terminal)
 	landing.terminal_click.verb = VERB_TERMINAL
 	_robots_ui = RobotsUI.new()
+	_robots_ui.play_setup = _play_joint_setup
+	_robots_ui.stopped = _rover.is_stopped
 	_hud.get_parent().add_child(_robots_ui)
 	var loom_robots := RobotsUI.new()
 	loom_robots.name = "LoomRobotsUI"
@@ -3923,6 +3933,21 @@ func _play_setup(game: SetTheZero) -> Array:
 	return [score, _round_helper]
 
 
+func _play_torque(game: TorqueToSpec, motion_seed: int, subject: String) -> int:
+	var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
+	return await _play_farm_minigame(
+		game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
+		func(seed_value: int) -> void: game.play(share, MinigameSettings.mode(), seed_value, subject),
+		func() -> bool: return _bram_bay.rover_inside)
+
+
+func _play_joint_setup(game: TorqueToSpec) -> Array:
+	var score: int = await _play_torque(game, Time.get_ticks_usec(), "The robot's joint bolts")
+	if not is_inside_tree() or not _bram_bay.rover_inside:
+		return []
+	return [score, _round_helper]
+
+
 ## Bram re-torques the wheel nuts: one press, and only when they are due. While
 ## this player has an open quest step that carries Torque to Spec, the player
 ## does the five nuts first; the service is the same whatever the score.
@@ -3950,11 +3975,7 @@ func _try_wheel_service() -> void:
 			_hud.get_parent().add_child(_torque_game)
 		# The clock is in the seed: the next service's nuts do not click the same.
 		var motion_seed: int = hash([roundi(GameState.wheel_meters), Time.get_ticks_usec()])
-		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
-		var score: int = await _play_farm_minigame(
-			_torque_game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
-			func(seed_value: int) -> void: _torque_game.play(share, MinigameSettings.mode(), seed_value, "The rover's wheel nuts"),
-			func() -> bool: return _bram_bay.rover_inside)
+		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts")
 		if not is_inside_tree():
 			return
 		# The rover's controls were held, but the game may have run a long while
