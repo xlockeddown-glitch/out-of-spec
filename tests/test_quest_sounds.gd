@@ -14,6 +14,12 @@ var net := Net.new()
 var _ears: Array[SceneSounds] = []
 
 
+## The two test farms have their own books. Neither hears the global farm's phone.
+class Ear extends SceneSounds:
+	func _listen() -> void:
+		pass
+
+
 func test_files_levels_and_callers() -> String:
 	var total: int = 0
 	var source: String = FileAccess.get_file_as_string("res://scripts/world/quest_sounds.gd")
@@ -48,7 +54,7 @@ func _step(ear: SceneSounds) -> void:
 
 
 func _listen(farm: Node, place: String, at: Vector3) -> Array:
-	var ear := SceneSounds.new()
+	var ear := Ear.new()
 	_ears.append(ear)
 	(Engine.get_main_loop() as SceneTree).root.add_child(ear)
 	var heard: Array = []
