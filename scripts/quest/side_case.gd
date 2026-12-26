@@ -14,6 +14,7 @@ const RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
 	"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd"),
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
+	"geralds_thirty": preload("res://scripts/quest/peas_quest.gd"),
 	"eight_months_late": preload("res://scripts/quest/birthday_quest.gd"),
 	"the_goat_ate_the_small_print": preload("res://scripts/quest/goat_print.gd"),
 	"nine_out_of_ten": preload("res://scripts/quest/fizz_survey.gd"),

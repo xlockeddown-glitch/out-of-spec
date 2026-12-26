@@ -225,6 +225,13 @@ func test_command_types() -> String:
 				return "Accepted a bad argument."
 	return ""
 
+func test_both_pea_choices_still_load() -> String:
+	for pick: String in ["some", "all"]:
+		var why: String = SideCase.problem({"geralds_thirty": {"stage": "sown", "pick": pick}}, null)
+		if why != "":
+			return why
+	return ""
+
 func test_no_real_quests() -> String:
 	if SideCase.rules("soup_for_a_spider") == null or SideCase.problem({"soup_for_a_spider": {"stage": "asked"}}, null) != "":
 		return "Missing soup rules or first stage."

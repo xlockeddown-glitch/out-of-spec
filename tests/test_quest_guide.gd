@@ -201,6 +201,13 @@ func test_a_step_that_is_a_hunt_never_gets_an_arrow() -> String:
 		return "" if QuestGuide.place_of("door_grease", "before") == "cal_lab" else "Other steps lost their place.")
 
 
+func test_geralds_thirty_leads_from_the_camp_to_the_crack() -> String:
+	for step: String in ["heard", "soaking", "sprouted", "counted", "sure", "sown"]:
+		if QuestGuide.place_of("geralds_thirty", step) != ("hill_crack" if step == "sown" else "laundry_pod"):
+			return "Lost the tin at " + step
+	return ""
+
+
 func test_every_goat_step_leads_back_to_the_shuttle() -> String:
 	for step: String in ["loose", "closer", "turning", "home", "first_back", "second_back", "mended"]:
 		if QuestGuide.place_of("the_goat_ate_the_small_print", step) != "shuttle_terminal":

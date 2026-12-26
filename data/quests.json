@@ -1521,6 +1521,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "We measured a whole cave we can't see, by listening to it breathe. I still say good morning."}
     },
     {
+      "_note": "[PLACEHOLDER] Offer and step directions.",
+      "id": "geralds_thirty", "kind": "story", "giver": "posy", "title": "Gerald's Thirty", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
+      "offer": {"when": "always"},
+      "offer_line": "Gerald has had peas. Forty.",
+      "steps": [
+        {"id": "heard", "text": "Talk to Posy Achterberg at the Groundfall camp.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["heard", "soaking", "sprouted", "counted", "sure", "sown"]},
+        {"id": "soaking", "text": "Put ten peas in the damp cloth by Gerald. They take until the next farm day.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["soaking", "sprouted", "counted", "sure", "sown"]},
+        {"id": "sprouted", "text": "Look in the cloth on the next farm day.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["sprouted", "counted", "sure", "sown"]},
+        {"id": "counted", "text": "At the cloth, work out how many peas in the tin should come up.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["counted", "sure", "sown"]},
+        {"id": "sure", "text": "At the cloth, decide what you can promise Posy.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["sure", "sown"]},
+        {"id": "sown", "text": "Take the tin to the trough in the Airing Cupboard and choose how many to sow.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["sown"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "I told Gerald. He leaned a bit. I think that's yes."}
+    },
+    {
       "_note": "Lines finished by slice 676.",
       "id": "the_well_that_wandered", "kind": "story", "giver": "roz", "title": "The Well That Wandered", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "door_grease"},

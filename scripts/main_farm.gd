@@ -1433,6 +1433,40 @@ func _nana_hint() -> String:
 	return PlaceBearing.line(next["name"], me, next["at"])
 
 
+func _peas_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not GameState.quest_state.has(PeasQuest.ID):
+		return {}
+	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	var row: Dictionary = GameState.side_state[PeasQuest.ID]
+	var posy: Vector2 = GroundfallCamp.stand_at("posy")
+	var at: Vector2 = posy
+	var job: String = {"": "talk", "soaking": "watch", "sure": "tin", "sown": "posy_" + row.pick}.get(row.stage, "")
+	if GroundfallCamp.person_near(foot) != "posy":
+		job = ""
+	if row.stage in ["heard", "soaking", "sprouted", "counted"] and foot.distance_to(PeasQuest.CLOTH) < foot.distance_to(posy):
+		at = PeasQuest.CLOTH
+		job = "tray"
+	if row.pick == "some":
+		var photo: Vector3 = _groundfall_camp._photo.global_position
+		var frame := Vector2(photo.x, photo.z)
+		if foot.distance_to(frame) < foot.distance_to(VoteCase.TABLE_AT):
+			at = frame
+			job = "frame"
+	if job == "" or foot.distance_to(at) > HillQuests.OFFER_M:
+		return {}
+	var verb: String = PeasQuest.line(job) if job in ["frame", "tray"] else GroundfallUI.verb()
+	return {"at": ClaimPatch.ground(at) + Vector3.UP, "verb": verb, "action": &"interact", "peas": job}
+
+func _use_peas(job: String) -> void:
+	if job == "tray":
+		PeasQuest.open_card(self)
+	elif job == "talk":
+		var reply: Variant = await FarmCommands.request(&"side_step", [PeasQuest.ID, job])
+		if is_inside_tree() and not _moving:
+			_hud.push_log(WellUI.said_by(reply))
+	else:
+		_hud.push_log(PeasQuest.line("photo" if job == "frame" else job))
+
 ## Slice 607: Ferro, the crack, the barometer or Dov, when the hill's quest waits there.
 func _hill_target() -> Dictionary:
 	if not CoopWalkers.on_foot():
@@ -1721,6 +1755,9 @@ func _door_target() -> Dictionary:
 
 ## Slice 416: E on foot at the laundry pod's hatch, once Odalys has called about it.
 func _groundfall_target() -> Dictionary:
+	var peas: Dictionary = _peas_target()
+	if not peas.is_empty():
+		return peas
 	if not CoopWalkers.on_foot() or GroundfallUI.reach_problem() != "" or not _hill_target().is_empty():
 		return {}
 	return {"at": ClaimPatch.ground(GroundfallCase.HATCH_AT) + Vector3.UP, "verb": GroundfallUI.verb(), "action": &"interact", "groundfall": true}
@@ -3219,6 +3256,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("somewhere") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 473: the true address and the family's choice
 		_use_somewhere(verb_target())
+	elif event.is_action_pressed(&"interact") and verb_target().has("peas") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_use_peas(verb_target()["peas"])
 	elif event.is_action_pressed(&"interact") and verb_target().has("hill") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_use_hill(verb_target()["hill"])
