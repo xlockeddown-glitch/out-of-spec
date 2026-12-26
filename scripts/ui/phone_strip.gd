@@ -51,7 +51,20 @@ func _click(event: InputEvent) -> void:
 		opened.emit()
 
 
+## Where the case and any slips are, so a label in the world can keep clear of them.
+func corner_rect() -> Rect2:
+	if not is_visible_in_tree():
+		return Rect2()
+	var area: Rect2 = face.get_global_rect()
+	for slip: Label in slips:
+		if slip.visible:
+			area = area.merge(slip.get_global_rect())
+	return area
+
+
 func tell(time: String, next: String, alert: String, offers: String) -> void:
+	if time == _clock and next == step.text and alert == warning.text and offers == choice.text:
+		return
 	_clock = time
 	_name_clock()
 	step.text = next
@@ -75,9 +88,15 @@ func clear() -> void:
 func post(line: String, urgent: bool) -> void:
 	for entry: Dictionary in _lines:
 		if entry.text == line:
+			# The same words again: they stay up the full time, and keep any urgency.
+			entry.left = SECONDS
+			entry.urgent = entry.urgent or urgent
+			_draw_slips()
 			return
 	_lines.push_front({"text": line, "urgent": urgent, "left": SECONDS, "seen": false})
 	if _lines.size() > 2:
+		# Two urgent slips stay up: a plain line that arrives behind them is not shown, and
+		# is counted in "+N in log". With an older plain slip, that one goes instead.
 		var drop: int = 2
 		while drop >= 0 and _lines[drop].urgent:
 			drop -= 1

@@ -6,6 +6,23 @@ const Parity: GDScript = preload("res://tests/test_phone_pad_parity.gd")
 const Phone: PackedScene = preload("res://ui/field_phone_hud.tscn")
 var tree: SceneTree = Engine.get_main_loop() as SceneTree
 
+var _kept_path: String
+
+
+## Every test here runs on a settings file of its own, so a card, put_away or reduced effects set
+## inside it can never reach the player's file or the next test.
+func _own(body: Callable) -> String:
+	_kept_path = GameSettings.path
+	GameSettings.path = "user://test_small_phone_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var out: String = await body.call()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = _kept_path
+	GameSettings.reset()
+	return out
+
+
 
 func _home(echo: bool = false) -> void:
 	var key := InputEventKey.new()
@@ -15,7 +32,7 @@ func _home(echo: bool = false) -> void:
 	tree.root.push_input(key)
 
 
-func test_toggle_and_click_the_world() -> String:
+func _toggle_and_click_the_world() -> String:
 	GameSettings.set_reduced_effects(true)
 	return await Photo.new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
 		var hud: FieldPhoneHUD = farm._hud
@@ -55,7 +72,7 @@ func test_toggle_and_click_the_world() -> String:
 		return "" if hud.strip.visible and not hud._bezel.visible else "Photo lost the strip.")
 
 
-func test_restart_and_change_place() -> String:
+func _restart_and_change_place() -> String:
 	GameSettings._config().set_value("phone", "put_away", "false")
 	if GameSettings.put_away(): return "Broken setting hid the phone."
 	GameSettings.toggle_phone()
@@ -70,7 +87,7 @@ func test_restart_and_change_place() -> String:
 	return ""
 
 
-func test_refusal_survives_ten_lines() -> String:
+func _refusal_survives_ten_lines() -> String:
 	if not GameSettings.put_away(): GameSettings.toggle_phone()
 	var hud: FieldPhoneHUD = Phone.instantiate()
 	tree.root.add_child(hud)
@@ -101,7 +118,7 @@ func test_refusal_survives_ten_lines() -> String:
 	return problem
 
 
-func test_first_job_press_does_not_accept() -> String:
+func _first_job_press_does_not_accept() -> String:
 	var check: Parity = Parity.new()
 	return check._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
 		var hud: FieldPhoneHUD = farm._hud
@@ -109,6 +126,11 @@ func test_first_job_press_does_not_accept() -> String:
 		for i: int in ActionsMenuUI.JOB_ACTIONS.size():
 			GameState.job_board.append(GameState._job_templates()[0].duplicate(true))
 		farm._refresh_jobs_hud()
+		# Which offers can be taken depends on the lab and the standards; the test needs them open.
+		var open: Array[Dictionary] = []
+		for i: int in GameState.job_board.size():
+			open.append({"text":"Offer %d" % i, "disabled":false})
+		hud.show_jobs([], open, "")
 		hud.show_bram("Trade", 4, 4, false)
 		for action: StringName in ActionsMenuUI.JOB_ACTIONS:
 			if not hud.put_away: GameSettings.toggle_phone()
@@ -122,11 +144,15 @@ func test_first_job_press_does_not_accept() -> String:
 		return "" if check._asked.has([&"accept_job", [0]]) else "Second press did not act.")
 
 
-func test_bay_and_spool_keys() -> String:
+func _bay_and_spool_keys() -> String:
 	var check: Parity = Parity.new()
 	return check._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
 		var hud: FieldPhoneHUD = farm._hud
 		GameState.tier1_unlocked = true
+		var ore: int = GameState.crystal_ore
+		var credits: int = GameState.credits
+		GameState.crystal_ore = 99
+		GameState.credits = 99999
 		farm._rover.global_position = RoverAutopilot.stop_position("bram_bay")
 		farm._bram_bay.rover_inside = true
 		farm._refresh_bram()
@@ -134,18 +160,25 @@ func test_bay_and_spool_keys() -> String:
 		hud.set_relay(false, false, "1", true)
 		hud.set_encoder_wrap(true, true)
 		var cases: Dictionary = {&"interact":"Bram", &"wheel_service":"wheels", &"fuel_can":"fuel can", &"install_spool":"Silk spool", &"wrap_encoder":"Wrap"}
+		# A BUY row that is shut keeps its key's old answer (Bram's reason); only open rows are tested.
 		for i: int in mini(GameState.bram_catalog().size(), 9):
-			cases[ActionsMenuUI.BUY_ACTIONS[i]] = "standards"
+			var row: Button = hud._standards_box.get_child(i) as Button if i < hud._standards_box.get_child_count() else null
+			if row != null and not row.disabled:
+				cases[ActionsMenuUI.BUY_ACTIONS[i]] = "standards"
 		for action: StringName in cases:
 			if not hud.put_away: GameSettings.toggle_phone()
 			if not hud.strip.choice.text.contains(cases[action]): return "No notice for " + action
 			farm._unhandled_input(check._press(action))
 			if hud.put_away or farm._armed_standard != "" or not check._asked.is_empty():
+				GameState.crystal_ore = ore
+				GameState.credits = credits
 				return "First press must only show " + action
+		GameState.crystal_ore = ore
+		GameState.credits = credits
 		return "")
 
 
-func test_warnings_binding_and_fit() -> String:
+func _warnings_binding_and_fit() -> String:
 	if not GameSettings.put_away(): GameSettings.toggle_phone()
 	var hud: FieldPhoneHUD = Phone.instantiate()
 	tree.root.add_child(hud)
@@ -211,7 +244,7 @@ func test_warnings_binding_and_fit() -> String:
 	return problem
 
 
-func test_on_foot_readings_and_lesson() -> String:
+func _on_foot_readings_and_lesson() -> String:
 	var hud: FieldPhoneHUD = Phone.instantiate()
 	tree.root.add_child(hud)
 	hud.set_speed(1)
@@ -234,3 +267,263 @@ func test_on_foot_readings_and_lesson() -> String:
 		problem = "Step must lead and be larger than the log."
 	hud.free()
 	return problem
+
+
+func test_toggle_and_click_the_world() -> String:
+	return await _own(_toggle_and_click_the_world)
+
+func test_restart_and_change_place() -> String:
+	return await _own(_restart_and_change_place)
+
+func test_refusal_survives_ten_lines() -> String:
+	return await _own(_refusal_survives_ten_lines)
+
+func test_first_job_press_does_not_accept() -> String:
+	return await _own(_first_job_press_does_not_accept)
+
+func test_bay_and_spool_keys() -> String:
+	return await _own(_bay_and_spool_keys)
+
+func test_warnings_binding_and_fit() -> String:
+	return await _own(_warnings_binding_and_fit)
+
+func test_on_foot_readings_and_lesson() -> String:
+	return await _own(_on_foot_readings_and_lesson)
+
+
+func test_slide_tween_returns_home() -> String:
+	return await _own(_slide_tween_returns_home)
+
+
+## The slide moves the phone by `position.x`; with effects ON it must end where it started, both
+## ways, and never leave the glass off screen.
+func _slide_tween_returns_home() -> String:
+	GameSettings.set_reduced_effects(false)
+	return await Photo.new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		var hud: FieldPhoneHUD = farm._hud
+		await tree.process_frame
+		var screen: Rect2 = hud.get_viewport_rect()
+		if hud.put_away: GameSettings.toggle_phone()
+		await tree.create_timer(0.4).timeout
+		var left: float = hud.offset_left
+		var right: float = hud.offset_right
+		var out_rect: Rect2 = hud.get_global_rect()
+		for step: String in ["put away", "take out"]:
+			GameSettings.toggle_phone()
+			if hud._slide == null or not hud._slide.is_running(): return "No slide on " + step
+			await tree.process_frame
+			await tree.process_frame
+			if is_equal_approx(hud.offset_left, left): return "The slide never moved on " + step
+			await tree.create_timer(0.4).timeout
+			if not is_equal_approx(hud.offset_left, left) or not is_equal_approx(hud.offset_right, right):
+				return "Slide ended off its place on %s: %s, %s" % [step, hud.offset_left, hud.offset_right]
+			if not screen.grow(1).encloses(hud.get_global_rect()) and not hud.put_away:
+				return "The phone left the screen after " + step
+		if not hud.get_global_rect().is_equal_approx(out_rect): return "The phone came back somewhere else."
+		return "")
+
+
+func test_keys_need_a_real_row() -> String:
+	return await _own(_keys_need_a_real_row)
+
+
+func _keys_need_a_real_row() -> String:
+	var check: Parity = Parity.new()
+	return check._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		var hud: FieldPhoneHUD = farm._hud
+		GameState.tier1_unlocked = true
+		var ore: int = GameState.crystal_ore
+		var credits: int = GameState.credits
+		var asked: bool = CoopWalkers.asking
+		var problem: String = ""
+		farm._rover.global_position = RoverAutopilot.stop_position("bram_bay")
+		farm._bram_bay.rover_inside = true
+		GameState.crystal_ore = 0
+		GameState.credits = 0
+		farm._refresh_bram()
+		hud.show_wheel_service("Due", true)
+		if not hud.put_away: GameSettings.toggle_phone()
+		# 1. A row that cannot be pressed does not take the phone out.
+		if hud.reveal(&"trade") or hud.reveal(&"buy", 0) or not hud.put_away:
+			problem = "A shut row took the phone out."
+		# 2. A row that is not on screen (no spool button, no fuel can) does not either.
+		hud._fuel_can_button.hide()
+		hud._slot_spool_button.hide()
+		if hud.reveal(&"can") or hud.reveal(&"spool") or hud.reveal(&"job", 3):
+			problem = "A hidden row took the phone out."
+		# 3. An open panel keeps the key.
+		GameState.crystal_ore = 99
+		farm._refresh_bram()
+		var panel := Control.new()
+		panel.add_to_group(QuestsUI.MODAL_GROUP)
+		hud.add_child(panel)
+		if hud.reveal(&"trade") or not hud.put_away: problem = "The key got through an open panel."
+		panel.free()
+		# 4. The open row does bring it out, and a second press then acts.
+		if not hud.reveal(&"trade") or hud.put_away: problem = "An open row did not bring the phone out."
+		if not hud.put_away: GameSettings.toggle_phone()
+		# 5. On foot the farm keeps its own refusal: the same press does not bring the phone out.
+		CoopWalkers.asking = true
+		farm._unhandled_input(check._press(&"install_spool"))
+		farm._unhandled_input(check._press(&"accept_job_1"))
+		farm._unhandled_input(check._press(&"interact"))
+		if not hud.put_away: problem = "On foot a key took the phone out."
+		CoopWalkers.asking = asked
+		GameState.crystal_ore = ore
+		GameState.credits = credits
+		return problem)
+
+
+func test_tunnels_keys_on_foot() -> String:
+	return await _own(_tunnels_keys_on_foot)
+
+
+func _tunnels_keys_on_foot() -> String:
+	var check: Parity = Parity.new()
+	return check._in_scene(SceneSwitcher.TUNNELS_SCENE, func(zone: Node) -> String:
+		var hud: FieldPhoneHUD = zone._hud
+		if not hud.put_away: GameSettings.toggle_phone()
+		var asked: bool = CoopWalkers.asking
+		CoopWalkers.asking = true
+		zone._unhandled_input(check._press(&"install_spool"))
+		var problem: String = "" if hud.put_away else "Tunnels: on foot the spool key took the phone out."
+		CoopWalkers.asking = asked
+		return problem)
+
+
+func test_strip_keeps_warnings_and_jobs() -> String:
+	return await _own(_strip_keeps_warnings_and_jobs)
+
+
+func _strip_keeps_warnings_and_jobs() -> String:
+	if not GameSettings.put_away(): GameSettings.toggle_phone()
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	var problem: String = ""
+	hud.set_uplink(false, 0.0, 0.0)
+	if not hud.strip.warning.text.contains("Link"): problem = "Link blocked hidden."
+	hud.set_uplink(true, 1.0, 0.0)
+	if hud.strip.warning.text.contains("Link"): problem = "Link warning stayed."
+	hud.set_glitch("Steering pulls left")
+	if not hud.strip.warning.text.contains("pulls left"): problem = "Glitch hidden."
+	hud.set_glitch("")
+	if hud.strip.warning.text.contains("pulls"): problem = "Glitch stayed."
+	hud._status_color = FieldPhoneHUD.COLOR_WARN
+	hud._refresh_strip()
+	if not hud.strip.warning.text.contains("Steering"): problem = "Near-limit steering hidden."
+	hud._status_color = FieldPhoneHUD.COLOR_OK
+	hud._refresh_strip()
+	var shut: Array[Dictionary] = [{"text":"Offer", "disabled":true}]
+	hud.show_jobs([], shut, "")
+	if hud.strip.choice.text.contains("Jobs"): problem = "Jobs hinted with every offer shut."
+	hud.show_jobs(PackedStringArray(["Fix a gauge", "Other"]), shut, "")
+	if not hud.strip.step.text.contains("Fix a gauge") or not hud.strip.step.text.contains("+1"): problem = "Active jobs hidden."
+	hud.show_jobs([], [{"text":"Offer", "disabled":false}], "")
+	if not hud.strip.choice.text.contains("Jobs"): problem = "Open job not hinted."
+	hud.free()
+	return problem
+
+
+func test_replayed_lines_are_not_new() -> String:
+	return await _own(_replayed_lines_are_not_new)
+
+
+func _replayed_lines_are_not_new() -> String:
+	if not GameSettings.put_away(): GameSettings.toggle_phone()
+	GameSettings.set_phone_card("log", false)
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	var problem: String = ""
+	hud.replay_log(PackedStringArray(["JOB NOT ACCEPTED: stop first.", "AUDIT DAY: coming"]))
+	if hud._attention.is_processing() or hud.strip.is_processing(): problem = "Replay raised attention."
+	if not FieldPhoneHUD._is_urgent_notice("TOTAL FINE: 10"): problem = "Fine is not urgent."
+	hud.push_log("AUDIT DAY: today")
+	if not hud.strip.slips[0].visible and not hud.strip.slips[1].visible: problem = "Audit day not shown."
+	hud.free()
+	return problem
+
+
+func test_slips_rules() -> String:
+	return await _own(_slips_rules)
+
+
+func _slips_rules() -> String:
+	if not GameSettings.put_away(): GameSettings.toggle_phone()
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	var problem: String = ""
+	# "On foot." is a status line, not a refusal.
+	hud.push_log("On foot. Lin gets back in the rover.")
+	for i: int in 6:
+		hud.push_log("Chat %d" % i)
+	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.text.begins_with("On foot")):
+		problem = "A status line was kept as a refusal."
+	# The same line again renews its time.
+	hud.strip.clear()
+	hud.strip.post("Same words", false)
+	hud.strip._process(4.0)
+	hud.strip.post("Same words", false)
+	hud.strip._process(4.0)
+	if not hud.strip.slips.any(func(slip: Label) -> bool: return slip.visible and slip.text == "Same words"):
+		problem = "A repeat did not renew the slip."
+	# Two marked lines hold; a plain line arriving behind them is counted, not shown.
+	hud.strip.clear()
+	hud.push_log("Stop one.", true)
+	hud.push_log("Stop two.", true)
+	hud.push_log("Plain chat")
+	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.text == "Plain chat") or hud.strip.missed < 1:
+		problem = "Plain chat pushed out a refusal."
+	# A loaded farm clears slips and attention.
+	GameState.farm_loaded.emit()
+	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.visible) or hud._attention.is_processing():
+		problem = "Old slips survived a load."
+	hud.free()
+	return problem
+
+
+func test_prompt_keeps_clear_of_slips() -> String:
+	return await _own(_prompt_keeps_clear_of_slips)
+
+
+func _prompt_keeps_clear_of_slips() -> String:
+	if not GameSettings.put_away(): GameSettings.toggle_phone()
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	await tree.process_frame
+	var bare: Rect2 = hud.strip.corner_rect()
+	hud.push_log("A long refusal that makes a slip.", true)
+	var with_slip: Rect2 = hud.strip.corner_rect()
+	var problem: String = ""
+	if with_slip.end.y <= bare.end.y: problem = "The corner ignores slips."
+	var prompt := VerbPrompt.new()
+	tree.root.add_child(prompt)
+	prompt.limit = Vector2(1280, 720)
+	prompt.corner = with_slip
+	prompt.point_at(with_slip.get_center(), "Open")
+	if Rect2(prompt.position, prompt.size).intersects(with_slip): problem = "The prompt sits on a slip."
+	# Where there is no room under the case, it goes beside it, not off the screen.
+	prompt.corner = Rect2(900, 0, 360, 690)
+	prompt.point_at(Vector2(1000, 300), "Open")
+	var box := Rect2(prompt.position, prompt.size)
+	if box.intersects(prompt.corner) or box.position.x < 0.0: problem = "The prompt had no clear place."
+	prompt.free()
+	hud.free()
+	return problem
+
+
+func test_hud_connections_end_with_it() -> String:
+	return await _own(_hud_connections_end_with_it)
+
+
+func _hud_connections_end_with_it() -> String:
+	var bus: Object = GameSettings.bus()
+	var before: Array[int] = [bus.phone_changed.get_connections().size(), bus.cards_changed.get_connections().size(), GameClock.day_started.get_connections().size(), GameState.farm_loaded.get_connections().size()]
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	hud.free()
+	var after: Array[int] = [bus.phone_changed.get_connections().size(), bus.cards_changed.get_connections().size(), GameClock.day_started.get_connections().size(), GameState.farm_loaded.get_connections().size()]
+	if before != after: return "A freed phone left connections: %s then %s" % [before, after]
+	bus.phone_changed.emit()
+	bus.cards_changed.emit()
+	GameState.farm_loaded.emit()
+	return ""

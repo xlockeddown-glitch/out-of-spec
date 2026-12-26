@@ -465,8 +465,9 @@ func _update_phone_speed() -> void:
 	if _rover.away_text() != "":
 		_hud.set_rover_away()
 	else:
-		_hud.set_driving(not _on_foot())
-		_hud.set_speed(_rover.speed_mps())
+		var driving: bool = not _on_foot()
+		_hud.set_driving(driving)
+		if driving: _hud.set_speed(_rover.speed_mps())
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)
 
@@ -615,7 +616,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	if _world_camera.is_position_behind(at):
 		prompt.clear()
 		return
-	prompt.corner = _hud.strip.face.get_global_rect() if _hud.put_away else Rect2()
+	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = _world_view.clear_rect().size
 	prompt.label_camera = _world_camera
 	prompt.label_origin = _world_view.position
@@ -665,7 +666,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
 		# Only an offer that is on the board has a button, so only it has a key.
 		get_viewport().set_input_as_handled()
-		if not _hud.reveal(&"job", _job_index(event)):
+		if _on_foot() or not _hud.reveal(&"job", _job_index(event)):
 			_try_accept_job(_job_index(event))
 	elif away and event.is_action_pressed(&"interact"):
 		get_viewport().set_input_as_handled()

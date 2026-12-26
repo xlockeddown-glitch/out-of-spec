@@ -130,12 +130,17 @@ func point_at(screen: Vector2, verb: String, action: StringName = &"interact") -
 	visible = true
 	var bounds: Vector2 = limit if limit != Vector2.ZERO else get_parent_area_size()
 	var at: Vector2 = screen - Vector2(size.x * 0.5, size.y + LIFT_PX)
+	var low: float = INF
 	if bounds != Vector2.ZERO:
 		at.x = clampf(at.x, EDGE_PX, maxf(EDGE_PX, bounds.x - size.x - EDGE_PX))
-		var low: float = bounds.y - floor_px - size.y - EDGE_PX
+		low = bounds.y - floor_px - size.y - EDGE_PX
 		at.y = clampf(at.y, EDGE_PX, maxf(EDGE_PX, low))
 	if corner.has_area() and corner.intersects(Rect2(at, size)):
-		at.y = corner.end.y + EDGE_PX
+		# Below the case and its slips, or beside them where there is no room below.
+		if corner.end.y + EDGE_PX <= low:
+			at.y = corner.end.y + EDGE_PX
+		else:
+			at.x = maxf(EDGE_PX, corner.position.x - size.x - EDGE_PX)
 	position = at
 	_clear_labels_under()
 	return true

@@ -4,9 +4,40 @@ const Phone: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const Page: GDScript = preload("res://scripts/ui/phone_cards.gd")
 const Photo: GDScript = preload("res://tests/test_photo_mode.gd")
 var tree: SceneTree = Engine.get_main_loop() as SceneTree
+var _kept_path: String
 
 
-func test_every_card_off_and_broken_settings() -> String:
+## Settings go to a file of this test's own and the player's file is never touched.
+func _own(body: Callable) -> String:
+	_kept_path = GameSettings.path
+	GameSettings.path = "user://test_phone_cards_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var blocked: bool = RoverController.input_blocked
+	var out: String = await body.call()
+	RoverController.input_blocked = blocked
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = _kept_path
+	GameSettings.reset()
+	return out
+
+
+func _stick(value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = value
+	tree.root.push_input(event)
+
+
+func _page() -> Page:
+	var page: Page = Page.new()
+	tree.root.add_child(page)
+	return page
+
+
+
+
+func _every_card_off_and_broken_settings() -> String:
 	GameSettings._config().set_value("phone", "power", 0)
 	GameSettings._config().set_value("phone", "unknown", false)
 	if not GameSettings.phone_card("power") or not GameSettings.phone_card("unknown"):
@@ -41,7 +72,7 @@ func test_every_card_off_and_broken_settings() -> String:
 	return problem
 
 
-func test_shortcuts_ring_and_menu() -> String:
+func _shortcuts_ring_and_menu() -> String:
 	return await Photo.new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
 		var hud: FieldPhoneHUD = farm._hud
 		GameState.letters.append({"day":1, "who":"Lin", "text":"Hello.", "owner":""})
@@ -51,19 +82,10 @@ func test_shortcuts_ring_and_menu() -> String:
 		var page: Page = tree.get_first_node_in_group(&"phone_page")
 		if page == null or not RoverController.input_blocked: return "Shortcut failed."
 		var first: Control = tree.root.gui_get_focus_owner()
-		var stick := InputEventJoypadMotion.new()
-		stick.axis = JOY_AXIS_LEFT_Y
-		stick.axis_value = 1
-		tree.root.push_input(stick)
-		if tree.root.gui_get_focus_owner() != first: return "Held stick moved the ring."
-		stick.axis_value = 0
-		tree.root.push_input(stick)
-		stick.axis_value = 1
-		tree.root.push_input(stick)
-		tree.root.push_input(stick)
-		if tree.root.gui_get_focus_owner() != page.stops[1]: return "Push must move once."
 		tree.root.push_input(Photo.new()._action(&"phone_toggle"))
 		if hud.put_away: return "Farm heard Home."
+		if tree.root.gui_get_focus_owner() != first: return "Focus moved."
+		tree.root.push_input(Photo.new()._action(&"ui_down"))
 		tree.root.push_input(Photo.new()._action(&"ui_accept"))
 		if GameSettings.phone_card("power"): return "A did not switch the card."
 		page.reset.pressed.emit()
@@ -83,7 +105,7 @@ func test_shortcuts_ring_and_menu() -> String:
 		return "")
 
 
-func test_pause_settings_and_esc() -> String:
+func _pause_settings_and_esc() -> String:
 	var pause := PauseUI.new()
 	tree.root.add_child(pause)
 	pause.open()
@@ -102,4 +124,73 @@ func test_pause_settings_and_esc() -> String:
 	if is_instance_valid(page) or not pause.visible or not phone.has_focus(): problem = "Esc must return to settings."
 	pause.close()
 	pause.free()
+	return problem
+
+
+func test_every_card_off_and_broken_settings() -> String:
+	return await _own(_every_card_off_and_broken_settings)
+
+func test_shortcuts_ring_and_menu() -> String:
+	return await _own(_shortcuts_ring_and_menu)
+
+func test_pause_settings_and_esc() -> String:
+	return await _own(_pause_settings_and_esc)
+
+
+func test_stick_steps_once_per_push() -> String:
+	return await _own(_stick_steps_once_per_push)
+
+
+func _stick_steps_once_per_push() -> String:
+	var page: Page = _page()
+	var problem: String = ""
+	var at: Callable = func() -> int: return page.stops.find(tree.root.gui_get_focus_owner())
+	var start: int = at.call()
+	# Pushed in the same frame as opening: a weak lean is not a push.
+	for lean: float in [0.2, 0.4, 0.55]:
+		_stick(lean)
+	if at.call() != start: problem = "A weak lean moved the ring."
+	_stick(0.7)
+	if at.call() != start + 1: problem = "A real push did not move once."
+	_stick(0.8)
+	_stick(1.0)
+	if at.call() != start + 1: problem = "A held stick repeated."
+	_stick(0.1)
+	_stick(0.7)
+	if at.call() != start + 2: problem = "A second push did not move."
+	_stick(0.1)
+	_stick(-0.7)
+	if at.call() != start + 1: problem = "Up did not step back."
+	page.free()
+	return problem
+
+
+func test_close_once_and_hand_back() -> String:
+	return await _own(_close_once_and_hand_back)
+
+
+func _close_once_and_hand_back() -> String:
+	var problem: String = ""
+	RoverController.input_blocked = false
+	var page: Page = _page()
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_B
+	pad.pressed = true
+	tree.root.push_input(pad)
+	if tree.get_first_node_in_group(&"phone_page") != null: problem = "B left the page in its group."
+	# Cancel and the CLOSE key in one frame close it once.
+	var again: Page = _page()
+	tree.root.push_input(Photo.new()._action(&"ui_cancel"))
+	again.stops.back().pressed.emit()
+	tree.root.push_input(Photo.new()._action(&"ui_accept"))
+	await tree.process_frame
+	await tree.process_frame
+	if is_instance_valid(page) or is_instance_valid(again): problem = "A page stayed."
+	if RoverController.input_blocked: problem = "The rover stayed blocked."
+	# Something else holding the rover when this closes keeps its say.
+	RoverController.input_blocked = true
+	var held: Page = _page()
+	RoverController.input_blocked = false
+	held.free()
+	if RoverController.input_blocked: problem = "Closing re-blocked the rover."
 	return problem

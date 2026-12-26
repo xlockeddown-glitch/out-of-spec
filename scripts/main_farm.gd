@@ -2199,7 +2199,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	if camera.is_position_behind(at):
 		prompt.clear()
 		return
-	prompt.corner = _hud.strip.face.get_global_rect() if _hud.put_away else Rect2()
+	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = view.clear_rect().size
 	if prompt == _verb_prompt:
 		prompt.floor_px = HINT_CLEAR_PX
@@ -3465,11 +3465,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		# The phone's own buttons (slice 355): each key calls what its button calls, so the
 		# refusals (on foot, no spool, a locked Loom, a job that can't be taken) are the button's.
 		get_viewport().set_input_as_handled()
-		if not _hud.reveal(&"spool"):
+		if not _reveal_row(&"spool"):
 			_on_slot_spool_pressed()
 	elif event.is_action_pressed(&"wrap_encoder"):
 		get_viewport().set_input_as_handled()
-		if not _hud.reveal(&"wrap"):
+		if not _reveal_row(&"wrap"):
 			_on_wrap_encoder_pressed()
 	elif event.is_action_pressed(&"open_loom"):
 		get_viewport().set_input_as_handled()
@@ -3477,7 +3477,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
 		# Only an offer that is on the board has a button, so only it has a key.
 		get_viewport().set_input_as_handled()
-		if not _hud.reveal(&"job", _job_index(event)):
+		if not _reveal_row(&"job", _job_index(event)):
 			_try_accept_job(_job_index(event))
 	elif event.is_action_pressed(&"build_mode") or (_build_on and _build_pressed(event)):
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
@@ -3569,7 +3569,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_enter_zone(POLAR_ZONE)
 	elif event.is_action_pressed(&"interact") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
-		if not _hud.reveal(&"trade"):
+		if not _reveal_row(&"trade"):
 			_try_trade()
 	elif event.is_action_pressed(&"interact") and not away and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: in your own rover off every pad, Bram or Dr. Lin close by.
@@ -3580,7 +3580,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_sell_to_lin()
 	elif event.is_action_pressed(&"wheel_service") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
-		if not _hud.reveal(&"wheels"):
+		if not _reveal_row(&"wheels"):
 			_try_wheel_service()
 	elif event.is_action_pressed(&"open_robots") and _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree(), _robots_ui):
 		get_viewport().set_input_as_handled()
@@ -3630,7 +3630,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var catalog: Array[String] = GameState.bram_catalog()
 		if GameState.tier1_unlocked and index >= 0 and index < catalog.size():
 			get_viewport().set_input_as_handled()
-			if not _hud.reveal(&"buy", index):
+			if not _reveal_row(&"buy", index):
 				_try_buy_standard(catalog[index])
 	elif event.is_action_pressed(&"interact") and not away and not QuestsUI.other_panel_open(get_tree()):
 		# The last interact case (slice 338): in your own rover with nothing in reach.
@@ -3734,6 +3734,14 @@ func _refresh_jobs_hud() -> void:
 		offers.append({ "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
 			"disabled": problem != "", "tooltip": problem })
 	_hud.show_jobs(active, offers, GameState.job_board_note(), GameState.job_board_slot_note())
+
+
+## A key brings the phone out for a row only when that row can be pressed from the seat: on foot
+## or riding another's rover the key keeps the refusal it always gave.
+func _reveal_row(kind: StringName, index: int = 0) -> bool:
+	if CoopWalkers.on_foot() or CoopWalkers.is_riding(GameState.local_player_id):
+		return false
+	return _hud.reveal(kind, index)
 
 
 func _try_accept_job(index: int) -> void:
