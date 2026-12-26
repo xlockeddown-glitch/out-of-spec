@@ -471,3 +471,20 @@ func test_belt_finds_survive_a_file_round_trip_and_a_new_farm_forgets_misses() -
 			return "A new farm must forget belt misses and taken finds."
 		return ""
 	)
+
+
+func test_daily_job_days_travel_with_their_books() -> String:
+	var farm: GameStateScript = _make_state()
+	farm.sticks_state = preload("res://tests/test_bridge.gd").GREETED.duplicate()
+	farm.sticks_state.logged_day = 1
+	farm.burrow_end_state = preload("res://tests/test_burrow_book.gd").new()._counted()
+	farm.burrow_end_state.doors_day = 17
+	farm.boasts = {"total": 2, "today": 1, "day": 17, "featured_day": 16}
+	var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+	var other: GameStateScript = _make_state()
+	var why: String = other.farm_from_dict(saved)
+	if other.sticks_state != farm.sticks_state or other.burrow_end_state != farm.burrow_end_state or other.boasts != farm.boasts:
+		why += " A daily entry was lost."
+	farm.free()
+	other.free()
+	return why

@@ -167,7 +167,10 @@ func test_a_guest_takes_and_tests_through_the_host() -> String:
 		for hidden: String in ["lives_up", "readings", "answer", "verdict"]:
 			if sent.contains(hidden):
 				return "The sync must not send '%s'." % hidden
-		var test_id: String = CurioCase.shown(copy.world_seed, curio)["test"]
+		var bench: Vector3 = HullabalooTown.spot(HullabalooHub.READ_AT.Bench)
+		for who: String in [gid, hid]:
+			farm.walkers_node.on_moon[who] = {"moon": Shuttle.HULLABALOO, "pose": [bench.x, bench.y, bench.z, 0.0, 0.0]}
+		var test_id: String = CurioCase.shown(copy.world_seed, curio)["test"] + "@%d" % day
 		var at: float = GameClock.elapsed_days
 		var wrong: Variant = _ask(guest, &"test_curio", [curio, test_id, _answer(copy.world_seed, curio) + 31.0])
 		if not wrong is Dictionary or wrong.get("right", true) or str(wrong.get("hint", "")) == "":

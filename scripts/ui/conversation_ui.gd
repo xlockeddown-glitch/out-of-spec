@@ -359,6 +359,8 @@ func _refresh() -> void:
 	_story(HygrometerCase.after_line(GameState, npc_id), 22, false)
 	if npc_id == DownstreamCase.NPC:
 		_story(DownstreamCase.now_line(GameState), 22, DownstreamCase.next_mark(GameState) != "")
+	if npc_id == Hullabaloo.BUNTING:
+		_story(CurioCase.announcement(GameState.world_seed, day, true), 22, false)
 	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
 		_story(HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id), 22,
 				HullabalooCase.stage(GameState.hullabaloo_state) != "shelved")

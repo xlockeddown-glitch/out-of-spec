@@ -18,7 +18,12 @@ func _on_moon(body: Callable) -> String:
 	gs.local_player_id = HOST
 	gs.player_places[HOST] = [Shuttle.HULLABALOO, 0]
 	gs.player_places[FRIEND] = [Shuttle.HULLABALOO, 0]
+	gs.walkers_node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	var at: Vector3 = HullabalooTown.spot(HullabalooHub.READ_AT.Bench)
+	for who: String in [HOST, FRIEND]:
+		gs.walkers_node.on_moon[who] = {"moon": Shuttle.HULLABALOO, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
 	var out: Variant = body.call(gs)
+	gs.walkers_node.free()
 	var problem: String = out if out is String else "The test stopped early or did not return a String."
 	gs.free()
 	GameClock.elapsed_days = held

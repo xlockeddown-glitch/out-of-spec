@@ -18,6 +18,10 @@ func _run(body: Callable) -> String:
 	_holder = Button.new()
 	_tree.root.add_child(_holder)
 	_holder.grab_focus()
+	var moon: Dictionary = CoopWalkers.on_moon.duplicate(true)
+	var at: Vector3 = HullabalooTown.spot(HullabalooHub.READ_AT.Bench)
+	for who: String in [GameState.HOST_PLAYER_ID, FRIEND]:
+		CoopWalkers.on_moon[who] = {"moon": Shuttle.HULLABALOO, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
 	var block := RoverController.input_blocked
 	var remote := FarmCommands.remote
 	var waits := GameClock.morning_waits
@@ -40,6 +44,7 @@ func _run(body: Callable) -> String:
 			_problems.append("The bench changed the wallet.")
 		return "\n".join(_problems))
 	_holder.free()
+	CoopWalkers.on_moon = moon
 	RoverController.input_blocked = block
 	FarmCommands.remote = remote
 	GameClock.morning_waits = waits
@@ -370,7 +375,7 @@ func test_guest_waits_for_one_reply_and_never_writes_the_farm() -> String:
 		_press("prove")
 		_button("prove").pressed.emit()
 		GameState.curios_changed.emit()
-		if requests != [[&"test_curio", [piece.curio, test_id, answer]]] or not _button("prove").disabled:
+		if requests != [[&"test_curio", [piece.curio, test_id + "@7", answer]]] or not _button("prove").disabled:
 			_problems.append("A guest must wait for exactly one host judgment.")
 		var verdict := CurioCase.verdict(SEED, piece.curio)
 		host_replied.emit({"ok": true, "right": true, "text": verdict.text, "stamp": verdict.stamp, "lives_up": verdict.lives_up})

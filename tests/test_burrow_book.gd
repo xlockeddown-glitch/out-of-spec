@@ -146,7 +146,13 @@ func test_three_evenings_and_only_the_last_three() -> String:
 				return "Wrong record: %s, %s." % [first, farm.burrow_end_state]
 			var before: Dictionary = farm.burrow_end_state.duplicate(true)
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 1.0)
-			if first != farm.burrow_round(KIND, day, seen) or not _said(farm.burrow_round(KIND, day, (seen + 1) % 7), "round/written") \
+			# Story counts can be read back. The fourth evening is the first paid one.
+			var repeat: Dictionary = first.duplicate()
+			if i == 3:
+				if not _said(first, "round/logged", true) or before.get("doors_day") != day:
+					return "The fourth evening needs its own entry."
+				repeat.ok = false
+			if repeat != farm.burrow_round(KIND, day, seen) or not _said(farm.burrow_round(KIND, day, (seen + 1) % 7), "round/written") \
 					or farm.burrow_end_state != before or told.size() != i + 1:
 				return "Only the first press writes and tells."
 			if farm.burrow_end_stage != ("walkout" if i < 2 else "counted") or (i >= 2 and before["day"] != days[2]):

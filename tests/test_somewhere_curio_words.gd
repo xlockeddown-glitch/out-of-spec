@@ -55,6 +55,8 @@ const MARKS: Dictionary[String, int] = {
 	"curios/bench/cost": 1,
 	"curios/bench/otto_box": 1,
 	"curios/bench/baths_done": 4,
+	"curios/lines/featured": 1,
+	"curios/lines/bunting": 1,
 	"curios/lines/hands_full": 1,
 	"curios/lines/wrong_test": 4,
 	"curios/lines/verdict_lives": 4,
