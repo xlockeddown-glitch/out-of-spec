@@ -295,14 +295,19 @@ func test_pad_mouse_keyboard_and_fit() -> String:
 		return await Town.TextSize.new()._at(1.25, func() -> String: return await Town.new()._on(_controls)))
 
 func _controls(hub: HullabalooHub, _left: Array[String]) -> String:
-	View.new()._go(hub, L.AT + Vector2.RIGHT)
+	# Start on open ground, away from the neighboring stack. Let the host see the pose.
+	View.new()._go(hub, L.AT + Vector2(0, -1.1))
+	await hub.get_tree().physics_frame
+	await hub.get_tree().physics_frame
 	var event := InputEventKey.new()
 	event.keycode = KEY_E
 	event.physical_keycode = KEY_E
 	event.pressed = true
 	hub._unhandled_input(event)
 	await Town.new()._frames()
-	var page: Node = hub.get_node("LampRepair")
+	var page: Node = hub.get_node_or_null("LampRepair")
+	if not is_instance_valid(page):
+		return "E did not open the crate."
 	var stick := InputEventJoypadMotion.new()
 	stick.axis = JOY_AXIS_LEFT_X
 	stick.axis_value = 0.9
@@ -327,6 +332,8 @@ func _controls(hub: HullabalooHub, _left: Array[String]) -> String:
 	click.position = page.point(page.job.dead[0], false)
 	page.board.gui_input.emit(click)
 	await Town.new()._frames()
+	if not is_instance_valid(page):
+		return "Repair interrupted after swap. " + hub._hint.text
 	if not page.won or not page.board.has_focus() or GameState.lamp_strings.total != 1:
 		return "Mouse swap or focus failed."
 	_button(page, JOY_BUTTON_A)
