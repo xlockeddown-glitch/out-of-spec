@@ -134,3 +134,159 @@ func test_day_zero_old_book_and_bad_values() -> String:
 			if not "grade" in farm.farm_from_dict(data) or farm.robots[ID] != good:
 				return "Accepted or misreported %s." % [pair]
 		return "")
+
+
+const Spot: GDScript = preload("res://tests/test_robot_stand_spot.gd")
+const RobotPanel: GDScript = preload("res://tests/test_robots_ui.gd")
+const Jig: GDScript = preload("res://tests/test_jig_proposal.gd")
+const TextSize: GDScript = preload("res://tests/test_text_size.gd")
+const Page: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
+
+
+func test_card_after_release_interlock_and_proposal() -> String:
+	var panel: RobotPanel = RobotPanel.new()
+	var kept: Dictionary = SaveGame.snapshot()
+	var held: Dictionary = panel._globals()
+	var ui: RobotsUI = panel._open_ui()
+	var problem: String = _check_rows(panel, ui)
+	ui.free()
+	panel._put_back(held)
+	var back: String = SaveGame.restore(kept)
+	return problem if problem != "" else back
+
+
+func _check_rows(panel: RobotPanel, ui: RobotsUI) -> String:
+	GameState.build_robot("trellis")
+	if ui._find_row(ID + " joints") != null:
+		return "Early setup."
+	GameClock.elapsed_days = 7.0
+	GameState._finish_robot_builds(8)
+	var joint: Button = ui._find_row(ID + " joints") as Button
+	if joint == null or joint.text != "SET THE JOINTS" or joint.get_index() <= ui._find_row(ID).get_index():
+		return "Release must come first."
+	if panel._calibrate_all_sensors() != "" or GameState.release_robot(ID) != "":
+		return "Release depended on setup."
+	var loom: RobotsUI = panel._open_ui(true)
+	var offered: bool = loom._find_row(ID + " joints") != null
+	loom.free()
+	if offered or panel._row_texts(ui).count("Grade: Ungraded") != 1:
+		return "Wrong offer in the Loom or missing grade at the bay."
+	var jig: Jig = Jig.new()
+	jig._ready_robot(GameState)
+	if jig._propose(GameState, 0.4).is_empty():
+		return "No proposal."
+	var sensor: DriftingSensor = GameState.get_sensor(Jig.GRIP)
+	sensor.error = sensor.mpe * 2.0
+	GameState.robots_changed.emit()
+	var button: Control = ui._find_row(ID + " joints")
+	for key: String in [" interlock", " how", " accept 1", " reject 1"]:
+		var prior: Control = ui._find_row(ID + key)
+		if prior == null or button == null or prior.get_index() >= button.get_index():
+			return "Setup got in the way of" + key
+	return ""
+
+
+func test_torque_practice_watching_and_reveal() -> String:
+	return await Spot.new()._on_the_farm(func(farm: Node, _stand: RobotStand) -> String:
+		GameState.robots = {ID: _robot()}
+		GameState._sync_robot_sensors(GameState.robots)
+		CoopWalkers.out.clear()
+		farm._rover.global_position = RoverAutopilot.stop_position("bram_bay")
+		farm._bram_bay.rover_inside = true
+		var ui: RobotsUI = farm._robots_ui
+		ui.open()
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		MinigameSettings._keep("practiced", [])
+		(ui._find_row(ID + " joints") as Button).pressed.emit()
+		var page: Page = ui._setup
+		if page == null or page.proceed.has_focus() or not "robot's grade for good" in page.line.text or not "Standard" in page.line.text:
+			return "No warning or unsafe focus."
+		page.proceed.pressed.emit()
+		var game: TorqueToSpec = page.game as TorqueToSpec
+		if game == null or not game.is_playing() or not game.practice:
+			return "No practice."
+		game._finish(100)
+		if game.practice or not game.is_playing() or GameState.robot_grade(ID) != "Ungraded":
+			return "Practice settled the grade."
+		var entry: Array = CoopWatch.entries.get(HOST, [])
+		if not CoopWatch.is_sane(entry) or entry[1] != CoopWatch.BRAM_BAY or MinigameHelper.place_for_action(SETUP) != entry[1]:
+			return "Lost the helper or spectators."
+		game._finish(98)
+		if not MinigameScore.RARE in page.line.text or not CoopUI.player_name(HOST) in page.line.text or page.line.get_theme_color(&"font_color") != MinigameScore.grade_color(MinigameScore.RARE):
+			return "Wrong reveal. " + page.line.text
+		if ui._find_row(ID + " joints") != null or RobotPanel.new()._row_texts(ui).count("Grade: Once-in-a-Sol") != 1:
+			return "The top grade must appear just once with no button."
+		return "")
+
+
+func test_load_and_removal_during_card_and_round() -> String:
+	var size: TextSize = TextSize.new()
+	return await size._on_a_farm(GameSettings.TEXT_SIZES.back(), func(holder: Node) -> String:
+		var ui: RobotsUI = RobotsUI.new()
+		holder.add_child(ui)
+		ui.play_setup = func(game: TorqueToSpec) -> Array:
+			RoverController.input_blocked = true
+			game.play(0.0, MinigameSettings.Mode.STANDARD, 7)
+			return [await game.finished, ""]
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		RoverController.input_blocked = false
+		for load_book: bool in [false, true]:
+			for playing: bool in [false, true]:
+				GameState.robots[ID] = _robot()
+				ui.open()
+				(ui._find_row(ID + " joints") as Button).pressed.emit()
+				var page: Page = ui._setup
+				await size._frames()
+				if size._outside(page) != "" or page.line.get_visible_line_count() != page.line.get_line_count():
+					return "The warning does not fit."
+				if playing:
+					page.proceed.pressed.emit()
+					if not RoverController.input_blocked:
+						return "The round did not start."
+				if load_book:
+					GameState.farm_loaded.emit()
+				else:
+					GameState.robots.clear()
+					GameState.robots_changed.emit()
+				await size._frames()
+				if is_instance_valid(page) or RoverController.input_blocked or (load_book and ui.visible):
+					return "Stuck after closing the setup."
+		return "")
+
+
+func test_studs_and_clear_faces_on_every_body_after_refresh() -> String:
+	var spot: Spot = Spot.new()
+	return await spot._on_the_farm(func(farm: Node, stand: RobotStand) -> String:
+		GameState.credential_state.robot = "TR-4"
+		var grades: Array[String] = ["Ungraded", "Standard", "Good", "Fine", "Reference", MinigameScore.RARE]
+		for i: int in grades.size():
+			for id: String in GameState.robots:
+				GameState.robots[id] = _robot()
+				if i > 0:
+					GameState.robots[id].first_grade = grades[i]
+			GameState.robots_changed.emit()
+			stand.refresh()
+			for k: int in RobotArt.KINDS.size():
+				var unit: Node3D = stand.get_node("Robot_TR-%d" % (k + 1))
+				var badge: MeshInstance3D = unit.get_node_or_null("GradeBadge")
+				if i < 2:
+					if badge != null:
+						return "A plain grade got studs."
+					continue
+				if badge == null or badge.get_child_count() != i - 1 or badge.material_override.albedo_color != MinigameScore.grade_color(grades[i]):
+					return "Wrong studs or enamel on %s." % unit.name
+				var triangles: int = badge.mesh.get_faces().size() / 3
+				for pin: MeshInstance3D in badge.get_children():
+					triangles += pin.mesh.get_faces().size() / 3
+					if i == grades.size() - 1:
+						var front: String = spot._in_front_of(farm, pin.to_global(Vector3.UP * 0.02), badge)
+						if front != "":
+							return "%s hides a stud on %s." % [front, unit.name]
+				if triangles > 300:
+					return "Badge too heavy."
+				for part: String in (["Eyes", "Led", "Badge"] if k == RobotArt.SIGNER else ["Eyes", "Led"]):
+					var mesh: MeshInstance3D = unit.get_node(part)
+					var box: AABB = mesh.transform * mesh.get_aabb()
+					if box.intersects(badge.transform * badge.get_aabb()):
+						return "%s covers %s." % [unit.name, part]
+		return "")

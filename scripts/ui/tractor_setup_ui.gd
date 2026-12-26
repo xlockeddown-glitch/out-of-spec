@@ -2,10 +2,12 @@ extends Control
 ## Keep the warning and the host's reply on one card. Closing before play costs nothing.
 
 const ZERO: PackedScene = preload("res://ui/minigames/set_the_zero.tscn")
+const TORQUE: PackedScene = preload("res://ui/minigames/torque_to_spec.tscn")
 
 var rover_id: String
+var robot_id: String
 var play: Callable
-var game: SetTheZero
+var game: Control
 var line: Label
 var proceed: Button
 var close: Button
@@ -17,17 +19,18 @@ var _blocked_before: bool
 
 func _ready() -> void:
 	_blocked_before = RoverController.input_blocked
-	name = "TractorSetup"
+	var joints: bool = robot_id != ""
+	name = "RobotSetup" if joints else "TractorSetup"
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shell: FieldPanel = FieldPanel.build(self, "WHEEL SETUP", 780.0, true)
-	line = ScopeTheme.label("This first setup sets your tractor's grade for good. Skipping it gives Standard.", ScopeTheme.INK, 26)
+	var shell: FieldPanel = FieldPanel.build(self, "JOINT SETUP" if joints else "WHEEL SETUP", 780.0, true)
+	line = ScopeTheme.label("This first setup sets your %s's grade for good. Skipping it gives Standard." % ("robot" if joints else "tractor"), ScopeTheme.INK, 26)
 	shell.body.add_child(line)
 	proceed = shell.key("SET UP", _start)
-	var record: Dictionary = GameState.rover_grades.get(rover_id, {})
+	var record: Dictionary = GameState.robots.get(robot_id, {}) if joints else GameState.rover_grades.get(rover_id, {})
 	if record.get("overhaul") == "pending":
 		_paid()
-	elif not record.is_empty():
+	elif record.has("first_grade"):
 		_buying = true
 		line.text = "%s. One more setup? You keep the better grade." % record.first_grade
 		proceed.text = "PAY %s CR" % SP811.integer(DriftingSensor.overhaul_cost())
@@ -78,9 +81,9 @@ func _start() -> void:
 			line.text = problem
 		_done()
 		return
-	var args: Array = [rover_id]
+	var args: Array = [robot_id if robot_id != "" else rover_id]
 	if MinigameSettings.mode() != MinigameSettings.Mode.OFF:
-		game = ZERO.instantiate()
+		game = (TORQUE if robot_id != "" else ZERO).instantiate()
 		add_child(game)
 		var result: Array = await play.call(game)
 		if not is_inside_tree() or is_queued_for_deletion():
@@ -89,12 +92,16 @@ func _start() -> void:
 			queue_free()
 			return
 		args.append_array(result)
-	var answer: Dictionary = await FarmCommands.request(&"setup_tractor", args)
+	var answer: Dictionary
+	if robot_id != "":
+		answer = await FarmCommands.request(&"setup_robot", args)
+	else:
+		answer = await FarmCommands.request(&"setup_tractor", args)
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if answer.get("ok", false):
 		line.add_theme_color_override(&"font_color", MinigameScore.grade_color(answer.unit_grade))
-		line.text = MinigameScore.reveal(answer, "Ready to roll!")
+		line.text = MinigameScore.reveal(answer, "No more squeaks!" if robot_id != "" else "Ready to roll!")
 	else:
 		line.text = answer.reason
 	_done()

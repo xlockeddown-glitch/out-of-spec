@@ -117,6 +117,7 @@ func refresh() -> void:
 			if signs:
 				unit.add_child(_badge())
 
+		_grade_badge(unit, kind, robot.get("first_grade", MinigameScore.UNGRADED))
 		var plate := Label3D.new()
 		plate.name = "Nameplate"
 		plate.text = farm.robot_display_name(robot_id)
@@ -199,3 +200,21 @@ static func _badge() -> MeshInstance3D:
 	stripe.position.y = 0.048
 	badge.add_child(stripe)
 	return badge
+
+
+## The can wears it on its lid. The clerk keeps the other lapel for its name.
+static func _grade_badge(unit: Node3D, kind: String, grade: String) -> void:
+	var at := Vector3(0.13, 0.38, 0.425)
+	var tilt: float = 1.28
+	if unit.has_node("Eyes"):
+		match kind:
+			"water":
+				at = Vector3(0.0, 0.752, 0.14)
+				tilt = 0.38
+			"spool":
+				at = Vector3(0.0, 0.614, 0.286)
+			"gauge":
+				at = Vector3(0.136, 0.60, 0.134)
+			"clerk":
+				at = Vector3(0.071, 0.48, 0.181)
+	CuteLook.add_grade_badge(unit, grade, at, Vector3(tilt, 0, 0), 0.43)
