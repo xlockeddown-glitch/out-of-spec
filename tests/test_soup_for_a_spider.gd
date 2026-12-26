@@ -110,6 +110,34 @@ static func check_room(scene: WalkAreaScene, stage: String) -> String:
 		return "Review missing, early or reversed at " + stage
 	return ""
 
+## The "told" reminder shows once in a visit, Tibby chats after it, and a new visit reminds again.
+func test_told_reminder_once_per_visit() -> String:
+	return await tray.cloud._here(_told)
+
+func _told(yard: Yard) -> String:
+	offer(GameState)
+	GameState.side_state[ID].stage = "known"
+	var issue: String = ""
+	var shed: WalkAreaScene = yard._scene(MaybeShed.ID)
+	tray.cloud._go(shed, "tibby")
+	shed.use_nearest()
+	if shed._hint.text != SoupQuest.line("told"):
+		issue = "No reminder on the first talk."
+	shed.use_nearest()
+	var talk: Node = shed.get_tree().get_first_node_in_group(ConversationUI.GROUP)
+	if not talk:
+		issue = "The reminder repeated in the same visit."
+	else:
+		talk.free()
+	shed.free()
+	shed = yard._scene(MaybeShed.ID)
+	tray.cloud._go(shed, "tibby")
+	shed.use_nearest()
+	if shed._hint.text != SoupQuest.line("told"):
+		issue = "A new visit gave no reminder."
+	shed.free()
+	return issue
+
 func test_keys_and_pad_at_large_text() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	tray.keys.root = root

@@ -298,13 +298,54 @@ func _beside_others(world: World, farm: Node, find: Dictionary) -> String:
 	_packet(view, me + Vector2.LEFT * 3)
 	if not farm._rover_nearer_than(2.4) or farm._prop_target().get("prop") != prop or not farm.verb_target().has("forage"):
 		why = "A prop behind the rover blocked a packet."
+	# A locked tractor offers no ride, so it does not push the prop or a person out of the comparison.
+	var job: int = GameState.tractor_job
+	GameState.tractor_job = 0
+	if not farm._rover_nearer_than(2.4) or farm.verb_target().get("prop") != prop:
+		why = "A locked tractor let a farther find take E from a nearer prop."
+	figure.visible = true
+	figure.global_position = Vector3(me.x + 1.5, home.y, me.y)
+	if farm.verb_target().get("npc", "") != "bram":
+		why = "A locked tractor let a farther find take E from a nearer person."
+	figure.global_position = home
+	figure.visible = shown
+	GameState.tractor_job = job
 	await world._park(farm, Vector2(parked.x, parked.z))
 	prop.free()
+	if why != "":
+		return why
+	why = await _full_pack(world, farm, view, me, figure, home, shown)
 	if why != "":
 		return why
 	why = await _other_targets(world, farm, view)
 	view.refresh()
 	await world._stand(me)
+	return why
+
+
+## With a full pack a find on its own still shows its prompt and E gives the no-room line; it gives
+## way as soon as a person wants E.
+func _full_pack(world: World, farm: Node, view: ForageView, me: Vector2, figure: Node3D, home: Vector3, shown: bool) -> String:
+	var saved: Dictionary = GameState.walk_collectibles.duplicate()
+	await world._stand(me)
+	_packet(view, me + Vector2.RIGHT)
+	GameState.walk_collectibles.seed_stock = WalkAreaState.COUNT_MAX
+	var why: String = ""
+	var message: String = ""
+	if not farm.verb_target().has("forage"):
+		why = "A full pack hid a lone find's prompt."
+	else:
+		message = await view.pick_up(farm.verb_target())
+		if message == "" or GameState.walk_collectibles.seed_stock != WalkAreaState.COUNT_MAX:
+			why = "A full pack gave no room line or overflowed."
+	figure.visible = true
+	figure.global_position = Vector3(me.x + 1.6, home.y, me.y)
+	if why == "" and farm.verb_target().get("npc", "") != "bram":
+		why = "A full pack kept a find in front of a person."
+	figure.global_position = home
+	figure.visible = shown
+	GameState.walk_collectibles = saved
+	_packet(view, me + Vector2.RIGHT)
 	return why
 
 

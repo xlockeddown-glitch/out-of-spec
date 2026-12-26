@@ -41,7 +41,20 @@ static func readings(row: Dictionary, farm: Node) -> Dictionary[String, int]:
 				heard[POSTS[i]] = said(POSTS[i], "1" if row.stage == "halved" else str(second(farm)))
 	return heard
 
+static func _next_stage(stage: String) -> String:
+	return "halved" if stage == "agreed" else "bolted" if stage == "halved" else "found"
+
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
+	var why: String = _problem(farm, who, stage, act, arg)
+	# A friend's right answer just moved the quest on, so an answer meant for the old round meets the
+	# generic refusal or the "posts" line here. It is told a friend did it instead, with no turn spent
+	# and nothing said about its number. An answer that fits the new round is judged as usual.
+	if why in [SideCase.words("refused"), line("posts")] and act == "answer" and stage != "" and stage == _next_stage(_last_stage) \
+			and _last_farm == farm.get_instance_id() and who != _last_who and Time.get_ticks_msec() - _last_ms < TOGETHER_MS:
+		return line("together")
+	return why
+
+func _problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no: String = SideCase.words("refused")
 	if not farm.quest_state.has(ID) or not QuestEngine.is_done(farm, SomewhereCase.QUEST_ID):
 		return no

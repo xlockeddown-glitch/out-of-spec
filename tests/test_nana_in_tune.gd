@@ -263,6 +263,17 @@ func _close_and_reopen(room: LowerGalleryRoom) -> String:
 			GameState.side_changed.emit()
 			if not tubes.wet or tubes.voice.playing or tubes.threads.visible:
 				why = "A late reply sounded a closed pair at " + stage
+			# Someone who never opened the card still hears a friend's pour.
+			var onlooker := Tubes.new()
+			room.add_child(onlooker)
+			row.found = 0
+			GameState.side_changed.emit()
+			onlooker.voice.stop()
+			row.found = 1 << Q.STAGES.find(stage)
+			GameState.side_changed.emit()
+			if not onlooker.wet or not onlooker.voice.playing:
+				why = "A friend's pour was silent for a card never opened at " + stage
+			onlooker.free()
 		tubes.free()
 	row.merge(held, true)
 	room.use("tubes")
