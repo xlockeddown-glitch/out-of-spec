@@ -149,16 +149,20 @@ func meet(use: Dictionary) -> String:
 	var lines: Array = DataManager.get_value(&"animals", "meetings/" + m.kind + "/lines")
 	if is_inside_tree() and lines.any(func(line: String) -> bool: return answer.begins_with(line)):
 		var above: Vector3 = m.poses.front().origin if not m.poses.is_empty() else ForageView._ground(m.at)
-		var puff := RoundKit.node(self, "Puff", "meeting_puff", _puff, above + Vector3.UP * 1.9)
-		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var tween := puff.create_tween()
-		if GameSettings.reduced_effects():
-			tween.tween_interval(0.6)
-		else:
-			tween.tween_property(puff, "position:y", 0.55, 0.8).as_relative()
-			tween.parallel().tween_property(puff, "scale", Vector3.ONE * 0.02, 0.45).set_delay(0.35)
-		tween.tween_callback(puff.queue_free)
+		puff(self, above + Vector3.UP * 1.9)
 	return answer
+
+
+static func puff(parent: Node3D, at: Vector3) -> void:
+	var cloud := RoundKit.node(parent, "Puff", "meeting_puff", _puff, at)
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tween := cloud.create_tween()
+	if GameSettings.reduced_effects():
+		tween.tween_interval(0.6)
+	else:
+		tween.tween_property(cloud, "position:y", 0.55, 0.8).as_relative()
+		tween.parallel().tween_property(cloud, "scale", Vector3.ONE * 0.02, 0.45).set_delay(0.35)
+	tween.tween_callback(cloud.queue_free)
 
 
 static func _puff(kit: RoundKit) -> void:

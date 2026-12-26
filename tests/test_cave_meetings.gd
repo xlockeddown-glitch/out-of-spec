@@ -156,3 +156,155 @@ func test_seven_notebook_rows() -> String:
 		if not found[i].found or found[i].name != words.name or found[i].text != words.verb:
 			return "Forgot a friend's cave visit."
 	return ""
+
+
+const World: GDScript = preload("res://tests/test_claim_world.gd")
+
+
+func _scene(id: String, cell: Vector2i = Vector2i.ZERO) -> WalkAreaScene:
+	for day: int in range(1, 61):
+		for m: Dictionary in Meetings.cave_for_day(GameState.world_seed, day):
+			if m.area != id or (cell != Vector2i.ZERO and cell != m.cell):
+				continue
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+			GameState.player_places[HOST] = [WalkArea.get_area(id).hub_place, 0]
+			WalkAreaScene.area_id = id
+			var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+			(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+			scene.camera.follow_smoothing = 0
+			return scene
+	return null
+
+
+func test_real_key_priority_and_walk() -> String:
+	var world: World = World.new()
+	var held := world._saved()
+	var old := WalkAreaScene.area_id
+	var reduced := GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	GameState.local_player_id = HOST
+	GameState.animals_met = {}
+	var scene := _scene(MineCrawl.ID, Vector2i(1, 3))
+	var problem := await _press_and_pass(world, scene)
+	scene.free()
+	if problem == "":
+		scene = _scene(OlympusCrawl.ID)
+		scene.walker.position = scene.cave_meeting.position
+		if scene.cave_meeting.target().is_empty() or not str(scene.nearest_target().get("hint", "")).begins_with("Mine "):
+			problem = "The meeting took a deposit's prompt."
+		scene.free()
+	WalkAreaScene.area_id = old
+	GameSettings.set_reduced_effects(reduced)
+	world._put_back(held)
+	return problem
+
+
+func _press_and_pass(world: World, scene: WalkAreaScene) -> String:
+	var view := scene.cave_meeting
+	var m := view.meeting
+	var player := scene.walker
+	player.position = view.position + Vector3.FORWARD * 2
+	if view.target().is_empty() or scene.nearest_target().get("hint") != scene.hatch_click.hint:
+		return "The meeting took the hatch prompt."
+	player.position = view.position + Vector3.BACK * 1.5
+	scene._toast_left = 0
+	await world._frames(3)
+	if not scene._hint.text.contains("Hen at the seam  Ask what it found") or not scene.camera.is_position_in_frustum(view.position):
+		return "Missing hen or E prompt. " + scene._hint.text
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames(2)
+	var words: Dictionary = DataManager.get_value(&"animals", "meetings/mine_hen")
+	if not scene._hint.text.begins_with(words.lines[(view.day - 1) % 3]) or not GameState.met_today(m.id, HOST):
+		return "E did not leave the day's line. " + scene._hint.text
+	if not scene.nearest_target().is_empty() or not view.has_node("Puff"):
+		return "Expected a puff and no second prompt."
+	player.set_physics_process(false)
+	player.position = view.position + Vector3.FORWARD * 1.5
+	var tree := world._tree()
+	var step := 1.0 / Engine.physics_ticks_per_second
+	var hopped := false
+	for frame: int in Engine.physics_ticks_per_second:
+		await tree.physics_frame
+		player.walk(Vector3.BACK, step)
+		if frame > 3 and player.model.speed_mps < MoonGravity.speed_mps(player.moon) - 0.05:
+			return "Slowed down walking through the meeting."
+		if view.poses[0].origin.x > 0.2:
+			hopped = true
+	if not hopped or player.position.z < view.position.z + 1.5 or view.has_node("Puff"):
+		return "Missing sidestep, blocked walker or lingering puff."
+	GameSettings.set_reduced_effects(true)
+	view._process(0.25)
+	var still := view.poses.duplicate()
+	player.position = view.position
+	view._process(1.0)
+	if still != view.poses:
+		return "Reduced effects moved."
+	GameSettings.set_reduced_effects(false)
+	var day := view.day
+	GameClock.elapsed_days += 1
+	GameClock.day_started.emit(day + 1)
+	view._process(19.9)
+	if view.day != day or view.meeting != m or not view.target().is_empty():
+		return "A close change popped or yesterday could still be met."
+	view._process(0.4)
+	if view.day != day or view.poses[0].basis.x.length() >= still[0].basis.x.length():
+		return "No soft shrink."
+	view._process(0.5)
+	return "" if view.day == day + 1 else "Yesterday stayed."
+
+
+func test_all_poses_and_budget() -> String:
+	var world: World = World.new()
+	var held := world._saved()
+	var old := WalkAreaScene.area_id
+	var problem := ""
+	for id: String in HandMining.NODES:
+		var scene := _scene(id)
+		problem = _check_art(scene)
+		scene.free()
+		if problem != "":
+			break
+	WalkAreaScene.area_id = old
+	world._put_back(held)
+	return problem
+
+
+func _check_art(scene: WalkAreaScene) -> String:
+	var view := scene.cave_meeting
+	var kind: String = view.meeting.kind
+	var count := 2 if kind in ["aquifer_rabbits", "ice_rabbits"] else 1
+	if view.drawings.size() != count or not view.is_processing():
+		return "Wrong number of animals in " + kind
+	var puff := RoundKit.made("meeting_puff", MeetingsView._puff)
+	var draws := puff.get_surface_count()
+	var tris := puff.get_faces().size() / 3
+	for i: int in count:
+		var node: MultiMeshInstance3D = view.drawings[i]
+		var mesh := node.multimesh.mesh
+		draws += mesh.get_surface_count()
+		tris += mesh.get_faces().size() / 3 * node.multimesh.instance_count
+		if node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			return "Animal shadow."
+		var floor_y := INF
+		for vertex: Vector3 in mesh.get_faces():
+			var at: Vector3 = view.poses[i] * vertex
+			floor_y = minf(floor_y, at.y)
+			if Vector2(at.x, at.z).length() + 0.29 > WalkArea.CELL_M / 2:
+				return "%s could jump through a wall at %s." % [kind, at]
+		if absf(floor_y) > CrawlGround.RELIEF_M:
+			return kind + " is off the floor."
+	print("%s with puff costs %d draws and %d triangles." % [kind, draws, tris])
+	if draws > 4 or tris > 12000:
+		return "Over budget."
+	for day: int in range(1, 61):
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+		GameClock.guest_time_shown.emit()
+		scene.walker.position = view.position + Vector3.LEFT * 7
+		view._process(0.1)
+		if view.meeting.is_empty():
+			if view.is_processing() or not view.drawings.is_empty():
+				return "An empty cave is still drawing or processing."
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(view.day + 1, 12)
+			GameClock.guest_time_shown.emit()
+			return "" if view.day == GameClock.get_day_index() else "Guest missed the next day."
+	return "Never saw an empty room."
