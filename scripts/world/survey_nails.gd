@@ -58,7 +58,7 @@ static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
 	var key: Array = [farm.world_seed, farm.structures, farm.stone_pieces, farm.dug]
 	if key != _last:
 		if _fixed.is_empty():
-			_fixed = LayoutSweep.lane_context().fixed
+			_fixed = LayoutSweep.fixed_cells()
 		var blocked: Dictionary[Vector2i, String] = _fixed.duplicate()
 		for prop: Dictionary in BigScatter.props(farm.world_seed):
 			if prop.cells.any(SnowBank.on_footprint):

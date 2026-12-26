@@ -179,6 +179,8 @@ var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
 const KiteView: GDScript = preload("res://scripts/world/kite_view.gd")
 const KiteUI: GDScript = preload("res://scripts/ui/kite_ui.gd")
+const GnatView: GDScript = preload("res://scripts/world/gnat_view.gd")
+var _gnats: GnatView
 var _kites: KiteView
 var _forage: ForageView
 var _nails: SurveyNailsView
@@ -574,6 +576,10 @@ func _ready() -> void:
 	_kites.walkers = _walkers
 	$WorldView/WorldViewport/World.add_child(_kites)
 	_kites.rack.input_event.connect(_rack_click)
+	_gnats = GnatView.new()
+	_gnats.walkers = _walkers
+	_gnats.line.connect(_hud.push_log)
+	$WorldView/WorldViewport/World.add_child(_gnats)
 	_umbra_sun_card.pings = PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target)
 	$WorldView/WorldViewport/World.add_child(_umbra_sun_card.pings)
 	_umbra_sun_card.process_priority = 1  # After this frame's arrows.
@@ -1029,6 +1035,12 @@ func verb_target() -> Dictionary:
 			var greet: Dictionary = _meetings.target()
 			if not greet.is_empty():
 				return greet
+		# The tree, and a light the jar can catch, come before the rover and the ping quest's map. The
+		# find, the telescope and the kite rack still go first, and the daytime line stays at the bottom.
+		if beside.is_empty() and find.is_empty() and scope.is_empty() and _gnats != null:
+			var glow: Dictionary = _gnats.target(true)
+			if not glow.is_empty() and (_kites == null or _kites.target().is_empty()):
+				return glow
 		# The dial gives way to everything that wants E, but not to a rover parked beside the post.
 		if beside.is_empty() and DailyDials.is_open(GameState, "camp_glass") and DailyDials.in_reach(GameState, GameState.local_player_id, "camp_glass") and _ping_map_target().is_empty():
 			var glass: Vector3 = _groundfall_camp._called.get_node("DailyDial").global_position
@@ -1054,8 +1066,12 @@ func verb_target() -> Dictionary:
 				return scope
 			if not kite.is_empty():
 				return kite
-		if last.is_empty() and find.is_empty() and _nails != null:
-			return _nails.target()
+		if last.is_empty() and find.is_empty():
+			var nail: Dictionary = _nails.target() if _nails != null else {}
+			if not nail.is_empty():
+				return nail
+			if _gnats != null:
+				return _gnats.target()
 		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
@@ -3115,6 +3131,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if PlaytestNotes.is_typing():
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _gnats != null and not QuestsUI.other_panel_open(get_tree()):
+		var aimed: Dictionary = verb_target()
+		if aimed.has("gnat") and _gnats.clicked(_world_camera, event.position - _world_view.position, aimed.gnat):
+			get_viewport().set_input_as_handled()
+			_gnats.use(aimed.gnat)
+			return
 	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
 		_dig_pressed_msec = Time.get_ticks_msec()
 
@@ -3504,6 +3526,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot at a placed prop: the same as clicking it.
 		get_viewport().set_input_as_handled()
 		(verb_target()["prop"] as Inspectable).activate()
+	elif event.is_action_pressed(&"interact") and verb_target().has("gnat") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_gnats.use(verb_target().gnat)
 	elif event.is_action_pressed(&"interact") and verb_target().has("kite"):
 		get_viewport().set_input_as_handled()
 		_fly_kite()

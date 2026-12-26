@@ -87,7 +87,11 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 		RECIPES:
 			return [_section("COOKBOOK", YOURS, _recipes(farm, player))]
 		ANIMALS:
-			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
+			var book: Dictionary = farm.gnat_books.get(player, {})
+			var n: int = book.get("total", 0)
+			var line: String = "%s let go, %d of 12 kinds. Full nights %s." % [SP811.integer(n), mini(n, 12), SP811.integer(book.get("full", 0))]
+			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player)),
+				_section("GLOW GNATS", YOURS, [_row("glow_gnats", n > 0, "Glow gnats", line, "Look for jars by the house.")])]
 		COLONY:
 			var music: Dictionary = farm.chimes.get("players", {}).get(player, {})
 			var played: int = music.get("count", 0)

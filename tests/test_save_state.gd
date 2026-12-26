@@ -105,6 +105,11 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 	for key: String in ["slab_climbs", "slab_total", "echo_charts", "echo_total"]:
 		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key in ["slab_climbs", "echo_charts"] else 0):
 			problems.append("Missing optional on-foot record " + key)
+	if "gnat_jars" not in gs.NOT_SAVED or gs.farm_to_dict().has("gnat_jars"):
+		problems.append("A jar goes back on load.")
+	for key: String in ["gnat_books", "gnat_total"]:
+		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key == "gnat_books" else 0):
+			problems.append("Missing optional record " + key)
 	var known: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER + gs.NOT_SAVED
 	var found: Array[String] = []
 	for property: Dictionary in GameStateScript.get_script_property_list():
