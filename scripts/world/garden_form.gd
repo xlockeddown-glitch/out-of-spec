@@ -91,9 +91,10 @@ func bed(at: Vector3, flowers: RoundKit, seed: int) -> void:
 	frame = pose(at)
 	flowers.frame = frame
 	plank(Vector3(3.88, 0.51, 3.88), P.STEEL, Vector3.UP * 0.17, Vector3.ZERO, 0.38, 0.09)
+	plank(Vector3(3.98, 0.16, 3.98), SAND, Vector3.UP * 0.04, Vector3.ZERO, 0.06, 0.05)
 	for i: int in 4:
 		# Blown sand fills the corners that the round bed leaves open.
-		var corner: Vector3 = Vector3(1.84, 0.02, 1.84).rotated(Vector3.UP, i * PI / 2)
+		var corner: Vector3 = Vector3(1.6, 0.02, 1.6).rotated(Vector3.UP, i * PI / 2)
 		ball(Vector3(0.74, 0.22 + 0.05 * (i % 2), 0.74), SAND, corner, Vector3.ZERO, 8)
 	var rim: Array[PackedVector3Array] = []
 	for step: Vector2 in [Vector2(0.14, 0.36), Vector2(0.02, 0.44), Vector2(0, 0.59),
@@ -241,4 +242,4 @@ func paving(at: Vector3) -> void:
 ## One worn stone of the path: each lies a little differently.
 func _flag(at: Vector2, size: Vector2, i: int) -> void:
 	plank(Vector3(size.x, 0.158, size.y), P.STEEL.lightened(0.07 * (i * 5 % 4)),
-		Vector3(at.x, -0.05 + 0.006 * sin(i * 3.7), at.y), Vector3(0, 2.2 * sin(i * 2.9), 0), 0.17, 0.05)
+		Vector3(at.x, -0.056 + 0.006 * sin(i * 3.7), at.y), Vector3(0, 2.2 * sin(i * 2.9), 0), 0.17, 0.05)
