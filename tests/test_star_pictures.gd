@@ -360,16 +360,28 @@ func _finish_in_small_window(world: RefCounted) -> String:
 	if screen._wrong < 0 or screen._spark != 0:
 		errors += "reduced miss "
 	var before: int = screen.cursor
-	var other_key: InputEventKey = world._press(KEY_F)
+	var note_key: InputEventKey = world._press(KEY_F11)
 	var release: InputEventKey = world._press(KEY_SPACE)
 	release.pressed = false
 	var right_stick := InputEventJoypadMotion.new()
 	right_stick.axis = JOY_AXIS_RIGHT_X
 	right_stick.axis_value = 0.9
-	for event: InputEvent in [other_key, release, right_stick]:
+	for event: InputEvent in [note_key, release, right_stick]:
 		screen._input(event)
-	if screen.get_viewport().is_input_handled() or screen.cursor != before or not screen.game.chosen.is_empty():
+	# A note being typed over the lens keeps its own keys.
+	PlaytestNotes._closing = true
+	for code: Key in [KEY_SPACE, KEY_RIGHT, KEY_E, KEY_ESCAPE]:
+		screen._input(world._press(code))
+	PlaytestNotes._closing = false
+	if screen.get_viewport().is_input_handled() or screen.cursor != before or not screen.game.chosen.is_empty() or screen.is_queued_for_deletion():
 		errors += "swallowed "
+	# The farm behind the lens gets no other key.
+	screen._input(world._press(KEY_U))
+	if not screen.get_viewport().is_input_handled() or screen.cursor != before or not screen.game.chosen.is_empty():
+		errors += "key went through "
+	for reply: String in [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT, ZonePresence.NO_ANSWER]:
+		if StarPicturesUI._unsaved_words(reply).contains("Not saved"):
+			errors += "no answer read as no "
 	for i: int in screen.game.edges.size():
 		screen.cursor = i
 		screen._input(world._press(KEY_SPACE))
@@ -531,7 +543,7 @@ func test_notebook_hint_after_dawn() -> String:
 		GameClock.elapsed_days = Case._night(farm, false, StarCase.dawn_hour() + 0.01)
 		var day: int = GameClock.get_day_index()
 		var hints: String = str(Notebook.sections(Notebook.COLONY, farm, HOST).back().rows)
-		if not hints.contains("day %d" % day) and hints.contains("day %d" % (day + 1)) == false:
+		if hints.contains("day %d," % day) or not hints.contains("day %d," % (day + 1)):
 			errors += "no next night "
 		return errors, false)
 

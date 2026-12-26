@@ -175,7 +175,7 @@ func _save() -> void:
 	_busy = false
 	if reply != "":
 		_unsaved = true
-		_say("Not saved: %s\nPress %s to try again, or Close." % [reply, Controls.short_prompt(&"ui_accept")])
+		_say(_unsaved_words(reply))
 		_sky.queue_redraw()
 		return
 	_unsaved = false
@@ -184,6 +184,12 @@ func _save() -> void:
 	_fade = 1 if GameSettings.reduced_effects() else 0
 	_next.show()
 	_sky.queue_redraw()
+
+
+## No answer isn't a no: the host may have saved it.
+static func _unsaved_words(reply: String) -> String:
+	var unsure: bool = reply in [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT, ZonePresence.NO_ANSWER]
+	return "%s\nPress %s to try again, or Close." % [reply if unsure else "Not saved: " + reply, Controls.short_prompt(&"ui_accept")]
 
 
 func _click(event: InputEvent) -> void:
@@ -200,8 +206,11 @@ func _click(event: InputEvent) -> void:
 			_pick()
 
 
-## Only what this screen uses: its six actions and the left stick. The rest goes on to the game.
+## The lens hides the farm, so no other pressed key or pad button reaches it. Releases, the
+## right stick, F11 and a note being typed go on.
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if event is InputEventJoypadMotion:
 		var motion: InputEventJoypadMotion = event
 		if motion.axis != JOY_AXIS_LEFT_X and motion.axis != JOY_AXIS_LEFT_Y:
@@ -215,6 +224,10 @@ func _input(event: InputEvent) -> void:
 	var actions: Array[StringName] = [&"ui_left", &"ui_right", &"ui_up", &"ui_down"]
 	if not [&"ui_cancel", &"ui_accept"].any(func(action: StringName) -> bool: return event.is_action_pressed(action)) \
 			and not actions.any(func(action: StringName) -> bool: return event.is_action_pressed(action)):
+		var key := event as InputEventKey
+		if (key != null and key.pressed and key.physical_keycode != KEY_F11 and key.keycode != KEY_F11) \
+				or (event is InputEventJoypadButton and event.is_pressed()):
+			get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed(&"ui_cancel"):
