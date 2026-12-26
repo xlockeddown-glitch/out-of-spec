@@ -32,6 +32,10 @@ var _tracks: Dictionary[String, PathTrack] = {}
 var _path_cards: Array[PanelContainer] = []
 var _arrival: Tween
 var _rising: Array[PanelContainer] = []
+var _lift: Dictionary[Control, float] = {}
+var _edges: Array[Panel] = []
+var _breath: float = 0.0
+var _gliding: Array[LevelBar] = []
 var _visit: int = 0
 var _picked: String = ""
 var _hint: Label
@@ -188,9 +192,11 @@ func _process(delta: float) -> void:
 			_make_next_card()
 		return
 	if _changed:
-		_refresh()
+		_refresh(true)
 	if _laid_out < _cards.size():
 		_lay_out(CARDS_A_FRAME)
+	if not GameSettings.reduced_effects():
+		_paint(delta)
 	ScopeTheme.refresh_badge(_glyph)
 	if _picker.visible or PlaytestNotes.is_typing():
 		return
@@ -274,11 +280,48 @@ func _rise(seconds: float) -> void:
 		var card: Control = _rising[i]
 		var left: float = 1.0 - smoothstep(0.0, 0.17, seconds - 0.15 * i / maxi(1, _rising.size() - 1))
 		card.modulate.a = 1.0 - 0.65 * left
-		# Move only the paint. Scrolling and clicks use the original rectangle.
-		RenderingServer.canvas_item_set_transform(card.get_canvas_item(), card.get_transform().translated(Vector2.DOWN * 7 * left))
+		_offset(card, 7 * left - _lift.get(card, 0.0))
+
+
+# Move only the paint. Scrolling and clicks use the original rectangle.
+func _offset(card: Control, drop: float) -> void:
+	RenderingServer.canvas_item_set_transform(card.get_canvas_item(), card.get_transform().translated(Vector2.DOWN * drop))
+
+
+func _paint(delta: float) -> void:
+	if _paths.visible:
+		_breath = fmod(_breath + delta, 3.2)
+		for edge: Panel in _edges:
+			edge.modulate.a = 0.5 - 0.5 * cos(TAU * _breath / 3.2)
+	var hover: Control = get_viewport().gui_get_hovered_control()
+	for source: Control in [get_viewport().gui_get_focus_owner(), hover]:
+		var target: Control = source
+		while target != null and target != self:
+			if (target is PanelContainer and target.get_parent() == _rows) or (target is Button and _paths.is_ancestor_of(target)):
+				if not _lift.has(target):
+					_lift[target] = 0.0
+				break
+			target = target.get_parent_control()
+	for card: Control in _lift.keys():
+		var hot: bool = card.has_focus() or hover == card or (hover != null and card.is_ancestor_of(hover))
+		_lift[card] = move_toward(_lift[card], 2.0 if hot else 0.0, delta * 22)
+		if card not in _rising:
+			_offset(card, -_lift[card])
+		if _lift[card] == 0:
+			_lift.erase(card)
 
 
 func _stop_motion() -> void:
+	for bar: LevelBar in _gliding:
+		bar.glide.kill()
+		bar.paint(1.0)
+	_gliding.clear()
+	for card: Control in _lift:
+		_offset(card, 0.0)
+	_lift.clear()
+	for edge: Panel in _edges:
+		edge.modulate.a = 0.0
+	_breath = 0.0
 	for track: PathTrack in _tracks.values():
 		if track.is_processing():
 			track.stop()
@@ -330,7 +373,7 @@ func _focus_under() -> Control.FocusMode:
 
 ## Brings the view up to date: the lab's card, the total, the spend button, and the card of each
 ## skill whose XP is not the one it shows.
-func _refresh() -> void:
+func _refresh(live: bool = false) -> void:
 	_stop_motion()
 	_changed = false
 	refreshes += 1
@@ -349,7 +392,8 @@ func _refresh() -> void:
 	if _paths.visible:
 		_refresh_paths()
 	_fit()
-	_write_card(LAB)
+	var glide: bool = live and _rows.visible and _shown_player == GameState.local_player_id and not GameSettings.reduced_effects()
+	_write_card(LAB, glide)
 	# A new level can open something that a second skill's card names too, so then all are read.
 	var every: bool = _shown_player != GameState.local_player_id
 	for id: String in _shown_level:
@@ -357,7 +401,7 @@ func _refresh() -> void:
 	_shown_player = GameState.local_player_id
 	for id: String in _shown_xp:
 		if every or GameState.skill_xp(id) != _shown_xp[id]:
-			_write_card(id)
+			_write_card(id, glide)
 	_refresh_spend()
 
 
@@ -448,17 +492,25 @@ func _lay_out(count: int) -> void:
 
 
 ## The words of a card that can change: its level and XP, what it does, and what comes next.
-func _write_card(id: String) -> void:
+func _write_card(id: String, glide: bool = false) -> void:
 	cards_written += 1
 	var words: Node = _cards[id].get_child(0)
 	var level: int = GameState.lab_level() if id == LAB else GameState.skill_level(id)
 	var xp: int = GameState.lab_xp if id == LAB else GameState.skill_xp(id)
-	var bar := words.get_node("LevelBar") as ProgressBar
+	var bar := words.get_node("LevelBar") as LevelBar
+	bar.before = bar.ratio
 	if level >= GameState.max_skill_level():
 		bar.ratio = 1.0
 	else:
 		var start: int = GameState.xp_for_level(level)
 		bar.ratio = float(xp - start) / (GameState.xp_for_level(level + 1) - start)
+	if glide and (bar.before != bar.ratio or level > bar.level):
+		_gliding.append(bar)
+		bar.gained = level > bar.level
+		bar.paint(0.0)
+		bar.glide = create_tween()
+		bar.glide.tween_method(bar.paint, 0.0, 1.0, 0.26)
+	bar.level = level
 	if id == LAB:
 		(words.get_child(0) as Label).text = GameState.lab_text()
 		(words.get_child(1) as Label).text = "    " + GameState.lab_effects_text()
@@ -477,6 +529,27 @@ static func total_level_text(farm: Node = GameState, player_id: String = "") -> 
 	var total: int = Cosmetics.total_level(farm, player_id)
 	var title: String = Cosmetics.total_level_title(total, farm.skill_ids().size())
 	return "Total level %s  ·  %s" % [SP811.integer(total), title] if title != "" else "Total level %s" % SP811.integer(total)
+
+
+# The Range and its text already hold the new value. Only the ink lags behind.
+class LevelBar extends ProgressBar:
+	var before: float
+	var level: int
+	var gained: bool
+	var glide: Tween
+	var fraction: float = 1.0
+
+	func paint(t: float) -> void:
+		fraction = t
+		queue_redraw()
+
+	func _draw() -> void:
+		if fraction < 1.0:
+			var width: float = lerpf(before, ratio, smoothstep(0, 1, fraction))
+			draw_style_box(get_theme_stylebox(&"background"), Rect2(Vector2.ZERO, size))
+			draw_style_box(get_theme_stylebox(&"fill"), Rect2(0, 0, size.x * width, size.y))
+			if gained:
+				draw_rect(Rect2(Vector2.ZERO, size), Color(ScopeTheme.INK, 0.38 * sin(PI * fraction)))
 
 
 func _striped_face(edge: Color) -> StyleBoxFlat:
@@ -503,7 +576,7 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 		var line: Label = ScopeTheme.label(lines[i], TEXT if i == 0 else (DIM if i != 2 else TEXT), 20 if i == 0 else 16)
 		line.visible = i < 2 or lines[i].strip_edges() != ""
 		box.add_child(line)
-	var bar := ProgressBar.new()
+	var bar := LevelBar.new()
 	bar.name = &"LevelBar"
 	bar.show_percentage = false
 	bar.step = 0.0
@@ -795,6 +868,12 @@ func _build_paths() -> void:
 			key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			key.add_theme_font_size_override(&"font_size", 16)
 			key.add_child(HeldMark.new())
+			var edge := Panel.new()
+			edge.name = &"ReadyEdge"
+			edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			edge.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color.TRANSPARENT, track.thread.lightened(0.3), 3, 8, 0))
+			key.add_child(edge)
 			# Keep the ring when focus moves down to Take.
 			_add_ring(key)
 			key.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())
@@ -821,6 +900,7 @@ func _inspect(id: String) -> void:
 
 
 func _refresh_paths() -> void:
+	_edges.clear()
 	var held: Array = GameState.skill_picks.get(GameState.local_player_id, [])
 	for track: PathTrack in _tracks.values():
 		track.update_steps(held)
@@ -831,6 +911,10 @@ func _refresh_paths() -> void:
 		var available: bool = not taken and SkillPaths.reason(GameState, GameState.local_player_id, id, true) == ""
 		var state: String = "Held" if taken else ("Ready" if available else "Not held")
 		var key: Button = _steps[id]
+		var edge := key.get_node("ReadyEdge") as Panel
+		edge.modulate.a = 0.0
+		if available:
+			_edges.append(edge)
 		var words: String = "%d point%s  %s\n%d %% %s" % [cost, "" if cost == 1 else "s",
 			state, absi(int(step[0])), str(step[1]).to_lower()]
 		if key.text != words:
