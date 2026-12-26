@@ -60,24 +60,26 @@ Inside `moods`, each mood has its own ID and the following fields. Use the same 
 - `reason` is the default explanation for the mood.
 - `price_scale` is a number between 0.95 and 1.05 inclusive. Use 1.0 for ordinary prices, 0.95 for the friendliest and 1.05 for the least friendly. Bram's repairs, Kestrel's standards and Lin's crop purchases use this scale. Lin pays more when the scale is below 1.0.
 - `lines` is a list of ordinary greetings or remarks, with at least one.
-- `friend_lines` is a list of greetings or remarks for a friend, with at least one. A friend hears both lists. Put friend lines first, followed by ordinary lines, with no duplicates.
+- `friend_lines` is a list of greetings or remarks for a friend, with at least one. The game combines these with the ordinary lines, friend lines first. Keep each line unique.
 
 The world, character, mood and friendship tier set a fixed shuffle. The day picks a position in it. Each line gets one turn before the shuffle starts over. Changing the mood or crossing the friendship threshold switches pools immediately.
+
+A shared mood has strength from 0 to 100. A reaction to the same mood adds strength up to 100. A competing mood reduces that strength and takes over with any excess after reaching zero. A reaction naming the normal mood calms the character toward zero. The reaction's reason appears whenever it changes the mood or strength.
 
 ## Remarks after a quest
 
 ```json
 "after": [
-  {"quest": "a_small_cloud", "lines": ["I opened the oven to check on the cloud. It yawned. I did too. Is that a result?"]},
-  {"quest": "the_tray_that_stood_still", "stage": "thrown", "lines": ["I found another scone in the rafters."]}
+  {"quest": "the_goat_ate_the_small_print", "stage": "home",
+   "lines": ["I put a little goat in the margin where you turned her around."]},
+  {"quest": "the_goat_ate_the_small_print",
+   "lines": ["You got the moon back under the cheese. I was up to my elbows in scraps of sky."]}
 ]
 ```
 
 Use a known quest ID and at least one nonblank line per entry. Without `stage`, the quest must be complete on this farm or for the player talking. Only a side quest can name a stage. Use a name from that quest’s `stages()` in the rules registered in `SideCase`. The entry applies at that stage and all later stages, including completion. Write for every possible ending.
 
 All qualifying lines take turns together. On two days out of three, one can appear below small talk. Errands, station gifts and existing story lines take priority. A standing story line can keep remarks off the page indefinitely.
-
-A shared mood has strength from 0 to 100. A reaction to the same mood adds strength up to 100. A competing mood reduces that strength and takes over with any excess after reaching zero. A reaction naming the normal mood calms the character toward zero. The reaction's reason appears whenever it changes the mood or strength.
 
 ## Daily moods
 
