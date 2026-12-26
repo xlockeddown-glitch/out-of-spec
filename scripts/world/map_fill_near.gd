@@ -130,6 +130,7 @@ static var _plazas: Array[Vector3] = []
 static var _occupied: Dictionary[Vector2i, Array] = {}
 static var _beds: Array[Vector3] = []
 static var _centres: Array[Vector2] = []
+static var _bench: Vector2 = Vector2.INF
 static var _themes: Array[String] = []
 
 ## How much of the ground's own light a plant bed keeps [PLACEHOLDER].
@@ -141,6 +142,7 @@ const MOSS_DARK := Color(0.68, 0.80, 0.66)
 
 ## Drop the seed-dependent layout. Road geometry and natural slopes are fixed.
 static func reset() -> void:
+	_bench = Vector2.INF
 	_ready_grid = false
 	_pieces = []
 	_beds.clear()
@@ -347,7 +349,7 @@ static func _fits(piece: Dictionary, sites_only := false) -> bool:
 
 
 ## Try the intended location first, then widen the search in small steps.
-static func _site(i: int) -> void:
+static func _site(i: int, rescue: bool = false) -> Array[Dictionary]:
 	var key: String = SITES[i][1]
 	var place := StringName("%s_%02d" % [key, i])
 	var recipe: Array = RECIPES[key].duplicate(true)
@@ -368,10 +370,13 @@ static func _site(i: int) -> void:
 			"survey": recipe[3][0] = "grass_b" if _themes.count(key) == 1 else "flower_b"
 			# One parasol each for the cafes and the picnics. Trees shade the rest.
 			"cafe": recipe[4] = ["pot_tree", 0.2, -1.4]
-	if _themes.count(key) >= (1 if key in ONCE else 3):
-		return
+	if not rescue and _themes.count(key) >= (1 if key in ONCE else 3):
+		return []
 	var tries := 1200 if SITES[i].size() > 2 else 300
 	var reach: float = SITES[i][2] if SITES[i].size() > 2 else 23.4
+	if rescue:
+		tries = 40000
+		reach = 110.0
 	for j: int in tries:
 		var distance := reach * j / tries
 		if key in ["cafe", "lab", "workshop"]:
@@ -386,7 +391,7 @@ static func _site(i: int) -> void:
 			var size: float = part[4] if part.size() > 4 else 1.0
 			var shrink := 1.0 if j < 65 or tries > 300 else 0.84
 			var piece := _piece(part[0], at + (pos * shrink).snapped(Vector2.ONE / 1024), yaw, size * shrink, place)
-			if not _fits(piece) or not _seats_well(piece):
+			if not _fits(piece) or not _seats_well(piece) or (rescue and not _visible_site(piece)):
 				break
 			group.append(piece)
 		if group.size() != recipe.size():
@@ -397,11 +402,14 @@ static func _site(i: int) -> void:
 				break
 		if group.is_empty():
 			continue
+		if rescue:
+			return group
 		_centres.append(at)
 		_themes.append(key)
 		for piece: Dictionary in group:
 			_add(piece)
-		return
+		return group
+	return []
 
 
 ## Central differences for seating props.
@@ -548,8 +556,30 @@ static func _drift(source: Vector2, i: int, distance: float, tries: int, large: 
 
 ## Cache only the last seed, like the underlying scatter tables.
 static func layout(world_seed: int) -> Array[Dictionary]:
-	return rolled_layout(world_seed).filter(func(piece: Dictionary) -> bool:
-		return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius))
+	var visible: Array[Dictionary] = rolled_layout(world_seed).filter(_visible_site)
+	for piece: Dictionary in visible:
+		if piece.kind == &"cute_fill_bench_telescope" and String(piece.place).begins_with("stars_"):
+			_bench = piece.at
+			return visible
+	# Search again only after every other prop has settled. Keep the original roll for forage.
+	for i: int in SITES.size():
+		if SITES[i][1] == "stars":
+			var camp: Array[Dictionary] = _site(i, true)
+			if not camp.is_empty():
+				_bench = camp[0].at
+				visible.append_array(camp)
+			break
+	return visible
+
+
+static func _visible_site(piece: Dictionary) -> bool:
+	return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius)
+
+
+static func telescope(world_seed: int) -> Vector2:
+	if world_seed != _seed or not _bench.is_finite():
+		layout(world_seed)
+	return _bench
 
 
 ## Everything the seed rolls, also what the cupboard's rock now stands on, so nothing else moves.
