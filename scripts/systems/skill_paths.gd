@@ -87,3 +87,41 @@ static func restore(farm: Node) -> void:
 			farm.skill_picks.erase(who)
 		else:
 			farm.skill_picks[who] = kept
+
+
+static func reason(farm: Node, who: String, id: String, take: bool) -> String:
+	var path: Dictionary = path_for(id)
+	if path.is_empty():
+		return "Unknown step."
+	var held: Array = farm.skill_picks.get(who, [])
+	var at: int = path.steps.find(id)
+	if not take:
+		if id not in held:
+			return "You do not hold this step."
+		if at + 1 < path.steps.size() and path.steps[at + 1] in held:
+			return "Give back step %d first." % (at + 2)
+	elif id not in held:
+		if at > 0 and path.steps[at - 1] not in held:
+			return "Take step %d first." % at
+		if left(farm, who) < cost(id):
+			return "Needs %d point%s." % [cost(id), "" if cost(id) == 1 else "s"]
+	return ""
+
+
+static func choose(farm: Node, who: String, id: String, take: bool) -> String:
+	if FarmCommands.guest or (who != farm.HOST_PLAYER_ID and who not in farm.guest_ids.values()):
+		return "Only players on this farm can choose a path."
+	var problem: String = reason(farm, who, id, take)
+	var held: Array = farm.skill_picks.get(who, []).duplicate()
+	if problem != "" or (take and id in held):
+		return problem
+	if take:
+		held.append(id)
+	else:
+		held.erase(id)
+	if held.is_empty():
+		farm.skill_picks.erase(who)
+	else:
+		farm.skill_picks[who] = held
+	farm.skill_picks_changed.emit()
+	return ""

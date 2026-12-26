@@ -4979,6 +4979,14 @@ func skill_level(skill_id: String, player_id: String = "") -> int:
 	return _level_for_xp(skill_xp(skill_id, player_id))
 
 
+func take_skill_step(id: String, player_id: String) -> String:
+	return SkillPaths.choose(self, player_id, id, true)
+
+
+func return_skill_step(id: String, player_id: String) -> String:
+	return SkillPaths.choose(self, player_id, id, false)
+
+
 ## What is left of a base amount at the player's level: 1.0 at level 1, less
 ## the level's share of the effect's `full` cut, never under `floor`
 ## (data/skills.json). A converted save's floor share counts if it is larger.
@@ -5568,6 +5576,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if suit_rows.erase(player_id):
 				suits_changed.emit()
 			player_skill_xp.erase(player_id)
+			if skill_picks.erase(player_id):
+				skill_picks_changed.emit()
 			star_finds.erase(player_id)
 			star_night.get("done", {}).erase(player_id)
 			if echo_charts.erase(player_id):
