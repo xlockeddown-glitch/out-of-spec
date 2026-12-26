@@ -11,13 +11,14 @@ const HUM := preload("res://assets/sounds/place_hum.wav")
 var sound := AudioStreamPlayer.new()
 var lamps := MeshInstance3D.new()
 var thread := MeshInstance3D.new()
-var names := Label3D.new()
+var names := ZoomLabel.new()
 var hook: MeshInstance3D
 var nails: Array[MeshInstance3D] = []
 var sites: Array[Vector2] = []
 var day: int = -1
 var ids: String = ""
 var nearest: int = -1
+var _last_layout: Array = []
 var level: int = 0
 var sample_in: float = 0.0
 var tick_in: float = 0.0
@@ -45,10 +46,11 @@ func _ready() -> void:
 	var board := _stand("Board", SurveyNails.BOARD, Vector3(3.6, 2.95, 0.68), Art.board)
 	thread.transform = RoundKit.pose(Vector3(0, 1.98, 0), Art.TILT)
 	board.add_child(thread)
-	ZoomLabel.dress(names, Art.BRASS)
 	names.position = Vector3(0, 3.94, 0)
 	names.font_size = 40
 	names.pixel_size = 0.008
+	ZoomLabel.dress(names, Art.BRASS)
+	names.add_to_group(ZoomLabel.GROUP)
 	board.add_child(names)
 	for i: int in SurveyNails.COUNT:
 		var nail := RoundKit.node(self, "Nail%d" % i, "survey_nail", Art.nail)
@@ -59,7 +61,7 @@ func _ready() -> void:
 		tag.pixel_size = 0.008
 		nail.add_child(tag)
 		nails.append(nail)
-	for changed: Signal in [GameState.nails_changed, GameState.structures_changed, GameState.crops_changed,
+	for changed: Signal in [GameState.nails_changed, GameState.loadouts_changed, GameState.structures_changed, GameState.crops_changed,
 			GameState.terrain_changed, GameState.stone_changed, GameState.world_seed_changed]:
 		changed.connect(refresh)
 	GameState.farm_loaded.connect(_loaded)
@@ -113,9 +115,16 @@ func refresh() -> void:
 	day = GameClock.get_day_index()
 	var row: Dictionary = GameState.survey_rows.get(GameState.local_player_id, {})
 	ids = row.get("days", {}).get(day, "")
-	sites = SurveyNails.spots(GameState, day)
+	var layout: Array = [day, GameState.world_seed, GameState.structures, GameState.stone_pieces, GameState.dug, GameState.plantings.keys()]
+	if layout != _last_layout:
+		sites = SurveyNails.spots(GameState, day)
+		_last_layout = layout.duplicate(true)
 	sample_in = 0
 	nearest = -1
+	if ids.length() == SurveyNails.COUNT:
+		level = 0
+		lamps.hide()
+		sound.stop()
 	var step := SurveyNails.stage(GameState.survey_total)
 	thread.mesh = RoundKit.made("thread%d" % step, Art.thread.bind(step)) if step > 0 else null
 	var leaders: Array = GameState.survey_rows.keys()
@@ -146,14 +155,16 @@ func _blocked() -> bool:
 
 
 func target() -> Dictionary:
-	if not _walking() or _blocked() or asking:
+	if not _walking() or asking:
 		return {}
 	var at := ClaimCase.foot_of(GameState, GameState.local_player_id)
 	var held := CoopWalkers.finders.has(GameState.local_player_id)
+	if (nearest < 0 and at.distance_squared_to(SurveyNails.POST) > 2.8 * 2.8) or _blocked():
+		return {}
 	if at.distance_to(SurveyNails.POST) <= 2.8:
 		return {"nails": -1, "verb": "Hang up the finder" if held else "Take the finder",
 			"at": ForageView._ground(SurveyNails.POST) + Vector3.UP * 1.6, "action": &"interact"}
-	if held and nearest >= 0 and day == GameClock.get_day_index():
+	if held and nearest >= 0 and day == GameClock.get_day_index() and (pending.is_empty() or pending[0] == nearest):
 		return {"nails": nearest, "verb": DIG, "at": ForageView._ground(sites[nearest]) + Vector3.UP * 2.2, "action": &"interact"}
 	return {}
 
@@ -170,7 +181,7 @@ func use() -> void:
 			CoopWalkers.finders[who] = true
 			hook.hide()
 			sample_in = 0
-			message.emit(SurveyNails.DONE if ids.length() == 3 else "The surveyors lost their map. Five lamps mark a nail.")
+			message.emit(SurveyNails.DONE if ids.length() == 3 else "The first surveyors lost their paper. Five lamps mark a brass nail.")
 		return
 	if ClaimCase.foot_of(GameState, who).distance_to(sites[nearest]) > SurveyNails.REACH:
 		return
@@ -187,7 +198,12 @@ func _finish(answer: String) -> void:
 	var slot: int = pending[0]
 	var paid: bool = answer in ["", SurveyNails.ALREADY] or (day == pending[1] and str(slot) in ids)
 	if pending[1] != GameClock.get_day_index():
-		message.emit("Yesterday's nail counted. A new day!" if paid else NEXT)
+		if paid:
+			message.emit("Yesterday's nail counted. A new day!")
+		elif answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
+			message.emit(NEXT)
+		else:
+			message.emit("Yesterday's nail was not saved. A new day!")
 	elif paid:
 		var n := SurveyNails.number(GameState.world_seed, pending[2])
 		message.emit("Nail %d. %s" % [n, SurveyNails.NOTES[n - 1]])
@@ -230,14 +246,14 @@ func _process(delta: float) -> void:
 		lamps.hide()
 		sample_in = 0
 		return
-	var at := ClaimCase.foot_of(GameState, GameState.local_player_id)
-	lamps.position = Vector3(at.x, Terrain.height(at, GameState.dug) + 3.22, at.y)
+	var pose: Array = CoopWalkers.out[GameState.local_player_id]
+	lamps.position = CoopWalkers.spot(pose) + Vector3.UP * 3.22
 	sample_in -= delta
 	tick_in -= delta
 	if sample_in <= 0:
 		sample_in = 0.2
-		var now := sample(at)
-		if now != level or not lamps.visible:
+		var now := sample(Vector2(pose[0], pose[2]))
+		if now != level or (now > 0 and not lamps.visible):
 			level = now
 			tick_in = 0
 			sound.stop()

@@ -48,6 +48,8 @@ func test_building_moves_a_nail() -> String:
 func test_host_dig_reach_and_bad_claims() -> String:
 	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 		var sites := SurveyNails.spots(farm, 3)
+		if sites.size() != 3:
+			return "Expected three nails."
 		var before := farm.farm_to_dict()
 		var walking: Node = farm._walkers()
 		if farm.dig_survey_nail(0, 3) == "":
@@ -223,7 +225,7 @@ func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
 		return "Missing post prompt. Got %s." % [farm.verb_target()]
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames()
-	if farm.verb_target().get("verb") != "Hang up the finder" or not farm._walkers._own.model._finder.visible:
+	if farm.verb_target().get("verb") != "Hang up the finder" or farm._walkers._own.model._finder == null or not farm._walkers._own.model._finder.visible:
 		return "The finder did not reach the glove."
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_LEFT
@@ -253,6 +255,8 @@ func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
 	menu.free()
 	var lines: Array[String] = []
 	view.message.connect(func(line: String) -> void: lines.append(line))
+	if view.sites.size() != 3:
+		return "Missing sites."
 	for slot: int in 3:
 		await world._stand(view.sites[slot])
 		view._process(0.25)
@@ -326,3 +330,22 @@ func test_lost_answers_real_refusal_and_morning() -> String:
 	for node: Node in [view.sound, view.thread, view.names, view.lamps, view]:
 		node.free()
 	return problem
+
+
+func test_bounded_history_keeps_totals_and_will_not_pay_old_days() -> String:
+	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		var days: Dictionary = {}
+		for day: int in SurveyNails.HISTORY:
+			days[day] = "012"
+		farm.survey_total = days.size() * 3
+		farm.survey_rows[HOST] = {"total": farm.survey_total, "complete": days.size(), "days": days}
+		GameClock.elapsed_days = SurveyNails.HISTORY
+		ForageTests.new()._stand(farm, SurveyNails.spots(farm, GameClock.get_day_index())[0])
+		farm._walkers().finders[HOST] = true
+		if farm.dig_survey_nail(0, GameClock.get_day_index()) != "" or days.size() != SurveyNails.HISTORY or days.has(0):
+			return "Old receipts stopped new finds."
+		GameClock.elapsed_days = 0
+		if farm.farm_from_dict(farm.farm_to_dict()) != "" or farm.survey_total != SurveyNails.HISTORY * 3 + 1:
+			return "Archived totals failed after a rewind."
+		days[0] = "012"
+		return "" if SurveyNails.problem({HOST: {"total": 1, "complete": 0, "days": days}}, 1, [HOST]) != "" else "Accepted oversized history.")

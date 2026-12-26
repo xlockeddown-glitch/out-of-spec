@@ -13,6 +13,8 @@ const KEEP: String = "Leave the survey post and board standing."
 const DONE: String = "You found all three nails today."
 const ALREADY: String = "You already found that nail."
 const LIMIT: int = 1000000000
+# Retain recent receipts for retries and clock changes. Totals include older days.
+const HISTORY: int = 128
 const NOTES: Array[String] = [
 	"The map starts here. Has anyone seen it?",
 	"Level. The bubble disagrees.",
@@ -58,7 +60,7 @@ static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
 			LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
 		for origin: Vector2i in farm.structures:
 			var row: Dictionary = farm.structures[origin]
-			for cell: Vector2i in Structures.footprint(origin, row.kind, row.rot):
+			for cell: Vector2i in Structures.footprint(origin, row.kind, row.get("rot", 0)):
 				blocked[cell] = "building"
 		for cell: Vector2i in farm.stone_pieces.keys() + farm.dug.keys():
 			blocked[cell] = "works"
@@ -104,7 +106,7 @@ static func problem(rows: Variant, total: Variant, players: Array) -> String:
 		var row: Variant = rows[who]
 		if not who is String or who not in players or not row is Dictionary or row.size() != 3:
 			return "Unknown surveyor."
-		if not row.get("total") is int or not row.get("complete") is int or not row.get("days") is Dictionary or row.days.size() > 8192:
+		if not row.get("total") is int or not row.get("complete") is int or not row.get("days") is Dictionary or row.days.size() > HISTORY or row.total < 1 or row.total > LIMIT or row.complete < 0 or row.complete > row.total / COUNT:
 			return "Invalid survey record."
 		var complete: int = 0
 		var count: int = 0
@@ -117,8 +119,12 @@ static func problem(rows: Variant, total: Variant, players: Array) -> String:
 					return "Invalid nail number."
 			count += ids.length()
 			complete += int(ids.length() == COUNT)
-		remaining -= count
-		if row.total != count or row.complete != complete or count == 0 or remaining < 0:
+		remaining -= row.total
+		# Each earlier incomplete day contributed one or two. Never trust a future clock.
+		var earlier: int = row.days.keys().min() if row.days.size() == HISTORY else 0
+		var full: int = row.complete - complete
+		var loose: int = row.total - count - full * COUNT
+		if full < 0 or loose < 0 or loose > 2 * (earlier - full) or count == 0 or remaining < 0:
 			return "Invalid survey totals."
 	return ""
 
@@ -137,13 +143,20 @@ static func dig(farm: Node, slot: int, day: int, who: String) -> String:
 	var ids: String = row.days.get(day, "")
 	if str(slot) in ids:
 		return ALREADY
-	if farm.survey_total >= LIMIT or (ids.is_empty() and row.days.size() >= 8192):
+	if farm.survey_total >= LIMIT or (not farm.survey_rows.has(who) and farm.survey_rows.size() >= GameState.MAX_KNOWN_GUESTS + 1):
 		return "The survey book is full."
+	var oldest: int = row.days.keys().min() if row.days.size() == HISTORY else -1
+	if day < oldest:
+		return "That survey day has closed."
 	var sites := spots(farm, day)
+	if not walkers.is_pose(walkers.out[who]):
+		return "Stand over the nail."
 	var at := ClaimCase.foot_of(farm, who)
 	var slack: float = 0.0 if who == farm.local_player_id else CoopWalkers.AREA_SLACK_M
 	if slot >= sites.size() or not at.is_finite() or at.distance_to(sites[slot]) > REACH + slack:
 		return "Stand over the nail."
+	if oldest >= 0 and ids.is_empty():
+		row.days.erase(oldest)
 	row.days[day] = ids + str(slot)
 	row.total += 1
 	row.complete += int(ids.length() + 1 == COUNT)
