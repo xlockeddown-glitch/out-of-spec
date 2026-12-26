@@ -7,6 +7,12 @@ render_mode world_vertex_coords;
 // Means of the instance colours (sRGB), set by TunnelRock once the zone has painted them.
 uniform vec4 wall_mean : source_color = vec4(0.3, 0.28, 0.27, 1.0);
 uniform vec4 floor_mean : source_color = vec4(0.3, 0.28, 0.27, 1.0);
+// Only the Polar Caps settle snow on the warped rock. [PLACEHOLDER]
+uniform bool polar_ice = false;
+uniform vec4 cap_blue : source_color;
+uniform vec4 cap_frost : source_color;
+uniform vec4 cap_snow : source_color;
+uniform vec4 packed_snow : source_color;
 uniform bool rust_strata = false;
 uniform float flatten = 0.55;
 uniform vec4 vein_color : source_color = vec4(0.5, 0.86, 0.8, 1.0);
@@ -67,6 +73,10 @@ void vertex() {
 		w.xz += crown * vec2(sin(center.z * 1.6), cos(center.x * 1.3)) * 0.29;
 		float tilt = crown * dot(local.xz, vec2(sin(center.x), cos(center.z))) * 0.23;
 		w.y += edge > 1.5 ? min(tilt, 0.0) : tilt;
+		if (polar_ice) {
+			// Round the snow over the crown, tapering at the shoulder. [PLACEHOLDER]
+			w.y += 0.075 * crown * (1.0 - smoothstep(0.45, 1.2, length(local.xz / extent.xz)));
+		}
 		if (edge > 0.5) {
 			// Each stone of the edge lies its own way.
 			vec2 round_middle = w.xz - center.xz;
@@ -99,6 +109,9 @@ void fragment() {
 	vec4 fine = texture(relief, vec2(world_at.z, -world_at.x) / 3.7 + 0.37);
 	vec2 slope = (broad.rg * 2.0 - 1.0) + 0.35 * vec2(-(fine.g * 2.0 - 1.0), fine.r * 2.0 - 1.0);
 	float dents = ground * COLOR.a * relief_deep;
+	if (polar_ice) {
+		dents *= 0.18;
+	}
 	way = normalize(way - vec3(slope.x, 0.0, slope.y) * dents);
 	NORMAL = normalize((VIEW_MATRIX * vec4(way, 0.0)).xyz);
 	vec3 mean = mix(floor_mean.rgb, wall_mean.rgb, wall);
@@ -141,6 +154,19 @@ void fragment() {
 	ALBEDO = rock * tint.rgb;
 	EMISSION = vein_color.rgb * vein * 0.03;
 	ROUGHNESS = roughness_value;
+	if (polar_ice) {
+		// Blue at the foot, with a pale seam just under the snowy lip. [PLACEHOLDER]
+		float h = world_at.y + 0.32 * (mottle - 0.5);
+		vec3 ice = mix(cap_blue.rgb, cap_frost.rgb, smoothstep(0.1, 3.2, h));
+		float seam = smoothstep(0.8, 0.98, band) * 0.22;
+		ice = mix(ice, cap_frost.rgb, seam) * (0.84 + 0.24 * mottle);
+		float snow = smoothstep(0.42, 0.76, facing.y + 0.28 * (mottle - 0.5));
+		vec3 crust = mix(ice, cap_snow.rgb, snow);
+		vec3 snow_floor = mix(rock, packed_snow.rgb, 0.53) * (0.91 + 0.09 * broad.b);
+		ALBEDO = mix(snow_floor, crust, max(wall, 1.0 - ground));
+		EMISSION = vec3(0.0);
+		ROUGHNESS = mix(0.34, 0.94, max(snow, ground));
+	}
 	if (edge > 0.5 && lost_m > 0.0) {
 		float deep = clamp((0.15 - world_at.y + 0.5 * (mottle - 0.5)) / lost_m, 0.0, 1.0);
 		float lost = smoothstep(0.25, 1.0, deep);

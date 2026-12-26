@@ -192,7 +192,7 @@ func _ready() -> void:
 		_haul_rows[place] = row
 	var crate: VBoxContainer = FieldPanel.card(content, 8)
 	_crate_card = crate.get_parent() as Control
-	_larder_export_button = _crate_key(crate, "[PLACEHOLDER] Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS), "LarderExport", _on_larder_export)
+	_larder_export_button = _crate_key(crate, "Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS), "LarderExport", _on_larder_export)
 	_larder_export_button.hide()
 	_seal_button = _crate_key(crate, OrangeSeal.line("ui_button"), "SealCrate", _on_seal_open)
 	_seal_button.hide()

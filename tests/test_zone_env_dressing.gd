@@ -38,7 +38,7 @@ func test_every_env_kind_has_a_model_and_recipe() -> String:
 		if String(kind).begins_with("env_") and not kind in EnvScatter.ALLOWED_MODELS:
 			return "%s is not an env model" % kind
 		var recipe: Array = ZoneScatter.RECIPES[kind]
-		if recipe.size() < 4 or not ResourceLoader.exists(recipe[3]):
+		if recipe.size() < 4 or not ResourceLoader.exists(CuteLook.model_path(recipe[3])):
 			return "%s has no model file" % kind
 		ZoneScatter.reset()
 		if ZoneScatter._model_mesh(kind, recipe[3]) == null:

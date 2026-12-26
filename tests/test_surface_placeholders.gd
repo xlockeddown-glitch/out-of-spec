@@ -244,9 +244,9 @@ func test_every_model_file_exists() -> String:
 	files.append_array(["plateau_weather_mast", "env_old_lander_debris", "sub_sump_cistern",
 		"water_cistern", "twin_column_air_dryer", "woodlands_generator", "city_farm_pumping_engine"])
 	for file: String in files:
-		if not ResourceLoader.exists("res://assets/voxels/%s.glb" % file):
+		if not ResourceLoader.exists("res://assets/voxels_cute/%s.glb" % file):
 			return "missing model %s.glb" % file
-	if not ResourceLoader.exists(OreFissure.MODEL_PATH):
+	if not ResourceLoader.exists("res://assets/voxels_cute/" + OreFissure.MODEL_PATH.get_file()):
 		return "missing the fissure model"
 	return ""
 

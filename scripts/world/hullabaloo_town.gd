@@ -925,13 +925,44 @@ func _mars() -> void:
 	mars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(mars.mesh as SphereMesh).radial_segments = 64
 	(mars.mesh as SphereMesh).rings = 32
-	# What faces the camera: its up line, and its near side.
+	# The camera never turns and Mars casts no shadow. Keep the original front and silhouette.
+	var arrays := mars.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var front := PackedInt32Array()
+	var toward := Vector3.BACK.rotated(Vector3.RIGHT, deg_to_rad(-35.264))
+	for i: int in range(0, indices.size(), 3):
+		var a := vertices[indices[i]]
+		var b := vertices[indices[i + 1]]
+		var c := vertices[indices[i + 2]]
+		var normal := (c - a).cross(b - a)
+		if normal.normalized().dot(toward) >= -0.01:
+			front.append(indices[i])
+			front.append(indices[i + 1])
+			front.append(indices[i + 2])
+	arrays[Mesh.ARRAY_INDEX] = front
+	var visible_side := ArrayMesh.new()
+	visible_side.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mars.mesh = visible_side
+	# The four ovals share one coat of paint.
 	var face := Node3D.new()
 	face.position = at
 	face.rotation_degrees.x = -35.264
 	add_child(face)
+	var fan := SurfaceTool.new()
+	fan.begin(Mesh.PRIMITIVE_TRIANGLES)
+	fan.set_normal(Vector3.BACK)
 	for mark: Array in [[Vector2(-1.6, 0.6), Vector2(2.6, 0.5), RUST], [Vector2(1.8, -0.4), Vector2(2.0, 0.42), RUST], [Vector2(0.4, 2.2), Vector2(1.5, 0.3), RUST],
 			[Vector2(0.0, 4.55), Vector2(2.4, 0.62), CREAM]]:
-		var part: MeshInstance3D = _flat(_oval(mark[1]), Vector3(mark[0].x, mark[0].y, 6.0), mark[2], face)
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fan.set_color(mark[2])
+		var oval := _oval(mark[1])
+		for i: int in oval.size() - 1:
+			for point: Vector2 in [Vector2.ZERO, oval[i + 1], oval[i]]:
+				var p: Vector2 = mark[0] + point
+				fan.add_vertex(Vector3(p.x, p.y, 6))
+	var part := _add(fan.commit(), Vector3.ZERO, Color.WHITE, face)
+	var ink := paint(Color.WHITE).duplicate() as StandardMaterial3D
+	ink.vertex_color_use_as_albedo = true
+	ink.vertex_color_is_srgb = true
+	part.material_override = ink
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

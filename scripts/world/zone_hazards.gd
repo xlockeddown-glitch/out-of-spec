@@ -55,7 +55,7 @@ const WORDS: Dictionary = {
 	"hot": "VENT: hot. It cools in %d min. Wait, or go round.",
 	"warm": "VENT: cool, but it heats in %d min. Pass now.",
 	"cool": "VENT: cool for %d min. Pass now.",
-	"spoiled": "VENT: it was hot for a moment while the rover was in it, so that pass did not count [PLACEHOLDER]. Try again on its cool half.",
+	"spoiled": "VENT: it was hot for a moment while the rover was in it, so that pass did not count. Try again on its cool half.",
 	"struck": "HEAT: the vent's blast reached the pack. The rover's instruments drift ×2 until this trip is over. The lab checks them as found.",
 }
 

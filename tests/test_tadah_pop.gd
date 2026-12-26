@@ -547,9 +547,9 @@ func _points(piece: GeometryInstance3D, top: Node = null) -> PackedVector3Array:
 		up = up.get_parent()
 	var faces: PackedVector3Array = _mesh(piece).get_faces()
 	if piece is MultiMeshInstance3D:
-		# The town's own list, or the field's: without a screen a MultiMesh forgets where its copies stand.
+		# The town, land and field each keep a list. Without a screen a MultiMesh forgets where its copies stand.
 		var body: Node = piece.get_parent()
-		var places: Array = body.crowds[String(piece.name)] if body is HullabalooTown \
+		var places: Array = body.crowds[String(piece.name)] if body is HullabalooTown or body is HullabalooLand \
 				else (body.get_parent() as Footnotes).copies[String(body.name)]
 		for place: Transform3D in places:
 			all.append_array(at * place * faces)

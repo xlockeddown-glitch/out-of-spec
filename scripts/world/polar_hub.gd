@@ -53,6 +53,9 @@ func _build_zone() -> void:
 		PolarCrawl.build_hub_hatch(_decor)
 		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
 	_add_scatter()
+	var trail := _rover.get_parent().get_node("ZoneTrail") as MultiMeshInstance3D
+	PolarLook.add_floor(_decor, _built_depth, ZoneDepth.local_layout if _below else {},
+			GameState.world_seed, _built_day, trail.get_meta(ZoneTrail.PLACED_META))
 
 
 ## The spiral's dressing: ice spires in the troughs, two stacks of layered ice, the core rack at

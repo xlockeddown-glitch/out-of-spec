@@ -57,7 +57,7 @@ const HARVEST_NOT_DUE: String = "The first Larder harvest is due on day %s."
 const ALREADY_HARVESTED: String = "The first Larder harvest has already been collected."
 const NEED_HARVEST: String = "Collect the first Larder harvest at the landing pad first."
 const ALREADY_EXPORTED: String = "The first Larder export has already launched."
-const HARVESTED: String = "[PLACEHOLDER] LIN: First Larder harvest crate is off the pad — certified Orbital Silk-Spinner silk, ready to ship with the crops."
+const HARVESTED: String = "LIN: The first Larder harvest crate is off the pad. Certified Orbital Silk-Spinner silk, ready to ship with the crops."
 
 
 static func bulkhead_open(quest_on_books: bool, crate: String) -> bool:
