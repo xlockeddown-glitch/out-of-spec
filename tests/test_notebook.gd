@@ -80,7 +80,7 @@ func _find_one_of_each(farm: Node, player: String) -> void:
 func test_a_new_farm_is_all_question_marks() -> String:
 	return await _on_a_new_farm(func() -> String:
 		# A farm starts with the spider in the dome and the recipes of Cooking level 1.
-		var starts: Dictionary = { Notebook.SPIDERS: 1, Notebook.RECIPES: 0, Notebook.STORY: 1 }
+		var starts: Dictionary = { Notebook.SPIDERS: 1, Notebook.RECIPES: 0, Notebook.STORY: 1, Notebook.COLONY: 1 }
 		for id: String in Cooking.recipe_ids():
 			if Cooking.is_known(GameState, ME, id):
 				starts[Notebook.RECIPES] += 1
