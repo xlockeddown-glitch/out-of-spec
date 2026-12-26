@@ -247,7 +247,7 @@ func reload_all() -> bool:
 		var records: Array = character["quests"]
 		_section_index(&"quests", "quests").merge(_index_records("quests/" + npc_id, records, RECORD_SECTIONS[&"quests"]["quests"]))
 		_raw[&"quests"]["quests"].append_array(records)
-	ShowAndTell.catalog = ShowAndTell.entries(GameState, "", true)
+	ShowAndTell.catalog = ShowAndTell.static_catalog()
 	var show_issue: String = ShowAndTell.problem(get_raw(ShowAndTell.TABLE))
 	if show_issue != "":
 		all_ok = _fail(ShowAndTell.TABLE, show_issue)

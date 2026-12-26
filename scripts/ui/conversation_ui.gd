@@ -302,6 +302,8 @@ func _show_gifts(open: bool) -> String:
 
 
 func _pick_show(open: bool) -> String:
+	if open and not _picking_show:
+		_hold_sticks()
 	_picking_show = open
 	_show_focus = BACK if open else SHOW
 	return ""
@@ -639,7 +641,7 @@ func _input(event: InputEvent) -> void:
 		if index >= 0 and index < mini(_choices.size(), 9) and not _busy:
 			_choices[index].pressed.emit()
 			return
-	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
+	if event is InputEventJoypadMotion and _picking_show and not _fresh_push(event as InputEventJoypadMotion):
 		return
 	var direction: int = 0
 	if event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
@@ -654,16 +656,36 @@ func _input(event: InputEvent) -> void:
 		(focused as Button).pressed.emit()
 
 
-## A stick sends many events for one push. Only the first one moves the focus.
+## A stick sends many events for one push. In the show list only the first one moves the focus.
 func _fresh_push(motion: InputEventJoypadMotion) -> bool:
-	var held: int = _pushed.get(motion.axis, 0)
+	var stick: int = _stick_key(motion.device, motion.axis)
+	var held: int = _pushed.get(stick, 0)
 	var way: int = held
 	if absf(motion.axis_value) < DialUI.STICK_REST:
 		way = 0
-	elif absf(motion.axis_value) >= DialUI.STICK_PUSH:
-		way = signi(int(signf(motion.axis_value)))
-	_pushed[motion.axis] = way
+	elif absf(motion.axis_value) >= _push_at():
+		way = 1 if motion.axis_value > 0.0 else -1
+	_pushed[stick] = way
 	return way != 0 and way != held
+
+
+## A push counts from where the ui actions fire, so nothing between the two is lost.
+func _push_at() -> float:
+	return minf(InputMap.action_get_deadzone(&"ui_up"), InputMap.action_get_deadzone(&"ui_down"))
+
+
+func _stick_key(device: int, axis: int) -> int:
+	return device * 16 + axis
+
+
+## A stick already held when the list opens is not a new push.
+func _hold_sticks() -> void:
+	_pushed.clear()
+	for device: int in 16:
+		for axis: int in 4:
+			var value: float = Input.get_joy_axis(device, axis as JoyAxis)
+			if absf(value) >= _push_at():
+				_pushed[_stick_key(device, axis)] = 1 if value > 0.0 else -1
 
 
 func _unhandled_input(_event: InputEvent) -> void:

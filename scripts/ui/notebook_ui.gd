@@ -46,6 +46,7 @@ const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 
 static var _hand: Font
 
 var _page: StringName = Notebook.FISH
+var _marks: Dictionary = {}  # The favorite marks drawn on the open page.
 ## Which sheet of the page is open, from 0. Each shows two leaves, left and right.
 var _sheet: int = 0
 var _sheets: int = 1
@@ -146,8 +147,10 @@ func _ready() -> void:
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
 			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
-			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.forage_changed, GameState.socks_changed, GameState.npc_moods_changed]:
+			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.forage_changed, GameState.socks_changed]:
 		changed.connect(_on_changed)
+	# Talk, gifts and moods change often; only a new favorite mark on this page changes the book.
+	GameState.npc_moods_changed.connect(_on_moods_changed)
 	# Both carry an argument this page does not read.
 	GameState.walk_areas_changed.connect(_on_changed.unbind(1))
 	GameState.credibility_changed.connect(_on_changed.unbind(1))
@@ -395,6 +398,11 @@ func _on_changed() -> void:
 		_rebuild.call_deferred()
 
 
+func _on_moods_changed() -> void:
+	if visible and ShowAndTell.favorites(_page, GameState, GameState.local_player_id) != _marks:
+		_on_changed()
+
+
 func _rebuild() -> void:
 	_dirty = false
 	if visible:
@@ -430,6 +438,7 @@ func _refresh() -> void:
 		child.queue_free()
 	_rows.clear()
 	var sections: Array[Dictionary] = Notebook.sections(_page, GameState, GameState.local_player_id)
+	_marks = ShowAndTell.favorites(_page, GameState, GameState.local_player_id)
 	var all: Array[int] = Notebook.tally(sections)
 	_found.text = FOUND_LINE % [SP811.integer(all[0]), SP811.integer(all[1])]
 	_stamp.visible = all[1] > 0 and all[0] == all[1]
@@ -547,6 +556,7 @@ func _row_node(row: Dictionary, sticker: StringName) -> Panel:
 	line.add_child(name_label)
 	if row.has("favorite"):
 		var note: Label = _words(row.favorite, STAMP_INK, 20)
+		note.name = &"Favorite"
 		note.position = Vector2(ROW_SIZE.x - note.get_minimum_size().x - 6, 6)
 		line.add_child(note)
 	# The words go in last: a label that had them before it wraps keeps their one-line width.

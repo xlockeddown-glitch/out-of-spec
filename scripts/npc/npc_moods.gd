@@ -725,13 +725,14 @@ static func bonds_problem(raw: Variant) -> String:
 			if issue != "":
 				return "npc_bonds/%s/%s: %s" % [who, npc_id, issue]
 			var shown: Variant = own.get("shown", {})
-			if not shown is Dictionary or shown.size() > ShowAndTell.catalog.size() or not _stamps(shown):
+			if not shown is Dictionary or shown.size() > ShowAndTell.MAX_SHOWN or not _stamps(shown):
 				return "npc_bonds/%s/%s has invalid shown history" % [who, npc_id]
 			var days: Dictionary = {}
 			for key: String in shown:
 				var day: int = int(shown[key])
-				if not ShowAndTell.catalog.has(key) or days.has(day):
-					return "npc_bonds/%s/%s has an unknown shown entry or repeated day" % [who, npc_id]
+				# Shape only: a key the data no longer has must not cost anyone their save.
+				if not ShowAndTell.key_shaped(key) or days.has(day):
+					return "npc_bonds/%s/%s has a malformed shown entry or repeated day" % [who, npc_id]
 				days[day] = true
 			if not _whole(own["friendship"], 0, 100) or not _whole(own["day"], -1, 2147483647) or not _whole(own["gained"], 0, MAX_GAIN):
 				return "npc_bonds/%s/%s has invalid friendship, day or gained" % [who, npc_id]

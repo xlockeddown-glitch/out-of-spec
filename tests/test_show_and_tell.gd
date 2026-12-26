@@ -3,6 +3,7 @@ extends "res://tests/coop_farm.gd"
 const State := preload("res://tests/test_planboard_kestrel_ui.gd")
 const Book := preload("res://tests/test_notebook.gd")
 const Sizes := preload("res://tests/test_text_size.gd")
+const Talks := preload("res://tests/test_conversation_ui.gd")
 const ME: String = "player_1"
 const OTHER: String = "player_2"
 const SPIDER: String = "tarantulas:curlyhair"
@@ -19,7 +20,11 @@ func test_words() -> String:
 	var problem: String = ShowAndTell.problem(raw)
 	if problem != "":
 		return problem
+	var spare: Array = ShowAndTell.catalog.keys().filter(func(key: String) -> bool: return not raw.bram.things.has(key) and key != raw.bram.favorite).slice(0, 3)
 	for change: Callable in [
+		func(d: Dictionary) -> void: for key: String in d.bram.things.keys().slice(3): d.bram.things.erase(key),
+		func(d: Dictionary) -> void: for key: String in spare: d.bram.things[key] = "Hello.",
+		func(d: Dictionary) -> void: d.bram.things.erase(d.bram.things.keys()[0]); d.bram.things[d.bram.favorite] = "Hello.",
 		func(d: Dictionary) -> void: d["nobody"] = d.bram,
 		func(d: Dictionary) -> void: d.erase("lin"),
 		func(d: Dictionary) -> void: d.bram.erase("fish"),
@@ -47,9 +52,7 @@ func test_unshown_first() -> String:
 		GameState.npc_bonds.clear()
 		_catch(GameState, OTHER)
 		GameState.shopping_lists.assign(["plant", "soup", "guest", "dog", "ladder"])
-		var started: int = Time.get_ticks_usec()
 		var first: Array = ShowAndTell.choices(GameState, "bram", ME).keys()
-		print("Notebook choices took %s µs" % SP811.integer(Time.get_ticks_usec() - started))
 		if first.size() != 4 or first != ShowAndTell.choices(GameState, "bram", ME).keys():
 			return "The list changed on reopening."
 		GameClock.elapsed_days += 1
@@ -68,7 +71,27 @@ func test_unshown_first() -> String:
 			GameClock.elapsed_days += 1
 		GameState.shopping_lists.assign(["plant"])
 		own.shown = {SPIDER: 0}
-		return "" if ShowAndTell.choices(GameState, "bram", ME).keys() == ["colony:plant", SPIDER] else "Repeat must come last.")
+		if ShowAndTell.choices(GameState, "bram", ME).keys() != ["colony:plant", SPIDER]:
+			return "Repeat must come last."
+		# A fish and an animal that are new must come before every repeat.
+		_catch(GameState, ME)
+		GameState.player_pets[ME] = {"owned": {"hen": "tame"}, "active": "", "help": false, "days": {}}
+		var found: Dictionary = ShowAndTell.entries(GameState, ME)
+		var animal: String = (found.keys().filter(func(key: String) -> bool: return key.begins_with("animals:")) + [""])[0]
+		if not found.has(CLAW) or animal == "" or not found.has(SPIDER) or found.size() < 5:
+			return "Setup: a fish, an animal, a spider and more should be found."
+		own.shown = {}
+		for key: String in found:
+			if key != CLAW and key != animal:
+				own.shown[key] = own.shown.size() + 1
+		var want: Array = [animal, CLAW]
+		want.sort()
+		var fresh: Array = ShowAndTell.choices(GameState, "bram", ME).keys()
+		var head: Array = fresh.slice(0, 2)
+		head.sort()
+		if head != want or fresh.size() != 4:
+			return "Unshown fish and animal must come first: " + str(fresh)
+		return "")
 
 
 func test_host_checks_notebook() -> String:
@@ -127,8 +150,8 @@ func test_history_load() -> String:
 		if GameState.farm_from_dict(save) != "" or not GameState.npc_bonds[ME].bram.shown[SPIDER] is int:
 			return "Lost day zero on load."
 		var huge: Dictionary = {}
-		for i: int in ShowAndTell.catalog.size() + 1:
-			huge[str(i)] = i
+		for i: int in ShowAndTell.MAX_SHOWN + 1:
+			huge["fish:k%d" % i] = i
 		for value: Variant in [huge, [], null, {"unknown": 1}, {SPIDER: -1}, {SPIDER: 1.5}, {SPIDER: true}, {SPIDER: 0, CLAW: 0}]:
 			save.npc_bonds[ME].bram.shown = value
 			if not GameState.farm_from_dict(save).contains("shown") or GameState.npc_bonds[ME].bram.shown != {SPIDER: 0}:
@@ -313,12 +336,24 @@ func test_story_day_leave_and_load() -> String:
 
 
 func test_all_lines_fit() -> String:
-	return await State.new()._with_state(func() -> String: return await Sizes.new()._at(Sizes.LARGEST, _fit))
+	return await State.new()._with_state(func() -> String:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var old_scale: Vector2i = root.content_scale_size
+		var old_window: Vector2i = root.size
+		root.content_scale_size = Vector2i(1280, 720)
+		root.size = Vector2i(1280, 720)
+		var issue: String = await Sizes.new()._at(Sizes.LARGEST, _fit)
+		root.content_scale_size = old_scale
+		root.size = old_window
+		return issue)
 
 
 func _fit() -> String:
 	var talk: ConversationUI = _talk("bram")
-	var book := NotebookUI.new()
+	var book: NotebookUI = NotebookUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(book)
+	book.open()
+	var issues: Array[String] = []
 	var rows: Array[Control] = []
 	for npc: String in NpcMoods.IDS:
 		var words: Dictionary = DataManager.get_value(ShowAndTell.TABLE, npc)
@@ -338,19 +373,265 @@ func _fit() -> String:
 		else:
 			item.name = DataManager.get_value(&"animals", "meetings/" + item.id + "/name")
 		var row: Control = book._row_node(item, &"fish")
-		talk.add_child(row)
+		book._leaves.add_child(row)
 		rows.append(row)
 	await Sizes.new()._frames()
-	var issue: String = Sizes.new()._outside(talk)
+	var outside: String = Sizes.new()._outside(talk)
+	if outside != "":
+		issues.append(outside)
 	var scroll := talk._rows.get_parent() as ScrollContainer
 	for label: Label in talk._rows.find_children("*", "Label", false, false):
 		scroll.ensure_control_visible(label)
 		if label.size.y < label.get_minimum_size().y or not scroll.get_global_rect().grow(1).encloses(label.get_global_rect()):
-			issue = "Clipped " + label.text
+			issues.append("Clipped " + label.text)
 	for row: Control in rows:
-		var note := row.get_child(2) as Label
-		if note.name == &"Text" or note.position.x < (row.get_node("Name") as Label).get_rect().end.x or note.get_rect().end.x > row.size.x:
-			issue = "Overlapping note " + note.text
+		var note := row.get_node_or_null("Favorite") as Label
+		var name_label := row.get_node("Name") as Label
+		if note == null:
+			issues.append("No favorite label on " + name_label.text)
+			continue
+		if note.position.x < name_label.get_rect().end.x or note.get_rect().end.x > row.size.x:
+			issues.append("Overlapping note " + note.text)
+		if note.size.y < note.get_minimum_size().y or note.get_rect().end.y > row.size.y or name_label.get_rect().end.y > row.size.y:
+			issues.append("Clipped row " + name_label.text)
 	book.free()
 	talk.free()
-	return issue
+	return "\n".join(issues)
+
+
+func test_shape_only_history() -> String:
+	return await State.new()._with_state(func() -> String:
+		var odd: String = "tarantulas:mexican_redknee"
+		GameState.dome_species_id = &"mexican_redknee"
+		if ShowAndTell.catalog.has(odd) or ShowAndTell.entries(GameState, ME).get(odd, "") == "":
+			return "Setup: the spider must be found but not in the catalog."
+		if GameState.npc_show("bram", odd, ME) != "":
+			return "A found spider outside the catalog could not be shown."
+		var save: Dictionary = GameState.farm_to_dict()
+		save.npc_bonds = JSON.parse_string(JSON.stringify(save.npc_bonds))
+		if GameState.farm_from_dict(save) != "" or not GameState.npc_bonds[ME].bram.shown.has(odd):
+			return "That show did not survive a save."
+		var own: Dictionary = NpcMoods.bond(GameState, "bram", ME)
+		var words: Dictionary = DataManager.get_value(ShowAndTell.TABLE, "bram")
+		if ShowAndTell.reply("bram", odd, own) != words.remember:
+			return "A repeat of a key outside the catalog must get the repeat line."
+		var many: Dictionary = {}
+		for i: int in ShowAndTell.MAX_SHOWN:
+			many["fish:k%d" % i] = i
+		for good: Dictionary in [{"fish:gone_fish": 0}, {SPIDER: 0.0}, {"animals:" + "x".repeat(ShowAndTell.MAX_KEY - 8): 3}, many]:
+			save.npc_bonds[ME].bram.shown = good
+			if GameState.farm_from_dict(save) != "" or GameState.npc_bonds[ME].bram.shown.size() != good.size():
+				return "A well-formed history was refused: " + str(good.keys().slice(0, 1))
+			ShowAndTell.choices(GameState, "bram", ME)
+			ShowAndTell.available(GameState, "bram", "player_1")
+			Book.new()._rows(Notebook.FISH)
+			if ShowAndTell.reply("bram", "fish:gone_fish", GameState.npc_bonds[ME].bram) == "" or ShowAndTell.shown_today(GameState.npc_bonds[ME].bram) == null:
+				return "Unknown keys were not read safely."
+		var bad_keys: Array = ["nopage:x", "fish", "fish:", ":x", "fish:a:b", "x".repeat(70), "fish:" + "x".repeat(ShowAndTell.MAX_KEY), " "]
+		for key: String in bad_keys:
+			save.npc_bonds[ME].bram.shown = {key: 0}
+			if not GameState.farm_from_dict(save).contains("shown"):
+				return "A malformed key was accepted: " + key
+		many["fish:one_more"] = -1
+		many["fish:one_more"] = ShowAndTell.MAX_SHOWN
+		for bad: Dictionary in [many, {SPIDER: 0.0, CLAW: 0}, {SPIDER: 4, CLAW: 4.0}]:
+			save.npc_bonds[ME].bram.shown = bad
+			if not GameState.farm_from_dict(save).contains("shown"):
+				return "Too many entries or a repeated day was accepted."
+		GameState.dome_species_id = &"curlyhair"
+		return "")
+
+
+func test_catalog_comes_from_the_data() -> String:
+	return await State.new()._with_state(func() -> String:
+		var before: Dictionary = ShowAndTell.catalog.duplicate()
+		if not before.has(SPIDER) or not before.has(CLAW) or before.size() > ShowAndTell.MAX_SHOWN or before.has("tarantulas:mexican_redknee"):
+			return "The catalog is missing or too big."
+		for species: StringName in [&"", &"mexican_redknee", &"brazilian_black", &"cobalt_sentinel"]:
+			GameState.dome_species_id = species
+			if not DataManager.reload_all() or ShowAndTell.catalog != before:
+				GameState.dome_species_id = &"curlyhair"
+				return "The catalog followed the farm's spider: '%s'." % species
+		GameState.dome_species_id = &"curlyhair"
+		return "")
+
+
+## A walker on foot or a passenger gets the same answer from the real command path as a driver.
+func test_guest_on_foot_and_riding() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var walkers: Node = _host_end.commands.walkers
+		for link: Dictionary in _host_end._links.values():
+			link.tokens = float(CoopSession.BURST)
+		_catch(farm, who)
+		walkers.out[who] = [2.0, 0.0, 0.0, 0.0, 0.0]
+		var on_foot: String = _works(guest, &"npc_show", ["bram", CLAW])
+		if on_foot.contains(CoopWalkers.REFUSAL) or on_foot != "":
+			return "A guest on foot could not show: " + on_foot
+		walkers.out.erase(who)
+		walkers.riding[who] = farm.ROVER
+		var riding: String = _works(guest, &"npc_show", ["bram", SPIDER])
+		if riding.contains(CoopWalkers.RIDING_REFUSAL) or riding == "":
+			return "A passenger was turned away or paid twice: " + riding
+		walkers.riding.erase(who)
+		return "")
+
+
+func _held(view: Viewport, device: int, value: float) -> void:
+	var stick := InputEventJoypadMotion.new()
+	stick.device = device
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = value
+	view.push_input(stick)
+
+
+func _at(talk: ConversationUI) -> int:
+	return talk._stops.find(talk.get_viewport().gui_get_focus_owner())
+
+
+func test_stick_in_the_show_list_only() -> String:
+	return await State.new()._with_state(func() -> String:
+		var helper := State.new()
+		var sizes := Sizes.new()
+		GameState.npc_moods.bram = {"mood": "cheerful", "strength": 40, "reason": "Test", "fired": {}}
+		_catch(GameState, ME)
+		NpcMoods.bond(GameState, "bram", ME, true).friendship = 2
+		GameState.harvest_bin.assign([{"crop_id": "bubble_pods", "in_spec": true}])
+		var errors: Array[String] = []
+		var talk: ConversationUI = _talk("bram")
+		var view: Viewport = talk.get_viewport()
+		var gift: Button = talk._stops.filter(func(b: Button) -> bool: return b.text.contains("Give a gift"))[0]
+		gift.pressed.emit()
+		await sizes._frames()
+		var start: int = _at(talk)
+		for value: float in [-0.8, -0.9]:
+			_held(view, 0, value)
+		if talk._stops.size() < 3 or _at(talk) != posmod(start - 2, talk._stops.size()):
+			errors.append("The gift list must still move on every stick event.")
+		talk.free()
+		talk = _talk("bram")
+		helper._find_button(talk, SHOW).pressed.emit()
+		await sizes._frames()
+		var size: int = talk._stops.size()
+		start = _at(talk)
+		for value: float in [-0.55, -0.55, -0.58, 0.0]:
+			_held(view, 0, value)
+		if size < 4 or _at(talk) != posmod(start - 1, size):
+			errors.append("A tilt between 0.5 and 0.6 should move once.")
+		start = _at(talk)
+		_held(view, 0, -0.8)
+		_held(view, 1, -0.8)
+		if _at(talk) != posmod(start - 2, size):
+			errors.append("Two sticks must each move once.")
+		talk.free()
+		_held(view, 0, 0.0)
+		_held(view, 1, 0.0)
+		# A stick already held when the list opens does nothing until it is let go.
+		var hold := InputEventJoypadMotion.new()
+		hold.axis = JOY_AXIS_LEFT_Y
+		hold.axis_value = -1.0
+		Input.parse_input_event(hold)
+		talk = _talk("bram")
+		helper._find_button(talk, SHOW).pressed.emit()
+		await sizes._frames()
+		start = _at(talk)
+		_held(view, 0, -1.0)
+		if _at(talk) != start:
+			errors.append("A stick held as the list opened moved the focus.")
+		_held(view, 0, 0.0)
+		_held(view, 0, -1.0)
+		if _at(talk) != posmod(start - 1, talk._stops.size()):
+			errors.append("A fresh push after letting go must move.")
+		hold.axis_value = 0.0
+		Input.parse_input_event(hold)
+		talk.free()
+		return "\n".join(errors))
+
+
+func test_closing_with_a_reply_pending() -> String:
+	return await State.new()._with_state(func() -> String:
+		var helper := State.new()
+		var sizes := Sizes.new()
+		_catch(GameState, ME)
+		var remote_before: Callable = FarmCommands.remote
+		FarmCommands.remote = func(_action: StringName, _arguments: Array) -> String:
+			await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
+			return ""
+		FarmCommands.guest = true
+		var talk: ConversationUI = _talk("bram")
+		helper._find_button(talk, SHOW).pressed.emit()
+		await sizes._frames()
+		talk._choices[0].pressed.emit()
+		var pending: bool = talk._busy
+		talk.close()
+		await (Engine.get_main_loop() as SceneTree).create_timer(0.6).timeout
+		FarmCommands.remote = remote_before
+		FarmCommands.guest = false
+		if not pending:
+			return "Setup: the reply never waited."
+		if is_instance_valid(talk) or (Engine.get_main_loop() as SceneTree).get_first_node_in_group(ConversationUI.GROUP) != null:
+			return "The talk stayed open after closing."
+		return "")
+
+
+func test_lin_leaves_during_the_list_and_the_reply() -> String:
+	return await State.new()._with_state(func() -> String:
+		var helper := State.new()
+		var errors: Array[String] = []
+		for reading: bool in [false, true]:
+			var setup: Dictionary = Talks.new()._lin_in_dome(false, false)
+			var tree: SceneTree = setup["tree"]
+			var holder: Node = setup["holder"]
+			ConversationUI.open_for(holder, "lin")
+			await tree.process_frame
+			var talk := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if talk == null or helper._find_button(talk, SHOW) == null:
+				errors.append("Lin's talk had no show (reading %s)." % reading)
+				holder.free()
+				continue
+			helper._find_button(talk, SHOW).pressed.emit()
+			await tree.process_frame
+			if reading:
+				talk._choices[0].pressed.emit()
+				await tree.process_frame
+				await tree.process_frame
+			var said: String = talk._reply
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+			await tree.process_frame
+			await tree.process_frame
+			if not talk._left_dome or talk._picking_show or talk._stops != [talk._close_button] or helper._find_button(talk, "Never mind") != null:
+				errors.append("Only Close should remain once Lin left (reading %s)." % reading)
+			elif reading and (said == "" or not Talks.new()._labels_text(talk).contains(said)):
+				errors.append("Her reply was lost when she left.")
+			elif tree.root.gui_get_focus_owner() != talk._close_button:
+				errors.append("Close should hold the focus (reading %s)." % reading)
+			talk.free()
+			holder.free()
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 7.0)
+		return "\n".join(errors))
+
+
+func test_notebook_marks_only_when_a_favorite_changes() -> String:
+	return await Book.new()._on_a_new_farm(func() -> String:
+		var book := NotebookUI.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(book)
+		book.open()
+		book._select(Notebook.FISH)
+		await Sizes.new()._frames()
+		_catch(GameState, ME)
+		book._refresh()
+		var first: Node = book._leaves.get_child(0)
+		GameState.npc_moods_changed.emit()
+		await Sizes.new()._frames()
+		if book._leaves.get_child(0) != first:
+			book.free()
+			return "A mood change rebuilt a page with no new favorite."
+		NpcMoods.bond(GameState, "bram", ME, true).shown = {CLAW: 0}
+		GameState.npc_moods_changed.emit()
+		await Sizes.new()._frames()
+		var marks: Array = book._leaves.find_children("Favorite", "Label", true, false)
+		var problem: String = ""
+		if book._leaves.get_child(0) == first or marks.size() != 1 or (marks[0] as Label).text != "Bram's favorite":
+			problem = "A new favorite did not reach the open page."
+		book.free()
+		return problem)
