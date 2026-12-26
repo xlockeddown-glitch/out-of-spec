@@ -136,3 +136,23 @@ func _visit(farm: State) -> String:
 		return "Lost a cave visit on load."
 	GameClock.elapsed_days += 1
 	return "" if farm.farm_to_dict().animals_met.is_empty() and not farm.met_today(m.id, HOST) else "Yesterday survived."
+
+
+func test_seven_notebook_rows() -> String:
+	var farm: State = State.new()
+	farm.build_registry()
+	var hidden := Notebook._animals(farm).slice(10)
+	for kind: String in Meetings.CAVES:
+		farm._award_xp("meet_" + kind, "player_2")
+	var found := Notebook._animals(farm).slice(10)
+	farm.free()
+	if hidden.size() != 7 or found.size() != 7:
+		return "Expected seven cave rows after the farm."
+	for i: int in 7:
+		var kind: String = Meetings.CAVES.keys()[i]
+		var words: Dictionary = DataManager.get_value(&"animals", "meetings/" + kind)
+		if hidden[i].id != kind or hidden[i].found or hidden[i].name != "???" or hidden[i].text != "Somewhere under the ground.":
+			return "A cave row gave the game away."
+		if not found[i].found or found[i].name != words.name or found[i].text != words.verb:
+			return "Forgot a friend's cave visit."
+	return ""

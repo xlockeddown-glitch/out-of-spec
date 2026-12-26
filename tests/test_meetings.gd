@@ -173,8 +173,8 @@ func test_notebook_remembers_a_friend() -> String:
 			farm.meet_animal(m.id, 1, "player_2")
 		GameClock.elapsed_days += 1.0
 		var known := Notebook._animals(farm).slice(3)
-		if hidden.size() != 7 or known.size() != 7:
-			return "Seven rows should follow the feeding groups."
+		if hidden.size() != 14 or known.size() != 14:
+			return "Fourteen rows should follow the feeding groups."
 		for i: int in 7:
 			var hint: String = "Take a walk close to home." if i < 2 else ("Go out after dark." if i >= 5 else "Far out, where the fields end.")
 			var words: Dictionary = DataManager.get_value(&"animals", "meetings/" + Meetings.KINDS.keys()[i])
