@@ -34,20 +34,24 @@ static func answers() -> Array[float]:
 	return [roundf(errors(LEG_M).length() * 10) / 10, roundf(all.y * 10) / 10, roundf(all.length() * 10) / 10]
 
 static func bias(farm: Node) -> int:
-	return SideCase.seeded(farm, ID, 0).randi_range(1, COMPASS_ERROR_DEG)
+	return -SideCase.seeded(farm, ID, 0).randi_range(1, COMPASS_ERROR_DEG)
 
 static func lots(farm: Node, leg: int) -> Array[int]:
 	# Pick the odd lot first. Two long counts and a short one leave room before the snow walls.
 	var odd: int = SideCase.seeded(farm, ID, leg).randi_range(0, LEGS - 1)
+	return pattern(odd, leg)
+
+static func pattern(odd: int, leg: int = 1) -> Array[int]:
 	var result: Array[int] = []
 	for i: int in LEGS:
-		result.append(-COUNT_ERROR_M if i == odd else COUNT_ERROR_M)
+		result.append(-COUNT_ERROR_M if (i == odd) != (leg == 2) else COUNT_ERROR_M)
 	return result
 
 static func count(meters: float, slips: Array[int]) -> int:
 	var total: float = meters
+	var lots_walked: float = fmod(meters, LEG_M) / COUNT_LOT_M
 	for i: int in slips.size():
-		total += slips[i] * clampf(meters / COUNT_LOT_M - i, 0, 1)
+		total += slips[i] * (floorf(meters / LEG_M) + clampf(lots_walked - i, 0, 1))
 	return roundi(total)
 
 static func hint(value: float) -> String:
