@@ -233,6 +233,8 @@ func _ready() -> void:
 	add_to_group(GameState.LIVE_ROVER_GROUP)
 	GameState.farm_loaded.connect(_unpark)
 	GameState.farm_loaded.connect(_refresh_rack)
+	GameState.farm_loaded.connect(_refresh_badge)
+	GameState.workshop_changed.connect(_refresh_badge)
 	GameState.fuel_changed.connect(_refresh_rack)
 	GameState.marmalade_changed.connect(_refresh_rack)
 	GameState.rover_place_changed.connect(_show_place)
@@ -517,6 +519,7 @@ func _show_place() -> void:
 	if only != "" and only != rover_id:
 		return
 	_refresh_rack()
+	_refresh_badge()
 	var away: bool = GameState.rover_is_away(rover_id)
 	visible = not away
 	process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
@@ -1047,7 +1050,7 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	peer.antenna = peer.get_node_or_null("Antenna") as Node3D
 	var peer_visual: Node = peer.get_node_or_null("VisualRoot")
 	if peer_visual != null:
-		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick"]
+		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick", "GradeBadge"]
 		if template._visual != null:
 			if template._visual is ModelSlot and (template._visual as ModelSlot)._model != null:
 				runtime_names.append((template._visual as ModelSlot)._model.name)
@@ -1071,6 +1074,55 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	if beam != null:
 		beam.rover = peer
 	return peer
+
+
+## A little enamel plate on the back of the cab. Each step adds a dark stud.
+func _refresh_badge() -> void:
+	if _visual == null:
+		return
+	var grade: String = GameState.rover_grade(rover_id)
+	var old: Node = _visual.get_node_or_null("GradeBadge")
+	if old != null:
+		if old.get_meta(&"grade", "") == grade:
+			return
+		old.free()
+	if grade in [MinigameScore.UNGRADED, MinigameScore.STANDARD_GRADE]:
+		return
+	var plate := MeshInstance3D.new()
+	plate.name = "GradeBadge"
+	plate.set_meta(&"grade", grade)
+	var face := CylinderMesh.new()
+	face.radial_segments = 12
+	face.rings = 0
+	face.top_radius = 0.19
+	face.bottom_radius = 0.21
+	face.height = 0.07
+	plate.mesh = face
+	var enamel := StandardMaterial3D.new()
+	enamel.albedo_color = MinigameScore.grade_color(grade)
+	plate.material_override = enamel
+	plate.position = Vector3(0.0, 1.17, 0.92) * CuteLook.rover_scale
+	plate.rotation.x = 1.32
+	plate.scale = Vector3.ONE * CuteLook.rover_scale
+	_visual.add_child(plate)
+	var order: Array[String] = MinigameScore.grade_names()
+	var count: int = order.size() - order.find(grade)
+	var stud := CylinderMesh.new()
+	stud.radial_segments = 6
+	stud.rings = 0
+	stud.top_radius = 0.035
+	stud.bottom_radius = 0.045
+	stud.height = 0.035
+	var ink := StandardMaterial3D.new()
+	ink.albedo_color = ScopeTheme.SHADOW
+	stud.material = ink
+	for i: int in count:
+		var pin := MeshInstance3D.new()
+		pin.name = "Stud%d" % i
+		pin.mesh = stud
+		var offset: Vector3 = Vector3.ZERO if count == 1 else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / count) * 0.105
+		pin.position = offset + Vector3.UP * 0.045
+		plate.add_child(pin)
 
 
 func _refresh_rack() -> void:
@@ -1188,6 +1240,7 @@ func _apply_upgrades() -> void:
 	if GameState.has_wide_treads and slot and slot.has_model() and slot.model_path != wide_tread_model_path:
 		slot.swap_model(wide_tread_model_path)
 		_paint(_finish, true)
+		_refresh_badge()
 		_place_cargo()
 	for child: Node in visual.get_children():
 		if child is CSGCylinder3D and child.name.begins_with("Wheel"):

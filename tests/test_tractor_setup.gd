@@ -1,0 +1,264 @@
+extends RefCounted
+
+const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
+const Commands: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const Walkers: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
+const Net: GDScript = preload("res://tests/test_star_coop.gd")
+const Errand: GDScript = preload("res://tests/test_earn_tractor.gd")
+const Skins: GDScript = preload("res://tests/test_skins.gd")
+const Page: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
+const SETUP: StringName = &"setup_tractor"
+const BUY: StringName = &"overhaul_tractor"
+const HOST: String = GameState.HOST_PLAYER_ID
+const TRACTOR: String = GameState.ROVER
+const OTHER: String = "player_2"
+
+
+func _run(body: Callable) -> String:
+	var day: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.0
+	var farm: Farm = Farm.new()
+	farm.build_registry()
+	farm.set_world_seed(7)
+	farm.ensure_player_rover(HOST)
+	farm.player_loadouts[HOST] = farm.loadout_of(HOST)
+	farm.player_loadouts[HOST].name = "Fern"
+	var commands: Commands = Commands.new()
+	commands.state = farm
+	commands.walkers = Walkers.new()
+	farm.walkers_node = commands.walkers
+	commands.walkers.stand(HOST, farm.parked_rover_transform(TRACTOR).origin)
+	var result: Variant = body.call(farm, commands)
+	commands.walkers.free()
+	commands.free()
+	farm.free()
+	GameClock.elapsed_days = day
+	return result if result is String else "The test stopped early."
+
+
+func test_limits_skip_poor_and_only_once() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		if SETUP not in Commands.SCORED or commands.problem(SETUP, [TRACTOR, "98"]) == "":
+			return "Setup needs a whole score."
+		var before: Array = [farm.credits, farm.lab_xp, farm.player_skill_xp.duplicate(true), farm.quest_state.duplicate(true)]
+		for row: Array in [[-1, "Standard"], [0, "Standard"], [59, "Standard"], [60, "Good"], [79, "Good"],
+				[80, "Fine"], [94, "Fine"], [95, "Reference"], [97, "Reference"], [98, "Once-in-a-Sol"], [100, "Once-in-a-Sol"]]:
+			farm.rover_grades.clear()
+			var args: Array = [TRACTOR] if row[0] < 0 else [TRACTOR, row[0], ""]
+			var answer: Dictionary = commands.execute(HOST, SETUP, args)
+			if answer.get("unit_grade") != row[1] or answer.get("graded_name") != "Fern" or farm.rover_grade(TRACTOR) != row[1]:
+				return "Wrong reveal at %s. Got %s" % [row, answer]
+			var saved: Dictionary = farm.rover_grades.duplicate(true)
+			if saved[TRACTOR].graded_by != HOST or commands.execute(HOST, SETUP, [TRACTOR, 100]).ok or farm.rover_grades != saved:
+				return "A second setup changed the record at %s." % row[0]
+		if before != [farm.credits, farm.lab_xp, farm.player_skill_xp, farm.quest_state]:
+			return "A setup changed pay, XP or quests."
+		return "")
+
+
+func test_host_refuses_another_owner_at_the_same_wheel() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		farm.ensure_player_rover(OTHER)
+		commands.walkers.stand(OTHER, farm.parked_rover_transform(TRACTOR).origin)
+		var reply: Dictionary = commands.execute(OTHER, SETUP, [TRACTOR, 100])
+		return "" if not reply.ok and farm.rover_grades.is_empty() else "A visitor graded the host tractor.")
+
+
+func test_errand_distance_seat_route_and_field_rover() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		var at: Vector3 = farm.parked_rover_transform(TRACTOR).origin
+		for step: int in Farm.TRACTOR_JOB_DONE:
+			farm.tractor_job = step
+			if commands.execute(HOST, SETUP, [TRACTOR, 100]).ok or farm.tractor_job != step:
+				return "Setup interfered with the errand."
+		farm.tractor_job = Farm.TRACTOR_JOB_DONE
+		commands.walkers.stand(HOST, at + Vector3.RIGHT * (Walkers.REACH_M + 1.0))
+		if commands.execute(HOST, SETUP, [TRACTOR, 100]).ok:
+			return "Set up at a distance."
+		commands.walkers.out.clear()
+		if commands.execute(HOST, SETUP, [TRACTOR, 100]).ok:
+			return "Set up from the seat."
+		commands.walkers.stand(HOST, at)
+		farm.rover_routes[TRACTOR] = {"stops": ["relay_dish", "crop_fields"], "index": 0}
+		if commands.execute(HOST, SETUP, [TRACTOR, 100]).ok or commands.execute(HOST, SETUP, [Farm.TUNNEL_ROVER, 100]).ok:
+			return "A moving or shared rover got a grade."
+		return "" if farm.rover_grades.is_empty() else "A refusal wrote a grade.")
+
+
+func test_drain_matches_forecast_at_every_grade() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		var stops: Array = ["relay_dish", "crop_fields"]
+		var start: Vector3 = RoverAutopilot.stop_position(stops[1])
+		var first: Vector3 = RoverAutopilot.stop_position(stops[0])
+		first.y = start.y
+		var distance: float = 3.0 * start.distance_to(first)
+		farm.park_rover(TRACTOR, Transform3D(Basis.IDENTITY, start))
+		commands.walkers.stand(HOST, start)
+		# Isolate the estimate from rounding to a gauge mark.
+		farm.get_sensor(Farm.FUEL_GAUGE_ID).resolution = 0.000001
+		farm.get_sensor(Farm.FUEL_GAUGE_ID).error = 0.0
+		var base: float = Loadout.capacity(farm.loadout_of(HOST).parts) * farm.storm_range_factor()
+		for row: Array in [[-2, 1.0], [-1, 1.0], [60, 0.98], [80, 0.96], [95, 0.93], [98, 0.90]]:
+			farm.rover_grades.clear()
+			if row[0] != -2 and not commands.execute(HOST, SETUP, [TRACTOR, row[0]]).ok:
+				return "Could not set grade for fuel check."
+			var need: float = RoverFuel.liters_for(distance, base) * row[1]
+			farm.rover_fuel[TRACTOR] = RoverFuel.TANK_L
+			farm.drain_rover_fuel(TRACTOR, distance)
+			var left: float = farm.rover_fuel_liters(TRACTOR)
+			if absf(left - (RoverFuel.TANK_L - need)) > 1e-10 or (row[1] == 1.0 and left != RoverFuel.drained(RoverFuel.TANK_L, distance, base)):
+				return "Wrong burn at %s." % row[0]
+			for gap: float in [-0.0001, 0.0001]:
+				farm.rover_fuel[TRACTOR] = need + gap
+				var refused: String = farm.set_rover_route(TRACTOR, stops, HOST)
+				if refused.is_empty() != (gap > 0.0):
+					return "Forecast disagrees at score %s, gap %s. %s" % [row[0], gap, refused]
+				farm.clear_rover_route(TRACTOR)
+		farm.rover_lent_from = TRACTOR
+		farm.rover_zone = Farm.TUNNELS_ZONE
+		farm.rover_lent = true
+		farm.rover_fuel[TRACTOR] = 20.0
+		farm.drain_rover_fuel(Farm.TUNNEL_ROVER, 1000.0)
+		return "" if is_equal_approx(farm.rover_fuel_liters(TRACTOR), 20.0 - 3.6 / base) else "The loan lost the grade.")
+
+
+func test_day_zero_load_old_save_and_bad_records() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		commands.execute(HOST, SETUP, [TRACTOR, 95])
+		var data: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		var old: Dictionary = data.duplicate(true)
+		old.erase("rover_grades")
+		var problem: String = farm.farm_from_dict(old)
+		if problem != "" or farm.rover_grade(TRACTOR) != "Ungraded" or not commands.execute(HOST, SETUP, [TRACTOR]).ok:
+			return "An old tractor lost its try. " + problem
+		problem = farm.farm_from_dict(data)
+		if problem != "" or farm.rover_grade(TRACTOR) != "Reference" or farm.rover_grades[TRACTOR].graded_name != "Fern":
+			return "Day zero round trip failed. " + problem
+		var good: Dictionary = data.rover_grades[TRACTOR]
+		var bad: Array = [false, [], {"unknown": good}, {Farm.TUNNEL_ROVER: good}, {TRACTOR: 3}, {TRACTOR: {}}]
+		for pair: Array in [["first_grade", 1], ["first_grade", "Gold"], ["first_grade", "Ungraded"], ["graded_by", OTHER],
+				["graded_name", []], ["graded_name", "bad\nname"], ["graded_name", ""], ["overhaul", 1], ["overhaul", "again"]]:
+			var row: Dictionary = good.duplicate()
+			row[pair[0]] = pair[1]
+			bad.append({TRACTOR: row})
+		for value: Variant in bad:
+			data.rover_grades = value
+			if farm.farm_from_dict(data) == "" or farm.rover_grade(TRACTOR) != "Reference":
+				return "Accepted a bad record %s." % [value]
+		return "")
+
+
+func _press(farm: Node) -> Page:
+	var key := InputEventAction.new()
+	key.action = &"wheel_service"
+	key.pressed = true
+	farm._unhandled_input(key)
+	return farm.get_node_or_null("HUDLayer/TractorSetup") as Page
+
+
+func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
+	var errand: Errand = Errand.new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_WALK, func(farm: Node) -> String:
+		GameState.rover_grades.clear()
+		GameState.rover_cans[TRACTOR] = RoverFuel.CAN_L
+		farm._world_camera.look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
+		for step: int in GameState.TRACTOR_JOB_DONE:
+			GameState.tractor_job = step
+			farm._update_verb_prompt()
+			if farm._setup_prompt.visible or _press(farm) != null:
+				return "Early offer at step %d." % step
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		errand._stand(farm, Vector3.ZERO)
+		farm._update_verb_prompt()
+		if farm._setup_prompt.visible or _press(farm) != null:
+			return "Out of reach."
+		errand._stand(farm, Vector3(-18.0, 0.05, 0.0))
+		GameState.rover_owners[TRACTOR] = OTHER
+		farm._update_verb_prompt()
+		if farm._setup_prompt.visible or _press(farm) != null:
+			return "Wrong owner."
+		GameState.rover_owners[TRACTOR] = HOST
+		for dipped: bool in [false, true]:
+			errand._stand(farm, Vector3(-22.0 if dipped else -18.0, 0.05, 0.0))
+			farm._dipped_rover = TRACTOR if dipped else ""
+			farm._update_verb_prompt()
+			if not farm._setup_prompt.visible or farm._setup_prompt._shown_action != &"wheel_service" or farm._calibrate_prompt.visible != dipped:
+				return "Missing or wrong key on the setup or gauge."
+			for prompt: VerbPrompt in [farm._fuel_prompt, farm._dip_prompt, farm._verb_prompt]:
+				if not prompt.visible or prompt.get_rect().intersects(farm._setup_prompt.get_rect()):
+					return "Setup hid " + prompt.text
+			if dipped and farm.verb_target().get("action") != &"get_out_in":
+				return "Getting in disappeared beside the tractor."
+			if not dipped and (farm.verb_target().verb != FarmPumpUI.VERB or not FarmWalkers.GET_IN_CAPTION in farm.walker_caption()):
+				return "Lost the pump or the get-in caption."
+		var page: Page = _press(farm)
+		if page == null or not "grade for good" in page.line.text or page.proceed.has_focus():
+			return "No safe warning on the wheel key."
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		page.proceed.pressed.emit()
+		if page.game == null or not page.game.is_playing():
+			return "Missing Set the Zero."
+		if page.game.practice:
+			page.game._finish(100)
+			if page.game.practice or not GameState.rover_grades.is_empty():
+				return "Practice settled a grade."
+		var entry: Array = CoopWatch.entries.get(HOST, [])
+		if not CoopWatch.is_sane(entry) or entry[1] != CoopWatch.ROVER:
+			return "Spectators lost the tractor."
+		page.game._finish(98)
+		if not "Once-in-a-Sol" in page.line.text or not CoopUI.player_name(HOST) in page.line.text:
+			return "Missing reveal. " + page.line.text
+		page.free()
+		farm._update_verb_prompt()
+		if farm._setup_prompt.visible or _press(farm) != null:
+			return "The top grade got a second offer."
+		CoopWalkers.out.clear()
+		GameState.rover_grades.clear()
+		farm._update_verb_prompt()
+		return "" if not farm._setup_prompt.visible and _press(farm) == null else "Setup from the driver's seat.")
+
+
+func _badge_problem(rover: RoverController, grade: String, studs: int) -> String:
+	var badge := rover.get_node_or_null("VisualRoot/GradeBadge") as MeshInstance3D
+	if studs == 0:
+		return "" if badge == null else "Standard has a badge."
+	if badge == null or badge.get_child_count() != studs or badge.material_override.albedo_color != MinigameScore.grade_color(grade):
+		return "Missing or repainted badge for " + grade
+	var triangles: int = badge.mesh.get_faces().size() / 3
+	for stud: MeshInstance3D in badge.get_children():
+		triangles += stud.mesh.get_faces().size() / 3
+	return "" if triangles <= 300 else "Too many triangles."
+
+
+func test_badge_on_peer_after_wide_treads_and_finish() -> String:
+	var skins: Skins = Skins.new()
+	var held: Dictionary = GameState.rover_grades
+	GameState.rover_grades = {}
+	var problem: String = await skins._on_own_farm(func() -> String:
+		GameState.has_wide_treads = false
+		var own: RoverController = skins._rover(TRACTOR)
+		var why: String = _badge_problem(own, "Ungraded", 0)
+		var grades: Array[String] = ["Standard", "Good", "Fine", "Reference", "Once-in-a-Sol"]
+		for i: int in grades.size():
+			GameState.rover_grades[TRACTOR] = {"first_grade": grades[i]}
+			GameState.workshop_changed.emit()
+			why += _badge_problem(own, grades[i], i)
+		var peer: RoverController = RoverController.spawn_peer_from(own, "rover_player_2")
+		own.get_parent().add_child(peer)
+		why += _badge_problem(peer, "Ungraded", 0)
+		GameState.has_wide_treads = true
+		GameState.upgrades_changed.emit()
+		if not own.get_node("VisualRoot").model_path.contains("wide"):
+			why += "Treads never swapped."
+		why += _badge_problem(own, grades.back(), 4)
+		GameState.buy_finish(Skins.STEEL, HOST)
+		GameState.wear_finish(Skins.STEEL, HOST)
+		own._refresh_loadout()
+		if own.finish() != Skins.STEEL:
+			why += "No finish change."
+		why += _badge_problem(own, grades.back(), 4)
+		peer.free()
+		own.free()
+		return why)
+	GameState.rover_grades = held
+	return problem

@@ -34,7 +34,7 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"dip_fuel_tank", "label": "DIP THE TANK" },
 	{ "action": &"calibrate_fuel_gauge", "label": "CALIBRATE FUEL GAUGE" },
 	{ "action": &"sell_lin", "label": "SELL TO LIN (at Bram's bay)" },
-	{ "action": &"wheel_service", "label": "WHEEL SERVICE (at Bram's bay)" },
+	{ "action": &"wheel_service", "label": "WHEEL SERVICE (setup on foot, service at Bram's bay)" },
 	{ "action": &"open_robots", "label": "ROBOTS (at Bram's bay)" },
 	{ "action": &"install_spool", "label": "INSTALL SILK SPOOL" },
 	{ "action": &"wrap_encoder", "label": "WRAP ENCODER" },

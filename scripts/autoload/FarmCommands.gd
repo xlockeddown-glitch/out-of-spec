@@ -338,7 +338,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		var slack: float = CoopWalkers.AREA_SLACK_M if action == &"walk_mine_node" else 0.0
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M + slack:
 			return "Too far."
-	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
+	var starts_at_rover: bool = reason == "" and action == &"start_minigame" and arguments[0] == CoopWatch.ROVER
+	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover:
 		reason = on_foot_line(action, arguments, player_id)
 	if reason == "" and action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge"] and not _farm().fuel_actor_near(player_id, str(arguments[0])):
 		reason = "Stand on foot beside the rover."
