@@ -3,6 +3,8 @@ extends Node3D
 ## Cosmetic local farm animals, feeding spots and trust-4+ find markers.
 ## Positions are local and never synced; trust, feed, gifts and finds live in GameState.
 
+const Paws := preload("res://scripts/world/soft_paws.gd")
+
 ## [PLACEHOLDER] Feeding spot positions by home_kind (outside PLOT [-12..12] and off roads).
 const HOME_SPOTS: Dictionary = {
 	"scrub": Vector3(-22.0, 0.0, 10.0),
@@ -71,9 +73,7 @@ func _build_groups() -> void:
 
 		var animals: Array[Dictionary] = []
 		var count: int = maxi(1, int(spec.get("group_size", 3)))
-		var model_path: String = CuteLook.model_path(str(spec.get("model_path", "")))
-		var model_scale: float = float(spec.get("model_scale", 0.1))
-		var scene: PackedScene = load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
+		var model_scale: float = spec.model_scale
 
 		for i: int in count:
 			var angle: float = TAU * float(i) / float(count)
@@ -85,16 +85,11 @@ func _build_groups() -> void:
 			animal_node.name = "%s_%d" % [group_id, i]
 			animal_node.position = Vector3(ax, ay, az)
 			animal_node.rotation.y = angle
-			if scene != null:
-				var visual: Node = scene.instantiate()
-				if visual is Node3D:
-					(visual as Node3D).scale = Vector3.ONE * model_scale
-					animal_node.add_child(visual)
-				else:
-					visual.free()
+			var visual := Paws.new(group_id.trim_prefix("dome_"), model_scale, i)
+			animal_node.add_child(visual)
 			group_root.add_child(animal_node)
 			animals.append({
-				"node": animal_node,
+				"node": animal_node, "visual": visual,
 				"target": Vector2(ax, az),
 				"pause_s": _rng.randf_range(0.5, PAUSE_MAX_S),
 			})
