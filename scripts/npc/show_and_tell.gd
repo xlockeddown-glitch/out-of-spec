@@ -16,7 +16,7 @@ static func entries(farm: Node, who: String, all_rows: bool = false) -> Dictiona
 	if all_rows:
 		# Bought pets have no row until they come home.
 		for pet: StringName in DataManager.get_ids(Pets.TABLE, "species"):
-			out["animals:" + String(pet)] = true
+			out["animals:" + String(pet)] = Notebook.UNKNOWN
 	return out
 
 
@@ -46,11 +46,20 @@ static func shown_today(own: Dictionary) -> bool:
 	return GameClock.get_day_index() in own.get("shown", {}).values()
 
 
-## Shuffle without touching the farm's dice. Move one place each day in each group.
+static func available(farm: Node, npc: String, who: String) -> bool:
+	if npc not in NpcMoods.IDS or who == "" or who == GameState.MANAGER_ID or farm.robots.has(who):
+		return false
+	if shown_today(NpcMoods.bond(farm, npc, who)):
+		return false
+	# The starting spider normally saves building four pages just to draw a button.
+	return catalog.has("tarantulas:" + String(farm.dome_species_id)) or not entries(farm, who).is_empty()
+
+
+## Rotate a fixed shuffle each day without touching the farm's dice.
 static func choices(farm: Node, npc: String, who: String) -> Dictionary:
-	var own: Dictionary = NpcMoods.bond(farm, npc, who)
-	if who == "" or who == GameState.MANAGER_ID or farm.robots.has(who) or shown_today(own):
+	if not available(farm, npc, who):
 		return {}
+	var shown: Dictionary = NpcMoods.bond(farm, npc, who).get("shown", {})
 	var found: Dictionary = entries(farm, who)
 	var ids: Array = found.keys()
 	var seed_key: int = hash([farm.world_seed, who, npc])
@@ -63,7 +72,7 @@ static func choices(farm: Node, npc: String, who: String) -> Dictionary:
 	for repeat: bool in [false, true]:
 		for i: int in ids.size():
 			var key: String = ids[posmod(i + GameClock.get_day_index(), ids.size())]
-			if own.get("shown", {}).has(key) == repeat:
+			if shown.has(key) == repeat:
 				out[key] = found[key]
 				if out.size() == 4:
 					return out

@@ -29,6 +29,7 @@ var _busy: bool = false
 var _picking_gift: bool = false
 var _picking_show: bool = false
 var _reading: bool = false
+var _answer: Label
 var _show_focus: String = ""
 var _pushed: Dictionary[int, int] = {}
 const SHOW: String = "Show them something"
@@ -184,7 +185,8 @@ func _refocus() -> void:
 	if _closing or not is_inside_tree() or _stops.is_empty():
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	if _reading and focused is Label:
+	if _reading and is_instance_valid(_answer) and not _left_dome:
+		_answer.grab_focus()
 		return
 	if focused is Button and focused in _stops:
 		return
@@ -235,9 +237,12 @@ func _changed() -> void:
 	_refresh.call_deferred()
 
 
-func _label(line: String, color: Color, font_size: int) -> void:
-	if line != "":
-		_rows.add_child(PlanBoardUI._label(PlayerText.glue(line), color, font_size))
+func _label(line: String, color: Color, font_size: int) -> Label:
+	if line == "":
+		return null
+	var label: Label = PlanBoardUI._label(PlayerText.glue(line), color, font_size)
+	_rows.add_child(label)
+	return label
 
 
 ## A story under way keeps passing remarks about past quests off the page. Some people have a line about
@@ -303,7 +308,7 @@ func _pick_show(open: bool) -> String:
 
 
 func _draw_show(items: Dictionary, own: Dictionary) -> void:
-	_label("Show a notebook page. You keep everything.", SkillsUI.TEAL, 22)
+	_label("Show a page. You aren't giving anything away.", SkillsUI.TEAL, 22)
 	for key: String in items:
 		_add_choice(items[key], _show_page.bind(key), ShowAndTell.reply(npc_id, key, own))
 		_choices[-1].set_meta(&"item", key)
@@ -409,8 +414,9 @@ func _refresh() -> void:
 	var memory: Array = bond["memory"]
 	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
 		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
-	_label(_reply, SkillsUI.TEXT, 22)
-	var answer: Label = _rows.get_child(-1) as Label
+	_answer = _label(_reply, SkillsUI.TEXT, 22)
+	if _reading and _answer != null:
+		_answer.focus_mode = Control.FOCUS_ALL
 	var pages: Dictionary = ShowAndTell.choices(GameState, npc_id, who) if _picking_show else {}
 	if _picking_show and pages.is_empty():
 		_pick_show(false)
@@ -450,10 +456,12 @@ func _refresh() -> void:
 	if target == _open_button and on_stop != target.get_meta(&"stop"):
 		target = _close_button
 	if not PlaytestNotes.is_open():
-		if _reading and _reply != "":
+		if _reading and _answer != null:
 			# Keep the answer in view and a second press away from the offer and Close.
-			answer.focus_mode = Control.FOCUS_ALL
-			answer.grab_focus()
+			PadPlace._take(_rows, _answer, false)
+		elif _picking_show or target.text == SHOW:
+			# Follow the new row once the scroll container knows its height.
+			PadPlace._take(_rows, target, false)
 		else:
 			target.grab_focus()
 	var offer_id: String = offer.get("id", "")
@@ -465,7 +473,7 @@ func _refresh() -> void:
 		_seen_day = day
 
 
-## Where the focus goes with "Open the lake" on offer: the button it was on, wherever that is now.
+## Find a button by its text even if the rows above it changed.
 ## A talk that starts, or gains Open while that button goes, has it on Close.
 func _index_of_stop(on_stop: String, had_open: bool, focus_index: int) -> int:
 	for index: int in _stops.size():
@@ -520,18 +528,14 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			_add_action("Buy %s (%s CR) - %s likes it. You have %d." % [row["name"].to_lower(), SP811.integer(int(row["price"])),
 				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
 				FarmCommands.request.bind(&"buy_substrate", [id]), "Weighed twice. You do the spreading.")
+	# Outside the numbered choices, so even a full talk keeps every topic.
+	if ShowAndTell.available(GameState, npc_id, who):
+		_add_action(SHOW, _pick_show.bind(true))
 	# After everything else, and nothing above it moves up: a click meant for a choice can't open the lake.
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
 		_offered_open = true
 		_lake_label.custom_minimum_size.y = _lake_label_h
 		_open_button = _add_action(PuckerCase.line("talk_open"), _pucker_do.bind("open", ""), PuckerCase.line("done_q7"))
-
-	# Outside the numbered choices, so even a full talk keeps every topic.
-	var bond: Dictionary = NpcMoods.bond(GameState, npc_id, who)
-	if who != GameState.MANAGER_ID and not GameState.robots.has(who) and not ShowAndTell.shown_today(bond):
-		# Normally the starting spider alone is enough. Only build the list on request.
-		if ShowAndTell.catalog.has("tarantulas:" + String(GameState.dome_species_id)) or not ShowAndTell.entries(GameState, who).is_empty():
-			_add_action(SHOW, _pick_show.bind(true))
 
 
 func _replay_opening() -> String:

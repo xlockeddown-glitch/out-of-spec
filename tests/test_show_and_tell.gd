@@ -47,7 +47,9 @@ func test_unshown_first() -> String:
 		GameState.npc_bonds.clear()
 		_catch(GameState, OTHER)
 		GameState.shopping_lists.assign(["plant", "soup", "guest", "dog", "ladder"])
+		var started: int = Time.get_ticks_usec()
 		var first: Array = ShowAndTell.choices(GameState, "bram", ME).keys()
+		print("Notebook choices took %s µs" % SP811.integer(Time.get_ticks_usec() - started))
 		if first.size() != 4 or first != ShowAndTell.choices(GameState, "bram", ME).keys():
 			return "The list changed on reopening."
 		GameClock.elapsed_days += 1
@@ -143,13 +145,16 @@ func test_guest_and_late_join() -> String:
 		for link: Dictionary in _host_end._links.values():
 			link.tokens = float(CoopSession.BURST)
 		_catch(farm, ME)
+		farm.player_pets[ME] = {"owned": {"hen": "tame"}, "active": "", "help": false, "days": {}}
+		if _works(guest, &"npc_show", ["lin", "animals:hen"]) == "":
+			return "Guest borrowed the host's pet."
 		if _works(guest, &"npc_show", ["bram", CLAW]) == "" or _works(guest, &"npc_show", ["bram", CLAW, ME]) == "":
 			return "Guest borrowed the host's fish or name."
 		_catch(farm, who)
 		if _works(guest, &"npc_show", ["bram", CLAW]) != "" or _works(guest, &"npc_show", ["bram", SPIDER]) == "":
 			return "Guest's daily turn failed."
-		if _works(guest, &"npc_show", ["lin", SPIDER]) != "" or farm.npc_show("bram", SPIDER, ME) != "":
-			return "Shared spider or independent player turn failed."
+		if _works(guest, &"npc_show", ["lin", "animals:dome_hen"]) != "" or farm.npc_show("bram", SPIDER, ME) != "":
+			return "Shared animal or independent player turn failed."
 		_same(guest)
 		if not _both(func() -> bool: return guest.commands.state.npc_bonds == farm.npc_bonds):
 			return "Guest missed the update."
@@ -175,6 +180,14 @@ func _press(screen: ConversationUI, action: StringName) -> void:
 	event.action = action
 	event.pressed = true
 	screen.get_viewport().push_input(event)
+
+
+func _click(button: Button) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = button.get_global_rect().get_center()
+	move.global_position = move.position
+	button.get_viewport().push_input(move, true)
+	Book.new()._click_at(button)
 
 
 func test_offer_list_and_focus() -> String:
@@ -205,7 +218,17 @@ func _list() -> String:
 	await sizes._frames()
 	var root: Viewport = talk.get_viewport()
 	if talk._choices.size() != 2 or helper._find_button(talk, "Never mind") == null or sizes._outside(talk) != "":
-		errors.append("List, return button or fit wrong.")
+		talk.free()
+		return "List, return button or fit wrong."
+	if not helper._find_button(talk, "Never mind").has_focus():
+		errors.append("A second press could spend the turn.")
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	for value: float in [-0.8, -0.9, -1.0, 0.0]:
+		stick.axis_value = value
+		root.push_input(stick)
+	if not talk._choices[-1].has_focus():
+		errors.append("One push should move once.")
 	var claw: Button = null
 	for entry: Button in talk._choices:
 		if entry.text.contains("Red claw"):
@@ -217,11 +240,19 @@ func _list() -> String:
 	talk._refresh()
 	if not (root.gui_get_focus_owner() as Button).text.contains("Red claw"):
 		errors.append("Refresh moved the focus.")
-	_press(talk, &"ui_cancel")
+	Book.new()._tap_pad(JOY_BUTTON_B)
 	if talk._closing or helper._find_button(talk, SHOW) == null:
 		talk.free()
 		return "Back closed the whole talk."
-	helper._find_button(talk, SHOW).pressed.emit()
+	await sizes._frames()
+	var show: Button = helper._find_button(talk, SHOW)
+	var scroll := talk._rows.get_parent() as ScrollContainer
+	if not scroll.get_global_rect().grow(1).encloses(show.get_global_rect()):
+		errors.append("Show outside scroll: %s in %s" % [show.get_global_rect(), scroll.get_global_rect()])
+	_click(show)
+	if helper._find_button(talk, "Never mind") == null:
+		talk.free()
+		return "Mouse did not reopen the list. " + str(errors)
 	var key := InputEventKey.new()
 	key.pressed = true
 	key.keycode = KEY_1 if talk._choices[0].text.contains("Red claw") else KEY_2
@@ -232,6 +263,18 @@ func _list() -> String:
 	_press(talk, &"ui_accept")
 	if talk._closing or before != talk._stops.map(func(b: Button) -> String: return b.text):
 		errors.append("Second press lost the offer, gift or talk.")
+	GameClock.elapsed_days += 1
+	await sizes._frames()
+	var again: Button = helper._find_button(talk, SHOW)
+	if again == null:
+		errors.append("Missing next day's show.")
+	else:
+		again.grab_focus()
+		Book.new()._tap_pad(JOY_BUTTON_A)
+		await sizes._frames()
+		_click(talk._choices[-1])
+		if talk._reply != DataManager.get_value(ShowAndTell.TABLE, "bram/remember"):
+			errors.append("Mouse didn't get the repeat line.")
 	talk.free()
 	return "\n".join(errors)
 
