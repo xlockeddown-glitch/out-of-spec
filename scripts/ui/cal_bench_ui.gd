@@ -88,6 +88,8 @@ const STEADY_HOLD_MARGINAL: String = "%s; without it TUR %s:1, marginal, under %
 @onready var _pay: Button = %Pay
 @onready var _unit_grade: Label = %UnitGrade
 @onready var _grade_line: Label = %GradeLine
+@onready var _details_button: Button = %DetailsButton
+@onready var _detail_hint: Label = %DetailHint
 @onready var _summary: Label = %Summary
 @onready var _warning: Label = %Warning
 @onready var _details: ScrollContainer = %Details
@@ -164,6 +166,7 @@ func _ready() -> void:
 	add_child(_recal)
 	GameState.recal_changed.connect(_on_recal_changed)
 	GameState.burrow_end_changed.connect(_on_zone_changed)
+	_details_button.pressed.connect(_toggle_details)
 	_close_button.pressed.connect(close)
 	for mode: int in MinigameSettings.MODE_NAMES:
 		_game_option.add_item(MinigameSettings.MODE_NAMES[mode], mode)
@@ -266,6 +269,7 @@ func open(instrument_id: String = "hygrometer") -> void:
 	_skip_games()
 	_rebuild_list()
 	_show_game_choices()
+	_show_details(MinigameSettings.bench_details(GameState.local_player_id, GameState.has_oirm_account()))
 	show()
 	_open_animation()
 	var index: int = maxi(_ids.find(instrument_id), 0)
@@ -274,6 +278,29 @@ func open(instrument_id: String = "hygrometer") -> void:
 	# So the pad's D-pad and A work without a mouse.
 	_bench_focus(true)
 	_instrument_option.grab_focus()
+
+
+## A change of view is still the same visit, even while a guest waits for the host.
+func _toggle_details() -> void:
+	_show_details(not _details.visible)
+	MinigameSettings.set_bench_details(GameState.local_player_id, _details.visible)
+	_wire_focus()
+
+
+func _show_details(expanded: bool) -> void:
+	_details.visible = expanded
+	_details_button.text = "LESS" if expanded else "DETAILS"
+	_fit_room()
+
+
+func _hint_at_details() -> void:
+	var actions: PackedStringArray = []
+	if not _details.visible:
+		if _send_core_button.visible and not _send_core_button.disabled:
+			actions.append("send an ice core")
+		if _master_audit_button.visible and not _master_audit_button.disabled:
+			actions.append("book a master audit")
+	_detail_hint.text = "" if actions.is_empty() else "Open DETAILS to %s." % " or ".join(actions)
 
 
 ## What the scope look adds that the scene does not hold: the seal on the bezel
@@ -377,6 +404,7 @@ func _bench_focus(on: bool) -> void:
 ## A pad moves along the button row (CALIBRATE, SEND, SEND CORE, MASTER AUDIT, CLOSE, whichever show) and up
 ## to the pickers. Never points at a hidden button or a gated-shut master audit button.
 func _wire_focus() -> void:
+	_hint_at_details()
 	var row: Array[Control] = []
 	for button: Button in [_calibrate_button, _send_button, _send_core_button, _master_audit_button, _larder_crate_button, _recal_button, _close_button]:
 		if button.visible and (button != _master_audit_button or not button.disabled):
