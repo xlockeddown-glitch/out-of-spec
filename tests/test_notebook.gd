@@ -129,7 +129,10 @@ func test_the_totals_come_from_the_data() -> String:
 		if _count(Notebook.STORY)[1] != chapters:
 			return "The story page has %d rows, the data %d." % [_count(Notebook.STORY)[1], chapters]
 		var logs: int = ColonyRuin.logs_data()["logs"].size()  # Every place with logs, not only the ruin.
-		var shown: int = Notebook.sections(Notebook.COLONY, GameState, ME)[0]["rows"].size()
+		var shown: int = 0
+		for section: Dictionary in Notebook.sections(Notebook.COLONY, GameState, ME):
+			if section.title == "CREW LOGS":
+				shown = section.rows.size()
 		return "" if shown == logs and logs > 0 else "%d crew logs shown of %d." % [shown, logs])
 
 
@@ -585,6 +588,8 @@ func _find_all(farm: Node, player: String) -> void:
 	farm.slab_climbs[player] = {"total": 1200, "smooth": 123}
 	farm.stray_cases = {"total": 40, "players": {player: {"day": 20, "mask": 3, "opened": 40, "clean": 12}}}
 	farm.false_weights = FalseWeight.record({}, player, 0, 0, "neat")
+	farm.suit_rows[player] = SuitPatches.record({}, 0, 0, true)
+	farm.suits_mended = 1
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })
@@ -1182,3 +1187,16 @@ func test_a_guest_sees_the_story_and_sends_nothing() -> String:
 		FarmCommands.guest = guest_before
 		FarmCommands.remote = remote_before
 		return problem)
+
+
+func test_the_suit_count_reads_right_for_one() -> String:
+	var rows: Dictionary = GameState.suit_rows.duplicate(true)
+	var one_row: Dictionary = SuitPatches.record({}, 0, 0, true)
+	GameState.suit_rows[ME] = one_row
+	var one: Dictionary = Notebook._suits(GameState, ME)[0]
+	GameState.suit_rows[ME] = SuitPatches.record(one_row, 0, 1, false)
+	var two: Dictionary = Notebook._suits(GameState, ME)[0]
+	GameState.suit_rows = rows
+	if one.name != "1 suit mended" or one.text != "1 neat, 1 of 12 tags":
+		return "One suit reads '%s' / '%s'." % [one.name, one.text]
+	return "" if two.name == "2 suits mended" else "Two suits read '%s'." % two.name

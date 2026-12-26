@@ -25,6 +25,7 @@ signal star_pictures_changed
 signal slab_changed
 signal stray_cases_changed
 signal false_weights_changed
+signal suits_changed
 signal forage_changed
 signal skipping_changed
 signal crockery_changed
@@ -593,6 +594,8 @@ var false_weights: Dictionary = {}
 var kite_books: Dictionary = {}
 var kite_best: Dictionary = {}
 var kite_air: Dictionary = {}
+var suits_mended: int = 0
+var suit_rows: Dictionary = {}
 var forage_taken: Dictionary = {}
 const Skipping: GDScript = preload("res://scripts/world/skipping_stones.gd")
 var skip_day: Dictionary = {}
@@ -1994,7 +1997,7 @@ const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "k
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
 	"lamp_strings", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
@@ -2659,6 +2662,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		var number: int = (guests[key] as String).trim_prefix("player_").to_int()
 		if guests[key] != "player_%d" % number or number < 2 or number >= data.get("next_player_number", 2):
 			return "'guest_ids' has an entry that is not a player."
+	if not SuitPatches.valid(data.get("suit_rows", {}), data.get("suits_mended", 0), [HOST_PLAYER_ID] + guests.values()):
+		return "Invalid suit_rows or suits_mended."
 	if not _holds_only_ints(data.get("farm_skill_xp", {})):
 		return "'farm_skill_xp' has XP that is not a whole number."
 	if not data.get("skill_curve", SKILL_CURVE) in KNOWN_CURVES:
@@ -3043,6 +3048,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	slab_changed.emit()
 	stray_cases_changed.emit()
 	false_weights_changed.emit()
+	suits_changed.emit()
 	forage_changed.emit()
 	crockery_changed.emit()
 	meetings_changed.emit()
@@ -5430,6 +5436,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			guest_ids.erase(hashed)
 			if stray_cases.get("players", {}).erase(player_id):
 				stray_cases_changed.emit()
+			if suit_rows.erase(player_id):
+				suits_changed.emit()
 			player_skill_xp.erase(player_id)
 			star_finds.erase(player_id)
 			star_night.get("done", {}).erase(player_id)
@@ -19080,6 +19088,37 @@ func mend_crockery(item: String, day: int, moves: String, grade: int, player_id:
 	_walk_xp("archaeology", Crockery.PAY[grade], who)
 	crockery_changed.emit()
 	return {"ok": true, "grade": grade}
+
+
+
+
+func patch_suit(day: int, slot: int, proof: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var deck: String = Shuttle.OUTER_MOONS
+	var walk: Node = _walkers()
+	var pose: Array = walk.moon_poses(deck).get(who, [])
+	var reach: float = SuitPatches.REACH + (0.0 if who == local_player_id else CoopWalkers.AREA_SLACK_M)
+	if FarmCommands.guest or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or place_of(who) != deck or depth_of(who) != 0 \
+			or shuttle_trips.get(who, {}).get("moon") != deck or walk.is_riding(who) or not walk.is_sane(pose) \
+			or walk.spot(pose).distance_to(SuitPatches.AT) > reach:
+		return "Stand by the suit rail at Frostline."
+	if day != GameClock.get_day_index() or day < 0 or day > SuitPatches.LIMIT or slot not in [0, 1]:
+		return SuitPatches.WRONG_DAY
+	var row: Dictionary = suit_rows.get(who, {})
+	if SuitPatches.paid(row, day) & (1 << slot):
+		return SuitPatches.ALREADY
+	var panel := SuitPatches.panel(world_seed, day, slot)
+	var cloth: int = SuitPatches.covered(proof)
+	if cloth < 0 or (cloth & panel.holes) != panel.holes:
+		return "Cover every hole with separate patches."
+	var grade := SuitPatches.grade(proof.length() / 4 - panel.fewest)
+	if suits_mended >= SuitPatches.LIMIT or (not suit_rows.has(who) and suit_rows.size() >= MAX_KNOWN_GUESTS + 1):
+		return "The sewing book is full."
+	suit_rows[who] = SuitPatches.record(row, day, slot, grade == "neat")
+	suits_mended += 1
+	_award_xp("suit_" + grade, who)
+	suits_changed.emit()
+	return ""
 
 
 ## The client names a slot. Only the host looks up its position and reward.

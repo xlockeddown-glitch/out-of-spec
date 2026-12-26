@@ -60,7 +60,7 @@ const FARTHEST_M: float = 500.0
 const ON_FOOT: Array[StringName] = [
 	&"take_flat_stone", &"skip_stone",
 	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"mend_crockery", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
+	&"mend_crockery", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -1692,8 +1692,7 @@ func _side_told(pose: Array, now: int) -> void:
 # the Phobos ledge, service tunnel and station decks, the Deimos stores, the outer moon's caves and
 # the Belt's claims. A table of its own, never `out` or `in_zone`: is_out() is false for a
 # moon walker, so the console, the finds, the hatches and the camp still answer them
-# (FarmCommands holds a walker to ON_FOOT). It only ever draws friends: nothing asks it
-# where a player is.
+# (FarmCommands holds a walker to ON_FOOT). The suit rail checks the deck pose directly.
 #
 # A room has an id: a deck's is its moon's ("phobos"), and a room below adds its name, or
 # its depth where the place table has one ("phobos:tunnel", "asteroid_belt:3"). On the wire

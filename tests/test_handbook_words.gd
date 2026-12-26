@@ -17,6 +17,7 @@ const UPGRADES: String = "res://data/upgrades.json"
 const MAY_KEEP_TAG: Dictionary[String, String] = {
 	"skills _note": "A note on tuning: the XP, levels and shares it explains are still open.",
 	"skills _skills_note": "A note on tuning: every number in the table is still open.",
+	"skills _suit_note": "Suit patch XP is still open.",
 	"skills _taming_note": "A note on tuning: the taming XP and activity levels are still open.",
 	"skills _skipping_note": "A note on tuning: the skipping stones' numbers are still open.",
 	"skills kite_note/_note": "A note on tuning: the kites' numbers are still open.",

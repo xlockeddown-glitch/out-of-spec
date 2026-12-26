@@ -78,6 +78,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 	for field: String in ["star_finds", "star_night", "star_board"]:
 		if field not in gs.SAVED_LATER or not gs.farm_to_dict()[field].is_empty():
 			problems.append("An older farm needs an empty " + field)
+	if "suit_rows" not in gs.SAVED_LATER or "suits_mended" not in gs.SAVED_LATER or gs.farm_to_dict().get("suit_rows") != {} or gs.farm_to_dict().get("suits_mended") != 0:
+		problems.append("An older farm needs empty suit records.")
 	if not "shopping_lists" in gs.SAVED_LATER or gs.farm_to_dict().get("shopping_lists") != []:
 		problems.append("An older farm starts with no shopping lists.")
 	for key: String in ["skip_day", "skip_records"]:
