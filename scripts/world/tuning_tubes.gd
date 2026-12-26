@@ -55,7 +55,6 @@ func open_card() -> void:
 	page.quest = Q.ID
 	page.describe = Q.card
 	add_child(page)
-	GameState.farm_loaded.connect(page._loaded)
 	var strip := Strip.new()
 	page._lines.get_parent().add_child(strip)
 	page._lines.get_parent().move_child(strip, page._actions.get_index())

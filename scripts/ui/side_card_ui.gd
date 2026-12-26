@@ -106,6 +106,8 @@ func _ready() -> void:
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
 	get_viewport().size_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
+	# A friend's edit keeps the draft. Loading a book always starts a fresh entry.
+	GameState.farm_loaded.connect(_loaded)
 	_fit()
 	_refresh()
 
@@ -142,8 +144,6 @@ func _refresh() -> void:
 	var again: String = card.get("again", "")
 	var shown: Array = [row.stage, action, choices, card.get("unit"), again]
 	if card.has("pictures"):
-		if not GameState.farm_loaded.is_connected(_loaded):
-			GameState.farm_loaded.connect(_loaded)
 		shown.append(card.pictures)
 		if shown != _shown:
 			if _pictures != null:

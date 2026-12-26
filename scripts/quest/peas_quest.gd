@@ -170,7 +170,6 @@ class PeaCard extends SideCardUI:
 
 	func _ready() -> void:
 		super()
-		GameState.farm_loaded.connect(_loaded)
 		_pictures = PeaPictures.new()
 		_pictures.views = [TESTED, LEFT]
 		_lines.get_parent().add_child(_pictures)
