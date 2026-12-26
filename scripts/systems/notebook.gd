@@ -80,7 +80,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("SURVEY NAILS", YOURS, _survey(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -292,6 +292,14 @@ static func _socks(farm: Node) -> Array[Dictionary]:
 		out.append(_row(pair, count > 0, AiringCupboard.line(pair + "_name"),
 			AiringCupboard.line(pair if count == 2 else "half"), AiringCupboard.line("hint")))
 	return out
+
+
+static func _survey(farm: Node, player: String) -> Array[Dictionary]:
+	var progress: Dictionary = farm.survey_rows.get(player, {})
+	var total: int = progress.get("total", 0)
+	var text: String = "Nails found %s. Notes met %s of 15. Days with all three %s." % [
+		SP811.integer(total), SP811.integer(mini(total, 15)), SP811.integer(progress.get("complete", 0))]
+	return [_row("survey_nails", total > 0, "Survey nails", text, "Look for marks on the ground.")]
 
 
 static func _decor(farm: Node) -> Array[Dictionary]:
