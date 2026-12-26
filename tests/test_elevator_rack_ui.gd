@@ -159,17 +159,12 @@ func test_set_it_keeps_the_focus_by_key_and_pad() -> String:
 			for i: int in 6:
 				await _press(page, "more", pad)
 			await _press(page, "set", pad)
-			why = _held(page, "After the right total")
-			if why != "":
-				return why
-			if GameState.elevator_stage != "running" or page._message.text != PlayerText.glue(ElevatorQuests.line("set")):
-				return "1200 should run the car: '%s'." % page._message.text
-			before = _all(page)
+			if GameState.elevator_stage != "running" or not page._close.has_focus() or not page._message.text.begins_with("Already set. Nothing to do here."):
+				return "1200 should run the car and leave just Close: '%s'." % page._message.text
+			var settled: String = var_to_str([GameState.elevator_state, GameClock.elapsed_days])
 			await _again(pad)
-			why = _held(page, "A second press after it")
-			if why != "" or _all(page) != before:
-				return why if why != "" else "Nothing is left to do."
-			await _close()
+			if _page(scene) != null or settled != var_to_str([GameState.elevator_state, GameClock.elapsed_days]):
+				return "A second press should only close."
 		return "")
 
 
@@ -226,14 +221,11 @@ func test_a_friend_never_moves_your_total() -> String:
 		GameState.elevator_state.stage = "running"
 		GameState.elevator_changed.emit()
 		await _world._frames(2)
-		why = _held(page, "A friend's right total")
-		if why != "" or page._kg.text != _total(950) or page._message.text != PlayerText.glue(ElevatorRackUI.words("friend_set")):
-			return why if why != "" else "The page should say so and stay: '%s'." % page._message.text
-		var before: String = _all(page)
-		await _again()
+		if not page._close.has_focus() or page._kg.text != _total(950) or not page._message.text.begins_with("Already set. Nothing to do here."):
+			return "The page should say so and leave the draft alone: '%s'." % page._message.text
+		var before: String = var_to_str([GameState.elevator_state, GameClock.elapsed_days])
 		await _again(true)
-		why = _held(page, "A press after it")
-		return why if why != "" else ("" if _all(page) == before else "Nothing is left to send."))
+		return "" if _page(scene) == null and before == var_to_str([GameState.elevator_state, GameClock.elapsed_days]) else "Nothing is left to send.")
 
 
 func test_the_hint_is_there_again() -> String:

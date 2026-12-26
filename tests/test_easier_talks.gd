@@ -283,3 +283,29 @@ func test_hidden_tractor_keys() -> String:
 			return "Missing tractor request: " + str(asked)
 		errand._said_after(farm, KEY_Y)
 		return "" if farm.has_node("HUDLayer/TractorSetup") else "Hidden wheel key did nothing.")
+
+
+func test_rack_only_closes_when_set() -> String:
+	var rack := preload("res://tests/test_elevator_rack_ui.gd").new()
+	return await rack._in_room("called", func(scene: WalkAreaScene) -> String:
+		for how: String in ["before", "friend", "mine"]:
+			GameState.elevator_state = rack._state("running" if how == "before" else "called")
+			if how == "before":
+				GameState.elevator_state.weights = ElevatorCase.WEIGHT_RIGHT
+			var page: ElevatorRackUI = await rack._open(scene)
+			if how == "friend":
+				GameState.elevator_state.weights = ElevatorCase.WEIGHT_RIGHT
+				GameState.elevator_state.stage = "running"
+				GameState.elevator_changed.emit()
+			if how == "mine":
+				page._total = ElevatorCase.WEIGHT_RIGHT
+				await rack._press(page, "set")
+			if not page._message.text.begins_with("Already set. Nothing to do here.") or not page._close.has_focus():
+				return "No clear end at the rack: " + how
+			for key: String in ["less", "more", "set"]:
+				if page._buttons[key].is_visible_in_tree():
+					return "Still offering " + key
+			await rack._again(how == "friend")
+			if rack._page(scene) != null:
+				return "Accept did not close the rack."
+		return "")
