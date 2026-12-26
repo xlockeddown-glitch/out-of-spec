@@ -153,4 +153,59 @@ static func card(row: Dictionary, trough: bool = false) -> Dictionary:
 	return page
 
 static func open_card(parent: Node, trough: bool = false) -> void:
-	SideCardUI.open_for(parent, ID, card.bind(trough))
+	if QuestsUI.other_panel_open(parent.get_tree()):
+		return
+	var page := PeaCard.new()
+	page.quest = ID
+	page.describe = card.bind(trough)
+	parent.add_child(page)
+
+class PeaCard extends SideCardUI:
+	var day: int
+
+	func _ready() -> void:
+		super()
+		GameState.farm_loaded.connect(_loaded)
+		_pictures = PeaPictures.new()
+		_pictures.views = [TESTED, LEFT]
+		_lines.get_parent().add_child(_pictures)
+		_lines.get_parent().move_child(_pictures, _actions.get_index())
+		_refresh()
+
+	func _process(_delta: float) -> void:
+		if day != GameClock.get_day_index():
+			_refresh()
+
+	func _refresh() -> void:
+		super()
+		day = GameClock.get_day_index()
+		if _pictures:
+			_pictures.visible = GameState.side_state[quest].stage in ["soaking", "sprouted", "counted", "sure"]
+			_pictures.queue_redraw()
+
+class PeaPictures extends SideCardUI.Pictures:
+	func _reduce(_on: bool) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		var step: float = minf(size.x / 19, 29.0)
+		var up: bool = GameState.side_state[ID].stage != "soaking"
+		for count: int in views:
+			var tray: bool = count == TESTED
+			var cols: int = 5 if tray else 10
+			var center := Vector2(size.x * (0.25 if tray else 0.68), 54)
+			var box := Vector2(cols + 0.6, 2.6 if tray else 3.6) * step
+			var style := StyleBoxFlat.new()
+			style.set_corner_radius_all(16)
+			style.set_border_width_all(4)
+			style.border_color = ScopeTheme.TEAL if tray else ScopeTheme.AMBER
+			style.bg_color = Color("#b9ebe3") if tray else ScopeTheme.ENAMEL_TOP
+			draw_style_box(style, Rect2(center - box / 2, box))
+			for i: int in count:
+				var at := center + Vector2(i % cols - (cols - 1) * 0.5, i / cols - (0.5 if tray else 1.0)) * step
+				if tray and up and i < SPROUTED:
+					draw_arc(at + Vector2(0.23, -0.18) * step, step * 0.26, 0, PI, 12, Color.WHITE, 4, true)
+					draw_circle(at + Vector2(0.45, -0.24) * step, step * 0.12, Color("#339563"), true, -1, true)
+				draw_circle(at, step * 0.34, Color("#45832f"), true, -1, true)
+				draw_circle(at - Vector2.ONE * step * 0.045, step * 0.27, Color("#98ce4e"), true, -1, true)
+				draw_circle(at - Vector2.ONE * step * 0.112, step * 0.088, Color("#e9f69c"), true, -1, true)

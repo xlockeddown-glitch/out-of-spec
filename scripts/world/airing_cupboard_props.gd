@@ -145,6 +145,7 @@ func follow_quest() -> void:
 
 ## What the quest has done to the room so far.
 func refresh() -> void:
+	_grow()
 	var row: Dictionary = GameState.side_state[HillQuests.ID]
 	var stage: int = HillQuests.STAGES.find(row.stage)
 	var found: bool = stage >= HillQuests.STAGES.find("found")
@@ -237,3 +238,89 @@ func crack(at: Vector3) -> void:
 			lump(st, at + Vector3(side * 0.95, 0.4, 0.1), Vector3(0.95, 1.3 - side * 0.35, 0.95), ROCK, 0.7, Basis(Vector3.BACK, side * 0.16))
 			lump(st, at + Vector3(side * 1.5, 0.16, 0.0), Vector3(0.7, 0.6, 0.7), ROCK.darkened(0.1), 0.8)
 		lump(st, at + Vector3(0.1, 0.0, -0.8), Vector3(1.9, 0.14, 2.0), SAND, 1.0))
+
+# The rock and its hooks are shared by all farms. Only these two meshes belong to this visit.
+var _vines: MeshInstance3D
+var _strings: MeshInstance3D
+var _age: int = -1
+var _pick: String = ""
+var _day: int
+var _sway: float = 0.0
+
+func _process(delta: float) -> void:
+	if _day != GameClock.get_day_index():
+		_grow()
+	if _age > 0:
+		_sway += delta
+		_vines.rotation.x = 0.0 if GameSettings.reduced_effects() else 0.022 * sin(_sway * 1.7)
+
+func _grow() -> void:
+	var row: Dictionary = GameState.side_state[PeasQuest.ID]
+	_day = GameClock.get_day_index()
+	if _age == PeasQuest.age(row) and _pick == row.pick:
+		return
+	_age = PeasQuest.age(row)
+	_pick = row.pick
+	if _vines:
+		_vines.free()
+		_strings.free()
+	if _age < 0:
+		return
+	var foot: Vector3 = WalkArea.get_area(AiringCupboard.ID).cell_to_world(AiringCupboard.CELLS.pea_wall) + Vector3(0, 0.597, -0.71)
+	var cord := RoundKit.new()
+	for i: int in range(-2, 3):
+		cord.rod(Vector3(i * 0.65, 0, 0), Vector3(i * 0.68, 0.96 + 0.07 * (i % 2), 0.045), 0.012, PALE, 5)
+	_strings = _plant_mesh("Strings", cord, foot)
+	var kit := RoundKit.new()
+	var all_in: bool = _pick == "all"
+	var count: int = PeasQuest.LEFT if all_in else PeasQuest.SOME
+	if _age > 0:
+		count = PeasQuest.UP_OF_THIRTY if all_in else PeasQuest.UP_OF_SOME
+	var gap: int = 0 if all_in else PeasQuest.UP_OF_THIRTY - PeasQuest.UP_OF_SOME
+	var span: int = count + gap - 1
+	for i: int in count:
+		# Leave the middle string bare. The neighbours still grow shoulder to shoulder.
+		var slot: int = i if i < count / 2 else i + gap
+		var x: float = (float(slot) / span - 0.5) * 2.66
+		var p := Vector3(x, 0, 0.058 if i % 2 else -0.053)
+		if _age == 0:
+			kit.ball(Vector3(0.14, 0.093, 0.13), Color("#814733"), p, Vector3.ZERO, 7)
+		else:
+			_climber(kit, p, i)
+	_vines = _plant_mesh("PeaPlants", kit, foot)
+
+func _plant_mesh(label: String, kit: RoundKit, foot: Vector3) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = label
+	part.mesh = kit.mesh()
+	part.position = foot
+	add_child(part)
+	return part
+
+func _climber(kit: RoundKit, p: Vector3, i: int) -> void:
+	var tint := Color("#308450").lerp(Color("#a3d84b"), 0.48 + 0.45 * sin(i * 7.4))
+	if _age < PeasQuest.DAYS:
+		var h: float = _age * 0.16 + 0.045 * sin(i)
+		var end: Vector3 = p + Vector3(0.062, h - 0.058, 0.025)
+		kit.tube([p, p + Vector3(-0.024, h, 0), end], 0.022, tint, 5)
+		kit.ball(Vector3(0.096, 0.063, 0.074), tint.lightened(0.2), end, Vector3.ZERO, 6)
+		return
+	var top := Vector3(p.x * 1.06, 1.14 + 0.12 * sin(i * 2), p.z + 0.112)
+	var mid: Vector3 = p.lerp(top, 0.5) + Vector3(0.035 * cos(i), 0, 0.043)
+	kit.tube([p, mid, top], 0.018, tint, 4)
+	for j: int in 5:
+		var side: int = 1 if (i + j) % 2 else -1
+		var leaf: Vector3 = p.lerp(top, (j + 0.53) / 5) + Vector3(side * 0.065, 0, 0.043)
+		kit.ball(Vector3(0.245, 0.172, 0.082), tint.lightened(0.04 * j), leaf, Vector3(-26, 0, side * 36), 6)
+	if i % 4 == 1:
+		var curl: Array[Vector3] = [top]
+		for n: int in 11:
+			var a: float = n * 0.71
+			curl.append(top + Vector3(0.083 + sin(a) * 0.069, 0.086 - cos(a) * 0.064, n * 0.01))
+		kit.tube(curl, 0.012, tint, 4, 0.4)
+	if i % 5 == 0:
+		for j: int in 3:
+			var a: float = j * TAU / 3
+			kit.ball(Vector3.ONE * 0.093, Color("#fff9dc"), top + Vector3(cos(a) * 0.044, sin(a) * 0.044, 0.083), Vector3.ZERO, 6)
+	elif i % 4 == 2:
+		kit.tube([mid, mid + Vector3(0.08, -0.097, 0.15), mid + Vector3(0.06, -0.25, 0.2)], 0.052, Color("#bbdf56"), 6, 0.48)

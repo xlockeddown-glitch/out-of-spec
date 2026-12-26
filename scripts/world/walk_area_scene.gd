@@ -1594,7 +1594,16 @@ func _build_airing_cupboard_props() -> void:
 	for spot: String in AiringCupboard.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("see_" + spot)]
 		var use: Callable = _on_breathing_gap if spot == "breathing_gap" else _toast.bind(AiringCupboard.line(spot))
+		if spot == "pea_wall":
+			use = _on_pea_wall
 		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, use, "cupboard:" + spot, true)
+
+
+func _on_pea_wall() -> void:
+	if GameState.side_state[PeasQuest.ID].stage in ["sure", "sown"]:
+		PeasQuest.open_card(self, true)
+	else:
+		_toast(AiringCupboard.line("pea_wall"))
 
 
 ## Slice 607: the gaps have a page once the crack is open.
