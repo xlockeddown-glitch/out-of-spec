@@ -2,6 +2,7 @@ extends RefCounted
 ## Footways share the ground material, never the vehicle network or its reserved cells.
 
 const HALF_M: float = 0.55
+static var _near: Dictionary[Vector2i, Array] = {}
 static var _key: Array = []
 static var _lines: Dictionary[String, Array] = {}
 
@@ -12,7 +13,25 @@ static func lines() -> Dictionary[String, Array]:
 		_key = roads
 		_lines = read(StationLayout._table().get("foot_paths"))
 		_lines.make_read_only()
+		_near.clear()
+		for line: Array in _lines.values():
+			for i: int in line.size() - 1:
+				var a: Vector2 = line[i]
+				var b: Vector2 = line[i + 1]
+				var reach: Vector2 = Vector2.ONE * (DrawnPaths.FAR_M + HALF_M)
+				var low := Vector2i(((a.min(b) - reach) / DrawnPaths.BUCKET_M).floor())
+				var high := Vector2i(((a.max(b) + reach) / DrawnPaths.BUCKET_M).floor())
+				for z: int in range(low.y, high.y + 1):
+					for x: int in range(low.x, high.x + 1):
+						_near.get_or_add(Vector2i(x, z), []).append([a, b])
 	return _lines
+
+
+static func inset(at: Vector2) -> float:
+	var best: float = -DrawnPaths.FAR_M
+	for piece: Array in _near.get(Vector2i((at / DrawnPaths.BUCKET_M).floor()), []):
+		best = maxf(best, HALF_M - BiomeData.segment_gap(at, piece[0], piece[1]))
+	return best
 
 
 static func _point(value: Variant) -> Vector2:

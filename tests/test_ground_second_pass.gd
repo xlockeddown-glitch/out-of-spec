@@ -11,7 +11,7 @@ const NEAR_BORDER_M: float = 10.0
 ## A small piece lies on the drawn ground, which is this near the true height.
 const SMALL_OFF_M: float = 0.08
 ## [seed, stones, drifts, hash of each one's rock and cell]. Record them again only when the borders are meant to change.
-const LAID: Array = [[357, 1145, 59, 743851776], [7, 1181, 51, 1538791275]]
+const LAID: Array = [[357, 1159, 51, 2778954191], [7, 1173, 54, 3963161933]]
 
 
 static func _borders(world_seed: int) -> FarmBorders:

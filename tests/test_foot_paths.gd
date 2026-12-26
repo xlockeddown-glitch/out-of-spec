@@ -4,7 +4,7 @@ const FARM: PackedScene = preload("res://scenes/main_farm.tscn")
 const WORLD: String = "WorldView/WorldViewport/World"
 
 
-func test_walks_on_the_farm() -> String:
+func test_all_walks_on_the_farm() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	GameState.new_farm()
 	GameState.world_seed = 1234
@@ -52,7 +52,7 @@ func _check(world: Node3D) -> String:
 					errors.append("%s crosses the plot at %s" % [id, at])
 					break
 				var end_m: float = minf(at.distance_to(line.front()), at.distance_to(line.back()))
-				if end_m > 4.5 and DrawnPaths.inset_at(at) > -FootPaths.HALF_M:
+				if end_m > 4.5 and DrawnPaths.road_inset(at) > -FootPaths.HALF_M:
 					errors.append("%s shares a road at %s" % [id, at])
 					break
 	return ", ".join(errors)
@@ -121,3 +121,55 @@ func test_building_masks_only_the_paint() -> String:
 	var same: bool = paths == FootPaths.lines() and GameState.farm_to_dict() == before and GameState.structures.has(cell)
 	var back: String = SaveGame.restore(held)
 	return back if clean and hidden and same else "Paint, seed or building changed: %s %s %s" % [clean, hidden, same]
+
+
+func test_scatter_keeps_off_the_walks() -> String:
+	for line: Array in FootPaths.lines().values():
+		for spot: Vector2 in line:
+			if not DrawnPaths.on_drawn_path(spot):
+				return "Scatter can stand on the walk at %s" % spot
+	for world_seed: int in [0, 7, 99, 357, 761, 1234]:
+		var rocks: Dictionary = FarmBoulders.layout(world_seed)
+		var before: Dictionary = rocks.duplicate()
+		var sites: Dictionary = Forage.layout(world_seed, 1)
+		if sites.finds.is_empty() or sites.homes.is_empty():
+			return "Daily places missing for %d" % world_seed
+		for spot: Dictionary in sites.finds + sites.homes:
+			if not spot.is_read_only() or DrawnPaths.on_drawn_path(spot.at, Forage.RADIUS_M):
+				return "Unsafe or writable daily place %s for %d" % [spot.at, world_seed]
+		for id: StringName in rocks:
+			if DrawnPaths.on_drawn_path(rocks[id], FarmBoulders.half_size(id).length()):
+				return "%s on the path at %s for %d" % [id, rocks[id], world_seed]
+		if before != rocks or not rocks.is_read_only():
+			return "Shared boulders changed"
+		for prop: Dictionary in BigScatter.props(world_seed):
+			if DrawnPaths.on_drawn_path(prop.at, Vector2(prop.size.x, prop.size.z).length() * 0.5):
+				return "Large piece on the path at %s" % prop.at
+		var scatter := SurfaceScatter.new()
+		scatter.build(world_seed)
+		var small: Array[Dictionary] = SurfaceScatter.props(world_seed)
+		var clear: bool = true
+		for i: int in small.size():
+			if not scatter._hidden.has(i) and DrawnPaths.on_drawn_path(small[i].at, 0.4):
+				clear = false
+		scatter.free()
+		if not clear:
+			return "Small scatter on a path for %d" % world_seed
+	var stones: Array[Dictionary] = GroundPieces.trail_stones(1234, GroundPieces._taken(1234))
+	print("Trail stones ", stones.size(), " triangles ", stones.size() * GroundPieces.clod_mesh().get_faces().size() / 3)
+	return "" if not stones.is_empty() else "No stones beside the trails"
+
+
+func test_cleared_rock_keeps_its_name() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	GameState.new_farm()
+	GameState.world_seed = 357
+	GameState.boulder_hits[&"RockD"] = GameState.BOULDER_HITS
+	var old: Dictionary = SaveGame.snapshot()
+	GameState.boulder_hits.clear()
+	FarmBoulders.reset()
+	var problem: String = SaveGame.restore(old)
+	if GameState.boulder_hits != {&"RockD": GameState.BOULDER_HITS}:
+		problem = "Another rock was cleared"
+	var back: String = SaveGame.restore(held)
+	return back if problem == "" else problem

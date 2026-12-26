@@ -311,7 +311,7 @@ static func apron_inset(apron: Dictionary, at: Vector2) -> float:
 
 ## Signed depth inside the drawn path (roads, plazas and doorsteps), in metres: positive on it,
 ## negative off it, never less than -FAR_M. Targets' own floors count as path.
-static func inset_at(at: Vector2) -> float:
+static func road_inset(at: Vector2) -> float:
 	var field: Image = field_image()
 	var spot := Vector2i(((at + RoadSurface.ORIGIN) * RoadSurface.SCALE).floor())
 	if spot.x >= 0 and spot.y >= 0 and spot.x < RoadSurface.SIDE and spot.y < RoadSurface.SIDE:
@@ -332,6 +332,11 @@ static func inset_at(at: Vector2) -> float:
 		if step.z - at.distance_to(Vector2(step.x, step.y)) > best:
 			best = maxf(best, apron_inset(_step_list[i], at))
 	return minf(best, -FIELD_REACH_M)
+
+
+static func inset_at(at: Vector2) -> float:
+	var road: float = road_inset(at)
+	return maxf(road, FootPaths.inset(at))
 
 
 ## The one shared check: is `at` on the drawn path, or within `margin_m` of it?

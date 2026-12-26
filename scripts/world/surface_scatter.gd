@@ -754,9 +754,6 @@ func build(world_seed: int) -> void:
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true
-	for index: int in _transforms.size():
-		if DrawnPaths.on_drawn_path(Vector2(_transforms[index].origin.x, _transforms[index].origin.z), 0.4):
-			_landmark_hidden[index] = true
 	# _hidden stays empty here, so the first _refresh() hides these in the MultiMesh.
 	for group: Vector3i in _groups:
 		_add_group(group, kinds[group.y])
@@ -778,6 +775,10 @@ func _index_prop(prop: Dictionary, kinds: Array[StringName]) -> void:
 	var index: int = _transforms.size()
 	var scale_m: float = prop["scale"]
 	var size: Vector3i = SMALL[prop["kind"]][1]
+	# A turned cable can reach well past its centre. Keep the roll and its index.
+	var reach: float = Vector2(size.x, size.z).length() * scale_m / (_PARTS * 2.0)
+	if DrawnPaths.on_drawn_path(at, maxf(0.4, reach + 0.1)):
+		_landmark_hidden[index] = true
 	var y: float = Terrain.height(at, {}, true) + float(size.y) * scale_m / (_PARTS * 2.0)
 	var orientation := Basis(Vector3.UP, prop["yaw"])
 	_transforms.append(Transform3D(orientation.scaled(Vector3.ONE * scale_m), Vector3(at.x, y, at.y)))
