@@ -29,7 +29,9 @@ func _check(today: Array[Dictionary], finds: Array[Dictionary], ground: FarmBord
 		if seen.has(m.id) or seen.values().any(func(p: Vector2) -> bool: return at.distance_to(p) < 20):
 			return "Crowded or repeated meeting %s." % m
 		seen[m.id] = at
-		if not ground.is_free(at, 4, FarmBorders._cells(at, 4, 0)) or not reachable.has(Terrain.cell_at(at)):
+		if not ground.is_free(at, 4, {Terrain.cell_at(at): true}) or not reachable.has(Terrain.cell_at(at)):
+			return "Blocked home at %s." % at
+		if FarmBorders._cells(at, 4, 0).keys().any(func(c: Vector2i) -> bool: return ground.dressing.has(c)) or BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + 4:
 			return "Blocked ground at %s." % at
 		if OuterFill.on_drawn_path(at, 4) or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
 			return "Traffic or wet ground at %s." % at

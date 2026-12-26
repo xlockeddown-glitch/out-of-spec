@@ -25,13 +25,21 @@ static func for_day(world_seed: int, day: int) -> Array[Dictionary]:
 			var id := "%s_%d" % [kind, i]
 			# One rabbit family close to home and one in the ring.
 			var ring: bool = spec.ring or (spec.night and i == 1)
-			var cells: int = Forage.WIDTH * (Forage.BAND if ring else Forage.WIDTH)
+			var cells: int = 80 * (Forage.BAND if ring else 80)
 			var start := ZoneDepth.draw(ZoneDepth.stream(world_seed, id, 0, day), 0, cells)
 			for attempt: int in cells:
-				var at := Forage._candidate((start + attempt * 1931) % cells, side, ring)
-				if not ground.cell_open(Terrain.cell_at(at)) or not ground.is_free(at, CLEAR, FarmBorders._cells(at, CLEAR, 0)):
+				var index := (start + attempt * 1931) % cells
+				var at := Vector2(index % 80 * 2 - 79, index / 80 * 2 + (81 if ring else -79))
+				if side >= 2:
+					at.y = -at.y
+				if side % 2 == 1:
+					at = Vector2(at.y, at.x)
+				# Scatter margins apply to the home. Check actual footprints across the whole circle.
+				if not ground.is_free(at, CLEAR, {Terrain.cell_at(at): true}):
 					continue
-				if OuterFill.on_drawn_path(at, CLEAR) or SurfaceScatter._rough_ground(Terrain.cell_at(at)):
+				if OuterFill.on_drawn_path(at, CLEAR) or BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + CLEAR:
+					continue
+				if FarmBorders._cells(at, CLEAR, 0).keys().any(func(c: Vector2i) -> bool: return ground.dressing.has(c)):
 					continue
 				if WildAnimals.HOME_SPOTS.values().any(func(p: Vector3) -> bool: return at.distance_to(Vector2(p.x, p.z)) < 15):
 					continue
