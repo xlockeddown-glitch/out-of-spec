@@ -3,7 +3,7 @@ extends RefCounted
 
 const FarmScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ME: String = "player_1"
-const WORKSHOP_FIELDS: Array[String] = ["parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done"]
+const WORKSHOP_FIELDS: Array[String] = ["parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done"]
 ## Slice 380: ME's own rover, whose condition these tests read (each rover has its own).
 const HOST_ROVER: String = "rover_1"
 

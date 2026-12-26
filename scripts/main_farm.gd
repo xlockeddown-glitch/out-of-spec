@@ -2438,7 +2438,7 @@ func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_
 	if counts:
 		var claimed: String = MinigameHelper.find_helper(GameState.local_player_id, place, null, null, null, null, null, _local_farm_position())
 		var started: Variant = await FarmCommands.request(&"start_minigame", [place, claimed])
-		if not is_inside_tree() or (can_continue.is_valid() and not bool(can_continue.call())):
+		if not is_instance_valid(game) or not is_inside_tree() or (can_continue.is_valid() and not bool(can_continue.call())):
 			RoverController.input_blocked = was_blocked
 			return MinigameScore.SKIPPED
 		_round_helper = str((started as Dictionary).get("helper", "")) if started is Dictionary and (started as Dictionary).get("ok", false) else ""

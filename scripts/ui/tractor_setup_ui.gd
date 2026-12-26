@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shell: FieldPanel = FieldPanel.build(self, "WHEEL SETUP", 780.0, true)
-	line = ScopeTheme.label("This first setup sets your tractor's grade for good.", ScopeTheme.INK, 26)
+	line = ScopeTheme.label("This first setup sets your tractor's grade for good. Skipping it gives Standard.", ScopeTheme.INK, 26)
 	shell.body.add_child(line)
 	proceed = shell.key("SET UP", _start)
 	var record: Dictionary = GameState.rover_grades.get(rover_id, {})
