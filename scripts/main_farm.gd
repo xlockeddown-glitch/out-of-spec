@@ -171,6 +171,7 @@ var _dig_pressed_msec: int = -OWN_DIG_MS
 var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
 var _forage: ForageView
+var _meetings: MeetingsView
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
 var _tractor_shown_step: int = -1
@@ -426,6 +427,9 @@ func _ready() -> void:
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
+	_meetings = MeetingsView.new()
+	_meetings.farm = self
+	$WorldView/WorldViewport/World.add_child(_meetings)
 	_forage = ForageView.new()
 	$WorldView/WorldViewport/World.add_child(_forage)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
@@ -954,7 +958,9 @@ func verb_target() -> Dictionary:
 		# and it must not keep anyone from a person, the pool or a prop.
 		var find: Dictionary = _forage.target() if _forage != null else {}
 		if not find.is_empty() and [nearest, sale, beside].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
-			return find
+			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
+			var visit: Dictionary = _meetings.target() if _meetings != null else {}
+			return visit if not visit.is_empty() and _nearer_to_me(visit["at"], find["at"]) else find
 		# A prop nearer than the spot takes E from it, as at the pump.
 		if not nearest.is_empty() and not (beside_first and beside.has("prop") and _away_m(beside) < _away_m(nearest)):
 			return nearest
@@ -962,6 +968,12 @@ func verb_target() -> Dictionary:
 			return sale
 		if beside_first:
 			return beside
+		# Animals in reach come before the rover prompts and the ping quest's map. Getting in keeps its
+		# own key, and its caption stays in the hint line while this prompt names another verb.
+		if beside.is_empty() and _meetings != null:
+			var greet: Dictionary = _meetings.target()
+			if not greet.is_empty():
+				return greet
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -3191,6 +3203,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("meeting") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		var line := await _meetings.meet(verb_target())
+		if is_inside_tree() and line != "":
+			_hud.push_log(line)
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var message: String = await _forage.pick_up(verb_target())

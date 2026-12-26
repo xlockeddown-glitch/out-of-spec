@@ -1,5 +1,29 @@
 {
   "_note": "Wild farm animals (docs/design/farm_animals.md). Numbers marked [PLACEHOLDER]: group_size (hens 4, goats 3, rabbits 3), model_scale (rabbit scaled to 0.06 so it reads smaller than the hen at 0.1), gift_price (12, 30, 40 CR), trust rules (max 5, +1 per fed day, -1 after 3 unfed days, approach 1, gifts 2, gift_cap_days 3, finds 4 at 1 in 5 days), find_reward (1 crystal_ore), and survey weights (hen 1.8 kg, goat 35 kg, rabbit 2.4 kg, ±10 % spread, 1 accepted weighing per farm per day).",
+  "meetings": {
+    "_note": "[PLACEHOLDER] Taming rewards and the level 1 training descriptions in skills.json.",
+    "moved": "It has moved on.",
+    "closer": "Walk a little closer.",
+    "met": "You've already stopped here today.",
+    "gift": "There's something by its feet: {good}.",
+    "near": "Take a walk close to home.",
+    "ring": "Far out, where the fields end.",
+    "night": "Go out after dark.",
+    "chicks": {"name": "Hen with three chicks", "verb": "Count them", "lines": [
+      "Three chicks. You count again. Still three.", "The last chick stops to look at you. Then it remembers, and runs.", "The hen counts you, too."]},
+    "lookout": {"name": "Goat on a rock", "verb": "Say hello", "lines": [
+      "The goat looks down at you. It has the better view.", "The goat chews. You wait. The goat wins.", "You say hello. The goat thinks about it."]},
+    "pair": {"name": "Two rabbits", "verb": "Sit down with them", "lines": [
+      "One eats, one keeps watch. Then they swap.", "You sit down. Nobody runs.", "The one on watch is watching you. It's very good at it."]},
+    "file": {"name": "Goats in a line", "verb": "Let them pass", "lines": [
+      "Four goats go by, one behind the other. The last one nods.", "They have somewhere to be. They don't say where.", "The first goat stops. So does everyone. Then they go on."]},
+    "far_hen": {"name": "Hen on a warm stone", "verb": "Ask the way", "lines": [
+      "The hen looks north, then south, then at you. No help at all.", "It has found the only warm stone out here, and it isn't sharing.", "You ask the way. The hen sits down."]},
+    "night_rabbits": {"name": "Rabbits in the dark", "verb": "Keep still", "lines": [
+      "Small feet, all around you. Then quiet.", "One sits on your boot for a moment. It's warmer than the ground.", "Six ears. All of them point at you."]},
+    "sleepers": {"name": "Sleeping goats", "verb": "Tiptoe past", "lines": [
+      "One goat opens one eye. It closes again.", "They're leaning on each other. If one gets up, both fall over.", "You hold your breath. The goats don't."]}
+  },
   "trust": {
     "max": 5,
     "gain_per_fed_day": 1,

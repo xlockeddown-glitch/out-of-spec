@@ -22,6 +22,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal forage_changed
+signal meetings_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
@@ -566,6 +567,7 @@ var belt_finds_taken: Dictionary = {}
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
 var forage_taken: Dictionary = {}
+var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
 ## Host-run (catch_belt_spider), saved, synced via belt_spider_changed.
 var belt_spider_day: int = 0
@@ -1942,7 +1944,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
 	"hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
@@ -2005,6 +2007,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["forage_taken"] = PhobosDepth.prune(forage_taken, GameClock.get_day_index())
+	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
 	out["_debris_judged"] = BeltHazards.prune_judged(_debris_judged, GameClock.get_day_index())
@@ -2436,6 +2439,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
+	var meeting_problem := Meetings.record_problem(data.get("animals_met", {}))
+	if meeting_problem != "":
+		return meeting_problem
 	var moon_finds_problem: String = MoonDepth.taken_problem(data.get("moon_finds_taken", {}))
 	if moon_finds_problem != "":
 		return moon_finds_problem
@@ -2860,6 +2866,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	forage_taken = PhobosDepth.prune(forage_taken, GameClock.get_day_index())
+	animals_met = meetings_today()
 	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	floaters_today = BeltHazards.prune(floaters_today, GameClock.get_day_index())
 	_phobos_wiped.clear()
@@ -2946,6 +2953,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
 	forage_changed.emit()
+	meetings_changed.emit()
 	dose_changed.emit()
 	floaters_changed.emit()
 	if _debris_judged != judged_before:
@@ -18506,6 +18514,55 @@ func change_belt_depth(depth: int, player_id: String = "") -> String:
 	_note_player_visit(who, BeltDepth.ZONE)
 	_note_player_depth(who, BeltDepth.ZONE, depth)
 	return ""
+
+
+func meetings_today() -> Dictionary:
+	return animals_met if animals_met.get("day", -1) == GameClock.get_day_index() else {}
+
+
+func met_today(id: String, who: String) -> bool:
+	return id in meetings_today().get("players", {}).get(who, [])
+
+
+func meeting_covered(at: Vector2) -> bool:
+	for cell: Vector2i in FarmBorders._cells(at, Meetings.CLEAR, 0):
+		if forage_covered(Vector2(cell * Terrain.CELL_M) + Vector2.ONE):
+			return true
+	return false
+
+
+func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var words: Dictionary = DataManager.get_value(&"animals", "meetings")
+	if FarmCommands.guest or layout_day != GameClock.get_day_index():
+		return words.moved
+	var meeting := ZoneDepth.find_in({"finds": Meetings.for_day(world_seed, layout_day)}, id)
+	if meeting.is_empty() or Meetings.KINDS[meeting.kind].night != forage_night() or meeting_covered(meeting.at):
+		return words.moved
+	if met_today(id, who):
+		return words.met
+	if place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who) or _walkers().is_riding(who):
+		return words.closer
+	if ClaimCase.foot_of(self, who).distance_to(meeting.at) > Forage.REACH_M + Meetings.KINDS[meeting.kind].radius:
+		return words.closer
+	var players: Dictionary = meetings_today().get("players", {})
+	var good: String = ""
+	if meeting.gift != "" and not players.values().any(func(ids: Array) -> bool: return id in ids):
+		good = "stone" if meeting.gift == "stone" else FabRules.COLLECTIBLE_INPUT + meeting.gift
+		var full := TradeRules.room_problem(self, good, 1)
+		if full != "":
+			return full
+	players.get_or_add(who, []).append(id)
+	animals_met = {"day": layout_day, "players": players}
+	var lines: Array = words[meeting.kind].lines
+	var line: String = lines[posmod(layout_day - 1, lines.size())] if not lines.is_empty() else ""
+	if good != "":
+		TradeRules._add(self, good, 1)
+		line += " " + words.gift.format({"good": TradeRules.good_name(good)})
+		TradeRules._announce(self, good)
+	_award_xp("meet_" + meeting.kind, who)
+	meetings_changed.emit()
+	return line
 
 
 func forage_taken_today() -> Array[String]:
