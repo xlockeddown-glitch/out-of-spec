@@ -63,6 +63,13 @@ const THANKS_HINT: String = "Someone gives it as thanks."
 ## A page's sections: { title, whose, rows: [{ id, found, name, text }] }. A row that is not
 ## found has UNKNOWN for a name and its hint for a text.
 static func sections(page: StringName, farm: Node, player: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = _sections(page, farm, player)
+	if page in ShowAndTell.PAGES:
+		ShowAndTell.mark(result, page, farm, player)
+	return result
+
+
+static func _sections(page: StringName, farm: Node, player: String) -> Array[Dictionary]:
 	match page:
 		FISH:
 			return [_section("CATCH LOG", YOURS, _fish(farm, player))]

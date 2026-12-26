@@ -146,7 +146,7 @@ func _ready() -> void:
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
 			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
-			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.forage_changed, GameState.socks_changed]:
+			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.forage_changed, GameState.socks_changed, GameState.npc_moods_changed]:
 		changed.connect(_on_changed)
 	# Both carry an argument this page does not read.
 	GameState.walk_areas_changed.connect(_on_changed.unbind(1))
@@ -545,6 +545,10 @@ func _row_node(row: Dictionary, sticker: StringName) -> Panel:
 	name_label.name = &"Name"
 	name_label.position = Vector2(70, -1)
 	line.add_child(name_label)
+	if row.has("favorite"):
+		var note: Label = _words(row.favorite, STAMP_INK, 20)
+		note.position = Vector2(ROW_SIZE.x - note.get_minimum_size().x - 6, 6)
+		line.add_child(note)
 	# The words go in last: a label that had them before it wraps keeps their one-line width.
 	var text: Label = _words("", INK_SOFT if found else PENCIL, 20)
 	text.name = &"Text"

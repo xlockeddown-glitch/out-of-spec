@@ -516,7 +516,7 @@
         { "level": 30, "text": "Traders charge 6 % less and pay 77 % of an item's value." },
         { "level": 60, "text": "Traders charge 12 % less and pay 85 % of an item's value." },
         { "level": 99, "text": "Traders charge 20 % less and pay 95 % of an item's value." } ] },
-    { "id": "relationships", "display_name": "Relationships", "scope": "player", "group": "Social", "training": [ { "min_level": 1, "xp": 5, "source": "talk_npc" }, { "min_level": 1, "xp": 25, "source": "gift_npc"  } ],
+    { "id": "relationships", "display_name": "Relationships", "scope": "player", "group": "Social", "training": [ { "min_level": 1, "xp": 5, "source": "talk_npc" }, { "min_level": 1, "xp": 10, "source": "show_npc" }, { "min_level": 1, "xp": 25, "source": "gift_npc" } ],
       "description": "Getting to know the people of the colony.",
       "milestones": [
         { "level": 10, "text": "Nothing new yet." },
@@ -771,6 +771,7 @@
     { "id": "drive_distance", "skill": "driving", "xp": 1, "per_m": 50, "how": "drive the rovers" },
     { "id": "shuttle_trip", "skill": "piloting", "xp": 100, "how": "fly the shuttle" },
     { "id": "talk_npc", "skill": "relationships", "xp": 5, "how": "talk to people (once a day each)" },
+    { "id": "show_npc", "skill": "relationships", "xp": 10, "how": "show someone a notebook entry they haven't seen" },
     { "id": "gift_npc", "skill": "relationships", "xp": 25, "how": "give gifts" },
     { "id": "place_structure", "skill": "building", "xp": 10, "how": "place stone, beacons and markers, fit the lab, shore mine rooms" },
     { "id": "build_fence", "skill": "building", "xp": 8, "how": "build fences" },
