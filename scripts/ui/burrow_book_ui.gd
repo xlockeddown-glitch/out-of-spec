@@ -174,8 +174,8 @@ func _process(_delta: float) -> void:
 	if BurrowBedUI.reach_problem(station) != "":
 		close()
 	elif not _busy and station == "bays" and (_day != GameClock.get_day_index() or _up != _awake()):
-		if _choice >= 0 and _day != GameClock.get_day_index():
-			_message.text = PlayerText.glue(BurrowCase.line("round/day"))
+		if _day != GameClock.get_day_index():
+			_message.text = PlayerText.glue(BurrowCase.line("round/day")) if _choice >= 0 else ""
 		_refresh()
 	elif not _busy and _paper and (_people != GameState.players_present() or _detail.text != _paper_says()):
 		_refresh()  # People and their names change without word from the book.
