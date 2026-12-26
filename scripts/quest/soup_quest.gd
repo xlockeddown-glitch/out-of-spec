@@ -64,8 +64,13 @@ func read(_farm: Node, row: Dictionary, _thing: int) -> Dictionary:
 
 static func hint(stage: String, value: float) -> String:
 	if stage == "known":
-		var key: String = "hot" if absf(value - WANTED) <= HEAT_MARGIN else "low" if untouched(value) < WANTED else "high"
-		return line(key).format({"true": "%.1f" % untouched(value)})
+		var soup: float = untouched(value)
+		var key: String = "hot" if absf(value - WANTED) <= HEAT_MARGIN else "low" if soup < WANTED else "high"
+		# A miss mustn't round back inside the guest's limit.
+		var shown: String = "%.1f" % soup
+		if absf(shown.to_float() - WANTED) <= LIMIT:
+			shown = str(soup)
+		return line(key).format({"true": shown})
 	if absf(value - WANTED) <= HEAT_MARGIN:
 		return line("left")
 	if absf(value - (2.0 * WANTED - untouched(WANTED))) <= HEAT_MARGIN:

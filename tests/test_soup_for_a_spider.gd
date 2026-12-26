@@ -54,12 +54,12 @@ func _solve(farm: Node, who: String, setting: float) -> String:
 			misses = [[30, "left"], [28, "cooler"], [36, "zero"], [0, "general"], [31.69, "general"], [32.31, "general"]]
 			arg = 31.7 if setting < 29 else 32.3
 		elif task[3] == "set":
-			misses = [[27.4, "low"], [29.3, "high"], [30, "hot"], [32, "high"], [27.499, "low"], [29.167, "high"]]
+			misses = [[27.4, "low"], [29.3, "high"], [30, "hot"], [32, "high"], [27.499, "low", "28.9988"], [29.167, "high", "31.0004"], [29.2, "high", "31.04"]]
 			arg = setting
 		for miss: Array in misses:
 			var before: float = GameClock.elapsed_days
 			var reply: Dictionary = farm.side_answer(ID, miss[0], who)
-			var expected: String = SoupQuest.line(miss[1]).format({"true": "%.1f" % (1.2 * miss[0] - 4)})
+			var expected: String = SoupQuest.line(miss[1]).format({"true": miss[2] if miss.size() == 3 else "%.1f" % (1.2 * miss[0] - 4)})
 			if reply.ok or reply.line != expected or absf((GameClock.elapsed_days - before) * 1440 - 60) > 1e-6:
 				return "Hint or time for %s: %s." % [miss, reply]
 			var copy: Node = Cloud.Offers.new()._farm()
