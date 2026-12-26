@@ -43,18 +43,27 @@ static func count(farm: Node, who: String, kind: String, day: int, seen: int) ->
 		return BurrowSoil._reply(false, BurrowCase.line("round/bad"))
 	var rounds: Dictionary = farm.burrow_end_state["rounds"]
 	var rows: Array = rounds.get(kind, [])
+	# The third story entry still belongs to the story.
+	var daily: bool = farm.burrow_end_stage == "counted"
+	var paid: bool = farm.burrow_end_state.get("doors_day", -1) == day
 	var done: String = BurrowCase.line("round/done") % seen
 	if not rows.is_empty() and rows.back()["day"] == day:
 		if rows.back()["seen"] != seen:
 			return BurrowSoil._reply(false, BurrowCase.line("round/written"))
-		return BurrowSoil._reply(true, done)
+		return BurrowSoil._reply(true, BurrowCase.line("round/logged") if paid else done)
+	if paid:
+		return BurrowSoil._reply(false, BurrowCase.line("round/logged"))
 	if seen != at_home(kind, home["count"], day):
 		return BurrowSoil._reply(false, BurrowCase.line("round/wrong"))
 	rows.append({ "day": day, "seen": seen })
 	if rows.size() > EVENINGS:
 		rows.pop_front()
 	rounds[kind] = rows
-	if rows.size() == EVENINGS and farm.burrow_end_stage == "walkout":
+	if daily:
+		farm.burrow_end_state.doors_day = day
+		farm._award_xp("count_doors", who)
+		done = BurrowCase.line("round/logged")
+	elif rows.size() == EVENINGS and farm.burrow_end_stage == "walkout":
 		BurrowCase.move_on(farm, "counted", day)
 	farm.burrow_end_changed.emit()
 	return BurrowSoil._reply(true, done)
@@ -109,6 +118,8 @@ static func order(farm: Node, who: String, number: int, kind: String) -> Diction
 ## After homes and hatched have passed. Equal days can follow a clock repair.
 static func problem(state: Dictionary) -> String:
 	const BAD: String = "'burrow_end_state' has a bad %s."
+	if state.has("doors_day") and (state.stage != "counted" or not BurrowSoil._whole(state.doors_day, 0, BurrowCase.MAX_DAY)):
+		return BAD % "doors day"
 	var rounds: Variant = state["rounds"]
 	if not rounds is Dictionary:
 		return BAD % "rounds"
@@ -145,6 +156,9 @@ static func problem(state: Dictionary) -> String:
 
 static func mend(state: Dictionary, today: int) -> bool:
 	var changed: bool = false
+	if state.get("doors_day", -1) > today:
+		state.doors_day = today
+		changed = true
 	for rows: Array in state["rounds"].values():
 		for row: Dictionary in rows:
 			if row["day"] > today:

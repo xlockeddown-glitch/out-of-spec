@@ -131,7 +131,8 @@ func _ready() -> void:
 	_refresh()
 	if station == "bays":
 		# A second press on "Count the doors" must not open Taddy's list, which has the answer.
-		_buttons["more"].grab_focus()
+		if not _buttons["more"].disabled:
+			_buttons["more"].grab_focus()
 
 
 func _fit() -> void:
@@ -273,9 +274,11 @@ func _draw_round(doors: int) -> void:
 	var summary: String = line("empty") if counts.is_empty() else line("range") % [counts.min(), counts.max(), doors]
 	var words := PackedStringArray()
 	var closed: int = 0
+	var written: bool = false
 	var known: bool = _show_help
 	for row: Dictionary in _rounds.get(kind, []):
-		known = known or row["day"] == _day
+		written = written or row["day"] == _day
+	known = known or written
 	for door: int in range(1, doors + 1):
 		var status: String = "home" if _up else "inside"
 		if BurrowBook.is_closed(kind, door, _day):
@@ -288,7 +291,16 @@ func _draw_round(doors: int) -> void:
 	_detail.text = PlayerText.glue(summary + "\n" + "    ".join(evenings))
 	_help.text = PlayerText.glue("  ".join(words)) if _show_help else ""
 	_value.text = "-" if _choice < 0 else str(_choice)
-	_buttons["write"].disabled = _busy or _choice < 0
+	var daily: bool = GameState.burrow_end_stage == "counted"
+	var full: bool = written or GameState.burrow_end_state.get("doors_day", -1) == _day
+	var locked: bool = daily and (full or not _up)
+	var caption: String = line("write")
+	if daily and _up:
+		caption = BurrowCase.line("round/full" if full else "round/ready")
+	_buttons["write"].text = caption
+	for key: String in ["less", "more"]:
+		_buttons[key].disabled = _busy or locked
+	_buttons["write"].disabled = _busy or locked or _choice < 0
 
 
 func _draw_card() -> void:

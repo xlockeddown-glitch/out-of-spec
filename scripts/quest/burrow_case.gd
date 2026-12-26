@@ -271,7 +271,7 @@ static func problem(raw: Variant) -> String:
 	var orders_book: bool = state.size() == BOOK_KEYS.size() and state.has_all(BOOK_KEYS)
 	var paper_book: bool = state.size() == PAPER_KEYS.size() and state.has_all(PAPER_KEYS)
 	var sign_book: bool = state.size() == SIGN_KEYS.size() and state.has_all(SIGN_KEYS)
-	if not sign_book and not paper_book and not old and not beds_book and not homes_book and not orders_book and (state.size() != KEYS.size() or not state.has_all(KEYS)):
+	if not sign_book and not paper_book and not old and not beds_book and not homes_book and not orders_book and (state.size() != KEYS.size() + int(state.has("doors_day")) or not state.has_all(KEYS)):
 		return "'burrow_end_state' has the wrong keys."
 	if not state["stage"] is String or state["stage"] not in ORDER:
 		return BAD % "stage"

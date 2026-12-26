@@ -46,7 +46,7 @@
         { "level": 30, "text": "Nothing new yet." },
         { "level": 60, "text": "Nothing new yet." },
         { "level": 99, "text": "Your certificates can carry the title Metrology Theory 99." } ] },
-    { "id": "husbandry", "display_name": "Husbandry", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 50, "source": "collect_spool" }, { "min_level": 1, "xp": 25, "source": "slot_spool" }, { "min_level": 1, "xp": 15, "source": "lay_substrate" } ],
+    { "id": "husbandry", "display_name": "Husbandry", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 50, "source": "collect_spool" }, { "min_level": 1, "xp": 30, "source": "count_doors" }, { "min_level": 1, "xp": 25, "source": "slot_spool" }, { "min_level": 1, "xp": 15, "source": "lay_substrate" } ],
       "description": "Keeping the dome's spiders well: quicker webbing, and the silk it gives.",
       "milestones": [
         { "level": 10, "text": "Webbing time −7 % (webbing progress on the field phone from level 3)." },
@@ -487,6 +487,7 @@
         { "level": 99, "text": "55 decor slots, and you can place every decor piece." } ] }
   ],
   "xp_sources": [
+    { "id": "count_doors", "skill": "husbandry", "xp": 30, "how": "count the doors at Burrow End" },
     { "id": "log_urn", "skill": "uncertainty", "xp": 30, "how": "log the tea urn reading on B Shift" },
     { "id": "pet_feed_hen", "skill": "taming", "xp": 30, "how": "Leave feed for the wild Dome Hen group." },
     { "id": "pet_pet_hen", "skill": "taming", "xp": 40, "how": "Pet your Dome Hen." },
