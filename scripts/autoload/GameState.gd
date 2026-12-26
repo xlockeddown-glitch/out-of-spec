@@ -169,6 +169,7 @@ signal jobs_changed
 signal lab_changed
 ## A robot was ordered, assembled or released.
 signal robots_changed
+signal skill_picks_changed
 ## A skill gained XP. `player_id` is "" for a farm skill.
 signal skill_xp_changed(player_id: String, skill_id: String)
 ## A skill reached a new level. `player_id` is "" for a farm skill.
@@ -1481,6 +1482,7 @@ var seed_crop_id: String = ""
 var planting_offset_steps: int = 0
 ## Player id -> { skill id: XP }, for the skills each player has of their own.
 var player_skill_xp: Dictionary = {}
+var skill_picks: Dictionary = {}
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
 ## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
 ## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
@@ -2058,7 +2060,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "star_night", "star_board", "kite_books", "kite_best",
-	"echo_charts", "echo_total", "slab_climbs", "slab_total", "false_weights", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+	"echo_charts", "echo_total", "slab_climbs", "slab_total", "false_weights", "skill_picks", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -2756,6 +2758,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	if data.get("next_player_number", 2) < 2:
 		return "'next_player_number' is below 2."
 	var guests: Dictionary = data.get("guest_ids", {})
+	if not SkillPaths.valid(data.get("skill_picks", {}), [HOST_PLAYER_ID] + guests.values()):
+		return "The skill picks are damaged."
 	if not EchoHoles.valid(data.get("echo_charts", {}), data.get("echo_total", 0), guests.values()):
 		return "The echo charts are damaged."
 	if not PracticeSlab.valid(data.get("slab_climbs", {}), data.get("slab_total", 0), guests.values()):
@@ -3151,6 +3155,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	moon_finds_changed.emit()
 	star_pictures_changed.emit()
 	echo_changed.emit()
+	skill_picks_changed.emit()
 	slab_changed.emit()
 	chimes_changed.emit()
 	stray_cases_changed.emit()
@@ -3530,6 +3535,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		# From when Robotics and Husbandry were the farm's and crops fed Field Ops.
 		_make_skills_personal()
 	skill_curve = SKILL_CURVE
+	if not part or "skill_picks" in came:
+		SkillPaths.restore(self)
 	_seep_days = 0.0
 	_seep_full = false
 	_morning = false
@@ -4984,7 +4991,8 @@ func skill_factor(effect_id: String, player_id: String = "") -> float:
 	var share: float = 0.0
 	for skill: String in _effect_skills(effect):
 		share = maxf(share, maxf(effect_share(skill_level(skill, player_id)), effect_floor(skill, player_id)))
-	return maxf(float(effect.get("floor", 0.0)), 1.0 - float(effect["full"]) * share)
+	var scaled: float = (1.0 - float(effect["full"]) * share) * SkillPaths.factor(self, effect_id, player_id)
+	return maxf(float(effect.get("floor", 0.0)), scaled)
 
 
 ## The skill that owns an effect, then its legacy_skill if it has one.
@@ -6092,7 +6100,7 @@ func _has_effect(skill_id: String) -> bool:
 ## (action_counts). The manager earns none.
 func _award_xp(source_id: String, player_id: String = "", scale: float = 1.0) -> void:
 	var source: Dictionary = DataManager.get_record(SKILLS_TABLE, source_id, "xp_sources")
-	add_skill_xp(player_id, str(source.get("skill", "")), roundi(float(source.get("xp", 0)) * scale), source_id)
+	add_skill_xp(player_id, str(source.get("skill", "")), roundi(float(source.get("xp", 0)) * scale * SkillPaths.xp(self, source, player_id)), source_id)
 
 
 ## XP in one skill for one player, counted for no source: a quest's lump, and
@@ -9890,7 +9898,7 @@ var _walk_m_left: Dictionary = {}
 
 ## Records the horizontal distance a player walked on the host.
 func add_walk_distance(meters: float, player_id: String) -> void:
-	_award_distance_xp("walk_on_foot", meters, player_id, _walk_m_left)
+	_award_distance_xp("walk_on_foot", meters * SkillPaths.factor(self, "stride", player_id), player_id, _walk_m_left)
 
 
 ## Awards whole distance increments and carries the rest to the player's next move.
@@ -9930,12 +9938,12 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
 	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
-	drain_rover_battery(rover_id, meters)
-	drain_rover_fuel(rover_id, meters, player_id, meters * heat)
+	drain_rover_battery(rover_id, meters * SkillPaths.factor(self, "battery", player_id))
+	drain_rover_fuel(rover_id, meters * SkillPaths.factor(self, "fuel", player_id), player_id, meters * heat)
 	if count_driving:
 		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
-	add_tire_usage(meters * heat)
+	add_tire_usage(meters * heat * SkillPaths.factor(self, "tire", player_id))
 	# The wheels that wear are the farm rover's: a field rover's metres are not
 	# counted unless it is the farm rover lent to the zone.
 	if not (rover_id == TUNNEL_ROVER and not rover_lent):
@@ -9947,7 +9955,7 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	# Condition is the last workshop write, so the bench hears it after the rest of this tick.
 	if count_driving:
 		# Each rover wears on its own (slice 380), the shared field rover too.
-		MechRules.wear(self, "rover", meters * MechRules.ROVER_WEAR_PER_M, rover_id if rover_id != "" else rover_for(player_id))
+		MechRules.wear(self, "rover", meters * MechRules.ROVER_WEAR_PER_M * SkillPaths.factor(self, "rover_wear", player_id), rover_id if rover_id != "" else rover_for(player_id))
 
 
 ## Meters between two wheel services [PLACEHOLDER].
@@ -14408,7 +14416,7 @@ func _prospect_xp(player_id: String, activity: String, key: String, once: bool =
 func _wear_own_rover(player_id: String, amount: float) -> void:
 	var rid: String = rover_for(player_id)
 	if rid in farm_rover_ids():
-		MechRules.wear(self, MechRules.ROVER_TARGET, amount, rid)
+		MechRules.wear(self, MechRules.ROVER_TARGET, amount * SkillPaths.factor(self, "dig_wear", player_id), rid)
 
 
 ## Repairs `target` ("rover", "suit" or "robot"). `rover_id` names which rover (slice 380):
@@ -16791,7 +16799,7 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 		"traceable": traceable,
 		"standard_problem": fault,
 		"offered": offered,
-		"pay": roundi(pay),
+		"pay": SkillPaths.pay(self, roundi(pay), "job_pay", player_id) if traceable and not job.has(QUEST_JOB) else roundi(pay),
 		"points": points,
 		"bench_minutes": minutes,
 	}
@@ -18847,7 +18855,8 @@ func crop_sale_price(entry: Dictionary) -> int:
 ## price, and more with the seller's Agronomy (the lin_price effect). Animal
 ## gifts get the same bonus as crops (Ryan, 2026-11-28).
 func lin_pays(entry: Dictionary, player_id: String = "") -> int:
-	return _lin_adjusted_price(entry, skill_factor("lin_price", player_id))
+	var price: int = _lin_adjusted_price(entry, skill_factor("lin_price", player_id))
+	return SkillPaths.pay(self, price, "gift_pay" if entry.has("gift_id") else "crop_pay", player_id)
 
 
 func _lin_adjusted_price(entry: Dictionary, agronomy_factor: float = 1.0) -> int:

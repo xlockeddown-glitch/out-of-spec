@@ -104,8 +104,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 			problems.append("Older books start with an empty " + field)
 	if "kite_air" not in gs.NOT_SAVED or gs.farm_to_dict().has("kite_air"):
 		problems.append("Flights cannot resume from a save.")
-	for key: String in ["slab_climbs", "slab_total", "echo_charts", "echo_total"]:
-		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key in ["slab_climbs", "echo_charts"] else 0):
+	for key: String in ["slab_climbs", "slab_total", "echo_charts", "echo_total", "skill_picks"]:
+		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key in ["slab_climbs", "echo_charts", "skill_picks"] else 0):
 			problems.append("Missing optional on-foot record " + key)
 	if "gnat_jars" not in gs.NOT_SAVED or gs.farm_to_dict().has("gnat_jars"):
 		problems.append("A jar goes back on load.")

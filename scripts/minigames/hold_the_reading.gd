@@ -81,7 +81,9 @@ var _time: float = 0.0
 var _wander_s: float = 0.0
 var _wander_speed: float = 1.0
 var _phases: Array[float] = []
-var _band: float = BASE_BAND
+var _band: float = BASE_BAND:
+	get:
+		return _band * SkillPaths.factor(GameState, "sweet")
 var _reading: float = 0.0
 var _bracket: float = 0.0
 var _bracket_speed: float = 0.0

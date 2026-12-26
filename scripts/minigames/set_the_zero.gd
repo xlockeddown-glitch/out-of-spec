@@ -60,7 +60,9 @@ var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
 var _speed: float = 1.0
-var _sweet: float = BASE_SWEET
+var _sweet: float = BASE_SWEET:
+	get:
+		return _sweet * SkillPaths.factor(GameState, "sweet")
 var _phase: float = 0.0
 var _fine_phase: float = 0.0
 var _needle: float = 0.0

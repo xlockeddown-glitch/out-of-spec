@@ -98,6 +98,8 @@ var _motion := WalkerMotion.new()
 ## wrench loose in its holster.
 var _head: Node3D = null
 var _pack: Node3D = null
+var _pin_owner: String = ""
+var _pins: Array[Node3D] = []
 ## Holds the coat, coverall or vest.
 var _hem: Node3D = null
 var _elbows: Array[Node3D] = []
@@ -117,6 +119,9 @@ var _readings: int = 0
 func _init(player_id: String = "") -> void:
 	add_child(_upper)
 	_build_cute()
+	GameState.skill_picks_changed.connect(_stitch_pins)
+	_pin_owner = player_id
+	_stitch_pins()
 	# Only walkers have a carrier. Seated passengers and picker previews do not.
 	if player_id != "":
 		_carrier = player_id
@@ -502,8 +507,39 @@ func suit_finish() -> String:
 
 ## The suit of `player_id` as everybody sees it: their own color, and the finish they wear.
 func dress_suit(player_id: String) -> void:
+	if player_id != _pin_owner:
+		_pin_owner = player_id
+		_stitch_pins()
 	set_suit(suit_for(player_id, CoopSession.players))
 	set_suit_finish(GameState.finish_worn(FinishLook.SUIT, player_id))
+
+
+## The pins sit on the blanket roll. Only the last step of a path wears one.
+func _stitch_pins() -> void:
+	for old: Node3D in _pins:
+		old.free()
+	_pins.clear()
+	if not GameState.skill_picks.has(_pin_owner):
+		return
+	for path: Dictionary in SkillPaths.book().paths:
+		if path.steps.back() not in GameState.skill_picks[_pin_owner]:
+			continue
+		var pin := Node3D.new()
+		pin.name = path.pin
+		_pack.add_child(pin)
+		_pins.append(pin)
+		var stitch := BoxMesh.new()
+		stitch.size = Vector3(0.05, 0.05, 0.07)
+		stitch.material = OperatorArt.edged(_material(Color(path.color)))
+		for y: int in path.shape.size():
+			for x: int in 3:
+				if path.shape[y][x] == "1":
+					var bit := MeshInstance3D.new()
+					bit.mesh = stitch
+					bit.position = Vector3(x - 1, 1 - y, 0) * 0.05
+					pin.add_child(bit)
+	for i: int in _pins.size():
+		_pins[i].position = Vector3((i - (_pins.size() - 1) * 0.5) * 0.18, 0.02, 0.345)
 
 
 ## The player's own color on the pack: the rolled blanket.

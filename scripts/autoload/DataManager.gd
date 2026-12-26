@@ -52,6 +52,7 @@ const DATA_FILES: Dictionary = {
 	&"economy": "res://data/economy.json",
 	&"props": "res://data/props.json",
 	&"skills": "res://data/skills.json",
+	&"skill_paths": "res://data/skill_paths.json",
 	&"star_pictures": "res://data/star_pictures.json",
 	&"shopping_lists": "res://data/shopping_lists.json",
 	&"robots": "res://data/robots.json",
