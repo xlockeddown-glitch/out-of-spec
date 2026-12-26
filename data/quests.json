@@ -1418,6 +1418,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Asterisk is home. The fine print is finer than ever."}
     },
     {
+      "_note": "[PLACEHOLDER] Step directions.",
+      "id": "nine_out_of_ten", "kind": "story", "giver": "otto", "title": "Nine Out of Ten", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_goat_ate_the_small_print"},
+      "offer": {"when": "always"},
+      "offer_line": "Fizz has a new poster. Nine out of ten, it says. Come and help me find the ten.",
+      "steps": [
+        {"id": "asked", "text": "Meet Otto by the bench in Ta-Dah on Hullabaloo.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["asked", "seen", "shuffled", "tasted", "judged", "chosen"]},
+        {"id": "seen", "text": "Count the people in the photographs by Fizz's stand.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["seen", "shuffled", "tasted", "judged", "chosen"]},
+        {"id": "shuffled", "text": "Shuffle the cups at the tasting table near Otto.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["shuffled", "tasted", "judged", "chosen"]},
+        {"id": "tasted", "text": "Pour the drinks and count the results at the table.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["tasted", "judged", "chosen"]},
+        {"id": "judged", "text": "Say what the test showed at the table.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["judged", "chosen"]},
+        {"id": "chosen", "text": "Choose a new poster by Fizz's stand.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Sales are exactly the same! I've never been so proud of a number!"}
+    },
+    {
       "_note": "Lines finished by slice 676.",
       "id": "the_hill_breathes", "kind": "story", "giver": "ferro", "title": "The Hill Breathes", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
