@@ -1433,6 +1433,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "It really is still now. I checked without the camera. Sorry about the scones!"}
     },
     {
+      "_note": "[PLACEHOLDER] Step directions and reasons in quest_places.",
+      "id": "soup_for_a_spider", "kind": "story", "giver": "tibby", "title": "Soup for a Spider", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_tray_that_stood_still"},
+      "offer": {"when": "always"},
+      "offer_line": "I have a small guest who won't touch the soup. I measured it and everything. Can you look?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tibby about the soup at the Maybe.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["asked", "refused", "read", "known", "set", "served"]},
+        {"id": "refused", "text": "Serve the right thimble in the Test Yard.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["refused", "read", "known", "set", "served"]},
+        {"id": "read", "text": "Look at the thermometer on its hook in the thimble kitchen.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["read", "known", "set", "served"]},
+        {"id": "known", "text": "Work out how warm the soup was at the table.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["known", "set", "served"]},
+        {"id": "set", "text": "Find the dial reading for the untouched thimble.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["set", "served"]},
+        {"id": "served", "text": "Serve the right thimble again in the Test Yard.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["served"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The guest finished its soup and left a web in the corner. It says OK. I'm having it framed!"}
+    },
+    {
       "_note": "Offer, directions and phone line finished by slice 676.",
       "id": "the_goat_ate_the_small_print", "kind": "story", "giver": "pru", "title": "The Goat Ate the Small Print", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "twelve_hundred_tall"},

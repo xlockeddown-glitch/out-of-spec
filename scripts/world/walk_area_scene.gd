@@ -1568,7 +1568,7 @@ func _build_maybe_props() -> void:
 	room.build(self)
 	for station: String in MaybeRoom.CELLS:
 		var at := area.cell_to_world(MaybeRoom.CELLS[station])
-		var use := (TrayQuest.talk if station == "tibby" else MaybeUI.open_for).bind(self, station)
+		var use := (SoupQuest.talk if station == "tibby" else MaybeUI.open_for).bind(self, station)
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeRoom.caption(station)]
 		_click(at, hint, use, "maybe:" + station, true)
 
@@ -1583,14 +1583,17 @@ func _build_maybe_yard_props() -> void:
 	for spot: String in MaybeYard.CELLS:
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeYard.NAMES[spot]]
 		var use: Callable = TrayQuest.use_spot if spot in [TrayQuest.TRAY, TrayQuest.LAMP] else YardQuests.use_spot
+		if spot == SoupQuest.SPOT:
+			use = SoupQuest.use_spot
 		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, use.bind(self, spot), "maybe_yard:" + spot, true)
 	YardQuests.freshen(self)
-	TrayQuest.freshen(self)
-	GameState.side_changed.connect(_tray_prompts)
+	_yard_prompts()
+	GameState.side_changed.connect(_yard_prompts)
 
 
-func _tray_prompts() -> void:
+func _yard_prompts() -> void:
 	TrayQuest.freshen(self)
+	SoupQuest.freshen(self)
 
 
 ## Slice 420: B Shift's tunnel, with its people and things to look at.

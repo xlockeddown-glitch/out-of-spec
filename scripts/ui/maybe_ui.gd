@@ -377,6 +377,10 @@ func _wall(state: Dictionary) -> void:
 		var tea: VBoxContainer = _card(_body)
 		_text(tea, TrayQuest.line("title"), 24, GREEN)
 		_text(tea, TrayQuest.line("sorry"))
+	if SoupQuest.stage_now() == "served":
+		var soup: VBoxContainer = _card(_body)
+		_text(soup, SoupQuest.line("title"), 24, GREEN)
+		_text(soup, SoupQuest.line("sorry"))
 	if GameState.maybe_ending == "wall":
 		var plaque := _card(_body, MINT)
 		_text(plaque, MaybeCase._find(MaybeCase.ending().get("choices", []), "wall").get("plaque", ""), 22, GREEN)
