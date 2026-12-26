@@ -958,13 +958,11 @@ func verb_target() -> Dictionary:
 		# and it must not keep anyone from a person, the pool or a prop.
 		var find: Dictionary = _forage.target() if _forage != null else {}
 		if not find.is_empty() and [nearest, sale, beside].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
-			return find
+			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
+			var visit: Dictionary = _meetings.target() if _meetings != null else {}
+			return visit if not visit.is_empty() and _nearer_to_me(visit["at"], find["at"]) else find
 		# A prop nearer than the spot takes E from it, as at the pump.
 		if not nearest.is_empty() and not (beside_first and beside.has("prop") and _away_m(beside) < _away_m(nearest)):
-			if nearest.has("forage") and _meetings != null:
-				var visit := _meetings.target()
-				if not visit.is_empty() and _nearer_to_me(visit.at, nearest.at):
-					return visit
 			return nearest
 		if not sale.is_empty():
 			return sale

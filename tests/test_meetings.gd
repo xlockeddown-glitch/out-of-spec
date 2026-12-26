@@ -273,6 +273,16 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 		var old: Dictionary = farm.verb_target()
 		if view.target().is_empty() or not (old.has("forage") or old.has("door") or old.get("verb") == WildAnimals.VERB_FEED):
 			return "Lost an older prompt to %s." % old
+	# With both in reach, E goes to whichever is nearer.
+	for near: bool in [true, false]:
+		lookout.at = find.at + Vector2.RIGHT * (1.9 if near else -0.8)
+		view._last = Vector2.INF
+		await world._stand(find.at + Vector2.RIGHT * 1.2)
+		var chosen: Dictionary = farm.verb_target()
+		if farm._forage.target().is_empty() or view.target().is_empty():
+			return "The find and the goat are not both in reach."
+		if chosen.has("meeting") != near or chosen.has("forage") == near:
+			return "The nearer one did not get E (goat nearer: %s): %s" % [near, chosen]
 	# Guests follow the date without the host's day_started signal.
 	GameClock.elapsed_days += 1
 	await world._stand(Vector2.ZERO)
