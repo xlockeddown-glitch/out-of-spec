@@ -100,6 +100,7 @@ const DATA_FILES: Dictionary = {
 	&"animals": "res://data/animals.json",
 	&"farm_stops": "res://data/farm_stops.json",
 	&"npc_rounds": "res://data/npc_rounds.json",
+	&"town_rounds": "res://data/town_rounds.json",
 	&"fish": "res://data/fish.json",
 	&"substrates": "res://data/substrates.json",
 	&"pairing": "res://data/pairing.json",
