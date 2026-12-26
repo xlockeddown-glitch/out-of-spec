@@ -9,9 +9,20 @@ var groups: Array[Dictionary] = []
 var _near: Array[Dictionary] = []
 var _last := Vector2.INF
 var _asking: bool = false
+var _patches: MultiMeshInstance3D
+var _patch_poses: Array[Transform3D] = []
 
 
 func _ready() -> void:
+	var plane := PlaneMesh.new()
+	var shade := StandardMaterial3D.new()
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.albedo_color = Color(0, 0, 0, 0.55)
+	shade.albedo_texture = CuteLook._blob_texture()
+	shade.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	plane.material = shade
+	_patches = _batch(self, plane, 0)
 	GameState.world_seed_changed.connect(_layout)
 	for changed: Signal in [GameState.structures_changed, GameState.crops_changed, GameState.stone_changed, GameState.terrain_changed]:
 		changed.connect(_cover)
@@ -36,8 +47,10 @@ func _layout() -> void:
 		old.node.free()
 	day = GameClock.get_day_index()
 	groups = Meetings.for_day(GameState.world_seed, day)
+	var total := 0
 	for m: Dictionary in groups:
 		var spec: Dictionary = Meetings.KINDS[m.kind]
+		total += spec.count
 		var birds: bool = m.kind == "chicks"
 		var mesh := RoundKit.made("meeting_" + spec.animal, Callable(Models, spec.animal))
 		var drawing := _batch(self, mesh, 1 if birds else spec.count)
@@ -47,12 +60,15 @@ func _layout() -> void:
 		m.node = drawing
 		m.poses = []
 		m.size = GameState.animal_group("dome_" + spec.animal).model_scale
+		m.patch_radius = {"goat": 6.3, "hen": 5.0, "rabbit": 6.7}[spec.animal]
 		m.shown = float(spec.night == GameState.forage_night())
 		m.wait = 0.0
 		if m.kind in ["lookout", "far_hen"]:
 			var stone := RoundKit.node(drawing, "Stone", "meeting_" + m.kind, _rock.bind(m.kind))
 			stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			m.stone = stone
+	_patches.multimesh.instance_count = total
+	_patches.multimesh.visible_instance_count = 0
 	_cover()
 
 
@@ -128,6 +144,7 @@ func _process(delta: float) -> void:
 	var changing := day != GameClock.get_day_index()
 	var cars: Array[RoverController] = farm.other_rover_nodes()
 	cars.append(farm._rover)
+	_patch_poses.clear()
 	for m: Dictionary in _near:
 		var distance := here.distance_to(m.at)
 		var wanted: bool = not changing and Meetings.KINDS[m.kind].night == GameState.forage_night()
@@ -144,6 +161,10 @@ func _process(delta: float) -> void:
 		m.node.visible = m.shown > 0
 		if m.node.visible:
 			_pose(m, foot, cars)
+	# Pack visible patches together so all the meetings share a single draw.
+	for i: int in _patch_poses.size():
+		_patches.multimesh.set_instance_transform(i, _patch_poses[i])
+	_patches.multimesh.visible_instance_count = _patch_poses.size()
 	if changing and not _near.any(func(m: Dictionary) -> bool: return m.node.visible):
 		_layout()
 
@@ -231,9 +252,17 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 			slope.x.y = ForageView._ground(at + Vector2.RIGHT * 0.5).y - ForageView._ground(at - Vector2.RIGHT * 0.5).y
 			slope.z.y = ForageView._ground(at + Vector2.DOWN * 0.5).y - ForageView._ground(at - Vector2.DOWN * 0.5).y
 		var pose := slope * spin * Basis(Vector3.BACK, tilt)
-		var transform_at := Transform3D(pose.scaled_local(shape * size), ForageView._ground(at) + Vector3.UP * lift)
+		var ground := ForageView._ground(at)
+		var transform_at := Transform3D(pose.scaled_local(shape * size), ground + Vector3.UP * lift)
 		m.poses.append(transform_at)
-		if m.kind == "chicks" and i > 0:
+		# Only the stone raises the shadow. Feet can hop above it.
+		var chick: bool = m.kind == "chicks" and i > 0
+		var radius: float = 7.4 if chick else m.patch_radius
+		if m.has("stone") and home.distance_to(at) < 0.65 * m.shown:
+			ground.y += 0.35 * m.shown
+		ground.y += CuteLook.BLOB_LIFT_M
+		_patch_poses.append(Transform3D(slope.scaled_local(Vector3.ONE * radius * size), ground))
+		if chick:
 			m.chicks.multimesh.set_instance_transform(i - 1, transform_at)
 		else:
 			batch.set_instance_transform(i, transform_at)
