@@ -79,7 +79,7 @@ A shared mood has strength from 0 to 100. A reaction to the same mood adds stren
 
 Use a known quest ID and at least one nonblank line per entry. Without `stage`, the quest must be complete on this farm or for the player talking. Only a side quest can name a stage. Use a name from that quest’s `stages()` in the rules registered in `SideCase`. The entry applies at that stage and all later stages, including completion. Write for every possible ending.
 
-All qualifying lines take turns together. On two days out of three, one can appear below small talk. Errands, station gifts and existing story lines take priority. A standing story line can keep remarks off the page indefinitely.
+All qualifying lines take turns together. On two days out of three, one can appear below small talk. Errands, station gifts and stories under way take priority. A line that a person keeps saying after a story is settled does not: the remark is shown below it. In `ConversationUI._story`, pass `live` as false for such a line.
 
 ## Daily moods
 
