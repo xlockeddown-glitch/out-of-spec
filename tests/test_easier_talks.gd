@@ -20,6 +20,10 @@ func _talk(id: String, viewport: Viewport = null) -> ConversationUI:
 
 
 func _names(talk: ConversationUI) -> Array:
+	for i: int in mini(4, talk._choices.size()):
+		var button: Button = talk._choices[i]
+		if button.text != "%d. %s" % [i + 1, button.get_meta(&"stop")]:
+			_errors.append(talk.npc_id + " mismatched number on " + button.text)
 	return talk._choices.map(func(b: Button) -> String: return b.get_meta(&"stop"))
 
 
@@ -39,6 +43,7 @@ func _key(talk: ConversationUI, code: Key) -> void:
 
 
 func test_all_actions_and_first_page() -> String:
+	_errors.clear()
 	return await _helper._with_state(func() -> String:
 		GameClock.elapsed_days = _helper._flare_time()
 		GameState.npc_moods.bram = {"mood": "cheerful", "strength": 40, "reason": "Test", "fired": {}}
@@ -62,9 +67,6 @@ func test_all_actions_and_first_page() -> String:
 			if not GameState.npc_mood_quest(id, who).is_empty():
 				expected.append_array(["Accept", "Not now"])
 			var seen: Array = _names(talk)
-			for i: int in seen.size():
-				if talk._choices[i].text != "%d. %s" % [i + 1, seen[i]]:
-					_errors.append(id + " mismatched number")
 			if seen.size() > 4 or talk._stops.size() != seen.size() + 1 or talk._stops.back() != talk._close_button:
 				_errors.append(id + " crowded first page")
 			if (id in ["bram", "lin"] and seen.slice(0, 2) != ["Accept", "Not now"]) or not expected.all(seen.has):
@@ -104,6 +106,7 @@ func test_all_actions_and_first_page() -> String:
 
 
 func test_bedding_and_back() -> String:
+	_errors.clear()
 	return await _helper._with_state(func() -> String:
 		GameState.credits = 60
 		GameState.substrate_stock.clear()
@@ -154,6 +157,7 @@ func _back(talk: ConversationUI, esc: bool, origin: String) -> void:
 
 
 func test_lost_answer_and_time_up() -> String:
+	_errors.clear()
 	return await _helper._with_state(func() -> String:
 		var talk: ConversationUI = _talk("lin")
 		_press(talk, Talk.MORE)
@@ -175,6 +179,7 @@ func test_lost_answer_and_time_up() -> String:
 
 
 func test_long_gifts_and_held_stick() -> String:
+	_errors.clear()
 	return await _helper._with_state(func() -> String:
 		var talk: ConversationUI = _talk("lin")
 		for id: String in GameState.crop_ids():
@@ -213,6 +218,7 @@ func test_long_gifts_and_held_stick() -> String:
 
 
 func test_choices_stay_in_view() -> String:
+	_errors.clear()
 	return await _helper._with_state(func() -> String:
 		var sizes := Sizes.new()
 		for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2520, 1080)]:
