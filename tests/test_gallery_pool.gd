@@ -142,3 +142,70 @@ func test_nine_old_fish_keep_the_prize_but_leave_three_hints() -> String:
 	prior.free()
 	loaded.free()
 	return "\n".join(problems)
+
+
+const Q := preload("res://scripts/quest/gallery_quests.gd")
+const LINES: Array[String] = [
+	"Did it hum? Mine hummed.",
+	"You have to be very quiet. I was quiet for a WHOLE minute.",
+	"I named that one. You can't tell which. It's a secret.",
+]
+
+
+func test_pim_only_after_a_catch_once_per_day() -> String:
+	var yard := Yard.new()
+	return await Deep.Book.new()._on_a_new_farm(func() -> String:
+		GameState.side_state[Q.ID].stage = "found"
+		GameState.second_state = {SomewhereCase.KEY: {"choice": "stay"}}
+		GameState.player_skill_xp[ME] = {Fishing.SKILL: GameState.xp_for_level(8)}
+		var problem: String = await yard._held(_talk.bind(yard))
+		GameState.new_farm()
+		if LowerGalleryRoom._told_day != -1:
+			return "Pim remembered the other farm."
+		return problem)
+
+
+func _talk(yard: Yard) -> String:
+	var hall: WalkAreaScene = yard._scene(G.ID, CELL)
+	var room: LowerGalleryRoom = hall._root.get_node("LowerGalleryRoom")
+	var problems: Array[String] = []
+	var heard: Array[String] = []
+	for day: int in [1, 2, 3]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+		var nook: String = str(Q.daily_nook(GameState, day))
+		FarmCommands.answered.emit(&"fish_reel", [0], {"ok": false, "spot": POOL})
+		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": "seep_pool"})
+		room.use(nook)
+		if hall._hint.text != Q.line("stay"):
+			problems.append("Pim heard a fish without a gallery catch today.")
+		for attempt: int in 2:
+			if attempt == 1 and day == 2:
+				hall.free()
+				hall = yard._scene(G.ID, CELL)
+				room = hall._root.get_node("LowerGalleryRoom")
+			CoopWalkers.area_moved(G.ID, hall.area.cell_to_world(CELL), 0.0, 0.0)
+			GameState._fish_last_bite.erase(ME)
+			var bite: Variant = await FarmCommands.request(&"fish_bite", [POOL])
+			if not bite is Dictionary or not bite.get("ok", false):
+				problems.append("No gallery bite for Pim. %s" % [bite])
+				continue
+			GameState._fish_bites[ME].t -= Fishing.MIN_REEL_MSEC
+			var got: Variant = await FarmCommands.request(&"fish_reel", [750])
+			if not got is Dictionary or not got.get("ok", false):
+				problems.append("Lost the fish for Pim.")
+			room.use(str(int(nook) % 9 + 1))
+			if hall._hint.text != Q.line("empty"):
+				problems.append("Pim spoke from the wrong nook.")
+			room.use(nook)
+			if attempt == 0:
+				if hall._hint.text not in LINES:
+					problems.append("No fish talk after a catch.")
+				elif hall._hint.text not in heard:
+					heard.append(hall._hint.text)
+				room.use(nook)
+			if hall._hint.text != Q.line("stay"):
+				problems.append("Pim repeated the line or lost the usual talk.")
+	if heard.size() != 3:
+		problems.append("Pim missed a line.")
+	hall.free()
+	return "\n".join(problems)

@@ -7,7 +7,15 @@ const P := preload("res://scripts/world/maybe_yard_props.gd")
 const Form := preload("res://scripts/world/gallery_form.gd")
 const ICE := Form.ICE
 const TINT: Array[Color] = [Color("#eb727c"), Color("#66dccc"), Color("#ffd076")]
+const POOL_LINES: Array[String] = [
+	"Did it hum? Mine hummed.",
+	"You have to be very quiet. I was quiet for a WHOLE minute.",
+	"I named that one. You can't tell which. It's a secret.",
+]
 static var _scenery: PackedScene
+# A catch lasts this visit. A second visit must not repeat the line.
+static var _told_day: int = -1
+var _caught_day: int = -1
 var scene: WalkAreaScene
 var slate := SubViewport.new()
 var chime := AudioStreamPlayer.new()
@@ -81,7 +89,30 @@ func build(parent: WalkAreaScene) -> void:
 	add_child(face)
 	_seen = GameState.side_state[Q.ID].stage
 	GameState.side_changed.connect(_refresh)
+	FarmCommands.answered.connect(_on_answer)
+	GameState.farm_loaded.connect(_forget_catch)
 	_refresh()
+
+# Only this screen's own replies arrive here, including on a guest.
+func _on_answer(action: StringName, _args: Array, answer: Variant) -> void:
+	if action == &"fish_reel" and answer is Dictionary and answer.get("ok", false) and answer.get("spot") == "gallery_pool":
+		_caught_day = GameClock.get_day_index()
+
+func _forget_catch() -> void:
+	_caught_day = -1
+
+static func _forget_talk() -> void:
+	_told_day = -1
+
+func _pim_line() -> String:
+	var day: int = GameClock.get_day_index()
+	if _caught_day == day and _told_day != day:
+		if _told_day == -1:
+			GameState.farm_loaded.connect(_forget_talk, CONNECT_ONE_SHOT)
+		_told_day = day
+		# [PLACEHOLDER] Take turns so all three secrets get a day.
+		return POOL_LINES[posmod(day - 1, 3)]
+	return Q.line(SomewhereCase.of(GameState.second_state).choice)
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(_pim) and not Q.pim_in_gallery(GameState):
@@ -148,7 +179,7 @@ func use(spot: String) -> void:
 				message = Q.line("report") % [spot, Q.said(spot, str(n))]
 			elif spot == str(n):
 				reveal(n)
-				message = Q.line(SomewhereCase.of(GameState.second_state).choice)
+				message = _pim_line()
 		scene._toast(message)
 		return
 	var bit: int = -1
