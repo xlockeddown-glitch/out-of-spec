@@ -364,6 +364,106 @@
       "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/kestrel/quests/daily_gifts_done" }
     },
     {
+      "id": "daily_kestrel_wild", "kind": "daily", "giver": "kestrel", "title": "Just Looking", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": "first_flare_night" },
+      "offer": { "when": "meetings_left", "at_least": 2 },
+      "offer_line": "npcs/kestrel/quests/daily_kestrel_wild_offer",
+      "steps": [
+        { "id": "wild", "text": "Stop by two wild animals, on the farm or out past the fence.",
+          "check": "counter", "counter": "meet_*", "at_least": 2 }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/kestrel/quests/daily_kestrel_wild_done" }
+    },
+    {
+      "id": "daily_lin_night", "kind": "daily", "giver": "lin", "title": "After Dark", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "meetings_left", "kind": "night_rabbits" },
+      "offer_line": "npcs/lin/quests/daily_lin_night_offer",
+      "steps": [
+        { "id": "night", "text": "Stop by the wild rabbits after dark.",
+          "check": "counter", "counter": "meet_night_rabbits" }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/lin/quests/daily_lin_night_done" }
+    },
+    {
+      "id": "daily_roz_hen", "kind": "daily", "giver": "roz", "title": "A Hen in a Mine", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": ["something_orange", "the_gate_key"] },
+      "offer": { "when": "meetings_left", "kind": "mine_hen" },
+      "offer_line": "npcs/roz/quests/daily_roz_hen_offer",
+      "steps": [
+        { "id": "hen", "text": "Stop by the hen in the Colony Mine's crawlspace.",
+          "check": "counter", "counter": "meet_mine_hen" }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/roz/quests/daily_roz_hen_done" }
+    },
+    {
+      "id": "daily_bram_pockets", "kind": "daily", "giver": "bram", "title": "Full Pockets", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "finds_lying", "at_least": 5 },
+      "offer_line": "npcs/bram/quests/daily_bram_pockets_offer",
+      "steps": [
+        { "id": "pockets", "text": "Pick up three things off the ground outside.",
+          "check": "counter", "counter": "forage_*", "whose": "farm", "at_least": 3 }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/bram/quests/daily_bram_pockets_done" }
+    },
+    {
+      "id": "daily_odalys_pebble", "kind": "daily", "giver": "odalys", "title": "Stripes", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "finds_lying", "kind": "pebble", "at_least": 3 },
+      "offer_line": "npcs/odalys/quests/daily_odalys_pebble_offer",
+      "steps": [
+        { "id": "pebble", "text": "Pick up two striped pebbles out past the fence.",
+          "check": "counter", "counter": "forage_pebble", "whose": "farm", "at_least": 2 }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/odalys/quests/daily_odalys_pebble_done" }
+    },
+    {
+      "id": "daily_rill_frost", "kind": "daily", "giver": "rill", "title": "Cold Flower", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": "somethings_biting" },
+      "offer": { "when": "finds_lying", "kind": "frost", "at_least": 2 },
+      "offer_line": "npcs/rill/quests/daily_rill_frost_offer",
+      "steps": [
+        { "id": "frost", "text": "Pick up a frost flower out past the fence, after dark.",
+          "check": "counter", "counter": "forage_frost", "whose": "farm" }
+      ],
+      "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/rill/quests/daily_rill_frost_done" }
+    },
+    {
+      "id": "daily_orin_doors", "kind": "daily", "giver": "orin", "title": "Count Them Again", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "job_open", "job": "count_doors" },
+      "offer_line": "npcs/orin/quests/daily_orin_doors_offer",
+      "steps": [
+        { "id": "doors", "text": "Count the doors at Burrow End.",
+          "check": "counter", "counter": "count_doors", "whose": "farm" }
+      ],
+      "rewards": { "credits": 30, "xp_certificate": 25, "phone": "npcs/orin/quests/daily_orin_doors_done" }
+    },
+    {
+      "id": "daily_odalys_urn", "kind": "daily", "giver": "odalys", "title": "What the Urn Says", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "job_open", "job": "log_urn" },
+      "offer_line": "npcs/odalys/quests/daily_odalys_urn_offer",
+      "steps": [
+        { "id": "urn", "text": "Write the urn's reading in the log at B Shift.",
+          "check": "counter", "counter": "log_urn", "whose": "farm" }
+      ],
+      "rewards": { "credits": 30, "xp_certificate": 25, "phone": "npcs/odalys/quests/daily_odalys_urn_done" }
+    },
+    {
+      "_note": "[PLACEHOLDER] Step wording for testing a box in the town of Ta-Dah.",
+      "id": "daily_tibby_box", "kind": "daily", "giver": "tibby", "title": "Today's Box", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "job_open", "job": "featured_box" },
+      "offer_line": "npcs/tibby/quests/daily_tibby_box_offer",
+      "steps": [
+        { "id": "box", "text": "Test today's featured box in Ta-Dah.",
+          "check": "counter", "counter": "featured_box", "whose": "farm" }
+      ],
+      "rewards": { "credits": 30, "xp_certificate": 25, "phone": "npcs/tibby/quests/daily_tibby_box_done" }
+    },
+    {
       "id": "missing_blocks", "kind": "personal", "giver": "orin", "title": "The Missing Blocks", "scope": "player",
       "any_gate": [ { "skill": { "id": "earthworks", "level": 5 } }, { "found_blocks": 2 } ],
       "offer_line": "npcs/orin/quests/missing_blocks_offer",
