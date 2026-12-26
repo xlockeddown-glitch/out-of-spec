@@ -1,6 +1,7 @@
 class_name MeetingsView
 extends Node3D
 
+const CATCH_UP: float = 0.25
 const STONE_HEIGHT := 0.35
 const Models: GDScript = preload("res://scripts/world/meeting_models.gd")
 const EDGES: Array[Vector2] = [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
@@ -71,6 +72,8 @@ func _layout() -> void:
 		m.side = Vector2.ZERO
 		m.row = Vector2.RIGHT
 		m.paused = 0.0
+		m.turn = 0.0
+		m.hop = 1.0
 		m.prev = -1.0
 		if m.kind in ["lookout", "far_hen"]:
 			var stone := RoundKit.node(drawing, "Stone", "meeting_" + m.kind, _rock.bind(m.kind))
@@ -215,12 +218,6 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController], delta: fl
 	var home: Vector2 = m.at
 	var look := not still and foot.distance_to(home) <= 6 and not GameState.met_today(m.id, GameState.local_player_id)
 	look = look and absf(CoopWalkers.out[GameState.local_player_id][4]) <= CoopWalkers.STOPPED_MPS
-	# A walking group stands still while someone waits close by, and carries on from there.
-	var step := fposmod(clock - m.prev, 1440.0) if m.prev >= 0 else 0.0
-	m.prev = clock
-	if look and Meetings.KINDS[m.kind].radius > 0 and step < 30:
-		m.paused += step
-	var minutes: float = clock - m.paused
 	var batch: MultiMesh = m.node.multimesh
 	m.poses.clear()
 	var aside := 0.0
@@ -240,11 +237,23 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController], delta: fl
 	if aside <= 0:
 		m.side = Vector2.ZERO
 		m.row = Vector2.RIGHT
+		m.turn = 0.0
 	elif m.side == Vector2.ZERO:
 		m.side = wanted_side
 	else:
 		m.side = Vector2.from_angle(move_toward_angle(m.side.angle(), wanted_side.angle(), SWING_RAD_S * delta))
 	var side: Vector2 = m.side
+	# A walking group stands still while someone waits close by or a car is near. Afterward it walks
+	# a little faster until it is back where the clock puts it, so friends see it in one place again.
+	var step := fposmod(clock - m.prev, 1440.0) if m.prev >= 0 else 0.0
+	m.prev = clock
+	var waits: bool = Meetings.KINDS[m.kind].radius > 0 and (look or aside > 0)
+	if waits and step < 30:
+		m.paused = fposmod(m.paused + step, 24.0)
+	elif not waits:
+		m.paused = maxf(0, m.paused - step * CATCH_UP)
+	m.hop = move_toward(m.hop, 0.0 if waits else 1.0, delta * 5)
+	var minutes: float = clock - m.paused
 	if m.has("stone"):
 		m.stone.transform = Transform3D(FarmEdges._lie(home).scaled_local(Vector3.ONE * m.shown), ForageView._ground(home))
 	var count: int = Meetings.KINDS[m.kind].count
@@ -272,7 +281,7 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController], delta: fl
 			"night_rabbits":
 				time -= i * 8
 				if not still:
-					lift = absf(sin(time * PI)) * 0.23
+					lift = absf(sin(time * PI)) * 0.23 * m.hop
 			"sleepers":
 				offset.x = i * 0.94
 				shape.y = 0.58 + 0.025 * sin(minutes * 0.7)
@@ -290,7 +299,10 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController], delta: fl
 			if Meetings.KINDS[m.kind].radius > 0:
 				var lag := (minutes - time) * TAU / 24
 				var gap: float = {"file": 0.707, "chicks": 0.419, "night_rabbits": TAU / 3}[m.kind]
-				var angle := lerp_angle(minutes * TAU / 24 - gap * middle, side.angle(), aside)
+				var circle := minutes * TAU / 24 - gap * middle
+				# Follow the turn from the last frame: the short way round flips when the side swings past the far point.
+				m.turn += angle_difference(circle + m.turn, side.angle())
+				var angle: float = circle + m.turn * aside
 				var spread := lerpf(gap * middle - lag, (middle - i) * 0.55, aside)
 				at = home + Vector2.from_angle(angle + spread) * lerpf(at.distance_to(home), 3.0, aside)
 			else:

@@ -273,6 +273,12 @@ func _patch_sizes(view: MeetingsView, target: Dictionary) -> Array[float]:
 	return sizes
 
 
+## How far the first animal's feet are off the ground.
+func _height(m: Dictionary) -> float:
+	var feet: Vector3 = m.poses.front().origin
+	return feet.y - ForageView._ground(Vector2(feet.x, feet.z)).y
+
+
 func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 	var models: Dictionary[String, Mesh] = {}
 	var art := _art(view, models)
@@ -289,13 +295,22 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 		if not m.has("stone") and m.kind != "night_rabbits":
 			continue
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12 if m.has("stone") else 23 + 0.5 / 60)
-		await world._stand(m.at + Vector2.RIGHT)
+		var hops: bool = m.kind == "night_rabbits"
+		await world._stand(m.at + Vector2.RIGHT * (8 if hops else 1))
 		if _patch_sizes(view, m).size() != Meetings.KINDS[m.kind].count:
 			return "Misplaced shadow under %s." % m.id
-		if m.kind == "night_rabbits":
-			var feet: Vector3 = m.poses.front().origin
-			if feet.y - ForageView._ground(Vector2(feet.x, feet.z)).y < 0.2:
-				return "Missed the hop."
+		if hops:
+			m.paused = 0.0
+			for frame: int in 30:
+				view._process(0.016)
+			if _height(m) < 0.2:
+				return "Missed the hop: %.2f m up, hop %.2f, %.2f behind." % [_height(m), m.hop, m.paused]
+			# They come down to wait for a player close by, at the same clock time.
+			await world._stand(m.at + Vector2.RIGHT)
+			for frame: int in 30:
+				view._process(0.016)
+			if _height(m) > 0.01:
+				return "The rabbits wait in the air."
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
 	var hen := ZoneDepth.find_in({"finds": view.groups}, "chicks_0")
 	await world._stand(hen.at + Vector2.RIGHT)
@@ -379,6 +394,10 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 		var pass_problem := await _offset_pass(farm, view, ZoneDepth.find_in({"finds": view.groups}, id))
 		if pass_problem != "":
 			return pass_problem
+	for id: String in ["file_0", "chicks_0", "night_rabbits_0"]:
+		var wait_problem := _long_wait(farm, view, ZoneDepth.find_in({"finds": view.groups}, id))
+		if wait_problem != "":
+			return "%s: %s" % [id, wait_problem]
 	var change := await _day_change(world, view)
 	if change != "":
 		return change
@@ -483,6 +502,54 @@ func _offset_pass(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 	farm._other_rovers.erase(others.front().rover_id)
 	parked.queue_free()
 	return ""
+
+
+## A car beside a walking group for a whole loop of the clock, then turning right round, then a player waiting there, then nobody.
+func _long_wait(farm: Node, view: MeetingsView, m: Dictionary) -> String:
+	var home: Vector2 = m.at
+	var car: RoverController = farm._rover
+	var began := GameClock.elapsed_days
+	var out: Array = CoopWalkers.out["player_1"]
+	var far := home + Vector2(0, 40)
+	var near := home + Vector2(0, 5)
+	var cars: Array[RoverController] = [car]
+	m.shown = 1.0
+	m.prev = -1.0
+	m.paused = 0.0
+	var before: Array[Vector2] = []
+	var problem := ""
+	var highest := 0.0
+	# Steps of 0.05 game minutes: alone, car parked, car turning, player waiting, alone again.
+	for step: int in 4000:
+		GameClock.elapsed_days += 0.05 / 1440.0
+		var foot := near if step >= 1500 and step < 2000 else far
+		CoopWalkers.out["player_1"] = [foot.x, 0.0, foot.y, 0.0, 0.0]
+		var here := step >= 100 and step < 1400
+		var gap := minf(minf(step - 100, 1400 - step) * 0.1, 6.0) if here else 0.0
+		var turn := clampf(step - 700, 0, 600) * TAU * 1.5 / 600
+		car.global_transform = Transform3D(Basis(Vector3.UP, turn), ForageView._ground(home + Vector2(12.3 - gap, 0)) + Vector3.UP * 0.4)
+		view._pose(m, foot, cars, 0.016)
+		for i: int in m.poses.size():
+			var at := Vector2(m.poses[i].origin.x, m.poses[i].origin.z)
+			if i < before.size() and at.distance_to(before[i]) > 0.5:
+				problem = "%d jumped %.2f m in one frame at step %d." % [i, at.distance_to(before[i]), step]
+			if i < before.size():
+				before[i] = at
+			else:
+				before.append(at)
+			if step > 1600 and step < 2000:
+				highest = maxf(highest, m.poses[i].origin.y - ForageView._ground(at).y)
+		if problem != "":
+			break
+	if problem == "" and highest > 0.02:
+		problem = "They hang %.2f m up while someone waits." % highest
+	if problem == "" and m.paused != 0.0:
+		problem = "Still %.1f minutes behind the clock after everyone left." % m.paused
+	GameClock.elapsed_days = began
+	CoopWalkers.out["player_1"] = out
+	m.prev = -1.0
+	m.paused = 0.0
+	return problem
 
 
 ## Groups on screen when the day changes shrink away and the new ones grow in; the rest need no show.
