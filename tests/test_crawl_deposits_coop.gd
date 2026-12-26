@@ -16,6 +16,9 @@ func test_two_miners_one_payment_and_a_late_guest() -> String:
 
 func _play(farm: Farm, guest: Node) -> String:
 	var copy: Farm = guest.commands.state
+	preload("res://tests/test_load_offers.gd")._done(farm, EchoCase.QUEST_ID)
+	farm.side_state[GalleryQuests.ID].stage = "agreed"
+	farm.side_state[DeepLockers.QUEST].merge({"stage": "told", "found": 7}, true)
 	farm.tools["ice_pickaxe"] = 1
 	for who: String in [farm.local_player_id, copy.local_player_id]:
 		farm.add_skill_xp(who, "hand_mining", farm.xp_for_level(99))

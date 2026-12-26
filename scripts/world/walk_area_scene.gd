@@ -243,7 +243,7 @@ func _ready() -> void:
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	CoopSession.player_joined.connect(_retag_friends.unbind(1))
 	CoopSession.player_left.connect(_retag_friends.unbind(1))
-	if area.id in HandMining.NODES:
+	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
 	_bind_deposits()

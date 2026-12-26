@@ -26,6 +26,51 @@ const CAVES: Dictionary[String, Dictionary] = {
 }
 
 
+const ROOMS: Dictionary[String, Dictionary] = {
+	"song_rabbit": {"area": SingingCave.ID, "animal": "rabbit", "cells": [Vector2i(1, 10), Vector2i(15, 10)]},
+	"gallery_goat": {"area": LowerGallery.ID, "animal": "goat", "cells": [Vector2i(13, 11), Vector2i(14, 11)]},
+	"garden_hen": {"area": WinterGarden.ID, "animal": "hen", "cells": [Vector2i(3, 9), Vector2i(5, 9)]},
+	"locker_hen": {"area": DeepLockers.ID, "animal": "hen", "cells": [Vector2i(3, 5), Vector2i(4, 4)]},
+	"barrel_goat": {"area": NumberNought.ID, "animal": "goat", "cells": [Vector2i(5, 9), Vector2i(8, 8)]},
+	"snow_rabbits": {"area": WhiteWalk.ID, "animal": "rabbit", "cells": [Vector2i(2, 9), Vector2i(10, 17)]},
+}
+
+
+static func has_room(area_id: String) -> bool:
+	return ROOMS.values().any(func(spec: Dictionary) -> bool: return spec.area == area_id)
+
+
+static func room_open(farm: Node, area_id: String) -> bool:
+	match area_id:
+		SingingCave.ID: return EchoCase.open(farm)
+		LowerGallery.ID: return LowerGallery.is_open(farm)
+		WinterGarden.ID: return WinterGarden.is_open(farm)
+		DeepLockers.ID: return DeepLockers.is_open(farm)
+		NumberNought.ID: return NumberNought.is_open(farm)
+		WhiteWalk.ID: return WhiteWalk.is_open(farm)
+	return false
+
+
+static func rooms_for_day(world_seed: int, day: int) -> Array[Dictionary]:
+	# Deal the same two groups every day. Only the resting place changes on a return.
+	var bag := ROOMS.keys()
+	var deal := ZoneDepth.stream(world_seed, "rooms", 0, 0)
+	var roll := ZoneDepth.stream(world_seed, "room_meetings", 0, day)
+	var today: Array[Dictionary] = []
+	for i: int in ROOMS.size():
+		var kind: String = bag.pop_at(ZoneDepth.draw(deal, i, bag.size()))
+		if i % 2 != day % 2:
+			continue
+		var spec: Dictionary = ROOMS[kind]
+		var area := WalkArea.get_area(spec.area)
+		var cells := _open_cells(area, spec.cells)
+		if cells.is_empty():
+			continue
+		var cell := cells[ZoneDepth.draw(roll, i, cells.size())]
+		today.append({"id": kind, "kind": kind, "area": area.id, "cell": cell, "at": area.cell_to_world(cell), "gift": ""})
+	return today
+
+
 static func cave_for_day(world_seed: int, day: int) -> Array[Dictionary]:
 	# One cave is due today. Leave tomorrow's out so the four always change.
 	var bag := CAVES.keys()
@@ -128,7 +173,7 @@ static func record_problem(record: Variant) -> String:
 		if not who is String or who.strip_edges() == "" or not record.players[who] is Array:
 			return "'animals_met' needs a player and a list."
 		var valid: Array[String] = []
-		valid.assign(CAVES.keys())
+		valid.assign(CAVES.keys() + ROOMS.keys())
 		for kind: String in KINDS:
 			for i: int in KINDS[kind].spots:
 				valid.append("%s_%d" % [kind, i])

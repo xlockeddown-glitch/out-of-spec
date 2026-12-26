@@ -321,6 +321,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):
 			return "You are outside that area."
+		if action == &"walk_mine_node" and Meetings.has_room(area.id):
+			if _farm().place_of(player_id) != ZonePresence.FARM or not Meetings.room_open(_farm(), area.id):
+				return "You are outside that area."
 		var target := WalkAreaXp.aid(area, arguments[1]) if action == &"use_walk_aid" else WalkPuzzles.target(area, action, arguments[1])
 		var walk: WalkAreaState = _farm().walk_area_state(area.id)
 		if target.is_empty():

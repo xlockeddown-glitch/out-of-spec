@@ -157,20 +157,21 @@ func _visit(farm: State) -> String:
 	return "" if farm.farm_to_dict().animals_met.is_empty() and not farm.met_today(m.id, HOST) else "Yesterday survived."
 
 
-func test_seven_notebook_rows() -> String:
+func test_cave_and_room_notebook_rows() -> String:
 	var farm: State = State.new()
 	farm.build_registry()
 	var hidden := Notebook._animals(farm).slice(10)
-	for kind: String in Meetings.CAVES:
+	var kinds := Meetings.CAVES.keys() + Meetings.ROOMS.keys()
+	for kind: String in kinds:
 		farm._award_xp("meet_" + kind, "player_2")
 	var found := Notebook._animals(farm).slice(10)
 	farm.free()
-	if hidden.size() != 7 or found.size() != 7:
-		return "Expected seven cave rows after the farm."
-	for i: int in 7:
-		var kind: String = Meetings.CAVES.keys()[i]
+	if hidden.size() != 13 or found.size() != 13:
+		return "Expected seven cave rows and six room rows after the farm."
+	for i: int in 13:
+		var kind: String = kinds[i]
 		var words: Dictionary = DataManager.get_value(&"animals", "meetings/" + kind)
-		if hidden[i].id != kind or hidden[i].found or hidden[i].name != "???" or hidden[i].text != "Somewhere under the ground.":
+		if hidden[i].id != kind or hidden[i].found or hidden[i].name != "???" or hidden[i].text != ("Somewhere under the ground." if i < 7 else "Somewhere through a door."):
 			return "A cave row gave the game away."
 		if not found[i].found or found[i].name != words.name or found[i].text != words.verb:
 			return "Forgot a friend's cave visit."
@@ -182,11 +183,11 @@ const World: GDScript = preload("res://tests/test_claim_world.gd")
 
 func _scene(id: String, cell: Vector2i = Vector2i.ZERO) -> WalkAreaScene:
 	for day: int in range(1, 61):
-		for m: Dictionary in Meetings.cave_for_day(GameState.world_seed, day):
+		for m: Dictionary in Meetings.cave_for_day(GameState.world_seed, day) + Meetings.rooms_for_day(GameState.world_seed, day):
 			if m.area != id or (cell != Vector2i.ZERO and cell != m.cell):
 				continue
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
-			GameState.player_places[HOST] = [WalkArea.get_area(id).hub_place, 0]
+			GameState.player_places[HOST] = [ZonePresence.FARM if m.id in Meetings.ROOMS else WalkArea.get_area(id).hub_place, 0]
 			WalkAreaScene.area_id = id
 			var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
 			(Engine.get_main_loop() as SceneTree).root.add_child(scene)
@@ -281,7 +282,7 @@ func test_all_poses_and_budget() -> String:
 	var held := world._saved()
 	var old := WalkAreaScene.area_id
 	var problem := ""
-	for spec: Dictionary in Meetings.CAVES.values():
+	for spec: Dictionary in Meetings.CAVES.values() + Meetings.ROOMS.values():
 		var scene := _scene(spec.area)
 		problem = _check_art(scene)
 		scene.free()
@@ -295,7 +296,7 @@ func test_all_poses_and_budget() -> String:
 func _check_art(scene: WalkAreaScene) -> String:
 	var view := scene.cave_meeting
 	var kind: String = view.meeting.kind
-	var count := 2 if kind in ["aquifer_rabbits", "ice_rabbits"] else 1
+	var count := 2 if kind in ["aquifer_rabbits", "ice_rabbits", "snow_rabbits"] else 1
 	if view.drawings.size() != count or not view.is_processing():
 		return "Wrong number of animals in " + kind
 	var puff := RoundKit.made("meeting_puff", MeetingsView._puff)
