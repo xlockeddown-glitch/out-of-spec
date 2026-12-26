@@ -42,6 +42,7 @@ const Tall := preload("res://scripts/quest/footnote_quests.gd")
 const ZipLine := preload("res://scripts/world/zip_line.gd")
 ## Fizz has told this visit about his ten customers.
 var _fizz_boasted: bool = false
+var _heard_stops: Dictionary[String, bool] = {}
 var zip_line := ZipLine.new()
 var survey := FizzStand.new()
 var goat_boards: GoatBoards
@@ -527,4 +528,26 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 			_fizz_boasted = true
 			_toast(FizzSurvey.line("fizz"))
 			return
+	var stop: String = _poses[npc_id].stop
+	if stop != "" and stop != "home" and not _heard_stops.has(stop) and not _has_story(npc_id):
+		for row: Dictionary in TownRounds.stops(npc_id):
+			if row.id == stop:
+				_heard_stops[stop] = true
+				_toast(row.line)
+				return
 	NpcTalk.talk(self, npc_id)
+
+
+## Like ConversationUI, leave room for small talk after a story ends.
+func _has_story(id: String) -> bool:
+	var state := GameState.hullabaloo_state
+	var who := GameState.local_player_id
+	if HullabalooCase.conversation(state).speaker == id:
+		return true
+	if HullabalooCase.stage(state) != "shelved" and HullabalooCase.talk_line(state, id) != "":
+		return true
+	if LoudCase.open(GameState) and (LoudCase.talk_line(state, id) != "" or (id == Hullabaloo.OTTO and LoudCase.stage(state) == "")):
+		return true
+	if KnobCase.open(GameState) and not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who) and KnobCase.talk_line(state, id) != "":
+		return true
+	return NpcMoods.errand_line(GameState, id, who) != "" or not GameState.npc_mood_quest(id, who).is_empty()
