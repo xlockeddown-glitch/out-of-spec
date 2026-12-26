@@ -196,6 +196,12 @@ static func _animals(farm: Node) -> Array[Dictionary]:
 		out.append(_row(id, _knows_animal(farm, id), str(group["name"]),
 			"Trust %s of %s" % [SP811.integer(farm.animal_trust(id)), SP811.integer(most)],
 			"Leave feed by %s." % HOMES.get(str(group.get("home_kind", "")), "the farm's edge")))
+	var words: Dictionary = DataManager.get_value(&"animals", "meetings")
+	for kind: String in Meetings.KINDS:
+		var spec: Dictionary = Meetings.KINDS[kind]
+		var known: bool = farm.action_counts.values().any(func(done: Dictionary) -> bool: return done.has("meet_" + kind))
+		var hint: String = words.night if spec.night else (words.ring if spec.ring else words.near)
+		out.append(_row(kind, known, words[kind].name, words[kind].verb, hint))
 	return out
 
 

@@ -160,3 +160,24 @@ func test_today_yesterday_and_bad_books() -> String:
 			return "Yesterday's record survived."
 		_stand(farm, Meetings.for_day(farm.world_seed, 2).front().at)
 		return "" if farm.meet_animal(m.id, 2).begins_with("The last chick stops") else "The line did not rotate.")
+
+
+func test_notebook_remembers_a_friend() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var hidden := Notebook._animals(farm).slice(3)
+		for m: Dictionary in today:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22.0 if Meetings.KINDS[m.kind].night else 12.0)
+			farm.walkers_node.stand("player_2", Vector3(m.at.x, 0, m.at.y))
+			farm.meet_animal(m.id, 1, "player_2")
+		GameClock.elapsed_days += 1.0
+		var known := Notebook._animals(farm).slice(3)
+		if hidden.size() != 7 or known.size() != 7:
+			return "Seven rows should follow the feeding groups."
+		for i: int in 7:
+			var hint: String = "Take a walk close to home." if i < 2 else ("Go out after dark." if i >= 5 else "Far out, where the fields end.")
+			var words: Dictionary = DataManager.get_value(&"animals", "meetings/" + Meetings.KINDS.keys()[i])
+			if hidden[i].name != "???" or hidden[i].text != hint or hidden[i].found:
+				return "Spoiled a meeting."
+			if not known[i].found or known[i].name != words.name or known[i].text != words.verb:
+				return "Forgot a friend's visit."
+		return "")
