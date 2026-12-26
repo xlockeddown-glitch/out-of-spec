@@ -3,6 +3,10 @@ extends RefCounted
 ## Only the ordered choices travel with a farm. Read the player's levels and choices afresh.
 
 
+## Room for steps a later or older build knows that this one has dropped, and no more.
+const MAX_ROW_FACTOR: int = 2
+
+
 static func book() -> Dictionary:
 	return DataManager.get_value(&"skill_paths", "")
 
@@ -58,8 +62,10 @@ static func valid(rows: Dictionary, players: Array) -> bool:
 		if not who is String or who not in players or not rows[who] is Array:
 			return false
 		var seen: Dictionary = {}
+		if (rows[who] as Array).size() > book().steps.size() * MAX_ROW_FACTOR:
+			return false
 		for id: Variant in rows[who]:
-			if not id is String or id == "" or id in seen:
+			if not id is String or id == "" or (id as String).length() > CoopSession.MAX_TEXT or id in seen:
 				return false
 			seen[id] = true
 			var path: Dictionary = path_for(id)

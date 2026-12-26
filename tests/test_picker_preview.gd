@@ -102,3 +102,29 @@ func test_cycling_parts_updates_3d_preview_and_combined_drive_stats() -> String:
 	_free(picker)
 	_restore(snap)
 	return problem
+
+
+func test_preview_wears_the_local_players_pins() -> String:
+	var snap: Dictionary = _snapshot()
+	var picks: Dictionary = GameState.skill_picks
+	var path: Dictionary = SkillPaths.book().paths[0]
+	GameState.skill_picks = {GameState.local_player_id: path.steps.duplicate()}
+	var picker: PickerUI = _picker()
+	picker.open()
+	var preview := picker.find_child("PickerPreview", true, false) as PickerPreview
+	var problem: String = ""
+	var walker: WalkerModel = preview.walker_model()
+	if walker.find_child(path.pin, true, false) == null:
+		problem = "The preview walker shows no pin."
+	preview.show_finishes("", "")
+	if problem == "" and walker.find_child(path.pin, true, false) == null:
+		problem = "Changing the finish lost the pin."
+	GameState.skill_picks = {}
+	GameState.skill_picks_changed.emit()
+	if problem == "" and walker.find_child(path.pin, true, false) != null:
+		problem = "A given-back path kept its pin."
+	GameState.skill_picks = picks
+	picker.close()
+	_free(picker)
+	_restore(snap)
+	return problem

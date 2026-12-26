@@ -4989,7 +4989,8 @@ func return_skill_step(id: String, player_id: String) -> String:
 
 ## What is left of a base amount at the player's level: 1.0 at level 1, less
 ## the level's share of the effect's `full` cut, never under `floor`
-## (data/skills.json). A converted save's floor share counts if it is larger.
+## (data/skills.json). The floor limits the skill alone: a path step's bonus
+## applies on top of it, so a finished chain still counts at level 99. A converted save's floor share counts if it is larger.
 ## An effect with a `legacy_skill` (the skill that had it before) uses the
 ## larger share of the two skills, each with its floor.
 func skill_factor(effect_id: String, player_id: String = "") -> float:
@@ -4999,8 +5000,8 @@ func skill_factor(effect_id: String, player_id: String = "") -> float:
 	var share: float = 0.0
 	for skill: String in _effect_skills(effect):
 		share = maxf(share, maxf(effect_share(skill_level(skill, player_id)), effect_floor(skill, player_id)))
-	var scaled: float = (1.0 - float(effect["full"]) * share) * SkillPaths.factor(self, effect_id, player_id)
-	return maxf(float(effect.get("floor", 0.0)), scaled)
+	var skilled: float = maxf(float(effect.get("floor", 0.0)), 1.0 - float(effect["full"]) * share)
+	return skilled * SkillPaths.factor(self, effect_id, player_id)
 
 
 ## The skill that owns an effect, then its legacy_skill if it has one.
