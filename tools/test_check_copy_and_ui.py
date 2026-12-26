@@ -52,8 +52,10 @@ def test_em_dash_in_every_kind_of_string(root):
 
 
 def test_em_dash_in_script_text_but_not_the_no_value_mark(root):
-    script(root, "world/hub.gd", f'var a := "Shut {DASH} back soon"', f'var b := "{DASH}"', f"# a {DASH} comment")
-    assert check.check_scripts(root) == {"scripts/world/hub.gd | em-dash in a text": ["scripts/world/hub.gd:1"]}
+    script(root, "world/hub.gd", f'var a := "Shut {DASH} back soon"', f'var b := "{DASH}"', f"# a {DASH} comment",
+           f'var c := name + " {DASH} " + value')
+    assert check.check_scripts(root) == {
+        "scripts/world/hub.gd | em-dash in a text": ["scripts/world/hub.gd:1", "scripts/world/hub.gd:4"]}
 
 
 @pytest.mark.parametrize("size, wrong", [(0, False), (1, True)])
@@ -67,10 +69,22 @@ def test_lengths(root, size, wrong):
     assert len(check.check_data(root)) == (6 if wrong else 0)
 
 
-@pytest.mark.parametrize("key", sorted(check.BEAT_KEYS))
-def test_every_spoken_key_has_a_limit_and_lins_words(root, key):
-    data(root, "character_lin.json", {key: ["I'm " + "b" * check.BEAT_MAX]})
+# Written out here, so that a key lost from the checker fails.
+SPOKEN = ["lines", "friend_lines", "memory_lines", "opening", "closing", "offer_line", "line", "say", "says", "said",
+          "speech", "reply", "replies", "thanks", "shrug", "wrong", "dishes", "leaving_line", "phone"]
+
+
+@pytest.mark.parametrize("key", SPOKEN)
+@pytest.mark.parametrize("shape", [lambda text: text, lambda text: [text], lambda text: {"steady": text},
+                                   lambda text: {"liked": {"nominal_salad": [text]}}])
+def test_every_spoken_key_has_a_limit_and_lins_words(root, key, shape):
+    data(root, "character_lin.json", {key: shape("I'm " + "b" * check.BEAT_MAX)})
     assert len(check.check_data(root)) == 2
+
+
+def test_a_key_beside_the_speech_is_not_speech(root):
+    data(root, "character_lin.json", {"choices": [{"replies": {"steady": "Good."}, "reason": "I'm " + "b" * 200}]})
+    assert check.check_data(root) == {}
 
 
 def test_only_lin_has_to_skip_contractions(root):

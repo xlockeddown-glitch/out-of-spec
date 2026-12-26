@@ -52,7 +52,8 @@ CHOICE_MAX = 36
 PLAIN_MAX = 140
 BEAT_MAX = 160
 BEAT_KEYS = {"lines", "friend_lines", "memory_lines", "opening", "closing", "offer_line", "line", "say", "says", "said",
-             "speech", "reply", "replies", "thanks", "shrug", "wrong"}
+             "speech", "reply", "replies", "thanks", "shrug", "wrong", "dishes", "leaving_line",
+             "phone"}
 SAID_KEYS = {"lines", "friend_lines"}
 # Shorter lines ("Hello.") may be said by more than one person.
 SAID_TWICE_MIN = 24
@@ -72,7 +73,7 @@ def check_scripts(root: Path) -> Found:
         for token in GD_TOKEN.finditer(source):
             text = token.group()
             # A dash on its own means "no value".
-            if text.startswith("#") or EM_DASH not in text or text.strip("\"' ") == EM_DASH:
+            if text.startswith("#") or EM_DASH not in text or text.strip("\"'") == EM_DASH:
                 continue
             before = source[source.rfind("\n", 0, token.start()) + 1:token.start()]
             if not LOG_CALL.search(before):
@@ -89,19 +90,19 @@ def check_scripts(root: Path) -> Found:
     return {key: places for key, places in found.items() if places}
 
 
-def is_lins(name: str, path: str, leaf: str) -> bool:
-    return (name == "character_lin.json" and leaf in BEAT_KEYS) or leaf in {"lin", "lin_again"} \
+def is_lins(name: str, path: str, leaf: str, spoken: bool) -> bool:
+    return (name == "character_lin.json" and spoken) or leaf in {"lin", "lin_again"} \
         or (name == "dialogue_dispatches.json" and path.startswith("/npcs/lin/") and leaf != "name")
 
 
-def text_problems(name: str, path: str, leaf: str, text: str) -> list[str]:
+def text_problems(name: str, path: str, leaf: str, spoken: bool, text: str) -> list[str]:
     problems = []
     size = len(text)
     if EM_DASH in text and text != EM_DASH:
         problems.append("em-dash")
     if FILLER.search(text):
         problems.append("filler word")
-    if is_lins(name, path, leaf) and CONTRACTION.search(text):
+    if is_lins(name, path, leaf, spoken) and CONTRACTION.search(text):
         problems.append("contraction in Dr. Lin's line")
     if re.search(r"/steps\[\d+\]/text$", path) and size > STEP_MAX:
         problems.append(f"quest step over {STEP_MAX} characters")
@@ -110,7 +111,7 @@ def text_problems(name: str, path: str, leaf: str, text: str) -> list[str]:
     if name == "lab_handbook.json" and leaf == "plain" and size > PLAIN_MAX:
         problems.append(f"plain meaning over {PLAIN_MAX} characters")
     said_in_dispatches = name == "dialogue_dispatches.json" and path.startswith(("/npcs/", "/morning_dispatches["))
-    if (leaf in BEAT_KEYS or said_in_dispatches) and size > BEAT_MAX:
+    if (spoken or said_in_dispatches) and size > BEAT_MAX:
         problems.append(f"beat over {BEAT_MAX} characters")
     return problems
 
@@ -125,18 +126,19 @@ def check_data(root: Path) -> Found:
     found: Found = defaultdict(list)
     said: dict[str, str] = {}
 
-    def walk(node: object, name: str, path: str, leaf: str) -> None:
+    # "spoken" stays on below a speech key: replies and memory lines are often kept by mood or by what happened.
+    def walk(node: object, name: str, path: str, leaf: str, spoken: bool) -> None:
         if isinstance(node, dict):
             for key, value in node.items():
                 if not key.startswith("_") and key != "id":
-                    walk(value, name, f"{path}/{key}", key)
+                    walk(value, name, f"{path}/{key}", key, spoken or key in BEAT_KEYS)
         elif isinstance(node, list):
             for index, item in enumerate(node):
-                walk(item, name, f"{path}[{index}]", leaf)
+                walk(item, name, f"{path}[{index}]", leaf, spoken)
         elif isinstance(node, str):
             text = node.replace("[PLACEHOLDER] ", "").strip()
             place = f"data/{name}:{path}"
-            problems = text_problems(name, path, leaf, text)
+            problems = text_problems(name, path, leaf, spoken, text)
             if leaf in SAID_KEYS and len(text) >= SAID_TWICE_MIN:
                 if text in said:
                     problems.append("line said twice")
@@ -147,7 +149,7 @@ def check_data(root: Path) -> Found:
                 found[f"data/{name} | {problem} | {text_key(text)}"].append(place)
 
     for path in sorted((root / "data").glob("*.json")):
-        walk(json.loads(path.read_text(encoding="utf-8")), path.name, "", "")
+        walk(json.loads(path.read_text(encoding="utf-8")), path.name, "", "", False)
     return dict(found)
 
 
