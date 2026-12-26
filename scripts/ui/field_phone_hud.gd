@@ -42,7 +42,7 @@ const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments 
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
 ## The dispatch log keeps room for six lines while the job list can still shrink, px (before PHONE_SCALE).
-const LOG_MIN_HEIGHT: float = 153.0 # [PLACEHOLDER]
+const LOG_MIN_HEIGHT: float = 188.0 # [PLACEHOLDER]
 ## Where everything has shrunk and the phone is still too tall (a larger text size), these go, in this
 ## order: what says nothing about the farm, then the Loom's key, which the keyboard and the actions menu have too.
 const TRIMMINGS: Array[NodePath] = [^"Title", ^"Sep1", ^"Sep2", ^"LoomButton"]
@@ -177,8 +177,14 @@ var _jobs_slot_note: String = ""
 const Strip: GDScript = preload("res://scripts/ui/phone_strip.gd")
 var strip: Strip = Strip.new()
 var put_away: bool = false
+var _phone_key: Button
+var _messages_key: Button
+var _message := ScopeTheme.label("", ScopeTheme.INK, 16)
+var _season := ScopeTheme.label("", ScopeTheme.INK_MUTED, 15)
+var _attention := Timer.new()
 var _shortcuts := HBoxContainer.new()
 var _readings := VBoxContainer.new()
+var _compact: bool = false
 var _driving: bool = true
 var _link_warning: bool
 var _silk_warning: bool
@@ -193,6 +199,7 @@ var _job_buttons: Dictionary[int, Button] = {}
 func _shortcut(words: String, act: Callable) -> Button:
 	var key: Button = ScopeTheme.button(words, 16)
 	key.theme_type_variation = ScopeTheme.PHONE_KEY
+	key.add_theme_font_override(&"font", ScopeTheme.body_font())
 	key.focus_mode = FOCUS_NONE
 	key.pressed.connect(act)
 	_shortcuts.add_child(key)
@@ -204,12 +211,58 @@ func _make_strip() -> void:
 	_shortcuts.set_anchors_preset(PRESET_TOP_RIGHT)
 	_shortcuts.grow_horizontal = GROW_DIRECTION_BEGIN
 	_shortcuts.offset_right = -32
-	_shortcuts.offset_top = 16
+	_shortcuts.offset_top = 12
 	_shortcut("PUT AWAY", _toggle)
+	_phone_key = _shortcut("PHONE", SettingsRows.open_phone.bind(self))
+	_messages_key = _shortcut("MESSAGES", MessagesUI.open_for.bind(self))
+	_credibility_label.add_sibling(_season)
+	_season.add_sibling(_message)
+	_message.max_lines_visible = 2
+	_message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_attention.one_shot = true
+	add_child(_attention)
+	_attention.timeout.connect(_show_log)
+	GameSettings.bus().cards_changed.connect(_cards)
+	GameState.letters_changed.connect(_latest)
+	GameState.farm_loaded.connect(_cards)
+	GameClock.day_started.connect(_forecast.unbind(1))
+	_cards()
 	add_child(strip)
 	strip.opened.connect(_toggle)
 	GameSettings.bus().phone_changed.connect(_switch)
 	_switch(false)
+
+
+func _cards() -> void:
+	_refresh_pinned()
+	_forecast()
+	_latest()
+	_show_jobs()
+	_show_log()
+	_battery_label.visible = not _battery_label.text.ends_with("--") and (_low_battery or GameSettings.phone_card("power"))
+	_fuel_label.visible = not _fuel_label.text.ends_with("--") and (_low_fuel or GameSettings.phone_card("power") or _fuel_label.text.ends_with("?"))
+
+
+func _forecast() -> void:
+	_season.text = String(Weather.season_for_day(GameClock.get_day_index())).capitalize()
+	_season.visible = GameSettings.phone_card("weather") and not _storm_badge_label.visible
+
+
+func _latest() -> void:
+	var letters: Array[Dictionary] = Letters.of(GameState, GameState.local_player_id)
+	_messages_key.visible = GameSettings.phone_card("messages")
+	_message.visible = _messages_key.visible and not letters.is_empty()
+	if _message.visible:
+		_message.text = PlayerText.glue("%s: %s" % [letters[0].who, letters[0].text])
+
+
+func _show_jobs() -> void:
+	var choices: bool = _jobs_offers.any(func(job: Dictionary) -> bool: return not job.disabled)
+	_jobs_scroll.visible = not _bram_scroll.visible and _jobs_box.get_child_count() > 0 and (GameSettings.phone_card("jobs") or choices or not _jobs_active.is_empty())
+
+
+func _show_log() -> void:
+	_log_scroll.get_parent().get_parent().visible = not _log_lines.is_empty() and (GameSettings.phone_card("log") or not _attention.is_stopped())
 
 
 func _toggle() -> void:
@@ -241,8 +294,7 @@ func _switch(animate: bool = true) -> void:
 
 # Keep the original insets while the glass settles to its new minimum size.
 func _slide_by(px: float) -> void:
-	offset_left = px
-	offset_right = px
+	position.x += px - offset_left
 
 
 func _refresh_strip() -> void:
@@ -265,6 +317,7 @@ func _refresh_strip() -> void:
 	var key: String = Controls.short_prompt(&"phone_toggle")
 	if key == Controls.SHORT_MENU: key = ActionsMenuUI.CHORD_TEXT
 	var next: String = _pinned_label.text if _pinned_label.visible else str(QuestLog.tractor_job_card(GameState, GameState.local_player_id).get("step", ""))
+	if not GameSettings.phone_card("step"): next = ""
 	strip.tell(_clock_label.text + "    " + _credits_label.text, next,
 		" · ".join(alerts), (", ".join(offers) + ": " + key) if not offers.is_empty() else "")
 
@@ -594,7 +647,7 @@ func _find_step() -> void:
 	if _pinned_label == null:
 		return
 	var pinned_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
-	if pinned_id == "":
+	if pinned_id == "" or not GameSettings.phone_card("step"):
 		_pinned_label.hide()
 		return
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
@@ -775,7 +828,7 @@ func set_uplink(has_los: bool, quality: float, lag_s: float) -> void:
 func set_speed(mps: float) -> void:
 	_speed_label.text = "SPEED  %.1f m/s" % absf(mps)
 	_readings.show()
-	_speed_label.visible = _driving
+	_speed_label.visible = _driving and GameSettings.phone_card("tractor")
 
 
 ## The rover's battery sensor: `charge` is 0..1 (GameState.rover_charge). The pack's
@@ -792,7 +845,7 @@ func set_battery(charge: float) -> void:
 			color = COLOR_FAIL
 	_battery_label.add_theme_color_override("font_color", color)
 	_readings.show()
-	_battery_label.show()
+	_battery_label.visible = color != COLOR_OK or GameSettings.phone_card("power")
 	if _low_battery != (color != COLOR_OK):
 		_low_battery = color != COLOR_OK
 		_refresh_strip()
@@ -830,7 +883,7 @@ func set_fuel(liters: float, with_can: bool = false) -> void:
 			color = COLOR_FAIL
 	_fuel_label.add_theme_color_override("font_color", color)
 	_readings.show()
-	_fuel_label.show()
+	_fuel_label.visible = color != COLOR_OK or GameSettings.phone_card("power") or _fuel_label.text.ends_with("?")
 	if _low_fuel != (color != COLOR_OK):
 		_low_fuel = color != COLOR_OK
 		_refresh_strip()
@@ -1015,6 +1068,7 @@ func set_storm_badge(text: String) -> void:
 		return
 	_storm_badge_label.visible = text != ""
 	_storm_badge_label.text = PlayerText.glue(text)
+	_forecast()
 	_refresh_strip()
 	_queue_fit_to_viewport()
 
@@ -1053,24 +1107,30 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 func set_driving(driving: bool) -> void:
 	if _driving != driving:
 		_driving = driving
-		if _readings.visible: _speed_label.visible = driving and not _speed_label.text.ends_with("--")
 		_show_readings()
 
 
 func _show_readings() -> void:
 	if _drift_card == null:
 		return
-	var signals: bool = _linked and (_driving or _link_warning)
+	var compact: bool = _linked and size.y < ROOMY_PX
+	if compact != _compact:
+		_compact = compact
+		_drift_value.add_theme_font_size_override("font_size", 28 if compact else scaled_font(64))
+		_zero_button.custom_minimum_size.y = 32.0 if compact else scaled(72)
+	var driving: bool = _driving and GameSettings.phone_card("tractor")
+	if _readings.visible: _speed_label.visible = driving and not _speed_label.text.ends_with("--")
+	var signals: bool = _linked and (driving or _link_warning)
 	_relay_label.visible = signals
 	_link_label.get_parent().visible = signals
 	_lag_label.visible = signals
-	_relay_status_label.visible = _driving or _silk_warning or not _slot_spool_button.disabled
-	_slot_spool_button.visible = _driving or not _slot_spool_button.disabled
+	_relay_status_label.visible = driving or _silk_warning or not _slot_spool_button.disabled
+	_slot_spool_button.visible = driving or not _slot_spool_button.disabled
 	var room: bool = not _bram_scroll.visible or get_viewport_rect().size.y >= ROOMY_PX
 	# Pulling to Starboard explicitly asks for this key, even with a different pin.
 	var lesson: Dictionary = GameState.quest_state.get("masa_pulling_to_starboard", {})
 	var zero: bool = not lesson.is_empty() and int(lesson.get("done", -1)) < 0 and not "zero" in lesson.get("steps_done", [])
-	_drift_card.visible = zero or _status_color != COLOR_OK or (_driving and room)
+	_drift_card.visible = zero or _status_color != COLOR_OK or (driving and room)
 
 
 func _draw_trade() -> void:
@@ -1160,7 +1220,6 @@ func _job_tag(index: int) -> String:
 ## { "text", "disabled" }; `note` shows when there are no offers.
 func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: String, slot_note: String = "") -> void:
 	_jobs_told = true
-	_jobs_scroll.visible = not _bram_scroll.visible and (not active.is_empty() or not offers.is_empty() or note != "" or slot_note != "")
 	_jobs_active = active
 	_jobs_offers = offers
 	_jobs_note = note
@@ -1200,6 +1259,7 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 	# When the next board slot opens: a muted caption under the offers.
 	if slot_note != "":
 		_add_jobs_label(slot_note, true)
+	_show_jobs()
 
 
 func _add_jobs_label(text: String, muted: bool) -> void:
@@ -1259,6 +1319,7 @@ func _fit_to_viewport() -> void:
 func _fit_once() -> void:
 	_fit_runs += 1
 	_jobs_cap = INF
+	_show_readings()
 	var roomy: VBoxContainer = _bezel.get_node("Screen/Content")
 	roomy.add_theme_constant_override("separation", roundi(scaled(14.0)))
 	for path: NodePath in TRIMMINGS:
@@ -1280,11 +1341,29 @@ func _fit_once() -> void:
 	over = _bezel.get_combined_minimum_size().y - avail
 	if over <= 0.0:
 		return
+	# Keep the log legible on a busy board. A healthy link needs only its lag.
+	if _linked:
+		content.add_theme_constant_override("separation", 1)
+		for path: NodePath in [^"Title", ^"Sep1", ^"Sep2"]:
+			(content.get_node(path) as Control).hide()
+		if not _link_warning:
+			_relay_label.hide()
+			_link_label.get_parent().hide()
+		over = _bezel.get_combined_minimum_size().y - avail
+		if over <= 0.0:
+			return
 	# Then the job list or Bram's shop (whichever is open), then the log: each gives up
 	# only what is still over, down to SCROLL_MIN_HEIGHT. All three scroll.
 	# The first of them ends after a whole line or key, so nothing in it is cut through.
 	var scroll_min: float = scaled(SCROLL_MIN_HEIGHT)
-	for scroll: ScrollContainer in [_bram_scroll if _bram_scroll.visible else _jobs_scroll, _log_scroll]:
+	for scroll: ScrollContainer in [_bram_scroll, _jobs_scroll, _log_scroll]:
+		if not scroll.visible: continue
+		# Give the log its reading room before keeping a healthy dial on a full board.
+		if scroll == _log_scroll and _linked and _jobs_scroll.visible and _drift_card.visible and _status_color == COLOR_OK and not GameState._quest_open("masa_pulling_to_starboard"):
+			_drift_card.hide()
+			over = _bezel.get_combined_minimum_size().y - avail
+			if over <= 0.0:
+				return
 		var scroll_now: float = scroll.custom_minimum_size.y
 		var cut: float = minf(over, maxf(scroll_now - scroll_min, 0.0))
 		if cut > 0.0 and scroll != _log_scroll:
@@ -1303,6 +1382,9 @@ func _fit_once() -> void:
 		if _bezel.get_combined_minimum_size().y <= avail:
 			return
 		(content.get_node(path) as Control).hide()
+	# On the shortest screens the readout yields before a warning or a choice.
+	if _bezel.get_combined_minimum_size().y > avail and _status_color == COLOR_OK and not GameState._quest_open("masa_pulling_to_starboard"):
+		_drift_card.hide()
 
 
 ## How much of `box` fits in `room` px from its top with no line of text and no key cut through: all of
@@ -1345,7 +1427,7 @@ func hide_bram() -> void:
 	_bram_scroll.hide()
 	_refresh_strip()
 	_show_readings()
-	_jobs_scroll.visible = _jobs_box.get_child_count() > 0
+	_show_jobs()
 	_log_scroll.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
 	_queue_fit_to_viewport()
 
@@ -1443,7 +1525,7 @@ func _scroll_log_stick(delta: float) -> void:
 ## a touch drag, Page Up and Page Down, or the right stick. A reader who has
 ## scrolled down keeps their place; at the top the newest line is in view as it lands.
 func _draw_log() -> void:
-	_log_scroll.get_parent().get_parent().visible = not _log_lines.is_empty()
+	_show_log()
 	var newest_first: PackedStringArray = _log_lines.duplicate()
 	newest_first.reverse()
 	if _log_scroll_anchor > 0:
@@ -1559,10 +1641,13 @@ func push_log(line: String, refused: bool = false) -> void:
 		_prompt_at[clean] = now_msec
 	_last_log_msec = now_msec
 	_log_lines.append(clean)
+	var urgent: bool = refused or _refusal(clean)
+	if not GameSettings.phone_card("log") and (urgent or _is_prompt(clean) or GameState.is_quest_or_job_notice(clean)):
+		_attention.start(Strip.SECONDS)
 	if put_away:
 		_log_capacity = maxi(_log_capacity, _log_lines.size())
 		if not _replaying:
-			strip.post(clean, refused or _refusal(clean))
+			strip.post(clean, urgent)
 		return
 	while _log_lines.size() > _log_capacity:
 		_log_lines.remove_at(0)
