@@ -287,7 +287,14 @@ func _refresh() -> void:
 	while _cards.size() <= _ids.size():
 		_make_next_card()
 	_total_label.text = total_level_text()
-	_points.text = "Points to spend: %d" % SkillPaths.left(GameState, GameState.local_player_id)
+	var left: int = SkillPaths.left(GameState, GameState.local_player_id)
+	var bright: bool = left > 0
+	_points.text = "Points to spend: %d" % left
+	_points.add_theme_color_override(&"font_color", ScopeTheme.CARD_INK if bright else TEXT)
+	_points.add_theme_stylebox_override(&"normal", ScopeTheme.chip_box(
+		ScopeTheme.ENAMEL_TOP if bright else ScopeTheme.TERRA_DARK,
+		ScopeTheme.ENAMEL_TOP if bright else ScopeTheme.TERRA_DARK))
+	FieldPanel.set_primary(_page, bright and not _paths.visible)
 	if _paths.visible:
 		_refresh_paths()
 	if is_inside_tree():
@@ -338,16 +345,17 @@ func _refresh_spend() -> void:
 func _make_next_card() -> void:
 	var at: int = _cards.size() - 1
 	var id: String = LAB if at < 0 else _ids[at]
-	if at >= 0 and (at == 0 or GameState.skill_group(id) != GameState.skill_group(_ids[at - 1])):
-		var group: String = GameState.skill_group(id)
-		var heading: Label = ScopeTheme.label(group.to_upper(), ScopeTheme.ENAMEL_TOP, 18)
+	var group: String = "Lab" if id == LAB else GameState.skill_group(id)
+	var thread: Color = ScopeTheme.SKILL_GROUPS[group]
+	if at >= 0 and (at == 0 or group != GameState.skill_group(_ids[at - 1])):
+		var heading: Label = ScopeTheme.label(group.to_upper(), thread, 18)
 		heading.name = "Group_%s" % group.replace(" ", "_")
 		heading.hide()
 		_rows.add_child(heading)
 	var lines: Array[String] = ["", ""]
 	if id != LAB:
 		lines.assign(["", "", "    " + GameState.skill_description(id), "    " + GameState.skill_ways_text(id), ""])
-	var card: PanelContainer = _skill_card(lines, _focus_under(), ScopeTheme.TEAL if id == LAB else ScopeTheme.GLASS_LINE)
+	var card: PanelContainer = _skill_card(lines, _focus_under(), thread)
 	card.hide()
 	var before: PanelContainer = _cards.values()[-1] if at >= 0 else null
 	_cards[id] = card
@@ -375,12 +383,20 @@ func _lay_out(count: int) -> void:
 func _write_card(id: String) -> void:
 	cards_written += 1
 	var words: Node = _cards[id].get_child(0)
+	var level: int = GameState.lab_level() if id == LAB else GameState.skill_level(id)
+	var xp: int = GameState.lab_xp if id == LAB else GameState.skill_xp(id)
+	var bar := words.get_node("LevelBar") as ProgressBar
+	if level >= GameState.max_skill_level():
+		bar.ratio = 1.0
+	else:
+		var start: int = GameState.xp_for_level(level)
+		bar.ratio = float(xp - start) / (GameState.xp_for_level(level + 1) - start)
 	if id == LAB:
 		(words.get_child(0) as Label).text = GameState.lab_text()
 		(words.get_child(1) as Label).text = "    " + GameState.lab_effects_text()
 		return
-	_shown_xp[id] = GameState.skill_xp(id)
-	_shown_level[id] = GameState.skill_level(id)
+	_shown_xp[id] = xp
+	_shown_level[id] = level
 	(words.get_child(0) as Label).text = GameState.skill_text(id)
 	(words.get_child(1) as Label).text = "    " + GameState.skill_effects_text(id)
 	var next: Label = words.get_child(4)
@@ -402,8 +418,11 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	card.theme_type_variation = ScopeTheme.CARD
 	card.focus_mode = focus
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
-	if edge != ScopeTheme.GLASS_LINE:
-		card.add_theme_stylebox_override(&"panel", ScopeTheme.card_box(edge))
+	var face := ScopeTheme.card_box(edge)
+	face.set_border_width_all(1)
+	face.border_width_left = 8
+	face.content_margin_left = 20
+	card.add_theme_stylebox_override(&"panel", face)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 2)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -412,6 +431,15 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 		var line: Label = ScopeTheme.label(lines[i], TEXT if i == 0 else (DIM if i != 2 else TEXT), 20 if i == 0 else 16)
 		line.visible = i < 2 or lines[i].strip_edges() != ""
 		box.add_child(line)
+	var bar := ProgressBar.new()
+	bar.name = &"LevelBar"
+	bar.show_percentage = false
+	bar.step = 0.0
+	bar.custom_minimum_size.y = 5
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override(&"background", ScopeTheme.box(ScopeTheme.GLASS_LINE, Color.TRANSPARENT, 0, 3, 0))
+	bar.add_theme_stylebox_override(&"fill", ScopeTheme.box(edge, Color.TRANSPARENT, 0, 3, 0))
+	box.add_child(bar)
 	var ring := Panel.new()
 	ring.name = &"FocusRing"
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
