@@ -34,7 +34,8 @@ Text goes inside straight double quotes. Lists use square brackets `[]`, and gro
 | `triggers` | List of reactions to things that happen in the game. |
 | `choices` | List of conversation choices. |
 | `gifts` | Crop and dish preferences, and replies. |
-| `friend_at` | Whole number from 0 to 100. From this friendship onward, the character uses `friend_lines`. |
+| `friend_at` | Whole number from 0 to 100. From this friendship onward, add `friend_lines` to the ordinary pool. |
+| `after` | Optional list of remarks about completed quests or side quest stages. |
 | `memory_lines` | Short remarks recalling recent gifts and quest outcomes. |
 | `errand_lines` | Optional. What the character says in place of a mood line, and before any offer, while the host's tractor is still locked: `fetch` until the drive coupling is picked up, then `fit`. |
 | `quests` | List of mood quest objects in the `data/quests.json` format. Use unique IDs across all quest files. See [quest design](quests_levels_story.md) for quest fields. |
@@ -59,7 +60,22 @@ Inside `moods`, each mood has its own ID and the following fields. Use the same 
 - `reason` is the default explanation for the mood.
 - `price_scale` is a number between 0.95 and 1.05 inclusive. Use 1.0 for ordinary prices, 0.95 for the friendliest and 1.05 for the least friendly. Bram's repairs, Kestrel's standards and Lin's crop purchases use this scale. Lin pays more when the scale is below 1.0.
 - `lines` is a list of ordinary greetings or remarks, with at least one.
-- `friend_lines` is a list of greetings or remarks for a friend, with at least one. The conversation's selected line stays the same within a day.
+- `friend_lines` is a list of greetings or remarks for a friend, with at least one. A friend hears both lists. Put friend lines first, followed by ordinary lines, with no duplicates.
+
+The world, character, mood and friendship tier set a fixed shuffle. The day picks a position in it. Each line gets one turn before the shuffle starts over. Changing the mood or crossing the friendship threshold switches pools immediately.
+
+## Remarks after a quest
+
+```json
+"after": [
+  {"quest": "a_small_cloud", "lines": ["I opened the oven to check on the cloud. It yawned. I did too. Is that a result?"]},
+  {"quest": "the_tray_that_stood_still", "stage": "thrown", "lines": ["I found another scone in the rafters."]}
+]
+```
+
+Use a known quest ID and at least one nonblank line per entry. Without `stage`, the quest must be complete on this farm or for the player talking. Only a side quest can name a stage. Use a name from that quest’s `stages()` in the rules registered in `SideCase`. The entry applies at that stage and all later stages, including completion. Write for every possible ending.
+
+All qualifying lines take turns together. On two days out of three, one can appear below small talk. Errands, station gifts and existing story lines take priority. A standing story line can keep remarks off the page indefinitely.
 
 A shared mood has strength from 0 to 100. A reaction to the same mood adds strength up to 100. A competing mood reduces that strength and takes over with any excess after reaching zero. A reaction naming the normal mood calms the character toward zero. The reaction's reason appears whenever it changes the mood or strength.
 

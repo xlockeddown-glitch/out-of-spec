@@ -67,7 +67,7 @@ static func _lines(raw: Variant) -> bool:
 
 ## A writer-facing error, or an empty string for a valid character file.
 static func problem(character: Variant) -> String:
-	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line", "errand_lines", "stages"])
+	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line", "errand_lines", "stages", "after"])
 	if issue != "":
 		return issue
 	if character.has("leaving_line") and not _text(character["leaving_line"]):
@@ -78,6 +78,10 @@ static func problem(character: Variant) -> String:
 			return "errand_lines: " + issue
 		if not _text(character["errand_lines"]["fetch"]) or not _text(character["errand_lines"]["fit"]):
 			return "errand_lines: fetch and fit must be non-empty text"
+	if character.has("after"):
+		issue = _after_problem(character["after"])
+		if issue != "":
+			return "after: " + issue
 	if character.has("stages"):
 		if not character["stages"] is Dictionary:
 			return "stages must be an object"
@@ -243,6 +247,61 @@ static func problem(character: Variant) -> String:
 			elif key not in ["decor", "keepsake", "one_use", "shuttle_license", "mine_gate", "intrinsic_standard"] and not key.begins_with("pet_") and not key.begins_with("recipe_"):
 				return "quest '%s': unknown reward %s" % [id, key]
 	return ""
+
+
+## Character quests are indexed one file at a time. A later file can still be the giver.
+static func _known_quest(id: String) -> bool:
+	if id in DataManager.base_quest_ids:
+		return true
+	for npc: String in IDS:
+		var quests: Variant = definition(npc).get("quests", [])
+		if quests is Array:
+			for quest: Variant in quests:
+				if quest is Dictionary and quest.get("id") == id:
+					return true
+	return false
+
+
+static func _after_problem(entries: Variant) -> String:
+	if not entries is Array:
+		return "must be a list"
+	for entry: Variant in entries:
+		var issue: String = _fields(entry, ["quest", "lines"], ["stage"])
+		if issue != "":
+			return issue
+		if not _text(entry.quest) or not _known_quest(entry.quest):
+			return "unknown quest '%s'" % str(entry.quest)
+		if entry.has("stage"):
+			var rule: SideRules = SideCase.rules(entry.quest)
+			if rule == null or not _text(entry.stage) or entry.stage not in rule.stages():
+				return "quest '%s' has no side stage '%s'" % [entry.quest, str(entry.stage)]
+		if not _lines(entry.lines):
+			return "quest '%s' needs at least one line and only non-empty text" % entry.quest
+	return ""
+
+
+static func _reached(farm: Node, entry: Dictionary, who: String) -> bool:
+	if QuestEngine.is_done(farm, entry.quest, who):
+		return true
+	if not entry.has("stage"):
+		return false
+	var order: Array[String] = SideCase.rules(entry.quest).stages()
+	var current: String = farm.side_state.get(entry.quest, {}).get("stage", "")
+	return order.find(current) >= order.find(entry.stage)
+
+
+## A quiet day doesn't spend a line, even when the pool has a multiple of three.
+static func after_line(farm: Node, npc_id: String, who: String, day: int) -> String:
+	var slot: int = day + posmod(hash([farm.world_seed, npc_id]), 3)
+	if posmod(slot, 3) == 2:
+		return ""
+	var pool: Array = []
+	for entry: Dictionary in definition(npc_id).get("after", []):
+		if _reached(farm, entry, who):
+			pool.append_array(entry.lines)
+	@warning_ignore("integer_division")
+	var turn: int = slot - slot / 3
+	return daily_line(farm.world_seed, turn, npc_id, "after", pool)
 
 
 static func _text_map_problem(raw: Variant, keys: Array) -> String:
