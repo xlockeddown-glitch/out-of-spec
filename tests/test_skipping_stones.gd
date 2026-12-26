@@ -34,7 +34,7 @@ func test_sixty_open_banks() -> String:
 
 
 ## Counts the quest looks FarmCommands asks for, with the offers flag of each.
-class CountingFarm extends GameStateScript:
+class CountingFarm extends "res://scripts/autoload/GameState.gd":
 	var looks: Array[bool] = []
 
 	func update_quests(present: Array[String] = [], offers: bool = true, played: Dictionary = {}) -> void:
@@ -114,7 +114,7 @@ func test_throw_through_commands_looks_at_quests_without_offers() -> String:
 
 func _commanded(farm: CountingFarm, commands: Node) -> String:
 	_stand(farm, EDGE)
-	if commands.execute(ME, &"skip_stone", [0, 0, 0.6]) is Dictionary or not farm.looks.is_empty():
+	if commands.execute(ME, &"skip_stone", [0, 0, 0.6]) == "" or not farm.looks.is_empty():
 		return "A refused throw must not touch quests."
 	if _pocket(farm) != "" or commands.execute(ME, &"skip_stone", [0, 0, 0.6]) != "":
 		return "Commands refused a good throw."
