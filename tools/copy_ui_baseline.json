@@ -233,8 +233,6 @@
  "scripts/ui/coffee_truck_ui.gd | PlanBoardUI/SkillsUI helper": 5,
  "scripts/ui/coffee_truck_ui.gd | raw color": 7,
  "scripts/ui/controls_guide_ui.gd | PlanBoardUI/SkillsUI helper": 3,
- "scripts/ui/conversation_ui.gd | PlanBoardUI/SkillsUI helper": 25,
- "scripts/ui/conversation_ui.gd | raw color": 1,
  "scripts/ui/crockery_ui.gd | raw color": 5,
  "scripts/ui/curio_bench_ui.gd | raw color": 5,
  "scripts/ui/curio_readings.gd | raw color": 3,
