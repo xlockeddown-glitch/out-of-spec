@@ -23,6 +23,7 @@
     { "id": "cave_pool", "name": "Cave pool", "min_level": 12, "xp_source": "fish_cave_pool", "areas": ["mine_crawl"] },
     { "id": "ice_hole", "name": "Ice hole", "min_level": 22, "xp_source": "fish_ice_hole", "areas": ["ice_crawl"] },
     { "id": "frost_hole", "name": "Frost Flats ice hole", "min_level": 35, "xp_source": "fish_frost_hole", "areas": [] },
+    { "id": "gallery_pool", "name": "Listening pool", "min_level": 8, "xp_source": "fish_gallery_pool", "areas": ["lower_gallery"] },
     { "id": "seep_pool", "name": "Canyon seep", "min_level": 15, "xp_source": "fish_seep_pool", "areas": ["valles_crawl"] },
     { "id": "drill_well", "name": "Drill well", "min_level": 28, "xp_source": "fish_drill_well", "areas": ["polar_crawl"] },
     { "id": "vent_pool", "name": "Warm vent pool", "min_level": 38, "xp_source": "fish_vent_pool", "areas": ["olympus_crawl"] },
@@ -133,6 +134,12 @@
     { "id": "kettle_carp", "name": "Kettle carp", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 44, "rarity": "uncommon", "length_cm": [25, 60], "weight_per_cm": 0.02, "value": 75, "difficulty": 0.6,
       "card": "Always just off the boil." },
     { "id": "soot_catfish", "name": "Soot catfish", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 52, "rarity": "rare", "length_cm": [40, 100], "weight_per_cm": 0.025, "value": 130, "difficulty": 0.75,
-      "card": "The whiskers come out clean. Nobody knows how." }
+      "card": "The whiskers come out clean. Nobody knows how." },
+    { "id": "hush_minnow", "name": "Hush minnow", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 8, "rarity": "common", "length_cm": [4, 11], "weight_per_cm": 0.0035, "value": 15, "difficulty": 0.25,
+      "card": "Quiet, even for a fish." },
+    { "id": "lamp_darter", "name": "Lamp darter", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 18, "rarity": "uncommon", "length_cm": [7, 17], "weight_per_cm": 0.0045, "value": 36, "difficulty": 0.42,
+      "card": "Comes up to look at the light." },
+    { "id": "humming_loach", "name": "Humming loach", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 26, "rarity": "rare", "length_cm": [17, 37], "weight_per_cm": 0.016, "value": 86, "difficulty": 0.62,
+      "card": "You feel it in the line before you see it." }
   ]
 }

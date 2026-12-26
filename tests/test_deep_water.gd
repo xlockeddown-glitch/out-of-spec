@@ -8,6 +8,7 @@ const State: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ME: String = GameState.HOST_PLAYER_ID
 const AREAS: Array[String] = [VallesCrawl.ID, PolarCrawl.ID, OlympusCrawl.ID]
 const KINDS: Dictionary = {
+	"gallery_pool": ["hush_minnow", "lamp_darter", "humming_loach"],
 	"seep_pool": ["seep_minnow", "ledge_loach", "echo_perch"],
 	"drill_well": ["core_shrimp", "slow_char", "long_sleep_eel"],
 	"vent_pool": ["vent_guppy", "kettle_carp", "soot_catfish"],
@@ -160,7 +161,7 @@ func test_page_and_completion_reward_once_per_player() -> String:
 					problems.append("Missing catch or unwanted order for " + id)
 				var sections: Array[Dictionary] = Notebook.sections(Notebook.DEEP, farm, player)
 				var n: int = Fishing.fish_items(farm, player).size()
-				if Notebook.tally(sections) != [n, 9] or sections[0].title != "Deep water":
+				if Notebook.tally(sections) != [n, 12] or sections[0].title != "Deep water":
 					problems.append("Wrong tally at " + id)
 					continue
 				for row: Dictionary in sections[0].rows:
@@ -169,7 +170,7 @@ func test_page_and_completion_reward_once_per_player() -> String:
 						problems.append("Missing words for " + row.id)
 					if not row.found and (row.name != "???" or row.text != Fishing.spot_name(species.spots[0])):
 						problems.append("Wrong hint for " + row.id)
-				if (farm.fish_paid.get(player, {}).has("fish_deep_complete")) != (n == 9):
+				if (farm.fish_paid.get(player, {}).has("fish_deep_complete")) != (n == 12):
 					problems.append("Wrong award at " + id)
 		Fishing.reel(farm, player, {"ok": true, "species": "soot_catfish", "spot": "vent_pool"}, 700, rng)
 		if farm.action_xp("fish_deep_complete", player) != 60 or farm.credits != credits:
@@ -246,7 +247,7 @@ func test_old_save_discovery_new_fish_and_bad_save() -> String:
 	for field: String in ["fish_bags", "fish_log", "fish_paid"]:
 		saved[field] = JSON.parse_string(JSON.stringify(saved[field]))
 	var why: String = copy.farm_from_dict(saved)
-	if why != "" or Fishing.fish_items(copy, ME).size() != 10 or copy.fish_paid != farm.fish_paid:
+	if why != "" or Fishing.fish_items(copy, ME).size() != 13 or copy.fish_paid != farm.fish_paid:
 		problems.append("Lost deep fish or payment. " + why)
 	Fishing.reel(copy, ME, {"ok": true, "species": "core_shrimp", "spot": "drill_well"}, 700)
 	if copy.action_xp("fish_deep_complete", ME) != 60:
@@ -302,7 +303,7 @@ func test_keys_and_card_fit_at_both_text_limits() -> String:
 				key.pressed = true
 				book._unhandled_input(key)
 				break
-		if book.current_page() != Notebook.DEEP or book._rows.size() != 9 or not book._tab_buttons[Notebook.DEEP].has_focus():
+		if book.current_page() != Notebook.DEEP or book._rows.size() != 12 or not book._tab_buttons[Notebook.DEEP].has_focus():
 			problems.append("Cannot turn to Deep water by key.")
 		for full: bool in [false, true]:
 			if full:
@@ -349,7 +350,7 @@ func _at_pool(scene: WalkAreaScene, area: WalkArea) -> String:
 	player.position = at + (Vector3.FORWARD if area.id != VallesCrawl.ID else Vector3.BACK) * 2.0
 	if not str(scene.nearest_target().get("hint", "")).contains(Fishing.spot_name(pool.id)):
 		return "No fishing prompt beside the pool."
-	var basin: MeshInstance3D = scene._deep_pool
+	var basin: MeshInstance3D = scene._ripple_pool
 	if basin == null or basin.mesh.get_surface_count() != 1 or (basin.mesh.get_aabb().end.y > 0.3) != (area.id == OlympusCrawl.ID):
 		return "Wrong pool pieces."
 	for still: bool in [false, true]:

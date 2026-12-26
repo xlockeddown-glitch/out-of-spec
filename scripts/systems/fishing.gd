@@ -32,12 +32,14 @@ const MOST_COUNT: float = 1.0e9
 ## Log sizes that pay a once-only XP source.
 const MILESTONES: Dictionary = { "fish_log_half": 20, "fish_log_most": 30 }
 
-const DEEP_SPOTS: Array[String] = ["seep_pool", "drill_well", "vent_pool"]
+## These pools need a cast within reach of their own cell.
+const LOCAL_POOLS: Array[String] = ["gallery_pool", "seep_pool", "drill_well", "vent_pool"]
 ## WalkArea reads each spot id and floor cell here.
 const AREA_SPOT_CELLS: Dictionary = {
 	"aquifer_crawl": ["aquifer_pool", Vector2i(4, 3)],
 	"ice_crawl": ["ice_hole", Vector2i(4, 5)],
 	"lava_crawl": ["lava_pool", Vector2i(4, 7)],
+	"lower_gallery": ["gallery_pool", Vector2i(13, 9)],  # [PLACEHOLDER] Off the slide path.
 	"valles_crawl": ["seep_pool", Vector2i(11, 7)],
 	"polar_crawl": ["drill_well", Vector2i(20, 6)],
 	"olympus_crawl": ["vent_pool", Vector2i(24, 8)],
@@ -253,9 +255,9 @@ static func weight_text(species_id: String, kg: float) -> String:
 # --- Host: bite and reel ---------------------------------------------------------
 
 ## `slack_m` is for a pose that may be a step behind (the host's copy of a guest's).
-static func by_deep_pool(area_id: String, at: Vector3, slack_m: float = 0.0) -> bool:
+static func by_local_pool(area_id: String, at: Vector3, slack_m: float = 0.0) -> bool:
 	var pool: Array = AREA_SPOT_CELLS.get(area_id, [])
-	if pool.is_empty() or pool[0] not in DEEP_SPOTS:
+	if pool.is_empty() or pool[0] not in LOCAL_POOLS:
 		return false
 	var gap: Vector3 = WalkArea.get_area(area_id).cell_to_world(pool[1]) - at
 	return Vector2(gap.x, gap.z).length() <= WalkArea.REACH_M + slack_m
@@ -336,7 +338,7 @@ static func when_text(species_id: String) -> String:
 	return ", ".join(parts)
 
 
-## Whether `player` is at the water of `spot_id`: in the crawl that has it, in the dome
+## Whether `player` is at the water of `spot_id`: in its walk area, in the dome
 ## for the tank, on the farm for the Frost Flats pool (as WalkPuzzles.AREA_ACTIONS checks
 ## the area), or on the bank of the West River or Pucker Lake.
 static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
@@ -345,7 +347,7 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 		var walkers: Node = gs._walkers()
 		for area_id: String in areas:
 			if walkers.is_in_area(player, area_id):
-				return spot_id not in DEEP_SPOTS or by_deep_pool(area_id, walkers.spot(walkers.in_area[player].pose), walkers.AREA_SLACK_M)
+				return spot_id not in LOCAL_POOLS or by_local_pool(area_id, walkers.spot(walkers.in_area[player].pose), walkers.AREA_SLACK_M)
 		return false
 	var place: String = ZonePresence.DOME if spot_id == "farm_tank" else ZonePresence.FARM
 	if gs.place_of(player) != place or gs._walkers().is_in_area(player):

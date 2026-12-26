@@ -155,7 +155,7 @@ var cave_meeting: CaveMeeting
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
-var _deep_pool: MeshInstance3D
+var _ripple_pool: MeshInstance3D
 var _pool_time: float = 0.0
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
@@ -348,9 +348,9 @@ func _process(delta: float) -> void:
 	if ledge != null:
 		ledge.tick(delta)
 		return
-	if _deep_pool != null and not GameSettings.reduced_effects():
+	if _ripple_pool != null and not GameSettings.reduced_effects():
 		_pool_time += delta
-		_deep_pool.set_blend_shape_value(0, 0.5 + 0.5 * sin(_pool_time))
+		_ripple_pool.set_blend_shape_value(0, 0.5 + 0.5 * sin(_pool_time))
 	_watch_leave(delta)
 	if CoopWalkers.is_shut_out() and not _leaving:
 		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT)
@@ -648,11 +648,11 @@ func nearest_target() -> Dictionary:
 		if d <= best_d:
 			best_d = d
 			best = "air:%s" % cell
-	var deep: String = ""
+	var nearby_pool: String = ""
 	for pool: Dictionary in area.fishing_spots:
-		if pool.id in Fishing.DEEP_SPOTS:
+		if pool.id in Fishing.LOCAL_POOLS:
 			if _dist(area.cell_to_world(pool.cell)) <= REACH_M:
-				deep = "fish:" + str(pool.id)
+				nearby_pool = "fish:" + str(pool.id)
 			continue
 		var d: float = _dist(area.cell_to_world(pool["cell"]))
 		if d <= best_d:
@@ -718,9 +718,9 @@ func nearest_target() -> Dictionary:
 		if id != "" and _dist(DailyDials.SPOTS[id]) <= REACH_M and DailyDials.is_open(GameState, id):
 			return {"call": DailyDialUI.open_for.bind(self, id), "hint": "[%s] %s" % [Controls.prompt(&"interact"), DailyDials.row(id).prompt]}
 		var meeting: Dictionary = cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
-		if deep == "" or not meeting.is_empty():
+		if nearby_pool == "" or not meeting.is_empty():
 			return meeting
-		best = deep
+		best = nearby_pool
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:
 		return {}
@@ -1610,10 +1610,10 @@ func _build_props() -> void:
 	for pool: Dictionary in area.fishing_spots:
 		var at: Vector3 = area.cell_to_world(pool["cell"])
 		var basin: MeshInstance3D = MoonProps.place(_root, "Pool", CrawlMarks.pool(pool.id), at)
-		if pool.id in Fishing.DEEP_SPOTS:
-			_deep_pool = basin
+		if pool.id in Fishing.LOCAL_POOLS:
+			_ripple_pool = basin
 		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
-		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]), pool.id in Fishing.DEEP_SPOTS)
+		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]), pool.id in Fishing.LOCAL_POOLS)
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
 	_build_puzzle_props()

@@ -1460,7 +1460,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	_fish_bites.erase(player)
 	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
 		return { "ok": false, "reason": "It got away." }
-	if bite.get("spot", "") in Fishing.DEEP_SPOTS and not Fishing.at_spot(self, player, bite.spot):
+	if bite.get("spot", "") in Fishing.LOCAL_POOLS and not Fishing.at_spot(self, player, bite.spot):
 		return { "ok": false, "reason": "It got away." }
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
