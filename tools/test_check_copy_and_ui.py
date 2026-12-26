@@ -99,7 +99,8 @@ def test_lins_words_under_her_key_in_any_file(root, key, shape, name):
 
 def test_a_line_that_names_lin_is_hers(root):
     data(root, "dialogue_dispatches.json", {"export_launch": {"seal": "LIN: It's up.", "bay": "BRAM: It's up.", "door": "DR. LIN: It's up."}})
-    assert kinds(check.check_data(root)) == {"contraction in Dr. Lin's line": 2}
+    found = check.check_data(root)
+    assert set(kinds(found)) == {"contraction in Dr. Lin's line"} and len(found) == 2
 
 
 def test_a_repeated_id_is_not_a_repeated_line(root):
