@@ -43,7 +43,7 @@ func _lockers(scene: WalkAreaScene) -> String:
 				if color.is_equal_approx(P.STEEL_DARK) and p.y < 0:
 					feet[Vector2(signf(p.x), signf(p.z))] = true
 				if color.is_equal_approx(P.STEEL) and p.x > 0.06 and p.y > 0.84 and p.y < 1.23:
-					handle = AABB(p, Vector3.ZERO) if handle.size == Vector3.ZERO and handle.position == Vector3.ZERO else handle.expand(p)
+					handle = AABB(p, Vector3.ZERO) if handle.position == Vector3.ZERO else handle.expand(p)
 				if color.is_equal_approx(P.DARK) and p.y < 1.5:
 					back = maxf(back, p.z)
 				if color.is_equal_approx(P.LOCKER_TINTS[index]) and p.y > 0.24 and p.y < 2.03 and p.z > 0.128:
@@ -105,9 +105,9 @@ func _readings(scene: WalkAreaScene) -> String:
 		if i in [4, 5, 6]:
 			for j: int in 5:
 				var foot := spot + Vector3(0.13 * cos(j * PI), 0.03, -0.5 - j * 0.29)
-				var hit: Dictionary = mesh.intersect_ray(foot + eye * 6, -eye)
+				var hit: Dictionary = mesh.intersect_ray(foot + Vector3(0.002, 0, 0.003) + eye * 6, -eye)
 				if hit.is_empty() or hit.position.distance_to(foot) > 0.01:
-					return "Covered or missing footprint at %s." % foot
+					return "Covered or missing footprint at %s (%s)." % [foot, hit]
 	return ""
 
 
@@ -154,6 +154,14 @@ func _forms(scene: WalkAreaScene) -> String:
 		var part := scene.find_child(called, true, false) as MeshInstance3D
 		if not part:
 			return "Missing " + called
+		if not deep:
+			var plate := scene.find_child("Plate", true, false) as MeshInstance3D
+			var words := plate.get_child(0) as Label3D
+			var mesh: TriangleMesh = part.mesh.generate_triangle_mesh()
+			for x: float in [-0.55, 0, 0.55]:
+				var start: Vector3 = part.to_local(words.global_position + Vector3.RIGHT * x)
+				if not mesh.intersect_ray(start, scene.camera.global_basis.z).is_empty():
+					return "The trim covers the plate."
 		var why: String = _closed(part)
 		if why != "":
 			return why

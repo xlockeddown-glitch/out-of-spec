@@ -85,7 +85,7 @@ static func boiler(k: RoundKit, at: Vector3) -> void:
 			P.STEEL_DARK, P.STEEL, P.STEEL, P.DARK, P.DARK])
 	_blanket(k)
 	# The fire door sits beside the face, just above the blanket.
-	k.frame = RoundKit.pose(at + Vector3(0.79, 1.28, 0.1), Vector3(-12, 83, 0))
+	k.frame = RoundKit.pose(at + Vector3(0.747, 1.28, 0.1), Vector3(-12, 83, 0))
 	k.can(0.31, 0.29, 0.115, P.STEEL_DARK, Vector3.ZERO, FRONT)
 	k.ring(0.25, 0.034, P.STEEL, Vector3.BACK * 0.12, FRONT, 14)
 	k.can(0.21, 0.2, 0.04, P.DARK, Vector3.BACK * 0.11, FRONT, 12)
