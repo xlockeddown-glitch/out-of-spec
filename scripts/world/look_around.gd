@@ -54,11 +54,12 @@ func _reload() -> void:
 	daily.clear()
 	# A new seed replaces the drawings at the end of this frame.
 	if farm_seed == GameState.world_seed:
+		_env.refresh_day()
 		rebuild()
 
 
 func _reseed() -> void:
-	if is_instance_valid(_world) and farm_seed != GameState.world_seed:
+	if is_instance_valid(_world) and _world.is_inside_tree() and farm_seed != GameState.world_seed:
 		rebuild()
 
 
@@ -95,8 +96,7 @@ func rebuild() -> void:
 		add(fixed, "mesa", Vector2(rock), HillDressing.rock_half_m(rock))
 	for plant: HillDressing.Placed in HillDressing.plants(farm_seed):
 		var key: String = "plateau_poppy" if plant.plant == HillDressing.Plant.POPPY else "mesa_scrub_bush"
-		var point: Dictionary = add(fixed, key, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
-		point.hill_poppy = plant.plant == HillDressing.Plant.POPPY
+		add(fixed, key, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
 	for piece: Dictionary in (_world.get_node("MapFillNear") as MapFillNear).pieces:
 		var key: String = String(piece.kind).trim_prefix("cute_fill_")
 		if key not in SMALL:
@@ -149,7 +149,7 @@ func _environment(grid: Dictionary, props: Array[Dictionary]) -> void:
 
 
 func add(grid: Dictionary, key: String, at: Vector2, half: Vector2, cells: Array = [], turn: float = 0.0) -> Dictionary:
-	if not kinds.has(key) or words.is_empty():
+	if not kinds.has(key):
 		return {}
 	for cell: Vector2i in cells:
 		if _reserved.has(cell):
@@ -170,7 +170,7 @@ func add(grid: Dictionary, key: String, at: Vector2, half: Vector2, cells: Array
 func _standing(point: Dictionary) -> bool:
 	if point.has("rock") and GameState.is_boulder_broken(point.rock):
 		return false
-	if point.get("hill_poppy", false) and EnvScatter.season_for_day(day) == &"winter":
+	if point.kind == "poppy" and EnvScatter.season_for_day(day) == &"winter":
 		return false
 	for cell: Vector2i in point.cells:
 		if GameState.dug.has(cell) or GameState.stone_pieces.has(cell) or _built.has(cell):
@@ -243,8 +243,6 @@ func remark(view: NpcView, at: Vector2) -> String:
 	if who == "":
 		return ""
 	var lines: Array = remarks[who]
-	if lines.is_empty():
-		return ""
 	_spoken[who] = hour
 	var pick: int = SurfaceScatter.cell_hash(farm_seed, day, hour, who.hash()) % lines.size()
 	return "\n%s: %s" % [NpcRounds.display_name(who).to_upper(), lines[pick]]
@@ -253,7 +251,7 @@ func remark(view: NpcView, at: Vector2) -> String:
 func allowed(condition: String) -> bool:
 	match condition:
 		"night": return GameState.forage_night()
-		"dawn": return Forage.dew_morning() >= 0
+		"dawn": return Forage.dew_morning() >= 0 and not GameState.forage_night()
 		"storm": return Weather.storm_on(farm_seed, day)
 		"clear": return not Weather.storm_on(farm_seed, day)
 	return condition == ""
@@ -264,8 +262,6 @@ func line_for(kind: String) -> String:
 	var row: Dictionary = words[kind]
 	if not _order.has(kind):
 		var lines: Array = row.lines
-		if lines.is_empty():
-			return ""
 		var first: int = SurfaceScatter.cell_hash(farm_seed, day, kind.hash(), 766) % lines.size()
 		_order[kind] = lines.slice(first) + lines.slice(0, first)
 	var queue: Array = _order[kind]
@@ -278,15 +274,17 @@ func line_for(kind: String) -> String:
 	return ""
 
 
+## Only install the table once all the names, lines and voices are usable.
 func read_words(path: String) -> void:
 	words = {}
 	kinds.clear()
+	remarks = {}
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
 	var json: JSON = JSON.new()
 	if file == null or json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
 		return
 	var rows: Variant = json.data.get("kinds")
-	if not rows is Dictionary:
+	if not rows is Dictionary or rows.is_empty():
 		return
 	var names: Dictionary[String, String] = {}
 	for kind: Variant in rows:
@@ -294,7 +292,7 @@ func read_words(path: String) -> void:
 		if not row is Dictionary or not row.get("name") is String or not row.get("keys") is Array \
 				or not row.get("lines") is Array or row.lines.size() < 3:
 			return
-		if row.name.strip_edges().is_empty() or "[" in row.name:
+		if row.name.strip_edges().is_empty() or "[" in row.name or row["keys"].is_empty():
 			return
 		var always: int = 0
 		for line: Variant in row.lines:
@@ -307,17 +305,17 @@ func read_words(path: String) -> void:
 		if always < 2:
 			return
 		for key: Variant in row["keys"]:
-			if not key is String:
+			if not key is String or key.is_empty() or names.has(key):
 				return
 			names[key] = kind
 	var voices: Variant = json.data.get("remarks")
-	if not voices is Dictionary:
+	if not voices is Dictionary or not voices.has_all(["bram", "lin", "kestrel"]):
 		return
 	for lines: Variant in voices.values():
-		if not lines is Array:
+		if not lines is Array or lines.size() < 5:
 			return
 		for text: Variant in lines:
-			if not text is String or "[" in text or text.is_empty():
+			if not text is String or "[" in text or text.strip_edges().is_empty():
 				return
 	remarks = voices
 	kinds = names

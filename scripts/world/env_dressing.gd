@@ -57,6 +57,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	refresh_day()
+
+
+func refresh_day() -> void:
 	# Two ints per frame; the key string is only built when the day or seed moved.
 	var day: int = GameClock.get_day_index()
 	if day == _seen_day and GameState.world_seed == _seen_seed:

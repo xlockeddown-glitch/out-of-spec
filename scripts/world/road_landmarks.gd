@@ -305,6 +305,7 @@ func _butte(at: Vector3, radius: Vector2, height: float, phase: float) -> void:
 
 
 func _lookout(at: Vector3) -> void:
+	_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), Vector2(1.18, 0.32)))
 	var rail: Vector3 = at + Vector3.UP * 0.94
 	for x: float in [-1.04, 0.08, 1.04]:
 		var foot: Vector3 = at + RIGHT * x
@@ -524,6 +525,7 @@ static func _markers() -> Node3D:
 
 
 func _pole(at: Vector3) -> void:
+	_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), Vector2.ONE * 0.12))
 	var low: PackedVector3Array = _ring(at, Vector2.ONE * 0.083, -0.055, 8)
 	for i: int in 7:
 		var next: PackedVector3Array = _ring(at, Vector2.ONE * (0.083 if i < 6 else 0.12), 0.22 * (i + 1), 8)
@@ -620,6 +622,7 @@ func _spire(at: Vector3, lean: Vector3, width: float, height: float, turn: int) 
 func _sled(ice: Vector3, width: float, way: Vector3, size: float) -> void:
 	var across: Vector3 = way.cross(Vector3.UP).normalized()
 	var foot: Vector3 = ice + way * (width + 0.72 * size)
+	_feet.append(LandmarkDressing.footprint(Vector2(foot.x, foot.z), Vector2.ONE * 0.31 * size))
 	var shoulder: Vector3 = ice + way * (width + 0.24)
 	var half: Vector3 = across * 0.31 * size
 	var tall: float = 1.62 * size

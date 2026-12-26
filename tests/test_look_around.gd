@@ -1,6 +1,9 @@
 extends RefCounted
 
 const FarmTest: GDScript = preload("res://tests/test_look_closer.gd")
+const Scenery: GDScript = preload("res://scripts/world/look_around.gd")
+const HOST: String = "player_1"
+
 
 func test_layout_and_cost() -> String:
 	var fixture: RefCounted = FarmTest.new()
@@ -35,9 +38,20 @@ func test_layout_and_cost() -> String:
 		for kind: String in look.words:
 			if not found.has(kind):
 				return "No place for " + kind
-		for key: String in MapFillNear.SIZE.keys() + BigScatter.RECIPES.keys() + EnvScatter.ALLOWED_MODELS + ["patch"]:
+		var keys: Array = MapFillNear.SIZE.keys() + BigScatter.RECIPES.keys() + EnvScatter.ALLOWED_MODELS + ["patch"]
+		for recipe: Array in OuterFill.RECIPES.values():
+			for part: Array in recipe:
+				keys.append(part[0])
+		for group: Array in OuterFill.FILL.values():
+			for part: Array in group:
+				keys.append_array([part[0], part[2]])
+		for key: String in keys:
 			if key not in Scenery.SMALL and not look.kinds.has(key):
 				return "No words for " + key
+		var mesa: Vector2 = RelayArchLandmarks.arch_at()
+		var cliff: Dictionary = look.nearest(mesa, 0.0)
+		if cliff.get("kind") != "mesa" or cliff.half != RelayArchLandmarks.arch_half():
+			return "Missing mesa or wrong footprint."
 		var first: Dictionary = farm.verb_target().get("scenery", {})
 		if first.get("kind") != "boulder":
 			return "Missing farm boulder."
@@ -49,32 +63,41 @@ func test_layout_and_cost() -> String:
 		GameState.boulder_hits[&"RockA"] = GameState.BOULDER_HITS
 		if look.nearest(at, 2.5).get("rock") == &"RockA":
 			return "A broken boulder still answers."
+		GameState.boulder_hits.erase(&"RockA")
 		var fixed: Array = look.fixed.values()[0]
 		var env: EnvDressing = look._env
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(22, 11)
-		env._process(0.0)
+		env.refresh_day()
 		if look.daily.is_empty() or not is_same(fixed, look.fixed.values()[0]) or look.day != 22:
 			return "The winter change should replace only the seasonal points."
-		var plant: Dictionary = near[0]
+		var plant: Dictionary = near.filter(func(piece: Dictionary) -> bool:
+			return not piece.patch and String(piece.kind).trim_prefix("cute_fill_") not in Scenery.SMALL)[0]
+		if look.nearest(plant.at, 2.5).get("at") != plant.at:
+			return "The plant was missing before digging."
 		var cell: Vector2i = Terrain.cell_at(plant.at)
 		GameState.dug[cell] = 1
 		if look.nearest(plant.at, 2.5).get("at") == plant.at:
 			return "A dug piece still answers."
 		GameState.dug.erase(cell)
 		look.inspect(first)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 11)
 		GameState.farm_loaded.emit()
+		if look.day != 1 or env._seen_day != 1:
+			return "Loading left winter plants on the spring farm."
 		if not look._quiet.is_empty() or not look._order.is_empty() or is_same(fixed, look.fixed.values()[0]):
 			return "Loading kept the old points or history."
+		var other: int = GameState.world_seed + 1
+		GameState.set_world_seed(other)
+		GameState.farm_loaded.emit()
+		await fixture._frames()
+		if look.farm_seed != other or look.nearest(FarmBoulders.position_of(&"RockA"), 0.0).get("rock") != &"RockA":
+			return "The joined farm missed its seeded boulder."
 		return "")
-
-const Scenery: GDScript = preload("res://scripts/world/look_around.gd")
-const HOST: String = "player_1"
 
 
 func test_mesa_edge() -> String:
 	var look: Scenery = Scenery.new()
-	look.words = {"mesa": {}}
-	look.kinds["mesa"] = "mesa"
+	look.read_words(Scenery.FILE)
 	var at: Vector2 = RelayArchLandmarks.arch_at()
 	var half: Vector2 = RelayArchLandmarks.arch_half()
 	look.add(look.fixed, "mesa", at, half)
@@ -190,6 +213,20 @@ func test_on_foot_and_local() -> String:
 			return "Open panel."
 		panel.free()
 		await f._frames(4)
+		var ping: Dictionary = PingCase.clean()
+		ping.lent = true
+		GameState.second_state[PingCase.KEY] = ping
+		GameState.quest_state[PingCase.QUEST_ID] = {"accepted": 1, "done": -1}
+		if farm.verb_target().get("ping") != "map":
+			return "The handheld map lost its verb."
+		await f._press(&"interact")
+		var screen: Node = f._tree().get_first_node_in_group(PingUI.GROUP)
+		if screen == null or not farm._scenery._quiet.is_empty():
+			return "E missed the map."
+		screen.free()
+		GameState.second_state.erase(PingCase.KEY)
+		GameState.quest_state.erase(PingCase.QUEST_ID)
+		await f._frames()
 		var target: Dictionary = farm.verb_target()
 		if target.get("verb") != "Look" or target.get("action") != &"interact" or not target.has("scenery"):
 			return "No Look beside Rock A: %s" % target
@@ -224,6 +261,8 @@ func test_person_first() -> String:
 		var at: Vector2 = f._flat(bram) + Vector2.RIGHT
 		f._stand(at)
 		farm._scenery.add(farm._scenery.fixed, "rock", at, Vector2.ONE)
+		if farm._scenery.nearest(at, 2.5).is_empty():
+			return "No competing scenery at Bram."
 		if farm.verb_target().get("npc") != "bram":
 			return "A closer rock took Bram's prompt."
 		await f._press(&"interact")
@@ -256,6 +295,10 @@ func test_other_verbs_first() -> String:
 			await f._press(&"interact")
 			if not look._quiet.is_empty():
 				return "E looked through " + verb
+			if verb == "rover":
+				await f._press(&"get_out_in")
+				if CoopWalkers.on_foot():
+					return "Could not get in beside scenery."
 			if verb == "meeting" and not GameState.met_today(hen.id, HOST):
 				return "E missed the hen."
 			if verb == "forage" and find.id not in GameState.forage_taken_today():
@@ -270,7 +313,13 @@ func test_other_verbs_first() -> String:
 		if rover._boulder_in_reach() == null or farm.verb_target().has("scenery"):
 			return "The rover must be able to drill."
 		await f._press(&"interact")
-		return "" if look._quiet.is_empty() else "Look interrupted drilling.")
+		var hits: int = GameState.boulder_hits.get(&"RockA", 0)
+		await f._press(&"rover_till")
+		for frame: int in 120:
+			if GameState.boulder_hits.get(&"RockA", 0) > hits:
+				return "" if look._quiet.is_empty() else "Look interrupted drilling."
+			await f._tree().physics_frame
+		return "The drill never hit the boulder.")
 
 
 func test_remarks() -> String:
