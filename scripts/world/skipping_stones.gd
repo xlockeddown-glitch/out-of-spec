@@ -8,6 +8,11 @@ const HALF_BAND: float = 0.15
 const MIDDLE: float = 0.6
 const SECONDS: float = 4.0
 const SOURCE: String = "skip_stone"
+## The throw lies north of this line (y grows southward).
+const NORTH_LINE_Y: float = -87.95
+## A bite lasts three of the bar's rounds. A line older than that, with a little
+## slack, was walked away from: the host keeps it until that angler casts again.
+const LINE_MSEC: int = int(FishingBar.ROUNDS * FishingBar.ROUND_TIME * 1000.0) + 2000
 
 
 static func open(farm: Node) -> bool:
@@ -27,13 +32,18 @@ static func for_day(world_seed: int, day: int) -> Array[Vector2]:
 		# Stay on the protected shelf. A coprime stride tries every gap in the bank.
 		for attempt: int in 180:
 			var at := PuckerLook._on_shore(deg_to_rad(2 * ((start + 73 * attempt) % 180)), 1.1)
-			if at.y > -85.5 or PuckerLake.groove_gap_m(at) < 1.9 or not PuckerLook.stone_fits(at, 0.58, rocks):
+			if not fits(at, rocks):
 				continue
 			if at.distance_to(PuckerLook.RING_AT) < 2.0 or sites.any(func(p: Vector2) -> bool: return at.distance_to(p) < 2.0):
 				continue
 			sites.append(at)
 			break
 	return sites
+
+
+## A stone may lie here: on the protected shelf, and clear of the fixed rocks.
+static func fits(at: Vector2, rocks: PackedVector4Array) -> bool:
+	return at.y <= -85.5 and PuckerLake.groove_gap_m(at) >= 1.9 and PuckerLook.stone_fits(at, 0.58, rocks)
 
 
 static func today(farm: Node) -> Dictionary:
@@ -95,6 +105,20 @@ static func toss(farm: Node, who: String, slot: int, day: int, marker: float) ->
 	return ""
 
 
+# Where other anglers' lines lie now. Your own line never blocks your throw, and a
+# line is not counted for someone who has left the lake, is not on foot, or let it go stale.
+static func _lines(farm: Node, who: String) -> Array[Vector2]:
+	var banks: Array[Vector2] = []
+	for player: String in farm._fish_bites:
+		var bite: Dictionary = farm._fish_bites[player]
+		if player == who or bite.get("spot") != Fishing.PUCKER_LAKE or Time.get_ticks_msec() - int(bite.get("t", 0)) > LINE_MSEC:
+			continue
+		var bank: Vector2 = bite.get("bank", ClaimCase.foot_of(farm, player))
+		if bank.is_finite() and ClaimCase.foot_of(farm, player).is_finite() and Fishing.at_spot(farm, player, Fishing.PUCKER_LAKE):
+			banks.append(bank)
+	return banks
+
+
 # Keep the whole chord north of the floats and away from the dock, both refuges
 # and the raft. Fishing has no world bobber, so reserve each angler's inward lane.
 static func flight(farm: Node, who: String, count: int) -> Array[Vector2]:
@@ -103,16 +127,14 @@ static func flight(farm: Node, who: String, count: int) -> Array[Vector2]:
 	var yaw: float = farm._walkers().out[who][3]
 	var face := Vector2(-sin(yaw), -cos(yaw))
 	var start := foot + inward * maxf(0.0, PuckerLake.shore_m(foot) + 0.36)
+	var pads: Array[Vector3] = []
 	var hazards: Array[Vector2] = [PuckerLook.RAFT_AT, PuckerLook.REFUGE_AT, PuckerLook.DRIP_AT]
 	for step: int in 8:
 		hazards.append(PuckerLook.DOCK_AT + Vector2.RIGHT * (step - 3.5))
-	for player: String in farm._fish_bites:
-		if farm._fish_bites[player].spot == Fishing.PUCKER_LAKE:
-			var bank: Vector2 = farm._fish_bites[player].get("bank", ClaimCase.foot_of(farm, player))
-			if not bank.is_finite():
-				continue
-			for step: int in 7:
-				hazards.append(bank.move_toward(PuckerLake.CENTER, step))
+	for bank: Vector2 in _lines(farm, who):
+		for step: int in 7:
+			hazards.append(bank.move_toward(PuckerLake.CENTER, step))
+	pads.append_array(PuckerLook.lily_pads())
 	# Other machines can still be watching Odile swim from the dock to the raft.
 	var swim_end := PuckerLook.RAFT_AT + Vector2(-2.2, 0.7)
 	var swim_start := PuckerLook.DOCK_AT + Vector2(2.8, -2.0)
@@ -121,12 +143,14 @@ static func flight(farm: Node, who: String, count: int) -> Array[Vector2]:
 	for turn: int in range(-7, 8):
 		var way := inward.rotated(turn * 0.15)
 		var end := start + way * (2.0 + 0.67 * count)
-		if maxf(foot.y, end.y) > -87.95 or PuckerLake.shore_m(end) > -0.65:
+		if maxf(foot.y, end.y) > NORTH_LINE_Y or PuckerLake.shore_m(end) > -0.65:
 			continue
 		var swim := Geometry2D.get_closest_points_between_segments(start, end, swim_start, swim_end)
 		var gap: float = minf(4.0, swim[0].distance_to(swim[1]) + 0.8)
 		for point: Vector2 in hazards:
 			gap = minf(gap, BiomeData.segment_gap(point, start, end))
+		for pad: Vector3 in pads:
+			gap = minf(gap, BiomeData.segment_gap(Vector2(pad.x, pad.y), start, end) - pad.z)
 		for buoy: Vector2 in PuckerLook.BUOYS_AT:
 			gap = minf(gap, BiomeData.segment_gap(buoy, start, end) + 1.25)
 		var value := gap + 2.0 * face.dot(way)

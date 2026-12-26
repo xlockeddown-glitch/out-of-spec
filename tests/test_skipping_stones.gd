@@ -3,7 +3,7 @@ extends "res://tests/coop_farm.gd"
 const Rules: GDScript = preload("res://scripts/world/skipping_stones.gd")
 const World: GDScript = preload("res://tests/test_claim_world.gd")
 const ME: String = GameState.HOST_PLAYER_ID
-const EDGE := Vector2(98, -98.7)
+const EDGE := Vector2(92.0, -100.25)
 
 
 func test_sixty_open_banks() -> String:
@@ -212,27 +212,160 @@ func test_two_guests_and_a_late_join() -> String:
 		return "")
 
 
+func _lanes(farm: Node, bank: Vector2, crossing: bool = false) -> int:
+	var paths: int = 0
+	for degree: int in range(0, 360, 5):
+		_stand(farm, PuckerLook._on_shore(deg_to_rad(degree), 0.25))
+		var path: Array[Vector2] = Rules.flight(farm, ME, 9)
+		if path.is_empty():
+			continue
+		paths += 1
+		for step: int in 41:
+			var p := path[0].lerp(path[1], step / 40.0)
+			if PuckerLake.shore_m(p) >= 0 or p.y > -87.9 or PuckerLook.DOCK_CLEAR.grow(0.4).has_point(p):
+				return -1
+			if BiomeData.segment_gap(p, Vector2(88.35, -90.7), Vector2(93.4, -91.9)) < 1.19:
+				return -2
+			if crossing and BiomeData.segment_gap(p, bank, bank.move_toward(PuckerLake.CENTER, 6)) < 1.8:
+				return -3
+			for pad: Vector3 in PuckerLook.lily_pads():
+				if p.distance_to(Vector2(pad.x, pad.y)) < pad.z + 1.9:
+					return -4
+	return paths
+
+
 func test_paths_miss_the_dock_swimmers_and_lines() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
+		var other: String = farm.let_in_guest("friend", {}, [ME])
 		var bank := Vector2(97, -99)
-		farm._fish_bites[ME] = {"spot": Fishing.PUCKER_LAKE, "bank": bank}
-		var paths: int = 0
-		for degree: int in range(0, 360, 5):
-			var at := PuckerLook._on_shore(deg_to_rad(degree), 0.25)
-			_stand(farm, at)
+		var line := {"spot": Fishing.PUCKER_LAKE, "bank": bank, "t": Time.get_ticks_msec()}
+		_stand(farm, bank, other)
+		if not Fishing.at_spot(farm, other, Fishing.PUCKER_LAKE):
+			return "The angler is not on the bank."
+		var free: int = _lanes(farm, bank)
+		farm._fish_bites[other] = line.duplicate()
+		var live: int = _lanes(farm, bank, true)
+		if free < 10 or live < 10 or live >= free:
+			return "Lanes: %d free, %d with another's line (negative means a crossing)." % [free, live]
+		farm._fish_bites = {ME: line.duplicate()}
+		if _lanes(farm, bank) != free:
+			return "Own bite blocked the thrower."
+		var stale := line.duplicate()
+		stale.t = Time.get_ticks_msec() - Rules.LINE_MSEC - 1000
+		farm._fish_bites = {other: stale}
+		if _lanes(farm, bank) != free:
+			return "A stale line blocked."
+		farm._fish_bites = {other: line.duplicate()}
+		_stand(farm, Vector2(80, -60), other)
+		if _lanes(farm, bank) != free:
+			return "A line of someone who walked off blocked."
+		farm._fish_bites = {"player_77": line.duplicate()}
+		if _lanes(farm, bank) != free:
+			return "A line of someone who left blocked."
+		_stand(farm, bank, other)
+		farm._fish_bites = {other: line.duplicate()}
+		return "" if _lanes(farm, bank, true) == live else "A live line stopped counting.")
+
+
+func test_lily_pads_are_the_drawn_ones() -> String:
+	var pads := PuckerLook.lily_pads()
+	if pads.size() != 7 * PuckerLook.LILIES_AT.size():
+		return "Wrong pad count."
+	for pad: Vector3 in pads:
+		if pad.z < 0.25 or pad.z > 0.34:
+			return "Pad radius %f." % pad.z
+	return _farm(func(farm: GameStateScript) -> String:
+		var clear: int = 0
+		for degree: int in 360:
+			_stand(farm, PuckerLook._on_shore(deg_to_rad(degree), 0.25))
 			var path: Array[Vector2] = Rules.flight(farm, ME, 9)
 			if path.is_empty():
 				continue
-			paths += 1
-			for step: int in 41:
-				var p := path[0].lerp(path[1], step / 40.0)
-				if PuckerLake.shore_m(p) >= 0 or p.y > -87.9 or PuckerLook.DOCK_CLEAR.grow(0.4).has_point(p):
-					return "Unsafe path at %s." % p
-				if BiomeData.segment_gap(p, Vector2(88.35, -90.7), Vector2(93.4, -91.9)) < 1.19:
-					return "Crossed the opening swim."
-				if BiomeData.segment_gap(p, bank, bank.move_toward(PuckerLake.CENTER, 6)) < 1.8:
-					return "Crossed a line."
-		return "" if paths >= 10 else "Too few clear lanes.")
+			clear += 1
+			for pad: Vector3 in pads:
+				if BiomeData.segment_gap(Vector2(pad.x, pad.y), path[0], path[1]) < pad.z + 1.9:
+					return "Passed over a pad at %d degrees." % degree
+		return "" if clear > 0 else "Nothing clears the pads.")
+
+
+func test_wherever_nine_hops_is_offered_one_to_nine_are_accepted() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var walkable: int = 0
+		var offered: int = 0
+		for degree: int in 360:
+			for offset: float in [0.25, 0.5, 0.75]:
+				var at := PuckerLook._on_shore(deg_to_rad(degree), offset)
+				if at.y > Rules.NORTH_LINE_Y or PuckerLake.gap_m(at) <= 0.0 or Terrain.water_depth_m(at, true) > 0:
+					continue
+				_stand(farm, at)
+				if not Rules.at_edge(farm, ME):
+					continue
+				walkable += 1
+				if Rules.flight(farm, ME, 9).is_empty():
+					continue
+				offered += 1
+				for count: int in range(1, 10):
+					farm.skip_day = {"day": 0, "slots": {0: [ME]}}
+					farm.skip_records = {}
+					var marker: float = Rules.MIDDLE - (9 - count) * Rules.HALF_BAND / 5.0
+					if Rules.hops(marker) != count or farm.skip_stone(0, 0, marker, ME) != "":
+						return "%d hops refused at %d degrees, %.2f m." % [count, degree, offset]
+					if not Rules.valid_day(farm.skip_day) or not Rules.valid_records(farm.skip_records) or farm.skip_records.hops != count:
+						return "Bad book after %d hops at %d degrees." % [count, degree]
+		print("  North shore: %d of %d walkable edge spots offer a throw." % [offered, walkable])
+		return "" if walkable > 100 and offered * 3 >= walkable else "Only %d of %d spots." % [offered, walkable])
+
+
+func test_every_candidate_spot_clears_fixed_scenery() -> String:
+	var context := LayoutSweep.lane_context()
+	var rocks := PuckerLook.stone_places()
+	var reachable := LayoutSweep._reachable(context.fixed.duplicate())
+	var fine: int = 0
+	for k: int in 180:
+		var at := PuckerLook._on_shore(deg_to_rad(2 * k), 1.1)
+		if not Rules.fits(at, rocks):
+			continue
+		fine += 1
+		if not PuckerLook.stone_fits(at, 0.45, rocks) or PuckerLake.shore_m(at) < 0.4 or Terrain.water_depth_m(at, true) > 0:
+			return "Wet or occupied at %s." % at
+		for person: Vector2 in PuckerLake.Opening.SAND:
+			if at.distance_to(person) < 1.0:
+				return "A visitor stands at %s." % at
+		if not reachable.has(Terrain.cell_at(at)) and not Terrain.neighbors(Terrain.cell_at(at)).any(func(c: Vector2i) -> bool: return reachable.has(c)):
+			return "No approach at %s." % at
+	return "" if fine >= 12 else "Only %d spots." % fine
+
+
+func test_names_survive_a_save_round_trip() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var other: String = farm.let_in_guest("friend", {}, [ME])
+		var held: Array[String] = CoopSession.players
+		CoopSession.players = [ME, other]
+		var choice := Loadout.encode(Loadout.default_parts())
+		var result: String = ""
+		for name: String in ["[b]Ann\n", "ABCDEFGHIJKLMNOP", "Ann", "", "\u202EEvil"]:
+			farm.set_loadout(name, choice, ME)
+			farm.set_loadout("ann", choice, other)
+			farm.skip_day = {"day": 0, "slots": {0: [ME]}}
+			farm.skip_records = {}
+			_stand(farm, EDGE)
+			if farm.skip_stone(0, 0, 0.6, ME) != "":
+				result = "No throw for %s." % [name.c_escape()]
+				break
+			var kept: String = farm.skip_records.name
+			var book := farm.farm_to_dict()
+			if farm.farm_from_dict(book) != "" or farm.skip_records.name != kept or kept.length() > 24 or "[" in kept or kept.strip_edges().is_empty():
+				result = "Round trip lost or bent '%s' for %s." % [kept, name.c_escape()]
+				break
+		if result == "":
+			# The holder leaves for good: the cairn stays, their row goes.
+			farm.skip_records = {"name": "Gone", "hops": 5, "best": {other: 5}}
+			farm._forget_a_guest([ME])
+			var book := farm.farm_to_dict()
+			if farm.farm_from_dict(book) != "" or farm.skip_records.name != "Gone" or farm.skip_records.hops != 5 or not farm.skip_records.best.is_empty():
+				result = "A forgotten holder broke the book."
+		CoopSession.players = held
+		return result)
 
 
 func test_beach_controls_interruptions_and_budget() -> String:
@@ -303,14 +436,64 @@ func _beach(world: World, farm: Node, panel: Control) -> String:
 		root.push_input(release)
 		if panel.slot >= 0 or before != GameState.skip_day:
 			return "Interruption spent the stone: " + reason
+	# Shift held while pressing still starts the hold, and a release without it throws.
 	await world._stand(EDGE)
+	var shifted: InputEventKey = key.duplicate()
+	shifted.shift_pressed = true
+	root.push_input(shifted)
+	if panel.slot != 0:
+		return "Shift stopped the hold."
+	panel._process(Rules.SECONDS * Rules.MIDDLE)
+	var loose_end: InputEventKey = key.duplicate()
+	loose_end.pressed = false
+	root.push_input(loose_end)
+	if GameState.skip_day.slots[0].size() != 4:
+		return "A release without Shift did not throw."
+	for old: Node in view._flights.get_children():
+		old.free()
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_RIGHT_STICK
-	pad.pressed = true
+	var held_pad := func(slot: int) -> String:
+		await world._stand(view.sites[slot])
+		root.push_input(key)
+		await world._frames()
+		await world._stand(EDGE)
+		pad.pressed = true
+		root.push_input(pad)
+		if panel.slot != slot:
+			return "Pad could not start."
+		panel._process(Rules.SECONDS * Rules.MIDDLE)
+		return ""
+	var started: String = await held_pad.call(2)
+	if started != "":
+		return started
+	pad.pressed = false
 	root.push_input(pad)
-	if panel.slot < 0:
-		return "Pad could not start."
-	panel.cancel()
+	if GameState.skip_day.slots[2].size() != 4:
+		return "A pad release did not throw."
+	for old: Node in view._flights.get_children():
+		old.free()
+	# An answer that never comes, or comes wrong, must not lock the beach.
+	started = await held_pad.call(3)
+	if started != "":
+		return started
+	var gate := Node.new()
+	gate.add_user_signal(&"answer")
+	var wait_for_it := Signal(gate, &"answer")
+	var was_remote := FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant:
+		await wait_for_it
+		return null
+	pad.pressed = false
+	root.push_input(pad)
+	var hung: bool = panel._waiting
+	gate.emit_signal(&"answer")
+	FarmCommands.guest = false
+	FarmCommands.remote = was_remote
+	gate.free()
+	if not hung or panel._waiting or GameState.skip_day.slots[3].size() != 1 or FarmCommands._waiting:
+		return "A lost request left the beach waiting (%s, %s)." % [hung, panel._waiting]
 	await world._frames()
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_LEFT
@@ -358,4 +541,26 @@ func _beach(world: World, farm: Node, panel: Control) -> String:
 		await world._tree().physics_frame
 	if farm.verb_target().get("action") != &"get_out_in" or view.target().is_empty():
 		return "Lost the rover beside the stone: %s, %s." % [farm.verb_target(), view.target()]
+	# A stone in the pocket at the south shore: one friendly hint, and no key to press.
+	var south := Vector2.INF
+	for degree: int in 360:
+		var at := PuckerLook._on_shore(deg_to_rad(degree), 0.25)
+		if at.y > Rules.NORTH_LINE_Y and PuckerLake.gap_m(at) > 0.0 and Terrain.water_depth_m(at, true) <= 0 and absf(PuckerLake.shore_m(at)) <= 1.0 \
+				and view.sites.all(func(p: Vector2) -> bool: return at.distance_to(p) > Forage.REACH_M):
+			south = at
+			break
+	if not south.is_finite():
+		return "No south shore to stand on."
+	await world._stand(view.sites[4])
+	root.push_input(key)
+	await world._frames()
+	await world._stand(south)
+	var hint: Dictionary = view.target()
+	panel._process(0.0)
+	if not hint.has("hint") or panel._caption.text != "Try the north shore" or not panel.visible:
+		return "No hint at the south shore: %s." % [hint]
+	var before_hint: Dictionary = GameState.skip_day.duplicate(true)
+	root.push_input(key)
+	if panel.slot >= 0 or before_hint != GameState.skip_day:
+		return "The hint started a throw."
 	return ""

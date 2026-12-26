@@ -119,6 +119,7 @@ const RING_AT := Vector2(84.55, -84.9)
 const DOCK_UP_M: float = -0.45
 const UMBRELLAS_AT: Array[Vector2] = [Vector2(98.9, -84.2), Vector2(102.0, -86.5)]
 const LILIES_AT: Array[Vector2] = [Vector2(97.5, -97.0), Vector2(85.8, -86.1)]
+const LILY_SALT: int = 60
 ## Where clumps stand in the shallows, in degrees round the shore (0 is east, 90 is south).
 const REEDS_DEG: Array[float] = [-50.0, -42.0, -34.0, -20.0, 14.0, 215.0]
 const CATTAILS_DEG: Array[float] = [-140.0, -132.0, -124.0, 24.0]
@@ -1042,12 +1043,33 @@ static func _flowers(pieces: Array[Array], at: Vector3, rng: RandomNumberGenerat
 		pieces.append([bead, _at(at + Vector3(off.x, high + 0.03, off.y), Vector3(0.1, 0.08, 0.1)), HEART])
 
 
+## One cluster's pads as (x, z, radius), each round the cluster's centre.
+static func _pads(rng: RandomNumberGenerator) -> Array[Vector3]:
+	var pads: Array[Vector3] = []
+	for i: int in 7:
+		var off: Vector2 = Vector2.from_angle(TAU * i / 6.0) * (0.72 if i < 6 else 0.0)
+		pads.append(Vector3(off.x, off.y, rng.randf_range(0.5, 0.68) * 0.5))
+	return pads
+
+
+## Every pad on the lake as (x, z, radius): the ones that are drawn.
+static func lily_pads() -> Array[Vector3]:
+	var all: Array[Vector3] = []
+	for cluster: int in LILIES_AT.size():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = RiverLook.PLANT_SEED + LILY_SALT + cluster
+		for pad: Vector3 in _pads(rng):
+			all.append(Vector3(pad.x + LILIES_AT[cluster].x, pad.y + LILIES_AT[cluster].y, pad.z))
+	return all
+
+
 ## Lily pads lying on the water round the origin, two of them in bloom.
 static func _lilies(rng: RandomNumberGenerator) -> MeshInstance3D:
 	var pieces: Array[Array] = []
-	for i: int in 7:
-		var off: Vector2 = Vector2.from_angle(TAU * i / 6.0) * (0.72 if i < 6 else 0.0)
-		var size: float = rng.randf_range(0.5, 0.68)
+	var pads := _pads(rng)
+	for i: int in pads.size():
+		var off := Vector2(pads[i].x, pads[i].y)
+		var size: float = pads[i].z * 2.0
 		pieces.append([_lump(), _at(Vector3(off.x, 0.02, off.y), Vector3(size, 0.05, size)), LILY])
 		if i % 3 == 0:
 			pieces.append([_lump(), _at(Vector3(off.x, 0.1, off.y), Vector3(0.24, 0.18, 0.24)), BLOOM])
@@ -1818,7 +1840,7 @@ class View extends Node3D:
 
 	func _add_lilies(holder: Node3D) -> void:
 		for i: int in LILIES_AT.size():
-			_raise_mesh(holder, PuckerLook._lilies(_rng(60 + i)), PuckerLook.on_water(LILIES_AT[i]))
+			_raise_mesh(holder, PuckerLook._lilies(_rng(LILY_SALT + i)), PuckerLook.on_water(LILIES_AT[i]))
 
 
 	## Fan 9 behind its door, with its shelf, lamp, tag, water gate and the water behind it.

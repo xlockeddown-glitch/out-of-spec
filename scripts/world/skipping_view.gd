@@ -94,6 +94,9 @@ func target() -> Dictionary:
 		for i: int in taken:
 			if taken[i] == [who] and not Rules.flight(GameState, who, 9).is_empty():
 				return {"verb": "Skip a stone", "slot": i, "throw": true}
+	var hint: bool = false
+	if Rules.at_edge(GameState, who):
+		hint = taken.values().has([who])
 	var nearest: float = Forage.REACH_M
 	var use: Dictionary = {}
 	for i: int in sites.size():
@@ -103,6 +106,9 @@ func target() -> Dictionary:
 			use = {"verb": "Pick up flat stone", "slot": i}
 	if cairn.visible and foot.distance_to(Rules.CAIRN) <= nearest:
 		return {"verb": "Look at cairn"}
+	# Last: a stone in the pocket and no way to throw it from here.
+	if use.is_empty() and hint:
+		return {"verb": "Try the north shore" if foot.y > Rules.NORTH_LINE_Y else "Try a clearer stretch", "hint": true}
 	return use
 
 

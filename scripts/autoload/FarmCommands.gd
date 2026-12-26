@@ -372,7 +372,11 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# A refused beach action must never wake a player or update quests.
 	if action in [&"take_flat_stone", &"skip_stone"]:
 		passed.append(player_id)
-		return _farm().callv(action, passed)
+		var thrown: String = _farm().callv(action, passed)
+		if action == &"skip_stone" and thrown == "":
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return thrown
 	# The box can be old. It is the test on the bench that must be fresh.
 	if action == &"test_curio":
 		var test_id: String = passed[1].get_slice("@", 0)

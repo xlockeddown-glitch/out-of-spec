@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 		if use.is_empty():
 			hide()
 			return
-		_caption.text = ("Hold " if use.has("throw") else "") + VerbPrompt.text_for(use.verb, ACTION)
+		_caption.text = use.verb if use.has("hint") else ("Hold " if use.has("throw") else "") + VerbPrompt.text_for(use.verb, ACTION)
 	var room := world.clear_rect().size
 	size = Vector2(minf(380, room.x - 24), 84 if slot >= 0 else 46)
 	position = Vector2((room.x - size.x) * 0.5, room.y - 110 - size.y)
@@ -97,7 +97,7 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"ui_cancel") or event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 			cancel()
 			accept_event()
-		elif not event.is_pressed() and _held.is_match(event) and event.device == _held.device:
+		elif not event.is_pressed() and _held.is_match(event, false) and event.device == _held.device:
 			accept_event()
 			var send := _valid()
 			var use := slot
@@ -108,7 +108,7 @@ func _input(event: InputEvent) -> void:
 				_done(answer)
 	elif (event.is_action_pressed(ACTION) or click and event.pressed and get_global_rect().has_point(event.position)) and _available():
 		var use := beach.target()
-		if use.is_empty():
+		if use.is_empty() or use.has("hint"):
 			return
 		accept_event()
 		day = beach.day
