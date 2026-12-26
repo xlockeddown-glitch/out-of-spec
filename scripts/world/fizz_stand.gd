@@ -96,6 +96,21 @@ func refresh() -> void:
 	poster.font_size = 39 if photos.visible else 62
 	poster.text = S.line(row.pick if not photos.visible and row.pick in S.POSTERS else "old")
 
+## The lettering is solid (text cannot take the paint's cut-out), so it fades as a whole: as much as the
+## paint is cut away anywhere over its box.
+func _process(_delta: float) -> void:
+	if visible:
+		fade_lettering()
+
+func fade_lettering() -> void:
+	var box := poster.get_aabb()
+	var cut := 0.0
+	for x: float in [box.position.x, box.get_center().x, box.end.x]:
+		for y: float in [box.position.y, box.get_center().y, box.end.y]:
+			var point: Vector3 = poster.global_transform * Vector3(x, y, 0.0)
+			cut = maxf(cut, OccluderFade.amount(point, OccluderFade.last_target, OccluderFade.last_axis, OccluderFade.last_strength))
+	poster.modulate.a = 1.0 - cut
+
 ## The wall and its photographs stand between the camera and the walkers behind them, so their paint is
 ## the shared see-through kind (the cut-out of OccluderFade), the way tall rocks are.
 func _mesh(parent: Node3D, kit: MoonKit) -> MeshInstance3D:

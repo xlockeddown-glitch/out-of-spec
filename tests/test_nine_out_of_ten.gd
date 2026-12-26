@@ -375,7 +375,101 @@ func _stages(hub: HullabalooHub, _left: Array[String]) -> String:
 			return issue
 	return ""
 
+## Somebody else may unlock the survey while a walker stands where the wall is about to appear: the walker
+## must be able to walk out of the shaded strip behind it, and of the wall's own box, whichever way it faces.
+func _trapped(hub: HullabalooHub, _left: Array[String]) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var wall: StaticBody3D = hub.survey.wall
+	if wall.collision_layer:
+		return "The wall stood before the offer."
+	var tries: Dictionary[String, Vector3] = {
+		"in the strip": Vector3(0.0, 0.05, -(FizzStand.SIZE.z / 2 + FizzStand.SHADE_M / 2)),
+		"against the strip's far edge": Vector3(0.0, 0.05, -(FizzStand.SIZE.z / 2 + FizzStand.SHADE_M - 0.3)),
+		"inside the wall": Vector3(0.0, 0.05, 0.0),
+		"in front": Vector3(0.0, 0.05, FizzStand.SIZE.z / 2 + 0.1),
+	}
+	var inside: Dictionary[String, Vector3] = {}
+	for name: String in tries:
+		inside[name] = wall.to_global(tries[name])
+	Town.Offers._before_survey(GameState)
+	GameState.side_quests()
+	if not wall.collision_layer:
+		return "The wall did not appear."
+	for name: String in inside:
+		var free := false
+		for way: Vector3 in [-wall.global_basis.z, wall.global_basis.z, wall.global_basis.x, -wall.global_basis.x]:
+			hub.walker.velocity = Vector3.ZERO
+			hub.walker.global_position = inside[name]
+			await tree.physics_frame
+			await tree.physics_frame
+			for i: int in 180:
+				hub.walker.walk(way, 1.0 / 60.0)
+			var off: Vector3 = wall.to_local(hub.walker.global_position)
+			free = free or absf(off.x) > FizzStand.SIZE.x / 2 + 0.3 or off.z < -(FizzStand.SIZE.z / 2 + FizzStand.SHADE_M + 0.3) \
+					or off.z > FizzStand.SIZE.z / 2 + 0.3
+		if not free:
+			return "A walker %s is stuck when the wall appears." % name
+	return ""
+
+func test_nobody_is_trapped_when_the_wall_appears() -> String:
+	return await town._on(_trapped)
+
+## The wall's paint is cut away for whoever stands behind it, but its lettering is solid. With the finished
+## poster up (the largest, lowest lettering), nobody on the walkable ground behind the wall may be covered by
+## the lettering's box as the fixed camera sees it.
+func _lettering(hub: HullabalooHub, _left: Array[String]) -> String:
+	Town.Offers._before_survey(GameState)
+	GameState.side_quests()
+	GameState.side_state[ID].stage = "chosen"
+	GameState.side_state[ID].pick = "worse"
+	hub.survey.refresh()
+	var poster: Label3D = hub.survey.poster
+	if poster.text != S.line("worse") or hub.survey.photos.visible:
+		return "The finished poster is not up."
+	var cells: Dictionary[Vector2, bool] = await town._walkable(hub, true)
+	var box: AABB = poster.get_aabb()
+	var plane: Transform3D = poster.global_transform
+	var corners := PackedVector2Array()
+	for x: float in [box.position.x, box.end.x]:
+		for y: float in [box.position.y, box.end.y]:
+			corners.append(hub.camera.unproject_position(plane * Vector3(x, y, 0.0)))
+	var hull := Geometry2D.convex_hull(corners)
+	var axis: Vector3 = hub.camera.global_transform.basis.z
+	var covered := 0
+	var behind := 0
+	for at: Vector2 in cells:
+		var seen := false
+		var any := false
+		for height: float in [0.1, 0.6, 1.2, Walker.TALL_M - 0.1]:
+			var body: Vector3 = HullabalooTown.spot(at, height)
+			var local: Vector3 = hub.survey.wall.to_local(body)
+			if absf(local.x) > FizzStand.SIZE.x / 2 + 0.5 or local.z > 0.0:
+				continue
+			any = true
+			if Geometry2D.is_point_in_polygon(hub.camera.unproject_position(body), hull) \
+					and (body - plane.origin).dot(axis) < 0.0:
+				# The camera follows the walker standing there; the lettering must have faded by then.
+				OccluderFade.update(HullabalooTown.spot(at), axis, 1.0)
+				hub.survey.fade_lettering()
+				seen = seen or poster.modulate.a > 0.35
+		behind += int(any)
+		covered += int(seen)
+	OccluderFade.update(Vector3.ZERO, axis, 0.0)
+	hub.survey.fade_lettering()
+	if poster.modulate.a != 1.0:
+		return "The lettering fades with nobody behind the wall."
+	print("Lettering: ", behind, " cells behind the wall, ", covered, " under the lettering.")
+	if behind == 0:
+		return "Nobody can walk behind the wall."
+	return "" if covered == 0 else "The lettering hides a walker on %d cells behind the wall." % covered
+
+func test_lettering_hides_nobody_behind_the_finished_wall() -> String:
+	return await town._on(_lettering)
+
 func test_fizz_talks_and_reloads_at_every_stage() -> String:
 	keys.root = (Engine.get_main_loop() as SceneTree).root
+	var old_window: Vector2i = keys.root.size
 	keys.root.size = Vector2i(1280, 800)
-	return await town._on(_stages)
+	var issue: String = await town._on(_stages)
+	keys.root.size = old_window
+	return issue

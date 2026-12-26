@@ -184,10 +184,13 @@ func _built(hub: HullabalooHub, _left: Array[String], view: Array) -> String:
 	var issue: String = GameState.farm_from_dict(view[2])
 	if issue != "":
 		return "Could not load %s: %s" % [view[0], issue]
-	var me: String = Town.TownTest.ME
+	var me: String = view[4]
+	if me == Town.TownTest.ME:
+		return "The %s must be viewed as someone other than the host." % view[3]
 	GameState.local_player_id = me
 	GameState.shuttle_trips = { me: { "moon": Shuttle.HULLABALOO, "ends_at": GameClock.elapsed_days + 6.0 * Town.TownTest.HOUR } }
 	GameState.player_places[me] = [Shuttle.HULLABALOO, 0]
+	var was_guest: bool = FarmCommands.guest
 	FarmCommands.guest = true
 	var again := (load(SceneSwitcher.HULLABALOO_SCENE) as PackedScene).instantiate() as HullabalooHub
 	again.change_scene = func(_path: String) -> void: pass
@@ -196,7 +199,8 @@ func _built(hub: HullabalooHub, _left: Array[String], view: Array) -> String:
 	await tree.process_frame
 	issue = look(again, view[0], view[1])
 	again.free()
-	FarmCommands.guest = false
+	FarmCommands.guest = was_guest
+	GameState.player_places.erase(me)
 	return "%s (%s)" % [issue, view[3]] if issue != "" else ""
 
 func test_guest_and_late_joiner_see_the_right_town() -> String:
@@ -213,12 +217,12 @@ func test_guest_and_late_joiner_see_the_right_town() -> String:
 			net._host_sync.send_farm()
 			if not net._both(func() -> bool: return guest.commands.state.side_state == farm.side_state):
 				return "Guest behind at %s." % [task]
-			views.append([task[3], pick, bytes_to_var(var_to_bytes(guest.commands.state.farm_to_dict())), "guest"])
+			views.append([task[3], pick, bytes_to_var(var_to_bytes(guest.commands.state.farm_to_dict())), "guest", net._id(guest)])
 			if i in [0, 3, 6]:
 				var late: Node = net._join()
 				if late == null or late.commands.state.side_state != farm.side_state:
 					return "Late joiner behind at %s." % [task]
-				views.append([task[3], pick, bytes_to_var(var_to_bytes(late.commands.state.farm_to_dict())), "late joiner"])
+				views.append([task[3], pick, bytes_to_var(var_to_bytes(late.commands.state.farm_to_dict())), "late joiner", net._id(late)])
 				var gone: String = net._id(late)
 				late.leave()
 				if not net._both(func() -> bool: return gone not in net._host_end.players):
