@@ -234,3 +234,52 @@ func test_choices_stay_in_view() -> String:
 							_errors.append(where + " lost " + b.text)
 				view.free()
 		return "\n".join(_errors))
+
+
+func test_hidden_tractor_keys() -> String:
+	var errand := preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var rid: String = GameState.ROVER
+		GameState.rover_grades.clear()
+		GameState.rover_cans[rid] = RoverFuel.CAN_L
+		GameState.rover_fuel[rid] = 0.0
+		GameState.wheel_meters = GameState.wheel_service_due_m()
+		farm._world_camera.look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
+		errand._stand(farm, Vector3(-22, 0.05, 0))
+		farm._dipped_rover = rid
+		var extras: Array[VerbPrompt] = [farm._fuel_prompt, farm._calibrate_prompt, farm._setup_prompt, farm._dip_prompt]
+		for i: int in extras.size():
+			if i == 1:
+				GameState.rover_fuel[rid] = RoverFuel.CAN_L
+			if i == 2:
+				farm._dipped_rover = ""
+			if i == 3:
+				GameState.wheel_meters = 0
+			farm._update_verb_prompt(100)
+			if not farm._verb_prompt.visible or not extras[i].visible or extras.filter(func(p: VerbPrompt) -> bool: return p.visible).size() != 1:
+				return "Prompt priority or count at step %d" % i
+		farm._update_verb_prompt(1599)
+		if not "+2 more" in farm._dip_prompt.text:
+			return "Expanded early or wrong count."
+		farm._update_verb_prompt(1600)
+		for action: StringName in [&"wheel_service", &"fuel_can"]:
+			if not ("[%s]" % Controls.prompt(action)) in farm._dip_prompt.text:
+				return "Missing key for " + action
+		errand._stand(farm, Vector3(-21.9, 0.05, 0))
+		farm._update_verb_prompt(1700)
+		if not "+2 more" in farm._dip_prompt.text:
+			return "Moving did not fold the list."
+		var remote: Callable = FarmCommands.remote
+		var asked: Array[StringName] = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, _args: Array) -> String:
+			asked.append(action)
+			return "Test refusal"
+		for code: Key in [KEY_BACKSLASH, KEY_MINUS, KEY_0, KEY_F]:
+			errand._said_after(farm, code)
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		if asked != [&"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"get_into_rover"]:
+			return "Missing tractor request: " + str(asked)
+		errand._said_after(farm, KEY_Y)
+		return "" if farm.has_node("HUDLayer/TractorSetup") else "Hidden wheel key did nothing.")

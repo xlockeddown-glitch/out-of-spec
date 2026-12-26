@@ -2138,8 +2138,8 @@ func _say_prompt(person: String, now: int) -> void:
 	FarmCommands.request(&"npc_prompt", [person])
 
 
-## A separate prompt per key keeps the can and tank verbs off the interact key.
-func _update_verb_prompt() -> void:
+## Folding the labels leaves every action on its own key.
+func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	# Slice 443: until the first drive the errand is the one thing to do, so nothing asks this
 	# player to look closer or to see to the fuel.
 	var verb: Dictionary = verb_target()
@@ -2149,37 +2149,64 @@ func _update_verb_prompt() -> void:
 		person = ""
 	_say_prompt(person, Time.get_ticks_msec())
 	_point_verb(_verb_prompt, {} if verb.get("verb", "") == VERB_LOOK and _on_errand() else verb, Vector2.ZERO)
-	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id) if fuel_prompts_shown() else {}
-	_point_verb(_fuel_prompt, event_fuel_target() if fuel_prompts_shown() else {}, Vector2(0.0, 40.0))
-	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
-	if tank.get("rover_id", "") != _dipped_rover:
+	var fuel: bool = fuel_prompts_shown()
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id) if fuel else {}
+	var rid: String = tank.get("rover_id", "")
+	if rid != _dipped_rover:
 		_dipped_rover = ""
-	var dipped: Dictionary = tank if _dipped_rover != "" else {}
-	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(dipped, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
-	var setup: Dictionary = _setup_target()
-	_point_verb(_setup_prompt, setup, Vector2(0.0, 84.0))
-	if not _setup_prompt.visible:
+	var can: Dictionary = event_fuel_target() if fuel else {}
+	var wheels: Dictionary = _setup_target()
+	if tank.is_empty() and wheels.is_empty():
+		_verb_prompt.remove_meta(&"standing")
+		_calibrate_prompt.clear()
+		_dip_prompt.clear()
+		_point_verb(_fuel_prompt, can, Vector2(0, 48))
+		_setup_prompt.clear()
 		return
-	# Edge clamping and a second tractor can put fuel prompts on either side.
-	# Leave every other key where it was and take the closest free line.
-	var box: Rect2 = _setup_prompt.get_rect()
-	var occupied: Array[Rect2] = []
-	for other: VerbPrompt in [_verb_prompt, _fuel_prompt, _dip_prompt, _calibrate_prompt]:
-		if other.visible:
-			occupied.append(other.get_rect().grow(2.0))
-	if not occupied.any(box.intersects):
+	var dip: Dictionary = RoverFuel.gauge_verb(tank, &"dip_fuel_tank")
+	var gauge: Dictionary = RoverFuel.gauge_verb(tank if _dipped_rover != "" else {}, &"calibrate_fuel_gauge")
+	var low: bool = rid != "" and RoverFuel.band(GameState.rover_fuel_liters(rid)) != RoverFuel.OK
+	var due: bool = not wheels.is_empty() and GameState.wheels_due()
+	var offers: Array[Dictionary] = [can if low else {}, gauge, wheels if due else {}, dip,
+		{} if low else can, {} if due else wheels]
+	var labels: Dictionary[StringName, VerbPrompt] = {&"fuel_can": _fuel_prompt, &"dip_fuel_tank": _dip_prompt,
+		&"calibrate_fuel_gauge": _calibrate_prompt, &"wheel_service": _setup_prompt}
+	var first: Dictionary = {}
+	var rest: Array[Dictionary] = []
+	for offer: Dictionary in offers:
+		if not offer.is_empty():
+			if first.is_empty():
+				first = offer
+			else:
+				rest.append(offer)
+	for action: StringName in labels:
+		if action != first.get("action", &""):
+			labels[action].clear()
+	if rest.is_empty():
+		_verb_prompt.remove_meta(&"standing")
+	elif CoopWalkers.out.has(GameState.local_player_id):
+		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[GameState.local_player_id])
+		if _verb_prompt.get_meta(&"standing", Vector3.INF) != spot:
+			_verb_prompt.set_meta(&"standing", spot)
+			_verb_prompt.set_meta(&"since", now)
+		if now - int(_verb_prompt.get_meta(&"since")) < 1500:
+			first.verb += "  +%d more" % rest.size()
+		else:
+			for other: Dictionary in rest:
+				first.verb += "\n" + VerbPrompt.text_for(other.verb, other.action)
+	if first.is_empty():
 		return
-	var best: float = INF
-	var limit: float = _setup_prompt.limit.y - _setup_prompt.floor_px - VerbPrompt.EDGE_PX
-	for used: Rect2 in occupied:
-		for y: float in [used.position.y - box.size.y, used.end.y]:
-			var candidate := Rect2(Vector2(box.position.x, y), box.size)
-			if y >= VerbPrompt.EDGE_PX and candidate.end.y <= limit and not occupied.any(candidate.intersects):
-				if absf(y - box.position.y) < absf(best - box.position.y):
-					best = y
-	if is_finite(best):
-		var anchor := Vector2(box.get_center().x, best + box.size.y + VerbPrompt.LIFT_PX)
-		_setup_prompt.point_at(anchor, setup.verb, setup.action)
+	var extra: VerbPrompt = labels[first.action]
+	_point_verb(extra, first, Vector2(0, -48))
+	if not extra.visible or not _verb_prompt.visible:
+		return
+	# At the top edge the whole list may have to sit below the main verb.
+	var main: Rect2 = _verb_prompt.get_rect().grow(6)
+	if main.intersects(extra.get_rect()):
+		var bottom: float = main.position.y
+		if bottom - extra.size.y < VerbPrompt.EDGE_PX:
+			bottom = main.end.y + extra.size.y
+		extra.point_at(Vector2(extra.get_rect().get_center().x, bottom + VerbPrompt.LIFT_PX), first.verb, first.action)
 
 
 ## Wheel service needs a driver. On foot that key is free, even beside a full rack.

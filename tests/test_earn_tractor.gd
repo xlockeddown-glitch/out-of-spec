@@ -800,7 +800,8 @@ func test_no_fuel_prompt_until_the_tractor_starts() -> String:
 			farm._update_verb_prompt()
 			var shown: Array[bool] = [farm._fuel_prompt.visible, farm._dip_prompt.visible]
 			var want: bool = job >= GameState.TRACTOR_JOB_DONE
-			if shown != ([want, want] as Array[bool]):
+			farm._update_verb_prompt(Time.get_ticks_msec() + 1600)
+			if shown != ([false, want] as Array[bool]) or (want and not farm._dip_prompt.text.contains(Controls.prompt(&"fuel_can"))):
 				return "At step %d the can and tank prompts are %s." % [job, shown]
 		return "")
 
