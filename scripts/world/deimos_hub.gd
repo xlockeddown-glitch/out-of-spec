@@ -41,6 +41,7 @@ const DEEP_HATCH_ARRIVE_OFFSET := Vector3(-2.0, 0.0, 0.0)
 ## Set by DeimosDeep when climbing back up the ladder to the hub.
 static var arrive_at_deep_hatch: bool = false
 
+var stray_click: Clickable
 var cache_click: Inspectable
 var pod_click: Inspectable
 ## The expedition camp's click target (zones step 18): no collision body, layer 8 only.
@@ -190,7 +191,51 @@ func _build_world() -> void:
 	if _cache_art != null:
 		# Its straps fit the old crates and stay shut; only the shadow it carries is still drawn.
 		CaveProps.undraw(get_node_or_null(^"CacheDress"))
+	for node: Node3D in get_node("RegolithScatter").get_children():
+		var mesh := (node if node is MeshInstance3D else node.get_child(0)) as MeshInstance3D
+		if not StrayShelf.clear(mesh.transform * mesh.get_aabb()):
+			node.free()
 	_add_scatter()
+	add_child(StrayShelf.new())
+	stray_click = _clickable(Clickable.new(), StrayCases.AT + Vector3.UP * 1.65, Vector3(2.85, 3.35, 1.8),
+		StrayCases.SIGN, "Open a stray case", _by_cases)
+	stray_click.rotation.y = PI / 4
+	stray_click.clicked.connect(_open_case)
+
+
+func _by_cases() -> bool:
+	return not _busy and not _leaving and not _entering_deep and _has_trip() and StrayCases.near(walker.global_position) \
+		and GameState.local_player_id not in CoopBeds.in_bed and not CoopWalkers.is_riding(GameState.local_player_id)
+
+
+func _open_case() -> void:
+	if QuestsUI.other_panel_open(get_tree()):
+		return
+	if not _by_cases():
+		_toast("Stand beside the luggage trolley.")
+		return
+	var row: Dictionary = GameState.stray_cases.get("players", {}).get(GameState.local_player_id, {})
+	var mask := StrayCases.mask(row, GameClock.get_day_index())
+	if mask == 3:
+		_toast("Both cases are open. Thanks for helping!")
+		return
+	var page := StrayCaseUI.new()
+	page.which = mask & 1
+	page.both = mask == 0
+	add_child(page)
+
+
+func _update_verb_prompt(pick: Clickable) -> void:
+	super(stray_click if pick == null and _by_cases() else pick)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and _by_cases() \
+			and not QuestsUI.other_panel_open(get_tree()) and not PlaytestNotes.is_typing():
+		get_viewport().set_input_as_handled()
+		_open_case()
+		return
+	super(event)
 
 
 func _prop_family() -> StringName:

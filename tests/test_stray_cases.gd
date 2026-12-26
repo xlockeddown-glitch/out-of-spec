@@ -230,3 +230,129 @@ func test_trolley_camera_clearance_and_shelf() -> String:
 	GameState.stray_cases = before
 	hub.free()
 	return "\n".join(errors)
+
+func test_screen_controls_retry_and_departure() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var scale := tree.root.content_scale_factor
+	var clock := GameClock.elapsed_days
+	var places := GameState.player_places.duplicate(true)
+	var trips := GameState.shuttle_trips.duplicate(true)
+	var remote := FarmCommands.remote
+	var guest := FarmCommands.guest
+	var poses := CoopWalkers.on_moon.duplicate(true)
+	tree.root.content_scale_factor = GameSettings.TEXT_SIZES.back()
+	GameState.player_places[HOST] = [Shuttle.DEIMOS, 0]
+	GameState.shuttle_trips[HOST] = {"moon": Shuttle.DEIMOS, "ends_at": clock + 1}
+	var hub := (load(SceneSwitcher.DEIMOS_SCENE) as PackedScene).instantiate() as DeimosHub
+	hub.change_scene = func(_path: String) -> void: pass
+	tree.root.add_child(hub)
+	var problem: String = await _screen(hub, tree)
+	hub.free()
+	tree.root.content_scale_factor = scale
+	GameClock.elapsed_days = clock
+	GameState.player_places = places
+	GameState.shuttle_trips = trips
+	CoopWalkers.on_moon = poses
+	FarmCommands.remote = remote
+	FarmCommands.guest = guest
+	return problem
+
+func _screen(hub: DeimosHub, tree: SceneTree) -> String:
+	var root := tree.root
+	hub.walker.position = StrayCases.AT + Vector3.BACK * 3.01
+	if hub._can_prompt(hub.stray_click):
+		return "Trolley prompt too far away."
+	hub.walker.position.z -= 0.02
+	if not hub._can_prompt(hub.stray_click) or hub.stray_click.verb != "Open a stray case":
+		return "Missing trolley prompt."
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_E
+	key.pressed = true
+	Input.action_press(&"ui_right")
+	root.push_input(key)
+	Input.action_release(&"ui_right")
+	await tree.process_frame
+	var page := hub.get_node("StrayCase") as StrayCaseUI
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_LEFT_X
+	motion.axis_value = 0.95
+	root.push_input(motion)
+	if not page.buttons[2].has_focus():
+		return "Held stick moved focus."
+	for strength: float in [0.0, 0.8, 1.0]:
+		motion.axis_value = strength
+		root.push_input(motion)
+	if not page.buttons[3].has_focus():
+		return "One stick push must move once."
+	key.physical_keycode = KEY_LEFT
+	key.keycode = KEY_LEFT
+	root.push_input(key)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	pad.pressed = true
+	root.push_input(pad)
+	if not page.buttons[2].has_focus() or page.lock.count != 1:
+		return "Keyboard move or controller press lost."
+	for down: bool in [true, false]:
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.position = page.buttons[1].get_global_rect().get_center()
+		mouse.pressed = down
+		root.push_input(mouse, true)
+	if page.lock.count != 2:
+		return "Mouse press lost."
+	page.queue_free()
+	await tree.process_frame
+	hub.stray_click.activate()
+	page = hub.get_node("StrayCase") as StrayCaseUI
+	if page.lock.count or not GameState.stray_cases.is_empty():
+		return "Kept partial work."
+	page.swap.pressed.emit()
+	await tree.process_frame
+	if page.buttons.size() != 7 or page.shell.panel.size.x > 1536 or page.shell.panel.size.y > 864:
+		return "Seven pins overflow."
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args_sent: Array) -> Dictionary: return {"ok": false}
+	for pin: int in page.lock.order:
+		page.buttons[pin].pressed.emit()
+	if not page.message.text.contains("wasn't saved") or page.retry.visible or page.row.visible:
+		return "Displayed a refusal as opened."
+	page.queue_free()
+	await tree.process_frame
+	hub._open_case()
+	page = hub.get_node("StrayCase") as StrayCaseUI
+	var calls: Array[Array] = []
+	var farm: GameStateScript = GameStateScript.new()
+	farm.build_registry()
+	farm.set_world_seed(GameState.world_seed)
+	farm.walkers_node = WalkersScript.new()
+	_stand(farm, HOST)
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		calls.append(args.duplicate())
+		if calls.size() == 1:
+			return null
+		FarmCommands.guest = false
+		var answer: Dictionary = farm.callv(action, args + [HOST])
+		FarmCommands.guest = true
+		return answer
+	for pin: int in page.lock.order:
+		page.buttons[pin].pressed.emit()
+	var waiting := page.retry.visible and page.row.visible
+	page.retry.pressed.emit()
+	var paid := farm.skill_xp("bypass", HOST)
+	farm.walkers_node.free()
+	farm.free()
+	FarmCommands.guest = false
+	if not waiting or calls.size() != 2 or calls[0] != calls[1] or paid != 3 or not page.message.text.contains("clean"):
+		return "An unanswered case lost its retry."
+	GameClock.elapsed_days += 1.0
+	page._process(0)
+	if not page.is_queued_for_deletion() or not hub._hint.text.contains("new day"):
+		return "Missing new day farewell."
+	await tree.process_frame
+	hub._open_case()
+	GameState.shuttle_trips.erase(HOST)
+	GameState.shuttle_trips_changed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	return "Trip left a lock." if hub.has_node("StrayCase") else ""
