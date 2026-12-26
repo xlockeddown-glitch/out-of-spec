@@ -1,6 +1,6 @@
 extends AudioStreamPlayer
 ## One local player survives doors. Unknown places keep their own sounds.
-const DB: float = -35.0
+const DB: float = -22.0
 const FADE_S: float = 5.0
 const ARRIVAL_S: float = 30.0
 const CAVES: Array[String] = [LavaCrawl.ID, MineCrawl.ID, VentMaze.ID, IceCrawl.ID,

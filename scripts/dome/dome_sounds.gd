@@ -14,7 +14,7 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"loom": [preload("res://assets/sounds/dome_loom.wav"), -16.0, 0.5, false],
 	&"kitchen": [preload("res://assets/sounds/dome_kitchen.wav"), -16.0, 0.8, true],
 	&"no": [preload("res://assets/sounds/farm_no.wav"), -13.0, 0.6, false],
-	&"phone": [preload("res://assets/sounds/farm_phone.wav"), -17.0, 3.0, false],
+	&"phone": [preload("res://assets/sounds/farm_phone.wav"), -21.0, 3.0, false],
 	&"spool": [preload("res://assets/sounds/farm_spool.wav"), -15.0, 0.5, false],
 	&"stamp": [preload("res://assets/sounds/farm_stamp.wav"), -7.0, 0.5, false],
 }

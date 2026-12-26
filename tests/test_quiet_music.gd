@@ -148,3 +148,23 @@ func test_loop_samples_and_sizes() -> String:
 		if absi(jump) > 500 or absi(jump - pcm.decode_s16(2) + pcm.decode_s16(0)) > 300:
 			return "Click at the seam " + name
 	return "" if total <= 16000000 else "The tunes take %d bytes." % total
+
+
+## In numbers, since nobody hears a test: under the phone, but not lost under the wind.
+func test_the_tunes_can_be_heard_and_stay_under_the_phone() -> String:
+	var phone: float = _rms_db("res://assets/sounds/farm_phone.wav") + PlaceSounds.DB[&"phone"]
+	var wind: float = _rms_db("res://assets/sounds/place_wind.wav") + PlaceSounds.DB[&"wind"]
+	for name: String in ["day", "night", "inside", "moon", "cave"]:
+		var full: float = _rms_db("res://assets/sounds/radio_%s.wav" % name) + QuietMusic.DB
+		var first: float = full + linear_to_db(0.6)
+		if full >= phone or first < wind - 4.0:
+			return "%s: %.1f dB full, %.1f dB at first; phone %.1f, wind %.1f." % [name, full, first, phone, wind]
+	return ""
+
+
+func _rms_db(path: String) -> float:
+	var pcm: PackedByteArray = AudioStreamWAV.load_from_file(path).data
+	var sum: float = 0.0
+	for i: int in range(0, pcm.size() - 1, 2):
+		sum += pow(pcm.decode_s16(i) / 32768.0, 2.0)
+	return linear_to_db(sqrt(sum / (pcm.size() / 2.0)))

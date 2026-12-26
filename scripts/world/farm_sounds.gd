@@ -18,7 +18,7 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"till": [preload("res://assets/sounds/farm_till.wav"), -10.0, 0.15, true],
 	&"dig": [preload("res://assets/sounds/farm_dig.wav"), -9.0, 0.2, true],
 	&"no": [preload("res://assets/sounds/farm_no.wav"), -10.0, 0.6, false],
-	&"phone": [preload("res://assets/sounds/farm_phone.wav"), -13.0, 3.0, false],
+	&"phone": [preload("res://assets/sounds/farm_phone.wav"), -20.0, 3.0, false],
 	&"spool": [preload("res://assets/sounds/farm_spool.wav"), -12.0, 0.5, false],
 	&"stamp": [preload("res://assets/sounds/farm_stamp.wav"), -4.0, 0.5, false],
 }
@@ -47,7 +47,7 @@ const MOTOR_FAR_M: float = 22.0
 const OTHERS_SHARE: float = 0.4
 
 const RIVER: AudioStream = preload("res://assets/sounds/farm_river.wav")
-const RIVER_DB: float = -18.0
+const RIVER_DB: float = -22.0
 ## Meters from the shore. WestRiver knows the shore only this far out.
 const RIVER_NEAR_M: float = 1.0
 const RIVER_FAR_M: float = WestRiver.REACH_M

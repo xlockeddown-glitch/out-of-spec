@@ -33,8 +33,8 @@ Mono PCM at 32 000 Hz. Peak and RMS use full scale as 1. The last two columns 
 | farm_drips | 9 | 576044 | 0.700 | 0.066 | −24 | −27.1 | −47.6 |
 | farm_motor | 2 | 128044 | 0.700 | 0.198 | −17 | −20.1 | −31.1 |
 | farm_no | 0.36 | 23084 | 0.700 | 0.243 | −15 | −18.1 | −27.3 |
-| farm_phone | 0.7 | 44844 | 0.700 | 0.163 | −19 | −22.1 | −34.8 |
-| farm_river | 8 | 512044 | 0.700 | 0.150 | −18 | −21.1 | −34.5 |
+| farm_phone | 0.7 | 44844 | 0.700 | 0.163 | −22 | −25.1 | −37.8 |
+| farm_river | 8 | 512044 | 0.700 | 0.150 | −22 | −25.1 | −38.5 |
 | farm_start | 0.34 | 21804 | 0.700 | 0.292 | −22 | −25.1 | −32.7 |
 | farm_stop | 0.34 | 21804 | 0.700 | 0.237 | −22 | −25.1 | −34.5 |
 | place_draught | 8 | 512044 | 0.700 | 0.144 | −30 | −33.1 | −46.8 |
@@ -46,11 +46,11 @@ Mono PCM at 32 000 Hz. Peak and RMS use full scale as 1. The last two columns 
 | place_take | 0.55 | 35244 | 0.700 | 0.129 | −17 | −20.1 | −34.8 |
 | place_timber | 10 | 640044 | 0.700 | 0.152 | −25 | −28.1 | −41.4 |
 | place_wind | 8 | 512044 | 0.700 | 0.122 | −26 | −29.1 | −44.2 |
-| radio_cave | 52 | 3328044 | 0.700 | 0.098 | −35 | −38.1 | −55.1 |
-| radio_day | 44 | 2816044 | 0.700 | 0.106 | −35 | −38.1 | −54.5 |
-| radio_inside | 43 | 2752044 | 0.700 | 0.110 | −35 | −38.1 | −54.1 |
-| radio_moon | 50 | 3200044 | 0.700 | 0.102 | −35 | −38.1 | −54.8 |
-| radio_night | 49 | 3136044 | 0.700 | 0.097 | −35 | −38.1 | −55.3 |
+| radio_cave | 52 | 3328044 | 0.700 | 0.098 | −22 | −25.1 | −42.1 |
+| radio_day | 44 | 2816044 | 0.700 | 0.106 | −22 | −25.1 | −41.5 |
+| radio_inside | 43 | 2752044 | 0.700 | 0.110 | −22 | −25.1 | −41.1 |
+| radio_moon | 50 | 3200044 | 0.700 | 0.102 | −22 | −25.1 | −41.8 |
+| radio_night | 49 | 3136044 | 0.700 | 0.097 | −22 | −25.1 | −42.3 |
 | roll_dust | 2 | 128044 | 0.700 | 0.135 | −24 | −27.1 | −41.4 |
 | roll_ice | 2 | 128044 | 0.700 | 0.132 | −24 | −27.1 | −41.6 |
 | roll_metal | 2 | 128044 | 0.700 | 0.163 | −24 | −27.1 | −39.7 |
@@ -59,7 +59,9 @@ Mono PCM at 32 000 Hz. Peak and RMS use full scale as 1. The last two columns 
 | roll_stone | 2 | 128044 | 0.700 | 0.138 | −24 | −27.1 | −41.2 |
 | roll_wet | 2 | 128044 | 0.700 | 0.152 | −24 | −27.1 | −40.3 |
 
-At full music volume, each tune peaks at −38.1 dBFS. The quietest reference background at a hub is the Olympus draught at −37.5 dBFS. The phone peaks at −22.1 dBFS, a refusal at −18.1 dBFS and a find at −20.1 dBFS. The five files total 15 232 220 bytes. Across the five loop seams the largest change is 26 counts in signed 16-bit PCM.
+At full music volume, each tune peaks at −25.1 dBFS and averages about −41 to −42 dBFS, near the places' own backgrounds. At the initial setting it averages about −46 dBFS. The phone peaks at −22.1 dBFS on the farm and −25.1 dBFS at its quietest, a refusal at −18.1 dBFS and a find at −20.1 dBFS. The five files total 15 232 220 bytes. Across the five loop seams the largest change is 26 counts in signed 16-bit PCM.
+
+Pucker Lake's laugh (−24 dB) and whistle (−22 dB) came down with the river, so nothing at the lake is louder than the water.
 
 ## Where the radio yields
 
