@@ -213,6 +213,13 @@ func test_outlines_moves_and_chalk() -> String:
 	return "" if found.size() == 12 and slate.get_surface_count() == 1 and triangles <= 2500 and slate.get_faces().size() > StarBoard.drawing([]).get_faces().size() else "Missing or expensive chalk."
 
 
+# Fast headless frames can both land before the walker moves in physics.
+func _stand(world: RefCounted, at: Vector2) -> void:
+	await world._stand(at)
+	await world._tree().physics_frame
+	await world._frames()
+
+
 func test_real_prompt_and_interruptions() -> String:
 	var world: RefCounted = preload("res://tests/test_claim_world.gd").new()
 	var saved: Dictionary = world._saved()
@@ -222,7 +229,7 @@ func test_real_prompt_and_interruptions() -> String:
 	GameState.set_world_seed(453)
 	var farm: Node = await world._open_farm()
 	var at: Vector2 = MapFillNear.telescope(GameState.world_seed)
-	await world._stand(at)
+	await _stand(world, at)
 	var errors: String = ""
 	var prop := Inspectable.new()
 	prop.prop_id = "crate"
@@ -241,9 +248,20 @@ func test_real_prompt_and_interruptions() -> String:
 	if farm.verb_target().get("action") != &"get_out_in":
 		errors += "rover "
 	await world._park(farm, Vector2.ZERO)
+	# Force a tie even though the camp normally lands well away from the stand.
+	GameState.quest_state[StarCase.QUEST_ID] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+	GameState.second_state[StarCase.KEY] = StarCase.clean()
+	GameState.second_state[StarCase.KEY].lent = true
+	await _stand(world, StarCase.SHIP_STAND)
+	MapFillNear._bench = StarCase.SHIP_STAND
+	if farm.verb_target().get("star") != "scope":
+		errors += "scope "
+	MapFillNear._bench = at
+	GameState.quest_state.erase(StarCase.QUEST_ID)
+	GameState.second_state.erase(StarCase.KEY)
 	for why: String in ["day", "dust", "dawn", "storm", "moved", "load", "cancel", "disconnect"]:
 		GameClock.elapsed_days = Case._night(GameState, why == "dust", 12.0 if why == "day" else 22.0)
-		await world._stand(at)
+		await _stand(world, at)
 		if world._verb(farm) != "Look at the stars":
 			errors += "prompt %s %s %s " % [why, farm.verb_target(), CoopWalkers.out]
 			break
@@ -262,7 +280,7 @@ func test_real_prompt_and_interruptions() -> String:
 		match why:
 			"dawn": GameClock.elapsed_days = Case._night(GameState, false, 4.51)
 			"storm": GameClock.elapsed_days = Case._night(GameState, true)
-			"moved": await world._stand(Vector2.ZERO)
+			"moved": await _stand(world, Vector2.ZERO)
 			"load": GameState.farm_loaded.emit()
 			"disconnect": FarmCommands.guest = true
 			"cancel":
@@ -275,6 +293,8 @@ func test_real_prompt_and_interruptions() -> String:
 				if screen.cursor != expected:
 					errors += "stick "
 				screen._input(world._press(KEY_ESCAPE))
+				await world._frames()  # Let the first lens return control before opening another.
+				errors += await _finish_in_small_window(world)
 		await world._frames()
 		FarmCommands.guest = false
 		if is_instance_valid(screen) or RoverController.input_blocked:
@@ -284,4 +304,36 @@ func test_real_prompt_and_interruptions() -> String:
 	world._end_farm(farm)
 	world._put_back(saved)
 	GameClock.paused = was_paused
+	return errors
+
+func _finish_in_small_window(world: RefCounted) -> String:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	viewport.size_2d_override = Vector2i(Vector2(1920, 1080) / GameSettings.TEXT_SIZES.back())
+	viewport.size_2d_override_stretch = true
+	world._tree().root.add_child(viewport)
+	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(true)
+	var screen := StarPicturesUI.new()
+	viewport.add_child(screen)
+	await world._frames()
+	var errors: String = ""
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = screen._centre + screen.game.stars.back() * screen._radius / 10
+	screen._click(click)
+	if screen._wrong < 0 or screen._spark != 0:
+		errors += "reduced miss "
+	for i: int in screen.game.edges.size():
+		screen.cursor = i
+		screen._input(world._press(KEY_SPACE))
+	await world._frames()
+	if screen._fade != 1 or screen.game.row.id not in GameState.star_board or screen._words.text != screen.game.row.line:
+		errors += "reveal "
+	for item: Control in [screen._title, screen._words, screen._close, screen._next]:
+		if not screen._card.encloses(item.get_rect()) or item.size != item.size.max(item.get_combined_minimum_size()):
+			errors += "clipped " + str(item.name)
+	viewport.free()
+	GameSettings.set_reduced_effects(reduced)
 	return errors

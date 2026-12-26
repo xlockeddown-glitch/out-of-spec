@@ -3432,7 +3432,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if sky != "":
 			_hud.push_log(sky)
 		else:
-			add_child(StarPicturesUI.new())
+			var lens := StarPicturesUI.new()
+			lens.sky_closed.connect(_hud.push_log)
+			add_child(lens)
 	elif CoopWalkers.away_from_own_rover():
 		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.

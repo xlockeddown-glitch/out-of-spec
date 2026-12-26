@@ -68,8 +68,8 @@ static func report(farm: Node, who: String, id: String) -> String:
 		return why
 	if id not in tonight(farm.world_seed):
 		return "That picture isn't up just now."
-	if id in done(farm, who):
-		return "You already found that one this time."
+	if id in done(farm, who) or done(farm, who).size() >= 3:
+		return "That one is already in your notebook."
 	var day: int = GameClock.get_day_index()
 	if farm.star_night.get("day") != day:
 		farm.star_night = {"day": day, "done": {}}
@@ -108,7 +108,7 @@ static func problem(data: Dictionary) -> String:
 		if records.size() > GameState.MAX_KNOWN_GUESTS + 1:
 			return BAD
 		for who: Variant in records:
-			if not who is String or who.length() > 32 or not who.is_valid_ascii_identifier() or not _valid(records[who], limit):
+			if not who is String or who not in [GameState.HOST_PLAYER_ID] + data.get("guest_ids", {}).values() or not _valid(records[who], limit):
 				return BAD
 	return ""
 
@@ -148,8 +148,7 @@ func _init(id: String, world_seed: int, day: int) -> void:
 func choose(index: int) -> bool:
 	if index < 0 or index >= edges.size() or index in chosen:
 		return false
-	if chosen.is_empty() or index - 1 in chosen or index + 1 in chosen \
-			or (index == 0 and edges.size() - 1 in chosen) or (index == edges.size() - 1 and 0 in chosen):
+	if chosen.is_empty() or edges[index].y in chosen or edges[index - 1].x in chosen:
 		chosen.append(index)
 		return true
 	return false
@@ -175,7 +174,8 @@ func _navigation() -> void:
 		var reached: Array[int] = [start]
 		for cursor: int in stars.size():
 			if cursor == reached.size():
-				var order: Array = range(stars.size())
+				var order: Array[int] = []
+				order.assign(range(stars.size()))
 				order.sort_custom(func(a: int, b: int) -> bool: return stars[a].x < stars[b].x)
 				for k: int in order.size() - 1:
 					moves[order[k]][1] = order[k + 1]

@@ -2,6 +2,8 @@ class_name StarPicturesUI
 extends CanvasLayer
 ## The pencil stays here. Only a finished picture's id goes to the host.
 
+signal sky_closed(reason: String)
+
 const GOLD := Color("#ffd589")
 const PAPER := Color("#fff0ca")
 const BLUE := Color("#233866")
@@ -93,7 +95,7 @@ func _fit() -> void:
 func _start() -> void:
 	game = StarPictures.new(_deck[_index], GameState.world_seed, _day)
 	_title.text = "Picture %d of %d" % [_index + 1, _deck.size()]
-	_words.text = "Join the stars along the outline. Start anywhere."
+	_words.text = "Join the stars along the outline. Start anywhere.\n%s  Choose" % Controls.short_prompt(&"ui_accept")
 	_wrong = -1
 	_fade = 0
 	_next.hide()
@@ -108,8 +110,10 @@ func _advance() -> void:
 
 
 func _process(delta: float) -> void:
-	if _guest != FarmCommands.guest or GameClock.get_day_index() != _day or StarPictures.sky(GameState) != "" \
-			or not StarPictures.near(GameState, GameState.local_player_id):
+	var why: String = StarPictures.sky(GameState)
+	if _guest != FarmCommands.guest or GameClock.get_day_index() != _day or why != "" or not StarPictures.near(GameState, GameState.local_player_id):
+		if why != "" and not is_queued_for_deletion():
+			sky_closed.emit(why)
 		queue_free()
 		return
 	if _spark > 0 or (_next.visible and _fade < 1):
@@ -192,6 +196,9 @@ func _draw() -> void:
 	_sky.draw_rect(Rect2(Vector2.ZERO, _sky.size), Color("#0e142af7"))
 	for band: Array in [[1.045,BLUE],[1.027,GOLD],[1.013,NIGHT],[1.0,BLUE],[0.96,Color("#192c57")],[0.85,NIGHT]]:
 		_sky.draw_circle(_centre, _radius * band[0], band[1], true, -1, true)
+	for i: int in 48:
+		var ray: Vector2 = Vector2.from_angle(i * TAU / 48)
+		_sky.draw_line(_centre + ray * _radius * 0.965, _centre + ray * _radius * (1 if i % 4 == 0 else 0.98), Color(GOLD, 0.55), 2, true)
 	_sky.draw_style_box(ScopeTheme.box(BLUE, GOLD, 3, 28), _card)
 	var scale: float = _radius / 10
 	var guide: Vector2 = _card.get_center() - Vector2.DOWN * _card.size.y * 0.17
@@ -203,7 +210,8 @@ func _draw() -> void:
 		_star(guide + a * small, 7, GOLD)
 		if edge.x in game.chosen and edge.y in game.chosen:
 			_sky.draw_line(_centre + a * scale, _centre + b * scale, Color(GOLD, 0.16), 10, true)
-			_sky.draw_line(_centre + a * scale, _centre + b * scale, GOLD, 3, true)
+			var middle: Vector2 = (a + b) * 0.5 + (b - a).orthogonal() * 0.012
+			_sky.draw_polyline(PackedVector2Array([_centre + a * scale, _centre + middle * scale, _centre + b * scale]), GOLD, 3, true)
 	if _fade > 0:
 		var outline := PackedVector2Array()
 		for i: int in game.edges.size():
