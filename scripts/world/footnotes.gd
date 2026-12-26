@@ -37,62 +37,21 @@ const FLAT: Array[String] = ["Floor", "Slabs", "Bowl", "Trail", "Craters", "Pebb
 ## Past the edge, where nobody gets.
 const OUT_OF_REACH: Array[String] = ["Shelves", "FarMesa", "FarSpire"]
 
+static var _painted: Dictionary[String, Mesh] = {}
+
 # Keep the transforms too. A headless MultiMesh may discard its buffer.
 var copies: Dictionary[String, Array] = {}
 
 
-class Piece extends MoonKit:
+class Piece extends "res://scripts/world/footnotes_rock.gd":
 	var frames: Array[Transform3D] = []
 	var shapes: Array[Shape3D] = []
-
-	func block(at: Vector3, size: Vector3, color: Color, roll: float = 0.0) -> void:
-		var turn := Vector3(0, 0, roll)
-		box(at, size, color, 0.08, 0, 0, turn)
-		stop(at, size, turn)
 
 	func stop(at: Vector3, size: Vector3, turn := Vector3.ZERO) -> void:
 		var shape := BoxShape3D.new()
 		shape.size = size
 		shapes.append(shape)
 		frames.append(RoundKit.pose(at, turn))
-
-	func front(at: Vector3, size: Vector2, color: Color) -> void:
-		var across := Vector3(size.x / 2, 0, 0)
-		var up := Vector3(0, size.y / 2, 0)
-		var normals := [Vector3.BACK, Vector3.BACK, Vector3.BACK]
-		_tri(_matte, [at - across + up, at + across + up, at + across - up], normals, color, true, 0)
-		_tri(_matte, [at - across + up, at + across - up, at - across - up], normals, color, true, 0)
-
-	# The ink needs only a strip on the face of the board.
-	func squiggle() -> void:
-		var normals := [Vector3.BACK, Vector3.BACK, Vector3.BACK]
-		var down := Vector3.DOWN * 0.06
-		var a := Vector3(-0.64, 0.75, 0.108)
-		for i: int in 7:
-			var b := Vector3(-0.64 + (i + 1) * 0.18, 0.75 if i % 2 else 0.89, a.z)
-			_tri(_matte, [a, b, b + down], normals, HullabalooTown.PLUM, true, 0)
-			_tri(_matte, [a, b + down, a + down], normals, HullabalooTown.PLUM, true, 0)
-			a = b
-
-	## A long low shelf bent round the middle, with a ragged edge and pointed ends. Angles run from the right.
-	func shelf(from: float, to: float, inside: float, outside: float, foot: float, top: float, side: Color, cap: Color) -> void:
-		var before: Array[Vector3] = []
-		for i: int in 41:
-			var t := i / 40.0
-			var angle := deg_to_rad(lerpf(from, to, t))
-			var open := sqrt(clampf(minf(t, 1 - t) * 9, 0, 1))
-			var near := lerpf((inside + outside) / 2, inside + 0.45 + 0.35 * sin(i * 0.96), open)
-			var far := lerpf((inside + outside) / 2 + 0.05, outside + 0.9 * sin(i * 0.6) + 0.35 * sin(i * 1.33 + 1), open)
-			var lip := minf(0.16, (far - near) / 4)
-			var out := Vector3(cos(angle), 0, -sin(angle))
-			var line: Array[Vector3] = [out * near + Vector3.UP * foot, out * (near + lip * 0.5) + Vector3.UP * (top - 0.1), out * (near + lip) + Vector3.UP * top,
-				out * (far - lip) + Vector3.UP * top, out * (far - lip * 0.5) + Vector3.UP * (top - 0.1), out * far + Vector3.UP * foot]
-			for j: int in 5 if i else 0:
-				var way := Vector3.UP if j == 2 else (out * (-1 if j < 2 else 1) + Vector3.UP * 0.1).normalized()
-				var tint := cap if j in [1, 2, 3] else side
-				_tri(_matte, [before[j], before[j + 1], line[j + 1]], [way, way, way], tint, true, 0.6)
-				_tri(_matte, [before[j], line[j + 1], line[j]], [way, way, way], tint, true, 0.6)
-			before = line
 
 	## A thin slab with a wavy edge, for the floor.
 	func slab(radius: float, high: float, color: Color, wave: float, sides: int) -> void:
@@ -137,8 +96,12 @@ static func build(town: HullabalooTown) -> void:
 
 
 ## One draw per set, with the same local frames for paint and collision.
-func _place(title: String, piece: Piece, places: Array[Transform3D]) -> void:
-	_set_down(title, piece.finish(), piece.shapes, piece.frames, places)
+func _place(title: String, piece: Piece, places: Array[Transform3D], draw := Callable()) -> void:
+	if not _painted.has(title):
+		if draw.is_valid():
+			draw.call()
+		_painted[title] = piece.finish()
+	_set_down(title, _painted[title], piece.shapes, piece.frames, places)
 
 
 func _set_down(title: String, mesh: Mesh, shapes: Array[Shape3D], frames: Array[Transform3D], places: Array[Transform3D]) -> void:
@@ -172,15 +135,13 @@ func _set_down(title: String, mesh: Mesh, shapes: Array[Shape3D], frames: Array[
 func _rim() -> void:
 	var steps := Piece.new(HullabalooTown.GROUND)
 	steps.stop(Vector3(0, 0.2, 0), Vector3(2.18, 0.4, 1.8))
-	steps.box(Vector3(0, 0.16, 0), Vector3(2.18, 0.32, 1.8), HullabalooTown.RUST)
-	steps.box(Vector3(0, 0.38, 0), Vector3(2.19, 0.04, 1.82), HullabalooTown.GROUND_HIGH)
 	var arcs: Array[Transform3D] = []
 	for i: int in 13:
 		if i == 6:
 			continue
 		var angle := -121.0 + i * 7.5
 		arcs.append(HullabalooTown._stand(MIDDLE + Vector2.from_angle(deg_to_rad(angle)) * 15, angle + 90))
-	_place("Terraces", steps, arcs)
+	_place("Terraces", steps, arcs, steps.terrace)
 	# The town's own crags. Their walls are their own faces, so one bumps into just what one sees.
 	var found: Dictionary = HullabalooTown.model("rocks")
 	var kinds: Array[String] = ["far_spire", "crag_spire", "crag_mesa"]
@@ -192,50 +153,37 @@ func _rim() -> void:
 		var mesh: Mesh = found[kinds[kind]]["mesh"]
 		_set_down("Crags%d" % kind, mesh, [mesh.create_trimesh_shape()], [Transform3D.IDENTITY], rocks)
 	var floor_kit := Piece.new(HullabalooTown.GROUND)
-	floor_kit.slab(4.1, 0.036, HullabalooTown.FLOOR_ROSE.darkened(0.3), 0.04, 36)
-	for i: int in 7:
-		var angle := 0.42 + i * 1.91
-		floor_kit.dome(Vector3(cos(angle), 0, sin(angle)) * 3.28, 0.24 + i * 0.03, 0.22, HullabalooTown.RUST, 8, 3)
-	_place("Bowl", floor_kit, [HullabalooTown._stand(DENT)])
+	_place("Bowl", floor_kit, [HullabalooTown._stand(DENT)], floor_kit.pit.bind(true))
 	for kind: int in 3:
 		var lip := Piece.new(HullabalooTown.GROUND)
 		var h := 0.54 + 0.17 * kind
-		lip.block(Vector3(0, h / 2, 0), Vector3(1.92, h, 1.14), HullabalooTown.RUST)
-		lip.box(Vector3(0, h - 0.08, 0), Vector3(1.94, 0.17, 1.18), HullabalooTown.GROUND_HIGH if kind else HullabalooTown.ORANGE)
+		lip.stop(Vector3(0, h / 2, 0), Vector3(1.92, h, 1.14))
 		var lumps: Array[Transform3D] = []
 		for i: int in range(kind, 16, 3):
 			if i in [7, 8, 11, 12]:
 				continue
 			var angle := (i + 0.5) * 22.5
 			lumps.append(HullabalooTown._stand(DENT + Vector2.from_angle(deg_to_rad(angle)) * (4.1 + 0.08 * kind), angle + 90))
-		_place("Rim%d" % kind, lip, lumps)
+		_place("Rim%d" % kind, lip, lumps, lip.rim.bind(kind, h))
 
 
 func _landmarks(town: HullabalooTown) -> void:
 	var star := Piece.new(HullabalooTown.GROUND)
 	for roll: float in [-60, 60, 0]:
-		star.block(Vector3(0, 1.5, 0), Vector3(0.46, 3, 0.38), HullabalooTown.MUSTARD, roll)
-		star.box(Vector3(0, 1.5, 0.2), Vector3(0.28, 2.84, 0.06), HullabalooTown.CREAM, 0, 0, 0, Vector3(0, 0, roll))
-	star.can(Vector3(0, 1.5, 0.16), 0.36, 0.14, HullabalooTown.MAGENTA, 0.035, 16, 0, HullabalooTown.MUSTARD, 1, Vector3(90, 0, 0))
-	_place("Star", star, [HullabalooTown._stand(GATE)])
+		star.stop(Vector3(0, 1.5, 0), Vector3(0.46, 3, 0.38), Vector3(0, 0, roll))
+	_place("Star", star, [HullabalooTown._stand(GATE)], star.star)
 	# Face the narrow end into the sun. The top ends over the middle, so
 	# the last ray starts there instead of another 1.8 meters out.
 	var tower := Piece.new(HullabalooTown.GROUND)
-	tower.block(Vector3(0, 4.95, 0), Vector3(3.56, 9.9, 3.56), HullabalooTown.TEAL)
-	tower.block(Vector3(0.89, 10.95, 0), Vector3(1.78, 2.1, 3.56), HullabalooTown.CREAM)
-	for y: float in [0.3, 1, 6, 9.7]:
-		tower.box(Vector3(0, y, 0), Vector3(3.6, 0.26, 3.6), HullabalooTown.MUSTARD if y == 1 else HullabalooTown.CREAM)
-	tower.box(Vector3(0.9, 11.7, 0), Vector3(1.8, 0.24, 3.6), HullabalooTown.MAGENTA)
-	tower.box(Vector3(0, 8, 1.78), Vector3(3.54, 1.48, 0.04), HullabalooTown.MAGENTA)
+	tower.stop(Vector3(0, 4.95, 0), Vector3(3.56, 9.9, 3.56))
+	tower.stop(Vector3(0.89, 10.95, 0), Vector3(1.78, 2.1, 3.56))
 	var face := HullabalooTown._stand(TOWER, HullabalooHub.SUN_DEG.y - HullabalooTown.TURN_DEG - 90)
-	_place("Tower", tower, [face])
+	_place("Tower", tower, [face], tower.tower)
 	var words := town._words("1200 TALL*", face * Vector3(0, 8, 1.81), 51, HullabalooTown.CREAM, self)
 	words.basis = face.basis
 	var pole := Piece.new(HullabalooTown.GROUND)
-	pole.block(Vector3(0, 0.75, 0), Vector3(0.12, 1.5, 0.12), HullabalooTown.CREAM)
-	for i: int in 3:
-		pole.can(Vector3.UP * (0.5 * i), 0.092, 0.25, HullabalooTown.MAGENTA, 0.01, 8)
-	_place("Pole", pole, [HullabalooTown._stand(POLE)])
+	pole.stop(Vector3(0, 0.75, 0), Vector3(0.12, 1.5, 0.12))
+	_place("Pole", pole, [HullabalooTown._stand(POLE)], pole.pole)
 
 
 func _signs(town: HullabalooTown) -> void:
@@ -258,37 +206,26 @@ func _signs(town: HullabalooTown) -> void:
 		var size := Vector2(1.94, 0.86) if wide else Vector2(1.66, 0.64)
 		var middle := 0.9 if wide else 0.79
 		var board := Piece.new(HullabalooTown.GROUND)
-		board.block(Vector3(0, 0.28, 0), Vector3(0.14, 0.56, 0.14), HullabalooTown.WOOD)
-		board.block(Vector3(0, middle, 0), Vector3(size.x, size.y, 0.16), HullabalooTown.MUSTARD)
-		board.front(Vector3(0, middle, 0.09), size - Vector2(0.12, 0.12), HullabalooTown.CREAM)
-		if not wide:
-			board.squiggle()
-		_place("Written" if wide else "Scrawled", board, written if wide else scrawled)
+		board.stop(Vector3(0, 0.28, 0), Vector3(0.14, 0.56, 0.14))
+		board.stop(Vector3(0, middle, 0), Vector3(size.x, size.y, 0.16))
+		_place("Written" if wide else "Scrawled", board, written if wide else scrawled, board.board.bind(size, middle, wide))
 
 
 func _booth() -> void:
 	var hut := Piece.new(HullabalooTown.GROUND)
-	hut.block(Vector3(0, 1.6, -0.8), Vector3(4.4, 3.2, 0.2), HullabalooTown.TEAL)
-	hut.block(Vector3(0, 3.12, 0), Vector3(4.6, 0.24, 2.1), HullabalooTown.CREAM)
+	hut.stop(Vector3(0, 1.6, -0.8), Vector3(4.4, 3.2, 0.2))
+	hut.stop(Vector3(0, 3.12, 0), Vector3(4.6, 0.24, 2.1))
 	for side: float in [-1, 1]:
-		hut.block(Vector3(2.1 * side, 1.5, 0), Vector3(0.2, 3, 1.8), HullabalooTown.MAGENTA)
-	for i: int in 11:
-		hut.box(Vector3((i - 5) * 0.42, 3.1, 0), Vector3(0.42, 0.38, 2.2), HullabalooTown.MAGENTA if i % 2 else HullabalooTown.CREAM)
-	hut.block(Vector3(0, 0.25, 0), Vector3(3.2, 0.5, 0.72), HullabalooTown.WOOD)
-	hut.box(Vector3(0, 0.46, 0), Vector3(3.3, 0.13, 0.78), HullabalooTown.MUSTARD)
-	_place("Booth", hut, [HullabalooTown._stand(BOOTH)])
-	# Three depths of brim, three crowns. The pegs sit behind the bands.
+		hut.stop(Vector3(2.1 * side, 1.5, 0), Vector3(0.2, 3, 1.8))
+	hut.stop(Vector3(0, 0.25, 0), Vector3(3.2, 0.5, 0.72))
+	_place("Booth", hut, [HullabalooTown._stand(BOOTH)], hut.booth)
 	var hats := Piece.new(HullabalooTown.GROUND)
-	var colors: Array[Color] = [HullabalooTown.PLUM, HullabalooTown.ORANGE, HullabalooTown.MUSTARD,
-		HullabalooTown.MAGENTA, HullabalooTown.SAGE, HullabalooTown.TEAL, HullabalooTown.INK, HullabalooTown.RUST, HullabalooTown.CREAM]
 	for i: int in 9:
-		var brim := 0.27 + (i % 3) * 0.055
+		@warning_ignore("integer_division")
 		var at := Vector3(1.25 * (i % 3 - 1), 0.84 + 0.66 * (i / 3), -0.34)
-		var crown := Vector2([0.26, 0.16, 0.02][i / 3], 0.29 + 0.06 * (i / 3))
 		hats.drum(at + Vector3.UP * 0.16, 0.24, 0.32)
-		hats.rod(at + Vector3(0, 0.1, -0.38), at + Vector3.UP * 0.1, 0.045, HullabalooTown.WOOD, 4)
-		hats.lathe(at, PackedVector2Array([Vector2(brim, 0), Vector2(brim, 0.06), Vector2(0.23, 0.06), Vector2(0.23, 0.13), crown, Vector2(0, crown.y)]),
-			colors[i], [colors[i], colors[i], HullabalooTown.INK if i % 2 else HullabalooTown.CREAM, colors[i]], 8)
+		if not _painted.has("Hats"):
+			hats.hat(at, i)
 	_place("Hats", hats, [HullabalooTown._stand(BOOTH)])
 
 
@@ -328,7 +265,8 @@ func _trail() -> void:
 			continue
 		pebbles.append(HullabalooTown._stand(at + beside * (size + 0.55), i * 70, Vector3.ONE * (0.8 + (i % 3) * 0.2), 0.02))
 		tufts.append(HullabalooTown._stand(at - beside * (size + 0.3), i * 110, Vector3.ONE * (0.64 + (i % 3) * 0.07)))
-	_loose("Craters", found["craterlet"]["mesh"], pits)
+	var crater := Piece.new(HullabalooTown.GROUND)
+	_place("Craters", crater, pits, crater.pit.bind(false))
 	_loose("Pebbles", found["pebbles"]["mesh"], pebbles)
 	_loose("Tufts", found["tuft"]["mesh"], tufts)
 	var rocks: Dictionary = HullabalooTown.model("rocks")
@@ -344,24 +282,19 @@ func _loose(title: String, mesh: Mesh, places: Array[Transform3D]) -> void:
 ## The field has a deeper floor of its own, as the town has, with paler slabs lying on it.
 func _floor() -> void:
 	var base := Piece.new(HullabalooTown.GROUND)
-	base.slab(16.9, 0.008, HullabalooTown.FLOOR_ROSE.darkened(0.12), 0.16, 72)
-	_place("Floor", base, [HullabalooTown._stand(MIDDLE)])
+	_place("Floor", base, [HullabalooTown._stand(MIDDLE)], base.slab.bind(16.9, 0.008, HullabalooTown.FLOOR_ROSE.darkened(0.12), 0.16, 72))
 	var pale := Piece.new(HullabalooTown.GROUND)
-	pale.slab(1, 0.02, HullabalooTown.GROUND, 0.3, 22)
 	var lying: Array[Transform3D] = []
 	for slab: Vector3 in SLABS:
 		lying.append(HullabalooTown._stand(Vector2(slab.x, slab.y), slab.x * 60, Vector3(slab.z, 1, slab.z * 0.8)))
-	_place("Slabs", pale, lying)
+	_place("Slabs", pale, lying, pale.slab.bind(1, 0.02, HullabalooTown.GROUND, 0.3, 22))
 
 
 ## Past the edge the ground climbs in two ragged shelves, then goes on with the town's own rocks.
 ## Nobody gets there, so these stop nobody.
 func _beyond() -> void:
 	var shelves := Piece.new(HullabalooTown.GROUND)
-	shelves.shelf(170, 420, RADIUS_M + 0.4, 23.4, 0, 0.5, HullabalooTown.RUST, HullabalooTown.GROUND_HIGH)
-	shelves.shelf(177, 292, 19.2, 22.2, 0.5, 1.0, HullabalooTown.ORANGE, HullabalooTown.GROUND_HIGH.lerp(HullabalooTown.CREAM, 0.35))
-	shelves.shelf(304, 412, 19.4, 22.0, 0.5, 1.15, HullabalooTown.ORANGE, HullabalooTown.GROUND_HIGH.lerp(HullabalooTown.CREAM, 0.35))
-	_place("Shelves", shelves, [HullabalooTown._stand(MIDDLE)])
+	_place("Shelves", shelves, [HullabalooTown._stand(MIDDLE)], shelves.shelves)
 	var rocks: Dictionary[String, Array] = {"far_mesa": [], "far_spire": []}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 602
@@ -390,20 +323,21 @@ func inscription(parent: Node3D, kit: MoonKit, pick: String, tip: Vector2) -> Ar
 	var face: Transform3D = copies["Tower"][0]
 	var turn: float = rad_to_deg(face.basis.get_euler().y)
 	var stamp := face * Vector3(0, 3.7, 1.82)
-	kit.can(stamp, 1.34, 0.07, HullabalooTown.CREAM, 0.02, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
+	kit.can(stamp - face.basis.z * 0.06, 1.34, 0.13, HullabalooTown.CREAM, 0.02, 28, 0, HullabalooTown.CREAM, 0, Vector3(90, turn, 0))
 	kit.can(stamp + face.basis.z * 0.07, 1.22, 0.04, HullabalooTown.MAGENTA, 0.01, 28, 0, HullabalooTown.MAGENTA, 0, Vector3(90, turn, 0))
 	var seal: Label3D = town._words("CHECKED.\n3 TIMES.", stamp + face.basis.z * 0.13, 44, HullabalooTown.CREAM, parent)
 	seal.basis = face.basis
 	labels.append(seal)
 	if pick == "paint":
-		kit.box(face * Vector3(0, 6.57, 1.83), Vector3(3.56, 1.18, 0.08), HullabalooTown.MAGENTA, 0.02, turn)
+		# Deep enough to sit on the narrower wall behind it.
+		kit.box(face * Vector3(0, 6.57, 1.715), Vector3(3.56, 1.18, 0.31), HullabalooTown.MAGENTA, 0.02, turn)
 		var paint: Label3D = town._words("CENTIMETERS,\nAND PROUD", face * Vector3(0, 6.57, 1.89), 42, HullabalooTown.CREAM, parent)
 		paint.basis = face.basis
 		labels.append(paint)
 	else:
-		var at := face * Vector3(0, 0.6, 2.06)
-		kit.box(at, Vector3(3.5, 1.2, 0.12), HullabalooTown.CREAM, 0.04, turn)
-		var note: Label3D = town._words("*centimeters.", at + face.basis.z * 0.08, 50, HullabalooTown.INK, parent)
+		var at := face * Vector3(0, 0.6, 1.88)
+		kit.box(at, Vector3(3.5, 1.2, 0.48), HullabalooTown.CREAM, 0.04, turn)
+		var note: Label3D = town._words("*centimeters.", at + face.basis.z * 0.26, 50, HullabalooTown.INK, parent)
 		note.basis = face.basis
 		labels.append(note)
 	return labels

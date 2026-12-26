@@ -3,6 +3,7 @@ extends Node3D
 ## The Airing Cupboard's walls, ledges and light (slice 606): cool and still, with one warm beam in it.
 
 const Room: GDScript = preload("res://scripts/world/airing_cupboard.gd")
+const Trim := preload("res://scripts/world/cupboard_trim.gd")
 const STONE := Color("#4f6579")
 const STONE_PALE := Color("#7d93a2")
 const LEDGE_LOW := Color("#5a6675")
@@ -40,6 +41,8 @@ func build(area: WalkArea) -> void:
 	props.sock(area.cell_to_world(Room.CELLS.sock))
 	props.washing_lines()
 	props.plate(area.cell_to_world(Room.CELLS.breathing_gap))
+	RoundKit.node(props, "Trim", "cupboard_trim", Trim.finish.bind(area))
+	RoundKit.node(props._plate, "PlateRim", "plate_rim", Trim.plate)
 	props.follow_quest()
 	props.rope(hole + Vector3(-0.82, 0, -0.45), top)
 	props.crack(area.cell_to_world(Room.EXIT) + Vector3(0, 0, 1))

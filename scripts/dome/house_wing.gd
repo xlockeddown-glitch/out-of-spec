@@ -259,8 +259,8 @@ func _begin_placement(floor_idx: int) -> void:
 	_stick_way = Vector2i.ZERO
 	_stick = Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
 	_stick_way = _way_of_stick()
-	_update_ghost(get_viewport().get_mouse_position())
-	if Controls.using_pad():
+	_update_ghost(Pads.mouse_at(get_viewport(), _pointer))
+	if Controls.using_pad() or not Pads.has_mouse():
 		_steer_by_buttons()
 
 
@@ -311,7 +311,7 @@ func placing() -> bool:
 func _process(delta: float) -> void:
 	if not _viewing:
 		return
-	var pointer: Vector2 = get_viewport().get_mouse_position()
+	var pointer: Vector2 = Pads.mouse_at(get_viewport(), _pointer)
 	if _mode != "":
 		if _by_buttons and pointer.distance_to(_mouse_left_at) > DomePadPointer.MOUSE_TAKEOVER_PX:
 			_by_buttons = false
@@ -321,7 +321,9 @@ func _process(delta: float) -> void:
 		else:
 			_update_ghost(pointer)
 	var focus: Control = get_viewport().gui_get_focus_owner()
-	if pointer != _pointer:
+	if not Pads.has_mouse():
+		_by_list = true
+	elif pointer != _pointer:
 		_by_list = false
 	elif focus != _focus:
 		_by_list = true
@@ -488,7 +490,7 @@ func _on_wall() -> bool:
 ## The ghost leaves the mouse: to the moved piece's own place, or to the middle of the floor.
 func _steer_by_buttons() -> void:
 	_by_buttons = true
-	_mouse_left_at = get_viewport().get_mouse_position()
+	_mouse_left_at = Pads.mouse_at(get_viewport(), _pointer)
 	var room: Vector2i = _room_cells()
 	_cell = _kept_in((room - House.footprint(_piece, _rot)) / 2)
 	if _mode == "move" and _from.z % House.UNDERFOOT == _floor:
@@ -513,7 +515,7 @@ func _step(way: Vector2i) -> void:
 		_steer_by_buttons()
 		return
 	_by_buttons = true
-	_mouse_left_at = get_viewport().get_mouse_position()
+	_mouse_left_at = Pads.mouse_at(get_viewport(), _pointer)
 	_cell = _kept_in(_cell + way)
 	_show_ghost()
 

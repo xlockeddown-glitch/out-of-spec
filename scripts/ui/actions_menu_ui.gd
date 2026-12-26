@@ -294,7 +294,7 @@ func _input(event: InputEvent) -> void:
 	# The other shoulder must have gone down just before, and still be down.
 	var in_time: bool = now - other_msec <= int(CHORD_GRACE_S * 1000.0)
 	var still_down: bool = true
-	if not Input.get_connected_joypads().is_empty():
+	if not Pads.connected().is_empty():
 		still_down = Input.is_joy_button_pressed(pad.device, JOY_BUTTON_RIGHT_SHOULDER if lb else JOY_BUTTON_LEFT_SHOULDER)
 	if in_time and still_down and not visible and not QuestsUI.other_panel_open(get_tree(), self):
 		get_viewport().set_input_as_handled()

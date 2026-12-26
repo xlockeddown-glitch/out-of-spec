@@ -1512,7 +1512,7 @@ func _build_props() -> void:
 		var at := area.cell_to_world(node.cell)
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
 		var turn: int = posmod(node.cell.x + 2 * node.cell.y, 3)
-		MoonProps.place(click, "Deposit", CrawlMarks.ore(node.kind), Vector3.DOWN, 120.0 * turn)
+		MoonProps.place(click, "Deposit", CrawlMarks.ore(node.kind, area), Vector3.DOWN, 120.0 * turn)
 		deposit_clicks[node.id] = click
 	for cache: Dictionary in area.caches:
 		var at: Vector3 = area.cell_to_world(cache["cell"])
@@ -1551,7 +1551,7 @@ func _build_maybe_props() -> void:
 	room.build(self)
 	for station: String in MaybeRoom.CELLS:
 		var at := area.cell_to_world(MaybeRoom.CELLS[station])
-		var use := (YardQuests.talk if station == "tibby" else MaybeUI.open_for).bind(self, station)
+		var use := (TrayQuest.talk if station == "tibby" else MaybeUI.open_for).bind(self, station)
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeRoom.caption(station)]
 		_click(at, hint, use, "maybe:" + station, true)
 
@@ -1565,8 +1565,15 @@ func _build_maybe_yard_props() -> void:
 	room.build(self)
 	for spot: String in MaybeYard.CELLS:
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeYard.NAMES[spot]]
-		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, YardQuests.use_spot.bind(self, spot), "maybe_yard:" + spot, true)
+		var use: Callable = TrayQuest.use_spot if spot in [TrayQuest.TRAY, TrayQuest.LAMP] else YardQuests.use_spot
+		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, use.bind(self, spot), "maybe_yard:" + spot, true)
 	YardQuests.freshen(self)
+	TrayQuest.freshen(self)
+	GameState.side_changed.connect(_tray_prompts)
+
+
+func _tray_prompts() -> void:
+	TrayQuest.freshen(self)
 
 
 ## Slice 420: B Shift's tunnel, with its people and things to look at.

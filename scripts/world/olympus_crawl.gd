@@ -29,11 +29,12 @@ const ROWS: Array[String] = [
 	"#............................#",
 	"############################.#",
 	"#............................#",
-	"#.############################",
-	"#............................#",
-	"############################.#",
-	"#............................#",
-	"##.#################.#########",
+	# Two bends leave shelves on opposite sides of an unbroken wall before the lever door.
+	"#.###..###..##################",
+	"#.#..###..###................#",
+	"#.............##############.#",
+	"#################............#",
+	"#.................##.#########",
 	"##############################",
 	# --- MIDDLE VENT (rows 10-19): arrive (2,10); plate room x 10-16, rows 14-16; ladder down at (6,18)
 	"#............................#",
@@ -80,6 +81,7 @@ static func build_hub_hatch(decor: Node3D) -> void:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.nodes = HandMining.nodes_for(ID)
 	area.title = "OLYMPUS VENT CRAWL"
 	area.rows = PackedStringArray(ROWS)
 	area.spawn_cell = Vector2i(2, 1)

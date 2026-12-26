@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 		return
 	# Any pad plugged in, not only the first: the one tilted most.
 	var tilt: float = 0.0
-	for device: int in Input.get_connected_joypads():
+	for device: int in Pads.connected():
 		var axis: float = Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
 		if absf(axis) > absf(tilt):
 			tilt = axis

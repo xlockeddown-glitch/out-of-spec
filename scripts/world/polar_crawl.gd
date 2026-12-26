@@ -66,6 +66,7 @@ static func build_hub_hatch(decor: Node3D) -> void:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.nodes = HandMining.nodes_for(ID)
 	area.title = "BURIED DRILL HUT"
 	area.rows = PackedStringArray(ROWS)
 	area.spawn_cell = Vector2i(2, 5)

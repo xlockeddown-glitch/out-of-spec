@@ -1,0 +1,372 @@
+extends RefCounted
+
+const W := preload("res://scripts/world/winter_garden.gd")
+const G := preload("res://scripts/world/lower_gallery.gd")
+const Garden := preload("res://scripts/world/garden_form.gd")
+const Yard := preload("res://tests/test_maybe_yard.gd")
+const P := preload("res://scripts/world/maybe_yard_props.gd")
+
+
+func _paint(c: Color, target: Color) -> bool:
+	return absf(c.r - target.r) + absf(c.g - target.g) + absf(c.b - target.b) < 0.014
+
+
+func test_beds() -> String:
+	var area := WalkArea.get_area(W.ID)
+	var root := WinterGardenRoom._fixed_scenery(area)
+	var shut: Array = root.get_node("Solid").mesh.surface_get_arrays(0)
+	var open: Array = root.get_node("Flowers/Solid").mesh.surface_get_arrays(0)
+	root.free()
+	for bed: Rect2i in W.BEDS:
+		var center: Vector3 = area.cell_to_world(bed.position) + Vector3(1, 0, 1)
+		var sleeping: int = 0
+		var grown: int = 0
+		var cups := PackedVector3Array()
+		var petals := PackedVector3Array()
+		var greens: Dictionary = {}
+		var crowns := PackedVector3Array()
+		for state: int in 2:
+			var arrays: Array = shut if state == 0 else open
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			for i: int in points.size():
+				var p: Vector3 = points[i] - center
+				var c: Color = colors[i]
+				var leaf: bool = _paint(c, Garden.LEAF) or _paint(c, Garden.STEM)
+				if not leaf and state == 0:
+					continue
+				if not W.BEDS.any(func(b: Rect2i) -> bool: return b.has_point(area.world_to_cell(points[i]))):
+					return "A plant escaped the beds."
+				if not bed.has_point(area.world_to_cell(points[i])):
+					continue
+				if maxf(absf(p.x), absf(p.z)) > 1.68:
+					return "A plant crosses the inside of the rim."
+				if state == 0:
+					sleeping += 1
+					continue
+				grown += 1
+				if _paint(c, P.RED) or _paint(c, P.BRICK):
+					cups.append(p)
+				elif _paint(c, P.CREAM):
+					petals.append(p)
+				elif leaf:
+					var spot := Vector2i(roundi(p.x), roundi(p.z))
+					greens[spot] = maxf(greens.get(spot, 0.0), p.y)
+					if _paint(c, Garden.LEAF):
+						crowns.append(p)
+		if sleeping < 20 or grown < 4 * sleeping:
+			return "The bed needs sleeping sprouts and a fuller second growth."
+		# Tall cups, flat flowers and low leafy heads.
+		if cups.is_empty() or petals.is_empty() or not greens.values().any(func(y: float) -> bool: return y > 0.9 and y < 1.21):
+			return "A bed lost a kind of plant."
+		for i: int in 9:
+			var mix: int = i + bed.position.x
+			var kind: int = mix % 4
+			if kind < 2:
+				continue
+			@warning_ignore("integer_division")
+			var row: int = i / 3
+			var head := Vector3(i % 3 - 1 + 0.08 * sin(i) + 0.1 * sin(mix), 1.41 - kind * 0.14 + 0.1 * cos(mix), row - 1 + 0.08 * cos(mix))
+			var crown := PackedVector3Array()
+			for p: Vector3 in crowns:
+				if absf(p.y - head.y) < 0.16 and Vector2(p.x - head.x, p.z - head.z).length() < 0.21:
+					crown.append(p)
+			# A bare stem with a few leaf tips is no head.
+			var width: float = 0.2 if kind == 2 else 0.34
+			if crown.size() < 14 or minf(_bounds(crown).size.x, _bounds(crown).size.z) < width:
+				return "A leafy plant lost its head."
+		if _bounds(cups).size.y < 0.36 or _bounds(petals).size.y > 0.35:
+			return "Tulips and potato flowers lost their different profiles."
+	return ""
+
+
+func _bounds(points: PackedVector3Array) -> AABB:
+	var box := AABB(points[0], Vector3.ZERO)
+	for point: Vector3 in points:
+		box = box.expand(point)
+	return box
+
+
+func test_furrows() -> String:
+	var area := WalkArea.get_area(W.ID)
+	var root := WinterGardenRoom._fixed_scenery(area)
+	var arrays: Array = root.get_node("Solid").mesh.surface_get_arrays(0)
+	root.free()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for bed: Rect2i in W.BEDS:
+		var soil := PackedVector3Array()
+		var ridges := PackedVector3Array()
+		var rim: float = 0
+		for i: int in points.size():
+			var p: Vector3 = points[i]
+			if not bed.has_point(area.world_to_cell(p)):
+				continue
+			if _paint(colors[i], Garden.SOIL) or _paint(colors[i], Garden.LOAM):
+				soil.append(p)
+				if _paint(colors[i], Garden.LOAM):
+					ridges.append(p)
+			elif _paint(colors[i], P.CREAM) and p.y < 0.75:
+				rim = maxf(rim, p.y)
+		if soil.is_empty() or _bounds(soil).end.y >= rim:
+			return "Soil must lie below the lip."
+		# The light rows alone span at least 5 cm, excluding loose clods.
+		if ridges.is_empty() or _bounds(ridges).size.y < 0.05:
+			return "The planted rows are flat."
+	return ""
+
+
+func _gallery() -> Mesh:
+	var root := LowerGalleryRoom._fixed_scenery(WalkArea.get_area(G.ID))
+	var mesh: Mesh = root.get_node("Solid").mesh
+	root.free()
+	return mesh
+
+
+func _view() -> Vector3:
+	var camera := IsoCamera.new()
+	var dir := Basis.from_euler(Vector3(camera.pitch_deg, camera.yaw_deg, 0) * PI / 180).z
+	camera.free()
+	return dir
+
+
+func test_crystals() -> String:
+	var area := WalkArea.get_area(G.ID)
+	var faces := _gallery().get_faces()
+	var wall := PackedVector3Array()
+	var edges: Dictionary = {}
+	var feet: Array[Vector3] = []
+	var heights: Dictionary = {}
+	var leans: Dictionary = {}
+	var reaches: Dictionary = {}
+	var clusters: Dictionary = {}
+	for i: int in range(0, faces.size(), 3):
+		var a: Vector3 = faces[i]
+		var b: Vector3 = faces[i + 1]
+		var c: Vector3 = faces[i + 2]
+		if not a.is_finite() or not b.is_finite() or not c.is_finite():
+			return "Gallery vertices must be finite."
+		var cell := area.world_to_cell(a)
+		if cell.x != 0 and cell.y != 0:
+			continue
+		wall.append_array(PackedVector3Array([a, b, c]))
+		for pair: Array in [[a, b], [b, c], [c, a]]:
+			if not edges.has(pair[0]):
+				edges[pair[0]] = []
+			if pair[1] in edges[pair[0]]:
+				return "A crystal face is turned inward."
+			edges[pair[0]].append(pair[1])
+		# Consistent winding plus a downward bottom makes the shell face outward.
+		if a.y == b.y and b.y == c.y:
+			if (c - a).cross(b - a).y >= 0:
+				return "The foot of a crystal faces inward."
+			if a not in feet:
+				feet.append(a)
+				clusters[cell] = clusters.get(cell, 0) + 1
+	var seen: Dictionary = {}
+	for foot: Vector3 in feet:
+		var pending: Array[Vector3] = [foot]
+		var tip: Vector3 = foot
+		while not pending.is_empty():
+			var p: Vector3 = pending.pop_back()
+			if seen.has(p):
+				continue
+			seen[p] = true
+			if p.y > tip.y:
+				tip = p
+			for next: Vector3 in edges[p]:
+				if not edges.has(next) or p not in edges[next]:
+					return "A crystal has an open edge."
+				pending.append(next)
+		var rise := tip - foot
+		if rise.y <= 0:
+			return "A crystal has no point above its foot."
+		heights[roundi(rise.y * 100)] = true
+		leans[roundi(100 * rise.x / rise.y)] = true
+		reaches[roundi(100 * Vector2(rise.x, rise.z).length())] = true
+	if seen.size() != edges.size():
+		return "A piece of crystal has no foot."
+	if clusters.size() < 4 or heights.size() < 4 or leans.size() < 4 or reaches.size() < 4:
+		return "The crystal clusters lack different rises and leans."
+	for n: int in clusters.values():
+		if n < 2 or n > 4:
+			return "Each cluster needs two to four crystals."
+	var mesh := ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = wall
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var crystals := mesh.generate_triangle_mesh()
+	var dir := _view()
+	for y: int in area.height():
+		for x: int in area.width():
+			var cell := Vector2i(x, y)
+			if area.char_at(cell) != WalkArea.FLOOR:
+				continue
+			for height: float in [0.9, 1.5]:
+				if not crystals.intersect_ray(area.cell_to_world(cell) + Vector3.UP * height, dir).is_empty():
+					return "A crystal obscures the gallery at %s." % cell
+	return ""
+
+
+func test_pit_edges() -> String:
+	var area := WalkArea.get_area(G.ID)
+	var points := _gallery().get_faces()
+	for y: int in area.height():
+		for x: int in area.width():
+			var cell := Vector2i(x, y)
+			if area.char_at(cell) != WalkArea.LEDGE:
+				continue
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if area.char_at(cell + d) == WalkArea.LEDGE:
+					continue
+				var covered: Dictionary = {}
+				for point: Vector3 in points:
+					var offset: Vector3 = point - area.cell_to_world(cell)
+					var out: float = offset.x * d.x + offset.z * d.y
+					var along: float = offset.z * d.x - offset.x * d.y
+					if out < 0.55 or out > 1.35 or absf(along) > 1.0:
+						continue
+					if out > 1:
+						return "A pit edge protrudes into another cell."
+					if point.y > 0.16:
+						covered[floori((along + 1) * 2)] = true
+				if covered.size() < 4:
+					return "A pit has an unguarded side."
+	return ""
+
+
+func test_curtain_marks() -> String:
+	var area := WalkArea.get_area(G.ID)
+	var mesh := _gallery()
+	var art := mesh.generate_triangle_mesh()
+	var dir := _view()
+	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for n: int in range(1, 10):
+		var origin := area.cell_to_world(G.CELLS[str(n)])
+		var turn: float = PI / 2 if n in [6, 7] else 0.0
+		var centers: Array[Vector3] = []
+		for i: int in n:
+			var mark := Vector3((i % 3 - 1) * 0.25, 1.25 - floori(i / 3.0) * 0.25, -0.56)
+			centers.append(mark)
+			var at := origin + mark.rotated(Vector3.UP, turn)
+			var hit: Dictionary = art.intersect_ray(at + dir * 40, -dir)
+			if hit.is_empty() or at.distance_to(hit.position) > 0.002:
+				return "Hidden or missing mark on curtain %d." % n
+		for point: Vector3 in points:
+			var p := (point - origin).rotated(Vector3.UP, -turn)
+			if absf(p.z + 0.56) > 0.001 or absf(p.x) > 0.81 or absf(p.y - 1) > 0.58:
+				continue
+			if not centers.any(func(at: Vector3) -> bool: return at.distance_to(p) <= 0.091):
+				return "Extra mark on curtain %d." % n
+	return ""
+
+
+# Broad stripes alternate, and one swapped stripe tells the nine curtains apart.
+func test_curtain_stripes() -> String:
+	var area := WalkArea.get_area(G.ID)
+	var arrays: Array = _gallery().surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var order := PackedInt32Array(range(points.size()))
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		order = arrays[Mesh.ARRAY_INDEX]
+	for n: int in range(1, 10):
+		var origin := area.cell_to_world(G.CELLS[str(n)])
+		var turn: float = PI / 2 if n in [6, 7] else 0.0
+		var seen: Dictionary = {}
+		for i: int in range(0, order.size(), 3):
+			var p := ((points[order[i]] + points[order[i + 1]] + points[order[i + 2]]) / 3 - origin).rotated(Vector3.UP, -turn)
+			if absf(p.z + 0.8) > 0.16 or absf(p.x) > 0.84 or p.y < 0.35 or p.y > 1.15:
+				continue
+			var col: int = floori(p.x / (0.095 - 0.009 * (p.y - 0.1) / 1.6) + 9)
+			var stripe: int = floori(col / 2.0)
+			var pale: bool = _paint(colors[order[i]], P.CREAM)
+			if not pale and not _paint(colors[order[i]], preload("res://scripts/world/lower_gallery_room.gd").TINT[(n - 1) % 3]):
+				continue  # A counting mark, not the cloth.
+			if pale != ((stripe % 2 == 0) != (stripe == n - 1)):
+				return "Wrong stripe %d on curtain %d." % [stripe, n]
+			seen[stripe] = true
+		if seen.size() != 9:
+			return "Curtain %d shows %d of 9 stripes." % [n, seen.size()]
+	return ""
+
+
+# Props already on the floor may keep their places, including the overhead panes.
+func _old_place(p: Vector3, area: WalkArea) -> bool:
+	var cell := area.world_to_cell(p)
+	if p.y <= 0.03 or area.char_at(cell) != WalkArea.FLOOR:
+		return true
+	if area.id == G.ID:
+		if cell in [G.UP, G.OUT]:
+			return true
+		for key: String in G.CELLS:
+			if cell != G.CELLS[key]:
+				continue
+			var local := p - area.cell_to_world(cell)
+			if key.is_valid_int():
+				return (local.x if key in "67" else local.z) < -0.49
+			return true
+		return false
+	if p.z <= -8.8 or p.x <= -10.8 or (p.y >= 2.7 and (p.z < -7.4 or p.x < -9.4)):
+		return true
+	if cell in [W.HOUSE, W.FRONT, W.CELLS.crank, W.CELLS.photo]:
+		return true
+	if absf(p.z + 4) <= 2.91 and p.y <= 0.0451 and absf(p.x - roundf(p.x)) < 0.05:
+		return true
+	var flat := Vector2(p.x, p.z)
+	return flat.distance_to(Vector2(7, 4.4)) < 0.85 or flat.distance_to(Vector2(8.35, 3.4)) < 0.75 or flat.distance_to(Vector2(10.28, 3.44)) < 0.8
+
+
+func test_clear_floor() -> String:
+	for id: String in [G.ID, W.ID]:
+		var area := WalkArea.get_area(id)
+		var root := LowerGalleryRoom._fixed_scenery(area) if id == G.ID else WinterGardenRoom._fixed_scenery(area)
+		var why := ""
+		for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			var pose := JoinedParts._from(root, part)
+			for point: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if not _old_place(pose * point, area):
+					why = "New art on open floor in %s at %s." % [id, pose * point]
+					break
+		root.free()
+		if why != "":
+			return why
+	return ""
+
+
+func test_repeat_and_budget() -> String:
+	var yard := Yard.new()
+	return await yard._held(func() -> String:
+		for id: String in [W.ID, G.ID]:
+			var before: Array = []
+			for pass_index: int in 2:
+				if id == W.ID:
+					WinterGardenRoom._scenery = null
+				else:
+					LowerGalleryRoom._scenery = null
+				var scene: WalkAreaScene = yard._scene(id)
+				# Let the cave ledges take their deferred paint before freeing the room.
+				await yard._physics()
+				var triangles: int = 0
+				var draws: int = 0
+				var surfaces: Array = []
+				for part: MeshInstance3D in scene._root.find_children("*", "MeshInstance3D", true, false):
+					@warning_ignore("integer_division")
+					triangles += part.mesh.get_faces().size() / 3
+					draws += part.mesh.get_surface_count()
+					# Only the kept scenery has an owner. The dust in the sunbeam moves with the game clock.
+					if part.owner != null and part.name in ["Solid", "Panes"]:
+						surfaces.append([JoinedParts._from(scene._root, part), part.mesh.surface_get_arrays(0)])
+				scene.free()
+				if triangles > 60000:
+					return "%s exceeds the triangle budget at %d." % [id, triangles]
+				var original: int = 43 if id == W.ID else 2
+				if draws > original + 2:
+					return "%s grew from %d to %d mesh surfaces." % [id, original, draws]
+				if pass_index == 1:
+					print("%s has %d triangles and %d mesh surfaces." % [id, triangles, draws])
+					if surfaces.is_empty() or before != surfaces:
+						return "%s changed on rebuilding." % id
+				before = surfaces
+		return "")

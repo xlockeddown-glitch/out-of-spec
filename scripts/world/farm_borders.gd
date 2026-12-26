@@ -60,6 +60,8 @@ static func install(world: Node, ground: TerrainGround) -> void:
 ## Drops the kept layout (SurfaceScatter.forget_props).
 static func forget_layout() -> void:
 	_made = []
+	_ground_key = []
+	_open_ground = null
 
 
 ## Places on the borders, LOOK_M apart: `at`, and `over`, the way across.
@@ -96,7 +98,10 @@ static func _between(from: Vector2, to: Vector2) -> Vector2:
 ## What stands on the land already, asked once for a layout.
 class Taken:
 	var kept: Dictionary[Vector2i, bool]
-	var outer: OuterFill
+	var blocked: Dictionary[Vector2i, bool]
+	var occupied: Dictionary[Vector2i, Array]
+	var near: Dictionary[Vector2i, Array]
+	var pieces: Array[Dictionary]
 	var boxes: Array[Rect2] = []
 	## Those of `boxes` near each square of 8 m.
 	var near_boxes: Dictionary[Vector2i, Array] = {}
@@ -117,7 +122,10 @@ class Taken:
 			for z: int in range(low.y, high.y + 1):
 				for x: int in range(low.x, high.x + 1):
 					stands.get_or_add(Vector2i(x, z), []).append(thing)
-		outer = fill
+		blocked = fill._blocked
+		occupied = fill._occupied
+		near = fill._near
+		pieces = fill.pieces
 		boxes.append_array(FrostDressing.rolled_footprints(world_seed).values())
 		boxes.append_array(WonkyColony.footprints())
 		for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
@@ -139,14 +147,14 @@ class Taken:
 		if maxf(absf(at.x), absf(at.y)) + reach > Terrain.HALF_M - 1.0 or at.distance_to(HOUSE_AT) < HOUSE_CLEAR_M + reach:
 			return false
 		for cell: Vector2i in cells:
-			if (reach > SMALL_M * 1.2 and outer._blocked.has(cell)) or not cell_open(cell):
+			if (reach > SMALL_M * 1.2 and blocked.has(cell)) or not cell_open(cell):
 				return false
 		var bucket := Vector2i((at / 8.0).floor())
-		for other: Vector3 in outer._occupied.get(bucket, []):
+		for other: Vector3 in occupied.get(bucket, []):
 			if at.distance_to(Vector2(other.x, other.y)) < reach + other.z:
 				return false
-		for i: int in outer._near.get(bucket, []):
-			if at.distance_to(outer.pieces[i]["at"]) < reach + float(outer.pieces[i]["radius"]):
+		for i: int in near.get(bucket, []):
+			if at.distance_to(pieces[i]["at"]) < reach + float(pieces[i]["radius"]):
 				return false
 		for z: int in range(-1, 2):
 			for x: int in range(-1, 2):
@@ -179,6 +187,58 @@ class Taken:
 		for z: int in range(-1, 2):
 			for x: int in range(-1, 2):
 				own.get_or_add(middle + Vector2i(x, z), []).append(Vector3(at.x, at.y, reach))
+
+
+## Keep just the layout data, so daily placement needs no scene or live farm.
+static var _ground_key: Array = []
+static var _open_ground: Taken
+
+
+static func open_ground(world_seed: int) -> Taken:
+	var key: Array = OuterFill.made_from(world_seed)
+	if OuterFill.same_farm(key, _ground_key):
+		return _open_ground
+	var fill := OuterFill.new()
+	fill.layout(world_seed)
+	var clear := keep_clear(world_seed)
+	var things := anchors(world_seed, fill.pieces)
+	var borders := _made_laid if OuterFill.same_farm(key, _made) else layout(world_seed, clear, fill, things)
+	clear.merge(SurfaceScatter.keep_clear(world_seed))
+	for stone: Dictionary in borders.stones:
+		SurfaceScatter._mark_circle(clear, stone.at, maxf(stone.size.x, stone.size.z))
+	for piece: Dictionary in MapFillNear.rolled_layout(world_seed):
+		SurfaceScatter._mark_circle(clear, piece.at, piece.radius + (5.0 if piece.place != &"" else 0.0))
+	for piece: Dictionary in fill.pieces:
+		if piece.site != "":
+			SurfaceScatter._mark_circle(clear, piece.at, 5.0 + piece.radius)
+	for home: String in WildAnimals.HOME_SPOTS:
+		var spot: Vector3 = WildAnimals.HOME_SPOTS[home]
+		for at: Vector3 in [spot, spot + WildAnimals.FIND_OFFSETS[home]]:
+			SurfaceScatter._mark_circle(clear, Vector2(at.x, at.z), 7.0)
+	for door: Vector3 in BigScatter.surface_ways_in():
+		SurfaceScatter._mark_circle(clear, Vector2(door.x, door.z), 7.0)
+	for at: Vector2 in [LarderWing.PAD_CRATE_AT, Shuttle.TERMINAL_AT, RoadLandmarks.CANYON_AT]:
+		SurfaceScatter._mark_circle(clear, at, 7.0)
+	for at: Vector2 in PathNetwork.entrances():
+		SurfaceScatter._mark_circle(clear, at, 7.0)
+	for id: StringName in BiomeData.ids():
+		SurfaceScatter._mark_circle(clear, BiomeData.marker(id), 5.0)
+	_open_ground = Taken.new(world_seed, clear, fill, things)
+	# Include later sites even before their story opens. Opening a door cannot move a find.
+	for feet: Dictionary in [ColonyRuin.landmark_footprints(), FarmYard.landmark_footprints(), SurveyPins.landmark_footprints(),
+			BurrowEndDoor.landmark_footprints(), LandingDressing.landmark_footprints(), LabQuarterDressing.landmark_footprints(),
+			FrostDressing.landmark_footprints(), RelayArchLandmarks.landmark_footprints(), BasaltDressing.landmark_footprints(),
+			UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints(), SnowBank.landmark_footprints()]:
+		_open_ground.boxes.append_array(feet.values())
+	_open_ground.boxes.append_array([SticksBridge.footprint(), HonestyTin.FOOTPRINT, RobotStand.FOOTPRINT])
+	for id: String in StationGifts.ids():
+		for part: Dictionary in StationGifts.parts(id):
+			_open_ground.boxes.append(StationGifts.footprint(part))
+	for foot: Rect2 in _open_ground.boxes:
+		SurfaceScatter._mark_box(_open_ground.kept, foot.get_center(), foot.size * 0.5 + Vector2.ONE * 5.0)
+	fill.free()
+	_ground_key = key
+	return _open_ground
 
 
 ## The ground a piece lies on, and what it hides from the camera, which looks from +x and +z.
