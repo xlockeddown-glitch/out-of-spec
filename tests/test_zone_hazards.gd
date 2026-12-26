@@ -636,6 +636,17 @@ func test_a_field_rover_sent_home_ends_the_trip() -> String:
 	return "" if cleared else "bring_rover_home left a field rover's trip hot."
 
 
+## A trip as an old save has it, under the field rover: fresh trips to the Lava Tubes go on foot
+## (slice 762), the rover's own rules are kept for saves made in the tubes. The walk is covered
+## in test_mines_on_foot.gd.
+func _by_rover(gs: GameStateScript, who: String) -> String:
+	var problem: String = gs.fast_travel(ZONE, who)
+	gs.trip_on_foot = false
+	gs._ore_at_entry = -1
+	gs._walkers().in_zone.erase(who)
+	return problem
+
+
 func test_the_last_one_out_and_a_rescue_end_the_trip() -> String:
 	var gs: GameStateScript = _state()
 	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, Vector3(3.0, 0.0, 3.0))
@@ -643,13 +654,15 @@ func test_the_last_one_out_and_a_rescue_end_the_trip() -> String:
 	var held: float = GameClock.elapsed_days
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 12.0)
 	var problems: Array[String] = []
-	gs.fast_travel(ZONE, HOST)
+	_by_rover(gs, HOST)
 	_hot_trip(gs)
 	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_EXIT)
 	if gs.leave_zone(HOST) != "" or gs.zone_heat_trip:
 		problems.append("leave_zone, last out, left the trip hot")
 	gs.player_places[HOST] = [ZonePresence.DOME, 0]
-	gs.fast_travel(ZONE, HOST)
+	gs.fast_travel(ZONE, HOST)  # on foot, as a fresh trip is: a rescue ends the heat there too
+	if not gs.trip_on_foot:
+		problems.append("A fresh trip to the tubes goes on foot")
 	_hot_trip(gs)
 	gs.rescue_from_tunnels(HOST)
 	if gs.zone_heat_trip or gs.rover_zone != "":
@@ -667,8 +680,8 @@ func test_a_leave_with_a_friend_still_below_keeps_the_trip_and_a_new_trip_starts
 	var held: float = GameClock.elapsed_days
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 12.0)
 	var problems: Array[String] = []
-	gs.fast_travel(ZONE, HOST)
-	gs.fast_travel(ZONE, GUEST)
+	_by_rover(gs, HOST)
+	_by_rover(gs, GUEST)
 	_hot_trip(gs)
 	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_EXIT)
 	gs.leave_zone(HOST)

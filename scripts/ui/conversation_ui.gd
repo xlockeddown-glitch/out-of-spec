@@ -529,7 +529,7 @@ func _refresh() -> void:
 	elif BED in _path:
 		_draw_bedding()
 	else:
-		offer = GameState.npc_mood_quest(npc_id, who)
+		offer = GameState.npc_mood_quest(npc_id, GameState.local_player_id)
 		_draw_talk(offer, gifts, mood, who)
 	if not _paginate():
 		# An emptied page goes back one page.

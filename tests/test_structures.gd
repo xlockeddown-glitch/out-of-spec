@@ -16,7 +16,7 @@ var _seen: Dictionary = {}
 
 
 class BuildHUD extends FieldPhoneHUD:
-	func push_log(_line: String) -> void:
+	func push_log(_line: String, _refused: bool = false) -> void:
 		pass
 
 

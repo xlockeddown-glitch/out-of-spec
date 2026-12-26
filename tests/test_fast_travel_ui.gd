@@ -133,6 +133,7 @@ func _restore(held: Dictionary) -> void:
 	GameState.lab_gates_kept.assign(held["lab_gates_kept"])
 	GameState.player_places = held["player_places"]
 	GameState.rover_zone = str(held["rover_zone"])
+	CoopWalkers.in_zone.clear()  # a trip to the tubes goes on foot
 	GameState.rover_depth = int(held["rover_depth"])
 	GameState.rover_lent = bool(held["rover_lent"])
 	GameState.rover_lent_from = str(held["rover_lent_from"])
@@ -188,6 +189,7 @@ func _setup_dome_day(unlocked: Array[String], level: int = 5) -> void:
 	FarmCommands._waiting = false
 	CoopRovers._drivers.clear()
 	CoopWalkers.out.clear()
+	CoopWalkers.in_zone.clear()  # an earlier on-foot trip (slice 762) must not leave this player walking below
 	CoopWalkers.riding.clear()
 	SceneSwitcher._busy = false
 	SceneSwitcher._airlock_pending = false
