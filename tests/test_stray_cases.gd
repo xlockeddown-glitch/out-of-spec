@@ -141,14 +141,15 @@ func test_two_each_and_late_join() -> String:
 		return "")
 
 func test_shared_count_survives_save_and_forgetting() -> String:
-	var farm := GameStateScript.new()
+	var farm: GameStateScript = GameStateScript.new()
 	farm.build_registry()
 	var who := "player_2"
 	var row := {"day": 0, "opened": 5, "clean": 2, "mask": 3}
+	farm.next_player_number = 3
 	farm.guest_ids["a".repeat(64)] = who
 	farm.stray_cases = {"total": 40, "players": {who: row}}
 	var saved := farm.farm_to_dict()
-	var other := GameStateScript.new()
+	var other: GameStateScript = GameStateScript.new()
 	other.build_registry()
 	var problem := other.farm_from_dict(saved)
 	if other.stray_cases != farm.stray_cases:
@@ -161,7 +162,7 @@ func test_shared_count_survives_save_and_forgetting() -> String:
 		problem += " Old save inherited a shelf."
 	for bad: Variant in [null, [], NAN, "bad", -1, 1000000001, {}]:
 		saved.stray_cases = bad
-		if bad != {} and other.farm_dict_problem(saved) == "":
+		if not bad is Dictionary and other.farm_dict_problem(saved) == "":
 			problem += " Bad book."
 		for key: String in row:
 			var broken := row.duplicate()
@@ -175,3 +176,57 @@ func test_shared_count_survives_save_and_forgetting() -> String:
 	farm.free()
 	other.free()
 	return problem
+
+func test_trolley_camera_clearance_and_shelf() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var phobos := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate()
+	root.add_child(phobos)
+	var errors: Array[String] = []
+	if phobos.has_node("LostProperty"):
+		errors.append("Luggage on Phobos.")
+	phobos.free()
+	var hub := (load(SceneSwitcher.DEIMOS_SCENE) as PackedScene).instantiate() as DeimosHub
+	root.add_child(hub)
+	var shelf := hub.get_node("LostProperty") as StrayShelf
+	var before := GameState.stray_cases
+	var spots := ZoneTrailsOpen.sites(Shuttle.DEIMOS)
+	spots.merge({"Arrival": hub.ARRIVE_AT, "Shuttle": hub.shuttle.position, "Hab": Vector3(4, 0, -15)})
+	for spot: Vector3 in spots.values():
+		if spot.distance_to(shelf.position) <= hub.REACH_M + StrayCases.REACH and spot != hub.ARRIVE_AT:
+			errors.append("Reach overlaps %s." % spot)
+		if not StrayShelf.clear(AABB(spot - Vector3.ONE, Vector3.ONE * 2)):
+			errors.append("Blocked site.")
+	for pits: Array in MoonPlans.DEIMOS_CRATERS:
+		for pit: Vector3 in pits:
+			var radius := pit.z + MoonPlans.RIM_REACH_M
+			if not StrayShelf.clear(AABB(Vector3(pit.x, 0, pit.y) - Vector3.ONE * radius, Vector3.ONE * radius * 2)):
+				errors.append("Crater overlap.")
+	for dash: Dictionary in ZoneTrailsOpen.markers(ZoneTrailsOpen.survey(hub, Shuttle.DEIMOS), Shuttle.DEIMOS, GameState.world_seed):
+		if not StrayShelf.clear(AABB(dash.at - Vector3.ONE, Vector3.ONE * 2)):
+			errors.append("Trail overlap.")
+	hub.camera.follow_smoothing = 0
+	hub.camera._process(0)
+	await root.get_tree().physics_frame
+	for pick: Clickable in [hub.stray_click, hub.board_click, hub.cache_click, hub.console_click, hub.pod_click, hub.camp_click, hub.deep_hatch_click]:
+		var px := hub.camera.unproject_position(pick.global_position)
+		var start := hub.camera.project_ray_origin(px)
+		var ray := PhysicsRayQueryParameters3D.create(start, start + hub.camera.project_ray_normal(px) * 90, 8)
+		ray.collide_with_areas = true
+		if hub.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != pick:
+			errors.append("Camera missed " + pick.name)
+	for pair: Array in [[0,0],[1,1],[4,1],[5,2],[11,2],[12,3],[23,3],[24,4],[39,4],[40,5]]:
+		GameState.stray_cases = {"total": pair[0], "players": {HOST: {"opened": pair[0]}}}
+		GameState.stray_cases_changed.emit()
+		if shelf.stage != pair[1] or shelf.names.visible != (pair[0] == 40):
+			errors.append("Wrong stage.")
+	var triangles := 0
+	var surfaces := 0
+	for mesh: MeshInstance3D in shelf.find_children("*", "MeshInstance3D", true, false):
+		triangles += mesh.mesh.get_faces().size() / 3
+		surfaces += mesh.mesh.get_surface_count()
+	print("Lost property: %d triangles in %d mesh surfaces." % [triangles, surfaces])
+	if triangles > 3600 or triangles < 1000 or surfaces > 2:
+		errors.append("Leave room for the painted lettering.")
+	GameState.stray_cases = before
+	hub.free()
+	return "\n".join(errors)
