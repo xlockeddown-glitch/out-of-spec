@@ -1,0 +1,31 @@
+{
+  "_note": "[PLACEHOLDER] Titles, middles, spreads in marks, the outdoor scale and the skill description. The Hill Breathes records 589 and 620 Pa outdoors. The shelter has its own air.",
+  "question": "What does it say today?",
+  "hint": "Not quite. Find the nearest number, then count the small marks from there.",
+  "written": "Written down. Same time tomorrow?",
+  "again": "Today's is in the book.",
+  "fresh": "That was yesterday's needle. It has moved.",
+  "book": "The book",
+  "dials": [
+    {
+      "id": "camp_glass", "place": "farm", "prompt": "Read the glass", "title": "Air pressure",
+      "unit": "kPa", "low": 0.50, "high": 0.70, "mark": 0.01, "middle": 0.60, "spread": 7, "decimals": 2,
+      "words": ["Thin, but it's ours.", "The post leans. The glass doesn't mind.", "Somebody has drawn a small sun next to the high numbers."]
+    },
+    {
+      "id": "quiet_warm", "place": "quiet_house", "prompt": "Read the thermometer", "title": "Room warmth",
+      "unit": "°C", "low": 10, "high": 30, "mark": 1, "middle": 21, "spread": 6,
+      "words": ["Warm enough for slippers.", "The kitchen is always one mark ahead of the hall.", "Someone has knitted it a cozy. The face is still showing."]
+    },
+    {
+      "id": "hut_cold", "place": "relay_hut", "prompt": "Read the cold", "title": "The cold outside",
+      "unit": "°C", "low": -120, "high": -20, "mark": 5, "middle": -70, "spread": 7,
+      "words": ["That's outside. Stay on this side of the glass.", "Cold enough that the needle takes its time.", "Chet's note says: colder than soup."]
+    },
+    {
+      "id": "garden_damp", "place": "winter_garden", "prompt": "Read the damp", "title": "Damp in the soil",
+      "unit": "%", "low": 0, "high": 100, "mark": 5, "middle": 50, "spread": 7,
+      "words": ["The beds are happy.", "You wipe the glass. It was only fog.", "Damp, said with approval."]
+    }
+  ]
+}

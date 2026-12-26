@@ -25,7 +25,7 @@
         { "level": 30, "text": "Bench time −36 %, as-left error −23 %." },
         { "level": 60, "text": "Bench time −54 %, as-left error −34 %." },
         { "level": 99, "text": "Bench time −72 %, as-left error −45 %." } ] },
-    { "id": "uncertainty", "display_name": "Uncertainty", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 25, "source": "calibrate_on_time" }, { "min_level": 1, "xp": 30, "source": "log_urn" }, { "min_level": 1, "xp": 25, "source": "calibrate_clean_tur" }, { "min_level": 1, "xp": 100, "source": "clean_audit" }, { "min_level": 1, "xp": 0.25, "source": "job_clean"  } ],
+    { "id": "uncertainty", "display_name": "Uncertainty", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 25, "source": "calibrate_on_time" }, { "min_level": 1, "xp": 30, "source": "log_urn" }, { "min_level": 1, "xp": 15, "source": "read_dial" }, { "min_level": 1, "xp": 25, "source": "calibrate_clean_tur" }, { "min_level": 1, "xp": 100, "source": "clean_audit" }, { "min_level": 1, "xp": 0.25, "source": "job_clean"  } ],
       "description": "Knowing how sure a reading is: less operator uncertainty in every result.",
       "milestones": [
         { "level": 10, "text": "Operator uncertainty −18 %." },
@@ -521,6 +521,7 @@
   "xp_sources": [
     { "id": "featured_box", "skill": "calibration", "xp": 30, "how": "test the featured box in Ta-Dah" },
     { "id": "count_doors", "skill": "husbandry", "xp": 30, "how": "count the doors at Burrow End" },
+    { "id": "read_dial", "skill": "uncertainty", "xp": 15, "how": "write down a daily dial reading" },
     { "id": "log_urn", "skill": "uncertainty", "xp": 30, "how": "log the tea urn reading on B Shift" },
     { "id": "meet_chicks", "skill": "taming", "xp": 4, "how": "Hen with three chicks  Count them" },
     { "id": "meet_lookout", "skill": "taming", "xp": 5, "how": "Goat on a rock  Say hello" },

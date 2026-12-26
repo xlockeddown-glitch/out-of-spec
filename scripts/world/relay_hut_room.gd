@@ -17,6 +17,7 @@ var _gift: MeshInstance3D
 
 func build(area: WalkArea) -> void:
 	name = "RelayHut"
+	DailyDialProp.put(self, "hut_cold")
 	made(self, "CrawlGroundBoards", _shell)
 	_solid(made(self, "Bunk", _bunk))
 	_solid(made(self, "Notebook", _book))

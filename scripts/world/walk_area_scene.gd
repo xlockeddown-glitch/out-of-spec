@@ -679,6 +679,10 @@ func nearest_target() -> Dictionary:
 	if best == "":
 		best = deposit
 	if best == "":
+		# The book only borrows E where no station or door can use it.
+		var id: String = DailyDials.PLACES.get(area.id, "")
+		if id != "" and _dist(DailyDials.SPOTS[id]) <= REACH_M and DailyDials.is_open(GameState, id):
+			return {"call": DailyDialUI.open_for.bind(self, id), "hint": "[%s] %s" % [Controls.prompt(&"interact"), DailyDials.row(id).prompt]}
 		return cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:

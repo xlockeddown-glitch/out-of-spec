@@ -982,6 +982,10 @@ func verb_target() -> Dictionary:
 			var greet: Dictionary = _meetings.target()
 			if not greet.is_empty():
 				return greet
+		# The dial gives way to everything that wants E, but not to a rover parked beside the post.
+		if beside.is_empty() and DailyDials.is_open(GameState, "camp_glass") and DailyDials.in_reach(GameState, GameState.local_player_id, "camp_glass") and _ping_map_target().is_empty():
+			var glass: Vector3 = _groundfall_camp._called.get_node("DailyDial").global_position
+			return {"at": glass + Vector3.UP * 0.65, "verb": DailyDials.row("camp_glass").prompt, "action": &"interact", "daily_dial": true}
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -3223,6 +3227,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("coffee") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 425: the Ice Point
 		CoffeeTruckUI.open_for(self, str(verb_target()["coffee"]))
+	elif event.is_action_pressed(&"interact") and verb_target().has("daily_dial") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		DailyDialUI.open_for(self, "camp_glass")
 	elif event.is_action_pressed(&"interact") and verb_target().has("groundfall") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 416: the laundry pod, its Air Card, and the camp
 		GroundfallUI.open_for(self)

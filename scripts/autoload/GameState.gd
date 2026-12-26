@@ -51,6 +51,7 @@ signal transfer_changed  # Form T-4: Odalys's transfer request and the night ben
 signal credential_changed  # Form C-1: Sora-7's credential
 signal coffee_book_changed  # The Ice Point's orders book (slice 425)
 signal groundfall_changed  # The laundry pod (slice 416)
+signal dials_changed
 signal sticks_changed  # B Shift (slice 420)
 signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
 signal quiet_changed  # The Quiet House (slice 422)
@@ -816,6 +817,7 @@ var groundfall_state: Dictionary = {}
 var groundfall_stage: String:
 	get:
 		return GroundfallCase.stage_of(self)
+var dial_days: Dictionary = {}
 ## The way down to B Shift (slice 420, SticksCase). Nothing in it is secret.
 var sticks_state: Dictionary = {}
 var sticks_stage: String:
@@ -1931,7 +1933,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"side_state",
 	"umbra_state",  # Slice 560
 	"slotted_spool_fade_pct",
-	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
+	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dial_days", "dug",
 	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -2040,8 +2042,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			if field in SAVED_LATER:
 				continue
 			return "'%s' is missing." % field
-		# put_farm discards damaged substrate entries and recovers the barrel separately.
-		if field in ["substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret", "line_secret"]:
+		# put_farm cleans these fields individually.
+		if field in ["dial_days", "substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret", "line_secret"]:
 			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
@@ -3066,7 +3068,9 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field == "barrel_state":
+		if field == "dial_days":
+			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
+		elif field == "barrel_state":
 			barrel_state = value.duplicate() if well_state.get("stage") == "done" and BarrelCase.problem(value) == "" else {}
 		elif field == "barrel_secret":
 			barrel_secret = {}
@@ -5169,6 +5173,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 		if not player_id in players:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
+			dial_days.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
@@ -5730,6 +5735,7 @@ func update_quests_on_load() -> void:
 	EchoCase.mend(self)
 	BurrowCase.mend(self)
 	SticksCase.mend(self)
+	dial_days = DailyDials.clean(dial_days, [HOST_PLAYER_ID] + guest_ids.values())
 	CurioCase.mend(self)
 	ElevatorCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
@@ -19914,6 +19920,10 @@ func groundfall_answer(question: String, choice: String, ppm: int = 0, step: int
 ## One job on the way to, or in, the B Shift room (slice 420).
 func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return SticksCase.do_step(self, player_id, job, step)
+
+
+func read_dial(id: String, day: int, choice: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DailyDials.answer(self, player_id, id, day, choice)
 
 
 func elevator_call(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
