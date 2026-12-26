@@ -7,13 +7,12 @@ const GOLD := Color("#ffb12e")
 const RED := Color("#ee3446")
 const PINK := Color("#ff9392")
 
-
 static var _coat: ShaderMaterial
 
 
-static func model(kind: String, draw: Callable) -> ArrayMesh:
+static func model(draw: Callable) -> ArrayMesh:
 	if _coat == null:
-		# A little of each colour survives in the dark, leaving noses and eyes dark too.
+		# Keep the moonlit backs brighter than the bellies without washing out the eyes.
 		_coat = ShaderMaterial.new()
 		_coat.shader = Shader.new()
 		_coat.shader.code = """
@@ -21,10 +20,11 @@ shader_type spatial;
 void fragment() {
 	ALBEDO = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
 	ROUGHNESS = 0.9;
-	EMISSION = ALBEDO * 0.11;
+	float up = dot(NORMAL, VIEW_MATRIX[1].xyz);
+	EMISSION = ALBEDO * (0.095 + 0.065 * up);
 }
 """
-	var mesh := RoundKit.made("meeting_" + kind, draw)
+	var mesh := RoundKit.made("meeting_%s" % draw.get_method(), draw)
 	if mesh.surface_get_material(0) != _coat:
 		mesh.surface_set_material(0, _coat)
 	return mesh
@@ -36,14 +36,15 @@ static func _eye(kit: RoundKit, at: Vector3, width: float) -> void:
 
 
 static func hen(kit: RoundKit) -> void:
-	kit.ball(Vector3(7.4, 6.2, 8.4), CREAM, Vector3(0, 4.5, 0.6))
+	# A short back leaves room for the first chick on a tight bend.
+	kit.ball(Vector3(7.3, 6.2, 7.1), CREAM, Vector3(0, 4.5, -0.34))
 	kit.ball(Vector3(6.3, 5.8, 6), Color.FLORAL_WHITE, Vector3(0, 6.6, -2.5))
-	kit.ball(Vector3(3.3, 4.9, 2.3), Color.FLORAL_WHITE, Vector3(0, 6.4, 4.3), Vector3(32, 0, 0), 8)
+	kit.ball(Vector3(2.9, 4.4, 2.2), Color.FLORAL_WHITE, Vector3(0, 6.35, 2.58), Vector3(24, 0, 0), 8)
 	for s: int in [-1, 1]:
-		kit.ball(Vector3(1.9, 3.8, 5), Color("#ffdda0"), Vector3(3.1 * s, 4.6, 0.9), Vector3(-18, 0, 0), 8)
+		kit.ball(Vector3(1.9, 3.8, 5), Color("#ffdda0"), Vector3(3.1 * s, 4.6, -0.14), Vector3(-18, 0, 0), 8)
 		kit.rod(Vector3(s * 1.5, 0.6, 0), Vector3(s * 1.5, 2.6, 0), 0.43, GOLD, 5)
 		kit.ball(Vector3(1.8, 1.2, 2.8), GOLD, Vector3(s * 1.5, 0.6, -0.55), Vector3.ZERO, 6)
-		_eye(kit, Vector3(s * 1.58, 7.1, -4.91), 1.17)
+		_eye(kit, Vector3(s * 1.58, 7.1, -4.91), 1.29)
 	for i: int in [-1, 0, 1]:
 		kit.ball(Vector3(1.6, 2.6, 1.9), RED, Vector3(0, 9.7 - absi(i) * 0.45, -2.4 + i * 1.3), Vector3(i * 24, 0, 0), 6)
 	kit.ball(Vector3(1.35, 2.1, 1.1), RED, Vector3(0, 5.4, -5.1), Vector3.ZERO, 6)
@@ -99,7 +100,7 @@ static func sleepers(kit: RoundKit) -> void:
 
 
 static func _head(kit: RoundKit, at: Vector3, asleep: bool) -> void:
-	kit.frame = RoundKit.pose(at)
+	kit.frame = RoundKit.pose(at, Vector3.RIGHT * 12 if asleep else Vector3.ZERO)
 	kit.ball(Vector3(8.5, 7.4, 7.5), Color.FLORAL_WHITE, Vector3.ZERO, Vector3.ZERO, 14)
 	for s: int in [-1, 1]:
 		kit.tube([Vector3(s * 1.95, 2.4, 0), Vector3(s * 2.3, 4.3, 0.25),

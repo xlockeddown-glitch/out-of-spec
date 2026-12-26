@@ -19,7 +19,7 @@ func _ready() -> void:
 	var shade := StandardMaterial3D.new()
 	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shade.albedo_color = Color(0, 0, 0, 0.55)
+	shade.albedo_color = Color(0, 0, 0, 0.65)
 	shade.albedo_texture = CuteLook._blob_texture()
 	shade.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	plane.material = shade
@@ -54,15 +54,15 @@ func _layout() -> void:
 		total += spec.count
 		var birds: bool = m.kind == "chicks"
 		var kind: String = "sleepers" if m.kind == "sleepers" else spec.animal
-		var mesh: ArrayMesh = Models.model(kind, Callable(Models, kind))
+		var mesh: ArrayMesh = Models.model(Callable(Models, kind))
 		var drawing := _batch(self, mesh, 1 if birds else spec.count)
 		if birds:
-			m.chicks = _batch(drawing, Models.model("chick", Models.chick), spec.count - 1)
+			m.chicks = _batch(drawing, Models.model(Models.chick), spec.count - 1)
 		drawing.visible = false
 		m.node = drawing
 		m.poses = []
 		m.size = GameState.animal_group("dome_" + spec.animal).model_scale
-		m.patch_radius = {"goat": 6.3, "hen": 5.0, "rabbit": 6.7}[spec.animal]
+		m.patch_radius = {"goat": 7.4, "hen": 6.0, "rabbit": 8.1}[spec.animal]
 		m.shown = float(spec.night == GameState.forage_night())
 		m.wait = 0.0
 		if m.kind in ["lookout", "far_hen"]:
@@ -78,16 +78,19 @@ static func _rock(kit: RoundKit, kind: String) -> void:
 	var tint := Color("#da9361") if kind == "far_hen" else Color("#90829c")
 	# Leave a level crown wide enough for the hooves in any direction.
 	var rows: Array[PackedVector3Array] = []
-	for step: Vector2 in [Vector2(1, -0.15), Vector2(1.04, 0.06), Vector2(0.96, 0.17),
+	var phase := 1.7 if kind == "lookout" else 0.0
+	for step: Vector2 in [Vector2(0.92, -0.15), Vector2(1.04, 0.05), Vector2(0.97, 0.2),
 			Vector2(0.82, 0.29), Vector2(0.62, STONE_HEIGHT), Vector2(0, STONE_HEIGHT)]:
 		var row := PackedVector3Array()
-		for i: int in 14:
-			var angle := i * TAU / 14
-			var reach := step.x * (1 + 0.075 * sin(angle * 3) + 0.055 * cos(angle * 5))
-			row.append(Vector3(cos(angle) * reach, step.y, sin(angle) * reach * 0.91))
+		for i: int in 18:
+			var angle := i * TAU / 18
+			var reach := step.x * (1 + 0.11 * sin(angle * 3 + phase) + 0.05 * cos(angle * 5))
+			var bump := 0.06 * sin(angle * 2 + phase) if step.x > 0.7 else 0.0
+			row.append(Vector3(cos(angle) * reach, step.y + bump, sin(angle) * reach * 0.94))
 		rows.append(row)
-	var base := tint.darkened(0.19)
-	kit.skin(rows, [base, base, tint, tint, tint])
+	var base := tint.darkened(0.28)
+	kit.skin(rows, [base, base, tint.darkened(0.09), tint, tint])
+	kit.ball(Vector3(0.5, 0.39, 0.57), tint, Vector3(0.88, 0.02, 0.33), Vector3.ZERO, 8)
 
 
 func _cover() -> void:
@@ -271,7 +274,7 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 		m.poses.append(transform_at)
 		# Only the stone raises the shadow. Feet can hop above it.
 		var chick: bool = m.kind == "chicks" and i > 0
-		var radius: float = 7.4 if chick else m.patch_radius
+		var radius: float = 8.5 if chick else m.patch_radius
 		if m.has("stone") and home.distance_to(at) < 0.65 * m.shown:
 			ground.y += STONE_HEIGHT * m.shown
 		ground.y += CuteLook.BLOB_LIFT_M
