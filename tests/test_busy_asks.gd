@@ -30,7 +30,7 @@ static func left(farm: Farm, id: String, who: String = HOST) -> int:
 
 
 func test_nine_phone_asks() -> String:
-	var pay: Array[int] = [40, 40, 40, 40, 40, 50, 30, 30, 30]
+	var pay: Array[int] = [40, 40, 40, 40, 40, 50, 30, 30, 60]
 	var need: Array[int] = [2, 1, 1, 5, 3, 2, 1, 1, 1]
 	var targets: Array[int] = [2, 1, 1, 3, 2, 1, 1, 1, 1]
 	var counters: Array[String] = ["meet_*", "meet_night_rabbits", "meet_mine_hen", "forage_*", "forage_pebble", "forage_frost", "count_doors", "log_urn", "featured_box"]

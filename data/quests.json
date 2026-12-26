@@ -458,10 +458,10 @@
       "offer": { "when": "job_open", "job": "featured_box" },
       "offer_line": "npcs/tibby/quests/daily_tibby_box_offer",
       "steps": [
-        { "id": "box", "text": "Test today's featured box in Ta-Dah.",
+        { "id": "box", "text": "Fly to Hullabaloo and test today's featured box in Ta-Dah.",
           "check": "counter", "counter": "featured_box", "whose": "farm" }
       ],
-      "rewards": { "credits": 30, "xp_certificate": 25, "phone": "npcs/tibby/quests/daily_tibby_box_done" }
+      "rewards": { "credits": 60, "xp_certificate": 25, "phone": "npcs/tibby/quests/daily_tibby_box_done" }
     },
     {
       "id": "missing_blocks", "kind": "personal", "giver": "orin", "title": "The Missing Blocks", "scope": "player",
