@@ -98,12 +98,13 @@ func shows_meter() -> bool:
 	return is_tapping() or (_reading_s > 0.0 and not carries)
 
 
-func advance(model: WalkerModel, delta: float) -> void:
+func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	var speed: float = model.speed_mps
 	var moving: bool = speed >= MOVING_MPS
 	var share: float = 1.0 - exp(-EASE_PER_S * delta)
 	_time += delta
-	_still_s = 0.0 if moving else _still_s + delta
+	# No idle meter tap while waiting at the hatch. Actual readings still take priority.
+	_still_s = 0.0 if moving or drinking else _still_s + delta
 	_reading_s = 0.0 if moving else maxf(_reading_s - delta, 0.0)
 	_gait = move_toward(lerpf(_gait, 1.0 if moving else 0.0, share), 1.0 if moving else 0.0, delta * 0.5)
 	if moving:

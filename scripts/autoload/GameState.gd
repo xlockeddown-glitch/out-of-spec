@@ -1637,6 +1637,9 @@ func coffee_buy(player_id: String = "") -> String:
 	if credits < price:
 		return CoffeeOrders.say("poor")
 	add_credits(-price)
+	var walkers: Node = _walkers()
+	if walkers != null and walkers.has_method(&"coffee_paid"):
+		walkers.coffee_paid(who)
 	return ""
 
 

@@ -81,6 +81,7 @@ var _name_tag: NameTag = null
 var _seen_close: bool = false
 var _carrier: String
 var _fuel_can: Node3D
+var _cup: Node3D
 var _motion := WalkerMotion.new()
 ## Joints of the figure: the head turns on the neck, and the pack rocks on the shoulders with a
 ## wrench loose in its holster.
@@ -171,6 +172,8 @@ func _build_cute() -> void:
 func _refresh_can() -> void:
 	var carried: bool = not _seated and GameState.fuel_can_in_hand(_carrier) > 0.0
 	_motion.carries = carried
+	if carried or _seated:
+		_drop_cup()
 	if carried and _fuel_can == null:
 		_fuel_can = RoverFuel.make_can()
 		# Turn the narrow edge towards the leg and put the handle in the glove.
@@ -209,8 +212,58 @@ func _process(delta: float) -> void:
 	if _seated or (is_inside_tree() and not is_visible_in_tree()):
 		return
 	if read_one:
+		_drop_cup()
 		_motion.read()
-	_motion.advance(self, delta)
+	var drinking: bool = _carrier != "" and CoopWalkers.has_coffee(_carrier)
+	_motion.advance(self, delta, drinking)
+	if drinking or (_cup != null and _cup.visible):
+		_show_coffee(Time.get_ticks_msec())
+
+
+func _exit_tree() -> void:
+	if _carrier != "":
+		_drop_cup()
+
+
+func _drop_cup() -> void:
+	CoopWalkers.drop_cup(_carrier)
+	_put_away_cup()
+
+
+func _put_away_cup() -> void:
+	if _cup != null and _cup.visible:
+		_cup.hide()
+		_arms[1].position = _shoulder(1) + _upper_from_ground()
+
+
+func _show_coffee(now: int) -> void:
+	if _motion.carries or _motion.shows_meter() or _seated:
+		_drop_cup()
+		return
+	if _carrier == GameState.local_player_id and is_visible_in_tree() and not get_tree().has_group(CoffeeTruckUI.GROUP):
+		CoopWalkers.coffee_ready(_carrier)
+	var age: int = CoopWalkers.cup_age(_carrier, now)
+	if age < 0:
+		_put_away_cup()
+		return
+	if _cup == null:
+		var scene := load(CuteLook.model_path(CoffeeTruckView.CUP_MODEL)) as PackedScene
+		_cup = scene.instantiate() as Node3D
+		_hands[1].add_child(_cup)
+	_cup.show()
+	# Three lifts with a pause at the chin and a longer rest at the bottom.
+	var phase: float = fmod(3.0 * age / CoopWalkers.CUP_MS, 1.0)
+	var lift: float = 0.0 if GameSettings.reduced_effects() else smoothstep(0.08, 0.42, phase) * (1.0 - smoothstep(0.57, 0.91, phase))
+	pose_head(Vector3(0.15 * lift, 0.0, 0.0))
+	# Lower the shoulder to clear even a coat sleeve under the respirator.
+	var hood: bool = _parts[Loadout.HEAD] == &"canyon_respirator_hood"
+	_arms[1].position = _shoulder(1) + _upper_from_ground() + Vector3(0.015, -0.09, 0.0)
+	pose_arm(1, 0.32 + 0.63 * lift, 0.0, 0.83 + (0.30 if hood else 0.48) * lift, 0.0)
+	# Keep the rim ahead of the glove. Turn the cup's bent straw toward the chin.
+	var upright: Basis = (_arms[1].basis * _elbows[1].basis).inverse()
+	var grip := Vector3(-0.069, -0.046, -0.066) if hood else Vector3(-0.075, -0.088, -0.098)
+	var tilt := Basis(Vector3.RIGHT, (0.017 if hood else 0.28) * lift) * Basis(Vector3.UP, -PI if hood else -2.75)
+	_cup.transform = Transform3D(upright * tilt * 0.042, upright * grip)
 
 
 ## Turns leg `side` (0 left, 1 right) about its hip, forward for a positive angle, with the
@@ -275,6 +328,8 @@ func pose_eyes(shut: bool) -> void:
 
 ## Shows the meter in the left hand, upright however far the hand is raised.
 func show_meter(on: bool) -> void:
+	if on and _carrier != "":
+		_drop_cup()
 	if on and _meter == null:
 		_meter = OperatorArt.made("meter")
 		_hands[0].add_child(_meter)
