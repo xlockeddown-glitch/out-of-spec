@@ -17041,7 +17041,8 @@ func place_decor(piece_id: String, cell: Vector3i, rot: int, player_id: String =
 	_take_decor_stock(piece_id)
 	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": stored_rot, "floor": floor_idx, "by": _player(player_id), "extra": {} }
 	(house_state["pieces"] as Array).append(entry)
-	_award_house_xp(entry, player_id, int(check["level"]))
+	if piece_id != Forage.FRIDGE:
+		_award_house_xp(entry, player_id, int(check["level"]))
 	house_changed.emit()
 	return ""
 

@@ -240,7 +240,7 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 			return "Glowing forage."
 	if not view._groups.has("star") or view._groups.star.visible_instance_count != 2:
 		return "The stars need their own drawing."
-	if draws != 8 or triangles - extra >= 8000 or extra >= 2200 or view.is_processing():
+	if draws != 8 or triangles >= 8000 or extra >= 2200 or view.is_processing():
 		return "Forage cost %d draws and %d triangles or has a process loop." % [draws, triangles]
 	print("  Forage at dusk uses %d draws and %d triangles." % [draws, triangles])
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 5.0)

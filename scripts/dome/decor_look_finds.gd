@@ -91,16 +91,16 @@ static func build(piece_id: String, root: Node3D, shapes: DecorLook.Shapes, _ext
 static func _fridge(shapes: DecorLook.Shapes) -> void:
 	var mint := Color("#b1edc8")
 	var cream := Color("#fff7d4")
-	shapes.box(Vector3(0, 0, 0.09), Vector3(0.68, 1, 0.18), mint)
+	shapes.box(Vector3(0, 0, 0.09), Vector3(0.5, 1, 0.18), mint)
 	for side: int in [-1, 1]:
-		shapes.rod(Vector3(0.34 * side, 0, 0.09), 0.09, 1, mint)
-		shapes.rod(Vector3(0, 0.5 * side, 0.09), 0.09, 0.68, mint, Basis(Vector3.BACK, PI / 2))
+		shapes.rod(Vector3(0.25 * side, 0, 0.09), 0.09, 1, mint)
+		shapes.rod(Vector3(0, 0.5 * side, 0.09), 0.09, 0.5, mint, Basis(Vector3.BACK, PI / 2))
 		for end: int in [-1, 1]:
-			shapes.ball(Vector3(0.34 * side, 0.5 * end, 0.09), Vector3.ONE * 0.18, mint)
-	shapes.ball(Vector3(-0.31, 0.06, 0.2), Vector3(0.1, 0.45, 0.13), cream)
+			shapes.ball(Vector3(0.25 * side, 0.5 * end, 0.09), Vector3.ONE * 0.18, mint)
+	shapes.ball(Vector3(-0.24, 0.06, 0.2), Vector3(0.1, 0.45, 0.13), cream)
 	for i: int in 3:
-		var at := Vector3(-0.1 + i * 0.16, [0.23, -0.18, 0.12][i], 0.19)
-		shapes.box(at, Vector3(0.24, 0.32, 0.03), cream, Basis(Vector3.BACK, 0.25 - i * 0.28))
+		var at := Vector3(-0.07 + i * 0.12, [0.23, -0.18, 0.12][i], 0.19)
+		shapes.box(at, Vector3(0.19, 0.29, 0.03), cream, Basis(Vector3.BACK, 0.25 - i * 0.28))
 		shapes.ball(at + Vector3(0, 0.1, 0.04), Vector3(0.11, 0.11, 0.08), [Color("#c24576"), Color("#4183be"), Color("#ffdc62")][i])
 
 

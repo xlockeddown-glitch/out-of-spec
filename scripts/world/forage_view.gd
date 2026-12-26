@@ -137,11 +137,11 @@ static func _draw_piece(kit: RoundKit, shape: String) -> void:
 			kit.ball(Vector3(0.33, 0.29, 0.33), cream, Vector3.UP * 0.39, Vector3.ZERO, 8)
 		"tin":
 			var steel := Color("#b2ebfd")
-			var red := Color("#ff594d")
+			var red := Color("#ff5950")
 			kit.lathe([Vector2.ZERO, Vector2(0.43, 0), Vector2(0.46, 0.09), Vector2(0.41, 0.15),
 				Vector2(0.39, 0.38), Vector2(0.45, 0.44), Vector2(0.42, 0.49), Vector2(0.36, 0.49), Vector2(0, 0.39)],
 				[steel, steel, red, cream, red, steel, steel, Color("#413964")], Vector3.ZERO, Vector3.ZERO, 12)
-			kit.ball(Vector3(0.84, 0.12, 0.82), steel, Vector3(0, 0.72, -0.09), Vector3(-39, 0, 0), 10)
+			kit.ball(Vector3(0.84, 0.12, 0.82), steel, Vector3(0.09, 0.75, -0.04), Vector3(-42, -68, 0), 10)
 		"list":
 			kit.box(Vector3(0.76, 0.14, 0.84), cream, Vector3(0, 0.1, 0.04), Vector3.ZERO, 0.09)
 			kit.can(0.13, 0.13, 0.76, cream, Vector3(-0.38, 0.19, -0.33), Vector3(0, 0, -90), 8)
@@ -151,12 +151,14 @@ static func _draw_piece(kit: RoundKit, shape: String) -> void:
 		"star":
 			# Plump tips and a pale rim in one unlit surface, even in deep shade.
 			var rows: Array[PackedVector3Array] = []
-			for step: Vector2 in [Vector2.ZERO, Vector2(1, 0.09), Vector2(0.95, 0.22), Vector2(0.73, 0.35), Vector2(0, 0.43)]:
+			for step: Vector2 in [Vector2(0, -0.12), Vector2(1, 0.03), Vector2(0.94, 0.13), Vector2(0.76, 0.23), Vector2(0, 0.31)]:
 				var row := PackedVector3Array()
-				for i: int in 15:
-					var angle: float = (i - 0.5) * TAU / 15.0
-					var r: float = step.x * (0.27 if i % 3 == 2 else 0.53)
-					row.append(Vector3(sin(angle) * r, step.y, -cos(angle) * r))
+				for tip: int in 5:
+					# A rounded point, then the hollow before the next one.
+					for edge: Vector2 in [Vector2(-10, 0.46), Vector2(0, 0.53), Vector2(10, 0.46), Vector2(36, 0.24)]:
+						var angle: float = deg_to_rad(tip * 72 - 45 + edge.x)
+						var r: float = step.x * edge.y
+						row.append(Vector3(sin(angle) * r, step.y, -cos(angle) * r))
 				rows.append(row)
-			kit.skin(rows, [Color("#f18929"), Color("#ffaf2b"), Color("#ffd339"), Color("#ffe972")], true, RoundKit.GLOW)
-			kit.ring(0.59, 0.043, cream, Vector3.UP * 0.045, Vector3.ZERO, 16, RoundKit.GLOW)
+			kit.skin(rows, [Color("#f18929"), Color("#f99718"), Color("#ffc32a"), Color("#ffda52")], true, RoundKit.GLOW)
+			kit.ring(0.605, 0.032, Color("#e5d3ac"), Vector3.UP * 0.045, Vector3.ZERO, 16, RoundKit.GLOW)

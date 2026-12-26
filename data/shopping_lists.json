@@ -1,5 +1,5 @@
 {
-  "_note": "[PLACEHOLDER] Card wording for List N of 16 and the close prompt.",
+  "_note": "[PLACEHOLDER] Card counter, Esc close prompt and skill hints for the three new finds.",
   "lists": [
     { "id": "bread", "title": "The Usual", "text": "Bread. Bread. The other bread. Butter, in case of bread." },
     { "id": "ladder", "title": "Hardware", "text": "Longer ladder. Shorter ceiling. Whichever is cheaper." },

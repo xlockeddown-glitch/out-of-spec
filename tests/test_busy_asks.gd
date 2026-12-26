@@ -57,21 +57,22 @@ func test_nine_phone_asks() -> String:
 func test_ground_counts_cover_and_night() -> String:
 	return Ground.new()._with_farm(func(farm: Farm, finds: Array[Dictionary]) -> String:
 		var visits: Array[Dictionary] = Meetings.for_day(farm.world_seed, 3)
-		if left(farm, WILD) != 6 or left(farm, NIGHT) != 2 or left(farm, POCKETS) != 15 or left(farm, PEBBLE) != 8 or left(farm, FROST) != 4:
+		if left(farm, WILD) != 6 or left(farm, NIGHT) != 2 or left(farm, POCKETS) != 18 or left(farm, PEBBLE) != 8 or left(farm, FROST) != 4:
 			return "A night or cave kind counted by day, or a named kind was missed."
 		farm.structures[Terrain.cell_at(visits[0].at)] = {"kind": "shed", "rot": 0}
 		farm.structures[Terrain.cell_at(finds[0].at)] = {"kind": "shed", "rot": 0}
-		if left(farm, WILD) != 5 or left(farm, POCKETS) != 14:
+		if left(farm, WILD) != 5 or left(farm, POCKETS) != 17:
 			return "Counted a visit or a find under a shed."
 		farm.structures.clear()
-		for i: int in 15:
+		finds = finds.filter(func(find: Dictionary) -> bool: return find.kind != "list" and not Forage.KINDS[find.kind].night)
+		for i: int in 18:
 			if i < 6:
 				_stand(farm, HOST, visits[i].at)
 				farm.meet_animal(visits[i].id, 3, HOST)
 				if left(farm, WILD) != 5 - i or left(farm, WILD, "player_2") != 6:
 					return "Visit %d must count for the visitor alone." % (i + 1)
 			_stand(farm, HOST, finds[i].at)
-			if farm.take_forage(finds[i].id, 3, HOST) != "" or left(farm, POCKETS, "player_2") != 14 - i:
+			if farm.take_forage(finds[i].id, 3, HOST) != "" or left(farm, POCKETS, "player_2") != 17 - i:
 				return "Find %d must be gone for everyone." % (i + 1)
 		if left(farm, NIGHT) != 2 or left(farm, FROST) != 4 or left(farm, PEBBLE) != 0:
 			return "Only the night kinds should be left."
@@ -281,8 +282,8 @@ func test_the_last_night_of_the_day_is_over_at_dawn() -> String:
 		var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
 		var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
 		# Hour, then what is left of: the wild visit, night rabbits, frost, pockets, pebbles.
-		var rows: Array = [[12.0, 6, 2, 4, 15, 8], [dusk + 1.0, 6, 2, 4, 15, 8], [1.0, 6, 2, 4, 15, 8], [dawn - 0.1, 6, 2, 4, 15, 8],
-			[dawn + 0.1, 6, 0, 0, 15, 8], [5.0, 6, 0, 0, 15, 8], [5.9, 6, 0, 0, 15, 8]]
+		var rows: Array = [[12.0, 6, 2, 4, 18, 8], [dusk + 1.0, 6, 2, 4, 18, 8], [1.0, 6, 2, 4, 18, 8], [dawn - 0.1, 6, 2, 4, 18, 8],
+			[dawn + 0.1, 6, 0, 0, 18, 8], [5.0, 6, 0, 0, 18, 8], [5.9, 6, 0, 0, 18, 8]]
 		for row: Array in rows:
 			_at_hour(3, row[0])
 			var got: Array[int] = [left(farm, WILD), left(farm, NIGHT), left(farm, FROST), left(farm, POCKETS), left(farm, PEBBLE)]
