@@ -70,6 +70,12 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Mrs. Bell | The hotel's Mexican Redknee tarantula, about 20 (slice 540) [PLACEHOLDER] | A real tarantula: wears nothing, does no tricks |
 | Odile Brack | Lifeguard of Pucker Lake, 61 (slices 480 to 491) | Broad shoulders, faded red jacket, white bathing cap, whistle, binoculars; calm, watchful, dry; talks as if the beach were full; certified by post and can't swim (hinted); she/her |
 | The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) | Pearly, round, serious; patrols the south shore and speaks in bubbles |
+| Edda Fairweather | Keeps Roz's gauge book at the Marmalade Patch | Tips her own wax into the tank to make the books come out right. |
+| Tallulah Pym | Painter | Carries a brush and a pot of paint, with another brush behind her ear. |
+| Winifred Threlkeld | Mail pilot, 74, Philippa's sister | Has six minutes to spare over the Quiet House. The moustache on the photograph is Philippa's work. |
+| Odalys Brandt | BNH Dispatch | Every message BNH sends you goes through her desk first. Even the recovery bill ends “Warmly, Dispatch.” |
+| Fennimore “Fizz” Aldous | Sells gadgets in boxes he designs | Wears nine different hats in nine of the ten customer photographs. |
+| Ottoline “Otto” Marsh-Yeboah | Retired metrologist at the Prove-It Bench | “I have retired from paperwork. The boxes have yet to hear.” |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 
@@ -112,6 +118,44 @@ Nana Bea was met in person in the singing cave (slice 462) [PLACEHOLDER]. The ca
 **The Upshaw Elevator** (slices 531 to 543) [PLACEHOLDER] climbs very slowly from a lobby at Valles past five floors. Merritt Upshaw keeps the lobby and the car; Aurelia and Leopold Penhallow keep the hotel on Floor 2, and are one friendship, Aurelia's. Merritt knows that there is one more stop and has never gone up to it; nothing hints at it before the stage "counted", when she only says "not yet", and she tells of it from "top" on. The Penhallows believe that their hotel is the summit; that it is halfway, with people above it, is said only from "agreed" on, and Leopold had wondered. Their everyday lines never speak of Mrs. Bell, who lies on her back in a molt: only the quests tell that. Constance Upshaw, Merritt's mother, built the elevator and died nineteen years ago of an ordinary illness; she is named only from "top" on.
 
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
+
+## Side quests
+
+All the asterisks in Ta-Dah lead to **the Footnotes**, the field beside the town. Asterisk goes there too.
+
+**The zip line** runs from beside the tower in the Footnotes down to the pad. Otto checked it three times.
+
+**The Test Yard** is behind The Maybe's shed, through the side door. Everything The Maybe built was tried out here first.
+
+**The Airing Cupboard** is the hollow behind the crack in the hill by the Groundfall camp. Four of its gaps are drafts and one is a lung.
+
+**The Deep Lockers** are down a ladder in B Shift. Somebody tucked a blanket round the cold boiler.
+
+**The winter garden** opens off the Quiet House lounge. Under the glass roof the sun tells the time on a brass line.
+
+**The Lower Gallery** is under the singing cave. There are nine hiding places and a slide out.
+
+**Old Number Nought** is under the Marmalade Patch. The chalk tally counts 214 cheeses and no barrels of oil.
+
+In **the Frost Flats**, **the white walk** starts through the snow bank. A pair of mittens marks the way to **the relay hut**, one on each cairn.
+
+| Quest | Who asks | What stays |
+|---|---|---|
+| Twelve Hundred Tall | Bunting | The tower gives its units, in paint or on a footnote, and the zip line is open. |
+| The Goat Ate the Small Print | Pru | Asterisk is back in her pen and all three claims have their footnotes back. |
+| Nine Out of Ten | Otto | A new poster takes the place of the ten photographs at Fizz's stand. |
+| A Small Cloud Follows You Home | Tibby | Two white clouds live over the yard, or one moves to the dome. |
+| The Tray That Stood Still | Tibby | The tray turns once a minute. The tea stays in the cups. |
+| Soup for a Spider | Tibby | A web in the Test Yard says “OK”. |
+| The Hill Breathes | Ferro | A plate in the Airing Cupboard says “ROOM FOR MORE”. |
+| Gerald's Thirty | Posy | A wall of peas, or a wall with a gap and a supper photo at camp. |
+| Eight Months Late | Wendell | B Shift keeps two clocks, one for SHIFT and one for BIRTHDAYS. |
+| Seven Watches | Philippa | The hall clock is right, or four minutes slow with a card under it. |
+| Colder, Said the Robot | Pim | Pim goes on hiding in the gallery, behind a different curtain each day. |
+| Nana Says It's in Tune | Nana Bea | All eight tubes agree and play the cave its goodnight tune. |
+| The Well That Wandered | Roz | A jar of wax and boots by Chet's sign, or a new number painted on the well. |
+| The Honest Dipstick | Roz | Edda sits with her new stick. The numbers are unevenly spaced. |
+| Soup for Two | Chet | Chet keeps the bread, the lemon or the good spoons in the hut. |
 
 ## Status palette
 
