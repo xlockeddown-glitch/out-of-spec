@@ -34,7 +34,16 @@ func _visit(id: String, path: String, check: Callable) -> String:
 	var tools := Cup.new()
 	var scene: WalkAreaScene = tools._visit(id)
 	var room: Node3D = scene._root.get_node(path)
-	var why: String = tools._cost(scene._root if id == NumberNought.ID else scene, 60000, 4)
+	var cellar: bool = id == NumberNought.ID
+	var root: Node = scene._root if cellar else scene
+	var why: String = tools._cost(root, 60000, 4 if cellar else 3)
+	var draws: int = 0
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		draws += part.mesh.get_surface_count()
+	for batch: MultiMeshInstance3D in root.find_children("*", "MultiMeshInstance3D", true, false):
+		draws += batch.multimesh.mesh.get_surface_count()
+	if draws > (3 if cellar else 99):
+		why += "Too many surfaces in %s." % id
 	why += check.call(room, scene.camera.global_basis.z)
 	var drawn: Array = _drawn(room)
 	scene.free()
@@ -74,8 +83,18 @@ func _forms(room: Node3D, names: Array[String]) -> String:
 
 
 func _cellar(room: Node3D, _eye: Vector3) -> String:
-	if not is_equal_approx(room.get_node("Mark").position.distance_to(room.get_node("Tip").position), 8.10):
+	var mark: Vector3 = room.get_node("Mark").position
+	var tip: Vector3 = room.get_node("Tip").position
+	if not is_equal_approx(mark.distance_to(tip), 8.10):
 		return "The brass mark and drill tip moved."
+	var tape_found: bool = false
+	for child: Node in room.get_parent().get_children():
+		if child is MeshInstance3D:
+			var bounds: AABB = child.transform * child.mesh.get_aabb()
+			if bounds.get_center().is_equal_approx(mark.lerp(tip, 0.5) + Vector3.UP * 0.06) and is_equal_approx(bounds.size.x, 8.10):
+				tape_found = true
+	if not tape_found:
+		return "The tape must reach from the mark to the tip."
 	var shelf: Vector3 = room.get_node("Shelf").position
 	var arrays: Array = room.get_node("Solid").mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -104,6 +123,12 @@ func _cellar(room: Node3D, _eye: Vector3) -> String:
 			return "New obstruction on the cellar floor at %s." % p
 	if rings.size() != 28:
 		return "Expected two ends on each of fourteen stripes."
+	for stripe: int in 14:
+		var bottom: int = 305 + stripe * 160
+		var tint: Color = Art.STEEL if stripe & 1 else Art.INK
+		for end: int in [bottom, bottom + 190]:
+			if not rings.has(end) or rings[end].to_html() != tint.to_html():
+				return "The measuring rod lost its alternating bands."
 	var kinds: Dictionary = {}
 	for counts: Dictionary in rinds.values():
 		kinds[counts.find_key(counts.values().max())] = true
@@ -156,12 +181,15 @@ func _walk(room: Node3D, eye: Vector3) -> String:
 	var posts: Array[Vector3] = []
 	var feet: Array[Vector3] = []
 	var caps: Array[Vector3] = []
+	var knots: Array[Vector3] = []
 	var stone: int = 0
 	var ice: int = 0
 	var bank: int = 0
 	for i: int in points.size():
 		var p: Vector3 = points[i]
 		var tint: String = paint[i].to_html()
+		if tint == AiringCupboardProps.SOCK.to_html() and p.y > 0.94:
+			knots.append(p)
 		if tint == WhiteWalkRoom.SNOW.to_html():
 			if p.y > 1.06:
 				caps.append(p)
@@ -192,6 +220,8 @@ func _walk(room: Node3D, eye: Vector3) -> String:
 			posts.append(post)
 			if not _near(caps, post, 0.1) or not _near(feet, post, 0.87):
 				return "No snow cap or drift at %s." % post
+			if not _near(knots, post, 0.15):
+				return "The rope needs a knot at %s." % post
 	for p: Vector3 in points:
 		var floor_at := Vector3(p.x, 0, p.z)
 		var distance: float = INF
