@@ -12,6 +12,9 @@ const SNOW := Color("#eef5fa")
 const WARM := Color("#ffcf87")
 
 
+var _chet: NpcFigure
+var _gift: MeshInstance3D
+
 func build(area: WalkArea) -> void:
 	name = "RelayHut"
 	made(self, "CrawlGroundBoards", _shell)
@@ -34,6 +37,8 @@ func build(area: WalkArea) -> void:
 	lamp.omni_range = 8
 	lamp.light_energy = 1.55
 	add_child(lamp)
+	GameState.side_changed.connect(_supper)
+	_supper()
 
 
 static func _shell(st: SurfaceTool) -> void:
@@ -129,10 +134,6 @@ static func _shelf(st: SurfaceTool) -> void:
 		var h: float = 0.38 + 0.072 * i
 		lump(st, Vector3(-4.81, 1.406 + h * 0.5, -0.28 + 0.142 * i), Vector3(0.32, h, 0.135), [SOCK, PALE, WALL][i], 0.39)
 		lump(st, Vector3(-4.656, 1.51, -0.28 + 0.142 * i), Vector3(0.024, 0.064, 0.108), WARM)
-	for i: int in 2:
-		var at := Vector3(-4.85, 1.53 + i * 0.126, 0.72)
-		Snow.puff(st, at, Vector3(0.42, 0.29, 0.42), STEEL if i else DARK)
-		Snow.puff(st, at + Vector3.UP * 0.067, Vector3(0.46, 0.085, 0.46), SNOW)
 
 
 static func _table(st: SurfaceTool, at: Vector3) -> void:
@@ -145,3 +146,55 @@ static func _table(st: SurfaceTool, at: Vector3) -> void:
 			Snow.puff(st, joint + Vector3.DOWN * 0.13, Vector3(0.261, 0.154, 0.261), CORD)
 	lump(st, at + Vector3.UP * 0.773, Vector3(1.45, 0.155, 1.31), WOOD, 0.92)
 	lump(st, at + Vector3.UP * 0.86, Vector3(1.62, 0.23, 1.49), CORD, 0.88)
+
+
+func _supper() -> void:
+	var row: Dictionary = GameState.side_state[SupperQuest.ID]
+	var here: bool = row.stage not in ["", "home"]
+	if here and not _chet:
+		_chet = NpcFigure.make("chet")
+		_chet.name = "Chet"
+		_chet.position = Vector3(-1.15, 0, 0.27)
+		_chet.rotation.y = -2.2
+		add_child(_chet)
+		ClaimPatch.solid(_chet, Vector3(0.55, 1.4, 0.55))
+		made(self, "SoupBowls", _bowls)
+	if _chet:
+		_chet.visible = here
+		_chet.get_node("Solid").collision_layer = 1 if here else 0
+		get_node("SoupBowls").visible = here
+	var pick: String = row.pick if row.stage in ["eaten", "home"] else ""
+	if _gift and _gift.name != "Supper_" + pick:
+		_gift.free()
+		_gift = null
+	if pick and not _gift:
+		_gift = made(self, "Supper_" + pick, _present.bind(pick))
+
+
+static func _bowls(st: SurfaceTool) -> void:
+	for side: int in [-1, 1]:
+		var at := Vector3(0.39 * side, 1.065, 0.56)
+		Snow.puff(st, at, Vector3(0.43, 0.26, 0.43), SNOW)
+		Snow.puff(st, at + Vector3.UP * 0.085, Vector3(0.39, 0.08, 0.39), Color("#f59338"))
+
+
+static func _present(st: SurfaceTool, pick: String) -> void:
+	var at := Vector3(-4.77, 1.62, 0.53)
+	match pick:
+		"bread":
+			lump(st, at, Vector3(0.54, 0.47, 0.76), Color("#cf7939"), 0.95)
+			for i: int in range(-1, 2):
+				lump(st, at + Vector3(0.05, 0.208 - 0.035 * absi(i), i * 0.17), Vector3(0.31, 0.066, 0.068), WARM, 0.9, Basis(Vector3.UP, 0.34))
+		"lemon":
+			var yellow := Color("#ffdc28")
+			lump(st, at, Vector3(0.45, 0.45, 0.61), yellow, 1)
+			for end: int in [-1, 1]:
+				Snow.puff(st, at + Vector3.BACK * end * 0.29, Vector3.ONE * 0.12, yellow)
+			lump(st, at + Vector3(0.05, 0.22, -0.14), Vector3(0.21, 0.085, 0.34), Color("#66ad41"), 1, Basis(Vector3.RIGHT, -0.52))
+		"spoons":
+			for z: float in [0.38, 0.8]:
+				var hook := Vector3(-4.54, 1.32, z)
+				Snow.puff(st, hook, Vector3.ONE * 0.14, WARM)
+				lump(st, hook + Vector3.DOWN * 0.28, Vector3(0.08, 0.62, 0.09), SNOW)
+				lump(st, hook + Vector3.DOWN * 0.64, Vector3(0.13, 0.4, 0.28), STEEL, 1)
+				lump(st, hook + Vector3(0.05, -0.64, 0.03), Vector3(0.064, 0.29, 0.18), SNOW, 1)

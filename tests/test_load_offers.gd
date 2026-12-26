@@ -266,6 +266,19 @@ static func _before_watches(farm: Node) -> void:
 		"beds": {"places": 34, "philippa": true, "bertram": true, "hush": true, "plan": "one", "b_shift": false, "night": 6, "given": true}}
 
 
+static func _before_supper(farm: Node) -> void:
+	# As for the watches, leave room on the calendar.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.id == "soup_for_two":
+			break
+		if QuestQueue.is_queued(quest) and quest.get("gates", {}).is_empty():
+			_done(farm, quest.id)
+	const Shifts := preload("res://tests/test_hut_case.gd")
+	Shifts.open_hut(farm)
+	Shifts.play_to(farm, "done")
+	farm.player_places.clear()
+
+
 static func _before_colder(farm: Node) -> void:
 	_before_tower(farm)
 	_done(farm, SomewhereCase.QUEST_ID)
@@ -332,6 +345,7 @@ func _cases() -> Array:
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
 		["the_tray_that_stood_still", _before_tray, "maybe_yard_stage", "open"],
 		["seven_watches", _before_watches, "beds_stage", "settled"],
+		["soup_for_two", _before_supper, "hut_stage", "done"],
 		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 	]

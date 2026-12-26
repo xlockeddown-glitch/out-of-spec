@@ -25,15 +25,16 @@ func build(area: WalkArea) -> void:
 	var path: Array[Vector3] = []
 	for cell: Vector2i in WhiteWalk.ROUTE:
 		path.append(area.cell_to_world(cell))
-	var offsets: Array[Vector3] = [Vector3.LEFT, Vector3.LEFT, Vector3.RIGHT * 0.9, Vector3.FORWARD * 1.4]
 	for i: int in path.size():
-		var at: Vector3 = path[i] + offsets[i]
+		var light: Vector2 = WhiteWalk.lantern(i)
+		var at := Vector3(light.x, 0, light.y)
 		if i == 0:
 			_solid(made(self, "CardPost", _post.bind(at)))
 		elif i < 3:
 			_solid(made(self, "Cairn%d" % i, _cairn.bind(at, i)))
 		else:
-			_solid(made(self, "HutDoor", _door.bind(at)))
+			# The light hangs out in front, so a long count and a short one both end in its reach.
+			_solid(made(self, "HutDoor", _door.bind(at + Vector3.FORWARD * 0.8)))
 		var lantern: MeshInstance3D = made(self, "Lantern", _lantern)
 		lantern.name = "Lantern%d" % i
 		lantern.position = at + Vector3.UP * (1.34 if i < 3 else 2.35)

@@ -12,6 +12,8 @@ extends RefCounted
 ##   ],
 ##   "open": Callable(farm) -> bool, # optional; default always open
 ## }
+## An end in a room may add "lands": Callable(farm) -> Array[Vector2i], for a landing that moves with
+## the story: every cell a walker may start on now, the last one being where they do.
 ## Only the ledge rope has a deck end: Phobos, with spot and land in deck coordinates.
 ## Between two rooms the first end is the outer one, nearer the farm: going out never asks `open`.
 
@@ -101,6 +103,11 @@ static func other_end(entry: Dictionary, area_id: String) -> Dictionary:
 		if end is Dictionary and str((end as Dictionary).get("area", "")) != area_id:
 			return end as Dictionary
 	return {}
+
+
+## Where a walker may start behind `end` now. Their own screen takes the last one.
+static func lands(end: Dictionary, farm: Node) -> Array:
+	return (end["lands"] as Callable).call(farm) if end.has("lands") else [end["land"]]
 
 
 static func is_open(entry: Dictionary, farm: Node) -> bool:
@@ -207,6 +214,8 @@ static func problem(entry: Dictionary) -> String:
 			return "Side door '%s' leads to unknown area '%s'." % [id, area_id]
 		if not (end.get("cell") is Vector2i) or not (end.get("land") is Vector2i):
 			return "Side door '%s' needs cell and land coordinates." % id
+		if end.has("lands") and (not end["lands"] is Callable or not (end["lands"] as Callable).is_valid()):
+			return "Side door '%s' has a bad landing check." % id
 		var cell: Vector2i = end["cell"]
 		var land: Vector2i = end["land"]
 		if walk_area.is_solid(cell):

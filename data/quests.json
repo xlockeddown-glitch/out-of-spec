@@ -1339,6 +1339,23 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "[PLACEHOLDER] Directions for the quest log.",
+      "id": "soup_for_two", "kind": "story", "giver": "chet", "title": "Soup for Two", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "three_shifts_as_chet"}, "offer": {"when": "always"},
+      "offer_line": "I'm back at the hut for a week. I made soup. I made it for two.",
+      "steps": [
+        {"id": "called", "text": "Read the card at the post through the snow bank in the Frost Flats.", "check": "side_stage", "quest": "soup_for_two", "is": ["called", "packed", "planned", "first", "second", "arrived", "eaten", "home"]},
+        {"id": "packed", "text": "What did you bring from the dome?", "check": "side_stage", "quest": "soup_for_two", "is": ["packed", "planned", "first", "second", "arrived", "eaten", "home"]},
+        {"id": "planned", "text": "Read Chet's measurements at the post.", "check": "side_stage", "quest": "soup_for_two", "is": ["planned", "first", "second", "arrived", "eaten", "home"]},
+        {"id": "first", "text": "Count to the first cairn.", "check": "side_stage", "quest": "soup_for_two", "is": ["first", "second", "arrived", "eaten", "home"]},
+        {"id": "second", "text": "Start from zero and count to the second cairn.", "check": "side_stage", "quest": "soup_for_two", "is": ["second", "arrived", "eaten", "home"]},
+        {"id": "arrived", "text": "Start from zero and count to the hut door.", "check": "side_stage", "quest": "soup_for_two", "is": ["arrived", "eaten", "home"]},
+        {"id": "eaten", "text": "Sit down with Chet at the table.", "check": "side_stage", "quest": "soup_for_two", "is": ["eaten", "home"]},
+        {"id": "home", "text": "Follow the rope back to the post.", "check": "side_stage", "quest": "soup_for_two", "is": ["home"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "The wind's gone. The hut is easy to find now. Come by eyeball!"}
+    },
+    {
       "_note": "Quest and phone text finished by slice 676.",
       "id": "colder_said_the_robot", "kind": "story", "giver": "pim", "title": "Colder, Said the Robot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "somewhere_to_be"}, "offer": {"when": "always"},

@@ -8,6 +8,7 @@ const PIN_PATH: String = "user://test_quest_guide_pin.cfg"
 const SETTINGS_PATH: String = "user://test_quest_guide_settings.cfg"
 ## Where finding it is the puzzle: no arrow, ever. Take one off only when the puzzle is gone.
 const FINDS: Dictionary = {
+	"soup_for_two": ["first", "second", "arrived", "home"],
 	"the_hill_breathes": ["found", "measured"],
 	"eight_months_late": ["aged", "gathered"],
 	"twelve_hundred_tall": ["found"],

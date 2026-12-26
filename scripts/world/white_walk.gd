@@ -32,9 +32,43 @@ static func is_open(farm: Node) -> bool:
 	return HutCase.stage_of(farm) == "done"
 
 
-## The hut door shuts in a storm. This slice's air is clear. Slice 613 owns the weather.
-static func air_is_clear(_farm: Node) -> bool:
-	return true
+static func mark(index: int) -> Vector2:
+	var at: Vector3 = WalkArea.get_area(ID).cell_to_world(ROUTE[index])
+	return Vector2(at.x, at.z)
+
+
+static func lantern(index: int) -> Vector2:
+	return mark(index) + [Vector2.LEFT, Vector2.LEFT, Vector2.RIGHT * 0.9, Vector2.UP * 0.6][index]
+
+
+static func air_is_clear(farm: Node) -> bool:
+	return farm.side_state[SupperQuest.ID].stage not in ["planned", "first", "second", "arrived", "eaten"]
+
+
+static func door_open(farm: Node) -> bool:
+	return farm.side_state[SupperQuest.ID].stage in ["", "arrived", "eaten", "home"]
+
+
+## Why the hut door stays shut from outside.
+static func shut_line(farm: Node) -> String:
+	return SupperQuest.line("card_first" if air_is_clear(farm) else "shut")
+
+
+## In the white a leg starts at the last light found, on whichever side of the ridges that is, so anyone
+## coming in joins there. The earlier lights count too: a guest's screen can be one find behind the host.
+static func lands(farm: Node, usual: Vector2i) -> Array[Vector2i]:
+	var stage: String = farm.side_state[SupperQuest.ID].stage
+	if stage == "arrived":
+		return ROUTE.slice(0, SupperQuest.LEGS) + ([ROUTE[3] + Vector2i.DOWN] as Array[Vector2i])
+	if stage in SupperQuest.WALK:
+		return ROUTE.slice(0, SupperQuest.WALK.find(stage) + 1)
+	return [usual]
+
+
+## Points the walk scene here, at the newest light found, for someone coming in from the farm.
+static func come_in(farm: Node, rover_pose: Transform3D) -> void:
+	WalkAreaScene.begin(ID, rover_pose)
+	WalkAreaScene.arrive_cell = SideRooms.lands(SideRooms.other_end(SideRooms.door(DOOR), ""), farm).back()
 
 
 static func _problem(farm: Node, who: String) -> String:
@@ -73,9 +107,10 @@ static func doors() -> Array[Dictionary]:
 	return [
 		{"id": DOOR, "open": is_open, "ends": [
 			{"area": "", "spot": spot, "text": line("enter")},
-			{"area": ID, "cell": EXIT, "land": ROUTE[0], "text": line("out")}]},
-		{"id": RelayHut.DOOR, "open": air_is_clear, "ends": [
-			{"area": ID, "cell": ROUTE[3], "land": ROUTE[3] + Vector2i.DOWN, "text": line("into")},
+			{"area": ID, "cell": EXIT, "land": ROUTE[0], "lands": lands.bind(ROUTE[0]), "text": line("out")}]},
+		{"id": RelayHut.DOOR, "open": door_open, "ends": [
+			{"area": ID, "cell": ROUTE[3], "land": ROUTE[3] + Vector2i.DOWN,
+				"lands": lands.bind(ROUTE[3] + Vector2i.DOWN), "text": line("into")},
 			{"area": RelayHut.ID, "cell": RelayHut.EXIT, "land": RelayHut.SPAWN, "text": line("back")}]},
 	]
 

@@ -117,6 +117,7 @@ var _root: Node3D
 var _interactions: Dictionary = {}
 var _side_door_clicks: Dictionary[String, Clickable] = {}
 var _by_side_door: bool = false
+var _air: WhiteAir
 var _hint: Label
 var _readout: Label
 var _bar: StaminaBar
@@ -224,6 +225,12 @@ func _ready() -> void:
 		if area.id == ElevatorRooms.CAR_ID:
 			FarmCommands.answered.connect(_bed_answer)
 	_build_hud()
+	if area.id == WhiteWalk.ID:
+		_air = WhiteAir.new()
+		_air.build(self)
+	if area.id in [WhiteWalk.ID, RelayHut.ID]:
+		GameState.side_changed.connect(refresh)
+		refresh()
 	_readout.text = readout_text()
 	if area.id == MaybeShed.ID and MaybeUI.first_visit():
 		_toast("Case board: start here.")
@@ -537,6 +544,9 @@ func refresh() -> void:
 		var entry: Dictionary = SideRooms.door(door_id)
 		var open: bool = not entry.is_empty() and SideRooms.is_open_from(entry, area.id, GameState)
 		var click: Clickable = _side_door_clicks[door_id]
+		if door_id == RelayHut.DOOR and area.id == WhiteWalk.ID:
+			click.hint = "%s: press %s." % [WhiteWalk.line("into"), Controls.prompt(&"interact")] if open else WhiteWalk.shut_line(GameState)
+			open = true # The unseen door can still answer a click.
 		if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID:
 			click.hint = WatchesQuest.key_hint("enter") if open else WatchesQuest.line("frozen")
 			open = not BedsCase.is_night(GameState.quiet_state)  # Frosted glass can be examined in the lounge.
@@ -649,6 +659,10 @@ func nearest_target() -> Dictionary:
 		var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 		if hatch_d <= best_d:
 			best = "hatch"
+	if area.id == WhiteWalk.ID and GameState.side_state[SupperQuest.ID].stage in SupperQuest.WALK and best != "door:" + WhiteWalk.DOOR:
+		return {"call": _look_for_light, "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("look")]}
+	if best == "relay_hut:table" and GameState.side_state[SupperQuest.ID].stage == "arrived":
+		return {"call": _supper.bind("table"), "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("sit")]}
 	if best == "":
 		return {}
 	var interaction: Variant = _interactions.get(best)
@@ -962,6 +976,9 @@ func use_stairs(stair_id: String) -> void:
 
 
 func _on_side_door(door_id: String) -> void:
+	if door_id == RelayHut.DOOR and area.id == WhiteWalk.ID and not WhiteWalk.door_open(GameState):
+		_toast(WhiteWalk.shut_line(GameState))
+		return
 	if door_id == DeepLockers.LADDER and area.id == BShift.ID and not DeepLockers.is_open(GameState):
 		_toast(DeepLockers.line("locked"))
 		return
@@ -995,7 +1012,7 @@ func use_side_door(door_id: String) -> void:
 	if target_area == "":
 		_leave_to_farm(door_id)
 		return
-	_swap_to_area(target_area, other["land"])
+	_swap_to_area(target_area, SideRooms.lands(other, GameState).back())
 
 
 ## Out to the farm by a side door ("": beside the rover), not by the way this visit came in.
@@ -1605,6 +1622,41 @@ func _on_breathing_gap() -> void:
 		_toast(AiringCupboard.line("breathing_gap"))
 
 
+func _look_for_light() -> void:
+	var leg: int = SupperQuest.WALK.find(GameState.side_state[SupperQuest.ID].stage) + 1
+	var counted: int = _air.counted
+	var reply: Variant = await FarmCommands.request(&"side_answer", [SupperQuest.ID, float(leg)])
+	if is_inside_tree():
+		var said: String = WellUI.said_by(reply)
+		# Only this screen knows the steps spent doubling back.
+		for key: String in ["distance", "short"]:
+			var pattern: String = SupperQuest.line(key)
+			var start: int = said.find(pattern.get_slice("{n}", 0))
+			if start >= 0:
+				said = said.left(start) + pattern.format({"n": counted})
+		_toast(said)
+
+
+func _supper(spot: String) -> void:
+	var stage: String = GameState.side_state[SupperQuest.ID].stage
+	if area.id == WhiteWalk.ID and stage in SupperQuest.WALK:
+		_look_for_light()
+		return
+	var post: bool = spot == "post" and GameState.quest_state.has(SupperQuest.ID) and stage in ["", "called", "packed", "eaten"]
+	if not post and not (spot == "table" and stage in ["arrived", "eaten"]):
+		_toast(WhiteWalk.line(spot))
+		return
+	var action: String = "serve" if stage == "arrived" else "talk" if post and stage == "eaten" else "open" if stage == "" else ""
+	if action:
+		var answer: Variant = await FarmCommands.request(&"side_step", [SupperQuest.ID, action])
+		if not is_inside_tree():
+			return
+		if action == "talk" or not answer is Dictionary or not answer.ok:
+			_toast(WellUI.said_by(answer))
+			return
+	SideCardUI.open_for(self, SupperQuest.ID, SupperQuest.card)
+
+
 func _build_white_walk_props() -> void:
 	_torch.visible = false
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
@@ -1618,7 +1670,7 @@ func _build_white_walk_props() -> void:
 		hut.build(area)
 	for target: Array in area.targets():
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), WhiteWalk.line("see_" + target[1])]
-		_click(area.cell_to_world(target[2]), hint, _toast.bind(WhiteWalk.line(target[1])), area.id + ":" + target[1], true)
+		_click(area.cell_to_world(target[2]), hint, _supper.bind(target[1]), area.id + ":" + target[1], true)
 	# These things reach past the usual click box, so each gets one more around all that is drawn of it.
 	for drawn: String in WhiteWalk.DRAWN:
 		var part := _root.find_child(drawn, true, false) as MeshInstance3D
