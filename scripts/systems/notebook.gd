@@ -80,7 +80,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("OLD SUITS", YOURS, _suits(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -283,6 +283,13 @@ static func _old_standards(farm: Node) -> Array[Dictionary]:
 			out.append(_row(id, farm.colony_item_count(id) > 0 or _any_opened(farm, givers[id]), item_name(id),
 				"Found in the %s" % _giver_places(givers[id]), PLACE_HINT % _giver_places(givers[id])))
 	return out
+
+
+static func _suits(farm: Node, player: String) -> Array[Dictionary]:
+	var row: Dictionary = farm.suit_rows.get(player, {})
+	var count: int = row.get("count", 0)
+	return [_row("suits", count > 0, "%s suits mended" % SP811.integer(count),
+		"%s neat, %d of 12 tags" % [SP811.integer(row.get("neat", 0)), mini(count, 12)], "Try the clothes rail at Frostline.")]
 
 
 static func _socks(farm: Node) -> Array[Dictionary]:

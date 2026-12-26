@@ -136,3 +136,50 @@ static func covered(proof: String) -> int:
 		used += proof[i]
 		cloth |= mask
 	return cloth
+
+
+# Two bits per day, newest first. Keep a month of receipts even if the clock
+# goes back. Never reopen a day whose receipts could have expired.
+const KEEP: int = 30
+const MASK: int = (1 << (2 * KEEP)) - 1
+const LIMIT: int = 1000000000
+const ALREADY: String = "That suit is already sewn."
+
+
+static func paid(row: Dictionary, day: int) -> int:
+	var age: int = row.get("day", -1) - day
+	if age < 0:
+		return 0
+	return 3 if age >= KEEP else (row.paid >> (2 * age)) & 3
+
+
+static func record(row: Dictionary, day: int, slot: int, neat: bool) -> Dictionary:
+	var latest: int = maxi(day, row.get("day", day))
+	var gap: int = latest - row.get("day", day)
+	var bits: int = 0 if gap >= KEEP else (int(row.get("paid", 0)) << (2 * gap)) & MASK
+	return {"day": latest, "paid": bits | (1 << (2 * (latest - day) + slot)),
+		"count": row.get("count", 0) + 1, "neat": row.get("neat", 0) + int(neat)}
+
+
+static func valid(rows: Dictionary, total: int, players: Array) -> bool:
+	if rows.size() > GameState.MAX_KNOWN_GUESTS + 1 or total < 0 or total > LIMIT or rows.is_typed():
+		return false
+	for who: Variant in rows:
+		var r: Variant = rows[who]
+		if not who is String or who not in players or not r is Dictionary or r.size() != 4:
+			return false
+		for key: String in ["day", "paid", "count", "neat"]:
+			if not r.get(key) is int or r[key] < 0:
+				return false
+		if r.day > LIMIT or r.paid > MASK or (r.paid & 3) == 0 or r.neat > r.count or r.count > total:
+			return false
+		var receipts: int = 0
+		for bit: int in 2 * KEEP:
+			if r.paid & (1 << bit):
+				if bit / 2 > r.day:
+					return false
+				receipts += 1
+		if r.count < receipts or r.count > receipts + 2 * maxi(0, r.day + 1 - KEEP):
+			return false
+		total -= r.count
+	return true

@@ -129,7 +129,10 @@ func test_the_totals_come_from_the_data() -> String:
 		if _count(Notebook.STORY)[1] != chapters:
 			return "The story page has %d rows, the data %d." % [_count(Notebook.STORY)[1], chapters]
 		var logs: int = ColonyRuin.logs_data()["logs"].size()  # Every place with logs, not only the ruin.
-		var shown: int = Notebook.sections(Notebook.COLONY, GameState, ME)[0]["rows"].size()
+		var shown: int = 0
+		for section: Dictionary in Notebook.sections(Notebook.COLONY, GameState, ME):
+			if section.title == "CREW LOGS":
+				shown = section.rows.size()
 		return "" if shown == logs and logs > 0 else "%d crew logs shown of %d." % [shown, logs])
 
 
@@ -561,6 +564,8 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 
 ## Everything the farm can hold, so every row shows its found words.
 func _find_all(farm: Node, player: String) -> void:
+	farm.suit_rows[player] = SuitPatches.record({}, 0, 0, true)
+	farm.suits_mended = 1
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })
