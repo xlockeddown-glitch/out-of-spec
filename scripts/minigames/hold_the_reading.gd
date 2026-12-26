@@ -68,6 +68,7 @@ const COLOR_TRACE := Color(1, 1, 1)
 
 ## True for the un-scored practice swing before a player's first real round.
 var practice: bool = false
+var skip_hint: String = SKIP_HINT
 ## Display name of a co-op helper holding the standard steady, or "" when alone.
 var helper_name: String = ""
 
@@ -326,10 +327,10 @@ func _begin(next: Stage) -> void:
 	match next:
 		Stage.READY:
 			_stage_label.text = "THE STANDARD IS SETTLING"
-			_hint_label.text = "Hold to lift your bracket, let go to let it drop. Keep the reading inside it. Press to start.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
+			_hint_label.text = "Hold to lift your bracket, let go to let it drop. Keep the reading inside it. Press to start.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(skip_hint, practice), helper_name, practice)
 		Stage.HOLD:
 			_stage_label.text = "HOLD THE READING"
-			_hint_label.text = "Hold to lift, let go to drop. The reading calms as the standard settles.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
+			_hint_label.text = "Hold to lift, let go to drop. The reading calms as the standard settles.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(skip_hint, practice), helper_name, practice)
 		Stage.RESULT:
 			_stage_label.text = "READING TAKEN"
 			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.result_text(_score, MinigameScore.HOLD_THE_READING), practice)

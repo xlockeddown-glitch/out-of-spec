@@ -25,6 +25,15 @@
   "did_knock": "Knock, knock, knock. Then, far below, bells: the ones that end a shift. The hatch swings open.",
   "did_wipe": "Your boots are clean. Aggie nods, once.",
   "did_meet": "AGGIE: You’ll do for now. Wendell’s log is on the desk. Read it before you say anything clever.",
+  "book_far": "Stand by the shift log.",
+  "greet_first": "WENDELL: Introductions first, please. Then figures.",
+  "urn_subject": "Tea urn boiler gauge",
+  "urn_skip": "Esc/Skip logs the reading without the game.",
+  "urn_old": "WENDELL: A fresh page. Do take a fresh reading.",
+  "urn_done": "WENDELL: Neat figures. I’ve left the line under it empty, for tomorrow.",
+  "urn_again": "WENDELL: Today’s is written. The urn doesn’t mind, but the page would.",
+  "urn_today": "Today, in Wendell’s hand: Boiler checked. Tea still hot.",
+  "urn_yesterday": "Yesterday, in Wendell’s hand: Boiler checked. Tea still hot.",
   "did_read": "That’s the last page. Wendell is waiting to hear what you’ll say.",
   "did_say": "B Shift has met somebody new. It took them twenty-six years and one knock.",
   "hatch_called": [
@@ -181,6 +190,7 @@
     "urn": "The tea urn"
   },
   "ui_job": {
+    "log": "Log today’s reading",
     "knock": "Knock back three times",
     "enter": "Climb down the ladder",
     "wipe": "Wipe your boots",

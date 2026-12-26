@@ -15,7 +15,7 @@ const HATCH_AT := Vector2(84.6, -27.4)
 const DOOR_AT := Vector2(86.0, -26.0)
 const KEYS: Array[String] = ["step", "boots", "met", "read", "said", "day"]
 const GREETINGS: Array[String] = ["who", "long", "lunch"]
-const JOBS: Array[String] = ["enter", "knock", "wipe", "meet", "read", "say_who", "say_long", "say_lunch"]
+const JOBS: Array[String] = ["enter", "knock", "wipe", "meet", "read", "say_who", "say_long", "say_lunch", "log"]
 const PEOPLE: Array[String] = ["aggie", "wendell", "juniper"]
 const DEFAULTS: Dictionary = { "CREW": 14, "YEARS": 26, "CARDS_A_YEAR": 52, "REACH_M": 4.5 }
 
@@ -115,6 +115,8 @@ static func page(farm: Node, station: String, day: int) -> Dictionary:
 				said = lines("book_first")
 			elif not state.read:
 				jobs.append("read")
+			elif stage == "greeted" and state.get("logged_day", -1) != day:
+				jobs.append("log")
 		"cards":
 			said = lines("cards") % [SP811.number(num("CREW"), 0), SP811.number(num("YEARS"), 0), SP811.number(card_count(), 0)]
 		"lockers", "locker", "urn":
@@ -139,6 +141,10 @@ static func inside_problem(farm: Node, who: String) -> String:
 	return "" if farm._walkers().is_in_area(who, BShift.ID) else line("not_inside")
 
 
+static func gauge_seed(world_seed: int, day: int) -> int:
+	return ZoneDepth.stream(world_seed, "tea_urn", 0, day)
+
+
 static func _guard(farm: Node, who: String, job: String, step: int) -> String:
 	if FarmCommands.guest:
 		return line("not_host")
@@ -147,6 +153,18 @@ static func _guard(farm: Node, who: String, job: String, step: int) -> String:
 	if job not in JOBS:
 		return line("bad_job")
 	var why: String = reach_problem(farm, who) if job in ["enter", "knock"] else inside_problem(farm, who)
+	# The gauge uses the day shown in place of a story step.
+	if why == "" and job == "log":
+		var walkers: Node = farm._walkers()
+		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
+		var book: Vector3 = WalkArea.get_area(BShift.ID).cell_to_world(BShift.CELLS["book"])
+		if at.distance_to(book) > WalkArea.REACH_M:
+			return line("book_far")
+		if stage_of(farm) != "greeted":
+			return line("greet_first")
+		if step != GameClock.get_day_index():
+			return line("urn_old")
+		return line("urn_again") if farm.sticks_state.get("logged_day", -1) == step else ""
 	# Climbing down changes nothing, so an old step is no reason to keep someone out.
 	if why == "" and job != "enter" and step != int(farm.sticks_state.get("step", 0)) and (step != -1 or who != farm.HOST_PLAYER_ID):
 		why = line("moved_on")
@@ -173,6 +191,11 @@ static func do_step(farm: Node, who: String, job: String, step: int = -1) -> Dic
 	if why != "":
 		return _reply(farm, false, why)
 	var state: Dictionary = farm.sticks_state
+	if job == "log":
+		state.logged_day = step
+		farm._award_xp("log_urn", who)
+		farm.sticks_changed.emit()
+		return _reply(farm, true, line("urn_done"))
 	if job == "knock":
 		if not state.is_empty():
 			return _reply(farm, false, line("moved_on"))
@@ -219,7 +242,8 @@ static func problem(raw: Variant) -> String:
 	if state.is_empty():
 		return ""
 	var bridge: bool = state.has(BridgeCase.KEY)  # Slice 421: farms from before it have no such key.
-	if state.size() != KEYS.size() + int(bridge) or not state.has_all(KEYS):
+	var logged: bool = state.has("logged_day")
+	if state.size() != KEYS.size() + int(bridge) + int(logged) or not state.has_all(KEYS):
 		return "'sticks_state' has the wrong keys."
 	if not state.step is int or state.step < 1 or not state.day is int or state.day < -1 or not state.said is String:
 		return "'sticks_state' has a bad value."
@@ -229,6 +253,8 @@ static func problem(raw: Variant) -> String:
 		return "'sticks_state' has an unknown greeting."
 	if (state.met and not state.boots) or (state.read and not state.met) or (state.said != "" and not state.read) or (state.said != "") != (state.day >= 0):
 		return "'sticks_state' has its steps out of order."
+	if logged and (not state.logged_day is int or state.logged_day < 0 or state.said == ""):
+		return "'sticks_state' has a bad log day."
 	if bridge and state.said == "":
 		return "'sticks_state' has a bridge before B Shift has met anybody."
 	return BridgeCase.problem(state[BridgeCase.KEY]) if bridge else ""

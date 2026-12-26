@@ -25,7 +25,7 @@
         { "level": 30, "text": "Bench time −36 %, as-left error −23 %." },
         { "level": 60, "text": "Bench time −54 %, as-left error −34 %." },
         { "level": 99, "text": "Bench time −72 %, as-left error −45 %." } ] },
-    { "id": "uncertainty", "display_name": "Uncertainty", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 25, "source": "calibrate_on_time" }, { "min_level": 1, "xp": 25, "source": "calibrate_clean_tur" }, { "min_level": 1, "xp": 100, "source": "clean_audit" }, { "min_level": 1, "xp": 0.25, "source": "job_clean"  } ],
+    { "id": "uncertainty", "display_name": "Uncertainty", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 25, "source": "calibrate_on_time" }, { "min_level": 1, "xp": 30, "source": "log_urn" }, { "min_level": 1, "xp": 25, "source": "calibrate_clean_tur" }, { "min_level": 1, "xp": 100, "source": "clean_audit" }, { "min_level": 1, "xp": 0.25, "source": "job_clean"  } ],
       "description": "Knowing how sure a reading is: less operator uncertainty in every result.",
       "milestones": [
         { "level": 10, "text": "Operator uncertainty −18 %." },
@@ -487,6 +487,7 @@
         { "level": 99, "text": "55 decor slots, and you can place every decor piece." } ] }
   ],
   "xp_sources": [
+    { "id": "log_urn", "skill": "uncertainty", "xp": 30, "how": "log the tea urn reading on B Shift" },
     { "id": "pet_feed_hen", "skill": "taming", "xp": 30, "how": "Leave feed for the wild Dome Hen group." },
     { "id": "pet_pet_hen", "skill": "taming", "xp": 40, "how": "Pet your Dome Hen." },
     { "id": "pet_tame_hen", "skill": "taming", "xp": 50, "how": "Make a valid attempt to tame a Dome Hen." },
