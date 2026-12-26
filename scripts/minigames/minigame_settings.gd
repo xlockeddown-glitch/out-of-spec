@@ -31,6 +31,16 @@ static func set_careful(on: bool) -> void:
 	_keep("careful", on)
 
 
+## Only an explicit choice overrides the farm's stage when the bench opens.
+static func bench_details(player: String, fallback: bool) -> bool:
+	var kept: Variant = _config().get_value(SECTION, "bench_details_" + player, fallback)
+	return kept if kept is bool else fallback
+
+
+static func set_bench_details(player: String, expanded: bool) -> void:
+	_keep("bench_details_" + player, expanded)
+
+
 static func mode() -> int:
 	var kept: Variant = _config().get_value(SECTION, "mode", Mode.STANDARD)
 	return int(kept) if kept is int and Mode.values().has(kept) else Mode.STANDARD
@@ -73,7 +83,9 @@ static func _practiced_list() -> Array[String]:
 
 static func _keep(key: String, value: Variant) -> void:
 	_config().set_value(SECTION, key, value)
-	_file.save(path)
+	var temp: String = path + ".tmp"
+	if _file.save(temp) != OK or DirAccess.rename_absolute(temp, path) != OK:
+		push_warning("Could not save bench settings.")
 
 
 static func _config() -> ConfigFile:
