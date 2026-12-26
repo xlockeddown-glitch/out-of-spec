@@ -75,6 +75,12 @@ func _draw() -> void:
 			draw_line(Vector2(0, -8), Vector2(0, -4), INK, 4.0, true)
 			_shape([Vector2(-9, -5), Vector2(9, -5), Vector2(11, 12), Vector2(-11, 12)])
 			_face(Vector2(0, 3), 4.0)
+		&"star":
+			var tips: Array[Vector2] = []
+			for i: int in 10:
+				tips.append(Vector2.UP.rotated(i * PI / 5) * (18 if i % 2 == 0 else 9))
+			_shape(tips)
+			_face(Vector2.ZERO, 4)
 		&"sock":
 			for paint: Color in [INK, _colour.lightened(0.6)]:
 				var radius: float = 8 if paint == INK else 6
