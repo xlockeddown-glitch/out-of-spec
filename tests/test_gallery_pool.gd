@@ -209,3 +209,55 @@ func _talk(yard: Yard) -> String:
 		problems.append("Pim missed a line.")
 	hall.free()
 	return "\n".join(problems)
+
+
+func test_pool_form_and_still_water() -> String:
+	var yard := Yard.new()
+	var held: bool = GameSettings.reduced_effects()
+	var problem: String = await yard._held(func() -> String:
+		var hall: WalkAreaScene = yard._scene(G.ID, CELL)
+		await yard._physics()
+		var why: String = _check_pool(hall)
+		hall.free()
+		return why)
+	GameSettings.set_reduced_effects(held)
+	return problem
+
+
+func _check_pool(hall: WalkAreaScene) -> String:
+	var basin: MeshInstance3D = hall._ripple_pool
+	if basin == null or basin.position != hall.area.cell_to_world(CELL) or basin.mesh.get_surface_count() != 1:
+		return "Expected one pool surface on its own cell."
+	var mesh := basin.mesh as ArrayMesh
+	var triangles: int = mesh.surface_get_array_index_len(0) / 3
+	print("Listening pool %d triangles, %d surface." % [triangles, mesh.get_surface_count()])
+	if triangles <= 0 or triangles > 3500 or mesh.get_blend_shape_count() != 1:
+		return "Wrong pool budget or missing ripples."
+	var ground: TriangleMesh = hall._root.get_node("CrawlGround").mesh.generate_triangle_mesh()
+	var parts: Array = mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = parts[Mesh.ARRAY_COLOR]
+	var tips: Array[Vector3] = []
+	var rim: Dictionary = {}
+	for i: int in points.size():
+		var p: Vector3 = points[i]
+		var radius := Vector2(p.x, p.z).length()
+		if radius >= WalkArea.CELL_M / 2 or not p.is_finite():
+			return "Pool extends beyond its cell."
+		if radius > 0.6 and p.y > 0.07 and colors[i].r > colors[i].b:
+			rim[roundi(atan2(p.z, p.x) * 8 / PI)] = true
+		if p.y > 0.2 and colors[i].to_html(false) == LowerGalleryRoom.Form.PALE.to_html(false) and p not in tips:
+			tips.append(p)
+		if p.y < 0:
+			var hit: Dictionary = ground.intersect_ray(basin.position + p + Vector3.UP, Vector3.DOWN)
+			if hit.is_empty() or hit.position.y < p.y - 0.001:
+				return "Floating edge at %s." % p
+	if tips.size() != 2 or rim.size() < 16:
+		return "Expected two gallery crystals and a round stone lip."
+	for still: bool in [false, true]:
+		GameSettings.set_reduced_effects(still)
+		var before: float = basin.get_blend_shape_value(0)
+		hall._process(0.3)
+		if (before == basin.get_blend_shape_value(0)) != still:
+			return "Ripple motion ignored reduced effects."
+	return ""

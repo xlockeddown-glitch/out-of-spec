@@ -42,7 +42,12 @@ static func pool(spot: String = "") -> ArrayMesh:
 		return _made[key]
 	var blue: Color = WalkAreaScene.POOL_COLOR
 	var bank: Color = MoonProps.STEEL
+	# [PLACEHOLDER] Warm stone, soft teal and two chips on the far bank.
+	var gallery: bool = key == "gallery_pool"
 	match key:
+		"gallery_pool":
+			bank = LowerGallery.STONE
+			blue = Color("5ac5bb")
 		"seep_pool":
 			bank = Color("bf7730")
 			blue = Color("38c9c6")
@@ -52,6 +57,9 @@ static func pool(spot: String = "") -> ArrayMesh:
 		"vent_pool":
 			bank = Color("492d38")
 			blue = Color("60d9ce")
+	# Sink the lip and pebbles into the uneven gallery floor.
+	var foot: float = -CrawlGround.RELIEF_M if gallery else -0.011
+	var pebble_y: float = 0.018 if gallery else 0.045
 	var foam := Color("dcffff")
 	var k := MoonProps.Contour.new(foam)
 	k.point(Vector3.UP * 0.028, blue.darkened(0.56))
@@ -64,7 +72,7 @@ static func pool(spot: String = "") -> ArrayMesh:
 				wave = 0.0
 			var radius: float = [0.34, 0.55, 0.585, 0.61, 0.65, 0.71, 0.755, 0.76][j]
 			var rim: float = 0.089 + 0.011 * wave
-			var y: float = [0.028, 0.028, 0.03, 0.059, rim, rim - 0.009, 0.043, -0.011][j]
+			var y: float = [0.028, 0.028, 0.03, 0.059, rim, rim - 0.009, 0.043, foot][j]
 			var stone: Color = bank.lightened(0.19 + 0.09 * wave)
 			if key == "drill_well":
 				stone = bank.lightened(0.12 if i % 3 else 0.31)
@@ -76,7 +84,7 @@ static func pool(spot: String = "") -> ArrayMesh:
 	if key != "pool":
 		for angle: float in [0.4, 0.7, 2.6, 4.3, 4.6, 4.85]:
 			var radius: float = 0.102 + 0.024 * cos(angle * 5)
-			k.ball(MoonProps._ring_at(0.766, angle, 0.045), radius, bank.lightened(0.32 + 0.18 * sin(angle * 9)))
+			k.ball(MoonProps._ring_at(0.766, angle, pebble_y), radius, bank.lightened(0.32 + 0.18 * sin(angle * 9)))
 	for turn: float in [0, 90]:
 		k.box(Vector3(-0.34, 0.035, 0.17), Vector3(0.145, 0.01, 0.033), foam, 0.004, turn)
 	var rings: int = k._matte.vertices.size()
@@ -88,7 +96,20 @@ static func pool(spot: String = "") -> ArrayMesh:
 			var puff := Vector3(-0.23 + i * 0.15, 0.22 + i * 0.15, -0.14)
 			k.ball(puff, 0.065 + i * 0.02, Color("ffe6d9"))
 			k.ball(puff + Vector3(0.085, -0.02, 0), 0.05 + i * 0.017, foam)
-	_made[key] = k.finish() if key == "pool" else _moving_pool(k.finish(), rings, steam)
+	var base: ArrayMesh = k.finish()
+	if gallery:
+		var art := preload("res://scripts/world/gallery_form.gd").new()
+		art.crystal(Vector3(-0.71, 0.01, -0.04), Vector3(-0.055, 0.23, 0.035), 0.094)
+		art.crystal(Vector3(-0.67, 0.01, -0.24), Vector3(0.01, 0.205, -0.044), 0.077)
+		# Keep both chips in the still part of the ripple surface.
+		var chips: ArrayMesh = art.mesh()
+		var joined := SurfaceTool.new()
+		joined.append_from(chips, 0, Transform3D.IDENTITY)
+		joined.append_from(base, 0, Transform3D.IDENTITY)
+		base = joined.commit()
+		rings += chips.surface_get_array_len(0)
+		steam += chips.surface_get_array_len(0)
+	_made[key] = base if key == "pool" else _moving_pool(base, rings, steam)
 	return _made[key]
 
 
