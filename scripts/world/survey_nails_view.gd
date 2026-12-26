@@ -164,7 +164,7 @@ func target() -> Dictionary:
 	if at.distance_to(SurveyNails.POST) <= 2.8:
 		return {"nails": -1, "verb": "Hang up the finder" if held else "Take the finder",
 			"at": ForageView._ground(SurveyNails.POST) + Vector3.UP * 1.6, "action": &"interact"}
-	if held and nearest >= 0 and day == GameClock.get_day_index() and (pending.is_empty() or pending[0] == nearest):
+	if held and nearest >= 0 and day == GameClock.get_day_index():
 		return {"nails": nearest, "verb": DIG, "at": ForageView._ground(sites[nearest]) + Vector3.UP * 2.2, "action": &"interact"}
 	return {}
 
@@ -185,7 +185,8 @@ func use() -> void:
 		return
 	if ClaimCase.foot_of(GameState, who).distance_to(sites[nearest]) > SurveyNails.REACH:
 		return
-	if pending.is_empty():
+	# A nail with a lost answer never holds up the others: if it was saved, the farm's rows show it.
+	if pending.is_empty() or pending[0] != nearest:
 		pending = [nearest, day, GameState.survey_rows.get(who, {}).get("total", 0), ids.length()]
 	asking = true
 	var answer: String = await FarmCommands.request(&"dig_survey_nail", [pending[0], pending[1]])

@@ -234,6 +234,9 @@ func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
 		return "Missing post prompt. Got %s." % [farm.verb_target()]
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames()
+	# The glove is dressed on the next physics step.
+	await world._tree().physics_frame
+	await world._tree().physics_frame
 	if farm.verb_target().get("verb") != "Hang up the finder" or farm._walkers._own.model._finder == null or not farm._walkers._own.model._finder.visible:
 		return "The finder did not reach the glove."
 	var mouse := InputEventMouseButton.new()
@@ -267,6 +270,9 @@ func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
 	if view.sites.size() != 3:
 		return "Missing sites."
 	for slot: int in 3:
+		if slot == 0:
+			# A claim whose answer was lost never holds up the other nails.
+			view.pending = [2, view.day, 0, 0]
 		await world._stand(view.sites[slot])
 		view._process(0.25)
 		if view.sound.stream != view.HUM or farm.verb_target().get("verb") != view.DIG:

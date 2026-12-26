@@ -47,7 +47,7 @@ static func nail(kit: RoundKit) -> void:
 
 static func board(kit: RoundKit) -> void:
 	for x: int in [-1, 1]:
-		kit.can(0.19, 0.14, 2.7, WOOD, Vector3(x, 0, 0), Vector3.ZERO, 7, 0)
+		kit.can(0.19, 0.14, 1.7, WOOD, Vector3(x, 0, 0), Vector3.ZERO, 7, 0)
 	kit.frame = RoundKit.pose(Vector3(0, 1.98, 0), TILT).scaled_local(Vector3(1.32, 1, 1))
 	kit.lathe([Vector2(0, -0.17), Vector2(1.39, -0.17), Vector2(1.48, 0), Vector2(1.41, 0.23),
 		Vector2(1.32, 0.24), Vector2(1.27, 0.14), Vector2(0, 0.14)], [WOOD, INK, WOOD, BRASS, WOOD, CREAM],
