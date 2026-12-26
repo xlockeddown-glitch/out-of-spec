@@ -21,6 +21,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
 
+TwoScreens="*res://scripts/autoload/TwoScreens.gd"
 DataManager="*res://scripts/autoload/DataManager.gd"
 GameClock="*res://scripts/autoload/GameClock.gd"
 GameState="*res://scripts/autoload/GameState.gd"
