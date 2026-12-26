@@ -26,6 +26,7 @@ const AWAY_PREFIX: String = "On foot. The rover is"
 ## A driver's name over the middle of their rover, clear of its mast and under a signal
 ## (PingMarkers.ROVER_M) [PLACEHOLDER].
 const DRIVER_TAG_M: float = 2.7
+const Passenger := preload("res://scripts/walker/tractor_passenger.gd")
 
 var _own: Walker
 ## Player -> model (on foot).
@@ -226,20 +227,17 @@ func _rover_node(rover_id: String) -> RoverController:
 
 func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 	if not _riders.has(player_id):
-		var made := WalkerModel.new()
+		var made := Passenger.new()
 		made.name = "Rider_" + player_id
-		made.set_seated(true)
 		add_child(made)
 		_riders[player_id] = made
-	var model: WalkerModel = _riders[player_id]
+	var model: Passenger = _riders[player_id]
 	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))
 	var show_tag: bool = player_id != GameState.local_player_id or CoopSession.players.size() > 1
 	model.set_name_tag(_name_tag_of(player_id) if show_tag else "", false, player_id)
-	var offset: Vector3 = CoopWalkers.seat_offset(CoopWalkers.seat_index(player_id))
-	model.global_position = ride_node.global_transform * offset
-	model.rotation.y = ride_node.global_rotation.y
+	model.follow(ride_node, CoopWalkers.seat_index(player_id))
 
 
 func _show_friends(poses: Dictionary, delta: float) -> void:

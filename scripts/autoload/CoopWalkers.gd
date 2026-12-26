@@ -11,13 +11,12 @@ signal forgotten
 
 ## Out and in are this near the rover's middle: what the tunnel pad asks of it.
 const REACH_M: float = 6.0
-## Passenger seats on every farm rover (the owner is still the only driver) [PLACEHOLDER].
+## Hips in the tractor's visual frame. The rear passenger looks back over the bed.
 const CREW_SEATS: int = 3
-## Local seat offsets on a rover for passengers 0..CREW_SEATS-1 (right, left, rear) [PLACEHOLDER].
 const SEAT_OFFSETS: Array[Vector3] = [
-	Vector3(0.65, 0.9, 0.45),
-	Vector3(-0.65, 0.9, 0.45),
-	Vector3(0.0, 0.9, 1.15),
+	Vector3(1.22, 1.38, -0.34),
+	Vector3(-1.22, 1.38, -0.34),
+	Vector3(0.0, 1.53, 1.94),
 ]
 ## A pose that changed is sent this often, and one that did not this often
 ## [PLACEHOLDER].
@@ -330,7 +329,28 @@ func free_seats(rover_id: String) -> int:
 func seat_index(player_id: String) -> int:
 	if not is_riding(player_id):
 		return -1
-	return passengers_of(str(riding[player_id])).find(player_id)
+	return passenger_slot(player_id, riding_rover(player_id))
+
+
+## Reserve places for the whole roster, even while somebody is walking.
+## A returning guest may have a high number. Break ties in shared join order.
+func passenger_slot(player_id: String, rover_id: String) -> int:
+	var owner: String = farm.owner_of_rover(rover_id)
+	var used: int = 0
+	for who: String in session.players:
+		if who == owner:
+			continue
+		var number: int = who.to_int()
+		var place: int = posmod(number - (2 if number > owner.to_int() else 1), CREW_SEATS)
+		for attempt: int in CREW_SEATS:
+			if (used & (1 << place)) == 0:
+				break
+			place = (place + 1) % CREW_SEATS
+		if who == player_id:
+			return place
+		used |= 1 << place
+	# A crew update may arrive before the roster.
+	return maxi(0, passengers_of(rover_id).find(player_id))
 
 
 func seat_offset(index: int) -> Vector3:
@@ -346,7 +366,12 @@ func rider_world_pos(player_id: String) -> Variant:
 	var rover_id: String = str(riding[player_id])
 	if farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
 		return null
-	return rovers.place(rover_id) * seat_offset(seat_index(player_id))
+	var slot: int = seat_index(player_id)
+	if is_inside_tree():
+		for node: Node in get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP):
+			if node is RoverController and node.rover_id == rover_id:
+				return node.passenger_place(slot).origin
+	return rovers.place(rover_id) * seat_offset(slot)
 
 
 ## This screen's player is out, or about to be.
