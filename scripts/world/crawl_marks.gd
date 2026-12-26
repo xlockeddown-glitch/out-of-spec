@@ -36,10 +36,22 @@ static func hatch() -> ArrayMesh:
 	return _made.hatch
 
 
-static func pool() -> ArrayMesh:
-	if _made.has("pool"):
-		return _made.pool
+static func pool(spot: String = "") -> ArrayMesh:
+	var key: String = spot if spot in Fishing.DEEP_SPOTS else "pool"
+	if _made.has(key):
+		return _made[key]
 	var blue: Color = WalkAreaScene.POOL_COLOR
+	var bank: Color = MoonProps.STEEL
+	match key:
+		"seep_pool":
+			bank = Color("bf7730")
+			blue = Color("38c9c6")
+		"drill_well":
+			bank = Color("985735")
+			blue = Color("399ddd")
+		"vent_pool":
+			bank = Color("492d38")
+			blue = Color("60d9ce")
 	var foam := Color("dcffff")
 	var k := MoonProps.Contour.new(foam)
 	k.point(Vector3.UP * 0.028, blue.darkened(0.56))
@@ -48,19 +60,56 @@ static func pool() -> ArrayMesh:
 		for i: int in 36:
 			var a: float = TAU * i / 36
 			var wave: float = sin(5 * a) + 0.52 * cos(11 * a)
+			if key == "drill_well":
+				wave = 0.0
 			var radius: float = [0.34, 0.55, 0.585, 0.61, 0.65, 0.71, 0.755, 0.76][j]
 			var rim: float = 0.089 + 0.011 * wave
 			var y: float = [0.028, 0.028, 0.03, 0.059, rim, rim - 0.009, 0.043, -0.011][j]
-			var stone: Color = MoonProps.STEEL.lightened(0.19 + 0.09 * wave)
+			var stone: Color = bank.lightened(0.19 + 0.09 * wave)
+			if key == "drill_well":
+				stone = bank.lightened(0.12 if i % 3 else 0.31)
 			var tint: Color = [blue.darkened(0.22), blue, blue.lightened(0.26), DARK, stone.lightened(0.27), stone, DARK, DARK][j]
+			if key != "pool" and j == 3:
+				tint = foam
 			k.point(MoonProps._ring_at(radius + 0.021 * wave, a, y), tint)
 		k.row(36)
-	for r: float in [0.18, 0.35]:
-		k.lathe(Vector3(0.08, 0.031, -0.07), PackedVector2Array([Vector2(r + 0.012, 0), Vector2(r - 0.006, 0)]), foam, [], 24, 0, 0)
+	if key != "pool":
+		for angle: float in [0.4, 0.7, 2.6, 4.3, 4.6, 4.85]:
+			var radius: float = 0.102 + 0.024 * cos(angle * 5)
+			k.ball(MoonProps._ring_at(0.766, angle, 0.045), radius, bank.lightened(0.32 + 0.18 * sin(angle * 9)))
 	for turn: float in [0, 90]:
 		k.box(Vector3(-0.34, 0.035, 0.17), Vector3(0.145, 0.01, 0.033), foam, 0.004, turn)
-	_made.pool = k.finish()
-	return _made.pool
+	var rings: int = k._matte.vertices.size()
+	for r: float in [0.18, 0.35]:
+		k.lathe(Vector3(0.08, 0.031, -0.07), PackedVector2Array([Vector2(r + 0.012, 0), Vector2(r - 0.006, 0)]), foam, [], 24, 0, 0)
+	var steam: int = k._matte.vertices.size()
+	if key == "vent_pool":
+		for i: int in 3:
+			var puff := Vector3(-0.23 + i * 0.15, 0.22 + i * 0.15, -0.14)
+			k.ball(puff, 0.065 + i * 0.02, Color("ffe6d9"))
+			k.ball(puff + Vector3(0.085, -0.02, 0), 0.05 + i * 0.017, foam)
+	_made[key] = k.finish() if key == "pool" else _moving_pool(k.finish(), rings, steam)
+	return _made[key]
+
+
+# A single surface even in the vent. Only the last two groups of vertices move.
+static func _moving_pool(base: ArrayMesh, rings: int, steam: int) -> ArrayMesh:
+	var parts: Array = base.surface_get_arrays(0)
+	var points: PackedVector3Array = parts[Mesh.ARRAY_VERTEX].duplicate()
+	for i: int in range(rings, steam):
+		points[i] *= Vector3(1.2, 1, 1.2)
+	for i: int in range(steam, points.size()):
+		points[i] += Vector3(0.06, 0.15, 0)
+	var shape: Array = []
+	shape.resize(Mesh.ARRAY_MAX)
+	shape[Mesh.ARRAY_VERTEX] = points
+	shape[Mesh.ARRAY_NORMAL] = parts[Mesh.ARRAY_NORMAL]
+	var mesh := ArrayMesh.new()
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_blend_shape("Ripple")
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts, [shape])
+	mesh.surface_set_material(0, MoonKit.paint())
+	return mesh
 
 
 ## Clear blue ice. The pale floor and walls would swallow the usual ice tint.

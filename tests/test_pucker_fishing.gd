@@ -27,7 +27,7 @@ func _fish(id: String) -> Dictionary:
 
 func test_the_ten_have_pictures_levels_and_shared_difficulties() -> String:
 	var page: Array[StringName] = Fishing.page_ids("pucker")
-	if Fishing.all_species_ids() != Fishing.species_ids() + page or page.size() != 10 or Fishing.eligible(LAKE, 99) != IDS:
+	if Fishing.all_species_ids() != Fishing.species_ids() + page + Fishing.page_ids("deep") or page.size() != 10 or Fishing.eligible(LAKE, 99) != IDS:
 		return "The Register must follow the old log in file order."
 	var difficulty: Dictionary = {"common": 0.3, "uncommon": 0.45, "rare": 0.6}
 	for i: int in IDS.size():

@@ -65,6 +65,7 @@ signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
+signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
 signal prospecting_changed  # prospect_log changed (slice 328B)
 ## Slice 331 hook: a dish chosen to show off at home (display_dish). Nothing places it yet.
@@ -1413,7 +1414,7 @@ var player_skill_xp: Dictionary = {}
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
 ## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
-## the once-only XP sources each player was paid { player: { source: true } }. Saved.
+## fishing discoveries and once-only XP sources { player: { source: true } }. Saved.
 var fish_next_id: int = 0
 var fish_paid: Dictionary = {}
 ## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
@@ -1455,6 +1456,8 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var bite: Dictionary = _fish_bites.get(player, {})
 	_fish_bites.erase(player)
 	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
+		return { "ok": false, "reason": "It got away." }
+	if bite.get("spot", "") in Fishing.DEEP_SPOTS and not Fishing.at_spot(self, player, bite.spot):
 		return { "ok": false, "reason": "It got away." }
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
