@@ -8205,7 +8205,7 @@ func _age_structures() -> void:
 
 func _on_day_started(day: int) -> void:
 	skip_day = Skipping.today(self)
-	skipping_changed.emit():
+	skipping_changed.emit()
 	_fade_relay_silk()  # first: as the night left the climate, before anyone calibrates today
 	_post_storm_dawn(day)
 	NpcMoods.dawn(self, day)
