@@ -22,6 +22,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal forage_changed
+signal crockery_changed
 signal meetings_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
@@ -572,6 +573,8 @@ var belt_finds_taken: Dictionary = {}
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
 var forage_taken: Dictionary = {}
+var crockery: Dictionary = {}
+var tray_site: Vector2 = Vector2.ZERO
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
@@ -1737,6 +1740,8 @@ const OFFSET_CURRENT: int = -2147483648
 
 
 func _init() -> void:
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed, farm_loaded, world_seed_changed]:
+		changed.connect(func() -> void: tray_site = Vector2.ZERO)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
@@ -1958,7 +1963,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"station_gifts"]
+	"crockery", "station_gifts"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1973,7 +1978,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2017,6 +2022,8 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
+	if not crockery.is_empty() and crockery.day != GameClock.get_day_index():
+		out.crockery.done = {}
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
@@ -2446,6 +2453,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
+		return "Bad crockery record."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -2885,6 +2894,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	phobos_finds_taken = _phobos_finds_today()
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	if not crockery.is_empty() and crockery.day != GameClock.get_day_index():
+		crockery.done = {}
 	forage_taken = Forage.prune(forage_taken, GameClock.get_day_index())
 	animals_met = meetings_today()
 	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -2976,6 +2987,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
 	forage_changed.emit()
+	crockery_changed.emit()
 	meetings_changed.emit()
 	dose_changed.emit()
 	floaters_changed.emit()
@@ -5328,6 +5340,10 @@ func _forget_a_guest(players: Array[String]) -> void:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
 			dial_days.erase(player_id)
+			if not crockery.is_empty():
+				crockery.done.erase(player_id)
+				crockery.counts.erase(player_id)
+				crockery_changed.emit()
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
@@ -18815,6 +18831,25 @@ func forage_night() -> bool:
 func forage_covered(at: Vector2) -> bool:
 	var cell := Terrain.cell_at(at)
 	return cell in stone_pieces or Vector3i(cell.x, 0, cell.y) in plantings or Structures.covers_cell(cell, structures)
+
+
+func mend_crockery(item: String, day: int, moves: String, grade: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or who not in players_present() or not Crockery.near(self, who) \
+			or day != GameClock.get_day_index() or item not in Crockery.pair(world_seed, day) \
+			or Crockery.paid(crockery, who, day).has(item) or grade < 0 or Crockery.replay(item, moves) != grade:
+		return {"ok": false, "line": Crockery.REFUSED}
+	if crockery.get("day") != day:
+		crockery.merge({"day": day, "done": {}}, true)
+	crockery.done.get_or_add(who, {})[item] = grade
+	var shelf: Array = crockery.get_or_add("shelf", [])
+	if item not in shelf:
+		shelf.append(item)
+	var counts: Dictionary = crockery.get_or_add("counts", {})
+	counts[who] = mini(Crockery.MAX_COUNT, counts.get(who, 0) + 1)
+	_walk_xp("archaeology", Crockery.PAY[grade], who)
+	crockery_changed.emit()
+	return {"ok": true, "grade": grade}
 
 
 ## The client names a slot. Only the host looks up its position and reward.

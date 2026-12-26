@@ -80,7 +80,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("CROCKERY", FARMS, _crockery(farm))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -254,6 +254,13 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 		if farm.owned_pets(str(player)).has(id):
 			return true
 	return false
+
+
+static func _crockery(farm: Node) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for item: String in Crockery.WARE:
+		rows.append(_row("pot_" + item, item in farm.crockery.get("shelf", []), item, Crockery.WARE[item][1], "not found yet"))
+	return rows
 
 
 static func _lists(farm: Node) -> Array[Dictionary]:
