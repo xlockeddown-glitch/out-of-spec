@@ -27,7 +27,7 @@ func build(area: WalkArea) -> void:
 	made(self, "RelayDoor", _door.bind(door))
 	made(self, "GiftShelf", _shelf)
 	_solid(made(self, "RoundTable", _table.bind(table)))
-	RoundKit.node(self, "HutDetails", "HutDetails", Snow.hut.bind(door, table))
+	RoundKit.node(self, "HutDetails", "HutDetails", Snow.hut.bind(table))
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 3.1, 0.7)
 	lamp.light_color = WARM
@@ -111,6 +111,16 @@ static func _heater(st: SurfaceTool) -> void:
 static func _door(st: SurfaceTool, at: Vector3) -> void:
 	lump(st, at + Vector3.UP * 1.08, Vector3(0.31, 2.33, 1.74), WOOD, 0.48)
 	lump(st, at + Vector3(-0.19, 1.14, -0.51), Vector3.ONE * 0.24, WARM)
+	# Keep the frame and fittings on the clickable face, inside its old bounds.
+	var turn := Basis(Vector3.UP, -PI / 2)
+	for side: int in [-1, 1]:
+		UmbraCamp._panel(st, at + Vector3(-0.142, 1.06, side * 0.8), Vector2(0.21, 2.2), 0.2, WALL, turn)
+	UmbraCamp._panel(st, at + Vector3(-0.15, 2.11, 0), Vector2(1.8, 0.26), 0.22, STEEL, turn)
+	for i: int in range(-2, 3):
+		UmbraCamp._panel(st, at + Vector3(-0.144, 1, i * 0.284), Vector2(0.28, 2.06), 0.1, WOOD if i & 1 else RUST, turn)
+	for y: float in [0.47, 1.65]:
+		UmbraCamp._panel(st, at + Vector3(-0.226, y, 0.55), Vector2(0.49, 0.13), 0.096, STEEL, turn)
+	UmbraCamp._panel(st, at + Vector3(-0.199, 1.14, -0.51), Vector2(0.23, 0.5), 0.08, INK, turn)
 
 
 static func _shelf(st: SurfaceTool) -> void:
