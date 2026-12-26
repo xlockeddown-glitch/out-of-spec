@@ -11,6 +11,15 @@
       "Reference": "#E3AFFF",
       "Once-in-a-Sol": "#FFDA75"
     },
+    "tractor_fuel": {
+      "_note": "Fuel per meter as a share of normal use [PLACEHOLDER].",
+      "Ungraded": 1.0,
+      "Standard": 1.0,
+      "Good": 0.98,
+      "Fine": 0.96,
+      "Reference": 0.93,
+      "Once-in-a-Sol": 0.90
+    },
     "drift": {
       "Ungraded": 1.0,
       "Standard": 1.0,

@@ -11406,7 +11406,11 @@ func rover_capacity(rover_id: String, player_id: String = "") -> float:
 		who = player_id
 	else:
 		who = CoopRovers.driver(rover_id)
-	return Loadout.capacity(loadout_of(who)["parts"]) * storm_range_factor()
+	# Both drain and the loop forecast divide by range. The grade follows the tank,
+	# even when the driver brings a different power unit to a zone.
+	var base: float = Loadout.capacity(loadout_of(who)["parts"]) * storm_range_factor()
+	var fuel: float = DataManager.get_number(DriftingSensor.CONFIG_TABLE, "unit_grades/tractor_fuel/" + rover_grade(rover_id), 1.0)
+	return base / fuel
 
 
 ## Slice 275: dust-storm days cut rover range. Derived only from the synced day and
