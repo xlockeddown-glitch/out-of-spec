@@ -4,7 +4,8 @@ extends Node3D
 # One surface per dial. There are only fifteen possible needle positions.
 var id: String
 var pointer: MeshInstance3D
-var day: int = -1
+var _day: int = -1
+var _world: int
 
 static func put(parent: Node3D, key: String) -> void:
 	var post := DailyDialProp.new()
@@ -22,9 +23,12 @@ static func put(parent: Node3D, key: String) -> void:
 	GameState.farm_loaded.connect(post.refresh)
 
 func refresh() -> void:
-	day = GameClock.get_day_index()
+	if _day == GameClock.get_day_index() and _world == GameState.world_seed:
+		return
+	_day = GameClock.get_day_index()
+	_world = GameState.world_seed
 	var dial: Dictionary = DailyDials.row(id)
-	var mark: int = DailyDials.reading(GameState.world_seed, dial, day)
+	var mark: int = DailyDials.reading(_world, dial, _day)
 	pointer.mesh = RoundKit.made("%s_%d" % [id, mark], _build.bind(mark, DailyDials.last(dial)))
 
 func _build(kit: RoundKit, mark: int, last: int) -> void:

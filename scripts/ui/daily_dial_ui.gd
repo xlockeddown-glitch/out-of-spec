@@ -49,7 +49,8 @@ func _ready() -> void:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(ScopeTheme.label(D.line("question"), INK, 29))
 	for i: int in 3:
-		var button := ScopeTheme.button("", 30)
+		var button := ScopeTheme.button("", 32)
+		button.add_theme_font_override(&"font", NotebookUI.hand_font())
 		button.custom_minimum_size.y = 66
 		button.pressed.connect(_choose.bind(i))
 		column.add_child(button)
@@ -137,7 +138,7 @@ func _input(event: InputEvent) -> void:
 		stops[posmod(stops.find(focus) - 1 if focus in stops else -1, stops.size())].grab_focus()
 
 func _text(at: Vector2, words: String, px: int) -> void:
-	face.draw_string(face.get_theme_default_font(), at + Vector2(-70, px * 0.34), words, HORIZONTAL_ALIGNMENT_CENTER, 140, px, INK)
+	face.draw_string(NotebookUI.hand_font(), at + Vector2(-70, px * 0.34), words, HORIZONTAL_ALIGNMENT_CENTER, 140, px, INK)
 
 func _draw_face() -> void:
 	var center := Vector2(222, 198)
@@ -150,7 +151,7 @@ func _draw_face() -> void:
 		var big: bool = i % D.DIVISION == 0
 		face.draw_line(center + way * (100 if big else 110), center + way * 124, INK, 9 if big else 5, true)
 		if big:
-			_text(center + way * 149, D.number(dial, i), 26)
+			_text(center + way * 152, D.number(dial, i), 32)
 	_text(center + Vector2.DOWN * 105, dial.unit, 30)
 	var angle: float = PressureDial.angle_for(D.reading(GameState.world_seed, dial, day), last)
 	var tip: Vector2 = center + Vector2.from_angle(angle) * 106
@@ -158,7 +159,7 @@ func _draw_face() -> void:
 	face.draw_circle(tip, 7, RED, true, -1, true)
 	face.draw_circle(center, 22, INK, true, -1, true)
 	face.draw_circle(center, 12, ScopeTheme.GOLD, true, -1, true)
-	_text(Vector2(76, 450), D.line("book"), 23)
+	_text(Vector2(76, 450), D.line("book"), 29)
 	face.draw_style_box(ScopeTheme.box(Color("#ebd1a1"), PAPER, 0, 24), Rect2(144, 410, 287, 80))
 	var strip: Array[int] = D.book(GameState.world_seed, dial, day, written)
 	for i: int in strip.size():

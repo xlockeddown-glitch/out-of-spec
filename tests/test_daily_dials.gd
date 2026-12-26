@@ -79,7 +79,7 @@ func test_story_gates_wrong_answers_and_one_payment_per_day() -> String:
 			else:
 				var at: Vector3 = STAND[id]
 				walkers.enter_area(who, dial.place, [at.x, 0.0, at.z, 0.0, 0.0])
-			for day: int in [7, 8]:
+			for day: int in [7, 8, 9, 10]:
 				GameClock.elapsed_days = day - 1
 				var xp: int = farm.skill_xp("uncertainty")
 				var right: int = D.reading(farm.world_seed, dial, day)
@@ -90,7 +90,10 @@ func test_story_gates_wrong_answers_and_one_payment_per_day() -> String:
 						return "No hint at " + id
 				if farm.dial_days != book or farm.skill_xp("uncertainty") != xp or farm.credits != money or GameClock.elapsed_days != day - 1:
 					return "A wrong answer cost something."
-				if not farm.read_dial(id, day, right).ok or farm.skill_xp("uncertainty") != xp + 15:
+				var reply: Dictionary = farm.read_dial(id, day, right)
+				if reply.line != D.line("written") + " " + dial.words[(day - 7) % 3]:
+					return "Wrong line for day %d." % day
+				if not reply.ok or farm.skill_xp("uncertainty") != xp + 15:
 					return "First payment wrong at " + id
 				if farm.read_dial(id, day, right).line != D.line("again") or farm.skill_xp("uncertainty") != xp + 15:
 					return "Paid twice at " + id
@@ -141,6 +144,22 @@ func _key(world: World, code: Key) -> void:
 	world._tree().root.push_input(world._press(code))
 	await world._frames(3)
 
+func _sight(camera: Camera3D, prop: DailyDialProp) -> String:
+	# Look from the play camera through the hub. Ignore scenery behind the dial.
+	var hub: Vector3 = prop.global_position + camera.global_basis.z * 0.16
+	var eye: Vector3 = camera.project_ray_origin(camera.unproject_position(hub))
+	var room: Node = prop.get_parent()
+	for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+		if not part.is_visible_in_tree() or part == prop.pointer or part.mesh == null:
+			continue
+		var local: Transform3D = part.global_transform.affine_inverse()
+		if part.get_aabb().intersects_segment(local * eye, local * hub) == null:
+			continue
+		var mesh: TriangleMesh = part.mesh.generate_triangle_mesh()
+		if mesh != null and not mesh.intersect_segment(local * eye, local * hub).is_empty():
+			return "Hidden by " + str(part.name)
+	return ""
+
 func _read(world: World, scene: Node, id: String) -> String:
 	var prop: DailyDialProp = scene.find_child("DailyDial", true, false)
 	if prop == null or not prop.is_visible_in_tree():
@@ -152,6 +171,19 @@ func _read(world: World, scene: Node, id: String) -> String:
 	var camera: Camera3D = scene.camera if scene is WalkAreaScene else scene._world_camera
 	if not camera.is_position_in_frustum(prop.global_position):
 		return "Outside the play camera."
+	var hidden: String = _sight(camera, prop)
+	if hidden != "":
+		return hidden
+	if scene is WalkAreaScene:
+		var stand: Vector3 = scene.walker.position
+		for target: Array in scene.area.targets():
+			var at: Vector3 = scene.area.cell_to_world(target[2])
+			# Even the edge of a station's reach keeps its old prompt.
+			for i: int in 12:
+				scene.walker.position = at + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 12) * (WalkArea.REACH_M - 0.001)
+				if scene.nearest_target().get("hint", "").ends_with(D.row(id).prompt):
+					return "Stole the prompt at " + str(target[1])
+		scene.walker.position = stand
 	var hint: String = scene.nearest_target().get("hint", "") if scene is WalkAreaScene else scene.verb_target().get("verb", "")
 	if not hint.ends_with(D.row(id).prompt):
 		return "Wrong prompt " + hint
@@ -194,16 +226,29 @@ func _read(world: World, scene: Node, id: String) -> String:
 	return ""
 
 func test_camp_glass_and_hatch() -> String:
-	return await preload("res://tests/test_groundfall_ui.gd").new()._on_the_farm(func(world: World, farm: Node) -> String:
-		GameClock.elapsed_days = 5.99
-		GameClock.guest_time_shown.emit()
-		GameState.groundfall_state = LANDED.duplicate(true)
-		GameState.groundfall_changed.emit()
-		await world._stand(Vector2(-88.3, -3.5))
-		if not farm.verb_target().has("groundfall"):
-			return "The dial took the hatch."
-		await world._stand(Vector2(-89.1, -5.32))
-		await world._tree().physics_frame
-		farm._world_camera.follow_smoothing = 0
-		farm._world_camera._process(0)
-		return await _read(world, farm, "camp_glass"))
+	for size: float in [GameSettings.TEXT_SIZES.front(), GameSettings.TEXT_SIZES.back()]:
+		var why: String = await Text.new()._at(size, func() -> String:
+			return await preload("res://tests/test_groundfall_ui.gd").new()._on_the_farm(_camp))
+		if why != "":
+			return why
+	return ""
+
+func _camp(world: World, farm: Node) -> String:
+	var center := Vector2(-89.12, -4.1)
+	for i: int in 24:
+		var edge: Vector2 = center + Vector2.from_angle(TAU * i / 24) * 0.22
+		var height: float = ClaimPatch.ground(edge).y - ClaimPatch.ground(Vector2(-89.2, -4.1)).y
+		if height < -0.13 or height > 0.15 or not GroundfallCamp.footprint().has_point(edge):
+			return "A side of the post misses the ground."
+	GameClock.elapsed_days = 5.99
+	GameClock.guest_time_shown.emit()
+	GameState.groundfall_state = LANDED.duplicate(true)
+	GameState.groundfall_changed.emit()
+	await world._stand(Vector2(-88.3, -3.5))
+	if not farm.verb_target().has("groundfall"):
+		return "The dial took the hatch."
+	await world._stand(Vector2(-89.1, -5.32))
+	await world._tree().physics_frame
+	farm._world_camera.follow_smoothing = 0
+	farm._world_camera._process(0)
+	return await _read(world, farm, "camp_glass")
