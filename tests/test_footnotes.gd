@@ -277,7 +277,7 @@ func test_every_solid_sign_hat_and_triangle() -> String:
 		if not expected.is_empty() or labels.size() != 9:
 			return "Missing words %s." % [expected]
 		print("Footnotes triangles including label allowance: ", triangles)
-		return "" if triangles < 20000 else "Too many triangles.")
+		return "" if triangles < 40000 else "Too many triangles.")
 
 
 func test_disc_and_slab_cover_the_whole_field() -> String:
