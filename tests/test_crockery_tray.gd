@@ -165,3 +165,106 @@ func test_shelf_cost_and_tally() -> String:
 	view.free()
 	GameState.crockery = held
 	return why
+
+func test_prompt_controls_refusal_and_interruptions() -> String:
+	var world := World.new()
+	var saved := world._saved()
+	var root := world._tree().root
+	var scale: float = root.content_scale_factor
+	root.content_scale_factor = GameSettings.TEXT_SIZES.max()
+	var paused: bool = GameClock.paused
+	GameClock.paused = true
+	GameClock.elapsed_days = 0.2
+	GameState.set_world_seed(384)
+	GameState.crockery = {}
+	var farm: Node = await world._open_farm()
+	var why: String = await _play(world, farm)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = paused
+	root.content_scale_factor = scale
+	return why
+
+func _play(world: World, farm: Node) -> String:
+	var root := world._tree().root
+	var at := C.site(GameState)
+	await world._stand(at + Vector2.DOWN * 1.6)
+	var view: ForageView = farm._forage
+	view.left.assign([{"at": at + Vector2.DOWN * 1.9, "id": "packet_0", "kind": "packet"}])
+	view._last_at = Vector2.INF
+	if not farm.verb_target().has("forage"):
+		return "Lost the closer find."
+	GameState.walk_collectibles.seed_stock = WalkAreaState.COUNT_MAX
+	if world._verb(farm) != "Piece something together" or not farm._crockery.visible:
+		return "A full pack hid the tray. " + world._verb(farm)
+	var camera: Camera3D = farm._world_camera
+	var door := camera.unproject_position(farm._ruin_pad.global_position + Vector3.RIGHT * 5)
+	if camera.unproject_position(farm._crockery.global_position).distance_to(door) < 80:
+		return "In front of the door."
+	root.push_input(world._press(KEY_E))
+	await world._frames()
+	var page := farm.get_node_or_null("CrockeryUI") as CrockeryUI
+	if page == null or not root.get_visible_rect().encloses(page.shell.panel.get_global_rect()):
+		return "No page or too large."
+	var push := InputEventJoypadMotion.new()
+	push.axis = JOY_AXIS_LEFT_X
+	push.axis_value = 0.9
+	page._input(push)
+	page._input(push)
+	var press := InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	page._input(press)
+	if page.turns[page.piece] != 1:
+		return "One push should select Turn."
+	press.button_index = JOY_BUTTON_DPAD_RIGHT
+	page._input(press)
+	if root.gui_get_focus_owner() != page.keys[2]:
+		return "D-pad did not move to the place key."
+	page.turns[page.piece] = 0
+	page.attempt()
+	if page.misses != 1 or not page.fixed.is_empty() or GameState.crockery != {}:
+		return "Miss did more than count."
+	page.back = 0
+	page.place = page.piece
+	page.turns[page.piece] = C.turn(page.item, page.piece)
+	page.attempt()
+	if page.fixed.size() != 1 or not page.keys[0].has_focus():
+		return "No settled mark or lost focus."
+	page._input(world._press(KEY_ESCAPE))
+	await world._frames()
+	if is_instance_valid(page) or not GameState.crockery.is_empty():
+		return "Kept a draft."
+	for reason: String in ["move", "ride", "menu", "talk", "lost", "storm", "dawn", "refusal"]:
+		page = CrockeryUI.new()
+		farm.add_child(page)
+		var modal := Control.new()
+		farm.add_child(modal)
+		match reason:
+			"move": CoopWalkers.out[HOST][0] = 0.0
+			"ride": CoopWalkers.riding[HOST] = GameState.ROVER
+			"menu": modal.add_to_group(QuestsUI.MODAL_GROUP)
+			"talk": modal.add_to_group(ConversationUI.GROUP)
+			"lost": CoopSession.lost.emit()
+			"storm":
+				while not StormLook.storm_today():
+					GameState.world_seed += 1
+			"dawn": GameClock.elapsed_days = 1.0
+			"refusal":
+				page.moves = "?"
+				for i: int in 6:
+					page.place = page.piece
+					page.turns[page.piece] = C.turn(page.item, page.piece)
+					await page.attempt()
+				if page.fixed.size() == 6 or page.shell.note.text != C.REFUSED or GameState.crockery != {}:
+					return "Showed a refused mend as finished."
+				page.queue_free()
+		await world._frames()
+		modal.free()
+		if is_instance_valid(page):
+			return "Still open after " + reason
+		CoopWalkers.riding.clear()
+		GameClock.elapsed_days = 0.2
+		GameState.world_seed = 384
+		await world._stand(at + Vector2.DOWN * 1.6)
+	return ""
