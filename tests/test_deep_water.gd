@@ -174,7 +174,7 @@ func test_page_and_completion_reward_once_per_player() -> String:
 		Fishing.reel(farm, player, {"ok": true, "species": "soot_catfish", "spot": "vent_pool"}, 700, rng)
 		if farm.action_xp("fish_deep_complete", player) != 60 or farm.credits != credits:
 			problems.append("Deep water must pay exactly 60 XP once for " + player)
-		if farm.fish_paid[player].keys() != ["fish_deep_complete"]:
+		if farm.fish_paid.get(player, {}).keys() != ["fish_deep_complete"]:
 			problems.append("Deep water paid an old milestone.")
 	farm.free()
 	return "\n".join(problems)
