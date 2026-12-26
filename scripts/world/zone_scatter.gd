@@ -492,6 +492,8 @@ static func belt_keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
 			_add_belt_circle(clear, cells, from.move_toward(at, float(step)), BELT_WALK_CLEAR_M)
 	var dock: Vector3 = BeltHub.BELT_SPOTS["Dock"]
 	_add_belt_circle(clear, cells, Vector2(dock.x, dock.z), BELT_DOCK_CLEAR_M)
+	_add_belt_circle(clear, cells, Vector2(FalseWeight.TABLE.x, FalseWeight.TABLE.z), FalseWeight.REACH)
+	_add_belt_circle(clear, cells, Vector2(15.25, 4.75), 2.6)
 	_add_belt_circle(clear, cells, Vector2(BeltHub.HAB_AT.x, BeltHub.HAB_AT.z), BELT_HAB_CLEAR_M)
 	var pits: Array[Vector3] = MoonPlans.craters(BeltDepth.ZONE, world_seed)
 	for pit: Vector3 in pits:
