@@ -100,12 +100,12 @@ func _readings(scene: WalkAreaScene) -> String:
 			if not sign.global_position.is_equal_approx(signs[sign.text]) or not sign.visible:
 				return "Moved or hidden sign " + sign.text
 			signs.erase(sign.text)
-		var cover: Dictionary = mesh.intersect_ray(sign.global_position + eye * 6, -eye)
-		if not cover.is_empty() and cover.position.distance_to(sign.global_position) < 6:
+		var cover: Dictionary = mesh.intersect_ray(sign.global_position, eye)
+		if not cover.is_empty():
 			# The bell parcel draws its number over the old skirt.
 			var offset: Vector3 = cover.position - scene.area.cell_to_world(D.CELLS["8"])
 			if sign.get_parent().name != &"Parcel8" or Vector2(offset.x, offset.z).length() > 0.86 or offset.y > 1.89:
-				return "Covered sign " + sign.text
+				return "Covered sign %s at %s by %s." % [sign.text, sign.global_position, cover.position]
 	if not signs.is_empty():
 		return "Missing signs " + str(signs.keys())
 	for i: int in range(3, 9):
