@@ -58,6 +58,9 @@ func _inside_edge(a: Vector3, b: Vector3) -> bool:
 
 func test_shadow_outline_and_lettering() -> String:
 	return _check(func(field: Footnotes) -> String:
+		var pole := _mesh(field, "Pole").get_aabb()
+		if not is_zero_approx(pole.position.y) or not is_equal_approx(pole.end.y, 1.5):
+			return "The painted pole lost its measuring height."
 		var tower := _mesh(field, "Tower")
 		var bounds := tower.get_aabb()
 		if not bounds.position.is_equal_approx(Vector3(-1.8, 0, -1.8)) or not bounds.end.is_equal_approx(Vector3(1.8, 12, 1.8)):
@@ -67,6 +70,13 @@ func test_shadow_outline_and_lettering() -> String:
 			for j: int in 3:
 				if not _inside_edge(points[i + j], points[i + (j + 1) % 3]):
 					return "The tower sticks out near %s." % points[i + j]
+		var plaque := false
+		for label: Label3D in field.find_children("*", "Label3D", true, false):
+			var local: Transform3D = field.copies.Tower[0].inverse() * label.transform
+			if local.origin.is_equal_approx(Vector3(0, 8, 1.81)) and local.basis.is_equal_approx(Basis.IDENTITY):
+				plaque = true
+		if not plaque:
+			return "The tower lettering moved off its plaque."
 		var wall := _ray(tower)
 		for y: float in [0.6, 2.5, 3.7, 4.9, 6.57, 7.52, 8, 8.48]:
 			for x: float in [-1.25, -0.6, 0, 0.6, 1.25]:
@@ -74,6 +84,8 @@ func test_shadow_outline_and_lettering() -> String:
 				var hit := wall.intersect_segment(from, from + Vector3.FORWARD)
 				if hit.is_empty() or not Vector3.BACK.is_equal_approx(hit.normal) or hit.position.z >= 1.81:
 					return "The label or seal has no clear face at %s." % from
+				if y >= 7.52 and not is_equal_approx(hit.position.z, 1.78):
+					return "The plaque is missing or uneven at %s." % from
 		return "")
 
 
