@@ -110,7 +110,8 @@ func test_old_chat_and_the_chair() -> String:
 				return "Lost Nana's conversation."
 			screen.free()
 			var want: String = EchoCase.said_today(GameClock.get_day_index()) if key == "" else Q.line(key)
-			if want not in farm._hud._log_lines:
+			var said: Array = [want] if key in ["", "heard"] else [want, EchoCase.said_today(GameClock.get_day_index())]
+			if Array(farm._hud._log_lines).slice(-said.size()) != said:
 				return "Missing chair line " + want
 		return "")
 
@@ -217,10 +218,51 @@ func _card(room: LowerGalleryRoom, pad: bool) -> String:
 			_press(1 + int(answer(GameState, bit)), pad)
 		if GameState.side_state[Q.ID].stage != Q.STAGES[bit + 1]:
 			return "Stuck at %d with %s." % [bit, keys.page._shell.note.text]
+	if keys.page._again.text != Q.line("top"):
+		return "With every pair still there is nothing to listen to again."
+	var closing: String = _close_and_reopen(room)
+	if closing != "":
+		return closing
+	keys.page._hold_until = 0
+	await keys.root.get_tree().process_frame
 	_press(2, pad)
 	if not QuestEngine.is_done(GameState, Q.ID) or tubes.index != 1:
 		return "No goodnight tune."
 	return _evenings(room)
+
+## A hall built at a middle stage (a load, a late guest) has its water and is quiet. A card
+## closed over a sounding pair, or over the wait before the next one, takes the sound with it.
+func _close_and_reopen(room: LowerGalleryRoom) -> String:
+	var row: Dictionary = GameState.side_state[Q.ID]
+	var held: Dictionary = row.duplicate(true)
+	var why: String = ""
+	keys.page.free()
+	for stage: String in ["one", "two", "three"]:
+		row.stage = stage
+		row.found = 0
+		var tubes := Tubes.new()
+		room.add_child(tubes)
+		if not tubes.water.visible or tubes.voice.playing or tubes.threads.visible:
+			why = "Wrong water or a sound on entry at " + stage
+		if stage != "three":
+			tubes.open_card()
+			if not tubes.voice.playing or not tubes.threads.visible:
+				why = "No pair to hear at " + stage
+			(tubes.get_child(-1) as SideCardUI).free()
+			tubes._process(1.3)
+			if tubes.voice.playing or tubes.threads.visible:
+				why = "The pair outlived its card at " + stage
+			tubes.open_card()
+			tubes._sound(0, 0.0)
+			(tubes.get_child(-1) as SideCardUI).free()
+			tubes._process(1.3)
+			if tubes.voice.playing:
+				why = "The next pair began with the card closed at " + stage
+		tubes.free()
+	row.merge(held, true)
+	room.use("tubes")
+	keys.page = room.tubes.get_child(-1) as SideCardUI
+	return why
 
 func _evenings(room: LowerGalleryRoom) -> String:
 	var tubes: Tubes = room.tubes
@@ -231,6 +273,7 @@ func _evenings(room: LowerGalleryRoom) -> String:
 		tubes._process(0.625)
 		if tubes.index != (i + 2 if i < 15 else -1):
 			return "Short or long tune."
+	Tubes.evening = []
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 20)
 	tubes._process(0)
 	tubes._process(0.7)
@@ -244,9 +287,19 @@ func _evenings(room: LowerGalleryRoom) -> String:
 		tubes._process(0)
 		if tubes.index != -1:
 			return "Played twice."
+	var again := Tubes.new()
+	room.add_child(again)
+	again._process(0)
+	var twice: bool = again.index != -1
+	again.free()
+	if twice:
+		return "Coming back in played it twice."
 	room.use("tubes")
 	if tubes.index != 1:
 		return "No tap."
+	room.tubes.get_children().filter(func(child: Node) -> bool: return child is SideCardUI).map(func(child: Node) -> void: child.free())
+	if tubes.index != 1:
+		return "Closing the card cut the goodnight tune."
 	for hour: float in [20.5, 21.5]:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(5, hour)
 		var fresh := Tubes.new()

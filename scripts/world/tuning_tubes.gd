@@ -13,7 +13,8 @@ var wet: bool
 var elapsed: float
 var rate: float
 var index: int = -1
-var evening: int = -1
+## The evening tune is once a day for each farm, however often the gallery is built again.
+static var evening: Array = []
 
 class Strip extends Control:
 	var rates: Array[float] = []
@@ -60,6 +61,7 @@ func open_card() -> void:
 	GameState.side_changed.connect(strip.refresh)
 	strip.refresh()
 	page._again.pressed.connect(listen)
+	page.tree_exiting.connect(hush)
 	listen()
 
 # One seamless cycle. The higher partials carry the swell on small speakers.
@@ -119,6 +121,12 @@ func listen() -> void:
 	var pair: int = maxi(0, bit - 1)
 	_sound(pair, Q.wet_rate(pair, Q.low(GameState, pair)) if bit > 0 and wet else Q.ERRORS[pair])
 
+## Leaving the card quiets a sounding pair. The goodnight tune plays on.
+func hush() -> void:
+	if index < 0:
+		voice.stop()
+		threads.hide()
+
 func _sound(pair: int, speed: float) -> void:
 	rate = speed
 	elapsed = 0
@@ -155,8 +163,9 @@ func _next() -> void:
 func _process(delta: float) -> void:
 	if bit == 5:
 		var day: int = GameClock.get_day_index()
-		if evening < day and GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, 20) and GameClock.elapsed_days < GameClock.elapsed_at_hour(day, 21):
-			evening = day
+		var tonight: Array = [GameState.world_seed, day]
+		if evening != tonight and GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, 20) and GameClock.elapsed_days < GameClock.elapsed_at_hour(day, 21):
+			evening = tonight
 			play_tune()
 	elapsed += delta
 	if index >= 0:

@@ -1561,7 +1561,8 @@ func _use_echo(what: String) -> void:
 						return
 					words = WellUI.said_by(reply)
 				else:
-					words = TuneQuest.line("stir" if stage == "played" else "knees")
+					# Her day's words still follow, as they did before the quest.
+					_hud.push_log(TuneQuest.line("stir" if stage == "played" else "knees"))
 			_hud.push_log(words)
 			ConversationUI.open_for(self, EchoCase.NANA)
 
