@@ -20,6 +20,7 @@ void fragment() {
 var scene: WalkAreaScene
 var panel: PanelContainer
 var fog := ShaderMaterial.new()
+var _post: ShaderMaterial
 var pan := AudioStreamPlayer3D.new()
 var lamps: Array[MeshInstance3D] = []
 var strength: float = 0
@@ -37,6 +38,9 @@ var _snow := CPUParticles3D.new()
 func build(room: WalkAreaScene) -> void:
 	scene = room
 	scene.add_child(self)
+	# Ink from the camera pass would draw the rope even through opaque fog.
+	_post = scene.camera.get_node("CutePost").material_override
+	scene._hint.add_theme_color_override(&"font_color", ScopeTheme.GLASS_DEEP)
 	panel = ScopeTheme.chip("", ScopeTheme.TEAL, ScopeTheme.INK, 22)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -88,6 +92,7 @@ func _process(delta: float) -> void:
 	strength = move_toward(strength, float(white), delta)
 	var at: Vector3 = scene.walker.position
 	var here := Vector2(at.x, at.z)
+	_post.set_shader_parameter("outline", 1.0 - strength)
 	fog.set_shader_parameter("feet", here)
 	fog.set_shader_parameter("strength", strength)
 	position = at + Vector3.UP
@@ -123,7 +128,9 @@ func _process(delta: float) -> void:
 		if rescue:
 			fade *= 1 - _rescue
 		lamp.visible = fade < 1
-		(lamp.material_override as StandardMaterial3D).albedo_color.a = 1 - fade
+		var paint := lamp.material_override as StandardMaterial3D
+		paint.albedo_color.a = 1 - fade
+		paint.no_depth_test = rescue and toward.length() > Q.LANTERN_M
 		# Keep the lost walker's light in view, on the true bearing. The sound stays at the cairn.
 		var shown: Vector2 = here + toward.limit_length(6) if rescue else WhiteWalk.lantern(i)
 		lamp.position = Vector3(shown.x, lamp.position.y, shown.y)

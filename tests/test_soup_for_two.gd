@@ -179,6 +179,8 @@ func _play(index: int) -> String:
 	await keys.root.get_tree().process_frame
 	if air.strength != 1 or not air.panel.visible or air._snow.emitting == pad or air.lamps[1].visible:
 		return "Bad white air."
+	if air._post.get_shader_parameter("outline") != 0:
+		return "Distant outlines gave away the route."
 	if not keys.root.get_visible_rect().encloses(air.panel.get_global_rect()) or scene._hint.get_global_rect().intersects(air.panel.get_global_rect()):
 		return "Panel clipped or covered the prompt."
 	await keys.root.get_tree().physics_frame
@@ -232,6 +234,8 @@ func _play(index: int) -> String:
 	scene._air._process(1)
 	if not QuestEngine.is_done(GameState, Q.ID) or scene._air.panel.visible or not WhiteWalk.air_is_clear(GameState):
 		return "Never got home."
+	if scene._air._post.get_shader_parameter("outline") != 1:
+		return "Clear weather lost the outlines."
 	if GameState.credits != cr or GameState.lab_xp != xp + 100 or QuestEngine.points_of(GameState, GameState.local_player_id) != points + 1:
 		return "Wrong payout."
 	_visit(RelayHut.ID)

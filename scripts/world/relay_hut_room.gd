@@ -155,7 +155,7 @@ func _supper() -> void:
 		_chet = NpcFigure.make("chet")
 		_chet.name = "Chet"
 		_chet.position = Vector3(-1.15, 0, 0.27)
-		_chet.rotation.y = 0.62
+		_chet.rotation.y = -2.2
 		add_child(_chet)
 		ClaimPatch.solid(_chet, Vector3(0.55, 1.4, 0.55))
 		made(self, "SoupBowls", _bowls)
