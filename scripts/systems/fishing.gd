@@ -238,9 +238,9 @@ static func roll_catch(species_id: String, quality: float, level: int, rng: Rand
 	}
 
 
-## Whether this weight reads in grams: only the small fish of Pucker Lake.
+## Whether this weight reads in grams: small fish on the separate pages.
 static func in_grams(species_id: String, kg: float) -> bool:
-	return species(species_id).get("page", "") == "pucker" and kg < 0.1
+	return species(species_id).get("page", "") in ["pucker", "deep"] and kg < 0.1
 
 
 ## A fish's weight for the screen, never "0.00 kg" for a small lake fish.
@@ -251,6 +251,14 @@ static func weight_text(species_id: String, kg: float) -> String:
 
 
 # --- Host: bite and reel ---------------------------------------------------------
+
+static func by_deep_pool(area_id: String, at: Vector3) -> bool:
+	var pool: Array = AREA_SPOT_CELLS.get(area_id, [])
+	if pool.is_empty() or pool[0] not in DEEP_SPOTS:
+		return false
+	var gap: Vector3 = WalkArea.get_area(area_id).cell_to_world(pool[1]) - at
+	return Vector2(gap.x, gap.z).length() <= WalkArea.REACH_M
+
 
 ## Whether a point on the farm is close enough to the West River to fish it.
 static func by_river(at: Vector2) -> bool:
@@ -458,6 +466,8 @@ static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: S
 		wanted.append("fish_big_one")
 	if float(got["size_pos"]) >= 0.98:
 		wanted.append("fish_record_size")
+	if species(id).get("page") == "deep" and (gs.fish_log[player] as Dictionary).has_all(page_ids("deep")):
+		wanted.append("fish_deep_complete")
 	if is_new and not species(id).has("page"):
 		var found: int = species_found(gs, player)
 		var total: int = species_ids().size()
@@ -472,7 +482,7 @@ static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: S
 	for source: String in wanted:
 		if source == "" or DataManager.get_record(&"skills", StringName(source), "xp_sources").is_empty():
 			continue
-		var once: bool = source in MILESTONES or source in ["fish_log_complete", "fish_grand_slam"]
+		var once: bool = source in MILESTONES or source in ["fish_log_complete", "fish_grand_slam", "fish_deep_complete"]
 		if once and not _claim(gs, player, source):
 			continue
 		out.append(source)
@@ -506,6 +516,15 @@ static func _log_of(gs: Node, player: String) -> Dictionary:
 
 static func log_entry(gs: Node, player: String, species_id: String) -> Dictionary:
 	return (gs.fish_log.get(player, {}) as Dictionary).get(species_id, {})
+
+
+static func knows_deep_water(gs: Node, player: String) -> bool:
+	if gs.fish_paid.get(player, {}).has("deep_seen"):
+		return true
+	for id: StringName in page_ids("deep"):
+		if not log_entry(gs, player, String(id)).is_empty():
+			return true
+	return false
 
 
 static func species_found(gs: Node, player: String) -> int:

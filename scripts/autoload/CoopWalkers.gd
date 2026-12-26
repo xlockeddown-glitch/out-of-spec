@@ -866,6 +866,10 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		_left_room.erase(player_id)
 	_move_area(player_id, area_id, func() -> void: in_area[player_id] = { "area": area_id, "pose": pose })
 
+	# A visit is personal, like the other once-only fishing records.
+	if farm != null and Fishing.by_deep_pool(area_id, spot(pose)):
+		farm.fish_paid.get_or_add(player_id, {})["deep_seen"] = true
+
 
 ## Changes where `player_id` walks, by `move`. On the host, going into or out of the elevator
 ## also stops or starts the canyon's suit clock (slice 531).

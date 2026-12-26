@@ -115,6 +115,24 @@
       "bites": [{"side": "open", "from_mark": "q7"}] },
     { "id": "blue_hour_trout", "name": "Blue Hour Trout", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 22, "rarity": "rare", "length_cm": [30, 70], "weight_per_cm": 0.035, "value": 100, "difficulty": 0.6, "sold_as": "pucker", "night": true,
       "card": "Deep blue. Its little lights brighten at dusk.", "hint": "Pucker Lake, clean water, after dark.",
-      "bites": [{"side": "open", "from_mark": "q7"}] }
+      "bites": [{"side": "open", "from_mark": "q7"}] },
+    { "id": "seep_minnow", "name": "Seep minnow", "spots": ["seep_pool"], "page": "deep", "min_fishing_level": 15, "rarity": "common", "length_cm": [4, 10], "weight_per_cm": 0.004, "value": 18, "difficulty": 0.3,
+      "card": "Lives where the wall sweats." },
+    { "id": "ledge_loach", "name": "Ledge loach", "spots": ["seep_pool"], "page": "deep", "min_fishing_level": 18, "rarity": "uncommon", "length_cm": [10, 26], "weight_per_cm": 0.006, "value": 45, "difficulty": 0.45,
+      "card": "Holds on. That's the whole plan." },
+    { "id": "echo_perch", "name": "Echo perch", "spots": ["seep_pool"], "page": "deep", "min_fishing_level": 26, "rarity": "rare", "length_cm": [20, 45], "weight_per_cm": 0.021, "value": 85, "difficulty": 0.6,
+      "card": "Hears you before you hear it." },
+    { "id": "core_shrimp", "name": "Core shrimp", "spots": ["drill_well"], "page": "deep", "min_fishing_level": 28, "rarity": "common", "length_cm": [2, 5], "weight_per_cm": 0.002, "value": 28, "difficulty": 0.35,
+      "card": "Smaller than its own shadow." },
+    { "id": "slow_char", "name": "Slow char", "spots": ["drill_well"], "page": "deep", "min_fishing_level": 32, "rarity": "uncommon", "length_cm": [20, 50], "weight_per_cm": 0.015, "value": 65, "difficulty": 0.5,
+      "card": "In no hurry. It has seen the ice come and go." },
+    { "id": "long_sleep_eel", "name": "Long-sleep eel", "spots": ["drill_well"], "page": "deep", "min_fishing_level": 42, "rarity": "rare", "length_cm": [40, 110], "weight_per_cm": 0.007, "value": 100, "difficulty": 0.7,
+      "card": "It was asleep. It would like you to know that." },
+    { "id": "vent_guppy", "name": "Vent guppy", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 38, "rarity": "common", "length_cm": [3, 7], "weight_per_cm": 0.002, "value": 38, "difficulty": 0.45,
+      "card": "Swims in circles to stay cool." },
+    { "id": "kettle_carp", "name": "Kettle carp", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 44, "rarity": "uncommon", "length_cm": [25, 60], "weight_per_cm": 0.02, "value": 75, "difficulty": 0.6,
+      "card": "Always just off the boil." },
+    { "id": "soot_catfish", "name": "Soot catfish", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 52, "rarity": "rare", "length_cm": [40, 100], "weight_per_cm": 0.025, "value": 130, "difficulty": 0.75,
+      "card": "The whiskers come out clean. Nobody knows how." }
   ]
 }

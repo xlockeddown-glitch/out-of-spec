@@ -37,7 +37,7 @@ const TAB_COLOURS: Array[Color] = [
 ]
 ## The sticker beside each section's lines.
 const STICKERS: Dictionary[StringName, Array] = {
-	Notebook.FISH: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
+	Notebook.FISH: [&"fish"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
 	Notebook.ANIMALS: [&"paw", &"heart"], Notebook.COLONY: [&"log", &"weight", &"house"], Notebook.STORY: [&"frame"],
 	Notebook.BLOCKS: [&"block"],
 }
@@ -52,6 +52,7 @@ var _sheets: int = 1
 ## A rebuild is already queued for the end of this frame.
 var _dirty: bool = false
 var _tab_buttons: Dictionary[StringName, Button] = {}
+var _tabs: HBoxContainer
 var _paper: NotebookPaper
 var _over: Control
 var _leaves: Control
@@ -101,22 +102,11 @@ func _ready() -> void:
 	add_child(center)
 	_paper = NotebookPaper.new()
 	center.add_child(_paper)
-	var tabs := HBoxContainer.new()
-	tabs.position = Vector2(NotebookPaper.COVER + 40.0, 0)
-	tabs.size.y = NotebookPaper.TOP + 2.0
-	tabs.add_theme_constant_override(&"separation", 6)
-	_paper.add_child(tabs)
-	var group := ButtonGroup.new()
-	for i: int in Notebook.PAGES.size():
-		var entry: Dictionary = Notebook.PAGES[i]
-		var button: Button = _paper_button(sentence(entry["label"]), TAB_COLOURS[i % TAB_COLOURS.size()], true)
-		button.name = "Tab_%s" % entry["id"]
-		button.toggle_mode = true
-		button.button_group = group
-		button.size_flags_vertical = Control.SIZE_SHRINK_END
-		button.pressed.connect(_select.bind(entry["id"]))
-		tabs.add_child(button)
-		_tab_buttons[entry["id"]] = button
+	_tabs = HBoxContainer.new()
+	_tabs.position = Vector2(NotebookPaper.COVER + 40.0, 0)
+	_tabs.size.y = NotebookPaper.TOP + 2.0
+	_tabs.add_theme_constant_override(&"separation", 6)
+	_paper.add_child(_tabs)
 	_leaves = Control.new()
 	_leaves.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_paper.add_child(_leaves)
@@ -164,8 +154,42 @@ func _ready() -> void:
 	# A CanvasLayer child stays drawn when this Control hides, so the card has to close too.
 	hidden.connect(_on_hidden)
 	tree_exiting.connect(func() -> void: _leaving = true)
-	_tab_buttons[_page].button_pressed = true
+	_sync_tabs()
 	hide()
+
+
+func _sync_tabs() -> void:
+	var deep: bool = Fishing.knows_deep_water(GameState, GameState.local_player_id)
+	if not _tab_buttons.is_empty() and _tab_buttons.has(Notebook.DEEP) == deep:
+		return
+	var pages: Array[Dictionary] = Notebook.PAGES.duplicate()
+	if deep:
+		pages.insert(2, {"id": Notebook.DEEP, "label": "Deep water"})
+	elif _page == Notebook.DEEP:
+		_page = Notebook.FISH
+		_sheet = 0
+	var on_tab: bool = get_viewport().gui_get_focus_owner() in _tab_buttons.values()
+	for tab: Button in _tab_buttons.values():
+		_tabs.remove_child(tab)
+		tab.queue_free()
+	_tab_buttons.clear()
+	var group := ButtonGroup.new()
+	for i: int in pages.size():
+		var entry: Dictionary = pages[i]
+		var colour: Color = Color("9ee1de") if entry.id == Notebook.DEEP else TAB_COLOURS[Notebook.PAGES.find(entry)]
+		var button: Button = _paper_button(sentence(entry["label"]), colour, true)
+		if deep:
+			button.add_theme_font_size_override(&"font_size", 21)
+		button.name = "Tab_%s" % entry["id"]
+		button.toggle_mode = true
+		button.button_group = group
+		button.size_flags_vertical = Control.SIZE_SHRINK_END
+		button.pressed.connect(_select.bind(entry["id"]))
+		_tabs.add_child(button)
+		_tab_buttons[entry["id"]] = button
+	_tab_buttons[_page].button_pressed = true
+	if on_tab:
+		_tab_buttons[_page].grab_focus()
 
 
 ## A sticky note on the left page with the whole tab's count.
@@ -389,6 +413,7 @@ static func leaves(sections: Array[Dictionary]) -> Array[Dictionary]:
 
 
 func _refresh() -> void:
+	_sync_tabs()
 	# A rebuild must not strand a pad: remember which row had the focus.
 	# While a card is up the row it came from is about to be freed, so the chapter id is what we keep.
 	var card_up: bool = _story_up()
