@@ -6,7 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
-	&"take_forage", &"meet_animal", &"overhaul_unit",
+	&"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
@@ -74,7 +74,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"setup_tractor", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -124,7 +124,7 @@ const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## or seat_allowed for the relay, or service_allowed for the wheel nuts) and
 ## pays only the helper validated and recorded when the round started via
 ## start_minigame (MinigameHelper.host_allows).
-const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels"]
+const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor"]
 
 ## Actions done here and not by the farm: they change nothing on it but the sender's XP.
 const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
@@ -395,6 +395,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var bench: bool = action == &"calibrate_at_bench"
 	var seat: bool = action == &"slot_spool_into_relay"
 	var service: bool = action == &"service_wheels"
+	var setup: bool = action == &"setup_tractor"
 	var own_count: int = _own_count(action)
 	if scored and passed.size() == own_count + 2:
 		passed.pop_back()
@@ -414,6 +415,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 				score = MinigameScore.allowed(_farm(), str(passed[0]), player_id, given_score)
 			elif seat:
 				score = MinigameScore.seat_allowed(_farm(), player_id, given_score) if given_score >= 0 else MinigameScore.SKIPPED
+			elif setup:
+				score = clampi(given_score, MinigameScore.SKIPPED, MinigameScore.MAX_SCORE)
 			elif service:
 				score = MinigameScore.service_allowed(_farm(), player_id, given_score) if given_score >= 0 else MinigameScore.SKIPPED
 	if action == &"build_block_stack" and not QuestEngine.has_minigame_step(_farm(), MinigameScore.WRING_THE_BLOCKS, "", player_id):
@@ -433,7 +436,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			before_xp = (_farm().player_skill_xp.get(player_id, {}) as Dictionary).duplicate()
 	if _player_index(action) >= 0:
 		passed.append(player_id)
-	if seat or service:
+	if seat or service or setup:
 		# Thread the Spool and Torque to Spec: SKIPPED unless this player has an
 		# open step that carries the game (MinigameScore.seat_allowed,
 		# service_allowed).
@@ -442,6 +445,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
+	if setup:
+		return result
 	if action == &"burrow_last":
 		if result["ok"]:
 			_walkers().session.invite_burrow(_walkers().area_poses(BurrowEnd.ID).keys(), player_id)
