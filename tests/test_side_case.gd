@@ -235,6 +235,13 @@ func test_no_real_quests() -> String:
 			return "Unexpected rules for " + id
 	return "" if GameState.quest_state == before and GameState.side_state == book else "The real log changed."
 
+func test_survey_book() -> String:
+	for pick: String in ["worse", "four"]:
+		if SideCase.problem({"nine_out_of_ten": {"stage": "chosen", "pick": pick}}, null) != "" \
+				or SideCase.problem({"nine_out_of_ten": {"stage": "seen", "pick": pick}}, null) == "":
+			return "Wrong poster validation for " + pick
+	return ""
+
 func test_rules_without_their_own_check_refuse() -> String:
 	var bare := SideRules.new()
 	for act: Array in [["step", "talk"], ["read", 0], ["answer", 6.0], ["choose", "pea"]]:

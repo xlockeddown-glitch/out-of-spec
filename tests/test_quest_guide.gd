@@ -206,6 +206,13 @@ func test_every_goat_step_leads_back_to_the_shuttle() -> String:
 	return ""
 
 
+func test_every_survey_step_leads_back_to_the_shuttle() -> String:
+	for step: String in ["asked", "seen", "shuffled", "tasted", "judged", "chosen"]:
+		if QuestGuide.place_of("nine_out_of_ten", step) != "shuttle_terminal":
+			return "Missing the way back to Ta-Dah for " + step
+	return ""
+
+
 func test_new_spots_are_where_the_things_are() -> String:
 	var farm: Node = FarmScene.instantiate()
 	var probe: Vector3 = (farm.get_node("WorldView/WorldViewport/World/SoilProbeModel") as Node3D).position

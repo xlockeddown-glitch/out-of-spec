@@ -335,6 +335,8 @@ func _billboards(close: bool, shown: String) -> void:
 	_icon.pixel_size = 0.024
 	_icon.position.y = tag.position.y + (0.31 if close else FAR_ICON_M)
 	add_child(_icon)
+	if npc_id == "fizz" and _head != null:
+		HullabalooPeople.fit_bowler(_head, tag, _icon, _modelled)
 
 
 func _draw_icon(value: String) -> ImageTexture:

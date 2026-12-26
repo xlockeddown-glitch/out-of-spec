@@ -117,6 +117,13 @@ static func _before_goat(farm: Node) -> void:
 		"pick": "paint", "by": farm.local_player_id, "wait_until": 2.0}
 
 
+static func _before_survey(farm: Node) -> void:
+	_before_goat(farm)
+	_done(farm, GoatPrint.ID)
+	farm.quest_state[GoatPrint.ID].steps_done = GoatPrint.STAGES.duplicate()
+	farm.side_state[GoatPrint.ID] = SideCase.EMPTY.merged({"stage": "mended", "value": 63.0, "by": farm.local_player_id}, true)
+
+
 static func _before_pucker(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(4)
 
@@ -300,6 +307,7 @@ func _cases() -> Array:
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
 		["eight_months_late", _before_birthday, "bridge_stage", "relieved"],
 		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
+		["nine_out_of_ten", _before_survey, "knob_stage", "chosen"],
 		["the_goat_ate_the_small_print", _before_goat, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],

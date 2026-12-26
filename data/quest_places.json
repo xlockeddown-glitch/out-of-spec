@@ -53,6 +53,7 @@
   },
   "steps": {
     "soup_for_two": {"called": "frost_flats", "packed": "frost_flats", "planned": "frost_flats", "eaten": "frost_flats"},
+    "nine_out_of_ten": {"asked": "shuttle_terminal", "seen": "shuttle_terminal", "shuffled": "shuttle_terminal", "tasted": "shuttle_terminal", "judged": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "the_goat_ate_the_small_print": {"loose": "shuttle_terminal", "closer": "shuttle_terminal", "turning": "shuttle_terminal", "home": "shuttle_terminal", "first_back": "shuttle_terminal", "second_back": "shuttle_terminal", "mended": "shuttle_terminal"},
     "first_water": { "plant": "farm" },
     "read_the_probe": { "read": "soil_probe" },
