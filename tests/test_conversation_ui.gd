@@ -389,6 +389,8 @@ func _check_lin_leaving() -> String:
 					problems.append("Setup: her dome talk must show the shop rows.")
 				# She walks out to the farm.
 				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+				# Force the departure. A change of hour alone no longer moves her.
+				GameState.npc_rounds.erase("lin")
 				await tree.process_frame
 				await tree.process_frame
 				if not screen._left_dome:
@@ -562,6 +564,8 @@ func _check_lin_leaving_midway() -> String:
 		await Signal(answer, "answered")
 		return "", "She nods.")
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+	# Force the departure. A change of hour alone no longer moves her.
+	GameState.npc_rounds.erase("lin")
 	await tree.process_frame
 	await tree.process_frame
 	if screen._left_dome:
@@ -584,6 +588,8 @@ func _check_lin_leaving_midway() -> String:
 	tree.root.push_input(_key_event(KEY_F11))
 	await tree.process_frame
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+	# Force the departure. A change of hour alone no longer moves her.
+	GameState.npc_rounds.erase("lin")
 	await tree.process_frame
 	await tree.process_frame
 	if not screen._left_dome or tree.root.gui_get_focus_owner() != notes.get("_field"):

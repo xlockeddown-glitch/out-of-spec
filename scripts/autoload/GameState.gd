@@ -563,6 +563,13 @@ var prospect_log: Dictionary = {}
 ## { "s", "side", "held", "yaw", "day" } (NpcRounds.step). Only the host changes it
 ## (tick_npc_rounds); guests get it in the farm snapshot. Kestrel is in it only at the dome.
 var npc_rounds: Dictionary = {}
+# [PLACEHOLDER] Refresh every 5 s. A missing close costs at most 20 s.
+const TALK_REFRESH_MS: int = 5000
+const TALK_TIMEOUT_MS: int = 20000
+const TALK_LIMIT_MS: int = 180000
+var _talks: Dictionary[String, Dictionary] = {}
+var _last_talk: Dictionary[String, int] = {}
+var _prompts: Dictionary[String, String] = {}
 ## The iced coffee truck's drive: { "s", "held", "yaw", "clock", "hop_from", "hop_to" }
 ## (CoffeeTruck.step). Only the host changes it (tick_coffee_truck); guests get it in the farm snapshot.
 var coffee_truck: Dictionary = {}
@@ -1770,6 +1777,7 @@ const OFFSET_CURRENT: int = -2147483648
 
 
 func _init() -> void:
+	farm_loaded.connect(_clear_visits)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
@@ -2020,7 +2028,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
-	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
 ]
 
@@ -9978,6 +9986,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		_end_visit(player_id)
 		_air_stay.erase(player_id)
 		if _walkers().has_method(&"forget_room"):
 			_walkers().forget_room(player_id)
@@ -10253,6 +10262,8 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_end_visit(player_id)
+	_last_talk.erase(player_id)
 	_air_stay.erase(player_id)
 	MarmaladeRun.return_drum(self, rover_for(player_id))
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
@@ -10302,6 +10313,7 @@ func forget_place(player_id: String) -> void:
 ## A session starting or ending: only this screen's own player is known. A host whose
 ## session ends with the last one on the trip gone sends the rover home.
 func clear_other_places() -> void:
+	_clear_visits()
 	var mine: Variant = player_places.get(local_player_id)
 	var my_transit: Variant = _in_transit.get(local_player_id)
 	var others: bool = false
@@ -13118,6 +13130,92 @@ func _npc_farm_places() -> Array[Vector2]:
 	return out
 
 
+func _clear_visits() -> void:
+	_talks.clear()
+	_last_talk.clear()
+	_prompts.clear()
+
+
+func _end_visit(who: String) -> void:
+	_talks.erase(who)
+	_prompts.erase(who)
+
+
+# The dome is a point and click room. Everybody sees it from this camera.
+func _listener(id: String, who: String) -> Vector2:
+	var pose: Dictionary = npc_pose(id)
+	if pose.is_empty() or place_of(who) != pose.zone or who not in players_present() or who == MANAGER_ID or robots.has(who) or _in_transit.has(who) or _walkers().is_in_area(who):
+		return Vector2.INF
+	if pose.zone == NpcRounds.DOME:
+		return Vector2(0.0, 6.5)
+	var at: Variant = standing_at(who)
+	if at is Vector3:
+		var here := Vector2(at.x, at.z)
+		var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else 0.0
+		if here.distance_to(pose.at) <= NpcRounds.TALK_M + slack:
+			return here
+	return Vector2.INF
+
+
+# A prompt changes only at its edges. It uses the usual bystander timer.
+func npc_prompt(id: String, player_id: String) -> bool:
+	if FarmCommands.guest:
+		return false
+	if id == "":
+		return _prompts.erase(player_id)
+	if not _walkers().is_out_on_farm(player_id) or place_of(player_id) != ZonePresence.FARM or not _listener(id, player_id).is_finite():
+		return false
+	_prompts[player_id] = id
+	return true
+
+
+# Zero opens a screen, increasing numbers refresh it, -1 closes only that screen.
+func npc_conversation(id: String, token: int, pulse: int, player_id: String) -> bool:
+	if FarmCommands.guest or token <= 0 or not NpcRounds.has(id):
+		return false
+	var talk: Dictionary = _talks.get(player_id, {})
+	var now: int = Time.get_ticks_msec()
+	if pulse == 0:
+		if token <= _last_talk.get(player_id, 0) or not talk.is_empty():
+			return false
+		var at: Vector2 = _listener(id, player_id)
+		if not at.is_finite():
+			return false
+		_last_talk[player_id] = token
+		talk = {"id": id, "token": token, "until": now + TALK_LIMIT_MS, "at": at}
+		_talks[player_id] = talk
+		if not npc_rounds.has(id):
+			var pose: Dictionary = npc_pose(id)
+			npc_rounds[id] = {"s": pose.s, "side": pose.side, "held": 0.0, "day": GameClock.get_day_index(), "yaw": pose.yaw}
+	elif talk.get("token") != token or talk.id != id:
+		return false
+	elif pulse == -1:
+		return _talks.erase(player_id)
+	elif pulse <= talk.pulse or not _still_talking(player_id, talk, now):
+		return false
+	talk.pulse = pulse
+	talk.expiry = now + TALK_TIMEOUT_MS
+	return true
+
+
+func _still_talking(who: String, talk: Dictionary, now: int) -> bool:
+	var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else CoopWalkers.WALK_SLACK_M
+	return now < talk.expiry and now < talk.until and _listener(talk.id, who).distance_to(talk.at) <= slack
+
+
+func _talk_targets() -> Dictionary:
+	var targets: Dictionary = {}
+	if _talks.is_empty():
+		return targets
+	for who: String in _talks.keys():
+		var talk: Dictionary = _talks[who]
+		if not _still_talking(who, talk, Time.get_ticks_msec()):
+			_talks.erase(who)
+		else:
+			targets.get_or_add(talk.id, who)
+	return targets
+
+
 ## Host: walks Bram, Dr. Lin and Kestrel on by `seconds` of the running clock (so not
 ## while paused). Guests never do: theirs comes in the farm snapshot. It needs no scene:
 ## the figures walk on while the host is in the dome or away.
@@ -13129,19 +13227,39 @@ func tick_npc_rounds(seconds: float) -> void:
 	_ensure_npc_detours()  # a change of detour remaps the states before they step
 	_npc_scan_in -= seconds
 	var looked: bool = false
+	var targets: Dictionary = _talk_targets()
 	for id: String in NpcRounds.ids():
 		if not npc_present(id):
 			npc_rounds.erase(id)
 			continue
 		var before: Variant = npc_rounds.get(id)
 		var state: Dictionary = before if before is Dictionary else {}
+		if targets.has(id):
+			# Keep the leg and side step across dawn. Resume toward the current
+			# stop at walking speed, using the same detours and obstacle checks.
+			var listener: String = targets[id]
+			var way: Vector2 = _talks[listener].at - npc_pose(id).at
+			state.day = day
+			if not way.is_zero_approx():
+				state.yaw = atan2(way.x, way.y)
+			# The ordinary wait runs alongside a talk. Never skip a rover check.
+			state.held = minf(NpcRounds.WAIT_S, state.held + seconds) if _walkers().is_out_on_farm(listener) else 0.0
+			continue
 		# Only a figure out on the farm has anything to step round.
 		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0)), npc_detour(id)).get("zone") == NpcRounds.FARM:
 			looked = true
 			if _npc_scan_in <= 0.0:
 				_npc_scan_in = NPC_SCAN_S
 				_look_for_npc_obstacles()
-		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id))
+		var prompt := Vector2.INF
+		for who: String in _prompts.keys():
+			if _prompts[who] == id:
+				if _walkers().is_out_on_farm(who):
+					prompt = _listener(id, who)
+				if prompt.is_finite():
+					break
+				_prompts.erase(who)
+		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id), prompt)
 
 
 ## The farm rovers on the farm and the players on foot there, as (x, z). Riders and
@@ -13172,7 +13290,11 @@ func npc_pose(id: String) -> Dictionary:
 		return {}
 	# The detour first: a change of detour remaps the state it then reads.
 	var detour: Dictionary = npc_detour(id)
-	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
+	var pose: Dictionary = NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
+	for talk: Dictionary in _talks.values():
+		if talk.id == id:
+			pose.walking = false
+	return pose
 
 
 func _on_clock_ran_coffee_truck(delta_days: float) -> void:

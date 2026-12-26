@@ -202,6 +202,10 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 	var taken: Dictionary = farm.saved_to_dict((farm.SAVED_FIELDS + farm.SAVED_LATER).filter(func(field: String) -> bool: return not field in GROWS))
 	for log: String in GROWS:
 		taken[log] = farm.get(log)  # the longest, so not copied
+	# Guests need only the existing standing pose to stop predicting steps.
+	for talk: Dictionary in farm._talks.values():
+		if taken.npc_rounds.has(talk.id):
+			taken.npc_rounds[talk.id].held = 1.0
 	taken["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
 	taken["hut_holder"] = farm.hut_holder
 	taken["kite_air"] = farm.kite_air.duplicate(true)

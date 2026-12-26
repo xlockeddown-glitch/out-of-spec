@@ -64,7 +64,7 @@ const ACTIONS: Array[StringName] = [
 	&"adjust_pump_meter", &"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_fuel_can", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads", &"calibrate_fuel_gauge", &"dip_fuel_tank", &"order_bulk_fuel", &"pour_fuel", &"pour_into_farm_tank", &"prove_pump_meter", &"pump_into_can", &"pump_into_tractor", &"stow_fuel_can", &"take_fuel_can",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
 	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
-	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"send_with_chet", &"service_wheels", &"set_interlock_override", &"set_loadout", &"buy_finish", &"wear_finish", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc", &"npc_choose", &"npc_gift", &"npc_show", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"send_with_chet", &"service_wheels", &"set_interlock_override", &"set_loadout", &"buy_finish", &"wear_finish", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"npc_choose", &"npc_gift", &"npc_show", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_find_result", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"wrap_steering_filaments", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_crate", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"larder_harvest", &"larder_export", &"larder_seal",
 	&"catch_vent_spider", &"wrap_rover_pack",
 	&"buy_showpiece",
@@ -77,7 +77,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"npc_conversation", &"npc_prompt", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -167,7 +167,7 @@ var _waiting_id: int = 0
 ## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
 ## never held back, not even by another one: the host takes commands in the order they were sent, so
 ## it can't pass the take it follows, and it does nothing for a player who has no seat.
-const SIDE_ACTIONS: Array[StringName] = [&"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
+const SIDE_ACTIONS: Array[StringName] = [&"npc_conversation", &"npc_prompt", &"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -245,7 +245,7 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
-	if action == &"hut_leave":
+	if action in [&"hut_leave", &"npc_conversation", &"npc_prompt"]:
 		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
@@ -482,7 +482,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
 	if action == &"solve_false_weight":
 		return result
-	if action in [&"report_place", &"use_airlock", &"climb_slab"]:
+	if action in [&"npc_conversation", &"npc_prompt", &"report_place", &"use_airlock", &"climb_slab"]:
 		# Travel and slab practice have no quest steps.
 		return result
 	if bench:

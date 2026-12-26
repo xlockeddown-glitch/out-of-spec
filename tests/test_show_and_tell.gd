@@ -675,6 +675,7 @@ func test_lin_leaves_during_the_list_and_the_reply() -> String:
 				await tree.process_frame
 			var said: String = talk._reply
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+			GameState.npc_rounds.erase("lin")  # Force a departure even with a conversation open.
 			await tree.process_frame
 			await tree.process_frame
 			if not talk._left_dome or talk._picking_show or talk._stops != [talk._close_button] or helper._find_button(talk, "Never mind") != null:

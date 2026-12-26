@@ -27,7 +27,8 @@ const ON_FOOT_REFUSED: Array[StringName] = [
 ## Slice 338: interact in your own rover with nothing in reach.
 const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a building."
 ## Slice 372: how near (x, z) a player stands to Bram or Dr. Lin to talk to them.
-const NPC_TALK_REACH_M: float = 2.5
+const NPC_TALK_REACH_M: float = NpcRounds.TALK_M
+var _prompt_person: String = ""
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
 ## This near the dome's door, E on foot answers for the door [PLACEHOLDER].
@@ -261,6 +262,8 @@ const TRACTOR_PART_H_M: float = 0.38
 
 
 func _exit_tree() -> void:
+	if _prompt_person != "":
+		FarmCommands.request(&"npc_prompt", [""])
 	# A request for a walker's pose that the freed scene was waiting on never lands.
 	CoopWalkers.asking = false
 
@@ -2129,6 +2132,13 @@ func _update_verb_prompt() -> void:
 	# Slice 443: until the first drive the errand is the one thing to do, so nothing asks this
 	# player to look closer or to see to the fuel.
 	var verb: Dictionary = verb_target()
+	# Only the actual E target gets the extra half meter.
+	var person: String = verb.get("npc", "") if CoopWalkers.on_foot() else ""
+	if not NpcRounds.has(person):
+		person = ""
+	if person != _prompt_person:
+		_prompt_person = person
+		FarmCommands.request(&"npc_prompt", [person])
 	_point_verb(_verb_prompt, {} if verb.get("verb", "") == VERB_LOOK and _on_errand() else verb, Vector2.ZERO)
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id) if fuel_prompts_shown() else {}
 	_point_verb(_fuel_prompt, event_fuel_target() if fuel_prompts_shown() else {}, Vector2(0.0, 40.0))

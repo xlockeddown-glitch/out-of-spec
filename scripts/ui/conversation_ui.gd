@@ -40,6 +40,9 @@ var _seen_offer: String = ""
 var _seen_day: int = -1
 var _drawn_day: int = -1
 var _closing: bool = false
+var _token: int = 0
+var _pulse: int = 0
+var _opened: int = 0
 ## Opened face to face with Dr. Lin in the dome, and whether she has left since.
 var _face_in_dome: bool = false
 var _left_dome: bool = false
@@ -130,6 +133,11 @@ func _ready() -> void:
 	if npc_id in Hullabaloo.PEOPLE:
 		GameState.hullabaloo_changed.connect(_changed)
 	_fit()
+	if NpcRounds.has(npc_id):
+		_opened = Time.get_ticks_msec()
+		_token = Time.get_ticks_usec()
+		CoopSession.lost.connect(close)
+		FarmCommands.request(&"npc_conversation", [npc_id, _token, 0])
 	_begin_talk()
 
 
@@ -140,7 +148,15 @@ func _fit() -> void:
 	_panel.position = (extent - panel_size) * 0.5
 
 
+func _release() -> void:
+	if _token != 0:
+		var token: int = _token
+		_token = 0
+		FarmCommands.request(&"npc_conversation", [npc_id, token, -1])
+
+
 func _exit_tree() -> void:
+	_release()
 	RoverController.input_blocked = _blocked_before
 	if not is_instance_valid(_focus_before) or not _focus_before.is_inside_tree() or not _focus_before.is_visible_in_tree():
 		return
@@ -155,6 +171,7 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
+	_release()
 	queue_free()
 
 
@@ -164,6 +181,15 @@ func _process(_delta: float) -> void:
 	elif _note_was_open:
 		_note_was_open = false
 		_refocus()
+	if _token != 0:
+		var age: int = Time.get_ticks_msec() - _opened
+		if age >= GameState.TALK_LIMIT_MS:
+			_release()
+			_left_dome = true
+			_refresh()
+		elif age >= (_pulse + 1) * GameState.TALK_REFRESH_MS:
+			_pulse += 1
+			FarmCommands.request(&"npc_conversation", [npc_id, _token, _pulse])
 	if npc_id == "kestrel" and not GameState.kestrel_present():
 		close()
 	elif _has_left():
@@ -364,6 +390,7 @@ func _refresh() -> void:
 	# She has left the dome: the talk ends with her line, and stays ended.
 	_left_dome = _left_dome or _has_left()
 	if _left_dome:
+		_release()
 		_picking_show = false
 		_label(_character["name"], SkillsUI.TEAL, 32)
 		_label(_reply, SkillsUI.TEXT, 22)
