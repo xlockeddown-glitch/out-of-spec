@@ -72,7 +72,10 @@ func test_what_asks_for_a_moon_gets_the_right_answer() -> String:
 		problems.append("No painted path; friends see each other; it pulls like a moon.")
 	if CoopWalkers.moon_of_tag(CoopWalkers.moon_tag(own)) != own:
 		problems.append("A friend's place there comes over the line.")
-	for quest: Dictionary in QuestEngine.daily_quests():
+	var asks: Array[Dictionary] = QuestEngine.daily_quests()
+	if asks.size() != 31:
+		problems.append("Expected all 25 farm asks and six landing asks.")
+	for quest: Dictionary in asks:
 		if DailyOffers.landing_zone(quest) == own:
 			problems.append("Nobody lives there, so nobody asks for anything: %s." % quest["id"])
 	return "\n".join(problems)

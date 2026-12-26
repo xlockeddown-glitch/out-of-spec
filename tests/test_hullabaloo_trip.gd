@@ -66,10 +66,29 @@ func test_it_is_a_moon_like_the_near_two() -> String:
 		problems.append("No calibration ground and no depths.")
 	if not SceneSwitcher.is_flight(SceneSwitcher.FARM_SCENE, SceneSwitcher.HULLABALOO_SCENE):
 		problems.append("The way there is a flight.")
+	var box_at_home: bool = false
 	for quest: Dictionary in QuestEngine.daily_quests():
+		if quest["id"] == "daily_tibby_box":
+			box_at_home = DailyOffers.landing_zone(quest) == ""
 		if DailyOffers.landing_zone(quest) == moon:
 			problems.append("Nobody asks for anything there yet: %s." % quest["id"])
+	if not box_at_home:
+		problems.append("Tibby's box must be a daily ask at the farm.")
 	return "\n".join(problems)
+
+
+func test_the_box_ask_survives_the_flight() -> String:
+	return _with(func(gs: GameStateScript, commands: Node) -> String:
+		gs.lab_xp = gs.xp_for_level(3)
+		var box: Dictionary = DataManager.get_record(&"quests", "daily_tibby_box", "quests")
+		QuestEngine._update_dailies(gs, [box], [HOST], true)
+		if QuestEngine.daily_ask(gs, HOST) != box:
+			return "A first flight paid by voucher should be enough."
+		if commands.execute(HOST, &"book_shuttle", [Shuttle.HULLABALOO, ALL]) != "" or gs.report_place(Shuttle.HULLABALOO, 0, HOST) != "":
+			return "Could not reach Ta-Dah."
+		if QuestEngine.daily_ask(gs, HOST) != box or not QuestEngine.is_offered(gs, box, [HOST], HOST):
+			return "Landing or spending the voucher lost Tibby's ask."
+		return "", 0, Hullabaloo.HELD)
 
 
 func test_the_window_is_nine_to_one_every_day() -> String:
