@@ -71,7 +71,11 @@ func _start() -> void:
 	proceed.hide()
 	close.disabled = true
 	if _buying:
-		var problem: String = await FarmCommands.request(&"overhaul_tractor", [rover_id])
+		var problem: String
+		if robot_id != "":
+			problem = await FarmCommands.request(&"overhaul_robot", [robot_id])
+		else:
+			problem = await FarmCommands.request(&"overhaul_tractor", [rover_id])
 		if not is_inside_tree() or is_queued_for_deletion():
 			return
 		if problem.is_empty():

@@ -6519,15 +6519,50 @@ func setup_robot(robot_id: String, player_id: String, score: int = MinigameScore
 	var problem: String = _robot_setup_problem(robot_id, player_id)
 	if problem != "":
 		return {"ok": false, "reason": problem}
-	var robot: Dictionary = robots[robot_id]
-	if robot.has("first_grade"):
-		return {"ok": false, "reason": "This robot already has a grade."}
-	robot.first_grade = MinigameScore.unit_grade(score)
-	robot.graded_by = player_id
-	robot.graded_name = CoopUI.player_name(player_id, self)
-	robot.overhaul = ""
-	robots_changed.emit()
-	return {"ok": true, "unit_grade": robot.first_grade, "graded_name": robot.graded_name, "grade_kept": false}
+	var answer: Dictionary = _settle_setup(robots[robot_id], "robot", player_id, score)
+	if answer.ok:
+		robots_changed.emit()
+	return answer
+
+
+func overhaul_robot(robot_id: String, player_id: String) -> String:
+	var problem: String = _robot_setup_problem(robot_id, player_id)
+	if problem == "":
+		problem = _buy_overhaul(robots[robot_id], "robot")
+	if problem == "":
+		robots_changed.emit()
+	return problem
+
+
+## Only the sender's reply reveals the grade. Sync may arrive first.
+func _settle_setup(record: Dictionary, kind: String, player_id: String, score: int) -> Dictionary:
+	var retry: bool = record.get("overhaul") == "pending"
+	if record.has("first_grade") and not retry:
+		return {"ok": false, "reason": "This %s already has a grade." % kind}
+	var grade: String = MinigameScore.unit_grade(score)
+	var kept: bool = retry and not MinigameScore.improves_unit(grade, record.first_grade)
+	if not kept:
+		record.first_grade = grade
+		record.graded_by = player_id
+		record.graded_name = CoopUI.player_name(player_id, self)
+	record.overhaul = "used" if retry else ""
+	return {"ok": true, "unit_grade": record.first_grade, "graded_name": record.graded_name, "grade_kept": kept}
+
+
+func _buy_overhaul(record: Dictionary, kind: String) -> String:
+	if not record.has("first_grade"):
+		return "Set up the joints first." if kind == "robot" else "Set up the wheels first."
+	if record.overhaul != "":
+		return "This %s has already had its overhaul." % kind
+	if record.first_grade == MinigameScore.RARE:
+		return "This %s already has the top grade." % kind
+	var price: int = DriftingSensor.overhaul_cost()
+	if credits < price:
+		return _short_for_overhaul(price)
+	# Mark the paid try before either signal can start another purchase.
+	record.overhaul = "pending"
+	add_credits(-price)
+	return ""
 
 
 ## Commissions a robot: every sensor's last calibration must be a traceable,

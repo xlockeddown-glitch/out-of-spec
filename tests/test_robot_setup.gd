@@ -290,3 +290,145 @@ func test_studs_and_clear_faces_on_every_body_after_refresh() -> String:
 					if box.intersects(badge.transform * badge.get_aabb()):
 						return "%s covers %s." % [unit.name, part]
 		return "")
+
+
+const BUY: StringName = &"overhaul_robot"
+const Net: GDScript = preload("res://tests/test_star_coop.gd")
+
+
+func test_overhaul_keeps_better_grade_and_signature() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		var price: int = DriftingSensor.overhaul_cost()
+		for score: int in [100, 95, 80, 60, 0, -1]:
+			farm.robots[ID] = _robot("released")
+			farm.credits = 3 * price
+			farm.player_loadouts[HOST].name = "Fern"
+			commands.execute(HOST, SETUP, [ID, 80])
+			farm.player_loadouts[HOST].name = "Sprout"
+			if commands.execute(HOST, BUY, [ID]) != "" or commands.execute(HOST, BUY, [ID]) == "" or farm.credits != 2 * price:
+				return "Wrong price or double charge."
+			var book: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+			if farm.farm_from_dict(book) != "" or farm.robots[ID].overhaul != "pending":
+				return "Lost the paid try on load."
+			farm.park_rover(Farm.ROVER, Transform3D.IDENTITY)
+			if commands.execute(HOST, SETUP, [ID, score]).ok or farm.robots[ID].overhaul != "pending":
+				return "A refusal spent the try."
+			_park(farm, HOST)
+			var answer: Dictionary = commands.execute(HOST, SETUP, [ID, score])
+			var best: String = MinigameScore.unit_grade(maxi(score, 80))
+			if answer.get("unit_grade") != best or farm.robot_grade(ID) != best or answer.grade_kept != (score <= 80):
+				return "Wrong grade after %d. Got %s" % [score, answer]
+			if answer.graded_name != ("Fern" if score <= 80 else "Sprout") or farm.robots[ID].overhaul != "used":
+				return "Wrong signature or chance."
+			if commands.execute(HOST, BUY, [ID]) == "" or commands.execute(HOST, SETUP, [ID, 100]).ok or farm.credits != 2 * price:
+				return "A third try slipped through."
+		return "")
+
+
+func test_overhaul_refusals_are_free() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		var price: int = DriftingSensor.overhaul_cost()
+		farm.credits = price
+		if commands.execute(HOST, BUY, [ID]) == "" or commands.execute(HOST, BUY, ["missing"]) == "":
+			return "Sold a first setup."
+		commands.execute(HOST, SETUP, [ID, 100])
+		if commands.execute(HOST, BUY, [ID]) == "" or farm.credits != price:
+			return "Sold another try at the top."
+		farm.robots[ID] = _robot()
+		commands.execute(HOST, SETUP, [ID])
+		farm.park_rover(Farm.ROVER, Transform3D.IDENTITY)
+		if commands.execute(HOST, BUY, [ID]) == "" or farm.credits != price:
+			return "Charged outside the bay."
+		_park(farm, HOST)
+		farm.credits -= 1
+		var refusal: String = commands.execute(HOST, BUY, [ID])
+		if not "%s CR" % SP811.integer(price) in refusal or farm.credits != price - 1 or farm.robots[ID].overhaul != "":
+			return "Short funds lost the offer."
+		return "")
+
+
+func test_two_guests_race_and_a_late_joiner() -> String:
+	var net: Net = Net.new()
+	return net._play(func(farm: Farm, one: Node) -> String:
+		farm.robots[ID] = _robot()
+		farm._sync_robot_sensors(farm.robots)
+		farm.robots_changed.emit()
+		var two: Node = net._join()
+		if two == null:
+			return "Second guest could not join."
+		CoopSession.players.assign(net._host_end.players)
+		for link: Dictionary in net._host_end._links.values():
+			link.tokens = float(net._host_end.BURST)
+		var far: Dictionary = net._ask(one, SETUP, [ID, 100])
+		if far.ok or not "bay" in far.reason:
+			return "The host missed a distant guest."
+		for guest: Node in [one, two]:
+			_park(farm, guest.commands.state.local_player_id)
+		var start: Dictionary = net._ask(one, &"start_minigame", [CoopWatch.BRAM_BAY, ""])
+		if not start.ok:
+			return "Could not start Torque to Spec."
+		var replies: Array = net._race(one, two, SETUP, [ID, 95, ""])
+		if replies.size() != 2 or replies[0].ok == replies[1].ok:
+			return "Expected one winning setup. %s" % [replies]
+		var winner: int = 0 if replies[0].ok else 1
+		var who: String = [one, two][winner].commands.state.local_player_id
+		if farm.robots[ID].graded_by != who or replies[winner].graded_name != CoopUI.player_name(who, farm) or not "already" in replies[1 - winner].reason:
+			return "Wrong signer or silent refusal."
+		var price: int = DriftingSensor.overhaul_cost()
+		farm.credits = price * 2
+		var buys: Array = net._race(one, two, BUY, [ID])
+		if buys.count("") != 1 or farm.credits != price:
+			return "Expected one payment. %s" % [buys]
+		net._host_sync.tick(1000000)
+		if not net._both(func() -> bool:
+				return one.commands.state.robots == farm.robots and two.commands.state.robots == farm.robots and two.commands.state.credits == price):
+			return "A guest missed the grade or payment."
+		var other: Node = [two, one][winner]
+		var upgraded: Dictionary = net._ask(other, SETUP, [ID, 98])
+		var late: Node = net._join()
+		if upgraded.get("unit_grade") != MinigameScore.RARE or farm.robots[ID].graded_by != other.commands.state.local_player_id:
+			return "A different player could not improve the grade."
+		return "" if late != null and late.commands.state.robots == farm.robots else "A late joiner missed the grade.")
+
+
+func test_price_focus_paid_hint_and_largest_text() -> String:
+	var size: TextSize = TextSize.new()
+	return await size._on_a_farm(GameSettings.TEXT_SIZES.back(), func(holder: Node) -> String:
+		GameState.player_places[HOST] = [ZonePresence.FARM, 0]
+		CoopWalkers.out.clear()
+		_park(GameState, HOST)
+		GameState.robots[ID] = _robot()
+		GameState.player_loadouts[HOST] = GameState.loadout_of(HOST)
+		GameState.player_loadouts[HOST].name = "W".repeat(Loadout.MAX_NAME)
+		var ui: RobotsUI = RobotsUI.new()
+		holder.add_child(ui)
+		ui.open()
+		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+		var price: int = DriftingSensor.overhaul_cost()
+		var before: int = GameState.credits
+		for expected: String in ["SET THE JOINTS", "OVERHAUL", "SET THE JOINTS"]:
+			await size._frames()
+			var button: Button = ui._find_row(ID + " joints") as Button
+			if button == null or button.text != expected or button.has_focus() or button.size.y < button.get_combined_minimum_size().y or size._outside(ui) != "":
+				return "Missing, clipped or unsafe " + expected
+			button.pressed.emit()
+			var page: Page = ui._setup
+			await size._frames()
+			if page.proceed.has_focus() or size._outside(page) != "":
+				return "Unsafe or clipped confirmation."
+			if expected == "OVERHAUL":
+				if not "%s CR" % SP811.integer(price) in page.proceed.text or GameState.credits != before:
+					return "Missing price or charged before confirmation."
+				page.proceed.pressed.emit()
+				page.proceed.pressed.emit()
+				if GameState.credits != before - price or page.proceed.has_focus() or GameState.robots[ID].overhaul != "pending":
+					return "A double tap spent the paid try."
+			else:
+				if GameState.credits < before and not "paid" in page.line.text:
+					return "Lost paid hint."
+				page.proceed.pressed.emit()
+				await size._frames()
+				if not "Standard" in page.line.text or page.line.get_visible_line_count() != page.line.get_line_count() or size._outside(page) != "":
+					return "Wrong or clipped reveal. " + page.line.text
+			page.free()
+		return "" if ui._find_row(ID + " joints") == null else "Offered a third setup.")

@@ -213,8 +213,10 @@ func _add_robot_rows(id: String) -> void:
 func _add_joint_rows(id: String) -> void:
 	var grade: String = GameState.robot_grade(id)
 	_card.add_child(ScopeTheme.label("Grade: " + grade, MinigameScore.grade_color(grade), 20))
-	if grade == MinigameScore.UNGRADED:
-		var joints: Button = DomeShell.long_key("SET THE JOINTS")
+	var chance: String = GameState.robots[id].get("overhaul", "")
+	if grade != MinigameScore.RARE and chance != "used":
+		var buy: bool = grade != MinigameScore.UNGRADED and chance != "pending"
+		var joints: Button = DomeShell.long_key("OVERHAUL" if buy else "SET THE JOINTS")
 		PadPlace.tag(joints, id + " joints", true)
 		joints.pressed.connect(_on_joints_pressed.bind(id))
 		_card.add_child(joints)
