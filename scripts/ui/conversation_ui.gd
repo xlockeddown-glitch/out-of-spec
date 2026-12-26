@@ -348,6 +348,8 @@ func _refresh() -> void:
 	_label(HygrometerCase.after_line(GameState, npc_id), SkillsUI.TEXT, 22)  # Once Greenhouse Four is settled; "" shows nothing.
 	if npc_id == DownstreamCase.NPC and DownstreamCase.now_line(GameState) != "":
 		_label(DownstreamCase.now_line(GameState), SkillsUI.TEXT, 22)
+	if npc_id == Hullabaloo.BUNTING:
+		_label(CurioCase.announcement(GameState.world_seed, day, true), SkillsUI.TEXT, 22)
 	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
 		var hullabaloo_line: String = HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id)
 		if hullabaloo_line != "":

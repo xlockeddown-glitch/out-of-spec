@@ -13156,10 +13156,16 @@ func test_curio(curio_id: String, test_id: String, answer: float, player_id: Str
 		why = CurioCase.line("host_only")
 	elif place_of(who) != Shuttle.HULLABALOO:
 		why = CurioCase.line("not_here")
+	elif not CurioCase.near_bench(_walkers(), who):
+		why = CurioCase.line("near")
 	elif not is_finite(answer):
 		why = CurioCase.line("not_a_number")
 	elif CurioCase.holder_of(curios, curio_id) == "":
 		why = CurioCase.line("no_curio")
+		if boasts.get("featured_day", -1) == GameClock.get_day_index() and curio_id in curios.get(CurioCase.SHELF, []):
+			var old: Array = CurioCase.curio_parts(curio_id)
+			if CurioCase.find(world_seed, old[0], old[1]).kind == CurioCase.featured(world_seed, GameClock.get_day_index()):
+				why = CurioCase.line("already")
 	elif not test_id in CurioCase.test_ids():
 		why = CurioCase.line("no_test")
 	if why != "":
@@ -13190,6 +13196,13 @@ func test_curio(curio_id: String, test_id: String, answer: float, player_id: Str
 	var said: Dictionary = CurioCase.verdict(world_seed, curio_id)
 	var text: String = str(said["text"]) + " " + (CurioCase.line("boast") if earned == 1 \
 			else CurioCase.line("boast_capped") % SP811.integer(CurioCase.boasts_per_day()))
+	if piece.kind == CurioCase.featured(world_seed, day):
+		if boasts.get("featured_day", -1) == day:
+			text += " " + CurioCase.line("already")
+		else:
+			boasts.featured_day = day
+			_award_xp("featured_box", who)
+			text += " " + CurioCase.line("tested")
 	if shelved[1] != "":
 		var back: Dictionary = CurioCase.box(world_seed, shelved[1])
 		text += " " + CurioCase.line("shelf_full") % [SP811.integer(CurioCase.shelf_size()), str(back["rarity_name"]), str(back["kind_name"])]

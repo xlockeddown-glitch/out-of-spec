@@ -17,6 +17,8 @@ var _closing := false
 var _busy := false
 var _seen_trip := false
 var _day := -1
+var _test_day: int = -1
+var _featured: Label
 var _pushed: Dictionary[int, int] = {}
 var _panel := PanelContainer.new()
 var _tray := PanelContainer.new()
@@ -84,7 +86,12 @@ func _ready() -> void:
 	band.add_child(header)
 	var title := _heading(header, line("title"), ScopeTheme.ENAMEL_TOP, 50)
 	title.theme_type_variation = ScopeTheme.TITLE
-	_boasts = _heading(header, "", ScopeTheme.INK)
+	var news := VBoxContainer.new()
+	news.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(news)
+	_boasts = _heading(news, "", ScopeTheme.INK)
+	_featured = _text(news, "", ScopeTheme.INK)
+	_featured.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boasts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boasts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_close = _button(header, "close", line("close"), close)
@@ -171,6 +178,9 @@ func _new_day(_index: int = 0) -> void:
 
 func _totals() -> void:
 	_day = GameClock.get_day_index()
+	_featured.text = CurioCase.announcement(GameState.world_seed, _day)
+	if GameState.boasts.get("featured_day", -1) == _day:
+		_featured.text += " " + CurioCase.line("marked")
 	# Otto's boxes are not Boasts: while his slip is up, the header says nothing of them.
 	_boasts.visible = not (_from_quest and _receipt)
 	_boasts.text = line("boasts") % [SP811.number(CurioCase.boasts_total(GameState.boasts), 0),
@@ -334,6 +344,7 @@ func _pick(id: String) -> void:
 	_from_quest = false
 	_boasts.visible = true
 	_curio = id
+	_test_day = _day
 	for other: String in _boxes:
 		_boxes[other].set_pressed_no_signal(other == id)
 	_reset_work()
@@ -475,7 +486,7 @@ func _ask(test_id: String, answer: float) -> void:
 	if _curio in HullabalooCase.PIECES:
 		reply = await HullabalooCase.ask_test(_curio, test_id, answer)
 	else:
-		reply = await CurioCase.ask_test(_curio, test_id, answer)
+		reply = await CurioCase.ask_test(_curio, test_id, answer, _test_day)
 	if not is_inside_tree() or _closing:
 		return
 	_busy = false
@@ -490,11 +501,16 @@ func _ask(test_id: String, answer: float) -> void:
 		_refresh()
 		_stamp(reply)
 		return
-	if reply.get("reason", "") == CurioCase.line("no_curio"):
+	if reply.get("reason", "") == CurioCase.line("fresh"):
+		_totals()
+		_pick(_curio)
+	if reply.get("reason", "") in [CurioCase.line("no_curio"), CurioCase.line("already")]:
 		_gone.append(_curio)
 	var asked := _curio
 	_refresh()
 	if asked != _curio:
+		if reply.get("reason", "") == CurioCase.line("already"):
+			_featured.text = CurioCase.announcement(GameState.world_seed, _day) + " " + CurioCase.line("already")
 		return
 	for button: Button in _actions:
 		button.disabled = false

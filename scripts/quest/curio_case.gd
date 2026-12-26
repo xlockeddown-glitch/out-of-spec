@@ -349,6 +349,28 @@ static func claim_words(kind_id: String, rarity_id: String) -> String:
 	return words % _n(kind_id, float(said["value"])) if words.contains("%s") else words
 
 
+## Draw from the whole pile. Picking up a box must not change the sign.
+static func featured(world_seed: int, day: int) -> String:
+	var count: int = finds_per_day()
+	if count <= 0:
+		return ""
+	var index: int = ZoneDepth.draw(ZoneDepth.stream(world_seed, "featured", 0, day), 0, count)
+	return find(world_seed, day, index).kind
+
+
+static func announcement(world_seed: int, day: int, bunting: bool = false) -> String:
+	var id: String = featured(world_seed, day)
+	return "" if id == "" else line("bunting" if bunting else "featured") % kind(id).name
+
+
+static func near_bench(walkers: Node, who: String) -> bool:
+	var pose: Array = walkers.moon_poses(Shuttle.HULLABALOO).get(who, [])
+	if pose.is_empty():
+		return false
+	var bench: Vector3 = HullabalooTown.spot(HullabalooHub.READ_AT.Bench)
+	return Vector2(pose[0] - bench.x, pose[2] - bench.z).length() <= HullabalooHub.NEAR_M
+
+
 ## Today's pile for the screens: the box() of each of the day's finds, in order, each with "taken"
 ## (whether somebody dug it out already; `taken` is GameState.hullabaloo_finds_taken).
 static func pile(world_seed: int, day: int, taken: Dictionary = {}) -> Array[Dictionary]:
@@ -486,8 +508,8 @@ static func ask_take(find: String, layout_day: int) -> Variant:
 
 ## Asks the host to judge `answer` for gadget `curio` with test `test_id`. Await it: the Dictionary
 ## GameState.test_curio describes.
-static func ask_test(curio: String, test_id: String, answer: float) -> Variant:
-	return await FarmCommands.request(&"test_curio", [curio, test_id, answer])
+static func ask_test(curio: String, test_id: String, answer: float, day: int) -> Variant:
+	return await FarmCommands.request(&"test_curio", [curio, "%s@%d" % [test_id, day], answer])
 
 
 # --- The farm's rows ------------------------------------------------------------
@@ -530,7 +552,9 @@ static func with_boast(boasts: Dictionary, day: int) -> Dictionary:
 	var left: int = boasts_left(boasts, day)
 	if left <= 0:
 		return boasts.duplicate()
-	return { "total": boasts_total(boasts) + 1, "day": day, "today": boasts_per_day() - left + 1 }
+	var next: Dictionary = boasts.duplicate()
+	next.merge({ "total": boasts_total(boasts) + 1, "day": day, "today": boasts_per_day() - left + 1 }, true)
+	return next
 
 
 # --- Saves ----------------------------------------------------------------------
@@ -595,7 +619,10 @@ static func boasts_problem(boasts: Variant) -> String:
 	var total: Variant = dict.get("total")
 	var day: Variant = dict.get("day")
 	var today: Variant = dict.get("today")
-	if dict.size() != 3 or not total is int or not day is int or not today is int:
+	var featured_day: bool = dict.has("featured_day")
+	if featured_day and (not dict.featured_day is int or dict.featured_day < 0):
+		return "has a bad featured day."
+	if dict.size() != 3 + int(featured_day) or not total is int or not day is int or not today is int:
 		return "is not a total, a day and that day's count."
 	if total < 0 or day < 0 or today < 0 or today > total:
 		return "holds a count that cannot be."

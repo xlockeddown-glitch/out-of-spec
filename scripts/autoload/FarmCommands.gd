@@ -361,13 +361,19 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			CoopSession.note_refusal(player_id, "refused %s: too far from the rover" % action)
 	if reason != "":
 		return refusal(action, reason)
+	var passed: Array = arguments.duplicate()
+	# The box can be old. It is the test on the bench that must be fresh.
+	if action == &"test_curio":
+		var test_id: String = passed[1].get_slice("@", 0)
+		if passed[1] != "%s@%d" % [test_id, GameClock.get_day_index()]:
+			return refusal(action, CurioCase.line("fresh"))
+		passed[1] = test_id
 	# Whoever does something is up, but for what can be done from bed.
 	var stale: bool = action in BELOW_ONLY and _farm().place_of(player_id) in [ZonePresence.FARM, ZonePresence.DOME]
 	if not action in NO_WAKE and not stale:
 		CoopBeds.get_up(player_id)
 		if action != &"get_up" and _farm().has_method(&"forget_car_bed"):
 			_farm().forget_car_bed(player_id)
-	var passed: Array = arguments.duplicate()
 	if action == &"start_minigame":
 		var start_place: String = str(passed[0])
 		var claimed: String = str(passed[1])
