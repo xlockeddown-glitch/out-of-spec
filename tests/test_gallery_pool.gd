@@ -144,6 +144,94 @@ func test_nine_old_fish_keep_the_prize_but_leave_three_hints() -> String:
 	return "\n".join(problems)
 
 
+## Mounted fish take their colour from the species' place in the file (decor_look_furniture),
+## so every species that existed before the gallery fish must keep its place.
+const OLD_ORDER: Array[String] = [
+	"tilapia",
+	"channel_catfish",
+	"whiteleg_shrimp",
+	"red_claw_crayfish",
+	"koi_carp",
+	"sunrise_guppy",
+	"spotted_pleco",
+	"lantern_koi",
+	"gilded_koi",
+	"blind_cave_loach",
+	"brine_shrimp",
+	"aquifer_crab",
+	"pale_cave_eel",
+	"ghost_tetra",
+	"pump_house_barbel",
+	"mars_axolotl",
+	"glass_catfish",
+	"old_mother_eel",
+	"dripstone_loach",
+	"sump_crayfish",
+	"amber_cave_shrimp",
+	"lamp_eye_cavefish",
+	"mine_water_gar",
+	"quartz_trout",
+	"ice_pool_copepod_swarm",
+	"glacier_char",
+	"frost_blenny",
+	"clear_icefish",
+	"rime_grayling",
+	"ice_ghost_pike",
+	"frost_flat_smelt",
+	"salt_ice_amphipod",
+	"rime_pike",
+	"aurora_whitefish",
+	"thermal_vent_shrimp",
+	"basalt_blindfish",
+	"ember_carp",
+	"glow_worm_eel",
+	"obsidian_lamprey",
+	"lava_lamp_leviathan",
+	"red_mud_minnow",
+	"canal_chub",
+	"ford_dace",
+	"reed_darter",
+	"two_moon_loach",
+	"lantern_perch",
+	"silt_sturgeon",
+	"canal_king",
+	"meltwater_bleak",
+	"sunbank_gudgeon",
+	"copper_rudd",
+	"cold_bed_bream",
+	"long_night_burbot",
+	"dust_wake_skimmer",
+	"stormglass_eel",
+	"pucker_dace",
+	"rustwhisker_mudminnow",
+	"grumble_tetra",
+	"dribble_goby",
+	"pickle_eel",
+	"bathing_cap_bream",
+	"towel_stripe_darter",
+	"waterwing_sunfish",
+	"parasol_char",
+	"blue_hour_trout",
+	"seep_minnow",
+	"ledge_loach",
+	"echo_perch",
+	"core_shrimp",
+	"slow_char",
+	"long_sleep_eel",
+	"vent_guppy",
+	"kettle_carp",
+	"soot_catfish",
+]
+
+
+func test_old_species_keep_their_place_in_the_list() -> String:
+	var all: Array = Fishing.all_species_ids()
+	for i: int in OLD_ORDER.size():
+		if all[i] != StringName(OLD_ORDER[i]):
+			return "%s moved from place %d." % [OLD_ORDER[i], i]
+	return "" if all.size() >= OLD_ORDER.size() + FISH.size() else "A species went missing."
+
+
 const Q := preload("res://scripts/quest/gallery_quests.gd")
 const LINES: Array[String] = [
 	"Did it hum? Mine hummed.",
@@ -207,6 +295,52 @@ func _talk(yard: Yard) -> String:
 				problems.append("Pim repeated the line or lost the usual talk.")
 	if heard.size() != 3:
 		problems.append("Pim missed a line.")
+	hall.free()
+	return "\n".join(problems)
+
+
+func test_pim_edges_next_day_guest_catch_and_new_farm() -> String:
+	var yard := Yard.new()
+	return await Deep.Book.new()._on_a_new_farm(func() -> String:
+		GameState.side_state[Q.ID].stage = "found"
+		GameState.second_state = {SomewhereCase.KEY: {"choice": "stay"}}
+		GameState.player_skill_xp[ME] = {Fishing.SKILL: GameState.xp_for_level(8)}
+		var problem: String = await yard._held(_edges.bind(yard))
+		FarmCommands.guest = false
+		GameState.new_farm()
+		return problem)
+
+
+func _edges(yard: Yard) -> String:
+	var hall: WalkAreaScene = yard._scene(G.ID, CELL)
+	var room: LowerGalleryRoom = hall._root.get_node("LowerGalleryRoom")
+	var problems: Array[String] = []
+	var caught: Dictionary = {"ok": true, "spot": POOL}
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 12)
+	FarmCommands.answered.emit(&"fish_reel", [750], caught)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 12)
+	room.use(str(Q.daily_nook(GameState, 2)))
+	if hall._hint.text != Q.line("stay"):
+		problems.append("A catch from yesterday still got a line.")
+	# A guest's own reply is the only catch its screen hears.
+	FarmCommands.guest = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 12)
+	FarmCommands.answered.emit(&"fish_reel", [750], caught)
+	room.use(str(Q.daily_nook(GameState, 3)))
+	if hall._hint.text not in LINES:
+		problems.append("A guest's own catch gave no line.")
+	FarmCommands.guest = false
+	# Opening another farm forgets a catch that was not yet talked about.
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	FarmCommands.answered.emit(&"fish_reel", [750], caught)
+	if room._caught_day != GameClock.get_day_index():
+		problems.append("The catch was not noted.")
+	GameState.farm_loaded.emit()
+	if room._caught_day != -1:
+		problems.append("A new farm kept the catch.")
+	room.use(str(Q.daily_nook(GameState, 4)))
+	if hall._hint.text != Q.line("stay"):
+		problems.append("A new farm still got a line.")
 	hall.free()
 	return "\n".join(problems)
 

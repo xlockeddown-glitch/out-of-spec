@@ -117,12 +117,6 @@
     { "id": "blue_hour_trout", "name": "Blue Hour Trout", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 22, "rarity": "rare", "length_cm": [30, 70], "weight_per_cm": 0.035, "value": 100, "difficulty": 0.6, "sold_as": "pucker", "night": true,
       "card": "Deep blue. Its little lights brighten at dusk.", "hint": "Pucker Lake, clean water, after dark.",
       "bites": [{"side": "open", "from_mark": "q7"}] },
-    { "id": "hush_minnow", "name": "Hush minnow", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 8, "rarity": "common", "length_cm": [4, 11], "weight_per_cm": 0.0035, "value": 15, "difficulty": 0.25,
-      "card": "Quiet, even for a fish." },
-    { "id": "lamp_darter", "name": "Lamp darter", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 18, "rarity": "uncommon", "length_cm": [7, 17], "weight_per_cm": 0.0045, "value": 36, "difficulty": 0.42,
-      "card": "Comes up to look at the light." },
-    { "id": "humming_loach", "name": "Humming loach", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 26, "rarity": "rare", "length_cm": [17, 37], "weight_per_cm": 0.016, "value": 86, "difficulty": 0.62,
-      "card": "You feel it in the line before you see it." },
     { "id": "seep_minnow", "name": "Seep minnow", "spots": ["seep_pool"], "page": "deep", "min_fishing_level": 15, "rarity": "common", "length_cm": [4, 10], "weight_per_cm": 0.004, "value": 18, "difficulty": 0.3,
       "card": "Lives where the wall sweats." },
     { "id": "ledge_loach", "name": "Ledge loach", "spots": ["seep_pool"], "page": "deep", "min_fishing_level": 18, "rarity": "uncommon", "length_cm": [10, 26], "weight_per_cm": 0.006, "value": 45, "difficulty": 0.45,
@@ -140,6 +134,12 @@
     { "id": "kettle_carp", "name": "Kettle carp", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 44, "rarity": "uncommon", "length_cm": [25, 60], "weight_per_cm": 0.02, "value": 75, "difficulty": 0.6,
       "card": "Always just off the boil." },
     { "id": "soot_catfish", "name": "Soot catfish", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 52, "rarity": "rare", "length_cm": [40, 100], "weight_per_cm": 0.025, "value": 130, "difficulty": 0.75,
-      "card": "The whiskers come out clean. Nobody knows how." }
+      "card": "The whiskers come out clean. Nobody knows how." },
+    { "id": "hush_minnow", "name": "Hush minnow", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 8, "rarity": "common", "length_cm": [4, 11], "weight_per_cm": 0.0035, "value": 15, "difficulty": 0.25,
+      "card": "Quiet, even for a fish." },
+    { "id": "lamp_darter", "name": "Lamp darter", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 18, "rarity": "uncommon", "length_cm": [7, 17], "weight_per_cm": 0.0045, "value": 36, "difficulty": 0.42,
+      "card": "Comes up to look at the light." },
+    { "id": "humming_loach", "name": "Humming loach", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 26, "rarity": "rare", "length_cm": [17, 37], "weight_per_cm": 0.016, "value": 86, "difficulty": 0.62,
+      "card": "You feel it in the line before you see it." }
   ]
 }

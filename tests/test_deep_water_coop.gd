@@ -180,6 +180,8 @@ func test_gallery_host_refuses_without_changing_the_farm() -> String:
 				return "Host accepted a bad gallery cast %s." % [attempt]
 			if attempt[2] == 7 and answer.get("reason") != Fishing.gate_reason("gallery_pool", 7):
 				return "The level gate did not answer."
+			if attempt[2] == 8 and answer.get("reason") != "You are not at that water.":
+				return "Wrong reason for a cast from the wrong place %s: %s" % [attempt, answer.get("reason")]
 			if farm.farm_to_dict() != before or GameClock.elapsed_days != clock or not farm._fish_bites.is_empty() or not farm._fish_last_bite.is_empty():
 				return "A refusal changed the farm, line or clock at %s." % [attempt]
 		return ""
@@ -219,5 +221,43 @@ func test_gallery_two_lines_and_late_guest_at_level_eight() -> String:
 		var landed: Variant = _host_end.commands.execute(host, &"fish_reel", [750])
 		if not landed is Dictionary or landed.get("species") != "hush_minnow" or farm.fish_log.size() != 3:
 			return "The host lost a fish while the guests cast."
+		return ""
+	)
+
+
+func test_gallery_walking_off_between_bite_and_reel_changes_nothing() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var limit: float = WalkArea.REACH_M + _host_end.commands.walkers.AREA_SLACK_M
+		farm.player_skill_xp[who] = {Fishing.SKILL: farm.xp_for_level(8)}
+		_stand_by_pool(who, LowerGallery.ID)
+		var bite: Variant = _ask(guest, &"fish_bite", ["gallery_pool"])
+		if not bite is Dictionary or not bite.get("ok", false) or not farm._fish_bites.has(who):
+			return "No gallery bite to walk away from: %s" % [bite]
+		_stand_by_pool(who, LowerGallery.ID, limit + 0.01)
+		farm._fish_bites[who].t -= Fishing.MIN_REEL_MSEC
+		var before: Dictionary = farm.farm_to_dict().duplicate(true)
+		var got: Variant = _ask(guest, &"fish_reel", [750])
+		if not got is Dictionary or got.get("ok", true) or got.get("reason") != "It got away.":
+			return "The reel from too far away was not refused: %s" % [got]
+		if farm.farm_to_dict() != before or farm._fish_bites.has(who):
+			return "A refused reel changed the farm or kept the line."
+		return ""
+	)
+
+
+func test_gallery_visit_is_marked_only_near_the_pool() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var walkers: Node = _host_end.commands.walkers
+		var at: Vector3 = WalkArea.get_area(LowerGallery.ID).cell_to_world(Fishing.AREA_SPOT_CELLS[LowerGallery.ID][1])
+		_stand_by_pool(who, LowerGallery.ID, 12.0)
+		var now: int = Time.get_ticks_msec()
+		walkers.area_walked(who, [at.x + 12.0, at.y, at.z, 0.0, 0.0, LowerGallery.ID], now)
+		if farm.fish_paid.get(who, {}).has("deep_seen"):
+			return "Far from the gallery pool counted as a visit."
+		walkers.area_walked(who, [at.x, at.y, at.z, 0.0, 0.0, LowerGallery.ID], now + 10000)
+		if not farm.fish_paid.get(who, {}).has("deep_seen"):
+			return "The host did not record the gallery visit."
 		return ""
 	)
