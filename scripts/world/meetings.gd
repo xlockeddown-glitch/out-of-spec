@@ -13,6 +13,63 @@ const KINDS: Dictionary[String, Dictionary] = {
 }
 
 
+# Small, hand-picked resting places. Even with the cell closed, the first visitor
+# can get to every other cell. The ice maze has just one such empty end.
+const CAVES: Dictionary[String, Dictionary] = {
+	"mine_hen": {"area": MineCrawl.ID, "animal": "hen", "cells": [Vector2i(1, 3), Vector2i(1, 4), Vector2i(1, 5)]},
+	"lava_goat": {"area": LavaCrawl.ID, "animal": "goat", "cells": [Vector2i(1, 4), Vector2i(3, 5), Vector2i(5, 5)]},
+	"ice_rabbits": {"area": IceCrawl.ID, "animal": "rabbit", "cells": [Vector2i(3, 3)]},
+	"valles_goat": {"area": VallesCrawl.ID, "animal": "goat", "cells": [Vector2i(3, 7), Vector2i(5, 7), Vector2i(6, 7)]},
+	"aquifer_rabbits": {"area": AquiferCrawl.ID, "animal": "rabbit", "cells": [Vector2i(2, 4), Vector2i(3, 4)]},
+	"olympus_hen": {"area": OlympusCrawl.ID, "animal": "hen", "cells": [Vector2i(4, 5), Vector2i(9, 5)]},
+	"polar_rabbit": {"area": PolarCrawl.ID, "animal": "rabbit", "cells": [Vector2i(5, 6), Vector2i(9, 6), Vector2i(16, 6)]},
+}
+
+
+static func cave_for_day(world_seed: int, day: int) -> Array[Dictionary]:
+	# Deal four from each end of one shuffle. Every cave comes up in two days.
+	var bag := CAVES.keys()
+	var shuffle := ZoneDepth.stream(world_seed, "caves", 0, day / 2)
+	for i: int in range(bag.size() - 1, 0, -1):
+		var j := ZoneDepth.draw(shuffle, i, i + 1)
+		var swap: String = bag[i]
+		bag[i] = bag[j]
+		bag[j] = swap
+	var today: Array[Dictionary] = []
+	var roll := ZoneDepth.stream(world_seed, "cave_meetings", 0, day)
+	for i: int in 4:
+		var kind: String = bag[i if day % 2 == 0 else -1 - i]
+		var spec: Dictionary = CAVES[kind]
+		var area := WalkArea.get_area(spec.area)
+		var cells := _open_cells(area, spec.cells)
+		if cells.is_empty():
+			continue
+		var cell := cells[ZoneDepth.draw(roll, i, cells.size())]
+		today.append({"id": kind, "kind": kind, "area": area.id, "cell": cell, "at": area.cell_to_world(cell), "gift": ""})
+	if not today.is_empty():
+		today[ZoneDepth.draw(roll, 4, today.size())].gift = ["stone", "seed_stock"][ZoneDepth.draw(roll, 5, 2)]
+	return today
+
+
+static func _open_cells(area: WalkArea, sites: Array) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var reach := WalkAreaState.new(area).reachable(area.spawn_cell)
+	for cell: Vector2i in sites:
+		if area.char_at(cell) == WalkArea.FLOOR and reach.has(cell) and cell != area.spawn_cell and cell.distance_to(area.hatch_cell) >= 2:
+			cells.append(cell)
+	for target: Array in area.targets():
+		cells.erase(target[2])
+	for group: Array in [area.pieces, area.nodes, area.doors, area.fishing_spots, area.scenery, area.ladders,
+			area.refills, area.valves, area.plates, area.pair_switches, area.look.get("lights", [])]:
+		for part: Dictionary in group:
+			cells.erase(part.cell)
+	for door: Dictionary in SideRooms.doors_of(area.id, true):
+		cells.erase(SideRooms.end_in(door, area.id).cell)
+	for cell: Vector2i in area.air_refills + area.thin_air.keys() + area.blast.get("cells", []):
+		cells.erase(cell)
+	return cells
+
+
 static func for_day(world_seed: int, day: int) -> Array[Dictionary]:
 	var ground := FarmBorders.open_ground(world_seed)
 	var finds := Forage.for_day(world_seed, day)
