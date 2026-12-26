@@ -69,6 +69,8 @@ func _differs(a: Dictionary, b: Dictionary, when: String) -> String:
 func test_every_variable_is_saved_or_named_as_not() -> String:
 	var gs: GameStateScript = GameStateScript.new()
 	var problems: PackedStringArray = []
+	if "trip_on_foot" not in gs.SAVED_LATER or gs.trip_on_foot or "_ore_at_entry" not in gs.SAVED_LATER or gs._ore_at_entry != -1:
+		problems.append("An old farm starts without a walking trip or ore bill.")
 	if "rover_grades" not in gs.SAVED_LATER or gs.farm_to_dict().get("rover_grades") != {}:
 		problems.append("Every tractor starts ungraded, including those in older books.")
 	if "crockery" not in gs.SAVED_LATER or gs.farm_to_dict().get("crockery") != {}:

@@ -124,6 +124,8 @@ func _ready() -> void:
 		ZoneDepth.arrive_pending = false
 	_build_zone()
 	if _can_walk_here():
+		if GameState.trip_on_foot and not _on_foot():
+			CoopWalkers.arrive_below(GameState.local_player_id)
 		_walkers = TunnelWalkers.new()
 		_walkers.name = "TunnelWalkers"
 		_walkers.rover = _rover
@@ -307,7 +309,16 @@ func _on_foot() -> bool:
 	return _can_walk_here() and CoopWalkers.is_in_zone(GameState.local_player_id, _zone_id())
 
 
+func _at_exit() -> bool:
+	if not _on_foot():
+		return _exit_pad.rover_inside
+	var at: Variant = GameState.tunnel_actor(GameState.local_player_id, _rover.global_position)
+	return at != null and GameState.within_reach(at, ZoneDepth.ascent_position() if _below else GameState.TUNNEL_EXIT)
+
+
 func _check_walker_return() -> void:
+	if GameState.trip_on_foot or _moving and not GameState.rover_lent:
+		return
 	var moved: bool = GameState.rover_zone != _zone_id() or GameState.rover_depth != _built_depth
 	if _was_on_foot and moved:
 		CoopWalkers.went_in()
@@ -491,7 +502,7 @@ func _enter_walk_hatch(id: String) -> void:
 ## What the pad's actions menu offers here. The zones add their own.
 func _menu_actions() -> Array[StringName]:
 	var actions: Array[StringName] = ActionsMenuUI.tunnel_actions()
-	if _can_walk_here():
+	if _can_walk_here() and not GameState.trip_on_foot:
 		actions.append(&"get_out_in")
 		actions.append(&"fuel_can")
 		actions.append(&"fuel_can_rack")
@@ -524,6 +535,8 @@ func verb_target() -> Dictionary:
 	if SceneSwitcher.is_busy():
 		return {}
 	var at: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
+	if _on_foot() and GameState.trip_on_foot:
+		return {"at": CoopWalkers.spot(CoopWalkers.pose_of(GameState.local_player_id)), "verb": VERB_UP if _below else "Walk out"} if _at_exit() else {}
 	if _on_foot():
 		return { "at": at, "verb": "Get in rover", "action": &"get_out_in" } if _walkers.rover_in_reach() else {}
 	if _rover.away_text() != "":
@@ -622,7 +635,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 
 func _unhandled_input(event: InputEvent) -> void:
 	var shared_pad_press: bool = event is InputEventJoypadButton and event.is_action_pressed(&"rover_lights")
-	if event.is_action_pressed(&"get_out_in") and (_on_foot() or not shared_pad_press):
+	if not GameState.trip_on_foot and event.is_action_pressed(&"get_out_in") and (_on_foot() or not shared_pad_press):
 		get_viewport().set_input_as_handled()
 		_get_out_or_in()
 		return
@@ -642,7 +655,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_use_fuel_can(true)
 		return
-	if _on_foot() and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
+	if _on_foot() and not GameState.trip_on_foot and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 		get_viewport().set_input_as_handled()
 		# The drive axes walk the player; the remaining rover controls are refused.
 		if event.is_action_pressed(&"interact") or not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
@@ -669,7 +682,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif away and not event is InputEventJoypadMotion and ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key)):
 		get_viewport().set_input_as_handled()
 		_say_if_away()
-	elif event.is_action_pressed(&"interact") and _exit_pad.rover_inside:
+	elif event.is_action_pressed(&"interact") and _at_exit():
 		get_viewport().set_input_as_handled()
 		if _below:
 			_go_up()
@@ -685,7 +698,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and not _hub_near.is_empty():
 		get_viewport().set_input_as_handled()
 		_use_hub(_hub_near)
-	elif event.is_action_pressed(&"interact") and _rover.is_flat():
+	elif event.is_action_pressed(&"interact") and not _on_foot() and _rover.is_flat():
 		get_viewport().set_input_as_handled()
 		_tow_out()  # empty rover anywhere in a zone: call a tow through the rescue path
 	elif event.is_action_pressed(&"rover_lights"):
@@ -1429,6 +1442,7 @@ func _leave_tunnels() -> void:
 	if not GameState.rover_lent:
 		# A field rover, from the dome's console: the way home is the dome, where
 		# the console is. The farm's rover never left home.
+		var walking: bool = GameState.trip_on_foot
 		var left: String = await FarmCommands.request(&"leave_zone")
 		if not is_inside_tree():
 			return
@@ -1437,7 +1451,7 @@ func _leave_tunnels() -> void:
 			_hud.push_log("TUNNEL MOUTH: " + left)
 			return
 		SceneSwitcher.outside = SceneSwitcher.FARM_SCENE
-		SceneSwitcher.go_to(SceneSwitcher.DOME_SCENE)
+		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE if walking else SceneSwitcher.DOME_SCENE)
 		return
 	var problem: String = await FarmCommands.request(&"move_rover", [false])
 	if not is_inside_tree():

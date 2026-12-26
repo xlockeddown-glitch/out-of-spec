@@ -6,7 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
-	&"solve_false_weight",
+	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone",
 	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"mend_crockery", &"climb_slab", &"open_stray_case", &"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
@@ -342,7 +342,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M + slack:
 			return "Too far."
 	var starts_at_rover: bool = reason == "" and action == &"start_minigame" and arguments[0] == CoopWatch.ROVER
-	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover:
+	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover \
+			and not (action in [&"walk_tubes", &"borrow_tractor"] and _walkers().is_out_on_farm(player_id)) \
+			and not (action == &"leave_zone" and _walkers().is_in_zone(player_id, ZoneDepth.ZONE)):
 		reason = on_foot_line(action, arguments, player_id)
 	if reason == "" and action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge"] and not _farm().fuel_actor_near(player_id, str(arguments[0])):
 		reason = "Stand on foot beside the rover."

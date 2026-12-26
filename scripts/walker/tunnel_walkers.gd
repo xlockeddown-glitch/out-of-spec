@@ -8,7 +8,7 @@ var grid: PackedStringArray
 
 
 func _exit_tree() -> void:
-	if CoopWalkers.is_in_zone(GameState.local_player_id, zone):
+	if not GameState.trip_on_foot and CoopWalkers.is_in_zone(GameState.local_player_id, zone):
 		CoopWalkers.went_in()
 
 
