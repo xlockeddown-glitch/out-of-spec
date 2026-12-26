@@ -233,6 +233,13 @@ static func _before_hill(farm: Node) -> void:
 	farm.groundfall_state.vote = {"step": 4, "quade": true, "dov": true, "choice": "stay", "who": GameState.HOST_PLAYER_ID, "day": 2, "met": 3}
 
 
+static func _before_peas(farm: Node) -> void:
+	_before_hill(farm)
+	_done(farm, HillQuests.ID)
+	farm.quest_state[HillQuests.ID].steps_done = HillQuests.STAGES.duplicate()
+	farm.side_state[HillQuests.ID].stage = "told"
+
+
 ## Slice 605: the Test Yard is open, and Tibby has not asked about the oven yet.
 static func _before_cloud(farm: Node) -> void:
 	farm.maybe_state = MaybeCase.clean()
@@ -283,6 +290,7 @@ static func _before_patch(farm: Node) -> void:
 
 func _cases() -> Array:
 	return [
+		["geralds_thirty", _before_peas, "vote_stage", "settled"],
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
 		["eight_months_late", _before_birthday, "bridge_stage", "relieved"],

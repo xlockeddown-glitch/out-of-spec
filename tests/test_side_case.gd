@@ -225,6 +225,13 @@ func test_command_types() -> String:
 				return "Accepted a bad argument."
 	return ""
 
+func test_both_pea_choices_still_load() -> String:
+	for pick: String in ["some", "all"]:
+		var why: String = SideCase.problem({"geralds_thirty": {"stage": "sown", "pick": pick}}, null)
+		if why != "":
+			return why
+	return ""
+
 func test_no_real_quests() -> String:
 	var before: Dictionary = GameState.quest_state.duplicate(true)
 	var book: Dictionary = GameState.side_state.duplicate(true)

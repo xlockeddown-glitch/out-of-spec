@@ -158,6 +158,7 @@
     "free_trip": {"landed": "shuttle_terminal", "met_bunting": "shuttle_terminal", "met_otto": "shuttle_terminal"},
     "as_advertised": {"sampled": "shuttle_terminal", "read_two": "shuttle_terminal", "solved": "shuttle_terminal", "told_fizz": "shuttle_terminal"},
     "four_decimals": {"three_boxes": "shuttle_terminal", "scale_done": "shuttle_terminal", "clock_done": "shuttle_terminal", "gray_done": "shuttle_terminal", "shelved": "shuttle_terminal"},
+    "geralds_thirty": {"heard": "laundry_pod", "soaking": "laundry_pod", "sprouted": "laundry_pod", "counted": "laundry_pod", "sure": "laundry_pod", "sown": "hill_crack"},
     "the_hill_breathes": {"asked": "laundry_pod", "open": "hill_crack", "told": "laundry_pod"},
     "twelve_hundred_tall": {"asked": "shuttle_terminal", "solved": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "the_tray_that_stood_still": {"asked": "the_maybe", "thrown": "the_maybe", "still": "the_maybe", "doubled": "the_maybe"},
