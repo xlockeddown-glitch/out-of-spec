@@ -703,7 +703,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _on_foot() and not GameState.trip_on_foot and (event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 		get_viewport().set_input_as_handled()
 		# The drive axes walk the player; the remaining rover controls are refused.
-		if event.is_action_pressed(&"interact") or not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
+		if not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
 			_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	if event.is_action_pressed(&"interact") and SceneSwitcher.is_busy():

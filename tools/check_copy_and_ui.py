@@ -102,7 +102,7 @@ def is_speech(name: str, path: str) -> bool:
 
 
 def is_lins(name: str, path: str, leaf: str, text: str) -> bool:
-    if text.startswith("LIN: ") or (name == "character_lin.json" and is_speech(name, path)):
+    if text.startswith(("LIN: ", "DR. LIN: ")) or (name == "character_lin.json" and is_speech(name, path)):
         return True
     return leaf not in {"name", "label", "title"} and not {"lin", "lin_again"}.isdisjoint(keys_above(path))
 

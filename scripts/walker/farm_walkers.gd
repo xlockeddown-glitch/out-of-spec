@@ -284,9 +284,6 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	model.speed_mps = pose[4]
 
 
-## Clear ground beside `for_rover` (defaults to the local rover), or not finite if
-## there is none. Each player has a spot of their own to try first, and one someone
-## stands on comes last.
 func _clear_mouth(start: Vector3) -> Vector3:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = Walker.capsule()
@@ -302,6 +299,9 @@ func _clear_mouth(start: Vector3) -> Vector3:
 	return start
 
 
+## Clear ground beside `for_rover` (defaults to the local rover), or not finite if
+## there is none. Each player has a spot of their own to try first, and one someone
+## stands on comes last.
 func clear_spot(for_rover: RoverController = null) -> Vector3:
 	return _ground_spot(for_rover, GameState.local_player_id)
 

@@ -2227,7 +2227,7 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	var person: String = verb.get("npc", "") if CoopWalkers.on_foot() else ""
 	if not NpcRounds.has(person):
 		person = ""
-	_say_prompt(person, Time.get_ticks_msec())
+	_say_prompt(person, now)
 	_verb_prompt.mouse_filter = Control.MOUSE_FILTER_STOP if verb.has("scenery") else Control.MOUSE_FILTER_IGNORE
 	_point_verb(_verb_prompt, {} if verb.get("verb", "") == VERB_LOOK and _on_errand() else verb, Vector2.ZERO)
 	var fuel: bool = fuel_prompts_shown()
