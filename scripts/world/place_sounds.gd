@@ -199,6 +199,7 @@ func _ready() -> void:
 	if _place is WalkAreaScene:
 		var scene := _place as WalkAreaScene
 		scene.quest_sounds = QuestSounds.listen(self, scene.area.id)
+		DailySounds.listen(self, scene.area.id, func() -> Vector3: return scene.walker.global_position)
 		if scene.area.id == BurrowEnd.ID:
 			add_child(BurrowSounds.build(_place as WalkAreaScene))
 		return

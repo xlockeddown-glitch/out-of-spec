@@ -112,16 +112,21 @@ static func check_room(scene: WalkAreaScene, stage: String) -> String:
 
 ## The "told" reminder shows once in a visit, Tibby chats after it, and a new visit reminds again.
 func test_told_reminder_once_per_visit() -> String:
-	return await tray.cloud._here(_told)
+	for stage: String in ["asked", "refused", "read", "known", "set"]:
+		var issue: String = await tray.cloud._here(_told.bind(stage))
+		if issue != "":
+			return stage + " " + issue
+	return ""
 
-func _told(yard: Yard) -> String:
+func _told(yard: Yard, stage: String) -> String:
 	offer(GameState)
-	GameState.side_state[ID].stage = "known"
+	GameState.side_state[ID].stage = stage
+	var reminder: String = SoupQuest.line("told" if stage in ["known", "set"] else "asked")
 	var issue: String = ""
 	var shed: WalkAreaScene = yard._scene(MaybeShed.ID)
 	tray.cloud._go(shed, "tibby")
 	shed.use_nearest()
-	if shed._hint.text != SoupQuest.line("told"):
+	if shed._hint.text != reminder:
 		issue = "No reminder on the first talk."
 	shed.use_nearest()
 	var talk: Node = shed.get_tree().get_first_node_in_group(ConversationUI.GROUP)
@@ -133,7 +138,7 @@ func _told(yard: Yard) -> String:
 	shed = yard._scene(MaybeShed.ID)
 	tray.cloud._go(shed, "tibby")
 	shed.use_nearest()
-	if shed._hint.text != SoupQuest.line("told"):
+	if shed._hint.text != reminder:
 		issue = "A new visit gave no reminder."
 	shed.free()
 	return issue

@@ -41,7 +41,12 @@ func test_every_slip_costs_an_hour_and_survives_a_load() -> String:
 			copy.free()
 			if why != "" or D.line(slip[1]) not in page.lines:
 				return "Lost %s: %s" % [slip, why]
-		return "")
+		if Q._last_farm != farm.get_instance_id() or farm.farm_from_dict(Offers.new()._saved(farm)) != "":
+			return "Missing last answer or failed reload."
+		if Q._last_farm != 0 or Q._last_ms != 0:
+			return "The birthday answer survived a reload."
+		stand(walkers, "book")
+		return "" if farm.side_answer(ID, 241).ok else "A fresh answer was blocked.")
 
 func test_from_offer_to_party() -> String:
 	return solo._with_farm(func(farm: Node, walkers: Node) -> String:

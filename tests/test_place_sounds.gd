@@ -176,7 +176,12 @@ func test_every_crawlspace_has_one_background_and_story_places_keep_their_own() 
 		var problem: String = _in(WalkAreaScene.SCENE_PATH, func(scene: Node, sounds: PlaceSounds) -> String:
 			var airs: Array[Node] = scene.find_children("PlaceAir", "", true, false)
 			if area in STORY_AREAS:
-				return "" if airs.is_empty() and sounds._table.keys() == [&"step"] else "%s should get the steps alone, not %s" % [area, sounds._table.keys()]
+				var expected: Array[StringName] = [&"step"]
+				if area == SingingCave.ID:
+					expected.append_array([&"chip", &"chirp"])
+				if area == QuietHouse.ID:
+					expected.append_array([&"right", &"wrong"])
+				return "" if airs.is_empty() and sounds._table.keys() == expected else "%s expected %s, got %s" % [area, expected, sounds._table.keys()]
 			return "" if _backgrounds(scene) == [PlaceSounds.AIRS[PlaceSounds.AREA_AIRS[area]]] else "%s has the backgrounds %s" % [area, _backgrounds(scene)],
 			area)
 		if problem != "":
