@@ -285,9 +285,12 @@ static func _reached(farm: Node, entry: Dictionary, who: String) -> bool:
 		return true
 	if not entry.has("stage"):
 		return false
-	var order: Array[String] = SideCase.rules(entry.quest).stages()
-	var current: String = farm.side_state.get(entry.quest, {}).get("stage", "")
-	return order.find(current) >= order.find(entry.stage)
+	var rules := SideCase.rules(entry.quest)
+	if rules == null:
+		return false
+	var order: Array[String] = rules.stages()
+	var wanted: int = order.find(entry.stage)
+	return wanted >= 0 and order.find(farm.side_state.get(entry.quest, {}).get("stage", "")) >= wanted
 
 
 ## A quiet day doesn't spend a line, even when the pool has a multiple of three.

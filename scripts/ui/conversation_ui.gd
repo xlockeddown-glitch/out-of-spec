@@ -345,7 +345,7 @@ func _refresh() -> void:
 		_story(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), 24, _met_now or PuckerCase.job_line(GameState) != "")
 		_lake_label = _rows.get_child(-1) as Label
 	if npc_id in ElevatorTalk.PLACES:
-		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), 24)
+		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), 24, GameState.elevator_state.stage != ElevatorCase.TOP)
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
 	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)
@@ -356,9 +356,9 @@ func _refresh() -> void:
 	else:
 		var friendly: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) else []
 		_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), SkillsUI.TEXT, 24)
-	_story(HygrometerCase.after_line(GameState, npc_id))
+	_story(HygrometerCase.after_line(GameState, npc_id), 22, false)
 	if npc_id == DownstreamCase.NPC:
-		_story(DownstreamCase.now_line(GameState))
+		_story(DownstreamCase.now_line(GameState), 22, DownstreamCase.next_mark(GameState) != "")
 	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
 		_story(HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id), 22,
 				HullabalooCase.stage(GameState.hullabaloo_state) != "shelved")

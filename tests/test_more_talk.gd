@@ -46,6 +46,16 @@ func test_single_and_empty_lists() -> String:
 	return ""
 
 
+func test_an_unknown_quest_or_stage_is_never_reached() -> String:
+	return await State.new()._with_state(func() -> String:
+		GameState.side_state.clear()
+		GameState.quest_state.clear()
+		for entry: Dictionary in [{"quest": "no_such_quest", "stage": "known"}, {"quest": GoatPrint.ID, "stage": "no_such_stage"}]:
+			if NpcMoods._reached(GameState, entry, GameState.local_player_id):
+				return "%s counted as reached." % [entry]
+		return "")
+
+
 func test_finished_words_and_coverage() -> String:
 	var words := Words.new()
 	var spoken: Dictionary[String, String] = words._spoken(words._lines())
@@ -330,12 +340,41 @@ func _inspect_page(screen: ConversationUI, greeting: String, remark: String, poo
 	screen._refresh()
 	if PlayerText.glue(remark) not in _labels(screen):
 		return "A past story kept the remark off the page."
+	state.knob.edition = "plain"
+	screen._refresh()
+	await sizes._frames()
+	var settled: String = KnobCase.talk_line(state, "fizz")
+	issue = _readable(screen, scroll, [greeting, settled, remark])
+	state.knob.edition = "festival"
+	if issue != "":
+		return issue
 	for i: int in pool.size():
 		screen._refresh()
 		var expected: String = _greeting(GameState, "fizz", GameState.local_player_id, GameClock.get_day_index())
 		if PlayerText.glue(expected) not in _labels(screen):
 			return "A friend missed " + expected
 		GameClock.elapsed_days += 1.0
+	return ""
+
+
+## The lines follow each other in this order, none is cut off, and the page scrolls to each of them.
+func _readable(screen: ConversationUI, scroll: ScrollContainer, lines: Array) -> String:
+	var texts: Array[String] = _labels(screen)
+	var before: int = -1
+	for line: String in lines:
+		var at: int = texts.find(PlayerText.glue(line))
+		if line == "" or at <= before:
+			return "Expected %s in order, got %s." % [lines, texts]
+		before = at
+		for row: Node in screen._rows.get_children():
+			if row is Label and (row as Label).text == texts[at]:
+				var label := row as Label
+				scroll.ensure_control_visible(label)
+				if label.size.x > scroll.size.x or label.size.y < label.get_minimum_size().y:
+					return "Clipped: " + label.text
+				if not scroll.get_global_rect().grow(1).encloses(label.get_global_rect()):
+					return "Out of reach: " + label.text
+	scroll.scroll_vertical = 0
 	return ""
 
 
@@ -360,12 +399,17 @@ func _town_after() -> String:
 	GameState.hullabaloo_state.stage = "shelved"
 	GameState.hullabaloo_state.knob.edition = "plain"
 	GameState.station_gifts.clear()
-	for npc: String in ["fizz", "otto", "pru", "bunting"]:
-		var issue: String = _heard(npc, func(day: int) -> void:
-			GameState.shuttle_trips[who] = {"moon": Shuttle.HULLABALOO, "ends_at": day + 0.75}
-			GameState.player_places[who] = [Shuttle.HULLABALOO, 0])
-		if issue != "":
-			return issue
+	var state: Dictionary = GameState.hullabaloo_state
+	for hour: float in [12.0, 17.5]:  # The Honest Hour, from 17:00 to 18:00, has lines of its own.
+		if KnobCase.honest(state, GameClock.elapsed_at_hour(1, hour)) != (hour == 17.5):
+			return "Expected the Honest Hour at 17:30 only."
+		for npc: String in ["fizz", "otto", "pru", "bunting"]:
+			var issue: String = _heard(npc, hour, 4, func(day: int) -> void:
+				GameState.shuttle_trips[who] = {"moon": Shuttle.HULLABALOO, "ends_at": day + 0.75}
+				GameState.player_places[who] = [Shuttle.HULLABALOO, 0],
+				func() -> Array: return [HullabalooCase.talk_line(state, npc), KnobCase.talk_line(state, npc)])
+			if issue != "":
+				return "At %s: %s" % [hour, issue]
 	return ""
 
 
@@ -379,27 +423,28 @@ func test_odile_remarks_between_jobs_but_not_during_one() -> String:
 			opening._mark(mark)
 			if PuckerCase.job_line(GameState) != "" or PuckerCase.now_line(GameState) == "":
 				return "Expected a line about the lake at " + mark
-			var issue: String = _heard("odile", func(_day: int) -> void: pass)
+			var issue: String = _heard("odile", 18.0, 4, func(_day: int) -> void: pass, func() -> Array: return [PuckerCase.now_line(GameState)])
 			if issue != "":
 				return mark + ": " + issue
 		for mark: String in ["log", "jars", "stocked"]:
 			opening._mark(mark)
 			if PuckerCase.job_line(GameState) == "":
 				return "Expected a job at " + mark
-			if _heard("odile", func(_day: int) -> void: pass) == "":
-				return "Odile rambled during the job at " + mark
+			var issue: String = _heard("odile", 18.0, 0, func(_day: int) -> void: pass, func() -> Array: return [PuckerCase.now_line(GameState)])
+			if issue != "":
+				return "During the job at %s: %s" % [mark, issue]
 		return "")
 
 
-## "" when a remark is on the real page on four of six days, next to whatever else is said.
-func _heard(npc: String, put: Callable) -> String:
+## "" when a remark is on the real page on `days` of six days, and what `stories` returns is there every day.
+func _heard(npc: String, hour: float, days: int, put: Callable, stories: Callable) -> String:
 	var who: String = GameState.local_player_id
 	var tree := Engine.get_main_loop() as SceneTree
 	var start: float = GameClock.elapsed_days
 	var count: int = 0
 	var issue: String = ""
 	for i: int in 6:
-		GameClock.elapsed_days = floorf(start) + i + 0.5
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(floori(start) + i + 1, hour)
 		var day: int = GameClock.get_day_index()
 		put.call(day)
 		GameState._talked_on[who] = {npc: day}
@@ -408,9 +453,13 @@ func _heard(npc: String, put: Callable) -> String:
 			issue = "Could not talk to " + npc
 			break
 		var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
-		if remark != "" and PlayerText.glue(remark) in _labels(screen):
+		var labels: Array[String] = _labels(screen)
+		if remark != "" and PlayerText.glue(remark) in labels:
 			count += 1
+		for story: String in stories.call():
+			if story != "" and PlayerText.glue(story) not in labels:
+				issue = "%s's page lost the story line: %s" % [npc, story]
 		screen.close()
 		screen.free()
 	GameClock.elapsed_days = start
-	return issue if issue != "" or count == 4 else "%s's remarks were heard on %d days of 6." % [npc, count]
+	return issue if issue != "" or count == days else "%s's remarks were heard on %d days of 6, not %d." % [npc, count, days]
