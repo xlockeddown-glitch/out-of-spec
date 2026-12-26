@@ -542,9 +542,13 @@ func refresh() -> void:
 	var day := floori(GameClock.elapsed_days)
 	for node: Dictionary in area.nodes:
 		var click: Clickable = deposit_clicks[node.id]
-		click.visible = HandMining.available(state, node, day)
-		click.enabled = click.visible
-		click.collision_layer = 8 if click.visible else 0
+		click.enabled = HandMining.available(state, node, day)
+		click.collision_layer = 8 if click.enabled else 0
+		click.visible = click.enabled
+		if node.kind == "green":
+			click.visible = state.is_thrown(node.breaker)
+			click.get_node("Plant").visible = click.enabled
+			click.get_node("Sprout").visible = not click.enabled
 	if pieces != null:
 		pieces.refresh()
 	for door_id: String in _side_door_clicks:
@@ -1550,6 +1554,12 @@ func _build_props() -> void:
 		lever_clicks[str(lever["id"])] = _click(at, hint % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])), "lever:" + str(lever["id"]))
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
+		if node.kind == "green":
+			var plant := _click(at, "Pick " + node.display_name.to_lower(), _on_deposit.bind(node), "deposit:" + node.id)
+			for part: String in ["Plant", "Sprout"]:
+				RoundKit.node(plant, part, part + node.id, ColonyRuin.plant.bind(node, part == "Sprout"), Vector3.DOWN * 0.5)
+			deposit_clicks[node.id] = plant
+			continue
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
 		var turn: int = posmod(node.cell.x + 2 * node.cell.y, 3)
 		MoonProps.place(click, "Deposit", CrawlMarks.ore(node.kind, area), Vector3.DOWN, 120.0 * turn)

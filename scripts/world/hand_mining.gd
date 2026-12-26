@@ -81,6 +81,8 @@ static func nodes_for(area_id: String) -> Array[Dictionary]:
 
 
 static func available(state: WalkAreaState, node: Dictionary, day: int) -> bool:
+	if not state.powered(node.get("breaker", "")):
+		return false
 	var id: String = node.id
 	return not state.node_taken_days.has(id) or day >= int(state.node_taken_days[id]) + int(node.respawn_days)
 
@@ -94,8 +96,8 @@ static func mine(farm: Node, area_id: String, node_id: String, player_id: String
 		return "The deposit is inaccessible."
 	var day := floori(GameClock.elapsed_days)
 	if not available(state, node, day):
-		return "This deposit is depleted."
-	if farm.skill_level("hand_mining", player_id) < int(node.min_level):
+		return Shuttle.text("moon_find_taken") if node.kind == "green" else "This deposit is depleted."
+	if farm.skill_level(node.get("skill", "hand_mining"), player_id) < int(node.min_level):
 		return "Requires Hand Mining %d." % int(node.min_level)
 	var tool: String = node.tool
 	if tool != "" and not has_pickaxe(farm.tools, tool):
@@ -113,6 +115,9 @@ static func mine(farm: Node, area_id: String, node_id: String, player_id: String
 		_:
 			farm.walk_collectibles[node.reward] = int(farm.walk_collectibles.get(node.reward, 0)) + count
 	farm._award_xp(node.source, player_id)
+	if node.kind == "green":
+		farm.cooking_changed.emit()
+		return ""
 	# Wear emits workshop_changed once the seam, the stock and the XP are already written.
 	MechRules.wear(farm, "suit", MechRules.SUIT_WEAR_PER_NODE)
 	farm.workshop_changed.emit()
