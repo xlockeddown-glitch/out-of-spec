@@ -170,3 +170,160 @@ func test_corner_steps_and_cost() -> String:
 		GameState.chimes.players = {ME: {"count": 1}, "player_2":{"count":3}, "player_3":{"count":4}, "player_4":{"count":32}}
 		GameState.chimes_changed.emit()
 		return "" if town.musicians.text.begins_with("Oops") and town.musicians.text.split("\n").size() == 3 else "Bad names.")
+
+func test_site_and_camera() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var cells := await Town.new()._walkable(hub)
+		if Town.new()._go_to(hub, "Chimes", cells) > C.REACH or not hub.has_node("Town/Chimes/Solid"):
+			return "No way in."
+		for x: float in [-1.22, 1.22]:
+			for y: float in [-0.45, 0.77]:
+				var p := C.AT + Vector2(x, -y)
+				if p.length() >= HullabalooTown.ROAD_M.x or p.y > -1.2 or p.x <= 2.85:
+					return "Over a way or the survey wall."
+				for home: Array in HullabalooTown.HOMES:
+					if p.distance_to(home[0]) < 2.5:
+						return "Over a door."
+		for id: String in hub.people:
+			var rows := TownRounds.stops(id)
+			var a := TownRounds.point(rows[0].at)
+			for stop: Dictionary in rows:
+				for pair: Array in stop.get("via", []) + [stop.at]:
+					var b := TownRounds.point(pair)
+					if a != b and C.AT.distance_to(Geometry2D.get_closest_point_to_segment(C.AT, a, b)) < 1.8:
+						return "Blocked " + id
+					a = b
+		var click := hub.get_node("ChimeClick") as Clickable
+		var view := Lamp.View.new()
+		for other: Clickable in hub._verb_checks:
+			if other != click and other.global_position.distance_to(click.global_position) < 2.5:
+				return "Prompt too close to " + str(other.name)
+		view._go(hub, C.AT + Vector2.UP * 1.4)
+		await Town.new()._frames()
+		hub._pad_pointer.clear_selection()
+		if not view._ray(hub, click, click.global_position) or hub._keyboard_pick() != click or click not in hub._pad_pointer.usable_clickables():
+			return "Prompt lost."
+		hub._update_verb_prompt(click)
+		var sign := hub.get_node("Town/Chimes/PlaySign") as Label3D
+		if hub._verb_prompt.get_rect().grow(12).has_point(hub.camera.unproject_position(sign.global_position)):
+			return "Prompt over the sign."
+		return "")
+
+func _open(hub: HullabalooHub) -> Node:
+	Lamp.View.new()._go(hub, C.AT + Vector2.UP * 1.4)
+	hub.get_node("ChimeClick").activate()
+	return hub.get_node("ChimePanel")
+
+func _hear(page: Node) -> String:
+	var heard := ""
+	for i: int in page.tune.length():
+		page._process(1.0)
+		heard += str(page.lit + 1)
+	page._process(1.0)
+	return heard
+
+func _finish(page: Node) -> void:
+	_hear(page)
+	for digit: String in page.tune:
+		page.tap(int(digit) - 1)
+
+func test_silent_round_and_free_play() -> String:
+	var mute := AudioServer.is_bus_mute(0)
+	AudioServer.set_bus_mute(0, true)
+	var problem: String = await Town.Wide.new()._shaped(Vector2i(1280, 720), func() -> String:
+		return await Town.TextSize.new()._at(1.25, func() -> String: return await Town.new()._on(_silent)))
+	AudioServer.set_bus_mute(0, mute)
+	return problem
+
+func _silent(hub: HullabalooHub, _left: Array[String]) -> String:
+	var page := _open(hub)
+	if _hear(page) != page.tune:
+		return "Could not see the tune."
+	var first := int(page.tune[0]) - 1
+	page.keys[first].pressed.emit()
+	page.tap(first)
+	if page.played != page.tune.left(1) or not page.status.text.contains("Bonk"):
+		return "Miss erased the marks."
+	page.slower.pressed.emit()
+	page.again.pressed.emit()
+	if not page.slow or _hear(page) != page.tune or page.played.length() != 1:
+		return "Slow replay lost the tune."
+	for digit: String in page.tune.substr(1):
+		page.tap(int(digit) - 1)
+	for i: int in 2:
+		_finish(page)
+	if page.tune != "" or GameState.chimes.total != 3 or GameState.skill_xp("relationships", ME) != 9:
+		return "No free play."
+	var before := GameState.farm_to_dict()
+	for i: int in 50:
+		page.tap(i % 5)
+	if before != GameState.farm_to_dict() or page.voices.size() != 4 or page.lit != 4:
+		return "Free play cost something."
+	var section := Lamp.new()._section("PLAY IT BACK", GameState, ME)
+	if not section.rows[0].text.begins_with("3 tunes, 3 of 15"):
+		return "Bad notebook tally."
+	await Town.new()._frames()
+	var issue: String = Town.TextSize.new()._outside(page)
+	var voices: Array = page.voices.duplicate()
+	Lamp.new()._button(page, JOY_BUTTON_B)
+	await Town.new()._frames()
+	for voice: Variant in voices:
+		if is_instance_valid(voice) and voice.playing:
+			return "Still playing."
+	return issue
+
+signal answered(answer: Variant)
+
+func test_resend_and_morning() -> String:
+	var remote: Callable = FarmCommands.remote
+	var problem := await Town.new()._on(_answers)
+	FarmCommands.remote = remote
+	FarmCommands.guest = false
+	FarmCommands._waiting = false
+	return problem
+
+func _answers(hub: HullabalooHub, _left: Array[String]) -> String:
+	var sent: Array[Array] = []
+	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+		sent.append(args)
+		return await answered
+	var page := _open(hub)
+	FarmCommands.guest = true
+	FarmCommands._waiting = true
+	_finish(page)
+	if sent or not page.retry.visible:
+		return "Busy discarded the tune."
+	FarmCommands._waiting = false
+	page.retry.pressed.emit()
+	var args: Array = sent[0]
+	FarmCommands.guest = false
+	if not FarmCommands.execute(ME, ACTION, args).ok:
+		return "First send failed."
+	FarmCommands.guest = true
+	answered.emit(null)
+	for why: String in [ZonePresence.NO_ANSWER, C.SAVED]:
+		page.retry.pressed.emit()
+		if sent.back() != args:
+			return "Lost the finished notes."
+		answered.emit({"ok":false, "reason":why})
+	if page.retry.visible or page.tune.length() != 5 or GameState.chimes.total != 1:
+		return "Resend looked like a failure."
+	_finish(page)
+	answered.emit({"ok":false, "reason":"Too far."})
+	if not hub._hint.text.begins_with("Not saved."):
+		return "Silent refusal."
+	page.free()
+	page = _open(hub)
+	_finish(page)
+	Lamp.View.new()._go(hub, Vector2.ZERO)
+	page._process(0)
+	if not page.is_queued_for_deletion():
+		return "Moved away with the page open."
+	page.free()
+	page = _open(hub)
+	GameClock.elapsed_days += 1
+	page._process(0)
+	if not page.is_queued_for_deletion() or not hub._hint.text.contains("waiting"):
+		return "No word at day change."
+	answered.emit({"ok":true, "xp":3})
+	return "" if hub._hint.text.contains("yesterday") else "Lost the late answer."
