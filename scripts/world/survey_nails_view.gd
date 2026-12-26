@@ -18,12 +18,14 @@ var sites: Array[Vector2] = []
 var day: int = -1
 var ids: String = ""
 var nearest: int = -1
-var _last_layout: Array = []
+var placed: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]  # where each found nail first stood today
+var _placed_day: int = -1
 var level: int = 0
 var sample_in: float = 0.0
 var tick_in: float = 0.0
-var pending: Array[int] = []
+var pending: Dictionary[int, Array] = {}  # slot -> [day, the host said yes]: a nail whose save the rows have not shown
 var asking: bool = false
+var asked: int = -1
 
 
 func _ready() -> void:
@@ -62,7 +64,7 @@ func _ready() -> void:
 		nail.add_child(tag)
 		nails.append(nail)
 	for changed: Signal in [GameState.nails_changed, GameState.loadouts_changed, GameState.structures_changed, GameState.crops_changed,
-			GameState.terrain_changed, GameState.stone_changed, GameState.world_seed_changed]:
+			GameState.terrain_changed, GameState.stone_changed, GameState.world_seed_changed, GameState.well_changed]:
 		changed.connect(refresh)
 	GameState.farm_loaded.connect(_loaded)
 	GameClock.day_started.connect(refresh.unbind(1))
@@ -114,35 +116,42 @@ func hang() -> void:
 func refresh() -> void:
 	day = GameClock.get_day_index()
 	var row: Dictionary = GameState.survey_rows.get(GameState.local_player_id, {})
+	var before := ids
 	ids = row.get("days", {}).get(day, "")
-	var layout: Array = [day, GameState.world_seed, GameState.structures, GameState.stone_pieces, GameState.dug, GameState.plantings.keys()]
-	if layout != _last_layout:
-		sites = SurveyNails.spots(GameState, day)
-		_last_layout = layout.duplicate(true)
+	sites = SurveyNails.spots(GameState, day)
 	sample_in = 0
 	nearest = -1
-	if ids.length() == SurveyNails.COUNT:
+	if ids.length() == SurveyNails.COUNT or ids != before:
 		level = 0
 		lamps.hide()
 		sound.stop()
 	var step := SurveyNails.stage(GameState.survey_total)
 	thread.mesh = RoundKit.made("thread%d" % step, Art.thread.bind(step)) if step > 0 else null
 	var leaders: Array = GameState.survey_rows.keys()
-	leaders.sort_custom(func(a: String, b: String) -> bool: return GameState.survey_rows[a].total > GameState.survey_rows[b].total)
-	names.text = "\n".join(leaders.slice(0, 3).map(func(who: String) -> String: return CoopUI.player_name(who))) if step == 5 else ""
+	leaders.sort_custom(func(a: String, b: String) -> bool:
+		var x: int = GameState.survey_rows[a].total
+		var y: int = GameState.survey_rows[b].total
+		return x > y or (x == y and a < b))
+	names.text = "\n".join(leaders.slice(0, 3).map(func(who: String) -> String: return CoopUI.player_name(who).left(Cosmetics.MAX_NAMEPLATE))) if step == 5 else ""
+	if day != _placed_day:
+		_placed_day = day
+		placed.fill(Vector2.INF)
 	for i: int in nails.size():
 		var nail := nails[i]
-		nail.visible = i < sites.size() and str(i) in ids
+		var found: bool = str(i) in ids
+		# A found nail stays where it was dug: covering its spot later hides it rather than moving it.
+		if not found:
+			placed[i] = Vector2.INF
+		elif not placed[i].is_finite():
+			placed[i] = sites[i]
+		nail.visible = found and sites[i].is_finite() and sites[i] == placed[i]
 		if nail.visible:
 			nail.position = ForageView._ground(sites[i])
 			var index: int = row.total - ids.length() + ids.find(str(i))
 			nail.get_child(0).text = str(SurveyNails.number(GameState.world_seed, index))
-	if not asking and not pending.is_empty():
-		if day != pending[1]:
-			pending.clear()
-			message.emit(NEXT)
-		elif str(pending[0]) in ids:
-			_finish("")
+	for slot: int in pending.keys():
+		if slot != asked and (_saved(slot, pending[slot][0]) or pending[slot][0] != day):
+			_settle(slot, pending[slot][0], ZonePresence.NO_ANSWER)
 
 
 func _walking() -> bool:
@@ -185,43 +194,61 @@ func use() -> void:
 		return
 	if ClaimCase.foot_of(GameState, who).distance_to(sites[nearest]) > SurveyNails.REACH:
 		return
-	# A nail with a lost answer never holds up the others: if it was saved, the farm's rows show it.
-	if pending.is_empty() or pending[0] != nearest:
-		pending = [nearest, day, GameState.survey_rows.get(who, {}).get("total", 0), ids.length()]
+	var slot: int = nearest
+	var dug: int = day
 	asking = true
-	var answer: String = await FarmCommands.request(&"dig_survey_nail", [pending[0], pending[1]])
+	asked = slot
+	var answer: String = await FarmCommands.request(&"dig_survey_nail", [slot, dug])
 	asking = false
-	if is_inside_tree() and not pending.is_empty():
-		_finish(answer)
+	asked = -1
+	if is_inside_tree():
+		_settle(slot, dug, answer)
 
 
-func _finish(answer: String) -> void:
-	var slot: int = pending[0]
-	var paid: bool = answer in ["", SurveyNails.ALREADY] or (day == pending[1] and str(slot) in ids)
-	if pending[1] != GameClock.get_day_index():
-		if paid:
-			message.emit("Yesterday's nail counted. A new day!")
-		elif answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
-			message.emit(NEXT)
-		else:
-			message.emit("Yesterday's nail was not saved. A new day!")
-	elif paid:
-		var n := SurveyNails.number(GameState.world_seed, pending[2])
-		message.emit("Nail %d. %s" % [n, SurveyNails.NOTES[n - 1]])
-		if slot < sites.size() and not GameSettings.reduced_effects():
-			var cloud := RoundKit.node(self, "Dust", "nail_dust", Art.dust, ForageView._ground(sites[slot]))
-			var puff := cloud.create_tween()
-			puff.tween_property(cloud, "position:y", 0.45, 0.42).as_relative()
-			puff.parallel().tween_property(cloud, "scale", Vector3.ONE * 0.02, 0.32).set_delay(0.1)
-			puff.tween_callback(cloud.queue_free)
-		if pending[3] == 2:
-			message.emit(SurveyNails.DONE)
-	elif answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
+func _saved(slot: int, dug: int) -> bool:
+	return str(slot) in GameState.survey_rows.get(GameState.local_player_id, {}).get("days", {}).get(dug, "")
+
+
+# What a press came to. Each nail whose answer was lost, or not yet shown by the rows, keeps its own
+# record until the farm's rows say what happened: the host decides, so a later refusal proves nothing.
+func _settle(slot: int, dug: int, answer: String) -> void:
+	var held: bool = pending.has(slot)
+	var counted: bool = answer in ["", SurveyNails.ALREADY] or (held and pending[slot][1])
+	if _saved(slot, dug):
+		pending.erase(slot)
+		if held or answer == "":
+			_told(slot, dug)
+	elif dug != GameClock.get_day_index():
+		pending.erase(slot)
+		message.emit("Yesterday's nail counted. A new day!" if counted else NEXT if held or answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT] else "Yesterday's nail was not saved. A new day!")
+	elif counted:
+		pending[slot] = [dug, true]
+	elif answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		pending[slot] = [dug, false]
 		message.emit("Still waiting. Dig here again to check.")
-		return
+	elif answer == FarmCommands.WAITING_TEXT or held:
+		message.emit(answer)
 	else:
 		message.emit("Nail not saved. " + answer)
-	pending.clear()
+
+
+func _told(slot: int, dug: int) -> void:
+	if dug != GameClock.get_day_index():
+		message.emit("Yesterday's nail counted. A new day!")
+		return
+	var row: Dictionary = GameState.survey_rows[GameState.local_player_id]
+	var got: String = row.days[dug]
+	var place: int = got.find(str(slot))
+	var n := SurveyNails.number(GameState.world_seed, row.total - got.length() + place)
+	message.emit("Nail %d. %s" % [n, SurveyNails.NOTES[n - 1]])
+	if slot < sites.size() and sites[slot].is_finite() and not GameSettings.reduced_effects():
+		var cloud := RoundKit.node(self, "Dust", "nail_dust", Art.dust, ForageView._ground(sites[slot]))
+		var puff := cloud.create_tween()
+		puff.tween_property(cloud, "position:y", 0.45, 0.42).as_relative()
+		puff.parallel().tween_property(cloud, "scale", Vector3.ONE * 0.02, 0.32).set_delay(0.1)
+		puff.tween_callback(cloud.queue_free)
+	if got.length() == SurveyNails.COUNT and pending.is_empty():
+		message.emit(SurveyNails.DONE)
 
 
 func sample(at: Vector2) -> int:

@@ -997,6 +997,11 @@ func verb_target() -> Dictionary:
 		if beside.is_empty() and DailyDials.is_open(GameState, "camp_glass") and DailyDials.in_reach(GameState, GameState.local_player_id, "camp_glass") and _ping_map_target().is_empty():
 			var glass: Vector3 = _groundfall_camp._called.get_node("DailyDial").global_position
 			return {"at": glass + Vector3.UP * 0.65, "verb": DailyDials.row("camp_glass").prompt, "action": &"interact", "daily_dial": true}
+		# Right on top of the post or a nail beats a full pack's find and a rover farther off than it.
+		if beside.is_empty() and (find.is_empty() or find_full) and _nails != null and _ping_map_target().is_empty():
+			var dig: Dictionary = _nails.target()
+			if not dig.is_empty() and not _rover_nearer_than(_away_m(dig), true):
+				return dig
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -3060,7 +3065,7 @@ func other_rover_nodes() -> Array[RoverController]:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and verb_target().has("nails"):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and verb_target().has("nails"):
 		get_viewport().set_input_as_handled()
 		_nails.use()
 		return
@@ -3330,7 +3335,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var line := await _meetings.meet(verb_target())
 		if is_inside_tree() and line != "":
 			_hud.push_log(line)
-	elif event.is_action_pressed(&"interact") and verb_target().has("nails"):
+	elif event.is_action_pressed(&"interact") and verb_target().has("nails") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_nails.use()
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):

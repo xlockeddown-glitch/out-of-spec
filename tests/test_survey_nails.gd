@@ -23,7 +23,7 @@ func test_three_each_day_on_open_and_crowded_farms() -> String:
 				for at: Vector2 in sites:
 					var cell := Terrain.cell_at(at)
 					if not SurveyNails.paths(farm).has(cell) or not ground.is_free(at, 0.65, {cell: true}) or farm.forage_covered(at):
-						return "Blocked site at %s." % at
+						return "Blocked site at %s day %d crowded %s." % [at, day, crowded]
 					if Terrain.water_depth_m(at, true) > 0 or OuterFill.on_drawn_path(at, 0.65) or BiomeData.on_road(at):
 						return "Wet or paved site at %s." % at
 					for other: Vector2 in sites:
@@ -272,7 +272,7 @@ func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
 	for slot: int in 3:
 		if slot == 0:
 			# A claim whose answer was lost never holds up the other nails.
-			view.pending = [2, view.day, 0, 0]
+			view.pending = {2: [view.day, false]}
 		await world._stand(view.sites[slot])
 		view._process(0.25)
 		if view.sound.stream != view.HUM or farm.verb_target().get("verb") != view.DIG:
@@ -316,34 +316,198 @@ func test_triangle_and_surface_budget() -> String:
 	return "" if triangles <= 4000 and surfaces <= 21 else "Over budget."
 
 
-func test_lost_answers_real_refusal_and_morning() -> String:
-	var start := GameClock.elapsed_days
+func _view_with_row(row: Dictionary) -> Array:
 	var view := SurveyNailsView.new()
 	var lines: Array[String] = []
 	view.message.connect(func(line: String) -> void: lines.append(line))
 	view.day = GameClock.get_day_index()
-	var problem: String = ""
-	for lost: String in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
-		view.pending = [0, view.day, 0, 0]
-		view._finish(lost)
-		if view.pending != [0, view.day, 0, 0] or lines[-1].contains("not saved"):
-			problem = "An unanswered claim was thrown away."
-		view._finish(SurveyNails.ALREADY)
-		if not view.pending.is_empty() or not lines[-1].begins_with("Nail "):
-			problem = "A saved retry looked like a failure."
-	view.pending = [0, view.day, 0, 0]
-	view._finish("Too far.")
-	if not view.pending.is_empty() or not lines[-1].contains("not saved"):
-		problem = "Real refusal was unclear."
-	for reply: String in ["", FarmCommands.WAITING_TEXT]:
-		view.pending = [0, view.day, 0, 0]
-		GameClock.elapsed_days = float(view.day)
-		view._finish(reply)
-		if not view.pending.is_empty() or not lines[-1].contains("Yesterday") or lines[-1].contains("counted") != reply.is_empty():
-			problem = "No clear answer across 06:00."
-	GameClock.elapsed_days = start
+	view.sites = [Vector2.INF, Vector2.INF, Vector2.INF]
+	GameState.survey_rows = {GameState.local_player_id: row} if not row.is_empty() else {}
+	return [view, lines]
+
+
+func _row(day: int, ids: String, total: int) -> Dictionary:
+	return {"days": {day: ids}, "total": total, "complete": 0}
+
+
+func _drop(view: SurveyNailsView) -> void:
+	GameState.survey_rows = {}
 	for node: Node in [view.sound, view.thread, view.names, view.lamps, view]:
 		node.free()
+
+
+func test_lost_answers_real_refusal_and_morning() -> String:
+	var start := GameClock.elapsed_days
+	var made := _view_with_row({})
+	var view: SurveyNailsView = made[0]
+	var lines: Array[String] = made[1]
+	var today: int = view.day
+	var problem: String = ""
+	for lost: String in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		view.pending = {0: [today, false]}
+		view._settle(0, today, lost)
+		if view.pending != {0: [today, false]} or lines[-1].contains("not saved"):
+			problem = "An unanswered claim was thrown away."
+		# A refusal after a lost answer may be the host seeing its own earlier save.
+		view._settle(0, today, "Too far.")
+		if not view.pending.has(0) or lines[-1].contains("not saved"):
+			problem = "A refusal after a lost answer said not saved."
+		GameState.survey_rows = {GameState.local_player_id: _row(today, "0", 1)}
+		view._settle(0, today, SurveyNails.ALREADY)
+		if not view.pending.is_empty() or not lines[-1].begins_with("Nail "):
+			problem = "A saved retry looked like a failure."
+		GameState.survey_rows = {}
+	view.pending = {}
+	view._settle(0, today, FarmCommands.WAITING_TEXT)
+	if not view.pending.is_empty() or lines[-1].contains("not saved"):
+		problem = "A request never sent became pending."
+	view._settle(0, today, SurveyNails.ALREADY)
+	if view.pending != {0: [today, true]}:
+		problem = "Already found is a success to keep until the rows show it."
+	view.pending = {}
+	view._settle(0, today, "Too far.")
+	if not view.pending.is_empty() or not lines[-1].contains("not saved"):
+		problem = "Real refusal was unclear."
+	# Across 06:00: say counted only when the rows or an answer say so.
+	GameClock.elapsed_days = float(today)
+	for case: Array in [["", "", true], [ZonePresence.NO_ANSWER, "", false], ["", "0", true]]:
+		view.pending = {0: [today, false]}
+		GameState.survey_rows = {GameState.local_player_id: _row(today, case[1], 1)} if case[1] != "" else {}
+		view._settle(0, today, case[0])
+		if not view.pending.is_empty() or not lines[-1].contains("Yesterday") or lines[-1].contains("counted") != case[2]:
+			problem = "No clear answer across 06:00: %s." % [lines[-1]]
+	view.pending = {0: [today, false]}
+	GameState.survey_rows = {GameState.local_player_id: _row(today, "0", 1)}
+	view.refresh()
+	if not view.pending.is_empty() or not lines[-1].contains("counted"):
+		problem = "A new day did not check the saved row."
+	GameClock.elapsed_days = start
+	_drop(view)
+	return problem
+
+
+func test_late_saves_in_any_order_give_the_right_notes_once() -> String:
+	var made := _view_with_row(_row(GameClock.get_day_index(), "201", 3))
+	var view: SurveyNailsView = made[0]
+	var lines: Array[String] = made[1]
+	var today: int = view.day
+	var problem: String = ""
+	for order: Array in [[0, 1, 2], [2, 1, 0], [1, 2, 0]]:
+		lines.clear()
+		view.pending = {0: [today, true], 1: [today, true], 2: [today, true]}
+		for slot: int in order:
+			view._settle(slot, today, ZonePresence.NO_ANSWER)
+		if lines.size() != 4 or lines.count(SurveyNails.DONE) != 1 or lines[-1] != SurveyNails.DONE or not view.pending.is_empty():
+			problem = "Wrong messages for order %s: %s." % [order, lines]
+		for slot: int in order:
+			var n := SurveyNails.number(GameState.world_seed, "201".find(str(slot)))
+			if not lines.any(func(line: String) -> bool: return line.begins_with("Nail %d. " % n)):
+				problem = "Wrong note number for slot %d in order %s." % [slot, order]
+	_drop(view)
+	return problem
+
+
+func test_hum_names_and_unseen_spots() -> String:
+	var made := _view_with_row({})
+	var view: SurveyNailsView = made[0]
+	view.sites = [Vector2.ZERO, Vector2(99, 99), Vector2(99, -99)]
+	view.sound.stream = view.HUM
+	view.sound.play()
+	view.level = 3
+	GameState.survey_rows = {GameState.local_player_id: _row(view.day, "0", 1)}
+	view.refresh()
+	if view.level != 0 or view.sound.playing:
+		return "The hum went on after the nail was found."
+	view.sites = [Vector2.INF, Vector2.INF, Vector2.INF]
+	view.ids = ""
+	if view.sample(Vector2.ZERO) != 0 or view.nearest != -1:
+		return "A nail with no spot hummed."
+	GameState.survey_rows = {"b": {"days": {}, "total": 61, "complete": 0}, "a": {"days": {}, "total": 61, "complete": 0}, "c": {"days": {}, "total": 61, "complete": 0}}
+	var held: int = GameState.survey_total
+	GameState.survey_total = 61
+	view.refresh()
+	var order: PackedStringArray = view.names.text.split("\n")
+	GameState.survey_total = held
+	_drop(view)
+	var long_names: bool = order.size() == 3 and order[0] == CoopUI.player_name("a").left(Cosmetics.MAX_NAMEPLATE)
+	return "" if long_names else "Equal totals did not break ties by id: %s." % [order]
+
+
+func test_one_covered_slot_moves_alone_and_every_slot_finds_a_spot() -> String:
+	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		for crowded: bool in [false, true]:
+			if crowded:
+				for x: int in range(-60, 61, 4):
+					for z: int in range(-60, 61, 4):
+						farm.structures[Vector2i(x, z)] = {"kind": "shed", "rot": 0}
+						farm.plantings[Vector3i(x + 2, 0, z)] = {}
+			for seed_value: int in [1, 5, 99, 384, 1234, 77777]:
+				farm.set_world_seed(seed_value)
+				for day: int in 12:
+					var sites := SurveyNails.spots(farm, day)
+					for i: int in 3:
+						if not sites[i].is_finite():
+							return "No spot for slot %d on day %d seed %d crowded %s." % [i, day, seed_value, crowded]
+						for j: int in i:
+							if sites[i].distance_to(sites[j]) < 14.0:
+								return "Slots %d and %d only %.1f m apart." % [i, j, sites[i].distance_to(sites[j])]
+		farm.set_world_seed(384)
+		farm.structures.clear()
+		farm.plantings.clear()
+		for day: int in 10:
+			var before := SurveyNails.spots(farm, day)
+			for slot: int in 3:
+				farm.structures[Terrain.cell_at(before[slot])] = {"kind": "shed", "rot": 0}
+				var after := SurveyNails.spots(farm, day)
+				for other: int in 3:
+					if other != slot and after[other] != before[other]:
+						return "Covering slot %d moved slot %d on day %d." % [slot, other, day]
+				if after[slot] == before[slot]:
+					return "A covered slot stayed put."
+				farm.structures.erase(Terrain.cell_at(before[slot]))
+		return "")
+
+
+func test_well_pad_and_snow_bank_are_never_a_nail_site() -> String:
+	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		var open := SurveyNails.paths(farm)
+		for cell: Vector2i in SnowBank.cells():
+			if open.has(cell):
+				return "A snow bank cell is open ground."
+		var sites := SurveyNails.spots(farm, 3)
+		var cell := Terrain.cell_at(sites[1])
+		farm.well_state = {"cell0": [cell.x - 1, cell.y - 1]}
+		var moved := SurveyNails.spots(farm, 3)
+		if moved[1] == sites[1] or moved[0] != sites[0] or moved[2] != sites[2] or WellRig.on_pad(farm.well_state, Terrain.cell_at(moved[1])):
+			return "A well pad on a nail did not move only that nail."
+		farm.well_state = WellRig.clean()
+		return "")
+
+
+func test_a_found_nail_hides_instead_of_jumping() -> String:
+	var view := SurveyNailsView.new()
+	Engine.get_main_loop().root.add_child(view)
+	var saved_rows: Dictionary = GameState.survey_rows
+	var problem: String = ""
+	var sites: Array[Vector2] = view.sites.duplicate()
+	GameState.survey_rows = {GameState.local_player_id: _row(view.day, "1", 1)}
+	view.refresh()
+	var cell := Terrain.cell_at(sites[1])
+	var stood: Vector3 = view.nails[1].position
+	if not view.nails[1].visible:
+		problem = "A found nail was not standing."
+	GameState.structures[cell] = {"kind": "shed", "rot": 0}
+	view.refresh()
+	if view.nails[1].visible or view.nails[1].position != stood:
+		problem = "A covered found nail moved or stayed."
+	if view.sites[0] != sites[0] or view.sites[2] != sites[2]:
+		problem = "Covering one nail moved another."
+	GameState.structures.erase(cell)
+	view.refresh()
+	if not view.nails[1].visible or view.nails[1].position != stood:
+		problem = "The nail did not come back where it stood."
+	GameState.survey_rows = saved_rows
+	view.free()
 	return problem
 
 

@@ -446,7 +446,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
-	if setup or action in [&"dig_survey_nail", &"overhaul_tractor", &"overhaul_robot"]:
+	if setup or action in [&"overhaul_tractor", &"overhaul_robot"] or (action == &"dig_survey_nail" and result != ""):
 		return result
 	if action == &"burrow_last":
 		if result["ok"]:

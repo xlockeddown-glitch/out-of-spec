@@ -647,6 +647,7 @@ func went_out(x: float, z: float) -> void:
 
 func went_in() -> void:
 	_own_changed_at = Time.get_ticks_msec()
+	finders.erase(farm.local_player_id)
 	out.erase(farm.local_player_id)
 	in_zone.erase(farm.local_player_id)
 
@@ -656,6 +657,7 @@ func went_riding(rover_id: String) -> void:
 	_own_changed_at = now
 	_own_crew_changed_at = now
 	_told_riding_own = false
+	finders.erase(farm.local_player_id)
 	out.erase(farm.local_player_id)
 	in_zone.erase(farm.local_player_id)
 	riding[farm.local_player_id] = rover_id
@@ -788,6 +790,9 @@ func _on_rover_place() -> void:
 		out[host_id] = host_pose
 		if host_heard != null:
 			_heard_at[host_id] = host_heard
+	for player_id: String in finders.keys():
+		if not out.has(player_id):
+			finders.erase(player_id)
 	asking = false
 	_own_changed_at = -GRACE_MS
 	if _is_guest():
@@ -1367,6 +1372,9 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	for player_id: String in in_area.keys():
 		if player_id != own:
 			in_area.erase(player_id)
+	for player_id: String in finders.keys():
+		if player_id != own and not poses.has(player_id):
+			finders.erase(player_id)
 	for player_id: String in poses:
 		var pose: Array = poses[player_id]
 		var holding: bool = pose.size() == 6 and pose[5] == FINDER
