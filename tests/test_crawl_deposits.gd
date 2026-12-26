@@ -13,6 +13,10 @@ func _xp(row: Dictionary) -> int:
 	return int(DataManager.get_record(&"skills", row.source, "xp_sources").xp)
 
 
+func _daily(row: Dictionary) -> float:
+	return float(row.count) / row.respawn_days
+
+
 func test_deposit_curve_and_yields() -> String:
 	var old: Dictionary[int, Dictionary] = {}
 	var names: Dictionary = {}
@@ -52,14 +56,25 @@ func test_deposit_curve_and_yields() -> String:
 			var expected: int = roundi(_xp(below) * pow(float(_xp(above)) / _xp(below), (level - low) / 5.0))
 			if _xp(row) != expected:
 				return "%s should give %d XP." % [row.id, expected]
-			if row.tool != nearest.tool or (row.tool != "" and row.tool not in HandMining.PICKAXES):
-				return "Wrong tool for " + row.id
 			if row.respawn_days != nearest.respawn_days:
 				return "Wrong return day for " + row.id
-			# The nearest yield can exceed the next daily rate when the material changes.
-			var cap: int = floori(float(above.count) * row.respawn_days / above.respawn_days)
-			if row.count != mini(nearest.count, cap) or row.count <= 0:
-				return "Wrong daily yield for " + row.id
+			# Judge pay and tool by the older deposits of the same material on each side.
+			var easier: Dictionary = {}
+			var harder: Dictionary = {}
+			for step: int in old:
+				if old[step].reward != row.reward:
+					continue
+				if step < level and (easier.is_empty() or step > easier.min_level):
+					easier = old[step]
+				elif step > level and (harder.is_empty() or step < harder.min_level):
+					harder = old[step]
+			if easier.is_empty() or harder.is_empty():
+				return "No older neighbors for " + row.id
+			var pay: float = _daily(row)
+			if pay < minf(_daily(easier), _daily(harder)) - 0.001 or pay > maxf(_daily(easier), _daily(harder)) + 0.001:
+				return "%s pays %.2f a day beside %.2f and %.2f." % [row.id, pay, _daily(easier), _daily(harder)]
+			if row.tool not in [easier.tool, harder.tool]:
+				return "Wrong tool for " + row.id
 	return ""
 
 
@@ -335,6 +350,10 @@ func _check_marks(scene: WalkAreaScene) -> String:
 		GameState.save_walk_area(scene.area.id, scene.state)
 		if mark.is_visible_in_tree() or click.enabled or click.collision_layer != 0:
 			return "Mined mark still present at " + row.id
+		scene.state.node_taken_days[row.id] = floori(GameClock.elapsed_days) - int(row.respawn_days)
+		GameState.save_walk_area(scene.area.id, scene.state)
+		if not mark.is_visible_in_tree() or not click.enabled or click.collision_layer == 0:
+			return "No mark on its return day at " + row.id
 	return ""
 
 
@@ -357,4 +376,22 @@ func test_polar_ice_reads_blue_on_its_floor() -> String:
 	var apart: float = Vector3(ice.r - floor_tint.r, ice.g - floor_tint.g, ice.b - floor_tint.b).length()
 	if apart < 0.2:
 		return "Polar ice is too close to its floor: %s on %s" % [ice, floor_tint]
+	return ""
+
+
+## Rock deposits have to stand out from the Valles and Olympus floors. The other crawls keep the usual marks.
+func test_ore_stands_out_and_other_crawls_keep_their_marks() -> String:
+	for id: String in [VallesCrawl.ID, OlympusCrawl.ID]:
+		var area: WalkArea = WalkArea.get_area(id)
+		var ore: Color = _paint(CrawlMarks.ore("ore", area))
+		var ground: Color = area.look.get("floor", WalkAreaScene.FLOOR_COLOR)
+		if CrawlMarks.ore("ore", area) == CrawlMarks.ore("ore"):
+			return "Usual ore tint in " + id
+		var apart: float = Vector3(ore.r - ground.r, ore.g - ground.g, ore.b - ground.b).length()
+		if apart < 0.2:
+			return "Ore is too close to the floor in %s: %s on %s" % [id, ore, ground]
+	for id: String in ["mine_crawl", "lava_crawl", "ice_crawl", AquiferCrawl.ID]:
+		for kind: String in CrawlMarks.PAINT:
+			if CrawlMarks.ore(kind, WalkArea.get_area(id)) != CrawlMarks.ore(kind):
+				return "Changed %s mark in %s" % [kind, id]
 	return ""

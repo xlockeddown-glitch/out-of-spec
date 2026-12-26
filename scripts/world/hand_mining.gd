@@ -33,25 +33,25 @@ const NODES: Dictionary = {
 		{ "id": "hematite_berries", "display_name": "Hematite Berries", "kind": "ore", "cell": Vector2i(4, 8), "reward": "stone", "count": 3, "tool": "", "respawn_days": 1, "min_level": 4, "source": "mine_hematite_berries" },
 		{ "id": "jarosite", "display_name": "Jarosite", "kind": "crystal", "cell": Vector2i(13, 8), "reward": "crystal_ore", "count": 1, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 18, "source": "mine_jarosite" },
 		{ "id": "chalcedony", "display_name": "Chalcedony", "kind": "crystal", "cell": Vector2i(12, 4), "reward": "crystal_ore", "count": 4, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 48, "source": "mine_chalcedony" },
-		{ "id": "fire_opal", "display_name": "Fire Opal", "kind": "crystal", "cell": Vector2i(7, 1), "reward": "crystal_ore", "count": 5, "tool": "ice_pickaxe", "respawn_days": 3, "min_level": 73, "source": "mine_fire_opal" },
+		{ "id": "fire_opal", "display_name": "Fire Opal", "kind": "crystal", "cell": Vector2i(7, 1), "reward": "crystal_ore", "count": 7, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 73, "source": "mine_fire_opal" },
 	],
 	"aquifer_crawl": [
 		{ "id": "travertine", "display_name": "Travertine", "kind": "ore", "cell": Vector2i(4, 1), "reward": "stone", "count": 3, "tool": "", "respawn_days": 1, "min_level": 8, "source": "mine_travertine" },
 		{ "id": "calcite", "display_name": "Calcite", "kind": "crystal", "cell": Vector2i(11, 5), "reward": "crystal_ore", "count": 2, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 23, "source": "mine_calcite" },
-		{ "id": "gypsum", "display_name": "Gypsum", "kind": "crystal", "cell": Vector2i(14, 1), "reward": "crystal_ore", "count": 3, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 43, "source": "mine_gypsum" },
+		{ "id": "gypsum", "display_name": "Gypsum", "kind": "crystal", "cell": Vector2i(14, 1), "reward": "crystal_ore", "count": 4, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 43, "source": "mine_gypsum" },
 		{ "id": "aragonite", "display_name": "Aragonite", "kind": "crystal", "cell": Vector2i(17, 1), "reward": "crystal_ore", "count": 6, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 63, "source": "mine_aragonite" },
 	],
 	"olympus_crawl": [
-		{ "id": "pumice", "display_name": "Pumice", "kind": "ore", "cell": Vector2i(10, 4), "reward": "stone", "count": 1, "tool": "", "respawn_days": 1, "min_level": 13, "source": "mine_pumice" },
+		{ "id": "pumice", "display_name": "Pumice", "kind": "ore", "cell": Vector2i(10, 4), "reward": "stone", "count": 4, "tool": "", "respawn_days": 1, "min_level": 13, "source": "mine_pumice" },
 		{ "id": "sulfur", "display_name": "Sulfur", "kind": "crystal", "cell": Vector2i(5, 4), "reward": "crystal_ore", "count": 3, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 33, "source": "mine_sulfur" },
-		{ "id": "green_olivine", "display_name": "Green Olivine", "kind": "crystal", "cell": Vector2i(3, 5), "reward": "crystal_ore", "count": 4, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 53, "source": "mine_green_olivine" },
-		{ "id": "snowflake_obsidian", "display_name": "Snowflake Obsidian", "kind": "ore", "cell": Vector2i(8, 5), "reward": "stone", "count": 7, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 78, "source": "mine_snowflake_obsidian" },
+		{ "id": "green_olivine", "display_name": "Green Olivine", "kind": "crystal", "cell": Vector2i(3, 5), "reward": "crystal_ore", "count": 5, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 53, "source": "mine_green_olivine" },
+		{ "id": "snowflake_obsidian", "display_name": "Snowflake Obsidian", "kind": "ore", "cell": Vector2i(8, 5), "reward": "stone", "count": 12, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 78, "source": "mine_snowflake_obsidian" },
 	],
 	"polar_crawl": [
 		{ "id": "firn", "display_name": "Firn", "kind": "ice", "cell": Vector2i(7, 5), "reward": "ice_shard", "count": 2, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 28, "source": "mine_firn" },
 		{ "id": "dust_ice", "display_name": "Dust Ice", "kind": "ice", "cell": Vector2i(12, 5), "reward": "ice_shard", "count": 4, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 58, "source": "mine_dust_ice" },
-		{ "id": "layered_ice", "display_name": "Layered Ice", "kind": "ice", "cell": Vector2i(19, 11), "reward": "ice_shard", "count": 6, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 83, "source": "mine_layered_ice" },
-		{ "id": "glacier_ice", "display_name": "Glacier Ice", "kind": "ice", "cell": Vector2i(10, 11), "reward": "ice_shard", "count": 8, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 93, "source": "mine_glacier_ice" },
+		{ "id": "layered_ice", "display_name": "Layered Ice", "kind": "ice", "cell": Vector2i(19, 11), "reward": "ice_shard", "count": 6, "tool": "ice_pickaxe", "respawn_days": 3, "min_level": 83, "source": "mine_layered_ice" },
+		{ "id": "glacier_ice", "display_name": "Glacier Ice", "kind": "ice", "cell": Vector2i(10, 11), "reward": "ice_shard", "count": 8, "tool": "ice_pickaxe", "respawn_days": 3, "min_level": 93, "source": "mine_glacier_ice" },
 	],
 }
 
