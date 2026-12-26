@@ -346,6 +346,8 @@ func test_repeat_and_budget() -> String:
 				else:
 					LowerGalleryRoom._scenery = null
 				var scene: WalkAreaScene = yard._scene(id)
+				# The dust turns a little with every drawn frame, and frames depend on the load.
+				scene._root.propagate_call("set_process", [false])
 				# Let the cave ledges take their deferred paint before freeing the room.
 				await yard._physics()
 				var triangles: int = 0
