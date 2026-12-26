@@ -636,6 +636,8 @@ static func _cut_rock(cuts: Array[Vector4], lean: float) -> ArrayMesh:
 		for point: Vector2 in [Vector2(-0.97, -0.32), Vector2(-1.0, top - bevel),
 				Vector2(-0.66, top), Vector2(0.58, top - 0.3 * bevel),
 				Vector2(1.0, top - 1.25 * bevel), Vector2(0.94, -0.32)]:
+			# Darker at the foot, like the domes. PALEST undoes the brightening of the copy's color.
+			surface.set_color(Color.WHITE * ((0.72 if point.y < 0.0 else 1.0) / PALEST))
 			surface.add_vertex(Vector3(cut.x + lean * point.y, point.y, cut.w + point.x * cut.z))
 	var end: int = (cuts.size() - 1) * 6
 	for start: int in range(0, end, 6):

@@ -96,6 +96,21 @@ func test_three_closed_outlines() -> String:
 	return ""
 
 
+## Each copy's color is brightened by PALEST, so the mesh has to carry the same factor the other way.
+func test_dust_as_bright_as_the_ground() -> String:
+	for mesh: ArrayMesh in _meshes():
+		var arrays: Array = mesh.surface_get_arrays(0)
+		if arrays[Mesh.ARRAY_COLOR] == null:
+			return "A rock has no colors, so its dust glows."
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for i: int in points.size():
+			var bright: float = colors[i].r * FarmEdges.PALEST
+			if absf(bright - (0.72 if points[i].y < 0.0 else 1.0)) > 0.02:
+				return "The dust at %s is %.2f times the ground's color." % [points[i], bright]
+	return ""
+
+
 func test_original_boulders() -> String:
 	var rocks: Array[Dictionary] = FarmEdges.layout_boulders(357)
 	for sample: Array in SAMPLES:
@@ -269,7 +284,10 @@ static func _packed(edges: Capture, view: Array) -> String:
 	var drifts: Array = edges.written.get(feet, [])
 	var count: int = 0
 	for i: int in edges.feet.size():
-		if not edges._hidden.has(i) and _in_view(view, edges.feet[i]["pose"]):
+		var foot: Dictionary = edges.feet[i]
+		if not edges._hidden.has(i) and _in_view(view, foot["pose"]):
+			if count >= drifts.size() or drifts[count][1] != foot["pose"] or drifts[count][2] != foot["colour"]:
+				return "The drift %d is missing from Feet, or another one took its place." % i
 			count += 1
 	for skirt: Dictionary in edges.skirts:
 		if _in_view(view, skirt["pose"]):
@@ -277,6 +295,28 @@ static func _packed(edges: Capture, view: Array) -> String:
 				return "The skirt at %s is missing from Feet." % skirt["at"]
 			count += 1
 	return "" if count == feet.visible_instance_count and feet.mesh == FarmEdges.foot_mesh() else "Feet lost a drift."
+
+
+## A dug cell takes away its own drifts and no others.
+static func _dug(edges: Capture) -> String:
+	var before: Dictionary[int, bool] = edges._hidden.duplicate()
+	for cell: Vector2i in edges._by_cell:
+		var gone: Dictionary[int, bool] = {}
+		for i: int in edges._by_cell[cell]:
+			gone[i] = true
+		# Not the first drift, and none that a story piece has hidden already.
+		if gone.has(0) or gone.keys().any(func(i: int) -> bool: return before.has(i)):
+			continue
+		var problem: String = _packed(edges, [])
+		var shown: int = edges._feet_drawn.visible_instance_count
+		edges._hidden.merge(gone)
+		if problem == "":
+			problem = _packed(edges, [])
+		if problem == "" and edges._feet_drawn.visible_instance_count != shown - gone.size():
+			problem = "Digging a cell hid the wrong number of drifts."
+		edges._hidden = before
+		return problem if problem != "" else _packed(edges, [])
+	return "No drift lies on a cell that can be dug."
 
 
 static func _visit(edges: Capture) -> String:
@@ -289,10 +329,14 @@ static func _visit(edges: Capture) -> String:
 		edges.build(world_seed)
 		if edges.get_child_count() != 4 or before != [edges.boulders, edges.skirts, edges.ribs]:
 			return "The rim changed on rebuilding seed %d." % world_seed
-		for view: Array in [[], [Vector2(0, 108), Vector2(72, 42), _camera()], [Vector2(96, -60), Vector2(72, 42), _camera()], []]:
+		for view: Array in [[], [Vector2(0, 108), Vector2(72, 42), _camera()], [Vector2(96, -60), Vector2(72, 42), _camera()],
+				[Vector2(96, -60), Vector2(72, 42), Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(135.0), 0.0))], []]:
 			problem = _packed(edges, view)
 			if problem != "":
 				return problem
+		problem = _dug(edges)
+		if problem != "":
+			return problem
 	return ""
 
 
