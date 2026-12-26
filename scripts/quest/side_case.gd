@@ -15,6 +15,7 @@ const RULES: Dictionary = {
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
 	"eight_months_late": preload("res://scripts/quest/birthday_quest.gd"),
 	"the_goat_ate_the_small_print": preload("res://scripts/quest/goat_print.gd"),
+	"nine_out_of_ten": preload("res://scripts/quest/fizz_survey.gd"),
 	"the_well_that_wandered": preload("res://scripts/quest/patch_quests.gd"),
 	"a_small_cloud": preload("res://scripts/quest/yard_quests.gd"),
 	"seven_watches": preload("res://scripts/quest/watches_quest.gd"),
