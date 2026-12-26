@@ -88,7 +88,7 @@ func test_cut_face_fits_and_has_four_distinct_tones() -> String:
 	if not bounds.size.is_equal_approx(Vector3(2.6, 1.8, 2.0)) or not bounds.position.is_equal_approx(at - Vector3(1.3, 0.0, 1.0)):
 		return "The ice beds miss the requested bounds at %s." % bounds
 	if mat == null or not mat.vertex_color_use_as_albedo:
-		return "The ice face does not show its vertex colours."
+		return "The ice face does not show its vertex colors."
 	var tones: Array[Vector3] = []
 	for color: Color in colors:
 		var rgb := Vector3(color.r, color.g, color.b)
@@ -132,7 +132,7 @@ func test_only_the_polar_drawn_rock_gets_blue_ice_and_settled_snow() -> String:
 		elif skin.get_shader_parameter("polar_ice") != true or skin.get_shader_parameter("cap_snow") != PolarLook.SNOW_WHITE or skin.get_shader_parameter("packed_snow") != PolarLook.FLOOR_SNOW:
 			error = "The drawn cap has no snow on its upward faces."
 		elif skin.get_shader_parameter("cap_blue") == null or skin.get_shader_parameter("cap_frost") != PolarLook.ICE_PALE_BLUE:
-			error = "The polar walls lost their ice colours."
+			error = "The polar walls lost their ice colors."
 		else:
 			var low: Color = skin.get_shader_parameter("cap_blue")
 			if low.b - low.r < 0.35 or low.get_luminance() >= PolarLook.ICE_PALE_BLUE.get_luminance() - 0.2:

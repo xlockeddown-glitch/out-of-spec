@@ -63,7 +63,7 @@ func test_a_spike_is_the_same_for_the_same_seed_and_differs_for_another() -> Str
 		spikes.append(spike.mesh.surface_get_arrays(0))
 	holder.free()
 	if (spikes[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty() or spikes[0] != spikes[1]:
-		return "The same seed did not give the same spike mesh and colours."
+		return "The same seed did not give the same spike mesh and colors."
 	return "" if spikes[0] != spikes[2] else "Two seeds gave the identical spike."
 
 
