@@ -122,7 +122,7 @@ func test_three_paid_then_free_and_dawn() -> String:
 func test_goals_and_record() -> String:
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
 		_clear(farm)
-		if Notebook.tally([Notebook.sections(Notebook.COLONY, farm, ME).back()]) != [1, 6]:
+		if Notebook.tally([_kite_rows(farm)]) != [1, 6]:
 			return "Missing starter."
 		farm.start_kite("hen", ME)
 		farm.stop_kite(ME)
@@ -138,7 +138,7 @@ func test_goals_and_record() -> String:
 			Kites.settle(farm, who, {"wind": 2, "day": 0, "dusk": true}, high)
 			if farm.kite_best.name != CoopUI.player_name("player_2" if high == 25 else ME, farm):
 				return "Wrong name on record."
-		return "" if farm.skill_xp("stamina", ME) == 3 and Notebook.tally([Notebook.sections(Notebook.COLONY, farm, ME).back()]) == [6, 6] else "Missing goal.")
+		return "" if farm.skill_xp("stamina", ME) == 3 and Notebook.tally([_kite_rows(farm)]) == [6, 6] else "Missing goal.")
 
 func test_save_day_zero_old_retired_and_bad() -> String:
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
@@ -332,3 +332,11 @@ func test_landing_moves_quests_but_a_refusal_does_not() -> String:
 		farm.kite_air[ME].start -= 30000
 		var line: String = str(cmd.execute(ME, &"land_kite", [5]))
 		return "" if line.contains("Best height") and farm.kite_air.is_empty() and HullabalooCase.stage(farm.hullabaloo_state) == "offered" else "Landing did not reach the quests. %s" % line)
+
+
+## The notebook's kite section, by its title: others may follow it.
+func _kite_rows(farm: Node) -> Dictionary:
+	for section: Dictionary in Notebook.sections(Notebook.COLONY, farm, ME):
+		if str(section["title"]) == "KITES":
+			return section
+	return {}
