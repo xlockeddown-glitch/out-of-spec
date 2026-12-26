@@ -3235,7 +3235,6 @@ func _rack_click(camera: Camera3D, event: InputEvent, at: Vector3, _normal: Vect
 		if camera.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == _kites.rack and verb_target().has("kite"):
 			_fly_kite()
 
-
 func _fly_kite() -> void:
 	if QuestsUI.other_panel_open(get_tree()):
 		return
@@ -3246,7 +3245,6 @@ func _fly_kite() -> void:
 	page.name = "KitePicker"
 	page.view = _kites
 	add_child(page)
-
 
 func _unhandled_input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():

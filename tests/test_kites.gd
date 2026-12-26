@@ -2,7 +2,6 @@ extends "res://tests/coop_farm.gd"
 
 const ME: String = GameState.HOST_PLAYER_ID
 
-
 func test_reserved_rack_and_walk_in_sixty_worlds() -> String:
 	var fixed: Dictionary = LayoutSweep.lane_context().fixed
 	var scatter: RefCounted = preload("res://tests/test_env_scatter.gd").new()
@@ -22,7 +21,6 @@ func test_reserved_rack_and_walk_in_sixty_worlds() -> String:
 			if Terrain.cell_at(rack + offset) != cell or Terrain.water_depth_m(rack + offset, true) > 0:
 				return "Foot outside the dry cell in %d." % world_seed
 	return ""
-
 
 func test_hours_warnings_and_gentle_landing() -> String:
 	for day: int in range(1, 12):
@@ -52,14 +50,12 @@ func test_hours_warnings_and_gentle_landing() -> String:
 				return "Wrong peak or landing %s." % [[wind, playing, flight.best, flight.height]]
 	return ""
 
-
 func _clear(farm: Node, hour: float = 12.0) -> void:
 	var day: int = 1
 	while Weather.storm_on(farm.world_seed, day) or Weather.storm_on(farm.world_seed, day + 1):
 		day += 1
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(day, hour)
 	_walk(ME, Kites.rack(farm.world_seed))
-
 
 func test_host_height_limit_and_refusals() -> String:
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
@@ -90,7 +86,6 @@ func test_host_height_limit_and_refusals() -> String:
 		farm.kite_air[ME].start -= 30000
 		farm.land_kite(999, ME)
 		return "" if farm.kite_best.height == Kites.TOP[air[ME].wind] else "Host accepted impossible height.")
-
 
 func test_three_paid_then_free_and_dawn() -> String:
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
@@ -123,7 +118,6 @@ func test_three_paid_then_free_and_dawn() -> String:
 		farm.land_kite(1, ME)
 		return "" if farm.skill_xp("stamina", ME) == xp + 1 else "No new allowance.")
 
-
 func test_goals_and_record() -> String:
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
 		_clear(farm)
@@ -143,8 +137,7 @@ func test_goals_and_record() -> String:
 			Kites.settle(farm, who, {"wind": 2, "day": 0, "dusk": true}, high)
 			if farm.kite_best.name != CoopUI.player_name("player_2" if high == 25 else ME, farm):
 				return "Wrong name on record."
-		return "" if Notebook.tally([Notebook.sections(Notebook.COLONY, farm, ME).back()]) == [6, 6] else "Missing goal.")
-
+		return "" if farm.skill_xp("stamina", ME) == 3 and Notebook.tally([Notebook.sections(Notebook.COLONY, farm, ME).back()]) == [6, 6] else "Missing goal.")
 
 func test_save_day_zero_old_retired_and_bad() -> String:
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
@@ -165,12 +158,10 @@ func test_save_day_zero_old_retired_and_bad() -> String:
 		data.erase("kite_best")
 		return "" if farm.farm_from_dict(data) == "" and farm.kite_books.is_empty() and farm.kite_best.is_empty() else "Old farm kept progress.")
 
-
 func _send(guest: Node, action: StringName, args: Array) -> Variant:
 	for link: Dictionary in _host_end._links.values():
 		link.tokens = float(SessionScript.BURST)
 	return _ask(guest, action, args)
-
 
 func test_guest_two_lines_late_join_and_dropout() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
@@ -206,9 +197,7 @@ func test_guest_two_lines_late_join_and_dropout() -> String:
 		farm.walkers_node.tick(Time.get_ticks_msec())
 		return "" if farm.kite_air.is_empty() and farm.start_kite("hen", ME) == Kites.DUST else "Storm allowed flying.")
 
-
 const World: GDScript = preload("res://tests/test_claim_world.gd")
-
 
 func test_camera_inputs_prompt_priority_and_interruptions() -> String:
 	var world: World = World.new()
@@ -228,7 +217,6 @@ func test_camera_inputs_prompt_priority_and_interruptions() -> String:
 	GameClock.paused = paused
 	return problem
 
-
 func _exercise(world: World, farm: Node, root: Window) -> String:
 	var at: Vector2 = Kites.rack(GameState.world_seed)
 	await world._stand(at + Vector2.LEFT * 1.4)
@@ -242,7 +230,7 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 	stick.axis_value = 0.9
 	var button := InputEventJoypadButton.new()
 	button.pressed = true
-	for cause: String in ["back", "menu", "talk", "load"]:
+	for cause: String in ["back", "menu", "talk", "finish", "load"]:
 		if world._verb(farm) != "Fly a kite":
 			return "Missing rack prompt. %s" % farm.verb_target()
 		root.push_input(world._press(KEY_E))
@@ -264,6 +252,13 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 		var faces: int = view.flying[ME].mesh.get_faces().size() + view.rack.get_node("Rack").mesh.get_faces().size()
 		if faces + 54 > 9000:
 			return "Rack and kite exceed budget."
+		for action: StringName in [&"rover_steer_left", &"ui_right"]:
+			Input.action_press(action)
+			var lean: float = page.lean()
+			Input.action_release(action)
+			if lean != (-1.0 if action == &"rover_steer_left" else 1.0) or not RoverController.panel_has_stick(root.get_tree()):
+				return "Steering walked the flyer or missed a button."
+		view.flight.age = 10
 		var camera: Camera3D = farm._world_camera
 		camera.global_position = camera._desired_position()
 		for side: float in [-1.0, 1.0]:
@@ -276,6 +271,9 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 		farm.add_child(modal)
 		match cause:
 			"back": root.push_input(world._press(KEY_ESCAPE))
+			"finish":
+				page.started -= 30000
+				GameState.kite_air[ME].start -= 30000
 			"load": GameState.farm_loaded.emit()
 			_:
 				modal.add_to_group(QuestsUI.MODAL_GROUP)
@@ -283,6 +281,8 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 					modal.add_to_group(ConversationUI.GROUP)
 		await world._frames(4)
 		modal.free()
+		if cause == "finish" and (not view.ribbon.visible or not Kites.owned(GameState, ME, "sock")):
+			return "Landing missed the ribbon or sock."
 		if not GameState.kite_air.is_empty() or not view.flying.is_empty() or is_instance_valid(page):
 			return "Still flying after " + cause
 	return ""

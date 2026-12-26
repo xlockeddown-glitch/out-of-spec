@@ -18894,7 +18894,6 @@ func start_kite(id: String, player_id: String) -> String:
 	kites_changed.emit()
 	return ""
 
-
 func steer_kite(side: int, height: int, player_id: String) -> String:
 	if not Kites.allowed(self, player_id) or not kite_air.has(player_id) or side < -100 or side > 100 or height < 0:
 		return "Keep the line by the rack."
@@ -18905,13 +18904,11 @@ func steer_kite(side: int, height: int, player_id: String) -> String:
 	kites_changed.emit()
 	return ""
 
-
 func stop_kite(player_id: String) -> String:
 	if FarmCommands.guest or not kite_air.erase(player_id):
 		return "No kite up."
 	kites_changed.emit()
 	return ""
-
 
 func land_kite(high: int, player_id: String) -> String:
 	var air: Dictionary = kite_air.get(player_id, {})
@@ -18920,7 +18917,6 @@ func land_kite(high: int, player_id: String) -> String:
 	var line: String = Kites.settle(self, player_id, air, mini(high, Kites.TOP[air.wind]))
 	kites_changed.emit()
 	return line
-
 
 func _on_moon_trip(who: String) -> bool:
 	return place_of(who) == MoonDepth.ZONE and str(shuttle_trips.get(who, {}).get("moon", "")) == MoonDepth.ZONE

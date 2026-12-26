@@ -21,7 +21,6 @@ var sock: MeshInstance3D
 var angle: float = 0.0
 var clock: float = 0.0
 
-
 func _ready() -> void:
 	add_child(rack)
 	var solid := CollisionShape3D.new()
@@ -44,13 +43,11 @@ func _ready() -> void:
 	_place()
 	_record()
 
-
 func _place() -> void:
 	var at: Vector2 = Kites.rack(GameState.world_seed)
 	rack.position = Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
 	var mast: Vector2 = EnvScatter.fixed_props(GameState.world_seed)[0].at
 	ribbon.position = Vector3(mast.x + 0.38, Terrain.height(mast, GameState.dug) + 2.45, mast.y)
-
 
 func _record() -> void:
 	var best: Dictionary = GameState.kite_best
@@ -63,12 +60,10 @@ func _record() -> void:
 					kit.rod(Vector3.ZERO, Vector3(i * 0.18, -0.7, 0), 0.09, POP, 4)
 				kit.can(0.24, 0.24, 0.12, SUN, Vector3.ZERO, Vector3(90, 45, 0), 10))
 
-
 func target() -> Dictionary:
 	if not Kites.near_rack(GameState, GameState.local_player_id):
 		return {}
 	return {"kite": true, "at": rack.position + Vector3.UP, "action": &"interact", "verb": Kites.DUST if Kites.storm(GameState) else "Fly a kite"}
-
 
 static func _rack(kit: RoundKit) -> void:
 	for sign_x: int in [-1, 1]:
@@ -78,7 +73,6 @@ static func _rack(kit: RoundKit) -> void:
 		kit.frame = RoundKit.pose(Vector3(i * 0.18, 0.96, 0.1 * i), Vector3(0, 16, 45 - i * 12))
 		kit.square_box(Vector3(0.46, 0.46, 0.045), [POP, MILK, Color.TURQUOISE][i + 1])
 		kit.square_box(Vector3(0.18, 0.18, 0.055), SUN)
-
 
 static func _skin(kit: RoundKit, id: String) -> void:
 	var rows: Array[PackedVector3Array] = []
@@ -97,7 +91,6 @@ static func _skin(kit: RoundKit, id: String) -> void:
 		return {"r": POP, "k": INK, "w": MILK, "s": SUN}.get(mark, Color("#25b9c1")))
 	kit.rod(Vector3(0, -1.16, 0.2), Vector3(0, 1.16, 0.2), 0.035, INK)
 	kit.tube(RoundKit.curve([Vector3.LEFT, Vector3(0, 0, 0.2), Vector3.RIGHT]), 0.035, INK)
-
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -120,7 +113,8 @@ func _process(delta: float) -> void:
 		if not flying.has(who):
 			if flying.size() >= 4:
 				continue
-			var sail := RoundKit.node(self, "Kite", "kite_" + air.id, _skin.bind(air.id))
+			var sail := MeshInstance3D.new()
+			add_child(sail)
 			var thread := MeshInstance3D.new()
 			thread.mesh = ImmediateMesh.new()
 			sail.add_child(thread)
@@ -129,13 +123,20 @@ func _process(delta: float) -> void:
 		var side: float = flight.side if local else air.side * 0.01
 		var height: float = flight.height if local else air.height
 		var sail: MeshInstance3D = flying[who]
+		if sail.name != air.id + who:
+			sail.name = air.id + who
+			sail.mesh = RoundKit.made("kite_" + air.id, _skin.bind(air.id))
 		var wobble: float = 0.0 if GameSettings.reduced_effects() else sin(clock * 9.0) * absf(side) * 0.16
 		sail.rotation = Vector3(-0.5, PI / 4, -side * 0.35 + wobble)
 		var hand: Vector3 = model._hands[1].global_position
 		var at: Vector3 = hand + Vector3.UP * (2.1 + height * 0.19) + StormLook.WIND_DIRECTION * 2 + Vector3(2, 0, -2) * side
+		# Fold the last bit of line into the glove during launch and landing.
+		if local:
+			var span: float = clampf(minf(flight.age * 2, (Kites.SECONDS - flight.age) / (Kites.SECONDS - Kites.CLIMB)), 0.05, 1.0)
+			at = hand.lerp(at, span)
+			sail.scale = Vector3.ONE * span
 		sail.position = at if local or sail.position == Vector3.ZERO else sail.position.lerp(at, minf(delta * 5, 1))
 		_line(sail, hand, wobble)
-
 
 func _line(sail: MeshInstance3D, hand: Vector3, wobble: float) -> void:
 	var thread: ImmediateMesh = sail.get_child(0).mesh
@@ -148,11 +149,11 @@ func _line(sail: MeshInstance3D, hand: Vector3, wobble: float) -> void:
 	thread.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, RoundKit._material(RoundKit.MATTE))
 	for i: int in 10:
 		var sway: float = 0.0 if GameSettings.reduced_effects() else sin(clock * 4 - i * 0.6) * 0.12 + wobble
+		thread.surface_set_normal(Vector3.BACK)
 		thread.surface_set_color(POP if i % 3 else SUN)
 		for edge: int in [-1, 1]:
 			thread.surface_add_vertex(Vector3(edge * 0.055 + i * (0.06 + sway * 0.18), -1.1 - i * 0.14, 0.2))
 	thread.surface_end()
-
 
 # The sleeve is the part above the reel and left of the hoop in the cute mesh.
 func _swing(delta: float) -> void:

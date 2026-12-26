@@ -6,15 +6,14 @@ var host := Control.new()
 var picker: FieldPanel
 var stops: Array[Button] = []
 var pushed: Dictionary[int, int] = {}
-var left := ScopeTheme.button("Left")
-var right := ScopeTheme.button("Right")
-var info := Label.new()
-var meter := Control.new()
+var left: Button
+var right: Button
+var info: Label
+var meter: Control
 var busy: bool = false
 var who: String
 var started: int
 var next_send: int
-
 
 func _ready() -> void:
 	layer = 90
@@ -25,6 +24,7 @@ func _ready() -> void:
 	host.add_to_group(QuestsUI.MODAL_GROUP)
 	GameState.farm_loaded.connect(queue_free)
 	picker = FieldPanel.build(host, "Fly a kite", minf(600, get_viewport().get_visible_rect().size.x - 36))
+	picker.body.add_child(ScopeTheme.label("Lean against the wind. Keep the dot in the box.", ScopeTheme.INK, 20))
 	var designs: Dictionary = Kites.designs()
 	for id: String in designs:
 		var design: Array = designs[id]
@@ -38,7 +38,6 @@ func _ready() -> void:
 		picker.body.add_child(button)
 	stops.append(picker.close_key("Close", queue_free))
 	stops.front().grab_focus()
-
 
 func _start(id: String) -> void:
 	if busy or view.flight != null:
@@ -56,6 +55,10 @@ func _start(id: String) -> void:
 	started = Time.get_ticks_msec()
 	next_send = started + 1000
 	picker.panel.hide()
+	left = ScopeTheme.button("Left")
+	right = ScopeTheme.button("Right")
+	info = Label.new()
+	meter = Control.new()
 	var bar := PanelContainer.new()
 	bar.theme_type_variation = ScopeTheme.GLASS
 	host.add_child(bar)
@@ -76,7 +79,6 @@ func _start(id: String) -> void:
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		keys.add_child(key)
 
-
 func _draw_meter() -> void:
 	var f: Kites = view.flight
 	if f == null:
@@ -92,13 +94,11 @@ func _draw_meter() -> void:
 		meter.draw_line(tip + 4 * back, tip, View.MILK, 4)
 		meter.draw_colored_polygon([tip, tip + back + Vector2.UP * 10, tip + back + Vector2.DOWN * 10], View.MILK)
 
-
 func lean() -> float:
 	if left.button_pressed or right.button_pressed:
 		return float(right.button_pressed) - float(left.button_pressed)
 	var move: float = Input.get_axis(&"rover_steer_left", &"rover_steer_right")
 	return move if move != 0 else Input.get_axis(&"ui_left", &"ui_right")
-
 
 func _process(_delta: float) -> void:
 	if get_tree().paused or QuestsUI.other_panel_open(get_tree(), host) or Kites.storm(GameState) or who != GameState.local_player_id or not Kites.near_rack(GameState, who):
@@ -127,7 +127,6 @@ func _process(_delta: float) -> void:
 		next_send = now + 1000
 		FarmCommands.request(&"steer_kite", [roundi(f.side * 100), roundi(f.height)])
 
-
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		return
@@ -149,9 +148,8 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_up"):
 		stops[posmod(index + (1 if event.is_action_pressed(&"ui_down") else -1), stops.size())].grab_focus()
 
-
 func _exit_tree() -> void:
 	if is_instance_valid(view):
 		view.flight = null
-	if who == GameState.local_player_id and (busy or GameState.kite_air.has(who)):
+	if who == GameState.local_player_id and (GameState.kite_air.has(who) or (busy and FarmCommands.guest and left == null)):
 		FarmCommands.request(&"stop_kite")
