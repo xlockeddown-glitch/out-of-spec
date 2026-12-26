@@ -138,12 +138,11 @@ func _ready() -> void:
 	column.add_child(footer)
 	_back_slot = HBoxContainer.new()
 	_back_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(_back_slot)
 	if npc_id == PuckerCase.NPC:
 		_lake_slot = HBoxContainer.new()
-		_lake_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_lake_slot.custom_minimum_size.x = 260
 		footer.add_child(_lake_slot)
-	_close_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(_back_slot)
 	footer.add_child(_close_button)
 	_face_in_dome = npc_id == "lin" and GameState.beside_in_dome(npc_id, GameState.local_player_id)
 	get_viewport().size_changed.connect(_fit)

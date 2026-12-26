@@ -42,6 +42,7 @@ func test_all_actions_and_first_page() -> String:
 	return await _helper._with_state(func() -> String:
 		GameClock.elapsed_days = _helper._flare_time()
 		GameState.npc_moods.bram = {"mood": "cheerful", "strength": 40, "reason": "Test", "fired": {}}
+		GameState.npc_moods.lin = {"mood": "pleased", "strength": 40, "reason": "Test", "fired": {}}
 		GameState.pucker_state = {"mark": "stocked", "day": 2}
 		GameState.quest_state[PuckerCase.QUEST_OPENING] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 		GameState.hullabaloo_state = {"stage": "landed", "clock_done": false}
@@ -66,7 +67,7 @@ func test_all_actions_and_first_page() -> String:
 					_errors.append(id + " mismatched number")
 			if seen.size() > 4 or talk._stops.size() != seen.size() + 1 or talk._stops.back() != talk._close_button:
 				_errors.append(id + " crowded first page")
-			if (id == "bram" and "Accept" not in seen) or not expected.all(seen.has):
+			if (id in ["bram", "lin"] and seen.slice(0, 2) != ["Accept", "Not now"]) or not expected.all(seen.has):
 				_errors.append("%s missing first-page step %s on %s" % [id, expected, seen])
 			for choice: Dictionary in NpcMoods.available_choices(GameState, id, who).slice(0, 2):
 				expected.append(choice.text)
@@ -83,6 +84,13 @@ func test_all_actions_and_first_page() -> String:
 					_errors.append(id + " key 4 missed More")
 					break
 				seen.append_array(_names(talk))
+			if id == PuckerCase.NPC and not talk._path.is_empty():
+				await Sizes.new()._frames()
+				var back: Rect2 = _helper._find_button(talk, Talk.BACK).get_global_rect()
+				_back(talk, false, Talk.MORE)
+				await Sizes.new()._frames()
+				if talk._open_button == null or talk._open_button.get_global_rect().intersects(back):
+					_errors.append("A second click on Back could open the lake.")
 			if Talk.BED in seen:
 				seen.erase(Talk.BED)
 				_press(talk, Talk.BED)
