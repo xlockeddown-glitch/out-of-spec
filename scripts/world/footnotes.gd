@@ -58,24 +58,6 @@ class Piece extends "res://scripts/world/footnotes_form.gd":
 		shapes.append(shape)
 		frames.append(RoundKit.pose(at, turn))
 
-	func front(at: Vector3, size: Vector2, color: Color) -> void:
-		var across := Vector3(size.x / 2, 0, 0)
-		var up := Vector3(0, size.y / 2, 0)
-		var normals := [Vector3.BACK, Vector3.BACK, Vector3.BACK]
-		_tri(_matte, [at - across + up, at + across + up, at + across - up], normals, color, true, 0)
-		_tri(_matte, [at - across + up, at + across - up, at - across - up], normals, color, true, 0)
-
-	# The ink needs only a strip on the face of the board.
-	func squiggle() -> void:
-		var normals := [Vector3.BACK, Vector3.BACK, Vector3.BACK]
-		var down := Vector3.DOWN * 0.06
-		var a := Vector3(-0.64, 0.75, 0.108)
-		for i: int in 7:
-			var b := Vector3(-0.64 + (i + 1) * 0.18, 0.75 if i % 2 else 0.89, a.z)
-			_tri(_matte, [a, b, b + down], normals, HullabalooTown.PLUM, true, 0)
-			_tri(_matte, [a, b + down, a + down], normals, HullabalooTown.PLUM, true, 0)
-			a = b
-
 	## A long low shelf bent round the middle, with a ragged edge and pointed ends. Angles run from the right.
 	func shelf(from: float, to: float, inside: float, outside: float, foot: float, top: float, side: Color, cap: Color) -> void:
 		var before: Array[Vector3] = []
@@ -256,37 +238,26 @@ func _signs(town: HullabalooTown) -> void:
 		var size := Vector2(1.94, 0.86) if wide else Vector2(1.66, 0.64)
 		var middle := 0.9 if wide else 0.79
 		var board := Piece.new(HullabalooTown.GROUND)
-		board.block(Vector3(0, 0.28, 0), Vector3(0.14, 0.56, 0.14), HullabalooTown.WOOD)
-		board.block(Vector3(0, middle, 0), Vector3(size.x, size.y, 0.16), HullabalooTown.MUSTARD)
-		board.front(Vector3(0, middle, 0.09), size - Vector2(0.12, 0.12), HullabalooTown.CREAM)
-		if not wide:
-			board.squiggle()
-		_place("Written" if wide else "Scrawled", board, written if wide else scrawled)
+		board.stop(Vector3(0, 0.28, 0), Vector3(0.14, 0.56, 0.14))
+		board.stop(Vector3(0, middle, 0), Vector3(size.x, size.y, 0.16))
+		_place("Written" if wide else "Scrawled", board, written if wide else scrawled, board.board.bind(size, middle, wide))
 
 
 func _booth() -> void:
 	var hut := Piece.new(HullabalooTown.GROUND)
-	hut.block(Vector3(0, 1.6, -0.8), Vector3(4.4, 3.2, 0.2), HullabalooTown.TEAL)
-	hut.block(Vector3(0, 3.12, 0), Vector3(4.6, 0.24, 2.1), HullabalooTown.CREAM)
+	hut.stop(Vector3(0, 1.6, -0.8), Vector3(4.4, 3.2, 0.2))
+	hut.stop(Vector3(0, 3.12, 0), Vector3(4.6, 0.24, 2.1))
 	for side: float in [-1, 1]:
-		hut.block(Vector3(2.1 * side, 1.5, 0), Vector3(0.2, 3, 1.8), HullabalooTown.MAGENTA)
-	for i: int in 11:
-		hut.box(Vector3((i - 5) * 0.42, 3.1, 0), Vector3(0.42, 0.38, 2.2), HullabalooTown.MAGENTA if i % 2 else HullabalooTown.CREAM)
-	hut.block(Vector3(0, 0.25, 0), Vector3(3.2, 0.5, 0.72), HullabalooTown.WOOD)
-	hut.box(Vector3(0, 0.46, 0), Vector3(3.3, 0.13, 0.78), HullabalooTown.MUSTARD)
-	_place("Booth", hut, [HullabalooTown._stand(BOOTH)])
-	# Three depths of brim, three crowns. The pegs sit behind the bands.
+		hut.stop(Vector3(2.1 * side, 1.5, 0), Vector3(0.2, 3, 1.8))
+	hut.stop(Vector3(0, 0.25, 0), Vector3(3.2, 0.5, 0.72))
+	_place("Booth", hut, [HullabalooTown._stand(BOOTH)], hut.booth)
 	var hats := Piece.new(HullabalooTown.GROUND)
-	var colors: Array[Color] = [HullabalooTown.PLUM, HullabalooTown.ORANGE, HullabalooTown.MUSTARD,
-		HullabalooTown.MAGENTA, HullabalooTown.SAGE, HullabalooTown.TEAL, HullabalooTown.INK, HullabalooTown.RUST, HullabalooTown.CREAM]
 	for i: int in 9:
-		var brim := 0.27 + (i % 3) * 0.055
+		@warning_ignore("integer_division")
 		var at := Vector3(1.25 * (i % 3 - 1), 0.84 + 0.66 * (i / 3), -0.34)
-		var crown := Vector2([0.26, 0.16, 0.02][i / 3], 0.29 + 0.06 * (i / 3))
 		hats.drum(at + Vector3.UP * 0.16, 0.24, 0.32)
-		hats.rod(at + Vector3(0, 0.1, -0.38), at + Vector3.UP * 0.1, 0.045, HullabalooTown.WOOD, 4)
-		hats.lathe(at, PackedVector2Array([Vector2(brim, 0), Vector2(brim, 0.06), Vector2(0.23, 0.06), Vector2(0.23, 0.13), crown, Vector2(0, crown.y)]),
-			colors[i], [colors[i], colors[i], HullabalooTown.INK if i % 2 else HullabalooTown.CREAM, colors[i]], 8)
+		if not _painted.has("Hats"):
+			hats.hat(at, i)
 	_place("Hats", hats, [HullabalooTown._stand(BOOTH)])
 
 

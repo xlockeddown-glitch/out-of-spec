@@ -156,3 +156,82 @@ func pole() -> void:
 		Vector3(0.082, 1.39, 0.17)], 0.04, [PLUM, INK, TEAL])
 	wheel(Vector3(0, 1.36, 0.045), [Vector2(0.14, 0), Vector2(0.14, 0.13), Vector2(0.105, 0.14),
 		Vector2(0.044, 0.15)], [MAGENTA, INK, MUSTARD, PLUM], 12, FRONT, Vector3(0.65, 1, 1))
+
+
+func board(size: Vector2, middle: float, wide: bool) -> void:
+	wheel(Vector3.ZERO, [Vector2(0.2, 0), Vector2(0.19, 0.09), Vector2(0.107, 0.17),
+		Vector2(0.107, 0.52)], [INK, MUSTARD, WOOD, PLUM], 6)
+	var w := size.x / 2
+	var h := size.y / 2
+	var center := Vector3.UP * middle
+	course(center, [Vector3(w - 0.06, -0.12, h - 0.04), Vector3(w, -0.04, h),
+		Vector3(w, 0.055, h), Vector3(w - 0.045, 0.081, h - 0.045), Vector3(w - 0.09, 0.093, h - 0.083)],
+		0.2 if wide else 0.085, [WOOD, PLUM, INK, MUSTARD, CREAM], FRONT)
+	for side: float in [-1, 1]:
+		wheel(center + Vector3(side * (w - 0.105), 0.0, 0.075), [Vector2(0.052, 0), Vector2(0.043, 0.033)],
+			[INK, PLUM], 6, FRONT)
+	if not wide:
+		var previous := PackedVector3Array()
+		for i: int in 8:
+			var at := center + Vector3((i - 3.5) * 0.174, 0.074 if i % 2 else -0.052, 0.099)
+			var row := PackedVector3Array()
+			for y: float in [-0.033, 0.033]:
+				var z := -0.01 if y < 0 else 0.01
+				row.append(at + Vector3(0, y, z))
+				row.append(at + Vector3(0, y, -z))
+			if i == 0 or i == 7:
+				lid(row, at, PLUM, i == 0)
+			if i:
+				band(previous, row, PLUM)
+			previous = row
+
+
+func booth() -> void:
+	course(Vector3(0, 0, -0.8), [Vector3(2.2, 0, 0.1), Vector3(2.2, 3.2, 0.1)], 0.09, [TEAL, INK])
+	for i: int in 3:
+		box(Vector3(0, 0.94 + 0.66 * i, -0.647), Vector3(4, 0.1, 0.13), MUSTARD)
+	for side: float in [-1, 1]:
+		var post := Vector3(side * 2.1, 0, 0)
+		course(post, [Vector3(0.15, 0, 0.91), Vector3(0.14, 0.25, 0.91), Vector3(0.105, 0.35, 0.84),
+			Vector3(0.105, 2.94, 0.84), Vector3(0.15, 3.11, 0.9)], 0.09, [PLUM, MUSTARD, TEAL, INK, PLUM])
+		# Folds gather into a gold tie.
+		course(post + Vector3.BACK * 0.68, [Vector3(0.23, 0.25, 0.25), Vector3(0.14, 1.23, 0.19),
+			Vector3(0.17, 1.28, 0.25), Vector3(0.17, 1.46, 0.25), Vector3(0.13, 1.5, 0.2),
+			Vector3(0.24, 3.05, 0.26)], 0.12, [MAGENTA, PLUM, MUSTARD, INK, MAGENTA, PLUM])
+		wheel(post + Vector3(0, 2.52, 0.85), [Vector2(0.2, 0), Vector2(0.2, 0.1),
+			Vector2(0.15, 0.15)], [INK, MUSTARD, CREAM], 10, FRONT)
+	# The center scallops tuck back above the top row of hats.
+	for i: int in range(-5, 6):
+		var color := MAGENTA if i % 2 else CREAM
+		var reach := 1.06 if absi(i) == 5 else -0.105
+		var depth := (reach + 1.08) / 2
+		var x := i * 0.42
+		course(Vector3(x, 0, reach - depth), [Vector3(0.206, 3.03, depth), Vector3(0.213, 3.2, depth),
+			Vector3(0.175, 3.29, depth - 0.09)], 0.103, [PLUM, color, color])
+		course(Vector3(x, 3.075, reach), [Vector3(0.21, -0.11, 0.18), Vector3(0.21, 0.021, 0.18),
+			Vector3(0.179, 0.052, 0.15)], 0.14, [PLUM, INK, color], FRONT)
+	course(Vector3.ZERO, [Vector3(1.51, 0, 0.31), Vector3(1.61, 0.12, 0.36),
+		Vector3(1.55, 0.35, 0.32), Vector3(1.66, 0.39, 0.41), Vector3(1.66, 0.5, 0.41),
+		Vector3(1.59, 0.525, 0.35)], 0.29, [PLUM, WOOD, INK, MUSTARD, CREAM, MUSTARD])
+
+
+func hat(at: Vector3, index: int) -> void:
+	@warning_ignore("integer_division")
+	var row := index / 3
+	var col := index % 3
+	var color: Color = [MAGENTA, ORANGE, MUSTARD, PLUM, SAGE, CREAM, MUSTARD, MAGENTA, TEAL][index]
+	var ribbon := CREAM if index in [0, 1, 3, 8] else MAGENTA if index in [2, 5, 6] else MUSTARD
+	var brim := 0.31 + 0.038 * col
+	var high := 0.3 + 0.056 * row
+	var shoulder: float = [0.24, 0.26, 0.18, 0.23, 0.28, 0.22, 0.15, 0.18, 0.12][index]
+	var tip: float = [0.23, 0.17, 0.1, 0.26, 0.13, 0.18, 0.032, 0.065, 0.11][index]
+	wheel(at + Vector3(0, 0.1, -0.37), [Vector2(0.046, 0), Vector2(0.046, 0.33)], [WOOD, INK], 5, FRONT)
+	wheel(at, [Vector2(brim - 0.025, 0), Vector2(brim, 0.055), Vector2(0.235, 0.091),
+		Vector2(0.231, 0.168), Vector2(shoulder, high - 0.076), Vector2(tip, high)],
+		[INK, color, ribbon, color, color, color], 10, Vector3.ZERO, Vector3(1, 1, 0.57))
+	if index in [0, 3, 7]:
+		wheel(at + Vector3(-0.08, 0.147, 0.098), [Vector2(0.071, 0), Vector2(0.054, 0.057)],
+			[PLUM, MUSTARD], 6, FRONT)
+	if index == 6:
+		wheel(at, [Vector2(0.049, 0.39), Vector2(0.084, 0.418), Vector2(0.05, 0.46)],
+			[PLUM, MAGENTA, CREAM], 8)
