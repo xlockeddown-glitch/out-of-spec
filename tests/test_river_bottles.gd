@@ -150,7 +150,7 @@ func test_bad_and_old_books() -> String:
 		many.resize(10001)
 		for bad: Variant in [false, NAN, [], {"total": 0}, {"total": 1000000001, "readers": {}}, {"total": 1, "readers": 9},
 				{"total": 2, "readers": {ME: PackedInt32Array([0, 0])}}, {"total": 1, "readers": {ME: PackedInt32Array([-1])}},
-				{"total": 1, "readers": {ME: [0]}}, {"total": 10001, "readers": {ME: many}}, {"total": 1, "readers": {1: many}}]:
+				{"total": 1, "readers": {"player_88": PackedInt32Array([0])}}, {"total": 1, "readers": {ME: [0]}}, {"total": 10001, "readers": {ME: many}}, {"total": 1, "readers": {1: many}}]:
 			book.bottle_post = bad
 			if farm.farm_from_dict(book) == "" or farm.bottle_post.total != 1:
 				return "Accepted a bad book."
@@ -183,11 +183,17 @@ func test_post_and_rack() -> String:
 func test_camera_prompt_order_and_cost() -> String:
 	var world: World = World.new()
 	var held: Dictionary = world._saved()
+	var paused: bool = GameClock.paused
+	var scale: float = world._tree().root.content_scale_factor
+	world._tree().root.content_scale_factor = GameSettings.TEXT_SIZES[-1]
+	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22)
 	var farm: Node = await world._open_farm()
 	var why: String = await _on_bank(world, farm)
 	world._end_farm(farm)
 	world._put_back(held)
+	GameClock.paused = paused
+	world._tree().root.content_scale_factor = scale
 	return why
 
 
@@ -197,9 +203,20 @@ func _on_bank(world: World, farm: Node) -> String:
 	post.refresh()
 	if post.target() < 0 or farm.verb_target().get("verb") != "Fish" or not post.flag.visible:
 		return "Fishing and a scoop must both be offered."
-	await world._park(farm, REEDS + Vector2.RIGHT * 0.3)
-	if not farm._rover_nearer_than(1.0) or farm.verb_target().get("verb") == "Fish":
-		return "A parked rover lost its place."
+	var camera: IsoCamera = farm._world_camera
+	camera.global_position = camera._desired_position()
+	var base: Vector3 = post.rack.global_position + Vector3.UP
+	if not camera.is_position_in_frustum(base) or camera.unproject_position(base).distance_to(camera.unproject_position(base + Vector3.UP * 0.62)) < 5:
+		return "Shelves indistinguishable at the farm camera."
+	var chart: Node = farm.find_child("BottleChart", true, false)
+	var problem: String = await _controls(world, chart)
+	if problem != "":
+		return problem
+	# Compare at one instant before physics separates the walker and rover.
+	var rover: RoverController = farm._rover
+	rover.global_position = GameState.standing_at(ME) + Vector3.RIGHT * 0.1
+	if not farm._rover_nearer_than(1.0) or farm.verb_target().get("action") != &"get_out_in":
+		return "A parked rover lost its place. %s" % farm.verb_target()
 	await world._stand(RiverPump.PUMP_AT)
 	if farm._river_chosen() != "pump" or post.target() != -1:
 		return "Pump lost E."
@@ -216,3 +233,50 @@ func _on_bank(world: World, farm: Node) -> String:
 		surfaces += item.mesh.get_surface_count()
 	print("Bottle post and mail: %d triangles and %d surfaces." % [faces, surfaces])
 	return "" if faces > 0 and faces <= 4500 and surfaces <= 12 else "Bottle budget exceeded."
+
+
+func _controls(world: World, chart: Node) -> String:
+	var root: Window = world._tree().root
+	var saved: Dictionary = GameState.bottle_post.duplicate(true)
+	root.push_input(world._press(KEY_SPACE))
+	await world._frames()
+	if not chart.page.visible or not chart.page.get_global_rect().encloses(chart.shell.panel.get_global_rect()):
+		return "The chart didn't open or fit."
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.9
+	root.push_input(stick)
+	root.push_input(stick)
+	if not chart.bays[1].has_focus():
+		return "One push moved twice."
+	root.push_input(world._press(KEY_ESCAPE))
+	if chart.page.visible or RoverController.input_blocked or GameState.bottle_post != saved:
+		return "Closing took the bottle."
+	chart.prompt.pressed.emit()
+	var right: int = Rules.answer(chart.day, chart.slot)
+	var wrong: Button = chart.bays[(right + 1) % 3]
+	wrong.pressed.emit()
+	if not wrong.disabled or GameState.bottle_post != saved:
+		return "Wrong bay. Visible %s, blocked %s, message %s, book %s." % [chart.page.visible, chart._blocked(), chart.message.text, GameState.bottle_post]
+	var old: Callable = FarmCommands.remote
+	var problem: String = ""
+	for lost: String in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> String: return lost
+		chart.send(right)
+		if not chart.retry.visible or chart.pick != right:
+			problem = "Lost the pick after " + lost
+	FarmCommands.remote = old
+	FarmCommands.guest = false
+	chart.dismiss()
+	chart.open()
+	chart.retry.pressed.emit()
+	if not chart.paid or chart.message.text != Rules.LETTERS[0] or GameState.bottle_post.total != 1:
+		return "No letter after retry."
+	chart.dismiss()
+	chart.open()
+	GameClock.elapsed_days = 1
+	chart._process(0.1)
+	if chart.page.visible or RoverController.input_blocked:
+		return "Chart stayed open across dawn."
+	return problem

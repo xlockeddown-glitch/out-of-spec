@@ -22,12 +22,12 @@ const LETTERS: Array[String] = [
 	"Pip here. That was my window, Moss.",
 	"Fig here. The bun has invited six more buns.",
 	"Moss here. I'll bring a bigger teapot.",
-	"Pip here. Thanks for the tea, you two. Who took my boat?",
+	"Thanks for the tea, you two! Who took my boat?  Pip",
 	"Fig here. Is it round with a raisin on each side?",
 	"Moss here. I think we ate your boat.",
 	"Pip here. Shall we build one together?",
 	"Fig here. Moss and I have the planks and a whole jar of jam.",
-	"Moss here. Our boat floats! We named it Crumbs.",
+	"Moss here. Our boat floats and we named it Crumbs!",
 ]
 
 
@@ -79,7 +79,7 @@ static func summary(reads: PackedInt32Array) -> String:
 	return "%s read, %d of 18 letters, %s days with all three." % [SP811.integer(reads.size()), mini(18, reads.size()), SP811.integer(days.values().count(3))]
 
 
-static func valid(raw: Variant) -> bool:
+static func valid(raw: Variant, guests: Array) -> bool:
 	if not raw is Dictionary or raw.is_typed():
 		return false
 	if raw.is_empty():
@@ -91,7 +91,7 @@ static func valid(raw: Variant) -> bool:
 	var left: int = raw.total
 	for who: Variant in raw.readers:
 		var row: Variant = raw.readers[who]
-		if not GameState.Skipping._player(who) or not row is PackedInt32Array or row.is_empty() or row.size() > 10000:
+		if not who is String or who.length() > 26 or (who != GameState.HOST_PLAYER_ID and who not in guests) or not row is PackedInt32Array or row.is_empty() or row.size() > 10000:
 			return false
 		left -= row.size()
 		var seen: Dictionary[int, bool] = {}
@@ -111,7 +111,7 @@ static func claim(farm: Node, who: String, day: int, slot: int, bay: int) -> Str
 			or slot < 0 or slot >= HOURS.size() or bay < 0 or bay >= 3 or (who != farm.HOST_PLAYER_ID and who not in farm.guest_ids.values()):
 		return "Check the date on the chart."
 	var foot: Vector2 = ClaimCase.foot_of(farm, who)
-	if farm.place_of(who) != ZonePresence.FARM or farm._walkers().is_in_area(who) or not bank(foot) or not farm._walkers().spot(farm._walkers().out[who]).is_finite():
+	if farm.place_of(who) != ZonePresence.FARM or farm._walkers().is_in_area(who) or farm._walkers().is_riding(who) or not bank(foot) or not farm._walkers().spot(farm._walkers().out[who]).is_finite():
 		return "Stand on the riverbank."
 	var at: Vector2 = position_at(day, slot, GameClock.elapsed_days)
 	var post: Dictionary = farm.bottle_post
@@ -128,7 +128,7 @@ static func claim(farm: Node, who: String, day: int, slot: int, bay: int) -> Str
 	var next: Dictionary = {"total": post.get("total", 0) + 1, "readers": post.get("readers", {}).duplicate()}
 	reads.append(code)
 	next.readers[who] = reads
-	if not valid(next):
+	if not valid(next, farm.guest_ids.values()):
 		return "The log is full."
 	farm.bottle_post = next
 	farm._award_xp("read_bottle", who)

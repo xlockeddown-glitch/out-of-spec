@@ -26,9 +26,11 @@ var guard: int
 var previous: Control
 var generation: int
 var expired: bool
+var seeded: Array[StringName] = []
 
 
 func _ready() -> void:
+	name = "BottleChart"
 	layer = 90
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	prompt.theme = ScopeTheme.theme()
@@ -100,7 +102,7 @@ func _process(_delta: float) -> void:
 		if not waiting:
 			pick = -1
 	if page.visible:
-		if _blocked() or who != GameState.local_player_id or GameState.place_of(who) != ZonePresence.FARM or CoopWalkers.is_in_area(who) or ClaimCase.foot_of(GameState, who).distance_to(origin) > 0.35:
+		if _blocked() or not ClaimCase.foot_of(GameState, who).is_finite() or who != GameState.local_player_id or GameState.place_of(who) != ZonePresence.FARM or CoopWalkers.is_in_area(who) or ClaimCase.foot_of(GameState, who).distance_to(origin) > 0.35:
 			dismiss()
 		shell.panel.custom_minimum_size.x = minf(720, page.size.x - 32)
 		return
@@ -126,9 +128,13 @@ func open() -> void:
 	previous = get_viewport().gui_get_focus_owner()
 	RoverController.input_blocked = true
 	held.clear()
+	seeded.clear()
+	for action: StringName in [&"ui_accept", &"interact", &"ui_left", &"ui_right", &"ui_up", &"ui_down"]:
+		if Input.is_action_pressed(action):
+			seeded.append(action)
 	for pad: int in Pads.connected():
 		for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
-			var tilt: float = Input.get_joy_axis(pad, axis)
+			var tilt: float = Pads.axis_value(pad, axis)
 			if absf(tilt) >= DialUI.STICK_REST:
 				held[Vector2i(pad, axis)] = int(signf(tilt))
 	chart = Rules.chart(day, slot)
@@ -145,7 +151,7 @@ func open() -> void:
 
 
 func send(bay: int) -> void:
-	if not page.visible or waiting or paid or PlaytestNotes.is_typing() or _blocked() or bays[bay].disabled:
+	if not page.visible or waiting or paid or bay < 0 or bay >= 3 or PlaytestNotes.is_typing() or _blocked() or bays[bay].disabled:
 		return
 	waiting = true
 	pick = bay
@@ -216,6 +222,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			open()
 		return
+	for action: StringName in seeded.duplicate():
+		if event.is_action_released(action):
+			seeded.erase(action)
+		elif event.is_action_pressed(action, true):
+			get_viewport().set_input_as_handled()
+			return
 	var step: int = 0
 	if event is InputEventJoypadMotion:
 		if event.axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
@@ -233,7 +245,7 @@ func _input(event: InputEvent) -> void:
 		return
 	else:
 		for action: StringName in [&"open_pause", &"open_actions", &"open_quests", &"open_coop", &"open_skills", &"open_controls", &"inventory", &"open_picker", &"open_tags"]:
-			if event.is_action_pressed(action):
+			if event.is_action_pressed(action) and not event.is_action_pressed(&"ui_cancel"):
 				dismiss()
 				return
 		get_viewport().set_input_as_handled()

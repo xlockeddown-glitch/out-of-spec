@@ -142,6 +142,10 @@ static func connected() -> Array[int]:
 	return all
 
 
+static func axis_value(device: int, axis: JoyAxis) -> float:
+	return Input.get_joy_axis(device, axis) if device in connected() else 0.0
+
+
 static func is_key_down(key: Key) -> bool:
 	return _hears_keys() and Input.is_key_pressed(key)
 

@@ -2496,7 +2496,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
-	if not Bottles.valid(data.get("bottle_post", {})):
+	if not Bottles.valid(data.get("bottle_post", {}), data.get("guest_ids", {}).values()):
 		return "Invalid bottle_post."
 	if not Skipping.valid_day(data.get("skip_day", {})) or not Skipping.valid_records(data.get("skip_records", {})):
 		return "Invalid skip_day or skip_records."

@@ -17,6 +17,7 @@ var checks: int = 0
 var day: int = -1
 var _wait: float = 0
 var _arrived: int = 0
+var _reads := PackedInt32Array()
 
 
 func _ready() -> void:
@@ -61,6 +62,7 @@ static func _glass(item: MeshInstance3D) -> void:
 
 func reset() -> void:
 	var post: Dictionary = GameState.bottle_post
+	_reads = Rules.receipts(post, GameState.local_player_id)
 	show_rack(post.get("total", 0))
 	refresh()
 
@@ -94,13 +96,12 @@ func refresh() -> void:
 	checks += 1
 	_wait = 0.25
 	var today: int = GameClock.get_day_index()
-	var reads: PackedInt32Array = Rules.receipts(GameState.bottle_post, GameState.local_player_id)
 	var seen: int = 0
 	flag.hide()
 	for i: int in bottles.size():
 		var at: Vector2 = Rules.position_at(today, i, GameClock.elapsed_days)
 		seen += int(at.is_finite())
-		bottles[i].visible = at.is_finite() and today * 3 + i not in reads
+		bottles[i].visible = at.is_finite() and today * 3 + i not in _reads
 		if bottles[i].visible:
 			flag.show()
 			bottles[i].position = Vector3(at.x, WestRiver.level_m(at) - 0.1, at.y)
@@ -113,7 +114,7 @@ func refresh() -> void:
 
 func target() -> int:
 	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
-	if day != GameClock.get_day_index() or not flag.visible or not Rules.bank(foot) or GameState.place_of(GameState.local_player_id) != ZonePresence.FARM or CoopWalkers.is_in_area(GameState.local_player_id):
+	if day != GameClock.get_day_index() or not flag.visible or not Rules.bank(foot) or GameState.place_of(GameState.local_player_id) != ZonePresence.FARM or CoopWalkers.is_in_area(GameState.local_player_id) or CoopWalkers.is_riding(GameState.local_player_id):
 		return -1
 	var nearest: int = -1
 	var distance: float = Rules.REACH
@@ -147,7 +148,8 @@ static func _rack(kit: RoundKit, levels: int) -> void:
 			Vector2(0.18, 3.68), Vector2(0.15, 3.84), Vector2(0, 3.95)], [WOOD, CORK, WOOD, CORK, GOLD, CORAL], Vector3.RIGHT * x, Vector3.ZERO, 9)
 	for i: int in 5:
 		var y: float = 0.63 + i * 0.62
-		kit.rod(Vector3(-1.06, y, 0), Vector3(1.06, y, 0), 0.095, CORK, 8)
+		kit.rod(Vector3(-1.06, y, -0.11), Vector3(1.06, y, -0.11), 0.095, WOOD, 7)
+		kit.rod(Vector3(-1.06, y, 0.09), Vector3(1.06, y, 0.09), 0.095, CORK, 7)
 		if levels > i:
 			for j: int in 3:
 				kit.frame = RoundKit.pose(Vector3((j - 1) * 0.59, y + 0.075, 0))
@@ -157,13 +159,17 @@ static func _rack(kit: RoundKit, levels: int) -> void:
 	kit.ring(0.4, 0.05, GOLD, Vector3(-1.55, 2.95, 0.19), Vector3(90, 0, 0), 12)
 	for i: int in 8:
 		kit.rod(Vector3(-1.55 + 0.4 * cos(i * PI / 4), 2.95 + 0.4 * sin(i * PI / 4), 0.19), Vector3(-1.6, 2.68, -0.18), 0.02, PAPER, 4)
+	kit.ring(0.22, 0.02, PAPER, Vector3(-1.57, 2.81, 0), Vector3(90, 0, 0), 8)
+	kit.rod(Vector3(1.04, 3.63, 0), Vector3(1.4, 3.56, 0), 0.055, WOOD, 6)
 	kit.lathe([Vector2(0.32, 0), Vector2(0.21, 0.13), Vector2(0.17, 0.37), Vector2(0, 0.44)], [CORK, GOLD, GOLD], Vector3(1.4, 3.12, 0), Vector3.ZERO, 10)
 	kit.ball(Vector3.ONE * 0.1, CORAL, Vector3(1.4, 3.08, 0), Vector3.ZERO, 6)
 
 
 static func _pennant(kit: RoundKit) -> void:
 	kit.rod(Vector3(-1.04, 3.8, 0), Vector3(-1.04, 4.9, 0), 0.045, WOOD)
-	kit.tube([Vector3(-1.05, 4.57, 0), Vector3(-1.53, 4.5, 0.08), Vector3(-2.1, 4.6, 0)], 0.32, CORAL, 6, 0.03)
+	kit.cloth([PackedVector3Array([Vector3(-1.04, 4.84, 0), Vector3(-1.5, 4.71, 0.17), Vector3(-2.2, 4.61, 0)]),
+		PackedVector3Array([Vector3(-1.04, 4.18, 0), Vector3(-1.5, 4.24, 0.17), Vector3(-2.2, 4.58, 0)])],
+		func(_y: int, x: int) -> Color: return CORAL if x == 0 else GOLD)
 
 
 static func _reeds(kit: RoundKit) -> void:
