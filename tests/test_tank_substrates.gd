@@ -525,14 +525,21 @@ func _check_shop() -> String:
 		if not ConversationUI.open_for(tree.root, npc):
 			return "Could not open " + npc
 		var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
-		var moss := helper._find_button(screen, "Buy frontier moss")
-		var sand := helper._find_button(screen, "Buy rust sand")
+		var more := helper._find_button(screen, "More...")
+		if more != null:
+			more.pressed.emit()
+		var shop := helper._find_button(screen, "Buy bedding")
+		if shop != null:
+			shop.pressed.emit()
+		var words := preload("res://tests/test_conversation_ui.gd").new()
+		var moss := helper._find_button(screen, "Frontier moss")
+		var sand := helper._find_button(screen, "Rust sand")
 		if npc == "bram":
-			if moss != null or sand != null:
+			if shop != null or moss != null or sand != null:
 				problems.append("Bram offered Lin's stock.")
 		elif moss == null or sand == null or moss.get_index() >= sand.get_index() \
-				or not moss.text.contains("30 CR) - Cobalt Sentinel likes it. You have 0.") \
-				or not sand.text.contains("20 CR) - Terracotta Knee likes it. You have 0."):
+				or not moss.text.contains("30 CR)") or not words._labels_text(screen).contains("Frontier moss. Cobalt Sentinel likes it. You have 0.") \
+				or not sand.text.contains("20 CR)") or not words._labels_text(screen).contains("Rust sand. Terracotta Knee likes it. You have 0."):
 			problems.append("Lin's prices, pairings, counts or order are wrong.")
 		else:
 			if await helper._press(moss) != "" or GameState.credits != 20 or GameState.substrate_stock != {MOSS: 1}:
@@ -540,8 +547,8 @@ func _check_shop() -> String:
 			GameState.substrate_stock[MOSS] = 3
 			GameState.substrates_changed.emit()
 			await tree.process_frame
-			moss = helper._find_button(screen, "Buy frontier moss")
-			if moss == null or not moss.text.contains("You have 3."):
+			moss = helper._find_button(screen, "Frontier moss")
+			if moss == null or not words._labels_text(screen).contains("Frontier moss. Cobalt Sentinel likes it. You have 3."):
 				problems.append("An open shop did not see a partner's stock update.")
 			else:
 				await helper._press(moss)

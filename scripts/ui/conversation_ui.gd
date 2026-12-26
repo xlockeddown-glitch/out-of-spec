@@ -21,21 +21,24 @@ var _met_now: bool = false
 var _offered_open: bool = false
 ## "Open the lake" while it is on offer. It is for good, so the focus only gets there by the player's own steps.
 var _open_button: Button = null
-## How Odile feels about the lake, and the most room it took: a shorter line must not pull the choices up.
-var _lake_label: Label = null
-var _lake_label_h: float = 0.0
+## No other button may ever occupy the place where Open appears.
+var _lake_slot: HBoxContainer
 var _busy: bool = false
-## The gift list is open in place of the talk's choices.
-var _picking_gift: bool = false
-var _picking_show: bool = false
+const MORE: String = "More..."
+const GIFT: String = "Give a gift"
+const SHOW: String = "Show them something"
+const BED: String = "Buy bedding"
+const BACK: String = "Back"
+## Each entry is the button that opened a page. More can also extend a long gift list.
+var _path: Array[String] = []
+var _picking_gift: bool:
+	get: return GIFT in _path
+var _picking_show: bool:
+	get: return SHOW in _path
 var _reading: bool = false
 var _answer: Label
-var _show_focus: String = ""
+var _return_to: String = ""
 var _pushed: Dictionary[int, int] = {}
-const SHOW: String = "Show them something"
-const BACK: String = "Never mind"
-## The next refresh puts the focus on its first button: the rows are other ones now.
-var _focus_first: bool = false
 var _seen_offer: String = ""
 var _seen_day: int = -1
 var _drawn_day: int = -1
@@ -123,7 +126,14 @@ func _ready() -> void:
 	_rows.add_theme_constant_override(&"separation", 8)
 	scroll.add_child(_rows)
 	_close_button = _button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
-	column.add_child(_close_button)
+	var footer := HBoxContainer.new()
+	column.add_child(footer)
+	if npc_id == PuckerCase.NPC:
+		_lake_slot = HBoxContainer.new()
+		_lake_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		footer.add_child(_lake_slot)
+	_close_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(_close_button)
 	_face_in_dome = npc_id == "lin" and GameState.beside_in_dome(npc_id, GameState.local_player_id)
 	get_viewport().size_changed.connect(_fit)
 	GameState.farm_loaded.connect(close)
@@ -150,6 +160,7 @@ func _ready() -> void:
 		_opened = Time.get_ticks_msec()
 		CoopSession.lost.connect(close)
 		_open_hold()
+	_hold_sticks()
 	_begin_talk()
 
 
@@ -358,37 +369,41 @@ func _draw_gifts(gifts: Array[Dictionary]) -> void:
 		var known: String = NpcMoods.gift_known(GameState, npc_id, item["id"], GameState.local_player_id)
 		if known != "":
 			line += " (%s)" % { "liked": "they liked this", "neutral": "they were polite about this", "disliked": "they did not like this" }[known]
-		_add_choice(line, _give.bind(item["id"]), NpcMoods.gift_reply(npc_id, item["id"]))
-		_choices[-1].set_meta(&"item", item["id"])
-	_add_action("Keep it all", _show_gifts.bind(false))
+		_add_action(line, _give.bind(item["id"]), NpcMoods.gift_reply(npc_id, item["id"]))
+		_stops[-1].set_meta(&"item", item["id"])
 
 
-func _show_gifts(open: bool) -> String:
-	_picking_gift = open
-	_focus_first = true
+func _turn(page: String) -> String:
+	_hold_sticks()
+	if page == BACK:
+		_return_to = _path.pop_back()
+	else:
+		_path.append(page)
+		# Show opens on Back so a second press cannot spend today's turn.
+		_return_to = BACK if page == SHOW else "first"
 	return ""
 
 
-func _pick_show(open: bool) -> String:
-	if open and not _picking_show:
-		_hold_sticks()
-	_picking_show = open
-	_show_focus = BACK if open else SHOW
-	return ""
+func _draw_bedding() -> void:
+	_label(BED, SkillsUI.TEAL, 24)
+	for row: Dictionary in Substrates.all():
+		var id: String = row["id"]
+		_label("%s. %s likes it. You have %d." % [row.name, Substrates.species_name(row.likes), GameState.substrate_stock.get(id, 0)], SkillsUI.TEXT, 22)
+		_add_action("%s (%s CR)" % [row.name, SP811.integer(int(row.price))],
+			FarmCommands.request.bind(&"buy_substrate", [id]), "Weighed twice. You do the spreading.")
 
 
 func _draw_show(items: Dictionary, own: Dictionary) -> void:
 	_label("Show a page. You aren't giving anything away.", SkillsUI.TEAL, 22)
 	for key: String in items:
-		_add_choice(items[key], _show_page.bind(key), ShowAndTell.reply(npc_id, key, own))
-		_choices[-1].set_meta(&"item", key)
-	_add_action(BACK, _pick_show.bind(false))
+		_add_action(items[key], _show_page.bind(key), ShowAndTell.reply(npc_id, key, own))
+		_stops[-1].set_meta(&"item", key)
 
 
 func _show_page(key: String) -> String:
 	var issue: String = await FarmCommands.request(&"npc_show", [npc_id, key])
 	if issue == "" and not _closing and is_inside_tree():
-		_picking_show = false
+		_path.clear()
 		_reading = true
 	return issue
 
@@ -400,7 +415,7 @@ func _ask_hullabaloo(speaker: String) -> String:
 func _give(item_id: String) -> String:
 	var problem: String = await FarmCommands.request(&"npc_gift", [npc_id, item_id])
 	if problem == "" and not _closing and is_inside_tree():
-		_picking_gift = false
+		_path.clear()
 		# A second press must not answer whatever the talk goes on with.
 		if not PlaytestNotes.is_open():
 			_close_button.grab_focus()
@@ -414,11 +429,10 @@ func _refresh() -> void:
 	var focus_index: int = _stops.find(focused) if focused is Button else -1
 	var on_item: String = focused.get_meta(&"item", "") if focus_index >= 0 else ""
 	var on_stop: String = focused.get_meta(&"stop", "") if focus_index >= 0 else ""
-	var had_open: bool = _open_button != null
-	_open_button = null
-	if _lake_label != null:
-		_lake_label_h = maxf(_lake_label_h, _lake_label.size.y)
-		_lake_label = null
+	if _open_button != null:
+		_lake_slot.remove_child(_open_button)
+		_open_button.queue_free()
+		_open_button = null
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -427,7 +441,7 @@ func _refresh() -> void:
 	var who: String = GameState.local_player_id
 	var day: int = GameClock.get_day_index()
 	if _picking_show and day != _drawn_day:
-		_pick_show(false)
+		_path.clear()
 	_drawn_day = day
 	# She has left the dome: the talk ends with her line, and stays ended.
 	_left_dome = _left_dome or _has_left()
@@ -436,11 +450,9 @@ func _refresh() -> void:
 		_left_dome = true
 	if _left_dome:
 		_release()
-		_picking_show = false
-		if _picking_gift:
-			_picking_gift = false
-			if _reply == "":
-				_reply = GIFT_KEPT_LINE
+		if _picking_gift and _reply == "":
+			_reply = GIFT_KEPT_LINE
+		_path.clear()
 		_label(_character["name"], SkillsUI.TEAL, 32)
 		_label(_reply, SkillsUI.TEXT, 22)
 		_label(TIME_UP_LINE if _time_up else leaving_line(), SkillsUI.TEXT, 24)
@@ -462,7 +474,6 @@ func _refresh() -> void:
 	_has_story = false
 	if npc_id == PuckerCase.NPC:  # The day she is met she says who she is; after that, how the lake is.
 		_story(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), 24, _met_now or PuckerCase.job_line(GameState) != "")
-		_lake_label = _rows.get_child(-1) as Label
 	if npc_id in ElevatorTalk.PLACES:
 		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), 24, int(GameState.elevator_state.get("tea_day", 0)) == 0)
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
@@ -497,52 +508,55 @@ func _refresh() -> void:
 		_answer.focus_mode = Control.FOCUS_ALL
 	var pages: Dictionary = ShowAndTell.choices(GameState, npc_id, who) if _picking_show else {}
 	if _picking_show and pages.is_empty():
-		_pick_show(false)
+		_path.clear()
 	var gifts: Array[Dictionary] = _gifts()
 	if _picking_gift and gifts.is_empty():
-		_show_gifts(false)
-	var offer: Dictionary = {} if _picking_gift or _picking_show else GameState.npc_mood_quest(npc_id, GameState.local_player_id)
+		_path.clear()
+	var offer: Dictionary = {}
 	if _picking_gift:
 		_draw_gifts(gifts)
 	elif _picking_show:
 		_draw_show(pages, bond)
+	elif BED in _path:
+		_draw_bedding()
 	else:
+		offer = GameState.npc_mood_quest(npc_id, who)
 		_draw_talk(offer, gifts, mood, who)
+	if not _paginate():
+		_path.clear()
+		_return_to = ""
+		_refresh()
+		return
 	_stops.append(_close_button)
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button
-	if _focus_first and not _busy:
-		_focus_first = false
-		focused = null
-		focus_index = 0
-	elif _show_focus != "" and not _busy:
-		# A second press may back out or reopen the list, never spend the turn.
-		focused = null
-		focus_index = _index_of_stop(_show_focus, false, -1)
-		_show_focus = ""
-	elif (_picking_gift or _picking_show) and on_item != "":
-		# A friend may have emptied the bin meanwhile: stay on the same thing, or on keeping it all.
-		focus_index = _choices.size()
-		for index: int in _choices.size():
-			if _choices[index].get_meta(&"item", "") == on_item:
-				focus_index = index
-	elif _picking_show and on_stop == BACK:
-		focus_index = _choices.size()
-	elif _open_button != null:
-		focus_index = _index_of_stop(on_stop, had_open, focus_index)
-	var target: Button = _close_button if focused == _close_button or _busy else _stops[clampi(focus_index, 0, _stops.size() - 1)]
-	if target == _open_button and on_stop != target.get_meta(&"stop"):
-		target = _close_button
+	var target: Button = _close_button
+	if not _busy:
+		if _return_to != "":
+			focus_index = _index_of_stop(_return_to, 0)
+			_return_to = ""
+		elif on_item != "":
+			focus_index = _choices.size()
+			for index: int in _choices.size():
+				if _choices[index].get_meta(&"item", "") == on_item:
+					focus_index = index
+		elif focused == _close_button:
+			focus_index = _stops.size() - 1
+		elif on_stop != "" or _open_button != null:
+			focus_index = _index_of_stop(on_stop, _stops.size() - 1)
+		target = _stops[clampi(focus_index, 0, _stops.size() - 1)]
+		if target == _open_button and on_stop != target.get_meta(&"stop"):
+			target = _close_button
 	if not PlaytestNotes.is_open():
 		if _reading and _answer != null:
 			# Keep the answer in view and a second press away from the offer and Close.
 			PadPlace._take(_rows, _answer, false)
-		elif _picking_show or target.text == SHOW:
+		elif _picking_show or target.get_meta(&"stop", "") == SHOW:
 			# Follow the new row once the scroll container knows its height.
 			PadPlace._take(_rows, target, false)
 		else:
 			target.grab_focus()
-	var offer_id: String = offer.get("id", "")
+	var offer_id: String = offer.get("id", "") if _path.is_empty() else ""
 	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
 		_seen_offer = offer_id
 		_seen_day = day
@@ -553,11 +567,11 @@ func _refresh() -> void:
 
 ## Find a button by its text even if the rows above it changed.
 ## A talk that starts, or gains Open while that button goes, has it on Close.
-func _index_of_stop(on_stop: String, had_open: bool, focus_index: int) -> int:
+func _index_of_stop(on_stop: String, focus_index: int) -> int:
 	for index: int in _stops.size():
 		if on_stop != "" and _stops[index].get_meta(&"stop", "") == on_stop:
 			return index
-	return focus_index if had_open and focus_index >= 0 else _stops.size() - 1
+	return focus_index
 
 
 ## The quest offer, the choices, the gift button and what they sell.
@@ -584,35 +598,30 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "refuge" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_DROP):
 		var other: String = "cove" if GameState.pucker_refuge == "drip" else "drip"
 		_add_action(PuckerCase.line("talk_move_" + other), _pucker_do.bind("refuge", other), PuckerCase.line("say_moved_" + other))
+	if npc_id == DownstreamCase.NPC:
+		for topic: Dictionary in DownstreamCase.topics(GameState, who):
+			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
 	if not offer.is_empty():
 		_label(str(offer["title"]), SkillsUI.TEAL, 22)
 		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
 		_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 18)
 		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
 		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
-	if npc_id == DownstreamCase.NPC:
-		for topic: Dictionary in DownstreamCase.topics(GameState, who):
-			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
+	var talk_count: int = 0
 	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
-		if _choices.size() >= (3 if gifts.is_empty() else 2):
+		if talk_count >= (3 if gifts.is_empty() else 2):
 			break
+		talk_count += 1
 		var replies: Dictionary = choice["replies"]
-		_add_choice(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]]))
+		_add_action(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]]))
 	if not gifts.is_empty():
-		_add_choice("Give a gift", _show_gifts.bind(true), "")
-	if npc_id == "lin":
-		for row: Dictionary in Substrates.all():
-			var id: String = row["id"]
-			_add_action("Buy %s (%s CR) - %s likes it. You have %d." % [row["name"].to_lower(), SP811.integer(int(row["price"])),
-				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
-				FarmCommands.request.bind(&"buy_substrate", [id]), "Weighed twice. You do the spreading.")
-	# Outside the numbered choices, so even a full talk keeps every topic.
+		_add_action(GIFT, _turn.bind(GIFT))
 	if ShowAndTell.available(GameState, npc_id, who):
-		_add_action(SHOW, _pick_show.bind(true))
-	# After everything else, and nothing above it moves up: a click meant for a choice can't open the lake.
+		_add_action(SHOW, _turn.bind(SHOW))
+	if npc_id == "lin":
+		_add_action(BED, _turn.bind(BED))
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
 		_offered_open = true
-		_lake_label.custom_minimum_size.y = _lake_label_h
 		_open_button = _add_action(PuckerCase.line("talk_open"), _pucker_do.bind("open", ""), PuckerCase.line("done_q7"))
 
 
@@ -659,14 +668,60 @@ func _record_offer() -> void:
 func _add_action(line: String, ask: Callable, reply: String = "") -> Button:
 	var button: Button = _button(line, _act.bind(ask, reply))
 	button.set_meta(&"stop", line)
-	_rows.add_child(button)
 	_stops.append(button)
 	return button
 
 
-func _add_choice(line: String, ask: Callable, reply: String) -> void:
-	_choices.append(_add_action("%d. %s" % [_choices.size() + 1, line], ask, reply))
-	_choices[-1].set_meta(&"stop", line)  # Its number may change.
+## Lay out only the current slice. Reserve a place for Open before splitting the list.
+func _paginate() -> bool:
+	var items: Array[Button] = _stops
+	_stops = []
+	if _open_button != null:
+		items.erase(_open_button)
+	var sub: bool = _picking_gift or _picking_show or BED in _path
+	var depth: int = 0
+	for page: String in _path:
+		depth = depth + 1 if page == MORE else 0
+	var start: int = 0
+	var limit: int = 6 if sub else 4 - int(_open_button != null)
+	for level: int in depth:
+		if items.size() - start <= limit:
+			start = items.size()
+			break
+		start += limit - 1
+		limit = 6
+	var more: bool = items.size() - start > limit
+	for i: int in items.size():
+		if i >= start and i < start + limit - int(more):
+			_stops.append(items[i])
+		else:
+			items[i].free()
+	if _open_button != null:
+		if _path.is_empty():
+			_stops.append(_open_button)
+		else:
+			_open_button.free()
+			_open_button = null
+	if _stops.is_empty() and not _path.is_empty():
+		return false
+	if more:
+		_add_action(MORE, _turn.bind(MORE))
+	_choices.assign(_stops)
+	if not _path.is_empty():
+		_add_action(BACK, _turn.bind(BACK))
+	for i: int in _stops.size():
+		var button: Button = _stops[i]
+		if i < mini(4, _choices.size()):
+			button.text = "%d. %s" % [i + 1, button.text]
+		if button == _open_button:
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_lake_slot.add_child(button)
+		else:
+			_rows.add_child(button)
+	if _open_button != null:
+		_stops.erase(_open_button)
+		_stops.append(_open_button)  # Always one step up from Close.
+	return true
 
 
 func _act(ask: Callable, reply: String) -> void:
@@ -701,12 +756,8 @@ func _input(event: InputEvent) -> void:
 	if _closing:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
-		if _picking_show and not _busy:
-			_pick_show(false)
-			_refresh()
-		elif _picking_gift and not _busy:
-			_show_gifts(false)
-			_refresh()
+		if not _path.is_empty():
+			_act(_turn.bind(BACK), "")
 		else:
 			close()
 		return
@@ -714,10 +765,10 @@ func _input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo:
 		var code: int = key.keycode if key.keycode != 0 else key.physical_keycode
 		var index: int = code - KEY_1
-		if index >= 0 and index < mini(_choices.size(), 9) and not _busy:
+		if index >= 0 and index < mini(_choices.size(), 4) and not _busy:
 			_choices[index].pressed.emit()
 			return
-	if event is InputEventJoypadMotion and _picking_show and not _fresh_push(event as InputEventJoypadMotion):
+	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
 		return
 	var direction: int = 0
 	if event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
@@ -732,7 +783,7 @@ func _input(event: InputEvent) -> void:
 		(focused as Button).pressed.emit()
 
 
-## A stick sends many events for one push. In the show list only the first one moves the focus.
+## A stick sends many events for one push. Only the first one moves the focus.
 func _fresh_push(motion: InputEventJoypadMotion) -> bool:
 	var stick: int = _stick_key(motion.device, motion.axis)
 	var held: int = _pushed.get(stick, 0)

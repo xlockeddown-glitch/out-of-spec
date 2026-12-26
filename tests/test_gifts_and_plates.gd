@@ -186,6 +186,8 @@ func _check_list() -> String:
 	tree.root.add_child(holder)
 	ConversationUI.open_for(holder, "bram")
 	var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	if not _buttons(screen, "More...").is_empty():
+		_buttons(screen, "More...")[0].pressed.emit()
 	var open: Array[Button] = _buttons(screen, "Give a gift")
 	if open.size() != 1:
 		holder.free()
@@ -211,7 +213,7 @@ func _check_list() -> String:
 		var pods: Dictionary = GameState.harvest_bin.pop_front()
 		screen._refresh()
 		var on: Button = tree.root.gui_get_focus_owner() as Button
-		if on == null or on.text != "Keep it all":
+		if on == null or on.text != "Back":
 			problems.append("The pad slid onto another gift: %s" % (on.text if on != null else "nothing"))
 		screen._choices[-1].grab_focus()
 		GameState.harvest_bin.push_front(pods)
@@ -233,6 +235,8 @@ func _check_list() -> String:
 	# The next day the list knows how the lensberry went, and a dish can be given.
 	NpcMoods.bond(GameState, "bram", me, true)["fired"]["gift"] = GameClock.get_day_index() - 1
 	screen._refresh()
+	if not _buttons(screen, "More...").is_empty():
+		_buttons(screen, "More...")[0].pressed.emit()
 	_buttons(screen, "Give a gift")[0].pressed.emit()
 	for button: Button in screen._choices:
 		if button.text.contains("(") != button.text.contains("Lensberry"):

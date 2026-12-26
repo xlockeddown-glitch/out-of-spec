@@ -152,7 +152,7 @@ func test_end_skip_and_replay_change_no_saved_byte() -> String:
 					talk.free()
 					return "The talk after opening day can still open the lake, or has no focus."
 				for button: Button in talk._stops:
-					if button.text == "Tell me about opening day":
+					if button.get_meta(&"stop", "") == "Tell me about opening day":
 						button.pressed.emit()
 						pressed = true
 						break

@@ -712,7 +712,8 @@ func test_the_limit_has_words_for_everybody() -> String:
 			var screen: ConversationUI = _open(holder, id)
 			if screen == null or GameState._talks.is_empty():
 				return "No hold on %s." % id
-			screen._picking_gift = id == "bram"
+			if id == "bram":
+				screen._turn(ConversationUI.GIFT)
 			screen._reply = ""
 			screen._busy = true
 			_screen_ms(screen, GameState.TALK_LIMIT_MS)

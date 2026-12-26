@@ -1179,6 +1179,7 @@ func test_open_appears_without_taking_a_choices_place() -> String:
 		_open_opening_quest()
 		GameState.talk_to_npc(PuckerCase.NPC)
 		var text_size: float = GameSettings.text_size()
+		GameState.dome_species_id = &""  # Keep all three questions beside Open.
 		for size: float in [1.0, 1.25]:
 			GameSettings.set_text_size(size)
 			for at: int in 3:
@@ -1214,7 +1215,7 @@ func test_open_appears_without_taking_a_choices_place() -> String:
 		GameState.harvest_bin.append({"crop_id": "biscuit_reed", "in_spec": true})
 		GameState.pucker_changed.emit()
 		await _frames(4)
-		if _talk_button(talk, "talk_open") == null or talk._choices.size() != 3 or not "gift" in talk._choices[2].text or not talk._close_button.has_focus():
+		if _talk_button(talk, "talk_open") == null or talk._choices.size() != 4 or not "gift" in talk._choices[2].text or not talk._close_button.has_focus():
 			_problems.append("With its choice gone the focus should go to Close.")
 		GameState.harvest_bin.assign(bin)
 		talk.free())
@@ -1235,7 +1236,7 @@ func test_odiles_talk_leads_to_it() -> String:
 		await _frames(4)
 		var button: Button = null
 		for stop: Button in talk._stops:
-			if stop.text == PuckerCase.line("talk_meter"):
+			if stop.get_meta(&"stop", "") == PuckerCase.line("talk_meter"):
 				button = stop
 		if button == null:
 			_problems.append("Odile's talk should offer the meter.")
@@ -1255,7 +1256,7 @@ func test_odiles_talk_leads_to_it() -> String:
 
 func _talk_button(talk: ConversationUI, words: String) -> Button:
 	for stop: Button in talk._stops:
-		if stop.text == PuckerCase.line(words):
+		if stop.get_meta(&"stop", "") == PuckerCase.line(words):
 			return stop
 	return null
 
