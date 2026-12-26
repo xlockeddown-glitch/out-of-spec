@@ -135,8 +135,10 @@ func follow(target: Node3D, area: WalkArea, delta: float) -> void:
 			if absf(angle_difference(rotation.y, yaw)) < 0.0001:
 				var step := path.length() * (1.0 - exp(-FOLLOW_RATE * delta))
 				if paws.kind == "rabbit":
-					step = paws.bound(delta, step, path.length(), true)
+					step = paws.chase(delta, path.length())
 				global_position = previous.lerp(at, step / path.length())
+		# Height follows even while the feet are still or turning.
+		global_position.y = lerpf(previous.y, at.y, 1.0 - exp(-FOLLOW_RATE * delta))
 	else:
 		global_position = previous.lerp(at, 1.0 - exp(-FOLLOW_RATE * delta))
 	if area == null:

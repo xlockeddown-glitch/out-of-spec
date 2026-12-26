@@ -539,7 +539,18 @@ func test_it_breathes_unless_effects_are_reduced() -> String:
 		if (bed.get_child(0) as Node3D).scale != Vector3.ONE:
 			return "With reduced effects it lies still."
 		GameSettings.set_reduced_effects(false)
+		var held: bool = GameClock.paused
+		var pace: float = GameClock.seconds_per_day
+		GameClock.seconds_per_day = GameClock.DEFAULT_SECONDS_PER_DAY
+		GameClock.paused = true
 		bed._clock_s = 0.0
 		bed._process(PetsAtHome.BREATH_S * 0.25)
+		var frozen: float = (bed.get_child(0) as Node3D).scale.y
+		GameClock.paused = false
+		bed._process(PetsAtHome.BREATH_S * 0.25)
 		var up: float = (bed.get_child(0) as Node3D).scale.y
+		GameClock.paused = held
+		GameClock.seconds_per_day = pace
+		if frozen != 1.0:
+			return "With the clock paused it lies still."
 		return "" if is_equal_approx(up, 1.0 + PetsAtHome.BREATH) else "A breath lifts its back: %.3f." % up)

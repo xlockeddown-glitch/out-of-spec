@@ -4,6 +4,13 @@ extends Node3D
 const Art := preload("res://scripts/world/meeting_models.gd")
 const FIT: Dictionary[String, float] = {"hen": 0.77, "goat": 0.95, "rabbit": 0.69}
 const SIZES: Array[float] = [1.0, 0.91, 1.07, 0.97]
+# [PLACEHOLDER] A companion's bounds: speed per metre behind, its limits (m/s) and the time in the air.
+const CHASE_RATE := 5.0
+const CHASE_MIN_MPS := 2.6
+const CHASE_MAX_MPS := 14.0
+const CHASE_AIR_S := 0.2
+# How long a whole hop takes on the spot, when a turn or a stop interrupts a bound.
+const TURN_HOP_S := 0.2
 
 var kind: String
 var body: MeshInstance3D
@@ -20,6 +27,7 @@ var _travel: float
 var _settle: float
 var _landing: float
 var _rest: float
+var _pace: float
 var _attention: float
 var _fold: float
 
@@ -57,6 +65,7 @@ func reset() -> void:
 	_travel = 0
 	_landing = 0
 	_rest = 0
+	_pace = 0
 	_attention = 0
 	joy = 0
 	position.y = 0
@@ -86,16 +95,26 @@ func bounding() -> bool:
 
 
 # Shorten the last bound so the rabbit lands before it stops.
-func bound(delta: float, step: float, left: float, fleeing: bool) -> float:
+func bound(step: float, left: float, fleeing: bool) -> float:
+	return _leap(step * 1.45, left, 9.0 * scale.x, 0.065 if fleeing else 0.19)
+
+
+## A companion's bound. The further behind it is, the longer and faster the bound and the shorter the rest.
+func chase(delta: float, left: float) -> float:
+	if _landing == 0:
+		_pace = clampf(left * CHASE_RATE, CHASE_MIN_MPS, CHASE_MAX_MPS)
+	return _leap(_pace * delta, left, maxf(9.0 * scale.x, _pace * CHASE_AIR_S), 0.065 / maxf(1, left))
+
+
+func _leap(step: float, left: float, length: float, rest: float) -> float:
 	if _rest > 0:
-		_rest -= delta
 		return 0
 	if _landing == 0:
-		_landing = minf(left, 9.0 * scale.x)
-	var distance := minf(_landing - _travel, minf(left, step * 1.45))
+		_landing = minf(left, length)
+	var distance := minf(_landing - _travel, minf(left, step))
 	_travel += distance
 	if _travel >= _landing - 0.00001:
-		_rest = 0.065 if fleeing else 0.19
+		_rest = rest
 	return distance
 
 
@@ -107,11 +126,15 @@ func advance(delta: float, meters: float, look: float = 0, nearby: bool = false)
 	var hop := 0.0
 	var beat := 0.0
 	if rabbit:
-		if walking and _landing > 0:
+		if not walking:
+			_rest = maxf(0, _rest - delta)
+			# Come down from an interrupted bound on the spot, at an even pace.
+			_travel = minf(_travel + _landing * delta / TURN_HOP_S, _landing)
+			if _travel >= _landing - 0.00001:
+				_landing = 0
+				_travel = 0
+		if _landing > 0:
 			hop = sin(PI * _travel / _landing)
-		else:
-			_landing = 0
-			_travel = 0
 		for i: int in feet.size():
 			var tuck := 0.72 if stance[i].z < 0 else -1.05
 			feet[i].position = stance[i] + Vector3(0, 0.75, tuck) * hop

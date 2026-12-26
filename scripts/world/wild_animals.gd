@@ -26,7 +26,11 @@ const VERB_FIND: String = "Pick up find"
 const INTERACT_REACH_M: float = 3.5
 const HOME_RADIUS_M: float = 3.5
 const SHY_RADIUS_M: float = 5.0
+## A fleeing animal calms down only this far away, so it can't dither at the shy radius.
+const CALM_RADIUS_M: float = 6.0
 const FLEE_LIMIT_M: float = 5.5
+## Within this far of the home circle's edge a fleeing animal turns to run along it.
+const EDGE_EASE_M: float = 1.5
 const FIND_LINGER_RADIUS_M: float = 1.2
 const WANDER_SPEED_MPS: float = 0.7
 const FLEE_SPEED_MPS: float = 1.8
@@ -93,6 +97,7 @@ func _build_groups() -> void:
 				"node": animal_node, "visual": visual,
 				"target": Vector2(ax, az),
 				"pause_s": _rng.randf_range(0.5, PAUSE_MAX_S),
+				"fleeing": false, "side": 1.0,
 			})
 
 		_groups[group_id] = {
@@ -326,10 +331,14 @@ func _process(delta: float) -> void:
 	var night := is_night()
 	if night != _asleep:
 		_sleep(night)
-	if night or GameClock.paused or GameClock.seconds_per_day <= 0 or not is_visible_in_tree():
+	if night:
 		return
 	var standing: Variant = GameState.standing_at(GameState.local_player_id)
-	if not standing is Vector3:
+	if not is_visible_in_tree() or not standing is Vector3:
+		for g: Dictionary in _groups.values():
+			_miss_hop(g)
+		return
+	if GameClock.paused or GameClock.seconds_per_day <= 0:
 		return
 	var camera := get_viewport().get_camera_3d()
 	var player_pos: Vector3 = standing
@@ -339,6 +348,7 @@ func _process(delta: float) -> void:
 	for group_id: String in _groups:
 		var g: Dictionary = _groups[group_id]
 		if player_pos.distance_squared_to(g.spot_pos) > 42 * 42:
+			_miss_hop(g)
 			continue
 		var spot_xz := Vector2((g["spot_pos"] as Vector3).x, (g["spot_pos"] as Vector3).z)
 		var find_xz := Vector2((g["find_pos"] as Vector3).x, (g["find_pos"] as Vector3).z)
@@ -348,38 +358,38 @@ func _process(delta: float) -> void:
 		for entry: Dictionary in g["animals"]:
 			var node := entry["node"] as Node3D
 			if not node.is_visible_in_tree() or (camera != null and not camera.is_position_in_frustum(node.global_position + Vector3.UP * 0.5)):
+				entry.visual.joy = 0
 				continue
 			var pos := Vector2(node.position.x, node.position.z)
 			var move := Vector2.ZERO
 
-			var fleeing := shy and pos.distance_to(player_xz) < SHY_RADIUS_M
+			var was_fleeing: bool = entry.fleeing
+			var fleeing := shy and pos.distance_to(player_xz) < (CALM_RADIUS_M if was_fleeing else SHY_RADIUS_M)
+			entry.fleeing = fleeing
 			if fleeing:
-				var away: Vector2 = pos - player_xz
-				if away.length_squared() < 0.001:
-					away = Vector2.RIGHT
-				# Stop where this ray meets the home circle. Clamping a step sideways can turn the animal back.
-				var direction := away.normalized()
-				var offset := pos - spot_xz
-				var across := offset.cross(direction)
-				var reach := sqrt(maxf(0, FLEE_LIMIT_M * FLEE_LIMIT_M - across * across))
-				move = direction * maxf(0, reach - offset.dot(direction))
+				move = _flee(entry, pos - spot_xz, player_xz - spot_xz)
 			else:
 				var anchor: Vector2 = find_xz if has_find else spot_xz
 				var radius: float = FIND_LINGER_RADIUS_M if has_find else HOME_RADIUS_M
-				var target: Vector2 = entry["target"]
-				if target.distance_to(anchor) > radius + 0.25:
-					target = _pick_target(anchor, radius)
-					entry["target"] = target
-				var to_target: Vector2 = target - pos
-				if to_target.length() <= 0.15 and not entry.visual.bounding():
+				# A shy animal stands and waits rather than walk back toward the player.
+				if was_fleeing or (shy and _in_the_way(pos, entry.target, player_xz)):
+					entry.target = pos
+					entry.pause_s = _rng.randf_range(0.5, PAUSE_MIN_S)
+				var target: Vector2 = entry.target
+				var waiting := pos.distance_to(target) <= 0.15
+				if target.distance_to(anchor) > radius + 0.25 and not (shy and waiting):
+					target = _pick_target(pos, anchor, radius, shy, player_xz)
+					entry.target = target
+					waiting = pos.distance_to(target) <= 0.15
+				if waiting and not entry.visual.bounding():
 					var pause: float = float(entry["pause_s"]) - delta
 					if pause <= 0.0:
-						entry["target"] = _pick_target(anchor, radius)
+						entry["target"] = _pick_target(pos, anchor, radius, shy, player_xz)
 						entry["pause_s"] = _rng.randf_range(PAUSE_MIN_S, PAUSE_MAX_S)
 					else:
 						entry["pause_s"] = pause
 				else:
-					move = to_target
+					move = target - pos
 
 			_walk(entry, move, fleeing, delta, Vector2.INF if shy else player_xz - pos)
 
@@ -396,7 +406,7 @@ func _walk(entry: Dictionary, move: Vector2, fleeing: bool, delta: float, friend
 			var step := (FLEE_SPEED_MPS if fleeing else WANDER_SPEED_MPS) * delta
 			distance = minf(move.length(), step)
 			if visual.kind == "rabbit":
-				distance = visual.bound(delta, step, move.length(), fleeing)
+				distance = visual.bound(step, move.length(), fleeing)
 			var pos := Vector2(node.position.x, node.position.z) + move.normalized() * distance
 			node.position = Vector3(pos.x, Terrain.height(pos, GameState.dug), pos.y)
 	var near := friend.length_squared() < SHY_RADIUS_M * SHY_RADIUS_M
@@ -405,7 +415,47 @@ func _walk(entry: Dictionary, move: Vector2, fleeing: bool, delta: float, friend
 	visual.ground(node.position)
 
 
-func _pick_target(center: Vector2, radius: float) -> Vector2:
-	var angle: float = _rng.randf_range(0.0, TAU)
-	var dist: float = sqrt(_rng.randf()) * radius
-	return center + Vector2(cos(angle), sin(angle)) * dist
+## Forget a feed hop nobody saw, so it can't play late.
+func _miss_hop(group: Dictionary) -> void:
+	for entry: Dictionary in group.animals:
+		entry.visual.joy = 0
+
+
+## Where a fleeing animal runs next, seen from the middle of its home circle: straight away from
+## the player, then along the edge to the far side. It never leaves the circle.
+func _flee(entry: Dictionary, at: Vector2, player: Vector2) -> Vector2:
+	var away := (at - player).normalized()
+	if away == Vector2.ZERO:
+		away = Vector2.RIGHT
+	var room := _room(at, away)
+	var turn := player.angle_to(at)
+	# Straight in front of the player either way round will do: keep the last one.
+	if absf(turn) > 0.1:
+		entry.side = signf(turn)
+	# On the far side, or with the player in the middle, no other spot is better.
+	if absf(turn) < 2.9 and player.length() > 0.5:
+		var ahead := Vector2.from_angle(at.angle() + float(entry.side) * 0.3) * FLEE_LIMIT_M
+		away = away.lerp((ahead - at).normalized(), clampf(1 - room / EDGE_EASE_M, 0, 1)).normalized()
+		room = _room(at, away)
+	return away * room if room > 0.15 else Vector2.ZERO
+
+
+## How far it is to the edge of the home circle this way.
+func _room(at: Vector2, way: Vector2) -> float:
+	var across := at.cross(way)
+	return maxf(0, sqrt(maxf(0, FLEE_LIMIT_M * FLEE_LIMIT_M - across * across)) - at.dot(way))
+
+
+func _in_the_way(from: Vector2, to: Vector2, player: Vector2) -> bool:
+	return Geometry2D.get_closest_point_to_segment(player, from, to).distance_to(player) < SHY_RADIUS_M
+
+
+## A shy animal only picks a spot it can reach without scaring itself, or stays where it is.
+func _pick_target(from: Vector2, center: Vector2, radius: float, shy: bool, player: Vector2) -> Vector2:
+	for attempt: int in 8:
+		var angle: float = _rng.randf_range(0.0, TAU)
+		var dist: float = sqrt(_rng.randf()) * radius
+		var target := center + Vector2(cos(angle), sin(angle)) * dist
+		if not shy or not _in_the_way(from, target, player):
+			return target
+	return from
