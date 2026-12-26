@@ -33,7 +33,7 @@ static func place_for_action(action: StringName) -> String:
 			return CoopWatch.BENCH
 		&"slot_spool_into_relay":
 			return CoopWatch.RELAY
-		&"service_wheels":
+		&"service_wheels", &"setup_robot":
 			return CoopWatch.BRAM_BAY
 		&"build_block_stack", &"setup_tractor":
 			return CoopWatch.ROVER

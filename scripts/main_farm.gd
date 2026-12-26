@@ -616,6 +616,8 @@ func _ready() -> void:
 	landing.terminal_click.clicked.connect(_open_shuttle_terminal)
 	landing.terminal_click.verb = VERB_TERMINAL
 	_robots_ui = RobotsUI.new()
+	_robots_ui.play_setup = _play_joint_setup
+	_robots_ui.stopped = _rover.is_stopped
 	_hud.get_parent().add_child(_robots_ui)
 	var loom_robots := RobotsUI.new()
 	loom_robots.name = "LoomRobotsUI"
@@ -3923,6 +3925,21 @@ func _play_setup(game: SetTheZero) -> Array:
 	return [score, _round_helper]
 
 
+func _play_torque(game: TorqueToSpec, motion_seed: int, subject: String) -> int:
+	var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
+	return await _play_farm_minigame(
+		game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
+		func(seed_value: int) -> void: game.play(share, MinigameSettings.mode(), seed_value, subject),
+		func() -> bool: return _bram_bay.rover_inside)
+
+
+func _play_joint_setup(game: TorqueToSpec) -> Array:
+	var score: int = await _play_torque(game, Time.get_ticks_usec(), "The robot's joint bolts")
+	if not is_inside_tree() or not _bram_bay.rover_inside:
+		return []
+	return [score, _round_helper]
+
+
 ## Bram re-torques the wheel nuts: one press, and only when they are due. While
 ## this player has an open quest step that carries Torque to Spec, the player
 ## does the five nuts first; the service is the same whatever the score.
@@ -3950,11 +3967,7 @@ func _try_wheel_service() -> void:
 			_hud.get_parent().add_child(_torque_game)
 		# The clock is in the seed: the next service's nuts do not click the same.
 		var motion_seed: int = hash([roundi(GameState.wheel_meters), Time.get_ticks_usec()])
-		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
-		var score: int = await _play_farm_minigame(
-			_torque_game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
-			func(seed_value: int) -> void: _torque_game.play(share, MinigameSettings.mode(), seed_value, "The rover's wheel nuts"),
-			func() -> bool: return _bram_bay.rover_inside)
+		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts")
 		if not is_inside_tree():
 			return
 		# The rover's controls were held, but the game may have run a long while

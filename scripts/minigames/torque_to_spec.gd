@@ -101,6 +101,9 @@ var _hold_s: float = 0.0
 ## Each done nut's closeness, in the order tightened.
 var _closeness: Array[int] = []
 var _score: int = MinigameScore.SKIPPED
+## Set by a setup page before play(): what Esc/Skip does there. Empty in a real
+## service, where the usual hint and result text stand.
+var setup_hint: String = ""
 var _carry_s: float = 0.0
 var _last_usec: int = 0
 
@@ -191,6 +194,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_torque = 0.0
 	_title_label.text = MinigameScore.practice_title(_base_title, practice)
 	_subject_label.text = subject
+	_skip_button.tooltip_text = MinigameScore.practice_hint(_skip_hint(), practice)
 	_hold_button.disabled = false
 	_begin(Stage.READY)
 	show()
@@ -327,6 +331,10 @@ func skip() -> void:
 		_finish(_score if _stage == Stage.RESULT else MinigameScore.SKIPPED)
 
 
+func _skip_hint() -> String:
+	return setup_hint if setup_hint != "" else SKIP_HINT
+
+
 func _begin(next: Stage) -> void:
 	_stage = next
 	_time = 0.0
@@ -337,16 +345,16 @@ func _begin(next: Stage) -> void:
 		Stage.READY:
 			_torque = 0.0
 			_stage_label.text = "NUT %d OF %d: PRESS AND HOLD" % [_nut + 1, NUTS]
-			_hint_label.text = "Star order: the marked nut is next. Hold while the torque climbs, let go at the click line.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
+			_hint_label.text = "Star order: the marked nut is next. Hold while the torque climbs, let go at the click line.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(_skip_hint(), practice), helper_name, practice)
 		Stage.CLIMB:
 			_stage_label.text = "NUT %d OF %d: LET GO AT THE CLICK" % [_nut + 1, NUTS]
-			_hint_label.text = "Let go at the click line.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
+			_hint_label.text = "Let go at the click line.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(_skip_hint(), practice), helper_name, practice)
 		Stage.SET:
 			_stage_label.text = "NUT %d OF %d: %s" % [_nut + 1, NUTS, _said()]
-			_hint_label.text = "Closeness %d of %d.\n%s" % [_closeness[-1], MinigameScore.MAX_SCORE, MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)]
+			_hint_label.text = "Closeness %d of %d.\n%s" % [_closeness[-1], MinigameScore.MAX_SCORE, MinigameHelper.with_hint(MinigameScore.practice_hint(_skip_hint(), practice), helper_name, practice)]
 		Stage.RESULT:
 			_stage_label.text = "FIVE NUTS TORQUED"
-			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.service_text(_score), practice)
+			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.setup_result_text(_score) if setup_hint != "" else MinigameScore.service_text(_score), practice)
 			_hold_button.disabled = true
 	_view.queue_redraw()
 

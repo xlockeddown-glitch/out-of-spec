@@ -11,6 +11,15 @@
       "Reference": "#E3AFFF",
       "Once-in-a-Sol": "#FFDA75"
     },
+    "robot_wear": {
+      "_note": "Sensor use per robot job as a share of normal wear [PLACEHOLDER].",
+      "Ungraded": 1.0,
+      "Standard": 1.0,
+      "Good": 0.97,
+      "Fine": 0.94,
+      "Reference": 0.9,
+      "Once-in-a-Sol": 0.85
+    },
     "tractor_fuel": {
       "_note": "Fuel per meter as a share of normal use [PLACEHOLDER].",
       "Ungraded": 1.0,

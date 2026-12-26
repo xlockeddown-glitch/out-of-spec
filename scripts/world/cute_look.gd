@@ -277,3 +277,44 @@ static func _nearby(scope: Node, type: String) -> Node:
 			break
 		scope = scope.get_parent()
 	return null
+
+
+## One enamel plate for wheels and joints. The studs count up from Good.
+static func add_grade_badge(parent: Node3D, grade: String, at: Vector3, turn: Vector3, size: float) -> void:
+	if grade in [MinigameScore.UNGRADED, MinigameScore.STANDARD_GRADE]:
+		return
+	var plate := MeshInstance3D.new()
+	plate.name = "GradeBadge"
+	plate.set_meta(&"grade", grade)
+	var face := CylinderMesh.new()
+	face.radial_segments = 12
+	face.rings = 0
+	face.top_radius = 0.19
+	face.bottom_radius = 0.21
+	face.height = 0.07
+	plate.mesh = face
+	var enamel := StandardMaterial3D.new()
+	enamel.albedo_color = MinigameScore.grade_color(grade)
+	plate.material_override = enamel
+	plate.position = at
+	plate.rotation = turn
+	plate.scale = Vector3.ONE * size
+	parent.add_child(plate)
+	var order: Array[String] = MinigameScore.grade_names()
+	var count: int = order.size() - order.find(grade)
+	var stud := CylinderMesh.new()
+	stud.radial_segments = 6
+	stud.rings = 0
+	stud.top_radius = 0.035
+	stud.bottom_radius = 0.045
+	stud.height = 0.035
+	var ink := StandardMaterial3D.new()
+	ink.albedo_color = ScopeTheme.SHADOW
+	stud.material = ink
+	for i: int in count:
+		var pin := MeshInstance3D.new()
+		pin.name = "Stud%d" % i
+		pin.mesh = stud
+		var offset: Vector3 = Vector3.ZERO if count == 1 else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / count) * 0.105
+		pin.position = offset + Vector3.UP * 0.045
+		plate.add_child(pin)
