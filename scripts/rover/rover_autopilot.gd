@@ -85,49 +85,170 @@ static func step_toward(current: Transform3D, target: Vector3, delta_s: float) -
 	return { "transform": Transform3D(Basis.looking_at(dir, Vector3.UP), next_origin), "arrived": false }
 
 
-## Use the pose as the cursor, so even a save halfway round the shed needs no extra state.
-## Approach from the north, clear the fuel stand, then line up with the deck.
+## Solids on the farm a tractor must not drive through: [centre, half size, turn] boxes and a round
+## one, as the ground plan (x, z) of scenes/main_farm.tscn. Bram's bay is a back and two sides, open
+## to the east; the fuel stand; the lab dome and the vestibule on its south-east side.
+## tests/test_rover_lanes.gd checks every shape in the scene lies inside these.
+const SOLID_BOXES: Array[Array] = [
+	[Vector2(13.8, -2.0), Vector2(0.3, 2.4), 0.0],
+	[Vector2(15.5, -4.1), Vector2(2.0, 0.3), 0.0],
+	[Vector2(15.5, 0.1), Vector2(2.0, 0.3), 0.0],
+	[Vector2(19.7, -5.1), Vector2(0.7, 0.4), 0.0],
+	[Vector2(22.035, 10.393), Vector2(1.7, 0.9), -PI * 0.25],
+]
+const DOME_AT := Vector2(18.5, 7.0)
+const DOME_R: float = 5.0
+## Room kept round a solid: Terrain.ROVER_REACH_M less a hair, so a turn on the spot never touches it.
+const CLEAR_M: float = 1.2
+## Room kept when an end is already within CLEAR_M of it: the tractor's half width and a hair.
+const SNUG_M: float = 0.85
+## Where the bay opens on to its apron: the one place a tractor lines up with the deck.
+const MOUTH := Vector2(19.0, -2.0)
+const _EDGE_M: float = 0.05
+const _HOPS: int = 12
+
+static var _raw: Array[PackedVector2Array] = []
+static var _snug: Array[PackedVector2Array] = []
+static var _grown: Array[PackedVector2Array] = []
+static var _nodes: PackedVector2Array = PackedVector2Array()
+static var _dist: PackedFloat64Array = PackedFloat64Array()
+
+
+## A convex outline, anticlockwise on the (x, z) plane: a box turned by `turn`, or a round solid
+## when `half.x < 0` (an octagon round it, `half.y` being the radius).
+static func _outline(centre: Vector2, half: Vector2, turn: float, grow: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if half.x < 0.0:
+		var apothem: float = half.y + grow
+		for k: int in 8:
+			out.append(centre + Vector2.from_angle(TAU * (k + 0.5) / 8.0) * (apothem / cos(PI / 8.0)))
+		return out
+	var u: Vector2 = Vector2.from_angle(turn) * (half.x + grow)
+	var v: Vector2 = Vector2(-u.normalized().y, u.normalized().x) * (half.y + grow)
+	out.append_array([centre - u - v, centre + u - v, centre + u + v, centre - u + v])
+	var area: float = 0.0
+	for i: int in out.size():
+		area += out[i].cross(out[(i + 1) % out.size()])
+	if area < 0.0:
+		out.reverse()
+	return out
+
+
+static func _prepare() -> void:
+	if not _nodes.is_empty():
+		return
+	var shapes: Array[Array] = SOLID_BOXES.duplicate()
+	shapes.append([DOME_AT, Vector2(-1.0, DOME_R), 0.0])
+	for shape: Array in shapes:
+		_raw.append(_outline(shape[0], shape[1], shape[2], 0.0))
+		_snug.append(_outline(shape[0], shape[1], shape[2], SNUG_M))
+		_grown.append(_outline(shape[0], shape[1], shape[2], CLEAR_M))
+	# A corner of each, just outside the room kept, unless another solid's room swallows it.
+	var found: Array[Vector2] = [MOUTH]
+	for shape: Array in shapes:
+		for corner: Vector2 in _outline(shape[0], shape[1], shape[2], CLEAR_M + _EDGE_M):
+			var inside: bool = false
+			for poly: PackedVector2Array in _grown:
+				inside = inside or _inside(poly, corner)
+			if not inside:
+				found.append(corner)
+	_nodes = PackedVector2Array(found)
+	var count: int = _nodes.size()
+	_dist.resize(count * count)
+	for a: int in count:
+		for b: int in count:
+			_dist[a * count + b] = 0.0 if a == b else (_nodes[a].distance_to(_nodes[b]) if _clear(_nodes[a], _nodes[b]) else INF)
+	for k: int in count:
+		for a: int in count:
+			for b: int in count:
+				_dist[a * count + b] = minf(_dist[a * count + b], _dist[a * count + k] + _dist[k * count + b])
+
+
+## The solids' bare outlines on the (x, z) plane, for tests and for anything that must keep out.
+static func solid_outlines() -> Array[PackedVector2Array]:
+	_prepare()
+	return _raw.duplicate()
+
+
+static func _inside(poly: PackedVector2Array, at: Vector2) -> bool:
+	for i: int in poly.size():
+		var edge: Vector2 = poly[(i + 1) % poly.size()] - poly[i]
+		if edge.cross(at - poly[i]) <= _EDGE_M * 0.1 * edge.length():
+			return false
+	return true
+
+
+## Whether the straight run a to b goes through the inside of `poly`, more than a hair.
+static func _cuts(poly: PackedVector2Array, a: Vector2, b: Vector2) -> bool:
+	var along: Vector2 = b - a
+	var enters: float = 0.0
+	var leaves: float = 1.0
+	for i: int in poly.size():
+		var edge: Vector2 = poly[(i + 1) % poly.size()] - poly[i]
+		var unit: Vector2 = edge.normalized()
+		var at_a: float = unit.cross(a - poly[i])
+		var speed: float = unit.cross(along)
+		if absf(speed) < 0.000001:
+			if at_a <= 0.0:
+				return false
+		elif speed > 0.0:
+			enters = maxf(enters, -at_a / speed)
+		else:
+			leaves = minf(leaves, -at_a / speed)
+		if leaves - enters <= 0.0:
+			return false
+	return (leaves - enters) * along.length() > 0.01
+
+
+## Whether a to b is open ground. A solid whose room an end is already in is given less room, down
+## to none, so a tractor parked tight by the bay can still drive out.
+static func _clear(a: Vector2, b: Vector2) -> bool:
+	for i: int in _grown.size():
+		var poly: PackedVector2Array = _grown[i]
+		if _inside(poly, a) or _inside(poly, b):
+			poly = _snug[i]
+			if _inside(poly, a) or _inside(poly, b):
+				poly = _raw[i]
+		if _cuts(poly, a, b):
+			return false
+	return true
+
+
+## Use the pose as the cursor, so a save halfway round the shed needs no extra state: the next
+## place to aim at is worked out from `here` alone. Straight at the target when that clears the
+## bay, the fuel stand and the dome, else the shortest way through a few fixed corners.
 static func waypoint(here: Vector3, target: Vector3) -> Vector3:
+	_prepare()
 	var at := Vector2(here.x, here.z)
 	var goal := Vector2(target.x, target.z)
-	var bay := Vector2(16, -2)
-	var corner := Vector2(22.6, -8)
-	var west := Vector2(11.5, -8)
-	var mouth := Vector2(corner.x, bay.y)
 	var next: Vector2 = goal
-	if goal == bay:
-		if at.y == bay.y and at.x >= 14.5:
-			next = bay
-		elif at.x >= corner.x:
-			next = mouth
-		elif at.y <= west.y:
-			next = corner
-		elif at.y > 12.5 and at.x > west.x:
-			next = Vector2(west.x, at.y)
-		else:
-			next = west
-	elif at.x > west.x and at.x <= corner.x and at.y >= corner.y and at.y < 0.0:
-		if at.y == corner.y:
-			if goal.y > corner.y:
-				next = west
-		elif at.x == corner.x:
-			next = corner
-		elif at.y >= -3.0:
-			next = mouth
-		else:
-			next = corner
-	elif goal.y > 0.0 and at.x == west.x and at.y < goal.y:
-		next = Vector2(west.x, goal.y)
+	if not _clear(at, goal):
+		var count: int = _nodes.size()
+		var last: PackedFloat64Array = PackedFloat64Array()
+		last.resize(count)
+		for m: int in count:
+			last[m] = _nodes[m].distance_to(goal) if _clear(_nodes[m], goal) else INF
+		var best: float = INF
+		for n: int in count:
+			var first: float = at.distance_to(_nodes[n])
+			if first < 0.05 or first >= best:
+				continue
+			var rest: float = INF
+			for m: int in count:
+				rest = minf(rest, _dist[n * count + m] + last[m])
+			if first + rest < best and _clear(at, _nodes[n]):
+				best = first + rest
+				next = _nodes[n]
 	return Vector3(next.x, here.y, next.y)
 
 
 static func leg_m(here: Vector3, target: Vector3) -> float:
 	target.y = here.y
 	var metres: float = 0.0
-	for i: int in 8:
+	for i: int in _HOPS:
 		var next: Vector3 = waypoint(here, target)
 		metres += here.distance_to(next)
 		here = next
 		if here == target:
-			break
-	return metres
+			return metres
+	return metres + here.distance_to(target)
