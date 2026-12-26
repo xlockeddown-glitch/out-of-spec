@@ -66,7 +66,7 @@ func test_beacons_match_across_clients_and_stay_clear() -> String:
 		if seen.has(cell):
 			return "Two beacons share cell %s." % str(cell)
 		seen[cell] = true
-		if prop["model"] != &"env_storm_marker_beacon" or not FileAccess.file_exists(EnvScatter.model_path(prop["model"])) and not ResourceLoader.exists(EnvScatter.model_path(prop["model"])):
+		if prop["model"] != &"env_storm_marker_beacon" or not ResourceLoader.exists(CuteLook.model_path(EnvScatter.model_path(prop["model"]))):
 			return "Beacon model missing."
 	return ""
 
@@ -275,7 +275,7 @@ func test_every_phone_scene_feeds_the_badge() -> String:
 
 
 func test_beacon_model_has_lamp()-> String:
-	var scene: PackedScene = load(EnvScatter.model_path(&"env_storm_marker_beacon")) as PackedScene
+	var scene: PackedScene = load(CuteLook.model_path(EnvScatter.model_path(&"env_storm_marker_beacon"))) as PackedScene
 	if scene == null:
 		return "Beacon model did not load."
 	var root: Node = scene.instantiate()

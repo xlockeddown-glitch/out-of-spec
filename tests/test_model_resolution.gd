@@ -5,7 +5,7 @@ extends RefCounted
 ## Its checks fill or swap cached models, so the runner drops them after each test.
 const FRESH_MODELS_EACH_TEST := true
 ## In both folders, in the drawn one only, in the old one only, and in neither.
-const BOTH := "res://assets/voxels/boulder_a.glb"
+const BOTH := "res://assets/voxels/dome_hen.glb"
 const DRAWN_ONLY := "res://assets/voxels/colony_hab.glb"
 const OLD_ONLY := "res://assets/voxels/basalt_column_cluster_snow.glb"
 const NONE := "res://assets/voxels/no_such_model.glb"
@@ -20,7 +20,7 @@ const LEAST_SLOTS: int = 116
 ## What is drawn for each path that is asked for; empty for nothing.
 func _cases() -> Dictionary[String, String]:
 	return {
-		BOTH: "res://assets/voxels_cute/boulder_a.glb",
+		BOTH: "res://assets/voxels_cute/dome_hen.glb",
 		DRAWN_ONLY: "res://assets/voxels_cute/colony_hab.glb",
 		OLD_ONLY: OLD_ONLY,
 		NONE: "",

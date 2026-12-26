@@ -532,7 +532,7 @@ func test_drawn_prop_sizes_are_sane() -> String:
 	var lo: float = float(EnvScatter._SCALES.min()) / float(EnvScatter._PARTS) * float(EnvScatter._SATELLITE_SCALES.min()) / float(EnvScatter._PARTS)
 	var hi: float = float(EnvScatter._SCALES.max()) / float(EnvScatter._PARTS)
 	for model: StringName in EnvScatter.ALLOWED_MODELS:
-		var scene := load(EnvScatter.model_path(model)) as PackedScene
+		var scene := load(CuteLook.model_path(EnvScatter.model_path(model))) as PackedScene
 		if scene == null:
 			return "%s did not load" % model
 		var root: Node = scene.instantiate()
