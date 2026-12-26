@@ -22,6 +22,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal forage_changed
+signal skipping_changed
 signal meetings_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
@@ -102,6 +103,7 @@ signal audit_completed(report: Dictionary)
 signal drop_pod_changed(present: bool)
 signal ore_changed(ore: int)
 ## A load replaced the farm. Rovers move to where it parked them.
+signal kites_changed
 signal farm_loaded
 signal fissures_changed
 signal upgrades_changed
@@ -571,7 +573,13 @@ var belt_finds_taken: Dictionary = {}
 ## host-run, synced via moon_finds_changed.
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
+var kite_books: Dictionary = {}
+var kite_best: Dictionary = {}
+var kite_air: Dictionary = {}
 var forage_taken: Dictionary = {}
+const Skipping: GDScript = preload("res://scripts/world/skipping_stones.gd")
+var skip_day: Dictionary = {}
+var skip_records: Dictionary = {}
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
@@ -1448,6 +1456,9 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
 	if bool(bite.get("ok", false)):
 		bite["t"] = now
+		if spot_id == Fishing.PUCKER_LAKE:
+			var at: Vector3 = standing_at(player)
+			bite.bank = Vector2(at.x, at.z)
 		_fish_bites[player] = bite
 		_fish_last_bite[player] = now
 	return Fishing.public_bite(bite)
@@ -1928,7 +1939,7 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = ["kite_books", "kite_best", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -1946,7 +1957,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market",
+	"fish_market", "skip_day", "skip_records",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
@@ -1962,7 +1973,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"kite_air", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2016,6 +2027,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["basalt_knocked"] = ZoneDepth.prune(basalt_knocked, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	out["skip_day"] = Skipping.today(self).duplicate(true)
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -2446,6 +2458,10 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	if not Skipping.valid_day(data.get("skip_day", {})) or not Skipping.valid_records(data.get("skip_records", {})):
+		return "Invalid skip_day or skip_records."
+	if not Kites.valid(data.get("kite_books", {}), data.get("kite_best", {})):
+		return "Bad kite book."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -2885,6 +2901,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	phobos_finds_taken = _phobos_finds_today()
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	skip_day = Skipping.today(self)
 	forage_taken = Forage.prune(forage_taken, GameClock.get_day_index())
 	animals_met = meetings_today()
 	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -3040,6 +3057,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
+	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
@@ -5109,6 +5127,31 @@ func _answer_mood_quest(quest_id: String, player_id: String, accept: bool) -> St
 	return NpcMoods.answer_offer(self, quest_id, _player(player_id), accept)
 
 
+## Each entry keeps just its last day, even when shown again.
+func npc_show(npc_id: String, key: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can record notebook visits."
+	var who: String = _player(player_id)
+	if who == "" or who == MANAGER_ID or robots.has(who):
+		return "Only players can show their notebooks."
+	var problem: String = npc_reach_problem(npc_id, who)
+	if problem != "":
+		return problem
+	if ShowAndTell.shown_today(NpcMoods.bond(self, npc_id, who)):
+		return "You've already shown them something today."
+	if not ShowAndTell.entries(self, who).has(key):
+		return "That isn't in your notebook."
+	var own: Dictionary = NpcMoods.bond(self, npc_id, who, true)
+	var shown: Dictionary = own.get_or_add("shown", {})
+	var first: bool = not shown.has(key)
+	shown[key] = GameClock.get_day_index()
+	if first:
+		NpcMoods.add_friendship(own, 1, GameClock.get_day_index())
+		_award_xp("show_npc", who)
+	npc_moods_changed.emit()
+	return ""
+
+
 ## Host: one gift a day to a character: a crop from the farm's bin, or a dish from the giver's
 ## own hands. No id is both, so looking `item_id` up tells which. "" or why not.
 func npc_gift(npc_id: String, item_id: String, player_id: String = "") -> String:
@@ -5328,6 +5371,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
 			dial_days.erase(player_id)
+			skip_records.get("best", {}).erase(player_id)
+			Skipping.drop_pocketed(self, player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
@@ -5357,6 +5402,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
 			_air_stay.erase(player_id)
+			kite_books.erase(player_id)
+			kite_air.erase(player_id)
 			for rid: String in rover_owners.keys():
 				if rover_owners[rid] == player_id and rid != ROVER:
 					if rover_lent and lent_rover() == rid:
@@ -8192,6 +8239,8 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	skip_day = Skipping.today(self)
+	skipping_changed.emit()
 	_fade_relay_silk()  # first: as the night left the climate, before anyone calibrates today
 	_post_storm_dawn(day)
 	NpcMoods.dawn(self, day)
@@ -18817,6 +18866,14 @@ func forage_covered(at: Vector2) -> bool:
 	return cell in stone_pieces or Vector3i(cell.x, 0, cell.y) in plantings or Structures.covers_cell(cell, structures)
 
 
+func take_flat_stone(slot: int, day: int, player_id: String = "") -> String:
+	return Skipping.take(self, _player(player_id), slot, day)
+
+
+func skip_stone(slot: int, day: int, marker: float, player_id: String = "") -> String:
+	return Skipping.toss(self, _player(player_id), slot, day, marker)
+
+
 ## The client names a slot. Only the host looks up its position and reward.
 func take_forage(find_id: String, layout_day: int, player_id: String = "") -> String:
 	var who: String = _player(player_id)
@@ -18874,6 +18931,42 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	forage_changed.emit()
 	return ""
 
+
+func start_kite(id: String, player_id: String) -> String:
+	if Kites.storm(self):
+		return Kites.DUST
+	if not Kites.allowed(self, player_id) or not Kites.owned(self, player_id, id) or kite_air.has(player_id):
+		return "Pick one kite at the rack."
+	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
+	var twilight: float = DataManager.get_number(&"day_night", "twilight_hours", 0.75)
+	kite_air[player_id] = {"id": id, "start": Time.get_ticks_msec(), "day": GameClock.get_day_index(),
+		"wind": Kites.current(world_seed), "dusk": absf(GameClock.get_hour() - dusk) <= twilight, "side": 0, "height": 0}
+	kites_changed.emit()
+	return ""
+
+func steer_kite(side: int, height: int, player_id: String) -> String:
+	if not Kites.allowed(self, player_id) or not kite_air.has(player_id) or side < -100 or side > 100 or height < 0:
+		return "Keep the line by the rack."
+	var air: Dictionary = kite_air[player_id]
+	var elapsed: float = (Time.get_ticks_msec() - air.start) * 0.001
+	air.side = side
+	air.height = mini(height, roundi(Kites.TOP[air.wind] * minf(1.0, elapsed / Kites.CLIMB)))
+	kites_changed.emit()
+	return ""
+
+func stop_kite(player_id: String) -> String:
+	if FarmCommands.guest or not kite_air.erase(player_id):
+		return "No kite up."
+	kites_changed.emit()
+	return ""
+
+func land_kite(high: int, player_id: String) -> String:
+	var air: Dictionary = kite_air.get(player_id, {})
+	if high < 0 or air.is_empty() or not Kites.allowed(self, player_id) or Time.get_ticks_msec() - air.start < Kites.SECONDS * 1000:
+		return "Finish a flight at the rack first."
+	var line: String = Kites.settle(self, player_id, air, mini(high, Kites.TOP[air.wind]))
+	kites_changed.emit()
+	return line
 
 func _on_moon_trip(who: String) -> bool:
 	return place_of(who) == MoonDepth.ZONE and str(shuttle_trips.get(who, {}).get("moon", "")) == MoonDepth.ZONE

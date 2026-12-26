@@ -118,7 +118,10 @@ func test_fifteen_socks_and_the_notebook() -> String:
 
 
 func _rows(farm: Farm) -> Array[Dictionary]:
-	return Notebook.sections(Notebook.COLONY, farm, HOST).back().rows
+	for section: Dictionary in Notebook.sections(Notebook.COLONY, farm, HOST):
+		if section.title == "ODD SOCKS":
+			return section.rows
+	return []
 
 
 func _fifteen(farm: Farm, walkers: Node) -> String:

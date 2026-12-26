@@ -48,6 +48,7 @@ func _worn() -> GameStateScript:
 	gs.optical_silk_spools = 1
 	gs.substrate_stock = { "frontier_moss": 2 }
 	gs.tank_substrates = { "main": "rust_sand" }
+	NpcMoods.bond(gs, "bram", "player_1", true)["shown"] = {"tarantulas:curlyhair": 0}
 	_play(gs, 1, 6)
 	return gs
 
@@ -74,8 +75,16 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("A fresh book needs an empty, backward-compatible meeting record.")
 	if not "shopping_lists" in gs.SAVED_LATER or gs.farm_to_dict().get("shopping_lists") != []:
 		problems.append("An older farm starts with no shopping lists.")
+	for key: String in ["skip_day", "skip_records"]:
+		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != {}:
+			problems.append("An older farm needs an empty " + key + ".")
 	if not "forage_taken" in gs.SAVED_LATER or gs.farm_to_dict().get("forage_taken") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible forage record.")
+	for field: String in ["kite_books", "kite_best"]:
+		if field not in gs.SAVED_LATER or gs.farm_to_dict().get(field) != {}:
+			problems.append("Older books start with an empty " + field)
+	if "kite_air" not in gs.NOT_SAVED or gs.farm_to_dict().has("kite_air"):
+		problems.append("Flights cannot resume from a save.")
 	var known: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER + gs.NOT_SAVED
 	var found: Array[String] = []
 	for property: Dictionary in GameStateScript.get_script_property_list():

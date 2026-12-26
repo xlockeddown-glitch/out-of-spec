@@ -6,6 +6,8 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"take_flat_stone", &"skip_stone",
+	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -61,7 +63,7 @@ const ACTIONS: Array[StringName] = [
 	&"adjust_pump_meter", &"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_fuel_can", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads", &"calibrate_fuel_gauge", &"dip_fuel_tank", &"order_bulk_fuel", &"pour_fuel", &"pour_into_farm_tank", &"prove_pump_meter", &"pump_into_can", &"pump_into_tractor", &"stow_fuel_can", &"take_fuel_can",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
 	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
-	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"send_with_chet", &"service_wheels", &"set_interlock_override", &"set_loadout", &"buy_finish", &"wear_finish", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc", &"npc_choose", &"npc_gift", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"send_with_chet", &"service_wheels", &"set_interlock_override", &"set_loadout", &"buy_finish", &"wear_finish", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc", &"npc_choose", &"npc_gift", &"npc_show", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_find_result", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"wrap_steering_filaments", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_crate", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"larder_harvest", &"larder_export", &"larder_seal",
 	&"catch_vent_spider", &"wrap_rover_pack",
 	&"buy_showpiece",
@@ -115,7 +117,7 @@ const ON_A_MOON: Array[StringName] = [&"set_tag_out", &"call_recovery_flight", &
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
 	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
 	# Whom one may talk to from there, npc_reach_problem says: only somebody who lives there.
-	&"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"npc_gift"]
+	&"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"npc_gift", &"npc_show"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."
 const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## Actions that may carry a mini-game's score (and optional helper id) after
@@ -164,7 +166,7 @@ var _waiting_id: int = 0
 ## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
 ## never held back, not even by another one: the host takes commands in the order they were sent, so
 ## it can't pass the take it follows, and it does nothing for a player who has no seat.
-const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
+const SIDE_ACTIONS: Array[StringName] = [&"stop_kite", &"steer_kite", &"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -367,7 +369,23 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			CoopSession.note_refusal(player_id, "refused %s: too far from the rover" % action)
 	if reason != "":
 		return refusal(action, reason)
+	# A flight does not wake a bed. A landing that paid may move a quest on; a refusal never does.
+	if action in [&"start_kite", &"steer_kite", &"stop_kite", &"land_kite"]:
+		var was_up: bool = _farm().kite_air.has(player_id)
+		var kite_result: Variant = _farm().callv(action, arguments + [player_id])
+		if action == &"land_kite" and was_up and not _farm().kite_air.has(player_id):
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return kite_result
 	var passed: Array = arguments.duplicate()
+	# A refused beach action must never wake a player or update quests.
+	if action in [&"take_flat_stone", &"skip_stone"]:
+		passed.append(player_id)
+		var thrown: String = _farm().callv(action, passed)
+		if action == &"skip_stone" and thrown == "":
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return thrown
 	# The box can be old. It is the test on the bench that must be fresh.
 	if action == &"test_curio":
 		var test_id: String = passed[1].get_slice("@", 0)
@@ -446,7 +464,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
-	if setup or action in [&"overhaul_tractor", &"overhaul_robot"]:
+	if setup or action in [&"overhaul_tractor", &"overhaul_robot"] or (action == &"npc_show" and result != ""):
 		return result
 	if action == &"burrow_last":
 		if result["ok"]:

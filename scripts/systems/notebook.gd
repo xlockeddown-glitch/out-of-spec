@@ -63,11 +63,22 @@ const THANKS_HINT: String = "Someone gives it as thanks."
 ## A page's sections: { title, whose, rows: [{ id, found, name, text }] }. A row that is not
 ## found has UNKNOWN for a name and its hint for a text.
 static func sections(page: StringName, farm: Node, player: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = _sections(page, farm, player)
+	if page in ShowAndTell.PAGES:
+		ShowAndTell.mark(result, page, farm, player)
+	return result
+
+
+static func _sections(page: StringName, farm: Node, player: String) -> Array[Dictionary]:
 	match page:
 		FISH:
 			return [_section("CATCH LOG", YOURS, _fish(farm, player))]
 		REGISTER:
-			return [_section("ODILE'S REGISTER", YOURS, _register(farm, player, "pucker"))]
+			var best: int = farm.skip_records.get("best", {}).get(player, 0)
+			var whose: String = YOURS
+			if best > 0:
+				whose += "   Best skip  %d %s" % [best, "hop" if best == 1 else "hops"]
+			return [_section("ODILE'S REGISTER", whose, _register(farm, player, "pucker"))]
 		DEEP:
 			if Fishing.knows_deep_water(farm, player):
 				return [_section("Deep water", YOURS, _register(farm, player, "deep"))]
@@ -80,7 +91,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -105,6 +116,15 @@ static func _section(title: String, whose: String, rows: Array[Dictionary]) -> D
 
 static func _row(id: String, found: bool, name: String, text: String, hint: String) -> Dictionary:
 	return { "id": id, "found": found, "name": name if found else UNKNOWN, "text": text if found else hint }
+
+
+static func _kites(farm: Node, player: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var designs: Dictionary = Kites.designs()
+	for id: String in designs:
+		var kite: Array = designs[id]
+		rows.append(_row("kite_" + id, Kites.owned(farm, player, id), kite[0], kite[1], kite[1]))
+	return rows
 
 
 static func _fish(farm: Node, player: String) -> Array[Dictionary]:

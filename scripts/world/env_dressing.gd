@@ -171,6 +171,8 @@ func _populate(parent: Node3D, props: Array[Dictionary]) -> void:
 			instance.free()
 			continue
 		var at: Vector2 = prop["at"]
+		if prop.model == &"env_wind_sock_mast":
+			node.name = "WindSock"
 		node.position = Vector3(at.x, Terrain.height(at, {}, true), at.y)
 		node.rotation.y = float(prop["yaw"])
 		# The glb is one unit per voxel; draw it at its metres-per-voxel (EnvScatter.voxel_m).
