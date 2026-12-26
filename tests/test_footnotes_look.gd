@@ -7,7 +7,10 @@ const PAINT := ["Star", "Tower", "Pole", "Written", "Scrawled", "Booth", "Hats",
 
 func _check(probe: Callable) -> String:
 	var town := HullabalooTown.new()
+	# These normally attach when the town builds its field house.
 	town.add_child(town.window)
+	town.window.add_child(town.window._pointer)
+	town.window.add_child(town.window._labels)
 	Footnotes.build(town)
 	var result: String = probe.call(town.get_node("Footnotes"))
 	town.free()
