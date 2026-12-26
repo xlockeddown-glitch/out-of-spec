@@ -108,9 +108,9 @@ static func _make_targets() -> Dictionary[String, Dictionary]:
 			"lead": 3.0, "fork": ["gate_south", "lab_yard", 0, 25.2]}),
 		"notice_board": _edge(LandmarkDressing.footprint(board, Vector2(1.35, 0.25)), Vector2.DOWN).merged({
 			"half": 1.6, "lead": 5.5}),
-		# The way in between the stall's back post and the air dryer.
-		"bram_bay": {"at": Vector2(18.4, -3.3), "out": Vector2.RIGHT, "half": 1.2, "lead": 4.2,
-			"cut": Rect2(13.2, -4.8, 5.2, 4.6), "fork": ["farm", "works_gate", 0, 22.6]},
+		# The east-facing deck ends a metre inside the parking trigger.
+		"bram_bay": {"at": Vector2(17.5, -2), "out": Vector2.RIGHT, "half": 2.5, "lead": 6.3,
+			"cut": Rect2(13.5, -4.4, 4.0, 4.8), "via": []},
 		"tunnel_pad": _pad_edge("tunnel_pad", Vector2.DOWN, {"fork": ["farm", "works_gate", 0, 20.5]}),
 		"basalt_ridge": _pad_edge("basalt_ridge", Vector2.DOWN, {"lead": 3.0, "via": []}),
 		# The pad's fixed sign stands at its east edge, so the branch comes in from the north.

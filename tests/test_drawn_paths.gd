@@ -428,3 +428,109 @@ func test_going_back_to_a_seed_gives_the_same_drawing() -> String:
 	if drawn[0][0] != drawn[2][0]:
 		return "Seed 7 drew a different path the second time"
 	return "" if drawn[0][1] == drawn[2][1] else "Seed 7 got other lamps the second time"
+
+
+func test_bay_drive_in_and_out() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	GameState.new_farm()
+	GameState.world_seed = 1234
+	var scene: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	var problem: String = _bay(scene.get_node("WorldView/WorldViewport/World"))
+	scene.free()
+	var restored: String = SaveGame.restore(held)
+	return problem if problem != "" else restored
+
+
+func _bay(world: Node3D) -> String:
+	var bay: BramBay = world.get_node("BramBay")
+	var slot: ModelSlot = bay.get_node("Visual")
+	var floor_mesh := slot._model.find_child("floor", true, false) as MeshInstance3D
+	var deck: AABB = floor_mesh.global_transform * floor_mesh.mesh.get_aabb()
+	var pad: ModelSlot = world.get_node("RoverPadModel")
+	var door: Dictionary = DrawnPaths.target("bram_bay", "works_gate")
+	var facing := Vector2(slot.global_basis.z.x, slot.global_basis.z.z)
+	if not facing.is_equal_approx(door.out) or not (door.at as Vector2).is_equal_approx(Vector2(deck.end.x, deck.get_center().z)):
+		return "The pavement misses the open face of the shed"
+	if door.half * 2 != bay.get_node("Shape").shape.size.x:
+		return "The threshold is narrower than the pad"
+	var ground: float = RoadSurface.ground_m(door.at, {}, {})
+	var top: float = pad._model.global_position.y + 0.17
+	if deck.end.y - ground < 0.03 or top - deck.end.y < 0.03:
+		return "Ground, floor and pad too close: %s" % [[ground, deck.end.y, top]]
+	var rover: RoverController = world.get_node("Rover")
+	var line: Array[Vector2] = []
+	for i: int in PathNetwork.paths().size():
+		if PathNetwork.paths()[i].to == "bram_bay":
+			line = DrawnPaths.line(i).duplicate()
+	var middle: Vector3 = RoverAutopilot.stop_position("bram_bay")
+	if bay.position != middle - Vector3.UP * middle.y or line.front() != PathNetwork.node_at("works_gate"):
+		return "The gate or parking spot moved"
+	line.append(Vector2(middle.x, middle.z))
+	for direction: int in 2:
+		var rows: Array[Array] = RoadSurface.samples(line)
+		for i: int in rows.size() - 1:
+			var a: Vector2 = rows[i][0]
+			var b: Vector2 = rows[i + 1][0]
+			if a.x < door.at.x + 3.7 and not is_equal_approx(a.y, middle.z):
+				return "The turn runs into the last straight at %s" % a
+			var motion := Vector3(b.x - a.x, 0, b.y - a.y)
+			var pose := Transform3D(Basis.looking_at(motion.normalized()), Vector3(a.x, 0.05, a.y))
+			if rover.test_move(pose, motion):
+				return "The tractor clips something at %s" % a
+		line.reverse()
+	for stop: String in RoverAutopilot.stop_ids():
+		if stop == "bram_bay":
+			continue
+		var other: Vector3 = RoverAutopilot.stop_position(stop)
+		for goal: Vector3 in [middle, other]:
+			var here: Vector3 = other if goal == middle else middle
+			for i: int in 8:
+				var next: Vector3 = RoverAutopilot.waypoint(here, goal)
+				var motion: Vector3 = next - here
+				# Only sweep the approach. A distant stop may lie beyond other terrain.
+				var start: Vector3 = here.move_toward(next, maxf(0, here.distance_to(middle) - 9.0))
+				var end: Vector3 = next.move_toward(here, maxf(0, next.distance_to(middle) - 9.0))
+				if motion.is_zero_approx() or rover.test_move(Transform3D(Basis.looking_at(motion.normalized()), start), end - start):
+					return "Autopilot blocked from %s to %s" % [here, next]
+				here = next
+				if here == goal:
+					break
+			if here != goal:
+				return "Autopilot never reached %s" % goal
+	CoopWalkers.out.erase(GameState.local_player_id)
+	rover.global_position = middle
+	GameState.park_rover(GameState.ROVER, Transform3D(Basis.IDENTITY, middle))
+	bay._on_body_entered(rover)
+	if not bay.rover_inside or not GameState.fuel_at_bram_bay(GameState.local_player_id):
+		return "No trade or fuel at the middle"
+	for node: CollisionShape3D in slot.get_node("Frame").get_children():
+		var p: Vector3 = node.global_position
+		if not RiverSave._in_frame(Vector2(p.x, p.z), Basis.IDENTITY):
+			return "No recovery at %s" % node.name
+	for x: int in range(12, 22):
+		for z: int in range(-6, 2):
+			var old := Transform3D(Basis(Vector3.UP, x * 0.4), Vector3(x, 0.05, z))
+			GameState.park_rover(GameState.ROVER, old)
+			RiverSave._move_bay_rovers(GameState)
+			var now: Transform3D = GameState.parked_rover_transform(GameState.ROVER)
+			if RiverSave._in_frame(Vector2(now.origin.x, now.origin.z), now.basis) or (rover.test_move(now, Vector3.UP * 0.01) and old != now):
+				return "Parked tractor still stuck at %s" % now.origin
+	return ""
+
+
+func test_old_fences_on_the_bay_turn_load() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var data: Dictionary = GameState.farm_to_dict()
+	var fences: Dictionary = {}
+	for cell: Vector2i in [Vector2i(11, -1), Vector2i(12, -2)]:
+		if not BiomeData.is_road_cell(cell) or Terrain.can_dig(cell):
+			return "Wrong bay fixture at %s" % cell
+		fences[cell] = {"kind": "fence", "rot": 0}
+	data["structures"] = fences.duplicate(true)
+	var problem: String = GameState.farm_from_dict(data)
+	for cell: Vector2i in fences:
+		if GameState.structures.get(cell, {}).get("kind") != "fence":
+			problem = "Lost a fence at %s" % cell
+	var restored: String = SaveGame.restore(held)
+	return problem if problem != "" else restored

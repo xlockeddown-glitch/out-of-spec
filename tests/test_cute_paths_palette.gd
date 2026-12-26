@@ -381,7 +381,7 @@ func test_drawn_destinations() -> String:
 	var half: float = DrawnPaths.SPUR_HALF_M
 	var ends := {
 		"cal_lab": LandMeasure.AIRLOCK + Vector2.ONE.normalized() * half,
-		"bram_bay": Vector2(18.4 + half, -3.3),
+		"bram_bay": Vector2(17.5 + half, -2),
 		"notice_board": PathNetwork.node_at("notice_board") + Vector2(0, 0.25 + half),
 		"badlands": PathNetwork.node_at("badlands") - Vector2(BiomeData.PAD_HALF_M + half, 0),
 		"frost_flats": Vector2(0, -76 + half),

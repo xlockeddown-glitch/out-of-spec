@@ -39,14 +39,22 @@ FieldCalPad/RotaryTable/Inspect A8,0 10.9 0.15 16 y-180 | Shape 10.9 0.15 16 Box
 FieldCalPad/SignModel/Inspect A8,0 10.9 0.9 12.4 y-135 | Shape 10.9 0.9 12.4 Box 1.6 1.8 0.6
 TunnelMouth S1,0 20.5 0 -19 | SideW 17.9 1.5 -19 Box 1.8 3 2.4 | SideE 23.1 1.5 -19 Box 1.8 3 2.4 | Back 20.5 1.5 -19.8 Box 4 3 0.8
 TunnelPad A0,2 20.5 0 -15.5 | Shape 20.5 1.5 -15.5 Box 4 3 4
-BramFuelStand S5,0 21.2 0 -1.6 | Shape 21.2 0.8 -1.6 Box 1.4 1.6 0.8
+BramFuelStand S5,0 19.7 0 -5.1 | Shape 19.7 0.8 -5.1 Box 1.4 1.6 0.8
 BramBay A0,2 16 0 -2 | Shape 16 1.5 -2 Box 5 3 5
+BramBay/Visual/Frame S5,0 16 0 -2 y90
+	| Wall 13.6 1.3 -2 Box 4 2.6 0.2
+	| BackL 13.8 1.3 0.1 Box 0.6 2.6 0.6
+	| BackR 13.8 1.3 -4.1 Box 0.6 2.6 0.6
+	| MiddleL 15.4 1.3 0.3 Box 0.2 2.6 0.2
+	| MiddleR 15.4 1.3 -4.3 Box 0.2 2.6 0.2
+	| FrontL 17.2 1.3 0.1 Box 0.6 2.6 0.6
+	| FrontR 17.2 1.3 -4.1 Box 0.6 2.6 0.6
 Rover C2,1 0 0.05 2 | CollisionShape3D 0 0.55 2 Box 1.6 1 2.4
 IrrigationJunctionModel/Inspect A8,0 -9 0.4 13.2 y-180 | Shape -9 0.4 13.2 Box 1.2 0.8 1.2
 SoilProbeModel/Inspect A8,0 -7.8 0.3 12.5 y-180 | Shape -7.8 0.3 12.5 Box 0.3 0.6 0.3
 HangingFieldScalePost/Inspect A8,0 -20.32 0.675 9.2 | Shape -20.32 0.675 9.2 Box 0.7 1.35 0.6
-RoverPadModel/Inspect A8,0 16 -0.03 -1.8 y-180 | Shape 16 -0.03 -1.8 Box 2.2 0.3 2.6
-AirDryerModel/Inspect A8,0 19.3 0.7 -1.6 y-180 | Shape 19.3 0.7 -1.6 Box 1 1.4 0.8
+RoverPadModel/Inspect A8,0 16.2 -0.03 -2 y-90 | Shape 16.2 -0.03 -2 Box 2.2 0.3 2.6
+AirDryerModel/Inspect A8,0 14.5 0.7 -5.1 y-180 | Shape 14.5 0.7 -5.1 Box 1 1.4 0.8
 WaterCisternModel/Inspect A8,0 -11.6 0.9 13.2 y90 | Shape -11.6 0.9 13.2 Box 1.6 1.8 1.6
 WeatherMastModel/Inspect A8,0 5.5 0.9 16.5 y-180 | Shape 5.5 0.9 16.5 Box 1 1.8 1
 SolarSkidModel/Inspect A8,0 -9.5 0.6 17 y-180 | Shape -9.5 0.6 17 Box 1.6 1.2 1.2
@@ -708,7 +716,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 		for part: int in range(3, before.size()):
 			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 977 and real.size() == 977 else "%d solid things are written and %d stand, not 977" % [written.size(), real.size()]
+	return "" if written.size() == 985 and real.size() == 985 else "%d solid things are written and %d stand, not 985" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:

@@ -12465,7 +12465,7 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 	for i: int in range(clean_stops.size() + 1):
 		var target: Vector3 = RoverAutopilot.stop_position(clean_stops[i % clean_stops.size()])
 		target.y = here.y
-		metres += here.distance_to(target)
+		metres += RoverAutopilot.leg_m(here, target)
 		here = target
 	if is_tagged(FUEL_GAUGE_ID):
 		return TagOut.refusal(self, FUEL_GAUGE_ID)
@@ -12511,14 +12511,15 @@ func step_autopilot(delta_s: float) -> void:
 		var idx: int = clampi(int(route["index"]), 0, stops.size() - 1)
 		var target_pos: Vector3 = RoverAutopilot.stop_position(str(stops[idx]))
 		var current: Transform3D = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN))
-		var step_result: Dictionary = RoverAutopilot.step_toward(current, target_pos, delta_s)
+		var aim: Vector3 = RoverAutopilot.waypoint(current.origin, target_pos)
+		var step_result: Dictionary = RoverAutopilot.step_toward(current, aim, delta_s)
 		park_rover(rover_id, step_result["transform"] as Transform3D)
 		var metres: float = current.origin.distance_to((step_result["transform"] as Transform3D).origin)
 		drain_rover_battery(rover_id, metres)
 		drain_rover_fuel(rover_id, metres)
 		if RoverFuel.is_empty(rover_fuel_liters(rover_id)):
 			post_phone("AUTOPILOT: Out of fuel. Waiting to resume the route.")
-		if step_result["arrived"]:
+		if step_result["arrived"] and aim.x == target_pos.x and aim.z == target_pos.z:
 			route["index"] = (idx + 1) % stops.size()
 			routes_changed.emit()  # once per leg, so a guest's Loom follows
 

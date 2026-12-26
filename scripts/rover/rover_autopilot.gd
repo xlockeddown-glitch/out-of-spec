@@ -83,3 +83,51 @@ static func step_toward(current: Transform3D, target: Vector3, delta_s: float) -
 	var dir: Vector3 = flat / dist
 	var next_origin: Vector3 = current.origin + dir * step_m
 	return { "transform": Transform3D(Basis.looking_at(dir, Vector3.UP), next_origin), "arrived": false }
+
+
+## Use the pose as the cursor, so even a save halfway round the shed needs no extra state.
+## Approach from the north, clear the fuel stand, then line up with the deck.
+static func waypoint(here: Vector3, target: Vector3) -> Vector3:
+	var at := Vector2(here.x, here.z)
+	var goal := Vector2(target.x, target.z)
+	var bay := Vector2(16, -2)
+	var corner := Vector2(22.6, -8)
+	var west := Vector2(11.5, -8)
+	var mouth := Vector2(corner.x, bay.y)
+	var next: Vector2 = goal
+	if goal == bay:
+		if at.y == bay.y and at.x >= 14.5:
+			next = bay
+		elif at.x >= corner.x:
+			next = mouth
+		elif at.y <= west.y:
+			next = corner
+		elif at.y > 12.5 and at.x > west.x:
+			next = Vector2(west.x, at.y)
+		else:
+			next = west
+	elif at.x > west.x and at.x <= corner.x and at.y >= corner.y and at.y < 0.0:
+		if at.y == corner.y:
+			if goal.y > corner.y:
+				next = west
+		elif at.x == corner.x:
+			next = corner
+		elif at.y >= -3.0:
+			next = mouth
+		else:
+			next = corner
+	elif goal.y > 0.0 and at.x == west.x and at.y < goal.y:
+		next = Vector2(west.x, goal.y)
+	return Vector3(next.x, here.y, next.y)
+
+
+static func leg_m(here: Vector3, target: Vector3) -> float:
+	target.y = here.y
+	var metres: float = 0.0
+	for i: int in 8:
+		var next: Vector3 = waypoint(here, target)
+		metres += here.distance_to(next)
+		here = next
+		if here == target:
+			break
+	return metres

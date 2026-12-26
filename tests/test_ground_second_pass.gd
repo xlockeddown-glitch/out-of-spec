@@ -456,7 +456,7 @@ func test_every_border_has_its_pieces_once() -> String:
 ## Each floor goes up by its own height, so none lies level with the ground or with its neighbor.
 func test_every_floor_is_lifted_by_its_own_height() -> String:
 	var world := Node3D.new()
-	var want: Dictionary[String, float] = {"BramBay/Visual": 0.03, "RoverPadModel": 0.07, "Gulch/One": 0.03, "Gulch/Two": 0.03, "BramBay": 0.0, "Gulch": 0.0}
+	var want: Dictionary[String, float] = {"BramBay/Visual": 0.05, "RoverPadModel": 0.12, "Gulch/One": 0.03, "Gulch/Two": 0.03, "BramBay": 0.0, "Gulch": 0.0}
 	for i: int in LabQuarterDressing.ROAD_SPOTS.size():
 		want["LabQuarterDressing/Pad_%d" % i] = 0.015 * i
 		want["LabQuarterDressing/Antenna_%d" % i] = 0.015 * i
