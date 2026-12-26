@@ -119,6 +119,7 @@ func test_crystals() -> String:
 	var feet: Array[Vector3] = []
 	var heights: Dictionary = {}
 	var leans: Dictionary = {}
+	var reaches: Dictionary = {}
 	var clusters: Dictionary = {}
 	for i: int in range(0, faces.size(), 3):
 		var a: Vector3 = faces[i]
@@ -163,9 +164,10 @@ func test_crystals() -> String:
 			return "A crystal has no point above its foot."
 		heights[roundi(rise.y * 100)] = true
 		leans[roundi(100 * rise.x / rise.y)] = true
+		reaches[roundi(100 * Vector2(rise.x, rise.z).length())] = true
 	if seen.size() != edges.size():
 		return "A piece of crystal has no foot."
-	if clusters.size() < 4 or heights.size() < 4 or leans.size() < 4:
+	if clusters.size() < 4 or heights.size() < 4 or leans.size() < 4 or reaches.size() < 4:
 		return "The crystal clusters lack different rises and leans."
 	for n: int in clusters.values():
 		if n < 2 or n > 4:
@@ -238,6 +240,36 @@ func test_curtain_marks() -> String:
 				continue
 			if not centers.any(func(at: Vector3) -> bool: return at.distance_to(p) <= 0.091):
 				return "Extra mark on curtain %d." % n
+	return ""
+
+
+# Broad stripes alternate, and one swapped stripe tells the nine curtains apart.
+func test_curtain_stripes() -> String:
+	var area := WalkArea.get_area(G.ID)
+	var arrays: Array = _gallery().surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var order := PackedInt32Array(range(points.size()))
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		order = arrays[Mesh.ARRAY_INDEX]
+	for n: int in range(1, 10):
+		var origin := area.cell_to_world(G.CELLS[str(n)])
+		var turn: float = PI / 2 if n in [6, 7] else 0.0
+		var seen: Dictionary = {}
+		for i: int in range(0, order.size(), 3):
+			var p := ((points[order[i]] + points[order[i + 1]] + points[order[i + 2]]) / 3 - origin).rotated(Vector3.UP, -turn)
+			if absf(p.z + 0.8) > 0.16 or absf(p.x) > 0.84 or p.y < 0.35 or p.y > 1.15:
+				continue
+			var col: int = floori(p.x / (0.095 - 0.009 * (p.y - 0.1) / 1.6) + 9)
+			var stripe: int = floori(col / 2.0)
+			var pale: bool = _paint(colors[order[i]], P.CREAM)
+			if not pale and not _paint(colors[order[i]], preload("res://scripts/world/lower_gallery_room.gd").TINT[(n - 1) % 3]):
+				continue  # A counting mark, not the cloth.
+			if pale != ((stripe % 2 == 0) != (stripe == n - 1)):
+				return "Wrong stripe %d on curtain %d." % [stripe, n]
+			seen[stripe] = true
+		if seen.size() != 9:
+			return "Curtain %d shows %d of 9 stripes." % [n, seen.size()]
 	return ""
 
 
