@@ -89,12 +89,14 @@ func _cellar(room: Node3D, _eye: Vector3) -> String:
 		if absf(q.z) < 0.39 and q.x > -3.86 and q.x < 1.68 and absf(q.y - roundf(q.y - 0.69) - 0.69) < 0.34 and q.y < 2.04:
 			var col: int = roundi((q.x + 3.5) / 0.8)
 			if absf(q.x + 3.5 - col * 0.8) < 0.29 and absf(q.x) > 0.11:
-				var slot := Vector2i(col, floori(q.y))
+				var slot := Vector2i(col, roundi(q.y - 0.69))
 				slots[slot] = true
 				# The curved outer surface excludes the cut faces, labels and ties.
 				var radius: float = Vector2(q.y - slot.y - 0.69, q.z).length()
 				if radius > 0.345 and radius < 0.365 and absf(q.x + 3.5 - col * 0.8) > 0.19:
-					rinds[slot] = paint[i].to_html()
+					var counts: Dictionary = rinds.get_or_add(slot, {})
+					var color: String = paint[i].to_html()
+					counts[color] = counts.get(color, 0) + 1
 		if absf(p.x - 6) < 0.075 and absf(p.z - 6) < 0.075 and p.y > 0.29 and p.y < 2.59:
 			if Vector2(p.x - 6, p.z - 6).length() < 0.001 and paint[i].to_html() in [Art.INK.to_html(), Art.STEEL.to_html()]:
 				rings[roundi(p.y * 1000)] = paint[i]
@@ -103,8 +105,8 @@ func _cellar(room: Node3D, _eye: Vector3) -> String:
 	if rings.size() != 28:
 		return "Expected two ends on each of fourteen stripes."
 	var kinds: Dictionary = {}
-	for color: String in rinds.values():
-		kinds[color] = true
+	for counts: Dictionary in rinds.values():
+		kinds[counts.find_key(counts.values().max())] = true
 	if slots.size() >= 14 or slots.size() < 3 or kinds.size() < 3:
 		return "The rack needs different cheeses and an empty place."
 	return _forms(room, ["Solid"])
