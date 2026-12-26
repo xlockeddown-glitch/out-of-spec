@@ -91,8 +91,9 @@ func reply(answer: String) -> void:
 		retry = true
 		message = "No reply yet. Send it again."
 	else:
-		# After a lost reply, a refusal can't tell whether the first send was paid.
-		message = ("It may have been saved. " if retry else "The set wasn't saved. ") + answer
+		# Only this try is known to have failed: an earlier one with a lost reply may have been paid,
+		# also after Start again or a reopened screen.
+		message = ("It may have been saved. " if retry else "This try wasn't saved. ") + answer
 	queue_redraw()
 
 func _submit() -> void:

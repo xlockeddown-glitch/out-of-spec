@@ -480,7 +480,7 @@ func test_refusal_after_a_lost_reply_keeps_the_set() -> String:
 		var game: FalseWeight = ui.game
 		var proof: String = game.proof
 		ui.reply("Too far.")
-		if ui.retry or ui.message != "The set wasn't saved. Too far.":
+		if ui.retry or ui.message != "This try wasn't saved. Too far.":
 			return "First refusal: " + ui.message
 		for lost: String in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
 			ui.retry = false
@@ -489,6 +489,11 @@ func test_refusal_after_a_lost_reply_keeps_the_set() -> String:
 				ui.reply(refused)
 				if not ui.retry or ui.saved or ui.game != game or game.proof != proof or ui.message != "It may have been saved. " + refused:
 					return "After no reply: " + ui.message
+		# A fresh start forgets the lost send, so the refusal may only speak of this try.
+		ui._start(ui.game.kind)
+		ui.reply("Too far.")
+		if ui.message != "This try wasn't saved. Too far.":
+			return "After Start again: " + ui.message
 		ui.reply("")
 		return "" if ui.saved else "The resend didn't count.")
 
