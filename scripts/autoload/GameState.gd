@@ -10606,7 +10606,7 @@ func _rover_reach_problem(there: Vector3, want: String = TUNNELS_ZONE, player_id
 
 
 ## Host: puts the rover at `target_depth` at `pose` and tells everyone.
-func _move_rover_to(target_depth: int, pose: Transform3D, leader: String) -> void:
+func _move_rover_to(target_depth: int, pose: Transform3D, leader: String = "") -> void:
 	rover_depth = target_depth
 	rover_transforms[TUNNEL_ROVER] = pose
 	rover_epoch += 1
@@ -14769,6 +14769,8 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, rover_depth))
 		if not today.is_empty():
 			today["finds"] = today["finds"] + ZoneHazards.samples_for(world_seed, ZoneDepth.ZONE, rover_depth, day)
+			if trip_on_foot and "_seam" in find_id and _walkers().is_in_zone(player_id, ZoneDepth.ZONE):
+				today.finds.append_array(HandMining.tube_seams(world_seed, rover_depth, day))
 	var taken: Array = ZoneDepth.taken_today(finds_taken, zone, day)
 	var reason: String = ""
 	if rover_depth < ZoneDepth.DEPTH or rover_depth > ZoneDepth.max_depth_of(zone):
@@ -14811,6 +14813,16 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		return AquiferDepth.find_result(false, false, "", reason)
 	var taken_find: Dictionary = ZoneDepth.find_in(today, find_id)
 	var kind: String = str(taken_find["kind"])
+	if zone == TUNNELS_ZONE and kind == "seam":
+		reason = HandMining.problem(self, taken_find.node, player_id)
+		if reason != "":
+			return AquiferDepth.find_result(false, false, "", reason)
+		finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
+		_count_quest_action(_player(player_id), "mine_fissure")
+		HandMining.award(self, taken_find.node, player_id)
+		finds_changed.emit()
+		update_quests([], false)
+		return AquiferDepth.find_result(true, false, "", "")
 	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind, rover_depth) if valles else (OlympusDepth.reward(kind) if olympus else (PolarDepth.reward(kind, rover_depth) if polar else ZoneDepth.reward(kind, rover_depth))))))
 	finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
 	_count_quest_action(_player(player_id), FIND_PREFIX + zone + ":" + kind)

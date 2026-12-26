@@ -279,6 +279,12 @@ func test_real_walking_scene_and_controller() -> String:
 	CoopWalkers.stand(HOST, GameState.TUNNEL_PAD)
 	var why: String = GameState.walk_tubes(HOST)
 	var problems: PackedStringArray = []
+	GameState._move_rover_to(2, ZoneDepth.start_transform(), HOST)
+	var book: Dictionary = SaveGame.snapshot()
+	book.scene = SceneSwitcher.TUNNELS_SCENE
+	if SaveGame.restore(book) != "" or not CoopWalkers.zone_poses(ZONE, 2).has(HOST):
+		problems.append("Depth 2 should load standing")
+	GameState._move_rover_to(0, GameState.TUNNEL_START, HOST)
 	for depth: int in [0, 1, 3, 4]:
 		if depth != 0:
 			GameState._move_rover_to(depth, ZoneDepth.start_transform(), HOST)
@@ -319,8 +325,77 @@ func test_real_walking_scene_and_controller() -> String:
 				var matches: bool = near.get("kind") == target[2] and (target.size() < 4 or near.id == target[3])
 				if matches != (distance == 4.0):
 					problems.append("%s at %s meters, got %s" % [target[1], distance, near])
+			if depth > 0:
+				var seam: Dictionary = screen._seams[0]
+				CoopWalkers.moved(TunnelRock.at(seam.cell), 0.0, 0.0)
+				if screen._hub_verb(screen._nearest_find()) != "Mine the seam":
+					problems.append("Missing seam prompt")
 		screen.free()
 	ZoneDepth.set_local(old[0], old[1], old[2])
 	SaveGame.restore(saved)
 	GameClock.paused = paused
 	return why + " ".join(problems)
+
+
+func test_seams_on_clear_ground_across_200_seeds() -> String:
+	for seed_id: int in 200:
+		for depth: int in range(1, ZoneDepth.MAX_DEPTH + 1):
+			var layout: Dictionary = ZoneDepth.layout(seed_id, ZONE, depth, 1)
+			var blocked: Dictionary = ZoneDepth.ring_cells(depth, 0)
+			for item: Dictionary in layout.finds + ZoneHazards.vents_for(seed_id, ZONE, depth, 1):
+				blocked[item.cell] = true
+			var seams: Array[Dictionary] = HandMining.tube_seams(seed_id, depth, 1)
+			if seams.size() != 3:
+				return "Missing seam at %d, %d" % [seed_id, depth]
+			for seam: Dictionary in seams:
+				if blocked.has(seam.cell) or layout.grid[seam.cell.y][seam.cell.x] != ".":
+					return "Overlap at %d, %d" % [seed_id, depth]
+				blocked[seam.cell] = true
+	return ""
+
+
+func test_the_gate_key_by_hand() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	farm.lab_xp = farm.xp_for_level(10)
+	farm.update_quests()
+	farm._move_rover_to(1, ZoneDepth.start_transform(), HOST)
+	var grid: PackedStringArray = ZoneDepth.grid_for(1, 0, 1)
+	var before: int = farm.stone
+	var seams: Array[Dictionary] = HandMining.tube_seams(0, 1, 1)
+	for seam: Dictionary in seams.slice(0, 2):
+		var reason: String = _edge(TunnelRock.at_in(grid, seam.cell), &"take_find", [seam.id, 1])
+		if reason != "" or farm.take_find(seam.id, 1, HOST) == "":
+			return _end("Each seam pays once. " + reason)
+	if not farm.mine_gate_open or farm.stone != before + 4:
+		return _end("Two seams should open the gate")
+	_stand(TunnelRock.at_in(grid, seams[2].cell))
+	if farm.take_find(seams[2].id, 1, HOST) == "":
+		return _end("Quartz needs skill and a pickaxe")
+	return _end(farm.farm_dict_problem(farm.farm_to_dict()))
+
+
+func test_old_crawl_save_opens_in_hub_with_tractor() -> String:
+	var original: Dictionary = SaveGame.snapshot()
+	var tree: SceneTree = Engine.get_main_loop()
+	var previous_scene: Node = tree.current_scene
+	var previous_area: String = WalkAreaScene.area_id
+	GameState.new_farm()
+	GameState.rover_zone = ZONE
+	GameState.rover_lent = true
+	GameState.rover_lent_from = GameState.ROVER
+	var room := Node.new()
+	room.scene_file_path = WalkAreaScene.SCENE_PATH
+	tree.root.add_child(room)
+	tree.current_scene = room
+	WalkAreaScene.area_id = LavaCrawl.ID
+	var book: Dictionary = SaveGame.snapshot()
+	book.farm.erase("trip_on_foot")
+	book.farm.erase("_ore_at_entry")
+	tree.current_scene = previous_scene
+	WalkAreaScene.area_id = previous_area
+	room.free()
+	var reason: String = SaveGame.restore(book)
+	var hub: bool = SaveGame.open_scene == SceneSwitcher.TUNNELS_SCENE and GameState.rover_lent and not GameState.trip_on_foot
+	SaveGame.restore(original)
+	return "" if hub and reason == "" else "Old crawl should open in the hub. " + reason

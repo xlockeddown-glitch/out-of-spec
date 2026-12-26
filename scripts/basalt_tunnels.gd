@@ -27,6 +27,7 @@ var _told_reach: bool = false
 ## What _hub_near calls a way down, a lift station and a find below.
 const HATCH: String = "hatch"
 const LIFT: String = "lift"
+var _seams: Array[Dictionary] = []
 const FIND: String = "find"
 const SAMPLE: String = "vent_sample"
 const BASALT: String = "basalt"
@@ -249,7 +250,9 @@ func _build_zone() -> void:
 	WayUpBeacon.add_to_pad(_exit_pad, _built_depth)
 	if _below:
 		# The depth has its own finds, and none of the hub's rack, board or beacons.
-		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
+		if GameState.trip_on_foot and _zone_id() == ZoneDepth.ZONE:
+			_seams = HandMining.tube_seams(GameState.world_seed, _built_depth, _built_day)
+		_depth_props.build_finds({"finds": ZoneDepth.local_layout.finds + _seams}, _taken_today())
 		_vents = ZoneHazards.vents_for(GameState.world_seed, ZoneDepth.ZONE, _built_depth, _built_day)
 		_depth_props.build_vents(_vents)
 		_depth_props.build_rockfall(ZoneDepth.local_layout)
@@ -286,6 +289,8 @@ func _build_zone() -> void:
 func _add_scatter() -> void:
 	var layout_data: Dictionary = ZoneDepth.local_layout if _below else {}
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_zone_id(), _built_depth, GameState.world_seed, _built_day, layout_data)
+	for seam: Dictionary in _seams:
+		list = list.filter(func(prop: Dictionary) -> bool: return prop.cell != seam.cell)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(_rover.get_parent(), list)
 	_add_trail()
@@ -618,6 +623,8 @@ func _hub_verb(target: Dictionary) -> String:
 			return VERB_DOWN if shut == "" else ""
 		LIFT:
 			return VERB_LIFT if str(target.get("id", "")) == "repaired" else VERB_LIFT_REPAIR
+		"seam":
+			return "Mine the seam"
 		FIND:
 			return VERB_FIND
 		SAMPLE:
@@ -856,6 +863,8 @@ func _tell_hub() -> void:
 			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down." if shut == "" else "WAY DOWN: " + shut)
 		LIFT:
 			_hud.push_log(_lift_prompt())
+		"seam":
+			_hud.push_log("Press " + Controls.prompt(&"interact") + " to mine the seam.")
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		SAMPLE:
@@ -896,7 +905,7 @@ func _use_hub(target: Dictionary) -> void:
 			_go_down()
 		LIFT:
 			_use_lift()
-		FIND:
+		FIND, "seam":
 			_use_find(str(target["id"]))
 		SAMPLE:
 			_use_sample(str(target["id"]))
@@ -1013,14 +1022,14 @@ func _nearest_find() -> Dictionary:
 	var taken: Array = _taken_today()
 	var best: float = ZoneDepth.REACH_M
 	var found: Dictionary = {}
-	for find: Dictionary in ZoneDepth.local_layout.get("finds", []):
+	for find: Dictionary in ZoneDepth.local_layout.get("finds", []) + _seams:
 		if str(find["id"]) in taken:
 			continue
 		var there: Vector3 = TunnelRock.at(find["cell"])
 		var away: float = Vector2(there.x - origin.x, there.z - origin.z).length()
 		if away <= best:
 			best = away
-			found = { "kind": FIND, "id": str(find["id"]) }
+			found = { "kind": "seam" if find.kind == "seam" else FIND, "id": str(find["id"]) }
 	return found
 
 
@@ -1057,6 +1066,9 @@ func _use_find(find_id: String) -> void:
 		return
 	if problem != "":
 		_hud.push_log("FIND: " + problem)
+		return
+	if "_seam" in find_id:
+		_hud.push_log("You mined the seam.")
 		return
 	var find: Dictionary = ZoneDepth.find_in(ZoneDepth.local_layout, find_id)
 	_hud.push_log("FIND: " + ZoneDepth.reward_text(str(find.get("kind", "")), _built_depth))
@@ -1517,6 +1529,8 @@ func _leave_tunnels() -> void:
 			_moving = false
 			_hud.push_log("TUNNEL MOUTH: " + left)
 			return
+		if walking and FarmCommands.guest:
+			CoopWalkers.at_mouth(GameState.local_player_id)
 		SceneSwitcher.outside = SceneSwitcher.FARM_SCENE
 		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE if walking else SceneSwitcher.DOME_SCENE)
 		return
