@@ -99,7 +99,7 @@ func target() -> Dictionary:
 		if away <= nearest:
 			nearest = away
 			_target = {"at": _ground(find.at), "action": &"interact", "forage": find, "day": day,
-				"verb": "Paw prints  Follow" if find.kind == "print" else "%s  Pick up" % Forage.KINDS[find.kind].name}
+				"verb": "%s  %s" % [Forage.KINDS[find.kind].name, {"print": "Follow", "heap": "Search"}.get(find.kind, "Pick up")]}
 	return _target
 
 

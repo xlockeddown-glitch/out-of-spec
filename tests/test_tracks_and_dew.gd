@@ -361,6 +361,8 @@ func _follow(world: World, farm: Node, view: ForageView) -> String:
 		if spot.is_empty() or trail.size() != int(id in Forage.TRAIL):
 			return "Wrong visible step at %s." % id
 		await world._stand(spot.at + Vector2.ONE * 0.4)
+		# The walker moves on physics frames, and the camera follows on the next drawn one.
+		for i: int in 4: await world._tree().physics_frame
 		await world._frames(3)
 		if not camera.is_position_in_frustum(ForageView._ground(spot.at)) or farm.verb_target().get("forage") != spot:
 			return "No view or prompt at %s. Got %s." % [spot, farm.verb_target()]
@@ -368,6 +370,9 @@ func _follow(world: World, farm: Node, view: ForageView) -> String:
 			var facing: Vector3 = -view._groups["print"].get_instance_transform(0).basis.z
 			if not Vector2(facing.x, facing.z).is_equal_approx(spot.stride):
 				return "The toes point away from the next print."
+		var verb: String = {"heap": "Burrow heap  Search", "dew": "Dew pearl  Pick up"}.get(spot.kind, "Paw prints  Follow")
+		if farm.verb_target().verb != verb:
+			return "%s asks for %s." % [id, farm.verb_target().verb]
 		world._tree().root.push_input(world._press(KEY_E))
 		await world._frames(3)
 		if view.left.has(spot):
