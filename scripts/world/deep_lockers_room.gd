@@ -41,7 +41,7 @@ func build(scene: WalkAreaScene) -> void:
 			click.position.y = 1.5
 		if i:
 			var pos: Vector3 = at + Vector3.UP * 2.16 if i == 3 else at + Vector3.DOWN * 0.018
-			var gift: MeshInstance3D = RoundKit.node(self, "Parcel%d" % i, "deep_parcel", _wrap, pos)
+			var gift: MeshInstance3D = RoundKit.node(self, "Parcel%d" % i, "deep_parcel", Forms.parcel, pos)
 			var tag: Label3D = MaybeYardProps.words(gift, str(i - 2), Vector3.UP * 0.59, P.DARK, 0.005)
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			tag.no_depth_test = true
@@ -104,11 +104,6 @@ static func _puff(k: RoundKit) -> void:
 	for i: int in 7:
 		k.ball(Vector3.ONE * 0.07, P.CREAM_SHADE, Vector3(sin(i), cos(i), sin(3 * i)) * 0.22, Vector3.ZERO, 6)
 
-static func _wrap(k: RoundKit) -> void:
-	k.box(Vector3(0.58, 0.44, 0.52), P.TERRACOTTA, Vector3.UP * 0.2, Vector3.ZERO, 0.1)
-	k.box(Vector3(0.12, 0.47, 0.55), P.MUSTARD, Vector3.UP * 0.2)
-	k.box(Vector3(0.61, 0.47, 0.12), P.CREAM, Vector3.UP * 0.2)
-
 func _store(k: RoundKit) -> void:
 	for key: String in ["3", "rows"]:
 		for i: int in 3:
@@ -120,6 +115,8 @@ func _store(k: RoundKit) -> void:
 	Forms.bell(k, _scene.area.cell_to_world(D.SHAFT), true)
 	Forms.bell(k, _at("8"), false)
 	Forms.pipe(k, _at("7"))
+	var area: WalkArea = _scene.area
+	Forms.odds(k, area.cell_to_world(Vector2i(6, 6)), area.cell_to_world(Vector2i(6, 2)), area.cell_to_world(Vector2i(7, 5)))
 	for key: String in ["4", "5", "6"]:
 		for j: int in 5:
 			k.ball(Vector3(0.17, 0.08, 0.32), P.CREAM_SHADE, _at(key) + Vector3(0.13 * cos(j * PI), -0.01, -0.5 - j * 0.29), Vector3(0, 12, 0), 8)
