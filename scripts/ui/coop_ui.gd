@@ -33,6 +33,8 @@ var _night: Label
 var _state_chip: PanelContainer
 var _action: Button
 var _bed: Button
+## Only while the game is played together on this PC (TwoScreens).
+var _swap: Button
 var _close_button: Button
 var _addresses: PackedStringArray = []
 var _problem: String = ""
@@ -82,6 +84,7 @@ func _ready() -> void:
 	bed.add_child(_night)
 	_bed = shell.key("", _on_bed)
 	_bed.focus_exited.connect(func() -> void: _bed_armed = false)
+	_swap = shell.key(TwoScreens.SWAP_BUTTON, _on_swap)
 	_action = shell.key("", _on_action)
 	_close_button = shell.close_key("CLOSE  (%s or %s)" % [Controls.key_label(&"open_coop"), Controls.key_label(&"ui_cancel")], _panel.hide)
 	_panel.hide()
@@ -141,7 +144,12 @@ func _refresh() -> void:
 		_action.text = "HOST THIS FARM"
 		about = _problem if _problem != "" else "Hosting lets friends join this farm while you play. Anyone who knows your address can join, so share it only with friends."
 		FieldPanel.set_chip(_state_chip, "ON YOUR OWN" if SaveGame.farm_open else "NO FARM OPEN", ScopeTheme.ENAMEL_TOP)
-	if not FarmCommands.guest:
+	_swap.visible = TwoScreens.is_on()
+	if TwoScreens.is_on():
+		about = TwoScreens.ABOUT_SECOND if TwoScreens.second else TwoScreens.ABOUT_FIRST
+		if _problem != "":
+			about += "\n\n" + _problem
+	elif not FarmCommands.guest:
 		about += "\n\n" + JOIN_LINE % JOIN_BUTTON
 	_say(_about, about)
 	var together: bool = FarmCommands.guest or CoopSession.is_hosting()
@@ -180,6 +188,11 @@ func _on_bed() -> void:
 		_bed_note = str(await FarmCommands.request(&"go_to_bed"))
 	if _panel.visible:
 		_refresh()
+
+
+func _on_swap() -> void:
+	_problem = TwoScreens.swap()
+	_refresh()
 
 
 func _on_action() -> void:

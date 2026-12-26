@@ -4215,3 +4215,15 @@ The draft tag is gone from every line a player reads in the last eight data file
 - The tag stays on notes about numbers that are still being tuned, and on eight design notes in `data/zones.json` that no screen shows.
 - The two refusals at the seal now say what is missing: the silk crate comes with the first Larder harvest, and the wax from selling Bram a marmalade drum.
 - `tests/test_last_draft_words.gd` keeps the tag out, holds the lines to the fields and percent marks the code fills in and to the game's own numbers, and lets no two lines be the same unless they are listed.
+
+## 2026-12-25 - Two players on one PC are two linked copies of the game (slice 700)
+
+PLAY TOGETHER ON THIS PC on the title screen starts a second copy on another monitor. The first copy hosts for this PC alone and the second joins it like any friend. A split screen would have needed two cameras, two sets of panels and two players in every scene.
+
+- It needs two monitors and a controller. With two controllers each player has one; with one, player 1 uses the keyboard and mouse.
+- The second copy keeps its files in `second_player`, a folder inside the first one's user folder. It gets that folder through `APPDATA`, checks it before any other script of the game runs, and closes if its files would be anywhere else.
+- `scripts/ui/pads.gd` is the only place that decides which controller, keys and mouse a copy hears. A script that asks `Input` for one directly would hear both players, and a test finds it.
+- Two controllers of a kind have the same name, and may have other numbers in the other copy. So a player claims one by pressing a button on it. The first copy alone says whose it is, and in doubt nobody gets it.
+- A controller that is unplugged is asked for again with a press. Swapping lets go of both before either is taken.
+- The second copy has effects but no music or background sounds. A new looping sound has to be listed in `scripts/autoload/TwoScreens.gd` as one or the other.
+- The two copies talk about controllers and closing over a small line of their own. The co-op messages, `PROTOCOL` and the save format did not change.

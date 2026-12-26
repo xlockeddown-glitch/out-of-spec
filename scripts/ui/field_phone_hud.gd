@@ -1213,7 +1213,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## so a held key and the stick do not add. The check is the key, not the action:
 ## the action is also this stick.
 func _scroll_log_stick(delta: float) -> void:
-	if PlaytestNotes.is_typing() or not _phone_log_listening() or Input.is_key_pressed(KEY_PAGEUP) or Input.is_key_pressed(KEY_PAGEDOWN):
+	if PlaytestNotes.is_typing() or not _phone_log_listening() or Pads.is_key_down(KEY_PAGEUP) or Pads.is_key_down(KEY_PAGEDOWN):
 		_log_stick_carry = 0.0
 		return
 	var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")

@@ -4,6 +4,7 @@ extends Control
 
 const FONT_TITLE: int = 75
 const FONT_TEXT: int = 22
+const FONT_WHY: int = 18
 const BUTTON_SIZE := Vector2(420.0, 56.0)
 const NOTE_WIDTH: float = 720.0
 ## Putty shell width around the title card [PLACEHOLDER].
@@ -28,6 +29,10 @@ const NEW_PLAYTEST_LINE: String = "The saved farm will be set aside, and Continu
 const SETTINGS_BUTTON: String = "SETTINGS"
 const SETTINGS_LINE: String = "Kept on this PC, for every farm you play here."
 
+const TOGETHER_CONTINUES: String = "Your last farm opens."
+const TOGETHER_NEW: String = "A new farm starts."
+const TOGETHER_NO_FARM: String = "The saved farm did not load, so start or open another farm first."
+
 ## The save checked when the menu opened (SaveGame.check()).
 var _save: Dictionary = {}
 var _starting: bool = false
@@ -41,6 +46,10 @@ var _address: LineEdit
 var _join_button: Button
 var _recent: VBoxContainer
 var _rejoin_buttons: VBoxContainer
+var _together_button: Button
+## Why the button above is grey.
+var _together_why: Label
+var _together_buttons: VBoxContainer
 var _settings_button: Button
 var _settings_box: VBoxContainer
 var _settings: SettingsRows
@@ -70,10 +79,16 @@ func _ready() -> void:
 	CoopSession.joined.connect(_on_joined.unbind(1))
 	CoopSession.refused.connect(_on_refused)
 	CoopSync.farm_ready.connect(_on_farm_ready)
+	TwoScreens.chosen.connect(_on_together_chosen)
 	_save = SaveGame.check()
 	_way_back = CoopScenes.take_way_back()
 	_build()
 	_show_main()
+	if TwoScreens.at_title():
+		# Player 2's copy has only one farm to go to.
+		_main_buttons.visible = false
+		_note.text = TwoScreens.JOINING_LINE
+		return
 	var note: String = CoopScenes.take_note()
 	if note != "":
 		_note.text = note
@@ -83,6 +98,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _main_buttons.visible:
+		_refresh_together()
 	if _wait_s <= 0.0:
 		return
 	var shown: int = ceili(_wait_s)
@@ -137,12 +154,23 @@ func _build() -> void:
 	if not SaveGame.playtest() and SaveGame.exists():
 		_button(_main_buttons, FarmShelfUI.TITLE, _show_farms)
 	_button(_main_buttons, CoopUI.JOIN_BUTTON, _show_join)
+	_button(_main_buttons, TwoScreens.BUTTON, _show_together)
+	_together_button = _main_buttons.get_child(-1) as Button
+	FieldPanel.says_why(_together_button)
+	_together_why = ScopeTheme.label("", ScopeTheme.INK, FONT_WHY)
+	_together_why.custom_minimum_size.x = BUTTON_SIZE.x
+	_together_why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_main_buttons.add_child(_together_why)
+	_refresh_together()
 	_button(_main_buttons, SETTINGS_BUTTON, _show_settings)
 	_settings_button = _main_buttons.get_child(-1) as Button
 	_button(_main_buttons, "QUIT", get_tree().quit)
 	_confirm_buttons = _button_box(inner)
 	_button(_confirm_buttons, "START A NEW FARM", _start_new)
 	_button(_confirm_buttons, "BACK", _show_main)
+	_together_buttons = _button_box(inner)
+	_button(_together_buttons, TwoScreens.KEYS_BUTTON, TwoScreens.keep_keys)
+	_button(_together_buttons, "BACK", _on_together_back)
 	_join_buttons = _button_box(inner)
 	_address = LineEdit.new()
 	_address.placeholder_text = "Your friend's IP address"
@@ -188,6 +216,7 @@ func _show_main() -> void:
 	_main_buttons.visible = true
 	_confirm_buttons.visible = false
 	_join_buttons.visible = false
+	_together_buttons.visible = false
 	_rejoin_buttons.visible = false
 	_settings_box.visible = false
 	_note.text = note_for(_save)
@@ -267,8 +296,48 @@ func _on_settings_back() -> void:
 	_settings_button.grab_focus()
 
 
-## Esc and the pad's B leave the settings.
+## Monitors and controllers can come and go while the menu is open.
+func _refresh_together() -> void:
+	var why: String = TwoScreens.refusal()
+	if why == "" and SaveGame.exists() and not _save.has("data"):
+		why = TOGETHER_NO_FARM
+	_together_button.disabled = why != ""
+	_together_why.visible = why != ""
+	_together_why.text = why
+
+
+func _show_together() -> void:
+	if _starting:
+		return
+	_main_buttons.visible = false
+	_together_buttons.visible = true
+	TwoScreens.choose()
+	_note.text = "%s\n%s" % [TwoScreens.CHOOSE_LINE if TwoScreens.asking else TwoScreens.CHOOSE_KEYS_LINE,
+		TOGETHER_CONTINUES if _save.has("data") else TOGETHER_NEW]
+	# BACK has the focus: a second press of the same key must not choose for player 1.
+	(_together_buttons.get_child(1) as Button).grab_focus()
+
+
+func _on_together_back() -> void:
+	TwoScreens.cancel()
+	_show_main()
+	_together_button.grab_focus()
+
+
+## Player 1 has a controller or the keyboard. TwoScreens goes on when the farm is open.
+func _on_together_chosen() -> void:
+	_together_buttons.visible = false
+	if _save.has("data"):
+		_on_continue()
+	else:
+		_start_new()
+
+
+## Esc and the pad's B leave the settings, and Esc the choice of controllers.
 func _unhandled_input(event: InputEvent) -> void:
+	if _together_buttons.visible and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_on_together_back()
 	if _settings_box.visible and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_on_settings_back()
@@ -400,6 +469,7 @@ func _on_farm_ready() -> void:
 
 func _open(problem: String) -> void:
 	if problem != "":
+		TwoScreens.cancel()
 		# Built again: the saved farm may not be what it was.
 		_rebuild()
 		_note.text = problem
