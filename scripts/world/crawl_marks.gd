@@ -63,12 +63,16 @@ static func pool() -> ArrayMesh:
 	return _made.pool
 
 
+## Clear blue ice. The pale floor and walls would swallow the usual ice tint.
+const POLAR_ICE := Color(0.10, 0.36, 0.66)
+
+
 static func ore(kind: String, area: WalkArea = null) -> ArrayMesh:
 	var base: Color = PAINT[kind]
 	# Keep the frost line against a dark edge and the ore brighter than the red rock.
 	if area != null:
 		if area.id == PolarCrawl.ID and kind == "ice":
-			base = area.look.bg
+			base = POLAR_ICE
 		elif area.id == VallesCrawl.ID and kind == "ore":
 			base = area.look.ambient
 		elif area.id == OlympusCrawl.ID and kind == "ore":
