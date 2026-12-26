@@ -63,10 +63,19 @@ static func pool() -> ArrayMesh:
 	return _made.pool
 
 
-static func ore(kind: String) -> ArrayMesh:
-	if _made.has(kind):
-		return _made[kind]
+static func ore(kind: String, area: WalkArea = null) -> ArrayMesh:
 	var base: Color = PAINT[kind]
+	# Keep the frost line against a dark edge and the ore brighter than the red rock.
+	if area != null:
+		if area.id == PolarCrawl.ID and kind == "ice":
+			base = area.look.bg
+		elif area.id == VallesCrawl.ID and kind == "ore":
+			base = area.look.ambient
+		elif area.id == OlympusCrawl.ID and kind == "ore":
+			base = OlympusCrawl.LABEL_COLOR
+	var key: String = kind + base.to_html()
+	if _made.has(key):
+		return _made[key]
 	var k := MoonProps.Contour.new(base)
 	if kind == "ore":
 		k.point(Vector3.UP * 0.42, base)
@@ -110,5 +119,5 @@ static func ore(kind: String) -> ArrayMesh:
 					var p := Vector3(cos(a) * r, band.y, sin(a) * r * 0.74)
 					k.point(at + tilt * p, base.lightened(band.z).darkened(0.09 * (side % 2)))
 				k.row(9)
-	_made[kind] = k.finish()
-	return _made[kind]
+	_made[key] = k.finish()
+	return _made[key]

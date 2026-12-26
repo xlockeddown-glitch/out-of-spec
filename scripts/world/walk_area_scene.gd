@@ -1512,7 +1512,7 @@ func _build_props() -> void:
 		var at := area.cell_to_world(node.cell)
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
 		var turn: int = posmod(node.cell.x + 2 * node.cell.y, 3)
-		MoonProps.place(click, "Deposit", CrawlMarks.ore(node.kind), Vector3.DOWN, 120.0 * turn)
+		MoonProps.place(click, "Deposit", CrawlMarks.ore(node.kind, area), Vector3.DOWN, 120.0 * turn)
 		deposit_clicks[node.id] = click
 	for cache: Dictionary in area.caches:
 		var at: Vector3 = area.cell_to_world(cache["cell"])
