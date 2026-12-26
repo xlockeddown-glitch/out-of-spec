@@ -345,7 +345,7 @@ func _refresh() -> void:
 		_story(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), 24, _met_now or PuckerCase.job_line(GameState) != "")
 		_lake_label = _rows.get_child(-1) as Label
 	if npc_id in ElevatorTalk.PLACES:
-		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), 24, GameState.elevator_state.stage != ElevatorCase.TOP)
+		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), 24, int(GameState.elevator_state.get("tea_day", 0)) == 0)
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
 	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)

@@ -386,6 +386,39 @@ func _story_only(screen: ConversationUI, remark: String, story: String) -> Strin
 	return ""
 
 
+## At the top there are still a port to read and tea to drink: the elevator's story ends with the tea.
+func test_the_elevator_story_ends_with_the_tea() -> String:
+	return await State.new()._with_state(_top_and_tea)
+
+
+func _top_and_tea() -> String:
+	var who: String = GameState.local_player_id
+	var tree := Engine.get_main_loop() as SceneTree
+	var walkers: Dictionary = CoopWalkers.in_area.duplicate(true)
+	GameState.elevator_state = ElevatorCase.clean()
+	GameState.elevator_state.stage = ElevatorCase.TOP
+	GameState.elevator_state.stops = ElevatorCase.STOPS.duplicate()
+	var issue: String = ""
+	for id: String in ["merritt", "aurelia"]:
+		var place: Dictionary = ElevatorTalk.place_of(GameState.elevator_state, id)
+		var spot: Vector3 = ElevatorTalk.talk_spot(place)
+		CoopWalkers.in_area[who] = {"area": place["area"], "pose": [spot.x, spot.y, spot.z, 0.0, 0.0]}
+		for tea: int in [0, 5]:
+			GameState.elevator_state.tea_day = tea
+			if not ConversationUI.open_for(tree.root, id):
+				issue += "Could not talk to %s. " % id
+				continue
+			var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if PlayerText.glue(ElevatorTalk.now_line(GameState.elevator_state, id)) not in _labels(screen):
+				issue += "%s's story line is missing. " % id
+			if screen._has_story != (tea == 0):
+				issue += "%s's story is wrongly %s with tea day %d. " % [id, "under way" if screen._has_story else "over", tea]
+			screen.close()
+			screen.free()
+	CoopWalkers.in_area.assign(walkers)
+	return issue
+
+
 ## Some people have a line about a story for ever after it. Their remarks must still be heard next to it.
 func test_remarks_are_heard_after_every_story() -> String:
 	return await State.new()._with_state(_town_after)
