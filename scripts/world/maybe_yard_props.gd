@@ -178,6 +178,17 @@ static func dip_baths() -> Node3D:
 	return root
 
 
+## The little handles and pastries share a lighter mesh so both clouds still fit.
+static var _small: SphereMesh
+
+static func _bead(into: Node3D, at: Vector3, size: Vector3, tint: Color) -> void:
+	if _small == null:
+		_small = TunnelLook.sphere(0.5)
+		_small.radial_segments = 8
+		_small.rings = 3
+	_part(into, _small, at, tint).scale = size
+
+
 ## Keep the paint and tea together, so the cups move with the spokes after the catch.
 static func tea_tray() -> Node3D:
 	var root := Node3D.new()
@@ -191,23 +202,25 @@ static func tea_tray() -> Node3D:
 	drum(top, Vector3.ZERO, 1.01, 0.12, CREAM)
 	drum(top, Vector3.UP * 0.06, 0.97, 0.02, TEAL.lerp(CREAM, 0.64)).name = "Blur"
 	var paint: Node3D = _group(top, "Spokes")
+	var stripe := PlaneMesh.new()
+	stripe.size = Vector2(0.96, 0.09)
 	for i: int in TrayQuest.SPOKES:
 		var angle: float = TAU * i / TrayQuest.SPOKES
-		box(paint, Vector3(0.48, 0.07, 0).rotated(Vector3.UP, angle), Vector3(0.96, 0.014, 0.09), TEAL, Vector3(0, rad_to_deg(angle), 0))
+		_part(paint, stripe, Vector3(0.49, 0.066, 0).rotated(Vector3.UP, angle), TEAL, Vector3(0, rad_to_deg(angle), 0))
 	var tea: Node3D = _group(top, "Tea", Vector3.UP * 0.08)
-	ball(tea, Vector3(0, 0.24, 0), Vector3(0.58, 0.5, 0.56), BRICK)
+	_bead(tea, Vector3(0, 0.24, 0), Vector3(0.58, 0.5, 0.56), BRICK)
 	drum(tea, Vector3(0, 0.46, 0), 0.19, 0.07, BRASS, Vector3.ZERO, 0.1)
-	ball(tea, Vector3(0, 0.54, 0), Vector3.ONE * 0.14, TEAL)
+	_bead(tea, Vector3(0, 0.54, 0), Vector3.ONE * 0.14, TEAL)
 	drum(tea, Vector3(0.32, 0.33, 0), 0.11, 0.36, BRICK, Vector3(0, 0, -45), 0.06)
-	ball(tea, Vector3(-0.29, 0.31, 0), Vector3(0.27, 0.28, 0.09), BRASS)
+	_bead(tea, Vector3(-0.29, 0.31, 0), Vector3(0.27, 0.28, 0.09), BRASS)
 	for side: float in [-1.0, 1.0]:
 		var at := Vector3(0.56 * side, 0.1, 0.34)
 		drum(tea, at, 0.1, 0.2, TEAL, Vector3.ZERO, 0.15)
 		drum(tea, at + Vector3.UP * 0.1, 0.12, 0.01, WOOD)
-		ball(tea, at + Vector3.RIGHT * 0.15, Vector3(0.12, 0.13, 0.07), TEAL)
+		_bead(tea, at + Vector3.RIGHT * 0.15, Vector3(0.12, 0.13, 0.07), TEAL)
 	drum(tea, Vector3(0, 0.02, -0.63), 0.27, 0.04, RUST)
 	for x: float in [-0.11, 0.11]:
-		ball(tea, Vector3(x, 0.11, -0.63), Vector3(0.21, 0.15, 0.23), BRASS)
+		_bead(tea, Vector3(x, 0.11, -0.63), Vector3(0.21, 0.15, 0.23), BRASS)
 	JoinedParts.solid(tea)
 	var lamp: Node3D = _group(root, "Lamp", Vector3.RIGHT * 2.9)
 	drum(lamp, Vector3.UP * 0.12, 0.42, 0.24, TEAL, Vector3.ZERO, 0.32)
@@ -216,11 +229,12 @@ static func tea_tray() -> Node3D:
 	var face: Node3D = _group(lamp, "Face", Vector3.UP * 1.62)
 	face.rotation_degrees = Vector3(-30, 45, 0)
 	_glow(ball(face, Vector3.ZERO, Vector3(1.08, 1.06, 0.84), LAMP), LAMP, 1.1)
-	_eyes(face, Vector3(0, 0.16, 0.39), 0.15, 0.09)
-	ball(face, Vector3(0, -0.12, 0.38), Vector3(0.8, 0.48, 0.16), CREAM)
+	for x: float in [-0.15, 0.15]:
+		_bead(face, Vector3(x, 0.16, 0.39), Vector3(0.09, 0.12, 0.05), INK)
+	_bead(face, Vector3(0, -0.12, 0.38), Vector3(0.8, 0.48, 0.16), CREAM)
 	words(face, "", Vector3(0, -0.12, 0.47), INK, 0.006).name = "Dial"
 	var crumbs: Node3D = _group(root, "Crumbs")
-	ball(crumbs, Vector3.UP * 0.1, Vector3(0.38, 0.23, 0.35), BRASS)
+	_bead(crumbs, Vector3.UP * 0.1, Vector3(0.38, 0.23, 0.35), BRASS)
 	for i: int in 5:
 		drum(crumbs, Vector3(0.19 + i * 0.035, 0.04, 0).rotated(Vector3.UP, i * 2.4), 0.06, 0.08, RUST)
 	return root

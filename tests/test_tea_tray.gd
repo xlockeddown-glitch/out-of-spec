@@ -49,7 +49,7 @@ func test_each_hint_cost_and_saved_number() -> String:
 				var before: float = GameClock.elapsed_days
 				var old: Dictionary = farm.side_state.duplicate(true)
 				var reply: Dictionary = farm.side_answer(ID, miss[0], who)
-				var expected: String = TrayQuest.line(miss[1]).format({"n": String.num(miss[0])})
+				var expected: String = TrayQuest.line(miss[1]).format({"n": str(miss[0]).trim_suffix(".0")})
 				if miss[1] in ["limit", "jump", "creep"]:
 					expected = expected % {"limit": [12], "jump": [24, 16], "creep": [24]}[miss[1]]
 				if reply.ok or reply.line != expected or absf((GameClock.elapsed_days - before) * 1440.0 - (0.0 if free else 60.0)) > 1e-6:
@@ -148,6 +148,10 @@ func _yard(scene: WalkAreaScene, pad: bool) -> String:
 	var page: SideCardUI = cloud._card_of(scene)
 	if page == null or page._pictures.views.size() != 2:
 		return "Missing photographs."
+	for i: int in 2:
+		var view: Dictionary = page._pictures.views[i]
+		if view.turn != 0.0 or view.caption != "%d blinks a second" % [24, 16][i]:
+			return "Wrong observation at %s." % view
 	var earlier: Dictionary = Cloud.Offers.new()._saved(GameState)
 	var start_day: float = GameClock.elapsed_days
 	var xp: int = GameState.lab_xp
@@ -158,11 +162,13 @@ func _yard(scene: WalkAreaScene, pad: bool) -> String:
 		if page.is_queued_for_deletion() or page.get_viewport().gui_get_focus_owner() != page._again:
 			return "A quick second press at %d." % value
 		if value == 4:
+			if page._number.text != "4":
+				return "The new picture rebuilt the entry."
 			page.free()
 			scene.use_nearest()
 			page = cloud._card_of(scene)
 			if page._pictures.views.size() != 3 or not page._said.has(PlayerText.glue(TrayQuest.hint("doubled", value))):
-				return "Lost the guessed picture or hint."
+				return "Pad %s lost the guess: %s, %s." % [pad, GameState.side_state[ID], page._said]
 			page._number.text = "17"
 			var issue: String = await _sample(room, page, pad)
 			if issue != "":
@@ -184,7 +190,7 @@ func _type(page: SideCardUI, digits: String, pad: bool) -> void:
 	page._number.grab_focus()
 	for digit: String in digits:
 		if pad:
-			var stop: int = 2 + "1234567890".find(digit)
+			var stop: int = page._stops.find(page._number) + 1 + "1234567890".find(digit)
 			for push: int in posmod(stop - page._stops.find(keys.root.gui_get_focus_owner()), page._stops.size()):
 				keys._push(JOY_AXIS_LEFT_Y, [0.9, 1.0, 0.0])
 			keys._press(KEY_ENTER, JOY_BUTTON_A)
@@ -200,6 +206,8 @@ func _sample(room: MaybeYardRoom, page: SideCardUI, reduced: bool) -> String:
 	var nodes: Array[Node] = room.find_children("*", "Node3D", true, false)
 	nodes.append_array(page.find_children("*", "Control", true, false))
 	var strip: SideCardUI.Pictures = page._pictures
+	if not is_equal_approx(absf(strip.views.back().next), 0.5 / 6.0):
+		return "The guess should move by half a spoke."
 	var previous: Array = []
 	var changes: Array[float] = []
 	var elapsed: float = 0.0

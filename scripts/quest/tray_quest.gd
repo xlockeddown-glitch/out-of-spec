@@ -77,7 +77,7 @@ static func hint(stage: String, value: float) -> String:
 	if value > MOTOR_MAX:
 		return line("limit") % MOTOR_MAX
 	var text: String = line("jump") % [LAMP_FIRST, LAMP_SECOND] if still(value, LAMP_FIRST) else line("creep") % LAMP_FIRST
-	return text.format({"n": String.num(value)})
+	return text.format({"n": str(int(value)) if value == floorf(value) else str(value)})
 
 func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	_last_farm = farm.get_instance_id()
