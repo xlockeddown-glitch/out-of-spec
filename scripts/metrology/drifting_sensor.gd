@@ -119,8 +119,14 @@ var next_operator_scale: float = 1.0
 ## and is written on its record (GameState.calibrate). Not saved.
 var next_score: int = -1
 
+var _drift_factor: float = 1.0
 ## Empty for instruments outside the program. Keep the name even if the player leaves.
-var first_grade: String = ""
+var first_grade: String = "":
+	set(value):
+		if value == first_grade:
+			return
+		first_grade = value
+		_drift_factor = DataManager.get_number(CONFIG_TABLE, "unit_grades/drift/" + value, 1.0) if value != "" else 1.0
 var graded_by: String = ""
 var graded_name: String = ""
 
@@ -319,16 +325,25 @@ func apply_dict(data: Dictionary) -> bool:
 	return true
 
 
+## The saved rates describe the hardware. The sticker and the clock use these rates.
+func daily_drift() -> float:
+	return daily_drift_rate * _drift_factor
+
+
+func usage_drift() -> float:
+	return usage_drift_rate * _drift_factor
+
+
 func advance_days(days: float) -> void:
-	if days > 0.0 and daily_drift_rate > 0.0:
-		error += _sign * daily_drift_rate * days
+	if days > 0.0 and daily_drift() > 0.0:
+		error += _sign * daily_drift() * days
 
 
 func add_usage(amount: float) -> void:
-	if amount > 0.0 and usage_drift_rate > 0.0:
+	if amount > 0.0 and usage_drift() > 0.0:
 		if due_by_distance:
 			usage_since_cal += amount
-		error += _sign * usage_drift_rate * amount
+		error += _sign * usage_drift() * amount
 
 
 ## A knock or a dose of radiation: drift in the instrument's own direction of `share` of its MPE,
@@ -370,9 +385,9 @@ func zero(reference_error: float = 0.0, residual_scale: float = 1.0) -> Dictiona
 ## a longer interval leaves fewer metres (distance_limit), so it only grows while those would last.
 ## It never goes under distance_share_days for that, because from there on the distance bounds the wear.
 func interval_limit_days(shortest: int, longest: int, usage_per_day: float = 0.0) -> int:
-	var per_day: float = daily_drift_rate
+	var per_day: float = daily_drift()
 	if due_by_distance:
-		per_day += usage_drift_rate * maxf(usage_per_day, 0.0)
+		per_day += usage_drift() * maxf(usage_per_day, 0.0)
 		shortest = clampi(distance_share_days, shortest, longest)
 	if per_day <= 0.0:
 		return longest
@@ -390,11 +405,11 @@ const DISTANCE_STEP_M: float = 50.0
 ## from the largest as-left residual, is for the metres. Both used up together end at the guard band.
 ## An interval cut short after a failure gives no metres back: distance_share_days still counts.
 func distance_limit() -> float:
-	if not due_by_distance or usage_drift_rate <= 0.0:
+	if not due_by_distance or usage_drift() <= 0.0:
 		return INF
 	var days: int = maxi(cal_interval_days, distance_share_days)
-	var left: float = acceptance_ratio * mpe - as_left_residual - daily_drift_rate * days
-	return maxf(floorf(left / usage_drift_rate / DISTANCE_STEP_M + 1e-6), 1.0) * DISTANCE_STEP_M
+	var left: float = acceptance_ratio * mpe - as_left_residual - daily_drift() * days
+	return maxf(floorf(left / usage_drift() / DISTANCE_STEP_M + 1e-6), 1.0) * DISTANCE_STEP_M
 
 
 ## Metres driven a day since the last calibration.

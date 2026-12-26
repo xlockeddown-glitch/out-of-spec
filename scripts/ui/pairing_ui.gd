@@ -283,7 +283,7 @@ func _refresh_gauge(quantity: String, mother: String, running: bool, shown: bool
 ## Only for a clutch the drift can end: the game day by which the drift since the last calibration takes
 ## the reading from where it stands to the edge of her eggs' band. "" when the clutch hatches first.
 func _drift_line(quantity: String, mother: String, running: bool, sensor: DriftingSensor) -> String:
-	if quantity != Pairing.HUMIDITY or sensor == null or sensor.daily_drift_rate <= 0.0 or sensor.last_cal_day < 0:
+	if quantity != Pairing.HUMIDITY or sensor == null or sensor.daily_drift() <= 0.0 or sensor.last_cal_day < 0:
 		return ""
 	var band: Array[float] = Pairing.band_for(mother, quantity)
 	if band.is_empty():
@@ -294,12 +294,12 @@ func _drift_line(quantity: String, mother: String, running: bool, sensor: Drifti
 	if room <= 0.0:
 		room = (band[1] - band[0]) / 2.0
 	# Day 1 begins at 0.0 elapsed days. Only the day of a calibration is kept, so count from its start.
-	var by: float = sensor.last_cal_day - 1 + room / sensor.daily_drift_rate
+	var by: float = sensor.last_cal_day - 1 + room / sensor.daily_drift()
 	var began: float = float(state["started"]) if running else GameClock.elapsed_days
 	if by >= began + Pairing.num("hatch_days"):
 		return ""
 	return " It drifts about %s a day, so calibrate it again %s." % [
-		sensor.format_value(sensor.daily_drift_rate, 2).trim_prefix("+"),
+		sensor.format_value(sensor.daily_drift(), 2).trim_prefix("+"),
 		"by about day %d" % (floori(by) + 1) if by > GameClock.elapsed_days else "now"]
 
 

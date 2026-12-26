@@ -1,7 +1,15 @@
 {
   "unit_grades": {
-    "_note": "Once-in-a-Sol and its cutoff [PLACEHOLDER].",
-    "rare_from": 98
+    "_note": "Once-in-a-Sol, its cutoff and the drift factors [PLACEHOLDER].",
+    "rare_from": 98,
+    "drift": {
+      "Ungraded": 1.0,
+      "Standard": 1.0,
+      "Good": 0.98,
+      "Fine": 0.95,
+      "Reference": 0.90,
+      "Once-in-a-Sol": 0.85
+    }
   },
   "instruments": {
     "hygrometer": {

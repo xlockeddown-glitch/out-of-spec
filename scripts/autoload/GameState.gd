@@ -3760,6 +3760,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	elif was_adjusted:
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
+	var prior_drift: float = sensor.daily_drift()
 	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
 	if traceable:
 		if sensor.grade_due() and MinigameScore.counts_for(performed_by, robot_id):
@@ -3849,7 +3850,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
-	Pairing.after_calibration(self, record)
+	Pairing.after_calibration(self, record, prior_drift)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
 	_credibility_after_calibration(record)
@@ -6746,7 +6747,7 @@ func _card_triggered(robot_id: String, card: Dictionary) -> bool:
 			return target.cal_due_day - today <= DUE_CARD_LEAD_DAYS or target.runs_out_today(today)
 		# These spec fields come from sensor_drift_config, including the guard-band ratio.
 		return record_reaches_guard_band(last_cal_records.get(card["target"], {}), today,
-			target.daily_drift_rate, target.mpe, target.acceptance_ratio)
+			target.daily_drift(), target.mpe, target.acceptance_ratio)
 	# Off by a plot it can't bring the soil it reads on target, so it tries once
 	# a day [PLACEHOLDER] instead of every tick.
 	if _robot_plot_offset(robot_id) != 0 and _latest_day_at(card["hour"]) <= int(card["last_day"]):
