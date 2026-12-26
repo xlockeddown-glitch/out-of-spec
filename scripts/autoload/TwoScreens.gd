@@ -31,6 +31,8 @@ const WORD_ARG: String = "--line-word="
 const START_WAIT_MS: int = 45000
 ## A copy that was told to close, and has not after this long, is stopped.
 const CLOSE_WAIT_MS: int = 6000
+## For the second copy to say that it let go of its controller. It may be loading a place.
+const ANSWER_WAIT_MS: int = 20000
 ## Two copies see the same press at most this far apart, s.
 const MATCH_S: float = 0.4
 ## The answer waits this long, in case this copy is a little behind, s.
@@ -48,6 +50,7 @@ const STARTING_LINE: String = "Starting player 2's game on the other monitor."
 const HERE_LINE: String = "Player 2 is here."
 const FOCUS_LINE: String = "Player 2 is here. If your keyboard does nothing, click once on this monitor."
 const LEFT_LINE: String = "Player 2 has left. You can go on playing."
+const SILENT_LINE: String = "Player 2's game stopped answering and was closed. You can go on playing."
 const NOT_STARTED_LINE: String = "Player 2's game did not start. You can go on alone."
 const NOT_JOINED_LINE: String = "Player 2's game started but did not join. You can go on alone."
 const REFUSED_LINE: String = "Player 2 could not join: %s You can go on alone."
@@ -100,8 +103,10 @@ var _was_at_title: bool = false
 var _closing: bool = false
 ## First copy: player 2's controller in this copy's numbers, or Pads.NOBODY.
 var _other: int = Pads.NOBODY
-## First copy: the second was told to give its controller up and has not said that it did.
-var _unsure: bool = false
+## First copy: how often the second was told to give its controller up and has not said that it
+## did. Until when it can answer each, oldest first. It answers all of them, in that order. As
+## long as there is one, nobody else may get the controller it had.
+var _unanswered: Array[int] = []
 ## First copy: the press the second copy asks about (button, at, due), or {}.
 var _claim: Dictionary = {}
 ## First copy: the controller this one takes when the second has let go of it, and the one it gave.
@@ -133,21 +138,27 @@ class Line extends RefCounted:
 	const LONGEST: int = 4096
 	var peer: StreamPeerTCP
 	var _rest: String = ""
+	## Something could not be written. What comes after it would make no sense to the other copy.
+	var _broken: bool = false
 
 	func _init(on: StreamPeerTCP) -> void:
 		peer = on
 
 	func is_open() -> bool:
 		peer.poll()
-		return peer.get_status() in [StreamPeerTCP.STATUS_CONNECTED, StreamPeerTCP.STATUS_CONNECTING]
+		return not _broken and peer.get_status() in [StreamPeerTCP.STATUS_CONNECTED, StreamPeerTCP.STATUS_CONNECTING]
 
 	func is_through() -> bool:
 		peer.poll()
 		return peer.get_status() == StreamPeerTCP.STATUS_CONNECTED
 
 	func tell(message: Dictionary) -> void:
-		if is_through():
-			peer.put_data((JSON.stringify(message) + "\n").to_utf8_buffer())
+		if _broken or not is_through():
+			return
+		var bytes: PackedByteArray = (JSON.stringify(message) + "\n").to_utf8_buffer()
+		# put_data() would wait, and this copy with it, for another that does not read.
+		var sent: Array = peer.put_partial_data(bytes)
+		_broken = sent[0] != OK or int(sent[1]) != bytes.size()
 
 	func told() -> Array[Dictionary]:
 		var messages: Array[Dictionary] = []
@@ -331,7 +342,7 @@ func _start() -> void:
 	_joined = false
 	_claim = {}
 	_other = Pads.NOBODY
-	_unsure = false
+	_unanswered.clear()
 	step = Step.STARTING
 	var problem: String = session.host(0, HOME)
 	if problem != "":
@@ -403,6 +414,11 @@ func _watch() -> void:
 		_end(LEFT_LINE if step == Step.TOGETHER else NOT_STARTED_LINE)
 	elif step == Step.STARTING and int(ticks.call()) > _deadline:
 		_end(NOT_STARTED_LINE if _line == null else NOT_JOINED_LINE)
+	elif not _unanswered.is_empty() and int(ticks.call()) >= _unanswered[0]:
+		_end(SILENT_LINE)
+		# It may still listen to a controller that this copy now hears too: no time to close.
+		_deadline = 0
+		_close_late()
 	else:
 		_answer_claim()
 
@@ -461,7 +477,9 @@ func _on_told(message: Dictionary) -> void:
 			}
 		"lost":
 			_other = Pads.NOBODY
-			_unsure = false
+			if message.get("unasked") == true:
+				return  # what it was told meanwhile, it still answers
+			_unanswered.pop_front()
 			if _swap_to != Pads.NOBODY or _swap_from != Pads.NOBODY:
 				_swap_to = Pads.NOBODY
 				_swap_from = Pads.NOBODY
@@ -496,7 +514,7 @@ func _answer_claim() -> void:
 	var device: int = whose(Pads.presses, Pads.claimed, int(_claim["button"]), float(_claim["at"]))
 	_claim = {}
 	# While player 1 has yet to press, a press could be theirs.
-	if asking or _unsure or _other != Pads.NOBODY or device == Pads.NOBODY or not device in Pads.list.call():
+	if asking or not _unanswered.is_empty() or _other != Pads.NOBODY or device == Pads.NOBODY or not device in Pads.list.call():
 		_line.tell({ "say": "no" })
 		return
 	_other = device
@@ -509,28 +527,33 @@ func swap() -> String:
 		_line.tell({ "say": "swap" })
 		return ""
 	# Until the second copy has answered, the swap or the asking before this one still goes on.
-	if step != Step.TOGETHER or _unsure:
+	if step != Step.TOGETHER or not _unanswered.is_empty():
 		return ""
 	var pads: Array = Pads.list.call()
 	if pads.size() < 2:
 		return ONE_PAD_LINE
-	_unsure = true
 	if pads.size() == 2 and Pads.claimed != Pads.NOBODY and _other != Pads.NOBODY:
 		_swap_to = _other
 		_swap_from = Pads.claimed
 		_other = Pads.NOBODY
 		# This copy lets go first and takes the other only once that is free.
 		Pads.claim(Pads.NOBODY)
-		_line.tell({ "say": "swap" })
+		_tell_to_let_go("swap")
 		return ""
 	_other = Pads.NOBODY
 	Pads.claim(Pads.NOBODY)
 	_ask(true)
-	_line.tell({ "say": "drop" })
+	_tell_to_let_go("drop")
 	return ""
 
 
+func _tell_to_let_go(how: String) -> void:
+	_unanswered.append(int(ticks.call()) + ANSWER_WAIT_MS)
+	_line.tell({ "say": how })
+
+
 func _on_swapped() -> void:
+	_unanswered.pop_front()
 	var to: int = _swap_to
 	_other = _swap_from
 	_swap_to = Pads.NOBODY
@@ -538,18 +561,14 @@ func _on_swapped() -> void:
 	if to == Pads.NOBODY or _other == Pads.NOBODY:
 		_other = Pads.NOBODY
 		return  # one was unplugged meanwhile, and "drop" is on its way
-	_unsure = false
 	Pads.claim(to)
 	_show().say(SWAPPED_LINE)
 
 
 func _drop_second() -> void:
 	_other = Pads.NOBODY
-	_unsure = true
 	if _line != null:
-		_line.tell({ "say": "drop" })
-	else:
-		_unsure = false
+		_tell_to_let_go("drop")
 
 
 ## Back to playing alone. The second copy closes when the line does; `why` is for player 1.
@@ -567,7 +586,7 @@ func _end(why: String) -> void:
 	_server = null
 	_claim = {}
 	_other = Pads.NOBODY
-	_unsure = false
+	_unanswered.clear()
 	_swap_to = Pads.NOBODY
 	_swap_from = Pads.NOBODY
 	_deadline = int(ticks.call()) + CLOSE_WAIT_MS
@@ -615,7 +634,7 @@ func _on_word(message: Dictionary) -> void:
 				Pads.claim(_hoped)
 				_ask(false)
 			else:
-				_give_up_pad()
+				_give_up_pad(true)
 			_hoped = Pads.NOBODY
 		"no":
 			_hoped = Pads.NOBODY
@@ -639,11 +658,12 @@ func _on_word(message: Dictionary) -> void:
 			_leave()
 
 
-func _give_up_pad() -> void:
+## `unasked`: the first copy did not tell it to, so it must not take this for an answer.
+func _give_up_pad(unasked: bool = false) -> void:
 	Pads.claim(Pads.NOBODY)
 	_hoped = Pads.NOBODY
 	_ask(true)
-	_line.tell({ "say": "lost" })
+	_line.tell({ "say": "lost", "unasked": unasked })
 
 
 func _on_refused(reason: String) -> void:
@@ -697,7 +717,7 @@ func _on_press(device: int, button: int, at: float) -> void:
 		_show().say(NOT_YOURS_LINE)
 	elif step == Step.CHOOSING and (Pads.list.call() as Array).size() < 2:
 		return  # the only one left is for player 2
-	elif not _unsure:
+	elif _unanswered.is_empty():
 		_picked(device)
 
 
@@ -708,7 +728,7 @@ func _on_pad_changed(device: int, connected: bool) -> void:
 		return
 	if second:
 		if device == Pads.claimed or device == _hoped:
-			_give_up_pad()
+			_give_up_pad(true)
 		return
 	if device == _swap_to or device == _swap_from:
 		_swap_to = Pads.NOBODY

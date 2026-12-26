@@ -566,14 +566,16 @@ func test_the_mouse_moves_only_player_ones_furniture() -> String:
 				if wing._by_buttons == mine:
 					return "Mouse %s: the ghost starts with the wrong one." % mine
 				var from: Vector2i = wing._cell
-				_point(wing, Vector2(1.5, 2.5))
+				if not _point(wing, Vector2(1.5, 2.5)):
+					return "Mouse %s: the pointer did not move." % mine
 				await home._frames()
 				if wing._by_buttons == mine or wing._cell != (Vector2i(1, 2) if mine else from):
 					return "Mouse %s: it went from %s to %s." % [mine, from, wing._cell]
 				from = wing._cell
 				Pads.hear(_button(0, JOY_BUTTON_DPAD_RIGHT))
 				Pads.hear(_button(0, JOY_BUTTON_DPAD_RIGHT, false))
-				_point(wing, Vector2(2.5, 1.5))
+				if not _point(wing, Vector2(2.5, 1.5)):
+					return "Mouse %s: the pointer did not move." % mine
 				await home._frames()
 				if wing._by_buttons == mine or wing._cell != (Vector2i(2, 1) if mine else from + Vector2i.RIGHT):
 					return "Mouse %s: after a step from %s it is at %s." % [mine, from, wing._cell]
@@ -586,7 +588,8 @@ func test_the_mouse_moves_only_player_ones_furniture() -> String:
 				wing.cancel_placement()
 				# The name over a piece that the mouse is on.
 				wing.view_floor(0)
-				_point(wing, Vector2(home._placed()[0]["cell"]) + Vector2(0.5, 0.5))
+				if not _point(wing, Vector2(home._placed()[0]["cell"]) + Vector2(0.5, 0.5)):
+					return "Mouse %s: the pointer did not move." % mine
 				if not mine:
 					# Not even where it was before the two were linked.
 					wing._pointer = _tree().root.get_mouse_position()
@@ -598,13 +601,17 @@ func test_the_mouse_moves_only_player_ones_furniture() -> String:
 			return ""))
 
 
-## Moves the mouse over this copy's window, whoever it belongs to.
-func _point(wing: HouseWing, cell: Vector2) -> void:
+## Moves the mouse over this copy's window, whoever it belongs to. Whether the window now says
+## that it is there, and was not before.
+func _point(wing: HouseWing, cell: Vector2) -> bool:
+	var before: Vector2 = _tree().root.get_mouse_position()
+	var there: Vector2 = wing._camera.unproject_position(wing.to_global(Vector3(cell.x, 0.0, cell.y) * HouseWing.CELL_M))
 	var move := InputEventMouseMotion.new()
-	move.position = _tree().root.get_final_transform() * wing._camera.unproject_position(wing.to_global(Vector3(cell.x, 0.0, cell.y) * HouseWing.CELL_M))
+	move.position = _tree().root.get_final_transform() * there
 	move.global_position = move.position
 	Input.parse_input_event(move)
 	Input.flush_buffered_events()
+	return before.distance_to(there) > 5.0 and _tree().root.get_mouse_position().distance_to(there) < 1.0
 
 
 # --- Who has which controller ------------------------------------------------------------------
@@ -744,6 +751,167 @@ func test_a_second_swap_waits_for_the_first() -> String:
 		return "" if Pads.claimed == 0 and bench.copy._other == 1 else "Answered, it must swap again.")
 
 
+## Player 1 has 0 and player 2 has 1, and player 1 has asked for a swap.
+func _swapping(bench: Bench) -> String:
+	var problem: String = _together(bench, 0)
+	if problem != "" or _says(_claims(bench, 1)) != ["yours"]:
+		return "Not together: %s" % problem
+	bench.copy.swap()
+	return "" if _says(_turn(bench)) == ["swap"] else "The second copy must be asked."
+
+
+## It hangs, but its line stays: for 20 s it may only be slow, and may still hear its controller.
+func test_a_second_copy_that_never_answers_is_given_up() -> String:
+	for how: String in ["swap", "drop", "unplugged"]:
+		var problem: String = await _with(func(bench: Bench) -> String:
+			var before: String = _together(bench, 0)
+			if before != "" or _says(_claims(bench, 1)) != ["yours"]:
+				return "Not together: %s" % before
+			if how == "drop":
+				bench.pads = [0, 1, 2]
+			if how == "unplugged":
+				bench.pads = [0]
+				bench.copy._on_pad_changed(1, false)
+				bench.pads = [0, 1]
+			else:
+				bench.copy.swap()
+			if _says(_turn(bench)).filter(func(word: String) -> bool: return word != "wait") != ["swap" if how == "swap" else "drop"]:
+				return "The second copy must be asked."
+			var own: int = 0 if how == "unplugged" else Pads.NOBODY
+			if how == "drop":
+				Pads.hear(_button(1))
+				if Pads.claimed != Pads.NOBODY or not bench.copy.asking or not Pads.passes(_key()):
+					return "Player 1 may not take it, and has the keyboard."
+				bench.copy._input(_key())
+				if bench.copy.asking:
+					return "Player 1 must be able to go on with the keyboard."
+				_turn(bench)
+			bench.ms += 19900
+			if _says(_claims(bench, 1)) != ["no"] or bench.copy.swap() != "" or not _turn(bench).is_empty():
+				return "Nothing may change hands before the answer."
+			if bench.copy.step != TwoScreensScript.Step.TOGETHER or not bench.stopped.is_empty() or Pads.claimed != own or not Pads.passes(_key()):
+				return "It may be slow, and player 1 has the keyboard meanwhile."
+			bench.ms += 100
+			bench.copy._process(0.0)
+			# From here on this copy hears every controller, so the other may not be there any more.
+			if Pads.active or str(bench.stopped) != str([PID]):
+				return "Free, with the second copy stopped: %s, stopped %s." % [not Pads.active, bench.stopped]
+			if bench.copy.step != TwoScreensScript.Step.OFF or bench.session.hosting or bench.copy.asking or bench.copy.refusal() != "":
+				return "Player 1 must be alone and able to start again."
+			var shown: String = bench.copy._ui.shown()
+			return "" if shown == "Player 2's game stopped answering and was closed. You can go on playing." else "It says \"%s\"." % shown)
+		if problem != "":
+			return "%s: %s" % [how, problem]
+	return ""
+
+
+func test_an_answer_in_time_counts() -> String:
+	for read_late: bool in [false, true]:
+		var problem: String = await _with(func(bench: Bench) -> String:
+			var before: String = _swapping(bench)
+			if before != "":
+				return before
+			bench.ms += 19900
+			_tell(bench, { "say": "swapped" })
+			if read_late:
+				# This copy was the slow one: the answer has been there for a while.
+				var tries: int = 0
+				while bench.copy._line.is_through() and bench.copy._line.peer.get_available_bytes() == 0 and tries < 1000:
+					tries += 1
+					OS.delay_msec(5)
+				bench.ms += 30000
+			_turn(bench)
+			if Pads.claimed != 1 or bench.copy._other != 0:
+				return "Swapped, player 1 has %d and player 2 %d." % [Pads.claimed, bench.copy._other]
+			bench.ms += 60000
+			_turn(bench)
+			if bench.copy.step != TwoScreensScript.Step.TOGETHER or not bench.stopped.is_empty():
+				return "Answered, there is nothing to wait for."
+			bench.copy.swap()
+			return "" if _says(_turn(bench)) == ["swap"] else "It must swap again.")
+		if problem != "":
+			return "Read late %s: %s" % [read_late, problem]
+	return ""
+
+
+func test_an_answer_belongs_to_its_own_question() -> String:
+	return await _with(func(bench: Bench) -> String:
+		var problem: String = _swapping(bench)
+		if problem != "":
+			return problem
+		# Player 2's is unplugged and back 15 s later: the second copy is told to let go as well.
+		bench.ms += 15000
+		bench.pads = [0]
+		bench.copy._on_pad_changed(1, false)
+		bench.pads = [0, 1]
+		bench.copy._input(_key())
+		if not "drop" in _says(_turn(bench)):
+			return "It must be told to let go."
+		bench.ms += 4000
+		_tell(bench, { "say": "swapped" })
+		_turn(bench)
+		if Pads.claimed != Pads.NOBODY or _says(_claims(bench, 1)) != ["no"]:
+			return "That answered the swap only."
+		bench.ms += 15900
+		_turn(bench)
+		if bench.copy.step != TwoScreensScript.Step.TOGETHER:
+			return "The second question has 20 s of its own."
+		# Player 2 unplugs theirs before it has read the question: that is no answer either.
+		_tell(bench, { "say": "lost", "unasked": true })
+		_turn(bench)
+		if _says(_claims(bench, 1)) != ["no"]:
+			return "It has not read the question yet."
+		_tell(bench, { "say": "lost", "unasked": false })
+		_turn(bench)
+		return "" if _says(_claims(bench, 1)) == ["yours"] else "Both answered, player 2 may press.")
+
+
+func test_an_answer_after_the_end_is_not_heard() -> String:
+	return await _with(func(bench: Bench) -> String:
+		var problem: String = _swapping(bench)
+		if problem != "":
+			return problem
+		bench.ms += 20000
+		bench.copy._process(0.0)
+		var old: StreamPeerTCP = bench.line
+		old.put_data("{\"say\":\"swapped\"}\n".to_utf8_buffer())
+		bench.copy._process(0.0)
+		if bench.copy.step != TwoScreensScript.Step.OFF or Pads.active:
+			return "It is over."
+		# Player 1 starts it again, and swaps again.
+		bench.started.clear()
+		problem = _swapping(bench)
+		if problem != "":
+			return "Again: %s" % problem
+		old.put_data("{\"say\":\"swapped\"}\n".to_utf8_buffer())
+		_turn(bench)
+		old.disconnect_from_host()
+		if Pads.claimed != Pads.NOBODY or _says(_claims(bench, 1)) != ["no"]:
+			return "The old copy's answer must not count for the new one."
+		_tell(bench, { "say": "swapped" })
+		_turn(bench)
+		return "" if Pads.claimed == 1 and bench.copy._other == 0 else "The new one's answer must count.")
+
+
+## It has stopped reading, and nothing more fits into the line.
+func test_a_line_that_cannot_be_written_to_is_not_open() -> String:
+	return await _with(func(bench: Bench) -> String:
+		var problem: String = _together(bench, 0)
+		if problem != "":
+			return problem
+		if not bench.copy._line.is_open():
+			return "It must be open first."
+		var much: String = "x".repeat(1 << 20)
+		for i: int in 64:
+			bench.copy._line.tell({ "say": "note", "text": much })
+			if not bench.copy._line.is_open():
+				break
+		if bench.copy._line.is_open():
+			return "Nobody read 64 MiB, so it cannot all have been written."
+		bench.copy._process(0.0)
+		return "" if bench.copy.step == TwoScreensScript.Step.OFF and not Pads.active and bench.copy._ui.shown() == TwoScreensScript.LEFT_LINE else "Player 1 must go on alone: %s" % bench.copy._ui.shown())
+
+
 func test_an_unplugged_controller_is_asked_for_again() -> String:
 	return await _with(func(bench: Bench) -> String:
 		var problem: String = _together(bench, 0)
@@ -832,10 +1000,38 @@ func test_player_two_gets_a_controller_only_from_the_first_copy() -> String:
 		return "" if _says(_turn(bench)) == ["swap"] and bench.copy._ui.shown().contains(TwoScreensScript.ASK_SECOND) else "Player 2's swap goes through the first copy.", true)
 
 
+func test_the_second_copy_says_whether_it_was_told_to_let_go() -> String:
+	return await _with(func(bench: Bench) -> String:
+		var problem: String = _on_line(bench)
+		if problem != "":
+			return problem
+		Pads.hear(_button(1, B))
+		_turn(bench)
+		_tell(bench, { "say": "yours" })
+		_turn(bench)
+		bench.copy._on_pad_changed(1, false)
+		if _turn(bench) != [{ "say": "lost", "unasked": true }]:
+			return "Unplugged, nobody had told it to."
+		# An answer that comes too late to be of use.
+		_tell(bench, { "say": "yours" })
+		if _turn(bench) != [{ "say": "lost", "unasked": true }]:
+			return "It has no use for that one, and was not told to let go."
+		for how: String in ["drop", "swap"]:
+			_tell(bench, { "say": how })
+			if _turn(bench) != [{ "say": "lost", "unasked": false }]:
+				return "Told to %s without one, it must answer." % how
+		return "", true)
+
+
 ## A cold start or a slow disk: its first frame comes a minute late.
 func test_a_slow_second_copy_that_is_on_the_line_stays() -> String:
 	var problem: String = await _with(func(bench: Bench) -> String:
-		OS.delay_msec(20)
+		var tries: int = 0
+		while not bench.copy._line.is_through():
+			tries += 1
+			if tries > 1000:
+				return "No line on this PC within five seconds."
+			OS.delay_msec(5)
 		bench.ms += 60000
 		var late: String = _on_line(bench)
 		return late if late != "" else "" if bench.quits[0] == 0 else "It is on the line and must stay.", true)
