@@ -1,7 +1,8 @@
 class_name MeetingsView
 extends Node3D
 
-static var _models: Dictionary[String, Mesh] = {}
+const Models: GDScript = preload("res://scripts/world/meeting_models.gd")
+
 var farm: Node
 var day: int = -1
 var groups: Array[Dictionary] = []
@@ -17,37 +18,16 @@ func _ready() -> void:
 	_layout()
 
 
-# Keep the rounded models and their colours, with one surface per family.
-static func _model(spec: Dictionary) -> Mesh:
-	var key: String = spec.animal
-	if not _models.has(key):
-		var path: String = GameState.animal_group("dome_" + key).model_path
-		var source := MapFillNear._model((load(CuteLook.model_path(path)) as PackedScene).instantiate())
-		var arrays := source.surface_get_arrays(0)
-		# Merge nearby points while retaining each face's smooth normals and colours.
-		var step: float = {"goat": 0.86, "hen": 0.64, "rabbit": 0.72}[key]
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var sums: Dictionary[Vector3, Vector4] = {}
-		for point: Vector3 in vertices:
-			var cell := (point / step).round()
-			sums[cell] = sums.get(cell, Vector4.ZERO) + Vector4(point.x, point.y, point.z, 1)
-		for i: int in vertices.size():
-			var sum := sums[(vertices[i] / step).round()]
-			vertices[i] = Vector3(sum.x, sum.y, sum.z) / sum.w
-		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var kept := PackedInt32Array()
-		for i: int in range(0, indices.size(), 3):
-			var a := vertices[indices[i]]
-			var b := vertices[indices[i + 1]]
-			var c := vertices[indices[i + 2]]
-			if a != b and b != c and a != c:
-				kept.append_array(indices.slice(i, i + 3))
-		arrays[Mesh.ARRAY_INDEX] = kept
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(0, source.surface_get_material(0))
-		_models[key] = mesh
-	return _models[key]
+static func _batch(parent: Node3D, mesh: Mesh, count: int) -> MultiMeshInstance3D:
+	var drawing := MultiMeshInstance3D.new()
+	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = count
+	drawing.multimesh = batch
+	parent.add_child(drawing)
+	return drawing
 
 
 func _layout() -> void:
@@ -58,14 +38,11 @@ func _layout() -> void:
 	groups = Meetings.for_day(GameState.world_seed, day)
 	for m: Dictionary in groups:
 		var spec: Dictionary = Meetings.KINDS[m.kind]
-		var drawing := MultiMeshInstance3D.new()
-		drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var batch := MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = _model(spec)
-		batch.instance_count = spec.count
-		drawing.multimesh = batch
-		add_child(drawing)
+		var birds: bool = m.kind == "chicks"
+		var mesh := RoundKit.made("meeting_" + spec.animal, Callable(Models, spec.animal))
+		var drawing := _batch(self, mesh, 1 if birds else spec.count)
+		if birds:
+			m.chicks = _batch(drawing, RoundKit.made("meeting_chick", Models.chick), spec.count - 1)
 		drawing.visible = false
 		m.node = drawing
 		m.poses = []
@@ -192,7 +169,8 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 			aside = 1.0 - smoothstep(4.6, 8.0, closest)
 	if m.has("stone"):
 		m.stone.transform = Transform3D(FarmEdges._lie(home).scaled_local(Vector3.ONE * m.shown), ForageView._ground(home))
-	for i: int in batch.instance_count:
+	var count: int = Meetings.KINDS[m.kind].count
+	for i: int in count:
 		var time := minutes
 		var size: float = m.size * m.shown
 		var lift := 0.0
@@ -230,7 +208,7 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 			lift = 0.35 * m.shown * (1 - smoothstep(0.65, 0.9, aside))
 		if aside > 0:
 			# Swing a whole line together. Straight interpolation can cross the followers.
-			var middle := (batch.instance_count - 1) * 0.5
+			var middle := (count - 1) * 0.5
 			if Meetings.KINDS[m.kind].radius > 0:
 				var lag := (minutes - time) * TAU / 24
 				var gap: float = {"file": 0.707, "chicks": 0.419, "night_rabbits": TAU / 3}[m.kind]
@@ -255,4 +233,7 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 		var pose := slope * spin * Basis(Vector3.BACK, tilt)
 		var transform_at := Transform3D(pose.scaled_local(shape * size), ForageView._ground(at) + Vector3.UP * lift)
 		m.poses.append(transform_at)
-		batch.set_instance_transform(i, transform_at)
+		if m.kind == "chicks" and i > 0:
+			m.chicks.multimesh.set_instance_transform(i - 1, transform_at)
+		else:
+			batch.set_instance_transform(i, transform_at)
