@@ -8,7 +8,12 @@ var npc_id: String
 var _character: Dictionary
 var _blocked_before: bool
 var _focus_before: Control
-var _panel: PanelContainer
+var _panel: PaperPanel
+var _portrait: NpcPortraitView
+var _status: Label
+var _speaker: Label
+var _place: Label
+var _dirty: bool = false
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _actions: GridContainer
@@ -114,18 +119,37 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
 	var shade := ColorRect.new()
-	shade.color = Color(0.015, 0.025, 0.03, 0.76)
+	shade.color = PaperPanel.SHADE
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
 	add_child(shade)
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.TEAL, 3, 16, 18))
+	_panel = PaperPanel.new(_character.role)
 	shade.add_child(_panel)
+	_status = PaperPanel.label("", 20)
+	_status.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_panel.header.add_child(_status)
+	var spread := HBoxContainer.new()
+	spread.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spread.add_theme_constant_override(&"separation", 16)
+	_panel.body.add_child(spread)
+	var card := VBoxContainer.new()
+	card.custom_minimum_size.x = 204
+	card.alignment = BoxContainer.ALIGNMENT_CENTER
+	spread.add_child(card)
+	_portrait = NpcPortraitView.new()
+	card.add_child(_portrait)
+	_portrait.show_person(npc_id, _character.name)
+	_speaker = PaperPanel.label(_character.name, 26)
+	_speaker.add_theme_font_override(&"font", NotebookUI.hand_font())
+	_place = PaperPanel.label(_where(), 20, PaperPanel.STAMP)
+	for line: Label in [_speaker, _place]:
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(line)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	_panel.add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override(&"separation", 12)
+	spread.add_child(column)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -140,9 +164,9 @@ func _ready() -> void:
 	_actions.add_theme_constant_override(&"v_separation", 10)
 	column.add_child(_actions)
 	_close_button = _button("Goodbye", close)
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override(&"separation", 12)
-	column.add_child(footer)
+	_close_button.custom_minimum_size.x = 150
+	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var footer: HBoxContainer = _panel.footer
 	_back_slot = HBoxContainer.new()
 	_back_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if npc_id == PuckerCase.NPC:
@@ -181,11 +205,24 @@ func _ready() -> void:
 	_begin_talk()
 
 
+func _where() -> String:
+	if npc_id in ElevatorTalk.PLACES:
+		var place: Dictionary = ElevatorTalk.place_of(GameState.elevator_state, npc_id)
+		if not place.is_empty():
+			return WalkArea.get_area(place.area).title
+	if npc_id in Hullabaloo.PEOPLE:
+		return ZonePresence.label(Shuttle.HULLABALOO)
+	if NpcRounds.has(npc_id):
+		return ZonePresence.label(GameState.npc_pose(npc_id).get("zone", ZonePresence.FARM))
+	return {"tibby": "The Maybe", "roz": "Roz's claim", "rill": "Pump house",
+		"ondine": "The Quills' ship", "nana": "The Quills' ship", "odile": "Pucker Lake"}.get(npc_id, "")
+
+
 func _fit() -> void:
 	var extent: Vector2 = get_viewport().get_visible_rect().size
-	var panel_size := Vector2(minf(1020.0, extent.x - 24.0), minf(800.0, extent.y - 24.0))
-	_panel.size = panel_size
-	_panel.position = (extent - panel_size) * 0.5
+	extent.x *= FieldPhoneHUD.left_anchor(extent)
+	_panel.size = Vector2(820, 510).min(extent - Vector2(24, 24))
+	_panel.position = ((extent - _panel.size) * 0.5).floor()
 
 
 func _open_hold() -> void:
@@ -245,6 +282,9 @@ func close() -> void:
 
 
 func _process(delta: float) -> void:
+	# A farm signal between mouse down and up must leave the pressed button in place.
+	if _dirty and not _busy and not _stops.any(func(key: Button) -> bool: return key.is_pressed()):
+		_refresh()
 	if PlaytestNotes.is_open():
 		_note_was_open = true
 	elif _note_was_open:
@@ -252,7 +292,7 @@ func _process(delta: float) -> void:
 		_refocus()
 	if not PlaytestNotes.is_open() and _scroll.get_v_scroll_bar().visible:
 		var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
-		_scroll.scroll_vertical += roundi(axis * SkillsUI.STICK_SPEED * delta)
+		_scroll.scroll_vertical += roundi(axis * 2.0 * FieldPhoneHUD.LOG_STICK_SPEED * delta)
 	if _token != 0:
 		var now: int = Time.get_ticks_msec()
 		if now - _opened >= GameState.TALK_LIMIT_MS:
@@ -333,15 +373,14 @@ func _pucker_do(job: String, value: String) -> String:
 
 
 func _changed() -> void:
-	_refresh.call_deferred()
+	_dirty = true
 
 
 func _label(line: String, color: Color, font_size: int) -> Label:
 	if line == "":
 		return null
-	var size: int = maxi(font_size, 26 if color == SkillsUI.TEXT else 20)
-	var label: Label = PlanBoardUI._label(PlayerText.glue(line), color, size)
-	label.add_theme_constant_override(&"line_spacing", 5)
+	var size: int = maxi(font_size, 24 if color == PaperPanel.INK else 20)
+	var label: Label = PaperPanel.label(PlayerText.glue(line), size, color)
 	_rows.add_child(label)
 	return label
 
@@ -351,19 +390,11 @@ func _label(line: String, color: Color, font_size: int) -> Label:
 func _story(line: String, live: bool = true) -> void:
 	if line != "":
 		_has_story = _has_story or live
-		_label(line, SkillsUI.TEXT, 26)
+		_label(line, PaperPanel.INK, 26)
 
 
 func _button(line: String, action: Callable) -> Button:
-	var button := PlanBoardUI._button(line)
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button.theme_type_variation = ScopeTheme.PHONE_KEY
-	button.add_theme_font_override(&"font", ScopeTheme.body_font())
-	button.add_theme_font_size_override(&"font_size", 22)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size.y = 48
-	button.pressed.connect(action)
-	return button
+	return PaperPanel.button(line, action)
 
 
 ## What this player can give today: [{ "id", "name", "count", "dish" }], the bin's crops in the
@@ -389,7 +420,7 @@ func _gifts() -> Array[Dictionary]:
 ## The list that takes the choices' place: what there is, where it is, and how it went if
 ## they have been given it before. Every text here is a [PLACEHOLDER].
 func _draw_gifts(gifts: Array[Dictionary]) -> void:
-	_label("What will you give?", SkillsUI.TEAL, 22)
+	_label("What will you give?", PaperPanel.STAMP, 22)
 	for item: Dictionary in gifts:
 		var line: String = "%s, %s in %s" % [item["name"], SP811.integer(int(item["count"])), "your hands" if item["dish"] else "the bin"]
 		var known: String = NpcMoods.gift_known(GameState, npc_id, item["id"], GameState.local_player_id)
@@ -411,16 +442,16 @@ func _turn(page: String) -> String:
 
 
 func _draw_bedding() -> void:
-	_label(BED, SkillsUI.TEAL, 24)
+	_label(BED, PaperPanel.STAMP, 24)
 	for row: Dictionary in Substrates.all():
 		var id: String = row["id"]
-		_label("%s. %s likes it. You have %d." % [row.name, Substrates.species_name(row.likes), GameState.substrate_stock.get(id, 0)], SkillsUI.TEXT, 22)
+		_label("%s. %s likes it. You have %d." % [row.name, Substrates.species_name(row.likes), GameState.substrate_stock.get(id, 0)], PaperPanel.INK, 22)
 		_add_action("%s (%s CR)" % [row.name, SP811.integer(int(row.price))],
 			FarmCommands.request.bind(&"buy_substrate", [id]), "Weighed twice. You do the spreading.")
 
 
 func _draw_show(items: Dictionary, own: Dictionary) -> void:
-	_label("Show a page. You aren't giving anything away.", SkillsUI.TEAL, 22)
+	_label("Show a page. You aren't giving anything away.", PaperPanel.STAMP, 22)
 	for key: String in items:
 		_add_action(items[key], _show_page.bind(key), ShowAndTell.reply(npc_id, key, own))
 		_stops[-1].set_meta(&"item", key)
@@ -452,7 +483,8 @@ func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var focus_index: int = _stops.find(focused) if focused is Button else -1
+	_dirty = false
+	var focus_index: int = PadPlace.button_index(_stops, focused)
 	var on_item: String = focused.get_meta(&"item", "") if focus_index >= 0 else ""
 	var on_stop: String = focused.get_meta(&"stop", "") if focus_index >= 0 else ""
 	_open_button = null
@@ -479,9 +511,9 @@ func _refresh() -> void:
 		if _picking_gift and _reply == "":
 			_reply = GIFT_KEPT_LINE
 		_path.clear()
-		_label(_character["name"], SkillsUI.TEAL, 24)
-		_label(_reply, SkillsUI.TEXT, 22)
-		_label(TIME_UP_LINE if _time_up else leaving_line(), SkillsUI.TEXT, 24)
+		_portrait.speak(NpcTalk.mood_of(npc_id), TIME_UP_LINE if _time_up else leaving_line())
+		_label(_reply, PaperPanel.INK, 22)
+		_label(TIME_UP_LINE if _time_up else leaving_line(), PaperPanel.INK, 24)
 		_stops.append(_close_button)
 		for button: Button in _stops:
 			button.disabled = false
@@ -498,27 +530,15 @@ func _refresh() -> void:
 	if _picking_gift and gifts.is_empty():
 		_path.clear()
 	var friendship: int = int(bond["friendship"])
-	_label("%s    %s" % [_character.name, _character.role], SkillsUI.TEAL, 22)
-	var status := HBoxContainer.new()
-	_rows.add_child(status)
-	var feeling: Label = PlanBoardUI._label("%s  %s     Friendship %d / 100   " % [mood.icon, mood.label, friendship], SkillsUI.TEXT, 20)
-	feeling.autowrap_mode = TextServer.AUTOWRAP_OFF
-	status.add_child(feeling)
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(130, 14)
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.show_percentage = false
-	bar.value = friendship
-	bar.add_theme_stylebox_override(&"fill", ScopeTheme.box(ScopeTheme.TEAL, ScopeTheme.TEAL, 0, 6, 0))
-	status.add_child(bar)
+	_status.text = "%s     Friendship %d / 100" % [mood.label, friendship]
 	if _path.is_empty():
 		_greeting(who, day, mood, friendship)
 	elif _path == [MORE]:
-		_label("How are they? " + str(mood.reason), SkillsUI.TEXT, 24)
+		_label("How are they? " + str(mood.reason), PaperPanel.INK, 24)
 		var memory: Array = bond.memory
 		if not memory.is_empty() and day - int(memory.back().day) <= 3:
-			_label(_character.memory_lines.get(memory.back().kind, ""), SkillsUI.DIM, 20)
-	_answer = _label(_reply, SkillsUI.TEXT, 22)
+			_label(_character.memory_lines.get(memory.back().kind, ""), PaperPanel.STAMP, 20)
+	_answer = _label(_reply, PaperPanel.INK, 22)
 	if _reading and _answer != null:
 		_answer.focus_mode = Control.FOCUS_ALL
 	var offer: Dictionary = {}
@@ -543,6 +563,20 @@ func _refresh() -> void:
 			_rows.remove_child(line)
 			line.queue_free()
 		_offer_labels.clear()
+	var line: String = _reply
+	if line == "" and _rows.get_child_count() > 0:
+		line = (_rows.get_child(0) as Label).text
+	# Leopold answers some lines on the couple's shared page.
+	if npc_id == "aurelia":
+		var face: String = "leopold" if line.begins_with("Leopold:") else npc_id
+		if _speaker.text != NpcFigure.NAMES[face]:
+			var next := NpcPortraitView.new()
+			_portrait.replace_by(next)
+			_portrait.free()
+			_portrait = next
+			_speaker.text = NpcFigure.NAMES[face]
+			_portrait.show_person(face, _speaker.text)
+	_portrait.speak(NpcTalk.mood_of(npc_id), line)
 	_stops.append(_close_button)
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button
@@ -595,12 +629,12 @@ func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
 	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)
 	if errand != "":
-		_label(errand, SkillsUI.TEXT, 24)
+		_label(errand, PaperPanel.INK, 24)
 	elif gift != "":
-		_label(gift, SkillsUI.TEXT, 24)
+		_label(gift, PaperPanel.INK, 24)
 	else:
 		var friendly: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) else []
-		_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), SkillsUI.TEXT, 24)
+		_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), PaperPanel.INK, 24)
 	_story(HygrometerCase.after_line(GameState, npc_id), false)
 	if npc_id == DownstreamCase.NPC:
 		_story(DownstreamCase.now_line(GameState), DownstreamCase.next_mark(GameState) != "")
@@ -614,7 +648,7 @@ func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void
 	if KnobCase.open(GameState):
 		_story(KnobCase.talk_line(GameState.hullabaloo_state, npc_id), not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who))
 	if not _has_story and errand == "" and gift == "":
-		_label(NpcMoods.after_line(GameState, npc_id, who, day), SkillsUI.TEXT, 22)
+		_label(NpcMoods.after_line(GameState, npc_id, who, day), PaperPanel.INK, 22)
 
 
 ## Find a button by its text even if the rows above it changed.
@@ -655,9 +689,9 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
 	if not offer.is_empty():
 		# Dropped again if the buttons land on a page that is not this one.
-		for label: Label in [_label(str(offer["title"]), SkillsUI.TEAL, 22),
-				_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 26),
-				_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 24)]:
+		for label: Label in [_label(str(offer["title"]), PaperPanel.STAMP, 22),
+				_label(str(offer.get("offer_line", "")), PaperPanel.INK, 26),
+				_label(str(offer["steps"][0]["text"]), PaperPanel.INK, 24)]:
 			if label != null:
 				_offer_labels.append(label)
 		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]])).focus_entered.connect(_on_accept_focus)
@@ -778,13 +812,13 @@ func _paginate() -> bool:
 	for page: String in _path:
 		depth = depth + 1 if page == MORE else 0
 	var start: int = 0
-	var limit: int = 6 if sub else 4 - int(open != null)
+	var limit: int = 5 if sub else 4 - int(open != null)
 	for level: int in depth:
 		if items.size() - start <= limit:
 			start = items.size()
 			break
 		start += _take(items, start, limit - 1)
-		limit = 6
+		limit = 5
 	var more: bool = items.size() - start > limit
 	var keep: int = _take(items, start, limit - 1) if more else items.size() - start
 	for i: int in items.size():
@@ -803,21 +837,15 @@ func _paginate() -> bool:
 	_choices.assign(_stops)
 	if not _path.is_empty():
 		_add_action(BACK, _turn.bind(BACK), "", true)
-	_actions.columns = 2 if _choices.size() > 4 else 1
-	var pair: HBoxContainer
+	_actions.columns = 2 if _choices.size() > 2 else 1
+	if not _choices.is_empty():
+		PaperPanel.set_primary(_choices[0], true)
 	for i: int in _stops.size():
 		var button: Button = _stops[i]
 		if i < mini(4, _choices.size()):
 			button.text = "%d. %s" % [i + 1, button.text]
 		if button.get_meta(&"stop") == BACK:
 			_back_slot.add_child(button)
-		elif button.get_meta(&"stop") in ["Accept", "Not now"]:
-			if pair == null:
-				pair = HBoxContainer.new()
-				pair.add_theme_constant_override(&"separation", 12)
-				pair.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				_actions.add_child(pair)
-			pair.add_child(button)
 		else:
 			_actions.add_child(button)
 	if open != null:
@@ -857,7 +885,7 @@ func _act(ask: Callable, reply: String, turn: bool = false) -> void:
 ## Mouse events use the full-screen GUI shade and normal button signals.
 func _input(event: InputEvent) -> void:
 	# A playtest note over the talk takes every key; F11 is the note's own key.
-	if PlaytestNotes.is_open():
+	if PlaytestNotes.is_typing() or PlaytestNotes.is_open():
 		return
 	var key_now := event as InputEventKey
 	if key_now != null and key_now.physical_keycode == KEY_F11:
@@ -877,6 +905,9 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
 		var code: int = key.keycode if key.keycode != 0 else key.physical_keycode
+		if code in [KEY_PAGEUP, KEY_PAGEDOWN]:
+			_scroll.scroll_vertical += int(_scroll.size.y) * (-1 if code == KEY_PAGEUP else 1)
+			return
 		var index: int = code - KEY_1
 		if index >= 0 and index < mini(_choices.size(), 4) and not _busy:
 			_choices[index].pressed.emit()
@@ -891,7 +922,7 @@ func _input(event: InputEvent) -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	if direction != 0 and not _busy:
 		_reading = false
-		_stops[posmod((_stops.find(focused) if focused is Button else -1) + direction, _stops.size())].grab_focus()
+		_stops[posmod(PadPlace.button_index(_stops, focused) + direction, _stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_accept") and focused is Button and focused in _stops and not (focused as Button).disabled:
 		(focused as Button).pressed.emit()
 
