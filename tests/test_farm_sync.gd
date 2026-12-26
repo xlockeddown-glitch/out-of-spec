@@ -159,6 +159,7 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	var expected: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER
 	expected.append("maybe_holder")  # Guests only (slice 376).
 	expected.append("hut_holder")
+	expected.append("kite_air")
 	expected.append("well_crew")  # Guests only: who is on the drill rig.
 	gs.free()
 	for field: String in expected:

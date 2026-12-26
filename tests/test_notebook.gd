@@ -80,7 +80,7 @@ func _find_one_of_each(farm: Node, player: String) -> void:
 func test_a_new_farm_is_all_question_marks() -> String:
 	return await _on_a_new_farm(func() -> String:
 		# A farm starts with the spider in the dome and the recipes of Cooking level 1.
-		var starts: Dictionary = { Notebook.SPIDERS: 1, Notebook.RECIPES: 0, Notebook.STORY: 1 }
+		var starts: Dictionary = { Notebook.SPIDERS: 1, Notebook.RECIPES: 0, Notebook.STORY: 1, Notebook.COLONY: 1 }
 		for id: String in Cooking.recipe_ids():
 			if Cooking.is_known(GameState, ME, id):
 				starts[Notebook.RECIPES] += 1
@@ -561,6 +561,7 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 
 ## Everything the farm can hold, so every row shows its found words.
 func _find_all(farm: Node, player: String) -> void:
+	farm.kite_books[player] = {"day": 0, "paid": 1, "won": Kites.designs().keys().filter(func(id: String) -> bool: return id != "hen")}
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })
