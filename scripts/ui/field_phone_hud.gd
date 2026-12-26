@@ -883,7 +883,8 @@ func _draw_trade() -> void:
 
 ## Bram's wheel service, under his trade: one press when the nuts are due.
 func show_wheel_service(text: String, due: bool) -> void:
-	_wheels_text = text
+	var grade: String = GameState.rover_grade(GameState.rover_for())
+	_wheels_text = "Tractor grade: " + grade + "\n" + text
 	_wheels_due = due
 	_draw_wheels()
 	_wheels_button.disabled = not due

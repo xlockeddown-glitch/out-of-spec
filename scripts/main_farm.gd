@@ -54,6 +54,7 @@ const SOIL_PROBE_PROP: String = "soil_moisture_probe"
 const CISTERN_PROP: String = "water_cistern"
 const WRING_SCENE: PackedScene = preload("res://ui/minigames/wring_the_blocks.tscn")
 const SPOOL_SCENE: PackedScene = preload("res://ui/minigames/thread_the_spool.tscn")
+const TractorSetup: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
 const TORQUE_SCENE: PackedScene = preload("res://ui/minigames/torque_to_spec.tscn")
 
 ## Within this far of the relay mast the Q check reads the dish; elsewhere, the
@@ -96,6 +97,7 @@ var _other_rovers: Dictionary = {}
 var _verb_prompt: VerbPrompt
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
+var _setup_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
 var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
@@ -520,6 +522,7 @@ func _ready() -> void:
 	_hud.wheel_service_pressed.connect(_try_wheel_service)
 	_hud.fuel_can_pressed.connect(_buy_can_from_phone)
 	GameState.wheels_changed.connect(_on_wheels_changed)
+	GameState.workshop_changed.connect(_on_wheels_changed)
 	_hud.buy_standard_pressed.connect(_try_buy_standard)
 	_hud.accept_job_pressed.connect(_try_accept_job)
 	GameState.jobs_changed.connect(_refresh_jobs_hud)
@@ -675,7 +678,8 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.get_parent().add_child(_fuel_prompt)
 	_dip_prompt = VerbPrompt.new()
 	_calibrate_prompt = VerbPrompt.new()
-	for prompt: VerbPrompt in [_dip_prompt, _calibrate_prompt]:
+	_setup_prompt = VerbPrompt.new()
+	for prompt: VerbPrompt in [_dip_prompt, _calibrate_prompt, _setup_prompt]:
 		prompt.floor_px = _fuel_prompt.floor_px
 		prompt.label_camera = _world_camera
 		_hover_hint.get_parent().add_child(prompt)
@@ -2096,6 +2100,41 @@ func _update_verb_prompt() -> void:
 		_dipped_rover = ""
 	var dipped: Dictionary = tank if _dipped_rover != "" else {}
 	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(dipped, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
+	var setup: Dictionary = _setup_target()
+	_point_verb(_setup_prompt, setup, Vector2(0.0, 84.0))
+	if not _setup_prompt.visible:
+		return
+	# Edge clamping and a second tractor can put fuel prompts on either side.
+	# Leave every other key where it was and take the closest free line.
+	var box: Rect2 = _setup_prompt.get_rect()
+	var occupied: Array[Rect2] = []
+	for other: VerbPrompt in [_verb_prompt, _fuel_prompt, _dip_prompt, _calibrate_prompt]:
+		if other.visible:
+			occupied.append(other.get_rect().grow(2.0))
+	if not occupied.any(box.intersects):
+		return
+	var best: float = INF
+	var limit: float = _setup_prompt.limit.y - _setup_prompt.floor_px - VerbPrompt.EDGE_PX
+	for used: Rect2 in occupied:
+		for y: float in [used.position.y - box.size.y, used.end.y]:
+			var candidate := Rect2(Vector2(box.position.x, y), box.size)
+			if y >= VerbPrompt.EDGE_PX and candidate.end.y <= limit and not occupied.any(candidate.intersects):
+				if absf(y - box.position.y) < absf(best - box.position.y):
+					best = y
+	if is_finite(best):
+		var anchor := Vector2(box.get_center().x, best + box.size.y + VerbPrompt.LIFT_PX)
+		_setup_prompt.point_at(anchor, setup.verb, setup.action)
+
+
+## Wheel service needs a driver. On foot that key is free, even beside a full rack.
+func _setup_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not _rover.is_stopped():
+		return {}
+	var rid: String = _rover.rover_id
+	var offer: String = GameState.tractor_offer(rid)
+	if offer == "" or GameState.tractor_problem(rid, GameState.local_player_id) != "":
+		return {}
+	return {"at": _rover.global_position, "verb": offer, "action": &"wheel_service"}
 
 
 ## True for the host from a new farm to the first drive.
@@ -2379,6 +2418,7 @@ func _on_slot_spool_pressed() -> void:
 ## e.g. Wring the Blocks outside Orin's ask): practice rounds never get a helper.
 ## Restores `RoverController.input_blocked` even on an early exit.
 func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_round: Callable, can_continue: Callable = Callable(), counts: bool = true) -> int:
+	var place: String = CoopWatch.ROVER if game_id == MinigameScore.SET_THE_ZERO else CoopWatch.place_for(game_id)
 	var was_blocked: bool = RoverController.input_blocked
 	RoverController.input_blocked = true
 	_round_helper = ""
@@ -2386,7 +2426,7 @@ func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_
 		game.set(&"practice", true)
 		game.set(&"helper_name", "")
 		play_round.call(motion_seed)
-		CoopWatch.begin(game, game_id)
+		CoopWatch.begin(game, game_id, place)
 		await Signal(game, &"finished")
 		game.set(&"practice", false)
 		if not is_inside_tree() or (can_continue.is_valid() and not bool(can_continue.call())):
@@ -2396,7 +2436,6 @@ func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_
 		motion_seed = hash([motion_seed, 1])
 	game.set(&"practice", false)
 	if counts:
-		var place: String = CoopWatch.place_for(game_id)
 		var claimed: String = MinigameHelper.find_helper(GameState.local_player_id, place, null, null, null, null, null, _local_farm_position())
 		var started: Variant = await FarmCommands.request(&"start_minigame", [place, claimed])
 		if not is_inside_tree() or (can_continue.is_valid() and not bool(can_continue.call())):
@@ -2407,7 +2446,7 @@ func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_
 	else:
 		game.set(&"helper_name", "")
 	play_round.call(motion_seed)
-	CoopWatch.begin(game, game_id)
+	CoopWatch.begin(game, game_id, place)
 	var score: int = await Signal(game, &"finished")
 	game.set(&"helper_name", "")
 	RoverController.input_blocked = was_blocked
@@ -2416,6 +2455,8 @@ func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_
 
 ## Live world position of the local player on the farm, or null when unavailable.
 func _local_farm_position() -> Variant:
+	if CoopWalkers.on_foot():
+		return null  # The helper lookup already has the walker position.
 	if _rover != null and _rover.away_text() == "":
 		return _rover.global_position
 	return null
@@ -3334,6 +3375,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot or riding: the host answers from the FM-3 (slice 271).
 		get_viewport().set_input_as_handled()
 		_check_battery()
+	elif event.is_action_pressed(&"wheel_service") and not _setup_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		var page: TractorSetup = TractorSetup.new()
+		page.rover_id = _rover.rover_id
+		page.play = _play_setup
+		_hud.get_parent().add_child(page)
 	elif event.is_action_pressed(&"dip_fuel_tank"):
 		get_viewport().set_input_as_handled()
 		_use_fuel_gauge(&"dip_fuel_tank")
@@ -3863,6 +3910,17 @@ func _try_trade() -> void:
 		_bram_line = problem
 		_hud.push_log("BRAM: " + problem)
 	_refresh_bram()
+
+
+func _play_setup(game: SetTheZero) -> Array:
+	var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
+	var score: int = await _play_farm_minigame(
+		game, MinigameScore.SET_THE_ZERO, Time.get_ticks_usec(),
+		func(seed_value: int) -> void: game.play(share, MinigameSettings.mode(), seed_value, "Set the toe-in to roll straight."),
+		func() -> bool: return not _setup_target().is_empty())
+	if not is_inside_tree() or _setup_target().is_empty():
+		return []
+	return [score, _round_helper]
 
 
 ## Bram re-torques the wheel nuts: one press, and only when they are due. While

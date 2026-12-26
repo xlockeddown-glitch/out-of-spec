@@ -274,13 +274,15 @@ func settle_grade(score: int, who: String, player_name: String) -> void:
 
 
 func _valid_grade(data: Dictionary) -> bool:
+	return (first_grade != "" or not data.has("first_grade")) and valid_grade_record(data)
+
+
+static func valid_grade_record(data: Dictionary) -> bool:
 	for key: String in ["first_grade", "graded_by", "graded_name"]:
 		if not data.get(key, "") is String or str(data.get(key, "")).length() > 64:
 			return false
 	if not data.has("first_grade"):
 		return not data.has("graded_by") and not data.has("graded_name") and not data.has("overhaul")
-	if first_grade == "":
-		return false
 	var grade: String = data["first_grade"]
 	var chance: Variant = data.get("overhaul", "")
 	if not chance is String or chance not in ["", "pending", "used"]:

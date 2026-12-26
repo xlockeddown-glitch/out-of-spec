@@ -624,10 +624,6 @@ func _grade_changed(record: Dictionary) -> void:
 	_wire_focus()
 
 
-func _grade_color(grade: String) -> Color:
-	return Color(str(DataManager.get_value(DriftingSensor.CONFIG_TABLE, "unit_grades/colors/" + grade, "#EEF6F4")))
-
-
 func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 	var grade: String = answer.get("unit_grade", unit.first_grade if unit != null else "")
 	_unit_grade.visible = grade != ""
@@ -640,18 +636,14 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 	_grade_line.get_parent().visible = grade != ""
 	if grade == "":
 		return
-	var ink: Color = _grade_color(grade)
+	var ink: Color = MinigameScore.grade_color(grade)
 	_unit_grade.text = "Unit grade: " + grade
 	_unit_grade.add_theme_color_override(&"font_color", ink)
 	_grade_line.add_theme_color_override(&"font_color", ink)
 	if answer.has("unit_grade"):
 		# Only the host's answer says this press settled it. A sync can arrive first.
-		var cheer: String = "Your best grade stays!" if answer.grade_kept else "A little star for the bench!"
-		var by: String = "  Graded by %s." % answer.graded_name if answer.graded_name != "" else ""
-		_grade_line.text = "%s!  %s%s" % [grade, cheer, by]
+		_grade_line.text = MinigameScore.reveal(answer, "A little star for the bench!")
 		_grade_line.show()
-		if grade in ["Fine", "Reference", MinigameScore.RARE]:
-			EverydaySounds.ask(&"open")
 	elif unit.overhaul == "pending":
 		_grade_line.text = "Overhaul paid. Your next calibration keeps the better grade."
 		_grade_line.show()

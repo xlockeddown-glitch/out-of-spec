@@ -94,6 +94,19 @@ static func unit_grade(score: int) -> String:
 	return RARE if score >= cutoff else grade_name(score)
 
 
+static func grade_color(grade: String) -> Color:
+	return Color(str(DataManager.get_value(DriftingSensor.CONFIG_TABLE, "unit_grades/colors/" + grade, "#EEF6F4")))
+
+
+## A reveal belongs only to the player whose answer settled the grade.
+static func reveal(answer: Dictionary, cheer: String) -> String:
+	var grade: String = answer.unit_grade
+	if grade in ["Fine", "Reference", RARE]:
+		EverydaySounds.ask(&"open")
+	var by: String = "  Graded by %s." % answer.graded_name if answer.graded_name != "" else ""
+	return "%s!  %s%s" % [grade, "Your best grade stays!" if answer.grade_kept else cheer, by]
+
+
 ## The table is best first. Ties keep the original signature.
 static func improves_unit(candidate: String, previous: String) -> bool:
 	var grades: Array[String] = grade_names()
