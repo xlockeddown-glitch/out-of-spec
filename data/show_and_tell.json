@@ -1,0 +1,228 @@
+{
+  "_note": "[PLACEHOLDER] All numbers, including four choices, one show per friend per day, one friendship point and show_npc XP in skills.json. Keys are notebook page and row ID.",
+  "bram": {
+    "fish": "Turns on the spot, Doc. I'd like to get under there and see how.",
+    "animals": "Looks handy. Can I teach it to fetch the socket I meant?",
+    "colony": "Still here after all that. Somebody did a decent job.",
+    "tarantulas": "All those knees, Doc. Listen. Not a squeak.",
+    "remember": "I know that one, Doc. Still a good fit.",
+    "favorite": "fish:red_claw_crayfish",
+    "reply": "Look at those little red grips, Doc. One to hold the nut, one to turn it. Mind if I pin a copy over the bench?",
+    "things": {
+      "animals:robot_vacuum": "That's where all my washers went.",
+      "animals:goat": "It'll eat the manual. I can work with that.",
+      "colony:glue": "Cup again, eh? Mine's mostly handle now.",
+      "tarantulas:brass_glint_reticle": "Lovely finish. I can see where I'd put my thumbprint."
+    }
+  },
+  "lin": {
+    "fish": "I see you keep a record even when the subject is wet. Good.",
+    "animals": "Would you say it looked at the leaves with interest? How much interest?",
+    "colony": "You kept the name with it. I could hug you. I will initial the page.",
+    "tarantulas": "The page is quite close enough. You can turn it from there.",
+    "remember": "I remember. I can even tell you which page.",
+    "favorite": "colony:plant",
+    "reply": "They put down something to say to the plant. I thought I was the only one who had to think it out first. May I copy that?",
+    "things": {
+      "fish:spotted_pleco": "Those spots are meant to be there. What a relief.",
+      "animals:hen": "A walking seed counter. I would like the seeds back.",
+      "colony:decor_seed_tray": "An empty tray. I can fix that.",
+      "tarantulas:curlyhair": "I see the resemblance to moss. I wish I did not."
+    }
+  },
+  "kestrel": {
+    "fish": "Hard to pack. I see why you brought the book.",
+    "animals": "Good eye for company. Yours, I mean.",
+    "colony": "Someone kept it. That tells me more than the price.",
+    "tarantulas": "I would check the latch twice. It would check it three times.",
+    "remember": "I remember that one. The case was open here.",
+    "favorite": "animals:pair",
+    "reply": "One rabbit eats while the other keeps watch. Then they trade. Sit down. I can watch the case for both of us.",
+    "things": {
+      "fish:gilded_koi": "Gilded. Good of them to say so up front.",
+      "animals:tortoise": "Travels with a hard case. Sensible.",
+      "colony:cat": "One look and the order changes. A good customer.",
+      "tarantulas:orbital_silk_spinner": "Very fine packing thread. Try getting it off your fingers."
+    }
+  },
+  "tibby": {
+    "fish": "Oh, look! The whole thing is safe to get wet. Even the eyes!",
+    "animals": "Do you think it would like to press a button? A spare one, of course.",
+    "colony": "I wonder what happens if we... Right. Just looking.",
+    "tarantulas": "I tried drawing how the legs go. I've got a lovely knot.",
+    "remember": "Oh, I know this one! Same result!",
+    "favorite": "animals:chicks",
+    "reply": "Three chicks! And if you count them from the other end, three chicks! Oh, stay and do it with me once more.",
+    "things": {
+      "fish:whiteleg_shrimp": "I put little white socks on a spring once. Same walk!",
+      "animals:rabbit": "Two ears you can point at different noises. I want a pair.",
+      "colony:glue": "Does the cup still leak? Tea's a very good test. I'll put some on.",
+      "tarantulas:curlyhair": "Look at all those little springs. I wonder what makes them curl."
+    }
+  },
+  "roz": {
+    "fish": "Where'd you get that? Water! Right. I was going to say water.",
+    "animals": "That face says it knows something about this patch. Or about lunch.",
+    "colony": "You found it! I was going to look there. Well. On that planet.",
+    "tarantulas": "Knows the ground better than me. More boots on it.",
+    "remember": "Oh, that one! I could still mark the spot. Near enough.",
+    "favorite": "animals:lookout",
+    "reply": "A goat up on a rock, sure as anything it picked the best one. That's me in a hat. I like how you got the whole rock in.",
+    "things": {
+      "fish:amber_cave_shrimp": "That color! I'd be halfway through staking the pool.",
+      "animals:mine_hen": "Found a stone all by herself! Put her name on it.",
+      "colony:rock": "No more rocks? Can I have a look at the ones they kept?",
+      "tarantulas:terracotta_knee": "There's a pair of knees the color of my best dirt. And another pair!"
+    }
+  },
+  "rill": {
+    "fish": "I always wonder what the water sounds like from that side.",
+    "animals": "I'd move my boots over a bit. In case it wanted the step.",
+    "colony": "Isn't it funny? You see a thing like that and you can almost hear people.",
+    "tarantulas": "I bet it could feel the pump start up through its feet.",
+    "remember": "I remember that one. I hoped you'd turn to it.",
+    "favorite": "fish:red_mud_minnow",
+    "reply": "There it is. That little red flick by the bank. I keep pointing it out and it's always gone by then. You've seen it too.",
+    "things": {
+      "fish:pump_house_barbel": "You'd think we'd have met, going by the name.",
+      "animals:aquifer_rabbits": "The ears go round when it drips. Mine try.",
+      "colony:decor_old_plaque": "Oh. I rub the dust off those letters with my sleeve.",
+      "tarantulas:crystal_weaver": "I'd like to see a drop of water on that thread."
+    }
+  },
+  "ondine": {
+    "fish": "How does it keep its place when the whole map is moving?",
+    "animals": "I should put a small mark on my chart. In pencil. It may move.",
+    "colony": "Somebody came this far before us. I like to put a name to the dot.",
+    "tarantulas": "That would be a fine way to draw a route. Leave a thread.",
+    "remember": "I know that one. I marked it in the margin.",
+    "favorite": "animals:far_hen",
+    "reply": "She looked both ways and declined to give directions. A fine navigator. I should like Pim to see this page, if he may.",
+    "things": {
+      "fish:two_moon_loach": "Two moons will give you a fix. Provided you know which is which.",
+      "animals:file": "A convoy. I see the one at the back has things in hand.",
+      "colony:tape": "The end of the tape. I mark mine with a bit of tape. Yes, I know.",
+      "tarantulas:tin_can_drifter": "Drifting is quite a good way to find out where you were going."
+    }
+  },
+  "nana": {
+    "fish": "That turn would put the wool straight off my lap. Lovely.",
+    "animals": "There's a face that gets away with things, love. I know the look.",
+    "colony": "Oh, keep that page, love. Little things tell on people.",
+    "tarantulas": "Imagine getting all those sleeves the same length.",
+    "remember": "I know that one, love. Go on, let me see.",
+    "favorite": "colony:socks",
+    "reply": "Left socks, mainly! Oh, love, I know just how that happens. Sit by me and we'll work out where all the right feet went.",
+    "things": {
+      "fish:koi_carp": "That's a cardigan if ever I saw one. Hold the page still.",
+      "animals:tortoise": "I'd let that one drive. Look how far ahead it's looking.",
+      "colony:guest": "Hide the list, indeed. Mothers know where you keep the good towels.",
+      "tarantulas:curlyhair": "That's what my wool looks like after Pim winds it."
+    }
+  },
+  "bunting": {
+    "fish": "A VISITOR BY WATER! Somebody fetch a bowl for the reception!",
+    "animals": "There's room on the committee! There's always room on the committee!",
+    "colony": "A piece of history! Hold it up! The back row is standing on a chair!",
+    "tarantulas": "A whole parade on one set of legs! Listen to those little feet!",
+    "remember": "BACK BY POPULAR DEMAND! Mine!",
+    "favorite": "colony:party",
+    "reply": "A birthday list with a fire blanket! They knew it would be a BIG one! I'd have put you down for the first slice!",
+    "things": {
+      "fish:lantern_koi": "A FLOAT THAT LIGHTS ITSELF! We're saved!",
+      "animals:goat": "A visiting dignitary! Asterisk will eat the welcome mat in their honor!",
+      "colony:bread": "Bread! Bread! The other bread! I could announce this all week!",
+      "tarantulas:low_g_titan_carapace": "A TITAN! We'll print the ticket on both sides!"
+    }
+  },
+  "fizz": {
+    "fish": "Swims straight out of the box! We do recommend water!",
+    "animals": "Look at that face! Would it sit for a picture with a product?",
+    "colony": "Gently used! You can tell by how much of it there still is!",
+    "tarantulas": "Climbs right out of the box! I'll have to rethink the lid!",
+    "remember": "I know that one! I kept the sketch for the box!",
+    "favorite": "colony:tape",
+    "reply": "They lost the end of the tape too! I thought it was just me! Here, I made a little tab that folds over. You get the first one!",
+    "things": {
+      "fish:glass_catfish": "See what's inside before you buy! I've dreamed of this!",
+      "animals:robot_vacuum": "It picks up its own packing! I want to shake its hand!",
+      "colony:ladder": "An adjustable ceiling! Do you mind if I write that down?",
+      "tarantulas:tin_can_drifter": "Comes in a tin! That's the whole slogan!"
+    }
+  },
+  "otto": {
+    "fish": "You weighed it. Good. I've heard enough about the ones that got away.",
+    "animals": "A lively load. I'd weigh the basket empty first.",
+    "colony": "Worth keeping. You can't go back and ask the person.",
+    "tarantulas": "I'd give it the bench. I can wait.",
+    "remember": "I remember that one. Stands up to a second look.",
+    "favorite": "colony:ladder",
+    "reply": "Longer ladder or shorter ceiling. They left both on the list until they knew. I'd have liked to work with them. And you.",
+    "things": {
+      "fish:clear_icefish": "Clear ice. I'd still check the water.",
+      "animals:chicks": "Count the beaks. Divide the feet by two. Agreed?",
+      "colony:decor_gauge_block_set": "For display. Good. Saves me asking when they were last checked.",
+      "tarantulas:curlyhair": "A poor choice for a straightedge. A good choice for company."
+    }
+  },
+  "pru": {
+    "fish": "I like the gap you left in front of it. Room to swim.",
+    "animals": "I'd put that face where you see it as soon as you open the book.",
+    "colony": "Oh, that's lovely. Even the worn bit. Especially the worn bit.",
+    "tarantulas": "I keep wanting to tuck one leg under the next word.",
+    "remember": "Oh, I remember exactly where that goes on the page.",
+    "favorite": "fish:spotted_pleco",
+    "reply": "Look how the spots fit round the fins. I move dots about for hours to get that right. You knew I'd want to see, didn't you?",
+    "things": {
+      "fish:whiteleg_shrimp": "A little comma. I wish mine had feet.",
+      "animals:pair": "Those two fit together like a pair of brackets.",
+      "colony:bread": "Three lines of bread. I'd set the butter just underneath.",
+      "tarantulas:crystal_weaver": "Imagine ruling a page that fine."
+    }
+  },
+  "odile": {
+    "fish": "Good swimmer. Still needs a buddy.",
+    "animals": "That one can come down to the water. I'll keep an eye out.",
+    "colony": "I'd have put that in lost property. Better in your book.",
+    "tarantulas": "All feet on the ground, please. Yes, all of them.",
+    "remember": "I remember that one. Present and correct.",
+    "favorite": "animals:file",
+    "reply": "Goats in single file. The last one checking nobody got left behind. I could put my whistle away and sit here with you.",
+    "things": {
+      "fish:channel_catfish": "Whiskers over the line still count.",
+      "animals:pair": "One on watch. Good. I hope they take turns.",
+      "colony:party": "A fire blanket on the list. Somebody's thinking ahead.",
+      "tarantulas:banded_regolith_runner": "That name worries me. Walking pace on the shore."
+    }
+  },
+  "merritt": {
+    "fish": "Going down. Going up. I do like to see it done smoothly.",
+    "animals": "A passenger of that sort may stand by me.",
+    "colony": "Left in the car, I'd have kept it for years. Just in case.",
+    "tarantulas": "Please have all feet clear of the doors. Take your time.",
+    "remember": "Ah, a returning passenger. Welcome back.",
+    "favorite": "animals:sleepers",
+    "reply": "Those goats leaning on each other in their sleep. I shan't announce the stop. We can stand here quite quietly, you and I.",
+    "things": {
+      "fish:whiteleg_shrimp": "A very smart uniform. Difficult to keep clean.",
+      "animals:file": "An orderly queue. I could watch that for quite a while.",
+      "colony:guest": "Good tea comes first on the list. Quite right.",
+      "tarantulas:orbital_silk_spinner": "I wonder if it listens to its thread the way I listen to the cables."
+    }
+  },
+  "aurelia": {
+    "fish": "An excellent guest. Would take the room with the bath.",
+    "animals": "Of course we can put them up. Leopold, move the good rug.",
+    "colony": "Put that on a little table and people will come in just to ask about it.",
+    "tarantulas": "A guest with very little luggage. We do like those.",
+    "remember": "A regular! I knew the page before you turned it.",
+    "favorite": "colony:guest",
+    "reply": "The other towels! Somebody was so glad to have a visitor they made a list. I do that too. You're on mine in ink.",
+    "things": {
+      "fish:gilded_koi": "Just the thing for the lobby. We shall have to acquire a pond.",
+      "animals:chicks": "A family booking! Leopold, the little towels!",
+      "colony:soup": "Invite the man with the bowls. Splendid. One more place at table.",
+      "tarantulas:curlyhair": "That is precisely the pile I wanted for the carpet."
+    }
+  }
+}
