@@ -16,6 +16,7 @@ var words: Dictionary = {}
 var kinds: Dictionary[String, String] = {}
 var farm_seed: int
 var day: int
+var _order: Dictionary[String, Array] = {}
 var _current: Dictionary = {}
 var _quiet: Array[Dictionary] = []
 var _reserved: Dictionary[Vector2i, bool] = {}
@@ -26,6 +27,7 @@ var _env: EnvDressing
 
 func install(world: Node3D) -> void:
 	_world = world
+	world.tree_exiting.connect(_disconnect)
 	_env = world.get_node("EnvDressing")
 	_env.weather_changed.connect(weather)
 	for change: Signal in [GameState.structures_changed, GameState.second_changed]:
@@ -33,6 +35,13 @@ func install(world: Node3D) -> void:
 	GameState.farm_loaded.connect(_reload)
 	GameState.world_seed_changed.connect(_reseed, CONNECT_DEFERRED)
 	rebuild()
+
+
+func _disconnect() -> void:
+	for change: Signal in [GameState.structures_changed, GameState.second_changed]:
+		change.disconnect(_cover)
+	GameState.farm_loaded.disconnect(_reload)
+	GameState.world_seed_changed.disconnect(_reseed)
 
 
 func _reload() -> void:
@@ -46,7 +55,7 @@ func _reload() -> void:
 
 
 func _reseed() -> void:
-	if farm_seed != GameState.world_seed:
+	if is_instance_valid(_world) and farm_seed != GameState.world_seed:
 		rebuild()
 
 
@@ -117,6 +126,7 @@ func rebuild() -> void:
 
 
 func weather() -> void:
+	_order.clear()
 	day = GameClock.get_day_index()
 	daily.clear()
 	_environment(daily, _env.seasonal)
@@ -202,8 +212,35 @@ func quiet(at: Vector2) -> bool:
 func inspect(point: Dictionary) -> String:
 	point.until = Time.get_ticks_msec() + AGAIN_MS
 	_quiet.append(point)
-	var row: Dictionary = words[point.kind]
-	return "%s: %s" % [row.name, row.lines[0].text]
+	return line_for(point.kind)
+
+
+func allowed(condition: String) -> bool:
+	match condition:
+		"night": return GameState.forage_night()
+		"dawn": return Forage.dew_morning() >= 0
+		"storm": return Weather.storm_on(farm_seed, day)
+		"clear": return not Weather.storm_on(farm_seed, day)
+	return condition == ""
+
+
+## A skipped line keeps its place. A line we read goes to the back of the queue.
+func line_for(kind: String) -> String:
+	var row: Dictionary = words[kind]
+	if not _order.has(kind):
+		var lines: Array = row.lines
+		if lines.is_empty():
+			return ""
+		var first: int = SurfaceScatter.cell_hash(farm_seed, day, kind.hash(), 766) % lines.size()
+		_order[kind] = lines.slice(first) + lines.slice(0, first)
+	var queue: Array = _order[kind]
+	for i: int in queue.size():
+		var line: Dictionary = queue[i]
+		if allowed(line.get("when", "")):
+			queue.remove_at(i)
+			queue.append(line)
+			return "%s: %s" % [row.name, line.text]
+	return ""
 
 
 func read_words(path: String) -> void:
@@ -216,16 +253,27 @@ func read_words(path: String) -> void:
 	var rows: Variant = json.data.get("kinds")
 	if not rows is Dictionary:
 		return
+	var names: Dictionary[String, String] = {}
 	for kind: Variant in rows:
 		var row: Variant = rows[kind]
 		if not row is Dictionary or not row.get("name") is String or not row.get("keys") is Array \
 				or not row.get("lines") is Array or row.lines.size() < 3:
 			return
+		if row.name.strip_edges().is_empty() or "[" in row.name:
+			return
+		var always: int = 0
 		for line: Variant in row.lines:
-			if not line is Dictionary or not line.get("text") is String or line.text.is_empty():
+			if not line is Dictionary or not line.get("text") is String or line.text.strip_edges().is_empty() \
+					or "[" in line.text or line.get("type") not in ["fact", "hint", "banter"] \
+					or line.get("when", "") not in ["", "night", "dawn", "storm", "clear"]:
 				return
+			if not line.has("when"):
+				always += 1
+		if always < 2:
+			return
 		for key: Variant in row["keys"]:
 			if not key is String:
 				return
-			kinds[key] = kind
+			names[key] = kind
+	kinds = names
 	words = rows
