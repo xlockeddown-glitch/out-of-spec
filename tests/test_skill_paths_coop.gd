@@ -113,6 +113,90 @@ func test_screen_and_toast() -> String:
 	return result if result is String else "Screen check stopped early."
 
 
+## Runs `body` on a fresh screen as a guest of a host that answers when the test says so.
+func _guest_screen(body: Callable) -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var saved: Dictionary = SaveGame.snapshot()
+	var remote: Callable = FarmCommands.remote
+	var guest: bool = FarmCommands.guest
+	var scale: float = tree.root.content_scale_factor
+	var view := SkillsUI.new()
+	GameState.player_skill_xp = {GameState.local_player_id: {"driving": GameState.xp_for_level(4)}}
+	GameState.skill_picks = {}
+	tree.root.add_child(view)
+	GameState.farm_loaded.emit()
+	view.open()
+	view._page.pressed.emit()
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return await reply
+	await tree.process_frame
+	var result: Variant = await body.call(view, tree)
+	if is_instance_valid(view):
+		view.free()
+	tree.root.content_scale_factor = scale
+	FarmCommands.guest = guest
+	FarmCommands.remote = remote
+	SaveGame.restore(saved)
+	return result if result is String else "Screen check stopped early."
+
+
+func test_long_footer_words_keep_both_buttons_on_screen() -> String:
+	return await _guest_screen(func(view: SkillsUI, tree: SceneTree) -> String:
+		var size: Vector2i = tree.root.content_scale_size
+		tree.root.content_scale_size = Vector2i(1280, 720)
+		tree.root.content_scale_factor = 1.25
+		for words: Array in [["Give back step 4 first.", FarmCommands.MAYBE_DONE_TEXT], ["Waiting for host", "A very long refusal. ".repeat(6)]]:
+			view._action.text = words[0]
+			view._hint.text = words[1]
+			for i: int in 3:
+				await tree.process_frame
+			for part: Control in [view._action, view._close_button, view._scroll]:
+				if not view.get_viewport_rect().grow(1).encloses(part.get_global_rect()):
+					tree.root.content_scale_size = size
+					return "%s fell off the screen with '%s' (canvas %s)." % [part.name, words[0], view.get_viewport_rect().size]
+		tree.root.content_scale_size = size
+		return "")
+
+
+func test_freeing_the_screen_during_a_request() -> String:
+	return await _guest_screen(func(view: SkillsUI, tree: SceneTree) -> String:
+		view._action.pressed.emit()
+		if not view._pending:
+			return "The request never started."
+		view.free()
+		reply.emit("Too late.")
+		await tree.process_frame
+		return "")
+
+
+func test_a_refusal_after_focus_moved_names_its_step() -> String:
+	return await _guest_screen(func(view: SkillsUI, tree: SceneTree) -> String:
+		view._action.pressed.emit()
+		view._steps["sweet"].grab_focus()
+		reply.emit("Needs a point.")
+		if not view._hint.text.contains("Calibration, step 1") or not view._hint.text.contains("Needs a point."):
+			return "The refusal was lost or unlabelled: " + view._hint.text
+		view._steps["as_left_residual"].grab_focus()
+		view._action.pressed.emit()
+		view._steps["sweet"].grab_focus()
+		reply.emit("")
+		if view._hint.text.contains("step 1:") or view._pending:
+			return "A success should stay quiet."
+		return "")
+
+
+func test_forged_requests_are_refused() -> String:
+	var host: Node = _host()
+	var farm: Node = host.commands.state
+	farm.player_skill_xp[HOST] = {"calibration": farm.xp_for_level(99)}
+	for bad: Array in [[5], [null], [["stride"]], ["stride", "extra"], [], ["x".repeat(200)]]:
+		if host.commands.execute(HOST, TAKE, bad) == "" or not farm.skill_picks.is_empty():
+			return _finish("Accepted %s" % [bad])
+	if host.commands.execute("player_9", TAKE, ["as_left_residual"]) == "" or not farm.skill_picks.is_empty():
+		return _finish("An unknown player took a step.")
+	return _finish("")
+
+
 func _screen(view: SkillsUI, tree: SceneTree) -> String:
 	GameState.farm_loaded.emit()
 	view._process(0.01)

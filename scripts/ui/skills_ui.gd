@@ -25,6 +25,8 @@ const CARDS_A_FRAME: int = 2
 var _points: Label
 var _page: Button
 var _paths: MarginContainer
+var _panel: PanelContainer
+var _fit_queued: bool = false
 var _steps: Dictionary[String, Button] = {}
 var _tracks: Dictionary[String, PathTrack] = {}
 var _visit: int = 0
@@ -73,6 +75,7 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.theme_type_variation = ScopeTheme.SHELL
 	panel.custom_minimum_size = Vector2(minf(980.0, get_viewport_rect().size.x - 32.0), 0)
 	center.add_child(panel)
@@ -159,6 +162,10 @@ func _ready() -> void:
 	GameState.skill_xp_changed.connect(_on_xp_changed)
 	GameState.lab_xp_changed.connect(_on_xp_changed.bind("", ""))
 	GameState.xp_certificates_changed.connect(_on_xp_changed.bind("", ""))
+	# The footer's words can wrap or widen, and the window can change: size the list again then.
+	_hint.minimum_size_changed.connect(_queue_fit)
+	_action.minimum_size_changed.connect(_queue_fit)
+	get_viewport().size_changed.connect(_queue_fit)
 	_picker = XpCertificateUI.new()
 	add_child(_picker)
 	_picker.visibility_changed.connect(_on_picker_shown_or_hidden)
@@ -304,9 +311,7 @@ func _refresh() -> void:
 		_page.add_theme_color_override(&"font_hover_color", TEXT)
 	if _paths.visible:
 		_refresh_paths()
-	if is_inside_tree():
-		var height: float = get_viewport_rect().size.y
-		_scroll.custom_minimum_size.y = minf(roundf(height * SCROLL_SHARE), maxf(100, height - 252))
+	_fit()
 	_write_card(LAB)
 	# A new level can open something that a second skill's card names too, so then all are read.
 	var every: bool = _shown_player != GameState.local_player_id
@@ -317,6 +322,25 @@ func _refresh() -> void:
 		if every or GameState.skill_xp(id) != _shown_xp[id]:
 			_write_card(id)
 	_refresh_spend()
+
+
+func _queue_fit() -> void:
+	if not _fit_queued:
+		_fit_queued = true
+		_fit.call_deferred()
+
+
+## The list takes what the screen leaves after the header and the footer as they really are.
+func _fit() -> void:
+	_fit_queued = false
+	if not is_inside_tree() or _panel == null:
+		return
+	var size: Vector2 = get_viewport_rect().size
+	_panel.custom_minimum_size.x = minf(980.0, size.x - 32.0)
+	var chrome: float = _panel.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var want: float = minf(roundf(size.y * SCROLL_SHARE), maxf(100.0, size.y - chrome))
+	if absf(want - _scroll.custom_minimum_size.y) >= 1.0:
+		_scroll.custom_minimum_size.y = want
 
 
 ## The button to the picker is there while a certificate is held.
@@ -458,6 +482,8 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 
 
 func _exit_tree() -> void:
+	# An answer still on its way finds the screen gone.
+	_book += 1
 	if visible:
 		RoverController.input_blocked = _blocked
 
@@ -758,7 +784,7 @@ func _choose() -> void:
 	_pending = true
 	_refresh_action()
 	var answer: String = await FarmCommands.request(&"return_skill_step" if held else &"take_skill_step", [id])
-	if _book != book:
+	if not is_inside_tree() or _book != book:
 		return
 	_pending = false
 	if not held and answer == "" and visit == _visit and who == GameState.local_player_id \
@@ -768,5 +794,9 @@ func _choose() -> void:
 		track.flash()
 	if _picked == id:
 		_hint.text = answer
-	_changed = true
 	_refresh_action()
+	if _picked != id and answer != "":
+		# Focus moved on while waiting: say which step the refusal is about.
+		var path: Dictionary = SkillPaths.path_for(id)
+		_hint.text = "%s, step %d: %s" % [path.name, path.steps.find(id) + 1, answer]
+	_changed = true

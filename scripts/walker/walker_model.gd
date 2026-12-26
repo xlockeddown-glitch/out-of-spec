@@ -514,6 +514,13 @@ func dress_suit(player_id: String) -> void:
 	set_suit_finish(GameState.finish_worn(FinishLook.SUIT, player_id))
 
 
+## Wears the finished-path pins of `player_id` and leaves the suit as it is (the picker's preview).
+func wear_pins_of(player_id: String) -> void:
+	if player_id != _pin_owner:
+		_pin_owner = player_id
+		_stitch_pins()
+
+
 ## The pins sit on the blanket roll. Only the last step of a path wears one.
 func _stitch_pins() -> void:
 	for old: Node3D in _pins:

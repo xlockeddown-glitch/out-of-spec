@@ -39,12 +39,105 @@ func test_points_and_books() -> String:
 		return "")
 
 
-func test_floors_after_stacking() -> String:
+func test_floor_limits_the_skill_not_the_path() -> String:
 	return _check(func(farm: Farm) -> String:
 		farm.player_skill_xp[HOST] = {"calibration": farm.xp_for_level(99), "mechanics": farm.xp_for_level(99)}
-		farm.skill_picks = {HOST: ["as_left_residual", "dig_wear", "upgrade_cost", "rover_wear", "repair_cost"]}
-		if farm.skill_factor("as_left_residual") != 0.5 or farm.skill_factor("repair_cost") != 0.65:
-			return "Multiplying a path broke a skill floor."
+		farm.skill_picks = {}
+		if farm.skill_factor("as_left_residual") != 0.55 or farm.skill_factor("repair_cost") != 0.65:
+			return "The skill alone should stop at its cut."
+		var effects: Dictionary = {}
+		for effect: Dictionary in DataManager.get_records(farm.SKILLS_TABLE, "effects"):
+			effects[effect.id] = effect
+		for id: String in SkillPaths.book().steps:
+			if not effects.has(id):
+				continue
+			farm.skill_picks = {}
+			var plain: float = farm.skill_factor(id)
+			farm.skill_picks = {HOST: SkillPaths.path_for(id).steps.duplicate()}
+			if farm.skill_factor(id) >= plain or plain < float(effects[id].get("floor", 0.0)):
+				return "The path step %s changed nothing at level 99, or the skill broke its floor." % id
+		return "")
+
+
+func test_row_limits_in_a_save() -> String:
+	return _check(func(farm: Farm) -> String:
+		var data: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		var many: Array = []
+		for i: int in SkillPaths.book().steps.size() * SkillPaths.MAX_ROW_FACTOR + 1:
+			many.append("retired_%d" % i)
+		for bad: Variant in [5, "stride", many, ["x".repeat(CoopSession.MAX_TEXT + 1)]]:
+			data.skill_picks = {HOST: bad}
+			if farm.farm_dict_problem(data) == "":
+				return "Accepted damaged row %s" % str(bad).left(30)
+		data.skill_picks = 7
+		if farm.farm_dict_problem(data) == "":
+			return "Accepted picks that are not a dictionary."
+		data.skill_picks = {HOST: ["retired_one", "x".repeat(CoopSession.MAX_TEXT)]}
+		return farm.farm_dict_problem(data))
+
+
+func test_a_middle_step_stays_and_a_guest_keeps_picks() -> String:
+	return _check(func(farm: Farm) -> String:
+		var steps: Array = SkillPaths.book().paths[0].steps
+		farm.player_skill_xp[HOST] = {"calibration": farm.xp_for_level(99)}
+		for id: String in steps:
+			if farm.take_skill_step(id, HOST) != "":
+				return "Could not take " + id
+		if farm.return_skill_step(steps[1], HOST) == "" or farm.skill_picks[HOST].size() != 4:
+			return "A middle step was given back from under a later one."
+		if SkillPaths.choose(farm, "player_9", steps[0], true) == "" or farm.take_skill_step("nothing", HOST) == "":
+			return "An unknown player or step was accepted."
+		var players: Array[String] = [HOST]
+		var guest: String = farm.let_in_guest("friend key", {"calibration": farm.xp_for_level(99)}, players)
+		if guest == "":
+			return "Could not let a guest in."
+		if farm.take_skill_step(steps[0], guest) != "":
+			return "The guest could not take a step."
+		# The guest leaves (the players list loses them) and comes back with the same key.
+		if farm.let_in_guest("friend key", {}, players) != guest or farm.skill_picks.get(guest, []) != [steps[0]]:
+			return "A guest who came back lost their pick."
+		return "")
+
+
+func test_job_pay_reaches_the_credits() -> String:
+	return _check(func(farm: Farm) -> String:
+		farm.skill_picks = {FRIEND: SkillPaths.book().paths[0].steps.duplicate()}
+		var job: Dictionary = {"job_id": "board", "pay": 119, "discipline": "angle", "due_day": 2}
+		var standard: String = farm.job_bench_standard(job)
+		# Untraceable work and a quest's job get no bonus: the cut and the offer are paid as they are.
+		for sample: Array in [["", 126, 119], ["untraceable", 30, 30], ["quest", 119, 119]]:
+			for who: String in [FRIEND, HOST]:
+				var row: Dictionary = job.duplicate()
+				if sample[0] == "quest":
+					row[farm.QUEST_JOB] = "any_quest"
+				var certificate: Variant = farm.certificates.get(standard)
+				if sample[0] == "untraceable":
+					farm.certificates.erase(standard)
+				farm.active_jobs.append(row)
+				var before: int = farm.credits
+				var result: Dictionary = farm.complete_job("board", who)
+				if certificate != null:
+					farm.certificates[standard] = certificate
+				if not result.get("ok", false) or farm.credits - before != sample[1 if who == FRIEND else 2] or result.pay != farm.credits - before:
+					return "%s pay for %s was %d, not %d." % [sample[0], who, farm.credits - before, sample[1 if who == FRIEND else 2]]
+		return "")
+
+
+func test_the_mechanic_step_on_real_prices() -> String:
+	return _check(func(farm: Farm) -> String:
+		farm.player_skill_xp[HOST] = {"mechanics": farm.xp_for_level(99)}
+		var mechanic: Array = SkillPaths.book().paths[1].steps
+		var scale: float = farm.npc_price_scale("bram")
+		var upgrade: float = 1.0 + float(SkillPaths.book().steps["upgrade_cost"][0]) / 100.0
+		var repair_step: float = 1.0 + float(SkillPaths.book().steps["repair_cost"][0]) / 100.0
+		for repair: bool in [true, false]:
+			for job: Dictionary in DataManager.get_records(&"upgrades", "repairs" if repair else "upgrades"):
+				farm.skill_picks = {}
+				var plain: int = MechRules.credit_cost(farm, job, HOST, repair)
+				farm.skill_picks = {HOST: mechanic.duplicate()}
+				var want: int = ceili(float(job.credits) * (0.65 * repair_step * scale if repair else upgrade))
+				if MechRules.credit_cost(farm, job, HOST, repair) != want or want > plain:
+					return "The cost of %s was %d, not %d (was %d)." % [job.id, MechRules.credit_cost(farm, job, HOST, repair), want, plain]
 		return "")
 
 
