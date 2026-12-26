@@ -116,47 +116,10 @@ func _store(k: RoundKit) -> void:
 			var at: Vector3 = _at(key) + Vector3.RIGHT * x
 			Forms.locker(k, at, i, i == (2 if key == "3" else 0))
 	Forms.chart(k, _at("chart"), MARKS)
-	var pot: Vector3 = _at("boiler")
-	k.can(0.7, 0.6, 0.5, P.STEEL_DARK, pot + Vector3.DOWN * 0.04)
-	k.ball(Vector3(1.8, 1.92, 1.8), P.BLUE, pot + Vector3.UP * 1.1, Vector3.ZERO, 20)
-	# The blanket: stripes round its middle, and the two ends in a knot.
-	var shawl: Array[Vector2] = []
-	for j: int in 7:
-		var y: float = 0.35 + j * 0.1
-		shawl.append(Vector2(0.9 * sqrt(1 - pow((y - 1.1) / 0.96, 2)) + (0.05 if j % 6 else 0.0), y))
-	k.lathe(shawl, [P.TERRACOTTA, P.TERRACOTTA, P.CREAM, P.TERRACOTTA, P.MUSTARD, P.TERRACOTTA], pot, Vector3.ZERO, 24)
-	var knot: Vector3 = pot + Vector3(0.6, 0.72, 0.68)
-	k.ball(Vector3.ONE * 0.24, P.TERRACOTTA, knot)
-	k.box(Vector3(0.17, 0.4, 0.07), P.TERRACOTTA, knot + Vector3(-0.1, -0.2, 0.05), Vector3(0, 41, -16))
-	k.box(Vector3(0.17, 0.34, 0.07), P.CREAM, knot + Vector3(0.1, -0.17, -0.05), Vector3(0, 41, 16))
-	k.can(0.32, 0.24, 0.4, P.STEEL_DARK, pot + Vector3.UP * 1.96)
-	for side: float in [-1, 1]:
-		for j: int in range(-2, 3):
-			var x: float = side * 0.32 + j * 0.07
-			k.ball(Vector3.ONE * 0.083, P.DARK, pot + Vector3(x, 1.2 + j * j * 0.018, sqrt(0.79 - x * x)))
-		var post: Vector3 = _scene.area.cell_to_world(D.SHAFT) + Vector3.RIGHT * side * 0.7
-		k.rod(post + Vector3.DOWN * 0.04, post + Vector3.UP * 3, 0.09, P.STEEL)
-	var lift: Vector3 = _scene.area.cell_to_world(D.SHAFT)
-	for j: int in 3:
-		k.ring(0.68, 0.05, P.MUSTARD, lift + Vector3.UP * (0.01 + j * 0.21))
-	k.can(0.64, 0.64, 0.07, P.WOOD, lift + Vector3.DOWN * 0.02, Vector3.ZERO, 20)
-	k.rod(lift + Vector3(-0.86, 3, 0), lift + Vector3(0.86, 3, 0), 0.09, P.WOOD)
-	k.rod(lift + Vector3(0, 2.98, 0), lift + Vector3(0, 2.7, 0), 0.03, P.STEEL_DARK)
-	k.lathe([Vector2(0.26, 0), Vector2(0.28, 0.05), Vector2(0.19, 0.12), Vector2(0.15, 0.32), Vector2(0, 0.42)], [P.MUSTARD], lift + Vector3.UP * 2.35)
-	k.lathe([Vector2(0.81, 0.52), Vector2(0.86, 0.6), Vector2(0.61, 0.78), Vector2(0.5, 1.6), Vector2(0.34, 1.8), Vector2(0, 1.89)], [P.WOOD, P.MUSTARD, P.MUSTARD, P.CREAM, P.MUSTARD], _at("8"), Vector3.ZERO, 24)
-	for side: float in [-0.68, 0.68]:
-		k.rod(_at("8") + Vector3(side, -0.04, 0), _at("8") + Vector3(side, 2.1, 0), 0.07, P.WOOD)
-	k.rod(_at("8") + Vector3(-0.8, 1.88, 0), _at("8") + Vector3(0.8, 1.88, 0), 0.08, P.WOOD)
-	var bend: Array[Vector3] = [Vector3(-0.42, -0.04, 0.51), Vector3(-0.42, 1.45, 0.51), Vector3(-0.3, 1.78, 0.51), Vector3(0, 1.92, 0.51),
-		Vector3(0.3, 1.78, 0.51), Vector3(0.42, 1.45, 0.51), Vector3(0.42, -0.04, 0.51)]
-	for j: int in bend.size():
-		bend[j] += _at("7")
-	k.tube(bend, 0.13, P.GREEN, 12)
-	k.ring(0.2, 0.035, P.TERRACOTTA, _at("7") + Vector3(-0.42, 1.2, 0.34), Vector3(90, 0, 0))
-	k.rod(_at("7") + Vector3(-0.42, 1.2, 0.51), _at("7") + Vector3(-0.42, 1.2, 0.33), 0.04, P.STEEL_DARK)
-	for side: float in [-0.42, 0.42]:
-		k.can(0.18, 0.18, 0.1, P.STEEL_DARK, _at("7") + Vector3(side, 1.36, 0.51))
-	k.box(Vector3(1.1, 0.82, 0.12), P.STEEL, _at("7") + Vector3(0, 0.38, 0.28))
+	Forms.boiler(k, _at("boiler"))
+	Forms.bell(k, _scene.area.cell_to_world(D.SHAFT), true)
+	Forms.bell(k, _at("8"), false)
+	Forms.pipe(k, _at("7"))
 	for key: String in ["4", "5", "6"]:
 		for j: int in 5:
 			k.ball(Vector3(0.17, 0.08, 0.32), P.CREAM_SHADE, _at(key) + Vector3(0.13 * cos(j * PI), -0.01, -0.5 - j * 0.29), Vector3(0, 12, 0), 8)
