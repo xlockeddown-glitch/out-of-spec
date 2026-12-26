@@ -173,16 +173,20 @@ static func _hoist(k: RoundKit) -> void:
 
 static func pipe(k: RoundKit, at: Vector3) -> void:
 	k.frame = RoundKit.pose(at)
+	# Sweep the return back above the sheet so the parcel number shows between the pipes.
 	k.tube([Vector3(-0.42, -0.04, 0.51), Vector3(-0.42, 1.45, 0.51), Vector3(-0.36, 1.68, 0.51),
-			Vector3(-0.22, 1.85, 0.51), Vector3(0, 1.92, 0.51), Vector3(0.22, 1.85, 0.51),
-			Vector3(0.36, 1.68, 0.51), Vector3(0.42, 1.45, 0.51), Vector3(0.42, -0.04, 0.51)], 0.13, P.GREEN, 12)
+			Vector3(-0.22, 1.85, 0.45), Vector3(0, 1.92, 0.31), Vector3(0.22, 1.85, 0.17),
+			Vector3(0.36, 1.68, 0.11), Vector3(0.42, 1.45, 0.11), Vector3(0.42, 0.98, 0.11),
+			Vector3(0.42, 0.38, 0.51), Vector3(0.42, -0.04, 0.51)], 0.13, P.GREEN, 12)
 	k.box(Vector3(1.1, 0.12, 0.82), P.STEEL, Vector3(0, 0.38, 0.28), FRONT, 0.11)
 	for side: float in [-0.42, 0.42]:
 		for y: float in [0.19, 0.68]:
-			k.ring(0.139, 0.027, P.GREEN_DARK, Vector3(side, y, 0.51), Vector3.ZERO, 10, RoundKit.MATTE, 1.8)
+			var bend: bool = side > 0 and y > 0.5
+			k.ring(0.139, 0.027, P.GREEN_DARK, Vector3(side, y, 0.31 if bend else 0.51),
+					Vector3(-35 if bend else 0, 0, 0), 10, RoundKit.MATTE, 1.8)
 			k.box(Vector3(0.18, 0.084, 0.21), P.STEEL_DARK, Vector3(side * 0.67, y, 0.412))
 		for y: float in [-0.035, 1.46]:
-			var flange := Vector3(side, y, 0.51)
+			var flange := Vector3(side, y, 0.11 if side > 0 and y > 1 else 0.51)
 			k.can(0.207, 0.207, 0.105, P.GREEN_DARK, flange, Vector3.ZERO, 10)
 			for j: int in 6:
 				var offset := Vector3(0.166, 0.078, 0).rotated(Vector3.UP, j * TAU / 6)
