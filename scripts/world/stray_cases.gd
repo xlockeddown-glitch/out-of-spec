@@ -43,9 +43,14 @@ static func pins(world: int, day: int, which: int) -> Array[int]:
 		out.append(left.pop_at(index))
 	return out
 
+# The first five are the shelf pieces. Use a separate seed so the shelf never hints at a lock.
+static func packed(world: int, opened: int) -> int:
+	var slot := opened % THINGS.size()
+	var stream := ZoneDepth.stream(world, "packed", 0, 0)
+	return pins(stream, 0, 0)[slot] if slot < 5 else 5 + pins(stream, 0, 1)[slot - 5]
+
 static func inside(world: int, opened: int) -> String:
-	var offset := ZoneDepth.draw(ZoneDepth.stream(world, "packed", 0, 0), 1, THINGS.size())
-	return THINGS[(offset + opened) % THINGS.size()]
+	return THINGS[packed(world, opened)]
 
 # The larger half after a miss has floor(n/2) candidates. Tidy allows twice the misses.
 static func grade(n: int, used: int) -> String:
@@ -85,7 +90,7 @@ func replay(sequence: String, claim: String) -> bool:
 static func mask(row: Dictionary, day: int) -> int:
 	return row.mask if row.get("day") == day else 0
 
-static func valid(book: Variant) -> bool:
+static func valid(book: Variant, guests: Dictionary) -> bool:
 	if not book is Dictionary or book.is_typed():
 		return false
 	if book.is_empty():
@@ -96,13 +101,10 @@ static func valid(book: Variant) -> bool:
 		return false
 	var remaining: int = book.total
 	for id: Variant in book.players:
-		if not id is String or id.length() > 24 or not id.begins_with("player_"):
-			return false
-		var number: int = id.trim_prefix("player_").to_int()
-		if number <= 0 or id != "player_%d" % number:
+		if not id is String or (id != GameState.HOST_PLAYER_ID and id not in guests.values()):
 			return false
 		var row: Variant = book.players[id]
-		if not row is Dictionary or row.size() != 4:
+		if not row is Dictionary or row.is_typed() or row.size() != 4:
 			return false
 		for key: String in ["opened", "clean", "day", "mask"]:
 			if not row.get(key) is int or row[key] < 0 or row[key] > MAX_COUNT:

@@ -9,6 +9,7 @@ const CREAM := Color("#fff1c3")
 const BENCH := Vector3(-3.95, 0, 0)
 var names := ClaimPatch.label("", 32, 0.004)
 var stage := -1
+var world: int
 var things: MeshInstance3D
 
 func _ready() -> void:
@@ -63,16 +64,17 @@ func refresh() -> void:
 	names.text = "\n".join(ids.slice(0, 3).map(func(id: String) -> String: return CoopUI.player_name(id)))
 	names.visible = total >= 40
 	var now: int = StrayCases.STEPS.bsearch(total, false)
-	if now == stage:
+	if now == stage and world == GameState.world_seed:
 		return
 	stage = now
+	world = GameState.world_seed
 	if is_instance_valid(things):
 		things.free()
 	if stage == 0:
 		return
 	var st := UmbraCamp._begin()
 	for i: int in stage:
-		_keepsake(st, BENCH + Vector3(i - 2, 1.07, 0), i)
+		_keepsake(st, BENCH + Vector3(i - 2, 1.07, 0), StrayCases.packed(world, i))
 	if names.visible:
 		UmbraCamp._panel(st, BENCH + Vector3(0, 0.49, 0.5), Vector2(4.14, 0.74), 0.14, INK)
 	things = UmbraCamp._finish(self, st, "Keepsakes")

@@ -2448,7 +2448,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
-	if not StrayCases.valid(data.get("stray_cases", {})):
+	if not StrayCases.valid(data.get("stray_cases", {}), data.get("guest_ids", {})):
 		return "Invalid stray_cases record."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
@@ -18808,7 +18808,8 @@ func open_stray_case(day: int, which: int, presses: String, claim: String, playe
 	var who := _player(player_id)
 	var walkers := _walkers()
 	var poses: Dictionary = walkers.moon_poses(Shuttle.DEIMOS)
-	if FarmCommands.guest or place_of(who) != Shuttle.DEIMOS or depth_of(who) != 0 or walkers.is_riding(who) \
+	if FarmCommands.guest or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or place_of(who) != Shuttle.DEIMOS \
+			or depth_of(who) != 0 or walkers.is_riding(who) \
 			or who in CoopBeds.in_bed or not poses.has(who) or not StrayCases.near(walkers.spot(poses[who])):
 		return {"ok": false, "reason": "Stand by the trolley on Deimos."}
 	var players: Dictionary = stray_cases.get("players", {})

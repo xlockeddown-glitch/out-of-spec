@@ -40,12 +40,9 @@ func _ready() -> void:
 	close = shell.close_key("Close", queue_free)
 	GameState.farm_loaded.connect(queue_free)
 	CoopSession.lost.connect(queue_free)
-	held = Vector2i(signf(Input.get_axis(&"ui_left", &"ui_right")), signf(Input.get_axis(&"ui_up", &"ui_down")))
-	for device: int in Pads.connected():
-		for axis: int in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
-			var value := Input.get_joy_axis(device, axis)
-			if absf(value) > DialUI.STICK_REST:
-				held[axis] = int(signf(value))
+	# Both the menu and movement actions follow this screen's controller.
+	held.x = int(signf(Input.get_axis(&"ui_left", &"ui_right") + Input.get_axis(&"rover_steer_left", &"rover_steer_right")))
+	held.y = int(signf(Input.get_axis(&"ui_up", &"ui_down") + Input.get_axis(&"rover_forward", &"rover_reverse")))
 	_start()
 
 func _exit_tree() -> void:
@@ -138,8 +135,9 @@ func _send() -> void:
 	guard_until = Time.get_ticks_msec() + 400
 	if result.get("ok", false):
 		finished = true
+		close.grab_focus()
 		message.text = "Case open (%s). %s" % [result.grade, result.inside]
-	elif result.get("reason", "") in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
+	elif result.get("reason", "") == ZonePresence.NO_ANSWER:
 		message.text = "No answer yet. You can send this lock again."
 		retry.show()
 		retry.grab_focus()
