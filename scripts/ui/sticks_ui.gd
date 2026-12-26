@@ -26,6 +26,7 @@ var _blocked_before: bool
 var _focus_before: Control
 var _closing: bool = false
 var _busy: bool = false
+var _day: int = -1
 var _page: int = 0  # The log's open page.
 var _panel: PanelContainer = PanelContainer.new()
 var _said: Label
@@ -182,6 +183,9 @@ func close() -> void:
 func _process(_delta: float) -> void:
 	if reach_problem(station, REACH_SLACK) != "":
 		close()
+	elif station == BOOK and not _busy and _day != GameClock.get_day_index():
+		_message.text = ""
+		_refresh()
 
 
 func _changed() -> void:
@@ -192,13 +196,17 @@ func _changed() -> void:
 func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
-	var page: Dictionary = SticksCase.page(GameState, station, GameClock.get_day_index())
+	_day = GameClock.get_day_index()
+	var page: Dictionary = SticksCase.page(GameState, station, _day)
 	var reading: bool = _reading(page)
 	var last: int = SticksCase.log_pages().size() - 1
 	_said.text = PlayerText.glue(SticksCase.log_text(_page) if reading else str(page.said))
 	if _count != null:
 		_count.visible = reading
 		_count.text = PlayerText.glue(line("ui_page") % [SP811.number(_page + 1, 0), SP811.number(last + 1, 0)])
+		var logged: int = GameState.sticks_state.get("logged_day", -1)
+		if logged >= 0 and logged in [_day, _day - 1]:
+			_count.text += "     " + line("urn_today" if logged == _day else "urn_yesterday")
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var index: int = _stops.find(focused)
 	_stops.clear()
@@ -252,7 +260,22 @@ func _step(job: String) -> void:
 	_busy = true
 	for button: Button in _buttons.values():
 		button.disabled = true
-	var answer: Variant = await FarmCommands.request(&"sticks_step", [job, int(GameState.sticks_state.get("step", 0))])
+	var step: int = GameState.sticks_state.get("step", 0)
+	if job == "log":
+		step = _day
+		var mode: int = MinigameSettings.mode()
+		if mode != MinigameSettings.Mode.OFF:
+			var gauge: HoldTheReading = preload("res://ui/minigames/hold_the_reading.tscn").instantiate()
+			add_child(gauge)
+			gauge.skip_hint = line("urn_skip")
+			gauge.result_line = line("urn_result")
+			var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id, MinigameScore.HOLD_SKILL)
+			gauge.play(share, mode, SticksCase.gauge_seed(GameState.world_seed, step), line("urn_subject"))
+			await gauge.finished
+			gauge.queue_free()
+			if _closing:
+				return
+	var answer: Variant = await FarmCommands.request(&"sticks_step", [job, step])
 	if _closing or not is_inside_tree():
 		return
 	_busy = false

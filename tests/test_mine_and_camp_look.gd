@@ -14,6 +14,10 @@ const RUBBLE_WAS := Vector2i(10, 120)
 const ARCH_WAS := Vector2i(13, 156)
 const CAMP_WAS := Vector2i(262, 203444)
 const MORE_TRIANGLES: int = 20000
+## What a quest has set down in the camp since (Gerald's Thirty's tray and photo), and the most it may cost.
+const CAMP_QUEST_PROPS: Array[String] = ["PeaTray", "Supper"]
+const QUEST_PROP_DRAWS: int = 4
+const QUEST_PROP_TRIANGLES: int = 3500
 const HUT_COUNT: int = 5
 
 
@@ -387,7 +391,22 @@ func test_the_way_under_the_arch_is_as_wide_and_high_as_before() -> String:
 
 func test_the_budgets_hold() -> String:
 	var problems: Array[String] = []
-	for made: Array in [["Rockfalls", _rubble(), RUBBLE_WAS, 3], ["Arches", _arch(), ARCH_WAS, 3], ["The camp", GroundfallCamp.build(), CAMP_WAS, 1]]:
+	var camp: GroundfallCamp = GroundfallCamp.build()
+	var props := Vector2i.ZERO
+	for prop_name: String in CAMP_QUEST_PROPS:
+		var prop: Node = camp.find_child(prop_name, true, false)
+		if prop == null:
+			problems.append("%s is not in the camp." % prop_name)
+			continue
+		# A bare holder, so that a prop that is itself a mesh is counted too.
+		var hold := Node3D.new()
+		prop.get_parent().remove_child(prop)
+		hold.add_child(prop)
+		props += _cost(hold)
+		hold.free()
+	if props.x > QUEST_PROP_DRAWS or props.y > QUEST_PROP_TRIANGLES:
+		problems.append("The quest's props cost %d draws and %d triangles." % [props.x, props.y])
+	for made: Array in [["Rockfalls", _rubble(), RUBBLE_WAS, 3], ["Arches", _arch(), ARCH_WAS, 3], ["The camp", camp, CAMP_WAS, 1]]:
 		var cost: Vector2i = _cost(made[1])
 		(made[1] as Node).free()
 		var more: Vector2i = (cost - (made[2] as Vector2i)) * int(made[3])

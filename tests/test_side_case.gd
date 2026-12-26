@@ -225,7 +225,26 @@ func test_command_types() -> String:
 				return "Accepted a bad argument."
 	return ""
 
+func test_both_pea_choices_still_load() -> String:
+	for pick: String in ["some", "all"]:
+		var why: String = SideCase.problem({"geralds_thirty": {"stage": "sown", "pick": pick}}, null)
+		if why != "":
+			return why
+	return ""
+
+
+func test_tune_stages_survive_the_book() -> String:
+	for stage: String in ["heard", "apart", "one", "two", "three", "played"]:
+		var why: String = SideCase.problem({"nana_says_its_in_tune": {"stage": stage, "found": 143}}, null)
+		if why != "":
+			return why
+	return ""
+
 func test_no_real_quests() -> String:
+	if SideCase.rules("soup_for_a_spider") == null or SideCase.problem({"soup_for_a_spider": {"stage": "asked"}}, null) != "":
+		return "Missing soup rules or first stage."
+	if SideCase.rules("the_honest_dipstick").stages() != ["asked", "looked", "caught", "marked", "known", "given"]:
+		return "Wrong dipstick stages."
 	var before: Dictionary = GameState.quest_state.duplicate(true)
 	var book: Dictionary = GameState.side_state.duplicate(true)
 	GameState.side_quests()
@@ -234,6 +253,13 @@ func test_no_real_quests() -> String:
 				or GameState.side_read(id, 0).ok or GameState.side_answer(id, 6.0).ok or GameState.side_choose(id, "pea").ok:
 			return "Unexpected rules for " + id
 	return "" if GameState.quest_state == before and GameState.side_state == book else "The real log changed."
+
+func test_survey_book() -> String:
+	for pick: String in ["worse", "four"]:
+		if SideCase.problem({"nine_out_of_ten": {"stage": "chosen", "pick": pick}}, null) != "" \
+				or SideCase.problem({"nine_out_of_ten": {"stage": "seen", "pick": pick}}, null) == "":
+			return "Wrong poster validation for " + pick
+	return ""
 
 func test_rules_without_their_own_check_refuse() -> String:
 	var bare := SideRules.new()

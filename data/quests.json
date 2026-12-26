@@ -1339,6 +1339,23 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "[PLACEHOLDER] Directions for the quest log.",
+      "id": "soup_for_two", "kind": "story", "giver": "chet", "title": "Soup for Two", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "three_shifts_as_chet"}, "offer": {"when": "always"},
+      "offer_line": "I'm back at the hut for a week. I made soup. I made it for two.",
+      "steps": [
+        {"id": "called", "text": "Read the card at the post through the snow bank in the Frost Flats.", "check": "side_stage", "quest": "soup_for_two", "is": ["called", "packed", "planned", "first", "second", "arrived", "eaten", "home"]},
+        {"id": "packed", "text": "What did you bring from the dome?", "check": "side_stage", "quest": "soup_for_two", "is": ["packed", "planned", "first", "second", "arrived", "eaten", "home"]},
+        {"id": "planned", "text": "Read Chet's measurements at the post.", "check": "side_stage", "quest": "soup_for_two", "is": ["planned", "first", "second", "arrived", "eaten", "home"]},
+        {"id": "first", "text": "Count to the first cairn.", "check": "side_stage", "quest": "soup_for_two", "is": ["first", "second", "arrived", "eaten", "home"]},
+        {"id": "second", "text": "Start from zero and count to the second cairn.", "check": "side_stage", "quest": "soup_for_two", "is": ["second", "arrived", "eaten", "home"]},
+        {"id": "arrived", "text": "Start from zero and count to the hut door.", "check": "side_stage", "quest": "soup_for_two", "is": ["arrived", "eaten", "home"]},
+        {"id": "eaten", "text": "Sit down with Chet at the table.", "check": "side_stage", "quest": "soup_for_two", "is": ["eaten", "home"]},
+        {"id": "home", "text": "Follow the rope back to the post.", "check": "side_stage", "quest": "soup_for_two", "is": ["home"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "The wind's gone. The hut is easy to find now. Come by eyeball!"}
+    },
+    {
       "_note": "Quest and phone text finished by slice 676.",
       "id": "colder_said_the_robot", "kind": "story", "giver": "pim", "title": "Colder, Said the Robot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "somewhere_to_be"}, "offer": {"when": "always"},
@@ -1354,6 +1371,21 @@
           "check": "side_stage", "quest": "colder_said_the_robot", "is": ["found"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Again! Again tomorrow!"}
+    },
+    {
+      "_note": "[PLACEHOLDER] Step directions.",
+      "id": "nana_says_its_in_tune", "kind": "story", "giver": "nana", "title": "Nana Says It's in Tune", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "colder_said_the_robot"}, "offer": {"when": "always"},
+      "offer_line": "I've hung eight tubes in that gallery, to play the cave a goodnight tune. Pim says one is off. It isn't. Go and listen, and come back and tell me it isn't.",
+      "steps": [
+        {"id": "heard", "text": "Ask Nana Bea by the ship.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["heard", "apart", "one", "two", "three", "played"]},
+        {"id": "apart", "text": "Play the first pair in the Lower Gallery and count the swells.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["apart", "one", "two", "three", "played"]},
+        {"id": "one", "text": "Try a teaspoon in the first pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["one", "two", "three", "played"]},
+        {"id": "two", "text": "Tune the second pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["two", "three", "played"]},
+        {"id": "three", "text": "Tune the third pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["three", "played"]},
+        {"id": "played", "text": "Play the goodnight tune.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["played"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The cave went to sleep in the second verse. So did I. It's a good tune."}
     },
     {
       "_note": "Offer, steps and phone line finished by slice 676.",
@@ -1416,6 +1448,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "It really is still now. I checked without the camera. Sorry about the scones!"}
     },
     {
+      "_note": "[PLACEHOLDER] Step directions and reasons in quest_places.",
+      "id": "soup_for_a_spider", "kind": "story", "giver": "tibby", "title": "Soup for a Spider", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_tray_that_stood_still"},
+      "offer": {"when": "always"},
+      "offer_line": "I have a small guest who won't touch the soup. I measured it and everything. Can you look?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tibby about the soup at the Maybe.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["asked", "refused", "read", "known", "set", "served"]},
+        {"id": "refused", "text": "Serve the right thimble in the Test Yard.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["refused", "read", "known", "set", "served"]},
+        {"id": "read", "text": "Look at the thermometer on its hook in the thimble kitchen.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["read", "known", "set", "served"]},
+        {"id": "known", "text": "Work out how warm the soup was at the table.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["known", "set", "served"]},
+        {"id": "set", "text": "Find the dial reading for the untouched thimble.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["set", "served"]},
+        {"id": "served", "text": "Serve the right thimble again in the Test Yard.",
+          "check": "side_stage", "quest": "soup_for_a_spider", "is": ["served"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The guest finished its soup and left a web in the corner. It says OK. I'm having it framed!"}
+    },
+    {
       "_note": "Offer, directions and phone line finished by slice 676.",
       "id": "the_goat_ate_the_small_print", "kind": "story", "giver": "pru", "title": "The Goat Ate the Small Print", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "twelve_hundred_tall"},
@@ -1440,6 +1494,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Asterisk is home. The fine print is finer than ever."}
     },
     {
+      "_note": "[PLACEHOLDER] Step directions.",
+      "id": "nine_out_of_ten", "kind": "story", "giver": "otto", "title": "Nine Out of Ten", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_goat_ate_the_small_print"},
+      "offer": {"when": "always"},
+      "offer_line": "Fizz has a new poster. Nine out of ten, it says. Come and help me find the ten.",
+      "steps": [
+        {"id": "asked", "text": "Meet Otto by the bench in Ta-Dah on Hullabaloo.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["asked", "seen", "shuffled", "tasted", "judged", "chosen"]},
+        {"id": "seen", "text": "Count the people in the photographs by Fizz's stand.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["seen", "shuffled", "tasted", "judged", "chosen"]},
+        {"id": "shuffled", "text": "Shuffle the cups at the tasting table near Otto.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["shuffled", "tasted", "judged", "chosen"]},
+        {"id": "tasted", "text": "Pour the drinks and count the results at the table.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["tasted", "judged", "chosen"]},
+        {"id": "judged", "text": "Say what the test showed at the table.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["judged", "chosen"]},
+        {"id": "chosen", "text": "Choose a new poster by Fizz's stand.",
+          "check": "side_stage", "quest": "nine_out_of_ten", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Sales are exactly the same! I've never been so proud of a number!"}
+    },
+    {
       "_note": "Lines finished by slice 676.",
       "id": "the_hill_breathes", "kind": "story", "giver": "ferro", "title": "The Hill Breathes", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
@@ -1458,6 +1534,28 @@
           "check": "side_stage", "quest": "the_hill_breathes", "is": ["told"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "We measured a whole cave we can't see, by listening to it breathe. I still say good morning."}
+    },
+    {
+      "_note": "[PLACEHOLDER] Offer and step directions.",
+      "id": "geralds_thirty", "kind": "story", "giver": "posy", "title": "Gerald's Thirty", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
+      "offer": {"when": "always"},
+      "offer_line": "Gerald has had peas. Forty.",
+      "steps": [
+        {"id": "heard", "text": "Talk to Posy Achterberg at the Groundfall camp.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["heard", "soaking", "sprouted", "counted", "sure", "sown"]},
+        {"id": "soaking", "text": "Put ten peas in the damp cloth by Gerald. They take until the next farm day.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["soaking", "sprouted", "counted", "sure", "sown"]},
+        {"id": "sprouted", "text": "Look in the cloth on the next farm day.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["sprouted", "counted", "sure", "sown"]},
+        {"id": "counted", "text": "At the cloth, work out how many peas in the tin should come up.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["counted", "sure", "sown"]},
+        {"id": "sure", "text": "At the cloth, decide what you can promise Posy.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["sure", "sown"]},
+        {"id": "sown", "text": "Take the tin to the trough in the Airing Cupboard and choose how many to sow.",
+          "check": "side_stage", "quest": "geralds_thirty", "is": ["sown"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "I told Gerald. He leaned a bit. I think that's yes."}
     },
     {
       "_note": "Lines finished by slice 676.",
@@ -1482,6 +1580,28 @@
           "check": "side_stage", "quest": "the_well_that_wandered", "is": ["settled"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Roz here. Found the old well in the ledger. They charged rent by the cheese."}
+    },
+    {
+      "_note": "[PLACEHOLDER] Offer, directions and place hints. Roz sends the phone messages for Edda.",
+      "id": "the_honest_dipstick", "kind": "story", "giver": "roz", "title": "The Honest Dipstick", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_well_that_wandered"},
+      "offer": {"when": "always"},
+      "offer_line": "Edda keeps my gauge book. She says she's perfectly calm.",
+      "steps": [
+        {"id": "asked", "text": "Talk to Edda Fairweather by the Marmalade Patch in daylight.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["asked", "looked", "caught", "marked", "known", "given"]},
+        {"id": "looked", "text": "Read the gauge book and dip the tank in Old Number Nought.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["looked", "caught", "marked", "known", "given"]},
+        {"id": "caught", "text": "Find the visitor at the tank after dark.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["caught", "marked", "known", "given"]},
+        {"id": "marked", "text": "Pour the cans and mark the new stick.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["marked", "known", "given"]},
+        {"id": "known", "text": "Work out what the tank holds a quarter of the way up.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["known", "given"]},
+        {"id": "given", "text": "Give Edda the new stick at the tank.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["given"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Edda gets her wax back, every jar. She'd counted them. Of course she had."}
     },
     {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",

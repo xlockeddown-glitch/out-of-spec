@@ -588,6 +588,14 @@ func _in_the_house() -> String:
 		GameState.burrow_end_state["rounds"][OTHER] = [{ "day": 12, "seen": 1 }]
 		GameState.burrow_end_changed.emit()
 		_read(book_page)  # book/counted
+		GameState.burrow_end_state = BookTest.new()._counted()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(20, 20.0)
+		GameState.burrow_end_changed.emit()
+		_read(book_page)
+		book_page._choose(BurrowBook.at_home(CURLY, 6, 20) + 1)
+		book_page._buttons["write"].pressed.emit()
+		await world._frames(2)
+		_read(book_page)
 		book_page.free()
 		# Cards & order & paper.
 		GameState.burrow_end_state = BookTest.new()._book()

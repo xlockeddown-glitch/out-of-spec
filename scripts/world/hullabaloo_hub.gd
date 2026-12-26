@@ -40,7 +40,10 @@ const HAIL_M: float = 6.0
 
 const Tall := preload("res://scripts/quest/footnote_quests.gd")
 const ZipLine := preload("res://scripts/world/zip_line.gd")
+## Fizz has told this visit about his ten customers.
+var _fizz_boasted: bool = false
 var zip_line := ZipLine.new()
+var survey := FizzStand.new()
 var goat_boards: GoatBoards
 var big_loud: BigLoud
 var loud_clicks: Dictionary[String, Clickable] = {}
@@ -142,6 +145,7 @@ func _build_world() -> void:
 	_field_click("Grip", Footnotes.LAUNCH, Vector3(1.6, 2.6, 1.6))
 	zip_line.build(self, town)
 	goat_boards = GoatBoards.build(self, town)
+	survey.build(self, town)
 
 
 func _field_click(key: String, at: Vector2, size: Vector3) -> void:
@@ -408,6 +412,10 @@ func _update_verb_prompt(pick: Clickable) -> void:
 	if pick == null and not Controls.shown_pad() and not _pad_pointer.is_paused():
 		_keyboard_target = _keyboard_pick()
 		pick = _keyboard_target
+	# Keep the verb above the headline and the two rows of counters.
+	if survey.tops.has(pick) and _can_prompt(pick):
+		_verb_prompt.point_at(camera.unproject_position(survey.tops[pick]), pick.verb)
+		return
 	super(pick)
 
 
@@ -464,4 +472,19 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 		if is_inside_tree() and not _leaving:
 			_toast(WellUI.said_by(reply))
 		return
+	if survey.visible and HullabalooCase.conversation(GameState.hullabaloo_state).speaker != npc_id \
+			and not zip_line.riding and not QuestsUI.other_panel_open(get_tree()):
+		var stage: String = GameState.side_state[FizzSurvey.ID].stage
+		if npc_id == Hullabaloo.OTTO and stage == "":
+			_busy = true
+			var answer: Variant = await FarmCommands.request(&"side_step", [FizzSurvey.ID, "talk"])
+			_busy = false
+			if is_inside_tree() and not _leaving:
+				_toast(WellUI.said_by(answer))
+			return
+		# Once per visit, right after Otto's offer; every other talk is the usual conversation.
+		if npc_id == Hullabaloo.FIZZ and stage == "asked" and not _fizz_boasted:
+			_fizz_boasted = true
+			_toast(FizzSurvey.line("fizz"))
+			return
 	NpcTalk.talk(self, npc_id)

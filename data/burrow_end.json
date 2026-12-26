@@ -90,6 +90,9 @@
     {"id":"missed","who":"DR. LIN","line":"I had an appointment to be. I seem to have missed it.","look":"wide"}
   ],
   "round": {
+    "logged": "Tonight's doors are in the book.",
+    "ready": "Tonight's doors",
+    "full": "Count recorded",
     "wait": "Wait for the whole line to reach its doors.",
     "dusk": "They come up at dusk.",
     "day": "That evening is over.",

@@ -117,6 +117,13 @@ static func _before_goat(farm: Node) -> void:
 		"pick": "paint", "by": farm.local_player_id, "wait_until": 2.0}
 
 
+static func _before_survey(farm: Node) -> void:
+	_before_goat(farm)
+	_done(farm, GoatPrint.ID)
+	farm.quest_state[GoatPrint.ID].steps_done = GoatPrint.STAGES.duplicate()
+	farm.side_state[GoatPrint.ID] = SideCase.EMPTY.merged({"stage": "mended", "value": 63.0, "by": farm.local_player_id}, true)
+
+
 static func _before_pucker(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(4)
 
@@ -233,6 +240,13 @@ static func _before_hill(farm: Node) -> void:
 	farm.groundfall_state.vote = {"step": 4, "quade": true, "dov": true, "choice": "stay", "who": GameState.HOST_PLAYER_ID, "day": 2, "met": 3}
 
 
+static func _before_peas(farm: Node) -> void:
+	_before_hill(farm)
+	_done(farm, HillQuests.ID)
+	farm.quest_state[HillQuests.ID].steps_done = HillQuests.STAGES.duplicate()
+	farm.side_state[HillQuests.ID].stage = "told"
+
+
 ## Slice 605: the Test Yard is open, and Tibby has not asked about the oven yet.
 static func _before_cloud(farm: Node) -> void:
 	farm.maybe_state = MaybeCase.clean()
@@ -253,6 +267,12 @@ static func _before_tray(farm: Node) -> void:
 	farm.side_state.a_small_cloud.merge({"stage": "settled", "found": 3, "pick": "yard"}, true)
 
 
+static func _before_soup(farm: Node) -> void:
+	_before_tray(farm)
+	_done(farm, "the_tray_that_stood_still")
+	farm.side_state.the_tray_that_stood_still.merge({"stage": "braked", "found": 3}, true)
+
+
 static func _before_watches(farm: Node) -> void:
 	# Leave room in the morning queue, as for the tower.
 	for quest: Dictionary in QuestEngine.quests():
@@ -266,11 +286,30 @@ static func _before_watches(farm: Node) -> void:
 		"beds": {"places": 34, "philippa": true, "bertram": true, "hush": true, "plan": "one", "b_shift": false, "night": 6, "given": true}}
 
 
+static func _before_supper(farm: Node) -> void:
+	# As for the watches, leave room on the calendar.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.id == "soup_for_two":
+			break
+		if QuestQueue.is_queued(quest) and quest.get("gates", {}).is_empty():
+			_done(farm, quest.id)
+	const Shifts := preload("res://tests/test_hut_case.gd")
+	Shifts.open_hut(farm)
+	Shifts.play_to(farm, "done")
+	farm.player_places.clear()
+
+
 static func _before_colder(farm: Node) -> void:
 	_before_tower(farm)
 	_done(farm, SomewhereCase.QUEST_ID)
 	farm.second_state[SomewhereCase.KEY] = {"talked": true, "heard": SomewhereCase.PARTS.duplicate(),
 		"answer": SomewhereCase.total_m(), "improve": "stars", "stone": true, "choice": "stay", "day": 1, "done": true, "delivered": 0}
+
+
+static func _before_tune(farm: Node) -> void:
+	_before_colder(farm)
+	_done(farm, "colder_said_the_robot")
+	farm.side_state.colder_said_the_robot.merge({"stage": "found", "found": 255}, true)
 
 
 static func _before_patch(farm: Node) -> void:
@@ -281,12 +320,20 @@ static func _before_patch(farm: Node) -> void:
 	farm.well_state = preload("res://tests/test_well_site.gd")._state("done", 3, 3)
 
 
+static func _before_dipstick(farm: Node) -> void:
+	_before_patch(farm)
+	_done(farm, "the_well_that_wandered")
+	farm.side_state["the_well_that_wandered"].merge({"stage": "settled", "pick": "share"}, true)
+
+
 func _cases() -> Array:
 	return [
+		["geralds_thirty", _before_peas, "vote_stage", "settled"],
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
 		["eight_months_late", _before_birthday, "bridge_stage", "relieved"],
 		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
+		["nine_out_of_ten", _before_survey, "knob_stage", "chosen"],
 		["the_goat_ate_the_small_print", _before_goat, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],
@@ -331,8 +378,12 @@ func _cases() -> Array:
 		["opening_day", _before_opening, "pucker_stage", "q6"],
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
 		["the_tray_that_stood_still", _before_tray, "maybe_yard_stage", "open"],
+		["soup_for_a_spider", _before_soup, "maybe_yard_stage", "open"],
 		["seven_watches", _before_watches, "beds_stage", "settled"],
+		["soup_for_two", _before_supper, "hut_stage", "done"],
 		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
+		["the_honest_dipstick", _before_dipstick, "barrel_stage", "capped"],
+		["nana_says_its_in_tune", _before_tune, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 	]
 

@@ -2,6 +2,7 @@
   "_note": "Which Way: where the arrow for a pinned quest points (scripts/ui/quest_guide.gd). In its own file so quest branches don't meet here. places: id -> { name, and either nothing more (the id is a StationLayout.site_at id) or person (someone who walks a round in npc_rounds.json, or roz or rill, who stand still) }, with within_m where the arrow hides further out than the usual distance. steps: quest -> { step: place }. A step that is done anywhere, on the phone or with animals that move about has no place and so no arrow. A zone under the ground, far off or on a moon is shown by the pad or terminal that takes you there. finds: quest -> { step: why }, the steps where finding it is the puzzle: they never get an arrow, whatever steps says, and a test keeps the list. opening: the first days' quests in order; with nothing pinned, the first of them that is open is guided as if it were pinned. Every distance is [PLACEHOLDER]; the names were finished in slice 682.",
   "opening": ["first_water", "read_the_probe", "first_calibration", "warmly_dispatch"],
   "places": {
+    "frost_flats": {"name": "Frost Flats"},
     "umbra_camp": { "name": "Umbra Society camp", "within_m": 9.0 },
     "farm": { "name": "The plot", "within_m": 12.0 },
     "soil_probe": { "name": "Soil probe" },
@@ -51,6 +52,8 @@
     "the_maybe": { "name": "The Maybe" }
   },
   "steps": {
+    "soup_for_two": {"called": "frost_flats", "packed": "frost_flats", "planned": "frost_flats", "eaten": "frost_flats"},
+    "nine_out_of_ten": {"asked": "shuttle_terminal", "seen": "shuttle_terminal", "shuffled": "shuttle_terminal", "tasted": "shuttle_terminal", "judged": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "the_goat_ate_the_small_print": {"loose": "shuttle_terminal", "closer": "shuttle_terminal", "turning": "shuttle_terminal", "home": "shuttle_terminal", "first_back": "shuttle_terminal", "second_back": "shuttle_terminal", "mended": "shuttle_terminal"},
     "first_water": { "plant": "farm" },
     "read_the_probe": { "read": "soil_probe" },
@@ -158,11 +161,14 @@
     "free_trip": {"landed": "shuttle_terminal", "met_bunting": "shuttle_terminal", "met_otto": "shuttle_terminal"},
     "as_advertised": {"sampled": "shuttle_terminal", "read_two": "shuttle_terminal", "solved": "shuttle_terminal", "told_fizz": "shuttle_terminal"},
     "four_decimals": {"three_boxes": "shuttle_terminal", "scale_done": "shuttle_terminal", "clock_done": "shuttle_terminal", "gray_done": "shuttle_terminal", "shelved": "shuttle_terminal"},
+    "geralds_thirty": {"heard": "laundry_pod", "soaking": "laundry_pod", "sprouted": "laundry_pod", "counted": "laundry_pod", "sure": "laundry_pod", "sown": "hill_crack"},
     "the_hill_breathes": {"asked": "laundry_pod", "open": "hill_crack", "told": "laundry_pod"},
     "twelve_hundred_tall": {"asked": "shuttle_terminal", "solved": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "the_tray_that_stood_still": {"asked": "the_maybe", "thrown": "the_maybe", "still": "the_maybe", "doubled": "the_maybe"},
+    "soup_for_a_spider": {"asked": "the_maybe", "refused": "the_maybe", "read": "the_maybe", "served": "the_maybe"},
     "a_small_cloud": {"asked": "the_maybe", "loose": "the_maybe", "timed": "the_maybe", "settled": "the_maybe"},
     "seven_watches": {"asked": "quiet_house_door", "timed": "quiet_house_door", "chosen": "quiet_house_door"},
+    "nana_says_its_in_tune": {"heard": "nana_home", "apart": "nana_cave", "one": "nana_cave", "two": "nana_cave", "three": "nana_cave", "played": "nana_cave"},
     "colder_said_the_robot": {"agreed": "nana_cave", "halved": "nana_cave", "bolted": "nana_cave", "found": "nana_cave"},
     "the_well_that_wandered": {"open": "nought_hatch"},
     "label_the_knob": {"asked": "shuttle_terminal", "dial_read": "shuttle_terminal", "doubled": "shuttle_terminal", "dial_labelled": "shuttle_terminal", "honest_hour": "shuttle_terminal", "chosen": "shuttle_terminal"},
@@ -205,12 +211,15 @@
     "opening_day": { "jars": "odile", "poured": "pucker_shore", "clear": "odile", "stocked": "pucker_shore", "q7": "odile" }
   },
   "finds": {
+    "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting.", "home": "Follow the rope."},
     "the_hill_breathes": {"found": "Which gap breathes is the puzzle.", "measured": "The room behind the wall is a sum."},
     "eight_months_late": {"aged": "Compare the two stamps.", "gathered": "Find all six parcels."},
     "twelve_hundred_tall": {"found": "Follow the shadow to find the footnote."},
     "the_tray_that_stood_still": {"named": "Work out the speed from the two pictures.", "braked": "Work out the setting for the brake."},
+    "soup_for_a_spider": {"known": "Work out the heat before measuring.", "set": "Work out what the dial should show."},
     "a_small_cloud": {"lagged": "How far behind the thermometer runs is the puzzle.", "baked": "The reading to open the door at is the puzzle."},
     "seven_watches": {"counted": "Look under the hall clock.", "clear": "Find the wheel under the glass roof.", "proved": "Find the brass line in the garden.", "spoken": "Look for the warm dial in the garden."},
+    "the_honest_dipstick": {"asked": "Look by the patch in daylight.", "looked": "Read the book and dip the tank. Return after dark.", "caught": "Return to the tank after dark.", "marked": "Use the cans by the tank.", "known": "Read the new marks at the tank.", "given": "Edda is by the tank."},
     "the_well_that_wandered": {"asked": "The stake follows your well.", "summed": "The gauge stands at your well.", "unsure": "Use the gauge again.", "measured": "Follow the plumb line in the cellar.", "told": "Find the stake again.", "settled": "Use the handset."},
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },
     "masa_below_the_shelf": { "mine": "Buried ore.", "dig": "Digging to see what is there.", "block": "A buried block." },

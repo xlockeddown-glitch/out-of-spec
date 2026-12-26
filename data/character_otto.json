@@ -12,12 +12,15 @@
       "reason": "Another box has arrived.",
       "price_scale": 1.0,
       "lines": [
+        "The scale drifts. So does the table. Separate inquiries.",
+        "That ruler starts at the end of the wood. It used to start a little farther out.",
         "Don't tell me what the box says. Tell me what the box did.",
         "I have retired from paperwork. The boxes have yet to hear.",
         "Ice and warm water. Nearly everything I know, I learned from one or the other.",
         "I came for a weekend. Then somebody handed me a thermometer that read warm in a bucket of ice, and I missed my shuttle."
       ],
       "friend_lines": [
+        "I put a hook here for your coat. Tested it with mine. I left the tools in.",
         "You again. Good. I kept the ice in.",
         "You write down the ones that go wrong. That's the whole job, and most people never start it.",
         "Sit down. Nothing needs testing for a minute. I've checked."
@@ -29,9 +32,13 @@
       "reason": "Somebody did a kind thing, and made no claims about it.",
       "price_scale": 1.0,
       "lines": [
+        "The lid says it fits. It does. I kept the lid.",
+        "Someone crossed out 'exactly' in pencil. Good start.",
         "That is worth keeping. I don't say it often. You may check."
       ],
       "friend_lines": [
+        "I knew your knock. Then I checked. Glad I did.",
+        "You waited for the needle to settle. I like having someone to wait with.",
         "Come back whenever you need the bench. Or when you don't."
       ]
     }
@@ -137,6 +144,16 @@
     }
   },
   "friend_at": 20,
+  "after": [
+    {"quest": "twelve_hundred_tall", "lines": [
+      "Your shadows agreed. I checked the zip line. Different question.",
+      "The tower kept its height. You supplied the missing unit."
+    ]},
+    {"quest": "the_goat_ate_the_small_print", "lines": [
+      "You put 'results may vary' back. I've seen the results. They do.",
+      "Checked the fine print you mended. The cheese now admits to the moon."
+    ]}
+  ],
   "memory_lines": {
     "gift_liked": "That present was exactly what you said it was. I've told two people. One of them was Fizz.",
     "gift_disliked": "I've thought about that present. I would not repeat the measurement.",

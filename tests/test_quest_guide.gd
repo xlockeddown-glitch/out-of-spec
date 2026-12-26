@@ -8,11 +8,14 @@ const PIN_PATH: String = "user://test_quest_guide_pin.cfg"
 const SETTINGS_PATH: String = "user://test_quest_guide_settings.cfg"
 ## Where finding it is the puzzle: no arrow, ever. Take one off only when the puzzle is gone.
 const FINDS: Dictionary = {
+	"soup_for_two": ["first", "second", "arrived", "home"],
 	"the_hill_breathes": ["found", "measured"],
 	"eight_months_late": ["aged", "gathered"],
 	"twelve_hundred_tall": ["found"],
 	"the_tray_that_stood_still": ["named", "braked"],
+	"soup_for_a_spider": ["known", "set"],
 	"a_small_cloud": ["lagged", "baked"],
+	"the_honest_dipstick": ["asked", "looked", "caught", "marked", "known", "given"],
 	"the_well_that_wandered": ["asked", "summed", "unsure", "measured", "told", "settled"],
 	"masa_sticky_catch": ["catch"],
 	"masa_below_the_shelf": ["mine", "dig", "block"],
@@ -198,10 +201,31 @@ func test_a_step_that_is_a_hunt_never_gets_an_arrow() -> String:
 		return "" if QuestGuide.place_of("door_grease", "before") == "cal_lab" else "Other steps lost their place.")
 
 
+func test_geralds_thirty_leads_from_the_camp_to_the_crack() -> String:
+	for step: String in ["heard", "soaking", "sprouted", "counted", "sure", "sown"]:
+		if QuestGuide.place_of("geralds_thirty", step) != ("hill_crack" if step == "sown" else "laundry_pod"):
+			return "Lost the tin at " + step
+	return ""
+
+
+func test_nana_sends_us_from_the_ship_to_the_cave() -> String:
+	for step: String in ["heard", "apart", "one", "two", "three", "played"]:
+		if QuestGuide.place_of("nana_says_its_in_tune", step) != ("nana_home" if step == "heard" else "nana_cave"):
+			return "Lost Nana's tubes at " + step
+	return ""
+
+
 func test_every_goat_step_leads_back_to_the_shuttle() -> String:
 	for step: String in ["loose", "closer", "turning", "home", "first_back", "second_back", "mended"]:
 		if QuestGuide.place_of("the_goat_ate_the_small_print", step) != "shuttle_terminal":
 			return "Missing the way back to Hullabaloo for " + step
+	return ""
+
+
+func test_every_survey_step_leads_back_to_the_shuttle() -> String:
+	for step: String in ["asked", "seen", "shuffled", "tasted", "judged", "chosen"]:
+		if QuestGuide.place_of("nine_out_of_ten", step) != "shuttle_terminal":
+			return "Missing the way back to Ta-Dah for " + step
 	return ""
 
 

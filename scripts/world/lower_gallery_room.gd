@@ -11,6 +11,7 @@ static var _scenery: PackedScene
 var scene: WalkAreaScene
 var slate := SubViewport.new()
 var chime := AudioStreamPlayer.new()
+var tubes := preload("res://scripts/world/tuning_tubes.gd").new()
 var _passing: bool
 var _seen: String
 var _pim: NpcFigure
@@ -56,6 +57,8 @@ func build(parent: WalkAreaScene) -> void:
 	chime.stream = SingingCaveSounds.CHIME
 	chime.volume_db = -24
 	add_child(chime)
+	tubes.position = scene.area.cell_to_world(G.CELLS.tubes)
+	add_child(tubes)
 	for spot: String in G.CELLS:
 		var text: String = Q.line("nook" if spot.is_valid_int() else "post") % spot if spot.length() == 1 else Q.line(spot)
 		scene._click(scene.area.cell_to_world(G.CELLS[spot]), "[%s] %s" % [Controls.prompt(&"interact"), text], use.bind(spot), "gallery:" + spot, true)
@@ -83,7 +86,9 @@ func build(parent: WalkAreaScene) -> void:
 func _process(_delta: float) -> void:
 	if is_instance_valid(_pim) and not Q.pim_in_gallery(GameState):
 		_pim.free()
-	var at: Vector3 = scene.area.cell_to_world(G.CELLS.tubes)
+	if GameState.side_state[TuneQuest.ID].stage != "":
+		return
+	var at: Vector3 = tubes.position
 	var near: bool = scene.walker.position.distance_to(at) < 1.9
 	for friend: Node3D in scene.friends.values():
 		near = near or friend.global_position.distance_to(at) < 1.9
@@ -124,6 +129,13 @@ func reveal(nook: int, running: bool = false) -> void:
 	laugh.finished.connect(_pim.queue_free)
 
 func use(spot: String) -> void:
+	if spot == "tubes" and GameState.side_state[TuneQuest.ID].stage != "":
+		if GameState.side_state[TuneQuest.ID].stage == "played":
+			scene._toast(TuneQuest.line("after"))
+			tubes.play_tune()
+		else:
+			tubes.open_card()
+		return
 	if spot in ["tubes", "snacks"]:
 		scene._toast(Q.line(spot + "_hint"))
 		return

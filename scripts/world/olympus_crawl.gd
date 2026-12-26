@@ -81,6 +81,8 @@ static func build_hub_hatch(decor: Node3D) -> void:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.hub_place = OlympusDepth.ZONE
+	area.near_hub = near_hub_hatch
 	area.nodes = HandMining.nodes_for(ID)
 	area.title = "OLYMPUS VENT CRAWL"
 	area.rows = PackedStringArray(ROWS)

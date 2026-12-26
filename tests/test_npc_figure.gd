@@ -22,6 +22,8 @@ func test_different_silhouettes() -> String:
 		var meshes := figure.find_children("*", "MeshInstance3D", true, false)
 		var bounds := AABB()
 		for mesh: MeshInstance3D in meshes:
+			if not mesh.visible:
+				continue  # Fizz's bowler waits until its quest is done (slice 615).
 			var transform := mesh.transform
 			var parent := mesh.get_parent() as Node3D
 			while parent != figure:

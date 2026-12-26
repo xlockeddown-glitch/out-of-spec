@@ -171,6 +171,7 @@ var _dig_pressed_msec: int = -OWN_DIG_MS
 var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
 var _forage: ForageView
+var _meetings: MeetingsView
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
 var _tractor_shown_step: int = -1
@@ -426,6 +427,9 @@ func _ready() -> void:
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
+	_meetings = MeetingsView.new()
+	_meetings.farm = self
+	$WorldView/WorldViewport/World.add_child(_meetings)
 	_forage = ForageView.new()
 	$WorldView/WorldViewport/World.add_child(_forage)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
@@ -954,7 +958,9 @@ func verb_target() -> Dictionary:
 		# and it must not keep anyone from a person, the pool or a prop.
 		var find: Dictionary = _forage.target() if _forage != null else {}
 		if not find.is_empty() and [nearest, sale, beside].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
-			return find
+			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
+			var visit: Dictionary = _meetings.target() if _meetings != null else {}
+			return visit if not visit.is_empty() and _nearer_to_me(visit["at"], find["at"]) else find
 		# A prop nearer than the spot takes E from it, as at the pump.
 		if not nearest.is_empty() and not (beside_first and beside.has("prop") and _away_m(beside) < _away_m(nearest)):
 			return nearest
@@ -962,6 +968,12 @@ func verb_target() -> Dictionary:
 			return sale
 		if beside_first:
 			return beside
+		# Animals in reach come before the rover prompts and the ping quest's map. Getting in keeps its
+		# own key, and its caption stays in the hint line while this prompt names another verb.
+		if beside.is_empty() and _meetings != null:
+			var greet: Dictionary = _meetings.target()
+			if not greet.is_empty():
+				return greet
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -1421,6 +1433,40 @@ func _nana_hint() -> String:
 	return PlaceBearing.line(next["name"], me, next["at"])
 
 
+func _peas_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not GameState.quest_state.has(PeasQuest.ID):
+		return {}
+	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	var row: Dictionary = GameState.side_state[PeasQuest.ID]
+	var posy: Vector2 = GroundfallCamp.stand_at("posy")
+	var at: Vector2 = posy
+	var job: String = {"": "talk", "soaking": "watch", "sure": "tin", "sown": "posy_" + row.pick}.get(row.stage, "")
+	if GroundfallCamp.person_near(foot) != "posy":
+		job = ""
+	if row.stage in ["heard", "soaking", "sprouted", "counted"] and foot.distance_to(PeasQuest.CLOTH) < foot.distance_to(posy):
+		at = PeasQuest.CLOTH
+		job = "tray"
+	if row.pick == "some":
+		var photo: Vector3 = _groundfall_camp._photo.global_position
+		var frame := Vector2(photo.x, photo.z)
+		if foot.distance_to(frame) < foot.distance_to(VoteCase.TABLE_AT):
+			at = frame
+			job = "frame"
+	if job == "" or foot.distance_to(at) > HillQuests.OFFER_M:
+		return {}
+	var verb: String = PeasQuest.line(job) if job in ["frame", "tray"] else GroundfallUI.verb()
+	return {"at": ClaimPatch.ground(at) + Vector3.UP, "verb": verb, "action": &"interact", "peas": job}
+
+func _use_peas(job: String) -> void:
+	if job == "tray":
+		PeasQuest.open_card(self)
+	elif job == "talk":
+		var reply: Variant = await FarmCommands.request(&"side_step", [PeasQuest.ID, job])
+		if is_inside_tree() and not _moving:
+			_hud.push_log(WellUI.said_by(reply))
+	else:
+		_hud.push_log(PeasQuest.line("photo" if job == "frame" else job))
+
 ## Slice 607: Ferro, the crack, the barometer or Dov, when the hill's quest waits there.
 func _hill_target() -> Dictionary:
 	if not CoopWalkers.on_foot():
@@ -1442,13 +1488,23 @@ func _use_hill(job: String) -> void:
 
 
 func _patch_target() -> Dictionary:
-	var spot: Dictionary = PatchQuests.wanted(GameState, GameState.local_player_id)
+	var who: String = GameState.local_player_id
+	var spot: Dictionary = DipstickQuest.wanted(GameState, who, PatchQuests.wanted(GameState, who))
 	if spot.is_empty(): return {}
 	return {"at": ClaimPatch.ground(spot.at) + Vector3.UP, "verb": spot.verb, "action": &"interact", "patch": spot.job}
 
 
 func _use_patch(job: String) -> void:
 	if _moving or _patch_pending or QuestsUI.other_panel_open(get_tree()): return
+	if job == "edda":
+		if GameState.side_state[DipstickQuest.ID].stage == "given":
+			_hud.push_log(DipstickQuest.line("seat"))
+		else:
+			_patch_pending = true
+			var said: Variant = await FarmCommands.request(&"side_step", [DipstickQuest.ID, "talk"])
+			_patch_pending = false
+			if is_inside_tree() and not _moving: _hud.push_log(WellUI.said_by(said))
+		return
 	var row: Dictionary = GameState.side_state[PatchQuests.ID]
 	if job in ["look", "sign"]:
 		_hud.push_log(PatchQuests.sign(row) if job == "sign" else PatchQuests.line("shut"))
@@ -1514,7 +1570,7 @@ func _ask_into_white_walk() -> void:
 		return
 	if answer is Dictionary and answer.get("ok", false):
 		_moving = true
-		WalkAreaScene.begin(WhiteWalk.ID, _rover.global_transform)
+		WhiteWalk.come_in(GameState, _rover.global_transform)
 		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	else:
 		_hud.push_log(WellUI.said_by(answer))
@@ -1550,7 +1606,20 @@ func _use_echo(what: String) -> void:
 		"home":
 			EchoUI.open_home(self)
 		"talk":
-			_hud.push_log(EchoCase.said_today(GameClock.get_day_index()))
+			if not TuneQuest.at_chair(GameState, GameState.local_player_id):
+				return
+			var words: String = EchoCase.said_today(GameClock.get_day_index())
+			if GameState.quest_state.has(TuneQuest.ID):
+				var stage: String = GameState.side_state[TuneQuest.ID].stage
+				if stage == "":
+					var reply: Variant = await FarmCommands.request(&"side_step", [TuneQuest.ID, "talk"])
+					if not is_inside_tree():
+						return
+					words = WellUI.said_by(reply)
+				else:
+					# Her day's words still follow, as they did before the quest.
+					_hud.push_log(TuneQuest.line("stir" if stage == "played" else "knees"))
+			_hud.push_log(words)
 			ConversationUI.open_for(self, EchoCase.NANA)
 
 
@@ -1699,6 +1768,9 @@ func _door_target() -> Dictionary:
 
 ## Slice 416: E on foot at the laundry pod's hatch, once Odalys has called about it.
 func _groundfall_target() -> Dictionary:
+	var peas: Dictionary = _peas_target()
+	if not peas.is_empty():
+		return peas
 	if not CoopWalkers.on_foot() or GroundfallUI.reach_problem() != "" or not _hill_target().is_empty():
 		return {}
 	return {"at": ClaimPatch.ground(GroundfallCase.HATCH_AT) + Vector3.UP, "verb": GroundfallUI.verb(), "action": &"interact", "groundfall": true}
@@ -3181,6 +3253,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("meeting") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		var line := await _meetings.meet(verb_target())
+		if is_inside_tree() and line != "":
+			_hud.push_log(line)
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var message: String = await _forage.pick_up(verb_target())
@@ -3192,6 +3269,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("somewhere") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 473: the true address and the family's choice
 		_use_somewhere(verb_target())
+	elif event.is_action_pressed(&"interact") and verb_target().has("peas") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_use_peas(verb_target()["peas"])
 	elif event.is_action_pressed(&"interact") and verb_target().has("hill") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_use_hill(verb_target()["hill"])

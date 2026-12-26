@@ -133,6 +133,13 @@
     "pinned": "Pinned! It's on the Brag Shelf, handwriting and all."
   },
   "lines": {
+    "featured": "Today's featured box: %s.",
+    "bunting": "Today's star is the %s! The goat came second!",
+    "marked": "Tested and filed.",
+    "tested": "The featured box of the day, tested and written up.",
+    "already": "Today's featured box is already in the book.",
+    "fresh": "A new day at the bench. Pick the test again.",
+    "near": "Step up to the Prove-It Bench.",
     "host_only": "Only the host runs the mountain and the bench.",
     "not_here": "Returns Mountain and the Prove-It Bench are on Hullabaloo.",
     "yesterday": "That was yesterday's pile. Look again.",

@@ -11,15 +11,21 @@ const KEYS: Array[String] = [
 	"nana_says_its_in_tune", "soup_for_two",
 ]
 const RULES: Dictionary = {
+	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
 	"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd"),
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
+	"geralds_thirty": preload("res://scripts/quest/peas_quest.gd"),
 	"eight_months_late": preload("res://scripts/quest/birthday_quest.gd"),
 	"the_goat_ate_the_small_print": preload("res://scripts/quest/goat_print.gd"),
+	"nine_out_of_ten": preload("res://scripts/quest/fizz_survey.gd"),
 	"the_well_that_wandered": preload("res://scripts/quest/patch_quests.gd"),
+	"the_honest_dipstick": preload("res://scripts/quest/dipstick_quest.gd"),
 	"the_tray_that_stood_still": preload("res://scripts/quest/tray_quest.gd"),
+	"soup_for_a_spider": preload("res://scripts/quest/soup_quest.gd"),
 	"a_small_cloud": preload("res://scripts/quest/yard_quests.gd"),
 	"seven_watches": preload("res://scripts/quest/watches_quest.gd"),
 	"colder_said_the_robot": preload("res://scripts/quest/gallery_quests.gd"),
+	"nana_says_its_in_tune": preload("res://scripts/quest/tune_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

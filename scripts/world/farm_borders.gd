@@ -97,6 +97,7 @@ static func _between(from: Vector2, to: Vector2) -> Vector2:
 
 ## What stands on the land already, asked once for a layout.
 class Taken:
+	var dressing: Dictionary[Vector2i, bool] = {}
 	var kept: Dictionary[Vector2i, bool]
 	var blocked: Dictionary[Vector2i, bool]
 	var occupied: Dictionary[Vector2i, Array]
@@ -204,9 +205,12 @@ static func open_ground(world_seed: int) -> Taken:
 	var things := anchors(world_seed, fill.pieces)
 	var borders := _made_laid if OuterFill.same_farm(key, _made) else layout(world_seed, clear, fill, things)
 	clear.merge(SurfaceScatter.keep_clear(world_seed))
+	var dressing: Dictionary[Vector2i, bool] = {}
 	for stone: Dictionary in borders.stones:
+		SurfaceScatter._mark_circle(dressing, stone.at, maxf(stone.size.x, stone.size.z) * 1.2)
 		SurfaceScatter._mark_circle(clear, stone.at, maxf(stone.size.x, stone.size.z))
 	for piece: Dictionary in MapFillNear.rolled_layout(world_seed):
+		SurfaceScatter._mark_circle(dressing, piece.at, piece.radius)
 		SurfaceScatter._mark_circle(clear, piece.at, piece.radius + (5.0 if piece.place != &"" else 0.0))
 	for piece: Dictionary in fill.pieces:
 		if piece.site != "":
@@ -224,6 +228,7 @@ static func open_ground(world_seed: int) -> Taken:
 	for id: StringName in BiomeData.ids():
 		SurfaceScatter._mark_circle(clear, BiomeData.marker(id), 5.0)
 	_open_ground = Taken.new(world_seed, clear, fill, things)
+	_open_ground.dressing = dressing
 	# Include later sites even before their story opens. Opening a door cannot move a find.
 	for feet: Dictionary in [ColonyRuin.landmark_footprints(), FarmYard.landmark_footprints(), SurveyPins.landmark_footprints(),
 			BurrowEndDoor.landmark_footprints(), LandingDressing.landmark_footprints(), LabQuarterDressing.landmark_footprints(),

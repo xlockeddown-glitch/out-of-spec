@@ -126,6 +126,8 @@ func test_no_stage_is_a_dead_end() -> String:
 			var offered: Array[String] = []
 			for station: String in BShift.CELLS.keys() + ["hatch"]:
 				var page: Dictionary = SticksCase.page(farm, station, day)
+				if ("log" in page.jobs) != (station == "book" and done == ALL.size()):
+					return "The daily reading belongs in the book after the greeting."
 				offered.append_array(page.jobs)
 				var said: String = page.said
 				if said == "" and station == "book" and not SticksCase.log_pages().is_empty():
@@ -138,8 +140,8 @@ func test_no_stage_is_a_dead_end() -> String:
 				var why: String = _do(farm, walkers, [ALL[done]])
 				if why != "":
 					return why
-			elif offered != ["enter"]:
-				return "At the end only the ladder is left: %s" % [offered]
+			elif offered != ["log", "enter"]:
+				return "Expected the daily reading and the ladder: %s" % [offered]
 		return ""
 	)
 
