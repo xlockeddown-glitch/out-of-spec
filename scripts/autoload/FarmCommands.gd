@@ -369,6 +369,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason != "":
 		return refusal(action, reason)
 	var passed: Array = arguments.duplicate()
+	# A refused beach action must never wake a player or update quests.
+	if action in [&"take_flat_stone", &"skip_stone"]:
+		passed.append(player_id)
+		return _farm().callv(action, passed)
 	# The box can be old. It is the test on the bench that must be fresh.
 	if action == &"test_curio":
 		var test_id: String = passed[1].get_slice("@", 0)
