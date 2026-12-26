@@ -26,6 +26,8 @@ var _points: Label
 var _page: Button
 var _paths: MarginContainer
 var _steps: Dictionary[String, Button] = {}
+var _tracks: Dictionary[String, PathTrack] = {}
+var _visit: int = 0
 var _picked: String = ""
 var _hint: Label
 var _action: Button
@@ -427,6 +429,7 @@ func _exit_tree() -> void:
 
 
 func close() -> void:
+	_visit += 1
 	hide()
 	RoverController.input_blocked = _blocked
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
@@ -475,6 +478,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _flip() -> void:
+	_visit += 1
 	var paths: bool = not _paths.visible
 	if paths and _steps.is_empty():
 		_build_paths()
@@ -490,30 +494,129 @@ func _flip() -> void:
 		_focus_soon(_steps.values()[0] if paths else _page)
 
 
+## A branch ends at each key's centre. The short lead-in belongs to the first step.
+class PathTrack extends Control:
+	var path: Dictionary
+	var thread: Color
+	var pin := Control.new()
+	var stitch: StyleBoxFlat
+	var keys: Array[Button] = []
+	var count: int = 0
+	var pulse: float = 0.0
+
+	func _init(data: Dictionary) -> void:
+		path = data
+		thread = Color(path.color)
+		custom_minimum_size.y = 12
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pin.custom_minimum_size = Vector2(24, 28)
+		pin.draw.connect(_draw_pin)
+		stitch = ScopeTheme.box(thread, thread.lightened(0.55), 1, 2, 0)
+		stitch.draw_center = false
+		visibility_changed.connect(stop)
+		stop()
+
+	func update_steps(held: Array) -> void:
+		var now: int = 0
+		for id: String in path.steps:
+			if id not in held:
+				break
+			now += 1
+		if count != now:
+			stop()
+			count = now
+			stitch.draw_center = count == path.steps.size()
+			pin.queue_redraw()
+			queue_redraw()
+
+	func _draw_pin() -> void:
+		var origin := (pin.size - Vector2(3, path.shape.size()) * 7) * 0.5
+		for y: int in path.shape.size():
+			for x: int in path.shape[y].length():
+				if path.shape[y][x] == "1":
+					pin.draw_style_box(stitch, Rect2(origin + Vector2(x, y) * 7, Vector2(6, 6)))
+
+	func segment_color(index: int) -> Color:
+		return thread if index < count else ScopeTheme.GLASS_LINE.lerp(thread, 0.24)
+
+	func _draw() -> void:
+		var start := Vector2(0, 5)
+		for i: int in keys.size():
+			var end := Vector2(keys[i].get_rect().get_center().x, 5)
+			var ink: Color = segment_color(i)
+			draw_line(start, end, ink, 4)
+			draw_line(end, end + Vector2(0, 13), ink, 4)
+			draw_circle(end, 5, ink, true, -1, true)
+			if pulse > 0 and i == count - 1:
+				var spot := end.lerp(start, pulse)
+				draw_circle(spot, 8, Color(thread, 0.4), true, -1, true)
+				draw_circle(spot, 4, ScopeTheme.INK, true, -1, true)
+			start = end
+
+	func flash() -> void:
+		pulse = 1.0
+		set_process(true)
+
+	func stop() -> void:
+		pulse = 0.0
+		set_process(false)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		pulse -= delta / 0.28
+		if pulse <= 0 or GameSettings.reduced_effects():
+			stop()
+		else:
+			queue_redraw()
+
+
 func _build_paths() -> void:
 	var column := FieldPanel.stack(_paths, 12)
 	column.add_child(ScopeTheme.label("Every %d levels earn a point, up to %d. Mix paths and give back the last step for free." % [
 		SkillPaths.book().levels_per_point, SkillPaths.book().max_points], TEXT))
 	for path: Dictionary in SkillPaths.book().paths:
 		var card := FieldPanel.card(column)
-		card.add_child(ScopeTheme.label("%s   ·   %s" % [path.name, path.purpose], TEXT, 20))
+		var track := PathTrack.new(path)
+		_tracks[path.name] = track
+		var face := ScopeTheme.card_box(track.thread)
+		face.bg_color = ScopeTheme.GLASS_DEEP.lerp(track.thread, 0.09)
+		(card.get_parent() as PanelContainer).add_theme_stylebox_override(&"panel", face)
+		var title := FieldPanel.side_by_side(card)
+		title.add_child(track.pin)
+		var words := ScopeTheme.label(path.name, track.thread.lightened(0.25), 20)
+		words.autowrap_mode = TextServer.AUTOWRAP_OFF
+		title.add_child(words)
+		var purpose := ScopeTheme.label("·   " + path.purpose, TEXT, 18)
+		purpose.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.add_child(purpose)
+		card.add_child(track)
 		var row := FieldPanel.side_by_side(card)
 		for id: String in path.steps:
-			var key := FieldPanel.row_key("", 96)
+			var key := FieldPanel.row_key("", 88)
 			key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			key.add_theme_font_size_override(&"font_size", 16)
-			key.toggle_mode = true
+			# Keep the ring when focus moves down to Take.
+			var ring := Panel.new()
+			ring.name = &"FocusRing"
+			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ring.add_theme_stylebox_override(&"panel", ScopeTheme.focus_box())
+			ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			ring.hide()
+			key.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())
+			key.add_child(ring)
 			key.focus_entered.connect(_select.bind(id))
 			key.pressed.connect(_inspect.bind(id))
 			row.add_child(key)
+			track.keys.append(key)
 			_steps[id] = key
 	_picked = _steps.keys()[0]
 
 
 func _select(id: String) -> void:
-	_steps[_picked].set_pressed_no_signal(false)
+	(_steps[_picked].get_node("FocusRing") as Panel).hide()
 	_picked = id
-	_steps[id].set_pressed_no_signal(true)
+	(_steps[id].get_node("FocusRing") as Panel).show()
 	_hint.text = ""
 	_refresh_action()
 
@@ -526,12 +629,35 @@ func _inspect(id: String) -> void:
 
 func _refresh_paths() -> void:
 	var held: Array = GameState.skill_picks.get(GameState.local_player_id, [])
+	for track: PathTrack in _tracks.values():
+		track.update_steps(held)
 	for id: String in _steps:
 		var step: Array = SkillPaths.book().steps[id]
 		var cost: int = SkillPaths.cost(id)
-		_steps[id].text = "%d point%s\n%s\n%d %% %s" % [cost, "" if cost == 1 else "s",
-			"Held" if id in held else "Not held", absi(int(step[0])), str(step[1]).to_lower()]
+		var taken: bool = id in held
+		var available: bool = not taken and SkillPaths.reason(GameState, GameState.local_player_id, id, true) == ""
+		var state: String = "✓ Held" if taken else ("Not held  ·  Ready" if available else "Not held")
+		var key: Button = _steps[id]
+		var words: String = "%d point%s\n%s\n%d %% %s" % [cost, "" if cost == 1 else "s",
+			state, absi(int(step[0])), str(step[1]).to_lower()]
+		if key.text != words:
+			key.text = words
+			_step_face(key, _tracks[SkillPaths.path_for(id).name].thread, taken, available)
 	_refresh_action()
+
+
+func _step_face(key: Button, thread: Color, taken: bool, available: bool) -> void:
+	var ink: Color = ScopeTheme.GLASS_DEEP if taken else (TEXT if available else DIM)
+	var fill: Color = thread.lightened(0.2) if taken else ScopeTheme.GLASS_DEEP
+	var edge: Color = thread if taken or available else ScopeTheme.GLASS_LINE.lerp(thread, 0.3)
+	var face := ScopeTheme.box(fill, edge, 3 if taken or available else 1, 8, 6)
+	face.content_margin_left = 12
+	var hover := face.duplicate() as StyleBoxFlat
+	hover.bg_color = fill.lightened(0.09 if taken else 0.04)
+	for state: StringName in [&"normal", &"pressed", &"hover", &"hover_pressed"]:
+		key.add_theme_stylebox_override(state, hover if state in [&"hover", &"hover_pressed"] else face)
+	for color: StringName in [&"font_color", &"font_focus_color", &"font_pressed_color", &"font_hover_color", &"font_hover_pressed_color"]:
+		key.add_theme_color_override(color, ink)
 
 
 func _refresh_action() -> void:
@@ -550,7 +676,9 @@ func _choose() -> void:
 		return
 	var id: String = _picked
 	var book: int = _book
-	var held: bool = id in GameState.skill_picks.get(GameState.local_player_id, [])
+	var visit: int = _visit
+	var who: String = GameState.local_player_id
+	var held: bool = id in GameState.skill_picks.get(who, [])
 	_steps[id].grab_focus()
 	_pending = true
 	_refresh_action()
@@ -558,6 +686,11 @@ func _choose() -> void:
 	if _book != book:
 		return
 	_pending = false
+	if not held and answer == "" and visit == _visit and who == GameState.local_player_id \
+			and id in GameState.skill_picks.get(who, []) and not GameSettings.reduced_effects():
+		var track: PathTrack = _tracks[SkillPaths.path_for(id).name]
+		track.update_steps(GameState.skill_picks[who])
+		track.flash()
 	if _picked == id:
 		_hint.text = answer
 	_changed = true
