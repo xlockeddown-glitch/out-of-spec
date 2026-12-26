@@ -15,6 +15,7 @@
   "old_curve": { "max_level": 10, "base_xp": 50, "xp_factor": 5 },
   "calibration_tier_xp": [1.0, 1.5, 2.5, 4.0],
   "_skills_note": "Slice 319: 31 skills in six groups (skill_groups, in the order the skills view shows them; the skills are listed here in that order too). Each skill has a group, a one-line description and four milestones (levels 10, 30, 60, 99) that say what the level does. The seven skills from before keep their real effects and unlocks, and their milestones say what those are. A milestone says only what the game does at that level now, and \"Nothing new yet.\" where it does nothing; Driving now owns steering_usage. An effect's legacy_skill is the skill that had it before: skill_factor uses the larger share of the two (each with its floor), so a save from before loses nothing. A source's how is the short text the skills view shows under Ways to train (every source has one); a skill no source names shows coming soon. drive_distance gives its xp for each per_m meters a player drives a rover (not the autopilot, not fast travel), from a running total per player; walk_on_foot the same for meters walked, counted on the host, a jump (a flood, a rescue) not counting. talk_npc is once per NPC per day per player. place_structure pays once per stone cell, Olympus marker cell and new lab-area space, so taking up and building again gives nothing. Decorating was added last. training is each skill's table of activity tiers: min_level, xp and source (an id in xp_sources); Ryan's rule is a new activity every 2 to 5 levels from 1 to 99, never ten levels of the same thing, and GameState.training_gaps lists the ten-level bands with fewer than two sources (a test warns). The unlocks list may carry requires: { skill id: level, ... }, which every named skill must meet (loft: Building 50 and Decorating 30). The milestone texts were finished in slice 677; every number is a [PLACEHOLDER].",
+  "_lamp_note": "[PLACEHOLDER] Each player gets 3 strings of 16 lamps per day. One of the last two has two breaks. Neat within 4 touches per break pays 3 Electrics XP, tidy within 6 pays 2, done pays 1. A day pays at most 9, below one breaker (15) or three common stones (12). Hang lights at 1, 5, 12, 24 and 40, then name up to 3 menders.",
   "_taming_note": "[PLACEHOLDER] Taming XP amounts and activity tiers. Species have their own taming requirements, and each optional help unlocks at its training tier.",
   "skill_groups": ["Lab", "Farm", "Field", "On foot", "Craft", "Social"],
   "skills": [
@@ -393,7 +394,10 @@
         { "level": 30, "text": "Nothing new yet." },
         { "level": 60, "text": "Nothing new yet." },
         { "level": 99, "text": "Your certificates can carry the title Bypass 99." } ] },
-    { "id": "electrics", "display_name": "Electrics", "scope": "player", "group": "On foot", "training": [],
+    { "id": "electrics", "display_name": "Electrics", "scope": "player", "group": "On foot", "training": [
+      { "min_level": 1, "xp": 3, "source": "lamp_neat" },
+      { "min_level": 1, "xp": 2, "source": "lamp_tidy" },
+      { "min_level": 1, "xp": 1, "source": "lamp_done" } ],
       "description": "Wiring, fuses and dead panels in old places.",
       "milestones": [
         { "level": 10, "text": "Nothing new yet." },
@@ -794,6 +798,9 @@
     { "id": "forage_sock", "skill": "scavenging", "xp": 12, "how": "find an odd sock" },
     { "id": "forage_print", "skill": "scavenging", "xp": 2, "how": "follow paw prints" },
     { "id": "forage_dew", "skill": "scavenging", "xp": 4, "how": "gather dew pearls" },
+    { "id": "lamp_neat", "skill": "electrics", "xp": 3, "how": "mend a lamp string neatly in Hullabaloo" },
+    { "id": "lamp_tidy", "skill": "electrics", "xp": 2, "how": "do a tidy lamp repair in Hullabaloo" },
+    { "id": "lamp_done", "skill": "electrics", "xp": 1, "how": "finish a lamp string in Hullabaloo" },
     { "id": "forage_stone", "skill": "scavenging", "xp": 4, "how": "pick up wind-polished stones" },
     { "id": "forage_packet", "skill": "scavenging", "xp": 5, "how": "recover lost seed packets" },
     { "id": "forage_pebble", "skill": "scavenging", "xp": 6, "how": "collect striped pebbles" },
