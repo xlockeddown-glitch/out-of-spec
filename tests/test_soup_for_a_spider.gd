@@ -87,10 +87,23 @@ static func check_room(scene: WalkAreaScene, stage: String) -> String:
 	var right: Node3D = table.get_node("Right")
 	if not left.is_visible_in_tree() or not right.is_visible_in_tree() or camera.unproject_position(left.global_position).x >= camera.unproject_position(right.global_position).x:
 		return "The two thimbles aren't left and right at " + stage
+	var stove := table.get_parent().get_node("Solid") as MeshInstance3D
+	var points: PackedVector3Array = stove.mesh.get_faces()
+	for cup: Node3D in [left, right]:
+		var syrup: bool = false
+		for point: Vector3 in points:
+			var local: Vector3 = cup.to_local(stove.to_global(point))
+			if local.y > 0.23 and local.length() < 0.29:
+				syrup = true
+				break
+		if not syrup:
+			return "Missing syrup in " + cup.name
 	if guest.visible != (stage != "") or (front.dot(camera.global_basis.z) < 0) != away:
 		return "Wrong guest or facing at " + stage
 	if (guest.position.distance_to(right.global_position) > 0.52) != away:
 		return "The guest should change seats at " + stage
+	if room._web.get_child_count() != 1 or (room._web.get_child(0) as MeshInstance3D).mesh.get_faces().is_empty():
+		return "Missing silk."
 	if room._web.visible != (stage == "served") or room._web.global_basis.x.dot(camera.global_basis.x) < 0.99:
 		return "Review missing, early or reversed at " + stage
 	return ""
@@ -124,6 +137,10 @@ func _play(yard: Yard, pad: bool) -> String:
 	var issue: String = ""
 	if shed._hint.text != SoupQuest.line("asked") or wall._soup_card.visible:
 		issue = "Tibby or the wall before soup."
+	shed.visible = false
+	for child: Node in shed.get_children():
+		if child is CanvasLayer:
+			(child as CanvasLayer).visible = false
 	var scene: WalkAreaScene = yard._scene(MaybeYard.ID)
 	tray.cloud._go(scene, SPOT)
 	scene.camera._process(1.0)
@@ -159,11 +176,21 @@ func _card(scene: WalkAreaScene, wall: MaybeRoom, pad: bool) -> String:
 		await scene.get_tree().process_frame
 		if page == null or not keys.root.get_visible_rect().encloses(page._shell.panel.get_global_rect()):
 			return "Missing or clipped page at " + stage
+		if stage in ["asked", "refused", "set", "served"]:
+			var face: Vector2 = scene.camera.unproject_position(room._guest.global_position + Vector3.UP * 0.35)
+			if page._shell.panel.get_global_rect().has_point(face):
+				return "The card hides the guest at " + stage
 		if stage == "served":
 			if not page._said.has(SoupQuest.line("served")) or not page._said.has(SoupQuest.line("after")):
 				return "Lost the review."
 			break
 		if stage in ["read", "known"]:
+			if not page._said.has(PlayerText.glue(SoupQuest.line("heat" if stage == "read" else "dial"))):
+				return "Missing question at " + stage
+			for note: String in ["A thimble of syrup: 21 J for each degree.", "The thermometer: 4.2 J for each degree.",
+					"Its hook says: Kept at 20 °C.", "The guest likes 30 °C, give or take 1."]:
+				if not page._said.has(PlayerText.glue(note)):
+					return "Missing note: " + note
 			var missed: bool = GameState.side_state[ID].found & SoupQuest.MISS != 0
 			if not missed:
 				earlier = Cloud.Offers.new()._saved(GameState)
@@ -185,6 +212,8 @@ func _card(scene: WalkAreaScene, wall: MaybeRoom, pad: bool) -> String:
 			keys._press(KEY_DOWN, JOY_BUTTON_DPAD_DOWN if pad else -1)
 			for repeat: int in 2:
 				keys._press(KEY_ENTER, JOY_BUTTON_A if pad else -1)
+			if stage == "asked" and not page._said.has(PlayerText.glue(SoupQuest.line("refused"))):
+				return "Missing first serve."
 			if stage != "refused":
 				if pad != (room._move == null):
 					return "Unexpected motion setting."

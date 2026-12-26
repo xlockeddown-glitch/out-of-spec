@@ -127,11 +127,28 @@ static func talk(scene: WalkAreaScene, who: String) -> void:
 			scene.remove_meta(&"yard_asking")
 			scene._toast(WellUI.said_by(reply))
 
+# Keep both thimbles in view while serving. The sums need the full-height card.
+class TableCard extends SideCardUI:
+	func _refresh() -> void:
+		super._refresh()
+		_fit()
+
+	func _fit() -> void:
+		super._fit()
+		var center := _shell.panel.get_parent() as CenterContainer
+		var short: bool = SoupQuest.stage_now() in ["asked", "refused", "set", "served"]
+		center.anchor_bottom = 0.42 if short else 1.0
+		if short:
+			_scroll.custom_minimum_size.y = minf(170.0, _scroll.custom_minimum_size.y)
+
 static func use_spot(scene: WalkAreaScene, spot: String) -> void:
 	if stage_now() == "":
 		scene._toast(MaybeYard.LINES[spot])
-	else:
-		SideCardUI.open_for(scene, ID, card)
+	elif not QuestsUI.other_panel_open(scene.get_tree()):
+		var page := TableCard.new()
+		page.quest = ID
+		page.describe = card
+		scene.add_child(page)
 
 static func freshen(scene: WalkAreaScene) -> void:
 	var words: String = MaybeYard.NAMES[SPOT] if stage_now() == "" else line("spots/" + stage_now())
