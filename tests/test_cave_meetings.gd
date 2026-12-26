@@ -41,7 +41,8 @@ func test_sixty_days() -> String:
 			previous = caves
 			if gifts != 1:
 				return "Expected one gift."
-			for id: String in HandMining.NODES:
+			for spec: Dictionary in Meetings.CAVES.values():
+				var id: String = spec.area
 				empty[id] = 0 if id in caves else int(empty.get(id, 0)) + 1
 				if empty[id] > 10:
 					return id + " stayed empty."
@@ -280,8 +281,8 @@ func test_all_poses_and_budget() -> String:
 	var held := world._saved()
 	var old := WalkAreaScene.area_id
 	var problem := ""
-	for id: String in HandMining.NODES:
-		var scene := _scene(id)
+	for spec: Dictionary in Meetings.CAVES.values():
+		var scene := _scene(spec.area)
 		problem = _check_art(scene)
 		scene.free()
 		if problem != "":

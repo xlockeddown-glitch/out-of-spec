@@ -19,6 +19,7 @@ static func line(key: String) -> String:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.nodes = HandMining.nodes_for(ID)
 	area.title = line("room")
 	area.no_hatch = true
 	area.spawn_cell = Vector2i(3, 7)

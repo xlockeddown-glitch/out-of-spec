@@ -3,6 +3,8 @@ extends RefCounted
 const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ME: String = "player_1"
 const LEVELS: Dictionary = {
+	SingingCave.ID: [2, 24, 49, 69], LowerGallery.ID: [9, 34, 59, 84],
+	DeepLockers.ID: [12, 37, 54, 79],
 	VallesCrawl.ID: [4, 18, 48, 73], AquiferCrawl.ID: [8, 23, 43, 63],
 	OlympusCrawl.ID: [13, 33, 53, 78], PolarCrawl.ID: [28, 58, 83, 93],
 }
@@ -68,6 +70,9 @@ func test_deposit_curve_and_yields() -> String:
 					easier = old[step]
 				elif step > level and (harder.is_empty() or step < harder.min_level):
 					harder = old[step]
+			# Night Quartz is above the last crystal. Keep Fire Quartz's daily yield and tool.
+			if level == 84 and easier == old[81] and harder.is_empty():
+				harder = easier
 			if easier.is_empty() or harder.is_empty():
 				return "No older neighbors for " + row.id
 			var pay: float = _daily(row)

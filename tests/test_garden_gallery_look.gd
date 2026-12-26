@@ -361,7 +361,7 @@ func test_repeat_and_budget() -> String:
 				scene.free()
 				if triangles > 60000:
 					return "%s exceeds the triangle budget at %d." % [id, triangles]
-				var original: int = 43 if id == W.ID else 2
+				var original: int = 43 if id == W.ID else 6  # Four new deposit surfaces.
 				if draws > original + 2:
 					return "%s grew from %d to %d mesh surfaces." % [id, original, draws]
 				if pass_index == 1:
