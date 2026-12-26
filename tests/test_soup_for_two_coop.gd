@@ -135,6 +135,30 @@ func test_two_answers_to_the_card() -> String:
 			return "A second player replaced the paid hint."
 		return "" if absf(GameClock.elapsed_days - now - SideCase.WRONG_DAYS) < 1e-9 else "Wrong card charge.")
 
+func test_a_card_answer_right_behind_the_right_one() -> String:
+	for late: float in SupperQuest.answers():
+		var why: String = net._play(_behind.bind(late))
+		if why != "":
+			return "%s m: %s" % [late, why]
+	return ""
+
+func _behind(farm: Node, guest: Node, late: float) -> String:
+	_offer(farm)
+	for task: Array in TASKS.slice(0, 2):
+		if not _do(farm, guest, task):
+			return "Could not open the question."
+	_stand(net._host_end, ROAD[0])
+	var now: float = GameClock.elapsed_days
+	FarmCommands.guest = true
+	var queued: Array = net._send(guest, &"side_answer", [ID, late])
+	FarmCommands.guest = false
+	var first: Array = net._send(net._host_end, &"side_answer", [ID, 4.3])
+	if not net._both(func() -> bool: return not queued.is_empty() and not first.is_empty()):
+		return "Missing card reply."
+	if not first[0].ok or farm.side_state[ID].stage != "planned" or GameClock.elapsed_days != now:
+		return "The right answer didn't settle it."
+	return "" if not queued[0].ok and queued[0].line == SupperQuest.line("together") else "Told the friend %s" % [queued[0]]
+
 func test_two_misses_and_a_find_in_either_order() -> String:
 	for pair: Array in [[MISS, MISS], [MISS, ROAD[1]], [ROAD[1], MISS]]:
 		var why: String = net._play(_race.bind(pair))

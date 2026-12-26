@@ -90,11 +90,14 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return no
 	var at: Vector3 = walkers.spot(entry.pose)
 	var row: Dictionary = farm.side_state[ID]
+	var together: bool = act == "answer" and arg in answers() and _last_farm == farm.get_instance_id() \
+		and _last_who != who and Time.get_ticks_msec() - _last_ms < 1000
 	if stage in WALK:
 		var leg: int = WALK.find(stage) + 1
 		# The number identifies the round, never a claim about the walker's position.
 		if act != "answer" or arg != float(leg):
-			return no
+			# Or a friend's card answer, still on its way when the right one landed.
+			return line("together") if together else no
 		var here := Vector2(at.x, at.z)
 		var gap: Vector2 = WhiteWalk.lantern(leg) - here
 		if gap.length() <= LANTERN_M:
@@ -112,7 +115,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if stage == "packed" and act == "answer" and arg in answers():
 		if row.value == arg:
 			return hint(arg)
-		if _last_farm == farm.get_instance_id() and _last_who != who and Time.get_ticks_msec() - _last_ms < 1000:
+		if together:
 			return line("together")
 		_sender = who
 		return ""
