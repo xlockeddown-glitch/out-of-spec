@@ -180,6 +180,47 @@ func test_page_and_completion_reward_once_per_player() -> String:
 	return "\n".join(problems)
 
 
+func test_completion_reward_with_a_full_bag() -> String:
+	var farm: State = Catches.new()._farm()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 712
+	var ids: Array[StringName] = Fishing.page_ids("deep")
+	for id: StringName in ids.slice(0, ids.size() - 1):
+		Fishing.reel(farm, ME, {"ok": true, "species": id, "spot": Fishing.species(id).spots[0]}, 700, rng)
+	var last: StringName = ids.back()
+	var bag: Array = []
+	for i: int in Fishing.BAG_CAP:
+		bag.append([500.0, 99.0, 10, i])
+	farm.fish_bags.get_or_add(ME, {})[String(last)] = bag
+	Fishing.reel(farm, ME, {"ok": true, "species": last, "spot": Fishing.species(last).spots[0]}, 700, rng)
+	var problem: String = ""
+	if (farm.fish_bags[ME][String(last)] as Array).size() != Fishing.BAG_CAP or Fishing.log_entry(farm, ME, String(last)).is_empty():
+		problem = "The full bag changed size or the catch was not logged."
+	elif farm.action_xp("fish_deep_complete", ME) != 60:
+		problem = "A full bag lost the page reward."
+	farm.free()
+	return problem
+
+
+func test_tab_appears_while_a_tab_has_focus() -> String:
+	var helper: Book = Book.new()
+	return await helper._on_a_new_farm(func() -> String:
+		var root: Window = helper._tree().root
+		var book := NotebookUI.open_at(root, Notebook.REGISTER)
+		var problem: String = ""
+		book._tab_buttons[Notebook.REGISTER].grab_focus()
+		# What a guest gets when the host's fish_paid arrives with the book open.
+		GameState.fish_paid.get_or_add(ME, {})["deep_seen"] = true
+		GameState.fish_paid_changed.emit()
+		await helper._tree().process_frame
+		if not book._tab_buttons.has(Notebook.DEEP):
+			problem = "The Deep water tab did not appear."
+		elif not book._tab_buttons[Notebook.REGISTER].has_focus():
+			problem = "The tab focus was lost."
+		book.free()
+		return problem)
+
+
 func test_old_save_discovery_new_fish_and_bad_save() -> String:
 	var farm: State = Catches.new()._farm()
 	var copy: State = Catches.new()._farm()

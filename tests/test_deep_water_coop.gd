@@ -95,3 +95,71 @@ func test_two_lines_at_one_pool_and_a_late_joiner() -> String:
 			return "The late joiner missed the two catches."
 		return ""
 	)
+
+
+func test_guest_cast_just_past_reach_has_slack_but_not_beyond() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		farm.add_skill_xp(who, Fishing.SKILL, farm.xp_for_level(38))
+		var slack: float = _host_end.commands.walkers.AREA_SLACK_M
+		for edge: Array in [[WalkArea.REACH_M + slack * 0.5, true], [WalkArea.REACH_M + slack + 0.5, false]]:
+			farm._fish_bites.erase(who)
+			farm._fish_last_bite.erase(who)
+			_stand_by_pool(who, "valles_crawl", edge[0])
+			var got: Variant = _ask(guest, &"fish_bite", [POOL])
+			if not got is Dictionary or got.get("ok", false) != edge[1] or farm._fish_bites.has(who) != edge[1]:
+				return "A cast %.1f m from the pool should %s: %s" % [edge[0], "work" if edge[1] else "be refused", got]
+		return ""
+	)
+
+
+func test_guest_casts_at_the_well_and_the_vent_pool() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		farm.add_skill_xp(who, Fishing.SKILL, farm.xp_for_level(38))
+		for pair: Array in [["polar_crawl", "drill_well"], ["olympus_crawl", "vent_pool"]]:
+			farm._fish_bites.erase(who)
+			farm._fish_last_bite.erase(who)
+			_stand_by_pool(who, pair[0], 1.0)
+			var bite: Variant = _ask(guest, &"fish_bite", [pair[1]])
+			if not bite is Dictionary or not bite.get("ok", false) or not farm._fish_bites.has(who):
+				return "No bite at %s: %s" % [pair[1], bite]
+			farm._fish_bites[who].t -= Fishing.MIN_REEL_MSEC
+			var got: Variant = _ask(guest, &"fish_reel", [750])
+			if not got is Dictionary or not got.get("ok", false) or got.get("spot") != pair[1] or farm._fish_bites.has(who):
+				return "No catch at %s: %s" % [pair[1], got]
+		return ""
+	)
+
+
+func test_a_guest_only_hears_deep_seen_from_the_host() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		var host: String = farm.local_player_id
+		var area: WalkArea = WalkArea.get_area("valles_crawl")
+		var at: Vector3 = area.cell_to_world(Fishing.AREA_SPOT_CELLS["valles_crawl"][1])
+		var pose: Array = [at.x, at.y, at.z, 0.0, 0.0]
+		# On the guest's own screen, nothing is written: neither for itself nor for the host's walker.
+		FarmCommands.guest = true
+		guest.commands.walkers.enter_area(who, "valles_crawl", pose)
+		guest.commands.walkers._on_told({ host: pose + ["valles_crawl"] })
+		FarmCommands.guest = false
+		if not copy.fish_paid.is_empty():
+			return "The guest wrote its own visit: %s" % [copy.fish_paid]
+		# The host takes the walk as it comes in, then sends the record.
+		var walkers: Node = _host_end.commands.walkers
+		_stand_by_pool(who, "valles_crawl", 12.0)
+		var now: int = Time.get_ticks_msec()
+		walkers.area_walked(who, [at.x + 12.0, at.y, at.z, 0.0, 0.0, "valles_crawl"], now)
+		if farm.fish_paid.get(who, {}).has("deep_seen"):
+			return "Far from the pool counted as a visit."
+		walkers.area_walked(who, pose + ["valles_crawl"], now + 10000)
+		if not farm.fish_paid.get(who, {}).has("deep_seen"):
+			return "The host did not record the visit."
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return copy.fish_paid == farm.fish_paid) or not Fishing.knows_deep_water(copy, who):
+			return "The guest never heard of its visit: %s" % [copy.fish_paid]
+		return ""
+	)

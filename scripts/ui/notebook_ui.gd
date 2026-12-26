@@ -146,7 +146,7 @@ func _ready() -> void:
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
 			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
-			GameState.burrow_end_changed]:
+			GameState.burrow_end_changed, GameState.fish_paid_changed]:
 		changed.connect(_on_changed)
 	# Both carry an argument this page does not read.
 	GameState.walk_areas_changed.connect(_on_changed.unbind(1))

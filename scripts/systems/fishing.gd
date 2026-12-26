@@ -252,12 +252,13 @@ static func weight_text(species_id: String, kg: float) -> String:
 
 # --- Host: bite and reel ---------------------------------------------------------
 
-static func by_deep_pool(area_id: String, at: Vector3) -> bool:
+## `slack_m` is for a pose that may be a step behind (the host's copy of a guest's).
+static func by_deep_pool(area_id: String, at: Vector3, slack_m: float = 0.0) -> bool:
 	var pool: Array = AREA_SPOT_CELLS.get(area_id, [])
 	if pool.is_empty() or pool[0] not in DEEP_SPOTS:
 		return false
 	var gap: Vector3 = WalkArea.get_area(area_id).cell_to_world(pool[1]) - at
-	return Vector2(gap.x, gap.z).length() <= WalkArea.REACH_M
+	return Vector2(gap.x, gap.z).length() <= WalkArea.REACH_M + slack_m
 
 
 ## Whether a point on the farm is close enough to the West River to fish it.
@@ -344,7 +345,7 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 		var walkers: Node = gs._walkers()
 		for area_id: String in areas:
 			if walkers.is_in_area(player, area_id):
-				return spot_id not in DEEP_SPOTS or by_deep_pool(area_id, walkers.spot(walkers.in_area[player].pose))
+				return spot_id not in DEEP_SPOTS or by_deep_pool(area_id, walkers.spot(walkers.in_area[player].pose), walkers.AREA_SLACK_M)
 		return false
 	var place: String = ZonePresence.DOME if spot_id == "farm_tank" else ZonePresence.FARM
 	if gs.place_of(player) != place or gs._walkers().is_in_area(player):
