@@ -123,6 +123,8 @@ func test_host_replays_before_paying() -> String:
 		farm.walkers_node.stand(HOST, Vector3(85.99, 0, 15))
 		if not farm.mend_crockery(item, 0, miss + right, 0).ok or farm.mend_crockery(item, 0, right, 0).ok:
 			return "First miss, reach or repeat."
+		if C.pair(384, 0).size() != 2:
+			return "No second tray."
 		var next: String = C.pair(384, 0)[1]
 		if not farm.mend_crockery(next, 0, solution(next), 0).ok or farm.mend_crockery(next, 0, solution(next), 0).ok:
 			return "Two per day."
@@ -273,6 +275,16 @@ func _play(world: World, farm: Node) -> String:
 					await page.attempt()
 				if page.fixed.size() == 6 or page.shell.note.text != C.REFUSED or GameState.crockery != {}:
 					return "Showed a refused mend as finished."
+				page.moves = ""
+				for index: int in page.fixed:
+					page.moves += C.move(index, C.turn(page.item, index), index)
+				var click := InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.pressed = true
+				click.position = page.board.size / 2 + (page.ORIGIN + page._middle(page.place) - Vector2(480, 262)) * page._scale()
+				page._click(click)
+				if page.fixed.size() != 6 or GameState.crockery.get("shelf") != [page.item]:
+					return "Mouse could not finish the mend."
 				page.queue_free()
 		await world._frames()
 		modal.free()

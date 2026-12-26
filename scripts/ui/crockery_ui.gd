@@ -6,6 +6,8 @@ const ORDER: Array[int] = [3, 0, 5, 2, 1, 4]
 const GOLD := Color("#ffcd51")
 const ORIGIN := Vector2(724, 262)
 var day: int = GameClock.get_day_index()
+# A storm lasts the whole day. Its arrival interrupts a mend, then the player can come back.
+var storm: bool = StormLook.storm_today()
 var item: String
 var shell: FieldPanel
 var host := Control.new()
@@ -71,7 +73,8 @@ func _process(delta: float) -> void:
 	if day != GameClock.get_day_index():
 		GameState.phone_message.emit(C.FRESH)
 		queue_free()
-	elif not C.near(GameState, GameState.local_player_id) or QuestsUI.other_panel_open(get_tree(), host) or get_tree().has_group(ConversationUI.GROUP):
+	elif storm != StormLook.storm_today() or not C.near(GameState, GameState.local_player_id) \
+			or QuestsUI.other_panel_open(get_tree(), host) or get_tree().has_group(ConversationUI.GROUP):
 		queue_free()
 	elif back > 0:
 		back = maxf(0, back - delta * 5)
@@ -188,6 +191,8 @@ func _shape(i: int) -> PackedVector2Array:
 	var a := Vector2(side * r[row], y - 50)
 	var b := Vector2(side * r[row + 1], y + 50)
 	var points := PackedVector2Array([Vector2(0, y - 50), Vector2(a.x * 0.49, y - 50 + (0 if row == 0 else 12 * side)), a])
+	if row == 0 and item == "Teapot":
+		points = PackedVector2Array([Vector2(0, -189), Vector2(side * 14, -183), Vector2(side * 10, -168), Vector2(side * 51, -164), a])
 	if row == 1 and side == 1 and item in ["Mug", "Cup", "Jug", "Teapot", "Creamer"]:
 		points.append_array([Vector2(195, -54), Vector2(207, -23), Vector2(195, 26), Vector2(b.x + 22, 46),
 			Vector2(b.x + 22, 26), Vector2(178, 7), Vector2(181, -28), Vector2(lerpf(a.x, b.x, 0.23), -27)])

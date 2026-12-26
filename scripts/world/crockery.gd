@@ -44,8 +44,7 @@ static func near(farm: Node, who: String) -> bool:
 	var walkers: Node = farm._walkers()
 	return farm.place_of(who) == ZonePresence.FARM and walkers.is_out_on_farm(who) \
 		and not walkers.is_riding(who) and not walkers.is_in_area(who) \
-		and ClaimCase.foot_of(farm, who).distance_to(site(farm)) <= REACH \
-		and not Weather.storm_on(farm.world_seed, GameClock.get_day_index())
+		and ClaimCase.foot_of(farm, who).distance_to(site(farm)) <= REACH
 
 static func turn(item: String, piece: int) -> int:
 	return 1 + ZoneDepth.stream(746, item, piece, 0) % 3
@@ -74,7 +73,9 @@ static func replay(item: String, moves: String) -> int:
 static func paid(book: Dictionary, who: String, day: int) -> Dictionary:
 	return book.done.get(who, {}) if book.get("day") == day else {}
 
-static func valid(book: Dictionary, world: int, players: Array) -> bool:
+static func valid(book: Variant, world: int, players: Array) -> bool:
+	if not book is Dictionary:
+		return false
 	if book.is_empty():
 		return true
 	if book.size() != 4 or not book.get("shelf") is Array or not book.get("counts") is Dictionary \

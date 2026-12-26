@@ -2022,7 +2022,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
-	if not crockery.is_empty() and crockery.day != GameClock.get_day_index():
+	if out.has("crockery") and not crockery.is_empty() and crockery.day != GameClock.get_day_index():
 		out.crockery.done = {}
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
