@@ -10,7 +10,7 @@ const ACTIONS: Array[StringName] = [
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
-	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
+	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer", &"star_picture",
 	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"pick_sock", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_listen", &"echo_mark", &"echo_look", &"echo_tea", &"echo_home",
 	&"somewhere_talk", &"somewhere_collect", &"somewhere_total", &"somewhere_improve", &"somewhere_stone", &"somewhere_choose",
 	&"hygro_open", &"hygro_clue", &"hygro_check", &"hygro_tie", &"hygro_fix", &"hygro_cause", &"hygro_catch",

@@ -1,0 +1,168 @@
+extends "res://tests/coop_farm.gd"
+
+const Case: GDScript = preload("res://tests/test_star_case.gd")
+const HOST: String = GameState.HOST_PLAYER_ID
+
+
+func test_camp_is_drawn_and_reachable() -> String:
+	var context: Dictionary = LayoutSweep.lane_context()
+	for world_seed: int in range(1, 61):
+		var pieces: Array[Dictionary] = MapFillNear.layout(world_seed)
+		var at: Vector2 = MapFillNear.telescope(world_seed)
+		if not at.is_finite() or not pieces.any(func(p: Dictionary) -> bool:
+				return p.at == at and p.kind == &"cute_fill_bench_telescope" and String(p.place).begins_with("stars_")):
+			return "No telescope on seed %d" % world_seed
+		context.targets = {"bench": at}
+		if not LayoutSweep.lane_result(world_seed, context).unreachable.is_empty() or Terrain.is_near_water(Terrain.cell_at(at)):
+			return "No way to the telescope on seed %d" % world_seed
+	return ""
+
+
+func test_eight_nights() -> String:
+	for world_seed: int in 60:
+		var seen: Dictionary = {}
+		var last: Array[String] = []
+		for day: int in 40:
+			var up: Array[String] = StarPictures.deal(world_seed, day)
+			if up.size() != 3 or up == last or up != StarPictures.deal(world_seed, day):
+				return "Bad deal %s" % [up]
+			for id: String in up:
+				if up.count(id) != 1 or StarPictures.picture(id).is_empty():
+					return "Bad picture " + id
+				seen[id] = day
+			if day >= 7 and (seen.size() != 12 or seen.values().min() <= day - 8):
+				return "Missed a picture on seed %d by day %d" % [world_seed, day]
+			last = up
+	return ""
+
+
+func test_one_night_across_midnight() -> String:
+	var before: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 23.99)
+	var up: Array[String] = StarPictures.tonight(743)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 0.01)
+	var same: bool = StarPictures.tonight(743) == up
+	GameClock.elapsed_days = before
+	return "" if same else "The three changed at midnight."
+
+
+func test_host_refusals_change_nothing() -> String:
+	return Case.new()._with_farm(func(farm: Node, walkers: Node) -> String:
+		var cmd: Node = CommandsScript.new()
+		cmd.state = farm
+		cmd.walkers = walkers
+		var at: Vector2 = MapFillNear.telescope(farm.world_seed)
+		var up: Array[String] = StarPictures.tonight(farm.world_seed)
+		var other: String = StarPictures.deal(farm.world_seed, GameClock.get_day_index() + 1)[0]
+		var errors: String = ""
+		for check: String in ["rover", "far", "day", "storm", "other", "unknown", "extra", "type", "dawn"]:
+			GameClock.elapsed_days = Case._night(farm, check == "storm", 12.0 if check == "day" else (StarCase.dawn_hour() if check == "dawn" else 22.0))
+			if check != "rover":
+				Case.new()._walk(walkers, at + Vector2.RIGHT * (StarPictures.REACH + 0.01 if check == "far" else 0.0))
+			var args: Array = {"extra":[up[0], HOST], "type":[1], "other":[other], "unknown":["moon"]}.get(check, [up[0]])
+			var before: Dictionary = farm.farm_to_dict()
+			if cmd.execute(HOST, &"star_picture", args) == "" or before != farm.farm_to_dict():
+				errors += check + " "
+		cmd.free()
+		return errors, false)
+
+
+func test_once_per_player_per_night() -> String:
+	return Case.new()._with_farm(func(farm: Node, walkers: Node) -> String:
+		var at: Vector2 = MapFillNear.telescope(farm.world_seed)
+		Case.new()._walk(walkers, at + Vector2.RIGHT * (StarPictures.REACH - 0.01))
+		var up: Array[String] = StarPictures.tonight(farm.world_seed)
+		var credits: int = farm.credits
+		for id: String in up:
+			if farm.star_picture(id) != "":
+				return "Refused inside reach."
+			var before: Dictionary = farm.farm_to_dict()
+			if farm.star_picture(id) == "" or before != farm.farm_to_dict():
+				return "Paid twice for " + id
+		if farm.skill_xp("navigation") != 12 or farm.credits != credits or not farm.skill_ways_text("navigation").contains("telescope"):
+			return "Wrong first award or training."
+		var page: Array[Dictionary] = Notebook.sections(Notebook.COLONY, farm, HOST)
+		var stars: Dictionary = page.back()
+		if Notebook.tally([stars]) != [3, 12] or Notebook.tally(Notebook.sections(Notebook.COLONY, farm, "player_2"))[0] != Notebook.tally(page)[0] - 3:
+			return "Wrong notebook tally."
+		for row: Dictionary in stars.rows:
+			if not row.found and (row.name != "???" or not row.text.contains("day")):
+				return "Missing hint."
+		# Compare three ordinary stones at level one, allowing even a long detour.
+		var distance: float = 0
+		for find: Dictionary in Forage.for_day(farm.world_seed, GameClock.get_day_index()).slice(0, 3):
+			distance += at.distance_to(find.at)
+			at = find.at
+			Case.new()._walk(walkers, at)
+			if farm.take_forage(find.id, GameClock.get_day_index()) != "":
+				return "Could not pick the stone."
+		if farm.skill_xp("scavenging") < farm.skill_xp("navigation") or distance * 2 / Walker.SPEED_MPS > 600:
+			return "More than ten minutes of forage."
+		Case.new()._walk(walkers, MapFillNear.telescope(farm.world_seed))
+		for later: int in 40:
+			GameClock.elapsed_days += 1
+			if up[0] in StarPictures.tonight(farm.world_seed) and StarPictures.sky(farm) == "":
+				return "" if farm.star_picture(up[0]) == "" and farm.skill_xp("navigation") == 14 else "Wrong later award."
+		return "No repeat.", false)
+
+
+func test_save_and_missing_picture() -> String:
+	return Case.new()._with_farm(func(farm: Node, walkers: Node) -> String:
+		Case.new()._walk(walkers, MapFillNear.telescope(farm.world_seed))
+		var id: String = StarPictures.tonight(farm.world_seed)[0]
+		if farm.star_picture(id) != "":
+			return "No find."
+		var book: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		farm.star_finds.clear()
+		farm.star_board.clear()
+		farm.star_night.clear()
+		if farm.farm_from_dict(book) != "" or farm.star_board != [id] or farm.star_finds.get(HOST) != [id] or StarPictures.done(farm, HOST) != [id]:
+			return "Lost a record on load."
+		var many: Dictionary = {}
+		for i: int in 66:
+			many["player_%d" % i] = [id]
+		for bad: Dictionary in [{"star_finds": many}, {"star_finds": {HOST: [false]}}, {"star_board": [id,id]},
+				{"star_board": ["x".repeat(33)]}, {"star_night":{"day":-1,"done":{}}}, {"star_night":{"day":1,"done":{HOST:["a","b","c","d"]}}}]:
+			if farm.farm_dict_problem(book.merged(bad, true)) == "":
+				return "Accepted damaged records."
+		for ids: Array in [book.star_board, book.star_finds[HOST], book.star_night.done[HOST]]:
+			ids.append("retired")
+		if farm.farm_from_dict(book) != "" or farm.star_board != [id] or farm.star_finds[HOST] != [id] or StarPictures.done(farm, HOST) != [id]:
+			return "A retired picture spoiled the load."
+		for key: String in ["star_finds", "star_board", "star_night"]:
+			book.erase(key)
+		GameClock.elapsed_days = 0
+		return "" if farm.farm_from_dict(book) == "" and farm.star_board.is_empty() and farm.star_finds.is_empty() and farm.star_night.is_empty() else "Old book.", false)
+
+
+func test_guest_and_host_together_then_late_join() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		GameClock.elapsed_days = Case._night(farm)
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		var at: Vector2 = MapFillNear.telescope(farm.world_seed)
+		var id: String = StarPictures.tonight(farm.world_seed)[0]
+		_walk(HOST, at)
+		_walk(who, Vector2.ZERO)
+		for link: Dictionary in _host_end._links.values():
+			link.tokens = float(SessionScript.BURST)
+		if _ask(guest, &"star_picture", [id]) == "" or not farm.star_board.is_empty():
+			return "Used the host's feet."
+		_walk(who, at)
+		var refresh: Array[int] = [0]
+		copy.star_pictures_changed.connect(func() -> void: refresh[0] += 1)
+		var sent: Array = _request(guest, &"star_picture", [id])
+		if _host_end.commands.execute(HOST, &"star_picture", [id]) != "" or not _both(func() -> bool: return not sent.is_empty()) or sent != [""]:
+			return "Both should finish."
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return copy.star_board == [id]) or refresh[0] == 0:
+			return "No change on guest."
+		var late: Node = _join()
+		if late == null:
+			return "Late join failed."
+		for state: Node in [farm, copy, late.commands.state]:
+			for player: String in [HOST, who]:
+				if state.star_board != [id] or state.skill_xp("navigation", player) != 4 or StarPictures.done(state, player) != [id] or state.star_finds.get(player) != [id]:
+					return "Missing credit or chalk."
+		return "")

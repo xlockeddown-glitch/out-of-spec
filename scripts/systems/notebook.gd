@@ -80,7 +80,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("STAR PICTURES", YOURS, _stars(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -254,6 +254,19 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 		if farm.owned_pets(str(player)).has(id):
 			return true
 	return false
+
+
+static func _stars(farm: Node, player: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var next: Dictionary = {}
+	for day: int in range(GameClock.get_day_index(), GameClock.get_day_index() + 8):
+		for id: String in StarPictures.deal(farm.world_seed, day):
+			if not next.has(id):
+				next[id] = day
+	for row: Dictionary in StarPictures.pictures():
+		var hint: String = "Star camp on day %s, after dark if clear." % SP811.integer(next.get(row.id, 0))
+		rows.append(_row("sky_" + row.id, row.id in farm.star_finds.get(player, []), row.title, row.line, hint))
+	return rows
 
 
 static func _lists(farm: Node) -> Array[Dictionary]:
