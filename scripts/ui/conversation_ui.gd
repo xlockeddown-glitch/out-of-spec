@@ -10,6 +10,9 @@ var _blocked_before: bool
 var _focus_before: Control
 var _panel: PanelContainer
 var _rows: VBoxContainer
+var _scroll: ScrollContainer
+var _actions: GridContainer
+var _back_slot: HBoxContainer
 var _close_button: Button
 var _choices: Array[Button] = []
 var _stops: Array[Button] = []
@@ -111,23 +114,31 @@ func _ready() -> void:
 	shade.theme = ScopeTheme.theme()
 	add_child(shade)
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.TEAL, 3, 16, 18))
 	shade.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 10)
 	_panel.add_child(column)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	column.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	column.add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 8)
-	scroll.add_child(_rows)
-	_close_button = _button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
+	_scroll.add_child(_rows)
+	_actions = GridContainer.new()
+	_actions.add_theme_constant_override(&"h_separation", 12)
+	_actions.add_theme_constant_override(&"v_separation", 10)
+	column.add_child(_actions)
+	_close_button = _button("Goodbye", close)
 	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override(&"separation", 12)
 	column.add_child(footer)
+	_back_slot = HBoxContainer.new()
+	_back_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(_back_slot)
 	if npc_id == PuckerCase.NPC:
 		_lake_slot = HBoxContainer.new()
 		_lake_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -166,7 +177,7 @@ func _ready() -> void:
 
 func _fit() -> void:
 	var extent: Vector2 = get_viewport().get_visible_rect().size
-	var panel_size := Vector2(minf(760.0, extent.x - 24.0), minf(690.0, extent.y - 24.0))
+	var panel_size := Vector2(minf(1020.0, extent.x - 24.0), minf(800.0, extent.y - 24.0))
 	_panel.size = panel_size
 	_panel.position = (extent - panel_size) * 0.5
 
@@ -227,12 +238,17 @@ func close() -> void:
 	queue_free()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if PlaytestNotes.is_open():
 		_note_was_open = true
 	elif _note_was_open:
 		_note_was_open = false
 		_refocus()
+	if not PlaytestNotes.is_open() and _scroll.get_v_scroll_bar().visible:
+		for device: int in Pads.connected():
+			var axis: float = Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
+			if absf(axis) > DialUI.STICK_REST:
+				_scroll.scroll_vertical += roundi(axis * SkillsUI.STICK_SPEED * delta)
 	if _token != 0:
 		var now: int = Time.get_ticks_msec()
 		if now - _opened >= GameState.TALK_LIMIT_MS:
@@ -319,23 +335,29 @@ func _changed() -> void:
 func _label(line: String, color: Color, font_size: int) -> Label:
 	if line == "":
 		return null
-	var label: Label = PlanBoardUI._label(PlayerText.glue(line), color, font_size)
+	var size: int = maxi(font_size, 26 if color == SkillsUI.TEXT else 20)
+	var label: Label = PlanBoardUI._label(PlayerText.glue(line), color, size)
+	label.add_theme_constant_override(&"line_spacing", 5)
 	_rows.add_child(label)
 	return label
 
 
 ## A story under way keeps passing remarks about past quests off the page. Some people have a line about
 ## a story for ever after it (`live` false): that one leaves room, or their remarks would never be heard.
-func _story(line: String, font_size: int = 22, live: bool = true) -> void:
+func _story(line: String, live: bool = true) -> void:
 	if line != "":
 		_has_story = _has_story or live
-		_label(line, SkillsUI.TEXT, font_size)
+		_label(line, SkillsUI.TEXT, 26)
 
 
 func _button(line: String, action: Callable) -> Button:
 	var button := PlanBoardUI._button(line)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button.custom_minimum_size.y = 42
+	button.theme_type_variation = ScopeTheme.PHONE_KEY
+	button.add_theme_font_override(&"font", ScopeTheme.body_font())
+	button.add_theme_font_size_override(&"font_size", 22)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size.y = 48
 	button.pressed.connect(action)
 	return button
 
@@ -429,13 +451,13 @@ func _refresh() -> void:
 	var focus_index: int = _stops.find(focused) if focused is Button else -1
 	var on_item: String = focused.get_meta(&"item", "") if focus_index >= 0 else ""
 	var on_stop: String = focused.get_meta(&"stop", "") if focus_index >= 0 else ""
-	if _open_button != null:
-		_lake_slot.remove_child(_open_button)
-		_open_button.queue_free()
-		_open_button = null
-	for child: Node in _rows.get_children():
-		_rows.remove_child(child)
-		child.queue_free()
+	_open_button = null
+	for box: Container in [_rows, _actions, _back_slot, _lake_slot]:
+		if box != null:
+			for child: Node in box.get_children():
+				box.remove_child(child)
+				child.queue_free()
+	_back_slot.hide()
 	_choices.clear()
 	_stops.clear()
 	var who: String = GameState.local_player_id
@@ -453,7 +475,7 @@ func _refresh() -> void:
 		if _picking_gift and _reply == "":
 			_reply = GIFT_KEPT_LINE
 		_path.clear()
-		_label(_character["name"], SkillsUI.TEAL, 32)
+		_label(_character["name"], SkillsUI.TEAL, 24)
 		_label(_reply, SkillsUI.TEXT, 22)
 		_label(TIME_UP_LINE if _time_up else leaving_line(), SkillsUI.TEXT, 24)
 		_stops.append(_close_button)
@@ -465,53 +487,36 @@ func _refresh() -> void:
 		return
 	var mood: Dictionary = GameState.npc_mood(npc_id)
 	var bond: Dictionary = NpcMoods.bond(GameState, npc_id, who)
-	var friendship: int = int(bond["friendship"])
-	var definition: Dictionary = _character["moods"][mood["mood"]]
-	_label(_character["name"], SkillsUI.TEAL, 32)
-	_label(_character["role"], SkillsUI.DIM, 18)
-	_label("%s  %s    |    Friendship %s / 100" % [mood["icon"], mood["label"], SP811.integer(friendship)], SkillsUI.TEAL, 22)
-	_label(mood["reason"], SkillsUI.DIM, 18)
-	_has_story = false
-	if npc_id == PuckerCase.NPC:  # The day she is met she says who she is; after that, how the lake is.
-		_story(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), 24, _met_now or PuckerCase.job_line(GameState) != "")
-	if npc_id in ElevatorTalk.PLACES:
-		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), 24, int(GameState.elevator_state.get("tea_day", 0)) == 0)
-	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
-	# In place of small talk only: an errand, a quest and a story line all keep their own place.
-	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)
-	if errand != "":
-		_label(errand, SkillsUI.TEXT, 24)
-	elif gift != "":
-		_label(gift, SkillsUI.TEXT, 24)
-	else:
-		var friendly: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) else []
-		_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), SkillsUI.TEXT, 24)
-	_story(HygrometerCase.after_line(GameState, npc_id), 22, false)
-	if npc_id == DownstreamCase.NPC:
-		_story(DownstreamCase.now_line(GameState), 22, DownstreamCase.next_mark(GameState) != "")
-	if npc_id == Hullabaloo.BUNTING:
-		_story(CurioCase.announcement(GameState.world_seed, day, true), 22, false)
-	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
-		_story(HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id), 22,
-				HullabalooCase.stage(GameState.hullabaloo_state) != "shelved")
-	if LoudCase.open(GameState):
-		_story(LoudCase.talk_line(GameState.hullabaloo_state, npc_id))
-	if KnobCase.open(GameState):
-		_story(KnobCase.talk_line(GameState.hullabaloo_state, npc_id), 22, not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who))
-	if not _has_story and errand == "" and gift == "":
-		_label(NpcMoods.after_line(GameState, npc_id, who, day), SkillsUI.TEXT, 22)
-	var memory: Array = bond["memory"]
-	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
-		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
-	_answer = _label(_reply, SkillsUI.TEXT, 22)
-	if _reading and _answer != null:
-		_answer.focus_mode = Control.FOCUS_ALL
 	var pages: Dictionary = ShowAndTell.choices(GameState, npc_id, who) if _picking_show else {}
 	if _picking_show and pages.is_empty():
 		_path.clear()
 	var gifts: Array[Dictionary] = _gifts()
 	if _picking_gift and gifts.is_empty():
 		_path.clear()
+	var friendship: int = int(bond["friendship"])
+	_label("%s    %s" % [_character.name, _character.role], SkillsUI.TEAL, 22)
+	var status := HBoxContainer.new()
+	_rows.add_child(status)
+	var feeling: Label = PlanBoardUI._label("%s  %s     Friendship %d / 100   " % [mood.icon, mood.label, friendship], SkillsUI.TEXT, 20)
+	feeling.autowrap_mode = TextServer.AUTOWRAP_OFF
+	status.add_child(feeling)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(130, 14)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.show_percentage = false
+	bar.value = friendship
+	bar.add_theme_stylebox_override(&"fill", ScopeTheme.box(ScopeTheme.TEAL, ScopeTheme.TEAL, 0, 6, 0))
+	status.add_child(bar)
+	if _path.is_empty():
+		_greeting(who, day, mood, friendship)
+	elif _path == [MORE]:
+		_label("How are they?  " + str(mood.reason), SkillsUI.TEXT, 24)
+		var memory: Array = bond.memory
+		if not memory.is_empty() and day - int(memory.back().day) <= 3:
+			_label(_character.memory_lines.get(memory.back().kind, ""), SkillsUI.DIM, 20)
+	_answer = _label(_reply, SkillsUI.TEXT, 22)
+	if _reading and _answer != null:
+		_answer.focus_mode = Control.FOCUS_ALL
 	var offer: Dictionary = {}
 	if _picking_gift:
 		_draw_gifts(gifts)
@@ -551,9 +556,6 @@ func _refresh() -> void:
 		if _reading and _answer != null:
 			# Keep the answer in view and a second press away from the offer and Close.
 			PadPlace._take(_rows, _answer, false)
-		elif _picking_show or target.get_meta(&"stop", "") == SHOW:
-			# Follow the new row once the scroll container knows its height.
-			PadPlace._take(_rows, target, false)
 		else:
 			target.grab_focus()
 	var offer_id: String = offer.get("id", "") if _path.is_empty() else ""
@@ -563,6 +565,39 @@ func _refresh() -> void:
 		_record_offer()
 	else:
 		_seen_day = day
+
+
+func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void:
+	var definition: Dictionary = _character["moods"][mood["mood"]]
+	_has_story = false
+	if npc_id == PuckerCase.NPC:  # The day she is met she says who she is; after that, how the lake is.
+		_story(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), _met_now or PuckerCase.job_line(GameState) != "")
+	if npc_id in ElevatorTalk.PLACES:
+		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), int(GameState.elevator_state.get("tea_day", 0)) == 0)
+	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
+	# In place of small talk only: an errand, a quest and a story line all keep their own place.
+	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)
+	if errand != "":
+		_label(errand, SkillsUI.TEXT, 24)
+	elif gift != "":
+		_label(gift, SkillsUI.TEXT, 24)
+	else:
+		var friendly: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) else []
+		_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), SkillsUI.TEXT, 24)
+	_story(HygrometerCase.after_line(GameState, npc_id), false)
+	if npc_id == DownstreamCase.NPC:
+		_story(DownstreamCase.now_line(GameState), DownstreamCase.next_mark(GameState) != "")
+	if npc_id == Hullabaloo.BUNTING:
+		_story(CurioCase.announcement(GameState.world_seed, day, true), false)
+	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
+		_story(HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id),
+				HullabalooCase.stage(GameState.hullabaloo_state) != "shelved")
+	if LoudCase.open(GameState):
+		_story(LoudCase.talk_line(GameState.hullabaloo_state, npc_id))
+	if KnobCase.open(GameState):
+		_story(KnobCase.talk_line(GameState.hullabaloo_state, npc_id), not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who))
+	if not _has_story and errand == "" and gift == "":
+		_label(NpcMoods.after_line(GameState, npc_id, who, day), SkillsUI.TEXT, 22)
 
 
 ## Find a button by its text even if the rows above it changed.
@@ -602,9 +637,10 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		for topic: Dictionary in DownstreamCase.topics(GameState, who):
 			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
 	if not offer.is_empty():
-		_label(str(offer["title"]), SkillsUI.TEAL, 22)
-		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
-		_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 18)
+		if _path.is_empty():
+			_label(str(offer["title"]), SkillsUI.TEAL, 22)
+			_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 26)
+			_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 24)
 		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
 		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
 	var talk_count: int = 0
@@ -709,15 +745,26 @@ func _paginate() -> bool:
 	_choices.assign(_stops)
 	if not _path.is_empty():
 		_add_action(BACK, _turn.bind(BACK))
+	_actions.columns = 2 if _choices.size() > 4 else 1
+	var pair: HBoxContainer
 	for i: int in _stops.size():
 		var button: Button = _stops[i]
 		if i < mini(4, _choices.size()):
 			button.text = "%d. %s" % [i + 1, button.text]
 		if button == _open_button:
-			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_lake_slot.add_child(button)
+		elif button.get_meta(&"stop") == BACK:
+			_back_slot.show()
+			_back_slot.add_child(button)
+		elif button.get_meta(&"stop") in ["Accept", "Not now"]:
+			if pair == null:
+				pair = HBoxContainer.new()
+				pair.add_theme_constant_override(&"separation", 12)
+				pair.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				_actions.add_child(pair)
+			pair.add_child(button)
 		else:
-			_rows.add_child(button)
+			_actions.add_child(button)
 	if _open_button != null:
 		_stops.erase(_open_button)
 		_stops.append(_open_button)  # Always one step up from Close.
@@ -738,7 +785,13 @@ func _act(ask: Callable, reply: String) -> void:
 		return
 	_busy = false
 	_reply = problem if problem != "" else reply
+	_scroll.scroll_vertical = 0
 	_refresh()
+	if _reply != "" and not _reading:
+		# A farm signal can rebuild the answer before layout settles.
+		await get_tree().process_frame
+		if is_inside_tree() and is_instance_valid(_answer) and _scroll.is_ancestor_of(_answer):
+			_scroll.ensure_control_visible(_answer)
 
 
 ## Consume keyboard and pad events before the phone, pause menu or world see them.
@@ -764,6 +817,9 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
 		var code: int = key.keycode if key.keycode != 0 else key.physical_keycode
+		if code in [KEY_PAGEUP, KEY_PAGEDOWN]:
+			_scroll.scroll_vertical += int(_scroll.size.y * 0.8) * (1 if code == KEY_PAGEDOWN else -1)
+			return
 		var index: int = code - KEY_1
 		if index >= 0 and index < mini(_choices.size(), 4) and not _busy:
 			_choices[index].pressed.emit()

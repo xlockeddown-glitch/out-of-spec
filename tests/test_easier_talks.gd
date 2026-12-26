@@ -7,7 +7,7 @@ var _helper: State = State.new()
 var _errors: Array[String] = []
 
 
-func _talk(id: String) -> ConversationUI:
+func _talk(id: String, viewport: Viewport = null) -> ConversationUI:
 	var who: String = GameState.local_player_id
 	GameState._talked_on[who] = {id: GameClock.get_day_index()}
 	GameState.harvest_bin.assign([{"crop_id": "lensberry", "in_spec": true}])
@@ -15,7 +15,7 @@ func _talk(id: String) -> ConversationUI:
 	var talk := ConversationUI.new()
 	talk.npc_id = id
 	talk._character = NpcMoods.definition(id)
-	_helper._tree().root.add_child(talk)
+	(_helper._tree().root if viewport == null else viewport).add_child(talk)
 	return talk
 
 
@@ -178,14 +178,14 @@ func test_long_gifts_and_held_stick() -> String:
 		var stick := InputEventJoypadMotion.new()
 		stick.axis = JOY_AXIS_LEFT_Y
 		stick.axis_value = 1.0
-		Input.parse_input_event(stick)
+		Input.parse_input_event(stick.duplicate())
 		Input.flush_buffered_events()
 		_press(talk, Talk.GIFT)
 		talk._input(stick)
 		if not talk._choices[0].has_focus():
 			_errors.append("A held stick moved on opening.")
 		stick.axis_value = 0.0
-		Input.parse_input_event(stick)
+		Input.parse_input_event(stick.duplicate())
 		Input.flush_buffered_events()
 		Pads.list = pads
 		var ids: Array = []
@@ -201,4 +201,36 @@ func test_long_gifts_and_held_stick() -> String:
 		if not GameState.crop_ids().all(ids.has) or ids.size() != GameState.crop_ids().size():
 			_errors.append("Lost a gift or repeated it.")
 		talk.free()
+		return "\n".join(_errors))
+
+
+func test_choices_stay_in_view() -> String:
+	return await _helper._with_state(func() -> String:
+		var sizes := Sizes.new()
+		for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2520, 1080)]:
+			for scale: float in GameSettings.TEXT_SIZES:
+				var view := SubViewport.new()
+				view.size = size
+				view.size_2d_override = Vector2i(Vector2(size) / scale)
+				view.size_2d_override_stretch = true
+				_helper._tree().root.add_child(view)
+				var talk: ConversationUI = _talk("lin", view)
+				for id: String in GameState.crop_ids():
+					GameState.harvest_bin.append({"crop_id": id, "in_spec": true})
+				for path: Array in [[], [Talk.MORE], [Talk.GIFT], [Talk.SHOW], [Talk.BED]]:
+					talk._path.assign(path)
+					talk._reply = "A long answer. ".repeat(80)
+					talk._refresh()
+					await sizes._frames()
+					var where: String = "%s at %s %s" % [path, scale, size]
+					var outside: String = sizes._outside(talk)
+					if outside != "" or talk._scroll.size.y < 90 or talk._answer.get_theme_font_size(&"font_size") < 24:
+						_errors.append(where + " text or panel: " + outside)
+					for label: Label in talk._rows.find_children("*", "Label", true, false):
+						if label.get_theme_font_size(&"font_size") < 20 or label.get_visible_line_count() < label.get_line_count() or label.size.x > talk._scroll.size.x:
+							_errors.append(where + " clipped " + label.text.left(20))
+					for b: Button in talk._stops:
+						if b.get_theme_font_size(&"font_size") < 22 or b.size.y < maxf(48, b.get_minimum_size().y) or talk._scroll.is_ancestor_of(b) or b.get_global_rect().intersects(talk._scroll.get_global_rect()):
+							_errors.append(where + " lost " + b.text)
+				view.free()
 		return "\n".join(_errors))
