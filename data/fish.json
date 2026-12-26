@@ -23,6 +23,7 @@
     { "id": "cave_pool", "name": "Cave pool", "min_level": 12, "xp_source": "fish_cave_pool", "areas": ["mine_crawl"] },
     { "id": "ice_hole", "name": "Ice hole", "min_level": 22, "xp_source": "fish_ice_hole", "areas": ["ice_crawl"] },
     { "id": "frost_hole", "name": "Frost Flats ice hole", "min_level": 35, "xp_source": "fish_frost_hole", "areas": [] },
+    { "id": "gallery_pool", "name": "Listening pool", "min_level": 8, "xp_source": "fish_gallery_pool", "areas": ["lower_gallery"] },
     { "id": "seep_pool", "name": "Canyon seep", "min_level": 15, "xp_source": "fish_seep_pool", "areas": ["valles_crawl"] },
     { "id": "drill_well", "name": "Drill well", "min_level": 28, "xp_source": "fish_drill_well", "areas": ["polar_crawl"] },
     { "id": "vent_pool", "name": "Warm vent pool", "min_level": 38, "xp_source": "fish_vent_pool", "areas": ["olympus_crawl"] },

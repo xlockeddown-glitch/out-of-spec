@@ -349,7 +349,7 @@ func _at_pool(scene: WalkAreaScene, area: WalkArea) -> String:
 	player.position = at + (Vector3.FORWARD if area.id != VallesCrawl.ID else Vector3.BACK) * 2.0
 	if not str(scene.nearest_target().get("hint", "")).contains(Fishing.spot_name(pool.id)):
 		return "No fishing prompt beside the pool."
-	var basin: MeshInstance3D = scene._deep_pool
+	var basin: MeshInstance3D = scene._ripple_pool
 	if basin == null or basin.mesh.get_surface_count() != 1 or (basin.mesh.get_aabb().end.y > 0.3) != (area.id == OlympusCrawl.ID):
 		return "Wrong pool pieces."
 	for still: bool in [false, true]:

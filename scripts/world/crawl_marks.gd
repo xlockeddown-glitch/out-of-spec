@@ -37,7 +37,7 @@ static func hatch() -> ArrayMesh:
 
 
 static func pool(spot: String = "") -> ArrayMesh:
-	var key: String = spot if spot in Fishing.DEEP_SPOTS else "pool"
+	var key: String = spot if spot in Fishing.LOCAL_POOLS else "pool"
 	if _made.has(key):
 		return _made[key]
 	var blue: Color = WalkAreaScene.POOL_COLOR

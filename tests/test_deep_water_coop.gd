@@ -163,3 +163,24 @@ func test_a_guest_only_hears_deep_seen_from_the_host() -> String:
 			return "The guest never heard of its visit: %s" % [copy.fish_paid]
 		return ""
 	)
+
+
+func test_gallery_host_refuses_without_changing_the_farm() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var limit: float = WalkArea.REACH_M + _host_end.commands.walkers.AREA_SLACK_M
+		_stand_by_pool(farm.local_player_id, LowerGallery.ID)
+		for attempt: Array in [[LowerGallery.ID, 0.0, 7], ["valles_crawl", 0.0, 8], [LowerGallery.ID, limit + 0.01, 8]]:
+			farm.player_skill_xp[who] = {Fishing.SKILL: farm.xp_for_level(attempt[2])}
+			_stand_by_pool(who, attempt[0], attempt[1])
+			var before: Dictionary = farm.farm_to_dict().duplicate(true)
+			var clock: float = GameClock.elapsed_days
+			var answer: Variant = _ask(guest, &"fish_bite", ["gallery_pool"])
+			if not answer is Dictionary or answer.get("ok", true):
+				return "Host accepted a bad gallery cast %s." % [attempt]
+			if attempt[2] == 7 and answer.get("reason") != Fishing.gate_reason("gallery_pool", 7):
+				return "The level gate did not answer."
+			if farm.farm_to_dict() != before or GameClock.elapsed_days != clock or not farm._fish_bites.is_empty() or not farm._fish_last_bite.is_empty():
+				return "A refusal changed the farm, line or clock at %s." % [attempt]
+		return ""
+	)
