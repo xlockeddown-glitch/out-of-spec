@@ -179,6 +179,8 @@ func _play(index: int) -> String:
 	await keys.root.get_tree().process_frame
 	if air.strength != 1 or not air.panel.visible or air._snow.emitting == pad or air.lamps[1].visible:
 		return "Bad white air."
+	if air._rope.visible:
+		return "A rope shows the way before supper."
 	if air._post.get_shader_parameter("outline") != 0:
 		return "Distant outlines gave away the route."
 	if not keys.root.get_visible_rect().encloses(air.panel.get_global_rect()) or scene._hint.get_global_rect().intersects(air.panel.get_global_rect()):
@@ -216,6 +218,8 @@ func _play(index: int) -> String:
 		return "White air trapped the diner."
 	_visit(WhiteWalk.ID)
 	scene._air._process(1)
+	if not scene._air._rope.visible:
+		return "Chet strung no rope."
 	await keys.root.get_tree().physics_frame
 	for i: int in [2, 1, 0]:
 		var mark: Vector2 = WhiteWalk.mark(i)
@@ -232,7 +236,7 @@ func _play(index: int) -> String:
 	scene._process(0)
 	scene.use_nearest()
 	scene._air._process(1)
-	if not QuestEngine.is_done(GameState, Q.ID) or scene._air.panel.visible or not WhiteWalk.air_is_clear(GameState):
+	if not QuestEngine.is_done(GameState, Q.ID) or scene._air.panel.visible or not scene._air._rope.visible or not WhiteWalk.air_is_clear(GameState):
 		return "Never got home."
 	if scene._air._post.get_shader_parameter("outline") != 1:
 		return "Clear weather lost the outlines."

@@ -21,6 +21,7 @@ var scene: WalkAreaScene
 var panel: PanelContainer
 var fog := ShaderMaterial.new()
 var _post: ShaderMaterial
+var _rope: Node3D
 var pan := AudioStreamPlayer3D.new()
 var lamps: Array[MeshInstance3D] = []
 var strength: float = 0
@@ -46,6 +47,7 @@ func build(room: WalkAreaScene) -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.position += Vector2(-16, 16)
 	scene.get_node("UI").add_child(panel)
+	_rope = scene._root.get_node("WhiteWalk/ReturnRope")
 	fog.shader = Shader.new()
 	fog.shader.code = MIST
 	fog.set_shader_parameter("pale", scene._env.background_color)
@@ -84,6 +86,8 @@ func _reset() -> void:
 
 func _process(delta: float) -> void:
 	var row: Dictionary = GameState.side_state[Q.ID]
+	# Chet strings it after supper. Any earlier it leads through the white, and nobody has to count.
+	_rope.visible = row.stage in ["eaten", "home"]
 	var white: bool = not WhiteWalk.air_is_clear(GameState)
 	if not white and strength == 0:
 		panel.hide()
