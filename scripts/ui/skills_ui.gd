@@ -81,6 +81,10 @@ func _ready() -> void:
 	panel.add_child(column)
 	var header := PanelContainer.new()
 	header.theme_type_variation = ScopeTheme.HEADER
+	var plate := theme.get_stylebox(&"panel", ScopeTheme.HEADER).duplicate() as StyleBoxFlat
+	plate.bg_color = ScopeTheme.TERRA_DARK
+	plate.border_color = ScopeTheme.TERRA_DARK.darkened(0.25)
+	header.add_theme_stylebox_override(&"panel", plate)
 	var header_row := HBoxContainer.new()
 	header.add_child(header_row)
 	var title := Label.new()
@@ -129,8 +133,10 @@ func _ready() -> void:
 	_action.hide()
 	_action.pressed.connect(_choose)
 	FieldPanel.says_why(_action)
+	_action.add_theme_color_override(&"font_disabled_color", ScopeTheme.CARD_INK)
 	bottom.add_child(_action)
 	_page = ScopeTheme.button("PATHS")
+	_page.add_theme_stylebox_override(&"focus", _selection_ring())
 	_page.pressed.connect(_flip)
 	bottom.add_child(_page)
 	_close_button = ScopeTheme.button("CLOSE  (%s or %s)" % [Controls.key_label(&"open_skills"), Controls.key_label(&"ui_cancel")], 22)
@@ -291,15 +297,16 @@ func _refresh() -> void:
 	var bright: bool = left > 0
 	_points.text = "Points to spend: %d" % left
 	_points.add_theme_color_override(&"font_color", ScopeTheme.CARD_INK if bright else TEXT)
-	_points.add_theme_stylebox_override(&"normal", ScopeTheme.chip_box(
-		ScopeTheme.ENAMEL_TOP if bright else ScopeTheme.TERRA_DARK,
-		ScopeTheme.ENAMEL_TOP if bright else ScopeTheme.TERRA_DARK))
+	var chip: Color = ScopeTheme.ENAMEL_TOP if bright else ScopeTheme.TERRA_DARK
+	_points.add_theme_stylebox_override(&"normal", ScopeTheme.chip_box(chip, chip))
 	FieldPanel.set_primary(_page, bright and not _paths.visible)
+	if bright and not _paths.visible:
+		_page.add_theme_color_override(&"font_hover_color", TEXT)
 	if _paths.visible:
 		_refresh_paths()
 	if is_inside_tree():
 		var height: float = get_viewport_rect().size.y
-		_scroll.custom_minimum_size.y = minf(roundf(height * SCROLL_SHARE), maxf(100, height - 220))
+		_scroll.custom_minimum_size.y = minf(roundf(height * SCROLL_SHARE), maxf(100, height - 252))
 	_write_card(LAB)
 	# A new level can open something that a second skill's card names too, so then all are read.
 	var every: bool = _shown_player != GameState.local_player_id
@@ -411,6 +418,14 @@ static func total_level_text(farm: Node = GameState, player_id: String = "") -> 
 	return "Total level %s  ·  %s" % [SP811.integer(total), title] if title != "" else "Total level %s" % SP811.integer(total)
 
 
+func _striped_face(edge: Color) -> StyleBoxFlat:
+	var face := ScopeTheme.card_box(edge)
+	face.set_border_width_all(1)
+	face.border_width_left = 8
+	face.content_margin_left = 20
+	return face
+
+
 ## A card of `lines`: the first is the heading, the rest smaller under it. It
 ## takes focus (`focus`) with a ScopeTheme ring, and lets the wheel reach the scroll.
 func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = ScopeTheme.GLASS_LINE) -> PanelContainer:
@@ -418,11 +433,7 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	card.theme_type_variation = ScopeTheme.CARD
 	card.focus_mode = focus
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
-	var face := ScopeTheme.card_box(edge)
-	face.set_border_width_all(1)
-	face.border_width_left = 8
-	face.content_margin_left = 20
-	card.add_theme_stylebox_override(&"panel", face)
+	card.add_theme_stylebox_override(&"panel", _striped_face(edge))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 2)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -440,12 +451,7 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	bar.add_theme_stylebox_override(&"background", ScopeTheme.box(ScopeTheme.GLASS_LINE, Color.TRANSPARENT, 0, 3, 0))
 	bar.add_theme_stylebox_override(&"fill", ScopeTheme.box(edge, Color.TRANSPARENT, 0, 3, 0))
 	box.add_child(bar)
-	var ring := Panel.new()
-	ring.name = &"FocusRing"
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.add_theme_stylebox_override(&"panel", ScopeTheme.focus_box())
-	ring.hide()
-	card.add_child(ring)
+	var ring: Panel = _add_ring(card)
 	card.focus_entered.connect(ring.show)
 	card.focus_exited.connect(ring.hide)
 	return card
@@ -522,6 +528,42 @@ func _flip() -> void:
 		_focus_soon(_steps.values()[0] if paths else _page)
 
 
+## An overlay sits above the ink. Keep the usual ring but leave its centre clear.
+func _selection_ring() -> StyleBoxFlat:
+	var ring := ScopeTheme.focus_box()
+	ring.draw_center = false
+	ring.shadow_size = 0
+	ring.set_expand_margin_all(ScopeTheme.FOCUS_BORDER + 1)
+	return ring
+
+
+func _add_ring(parent: Control) -> Panel:
+	var ring := Panel.new()
+	ring.name = &"FocusRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.add_theme_stylebox_override(&"panel", _selection_ring())
+	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ring.hide()
+	parent.add_child(ring)
+	return ring
+
+
+## The display font has no check mark. Leave it clear of the cost in the top right.
+class HeldMark extends Control:
+	func _init() -> void:
+		name = &"HeldMark"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		offset_left = -30
+		offset_right = -10
+		offset_top = 10
+		offset_bottom = 30
+
+	func _draw() -> void:
+		var points := PackedVector2Array([Vector2(2, 9), Vector2(8, 15), Vector2(18, 3)])
+		draw_polyline(points, ScopeTheme.GLASS_DEEP, 4, true)
+
+
 ## A branch ends at each key's centre. The short lead-in belongs to the first step.
 class PathTrack extends Control:
 	var path: Dictionary
@@ -529,6 +571,7 @@ class PathTrack extends Control:
 	var pin := Control.new()
 	var stitch: StyleBoxFlat
 	var keys: Array[Button] = []
+	var ends := PackedVector2Array()
 	var count: int = 0
 	var pulse: float = 0.0
 
@@ -568,10 +611,17 @@ class PathTrack extends Control:
 	func segment_color(index: int) -> Color:
 		return thread if index < count else ScopeTheme.GLASS_LINE.lerp(thread, 0.24)
 
+	# The row can finish distributing its space after the first draw.
+	func align_keys() -> void:
+		ends.clear()
+		for key: Button in keys:
+			ends.append(Vector2(key.get_rect().get_center().x, 5))
+		queue_redraw()
+
 	func _draw() -> void:
 		var start := Vector2(0, 5)
-		for i: int in keys.size():
-			var end := Vector2(keys[i].get_rect().get_center().x, 5)
+		for i: int in ends.size():
+			var end: Vector2 = ends[i]
 			var ink: Color = segment_color(i)
 			draw_line(start, end, ink, 4)
 			draw_line(end, end + Vector2(0, 13), ink, 4)
@@ -580,7 +630,7 @@ class PathTrack extends Control:
 				var spot := end.lerp(start, pulse)
 				draw_circle(spot, 8, Color(thread, 0.4), true, -1, true)
 				draw_circle(spot, 4, ScopeTheme.INK, true, -1, true)
-			start = end
+			start = end + Vector2(4, 0)
 
 	func flash() -> void:
 		pulse = 1.0
@@ -607,7 +657,7 @@ func _build_paths() -> void:
 		var card := FieldPanel.card(column)
 		var track := PathTrack.new(path)
 		_tracks[path.name] = track
-		var face := ScopeTheme.card_box(track.thread)
+		var face := _striped_face(track.thread)
 		face.bg_color = ScopeTheme.GLASS_DEEP.lerp(track.thread, 0.09)
 		(card.get_parent() as PanelContainer).add_theme_stylebox_override(&"panel", face)
 		var title := FieldPanel.side_by_side(card)
@@ -620,19 +670,15 @@ func _build_paths() -> void:
 		title.add_child(purpose)
 		card.add_child(track)
 		var row := FieldPanel.side_by_side(card)
+		row.sort_children.connect(track.align_keys)
 		for id: String in path.steps:
 			var key := FieldPanel.row_key("", 88)
 			key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			key.add_theme_font_size_override(&"font_size", 16)
+			key.add_child(HeldMark.new())
 			# Keep the ring when focus moves down to Take.
-			var ring := Panel.new()
-			ring.name = &"FocusRing"
-			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ring.add_theme_stylebox_override(&"panel", ScopeTheme.focus_box())
-			ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			ring.hide()
+			_add_ring(key)
 			key.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())
-			key.add_child(ring)
 			key.focus_entered.connect(_select.bind(id))
 			key.pressed.connect(_inspect.bind(id))
 			row.add_child(key)
@@ -664,12 +710,13 @@ func _refresh_paths() -> void:
 		var cost: int = SkillPaths.cost(id)
 		var taken: bool = id in held
 		var available: bool = not taken and SkillPaths.reason(GameState, GameState.local_player_id, id, true) == ""
-		var state: String = "✓ Held" if taken else ("Not held  ·  Ready" if available else "Not held")
+		var state: String = "Held" if taken else ("Ready" if available else "Not held")
 		var key: Button = _steps[id]
-		var words: String = "%d point%s\n%s\n%d %% %s" % [cost, "" if cost == 1 else "s",
+		var words: String = "%d point%s  %s\n%d %% %s" % [cost, "" if cost == 1 else "s",
 			state, absi(int(step[0])), str(step[1]).to_lower()]
 		if key.text != words:
 			key.text = words
+			(key.get_node("HeldMark") as HeldMark).visible = taken
 			_step_face(key, _tracks[SkillPaths.path_for(id).name].thread, taken, available)
 	_refresh_action()
 
