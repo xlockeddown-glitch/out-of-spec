@@ -366,9 +366,11 @@ func test_the_record_goes_in_the_hello() -> String:
 		var big: Dictionary = ProfileScript.no_record().merged({ "quest_points": { FARM_Q: 2 }, "xp_certificates_spent": [FARM_Q] }, true)
 		for i: int in ProfileScript.MOST_PROGRESS:
 			var steps: Array = []
+			var counts: Dictionary = {}
 			for j: int in ProfileScript.MOST_STEPS:
 				steps.append(("%d_" % j).rpad(SessionScript.MAX_TEXT, "x"))
-			big["quests"][("%d_" % i).rpad(SessionScript.MAX_TEXT, "q")] = { "done": false, "steps": steps, "counts": {} }
+				counts[steps[j]] = 1
+			big["quests"][("%d_" % i).rpad(SessionScript.MAX_TEXT, "q")] = { "done": false, "steps": steps, "counts": counts }
 		var card: Dictionary = { "key": KEY, "skills": {} }
 		var small: Dictionary = ProfileScript.no_record().merged({ "quest_points": { FARM_Q: 2 } }, true)
 		var sent: Dictionary = host.hello(card, big)[4]
