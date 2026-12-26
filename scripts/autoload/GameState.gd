@@ -567,8 +567,14 @@ var npc_rounds: Dictionary = {}
 const TALK_REFRESH_MS: int = 5000
 const TALK_TIMEOUT_MS: int = 20000
 const TALK_LIMIT_MS: int = 180000
+# [PLACEHOLDER] The limits hold across screens: a player's time with a person, and everybody's
+# together, only start over after this long with no hold.
+const TALK_LIMIT_ALL_MS: int = 2 * TALK_LIMIT_MS
+const TALK_REST_MS: int = 60000
 var _talks: Dictionary[String, Dictionary] = {}
 var _last_talk: Dictionary[String, int] = {}
+## Host: [person, player] or [person, ""] for everybody -> { "until", "rest" }, in ms.
+var _talk_times: Dictionary[Array, Dictionary] = {}
 var _prompts: Dictionary[String, String] = {}
 ## The iced coffee truck's drive: { "s", "held", "yaw", "clock", "hop_from", "hop_to" }
 ## (CoffeeTruck.step). Only the host changes it (tick_coffee_truck); guests get it in the farm snapshot.
@@ -1592,7 +1598,7 @@ func coffee_order_open() -> bool:
 # The first ticket starts the shift. Its screen alone can stop it, and a
 # repeated request cannot move the deadline. Later tickets use coffee_take_order.
 func coffee_shift(token: int, start: bool, player_id: String) -> Dictionary:
-	var closed: Dictionary = {"ok": false, "reason": CoffeeOrders.say("next_stop")}
+	var closed: Dictionary = {"ok": false, "reason": CoffeeOrders.say("busy")}
 	if FarmCommands.guest or token <= 0 or player_id not in players_present():
 		return closed
 	if not start:
@@ -1605,7 +1611,7 @@ func coffee_shift(token: int, start: bool, player_id: String) -> Dictionary:
 	if not _at_shift(player_id):
 		return {"ok": false, "reason": CoffeeOrders.say("far")}
 	if not CoffeeTruck.shifts_open(coffee_truck_pose().stop, GameClock.elapsed_days):
-		return closed
+		return {"ok": false, "reason": CoffeeOrders.say("next_stop")}
 	var ticket: Dictionary = coffee_take_order(player_id)
 	if ticket.ok:
 		if coffee_truck.is_empty():
@@ -2078,7 +2084,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
-	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
 ]
 
@@ -10367,7 +10373,7 @@ func forget_place(player_id: String) -> void:
 ## A session starting or ending: only this screen's own player is known. A host whose
 ## session ends with the last one on the trip gone sends the rover home.
 func clear_other_places() -> void:
-	_clear_visits()
+	_clear_visits("" if FarmCommands.guest else local_player_id)
 	var mine: Variant = player_places.get(local_player_id)
 	var my_transit: Variant = _in_transit.get(local_player_id)
 	var others: bool = false
@@ -13184,13 +13190,18 @@ func _npc_farm_places() -> Array[Vector2]:
 	return out
 
 
-func _clear_visits() -> void:
+# `keep` is a player whose screen stays open: a host opening or ending a session.
+func _clear_visits(keep: String = "") -> void:
 	for who: String in _coffee_shifts.keys():
-		_coffee_forget(who)
-	_last_shift.clear()
-	_talks.clear()
-	_last_talk.clear()
-	_prompts.clear()
+		if who != keep:
+			_coffee_forget(who)
+	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts]:
+		for who: String in held.keys():
+			if who != keep:
+				held.erase(who)
+	for key: Array in _talk_times.keys():
+		if keep == "" or key[1] not in ["", keep]:
+			_talk_times.erase(key)
 
 
 func _end_visit(who: String) -> void:
@@ -13216,7 +13227,12 @@ func _listener(id: String, who: String) -> Vector2:
 	return Vector2.INF
 
 
-# A prompt changes only at its edges. It uses the usual bystander timer.
+## Whether this screen's player is near enough for `id` to wait for them. A phone call is not.
+func npc_in_reach(id: String) -> bool:
+	return _listener(id, local_player_id).is_finite()
+
+
+# Saying the same prompt again changes nothing: it uses the usual bystander timer.
 func npc_prompt(id: String, player_id: String) -> bool:
 	if FarmCommands.guest:
 		return false
@@ -13235,13 +13251,17 @@ func npc_conversation(id: String, token: int, pulse: int, player_id: String) -> 
 	var talk: Dictionary = _talks.get(player_id, {})
 	var now: int = Time.get_ticks_msec()
 	if pulse == 0:
-		if token <= _last_talk.get(player_id, 0) or not talk.is_empty():
+		# A newer screen takes over from one whose close was lost.
+		if token <= _last_talk.get(player_id, 0):
 			return false
 		var at: Vector2 = _listener(id, player_id)
 		if not at.is_finite():
 			return false
+		var until: int = _talk_until(id, player_id, now)
+		if now >= until:
+			return false
 		_last_talk[player_id] = token
-		talk = {"id": id, "token": token, "until": now + TALK_LIMIT_MS, "at": at}
+		talk = {"id": id, "token": token, "until": until, "at": at}
 		_talks[player_id] = talk
 		if not npc_rounds.has(id):
 			var pose: Dictionary = npc_pose(id)
@@ -13254,12 +13274,30 @@ func npc_conversation(id: String, token: int, pulse: int, player_id: String) -> 
 		return false
 	talk.pulse = pulse
 	talk.expiry = now + TALK_TIMEOUT_MS
+	for key: Array in [[id, player_id], [id, ""]]:
+		_talk_times[key].rest = now + TALK_REST_MS
 	return true
 
 
+# When a hold opened now must end. A new token goes on with the time of the last one.
+func _talk_until(id: String, who: String, now: int) -> int:
+	for key: Array in _talk_times.keys():
+		if now >= _talk_times[key].rest:
+			_talk_times.erase(key)
+	var fresh: int = now + TALK_REST_MS
+	var own: Dictionary = _talk_times.get_or_add([id, who], {"until": now + TALK_LIMIT_MS, "rest": fresh})
+	var everybody: Dictionary = _talk_times.get_or_add([id, ""], {"until": now + TALK_LIMIT_ALL_MS, "rest": fresh})
+	return mini(own.until, everybody.until)
+
+
+# Lasts while the player is in reach, so a rover may still roll to a stop.
 func _still_talking(who: String, talk: Dictionary, now: int) -> bool:
-	var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else CoopWalkers.WALK_SLACK_M
-	return now < talk.expiry and now < talk.until and _listener(talk.id, who).distance_to(talk.at) <= slack
+	if now >= talk.expiry or now >= talk.until:
+		return false
+	var at: Vector2 = _listener(talk.id, who)
+	if at.is_finite():
+		talk.at = at
+	return at.is_finite()
 
 
 func _talk_targets() -> Dictionary:

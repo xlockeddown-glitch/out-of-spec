@@ -29,6 +29,9 @@ const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a buil
 ## Slice 372: how near (x, z) a player stands to Bram or Dr. Lin to talk to them.
 const NPC_TALK_REACH_M: float = NpcRounds.TALK_M
 var _prompt_person: String = ""
+var _prompt_said_at: int = 0
+## A prompt still up is said again this often: the host may have refused or dropped it [PLACEHOLDER].
+const PROMPT_AGAIN_MS: int = 3000
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
 ## This near the dome's door, E on foot answers for the door [PLACEHOLDER].
@@ -2127,6 +2130,14 @@ func _tunnel_open() -> bool:
 	return not _moving and not TunnelRecall.closed(GameClock.elapsed_days) 			and CoopRovers.driver(GameState.rover_here(GameState.local_player_id)) in ["", GameState.local_player_id]
 
 
+func _say_prompt(person: String, now: int) -> void:
+	if person == _prompt_person and (person == "" or now - _prompt_said_at < PROMPT_AGAIN_MS):
+		return
+	_prompt_person = person
+	_prompt_said_at = now
+	FarmCommands.request(&"npc_prompt", [person])
+
+
 ## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
 	# Slice 443: until the first drive the errand is the one thing to do, so nothing asks this
@@ -2136,9 +2147,7 @@ func _update_verb_prompt() -> void:
 	var person: String = verb.get("npc", "") if CoopWalkers.on_foot() else ""
 	if not NpcRounds.has(person):
 		person = ""
-	if person != _prompt_person:
-		_prompt_person = person
-		FarmCommands.request(&"npc_prompt", [person])
+	_say_prompt(person, Time.get_ticks_msec())
 	_point_verb(_verb_prompt, {} if verb.get("verb", "") == VERB_LOOK and _on_errand() else verb, Vector2.ZERO)
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id) if fuel_prompts_shown() else {}
 	_point_verb(_fuel_prompt, event_fuel_target() if fuel_prompts_shown() else {}, Vector2(0.0, 40.0))

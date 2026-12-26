@@ -146,7 +146,7 @@ func test_an_open_screen_survives_dawn_then_says_goodbye() -> String:
 			return "Lin did not open."
 		var screen := holder.get_tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 11.0)
-		screen._opened -= GameState.TALK_REFRESH_MS
+		screen._said_at -= GameState.TALK_REFRESH_MS
 		screen._process(0.1)
 		GameState.tick_npc_rounds(1)
 		if GameState.npc_pose("lin").at != before.at or GameState._talks.get(who, {}).get("pulse") != 1:
@@ -331,34 +331,385 @@ func test_animals_walk_face_first_in_eight_directions() -> String:
 
 
 func _walk_animals(wild: WildAnimals) -> String:
-	const DT: float = 1.0 / 480.0
 	for id: String in GameState.animal_group_ids():
-		var group: Dictionary = wild._groups[id]
-		var entry: Dictionary = group.animals[0]
-		var node: Node3D = entry.node
-		var face: Vector3 = _eyes(node)
-		if face == Vector3.ZERO:
-			return "Cannot locate the eyes of %s." % id
-		for i: int in 8:
-			var direction := Vector2.from_angle(i * TAU / 8)
-			node.position = group.spot_pos
-			var start: Vector3 = node.position
-			entry.target = Vector2(start.x, start.z) + direction
-			node.rotation.y = atan2(direction.x, direction.y)
-			var yaw: float = node.rotation.y
-			for frame: int in 150:
-				wild._process(DT)
-				if absf(angle_difference(yaw, node.rotation.y)) > 0.12:
-					return "%s snapped on frame %d." % [id, frame]
-				yaw = node.rotation.y
-			var travel: Vector3 = node.position - start
-			travel.y = 0
-			if (node.basis * face).dot(travel.normalized()) < 0.999:
-				return "%s faced %s moving %s in direction %d (eyes %s)." % [id, node.basis * face, travel, i, face]
-			entry.target = Vector2(node.position.x, node.position.z)
-			entry.pause_s = 1.0
-			for frame: int in 10:
-				wild._process(DT)
-			if node.rotation.y != yaw:
-				return "%s spun at rest." % id
+		var many: int = wild._groups[id].animals.size()
+		if many < 2:
+			return "%s should be a group." % id
+		for one: int in many:
+			var problem: String = _walk_animal(wild, id, one)
+			if problem != "":
+				return "Animal %d: %s" % [one, problem]
 	return ""
+
+
+func _walk_animal(wild: WildAnimals, id: String, one: int) -> String:
+	const DT: float = 1.0 / 480.0
+	var group: Dictionary = wild._groups[id]
+	var entry: Dictionary = group.animals[one]
+	var node: Node3D = entry.node
+	var face: Vector3 = _eyes(node)
+	if face == Vector3.ZERO:
+		return "Cannot locate the eyes of %s." % id
+	for i: int in 8:
+		var direction := Vector2.from_angle(i * TAU / 8)
+		node.position = group.spot_pos
+		var start: Vector3 = node.position
+		entry.target = Vector2(start.x, start.z) + direction
+		node.rotation.y = atan2(direction.x, direction.y)
+		var yaw: float = node.rotation.y
+		for frame: int in 150:
+			wild._process(DT)
+			if absf(angle_difference(yaw, node.rotation.y)) > 0.12:
+				return "%s snapped on frame %d." % [id, frame]
+			yaw = node.rotation.y
+		var travel: Vector3 = node.position - start
+		travel.y = 0
+		if (node.basis * face).dot(travel.normalized()) < 0.999:
+			return "%s faced %s moving %s in direction %d (eyes %s)." % [id, node.basis * face, travel, i, face]
+		entry.target = Vector2(node.position.x, node.position.z)
+		entry.pause_s = 1.0
+		for frame: int in 10:
+			wild._process(DT)
+		if node.rotation.y != yaw:
+			return "%s spun at rest." % id
+	return ""
+
+
+func test_a_rover_rolling_to_a_stop_keeps_the_talk() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		for who: String in [HOST, guest.commands.state.local_player_id]:
+			var pose: Dictionary = _meet(farm, who, "bram", 8.4, false)
+			var rover: String = farm.rover_for(who)
+			if _tell(guest, who, &"npc_conversation", ["bram", 1, 0]) != true:
+				return "No hold for %s in a rover." % who
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(10, 9.0)
+			var slack: float = 0.0 if who == HOST else CoopWalkers.AREA_SLACK_M
+			var pulse: int = 0
+			for way: Vector2 in [Vector2(1.3, 0.3), Vector2(1.7, 0.9), Vector2(NpcRounds.TALK_M + slack - 0.1, 0)]:
+				farm.rover_transforms[rover].origin = Vector3(pose.at.x + way.x, 0, pose.at.y + way.y)
+				farm.tick_npc_rounds(1.0)
+				pulse += 1
+				if _tell(guest, who, &"npc_conversation", ["bram", 1, pulse]) != true or farm.npc_pose("bram").at != pose.at:
+					return "The rolling rover of %s lost the talk at %s." % [who, way]
+				if absf(angle_difference(farm.npc_pose("bram").yaw, atan2(way.x, way.y))) > 0.001:
+					return "Bram should look at the rover of %s." % who
+			farm.rover_transforms[rover].origin.x = pose.at.x + NpcRounds.TALK_M + slack + 0.1
+			farm.tick_npc_rounds(0.1)
+			if not farm._talks.is_empty():
+				return "%s drove away and kept Bram." % who
+		return "")
+
+
+# As if `ms` had gone by for every hold and limit.
+func _pass_ms(farm: Node, ms: int) -> void:
+	for talk: Dictionary in farm._talks.values():
+		talk.until -= ms
+		talk.expiry -= ms
+	for time: Dictionary in farm._talk_times.values():
+		time.until -= ms
+		time.rest -= ms
+
+
+func test_new_tokens_never_pin_a_person() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		for crowd: Array in [[gid], [HOST, gid]]:
+			_meet(farm, gid, "bram", 8.4)
+			farm._clear_visits()
+			for who: String in crowd:
+				_walk(who, farm.npc_pose("bram").at + Vector2.RIGHT)
+			var limit: int = farm.TALK_LIMIT_MS if crowd.size() == 1 else farm.TALK_LIMIT_ALL_MS
+			var held_ms: int = 0
+			var free_ms: int = 0
+			var rested: bool = false
+			for step: int in 240:
+				# A changed client asks with a new token each time. It leaves and joins, too.
+				# Two of them take turns: the next starts as the first one's time runs out.
+				var who: String = crowd[floori(step / 37.0) % crowd.size()]
+				farm.npc_conversation("bram", step + 1, 0, who)
+				if step % 7 == 0:
+					farm._last_talk.erase(who)
+				farm._talk_targets()
+				if farm._talks.is_empty():
+					free_ms += 5000
+				else:
+					# The short gap between two callers is no rest.
+					if free_ms >= farm.TALK_REST_MS - 10000:
+						rested = true
+						held_ms = 0
+					free_ms = 0
+					held_ms += 5000
+					if held_ms > limit + 5000:
+						return "%d callers pinned Bram for %d ms." % [crowd.size(), held_ms]
+				_pass_ms(farm, 5000)
+			if not rested:
+				return "%d callers never got him back." % crowd.size()
+		return "")
+
+
+func test_a_newer_screen_takes_over_but_not_the_limit() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		_meet(farm, gid, "bram", 8.4)
+		if not farm.npc_conversation("bram", 5, 0, gid):
+			return "No hold."
+		var until: int = farm._talks[gid].until
+		if not farm.npc_conversation("bram", 6, 0, gid) or farm._talks[gid].until != until:
+			return "A new screen should go on with the same limit."
+		if farm.npc_conversation("bram", 5, 1, gid) or farm.npc_conversation("bram", 5, -1, gid) or farm._talks[gid].token != 6:
+			return "The old screen still had a say."
+		return "")
+
+
+func test_a_session_keeps_only_the_hosts_own_visit() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		_at_hatch(farm, gid)
+		for who: String in [HOST, gid]:
+			if not farm.coffee_shift(1, true, who).ok:
+				return "No shift for %s." % who
+		farm.clear_other_places()
+		if farm._coffee_shifts.keys() != [HOST] or farm._coffee_tickets.size() != 1 or not farm.coffee_order_open():
+			return "Only the host's shift and ticket should be left: %s" % [farm._coffee_shifts]
+		_meet(farm, HOST, "bram", 8.4)
+		var at: Vector2 = farm.npc_pose("bram").at
+		farm.player_places[gid] = [ZonePresence.FARM, 0]
+		_walk(gid, at + Vector2.LEFT)
+		for who: String in [HOST, gid]:
+			if not farm.npc_conversation("bram", 1, 0, who) or not farm.npc_prompt("bram", who):
+				return "No hold for %s." % who
+		farm.clear_other_places()
+		if farm._talks.keys() != [HOST] or farm._prompts.keys() != [HOST] or not farm.npc_conversation("bram", 1, 1, HOST):
+			return "Only the host's talk should be left: %s" % [farm._talks]
+		farm.farm_loaded.emit()
+		return "" if farm._talks.is_empty() and farm._talk_times.is_empty() else "A loaded farm kept a talk.")
+
+
+func test_a_repeated_shift_is_not_the_next_stop() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		_at_hatch(farm, gid)
+		if not farm.coffee_shift(3, true, gid).ok:
+			return "No shift."
+		for token: int in [3, 4]:
+			if farm.coffee_shift(token, true, gid).reason != CoffeeOrders.say("busy"):
+				return "Token %d with an open shift got the wrong words." % token
+		farm.coffee_shift(3, false, gid)
+		if farm.coffee_shift(3, true, gid).reason != CoffeeOrders.say("busy"):
+			return "A repeated request got the wrong words."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 9.0 + 1.0 / 60.0)
+		farm.coffee_truck.clock = GameClock.elapsed_days
+		return "" if farm.coffee_shift(4, true, gid).reason == CoffeeOrders.say("next_stop") else "A late arrival should hear about the next stop.")
+
+
+func test_a_prompt_said_again_is_no_longer_wait() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		var pose: Dictionary = _meet(farm, gid, "bram", 8.4)
+		_walk(gid, pose.at + Vector2.RIGHT * 2.4)
+		farm.tick_npc_rounds(0.01)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(10, 9.0)
+		for step: int in 33:
+			farm.npc_prompt("bram", gid)
+			farm.tick_npc_rounds(0.3)
+		if farm.npc_pose("bram").at != pose.at:
+			return "Bram left the prompt early."
+		for step: int in 3:
+			farm.npc_prompt("bram", gid)
+			farm.tick_npc_rounds(0.3)
+		return "" if farm.npc_pose("bram").at != pose.at else "Repeating the prompt kept Bram longer.")
+
+
+func test_the_prompt_is_sent_again_now_and_then() -> String:
+	var main := preload("res://scripts/main_farm.gd").new()
+	var held_guest: bool = FarmCommands.guest
+	var held_remote: Callable = FarmCommands.remote
+	var sent: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, args: Array) -> bool:
+		sent.append(args[0])
+		return false
+	for ms: int in range(0, 9001, 20):
+		main._say_prompt("bram", 5000 + ms)
+	for ms: int in range(0, 9001, 20):
+		main._say_prompt("", 15000 + ms)
+	FarmCommands.guest = held_guest
+	FarmCommands.remote = held_remote
+	main.free()
+	return "" if sent == ["bram", "bram", "bram", "bram", ""] else "Sent in 9 s and after: %s" % [sent]
+
+
+# Opens a talk beside `id` and gives the screen to `body`, all put back after.
+func _with_screen(id: String, body: Callable) -> String:
+	var state := preload("res://tests/test_planboard_kestrel_ui.gd").new()
+	return await state._with_state(func() -> String:
+		var tree := Engine.get_main_loop() as SceneTree
+		var who: String = GameState.local_player_id
+		var before: Dictionary = CoopWalkers.out.duplicate(true)
+		var remote: Callable = FarmCommands.remote
+		GameState._clear_visits()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(10, {"lin": 5.9, "bram": 8.4, "kestrel": 21.4}[id])
+		GameState.npc_rounds.clear()
+		GameState.tick_npc_rounds(0.01)
+		var pose: Dictionary = GameState.npc_pose(id)
+		GameState.player_places[who] = [pose.zone, 0]
+		CoopWalkers.out.erase(who)
+		if pose.zone == ZonePresence.FARM:
+			CoopWalkers.out[who] = [pose.at.x + 1.0, 0.0, pose.at.y, 0.0, 0.0]
+		var holder := Node.new()
+		tree.root.add_child(holder)
+		var problem: String = await body.call(holder, pose)
+		var screen: Node = tree.get_first_node_in_group(ConversationUI.GROUP)
+		if screen != null:
+			screen.free()
+		holder.free()
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		CoopWalkers.out.assign(before)
+		GameState._clear_visits()
+		return problem)
+
+
+func _open(holder: Node, id: String) -> ConversationUI:
+	ConversationUI.open_for(holder, id)
+	return holder.get_tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+
+
+func _words(node: Node) -> String:
+	var out: String = ""
+	for label: Node in node.find_children("*", "Label", true, false):
+		if not label.is_queued_for_deletion():
+			out += (label as Label).text.replace("\u00a0", " ") + "\n"
+	return out
+
+
+# Moves the screen's own clocks on and lets it look at them.
+func _screen_ms(screen: ConversationUI, ms: int) -> void:
+	screen._said_at -= ms
+	screen._opened -= ms
+	if screen._again_at != 0:
+		screen._again_at -= ms
+	screen._process(0.01)
+
+
+func _said_goodbye(screen: ConversationUI) -> bool:
+	var words: String = _words(screen)
+	return screen._left_dome and screen._stops == [screen._close_button] and words.contains(ConversationUI.TIME_UP_LINE) \
+			and not words.contains("farm")
+
+
+func test_the_host_screen_gets_a_dropped_hold_back() -> String:
+	return await _with_screen("bram", func(holder: Node, pose: Dictionary) -> String:
+		var who: String = GameState.local_player_id
+		var screen: ConversationUI = _open(holder, "bram")
+		if screen == null or not GameState._talks.has(who):
+			return "No hold."
+		var token: int = screen._token
+		var until: int = GameState._talks[who].until
+		GameState._talks.erase(who)
+		_screen_ms(screen, GameState.TALK_REFRESH_MS)
+		if GameState._talks.has(who) or screen._left_dome:
+			return "A lost hold should wait a moment before the next try."
+		_screen_ms(screen, ConversationUI.HOLD_RETRY_MS)
+		if GameState._talks.get(who, {}).get("token", 0) <= token or GameState._talks[who].until != until:
+			return "The screen should hold Bram again, with no new limit."
+		# The time with him is spent: a few more tries, then goodbye.
+		GameState._talks.erase(who)
+		for time: Dictionary in GameState._talk_times.values():
+			time.until = 0
+		_screen_ms(screen, GameState.TALK_REFRESH_MS)
+		for go: int in ConversationUI.HOLD_TRIES:
+			if screen._left_dome:
+				return "Gave up after %d tries." % go
+			_screen_ms(screen, ConversationUI.HOLD_RETRY_MS)
+		if not _said_goodbye(screen):
+			return "No goodbye: %s" % _words(screen)
+		screen.free()
+		# He is gone: no more tries.
+		GameState._clear_visits()
+		screen = _open(holder, "bram")
+		CoopWalkers.out[who][0] = pose.at.x + 30.0
+		_screen_ms(screen, GameState.TALK_REFRESH_MS)
+		if not _said_goodbye(screen) or not GameState._talks.is_empty():
+			return "The talk should end when Bram is out of reach."
+		screen.free()
+		# On the phone nobody is held and nobody runs out of time.
+		screen = _open(holder, "bram")
+		_screen_ms(screen, GameState.TALK_LIMIT_MS)
+		return "" if not screen._left_dome and GameState._talks.is_empty() else "A phone call ran out of time.")
+
+
+func test_a_guest_screen_asks_again_but_not_for_ever() -> String:
+	return await _with_screen("bram", func(holder: Node, _pose: Dictionary) -> String:
+		var asked: Array = []
+		var answers: Array = [false, true, false, true]
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			if action != &"npc_conversation":
+				return ""
+			asked.append(args)
+			await holder.get_tree().process_frame
+			return true if args[2] == -1 else answers.pop_front() if not answers.is_empty() else false
+		var screen: ConversationUI = _open(holder, "bram")
+		var tree: SceneTree = holder.get_tree()
+		for wait: int in [0, ConversationUI.HOLD_RETRY_MS, GameState.TALK_REFRESH_MS, ConversationUI.HOLD_RETRY_MS]:
+			_screen_ms(screen, wait)
+			await tree.process_frame
+			await tree.process_frame
+		var pulses: Array = asked.map(func(args: Array) -> int: return args[2])
+		if pulses != [0, 0, 1, 0] or not (asked[0][1] < asked[1][1] and asked[1][1] == asked[2][1] and asked[2][1] < asked[3][1]):
+			return "Refused, held, dropped, held should be four questions: %s" % [asked]
+		if screen._left_dome or not screen._held or screen._again_at != 0:
+			return "The guest's talk should go on."
+		for go: int in 12:
+			_screen_ms(screen, GameState.TALK_REFRESH_MS)
+			await tree.process_frame
+			await tree.process_frame
+		pulses = asked.map(func(args: Array) -> int: return args[2])
+		if pulses != [0, 0, 1, 0, 1, 0, 0, 0, -1] or not _said_goodbye(screen):
+			return "Three tries, a close and a goodbye: %s %s" % [pulses, _words(screen)]
+		return "")
+
+
+func test_the_limit_has_words_for_everybody() -> String:
+	for id: String in ["bram", "kestrel", "lin"]:
+		var problem: String = await _with_screen(id, func(holder: Node, _pose: Dictionary) -> String:
+			var screen: ConversationUI = _open(holder, id)
+			if screen == null or GameState._talks.is_empty():
+				return "No hold on %s." % id
+			screen._picking_gift = id == "bram"
+			screen._reply = ""
+			screen._busy = true
+			_screen_ms(screen, GameState.TALK_LIMIT_MS)
+			if screen._left_dome or not GameState._talks.is_empty():
+				return "The limit frees %s at once, but an answer on its way comes first." % id
+			screen._busy = false
+			screen._process(0.01)
+			if not _said_goodbye(screen):
+				return "%s: %s" % [id, _words(screen)]
+			if _words(screen).contains(ConversationUI.GIFT_KEPT_LINE) != (id == "bram") or screen._picking_gift:
+				return "Only an open gift list needs a word about the gift (%s)." % id
+			return "")
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_lin_still_walks_out_on_a_lost_talk() -> String:
+	return await _with_screen("lin", func(holder: Node, _pose: Dictionary) -> String:
+		var screen: ConversationUI = _open(holder, "lin")
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(10, 11.0)
+		GameState.tick_npc_rounds(5.0)
+		if GameState.npc_pose("lin").zone != ZonePresence.DOME:
+			return "Lin should stay for the talk."
+		GameState._talks.clear()
+		for second: int in 120:
+			GameState.tick_npc_rounds(1.0)
+			if GameState.npc_pose("lin").zone != ZonePresence.DOME:
+				break
+		if GameState.npc_pose("lin").zone != ZonePresence.DOME:
+			screen._process(0.01)
+			if screen._left_dome and _words(screen).contains(screen.leaving_line()) and not _words(screen).contains(ConversationUI.TIME_UP_LINE):
+				return ""
+			return "Lin left without her own words: %s" % _words(screen)
+		return "The new hour never moved Lin.")

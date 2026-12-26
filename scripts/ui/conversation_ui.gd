@@ -43,11 +43,25 @@ var _closing: bool = false
 var _token: int = 0
 var _pulse: int = 0
 var _opened: int = 0
-## Opened face to face with Dr. Lin in the dome, and whether she has left since.
+## When the last word about the hold went out, and when to ask for a lost one again (0: it is not lost).
+var _said_at: int = 0
+var _again_at: int = 0
+var _tries: int = 0
+var _held: bool = false
+## The hold is over for good, and the talk with it once nothing is on its way.
+var _over: bool = false
+var _time_up: bool = false
+## Opened face to face with Dr. Lin in the dome, and whether the talk has ended (she left, or time is up).
 var _face_in_dome: bool = false
 var _left_dome: bool = false
 var _note_was_open: bool = false
 
+# [PLACEHOLDER] How often a refused or lost hold is asked for again before the goodbye.
+const HOLD_TRIES: int = 3
+const HOLD_RETRY_MS: int = 1000
+## Anybody's goodbye, wherever they stand. [PLACEHOLDER] wording.
+const TIME_UP_LINE: String = "I should get going. Good talking with you!"
+const GIFT_KEPT_LINE: String = "You still have your gift."
 const LEAVING_FALLBACK: String = "I have to get back up to the farm. We can finish this later."
 
 
@@ -135,9 +149,8 @@ func _ready() -> void:
 	_fit()
 	if NpcRounds.has(npc_id):
 		_opened = Time.get_ticks_msec()
-		_token = Time.get_ticks_usec()
 		CoopSession.lost.connect(close)
-		FarmCommands.request(&"npc_conversation", [npc_id, _token, 0])
+		_open_hold()
 	_begin_talk()
 
 
@@ -146,6 +159,41 @@ func _fit() -> void:
 	var panel_size := Vector2(minf(760.0, extent.x - 24.0), minf(690.0, extent.y - 24.0))
 	_panel.size = panel_size
 	_panel.position = (extent - panel_size) * 0.5
+
+
+func _open_hold() -> void:
+	_token = maxi(Time.get_ticks_usec(), _token + 1)
+	_pulse = 0
+	_ask_hold()
+
+
+## Opens or refreshes the hold, and sees to a no.
+func _ask_hold() -> void:
+	var token: int = _token
+	var pulse: int = _pulse
+	_said_at = Time.get_ticks_msec()
+	_again_at = 0
+	var kept: bool = await FarmCommands.request(&"npc_conversation", [npc_id, token, pulse])
+	if _closing or not is_inside_tree() or token != _token or pulse != _pulse:
+		return  # An answer to an older question.
+	if kept:
+		_held = true
+		_tries = 0
+	elif not GameState.npc_in_reach(npc_id):
+		if _held:
+			_end_hold()
+		else:
+			_token = 0  # A phone call holds nobody up.
+	elif _tries >= HOLD_TRIES:
+		_end_hold()
+	else:
+		_tries += 1
+		_again_at = Time.get_ticks_msec() + HOLD_RETRY_MS
+
+
+func _end_hold() -> void:
+	_over = true
+	_release()
 
 
 func _release() -> void:
@@ -182,17 +230,18 @@ func _process(_delta: float) -> void:
 		_note_was_open = false
 		_refocus()
 	if _token != 0:
-		var age: int = Time.get_ticks_msec() - _opened
-		if age >= GameState.TALK_LIMIT_MS:
-			_release()
-			_left_dome = true
-			_refresh()
-		elif age >= (_pulse + 1) * GameState.TALK_REFRESH_MS:
+		var now: int = Time.get_ticks_msec()
+		if now - _opened >= GameState.TALK_LIMIT_MS:
+			_end_hold()
+		elif _again_at != 0:
+			if now >= _again_at:
+				_open_hold()
+		elif now - _said_at >= GameState.TALK_REFRESH_MS:
 			_pulse += 1
-			FarmCommands.request(&"npc_conversation", [npc_id, _token, _pulse])
+			_ask_hold()
 	if npc_id == "kestrel" and not GameState.kestrel_present():
 		close()
-	elif _has_left():
+	elif _has_left() or (_over and not _left_dome and not _busy):
 		_refresh()
 	elif _picking_show and not _busy and GameState.npc_reach_problem(npc_id, GameState.local_player_id) != "":
 		close()
@@ -389,12 +438,19 @@ func _refresh() -> void:
 	_drawn_day = day
 	# She has left the dome: the talk ends with her line, and stays ended.
 	_left_dome = _left_dome or _has_left()
+	if _over and not _left_dome and not _busy:
+		_time_up = true
+		_left_dome = true
 	if _left_dome:
 		_release()
 		_picking_show = false
+		if _picking_gift:
+			_picking_gift = false
+			if _reply == "":
+				_reply = GIFT_KEPT_LINE
 		_label(_character["name"], SkillsUI.TEAL, 32)
 		_label(_reply, SkillsUI.TEXT, 22)
-		_label(leaving_line(), SkillsUI.TEXT, 24)
+		_label(TIME_UP_LINE if _time_up else leaving_line(), SkillsUI.TEXT, 24)
 		_stops.append(_close_button)
 		for button: Button in _stops:
 			button.disabled = false
@@ -624,7 +680,7 @@ func _act(ask: Callable, reply: String) -> void:
 	if _busy or _closing:
 		return
 	# A press can arrive before the first frame of the new day.
-	if _picking_show and (_drawn_day != GameClock.get_day_index() or _has_left()):
+	if _over or (_picking_show and (_drawn_day != GameClock.get_day_index() or _has_left())):
 		_refresh()
 		return
 	_reading = false
