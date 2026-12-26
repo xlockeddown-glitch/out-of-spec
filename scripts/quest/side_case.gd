@@ -20,6 +20,7 @@ const RULES: Dictionary = {
 	"a_small_cloud": preload("res://scripts/quest/yard_quests.gd"),
 	"seven_watches": preload("res://scripts/quest/watches_quest.gd"),
 	"colder_said_the_robot": preload("res://scripts/quest/gallery_quests.gd"),
+	"nana_says_its_in_tune": preload("res://scripts/quest/tune_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
