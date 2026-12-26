@@ -346,8 +346,6 @@ func test_repeat_and_budget() -> String:
 				else:
 					LowerGalleryRoom._scenery = null
 				var scene: WalkAreaScene = yard._scene(id)
-				# The dust turns a little with every drawn frame, and frames depend on the load.
-				scene._root.propagate_call("set_process", [false])
 				# Let the cave ledges take their deferred paint before freeing the room.
 				await yard._physics()
 				var triangles: int = 0
@@ -357,7 +355,8 @@ func test_repeat_and_budget() -> String:
 					@warning_ignore("integer_division")
 					triangles += part.mesh.get_faces().size() / 3
 					draws += part.mesh.get_surface_count()
-					if part.name in ["Solid", "Panes"]:
+					# Only the kept scenery has an owner. The dust in the sunbeam moves with the game clock.
+					if part.owner != null and part.name in ["Solid", "Panes"]:
 						surfaces.append([JoinedParts._from(scene._root, part), part.mesh.surface_get_arrays(0)])
 				scene.free()
 				if triangles > 60000:
