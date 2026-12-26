@@ -544,7 +544,7 @@ func _has_story(id: String) -> bool:
 	var who := GameState.local_player_id
 	if HullabalooCase.conversation(state).speaker == id:
 		return true
-	if HullabalooCase.stage(state) != "shelved" and HullabalooCase.talk_line(state, id) != "":
+	if HullabalooCase.stage(state) not in ["", "shelved"] and HullabalooCase.talk_line(state, id) != "":
 		return true
 	if LoudCase.open(GameState) and (LoudCase.talk_line(state, id) != "" or (id == Hullabaloo.OTTO and LoudCase.stage(state) == "")):
 		return true
