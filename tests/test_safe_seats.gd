@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://tests/coop_net.gd"
 
 const Passenger := preload("res://scripts/walker/tractor_passenger.gd")
 const Walkers := preload("res://scripts/autoload/CoopWalkers.gd")
@@ -6,29 +6,37 @@ const CREW: Array[String] = ["player_1", "player_2", "player_3", "player_4"]
 
 
 func test_crew_keeps_places_on_every_screen() -> String:
+	var server: Node = _host()
 	var host: Node = Walkers.new()
-	var late: Node = Walkers.new()
-	var before: Array[String] = CoopSession.players
-	CoopSession.players = CREW.duplicate()
-	var problem: String = ""
-	for screen: Node in [host, late]:
-		screen.farm = GameState
-		screen.session = CoopSession
-	for who: String in CREW.slice(1):
-		host.riding[who] = GameState.ROVER
+	host.start(server, server.commands.state, null)
+	_guest(server)
+	_guest(server)
+	host.riding = {CREW[1]: GameState.ROVER, CREW[2]: GameState.ROVER}
 	var second: int = host.seat_index(CREW[2])
+	# Subscribe before joining so the guest sees the initial crew message.
+	var client: Node = _session()
+	var late: Node = Walkers.new()
+	late.start(client, client.commands.state, null)
+	client.join(LOCAL, server.port())
+	var problem: String = ""
+	if not _until(func() -> bool: return late.riding == host.riding):
+		problem = "Late guest missed the crew."
+	host.riding[CREW[3]] = GameState.ROVER
+	host._broadcast_crew()
 	var third: int = host.seat_index(CREW[3])
+	if not _until(func() -> bool: return late.riding == host.riding):
+		problem = "Missing the third passenger."
 	if second == third or host.seat_index(CREW[1]) in [second, third]:
 		problem = "Two riders share one seat."
-	host.riding.erase(CREW[1])
-	late.riding = {CREW[3]: GameState.ROVER, CREW[2]: GameState.ROVER}
+	host.leave_riding(CREW[1])
+	if not _until(func() -> bool: return late.riding == host.riding):
+		problem = "Guest missed the first hop off."
 	for screen: Node in [host, late]:
 		if screen.seat_index(CREW[2]) != second or screen.seat_index(CREW[3]) != third:
 			problem = "The first hop off moved a friend or the late guest disagreed."
-	CoopSession.players = before
 	host.free()
 	late.free()
-	return problem
+	return _finish(problem)
 
 
 func test_seat_lifetime_and_triangle_budget() -> String:
@@ -245,4 +253,54 @@ func test_turn_and_bump_rest_when_paused_or_reduced() -> String:
 	stage.free()
 	GameSettings.set_reduced_effects(reduced)
 	GameClock.paused = paused
+	return problem
+
+
+func test_board_and_land_beside_each_seat() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var stage := Node3D.new()
+	tree.root.add_child(stage)
+	var before: Array[String] = CoopSession.players
+	var local: String = GameState.local_player_id
+	CoopSession.players = CREW.duplicate()
+	var walkers: FarmWalkers = _stage(stage)
+	var rover: RoverController = walkers.rover
+	rover.rotation.y = 0.7
+	await tree.physics_frame
+	await tree.physics_frame
+	var problem: String = ""
+	for who: String in CREW.slice(1):
+		GameState.local_player_id = who
+		CoopWalkers.stand(who, rover.global_position + Vector3.LEFT * 3.0)
+		walkers._physics_process(0.016)
+		CoopWalkers.went_riding(rover.rover_id)
+		walkers._physics_process(0.016)
+		var rider: Passenger = walkers._riders[who]
+		var spot: Vector3 = walkers.clear_spot(rover)
+		var side: Vector3 = rover.to_local(spot)
+		var seat: Vector3 = CoopWalkers.seat_offset(CoopWalkers.seat_index(who))
+		if not spot.is_finite() or not is_equal_approx(spot.y, Terrain.height(Vector2(spot.x, spot.z), GameState.dug)):
+			problem = "No ground beside the step."
+		elif side.dot(Vector3(signf(seat.x), 0, 1 if seat.x == 0 else 0)) < 2.0:
+			problem = "Wrong side of tractor."
+		elif rider.visible or rider._standing == null or not rider._standing.global_position.is_equal_approx(spot):
+			problem = "Boarding missed the ground beside the seat."
+		CoopWalkers.out[CREW[0]] = [spot.x, spot.y, spot.z, 0.0, 0.0]
+		if walkers.clear_spot(rover).distance_to(spot) < Walker.RADIUS_M:
+			problem = "The occupied spot won."
+		CoopWalkers.out.erase(CREW[0])
+		rider._process(0.2)
+		if not rider.visible or rider._standing != null or _contacts(rider) != "":
+			problem = "The first seated frame must already be supported."
+		CoopWalkers.went_hopped_off(spot.x, spot.z)
+		walkers._physics_process(0.016)
+		walkers._process(0.016)
+		if not walkers._own.global_position.is_equal_approx(spot):
+			problem = "Landed away from the step."
+		CoopWalkers.went_in()
+		walkers._physics_process(0.016)
+	stage.free()
+	GameState.local_player_id = local
+	CoopSession.players = before
+	CoopWalkers.forget()
 	return problem

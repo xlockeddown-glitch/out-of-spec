@@ -641,12 +641,10 @@ func drop_passengers(rover_id: String = "", now: int = Time.get_ticks_msec()) ->
 	if victims.is_empty():
 		return victims
 	victims.sort()
-	var slot_by_rover: Dictionary = {}
 	for p: String in victims:
 		var rid: String = str(riding[p])
+		var slot: int = seat_index(p)
 		riding.erase(p)
-		var slot: int = int(slot_by_rover.get(rid, 0))
-		slot_by_rover[rid] = slot + 1
 		var at: Vector3 = _clear_side_spot(rid, slot)
 		out[p] = [at.x, at.y, at.z, 0.0, 0.0]
 		_heard_at[p] = now
@@ -824,12 +822,10 @@ func _on_rover_place() -> void:
 		for pid: String in away_riders:
 			dropped.append(pid)
 		dropped.sort()
-		var slot_by_rover: Dictionary = {}
 		for pid: String in dropped:
 			var rid: String = str(away_riders[pid])
+			var slot: int = seat_index(pid)
 			riding.erase(pid)
-			var slot: int = int(slot_by_rover.get(rid, 0))
-			slot_by_rover[rid] = slot + 1
 			var at: Vector3 = _clear_side_spot(rid, slot)
 			out[pid] = [at.x, at.y, at.z, 0.0, 0.0]
 			_heard_at[pid] = now
@@ -844,7 +840,7 @@ func _on_rover_place() -> void:
 func stand_host_for_tractor() -> void:
 	if not _tractor_job_open() or is_out(GameState.HOST_PLAYER_ID) or farm.place_of(GameState.HOST_PLAYER_ID) in WALK_ZONES:
 		return
-	stand(GameState.HOST_PLAYER_ID, _clear_side_spot(GameState.ROVER, 0))
+	stand(GameState.HOST_PLAYER_ID, _clear_side_spot(GameState.ROVER, -1))
 
 
 ## Host: the tractor job is unfinished and the host rover is at the farm.
@@ -1495,7 +1491,7 @@ func _clear_side_spot(rover_id: String, slot: int) -> Vector3:
 	elif farm != null and farm.rover_transforms.has(rover_id):
 		t = farm.parked_rover_transform(rover_id)
 	var yaw: float = t.basis.get_euler().y
-	for offset: Vector3 in FarmWalkers.spots_for(slot):
+	for offset: Vector3 in FarmWalkers.seat_spots(slot) if slot >= 0 else FarmWalkers.spots_for(0):
 		var at: Vector3 = t.origin + offset.rotated(Vector3.UP, yaw)
 		if _on_land(at):
 			at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)

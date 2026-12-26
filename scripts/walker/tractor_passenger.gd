@@ -14,6 +14,8 @@ var _last_height: float = INF
 var _spring: float = 0.0
 var _lean: float = 0.0
 var _turn: float = 0.0
+var _standing: WalkerModel
+var _boarding_s: float = 0.0
 
 
 func _init() -> void:
@@ -85,9 +87,41 @@ func _wear_cute(slot: StringName, part_id: StringName) -> void:
 			wader.transform = shoe.transform.translated_local(Vector3(0, 0.34, 0.04))
 
 
+## Use the previous walker for one short step beside the tractor. A late
+## join sees the seated pose straight away. No interpolation through air.
+func board(last: WalkerModel, at: Vector3, middle: Vector3) -> void:
+	if not at.is_finite():
+		last.hide()
+		last.queue_free()
+		return
+	_standing = last
+	if last.get_parent() != get_parent():
+		last.reparent(get_parent())
+	last.speed_mps = 0.0
+	last.global_position = at
+	last.look_at(Vector3(middle.x, at.y, middle.z))
+	last.reset_physics_interpolation()
+	_boarding_s = 0.12
+	hide()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_standing):
+		_standing.queue_free()
+
+
 func _process(delta: float) -> void:
 	if GameClock.paused or get_tree().paused:
 		return
+	if _standing != null:
+		_boarding_s -= delta
+		if _boarding_s > 0.0:
+			return
+		_standing.hide()
+		_standing.queue_free()
+		_standing = null
+		reset_physics_interpolation()
+		show()
 	var height: float = global_position.y
 	if GameSettings.reduced_effects() or not is_finite(_last_height):
 		_lean = 0.0
