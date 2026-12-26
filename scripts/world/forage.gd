@@ -4,6 +4,9 @@ extends RefCounted
 
 const REACH_M: float = 3.5
 const RADIUS_M: float = 0.65
+# One row of cell centers between -77 and 77 meters, and 18 rows from 81 to 115.
+const WIDTH: int = 78
+const BAND: int = 18
 const KINDS: Dictionary[String, Dictionary] = {
 	"stone": {"name": "Wind-polished stone", "item": "stone", "count": 1, "xp": 4, "night": false, "ring": false, "spots": 4},
 	"packet": {"name": "Lost seed packet", "item": "seed_stock", "count": 1, "xp": 5, "night": false, "ring": false, "spots": 2},
@@ -28,8 +31,11 @@ static func for_day(world_seed: int, day: int) -> Array[Dictionary]:
 		for i: int in spec.spots:
 			var id: String = "%s_%d" % [kind, i]
 			var base: int = ZoneDepth.stream(world_seed, id, 0, day)
-			for attempt: int in 256:
-				var at: Vector2 = _candidate(base, attempt, side, spec.ring)
+			var cells: int = WIDTH * (BAND if spec.ring else WIDTH)
+			var start: int = ZoneDepth.draw(base, 0, cells)
+			# A stride coprime to both cell counts visits every candidate once.
+			for attempt: int in cells:
+				var at: Vector2 = _candidate((start + attempt * 1931) % cells, side, spec.ring)
 				if not ground.is_free(at, RADIUS_M, {Terrain.cell_at(at): true}):
 					continue
 				if finds.any(func(other: Dictionary) -> bool: return at.distance_squared_to(other.at) < 36.0):
@@ -41,9 +47,9 @@ static func for_day(world_seed: int, day: int) -> Array[Dictionary]:
 
 
 ## Odd coordinates put the entire piece inside one terrain cell, even on a slope.
-static func _candidate(base: int, attempt: int, side: int, ring: bool) -> Vector2:
-	var along: int = ZoneDepth.draw(base, attempt * 2, 78) * 2 - 77
-	var across: int = ZoneDepth.draw(base, attempt * 2 + 1, 18) * 2 + 81 if ring else ZoneDepth.draw(base, attempt * 2 + 1, 78) * 2 - 77
+static func _candidate(index: int, side: int, ring: bool) -> Vector2:
+	var along: int = (index % WIDTH) * 2 - 77
+	var across: int = (index / WIDTH) * 2 + (81 if ring else -77)
 	if side >= 2:
 		across = -across
 	return Vector2(along, across) if side % 2 == 0 else Vector2(across, along)

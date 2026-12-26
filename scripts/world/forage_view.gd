@@ -106,7 +106,7 @@ static func _draw_piece(kit: RoundKit, shape: String) -> void:
 	var cream := Color("#fff6ba")
 	match shape:
 		"stone", "pebble":
-			var tint := Color("#52dfcd") if shape == "stone" else Color("#ffb43d")
+			var tint := Color("#52dfcd") if shape == "stone" else Color("#ffb43f")
 			kit.lathe([Vector2.ZERO, Vector2(0.4, 0.02), Vector2(0.49, 0.16), Vector2(0.45, 0.29),
 				Vector2(0.39, 0.36), Vector2(0.24, 0.43), Vector2(0, 0.46)],
 				[Color("#323152"), Color("#323152"), tint, cream, tint, tint], Vector3.ZERO, Vector3.ZERO, 10)
@@ -119,7 +119,7 @@ static func _draw_piece(kit: RoundKit, shape: String) -> void:
 		"ore":
 			for i: int in range(-1, 2):
 				kit.lathe([Vector2.ZERO, Vector2(0.18, 0), Vector2(0.16, 0.45), Vector2(0.06, 0.63), Vector2(0, 0.65)],
-					[Color("#44316d"), Color("#9960fc"), Color("#e1bcff"), cream], Vector3(i * 0.19, 0, 0), Vector3(0, 0, -i * 24), 6)
+					[Color("#44316f"), Color("#9960fc"), Color("#e1bcff"), cream], Vector3(i * 0.19, 0, 0), Vector3(0, 0, -i * 24), 6)
 		"frost":
 			kit.can(0.08, 0.04, 0.3, Color("#91cadf"), Vector3.ZERO, Vector3.ZERO, 6)
 			for i: int in 7:

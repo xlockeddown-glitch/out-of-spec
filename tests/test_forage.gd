@@ -74,7 +74,7 @@ func _check_day(today: Array[Dictionary], kept: Dictionary[Vector2i, bool], reac
 func _with_farm(check: Callable) -> String:
 	var held: float = GameClock.elapsed_days
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 12.0)
-	var farm := State.new()
+	var farm: State = State.new()
 	farm.build_registry()
 	farm.set_world_seed(384)
 	farm.walkers_node = CoopWalkers.get_script().new()
@@ -177,12 +177,13 @@ func test_scavenging_training_matches_the_finds() -> String:
 	var training: Array = DataManager.get_record(&"skills", "scavenging", "skills").training
 	if training.size() != 6 or Forage.KINDS.size() != 6:
 		return "Expected six finds and six training rows."
-	var last: int = 0
+	# All six are available immediately, in order of the XP they pay.
+	var last_xp: int = 0
 	for row: Dictionary in training:
 		var kind: String = row.source.trim_prefix("forage_")
-		if not Forage.KINDS.has(kind) or row.xp != Forage.KINDS[kind].xp or row.min_level <= last or row.min_level > 40:
+		if not Forage.KINDS.has(kind) or row.xp != Forage.KINDS[kind].xp or row.min_level != 1 or row.xp <= last_xp:
 			return "Wrong training row %s." % row
-		last = int(row.min_level)
+		last_xp = int(row.xp)
 	return ""
 
 
@@ -190,8 +191,8 @@ const World: GDScript = preload("res://tests/test_claim_world.gd")
 
 
 func test_real_e_and_the_farm_camera() -> String:
-	var world := World.new()
-	var saved := world._saved()
+	var world: World = World.new()
+	var saved: Dictionary = world._saved()
 	var paused: bool = GameClock.paused
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12.0)
@@ -261,3 +262,27 @@ func _drawn(view: ForageView) -> int:
 	for group: MultiMesh in view._groups.values():
 		total += group.visible_instance_count
 	return total
+
+
+func test_full_pack_leaves_the_find_and_all_six_kinds_pay() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var packet: Dictionary = ZoneDepth.find_in({"finds": today}, "packet_0")
+		_stand(farm, packet.at)
+		farm.walk_collectibles["seed_stock"] = WalkAreaState.COUNT_MAX
+		if farm.take_forage(packet.id, 3, HOST) == "" or farm.walk_collectibles.seed_stock != WalkAreaState.COUNT_MAX:
+			return "A full bag overflowed."
+		if not farm.forage_taken_today().is_empty() or farm.skill_xp("scavenging", HOST) != 0:
+			return "A full bag cost a find or gave XP."
+		farm.walk_collectibles.clear()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 1.0)
+		for find: Dictionary in today:
+			_stand(farm, find.at)
+			var spec: Dictionary = Forage.KINDS[find.kind]
+			var good := Forage.good(find.kind)
+			var count := TradeRules.stock(farm, good)
+			var xp := farm.skill_xp("scavenging", HOST)
+			if farm.take_forage(find.id, 3, HOST) != "" or TradeRules.stock(farm, good) != count + spec.count:
+				return "Wrong reward for %s." % find.id
+			if farm.skill_xp("scavenging", HOST) != xp + spec.xp:
+				return "Wrong XP for %s." % find.id
+		return "" if farm.forage_taken_today().size() == 20 else "Missing finds after midnight.")

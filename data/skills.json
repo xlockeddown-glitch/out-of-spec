@@ -349,11 +349,11 @@
         { "level": 99, "text": "Your certificates can carry the title Electrics 99." } ] },
     { "id": "scavenging", "display_name": "Scavenging", "scope": "player", "group": "On foot", "training": [
       { "min_level": 1, "xp": 4, "source": "forage_stone" },
-      { "min_level": 6, "xp": 5, "source": "forage_packet" },
-      { "min_level": 11, "xp": 6, "source": "forage_pebble" },
-      { "min_level": 16, "xp": 8, "source": "forage_ore" },
-      { "min_level": 21, "xp": 10, "source": "forage_frost" },
-      { "min_level": 26, "xp": 12, "source": "forage_salt" } ],
+      { "min_level": 1, "xp": 5, "source": "forage_packet" },
+      { "min_level": 1, "xp": 6, "source": "forage_pebble" },
+      { "min_level": 1, "xp": 8, "source": "forage_ore" },
+      { "min_level": 1, "xp": 10, "source": "forage_frost" },
+      { "min_level": 1, "xp": 12, "source": "forage_salt" } ],
       "description": "Finding what is still useful in what was left behind.",
       "milestones": [
         { "level": 10, "text": "Nothing new yet." },

@@ -219,14 +219,21 @@ static func open_ground(world_seed: int) -> Taken:
 		SurfaceScatter._mark_circle(clear, Vector2(door.x, door.z), 7.0)
 	for at: Vector2 in [LarderWing.PAD_CRATE_AT, Shuttle.TERMINAL_AT, RoadLandmarks.CANYON_AT]:
 		SurfaceScatter._mark_circle(clear, at, 7.0)
-	for feet: Dictionary in [ColonyRuin.landmark_footprints(), FarmYard.landmark_footprints(), MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(),
-			RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), GroundfallCamp.landmark_footprints(),
-			BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(),
-			BurrowEndDoor.landmark_footprints(), LandingDressing.landmark_footprints(), LabQuarterDressing.landmark_footprints(),
-			FrostDressing.landmark_footprints(), RelayArchLandmarks.landmark_footprints(), BasaltDressing.landmark_footprints()]:
-		for foot: Rect2 in feet.values():
-			SurfaceScatter._mark_box(clear, foot.get_center(), foot.size * 0.5 + Vector2.ONE * 5.0)
+	for at: Vector2 in PathNetwork.entrances():
+		SurfaceScatter._mark_circle(clear, at, 7.0)
+	for id: StringName in BiomeData.ids():
+		SurfaceScatter._mark_circle(clear, BiomeData.marker(id), 5.0)
 	_open_ground = Taken.new(world_seed, clear, fill, things)
+	# Include later sites even before their story opens. Opening a door cannot move a find.
+	for feet: Dictionary in [ColonyRuin.landmark_footprints(), FarmYard.landmark_footprints(), SurveyPins.landmark_footprints(),
+			BurrowEndDoor.landmark_footprints(), LandingDressing.landmark_footprints(), LabQuarterDressing.landmark_footprints(),
+			FrostDressing.landmark_footprints(), RelayArchLandmarks.landmark_footprints(), BasaltDressing.landmark_footprints(),
+			UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints(), SnowBank.landmark_footprints()]:
+		_open_ground.boxes.append_array(feet.values())
+	_open_ground.boxes.append_array([SticksBridge.footprint(), HonestyTin.FOOTPRINT, RobotStand.FOOTPRINT])
+	for id: String in StationGifts.ids():
+		for part: Dictionary in StationGifts.parts(id):
+			_open_ground.boxes.append(StationGifts.footprint(part))
 	for foot: Rect2 in _open_ground.boxes:
 		SurfaceScatter._mark_box(_open_ground.kept, foot.get_center(), foot.size * 0.5 + Vector2.ONE * 5.0)
 	fill.free()
