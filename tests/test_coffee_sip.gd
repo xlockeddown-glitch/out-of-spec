@@ -166,10 +166,14 @@ func test_still_cup_and_a_late_answer() -> String:
 			# Back at the hatch on the new farm before the old answer comes.
 			Orders.new()._open(GameState, CoopWalkers)
 			return ""
-		await next._buy()
+		# The new farm closes the counter, so nothing is left to wait for here.
+		next._buy()
+		await _frames()
 		FarmCommands.remote = remote
 		FarmCommands.guest = false
-		next.free()
+		if is_instance_valid(next):
+			next.free()
+			return "The old counter stayed open on the new farm."
 		return "" if CoopWalkers._cups.is_empty() else "The old farm left a drink waiting."
 	)
 
