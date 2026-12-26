@@ -22,6 +22,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal star_pictures_changed
+signal echo_changed
 signal slab_changed
 signal stray_cases_changed
 signal false_weights_changed
@@ -599,6 +600,8 @@ var skip_day: Dictionary = {}
 var skip_records: Dictionary = {}
 var crockery: Dictionary = {}
 var tray_site: Vector2 = Vector2.ZERO
+var echo_charts: Dictionary = {}
+var echo_total: int = 0
 var slab_climbs: Dictionary = {}
 var slab_total: int = 0
 var stray_cases: Dictionary = {}
@@ -1968,7 +1971,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "kite_books", "kite_best",
-	"slab_climbs", "slab_total", "false_weights", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+	"echo_charts", "echo_total", "slab_climbs", "slab_total", "false_weights", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -2651,6 +2654,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	if data.get("next_player_number", 2) < 2:
 		return "'next_player_number' is below 2."
 	var guests: Dictionary = data.get("guest_ids", {})
+	if not EchoHoles.valid(data.get("echo_charts", {}), data.get("echo_total", 0), guests.values()):
+		return "The echo charts are damaged."
 	if not PracticeSlab.valid(data.get("slab_climbs", {}), data.get("slab_total", 0), guests.values()):
 		return "The practice slab record is damaged."
 	for key: Variant in guests:
@@ -3040,6 +3045,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
 	star_pictures_changed.emit()
+	echo_changed.emit()
 	slab_changed.emit()
 	stray_cases_changed.emit()
 	false_weights_changed.emit()
@@ -5433,6 +5439,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_skill_xp.erase(player_id)
 			star_finds.erase(player_id)
 			star_night.get("done", {}).erase(player_id)
+			if echo_charts.erase(player_id):
+				echo_changed.emit()
 			if slab_climbs.erase(player_id):
 				slab_changed.emit()
 			if false_weights.get("rows", {}).erase(player_id):
@@ -18973,6 +18981,37 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	_award_xp("meet_" + meeting.kind, who)
 	meetings_changed.emit()
 	return line
+
+
+func chart_echo(day: int, which: int, drawing: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var walkers := _walkers()
+	var pose: Variant = walkers.area_poses(LavaCrawl.ID).get(who)
+	var slack: float = 0.0 if who == HOST_PLAYER_ID else CoopWalkers.AREA_SLACK_M
+	if FarmCommands.guest or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or who in CoopBeds.in_bed \
+			or place_of(who) != LavaHub.ZONE or depth_of(who) != 0 or walkers.is_riding(who) \
+			or not walkers.is_pose(pose) or pose.size() != 5 or not EchoHoles.near(walkers.spot(pose), slack):
+		return "Stand by the funnel in the lava crawl."
+	var crawl := walk_area_state(LavaCrawl.ID)
+	if not crawl.reachable(crawl.area.spawn_cell).has(crawl.area.world_to_cell(walkers.spot(pose))):
+		return "The path is blocked."
+	var row: Dictionary = echo_charts.get(who, {})
+	# Never reopen an older day's holes if the clock goes back.
+	if day != GameClock.get_day_index() or day < row.get("day", 0) or day > EchoHoles.LIMIT:
+		return "Those echoes are from another day."
+	if which < 0 or which >= EchoHoles.LEDGES.size() or drawing not in [0, 1, 2, 3] or echo_total >= EchoHoles.LIMIT:
+		return "Check the hole and drawing."
+	if drawing != EchoHoles.new(world_seed, day, which).right:
+		return "That drawing doesn't match."
+	var mask: int = row.mask if row.get("day") == day else 0
+	if mask & (1 << which):
+		return EchoHoles.ALREADY
+	mask |= 1 << which
+	echo_charts[who] = {"day": day, "mask": mask, "total": row.get("total", 0) + 1, "full": row.get("full", 0) + int(mask == 7)}
+	echo_total += 1
+	_award_xp("echo_%d" % EchoHoles.LEDGES[which], who)
+	echo_changed.emit()
+	return ""
 
 
 func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> String:
