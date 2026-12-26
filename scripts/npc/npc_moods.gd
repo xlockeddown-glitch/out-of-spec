@@ -22,6 +22,21 @@ static func definition(npc_id: String) -> Dictionary:
 	return raw if raw is Dictionary else {}
 
 
+## Keep the same shuffle each round so even the last and first lines differ.
+## Only the day advances. Neither looking again nor joining late needs a saved draw.
+static func daily_line(world: int, day: int, npc_id: String, mood: String, lines: Array, friend_lines: Array = []) -> String:
+	var pool: Array = friend_lines + lines
+	if pool.is_empty():
+		return ""
+	var key: int = hash([world, npc_id, mood, not friend_lines.is_empty()])
+	for i: int in range(pool.size() - 1, 0, -1):
+		var j: int = posmod(hash([key, i]), i + 1)
+		var swap: String = pool[i]
+		pool[i] = pool[j]
+		pool[j] = swap
+	return pool[posmod(day, pool.size())]
+
+
 static func _fields(raw: Variant, required: Array, optional: Array = []) -> String:
 	if not raw is Dictionary:
 		return "must be an object"
