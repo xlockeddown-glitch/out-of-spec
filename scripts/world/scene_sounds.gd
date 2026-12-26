@@ -18,7 +18,7 @@ const HUSH_S: float = 0.5
 const FADE_PER_S: float = 3.0
 
 ## The scene's one-shots: the stream, its loudness in dB, the shortest time between two in
-## seconds, and whether repeats change pitch a little.
+## seconds, and whether repeats change pitch a little. A fifth value gives a fixed pitch.
 var _table: Dictionary[StringName, Array] = {}
 var _voices: Array[AudioStreamPlayer] = []
 var _voice: int = 0
@@ -104,7 +104,8 @@ func _start(player: AudioStreamPlayer, sound: StringName) -> void:
 	_next_s[sound] = _clock_s + row[2]
 	player.stream = row[0]
 	player.volume_db = row[1]
-	player.pitch_scale = PITCHES[_times.get(sound, 0) % PITCHES.size()] if row[3] else 1.0
+	var pitch: float = row[4] if row.size() > 4 else 1.0
+	player.pitch_scale = PITCHES[_times.get(sound, 0) % PITCHES.size()] if row[3] else pitch
 	_times[sound] = _times.get(sound, 0) + 1
 	player.play()
 	played.emit(sound)
