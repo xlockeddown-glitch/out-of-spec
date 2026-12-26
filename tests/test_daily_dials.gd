@@ -251,4 +251,15 @@ func _camp(world: World, farm: Node) -> String:
 	await world._tree().physics_frame
 	farm._world_camera.follow_smoothing = 0
 	farm._world_camera._process(0)
-	return await _read(world, farm, "camp_glass")
+	var why: String = await _read(world, farm, "camp_glass")
+	if why != "":
+		return why
+	# A rover parked beside the post keeps its own key and leaves E to the dial.
+	await world._park(farm, Vector2(-92.6, -5.32))
+	if not farm._walkers.rover_in_reach():
+		return "The rover isn't beside the post."
+	if not farm.verb_target().has("daily_dial"):
+		return "A parked rover hid the dial. %s" % farm.verb_target()
+	if not farm.walker_caption().ends_with(FarmWalkers.GET_IN_CAPTION):
+		return "Lost the way back into the rover. " + farm.walker_caption()
+	return ""

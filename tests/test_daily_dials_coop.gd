@@ -60,3 +60,43 @@ func test_forged_and_misplaced_answers_are_free() -> String:
 		jobs._stand(who, QuietHouse.ID, QuietHouse.CELLS.board)
 		why += jobs._free(farm, guest, ACTION, args)
 		return why if farm.dial_days.is_empty() else "A refused answer wrote a day.")
+
+func test_a_guest_reads_the_three_rooms() -> String:
+	return net._play(func(farm: Farm, guest: Node) -> String:
+		var dials := preload("res://tests/test_daily_dials.gd").new()
+		dials._open(farm)
+		farm.hut_state = _hut_done()
+		if HutCase.problem(farm.hut_state) != "":
+			return "Not a hut a guest can load."
+		var who: String = guest.commands.state.local_player_id
+		var paid: int = 0
+		for id: String in dials.STAND:
+			var row: Dictionary = DailyDials.row(id)
+			var at: Vector3 = dials.STAND[id]
+			var args: Array = [id, 7, DailyDials.reading(farm.world_seed, row, 7)]
+			net._host_end.commands.walkers.enter_area(who, row.place, [at.x + 6.0, at.y, at.z, 0.0, 0.0])
+			if net._ask(guest, ACTION, args).ok:
+				return "Read from across the room: " + id
+			net._host_end.commands.walkers.enter_area(who, row.place, [at.x, at.y, at.z, 0.0, 0.0])
+			var reply: Dictionary = net._ask(guest, ACTION, args)
+			paid += 15
+			if not reply.ok or farm.dial_days.get(who, {}).get(id) != 7 or farm.skill_xp("uncertainty", who) != paid:
+				return "The guest was refused in %s. %s" % [id, reply]
+		return "")
+
+
+## A finished snow hut that a guest's copy takes.
+func _hut_done() -> Dictionary:
+	var soup: float = HutCase.num("TIN_MIN") + HutCase.num("SOUP_MIN") + 0.001
+	var tins: Array = [HutCase.num("TIN_MIN") + HutCase.num("TEA_MIN"), HutCase.num("TIN_MIN") + HutCase.num("SCREWS_MIN")]
+	while tins.size() < HutCase.TINS:
+		tins.append(soup)
+	var full: float = HutCase.num("BAG_L") * HutCase.num("BAGS")
+	var step: int = int(HutCase.num("SIGNAL_STEP"))
+	var level: int = ceili(HutCase.num("SIGNAL_LOW") / step) * step
+	var state: Dictionary = HutCase.clean()
+	state.merge({"begun": true, "scale": HutCase.num("ZERO_MIN"), "looked": true, "zeroed": true,
+		"tin": HutCase.num("TIN_MIN"), "tins": tins, "odd": [0, 1], "soup": true, "duct": true, "air": true,
+		"times": {"five": full / HutCase.num("BLOCKED_MAX"), "five_clear": full / HutCase.num("CLEAR_MAX")},
+		"dish": 10, "signal": level, "marks": [[0, level], [10, level]], "locked": true, "done": 1, "by": "player_1"}, true)
+	return state
