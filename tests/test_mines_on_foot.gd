@@ -276,6 +276,7 @@ func test_real_walking_scene_and_controller() -> String:
 	GameClock.paused = true
 	GameClock.elapsed_days = 0.0
 	GameState.new_farm()
+	GameState.set_world_seed(0)
 	CoopWalkers.stand(HOST, GameState.TUNNEL_PAD)
 	var why: String = GameState.walk_tubes(HOST)
 	var problems: PackedStringArray = []
@@ -307,6 +308,10 @@ func test_real_walking_scene_and_controller() -> String:
 			targets.append([Camp.position(ZONE), "_camp_near", "camp"])
 		else:
 			var find: Dictionary = ZoneDepth.local_layout.finds[0]
+			# Approach from the left so another find cannot win the prompt.
+			for other: Dictionary in ZoneDepth.local_layout.finds:
+				if other.cell.x < find.cell.x:
+					find = other
 			targets.append([TunnelRock.at(find.cell), "_nearest_find", "find", find.id])
 			if depth == 1:
 				targets.append([TunnelRock.at(screen._vents[0].cell), "_sample_near", "vent_sample"])
