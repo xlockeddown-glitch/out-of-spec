@@ -40,7 +40,7 @@ Other models' output is untrusted until reviewed: run them read-only in their ow
 2. **Questions before code** when a call is Ryan's ([§1](#1-asking-ryan)). If work can go ahead on a placeholder, mark it `[PLACEHOLDER]` and list it as an open question instead of waiting.
 3. **Branch and build.** Never commit to `main` directly (agent convention). Keep commits small, with messages that say why.
 4. **Draft PR.** The description lists what changed, assumptions, placeholders and open questions.
-5. **Checks.** The PR stays a draft until all of [Before a PR leaves draft](../README.md#before-a-pr-leaves-draft) hold: Godot 0 errors and 0 warnings, tests pass, `python tools/check_sp811.py` reports 0 problems.
+5. **Checks.** The PR stays a draft until all of [Before a PR leaves draft](../README.md#before-a-pr-leaves-draft) hold: Godot 0 errors and 0 warnings, tests pass, `python tools/check_sp811.py` and `python tools/check_copy_and_ui.py` report 0 problems.
 6. **Second review** by a different model than the author ([PR checks, second review and merging](decisions.md#2026-11-22-pr-checks-second-review-and-merging)). Verify each finding; fix it or answer it in the PR.
 7. **Merge** (`gh pr merge --merge --delete-branch`, agent convention) once the review is resolved, the checks pass and nothing waits on Ryan. If unsure, ask him.
 8. **Report.** Tell Ryan what landed, what is open and what needs him, then send the next batch of roadmap questions.
@@ -71,6 +71,8 @@ Ryan's packs are **inspiration and style reference**, not a list of things that 
 | Never invent specs; flag assumptions | [README ground rules](../README.md#ground-rules-every-task) |
 | Which design source wins | [`canon.md`](canon.md) |
 | Player-facing text (NIST SP 811) | [`sp811.md`](sp811.md) |
+| Screens: looks and rules | [`ui_kit.md`](ui_kit.md) |
+| How people talk, text lengths | [`voices.md`](voices.md) |
 | Status palette (teal, amber, red earned, shadow) | [README ground rules](../README.md#ground-rules-every-task), [Status palette](canon.md#status-palette) |
 | Co-op-ready code | [README ground rules](../README.md#ground-rules-every-task), [co-op decision](decisions.md#2026-11-22-co-op-is-the-goal-build-so-it-can-be-added) |
 | Voxel art rules | [Voxel global rules](art/voxel_models.md#global-rules) |
