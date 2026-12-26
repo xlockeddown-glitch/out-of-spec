@@ -116,6 +116,18 @@ func test_one_of_each_shows_and_the_total_stays() -> String:
 		return "" if _row(Notebook.RECIPES, "colony_stew")["text"] == "Cooked 2 times" else "A dish says how often it was cooked.")
 
 
+func test_survey_nails_count_only_your_finds() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var before: Array[int] = _count(Notebook.COLONY)
+		GameState.survey_rows[ME] = { "total": 17, "complete": 4 }
+		if _count(Notebook.COLONY) != [before[0] + 1, before[1]] or _count(Notebook.COLONY, GameState, GUEST) != before:
+			return "The survey belongs to the player who found the nails."
+		if _row(Notebook.COLONY, "survey_nails").text != "Nails found 17. Notes met 15 of 15. Days with all three 4.":
+			return "Only the number of notes stops at fifteen."
+		GameState.survey_rows[GUEST] = { "total": 2, "complete": 0 }
+		return "" if _row(Notebook.COLONY, "survey_nails", GameState, GUEST).text == "Nails found 2. Notes met 2 of 15. Days with all three 0." else "Wrong guest survey.")
+
+
 func test_the_totals_come_from_the_data() -> String:
 	return await _on_a_new_farm(func() -> String:
 		var spiders: int = GameState.CATCHABLE.size() + 1
@@ -132,7 +144,7 @@ func test_the_totals_come_from_the_data() -> String:
 		var shown: int = 0
 		for section: Dictionary in Notebook.sections(Notebook.COLONY, GameState, ME):
 			if section.title == "CREW LOGS":
-				shown = section.rows.size()
+				shown += section.rows.size()
 		return "" if shown == logs and logs > 0 else "%d crew logs shown of %d." % [shown, logs])
 
 
@@ -590,6 +602,8 @@ func _find_all(farm: Node, player: String) -> void:
 	farm.false_weights = FalseWeight.record({}, player, 0, 0, "neat")
 	farm.suit_rows[player] = SuitPatches.record({}, 0, 0, true)
 	farm.suits_mended = 1
+	farm.survey_rows[player] = {"total": 15, "complete": 5, "days": {0: "012", 1: "120", 2: "201", 3: "012", 4: "120"}}
+	farm.survey_total = 15
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })

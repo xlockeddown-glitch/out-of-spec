@@ -59,6 +59,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return "Nothing can be built on this ground."
 	if PuckerLake.is_near(cell):
 		return PuckerLake.DIG_REFUSAL
+	if SurveyNails.SITE.has_point(cell):
+		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416

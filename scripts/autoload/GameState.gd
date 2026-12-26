@@ -29,6 +29,7 @@ signal suits_changed
 signal forage_changed
 signal skipping_changed
 signal crockery_changed
+signal nails_changed
 signal meetings_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
@@ -605,6 +606,8 @@ var tray_site: Vector2 = Vector2.ZERO
 var slab_climbs: Dictionary = {}
 var slab_total: int = 0
 var stray_cases: Dictionary = {}
+var survey_rows: Dictionary = {}
+var survey_total: int = 0
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
@@ -1997,7 +2000,7 @@ const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "k
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
 	"lamp_strings", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "survey_rows", "survey_total", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
@@ -2508,6 +2511,10 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid stray_cases record."
 	if not FalseWeight.valid(data.get("false_weights", {})):
 		return "Invalid false_weights record."
+	var survey_problem := SurveyNails.problem(data.get("survey_rows", {}), data.get("survey_total", 0),
+		[HOST_PLAYER_ID] + (data.get("guest_ids", {}) as Dictionary).values())
+	if survey_problem != "":
+		return survey_problem
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -5452,6 +5459,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				crockery.done.erase(player_id)
 				crockery.counts.erase(player_id)
 				crockery_changed.emit()
+			if survey_rows.erase(player_id):
+				nails_changed.emit()
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			if player_id in lamp_strings.get("players", {}):
@@ -17017,6 +17026,8 @@ const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 ## `cached` (the outline, every frame) reuses the beside-the-pad answer, which
 ## copies the dug cells, until the ground, the stone or the pockets change.
 func dig_problem(at: Vector2i, cached: bool = false) -> String:
+	if SurveyNails.SITE.has_point(at):
+		return SurveyNails.KEEP
 	if ColonyRuin.on_footprint(at):  # slice 324: the entrance and pad are laid on undug ground
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
@@ -19119,6 +19130,12 @@ func patch_suit(day: int, slot: int, proof: String, player_id: String = "") -> S
 	_award_xp("suit_" + grade, who)
 	suits_changed.emit()
 	return ""
+
+
+
+
+func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
+	return SurveyNails.dig(self, slot, day, _player(player_id))
 
 
 ## The client names a slot. Only the host looks up its position and reward.

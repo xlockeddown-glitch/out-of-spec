@@ -100,7 +100,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
 				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, [line]), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
 				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")]),
-				_section("OLD SUITS", YOURS, _suits(farm, player))]
+				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -378,6 +378,14 @@ static func _socks(farm: Node) -> Array[Dictionary]:
 		out.append(_row(pair, count > 0, AiringCupboard.line(pair + "_name"),
 			AiringCupboard.line(pair if count == 2 else "half"), AiringCupboard.line("hint")))
 	return out
+
+
+static func _survey(farm: Node, player: String) -> Array[Dictionary]:
+	var progress: Dictionary = farm.survey_rows.get(player, {})
+	var total: int = progress.get("total", 0)
+	var text: String = "Nails found %s. Notes met %s of 15. Days with all three %s." % [
+		SP811.integer(total), SP811.integer(mini(total, 15)), SP811.integer(progress.get("complete", 0))]
+	return [_row("survey_nails", total > 0, "Survey nails", text, "Look for marks on the ground.")]
 
 
 static func _decor(farm: Node) -> Array[Dictionary]:

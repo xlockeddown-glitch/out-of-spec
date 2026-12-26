@@ -179,6 +179,7 @@ const KiteView: GDScript = preload("res://scripts/world/kite_view.gd")
 const KiteUI: GDScript = preload("res://scripts/ui/kite_ui.gd")
 var _kites: KiteView
 var _forage: ForageView
+var _nails: SurveyNailsView
 var _meetings: MeetingsView
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
@@ -445,6 +446,9 @@ func _ready() -> void:
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)
+	_nails = SurveyNailsView.new()
+	_nails.message.connect(_hud.push_log)
+	$WorldView/WorldViewport/World.add_child(_nails)
 	_forage = ForageView.new()
 	_forage.list_found.connect(SideCardUI.open_list.bind(self))
 	$WorldView/WorldViewport/World.add_child(_forage)
@@ -1020,6 +1024,11 @@ func verb_target() -> Dictionary:
 		if beside.is_empty() and DailyDials.is_open(GameState, "camp_glass") and DailyDials.in_reach(GameState, GameState.local_player_id, "camp_glass") and _ping_map_target().is_empty():
 			var glass: Vector3 = _groundfall_camp._called.get_node("DailyDial").global_position
 			return {"at": glass + Vector3.UP * 0.65, "verb": DailyDials.row("camp_glass").prompt, "action": &"interact", "daily_dial": true}
+		# Right on top of the post or a nail beats a full pack's find and a rover farther off than it.
+		if beside.is_empty() and (find.is_empty() or find_full) and _nails != null and _ping_map_target().is_empty():
+			var dig: Dictionary = _nails.target()
+			if not dig.is_empty() and not _rover_nearer_than(_away_m(dig), true):
+				return dig
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -1036,6 +1045,8 @@ func verb_target() -> Dictionary:
 				return scope
 			if not kite.is_empty():
 				return kite
+		if last.is_empty() and find.is_empty() and _nails != null:
+			return _nails.target()
 		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
@@ -3089,6 +3100,10 @@ func other_rover_nodes() -> Array[RoverController]:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and verb_target().has("nails"):
+		get_viewport().set_input_as_handled()
+		_nails.use()
+		return
 	if PlaytestNotes.is_typing():
 		return
 	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
@@ -3375,6 +3390,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("crockery") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		add_child(CrockeryUI.new())
+	elif event.is_action_pressed(&"interact") and verb_target().has("nails") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_nails.use()
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var message: String = await _forage.pick_up(verb_target())

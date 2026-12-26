@@ -91,6 +91,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("Older books must start with no stray cases.")
 	if "false_weights" not in gs.SAVED_LATER or gs.farm_to_dict().get("false_weights") != {}:
 		problems.append("A fresh book needs an empty false weight record.")
+	if "survey_rows" not in gs.SAVED_LATER or "survey_total" not in gs.SAVED_LATER or gs.farm_to_dict().survey_rows != {} or gs.farm_to_dict().survey_total != 0:
+		return "An older farm needs an empty survey."
 	if not "forage_taken" in gs.SAVED_LATER or gs.farm_to_dict().get("forage_taken") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible forage record.")
 	for field: String in ["kite_books", "kite_best"]:
