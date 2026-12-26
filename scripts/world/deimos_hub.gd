@@ -34,6 +34,7 @@ const CRATER_LIFT_M: float = 0.05
 const CRATER_STEP_M: float = 0.004
 
 const VERB_OPEN: String = "Open" # [PLACEHOLDER]
+const SIGN_CASES: String = "STRAY CASES"
 const CACHE_OPENED_TEXT: String = "The crate is open. Something warm inside."
 ## Hatch down to Deimos depth 1 ("Deep stores"), clear of the camp, cache, pod, and shuttle pad [PLACEHOLDER].
 const DEEP_HATCH_AT := Vector3(15.0, 0.0, 6.0)
@@ -201,6 +202,8 @@ func _build_world() -> void:
 		StrayCases.SIGN, "Open a stray case", _case_waiting)
 	stray_click.rotation.y = PI / 4
 	stray_click.clicked.connect(_open_case)
+	# In front of the trolley, under the cases.
+	add_child(_label(SIGN_CASES, StrayCases.AT + Basis(Vector3.UP, PI / 4) * Vector3(0.0, 0.45, 1.5)))
 
 
 func _by_cases() -> bool:

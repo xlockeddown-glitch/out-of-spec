@@ -43,6 +43,7 @@ const VERB_LOOK: String = "Look"
 const SIGN_BOARD: String = "NOTICE BOARD"
 const SIGN_DESK: String = "RESEARCH DESK"
 const SIGN_HATCH: String = "SERVICE TUNNEL"
+const SIGN_SLAB: String = "PRACTICE SLAB"
 const VERB_CAMP: String = "Camp"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
@@ -420,6 +421,8 @@ func _build_world() -> void:
 			"Climb the slab", "Climb the slab", slab_near)
 		slab_click.rotation.y = PI / 4
 		slab_click.clicked.connect(_open_slab)
+		# In front of the mat, below the bell and the pennants and left of the climbers' board.
+		add_child(_label(SIGN_SLAB, PracticeSlab.SITE + SlabProp.TURN * Vector3(-1.0, 1.1, 2.2)))
 
 
 ## Which family the hub's props are built in (slice 495): the console and the hatch follow it. The player's own
