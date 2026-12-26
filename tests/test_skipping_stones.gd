@@ -387,10 +387,13 @@ func test_names_survive_a_save_round_trip() -> String:
 		if result == "":
 			# The holder leaves for good: the cairn stays, their row goes.
 			farm.skip_records = {"name": "Gone", "hops": 5, "best": {other: 5}}
+			farm.skip_day = {"day": 0, "slots": {0: [other], 1: [ME], 2: [other, 3, PuckerLake.CENTER, PuckerLake.CENTER]}}
 			farm._forget_a_guest([ME])
 			var book := farm.farm_to_dict()
 			if farm.farm_from_dict(book) != "" or farm.skip_records.name != "Gone" or farm.skip_records.hops != 5 or not farm.skip_records.best.is_empty():
 				result = "A forgotten holder broke the book."
+			elif farm.skip_day.slots.keys() != [1, 2]:
+				result = "Only the forgotten guest's unthrown stone goes back: %s." % [farm.skip_day.slots]
 		CoopSession.players = held
 		return result)
 

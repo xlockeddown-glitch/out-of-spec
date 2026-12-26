@@ -107,6 +107,18 @@ static func toss(farm: Node, who: String, slot: int, day: int, marker: float) ->
 	return ""
 
 
+## A guest who is forgotten puts back the stones they never threw.
+static func drop_pocketed(farm: Node, who: String) -> void:
+	var taken: Dictionary = farm.skip_day.get("slots", {})
+	var dropped: bool = false
+	for slot: int in taken.keys():
+		if taken[slot] == [who]:
+			taken.erase(slot)
+			dropped = true
+	if dropped:
+		farm.skipping_changed.emit()
+
+
 # Where other anglers' lines lie now. Your own line never blocks your throw, and a
 # line is not counted for someone who has left the lake, is not on foot, or let it go stale.
 static func _lines(farm: Node, who: String) -> Array[Vector2]:

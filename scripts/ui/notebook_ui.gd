@@ -147,7 +147,8 @@ func _ready() -> void:
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
 			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
-			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.forage_changed, GameState.socks_changed]:
+			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.forage_changed, GameState.socks_changed,
+			GameState.skipping_changed, GameState.kites_changed]:
 		changed.connect(_on_changed)
 	# Talk, gifts and moods change often; only a new favorite mark on this page changes the book.
 	GameState.npc_moods_changed.connect(_on_moods_changed)

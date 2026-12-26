@@ -5372,6 +5372,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_skill_xp.erase(player_id)
 			dial_days.erase(player_id)
 			skip_records.get("best", {}).erase(player_id)
+			Skipping.drop_pocketed(self, player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)

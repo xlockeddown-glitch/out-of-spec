@@ -456,6 +456,55 @@ func test_catalog_comes_from_the_data() -> String:
 		return "")
 
 
+## Every row the notebook can offer has its key in the data's list, found or not. Kites are
+## not finds: nobody can show the one they started with, or one they earned.
+func test_notebook_rows_match_the_catalog() -> String:
+	return await State.new()._with_state(func() -> String:
+		GameState.dome_species_id = &""
+		GameState.kite_books[ME] = {"won": ["sock"]}
+		for section: Dictionary in Notebook._sections(Notebook.COLONY, GameState, ME):
+			for row: Dictionary in section.rows:
+				var key: String = "%s:%s" % [Notebook.COLONY, row.id]
+				if section.title == "KITES":
+					if ShowAndTell.catalog.has(key) or not str(row.id).begins_with(ShowAndTell.KITE_ROW):
+						return "A kite is not a find to show: " + key
+				elif not ShowAndTell.catalog.has(key):
+					return "The catalog has no " + key
+		var found: Dictionary = ShowAndTell.entries(GameState, ME)
+		GameState.kite_books.erase(ME)
+		GameState.dome_species_id = &"curlyhair"
+		return "" if found.keys().all(func(key: String) -> bool: return not key.contains(ShowAndTell.KITE_ROW)) else "A kite can be shown."
+	)
+
+
+class CountingFarm extends "res://scripts/autoload/GameState.gd":
+	var looks: int = 0
+	func npc_reach_problem(_npc: String, _who: String = "") -> String:
+		return ""
+	func update_quests(_present: Array[String] = [], _offers: bool = true, _played: Dictionary = {}) -> void:
+		looks += 1
+
+
+## A find that was shown makes the quests look once. A refusal doesn't.
+func test_showing_looks_at_quests_but_a_refusal_does_not() -> String:
+	var farm := CountingFarm.new()
+	farm.build_registry()
+	farm.walkers_node = WalkersScript.new()
+	_catch(farm, ME)
+	var commands: Node = preload("res://scripts/autoload/FarmCommands.gd").new()
+	commands.state = farm
+	var refused: Variant = commands.execute(ME, &"npc_show", ["bram", "fish:no_such_fish"])
+	var after_refusal: int = farm.looks
+	var shown: Variant = commands.execute(ME, &"npc_show", ["bram", CLAW])
+	var after_show: int = farm.looks
+	commands.free()
+	farm.walkers_node.free()
+	farm.free()
+	if refused == "" or after_refusal != 0:
+		return "A refusal must not touch quests: %s, %d looks." % [refused, after_refusal]
+	return "" if shown == "" and after_show == 1 else "A find shown must look at quests once: %s, %d looks." % [shown, after_show]
+
+
 ## A walker on foot or a passenger gets the same answer from the real command path as a driver.
 func test_guest_on_foot_and_riding() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
@@ -534,6 +583,8 @@ func test_stick_in_the_show_list_only() -> String:
 		Input.flush_buffered_events()
 		if Input.get_joy_axis(0, JOY_AXIS_LEFT_Y) != -1.0:
 			errors.append("Setup: the stick is not held.")
+		var pads: Callable = Pads.list
+		Pads.list = func() -> Array[int]: return [0]
 		talk = _talk("bram")
 		helper._find_button(talk, SHOW).pressed.emit()
 		await sizes._frames()
@@ -547,6 +598,7 @@ func test_stick_in_the_show_list_only() -> String:
 		_held(view, 0, -1.0)
 		if _at(talk) != posmod(start - 1, talk._stops.size()):
 			errors.append("A fresh push after letting go must move.")
+		Pads.list = pads
 		talk.free()
 		hold.axis_value = 0.0
 		Input.parse_input_event(hold)

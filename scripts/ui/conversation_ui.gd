@@ -681,7 +681,7 @@ func _stick_key(device: int, axis: int) -> int:
 ## A stick already held when the list opens is not a new push.
 func _hold_sticks() -> void:
 	_pushed.clear()
-	for device: int in 16:
+	for device: int in Pads.connected():
 		for axis: int in 4:
 			var value: float = Input.get_joy_axis(device, axis as JoyAxis)
 			if absf(value) >= _push_at():

@@ -403,6 +403,24 @@ func test_a_pad_reaches_every_row() -> String:
 		return problem)
 
 
+## A skip or a landing that reaches this player while the book is open shows on the open page.
+func test_skips_and_kites_refresh_the_open_page() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var book := NotebookUI.new()
+		_tree().root.add_child(book)
+		book.open()
+		var stale: Array[String] = []
+		for changed: Signal in [GameState.skipping_changed, GameState.kites_changed]:
+			book._dirty = false
+			changed.emit()
+			if not book._dirty:
+				stale.append(changed.get_name())
+			await _tree().process_frame
+		book.close()
+		book.free()
+		return "" if stale.is_empty() else "The open book missed %s." % ", ".join(stale))
+
+
 ## A sheet turned with a row in focus keeps the place on the page.
 func test_a_turn_keeps_the_row() -> String:
 	return await _on_a_new_farm(func() -> String:
