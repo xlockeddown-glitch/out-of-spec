@@ -457,7 +457,7 @@ func test_catalog_comes_from_the_data() -> String:
 
 
 ## The Colony sections that hold goals, not finds: nobody can show a kite or a star picture.
-const GOALS: Array[String] = ["KITES", "STAR PICTURES", "TOWN LIGHTS", "CROCKERY", "ON FOOT", "LOST PROPERTY", "BELT OUTPOST"]
+const GOALS: Array[String] = ["KITES", "STAR PICTURES", "TOWN LIGHTS", "PLAY IT BACK", "CROCKERY", "ON FOOT", "LOST PROPERTY", "BELT OUTPOST"]
 
 
 ## Every find the notebook can offer has its key in the data's list, found or not, and no goal has.
