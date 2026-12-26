@@ -59,3 +59,80 @@ func _site(area: WalkArea, cell: Vector2i) -> String:
 	var blocked := Deposits.Blocked.new(area)
 	blocked.excluded = cell
 	return "" if blocked.reachable(area.spawn_cell) == before else "No way past."
+
+
+const State: GDScript = preload("res://scripts/autoload/GameState.gd")
+const HOST: String = GameState.HOST_PLAYER_ID
+
+
+func test_cave_checks_and_book() -> String:
+	var held := GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22)
+	var farm: State = State.new()
+	farm.build_registry()
+	farm.set_world_seed(384)
+	farm.walkers_node = CoopWalkers.get_script().new()
+	var problem := _visit(farm)
+	farm.walkers_node.free()
+	farm.free()
+	GameClock.elapsed_days = held
+	return problem
+
+
+func _visit(farm: State) -> String:
+	var today := Meetings.cave_for_day(farm.world_seed, 1)
+	var m: Dictionary = today.filter(func(row: Dictionary) -> bool: return row.gift != "").front()
+	var area := WalkArea.get_area(m.area)
+	var calls: Array[bool] = []
+	farm.meetings_changed.connect(func() -> void: calls.append(true))
+	var moved := "It has moved on."
+	var closer := "Walk a little closer."
+	var at: Vector3 = m.at
+	var pose := [at.x, at.y, at.z, 0.0, 0.0]
+	var walkers: Node = farm.walkers_node
+	farm.player_places[HOST] = [area.hub_place, 0]
+	if farm.meet_animal(m.id, 1) != closer:
+		return "Met from the hub."
+	walkers.in_area[HOST] = {"area": "other_cave", "pose": pose}
+	if farm.meet_animal(m.id, 1) != closer:
+		return "Met in the wrong cave at matching coordinates."
+	walkers.in_area[HOST].area = area.id
+	farm.player_places.clear()
+	if farm.meet_animal(m.id, 1) != closer:
+		return "A stale cave pose on the farm counted."
+	farm.player_places[HOST] = [area.hub_place, 0]
+	pose[0] = at.x + WalkArea.REACH_M + 0.1
+	if farm.meet_animal(m.id, 1) != closer:
+		return "Met from too far away."
+	pose[0] = at.x
+	if farm.meet_animal("not_real", 1) != moved or farm.meet_animal(m.id, 2) != moved:
+		return "Accepted a made-up or stale meeting."
+	for kind: String in Meetings.CAVES:
+		if not today.any(func(row: Dictionary) -> bool: return row.id == kind) and farm.meet_animal(kind, 1) != moved:
+			return "Accepted an absent kind."
+	var good := "stone" if m.gift == "stone" else FabRules.COLLECTIBLE_INPUT + "seed_stock"
+	farm.stone = StonePieces.MAX_STONE
+	farm.walk_collectibles["seed_stock"] = WalkAreaState.COUNT_MAX
+	var full := TradeRules.room_problem(farm, good, 1)
+	if full == "" or farm.meet_animal(m.id, 1) != full or not calls.is_empty() or not farm.animals_met.is_empty() or farm.skill_xp("taming", HOST) != 0:
+		return "Refusals must be free and keep the meeting open."
+	farm.stone = 0
+	farm.walk_collectibles.clear()
+	var line: String = DataManager.get_value(&"animals", "meetings/" + m.kind).lines[0]
+	line += " There's something by its feet: %s." % TradeRules.good_name(good)
+	if farm.meet_animal(m.id, 1) != line or farm.meet_animal(m.id, 1) != "You've already stopped here today.":
+		return "Wrong first or second greeting."
+	if calls.size() != 1 or TradeRules.stock(farm, good) != 1 or farm.skill_xp("taming", HOST) != 6 + Meetings.CAVES.keys().find(m.id):
+		return "Expected one signal, one gift and personal XP."
+	var book := farm.farm_to_dict()
+	var old := book.duplicate(true)
+	old.animals_met = {"day": 1, "players": {HOST: ["chicks_0", "pair_1"]}}
+	if farm.farm_from_dict(old) != "" or farm.animals_met != old.animals_met:
+		return "Lost a slice 703 record."
+	old.animals_met.players[HOST].append_array([m.id, m.id])
+	if not farm.farm_from_dict(old).contains("animals_met"):
+		return "Accepted duplicate cave ids."
+	if farm.farm_from_dict(book) != "" or not farm.met_today(m.id, HOST) or TradeRules.stock(farm, good) != 1:
+		return "Lost a cave visit on load."
+	GameClock.elapsed_days += 1
+	return "" if farm.farm_to_dict().animals_met.is_empty() and not farm.met_today(m.id, HOST) else "Yesterday survived."

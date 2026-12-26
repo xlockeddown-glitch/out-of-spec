@@ -18521,14 +18521,24 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	var words: Dictionary = DataManager.get_value(&"animals", "meetings")
 	if FarmCommands.guest or layout_day != GameClock.get_day_index():
 		return words.moved
-	var meeting := ZoneDepth.find_in({"finds": Meetings.for_day(world_seed, layout_day)}, id)
-	if meeting.is_empty() or Meetings.KINDS[meeting.kind].night != forage_night() or meeting_covered(meeting.at):
+	var cave := Meetings.CAVES.has(id)
+	var today := Meetings.cave_for_day(world_seed, layout_day) if cave else Meetings.for_day(world_seed, layout_day)
+	var meeting := ZoneDepth.find_in({"finds": today}, id)
+	if meeting.is_empty() or (not cave and (Meetings.KINDS[meeting.kind].night != forage_night() or meeting_covered(meeting.at))):
 		return words.moved
 	if met_today(id, who):
 		return words.met
-	if place_of(who) != ZonePresence.FARM or not _walkers().is_out_on_farm(who) or _walkers().is_riding(who):
+	var walkers := _walkers()
+	if cave:
+		var area := WalkArea.get_area(meeting.area)
+		if place_of(who) != area.hub_place or not walkers.is_in_area(who, area.id):
+			return words.closer
+		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
+		if at.distance_to(meeting.at) > WalkArea.REACH_M or not walk_area_state(area.id).reachable(area.spawn_cell).has(area.world_to_cell(at)):
+			return words.closer
+	elif place_of(who) != ZonePresence.FARM or not walkers.is_out_on_farm(who) or walkers.is_riding(who):
 		return words.closer
-	if ClaimCase.foot_of(self, who).distance_to(meeting.at) > Forage.REACH_M + Meetings.KINDS[meeting.kind].radius:
+	elif ClaimCase.foot_of(self, who).distance_to(meeting.at) > Forage.REACH_M + Meetings.KINDS[meeting.kind].radius:
 		return words.closer
 	var players: Dictionary = meetings_today().get("players", {})
 	var good: String = ""

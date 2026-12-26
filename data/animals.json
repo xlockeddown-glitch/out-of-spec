@@ -22,7 +22,22 @@
     "night_rabbits": {"name": "Rabbits in the dark", "verb": "Keep still", "lines": [
       "Small feet, all around you. Then quiet.", "One sits on your boot for a moment. It's warmer than the ground.", "Six ears. All of them point at you."]},
     "sleepers": {"name": "Sleeping goats", "verb": "Tiptoe past", "lines": [
-      "One goat opens one eye. It closes again.", "They're leaning on each other. If one gets up, both fall over.", "You hold your breath. The goats don't."]}
+      "One goat opens one eye. It closes again.", "They're leaning on each other. If one gets up, both fall over.", "You hold your breath. The goats don't."]},
+    "underground": "Somewhere under the ground.",
+    "mine_hen": {"name": "Hen at the seam", "verb": "Ask what it found", "lines": [
+      "It scratches at the rock. You scratch at the rock. Good work, both of you.", "It has found a small stone. It's very proud of it.", "The hen looks at your pickaxe, then at you. It uses its feet."]},
+    "lava_goat": {"name": "Goat on the warm floor", "verb": "Sit down too", "lines": [
+      "The floor is warm. The goat knew that first.", "You sit down. The goat moves over, a little.", "It chews slowly. The cave ticks as it cools. Neither of you is in a hurry."]},
+    "ice_rabbits": {"name": "Rabbits in the frost", "verb": "Breathe quietly", "lines": [
+      "Two small clouds of breath, then a third one. That one is yours.", "They sit close together. You can see why.", "One has frost on its ears. It doesn't seem to mind."]},
+    "valles_goat": {"name": "Goat in the canyon wall", "verb": "Ask how it got in", "lines": [
+      "It looks up at a crack you couldn't put your arm through. Then at you.", "You ask how it got in. It asks you nothing. Fair.", "It stands where you wanted to stand. It got here first."]},
+    "aquifer_rabbits": {"name": "Rabbits by the water", "verb": "Wait your turn", "lines": [
+      "One drinks, one listens. The pump house hums.", "A drop falls. Four ears turn. It was only a drop.", "They finish, and shake their feet, one at a time."]},
+    "olympus_hen": {"name": "Hen in the dark", "verb": "Say hello", "lines": [
+      "You say hello. The cave says hello. The hen says nothing at all.", "It clucks once and listens to it come back. It seems pleased.", "It's a long way up for a hen. It doesn't want to talk about it."]},
+    "polar_rabbit": {"name": "Rabbit in the snow", "verb": "Look for it", "lines": [
+      "You look for it. It was looking at you the whole time.", "Two ears in the snow. Then a nose.", "It sits very still, and thinks you can't see it."]}
   },
   "trust": {
     "max": 5,
