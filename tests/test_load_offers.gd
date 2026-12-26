@@ -260,6 +260,13 @@ static func _before_watches(farm: Node) -> void:
 		"beds": {"places": 34, "philippa": true, "bertram": true, "hush": true, "plan": "one", "b_shift": false, "night": 6, "given": true}}
 
 
+static func _before_supper(farm: Node) -> void:
+	const Shifts := preload("res://tests/test_hut_case.gd")
+	Shifts.open_hut(farm)
+	Shifts.play_to(farm, "done")
+	farm.player_places.clear()
+
+
 static func _before_colder(farm: Node) -> void:
 	_before_tower(farm)
 	_done(farm, SomewhereCase.QUEST_ID)
@@ -325,6 +332,7 @@ func _cases() -> Array:
 		["opening_day", _before_opening, "pucker_stage", "q6"],
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
 		["seven_watches", _before_watches, "beds_stage", "settled"],
+		["soup_for_two", _before_supper, "hut_stage", "done"],
 		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 	]
