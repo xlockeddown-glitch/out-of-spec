@@ -151,3 +151,6 @@ static func card(row: Dictionary, trough: bool = false) -> Dictionary:
 		"sure":
 			lines.assign([line("sure"), line("tin")])
 	return page
+
+static func open_card(parent: Node, trough: bool = false) -> void:
+	SideCardUI.open_for(parent, ID, card.bind(trough))

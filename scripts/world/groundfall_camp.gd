@@ -50,6 +50,9 @@ const HATCH_DARK := Color("#241f26")
 const PEA := Color("#5fae4b")
 const LOOK_EVERY_S: float = 0.25
 
+const PHOTO := Vector3(-0.52, 0.801, -0.14)
+var _tray: Node3D
+var _photo: MeshInstance3D
 var _people: Dictionary[String, NpcFigure] = {}
 var _called: Node3D  # Shown from Odalys's call on.
 var _before: Node3D  # Only until the camp is down: the cross, the fallen sheets, the shut hatch.
@@ -151,6 +154,11 @@ static func build() -> GroundfallCamp:
 	root._label = TunnelLook.label("", ClaimPatch.ground(POD_AT) + Vector3.UP * 4.2, LavaHubProps.CYAN)
 	root._called.add_child(root._label)
 	root._build_yard()
+	root._tray = _piece(root._after, "PeaTray", PeasQuest.CLOTH, FACE_VIEW_DEG)
+	RoundKit.node(root._tray, "DampCloth", "pea_cloth", _cloth)
+	RoundKit.node(root._tray, "Ten", "ten_peas", _ten)
+	RoundKit.node(root._tray, "Tails", "pea_tails", _tails)
+	root._photo = RoundKit.node(root._table.get_node("CampTable"), "Supper", "pea_supper", _supper, PHOTO)
 	return root
 
 
@@ -273,7 +281,50 @@ func _gerald(planter: Node3D) -> void:
 	planter.add_child(tag)
 
 
+static func _cloth(kit: RoundKit) -> void:
+	kit.can(0.42, 0.54, 0.096, STRIPES[1], Vector3.DOWN * 0.036)
+	kit.ring(0.51, 0.035, STRIPES[2], Vector3.UP * 0.069)
+	kit.box(Vector3(0.83, 0.054, 0.51), Color("#68aab9"), Vector3.UP * 0.085)
+	kit.box(Vector3(0.76, 0.043, 0.47), Color("#b9ebe3"), Vector3.UP * 0.116, Vector3(0, -4, 0))
+
+static func _seed(i: int) -> Vector3:
+	return Vector3((i % 5 - 2) * 0.143, 0.18, -0.126 if i < 5 else 0.073)
+
+static func _ten(kit: RoundKit) -> void:
+	for i: int in PeasQuest.TESTED:
+		kit.ball(Vector3.ONE * 0.108, PEA.lightened(0.11 * (i % 3)), _seed(i), Vector3.ZERO, 8)
+
+static func _tails(kit: RoundKit) -> void:
+	for i: int in PeasQuest.SPROUTED:
+		var p: Vector3 = _seed(i)
+		var tip: Vector3 = p + Vector3(0.034, 0.068, 0.101)
+		kit.tube([p, p + Vector3(-0.02, 0, 0.076), tip], 0.017, Color.WHITE)
+		kit.leaf(0.072, 0.047, PEA, tip, Vector3(0, 0, 42))
+
+static func _supper(kit: RoundKit) -> void:
+	kit.box(Vector3(0.41, 0.046, 0.18), TunnelLook.TIMBER, Vector3.UP * 0.023)
+	kit.box(Vector3(0.62, 0.44, 0.06), STRIPES[2], Vector3.UP * 0.25)
+	kit.box(Vector3(0.55, 0.36, 0.018), SHEET, Vector3(0, 0.25, -0.032))
+	for i: int in 4:
+		var head := Vector3((i - 1.5) * 0.121, 0.324 + 0.028 * (i % 2), -0.052)
+		kit.ball(Vector3(0.117, 0.125, 0.02), STRIPES[i % 3], head + Vector3.DOWN * 0.083)
+		kit.ball(Vector3(0.104, 0.104, 0.026), Color("#efac78").darkened(0.13 * i), head)
+		for side: int in [-1, 1]:
+			kit.ball(Vector3.ONE * 0.016, HATCH_DARK, head + Vector3(side * 0.019, -0.019, -0.013))
+	kit.box(Vector3(0.106, 0.074, 0.036), STRIPES[0], Vector3(-0.186, 0.147, -0.061))
+	kit.rod(Vector3(-0.23, 0.18, -0.07), Vector3(-0.25, 0.26, -0.07), 0.006, HATCH_DARK)
+	for i: int in PeasQuest.COOKED:
+		kit.ball(Vector3.ONE * 0.039, PEA, Vector3(0.046 * i - 0.11, 0.135, -0.064), Vector3.ZERO, 6)
+
+func _peas() -> void:
+	var row: Dictionary = GameState.side_state[PeasQuest.ID]
+	_tray.visible = row.stage != ""
+	_tray.get_node("Ten").visible = row.stage in ["soaking", "sprouted", "counted"]
+	_tray.get_node("Tails").visible = row.stage in ["sprouted", "counted"] or (row.stage == "soaking" and GameClock.get_day_index() >= row.wait_until)
+	_photo.visible = row.pick == "some"
+
 func _ready() -> void:
+	GameState.side_changed.connect(_peas)
 	GameState.groundfall_changed.connect(refresh)
 	GameState.quests_changed.connect(refresh)
 	# The huts go up overnight, when nothing in the state changes. A guest's groundfall_changed says so too.
@@ -283,6 +334,7 @@ func _ready() -> void:
 
 
 func refresh() -> void:
+	_peas()
 	var stage: String = GameState.groundfall_stage
 	_called.visible = stage != ""
 	_before.visible = stage != "" and stage != "landed"
