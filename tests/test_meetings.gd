@@ -239,6 +239,8 @@ func _art(view: MeetingsView, models: Dictionary[String, Mesh]) -> String:
 		if group.has("stone"):
 			draws += group.stone.mesh.get_surface_count()
 			triangles += group.stone.mesh.get_faces().size() / 3
+	if models.goat == models.sleepers:
+		return "The sleeping goats still stand."
 	if patches.instance_count != animals:
 		return "Expected one patch per animal."
 	print("  All meetings together cost %d draws and %d triangles." % [draws, triangles])
@@ -247,7 +249,7 @@ func _art(view: MeetingsView, models: Dictionary[String, Mesh]) -> String:
 	return ""
 
 
-func _patch_sizes(view: MeetingsView, hen: Dictionary) -> Array[float]:
+func _patch_sizes(view: MeetingsView, target: Dictionary) -> Array[float]:
 	var patches: MultiMesh = view._patches.multimesh
 	var sizes: Array[float] = []
 	var slot := 0
@@ -255,8 +257,16 @@ func _patch_sizes(view: MeetingsView, hen: Dictionary) -> Array[float]:
 		if not group.node.visible:
 			continue
 		for pose: Transform3D in group.poses:
-			if group.id == hen.id:
-				sizes.append(view._patch_poses[slot].basis.x.length())
+			if group.id == target.id:
+				var patch := view._patch_poses[slot]
+				var floor_at := ForageView._ground(Vector2(pose.origin.x, pose.origin.z))
+				if group.has("stone"):
+					floor_at.y += group.stone.mesh.get_aabb().end.y * group.shown
+					if not pose.origin.is_equal_approx(floor_at):
+						return []
+				if not patch.origin.is_equal_approx(floor_at + Vector3.UP * CuteLook.BLOB_LIFT_M):
+					return []
+				sizes.append(patch.basis.x.length())
 			slot += 1
 	if patches.visible_instance_count != slot:
 		return []
@@ -274,6 +284,18 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 		var drive := _drive(farm, view, m)
 		if drive != "":
 			return drive
+	# Check the feet on both stones and catch the rabbits at the top of a hop.
+	for m: Dictionary in view.groups:
+		if not m.has("stone") and m.kind != "night_rabbits":
+			continue
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12 if m.has("stone") else 23 + 0.5 / 60)
+		await world._stand(m.at + Vector2.RIGHT)
+		if _patch_sizes(view, m).size() != Meetings.KINDS[m.kind].count:
+			return "Misplaced shadow under %s." % m.id
+		if m.kind == "night_rabbits":
+			var feet: Vector3 = m.poses.front().origin
+			if feet.y - ForageView._ground(Vector2(feet.x, feet.z)).y < 0.2:
+				return "Missed the hop."
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
 	var hen := ZoneDepth.find_in({"finds": view.groups}, "chicks_0")
 	await world._stand(hen.at + Vector2.RIGHT)
