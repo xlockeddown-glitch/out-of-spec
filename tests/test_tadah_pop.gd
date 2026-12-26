@@ -9,7 +9,7 @@ const MOST: Dictionary[String, int] = {
 	"ground": 15000, "rocks": 15000, "house": 15000}
 const MOST_MB: float = 6.0
 ## Measured with the lamp strings, their crate and sign, and the complete chime stand.
-const TOWN_TRIANGLES: int = 290117
+const TOWN_TRIANGLES: int = 290149
 const TOWN_SURFACES: int = 320
 ## What lies on the ground may be this high where people walk.
 const FLAT_M: float = 0.0505

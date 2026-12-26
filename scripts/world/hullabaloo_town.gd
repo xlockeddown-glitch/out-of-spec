@@ -974,7 +974,8 @@ func _addition(k: RoundKit, stage: int) -> void:
 				k.rod(Vector3(side, 3, -0.27), Vector3(side, 4.8, -0.37), 0.06, TEAL)
 			k.ball(Vector3(3.3, 1.4, 0.32), CREAM, Vector3(0, 4.86, -0.36), Vector3(-35, 0, 0), 16)
 			k.lathe([Vector2(1.57, 0), Vector2(1.55, 0.13), Vector2(0.26, 0.59), Vector2(0, 0.68)],
-				[MUSTARD, MAGENTA, PLUM], Vector3(0, 6.36, -0.35), Vector3.ZERO, 14)
+				[MUSTARD, MAGENTA, PLUM], Vector3(0, 6.75, -0.95), Vector3.ZERO, 14)
+			k.rod(Vector3(0, 4.8, -0.6), Vector3(0, 6.9, -0.95), 0.07, TEAL)
 
 func _chime_band() -> void:
 	for i: int in band.size():
