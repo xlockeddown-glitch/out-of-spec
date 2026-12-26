@@ -69,6 +69,8 @@ const COLOR_TRACE := Color(1, 1, 1)
 ## True for the un-scored practice swing before a player's first real round.
 var practice: bool = false
 var skip_hint: String = SKIP_HINT
+## Replaces the result line when set, for callers whose reading promises no smaller uncertainty.
+var result_line: String = ""
 ## Display name of a co-op helper holding the standard steady, or "" when alone.
 var helper_name: String = ""
 
@@ -333,7 +335,7 @@ func _begin(next: Stage) -> void:
 			_hint_label.text = "Hold to lift, let go to drop. The reading calms as the standard settles.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(skip_hint, practice), helper_name, practice)
 		Stage.RESULT:
 			_stage_label.text = "READING TAKEN"
-			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.result_text(_score, MinigameScore.HOLD_THE_READING), practice)
+			_hint_label.text = MinigameScore.practice_result(_score, result_line if result_line != "" else MinigameScore.result_text(_score, MinigameScore.HOLD_THE_READING), practice)
 			_hold_button.disabled = true
 	_chart.queue_redraw()
 

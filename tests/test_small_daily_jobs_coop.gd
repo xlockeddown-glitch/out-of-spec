@@ -87,6 +87,10 @@ func test_farm_distance_and_timing_refusals_are_free() -> String:
 		_moon(farm, who, true)
 		problem += _free(farm, guest, ACTIONS[2], args[2])
 		_moon(farm, who, false)
+		# Only "test@day" for today is a test. Any other shape is refused for free.
+		var test_id: String = str(args[2][1]).get_slice("@", 0)
+		for bad: String in [test_id, "@21", test_id + "@x", test_id + "@21@21", test_id + "@", test_id + "@021"]:
+			problem += _free(farm, guest, ACTIONS[2], [args[2][0], bad, args[2][2]])
 		GameClock.elapsed_days += 1.0
 		problem += _free(farm, guest, ACTIONS[2], args[2])
 		GameClock.elapsed_days -= 2.0

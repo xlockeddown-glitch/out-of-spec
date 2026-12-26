@@ -29,6 +29,7 @@
   "greet_first": "WENDELL: Introductions first, please. Then figures.",
   "urn_subject": "Tea urn boiler gauge",
   "urn_skip": "Esc/Skip logs the reading without the game.",
+  "urn_result": "Reading taken and written in the log. The tea stays hot.",
   "urn_old": "WENDELL: A fresh page. Do take a fresh reading.",
   "urn_done": "WENDELL: Neat figures. I’ve left the line under it empty, for tomorrow.",
   "urn_again": "WENDELL: Today’s is written. The urn doesn’t mind, but the page would.",

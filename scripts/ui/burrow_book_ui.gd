@@ -294,6 +294,12 @@ func _draw_round(doors: int) -> void:
 	var daily: bool = GameState.burrow_end_stage == "counted"
 	var full: bool = written or GameState.burrow_end_state.get("doors_day", -1) == _day
 	var locked: bool = daily and (full or not _up)
+	# The buttons wait for dusk, so say why. The line goes when the doors come up.
+	var dusk: String = PlayerText.glue(BurrowCase.line("round/dusk"))
+	if daily and not _up and _message.text == "":
+		_message.text = dusk
+	elif _up and _message.text == dusk:
+		_message.text = ""
 	var caption: String = line("write")
 	if daily and _up:
 		caption = BurrowCase.line("round/full" if full else "round/ready")

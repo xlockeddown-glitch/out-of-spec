@@ -62,6 +62,12 @@ func _log(world: World, scene: WalkAreaScene) -> String:
 				await _press(world, true)
 				if not gauge.is_held():
 					return "A did not lift the bracket."
+				for tick: int in 400:
+					if gauge._stage == HoldTheReading.Stage.RESULT:
+						break
+					gauge.advance(0.5)
+				if gauge._hint_label.text != SticksCase.line("urn_result") or SticksCase.line("urn_result").contains("smaller"):
+					return "The shift log's gauge said '%s'." % gauge._hint_label.text
 				gauge.advance(15.0)
 			else:
 				world._tree().root.push_input(world._press(KEY_ESCAPE))
@@ -129,6 +135,17 @@ func _doors(world: World, scene: WalkAreaScene) -> String:
 				return "The same doors were accepted twice."
 		if GameState.skill_xp("husbandry") != xp:
 			return "Wrong XP for count on day %d." % day
+	# By day the buttons wait, and the book says why. At dusk the line goes.
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(23, 12.0)
+	await world._frames(3)
+	page._choose(0)
+	var dusk: String = PlayerText.glue(BurrowCase.line("round/dusk"))
+	if page._up or not page._buttons.write.disabled or page._message.text != dusk or ui._fits(page) != "":
+		return "No word on why the doors wait. '%s' %s" % [page._message.text, ui._fits(page)]
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(23, 20.0)
+	await world._frames(3)
+	if not page._up or page._message.text == dusk:
+		return "The dusk line stayed up after dusk."
 	return ""
 
 
@@ -193,7 +210,11 @@ func test_bench_by_keys_and_pad() -> String:
 					ui._problems.append("Wrong pay or receipt on day %d. %s" % [day, ui._text()])
 				if GameState.hullabaloo_state != story:
 					ui._problems.append("The daily box changed Otto's story.")
-				await ui._check_fit(1.25, piece)))
+				await ui._check_fit(1.25, piece)
+				if day == 19:
+					# The longer header a refused repeat shows (CurioBenchUI._test_failed).
+					ui._screen._featured.text = CurioCase.announcement(Bench.SEED, day) + " " + CurioCase.line("already")
+					await ui._check_fit(1.25, piece)))
 
 
 func test_other_kind_and_a_full_boast_card() -> String:
@@ -305,4 +326,54 @@ func test_one_group_is_enough_for_the_whole_farm() -> String:
 		var again: Dictionary = farm.burrow_round(KIND, 21, BurrowBook.at_home(KIND, 6, 21))
 		if not first.ok or again.ok or held != book or farm.skill_xp("husbandry") != 30:
 			return "Different bays paid or wrote twice. %s %s" % [first, again]
+		return "")
+
+
+## The gauge's result text and score ("text|score") at the end of a run, with `said` as its override.
+func _gauge_result(said: String) -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var gauge: HoldTheReading = preload("res://ui/minigames/hold_the_reading.tscn").instantiate()
+	root.add_child(gauge)
+	gauge.result_line = said
+	gauge.play(0.5, MinigameSettings.Mode.RELAXED, 7)
+	gauge.hold(true)
+	for tick: int in 400:
+		if gauge._stage == HoldTheReading.Stage.RESULT:
+			break
+		gauge.advance(0.5)
+	var shown: String = gauge._hint_label.text
+	var score: int = gauge._score
+	gauge.free()
+	return "%s|%d" % [shown, score]
+
+
+func test_the_calibration_gauge_keeps_its_own_result_text() -> String:
+	var shown: String = _gauge_result("").get_slice("|", 0)
+	var score: int = int(_gauge_result("").get_slice("|", 1))
+	if shown != MinigameScore.result_text(score, MinigameScore.HOLD_THE_READING) or not shown.contains("score"):
+		return "The calibration use lost its result text: '%s'" % shown
+	var urn: String = _gauge_result(SticksCase.line("urn_result")).get_slice("|", 0)
+	if urn != SticksCase.line("urn_result") or urn.contains("smaller") or urn == "":
+		return "The shift log says '%s'." % urn
+	return ""
+
+
+func test_a_clock_set_back_repays_none_of_the_three() -> String:
+	return preload("res://tests/test_burrow_homes.gd").new()._with_farm(func(farm: Farm, _walkers: Node) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(10, 12.0)
+		var today: int = GameClock.get_day_index()
+		# Paid on days 10 and 11, then the clock goes back to day 10.
+		for ahead: int in [1, 0, -3]:
+			farm.sticks_state = GREETED.duplicate()
+			farm.sticks_state.logged_day = today + ahead
+			farm.burrow_end_state = Book.new()._counted()
+			farm.burrow_end_state.doors_day = today + ahead
+			farm.boasts = {"total": 1, "day": 0, "today": 1, "featured_day": today + ahead}
+			farm.update_quests_on_load()
+			var want: int = mini(today + ahead, today)
+			if farm.sticks_state.logged_day != want or farm.burrow_end_state.doors_day != want or farm.boasts.featured_day != want:
+				return "Days %d, %d and %d, not %d, after a clock set back by %d." % [farm.sticks_state.logged_day, farm.burrow_end_state.doors_day, farm.boasts.featured_day, want, -ahead]
+		# Tomorrow is a new day for all three again.
+		if farm.sticks_state.logged_day == today + 1 or farm.boasts.featured_day == today + 1:
+			return "A day in the past locked tomorrow out."
 		return "")

@@ -5718,6 +5718,8 @@ func update_quests_on_load() -> void:
 	NanaCase.mend(self)
 	EchoCase.mend(self)
 	BurrowCase.mend(self)
+	SticksCase.mend(self)
+	CurioCase.mend(self)
 	ElevatorCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	BirthdayQuest.dawn(self, GameClock.get_day_index())

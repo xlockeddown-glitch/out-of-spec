@@ -268,6 +268,7 @@ func _step(job: String) -> void:
 			var gauge: HoldTheReading = preload("res://ui/minigames/hold_the_reading.tscn").instantiate()
 			add_child(gauge)
 			gauge.skip_hint = line("urn_skip")
+			gauge.result_line = line("urn_result")
 			var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id, MinigameScore.HOLD_SKILL)
 			gauge.play(share, mode, SticksCase.gauge_seed(GameState.world_seed, step), line("urn_subject"))
 			await gauge.finished

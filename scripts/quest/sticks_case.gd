@@ -234,6 +234,15 @@ static func do_step(farm: Node, who: String, job: String, step: int = -1) -> Dic
 	return _done(farm, line("did_say"), "good")
 
 
+## A clock can move behind the saved log day. Treat it as today's, so it pays once and no longer locks out.
+static func mend(farm: Node) -> void:
+	if FarmCommands.guest:
+		return
+	if farm.sticks_state.get("logged_day", -1) > GameClock.get_day_index():
+		farm.sticks_state.logged_day = GameClock.get_day_index()
+		farm.sticks_changed.emit()
+
+
 ## Why a saved state can't be used, or "".
 static func problem(raw: Variant) -> String:
 	if not raw is Dictionary:

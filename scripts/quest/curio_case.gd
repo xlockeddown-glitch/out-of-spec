@@ -609,6 +609,15 @@ static func curios_problem(curios: Variant) -> String:
 	return ""
 
 
+## A clock can move behind the saved featured day. Treat it as today's, as the book does its doors.
+static func mend(farm: Node) -> void:
+	if FarmCommands.guest:
+		return
+	if farm.boasts.get("featured_day", -1) > GameClock.get_day_index():
+		farm.boasts.featured_day = GameClock.get_day_index()
+		farm.curios_changed.emit()
+
+
 ## Why a saved `boasts` cannot load, or "".
 static func boasts_problem(boasts: Variant) -> String:
 	if not boasts is Dictionary:
