@@ -58,6 +58,7 @@ const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
+	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
@@ -697,11 +698,15 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 func tick(now: int) -> void:
 	var guest: bool = _is_guest()
 	if _was_guest and not guest:
+		farm.kite_air.clear()
 		forget()  # left the host's farm
 	_was_guest = guest
 	prune_zone()
 	if guest:
 		return
+	for who: String in farm.kite_air.keys():
+		if not Kites.allowed(farm, who) or Time.get_ticks_msec() - farm.kite_air[who].start > 45000:
+			farm.stop_kite(who)
 	_hold_for_quiet_links(now)
 	for player_id: String in out.keys() + in_zone.keys():
 		if player_id == farm.local_player_id:
@@ -1406,6 +1411,8 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	if farm.kite_air.erase(player_id):
+		farm.kites_changed.emit()
 	_hatch_pass.erase(player_id)
 	_cave_pass.erase(player_id)
 	_house_pass.erase(player_id)

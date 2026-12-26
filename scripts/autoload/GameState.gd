@@ -102,6 +102,7 @@ signal audit_completed(report: Dictionary)
 signal drop_pod_changed(present: bool)
 signal ore_changed(ore: int)
 ## A load replaced the farm. Rovers move to where it parked them.
+signal kites_changed
 signal farm_loaded
 signal fissures_changed
 signal upgrades_changed
@@ -571,6 +572,9 @@ var belt_finds_taken: Dictionary = {}
 ## host-run, synced via moon_finds_changed.
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
+var kite_books: Dictionary = {}
+var kite_best: Dictionary = {}
+var kite_air: Dictionary = {}
 var forage_taken: Dictionary = {}
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
@@ -1928,7 +1932,7 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = ["kite_books", "kite_best", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -1962,7 +1966,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"kite_air", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2446,6 +2450,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	if not Kites.valid(data.get("kite_books", {}), data.get("kite_best", {})):
+		return "Bad kite book."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -3040,6 +3046,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
+	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
@@ -18873,6 +18880,46 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 		TradeRules._announce(self, good)
 	forage_changed.emit()
 	return ""
+
+
+func start_kite(id: String, player_id: String) -> String:
+	if Kites.storm(self):
+		return Kites.DUST
+	if not Kites.allowed(self, player_id) or not Kites.owned(self, player_id, id) or kite_air.has(player_id):
+		return "Pick one kite at the rack."
+	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
+	var twilight: float = DataManager.get_number(&"day_night", "twilight_hours", 0.75)
+	kite_air[player_id] = {"id": id, "start": Time.get_ticks_msec(), "day": GameClock.get_day_index(),
+		"wind": Kites.current(world_seed), "dusk": absf(GameClock.get_hour() - dusk) <= twilight, "side": 0, "height": 0}
+	kites_changed.emit()
+	return ""
+
+
+func steer_kite(side: int, height: int, player_id: String) -> String:
+	if not Kites.allowed(self, player_id) or not kite_air.has(player_id) or side < -100 or side > 100 or height < 0:
+		return "Keep the line by the rack."
+	var air: Dictionary = kite_air[player_id]
+	var elapsed: float = (Time.get_ticks_msec() - air.start) * 0.001
+	air.side = side
+	air.height = mini(height, roundi(Kites.TOP[air.wind] * minf(1.0, elapsed / Kites.CLIMB)))
+	kites_changed.emit()
+	return ""
+
+
+func stop_kite(player_id: String) -> String:
+	if FarmCommands.guest or not kite_air.erase(player_id):
+		return "No kite up."
+	kites_changed.emit()
+	return ""
+
+
+func land_kite(high: int, player_id: String) -> String:
+	var air: Dictionary = kite_air.get(player_id, {})
+	if high < 0 or air.is_empty() or not Kites.allowed(self, player_id) or Time.get_ticks_msec() - air.start < Kites.SECONDS * 1000:
+		return "Finish a flight at the rack first."
+	var line: String = Kites.settle(self, player_id, air, mini(high, Kites.TOP[air.wind]))
+	kites_changed.emit()
+	return line
 
 
 func _on_moon_trip(who: String) -> bool:
