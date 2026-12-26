@@ -1,5 +1,5 @@
 extends RoundKit
-## Sizes and colours are [PLACEHOLDER].
+## Sizes and colors are [PLACEHOLDER].
 
 const P := preload("res://scripts/world/maybe_yard_props.gd")
 const DEEP := Color("#4889b9")
