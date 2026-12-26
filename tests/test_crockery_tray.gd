@@ -114,7 +114,11 @@ func test_host_replays_before_paying() -> String:
 			return "Paid a rider."
 		farm.walkers_node.riding.clear()
 		farm.walkers_node.stand(HOST, Vector3(86.01, 0, 15))
-		if farm.mend_crockery(item, 0, right, 0).ok or farm.mend_crockery("?", 0, right, 0).ok or farm.farm_to_dict() != before:
+		if farm.mend_crockery(item, 0, right, 0).ok:
+			return "Reached too far."
+		farm.walkers_node.stand(HOST, Vector3(83, 0, 15))
+		var tomorrow: String = C.pair(384, 1)[0]
+		if farm.mend_crockery(tomorrow, 0, solution(tomorrow), 0).ok or farm.mend_crockery("?", 0, right, 0).ok or farm.farm_to_dict() != before:
 			return "A refusal changed the farm."
 		farm.walkers_node.stand(HOST, Vector3(85.99, 0, 15))
 		if not farm.mend_crockery(item, 0, miss + right, 0).ok or farm.mend_crockery(item, 0, right, 0).ok:
@@ -221,6 +225,13 @@ func _play(world: World, farm: Node) -> String:
 	page._input(press)
 	if root.gui_get_focus_owner() != page.keys[2]:
 		return "D-pad did not move to the place key."
+	for pot: String in C.WARE:
+		var original: String = page.item
+		page.item = pot
+		for i: int in 6:
+			if Geometry2D.triangulate_polygon(page._shape(i)).is_empty():
+				return "Broken outline on %s piece %d." % [pot, i]
+		page.item = original
 	page.turns[page.piece] = 0
 	page.attempt()
 	if page.misses != 1 or not page.fixed.is_empty() or GameState.crockery != {}:
@@ -245,7 +256,11 @@ func _play(world: World, farm: Node) -> String:
 			"ride": CoopWalkers.riding[HOST] = GameState.ROVER
 			"menu": modal.add_to_group(QuestsUI.MODAL_GROUP)
 			"talk": modal.add_to_group(ConversationUI.GROUP)
-			"lost": CoopSession.lost.emit()
+			"lost":
+				# Deliver just the tray's connection so the runner stays on the farm.
+				for hook: Dictionary in CoopSession.lost.get_connections():
+					if hook.callable.get_object() == page:
+						hook.callable.call()
 			"storm":
 				while not StormLook.storm_today():
 					GameState.world_seed += 1

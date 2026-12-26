@@ -121,7 +121,7 @@ func attempt() -> void:
 		busy = true
 		shell.note.text = "Saving the mend..."
 		var answer: Dictionary = await FarmCommands.request(&"mend_crockery", [item, day, moves + step, C.grade(misses)])
-		if not is_inside_tree() or is_queued_for_deletion():
+		if not is_inside_tree() or is_queued_for_deletion() or day != GameClock.get_day_index():
 			return
 		busy = false
 		if answer.get("ok", false):
@@ -142,7 +142,7 @@ func _finish(grade: int) -> void:
 	board.queue_redraw()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse or is_queued_for_deletion():
+	if event is InputEventMouse or is_queued_for_deletion() or QuestsUI.other_panel_open(get_tree(), host):
 		return
 	var direction: int = 0
 	if event is InputEventJoypadMotion:
@@ -181,7 +181,7 @@ func _input(event: InputEvent) -> void:
 func _shape(i: int) -> PackedVector2Array:
 	var r: Vector4 = C.WARE[item][0] * 1.65
 	if item in ["Plate", "Saucer"]:
-		r = Vector4(18, 144, 144, 18)
+		r = Vector4(48, 148, 148, 48) if item == "Plate" else Vector4(61, 135, 135, 61)
 	var row: int = i / 2
 	var side: int = -1 if i % 2 == 0 else 1
 	var y: int = (row - 1) * 100
@@ -189,12 +189,14 @@ func _shape(i: int) -> PackedVector2Array:
 	var b := Vector2(side * r[row + 1], y + 50)
 	var points := PackedVector2Array([Vector2(0, y - 50), Vector2(a.x * 0.49, y - 50 + (0 if row == 0 else 12 * side)), a])
 	if row == 1 and side == 1 and item in ["Mug", "Cup", "Jug", "Teapot", "Creamer"]:
-		points.append_array([Vector2(195, -54), Vector2(207, -23), Vector2(195, 26), Vector2(b.x, 49),
-			Vector2(b.x - 4, 27), Vector2(178, 7), Vector2(181, -28), Vector2(a.x, -27)])
+		points.append_array([Vector2(195, -54), Vector2(207, -23), Vector2(195, 26), Vector2(b.x + 22, 46),
+			Vector2(b.x + 22, 26), Vector2(178, 7), Vector2(181, -28), Vector2(lerpf(a.x, b.x, 0.23), -27)])
 	elif row == 1 and side == -1 and item == "Teapot":
 		points.append_array([Vector2(-167, -78), Vector2(-209, -78), Vector2(-174, 19)])
 	else:
-		points.append(a.lerp(b, 0.52) + Vector2(13 * side, 0))
+		var bulge: int = 27 if item in ["Plate", "Saucer"] and row != 1 else 12
+		for step: int in range(1, 6):
+			points.append(a.lerp(b, step / 6.0) + Vector2(bulge * side * sin(step * PI / 6), 0))
 	points.append_array([b, Vector2(b.x * 0.49, y + 50 + (0 if row == 2 else 12 * side)), Vector2(0, y + 50),
 		Vector2(-12 + row * 3, y + 12), Vector2(12, y - 17)])
 	return points
@@ -242,7 +244,7 @@ func _draw_tray() -> void:
 		board.draw_polyline(rim, GOLD if i == place and not locked else Color("#967f79"), 6 if i == place else 2, true)
 		if not locked:
 			var angle: float = (turns[i] - C.turn(item, i)) * PI / 2
-			var size: Vector2 = scale_by * 0.69
+			var size: Vector2 = scale_by * (0.68 if i in [2, 3] else 0.77)
 			var center := _slot(i).lerp(ORIGIN + _middle(place), back if i == piece else 0.0)
 			board.draw_set_transform(offset + center * scale_by - _middle(i).rotated(angle) * size, angle, size)
 			board.draw_colored_polygon(edge, CrockeryView.CREAM)

@@ -919,15 +919,15 @@ func _tractor_interact() -> void:
 		_hud.push_log(line)
 
 
-## What the interact/action key would do now, as {at, verb, action}
-## (at = where in the world to mark), or {} when nothing is in reach. The order is
-## the one _unhandled_input answers in, so the prompt never promises another verb.
 func _tray_target() -> Dictionary:
 	if _crockery == null or not Crockery.near(GameState, GameState.local_player_id):
 		return {}
 	return {"at": _crockery.global_position, "action": &"interact", "verb": "Piece something together", "crockery": true}
 
 
+## What the interact/action key would do now, as {at, verb, action}
+## (at = where in the world to mark), or {} when nothing is in reach. The order is
+## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
 	if _larder_crate_in_reach():
 		return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
