@@ -18679,9 +18679,11 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 		return "Walk over to pick it up."
 	if day != layout_day:
 		return "The ground has changed."
-	if find_id in forage_taken_today():
+	var taken: Array[String] = forage_taken_today()
+	if find_id in taken:
 		return "Someone already picked it up."
-	var find: Dictionary = ZoneDepth.find_in({"finds": Forage.for_day(world_seed, day)}, find_id)
+	var layout: Dictionary = Forage.layout(world_seed, day)
+	var find: Dictionary = ZoneDepth.find_in(layout, find_id)
 	if find.is_empty() or not Forage.available(find.kind, shopping_lists):
 		return "There is nothing there."
 	var spec: Dictionary = Forage.KINDS[find.kind]
@@ -18689,19 +18691,29 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 		return spec.get("gone", "The frost has melted.")
 	if forage_covered(find.at):
 		return "It is covered up."
+	if find_id in Forage.TRAIL and find_id != Forage.next_track(self, layout.finds, taken):
+		return "Follow the paw prints first."
 	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
 		return "Walk a little closer."
 	var good: String = Forage.good(find.kind)
 	var full: String = TradeRules.room_problem(self, good, spec.count)
 	if full != "":
 		return full
-	forage_taken = PhobosDepth.with_taken(forage_taken, day, find_id)
+	# Close any covered gaps only after a successful pickup. Skipped prints pay nothing.
+	if find_id in Forage.TRAIL:
+		for id: String in Forage.TRAIL:
+			if id == find_id:
+				break
+			if id not in taken:
+				taken.append(id)
+	taken.append(find_id)
+	forage_taken = {"day": day, "ids": taken}
 	if find.kind == "list":
 		shopping_lists.append(Forage.next_list(world_seed, shopping_lists))
 		if shopping_lists.size() == Forage.LIST_COUNT:
 			decor_found[Forage.FRIDGE] = int(decor_found.get(Forage.FRIDGE, 0)) + 1
 			house_changed.emit()
-	else:
+	elif good != "":
 		TradeRules._add(self, good, spec.count)
 	_award_xp("forage_" + find.kind, who)
 	if good != "":

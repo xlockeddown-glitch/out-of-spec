@@ -1,0 +1,158 @@
+extends "res://tests/coop_farm.gd"
+
+const HOST: String = GameState.HOST_PLAYER_ID
+const Ground: GDScript = preload("res://tests/test_forage.gd")
+# Slot names and coordinates in draw order, days 0 through 39 at 3002290.
+const BASE: Dictionary[int, String] = {
+	0: "212e36971451818d9c77dcf6ffc8eaaf2ab05647db82a82ed5978cd037837ee0",
+	7: "71c676b915ddd3565a0d32f80a27546e60b0de47e799ab2579ebce4b9d058d71",
+	99: "a59de3f72995ccd0b72dc710bd9a4c512a691d2f70325cb2f3eb757e83e41531",
+	384: "df063f7d22a36b25c9b887b6cfa060b6f0cbf52d99af1e77be921a285feb118d",
+	424242: "b9d6324d20c9e5ede9cdda79d5ce65a123800daa8f43dd52107bdb9b790d32a1",
+}
+
+
+func test_old_places_and_whole_trails() -> String:
+	for world_seed: int in BASE:
+		var rows: Array[String] = []
+		var ground := FarmBorders.open_ground(world_seed)
+		for day: int in 40:
+			var draw := Forage.layout(world_seed, day)
+			for site: Dictionary in draw.finds.slice(0, 26) + draw.homes:
+				rows.append("%s/%d/%d" % [site.id, site.at.x, site.at.y])
+			var previous: Dictionary = {}
+			var taken: Array[String] = []
+			for id: String in Forage.TRAIL:
+				var spot := ZoneDepth.find_in(draw, id)
+				if spot.is_empty() or Forage.next_track(GameState, draw.finds, taken) != id:
+					return "Missing or misplaced %s for seed %d day %d." % [id, world_seed, day]
+				var at: Vector2 = spot.at
+				if maxf(absf(at.x), absf(at.y)) < 80 or not ground.is_free(at, 0.65, FarmBorders._cells(at, 0.65, 0)):
+					return "Off the ring or on busy ground at %s." % at
+				if not previous.is_empty():
+					var gap: float = at.distance_to(previous.at)
+					if gap < 9 or gap > 16 or previous.at + previous.stride != at:
+						return "Bad step from %s to %s." % [previous, spot]
+				previous = spot
+				taken.append(id)
+		if ",".join(rows).sha256_text() != BASE[world_seed]:
+			return "An old find or home moved on seed %d." % world_seed
+	return ""
+
+
+func test_host_order_reach_and_full_bag() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		var draw := {"finds": finds}
+		var first := ZoneDepth.find_in(draw, "print_0")
+		for id: String in ["print_1", "print_2", "heap_0"]:
+			Ground.new()._stand(farm, ZoneDepth.find_in(draw, id).at)
+			if farm.take_forage(id, 3, HOST) != "Follow the paw prints first.":
+				return "The host let us jump ahead to %s." % id
+		if farm.take_forage(first.id, 3, HOST) != "Walk a little closer.":
+			return "Reached the first print from the heap."
+		Ground.new()._stand(farm, first.at)
+		if farm.take_forage(first.id, 2, HOST) == "" or farm.take_forage("print_3", 3, HOST) == "":
+			return "Accepted a stale or invented print."
+		if not farm.forage_taken.is_empty() or farm.skill_xp("scavenging", HOST) != 0:
+			return "A refusal changed the trail or gave XP."
+		var bag := farm.walk_collectibles.duplicate()
+		for i: int in 3:
+			var id: String = Forage.TRAIL[i]
+			Ground.new()._stand(farm, ZoneDepth.find_in(draw, id).at)
+			if farm.take_forage(id, 3, HOST) != "" or farm.take_forage(id, 3, HOST) == "":
+				return "Could not follow %s exactly once." % id
+			if farm.walk_collectibles != bag or farm.skill_xp("scavenging", HOST) != (i + 1) * 2:
+				return "A print gave loot or wrong XP."
+		Ground.new()._stand(farm, ZoneDepth.find_in(draw, "heap_0").at)
+		for i: int in WalkAreaState.COLLECTIBLES_MAX:
+			farm.walk_collectibles[str(i)] = 1
+		if farm.take_forage("heap_0", 3, HOST) == "" or farm.forage_taken_today() != Forage.TRAIL.slice(0, 3) or farm.skill_xp("scavenging", HOST) != 6:
+			return "A full pack lost the prize."
+		farm.walk_collectibles.clear()
+		if farm.take_forage("heap_0", 3, HOST) != "" or farm.walk_collectibles.get("hydro_berries") != 1:
+			return "No berries after making room."
+		return "" if farm.skill_xp("scavenging", HOST) == 20 else "Wrong XP at the heap.")
+
+
+func test_covered_prints_stay_passed_without_pay() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		for i: int in Forage.TRAIL.size():
+			var spot := ZoneDepth.find_in({"finds": finds}, Forage.TRAIL[i])
+			var cell := Terrain.cell_at(spot.at)
+			match i:
+				0: farm.structures[cell] = {"kind": "fence", "rot": 0}
+				1: farm.stone_pieces[cell] = 1
+				2: farm.plantings[Vector3i(cell.x, 0, cell.y)] = {}
+				3: farm.stone_pieces[cell] = 1
+			Ground.new()._stand(farm, spot.at)
+			if farm.take_forage(spot.id, 3, HOST) != "It is covered up." or not farm.forage_taken.is_empty():
+				return "Picked up %s through cover." % spot.id
+			if i == 3:
+				farm.stone_pieces.erase(cell)
+		if Forage.next_track(farm, finds, []) != "heap_0" or farm.take_forage("heap_0", 3, HOST) != "":
+			return "Cover broke the trail."
+		farm.structures.clear()
+		farm.stone_pieces.clear()
+		farm.plantings.clear()
+		if farm.skill_xp("scavenging", HOST) != 14 or Forage.next_track(farm, finds, farm.forage_taken_today()) != "":
+			return "Skipped prints came back or paid XP."
+		return "")
+
+
+func test_mid_trail_book_and_new_day() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		var old := farm.farm_to_dict()
+		old.forage_taken = {"day": 3, "ids": ["stone_0"]}
+		if farm.farm_from_dict(old) != "" or farm.forage_taken != old.forage_taken:
+			return "An old book changed."
+		Ground.new()._stand(farm, ZoneDepth.find_in({"finds": finds}, "print_0").at)
+		if farm.take_forage("print_0", 3, HOST) != "":
+			return "No first print."
+		var book: Dictionary = str_to_var(var_to_str(farm.farm_to_dict()))
+		farm.forage_taken.clear()
+		if farm.farm_from_dict(book) != "" or Forage.next_track(farm, finds, farm.forage_taken_today()) != "print_1":
+			return "Reload forgot the next print."
+		for ids: Array in [["print_1"], ["heap_0"], ["print_0", "print_0"], ["print_3"], ["heap_1"], [0]]:
+			old.forage_taken = {"day": 3, "ids": ids}
+			if not farm.farm_from_dict(old).contains("forage_taken"):
+				return "Loaded bad tracks %s." % [ids]
+		GameClock.elapsed_days += 1.0
+		var fresh := Forage.for_day(farm.world_seed, 4)
+		return "" if Forage.next_track(farm, fresh, farm.forage_taken_today()) == "print_0" else "No new trail.")
+
+
+func test_friends_share_the_trail_and_late_join() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		var draw := Forage.layout(farm.world_seed, 7)
+		var first := ZoneDepth.find_in(draw, "print_0")
+		_walk(HOST, first.at)
+		_walk(who, first.at)
+		for link: Dictionary in _host_end._links.values():
+			link.tokens = float(SessionScript.BURST)
+		var pending := _request(guest, &"take_forage", [first.id, 7])
+		if _host_end.commands.execute(HOST, &"take_forage", [first.id, 7]) != "":
+			return "Host missed the first print."
+		if not _both(func() -> bool: return not pending.is_empty()) or pending[0] != "Someone already picked it up.":
+			return "Both took the same print."
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return copy.forage_taken_today() == [first.id]):
+			return "Guest missed the first print."
+		_walk(who, ZoneDepth.find_in(draw, "print_1").at)
+		if _ask(guest, &"take_forage", ["print_1", 7]) != "":
+			return "Guest could not follow the host."
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return copy.forage_taken_today().size() == 2):
+			return "The second print did not sync."
+		var late := _join()
+		if late == null:
+			return "Late join failed."
+		for state: GameStateScript in [farm, copy, late.commands.state]:
+			if Forage.next_track(state, Forage.for_day(state.world_seed, 7), state.forage_taken_today()) != "print_2":
+				return "Friends disagree where the trail goes."
+			if state.skill_xp("scavenging", HOST) != 2 or state.skill_xp("scavenging", who) != 2:
+				return "Wrong tracker got XP."
+		return "")

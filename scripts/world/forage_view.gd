@@ -52,7 +52,10 @@ func refresh() -> void:
 		group.visible_instance_count = 0
 	var night: bool = GameState.forage_night()
 	var taken: Array[String] = GameState.forage_taken_today()
+	var next: String = Forage.next_track(GameState, _spots, taken)
 	for find: Dictionary in _spots:
+		if find.id in Forage.TRAIL and find.id != next:
+			continue
 		var spec: Dictionary = Forage.KINDS[find.kind]
 		if find.id in taken or not Forage.available(find.kind, GameState.shopping_lists) or (spec.night and not night) or GameState.forage_covered(find.at):
 			continue
@@ -63,7 +66,11 @@ func refresh() -> void:
 			_groups[shape] = _make_group(shape)
 		var group: MultiMesh = _groups[shape]
 		var i: int = group.visible_instance_count
-		group.set_instance_transform(i, Transform3D(Basis.IDENTITY, _ground(find.at)))
+		var facing := Basis.IDENTITY
+		if find.kind == "print":
+			var stride: Vector2 = find.stride
+			facing = Basis.looking_at(Vector3(stride.x, 0, stride.y))
+		group.set_instance_transform(i, Transform3D(facing, _ground(find.at)))
 		group.set_instance_color(i, Color("#ffbde5") if find.kind == "salt" else Color.WHITE)
 		group.visible_instance_count += 1
 
@@ -80,7 +87,7 @@ func target() -> Dictionary:
 		if away <= nearest:
 			nearest = away
 			_target = {"at": _ground(find.at), "action": &"interact", "forage": find, "day": day,
-				"verb": "%s  Pick up" % Forage.KINDS[find.kind].name}
+				"verb": "Paw prints  Follow" if find.kind == "print" else "%s  Pick up" % Forage.KINDS[find.kind].name}
 	return _target
 
 
@@ -95,6 +102,8 @@ func pick_up(use: Dictionary) -> String:
 	if answer != "" or not is_inside_tree():
 		return answer
 	_sound.play()
+	if find.kind == "print":
+		return "The trail goes on."
 	if find.kind == "list":
 		if GameState.shopping_lists.size() > before:
 			list_found.emit()
@@ -146,6 +155,26 @@ func _make_group(shape: String) -> MultiMesh:
 static func _draw_piece(kit: RoundKit, shape: String) -> void:
 	var cream := Color("#fff6ba")
 	match shape:
+		"print":
+			# The toes lead along local -Z. Rounded sides stand proud of the soil.
+			var honey := Color("#ffb34d")
+			for side: int in [-1, 1]:
+				var pad := Vector3(side * 0.22, 0, 0.12 - side * 0.22)
+				kit.lathe([Vector2.ZERO, Vector2(0.16, 0), Vector2(0.19, 0.08), Vector2(0.14, 0.16), Vector2(0, 0.2)],
+					[honey, honey, cream, cream], pad, Vector3.ZERO, 8)
+				for toe: int in [-1, 0, 1]:
+					kit.lathe([Vector2.ZERO, Vector2(0.1, 0.04), Vector2(0.1, 0.13), Vector2(0, 0.19)],
+						[honey, honey, cream], pad + Vector3(toe * 0.18, 0, -0.32 + abs(toe) * 0.08), Vector3.ZERO, 6)
+		"heap":
+			var soil := Color("#934954")
+			var sand := Color("#dc8356")
+			kit.lathe([Vector2.ZERO, Vector2(0.61, 0), Vector2(0.57, 0.18), Vector2(0.46, 0.38),
+				Vector2(0.29, 0.47), Vector2(0, 0.52)], [soil, soil, sand, sand, Color("#ffc477")], Vector3.ZERO, Vector3.ZERO, 12)
+			for side: int in [-1, 1]:
+				var ear := Vector3(side * 0.18, 0.65, -side * 0.09)
+				var tilt := Vector3(0, 26, -side * 17)
+				kit.ball(Vector3(0.29, 0.67, 0.22), cream, ear, tilt, 7)
+				kit.ball(Vector3(0.16, 0.45, 0.1), Color("#ff8791"), ear + Vector3(0.04, 0, 0.08), tilt, 5)
 		"stone", "pebble":
 			var tint := Color("#52dfcd") if shape == "stone" else Color("#ffb43f")
 			kit.lathe([Vector2.ZERO, Vector2(0.4, 0.02), Vector2(0.49, 0.16), Vector2(0.45, 0.29),
