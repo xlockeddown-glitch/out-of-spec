@@ -2,7 +2,7 @@ class_name RelayHutRoom
 extends AiringCupboardProps
 
 const Snow := preload("res://scripts/world/snow_fittings.gd")
-# Sizes and colours are [PLACEHOLDER].
+# Sizes and colors are [PLACEHOLDER].
 const WALL := Color("#7d8f96")
 const DARK := Color("#2c333a")
 const STEEL := Color("#aab6bd")

@@ -231,7 +231,7 @@ func _walk(room: Node3D, eye: Vector3) -> String:
 			distance = minf(distance, floor_at.distance_to(Geometry3D.get_closest_point_to_segment(floor_at, start, end)))
 		if distance >= 1 and (p.y <= 0.03 or area.is_solid(area.world_to_cell(p))):
 			continue
-		# Only the existing line and the fittings on its original stakes are inside a metre.
+		# Only the existing line and the fittings on its original stakes are inside a meter.
 		if _near(posts, p, 0.19) and p.y < 1.13:
 			continue
 		if p.y >= 0.62 and p.y <= 0.92 and distance > 0.67:
