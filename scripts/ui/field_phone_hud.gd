@@ -320,17 +320,21 @@ func _slide_by(px: float) -> void:
 func _refresh_strip() -> void:
 	if not put_away:
 		return
+	# Most urgent first: what goes wrong under the wheels now, then what is due, then the forecast.
 	var alerts: PackedStringArray = []
+	var storm: String = _storm_badge_label.text if _storm_badge_label.visible else ""
+	var storm_later: bool = storm == PlayerText.glue(StormForecast.BADGE_TOMORROW)
+	if _glitch_label != null and _glitch_label.visible: alerts.append(_glitch_label.text)
+	if _status_color == COLOR_FAIL: alerts.append("Steering out of tolerance")
+	if _link_warning: alerts.append("Link blocked")
 	if _low_battery: alerts.append("Low battery")
 	if _low_fuel: alerts.append("Low fuel")
-	if _storm_badge_label.visible: alerts.append(_storm_badge_label.text)
-	if _status_color == COLOR_FAIL: alerts.append("Steering out of tolerance")
-	elif _status_color == COLOR_WARN: alerts.append("Steering near its limit")
+	if storm != "" and not storm_later: alerts.append(storm)
+	if _status_color == COLOR_WARN: alerts.append("Steering near its limit")
 	elif _status_label.text == TagOut.TAG: alerts.append("Steering tagged out")
-	if _link_warning: alerts.append("Link blocked")
 	if _silk_warning: alerts.append("Silk worn")
-	if _glitch_label != null and _glitch_label.visible: alerts.append(_glitch_label.text)
 	if _recal_label.visible: alerts.append(_recal_label.text)
+	if storm_later: alerts.append(storm)
 	var offers: PackedStringArray = []
 	if _bram_scroll.visible:
 		offers.append("Bram")
@@ -345,14 +349,14 @@ func _refresh_strip() -> void:
 	var next: String = ""
 	if GameSettings.phone_card("step"):
 		next = _pinned_label.text if _pinned_label.visible else str(QuestLog.tractor_job_card(GameState, GameState.local_player_id).get("step", ""))
-	# Jobs already taken still show, as the full phone lists them.
+	# Jobs already taken still show, as the full phone lists them. The count leads, here and in the
+	# warnings, so a long line cuts off its own end and never the count.
 	var taken: String = ""
 	if not _jobs_active.is_empty():
-		taken = _jobs_active[0] + (" +%d" % (_jobs_active.size() - 1) if _jobs_active.size() > 1 else "")
-	# The first warning is the most urgent; the rest are counted, so none hides behind a "...".
+		taken = ("%d jobs: " % _jobs_active.size() if _jobs_active.size() > 1 else "") + _jobs_active[0]
 	var warning: String = alerts[0] if not alerts.is_empty() else ""
 	if alerts.size() > 1:
-		warning += "  +%d more" % (alerts.size() - 1)
+		warning = "%d warnings: %s" % [alerts.size(), warning]
 	strip.tell(_clock_label.text + "    " + _credits_label.text, next, warning,
 		(", ".join(offers) + ": " + key) if not offers.is_empty() else "", taken)
 

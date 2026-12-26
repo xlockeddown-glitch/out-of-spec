@@ -6,21 +6,72 @@ const Parity: GDScript = preload("res://tests/test_phone_pad_parity.gd")
 const Phone: PackedScene = preload("res://ui/field_phone_hud.tscn")
 var tree: SceneTree = Engine.get_main_loop() as SceneTree
 
+const WALKERS: Array[String] = ["out", "in_zone", "riding", "asking"]
+
 var _kept_path: String
 
 
 ## Every test here runs on a settings file of its own, so a card, put_away or reduced effects set
-## inside it can never reach the player's file or the next test.
+## inside it can never reach the player's file or the next test. The live keys, who walks or rides
+## and the pause go back too, also when a test stops early.
 func _own(body: Callable) -> String:
+	var keys: Array[Dictionary] = [KeyBindings._changes[0].duplicate(), KeyBindings._changes[1].duplicate()]
+	var walkers: Dictionary = {}
+	for what: String in WALKERS:
+		var now: Variant = CoopWalkers.get(what)
+		walkers[what] = now.duplicate(true) if now is Dictionary else now
+	var paused: bool = tree.paused
 	_kept_path = GameSettings.path
 	GameSettings.path = "user://test_small_phone_settings.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
-	var out: String = await body.call()
+	var out: Variant = await body.call()
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = _kept_path
 	GameSettings.reset()
-	return out
+	for kind: int in keys.size():
+		KeyBindings._change_to(kind, keys[kind])
+	for what: String in WALKERS:
+		CoopWalkers.set(what, walkers[what])
+	tree.paused = paused
+	return out if out is String else "The test stopped early."
+
+
+func test_own_puts_live_state_back() -> String:
+	var me: String = GameState.local_player_id
+	var before: Array = _live()
+	return await _own(func() -> String:
+		var key := InputEventKey.new()
+		key.keycode = KEY_END
+		KeyBindings.apply_plan(KeyBindings.plan(KeyBindings.Kind.KEY, &"phone_toggle", key))
+		CoopWalkers.riding[me] = "rover_kept"
+		CoopWalkers.in_zone["player_kept"] = {}
+		tree.paused = not tree.paused
+		var set_up: Array = _live()
+		if set_up == before: return "Test setup: nothing changed."
+		await _own(func() -> String:
+			KeyBindings.reset_all()
+			CoopWalkers.riding.clear()
+			CoopWalkers.in_zone.clear()
+			tree.paused = not tree.paused
+			return "")
+		return "" if _live() == set_up else "A test left live state behind: %s, not %s" % [_live(), set_up])
+
+
+func _live() -> Array:
+	return [Controls.key_label(&"phone_toggle"), CoopWalkers.riding.duplicate(), CoopWalkers.in_zone.duplicate(), tree.paused]
+
+
+## True if every letter of `part` is drawn: inside its label, on a line that is shown, on the case.
+func _drawn(strip: Node, label: Label, part: String) -> bool:
+	var from: int = label.text.find(part)
+	if from < 0 or not label.is_visible_in_tree() or not strip.face.get_global_rect().grow(1).encloses(label.get_global_rect()):
+		return false
+	for i: int in part.length():
+		var box: Rect2 = label.get_character_bounds(from + i)
+		if not box.has_area() or not Rect2(Vector2.ZERO, label.size).grow(1).encloses(box):
+			return false
+	return true
 
 
 
@@ -153,6 +204,8 @@ func _bay_and_spool_keys() -> String:
 		var credits: int = GameState.credits
 		GameState.crystal_ore = 99
 		GameState.credits = 99999
+		var lab_xp: int = GameState.lab_xp
+		GameState.lab_xp = GameState.xp_for_level(99)
 		farm._rover.global_position = RoverAutopilot.stop_position("bram_bay")
 		farm._bram_bay.rover_inside = true
 		farm._refresh_bram()
@@ -163,12 +216,14 @@ func _bay_and_spool_keys() -> String:
 			hud.set_encoder_wrap(true, true)
 		shelf.call()
 		var cases: Dictionary = {&"interact":"Bram", &"wheel_service":"wheels", &"fuel_can":"fuel can", &"install_spool":"Silk spool", &"wrap_encoder":"Wrap"}
+		var standards: Dictionary = {}
 		# A BUY row that is shut keeps its key's old answer (Bram's reason); only open rows are tested.
 		for i: int in mini(GameState.bram_catalog().size(), 9):
 			var row: Button = hud._standards_box.get_child(i) as Button if i < hud._standards_box.get_child_count() else null
 			if row != null and not row.disabled:
 				cases[ActionsMenuUI.BUY_ACTIONS[i]] = "standards"
-		var problem: String = ""
+				standards[ActionsMenuUI.BUY_ACTIONS[i]] = GameState.bram_catalog()[i]
+		var problem: String = "Test setup: no standard for sale." if standards.is_empty() else ""
 		for action: StringName in cases:
 			if not hud.put_away: GameSettings.toggle_phone()
 			shelf.call()
@@ -181,12 +236,24 @@ func _bay_and_spool_keys() -> String:
 			if hud.put_away or farm._armed_standard != "" or not check._asked.is_empty():
 				problem = "First press must only show " + action
 				break
+			if standards.has(action):
+				# A standard asks twice: with the phone out one press arms it, the next one buys it.
+				farm._unhandled_input(check._press(action))
+				if farm._armed_standard != standards[action] or not check._asked.is_empty():
+					problem = "%s must arm %s and not buy it yet: %s" % [action, standards[action], check._asked]
+					break
+				farm._unhandled_input(check._press(action))
+				if check._asked != [[&"buy_standard", [standards[action]]]] or farm._armed_standard != "":
+					problem = "%s must then buy %s: %s" % [action, standards[action], check._asked]
+					break
+				continue
 			# The phone is out now, so the same key does what its button does, or says why not.
 			if not _acts(check, farm, action):
 				problem = "Second press of %s gave no command and no words." % action
 				break
 		GameState.crystal_ore = ore
 		GameState.credits = credits
+		GameState.lab_xp = lab_xp
 		return problem)
 
 
@@ -208,7 +275,7 @@ func _warnings_binding_and_fit() -> String:
 	KeyBindings.apply_plan(KeyBindings.plan(KeyBindings.Kind.KEY, &"phone_toggle", key))
 	hud._refresh_strip()
 	var problem: String = ""
-	if not hud.strip.warning.text.begins_with("Low battery") or not hud.strip.warning.text.ends_with("more"):
+	if hud.strip.warning.text != "4 warnings: Steering out of tolerance":
 		problem = "Warnings were not the first and a count: " + hud.strip.warning.text
 	if not hud.strip.choice.text.ends_with("End"): problem = "Old binding."
 	Controls.pad_present_override = true
@@ -356,12 +423,57 @@ func _spool_key_says_when_it_cannot() -> String:
 		var hud: FieldPhoneHUD = farm._hud
 		var spools: int = GameState.optical_silk_spools
 		GameState.optical_silk_spools = 0
+		FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return false
 		hud.set_relay(false, false, "0", false)
 		if not hud.put_away: GameSettings.toggle_phone()
-		var said: bool = _acts(check, farm, &"install_spool")
-		var out: String = "" if said and hud.put_away and str(hud._log_lines).contains("No silk spool") else "No answer to a spool key with no spool: %s %s" % [check._asked, hud._log_lines]
+		_acts(check, farm, &"install_spool")
+		var out: String = "" if hud.put_away and str(hud._log_lines).contains("No silk spool") else "No answer to a spool key with no spool: %s" % [hud._log_lines]
 		GameState.optical_silk_spools = spools
 		return out)
+
+
+func test_spool_key_gives_the_true_reason() -> String:
+	return await _own(_spool_key_gives_the_true_reason)
+
+
+## In both scenes: the stock is only called empty when it is, and a host that says no and one that
+## does not answer are told apart.
+func _spool_key_gives_the_true_reason() -> String:
+	var no: Callable = func(_action: StringName, _arguments: Array) -> Variant: return false
+	var silent: Callable = func(_action: StringName, _arguments: Array) -> Variant: return null
+	var kept: Dictionary = {}
+	for what: String in ["optical_silk_spools", "_spool_species", "_spool_damaged", "relay_slotted", "slotted_spool_species", "slotted_spool_damaged", "slotted_spool_fade_pct"]:
+		var now: Variant = GameState.get(what)
+		kept[what] = now.duplicate() if now is Array else now
+	var problem: String = ""
+	for path: String in [SceneSwitcher.FARM_SCENE, SceneSwitcher.TUNNELS_SCENE]:
+		# What it is, the spools held, silk in the relay, the host, the words.
+		for case: Array in [
+			["none held", 0, false, no, "No silk spool to install."],
+			["none better", 1, true, no, "Your spools are no better than the one in the relay."],
+			["host refusal", 1, false, no, "The spool was not installed."],
+			["missing reply", 1, false, silent, FarmCommands.MAYBE_DONE_TEXT],
+			["missing reply, none held", 0, false, silent, FarmCommands.MAYBE_DONE_TEXT],
+			["no link", 1, false, Callable(), "Not connected to the host."],
+		]:
+			var issue: String = Parity.new()._in_scene(path, func(scene: Node) -> String:
+				GameState.optical_silk_spools = 0
+				GameState._spool_species.clear()
+				GameState._spool_damaged.clear()
+				for i: int in case[1]: GameState._add_spool(&"")
+				GameState.relay_slotted = case[2]
+				GameState.slotted_spool_species = &""
+				GameState.slotted_spool_damaged = false
+				GameState.slotted_spool_fade_pct = 0.0
+				FarmCommands.remote = case[3]
+				scene._hud._log_lines.clear()
+				scene._on_slot_spool_pressed()
+				var said: String = str(scene._hud._log_lines)
+				return "" if said.contains(case[4]) and scene._hud._log_lines.size() == 1 else "said " + said)
+			if issue != "": problem = "Spool key, %s, %s: %s" % [path.get_file(), case[0], issue]
+	for what: String in kept:
+		GameState.set(what, kept[what])
+	return problem
 
 
 func test_keys_need_a_real_row() -> String:
@@ -375,7 +487,10 @@ func _keys_need_a_real_row() -> String:
 		GameState.tier1_unlocked = true
 		var ore: int = GameState.crystal_ore
 		var credits: int = GameState.credits
-		var asked: bool = CoopWalkers.asking
+		var me: String = GameState.local_player_id
+		var places: Dictionary = GameState.player_places.duplicate(true)
+		var parked: Dictionary = GameState.rover_transforms.duplicate()
+		var hand: Dictionary = GameState.fuel_in_hand.duplicate()
 		var problem: String = ""
 		farm._rover.global_position = RoverAutopilot.stop_position("bram_bay")
 		farm._bram_bay.rover_inside = true
@@ -422,18 +537,39 @@ func _keys_need_a_real_row() -> String:
 		GameSettings.toggle_phone()
 		# 5. On foot, or riding, the farm keeps its own refusal: the key does not bring the phone out
 		# and it still gives its command or its words.
+		# The can is Bram's to sell to whoever is really at his bay: a walker standing there, or a
+		# passenger whose driver parked there. The player's own rover is far away in both.
+		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+		var far: Vector3 = bay + Vector3(200, 0, 0)
+		farm._rover.global_position = far
+		GameState.player_places[me] = [ZonePresence.FARM, 0]
+		GameState.fuel_in_hand.erase(me)
 		for who: String in ["on foot", "riding"]:
-			if who == "riding": CoopWalkers.riding[GameState.local_player_id] = "rover_other"
-			else: CoopWalkers.asking = true
+			for at: Vector3 in [far + Vector3(0, 0, 50), bay]:
+				if who == "riding":
+					CoopWalkers.riding[me] = "rover_other"
+					GameState.rover_transforms["rover_other"] = Transform3D(Basis.IDENTITY, at)
+				else:
+					CoopWalkers.out[me] = [at.x, at.y, at.z, 0.0, 0.0]
+				var plan: StringName = GameState.fuel_can_plan(me).get("action", &"")
+				if plan != (&"buy_fuel_can" if at == bay else &""): problem = "%s at %s: the can key plans '%s'." % [who, at, plan]
+			if not hud.put_away: GameSettings.toggle_phone()
+			if not hud._fuel_can_button.visible: problem = "Test setup: no fuel can row."
+			check._asked.clear()
+			farm._unhandled_input(check._press(&"fuel_can"))
+			if check._asked != [[&"buy_fuel_can", []]] or not hud.put_away:
+				problem = "%s: the can key asked %s, phone away %s." % [who, check._asked, hud.put_away]
 			for action: StringName in [&"install_spool", &"accept_job_1", &"fuel_can", &"wheel_service"]:
 				if not hud.put_away: GameSettings.toggle_phone()
 				if not _acts(check, farm, action): problem = "%s: %s gave no command and no words." % [who, action]
 				if not hud.put_away: problem = "%s: %s took the phone out." % [who, action]
 			farm._unhandled_input(check._press(&"interact"))
 			if not hud.put_away: problem = who + ": E took the phone out."
-			CoopWalkers.riding.erase(GameState.local_player_id)
-			CoopWalkers.asking = asked
-		CoopWalkers.asking = asked
+			CoopWalkers.riding.erase(me)
+			CoopWalkers.out.erase(me)
+		GameState.player_places = places
+		GameState.rover_transforms = parked
+		GameState.fuel_in_hand = hand
 		GameState.crystal_ore = ore
 		GameState.credits = credits
 		return problem)
@@ -478,7 +614,6 @@ func _tunnels_keys_on_foot() -> String:
 			if not hud.put_away: problem = "Tunnels: on foot %s took the phone out." % action
 			if not check._asked.is_empty() or not str(hud._log_lines).contains(CoopWalkers.REFUSAL):
 				problem = "Tunnels: on foot %s gave %s, %s." % [action, check._asked, hud._log_lines]
-		CoopWalkers.in_zone.erase(me)
 		return problem)
 
 
@@ -508,7 +643,7 @@ func _strip_keeps_warnings_and_jobs() -> String:
 	hud.show_jobs([], shut, "")
 	if hud.strip.choice.text.contains("Jobs"): problem = "Jobs hinted with every offer shut."
 	hud.show_jobs(PackedStringArray(["Fix a gauge", "Other"]), shut, "")
-	if not hud.strip.job.text.contains("Fix a gauge") or not hud.strip.job.text.contains("+1") or not hud.strip.job.visible: problem = "Active jobs hidden."
+	if not hud.strip.job.text.contains("Fix a gauge") or not hud.strip.job.text.contains("2 jobs") or not hud.strip.job.visible: problem = "Active jobs hidden."
 	hud.show_jobs([], [{"text":"Offer", "disabled":false}], "")
 	if not hud.strip.choice.text.contains("Jobs"): problem = "Open job not hinted."
 	hud.free()
@@ -542,8 +677,72 @@ func _strip_renders_job_and_warnings() -> String:
 	if not strip.job.is_visible_in_tree() or strip.job.get_visible_line_count() < 1 or not face.grow(1).encloses(strip.job.get_global_rect()):
 		problem = "The taken job is not on the case."
 	if strip.step.get_visible_line_count() > 2: problem = "The step took more than two lines."
-	if strip.warning.get_line_count() != 1 or not strip.warning.text.contains("+5 more") or not strip.warning.text.begins_with("Low battery"):
+	if strip.warning.get_line_count() != 1 or strip.warning.text != "6 warnings: Steering pulls left":
 		problem = "Warnings were not one line and a count: %s" % strip.warning.text
+	hud.free()
+	return problem
+
+
+func test_counts_stay_on_the_strip() -> String:
+	return await _own(_counts_stay_on_the_strip)
+
+
+## The longest real job and the longest real warning cut off their own ends, never the count.
+func _counts_stay_on_the_strip() -> String:
+	if not GameSettings.put_away(): GameSettings.toggle_phone()
+	var job: String = ""
+	for template: Dictionary in GameState._job_templates():
+		var one: Dictionary = template.duplicate(true)
+		one.merge({"job_id": "J-1234", "due_day": 1234, "pay": 1234}, true)
+		var line: String = GameState.active_job_text(one)
+		if line.length() > job.length(): job = line
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	hud.show_jobs(PackedStringArray([job, "Other", "Third"]), [], "")
+	hud.set_battery(0.01)
+	hud.set_glitch("WARNING: left and right are about to swap. The steering encoder is due. " + "A step ".repeat(20))
+	var problem: String = ""
+	var scale: float = tree.root.content_scale_factor
+	for factor: float in GameSettings.TEXT_SIZES:
+		tree.root.content_scale_factor = factor
+		for size: Vector2i in [Wide.TALL, Vector2i(1920, 1080), Wide.WIDE]:
+			var issue: String = await Wide.new()._shaped(size, func() -> String:
+				await Wide.new()._frames()
+				if hud.strip.job.get_line_count() < 2 or hud.strip.warning.get_line_count() < 3: return "Test setup: the lines are too short to be cut."
+				if not _drawn(hud.strip, hud.strip.job, "3 jobs: "): return "The job count is cut off."
+				if not _drawn(hud.strip, hud.strip.warning, "2 warnings: "): return "The warning count is cut off."
+				return "")
+			if issue != "": problem = "At %s, %s: %s" % [factor, size, issue]
+	tree.root.content_scale_factor = scale
+	hud.free()
+	return problem
+
+
+func test_warnings_come_by_urgency() -> String:
+	return await _own(_warnings_come_by_urgency)
+
+
+## Clearing the first warning brings up the next most urgent one.
+func _warnings_come_by_urgency() -> String:
+	if not GameSettings.put_away(): GameSettings.toggle_phone()
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	hud.set_storm_badge(StormForecast.BADGE_TOMORROW)
+	hud.set_fuel(0.1)
+	hud.set_battery(0.01)
+	hud.set_uplink(false, 0.0, 0.0)
+	hud.set_drift(1, DriftingSensor.Band.OUT_OF_TOLERANCE)
+	hud.set_glitch("L = R")
+	var seen: PackedStringArray = []
+	for clear: Callable in [hud.set_glitch.bind(""), hud.set_drift.bind(0, DriftingSensor.Band.IN_BAND),
+			hud.set_uplink.bind(true, 1.0, 0.0), hud.set_battery.bind(1.0), hud.set_fuel.bind(30.0), hud.set_storm_badge.bind("")]:
+		seen.append(hud.strip.warning.text.get_slice(": ", 1) if hud.strip.warning.text.contains(": ") else hud.strip.warning.text)
+		clear.call()
+	var want: PackedStringArray = ["L = R", "Steering out of tolerance", "Link blocked", "Low battery", "Low fuel", PlayerText.glue(StormForecast.BADGE_TOMORROW)]
+	var problem: String = "" if seen == want else "Warnings came as %s" % [seen]
+	hud.set_storm_badge(StormForecast.BADGE_TODAY)
+	hud.set_battery(0.01)
+	if not hud.strip.warning.text.contains("Low battery"): problem = "Storm today came before a low battery."
 	hud.free()
 	return problem
 

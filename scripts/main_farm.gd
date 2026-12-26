@@ -2446,10 +2446,11 @@ func _on_slot_spool_pressed() -> void:
 			arguments = [score, _round_helper]
 			seat = " " + MinigameScore.seat_text(score)
 	var replaced: bool = GameState.relay_slotted
+	var local_reason: String = FarmCommands.local_refusal(&"slot_spool_into_relay", arguments) if FarmCommands.guest else ""
 	var installed: bool = bool(await FarmCommands.request(&"slot_spool_into_relay", arguments))
 	if not installed and is_inside_tree():
 		# A key with the phone put away has no button to show why, so say it.
-		_hud.push_log("No silk spool to install.", true)
+		_hud.push_log(FarmCommands.no_spool_text(local_reason), true)
 	if installed and is_inside_tree():
 		if FarmCommands.guest:
 			# The relay itself may not have reached this copy yet.

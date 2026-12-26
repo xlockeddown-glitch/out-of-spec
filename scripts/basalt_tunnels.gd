@@ -1311,9 +1311,10 @@ func _on_slot_spool_pressed() -> void:
 		_hud.push_log(CoopWalkers.REFUSAL, true)
 		return
 	var replaced: bool = GameState.relay_slotted
+	var local_reason: String = FarmCommands.local_refusal(&"slot_spool_into_relay") if FarmCommands.guest else ""
 	var installed: bool = bool(await FarmCommands.request(&"slot_spool_into_relay"))
 	if not installed and is_inside_tree():
-		_hud.push_log("No silk spool to install.", true)
+		_hud.push_log(FarmCommands.no_spool_text(local_reason), true)
 	if installed and is_inside_tree():
 		if FarmCommands.guest:
 			_hud.push_log("Silk spool installed.")

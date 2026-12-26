@@ -205,8 +205,9 @@ func test_close_follows_the_pause_underneath() -> String:
 func _close_follows_the_pause_underneath() -> String:
 	var problem: String = ""
 	var kept_players: Array[String] = CoopSession.players.duplicate()
-	var kept_guest: bool = FarmCommands.guest
-	FarmCommands.guest = false
+	var kept_guest: bool = CoopSession._accepted
+	var kept_paused: bool = tree.paused
+	CoopSession._accepted = false
 	for joins: bool in [true, false]:
 		CoopSession.players.assign(["player_1"] if joins else ["player_1", "player_2"])
 		var pause := PauseUI.new()
@@ -221,7 +222,7 @@ func _close_follows_the_pause_underneath() -> String:
 			problem = "After %s, closing the page left input_blocked=%s." % ["a join" if joins else "a leave", RoverController.input_blocked]
 		pause.close()
 		pause.free()
-		tree.paused = false
+		tree.paused = kept_paused
 	CoopSession.players.assign(kept_players)
-	FarmCommands.guest = kept_guest
+	CoopSession._accepted = kept_guest
 	return problem
