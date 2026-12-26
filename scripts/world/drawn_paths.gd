@@ -7,6 +7,8 @@ extends RefCounted
 ## file adjusts only copies of them. It depends on the layout data alone, never on the world seed,
 ## the clock or build order.
 
+const FootPaths: GDScript = preload("res://scripts/world/foot_paths.gd")
+
 ## Half the width of a short branch to one target.
 const SPUR_HALF_M: float = 1.25
 ## A path is never drawn narrower than this, half across.
@@ -386,7 +388,7 @@ static func _bake() -> void:
 	field.fill(-3.0)
 	var active := PackedInt32Array()
 	_cuts = Image.create_empty(side, side, false, Image.FORMAT_R8)
-	_stone = Image.create_empty(side, side, false, Image.FORMAT_RG8)
+	_stone = Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
 	_step_list = aprons()
 	_step_reach.clear()
 	for apron: Dictionary in _step_list:
@@ -415,6 +417,7 @@ static func _bake() -> void:
 		_pave(middle, reach + STONE_BAND_M, inset)
 		if apron.has("cut"):
 			_cut(apron.cut, apron.get("round", false))
+	FootPaths.bake(_stone)
 	_field = RoadSurface.close_field(field, active)
 
 
@@ -446,7 +449,7 @@ static func _pave(middle: Vector2, reach: float, inset: Callable, inlay: Vector2
 				continue
 			var was: Color = _stone.get_pixel(x, z)
 			var near: float = 0.0 if inlay == Vector2.INF else maxf(0.0, 1.0 - at.distance_to(inlay))
-			_stone.set_pixel(x, z, Color(maxf(was.r, minf(1.0, 0.5 + depth * 0.5 / STONE_BAND_M)), maxf(was.g, near), 0.0))
+			_stone.set_pixel(x, z, Color(maxf(was.r, minf(1.0, 0.5 + depth * 0.5 / STONE_BAND_M)), maxf(was.g, near), 0.0, 0.0))
 
 
 ## Rounded inwards, so a path always reaches its target.

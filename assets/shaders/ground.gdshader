@@ -544,7 +544,18 @@ void fragment() {
 			raised += 0.11 * (1.0 - 0.65 * snowy) * kept * wall * smoothstep(0.0, 0.55, part) * (1.0 - smoothstep(0.55, 1.0, part)) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
 		}
 
-		vec2 plaza = textureLod(path_plazas, uv, 0.0).rg;
+		vec4 laid = textureLod(path_plazas, uv, 0.0);
+		vec2 plaza = laid.rg;
+		// A soft worn strip. Road paving above it takes the join right to its edge.
+		if (laid.b > 0.0 && inset < 0.25) {
+			float wear = value_noise(at * 2.7);
+			float trail = smoothstep(0.31, 0.57, laid.b + 0.12 * (wear - 0.5));
+			trail *= 1.0 - texture(path_cuts, uv).r;
+			vec3 dust = mix(cute_clay.rgb, cute_sand.rgb, 0.55 + 0.16 * wear);
+			float stone = smoothstep(0.29, 0.63, laid.a);
+			ground = mix(ground, mix(dust, cute_sand.rgb, stone), 0.79 * trail);
+			raised += trail * (0.14 * stone - 0.09 - turf);
+		}
 		if (abs(inset) < 0.95) {
 			// Sand edges wander a little. Laid stone keeps its line.
 			float loose = (1.0 - smoothstep(0.1, 0.45, plaza.x)) * smoothstep(0.95, 0.6, abs(inset));
