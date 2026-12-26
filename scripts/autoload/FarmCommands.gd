@@ -8,7 +8,7 @@ extends Node
 const ACTIONS: Array[StringName] = [
 	&"take_flat_stone", &"skip_stone",
 	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"mend_crockery", &"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
+	&"mend_crockery", &"climb_slab", &"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
@@ -113,7 +113,7 @@ const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not 
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
 const ON_A_MOON: Array[StringName] = [&"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence",
-	&"plant_moon_flag", &"mend_lamps", &"take_hullabaloo_find", &"test_curio", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
+	&"climb_slab", &"plant_moon_flag", &"mend_lamps", &"take_hullabaloo_find", &"test_curio", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
 	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
 	# Whom one may talk to from there, npc_reach_problem says: only somebody who lives there.
@@ -479,8 +479,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			_walkers().session.invite_burrow(_walkers().area_poses(BurrowEnd.ID).keys(), player_id)
 		return result
 	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
-	if action in [&"report_place", &"use_airlock"]:
-		# Only where someone is or is heading: nothing for the quests to look at.
+	if action in [&"report_place", &"use_airlock", &"climb_slab"]:
+		# Travel and slab practice have no quest steps.
 		return result
 	if bench:
 		# A refusal zeroes nothing, so the factor is taken back here.

@@ -56,6 +56,7 @@ const SHOWN_BY: Dictionary = {
 	&"kites_changed": ["kite_books", "kite_best", "kite_air"],
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
 	&"crockery_changed": ["crockery"],
+	&"slab_changed": ["slab_climbs", "slab_total"],
 	&"forage_changed": ["forage_taken", "shopping_lists"],
 	&"meetings_changed": ["animals_met"],
 	&"moon_finds_changed": ["moon_finds_taken"],

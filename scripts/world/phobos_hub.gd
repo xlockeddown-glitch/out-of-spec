@@ -63,6 +63,7 @@ var console_click: Clickable
 var board_click: Clickable
 var hatch_click: Clickable
 var rope_click: Clickable
+var slab_click: Clickable
 var hook_click: Inspectable
 var desk_click: Clickable
 
@@ -107,7 +108,7 @@ func _process(delta: float) -> void:
 	if _pad_pointer != null:
 		_pad_pointer.sync_state()
 		pad_pick = _pad_pointer.active_selection()
-		_update_verb_prompt(rope_click if pad_pick == null and _rope_in_reach() else pad_pick)
+		_update_verb_prompt(_nearby_pick() if pad_pick == null else pad_pick)
 	_clock.text = "%s   %s CR   %s" % [GameClock.format_now(), SP811.integer(GameState.credits), _title()]
 	if _toast_left > 0.0:
 		_toast_left -= delta
@@ -118,8 +119,9 @@ func _process(delta: float) -> void:
 		else:
 			var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
 			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
-			if pad_pick == null and _rope_in_reach():  # the key works here without a mouse on the rope
-				_hint.text = "%s: press %s." % [rope_click.hint, Controls.prompt(&"interact")]
+			var nearby: Clickable = _nearby_pick() if pad_pick == null else null
+			if nearby != null:
+				_hint.text = "%s: press %s." % [nearby.hint, Controls.prompt(&"interact")]
 	if not _seen_trip and not _asking and not SceneSwitcher.swap_pending():
 		_since_s += delta
 		if _since_s > GRACE_S:
@@ -145,6 +147,41 @@ func _rope_in_reach() -> bool:
 			and not RoverController.input_blocked and not PlaytestNotes.is_typing() and _can_prompt(rope_click)
 
 
+func _nearby_pick() -> Clickable:
+	if _rope_in_reach():
+		return rope_click
+	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
+			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
+		return slab_click
+	return null
+
+
+func slab_near() -> bool:
+	return slab_click != null and not _busy and not _leaving and not _entering_deep and _has_trip() \
+			and not SceneSwitcher.swap_pending() and not CoopWalkers.is_riding(GameState.local_player_id) \
+			and PracticeSlab.in_reach(walker.global_position)
+
+
+func _open_slab() -> void:
+	if QuestsUI.other_panel_open(get_tree()) or RoverController.input_blocked:
+		return
+	if slab_near():
+		get_node("UI").add_child(SlabUI.new(self))
+	else:
+		_toast(Shuttle.text("hub_too_far"))
+
+
+## Sends a finished climb for the slab screen. A refusal that comes after the
+## screen has closed still reaches the player in the usual short message.
+func slab_request(screen: Object, day: int, which: int, text: String) -> String:
+	var reply: String = await FarmCommands.request(&"climb_slab", [day, which, text])
+	var unsure: bool = reply in [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT, ZonePresence.NO_ANSWER]
+	if reply != "" and reply != PracticeSlab.ALREADY and not unsure \
+			and (not is_instance_valid(screen) or screen.is_queued_for_deletion()):
+		_toast("Climb wasn't saved. " + reply)
+	return reply
+
+
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
@@ -159,10 +196,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_accept") and not event.is_action_pressed(&"interact"):
 		return
 	if event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null \
-			and not QuestsUI.other_panel_open(get_tree()) and _rope_in_reach():
-		get_viewport().set_input_as_handled()
-		rope_click.activate()
-		return
+			and not QuestsUI.other_panel_open(get_tree()):
+		var pick := _nearby_pick()
+		if pick != null:
+			get_viewport().set_input_as_handled()
+			pick.activate()
+			return
 	_pad_pointer.handle_unhandled_input(event)
 
 
@@ -376,6 +415,11 @@ func _build_world() -> void:
 	_add_scatter()
 	if _moon() == MOON:
 		rope_click = UmbraLedge.mount(self)
+		add_child(SlabProp.new())
+		slab_click = _clickable(Clickable.new(), PracticeSlab.SITE + Vector3.UP * 2.5, Vector3(5, 5, 1.8),
+			"Climb the slab", "Climb the slab", slab_near)
+		slab_click.rotation.y = PI / 4
+		slab_click.clicked.connect(_open_slab)
 
 
 ## Which family the hub's props are built in (slice 495): the console and the hatch follow it. The player's own
@@ -394,7 +438,7 @@ func _prop_hub() -> StringName:
 func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if _moon() == MOON:
-		list = list.filter(UmbraLedge.clear_of_rope)
+		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The faint wayfinding trail (slice 211), round the props built above.

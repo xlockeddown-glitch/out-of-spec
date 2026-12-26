@@ -92,6 +92,9 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 			problems.append("Older books start with an empty " + field)
 	if "kite_air" not in gs.NOT_SAVED or gs.farm_to_dict().has("kite_air"):
 		problems.append("Flights cannot resume from a save.")
+	for key: String in ["slab_climbs", "slab_total"]:
+		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key == "slab_climbs" else 0):
+			problems.append("Missing optional slab record " + key)
 	var known: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER + gs.NOT_SAVED
 	var found: Array[String] = []
 	for property: Dictionary in GameStateScript.get_script_property_list():
