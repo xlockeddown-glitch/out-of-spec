@@ -324,7 +324,9 @@ func _refresh_strip() -> void:
 	var alerts: PackedStringArray = []
 	var storm: String = _storm_badge_label.text if _storm_badge_label.visible else ""
 	var storm_later: bool = storm == PlayerText.glue(StormForecast.BADGE_TOMORROW)
-	if _glitch_label != null and _glitch_label.visible: alerts.append(_glitch_label.text)
+	# With reduced effects the wheel never swaps: the line only says the encoder is due, all day long.
+	var glitch: String = _glitch_label.text if _glitch_label != null and _glitch_label.visible else ""
+	if glitch != "" and not GameSettings.reduced_effects(): alerts.append(glitch)
 	if _status_color == COLOR_FAIL: alerts.append("Steering out of tolerance")
 	if _link_warning: alerts.append("Link blocked")
 	if _low_battery: alerts.append("Low battery")
@@ -333,6 +335,7 @@ func _refresh_strip() -> void:
 	if _status_color == COLOR_WARN: alerts.append("Steering near its limit")
 	elif _status_label.text == TagOut.TAG: alerts.append("Steering tagged out")
 	if _silk_warning: alerts.append("Silk worn")
+	if glitch != "" and GameSettings.reduced_effects(): alerts.append(glitch)
 	if _recal_label.visible: alerts.append(_recal_label.text)
 	if storm_later: alerts.append(storm)
 	var offers: PackedStringArray = []

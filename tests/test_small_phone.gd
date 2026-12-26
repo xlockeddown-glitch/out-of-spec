@@ -8,8 +8,6 @@ var tree: SceneTree = Engine.get_main_loop() as SceneTree
 
 const WALKERS: Array[String] = ["out", "in_zone", "riding", "asking"]
 
-var _kept_path: String
-
 
 ## Every test here runs on a settings file of its own, so a card, put_away or reduced effects set
 ## inside it can never reach the player's file or the next test. The live keys, who walks or rides
@@ -21,13 +19,13 @@ func _own(body: Callable) -> String:
 		var now: Variant = CoopWalkers.get(what)
 		walkers[what] = now.duplicate(true) if now is Dictionary else now
 	var paused: bool = tree.paused
-	_kept_path = GameSettings.path
+	var kept_path: String = GameSettings.path
 	GameSettings.path = "user://test_small_phone_settings.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	var out: Variant = await body.call()
 	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.path = _kept_path
+	GameSettings.path = kept_path
 	GameSettings.reset()
 	for kind: int in keys.size():
 		KeyBindings._change_to(kind, keys[kind])
@@ -40,7 +38,8 @@ func _own(body: Callable) -> String:
 func test_own_puts_live_state_back() -> String:
 	var me: String = GameState.local_player_id
 	var before: Array = _live()
-	return await _own(func() -> String:
+	var path: String = GameSettings.path
+	var problem: String = await _own(func() -> String:
 		var key := InputEventKey.new()
 		key.keycode = KEY_END
 		KeyBindings.apply_plan(KeyBindings.plan(KeyBindings.Kind.KEY, &"phone_toggle", key))
@@ -56,6 +55,8 @@ func test_own_puts_live_state_back() -> String:
 			tree.paused = not tree.paused
 			return "")
 		return "" if _live() == set_up else "A test left live state behind: %s, not %s" % [_live(), set_up])
+	if problem == "" and GameSettings.path != path: problem = "The settings file did not go back: %s" % GameSettings.path
+	return problem
 
 
 func _live() -> Array:
@@ -743,6 +744,13 @@ func _warnings_come_by_urgency() -> String:
 	hud.set_storm_badge(StormForecast.BADGE_TODAY)
 	hud.set_battery(0.01)
 	if not hud.strip.warning.text.contains("Low battery"): problem = "Storm today came before a low battery."
+	# With reduced effects the glitch line stands all day: it waits behind what is wrong now.
+	GameSettings.set_reduced_effects(true)
+	hud.set_storm_badge("")
+	hud.set_glitch(SteerGlitch.line("Steering encoder", SteerGlitch.Phase.WAITING, true))
+	if hud.strip.warning.text != "2 warnings: Low battery": problem = "A standing line hid a low battery: %s" % hud.strip.warning.text
+	hud.set_battery(1.0)
+	if not hud.strip.warning.text.contains("is due"): problem = "The standing line was lost: %s" % hud.strip.warning.text
 	hud.free()
 	return problem
 
