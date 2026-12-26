@@ -143,7 +143,9 @@ func test_grade_fields_are_checked_before_any_change() -> String:
 	if not copy.apply_dict(JSON.parse_string(JSON.stringify(saved))) or copy.to_dict() != saved:
 		return "The grade and its signer did not survive JSON."
 	for bad: Dictionary in [{"first_grade": 1}, {"first_grade": "Deluxe"}, {"first_grade": "Ungraded"},
-			{"overhaul": true}, {"overhaul": "again"}, {"overhaul": "pending"}, {"graded_by": []}, {"graded_name": null}, {"graded_name": "a".repeat(65)}]:
+			{"overhaul": true}, {"overhaul": "again"}, {"overhaul": "pending"},
+			{"graded_by": "Manager"}, {"graded_name": "  "}, {"graded_name": "two\nlines"},
+			{"graded_by": []}, {"graded_name": null}, {"graded_name": "a".repeat(65)}]:
 		var state: Dictionary = saved.merged(bad, true)
 		state.error = 1.0
 		if copy.apply_dict(state) or copy.to_dict() != saved:

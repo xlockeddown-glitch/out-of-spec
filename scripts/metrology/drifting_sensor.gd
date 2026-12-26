@@ -292,6 +292,8 @@ func _valid_grade(data: Dictionary) -> bool:
 	if who == "" or title == "":
 		# A legacy Standard has no signer.
 		return who == "" and title == "" and grade in [MinigameScore.UNGRADED, MinigameScore.STANDARD_GRADE]
+	if who == MinigameScore.MANAGER or who.strip_edges() == "" or title.strip_edges() == "" or "\n" in title or "\r" in title:
+		return false
 	return grade in [MinigameScore.STANDARD_GRADE, MinigameScore.RARE] or grade in MinigameScore.grade_names()
 
 

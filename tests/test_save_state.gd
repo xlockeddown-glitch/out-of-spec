@@ -504,7 +504,11 @@ func test_unit_grade_legacy_and_day_zero() -> String:
 	MinigameScore.arm(gs, id, 80)
 	gs.calibrate(id)
 	gs.overhaul_unit(id)
+	gs.calibrate(gs.TIRE_ID, "", false)
 	var book: Dictionary = gs.farm_to_dict()
+	# Elapsed zero is normally day one. Exercise an explicit day-zero record too.
+	book.cal_log[0].day = 0
+	book.sensors[id].last_cal_day = 0
 	var problem: String = other.farm_from_dict(book)
 	var state: Dictionary = book.sensors[id]
 	if other.get_sensor(id).first_grade != "Fine" or state.graded_by != gs.local_player_id or state.graded_name == "":
@@ -518,7 +522,7 @@ func test_unit_grade_legacy_and_day_zero() -> String:
 		for key: String in ["first_grade", "graded_by", "graded_name", "overhaul"]:
 			unit.erase(key)
 	problem += other.farm_from_dict(book)
-	if other.get_sensor(id).first_grade != "Standard" or other.get_sensor(id).graded_name != "":
+	if other.get_sensor(id).first_grade != "Standard" or other.get_sensor(id).graded_name != "" or other.get_sensor(id).overhaul != "":
 		problem += "A legacy calibration needs Standard without an invented signer."
 	if other.get_sensor(gs.TIRE_ID).last_cal_day < 0 or not other.get_sensor(gs.TIRE_ID).grade_due():
 		problem += "Buying the standard alone should leave a fresh unit ungraded."

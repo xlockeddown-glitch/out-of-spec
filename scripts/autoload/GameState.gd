@@ -3043,11 +3043,15 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	if not part:
 		# Buying a standard also sets last_cal_day. Only the log distinguishes a
 		# completed calibration (even on day zero) from commissioning or a remote zero.
-		for record: Dictionary in data.get("cal_log", []):
-			var id: String = record["instrument_id"]
-			if states.get(id, {}).has("first_grade") and not data["sensors"].get(id, {}).has("first_grade") \
-					and record["standard_id"] != "" and record.get("traceable", true):
-				states[id]["first_grade"] = MinigameScore.STANDARD_GRADE
+		var legacy: Dictionary = {}
+		for id: String in states:
+			if states[id].has("first_grade") and not data["sensors"].get(id, {}).has("first_grade"):
+				legacy[id] = true
+		if not legacy.is_empty():
+			for record: Dictionary in data["cal_log"]:
+				var id: String = record["instrument_id"]
+				if legacy.has(id) and record["standard_id"] != "" and record.get("traceable", true):
+					states[id]["first_grade"] = MinigameScore.STANDARD_GRADE
 	for id: Variant in data["sensors"]:
 		if states.has(id):
 			var rate: float = states[id]["usage_drift_rate"]
