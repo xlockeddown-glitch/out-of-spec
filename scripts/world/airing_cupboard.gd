@@ -16,6 +16,11 @@ const CELLS: Dictionary[String, Vector2i] = {
 	"pea_wall": Vector2i(4, 1), "sock": Vector2i(1, 6),
 }
 
+# The next draw depends on what was kept. Only the hiding place uses the clock.
+const PAIRS: Array[String] = ["mustard", "moss", "dotty", "sunday", "left", "gray", "small", "striped"]
+const SLOTS: Array[Vector2i] = [Vector2i(3, 4), Vector2i(6, 3), Vector2i(9, 4),
+	Vector2i(12, 3), Vector2i(12, 9), Vector2i(7, 8)]
+
 static var _lines: Dictionary = {}
 
 
@@ -88,11 +93,6 @@ static func build() -> WalkArea:
 	area.look = {"wall": Color("#526378"), "floor": Color("#78999b"), "ambient": Color("#c2deff"),
 		"bg": Color("#142739"), "ambient_energy": 0.83}
 	return area
-
-# The next draw depends on what was kept. Only the hiding place uses the clock.
-const PAIRS: Array[String] = ["mustard", "moss", "dotty", "sunday", "left", "gray", "small", "striped"]
-const SLOTS: Array[Vector2i] = [Vector2i(3, 4), Vector2i(6, 3), Vector2i(9, 4),
-	Vector2i(12, 3), Vector2i(12, 9), Vector2i(6, 9)]
 
 
 static func halves(found: Array, pair: String) -> int:

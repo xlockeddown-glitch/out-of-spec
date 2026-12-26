@@ -2471,6 +2471,10 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return AiringCupboard.line("bad_book")
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
+	var greens: Dictionary = data.get("walk_areas", {}).get(ColonyRuin.UPPER_ID, {}).get("node_taken_days", {})
+	for plant: String in greens:
+		if greens[plant] > floori(umbra_now) or WalkArea.get_area(ColonyRuin.UPPER_ID).node_in(plant).is_empty():
+			return "Invalid greenhouse harvest record."
 	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data), HydroRules.saved_problem(data), TradeRules.saved_problem(data), ProspectRules.saved_problem(data)]:
 		if problem != "":
 			return problem

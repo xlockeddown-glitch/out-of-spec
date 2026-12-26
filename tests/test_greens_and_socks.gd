@@ -43,6 +43,11 @@ func _greens(farm: Farm, _walkers: Node) -> String:
 	var saved := farm.farm_to_dict()
 	if farm.farm_from_dict(saved) != "":
 		return "Day zero would not load."
+	for bad: Dictionary in [{"mint": 1}, {"rose": 0}, {"thyme": "0"}]:
+		var broken := saved.duplicate(true)
+		broken.walk_areas[UPPER].node_taken_days = bad
+		if farm.farm_from_dict(broken) == "":
+			return "Accepted a damaged planter record."
 	for i: int in 4:
 		var id: String = area.nodes[i].id
 		GameClock.elapsed_days = 1 if i < 2 else 2
@@ -202,3 +207,103 @@ func _washing(scene: WalkAreaScene) -> String:
 		if scene._interactions["cupboard:sock"][1].enabled != (i < 15):
 			return "The original sock moved too soon or stayed behind."
 	return Rooms.new()._cost(scene)
+
+
+func test_every_slot_reachable_and_old_prompts_win() -> String:
+	var saved := SaveGame.snapshot()
+	var yard := preload("res://tests/test_maybe_yard.gd").new()
+	var why: String = await yard._held(func() -> String:
+		var upper: WalkAreaScene = yard._scene(UPPER)
+		upper.state.breakers.append("greenhouse")
+		GameState.save_walk_area(UPPER, upper.state)
+		await yard._tree().physics_frame
+		await yard._tree().physics_frame
+		var issue := _priority(upper) + _aim(upper)
+		upper.free()
+		var room: WalkAreaScene = yard._scene(Room.ID)
+		await yard._tree().physics_frame
+		issue += _slots(room)
+		room.free()
+		return issue)
+	SaveGame.restore(saved)
+	return why
+
+
+func _aim(scene: WalkAreaScene) -> String:
+	var camera := scene.camera
+	for row: Dictionary in scene.area.nodes + scene.area.logs:
+		var at := scene.area.cell_to_world(row.cell)
+		scene.walker.position = at + Vector3.LEFT * WalkArea.CELL_M
+		camera.global_position = camera._desired_position()
+		var pixel := camera.unproject_position(at + Vector3.UP * 0.65)
+		var eye := camera.project_ray_origin(pixel)
+		var ray := PhysicsRayQueryParameters3D.create(eye, eye + camera.project_ray_normal(pixel) * camera.far)
+		ray.collide_with_areas = true
+		var key: String = ("deposit:" if row.has("reward") else "log:") + row.id
+		var hit: Object = scene.get_world_3d().direct_space_state.intersect_ray(ray).get("collider")
+		if hit != scene._interactions[key][1]:
+			return "Blocked %s by %s." % [key, hit]
+	return ""
+
+
+func _slots(scene: WalkAreaScene) -> String:
+	var used: Array[Vector2i] = preload("res://tests/test_room_finds.gd").new()._reserved(scene.area)
+	var reached := scene.state.reachable(Room.SPAWN)
+	var cloth := scene.find_child("Sock", true, false) as MeshInstance3D
+	var seen: Dictionary = {}
+	var first: String = Room.order(GameState.world_seed)[0]
+	for day: int in 100:
+		GameClock.elapsed_days += 1
+		GameClock.guest_time_shown.emit()
+		var slot := Room.slot(GameState)
+		if slot in seen:
+			continue
+		var cell: Vector2i = Room.SLOTS[slot]
+		if cell in used or not reached.has(cell):
+			return "Occupied or cut off %s." % cell
+		used.append(cell)
+		seen[slot] = true
+		var foot := scene.area.cell_to_world(cell)
+		scene.walker.position = foot
+		if not str(scene.nearest_target().get("hint", "")).contains(Room.line("pickup")):
+			return "No prompt at %s." % cell
+		var points: Array = Array(cloth.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		if not points.any(func(p: Vector3) -> bool: return p.distance_to(foot) < 0.5):
+			return "The clock left the sock behind."
+		var why := _priority(scene)
+		if why != "":
+			return why
+		if seen.size() == 6:
+			break
+	if seen.size() != 6 or Room.SLOTS.size() != 6 or Room.order(GameState.world_seed)[0] != first:
+		return "Missing slot or changed sock."
+	GameState.odd_socks = {"found": [first], "day": floori(GameClock.elapsed_days)}
+	GameState.socks_changed.emit()
+	if Room.slot(GameState) >= 0:
+		return "Still out."
+	GameClock.elapsed_days += 1
+	GameClock.guest_time_shown.emit()
+	return "" if Room.slot(GameState) >= 0 and cloth.mesh != AiringCupboardProps._made["Sock"] else "Missing tomorrow's sock."
+
+
+# Compare the usable action with and without each new find, out to the edge of reach.
+func _priority(scene: WalkAreaScene) -> String:
+	var area := scene.area
+	var day := floori(GameClock.elapsed_days)
+	var gone: Dictionary = {}
+	for row: Dictionary in area.nodes:
+		gone[row.id] = day
+	for x: int in area.width() * 4:
+		for y: int in area.height() * 4:
+			var at := area.cell_to_world(Vector2i.ZERO) + Vector3(x, 0, y) * 0.5
+			if area.is_solid(area.world_to_cell(at)):
+				continue
+			scene.walker.position = at
+			scene.state.node_taken_days = gone
+			GameState.odd_socks.day = day
+			var old := scene.nearest_target()
+			scene.state.node_taken_days = {}
+			GameState.odd_socks.day = -1
+			if not old.is_empty() and scene.nearest_target().get("call") != old.call:
+				return "Lost %s at %s." % [old.hint, at]
+	return ""

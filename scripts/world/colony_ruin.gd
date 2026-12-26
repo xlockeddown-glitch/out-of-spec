@@ -219,10 +219,10 @@ static func plant(kit: RoundKit, row: Dictionary, sprout: bool) -> void:
 	var tint: Color = row.tint
 	var tall: bool = row.id == "mint" and not sprout
 	var size := Vector3(0.36, 0.46, 0.23) if sprout else Vector3(0.54, 0.96 if tall else 0.68, 0.36)
-	var base: float = 0.14 if sprout else (0.54 if row.id == "radish" else 0.32)
+	var base: float = 0.11 if sprout else (0.54 if row.id == "radish" else 0.32)
 	for i: int in leaves:
-		var angle: float = i * TAU / leaves + 0.6
-		var at := Vector3(sin(angle), 0, cos(angle)) * (0.13 if sprout else 0.29)
+		var angle: float = i * TAU / leaves + (2.36 if sprout else 0.6)
+		var at := Vector3(sin(angle), 0, cos(angle)) * (0.17 if sprout else 0.29)
 		kit.ball(size, tint.lightened(0.18 * (i % 2)), at + Vector3.UP * base, Vector3(25 if tall else 52, rad_to_deg(angle), 0))
 	if not sprout:
 		kit.ball(Vector3(0.68, 0.65, 0.68), Color("#ff4767") if row.id == "radish" else tint.lightened(0.32),

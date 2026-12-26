@@ -15,6 +15,8 @@ const ACROSS: int = 12
 const UPWARD: int = 7
 
 static var _made: Dictionary[String, Mesh] = {}
+var _washing: MeshInstance3D
+var _last_load: Array = []
 var _thread: MeshInstance3D
 var _plate: MeshInstance3D
 var _strips: Array[SilkStrip] = []
@@ -159,15 +161,21 @@ func refresh() -> void:
 	_plate.visible = stage >= HillQuests.STAGES.find("measured")
 
 
+static func _cord(line: float, t: float) -> Vector3:
+	var start := Vector3(-15.82, 2.87, -5.8 + line * 1.25)
+	var end := Vector3(-3.61 + line * 1.08, 2.73, -8.83)
+	return start.lerp(end, t) - Vector3.UP * sin(PI * t) * 0.64
+
+
 ## Three lines waiting for washing, with a few pegs left on them.
 func washing_lines() -> void:
 	made(self, "WashingLines", func(st: SurfaceTool) -> void:
 		for i: int in 3:
-			var start := Vector3(-15.82, 2.87, -5.8 + i * 1.25)
-			var end := Vector3(-3.61 + i * 1.08, 2.73, -8.83)
+			var start := _cord(i, 0)
+			var end := _cord(i, 1)
 			var last: Vector3 = start
 			for k: int in range(1, 13):
-				var next: Vector3 = start.lerp(end, k / 12.0) - Vector3.UP * sin(PI * k / 12) * 0.64
+				var next: Vector3 = _cord(i, k / 12.0)
 				UmbraCamp._tube(st, last, next, Vector2.ONE * 0.031, PALE, 5)
 				if (k + i) % 4 == 0 and k < 12:
 					lump(st, next + Vector3.DOWN * 0.07, Vector3(0.1, 0.3, 0.1), [SOCK, MOSS, CORD][(k / 4 + i) % 3])
@@ -216,10 +224,6 @@ func rope(at: Vector3, top: Vector3) -> void:
 		poses.append(Transform3D(Basis(Vector3.UP, i).scaled(Vector3(size * 1.2, size * 0.7, size)), at + Vector3(spot.x, 0.03, spot.y)))
 		tints.append(ROCK.lightened(0.08 * (i % 4)))
 	add_child(CupboardCrack.pebbles("Fallen", poses, tints))
-
-
-var _washing: MeshInstance3D
-var _last_load: Array = []
 
 
 ## One striped sock, lying as it was dropped.
@@ -331,8 +335,8 @@ func _climber(kit: RoundKit, p: Vector3, i: int) -> void:
 
 
 # Peg numbers on the back and front cords. Leave the old pegs and knots clear.
-const RAIL: Array[Vector2] = [Vector2(0, 2.7), Vector2(0, 5.5), Vector2(2, 1.1), Vector2(2, 3.3),
-	Vector2(2, 4.9), Vector2(2, 7.2), Vector2(2, 8.8), Vector2(2, 11.1)]
+const RAIL: Array[Vector2] = [Vector2(0, 0.76), Vector2(0, 2.14), Vector2(2, 0.93), Vector2(2, 2.52),
+	Vector2(2, 6.92), Vector2(2, 8.12), Vector2(2, 9.35), Vector2(2, 11.06)]
 const WOOL: Array[Color] = [Color("#ffbf26"), Color("#639848"), Color("#297bcc"), Color("#fff0cf"),
 	Color("#a957bf"), Color("#8493aa"), Color("#ff87a3"), SOCK]
 const TRIM: Array[Color] = [RUST, Color("#cbff70"), Color.WHITE, Color("#559ee3"),
@@ -351,18 +355,18 @@ func laundry(farm: Node) -> void:
 		if AiringCupboard.halves(found, AiringCupboard.PAIRS[i]) != 2:
 			continue
 		var line: float = RAIL[i].x
-		var start := Vector3(-15.82, 2.87, -5.8 + line * 1.25)
-		var end := Vector3(-3.61 + line * 1.08, 2.73, -8.83)
 		for side: int in [-1, 1]:
-			var t: float = (RAIL[i].y + side * 0.25) / 12.0
-			var at := start.lerp(end, t) - Vector3.UP * sin(PI * t) * 0.64
+			var t: float = (RAIL[i].y + side * (0.32 if line == 0 else 0.26)) / 12.0
+			var at := _cord(line, t)
 			kit.frame = RoundKit.pose(at, Vector3(0, 22, side * 4))
 			_knit(kit, i)
 	if place >= 0:
 		var next: String = AiringCupboard.order(farm.world_seed)[found.size()]
 		var foot := WalkArea.get_area(AiringCupboard.ID).cell_to_world(AiringCupboard.SLOTS[place])
-		kit.frame = RoundKit.pose(foot + Vector3(-0.22, 0.16, -0.58), Vector3(-90, 15, 0)).scaled_local(Vector3(1.45, 1.45, 0.85))
-		_knit(kit, AiringCupboard.PAIRS.find(next.get_slice("_", 0)))
+		var index := AiringCupboard.PAIRS.find(next.get_slice("_", 0))
+		var drop := Vector3(-0.14 if index == 4 else -0.46, 0.16, -0.46)
+		kit.frame = RoundKit.pose(foot + drop, Vector3(-90, 34, 0)).scaled_local(Vector3(1.45, 1.45, 0.85))
+		_knit(kit, index)
 	# Keep the original floor sock and every new stitch in its single draw.
 	var extra := kit.mesh()
 	if "striped" in found:
@@ -383,11 +387,11 @@ static func _knit(kit: RoundKit, i: int) -> void:
 	var left: int = -1 if i == 4 else 1
 	if i == 6:
 		kit.frame = kit.frame.scaled_local(Vector3.ONE * 0.76)
-	var stripe: Color = trim if i in [0, 7] else base
+	var stripe: Color = trim if i in [0, 6, 7] else base
 	kit.lathe([Vector2(0, -0.76), Vector2(0.17, -0.65), Vector2(0.17, -0.5), Vector2(0.17, -0.41),
 		Vector2(0.17, -0.31), Vector2(0.17, -0.22), Vector2(0.17, -0.13), Vector2(0.21, -0.1),
 		Vector2(0.21, 0), Vector2(0.16, 0.04), Vector2(0, 0.04)],
-		[base, base, trim if i == 7 else base, base, stripe, base, trim, trim, trim, trim], Vector3.ZERO, Vector3.ZERO, 10)
+		[base, base, trim if i in [4, 7] else base, base, stripe, base, trim, trim, trim, trim], Vector3.ZERO, Vector3.ZERO, 10)
 	kit.ball(Vector3(0.54, 0.36, 0.35), base, Vector3(left * 0.09, -0.65, 0), Vector3.ZERO, 10)
 	kit.ball(Vector3(0.33, 0.35, 0.35), trim if i in [1, 3, 4, 6] else base, Vector3(left * 0.31, -0.65, 0), Vector3.ZERO, 10)
 	if i == 2:

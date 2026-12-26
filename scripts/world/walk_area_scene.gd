@@ -497,6 +497,7 @@ func readout_text() -> String:
 # Slice 343: the host sends a guest each changed area at once (CoopSync walk_area), and the scene
 # refreshes on GameState.walk_areas_changed as well as every 0.5 s.
 func refresh() -> void:
+	_hint_dirty = true
 	if _elevator != null:
 		_update_elevator(0.0)
 	state = _merged(GameState.walk_area_state(area.id))
@@ -1569,7 +1570,7 @@ func _build_props() -> void:
 		if node.kind == "green":
 			var plant := _click(at, "Pick " + node.display_name.to_lower(), _on_deposit.bind(node), "deposit:" + node.id)
 			for part: String in ["Plant", "Sprout"]:
-				RoundKit.node(plant, part, part + node.id, ColonyRuin.plant.bind(node, part == "Sprout"), Vector3.DOWN * 0.5)
+				RoundKit.node(plant, part, part + node.id, ColonyRuin.plant.bind(node, part == "Sprout"), Vector3.DOWN * 0.82)
 			deposit_clicks[node.id] = plant
 			continue
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
@@ -2137,7 +2138,12 @@ func _build_ruin_props() -> void:
 		else:
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.2, 0.76, 0.2)), at + Vector3(0.0, 0.38, 0.0), _mat(WALL_COLOR)))
 		log_nodes[str(entry["id"])] = slate
-		_click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])), "log:" + str(entry["id"]))
+		var click := _click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])), "log:" + str(entry["id"]))
+		if entry.id == "greenhouse_terminal":
+			# The top of the default box catches clicks aimed at the radish behind the slate.
+			var shape := click.get_child(0) as CollisionShape3D
+			(shape.shape as BoxShape3D).size = Vector3(1.2, 1.3, 1.2)
+			shape.position.y = -0.35
 	for stair: Dictionary in area.stairs:
 		if ElevatorRooms.has(area.id):
 			break  # The elevator's rooms draw and name their own stairs doors.
