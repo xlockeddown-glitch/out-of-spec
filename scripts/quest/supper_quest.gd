@@ -6,6 +6,7 @@ const LEG_M: int = 30
 const LEGS: int = 3
 const COUNT_ERROR_M: int = 1
 const COUNT_LOT_M: int = 10
+const LOTS: int = int(float(LEG_M) / COUNT_LOT_M)
 const COMPASS_ERROR_DEG: int = 2
 const LANTERN_M: int = 3
 const WALK: Array[String] = ["planned", "first", "second"]
@@ -37,13 +38,13 @@ static func bias(farm: Node) -> int:
 	return -SideCase.seeded(farm, ID, 0).randi_range(1, COMPASS_ERROR_DEG)
 
 static func lots(farm: Node, leg: int) -> Array[int]:
-	# Pick the odd lot first. Two long counts and a short one leave room before the snow walls.
-	var odd: int = SideCase.seeded(farm, ID, leg).randi_range(0, LEGS - 1)
+	# The middle crossing needs the extra pace. The two outer legs end against solid snow.
+	var odd: int = SideCase.seeded(farm, ID, leg).randi_range(0, LOTS - 1)
 	return pattern(odd, leg)
 
-static func pattern(odd: int, leg: int = 1) -> Array[int]:
+static func pattern(odd: int, leg: int) -> Array[int]:
 	var result: Array[int] = []
-	for i: int in LEGS:
+	for i: int in LOTS:
 		result.append(-COUNT_ERROR_M if (i == odd) != (leg == 2) else COUNT_ERROR_M)
 	return result
 

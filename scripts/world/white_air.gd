@@ -31,6 +31,7 @@ var _bias: int
 var _last: Vector2
 var _slips: Array[int]
 var _beat: float = 0
+var _rescue: float = 0
 var _snow := CPUParticles3D.new()
 
 func build(room: WalkAreaScene) -> void:
@@ -100,6 +101,7 @@ func _process(delta: float) -> void:
 		meters = 0
 		_last = here
 		_slips = Q.lots(GameState, leg)
+		_rescue = 0
 	meters += here.distance_to(_last)
 	_last = here
 	counted = Q.count(meters, _slips)
@@ -112,11 +114,14 @@ func _process(delta: float) -> void:
 	panel.visible = white or strength > 0
 	for friend: WalkerModel in scene.friends.values():
 		friend.visible = strength < 1 or scene._dist(friend.position) <= Q.LANTERN_M
+	_rescue = move_toward(_rescue, float(row.found != 0), delta)
 	for i: int in lamps.size():
 		var lamp: MeshInstance3D = lamps[i]
 		var toward: Vector2 = WhiteWalk.lantern(i) - here
 		var rescue: bool = leg > 0 and i == leg and row.found != 0
-		var fade: float = 0 if rescue else strength * smoothstep(Q.LANTERN_M - 0.7, Q.LANTERN_M, toward.length())
+		var fade: float = strength * smoothstep(Q.LANTERN_M - 0.7, Q.LANTERN_M, toward.length())
+		if rescue:
+			fade *= 1 - _rescue
 		lamp.visible = fade < 1
 		(lamp.material_override as StandardMaterial3D).albedo_color.a = 1 - fade
 		# Keep the lost walker's light in view, on the true bearing. The sound stays at the cairn.

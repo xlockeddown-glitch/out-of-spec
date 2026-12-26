@@ -46,7 +46,7 @@ static func air_is_clear(farm: Node) -> bool:
 
 
 static func door_open(farm: Node) -> bool:
-	return farm.side_state[SupperQuest.ID].stage not in SupperQuest.WALK
+	return farm.side_state[SupperQuest.ID].stage in ["", "arrived", "eaten", "home"]
 
 
 static func _problem(farm: Node, who: String) -> String:

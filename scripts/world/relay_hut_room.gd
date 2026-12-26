@@ -12,6 +12,9 @@ const SNOW := Color("#eef5fa")
 const WARM := Color("#ffcf87")
 
 
+var _chet: NpcFigure
+var _gift: MeshInstance3D
+
 func build(area: WalkArea) -> void:
 	name = "RelayHut"
 	made(self, "CrawlGroundBoards", _shell)
@@ -145,9 +148,6 @@ static func _table(st: SurfaceTool, at: Vector3) -> void:
 	lump(st, at + Vector3.UP * 0.86, Vector3(1.62, 0.23, 1.49), CORD, 0.88)
 
 
-var _chet: NpcFigure
-var _gift: MeshInstance3D
-
 func _supper() -> void:
 	var row: Dictionary = GameState.side_state[SupperQuest.ID]
 	var here: bool = row.stage not in ["", "home"]
@@ -157,13 +157,24 @@ func _supper() -> void:
 		_chet.position = Vector3(-1.15, 0, 0.27)
 		_chet.rotation.y = 0.62
 		add_child(_chet)
+		ClaimPatch.solid(_chet, Vector3(0.55, 1.4, 0.55))
+		made(self, "SoupBowls", _bowls)
 	if _chet:
 		_chet.visible = here
+		_chet.get_node("Solid").collision_layer = 1 if here else 0
+		get_node("SoupBowls").visible = here
 	var pick: String = row.pick if row.stage in ["eaten", "home"] else ""
 	if _gift and _gift.name != "Supper_" + pick:
 		_gift.free()
 	if pick and not _gift:
 		_gift = made(self, "Supper_" + pick, _present.bind(pick))
+
+
+static func _bowls(st: SurfaceTool) -> void:
+	for side: int in [-1, 1]:
+		var at := Vector3(0.39 * side, 1.065, 0.56)
+		Snow.puff(st, at, Vector3(0.43, 0.26, 0.43), SNOW)
+		Snow.puff(st, at + Vector3.UP * 0.085, Vector3(0.39, 0.08, 0.39), Color("#f59338"))
 
 
 static func _present(st: SurfaceTool, pick: String) -> void:

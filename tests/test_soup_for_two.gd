@@ -44,7 +44,7 @@ func test_weather_and_both_sides_of_each_door() -> String:
 			farm.side_state[Q.ID].stage = stage
 			if not SideRooms.is_open_from(door, RelayHut.ID, farm) or not SideRooms.is_open_from(SideRooms.door(WhiteWalk.DOOR), WhiteWalk.ID, farm):
 				return "Trapped in " + stage
-			if SideRooms.is_open_from(door, WhiteWalk.ID, farm) != (stage in ["", "called", "packed", "arrived", "eaten", "home"]):
+			if SideRooms.is_open_from(door, WhiteWalk.ID, farm) != (stage in ["", "arrived", "eaten", "home"]):
 				return "Bad outside gate " + stage
 			if WhiteWalk.air_is_clear(farm) != (stage in ["", "called", "packed", "home"]):
 				return "Wrong weather " + stage

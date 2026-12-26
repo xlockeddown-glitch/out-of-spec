@@ -659,7 +659,7 @@ func nearest_target() -> Dictionary:
 		var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 		if hatch_d <= best_d:
 			best = "hatch"
-	if area.id == WhiteWalk.ID and not WhiteWalk.door_open(GameState) and best != "door:" + WhiteWalk.DOOR:
+	if area.id == WhiteWalk.ID and GameState.side_state[SupperQuest.ID].stage in SupperQuest.WALK and best != "door:" + WhiteWalk.DOOR:
 		return {"call": _look_for_light, "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("look")]}
 	if best == "relay_hut:table" and GameState.side_state[SupperQuest.ID].stage == "arrived":
 		return {"call": _supper.bind("table"), "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("sit")]}
