@@ -14,6 +14,8 @@ var _paint := StandardMaterial3D.new()
 
 func _ready() -> void:
 	name = "SuitRail"
+	# Its bodies stop walkers, not clicks: the click box behind them must stay reachable.
+	input_ray_pickable = false
 	position = SuitPatches.AT
 	rotation_degrees.y = 45
 	_paint.vertex_color_use_as_albedo = true
@@ -52,6 +54,8 @@ func _ready() -> void:
 	add_child(plaque)
 	GameState.suits_changed.connect(refresh)
 	GameState.loadouts_changed.connect(refresh)
+	CoopSession.player_joined.connect(refresh.unbind(1))
+	CoopSession.player_left.connect(refresh.unbind(1))
 	refresh()
 
 
@@ -112,7 +116,9 @@ func refresh() -> void:
 	plaque.visible = leaders.visible
 	var names: PackedStringArray = ["MOST MENDED"]
 	var ids: Array = GameState.suit_rows.keys()
-	ids.sort_custom(func(a: String, b: String) -> bool: return [-GameState.suit_rows[a].count, a] < [-GameState.suit_rows[b].count, b])
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var more: int = GameState.suit_rows[a].count - GameState.suit_rows[b].count
+		return more > 0 if more != 0 else a.naturalcasecmp_to(b) < 0)
 	for who: String in ids.slice(0, 3):
 		names.append(CoopUI.player_name(who))
 	leaders.text = "\n".join(names)

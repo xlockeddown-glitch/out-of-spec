@@ -212,7 +212,8 @@ func _build_hud() -> void:
 		return
 	rail = Rail.new()
 	add_child(rail)
-	patch_click = _clickable(Clickable.new(), SuitPatches.AT + Vector3.UP * 1.45, Vector3(4.2, 2.9, 1.1),
+	# Reaches over the basket in front too, so a click on it finds the prompt.
+	patch_click = _clickable(Clickable.new(), SuitPatches.AT + Vector3.UP * 1.45 + rail.basis * Vector3(0, 0, 0.45), Vector3(4.2, 2.9, 1.9),
 		"Patch an old suit", "Patch an old suit", _can_patch)
 	patch_click.rotation.y = rail.rotation.y
 	patch_click.clicked.connect(_patch)

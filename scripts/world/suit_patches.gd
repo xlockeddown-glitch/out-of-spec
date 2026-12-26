@@ -151,6 +151,7 @@ const KEEP: int = 30
 const MASK: int = (1 << (2 * KEEP)) - 1
 const LIMIT: int = 1000000000
 const ALREADY: String = "That suit is already sewn."
+const WRONG_DAY: String = "Pick a suit from today's rail."
 
 
 static func paid(row: Dictionary, day: int) -> int:

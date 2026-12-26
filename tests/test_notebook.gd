@@ -1161,3 +1161,16 @@ func test_a_guest_sees_the_story_and_sends_nothing() -> String:
 		FarmCommands.guest = guest_before
 		FarmCommands.remote = remote_before
 		return problem)
+
+
+func test_the_suit_count_reads_right_for_one() -> String:
+	var rows: Dictionary = GameState.suit_rows.duplicate(true)
+	var one_row: Dictionary = SuitPatches.record({}, 0, 0, true)
+	GameState.suit_rows[ME] = one_row
+	var one: Dictionary = Notebook._suits(GameState, ME)[0]
+	GameState.suit_rows[ME] = SuitPatches.record(one_row, 0, 1, false)
+	var two: Dictionary = Notebook._suits(GameState, ME)[0]
+	GameState.suit_rows = rows
+	if one.name != "1 suit mended" or one.text != "1 neat, 1 of 12 tags":
+		return "One suit reads '%s' / '%s'." % [one.name, one.text]
+	return "" if two.name == "2 suits mended" else "Two suits read '%s'." % two.name

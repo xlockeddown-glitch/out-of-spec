@@ -91,10 +91,14 @@ func open() -> void:
 	queue_redraw()
 
 
+func _flat(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
+
+
 func _process(_delta: float) -> void:
 	if not visible:
 		return
-	if not hub.at_rail() or hub.walker.global_position.distance_to(_from) > 0.4 or get_tree().paused \
+	if not hub.at_rail() or _flat(hub.walker.global_position).distance_to(_flat(_from)) > 0.4 or get_tree().paused \
 			or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree(), self):
 		close()
 	elif day != GameClock.get_day_index():
@@ -179,8 +183,12 @@ func _answer(answer: String) -> void:
 		_confirmed |= 1 << slot
 		var grade := P.grade(proof.length() / 4 - P.panel(GameState.world_seed, day, slot).fewest)
 		note = "Saved for the previous day." if rolled else ("Already saved." if answer == P.ALREADY else "Saved. A %s job!" % grade)
-	else:
+	elif rolled or answer == P.WRONG_DAY:
 		note = "New day. This try wasn't saved." if rolled else "This try wasn't saved. " + answer
+	else:
+		# Nothing says the suit is done or the day over: the layout stays, to send again.
+		retry = true
+		note = "This try wasn't saved. " + answer
 	if rolled or not retry or not visible:
 		close()
 		hub._toast(note)
@@ -236,7 +244,14 @@ func _input(event: InputEvent) -> void:
 	if axis and axis.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]:
 		return
 	get_viewport().set_input_as_handled()
-	if sending or (key and (key.echo or _held.has(key.keycode) or _held.has(key.physical_keycode))):
+	if key and (key.echo or _held.has(key.keycode) or _held.has(key.physical_keycode)):
+		return
+	if sending:
+		# Only leaving works while the answer is on its way. close() keeps what is being sent.
+		var click := event as InputEventMouseButton
+		if event.is_action_pressed(&"ui_cancel") or (click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT \
+				and _button(3).has_point((click.position - size / 2) / _zoom() + SIZE / 2)):
+			close()
 		return
 	queue_redraw()
 	if event is InputEventMouse:

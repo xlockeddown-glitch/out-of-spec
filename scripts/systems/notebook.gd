@@ -288,7 +288,7 @@ static func _old_standards(farm: Node) -> Array[Dictionary]:
 static func _suits(farm: Node, player: String) -> Array[Dictionary]:
 	var row: Dictionary = farm.suit_rows.get(player, {})
 	var count: int = row.get("count", 0)
-	return [_row("suits", count > 0, "%s suits mended" % SP811.integer(count),
+	return [_row("suits", count > 0, ("%s suit mended" if count == 1 else "%s suits mended") % SP811.integer(count),
 		"%s neat, %d of 12 tags" % [SP811.integer(row.get("neat", 0)), mini(count, 12)], "Try the clothes rail at Frostline.")]
 
 

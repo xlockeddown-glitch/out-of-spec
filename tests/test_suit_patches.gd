@@ -62,10 +62,10 @@ func test_collars_and_grades() -> String:
 	return "" if [P.grade(0), P.grade(1), P.grade(2), P.grade(3)] == ["neat", "sound", "patched", "patched"] else "Grade edges."
 
 
-func _at_rail(check: Callable) -> String:
+func _at_rail(check: Callable, script: GDScript = State) -> String:
 	var time: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 0.0
-	var farm: State = State.new()
+	var farm: State = script.new()
 	farm.build_registry()
 	farm.set_world_seed(750)
 	var commands: Node = FarmCommands.get_script().new()
@@ -222,6 +222,20 @@ func test_rail_line_camera_and_sewing() -> String:
 	var names: PackedStringArray = hub.rail.leaders.text.split("\n")
 	if names.size() != 4 or names[1] != "3" + "W".repeat(15) or not names[3].begins_with("1"):
 		bad.append("Long names, cleaning or rank.")
+	GameState.suit_rows.clear()
+	for id: String in ["player_10", "player_9", "player_8"]:
+		GameState.suit_rows[id] = {"count": 9}
+	CoopSession.player_joined.emit("player_9")
+	if hub.rail.leaders.text != "MOST MENDED\nPLAYER 8\nPLAYER 9\nPLAYER 10":
+		bad.append("Ties or a join not shown: " + hub.rail.leaders.text.replace("\n", "|"))
+	GameState.suit_rows.erase("player_8")
+	CoopSession.player_left.emit("player_8")
+	if hub.rail.leaders.text != "MOST MENDED\nPLAYER 9\nPLAYER 10":
+		bad.append("A leave not shown.")
+	GameState.player_loadouts["player_10"] = {"name": "Zed"}
+	GameState.loadouts_changed.emit()
+	if hub.rail.leaders.text != "MOST MENDED\nPLAYER 9\nZed":
+		bad.append("A rename not shown.")
 	GameState.player_loadouts = loads
 	GameState.suit_rows.clear()
 	GameState.suits_mended = 0
@@ -233,6 +247,7 @@ func test_rail_line_camera_and_sewing() -> String:
 	query.collide_with_areas = true
 	if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") != hub.patch_click:
 		bad.append("Camera ray missed rail.")
+	_clicks(hub, bad)
 	tree.root.content_scale_factor = GameSettings.TEXT_SIZES.max()
 	hub.patch_click.activate()
 	var ui := hub.sewing
@@ -244,6 +259,9 @@ func test_rail_line_camera_and_sewing() -> String:
 	await tree.process_frame
 	_inputs(hub, bad)
 	_replies(hub, bad)
+	_jump(hub, bad)
+	_held_at_open(hub, bad)
+	await _delayed(hub, bad, tree)
 	hub.free()
 	GameClock.elapsed_days = held[0]
 	GameState.farm_from_dict(before)
@@ -299,6 +317,166 @@ func _inputs(hub: MoonHub, bad: PackedStringArray) -> void:
 		bad.append("Restart.")
 
 
+## What a click on a pixel reaches: the nearest thing the viewport would pick, on every layer.
+func _picked(hub: MoonHub, at: Vector3, skip: Array[RID] = []) -> Object:
+	var pixel := hub.camera.unproject_position(at)
+	var origin := hub.camera.project_ray_origin(pixel)
+	var far := origin + hub.camera.project_ray_normal(pixel) * 80
+	var passed: Array[RID] = skip.duplicate()
+	for _i: int in 16:
+		var query := PhysicsRayQueryParameters3D.create(origin, far, 0xFFFFFFFF)
+		query.collide_with_areas = true
+		query.exclude = passed
+		var hit: Dictionary = hub.get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			return null
+		var body := hit.collider as CollisionObject3D
+		if body and body.input_ray_pickable:
+			return body
+		passed.append(hit.rid)
+	return null
+
+
+func _clicks(hub: MoonHub, bad: PackedStringArray) -> void:
+	for local: Vector3 in [Vector3(0, 1.4, 0.3), Vector3(0, 0.5, 1.2), Vector3(0.5, 0.9, 1.1), Vector3(-0.5, 0.2, 1.25), Vector3(1.9, 0.1, 0.2)]:
+		var found: Object = _picked(hub, hub.rail.to_global(local))
+		if found != hub.patch_click:
+			bad.append("Click at %s reaches %s." % [local, found])
+	for other: Clickable in hub.find_children("*", "Clickable", true, false):
+		if other == hub.patch_click or not other.input_ray_pickable:
+			continue
+		var skip: Array[RID] = [hub.patch_click.get_rid()]
+		var first: Object = _picked(hub, other.global_position)
+		if first == hub.patch_click and _picked(hub, other.global_position, skip) != hub.patch_click:
+			bad.append("The rail click covers %s." % other.name)
+
+
+func _jump(hub: MoonHub, bad: PackedStringArray) -> void:
+	var ui := hub.sewing
+	ui.close()
+	hub.walker.position = P.AT + Vector3.RIGHT
+	ui.open()
+	hub.walker.position += Vector3.UP * 1.5
+	ui._process(0)
+	if not ui.visible:
+		bad.append("Closed in mid-jump.")
+	hub.walker.position += Vector3.RIGHT * 0.5
+	ui._process(0)
+	if ui.visible:
+		bad.append("Walked away and stayed.")
+	hub.walker.position = P.AT + Vector3.RIGHT
+
+
+func _held_at_open(hub: MoonHub, bad: PackedStringArray) -> void:
+	var ui := hub.sewing
+	ui.close()
+	var press := InputEventKey.new()
+	press.keycode = KEY_R
+	press.physical_keycode = KEY_R
+	press.pressed = true
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	ui.open()
+	if not ui._held.has(KEY_R):
+		bad.append("A key held at open() was not noticed.")
+	ui._input(press)
+	if ui.turn != 0:
+		bad.append("A key held at open() turned the cloth.")
+	var lift := press.duplicate() as InputEventKey
+	lift.pressed = false
+	Input.parse_input_event(lift)
+	Input.flush_buffered_events()
+	ui._input(lift)
+	ui._input(press)
+	if ui.turn != 1:
+		bad.append("Pressing again did not turn.")
+	Input.parse_input_event(lift)
+	Input.flush_buffered_events()
+	ui._input(lift)
+	ui.close()
+
+
+func _delayed(hub: MoonHub, bad: PackedStringArray, tree: SceneTree) -> void:
+	var ui := hub.sewing
+	var old_guest: bool = FarmCommands.guest
+	var old_remote: Callable = FarmCommands.remote
+	var gate: Dictionary = {"go": false, "reply": ""}
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+		while not gate.go:
+			await tree.process_frame
+		return gate.reply
+	var cancel := InputEventKey.new()
+	cancel.keycode = KEY_ESCAPE
+	cancel.physical_keycode = KEY_ESCAPE
+	cancel.pressed = true
+	var turn := InputEventKey.new()
+	turn.keycode = KEY_R
+	turn.physical_keycode = KEY_R
+	turn.pressed = true
+	ui._reset()
+	# Esc while the answer is on its way: only leaving works, and the work is not thrown away.
+	ui.open()
+	var good: String = P.panel(GameState.world_seed, ui.day, ui.slot).solution
+	ui.proof = good
+	ui.focus = 4
+	ui._press()
+	if not ui.sending:
+		bad.append("Delay test did not send.")
+	ui._input(turn)
+	ui._input(cancel)
+	if ui.turn != 0 or ui.visible or not ui.sending or ui.proof != good:
+		bad.append("Esc while sending.")
+	ui.open()
+	if ui.visible:
+		bad.append("Reopened over a pending send.")
+	gate.go = true
+	for _i: int in 3:
+		await tree.process_frame
+	if ui.sending or ui.visible or ui.proof != "" or not ui.note.begins_with("Saved"):
+		bad.append("Late reply after Esc. " + ui.note)
+	# The Close button, with a late refusal: the layout is kept for the next opening.
+	gate.go = false
+	gate.reply = "Too far."
+	ui._reset()
+	ui.open()
+	ui.proof = good
+	ui.focus = 4
+	ui._press()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = (ui.size - ui.SIZE * ui._zoom()) / 2 + ui._button(3).position * ui._zoom() + Vector2(8, 8)
+	ui._input(click)
+	if ui.visible or not ui.sending:
+		bad.append("Close button while sending.")
+	gate.go = true
+	for _i: int in 3:
+		await tree.process_frame
+	ui.open()
+	if not ui.visible or ui.proof != good or not ui.note.contains("wasn't saved"):
+		bad.append("Reopening after a late refusal.")
+	# Start again during a retry empties the board and the panel still works.
+	gate.go = false
+	ui._answer(ZonePresence.NO_ANSWER)
+	ui.focus = 3
+	ui._press()
+	if ui.proof != "" or not ui.visible or ui.sending or not ui.retry:
+		bad.append("Start again during a retry.")
+	ui.proof = good
+	gate.reply = ""
+	ui.focus = 4
+	ui._press()
+	gate.go = true
+	for _i: int in 3:
+		await tree.process_frame
+	if ui.sending or ui.visible or not ui.note.begins_with("Saved"):
+		bad.append("Send after Start again. " + ui.note)
+	FarmCommands.guest = old_guest
+	FarmCommands.remote = old_remote
+	ui._reset()
+
+
 func _replies(hub: MoonHub, bad: PackedStringArray) -> void:
 	var ui := hub.sewing
 	var good: String = P.panel(GameState.world_seed, ui.day, ui.slot).solution
@@ -308,8 +486,11 @@ func _replies(hub: MoonHub, bad: PackedStringArray) -> void:
 		if not ui.visible or ui.proof != good or ui.caption() != "Sew it on":
 			bad.append("Lost work.")
 	ui._answer("Too far.")
-	if not ui.note.contains("wasn't saved") or ui.visible:
-		bad.append("Refusal read as paid.")
+	if not ui.note.contains("wasn't saved") or not ui.visible or ui.proof != good or ui.caption() != "Sew it on":
+		bad.append("Refusal lost the layout or closed.")
+	ui._answer(P.WRONG_DAY)
+	if ui.visible or ui.proof != "":
+		bad.append("Wrong day kept the layout.")
 	ui.open()
 	CoopWalkers.moon_moved(Shuttle.OUTER_MOONS, P.AT, 0, 0)
 	var before: int = GameState.suits_mended
@@ -335,3 +516,41 @@ func _replies(hub: MoonHub, bad: PackedStringArray) -> void:
 	ui._answer("")
 	if not ui.note.contains("previous day"):
 		bad.append("Pending pay needs its day.")
+
+
+func test_receipts_for_the_second_suit_and_the_thirty_day_edge() -> String:
+	return _at_rail(func(farm: State, _commands: Node, _pose: Array) -> String:
+		var before: Dictionary = farm.farm_to_dict()
+		for step: Array in [[1, 1], [30, 0], [31, 0]]:
+			GameClock.elapsed_days = step[0] - 1
+			if farm.patch_suit(step[0], step[1], P.panel(750, step[0], step[1]).solution) != "":
+				return "Could not sew day %d." % step[0]
+			var book: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+			if farm.farm_dict_problem(book) != "":
+				return "Day %d: %s" % [step[0], farm.farm_dict_problem(book)]
+			if step[0] == 30 and P.paid(farm.suit_rows[HOST], 1) != 2:
+				return "The second suit of day 1 lost its receipt at age 29."
+			if step[0] == 31 and P.paid(farm.suit_rows[HOST], 1) != 3:
+				return "Day 1 should be closed at age 30."
+		GameClock.elapsed_days = 0
+		var rows: Dictionary = farm.suit_rows.duplicate(true)
+		var total: int = farm.suits_mended
+		for slot: int in 2:
+			if farm.patch_suit(1, slot, P.panel(750, 1, slot).solution) != P.ALREADY:
+				return "A clock set back past 30 days paid slot %d again." % slot
+		if farm.suit_rows != rows or farm.suits_mended != total:
+			return "A rewind past 30 days changed the book."
+		farm.farm_from_dict(before)
+		return "")
+
+
+func test_a_mended_suit_lets_the_quests_look_again() -> String:
+	var counting := GDScript.new()
+	counting.source_code = "extends \"res://scripts/autoload/GameState.gd\"\nvar looks: int = 0\nfunc update_quests(_present: Array[String] = [], _offers: bool = true, _played: Dictionary = {}) -> void:\n\tlooks += 1\n"
+	counting.reload()
+	return _at_rail(func(farm: State, commands: Node, _pose: Array) -> String:
+		if commands.execute(HOST, &"patch_suit", [1, 0, "junk"]) == "" or farm.looks != 0:
+			return "A refusal made the quests look."
+		if commands.execute(HOST, &"patch_suit", [1, 0, P.panel(750, 1, 0).solution]) != "" or farm.looks != 1:
+			return "The first mend did not make the quests look: %d." % farm.looks
+		return "", counting)

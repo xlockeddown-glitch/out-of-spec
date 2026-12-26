@@ -18836,7 +18836,7 @@ func patch_suit(day: int, slot: int, proof: String, player_id: String = "") -> S
 			or walk.spot(pose).distance_to(SuitPatches.AT) > reach:
 		return "Stand by the suit rail at Frostline."
 	if day != GameClock.get_day_index() or day < 0 or day > SuitPatches.LIMIT or slot not in [0, 1]:
-		return "Pick a suit from today's rail."
+		return SuitPatches.WRONG_DAY
 	var row: Dictionary = suit_rows.get(who, {})
 	if SuitPatches.paid(row, day) & (1 << slot):
 		return SuitPatches.ALREADY
