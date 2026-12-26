@@ -6327,6 +6327,12 @@ func _sync_robot_sensors(of_robots: Dictionary) -> void:
 		sensors[id] = sensor
 
 
+# A signature can outlive a guest's place on the farm.
+static func _robot_grader(who: String) -> bool:
+	var number: int = who.trim_prefix("player_").to_int()
+	return number > 0 and who == "player_%d" % number
+
+
 ## Why a save's robots can't load, or "".
 func _robots_dict_problem(saved: Dictionary, logged: int = -1) -> String:
 	for id: Variant in saved:
@@ -6342,6 +6348,9 @@ func _robots_dict_problem(saved: Dictionary, logged: int = -1) -> String:
 			return "Robot '%s' has an unknown frame." % id
 		if not robot["state"] in ROBOT_STATES or typeof(robot.get("done_day")) != TYPE_INT:
 			return "Robot '%s' has a bad state or done_day." % id
+		if not DriftingSensor.valid_grade_record(robot) or (robot.has("first_grade") and (
+				robot.state == "assembling" or not robot.has("overhaul") or not _robot_grader(robot.get("graded_by", "")))):
+			return "Robot '%s' has a bad joint setup grade." % id
 		var cards: Variant = robot.get("cards", [])
 		if typeof(cards) != TYPE_ARRAY or not (cards as Array).all(_is_card):
 			return "Robot '%s' has a bad job card." % id
@@ -6490,6 +6499,37 @@ func robot_release_problem(robot_id: String) -> String:
 	return "" if left.is_empty() else "Not ready: %s." % ", ".join(left)
 
 
+func robot_grade(robot_id: String) -> String:
+	return robots.get(robot_id, {}).get("first_grade", MinigameScore.UNGRADED)
+
+
+func _robot_setup_problem(robot_id: String, who: String) -> String:
+	if FarmCommands.guest or not _robot_grader(who):
+		return "Only a player can set the joints."
+	if not robots.has(robot_id):
+		return "There is no such robot."
+	if robots[robot_id].state not in ["commissioning", "released"]:
+		return "That robot is still being assembled."
+	if not fuel_at_bram_bay(who) or is_autopilot_moving(rover_for(who)):
+		return "Park in Bram's bay first."
+	return ""
+
+
+func setup_robot(robot_id: String, player_id: String, score: int = MinigameScore.SKIPPED) -> Dictionary:
+	var problem: String = _robot_setup_problem(robot_id, player_id)
+	if problem != "":
+		return {"ok": false, "reason": problem}
+	var robot: Dictionary = robots[robot_id]
+	if robot.has("first_grade"):
+		return {"ok": false, "reason": "This robot already has a grade."}
+	robot.first_grade = MinigameScore.unit_grade(score)
+	robot.graded_by = player_id
+	robot.graded_name = CoopUI.player_name(player_id, self)
+	robot.overhaul = ""
+	robots_changed.emit()
+	return {"ok": true, "unit_grade": robot.first_grade, "graded_name": robot.graded_name, "grade_kept": false}
+
+
 ## Commissions a robot: every sensor's last calibration must be a traceable,
 ## in-date pass. From now on its sensors are audited. Returns "" or why not.
 func release_robot(robot_id: String, player_id: String = "") -> String:
@@ -6516,7 +6556,7 @@ const CARD_TRIGGERS: Dictionary[String, Array] = {
 	JOB_CALIBRATE: ["clock", "due", "amber"],
 	JOB_COLLECT: ["spool"],
 }
-## The robot sensors each job wears, by one use a job.
+## The robot sensors each job wears. The joint setup scales one use.
 const JOB_WEARS: Dictionary[String, Array] = {
 	JOB_WATER: ["robot_joint_encoder", "robot_tank_pressure", "robot_soil_probe"],
 	JOB_CALIBRATE: ["robot_joint_encoder"],
@@ -7135,10 +7175,11 @@ static func silk_full_text(full: Array[String]) -> String:
 
 
 func _wear_robot(robot_id: String, job: String) -> void:
+	var usage: float = DataManager.get_number(DRIFT_TABLE, "unit_grades/robot_wear/" + robot_grade(robot_id), 1.0)
 	for model: String in JOB_WEARS[job]:
 		var sensor: DriftingSensor = get_sensor("%s@%s" % [model, robot_id])
 		if sensor != null:
-			sensor.add_usage(1.0)
+			sensor.add_usage(usage)
 	MechRules.wear(self, "robot", MechRules.ROBOT_WEAR_PER_JOB)
 
 
