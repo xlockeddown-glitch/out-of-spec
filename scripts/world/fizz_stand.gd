@@ -14,6 +14,7 @@ var counters := Node3D.new()
 var poster: Label3D
 var banner: MeshInstance3D
 var clicks: Array[Clickable] = []
+var tops: Dictionary[Clickable, Vector3] = {}
 
 func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	hub = scene
@@ -24,7 +25,7 @@ func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	var drum := CylinderShape3D.new()
 	drum.radius = RADIUS
 	drum.height = 1.05
-	_station(table, S.TABLE, "table", drum, Vector3(2 * RADIUS, 1.5, 2 * RADIUS))
+	_station(table, S.TABLE, "table", drum, Vector3(2 * RADIUS, 1.52, 2 * RADIUS))
 	var kit := MoonKit.new(T.GROUND)
 	kit.box(Vector3.UP * SIZE.y / 2, SIZE, T.PLUM, 0.21)
 	kit.box(Vector3(0, 2.7, 0.22), Vector3(5.68, 4.05, 0.16), T.MUSTARD)
@@ -65,6 +66,7 @@ func _station(body: StaticBody3D, at: Vector2, key: String, shape: Shape3D, size
 		elif not hub._busy and not hub._leaving:
 			hub._toast(Shuttle.text("hub_too_far")))
 	clicks.append(click)
+	tops[click] = T.spot(at, size.y)
 
 func refresh() -> void:
 	var row: Dictionary = GameState.side_state[S.ID]
@@ -160,7 +162,8 @@ func _table(town: HullabalooTown) -> void:
 		var paint := MoonKit.new(T.CREAM)
 		paint.box(Vector3(x, 1.08, 0.31), Vector3(1.04, 0.05, 0.87), T.TEAL if found else T.PLUM)
 		_mesh(counters, paint)
-		town._words(S.line("found" if found else "missed"), Vector3(x, 1.12, 0.57), 23, T.INK, counters).rotation.x = -PI / 2
+		var ink := T.INK if found else T.CREAM
+		town._words(S.line("found" if found else "missed"), Vector3(x, 1.12, 0.57), 23, ink, counters).rotation.x = -PI / 2
 		var chip := MoonKit.new(T.CREAM)
 		chip.can(Vector3.ZERO, 0.1, 0.06, T.MUSTARD)
 		var pile := MultiMeshInstance3D.new()

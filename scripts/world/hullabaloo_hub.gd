@@ -410,6 +410,10 @@ func _update_verb_prompt(pick: Clickable) -> void:
 	if pick == null and not Controls.shown_pad() and not _pad_pointer.is_paused():
 		_keyboard_target = _keyboard_pick()
 		pick = _keyboard_target
+	# Keep the verb above the headline and the two rows of counters.
+	if survey.tops.has(pick) and _can_prompt(pick):
+		_verb_prompt.point_at(camera.unproject_position(survey.tops[pick]), pick.verb)
+		return
 	super(pick)
 
 

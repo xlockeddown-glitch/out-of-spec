@@ -80,6 +80,11 @@ func _open(hub: HullabalooHub, wall: bool) -> String:
 	var click: Clickable = hub.survey.clicks[0 if wall else 1]
 	if hub._keyboard_pick() != click:
 		return "No prompt at " + click.hint
+	hub._update_verb_prompt(click)
+	var body := hub.survey.wall if wall else hub.survey.table
+	var top := body.global_position + Vector3.UP * (4.85 if wall else 1.52)
+	if hub._verb_prompt.get_rect().end.y > hub.camera.unproject_position(top).y:
+		return "The prompt covers " + click.hint
 	click.activate()
 	await town._frames()
 	for child: Node in hub.get_children():
