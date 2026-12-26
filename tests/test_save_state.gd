@@ -68,6 +68,8 @@ func _differs(a: Dictionary, b: Dictionary, when: String) -> String:
 func test_every_variable_is_saved_or_named_as_not() -> String:
 	var gs: GameStateScript = GameStateScript.new()
 	var problems: PackedStringArray = []
+	if not "animals_met" in gs.SAVED_LATER or gs.farm_to_dict().get("animals_met") != {}:
+		problems.append("A fresh book needs an empty, backward-compatible meeting record.")
 	if not "forage_taken" in gs.SAVED_LATER or gs.farm_to_dict().get("forage_taken") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible forage record.")
 	var known: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER + gs.NOT_SAVED

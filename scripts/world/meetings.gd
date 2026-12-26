@@ -49,3 +49,24 @@ static func for_day(world_seed: int, day: int) -> Array[Dictionary]:
 
 static func at_time(meeting: Dictionary, minutes: float) -> Vector2:
 	return meeting.at + Vector2.from_angle(TAU * fposmod(minutes, 24.0) / 24.0) * float(KINDS[meeting.kind].radius)
+
+
+static func record_problem(record: Variant) -> String:
+	if not record is Dictionary:
+		return "'animals_met' must be a dictionary."
+	if record.is_empty():
+		return ""
+	if record.size() != 2 or not record.get("day") is int or record.day < 0 or not record.get("players") is Dictionary:
+		return "'animals_met' needs a day and its players."
+	for who: Variant in record.players:
+		if not who is String or who.strip_edges() == "" or not record.players[who] is Array:
+			return "'animals_met' needs a player and a list."
+		var valid: Array[String] = []
+		for kind: String in KINDS:
+			for i: int in KINDS[kind].spots:
+				valid.append("%s_%d" % [kind, i])
+		for id: Variant in record.players[who]:
+			if not id is String or not valid.has(id):
+				return "'animals_met' holds an unknown or repeated meeting."
+			valid.erase(id)
+	return ""

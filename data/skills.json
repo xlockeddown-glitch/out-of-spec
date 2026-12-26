@@ -88,6 +88,13 @@
         { "level": 60, "text": "You can use 5 trays (from level 50)." },
         { "level": 99, "text": "You can use 6 trays, and crops need up to 40 % less time." } ] },
     { "id": "taming", "display_name": "Taming", "scope": "player", "group": "Farm", "training": [
+      { "min_level": 1, "xp": 4, "source": "meet_chicks" },
+      { "min_level": 1, "xp": 5, "source": "meet_lookout" },
+      { "min_level": 1, "xp": 6, "source": "meet_pair" },
+      { "min_level": 1, "xp": 7, "source": "meet_file" },
+      { "min_level": 1, "xp": 8, "source": "meet_far_hen" },
+      { "min_level": 1, "xp": 9, "source": "meet_night_rabbits" },
+      { "min_level": 1, "xp": 10, "source": "meet_sleepers" },
       { "min_level": 1, "xp": 30, "source": "pet_feed_hen" },
       { "min_level": 1, "xp": 50, "source": "pet_tame_hen" },
       { "min_level": 5, "xp": 40, "source": "pet_pet_hen" },
@@ -471,6 +478,13 @@
         { "level": 99, "text": "55 decor slots, and you can place every decor piece." } ] }
   ],
   "xp_sources": [
+    { "id": "meet_chicks", "skill": "taming", "xp": 4, "how": "Hen with three chicks  Count them" },
+    { "id": "meet_lookout", "skill": "taming", "xp": 5, "how": "Goat on a rock  Say hello" },
+    { "id": "meet_pair", "skill": "taming", "xp": 6, "how": "Two rabbits  Sit down with them" },
+    { "id": "meet_file", "skill": "taming", "xp": 7, "how": "Goats in a line  Let them pass" },
+    { "id": "meet_far_hen", "skill": "taming", "xp": 8, "how": "Hen on a warm stone  Ask the way" },
+    { "id": "meet_night_rabbits", "skill": "taming", "xp": 9, "how": "Rabbits in the dark  Keep still" },
+    { "id": "meet_sleepers", "skill": "taming", "xp": 10, "how": "Sleeping goats  Tiptoe past" },
     { "id": "pet_feed_hen", "skill": "taming", "xp": 30, "how": "Leave feed for the wild Dome Hen group." },
     { "id": "pet_pet_hen", "skill": "taming", "xp": 40, "how": "Pet your Dome Hen." },
     { "id": "pet_tame_hen", "skill": "taming", "xp": 50, "how": "Make a valid attempt to tame a Dome Hen." },
