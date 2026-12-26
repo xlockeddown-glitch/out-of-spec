@@ -336,3 +336,25 @@ func _check_marks(scene: WalkAreaScene) -> String:
 		if mark.is_visible_in_tree() or click.enabled or click.collision_layer != 0:
 			return "Mined mark still present at " + row.id
 	return ""
+
+
+func _paint(mesh: ArrayMesh) -> Color:
+	var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var sum := Vector3.ZERO
+	for tint: Color in colors:
+		sum += Vector3(tint.r, tint.g, tint.b)
+	sum /= maxi(1, colors.size())
+	return Color(sum.x, sum.y, sum.z)
+
+
+## The Polar crawl's floor is pale, so its ice has to read as blue and not as one more stone.
+func test_polar_ice_reads_blue_on_its_floor() -> String:
+	var area: WalkArea = WalkArea.get_area(PolarCrawl.ID)
+	var ice: Color = _paint(CrawlMarks.ore("ice", area))
+	if ice.b - ice.r < 0.2:
+		return "Polar ice is not blue: %s" % ice
+	var floor_tint: Color = area.look.floor
+	var apart: float = Vector3(ice.r - floor_tint.r, ice.g - floor_tint.g, ice.b - floor_tint.b).length()
+	if apart < 0.2:
+		return "Polar ice is too close to its floor: %s on %s" % [ice, floor_tint]
+	return ""
