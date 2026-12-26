@@ -4,7 +4,7 @@ extends Node3D
 const S := preload("res://scripts/quest/fizz_survey.gd")
 const T := preload("res://scripts/world/hullabaloo_town.gd")
 const HATS := ["Bowler", "TopHat", "Party", "Bobble", "Crown", "Chef", "Straw", "HardHat", "Visor", "Asterisk"]
-const SIZE := Vector3(5.9, 4.3, 0.48)
+const SIZE := Vector3(5.9, 4.85, 0.48)
 const RADIUS := 1.32
 var hub: HullabalooHub
 var wall := StaticBody3D.new()
@@ -12,6 +12,7 @@ var table := StaticBody3D.new()
 var photos := Node3D.new()
 var counters := Node3D.new()
 var poster: Label3D
+var banner: MeshInstance3D
 var clicks: Array[Clickable] = []
 
 func build(scene: HullabalooHub, town: HullabalooTown) -> void:
@@ -25,16 +26,20 @@ func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	drum.height = 1.05
 	_station(table, S.TABLE, "table", drum, Vector3(2 * RADIUS, 1.5, 2 * RADIUS))
 	var kit := MoonKit.new(T.GROUND)
-	kit.box(Vector3.UP * 2.15, SIZE, T.PLUM, 0.21)
-	kit.box(Vector3(0, 2.15, 0.22), Vector3(5.68, 4.05, 0.16), T.MUSTARD)
-	kit.box(Vector3(0, 3.49, 0.31), Vector3(5.48, 1.16, 0.13), T.MAGENTA)
+	kit.box(Vector3.UP * SIZE.y / 2, SIZE, T.PLUM, 0.21)
+	kit.box(Vector3(0, 2.7, 0.22), Vector3(5.68, 4.05, 0.16), T.MUSTARD)
+	for x: int in range(-5, 6):
+		kit.ball(Vector3(x * 0.48, 0.4, 0.24), 0.105, T.CREAM if x % 2 else T.MUSTARD)
 	_mesh(wall, kit)
-	poster = town._words("", Vector3(0, 3.49, 0.4), 39, T.CREAM, wall, 5.24)
+	var paper := MoonKit.new(T.MAGENTA)
+	paper.box(Vector3.ZERO, Vector3(5.48, 1.16, 0.13), T.MAGENTA)
+	banner = _mesh(wall, paper)
+	poster = town._words("", Vector3(0, 4.04, 0.4), 39, T.CREAM, wall, 5.24)
 	wall.add_child(photos)
 	for i: int in HATS.size():
 		var frame := _photo(i)
 		frame.name = HATS[i]
-		frame.position = Vector3((i % 5 - 2) * 1.09, 2.01 if i < 5 else 0.71, 0.36)
+		frame.position = Vector3((i % 5 - 2) * 1.09, 2.56 if i < 5 else 1.26, 0.36)
 		frame.scale.z = 0.35
 	_table(town)
 	GameState.side_changed.connect(refresh)
@@ -71,6 +76,10 @@ func refresh() -> void:
 		body.collision_layer = 1 if visible else 0
 	photos.visible = row.stage != "chosen"
 	counters.visible = row.stage in ["tasted", "judged", "chosen"]
+	banner.position = Vector3(0, 4.04 if photos.visible else 2.7, 0.31)
+	banner.scale.y = 1.0 if photos.visible else 3.16
+	poster.position.y = banner.position.y
+	poster.font_size = 39 if photos.visible else 62
 	poster.text = S.line(row.pick if not photos.visible and row.pick in S.POSTERS else "old")
 
 func _mesh(parent: Node3D, kit: MoonKit) -> MeshInstance3D:
@@ -151,12 +160,13 @@ func _table(town: HullabalooTown) -> void:
 		var paint := MoonKit.new(T.CREAM)
 		paint.box(Vector3(x, 1.08, 0.31), Vector3(1.04, 0.05, 0.87), T.TEAL if found else T.PLUM)
 		_mesh(counters, paint)
-		town._words(S.line("found" if found else "missed"), Vector3(x, 1.12, 0.57), 21, T.CREAM, counters).rotation.x = -PI / 2
+		town._words(S.line("found" if found else "missed"), Vector3(x, 1.12, 0.57), 23, T.INK, counters).rotation.x = -PI / 2
 		var chip := MoonKit.new(T.CREAM)
 		chip.can(Vector3.ZERO, 0.1, 0.06, T.MUSTARD)
 		var pile := MultiMeshInstance3D.new()
 		pile.name = "Found" if found else "Missed"
 		pile.multimesh = MultiMesh.new()
+		pile.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		pile.multimesh.mesh = chip.finish()
 		pile.multimesh.instance_count = S.RIGHT if found else S.PEOPLE - S.RIGHT
 		for i: int in pile.multimesh.instance_count:

@@ -110,6 +110,17 @@ func _number(digit: int) -> void:
 func _sites(hub: HullabalooHub) -> String:
 	var land := preload("res://tests/test_hullabaloo_land.gd").new()
 	var surface := land._ground(hub.get_node("Town"))
+	var triangles := 0
+	var draws := 0
+	for part: GeometryInstance3D in hub.survey.find_children("*", "GeometryInstance3D", true, false):
+		draws += 1
+		if part is MeshInstance3D:
+			triangles += MoonKit.triangles(part.mesh)
+		elif part is MultiMeshInstance3D:
+			triangles += MoonKit.triangles(part.multimesh.mesh) * part.multimesh.instance_count
+		elif part is Label3D:
+			triangles += 2 * part.text.length()
+	print("Survey including label allowance: ", triangles, " triangles, ", draws, " pieces.")
 	for body: StaticBody3D in [hub.survey.wall, hub.survey.table]:
 		if body.input_ray_pickable or not body.collision_layer:
 			return "The mouse or walker hits the wrong box."
@@ -193,6 +204,9 @@ func _town(hub: HullabalooHub, _left: Array[String]) -> String:
 	if not stand.counters.is_visible_in_tree() or stand.counters.get_node("Found").multimesh.instance_count != 4 \
 			or stand.counters.get_node("Missed").multimesh.instance_count != 7:
 		return "Expected four found and seven missed."
+	for pile: MultiMeshInstance3D in stand.counters.find_children("*", "MultiMeshInstance3D", false, false):
+		if pile.multimesh.transform_format != MultiMesh.TRANSFORM_3D:
+			return "Counters cannot lie on the table in a 2D multimesh."
 	await _press(3)
 	issue = await _open(hub, false)
 	if issue != "" or S.line("proof") not in page._said or absf(GameClock.elapsed_days - now - SideCase.WRONG_DAYS) > 1e-9:

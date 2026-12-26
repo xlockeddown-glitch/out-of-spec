@@ -231,13 +231,16 @@ static func fit_bowler(head: Node3D, tag: Node3D, icon: Node3D, modelled: bool) 
 	hat.icon = icon
 	hat.hide()
 	# The quiff rises towards the forehead. Tip the brim up with it.
-	hat.position = Vector3(0.015, 0.46, -0.045) if modelled else Vector3(0, 0.36, -0.04)
+	hat.position = Vector3(0.015, 0.431, -0.035) if modelled else Vector3(0, 0.36, -0.04)
 	hat.rotation_degrees = Vector3(9, 0, -6)
 	var kit := MoonKit.new(FIZZ_QUIFF)
 	var ink := HullabalooTown.INK
-	kit.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.32, 0.02), Vector2(0.23, 0), Vector2(0.23, 0.06),
+	kit.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.34, 0.028), Vector2(0.23, 0), Vector2(0.23, 0.06),
 		Vector2(0.21, 0.15), Vector2(0.14, 0.21), Vector2(0, 0.23)]), ink, [ink, FIZZ_LAPEL, ink], 8, 0, 0)
 	hat.mesh = kit.finish()
+	var felt := MoonKit.paint().duplicate() as StandardMaterial3D
+	felt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hat.material_override = felt
 	head.add_child(hat)
 	GameState.side_changed.connect(hat.refresh)
 	hat.refresh()
