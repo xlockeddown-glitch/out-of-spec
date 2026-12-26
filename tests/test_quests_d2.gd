@@ -224,7 +224,7 @@ func test_the_asks_are_shipped() -> String:
 	# The six of the moons and the belt are given on landing: tests/test_landing_asks.gd.
 	var of_the_farm: int = QuestEngine.daily_quests().filter(func(quest: Dictionary) -> bool: return DailyOffers.landing_zone(quest) == "").size()
 	if of_the_farm != ASKS.size() + LATER.size() + Busy.IDS.size() + 1:
-		problems.append("There are 25 daily asks of the farm's: %d." % of_the_farm)
+		problems.append("There are 27 daily asks of the farm's: %d." % of_the_farm)
 	# The engine holds a daily ask to its rules.
 	var on_farm: Dictionary = _shipped(ORIN).duplicate(true)
 	on_farm["scope"] = "farm"
