@@ -6,6 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"take_flat_stone", &"skip_stone",
 	&"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -368,6 +369,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason != "":
 		return refusal(action, reason)
 	var passed: Array = arguments.duplicate()
+	# A refused beach action must never wake a player or update quests.
+	if action in [&"take_flat_stone", &"skip_stone"]:
+		passed.append(player_id)
+		var thrown: String = _farm().callv(action, passed)
+		if action == &"skip_stone" and thrown == "":
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return thrown
 	# The box can be old. It is the test on the bench that must be fresh.
 	if action == &"test_curio":
 		var test_id: String = passed[1].get_slice("@", 0)
