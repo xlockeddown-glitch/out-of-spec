@@ -456,25 +456,41 @@ func test_catalog_comes_from_the_data() -> String:
 		return "")
 
 
-## Every row the notebook can offer has its key in the data's list, found or not. Kites are
-## not finds: nobody can show the one they started with, or one they earned.
+## The Colony sections that hold goals, not finds: nobody can show a kite or a star picture.
+const GOALS: Array[String] = ["KITES", "STAR PICTURES", "TOWN LIGHTS", "CROCKERY", "ON FOOT", "LOST PROPERTY", "BELT OUTPOST"]
+
+
+## Every find the notebook can offer has its key in the data's list, found or not, and no goal has.
 func test_notebook_rows_match_the_catalog() -> String:
 	return await State.new()._with_state(func() -> String:
+		var had_spider: StringName = GameState.dome_species_id
+		var had_kites: Variant = GameState.kite_books.get(ME)
 		GameState.dome_species_id = &""
 		GameState.kite_books[ME] = {"won": ["sock"]}
-		for section: Dictionary in Notebook._sections(Notebook.COLONY, GameState, ME):
-			for row: Dictionary in section.rows:
-				var key: String = "%s:%s" % [Notebook.COLONY, row.id]
-				if section.title == "KITES":
-					if ShowAndTell.catalog.has(key) or not str(row.id).begins_with(ShowAndTell.KITE_ROW):
-						return "A kite is not a find to show: " + key
-				elif not ShowAndTell.catalog.has(key):
-					return "The catalog has no " + key
-		var found: Dictionary = ShowAndTell.entries(GameState, ME)
-		GameState.kite_books.erase(ME)
-		GameState.dome_species_id = &"curlyhair"
-		return "" if found.keys().all(func(key: String) -> bool: return not key.contains(ShowAndTell.KITE_ROW)) else "A kite can be shown."
-	)
+		var problem: String = _catalog_problem()
+		GameState.dome_species_id = had_spider
+		if had_kites == null:
+			GameState.kite_books.erase(ME)
+		else:
+			GameState.kite_books[ME] = had_kites
+		return problem)
+
+
+func _catalog_problem() -> String:
+	var goals: Array[String] = []
+	for section: Dictionary in Notebook._sections(Notebook.COLONY, GameState, ME):
+		for row: Dictionary in section.rows:
+			var key: String = "%s:%s" % [Notebook.COLONY, row.id]
+			if section.title in GOALS:
+				goals.append(key)
+				if ShowAndTell.catalog.has(key):
+					return "A goal is not a find to show: " + key
+			elif not ShowAndTell.catalog.has(key):
+				return "The catalog has no " + key
+	for key: String in ShowAndTell.entries(GameState, ME):
+		if key in goals:
+			return "A goal can be shown: " + key
+	return "" if goals.size() >= GOALS.size() else "The goal sections are missing."
 
 
 class CountingFarm extends "res://scripts/autoload/GameState.gd":

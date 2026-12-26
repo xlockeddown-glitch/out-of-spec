@@ -89,9 +89,17 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 		ANIMALS:
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
 		COLONY:
+			var climbs: Dictionary = farm.slab_climbs.get(player, {})
+			var line := _row("practice_slab", not climbs.is_empty(), "Practice slab",
+				"%s, %s smooth" % [PracticeSlab.count(climbs.get("total", 0), "route"), SP811.integer(climbs.get("smooth", 0))],
+				"Ring the bell on Phobos.")
+			var record: Dictionary = FalseWeight.row(farm.false_weights, player)
+			var summary: String = "%s %s put right, %s neat, %d of 12 lines." % [SP811.integer(record.count), "set" if record.count == 1 else "sets", SP811.integer(record.neat), mini(12, record.count)]
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
+				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, [line]), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
+				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")])]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -276,6 +284,47 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 	return false
 
 
+static func _stars(farm: Node, player: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var next: Dictionary = {}
+	# Between dawn and the 06:00 turn the day index still names the night that has just ended.
+	var first: int = GameClock.get_day_index()
+	if GameClock.get_hour() >= StarCase.dawn_hour() and GameClock.get_hour() < GameClock.DAY_START_HOUR:
+		first += 1
+	var count: int = StarPictures.pictures().size()
+	for day: int in range(first, first + count + 4):
+		for id: String in StarPictures.deal(farm.world_seed, day):
+			if not next.has(id):
+				next[id] = day
+	for row: Dictionary in StarPictures.pictures():
+		var hint: String = "Star camp some night soon, after dark if clear."
+		if next.has(row.id):
+			hint = "Star camp on day %s, after dark if clear." % SP811.integer(next[row.id])
+		rows.append(_row("sky_" + row.id, row.id in farm.star_finds.get(player, []), row.title, row.line, hint))
+	return rows
+
+
+static func _lamps(book: Dictionary, player: String) -> Array[Dictionary]:
+	var total: int = book.get("total", 0)
+	var neat: int = book.get("players", {}).get(player, {}).get("neat", 0)
+	var rows: Array[Dictionary] = []
+	var next := "All up"
+	for step: int in GameState.Lamps.STEPS:
+		if total < step and next == "All up":
+			next = "Next at %d" % step
+		var words := "Mend %d in Hullabaloo." % step
+		rows.append(_row("strand_%d" % step, total >= step, "String %d" % (rows.size() + 1), "Hung at %d." % step, words))
+	rows[0].text = "%s mended. %s. %s neat by you." % [SP811.integer(total), next, SP811.integer(neat)]
+	return rows
+
+
+static func _crockery(farm: Node) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for item: String in Crockery.WARE:
+		rows.append(_row("pot_" + item, item in farm.crockery.get("shelf", []), item, Crockery.WARE[item][1], "not mended yet"))
+	return rows
+
+
 static func _lists(farm: Node) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for paper: Dictionary in DataManager.get_records(&"shopping_lists", "lists"):
@@ -303,6 +352,13 @@ static func _old_standards(farm: Node) -> Array[Dictionary]:
 			out.append(_row(id, farm.colony_item_count(id) > 0 or _any_opened(farm, givers[id]), item_name(id),
 				"Found in the %s" % _giver_places(givers[id]), PLACE_HINT % _giver_places(givers[id])))
 	return out
+
+
+static func _cases(farm: Node, player: String) -> Array[Dictionary]:
+	var row: Dictionary = farm.stray_cases.get("players", {}).get(player, {})
+	var n: int = row.get("opened", 0)
+	var counts := "%s opened, %s clean, %d of 12 things" % [SP811.integer(n), SP811.integer(row.get("clean", 0)), mini(12, n)]
+	return [_row("stray_cases", n > 0, "Stray cases", counts, "Try the luggage trolley on Deimos.")]
 
 
 static func _socks(farm: Node) -> Array[Dictionary]:

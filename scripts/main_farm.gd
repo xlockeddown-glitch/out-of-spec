@@ -151,6 +151,7 @@ const SURVEY_HINT_M: float = 60.0  # [PLACEHOLDER] how near the survey's next sp
 var _claim_used: String = ""
 var _claim_asking: bool = false
 var _ruin_pad: ParkingPad  # the colony ruin's airlock (slice 324)
+var _crockery: CrockeryView
 ## The farm notice board and the pad by it (NoticeBoard), built in _ready.
 var _notice_pad: ParkingPad
 
@@ -362,6 +363,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_quill_ship)
 	_star_scope = StarScope.build()  # slice 453: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_star_scope)
+	$WorldView/WorldViewport/World.add_child(StarBoard.new())
 	_ping_world = PingWorld.build()  # slice 455: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_ping_world)
 	_liar_world = LiarWorld.build()  # slice 456: the board that stays, by the road taken
@@ -933,6 +935,12 @@ func _tractor_interact() -> void:
 		_hud.push_log(line)
 
 
+func _tray_target() -> Dictionary:
+	if _crockery == null or not Crockery.near(GameState, GameState.local_player_id):
+		return {}
+	return {"at": _crockery.global_position, "action": &"interact", "verb": "Piece something together", "crockery": true}
+
+
 ## What the interact/action key would do now, as {at, verb, action}
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
@@ -981,13 +989,17 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
 		# and it must not keep anyone from a person, the pool or a prop.
 		var beside_vs_find: Dictionary = {} if beside.is_empty() or _rover_nearer_than(_away_m(beside), true) else beside
-		if not find.is_empty() and not find_full and [nearest, sale, beside_vs_find].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
+		var scope: Dictionary = {}
+		if StarPictures.near(GameState, GameState.local_player_id):
+			scope = {"at": ClaimPatch.ground(MapFillNear.usable_telescope(GameState.world_seed)) + Vector3.UP,
+				"verb": "Look at the stars", "action": &"interact", "eyepiece": true}
+		if not find.is_empty() and not find_full and [nearest, sale, beside_vs_find, scope].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
 			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
 			var visit: Dictionary = _meetings.target() if _meetings != null else {}
 			return visit if not visit.is_empty() and _nearer_to_me(visit["at"], find["at"]) else find
@@ -1016,8 +1028,14 @@ func verb_target() -> Dictionary:
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
-		if last.is_empty() and find.is_empty() and _kites != null:
-			return _kites.target()
+		if last.is_empty():
+			var kite: Dictionary = _kites.target() if find.is_empty() and _kites != null else {}
+			# A find in a full pack, or one lying farther off than the telescope, does not hide it.
+			if not scope.is_empty() and (find.is_empty() or find_full or _away_m(scope) < _away_m(find)) \
+					and (kite.is_empty() or _away_m(scope) <= _away_m(kite)):
+				return scope
+			if not kite.is_empty():
+				return kite
 		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
@@ -3354,6 +3372,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var line := await _meetings.meet(verb_target())
 		if is_inside_tree() and line != "":
 			_hud.push_log(line)
+	elif event.is_action_pressed(&"interact") and verb_target().has("crockery") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		add_child(CrockeryUI.new())
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var message: String = await _forage.pick_up(verb_target())
@@ -3459,6 +3480,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("kite"):
 		get_viewport().set_input_as_handled()
 		_fly_kite()
+	elif event.is_action_pressed(&"interact") and verb_target().has("eyepiece") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		var sky: String = StarPictures.sky(GameState)
+		if sky != "":
+			_hud.push_log(sky)
+		else:
+			var lens := StarPicturesUI.new()
+			lens.sky_closed.connect(_hud.push_log)
+			add_child(lens)
 	elif CoopWalkers.away_from_own_rover():
 		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.
@@ -4161,6 +4191,8 @@ func _enter_ruin() -> void:
 func _build_colony_ruin() -> void:
 	var world: Node3D = $WorldView/WorldViewport/World
 	world.add_child(ColonyRuin.build_entrance())
+	_crockery = CrockeryView.new()
+	world.add_child(_crockery)
 	_ruin_pad = ColonyRuin.build_pad()
 	world.add_child(_ruin_pad)
 

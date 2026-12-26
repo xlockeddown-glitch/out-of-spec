@@ -8,9 +8,10 @@ const MOST: Dictionary[String, int] = {
 	"homes": 75000, "gantry": 15000, "stall": 15000, "signs": 24000, "yard": 25000, "heap": 15000, "wall": 30000,
 	"ground": 15000, "rocks": 15000, "house": 15000}
 const MOST_MB: float = 6.0
-## What the whole town drew when slice 597 measured it. It may cost less, never more.
-const TOWN_TRIANGLES: int = 281724
-const TOWN_SURFACES: int = 298
+## What the whole town drew when slice 597 measured it, and 5,819 triangles in 16 surfaces for slice 745's
+## lamp crate, name tag and strings. It may cost less, never more.
+const TOWN_TRIANGLES: int = 287543
+const TOWN_SURFACES: int = 314
 ## What lies on the ground may be this high where people walk.
 const FLAT_M: float = 0.0505
 const HEAD_M: float = 1.6
@@ -70,6 +71,7 @@ const SOLIDS: Dictionary[String, String] = {
 	"wall at 324": "(0.80, 3.00, 1.95) (14.56, 1.50, 10.58) (0.00, 5.65, 0.00)", "wall at 330": "(0.80, 3.00, 1.95) (15.59, 1.50, 9.00) (0.00, 5.76, 0.00)",
 	"wall at 336": "(0.80, 3.00, 1.95) (16.44, 1.50, 7.32) (0.00, 5.86, 0.00)", "wall at 342": "(0.80, 3.00, 1.95) (17.12, 1.50, 5.56) (0.00, 5.97, 0.00)",
 	"wall at 348": "(0.80, 3.00, 1.95) (17.61, 1.50, 3.74) (0.00, 6.07, 0.00)",
+	"lamp crate": "(1.30, 0.78, 0.95) (0.00, 0.00, 0.00) (0.00, 0.00, 0.00)", "lamp tag": "(3.80, 2.30, 0.30) (0.00, 0.00, 0.00) (0.00, 0.00, 0.00)",
 }
 ## A place where no model is.
 const NO_MODELS: String = "res://assets/voxels_cute/nobody_%s.glb"

@@ -775,9 +775,11 @@ func _scatter() -> String:
 	for rock: MeshInstance3D in old.find_children("*", "MeshInstance3D", true, false):
 		fixed.append(rock.transform)
 	var same := 0
+	var slab := Transform3D(SlabProp.TURN, SlabProp.SITE).inverse()
 	for rock: MeshInstance3D in hub.get_node("RegolithScatter").find_children("*", "MeshInstance3D", true, false):
 		var box := rock.transform * rock.get_aabb()
-		if rock.visible == UmbraLedge._overlaps(box) or not fixed.any(func(t: Transform3D) -> bool: return t.is_equal_approx(rock.transform)):
+		var under_slab := SlabProp.FOOT.intersects(slab * rock.transform * rock.get_aabb())
+		if rock.visible == (UmbraLedge._overlaps(box) or under_slab) or not fixed.any(func(t: Transform3D) -> bool: return t.is_equal_approx(rock.transform)):
 			return "Scatter moved or blocked the rope"
 		same += 1
 	if same == 0:

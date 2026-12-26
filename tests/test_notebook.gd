@@ -580,6 +580,11 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 ## Everything the farm can hold, so every row shows its found words.
 func _find_all(farm: Node, player: String) -> void:
 	farm.kite_books[player] = {"day": 0, "paid": 1, "won": Kites.designs().keys().filter(func(id: String) -> bool: return id != "hen")}
+	farm.lamp_strings = {"total": 40, "players": {player: {"day": 14, "mask": 1, "count": 40, "neat": 40}}}
+	farm.crockery = {"shelf": Crockery.WARE.keys(), "counts": {player: 12}, "day": 1, "done": {}}
+	farm.slab_climbs[player] = {"total": 1200, "smooth": 123}
+	farm.stray_cases = {"total": 40, "players": {player: {"day": 20, "mask": 3, "opened": 40, "clean": 12}}}
+	farm.false_weights = FalseWeight.record({}, player, 0, 0, "neat")
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })
@@ -601,6 +606,8 @@ func _find_all(farm: Node, player: String) -> void:
 		var area: WalkArea = WalkArea.get_area(area_id)
 		farm.walk_areas[area_id] = { "levers": [], "looted": area.caches.map(func(c: Dictionary) -> String: return str(c["id"])),
 			"logs": area.logs.map(func(l: Dictionary) -> String: return str(l["id"])) }
+	for picture: Dictionary in StarPictures.pictures():
+		farm.star_finds.get_or_add(player, []).append(picture.id)
 	for paper: Dictionary in DataManager.get_records(&"shopping_lists", "lists"):
 		farm.shopping_lists.append(paper.id)
 	for piece: Dictionary in House.pieces():

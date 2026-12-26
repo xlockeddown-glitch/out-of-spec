@@ -21,8 +21,13 @@ signal vent_spider_changed  # the vent spider hides for today, or her resin wrap
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
+signal star_pictures_changed
+signal slab_changed
+signal stray_cases_changed
+signal false_weights_changed
 signal forage_changed
 signal skipping_changed
+signal crockery_changed
 signal meetings_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
@@ -509,6 +514,12 @@ var knob_stage: String:
 ## first party that books flies on it.
 signal hullabaloo_voucher_changed
 var hullabaloo_voucher: String = Hullabaloo.NONE
+## Menders keep their own day, bit mask and lifetime counts. The town keeps the total,
+## which outlives the row of a guest this farm forgets.
+const Lamps := preload("res://scripts/world/lamp_strings.gd")
+signal lamps_changed
+var lamp_strings: Dictionary = {}
+
 ## Returns Mountain and the Prove-It Bench (CurioCase, slice 429). Today's finds dug out of the
 ## pile ({ "day", "ids" }), the gadgets ({ "untested": [{ id, holder }], "shelf": [ids] }) and the
 ## Boasts ({ "total", "day", "today" }). No answer and no verdict is kept: both are worked out
@@ -572,6 +583,12 @@ var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
 ## host-run, synced via moon_finds_changed.
 var moon_finds_taken: Dictionary = {}
+## Personal discoveries and nightly credit survive a reconnect. Chalk belongs to the farm.
+var star_finds: Dictionary = {}
+var star_night: Dictionary = {}
+var star_board: Array[String] = []
+## The belt table's sets put right (FalseWeight.valid): the farm's total and a row for each player.
+var false_weights: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
 var kite_books: Dictionary = {}
 var kite_best: Dictionary = {}
@@ -580,6 +597,11 @@ var forage_taken: Dictionary = {}
 const Skipping: GDScript = preload("res://scripts/world/skipping_stones.gd")
 var skip_day: Dictionary = {}
 var skip_records: Dictionary = {}
+var crockery: Dictionary = {}
+var tray_site: Vector2 = Vector2.ZERO
+var slab_climbs: Dictionary = {}
+var slab_total: int = 0
+var stray_cases: Dictionary = {}
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
@@ -1748,6 +1770,8 @@ const OFFSET_CURRENT: int = -2147483648
 
 
 func _init() -> void:
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
+		changed.connect(func() -> void: tray_site = Vector2.ZERO)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [farm_loaded, world_seed_changed]:
@@ -1863,6 +1887,10 @@ func set_world_seed(p_seed: int) -> void:
 	rng.seed = p_seed
 	_seed_sensors()
 	if changed:
+		# Today's trays come from the seed, so what was mended today goes with the old one.
+		if not crockery.is_empty():
+			crockery.done = {}
+			crockery_changed.emit()
 		world_seed_changed.emit()
 
 
@@ -1939,7 +1967,8 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["kite_books", "kite_best", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "kite_books", "kite_best",
+	"slab_climbs", "slab_total", "false_weights", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -1964,12 +1993,12 @@ const SAVED_LATER: Array[String] = ["kite_books", "kite_best", "traceable_lab", 
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
-	"hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
+	"lamp_strings", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
-	"show_tarantulas",
+	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
-	"station_gifts"]
+	"crockery", "station_gifts"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1984,7 +2013,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -2028,7 +2057,11 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["skip_day"] = Skipping.today(self).duplicate(true)
+	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
+		out.star_night = {}
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
+	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
+		out.crockery.done = {}
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
@@ -2263,6 +2296,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "'hullabaloo_state' %s" % HullabalooCase.problem(data["hullabaloo_state"])
 	if Hullabaloo.saved_problem(data.get("hullabaloo_voucher", "")) != "":
 		return "'hullabaloo_voucher' %s" % Hullabaloo.saved_problem(data["hullabaloo_voucher"])
+	if not Lamps.valid(data.get("lamp_strings", {})):
+		return "'lamp_strings' needs valid counts for each mender."
 	if CurioCase.taken_problem(data.get("hullabaloo_finds_taken", {})) != "":
 		return "'hullabaloo_finds_taken' %s" % CurioCase.taken_problem(data["hullabaloo_finds_taken"])
 	if CurioCase.curios_problem(data.get("curios", {})) != "":
@@ -2462,6 +2497,14 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid skip_day or skip_records."
 	if not Kites.valid(data.get("kite_books", {}), data.get("kite_best", {})):
 		return "Bad kite book."
+	if StarPictures.problem(data) != "":
+		return StarPictures.BAD
+	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
+		return "Bad crockery record."
+	if not StrayCases.valid(data.get("stray_cases", {}), data.get("guest_ids", {})):
+		return "Invalid stray_cases record."
+	if not FalseWeight.valid(data.get("false_weights", {})):
+		return "Invalid false_weights record."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -2608,6 +2651,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	if data.get("next_player_number", 2) < 2:
 		return "'next_player_number' is below 2."
 	var guests: Dictionary = data.get("guest_ids", {})
+	if not PracticeSlab.valid(data.get("slab_climbs", {}), data.get("slab_total", 0), guests.values()):
+		return "The practice slab record is damaged."
 	for key: Variant in guests:
 		if not key is String or not guests[key] is String or guests.values().count(guests[key]) > 1:
 			return "'guest_ids' has an entry that is not a player."
@@ -2902,6 +2947,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	skip_day = Skipping.today(self)
+	if not crockery.is_empty() and crockery.day < GameClock.get_day_index():
+		crockery.done = {}
 	forage_taken = Forage.prune(forage_taken, GameClock.get_day_index())
 	animals_met = meetings_today()
 	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -2992,7 +3039,12 @@ func farm_from_dict(data: Dictionary) -> String:
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
+	star_pictures_changed.emit()
+	slab_changed.emit()
+	stray_cases_changed.emit()
+	false_weights_changed.emit()
 	forage_changed.emit()
+	crockery_changed.emit()
 	meetings_changed.emit()
 	dose_changed.emit()
 	floaters_changed.emit()
@@ -3201,6 +3253,13 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			set(field, (value as Dictionary).duplicate(true))
 		else:
 			set(field, value)
+	if not part:
+		star_board.assign(StarPictures.current(star_board))
+		if star_night.get("day") != GameClock.get_day_index():
+			star_night = {}
+		for records: Dictionary in [star_finds, star_night.get("done", {})]:
+			for player: String in records:
+				records[player] = StarPictures.current(records[player])
 	for piece_id: String in House.homeless(data.get("house_state")):
 		decor_found[piece_id] = decor_stock(piece_id) + 1
 	# Older ruins and crawlspaces awarded these pieces as walk collectibles.
@@ -5369,12 +5428,27 @@ func _forget_a_guest(players: Array[String]) -> void:
 		var player_id: String = guest_ids[hashed]
 		if not player_id in players:
 			guest_ids.erase(hashed)
+			if stray_cases.get("players", {}).erase(player_id):
+				stray_cases_changed.emit()
 			player_skill_xp.erase(player_id)
+			star_finds.erase(player_id)
+			star_night.get("done", {}).erase(player_id)
+			if slab_climbs.erase(player_id):
+				slab_changed.emit()
+			if false_weights.get("rows", {}).erase(player_id):
+				false_weights_changed.emit()
 			dial_days.erase(player_id)
 			skip_records.get("best", {}).erase(player_id)
 			Skipping.drop_pocketed(self, player_id)
+			if not crockery.is_empty():
+				crockery.done.erase(player_id)
+				crockery.counts.erase(player_id)
+				crockery_changed.emit()
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
+			if player_id in lamp_strings.get("players", {}):
+				lamp_strings = Lamps.without(lamp_strings, player_id)
+				lamps_changed.emit()
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
@@ -13387,6 +13461,35 @@ func knob_choose(pick: String, previous: String, player_id: String = "") -> Dict
 	return KnobCase.choose(self, pick, previous, _player(player_id))
 
 
+func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var walkers := _walkers()
+	var pose: Array = walkers.moon_poses(Shuttle.HULLABALOO).get(who, [])
+	if FarmCommands.guest or place_of(who) != Shuttle.HULLABALOO or depth_of(who) != 0 or walkers.is_riding(who) \
+			or pose.size() < 3 or not CoopWalkers.spot(pose).distance_to(HullabalooTown.spot(Lamps.AT)) <= Lamps.REACH:
+		return {"ok": false, "reason": "Stand by the lamp crate."}
+	if day != GameClock.get_day_index():
+		return {"ok": false, "reason": Lamps.NEW_DAY}
+	var mask := Lamps.today(lamp_strings, who, day)
+	if slot < 0 or slot >= Lamps.DAILY or mask & (1 << slot):
+		return {"ok": false, "reason": Lamps.GONE}
+	var job := Lamps.new(Lamps.draw(world_seed, day, slot))
+	if not job.replay(actions) or job.grade() != grade:
+		return {"ok": false, "reason": "Check the string again."}
+	var players: Dictionary = lamp_strings.get("players", {}).duplicate()
+	var row: Dictionary = players.get(who, {})
+	players[who] = {"day": day, "mask": mask | (1 << slot), "count": row.get("count", 0) + 1,
+		"neat": row.get("neat", 0) + int(job.grade() == "neat")}
+	var next := {"total": lamp_strings.get("total", 0) + 1, "players": players}
+	if not Lamps.valid(next):
+		return {"ok": false, "reason": "The book is full."}
+	lamp_strings = next
+	var xp := int(DataManager.get_record(SKILLS_TABLE, "lamp_" + job.grade(), "xp_sources").xp)
+	_walk_xp("electrics", xp, who)
+	lamps_changed.emit()
+	return {"ok": true, "grade": job.grade(), "xp": xp}
+
+
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,
 ## untested. One take per find per day, gone for everyone. Refuses yesterday's pile, a find taken
 ## already and a player whose hands are full. It pays nothing: a gadget has no price.
@@ -18756,6 +18859,32 @@ func log_dose_badge(player_id: String = "") -> Dictionary:
 
 # --- Belt claims ---------------------------------------------------------------
 
+func solve_false_weight(day: int, kind: int, named: int, proof: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var walkers: Node = _walkers()
+	var entry: Dictionary = walkers.on_moon.get(who, {})
+	# A guest's last step may arrive after the answer. The prompt keeps the plain reach.
+	var reach: float = FalseWeight.REACH + (0.0 if who == HOST_PLAYER_ID else CoopWalkers.AREA_SLACK_M)
+	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0 or walkers.is_riding(who) or CoopBeds.in_bed.has(who) \
+			or entry.get("moon") != Shuttle.BELT or not walkers.spot(entry.pose).distance_to(FalseWeight.TABLE) <= reach:
+		return "Stand beside the round table at the belt."
+	if day != GameClock.get_day_index() or kind not in [0, 1]:
+		return "The prospectors have brought fresh sets."
+	var game := FalseWeight.new(kind, FalseWeight.answer(world_seed, day, kind))
+	if not game.proves(named, proof):
+		return "Those weighings do not prove it."
+	var previous: Dictionary = FalseWeight.row(false_weights, who)
+	if FalseWeight.receipt(previous, day, kind) >= 0:
+		return FalseWeight.SAVED
+	var next: Dictionary = FalseWeight.record(false_weights, who, day, kind, game.grade())
+	if next.is_empty():
+		return "No more sets for now."
+	false_weights = next
+	_award_xp("weight_" + game.grade(), who)
+	false_weights_changed.emit()
+	return ""
+
+
 func _on_belt_trip(who: String) -> bool:
 	return place_of(who) == BeltDepth.ZONE and str(shuttle_trips.get(who, {}).get("moon", "")) == BeltDepth.ZONE
 
@@ -18846,6 +18975,65 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	return line
 
 
+func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var walkers: Node = _walkers()
+	var pose: Array = walkers.moon_poses(Shuttle.PHOBOS).get(who, [])
+	var trip: Dictionary = shuttle_trips.get(who, {})
+	if FarmCommands.guest or place_of(who) != Shuttle.PHOBOS or depth_of(who) != 0 or walkers.is_riding(who) \
+			or trip.get("moon") != Shuttle.PHOBOS or trip.get("ends_at", 0.0) <= GameClock.elapsed_days \
+			or not walkers.is_pose(pose) \
+			or not PracticeSlab.in_reach(walkers.spot(pose)):
+		return "Walk over to the slab on Phobos."
+	if day != GameClock.get_day_index() or route not in [0, 1]:
+		return "New routes are up."
+	var row := PracticeSlab.today(slab_climbs.get(who, {}), day)
+	var key: String = PracticeSlab.NAMES[route]
+	if row[key] != 0:
+		return PracticeSlab.ALREADY
+	var grade: int = PracticeSlab.route(world_seed, day, route).replay(moves)
+	if grade < 0 or slab_total >= PracticeSlab.MAX_COUNT:
+		return "Check the route."
+	row[key] = grade + 1
+	row.total += 1
+	row.smooth += int(grade == 2)
+	slab_climbs[who] = row
+	slab_total += 1
+	_award_xp("slab_%d" % grade, who)
+	slab_changed.emit()
+	return ""
+
+
+func open_stray_case(day: int, which: int, presses: String, claim: String, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var walkers := _walkers()
+	var poses: Dictionary = walkers.moon_poses(Shuttle.DEIMOS)
+	# A guest's last step may arrive after the send. The prompt keeps the plain reach.
+	var slack: float = 0.0 if who == HOST_PLAYER_ID else CoopWalkers.AREA_SLACK_M
+	if FarmCommands.guest or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or place_of(who) != Shuttle.DEIMOS \
+			or depth_of(who) != 0 or walkers.is_riding(who) \
+			or who in CoopBeds.in_bed or not poses.has(who) or not StrayCases.near(walkers.spot(poses[who]), slack):
+		return {"ok": false, "reason": "Stand by the trolley on Deimos."}
+	var players: Dictionary = stray_cases.get("players", {})
+	var row: Dictionary = players.get(who, {})
+	var mask := StrayCases.mask(row, day)
+	if day != GameClock.get_day_index() or which not in [0, 1] or mask & (1 << which):
+		return {"ok": false, "reason": "That case is no longer waiting."}
+	var lock := StrayCases.new()
+	lock.order = StrayCases.pins(world_seed, day, which)
+	var total: int = stray_cases.get("total", 0)
+	if not lock.replay(presses, claim) or total >= StrayCases.MAX_COUNT:
+		return {"ok": false, "reason": "The lock record didn't match."}
+	var opened: int = row.get("opened", 0)
+	var inside := StrayCases.inside(world_seed, opened)
+	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(claim == "clean"),
+		"day": day, "mask": mask | (1 << which)}
+	stray_cases = {"total": total + 1, "players": players}
+	_award_xp("stray_" + claim, who)
+	stray_cases_changed.emit()
+	return {"ok": true, "grade": claim, "inside": inside}
+
+
 func forage_taken_today() -> Array[String]:
 	var ids: Array[String] = []
 	var early: bool = Forage.early_dew()
@@ -18872,6 +19060,26 @@ func take_flat_stone(slot: int, day: int, player_id: String = "") -> String:
 
 func skip_stone(slot: int, day: int, marker: float, player_id: String = "") -> String:
 	return Skipping.toss(self, _player(player_id), slot, day, marker)
+
+
+func mend_crockery(item: String, day: int, moves: String, grade: int, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or who not in players_present() or not Crockery.near(self, who) \
+			or day != GameClock.get_day_index() or day < 1 or day > Crockery.MAX_COUNT \
+			or day < crockery.get("day", 0) or item not in Crockery.pair(world_seed, day) \
+			or Crockery.paid(crockery, who, day).has(item) or grade < 0 or Crockery.replay(item, moves) != grade:
+		return {"ok": false, "line": Crockery.REFUSED}
+	if crockery.get("day") != day:
+		crockery.merge({"day": day, "done": {}}, true)
+	crockery.done.get_or_add(who, {})[item] = grade
+	var shelf: Array = crockery.get_or_add("shelf", [])
+	if item not in shelf:
+		shelf.append(item)
+	var counts: Dictionary = crockery.get_or_add("counts", {})
+	counts[who] = mini(Crockery.MAX_COUNT, counts.get(who, 0) + 1)
+	_walk_xp("archaeology", Crockery.PAY[grade], who)
+	crockery_changed.emit()
+	return {"ok": true, "grade": grade}
 
 
 ## The client names a slot. Only the host looks up its position and reward.
@@ -19559,6 +19767,10 @@ func breakfast_read(stage: String, player_id: String = "") -> Dictionary:
 
 func breakfast_answer(short_s: float, gain_s: float, player_id: String = "") -> Dictionary:
 	return BreakfastCase.answer(self, short_s, gain_s, _player(player_id))
+
+
+func star_picture(picture_id: String, player_id: String = "") -> String:
+	return StarPictures.report(self, _player(player_id), picture_id)
 
 
 # --- Captain Quill's star scope (slice 453) -------------------------------------

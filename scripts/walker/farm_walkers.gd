@@ -159,6 +159,9 @@ func _process(delta: float) -> void:
 		var rid: String = CoopWalkers.riding_rover(player_id)
 		var ride_node: RoverController = _rover_node(rid) if rid != "" else null
 		if rid == "" or ride_node == null or GameState.rover_is_away(rid):
+			# The next physics step picks a new target. Until then sounds must not find a freed one.
+			if camera != null and camera.target == _riders[player_id]:
+				camera.target = null
 			_riders[player_id].queue_free()
 			_riders.erase(player_id)
 	for player_id: String in CoopWalkers.riding:

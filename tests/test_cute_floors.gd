@@ -98,6 +98,7 @@ SinkholePad A0,2 -30 0 -46 | @ -30 1.5 -46 Box 4 3 4
 MineGatePad A0,2 12 0 -32.5 | @ 12 1.5 -32.5 Box 5 3 3
 ColonyRuinEntrance/OutcropBody S1,0 94 1.167969 10 | @ 95.5 2.467969 10 Box 5 2.6 7 | @ 96.4 2.867969 7.4 Box 2.2 3.4 2.4
 	| @ 94.6 2.067969 13 Box 2 1.8 2.6 | @ 92.6 1.667969 6.6 Box 1.4 1 1.4
+CrockeryTray S0,0 83 1.476563 15 y45 | @ 82.752513 2.676563 14.752513 Box 1.76 2.4 0.36 | @ 83.282843 1.726563 15.282843 Box 1.2 0.5 0.68
 ColonyRuinPad A0,2 88 1.402344 10 | @ 88 2.902344 10 Box 5 3 5
 MaybeShedEntrance/@StaticBody3D@ S1,0 -63 0.238281 -43 y-90 | @ -63 1.838281 -43 Box 6.2 3.2 4.6
 MaybeShedPad A0,2 -56 0.0625 -43 | @ -56 1.5625 -43 Box 5 3 5
@@ -703,7 +704,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 		for part: int in range(3, before.size()):
 			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 966 and real.size() == 966 else "%d solid things are written and %d stand, not 966" % [written.size(), real.size()]
+	return "" if written.size() == 969 and real.size() == 969 else "%d solid things are written and %d stand, not 969" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:
