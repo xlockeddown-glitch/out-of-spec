@@ -37,6 +37,7 @@ var _calibrated: bool = false
 var _waiting_for_overhaul: bool = false
 var _showing_reveal: bool = false
 ## That result's text and colour, and the budget it was done with.
+var _finished_summary: String = ""
 var _finished_text: String = ""
 var _finished_color: Color
 var _finished_budget: Dictionary = {}
@@ -87,6 +88,9 @@ const STEADY_HOLD_MARGINAL: String = "%s; without it TUR %s:1, marginal, under %
 @onready var _pay: Button = %Pay
 @onready var _unit_grade: Label = %UnitGrade
 @onready var _grade_line: Label = %GradeLine
+@onready var _summary: Label = %Summary
+@onready var _warning: Label = %Warning
+@onready var _details: ScrollContainer = %Details
 @onready var _result_label: Label = %ResultLabel
 @onready var _calibrate_button: Button = %CalibrateButton
 @onready var _close_button: Button = %CloseButton
@@ -138,7 +142,7 @@ func _ready() -> void:
 	_chet_button.hide()
 	_calibrate_button.get_parent().add_sibling(_chet_button)  # Under the row, which is full at 1280 px.
 	_chet_button.pressed.connect(_on_send_pressed.bind(true))
-	_send_button.add_sibling(_send_core_button)
+	_details.get_node("Measures/Services").add_child(_send_core_button)
 	_send_core_button.pressed.connect(_on_send_core_pressed)
 	_master_audit_button.custom_minimum_size = _calibrate_button.custom_minimum_size
 	_master_audit_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
@@ -148,7 +152,7 @@ func _ready() -> void:
 	_larder_crate_button.custom_minimum_size = _calibrate_button.custom_minimum_size
 	_larder_crate_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
 	_larder_crate_button.hide()
-	_master_audit_button.add_sibling(_larder_crate_button)
+	_send_button.add_sibling(_larder_crate_button)
 	_larder_crate_button.pressed.connect(_on_larder_crate_pressed)
 	_recal_button.custom_minimum_size = _calibrate_button.custom_minimum_size
 	_recal_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
@@ -275,6 +279,8 @@ func open(instrument_id: String = "hygrometer") -> void:
 ## What the scope look adds that the scene does not hold: the seal on the bezel
 ## and the pad glyphs on the three buttons (shown only on a pad).
 func _dress() -> void:
+	_warning.add_theme_color_override(&"font_color", ScopeTheme.AMBER)
+	FieldPanel.set_primary(_send_button)
 	var stamp: PanelContainer = ScopeTheme.chip("OIRM", ScopeTheme.TERRA_DARK, ScopeTheme.TERRA_DARK, 18)
 	stamp.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.TERRA_DARK, 3, 4, 6))
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -319,6 +325,7 @@ func _open_animation() -> void:
 ## The result line and its plate take the verdict's colour: teal a pass, amber a
 ## guard band or an indeterminate, red a fail. Plain ink with no verdict.
 func _paint_result(color: Color) -> void:
+	_summary.add_theme_color_override(&"font_color", color)
 	_result_label.add_theme_color_override("font_color", color)
 	_tint_card(_result_plate, color if color != ScopeTheme.INK else ScopeTheme.GLASS_LINE)
 
@@ -655,6 +662,9 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 func _select(index: int) -> void:
 	_current_id = _ids[index]
 	_calibrated = false
+	_left_col.hide()
+	_warning.hide()
+	_summary.text = ""
 	_waiting_for_overhaul = false
 	_show_unit_grade(null if _current_id.begins_with(JOB_PREFIX) else GameState.get_sensor(_current_id))
 	_glitch_layer.web_id = ""
@@ -670,6 +680,7 @@ func _select(index: int) -> void:
 	_show_master_audit()
 	_show_larder_crate()
 	_recal_button.visible = _recal_available()
+	FieldPanel.set_primary(_calibrate_button, not _is_standard(_current_id))
 	if _current_id.begins_with(JOB_PREFIX):
 		_show_job(GameState.active_job(_current_id.trim_prefix(JOB_PREFIX)))
 		return
@@ -722,10 +733,36 @@ func _select(index: int) -> void:
 	if first != "":
 		_calibrate_button.disabled = true
 		_result_label.text = "%s\n%s" % [first, _result_label.text]
+	var problem: String = GameState.bench_problem(_current_id)
+	_summary.text = "Calibrate to check and adjust the reading."
+	if _send_button.visible:
+		_summary.text = "Send it to OIRM or calibrate it here."
+	if _glitch_layer.web_id != "":
+		_summary.text = BenchGlitchLayer.WEB_TEXT
+	elif problem != "":
+		_summary.text = problem
 	_risk = _risk_text()
+	_warn_about_standard(standard_id)
 	if _risk != "":
 		_result_label.text = "%s\n%s" % [_risk, _result_label.text]
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
+
+
+## Keep the cost of a bad reference in sight even when another button gives an answer.
+func _warn_about_standard(reference: String) -> void:
+	var notes: PackedStringArray = []
+	if _risk != "":
+		notes.append(_risk)
+	elif reference != "":
+		var fault: String = GameState.standard_problem(reference)
+		if fault != "":
+			notes.append("The standard is %s. This adjustment won't be traceable." % fault)
+	if _is_standard(_current_id):
+		var own_fault: String = GameState.standard_problem(_current_id)
+		if own_fault != "":
+			notes.append("This standard is %s. Work done with it is not traceable." % own_fault)
+	_warning.text = "\n".join(notes)
+	_warning.visible = not notes.is_empty()
 
 
 ## Before a standard, or a robot's own sensor, is adjusted against a standard that isn't good: what
@@ -900,6 +937,10 @@ func _show_standard(sensor: DriftingSensor) -> void:
 		_result_label.text = "Drop pod on the pad. While it is away nothing can be calibrated against this standard. %s" % _due_text(sensor, today)
 
 
+	_summary.text = _result_label.text if sensor.relay_disciplined or GameState.at_oirm.has(_current_id) else "Send it to OIRM for calibration."
+	_warn_about_standard("")
+
+
 ## A customer's job: what it needs, when it is due, what it pays.
 func _show_job(job: Dictionary) -> void:
 	_budget = {}
@@ -916,6 +957,8 @@ func _show_job(job: Dictionary) -> void:
 	_paint_result(ScopeTheme.INK)
 	if job.is_empty():
 		_mpe_label.text = "This job is no longer active."
+		_summary.text = _mpe_label.text
+		_warning.hide()
 		_standard_label.text = ""
 		_show_chain("")
 		_result_label.text = ""
@@ -932,6 +975,8 @@ func _show_job(job: Dictionary) -> void:
 	var today: int = GameClock.get_day_index()
 	_result_label.text = problem if problem != "" else "%s. Pays %s CR on time and traceable; late or with an overdue standard it pays less and costs credibility." % [
 		GameState.active_job_text(job), SP811.integer(int(job.get("pay", 0)))]
+	_summary.text = problem if problem != "" else GameState.active_job_text(job)
+	_warn_about_standard(standard_id)
 	var trouble: String = GameState.standard_problem(standard_id) if standard_id != "" else ""
 	if trouble != "":
 		_result_label.text += " The standard is %s: this job would not be traceable." % trouble.to_upper()
@@ -1003,6 +1048,8 @@ func _on_calibrate_pressed() -> void:
 			return
 		_calibrate_button.disabled = true
 		_result_label.text = GameState.job_result_text(result)
+		_summary.text = _result_label.text
+		_warning.hide()
 		_paint_result(DriftingSensor.band_color(
 			DriftingSensor.Band.IN_BAND if result["on_time"] and result["traceable"] else DriftingSensor.Band.GUARDBAND))
 		# Done: keep the pay and credibility shown, not "no longer active".
@@ -1067,6 +1114,7 @@ func _on_calibrate_pressed() -> void:
 	_show_as_found(sensor, record["as_found"] as float)
 	var as_left: float = record["as_left"]
 	var left_band: int = _bench_band(sensor, as_left)
+	_left_col.show()
 	_left_value.text = sensor.format_value(as_left)
 	_fit(_left_value)
 	_left_band.text = DriftingSensor.band_label(left_band)
@@ -1122,6 +1170,20 @@ func _on_calibrate_pressed() -> void:
 		zero_text = MinigameScore.NOT_COUNTED_TEXT
 	if zero_text != "":
 		_result_label.text += " " + zero_text
+	_warning.hide()
+	_summary.text = "Passed. Check the new reading."
+	if record.get("standard_overdue", false) or record.get("standard_problem", "") != "":
+		_summary.text = _result_label.text.get_slice(". ", 0) + "."
+	elif result == CalUncertainty.FAIL:
+		_summary.text = "Failed the first check. The reading has been adjusted."
+	elif result == CalUncertainty.INDETERMINATE:
+		_summary.text = "Too close to call. It counts as a pass."
+	if sensor.role == "standard" and record.has("certificate"):
+		if was_adjusted:
+			_summary.text += RecoveryChain.line("lost_before")
+		elif result == CalUncertainty.FAIL:
+			_summary.text += " Work done with it is recalled. See the phone."
+	_finished_summary = _summary.text
 	_finished_text = _result_label.text
 	_finished_color = DriftingSensor.band_color(band)
 	_finished_budget = _recorded_budget(record)
@@ -1165,9 +1227,12 @@ func _recorded_budget(record: Dictionary) -> Dictionary:
 ## A finished result, with a trip to OIRM and the certificate as they are now.
 func _show_finished() -> void:
 	_result_label.text = _finished_text
+	_summary.text = _finished_summary
 	_paint_result(_finished_color)
 	if GameState.at_oirm.has(_current_id):
-		_result_label.text += " Sent to OIRM, back on day %d." % GameState.at_oirm[_current_id]
+		var sent: String = " Sent to OIRM, back on day %d." % GameState.at_oirm[_current_id]
+		_result_label.text += sent
+		_summary.text += sent
 	_standard_label.text = _reference_text(_current_id, _finished_budget)
 	_show_chain(_current_id)
 
@@ -1206,6 +1271,7 @@ func _on_send_core_pressed() -> void:
 		_show_send_core()
 		_wire_focus()
 		_result_label.text = "ICE CORE SENT: back on day %d (%s CR)." % [int(sent["return_day"]), SP811.integer(int(sent["fee"]))]
+		_summary.text = _result_label.text
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.IN_BAND))
 		return
 	_send_core_button.disabled = false
@@ -1222,6 +1288,7 @@ func _on_master_audit_pressed() -> void:
 	_wire_focus()
 	if err == "":
 		_result_label.text = "MASTER AUDIT BOOKED: starts day %s at 06:00." % SP811.integer(int(GameState.master_audit.get("start_day", 0)))
+		_summary.text = _result_label.text
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.IN_BAND))
 		return
 	_show_refusal("NOT BOOKED: ", { "reason": err })
@@ -1246,6 +1313,7 @@ func _on_larder_crate_pressed() -> void:
 		if crated <= 0:
 			crated = GameState.LARDER_COLONY_SIZE  # a guest before the host's state arrives
 		_result_label.text = "CRATE SEALED: Lin crated %s Orbital Silk-Spinner spools." % SP811.integer(crated)
+		_summary.text = _result_label.text
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.IN_BAND))
 		return
 	_show_refusal("NOT SEALED: ", { "reason": err })
@@ -1254,6 +1322,7 @@ func _on_larder_crate_pressed() -> void:
 ## A refusal is no finding: amber, and the button stays for another try.
 func _show_refusal(prefix: String, answer: Dictionary) -> void:
 	_result_label.text = prefix + str(answer["reason"])
+	_summary.text = _result_label.text
 	_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
 
 
@@ -1293,9 +1362,11 @@ func _brush_web() -> void:
 ## what the result said stays above the new reading, so it can still be read.
 func _web_went() -> void:
 	var said: String = _result_label.text
+	var summary: String = _summary.text
 	var color: Color = _result_label.get_theme_color(&"font_color")
 	_pick_again()
 	if said != "" and not said.contains(BenchGlitchLayer.WEB_TEXT):
+		_summary.text = summary
 		_result_label.text = "%s\n%s" % [said, _result_label.text]
 		_paint_result(color)
 
