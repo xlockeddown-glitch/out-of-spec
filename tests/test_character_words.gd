@@ -20,6 +20,7 @@ const PERCENTS: Dictionary[String, int] = {
 ## or a mood and its trigger, the same reason), a quest's step text (the same job is the same words),
 ## and the player's own buttons.
 const SPOKEN: Array[String] = [
+	"^\\w+/after/\\d+/lines/\\d+$",
 	"^\\w+/moods/\\w+/(lines|friend_lines)/\\d+$",
 	"^\\w+/choices/\\d+/replies/",
 	"^\\w+/gifts/(replies|dishes)/",
