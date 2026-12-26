@@ -68,7 +68,7 @@ const ON_FOOT: Array[StringName] = [
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer", &"star_picture",
 	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"pick_sock", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_home",
 	&"somewhere_talk", &"somewhere_collect", &"somewhere_total", &"somewhere_improve", &"somewhere_stone", &"somewhere_choose",
-	&"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
+	&"mend_lamps", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
 	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_plant", &"claim_pull",

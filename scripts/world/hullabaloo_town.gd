@@ -105,6 +105,7 @@ static func build(parent: Node3D) -> HullabalooTown:
 	town._junk(HullabalooHub.PLACES["Junk"])
 	town._billboards()
 	town._lamps()
+	town._lamp_box()
 	town._outside()
 	Footnotes.build(town)
 	HullabalooLand.build(town)
@@ -793,6 +794,139 @@ func _bulbs(parent: Node3D, middle: Vector3, size: Vector2, across: int) -> void
 			_ball(middle + Vector3(x, y * size.y, 0.06), Vector3.ONE * 0.24, MUSTARD, parent)
 
 
+
+# Hung along the front wall, clear of the flags. No face on a round passes behind them.
+# One bright warm colour, so a row of them reads as one thing from across the town.
+const Lamps := preload("res://scripts/world/lamp_strings.gd")
+## From post to post along the wall, in the order they go up. The first is by the crate.
+const LAMP_SPANS: Array[Vector2] = [Vector2(210, 240), Vector2(240, 270), Vector2(270, 300), Vector2(300, 330), Vector2(180, 210)]
+const LAMP_COUNT: int = 10
+const LAMP_WARM := Color("#FFB000")
+const LAMP_BRIGHT := Color("#FFE14B")
+const TAG_AT := Vector2(-15.6, -15.2)
+const TAG_WIDE_M: float = 3.8
+static var _lamp_paint: StandardMaterial3D
+var strands: Array[MeshInstance3D] = []
+var menders: Label3D
+var lamp_tag: Node3D
+
+func _lamp_box() -> void:
+	var crate := _group("LampCrate", Lamps.AT)
+	var size := Vector3(1.3, 0.78, 0.95)
+	ClaimPatch.solid(crate, size)
+	_box(Vector3.UP * 0.36, size - Vector3(0.08, 0.12, 0.08), WOOD, crate)
+	for y: float in [0.11, 0.7]:
+		_box(Vector3.UP * y, Vector3(size.x, 0.15, size.z), TEAL, crate)
+	for x: float in [-0.53, 0.53]:
+		_box(Vector3(x, 0.4, 0.44), Vector3(0.11, 0.72, 0.08), MUSTARD, crate)
+	_box(Vector3(0, 0.41, 0.45), Vector3(0.89, 0.28, 0.04), CREAM, crate)
+	_words("LAMPS", Vector3(0, 0.41, 0.48), 20, INK, crate)
+	var kit := MoonKit.new(GROUND)
+	var prev := Vector3.ZERO
+	for i: int in 19:
+		var t := TAU * i / 9.0
+		var p := Vector3(0.48 * sin(t), 0.89 + 0.105 * cos(t * 3.5), 0.34 * sin(2 * t + t / 4))
+		if i > 0:
+			kit.rod(prev, p, 0.038, INK, 3)
+		if i % 4 == 0:
+			_bulb(kit, p, i)
+		prev = p
+	_add(kit.finish(), Vector3.ZERO, INK, crate).material_override = null
+	for span: Vector2 in LAMP_SPANS:
+		_strand(span.x, span.y)
+	lamp_tag = _group("LampTag", TAG_AT)
+	ClaimPatch.solid(lamp_tag, Vector3(TAG_WIDE_M, 2.3, 0.3))
+	for x: float in [-1.45, 1.45]:
+		_box(Vector3(x, 0.55, 0), Vector3(0.14, 1.1, 0.14), WOOD, lamp_tag)
+	_box(Vector3(0, 1.55, 0.02), Vector3(TAG_WIDE_M, 1.5, 0.1), MUSTARD, lamp_tag)
+	var plate := _box(Vector3(0, 1.55, 0.06), Vector3(TAG_WIDE_M - 0.18, 1.32, 0.1), CREAM, lamp_tag)
+	menders = _words("", Vector3.BACK * 0.07, 40, INK, plate)
+	GameState.loadouts_changed.connect(_hang)
+	GameState.lamps_changed.connect(_hang)
+	GameState.farm_loaded.connect(_hang)
+	_hang()
+
+func _bulb(kit: MoonKit, p: Vector3, i: int) -> void:
+	var colour: Color = [MAGENTA, MUSTARD, GLOW, CREAM, ORANGE][i % 5]
+	kit.frustum(p + Vector3.DOWN * 0.1, 0.066, 0.055, 0.12, INK, 5)
+	kit.lathe(p, PackedVector2Array([Vector2(0, -0.39), Vector2(0.13, -0.31),
+		Vector2(0.14, -0.19), Vector2(0.06, -0.09)]), colour, [], 5)
+
+## Painted after the ink, which would swallow lamps this small: they carry a thin rim of their own.
+static func lamp_paint() -> StandardMaterial3D:
+	if _lamp_paint == null:
+		_lamp_paint = StandardMaterial3D.new()
+		_lamp_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_lamp_paint.vertex_color_use_as_albedo = true
+		_lamp_paint.vertex_color_is_srgb = true
+		_lamp_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_lamp_paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	return _lamp_paint
+
+
+## The place on a string: along the curve of the wall, hanging between its two posts.
+static func lamp_place(from_deg: float, to_deg: float, share: float) -> Vector3:
+	return spot_in(Vector2.from_angle(deg_to_rad(lerpf(from_deg, to_deg, share))) * (WALL_M + 0.9), 2.6 - 2.0 * share * (1.0 - share))
+
+
+## One string is one mesh with one surface.
+func _strand(from_deg: float, to_deg: float) -> void:
+	var kit := MoonKit.new(GROUND)
+	var rims := MoonKit.new(GROUND)
+	var bulb := PackedVector2Array([Vector2(0, -0.9), Vector2(0.3, -0.74), Vector2(0.36, -0.44), Vector2(0.12, -0.08)])
+	var rim := PackedVector2Array([Vector2(0, -0.96), Vector2(0.335, -0.77), Vector2(0.405, -0.43), Vector2(0.15, -0.03)])
+	var last := lamp_place(from_deg, to_deg, 0.0)
+	for i: int in LAMP_COUNT:
+		var p := lamp_place(from_deg, to_deg, (i + 0.5) / LAMP_COUNT)
+		kit.rod(last, p, 0.035, INK, 3)
+		last = p
+		kit.lathe(p, PackedVector2Array([Vector2(0.13, -0.14), Vector2(0.1, 0.06), Vector2(0, 0.06)]), INK, [], 5, 0.0, 0.0)
+		kit.lathe(p, bulb, LAMP_WARM, [LAMP_WARM, LAMP_BRIGHT, LAMP_WARM], 7, 0.0, 0.0)
+		rims.lathe(p, rim, RUST, [], 7, 0.0, 0.0)
+	kit.rod(last, lamp_place(from_deg, to_deg, 1.0), 0.035, INK, 3)
+	var front: Array = kit.finish().surface_get_arrays(0)
+	var back: Array = rims.finish().surface_get_arrays(0)
+	# The rim is turned inside out, so only its far side shows, round the edge of the bulb.
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	var first: int = front[Mesh.ARRAY_VERTEX].size()
+	for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
+		arrays[kind] = front[kind] + back[kind]
+	var order: PackedInt32Array = front[Mesh.ARRAY_INDEX]
+	var inside_out: PackedInt32Array = back[Mesh.ARRAY_INDEX]
+	inside_out.reverse()
+	for index: int in inside_out:
+		order.append(first + index)
+	arrays[Mesh.ARRAY_INDEX] = order
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, lamp_paint())
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(part)
+	strands.append(part)
+
+func _hang() -> void:
+	var book := GameState.lamp_strings
+	for i: int in strands.size():
+		strands[i].visible = book.get("total", 0) >= Lamps.STEPS[i]
+	var names: Array[String] = []
+	if strands.back().visible:
+		var ids: Array = book.players.keys()
+		ids.sort_custom(func(a: String, b: String) -> bool:
+			return book.players[a].count > book.players[b].count if book.players[a].count != book.players[b].count else a < b)
+		for id: String in ids.slice(0, 3):
+			names.append(CoopUI.player_name(id))
+	menders.text = "\n".join(names)
+	# Wide enough for the longest name a player may have.
+	var font: Font = menders.font if menders.font else ThemeDB.fallback_font
+	var wide := font.get_multiline_string_size(menders.text, HORIZONTAL_ALIGNMENT_CENTER, -1, menders.font_size).x * 0.01
+	menders.pixel_size = 0.01 * minf(1.0, (TAG_WIDE_M - 0.4) / maxf(wide, 0.01))
+	lamp_tag.visible = not names.is_empty()
+	lamp_tag.process_mode = Node.PROCESS_MODE_INHERIT if lamp_tag.visible else Node.PROCESS_MODE_DISABLED
+
+
 func _lamps() -> void:
 	var found: Dictionary = model("wall")
 	if not found.is_empty():
@@ -895,6 +1029,7 @@ static func _keep_off() -> Array[Vector3]:
 	for at: Vector2 in [HullabalooHub.FIZZ_AT, HullabalooHub.OTTO_AT, HullabalooHub.PRU_AT, HullabalooHub.ARRIVE_FLAT, HullabalooHub.BUNTING_AT,
 			HullabalooHub.READ_AT["FieldHouse"], HullabalooHub.READ_AT["Bench"], BigLoud.near_mark(), BigLoud.far_mark()]:
 		add.call(at, 0.9)
+	add.call(Lamps.AT, 0.86)
 	add.call(CONSOLE_AT, 1.3)
 	add.call(NOTICES_AT, 1.3)
 	add.call(ReturnsMountain.SHELF_AT, 1.4)

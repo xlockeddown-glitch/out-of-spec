@@ -488,7 +488,7 @@ func test_direct_questions_answer_for_the_own_controller_only() -> String:
 func test_no_other_script_asks_for_keys_or_controllers_itself() -> String:
 	var raw := RegEx.create_from_string("Input\\.(get_connected_joypads|is_key_pressed|is_physical_key_pressed|is_mouse_button_pressed|is_anything_pressed|is_joy_button_pressed|get_joy_axis|start_joy_vibration|get_joy_name|get_joy_guid)")
 	# The device these ask about comes from Pads, or from an event that got through.
-	var known: Dictionary = { "actions_menu_ui.gd": 1, "conversation_ui.gd": 1, "hut_ui.gd": 2, "skills_ui.gd": 1 }
+	var known: Dictionary = { "actions_menu_ui.gd": 1, "conversation_ui.gd": 1, "hut_ui.gd": 2, "lamp_repair.gd": 1, "skills_ui.gd": 1 }
 	# The mouse's place and its buttons, and events that a script makes up.
 	var around := RegEx.create_from_string("\\b(get_mouse_position|get_local_mouse_position|get_global_mouse_position|mouse_get_position|mouse_get_button_state|get_mouse_button_mask|get_last_mouse_velocity|get_last_mouse_screen_velocity|parse_input_event)\\b")
 	# All that is allowed: the actions menu presses an action for the player who picked it.

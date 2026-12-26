@@ -37,6 +37,10 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 25.0, Color.WHITE)
 	draw_circle(Vector2.ZERO, 21.5, _colour)
 	match _kind:
+		&"lamp":
+			_oval(Vector2(0, 3), Vector2(10, 12), ScopeTheme.AMBER)
+			draw_rect(Rect2(-6, -14, 12, 7), INK)
+			_face(Vector2(0, 3), 4.0)
 		&"fish":
 			_oval(Vector2(-2, 0), Vector2(12, 7.5), _colour.lightened(0.5))
 			_shape([Vector2(9, 0), Vector2(17, -7), Vector2(17, 7)])

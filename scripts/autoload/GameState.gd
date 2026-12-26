@@ -510,6 +510,12 @@ var knob_stage: String:
 ## first party that books flies on it.
 signal hullabaloo_voucher_changed
 var hullabaloo_voucher: String = Hullabaloo.NONE
+## Menders keep their own day, bit mask and lifetime counts. The town keeps the total,
+## which outlives the row of a guest this farm forgets.
+const Lamps := preload("res://scripts/world/lamp_strings.gd")
+signal lamps_changed
+var lamp_strings: Dictionary = {}
+
 ## Returns Mountain and the Prove-It Bench (CurioCase, slice 429). Today's finds dug out of the
 ## pile ({ "day", "ids" }), the gadgets ({ "untested": [{ id, holder }], "shelf": [ids] }) and the
 ## Boasts ({ "total", "day", "today" }). No answer and no verdict is kept: both are worked out
@@ -1969,7 +1975,7 @@ const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "k
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
-	"hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
+	"lamp_strings", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
@@ -2270,6 +2276,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "'hullabaloo_state' %s" % HullabalooCase.problem(data["hullabaloo_state"])
 	if Hullabaloo.saved_problem(data.get("hullabaloo_voucher", "")) != "":
 		return "'hullabaloo_voucher' %s" % Hullabaloo.saved_problem(data["hullabaloo_voucher"])
+	if not Lamps.valid(data.get("lamp_strings", {})):
+		return "'lamp_strings' needs valid counts for each mender."
 	if CurioCase.taken_problem(data.get("hullabaloo_finds_taken", {})) != "":
 		return "'hullabaloo_finds_taken' %s" % CurioCase.taken_problem(data["hullabaloo_finds_taken"])
 	if CurioCase.curios_problem(data.get("curios", {})) != "":
@@ -5394,6 +5402,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			Skipping.drop_pocketed(self, player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
+			if player_id in lamp_strings.get("players", {}):
+				lamp_strings = Lamps.without(lamp_strings, player_id)
+				lamps_changed.emit()
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
@@ -13404,6 +13415,35 @@ func knob_turn(player_id: String = "") -> Dictionary:
 
 func knob_choose(pick: String, previous: String, player_id: String = "") -> Dictionary:
 	return KnobCase.choose(self, pick, previous, _player(player_id))
+
+
+func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var walkers := _walkers()
+	var pose: Array = walkers.moon_poses(Shuttle.HULLABALOO).get(who, [])
+	if FarmCommands.guest or place_of(who) != Shuttle.HULLABALOO or depth_of(who) != 0 or walkers.is_riding(who) \
+			or pose.size() < 3 or not CoopWalkers.spot(pose).distance_to(HullabalooTown.spot(Lamps.AT)) <= Lamps.REACH:
+		return {"ok": false, "reason": "Stand by the lamp crate."}
+	if day != GameClock.get_day_index():
+		return {"ok": false, "reason": Lamps.NEW_DAY}
+	var mask := Lamps.today(lamp_strings, who, day)
+	if slot < 0 or slot >= Lamps.DAILY or mask & (1 << slot):
+		return {"ok": false, "reason": Lamps.GONE}
+	var job := Lamps.new(Lamps.draw(world_seed, day, slot))
+	if not job.replay(actions) or job.grade() != grade:
+		return {"ok": false, "reason": "Check the string again."}
+	var players: Dictionary = lamp_strings.get("players", {}).duplicate()
+	var row: Dictionary = players.get(who, {})
+	players[who] = {"day": day, "mask": mask | (1 << slot), "count": row.get("count", 0) + 1,
+		"neat": row.get("neat", 0) + int(job.grade() == "neat")}
+	var next := {"total": lamp_strings.get("total", 0) + 1, "players": players}
+	if not Lamps.valid(next):
+		return {"ok": false, "reason": "The book is full."}
+	lamp_strings = next
+	var xp := int(DataManager.get_record(SKILLS_TABLE, "lamp_" + job.grade(), "xp_sources").xp)
+	_walk_xp("electrics", xp, who)
+	lamps_changed.emit()
+	return {"ok": true, "grade": job.grade(), "xp": xp}
 
 
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,
