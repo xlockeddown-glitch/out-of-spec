@@ -4,6 +4,7 @@ const MARKS: Array[int] = [1, 5, 12, 24, 40] # [PLACEHOLDER]
 const CLOTH: Array[Color] = [Color("#ff7969"), Color("#59e6ca"), Color("#ffc943"), Color("#b497ff"), Color("#73ccff")]
 const INK := Color("#242445")
 const CREAM := Color("#fff4cd")
+const NAME_SIZE: float = 0.0075
 var line: Array[MeshInstance3D] = []
 var leaders := Label3D.new()
 var sign := Label3D.new()
@@ -40,11 +41,15 @@ func _ready() -> void:
 		frame.limb(basket + spoke * 0.46, basket + spoke * 0.64 + Vector3.UP * 0.56, 0.075, 0.075, CLOTH[2], 4)
 	_mount(frame, Vector3.ZERO)
 	_label(sign, Vector3(0, 3.65, 0), "PATCH A SUIT", 0.013)
-	_label(leaders, Vector3(7.2, 6.95, 0), "", 0.012)
-	var board := PlushMesh.new()
-	board.ball(Vector3.ZERO, Vector3(5.2, 2.3, 0.13), INK, 16, 4)
-	plaque = _mount(board, leaders.position - Vector3(0, 0.16, 0.22))
+	_label(leaders, Vector3(6.65, 4.85, 0), "", NAME_SIZE)
+	leaders.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	var board := BoxMesh.new()
+	board.material = StandardMaterial3D.new()
+	board.material.albedo_color = Color("#4b3f78")
+	plaque = MeshInstance3D.new()
+	plaque.mesh = board
 	plaque.rotation = leaders.rotation
+	add_child(plaque)
 	GameState.suits_changed.connect(refresh)
 	GameState.loadouts_changed.connect(refresh)
 	refresh()
@@ -107,10 +112,14 @@ func refresh() -> void:
 	plaque.visible = leaders.visible
 	var names: PackedStringArray = ["MOST MENDED"]
 	var ids: Array = GameState.suit_rows.keys()
-	ids.sort_custom(func(a: String, b: String) -> bool: return GameState.suit_rows[a].count > GameState.suit_rows[b].count)
+	ids.sort_custom(func(a: String, b: String) -> bool: return [-GameState.suit_rows[a].count, a] < [-GameState.suit_rows[b].count, b])
 	for who: String in ids.slice(0, 3):
 		names.append(CoopUI.player_name(who))
 	leaders.text = "\n".join(names)
+	# The board is only as big as its words, so it hides little of the dock.
+	var words: Vector2 = leaders.font.get_multiline_string_size(leaders.text, HORIZONTAL_ALIGNMENT_CENTER, -1, leaders.font_size) * NAME_SIZE
+	(plaque.mesh as BoxMesh).size = Vector3(words.x + 0.6, words.y + 0.35, 0.1)
+	plaque.position = leaders.position + plaque.basis * Vector3(0, words.y / 2, -0.1)
 
 
 func _process(_delta: float) -> void:
