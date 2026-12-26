@@ -19,6 +19,8 @@ const AT_THE_FARM: Array[String] = ["lava_tubes pad"]
 const AT_THE_FARM_M: float = Terrain.FARM_LEVEL_M + BiomeData.PAD_HALF_M * 1.5 + 2.0
 ## A road's sign stands within this of the road's farm-side start.
 const FARM_END_M: float = 16.0
+## The Badlands road's near end is taken up by the fork to Bram's bay, so its sign stands just past it.
+const PAST_A_FORK_M: Dictionary[StringName, float] = {&"badlands": 23.0}
 ## main_farm's builders of the zone pads that are not in the scene file.
 const PAD_BUILDERS: Array[StringName] = [
 	&"_build_sinkhole", &"_build_mine_gate", &"_build_ice_ramp",
@@ -92,7 +94,7 @@ static func sign_problems(lines: Dictionary[StringName, Array], posts: Node) -> 
 		var start: Vector2 = lines[id].front()
 		if text == null or text.text.strip_edges().is_empty():
 			out.append("road %s: its sign says nothing" % id)
-		elif at.distance_to(start) > FARM_END_M:
+		elif at.distance_to(start) > PAST_A_FORK_M.get(id, FARM_END_M):
 			out.append("road %s: its sign at %s is not at the farm end %s" % [id, at, start])
 	return out
 
