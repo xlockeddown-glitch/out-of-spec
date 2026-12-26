@@ -192,3 +192,135 @@ func test_beacon_camp_crawl_and_basalt() -> String:
 	farm._move_rover_to(4, ZoneDepth.start_transform(), HOST)
 	var layout: Dictionary = ZoneDepth.layout(0, ZONE, 4, 1)
 	return _end(_edge(TunnelRock.at_in(layout.grid, layout.fall.beside), &"clear_loose_basalt", [1]))
+
+
+func test_sentinel_walking_running_lamp_and_a_friend_crowding() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	farm.sentinel_out = true
+	var beside: Vector3 = farm.SENTINEL_AT + Vector3.RIGHT * 3.0
+	crew.moved(beside, 0.0, Walker.SPEED_MPS)
+	if not farm.sentinel_out:
+		return _end("A normal walk is quiet")
+	crew.moved(beside, 0.0, Walker.speed_for(true))
+	if farm.sentinel_out:
+		return _end("Running scares it")
+	farm.sentinel_out = true
+	if commands.execute(HOST, &"set_rover_lights", [true]) != "" or farm.sentinel_out:
+		return _end("The suit lamp scares it")
+	commands.execute(HOST, &"set_rover_lights", [false])
+	crew.moved(beside, 0.0, 0.0)
+	crew.stand(FRIEND, farm.TUNNEL_PAD)
+	farm.walk_tubes(FRIEND)
+	farm.sentinel_out = true
+	_stand(farm.SENTINEL_AT + Vector3.LEFT, FRIEND)
+	farm.watch_tube_walker(FRIEND)
+	if farm.sentinel_out:
+		return _end("A second walker got too close")
+	_stand(farm.TUNNEL_START.origin, FRIEND)
+	farm.sentinel_out = true
+	farm.hygrometer.error = 0.0
+	return _end(_edge(farm.SENTINEL_AT, &"catch_sentinel", [farm._species_number(farm.SENTINEL, "ideal_humidity_pct")]))
+
+
+func test_vent_spider_from_the_walkers_position() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	farm.lab_gates_kept.append(VentSpider.GATE)
+	farm.owned_standards[farm.get_sensor(farm.THERMOMETER_ID).calibrated_by] = 0
+	farm.get_sensor(farm.THERMOMETER_ID).error = 0.0
+	while farm.vent_spider_vent().is_empty():
+		GameClock.elapsed_days += 1.0
+	var vent: Dictionary = farm.vent_spider_vent()
+	while farm.vent_spider_minutes() == 0:
+		GameClock.elapsed_days += 1.0 / 1440.0
+	farm._move_rover_to(VentSpider.DEPTH, ZoneDepth.start_transform(), HOST)
+	return _end(_edge(vent.at, &"catch_vent_spider", [farm._species_number(VentSpider.SPECIES, "ideal_temp_c")]))
+
+
+func test_cool_hand_and_a_hot_step() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	farm.lab_xp = farm.xp_for_level(5)
+	for id: String in LavaHub.SPOTS:
+		farm.beacons_placed.append(id)
+	farm.quest_state.beacon_run = {"accepted": 1, "steps_done": ["place"], "base": {}, "shown": {}, "players": [HOST], "done": 1}
+	farm.update_quests()
+	farm._move_rover_to(1, ZoneDepth.start_transform(), HOST)
+	var vent: Dictionary = ZoneHazards.vents_for(0, ZONE, 1, 1)[0]
+	var grid: PackedStringArray = ZoneDepth.grid_for(1, 0, 1)
+	var at: Vector3 = TunnelRock.at_in(grid, vent.cell)
+	while ZoneHazards.is_hot(vent, GameClock.elapsed_days):
+		GameClock.elapsed_days += 1.0 / 1440.0
+	for dz: int in [-1, 0, 1, 0, -1]:
+		crew.moved(at + Vector3.BACK * TunnelRock.CELL_M * dz, 0.0, 4.0)
+	if farm.action_count(farm.COOL_PASS_COUNT, HOST) != 2 or farm.player_quest_state.get(HOST, {}).get("cool_hand", {}).get("done", -1) < 0:
+		return _end("Two clean walks finish Cool Hand")
+	while not ZoneHazards.is_hot(vent, GameClock.elapsed_days):
+		GameClock.elapsed_days += 1.0 / 1440.0
+	var stock: Array = [farm.crystal_ore, farm.rover_condition.duplicate(true), farm.rover_fuel.duplicate()]
+	crew.moved(at, 0.0, 4.0)
+	if commands.execute(HOST, &"enter_vent", [vent.id, 1]) != "" or not farm.zone_heat_trip:
+		return _end("Hot step sets trip heat")
+	var safe: Vector3 = farm.tunnel_actor(HOST)
+	if safe.distance_to(at) < 2.0 or not TunnelRock.holds_in(grid, safe) or stock != [farm.crystal_ore, farm.rover_condition, farm.rover_fuel]:
+		return _end("Step back to safety without damage")
+	return _end()
+
+
+func test_real_walking_scene_and_controller() -> String:
+	var saved: Dictionary = SaveGame.snapshot()
+	var tree: SceneTree = Engine.get_main_loop()
+	var paused: bool = GameClock.paused
+	var old: Array = [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+	GameClock.paused = true
+	GameClock.elapsed_days = 0.0
+	GameState.new_farm()
+	CoopWalkers.stand(HOST, GameState.TUNNEL_PAD)
+	var why: String = GameState.walk_tubes(HOST)
+	var problems: PackedStringArray = []
+	for depth: int in [0, 1, 3, 4]:
+		if depth != 0:
+			GameState._move_rover_to(depth, ZoneDepth.start_transform(), HOST)
+		ZoneDepth.follow(depth, GameState.world_seed, 1, ZONE)
+		var screen: Node = preload("res://scenes/basalt_tunnels.tscn").instantiate()
+		tree.root.add_child(screen)
+		await tree.physics_frame
+		await tree.physics_frame
+		if screen._rover.visible or screen._walkers._own == null or screen._walkers.camera.target != screen._walkers._own:
+			problems.append("Camera or visible tractor at depth %d" % depth)
+		var targets: Array = [[ZoneDepth.descent_position(depth), "_station_near", "hatch"]]
+		if depth == 0:
+			var pad := InputEventJoypadButton.new()
+			pad.button_index = JOY_BUTTON_DPAD_UP
+			pad.pressed = true
+			screen._unhandled_input(pad)
+			if not screen._lamp_on() or not screen._on_foot():
+				problems.append("D-pad should light the suit")
+			GameState.camps_open.append(ZONE)
+			targets.append([Camp.position(ZONE), "_camp_near", "camp"])
+		else:
+			var find: Dictionary = ZoneDepth.local_layout.finds[0]
+			targets.append([TunnelRock.at(find.cell), "_nearest_find", "find", find.id])
+			if depth == 1:
+				targets.append([TunnelRock.at(screen._vents[0].cell), "_sample_near", "vent_sample"])
+			if depth == 3:
+				targets.append([ZoneDepth.lift_position(3), "_station_near", "lift"])
+			if depth == 4:
+				targets.append([TunnelRock.at(ZoneDepth.local_layout.fall.beside), "_basalt_near", "basalt"])
+		for distance: float in [4.0, 4.01]:
+			var offset: Vector3 = Vector3.LEFT * distance
+			CoopWalkers.moved((GameState.TUNNEL_EXIT if depth == 0 else ZoneDepth.ascent_position()) + offset, 0.0, 0.0)
+			if screen._at_exit() != (distance == 4.0):
+				problems.append("Exit reach")
+			for target: Array in targets:
+				CoopWalkers.moved(target[0] + offset, 0.0, 0.0)
+				var near: Dictionary = screen.callv(target[1], [4.0] if target[1] == "_sample_near" else [])
+				var matches: bool = near.get("kind") == target[2] and (target.size() < 4 or near.id == target[3])
+				if matches != (distance == 4.0):
+					problems.append("%s at %s meters, got %s" % [target[1], distance, near])
+		screen.free()
+	ZoneDepth.set_local(old[0], old[1], old[2])
+	SaveGame.restore(saved)
+	GameClock.paused = paused
+	return why + " ".join(problems)

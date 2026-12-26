@@ -111,7 +111,7 @@ const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 const TUBE_ACTIONS: Array[StringName] = [
 	&"take_find", &"take_find_result", &"place_beacon", &"clear_loose_basalt",
 	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
-	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone",
+	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone", &"set_rover_lights",
 ]
 const WALK_ZONES: Array[String] = [ZoneDepth.ZONE]
 ## Getting out anywhere off the farm that is not a walkable zone at the rover's depth.
@@ -130,6 +130,7 @@ var out: Dictionary = {}
 var riding: Dictionary = {}
 ## A friend can drive a parked tractor until they step out. Ownership never changes.
 var borrowed: Dictionary = {}
+var suit_lamps: Dictionary = {}
 ## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
 ## Its own pose space: no farm ground checks, and a rover leaving the farm does not clear it.
 ## WALK and WALKERS carry the area id after the five movement values.
@@ -730,7 +731,15 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 		if not _is_guest() and speed_mps > 0.0:
 			_count_walk(farm.local_player_id, spot(entry["pose"]), at)
 		entry["pose"] = pose
+		if not _is_guest():
+			farm.watch_tube_walker(farm.local_player_id)
 		var wire_pose: Array = pose + [zone_tag(entry["zone"], entry["depth"])]
+		if _is_guest() and entry.zone == ZoneDepth.ZONE:
+			var crossing: Dictionary = entry.get_or_add("pass", {})
+			var cell: Vector2i = ZoneHazards.cell_of(at)
+			if crossing.get("last", cell) != cell:
+				crossing["from"] = crossing.last
+			crossing["last"] = cell
 		if _is_guest() and _is_due(wire_pose, now):
 			session.walk(wire_pose)
 		return
@@ -881,6 +890,7 @@ func _tractor_job_open() -> bool:
 
 func forget() -> void:
 	borrowed.clear()
+	suit_lamps.clear()
 	in_zone.clear()
 	on_moon.clear()
 	for player_id: String in in_area:
@@ -1389,6 +1399,7 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 		_count_walk(player_id, from, to, speed * maxf(0.0, (now - heard) / 1000.0) + WALK_SLACK_M)
 	_reach[player_id] = [left - distance, now]
 	entry["pose"] = said
+	farm.watch_tube_walker(player_id)
 
 
 ## Host: keeps the guest where it was (so everyone else sees it there), logs it
@@ -1439,7 +1450,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			if out.has(own) and mine_zone == null:
 				out[own] = mine
 			elif in_zone.has(own) and mine_zone != null and in_zone[own]["zone"] == mine_zone["zone"] and in_zone[own]["depth"] == mine_zone["depth"]:
-				in_zone[own]["pose"] = mine
+				in_zone[own] = mine_zone
 	elif asking or now - _own_changed_at <= GRACE_MS:
 		out.erase(own)
 		in_zone.erase(own)
@@ -1471,6 +1482,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 func _on_player_left(player_id: String) -> void:
 	borrowed.erase(player_id)
+	suit_lamps.erase(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
 	_hatch_pass.erase(player_id)

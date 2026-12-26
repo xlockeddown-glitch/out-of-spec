@@ -804,7 +804,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/orin/quests/two_sunsets_offer",
       "steps": [
-        { "id": "night", "text": "Survey the shaft over a night: park the rover at the Lava Tubes camp and go to bed there. A night there uses up one night's supplies, sold at the camp.",
+        { "id": "night", "text": "Spend a night at the Lava Tubes camp. A night there uses up one night's supplies, sold at the camp.",
           "check": "counter", "counter": "camp_night" }
       ],
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/two_sunsets_done" }
@@ -816,7 +816,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/orin/quests/cool_hand_offer",
       "steps": [
-        { "id": "pass", "text": "Drive the rover through a cool vent twice in the Lava Tubes, depths 1 to 3. If a hot vent catches the rover, drive it out of the Lava Tubes and send it in again (or wait for tomorrow) before you try again.",
+        { "id": "pass", "text": "Walk through a cool vent twice in the Lava Tubes, depths 1 to 3. If a hot vent catches anyone, start a new trip or try again tomorrow.",
           "check": "counter", "counter": "cool_vent_pass", "at_least": 2 }
       ],
       "rewards": { "xp_field_ops": 100, "phone": "npcs/orin/quests/cool_hand_done" }
@@ -1249,7 +1249,7 @@
       "steps": [
         { "id": "calibrate", "text": "Calibrate the hygrometer at the bench with the humidity generator.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "catch", "text": "The catch cup is in the tunnels. With lights off, move slowly so the Cobalt Sentinel doesn't bolt. Close the cup at the humidity the hygrometer reads.",
+        { "id": "catch", "text": "The catch cup is in the tunnels. Switch off your suit lamp and walk. Give the Cobalt Sentinel room or it will bolt. Close the cup at the humidity the hygrometer reads.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_sticky_catch_done" }

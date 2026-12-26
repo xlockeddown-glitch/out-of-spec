@@ -172,7 +172,10 @@ func test_on_foot_e_uses_the_walker_and_drive_keys_walk() -> String:
 	pad.rover_inside = false
 	CoopWalkers.moved(_walkers()._own.global_position, 0.0, 0.0)
 	var lights: bool = GameState.rover_lights
-	for key: Key in [KEY_G, KEY_H, KEY_L, KEY_R, KEY_SPACE]:
+	_key(KEY_L)
+	if not _scene.call("_lamp_on") or lights != GameState.rover_lights:
+		return _finish("L on foot switches only the suit lamp")
+	for key: Key in [KEY_G, KEY_H, KEY_R, KEY_SPACE]:
 		_hud()._log_lines.clear()
 		_key(key)
 		if not _said(CoopWalkers.REFUSAL) or lights != GameState.rover_lights:

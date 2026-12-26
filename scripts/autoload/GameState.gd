@@ -14665,6 +14665,13 @@ func sentinel_chance() -> float:
 
 
 func set_rover_lights(on: bool, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if rover_zone == TUNNELS_ZONE and _walkers().is_in_zone(who, TUNNELS_ZONE):
+		if tunnel_actor(who) == null:
+			return "Join the group first."
+		_walkers().suit_lamps[who] = on
+		watch_tube_walker(who)
+		return ""
 	if not rover_in_tunnels:
 		return "The rover is not in the tunnels."
 	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
@@ -15231,20 +15238,54 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth_of(player_id), day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, depth_of(player_id)))
 		var vent: Dictionary = ZoneHazards.vent_in(vents, vent_id)
 		var at: Variant = tunnel_actor(player_id)  # honours the told pose and the drive lease
+		if at != null and _walkers().is_in_zone(player_id) and ZoneHazards.cell_of(at) != vent.cell:
+			return "You are clear of that vent."
 		reason = ZoneHazards.reach_problem(TunnelRock.at_in(today["grid"], vent["cell"]), rover_zone, at != null, at if at != null else Vector3.ZERO)
 	if reason != "":
 		return reason
+	if _walkers().is_in_zone(player_id, TUNNELS_ZONE):
+		zone_heat_trip = true
+		step_back(player_id, ZoneHazards.vent_in(vents, vent_id), vents)
+		post_phone("VENT: A blast of hot air pushed %s back." % CoopUI.player_name(player_id, self))
+		return ""
 	if not zone_heat_trip:
 		zone_heat_trip = true
 		post_phone(VentSpider.WORDS["held"] if pack_wrapped else ZoneHazards.WORDS["struck"])
 	return ""
 
 
+## The cell we came from wins. A load or a late pose can leave us without one.
+func step_back(who: String, vent: Dictionary, vents: Array) -> void:
+	var entry: Dictionary = _walkers().in_zone[who]
+	var cell: Vector2i = vent.cell
+	var last: Vector2i = entry.get("pass", {}).get("from", cell)
+	var grid: PackedStringArray = ZoneDepth.grid_for(rover_depth, world_seed, GameClock.get_day_index())
+	for direction: Vector2i in [last - cell, Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+		if direction.length_squared() != 1 or not ZoneHazards.vent_at(vents, cell + direction).is_empty():
+			continue
+		var safe: Vector3 = TunnelRock.at_in(grid, cell + direction)
+		if TunnelRock.holds_in(grid, safe):
+			entry.pose = [safe.x, 0.0, safe.z, 0.0, 0.0]
+			return
+
+
+func watch_tube_walker(who: String) -> void:
+	if not _walkers().is_in_zone(who, TUNNELS_ZONE):
+		return
+	var at: Variant = tunnel_actor(who)
+	if at == null or rover_zone != TUNNELS_ZONE:
+		return
+	if rover_depth == 0:
+		watch_sentinel(TUNNEL_ROVER, at, _walkers().pose_of(who)[4], who)
+	else:
+		watch_vents(TUNNEL_ROVER, at, who, true)
+
+
 ## Host: the zone's rover is at `at`, driven by `player_id`. A vent it passes on the
 ## vent's cool half, with no blast on the trip so far, is counted for the driver
 ## (COOL_PASS_COUNT, no XP): Orin's Cool Hand. The host reads the poses it already has,
 ## so a guest sends nothing new and only the host's clock and rover decide.
-func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
+func watch_vents(rover_id: String, at: Vector3, player_id: String = "", walking: bool = false) -> void:
 	if FarmCommands.guest or rover_id != TUNNEL_ROVER:
 		return
 	if rover_zone != ZoneHazards.ZONE or not rover_depth in ZoneHazards.VENT_DEPTHS:
@@ -15253,16 +15294,17 @@ func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
 	_tell_vent_spider(at)
 	var day: int = GameClock.get_day_index()
 	var floor_key: String = "%d:%d:%d" % [world_seed, rover_depth, day]
-	if _vent_pass.get("floor", "") != floor_key:
+	var crossing: Dictionary = _walkers().in_zone[player_id].get_or_add("pass", {}) if walking else _vent_pass
+	if crossing.get("floor", "") != floor_key:
 		_vent_pass_vents = ZoneHazards.vents_for(world_seed, rover_zone, rover_depth, day)
-	if ZoneHazards.passed_cool(_vent_pass, floor_key, _vent_pass_vents, ZoneHazards.cell_of(at), GameClock.elapsed_days, zone_heat_trip, _player(player_id)):
+	if ZoneHazards.passed_cool(crossing, floor_key, _vent_pass_vents, ZoneHazards.cell_of(at), GameClock.elapsed_days, zone_heat_trip, _player(player_id)):
 		_count_quest_action(_player(player_id), COOL_PASS_COUNT)
 		update_quests([], false)
-	elif _vent_pass.get("spoiled", false):
+	elif crossing.get("spoiled", false):
 		# The host's clock saw heat in the vent (a guest's clock may differ a little): the
 		# phone, which every player hears, says so rather than leaving the pass silent.
-		_vent_pass["spoiled"] = false
-		post_phone(ZoneHazards.WORDS["spoiled"])
+		crossing["spoiled"] = false
+		post_phone("VENT: Too hot for a clean pass." if walking else ZoneHazards.WORDS["spoiled"])
 
 
 ## How many of today's vent samples nobody has taken yet.
@@ -15273,7 +15315,7 @@ func vent_samples_left() -> int:
 
 ## The rover's place and speed, from whoever drives it. Lit, fast or on top of it,
 ## it scares the Sentinel.
-func watch_sentinel(rover_id: String, at: Vector3, speed_mps: float) -> void:
+func watch_sentinel(rover_id: String, at: Vector3, speed_mps: float, walker: String = "") -> void:
 	if FarmCommands.guest or not sentinel_out or rover_id != TUNNEL_ROVER or rover_zone != TUNNELS_ZONE or rover_depth != 0:
 		return  # the Sentinel is in the hub; below, its coordinates mean nothing
 	var away: float = at.distance_to(SENTINEL_AT)
@@ -15282,8 +15324,15 @@ func watch_sentinel(rover_id: String, at: Vector3, speed_mps: float) -> void:
 	if not sentinel_sighted:
 		# Once per sighting, before it can bolt, so the rules come first.
 		sentinel_sighted = true
-		post_phone(SENTINEL_HINT)
-	if rover_lights:
+		post_phone("SENTINEL: Lamp off. Walk and give it room." if walker != "" else SENTINEL_HINT)
+	if walker != "":
+		if _walkers().suit_lamps.get(walker, false):
+			_scare_sentinel("It saw a suit lamp.")
+		elif absf(speed_mps) > Walker.SPEED_MPS + 0.01:
+			_scare_sentinel("It heard running feet.")
+		elif away < SENTINEL_CROWDED_M:
+			_scare_sentinel("Someone got too close.")
+	elif rover_lights:
 		_scare_sentinel("The rover's lights were on.")
 	elif absf(speed_mps) > SENTINEL_CALM_MPS:
 		_scare_sentinel("The rover came too fast.")
@@ -15316,7 +15365,10 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 	if _not_with_rover(player_id) or rover_depth != 0:
 		return "Nothing is in the cup's reach."
 	var at: Variant = tunnel_actor(player_id)  # honours the told pose: no save of this screen's rover over it
-	if at != null:
+	if _walkers().is_in_zone(player_id, TUNNELS_ZONE):
+		for who: String in _walkers().zone_poses(TUNNELS_ZONE, 0):
+			watch_tube_walker(who)
+	elif at != null:
 		watch_sentinel(TUNNEL_ROVER, at, 0.0)
 	if is_caught(SENTINEL) or at == null or not sentinel_in_reach(at as Vector3):
 		return "Nothing is in the cup's reach."

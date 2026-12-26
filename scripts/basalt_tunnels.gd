@@ -137,7 +137,7 @@ func _ready() -> void:
 	_rover.get_parent().add_child(PingMarkers.make(_zone_id(), _built_depth, _world_camera, _signaller))
 	_rover.get_parent().add_child(FarmSounds.build(_rover, true))
 	PlaceSounds.add_zone_air(_rover.get_parent(), _zone_id(), _built_depth)
-	_hud.set_lights(GameState.rover_lights)
+	_show_lights()
 	GameState.rover_lights_changed.connect(_show_lights)
 	var pause := PauseUI.new()
 	_hud.get_parent().add_child(pause)
@@ -212,7 +212,11 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_update_verb_prompt)
 	RenderingServer.frame_pre_draw.connect(_update_phone_speed)
 	_cup.closed.connect(_on_cup_closed)
-	if _rover.away_text() == "":
+	if GameState.trip_on_foot:
+		_hud.push_log("SUIT LAMP: press " + Controls.prompt(&"rover_lights") + " to switch it on or off.")
+		if not _below:
+			_build_beacon_map()
+	elif _rover.away_text() == "":
 		_hud.push_log("LIGHTS: press " + Controls.prompt(&"rover_lights") + " to turn them low or on.")
 	_say_if_away()
 	CoopWalkers.forgotten.connect(_on_walkers_forgotten)
@@ -438,7 +442,7 @@ func _watch_vents(rover_free: bool) -> void:
 		_near_vent = near_text
 		if near_text != "":
 			_hud.push_log(ZoneHazards.hint(ZoneHazards.vent_in(_vents, near_text), now))
-	if in_text != "" and (SceneSwitcher.is_busy() or _moving or not (CoopRovers.driver(GameState.TUNNEL_ROVER) in ["", GameState.local_player_id])):
+	if in_text != "" and (SceneSwitcher.is_busy() or _moving or not _on_foot() and not (CoopRovers.driver(GameState.TUNNEL_ROVER) in ["", GameState.local_player_id])):
 		in_text = ""  # swapping scenes, or somebody else drives: not this screen's to tell
 	if in_text != _in_vent:
 		_in_vent = in_text
@@ -456,7 +460,19 @@ func _enter_vent(vent_id: String) -> void:
 	if problem != "":
 		_hud.push_log("VENT: " + problem)  # on success the host's phone line says it
 		return
-	if not GameState.pack_wrapped:
+	if _on_foot():
+		var vent: Dictionary = ZoneHazards.vent_in(_vents, vent_id)
+		if FarmCommands.guest and _built_depth == GameState.rover_depth:
+			GameState.step_back(GameState.local_player_id, vent, _vents)
+		var at: Vector3 = TunnelRock.at(vent.cell)
+		for side: int in range(-1, 2):
+			var puff: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(0.23), at + Vector3.UP * 0.3, TunnelLook.flat_mat(Color("ffd4a3")))
+			_rover.get_parent().add_child(puff)
+			var tween: Tween = puff.create_tween()
+			tween.tween_property(puff, "position", at + Vector3(side * 0.7, 1.6, 0), 0.45)
+			tween.parallel().tween_property(puff, "scale", Vector3.ZERO, 0.45)
+			tween.tween_callback(puff.queue_free)
+	elif not GameState.pack_wrapped:
 		_tell_tip(&"heat")
 
 
@@ -482,7 +498,7 @@ func _exit_tree() -> void:
 
 ## Updates the phone's speed, battery and fuel rows (or clears them when the rover is away).
 func _update_phone_speed() -> void:
-	if _rover.away_text() != "":
+	if GameState.trip_on_foot or _rover.away_text() != "":
 		_hud.set_rover_away()
 	else:
 		_hud.set_speed(_rover.speed_mps())
@@ -563,6 +579,8 @@ func verb_target() -> Dictionary:
 
 
 func event_fuel_target() -> Dictionary:
+	if GameState.trip_on_foot:
+		return {}
 	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id)
 	if plan.is_empty():
 		return {}
@@ -620,6 +638,8 @@ func _hub_verb(target: Dictionary) -> String:
 ## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
 	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
+	if GameState.trip_on_foot:
+		return
 	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
@@ -666,11 +686,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_use_fuel_can(true)
 		return
+	if _on_foot() and event.is_action_pressed(&"rover_lights"):
+		get_viewport().set_input_as_handled()
+		_toggle_lights()
+		return
 	if _on_foot() and not GameState.trip_on_foot and (event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 		get_viewport().set_input_as_handled()
 		# The drive axes walk the player; the remaining rover controls are refused.
 		if not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
-			_hud.push_log(CoopWalkers.REFUSAL)
+			_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
 		return
 	if event.is_action_pressed(&"interact") and SceneSwitcher.is_busy():
 		get_viewport().set_input_as_handled()
@@ -916,6 +940,24 @@ func _use_spot(spot_id: String) -> void:
 
 
 ## A beacon was set down here, or a host's copy says so: show it.
+# A small plan of the hub. Draw it only when a spot changes.
+func _build_beacon_map() -> void:
+	var plan := Control.new()
+	plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plan.position = Vector2(18, 18)
+	plan.draw.connect(func() -> void:
+		var grid: PackedStringArray = TunnelRock.MAP
+		for y: int in grid.size():
+			for x: int in grid[y].length():
+				plan.draw_rect(Rect2(x * 4, y * 4, 4, 4), Color("17212ad0") if grid[y][x] == "#" else Color("586572e0"))
+		for id: String in LavaHub.SPOTS:
+			var point: Vector2 = Vector2(LavaHub.SPOTS[id]) * 4 + Vector2.ONE * 2
+			plan.draw_circle(point, 4, Color("ffd477") if id in GameState.beacons_placed else Color("25313b"))
+	)
+	GameState.beacons_changed.connect(plan.queue_redraw)
+	_hud.get_parent().add_child(plan)
+
+
 func _on_beacons_changed() -> void:
 	_props.show_placed(GameState.beacons_placed)
 
@@ -1245,7 +1287,7 @@ func _on_new_day(_day: int) -> void:
 
 
 func _can_catch() -> bool:
-	return (_rover.away_text() == "" and (_on_foot() or _rover.is_stopped() and not GameState.rover_lights)
+	return (_rover.away_text() == "" and (not _lamp_on() if _on_foot() else _rover.is_stopped() and not GameState.rover_lights)
 		and GameState.sentinel_in_reach(_actor_at()))
 
 
@@ -1267,14 +1309,25 @@ func _wrap_pack() -> void:
 		_hud.push_log("PACK: " + problem)
 
 
+func _lamp_on() -> bool:
+	return CoopWalkers.suit_lamps.get(GameState.local_player_id, false)
+
+
 func _show_lights() -> void:
-	_hud.set_lights(GameState.rover_lights)
+	_hud.set_lights(_lamp_on() if _on_foot() else GameState.rover_lights)
 
 
 func _toggle_lights() -> void:
-	var on: bool = not GameState.rover_lights
+	var walking: bool = _on_foot()
+	var on: bool = not (_lamp_on() if walking else GameState.rover_lights)
 	var problem: String = await FarmCommands.request(&"set_rover_lights", [on])
 	if is_inside_tree():
+		if walking:
+			if problem == "":
+				CoopWalkers.suit_lamps[GameState.local_player_id] = on
+				_show_lights()
+			_hud.push_log("SUIT LAMP: " + (problem if problem != "" else "on." if on else "off."))
+			return
 		_hud.push_log("LIGHTS: " + (problem if problem != "" else "on." if on else "low."))
 
 
@@ -1308,7 +1361,7 @@ func _on_drift_changed(drift_deg: float, band: int) -> void:
 
 func _on_zero_pressed() -> void:
 	if _on_foot():
-		_hud.push_log(CoopWalkers.REFUSAL)
+		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
 		return
 	if _rover.away_text() != "":
 		_say_if_away()
@@ -1330,7 +1383,7 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 
 func _on_slot_spool_pressed() -> void:
 	if _on_foot():
-		_hud.push_log(CoopWalkers.REFUSAL)
+		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
 		return
 	var replaced: bool = GameState.relay_slotted
 	if await FarmCommands.request(&"slot_spool_into_relay") and is_inside_tree():
@@ -1412,7 +1465,7 @@ func _refresh_jobs_hud() -> void:
 
 func _try_accept_job(index: int) -> void:
 	if _on_foot():
-		_hud.push_log(CoopWalkers.REFUSAL)
+		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
 		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index])
 	if is_inside_tree() and problem != "":
@@ -1421,7 +1474,7 @@ func _try_accept_job(index: int) -> void:
 
 func _go_to_dome() -> void:
 	if _on_foot():
-		_hud.push_log(CoopWalkers.REFUSAL)
+		_hud.push_log("Walk out through the hub first." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
 		return
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
