@@ -44,9 +44,11 @@ static func early_dew() -> bool:
 static func prune(record: Dictionary, day: int) -> Dictionary:
 	if record.get("day") != day - 1:
 		return PhobosDepth.prune(record, day)
+	if not record.get("ids") is Array:
+		return {}
 	var carried: Array[String] = []
-	for id: String in record.ids:
-		if id.begins_with("early_dew_"):
+	for id: Variant in record.ids:
+		if id is String and id.begins_with("early_dew_"):
 			carried.append(id.trim_prefix("early_"))
 	return {} if carried.is_empty() else {"day": day, "ids": carried}
 
@@ -104,7 +106,8 @@ static func current(world_seed: int) -> Dictionary:
 	return layout(world_seed, GameClock.get_day_index(), early_dew())
 
 
-# Check both days' sites so the same leaves can stay put across the turn.
+# Check both days' sites so the same leaves can stay put across the turn. The result shares the
+# cached homes and rows, which are read-only: duplicate(true) before changing anything.
 static func layout(world_seed: int, day: int, early: bool = false) -> Dictionary:
 	var ground := FarmBorders.open_ground(world_seed)
 	var morning: int = day + int(early)
@@ -127,6 +130,9 @@ static func layout(world_seed: int, day: int, early: bool = false) -> Dictionary
 		var start: int = occupied.size()
 		_scatter(world_seed, morning, "dew", side, ground, occupied, homes)
 		_pearls = occupied.slice(start)
+		for pearl: Dictionary in _pearls:
+			pearl.make_read_only()
+		_pearls.make_read_only()
 	var today: Dictionary = _sites[day]
 	return {"finds": today.finds + _pearls, "homes": today.homes}
 
@@ -142,6 +148,10 @@ static func _place(world_seed: int, day: int, ground: FarmBorders.Taken) -> Dict
 			homes = Meetings.place(world_seed, day, finds, ground)
 		side = _scatter(world_seed, day, kind, side, ground, finds, homes)
 	_place_trail(ZoneDepth.stream(world_seed, "trail", 0, day), ground, finds, homes)
+	for row: Dictionary in finds + homes:
+		row.make_read_only()
+	finds.make_read_only()
+	homes.make_read_only()
 	return {"finds": finds, "homes": homes}
 
 

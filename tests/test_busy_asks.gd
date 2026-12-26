@@ -288,9 +288,9 @@ func test_the_last_night_of_the_day_is_over_at_dawn() -> String:
 		farm.lab_xp = farm.xp_for_level(3)
 		var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
 		var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
-		# Hour, then what is left of: the wild visit, night rabbits, frost, pockets, pebbles.
+		# Hour, then what is left of: the wild visit, night rabbits, frost, pockets, pebbles (pockets leave the dew out in the last hour).
 		var rows: Array = [[12.0, 6, 2, 4, 20, 8], [dusk + 1.0, 6, 2, 4, 20, 8], [1.0, 6, 2, 4, 20, 8], [dawn - 0.1, 6, 2, 4, 20, 8],
-			[dawn + 0.1, 6, 0, 0, 23, 8], [5.0, 6, 0, 0, 23, 8], [5.9, 6, 0, 0, 23, 8]]
+			[dawn + 0.1, 6, 0, 0, 23, 8], [5.0, 6, 0, 0, 23, 8], [5.9, 6, 0, 0, 20, 8]]
 		for row: Array in rows:
 			_at_hour(3, row[0])
 			var got: Array[int] = [left(farm, WILD), left(farm, NIGHT), left(farm, FROST), left(farm, POCKETS), left(farm, PEBBLE)]

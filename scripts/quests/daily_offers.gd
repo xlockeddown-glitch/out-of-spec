@@ -152,6 +152,8 @@ static func end_pick() -> void:
 
 static func _layout(what: String, farm: Node, day: int) -> Array[Dictionary]:
 	var key: String = "%s/%d/%d" % [what, int(farm.world_seed), day]
+	if what == "forage":
+		key += "/%d" % Forage.dew_morning()
 	if _picking and _layouts.has(key):
 		return _layouts[key]
 	var made: Array[Dictionary]
@@ -197,15 +199,22 @@ static func meetings_left(farm: Node, kind: String, player_id: String) -> int:
 	return left
 
 
+## True until the last hour before the ask's end: the dew drying at 08:00 or the turn of the day.
+## Compared as elapsed days from the clock so an exact 07:00 or 05:00 cannot round across.
+static func _hour_left(day: int, drying: bool) -> bool:
+	var limit: float = GameClock.elapsed_at_hour(day, Forage.DRY_HOUR - 1.0) if drying else GameClock.elapsed_at_hour(day, GameClock.DAY_START_HOUR - 1.0)
+	return GameClock.elapsed_days <= limit
+
+
 ## Finds of a kind: frost cannot be picked up once the last night of the day is over.
 static func finds_lying(farm: Node, kind: String) -> int:
 	# Leave an hour to find the trail or two leaves before the ask expires.
 	var day: int = GameClock.get_day_index()
 	var morning: int = Forage.dew_morning()
-	if kind in ["heap", "dew"]:
-		var end: float = GameClock.elapsed_at_hour(day, Forage.DRY_HOUR) if kind == "dew" and morning == day else float(day)
-		if GameClock.elapsed_days + 1.0 / GameClock.HOURS_PER_DAY > end:
-			return 0
+	if kind in ["heap", "dew"] and not _hour_left(day, kind == "dew" and morning == day):
+		return 0
+	# Pockets counts dew only while the hour is there to pick it.
+	var dew_in_time: bool = kind != "" or _hour_left(day, morning == day)
 	var taken: Array[String] = farm.forage_taken_today()
 	var finds := _layout("forage", farm, day)
 	var next: String = Forage.next_track(farm, finds, taken)
@@ -216,7 +225,7 @@ static func finds_lying(farm: Node, kind: String) -> int:
 			continue
 		if (kind != "" and find.kind != kind) or (kind == "" and Forage.KINDS[find.kind].night):
 			continue
-		if find.kind == "dew" and morning < 0:
+		if find.kind == "dew" and (morning < 0 or not dew_in_time):
 			continue
 		# A named heap can still be reached. Pockets only counts the next step.
 		if kind != "heap" and find.id in Forage.TRAIL and find.id != next:

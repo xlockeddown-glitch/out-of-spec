@@ -325,7 +325,7 @@ func test_general_count_sees_only_the_next_step_and_remaining_papers() -> String
 			farm.shopping_lists.append(Forage.next_list(farm.world_seed, farm.shopping_lists))
 		for hour: float in [4.0, 4.5, 6.0, 7.99, 8.0]:
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(3, hour)
-			if DailyOffers.finds_lying(farm, "") != (22 if hour in [4.5, 6.0, 7.99] else 19):
+			if DailyOffers.finds_lying(farm, "") != (22 if hour in [4.5, 6.0] else 19):
 				return "Wrong count without papers at %s." % GameClock.format_now()
 		for id: String in Forage.TRAIL:
 			Ground.new()._stand(farm, ZoneDepth.find_in({"finds": finds}, id).at)
@@ -377,4 +377,47 @@ func _follow(world: World, farm: Node, view: ForageView) -> String:
 		await world._frames(3)
 		if view.left.has(spot):
 			return "E left %s in place." % id
+	return ""
+
+
+func test_the_last_hour_is_kept_for_every_count() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
+		var after: float = 1.0e-6
+		# Dew dries at 08:00 and the day turns at 06:00; the hour before each is kept back.
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 7.0)
+		var dew: int = DailyOffers.finds_lying(farm, "dew")
+		var pockets: int = DailyOffers.finds_lying(farm, "")
+		if dew != 3 or pockets != 23:
+			return "Wrong counts at exactly 07:00: %d, %d." % [dew, pockets]
+		GameClock.elapsed_days += after
+		if DailyOffers.finds_lying(farm, "dew") != 0 or DailyOffers.finds_lying(farm, "") != 20:
+			return "Counted dew just after 07:00."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 5.0)
+		if DailyOffers.finds_lying(farm, "heap") != 1:
+			return "No heap at exactly 05:00."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 5.0) + after
+		if DailyOffers.finds_lying(farm, "heap") != 0 or DailyOffers.finds_lying(farm, "dew") != 0:
+			return "Counted a heap or dew just after 05:00."
+		return "")
+
+
+func test_layout_by_the_early_dew_and_a_prune_of_bad_or_mixed_ids() -> String:
+	var plain := Forage.layout(3002290, 7)
+	var early := Forage.layout(3002290, 7, true)
+	for draw: Dictionary in [plain, early]:
+		var pearls: Array = draw.finds.filter(func(row: Dictionary) -> bool: return row.kind == "dew")
+		if pearls.size() != 3 or draw.finds.size() != plain.finds.size():
+			return "Wrong number of pearls."
+	if early.finds.slice(0, plain.finds.size() - 3) != plain.finds.slice(0, plain.finds.size() - 3):
+		return "Early dew moved the old finds."
+	var got: Dictionary = Forage.prune({"day": 3, "ids": ["stone_0", "print_0", "early_dew_0", "dew_1"]}, 4)
+	if got != {"day": 4, "ids": ["dew_0"]}:
+		return "Wrong carry across the turn: %s." % got
+	if not Forage.prune({"day": 3, "ids": ["early_dew_0"]}, 5).is_empty():
+		return "Kept a pick over a skipped day."
+	for bad: Dictionary in [{"day": 3}, {"day": 3, "ids": "early_dew_0"}, {"day": 3, "ids": null}]:
+		if not Forage.prune(bad, 4).is_empty():
+			return "Kept a malformed record %s." % bad
+	if Forage.prune({"day": 3, "ids": [7, null, "early_dew_2"]}, 4) != {"day": 4, "ids": ["dew_2"]}:
+		return "Dropped a good id beside a bad one."
 	return ""
