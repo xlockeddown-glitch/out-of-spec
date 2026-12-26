@@ -80,7 +80,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -254,6 +254,21 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 		if farm.owned_pets(str(player)).has(id):
 			return true
 	return false
+
+
+static func _lamps(book: Dictionary, player: String) -> Array[Dictionary]:
+	var total: int = book.get("total", 0)
+	var neat: int = book.get("players", {}).get(player, {}).get("neat", 0)
+	var rows: Array[Dictionary] = []
+	var next := "All up"
+	for step: int in GameState.Lamps.STEPS:
+		if total < step and next == "All up":
+			next = "Next at %d" % step
+		var words := "Mend %d in Hullabaloo." % step
+		if rows.is_empty():
+			words = "%s mended. %s. %s neat by you." % [SP811.integer(total), next, SP811.integer(neat)]
+		rows.append(_row("strand_%d" % step, total >= step, "String %d" % (rows.size() + 1), words, words))
+	return rows
 
 
 static func _lists(farm: Node) -> Array[Dictionary]:

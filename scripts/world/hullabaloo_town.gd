@@ -105,6 +105,7 @@ static func build(parent: Node3D) -> HullabalooTown:
 	town._junk(HullabalooHub.PLACES["Junk"])
 	town._billboards()
 	town._lamps()
+	town._lamp_box()
 	town._outside()
 	Footnotes.build(town)
 	HullabalooLand.build(town)
@@ -793,6 +794,81 @@ func _bulbs(parent: Node3D, middle: Vector3, size: Vector2, across: int) -> void
 			_ball(middle + Vector3(x, y * size.y, 0.06), Vector3.ONE * 0.24, MUSTARD, parent)
 
 
+
+# Follow the high flag runs. Lift the wire above the pennants, clear of the road.
+const Lamps := preload("res://scripts/world/lamp_strings.gd")
+var strands: Array[MeshInstance3D] = []
+var menders: Label3D
+
+func _lamp_box() -> void:
+	var crate := _group("LampCrate", Lamps.AT)
+	var size := Vector3(1.3, 0.78, 0.95)
+	ClaimPatch.solid(crate, size)
+	_box(Vector3.UP * 0.36, size - Vector3(0.08, 0.12, 0.08), WOOD, crate)
+	for y: float in [0.11, 0.7]:
+		_box(Vector3.UP * y, Vector3(size.x, 0.15, size.z), TEAL, crate)
+	for x: float in [-0.53, 0.53]:
+		_box(Vector3(x, 0.4, 0.44), Vector3(0.11, 0.72, 0.08), MUSTARD, crate)
+	_box(Vector3(0, 0.41, 0.45), Vector3(0.89, 0.28, 0.04), CREAM, crate)
+	_words("LAMPS", Vector3(0, 0.41, 0.48), 20, INK, crate)
+	var kit := MoonKit.new(GROUND)
+	var prev := Vector3.ZERO
+	for i: int in 23:
+		var t := TAU * i / 11.0
+		var p := Vector3(0.48 * sin(t), 0.89 + 0.105 * cos(t * 3.5), 0.34 * sin(2 * t + t / 4))
+		if i > 0:
+			kit.rod(prev, p, 0.038, INK, 3)
+		if i % 4 == 0:
+			_bulb(kit, p, i, false)
+		prev = p
+	_add(kit.finish(), Vector3.ZERO, INK, crate).material_override = null
+	for deg: float in [190.0, 340.0, 222.0]:
+		var side := Vector2.from_angle(deg_to_rad(deg)) * 1.25
+		_strand(spot_in(side, 5.45), _lamp_top(deg) + Vector3.UP * 0.36)
+	for pair: Array in RIB_LINES:
+		_strand(_rib_tip(pair[0]), _rib_tip(pair[1]))
+	var point := _rib_tip(76).lerp(_rib_tip(100), 0.5) + Vector3(0, -0.98, 0.15)
+	var tag := _box(point, Vector3(3.65, 1.08, 0.07), CREAM, strands.back())
+	menders = _words("", Vector3.BACK * 0.05, 22, INK, tag)
+	GameState.lamps_changed.connect(_hang)
+	GameState.farm_loaded.connect(_hang)
+	_hang()
+
+func _bulb(kit: MoonKit, p: Vector3, i: int, lit: bool) -> void:
+	var colour: Color = [MAGENTA, MUSTARD, GLOW, CREAM, ORANGE][i % 5]
+	kit.frustum(p + Vector3.DOWN * 0.1, 0.066, 0.055, 0.12, INK, 5)
+	kit.lathe(p, PackedVector2Array([Vector2(0, -0.39), Vector2(0.13, -0.31),
+		Vector2(0.14, -0.19), Vector2(0.06, -0.09)]), colour, [], 5, 1.35 if lit else 0.0)
+
+func _strand(a: Vector3, b: Vector3) -> void:
+	var kit := MoonKit.new(GROUND)
+	var prev := a
+	for i: int in range(1, 9):
+		var t := i / 8.0
+		var p := a.lerp(b, t) + Vector3.DOWN * 1.3 * t * (1.0 - t)
+		kit.rod(prev, p, 0.028, INK, 3)
+		if i < 8:
+			_bulb(kit, p, i + strands.size(), true)
+		prev = p
+	var part := MeshInstance3D.new()
+	part.mesh = kit.finish()
+	add_child(part)
+	strands.append(part)
+
+func _hang() -> void:
+	var book := GameState.lamp_strings
+	for i: int in strands.size():
+		strands[i].visible = book.get("total", 0) >= Lamps.STEPS[i]
+	if strands.back().visible:
+		var ids: Array = book.players.keys()
+		ids.sort_custom(func(a: String, b: String) -> bool:
+			return book.players[a].count > book.players[b].count if book.players[a].count != book.players[b].count else a < b)
+		var names: Array[String] = []
+		for id: String in ids.slice(0, 3):
+			names.append(CoopUI.player_name(id))
+		menders.text = "\n".join(names)
+
+
 func _lamps() -> void:
 	var found: Dictionary = model("wall")
 	if not found.is_empty():
@@ -895,6 +971,7 @@ static func _keep_off() -> Array[Vector3]:
 	for at: Vector2 in [HullabalooHub.FIZZ_AT, HullabalooHub.OTTO_AT, HullabalooHub.PRU_AT, HullabalooHub.ARRIVE_FLAT, HullabalooHub.BUNTING_AT,
 			HullabalooHub.READ_AT["FieldHouse"], HullabalooHub.READ_AT["Bench"], BigLoud.near_mark(), BigLoud.far_mark()]:
 		add.call(at, 0.9)
+	add.call(Lamps.AT, 0.86)
 	add.call(CONSOLE_AT, 1.3)
 	add.call(NOTICES_AT, 1.3)
 	add.call(ReturnsMountain.SHELF_AT, 1.4)
