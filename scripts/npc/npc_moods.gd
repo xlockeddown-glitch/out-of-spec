@@ -577,16 +577,19 @@ static func _apply_trigger(farm: Node, character: Dictionary, row: Dictionary, k
 	if int(own["fired"].get(key, -1)) == day:
 		return changed
 	own["fired"][key] = day
+	add_friendship(own, int(row["friendship"]), day)
+	return true
+
+
+static func add_friendship(own: Dictionary, delta: int, day: int) -> void:
 	if int(own["day"]) != day:
 		own["day"] = day
 		own["gained"] = 0
-	var delta: int = int(row["friendship"])
 	if delta > 0:
 		delta = mini(delta, MAX_GAIN - int(own["gained"]))
 	var before: int = int(own["friendship"])
 	own["friendship"] = clampi(before + delta, 0, 100)
 	own["gained"] = int(own["gained"]) + maxi(0, int(own["friendship"]) - before)
-	return true
 
 
 ## Record each memory kind at most once per day. Newest entries are last.
@@ -718,9 +721,19 @@ static func bonds_problem(raw: Variant) -> String:
 			if npc_id not in IDS:
 				return "npc_bonds has unknown character '%s'" % str(npc_id)
 			var own: Variant = raw[who][npc_id]
-			var issue: String = _fields(own, ["friendship", "day", "gained", "fired", "memory", "offer", "declined"])
+			var issue: String = _fields(own, ["friendship", "day", "gained", "fired", "memory", "offer", "declined"], ["shown"])
 			if issue != "":
 				return "npc_bonds/%s/%s: %s" % [who, npc_id, issue]
+			var shown: Variant = own.get("shown", {})
+			if not shown is Dictionary or shown.size() > ShowAndTell.MAX_SHOWN or not _stamps(shown):
+				return "npc_bonds/%s/%s has invalid shown history" % [who, npc_id]
+			var days: Dictionary = {}
+			for key: String in shown:
+				var day: int = int(shown[key])
+				# Shape only: a key the data no longer has must not cost anyone their save.
+				if not ShowAndTell.key_shaped(key) or days.has(day):
+					return "npc_bonds/%s/%s has a malformed shown entry or repeated day" % [who, npc_id]
+				days[day] = true
 			if not _whole(own["friendship"], 0, 100) or not _whole(own["day"], -1, 2147483647) or not _whole(own["gained"], 0, MAX_GAIN):
 				return "npc_bonds/%s/%s has invalid friendship, day or gained" % [who, npc_id]
 			if not _stamps(own["fired"]) or not _stamps(own["declined"]):

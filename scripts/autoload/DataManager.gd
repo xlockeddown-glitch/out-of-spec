@@ -20,6 +20,7 @@ signal table_failed(table: StringName, reason: String)
 
 ## Table name -> res:// path.
 const DATA_FILES: Dictionary = {
+	&"show_and_tell": "res://data/show_and_tell.json",
 	&"character_bram": "res://data/character_bram.json",
 	&"character_lin": "res://data/character_lin.json",
 	&"character_kestrel": "res://data/character_kestrel.json",
@@ -246,6 +247,10 @@ func reload_all() -> bool:
 		var records: Array = character["quests"]
 		_section_index(&"quests", "quests").merge(_index_records("quests/" + npc_id, records, RECORD_SECTIONS[&"quests"]["quests"]))
 		_raw[&"quests"]["quests"].append_array(records)
+	ShowAndTell.catalog = ShowAndTell.static_catalog()
+	var show_issue: String = ShowAndTell.problem(get_raw(ShowAndTell.TABLE))
+	if show_issue != "":
+		all_ok = _fail(ShowAndTell.TABLE, show_issue)
 	is_loaded = true
 	data_loaded.emit(all_ok)
 	return all_ok

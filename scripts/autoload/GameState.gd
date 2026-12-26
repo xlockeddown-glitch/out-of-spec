@@ -5097,6 +5097,31 @@ func _answer_mood_quest(quest_id: String, player_id: String, accept: bool) -> St
 	return NpcMoods.answer_offer(self, quest_id, _player(player_id), accept)
 
 
+## Each entry keeps just its last day, even when shown again.
+func npc_show(npc_id: String, key: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can record notebook visits."
+	var who: String = _player(player_id)
+	if who == "" or who == MANAGER_ID or robots.has(who):
+		return "Only players can show their notebooks."
+	var problem: String = npc_reach_problem(npc_id, who)
+	if problem != "":
+		return problem
+	if ShowAndTell.shown_today(NpcMoods.bond(self, npc_id, who)):
+		return "You've already shown them something today."
+	if not ShowAndTell.entries(self, who).has(key):
+		return "That isn't in your notebook."
+	var own: Dictionary = NpcMoods.bond(self, npc_id, who, true)
+	var shown: Dictionary = own.get_or_add("shown", {})
+	var first: bool = not shown.has(key)
+	shown[key] = GameClock.get_day_index()
+	if first:
+		NpcMoods.add_friendship(own, 1, GameClock.get_day_index())
+		_award_xp("show_npc", who)
+	npc_moods_changed.emit()
+	return ""
+
+
 ## Host: one gift a day to a character: a crop from the farm's bin, or a dish from the giver's
 ## own hands. No id is both, so looking `item_id` up tells which. "" or why not.
 func npc_gift(npc_id: String, item_id: String, player_id: String = "") -> String:
