@@ -295,3 +295,70 @@ func test_closing_the_hatch_screen_ends_the_shift() -> String:
 		CoopWalkers.out.assign(before)
 		GameState._last_shift.erase(who)
 		return problem)
+
+
+# The dark eye voxels are on the face of all three meshes. Read the actual
+# vertices so a reversed import cannot agree with a hard-coded test axis.
+func _eyes(node: Node3D) -> Vector3:
+	for child: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (child as MeshInstance3D).mesh
+		for i: int in mesh.get_surface_count():
+			var material := mesh.surface_get_material(i) as StandardMaterial3D
+			if material == null or material.resource_name != "303447":
+				continue
+			var vertices: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var bounds := AABB(vertices[0], Vector3.ZERO)
+			for vertex: Vector3 in vertices:
+				bounds = bounds.expand(vertex)
+			# The eye pair can sit half a voxel off center. The face is normal to its row.
+			var eyes: Vector3 = bounds.get_center()
+			return Vector3(0, 0, eyes.z).normalized()
+	return Vector3.ZERO
+
+
+func test_animals_walk_face_first_in_eight_directions() -> String:
+	var old: Dictionary = CoopWalkers.out.duplicate(true)
+	var days: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 10.0)
+	CoopWalkers.out[GameState.local_player_id] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	var wild := WildAnimals.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(wild)
+	var problem: String = _walk_animals(wild)
+	wild.free()
+	CoopWalkers.out.assign(old)
+	GameClock.elapsed_days = days
+	return problem
+
+
+func _walk_animals(wild: WildAnimals) -> String:
+	const DT: float = 1.0 / 480.0
+	for id: String in GameState.animal_group_ids():
+		var group: Dictionary = wild._groups[id]
+		var entry: Dictionary = group.animals[0]
+		var node: Node3D = entry.node
+		var face: Vector3 = _eyes(node)
+		if face == Vector3.ZERO:
+			return "Cannot locate the eyes of %s." % id
+		for i: int in 8:
+			var direction := Vector2.from_angle(i * TAU / 8)
+			node.position = group.spot_pos
+			var start: Vector3 = node.position
+			entry.target = Vector2(start.x, start.z) + direction
+			node.rotation.y = atan2(direction.x, direction.y)
+			var yaw: float = node.rotation.y
+			for frame: int in 150:
+				wild._process(DT)
+				if absf(angle_difference(yaw, node.rotation.y)) > 0.12:
+					return "%s snapped on frame %d." % [id, frame]
+				yaw = node.rotation.y
+			var travel: Vector3 = node.position - start
+			travel.y = 0
+			if (node.basis * face).dot(travel.normalized()) < 0.999:
+				return "%s faced %s moving %s in direction %d (eyes %s)." % [id, node.basis * face, travel, i, face]
+			entry.target = Vector2(node.position.x, node.position.z)
+			entry.pause_s = 1.0
+			for frame: int in 10:
+				wild._process(DT)
+			if node.rotation.y != yaw:
+				return "%s spun at rest." % id
+	return ""
