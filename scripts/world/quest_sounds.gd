@@ -81,9 +81,10 @@ func _repeat(sound: StringName, count: int = 1) -> void:
 		if _waiting.is_empty() and not _sounds._wanted.has(sound):
 			_sounds.ask(sound)
 		else:
+			if _waiting.is_empty():
+				_delay = 0.16
+				set_process(true)
 			_waiting.append(sound)
-			_delay = 0.16
-			set_process(true)
 
 
 func _process(delta: float) -> void:
