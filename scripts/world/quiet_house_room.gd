@@ -98,6 +98,7 @@ func build(scene: WalkAreaScene) -> void:
 	_logbook(_spot("log") + Vector3(0.6, 0, 0.55))
 	_door(scene.area.cell_to_world(scene.area.hatch_cell))
 	_after()
+	DailyDialProp.put(_lounge, "quiet_warm")
 	_lamps()
 	_into = _shelter
 	_build_shelter()

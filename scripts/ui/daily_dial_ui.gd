@@ -1,8 +1,8 @@
 class_name DailyDialUI
 extends CanvasLayer
 
-const D := DailyDials
-const PAPER := Color("#fff0cc")
+const D := preload("res://scripts/quest/daily_dials.gd")
+const PAPER := Color("#fff0ce")
 const INK := Color("#49303a")
 const RED := Color("#c84332")
 var dial: Dictionary
@@ -109,7 +109,7 @@ func _choose(index: int) -> void:
 	if reply is Dictionary and reply.ok:
 		_finish(reply.line)
 	else:
-		note.text = reply.line if reply is Dictionary else str(reply)
+		note.text = reply.get("line", reply.get("reason", "")) if reply is Dictionary else str(reply)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
@@ -123,7 +123,7 @@ func _input(event: InputEvent) -> void:
 			return
 		_held[event.axis] = int(signf(event.axis_value))
 	var focus: Control = get_viewport().gui_get_focus_owner()
-	var stops: Array[Button] = []
+	var stops: Array[Control] = []
 	if not written:
 		stops.append_array(buttons)
 	stops.append(_close)
@@ -160,8 +160,7 @@ func _draw_face() -> void:
 	face.draw_circle(center, 12, ScopeTheme.GOLD, true, -1, true)
 	_text(Vector2(76, 450), D.line("book"), 23)
 	face.draw_style_box(ScopeTheme.box(Color("#ebd1a1"), PAPER, 0, 24), Rect2(144, 410, 287, 80))
-	for i: int in 7:
-		var when: int = day - 6 + i
-		if when >= 1 and (i < 6 or written):
-			var tick: int = D.reading(GameState.world_seed, dial, when)
-			face.draw_circle(Vector2(167 + i * 40, 479 - 58.0 * tick / last), 9, RED if i == 6 else INK, true, -1, true)
+	var strip: Array[int] = D.book(GameState.world_seed, dial, day, written)
+	for i: int in strip.size():
+		if strip[i] >= 0:
+			face.draw_circle(Vector2(167 + i * 40, 479 - 58.0 * strip[i] / last), 9, RED if i == 6 else INK, true, -1, true)

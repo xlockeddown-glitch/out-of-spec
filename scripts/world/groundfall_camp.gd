@@ -154,6 +154,7 @@ static func build() -> GroundfallCamp:
 	root._label = TunnelLook.label("", ClaimPatch.ground(POD_AT) + Vector3.UP * 4.2, LavaHubProps.CYAN)
 	root._called.add_child(root._label)
 	root._build_yard()
+	DailyDialProp.put(root._called, "camp_glass")
 	root._tray = _piece(root._after, "PeaTray", PeasQuest.CLOTH, FACE_VIEW_DEG)
 	RoundKit.node(root._tray, "DampCloth", "pea_cloth", _cloth)
 	RoundKit.node(root._tray, "Ten", "ten_peas", _ten)

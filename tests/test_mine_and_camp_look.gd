@@ -392,6 +392,11 @@ func test_the_way_under_the_arch_is_as_wide_and_high_as_before() -> String:
 func test_the_budgets_hold() -> String:
 	var problems: Array[String] = []
 	var camp: GroundfallCamp = GroundfallCamp.build()
+	var dial: Node = camp.get_node("Called/DailyDial")
+	var glass: Vector2i = _cost(dial)
+	if glass.x != 1 or glass.y > 1100:
+		problems.append("The daily glass costs %s." % glass)
+	dial.free()
 	var props := Vector2i.ZERO
 	for prop_name: String in CAMP_QUEST_PROPS:
 		var prop: Node = camp.find_child(prop_name, true, false)

@@ -31,13 +31,22 @@ static func reading(world: int, dial: Dictionary, day: int) -> int:
 	var parity: int = day & 1
 	return first + parity + 2 * ZoneDepth.draw(ZoneDepth.stream(world, dial.id, 0, day), 0, spread + 1 - parity)
 
+# Empty slots precede day one, and the pencil fills today's last slot.
+static func book(world: int, dial: Dictionary, day: int, written: bool) -> Array[int]:
+	var strip: Array[int] = []
+	for when: int in range(day - 6, day + 1):
+		strip.append(reading(world, dial, when) if when >= 1 and (when < day or written) else -1)
+	return strip
+
 static func choices(world: int, dial: Dictionary, day: int) -> Array[int]:
 	var right: int = reading(world, dial, day)
 	var roll: int = ZoneDepth.stream(world, dial.id, 1, day)
 	var near: int = right + (1 if roll & 1 else -1)
 	var by: int = DIVISION if roll & 2 else -DIVISION
-	var far: int = right + by if right + by in range(last(dial) + 1) else right - by
-	var out: Array[int] = [near, far] if roll & 4 else [far, near]
+	var far: int = right + by if 0 <= right + by and right + by <= last(dial) else right - by
+	var out: Array[int] = [near, far]
+	if roll & 4:
+		out.reverse()
 	out.insert(ZoneDepth.draw(roll, 1, 3), right)
 	return out
 
