@@ -3,6 +3,7 @@ extends Node
 ## Holds no gameplay rules of its own. Dispatches and audits come from
 ## GameState's phone log, so they survive scene swaps.
 
+const LookAround: GDScript = preload("res://scripts/world/look_around.gd")
 const CuteProps := preload("res://scripts/world/cute_props.gd")
 
 ## Phone-log lines replayed into the HUD when the farm loads.
@@ -99,6 +100,7 @@ var _other_rovers: Dictionary = {}
 @onready var _hover_hint: Label = %HoverHint
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
+var _scenery: LookAround = LookAround.new()
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
 var _setup_prompt: VerbPrompt
@@ -457,6 +459,7 @@ func _ready() -> void:
 	env.name = "EnvDressing"
 	$WorldView/WorldViewport/World.add_child(env)
 	OuterFill.install($WorldView/WorldViewport/World)
+	_scenery.install($WorldView/WorldViewport/World)
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
@@ -712,6 +715,7 @@ func _setup_hint_and_prompt() -> void:
 	_bram_bay.verb = VERB_TRADE
 	_notice_pad.verb = VERB_NOTICE
 	_verb_prompt = VerbPrompt.new()
+	_verb_prompt.gui_input.connect(_click_scenery_prompt)
 	_verb_prompt.floor_px = HINT_CLEAR_PX
 	_verb_prompt.label_camera = _world_camera
 	_hover_hint.get_parent().add_child(_verb_prompt)
@@ -1072,13 +1076,15 @@ func verb_target() -> Dictionary:
 				return scope
 			if not kite.is_empty():
 				return kite
-		if last.is_empty() and find.is_empty():
+			if not find.is_empty():
+				return find
 			var nail: Dictionary = _nails.target() if _nails != null else {}
 			if not nail.is_empty():
 				return nail
-			if _gnats != null:
-				return _gnats.target()
-		return find if last.is_empty() and not find.is_empty() else last
+			var gnats: Dictionary = _gnats.target() if _gnats != null else {}
+			# The scenery comes last: a look never hides something to do.
+			return gnats if not gnats.is_empty() else _scenery_target()
+		return last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
@@ -1149,6 +1155,32 @@ func _prop_target() -> Dictionary:
 	if best == null:
 		return {}
 	return {"at": best.global_position, "verb": best.verb if best.verb != "" else VERB_LOOK, "action": &"interact", "prop": best, "away_m": best_m}
+
+
+func _scenery_target() -> Dictionary:
+	if _build_on or _on_errand() or not is_inside_tree() or VerbPrompt.screen_held(get_tree()):
+		return {}
+	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if not at.is_finite():
+		return {}
+	var point: Dictionary = _scenery.nearest(at, PROP_REACH_M)
+	if point.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(point.at), "verb": VERB_LOOK, "action": &"interact", "scenery": point}
+
+
+func _click_scenery_prompt(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_look_around()
+
+
+func _look_around() -> bool:
+	var target: Dictionary = verb_target()
+	if target.has("scenery"):
+		_show_inspect(_scenery.inspect(target.scenery, _npc_view))
+		return true
+	# Don't give the on-foot refusal on a quick second press.
+	return target.is_empty() and _scenery.quiet(ClaimCase.foot_of(GameState, GameState.local_player_id))
 
 
 ## Whether a rover this walker could get into is less than `away_m` from them.
@@ -2184,6 +2216,7 @@ func _update_verb_prompt() -> void:
 	if not NpcRounds.has(person):
 		person = ""
 	_say_prompt(person, Time.get_ticks_msec())
+	_verb_prompt.mouse_filter = Control.MOUSE_FILTER_STOP if verb.has("scenery") else Control.MOUSE_FILTER_IGNORE
 	_point_verb(_verb_prompt, {} if verb.get("verb", "") == VERB_LOOK and _on_errand() else verb, Vector2.ZERO)
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id) if fuel_prompts_shown() else {}
 	_point_verb(_fuel_prompt, event_fuel_target() if fuel_prompts_shown() else {}, Vector2(0.0, 40.0))
@@ -3560,6 +3593,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			var lens := StarPicturesUI.new()
 			lens.sky_closed.connect(_hud.push_log)
 			add_child(lens)
+	elif event.is_action_pressed(&"interact") and CoopWalkers.on_foot() and _look_around():
+		get_viewport().set_input_as_handled()
 	elif CoopWalkers.away_from_own_rover():
 		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.

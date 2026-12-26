@@ -16,6 +16,8 @@ var _st: SurfaceTool = UmbraCamp._begin()
 var _root := Node3D.new()
 var _hull: SurfaceTool = UmbraCamp._begin()
 var _solid: bool = false
+## Keep the feet where the stonework is made. Some of them move with the seed.
+var _feet: Array[Rect2] = []
 
 
 static func _ground(p: Vector3) -> float:
@@ -28,6 +30,8 @@ static func _at(p: Vector2) -> Vector3:
 
 func _finish(title: String, pad: Vector3 = Vector3.ZERO) -> Node3D:
 	_root.name = title
+	_root.set_meta(&"road_feet", _feet)
+	_root.add_to_group(&"road_landmarks")
 	_root.position = -pad
 	if _solid:
 		var body := StaticBody3D.new()
@@ -118,6 +122,7 @@ func _ledge_row(start: Vector2, long: float, deep: float, height: float, first: 
 ## Two or three beds of rock, each set back from the one below and pushed a
 ## little to one side, so a row reads as a broken shelf and not as a wall.
 func _ledge(at: Vector2, half: Vector2, height: float, phase: float) -> void:
+	_feet.append(LandmarkDressing.footprint(at, half))
 	var beds: int = 3 if height > 1.0 else 2
 	var tops: Array[float] = [0.40, 0.72, 1.0]
 	if beds == 2:
@@ -204,6 +209,7 @@ func _upright(foot: Vector3, head: Vector3, radius: float, color: Color) -> void
 func _posts(pad: Vector3, colors: Array[Color]) -> void:
 	for side: float in [-1.0, 1.0]:
 		var at: Vector3 = _at(Vector2(pad.x + side * 2.4, pad.z))
+		_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), Vector2.ONE * 0.35))
 		var low: PackedVector3Array = _ring(at, Vector2.ONE * 0.32, -0.05, 10)
 		var heights: Array[float] = [0.12, 0.24, 0.94, 1.02, 1.24, 1.36, 1.44]
 		var radii: Array[float] = [0.35, 0.29, 0.25, 0.31, 0.30, 0.25, 0.14]
@@ -262,6 +268,7 @@ const CANYON: Array[Color] = [Color("#a25145"), Color("#ffc082"), Color("#dc7955
 ## Both walls of the slot swing the same way at the same height, as if one flood
 ## had cut them, and every bed lies at one level right across the gap.
 func _butte(at: Vector3, radius: Vector2, height: float, phase: float) -> void:
+	_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), radius))
 	at.y = _ground(at)
 	var low: PackedVector3Array = _ring(at, radius * 0.97, -0.07, 16, 0.66)
 	var tops: Array[float] = [0.62, 1.02, 1.60, 1.95, 2.62, 3.02, 3.62, 4.05]
@@ -298,6 +305,7 @@ func _butte(at: Vector3, radius: Vector2, height: float, phase: float) -> void:
 
 
 func _lookout(at: Vector3) -> void:
+	_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), Vector2(1.18, 0.32)))
 	var rail: Vector3 = at + Vector3.UP * 0.94
 	for x: float in [-1.04, 0.08, 1.04]:
 		var foot: Vector3 = at + RIGHT * x
@@ -390,6 +398,7 @@ static func olympus() -> Node3D:
 ## A round, low cone under a skin of cooled flows. Each flow has its own length and
 ## ends in a fat toe, and three of them still show a warm crack.
 func _shield(at: Vector3) -> void:
+	_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), Vector2.ONE * 1.68))
 	var sizes: Array[float] = [1.0, 0.99, 0.93, 0.85, 0.76, 0.67, 0.58, 0.50, 0.43, 0.375, 0.33, 0.27, 0.225]
 	var levels: Array[float] = [-0.07, 0.15, 0.30, 0.43, 0.58, 0.76, 0.97, 1.20, 1.43, 1.62, 1.70, 1.66, 1.48]
 	var toes: Array[float] = [0.96, 0.74, 0.90, 0.66, 1.0, 0.80, 0.70, 0.94, 0.78]
@@ -453,6 +462,7 @@ func _shield(at: Vector3) -> void:
 
 
 func _cairn(at: Vector3) -> void:
+	_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), Vector2.ONE * 0.68))
 	var tones: Array[Color] = [Color("#706173"), Color("#aa8677"), Color("#776779"), Color("#dab492")]
 	var low: PackedVector3Array = _ring(at, Vector2(0.58, 0.46), -0.07, 10)
 	for stone: int in 4:
@@ -515,6 +525,7 @@ static func _markers() -> Node3D:
 
 
 func _pole(at: Vector3) -> void:
+	_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), Vector2.ONE * 0.12))
 	var low: PackedVector3Array = _ring(at, Vector2.ONE * 0.083, -0.055, 8)
 	for i: int in 7:
 		var next: PackedVector3Array = _ring(at, Vector2.ONE * (0.083 if i < 6 else 0.12), 0.22 * (i + 1), 8)
@@ -575,6 +586,7 @@ func _ice(rock: Vector2) -> void:
 
 ## Six sides, a soft belly and a melted tip, with every other face a shade lighter.
 func _spire(at: Vector3, lean: Vector3, width: float, height: float, turn: int) -> void:
+	_feet.append(LandmarkDressing.footprint(Vector2(at.x, at.z), Vector2.ONE * width))
 	var levels: Array[float] = [0.0, 0.10, 0.45, 0.78, 0.89, 0.96, 1.0]
 	var sizes: Array[float] = [0.94, 1.0, 0.98, 0.90, 0.68, 0.40, 0.17]
 	var colors: Array[Color] = [PolarLook.ICE_DEEP_BLUE, Color("#6cc6ec"), Color("#9be2f4"),
@@ -610,6 +622,7 @@ func _spire(at: Vector3, lean: Vector3, width: float, height: float, turn: int) 
 func _sled(ice: Vector3, width: float, way: Vector3, size: float) -> void:
 	var across: Vector3 = way.cross(Vector3.UP).normalized()
 	var foot: Vector3 = ice + way * (width + 0.72 * size)
+	_feet.append(LandmarkDressing.footprint(Vector2(foot.x, foot.z), Vector2.ONE * 0.31 * size))
 	var shoulder: Vector3 = ice + way * (width + 0.24)
 	var half: Vector3 = across * 0.31 * size
 	var tall: float = 1.62 * size
