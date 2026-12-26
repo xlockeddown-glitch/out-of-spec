@@ -279,6 +279,9 @@ func _rise(seconds: float) -> void:
 
 
 func _stop_motion() -> void:
+	for track: PathTrack in _tracks.values():
+		if track.is_processing():
+			track.stop()
 	if _arrival != null:
 		_arrival.kill()
 		_arrival = null
@@ -612,6 +615,8 @@ func _add_ring(parent: Control) -> Panel:
 
 ## The display font has no check mark. Leave it clear of the cost in the top right.
 class HeldMark extends Control:
+	var ink: Color = ScopeTheme.GLASS_DEEP
+
 	func _init() -> void:
 		name = &"HeldMark"
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -623,7 +628,7 @@ class HeldMark extends Control:
 
 	func _draw() -> void:
 		var points := PackedVector2Array([Vector2(2, 9), Vector2(8, 15), Vector2(18, 3)])
-		draw_polyline(points, ScopeTheme.GLASS_DEEP, 4, true)
+		draw_polyline(points, ink, 4, true)
 
 
 ## A branch ends at each key's centre. The short lead-in belongs to the first step.
@@ -636,6 +641,13 @@ class PathTrack extends Control:
 	var ends := PackedVector2Array()
 	var count: int = 0
 	var pulse: float = 0.0
+	var moving: int = -1
+	var progress: float = 0.0
+	var card: PanelContainer
+	var mark: HeldMark
+	var stitches: Array[Vector2] = []
+	var outline: StyleBoxFlat
+	var solid: StyleBoxFlat
 
 	func _init(data: Dictionary) -> void:
 		path = data
@@ -646,7 +658,13 @@ class PathTrack extends Control:
 		pin.custom_minimum_size = Vector2(24, 28)
 		pin.draw.connect(_draw_pin)
 		stitch = ScopeTheme.box(thread, thread.lightened(0.55), 1, 2, 0)
+		solid = stitch.duplicate() as StyleBoxFlat
 		stitch.draw_center = false
+		outline = stitch.duplicate() as StyleBoxFlat
+		for y: int in path.shape.size():
+			for x: int in path.shape[y].length():
+				if path.shape[y][x] == "1":
+					stitches.append(Vector2(x, y) * 7)
 		visibility_changed.connect(stop)
 		stop()
 
@@ -665,10 +683,16 @@ class PathTrack extends Control:
 
 	func _draw_pin() -> void:
 		var origin := (pin.size - Vector2(3, path.shape.size()) * 7) * 0.5
-		for y: int in path.shape.size():
-			for x: int in path.shape[y].length():
-				if path.shape[y][x] == "1":
-					pin.draw_style_box(stitch, Rect2(origin + Vector2(x, y) * 7, Vector2(6, 6)))
+		var sewing: bool = moving == keys.size() - 1 and moving >= 0
+		var sewn: int = roundi(stitches.size() * smoothstep(0.4, 0.85, progress))
+		for i: int in stitches.size():
+			var box: StyleBoxFlat = (solid if i < sewn else outline) if sewing else stitch
+			pin.draw_style_box(box, Rect2(origin + stitches[i], Vector2(6, 6)))
+		if sewing and pulse > 0 and progress > 0.7:
+			var tip := Vector2(pin.size.x, 3)
+			var ray: float = 5 * sin(PI * (progress - 0.7) / 0.3)
+			for axis: Vector2 in [Vector2.RIGHT, Vector2.UP]:
+				pin.draw_line(tip - axis * ray, tip + axis * ray, thread, 2)
 
 	func segment_color(index: int) -> Color:
 		return thread if index < count else ScopeTheme.GLASS_LINE.lerp(thread, 0.24)
@@ -685,30 +709,61 @@ class PathTrack extends Control:
 		for i: int in ends.size():
 			var end: Vector2 = ends[i]
 			var ink: Color = segment_color(i)
-			draw_line(start, end, ink, 4)
+			if i == moving:
+				var spot := start.lerp(end, smoothstep(0.0, 0.48, progress))
+				draw_line(start, spot, thread, 4)
+				draw_line(spot, end, segment_color(count), 4)
+				ink = thread if progress >= 0.48 else segment_color(count)
+				if pulse > 0 and progress < 0.48:
+					draw_circle(spot, 5, ScopeTheme.INK, true, -1, true)
+			else:
+				draw_line(start, end, ink, 4)
 			draw_line(end, end + Vector2(0, 13), ink, 4)
 			draw_circle(end, 5, ink, true, -1, true)
-			if pulse > 0 and i == count - 1:
-				var spot := end.lerp(start, pulse)
-				draw_circle(spot, 8, Color(thread, 0.4), true, -1, true)
-				draw_circle(spot, 4, ScopeTheme.INK, true, -1, true)
 			start = end + Vector2(4, 0)
 
-	func flash() -> void:
-		pulse = 1.0
+	func flash(reverse: bool = false) -> void:
+		moving = count if reverse else count - 1
+		progress = 1.0 if reverse else 0.0
+		pulse = 1.0 - progress
+		if reverse:
+			# The real mark is already off. Lift its imprint from the dark face.
+			mark = HeldMark.new()
+			mark.ink = ScopeTheme.INK
+			keys[moving].add_child(mark)
+		else:
+			mark = keys[moving].get_node("HeldMark") as HeldMark
+		mark.pivot_offset = Vector2(10, 10)
 		set_process(true)
+		_process(0.0)
 
 	func stop() -> void:
+		if moving >= 0:
+			card.scale = Vector2.ONE
+			mark.scale = Vector2.ONE
+			mark.modulate.a = 1.0
+			if moving == count:
+				mark.free()
+			moving = -1
+			pin.queue_redraw()
 		pulse = 0.0
 		set_process(false)
 		queue_redraw()
 
 	func _process(delta: float) -> void:
-		pulse -= delta / 0.28
-		if pulse <= 0 or GameSettings.reduced_effects():
+		var reverse: bool = moving == count
+		progress += -delta / 0.18 if reverse else delta / 0.36
+		if moving < 0 or (progress <= 0 if reverse else progress >= 1) or GameSettings.reduced_effects():
 			stop()
-		else:
-			queue_redraw()
+			return
+		pulse = 0.0 if reverse else 1.0 - progress
+		var pop: float = sin(PI * smoothstep(0.32, 0.92, progress))
+		card.pivot_offset = card.size * 0.5
+		card.scale = Vector2.ONE * (1.0 + pop * (-0.008 if reverse else 0.008))
+		mark.modulate.a = smoothstep(0.32, 0.5, progress)
+		mark.scale = Vector2.ONE * (1.0 + 0.45 * (1.0 - smoothstep(0.4, 0.68, progress)))
+		pin.queue_redraw()
+		queue_redraw()
 
 
 func _build_paths() -> void:
@@ -719,6 +774,7 @@ func _build_paths() -> void:
 		var card := FieldPanel.card(column)
 		_path_cards.append(card.get_parent() as PanelContainer)
 		var track := PathTrack.new(path)
+		track.card = _path_cards.back()
 		_tracks[path.name] = track
 		var face := _striped_face(track.thread)
 		face.bg_color = ScopeTheme.GLASS_DEEP.lerp(track.thread, 0.09)
@@ -824,11 +880,6 @@ func _choose() -> void:
 	if not is_inside_tree() or _book != book:
 		return
 	_pending = false
-	if not held and answer == "" and visit == _visit and who == GameState.local_player_id \
-			and id in GameState.skill_picks.get(who, []) and not GameSettings.reduced_effects():
-		var track: PathTrack = _tracks[SkillPaths.path_for(id).name]
-		track.update_steps(GameState.skill_picks[who])
-		track.flash()
 	if _picked == id:
 		_hint.text = answer
 	_refresh_action()
@@ -836,4 +887,8 @@ func _choose() -> void:
 		# Focus moved on while waiting: say which step the refusal is about.
 		var path: Dictionary = SkillPaths.path_for(id)
 		_hint.text = "%s, step %d: %s" % [path.name, path.steps.find(id) + 1, answer]
-	_changed = true
+	if visible:
+		_refresh()
+	if visible and answer == "" and visit == _visit and who == GameState.local_player_id \
+			and (id in GameState.skill_picks.get(who, [])) != held and not GameSettings.reduced_effects():
+		_tracks[SkillPaths.path_for(id).name].flash(held)
