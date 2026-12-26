@@ -38,7 +38,7 @@ const TAB_COLOURS: Array[Color] = [
 ## The sticker beside each section's lines.
 const STICKERS: Dictionary[StringName, Array] = {
 	Notebook.FISH: [&"fish"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
-	Notebook.ANIMALS: [&"paw", &"heart"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"weight", &"heart", &"weight"], Notebook.STORY: [&"frame"],
+	Notebook.ANIMALS: [&"paw", &"heart", &"lamp"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"weight", &"heart", &"weight"], Notebook.STORY: [&"frame"],
 	Notebook.BLOCKS: [&"block"],
 }
 const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 22.0, NotebookPaper.LINE - 4.0)

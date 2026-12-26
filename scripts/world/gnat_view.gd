@@ -1,0 +1,292 @@
+extends Node3D
+
+const G: GDScript = preload("res://scripts/world/glow_gnats.gd")
+const BARK := Color("#99535a")
+const GOLD := Color("#ffb546")
+const CREAM := Color("#fffac0")
+const COLOURS: Array[Color] = [Color("#fcff78"), Color("#64ffcc"), Color("#ff98ce")]
+const TIPS: Array[Vector3] = [Vector3(-1.18, 2.4, 0), Vector3(1.14, 2.7, 0),
+	Vector3(-0.81, 3.5, -0.3), Vector3(0.85, 3.8, -0.2), Vector3(0, 4.45, 0)]
+const RELEASE: int = -3
+const CLOSED: String = "The night ended. The jar is back."
+signal line(text: String)
+var walkers: FarmWalkers
+var tree := MeshInstance3D.new()
+var sign := ZoomLabel.new()
+var names := ZoomLabel.new()
+var halo := MeshInstance3D.new()
+var jars: Dictionary[String, MeshInstance3D] = {}
+var flies: Array[MeshInstance3D] = []
+var spots: Array[Vector2] = []
+var day: int = -1
+var pending: int = 0
+var asking: bool = false
+var clock: float = 0.0
+var hum := AudioStreamPlayer.new()
+var chime := AudioStreamPlayer.new()
+var _held: int = 0
+var _paid: int = 0
+var _reduced: bool = false
+var _time: Array[float] = [0, 0, 0, 0, 0]
+var _from: Array[Vector3] = []
+var _kinds: Array[int] = []
+
+func _ready() -> void:
+	name = "GlowGnats"
+	tree.name = "Tree"
+	add_child(tree)
+	tree.position = Vector3(G.TREE.x, 0, G.TREE.y)
+	tree.rotation.y = PI / 4
+	var body := StaticBody3D.new()
+	body.name = "Shelf"
+	tree.add_child(body)
+	var solid := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.35, 1.4, 0.74)
+	solid.shape = box
+	solid.position.y = 0.7
+	body.add_child(solid)
+	for label: ZoomLabel in [sign, names]:
+		label.font_size = 44
+		label.pixel_size = 0.012
+		ZoomLabel.dress(label, CREAM)
+		label.add_to_group(ZoomLabel.GROUP)
+		tree.add_child(label)
+	sign.position.y = 5.45
+	sign.text = "GLOW GNATS"
+	names.position = Vector3(2.7, 1.45, 0)
+	halo.mesh = RoundKit.made("gnat_halo", func(kit: RoundKit) -> void:
+		kit.ball(Vector3.ONE * 1.15, CREAM, Vector3.ZERO, Vector3.ZERO, 8))
+	halo.material_override = _clear(0.19)
+	for i: int in 5:
+		var fly := MeshInstance3D.new()
+		add_child(fly)
+		fly.rotation_degrees = Vector3(-32, 45, 0)
+		fly.add_child(halo if i == 0 else halo.duplicate())
+		flies.append(fly)
+		_from.append(Vector3.ZERO)
+		_kinds.append(0)
+	add_child(hum)
+	add_child(chime)
+	hum.stream = PlaceSounds.AIRS[&"hum"]
+	hum.pitch_scale = 1.8
+	chime.stream = preload("res://assets/sounds/cave_chime.wav")
+	chime.volume_db = -18
+	chime.pitch_scale = 1.6
+	for changed: Signal in [GameState.gnats_changed, GameState.structures_changed, GameState.crops_changed,
+			GameState.terrain_changed, GameState.stone_changed, GameState.world_seed_changed]:
+		changed.connect(refresh)
+	GameState.farm_loaded.connect(_load)
+	_load()
+
+func _load() -> void:
+	pending = 0
+	day = -1
+	refresh()
+
+func refresh() -> void:
+	var who: String = GameState.local_player_id
+	var today: int = GameClock.get_day_index() if GameState.forage_night() else -1
+	var jar: Dictionary = GameState.gnat_jars.get(who, {})
+	var held: int = jar.mask if jar.get("day") == today else 0
+	var paid: int = G.done(GameState, who, today)
+	spots.clear()
+	if today >= 0:
+		spots = G.spots(GameState, today)
+	_reduced = GameSettings.reduced_effects()
+	for i: int in flies.size():
+		var bit: int = 1 << i
+		var caught: bool = held & bit and not (_held & bit)
+		var home: bool = paid & bit and not (_paid & bit)
+		if today != day or _reduced:
+			_time[i] = 0
+		elif caught or home:
+			_from[i] = jars[who].position if home and jars.has(who) else flies[i].position
+			_time[i] = 0.45
+		if caught and today == day:
+			chime.play()
+			line.emit(G.KINDS[_kinds[i]])
+		if i < spots.size() and not ((paid | held) & bit):
+			_kinds[i] = G.next_kind(GameState, who, i)
+		flies[i].mesh = fly_mesh(_kinds[i], _reduced and not (paid & bit))
+		flies[i].visible = i < spots.size() and not (held & bit)
+	day = today
+	_held = held
+	_paid = paid
+	var stage: int = G.stage(GameState.gnat_total)
+	tree.mesh = _glass(RoundKit.made("gnat_tree%d" % stage, _tree.bind(stage)))
+	names.visible = stage == 5
+	if names.visible:
+		var leaders: Array = GameState.gnat_books.keys()
+		leaders.sort_custom(func(a: String, b: String) -> bool: return GameState.gnat_books[a].total > GameState.gnat_books[b].total)
+		var board: PackedStringArray = []
+		for id: String in leaders.slice(0, 3):
+			board.append(Loadout.clean_name(CoopUI.player_name(id)))
+		names.text = "\n".join(board)
+
+func target() -> Dictionary:
+	var who: String = GameState.local_player_id
+	if RoverController.input_blocked or PlaytestNotes.is_typing() or not G.outside(GameState, who):
+		return {}
+	var at: Vector2 = ClaimCase.foot_of(GameState, who)
+	var has_jar: bool = GameState.gnat_jars.get(who, {}).get("day") == day
+	if at.distance_to(G.TREE) <= G.SHELF:
+		var slot: int = RELEASE if pending or _held else (G.RETURN if has_jar else G.TAKE)
+		var verb: String = {RELEASE: "Let them go", G.TAKE: "Take a jar", G.RETURN: "Put the jar back"}[slot]
+		return {"gnat": slot, "verb": verb if day >= 0 else "They come out after dark.", "at": tree.position, "action": &"interact"}
+	if has_jar and not pending:
+		for i: int in spots.size():
+			if not ((_held | _paid) & (1 << i)) and at.distance_to(spots[i]) <= G.REACH:
+				return {"gnat": i, "verb": "Catch the gnat", "at": flies[i].position, "action": &"interact"}
+	return {}
+
+func use(slot: int) -> void:
+	if asking or day < 0 or target().get("gnat") != slot:
+		return
+	asking = true
+	var sent: int = day
+	var mask: int = pending if pending else _held
+	var result: String
+	if slot == RELEASE:
+		pending = mask
+		result = await FarmCommands.request(&"let_gnats_go", [sent, mask])
+		result = reply(sent, mask, result)
+	else:
+		result = await FarmCommands.request(&"gnat_jar", [sent, slot])
+	asking = false
+	if result != "":
+		line.emit(result)
+
+func reply(sent: int, mask: int, result: String) -> String:
+	pending = 0
+	var closed: bool = sent != GameClock.get_day_index() or not GameState.forage_night()
+	if result in ["", G.ALREADY] or (G.done(GameState, GameState.local_player_id, sent) & mask) == mask:
+		return "Saved before the night ended." if closed else "Safe in the tree."
+	if result in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
+		if closed:
+			return "The night ended without an answer. Check your notebook."
+		pending = mask
+		return "No answer yet. Try again."
+	return G.REFUSED
+
+func _process(delta: float) -> void:
+	clock += delta
+	if day != (GameClock.get_day_index() if GameState.forage_night() else -1) or _reduced != GameSettings.reduced_effects():
+		if day >= 0 and (not GameState.forage_night() or day != GameClock.get_day_index()):
+			line.emit("The night ended. Check your notebook." if pending else CLOSED)
+			if not asking:
+				pending = 0
+		refresh()
+	for who: String in jars.keys():
+		if GameState.gnat_jars.get(who, {}).get("day") != day or not G.outside(GameState, who):
+			jars[who].queue_free()
+			jars.erase(who)
+	if day < 0:
+		hum.stop()
+		return
+	for who: String in GameState.gnat_jars:
+		if GameState.gnat_jars[who].day != day or not G.outside(GameState, who):
+			continue
+		var person: Node3D = walkers.pet_target(who)
+		var model: WalkerModel = person.model if person is Walker else person as WalkerModel
+		if model == null:
+			continue
+		if not jars.has(who):
+			jars[who] = MeshInstance3D.new()
+			add_child(jars[who])
+			jars[who].rotation.y = PI / 4
+		jars[who].mesh = jar_mesh(G.count(GameState.gnat_jars[who].mask))
+		jars[who].position = model._hands[1].global_position + Vector3(0.14, -0.33, 0.14)
+	var ear: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	var distance: float = 6
+	for i: int in spots.size():
+		var p: Vector2 = spots[i]
+		var fly: MeshInstance3D = flies[i]
+		var bit: int = 1 << i
+		_time[i] = maxf(0, _time[i] - delta)
+		fly.visible = not (_held & bit) or _time[i] > 0
+		if not fly.visible:
+			continue
+		var phase: float = clock + i * 1.7
+		var end := Vector3(p.x, Terrain.height(p, GameState.dug) + 1.15, p.y)
+		var scale_m: float = 1
+		if _paid & bit:
+			end = tree.to_global(TIPS[i] + Vector3(0, -0.3, 0.35))
+			scale_m = 0.64
+		elif _held & bit:
+			end = jars[GameState.local_player_id].position + Vector3.UP * 0.22 if jars.has(GameState.local_player_id) else _from[i]
+			scale_m = _time[i] * 2
+		else:
+			distance = minf(distance, ear.distance_to(p))
+			if not _reduced:
+				end += Vector3(cos(phase), sin(phase * 1.3), 0) * 0.32
+				var beat: float = fmod(phase, 3.6)
+				if beat < (1 + _kinds[i] % 4) * 0.5:
+					scale_m += 0.42 * sin(beat * TAU)
+		var t: float = _time[i] / 0.45
+		fly.position = end.lerp(_from[i], t) + Vector3.UP * sin(t * PI) * 0.65
+		fly.scale = Vector3.ONE * scale_m
+	hum.volume_linear = (6 - distance) * 0.009
+	if distance < 6 and not hum.playing:
+		hum.play()
+	elif distance >= 6:
+		hum.stop()
+
+static func _clear(alpha: float) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = RoundKit._material(RoundKit.GLOW).duplicate()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1, 1, 1, alpha)
+	return mat
+
+static func _glass(mesh: ArrayMesh) -> ArrayMesh:
+	if mesh.surface_get_material(1) == RoundKit._material(RoundKit.GLASS):
+		mesh.surface_set_material(1, _clear(0.36))
+	return mesh
+
+static func _jar(kit: RoundKit, n: int) -> void:
+	kit.lathe([Vector2.ZERO, Vector2(0.19, 0), Vector2(0.23, 0.06), Vector2(0.23, 0.4),
+		Vector2(0.15, 0.47)], [Color("#8eefff")], Vector3.ZERO, Vector3.ZERO, 8, RoundKit.GLASS)
+	kit.can(0.19, 0.19, 0.06, CREAM, Vector3.UP * 0.46, Vector3.ZERO, 8, 0)
+	kit.can(0.13, 0.16, 0.1, GOLD, Vector3.UP * 0.52, Vector3.ZERO, 8, 0)
+	for i: int in n:
+		kit.ball(Vector3.ONE * 0.102, CREAM, Vector3((i % 3 - 1) * 0.13, 0.14 + (i / 3) * 0.17, 0.09), Vector3.ZERO, 4, RoundKit.GLOW)
+
+static func jar_mesh(n: int) -> ArrayMesh:
+	return _glass(RoundKit.made("gnat_jar%d" % n, _jar.bind(n)))
+
+static func _tree(kit: RoundKit, stage: int) -> void:
+	kit.tube([Vector3.ZERO, Vector3(-0.14, 1, 0), Vector3(0.22, 1.65, 0), Vector3(-0.13, 2.6, 0),
+		Vector3(0.16, 3.3, 0), TIPS[4]], 0.32, BARK, 9, 0.25)
+	for i: int in 5:
+		var tip: Vector3 = TIPS[i]
+		var foot := Vector3(0, tip.y - 0.8, 0)
+		kit.tube([foot, tip + Vector3.DOWN * 0.4, tip], 0.16, BARK, 6, 0.52)
+		kit.ball(Vector3.ONE * 0.19, BARK, tip, Vector3.ZERO, 6)
+		if i < stage:
+			for j: int in [-1, 0, 1]:
+				kit.ball(Vector3.ONE * (0.53 if j == 0 else 0.37), COLOURS[i % 3],
+					tip + Vector3(j * 0.35, 0.18 - abs(j) * 0.2, 0.05), Vector3.ZERO, 7, RoundKit.GLOW)
+	kit.ball(Vector3(1.53, 0.23, 0.84), BARK, Vector3(0, 0.79, 0.14), Vector3.ZERO, 10)
+	for side: int in [-1, 1]:
+		kit.frame = RoundKit.pose(Vector3(side * 0.35, 0.88, 0.24))
+		_jar(kit, 0)
+
+static func fly_mesh(id: int, still: bool) -> ArrayMesh:
+	return RoundKit.made("glow_%d_%s" % [id, still], func(kit: RoundKit) -> void:
+		kit.ball(Vector3.ONE * 0.44, COLOURS[id / 4], Vector3.ZERO, Vector3.ZERO, 8, RoundKit.GLOW)
+		for side: int in [-1, 1]:
+			kit.ball(Vector3(0.17, 0.39, 0.11), CREAM, Vector3(side * 0.19, 0.2, 0), Vector3(0, 0, -38 * side), 6, RoundKit.GLOW)
+		if still:
+			for j: int in 1 + id % 4:
+				kit.ball(Vector3.ONE * 0.14, CREAM, Vector3(0.2 * (j - (id % 4) * 0.5), 0.59, 0), Vector3.ZERO, 5, RoundKit.GLOW))
+
+# Use the camera ray so neither the dome nor another prop can be clicked through.
+func clicked(camera: Camera3D, pixel: Vector2, slot: int) -> bool:
+	var at: Vector3 = tree.position + Vector3.UP if slot < 0 else flies[slot].position
+	var origin: Vector3 = camera.project_ray_origin(pixel)
+	var ray: Vector3 = camera.project_ray_normal(pixel)
+	var end: Vector3 = origin + ray * ray.dot(at - origin)
+	if end.distance_to(at) > (0.95 if slot < 0 else 0.72):
+		return false
+	var hit := camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin, end))
+	return hit.is_empty() or hit.collider == tree.get_node("Shelf")

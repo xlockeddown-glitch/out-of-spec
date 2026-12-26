@@ -177,6 +177,8 @@ var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
 const KiteView: GDScript = preload("res://scripts/world/kite_view.gd")
 const KiteUI: GDScript = preload("res://scripts/ui/kite_ui.gd")
+const GnatView: GDScript = preload("res://scripts/world/gnat_view.gd")
+var _gnats: GnatView
 var _kites: KiteView
 var _forage: ForageView
 var _meetings: MeetingsView
@@ -561,6 +563,10 @@ func _ready() -> void:
 	_kites.walkers = _walkers
 	$WorldView/WorldViewport/World.add_child(_kites)
 	_kites.rack.input_event.connect(_rack_click)
+	_gnats = GnatView.new()
+	_gnats.walkers = _walkers
+	_gnats.line.connect(_hud.push_log)
+	$WorldView/WorldViewport/World.add_child(_gnats)
 	_umbra_sun_card.pings = PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target)
 	$WorldView/WorldViewport/World.add_child(_umbra_sun_card.pings)
 	_umbra_sun_card.process_priority = 1  # After this frame's arrows.
@@ -1036,6 +1042,8 @@ func verb_target() -> Dictionary:
 				return scope
 			if not kite.is_empty():
 				return kite
+			if find.is_empty() and _gnats != null:
+				return _gnats.target()
 		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
@@ -3286,6 +3294,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if edges != null:
 				edges.visible = not _rover.ground.is_showing_biomes()
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not QuestsUI.other_panel_open(get_tree()):
+		var aimed: Dictionary = verb_target()
+		if aimed.has("gnat") and _gnats.clicked(_world_camera, event.position - _world_view.position, aimed.gnat):
+			get_viewport().set_input_as_handled()
+			_gnats.use(aimed.gnat)
+			return
 	var away: bool = _rover.away_text() != ""
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
@@ -3477,6 +3491,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot at a placed prop: the same as clicking it.
 		get_viewport().set_input_as_handled()
 		(verb_target()["prop"] as Inspectable).activate()
+	elif event.is_action_pressed(&"interact") and verb_target().has("gnat") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_gnats.use(verb_target().gnat)
 	elif event.is_action_pressed(&"interact") and verb_target().has("kite"):
 		get_viewport().set_input_as_handled()
 		_fly_kite()

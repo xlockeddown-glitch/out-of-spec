@@ -107,7 +107,7 @@ func test_take_reach_and_all_returns() -> String:
 						farm.walkers_node._go_in(ME)
 						if farm.gnat_jar(7, 0, ME) == "":
 							return "Caught from the rover."
-					"inside": farm.walkers_node.in_area[ME] = {"area": ColonyRuin.ID}
+					"inside": farm.walkers_node.in_area[ME] = {"area": ColonyRuin.ID, "pose": [0.0, 0.0, 0.0, 0.0, 0.0]}
 					"away": farm.player_places[ME] = [ZonePresence.DOME, 0]
 					"bed": CoopBeds.in_bed.append(ME)
 					"dawn": _night(7, 5)

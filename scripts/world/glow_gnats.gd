@@ -69,11 +69,12 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 	var layout := Forage.layout(farm.world_seed, day)
 	var picks: Array[Vector2] = []
 	var roll: int = ZoneDepth.stream(farm.world_seed, "glow", 0, day)
-	const CELLS: int = Forage.WIDTH * Forage.WIDTH
+	const CELLS: int = 116 * 116
 	for slot: int in 5:
 		var start: int = ZoneDepth.draw(roll, slot, CELLS)
 		for attempt: int in CELLS:
-			var at := Forage._candidate((start + attempt * 1931) % CELLS, 0, false)
+			var index: int = (start + attempt * 1931) % CELLS
+			var at := Vector2(index % 116 * 2 - 115, index / 116 * 2 - 115)
 			if Terrain.cell_at(at) not in walk or not Forage._free(at, ground, layout.finds, layout.homes):
 				continue
 			if farm.forage_covered(at) or DrawnPaths.on_drawn_path(at, 1) or at.distance_to(TREE) < 6:
