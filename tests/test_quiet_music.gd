@@ -291,6 +291,14 @@ func test_music_waits_after_the_slider_leaves_zero() -> String:
 			QuietMusic.advance(30, FARM, "", 12, false)
 			if not QuietMusic.playing:
 				return "The tune never came back."
+		QuietMusic.reset()
+		QuietMusic.advance(29, FARM, "", 12, false)
+		GameSettings.set_music_volume(0.0)
+		QuietMusic.advance(5, FARM, "", 12, false)
+		GameSettings.set_music_volume(0.8)
+		QuietMusic.advance(2, FARM, "", 12, false)
+		if QuietMusic.playing or QuietMusic.wait < 27.0:
+			return "One second of wait was left over from before zero."
 		return "")
 
 

@@ -124,7 +124,10 @@ func advance(delta: float, path: String, area: String, hour: float, listening: b
 		wait = maxf(wait, ARRIVAL_S)
 		_track = wanted
 		_place = here
-	if yields or GameSettings.music_volume() <= 0.0:
+	if GameSettings.music_volume() <= 0.0:
+		wait = maxf(ARRIVAL_S, wait - delta)
+		return
+	if yields:
 		# A long rest runs down to the arrival wait and is held there; a shorter wait is held as it is.
 		wait = maxf(minf(wait, ARRIVAL_S), wait - delta)
 		return

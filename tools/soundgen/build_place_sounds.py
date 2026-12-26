@@ -157,7 +157,10 @@ def door():
 
 
 LOOPS = [rumble, timber, ice, wind, draught, snow, suit, hum]
-SOUNDS = LOOPS + [thump, take, shuttle, lever, door]
+SOUNDS = LOOPS + [thump, take, shuttle]
+# These keep the noise seeds they were first made with.
+LATER = [lever, door]
 
 if __name__ == "__main__":
     kit.write(SOUNDS, LOOPS, "place", 4500)
+    kit.write(LATER, [], "place", 4512)
