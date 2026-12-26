@@ -185,14 +185,94 @@ func test_raised_star_and_unbroken_lip() -> String:
 		for i: int in 144:
 			var p := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 144) * 4.1
 			var hit := surface.intersect_segment(p + Vector3.UP, p)
-			if hit.is_empty() or hit.position.y <= 0.04:
+			if hit.is_empty() or hit.position.y <= 0.0315:
 				return "A gap in the rolled lip at %s." % p
 			low = minf(low, hit.position.y)
 			high = maxf(high, hit.position.y)
-			# The trails come in from the west and the south.
-			if (i == 72 or i == 108) and hit.position.y > 0.08:
-				return "The lip blocks a trail at %s: %.3f m." % [p, hit.position.y]
-		return "" if high - low > 0.12 else "The lip has no low crossings.")
+		if high - low < 0.12:
+			return "The lip has no low crossings."
+		# Every stone that lies over the lip shows its whole top.
+		var stone := _mesh(field, "Trail").get_faces()
+		var top := 0.0
+		for v: Vector3 in stone:
+			top = maxf(top, v.y)
+		var into: Transform3D = field.copies.Bowl[0].inverse()
+		var sides := {}
+		for place: Transform3D in field.copies.Trail:
+			for v: Vector3 in stone:
+				var p := into * place * v
+				var out := Vector2(p.x, p.z).length()
+				if v.y < top - 0.001 or out < 3.2 or out > 4.7:
+					continue
+				sides["west" if p.x < -absf(p.z) else "south" if p.z > absf(p.x) else "other"] = true
+				var hit := surface.intersect_segment(Vector3(p.x, 1, p.z), Vector3(p.x, 0, p.z))
+				if not hit.is_empty() and hit.position.y > p.y - 0.005:
+					return "The lip covers a trail stone at %s: %.3f m." % [p, hit.position.y]
+		return "" if sides.size() == 2 and not sides.has("other") else "The trails cross the lip at %s." % [sides.keys()])
+
+
+func test_quest_signs_sit_on_the_tower() -> String:
+	return _check(func(field: Footnotes) -> String:
+		var wall := _ray(_mesh(field, "Tower"))
+		var home: Transform3D = field.copies.Tower[0].inverse()
+		# The heights each choice covers: the round seal, then its own sign.
+		var bands := {"paint": [Vector2(2.3, 5.1), Vector2(5.9, 7.2)], "footnote": [Vector2(2.3, 5.1), Vector2(-0.1, 1.3)]}
+		for pick: String in bands:
+			var parent := Node3D.new()
+			var kit := MoonKit.new(HullabalooTown.CREAM)
+			var labels := field.inscription(parent, kit, pick, Vector2.ZERO)
+			var fronts: Array[float] = []
+			for label: Label3D in labels:
+				fronts.append((home * label.position).z)
+			var points := kit.finish().get_faces()
+			parent.free()
+			if fronts.size() != 2:
+				return "%s shows %d texts." % [pick, fronts.size()]
+			for i: int in 2:
+				var back := INF
+				var front := -INF
+				for v: Vector3 in points:
+					var p := home * v
+					if p.y > bands[pick][i].x and p.y < bands[pick][i].y:
+						back = minf(back, p.z)
+						front = maxf(front, p.z)
+				var y: float = (bands[pick][i].x + bands[pick][i].y) / 2
+				var hit := wall.intersect_segment(Vector3(0, y, 3), Vector3(0, y, 0))
+				if hit.is_empty() or back > hit.position.z + 0.01:
+					return "%s: a sign floats off the tower at %.2f m." % [pick, y]
+				if fronts[i] < front + 0.005 or fronts[i] > front + 0.06:
+					return "%s: a text is not on its sign at %.2f m." % [pick, y]
+		return "")
+
+
+# Everything a player can see or bump into, apart from the text.
+func _picture(field: Footnotes) -> Dictionary:
+	var all := {}
+	for key: String in field.copies:
+		var frames := []
+		for hull: CollisionShape3D in field.get_node(key).find_children("*", "CollisionShape3D", false, false):
+			frames.append([hull.transform, hull.shape.get_debug_mesh().get_faces()])
+		all[key] = [field.copies[key], _mesh(field, key).get_faces(), frames]
+	return all
+
+
+func test_a_second_visit_reuses_the_paint() -> String:
+	Footnotes._painted.clear()
+	return _check(func(first: Footnotes) -> String:
+		var kept := Footnotes._painted.duplicate()
+		return _check(func(second: Footnotes) -> String:
+			if kept.is_empty() or Footnotes._painted != kept:
+				return "The second visit painted again."
+			var before := _picture(first)
+			var after := _picture(second)
+			if before.keys() != after.keys():
+				return "The second visit has other pieces."
+			for key: String in before:
+				if before[key] != after[key]:
+					return "%s changed on the second visit." % key
+				if kept.has(key) and _mesh(second, key) != kept[key]:
+					return "%s was not reused." % key
+			return ""))
 
 
 func test_boards_and_clear_letters() -> String:

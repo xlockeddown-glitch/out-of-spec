@@ -56,7 +56,7 @@ func rim(kind: int, h: float) -> void:
 
 
 func pit(dent: bool) -> void:
-	# A single rolled edge. Lower it across the west and south trails.
+	# A single rolled edge. Across the west and south trails it stays below the stepping stones.
 	var count := 32 if dent else 9
 	var before := PackedVector3Array()
 	var colors := [ORANGE, HIGH, PLUM, RUST]
@@ -66,9 +66,9 @@ func pit(dent: bool) -> void:
 			var a := TAU * i / count
 			var rise := 0.19 + 0.09 * cos(7 * a + 0.5)
 			if dent and (cos(a) < -0.92 or sin(a) > 0.92):
-				rise = 0.057
+				rise = 0.036
 			var r: float = [1, 0.925, 0.86, 0.81, 0.67][level]
-			var y: float = [0, rise, rise * 0.94, rise * 0.77, 0.031][level]
+			var y: float = [0, rise, maxf(rise * 0.94, 0.033), maxf(rise * 0.77, 0.032), 0.031][level]
 			r *= (4.73 if dent else 1.0) * (0.977 + 0.023 * sin(5 * a))
 			row.append(Vector3(r * cos(a), y if dent else y * 0.47, r * sin(a)))
 		if level == 0:
