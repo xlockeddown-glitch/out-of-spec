@@ -78,9 +78,12 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		ANIMALS:
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
 		COLONY:
+			var record: Dictionary = FalseWeight.row(farm.false_weights, player)
+			var summary: String = "%s sets put right, %s neat, %d of 12 lines." % [SP811.integer(record.count), SP811.integer(record.neat), mini(12, record.count)]
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)),
+				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, summary)])]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:

@@ -21,6 +21,7 @@ signal vent_spider_changed  # the vent spider hides for today, or her resin wrap
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
+signal false_weights_changed
 signal forage_changed
 signal meetings_changed
 signal belt_spider_changed
@@ -571,6 +572,7 @@ var belt_finds_taken: Dictionary = {}
 ## host-run, synced via moon_finds_changed.
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
+var false_weights: Dictionary = {}
 var forage_taken: Dictionary = {}
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
@@ -1928,7 +1930,7 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = ["false_weights", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -2446,6 +2448,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	if not FalseWeight.valid(data.get("false_weights", {})):
+		return "Invalid false_weights record."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -2975,6 +2979,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
+	false_weights_changed.emit()
 	forage_changed.emit()
 	meetings_changed.emit()
 	dose_changed.emit()
@@ -5327,6 +5332,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 		if not player_id in players:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
+			if false_weights.get("rows", {}).erase(player_id):
+				false_weights_changed.emit()
 			dial_days.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
@@ -18706,6 +18713,30 @@ func log_dose_badge(player_id: String = "") -> Dictionary:
 
 
 # --- Belt claims ---------------------------------------------------------------
+
+func solve_false_weight(day: int, kind: int, named: int, proof: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var walkers: Node = _walkers()
+	var entry: Dictionary = walkers.on_moon.get(who, {})
+	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0 or walkers.is_riding(who) or CoopBeds.in_bed.has(who) \
+			or entry.get("moon") != Shuttle.BELT or not walkers.spot(entry.pose).distance_to(FalseWeight.TABLE) <= FalseWeight.REACH:
+		return "Stand beside the round table at the belt."
+	if day != GameClock.get_day_index() or kind not in [0, 1]:
+		return "The prospectors have brought fresh sets."
+	var game := FalseWeight.new(kind, FalseWeight.answer(world_seed, day, kind))
+	if not game.proves(named, proof):
+		return "Those weighings do not prove it."
+	var previous: Dictionary = FalseWeight.row(false_weights, who)
+	if FalseWeight.receipt(previous, day, kind) >= 0:
+		return FalseWeight.SAVED
+	var next: Dictionary = FalseWeight.record(false_weights, who, day, kind, game.grade())
+	if next.is_empty():
+		return "No more sets for now."
+	false_weights = next
+	_award_xp("weight_" + game.grade(), who)
+	false_weights_changed.emit()
+	return ""
+
 
 func _on_belt_trip(who: String) -> bool:
 	return place_of(who) == BeltDepth.ZONE and str(shuttle_trips.get(who, {}).get("moon", "")) == BeltDepth.ZONE
