@@ -261,6 +261,12 @@ static func _before_watches(farm: Node) -> void:
 
 
 static func _before_supper(farm: Node) -> void:
+	# As for the watches, leave room on the calendar.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.id == "soup_for_two":
+			break
+		if QuestQueue.is_queued(quest) and quest.get("gates", {}).is_empty():
+			_done(farm, quest.id)
 	const Shifts := preload("res://tests/test_hut_case.gd")
 	Shifts.open_hut(farm)
 	Shifts.play_to(farm, "done")

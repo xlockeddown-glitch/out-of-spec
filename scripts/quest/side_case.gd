@@ -11,6 +11,7 @@ const KEYS: Array[String] = [
 	"nana_says_its_in_tune", "soup_for_two",
 ]
 const RULES: Dictionary = {
+	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
 	"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd"),
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
 	"eight_months_late": preload("res://scripts/quest/birthday_quest.gd"),

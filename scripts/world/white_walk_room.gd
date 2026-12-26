@@ -25,9 +25,9 @@ func build(area: WalkArea) -> void:
 	var path: Array[Vector3] = []
 	for cell: Vector2i in WhiteWalk.ROUTE:
 		path.append(area.cell_to_world(cell))
-	var offsets: Array[Vector3] = [Vector3.LEFT, Vector3.LEFT, Vector3.RIGHT * 0.9, Vector3.FORWARD * 1.4]
 	for i: int in path.size():
-		var at: Vector3 = path[i] + offsets[i]
+		var light: Vector2 = WhiteWalk.lantern(i)
+		var at := Vector3(light.x, 0, light.y)
 		if i == 0:
 			_solid(made(self, "CardPost", _post.bind(at)))
 		elif i < 3:
