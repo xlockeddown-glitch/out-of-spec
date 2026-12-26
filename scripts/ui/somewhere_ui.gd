@@ -172,7 +172,7 @@ func _refresh() -> void:
 	if key == "" and focused != null:
 		key = focused.get_meta(&"station_key", "")
 	_focus_key = ""
-	var index := _stops.find(focused)
+	var index := PadPlace.button_index(_stops, focused)
 	var scrolled: int = _side.scroll_vertical
 	for child: Node in _side.get_children():
 		if child is VBoxContainer:

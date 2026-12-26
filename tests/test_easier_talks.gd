@@ -309,3 +309,15 @@ func test_rack_only_closes_when_set() -> String:
 			if rack._page(scene) != null:
 				return "Accept did not close the rack."
 		return "")
+
+
+func test_focus_outside_button_list() -> String:
+	var field := LineEdit.new()
+	_helper._tree().root.add_child(field)
+	field.grab_focus()
+	var buttons: Array[Button] = [Button.new()]
+	var ok: bool = field.has_focus() and PadPlace.button_index(buttons, field.get_viewport().gui_get_focus_owner()) == -1
+	ok = ok and PadPlace.button_index(buttons, null) == -1 and PadPlace.button_index(buttons, buttons[0]) == 0
+	field.free()
+	buttons[0].free()
+	return "" if ok else "A text field cannot be a button stop."

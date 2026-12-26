@@ -226,7 +226,7 @@ func _refresh() -> void:
 		return
 	var focused := get_viewport().gui_get_focus_owner()
 	var key: String = focused.get_meta(&"station_key", "") if focused != null else ""
-	var index := _stops.find(focused)
+	var index := PadPlace.button_index(_stops, focused)
 	_clear(_header)
 	_clear(_body)
 	_stops.clear()

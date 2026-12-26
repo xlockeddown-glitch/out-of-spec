@@ -340,7 +340,7 @@ func _refresh() -> void:
 		close()
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	shown = view
 	var batch: Dictionary = GameState.marmalade_state
 	_layout_repeat(not batch.is_empty())

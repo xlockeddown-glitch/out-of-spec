@@ -320,7 +320,7 @@ func _refresh() -> void:
 		if on_bench:
 			_refresh_bench(state, DIAL_STAGES[stage])
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	_stops.clear()
 	for key: String in _buttons:
 		var button: Button = _buttons[key]
