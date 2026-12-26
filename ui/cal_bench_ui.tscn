@@ -126,8 +126,9 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"ScopeCard"
 
-[node name="VBox" type="VBoxContainer" parent="Panel/Content/Glass/GlassBox/ReadingsRow/FoundCol"]
+[node name="VBox" type="BoxContainer" parent="Panel/Content/Glass/GlassBox/ReadingsRow/FoundCol"]
 layout_mode = 2
+vertical = true
 theme_override_constants/separation = 6
 
 [node name="FoundCaption" type="Label" parent="Panel/Content/Glass/GlassBox/ReadingsRow/FoundCol/VBox"]
@@ -256,7 +257,6 @@ theme_override_constants/separation = 8
 [node name="MpeLabel" type="Label" parent="Panel/Content/Glass/GlassBox/Details/Measures"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.2196, 0.8824, 0.7765, 1)
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
 

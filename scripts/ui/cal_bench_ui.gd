@@ -21,12 +21,13 @@ const CALIBRATE_TEXT: String = "ZERO / CALIBRATE"
 const JOB_PREFIX: String = "job:"
 
 const BIG_VALUE_SIZE: int = 52
-## [PLACEHOLDER] over 14 characters the number drops to 38.
+## Long units use the next smaller step of the pixel font.
 const LONG_VALUE_CHARS: int = 14
-const LONG_VALUE_SIZE: int = 38
+const LONG_VALUE_SIZE: int = 32
 ## A screen lower than this has a larger text size (GameSettings.TEXT_SIZES), and the panel closes up.
 const ROOMY_PX: float = 1000.0
 
+var _pushed: Dictionary[int, int] = {}
 var _ids: Array[String] = []
 ## Set by the Loom for the visit it starts: the instruments only, no accepted-job rows
 ## (jobs are worked at the bench itself).
@@ -196,26 +197,87 @@ func _ready() -> void:
 	GameClock.guest_time_shown.connect(_on_time_advanced)
 	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game])
 	_glitch_layer.web_gone.connect(_web_went)
+	for control: Control in [_warning, _chet_button, _left_col]:
+		control.visibility_changed.connect(_arrange_reading)
 	_fit_room()  # Again: the other keys have taken the first one's size by now.
 
 
-## With a larger text size the screen has less room than the panel was drawn for. It takes
-## the whole width, and its gaps, the two meters and the big keys give way; its texts keep their size. Decided by the room alone,
-## not by the panel's own height, so it can't go back and forth.
+## Reserve the footer and the reading. Only the extra measurements scroll.
 func _fit_room() -> void:
-	var tight: bool = get_viewport_rect().size.y < ROOMY_PX
-	# Wider, so that its long lines wrap less.
-	($Panel as Control).custom_minimum_size.x = get_viewport_rect().size.x - 40.0 if tight else 0.0
+	var room: Vector2 = get_viewport_rect().size
+	var tight: bool = room.y < ROOMY_PX
+	var small: bool = room.y < 740.0
+	var panel: Control = $Panel
+	var extent := Vector2(minf(room.x - 32.0, 1280.0), minf(room.y - 24.0, 900.0 if _details.visible else 740.0))
+	# A closed container has no layout yet. Give the history its wrapping width
+	# before the first reveal so a long verdict cannot push the keys off screen.
+	if not _details.visible:
+		_result_label.size = Vector2(extent.x - 100.0, 160.0)
+	for surface: PanelContainer in [$Panel, $Panel/Content/HeaderPlate, $Panel/Content/Glass]:
+		surface.remove_theme_stylebox_override(&"panel")
+		if small:
+			var face := surface.get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
+			face.content_margin_top = 6.0
+			face.content_margin_bottom = 6.0
+			surface.add_theme_stylebox_override(&"panel", face)
+	panel.offset_left = -extent.x * 0.5
+	panel.offset_right = extent.x * 0.5
+	panel.offset_top = -extent.y * 0.5
+	panel.offset_bottom = extent.y * 0.5
 	($Panel/Content as Control).add_theme_constant_override(&"separation", 6 if tight else 14)
-	(%ResultPlate.get_parent() as Control).add_theme_constant_override(&"separation", 6 if tight else 12)
-	for meter: Control in [%FoundMeter, %LeftMeter]:
-		meter.custom_minimum_size.y = 40.0 if tight else 52.0
-	for key: Button in [_calibrate_button, _close_button, _send_button, _send_core_button, _chet_button, _master_audit_button, _larder_crate_button, _recal_button]:
-		key.custom_minimum_size.y = 48.0 if tight else 64.0
+	(_result_plate.get_parent() as Control).add_theme_constant_override(&"separation", 6 if tight else 12)
+	($Panel/Content/HeaderPlate/HeaderRow/Title as Label).add_theme_font_size_override(&"font_size", 36 if small else 50)
+	(_found_col.get_parent() as Control).size_flags_vertical = Control.SIZE_FILL if _details.visible else Control.SIZE_EXPAND_FILL
+	for meter: BandMeter in [_found_meter, _left_meter]:
+		meter.custom_minimum_size.y = 32.0 if small else 40.0 if tight else 52.0
+		meter.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for label: Label in [_found_value, _left_value]:
+		_fit(label)
+	_arrange_reading()
+	for key: Button in [_details_button, _calibrate_button, _close_button, _send_button, _send_core_button, _chet_button, _master_audit_button, _larder_crate_button, _recal_button]:
+		key.custom_minimum_size.y = 48.0 if tight or key == _details_button else 64.0
+
+
+## A long warning or a second courier needs the space under a single reading.
+func _arrange_reading() -> void:
+	var across: bool = get_viewport_rect().size.y < 700.0 and not _left_col.visible and (_warning.visible or _chet_button.visible)
+	(_found_col.get_node("VBox") as BoxContainer).vertical = not across
+	_found_meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+## Track the stick while closed too, so a push that opened the bench cannot pick a row.
+func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
+	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
+		if visible and _bench_on:
+			get_viewport().set_input_as_handled()
+		return
+	# From LESS, read the numbers a page at a time before reaching the settings.
+	if _bench_on and _details.visible and _details_button.has_focus():
+		var direction: int = int(event.is_action_pressed(&"ui_down")) - int(event.is_action_pressed(&"ui_up"))
+		var before: int = _details.scroll_vertical
+		if direction != 0:
+			_details.scroll_vertical += direction * maxi(1, int(_details.size.y) - 32)
+			if before != _details.scroll_vertical:
+				get_viewport().set_input_as_handled()
+
+
+func _fresh_push(motion: InputEventJoypadMotion) -> bool:
+	if motion.axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		return true
+	var held: int = _pushed.get(motion.axis, 0)
+	var way: int = held
+	if absf(motion.axis_value) < DialUI.STICK_REST:
+		way = 0
+	elif absf(motion.axis_value) >= DialUI.STICK_PUSH:
+		way = int(signf(motion.axis_value))
+	_pushed[motion.axis] = way
+	return way != 0 and way != held
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or PlaytestNotes.is_typing():
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -269,6 +331,7 @@ func open(instrument_id: String = "hygrometer") -> void:
 	_skip_games()
 	_rebuild_list()
 	_show_game_choices()
+	_details.scroll_vertical = 0
 	_show_details(MinigameSettings.bench_details(GameState.local_player_id, GameState.has_oirm_account()))
 	show()
 	_open_animation()
@@ -288,6 +351,9 @@ func _toggle_details() -> void:
 
 
 func _show_details(expanded: bool) -> void:
+	var owner: Control = get_viewport().gui_get_focus_owner()
+	if not expanded and owner != null and _details.is_ancestor_of(owner):
+		_details_button.grab_focus()
 	_details.visible = expanded
 	_details_button.text = "LESS" if expanded else "DETAILS"
 	_fit_room()
@@ -304,16 +370,18 @@ func _hint_at_details() -> void:
 
 
 ## What the scope look adds that the scene does not hold: the seal on the bezel
-## and the pad glyphs on the three buttons (shown only on a pad).
+## and the pad glyphs on the buttons (shown only on a pad).
 func _dress() -> void:
+	_mpe_label.add_theme_color_override(&"font_color", ScopeTheme.TEAL)
 	_warning.add_theme_color_override(&"font_color", ScopeTheme.AMBER)
 	FieldPanel.set_primary(_send_button)
+	FieldPanel.says_why(_master_audit_button)
 	var stamp: PanelContainer = ScopeTheme.chip("OIRM", ScopeTheme.TERRA_DARK, ScopeTheme.TERRA_DARK, 18)
 	stamp.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.TERRA_DARK, 3, 4, 6))
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_seal.add_child(stamp)
 	_seal.pivot_offset = _seal.custom_minimum_size * 0.5
-	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_chet_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"], [_recal_button, &"ui_accept"]]:
+	for pair: Array in [[_details_button, &"ui_accept"], [_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_chet_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"], [_recal_button, &"ui_accept"]]:
 		var glyph: Label = ScopeTheme.badge(pair[1])
 		(pair[0] as Button).add_child(glyph)
 		_glyphs.append(glyph)
@@ -359,7 +427,10 @@ func _paint_result(color: Color) -> void:
 
 ## A card's edge in the verdict's colour.
 func _tint_card(card: PanelContainer, edge: Color) -> void:
-	card.add_theme_stylebox_override(&"panel", ScopeTheme.card_box(edge))
+	var face: StyleBoxFlat = ScopeTheme.card_box(edge)
+	face.content_margin_top = 6.0
+	face.content_margin_bottom = 6.0
+	card.add_theme_stylebox_override(&"panel", face)
 
 
 ## The traceability chain as linked chips: each link on its own, the last (OIRM) a teal one when
@@ -389,7 +460,7 @@ func _show_chain(instrument_id: String) -> void:
 func _bench_focus(on: bool) -> void:
 	_bench_on = on
 	var mode: Control.FocusMode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
-	for control: Control in [_instrument_option, _careful_check, _game_option, _overhaul, _pay, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
+	for control: Control in [_instrument_option, _details_button, _careful_check, _game_option, _overhaul, _pay, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
 		control.focus_mode = mode
 		if not on and control.has_focus():
 			control.release_focus()
@@ -401,35 +472,32 @@ func _bench_focus(on: bool) -> void:
 		_master_audit_button.release_focus()
 
 
-## A pad moves along the button row (CALIBRATE, SEND, SEND CORE, MASTER AUDIT, CLOSE, whichever show) and up
-## to the pickers. Never points at a hidden button or a gated-shut master audit button.
+## Wire only controls the pad can reach now. A hidden parent leaves its children's
+## own visibility and gate notes intact.
 func _wire_focus() -> void:
 	_hint_at_details()
-	var row: Array[Control] = []
-	for button: Button in [_calibrate_button, _send_button, _send_core_button, _master_audit_button, _larder_crate_button, _recal_button, _close_button]:
-		if button.visible and (button != _master_audit_button or not button.disabled):
-			row.append(button)
-	for i: int in row.size():
-		var at: Control = row[i]
-		at.focus_neighbor_left = at.get_path_to(row[maxi(i - 1, 0)])
-		at.focus_neighbor_right = at.get_path_to(row[mini(i + 1, row.size() - 1)])
-		at.focus_neighbor_top = at.get_path_to(_game_option if at == _close_button else _instrument_option)
-		at.focus_neighbor_bottom = at.get_path_to(_chet_button if _chet_button.visible else at)
-	for side: Side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
-		_chet_button.set_focus_neighbor(side, ^".")
-	_chet_button.focus_neighbor_top = _chet_button.get_path_to(_send_button)
-	for top: Control in [_instrument_option, _careful_check]:
-		top.focus_neighbor_bottom = top.get_path_to(row[0])
-	_game_option.focus_neighbor_bottom = _game_option.get_path_to(_overhaul if _overhaul.visible else _close_button)
-	if _overhaul.visible:
-		_overhaul.focus_neighbor_left = _overhaul.get_path_to(_pay if _pay.visible else _overhaul)
-		_overhaul.focus_neighbor_right = ^"."
-		_pay.focus_neighbor_right = _pay.get_path_to(_overhaul)
-		_pay.focus_neighbor_left = ^"."
-		for key: Button in [_overhaul, _pay]:
-			key.focus_neighbor_top = key.get_path_to(_game_option)
-			key.focus_neighbor_bottom = key.get_path_to(_calibrate_button)
-		_calibrate_button.focus_neighbor_top = _calibrate_button.get_path_to(_overhaul)
+	var rows: Array[Array] = []
+	for candidates: Array in [[_instrument_option, _details_button], [_pay, _overhaul],
+			[_careful_check, _game_option], [_send_core_button, _master_audit_button],
+			[_calibrate_button, _send_button, _larder_crate_button, _recal_button, _close_button], [_chet_button]]:
+		var row: Array[Control] = []
+		for key: Control in candidates:
+			if key.is_visible_in_tree() and (key != _master_audit_button or not _master_audit_button.disabled):
+				row.append(key)
+		if not row.is_empty():
+			rows.append(row)
+	for i: int in rows.size():
+		var row: Array = rows[i]
+		var above: Array = rows[maxi(i - 1, 0)]
+		var below: Array = rows[mini(i + 1, rows.size() - 1)]
+		for j: int in row.size():
+			var key: Control = row[j]
+			key.focus_neighbor_left = key.get_path_to(row[maxi(j - 1, 0)])
+			key.focus_neighbor_right = key.get_path_to(row[mini(j + 1, row.size() - 1)])
+			key.focus_neighbor_top = key.get_path_to(above[mini(j, above.size() - 1)])
+			key.focus_neighbor_bottom = key.get_path_to(below[mini(j, below.size() - 1)])
+	if _chet_button.is_visible_in_tree():
+		_chet_button.focus_neighbor_top = _chet_button.get_path_to(_send_button)
 
 
 ## Instruments in service right now: buying a Tier 1 standard from Bram adds
@@ -506,6 +574,9 @@ func _on_pod_or_oirm_changed() -> void:
 	if _current_id.begins_with(JOB_PREFIX):
 		# The standard it would use may have changed.
 		_show_job(GameState.active_job(_current_id.trim_prefix(JOB_PREFIX)))
+		_show_send_core()
+		_show_master_audit()
+		_wire_focus()
 		return
 	var standard: bool = _is_standard(_current_id)
 	# With no reference there is no reading to keep.
@@ -521,6 +592,8 @@ func _on_pod_or_oirm_changed() -> void:
 				_show_finished()
 			_show_send()
 		_show_chain(_current_id)
+		if not _calibrated:
+			_warn_about_standard(_budget.get("standard_id", ""))
 		_show_send_core()
 		_show_master_audit()
 		_show_larder_crate()
@@ -579,6 +652,13 @@ func _on_time_advanced() -> void:
 	# A new day can be another game.
 	if visible and _game_name_day != GameClock.get_day_index():
 		_show_game_name()
+		if not _calibrated and _current_id != "":
+			var reference: String = _budget.get("standard_id", "")
+			if _current_id.begins_with(JOB_PREFIX):
+				var active: Dictionary = GameState.active_job(_current_id.trim_prefix(JOB_PREFIX))
+				if not active.is_empty():
+					reference = GameState.job_bench_standard(active)
+			_warn_about_standard(reference)
 	# What the row is calibrated against can fall due with the bench open.
 	if visible and not _calibrated and not _current_id.begins_with(JOB_PREFIX) and _risk_text() != _risk and not _game_is_up():
 		_on_instrument_selected(_ids.find(_current_id))
@@ -886,7 +966,7 @@ func _show_send_core() -> void:
 	var show_button: bool = held > 0
 	if not show_button and _send_core_button.has_focus():
 		# A pad must not lose focus with the last core gone.
-		_calibrate_button.grab_focus()
+		_instrument_option.grab_focus()
 	_send_core_button.visible = show_button
 	if not show_button:
 		return
@@ -898,7 +978,7 @@ func _show_send_core() -> void:
 func _show_larder_crate() -> void:
 	var show_button: bool = GameState.larder_crate_open() and str(GameState.larder_state.get("crate", "none")) == "none"
 	if not show_button and _larder_crate_button.has_focus():
-		_calibrate_button.grab_focus()
+		_instrument_option.grab_focus()
 	_larder_crate_button.visible = show_button
 	_larder_crate_button.focus_mode = Control.FOCUS_ALL if show_button and _bench_on else Control.FOCUS_NONE
 	if show_button:
@@ -911,7 +991,7 @@ func _show_master_audit() -> void:
 	var problem: String = GameState.master_audit_problem() if show_button else "passed"
 	var can_ask: bool = show_button and problem == ""
 	if (not show_button or not can_ask) and _master_audit_button.has_focus():
-		_calibrate_button.grab_focus()
+		_instrument_option.grab_focus()
 	_master_audit_button.visible = show_button
 	if not show_button:
 		_master_audit_button.focus_mode = Control.FOCUS_NONE
@@ -965,7 +1045,9 @@ func _show_standard(sensor: DriftingSensor) -> void:
 		_result_label.text = "Drop pod on the pad. While it is away nothing can be calibrated against this standard. %s" % _due_text(sensor, today)
 
 
-	_summary.text = _result_label.text if sensor.relay_disciplined or GameState.at_oirm.has(_current_id) else "Send it to OIRM for calibration."
+	_summary.text = "Send it to OIRM for calibration."
+	if sensor.relay_disciplined or GameState.at_oirm.has(_current_id):
+		_summary.text = _result_label.text
 	_warn_about_standard("")
 
 
@@ -1201,7 +1283,8 @@ func _on_calibrate_pressed() -> void:
 	_warning.hide()
 	_summary.text = "Passed. Check the new reading."
 	if record.get("standard_overdue", false) or record.get("standard_problem", "") != "":
-		_summary.text = _result_label.text.get_slice(". ", 0) + "."
+		var fault: String = "overdue" if record.get("standard_overdue", false) else record["standard_problem"]
+		_summary.text = "STANDARD %s. Adjusted only, NOT TRACEABLE." % fault.to_upper()
 	elif result == CalUncertainty.FAIL:
 		_summary.text = "Failed the first check. The reading has been adjusted."
 	elif result == CalUncertainty.INDETERMINATE:
@@ -1350,7 +1433,7 @@ func _on_larder_crate_pressed() -> void:
 ## A refusal is no finding: amber, and the button stays for another try.
 func _show_refusal(prefix: String, answer: Dictionary) -> void:
 	_result_label.text = prefix + str(answer["reason"])
-	_summary.text = _result_label.text
+	_summary.text = str(answer["reason"]) if answer.get("no_answer", false) else _result_label.text
 	_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
 
 
@@ -1493,4 +1576,18 @@ func _unsigned(sensor: DriftingSensor, value: float) -> String:
 
 ## A long unit, like percentage points, gets a smaller size so the number fits its panel.
 func _fit(label: Label) -> void:
-	label.add_theme_font_size_override(&"font_size", LONG_VALUE_SIZE if label.text.length() > LONG_VALUE_CHARS else BIG_VALUE_SIZE)
+	var big: int = LONG_VALUE_SIZE if label.text.length() > LONG_VALUE_CHARS else BIG_VALUE_SIZE
+	if not _details.visible:
+		big += 25
+	# Both cards must still fit when the host returns a long unit.
+	var width: float = (minf(get_viewport_rect().size.x - 32.0, 1280.0) - 140.0) * 0.5
+	label.remove_theme_font_override(&"font")
+	var font: Font = label.get_theme_font(&"font")
+	if big > BIG_VALUE_SIZE and font is FontVariation and label.text.length() > LONG_VALUE_CHARS:
+		var snug: FontVariation = font.duplicate() as FontVariation
+		snug.spacing_glyph = -2
+		label.add_theme_font_override(&"font", snug)
+		font = snug
+	while big > 20 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > width:
+		big -= 2
+	label.add_theme_font_size_override(&"font_size", big)
