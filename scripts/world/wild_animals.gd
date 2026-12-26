@@ -26,6 +26,7 @@ const HOME_RADIUS_M: float = 3.5
 const SHY_RADIUS_M: float = 5.0
 const FLEE_LIMIT_M: float = 5.5
 const FIND_LINGER_RADIUS_M: float = 1.2
+const TURN_RATE: float = 16.0
 const WANDER_SPEED_MPS: float = 0.7
 const FLEE_SPEED_MPS: float = 1.8
 const PAUSE_MIN_S: float = 2.0
@@ -361,8 +362,10 @@ func _process(delta: float) -> void:
 					move = to_target.normalized() * step_len
 					pos += move
 
-			if move.length_squared() > 0.00001:
-				node.rotation.y = atan2(move.x, move.y)
+			# All three faces point down -Z. Test speed so a short frame still
+			# turns, but rounding at the edge of a flee never spins them.
+			if delta > 0.0 and move.length() > maxf(0.00001, 0.02 * delta):
+				node.rotation.y = lerp_angle(node.rotation.y, atan2(-move.x, -move.y), 1.0 - exp(-TURN_RATE * delta))
 			node.position = Vector3(pos.x, Terrain.height(pos, GameState.dug), pos.y)
 
 

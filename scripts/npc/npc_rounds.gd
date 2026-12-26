@@ -6,8 +6,7 @@ extends RefCounted
 ##
 ## A route is a LOOP of points walked forward only. A figure's place is `s`, metres
 ## along the loop, plus `side`, metres to the left of the path (it steps aside for
-## rovers). A figure has no collider: it blocks nothing, and nothing holds it for
-## longer than WAIT_S.
+## rovers). A figure has no collider: it blocks nothing. Bystanders get WAIT_S.
 ##
 ## A yaw is atan2(x, z) of the way the figure faces: a node with that rotation.y has
 ## its +Z axis pointing that way.
@@ -16,6 +15,7 @@ const TABLE: StringName = &"npc_rounds"
 const FARM: String = "farm"
 const DOME: String = "dome"
 ## A person on foot this near stops the figure, which faces them.
+const TALK_M: float = 2.5
 const NEAR_PERSON_M: float = 2.0
 ## How long it waits for a person, or for a rover it cannot step round, before it walks on.
 const WAIT_S: float = 10.0
@@ -133,7 +133,7 @@ static func target_distance(id: String, hour: float) -> float:
 
 ## One character's state after `seconds` more. `vehicles` and `people` are farm (x, z)
 ## places: rovers on the farm and players on foot there. The state given is not changed.
-static func step(state: Dictionary, id: String, hour: float, day: int, seconds: float, vehicles: Array[Vector2], people: Array[Vector2], detour: Dictionary = {}) -> Dictionary:
+static func step(state: Dictionary, id: String, hour: float, day: int, seconds: float, vehicles: Array[Vector2], people: Array[Vector2], detour: Dictionary = {}, prompt: Vector2 = Vector2.INF) -> Dictionary:
 	_read()
 	if not _routes.has(id):
 		return {}
@@ -184,6 +184,8 @@ static func step(state: Dictionary, id: String, hour: float, day: int, seconds: 
 			continue
 		var me: Vector2 = base + normal * side
 		var person: Variant = _nearest(people, me, NEAR_PERSON_M)
+		if person == null and prompt.distance_to(me) <= TALK_M:
+			person = prompt
 		var passing: bool = held >= WAIT_S
 		var next_s: float = s
 		if remaining > 0.0:

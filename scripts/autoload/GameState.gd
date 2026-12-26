@@ -571,6 +571,19 @@ var prospect_log: Dictionary = {}
 ## { "s", "side", "held", "yaw", "day" } (NpcRounds.step). Only the host changes it
 ## (tick_npc_rounds); guests get it in the farm snapshot. Kestrel is in it only at the dome.
 var npc_rounds: Dictionary = {}
+# [PLACEHOLDER] Refresh every 5 s. A missing close costs at most 20 s.
+const TALK_REFRESH_MS: int = 5000
+const TALK_TIMEOUT_MS: int = 20000
+const TALK_LIMIT_MS: int = 180000
+# [PLACEHOLDER] The limits hold across screens: a player's time with a person, and everybody's
+# together, only start over after this long with no hold.
+const TALK_LIMIT_ALL_MS: int = 2 * TALK_LIMIT_MS
+const TALK_REST_MS: int = 60000
+var _talks: Dictionary[String, Dictionary] = {}
+var _last_talk: Dictionary[String, int] = {}
+## Host: [person, player] or [person, ""] for everybody -> { "until", "rest" }, in ms.
+var _talk_times: Dictionary[Array, Dictionary] = {}
+var _prompts: Dictionary[String, String] = {}
 ## The iced coffee truck's drive: { "s", "held", "yaw", "clock", "hop_from", "hop_to" }
 ## (CoffeeTruck.step). Only the host changes it (tick_coffee_truck); guests get it in the farm snapshot.
 var coffee_truck: Dictionary = {}
@@ -859,6 +872,8 @@ var credential_stage: String:
 var coffee_book: Dictionary = {}
 ## Host only, not saved: open tickets { number: { player, day, taken_ms, until_ms } }.
 var _coffee_tickets: Dictionary = {}
+var _coffee_shifts: Dictionary[String, Dictionary] = {}
+var _last_shift: Dictionary[String, int] = {}
 var door_stage: String:
 	get:
 		return DoorGrease.stage_of(self)
@@ -1558,9 +1573,24 @@ func _coffee_sweep() -> void:
 		var ticket: Dictionary = _coffee_tickets[number]
 		if int(ticket["day"]) != today or now >= int(ticket["until_ms"]):
 			_coffee_tickets.erase(number)
+			_coffee_shifts.erase(ticket.player)
+	for who: String in _coffee_shifts.keys():
+		var shift: Dictionary = _coffee_shifts[who]
+		if shift.day != today or now >= shift.until or not _at_shift(who):
+			_coffee_forget(who)
+
+
+func _at_shift(who: String) -> bool:
+	if place_of(who) != ZonePresence.FARM or _in_transit.has(who) or not _walkers().is_out_on_farm(who) or _walkers().is_in_area(who):
+		return false
+	var pose: Dictionary = coffee_truck_pose()
+	var spot: Vector3 = _walkers().spot(_walkers().out[who])
+	var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else 0.0
+	return pose.get("serving", false) and Vector2(spot.x, spot.z).distance_to(pose.hatch) <= CoffeeOrders.talk_m() + slack
 
 
 func _coffee_forget(player_id: String) -> void:
+	_coffee_shifts.erase(player_id)
 	for number: Variant in _coffee_tickets.keys():
 		if str(_coffee_tickets[number]["player"]) == player_id:
 			_coffee_tickets.erase(number)
@@ -1583,6 +1613,33 @@ func coffee_order_open() -> bool:
 		return false
 	_coffee_sweep()
 	return not _coffee_tickets.is_empty()
+
+
+# The first ticket starts the shift. Its screen alone can stop it, and a
+# repeated request cannot move the deadline. Later tickets use coffee_take_order.
+func coffee_shift(token: int, start: bool, player_id: String) -> Dictionary:
+	var closed: Dictionary = {"ok": false, "reason": CoffeeOrders.say("busy")}
+	if FarmCommands.guest or token <= 0 or player_id not in players_present():
+		return closed
+	if not start:
+		if _coffee_shifts.get(player_id, {}).get("token") != token:
+			return closed
+		_coffee_forget(player_id)
+		return {"ok": true}
+	if token <= _last_shift.get(player_id, 0) or _coffee_shifts.has(player_id):
+		return closed
+	if not _at_shift(player_id):
+		return {"ok": false, "reason": CoffeeOrders.say("far")}
+	if not CoffeeTruck.shifts_open(coffee_truck_pose().stop, GameClock.elapsed_days):
+		return {"ok": false, "reason": CoffeeOrders.say("next_stop")}
+	var ticket: Dictionary = coffee_take_order(player_id)
+	if ticket.ok:
+		if coffee_truck.is_empty():
+			coffee_truck = CoffeeTruck.placed(GameClock.elapsed_days)
+		var limit: int = int(CoffeeOrders.shift_max() * CoffeeOrders.ticket_s() * 1000.0)
+		_last_shift[player_id] = token
+		_coffee_shifts[player_id] = {"token": token, "served": 0, "day": ticket.day, "until": Time.get_ticks_msec() + limit}
+	return ticket
 
 
 ## Host: `player_id` asks Maple for the next customer. { ok, number, day, left } (left = paid
@@ -1631,6 +1688,9 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 	if ticket.is_empty() or str(ticket["player"]) != who or int(ticket["day"]) != day or day != int(coffee_book["day"]):
 		return { "ok": false, "reason": "That order is not yours to serve." }
 	_coffee_tickets.erase(number)
+	# A burnt ticket ends a shift too. Restore it only after a successful pour.
+	var shift: Dictionary = _coffee_shifts.get(who, {})
+	_coffee_shifts.erase(who)
 	var ordered: Dictionary = CoffeeOrders.order(world_seed, day, number)
 	var levels: Array = CoffeeOrders.parse_pour(poured)
 	if not CoffeeOrders.poured_ok(ordered, levels):
@@ -1641,6 +1701,9 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 		return { "ok": false, "reason": CoffeeOrders.say("limit") }
 	var paid: Dictionary = CoffeeOrders.pay(ordered, levels)
 	(coffee_book["served"] as Dictionary)[who] = _coffee_served_by(who) + 1
+	if not shift.is_empty() and shift.served + 1 < CoffeeOrders.shift_max() and _coffee_room(who) > 0:
+		shift.served += 1
+		_coffee_shifts[who] = shift
 	add_credits(int(paid["pay"]))
 	coffee_book_changed.emit()
 	return { "ok": true, "pay": int(paid["pay"]), "tip": int(paid["tip"]), "in_spec": bool(paid["in_spec"]) }
@@ -1790,6 +1853,7 @@ const OFFSET_CURRENT: int = -2147483648
 
 
 func _init() -> void:
+	farm_loaded.connect(_clear_visits)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
@@ -2032,7 +2096,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -2040,7 +2104,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
-	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
 ]
 
@@ -2050,6 +2114,9 @@ const NOT_SAVED: Array[String] = [
 func farm_to_dict() -> Dictionary:
 	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
 	_save_elevator_air(out["cold_since"])
+	# FarmSync reads saved_to_dict directly and still sees the actual truck.
+	if not _coffee_shifts.is_empty():
+		out["coffee_truck"] = CoffeeTruck.placed(GameClock.elapsed_days)
 	return out
 
 
@@ -10029,6 +10096,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		_end_visit(player_id)
 		_air_stay.erase(player_id)
 		if _walkers().has_method(&"forget_room"):
 			_walkers().forget_room(player_id)
@@ -10304,6 +10372,9 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_end_visit(player_id)
+	_last_talk.erase(player_id)
+	_last_shift.erase(player_id)
 	_air_stay.erase(player_id)
 	MarmaladeRun.return_drum(self, rover_for(player_id))
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
@@ -10353,6 +10424,7 @@ func forget_place(player_id: String) -> void:
 ## A session starting or ending: only this screen's own player is known. A host whose
 ## session ends with the last one on the trip gone sends the rover home.
 func clear_other_places() -> void:
+	_clear_visits("" if FarmCommands.guest else local_player_id)
 	var mine: Variant = player_places.get(local_player_id)
 	var my_transit: Variant = _in_transit.get(local_player_id)
 	var others: bool = false
@@ -13169,6 +13241,129 @@ func _npc_farm_places() -> Array[Vector2]:
 	return out
 
 
+# `keep` is a player whose screen stays open: a host opening or ending a session.
+func _clear_visits(keep: String = "") -> void:
+	for who: String in _coffee_shifts.keys():
+		if who != keep:
+			_coffee_forget(who)
+	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts]:
+		for who: String in held.keys():
+			if who != keep:
+				held.erase(who)
+	for key: Array in _talk_times.keys():
+		if keep == "" or key[1] not in ["", keep]:
+			_talk_times.erase(key)
+
+
+func _end_visit(who: String) -> void:
+	if _coffee_shifts.has(who):
+		_coffee_forget(who)
+	_talks.erase(who)
+	_prompts.erase(who)
+
+
+# The dome is a point and click room. Everybody sees it from this camera.
+func _listener(id: String, who: String) -> Vector2:
+	var pose: Dictionary = npc_pose(id)
+	if pose.is_empty() or place_of(who) != pose.zone or who not in players_present() or who == MANAGER_ID or robots.has(who) or _in_transit.has(who) or _walkers().is_in_area(who):
+		return Vector2.INF
+	if pose.zone == NpcRounds.DOME:
+		return Vector2(0.0, 6.5)
+	var at: Variant = standing_at(who)
+	if at is Vector3:
+		var here := Vector2(at.x, at.z)
+		var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else 0.0
+		if here.distance_to(pose.at) <= NpcRounds.TALK_M + slack:
+			return here
+	return Vector2.INF
+
+
+## Whether this screen's player is near enough for `id` to wait for them. A phone call is not.
+func npc_in_reach(id: String) -> bool:
+	return _listener(id, local_player_id).is_finite()
+
+
+# Saying the same prompt again changes nothing: it uses the usual bystander timer.
+func npc_prompt(id: String, player_id: String) -> bool:
+	if FarmCommands.guest:
+		return false
+	if id == "":
+		return _prompts.erase(player_id)
+	if not _walkers().is_out_on_farm(player_id) or place_of(player_id) != ZonePresence.FARM or not _listener(id, player_id).is_finite():
+		return false
+	_prompts[player_id] = id
+	return true
+
+
+# Zero opens a screen, increasing numbers refresh it, -1 closes only that screen.
+func npc_conversation(id: String, token: int, pulse: int, player_id: String) -> bool:
+	if FarmCommands.guest or token <= 0 or not NpcRounds.has(id):
+		return false
+	var talk: Dictionary = _talks.get(player_id, {})
+	var now: int = Time.get_ticks_msec()
+	if pulse == 0:
+		# A newer screen takes over from one whose close was lost.
+		if token <= _last_talk.get(player_id, 0):
+			return false
+		var at: Vector2 = _listener(id, player_id)
+		if not at.is_finite():
+			return false
+		var until: int = _talk_until(id, player_id, now)
+		if now >= until:
+			return false
+		_last_talk[player_id] = token
+		talk = {"id": id, "token": token, "until": until, "at": at}
+		_talks[player_id] = talk
+		if not npc_rounds.has(id):
+			var pose: Dictionary = npc_pose(id)
+			npc_rounds[id] = {"s": pose.s, "side": pose.side, "held": 0.0, "day": GameClock.get_day_index(), "yaw": pose.yaw}
+	elif talk.get("token") != token or talk.id != id:
+		return false
+	elif pulse == -1:
+		return _talks.erase(player_id)
+	elif pulse <= talk.pulse or not _still_talking(player_id, talk, now):
+		return false
+	talk.pulse = pulse
+	talk.expiry = now + TALK_TIMEOUT_MS
+	for key: Array in [[id, player_id], [id, ""]]:
+		_talk_times[key].rest = now + TALK_REST_MS
+	return true
+
+
+# When a hold opened now must end. A new token goes on with the time of the last one.
+func _talk_until(id: String, who: String, now: int) -> int:
+	for key: Array in _talk_times.keys():
+		if now >= _talk_times[key].rest:
+			_talk_times.erase(key)
+	var fresh: int = now + TALK_REST_MS
+	var own: Dictionary = _talk_times.get_or_add([id, who], {"until": now + TALK_LIMIT_MS, "rest": fresh})
+	var everybody: Dictionary = _talk_times.get_or_add([id, ""], {"until": now + TALK_LIMIT_ALL_MS, "rest": fresh})
+	return mini(own.until, everybody.until)
+
+
+# Lasts while the player is in reach, so a rover may still roll to a stop.
+func _still_talking(who: String, talk: Dictionary, now: int) -> bool:
+	if now >= talk.expiry or now >= talk.until:
+		return false
+	var at: Vector2 = _listener(talk.id, who)
+	if at.is_finite():
+		talk.at = at
+	return at.is_finite()
+
+
+func _talk_targets() -> Dictionary:
+	var targets: Dictionary = {}
+	if _talks.is_empty():
+		return targets
+	for who: String in _talks.keys():
+		var talk: Dictionary = _talks[who]
+		if not _still_talking(who, talk, Time.get_ticks_msec()):
+			_talks.erase(who)
+		else:
+			targets.get_or_add(talk.id, who)
+	return targets
+
+
 ## Host: walks Bram, Dr. Lin and Kestrel on by `seconds` of the running clock (so not
 ## while paused). Guests never do: theirs comes in the farm snapshot. It needs no scene:
 ## the figures walk on while the host is in the dome or away.
@@ -13180,19 +13375,39 @@ func tick_npc_rounds(seconds: float) -> void:
 	_ensure_npc_detours()  # a change of detour remaps the states before they step
 	_npc_scan_in -= seconds
 	var looked: bool = false
+	var targets: Dictionary = _talk_targets()
 	for id: String in NpcRounds.ids():
 		if not npc_present(id):
 			npc_rounds.erase(id)
 			continue
 		var before: Variant = npc_rounds.get(id)
 		var state: Dictionary = before if before is Dictionary else {}
+		if targets.has(id):
+			# Keep the leg and side step across dawn. Resume toward the current
+			# stop at walking speed, using the same detours and obstacle checks.
+			var listener: String = targets[id]
+			var way: Vector2 = _talks[listener].at - npc_pose(id).at
+			state.day = day
+			if not way.is_zero_approx():
+				state.yaw = atan2(way.x, way.y)
+			# The ordinary wait runs alongside a talk. Never skip a rover check.
+			state.held = minf(NpcRounds.WAIT_S, state.held + seconds) if _walkers().is_out_on_farm(listener) else 0.0
+			continue
 		# Only a figure out on the farm has anything to step round.
 		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0)), npc_detour(id)).get("zone") == NpcRounds.FARM:
 			looked = true
 			if _npc_scan_in <= 0.0:
 				_npc_scan_in = NPC_SCAN_S
 				_look_for_npc_obstacles()
-		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id))
+		var prompt := Vector2.INF
+		for who: String in _prompts.keys():
+			if _prompts[who] == id:
+				if _walkers().is_out_on_farm(who):
+					prompt = _listener(id, who)
+				if prompt.is_finite():
+					break
+				_prompts.erase(who)
+		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id), prompt)
 
 
 ## The farm rovers on the farm and the players on foot there, as (x, z). Riders and
@@ -13223,7 +13438,11 @@ func npc_pose(id: String) -> Dictionary:
 		return {}
 	# The detour first: a change of detour remaps the state it then reads.
 	var detour: Dictionary = npc_detour(id)
-	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
+	var pose: Dictionary = NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
+	for talk: Dictionary in _talks.values():
+		if talk.id == id:
+			pose.walking = false
+	return pose
 
 
 func _on_clock_ran_coffee_truck(delta_days: float) -> void:
@@ -13235,6 +13454,15 @@ func _on_clock_ran_coffee_truck(delta_days: float) -> void:
 func tick_coffee_truck(seconds: float) -> void:
 	if FarmCommands.guest or not is_finite(seconds) or seconds <= 0.0:
 		return
+	if not _coffee_shifts.is_empty():
+		_coffee_sweep()
+		if CoffeeTruck.jumped(coffee_truck, GameClock.elapsed_days, seconds, GameClock.seconds_per_day):
+			for who: String in _coffee_shifts.keys():
+				_coffee_forget(who)
+		elif not _coffee_shifts.is_empty():
+			# Keep even a truck serving just short of the plaza exactly here.
+			coffee_truck.clock = GameClock.elapsed_days
+			return
 	# Read every tick: a place half a second old is up to 2 m behind the truck.
 	_truck_people.clear()
 	_truck_vehicles.clear()

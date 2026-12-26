@@ -125,10 +125,13 @@ func sync(delta: float) -> void:
 				state["age"] = float(state["age"]) + delta
 			var goal: float = _goal(id, pose, float(state["age"]), detour)
 			var ahead: float = fposmod(before - goal, length)
-			# Run on a little past the host while walking: wait there for it, never step back.
+			# Run on a little past the host while walking: wait there while it catches up.
 			# The host's own screen has the true distance already.
 			if not FarmCommands.guest or put_back:
 				state["s"] = goal
+			elif not pose.walking and ahead > EPS_M and ahead < NpcRounds.FOLLOW_SNAP_M:
+				# Prediction can put us past a listener, even through the airlock.
+				state["s"] = fposmod(goal + move_toward(ahead, 0.0, 2.0 * NpcRounds.walk_speed() * delta), length)
 			elif ahead <= EPS_M or ahead >= NpcRounds.FOLLOW_SNAP_M:
 				state["s"] = NpcRounds.follow(id, before, goal, delta, detour)
 			state["side"] = move_toward(float(state["side"]), float(pose["side"]), SIDE_EASE_MPS * delta)
