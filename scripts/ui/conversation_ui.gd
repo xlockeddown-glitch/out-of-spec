@@ -244,10 +244,8 @@ func _process(delta: float) -> void:
 		_note_was_open = false
 		_refocus()
 	if not PlaytestNotes.is_open() and _scroll.get_v_scroll_bar().visible:
-		for device: int in Pads.connected():
-			var axis: float = Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
-			if absf(axis) > DialUI.STICK_REST:
-				_scroll.scroll_vertical += roundi(axis * SkillsUI.STICK_SPEED * delta)
+		var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
+		_scroll.scroll_vertical += roundi(axis * SkillsUI.STICK_SPEED * delta)
 	if _token != 0:
 		var now: int = Time.get_ticks_msec()
 		if now - _opened >= GameState.TALK_LIMIT_MS:
@@ -816,9 +814,6 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
 		var code: int = key.keycode if key.keycode != 0 else key.physical_keycode
-		if code in [KEY_PAGEUP, KEY_PAGEDOWN]:
-			_scroll.scroll_vertical += int(_scroll.size.y * 0.8) * (1 if code == KEY_PAGEDOWN else -1)
-			return
 		var index: int = code - KEY_1
 		if index >= 0 and index < mini(_choices.size(), 4) and not _busy:
 			_choices[index].pressed.emit()
