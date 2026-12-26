@@ -1740,7 +1740,7 @@ const OFFSET_CURRENT: int = -2147483648
 
 
 func _init() -> void:
-	for changed: Signal in [terrain_changed, stone_changed, structures_changed, farm_loaded, world_seed_changed]:
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
 		changed.connect(_mark_npc_detours_dirty)

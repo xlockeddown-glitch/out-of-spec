@@ -149,6 +149,7 @@ const SURVEY_HINT_M: float = 60.0  # [PLACEHOLDER] how near the survey's next sp
 var _claim_used: String = ""
 var _claim_asking: bool = false
 var _ruin_pad: ParkingPad  # the colony ruin's airlock (slice 324)
+var _crockery := CrockeryView.new()
 ## The farm notice board and the pad by it (NoticeBoard), built in _ready.
 var _notice_pad: ParkingPad
 
@@ -4124,6 +4125,7 @@ func _enter_ruin() -> void:
 func _build_colony_ruin() -> void:
 	var world: Node3D = $WorldView/WorldViewport/World
 	world.add_child(ColonyRuin.build_entrance())
+	world.add_child(_crockery)
 	_ruin_pad = ColonyRuin.build_pad()
 	world.add_child(_ruin_pad)
 
