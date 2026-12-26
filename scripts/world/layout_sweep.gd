@@ -367,8 +367,7 @@ static func _has_approach(visited: Dictionary[Vector2i, bool], at: Vector2) -> b
 	return false
 
 
-static func _reachable(obstacles: Dictionary[Vector2i, String]) -> Dictionary[Vector2i, bool]:
-	var start: Vector2i = Terrain.cell_at(BiomeData.centre(BiomeData.FARM))
+static func _reachable(obstacles: Dictionary[Vector2i, String], start: Vector2i = Terrain.cell_at(BiomeData.centre(BiomeData.FARM))) -> Dictionary[Vector2i, bool]:
 	if obstacles.has(start):
 		return {}
 	var seen: Dictionary[Vector2i, bool] = {start: true}

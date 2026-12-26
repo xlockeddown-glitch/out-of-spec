@@ -63,7 +63,10 @@ static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
 		for cell: Vector2i in farm.stone_pieces.keys() + farm.dug.keys():
 			blocked[cell] = "works"
 		_last = key.duplicate(true)
-		_reachable = LayoutSweep._reachable(blocked)
+		# Start on the approach to the hook. The farm centre can have a shed on it.
+		_reachable = LayoutSweep._reachable(blocked, Terrain.cell_at(POST + Vector2.DOWN * 2))
+		if _reachable.is_empty():
+			_reachable = LayoutSweep._reachable(blocked)
 	return _reachable
 
 
