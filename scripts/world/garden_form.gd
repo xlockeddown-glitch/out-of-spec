@@ -3,6 +3,7 @@ extends RoundKit
 
 const P := preload("res://scripts/world/maybe_yard_props.gd")
 const ICE := Color("#d3edf4")
+const SAND := Color("#c99b74")
 const IRON := Color("#395563")
 const SOIL := Color("#614039")
 const LOAM := Color("#80523e")
@@ -90,6 +91,10 @@ func bed(at: Vector3, flowers: RoundKit, seed: int) -> void:
 	frame = pose(at)
 	flowers.frame = frame
 	plank(Vector3(3.88, 0.51, 3.88), P.STEEL, Vector3.UP * 0.17, Vector3.ZERO, 0.38, 0.09)
+	for i: int in 4:
+		# Blown sand fills the corners that the round bed leaves open.
+		var corner: Vector3 = Vector3(1.84, 0.02, 1.84).rotated(Vector3.UP, i * PI / 2)
+		ball(Vector3(0.74, 0.22 + 0.05 * (i % 2), 0.74), SAND, corner, Vector3.ZERO, 8)
 	var rim: Array[PackedVector3Array] = []
 	for step: Vector2 in [Vector2(0.14, 0.36), Vector2(0.02, 0.44), Vector2(0, 0.59),
 			Vector2(0.06, 0.68), Vector2(0.22, 0.68), Vector2(0.3, 0.6), Vector2(0.32, 0.41)]:
@@ -225,11 +230,15 @@ func radio(at: Transform3D) -> void:
 
 func paving(at: Vector3) -> void:
 	frame = pose(at)
-	for i: int in [-2, -1, 0, 1, 2]:
-		var stone := Vector3(1.8 * i, -0.05, 0)
-		plank(Vector3(1.79, 0.158, 1.26 + 0.08 * cos(i)), P.CLOUD if i % 2 else P.STEEL, stone, Vector3.ZERO, 0.16)
-		if i != 0:
-			plank(Vector3(0.29, 0.16, 0.07), P.STEEL if i % 2 else P.CLOUD,
-				stone + Vector3(0.56, 0, 0.43), Vector3(0, i * 8, 0), 0.03)
-	for z: float in [-1.84, 1.84]:
-		plank(Vector3(1.72, 0.158, 2.25), P.STEEL, Vector3(0, -0.05, z), Vector3.ZERO, 0.21)
+	for i: int in 10:
+		_flag(Vector2(i * 0.9 - 4.05, 0), Vector2(0.85, 1.24 + 0.1 * cos(i * 2.3)), i)
+	for i: int in 6:
+		var away: float = 0.98 + i % 3 * 0.75
+		_flag(Vector2(0.03 * sin(i * 5.1), away if i < 3 else -away), Vector2(1.6 + 0.14 * cos(i * 1.7), 0.7), i + 11)
+	frame = Transform3D.IDENTITY
+
+
+## One worn stone of the path: each lies a little differently.
+func _flag(at: Vector2, size: Vector2, i: int) -> void:
+	plank(Vector3(size.x, 0.158, size.y), P.STEEL.lightened(0.07 * (i * 5 % 4)),
+		Vector3(at.x, -0.05 + 0.006 * sin(i * 3.7), at.y), Vector3(0, 2.2 * sin(i * 2.9), 0), 0.17, 0.05)
