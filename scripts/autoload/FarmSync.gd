@@ -52,13 +52,18 @@ const SHOWN_BY: Dictionary = {
 	&"spider_care_changed": ["spider_care"],
 	&"strays_changed": ["strays_caught"],
 	&"belt_finds_changed": ["belt_finds_taken"],
+	&"bottles_changed": ["bottle_post"],
 	&"skipping_changed": ["skip_day", "skip_records"],
+	&"gnats_changed": ["gnat_books", "gnat_total", "gnat_jars"],
 	&"kites_changed": ["kite_books", "kite_best", "kite_air"],
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
 	&"crockery_changed": ["crockery"],
+	&"echo_changed": ["echo_charts", "echo_total"],
 	&"slab_changed": ["slab_climbs", "slab_total"],
 	&"stray_cases_changed": ["stray_cases"],
 	&"false_weights_changed": ["false_weights"],
+	&"suits_changed": ["suit_rows", "suits_mended"],
+	&"nails_changed": ["survey_rows", "survey_total"],
 	&"forage_changed": ["forage_taken", "shopping_lists"],
 	&"meetings_changed": ["animals_met"],
 	&"moon_finds_changed": ["moon_finds_taken"],
@@ -102,6 +107,7 @@ const SHOWN_BY: Dictionary = {
 	&"own_moon_changed": ["own_moon"],
 	&"hullabaloo_voucher_changed": ["hullabaloo_voucher"],
 	&"hullabaloo_changed": ["hullabaloo_state"],
+	&"chimes_changed": ["chimes"],
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
 	&"house_changed": ["house_state", "decor_found"],
@@ -169,9 +175,9 @@ const SHOWN_BY: Dictionary = {
 	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"skipping_changed", &"nails_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -204,6 +210,7 @@ static func snapshot(farm: Node = GameState) -> Dictionary:
 		taken[log] = farm.get(log)  # the longest, so not copied
 	taken["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
 	taken["hut_holder"] = farm.hut_holder
+	taken["gnat_jars"] = farm.gnat_jars.duplicate(true)
 	taken["kite_air"] = farm.kite_air.duplicate(true)
 	taken["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
@@ -331,6 +338,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	var before: Dictionary = farm.farm_to_dict()
 	before["maybe_holder"] = farm.maybe_holder
 	before["hut_holder"] = farm.hut_holder
+	before["gnat_jars"] = farm.gnat_jars.duplicate(true)
 	before["kite_air"] = farm.kite_air.duplicate(true)
 	before["well_crew"] = (farm.well_crew as Dictionary).duplicate()
 	# Compare the guest's live table even if a clock packet already advanced its day.
@@ -435,7 +443,7 @@ static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
 		came[field] = came.get(field, 0)
 	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String:
 		return { "problem": LACKS }
-	if not Kites.valid_air(joined.kite_air):
+	if not GameState.Gnats.valid(joined.gnat_jars, 0, joined.guest_ids, true) or not Kites.valid_air(joined.kite_air):
 		return {"problem": LACKS}
 	problem = WellRig.crew_problem(joined["well_crew"])
 	if problem == "":
@@ -470,6 +478,8 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 		return { "problem": "The host sent a bad bench holder." }  # [PLACEHOLDER]
 	if not got["data"]["farm"].get("hut_holder", "") is String:
 		return { "problem": "The host sent a bad hut shift." }  # [PLACEHOLDER]
+	if not GameState.Gnats.valid(got.data.farm.get("gnat_jars", {}), 0, got.data.farm.get("guest_ids", {}), true):
+		return {"problem": UNREADABLE}
 	if not Kites.valid_air(got.data.farm.get("kite_air", {})):
 		return {"problem": UNREADABLE}
 	var problem: String = _clock_problem(got["data"]["clock"])

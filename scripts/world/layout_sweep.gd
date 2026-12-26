@@ -32,6 +32,17 @@ static func lane_context() -> Dictionary:
 	return {"fixed": fixed, "targets": targets, "lane": lane}
 
 
+static var _fixed_cells: Dictionary[Vector2i, String] = {}
+
+
+## The fixed cells of a fresh farm, built once per run: a scene build costs about 0.4 s, so call this
+## while a farm loads and not on a night or a click. Shared; duplicate it before changing it.
+static func fixed_cells() -> Dictionary[Vector2i, String]:
+	if _fixed_cells.is_empty():
+		_fixed_cells = lane_context()["fixed"]
+	return _fixed_cells
+
+
 static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
 	var fixed: Dictionary[Vector2i, String] = context["fixed"]
 	var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
@@ -367,8 +378,7 @@ static func _has_approach(visited: Dictionary[Vector2i, bool], at: Vector2) -> b
 	return false
 
 
-static func _reachable(obstacles: Dictionary[Vector2i, String]) -> Dictionary[Vector2i, bool]:
-	var start: Vector2i = Terrain.cell_at(BiomeData.centre(BiomeData.FARM))
+static func _reachable(obstacles: Dictionary[Vector2i, String], start: Vector2i = Terrain.cell_at(BiomeData.centre(BiomeData.FARM))) -> Dictionary[Vector2i, bool]:
 	if obstacles.has(start):
 		return {}
 	var seen: Dictionary[Vector2i, bool] = {start: true}

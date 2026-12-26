@@ -116,12 +116,24 @@ func test_one_of_each_shows_and_the_total_stays() -> String:
 		return "" if _row(Notebook.RECIPES, "colony_stew")["text"] == "Cooked 2 times" else "A dish says how often it was cooked.")
 
 
+func test_survey_nails_count_only_your_finds() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var before: Array[int] = _count(Notebook.COLONY)
+		GameState.survey_rows[ME] = { "total": 17, "complete": 4 }
+		if _count(Notebook.COLONY) != [before[0] + 1, before[1]] or _count(Notebook.COLONY, GameState, GUEST) != before:
+			return "The survey belongs to the player who found the nails."
+		if _row(Notebook.COLONY, "survey_nails").text != "Nails found 17. Notes met 15 of 15. Days with all three 4.":
+			return "Only the number of notes stops at fifteen."
+		GameState.survey_rows[GUEST] = { "total": 2, "complete": 0 }
+		return "" if _row(Notebook.COLONY, "survey_nails", GameState, GUEST).text == "Nails found 2. Notes met 2 of 15. Days with all three 0." else "Wrong guest survey.")
+
+
 func test_the_totals_come_from_the_data() -> String:
 	return await _on_a_new_farm(func() -> String:
 		var spiders: int = GameState.CATCHABLE.size() + 1
 		var want: Dictionary = { Notebook.FISH: Fishing.species_ids().size(), Notebook.SPIDERS: spiders,
 			Notebook.RECIPES: Cooking.recipe_ids().size(), Notebook.BLOCKS: GaugeSet.size_count(),
-			Notebook.ANIMALS: GameState.animal_group_ids().size() + Meetings.KINDS.size() + Meetings.CAVES.size() + Meetings.ROOMS.size() + DataManager.get_ids(Pets.TABLE, "species").size() - SpecialPets.companions().size() }  # what is for sale is no find
+			Notebook.ANIMALS: 1 + GameState.animal_group_ids().size() + Meetings.KINDS.size() + Meetings.CAVES.size() + Meetings.ROOMS.size() + DataManager.get_ids(Pets.TABLE, "species").size() - SpecialPets.companions().size() }  # what is for sale is no find
 		for page: StringName in want:
 			if _count(page)[1] != want[page]:
 				return "The %s page has %d rows, the data %d." % [page, _count(page)[1], want[page]]
@@ -129,7 +141,10 @@ func test_the_totals_come_from_the_data() -> String:
 		if _count(Notebook.STORY)[1] != chapters:
 			return "The story page has %d rows, the data %d." % [_count(Notebook.STORY)[1], chapters]
 		var logs: int = ColonyRuin.logs_data()["logs"].size()  # Every place with logs, not only the ruin.
-		var shown: int = Notebook.sections(Notebook.COLONY, GameState, ME)[0]["rows"].size()
+		var shown: int = 0
+		for section: Dictionary in Notebook.sections(Notebook.COLONY, GameState, ME):
+			if section.title == "CREW LOGS":
+				shown += section.rows.size()
 		return "" if shown == logs and logs > 0 else "%d crew logs shown of %d." % [shown, logs])
 
 
@@ -579,12 +594,20 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 
 ## Everything the farm can hold, so every row shows its found words.
 func _find_all(farm: Node, player: String) -> void:
+	farm.gnat_total = 10000000
+	farm.gnat_books[player] = {"day": 2000000, "mask": 31, "seen": 15, "total": 10000000, "full": 2000000}
 	farm.kite_books[player] = {"day": 0, "paid": 1, "won": Kites.designs().keys().filter(func(id: String) -> bool: return id != "hen")}
 	farm.lamp_strings = {"total": 40, "players": {player: {"day": 14, "mask": 1, "count": 40, "neat": 40}}}
+	farm.chimes = {"total": 40, "players": {player: {"day": 14, "mask": 1, "count": 40, "sets": 13}}}
 	farm.crockery = {"shelf": Crockery.WARE.keys(), "counts": {player: 12}, "day": 1, "done": {}}
 	farm.slab_climbs[player] = {"total": 1200, "smooth": 123}
 	farm.stray_cases = {"total": 40, "players": {player: {"day": 20, "mask": 3, "opened": 40, "clean": 12}}}
+	farm.bottle_post = {"total": 3, "readers": {player: PackedInt32Array([0, 1, 2])}}
 	farm.false_weights = FalseWeight.record({}, player, 0, 0, "neat")
+	farm.suit_rows[player] = SuitPatches.record({}, 0, 0, true)
+	farm.suits_mended = 1
+	farm.survey_rows[player] = {"total": 15, "complete": 5, "days": {0: "012", 1: "120", 2: "201", 3: "012", 4: "120"}}
+	farm.survey_total = 15
 	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })
@@ -1182,3 +1205,16 @@ func test_a_guest_sees_the_story_and_sends_nothing() -> String:
 		FarmCommands.guest = guest_before
 		FarmCommands.remote = remote_before
 		return problem)
+
+
+func test_the_suit_count_reads_right_for_one() -> String:
+	var rows: Dictionary = GameState.suit_rows.duplicate(true)
+	var one_row: Dictionary = SuitPatches.record({}, 0, 0, true)
+	GameState.suit_rows[ME] = one_row
+	var one: Dictionary = Notebook._suits(GameState, ME)[0]
+	GameState.suit_rows[ME] = SuitPatches.record(one_row, 0, 1, false)
+	var two: Dictionary = Notebook._suits(GameState, ME)[0]
+	GameState.suit_rows = rows
+	if one.name != "1 suit mended" or one.text != "1 neat, 1 of 12 tags":
+		return "One suit reads '%s' / '%s'." % [one.name, one.text]
+	return "" if two.name == "2 suits mended" else "Two suits read '%s'." % two.name

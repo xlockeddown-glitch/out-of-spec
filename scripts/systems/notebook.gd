@@ -87,19 +87,37 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 		RECIPES:
 			return [_section("COOKBOOK", YOURS, _recipes(farm, player))]
 		ANIMALS:
-			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
+			var book: Dictionary = farm.gnat_books.get(player, {})
+			var n: int = book.get("total", 0)
+			var line: String = "%s let go, %d of 12 kinds. Full nights %s." % [SP811.integer(n), mini(n, 12), SP811.integer(book.get("full", 0))]
+			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player)),
+				_section("GLOW GNATS", YOURS, [_row("glow_gnats", n > 0, "Glow gnats", line, "Look for jars by the house.")])]
 		COLONY:
+			var music: Dictionary = farm.chimes.get("players", {}).get(player, {})
+			var played: int = music.get("count", 0)
+			var sets: int = music.get("sets", 0)
+			var tally_line := "%s %s, %d of 15 titles, %s %s with all three." % [SP811.integer(played), "tune" if played == 1 else "tunes", mini(15, played), SP811.integer(sets), "day" if sets == 1 else "days"]
+			var mail: PackedInt32Array = GameState.Bottles.receipts(farm.bottle_post, player)
+			var bottles: Dictionary = _row("bottle_post", not mail.is_empty(), "Bottles", GameState.Bottles.summary(mail), "Look in the reeds on the West River.")
 			var climbs: Dictionary = farm.slab_climbs.get(player, {})
 			var line := _row("practice_slab", not climbs.is_empty(), "Practice slab",
 				"%s, %s smooth" % [PracticeSlab.count(climbs.get("total", 0), "route"), SP811.integer(climbs.get("smooth", 0))],
 				"Ring the bell on Phobos.")
+			var foot: Array[Dictionary] = [line]
+			var chart: Dictionary = farm.echo_charts.get(player, {})
+			if not chart.is_empty():
+				foot.append(_row("echo", true, "Echo holes", "%s charted, %d of 15 answers, %s with all three" % [
+					PracticeSlab.count(chart.total, "hole"), mini(15, chart.total), PracticeSlab.count(chart.full, "day")], ""))
 			var record: Dictionary = FalseWeight.row(farm.false_weights, player)
 			var summary: String = "%s %s put right, %s neat, %d of 12 lines." % [SP811.integer(record.count), "set" if record.count == 1 else "sets", SP811.integer(record.neat), mini(12, record.count)]
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
-				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, [line]), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
-				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")])]
+				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
+				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")]),
+				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),
+				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
+				_section("BOTTLE POST", YOURS, [bottles])]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -361,6 +379,15 @@ static func _cases(farm: Node, player: String) -> Array[Dictionary]:
 	return [_row("stray_cases", n > 0, "Stray cases", counts, "Try the luggage trolley on Deimos.")]
 
 
+
+
+static func _suits(farm: Node, player: String) -> Array[Dictionary]:
+	var row: Dictionary = farm.suit_rows.get(player, {})
+	var count: int = row.get("count", 0)
+	return [_row("suits", count > 0, ("%s suit mended" if count == 1 else "%s suits mended") % SP811.integer(count),
+		"%s neat, %d of 12 tags" % [SP811.integer(row.get("neat", 0)), mini(count, 12)], "Try the clothes rail at Frostline.")]
+
+
 static func _socks(farm: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for pair: String in AiringCupboard.PAIRS:
@@ -368,6 +395,14 @@ static func _socks(farm: Node) -> Array[Dictionary]:
 		out.append(_row(pair, count > 0, AiringCupboard.line(pair + "_name"),
 			AiringCupboard.line(pair if count == 2 else "half"), AiringCupboard.line("hint")))
 	return out
+
+
+static func _survey(farm: Node, player: String) -> Array[Dictionary]:
+	var progress: Dictionary = farm.survey_rows.get(player, {})
+	var total: int = progress.get("total", 0)
+	var text: String = "Nails found %s. Notes met %s of 15. Days with all three %s." % [
+		SP811.integer(total), SP811.integer(mini(total, 15)), SP811.integer(progress.get("complete", 0))]
+	return [_row("survey_nails", total > 0, "Survey nails", text, "Look for marks on the ground.")]
 
 
 static func _decor(farm: Node) -> Array[Dictionary]:

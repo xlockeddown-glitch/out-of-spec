@@ -125,6 +125,7 @@ RiverPumpSite/WaterPlant/PlantCleanPipe1/Solid S1,0 -26.9 0 9.3 | @ -26.9 0.3 9.
 RiverPumpSite/WaterPlant/PlantPanel/Solid S1,0 -27 0 7.55 | @ -27 0.95 7.55 Box 1.1 1.9 0.55
 RiverPumpSite/WaterPlant/PlantCleanTank/Solid S1,0 -24.95 0 8.6 y-90 | @ -24.95 1.15 8.6 Box 1.85 2.3 1.9
 RiverPumpSite/WaterPlant/PlantWasteDrum/Solid S1,0 -31.55 0 8 | @ -31.55 0.5 8 Box 0.7 1 0.7
+BottlePost/Jetty S1,0 -43 -0.4 24.4 y45 | @ -43 1.4 24.4 Box 2.5 3.6 0.5
 @Node3D@/PuckerBeach/LifeguardChair/Solid S1,0 92.5 1 -81.3 y-180 | @ 92.5 2.8 -81.3 Box 1.7 3.6 2
 @Node3D@/PuckerBeach/LifeguardHut/Solid S1,0 90.4 1 -81.3 y-180 | @ 90.4 2 -81.3 Box 1.7 2 1.6
 @Node3D@/PuckerBeach/TowelRack/Solid S1,0 94.7 1 -81 y-180 | @ 94.7 2 -81 Box 1.6 2 0.7
@@ -306,7 +307,10 @@ SurfaceScatter/BigScatter/@StaticBody3D@ S1,0 106 2.074219 74 | @ 106 2.074219 7
 SurfaceScatter/BigScatter/@StaticBody3D@ S1,0 118 1.957031 74 | @ 118 1.957031 74 Box 2 1 3.5
 SurfaceScatter/BigScatter/@StaticBody3D@ S1,0 70 2.6875 86 | @ 70 2.6875 86 Box 2.5 2.5 3
 SurfaceScatter/BigScatter/@StaticBody3D@ S1,0 -70 2.234375 94 | @ -70 2.234375 94 Box 2.5 2.5 3
+LostNails/Post S1,0 11.6 0 18.4 | @ 11.6 0.95 18.4 Box 0.62 1.9 0.62
+LostNails/Board S1,0 14.9 0 18.75 | @ 14.9 1.475 18.75 Box 3.6 2.95 0.68
 @Node3D@/@StaticBody3D@ S1,1 34.4 -0.005469 -0.55 | @ 34.4 0.494531 -0.55 Box 0.7 1 0.4
+GlowGnats/Tree/Shelf S1,1 25 0 7 y45 | @ 25 0.7 7 Box 1.35 1.4 0.74
 CoffeeTruckView/Truck/TruckSolid S0,0 0 0 0 | @ 0 1.2 0 Box 2.2 2.4 4.4
 FarmFuelStation/FarmFuelTank S5,0 -16 0 4 | Shape -16 0.7 4 Box 2 1.4 1.1
 FarmFuelStation/FarmFuelPump S5,0 -14.5 0 4 | Shape -14.5 0.75 4 Box 0.6 1.5 0.5
@@ -704,7 +708,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 		for part: int in range(3, before.size()):
 			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 969 and real.size() == 969 else "%d solid things are written and %d stand, not 969" % [written.size(), real.size()]
+	return "" if written.size() == 977 and real.size() == 977 else "%d solid things are written and %d stand, not 977" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:

@@ -156,6 +156,33 @@ func _build_world() -> void:
 	box.name = "LampCrateClick"
 	box.rotation_degrees.y = HullabalooTown.TURN_DEG
 	box.clicked.connect(_mend)
+	_spots()["Chimes"] = HullabalooTown.spot(Chimes.AT)
+	chime_click = _clickable(Clickable.new(), _spots().Chimes + Vector3.UP, Vector3(2.36, 2, 0.9),
+		Chimes.VERB, Chimes.VERB, _offer_chimes)
+	chime_click.name = "ChimeClick"
+	chime_click.rotation_degrees.y = HullabalooTown.TURN_DEG
+	chime_click.clicked.connect(_play)
+	GameState.farm_loaded.connect(func() -> void: concert = null)
+
+const Chimes := preload("res://scripts/world/play_it_back.gd")
+const Music := preload("res://scripts/ui/chime_panel.gd")
+var chime_click: Clickable
+var concert: Music.Concert
+
+func by_chimes() -> bool:
+	return not _busy and not _leaving and not zip_line.riding and not CoopWalkers.is_riding(GameState.local_player_id) \
+		and not SceneSwitcher.swap_pending() and _has_trip() and GameState.place_of(GameState.local_player_id) == Shuttle.HULLABALOO \
+		and GameState.depth_of(GameState.local_player_id) == 0 and walker.global_position.distance_to(_spots().Chimes) <= Chimes.REACH
+
+func _offer_chimes() -> bool:
+	return not RoverController.input_blocked and not PlaytestNotes.is_typing() and by_chimes()
+
+func _play() -> void:
+	if not _offer_chimes() or QuestsUI.other_panel_open(get_tree()):
+		return
+	if concert == null or concert.day != GameClock.get_day_index():
+		concert = Music.Concert.new()
+	add_child(Music.new())
 
 
 const Lamps := preload("res://scripts/world/lamp_strings.gd")
@@ -481,6 +508,9 @@ func _update_verb_prompt(pick: Clickable) -> void:
 		_keyboard_target = _keyboard_pick()
 		pick = _keyboard_target
 	# Keep the verb above the headline and the two rows of counters.
+	if pick == chime_click and pick != null and _can_prompt(pick):
+		_verb_prompt.point_at(camera.unproject_position(_spots().Chimes + Vector3.UP * 6.5), pick.verb)
+		return
 	if survey.tops.has(pick) and _can_prompt(pick):
 		_verb_prompt.point_at(camera.unproject_position(survey.tops[pick]), pick.verb)
 		return

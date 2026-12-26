@@ -293,6 +293,8 @@ static func bare_ground_problem(cell: Vector2i, world_seed: int) -> String:
 
 
 static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+	if cell == Terrain.cell_at(GameState.Gnats.TREE):
+		return "Keep the jar tree clear."
 	if PuckerLake.is_near(cell):
 		return PuckerLake.DIG_REFUSAL
 	if ColonyRuin.on_footprint(cell):
@@ -301,6 +303,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(cell):
 		return ClaimPatch.DIG_REFUSAL
+	if SurveyNails.SITE.has_point(cell):
+		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
@@ -407,6 +411,8 @@ static func _yard_solids(world_seed: int) -> Array[Rect2]:
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	out.append_array(FarmYard.landmark_footprints().values())
+	out.append(_box_rect(SurveyNails.POST, Vector2(0.31, 0.31)))
+	out.append(_box_rect(SurveyNails.BOARD, Vector2(1.8, 0.34)))
 	out.append(RiverPumpSite.STATION)  # slice 389
 	out.append_array(BuyingMeter.solid_rects())  # slice 407
 	for sign_data: Dictionary in ExitSignposts.signs():

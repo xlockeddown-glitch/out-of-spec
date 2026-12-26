@@ -10,9 +10,9 @@
   ],
   "pru": [
     {"id":"home", "at":[6.9,6.6], "from_hour":6, "face":-110},
-    {"id":"pen", "at":[7.3,-6.7], "from_hour":10, "face":-40, "via":[[5,0]],
+    {"id":"pen", "at":[7.3,-6.7], "from_hour":10, "face":-40, "via":[[5,0],[7.6,-3]],
      "line":"PRU: I bring her the misprints. She prefers the small print."},
-    {"id":"home", "at":[6.9,6.6], "from_hour":12, "face":-110, "via":[[5,0]]},
+    {"id":"home", "at":[6.9,6.6], "from_hour":12, "face":-110, "via":[[7.6,-3],[5,0]]},
     {"id":"field_house", "at":[3.85,7.0], "from_hour":16, "face":-70, "via":[],
      "line":"PRU: I come here to stand next to something that works."},
     {"id":"home", "at":[6.9,6.6], "from_hour":18, "face":-110, "via":[]}

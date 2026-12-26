@@ -288,3 +288,31 @@ func test_walking_at_speed_is_taken_and_so_are_the_jumps_the_game_makes() -> Str
 	# The rover goes into the tunnels: everyone is in, and starts again.
 	mine.farm.rover_place_changed.emit()
 	return _end_with("" if not mine.is_out("player_2") and mine._reach.is_empty() else "A new place starts again")
+
+
+func test_finders_follow_who_is_out() -> String:
+	var all: Array = _pair()
+	var theirs: Node = all[3]
+	theirs.finders["player_1"] = true
+	theirs.finders["player_2"] = true
+	var now: int = Time.get_ticks_msec()
+	theirs._on_told({"player_1": _pose(5.0) + [CoopWalkers.FINDER]}, now)
+	if not theirs.finders.has("player_1") or not theirs.finders.has("player_2"):
+		return _end_with("A host still out kept the finder, and the guest's own is theirs")
+	theirs._on_told({}, now + 10)
+	if theirs.finders.has("player_1") or not theirs.finders.has("player_2"):
+		return _end_with("A friend gone from the poses still held a finder")
+	theirs.went_in()
+	if theirs.finders.has("player_2"):
+		return _end_with("Getting in kept the guest's finder")
+	theirs.finders["player_2"] = true
+	theirs.went_riding("rover_1")
+	return _end_with("" if not theirs.finders.has("player_2") else "Riding kept the guest's finder")
+
+
+func test_a_rover_that_goes_away_drops_finders() -> String:
+	var walkers: Node = _walkers(_session())
+	walkers.get_out("player_1", 2.0, 0.0)
+	walkers.finders["player_1"] = true
+	walkers.farm.rover_place_changed.emit()
+	return _end_with("" if not walkers.finders.has("player_1") else "A finder outlived its owner's trip")

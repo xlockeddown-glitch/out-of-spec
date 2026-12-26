@@ -58,9 +58,9 @@ const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
-	&"take_flat_stone", &"skip_stone",
-	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
-	&"mend_crockery", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
+	&"take_flat_stone", &"skip_stone", &"read_bottle",
+	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
+	&"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -68,7 +68,7 @@ const ON_FOOT: Array[StringName] = [
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer", &"star_picture",
 	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"pick_sock", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_home",
 	&"somewhere_talk", &"somewhere_collect", &"somewhere_total", &"somewhere_improve", &"somewhere_stone", &"somewhere_choose",
-	&"mend_lamps", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
+	&"play_it_back", &"mend_lamps", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
 	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_plant", &"claim_pull",
@@ -121,6 +121,9 @@ const ZONE_HEIGHT_M: float = 1.0
 
 ## Player -> pose.
 var out: Dictionary = {}
+# Cosmetic only. The sixth pose field already carries short place tags.
+const FINDER: String = "@finder"
+var finders: Dictionary[String, bool] = {}
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
 ## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
@@ -646,6 +649,7 @@ func went_out(x: float, z: float) -> void:
 
 func went_in() -> void:
 	_own_changed_at = Time.get_ticks_msec()
+	finders.erase(farm.local_player_id)
 	out.erase(farm.local_player_id)
 	in_zone.erase(farm.local_player_id)
 
@@ -655,6 +659,7 @@ func went_riding(rover_id: String) -> void:
 	_own_changed_at = now
 	_own_crew_changed_at = now
 	_told_riding_own = false
+	finders.erase(farm.local_player_id)
 	out.erase(farm.local_player_id)
 	in_zone.erase(farm.local_player_id)
 	riding[farm.local_player_id] = rover_id
@@ -691,20 +696,26 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 		if farm.has_method(&"tractor_note_move"):
 			farm.tractor_note_move(farm.local_player_id, spot(out[farm.local_player_id]), at)
 	out[farm.local_player_id] = pose
-	if _is_guest() and _is_due(pose, now):
-		session.walk(pose)
+	if _is_guest():
+		var sent: Array = pose + [FINDER] if finders.has(farm.local_player_id) else pose
+		if _is_due(sent, now):
+			session.walk(sent)
 
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
 	var guest: bool = _is_guest()
 	if _was_guest and not guest:
+		farm.gnat_jars.clear()
 		farm.kite_air.clear()
 		forget()  # left the host's farm
 	_was_guest = guest
 	prune_zone()
 	if guest:
 		return
+	for who: String in farm.gnat_jars.keys():
+		if not GameState.Gnats.present(farm, who, farm.gnat_jars[who].day):
+			farm.return_jar(who)
 	for who: String in farm.kite_air.keys():
 		if not Kites.allowed(farm, who) or now - farm.kite_air[who].start > 45000:
 			farm.stop_kite(who)
@@ -732,6 +743,9 @@ func tick(now: int) -> void:
 		_broadcast_crew()
 	if session.is_hosting() and session.players.size() > 1:
 		var poses := out.duplicate()
+		for who: String in finders:
+			if poses.has(who):
+				poses[who] = poses[who] + [FINDER]
 		for player_id: String in in_area:
 			var entry: Dictionary = in_area[player_id]
 			poses[player_id] = entry.pose + [entry.area]
@@ -786,6 +800,9 @@ func _on_rover_place() -> void:
 		out[host_id] = host_pose
 		if host_heard != null:
 			_heard_at[host_id] = host_heard
+	for player_id: String in finders.keys():
+		if not out.has(player_id):
+			finders.erase(player_id)
 	asking = false
 	_own_changed_at = -GRACE_MS
 	if _is_guest():
@@ -832,6 +849,7 @@ func _tractor_job_open() -> bool:
 
 
 func forget() -> void:
+	finders.clear()
 	in_zone.clear()
 	on_moon.clear()
 	for player_id: String in in_area:
@@ -862,6 +880,7 @@ func forget() -> void:
 
 ## Puts a player on foot in the walk area `area_id` at `pose`.
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	finders.erase(player_id)
 	if not _is_guest() and not is_in_area(player_id, area_id):
 		_release_bench(player_id)
 		WalkPuzzles.forget_player(player_id)
@@ -1254,6 +1273,9 @@ static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
 
 ## Host: a guest says where it walks.
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
+	var holding: bool = pose.size() == 6 and pose[5] == FINDER
+	if holding:
+		pose = pose.slice(0, 5)
 	if pose.size() == 6 and not _is_guest():
 		# A zone tag, junk or not, never reaches a WalkArea.
 		if moon_of_tag(pose[5]) != "":
@@ -1290,6 +1312,10 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 			farm.tractor_note_move(player_id, spot(out[player_id]), to)
 	_reach[player_id] = [left - distance, now]
 	out[player_id] = pose
+	if holding:
+		finders[player_id] = true
+	else:
+		finders.erase(player_id)
 	_side_on_farm(player_id)
 
 
@@ -1356,8 +1382,19 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	for player_id: String in in_area.keys():
 		if player_id != own:
 			in_area.erase(player_id)
+	for player_id: String in finders.keys():
+		if player_id != own and not poses.has(player_id):
+			finders.erase(player_id)
 	for player_id: String in poses:
 		var pose: Array = poses[player_id]
+		var holding: bool = pose.size() == 6 and pose[5] == FINDER
+		if holding:
+			pose = pose.slice(0, 5)
+		if player_id != own:
+			if holding:
+				finders[player_id] = true
+			else:
+				finders.erase(player_id)
 		if pose.size() == 6:
 			var where: Array = zone_of_tag(pose[5])
 			if moon_of_tag(pose[5]) != "":
@@ -1412,6 +1449,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	farm.return_jar(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
 	_hatch_pass.erase(player_id)
@@ -1447,6 +1485,9 @@ func _on_player_joined(_player_id: String) -> void:
 
 
 func _go_in(player_id: String) -> void:
+	finders.erase(player_id)
+	if farm != null and not _is_guest():
+		farm.return_jar(player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
 	_heard_at.erase(player_id)
@@ -1692,8 +1733,7 @@ func _side_told(pose: Array, now: int) -> void:
 # the Phobos ledge, service tunnel and station decks, the Deimos stores, the outer moon's caves and
 # the Belt's claims. A table of its own, never `out` or `in_zone`: is_out() is false for a
 # moon walker, so the console, the finds, the hatches and the camp still answer them
-# (FarmCommands holds a walker to ON_FOOT). It only ever draws friends: nothing asks it
-# where a player is.
+# (FarmCommands holds a walker to ON_FOOT). The suit rail checks the deck pose directly.
 #
 # A room has an id: a deck's is its moon's ("phobos"), and a room below adds its name, or
 # its depth where the place table has one ("phobos:tunnel", "asteroid_belt:3"). On the wire

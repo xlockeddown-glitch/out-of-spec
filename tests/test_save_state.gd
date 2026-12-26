@@ -78,17 +78,23 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 	for field: String in ["star_finds", "star_night", "star_board"]:
 		if field not in gs.SAVED_LATER or not gs.farm_to_dict()[field].is_empty():
 			problems.append("An older farm needs an empty " + field)
+	if "suit_rows" not in gs.SAVED_LATER or "suits_mended" not in gs.SAVED_LATER or gs.farm_to_dict().get("suit_rows") != {} or gs.farm_to_dict().get("suits_mended") != 0:
+		problems.append("An older farm needs empty suit records.")
 	if not "shopping_lists" in gs.SAVED_LATER or gs.farm_to_dict().get("shopping_lists") != []:
 		problems.append("An older farm starts with no shopping lists.")
-	for key: String in ["skip_day", "skip_records"]:
+	for key: String in ["skip_day", "skip_records", "bottle_post"]:
 		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != {}:
 			problems.append("An older farm needs an empty " + key + ".")
+	if "chimes" not in gs.SAVED_LATER or gs.farm_to_dict().get("chimes") != {}:
+		problems.append("Old books need an empty chimes record.")
 	if "lamp_strings" not in gs.SAVED_LATER or gs.farm_to_dict().get("lamp_strings") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible lamp record.")
 	if "stray_cases" not in gs.SAVED_LATER or gs.farm_to_dict().get("stray_cases") != {}:
 		problems.append("Older books must start with no stray cases.")
 	if "false_weights" not in gs.SAVED_LATER or gs.farm_to_dict().get("false_weights") != {}:
 		problems.append("A fresh book needs an empty false weight record.")
+	if "survey_rows" not in gs.SAVED_LATER or "survey_total" not in gs.SAVED_LATER or gs.farm_to_dict().survey_rows != {} or gs.farm_to_dict().survey_total != 0:
+		return "An older farm needs an empty survey."
 	if not "forage_taken" in gs.SAVED_LATER or gs.farm_to_dict().get("forage_taken") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible forage record.")
 	for field: String in ["kite_books", "kite_best"]:
@@ -96,9 +102,14 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 			problems.append("Older books start with an empty " + field)
 	if "kite_air" not in gs.NOT_SAVED or gs.farm_to_dict().has("kite_air"):
 		problems.append("Flights cannot resume from a save.")
-	for key: String in ["slab_climbs", "slab_total"]:
-		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key == "slab_climbs" else 0):
-			problems.append("Missing optional slab record " + key)
+	for key: String in ["slab_climbs", "slab_total", "echo_charts", "echo_total"]:
+		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key in ["slab_climbs", "echo_charts"] else 0):
+			problems.append("Missing optional on-foot record " + key)
+	if "gnat_jars" not in gs.NOT_SAVED or gs.farm_to_dict().has("gnat_jars"):
+		problems.append("A jar goes back on load.")
+	for key: String in ["gnat_books", "gnat_total"]:
+		if key not in gs.SAVED_LATER or gs.farm_to_dict().get(key) != ({} if key == "gnat_books" else 0):
+			problems.append("Missing optional record " + key)
 	var known: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER + gs.NOT_SAVED
 	var found: Array[String] = []
 	for property: Dictionary in GameStateScript.get_script_property_list():

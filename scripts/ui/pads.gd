@@ -142,6 +142,24 @@ static func connected() -> Array[int]:
 	return all
 
 
+## Seed a screen with the strongest stick already held by this player.
+static func left_stick() -> Vector2:
+	var held := Vector2.ZERO
+	for id: int in connected():
+		var stick := Vector2(Input.get_joy_axis(id, JOY_AXIS_LEFT_X), Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
+		if stick.length_squared() > held.length_squared():
+			held = stick
+	return held
+
+
+## Seed a newly opened panel even when a stick is partway back to rest.
+static func leaning(axis: JoyAxis, direction: int, rest: float) -> bool:
+	for device: int in connected():
+		if direction * Input.get_joy_axis(device, axis) >= rest:
+			return true
+	return false
+
+
 static func is_key_down(key: Key) -> bool:
 	return _hears_keys() and Input.is_key_pressed(key)
 
@@ -194,3 +212,7 @@ static func is_anything_down() -> bool:
 ## Whether losing the window's focus is no reason to let go: the claimed controller goes on.
 static func outlasts_focus() -> bool:
 	return active and claimed != NOBODY
+
+
+static func axis_value(device: int, axis: JoyAxis) -> float:
+	return Input.get_joy_axis(device, axis) if device in connected() else 0.0

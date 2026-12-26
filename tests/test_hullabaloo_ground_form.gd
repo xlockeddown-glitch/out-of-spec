@@ -104,10 +104,11 @@ func _old(town: HullabalooTown) -> String:
 			[0, Vector3(-34.49342, 0.003134, -16.40306), Vector3(0.514012, 0, -0.817777)],
 			[57, Vector3(-14.70496, 0.029954, 58.40689), Vector3(-0.881363, 0, 0.755753)],
 			[168, Vector3(52.80506, 1.503054, 7.850267), Vector3(-0.010384, 0, 0.229765)]],
+		# The chime stand reserves ground, which drops the Craterlet at (3.8, -5.0): later indexes shift down by one, poses are unchanged.
 		"Craterlet": [
 			[6, Vector3(-34, 0, 9), Vector3(0.764048, 0, -4.333155)],
-			[14, Vector3(-23.37456, 0, -20.15652), Vector3(-0.650459, 0, -0.375543)],
-			[29, Vector3(-32.53591, 0, 4.412032), Vector3(-0.407947, 0, -0.071932)]]}
+			[13, Vector3(-23.37456, 0, -20.15652), Vector3(-0.650459, 0, -0.375543)],
+			[28, Vector3(-32.53591, 0, 4.412032), Vector3(-0.407947, 0, -0.071932)]]}
 	for key: String in samples:
 		for sample: Array in samples[key]:
 			var pose: Transform3D = town.crowds[key][sample[0]]
