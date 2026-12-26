@@ -2102,12 +2102,28 @@ func _update_verb_prompt() -> void:
 	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(dipped, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
 	var setup: Dictionary = _setup_target()
 	_point_verb(_setup_prompt, setup, Vector2(0.0, 84.0))
-	if _setup_prompt.visible:
-		# The screen edge can push a prompt back onto the stack. Try the other end.
-		for other: VerbPrompt in [_verb_prompt, _fuel_prompt, _dip_prompt, _calibrate_prompt]:
-			if other.visible and _setup_prompt.get_rect().intersects(other.get_rect()):
-				_point_verb(_setup_prompt, setup, Vector2(0.0, -124.0))
-				break
+	if not _setup_prompt.visible:
+		return
+	# Edge clamping and a second tractor can put fuel prompts on either side.
+	# Leave every other key where it was and take the closest free line.
+	var box: Rect2 = _setup_prompt.get_rect()
+	var occupied: Array[Rect2] = []
+	for other: VerbPrompt in [_verb_prompt, _fuel_prompt, _dip_prompt, _calibrate_prompt]:
+		if other.visible:
+			occupied.append(other.get_rect().grow(2.0))
+	if not occupied.any(box.intersects):
+		return
+	var best: float = INF
+	var limit: float = _setup_prompt.limit.y - _setup_prompt.floor_px - VerbPrompt.EDGE_PX
+	for used: Rect2 in occupied:
+		for y: float in [used.position.y - box.size.y, used.end.y]:
+			var candidate := Rect2(Vector2(box.position.x, y), box.size)
+			if y >= VerbPrompt.EDGE_PX and candidate.end.y <= limit and not occupied.any(candidate.intersects):
+				if absf(y - box.position.y) < absf(best - box.position.y):
+					best = y
+	if is_finite(best):
+		var anchor := Vector2(box.get_center().x, best + box.size.y + VerbPrompt.LIFT_PX)
+		_setup_prompt.point_at(anchor, setup.verb, setup.action)
 
 
 ## Wheel service needs a driver. On foot that key is free, even beside a full rack.

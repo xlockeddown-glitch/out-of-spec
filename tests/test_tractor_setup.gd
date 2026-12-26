@@ -137,8 +137,9 @@ func test_day_zero_load_old_save_and_bad_records() -> String:
 			return "Day zero round trip failed. " + problem
 		var good: Dictionary = data.rover_grades[TRACTOR]
 		var bad: Array = [false, [], {"unknown": good}, {Farm.TUNNEL_ROVER: good}, {TRACTOR: 3}, {TRACTOR: {}}]
+		bad.append({TRACTOR: good.merged({"first_grade": MinigameScore.RARE, "overhaul": "pending"}, true)})
 		for pair: Array in [["first_grade", 1], ["first_grade", "Gold"], ["first_grade", "Ungraded"], ["graded_by", OTHER],
-				["graded_name", []], ["graded_name", "bad\nname"], ["graded_name", ""], ["overhaul", 1], ["overhaul", "again"]]:
+				["graded_by", 42], ["graded_name", "x".repeat(65)], ["graded_name", []], ["graded_name", "bad\nname"], ["graded_name", ""], ["overhaul", 1], ["overhaul", "again"]]:
 			var row: Dictionary = good.duplicate()
 			row[pair[0]] = pair[1]
 			bad.append({TRACTOR: row})
@@ -192,6 +193,15 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 				return "Getting in disappeared beside the tractor."
 			if not dipped and (farm.verb_target().verb != FarmPumpUI.VERB or not FarmWalkers.GET_IN_CAPTION in farm.walker_caption()):
 				return "Lost the pump or the get-in caption."
+		# Force the screen edge to clamp the fuel stack while the walker stays put.
+		var camera: Camera3D = farm._world_camera
+		var home: Transform3D = camera.global_transform
+		camera.global_position += camera.global_basis.y * camera.size
+		farm._update_verb_prompt()
+		for other: VerbPrompt in [farm._fuel_prompt, farm._dip_prompt, farm._calibrate_prompt, farm._verb_prompt]:
+			if not farm._setup_prompt.visible or not other.visible or farm._setup_prompt.get_rect().intersects(other.get_rect()):
+				return "The screen edge buried a key."
+		camera.global_transform = home
 		var page: Page = _press(farm)
 		if page == null or not "grade for good" in page.line.text or page.proceed.has_focus():
 			return "No safe warning on the wheel key."
@@ -219,12 +229,39 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 		return "" if not farm._setup_prompt.visible and _press(farm) == null else "Setup from the driver's seat.")
 
 
+func test_wheel_key_through_overhaul_payment_and_last_try() -> String:
+	return Errand.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		GameState.rover_grades.clear()
+		GameState.credits = 800
+		farm._world_camera.look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
+		FarmCommands.execute(HOST, SETUP, [TRACTOR, 60])
+		farm._update_verb_prompt()
+		var buy: Page = _press(farm)
+		if not "Overhaul" in farm._setup_prompt.text or buy == null or not "800 CR" in buy.proceed.text:
+			return "The overhaul prompt and wheel key disagree."
+		buy.proceed.pressed.emit()
+		buy.proceed.pressed.emit()
+		if GameState.credits != 0 or GameState.rover_grades[TRACTOR].overhaul != "pending" or buy.game != null:
+			return "A double tap spent the paid round."
+		buy.free()
+		farm._update_verb_prompt()
+		var again: Page = _press(farm)
+		if not "again" in farm._setup_prompt.text or again == null or not "paid" in again.line.text:
+			return "The paid prompt and wheel key disagree."
+		again.free()
+		FarmCommands.execute(HOST, SETUP, [TRACTOR, 80])
+		farm._update_verb_prompt()
+		if farm._setup_prompt.visible or _press(farm) != null:
+			return "A used overhaul offered a third try."
+		return "")
+
+
 func _badge_problem(rover: RoverController, grade: String, studs: int) -> String:
 	var badge := rover.get_node_or_null("VisualRoot/GradeBadge") as MeshInstance3D
 	if studs == 0:
 		return "" if badge == null else "Standard has a badge."
-	if badge == null or badge.get_child_count() != studs or badge.material_override.albedo_color != MinigameScore.grade_color(grade):
-		return "Missing or repainted badge for " + grade
+	if badge == null or not badge.is_visible_in_tree() or badge.get_child_count() != studs or badge.material_override.albedo_color != MinigameScore.grade_color(grade):
+		return "Missing, hidden or repainted badge for " + grade
 	var triangles: int = badge.mesh.get_faces().size() / 3
 	for stud: MeshInstance3D in badge.get_children():
 		triangles += stud.mesh.get_faces().size() / 3
@@ -258,6 +295,8 @@ func test_badge_on_peer_after_wide_treads_and_finish() -> String:
 		if own.finish() != Skins.STEEL:
 			why += "No finish change."
 		why += _badge_problem(own, grades.back(), 4)
+		peer.keep_parked_on_exit = true
+		own.keep_parked_on_exit = true
 		peer.free()
 		own.free()
 		return why)
@@ -348,7 +387,14 @@ func test_two_guests_overhaul_race_and_late_join() -> String:
 		var late: Node = net._join()
 		if late == null or reply.get("unit_grade") != MinigameScore.RARE or late.commands.state.rover_grades != farm.rover_grades:
 			return "The late joiner missed the upgraded badge."
-		return "")
+		var held: Dictionary = GameState.rover_grades
+		GameState.rover_grades = late.commands.state.rover_grades
+		var seen: RoverController = Skins.new()._rover(rid)
+		var problem: String = _badge_problem(seen, MinigameScore.RARE, 4)
+		seen.keep_parked_on_exit = true
+		seen.free()
+		GameState.rover_grades = held
+		return problem)
 
 
 func test_price_focus_paid_hint_and_largest_text() -> String:
@@ -360,6 +406,8 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 		CoopWalkers.stand(who, GameState.parked_rover_transform(rid).origin)
 		GameState.rover_grades.clear()
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		GameState.player_loadouts[who] = GameState.loadout_of(who)
+		GameState.player_loadouts[who].name = "W".repeat(Loadout.MAX_NAME)
 		var first: Dictionary = FarmCommands.execute(who, SETUP, [rid, 80])
 		if not first.ok:
 			return "Could not open the offer."
@@ -390,7 +438,41 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 		hud.show_bram("", 0, 0, true)
 		hud.show_wheel_service(GameState.wheel_service_text(), false)
 		await size._frames()
+		if hud._fits_this_frame >= FieldPhoneHUD.MAX_FITS_A_FRAME or hud._bram_scroll.size.y < 120.0:
+			return "Bram's shop did not settle."
 		var button: Button = hud._wheels_button
 		if button.text.count("Once-in-a-Sol") != 1 or button.size.y < button.get_combined_minimum_size().y or button.size.x > hud.size.x:
 			return "The grade did not fit by wheel service."
 		return size._outside(page))
+
+
+func test_two_owners_share_only_enough_for_one_overhaul() -> String:
+	var net: Net = Net.new()
+	return net._play(func(farm: Farm, one: Node) -> String:
+		var two: Node = net._join()
+		if two == null:
+			return "Could not start the race."
+		CoopSession.players.assign(net._host_end.players)
+		var tractors: Array[String] = []
+		for guest: Node in [one, two]:
+			var id: String = guest.commands.state.local_player_id
+			var rid: String = farm.ensure_player_rover(id)
+			net._host_end.commands.walkers.stand(id, farm.parked_rover_transform(rid).origin)
+			var answer: Dictionary = net._ask(guest, SETUP, [rid])
+			if answer.get("unit_grade") != "Standard":
+				return "The guest could not skip."
+			tractors.append(rid)
+		farm.credits = 800
+		for link: Dictionary in net._host_end._links.values():
+			link.tokens = float(net._host_end.BURST)
+		var first: Array = net._request(one, BUY, [tractors[0]])
+		var second: Array = net._request(two, BUY, [tractors[1]])
+		if not net._both(func() -> bool: return first.size() == 1 and second.size() == 1):
+			return "Missing purchase reply."
+		if [first[0], second[0]].count("") != 1 or farm.credits != 0:
+			return "Two owners spent the same credits."
+		for i: int in 2:
+			var paid: bool = [first[0], second[0]][i] == ""
+			if (farm.rover_grades[tractors[i]].overhaul == "pending") != paid:
+				return "Wrong tractor got the paid try."
+		return "")

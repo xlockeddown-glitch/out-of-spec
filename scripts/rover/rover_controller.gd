@@ -1076,14 +1076,16 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	return peer
 
 
-## A little enamel plate on the back of the cab. Each step adds a dark stud.
+## A little enamel plate on the cab side, clear of the rear power packs. Each step adds a dark stud.
 func _refresh_badge() -> void:
 	if _visual == null:
 		return
 	var grade: String = GameState.rover_grade(rover_id)
-	var old: Node = _visual.get_node_or_null("GradeBadge")
+	var old := _visual.get_node_or_null("GradeBadge") as MeshInstance3D
 	if old != null:
 		if old.get_meta(&"grade", "") == grade:
+			# ModelSlot hides direct meshes when it fits the wide treads.
+			old.show()
 			return
 		old.free()
 	if grade in [MinigameScore.UNGRADED, MinigameScore.STANDARD_GRADE]:
@@ -1101,8 +1103,8 @@ func _refresh_badge() -> void:
 	var enamel := StandardMaterial3D.new()
 	enamel.albedo_color = MinigameScore.grade_color(grade)
 	plate.material_override = enamel
-	plate.position = Vector3(0.0, 1.17, 0.92) * CuteLook.rover_scale
-	plate.rotation.x = 1.32
+	plate.position = Vector3(0.48, 1.23, 0.5) * CuteLook.rover_scale
+	plate.rotation.z = -1.42
 	plate.scale = Vector3.ONE * CuteLook.rover_scale
 	_visual.add_child(plate)
 	var order: Array[String] = MinigameScore.grade_names()
