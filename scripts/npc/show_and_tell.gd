@@ -7,8 +7,7 @@ const TABLE: StringName = &"show_and_tell"
 const MAX_SHOWN: int = 400
 const MAX_KEY: int = 64
 const START_SPIDER: StringName = &"curlyhair"
-## Kites are flying goals, and everyone has the first one from the start: not finds to show.
-const KITE_ROW: String = "kite_"
+## The keys that can be shown. On the Colony page only these are finds; the rest are goals.
 static var catalog: Dictionary = {}
 
 
@@ -18,8 +17,10 @@ static func entries(farm: Node, who: String) -> Dictionary:
 	for page: StringName in PAGES:
 		for section: Dictionary in Notebook._sections(page, farm, who):
 			for row: Dictionary in section.rows:
-				if row.found and not str(row.id).begins_with(KITE_ROW):
-					out["%s:%s" % [page, row.id]] = row.name
+				var key: String = "%s:%s" % [page, row.id]
+				# The Colony page also lists goals (kites, star pictures, lamps), and those are not finds.
+				if row.found and (page != Notebook.COLONY or catalog.has(key)):
+					out[key] = row.name
 	return out
 
 

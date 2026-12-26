@@ -18974,9 +18974,11 @@ func open_stray_case(day: int, which: int, presses: String, claim: String, playe
 	var who := _player(player_id)
 	var walkers := _walkers()
 	var poses: Dictionary = walkers.moon_poses(Shuttle.DEIMOS)
+	# A guest's last step may arrive after the send. The prompt keeps the plain reach.
+	var slack: float = 0.0 if who == HOST_PLAYER_ID else CoopWalkers.AREA_SLACK_M
 	if FarmCommands.guest or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or place_of(who) != Shuttle.DEIMOS \
 			or depth_of(who) != 0 or walkers.is_riding(who) \
-			or who in CoopBeds.in_bed or not poses.has(who) or not StrayCases.near(walkers.spot(poses[who])):
+			or who in CoopBeds.in_bed or not poses.has(who) or not StrayCases.near(walkers.spot(poses[who]), slack):
 		return {"ok": false, "reason": "Stand by the trolley on Deimos."}
 	var players: Dictionary = stray_cases.get("players", {})
 	var row: Dictionary = players.get(who, {})

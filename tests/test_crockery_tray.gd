@@ -162,7 +162,7 @@ func test_shelf_cost_and_tally() -> String:
 		GameState.crockery_changed.emit()
 		var triangles: int = view.display.mesh.get_faces().size() / 3
 		print("  Shelf %d uses %d triangles." % [n, triangles])
-		var section: Dictionary = Notebook.sections(Notebook.COLONY, GameState, HOST).back()
+		var section: Dictionary = _section("CROCKERY", GameState, HOST)
 		if triangles <= last or triangles > 5000 or Notebook.tally([section]) != [n, 12] or view.sign.visible != (n == 12):
 			why = "Shelf cost, sign or tally at %d." % n
 		last = triangles
@@ -606,3 +606,10 @@ func _answers(world: World, farm: Node) -> String:
 
 class Gate:
 	signal open(answer: Variant)
+
+
+func _section(title: String, farm: Node, who: String) -> Dictionary:
+	for section: Dictionary in Notebook.sections(Notebook.COLONY, farm, who):
+		if section.title == title:
+			return section
+	return {"title": title, "rows": []}

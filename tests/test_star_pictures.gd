@@ -104,7 +104,7 @@ func test_once_per_player_per_night() -> String:
 		if farm.skill_xp("navigation") != 12 or farm.credits != credits or not farm.skill_ways_text("navigation").contains("telescope"):
 			return "Wrong first award or training."
 		var page: Array[Dictionary] = Notebook.sections(Notebook.COLONY, farm, HOST)
-		var stars: Dictionary = page.back()
+		var stars: Dictionary = _section("STAR PICTURES", farm, HOST)
 		if Notebook.tally([stars]) != [3, 12] or Notebook.tally(Notebook.sections(Notebook.COLONY, farm, "player_2"))[0] != Notebook.tally(page)[0] - 3:
 			return "Wrong notebook tally."
 		for row: Dictionary in stars.rows:
@@ -542,7 +542,7 @@ func test_notebook_hint_after_dawn() -> String:
 						errors += "bad day at %s " % hour
 		GameClock.elapsed_days = Case._night(farm, false, StarCase.dawn_hour() + 0.01)
 		var day: int = GameClock.get_day_index()
-		var hints: String = str(Notebook.sections(Notebook.COLONY, farm, HOST).back().rows)
+		var hints: String = str(_section("STAR PICTURES", farm, HOST).rows)
 		if hints.contains("day %d," % day) or not hints.contains("day %d," % (day + 1)):
 			errors += "no next night "
 		return errors, false)
@@ -577,3 +577,10 @@ func test_the_board_is_not_a_second_telescope() -> String:
 	SaveGame.restore(saved)
 	MapFillNear.reset()
 	return "" if shown and hidden and back else "The slate does not follow the telescope (%s %s %s)" % [shown, hidden, back]
+
+
+func _section(title: String, farm: Node, who: String) -> Dictionary:
+	for section: Dictionary in Notebook.sections(Notebook.COLONY, farm, who):
+		if section.title == title:
+			return section
+	return {"title": title, "rows": []}

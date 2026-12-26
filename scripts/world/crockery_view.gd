@@ -66,7 +66,7 @@ func _physics_process(_delta: float) -> void:
 		if _covers(CoopWalkers.spot(at), CLEAR_WALKER):
 			return
 	for rover: Node3D in get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP):
-		if _covers(rover.global_position, CLEAR_ROVER):
+		if rover.is_visible_in_tree() and _covers(rover.global_position, CLEAR_ROVER):
 			return
 	collision_layer = 1
 	set_physics_process(false)

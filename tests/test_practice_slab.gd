@@ -113,9 +113,9 @@ func test_only_two_daily_routes_pay() -> String:
 		var xp := f.skill_xp("climbing", ME)
 		if f.slab_total != 2 or xp != 6 or xp > 2 * int(Forage.KINDS.stone.xp):
 			return "Two smooth routes should pay less than two stones."
-		var page: Array[Dictionary] = Notebook.sections(Notebook.COLONY, f, ME)
-		var line: Dictionary = page.back().rows.front()
-		if line.text != "2 routes, 2 smooth" or Notebook.tally([page.back()]) != [1, 1]:
+		var section: Dictionary = _section("ON FOOT", f, ME)
+		var line: Dictionary = section.rows.front()
+		if line.text != "2 routes, 2 smooth" or Notebook.tally([section]) != [1, 1]:
 			return "The notebook lost a climb."
 		return "")
 
@@ -576,3 +576,10 @@ func test_path_never_passes_the_host_limit() -> String:
 	page.free()
 	hub.free()
 	return ", ".join(errors)
+
+
+func _section(title: String, farm: Node, who: String) -> Dictionary:
+	for section: Dictionary in Notebook.sections(Notebook.COLONY, farm, who):
+		if section.title == title:
+			return section
+	return {"title": title, "rows": []}

@@ -348,7 +348,7 @@ func test_steps_names_tally_and_mesh_budget() -> String:
 				var expected := i + int(total == L.STEPS[i])
 				GameState.lamp_strings = {"total": total, "players": {ME: {"neat": total, "count": total}}}
 				GameState.lamps_changed.emit()
-				var section: Dictionary = Notebook.sections(Notebook.COLONY, GameState, ME).back()
+				var section: Dictionary = _section("TOWN LIGHTS", GameState, ME)
 				if Notebook.tally([section]) != [expected, 5] or not section.rows[0].text.contains("%d neat" % total):
 					return "Bad tally at %d." % total
 				if expected < 5 and not section.rows[0].text.contains("Next at %d" % L.STEPS[expected]):
@@ -581,3 +581,10 @@ func _interrupt(hub: HullabalooHub, _left: Array[String]) -> String:
 		if reason == "morning" and hub._hint.text != L.NEW_DAY:
 			return "No new box notice."
 	return ""
+
+
+func _section(title: String, farm: Node, who: String) -> Dictionary:
+	for section: Dictionary in Notebook.sections(Notebook.COLONY, farm, who):
+		if section.title == title:
+			return section
+	return {"title": title, "rows": []}

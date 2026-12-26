@@ -71,7 +71,7 @@ func _process(_delta: float) -> void:
 func _refresh() -> void:
 	status.text = "String %d of 3     %d dead     Touches %d     Neat within %d" % [slot + 1, job.dead.size(), job.touches, 4 * job.faults]
 	var action := "Test after lamp %d" % index if testing else "Swap lamp %d" % (index + 1)
-	panel.note.text = "All lit!" if won else "Send it again" if job.dead.is_empty() else action
+	panel.note.text = "All lit!" if won else "Saving..." if waiting else "Send it again" if job.dead.is_empty() else action
 	result.text = job.message
 	board.queue_redraw()
 

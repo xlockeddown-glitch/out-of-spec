@@ -108,10 +108,11 @@ func test_two_each_and_late_join() -> String:
 		var copy: GameStateScript = guest.commands.state
 		var who := copy.local_player_id
 		_stand(farm, HOST)
-		_stand(farm, who, 3.01)
+		_stand(farm, who, 4.01)
 		if _ask(guest, ACTION, _args(copy, 0)).ok:
 			return "Guest used the host's feet."
-		_stand(farm, who)
+		# The host allows a guest one late step.
+		_stand(farm, who, 3.99)
 		var credits := farm.credits
 		for which: int in 2:
 			for link: Dictionary in _host_end._links.values():
@@ -135,8 +136,8 @@ func test_two_each_and_late_join() -> String:
 			var xp := farm.skill_xp("bypass", id)
 			if xp != 6 or xp > Forage.KINDS.stone.xp * 2 or farm.credits != credits:
 				return "A day must fit within two stone pickups."
-			var page := Notebook.sections(Notebook.COLONY, copy, id)
-			if Notebook.tally([page.back()]) != [1, 1] or page.back().rows[0].text != "2 opened, 2 clean, 2 of 12 things":
+			var section := _section("LOST PROPERTY", copy, id)
+			if Notebook.tally([section]) != [1, 1] or section.rows[0].text != "2 opened, 2 clean, 2 of 12 things":
 				return "Wrong personal tally."
 		return "")
 
@@ -404,6 +405,27 @@ func _screen(hub: DeimosHub, tree: SceneTree) -> String:
 		return "Missing new day farewell."
 	await tree.process_frame
 	hub._open_case()
+	page = hub.get_node("StrayCase") as StrayCaseUI
+	page.sending = true
+	GameClock.elapsed_days += 1.0
+	page._process(0)
+	if not page.is_queued_for_deletion() or not hub._hint.text.contains("No answer"):
+		return "A day turn hid an unanswered case."
+	await tree.process_frame
+	GameState.stray_cases = {"total": 2, "players": {HOST: {"opened": 2, "clean": 2, "day": GameClock.get_day_index(), "mask": 3}}}
+	var offered := hub._can_prompt(hub.stray_click) or hub._case_in_reach()
+	GameState.stray_cases = before
+	if offered or not hub._case_in_reach():
+		return "The trolley prompt must stop after two cases, and only then."
+	RoverController.input_blocked = true
+	offered = hub._case_in_reach()
+	RoverController.input_blocked = false
+	Clickable.hovered = hub.board_click
+	offered = offered or hub._case_in_reach()
+	Clickable.hovered = null
+	if offered:
+		return "The trolley took a key meant for something else."
+	hub._open_case()
 	if not hub.has_node("StrayCase"):
 		return "No case the next day."
 	GameState.shuttle_trips.erase(HOST)
@@ -411,3 +433,56 @@ func _screen(hub: DeimosHub, tree: SceneTree) -> String:
 	await tree.process_frame
 	await tree.process_frame
 	return "Trip left a lock." if hub.has_node("StrayCase") else ""
+
+
+func _section(title: String, farm: Node, who: String) -> Dictionary:
+	for section: Dictionary in Notebook.sections(Notebook.COLONY, farm, who):
+		if section.title == title:
+			return section
+	return {"title": title, "rows": []}
+
+
+func test_a_forgotten_guest_leaves_a_valid_farm() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		_stand(farm, who)
+		if not _ask(guest, ACTION, _args(farm, 0)).ok or not farm.stray_cases.players.has(who):
+			return "Setup: the guest opened no case."
+		guest.leave()
+		if not _both(func() -> bool: return who not in _host_end.players):
+			return "Setup: the guest never left."
+		# A full list of known guests makes the host forget one when somebody new joins.
+		while farm.guest_ids.size() < GameStateScript.MAX_KNOWN_GUESTS:
+			farm.guest_ids[str(farm.next_player_number).sha256_text()] = "player_%d" % farm.next_player_number
+			farm.next_player_number += 1
+		var late := _join()
+		if late == null or who in farm.guest_ids.values():
+			return "Setup: nobody was forgotten."
+		if farm.stray_cases != {"total": 1, "players": {}} or farm.farm_dict_problem(farm.farm_to_dict()) != "":
+			return "Forgetting broke the save. " + farm.farm_dict_problem(farm.farm_to_dict())
+		_now += 1000000
+		_host_sync.tick(_now)
+		var copy: GameStateScript = late.commands.state
+		if not _both(func() -> bool: return copy.stray_cases == farm.stray_cases):
+			return "The new guest kept another shelf."
+		_stand(farm, copy.local_player_id)
+		if not _ask(late, ACTION, _args(copy, 0)).ok or farm.stray_cases.total != 2:
+			return "The new guest could not open a case."
+		return farm.farm_dict_problem(farm.farm_to_dict()))
+
+func test_many_days_and_a_clock_set_back_still_save() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		_stand(farm, HOST)
+		var today := GameClock.get_day_index()
+		var total := 0
+		for day: int in [today, today + 1, today + 2, today + 5, today + 1, today]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 8.0)
+			for which: int in 2:
+				if not farm.open_stray_case.callv(_args(farm, which) + [HOST]).ok:
+					return "Refused case %d on day %d." % [which, day]
+				total += 1
+				var problem := farm.farm_dict_problem(farm.farm_to_dict())
+				if problem != "":
+					return "Day %d: %s" % [day, problem]
+		var row: Dictionary = farm.stray_cases.players[HOST]
+		return "" if farm.stray_cases.total == total and row.opened == total and row.day == today else "Lost count: %s" % [farm.stray_cases])

@@ -51,7 +51,10 @@ func _exit_tree() -> void:
 
 func _process(_delta: float) -> void:
 	if day != GameClock.get_day_index():
-		hub._toast("A new day! Two fresh cases are waiting for you.")
+		if sending or retry.visible:
+			hub._toast("A new day! No answer came for that last case. Two fresh ones are waiting.")
+		else:
+			hub._toast("A new day! Two fresh cases are waiting for you.")
 		queue_free()
 	elif get_tree().paused or QuestsUI.other_panel_open(get_tree(), host) or not hub._by_cases() \
 			or GameState.place_of(GameState.local_player_id) != Shuttle.DEIMOS:

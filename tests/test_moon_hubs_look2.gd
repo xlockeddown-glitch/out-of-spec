@@ -129,8 +129,8 @@ func _second_pass_problem() -> String:
 func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
-	if _count_type(phobos, "StaticBody3D") != 9:
-		problem = "PhobosHub StaticBody3D count changed: expected 9, got %d." % _count_type(phobos, "StaticBody3D")
+	if _count_type(phobos, "StaticBody3D") != 10:
+		problem = "PhobosHub StaticBody3D count changed: expected 10 (one is the practice slab), got %d." % _count_type(phobos, "StaticBody3D")
 	elif _count_type(phobos, "Area3D") != 5 + 1:
 		problem = "PhobosHub needs the five deck targets and one rope."
 	elif phobos.rope_click == null or _count_type(phobos.rope_click, "CollisionShape3D") != 2:

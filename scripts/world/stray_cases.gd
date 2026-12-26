@@ -29,8 +29,8 @@ var ruled: Array[int] = []
 var presses := ""
 var count := 0
 
-static func near(at: Vector3) -> bool:
-	return at.is_finite() and Vector2(at.x - AT.x, at.z - AT.z).length() <= REACH
+static func near(at: Vector3, slack: float = 0.0) -> bool:
+	return at.is_finite() and Vector2(at.x - AT.x, at.z - AT.z).length() <= REACH + slack
 
 # Read a permutation by rank. 37 is coprime to both factorials, so consecutive days always differ.
 static func pins(world: int, day: int, which: int) -> Array[int]:

@@ -171,7 +171,7 @@ func _finish(grade: int) -> void:
 	board.queue_redraw()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse or is_queued_for_deletion() or QuestsUI.other_panel_open(get_tree(), host) \
+	if event is InputEventMouse or is_queued_for_deletion() or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), host) \
 			or get_tree().has_group(ConversationUI.GROUP):
 		return
 	var direction: int = 0

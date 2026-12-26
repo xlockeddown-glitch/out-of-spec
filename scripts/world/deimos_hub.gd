@@ -198,7 +198,7 @@ func _build_world() -> void:
 	_add_scatter()
 	add_child(StrayShelf.new())
 	stray_click = _clickable(Clickable.new(), StrayCases.AT + Vector3.UP * 1.65, Vector3(2.85, 3.35, 1.8),
-		StrayCases.SIGN, "Open a stray case", _by_cases)
+		StrayCases.SIGN, "Open a stray case", _case_waiting)
 	stray_click.rotation.y = PI / 4
 	stray_click.clicked.connect(_open_case)
 
@@ -208,14 +208,27 @@ func _by_cases() -> bool:
 		and GameState.local_player_id not in CoopBeds.in_bed and not CoopWalkers.is_riding(GameState.local_player_id)
 
 
+func _opened_today() -> int:
+	return StrayCases.mask(GameState.stray_cases.get("players", {}).get(GameState.local_player_id, {}), GameClock.get_day_index())
+
+
+func _case_waiting() -> bool:
+	return _by_cases() and _opened_today() != 3
+
+
+## The trolley answers the interact key: nothing else is pointed at and the keys are free.
+func _case_in_reach() -> bool:
+	return stray_click != null and Clickable.hovered in [null, stray_click] and not RoverController.input_blocked \
+		and not PlaytestNotes.is_typing() and _case_waiting()
+
+
 func _open_case() -> void:
 	if QuestsUI.other_panel_open(get_tree()):
 		return
 	if not _by_cases():
 		_toast("Stand beside the luggage trolley.")
 		return
-	var row: Dictionary = GameState.stray_cases.get("players", {}).get(GameState.local_player_id, {})
-	var mask := StrayCases.mask(row, GameClock.get_day_index())
+	var mask := _opened_today()
 	if mask == 3:
 		_toast("Both cases are open. Thanks for helping!")
 		return
@@ -226,12 +239,12 @@ func _open_case() -> void:
 
 
 func _update_verb_prompt(pick: Clickable) -> void:
-	super(stray_click if pick == null and _by_cases() else pick)
+	super(stray_click if pick == null and _case_in_reach() else pick)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and _by_cases() \
-			and not QuestsUI.other_panel_open(get_tree()) and not PlaytestNotes.is_typing():
+	if event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and _case_in_reach() \
+			and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_open_case()
 		return
