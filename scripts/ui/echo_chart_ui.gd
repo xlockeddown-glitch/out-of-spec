@@ -37,8 +37,12 @@ class Chart:
 		while which < 2 and mask & (1 << which):
 			which += 1
 		hole = EchoHoles.new(world, day, which)
-		saved = mask == 7
-		note = "All three charted!" if saved else "Shout, then pick the hole that answers."
+		# The host never reopens an older day after a clock set back, so say why instead.
+		var stale: bool = GameState.echo_charts.get(who, {}).get("day", 0) > day
+		saved = mask == 7 or stale
+		if stale:
+			mask = 7
+		note = EchoHoles.OTHER_DAY if stale else "All three charted!" if saved else "Shout, then pick the hole that answers."
 
 	func send() -> void:
 		busy = true

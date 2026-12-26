@@ -91,14 +91,17 @@ func test_host_place_and_proof_or_no_change() -> String:
 	return _host(func(f: State, commands: Node, day: int) -> String:
 		var at := EchoHoles.site()
 		var right := EchoHoles.new(84, day, 0).right
-		for bad: String in ["place", "area", "far", "riding", "nan", "unknown", "args"]:
+		var beds: Array[String] = CoopBeds.in_bed.duplicate()
+		var failed: String = ""
+		for bad: String in ["place", "area", "far", "riding", "nan", "unknown", "args", "bed", "deep"]:
 			var pos: Dictionary = f.walkers_node.in_area[ME]
 			pos.area = IceCrawl.ID if bad == "area" else LavaCrawl.ID
 			pos.pose[0] = NAN if bad == "nan" else at.x + (2.61 if bad == "far" else 0.0)
-			f.player_places[ME] = [ZonePresence.FARM if bad == "place" else LavaHub.ZONE, 0]
+			f.player_places[ME] = [ZonePresence.FARM if bad == "place" else LavaHub.ZONE, 1 if bad == "deep" else 0]
 			f.walkers_node.riding.clear()
 			if bad == "riding":
 				f.walkers_node.riding[ME] = "rover"
+			CoopBeds.in_bed.assign(beds + ([ME] if bad == "bed" else []))
 			var before := var_to_bytes(f.farm_to_dict())
 			var cases: Array = [[day, 0, right]]
 			if bad == "args":
@@ -106,8 +109,14 @@ func test_host_place_and_proof_or_no_change() -> String:
 					[NAN, 0, right], [day, {}, right], [day, 0, "x".repeat(200)], [day, 0, right, 0]]
 			for args: Array in cases:
 				if commands.execute("player_99" if bad == "unknown" else ME, &"chart_echo", args) == "" or before != var_to_bytes(f.farm_to_dict()):
-					return "Paid or changed the farm for " + bad
-		return "")
+					failed = "Paid or changed the farm for " + bad
+		CoopBeds.in_bed.assign(beds)
+		# The same call works from the funnel, so every refusal above was for its own reason.
+		f.player_places[ME] = [LavaHub.ZONE, 0]
+		f.walkers_node.in_area[ME] = {"area": LavaCrawl.ID, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
+		if failed == "" and commands.execute(ME, &"chart_echo", [day, 0, right]) != "":
+			failed = "Refused from the funnel."
+		return failed)
 
 func test_three_holes_a_day_and_clock_rollback() -> String:
 	return _host(func(f: State, commands: Node, _day: int) -> String:
@@ -135,7 +144,7 @@ func test_three_holes_a_day_and_clock_rollback() -> String:
 		return "")
 
 func test_pay_below_two_stones() -> String:
-	return _host(func(f: State, _commands: Node, day: int) -> String:
+	return _host(func(f: State, commands: Node, day: int) -> String:
 		f.player_places[ME] = [ZonePresence.FARM, 0]
 		f.walkers_node.in_area.clear()
 		var stones: Array = Forage.current(f.world_seed).finds.filter(func(item: Dictionary) -> bool: return item.kind == "stone")
@@ -147,7 +156,24 @@ func test_pay_below_two_stones() -> String:
 				return "Could not pick up a stone."
 		var seconds: float = stones[0].at.distance_to(stones[1].at) / Walker.SPEED_MPS
 		print("Two wind-polished stones, %.1f s apart at walking speed." % seconds)
-		return "" if seconds < 600 and f.skill_xp("scavenging") == 8 else "Wrong forage comparison.")
+		var found: int = f.skill_xp("scavenging")
+		# Now the three holes of the day, from the funnel.
+		var at := EchoHoles.site()
+		f.player_places[ME] = [LavaHub.ZONE, 0]
+		f.walkers_node.in_area[ME] = {"area": LavaCrawl.ID, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
+		var before: int = f.skill_xp("spelunking")
+		var gains: Array[int] = []
+		for which: int in 3:
+			var last: int = f.skill_xp("spelunking")
+			var answer: String = commands.execute(ME, &"chart_echo", [day, which, EchoHoles.new(84, day, which).right])
+			if answer != "":
+				return "Could not chart hole %d. %s" % [which, answer]
+			gains.append(f.skill_xp("spelunking") - last)
+		var charted: int = f.skill_xp("spelunking") - before
+		if seconds >= 600 or found != 8:
+			return "Wrong forage comparison."
+		# Three charts together pay less than the two stones found a walk apart.
+		return "" if charted < found and gains == [1, 2, 3] and charted == 6 and f.echo_total == 3 else "Wrong echo pay %s against %d." % [gains, found])
 
 func test_optional_and_bad_books() -> String:
 	return _host(func(f: State, _commands: Node, day: int) -> String:
@@ -169,6 +195,115 @@ func test_optional_and_bad_books() -> String:
 		if f.farm_from_dict(book) != "" or f.echo_total or not f.echo_charts.is_empty():
 			return "An old farm kept a chart."
 		return "")
+
+func test_damaged_records_each_check() -> String:
+	var errors: Array[String] = []
+	var host: String = GameState.HOST_PLAYER_ID
+	var row := func(day: int, mask: int, total: int, full: int) -> Dictionary:
+		return {host: {"day": day, "mask": mask, "total": total, "full": full}}
+	if not EchoHoles.valid(row.call(5, 7, 3, 1), 3, []) or not EchoHoles.valid(row.call(5, 2, 4, 1), 4, []) or not EchoHoles.valid({}, 0, []):
+		errors.append("Refused a good record.")
+	var cases: Dictionary = {
+		"full without a finished day": [row.call(5, 7, 3, 0), 3],
+		"fewer holes than today's mask": [row.call(5, 7, 2, 1), 2],
+		"more holes than the days allow": [row.call(1, 1, 10, 0), 10],
+		"more holes than the world total": [row.call(5, 7, 3, 1), 2],
+		"empty mask": [row.call(5, 0, 0, 0), 0],
+		"mask past three holes": [row.call(5, 8, 2, 0), 2],
+		"a stranger": [{"player_9": {"day": 5, "mask": 1, "total": 1, "full": 0}}, 1]}
+	for name: String in cases:
+		if EchoHoles.valid(cases[name][0], cases[name][1], []):
+			errors.append("Accepted " + name)
+	return ", ".join(errors)
+
+func test_remembered_chart_is_dropped() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var held := world._saved()
+	var kept := EchoChartUI.last
+	var previous := WalkAreaScene.area_id
+	var seed: int = GameState.world_seed
+	var errors: Array[String] = []
+	WalkAreaScene.area_id = LavaCrawl.ID
+	GameState.local_player_id = ME
+	GameState.echo_charts = {}
+	GameState.echo_total = 0
+	EchoChartUI.forget()
+	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	world._tree().root.add_child(scene)
+	var open := func() -> EchoChartUI.Chart:
+		var page := EchoChartUI.new(scene)
+		scene.get_node("UI").add_child(page)
+		var chart := page.chart
+		page.free()
+		return chart
+	var first: EchoChartUI.Chart = open.call()
+	if open.call() != first:
+		errors.append("Did not remember the chart.")
+	GameState.farm_loaded.emit()
+	if open.call() == first:
+		errors.append("Kept the chart through a loaded farm.")
+	first = open.call()
+	GameState.world_seed = seed + 1
+	if open.call() == first:
+		errors.append("Kept the chart in another world.")
+	GameState.world_seed = seed
+	first = open.call()
+	GameState.local_player_id = "player_2"
+	if open.call() == first:
+		errors.append("Kept the chart for another player.")
+	GameState.local_player_id = ME
+	scene.free()
+	EchoChartUI.last = kept
+	WalkAreaScene.area_id = previous
+	GameState.world_seed = seed
+	world._put_back(held)
+	return " ".join(errors)
+
+func test_names_board_follows_the_room() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var held := world._saved()
+	var previous := WalkAreaScene.area_id
+	var players := CoopSession.players.duplicate()
+	var loadouts := GameState.player_loadouts.duplicate(true)
+	var errors: Array[String] = []
+	WalkAreaScene.area_id = LavaCrawl.ID
+	GameState.local_player_id = ME
+	CoopSession.players.assign([ME])
+	GameState.player_loadouts = {ME: {"name": "Sam"}, "player_2": {"name": "Sam"}}
+	GameState.echo_total = 40
+	GameState.echo_charts = {ME: {"total": 9}, "player_2": {"total": 8}}
+	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	world._tree().root.add_child(scene)
+	var wall := scene._root.get_node("EchoWall") as EchoWall
+	if wall.names.text != "MOST CHARTED\nSam\nSam (2)":
+		errors.append("Wrong board to begin with: " + wall.names.text.replace("\n", "/"))
+	CoopSession.players.append("player_2")
+	CoopSession.player_joined.emit("player_2")
+	if wall.names.text != "MOST CHARTED\nSam (1)\nSam (2)":
+		errors.append("Board missed a join: " + wall.names.text.replace("\n", "/"))
+	CoopSession.players.erase("player_2")
+	CoopSession.player_left.emit("player_2")
+	if wall.names.text != "MOST CHARTED\nSam\nSam (2)":
+		errors.append("Board kept a tag after a leave: " + wall.names.text.replace("\n", "/"))
+	GameState.player_loadouts["player_2"] = {"name": "Max"}
+	GameState.loadouts_changed.emit()
+	if wall.names.text != "MOST CHARTED\nSam\nMax":
+		errors.append("Board missed a rename: " + wall.names.text.replace("\n", "/"))
+	# Equal totals keep one order, whatever order the rows came in.
+	GameState.echo_charts = {"player_10": {"total": 3}, "player_2": {"total": 3}, ME: {"total": 3}}
+	GameState.player_loadouts = {}
+	GameState.echo_changed.emit()
+	var tied: String = wall.names.text
+	GameState.echo_charts = {ME: {"total": 3}, "player_2": {"total": 3}, "player_10": {"total": 3}}
+	GameState.echo_changed.emit()
+	if tied != wall.names.text or tied != "MOST CHARTED\n%s\n%s\n%s" % [CoopUI.player_name(ME), CoopUI.player_name("player_2"), CoopUI.player_name("player_10")]:
+		errors.append("Tied players change places: " + tied.replace("\n", "/"))
+	scene.free()
+	CoopSession.players.assign(players)
+	GameState.player_loadouts = loadouts
+	WalkAreaScene.area_id = previous
+	world._put_back(held)
+	return " ".join(errors)
 
 func test_chalk_and_camera() -> String:
 	var previous := WalkAreaScene.area_id
@@ -257,12 +392,19 @@ func test_silent_shout_and_pending_chart() -> String:
 					page._input(stick)
 				if page.cursor != 3 or not CoopSession.lost.is_connected(page.queue_free):
 					errors.append("A held stick moved twice.")
-				var scale := scene.get_tree().root.content_scale_factor
-				scene.get_tree().root.content_scale_factor = GameSettings.TEXT_SIZES.back()
+				var root := scene.get_tree().root
+				var scale := root.content_scale_factor
+				var canvas := page.size
+				root.content_scale_factor = GameSettings.TEXT_SIZES.back()
 				await scene.get_tree().process_frame
 				if page.size.x < 960 or page.size.y < 690:
 					errors.append("Text clipped.")
-				scene.get_tree().root.content_scale_factor = scale
+				# A smaller canvas at the largest text still has to hold the whole panel.
+				page.size = Vector2(1280, 720) / GameSettings.TEXT_SIZES.back()
+				if page._zoom() < 0.7 or page.HALF.x * 2 * page._zoom() > page.size.x or page.HALF.y * 2 * page._zoom() > page.size.y:
+					errors.append("Text clipped on a small canvas.")
+				page.size = canvas
+				root.content_scale_factor = scale
 				var click := InputEventMouseButton.new()
 				click.position = page.size / 2 + (page._box(4).get_center() - page.HALF) * page._zoom()
 				click.pressed = true

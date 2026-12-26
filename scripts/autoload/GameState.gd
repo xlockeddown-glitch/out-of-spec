@@ -18998,7 +18998,7 @@ func chart_echo(day: int, which: int, drawing: int, player_id: String = "") -> S
 	var row: Dictionary = echo_charts.get(who, {})
 	# Never reopen an older day's holes if the clock goes back.
 	if day != GameClock.get_day_index() or day < row.get("day", 0) or day > EchoHoles.LIMIT:
-		return "Those echoes are from another day."
+		return EchoHoles.OTHER_DAY
 	if which < 0 or which >= EchoHoles.LEDGES.size() or drawing not in [0, 1, 2, 3] or echo_total >= EchoHoles.LIMIT:
 		return "Check the hole and drawing."
 	if drawing != EchoHoles.new(world_seed, day, which).right:

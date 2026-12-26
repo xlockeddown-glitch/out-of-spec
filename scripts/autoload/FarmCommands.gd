@@ -483,7 +483,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if action == &"solve_false_weight":
 		return result
 	if action in [&"report_place", &"use_airlock", &"climb_slab", &"chart_echo"]:
-		# Travel and slab practice have no quest steps.
+		# Travel, slab practice and echo charts have no quest steps.
 		return result
 	if bench:
 		# A refusal zeroes nothing, so the factor is taken back here.

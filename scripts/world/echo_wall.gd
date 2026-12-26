@@ -11,20 +11,31 @@ var names := Label3D.new()
 func _ready() -> void:
 	name = "EchoWall"
 	position = EchoHoles.site() + Vector3.FORWARD
-	var sign := Label3D.new()
-	for label: Label3D in [sign, names]:
+	var board := Label3D.new()
+	for label: Label3D in [board, names]:
 		add_child(label)
 		label.rotation_degrees = Vector3(-35, 45, 0)
 		label.font_size = 54
 		label.outline_size = 12
 		label.modulate = LIP
-	sign.position = Vector3(-0.42, 2.13, 0)
-	sign.text = "SHOUT HERE"
-	sign.pixel_size = 0.0068
+	board.position = Vector3(-0.42, 2.13, 0)
+	board.text = "SHOUT HERE"
+	board.pixel_size = 0.0068
 	names.position = Vector3(2.62, 3.32, -0.42)
 	GameState.echo_changed.connect(refresh)
+	# Names change with the loadouts, and a twin's "(3)" tag with who is here. These outlive the wall.
 	GameState.loadouts_changed.connect(refresh)
+	CoopSession.player_joined.connect(_on_roster)
+	CoopSession.player_left.connect(_on_roster)
 	refresh()
+
+func _on_roster(_player_id: String) -> void:
+	refresh()
+
+func _exit_tree() -> void:
+	for roster: Signal in [CoopSession.player_joined, CoopSession.player_left]:
+		if roster.is_connected(_on_roster):
+			roster.disconnect(_on_roster)
 
 func refresh() -> void:
 	var count: int = EchoHoles.CHALK.filter(func(n: int) -> bool: return GameState.echo_total >= n).size()
@@ -33,7 +44,7 @@ func refresh() -> void:
 	if names.visible:
 		var rows: Dictionary = GameState.echo_charts
 		var ids: Array = rows.keys()
-		ids.sort_custom(func(a: String, b: String) -> bool: return rows[a].total > rows[b].total)
+		ids.sort_custom(func(a: String, b: String) -> bool: return rows[a].total > rows[b].total or (rows[a].total == rows[b].total and a.naturalcasecmp_to(b) < 0))
 		names.text = "MOST CHARTED"
 		names.pixel_size = 0.0052
 		for who: String in ids.slice(0, 3):

@@ -5,6 +5,7 @@ const CELL := Vector2i(2, 3)
 const LEDGES := [2, 3, 4]
 const CHALK := [1, 5, 12, 24, 40]
 const ALREADY := "Already charted today."
+const OTHER_DAY := "Those echoes are from another day."
 const LIMIT := 1000000000
 const ANSWERS := [
 	"...sorry, wrong cave.", "...who's hoo?", "...we've got one, thanks.",
