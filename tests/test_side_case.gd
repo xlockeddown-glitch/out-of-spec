@@ -228,6 +228,8 @@ func test_command_types() -> String:
 func test_no_real_quests() -> String:
 	if SideCase.rules("soup_for_a_spider") == null or SideCase.problem({"soup_for_a_spider": {"stage": "asked"}}, null) != "":
 		return "Missing soup rules or first stage."
+	if SideCase.rules("the_honest_dipstick").stages() != ["asked", "looked", "caught", "marked", "known", "given"]:
+		return "Wrong dipstick stages."
 	var before: Dictionary = GameState.quest_state.duplicate(true)
 	var book: Dictionary = GameState.side_state.duplicate(true)
 	GameState.side_quests()
