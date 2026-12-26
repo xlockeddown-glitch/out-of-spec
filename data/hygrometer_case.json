@@ -13,13 +13,13 @@
   "open": "Four screws and a sigh, and the panel's off. Behind it is a hygrometer, unplugged, still wearing its sticker.",
   "opened_already": "The panel's off already. The hygrometer's still there.",
   "lin": [
-    "\"The door locked at 18:00. It does that. I had a flask and forty lettuces, so I wasn't worried.\"",
+    "\"The door locked at 18:00. It does that. I had a flask and forty lettuces, so I was not worried.\"",
     "\"By midnight my lips were dry. By 02:00 the outer leaves had curled. I looked at the screen every time. It was green every time. So I decided it was me.\"",
     "\"At 03:00 the vent flap moved, and somebody with eight legs sat down in my lettuce. Then somebody else did. I stood on a crate until 06:00.\"",
     "\"Nobody was hurt. I still have the crate.\""
   ],
   "lin_reply": "Dr. Lin tells it in order, with times. She has clearly told it to the notebook before.",
-  "lin_again": "Dr. Lin: \"It hasn't changed. I checked.\"",
+  "lin_again": "Dr. Lin: \"It has not changed. I checked.\"",
   "paper": "The file's thin. Somebody has spilled soup on the part about blame.",
   "paper_again": "You've read the file. The soup's still there.",
   "record": "Calibration record. Last done 365 d before that night, interval 180 d: 185 d overdue. As found then: %s at 30 %%, %s at 50 %% and %s at 75 %%, in percentage points. All inside its limit.",
@@ -85,9 +85,9 @@
 
   "after": {
     "lin": [
-      "I had a rule about spiders. I've crossed it out, initialed it and dated it. They were only thirsty. So was I.",
-      "I leave a damp cloth by the vent now. It isn't for anybody in particular. It has eight little footprints on it.",
-      "One of your spiders looked at me today. I looked back. I've put it down as a meeting."
+      "I had a rule about spiders. I have crossed it out, initialed it and dated it. They were only thirsty. So was I.",
+      "I leave a damp cloth by the vent now. It is not for anybody in particular. It has eight little footprints on it.",
+      "One of your spiders looked at me today. I looked back. I have put it down as a meeting."
     ],
     "kestrel": [
       "Your certificate's up on my wall. It's the only one I've got, so it hangs very straight.",

@@ -1,0 +1,63 @@
+# Voices and short text
+
+How people in the colony sound, and how long a text may be. From the UI plan by Gemini Carbon and Ryan, 2026-12-26. [`canon.md`](canon.md) decides who someone is; this page is about how they talk.
+
+Check before every push:
+
+```
+python tools/check_copy_and_ui.py
+```
+
+Longer texts from before the rules are listed in `tools/copy_ui_baseline.json`. A new or reworded text has to fit.
+
+## Length
+
+| Text | Aim for | The check fails above |
+|---|---|---|
+| One beat of speech | 2 short sentences, 140 characters | 160 characters |
+| Quest step | 12 words, starting with a verb: "Calibrate the soil probe at the dome bench" | 90 characters |
+| Choice or button | 5 words, 32 characters: "Frame it on the wall" | 36 characters (choices in `data/`) |
+| Plain meaning in the handbook | One sentence | 140 characters |
+| Hint after a wrong answer | 18 words, 120 characters. One thing to look at, never the answer | Not checked |
+
+Split a longer thought into more beats, never a paragraph.
+
+## Rules for every line
+
+1. **Cover the name.** With the speaker's name hidden, you can still tell who is talking.
+2. **Plain and kind.** American spelling, words a 12-year-old knows, units by [`sp811.md`](sp811.md). No swearing.
+3. **No em-dashes.** Use a period or a comma. A dash on its own as a "no value" mark in a table is fine.
+4. **No filler words** such as "additionally" or "utilize".
+5. **No real-world pop culture, and never explain the joke.**
+6. **Nobody says the same line twice,** and no two people share one.
+
+## Main cast
+
+Quotes in "Sounds like" are from the game.
+
+| Who | How they talk | Sounds like | Not like |
+|---|---|---|---|
+| **Dr. Lin** (`lin`) | No contractions, ever. Clipped and tidy. Notes feelings down as data | "Prices are up a little. So is my pulse. These are unrelated, officially." | "I'm super worried the spiders'll get into my moss!" |
+| **Bram** (`bram`) | Calls you "Doc". Warm, with contractions. Nuts, washers, sockets, the kettle | "I've got the nut loose. Now the wrench is stuck. We're making progress sideways." | "Hello, contractor. Please service your rover." |
+| **Odalys, as Dispatch** (`odalys`) | Company cheer over tiredness. Notices end with "Warmly, Dispatch." Her own notes later on don't | "All humidity observed since then is legally considered hearsay. Warmly, Dispatch." | "ALERT: ANOMALY DETECTED" |
+| **Inspector Vance** (`vance`) | Formal, dry, short. Never shouts. A clean logbook moves them | "One audit with nothing to write down." | Gloating, or small talk |
+| **AUD-1T** (`aud1t`) | Status reports and chimes. Polite. No contractions | "\*chime\* Calibration received. This unit's gauge now reads true." | "Whoops, my bad!" |
+| **Chet** (`chet`) | A salesman's short, sure sentences. Never offers an uncertainty | "There is an envelope under your airlock. This stays between the two of us." | Admitting a fault without being asked |
+| **Kestrel** (`kestrel`) | Few words, plain numbers, one eye on the sky | "Case open. Prices as listed. The sky can mind itself." | A long life story |
+| **Dr. Tibby Overton** (`tibby`) | Bright, quick bursts. Loves a failure that teaches something | "Good news! It's doing something." | A lecture on definitions |
+
+## More voices
+
+- **Old Orin** (`orin`): quiet and patient. Rock, echoes and beacons. Owns old mistakes plainly.
+- **Roz Tandy** (`roz`): big hat, three phones. Promises the barrel before the hole is drilled. "My rover's resting. In the puddle. On purpose, mostly."
+- **Rick Stewart** (`rill` in the code, they/them): young, earnest, with a clipboard. Trusts the panel at first and learns to check the water. "My boots are dry today. I'm keeping count. That's two."
+- **Ondine** (`ondine`): calm. "I have never been lost. I have been early to somewhere else."
+- **Pim**: 11 years old, and maps lunch.
+- **Nana Bea** (`nana`): knits, and notices more than she says.
+- **Ballast**: proud of a full-size error. "(11 ± 3) m/s. A smidge. I'd like that put on a flag."
+- **Hush**: soft and sorry. Never lies, but rounds and changes the subject. Gives the true number if you ask twice.
+- **Odile Brack** (`odile`): a dry lifeguard with an empty beach. "No running. I can hear it with my eyes shut."
+
+## What the check can't see
+
+Whether a line sounds like its speaker, whether a hint gives the answer away, and most text written in scripts. Reviewers read for those. Lin's contractions are checked below the speech keys in her own file, and in every file below a `lin` or `lin_again` key and in a text that starts with `LIN: `. Her lines anywhere else, other parts of `dialogue_dispatches.json` included, need a careful eye. The length limit for a beat holds below the speech keys listed as `BEAT_KEYS` in the checker, below `reply_` keys, and below `npcs` and `morning_dispatches` in `dialogue_dispatches.json`; add a new key for speech there.

@@ -188,7 +188,7 @@
       "role": "Scrapyard Rover Mechanic",
       "location": "scrapyard_rover_bay",
       "greetings": [
-        "Morning, Doc. Heard your tractor tried to till a boulder again—need a fresh axle or a therapist?",
+        "Morning, Doc. Heard your tractor tried to till a boulder again. Need a fresh axle or a therapist?",
         "If BNH asks, this whole garage is 'temporarily uncalibrated.' Saves me three hundred credits a week.",
         "Coffee's burnt, treads are bald, and the orbital relay's blinking amber. Standard Tuesday.",
         "Look who crawled out of the spider dome. Bring me anything shiny from the canyon?",
@@ -210,13 +210,13 @@
         "Wallet's empty and so is the tank. Take the small can. Come back when the turnips pay."
       ],
       "tarantula_silk_reactions": [
-        "Wait—your cobalt spider spun THAT? Throw away the corporate fiber cable, this stuff doesn't even kink.",
+        "Wait, your cobalt spider spun THAT? Throw away the corporate fiber cable, this stuff doesn't even kink.",
         "I don't do eight legs, friend, but if their silk keeps my torque wrench in spec, I'll knit 'em tiny sweaters.",
         "Careful waving that spool around. If the audit drone scans it, they'll tax your spiders as subcontractors.",
         "Wildest thing I've seen off-world: a fuzzy little bug out-engineering an entire orbital lab."
       ],
       "upgrade_and_audit_hints": [
-        "Drop a relay post on the north ridge before mining deep—otherwise your phone lag'll drive that drill straight into a cliff.",
+        "Drop a relay post on the north ridge before mining deep. Otherwise your phone lag'll drive that drill straight into a cliff.",
         "Bring me six crystal ore and I'll bolt wider treads onto your tractor. Cuts steering drift in half on loose dirt.",
         "Tip for Thursday's audit: zero your hygrometers before noon. The drone always checks the dome first.",
         "When a solar flare hits, park the bots and stay indoors. Saves me welding your bumper back on."

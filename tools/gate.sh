@@ -254,6 +254,14 @@ else
 	problems "$run/sp811.log" .
 fi
 
+if "$python" tools/check_copy_and_ui.py >"$run/copy.log" 2>&1 && grep -q ' 0 problem(s)' "$run/copy.log"; then
+	line "copy and UI" ok ""
+else
+	failed=1
+	line "copy and UI" FAILED "see copy.log"
+	problems "$run/copy.log" .
+fi
+
 # The parts of a full run: each test file goes to the part with the fewest bytes so far.
 parts=("")
 if [ -z "$only" ] && [ "$jobs" -gt 1 ]; then
