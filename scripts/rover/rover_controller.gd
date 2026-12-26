@@ -1111,6 +1111,13 @@ func _refresh_rack() -> void:
 	_place_cargo()
 
 
+## Only VisualRoot follows the slope and suspension.
+func passenger_place(slot: int) -> Transform3D:
+	var frame: Transform3D = _visual.global_transform if _visual != null else global_transform
+	var facing := Basis(Vector3.UP, PI) if slot == 2 else Basis.IDENTITY
+	return frame * Transform3D(facing, CoopWalkers.seat_offset(slot))
+
+
 func _place_cargo() -> void:
 	if _rack_can == null and _drum == null:
 		return
