@@ -53,7 +53,7 @@ func _process(_delta: float) -> void:
 		hub._toast("Fresh sets have arrived. Come and try them!")
 		queue_free()
 	elif get_tree().paused or not hub._near_table() or not hub._has_trip() or GameState.shuttle_trips.get(who, {}).get("ends_at") != end \
-			or GameState.place_of(who) != Shuttle.BELT or GameState.depth_of(who) != 0 \
+			or GameState.place_of(who) != Shuttle.BELT or GameState.depth_of(GameState.local_player_id) != 0 \
 			or QuestsUI.other_panel_open(get_tree(), self) or RoverController.input_blocked:
 		queue_free()
 
