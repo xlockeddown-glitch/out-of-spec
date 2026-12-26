@@ -161,3 +161,168 @@ func test_notes_and_thread_steps() -> String:
 		if SurveyNails.stage(at - 1) != i or SurveyNails.stage(at) != i + 1:
 			return "Wrong picture at %d." % at
 	return ""
+
+
+func test_lamp_steps_exclude_finds_and_cost() -> String:
+	var view := SurveyNailsView.new()
+	view.sites = [Vector2.ZERO, Vector2(99, 99), Vector2(99, -99)]
+	var problem: String = ""
+	for i: int in 5:
+		var distance: float = [50.0, 30.0, 10.0, 2.0, 1.19][i]
+		if view.sample(Vector2(distance, 0)) != i + 1:
+			problem = "Wrong lamp count."
+	var start := Time.get_ticks_usec()
+	for i: int in 10000:
+		view.sample(Vector2(i % 50, 0))
+	var elapsed := Time.get_ticks_usec() - start
+	print("  Survey sample %.2f microseconds, five times a second." % (elapsed / 10000.0))
+	view.ids = "0"
+	if view.sample(Vector2.ZERO) != 1 or view.nearest != -1 or elapsed > 1000000:
+		problem = "The finder follows a found nail or costs over 100 microseconds."
+	view.ids = "012"
+	if view.sample(Vector2.ZERO) != 0:
+		problem = "All three should silence it."
+	for node: Node in [view.sound, view.thread, view.names, view.lamps, view]:
+		node.free()
+	return problem
+
+
+func test_post_camera_inputs_and_sound() -> String:
+	var world: World = World.new()
+	var saved: Dictionary = world._saved()
+	var paused := GameClock.paused
+	GameClock.paused = true
+	GameState.set_world_seed(1234)
+	var farm: Node = await world._open_farm()
+	var problem: String = await _field(world, farm, farm._nails)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = paused
+	return problem
+
+
+func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
+	var floors: RefCounted = preload("res://tests/test_cute_floors.gd").new()
+	var actual: Array = floors._solids(farm)
+	var written: Array = floors._written_solids()
+	for i: int in written.size():
+		if "LostNails" in written[i][0] and written[i] != actual[i]:
+			return "Wrong survey solid %d: %s." % [i, actual[i]]
+	for body: StaticBody3D in [view.get_node("Post"), view.get_node("Board")]:
+		var box: BoxShape3D = body.get_child(0).shape
+		for x: int in [-1, 0, 1]:
+			for z: int in [-1, 0, 1]:
+				var at := Vector2(body.position.x + box.size.x * x / 2, body.position.z + box.size.z * z / 2)
+				if DrawnPaths.on_drawn_path(at) or BiomeData.on_road(at) or GameState.forage_covered(at) or Terrain.height(at, GameState.dug) != 0:
+					return "Bad foot at %s." % at
+				if GameState.dig_problem(Terrain.cell_at(at)) != SurveyNails.KEEP:
+					return "Can undermine the post or board."
+	await world._stand(SurveyNails.POST + Vector2.DOWN * 1.6)
+	await world._frames(4)
+	if farm.verb_target().get("verb") != "Take the finder" or not farm._verb_prompt.visible:
+		return "Missing post prompt. Got %s." % [farm.verb_target()]
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames()
+	if farm.verb_target().get("verb") != "Hang up the finder" or not farm._walkers._own.model._finder.visible:
+		return "The finder did not reach the glove."
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.pressed = true
+	mouse.position = farm._verb_prompt.get_global_rect().get_center()
+	farm._input(mouse)
+	if not view.hook.visible:
+		return "Click did not return the finder."
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	pad.pressed = true
+	farm._unhandled_input(pad)
+	if view.hook.visible:
+		return "Pad did not take the finder."
+	view._process(0.25)
+	if not view.sound.playing:
+		return "No tick."
+	var menu := Control.new()
+	view.add_child(menu)
+	for group: StringName in [QuestsUI.MODAL_GROUP, ConversationUI.GROUP]:
+		menu.add_to_group(group)
+		view._process(0)
+		if view.sound.playing or not view.target().is_empty():
+			return "Tick or prompt behind %s." % group
+		menu.remove_from_group(group)
+		view._process(0.25)
+	menu.free()
+	var lines: Array[String] = []
+	view.message.connect(func(line: String) -> void: lines.append(line))
+	for slot: int in 3:
+		await world._stand(view.sites[slot])
+		view._process(0.25)
+		if view.sound.stream != view.HUM or farm.verb_target().get("verb") != view.DIG:
+			return "Missing hum or dig at %s, got %s." % [view.sites[slot], farm.verb_target()]
+		farm._unhandled_input(world._press(KEY_E))
+		if not view.nails[slot].visible or not lines[-1].begins_with("Nail ") and slot != 2:
+			return "No standing nail or note."
+	view._process(0.25)
+	if view.sound.playing or view.lamps.visible or lines[-1] != SurveyNails.DONE:
+		return "No quiet all-found message."
+	for way: String in ["bed", "inside", "away", "rover"]:
+		CoopWalkers.finders[HOST] = true
+		view.hook.hide()
+		match way:
+			"bed": FarmCommands.answered.emit(&"go_to_bed", [], "")
+			"inside": CoopWalkers.enter_area(HOST, QuietHouse.ID)
+			"away": GameState.player_places[HOST] = [ZonePresence.DOME, 0]
+			"rover": CoopWalkers.out.erase(HOST)
+		view._process(0)
+		if not view.hook.visible or CoopWalkers.finders.has(HOST):
+			return "Still holding on %s." % way
+		GameState.player_places.erase(HOST)
+		CoopWalkers.in_area.erase(HOST)
+		await world._stand(SurveyNails.POST + Vector2.DOWN)
+	return ""
+
+
+func test_triangle_and_surface_budget() -> String:
+	var meshes: Array[Mesh] = []
+	var art: GDScript = preload("res://scripts/world/survey_nails_art.gd")
+	for draw: Callable in [art.post, art.board, art.thread.bind(5), art.lamps.bind(5), art.nail, art.nail, art.nail, art.finder, art.finder, art.finder, art.finder, MeetingsView._puff]:
+		var kit := RoundKit.new()
+		draw.call(kit)
+		meshes.append(kit.mesh())
+	var triangles: int = 0
+	var surfaces: int = 0
+	for mesh: Mesh in meshes:
+		triangles += mesh.get_faces().size() / 3
+		surfaces += mesh.get_surface_count()
+	print("  Survey uses %d triangles and %d surfaces with four finders." % [triangles, surfaces])
+	return "" if triangles <= 4000 and surfaces <= 21 else "Over budget."
+
+
+func test_lost_answers_real_refusal_and_morning() -> String:
+	var start := GameClock.elapsed_days
+	var view := SurveyNailsView.new()
+	var lines: Array[String] = []
+	view.message.connect(func(line: String) -> void: lines.append(line))
+	view.day = GameClock.get_day_index()
+	var problem: String = ""
+	for lost: String in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
+		view.pending = [0, view.day, 0, 0]
+		view._finish(lost)
+		if view.pending != [0, view.day, 0, 0] or lines[-1].contains("not saved"):
+			problem = "An unanswered claim was thrown away."
+		view._finish(SurveyNails.ALREADY)
+		if not view.pending.is_empty() or not lines[-1].begins_with("Nail "):
+			problem = "A saved retry looked like a failure."
+	view.pending = [0, view.day, 0, 0]
+	view._finish("Too far.")
+	if not view.pending.is_empty() or not lines[-1].contains("not saved"):
+		problem = "Real refusal was unclear."
+	for reply: String in ["", FarmCommands.WAITING_TEXT]:
+		view.pending = [0, view.day, 0, 0]
+		GameClock.elapsed_days = float(view.day)
+		view._finish(reply)
+		if not view.pending.is_empty() or not lines[-1].contains("Yesterday") or lines[-1].contains("counted") != reply.is_empty():
+			problem = "No clear answer across 06:00."
+	GameClock.elapsed_days = start
+	for node: Node in [view.sound, view.thread, view.names, view.lamps, view]:
+		node.free()
+	return problem

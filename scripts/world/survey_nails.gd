@@ -6,9 +6,9 @@ const COUNT: int = 3
 const GAP: float = 14.0
 const REACH: float = 1.2
 const STEPS: Array[int] = [1, 6, 15, 30, 60]
-const POST := Vector2(15, 19)
-const BOARD := Vector2(18, 19)
-const SITE := Rect2i(7, 9, 3, 1)
+const POST := Vector2(11.5, 19)
+const BOARD := Vector2(14.9, 18.75)
+const SITE := Rect2i(5, 9, 4, 1)
 const KEEP: String = "Leave the survey post and board standing."
 const DONE: String = "You found all three nails today."
 const ALREADY: String = "You already found that nail."
@@ -84,7 +84,7 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 		for attempt: int in cells:
 			var at := Forage._candidate((start + attempt * 1931) % cells, 0, false)
 			var cell := Terrain.cell_at(at)
-			if not open.has(cell) or SITE.has_point(cell) or not Forage._free(at, ground, finds, layout.homes):
+			if not open.has(cell) or at.distance_to(POST) < 6.0 or at.distance_to(BOARD) < 6.0 or SITE.has_point(cell) or not Forage._free(at, ground, finds, layout.homes):
 				continue
 			if result.any(func(other: Vector2) -> bool: return at.distance_to(other) < GAP):
 				continue

@@ -173,6 +173,7 @@ var _dig_pressed_msec: int = -OWN_DIG_MS
 var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
 var _forage: ForageView
+var _nails: SurveyNailsView
 var _meetings: MeetingsView
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
@@ -432,6 +433,9 @@ func _ready() -> void:
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)
+	_nails = SurveyNailsView.new()
+	_nails.message.connect(_hud.push_log)
+	$WorldView/WorldViewport/World.add_child(_nails)
 	_forage = ForageView.new()
 	_forage.list_found.connect(SideCardUI.open_list.bind(self))
 	$WorldView/WorldViewport/World.add_child(_forage)
@@ -1001,6 +1005,8 @@ func verb_target() -> Dictionary:
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
+		if last.is_empty() and find.is_empty() and _nails != null:
+			return _nails.target()
 		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
@@ -3054,6 +3060,10 @@ func other_rover_nodes() -> Array[RoverController]:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and verb_target().has("nails"):
+		get_viewport().set_input_as_handled()
+		_nails.use()
+		return
 	if PlaytestNotes.is_typing():
 		return
 	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
@@ -3320,6 +3330,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var line := await _meetings.meet(verb_target())
 		if is_inside_tree() and line != "":
 			_hud.push_log(line)
+	elif event.is_action_pressed(&"interact") and verb_target().has("nails"):
+		get_viewport().set_input_as_handled()
+		_nails.use()
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var message: String = await _forage.pick_up(verb_target())

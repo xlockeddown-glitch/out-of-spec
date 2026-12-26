@@ -168,6 +168,16 @@ func _build_cute() -> void:
 	_shadow = CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
 
 
+var _finder: MeshInstance3D
+
+
+func show_finder(held: bool) -> void:
+	if held and _finder == null:
+		_finder = RoundKit.node(_hands[0], "Finder", "survey_finder", SurveyNailsArt.finder)
+	if _finder != null:
+		_finder.visible = held
+
+
 func _refresh_can() -> void:
 	var carried: bool = not _seated and GameState.fuel_can_in_hand(_carrier) > 0.0
 	_motion.carries = carried
