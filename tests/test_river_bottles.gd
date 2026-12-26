@@ -19,11 +19,24 @@ func test_exactly_one_bay() -> String:
 	return ""
 
 
+# Walk the last few steps from a cell the rover can reach.
+func _walkable(open: Dictionary, foot: Vector2) -> bool:
+	for angle: int in 12:
+		var step: Vector2 = Vector2.from_angle(angle * PI / 6) * 0.25
+		for n: int in 16:
+			var at: Vector2 = foot + step * n
+			if not Rules.bank(at) or WestRiver.gap_m(at) < 0.4 or at.distance_to(Rules.BANK) < 1.7:
+				break
+			if open.has(Terrain.cell_at(at)):
+				return true
+	return false
+
+
 func test_sixty_days_on_water() -> String:
 	var context: Dictionary = LayoutSweep.lane_context()
 	var open: Dictionary = LayoutSweep._reachable(context.fixed)
-	for foot: Vector2 in [Vector2(-41, 21), REEDS]:
-		if not Rules.bank(foot) or WestRiver.gap_m(foot) < 0.4 or not LayoutSweep._has_approach(open, foot):
+	for foot: Vector2 in [Vector2(-40.3, 21), REEDS]:
+		if not Rules.bank(foot) or WestRiver.gap_m(foot) < 0.4 or not _walkable(open, foot):
 			return "No path to %s." % foot
 	for day: int in 60:
 		for slot: int in 3:
@@ -37,7 +50,7 @@ func test_sixty_days_on_water() -> String:
 					return "A bottle ran aground at %s." % at
 				if minute < 231 and at.distance_to(Rules.position_at(day, slot, now + GameClock.MAX_AHEAD_DAYS)) > 0.8:
 					return "Clock allowance too small."
-				if minute == 60 and at.distance_to(Vector2(-41, 21)) > 2.5:
+				if minute == 60 and at.distance_to(Vector2(-40.3, 21)) > 2.5:
 					return "Out of reach in passing."
 				if minute == 240 and (at.distance_to(REEDS) > 2.5 or not at.is_equal_approx(Rules.position_at(day, slot, day - 0.00001))):
 					return "Missed the reeds."

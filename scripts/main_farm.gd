@@ -123,6 +123,8 @@ var _polar_pad: ParkingPad
 var _maybe_pad: ParkingPad  # slice 376
 var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
+const BottleView: GDScript = preload("res://scripts/world/bottle_view.gd")
+var _bottles: BottleView
 var _river_pump_site: RiverPumpSite  # slice 389
 var _pucker_lake: PuckerLake  # slice 481
 const SkipRound: GDScript = preload("res://scripts/ui/skipping_round.gd")
@@ -329,6 +331,9 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_well_site)
 	_river_pump_site = RiverPumpSite.build()  # slice 389: refreshes itself on river_changed and load
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
+	if Terrain.river_cut:
+		_bottles = BottleView.new()
+		$WorldView/WorldViewport/World.add_child(_bottles)
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
 	if Terrain.pucker_cut:
