@@ -522,6 +522,9 @@ var hullabaloo_voucher: String = Hullabaloo.NONE
 const Lamps := preload("res://scripts/world/lamp_strings.gd")
 signal lamps_changed
 var lamp_strings: Dictionary = {}
+const Chimes := preload("res://scripts/world/play_it_back.gd")
+signal chimes_changed
+var chimes: Dictionary = {}
 
 ## Returns Mountain and the Prove-It Bench (CurioCase, slice 429). Today's finds dug out of the
 ## pile ({ "day", "ids" }), the gadgets ({ "untested": [{ id, holder }], "shelf": [ids] }) and the
@@ -2002,7 +2005,7 @@ const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "k
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
-	"lamp_strings", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
+	"lamp_strings", "chimes", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "survey_rows", "survey_total", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
@@ -2510,6 +2513,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return StarPictures.BAD
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad crockery record."
+	if not Chimes.valid(data.get("chimes", {}), data.get("guest_ids", {})):
+		return "Invalid chimes record."
 	if not StrayCases.valid(data.get("stray_cases", {}), data.get("guest_ids", {})):
 		return "Invalid stray_cases record."
 	if not FalseWeight.valid(data.get("false_weights", {})):
@@ -3059,6 +3064,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	star_pictures_changed.emit()
 	echo_changed.emit()
 	slab_changed.emit()
+	chimes_changed.emit()
 	stray_cases_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
@@ -5471,6 +5477,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				nails_changed.emit()
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
+			if chimes.get("players", {}).erase(player_id):
+				chimes_changed.emit()
 			if player_id in lamp_strings.get("players", {}):
 				lamp_strings = Lamps.without(lamp_strings, player_id)
 				lamps_changed.emit()
@@ -13484,6 +13492,37 @@ func knob_turn(player_id: String = "") -> Dictionary:
 
 func knob_choose(pick: String, previous: String, player_id: String = "") -> Dictionary:
 	return KnobCase.choose(self, pick, previous, _player(player_id))
+
+
+func play_it_back(day: int, slot: int, notes: String, player_id: String = "") -> Dictionary:
+	var who := _player(player_id)
+	var walkers := _walkers()
+	var pose: Variant = walkers.moon_poses(Shuttle.HULLABALOO).get(who)
+	var reach := Chimes.REACH + (0.0 if who == HOST_PLAYER_ID else CoopWalkers.AREA_SLACK_M)
+	if FarmCommands.guest or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or walkers.is_riding(who) \
+			or who in CoopBeds.in_bed or place_of(who) != Shuttle.HULLABALOO or depth_of(who) != 0 \
+			or not CoopWalkers.is_pose(pose) or pose.size() != 5 \
+			or not CoopWalkers.spot(pose).distance_to(HullabalooTown.spot(Chimes.AT)) <= reach:
+		return {"ok": false, "reason": "Stand by the chimes."}
+	var players: Dictionary = chimes.get("players", {}).duplicate()
+	var row: Dictionary = players.get(who, {})
+	if day < 0 or day != GameClock.get_day_index() or day < row.get("day", 0):
+		return {"ok": false, "reason": Chimes.NEW_DAY}
+	if slot < 0 or slot >= Chimes.LENGTHS.size() or notes.length() != Chimes.LENGTHS[slot] or notes != Chimes.tune(world_seed, day, slot):
+		return {"ok": false, "reason": "Check the tune again."}
+	var mask := Chimes.mask(row, day)
+	if mask & (1 << slot):
+		return {"ok": false, "reason": Chimes.SAVED}
+	mask |= 1 << slot
+	players[who] = {"day": day, "mask": mask, "count": row.get("count", 0) + 1, "sets": row.get("sets", 0) + int(mask == 7)}
+	var next := {"total": chimes.get("total", 0) + 1, "players": players}
+	if not Chimes.valid(next, guest_ids):
+		return {"ok": false, "reason": "The book is full."}
+	chimes = next
+	var xp := int(DataManager.get_record(SKILLS_TABLE, "chimes_%d" % notes.length(), "xp_sources").xp)
+	_walk_xp("relationships", xp, who)
+	chimes_changed.emit()
+	return {"ok": true, "xp": xp}
 
 
 func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: String = "") -> Dictionary:

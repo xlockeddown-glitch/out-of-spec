@@ -105,6 +105,7 @@ const SHOWN_BY: Dictionary = {
 	&"own_moon_changed": ["own_moon"],
 	&"hullabaloo_voucher_changed": ["hullabaloo_voucher"],
 	&"hullabaloo_changed": ["hullabaloo_state"],
+	&"chimes_changed": ["chimes"],
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
 	&"house_changed": ["house_state", "decor_found"],

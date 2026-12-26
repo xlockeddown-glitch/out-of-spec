@@ -212,3 +212,7 @@ static func is_anything_down() -> bool:
 ## Whether losing the window's focus is no reason to let go: the claimed controller goes on.
 static func outlasts_focus() -> bool:
 	return active and claimed != NOBODY
+
+
+static func axis_value(device: int, axis: JoyAxis) -> float:
+	return Input.get_joy_axis(device, axis) if device in connected() else 0.0
