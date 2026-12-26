@@ -293,7 +293,8 @@ func test_setup_round_hint_tooltip_result_skip_and_leaving() -> String:
 			game._begin(SetTheZero.Stage.RESULT)
 			if game._hint_label.text != "Score 98 of 100.":
 				return "The result gave away the grade. " + game._hint_label.text
-			game._finish(MinigameScore.SKIPPED)
+			game._begin(SetTheZero.Stage.COARSE)
+			game.skip()
 			var record: Dictionary = GameState.rover_grades.get(TRACTOR, {})
 			if paid and (record.get("first_grade") != MinigameScore.unit_grade(60) or record.get("overhaul") != "used"):
 				return "Esc on a paid try must keep the grade and use the try. " + str(record)

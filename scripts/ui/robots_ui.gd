@@ -244,7 +244,9 @@ func _setup_closed(id: String) -> void:
 	_setup = null
 	_shell.panel.show()
 	if is_visible_in_tree():
-		_focus_row(id + " joints")
+		# No joints button left (paid try used, best grade): CLOSE, never a button that spends.
+		var joints: Control = _find_row(id + " joints")
+		(joints if joints != null else _close_button).grab_focus()
 
 
 func _add_cosmetic_rows(id: String) -> void:

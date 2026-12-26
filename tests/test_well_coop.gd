@@ -144,6 +144,8 @@ func test_the_guests_own_call_is_refused_and_a_late_guest_sees_the_rig() -> Stri
 		if late == null:
 			return "The late guest got no farm."
 		var seen: GameStateScript = late.commands.state
+		if seen.well_state != farm.well_state:
+			print("NOTE: the late guest's first copy of the well differs.\nHost:  %s\nGuest: %s" % [farm.well_state, seen.well_state])
 		if not _same(late) or seen.well_state.stage != "bolted":
 			return "A late guest should see the rig as it is.\nHost:  %s\nGuest: %s" % [farm.well_state, seen.well_state]
 		if not seen.well_secret.is_empty():

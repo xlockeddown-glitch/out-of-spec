@@ -269,7 +269,8 @@ func test_setup_round_hint_tooltip_result_and_skip() -> String:
 			game._begin(TorqueToSpec.Stage.RESULT)
 			if game._hint_label.text != "Score 98 of 100." or "XP" in game._hint_label.text or MinigameScore.RARE.to_upper() in game._hint_label.text.to_upper():
 				return "The result gave away the grade or the XP. " + game._hint_label.text
-			game._finish(MinigameScore.SKIPPED)
+			game._begin(TorqueToSpec.Stage.READY)
+			game.skip()
 			var grade: String = GameState.robot_grade(ID)
 			if paid and (grade != MinigameScore.unit_grade(60) or GameState.robots[ID].overhaul != "used"):
 				return "Esc on a paid try must keep the grade and use the try. " + grade
@@ -279,7 +280,7 @@ func test_setup_round_hint_tooltip_result_and_skip() -> String:
 		return "")
 
 
-func test_setup_practice_text_and_wheel_service_unchanged() -> String:
+func test_wheel_service_text_unchanged() -> String:
 	var game: TorqueToSpec = load("res://ui/minigames/torque_to_spec.tscn").instantiate()
 	Engine.get_main_loop().root.add_child(game)
 	game.play(0.0, MinigameSettings.Mode.STANDARD, 5, "The rover's wheel nuts")
@@ -587,4 +588,6 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 					return "Wrong or clipped reveal. " + page.line.text
 			page.free()
 			first = false
-		return "" if ui._find_row(ID + " joints") == null else "Offered a third setup.")
+		if ui._find_row(ID + " joints") != null:
+			return "Offered a third setup."
+		return "" if ui._close_button.has_focus() else "With no joints button left, focus should go to CLOSE.")

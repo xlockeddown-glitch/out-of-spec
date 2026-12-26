@@ -396,7 +396,7 @@ func test_the_last_hour_is_kept_for_every_count() -> String:
 		if DailyOffers.finds_lying(farm, "heap") != 1:
 			return "No heap at exactly 05:00."
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 5.0) + after
-		if DailyOffers.finds_lying(farm, "heap") != 0 or DailyOffers.finds_lying(farm, "dew") != 0:
+		if DailyOffers.finds_lying(farm, "heap") != 0 or DailyOffers.finds_lying(farm, "dew") != 0 or DailyOffers.finds_lying(farm, "") != 20:
 			return "Counted a heap or dew just after 05:00."
 		return "")
 
