@@ -172,6 +172,12 @@ func _card(room: LowerGalleryRoom, pad: bool) -> String:
 		await keys.root.get_tree().process_frame
 		if keys.root.gui_get_focus_owner() != keys.page._again or not keys.root.get_visible_rect().encloses(keys.page._shell.panel.get_global_rect()):
 			return "Unsafe focus or clipped panel at %d." % bit
+		if bit in [2, 3]:
+			if tubes.rate != 0:
+				return "The tuned pair never held still."
+			tubes._process(1.25)
+			if tubes.rate != Q.ERRORS[bit - 1]:
+				return "Did not hear the next pair before the spoon."
 		_press(2, pad)
 		if not Q.heard(GameState.side_state[Q.ID]) or not tubes.voice.playing:
 			return "No sound at %d." % bit
@@ -188,20 +194,25 @@ func _card(room: LowerGalleryRoom, pad: bool) -> String:
 			if Q.line("five") not in keys.page._said:
 				return "The hint disappeared on reopening."
 			keys.page._number.text = "7"
-			SaveGame.restore(save)
+			var why: String = SaveGame.restore(save)
+			if why != "":
+				return why
+			# A load forgets walkers. Let the hall publish our pose again.
+			await keys.root.get_tree().process_frame
+			await keys.root.get_tree().process_frame
 			if Q.line("five") in keys.page._said or keys.page._number.text != "":
 				return "An old save kept the draft or hint."
 			for digit: int in [3, 13, 8]:
 				_press(digit, pad)
 			_press(-1, pad)
 		else:
-			if strip.rates != [Q.ERRORS[bit - 1], tubes.rate] or not tubes.water[bit - 1].visible:
+			if strip.rates != [Q.ERRORS[bit - 1], tubes.rate] or not tubes.water.visible:
 				return "Missing water or comparison."
 			GameSettings.set_reduced_effects(true)
 			tubes._process(0.1)
 			var light: float = tubes.glow.emission_energy_multiplier
 			tubes._process(0.2)
-			if tubes.glow.emission_energy_multiplier != light or not tubes.threads[1].visible:
+			if tubes.glow.emission_energy_multiplier != light or not tubes.threads.visible or tubes.threads.mesh.get_aabb().size.x < 0.19:
 				return "Unsteady threads."
 			_press(1 + int(answer(GameState, bit)), pad)
 		if GameState.side_state[Q.ID].stage != Q.STAGES[bit + 1]:
@@ -213,7 +224,10 @@ func _card(room: LowerGalleryRoom, pad: bool) -> String:
 
 func _evenings(room: LowerGalleryRoom) -> String:
 	var tubes: Tubes = room.tubes
+	var melody: Array[float] = [160, 200, 240, 200, 160, 150, 160, 120, 150, 160, 200, 160, 150, 160, 150, 120]
 	for i: int in 16:
+		if not is_equal_approx(tubes.voice.pitch_scale * 160, melody[i]) or tubes.voice.stream != SingingCaveSounds.CHIME:
+			return "Wrong chime at note %d." % i
 		tubes._process(0.625)
 		if tubes.index != (i + 2 if i < 15 else -1):
 			return "Short or long tune."

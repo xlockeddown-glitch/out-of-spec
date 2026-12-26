@@ -6,8 +6,8 @@ const TUNE: Array[int] = [3, 4, 5, 4, 3, 2, 3, 1, 2, 3, 4, 3, 2, 3, 2, 1]
 const BEAT: float = 0.625
 var voice := AudioStreamPlayer.new()
 var glow := TunnelLook.glow_mat(Color("#fff3cb"), 1.0, false)
-var threads: Array[MeshInstance3D] = []
-var water: Array[MeshInstance3D] = []
+var threads := MeshInstance3D.new()
+var water := MeshInstance3D.new()
 var bit: int
 var wet: bool
 var elapsed: float
@@ -69,7 +69,7 @@ static func glass() -> AudioStreamWAV:
 	samples.resize(512)
 	for i: int in 256:
 		var a: float = TAU * i / 256
-		samples.encode_s16(i * 2, roundi(18000 * (sin(a) + 0.42 * sin(2*a) + 0.22 * sin(3*a) + 0.1 * sin(5*a))))
+		samples.encode_s16(i * 2, roundi(18000 * (sin(a) + 0.42 * sin(2 * a) + 0.22 * sin(3 * a) + 0.1 * sin(5 * a))))
 	tone.format = AudioStreamWAV.FORMAT_16_BITS
 	tone.mix_rate = roundi(256 * Q.note(Q.LENGTHS[0]))
 	tone.data = samples
@@ -80,14 +80,12 @@ static func glass() -> AudioStreamWAV:
 func _ready() -> void:
 	rotation.y = PI / 4
 	add_child(voice)
-	for i: int in 2:
-		var thread := MaybeYardProps.ball(self, Vector3.ZERO, Vector3.ONE, Color.WHITE)
-		thread.material_override = glow
-		thread.hide()
-		threads.append(thread)
-	for i: int in 3:
-		var base: Vector3 = Form.tube_base(2 * i + 1)
-		water.append(MaybeYardProps.drum(self, base + Vector3.UP * 0.105, 0.083, 0.1, MaybeYardProps.TEAL))
+	# One surface each for the light and the water, even with all three pairs full.
+	threads.material_override = glow
+	add_child(threads)
+	_light(0)
+	threads.hide()
+	add_child(water)
 	_refresh(true)
 	GameState.side_changed.connect(_refresh)
 
@@ -97,14 +95,17 @@ func _refresh(initial: bool = false) -> void:
 	var poured: bool = wet
 	bit = Q.STAGES.find(row.stage)
 	wet = bit in range(4) and Q.heard(row)
-	for i: int in 3:
-		water[i].visible = bit > i + 1 or (bit == i + 1 and wet)
+	var count: int = clampi(bit - 1 + int(wet), 0, 3)
+	water.visible = count > 0
+	water.mesh = RoundKit.made("nana_water_%d" % maxi(1, count), func(art: RoundKit) -> void:
+		for i: int in maxi(1, count):
+			var base: Vector3 = Form.tube_base(2 * i + 1)
+			art.can(0.083, 0.083, 0.12, MaybeYardProps.TEAL, base + Vector3.UP * 0.05, Vector3.ZERO, 8))
 	if initial or (previous == bit and poured == wet):
 		return
 	voice.stop()
 	index = -1
-	for thread: MeshInstance3D in threads:
-		thread.hide()
+	threads.hide()
 	if bit == 5:
 		play_tune()
 	elif wet or bit == 1:
@@ -128,12 +129,12 @@ func _sound(pair: int, speed: float) -> void:
 	_light(pair)
 
 func _light(pair: int) -> void:
-	for i: int in 2:
-		var part: MeshInstance3D = threads[i]
-		part.visible = i == 0 or pair < 3
-		var foot: Vector3 = Form.tube_base(pair * 2 + i if pair < 3 else pair + 3)
-		part.scale = Vector3(0.043, 1.55 - foot.y, 0.035)
-		part.position = Vector3(foot.x, (1.8 + foot.y) / 2, 0.081)
+	threads.mesh = RoundKit.made("nana_light_%d" % pair, func(art: RoundKit) -> void:
+		for i: int in (2 if pair < 3 else 1):
+			var foot: Vector3 = Form.tube_base(pair * 2 + i if pair < 3 else pair + 3)
+			var at := Vector3(foot.x, (1.8 + foot.y) / 2, 0.083)
+			art.ball(Vector3(0.052, 1.55 - foot.y, 0.035), Color.WHITE, at, Vector3.ZERO, 8))
+	threads.show()
 
 func play_tune() -> void:
 	if index >= 0:
@@ -141,7 +142,6 @@ func play_tune() -> void:
 	index = 0
 	elapsed = 0
 	voice.stream = SingingCaveSounds.CHIME
-	voice.volume_db = -24
 	_next()
 
 func _next() -> void:
@@ -166,13 +166,15 @@ func _process(delta: float) -> void:
 			_next()
 			return
 		index = -1
-	elif not threads[0].visible:
+	elif not threads.visible:
 		return
+	elif rate == 0 and bit in [2, 3] and elapsed >= 1.25:
+		# Hold the tuned note before introducing the next pair.
+		listen()
 	elif elapsed < Q.SECONDS:
 		var level: float = Q.swell(rate, elapsed) if rate > 0 else 1.0
 		glow.emission_energy_multiplier = 1.1 if GameSettings.reduced_effects() else 0.8 + level * 0.6
-		voice.volume_linear = db_to_linear(-24) * level * smoothstep(0, 0.12, minf(elapsed, Q.SECONDS - elapsed))
+		voice.volume_linear = db_to_linear(-24) * level * smoothstep(0, 0.12, minf(elapsed, (1.25 if rate == 0 and bit in [2, 3] else Q.SECONDS) - elapsed))
 		return
 	voice.stop()
-	for thread: MeshInstance3D in threads:
-		thread.hide()
+	threads.hide()

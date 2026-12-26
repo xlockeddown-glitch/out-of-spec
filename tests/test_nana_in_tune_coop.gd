@@ -81,7 +81,10 @@ func _late(farm: Node, miss: bool) -> String:
 	if miss:
 		var page: SideCardUI = room.tubes.get_child(-1) as SideCardUI
 		ok = page != null and Q.line("slow" if Q.low(copy, 0) else "fast") in page._said
-	hall.free()
+		if page != null:
+			page.free()
+	hall.get_parent().remove_child(hall)
+	hall.call_deferred("free") # Let the ledges finish their deferred paint first.
 	GameState.side_state = held[0]
 	GameState.world_seed = held[1]
 	WalkAreaScene.area_id = held[2]
