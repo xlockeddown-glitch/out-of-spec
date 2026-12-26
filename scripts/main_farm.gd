@@ -170,6 +170,7 @@ var _dig_pressed_msec: int = -OWN_DIG_MS
 ## _say_now_and_then: each line's [rover position, msec] when it was last said.
 var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
+var _forage: ForageView
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
 var _tractor_shown_step: int = -1
@@ -425,6 +426,9 @@ func _ready() -> void:
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
+	_forage = ForageView.new()
+	$WorldView/WorldViewport/World.add_child(_forage)
+	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
 	$WorldView/WorldViewport/World.add_child(stone_view)
@@ -943,7 +947,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _forage.target() if _forage != null else {}]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -3172,6 +3176,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		var message: String = await _forage.pick_up(verb_target())
+		if is_inside_tree() and message != "":
+			_hud.push_log(message)
 	elif event.is_action_pressed(&"interact") and verb_target().has("pucker") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 483: a stream's bucket or meter, and the pan
 		_use_pucker(verb_target()["pucker"])

@@ -5,6 +5,10 @@ extends DirectionalLight3D
 ## already light. Warm at dawn and dusk, fading to dim blue moonlight over a short
 ## twilight. Also scales the sky and ambient light so nights read as nights.
 
+signal daylight_changed
+
+var _night: bool = false
+
 const CONFIG_TABLE: StringName = &"day_night"
 const COLOR_LOW_SUN := Color(1.0, 0.62, 0.38)
 const COLOR_HIGH_SUN := Color(1.0, 0.97, 0.92)
@@ -65,6 +69,9 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var hour: float = GameClock.get_hour()
+	if _night != LabExterior.is_night(hour, _dawn_hour, _dusk_hour):
+		_night = not _night
+		daylight_changed.emit()
 	var t: float = inverse_lerp(_dawn_hour, _dusk_hour, hour)  # 0 dawn .. 1 dusk
 	var daylight: float = clampf(sin(clampf(t, 0.0, 1.0) * PI), 0.0, 1.0)
 	var is_day: bool = t > 0.0 and t < 1.0

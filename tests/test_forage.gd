@@ -184,3 +184,80 @@ func test_scavenging_training_matches_the_finds() -> String:
 			return "Wrong training row %s." % row
 		last = int(row.min_level)
 	return ""
+
+
+const World: GDScript = preload("res://tests/test_claim_world.gd")
+
+
+func test_real_e_and_the_farm_camera() -> String:
+	var world := World.new()
+	var saved := world._saved()
+	var paused: bool = GameClock.paused
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12.0)
+	GameState.forage_taken = {}
+	var farm: Node = await world._open_farm()
+	var problem: String = await _at_farm(world, farm, farm._forage)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = paused
+	return problem
+
+
+func _at_farm(world: World, farm: Node, view: ForageView) -> String:
+	if view.left.size() != 15 or farm.verb_target().has("forage"):
+		return "Wrong daylight count or a prompt in the rover."
+	var find: Dictionary = view.left.front()
+	var cell := Terrain.cell_at(find.at)
+	GameState.structures[cell] = {"kind": "fence", "rot": 0, "wear": 0}
+	GameState.structures_changed.emit()
+	var hidden: bool = not view.left.has(find) and _drawn(view) == 14
+	GameState.structures.erase(cell)
+	GameState.structures_changed.emit()
+	if not hidden or not view.left.has(find):
+		return "Cover did not hide and uncover the same find."
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 22.0)
+	await world._frames()
+	if view.left.size() != 20 or _drawn(view) != 20:
+		return "Dusk did not bring the flowers."
+	var triangles: int = 0
+	var draws: int = 0
+	for group: MultiMesh in view._groups.values():
+		draws += group.mesh.get_surface_count()
+		triangles += group.mesh.get_faces().size() / 3 * group.visible_instance_count
+		if group.mesh.surface_get_material(0).emission_enabled:
+			return "Glowing forage."
+	if draws >= 6 or triangles >= 8000 or view.is_processing():
+		return "Forage cost %d draws and %d triangles or has a process loop." % [draws, triangles]
+	print("  Forage at dusk uses %d draws and %d triangles." % [draws, triangles])
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 5.0)
+	await world._frames()
+	if _drawn(view) != 15:
+		return "Frost did not melt."
+	await world._stand(find.at + Vector2.RIGHT)
+	await world._frames(4)
+	var label: VerbPrompt = farm._verb_prompt
+	var name: String = Forage.KINDS[find.kind].name
+	if not label.visible or not label.text.contains(name + "  Pick up") or farm.verb_target().get("forage") != find:
+		return "Missing prompt at %s. Got %s." % [find, label.text]
+	var before := TradeRules.stock(GameState, Forage.good(find.kind))
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames(3)
+	if view.left.has(find) or _drawn(view) != 14 or GameState.forage_taken_today() != [find.id] or farm.verb_target().has("forage"):
+		return "E left the find or its prompt."
+	if TradeRules.stock(GameState, Forage.good(find.kind)) != before + 1:
+		return "E gave no item."
+	var hen: Vector3 = farm._animals._groups["dome_hen"].spot_pos
+	await world._stand(Vector2(hen.x, hen.z))
+	if world._verb(farm) != WildAnimals.VERB_FEED:
+		return "Lost the animal prompt to %s." % world._verb(farm)
+	GameClock.elapsed_days = 4.0
+	GameClock.day_started.emit(5)
+	return "" if view.day == 5 and _drawn(view) == 15 else "No fresh finds on the next day."
+
+
+func _drawn(view: ForageView) -> int:
+	var total: int = 0
+	for group: MultiMesh in view._groups.values():
+		total += group.visible_instance_count
+	return total
