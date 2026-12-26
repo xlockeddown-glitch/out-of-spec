@@ -188,12 +188,14 @@ var _compact: bool = false
 var _driving: bool = true
 var _link_warning: bool
 var _silk_warning: bool
+var _has_spools: bool
 var _linked: bool
 var _low_battery: bool
 var _low_fuel: bool
 var _slide: Tween
 var _replaying: bool
 var _job_buttons: Dictionary[int, Button] = {}
+var _job_requested: bool
 
 
 func _shortcut(words: String, act: Callable) -> Button:
@@ -258,7 +260,9 @@ func _latest() -> void:
 
 func _show_jobs() -> void:
 	var choices: bool = _jobs_offers.any(func(job: Dictionary) -> bool: return not job.disabled)
-	_jobs_scroll.visible = not _bram_scroll.visible and _jobs_box.get_child_count() > 0 and (GameSettings.phone_card("jobs") or choices or not _jobs_active.is_empty())
+	# A numbered offer can be requested even while the shop has the screen.
+	var board: bool = not _bram_scroll.visible and (GameSettings.phone_card("jobs") or choices or not _jobs_active.is_empty())
+	_jobs_scroll.visible = _jobs_box.get_child_count() > 0 and (_job_requested or board)
 
 
 func _show_log() -> void:
@@ -278,6 +282,8 @@ func _switch(animate: bool = true) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE if put_away else MOUSE_FILTER_STOP
 	strip.visible = put_away
 	strip.clear()
+	_job_requested = false
+	_show_jobs()
 	_refresh_strip()
 	if not put_away:
 		_log_scroll_anchor = 0
@@ -286,6 +292,7 @@ func _switch(animate: bool = true) -> void:
 		_queue_fit_to_viewport()
 	if _slide:
 		_slide.kill()
+		_slide = null
 	_slide_by(0.0)
 	if animate and not GameSettings.reduced_effects():
 		_slide = create_tween()
@@ -316,8 +323,9 @@ func _refresh_strip() -> void:
 	if _wrap_encoder_button.visible and not _wrap_encoder_button.disabled: offers.append("Wrap")
 	var key: String = Controls.short_prompt(&"phone_toggle")
 	if key == Controls.SHORT_MENU: key = ActionsMenuUI.CHORD_TEXT
-	var next: String = _pinned_label.text if _pinned_label.visible else str(QuestLog.tractor_job_card(GameState, GameState.local_player_id).get("step", ""))
-	if not GameSettings.phone_card("step"): next = ""
+	var next: String = ""
+	if GameSettings.phone_card("step"):
+		next = _pinned_label.text if _pinned_label.visible else str(QuestLog.tractor_job_card(GameState, GameState.local_player_id).get("step", ""))
 	strip.tell(_clock_label.text + "    " + _credits_label.text, next,
 		" · ".join(alerts), (", ".join(offers) + ": " + key) if not offers.is_empty() else "")
 
@@ -329,7 +337,7 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 	var target: Control
 	match kind:
 		&"spool":
-			if _slot_spool_button.disabled: return false
+			if not _slot_spool_button.visible: return false
 		&"wrap":
 			if not _wrap_encoder_button.visible: return false
 		&"job": target = _job_buttons.get(index)
@@ -342,7 +350,9 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 	GameSettings.toggle_phone()
 	if target != null:
 		var scroll: ScrollContainer = _jobs_scroll if kind == &"job" else _bram_scroll
-		scroll.show()
+		if kind == &"job":
+			_job_requested = true
+			_show_jobs()
 		_focus_row(scroll, target)
 	return true
 
@@ -585,7 +595,6 @@ func _ready() -> void:
 		GameState.connect(shown, _refresh_exposure)
 	GameState.recal_changed.connect(_refresh_exposure)
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
-	GameState.farm_loaded.connect(_refresh_pinned)
 	GameState.tractor_job_changed.connect(_refresh_pinned)
 	GameState.farm_loaded.connect(_refresh_loom)
 	QuestPin.add_listener(_refresh_pinned)
@@ -611,8 +620,8 @@ func _exit_tree() -> void:
 		GameState.recal_changed.disconnect(_refresh_exposure)
 	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
 		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
-	if GameState.farm_loaded.is_connected(_refresh_pinned):
-		GameState.farm_loaded.disconnect(_refresh_pinned)
+	if GameState.farm_loaded.is_connected(_cards):
+		GameState.farm_loaded.disconnect(_cards)
 	if GameState.tractor_job_changed.is_connected(_refresh_pinned):
 		GameState.tractor_job_changed.disconnect(_refresh_pinned)
 	if GameState.farm_loaded.is_connected(_refresh_loom):
@@ -945,7 +954,7 @@ func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gos
 	_spool_label.text = "SILK SPOOLS %s" % spools
 	_slot_spool_button.disabled = not can_slot
 	_silk_warning = color == COLOR_WARN or silk_word in ["tired", "nearly spent"]
-	_spool_label.visible = spools != "" and spools != "0"
+	_has_spools = spools != "" and spools != "0"
 	_show_readings()
 	_refresh_strip()
 
@@ -1046,8 +1055,11 @@ func set_gauge_set(text: String) -> void:
 
 ## The enclosure's molt, "" to hide the row.
 func set_molt(text: String) -> void:
+	var shown: String = PlayerText.glue(text)
+	if _molt_label.text == shown and _molt_label.visible == (text != ""):
+		return
 	_molt_label.visible = text != ""
-	_molt_label.text = PlayerText.glue(text)
+	_molt_label.text = shown
 	_queue_fit_to_viewport()
 
 
@@ -1064,10 +1076,11 @@ func set_build(text: String) -> void:
 
 ## The storm badge (StormForecast.badge_text), "" to hide the row. Display only.
 func set_storm_badge(text: String) -> void:
-	if _storm_badge_label.text == text and _storm_badge_label.visible == (text != ""):
+	var shown: String = PlayerText.glue(text)
+	if _storm_badge_label.text == shown and _storm_badge_label.visible == (text != ""):
 		return
 	_storm_badge_label.visible = text != ""
-	_storm_badge_label.text = PlayerText.glue(text)
+	_storm_badge_label.text = shown
 	_forecast()
 	_refresh_strip()
 	_queue_fit_to_viewport()
@@ -1090,7 +1103,7 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	_bram_panel.show()
 	_bram_scroll.show()
 	# The job list steps aside for his shop so the dispatch log stays on screen.
-	_jobs_scroll.visible = false
+	_show_jobs()
 	_show_readings()
 	# His stock needs the room; the log gives way as it did before jobs.
 	_log_scroll.custom_minimum_size.y = scaled(SCROLL_MIN_HEIGHT)
@@ -1126,6 +1139,7 @@ func _show_readings() -> void:
 	_lag_label.visible = signals
 	_relay_status_label.visible = driving or _silk_warning or not _slot_spool_button.disabled
 	_slot_spool_button.visible = driving or not _slot_spool_button.disabled
+	_spool_label.visible = _has_spools and (_slot_spool_button.visible or _silk_warning)
 	var room: bool = not _bram_scroll.visible or get_viewport_rect().size.y >= ROOMY_PX
 	# Pulling to Starboard explicitly asks for this key, even with a different pin.
 	var lesson: Dictionary = GameState.quest_state.get("masa_pulling_to_starboard", {})
@@ -1219,6 +1233,7 @@ func _job_tag(index: int) -> String:
 ## Accepted jobs as lines, today's offers as ACCEPT buttons. Each offer is
 ## { "text", "disabled" }; `note` shows when there are no offers.
 func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: String, slot_note: String = "") -> void:
+	_job_requested = _job_requested and offers == _jobs_offers
 	_jobs_told = true
 	_jobs_active = active
 	_jobs_offers = offers
@@ -1425,6 +1440,7 @@ static func _row_ends(box: VBoxContainer, top: float) -> Array[float]:
 func hide_bram() -> void:
 	_bram_panel.hide()
 	_bram_scroll.hide()
+	_job_requested = false
 	_refresh_strip()
 	_show_readings()
 	_show_jobs()
@@ -1618,8 +1634,8 @@ static func _is_prompt(line: String) -> bool:
 
 ## Older dispatches arrive as bare words. Keep their refusal wording intact.
 static func _refusal(line: String) -> bool:
-	var lower: String = line.to_lower()
-	for word: String in ["refus", "failed", "not accepted", "on foot", " first", "cannot", "can't", "can’t", "need ", "not enough", "no fuel", "not open", "passenger", "locked", "too far", "no room", "not ready", "not allowed", "denied"]:
+	var lower: String = line.to_lower().replace("’", "'")
+	for word: String in ["refus", "failed", "not accepted", "on foot", " first.", "cannot", "can't", "need ", "not enough", "no fuel", "not open", "passenger", " locked", "too far", "no room", "not ready", "not allowed", "denied"]:
 		if lower.contains(word):
 			return true
 	return false

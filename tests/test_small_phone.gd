@@ -91,6 +91,12 @@ func test_refusal_survives_ten_lines() -> String:
 	GameSettings.toggle_phone()
 	if hud._log_label.text.split("\n").size() != 11 or not hud._log_label.text.ends_with(refused):
 		problem = "Lost log entries."
+	GameSettings.toggle_phone()
+	hud.push_log("The lender says no.", true)
+	for i: int in 10:
+		hud.push_log("Chat %d" % i)
+	if hud.strip.slips[1].text != "The lender says no.": problem = "Lost a marked refusal."
+	GameSettings.toggle_phone()
 	hud.free()
 	return problem
 
@@ -103,11 +109,13 @@ func test_first_job_press_does_not_accept() -> String:
 		for i: int in ActionsMenuUI.JOB_ACTIONS.size():
 			GameState.job_board.append(GameState._job_templates()[0].duplicate(true))
 		farm._refresh_jobs_hud()
+		hud.show_bram("Trade", 4, 4, false)
 		for action: StringName in ActionsMenuUI.JOB_ACTIONS:
 			if not hud.put_away: GameSettings.toggle_phone()
 			if not hud.strip.choice.text.contains("Jobs"): return "Jobs not announced."
 			check._asked.clear()
 			farm._unhandled_input(check._press(action))
+			hud._show_jobs()
 			if not check._asked.is_empty() or hud.put_away or not hud._jobs_scroll.is_visible_in_tree():
 				return "First press accepted or hid " + action
 		farm._unhandled_input(check._press(&"accept_job_1"))
@@ -172,6 +180,7 @@ func test_warnings_binding_and_fit() -> String:
 	hud.show_standards([{"id":"a", "text":"Buy", "disabled":false}], "")
 	hud.show_jobs([], [{"text":"Offer", "disabled":false}], "")
 	hud.set_encoder_wrap(true, true)
+	var fits: int = hud._fit_runs
 	var scale: float = tree.root.content_scale_factor
 	for factor: float in GameSettings.TEXT_SIZES:
 		tree.root.content_scale_factor = factor
@@ -191,6 +200,7 @@ func test_warnings_binding_and_fit() -> String:
 				return "")
 			if issue != "": problem = issue
 	tree.root.content_scale_factor = scale
+	if hud._fit_runs != fits or hud.strip.is_processing(): problem = "Idle strip kept laying out the case."
 	hud.set_storm_badge("")
 	hud.set_battery(1)
 	hud.set_fuel(30)

@@ -18,12 +18,13 @@ func test_every_card_off_and_broken_settings() -> String:
 	tree.root.add_child(hud)
 	var problem: String = ""
 	hud.set_speed(1)
+	hud.set_relay(false, false, "1", false)
 	hud.set_battery(1)
 	hud.set_fuel(30)
 	hud.set_storm_badge("")
 	hud.push_log("A chat")
 	hud.show_jobs([], [], "No jobs")
-	for row: Control in [hud._pinned_label, hud._battery_label, hud._fuel_label, hud._drift_card, hud._speed_label, hud._log_scroll, hud._jobs_scroll, hud._message, hud._season]:
+	for row: Control in [hud._pinned_label, hud._battery_label, hud._fuel_label, hud._drift_card, hud._speed_label, hud._spool_label, hud._log_scroll, hud._jobs_scroll, hud._message, hud._season]:
 		if row.is_visible_in_tree(): problem = "Still showing " + row.name
 	hud.set_battery(0)
 	hud.set_fuel(0)

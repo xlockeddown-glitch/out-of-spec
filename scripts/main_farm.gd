@@ -1406,7 +1406,7 @@ func _use_pucker(use: Dictionary) -> void:
 	if not is_inside_tree():
 		return
 	if answer != "":
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 	elif use["job"] in ["flow", "ph"]:
 		PuckerStopwatch.play(self, use["job"], use["value"])
 
@@ -2919,7 +2919,7 @@ func _survey() -> void:
 	if record.get("refused", false):
 		_hud.push_log("ORE SURVEY REFUSED: %s" % str(record["reason"]))
 	elif not record["found"]:
-		_hud.push_log("ORE SURVEY: no ore pocket within %s m" % SP811.number(OrePocket.RANGE_M, 0))
+		_hud.push_log("ORE SURVEY: no ore pocket within %s m" % SP811.number(OrePocket.RANGE_M, 0), true)
 	else:
 		_survey_line.show_bearing(Vector2(record["from"][0], record["from"][1]), record["bearing"])
 		_hud.push_log("ORE SURVEY: %s° clockwise from north, up-right (±%s° if steering is in MPE)" % [
@@ -3223,7 +3223,7 @@ func _weigh_animal(target: Dictionary) -> void:
 		_hud.push_log("SURVEY: %s read %s kg — rejected. %s" % [
 			singular.capitalize(), SP811.number(float(d.get("reading_kg", 0.0)), 2), str(d.get("reason", ""))])
 	else:
-		_hud.push_log("SURVEY: " + str(d.get("reason", "Could not weigh.")))
+		_hud.push_log("SURVEY: " + str(d.get("reason", "Could not weigh.")), true)
 
 
 func _interact_animal(target: Dictionary) -> void:
@@ -3257,7 +3257,7 @@ func _interact_animal(target: Dictionary) -> void:
 			if not is_inside_tree():
 				return
 			# [PLACEHOLDER] Taming feedback.
-			_hud.push_log("PETS: " + ("%s came home with you." % Pets.species(pet_id)["name"] if problem == "" else problem))
+			_hud.push_log("PETS: " + ("%s came home with you." % Pets.species(pet_id)["name"] if problem == "" else problem), problem != "")
 		"feed":
 			var problem: String = str(await FarmCommands.request(&"feed_animals", [group_id]))
 			if problem == "":
@@ -3721,7 +3721,7 @@ func _sell_to_lin() -> void:
 	var paid: int = await FarmCommands.request(&"sell_harvest_to_lin")
 	if FarmCommands.guest and paid <= 0 and is_inside_tree():
 		# 0 may be an empty bin, a host refusal or a local one: say only what is true.
-		_hud.push_log("LIN: " + FarmCommands.nothing_sold_text(local_reason, GameState.local_player_id))
+		_hud.push_log("LIN: " + FarmCommands.nothing_sold_text(local_reason, GameState.local_player_id), true)
 
 
 func _refresh_jobs_hud() -> void:
@@ -4058,7 +4058,7 @@ func _try_wheel_service() -> void:
 		# and the rover may have left by another way: Bram services only a rover
 		# that is still in his bay, so nothing is sent.
 		if not _bram_bay.rover_inside:
-			_hud.push_log("BRAM: The rover left the bay. Nothing was serviced.")
+			_hud.push_log("BRAM: The rover left the bay. Nothing was serviced.", true)
 			_refresh_bram()
 			return
 		if score >= 0:
@@ -4101,14 +4101,14 @@ func _get_out_or_in() -> void:
 		var ride_id: String = CoopWalkers.riding_rover(own)
 		var ride_node: RoverController = rover_node_for_id(ride_id)
 		if ride_node == null or GameState.rover_is_away(ride_id):
-			_hud.push_log("ROVER: The rover is not on the farm.")
+			_hud.push_log("ROVER: The rover is not on the farm.", true)
 			return
 		if not ride_node.is_stopped():
 			_hud.push_log("ROVER: Stop the rover first.")
 			return
 		var drop: Vector3 = _walkers.clear_spot(ride_node)
 		if not drop.is_finite():
-			_hud.push_log("ROVER: There is no room to get out here.")
+			_hud.push_log("ROVER: There is no room to get out here.", true)
 			return
 		CoopWalkers.asking = true
 		var hop_err: String = await FarmCommands.request(&"hop_off_rover", [drop.x, drop.z])
@@ -4149,7 +4149,7 @@ func _get_out_or_in() -> void:
 		return
 	var at: Vector3 = _walkers.clear_spot()
 	if not at.is_finite():
-		_hud.push_log("ROVER: There is no room to get out here.")
+		_hud.push_log("ROVER: There is no room to get out here.", true)
 		return
 	CoopWalkers.asking = true
 	var problem: String = await FarmCommands.request(&"get_out_of_rover", [at.x, at.z])
@@ -4165,10 +4165,10 @@ func _get_out_or_in() -> void:
 ## Farm work is done from the rover. True, and says so, if the player is out or riding.
 func _refuse_on_foot(action: StringName = &"", arguments: Array = []) -> bool:
 	if CoopWalkers.is_riding(GameState.local_player_id):
-		_hud.push_log(CoopWalkers.RIDING_REFUSAL)
+		_hud.push_log(CoopWalkers.RIDING_REFUSAL, true)
 		return true
 	if CoopWalkers.on_foot():
-		_hud.push_log(FarmCommands.on_foot_line(action, arguments, GameState.local_player_id))
+		_hud.push_log(FarmCommands.on_foot_line(action, arguments, GameState.local_player_id), true)
 		return true
 	return false
 
@@ -4187,7 +4187,7 @@ func _on_foot_key(key: StringName) -> StringName:
 ## Says where the rover is if it is not here.
 func _say_if_away() -> void:
 	if _rover.away_text() != "":
-		_hud.push_log(_rover.away_text())
+		_hud.push_log(_rover.away_text(), true)
 
 
 ## Slice 324: park at the colony ruin's airlock and walk in. The rover stays parked on the
@@ -4518,7 +4518,7 @@ func _read_probe(text: String) -> void:
 	_show_inspect(text + " " + GameState.soil_probe_text())
 	var refused: Variant = await FarmCommands.request(&"read_probe")
 	if is_inside_tree() and refused is String and refused != "":
-		_hud.push_log(refused)
+		_hud.push_log(refused, true)
 
 
 ## Checks the rover battery with the FM-3 (FarmCommands check_rover_battery) and
@@ -4530,23 +4530,23 @@ func _check_battery() -> void:
 	if answer is Dictionary:
 		var result: Dictionary = answer
 		if bool(result.get("refused", false)):
-			_hud.push_log("BATTERY: " + str(result.get("reason", "Cannot check the battery.")))
+			_hud.push_log("BATTERY: " + str(result.get("reason", "Cannot check the battery.")), true)
 		else:
 			_hud.push_log("BATTERY: " + str(result.get("text", "")))
 	elif answer is String and answer != "":
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 func _buy_can_from_phone() -> void:
 	var answer: String = str(await FarmCommands.request(&"buy_fuel_can"))
 	if answer != "" and is_inside_tree():
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 func _use_fuel_gauge(action: StringName) -> void:
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	if tank.is_empty():
-		_hud.push_log("Stand on foot beside the rover.")
+		_hud.push_log("Stand on foot beside the rover.", true)
 		return
 	var answer: Variant
 	if action == &"dip_fuel_tank":
@@ -4561,7 +4561,7 @@ func _use_fuel_gauge(action: StringName) -> void:
 		if answer is String and answer == "":
 			_dipped_rover = ""
 	if answer is String and answer != "" and is_inside_tree():
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 func _use_fuel_can(rack_only: bool = false) -> void:
@@ -4569,11 +4569,11 @@ func _use_fuel_can(rack_only: bool = false) -> void:
 	if plan.get("action") == &"buy_fuel_can" and _hud.reveal(&"can"):
 		return
 	if plan.is_empty():
-		_hud.push_log("No fuel can in reach.")
+		_hud.push_log("No fuel can in reach.", true)
 		return
 	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
 	if answer != "" and is_inside_tree():
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 ## Interact at the farm notice board: the host takes any starter job offered (a
@@ -4586,7 +4586,7 @@ func _read_notice_board() -> void:
 	if not is_inside_tree():
 		return
 	if not answer.begins_with("BOARD:"):
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 		return
 	var own: Variant = GameState.player_quest_state.get(GameState.local_player_id, {})
 	var lines: Array[String] = NoticeBoard.farm_lines(QuestEngine.quests(), GameState.quest_state, own if own is Dictionary else {}, true)
