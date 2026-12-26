@@ -12,6 +12,7 @@ const FINDS: Dictionary = {
 	"eight_months_late": ["aged", "gathered"],
 	"twelve_hundred_tall": ["found"],
 	"the_tray_that_stood_still": ["named", "braked"],
+	"soup_for_a_spider": ["known", "set"],
 	"a_small_cloud": ["lagged", "baked"],
 	"the_well_that_wandered": ["asked", "summed", "unsure", "measured", "told", "settled"],
 	"masa_sticky_catch": ["catch"],

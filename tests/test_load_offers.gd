@@ -253,6 +253,12 @@ static func _before_tray(farm: Node) -> void:
 	farm.side_state.a_small_cloud.merge({"stage": "settled", "found": 3, "pick": "yard"}, true)
 
 
+static func _before_soup(farm: Node) -> void:
+	_before_tray(farm)
+	_done(farm, "the_tray_that_stood_still")
+	farm.side_state.the_tray_that_stood_still.merge({"stage": "braked", "found": 3}, true)
+
+
 static func _before_watches(farm: Node) -> void:
 	# Leave room in the morning queue, as for the tower.
 	for quest: Dictionary in QuestEngine.quests():
@@ -331,6 +337,7 @@ func _cases() -> Array:
 		["opening_day", _before_opening, "pucker_stage", "q6"],
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
 		["the_tray_that_stood_still", _before_tray, "maybe_yard_stage", "open"],
+		["soup_for_a_spider", _before_soup, "maybe_yard_stage", "open"],
 		["seven_watches", _before_watches, "beds_stage", "settled"],
 		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
