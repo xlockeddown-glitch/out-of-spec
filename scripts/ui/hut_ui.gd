@@ -511,16 +511,16 @@ func _walk_hint() -> String:
 
 
 func _process(_delta: float) -> void:
-	if _closing or not on_shift() or _busy or not get_window().has_focus():
+	if _closing or not on_shift() or _busy or not (get_window().has_focus() or Pads.outlasts_focus()):
 		_room.steer = Vector2.ZERO
 		return
 	var way := Vector2.ZERO
 	for action: StringName in WALK:
 		for key: InputEventKey in _walk_keys(action):
-			if Input.is_physical_key_pressed(key.physical_keycode) if key.physical_keycode != 0 else Input.is_key_pressed(key.keycode):
+			if Pads.is_physical_key_down(key.physical_keycode) if key.physical_keycode != 0 else Pads.is_key_down(key.keycode):
 				way += WALK[action]
 				break
-	for pad: int in Input.get_connected_joypads():
+	for pad: int in Pads.connected():
 		var stick := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
 		if stick.length() > STICK_LEAST:
 			way += stick

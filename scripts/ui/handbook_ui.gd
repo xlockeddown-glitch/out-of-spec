@@ -416,7 +416,7 @@ static func _is_number(value: Variant) -> bool:
 ## Page Down are the same actions, and do nothing here.
 func _process(delta: float) -> void:
 	var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
-	if not visible or PlaytestNotes.is_typing() or is_zero_approx(axis) or Input.is_key_pressed(KEY_PAGEUP) or Input.is_key_pressed(KEY_PAGEDOWN):
+	if not visible or PlaytestNotes.is_typing() or is_zero_approx(axis) or Pads.is_key_down(KEY_PAGEUP) or Pads.is_key_down(KEY_PAGEDOWN):
 		_stick_carry = 0.0
 		return
 	_stick_carry += axis * FieldPhoneHUD.LOG_STICK_SPEED * delta

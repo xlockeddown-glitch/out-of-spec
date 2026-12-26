@@ -236,7 +236,7 @@ func step(delta: float) -> void:
 	if _crossed(before, HOLD_AT_S):
 		said.emit(line("hold"))
 	if _crossed(before, IGNITION_AT_S):
-		_looking = pad_in_view() and not Input.is_anything_pressed()
+		_looking = pad_in_view() and not Pads.is_anything_down()
 	if _crossed(before, LIFTOFF_AT_S) and camera != null and not pad_in_view():
 		_start_far()
 	if _crossed(before, LIN_AT_S):
@@ -323,7 +323,7 @@ func _pad_on_screen() -> Vector2:
 ## The view tilts up after the rocket and comes back once it is gone, or at once when any
 ## key, button or stick is pressed. Only the picture moves: the player can always walk.
 func _aim(delta: float) -> void:
-	if _looking and (_t >= GONE_AT_S or Input.is_anything_pressed()):
+	if _looking and (_t >= GONE_AT_S or Pads.is_anything_down()):
 		_looking = false
 	var seconds: float = LOOK_EASE_S if _looking or _t >= GONE_AT_S else LOOK_RETURN_S
 	_look = move_toward(_look, 1.0 if _looking else 0.0, delta / seconds)

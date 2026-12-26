@@ -194,7 +194,7 @@ func _process(delta: float) -> void:
 		if _nav_scrolling:
 			# A stick, D-pad or arrow release snaps at once, the way it was going.
 			_nav_scrolling = false
-			if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			if Pads.is_mouse_down(MOUSE_BUTTON_LEFT):
 				# Not while the mouse holds the scrollbar: stay pending instead.
 				_snap_pending = true
 				_snap_idle_s = 0.0
@@ -213,7 +213,7 @@ func _process(delta: float) -> void:
 		if _snap_pending:
 			# Held (the scrollbar): stay pending, and start the wait again on
 			# release, so the snap still comes and never lands mid-drag.
-			if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			if Pads.is_mouse_down(MOUSE_BUTTON_LEFT):
 				_snap_idle_s = 0.0
 				return
 			_snap_idle_s += delta
@@ -240,7 +240,7 @@ func _process(delta: float) -> void:
 ## settled (SNAP_SETTLE_S still), to the nearest. Not while the mouse holds the
 ## scrollbar: _process keeps that snap pending until the hold ends.
 func _snap_to_row() -> void:
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if Pads.is_mouse_down(MOUSE_BUTTON_LEFT):
 		return
 	var at: int = _scroll.scroll_vertical
 	var row: float = float(at) / float(ROW_H)
