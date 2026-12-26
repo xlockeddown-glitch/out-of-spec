@@ -53,6 +53,24 @@ const NODES: Dictionary = {
 		{ "id": "layered_ice", "display_name": "Layered Ice", "kind": "ice", "cell": Vector2i(19, 11), "reward": "ice_shard", "count": 6, "tool": "ice_pickaxe", "respawn_days": 3, "min_level": 83, "source": "mine_layered_ice" },
 		{ "id": "glacier_ice", "display_name": "Glacier Ice", "kind": "ice", "cell": Vector2i(10, 11), "reward": "ice_shard", "count": 8, "tool": "ice_pickaxe", "respawn_days": 3, "min_level": 93, "source": "mine_glacier_ice" },
 	],
+	"singing_cave": [
+		{ "id": "drip_stone", "display_name": "Drip Stone", "kind": "ore", "cell": Vector2i(11, 10), "reward": "stone", "count": 2, "tool": "", "respawn_days": 1, "min_level": 2, "source": "mine_drip_stone" },
+		{ "id": "humming_quartz", "display_name": "Humming Quartz", "kind": "crystal", "cell": Vector2i(3, 10), "reward": "crystal_ore", "count": 2, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 24, "source": "mine_humming_quartz" },
+		{ "id": "bell_crystal", "display_name": "Bell Crystal", "kind": "crystal", "cell": Vector2i(15, 8), "reward": "crystal_ore", "count": 5, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 49, "source": "mine_bell_crystal" },
+		{ "id": "echo_stone", "display_name": "Echo Stone", "kind": "ore", "cell": Vector2i(15, 2), "reward": "stone", "count": 12, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 69, "source": "mine_echo_stone" },
+	],
+	"lower_gallery": [
+		{ "id": "ripple_stone", "display_name": "Ripple Stone", "kind": "ore", "cell": Vector2i(2, 10), "reward": "stone", "count": 4, "tool": "", "respawn_days": 1, "min_level": 9, "source": "mine_ripple_stone" },
+		{ "id": "flute_quartz", "display_name": "Flute Quartz", "kind": "crystal", "cell": Vector2i(10, 3), "reward": "crystal_ore", "count": 5, "tool": "stone_pickaxe", "respawn_days": 2, "min_level": 34, "source": "mine_flute_quartz" },
+		{ "id": "rose_crystal", "display_name": "Rose Crystal", "kind": "crystal", "cell": Vector2i(6, 11), "reward": "crystal_ore", "count": 6, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 59, "source": "mine_rose_crystal" },
+		{ "id": "night_quartz", "display_name": "Night Quartz", "kind": "crystal", "cell": Vector2i(15, 3), "reward": "crystal_ore", "count": 8, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 84, "source": "mine_night_quartz" },
+	],
+	"deep_lockers": [
+		{ "id": "shelf_stone", "display_name": "Shelf Stone", "kind": "ore", "cell": Vector2i(5, 6), "reward": "stone", "count": 4, "tool": "", "respawn_days": 1, "min_level": 12, "source": "mine_shelf_stone" },
+		{ "id": "chute_quartz", "display_name": "Chute Quartz", "kind": "crystal", "cell": Vector2i(7, 7), "reward": "crystal_ore", "count": 5, "tool": "stone_pickaxe", "respawn_days": 2, "min_level": 37, "source": "mine_chute_quartz" },
+		{ "id": "mirror_mica", "display_name": "Mirror Mica", "kind": "crystal", "cell": Vector2i(10, 9), "reward": "crystal_ore", "count": 5, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 54, "source": "mine_mirror_mica" },
+		{ "id": "bedrock_quartz", "display_name": "Bedrock Quartz", "kind": "crystal", "cell": Vector2i(12, 3), "reward": "crystal_ore", "count": 8, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 79, "source": "mine_bedrock_quartz" },
+	],
 }
 
 

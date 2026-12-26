@@ -33,11 +33,13 @@ func layout() -> void:
 	_step = 0
 	meeting = {}
 	set_process(false)
-	for m: Dictionary in Meetings.cave_for_day(GameState.world_seed, day):
+	var room := Meetings.has_room(scene.area.id)
+	var today := Meetings.rooms_for_day(GameState.world_seed, day) if room else Meetings.cave_for_day(GameState.world_seed, day)
+	for m: Dictionary in today:
 		if m.area == scene.area.id:
 			meeting = m
 			position = m.at
-			var animal: String = Meetings.CAVES[m.kind].animal
+			var animal: String = Meetings.ROOMS[m.kind].animal if room else Meetings.CAVES[m.kind].animal
 			var model: String = "sleepers" if m.kind == "lava_goat" else animal
 			var count := 2 if m.kind.ends_with("_rabbits") else 1
 			for i: int in count:
@@ -74,6 +76,9 @@ func _meet() -> void:
 
 
 func _process(delta: float) -> void:
+	# Keep the rabbits inside the same circle of visibility as a friend in the snow.
+	if scene.area.id == WhiteWalk.ID:
+		visible = WhiteWalk.air_is_clear(GameState) or scene._dist(position) <= SupperQuest.LANTERN_M
 	var here := scene.walker.position
 	var shown := 1.0
 	if day != GameClock.get_day_index():

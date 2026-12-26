@@ -36,6 +36,7 @@ static var _homes: Array[int] = []
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.nodes = HandMining.nodes_for(ID)
 	area.title = "THE SINGING CAVE"  # [PLACEHOLDER]
 	var rows := PackedStringArray()
 	for y: int in SIZE.y:

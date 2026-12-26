@@ -243,7 +243,7 @@ func _ready() -> void:
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	CoopSession.player_joined.connect(_retag_friends.unbind(1))
 	CoopSession.player_left.connect(_retag_friends.unbind(1))
-	if area.id in HandMining.NODES:
+	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
 	_bind_deposits()
@@ -644,12 +644,18 @@ func nearest_target() -> Dictionary:
 		if d2 <= best_d:
 			best_d = d2
 			best = piece[1]
+	# In a story room even the far edge of a quest prompt belongs to the quest.
+	var deposit := ""
+	var nearest := best_d
 	for node: Dictionary in area.nodes:
 		if HandMining.available(state, node, floori(GameClock.elapsed_days)):
 			var distance := _dist(area.cell_to_world(node.cell))
-			if distance <= best_d:
-				best_d = distance
-				best = "deposit:" + str(node.id)
+			if distance <= nearest:
+				nearest = distance
+				deposit = "deposit:" + str(node.id)
+	if area.hub_place != "" and deposit != "":
+		best = deposit
+		best_d = nearest
 	for door_id: String in _side_door_clicks:
 		var click: Clickable = _side_door_clicks[door_id]
 		if not click.enabled:
@@ -669,6 +675,8 @@ func nearest_target() -> Dictionary:
 		return {"call": _look_for_light, "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("look")]}
 	if best == "relay_hut:table" and GameState.side_state[SupperQuest.ID].stage == "arrived":
 		return {"call": _supper.bind("table"), "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("sit")]}
+	if best == "":
+		best = deposit
 	if best == "":
 		return cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
 	var interaction: Variant = _interactions.get(best)

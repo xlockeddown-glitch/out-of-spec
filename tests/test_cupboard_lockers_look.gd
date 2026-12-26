@@ -229,10 +229,11 @@ func test_original_colliders() -> String:
 func _colliders(scene: WalkAreaScene) -> String:
 	var deep: bool = scene.area.id == D.ID
 	var shapes: Array[Node] = scene.find_children("*", "CollisionShape3D", true, false)
-	if shapes.size() != (78 if deep else 81):
+	if shapes.size() != (82 if deep else 81):
 		return "Changed collider count in %s." % scene.area.id
 	var clicks: Array[Vector2] = [Vector2(-10, 4), Vector2(4, -8), Vector2(-12, -2), Vector2(-4, -6),
-			Vector2(10, 0), Vector2(-8, -8), Vector2(10, 4), Vector2(2, 0), Vector2(2, 8), Vector2(-6, 8), Vector2(2, -4)]
+			Vector2(10, 0), Vector2(-8, -8), Vector2(10, 4), Vector2(2, 0), Vector2(2, 8), Vector2(-6, 8), Vector2(2, -4),
+			Vector2(-4, 2), Vector2(0, 4), Vector2(6, 8), Vector2(10, -4)]
 	if not deep:
 		clicks = [Vector2(2, 9), Vector2(-6, -1), Vector2(2, 7), Vector2(4, 1), Vector2(2, -9), Vector2(-8, -9), Vector2(-14, 1)]
 	for part: CollisionShape3D in shapes:
@@ -293,7 +294,9 @@ func _cost(scene: WalkAreaScene) -> String:
 	print("%s has %d triangles, %d draws and %d lights." % [scene.area.id, triangles, draws, lights.size()])
 	if not same:
 		return "Different second build of " + scene.area.id
-	if triangles > 60000 or draws > (12 if deep else 35):
+	if deep and (scene.deposit_clicks.size() != 4 or draws != 14):
+		return "Expected ten room surfaces and four deposits."
+	if triangles > 60000 or draws > (14 if deep else 35):
 		return "Mesh budget exceeded in " + scene.area.id
 	if (deep and (lights.size() != 4 or shadows != 1)) or (not deep and lights.size() > 2):
 		return "Light budget exceeded in " + scene.area.id
