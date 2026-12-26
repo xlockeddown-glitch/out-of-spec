@@ -265,9 +265,8 @@ static func _lamps(book: Dictionary, player: String) -> Array[Dictionary]:
 		if total < step and next == "All up":
 			next = "Next at %d" % step
 		var words := "Mend %d in Hullabaloo." % step
-		if rows.is_empty():
-			words = "%s mended. %s. %s neat by you." % [SP811.integer(total), next, SP811.integer(neat)]
-		rows.append(_row("strand_%d" % step, total >= step, "String %d" % (rows.size() + 1), words, words))
+		rows.append(_row("strand_%d" % step, total >= step, "String %d" % (rows.size() + 1), "Hung at %d." % step, words))
+	rows[0].text = "%s mended. %s. %s neat by you." % [SP811.integer(total), next, SP811.integer(neat)]
 	return rows
 
 

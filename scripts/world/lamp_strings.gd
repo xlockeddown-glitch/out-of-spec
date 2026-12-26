@@ -108,7 +108,7 @@ static func valid(book: Dictionary) -> bool:
 		for key: String in ["day", "mask", "count", "neat"]:
 			if not row.get(key) is int or row[key] < 0 or row[key] > 1000000000:
 				return false
-		if row.mask < 1 or row.mask > 7 or row.count < [0,1,1,2,1,2,2,3][row.mask] or row.neat > row.count:
+		if row.mask < 1 or row.mask > 7 or row.count < [0, 1, 1, 2, 1, 2, 2, 3][row.mask] or row.neat > row.count:
 			return false
 		sum += row.count
 	return sum == book.total and sum > 0 and sum <= 1000000000

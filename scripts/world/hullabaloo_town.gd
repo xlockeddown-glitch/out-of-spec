@@ -795,7 +795,7 @@ func _bulbs(parent: Node3D, middle: Vector3, size: Vector2, across: int) -> void
 
 
 
-# Follow the high flag runs. Lift the wire above the pennants, clear of the road.
+# Keep each wire close to the existing posts and high above the road.
 const Lamps := preload("res://scripts/world/lamp_strings.gd")
 var strands: Array[MeshInstance3D] = []
 var menders: Label3D
@@ -813,8 +813,8 @@ func _lamp_box() -> void:
 	_words("LAMPS", Vector3(0, 0.41, 0.48), 20, INK, crate)
 	var kit := MoonKit.new(GROUND)
 	var prev := Vector3.ZERO
-	for i: int in 23:
-		var t := TAU * i / 11.0
+	for i: int in 19:
+		var t := TAU * i / 9.0
 		var p := Vector3(0.48 * sin(t), 0.89 + 0.105 * cos(t * 3.5), 0.34 * sin(2 * t + t / 4))
 		if i > 0:
 			kit.rod(prev, p, 0.038, INK, 3)
@@ -822,14 +822,16 @@ func _lamp_box() -> void:
 			_bulb(kit, p, i, false)
 		prev = p
 	_add(kit.finish(), Vector3.ZERO, INK, crate).material_override = null
-	for deg: float in [190.0, 340.0, 222.0]:
-		var side := Vector2.from_angle(deg_to_rad(deg)) * 1.25
-		_strand(spot_in(side, 5.45), _lamp_top(deg) + Vector3.UP * 0.36)
-	for pair: Array in RIB_LINES:
-		_strand(_rib_tip(pair[0]), _rib_tip(pair[1]))
-	var point := _rib_tip(76).lerp(_rib_tip(100), 0.5) + Vector3(0, -0.98, 0.15)
+	# Only the south-east tower line misses every face along the rounds in projection.
+	var post := _lamp_top(302) + Vector3.UP * 0.54
+	_strand(spot_in(Vector2.from_angle(deg_to_rad(302)) * 1.25, 5.05), post)
+	_strand(_lamp_top(262) + Vector3.UP * 0.54, post)
+	for pair: Array in RIB_LINES + [[134.0, 160.0]]:
+		_strand(_rib_tip(pair[0]) + Vector3.BACK * 0.16, _rib_tip(pair[1]) + Vector3.BACK * 0.16)
+	var point := _rib_tip(134).lerp(_rib_tip(160), 0.5) + Vector3(0, -1.22, 0.19)
 	var tag := _box(point, Vector3(3.65, 1.08, 0.07), CREAM, strands.back())
 	menders = _words("", Vector3.BACK * 0.05, 22, INK, tag)
+	GameState.loadouts_changed.connect(_hang)
 	GameState.lamps_changed.connect(_hang)
 	GameState.farm_loaded.connect(_hang)
 	_hang()

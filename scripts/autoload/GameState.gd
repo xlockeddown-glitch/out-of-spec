@@ -507,13 +507,15 @@ var knob_stage: String:
 ## first party that books flies on it.
 signal hullabaloo_voucher_changed
 var hullabaloo_voucher: String = Hullabaloo.NONE
+## Menders keep their own day, bit mask and lifetime counts. The town keeps their sum.
+const Lamps := preload("res://scripts/world/lamp_strings.gd")
+signal lamps_changed
+var lamp_strings: Dictionary = {}
+
 ## Returns Mountain and the Prove-It Bench (CurioCase, slice 429). Today's finds dug out of the
 ## pile ({ "day", "ids" }), the gadgets ({ "untested": [{ id, holder }], "shelf": [ids] }) and the
 ## Boasts ({ "total", "day", "today" }). No answer and no verdict is kept: both are worked out
 ## from the seed when asked for. Nothing here is worth a CR.
-const Lamps := preload("res://scripts/world/lamp_strings.gd")
-signal lamps_changed
-var lamp_strings: Dictionary = {}
 signal curios_changed
 var hullabaloo_finds_taken: Dictionary = {}
 var curios: Dictionary = {}

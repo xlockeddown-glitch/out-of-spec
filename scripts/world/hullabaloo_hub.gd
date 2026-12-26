@@ -150,6 +150,33 @@ func _build_world() -> void:
 	zip_line.build(self, town)
 	goat_boards = GoatBoards.build(self, town)
 	survey.build(self, town)
+	_spots()["LampCrate"] = HullabalooTown.spot(Lamps.AT)
+	var box := _clickable(Clickable.new(), HullabalooTown.spot(Lamps.AT, 0.52), Vector3(1.3, 1.04, 0.95),
+		Lamps.VERB, Lamps.VERB, can_mend)
+	box.name = "LampCrateClick"
+	box.rotation_degrees.y = HullabalooTown.TURN_DEG
+	box.clicked.connect(_mend)
+
+
+const Lamps := preload("res://scripts/world/lamp_strings.gd")
+const Repair := preload("res://scripts/ui/lamp_repair.gd")
+
+func can_mend() -> bool:
+	return not _busy and not _leaving and not zip_line.riding and not CoopWalkers.is_riding(GameState.local_player_id) \
+		and GameState.place_of(GameState.local_player_id) == Shuttle.HULLABALOO and _has_trip() \
+		and walker.global_position.distance_to(_spots().LampCrate) <= Lamps.REACH
+
+func _mend() -> void:
+	if not can_mend() or QuestsUI.other_panel_open(get_tree()):
+		return
+	var mask := Lamps.today(GameState.lamp_strings, GameState.local_player_id, GameClock.get_day_index())
+	for i: int in Lamps.DAILY:
+		if not mask & (1 << i):
+			var page := Repair.new()
+			page.slot = i
+			add_child(page)
+			return
+	_toast("All three mended. Even the knots look tidy.")
 
 
 func _field_click(key: String, at: Vector2, size: Vector3) -> void:

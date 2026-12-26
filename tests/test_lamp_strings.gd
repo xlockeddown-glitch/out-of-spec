@@ -124,6 +124,21 @@ func test_three_only_and_forage_budget() -> String:
 			return "Over the forage or breaker budget."
 		return "" if xp == 9 and credits == farm.credits and farm.lamp_strings.players[ME].neat == 3 else "Wrong pay.")
 
+func test_tidy_and_done() -> String:
+	return _alone(func(farm: Node, cmd: Node) -> String:
+		for i: int in 2:
+			var bad := L.draw(farm.world_seed, 3, i)
+			var job := L.new(bad)
+			for touch: int in (5 + 2 * i) * bad.size():
+				job.touch(8)
+			for fault: int in bad:
+				job.swap(fault)
+			var grade := "tidy" if i == 0 else "done"
+			var result: Dictionary = cmd.execute(ME, ACTION, [3, i, job.history, grade])
+			if not result.ok or result.xp != 2 - i or result.grade != grade:
+				return "Wrong rate for " + grade
+		return "" if farm.skill_xp("electrics", ME) == 3 and farm.lamp_strings.players[ME].neat == 0 else "Extra neat credit.")
+
 func test_saved_shared_total() -> String:
 	return _alone(func(farm: Node, cmd: Node) -> String:
 		if not cmd.execute(ME, ACTION, _args(farm, 0)).ok:
@@ -137,10 +152,17 @@ func test_saved_shared_total() -> String:
 		GameClock.elapsed_days = 0.0
 		if farm.farm_from_dict(saved) != "" or not farm.lamp_strings.is_empty():
 			return "Old book did not start empty."
-		saved.lamp_strings = expected
+		saved.lamp_strings = expected.duplicate(true)
 		saved.lamp_strings.players[ME].day = 0
 		if farm.farm_from_dict(saved) != "":
 			return "Day zero failed."
+		expected = farm.lamp_strings.duplicate(true)
+		var huge := saved.duplicate(true)
+		for i: int in 4097:
+			huge.lamp_strings.players["player_%d" % (i + 1)] = expected.players[ME]
+		huge.lamp_strings.total = 4097
+		if farm.farm_from_dict(huge) == "":
+			return "Loaded oversized roster."
 		for key: String in ["neat", "count", "day", "mask", "extra"]:
 			for value: Variant in [-1, NAN, "1", [], 1000000001]:
 				var broken := saved.duplicate(true)
@@ -193,6 +215,15 @@ func _crate(hub: HullabalooHub, _left: Array[String]) -> String:
 		for dy: float in [-0.475, 0.475]:
 			if (L.AT + Vector2(dx, dy)).length() >= HullabalooTown.WALL_M:
 				return "Crate across the wall."
+	# Project the actual cord and lamp vertices into the camera used for play.
+	var pixels := PackedVector2Array()
+	var camera := hub.camera
+	var head := camera.unproject_position(HullabalooTown.spot(Vector2.ZERO, 1.7))
+	var clearance := head.distance_to(camera.unproject_position(HullabalooTown.spot(Vector2.RIGHT * 0.6, 1.7)))
+	for strand: MeshInstance3D in (hub.get_node("Town") as HullabalooTown).strands:
+		for surface: int in strand.mesh.get_surface_count():
+			for vertex: Vector3 in strand.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				pixels.append(camera.unproject_position(strand.to_global(vertex)))
 	for id: String in hub.people:
 		var rows := TownRounds.stops(id)
 		var a := TownRounds.point(rows[0].at)
@@ -201,6 +232,12 @@ func _crate(hub: HullabalooHub, _left: Array[String]) -> String:
 				var b := TownRounds.point(pair)
 				if a != b and L.AT.distance_to(Geometry2D.get_closest_point_to_segment(L.AT, a, b)) < 1.8:
 					return id + " crosses the crate."
+				if a != b:
+					var start := camera.unproject_position(HullabalooTown.spot(a, 1.7))
+					var end := camera.unproject_position(HullabalooTown.spot(b, 1.7))
+					for pixel: Vector2 in pixels:
+						if pixel.distance_to(Geometry2D.get_closest_point_to_segment(pixel, start, end)) < clearance:
+							return "Cord over " + id
 				a = b
 	var view := View.new()
 	var click := hub.get_node("LampCrateClick") as Clickable
@@ -254,12 +291,14 @@ func _button(page: Node, key: JoyButton) -> void:
 	page._input(press)
 
 func test_pad_mouse_keyboard_and_fit() -> String:
-	return await Town.TextSize.new()._at(1.25, func() -> String: return await Town.new()._on(_controls))
+	return await Town.Wide.new()._shaped(Vector2i(1280, 720), func() -> String:
+		return await Town.TextSize.new()._at(1.25, func() -> String: return await Town.new()._on(_controls)))
 
 func _controls(hub: HullabalooHub, _left: Array[String]) -> String:
 	View.new()._go(hub, L.AT + Vector2.RIGHT)
 	var event := InputEventKey.new()
 	event.keycode = KEY_E
+	event.physical_keycode = KEY_E
 	event.pressed = true
 	hub._unhandled_input(event)
 	await Town.new()._frames()
