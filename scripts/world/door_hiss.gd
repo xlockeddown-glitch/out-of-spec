@@ -79,6 +79,10 @@ func _process(_delta: float) -> void:
 	_audio.volume_linear = db_to_linear(LOUD_DB) * loudness(away)
 
 
+func is_heard() -> bool:
+	return _audio.playing and _audio.volume_linear > 0.0
+
+
 ## 1 beside the door, 0 out of earshot.
 static func loudness(away_m: float) -> float:
 	return pow(clampf(inverse_lerp(FAR_M, NEAR_M, away_m), 0.0, 1.0), 2.0)

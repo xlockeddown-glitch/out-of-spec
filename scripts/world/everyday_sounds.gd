@@ -71,6 +71,11 @@ func _process(delta: float) -> void:
 	super._process(delta)
 
 
+## Whether a screen covers the game, as of the last look.
+func screen_open() -> bool:
+	return not _screens.is_empty()
+
+
 ## Every screen that covers the game is in QuestsUI.MODAL_GROUP, so they are all watched here.
 func _watch_screens() -> void:
 	var scene: Node = get_tree().current_scene

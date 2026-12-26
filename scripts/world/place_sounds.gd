@@ -22,9 +22,9 @@ const DB: Dictionary[StringName, float] = {
 	&"snow": -28.0, &"drips": -24.0, &"suit": -26.0, &"hum": -27.0,
 	# What happens.
 	&"horn": -16.0, &"take": -17.0, &"shuttle": -21.0, &"thump": -12.0, &"land": -18.0,
-	&"step": -24.0, &"lever": -12.0, &"door": -12.0,
+	&"lever": -12.0, &"door": -12.0,
 	# Heard in the dome and on the farm too.
-	&"no": -15.0, &"phone": -19.0, &"spool": -17.0, &"stamp": -9.0,
+	&"no": -15.0, &"phone": -22.0, &"spool": -17.0, &"stamp": -9.0,
 }
 const AIRS: Dictionary[StringName, AudioStream] = {
 	&"rumble": preload("res://assets/sounds/place_rumble.wav"),
@@ -76,9 +76,6 @@ const HUB_SHARE: float = 0.6
 const DEEPEST: int = 6
 
 ## See SceneSounds._table.
-const STEPS: Dictionary[StringName, Array] = {
-	&"step": [preload("res://assets/sounds/place_step.wav"), DB[&"step"], 0.25, true],
-}
 const CRAWL: Dictionary[StringName, Array] = {
 	&"lever": [preload("res://assets/sounds/place_lever.wav"), DB[&"lever"], 0.3, false],
 	&"door": [preload("res://assets/sounds/place_door.wav"), DB[&"door"], 0.5, false],
@@ -122,7 +119,8 @@ var _afloat: Array = []
 var _open_doors: int = 0
 var _away: bool = false
 var _in_air_s: float = 0.0
-var _foot_was_up: bool = false
+var _boots := GroundSounds.new()
+var _floor: StringName = &"metal"
 
 
 ## A place's background. It fades in, and goes with the scene.
@@ -190,9 +188,17 @@ func _crawlspace() -> bool:
 
 func _ready() -> void:
 	var air: StringName = air_of(_place)
-	_table = STEPS.duplicate() if _crawlspace() else MOONS
-	if _crawlspace() and air != &"":
-		_table.merge(CRAWL)
+	match air:
+		&"ice", &"snow": _floor = &"ice"
+		&"drips": _floor = &"wet"
+		&"rumble", &"wind", &"draught", &"timber": _floor = &"stone"
+		&"suit": _floor = &"dust"
+	if _place is WalkAreaScene and (_place as WalkAreaScene).area.id == SingingCave.ID:
+		_floor = &"stone"
+	if not _crawlspace():
+		_table = MOONS
+	elif air != &"":
+		_table = CRAWL.duplicate()
 	super()
 	if air != &"":
 		add_child(_air(air, 1.0))
@@ -251,8 +257,8 @@ func _hush() -> void:
 
 
 func _process(delta: float) -> void:
+	_listen_for_steps()
 	if _crawlspace():
-		_listen_for_steps()
 		var open: int = _doors_open()
 		if open > _open_doors:
 			ask(&"door")
@@ -384,8 +390,9 @@ func _doors_open() -> int:
 
 ## Every other footfall of one's own, as the walk's own swing puts the foot down.
 func _listen_for_steps() -> void:
-	var model: WalkerModel = (_place as WalkAreaScene).walker.model
-	var up: bool = model.speed_mps >= WalkerMotion.MOVING_MPS and cos(model._motion._phase) > 0.0
-	if _foot_was_up and not up and model.speed_mps >= WalkerMotion.MOVING_MPS:
-		ask(&"step")
-	_foot_was_up = up
+	var walker := _place.get(&"walker") as PhobosWalker
+	if walker == null:
+		return
+	var down: bool = walker.is_on_floor() or (_crawlspace() and walker.global_position.y == 0.0 and walker.velocity.y == 0.0)
+	if _boots.landed(walker.model, down and not walker.climbing and not walker.asleep):
+		_boot(_boots.take(_floor))

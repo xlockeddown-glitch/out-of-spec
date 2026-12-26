@@ -17,11 +17,16 @@ const HUSH_S: float = 0.5
 ## How fast a loop's loudness (0 to 1) moves, per second.
 const FADE_PER_S: float = 3.0
 
+## Every boot on the ground, wherever it walks.
+const STEP_DB: float = -31.0
+
 ## The scene's one-shots: the stream, its loudness in dB, the shortest time between two in
 ## seconds, and whether repeats change pitch a little. A fifth value gives a fixed pitch.
 var _table: Dictionary[StringName, Array] = {}
 var _voices: Array[AudioStreamPlayer] = []
 var _voice: int = 0
+## Boots have a voice of their own, made on the first step, so that they never cut off a one-shot.
+var _boots_voice: AudioStreamPlayer
 var _clock_s: float = 0.0
 var _hush_s: float = HUSH_S
 ## Asked for since the last frame.
@@ -109,6 +114,20 @@ func _start(player: AudioStreamPlayer, sound: StringName) -> void:
 	_times[sound] = _times.get(sound, 0) + 1
 	player.play()
 	played.emit(sound)
+
+
+## Each contact has its own take.
+func _boot(stream: AudioStream) -> void:
+	if _hush_s > 0.0:
+		return
+	if _boots_voice == null:
+		_boots_voice = AudioStreamPlayer.new()
+		_boots_voice.name = "Boots"
+		_boots_voice.volume_db = STEP_DB
+		add_child(_boots_voice)
+	_boots_voice.stream = stream
+	_boots_voice.play()
+	played.emit(&"step")
 
 
 func _add_loop(player: AudioStreamPlayer, called: String, stream: AudioStream) -> void:

@@ -76,9 +76,13 @@ const BACKGROUND: Array[String] = [
 	"house_fan", "house_music", "house_storm", "place_draught", "place_hum", "place_ice",
 	"place_rumble", "place_snow", "place_suit", "place_timber", "place_wind", "pucker_drum",
 	"pucker_lap", "pucker_radio", "pucker_reeds", "pucker_trickle",
+	"radio_day", "radio_night", "radio_cave", "radio_moon", "radio_inside",
 ]
 ## These go on and on too, but they answer something the player does or has to find.
-const LASTING_EFFECTS: Array[String] = ["door_hiss", "farm_motor"]
+const LASTING_EFFECTS: Array[String] = [
+	"door_hiss", "farm_motor", "drive_battery", "drive_solar", "drive_silk",
+	"roll_road", "roll_dust", "roll_stone", "roll_soil", "roll_ice", "roll_wet", "roll_metal",
+]
 const SILENT_BUS: StringName = &"SecondCopyBackground"
 
 var step: Step = Step.OFF

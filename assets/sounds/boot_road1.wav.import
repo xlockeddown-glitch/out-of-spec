@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://b4gh4dy16hadk"
-path="res://.godot/imported/place_step.wav-b7180f5ae72f783a77868ab930fbe228.sample"
+uid="uid://q23eda3cqldw"
+path="res://.godot/imported/boot_road1.wav-ac4d839816573048e7afdbb7c14dcc4a.sample"
 
 [deps]
 
-source_file="res://assets/sounds/place_step.wav"
-dest_files=["res://.godot/imported/place_step.wav-b7180f5ae72f783a77868ab930fbe228.sample"]
+source_file="res://assets/sounds/boot_road1.wav"
+dest_files=["res://.godot/imported/boot_road1.wav-ac4d839816573048e7afdbb7c14dcc4a.sample"]
 
 [params]
 

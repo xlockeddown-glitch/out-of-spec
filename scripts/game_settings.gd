@@ -15,6 +15,7 @@ static var _bus: _Bus
 
 
 class _Bus extends RefCounted:
+	signal music_changed
 	signal reduced_effects_changed(enabled: bool)
 	signal comic_look_changed(level: int)
 
@@ -118,8 +119,21 @@ static func sound_volume() -> float:
 
 ## Heard at once, but only written by save_sound_volume(): a slider being dragged calls this many times.
 static func set_sound_volume(volume: float) -> void:
-	_config().set_value("sound", "volume", clampf(volume, 0.0, 1.0))
+	_config().set_value("sound", "volume", clampf(volume, 0.0, 1.0) if is_finite(volume) else 1.0)
 	apply_sound_volume()
+
+
+## [PLACEHOLDER] The music slider shares the sound slider's save on close.
+static func music_volume() -> float:
+	var kept: Variant = _config().get_value("sound", "music", 0.6)
+	if not (kept is float or kept is int) or not is_finite(kept):
+		return 0.6
+	return clampf(kept, 0.0, 1.0)
+
+
+static func set_music_volume(volume: float) -> void:
+	_config().set_value("sound", "music", clampf(volume, 0.0, 1.0) if is_finite(volume) else 0.6)
+	bus().emit_signal(&"music_changed")
 
 
 static func save_sound_volume() -> void:

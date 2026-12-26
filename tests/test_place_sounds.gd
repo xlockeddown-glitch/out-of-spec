@@ -7,7 +7,7 @@ extends RefCounted
 const HUB: String = SceneSwitcher.PHOBOS_SCENE
 const FAR_OFF: float = 1.0e9
 const LOOPS: Array[StringName] = [&"rumble", &"timber", &"ice", &"wind", &"draught", &"snow", &"suit", &"hum"]
-const ONE_SHOTS: Array[StringName] = [&"thump", &"take", &"shuttle", &"step", &"lever", &"door"]
+const ONE_SHOTS: Array[StringName] = [&"thump", &"take", &"shuttle", &"lever", &"door"]
 const SHARED: Array[StringName] = [&"no", &"phone", &"spool", &"stamp"]
 ## Each rover zone's scene, and its background.
 const ZONES: Dictionary[String, StringName] = {
@@ -176,7 +176,7 @@ func test_every_crawlspace_has_one_background_and_story_places_keep_their_own() 
 		var problem: String = _in(WalkAreaScene.SCENE_PATH, func(scene: Node, sounds: PlaceSounds) -> String:
 			var airs: Array[Node] = scene.find_children("PlaceAir", "", true, false)
 			if area in STORY_AREAS:
-				var expected: Array[StringName] = [&"step"]
+				var expected: Array[StringName] = []
 				if area == SingingCave.ID:
 					expected.append_array([&"chip", &"chirp"])
 				if area == QuietHouse.ID:
@@ -514,6 +514,30 @@ func test_ones_own_steps_keep_time_with_the_walk() -> String:
 		return "", QuietHouse.ID)
 
 
+func test_no_steps_while_climbing_asleep_or_in_the_air() -> String:
+	return _in(WalkAreaScene.SCENE_PATH, func(scene: Node, sounds: PlaceSounds) -> String:
+		var walker: PhobosWalker = (scene as WalkAreaScene).walker
+		walker.model.speed_mps = 3.0
+		walker.velocity.y = 0.0
+		for why: String in ["", "climbing", "asleep", "airborne", "landed"]:
+			walker.climbing = why == "climbing"
+			walker.asleep = why == "asleep"
+			walker.global_position.y = 1.0 if why == "airborne" else 0.0
+			_heard.clear()
+			for phase: float in [0.0, PI]:
+				walker.model._motion._phase = phase
+				sounds._process(0.6)
+			var want: int = 1 if why in ["", "landed"] else 0
+			if _heard.count(&"step") != want:
+				return "%s: %s steps, not %d" % ["Walking" if why == "" else why, _heard.count(&"step"), want]
+			if why == "airborne":  # The foot comes down in the air; touching the ground is not a step.
+				walker.global_position.y = 0.0
+				sounds._process(0.1)
+				if _heard.count(&"step") != 0:
+					return "Landing was heard as a step."
+		return "", QuietHouse.ID)
+
+
 # --- The files and the table --------------------------------------------------------
 
 func test_a_loop_has_no_click_where_it_starts_again() -> String:
@@ -564,7 +588,7 @@ func test_everything_is_quieter_than_in_the_dome_and_in_one_table() -> String:
 	for sound: StringName in SHARED:
 		if PlaceSounds.MOONS[sound][0] != DomeSounds.SOUNDS[sound][0] or PlaceSounds.MOONS[sound][1] >= DomeSounds.SOUNDS[sound][1]:
 			return "%s should be the dome's own sound, and quieter." % sound
-	for table: Dictionary in [PlaceSounds.STEPS, PlaceSounds.CRAWL, PlaceSounds.MOONS]:
+	for table: Dictionary in [PlaceSounds.CRAWL, PlaceSounds.MOONS]:
 		for sound: StringName in table:
 			if table[sound][1] != PlaceSounds.DB[sound]:
 				return "%s takes its loudness from somewhere else than the table." % sound
