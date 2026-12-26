@@ -6,9 +6,14 @@ const PAINT := [Color("#65ffe1"), Color("#ffae57"), Color("#ff709a"), Color("#ff
 const ROCK := Color("#8585a9")
 const MILK := Color("#fff4cd")
 const TURN := Basis(Vector3.UP, PI / 4)
-const FOOT := AABB(Vector3(-2.9, -0.2, -1.4), Vector3(6.7, 7, 4.6))
+const FOOT := AABB(Vector3(-2.9, -0.2, -1.4), Vector3(10.5, 7.6, 4.6))
+const GOLD := Color("#ffc933")
+const SIGN_AT := Vector3(5.0, 1.95, 1.3)
+const SIGN_TILT := -0.5
+const SIGN_SIZE := Vector2(5.0, 2.5)
 var art: MeshInstance3D
 var names := Label3D.new()
+var heading := Label3D.new()
 
 static func clear_of_slab(prop: Dictionary) -> bool:
 	var size := Vector3(ZoneScatter.RECIPES[prop.kind][1]) / ZoneScatter.PARTS
@@ -28,11 +33,19 @@ func _ready() -> void:
 	wall.position = Vector3(0, 2.42, -0.36)
 	wall.rotation.x = -0.15
 	add_child(wall)
-	add_child(names)
-	names.position = Vector3(2.8, 1.24, 1.28)
-	names.font_size = 30
-	names.pixel_size = 0.005
-	names.modulate = MILK
+	# The sign stands clear of the slab on its right and leans back toward the hub camera.
+	var lean := Basis(Vector3.RIGHT, SIGN_TILT)
+	for label: Label3D in [names, heading]:
+		add_child(label)
+		label.font_size = 48
+		label.modulate = MILK
+		label.rotation.x = SIGN_TILT
+		label.double_sided = false
+	heading.modulate = GOLD
+	heading.text = "TOP CLIMBERS"
+	heading.pixel_size = 0.0085
+	heading.position = SIGN_AT + lean * Vector3(0, 0.88, 0.17)
+	names.position = SIGN_AT + lean * Vector3(0, -0.1, 0.17)
 	GameState.slab_changed.connect(_paint)
 	GameState.loadouts_changed.connect(_paint)
 	_paint()
@@ -75,20 +88,38 @@ func _paint() -> void:
 	UmbraLedge._oval(st, pot + Vector3.UP * 0.7, Vector3(0.32, 0.11, 0.32), Color.WHITE, 0.18)
 	var count := PracticeSlab.flags(GameState.slab_total)
 	for i: int in count:
-		var tip := Vector3(i - 2.4, 6.25, -0.68)
-		UmbraCamp._tube(st, tip - Vector3.UP * 1.8, tip, Vector2.ONE * 0.055, MILK)
+		# Each pole is planted in the rim where the slab's top edge is.
+		var x := (i - 2) * 1.1
+		var rim_y := 2.43 + 2.58 * pow(sqrt(1 - pow(absf(x) / 2.5, 2 / 0.48)), 0.48)
+		var tip := Vector3(x, rim_y + 2.4, -0.68)
+		UmbraCamp._tube(st, tip - Vector3.UP * 2.7, tip, Vector2.ONE * 0.075, MILK)
 		var cloth: Array[Array] = []
 		for j: int in 7:
-			var end := tip + Vector3(j * 0.15, -sin(j * 0.7) * 0.12, sin(j * 1.3) * 0.13)
-			cloth.append([end, end - Vector3.UP * (0.87 - j * 0.041)])
+			var end := tip + Vector3(j * 0.15, -sin(j * 0.7) * 0.15, sin(j * 1.3) * 0.15)
+			cloth.append([end, end - Vector3.UP * (1.3 - j * 0.06)])
 		UmbraCamp._sheet(st, cloth, PAINT[i])
+	# The bell hangs at the top middle on a bracket, just above the rim and below the middle pennant.
+	var bell := Vector3(0, 5.55, 0.4)
+	UmbraCamp._tube(st, Vector3(0, 4.9, -0.1), Vector3(0, 4.9, 0.4), Vector2.ONE * 0.11, GOLD.darkened(0.3))
+	UmbraCamp._tube(st, Vector3(0, 4.9, 0.4), bell + Vector3.UP * 0.35, Vector2.ONE * 0.09, GOLD.darkened(0.3))
+	UmbraLedge._oval(st, bell, Vector3(0.52, 0.5, 0.52), GOLD, 0.03)
+	UmbraCamp._tube(st, bell + Vector3.DOWN * 0.36, bell + Vector3.DOWN * 0.56, Vector2.ONE * 0.66, GOLD.lightened(0.12))
+	UmbraLedge._oval(st, bell + Vector3.DOWN * 0.62, Vector3.ONE * 0.15, GOLD.darkened(0.35))
 	names.visible = count == 5
+	heading.visible = names.visible
 	if names.visible:
 		var rows: Dictionary = GameState.slab_climbs
 		var ids: Array = rows.keys()
 		ids.sort()
 		ids.sort_custom(func(a: String, b: String) -> bool: return rows[a].total > rows[b].total)
 		names.text = "\n".join(ids.slice(0, 3).map(func(id: String) -> String: return CoopUI.player_name(id)))
-		UmbraCamp._tube(st, Vector3(2.8, -0.05, 1), Vector3(2.8, 1.2, 1), Vector2.ONE * 0.1, MILK)
-		UmbraCamp._panel(st, Vector3(2.8, 1.24, 1.1), Vector2(2, 1), 0.22, ROCK.darkened(0.5))
+		var widest: float = 1.0
+		for line: String in names.text.split("\n"):
+			widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, names.font_size).x)
+		# The longest allowed name fills the board; short names stay at a size that reads from the hub camera.
+		names.pixel_size = minf(0.0085, (SIGN_SIZE.x - 0.5) / widest)
+		var lean := Basis(Vector3.RIGHT, SIGN_TILT)
+		for x: int in [-1, 1]:
+			UmbraCamp._tube(st, SIGN_AT + Vector3(x * 2.0, -1.95, -0.2), SIGN_AT + Vector3(x * 2.0, -0.5, -0.2), Vector2.ONE * 0.1, MILK)
+		UmbraCamp._panel(st, SIGN_AT, SIGN_SIZE, 0.22, ROCK.darkened(0.55), lean)
 	art = UmbraCamp._finish(self, st, "StoneAndCloth")

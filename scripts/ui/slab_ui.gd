@@ -86,7 +86,7 @@ func pick(target: int) -> void:
 		return
 	queue_redraw()
 	if retry:
-		if target == RESET:
+		if target == RESET and not _already_paid():
 			_send()
 	elif target in [EASY, HARD]:
 		if which != target - EASY:
@@ -110,12 +110,16 @@ func pick(target: int) -> void:
 		if target == PracticeSlab.BELL:
 			_send()
 			return
-		# Keep the first 15 moves (already past good). At most 94 ordered
-		# neighboring pairs, fewer than twice that with a resting edge.
+		# Keep the first 15 moves (already past good). A loop after that is cut
+		# out, so a kept path never repeats a state. If it ever still gets too
+		# long for the host, the climber drifts back to the mat like a let go.
 		var loop: int = history.find(state, 15)
 		if loop >= 15 and loop < path.length():
 			path = path.left(loop)
 			history.resize(loop + 1)
+		if path.length() >= PracticeSlab.LIMIT - 1:
+			drop("That was a long wander. Back to the mat.")
+			return
 		hand = 1 - hand
 		if state.z != -1:
 			note = "Move the hand marked ! next."
@@ -126,21 +130,37 @@ func pick(target: int) -> void:
 func _send() -> void:
 	busy = true
 	note = "Saving..."
-	var reply: String = await FarmCommands.request(&"climb_slab", [day, which, PracticeSlab.pack(path)])
+	var reply: String = await hub.slab_request(self, day, which, PracticeSlab.pack(path))
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	busy = false
-	retry = reply in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]
-	if retry:
-		note = "No answer. Send again?"
-		cursor = RESET
-	elif reply != "":
-		_start(which, "Climb wasn't saved. " + reply)
-	else:
+	if reply == "":
 		paid[which] = route.grade(path.length()) + 1
 		note = "Bell rung! Climb saved."
 		cursor = EASY + which
+	elif _already_paid(reply == PracticeSlab.ALREADY):
+		pass
+	elif reply in [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT, ZonePresence.NO_ANSWER]:
+		retry = true
+		note = "No answer. Send again?" if reply != FarmCommands.WAITING_TEXT else "Still saving. Send again?"
+		cursor = RESET
+	else:
+		_start(which, "Climb wasn't saved. " + reply)
 	queue_redraw()
+
+# An answer can come late, after a timeout: the host then holds the climb. Today's
+# row (or the host saying "already") shows it as paid. Only what is known is said.
+func _already_paid(told: bool = false) -> bool:
+	var row := PracticeSlab.today(GameState.slab_climbs.get(GameState.local_player_id, {}), day)
+	var got: int = row[PracticeSlab.NAMES[which]]
+	if got == 0 and not told:
+		return false
+	paid[which] = got if got else PracticeSlab.GRADES.size() + 1
+	retry = false
+	note = "Climb saved." if got else PracticeSlab.ALREADY
+	cursor = EASY + which
+	queue_redraw()
+	return true
 
 func _move(d: Vector2i) -> void:
 	if cursor >= EASY:
@@ -160,7 +180,7 @@ func _move(d: Vector2i) -> void:
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
-	if is_queued_for_deletion() or QuestsUI.other_panel_open(get_tree(), self):
+	if is_queued_for_deletion() or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), self):
 		return
 	if event is InputEventJoypadMotion:
 		if event.axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
@@ -251,7 +271,7 @@ func _draw() -> void:
 	for i: int in labels.size():
 		var p := _point(EASY + i)
 		if i < 2 and paid[i]:
-			labels[i] += "   " + PracticeSlab.GRADES[paid[i] - 1]
+			labels[i] += "   " + (PracticeSlab.GRADES[paid[i] - 1] if paid[i] <= PracticeSlab.GRADES.size() else "done")
 		if cursor == EASY + i:
 			_pill(p, 374, 64, GOLD)
 		_pill(p, 362, 54, SlabProp.PAINT[0] if i == which else CREAM)
@@ -260,5 +280,5 @@ func _draw() -> void:
 	for k: int in 3:
 		_hold(Vector2(464, 310 + 43 * k), k, 16)
 		_words(Vector2(643, 310 + 43 * k), ["Jug   Always safe", "Edge   Rest one move", "Sloper   Needs a jug"][k])
-	_words(Vector2(626, 460), "%s moves   Ring the bell!" % SP811.integer(moves))
+	_words(Vector2(626, 460), "%s   Ring the bell!" % PracticeSlab.count(moves, "move"))
 	draw_multiline_string(ThemeDB.fallback_font, Vector2(416, 665), note, HORIZONTAL_ALIGNMENT_CENTER, 420, 20, 2, GOLD)

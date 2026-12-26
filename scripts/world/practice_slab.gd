@@ -139,6 +139,7 @@ static func flags(total: int) -> int:
 
 const MAX_COUNT := 1000000000
 const NAMES := ["easy", "hard"]
+const ALREADY := "Already climbed today."
 
 static func today(row: Dictionary, day: int) -> Dictionary:
 	if row.get("day") == day:
@@ -165,6 +166,9 @@ static func valid(rows: Variant, total: Variant, guests: Array) -> bool:
 		left -= row.total
 	# A forgotten climber leaves their flags behind.
 	return left >= 0
+
+static func count(n: int, word: String) -> String:
+	return "%s %s%s" % [SP811.integer(n), word, "" if n == 1 else "s"]
 
 static func in_reach(at: Vector3) -> bool:
 	return at.is_finite() and (at - SITE).slide(Vector3.UP).length() <= PhobosHub.REACH_M

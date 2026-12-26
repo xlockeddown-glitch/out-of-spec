@@ -36,6 +36,8 @@ func test_shortest_over_two_hundred_days() -> String:
 			var r := Slab.route(773 * day, day, which)
 			usec += Time.get_ticks_usec() - start
 			var n: int = r.shortest.length()
+			if which == 1 and n > 8:
+				return "Harder needs more than eight moves on day %d." % day
 			if which == 1 and n <= Slab.route(773 * day, day, 0).shortest.length():
 				return "Harder took no extra moves."
 			if n == 0 or n != _slow(r) or r.replay(Slab.pack(r.shortest)) != 2:
@@ -353,5 +355,224 @@ func test_refusal_retry_and_long_wander() -> String:
 		errors.append(saved)
 	FarmCommands.guest = false
 	FarmCommands.remote = Callable()
+	hub.free()
+	return ", ".join(errors)
+
+func _page_with(hub: PhobosHub) -> SlabUI:
+	var page := SlabUI.new(hub)
+	hub.get_node("UI").add_child(page)
+	return page
+
+func _paid_row(page: SlabUI, grade: int) -> void:
+	GameState.slab_climbs = {GameState.local_player_id: {"day": page.day, "easy": grade + 1, "hard": 0, "total": 1, "smooth": int(grade == 2)}}
+
+func test_late_answer_never_shows_a_paid_climb_as_unsaved() -> String:
+	var errors: Array[String] = []
+	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	var rows := GameState.slab_climbs
+	var sent: Array = []
+	var reply: Array = [FarmCommands.MAYBE_DONE_TEXT]
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+		sent.append(args)
+		return reply[0]
+	for round: int in 5:
+		GameState.slab_climbs = {}
+		sent.clear()
+		var page := _page_with(hub)
+		reply[0] = [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT, PracticeSlab.ALREADY, "Too far.", ZonePresence.NO_ANSWER][round]
+		_play(page, page.route.shortest)
+		if round in [0, 1, 4]:
+			if not page.retry or page.paid[0] or page.path != page.route.shortest or page.note.contains("wasn't saved"):
+				errors.append("Round %d lost the path or said too much: %s" % [round, page.note])
+			if round == 1 and not page.note.contains("Still saving"):
+				errors.append("Waiting text.")
+			# The host did hold the climb after all: the row now says so.
+			_paid_row(page, 2)
+			page.pick(SlabUI.RESET)
+			if page.paid[0] != 3 or page.retry or sent.size() != 1 or page.note != "Climb saved.":
+				errors.append("Round %d resent a paid climb." % round)
+		elif round == 2:
+			if page.paid[0] == 0 or page.retry or page.note != PracticeSlab.ALREADY:
+				errors.append("Told it was already done, still unsaved.")
+		else:
+			if page.paid[0] != 0 or not page.note.contains("wasn't saved"):
+				errors.append("A plain refusal must stay unsaved.")
+			# A late answer: the refusal arrives after the row was written.
+			_play(page, page.route.shortest)
+			if page.paid[0] != 0:
+				errors.append("Paid without a row.")
+			reply[0] = "Too far."
+			_paid_row(page, 1)
+			page.pick(SlabUI.RESET)
+			page.pick(SlabUI.RESET)
+		page.free()
+	GameState.slab_climbs = rows
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	hub.free()
+	return ", ".join(errors)
+
+func test_waiting_keeps_the_finished_path_and_resends_it() -> String:
+	var errors: Array[String] = []
+	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	var rows := GameState.slab_climbs
+	GameState.slab_climbs = {}
+	var sent: Array = []
+	var reply: Array = [FarmCommands.WAITING_TEXT]
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+		sent.append(args)
+		return reply[0]
+	var page := _page_with(hub)
+	_play(page, page.route.shortest)
+	if not page.retry or page.path != page.route.shortest or page.cursor != SlabUI.RESET:
+		errors.append("Waiting dropped the climb.")
+	reply[0] = ""
+	page.pick(SlabUI.RESET)
+	if sent.size() != 2 or sent[0] != sent[1] or page.paid[0] == 0:
+		errors.append("Did not resend the same path.")
+	GameState.slab_climbs = rows
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	hub.free()
+	return ", ".join(errors)
+
+func test_refusal_after_closing_reaches_the_player_by_toast() -> String:
+	var errors: Array[String] = []
+	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	var reply: Array = ["Too far."]
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return reply[0]
+	var gone := Node.new()
+	hub.add_child(gone)
+	gone.queue_free()
+	for text: String in ["Too far.", PracticeSlab.ALREADY, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT, "", ZonePresence.NO_ANSWER]:
+		reply[0] = text
+		hub._hint.text = ""
+		var got: String = await hub.slab_request(gone, GameClock.get_day_index(), 0, "A")
+		var shown: bool = hub._hint.text.contains("wasn't saved")
+		if got != text or shown != (text == "Too far.") or (shown and not hub._hint.text.contains(text)):
+			errors.append("Toast for '%s': %s" % [text, hub._hint.text])
+	var open := _page_with(hub)
+	hub._hint.text = ""
+	reply[0] = "Too far."
+	await hub.slab_request(open, 0, 0, "A")
+	if hub._hint.text != "":
+		errors.append("Toast while the page is open.")
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	hub.free()
+	return ", ".join(errors)
+
+func test_valid_rules_and_wording() -> String:
+	var errors: Array[String] = []
+	var good := {"day": 0, "easy": 3, "hard": 0, "total": 2, "smooth": 1}
+	var cases: Array = [
+		["good", {ME: good}, 2, true],
+		["two players", {ME: good, "player_2": good}, 4, true],
+		["unknown player", {"player_9": good}, 2, false],
+		["nothing paid", {ME: {"day": 0, "easy": 0, "hard": 0, "total": 0, "smooth": 0}}, 0, false],
+		["smooth below best", {ME: {"day": 0, "easy": 3, "hard": 0, "total": 1, "smooth": 0}}, 1, false],
+		["total short of paid", {ME: {"day": 0, "easy": 2, "hard": 1, "total": 1, "smooth": 0}}, 1, false],
+		["rows above total", {ME: good, "player_2": good}, 3, false],
+		["bad grade", {ME: {"day": 0, "easy": 4, "hard": 0, "total": 2, "smooth": 1}}, 2, false],
+	]
+	for item: Array in cases:
+		if Slab.valid(item[1], item[2], ["player_2"]) != item[3]:
+			errors.append(item[0])
+	if Slab.count(1, "route") != "1 route" or Slab.count(2, "move") != "2 moves" or Slab.count(0, "route") != "0 routes":
+		errors.append("Plurals.")
+	return ", ".join(errors)
+
+func test_two_days_then_the_save_is_valid() -> String:
+	var time := GameClock.elapsed_days
+	var answer := _host(func(f: State, commands: Node, day: int, path: String) -> String:
+		if commands.execute(ME, &"climb_slab", [day, 0, path]) != "":
+			return "Day one refused."
+		GameClock.elapsed_days += 1.0
+		f.shuttle_trips[ME].ends_at = GameClock.elapsed_days + 0.3
+		var next := GameClock.get_day_index()
+		var again := Slab.pack(Slab.route(84, next, 0).shortest)
+		if next != day + 1 or commands.execute(ME, &"climb_slab", [next, 0, again]) != "":
+			return "Day two refused."
+		var row: Dictionary = f.slab_climbs[ME]
+		if f.slab_total != 2 or row.total != 2 or row.day != next or row.easy != 3:
+			return "Wrong count after two days: %s" % [row]
+		if f.farm_dict_problem(f.farm_to_dict()) != "" or not Slab.valid(f.slab_climbs, f.slab_total, []):
+			return "Save refused after two days."
+		return "")
+	GameClock.elapsed_days = time
+	return answer
+
+func test_expired_trip_and_depth_refuse() -> String:
+	return _host(func(f: State, commands: Node, day: int, path: String) -> String:
+		f.shuttle_trips[ME].ends_at = GameClock.elapsed_days - 0.1
+		var before := var_to_bytes(f.farm_to_dict())
+		if commands.execute(ME, &"climb_slab", [day, 0, path]) == "" or before != var_to_bytes(f.farm_to_dict()):
+			return "Paid on an expired trip."
+		f.shuttle_trips[ME].ends_at = GameClock.elapsed_days + 0.3
+		f.player_places[ME] = [Shuttle.PHOBOS, 1]
+		before = var_to_bytes(f.farm_to_dict())
+		if commands.execute(ME, &"climb_slab", [day, 0, path]) == "" or before != var_to_bytes(f.farm_to_dict()):
+			return "Paid underground."
+		f.player_places[ME] = [Shuttle.PHOBOS, 0]
+		if commands.execute(ME, &"climb_slab", [day, 0, path]) != "":
+			return "Refused with everything in order."
+		return "")
+
+func test_typing_notes_and_a_new_farm_over_the_slab() -> String:
+	var errors: Array[String] = []
+	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	var page := _page_with(hub)
+	var key := InputEventKey.new()
+	key.keycode = KEY_RIGHT
+	key.pressed = true
+	PlaytestNotes._box.show()
+	page._input(key)
+	var typed := page.cursor
+	PlaytestNotes._box.hide()
+	PlaytestNotes._closing = false
+	key.keycode = KEY_ESCAPE
+	PlaytestNotes._box.show()
+	page._input(key)
+	PlaytestNotes._box.hide()
+	PlaytestNotes._closing = false
+	if page.is_queued_for_deletion() or typed != 0:
+		errors.append("Typing a note moved or closed the slab.")
+	key.keycode = KEY_RIGHT
+	page._input(key)
+	if page.cursor == typed:
+		errors.append("The slab ignored keys after typing.")
+	GameState.farm_loaded.emit()
+	if not page.is_queued_for_deletion():
+		errors.append("A loaded farm left the slab open.")
+	page.free()
+	hub.free()
+	return ", ".join(errors)
+
+func test_path_never_passes_the_host_limit() -> String:
+	var errors: Array[String] = []
+	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	var page := _page_with(hub)
+	var first: int = -1
+	for target: int in page.route.points.size():
+		if target != PracticeSlab.BELL and page.route.reason(page.state, 0, target) == "":
+			first = target
+			break
+	# One move short of the limit: the next legal move must send the climber back.
+	page.path = "A".repeat(PracticeSlab.LIMIT - 2)
+	page.pick(first)
+	if page.drift <= 0 or not page.note.contains("long wander"):
+		errors.append("A path at the limit was kept: %d" % page.path.length())
+	page.pick(PracticeSlab.BELL)
+	if page.busy:
+		errors.append("Sent a path while drifting.")
+	page.free()
 	hub.free()
 	return ", ".join(errors)

@@ -171,6 +171,17 @@ func _open_slab() -> void:
 		_toast(Shuttle.text("hub_too_far"))
 
 
+## Sends a finished climb for the slab screen. A refusal that comes after the
+## screen has closed still reaches the player in the usual short message.
+func slab_request(screen: Object, day: int, which: int, text: String) -> String:
+	var reply: String = await FarmCommands.request(&"climb_slab", [day, which, text])
+	var unsure: bool = reply in [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT, ZonePresence.NO_ANSWER]
+	if reply != "" and reply != PracticeSlab.ALREADY and not unsure \
+			and (not is_instance_valid(screen) or screen.is_queued_for_deletion()):
+		_toast("Climb wasn't saved. " + reply)
+	return reply
+
+
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return

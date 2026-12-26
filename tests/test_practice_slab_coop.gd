@@ -30,6 +30,9 @@ func _climb(farm: GameStateScript, guest: Node) -> String:
 	_host_sync.tick(_now)
 	if not _both(func() -> bool: return copy.slab_total == 2):
 		return "No live update."
+	# The same climb sent again, as a double press or a retry would, pays nothing more.
+	if _ask(guest, &"climb_slab", args) != PracticeSlab.ALREADY or farm.slab_total != 2 or farm.skill_xp("climbing", who) != 3:
+		return "A second claim was not refused."
 	var late := _join()
 	if late == null:
 		return "No late join."

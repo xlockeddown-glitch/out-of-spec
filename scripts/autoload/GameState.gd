@@ -18821,7 +18821,7 @@ func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> 
 	var row := PracticeSlab.today(slab_climbs.get(who, {}), day)
 	var key: String = PracticeSlab.NAMES[route]
 	if row[key] != 0:
-		return "Already climbed today."
+		return PracticeSlab.ALREADY
 	var grade: int = PracticeSlab.route(world_seed, day, route).replay(moves)
 	if grade < 0 or slab_total >= PracticeSlab.MAX_COUNT:
 		return "Check the route."

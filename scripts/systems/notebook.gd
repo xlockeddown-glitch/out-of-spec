@@ -80,7 +80,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			var climbs: Dictionary = farm.slab_climbs.get(player, {})
 			var line := _row("practice_slab", not climbs.is_empty(), "Practice slab",
-				"%s routes, %s smooth" % [SP811.integer(climbs.get("total", 0)), SP811.integer(climbs.get("smooth", 0))],
+				"%s, %s smooth" % [PracticeSlab.count(climbs.get("total", 0), "route"), SP811.integer(climbs.get("smooth", 0))],
 				"Ring the bell on Phobos.")
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
