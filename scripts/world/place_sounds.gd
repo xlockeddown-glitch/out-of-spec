@@ -122,7 +122,8 @@ var _afloat: Array = []
 var _open_doors: int = 0
 var _away: bool = false
 var _in_air_s: float = 0.0
-var _foot_was_up: bool = false
+var _boots := GroundSounds.new()
+var _floor: StringName = &"metal"
 
 
 ## A place's background. It fades in, and goes with the scene.
@@ -190,6 +191,13 @@ func _crawlspace() -> bool:
 
 func _ready() -> void:
 	var air: StringName = air_of(_place)
+	match air:
+		&"ice", &"snow": _floor = &"ice"
+		&"drips": _floor = &"wet"
+		&"rumble", &"wind", &"draught", &"timber": _floor = &"stone"
+		&"suit": _floor = &"dust"
+	if _place is WalkAreaScene and (_place as WalkAreaScene).area.id == SingingCave.ID:
+		_floor = &"stone"
 	_table = STEPS.duplicate() if _crawlspace() else MOONS
 	if _crawlspace() and air != &"":
 		_table.merge(CRAWL)
@@ -251,8 +259,8 @@ func _hush() -> void:
 
 
 func _process(delta: float) -> void:
+	_listen_for_steps()
 	if _crawlspace():
-		_listen_for_steps()
 		var open: int = _doors_open()
 		if open > _open_doors:
 			ask(&"door")
@@ -384,8 +392,9 @@ func _doors_open() -> int:
 
 ## Every other footfall of one's own, as the walk's own swing puts the foot down.
 func _listen_for_steps() -> void:
-	var model: WalkerModel = (_place as WalkAreaScene).walker.model
-	var up: bool = model.speed_mps >= WalkerMotion.MOVING_MPS and cos(model._motion._phase) > 0.0
-	if _foot_was_up and not up and model.speed_mps >= WalkerMotion.MOVING_MPS:
-		ask(&"step")
-	_foot_was_up = up
+	var walker := _place.get(&"walker") as PhobosWalker
+	if walker == null:
+		return
+	var down: bool = walker.is_on_floor() or (_crawlspace() and walker.global_position.y == 0.0 and walker.velocity.y == 0.0)
+	if _boots.landed(walker.model, down and not walker.climbing and not walker.asleep):
+		_boot(_boots.take(_floor))

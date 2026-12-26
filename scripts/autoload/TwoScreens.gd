@@ -78,7 +78,10 @@ const BACKGROUND: Array[String] = [
 	"pucker_lap", "pucker_radio", "pucker_reeds", "pucker_trickle",
 ]
 ## These go on and on too, but they answer something the player does or has to find.
-const LASTING_EFFECTS: Array[String] = ["door_hiss", "farm_motor"]
+const LASTING_EFFECTS: Array[String] = [
+	"door_hiss", "farm_motor", "drive_battery", "drive_solar", "drive_silk",
+	"roll_road", "roll_dust", "roll_stone", "roll_soil", "roll_ice", "roll_wet", "roll_metal",
+]
 const SILENT_BUS: StringName = &"SecondCopyBackground"
 
 var step: Step = Step.OFF

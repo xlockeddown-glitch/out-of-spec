@@ -111,6 +111,19 @@ func _start(player: AudioStreamPlayer, sound: StringName) -> void:
 	played.emit(sound)
 
 
+## Boots use the same pool, but each contact has its own take.
+func _boot(stream: AudioStream) -> void:
+	if _hush_s > 0.0:
+		return
+	var player: AudioStreamPlayer = _voices[_voice]
+	_voice = (_voice + 1) % VOICES
+	player.stream = stream
+	player.pitch_scale = 1.0
+	player.volume_db = -31.0
+	player.play()
+	played.emit(&"step")
+
+
 func _add_loop(player: AudioStreamPlayer, called: String, stream: AudioStream) -> void:
 	player.name = called
 	player.stream = stream

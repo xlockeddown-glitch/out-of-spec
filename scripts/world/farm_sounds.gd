@@ -1,7 +1,7 @@
 class_name FarmSounds
 extends SceneSounds
 ## The farm's sounds: this player's drill, till, dig and refusals, the phone, a new silk
-## spool, their own calibrations, and two loops, the tractors' motor and the river. The
+## spool, their own calibrations, and loops for the motor, tyres and river. The
 ## rover zones use it too, without the river and the farm's digging. SceneSounds has what
 ## the dome shares.
 ##
@@ -12,6 +12,8 @@ extends SceneSounds
 ## The stream, its loudness in dB, the shortest time between two in seconds, and whether
 ## repeats change pitch a little.
 const SOUNDS: Dictionary[StringName, Array] = {
+	&"start": [preload("res://assets/sounds/farm_start.wav"), -22.0, 0.6, false],
+	&"stop": [preload("res://assets/sounds/farm_stop.wav"), -22.0, 0.6, false],
 	&"drill": [preload("res://assets/sounds/farm_drill.wav"), -7.0, 0.25, true],
 	&"till": [preload("res://assets/sounds/farm_till.wav"), -10.0, 0.15, true],
 	&"dig": [preload("res://assets/sounds/farm_dig.wav"), -9.0, 0.2, true],
@@ -24,6 +26,16 @@ const SOUNDS: Dictionary[StringName, Array] = {
 const DIG_NEAR_M: float = 5.0
 
 const MOTOR: AudioStream = preload("res://assets/sounds/farm_motor.wav")
+const MOTORS: Dictionary[StringName, AudioStream] = {
+	&"thermal_diesel_block": MOTOR,
+	&"twin_cell_battery_pack": preload("res://assets/sounds/drive_battery.wav"),
+	&"folding_solar_array": preload("res://assets/sounds/drive_solar.wav"),
+	&"silk_coil_harmonic_cell": preload("res://assets/sounds/drive_silk.wav"),
+}
+const CAB: Dictionary[StringName, float] = {
+	&"standard_utility_cab": 1.0, &"open_roll_cage_surveyor": 1.08,
+	&"tunnel_armor_hull": 0.86, &"flatbed_cargo_frame": 0.93,
+}
 const MOTOR_DB: float = -17.0
 ## The motor's share of MOTOR_DB, and its pitch, at a crawl and at MOTOR_TOP_MPS.
 const MOTOR_LOUD := Vector2(0.45, 1.0)
@@ -48,6 +60,17 @@ const PITCH_PER_S: float = 2.0
 var rover: RoverController
 ## In a rover zone, whose map is not the farm's: no river, and the farm's digging is far away.
 var below: bool = false
+var _ground := GroundSounds.new()
+var _roll := AudioStreamPlayer.new()
+var _fleet: Array[Node] = []
+var _rolling: RoverController
+var _check_s: float = 0.0
+var _candidate: StringName
+var _surface: StringName
+var _fade: float = 0.0
+var _effort: float = 1.0
+var _last_y: float = 0.0
+var _distance_share: float = 0.0
 var _motor := AudioStreamPlayer.new()
 var _river := AudioStreamPlayer.new()
 var _motor_share: float = 0.0
@@ -71,6 +94,8 @@ static func build(for_rover: RoverController, in_a_zone: bool = false) -> FarmSo
 
 func _ready() -> void:
 	super()
+	CoopSession.lost.connect(_hush)
+	_add_loop(_roll, "Tyres", GroundSounds.ROLLS[&"dust"])
 	_add_loop(_motor, "Motor", MOTOR)
 	_add_loop(_river, "River", RIVER)
 	if not below:
@@ -91,6 +116,15 @@ func _on_phone_message(text: String) -> void:
 
 func _hush() -> void:
 	super()
+	_motor.stop()
+	_roll.stop()
+	_river.stop()
+	_motor_share = 0.0
+	_river_share = 0.0
+	_rolling = null
+	_check_s = 0.0
+	_surface = &""
+	_fade = 0.0
 	_dug = GameState.dug.duplicate()
 
 
@@ -116,6 +150,11 @@ func _dug_by_ear(cell: Vector2i, ear: Vector3) -> bool:
 
 func _step_loops(delta: float) -> void:
 	_step_motor(delta)
+	var camera := get_viewport().get_camera_3d() as IsoCamera
+	var walker := camera.target as Walker if camera != null else null
+	var walking: bool = walker != null and not CoopWalkers.is_riding(GameState.local_player_id)
+	if _ground.landed(walker.model if walking else null, walking and (walker is TunnelWalker or walker.is_on_floor())):
+		_boot(_ground.take(_under(walker.global_position)))
 	if below:
 		return
 	var ear: Vector3 = _ear()
@@ -127,20 +166,78 @@ func _step_loops(delta: float) -> void:
 func _step_motor(delta: float) -> void:
 	var ear: Vector3 = _ear()
 	var loudest: float = 0.0
-	var speed: float = 0.0
-	for node: Node in get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP):
+	var best: RoverController
+	var ride: String = CoopWalkers.riding_rover(GameState.local_player_id)
+	if _fleet.size() != get_tree().get_node_count_in_group(GameState.LIVE_ROVER_GROUP):
+		_fleet = get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP)
+	for node: Node in _fleet:
+		if not is_instance_valid(node) or not node.is_inside_tree():
+			_fleet.clear()
+			break
 		var other := node as RoverController
 		if other == null or not other.visible or other.is_stopped():
 			continue
-		var mine: bool = other == rover or CoopWalkers.riding_rover(GameState.local_player_id) == other.rover_id
+		var mine: bool = other == rover or ride == other.rover_id
 		var share: float = motor_loudness(other.speed_mps(), other.global_position.distance_to(ear), mine)
 		if share > loudest:
 			loudest = share
-			speed = other.speed_mps()
+			best = other
+	if best != null and _rolling == null:
+		ask(&"start")
+	elif best == null and is_instance_valid(_rolling) and _rolling.is_stopped() and _rolling.visible:
+		ask(&"stop")
+	_check_s -= delta
+	if best != null:
+		_distance_share = loudest / motor_loudness(best.speed_mps(), 0.0, true)
+		if _check_s <= 0.0:
+			_check_s = 0.22
+			_sample(best)
+		var pitch: float = motor_pitch(best.speed_mps()) * _effort
+		_motor.pitch_scale = move_toward(_motor.pitch_scale, pitch, PITCH_PER_S * delta)
+		_roll.pitch_scale = motor_pitch(best.speed_mps())
+	_rolling = best
 	_motor_share = move_toward(_motor_share, loudest, FADE_PER_S * delta)
-	if loudest > 0.0:
-		_motor.pitch_scale = move_toward(_motor.pitch_scale, motor_pitch(speed), PITCH_PER_S * delta)
 	_set_loop(_motor, _motor_share, MOTOR_DB)
+	# Fade out then back in on the same player, even with several drivers.
+	var changing: bool = _surface != &"" and _roll.stream != GroundSounds.ROLLS[_surface]
+	_fade = move_toward(_fade, 0.0 if changing else 1.0, 6.0 * delta)
+	if changing and _fade == 0.0:
+		_roll.stream = GroundSounds.ROLLS[_surface]
+	_set_loop(_roll, _motor_share * _fade if _surface != &"" else 0.0, -24.0)
+	if _motor_share == 0.0:
+		_surface = &""
+		_check_s = 0.0
+
+
+func _play(sound: StringName) -> void:
+	var voice: AudioStreamPlayer = _voices[_voice]
+	super(sound)
+	if sound == &"start" or sound == &"stop":
+		voice.volume_linear *= _distance_share
+		voice.pitch_scale = _motor.pitch_scale
+
+
+func _under(pos: Vector3) -> StringName:
+	return GroundSounds.surface(pos, rover.soil_grid, ZoneDepth.local_zone if below else "")
+
+
+func _sample(best: RoverController) -> void:
+	var pos: Vector3 = best.global_position
+	var kind: StringName = _under(pos)
+	if _surface == &"":
+		_roll.stream = GroundSounds.ROLLS[kind]
+		_surface = kind
+	elif kind == _candidate:  # Two readings on the new side of a border.
+		_surface = kind
+	_candidate = kind
+	var parts: Dictionary = best.look_parts()
+	var stream: AudioStream = MOTORS[parts[Loadout.POWER]]
+	if _motor.stream != stream:
+		_motor.stream = stream
+	_effort = CAB[parts[Loadout.CHASSIS]]
+	if (best == _rolling and pos.y > _last_y + 0.06) or GameState.marmalade_state.get("drum_at") == best.rover_id:
+		_effort *= 0.87
+	_last_y = pos.y
 
 
 ## Where the player is: the walker or rover the camera follows.
