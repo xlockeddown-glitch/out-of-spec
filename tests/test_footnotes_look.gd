@@ -189,6 +189,9 @@ func test_raised_star_and_unbroken_lip() -> String:
 				return "A gap in the rolled lip at %s." % p
 			low = minf(low, hit.position.y)
 			high = maxf(high, hit.position.y)
+			# The trails come in from the west and the south.
+			if (i == 72 or i == 108) and hit.position.y > 0.08:
+				return "The lip blocks a trail at %s: %.3f m." % [p, hit.position.y]
 		return "" if high - low > 0.12 else "The lip has no low crossings.")
 
 
@@ -389,4 +392,18 @@ func test_raised_crater_rims_and_stepped_shelves() -> String:
 		var heights := {}
 		for p: Vector3 in shelf.get_faces():
 			heights[roundi(p.y * 100)] = true
-		return "" if heights.size() >= 12 and _shells(shelf) > 3 else "The outer shelves run flat.")
+		if heights.size() < 12 or _shells(shelf) <= 3:
+			return "The outer shelves run flat."
+		if shelf.get_aabb().end.y > 1.16:
+			return "The outer shelves grew taller."
+		# The open front of the lowest shelf: whole blocks step down, not just chipped corners.
+		var surface := _ray(shelf)
+		var low := INF
+		var high := 0.0
+		for degree: int in range(180, 410, 2):
+			var p := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(degree)) * 18.95
+			var hit := surface.intersect_segment(p + Vector3.UP * 2, p)
+			if not hit.is_empty():
+				low = minf(low, hit.position.y)
+				high = maxf(high, hit.position.y)
+		return "" if low < 0.38 and high > 0.47 else "The lowest shelf has no steps: %.3f to %.3f m." % [low, high])
