@@ -197,3 +197,62 @@ func _log_badge() -> void:
 		_toast(Shuttle.text("moon_badge_ok") % [SP811.number(float(result.get("reading", 0.0)), 1), SP811.number(float(result.get("reference", 0.0)), 1)])
 	elif result.get("reason", "") != Shuttle.text("moon_badge_none"):
 		_toast(str(result.get("reason", Shuttle.text("moon_badge_wrong"))))
+
+
+const Rail := preload("res://scripts/world/suit_rail.gd")
+const Sewing := preload("res://scripts/ui/suit_sewing.gd")
+var rail: Rail
+var patch_click: Clickable
+var sewing: Sewing
+
+
+func _build_hud() -> void:
+	super()
+	if get_script() != MoonHub:
+		return
+	rail = Rail.new()
+	add_child(rail)
+	patch_click = _clickable(Clickable.new(), SuitPatches.AT + Vector3.UP * 1.45, Vector3(4.2, 2.9, 1.1),
+		"Patch an old suit", "Patch an old suit", _can_patch)
+	patch_click.rotation.y = rail.rotation.y
+	patch_click.clicked.connect(_patch)
+	sewing = Sewing.new()
+	sewing.hub = self
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	layer.add_child(sewing)
+
+
+func at_rail() -> bool:
+	return not _leaving and not _busy and _has_trip() and not walker.asleep and not SceneSwitcher.swap_pending() \
+		and GameState.place_of(GameState.local_player_id) == _moon() and GameState.depth_of(GameState.local_player_id) == 0 \
+		and walker.global_position.distance_to(SuitPatches.AT) <= SuitPatches.REACH
+
+
+func _can_patch() -> bool:
+	return at_rail() and not RoverController.input_blocked and not PlaytestNotes.is_typing() and not VerbPrompt.screen_held(get_tree())
+
+
+func _patch() -> void:
+	if _can_patch():
+		sewing.open()
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if patch_click == null:
+		return
+	patch_click.enabled = _can_patch()
+	if patch_click.enabled and _pad_pointer.active_selection() == null and Clickable.hovered in [null, patch_click]:
+		_update_verb_prompt(patch_click)
+	rail.sign.visible = not (patch_click.enabled and _verb_prompt.visible)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if patch_click != null and event.is_action_pressed(&"interact") and _can_patch() \
+			and _pad_pointer.active_selection() == null and Clickable.hovered in [null, patch_click]:
+		get_viewport().set_input_as_handled()
+		_patch()
+		return
+	super(event)

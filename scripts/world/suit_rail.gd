@@ -7,6 +7,7 @@ const CREAM := Color("#fff4cd")
 var line: Array[MeshInstance3D] = []
 var leaders := Label3D.new()
 var sign := Label3D.new()
+var plaque: MeshInstance3D
 var _paint := StandardMaterial3D.new()
 
 
@@ -39,7 +40,11 @@ func _ready() -> void:
 		frame.limb(basket + spoke * 0.46, basket + spoke * 0.64 + Vector3.UP * 0.56, 0.075, 0.075, CLOTH[2], 4)
 	_mount(frame, Vector3.ZERO)
 	_label(sign, Vector3(0, 3.65, 0), "PATCH A SUIT", 0.013)
-	_label(leaders, Vector3(6.9, 6.6, 0), "", 0.009)
+	_label(leaders, Vector3(7.2, 6.95, 0), "", 0.012)
+	var board := PlushMesh.new()
+	board.ball(Vector3.ZERO, Vector3(5.2, 2.3, 0.13), INK, 16, 4)
+	plaque = _mount(board, leaders.position - Vector3(0, 0.16, 0.22))
+	plaque.rotation = leaders.rotation
 	GameState.suits_changed.connect(refresh)
 	GameState.loadouts_changed.connect(refresh)
 	refresh()
@@ -99,6 +104,7 @@ func refresh() -> void:
 	for i: int in 5:
 		line[i].visible = GameState.suits_mended >= MARKS[i]
 	leaders.visible = line[4].visible
+	plaque.visible = leaders.visible
 	var names: PackedStringArray = ["MOST MENDED"]
 	var ids: Array = GameState.suit_rows.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool: return GameState.suit_rows[a].count > GameState.suit_rows[b].count)
@@ -108,5 +114,6 @@ func refresh() -> void:
 
 
 func _process(_delta: float) -> void:
+	var still := GameSettings.reduced_effects()
 	for i: int in line.size():
-		line[i].rotation.z = 0 if GameSettings.reduced_effects() else sin(Time.get_ticks_msec() * 0.002 + i) * 0.055
+		line[i].rotation.z = 0 if still else sin(Time.get_ticks_msec() * 0.002 + i) * 0.055
