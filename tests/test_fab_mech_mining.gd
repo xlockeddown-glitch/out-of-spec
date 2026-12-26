@@ -112,9 +112,16 @@ func test_each_training_band_has_distinct_playable_sources() -> String:
 		"mechanics": DataManager.get_records(&"upgrades", "repairs") + DataManager.get_records(&"upgrades", "upgrades"),
 		"hand_mining": [],
 	}
-	for area_id: String in [MineCrawl.ID, LavaCrawl.ID, IceCrawl.ID]:
-		var area := WalkArea.get_area(area_id)
-		var reachable: Dictionary = WalkAreaState.new(area).reachable(area.spawn_cell)
+	# The first three still have to work from the start. The others reward opening the way.
+	var routes: Dictionary = {
+		MineCrawl.ID: {}, LavaCrawl.ID: {}, IceCrawl.ID: {}, OlympusCrawl.ID: {},
+		VallesCrawl.ID: {"solved": ["winch", "ladder"]},
+		AquiferCrawl.ID: {"levers": ["sluice_lever"], "solved": ["drain", "locker"]},
+		PolarCrawl.ID: {"solved": ["d_frost"], "breakers": ["generator"]},
+	}
+	for area_id: String in routes:
+		var area: WalkArea = WalkArea.get_area(area_id)
+		var reachable: Dictionary = WalkAreaState.new(area, routes[area_id]).reachable(area.spawn_cell)
 		if area.nodes.is_empty():
 			problems.append("%s needs a deposit." % area_id)
 		for deposit: Dictionary in area.nodes:
