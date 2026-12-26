@@ -2014,7 +2014,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["basalt_knocked"] = ZoneDepth.prune(basalt_knocked, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
-	out["forage_taken"] = PhobosDepth.prune(forage_taken, GameClock.get_day_index())
+	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
@@ -2883,7 +2883,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	phobos_finds_taken = _phobos_finds_today()
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
-	forage_taken = PhobosDepth.prune(forage_taken, GameClock.get_day_index())
+	forage_taken = Forage.prune(forage_taken, GameClock.get_day_index())
 	animals_met = meetings_today()
 	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	floaters_today = BeltHazards.prune(floaters_today, GameClock.get_day_index())
@@ -18658,7 +18658,13 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 
 
 func forage_taken_today() -> Array[String]:
-	return PhobosDepth.taken_today(forage_taken, GameClock.get_day_index())
+	var ids: Array[String] = []
+	var early: bool = Forage.early_dew()
+	for id: String in Forage.prune(forage_taken, GameClock.get_day_index()).get("ids", []):
+		if early and id.begins_with("dew_"):
+			continue
+		ids.append(id.trim_prefix("early_"))
+	return ids
 
 
 func forage_night() -> bool:
@@ -18682,11 +18688,13 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	var taken: Array[String] = forage_taken_today()
 	if find_id in taken:
 		return "Someone already picked it up."
-	var layout: Dictionary = Forage.layout(world_seed, day)
+	var layout: Dictionary = Forage.current(world_seed)
 	var find: Dictionary = ZoneDepth.find_in(layout, find_id)
 	if find.is_empty() or not Forage.available(find.kind, shopping_lists):
 		return "There is nothing there."
 	var spec: Dictionary = Forage.KINDS[find.kind]
+	if find.kind == "dew" and Forage.dew_morning() < 0:
+		return "The dew has dried." if GameClock.get_hour() >= GameClock.DAY_START_HOUR else "No dew yet."
 	if spec.night and not forage_night():
 		return spec.get("gone", "The frost has melted.")
 	if forage_covered(find.at):
@@ -18699,6 +18707,11 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	var full: String = TradeRules.room_problem(self, good, spec.count)
 	if full != "":
 		return full
+	# Keep both mornings in the book if the farm was awake for both.
+	if Forage.early_dew():
+		taken.assign(Forage.prune(forage_taken, day).get("ids", []))
+		if find.kind == "dew":
+			find_id = "early_" + find_id
 	# Close any covered gaps only after a successful pickup. Skipped prints pay nothing.
 	if find_id in Forage.TRAIL:
 		for id: String in Forage.TRAIL:

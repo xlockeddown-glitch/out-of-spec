@@ -19,10 +19,36 @@ const KINDS: Dictionary[String, Dictionary] = {
 	"star": {"name": "Fallen star", "item": "crystal_ore", "count": 1, "xp": 14, "night": true, "ring": true, "spots": 2, "gone": "It has gone out."},
 	"print": {"name": "Paw prints", "item": "", "count": 0, "xp": 2, "night": false, "ring": true, "spots": 3},
 	"heap": {"name": "Burrow heap", "item": "hydro_berries", "count": 1, "xp": 14, "night": false, "ring": true, "spots": 1},
+	"dew": {"name": "Dew pearl", "item": "hydro_greens", "count": 1, "xp": 4, "night": false, "ring": false, "spots": 3},
 }
+const DRY_HOUR: float = 8.0
 const TRAIL: Array[String] = ["print_0", "print_1", "print_2", "heap_0"]
 const LIST_COUNT: int = 16
 const FRIDGE: String = "decor_fridge_door"
+
+
+# Compare elapsed days so rounding an exact 08:00 back to hours cannot extend the window.
+static func dew_morning() -> int:
+	var day: int = GameClock.get_day_index()
+	if GameClock.elapsed_days < GameClock.elapsed_at_hour(day, DRY_HOUR):
+		return day
+	var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
+	return day + 1 if GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, dawn) else -1
+
+
+static func early_dew() -> bool:
+	return dew_morning() > GameClock.get_day_index()
+
+
+# One morning spans two farm days. Carry just the picks made before the turn.
+static func prune(record: Dictionary, day: int) -> Dictionary:
+	if record.get("day") != day - 1:
+		return PhobosDepth.prune(record, day)
+	var carried: Array[String] = []
+	for id: String in record.ids:
+		if id.begins_with("early_dew_"):
+			carried.append(id.trim_prefix("early_"))
+	return {} if carried.is_empty() else {"day": day, "ids": carried}
 
 
 static func available(kind: String, found: Array[String]) -> bool:
@@ -65,47 +91,76 @@ static func good(kind: String) -> String:
 # The old finds and animal homes keep their sites. Only the new finds move aside.
 # Both views and the host share the draw, but get their own rows to decorate.
 static var _ground: FarmBorders.Taken
-static var _day: int = -1
-static var _draw: Dictionary = {}
+static var _sites: Dictionary[int, Dictionary] = {}
+static var _morning: int = -1
+static var _pearls: Array[Dictionary] = []
 
 
 static func for_day(world_seed: int, day: int) -> Array[Dictionary]:
 	return layout(world_seed, day).finds.duplicate(true)
 
 
-static func layout(world_seed: int, day: int) -> Dictionary:
+static func current(world_seed: int) -> Dictionary:
+	return layout(world_seed, GameClock.get_day_index(), early_dew())
+
+
+# Check both days' sites so the same leaves can stay put across the turn.
+static func layout(world_seed: int, day: int, early: bool = false) -> Dictionary:
 	var ground := FarmBorders.open_ground(world_seed)
-	if ground == _ground and day == _day:
-		return _draw
+	var morning: int = day + int(early)
+	if ground != _ground:
+		_ground = ground
+		_sites.clear()
+	if morning != _morning or _sites.is_empty():
+		_morning = morning
+		for old: int in _sites.keys():
+			if old < morning - 1 or old > morning:
+				_sites.erase(old)
+		for d: int in [morning - 1, morning]:
+			if not _sites.has(d):
+				_sites[d] = _place(world_seed, d, ground)
+		var before: Dictionary = _sites[morning - 1]
+		var after: Dictionary = _sites[morning]
+		var occupied: Array[Dictionary] = before.finds + after.finds
+		var homes: Array[Dictionary] = before.homes + after.homes
+		var side: int = ZoneDepth.draw(ZoneDepth.stream(world_seed, "dew", 0, morning), 0, 4)
+		var start: int = occupied.size()
+		_scatter(world_seed, morning, "dew", side, ground, occupied, homes)
+		_pearls = occupied.slice(start)
+	var today: Dictionary = _sites[day]
+	return {"finds": today.finds + _pearls, "homes": today.homes}
+
+
+static func _place(world_seed: int, day: int, ground: FarmBorders.Taken) -> Dictionary:
 	var homes: Array[Dictionary] = []
 	var finds: Array[Dictionary] = []
 	var side: int = ZoneDepth.draw(ZoneDepth.stream(world_seed, "forage", 0, day), 0, 4)
 	for kind: String in KINDS:
-		if kind == "print":
-			_place_trail(ZoneDepth.stream(world_seed, "trail", 0, day), ground, finds, homes)
-			continue
-		if kind == "heap":
+		if kind in ["print", "heap", "dew"]:
 			continue
 		if kind == "tin":
 			homes = Meetings.place(world_seed, day, finds, ground)
-		var spec: Dictionary = KINDS[kind]
-		for i: int in spec.spots:
-			var id: String = "%s_%d" % [kind, i]
-			var base: int = ZoneDepth.stream(world_seed, id, 0, day)
-			var cells: int = WIDTH * (BAND if spec.ring else WIDTH)
-			var start: int = ZoneDepth.draw(base, 0, cells)
-			# A stride coprime to both cell counts visits every candidate once.
-			for attempt: int in cells:
-				var at: Vector2 = _candidate((start + attempt * 1931) % cells, side, spec.ring)
-				if not _free(at, ground, finds, homes):
-					continue
-				finds.append({"id": id, "kind": kind, "at": at})
-				break
-			side = (side + 1) % 4
-	_ground = ground
-	_day = day
-	_draw = {"finds": finds, "homes": homes}
-	return _draw
+		side = _scatter(world_seed, day, kind, side, ground, finds, homes)
+	_place_trail(ZoneDepth.stream(world_seed, "trail", 0, day), ground, finds, homes)
+	return {"finds": finds, "homes": homes}
+
+
+static func _scatter(world_seed: int, day: int, kind: String, side: int, ground: FarmBorders.Taken, finds: Array[Dictionary], homes: Array[Dictionary]) -> int:
+	var spec: Dictionary = KINDS[kind]
+	for i: int in spec.spots:
+		var id: String = "%s_%d" % [kind, i]
+		var base: int = ZoneDepth.stream(world_seed, id, 0, day)
+		var cells: int = WIDTH * (BAND if spec.ring else WIDTH)
+		var start: int = ZoneDepth.draw(base, 0, cells)
+		# A stride coprime to both cell counts visits every candidate once.
+		for attempt: int in cells:
+			var at: Vector2 = _candidate((start + attempt * 1931) % cells, side, spec.ring)
+			if not _free(at, ground, finds, homes):
+				continue
+			finds.append({"id": id, "kind": kind, "at": at})
+			break
+		side = (side + 1) % 4
+	return side
 
 
 static func _free(at: Vector2, ground: FarmBorders.Taken, finds: Array[Dictionary], homes: Array[Dictionary]) -> bool:
@@ -131,16 +186,23 @@ static func _place_trail(roll: int, ground: FarmBorders.Taken, finds: Array[Dict
 		if not _free(first, ground, finds, homes):
 			continue
 		var axis: Vector2 = Vector2.RIGHT if edge % 2 == 0 else Vector2.DOWN
-		var stride: Vector2 = axis * (10 + 2 * ZoneDepth.draw(roll, attempt + 2, 4))
 		if first.dot(axis) > 0:
-			stride = -stride
-		var count: int = 1
-		while count < TRAIL.size() and _free(first + count * stride, ground, finds, homes):
-			count += 1
-		if count == TRAIL.size():
-			for i: int in count:
+			axis = -axis
+		var row: Array[Vector2] = [first]
+		var offset: int = ZoneDepth.draw(roll, attempt + 2, 4)
+		for step: int in TRAIL.size() - 1:
+			# A stone in the way? Try a longer or shorter hop on the same line.
+			for hop: int in 4:
+				var at: Vector2 = row[-1] + axis * (10 + 2 * ((offset + hop) % 4))
+				if _free(at, ground, finds, homes):
+					row.append(at)
+					break
+			if row.size() == step + 1:
+				break
+		if row.size() == TRAIL.size():
+			for i: int in row.size():
 				var id: String = TRAIL[i]
-				finds.append({"id": id, "kind": id.get_slice("_", 0), "at": first + i * stride, "stride": stride})
+				finds.append({"id": id, "kind": id.get_slice("_", 0), "at": row[i], "stride": axis})
 			return
 
 
@@ -171,6 +233,8 @@ static func taken_problem(record: Variant) -> String:
 	for kind: String in KINDS:
 		for i: int in KINDS[kind].spots:
 			valid.append("%s_%d" % [kind, i])
+			if kind == "dew":
+				valid.append("early_dew_%d" % i)
 	var step: int = 0
 	for id: Variant in record.ids:
 		if not id is String or not valid.has(id):

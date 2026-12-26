@@ -31,7 +31,7 @@ func test_old_places_and_whole_trails() -> String:
 					return "Off the ring or on busy ground at %s." % at
 				if not previous.is_empty():
 					var gap: float = at.distance_to(previous.at)
-					if gap < 9 or gap > 16 or previous.at + previous.stride != at:
+					if gap < 9 or gap > 16 or previous.at + previous.stride * gap != at:
 						return "Bad step from %s to %s." % [previous, spot]
 				previous = spot
 				taken.append(id)
@@ -112,7 +112,7 @@ func test_mid_trail_book_and_new_day() -> String:
 		farm.forage_taken.clear()
 		if farm.farm_from_dict(book) != "" or Forage.next_track(farm, finds, farm.forage_taken_today()) != "print_1":
 			return "Reload forgot the next print."
-		for ids: Array in [["print_1"], ["heap_0"], ["print_0", "print_0"], ["print_3"], ["heap_1"], [0]]:
+		for ids: Array in [["print_1"], ["heap_0"], ["print_0", "print_0"], ["print_3"], ["heap_1"], ["dew_3"], ["early_dew_3"], ["dew_1", "dew_1"], [0]]:
 			old.forage_taken = {"day": 3, "ids": ids}
 			if not farm.farm_from_dict(old).contains("forage_taken"):
 				return "Loaded bad tracks %s." % [ids]
@@ -156,3 +156,92 @@ func test_friends_share_the_trail_and_late_join() -> String:
 			if state.skill_xp("scavenging", HOST) != 2 or state.skill_xp("scavenging", who) != 2:
 				return "Wrong tracker got XP."
 		return "")
+
+
+func test_dew_window_on_screen_and_host() -> String:
+	var saved := GameState.forage_taken.duplicate(true)
+	var hour: float = GameClock.elapsed_days
+	var view := ForageView.new()
+	GameState.forage_taken = {}
+	var why: String = Ground.new()._with_farm(_window.bind(view))
+	view.free()
+	GameClock.elapsed_days = hour
+	GameState.forage_taken = saved
+	return why
+
+
+func _window(farm: GameStateScript, _finds: Array[Dictionary], view: ForageView) -> String:
+	farm.set_world_seed(GameState.world_seed)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 4.0)
+	GameState.get_tree().root.add_child(view)
+	for minute: int in [269, 270, 479, 480]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, minute / 60.0)
+		if minute == 480:
+			GameClock.guest_time_shown.emit()
+		else:
+			view._clock()
+		var open: bool = minute in [270, 479]
+		var pearls := view.left.filter(func(f: Dictionary) -> bool: return f.kind == "dew")
+		if pearls.size() != (3 if open else 0):
+			return "Dew on screen at minute %d was %s." % [minute, pearls]
+		var spot := ZoneDepth.find_in(Forage.current(farm.world_seed), "dew_0")
+		Ground.new()._stand(farm, spot.at)
+		var line: String = farm.take_forage("dew_0", 3, HOST)
+		if (line == "") != open or (minute == 480 and line != "The dew has dried."):
+			return "Host dew window wrong at minute %d. Got '%s'." % [minute, line]
+		if open:
+			if not pearls.has(spot) or farm.take_forage(spot.id, 3, HOST) == "" or farm.walk_collectibles.get("hydro_greens") != 1:
+				return "The view, host or reward disagrees at %d." % minute
+		elif not farm.forage_taken.is_empty():
+			return "A closed window cost a pearl."
+		farm.forage_taken = {}
+		farm.walk_collectibles.clear()
+	return ""
+
+
+func test_one_morning_across_the_turn() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, finds: Array[Dictionary]) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 6.0)
+		Ground.new()._stand(farm, ZoneDepth.find_in({"finds": finds}, "dew_0").at)
+		if farm.take_forage("dew_0", 3, HOST) != "":
+			return "Missed the first morning."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 4.5)
+		var early := Forage.current(farm.world_seed)
+		var pearl := ZoneDepth.find_in(early, "dew_0")
+		Ground.new()._stand(farm, pearl.at)
+		if farm.take_forage("dew_0", 3, HOST) != "" or farm.forage_taken.ids != ["dew_0", "early_dew_0"]:
+			return "Yesterday's dew hid a fresh pearl."
+		var book := farm.farm_to_dict()
+		if farm.farm_from_dict(book) != "" or farm.take_forage(pearl.id, 3, HOST) == "":
+			return "An early reload grew a fourth pearl."
+		GameClock.elapsed_days = 3.0
+		if farm.forage_taken_today() != ["dew_0"] or farm.farm_to_dict().forage_taken != {"day": 4, "ids": ["dew_0"]}:
+			return "The turn forgot which pearl was picked."
+		var after := Forage.current(farm.world_seed)
+		for i: int in 3:
+			var id := "dew_%d" % i
+			var spot := ZoneDepth.find_in(after, id)
+			Ground.new()._stand(farm, spot.at)
+			if spot != ZoneDepth.find_in(early, id) or (farm.take_forage(id, 4, HOST) == "") != (i > 0):
+				return "Moved or refilled %s at the turn." % id
+		return "" if farm.walk_collectibles.hydro_greens == 4 else "Wrong yield over the turn.")
+
+
+func test_drawings_and_xp_rows() -> String:
+	var xp := {"print": 2, "heap": 14, "dew": 4}
+	var view := ForageView.new()
+	GameState.get_tree().root.add_child(view)
+	for kind: String in xp:
+		var source := "forage_" + kind
+		var pay := DataManager.get_record(&"skills", source, "xp_sources")
+		if pay.skill != "scavenging" or pay.xp != xp[kind] or Forage.KINDS[kind].xp != xp[kind]:
+			view.free()
+			return "Bad source for %s." % kind
+		var group: MultiMesh = view._make_group(kind)
+		var faces: int = group.mesh.get_faces().size() / 3
+		print("  %s uses %d triangles." % [kind, faces])
+		if faces < 1 or faces > 250:
+			view.free()
+			return "Wrong triangle count on %s." % kind
+	view.free()
+	return Ground.new().test_scavenging_training_matches_the_finds()

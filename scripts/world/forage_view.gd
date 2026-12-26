@@ -9,6 +9,7 @@ var _spots: Array[Dictionary] = []
 var _groups: Dictionary[String, MultiMesh] = {}
 var _last_at: Vector2 = Vector2.INF
 var _target: Dictionary = {}
+var _dew: int = -1
 var _asking: bool = false
 var _waiting: bool = false
 var _stop_waiting: Callable = Callable()
@@ -24,6 +25,8 @@ func _ready() -> void:
 	_sound.stream = PlaceSounds.MOONS[&"take"][0]
 	_sound.volume_db = PlaceSounds.DB[&"take"]
 	add_child(_sound)
+	GameClock.time_advanced.connect(_clock)
+	GameClock.guest_time_shown.connect(_clock)
 	GameClock.day_started.connect(refresh.unbind(1))
 	GameState.world_seed_changed.connect(_redraw)
 	for changed: Signal in [GameState.forage_changed, GameState.structures_changed, GameState.crops_changed,
@@ -41,10 +44,17 @@ static func _ground(at: Vector2) -> Vector3:
 	return Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
 
 
+func _clock(_days: float = 0.0) -> void:
+	if _dew != Forage.dew_morning():
+		refresh()
+
+
 func refresh() -> void:
-	if day != GameClock.get_day_index():
+	var morning: int = Forage.dew_morning()
+	if day != GameClock.get_day_index() or _dew != morning:
+		_dew = morning
 		day = GameClock.get_day_index()
-		_spots = Forage.for_day(GameState.world_seed, day)
+		_spots = Forage.current(GameState.world_seed).finds.duplicate(true)
 	_last_at = Vector2.INF
 	_target = {}
 	left.clear()
@@ -54,6 +64,8 @@ func refresh() -> void:
 	var taken: Array[String] = GameState.forage_taken_today()
 	var next: String = Forage.next_track(GameState, _spots, taken)
 	for find: Dictionary in _spots:
+		if find.kind == "dew" and _dew < 0:
+			continue
 		if find.id in Forage.TRAIL and find.id != next:
 			continue
 		var spec: Dictionary = Forage.KINDS[find.kind]
@@ -155,6 +167,12 @@ func _make_group(shape: String) -> MultiMesh:
 static func _draw_piece(kit: RoundKit, shape: String) -> void:
 	var cream := Color("#fff6ba")
 	match shape:
+		"dew":
+			kit.leaf(1.19, 0.87, Color("#49ce68"), Vector3(-0.59, 0.02, 0))
+			var sky := Color("#65dfff")
+			kit.ball(Vector3.ONE * 0.57, sky, Vector3(-0.09, 0.45, 0), Vector3.ZERO, 10, RoundKit.GLASS)
+			kit.ball(Vector3.ONE * 0.3, sky, Vector3(0.3, 0.31, 0.12), Vector3.ZERO, 8, RoundKit.GLASS)
+			kit.ball(Vector3.ONE * 0.15, Color.WHITE, Vector3(-0.11, 0.66, 0.16), Vector3.ZERO, 6, RoundKit.GLASS)
 		"print":
 			# The toes lead along local -Z. Rounded sides stand proud of the soil.
 			var honey := Color("#ffb34d")

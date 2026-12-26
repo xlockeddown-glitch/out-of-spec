@@ -67,13 +67,13 @@ func _check_day(today: Array[Dictionary], kept: Dictionary[Vector2i, bool], reac
 			worth += TradeRules.value_of(Forage.good(find.kind)) * int(spec.count)
 		if seen.size() == 20:
 			original = worth
-	if today.size() != 30 or ring != 20 or night != 7 or sides.size() != 4 or salt > 1:
+	if today.size() != 33 or ring != 20 or night != 7 or sides.size() != 4 or salt > 1:
 		return "Bad daily counts %s." % [[today.size(), ring, night, sides, salt]]
 	# 12 stones, 2 packets, 1 ore, 4 shards and 1 salt total 88 CR at face value.
 	if original != 88 or original >= 4 * int(GameState.crop("biscuit_reed").base_sell_credits):
 		return "Finds worth %d CR should come in below four Biscuit Reeds." % original
-	if worth != 139:
-		return "Three tins, two stars and a heap must add 51 CR."
+	if worth != 148:
+		return "Three tins, two stars, a heap and three leaves must add 60 CR."
 	return ""
 
 
@@ -250,7 +250,7 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 	print("  Forage at dusk uses %d draws and %d triangles." % [draws, triangles])
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 5.0)
 	await world._frames()
-	if _drawn(view) != 20:
+	if _drawn(view) != 23:
 		return "Frost did not melt."
 	await world._stand(find.at + Vector2.RIGHT)
 	await world._frames(4)
@@ -264,7 +264,7 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 	var before := TradeRules.stock(GameState, Forage.good(find.kind))
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames(3)
-	if view.left.has(find) or _drawn(view) != 19 or GameState.forage_taken_today() != [find.id] or farm.verb_target().has("forage"):
+	if view.left.has(find) or _drawn(view) != 22 or GameState.forage_taken_today() != [find.id] or farm.verb_target().has("forage"):
 		return "E left the find or its prompt."
 	if TradeRules.stock(GameState, Forage.good(find.kind)) != before + 1:
 		return "E gave no item."
@@ -274,7 +274,7 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 		return "Lost the animal prompt to %s." % world._verb(farm)
 	GameClock.elapsed_days = 4.0
 	GameClock.day_started.emit(5)
-	return "" if view.day == 5 and _drawn(view) == 20 else "No fresh finds on the next day."
+	return "" if view.day == 5 and _drawn(view) == 23 else "No fresh finds on the next day."
 
 
 ## A person, a prop or the pool nearer than the find keeps E, even with no room for the find.
@@ -423,8 +423,8 @@ func test_full_pack_leaves_the_find_and_all_kinds_pay() -> String:
 		if not farm.forage_taken_today().is_empty() or farm.skill_xp("scavenging", HOST) != 0:
 			return "A full bag cost a find or gave XP."
 		farm.walk_collectibles.clear()
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 1.0)
 		for find: Dictionary in today:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 7.0 if find.kind == "dew" else 1.0)
 			_stand(farm, find.at)
 			var spec: Dictionary = Forage.KINDS[find.kind]
 			var good := Forage.good(find.kind)
@@ -434,4 +434,4 @@ func test_full_pack_leaves_the_find_and_all_kinds_pay() -> String:
 				return "Wrong reward for %s." % find.id
 			if farm.skill_xp("scavenging", HOST) != xp + spec.xp:
 				return "Wrong XP for %s." % find.id
-		return "" if farm.forage_taken_today().size() == 30 else "Missing finds after midnight.")
+		return "" if farm.forage_taken_today().size() == 33 else "Missing finds across the two windows.")
