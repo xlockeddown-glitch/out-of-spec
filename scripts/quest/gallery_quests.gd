@@ -43,8 +43,12 @@ static func readings(row: Dictionary, farm: Node) -> Dictionary[String, int]:
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no: String = SideCase.words("refused")
-	if not farm.quest_state.has(ID) or QuestEngine.is_done(farm, ID) or not QuestEngine.is_done(farm, SomewhereCase.QUEST_ID):
+	if not farm.quest_state.has(ID) or not QuestEngine.is_done(farm, SomewhereCase.QUEST_ID):
 		return no
+	var together: bool = act == "answer" and _last_farm == farm.get_instance_id() and who != _last_who \
+		and Time.get_ticks_msec() - _last_ms < TOGETHER_MS
+	if QuestEngine.is_done(farm, ID):
+		return line("together") if together and _last_stage == "bolted" else no
 	var area: String = SingingCave.ID if stage == "" else LowerGallery.ID
 	var walkers: Node = farm._walkers()
 	if not walkers.is_in_area(who, area):
@@ -71,8 +75,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			return line("missing")
 		if stage != "agreed" and readings(row, farm).size() < 2:
 			return line("posts")
-		if _last_farm == farm.get_instance_id() and stage == _last_stage and who != _last_who \
-				and Time.get_ticks_msec() - _last_ms < TOGETHER_MS:
+		if together and stage == _last_stage:
 			return line("together")
 		if arg == row.value and (stage != "agreed" or row.value != NO_GUESS):
 			return hint(row, arg, farm)

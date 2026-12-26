@@ -68,6 +68,8 @@ func _play(farm: Node, guest: Node, split: bool) -> String:
 		var reply: Variant = net._ask(guest, task[0], [ID, task[1]]) if by == who else farm.call(task[0], ID, task[1], by)
 		if not reply is Dictionary or not reply.ok or farm.side_state[ID].stage != task[2] or farm.side_state[ID].by != by or GameClock.elapsed_days != start:
 			return "Split %s at %s got %s" % [split, task, reply]
+		if by == Solo.HOST and i > 0 and not _free(farm, guest, task, PatchQuests.line("together")):
+			return "A friend missed the shared reading or handover at %d." % i
 		net._host_sync.send_farm()
 		if not net._both(func() -> bool: return guest.commands.state.side_state == farm.side_state): return "Lost a reading."
 	if not _free(farm, guest, TALK) or not QuestEngine.is_done(guest.commands.state, ID): return "Duplicate or missing finish."

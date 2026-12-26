@@ -10,6 +10,7 @@ var threads := MeshInstance3D.new()
 var water := MeshInstance3D.new()
 var bit: int
 var wet: bool
+var listening: bool
 var elapsed: float
 var rate: float
 var index: int = -1
@@ -62,6 +63,7 @@ func open_card() -> void:
 	strip.refresh()
 	page._again.pressed.connect(listen)
 	page.tree_exiting.connect(hush)
+	listening = true
 	listen()
 
 # One seamless cycle. The higher partials carry the swell on small speakers.
@@ -110,6 +112,8 @@ func _refresh(initial: bool = false) -> void:
 	threads.hide()
 	if bit == 5:
 		play_tune()
+	elif not listening:
+		return  # The host can reply after the card closed.
 	elif wet or bit == 1:
 		listen()
 	elif bit in [2, 3, 4]:
@@ -123,6 +127,7 @@ func listen() -> void:
 
 ## Leaving the card quiets a sounding pair. The goodnight tune plays on.
 func hush() -> void:
+	listening = false
 	if index < 0:
 		voice.stop()
 		threads.hide()

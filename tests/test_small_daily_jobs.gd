@@ -58,6 +58,8 @@ func _log(world: World, scene: WalkAreaScene) -> String:
 				if GameState.sticks_state != GREETED or not page._message.text.contains("fresh"):
 					return "Yesterday's gauge wrote a line."
 				continue
+			if gauge.result_line != "Reading taken.":
+				return "The gauge claimed a log entry before the host agreed."
 			if day == 8:
 				await _press(world, true)
 				if not gauge.is_held():
@@ -72,6 +74,8 @@ func _log(world: World, scene: WalkAreaScene) -> String:
 			else:
 				world._tree().root.push_input(world._press(KEY_ESCAPE))
 		await world._frames(3)
+		if "written" not in page._message.text.to_lower():
+			return "No confirmation after the host logged the reading."
 		xp += 30
 		var again: Dictionary = GameState.sticks_step("log", day)
 		if again.ok or again.line != SticksCase.line("urn_again") or GameState.skill_xp("uncertainty") != xp:
@@ -208,12 +212,23 @@ func test_bench_by_keys_and_pad() -> String:
 				var again: Dictionary = GameState.test_curio(piece.curio, test_id, ui._solve(piece).answer)
 				if again.ok or GameState.skill_xp("calibration") != xp or not ui._text().contains(CurioCase.line("tested")):
 					ui._problems.append("Wrong pay or receipt on day %d. %s" % [day, ui._text()])
+				if day == 7 and not ui._screen._boasts.text.begins_with("1 Boast "):
+					ui._problems.append("Wrong singular: " + ui._screen._boasts.text)
 				if GameState.hullabaloo_state != story:
 					ui._problems.append("The daily box changed Otto's story.")
 				await ui._check_fit(1.25, piece)
 				if day == 19:
-					# The longer header a refused repeat shows (CurioBenchUI._test_failed).
-					ui._screen._featured.text = CurioCase.announcement(Bench.SEED, day) + " " + CurioCase.line("already")
+					# Let a friend's receipt reach _ask before the shelf update.
+					GameState.curios = CurioCase.with_carried({}, piece.curio, GameState.local_player_id)
+					ui._open()
+					ui._press(test_id)
+					FarmCommands.remote = func(_action: StringName, _args: Array) -> Dictionary:
+						return {"ok": false, "reason": CurioCase.line("already")}
+					FarmCommands.guest = true
+					ui._screen._ask(test_id, ui._solve(piece).answer)
+					FarmCommands.guest = false
+					if ui._screen._featured.text != CurioCase.line("already"):
+						ui._problems.append("Repeated featured box: " + ui._screen._featured.text)
 					await ui._check_fit(1.25, piece)))
 
 

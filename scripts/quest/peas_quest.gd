@@ -55,8 +55,9 @@ static func at_cloth(farm: Node, who: String) -> bool:
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no: String = SideCase.words("refused")
 	var row: Dictionary = farm.side_state[ID]
-	# The first answer may already have changed the question or finished the quest.
-	if act == _last_act and _last_farm == farm.get_instance_id() and row.by != who \
+	# The next reading is a different job, even if a friend does it straight away.
+	var job: String = "read%d" % arg if act == "read" else act
+	if job == _last_act and _last_farm == farm.get_instance_id() and row.by != who \
 			and Time.get_ticks_msec() - _last_ms < HillQuests.TOGETHER_MS:
 		return line("together")
 	if not farm.quest_state.has(ID) or not QuestEngine.is_done(farm, HillQuests.ID):
@@ -84,11 +85,13 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			return ""
 	return no
 
-func step(_farm: Node, row: Dictionary, _job: String) -> Dictionary:
+func step(farm: Node, row: Dictionary, _job: String) -> Dictionary:
+	_remember(farm, "step")
 	row.stage = "heard"
 	return {"row": row, "line": line(row.stage)}
 
-func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
+func read(farm: Node, row: Dictionary, thing: int) -> Dictionary:
+	_remember(farm, "read%d" % thing)
 	row.stage = "soaking" if thing == 0 else "sprouted"
 	if thing == 0:
 		row.wait_until = float(GameClock.get_day_index() + 1)
@@ -150,6 +153,8 @@ static func card(row: Dictionary, trough: bool = false) -> Dictionary:
 				lines.append(hint(row.stage, row.value))
 		"sure":
 			lines.assign([line("sure"), line("tin")])
+		"sown":
+			lines.append(line("sown_" + row.pick))
 	return page
 
 static func open_card(parent: Node, trough: bool = false) -> void:

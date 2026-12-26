@@ -2877,6 +2877,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	_deimos_wiped.clear()
 	_on_deimos_deck.clear()
 	_settle_trips_on_load()
+	SideCase.forget_races(self)
+	if self == GameState:
+		preload("res://scripts/world/tuning_tubes.gd").evening.clear()
 	WalkPuzzles.forget()  # half-done plates and switches are one visit's, never a save's
 	WalkAreaXp.forget()  # nor the guests' visits and paid heaters of the farm before
 	_recall_warned_day = 0

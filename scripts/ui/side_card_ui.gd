@@ -158,7 +158,7 @@ func _refresh() -> void:
 			if shown.slice(0, -1) == _shown.slice(0, -1):
 				_shown = shown.duplicate(true)
 				return
-	elif again != "":
+	elif again != "" and not card.has("unit"):
 		shown.append(row)
 	if shown == _shown:
 		return  # Keep the player's number while friends take readings.

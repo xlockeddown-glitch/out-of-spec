@@ -343,7 +343,7 @@
       "known": "{true} °C. The thermometer drank the difference. The guest forgives one degree, not two.",
       "told": "So by asking how warm it was, I made it colder. That's so *rude*.",
       "dial": "What should the dial show, so that the other thimble is really at 30?",
-      "hot": "Then the guest gets {true} °C again. It remembers.",
+      "hot": "Then the guest gets {true} °C. It remembers.",
       "high": "Then the guest gets {true} °C. It has only just come back.",
       "low": "Then the guest gets {true} °C. It would need a small coat.",
       "set": "The dial shows {dial} °C, and the untouched thimble is at {true} °C.",

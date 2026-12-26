@@ -41,6 +41,14 @@ func test_round_tank_and_marks() -> String:
 	var estimate: float = 200 + 200 * (30 - D.height(1)) / (D.height(2) - D.height(1))
 	return "" if absf(estimate - 392) < 1 else "Can't read the answer off the marks."
 
+func test_hint_edges() -> String:
+	for center: float in [500.0, 109.0]:
+		for offset: float in [-1.01, -1.0, 1.0, 1.01]:
+			var exact: String = "even" if center == 500.0 else "gap"
+			if D.hint(center + offset) != D.line(exact if absf(offset) <= 1 else "wide"):
+				return "Wrong hint at %s L." % (center + offset)
+	return ""
+
 func test_limits_and_hints() -> String:
 	return Well.First.new()._with_farm(func(farm: Node, _w: Node) -> String:
 		farm.side_quests()
@@ -209,6 +217,15 @@ func _use(scene: WalkAreaScene, pad: bool) -> String:
 	if GameClock.elapsed_days != start or page._number == null: return "No question or charged early."
 	await scene.get_tree().process_frame
 	var earlier: Dictionary = Well.Offers.new()._saved(GameState)
+	page._number.text = "39"
+	page._number.grab_focus()
+	page._number.caret_column = 1
+	GameState.side_state[ID].merge({"by": "player_2", "value": 109.0, "found": 127 | D.HINT}, true)
+	GameState.side_changed.emit()
+	if not page._number.has_focus() or page._number.text != "39" or page._number.caret_column != 1 \
+			or PlayerText.glue(D.line("gap")) not in page._said:
+		return "A friend's slip moved the caret, lost the number or hid the hint."
+	page._number.clear()
 	var xp: int = GameState.lab_xp
 	page._hold_until = 0
 	tray._type(page, "500", pad)
@@ -220,7 +237,9 @@ func _use(scene: WalkAreaScene, pad: bool) -> String:
 	if not page._said.has(PlayerText.glue(D.line("even"))): return "Lost the paid hint."
 	if not tray.keys.root.get_visible_rect().encloses(page._shell.panel.get_global_rect()): return "Clipped card."
 	page._number.text = "5"
+	if D._last_farm != GameState.get_instance_id(): return "Missing answer before reload."
 	var why: String = GameState.farm_from_dict(earlier)
+	if D._last_farm != 0 or D._last_ms != 0: return "An answer before the load still blocks a friend."
 	if why != "" or page._number.text != "" or page._shell.note.text != "" or page._said.has(PlayerText.glue(D.line("even"))): return "Stale draft or hint. " + why
 	CoopWalkers.area_moved(N.ID, scene.walker.position, 0, 0)
 	page._hold_until = 0

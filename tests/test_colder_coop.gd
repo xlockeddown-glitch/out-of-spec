@@ -29,6 +29,22 @@ func _play(farm: Node, guest: Node, nook: int, host: bool) -> String:
 		return "Today’s hiding place differs."
 	return "" if Q.second(copy) == nook else "Different nook after sync."
 
+func test_both_find_the_last_nook() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		Case.offer(farm, 3)
+		farm.side_state[Q.ID].merge({"stage": "bolted", "found": 127}, true)
+		for end: Node in [net._host_end, guest]:
+			Case.stand(farm, net._id(end), "3")
+		var xp: int = farm.lab_xp
+		var pending: Array = net._send(guest, &"side_answer", [Q.ID, 3.0])
+		var first: Dictionary = farm.side_answer(Q.ID, 3.0)
+		if not net._both(func() -> bool: return not pending.is_empty()):
+			return "Lost a finder's reply."
+		var late: Dictionary = pending[0]
+		if not first.ok or late.ok or late.line != Q.line("together") or farm.lab_xp != xp + 80:
+			return "Two finders got %s and %s." % [first, late]
+		return "")
+
 func test_shared_rings_and_same_second() -> String:
 	return net._play(func(farm: Node, guest: Node) -> String:
 		Case.offer(farm, 3)

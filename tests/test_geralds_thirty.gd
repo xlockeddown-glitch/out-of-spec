@@ -62,6 +62,8 @@ func _play(farm: Node, walkers: Node, pick: String) -> String:
 		copy.free()
 		if why != "":
 			return why
+	if PeasQuest.line("sown_" + pick) not in PeasQuest.card(farm.side_state[ID]).lines:
+		return "Sowing left the camp card blank."
 	if not farm.side_choose(ID, "some" if pick == "all" else "all").ok or not farm.side_choose(ID, pick).ok:
 		return "Cannot change our minds today."
 	if not QuestEngine.is_done(farm, ID) or before != [farm.credits, farm.lab_xp - 60] or farm.quest_points.get(HOST, {}).get(ID) != 1:

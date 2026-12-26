@@ -365,7 +365,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# The box can be old. It is the test on the bench that must be fresh.
 	if action == &"test_curio":
 		var test_id: String = passed[1].get_slice("@", 0)
-		if passed[1] != "%s@%d" % [test_id, GameClock.get_day_index()]:
+		if test_id.is_empty() or passed[1] != "%s@%d" % [test_id, GameClock.get_day_index()]:
 			return refusal(action, CurioCase.line("fresh"))
 		passed[1] = test_id
 	# Whoever does something is up, but for what can be done from bed.

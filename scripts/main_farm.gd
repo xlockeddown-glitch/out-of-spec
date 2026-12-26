@@ -944,10 +944,16 @@ func verb_target() -> Dictionary:
 		if beside.is_empty():
 			beside = _prop_target()
 		var beside_first: bool = not beside.is_empty() and not _rover_nearer_than(_away_m(beside))
-		# Slice 375: at the farm pump, E opens its screen (FarmPumpUI answers the key).
+		var find: Dictionary = _forage.target() if _forage != null else {}
+		if not find.is_empty():
+			var kind: String = find.forage.kind
+			if TradeRules.room_problem(GameState, Forage.good(kind), Forage.KINDS[kind].count) != "":
+				find = {}
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
-		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
-			return pump_target
+		if not pump_target.is_empty():
+			var pump_m: float = _away_m(pump_target)
+			if (not beside_first or pump_m <= _away_m(beside)) and (find.is_empty() or pump_m <= _away_m(find)):
+				return pump_target
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
@@ -956,8 +962,7 @@ func verb_target() -> Dictionary:
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
 		# and it must not keep anyone from a person, the pool or a prop.
-		var find: Dictionary = _forage.target() if _forage != null else {}
-		if not find.is_empty() and [nearest, sale, beside].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
+		if not find.is_empty() and [nearest, sale, beside if beside_first else {}].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
 			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
 			var visit: Dictionary = _meetings.target() if _meetings != null else {}
 			return visit if not visit.is_empty() and _nearer_to_me(visit["at"], find["at"]) else find

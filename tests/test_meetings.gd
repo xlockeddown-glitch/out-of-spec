@@ -575,6 +575,18 @@ func _circled(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 	var before: Array[Vector2] = []
 	var problem := ""
 	var swept := 0.0
+	# Draw three times between physics ticks.
+	m.sway = 0.0
+	for frame: int in 60:
+		if frame % 3 == 0:
+			farm._rover.global_position = ForageView._ground(home + Vector2(7.8 - frame * 0.025, 0))
+		view._pose(m, far, cars, 1.0 / 180)
+	if m.sway < 0.99:
+		problem = "The hop vanished between physics ticks."
+	for frame: int in 60:
+		view._pose(m, far, cars, 1.0 / 180)
+	if m.sway > 0.01:
+		problem = "Still hopping beside a parked car."
 	for step: int in 3000:
 		GameClock.elapsed_days += 0.05 / 1440.0
 		# In to 5.7 m, parked, round at 6 m/s, then slowly off.

@@ -183,7 +183,8 @@ func _totals() -> void:
 		_featured.text += " " + CurioCase.line("marked")
 	# Otto's boxes are not Boasts: while his slip is up, the header says nothing of them.
 	_boasts.visible = not (_from_quest and _receipt)
-	_boasts.text = line("boasts") % [SP811.number(CurioCase.boasts_total(GameState.boasts), 0),
+	var total: int = CurioCase.boasts_total(GameState.boasts)
+	_boasts.text = line("one_boast" if total == 1 else "boasts") % [SP811.number(total, 0),
 			SP811.number(CurioCase.boasts_left(GameState.boasts, _day), 0)]
 
 
@@ -510,7 +511,7 @@ func _ask(test_id: String, answer: float) -> void:
 	_refresh()
 	if asked != _curio:
 		if reply.get("reason", "") == CurioCase.line("already"):
-			_featured.text = CurioCase.announcement(GameState.world_seed, _day) + " " + CurioCase.line("already")
+			_featured.text = CurioCase.line("already")
 		return
 	for button: Button in _actions:
 		button.disabled = false

@@ -60,6 +60,8 @@ func _solve(farm: Node, who: String, setting: float) -> String:
 			var before: float = GameClock.elapsed_days
 			var reply: Dictionary = farm.side_answer(ID, miss[0], who)
 			var expected: String = SoupQuest.line(miss[1]).format({"true": miss[2] if miss.size() == 3 else "%.1f" % (1.2 * miss[0] - 4)})
+			if miss[1] == "hot" and "again" in reply.line:
+				return "The hot hint says the new temperature twice."
 			if reply.ok or reply.line != expected or absf((GameClock.elapsed_days - before) * 1440 - 60) > 1e-6:
 				return "Hint or time for %s: %s." % [miss, reply]
 			var copy: Node = Cloud.Offers.new()._farm()
@@ -137,6 +139,12 @@ func _play(yard: Yard, pad: bool) -> String:
 	var issue: String = ""
 	if shed._hint.text != SoupQuest.line("asked") or wall._soup_card.visible:
 		issue = "Tibby or the wall before soup."
+	shed.use_nearest()
+	var talk: Node = shed.get_tree().get_first_node_in_group(ConversationUI.GROUP)
+	if not talk:
+		issue = "Tibby kept repeating the soup line."
+	else:
+		talk.free()
 	shed.visible = false
 	for child: Node in shed.get_children():
 		if child is CanvasLayer:
