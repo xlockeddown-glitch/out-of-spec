@@ -9,6 +9,7 @@ const SIZE := 16
 const LIMIT := 60
 const GAPS := "abcdefghijklmno"
 const SWAPS := "0123456789pqrstu"
+const GONE := "That string isn't in the box."
 const NEW_DAY := "Fresh strings today. Come pick one!"
 const VERB := "Mend a lamp string"
 
@@ -93,10 +94,19 @@ static func today(book: Dictionary, who: String, day: int) -> int:
 	var row: Dictionary = book.get("players", {}).get(who, {})
 	return row.mask if row.get("day") == day else 0
 
+## Without the row of a player this farm forgets. Their strings stay up, so the total stays.
+static func without(book: Dictionary, who: String) -> Dictionary:
+	if not book.get("players", {}).has(who):
+		return book
+	var players: Dictionary = book.players.duplicate()
+	players.erase(who)
+	return {"total": book.total, "players": players}
+
+## The total may be more than the rows add up to: a forgotten player's strings still count.
 static func valid(book: Dictionary) -> bool:
 	if book.is_empty():
 		return true
-	if book.size() != 2 or not book.get("total") is int or not book.get("players") is Dictionary or book.players.size() > 4096:
+	if book.size() != 2 or not book.get("total") is int or not book.get("players") is Dictionary or book.players.size() > GameState.MAX_KNOWN_GUESTS + 1:
 		return false
 	var sum: int = 0
 	for who: Variant in book.players:
@@ -111,4 +121,4 @@ static func valid(book: Dictionary) -> bool:
 		if row.mask < 1 or row.mask > 7 or row.count < [0, 1, 1, 2, 1, 2, 2, 3][row.mask] or row.neat > row.count:
 			return false
 		sum += row.count
-	return sum == book.total and sum > 0 and sum <= 1000000000
+	return book.total > 0 and sum <= book.total and book.total <= 1000000000

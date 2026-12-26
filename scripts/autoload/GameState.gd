@@ -507,7 +507,8 @@ var knob_stage: String:
 ## first party that books flies on it.
 signal hullabaloo_voucher_changed
 var hullabaloo_voucher: String = Hullabaloo.NONE
-## Menders keep their own day, bit mask and lifetime counts. The town keeps their sum.
+## Menders keep their own day, bit mask and lifetime counts. The town keeps the total,
+## which outlives the row of a guest this farm forgets.
 const Lamps := preload("res://scripts/world/lamp_strings.gd")
 signal lamps_changed
 var lamp_strings: Dictionary = {}
@@ -5337,6 +5338,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			dial_days.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
+			if player_id in lamp_strings.get("players", {}):
+				lamp_strings = Lamps.without(lamp_strings, player_id)
+				lamps_changed.emit()
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
@@ -13356,7 +13360,7 @@ func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: 
 		return {"ok": false, "reason": Lamps.NEW_DAY}
 	var mask := Lamps.today(lamp_strings, who, day)
 	if slot < 0 or slot >= Lamps.DAILY or mask & (1 << slot):
-		return {"ok": false, "reason": "That string isn't in the box."}
+		return {"ok": false, "reason": Lamps.GONE}
 	var job := Lamps.new(Lamps.draw(world_seed, day, slot))
 	if not job.replay(actions) or job.grade() != grade:
 		return {"ok": false, "reason": "Check the string again."}

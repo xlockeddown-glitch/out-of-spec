@@ -59,6 +59,53 @@ func test_wrong_swap_and_long_job() -> String:
 	job.swap(4)
 	return "" if L.new([4]).replay(job.history) else "A patient player could not finish."
 
+## Every reading and miss is on the log until it is full. Then old ones go, and never a repair.
+func test_full_log_of_a_pair_still_replays() -> String:
+	for bad: Array in [[0, 15], [3, 4], [7, 12]]:
+		var pair: Array[int] = [bad[0], bad[1]]
+		for order: Array in [[0, 1], [1, 0]]:
+			for before: int in [0, 59, 60, 61, 130]:
+				var job := L.new(pair)
+				_fumble(job, before, pair)
+				job.swap(pair[order[0]])
+				_fumble(job, 130 - before, pair)
+				job.swap(pair[order[1]])
+				var host := L.new(pair)
+				if job.history.length() > L.LIMIT or not job.dead.is_empty() or not host.replay(job.history) or host.grade() != "done" or job.grade() != "done":
+					return "%s fixed in order %s after %d touches does not replay: %s" % [pair, order, before, job.history]
+	return ""
+
+## Readings, repeated misses, and second swaps of a lamp that is already fixed.
+func _fumble(job: L, count: int, pair: Array[int]) -> void:
+	for i: int in count:
+		match i % 4:
+			0: job.touch(1 + i % 15)
+			1: job.swap((pair[1] + 1) % 15 if (pair[1] + 1) % 15 not in pair else 9)
+			2: job.touch(15 - i % 15)
+			3:
+				var fixed: Array = pair.filter(func(lamp: int) -> bool: return lamp not in job.dead)
+				job.swap(fixed[0] if fixed else 10)
+
+func test_second_lamp_first_keeps_the_marks() -> String:
+	for first: int in 15:
+		for second: int in range(first + 1, 16):
+			for early: int in 4:
+				var pair: Array[int] = [first, second]
+				var job := L.new(pair)
+				for i: int in early:
+					if job.low + 1 < job.high:
+						job.touch((job.low + job.high) / 2)
+				var marks := [job.low, job.high]
+				job.swap(second)
+				if marks != [job.low, job.high] or job.low > first or job.high <= first:
+					return "Fixing %d of %s moved the marks to %d and %d." % [second, pair, job.low, job.high]
+				while job.low + 1 < job.high:
+					job.touch((job.low + job.high) / 2)
+				job.swap(job.low)
+				if job.grade() != "neat" or not job.dead.is_empty() or not L.new(pair).replay(job.history):
+					return "Lost neat for %s, second first." % [pair]
+	return ""
+
 func _args(farm: Node, slot: int) -> Array:
 	var day := GameClock.get_day_index()
 	var actions := ""
@@ -158,22 +205,53 @@ func test_saved_shared_total() -> String:
 			return "Day zero failed."
 		expected = farm.lamp_strings.duplicate(true)
 		var huge := saved.duplicate(true)
-		for i: int in 4097:
-			huge.lamp_strings.players["player_%d" % (i + 1)] = expected.players[ME]
-		huge.lamp_strings.total = 4097
-		if farm.farm_from_dict(huge) == "":
+		var row: Dictionary = expected.players[ME]
+		huge.lamp_strings.players = {}
+		for i: int in 66:
+			huge.lamp_strings.players["player_%d" % (i + 1)] = row
+		huge.lamp_strings.total = 66
+		if farm.farm_from_dict(huge.duplicate(true)) == "":
 			return "Loaded oversized roster."
+		huge.lamp_strings.players.erase("player_66")
+		# One more string than the rows add up to: a forgotten guest's.
+		if farm.farm_from_dict(huge.duplicate(true)) != "" or farm.lamp_strings.players.size() != 65 or farm.lamp_strings.total != 66:
+			return "Refused a full roster."
+		if farm.farm_from_dict(saved.duplicate(true)) != "":
+			return "Refused the first book again."
 		for key: String in ["neat", "count", "day", "mask", "extra"]:
 			for value: Variant in [-1, NAN, "1", [], 1000000001]:
 				var broken := saved.duplicate(true)
 				broken.lamp_strings.players[ME][key] = value
 				if farm.farm_from_dict(broken) == "" or farm.lamp_strings != expected:
 					return "Loaded bad " + key
-		for total: Variant in [2, -1, 9999999999, {}]:
+		for total: Variant in [0, -1, 9999999999, {}]:
 			saved.lamp_strings.total = total
 			if farm.farm_from_dict(saved) == "":
 				return "Loaded bad total."
 		return "")
+
+func test_forgotten_guest_leaves_the_strings_up() -> String:
+	return _alone(func(farm: Node, cmd: Node) -> String:
+		if not cmd.execute(ME, ACTION, _args(farm, 0)).ok:
+			return "No string."
+		var mine: Dictionary = farm.lamp_strings.players[ME].duplicate()
+		farm.lamp_strings.players["player_2"] = {"day": 3, "mask": 7, "count": 11, "neat": 4}
+		farm.lamp_strings.total = 12
+		farm.guest_ids["h"] = "player_2"
+		var told: Array[int] = []
+		farm.lamps_changed.connect(func() -> void: told.append(1))
+		var present: Array[String] = [ME]
+		farm._forget_a_guest(present)
+		var expected := {"total": 12, "players": {ME: mine}}
+		if farm.guest_ids.has("h") or farm.lamp_strings != expected or told.is_empty():
+			return "The guest's row stayed, or the strings came down: %s" % farm.lamp_strings
+		var saved: Dictionary = farm.farm_to_dict()
+		farm.lamp_strings = {}
+		var issue: String = farm.farm_from_dict(saved)
+		if issue != "" or farm.lamp_strings != expected:
+			return "Did not load again: " + issue
+		Trip.stand(farm, ME, L.AT)
+		return "" if cmd.execute(ME, ACTION, _args(farm, 1)).ok and farm.lamp_strings.total == 13 else "The next string did not count on.")
 
 func test_guest_race_late_join_and_drop() -> String:
 	var net := Net.new()
@@ -257,13 +335,14 @@ func _crate(hub: HullabalooHub, _left: Array[String]) -> String:
 func test_steps_names_tally_and_mesh_budget() -> String:
 	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 		var town := hub.get_node("Town") as HullabalooTown
-		var triangles := 0
-		for node: Node in town.get_node("LampCrate").find_children("*", "MeshInstance3D", true, false) + town.strands:
-			triangles += MoonKit.triangles((node as MeshInstance3D).mesh)
-		triangles += 12 # Tag
-		if triangles > 3000 or triangles < 1000:
-			return "%d triangles." % triangles
-		print("Lamp meshes: %d triangles" % triangles)
+		var strings := 0
+		for strand: MeshInstance3D in town.strands:
+			strings += MoonKit.triangles(strand.mesh)
+			if strand.mesh.get_surface_count() != 1 or strand.get_child_count() > 0:
+				return "A string takes more than one draw."
+		if town.strands.size() != 5 or strings >= 6000 or strings < 1000:
+			return "%d triangles." % strings
+		print("Lamp strings: %d triangles, 1 surface each" % strings)
 		for i: int in 5:
 			for total: int in [L.STEPS[i] - 1, L.STEPS[i]]:
 				var expected := i + int(total == L.STEPS[i])
@@ -277,12 +356,23 @@ func test_steps_names_tally_and_mesh_budget() -> String:
 				for j: int in 5:
 					if town.strands[j].visible != (j < expected):
 						return "Bad strand at %d." % total
+				if town.lamp_tag.visible != (expected == 5):
+					return "Tag at %d." % total
 		GameState.lamp_strings.players = {ME: {"count": 1}, "player_2": {"count": 15}, "player_3": {"count": 5}, "player_4": {"count": 19}}
 		GameState.player_loadouts["player_4"] = {"name": "[Wow\n"}
 		town._hang()
 		if town.menders.text.split("\n").size() != 3 or town.menders.text.contains("[") or not town.menders.text.begins_with("Wow"):
 			return town.menders.text
-		return "")
+		for id: String in GameState.lamp_strings.players:
+			GameState.player_loadouts[id] = {"name": "W".repeat(16)}
+		town._hang()
+		var font: Font = town.menders.font if town.menders.font else ThemeDB.fallback_font
+		var wide := font.get_multiline_string_size(town.menders.text, HORIZONTAL_ALIGNMENT_CENTER, -1, town.menders.font_size) * town.menders.pixel_size
+		if not town.menders.text.contains("W".repeat(16)) or wide.x > HullabalooTown.TAG_WIDE_M:
+			return "The longest names are %.2f m wide." % wide.x
+		GameState.lamp_strings.players = {}
+		town._hang()
+		return "Empty tag." if town.lamp_tag.visible else "")
 
 func _button(page: Node, key: JoyButton) -> void:
 	var press := InputEventJoypadButton.new()
@@ -343,12 +433,114 @@ func _controls(hub: HullabalooHub, _left: Array[String]) -> String:
 		return "Second press closed the panel."
 	return Town.TextSize.new()._outside(page)
 
+func _open(hub: HullabalooHub) -> Node:
+	View.new()._go(hub, L.AT + Vector2.RIGHT)
+	hub.get_node("LampCrateClick").activate()
+	return hub.get_node("LampRepair")
+
+func test_marks_on_both_sides_of_a_reading() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var page := _open(hub)
+		page.job = L.new([6])
+		page.index = 4
+		_button(page, JOY_BUTTON_A)
+		if page.gap_mark(4) != 1 or page.gap_mark(3) != 1 or page.gap_mark(5) != 0:
+			return "A gap with power is not marked."
+		page.index = 9
+		_button(page, JOY_BUTTON_A)
+		if page.gap_mark(9) != -1 or page.gap_mark(10) != -1 or page.gap_mark(8) != 0 or page.gap_mark(4) != 1:
+			return "A gap without power is not marked."
+		return "")
+
+func test_stick_held_from_the_walk() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var list := Pads.list
+		Pads.list = func() -> Array[int]: return [0]
+		var stick := InputEventJoypadMotion.new()
+		stick.axis = JOY_AXIS_LEFT_X
+		stick.axis_value = 0.9
+		Input.parse_input_event(stick)
+		Input.flush_buffered_events()
+		var page := _open(hub)
+		var at: Array[int] = []
+		for lean: float in [0.9, 0.95, 0.0, 0.9]:
+			stick = stick.duplicate()
+			stick.axis_value = lean
+			page._input(stick)
+			at.append(page.index)
+		var rest: InputEventJoypadMotion = stick.duplicate()
+		rest.axis_value = 0.0
+		Input.parse_input_event(rest)
+		Input.flush_buffered_events()
+		Pads.list = list
+		return "" if at == [8, 8, 8, 9] else "The held stick went to %s." % [at])
+
+signal answered(answer: Variant)
+
+func test_host_answers_on_the_page() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var remote: Callable = FarmCommands.remote
+		var issue := await _answers(hub)
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		FarmCommands._waiting = false
+		return issue)
+
+func _answers(hub: HullabalooHub) -> String:
+	var sent: Array[Array] = []
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		if action != ACTION:
+			return null
+		sent.append(arguments)
+		return await answered
+	var saved := {"ok": true, "reason": "", "grade": "neat", "xp": 3}
+	var no := func(reason: String) -> Dictionary: return {"ok": false, "reason": reason, "grade": "", "xp": 0}
+	for case: Array in [["again", null, saved], ["twice", null, no.call(L.GONE)], ["busy", saved], ["no", no.call("Too far.")], ["gone", no.call(L.GONE)]]:
+		var what: String = case[0]
+		sent.clear()
+		var page := _open(hub)
+		FarmCommands.guest = true
+		FarmCommands._waiting = what == "busy"
+		for fault: int in page.job.dead.duplicate():
+			page.job.touch(8)
+			page.index = fault
+			page.testing = false
+			page._hold_until = 0
+			_button(page, JOY_BUTTON_A)
+		var log: String = page.job.history
+		if what == "busy":
+			if sent or page.waiting or page.won or not page.job.message.contains("still being sent"):
+				return "A busy line was not told: " + page.job.message
+			FarmCommands._waiting = false
+			page._hold_until = 0
+			_button(page, JOY_BUTTON_A)
+		for i: int in range(1, case.size()):
+			if sent.size() != i or sent[-1][2] != log or not page.waiting:
+				return "%s: send %d was not the finished log." % [what, i]
+			_button(page, JOY_BUTTON_A)
+			if sent.size() != i:
+				return "Sent twice while waiting."
+			answered.emit(case[i])
+			if case[i] == null:
+				if page.is_queued_for_deletion() or page.won or not page.job.message.contains("No answer"):
+					return "Threw away a repair that got no answer."
+				page._hold_until = 0
+				_button(page, JOY_BUTTON_A)
+		FarmCommands.guest = false
+		if what in ["no", "gone"]:
+			if not page.is_queued_for_deletion() or page.won or not hub._hint.text.begins_with("Not saved. "):
+				return "A refusal was not plain: " + hub._hint.text
+		elif not page.won or page.is_queued_for_deletion():
+			return what + " was not saved."
+		page.free()
+	return ""
+
 func test_interruptions_leave_no_draft() -> String:
 	return await Town.new()._on(_interrupt)
 
 func _interrupt(hub: HullabalooHub, _left: Array[String]) -> String:
 	var start := GameClock.elapsed_days
-	for reason: String in ["cancel", "moved", "talk", "menu", "lost", "load", "morning", "storm", "leave"]:
+	for reason: String in ["cancel", "moved", "talk", "menu", "lost", "load", "morning", "trip over"]:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 15.75) if reason == "talk" else start
 		View.new()._go(hub, L.AT + Vector2.RIGHT)
 		hub.get_node("LampCrateClick").activate()
@@ -365,14 +557,21 @@ func _interrupt(hub: HullabalooHub, _left: Array[String]) -> String:
 				if not ConversationUI.open_for(hub, Hullabaloo.FIZZ):
 					return "Could not start the talk."
 			"menu": modal.add_to_group(QuestsUI.MODAL_GROUP)
-			"lost": CoopSession.lost.emit()
+			"lost":
+				# The page hears it. The scenes would go to the title over the tests.
+				CoopSession.lost.disconnect(CoopScenes._on_lost)
+				CoopSession.lost.emit()
+				CoopSession.lost.connect(CoopScenes._on_lost)
 			"load": GameState.farm_loaded.emit()
 			"morning": GameClock.elapsed_days = floorf(start) + 1
-			"storm":
-				GameClock.elapsed_days += 1
-				while not StormLook.storm_today():
-					GameClock.elapsed_days += 1
-			"leave": hub._go_home()
+			"trip over":
+				GameState.shuttle_trips[ME].ends_at = GameClock.elapsed_days
+				# The hub hears the trip end. The switcher would load the real farm over the tests.
+				GameState.shuttle_trips_changed.disconnect(SceneSwitcher.reconcile_trip)
+				GameState._end_due_trips()
+				GameState.shuttle_trips_changed.connect(SceneSwitcher.reconcile_trip)
+				if not hub._leaving:
+					return "The trip did not end."
 		await Town.new()._frames(3)
 		modal.free()
 		if reason == "talk":
