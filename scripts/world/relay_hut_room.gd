@@ -114,8 +114,8 @@ static func _door(st: SurfaceTool, at: Vector3) -> void:
 	# Keep the frame and fittings on the clickable face, inside its old bounds.
 	var turn := Basis(Vector3.UP, -PI / 2)
 	for side: int in [-1, 1]:
-		UmbraCamp._panel(st, at + Vector3(-0.142, 1.06, side * 0.8), Vector2(0.21, 2.2), 0.2, WALL, turn)
-	UmbraCamp._panel(st, at + Vector3(-0.15, 2.11, 0), Vector2(1.8, 0.26), 0.22, STEEL, turn)
+		UmbraCamp._panel(st, at + Vector3(-0.142, 1.03, side * 0.76), Vector2(0.21, 2.1), 0.09, WALL, turn)
+	UmbraCamp._panel(st, at + Vector3(-0.15, 2.05, 0), Vector2(1.72, 0.26), 0.1, STEEL, turn)
 	for i: int in range(-2, 3):
 		UmbraCamp._panel(st, at + Vector3(-0.144, 1, i * 0.284), Vector2(0.28, 2.06), 0.1, WOOD if i & 1 else RUST, turn)
 	for y: float in [0.47, 1.65]:
