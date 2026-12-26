@@ -1136,7 +1136,7 @@ func _click_scenery_prompt(event: InputEvent) -> void:
 func _look_around() -> bool:
 	var target: Dictionary = verb_target()
 	if target.has("scenery"):
-		_show_inspect(_scenery.inspect(target.scenery))
+		_show_inspect(_scenery.inspect(target.scenery, _npc_view))
 		return true
 	# Don't give the on-foot refusal on a quick second press.
 	return target.is_empty() and _scenery.quiet(ClaimCase.foot_of(GameState, GameState.local_player_id))

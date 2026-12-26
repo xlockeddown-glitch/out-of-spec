@@ -14,6 +14,9 @@ var fixed: Dictionary[Vector2i, Array] = {}
 var daily: Dictionary[Vector2i, Array] = {}
 var words: Dictionary = {}
 var kinds: Dictionary[String, String] = {}
+var remarks: Dictionary = {}
+var _spoken: Dictionary[String, int] = {}
+var _looks: int = 0
 var farm_seed: int
 var day: int
 var _order: Dictionary[String, Array] = {}
@@ -127,6 +130,8 @@ func rebuild() -> void:
 
 func weather() -> void:
 	_order.clear()
+	_spoken.clear()
+	_looks = 0
 	day = GameClock.get_day_index()
 	daily.clear()
 	_environment(daily, _env.seasonal)
@@ -209,10 +214,40 @@ func quiet(at: Vector2) -> bool:
 	return _current.has("until")
 
 
-func inspect(point: Dictionary) -> String:
+func inspect(point: Dictionary, view: NpcView = null) -> String:
 	point.until = Time.get_ticks_msec() + AGAIN_MS
 	_quiet.append(point)
-	return line_for(point.kind)
+	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	return line_for(point.kind) + remark(view, foot)
+
+
+func remark(view: NpcView, at: Vector2) -> String:
+	_looks += 1
+	if view == null or (_looks + farm_seed + day) % 4 != 0:
+		return ""
+	var hour: int = floori(GameClock.get_hour())
+	var reach: float = 6.0
+	var who: String = ""
+	for id: String in view.shown_ids():
+		var figure: NpcFigure = view.figure(id)
+		if not remarks.has(id) or _spoken.get(id, -1) == hour or figure.is_queued_for_deletion():
+			continue
+		var pose: Dictionary = GameState.npc_pose(id)
+		if pose.get("zone") != NpcRounds.FARM or pose.walking or figure.speed_mps > 0.0:
+			continue
+		var spot: Vector3 = figure.global_position
+		var gap: float = at.distance_to(Vector2(spot.x, spot.z))
+		if gap <= reach:
+			who = id
+			reach = gap
+	if who == "":
+		return ""
+	var lines: Array = remarks[who]
+	if lines.is_empty():
+		return ""
+	_spoken[who] = hour
+	var pick: int = SurfaceScatter.cell_hash(farm_seed, day, hour, who.hash()) % lines.size()
+	return "\n%s: %s" % [NpcRounds.display_name(who).to_upper(), lines[pick]]
 
 
 func allowed(condition: String) -> bool:
@@ -275,5 +310,15 @@ func read_words(path: String) -> void:
 			if not key is String:
 				return
 			names[key] = kind
+	var voices: Variant = json.data.get("remarks")
+	if not voices is Dictionary:
+		return
+	for lines: Variant in voices.values():
+		if not lines is Array:
+			return
+		for text: Variant in lines:
+			if not text is String or "[" in text or text.is_empty():
+				return
+	remarks = voices
 	kinds = names
 	words = rows

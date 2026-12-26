@@ -271,3 +271,38 @@ func test_other_verbs_first() -> String:
 			return "The rover must be able to drill."
 		await f._press(&"interact")
 		return "" if look._quiet.is_empty() else "Look interrupted drilling.")
+
+
+func test_remarks() -> String:
+	var f: RefCounted = FarmTest.new()
+	return await f._on_farm(func(farm: Node) -> String:
+		var look: Scenery = farm._scenery
+		var view: NpcView = farm._npc_view
+		var bram: NpcFigure = view.figure("bram")
+		var at: Vector2 = f._flat(bram.global_position)
+		for id: String in ["lin", "bram", "kestrel"]:
+			var lines: Array = look.remarks.get(id, [])
+			if lines.size() < 5:
+				return id + " has too little to say."
+			for line: String in lines:
+				if line.length() > 110 or "[" in line:
+					return line
+		var heard: int = 0
+		for i: int in 16:
+			if look.remark(view, at + Vector2.RIGHT * 6.1) != "":
+				return "Beyond earshot."
+		for i: int in 12:
+			if look.remark(view, at + Vector2.RIGHT * 5.9).contains("BRAM:"):
+				heard += 1
+		if heard != 1:
+			return "Expected one remark in an hour, got %d." % heard
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 12)
+		bram.hide()
+		for i: int in 4:
+			if look.remark(view, at) != "":
+				return "A hidden resident spoke."
+		bram.show()
+		for i: int in 4:
+			if look.remark(view, at) != "":
+				return ""
+		return "No remark in the next hour.")

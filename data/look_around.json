@@ -1,5 +1,13 @@
 {
   "_note": "Keys are the names used by the layouts, without cute_fill_. Only the farm's own boulders give stone.",
+  "remarks": {
+    "bram": ["Good eye, Doc. I drove right past.", "I'd leave that where it is.", "Looks sound. No need to fetch me a wrench.",
+      "I like that bit. Don't tell the rest.", "There's a dent in my bumper about that shape."],
+    "lin": ["Please leave the dust. I have plans for it.", "I have a page for that.", "I see you take field notes with your eyes.",
+      "Hold still. I am borrowing your shade.", "I should have brought a label."],
+    "kestrel": ["Too big for the case.", "Seen from orbit, that costs extra.", "Keep it. I have the dust already.",
+      "No receipt for a view.", "Good find. Keep the name off the manifest."]
+  },
   "kinds": {
     "boulder": {"name":"Boulder", "keys":["farm_boulder"], "lines":[
       {"type":"hint","text":"The rover can drill this one for stone. Put its nose right up to the rock."},
