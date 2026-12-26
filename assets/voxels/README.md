@@ -77,7 +77,7 @@ Players get the cute model set (`assets/voxels_cute/`): `ModelSlot` and `CuteLoo
 | `crop_stage_1.glb` | `assets/voxels_cute` | Suncatch Squash, broad leaves | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
 | `crop_stage_2.glb` | `assets/voxels_cute` | Suncatch Squash, small bud | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
 | `crop_stage_3.glb` | `assets/voxels_cute` | Suncatch Squash, ripe gold fruit | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
-| `crop_stage_wilted.glb` | `assets/voxels_cute` | Suncatch Squash, wilted | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `crop_stage_wilted.glb` | `assets/voxels_cute` | Suncatch Squash, wilted | 0.1 m voxels, ground level. Built by `build_cute_nature.py` from the sculpt in `cute_nature.py`. |
 | `pod_stage_0.glb` | `assets/voxels_cute` | Bubble Pods, 0 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
 | `pod_stage_1.glb` | `assets/voxels_cute` | Bubble Pods, 1 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
 | `pod_stage_2.glb` | `assets/voxels_cute` | Bubble Pods, 2 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |

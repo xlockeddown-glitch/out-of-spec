@@ -12,7 +12,7 @@ const GROUPS: Array = [
 	["B_mossy", 14.0, 6.0, [
 		["boulder_a_mossy", 0.2], ["boulder_b_mossy", 0.2], ["boulder_c_mossy", 0.2], ["boulder_d_mossy", 0.2]]],
 	["C_wilted", 6.0, 1.7, [
-		["crop_stage_wilted", 0.1], ["tuber_stage_wilted", 0.1], ["crop_stage_3", 0.1]]],
+		["tuber_stage_wilted", 0.1], ["crop_stage_3", 0.1]]],
 	["D_lift", 11.0, 4.6, ["lift_ok", "lift_broken"]],
 	["E_rack_gantry", 14.0, 5.0, ["rack", "gantry"]],
 ]

@@ -139,7 +139,15 @@ var asking: bool = false
 var carried_notice: Dictionary = {}
 ## A paid cup waits at -1 until its buyer is visible. Then it holds the real start time.
 const CUP_MS: int = 5000  # [PLACEHOLDER]
+## A cup nobody starts is given up after this long. A full shift at the truck's screen is three
+## tickets of 90 s, so this leaves time to spare [PLACEHOLDER].
+const CUP_WAIT_MS: int = 600000
 var _cups: Dictionary[String, int] = {}
+## Player -> when the waiting cup was paid for.
+var _paid_at: Dictionary[String, int] = {}
+## Guest: the walkers were cleared and the host's next word says who still stands.
+var _awaits_word: bool = false
+## Goes up when this player's own visit to the truck ends, so a late answer pours nothing.
 var coffee_visit: int = 0
 
 ## Only tests set others.
@@ -219,6 +227,18 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 func _clear_cups() -> void:
 	coffee_visit += 1
 	_cups.clear()
+	_paid_at.clear()
+	_awaits_word = false
+
+
+## After the farm's walkers changed: whoever is no longer standing there gives up the cup. A
+## guest leaves its friends' cups until the host has said where they are.
+func _drop_seated_cups() -> void:
+	for who: String in _cups.keys():
+		if not out.has(who) and not (_awaits_word and who != farm.local_player_id):
+			drop_cup(who)
+	if not out.has(farm.local_player_id):
+		coffee_visit += 1
 
 
 func has_coffee(who: String) -> bool:
@@ -227,10 +247,17 @@ func has_coffee(who: String) -> bool:
 
 func drop_cup(who: String) -> void:
 	_cups.erase(who)
+	_paid_at.erase(who)
+
+
+## When this player's sips started, or -1 without any.
+func sips_started(who: String) -> int:
+	return _cups.get(who, -1)
 
 
 func _can_drink(who: String) -> bool:
-	return out.has(who) and not riding.has(who) and (who == farm.local_player_id or who in session.players) \
+	var stands: bool = out.has(who) or (_awaits_word and who != farm.local_player_id)
+	return stands and not riding.has(who) and (who == farm.local_player_id or who in session.players) \
 		and farm.place_of(who) == ZonePresence.FARM and farm.fuel_can_in_hand(who) <= 0.0
 
 
@@ -238,6 +265,7 @@ func _can_drink(who: String) -> bool:
 func coffee_paid(who: String) -> void:
 	if _can_drink(who):
 		_cups[who] = -1
+		_paid_at[who] = Time.get_ticks_msec()
 
 
 ## Only the host has a pending sale for another player. Spend it once.
@@ -260,10 +288,12 @@ func _sip_told(who: String) -> void:
 func cup_age(who: String, now: int) -> int:
 	if not _cups.has(who):
 		return -1
-	if not _can_drink(who) or (_cups[who] >= 0 and now - _cups[who] >= CUP_MS):
+	var waiting: bool = _cups[who] < 0
+	var since: int = _paid_at.get(who, now) if waiting else _cups[who]
+	if not _can_drink(who) or now - since >= (CUP_WAIT_MS if waiting else CUP_MS):
 		drop_cup(who)
 		return -1
-	return -1 if _cups[who] < 0 else maxi(0, now - _cups[who])
+	return -1 if waiting else maxi(0, now - _cups[who])
 
 
 func _process(_delta: float) -> void:
@@ -846,12 +876,13 @@ func _on_rover_place() -> void:
 	for player_id: String in out:
 		_heard_at.erase(player_id)
 		_reach.erase(player_id)  # not a zone walker's
-	_clear_cups()
 	out.clear()
 	if keep_host:
 		out[host_id] = host_pose
 		if host_heard != null:
 			_heard_at[host_id] = host_heard
+	_awaits_word = _is_guest()
+	_drop_seated_cups()
 	asking = false
 	_own_changed_at = -GRACE_MS
 	if _is_guest():
@@ -1441,6 +1472,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		elif player_id != own or not is_in_area(own):
 			out[player_id] = pose
 	_side_told(poses.get(own, []), now)
+	_awaits_word = false
 	# A missing walker loses the cup even during the grace period for our own pose.
 	for who: String in _cups.keys():
 		if not out.has(who):

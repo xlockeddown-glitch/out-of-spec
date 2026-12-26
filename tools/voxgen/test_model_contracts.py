@@ -59,7 +59,6 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
     "boulder_d_overrun": ["Body"],
     "boulder_d_rain": ["Body"],
     "boulder_d_snow": ["Body"],
-    "crop_stage_wilted": ["Body"],
     "dry_gulch_straight": ["Body"],
     "env_basalt_rubble_variant": ["Body"],
     "env_frost_rock": ["Body"],
