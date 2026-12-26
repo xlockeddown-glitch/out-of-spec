@@ -92,7 +92,7 @@ func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 
 static func card(row: Dictionary) -> Dictionary:
 	var lines: Array[String] = []
-	var page: Dictionary = {"title": line("title"), "lines": lines}
+	var page: Dictionary = {"title": line("title"), "lines": lines, "pictures": [], "again": line("again")}
 	if row.stage == "braked":
 		lines.assign([line("braked"), line("after")])
 		return page
@@ -102,7 +102,6 @@ static func card(row: Dictionary) -> Dictionary:
 	if row.stage == "doubled":
 		lines.assign([line("spokes") + " " + line("plate") % MOTOR_MAX, line("ask")])
 		page.unit = line("per_second")
-		page.pictures = []
 		for lamp: int in [LAMP_FIRST, LAMP_SECOND]:
 			page.pictures.append({"caption": line("caption") % lamp, "turn": offset(TURNS, lamp)})
 		if missed:

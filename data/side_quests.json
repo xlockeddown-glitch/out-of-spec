@@ -200,7 +200,7 @@
       "photo": "Winifred Threlkeld, 74. Mail pilot. Philippa has drawn a moustache on the glass."
     },
     "the_tray_that_stood_still": {
-      "_note": "[PLACEHOLDER] Spot prompts, captions, units and cost reminder.",
+      "_note": "[PLACEHOLDER] Spot prompts, captions, units, Read again and cost reminder.",
       "title": "The Tray That Stood Still",
       "asked": "I took a photograph. Look, it's *completely* still. I took nine. They're all completely still!",
       "thrown": "That one was cheese. It isn't moving. You can see it isn't moving.",
@@ -224,7 +224,7 @@
       "after": "Slow enough to pour. I've written to everyone who found a scone.",
       "sorry": "Sorry about the scones.",
       "spots": {"asked": "Look at the tea tray", "thrown": "Look under the lamp", "still": "Turn the lamp to %d", "doubled": "Check the speed", "named": "Set the brake"},
-      "caption": "%d blinks a second", "guess": "Your guess at %d",
+      "again": "Read again", "caption": "%d blinks a second", "guess": "Your guess at %d",
       "per_second": "turns a second", "per_minute": "turns a minute", "cost": "A miss takes an hour."
     },
     "a_small_cloud": {

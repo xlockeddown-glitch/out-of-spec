@@ -1569,7 +1569,11 @@ func _build_maybe_yard_props() -> void:
 		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, use.bind(self, spot), "maybe_yard:" + spot, true)
 	YardQuests.freshen(self)
 	TrayQuest.freshen(self)
-	GameState.side_changed.connect(TrayQuest.freshen.bind(self))
+	GameState.side_changed.connect(_tray_prompts)
+
+
+func _tray_prompts() -> void:
+	TrayQuest.freshen(self)
 
 
 ## Slice 420: B Shift's tunnel, with its people and things to look at.
