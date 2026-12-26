@@ -6,12 +6,20 @@ const WOOD := Color("#bf7040")
 const HONEY := Color("#f0b76e")
 const SLATE := Color("#203552")
 const CHALK := [Color("#fff5cf"), Color("#aadfdf"), Color("#ffc49b")]
+## The slate is drawn a fifth larger than the room the search keeps clear for it.
+const SIZE := 1.2
+const STROKE := 0.019
+const DISK := 1.12
+var _at: Vector2 = Vector2.INF
 
 
 func _ready() -> void:
 	name = "StarBoard"
 	GameState.world_seed_changed.connect(_place, CONNECT_DEFERRED)
 	GameState.star_pictures_changed.connect(_redraw)
+	# Digging or building under the camp hides it, as it hides the telescope.
+	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.second_changed]:
+		changed.connect(_cover)
 	_place()
 	_redraw()
 
@@ -27,7 +35,7 @@ static func site(world_seed: int) -> Vector2:
 	for i: int in 320:
 		var offset: Vector2 = Vector2.from_angle(-PI / 4 + (i % 2) * PI + floori(i / 2.0) * 2.4)
 		var at: Vector2 = bench + offset * (2.35 + i * 0.012)
-		var disk: Dictionary = MapFillNear._piece(&"patch", at, 0, 1.12, &"chalk")
+		var disk: Dictionary = MapFillNear._piece(&"patch", at, 0, DISK, &"chalk")
 		if camp.any(func(p: Dictionary) -> bool: return at.distance_to(p.at) < disk.radius + p.radius):
 			continue
 		if MapFillNear._fits(disk) and MapFillNear._visible_site(disk) and MapFillNear._gradient(at).length() < 0.14:
@@ -36,11 +44,17 @@ static func site(world_seed: int) -> Vector2:
 
 
 func _place() -> void:
-	var at: Vector2 = site(GameState.world_seed)
-	visible = at.is_finite()
-	if visible:
-		position = ClaimPatch.ground(at)
-		basis = ClaimPatch.lean(at, 0.65) * Basis.from_euler(Vector3(-0.16, PI / 4, -0.035))
+	_at = site(GameState.world_seed)
+	if _at.is_finite():
+		position = ClaimPatch.ground(_at)
+		basis = ClaimPatch.lean(_at, 0.65) * Basis.from_euler(Vector3(-0.16, PI / 4, -0.035)).scaled(Vector3.ONE * SIZE)
+	_cover()
+
+
+## The camp stands only while its telescope does and nothing was dug or built under it.
+func _cover() -> void:
+	visible = _at.is_finite() and MapFillNear.usable_telescope(GameState.world_seed).is_finite() \
+		and not MapFillNear.covered(_at, MapFillNear._piece(&"patch", _at, 0, DISK, &"chalk").radius)
 
 
 func _redraw() -> void:
@@ -66,5 +80,5 @@ static func drawing(found: Array[String]) -> ArrayMesh:
 			var path: Array[Vector3] = []
 			for p: Array in stroke:
 				path.append(centre + Vector3(p[0], -p[1], 0) * 0.021)
-			kit.tube(path, 0.014, CHALK[slot % 3], 4)
+			kit.tube(path, STROKE, CHALK[slot % 3], 5, 1.0, RoundKit.GLOW)
 	return kit.mesh()

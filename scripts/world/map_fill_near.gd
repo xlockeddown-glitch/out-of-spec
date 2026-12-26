@@ -131,6 +131,11 @@ static var _occupied: Dictionary[Vector2i, Array] = {}
 static var _beds: Array[Vector3] = []
 static var _centres: Array[Vector2] = []
 static var _bench: Vector2 = Vector2.INF
+static var _bench_radius: float = 1.0
+## The replacement star camp is searched for once per layout, found or not.
+static var _rescue: Array[Dictionary] = []
+static var _laid := false
+static var rescue_runs: int = 0
 static var _themes: Array[String] = []
 
 ## How much of the ground's own light a plant bed keeps [PLACEHOLDER].
@@ -143,6 +148,8 @@ const MOSS_DARK := Color(0.68, 0.80, 0.66)
 ## Drop the seed-dependent layout. Road geometry and natural slopes are fixed.
 static func reset() -> void:
 	_bench = Vector2.INF
+	_rescue = []
+	_laid = false
 	_ready_grid = false
 	_pieces = []
 	_beds.clear()
@@ -559,17 +566,27 @@ static func layout(world_seed: int) -> Array[Dictionary]:
 	var visible: Array[Dictionary] = rolled_layout(world_seed).filter(_visible_site)
 	for piece: Dictionary in visible:
 		if piece.kind == &"cute_fill_bench_telescope" and String(piece.place).begins_with("stars_"):
-			_bench = piece.at
+			_set_bench(piece)
 			return visible
-	# Search again only after every other prop has settled. Keep the original roll for forage.
-	for i: int in SITES.size():
-		if SITES[i][1] == "stars":
-			var camp: Array[Dictionary] = _site(i, true)
-			if not camp.is_empty():
-				_bench = camp[0].at
-				visible.append_array(camp)
-			break
+	# Search again only after every other prop has settled, and only once per layout,
+	# even when nothing is found. Keep the original roll for forage.
+	if not _laid:
+		rescue_runs += 1
+		for i: int in SITES.size():
+			if SITES[i][1] == "stars":
+				_rescue = _site(i, true)
+				break
+	if not _rescue.is_empty():
+		_set_bench(_rescue[0])
+		visible.append_array(_rescue)
+	_laid = true
 	return visible
+
+
+static func _set_bench(piece: Dictionary) -> void:
+	_bench = piece.at
+	_bench_radius = piece.radius
+	_laid = true
 
 
 static func _visible_site(piece: Dictionary) -> bool:
@@ -577,9 +594,33 @@ static func _visible_site(piece: Dictionary) -> bool:
 
 
 static func telescope(world_seed: int) -> Vector2:
-	if world_seed != _seed or not _bench.is_finite():
+	if world_seed != _seed or not _laid:
 		layout(world_seed)
 	return _bench
+
+
+## The telescope as it stands now: gone when a hole, a stone or a build covers it, as it is drawn.
+static func usable_telescope(world_seed: int, state: Node = GameState) -> Vector2:
+	var at: Vector2 = telescope(world_seed)
+	return Vector2.INF if at.is_finite() and covered(at, _bench_radius, state) else at
+
+
+## Whether the player's own digging or building hides a prop that stands here.
+static func covered(at: Vector2, radius: float, state: Node = GameState) -> bool:
+	var cells: Array[Vector2i] = _cells(at, radius)
+	for edits: Dictionary in [state.dug, state.stone_pieces]:
+		for cell: Vector2i in cells:
+			if edits.has(cell):
+				return true
+	for cell: Vector2i in PingCase.pod_cells(PingCase.of(state.second_state)) + NanaCase.kept_cells(NanaCase.of(state.second_state)):
+		if cell in cells:
+			return true
+	for origin: Vector2i in state.structures:
+		var rec: Dictionary = state.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))):
+			if cell in cells:
+				return true
+	return false
 
 
 ## Everything the seed rolls, also what the cupboard's rock now stands on, so nothing else moves.

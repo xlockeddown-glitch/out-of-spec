@@ -259,12 +259,19 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 static func _stars(farm: Node, player: String) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var next: Dictionary = {}
-	for day: int in range(GameClock.get_day_index(), GameClock.get_day_index() + 8):
+	# Between dawn and the 06:00 turn the day index still names the night that has just ended.
+	var first: int = GameClock.get_day_index()
+	if GameClock.get_hour() >= StarCase.dawn_hour() and GameClock.get_hour() < GameClock.DAY_START_HOUR:
+		first += 1
+	var count: int = StarPictures.pictures().size()
+	for day: int in range(first, first + count + 4):
 		for id: String in StarPictures.deal(farm.world_seed, day):
 			if not next.has(id):
 				next[id] = day
 	for row: Dictionary in StarPictures.pictures():
-		var hint: String = "Star camp on day %s, after dark if clear." % SP811.integer(next.get(row.id, 0))
+		var hint: String = "Star camp some night soon, after dark if clear."
+		if next.has(row.id):
+			hint = "Star camp on day %s, after dark if clear." % SP811.integer(next[row.id])
 		rows.append(_row("sky_" + row.id, row.id in farm.star_finds.get(player, []), row.title, row.line, hint))
 	return rows
 

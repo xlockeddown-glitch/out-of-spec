@@ -48,7 +48,7 @@ static func deal(world_seed: int, day: int) -> Array[String]:
 static func near(farm: Node, who: String) -> bool:
 	var foot: Vector2 = ClaimCase.foot_of(farm, who)
 	return foot.is_finite() and farm.place_of(who) == ZonePresence.FARM \
-		and foot.distance_to(MapFillNear.telescope(farm.world_seed)) <= REACH
+		and foot.distance_to(MapFillNear.usable_telescope(farm.world_seed, farm)) <= REACH
 
 
 static func sky(farm: Node) -> String:
@@ -61,7 +61,11 @@ static func done(farm: Node, who: String) -> Array:
 
 
 static func report(farm: Node, who: String, id: String) -> String:
-	if FarmCommands.guest or who not in farm.players_present() or who == farm.MANAGER_ID or farm.robots.has(who) or not near(farm, who):
+	if FarmCommands.guest or who not in farm.players_present() or who == farm.MANAGER_ID or farm.robots.has(who):
+		return "Walk over to the telescope first."
+	if not ClaimCase.foot_of(farm, who).is_finite():
+		return ClaimCase.line("on_foot")
+	if not near(farm, who):
 		return "Walk over to the telescope first."
 	var why: String = sky(farm)
 	if why != "":
@@ -97,18 +101,22 @@ static func _valid(ids: Variant, limit: int) -> bool:
 
 
 static func problem(data: Dictionary) -> String:
-	var night: Dictionary = data.get("star_night", {})
+	var night: Variant = data.get("star_night", {})
+	var guests: Variant = data.get("guest_ids", {})
+	if not night is Dictionary or not guests is Dictionary:
+		return BAD
 	if not night.is_empty() and (night.size() != 2 or not night.get("day") is int or night.day < 0 \
 			or night.day > 2147483647 or not night.get("done") is Dictionary):
 		return BAD
-	if not _valid(data.get("star_board", []), 12):
+	var most: int = pictures().size()
+	if not _valid(data.get("star_board", []), most):
 		return BAD
-	for limit: int in [3, 12]:
-		var records: Dictionary = night.get("done", {}) if limit == 3 else data.get("star_finds", {})
-		if records.size() > GameState.MAX_KNOWN_GUESTS + 1:
+	for limit: int in [3, most]:
+		var records: Variant = night.get("done", {}) if limit == 3 else data.get("star_finds", {})
+		if not records is Dictionary or records.size() > GameState.MAX_KNOWN_GUESTS + 1:
 			return BAD
 		for who: Variant in records:
-			if not who is String or who not in [GameState.HOST_PLAYER_ID] + data.get("guest_ids", {}).values() or not _valid(records[who], limit):
+			if not who is String or who not in [GameState.HOST_PLAYER_ID] + guests.values() or not _valid(records[who], limit):
 				return BAD
 	return ""
 
@@ -136,9 +144,12 @@ func _init(id: String, world_seed: int, day: int) -> void:
 		stars.append(Vector2(point[0], point[1]).rotated(turn))
 	for i: int in stars.size():
 		edges.append(Vector2i(i, 0 if i + 1 == stars.size() else i + 1))
-	for attempt: int in 120:
-		var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 8.9
-		if stars.all(func(p: Vector2) -> bool: return at.distance_to(p) >= 2.0):
+	var outline: PackedVector2Array = PackedVector2Array(stars)
+	# Decoys stay inside the bezel with their cursor ring, and clear of every outline edge.
+	for attempt: int in 600:
+		var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 8.6
+		if stars.all(func(p: Vector2) -> bool: return at.distance_to(p) >= 2.0) and edges.all(func(e: Vector2i) -> bool:
+				return Geometry2D.get_closest_point_to_segment(at, outline[e.x], outline[e.y]).distance_to(at) >= 1.5):
 			stars.append(at)
 		if stars.size() == edges.size() + 14:
 			break

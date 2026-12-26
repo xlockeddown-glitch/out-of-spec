@@ -28,6 +28,7 @@ var _wrong: int = -1
 var _spark: float = 0
 var _fade: float = 0
 var _busy: bool
+var _unsaved: bool
 var _pushed: Dictionary[int, int] = {}
 
 
@@ -84,18 +85,31 @@ func _fit() -> void:
 	_title.position = _card.position + Vector2(12, 20)
 	_words.position = _card.position + Vector2(15, h * 0.58)
 	_title.size = Vector2(_card.size.x - 24, 48)
-	_words.size = Vector2(_card.size.x - 30, 100)
+	_words.size = Vector2(_card.size.x - 30, maxf(60, h * 0.42 - 78))
 	_next.position = _card.position + Vector2(14, h - 72)
 	_next.size = Vector2(_card.size.x * 0.55, 52)
 	_close.position = _card.position + Vector2(_card.size.x * 0.62, h - 72)
 	_close.size = Vector2(_card.size.x * 0.38 - 14, 52)
+	if _words.text != "":
+		_say(_words.text)
 	_sky.queue_redraw()
+
+
+## Long lines step down in size until they fit the space above the buttons.
+func _say(text: String) -> void:
+	_words.text = text
+	var font: Font = _words.get_theme_font(&"font")
+	for px: int in [25, 22, 19, 16]:
+		_words.add_theme_font_size_override(&"font_size", px)
+		if font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _words.size.x, px).y <= _words.size.y:
+			return
 
 
 func _start() -> void:
 	game = StarPictures.new(_deck[_index], GameState.world_seed, _day)
 	_title.text = "Picture %d of %d" % [_index + 1, _deck.size()]
-	_words.text = "Join the stars along the outline. Start anywhere.\n%s  Choose" % Controls.short_prompt(&"ui_accept")
+	_say("Join the stars along the outline. Start anywhere.\n%s  Choose" % Controls.short_prompt(&"ui_accept"))
+	_unsaved = false
 	_wrong = -1
 	_fade = 0
 	_next.hide()
@@ -132,18 +146,26 @@ func _pick() -> void:
 	if _next.visible:
 		_advance()
 		return
+	if _unsaved:
+		_save()
+		return
 	_wrong = -1
 	if not game.choose(cursor) and cursor not in game.chosen:
 		_wrong = cursor
 		_spark = 0 if GameSettings.reduced_effects() else 1
-		_words.text = "Try another star. Your lines are safe."
+		_say("Try another star. Your lines are safe.")
 	else:
-		_words.text = "%d of %d stars joined" % [game.chosen.size(), game.edges.size()]
+		var text: String = "%d of %d stars joined" % [game.chosen.size(), game.edges.size()]
 		if game.chosen.size() == 1:
-			_words.text += "\nJoin either neighbour."
+			text += "\nJoin either neighbour."
+		_say(text)
 	_sky.queue_redraw()
-	if game.chosen.size() != game.edges.size():
-		return
+	if game.chosen.size() == game.edges.size():
+		_save()
+
+
+## The host keeps the record. A refusal leaves the picture unfinished, so it can be sent again.
+func _save() -> void:
 	_busy = true
 	var reply: String = ""
 	if game.row.id not in StarPictures.done(GameState, GameState.local_player_id):
@@ -151,8 +173,14 @@ func _pick() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
+	if reply != "":
+		_unsaved = true
+		_say("Not saved: %s\nPress %s to try again, or Close." % [reply, Controls.short_prompt(&"ui_accept")])
+		_sky.queue_redraw()
+		return
+	_unsaved = false
 	_title.text = game.row.title
-	_words.text = game.row.line if reply == "" else reply
+	_say(game.row.line)
 	_fade = 1 if GameSettings.reduced_effects() else 0
 	_next.show()
 	_sky.queue_redraw()
@@ -160,30 +188,40 @@ func _pick() -> void:
 
 func _click(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not _next.visible:
+		var near: int = -1
+		var best: float = _radius * 0.098
 		for i: int in game.stars.size():
-			if event.position.distance_to(_centre + game.stars[i] * _radius / 10) < _radius * 0.098:
-				cursor = i
-				_pick()
-				return
+			var gap: float = event.position.distance_to(_centre + game.stars[i] * _radius / 10)
+			if gap < best:
+				best = gap
+				near = i
+		if near >= 0:
+			cursor = near
+			_pick()
 
 
+## Only what this screen uses: its six actions and the left stick. The rest goes on to the game.
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse:
+	if event is InputEventJoypadMotion:
+		var motion: InputEventJoypadMotion = event
+		if motion.axis != JOY_AXIS_LEFT_X and motion.axis != JOY_AXIS_LEFT_Y:
+			return
+		var held: int = _pushed.get(motion.axis, 0)
+		if absf(motion.axis_value) < DialUI.STICK_REST:
+			_pushed[motion.axis] = 0
+		if absf(motion.axis_value) < DialUI.STICK_PUSH or held == signf(motion.axis_value):
+			return
+		_pushed[motion.axis] = int(signf(motion.axis_value))
+	var actions: Array[StringName] = [&"ui_left", &"ui_right", &"ui_up", &"ui_down"]
+	if not [&"ui_cancel", &"ui_accept"].any(func(action: StringName) -> bool: return event.is_action_pressed(action)) \
+			and not actions.any(func(action: StringName) -> bool: return event.is_action_pressed(action)):
 		return
 	get_viewport().set_input_as_handled()
-	if event is InputEventJoypadMotion:
-		var held: int = _pushed.get(event.axis, 0)
-		if absf(event.axis_value) < DialUI.STICK_REST:
-			_pushed[event.axis] = 0
-		if absf(event.axis_value) < DialUI.STICK_PUSH or held == signf(event.axis_value):
-			return
-		_pushed[event.axis] = int(signf(event.axis_value))
 	if event.is_action_pressed(&"ui_cancel"):
 		queue_free()
 	elif event.is_action_pressed(&"ui_accept"):
 		_pick()
 	else:
-		var actions: Array[StringName] = [&"ui_left", &"ui_right", &"ui_up", &"ui_down"]
 		for i: int in actions.size():
 			if event.is_action_pressed(actions[i]):
 				cursor = game.moves[cursor][i]
@@ -213,11 +251,12 @@ func _draw() -> void:
 		var a: Vector2 = game.stars[edge.x]
 		var b: Vector2 = game.stars[edge.y]
 		_sky.draw_line(guide + a * small, guide + b * small, PAPER, 3, true)
-		_star(guide + a * small, 7, GOLD)
 		if edge.x in game.chosen and edge.y in game.chosen:
 			_sky.draw_line(_centre + a * scale, _centre + b * scale, Color(GOLD, 0.16), 10, true)
 			var middle: Vector2 = (a + b) * 0.5 + (b - a).orthogonal() * 0.012
 			_sky.draw_polyline(PackedVector2Array([_centre + a * scale, _centre + middle * scale, _centre + b * scale]), GOLD, 3, true)
+	for point: Vector2 in game.stars.slice(0, game.edges.size()):
+		_star(guide + point * small, 7, GOLD)
 	if _fade > 0:
 		var outline := PackedVector2Array()
 		for i: int in game.edges.size():

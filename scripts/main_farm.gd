@@ -973,7 +973,11 @@ func verb_target() -> Dictionary:
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
 		# and it must not keep anyone from a person, the pool or a prop.
 		var beside_vs_find: Dictionary = {} if beside.is_empty() or _rover_nearer_than(_away_m(beside), true) else beside
-		if not find.is_empty() and not find_full and [nearest, sale, beside_vs_find].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
+		var scope: Dictionary = {}
+		if StarPictures.near(GameState, GameState.local_player_id):
+			scope = {"at": ClaimPatch.ground(MapFillNear.usable_telescope(GameState.world_seed)) + Vector3.UP,
+				"verb": "Look at the stars", "action": &"interact", "eyepiece": true}
+		if not find.is_empty() and not find_full and [nearest, sale, beside_vs_find, scope].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
 			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
 			var visit: Dictionary = _meetings.target() if _meetings != null else {}
 			return visit if not visit.is_empty() and _nearer_to_me(visit["at"], find["at"]) else find
@@ -1002,9 +1006,10 @@ func verb_target() -> Dictionary:
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
-		if last.is_empty() and find.is_empty() and StarPictures.near(GameState, GameState.local_player_id):
-			return {"at": ClaimPatch.ground(MapFillNear.telescope(GameState.world_seed)) + Vector3.UP,
-				"verb": "Look at the stars", "action": &"interact", "eyepiece": true}
+		if last.is_empty() and not scope.is_empty():
+			# A find in a full pack, or one lying farther off than the telescope, does not hide it.
+			if find.is_empty() or find_full or _away_m(scope) < _away_m(find):
+				return scope
 		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()

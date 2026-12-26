@@ -231,7 +231,7 @@ func test_outlines_moves_and_chalk() -> String:
 	var slate: ArrayMesh = StarBoard.drawing(found)
 	var triangles: int = slate.get_faces().size() / 3
 	print("Full slate: %d triangles" % triangles)
-	return "" if found.size() == 12 and slate.get_surface_count() == 1 and triangles <= 2500 and slate.get_faces().size() > StarBoard.drawing([]).get_faces().size() else "Missing or expensive chalk."
+	return "" if found.size() == 12 and slate.get_surface_count() == 2 and StarBoard.drawing([]).get_surface_count() == 1 and triangles <= 2500 and slate.get_faces().size() > StarBoard.drawing([]).get_faces().size() else "Missing or expensive chalk."
 
 
 # Fast headless frames can both land before the walker moves in physics.
@@ -280,6 +280,19 @@ func test_real_prompt_and_interruptions() -> String:
 	MapFillNear._bench = at
 	GameState.quest_state.erase(StarCase.QUEST_ID)
 	GameState.second_state.erase(StarCase.KEY)
+	# A find in a full pack, or one lying farther off, does not hide the telescope's prompt.
+	GameClock.elapsed_days = Case._night(GameState, false)
+	await _stand(world, at)
+	var stone: int = GameState.stone
+	for full: bool in [true, false]:
+		GameState.stone = StonePieces.MAX_STONE if full else 0
+		farm._forage.left.assign([{"id": "probe", "kind": "stone", "at": at + (Vector2.UP * 0.3 if full else Vector2.RIGHT * 2.9)}])
+		farm._forage._last_at = Vector2.INF
+		if world._verb(farm) != "Look at the stars":
+			errors += "find hides scope full=%s " % full
+	GameState.stone = stone
+	farm._forage.left.clear()
+	farm._forage._last_at = Vector2.INF
 	for why: String in ["day", "dust", "dawn", "storm", "moved", "load", "cancel", "disconnect"]:
 		GameClock.elapsed_days = Case._night(GameState, why == "dust", 12.0 if why == "day" else 22.0)
 		await _stand(world, at)
@@ -346,6 +359,17 @@ func _finish_in_small_window(world: RefCounted) -> String:
 	screen._click(click)
 	if screen._wrong < 0 or screen._spark != 0:
 		errors += "reduced miss "
+	var before: int = screen.cursor
+	var other_key: InputEventKey = world._press(KEY_F)
+	var release: InputEventKey = world._press(KEY_SPACE)
+	release.pressed = false
+	var right_stick := InputEventJoypadMotion.new()
+	right_stick.axis = JOY_AXIS_RIGHT_X
+	right_stick.axis_value = 0.9
+	for event: InputEvent in [other_key, release, right_stick]:
+		screen._input(event)
+	if screen.get_viewport().is_input_handled() or screen.cursor != before or not screen.game.chosen.is_empty():
+		errors += "swallowed "
 	for i: int in screen.game.edges.size():
 		screen.cursor = i
 		screen._input(world._press(KEY_SPACE))
@@ -355,6 +379,184 @@ func _finish_in_small_window(world: RefCounted) -> String:
 	for item: Control in [screen._title, screen._words, screen._close, screen._next]:
 		if not screen._card.encloses(item.get_rect()) or item.size != item.size.max(item.get_combined_minimum_size()):
 			errors += "clipped " + str(item.name)
+	screen.set_process(false)
+	errors += await _refused_reply(world, viewport)
 	viewport.free()
 	GameSettings.set_reduced_effects(reduced)
 	return errors
+
+
+## Away from the telescope the host says no: the picture stays unfinished, the words fit, and a retry works.
+func _refused_reply(world: RefCounted, viewport: Viewport) -> String:
+	var errors: String = ""
+	var at: Vector2 = MapFillNear.telescope(GameState.world_seed)
+	await _stand(world, at)
+	var screen := StarPicturesUI.new()
+	viewport.add_child(screen)
+	await world._frames()
+	# The screen would close itself on the walk, so hold it still while the host's view changes.
+	screen.set_process(false)
+	await _stand(world, Vector2.ZERO)
+	var id: String = screen.game.row.id
+	for i: int in screen.game.edges.size():
+		screen.cursor = i
+		screen._input(world._press(KEY_SPACE))
+	await world._frames()
+	if screen._next.visible or not screen._unsaved or id in GameState.star_board or screen._fade != 0 \
+			or not screen._words.text.begins_with("Not saved") or screen._title.text == screen.game.row.title:
+		errors += "refusal shown as done "
+	for item: Control in [screen._words, screen._close]:
+		if not screen._card.encloses(item.get_rect()) or item.size != item.size.max(item.get_combined_minimum_size()):
+			errors += "refusal clipped "
+	var font: Font = screen._words.get_theme_font(&"font")
+	var wide: float = font.get_multiline_string_size(screen._words.text, HORIZONTAL_ALIGNMENT_LEFT, screen._words.size.x, screen._words.get_theme_font_size(&"font_size")).y
+	if wide > screen._words.size.y:
+		errors += "refusal too tall "
+	await _stand(world, at)
+	screen._input(world._press(KEY_SPACE))
+	await world._frames()
+	if not screen._next.visible or screen._unsaved or id not in GameState.star_board:
+		errors += "no retry "
+	screen.free()  # Now, so the newest screen puts input back before the first one does.
+	return errors
+
+
+func test_ink_stays_inside_the_outline() -> String:
+	var bad: Array[String] = []
+	for row: Dictionary in StarPictures.pictures():
+		var poly := PackedVector2Array()
+		for p: Array in row.stars:
+			poly.append(Vector2(p[0], p[1]))
+		for stroke: Array in row.ink:
+			for i: int in stroke.size() - 1:
+				var from := Vector2(stroke[i][0], stroke[i][1])
+				var to := Vector2(stroke[i + 1][0], stroke[i + 1][1])
+				for step: int in 9:
+					var at: Vector2 = from.lerp(to, step / 8.0)
+					if not Geometry2D.is_point_in_polygon(at, poly) and _edge_gap(at, poly) > 0.05:
+						bad.append(row.id)
+	return "" if bad.is_empty() else "Ink leaves the outline: %s" % [bad]
+
+
+func _edge_gap(at: Vector2, poly: PackedVector2Array) -> float:
+	var gap: float = INF
+	for i: int in poly.size():
+		gap = minf(gap, Geometry2D.get_closest_point_to_segment(at, poly[i], poly[(i + 1) % poly.size()]).distance_to(at))
+	return gap
+
+
+func test_decoys_stay_clear() -> String:
+	for row: Dictionary in StarPictures.pictures():
+		for day: int in 30:
+			var game := StarPictures.new(row.id, 74, day)
+			var n: int = game.edges.size()
+			if game.stars.size() != n + 14:
+				return "Wrong decoy count for %s on day %d" % [row.id, day]
+			var poly := PackedVector2Array(game.stars.slice(0, n))
+			for i: int in range(n, game.stars.size()):
+				if game.stars[i].length() > 8.61 or _edge_gap(game.stars[i], poly) < 1.49:
+					return "Decoy too close to the edge or bezel in " + row.id
+			var again := StarPictures.new(row.id, 74, day)
+			if again.stars != game.stars:
+				return "Not the same for every player."
+	return ""
+
+
+func test_rescue_search_runs_once() -> String:
+	var saved: Dictionary = SaveGame.snapshot()
+	var errors: String = ""
+	for world_seed: int in range(1, 13):
+		GameState.set_world_seed(world_seed)
+		MapFillNear.reset()
+		var runs: int = MapFillNear.rescue_runs
+		for _i: int in 3:
+			MapFillNear.layout(world_seed)
+			MapFillNear.telescope(world_seed)
+			StarBoard.site(world_seed)
+			MapFillNear.usable_telescope(world_seed)
+		if MapFillNear.rescue_runs - runs > 1:
+			errors += "repeat on %d " % world_seed
+	SaveGame.restore(saved)
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	MapFillNear.reset()
+	return errors
+
+
+func test_digging_under_the_camp_hides_it() -> String:
+	return Case.new()._with_farm(func(farm: Node, walkers: Node) -> String:
+		var world_seed: int = farm.world_seed
+		var at: Vector2 = MapFillNear.telescope(world_seed)
+		Case.new()._walk(walkers, at)
+		if not StarPictures.near(farm, HOST):
+			return "Not at the telescope."
+		var board: Vector2 = StarBoard.site(world_seed)
+		farm.dug[Terrain.cell_at(at)] = 1
+		if StarPictures.near(farm, HOST) or StarPictures.report(farm, HOST, StarPictures.tonight(world_seed)[0]) == "" \
+				or MapFillNear.usable_telescope(world_seed, farm).is_finite() or not MapFillNear.covered(board, 0.05, farm) == farm.dug.has(Terrain.cell_at(board)):
+			return "A dug-over telescope still works."
+		farm.dug.clear()
+		farm.stone_pieces[Terrain.cell_at(at)] = 1
+		var stone: bool = MapFillNear.usable_telescope(world_seed, farm).is_finite()
+		farm.stone_pieces.clear()
+		return "A stone-covered telescope still works." if stone else "", false)
+
+
+func test_problem_takes_any_type() -> String:
+	var wrong: Array = [null, 5, "x", [], {}, [1], {"day": "x", "done": 5}, 2.5, true]
+	for key: String in ["star_night", "guest_ids", "star_board", "star_finds"]:
+		for bad: Variant in wrong:
+			var text: String = StarPictures.problem({key: bad})
+			if bad is Dictionary and (bad.is_empty() or key == "guest_ids") or key == "star_board" and bad is Array and bad.is_empty():
+				continue
+			if text == "":
+				return "Accepted %s as %s." % [key, bad]
+	return "" if StarPictures.problem({}) == "" else "Rejected an empty book."
+
+
+func test_notebook_hint_after_dawn() -> String:
+	return Case.new()._with_farm(func(farm: Node, walkers: Node) -> String:
+		var errors: String = ""
+		for hour: float in [StarCase.dawn_hour() + 0.01, 5.5, 6.5, 12.0, 22.0]:
+			GameClock.elapsed_days = Case._night(farm, false, hour)
+			for section: Dictionary in Notebook.sections(Notebook.COLONY, farm, HOST):
+				for row: Dictionary in section.rows:
+					if str(row.get("text", "")).contains("Star camp") and (str(row.text).contains("day 0") or str(row.text).contains("day -")):
+						errors += "bad day at %s " % hour
+		GameClock.elapsed_days = Case._night(farm, false, StarCase.dawn_hour() + 0.01)
+		var day: int = GameClock.get_day_index()
+		var hints: String = str(Notebook.sections(Notebook.COLONY, farm, HOST).back().rows)
+		if not hints.contains("day %d" % day) and hints.contains("day %d" % (day + 1)) == false:
+			errors += "no next night "
+		return errors, false)
+
+
+func test_forgetting_a_guest_forgets_their_stars() -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm.guest_ids = {"hash": "player_2"}
+	farm.star_finds = {"player_2": ["kettle"], HOST: ["boot"]}
+	farm.star_night = {"day": 3, "done": {"player_2": ["kettle"], HOST: ["boot"]}}
+	farm._forget_a_guest([HOST])
+	var ok: bool = not farm.star_finds.has("player_2") and not farm.star_night.done.has("player_2") and farm.star_finds.has(HOST)
+	farm.free()
+	return "" if ok else "A gone guest still holds chalk or credit."
+
+
+func test_the_board_is_not_a_second_telescope() -> String:
+	var saved: Dictionary = SaveGame.snapshot()
+	var board := StarBoard.new()
+	GameState.set_world_seed(453)
+	MapFillNear.reset()
+	(Engine.get_main_loop() as SceneTree).root.add_child(board)
+	var shown: bool = board.visible
+	var at: Vector2 = MapFillNear.telescope(453)
+	GameState.dug[Terrain.cell_at(at)] = 1
+	GameState.terrain_changed.emit()
+	var hidden: bool = not board.visible
+	GameState.dug.erase(Terrain.cell_at(at))
+	GameState.terrain_changed.emit()
+	var back: bool = board.visible
+	board.free()
+	SaveGame.restore(saved)
+	MapFillNear.reset()
+	return "" if shown and hidden and back else "The slate does not follow the telescope (%s %s %s)" % [shown, hidden, back]
