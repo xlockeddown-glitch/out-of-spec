@@ -351,6 +351,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_quill_ship)
 	_star_scope = StarScope.build()  # slice 453: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_star_scope)
+	$WorldView/WorldViewport/World.add_child(StarBoard.new())
 	_ping_world = PingWorld.build()  # slice 455: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_ping_world)
 	_liar_world = LiarWorld.build()  # slice 456: the board that stays, by the road taken

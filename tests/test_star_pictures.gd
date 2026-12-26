@@ -12,6 +12,9 @@ func test_camp_is_drawn_and_reachable() -> String:
 		if not at.is_finite() or not pieces.any(func(p: Dictionary) -> bool:
 				return p.at == at and p.kind == &"cute_fill_bench_telescope" and String(p.place).begins_with("stars_")):
 			return "No telescope on seed %d" % world_seed
+		var board: Vector2 = StarBoard.site(world_seed)
+		if not board.is_finite() or board.distance_to(at) > 6.2:
+			return "No board on seed %d" % world_seed
 		context.targets = {"bench": at}
 		if not LayoutSweep.lane_result(world_seed, context).unreachable.is_empty() or Terrain.is_near_water(Terrain.cell_at(at)):
 			return "No way to the telescope on seed %d" % world_seed
@@ -166,3 +169,44 @@ func test_guest_and_host_together_then_late_join() -> String:
 				if state.star_board != [id] or state.skill_xp("navigation", player) != 4 or StarPictures.done(state, player) != [id] or state.star_finds.get(player) != [id]:
 					return "Missing credit or chalk."
 		return "")
+
+
+func test_outlines_moves_and_chalk() -> String:
+	var found: Array[String] = []
+	for row: Dictionary in StarPictures.pictures():
+		found.append(row.id)
+		for day: int in 4:
+			var game := StarPictures.new(row.id, 74, day)
+			var n: int = game.edges.size()
+			if n < 4 or n > 8 or game.stars.size() <= n:
+				return "Wrong size " + row.id
+			for i: int in n:
+				if game.edges[i] != Vector2i(i, (i + 1) % n):
+					return "Broken path " + row.id
+			for i: int in game.stars.size():
+				if game.stars[i].length() > 9:
+					return "Outside lens."
+				for j: int in i:
+					if game.stars[i].distance_to(game.stars[j]) < 1.99:
+						return "Overlapping choices."
+				var seen: Array[int] = [i]
+				for cursor: int in game.stars.size():
+					if cursor == seen.size():
+						return "Trapped on %s" % row.id
+					var here: int = seen[cursor]
+					for k: int in 4:
+						var next: int = game.moves[here][k]
+						if here != next and (game.stars[next] - game.stars[here]).dot(StarPictures.DIRECTIONS[k]) <= 0:
+							return "Backwards move."
+						if next not in seen:
+							seen.append(next)
+			for i: int in n:
+				if not game.choose(posmod(day + i * (1 if day % 2 else -1), n)):
+					return "Could not trace " + row.id
+				var kept: Array[int] = game.chosen.duplicate()
+				if game.choose(n) or game.chosen != kept:
+					return "A wrong star lost a line."
+	var slate: ArrayMesh = StarBoard.drawing(found)
+	var triangles: int = slate.get_faces().size() / 3
+	print("Full slate: %d triangles" % triangles)
+	return "" if found.size() == 12 and slate.get_surface_count() == 1 and triangles <= 2500 and slate.get_faces().size() > StarBoard.drawing([]).get_faces().size() else "Missing or expensive chalk."

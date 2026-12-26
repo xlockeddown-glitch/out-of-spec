@@ -115,3 +115,72 @@ static func problem(data: Dictionary) -> String:
 
 static func current(ids: Array) -> Array:
 	return ids.filter(func(id: String) -> bool: return not picture(id).is_empty())
+
+
+# The outline is a closed path. Either end of the part already traced can grow.
+var row: Dictionary
+var turn: float
+var stars: Array[Vector2] = []
+var edges: Array[Vector2i] = []
+var chosen: Array[int] = []
+var moves: Array[Array] = []
+const DIRECTIONS: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+
+
+func _init(id: String, world_seed: int, day: int) -> void:
+	row = picture(id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([world_seed, day, id])
+	turn = rng.randf_range(-1.15, 1.15)
+	for point: Array in row.stars:
+		stars.append(Vector2(point[0], point[1]).rotated(turn))
+	for i: int in stars.size():
+		edges.append(Vector2i(i, 0 if i + 1 == stars.size() else i + 1))
+	for attempt: int in 120:
+		var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 8.9
+		if stars.all(func(p: Vector2) -> bool: return at.distance_to(p) >= 2.0):
+			stars.append(at)
+		if stars.size() == edges.size() + 14:
+			break
+	_navigation()
+
+
+func choose(index: int) -> bool:
+	if index < 0 or index >= edges.size() or index in chosen:
+		return false
+	if chosen.is_empty() or index - 1 in chosen or index + 1 in chosen \
+			or (index == 0 and edges.size() - 1 in chosen) or (index == edges.size() - 1 and 0 in chosen):
+		chosen.append(index)
+		return true
+	return false
+
+
+func _navigation() -> void:
+	for i: int in stars.size():
+		var neighbours: Array[int] = []
+		for direction: Vector2 in DIRECTIONS:
+			var best: float = INF
+			var target: int = i
+			for j: int in stars.size():
+				var offset: Vector2 = stars[j] - stars[i]
+				var forward: float = direction.dot(offset)
+				if forward > 0 and offset.length_squared() / forward < best:
+					best = offset.length_squared() / forward
+					target = j
+			neighbours.append(target)
+		moves.append(neighbours)
+	# A crowded cluster can hide a star in every direction. Keep vertical steps
+	# nearest, but link horizontal steps in x order if the graph has any traps.
+	for start: int in stars.size():
+		var reached: Array[int] = [start]
+		for cursor: int in stars.size():
+			if cursor == reached.size():
+				var order: Array = range(stars.size())
+				order.sort_custom(func(a: int, b: int) -> bool: return stars[a].x < stars[b].x)
+				for k: int in order.size() - 1:
+					moves[order[k]][1] = order[k + 1]
+					moves[order[k + 1]][0] = order[k]
+				return
+			for next: int in moves[reached[cursor]]:
+				if next not in reached:
+					reached.append(next)
