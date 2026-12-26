@@ -87,6 +87,7 @@ const DATA_FILES: Dictionary = {
 	&"form_c1": "res://data/form_c1.json",
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
+	&"daily_dials": "res://data/daily_dials.json",
 	&"quiet_house": "res://data/quiet_house.json",
 	&"beds": "res://data/beds.json",
 	&"ring": "res://data/ring.json",
@@ -100,6 +101,7 @@ const DATA_FILES: Dictionary = {
 	&"animals": "res://data/animals.json",
 	&"farm_stops": "res://data/farm_stops.json",
 	&"npc_rounds": "res://data/npc_rounds.json",
+	&"town_rounds": "res://data/town_rounds.json",
 	&"fish": "res://data/fish.json",
 	&"substrates": "res://data/substrates.json",
 	&"pairing": "res://data/pairing.json",
@@ -125,6 +127,7 @@ const DATA_FILES: Dictionary = {
 ## Table -> { section -> required fields (besides "id") }.
 ## Records missing a required field are skipped with a warning.
 const RECORD_SECTIONS: Dictionary = {
+	&"daily_dials": {"dials": ["id", "place", "prompt", "title", "unit", "low", "high", "mark", "middle", "spread", "words"]},
 	&"pets": { "species": ["name", "speech"] },
 	# Alien morphs carry nulls for values the art bible hasn't defined yet, so
 	# numeric fields are checked where they are used, not here.

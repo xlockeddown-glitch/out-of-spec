@@ -173,8 +173,8 @@ func test_notebook_remembers_a_friend() -> String:
 			farm.meet_animal(m.id, 1, "player_2")
 		GameClock.elapsed_days += 1.0
 		var known := Notebook._animals(farm).slice(3)
-		if hidden.size() != 14 or known.size() != 14:
-			return "Fourteen rows should follow the feeding groups."
+		if hidden.size() != 20 or known.size() != 20:
+			return "Twenty rows should follow the feeding groups."
 		for i: int in 7:
 			var hint: String = "Take a walk close to home." if i < 2 else ("Go out after dark." if i >= 5 else "Far out, where the fields end.")
 			var words: Dictionary = DataManager.get_value(&"animals", "meetings/" + Meetings.KINDS.keys()[i])
@@ -575,6 +575,18 @@ func _circled(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 	var before: Array[Vector2] = []
 	var problem := ""
 	var swept := 0.0
+	# Draw three times between physics ticks.
+	m.sway = 0.0
+	for frame: int in 60:
+		if frame % 3 == 0:
+			farm._rover.global_position = ForageView._ground(home + Vector2(7.8 - frame * 0.025, 0))
+		view._pose(m, far, cars, 1.0 / 180)
+	if m.sway < 0.99:
+		problem = "The hop vanished between physics ticks."
+	for frame: int in 60:
+		view._pose(m, far, cars, 1.0 / 180)
+	if m.sway > 0.01:
+		problem = "Still hopping beside a parked car."
 	for step: int in 3000:
 		GameClock.elapsed_days += 0.05 / 1440.0
 		# In to 5.7 m, parked, round at 6 m/s, then slowly off.

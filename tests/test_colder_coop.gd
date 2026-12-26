@@ -29,6 +29,46 @@ func _play(farm: Node, guest: Node, nook: int, host: bool) -> String:
 		return "Today’s hiding place differs."
 	return "" if Q.second(copy) == nook else "Different nook after sync."
 
+func test_both_find_the_last_nook() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		Case.offer(farm, 3)
+		farm.side_state[Q.ID].merge({"stage": "bolted", "found": 127}, true)
+		for end: Node in [net._host_end, guest]:
+			Case.stand(farm, net._id(end), "3")
+		var xp: int = farm.lab_xp
+		var pending: Array = net._send(guest, &"side_answer", [Q.ID, 3.0])
+		var first: Dictionary = farm.side_answer(Q.ID, 3.0)
+		if not net._both(func() -> bool: return not pending.is_empty()):
+			return "Lost a finder's reply."
+		var late: Dictionary = pending[0]
+		if not first.ok or late.ok or late.line != Q.line("together") or farm.lab_xp != xp + 80:
+			return "Two finders got %s and %s." % [first, late]
+		return "")
+
+## A friend's right answer on the factor round or the first nook round: the other's late answer,
+## right or wrong, is told a friend did it, and nothing is spent or learned from the wrong one.
+func test_late_answers_on_the_early_rounds() -> String:
+	for leg: Array in [["agreed", 3, "A", 2.0, 2.0, 7.0], ["halved", 31, "1", 1.0, 1.0, 4.0]]:
+		for late_value: float in [leg[4], leg[5]]:
+			var why: String = net._play(func(farm: Node, guest: Node) -> String:
+				Case.offer(farm, 3)
+				farm.side_state[Q.ID].merge({"stage": leg[0], "found": leg[1]}, true)
+				for end: Node in [net._host_end, guest]:
+					Case.stand(farm, net._id(end), leg[2])
+				var xp: int = farm.lab_xp
+				var pending: Array = net._send(guest, &"side_answer", [Q.ID, late_value])
+				var first: Dictionary = farm.side_answer(Q.ID, leg[3])
+				var days: float = GameClock.elapsed_days
+				if not net._both(func() -> bool: return not pending.is_empty()):
+					return "Lost a late reply at %s." % leg[0]
+				var late: Dictionary = pending[0]
+				if not first.ok or late.ok or late.line != Q.line("together") or GameClock.elapsed_days != days or farm.lab_xp != xp:
+					return "Late %s at %s got %s after %s." % [late_value, leg[0], late, first]
+				return "")
+			if why != "":
+				return why
+	return ""
+
 func test_shared_rings_and_same_second() -> String:
 	return net._play(func(farm: Node, guest: Node) -> String:
 		Case.offer(farm, 3)

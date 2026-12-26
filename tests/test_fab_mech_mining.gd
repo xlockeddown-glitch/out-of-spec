@@ -117,6 +117,7 @@ func test_each_training_band_has_distinct_playable_sources() -> String:
 		MineCrawl.ID: {}, LavaCrawl.ID: {}, IceCrawl.ID: {}, OlympusCrawl.ID: {},
 		VallesCrawl.ID: {"solved": ["winch", "ladder"]},
 		AquiferCrawl.ID: {"levers": ["sluice_lever"], "solved": ["drain", "locker"]},
+		SingingCave.ID: {}, LowerGallery.ID: {}, DeepLockers.ID: {},
 		PolarCrawl.ID: {"solved": ["d_frost"], "breakers": ["generator"]},
 	}
 	for area_id: String in routes:

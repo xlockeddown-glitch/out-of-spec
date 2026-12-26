@@ -45,7 +45,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 216
+const PROTOCOL: int = 217
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -64,7 +64,7 @@ const SPARE_CONNECTIONS: int = 4
 const MAX_GUEST_BYTES: int = 2048
 ## A hello is bigger: it brings the guest's record (CoopProfile.record()), which
 ## is never more than CoopProfile.MAX_RECORD_BYTES, so it always fits [PLACEHOLDER].
-const MAX_HELLO_BYTES: int = 65536
+const MAX_HELLO_BYTES: int = 98304
 const MAX_HOST_BYTES: int = 4 * 1024 * 1024
 const MAX_ARGUMENTS: int = 8
 const MAX_TEXT: int = 64

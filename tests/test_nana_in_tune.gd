@@ -258,6 +258,22 @@ func _close_and_reopen(room: LowerGalleryRoom) -> String:
 			tubes._process(1.3)
 			if tubes.voice.playing:
 				why = "The next pair began with the card closed at " + stage
+			# The host sends the poured water after this guest has left the card.
+			row.found = 1 << Q.STAGES.find(stage)
+			GameState.side_changed.emit()
+			if not tubes.wet or tubes.voice.playing or tubes.threads.visible:
+				why = "A late reply sounded a closed pair at " + stage
+			# Someone who never opened the card still hears a friend's pour.
+			var onlooker := Tubes.new()
+			room.add_child(onlooker)
+			row.found = 0
+			GameState.side_changed.emit()
+			onlooker.voice.stop()
+			row.found = 1 << Q.STAGES.find(stage)
+			GameState.side_changed.emit()
+			if not onlooker.wet or not onlooker.voice.playing:
+				why = "A friend's pour was silent for a card never opened at " + stage
+			onlooker.free()
 		tubes.free()
 	row.merge(held, true)
 	room.use("tubes")
@@ -274,6 +290,8 @@ func _evenings(room: LowerGalleryRoom) -> String:
 		if tubes.index != (i + 2 if i < 15 else -1):
 			return "Short or long tune."
 	Tubes.evening = []
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 19)
+	var before: Dictionary = SaveGame.snapshot()
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 20)
 	tubes._process(0)
 	tubes._process(0.7)
@@ -309,4 +327,13 @@ func _evenings(room: LowerGalleryRoom) -> String:
 		fresh.free()
 		if started != (hour < 21):
 			return "Wrong tune on entry."
-	return ""
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 20)
+	tubes._process(0)
+	if SaveGame.restore(before) != "": return "Could not load the earlier evening."
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 20)
+	var loaded := Tubes.new()
+	room.add_child(loaded)
+	loaded._process(0)
+	var played: bool = loaded.index == 1
+	loaded.free()
+	return "" if played else "Loading before the same evening silenced the tune."

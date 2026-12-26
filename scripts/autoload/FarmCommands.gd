@@ -31,7 +31,7 @@ const ACTIONS: Array[StringName] = [
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
 	&"credential_sponsor", &"credential_lock", &"credential_measure", &"credential_submit", &"credential_retake", &"credential_keep",
-	&"groundfall_step", &"groundfall_answer", &"sticks_step",
+	&"groundfall_step", &"groundfall_answer", &"sticks_step", &"read_dial",
 	&"ring_step", &"ring_answer",
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
 	&"vote_step", &"vote_choose",
@@ -321,6 +321,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):
 			return "You are outside that area."
+		if action == &"walk_mine_node" and Meetings.has_room(area.id):
+			if _farm().place_of(player_id) != ZonePresence.FARM or not Meetings.room_open(_farm(), area.id):
+				return "You are outside that area."
 		var target := WalkAreaXp.aid(area, arguments[1]) if action == &"use_walk_aid" else WalkPuzzles.target(area, action, arguments[1])
 		var walk: WalkAreaState = _farm().walk_area_state(area.id)
 		if target.is_empty():
@@ -365,7 +368,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# The box can be old. It is the test on the bench that must be fresh.
 	if action == &"test_curio":
 		var test_id: String = passed[1].get_slice("@", 0)
-		if passed[1] != "%s@%d" % [test_id, GameClock.get_day_index()]:
+		if test_id.is_empty() or passed[1] != "%s@%d" % [test_id, GameClock.get_day_index()]:
 			return refusal(action, CurioCase.line("fresh"))
 		passed[1] = test_id
 	# Whoever does something is up, but for what can be done from bed.

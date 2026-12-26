@@ -180,6 +180,16 @@ func _run(body: Callable) -> String:
 	Controls.last_device = held[7]
 	return result if result is String else "Card stopped early."
 
+func test_reload_with_the_same_question() -> String:
+	return await _run(func() -> String:
+		FarmCommands.guest = false
+		page._number.text = "42"
+		page._shell.note.text = "Old hint"
+		GameState.farm_loaded.emit()
+		if page._number.text != "" or page._shell.note.text != "":
+			return "An unchanged question kept the old draft or hint."
+		return "")
+
 func test_keyboard() -> String:
 	return await _run(_exercise.bind(false))
 

@@ -358,6 +358,10 @@ static func featured(world_seed: int, day: int) -> String:
 	return find(world_seed, day, index).kind
 
 
+static func featured_open(boasts: Dictionary, day: int, featured_kind: String) -> bool:
+	return featured_kind != "" and boasts.get("featured_day", -1) != day
+
+
 static func announcement(world_seed: int, day: int, bunting: bool = false) -> String:
 	var id: String = featured(world_seed, day)
 	return "" if id == "" else line("bunting" if bunting else "featured") % kind(id).name

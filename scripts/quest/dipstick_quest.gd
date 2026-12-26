@@ -15,6 +15,7 @@ const PATCH := Vector2(-87.2, 81.4)
 const REACH: float = 2.8
 static var _last_farm: int
 static var _last_ms: int
+static var _last_act: String
 
 func stages() -> Array[String]:
 	return STAGES
@@ -61,19 +62,20 @@ static func at_tank(farm: Node, who: String) -> bool:
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no: String = SideCase.words("refused")
-	if not offered(farm): return no
 	var talk: bool = act == "step" and arg == "talk"
+	var row: Dictionary = farm.side_state[ID]
+	var job: String = "read%d" % arg if act == "read" else act
+	var together: bool = job == _last_act and _last_farm == farm.get_instance_id() and row.by != who \
+		and Time.get_ticks_msec() - _last_ms < PatchQuests.TOGETHER_MS
+	if not offered(farm):
+		return PatchQuests.line("together") if together and talk and stage == "given" and at_tank(farm, who) else no
 	if talk and PatchQuests.on_patch(farm, who) and ClaimCase.foot_of(farm, who).distance_to(PATCH) <= REACH and not farm.forage_night():
 		if stage == "": return ""
 		if stage in ["asked", "looked"]: return line("calm")
 	if not at_tank(farm, who): return no
-	var row: Dictionary = farm.side_state[ID]
-	if act == "answer":
-		if arg < 0.0 or arg > TANK_L: return no
-		# A friend's correct answer has already turned the page.
-		if _last_farm == farm.get_instance_id() and row.by != who and Time.get_ticks_msec() - _last_ms < PatchQuests.TOGETHER_MS:
-			return PatchQuests.line("together")
-		if stage == "marked" and (row.found & (HINT - 1)) == HINT - 1: return ""
+	if act == "answer" and (arg < 0.0 or arg > TANK_L): return no
+	if together: return PatchQuests.line("together")
+	if act == "answer" and stage == "marked" and (row.found & (HINT - 1)) == HINT - 1: return ""
 	if talk and stage == "looked": return "" if farm.forage_night() else line("day")
 	if talk and stage == "known": return ""
 	if act == "read":
@@ -81,14 +83,21 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		if stage == "caught" and arg == marks(row) + 2 and arg < MARKS + 2: return ""
 	return no
 
-func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
+static func _remember(farm: Node, job: String) -> void:
+	_last_act = job
+	_last_farm = farm.get_instance_id()
+	_last_ms = Time.get_ticks_msec()
+
+func step(farm: Node, row: Dictionary, _step: String) -> Dictionary:
+	_remember(farm, "step")
 	row.stage = {"": "asked", "looked": "caught", "known": "given"}[row.stage]
 	var said: String = line(row.stage)
 	if row.stage == "caught": said += "\n" + line("eyes") + "\n" + line("empty")
 	if row.stage == "given": said += "\n" + line("roz")
 	return {"row": row, "line": said}
 
-func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
+func read(farm: Node, row: Dictionary, thing: int) -> Dictionary:
+	_remember(farm, "read%d" % thing)
 	var said: String = line("book" if thing == 0 else "dip") if thing < 2 else line("pour", thing - 1)
 	if thing < 2 and (row.found & 3) == 3:
 		row.stage = "looked"
@@ -100,13 +109,12 @@ func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
 
 static func hint(value: float) -> String:
 	var even: float = QUARTER * TANK_L
-	if absf(value - even) <= CAN_L * 0.1: return line("even")
-	if absf(value - (even - roundi(litres(QUARTER)))) <= CAN_L * 0.1: return line("gap")
+	if absf(value - even) <= 1.0: return line("even")
+	if absf(value - (even - roundi(litres(QUARTER)))) <= 1.0: return line("gap")
 	return line("wide")
 
 func judge(farm: Node, _row: Dictionary, value: float) -> Dictionary:
-	_last_farm = farm.get_instance_id()
-	_last_ms = Time.get_ticks_msec()
+	_remember(farm, "answer")
 	if value >= POUR_L * 1.9 and value <= POUR_L * 2:
 		return {"right": true, "stage": "known", "line": line("known") + "\n" + line("half")}
 	return {"right": false, "line": "", "hint": hint(value), "hint_bit": HINT}

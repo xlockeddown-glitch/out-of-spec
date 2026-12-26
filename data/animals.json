@@ -1,7 +1,7 @@
 {
   "_note": "Wild farm animals (docs/design/farm_animals.md). Numbers marked [PLACEHOLDER]: group_size (hens 4, goats 3, rabbits 3), model_scale (rabbit scaled to 0.06 so it reads smaller than the hen at 0.1), gift_price (12, 30, 40 CR), trust rules (max 5, +1 per fed day, -1 after 3 unfed days, approach 1, gifts 2, gift_cap_days 3, finds 4 at 1 in 5 days), find_reward (1 crystal_ore), and survey weights (hen 1.8 kg, goat 35 kg, rabbit 2.4 kg, ±10 % spread, 1 accepted weighing per farm per day).",
   "meetings": {
-    "_note": "[PLACEHOLDER] Taming rewards and the level 1 training descriptions in skills.json.",
+    "_note": "[PLACEHOLDER] The room notebook hint, Taming rewards and the level 1 training descriptions in skills.json.",
     "moved": "It has moved on.",
     "closer": "Walk a little closer.",
     "met": "You've already stopped here today.",
@@ -37,7 +37,20 @@
     "olympus_hen": {"name": "Hen in the dark", "verb": "Say hello", "lines": [
       "You say hello. The cave says hello. The hen says nothing at all.", "It clucks once and listens to it come back. It seems pleased.", "It's a long way up for a hen. It doesn't want to talk about it."]},
     "polar_rabbit": {"name": "Rabbit in the snow", "verb": "Look for it", "lines": [
-      "You look for it. It was looking at you the whole time.", "Two ears in the snow. Then a nose.", "It sits very still, and thinks you can't see it."]}
+      "You look for it. It was looking at you the whole time.", "Two ears in the snow. Then a nose.", "It sits very still, and thinks you can't see it."]},
+    "room": "Somewhere through a door.",
+    "song_rabbit": {"name": "Rabbit with its ears up", "verb": "Listen too", "lines": [
+      "It has its ears up. The cave hums a low note. The rabbit hums nothing back.", "One ear turns to the high note, one to the low. You only have the one direction.", "The song stops for a moment. The rabbit waits. So do you."]},
+    "gallery_goat": {"name": "Goat in the gallery", "verb": "Say hello, softly", "lines": [
+      "You say hello. The gallery says hello. The goat looks at the gallery.", "It bleats once and listens to five other goats.", "It has found the quietest corner and is chewing in it."]},
+    "garden_hen": {"name": "Hen in the winter garden", "verb": "Help it look", "lines": [
+      "It is looking for something under the leaves. You look too. It's leaves.", "It has made a small hollow in the warm soil and is very pleased with it.", "The hen checks each bed in turn. All present."]},
+    "locker_hen": {"name": "Hen on the shelf", "verb": "Ask for a parcel", "lines": [
+      "It has no parcel for you. It checked by sitting on them.", "It's on a shelf marked FRAGILE. It looks sturdy.", "You ask. It thinks about it. Not today."]},
+    "barrel_goat": {"name": "Goat by the barrels", "verb": "Keep it company", "lines": [
+      "It leans on a barrel. The barrel doesn't mind.", "It has smelled every barrel and has a favorite. It won't say which.", "You sit down together. Something drips, slowly, on purpose."]},
+    "snow_rabbits": {"name": "Rabbits in the snow", "verb": "Stand very still", "lines": [
+      "You stand very still. So do they. They're better at it.", "Two rabbits, white on white. You count them again to be sure.", "One of them thumps. It's a small sound, and the snow keeps it."]}
   },
   "trust": {
     "max": 5,

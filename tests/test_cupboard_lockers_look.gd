@@ -160,6 +160,14 @@ func test_finished_meshes_and_walkways() -> String:
 	return ""
 
 
+func test_rim_when_the_plate_is_up() -> String:
+	var saved: Dictionary = GameState.side_state[HillQuests.ID]
+	GameState.side_state[HillQuests.ID] = SideCase.EMPTY.merged({"stage": "measured", "found": HillQuests.ALL_READ}, true)
+	var why: String = await _check(A.ID, _forms)
+	GameState.side_state[HillQuests.ID] = saved
+	return why
+
+
 func _forms(scene: WalkAreaScene) -> String:
 	var area: WalkArea = scene.area
 	var deep: bool = area.id == D.ID
@@ -170,6 +178,8 @@ func _forms(scene: WalkAreaScene) -> String:
 			return "Missing " + called
 		if not deep:
 			var plate := scene.find_child("Plate", true, false) as MeshInstance3D
+			if called == "PlateRim" and GameState.side_state[HillQuests.ID].stage == "measured" and not part.is_visible_in_tree():
+				return "The measured plate has no visible rim."
 			var words := plate.get_child(0) as Label3D
 			var mesh: TriangleMesh = part.mesh.generate_triangle_mesh()
 			for x: float in [-0.55, 0, 0.55]:
@@ -219,10 +229,11 @@ func test_original_colliders() -> String:
 func _colliders(scene: WalkAreaScene) -> String:
 	var deep: bool = scene.area.id == D.ID
 	var shapes: Array[Node] = scene.find_children("*", "CollisionShape3D", true, false)
-	if shapes.size() != (78 if deep else 81):
+	if shapes.size() != (82 if deep else 81):
 		return "Changed collider count in %s." % scene.area.id
 	var clicks: Array[Vector2] = [Vector2(-10, 4), Vector2(4, -8), Vector2(-12, -2), Vector2(-4, -6),
-			Vector2(10, 0), Vector2(-8, -8), Vector2(10, 4), Vector2(2, 0), Vector2(2, 8), Vector2(-6, 8), Vector2(2, -4)]
+			Vector2(10, 0), Vector2(-8, -8), Vector2(10, 4), Vector2(2, 0), Vector2(2, 8), Vector2(-6, 8), Vector2(2, -4),
+			Vector2(-4, 2), Vector2(0, 4), Vector2(6, 8), Vector2(10, -4)]
 	if not deep:
 		clicks = [Vector2(2, 9), Vector2(-6, -1), Vector2(2, 7), Vector2(4, 1), Vector2(2, -9), Vector2(-8, -9), Vector2(-14, 1)]
 	for part: CollisionShape3D in shapes:
@@ -283,7 +294,9 @@ func _cost(scene: WalkAreaScene) -> String:
 	print("%s has %d triangles, %d draws and %d lights." % [scene.area.id, triangles, draws, lights.size()])
 	if not same:
 		return "Different second build of " + scene.area.id
-	if triangles > 60000 or draws > (12 if deep else 35):
+	if deep and (scene.deposit_clicks.size() != 4 or draws != 14):
+		return "Expected ten room surfaces and four deposits."
+	if triangles > 60000 or draws > (14 if deep else 35):
 		return "Mesh budget exceeded in " + scene.area.id
 	if (deep and (lights.size() != 4 or shadows != 1)) or (not deep and lights.size() > 2):
 		return "Light budget exceeded in " + scene.area.id

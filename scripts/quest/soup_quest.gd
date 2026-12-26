@@ -124,12 +124,20 @@ static func talk(scene: WalkAreaScene, who: String) -> void:
 	if not GameState.quest_state.has(ID) or not QuestEngine.is_done(GameState, TrayQuest.ID) or stage_now() == "served":
 		await TrayQuest.talk(scene, who)
 	elif stage_now() != "":
-		scene._toast(line("told" if stage_now() in ["known", "set"] else "asked"))
+		# Give each reminder once per visit, then let Tibby chat.
+		var reminder: String = "told" if stage_now() in ["known", "set"] else "asked"
+		if scene.get_meta(&"soup_line", "") == reminder:
+			await TrayQuest.talk(scene, who)
+		else:
+			scene.set_meta(&"soup_line", reminder)
+			scene._toast(line(reminder))
 	elif not scene.has_meta(&"yard_asking"):
 		scene.set_meta(&"yard_asking", true)
 		var reply: Variant = await FarmCommands.request(&"side_step", [ID, "talk"])
 		if is_instance_valid(scene) and scene.is_inside_tree():
 			scene.remove_meta(&"yard_asking")
+			if reply is Dictionary and reply.get("ok", false):
+				scene.set_meta(&"soup_line", "asked")
 			scene._toast(WellUI.said_by(reply))
 
 # Keep both thimbles in view while serving. The sums need the full-height card.

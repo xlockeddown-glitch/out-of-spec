@@ -150,6 +150,7 @@ const SHOWN_BY: Dictionary = {
 	&"coffee_book_changed": ["coffee_book"],
 	&"groundfall_changed": ["groundfall_state"],
 	&"sticks_changed": ["sticks_state"],
+	&"dials_changed": ["dial_days"],
 	&"certainty_changed": ["certainty_state"],
 	&"quiet_changed": ["quiet_state"],
 	&"barrel_changed": ["barrel_state"],

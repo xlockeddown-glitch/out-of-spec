@@ -25,12 +25,14 @@ func _records(farm: Farm) -> Array:
 		farm.credits, farm.action_counts].duplicate(true)
 
 
-func _free(farm: Farm, guest: Node, action: StringName, args: Array) -> String:
+func _free(farm: Farm, guest: Node, action: StringName, args: Array, reason: String = "") -> String:
 	var before: Array = _records(farm)
 	var start: float = GameClock.elapsed_days
 	var result: Variant = _net._ask(guest, action, args)
 	if not result is Dictionary or result.get("ok", true) or before != _records(farm) or start != GameClock.elapsed_days:
 		return "%s was not refused for free. %s" % [action, result]
+	if reason != "" and result.get("reason") != reason:
+		return "Expected %s for %s, got %s." % [reason, args, result]
 	return ""
 
 
@@ -90,7 +92,7 @@ func test_farm_distance_and_timing_refusals_are_free() -> String:
 		# Only "test@day" for today is a test. Any other shape is refused for free.
 		var test_id: String = str(args[2][1]).get_slice("@", 0)
 		for bad: String in [test_id, "@21", test_id + "@x", test_id + "@21@21", test_id + "@", test_id + "@021"]:
-			problem += _free(farm, guest, ACTIONS[2], [args[2][0], bad, args[2][2]])
+			problem += _free(farm, guest, ACTIONS[2], [args[2][0], bad, args[2][2]], CurioCase.line("fresh"))
 		GameClock.elapsed_days += 1.0
 		problem += _free(farm, guest, ACTIONS[2], args[2])
 		GameClock.elapsed_days -= 2.0

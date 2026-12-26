@@ -93,7 +93,10 @@ func test_hints_and_hours() -> String:
 			stand(farm, Host, group[1])
 			farm.side_state[P.ID].stage = group[0]
 			farm.side_state[P.ID].found = 0
-			if farm.side_answer(P.ID, 1.0).ok or GameClock.elapsed_days != start: return "Early answer charged."
+			var early: Dictionary = farm.side_answer(P.ID, 1.0)
+			if early.ok or GameClock.elapsed_days != start: return "Early answer charged."
+			if early.line != (P.take(4) if group[0] == "open" else P.line("missing") % 0):
+				return "Wrong prompt for the first missing reading: " + early.line
 			farm.side_state[P.ID].found = 63 if group[0] == "open" else 15
 			for v: float in group[2]:
 				var reply: Dictionary = farm.side_answer(P.ID, v)

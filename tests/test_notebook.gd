@@ -121,7 +121,7 @@ func test_the_totals_come_from_the_data() -> String:
 		var spiders: int = GameState.CATCHABLE.size() + 1
 		var want: Dictionary = { Notebook.FISH: Fishing.species_ids().size(), Notebook.SPIDERS: spiders,
 			Notebook.RECIPES: Cooking.recipe_ids().size(), Notebook.BLOCKS: GaugeSet.size_count(),
-			Notebook.ANIMALS: GameState.animal_group_ids().size() + Meetings.KINDS.size() + Meetings.CAVES.size() + DataManager.get_ids(Pets.TABLE, "species").size() - SpecialPets.companions().size() }  # what is for sale is no find
+			Notebook.ANIMALS: GameState.animal_group_ids().size() + Meetings.KINDS.size() + Meetings.CAVES.size() + Meetings.ROOMS.size() + DataManager.get_ids(Pets.TABLE, "species").size() - SpecialPets.companions().size() }  # what is for sale is no find
 		for page: StringName in want:
 			if _count(page)[1] != want[page]:
 				return "The %s page has %d rows, the data %d." % [page, _count(page)[1], want[page]]
@@ -571,7 +571,7 @@ func _find_all(farm: Node, player: String) -> void:
 	farm.recipes_known[player] = known
 	for id: String in farm.animal_group_ids():
 		farm.animal_groups[id] = { "trust": 5, "fed_today": false, "unfed_streak": 0, "gifts": 0, "find_pending": false }
-	for kind: String in Meetings.KINDS.keys() + Meetings.CAVES.keys():
+	for kind: String in Meetings.KINDS.keys() + Meetings.CAVES.keys() + Meetings.ROOMS.keys():
 		farm.action_counts.get_or_add(player, {})["meet_" + kind] = {"count": 1, "xp": 0}
 	var pets: Dictionary = {}
 	for pet: Dictionary in DataManager.get_records(Pets.TABLE, "species"):

@@ -110,6 +110,7 @@ var _vents := VentLook.new()
 var pieces: WalkAreaPieces
 ## Player id -> the model a friend in this area is shown with.
 var friends: Dictionary = {}
+var quest_sounds: QuestSounds
 ## Where scene swaps go; only tests set it.
 var change_scene: Callable = Callable()
 
@@ -243,7 +244,7 @@ func _ready() -> void:
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	CoopSession.player_joined.connect(_retag_friends.unbind(1))
 	CoopSession.player_left.connect(_retag_friends.unbind(1))
-	if area.id in HandMining.NODES:
+	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
 	_bind_deposits()
@@ -644,12 +645,18 @@ func nearest_target() -> Dictionary:
 		if d2 <= best_d:
 			best_d = d2
 			best = piece[1]
+	# In a story room even the far edge of a quest prompt belongs to the quest.
+	var deposit := ""
+	var nearest := best_d
 	for node: Dictionary in area.nodes:
 		if HandMining.available(state, node, floori(GameClock.elapsed_days)):
 			var distance := _dist(area.cell_to_world(node.cell))
-			if distance <= best_d:
-				best_d = distance
-				best = "deposit:" + str(node.id)
+			if distance <= nearest:
+				nearest = distance
+				deposit = "deposit:" + str(node.id)
+	if area.hub_place != "" and deposit != "":
+		best = deposit
+		best_d = nearest
 	for door_id: String in _side_door_clicks:
 		var click: Clickable = _side_door_clicks[door_id]
 		if not click.enabled:
@@ -670,6 +677,12 @@ func nearest_target() -> Dictionary:
 	if best == "relay_hut:table" and GameState.side_state[SupperQuest.ID].stage == "arrived":
 		return {"call": _supper.bind("table"), "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("sit")]}
 	if best == "":
+		best = deposit
+	if best == "":
+		# The book only borrows E where no station or door can use it.
+		var id: String = DailyDials.PLACES.get(area.id, "")
+		if id != "" and _dist(DailyDials.SPOTS[id]) <= REACH_M and DailyDials.is_open(GameState, id):
+			return {"call": DailyDialUI.open_for.bind(self, id), "hint": "[%s] %s" % [Controls.prompt(&"interact"), DailyDials.row(id).prompt]}
 		return cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:
@@ -1016,6 +1029,8 @@ func use_side_door(door_id: String) -> void:
 		return
 	_by_side_door = true
 	if target_area == "":
+		if quest_sounds != null:
+			quest_sounds.depart(door_id)
 		_leave_to_farm(door_id)
 		return
 	_swap_to_area(target_area, SideRooms.lands(other, GameState).back())
@@ -1329,6 +1344,8 @@ func _xp_for_aid(object_id: String) -> void:
 
 func _show_friends(delta: float) -> void:
 	var poses: Dictionary = CoopWalkers.area_poses(area.id)
+	if quest_sounds != null and area.id in [LowerGallery.ID, NumberNought.ID]:
+		quest_sounds.walkers(poses, area)
 	for player_id: Variant in friends.keys():
 		if not poses.has(player_id) or player_id == GameState.local_player_id:
 			(friends[player_id] as Node).queue_free()

@@ -96,6 +96,11 @@ func _complete(farm: Node, guest: Node, split: bool) -> String:
 		var result: Variant = net._host_end.commands.execute(Solo.HOST, deed[1], [ID, deed[2]]) if host else net._ask(guest, deed[1], [ID, deed[2]])
 		if not result is Dictionary or not result.ok or farm.side_state[ID].by != (Solo.HOST if host else who):
 			return "Lost %s: %s" % [deed, result]
+		if host and deed[1] in [&"side_step", &"side_read"]:
+			var held: Array = _state(farm)
+			var repeat: Dictionary = net._ask(guest, deed[1], [ID, deed[2]])
+			if repeat.ok or repeat.line != PeasQuest.line("together") or held != _state(farm):
+				return "A second player at %s got %s." % [deed, repeat]
 		farm.side_changed.emit()
 		net._now += 1000000
 		net._host_sync.tick(net._now)

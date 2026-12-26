@@ -386,6 +386,13 @@ static func update_daily_of(farm: Node, player_id: String) -> bool:
 ## more is saved. A player who is on an expedition all day, or who has just come down at
 ## `landing`, is asked by the people of that place alone, and nobody else gets those asks.
 static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String, day: int, last_giver: String = "", landing: String = "") -> Dictionary:
+	DailyOffers.begin_pick()
+	var picked: Dictionary = _pick_daily(farm, dailies, player_id, day, last_giver, landing)
+	DailyOffers.end_pick()
+	return picked
+
+
+static func _pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String, day: int, last_giver: String, landing: String) -> Dictionary:
 	var there: String = landing
 	if there == "" and DailyOffers.away_all_day(farm, player_id, day):
 		there = farm.place_of(player_id)
@@ -1039,7 +1046,7 @@ static func giver_name(quest: Dictionary) -> String:
 
 
 ## Givers whose phone name is not their id in capitals.
-const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK", "ondine": "ONDINE QUILL",
+const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK", "ondine": "ONDINE QUILL", "nana": "NANA BEA",
 	# The people where the shuttle lands [PLACEHOLDER].
 	"phobos_desk": "PHOBOS DESK", "phobos_stores": "PHOBOS STORES", "deimos_stores": "DEIMOS STORES",
 	"deimos_watch": "DEIMOS WATCH", "belt_kitchen": "BELT KITCHEN", "belt_dock": "BELT DOCK" }

@@ -51,6 +51,7 @@ signal transfer_changed  # Form T-4: Odalys's transfer request and the night ben
 signal credential_changed  # Form C-1: Sora-7's credential
 signal coffee_book_changed  # The Ice Point's orders book (slice 425)
 signal groundfall_changed  # The laundry pod (slice 416)
+signal dials_changed
 signal sticks_changed  # B Shift (slice 420)
 signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
 signal quiet_changed  # The Quiet House (slice 422)
@@ -816,6 +817,7 @@ var groundfall_state: Dictionary = {}
 var groundfall_stage: String:
 	get:
 		return GroundfallCase.stage_of(self)
+var dial_days: Dictionary = {}
 ## The way down to B Shift (slice 420, SticksCase). Nothing in it is secret.
 var sticks_state: Dictionary = {}
 var sticks_stage: String:
@@ -1931,7 +1933,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"side_state",
 	"umbra_state",  # Slice 560
 	"slotted_spool_fade_pct",
-	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
+	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dial_days", "dug",
 	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -2040,8 +2042,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			if field in SAVED_LATER:
 				continue
 			return "'%s' is missing." % field
-		# put_farm discards damaged substrate entries and recovers the barrel separately.
-		if field in ["substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret", "line_secret"]:
+		# put_farm cleans these fields individually.
+		if field in ["dial_days", "substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret", "line_secret"]:
 			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
@@ -2877,6 +2879,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	_deimos_wiped.clear()
 	_on_deimos_deck.clear()
 	_settle_trips_on_load()
+	SideCase.forget_races(self)
+	if self == GameState:
+		preload("res://scripts/world/tuning_tubes.gd").evening.clear()
 	WalkPuzzles.forget()  # half-done plates and switches are one visit's, never a save's
 	WalkAreaXp.forget()  # nor the guests' visits and paid heaters of the farm before
 	_recall_warned_day = 0
@@ -3063,7 +3068,9 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if part and not field in came:
 			continue
 		var value: Variant = data.get(field, fresh.get(field))
-		if field == "barrel_state":
+		if field == "dial_days":
+			dial_days = DailyDials.clean(value, [HOST_PLAYER_ID] + guest_ids.values())
+		elif field == "barrel_state":
 			barrel_state = value.duplicate() if well_state.get("stage") == "done" and BarrelCase.problem(value) == "" else {}
 		elif field == "barrel_secret":
 			barrel_secret = {}
@@ -5166,6 +5173,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 		if not player_id in players:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
+			dial_days.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
@@ -5727,6 +5735,7 @@ func update_quests_on_load() -> void:
 	EchoCase.mend(self)
 	BurrowCase.mend(self)
 	SticksCase.mend(self)
+	dial_days = DailyDials.clean(dial_days, [HOST_PLAYER_ID] + guest_ids.values())
 	CurioCase.mend(self)
 	ElevatorCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
@@ -13207,7 +13216,7 @@ func test_curio(curio_id: String, test_id: String, answer: float, player_id: Str
 	var text: String = str(said["text"]) + " " + (CurioCase.line("boast") if earned == 1 \
 			else CurioCase.line("boast_capped") % SP811.integer(CurioCase.boasts_per_day()))
 	if piece.kind == CurioCase.featured(world_seed, day):
-		if boasts.get("featured_day", -1) == day:
+		if not CurioCase.featured_open(boasts, day, piece.kind):
 			text += " " + CurioCase.line("already")
 		else:
 			boasts.featured_day = day
@@ -18536,17 +18545,26 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	var words: Dictionary = DataManager.get_value(&"animals", "meetings")
 	if FarmCommands.guest or layout_day != GameClock.get_day_index():
 		return words.moved
-	var cave := Meetings.CAVES.has(id)
-	var today := Meetings.cave_for_day(world_seed, layout_day) if cave else Meetings.for_day(world_seed, layout_day)
+	var room := Meetings.ROOMS.has(id)
+	var inside := room or Meetings.CAVES.has(id)
+	var today: Array[Dictionary]
+	if room:
+		today = Meetings.rooms_for_day(world_seed, layout_day)
+	elif inside:
+		today = Meetings.cave_for_day(world_seed, layout_day)
+	else:
+		today = Meetings.for_day(world_seed, layout_day)
 	var meeting := ZoneDepth.find_in({"finds": today}, id)
-	if meeting.is_empty() or (not cave and (Meetings.KINDS[meeting.kind].night != forage_night() or meeting_covered(meeting.at))):
+	if meeting.is_empty() or (not inside and (Meetings.KINDS[meeting.kind].night != forage_night() or meeting_covered(meeting.at))):
 		return words.moved
 	if met_today(id, who):
 		return words.met
 	var walkers := _walkers()
-	if cave:
+	if inside:
 		var area := WalkArea.get_area(meeting.area)
-		if place_of(who) != area.hub_place or not walkers.is_in_area(who, area.id):
+		if place_of(who) != (ZonePresence.FARM if room else area.hub_place) or not walkers.is_in_area(who, area.id):
+			return words.closer
+		if room and not Meetings.room_open(self, area.id):
 			return words.closer
 		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
 		if at.distance_to(meeting.at) > WalkArea.REACH_M or not walk_area_state(area.id).reachable(area.spawn_cell).has(area.world_to_cell(at)):
@@ -19902,6 +19920,10 @@ func groundfall_answer(question: String, choice: String, ppm: int = 0, step: int
 ## One job on the way to, or in, the B Shift room (slice 420).
 func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return SticksCase.do_step(self, player_id, job, step)
+
+
+func read_dial(id: String, day: int, choice: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DailyDials.answer(self, player_id, id, day, choice)
 
 
 func elevator_call(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:

@@ -106,7 +106,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		var found: int = farm.side_state[ID].found
 		for i: int in (range(4, 6) if stage == "open" else range(4)):
 			if not found & (1 << i):
-				return take(i)
+				return line("missing") % (i * LENGTH) if i < 4 else take(i)
 		if _last_farm == farm.get_instance_id() and farm.side_state[ID].by != who and Time.get_ticks_msec() - _last_ms < TOGETHER_MS:
 			return line("together")
 	return ""

@@ -197,7 +197,9 @@ func _ready() -> void:
 	if air != &"":
 		add_child(_air(air, 1.0))
 	if _place is WalkAreaScene:
-		if (_place as WalkAreaScene).area.id == BurrowEnd.ID:
+		var scene := _place as WalkAreaScene
+		scene.quest_sounds = QuestSounds.listen(self, scene.area.id)
+		if scene.area.id == BurrowEnd.ID:
 			add_child(BurrowSounds.build(_place as WalkAreaScene))
 		return
 	for changed: Signal in [GameState.phobos_finds_changed, GameState.deimos_crates_changed, GameState.moon_finds_changed,
@@ -206,6 +208,8 @@ func _ready() -> void:
 		changed.connect(_on_taken)
 	GameState.floaters_changed.connect(_on_floaters_changed)
 	var hub := _place as PhobosHub
+	if hub is HullabalooHub:
+		QuestSounds.listen(self, Shuttle.HULLABALOO, func() -> Vector3: return hub.walker.global_position)
 	if hub != null and hub.shuttle != null:
 		hub.shuttle.flight_done.connect(_on_flight_done)
 		GameState.shuttle_trips_changed.connect(_on_trips_changed)

@@ -246,7 +246,9 @@
         "stars_through_the_roof_offer": "The roof of the Olympus tube fell in before anyone was here to blame for it. By day the hole lets the sun in. By night, I am told, it fills up with stars. There is a camp on the landing now, Doc, and the tent runs cool. Bring supplies, park the rover beside the tent and sleep the night. Then tell me if it is worth the climb.",
         "stars_through_the_roof_done": "So you lay on your back under a hole in a volcano and counted until you lost count. That is the best use anyone has made of that tube. Worth the climb, then. I will take your word for it.",
         "daily_wheels_offer": "You have put some distance on those wheels, Doc. Bring her into the bay and torque the nuts before one of the wheels takes a day off.",
-        "daily_wheels_done": "All five tight. You and the wheels may go on seeing each other."
+        "daily_wheels_done": "All five tight. You and the wheels may go on seeing each other.",
+        "daily_bram_pockets_offer": "Things are lying about. Pick up three.",
+        "daily_bram_pockets_done": "Three less things lying about."
       }
     },
     "lin": {
@@ -269,6 +271,8 @@
         "daily_reeds_done": "Three. In spec. I weighed them anyway.",
         "daily_hens_offer": "The hens are at my window. They keep better time than your clock does. One scoop, please.",
         "daily_hens_done": "Fed. They have stopped staring at me. I have stopped staring back.",
+        "daily_lin_night_offer": "The rabbits come out after dark. I would like someone to say good evening.",
+        "daily_lin_night_done": "Good. They were there. I have written \"there\".",
         "burrow_end_lamp_offer": "A note came for you, by way of me. Burrow End, east of the farm. The lamp is lit. I was afraid of spiders once. I am only passing on the note.",
         "burrow_end_lamp_done": "You went in, and you came out again. Good. I had a cup of tea ready, in case. I drank it."
       },
@@ -362,6 +366,10 @@
         "the_vote_done_down": "I have closed Evenkeel’s file and opened two hundred and forty. There is a small box for you. The lamp is entered under “still on”. Warmly, Dispatch.",
         "daily_block_offer": "Check the rover's steering encoder against a block for me.",
         "daily_block_done": "The steering check is on file. Warmly, Dispatch.",
+        "daily_odalys_pebble_offer": "The striped pebbles are out past the fence. Two would do. They need not match.",
+        "daily_odalys_pebble_done": "Two pebbles. They do not match. I am fine with it.",
+        "daily_odalys_urn_offer": "The urn at B Shift has a gauge and a log. The log is the part people forget.",
+        "daily_odalys_urn_done": "It is in the log. Now it happened.",
         "a_clean_line_offer": "Dispatch again. Your uplink reaches my desk a little late and a little chewed. I am told you have a silk spool on the shelf. Seat it in the relay, and take your time lowering it. The slot is narrower than it looks.",
         "a_clean_line_done": "Your line is on my board and it is holding. I have filed the old static under weather. Warmly, Dispatch.",
         "cold_calibration_offer": "Dispatch. A soil probe that reads well in your plot has told you nothing about the ice. Read it at depth 2 of the caves, then again at the lift at depth 3 once that is running. I will file both.",
@@ -416,6 +424,8 @@
         "cool_hand_done": "Twice through, and the drift is no worse than the driving. I used to count the breaths out loud. You just waited. That is the better way.",
         "daily_vents_offer": "The vents change their breath and I like to keep track. Three samples, three different vents, if you are going down.",
         "daily_vents_done": "Three jars of bad air. Thank you. I will open them outside.",
+        "daily_orin_doors_offer": "I count my rows every day. Somebody should count those doors.",
+        "daily_orin_doors_done": "Same as yesterday, I hope. That is the best kind of number.",
         "a_night_on_the_ice_offer": "The ice does not forgive a cold pack. If yours is past half cold, buy a heater cartridge at the hub crate first. There is a camp by the hub now, with a heater of its own. Bring supplies, park the rover beside the tent and sleep the night. Then tell me how the ice sounds.",
         "a_night_on_the_ice_done": "You woke warm, which is more than I managed. So the ice talks all night. I thought it only did that with me.",
         "a_night_at_the_pole_offer": "The spiral troughs go quiet after dark. There is a camp by the landing now: bring supplies, park the rover beside the tent, and sleep the night there. Then tell me how quiet it gets. I keep a list.",
@@ -451,14 +461,18 @@
         "first_flare_night_offer": "Last night the link dropped and the sky went green. I was at your dome door with a case of reference standards and no paperwork. Flare nights, every week. Buy one and keep it quiet.",
         "first_flare_night_done": "One standard, no paperwork, and the sky is back to its usual color. I will be at the door next flare. Bring credits, not questions.",
         "daily_gifts_offer": "The animals left something out by their corner of the farm. Pick it up before the wind does. Good stock should not lie on the ground.",
-        "daily_gifts_done": "Collected, and not blown away. That is half of my trade."
+        "daily_gifts_done": "Collected, and not blown away. That is half of my trade.",
+        "daily_kestrel_wild_offer": "They come closer when nobody is selling anything.",
+        "daily_kestrel_wild_done": "Two. And you sold them nothing. I could learn from that."
       }
     },
     "rill": {
       "name": "Rick Stewart",
       "quests": {
         "daily_river_offer": "The river looks fine to me, but I'm not a fish. Could you catch two and see what they think?",
-        "daily_river_done": "Two fish, and both of them cross about it. I've written down \"lively\"."
+        "daily_river_done": "Two fish, and both of them cross about it. I've written down \"lively\".",
+        "daily_rill_frost_offer": "Frost flowers open at night. No rod needed. I checked.",
+        "daily_rill_frost_done": "Picked in the dark, and nobody fell in. Good night's work."
       }
     },
     "roz": {
@@ -469,7 +483,9 @@
         "daily_rover_offer": "My rover's in a puddle because I said I'd fix it tomorrow. Yours rattles. Fix it today.",
         "daily_rover_done": "Hear that? Nothing! That's how a rover sounds when it isn't in a puddle.",
         "daily_seam_offer": "There's a Stone Seam in the old mine's crawlspace. Knock a bit loose for me? I'd like to look at something and be sure what it is.",
-        "daily_seam_done": "That's a rock. I said so before I even looked. Best guess I've made all week."
+        "daily_seam_done": "That's a rock. I said so before I even looked. Best guess I've made all week.",
+        "daily_roz_hen_offer": "There is a hen down the mine. I did not put it there. I would have remembered.",
+        "daily_roz_hen_done": "So it is real. That is one thing off my list."
       }
     },
     "tibby": {
@@ -478,7 +494,9 @@
         "daily_hello_offer": "I'm testing hello. Would you say it to two people and see if it still works? I'd go, but I'm holding something that mustn't be put down.",
         "daily_hello_done": "Two out, two back! And it worked the first time. Oh, I'm going to sit and think about that.",
         "daily_dish_offer": "I've forgotten lunch, or I've had it twice. Would you cook something? If it goes wrong, that's still a result.",
-        "daily_dish_done": "You cooked, and the pan's still a pan. I'm calling that a pass."
+        "daily_dish_done": "You cooked, and the pan's still a pan. I'm calling that a pass.",
+        "daily_tibby_box_offer": "There is a box of the day. I had the name of it a moment ago.",
+        "daily_tibby_box_done": "That was the one! I am nearly sure that was the one."
       }
     },
     "ondine": {

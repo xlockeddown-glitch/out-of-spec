@@ -27,6 +27,7 @@ static func rock_top(area: WalkArea, cell: Vector2i) -> float:
 
 func build(scene: WalkAreaScene) -> void:
 	name = "WinterGardenRoom"
+	DailyDialProp.put(self, "garden_damp")
 	_scene = scene
 	scene.camera.target = self
 	scene.camera.follow_smoothing = 0
@@ -186,6 +187,11 @@ func _light() -> void:
 		oval.material_override = beam
 		if i < 3:
 			P.drum(_shaft, Vector3.UP * 2.3, 0.7 - i * 0.14, 4.5, ICE, Vector3.ZERO, 0.2).material_override = beam
+	RoundKit.node(_dust, "Solid", "garden_motes", _motes)
+
+
+# Each speck is about two pixels wide. Eight triangles leave room for the soil dial.
+static func _motes(kit: RoundKit) -> void:
 	for i: int in 18:
-		P.box(_dust, Vector3(0.35 * sin(i), i * 0.22, 0.31 * cos(i * 2)), Vector3.ONE * 0.035, P.CREAM)
-	JoinedParts.solid(_dust)
+		var at := Vector3(0.35 * sin(i), i * 0.22, 0.31 * cos(i * 2))
+		kit.lathe([Vector2(0, -0.018), Vector2(0.022, 0), Vector2(0, 0.018)], [P.CREAM], at, Vector3.ZERO, 4)

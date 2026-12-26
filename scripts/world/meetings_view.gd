@@ -78,6 +78,7 @@ func _layout() -> void:
 		m.swing = 0.0
 		m.aside = 0.0
 		m.sway = 0.0
+		m.sway_left = 0.0
 		m.hop = 1.0
 		m.prev = -1.0
 		if m.kind in ["lookout", "far_hen"]:
@@ -267,7 +268,9 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController], delta: fl
 		m.paused = maxf(0, m.paused - step * CATCH_UP)
 	m.hop = move_toward(m.hop, 0.0 if waits else 1.0, delta * 5)
 	# They hop aside only while the car comes or goes, and stand on the ground beside a parked one.
-	m.sway = move_toward(m.sway, 1.0 if absf(aside - m.aside) > 0.02 * delta else 0.0, delta * 5)
+	# Several draws can pass between moves of the car.
+	m.sway_left = 0.1 if absf(aside - m.aside) > 0.02 * delta else maxf(0.0, m.sway_left - delta)
+	m.sway = move_toward(m.sway, 1.0 if m.sway_left > 0 else 0.0, delta * 5)
 	m.aside = aside
 	if Meetings.KINDS[m.kind].radius > 0:
 		if aside > 0:

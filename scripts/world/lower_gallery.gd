@@ -13,6 +13,7 @@ const CELLS: Dictionary[String, Vector2i] = {
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.nodes = HandMining.nodes_for(ID)
 	area.title = GalleryQuests.line("hall")
 	area.no_hatch = true
 	area.exit_scene = SceneSwitcher.FARM_SCENE

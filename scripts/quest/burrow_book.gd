@@ -26,6 +26,18 @@ static func at_home(kind: String, doors: int, day: int) -> int:
 	return seen
 
 
+## The last story round can already occupy today's line for the only settled group.
+static func doors_open(farm: Node, day: int) -> bool:
+	var book: Dictionary = farm.burrow_end_state
+	if farm.burrow_end_stage != "counted" or book.get("doors_day", -1) == day or day > BurrowCase.MAX_DAY:
+		return false
+	for kind: String in book.homes:
+		var rows: Array = book.rounds.get(kind, [])
+		if BurrowHomes.progress(book.homes[kind]) >= 1.0 and (rows.is_empty() or rows.back().day != day):
+			return true
+	return false
+
+
 static func count(farm: Node, who: String, kind: String, day: int, seen: int) -> Dictionary:
 	var why: String = BurrowSoil._guard(farm, who, "bays")
 	if why != "":
@@ -44,7 +56,7 @@ static func count(farm: Node, who: String, kind: String, day: int, seen: int) ->
 	var rounds: Dictionary = farm.burrow_end_state["rounds"]
 	var rows: Array = rounds.get(kind, [])
 	# The third story entry still belongs to the story.
-	var daily: bool = farm.burrow_end_stage == "counted"
+	var daily: bool = doors_open(farm, day)
 	var paid: bool = farm.burrow_end_state.get("doors_day", -1) == day
 	var done: String = BurrowCase.line("round/done") % seen
 	if not rows.is_empty() and rows.back()["day"] == day:

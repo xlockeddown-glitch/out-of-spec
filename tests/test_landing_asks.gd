@@ -167,9 +167,14 @@ func _do(gs: Node, ask: String, player: String = HOST) -> void:
 func test_two_asks_for_each_landing_and_none_pays_for_its_flight() -> String:
 	var problems: PackedStringArray = []
 	var shipped: Array[String] = []
+	var farm_count: int = 0
 	for quest: Dictionary in QuestEngine.daily_quests():
 		if DailyOffers.landing_zone(quest) != "":
 			shipped.append(str(quest["id"]))
+		else:
+			farm_count += 1
+	if farm_count != 25:
+		problems.append("Expected 25 farm asks, got %d." % farm_count)
 	if shipped != [STRAY, DATA, CRATE, CACHE, SAMPLE, PAIR]:
 		problems.append("Six landing asks whose data is right: %s" % [shipped])
 	for place: String in ASKS:

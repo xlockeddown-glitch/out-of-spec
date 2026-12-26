@@ -39,11 +39,18 @@ func _visit(id: String, path: String, check: Callable) -> String:
 	var root: Node = scene._root if cellar else scene
 	var why: String = tools._cost(root, 60000, 4 if cellar else 3)
 	var draws: int = 0
+	var rabbits := 0
 	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		draws += part.mesh.get_surface_count()
 	for batch: MultiMeshInstance3D in root.find_children("*", "MultiMeshInstance3D", true, false):
 		draws += batch.multimesh.mesh.get_surface_count()
-	if draws > (3 if cellar else 99):
+		if id == WhiteWalk.ID and batch in scene.cave_meeting.drawings:
+			rabbits += batch.multimesh.mesh.get_surface_count()
+	# The day's reading post is one surface, and only the hut has one here.
+	var dials: int = root.find_children("*", "DailyDialProp", true, false).size()
+	if dials != (1 if id == RelayHut.ID else 0):
+		why += "%d reading posts in %s. " % [dials, id]
+	if rabbits not in [0, 2] or draws > (3 if cellar else 99 + rabbits + dials):
 		why += "Too many surfaces in %s." % id
 	why += check.call(room, scene.camera.global_basis.z)
 	var drawn: Array = _drawn(room)

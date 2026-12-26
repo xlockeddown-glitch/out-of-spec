@@ -62,6 +62,8 @@ func _play(farm: Node, walkers: Node, pick: String) -> String:
 		copy.free()
 		if why != "":
 			return why
+	if PeasQuest.line("sown_" + pick) not in PeasQuest.card(farm.side_state[ID]).lines:
+		return "Sowing left the camp card blank."
 	if not farm.side_choose(ID, "some" if pick == "all" else "all").ok or not farm.side_choose(ID, pick).ok:
 		return "Cannot change our minds today."
 	if not QuestEngine.is_done(farm, ID) or before != [farm.credits, farm.lab_xp - 60] or farm.quest_points.get(HOST, {}).get(ID) != 1:
@@ -163,6 +165,14 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	_press(card, 1)
 	if not camp._tray.get_node("Ten").visible or camp._tray.get_node("Tails").visible:
 		return "Wrong peas on day one."
+	card.free()
+	var watched: String = await _camp_line(world, farm, "watch")
+	if watched != "": return watched
+	await world._stand(PeasQuest.CLOTH)
+	keys._press(KEY_E)
+	await world._frames()
+	card = Hill._card(farm)
+	if not card: return "Could not return to the soaking cloth."
 	GameClock.skip_to_next_morning()
 	_press(card, 1)
 	await world._frames()
@@ -204,6 +214,8 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	if GameState.side_state[ID].stage != "sure" or camp._tray.get_node("Ten").visible:
 		return "Promise failed."
 	card.free()
+	why = await _camp_line(world, farm, "tin")
+	if why != "": return why
 	var old: String = WalkAreaScene.area_id
 	var room: Room = Room.new()
 	var scene: WalkAreaScene = room._visit(AiringCupboard.ID)
@@ -211,7 +223,41 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	scene.free()
 	WalkAreaScene.area_id = old
 	CoopWalkers.forget()
+	if why != "": return why
+	why = await _camp_line(world, farm, "posy_some" if pad else "posy_all")
+	if why != "": return why
+	if pad:
+		why = await _camp_line(world, farm, "frame")
+		if why != "": return why
+	# Step just outside Posy's pea prompt for her ordinary camp card.
+	var posy: Vector2 = GroundfallCamp.stand_at("posy") + Vector2.DOWN * 1.9
+	for visit: Array in [[VoteCase.TABLE_AT, VoteUI.GROUP], [RingCase.RADIO_AT, RingUI.GROUP], [posy, GroundfallUI.GROUP]]:
+		await world._stand(visit[0])
+		keys._press(KEY_E)
+		await world._frames()
+		var screen: Node = world._tree().get_first_node_in_group(visit[1])
+		if screen == null:
+			return "Lost %s after sowing: %s." % [visit[1], farm.verb_target()]
+		if screen is GroundfallUI:
+			var today: String = VoteCase.daily_line(GameState, "posy", GameClock.get_day_index())
+			if screen._said.text != PlayerText.glue(today) or not screen.button_for("posy"):
+				why = "Lost Posy's own card."
+		screen.free()
 	return why
+
+func _camp_line(world: RefCounted, farm: Node, job: String) -> String:
+	var at: Vector2 = GroundfallCamp.stand_at("posy")
+	if job == "frame":
+		var photo: Vector3 = farm._groundfall_camp._photo.global_position
+		at = Vector2(photo.x, photo.z)
+	await world._stand(at)
+	var verb: String = PeasQuest.line("frame") if job == "frame" else GroundfallUI.verb()
+	if farm.verb_target().get("peas") != job or world._verb(farm) != verb:
+		return "Missing %s prompt: %s." % [job, farm.verb_target()]
+	keys._press(KEY_E)
+	await world._frames()
+	var line: String = PeasQuest.line("photo" if job == "frame" else job)
+	return "" if PlayerText.glue(line) in world._log(farm) else "Missing " + job
 
 func _sow(room: Room, scene: WalkAreaScene, camp: GroundfallCamp) -> String:
 	scene.walker.set_physics_process(false)

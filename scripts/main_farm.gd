@@ -944,10 +944,18 @@ func verb_target() -> Dictionary:
 		if beside.is_empty():
 			beside = _prop_target()
 		var beside_first: bool = not beside.is_empty() and not _rover_nearer_than(_away_m(beside))
-		# Slice 375: at the farm pump, E opens its screen (FarmPumpUI answers the key).
+		var find: Dictionary = _forage.target() if _forage != null else {}
+		# With a full pack a find on its own still shows its prompt (E gives the no-room line), but it
+		# gives way as soon as anything else wants E.
+		var find_full: bool = false
+		if not find.is_empty():
+			var kind: String = find.forage.kind
+			find_full = TradeRules.room_problem(GameState, Forage.good(kind), Forage.KINDS[kind].count) != ""
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
-		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
-			return pump_target
+		if not pump_target.is_empty():
+			var pump_m: float = _away_m(pump_target)
+			if (not beside_first or pump_m <= _away_m(beside)) and (find.is_empty() or find_full or pump_m <= _away_m(find)):
+				return pump_target
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
@@ -956,8 +964,8 @@ func verb_target() -> Dictionary:
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
 		# and it must not keep anyone from a person, the pool or a prop.
-		var find: Dictionary = _forage.target() if _forage != null else {}
-		if not find.is_empty() and [nearest, sale, beside].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
+		var beside_vs_find: Dictionary = {} if beside.is_empty() or _rover_nearer_than(_away_m(beside), true) else beside
+		if not find.is_empty() and not find_full and [nearest, sale, beside_vs_find].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
 			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
 			var visit: Dictionary = _meetings.target() if _meetings != null else {}
 			return visit if not visit.is_empty() and _nearer_to_me(visit["at"], find["at"]) else find
@@ -974,6 +982,10 @@ func verb_target() -> Dictionary:
 			var greet: Dictionary = _meetings.target()
 			if not greet.is_empty():
 				return greet
+		# The dial gives way to everything that wants E, but not to a rover parked beside the post.
+		if beside.is_empty() and DailyDials.is_open(GameState, "camp_glass") and DailyDials.in_reach(GameState, GameState.local_player_id, "camp_glass") and _ping_map_target().is_empty():
+			var glass: Vector3 = _groundfall_camp._called.get_node("DailyDial").global_position
+			return {"at": glass + Vector3.UP * 0.65, "verb": DailyDials.row("camp_glass").prompt, "action": &"interact", "daily_dial": true}
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -981,7 +993,8 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		return beside if not beside.is_empty() else _ping_map_target()
+		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
+		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
@@ -1055,12 +1068,14 @@ func _prop_target() -> Dictionary:
 
 
 ## Whether a rover this walker could get into is less than `away_m` from them.
-func _rover_nearer_than(away_m: float) -> bool:
+func _rover_nearer_than(away_m: float, offering: bool = false) -> bool:
 	if _walkers == null:
 		return false
 	var other: RoverController = _walkers.nearby_other_rover()
-	return ((_walkers.rover_in_reach() and _away_m({"at": _rover.global_position}) < away_m)
-			or (other != null and _away_m({"at": other.global_position}) < away_m))
+	var own_ok: bool = _walkers.rover_in_reach() and (not offering or not GameState.tractor_locked(_rover.rover_id))
+	var other_ok: bool = other != null and (not offering or (CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id)))
+	return ((own_ok and _away_m({"at": _rover.global_position}) < away_m)
+			or (other_ok and _away_m({"at": other.global_position}) < away_m))
 
 
 ## How far (x, z) this player stands from a verb target. Water says so itself ("away_m", to
@@ -3212,6 +3227,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("coffee") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 425: the Ice Point
 		CoffeeTruckUI.open_for(self, str(verb_target()["coffee"]))
+	elif event.is_action_pressed(&"interact") and verb_target().has("daily_dial") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		DailyDialUI.open_for(self, "camp_glass")
 	elif event.is_action_pressed(&"interact") and verb_target().has("groundfall") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 416: the laundry pod, its Air Card, and the camp
 		GroundfallUI.open_for(self)

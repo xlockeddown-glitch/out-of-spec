@@ -28,7 +28,7 @@ func _on(body: Callable, trip: bool = true) -> String:
 	var tethered: bool = PhobosWalker.tethered
 	var problem: String = await StateHelper.new()._with_state(func() -> String:
 		GameState.local_player_id = ME
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 10.0)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 8.0)
 		GameState.shuttle_trips = {}
 		GameState.player_places.erase(ME)
 		if trip:
