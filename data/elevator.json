@@ -338,7 +338,7 @@
       "less": "Take a plate off",
       "more": "Add a plate",
       "set": "Set it",
-      "friend_set": "A friend has just set it. The elevator runs."
+      "done": "Already set. Nothing to do here."
     },
     "people": {
       "nobody": "Nobody is here just now.",

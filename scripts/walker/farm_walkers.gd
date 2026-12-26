@@ -26,6 +26,7 @@ const AWAY_PREFIX: String = "On foot. The rover is"
 ## A driver's name over the middle of their rover, clear of its mast and under a signal
 ## (PingMarkers.ROVER_M) [PLACEHOLDER].
 const DRIVER_TAG_M: float = 2.7
+const Passenger := preload("res://scripts/walker/tractor_passenger.gd")
 
 var _own: Walker
 ## Player -> model (on foot).
@@ -99,15 +100,15 @@ func _aim(node: Node3D) -> void:
 func _physics_process(_delta: float) -> void:
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
-		if _own != null:
-			_own.queue_free()
-			_own = null
 		var ride_node: RoverController = _rover_node(CoopWalkers.riding_rover(own))
 		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
 			_sync_rider(own, ride_node)
 			_aim(_riders.get(own, ride_node))
 		else:
 			_aim(rover)
+		if _own != null:
+			_own.queue_free()
+			_own = null
 		return
 	if not CoopWalkers.is_out_on_farm(own):
 		if _own != null:
@@ -117,6 +118,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	var at: Vector3 = CoopWalkers.spot(CoopWalkers.out[own])
 	if _own == null:
+		if GameState.within_reach(at, GameState.TUNNEL_PAD):
+			at = _clear_mouth(at)
 		_own = Walker.new()
 		_own.name = "Walker"
 		_own.camera = camera
@@ -155,7 +158,6 @@ func keep_above_ground() -> void:
 
 
 func _process(delta: float) -> void:
-	_show_friends(CoopWalkers.out, delta)
 	for player_id: String in _riders.keys():
 		var rid: String = CoopWalkers.riding_rover(player_id)
 		var ride_node: RoverController = _rover_node(rid) if rid != "" else null
@@ -170,6 +172,7 @@ func _process(delta: float) -> void:
 		var ride_node: RoverController = _rover_node(rid)
 		if ride_node != null and not GameState.rover_is_away(rid):
 			_sync_rider(player_id, ride_node)
+	_show_friends(CoopWalkers.out, delta)
 	_name_drivers()
 
 
@@ -189,7 +192,9 @@ func _name_drivers() -> void:
 			add_child(_drivers[player_id])
 		var tag: NameTag = _drivers[player_id]
 		tag.words = _name_tag_of(player_id)
-		tag.global_position = driven.global_position + Vector3.UP * (DRIVER_TAG_M + tag.lift_m)
+		# Leave room above the far passenger when seen over the cab.
+		var height: float = 4.4 if CoopWalkers.riding.find_key(driven.rover_id) != null else DRIVER_TAG_M
+		tag.global_position = driven.global_position + Vector3.UP * (height + tag.lift_m)
 
 
 ## The rover `player_id` drives here, or null: alone, on foot, riding, indoors or in a zone.
@@ -227,20 +232,25 @@ func _rover_node(rover_id: String) -> RoverController:
 
 func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 	if not _riders.has(player_id):
-		var made := WalkerModel.new()
+		var made := Passenger.new()
 		made.name = "Rider_" + player_id
-		made.set_seated(true)
 		add_child(made)
 		_riders[player_id] = made
-	var model: WalkerModel = _riders[player_id]
+		# Keep the last standing picture until the seated one is ready.
+		var last: WalkerModel = _friends.get(player_id)
+		_friends.erase(player_id)
+		if player_id == GameState.local_player_id and _own != null:
+			last = _own.model
+			_own.set_physics_process(false)
+		if last != null:
+			made.board(last, _ground_spot(ride_node, player_id), ride_node.global_position)
+	var model: Passenger = _riders[player_id]
 	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))
 	var show_tag: bool = player_id != GameState.local_player_id or CoopSession.players.size() > 1
 	model.set_name_tag(_name_tag_of(player_id) if show_tag else "", false, player_id)
-	var offset: Vector3 = CoopWalkers.seat_offset(CoopWalkers.seat_index(player_id))
-	model.global_position = ride_node.global_transform * offset
-	model.rotation.y = ride_node.global_rotation.y
+	model.follow(ride_node, CoopWalkers.seat_index(player_id))
 
 
 func _show_friends(poses: Dictionary, delta: float) -> void:
@@ -249,7 +259,7 @@ func _show_friends(poses: Dictionary, delta: float) -> void:
 			_friends[player_id].queue_free()
 			_friends.erase(player_id)
 	for player_id: String in poses:
-		if player_id != GameState.local_player_id:
+		if player_id != GameState.local_player_id and not CoopWalkers.is_riding(player_id):
 			_show_friend(player_id, poses[player_id], delta)
 
 
@@ -277,16 +287,40 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 ## Clear ground beside `for_rover` (defaults to the local rover), or not finite if
 ## there is none. Each player has a spot of their own to try first, and one someone
 ## stands on comes last.
+func _clear_mouth(start: Vector3) -> Vector3:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = Walker.capsule()
+	query.collision_mask = Walker.MASK
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for offset: Vector3 in [Vector3.ZERO] + SPOTS:
+		var at: Vector3 = start + offset
+		at.y = Terrain.height(Vector2(at.x, at.z), GameState.dug)
+		query.transform.origin = at + Vector3.UP * (Walker.TALL_M * 0.5 + LIFT_M)
+		if not Terrain.is_deep(Vector2(at.x, at.z)) and space.intersect_shape(query, 1).is_empty():
+			CoopWalkers.moved(at, 0.0, 0.0)
+			return at
+	return start
+
+
 func clear_spot(for_rover: RoverController = null) -> Vector3:
+	return _ground_spot(for_rover, GameState.local_player_id)
+
+
+func _ground_spot(for_rover: RoverController, who: String) -> Vector3:
 	var target: RoverController = for_rover if for_rover != null else rover
 	if target == null:
 		return Vector3.INF
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var middle: Vector3 = target.global_position
 	var shared := Vector3.INF
-	for offset: Vector3 in spots_for(CoopSession.players.find(GameState.local_player_id)):
+	var spots: Array[Vector3] = spots_for(CoopSession.players.find(who))
+	if for_rover != null and CoopWalkers.riding_rover(who) == target.rover_id:
+		spots = seat_spots(CoopWalkers.seat_index(who))
+	for offset: Vector3 in spots:
 		var at: Vector3 = middle + offset.rotated(Vector3.UP, target.global_rotation.y)
 		if maxf(absf(at.x), absf(at.z)) > Terrain.HALF_M - Walker.RADIUS_M:
+			continue
+		if for_rover != null and Terrain.is_deep(Vector2(at.x, at.z)):
 			continue
 		at.y = Terrain.height(Vector2(at.x, at.z), GameState.dug)
 		var shape := PhysicsShapeQueryParameters3D.new()
@@ -296,11 +330,22 @@ func clear_spot(for_rover: RoverController = null) -> Vector3:
 		var way := PhysicsRayQueryParameters3D.create(
 			middle + Vector3.UP, at + Vector3.UP, 1, [target.get_rid()])
 		if space.intersect_shape(shape, 1).is_empty() and space.intersect_ray(way).is_empty():
-			if not _is_taken(at):
+			if not _is_taken(at, who):
 				return at
 			if not shared.is_finite():
 				shared = at
 	return shared
+
+
+## Start outside the step. Try along the same side before going around.
+static func seat_spots(slot: int) -> Array[Vector3]:
+	var hip: Vector3 = CoopWalkers.seat_offset(slot)
+	var side := Vector3(signf(hip.x), 0, 0) if slot != 2 else Vector3.BACK
+	var at := Vector3(hip.x, 0, hip.z) + side * (1.2 if slot == 2 else 1.0)
+	var along: Vector3 = side.cross(Vector3.UP)
+	var spots: Array[Vector3] = [at, at + along, at - along]
+	spots.append_array(SPOTS)
+	return spots
 
 
 ## `SPOTS` from the player's own on; `place` is theirs in the roster, or -1.
@@ -309,9 +354,9 @@ static func spots_for(place: int) -> Array[Vector3]:
 	return SPOTS.slice(first) + SPOTS.slice(0, first)
 
 
-static func _is_taken(at: Vector3) -> bool:
+static func _is_taken(at: Vector3, who: String = GameState.local_player_id) -> bool:
 	for player_id: String in CoopWalkers.out:
-		if player_id != GameState.local_player_id and CoopWalkers.spot(CoopWalkers.out[player_id]).distance_to(at) < 2.0 * Walker.RADIUS_M:
+		if player_id != who and CoopWalkers.spot(CoopWalkers.out[player_id]).distance_to(at) < 2.0 * Walker.RADIUS_M:
 			return true
 	return false
 

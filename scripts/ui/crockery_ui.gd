@@ -203,7 +203,7 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	if direction != 0 and not busy:
-		var slot := keys.find(get_viewport().gui_get_focus_owner())
+		var slot := PadPlace.button_index(keys, get_viewport().gui_get_focus_owner())
 		keys[-1 if fixed.size() == 6 else posmod(slot + direction, keys.size())].grab_focus()
 	get_viewport().set_input_as_handled()
 

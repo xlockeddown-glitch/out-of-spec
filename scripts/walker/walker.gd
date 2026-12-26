@@ -61,7 +61,9 @@ func _physics_process(delta: float) -> void:
 		Input.get_axis(&"rover_forward", &"rover_reverse"))
 	running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
 	walk(heading(keys, camera.global_basis), delta)
-	CoopWalkers.moved(global_position, rotation.y, model.speed_mps)
+	# The old scene may step once more while its replacement fades in.
+	if (self is TunnelWalker) == CoopWalkers.is_in_zone(GameState.local_player_id):
+		CoopWalkers.moved(global_position, rotation.y, model.speed_mps)
 
 
 ## Lifts it out of ground that rose under it. To ground that sank it falls.

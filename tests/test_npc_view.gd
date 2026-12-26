@@ -466,7 +466,8 @@ func test_lin_in_the_dome_with_the_rover_away_opens_the_real_screen() -> String:
 			if screen._choices.is_empty():
 				problem = "The dome talk must offer choices."
 			else:
-				screen._choices[0].pressed.emit()
+				var question: String = NpcMoods.available_choices(GameState, "lin", "player_1")[0].text
+				preload("res://tests/test_planboard_kestrel_ui.gd").new()._find_button(screen, question).pressed.emit()
 				await _frames(3)
 				if screen._reply == "":
 					problem = "A choice in the dome talk must go through."

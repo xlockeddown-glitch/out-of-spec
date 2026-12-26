@@ -133,7 +133,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
-	var focus: int = maxi(0, _buttons.find(get_viewport().gui_get_focus_owner()))
+	var focus: int = maxi(0, PadPlace.button_index(_buttons, get_viewport().gui_get_focus_owner()))
 	var count: int = _buttons.size() if _buttons[1].visible else 1
 	if event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
 		_buttons[posmod(focus - 1, count)].grab_focus()

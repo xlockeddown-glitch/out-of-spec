@@ -59,7 +59,6 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
     "boulder_d_overrun": ["Body"],
     "boulder_d_rain": ["Body"],
     "boulder_d_snow": ["Body"],
-    "crop_stage_wilted": ["Body"],
     "dry_gulch_straight": ["Body"],
     "env_basalt_rubble_variant": ["Body"],
     "env_frost_rock": ["Body"],
@@ -121,9 +120,6 @@ ALLOWED_BOUNDS_DELTAS: dict[str, tuple[float, float, float, float, float, float]
 
 # Lane 358 cute creature fractional size tolerances (test_cute_creatures.py).
 CREATURE_TOLERANCE: dict[str, float] = {
-    "dome_hen": 0.5,
-    "dome_goat": 0.5,
-    "dome_rabbit": 0.5,
     "live_tarantula": 0.5,
     # curlyhair also moved its origin from the center to the ground (see FLOOR_ORIGIN).
     "curlyhair": 0.5,
@@ -291,7 +287,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 145
+    assert len(keys) == 157
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -333,7 +329,7 @@ def test_catches_wrong_size():
         validate_cute_glb(name, bad, contract)
 
     # Also verify creature tolerance catches an oversized creature, and check_classic catches wrong bounds.
-    creature_name = "dome_hen"
+    creature_name = "curlyhair"
     creature_good = (CUTE_DIR / f"{creature_name}.glb").read_bytes()
 
     def inflate_creature(doc):

@@ -49,6 +49,17 @@ func _state() -> GameStateScript:
 	return gs
 
 
+## A trip as an old save has it: the field rover under the player. Fresh trips to the Lava Tubes
+## go on foot (slice 762), so tests of the rover's rules put the trip back to the rover way.
+## tests/test_mines_on_foot.gd covers the walk (the exit, the last one out, the rescue's ore).
+func _by_rover(gs: GameStateScript, who: String) -> String:
+	var problem: String = gs.fast_travel(ZONE, who)
+	gs.trip_on_foot = false
+	gs._ore_at_entry = -1
+	gs._walkers().in_zone.erase(who)
+	return problem
+
+
 ## In the dome, the console's place.
 func _in_dome(gs: GameStateScript, player_id: String = "") -> String:
 	var who: String = player_id if player_id != "" else gs.local_player_id
@@ -266,8 +277,8 @@ func test_the_last_one_out_lets_the_field_rover_go_and_the_farm_rover_is_untouch
 	var me: String = _in_dome(gs)
 	var friend: String = _in_dome(gs, "player_2")
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
-		gs.fast_travel(ZONE, friend)
+		_by_rover(gs, me)
+		_by_rover(gs, friend)
 		return "")
 	var problems: Array[String] = []
 	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, Vector3(-1.5, 0.05, 10.0))
@@ -443,12 +454,12 @@ func test_joining_and_leaving_keep_another_player_s_lease() -> String:
 	var me: String = _in_dome(gs, "player_2")
 	var friend: String = _in_dome(gs, "player_3")
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_by_rover(gs, me)
 		return "")
 	rovers._drivers[gs.TUNNEL_ROVER] = [me, 1 << 60]
 	rovers._drivers[gs.ROVER] = ["player_4", 1 << 60]
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, friend)
+		_by_rover(gs, friend)
 		return "")
 	var problems: Array[String] = []
 	if rovers.driver(gs.TUNNEL_ROVER) != me:
@@ -485,7 +496,7 @@ func test_leaving_the_zone_is_checked_on_the_host() -> String:
 	var gs: GameStateScript = _state()
 	var me: String = _in_dome(gs)
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_by_rover(gs, me)
 		return "")
 	var problems: Array[String] = []
 	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, Vector3(-1.5, 0.05, 10.0))
@@ -546,7 +557,7 @@ func test_a_rescue_takes_no_ore_and_field_driving_does_not_wear_the_farm_wheels(
 	var me: String = _in_dome(gs)
 	gs.crystal_ore = 7
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_by_rover(gs, me)
 		return "")
 	gs.crystal_ore = 90  # mined on the farm meanwhile
 	var problems: Array[String] = []
@@ -660,7 +671,7 @@ func test_leaving_the_zone_reads_the_rover_where_it_is_now() -> String:
 	var gs: GameStateScript = _state()
 	var me: String = _in_dome(gs)
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
+		_by_rover(gs, me)
 		return "")
 	# Continued from a save made off the pad: the parked pose is old, the rover's is live.
 	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, Vector3(-1.5, 0.05, 10.0))
@@ -1004,8 +1015,8 @@ func test_a_host_who_has_left_by_the_pad_is_not_recalled_in_the_fade() -> String
 	var guest: String = _in_dome(gs, "player_2")
 	gs.credits = 200
 	_at(12.0, func() -> String:
-		gs.fast_travel(ZONE, me)
-		gs.fast_travel(ZONE, guest)
+		_by_rover(gs, me)
+		_by_rover(gs, guest)
 		return "")
 	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_EXIT)
 	var left: String = gs.leave_zone(me)

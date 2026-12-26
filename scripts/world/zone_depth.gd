@@ -894,6 +894,8 @@ static func taken_problem(taken: Variant) -> String:
 static func _is_find_id(text: String, zone: String = ZONE) -> bool:
 	# Only the canonical spelling: d01_f00 or d1_f+1 are not ids. Only depths the zone has.
 	for depth: int in range(DEPTH, max_depth_of(zone) + 1):
+		if zone == ZONE and text in ["d%d_seam0" % depth, "d%d_seam1" % depth, "d%d_seam2" % depth]:
+			return true
 		for index: int in find_count(depth):
 			if text == find_id(index, depth):
 				return true

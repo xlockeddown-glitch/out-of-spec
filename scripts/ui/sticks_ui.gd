@@ -208,7 +208,7 @@ func _refresh() -> void:
 		if logged >= 0 and logged in [_day, _day - 1]:
 			_count.text += "     " + line("urn_today" if logged == _day else "urn_yesterday")
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	_stops.clear()
 	for key: String in _buttons:
 		var button: Button = _buttons[key]

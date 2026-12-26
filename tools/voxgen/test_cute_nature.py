@@ -11,6 +11,7 @@ import pytest
 
 import build_cute_nature as bcn
 import cute_nature as cn
+from cute_props import PROPS
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json").read_text(encoding="utf-8"))
@@ -266,6 +267,26 @@ def assert_same_geometry(first, second):
             np.testing.assert_allclose(x, y, atol=1e-5, rtol=1e-6)
         else:
             np.testing.assert_array_equal(x, y)
+
+
+CROP_MODELS = [f"{kind}_stage_{stage}" for kind in ("crop", "pod", "reed", "vine", "tuber")
+               for stage in ("0", "1", "2", "3", "wilted")]
+
+
+@pytest.mark.parametrize("name", CROP_MODELS)
+def test_shipped_crop_is_the_present_build(name, tmp_path):
+    """A changed crop must be rebuilt, and built from its own sculpt.
+
+    Only the wilted tuber is still a cute_props.py model."""
+    assert (name in PROPS) == (name == "tuber_stage_wilted")
+    shipped = ROOT / "assets/voxels_cute" / (name + ".glb")
+    bcn.main([name, "--out", str(tmp_path / "tool")])
+    assert_same_geometry(tmp_path / "tool" / shipped.name, shipped)
+    if name not in PROPS:
+        # Straight from the sculpt, so a detour in the build tool shows too.
+        model, _ = cn.build_nature(name)
+        cn.write_nature(model, tmp_path / shipped.name, bevel=0.12)
+        assert_same_geometry(tmp_path / shipped.name, shipped)
 
 
 @pytest.mark.parametrize("name", cn.NATURE)

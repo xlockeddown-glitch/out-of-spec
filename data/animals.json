@@ -83,7 +83,6 @@
       "gift_plural": "Eggs",
       "gift_count": 2,
       "gift_price": 12,
-      "model_path": "res://assets/voxels/dome_hen.glb",
       "model_scale": 0.1
     },
     {
@@ -98,7 +97,6 @@
       "gift_plural": "Goat cashmere",
       "gift_count": 1,
       "gift_price": 30,
-      "model_path": "res://assets/voxels/dome_goat.glb",
       "model_scale": 0.1
     },
     {
@@ -113,7 +111,6 @@
       "gift_plural": "Rabbit fur",
       "gift_count": 1,
       "gift_price": 40,
-      "model_path": "res://assets/voxels/dome_rabbit.glb",
       "model_scale": 0.06
     }
   ]

@@ -309,7 +309,7 @@ func _refresh() -> void:
 		return
 	var state: Dictionary = GameState.groundfall_state
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	var talking: bool = stage == "called" or stage == "landed"
 	_title.text = line("ui_title_hatch" if stage == "called" else "ui_title_camp" if stage == "landed" else "ui_title")
 	_talk.visible = talking

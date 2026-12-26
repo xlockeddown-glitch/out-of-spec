@@ -20,6 +20,7 @@ const LABEL_CLEAR_PX: float = 12.0
 
 ## The area the label stays inside (the world view, not the phone beside it);
 ## zero keeps it inside its parent.
+var corner: Rect2
 var limit: Vector2 = Vector2.ZERO
 ## [PLACEHOLDER] The bottom edge the label keeps clear of (the hint line stands below it), px.
 var floor_px: float = 0.0
@@ -34,6 +35,7 @@ var _hidden_labels: Array[Label3D] = []
 var _shown_verb: String = ""
 var _shown_action: StringName = &""
 var _shown_pad: bool = false
+var _shown_tail: String = ""
 var _has_text: bool = false
 
 
@@ -112,30 +114,48 @@ func _clear_labels_under() -> void:
 
 
 ## Marks `screen` (pixels, in this label's parent) with the prompt. Hidden while
-## the screen is held. Returns whether it is showing.
-func point_at(screen: Vector2, verb: String, action: StringName = &"interact") -> bool:
+## the screen is held. `tail` follows the first line ("  +2 more", more lines). Returns whether it is showing.
+func point_at(screen: Vector2, verb: String, action: StringName = &"interact", tail: String = "") -> bool:
 	if not is_inside_tree() or screen_held(get_tree()):
 		clear()
 		return false
+	set_words(verb, action, tail)
+	visible = true
+	position = box_at(screen).position
+	_clear_labels_under()
+	return true
+
+
+## Sets the words, and the size that follows them, without moving or showing the prompt.
+func set_words(verb: String, action: StringName, tail: String) -> void:
 	var pad: bool = Controls.shown_pad()
-	if not _has_text or verb != _shown_verb or action != _shown_action or pad != _shown_pad:
+	if not _has_text or verb != _shown_verb or action != _shown_action or pad != _shown_pad or tail != _shown_tail:
 		_shown_verb = verb
+		_shown_tail = tail
 		_shown_action = action
 		_shown_pad = pad
 		_has_text = true
-		text = text_for(verb, action)
+		text = text_for(verb, action) + tail
 		# The size follows the text.
 		reset_size()
-	visible = true
+
+
+## The box the prompt would take, with the words it has now, if it marked `screen`.
+func box_at(screen: Vector2) -> Rect2:
 	var bounds: Vector2 = limit if limit != Vector2.ZERO else get_parent_area_size()
 	var at: Vector2 = screen - Vector2(size.x * 0.5, size.y + LIFT_PX)
+	var low: float = INF
 	if bounds != Vector2.ZERO:
 		at.x = clampf(at.x, EDGE_PX, maxf(EDGE_PX, bounds.x - size.x - EDGE_PX))
-		var low: float = bounds.y - floor_px - size.y - EDGE_PX
+		low = bounds.y - floor_px - size.y - EDGE_PX
 		at.y = clampf(at.y, EDGE_PX, maxf(EDGE_PX, low))
-	position = at
-	_clear_labels_under()
-	return true
+	if corner.has_area() and corner.intersects(Rect2(at, size)):
+		# Below the case and its slips, or beside them where there is no room below.
+		if corner.end.y + EDGE_PX <= low:
+			at.y = corner.end.y + EDGE_PX
+		else:
+			at.x = maxf(EDGE_PX, corner.position.x - size.x - EDGE_PX)
+	return Rect2(at, size)
 
 
 func _exit_tree() -> void:

@@ -152,9 +152,11 @@ func test_lins_beds() -> String:
 			talk._character = NpcMoods.definition("lin")
 			holder.add_child(talk)
 			await (Engine.get_main_loop() as SceneTree).process_frame
+			talk._path.assign([ConversationUI.BED])
+			talk._refresh()
 			var buys: Array[String] = []
-			for button: Node in talk.find_children("*", "Button", true, false):
-				if (button as Button).text.begins_with("Buy "):
-					buys.append((button as Button).text)
+			for button: Button in talk._choices:
+				if button.text.contains(" CR"):
+					buys.append(button.text)
 			talk.free()
 			return _spaced("Lin", " ".join(buys))))

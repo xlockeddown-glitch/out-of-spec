@@ -119,7 +119,7 @@ func _press(button: Button) -> String:
 
 func _find_button(node: Node, prefix: String) -> Button:
 	var button: Button = node as Button
-	if button != null and button.text.begins_with(prefix):
+	if button != null and (button.text.begins_with(prefix) or str(button.get_meta(&"stop", "")).begins_with(prefix)):
 		return button
 	for child: Node in node.get_children():
 		var found: Button = _find_button(child, prefix)

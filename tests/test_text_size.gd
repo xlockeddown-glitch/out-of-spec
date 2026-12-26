@@ -125,8 +125,12 @@ func test_a_pad_picks_it_in_the_pause_menu() -> String:
 			return "It must say Normal at first, got '%s'." % panel._rows.text_size_label.text
 		panel._rows.volume.grab_focus()
 		pad._pad(JOY_BUTTON_DPAD_DOWN)
+		# The music slider sits between the volume and the text size.
+		if pad._focus() != panel._rows.music:
+			return "Down from the volume must go to the music slider, went to %s." % pad._focus()
+		pad._pad(JOY_BUTTON_DPAD_DOWN)
 		if not pad._focus() in panel._rows.text_size_keys:
-			return "Down from the volume must go to the text size, went to %s." % pad._focus()
+			return "Down from the music must go to the text size, went to %s." % pad._focus()
 		var largest: Button = panel._rows.text_size_keys.back()
 		for i: int in 3:
 			if pad._focus() != largest:

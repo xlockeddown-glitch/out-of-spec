@@ -48,6 +48,10 @@ func clear_rect() -> Rect2:
 	var width: float = shown.x
 	if is_instance_valid(_phone) and _phone.is_visible_in_tree():
 		var edge: float = _phone.global_position.x - global_position.x
+		if _phone is FieldPhoneHUD and _phone.put_away:
+			return Rect2(Vector2.ZERO, shown)
+		if _phone is FieldPhoneHUD:
+			edge -= _phone.offset_left
 		# A phone that has not been laid out yet sits at 0; keep the full view until it does.
 		if edge > 0.0:
 			width = minf(edge, width)

@@ -240,7 +240,7 @@ func _refresh() -> void:
 		close()
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	shown = view
 	_bram.text = PlayerText.glue(line("heard" if view.heard else "heard_again"))
 	_sticker.text = PlayerText.glue(line("ui_sticker_new") % ["0", _kg(ShortCase.num("CAL_KG"))] if view.ending == "vance" else line("ui_sticker_old"))

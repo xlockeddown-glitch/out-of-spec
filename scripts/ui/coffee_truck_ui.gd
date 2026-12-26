@@ -25,6 +25,7 @@ var _focus_before: Control
 var _closing: bool = false
 var _busy: bool = false
 var _shift: bool = false
+var _shift_token: int = 0
 var _panel: PanelContainer = PanelContainer.new()
 var _message: Label = PlanBoardUI._label("", ORANGE, SMALL)
 var _buttons: Dictionary[String, Button] = {}
@@ -164,6 +165,8 @@ func _ready() -> void:
 	add_child(_game)
 	get_viewport().size_changed.connect(_fit)
 	GameState.coffee_book_changed.connect(_refresh)
+	GameState.farm_loaded.connect(_leave)
+	CoopSession.lost.connect(_leave)
 	_fit()
 	_refresh()
 	if mode == "talk":
@@ -192,25 +195,45 @@ func _button(parent: Control, key: String, caption: String) -> Button:
 	return button
 
 
+func _stop_shift() -> void:
+	if _shift_token != 0:
+		var token: int = _shift_token
+		_shift_token = 0
+		FarmCommands.request(&"coffee_shift", [token, false])
+	_shift = false
+
+
+func _leave() -> void:
+	_closing = true
+	_stop_shift()
+	queue_free()
+
+
 func _exit_tree() -> void:
+	_stop_shift()
 	RoverController.input_blocked = _blocked_before
 	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
 		_focus_before.grab_focus()
 
 
-## Waits for the host's answer to a buy or an order first, so nothing paid for is lost.
+## Finish an outstanding purchase before leaving. A shift can stop at any time.
 func close() -> void:
-	if not _closing and not _shift and not _busy:
-		_closing = true
-		queue_free()
+	if not _closing and (_shift or not _busy):
+		_leave()
 
 
-## Closes itself when the hatch is no longer in reach (the truck drives off, or the
-## player walks away), unless an order is being poured or the host still has to answer:
-## that one is finished first.
+## Leaving the counter ends the shift, even between customers.
 func _process(_delta: float) -> void:
-	if _closing or _shift or _busy:
+	if _closing:
 		return
+	if _shift:
+		if hatch_problem(REACH_SLACK) != "":
+			_leave()
+		return
+	if _busy:
+		return
+	if mode == "talk" and not _buttons["shift"].disabled and _too_late():
+		_refresh()
 	var near: bool = hatch_problem(REACH_SLACK) == "" if mode == "talk" else _near_a_post(_foot())
 	if not near:
 		_closing = true
@@ -224,6 +247,11 @@ static func _near_a_post(here: Vector2) -> bool:
 		if here.distance_to(stop["post"]) <= CoffeeOrders.post_m() + REACH_SLACK:
 			return true
 	return false
+
+
+func _too_late() -> bool:
+	var pose: Dictionary = GameState.coffee_truck_pose()
+	return pose.get("serving", false) and not CoffeeTruck.shifts_open(pose.stop, GameClock.elapsed_days)
 
 
 func _refresh() -> void:
@@ -242,7 +270,11 @@ func _refresh() -> void:
 			tag = "  (heading there)" if bool(pose.get("driving", false)) else "  (here now)"
 		_row("%s   %s to %s%s" % [str(stop["name"]), clock_text(float(stop["arrive"])), clock_text(float(stop["until"])), tag], here)
 	if _buttons.has("shift"):
-		_buttons["shift"].text = "Work a shift  (%d left today)" % orders_left(GameState.local_player_id)
+		var late: bool = _too_late()
+		_buttons["shift"].disabled = _busy or late
+		_buttons["shift"].text = CoffeeOrders.say("next_stop") if late else "Work a shift  (%d left today)" % orders_left(GameState.local_player_id)
+		if late and _buttons["shift"].has_focus():
+			_buttons["bye"].grab_focus()
 	_stops.clear()
 	for key: String in _buttons:
 		var button: Button = _buttons[key]
@@ -285,9 +317,12 @@ func _buy() -> void:
 		return
 	_set_busy(true)
 	var buyer: String = GameState.local_player_id
+	var visit: int = CoopWalkers.coffee_visit
 	var answer: Variant = await FarmCommands.request(&"coffee_buy", [])
 	# Paid for by now, so the boost comes before anything that could stop here.
 	var drunk: bool = sold(answer, buyer)
+	if drunk and FarmCommands.guest and visit == CoopWalkers.coffee_visit and buyer == GameState.local_player_id:
+		CoopWalkers.coffee_paid(buyer)
 	if _closing or not is_inside_tree():
 		return
 	_set_busy(false)
@@ -311,10 +346,15 @@ func _work_shift() -> void:
 	if _busy or _closing:
 		return
 	_shift = true
+	_shift_token = Time.get_ticks_usec()
 	_set_busy(true)
 	var count: int = 0
 	while count < CoffeeOrders.shift_max() and not _closing:
-		var ticket: Variant = await FarmCommands.request(&"coffee_take_order", [])
+		var ticket: Variant
+		if count == 0:
+			ticket = await FarmCommands.request(&"coffee_shift", [_shift_token, true])
+		else:
+			ticket = await FarmCommands.request(&"coffee_take_order")
 		if _closing or not is_inside_tree():
 			return
 		if not (ticket is Dictionary) or not bool(ticket.get("ok", false)):
@@ -357,9 +397,10 @@ func _work_shift() -> void:
 		if not more:
 			_message.text += "\n" + CoffeeOrders.say("shift_done")
 			break
-	_shift = false
+	_stop_shift()
 	if is_inside_tree() and not _closing:
 		_set_busy(false)
+		_buttons["bye"].grab_focus()
 
 
 signal _decided(more: bool)

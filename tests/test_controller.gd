@@ -13,6 +13,8 @@ const MENU_ONLY: Array[StringName] = [
 	# Slice 355: the phone's own buttons.
 	&"install_spool", &"wrap_encoder", &"open_loom",
 	&"open_notebook",
+	# The phone's put-away/take-out switch: a row in the actions menu, no pad button.
+	&"phone_toggle",
 	&"open_long_list",
 	&"accept_job_1", &"accept_job_2", &"accept_job_3", &"accept_job_4", &"accept_job_5"]
 
@@ -93,7 +95,9 @@ func test_the_menu_entries_are_exactly_the_menu_only_actions() -> String:
 		if not InputMap.has_action(action) or not MENU_ONLY.has(action):
 			problem = "%s is in the menu but is not a menu-only action." % action
 	for action: StringName in MENU_ONLY:
-		if not shown.has(action):
+		# phone_toggle is a row the menu adds itself once the phone has its spool (install_spool
+		# is offered), so it is not in the list of actions the menu is built from.
+		if not shown.has(action) and action != &"phone_toggle":
 			problem = "%s has no pad button and no menu entry." % action
 	for action: StringName in ActionsMenuUI.PANEL_ACTIONS:
 		if not shown.has(action):
@@ -292,12 +296,14 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	if menu.visible:
 		problem = "One shoulder must not open it."
 	menu._input(_shoulder(JOY_BUTTON_RIGHT_SHOULDER, true))
+	# The +7: the day's end, the panel rows the neighbours count, and the phone's two rows
+	# (PHONE: PUT AWAY and PHONE), which the menu adds itself when the spool can be installed.
 	if not menu.visible or not RoverController.input_blocked:
 		problem = "LB and RB together must open it and hold the rover."
-	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 5 or not menu.buttons()[0].has_focus():
+	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 7 or not menu.buttons()[0].has_focus():
 		problem = "It must list every entry and focus the first."
 	else:
-		menu.buttons()[8].pressed.emit()
+		menu.buttons()[10].pressed.emit()  # survey: after the day group (end day, the phone's two rows)
 		if menu.visible or RoverController.input_blocked or sent != [&"survey"]:
 			problem = "A pick must close it, free the rover and send its action: %s" % [sent]
 	menu.free()

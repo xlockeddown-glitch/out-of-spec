@@ -338,6 +338,9 @@ func restore(data: Dictionary) -> String:
 	GameState.shorten_old_audits()  # a save from before they were shortened as they aged
 	# Anything else, and a save from before this, opens the farm.
 	var in_tunnels: bool = GameState.rover_in_tunnels and SceneSwitcher.is_zone_scene(str(data.get("scene"))) and str(data.get("scene")) == SceneSwitcher.scene_for_zone(GameState.rover_zone)
+	if in_tunnels and GameState.trip_on_foot:
+		GameState._set_place(GameState.local_player_id, ZoneDepth.ZONE, GameState.rover_depth)
+		CoopWalkers.arrive_below(GameState.local_player_id)
 	# A day trip still on when the save was made carries on at its moon's hub.
 	var on_a_moon: bool = GameState.shuttle_trips.has(GameState.local_player_id) 			and Shuttle.is_away_place(GameState.place_of(GameState.local_player_id))
 	var moon_scene: String = ZoneData.hub_scene(StringName(GameState.place_of(GameState.local_player_id))) if on_a_moon else ""

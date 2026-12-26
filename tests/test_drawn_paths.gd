@@ -295,7 +295,8 @@ func test_dressing_is_left_out_where_it_would_stand_on_a_path() -> String:
 	var problem: String = ""
 	var there := Node3D.new()
 	dressing.add_child(there)
-	dressing._populate(there, props)
+	var drawn: Array[Dictionary] = []
+	dressing._populate(there, props, drawn)
 	var stand: Array[Vector2] = []
 	for node: Node3D in there.get_children():
 		stand.append(Vector2(node.position.x, node.position.z))

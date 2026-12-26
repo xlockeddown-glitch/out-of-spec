@@ -390,7 +390,7 @@ func _refresh() -> void:
 		close()
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	var shown: String = page_of(stage)
 	_title.text = line({ "plot": "ui_title_plot", "scrub": "ui_title_scrub", "places": "ui_title_scrub" }.get(shown, "ui_title"))
 	_talk.visible = shown == ""

@@ -116,7 +116,7 @@ func build_finds(layout_data: Dictionary, taken: Array, names: Dictionary = Zone
 		node.position = TunnelRock.at(find["cell"])
 		add_child(node)
 		_finds[str(find["id"])] = node
-		_draw_find(node, str(find["kind"]))
+		_draw_find(node, str(find["kind"]), find.get("node", {}).get("display_name", ""))
 	show_taken(taken)
 
 
@@ -167,7 +167,7 @@ func find_node(find_id: String) -> Node3D:
 	return _finds.get(find_id)
 
 
-func _draw_find(node: Node3D, kind: String) -> void:
+func _draw_find(node: Node3D, kind: String, title: String = "") -> void:
 	match kind:
 		"ore":
 			# Basalt matrix with stepped quartz-teal & crystal ore-vein clusters + brass flecks [PLACEHOLDER].
@@ -177,7 +177,7 @@ func _draw_find(node: Node3D, kind: String) -> void:
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.20, 0.62, 0.20)), Vector3(0.0, 0.56, 0.0), TunnelLook.glow_mat(ORE, 1.3), Vector3(4.0, 18.0, -5.0)))
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.44, 0.16)), Vector3(0.28, 0.36, 0.10), TunnelLook.glow_mat(ORE, 1.0), Vector3(-6.0, -22.0, 14.0)))
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.10, 0.10, 0.10)), Vector3(-0.26, 0.32, -0.14), TunnelLook.flat_mat(TunnelLook.BRASS)))
-		"mineral":
+		"mineral", "seam":
 			# Basalt slab split by a pale ice-seam ribbon and amber mineral nodule [PLACEHOLDER].
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.88, 0.24, 0.78)), Vector3(0.0, 0.12, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.92, 0.12, 0.22)), Vector3(0.0, 0.24, 0.0), TunnelLook.flat_mat(TunnelLook.ICE)))
@@ -188,4 +188,4 @@ func _draw_find(node: Node3D, kind: String) -> void:
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.30, 0.12, 0.24)), Vector3(-0.22, 0.16, 0.18), TunnelLook.flat_mat(TunnelLook.ICE)))
 			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.20, 0.42), Vector3(0.04, 0.34, -0.02), TunnelLook.flat_mat(TunnelLook.CREAM)))
 			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.22, 0.08), Vector3(0.04, 0.56, -0.02), TunnelLook.flat_mat(TunnelLook.BRASS)))
-	node.add_child(TunnelLook.label(str(_find_names.get(kind, kind.replace("_", " "))), Vector3(0.0, 1.5, 0.0)))
+	node.add_child(TunnelLook.label(title if title != "" else str(_find_names.get(kind, kind.replace("_", " "))), Vector3(0.0, 1.5, 0.0)))

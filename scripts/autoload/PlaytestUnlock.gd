@@ -129,7 +129,10 @@ static func _open_zones(state: Node) -> void:
 			state.zones_unlocked.append(zone)
 			added = true
 	if added:
+		# No rover moved, so nobody on foot is put back in one (as FarmSync says it to guests).
+		state.rover_place_scope = "unlock"
 		state.rover_place_changed.emit()
+		state.rover_place_scope = ""
 
 
 ## What apply() changes, to tell whether it did anything.

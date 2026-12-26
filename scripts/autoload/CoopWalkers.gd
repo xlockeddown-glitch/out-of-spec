@@ -11,13 +11,12 @@ signal forgotten
 
 ## Out and in are this near the rover's middle: what the tunnel pad asks of it.
 const REACH_M: float = 6.0
-## Passenger seats on every farm rover (the owner is still the only driver) [PLACEHOLDER].
+## Hips in the tractor's visual frame. The rear passenger looks back over the bed.
 const CREW_SEATS: int = 3
-## Local seat offsets on a rover for passengers 0..CREW_SEATS-1 (right, left, rear) [PLACEHOLDER].
 const SEAT_OFFSETS: Array[Vector3] = [
-	Vector3(0.65, 0.9, 0.45),
-	Vector3(-0.65, 0.9, 0.45),
-	Vector3(0.0, 0.9, 1.15),
+	Vector3(1.22, 1.38, -0.54),
+	Vector3(-1.22, 1.38, -0.54),
+	Vector3(0.0, 1.53, 1.94),
 ]
 ## A pose that changed is sent this often, and one that did not this often
 ## [PLACEHOLDER].
@@ -81,7 +80,7 @@ const ON_FOOT: Array[StringName] = [
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
 	&"door_hold", &"door_grease", &"door_wipe",
-	&"coffee_take_order", &"coffee_serve", &"coffee_buy",
+	&"coffee_shift", &"coffee_take_order", &"coffee_serve", &"coffee_buy",
 	&"read_farm_board",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"groundfall_step", &"groundfall_answer", &"sticks_step", &"read_dial",
@@ -99,15 +98,20 @@ const ON_FOOT: Array[StringName] = [
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"sell_fish",
-	&"tame", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"tame", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 ## Zones where a player may walk beside the trip rover (slice 367: the Basalt Tunnels).
 ## A later zone adds a line.
+const TUBE_ACTIONS: Array[StringName] = [
+	&"take_find", &"take_find_result", &"place_beacon", &"clear_loose_basalt",
+	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
+	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone", &"set_rover_lights",
+]
 const WALK_ZONES: Array[String] = [ZoneDepth.ZONE]
 ## Getting out anywhere off the farm that is not a walkable zone at the rover's depth.
 const NOT_HERE: String = "You can't get out here yet."
@@ -126,6 +130,9 @@ const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
+## A friend can drive a parked tractor until they step out. Ownership never changes.
+var borrowed: Dictionary = {}
+var suit_lamps: Dictionary = {}
 ## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
 ## Its own pose space: no farm ground checks, and a rover leaving the farm does not clear it.
 ## WALK and WALKERS carry the area id after the five movement values.
@@ -140,6 +147,19 @@ var asking: bool = false
 ## A zone scene's unsaid line for the scene it is rebuilt as: { zone, depth, text }. That
 ## scene takes it; a load or another session drops it.
 var carried_notice: Dictionary = {}
+## A paid cup waits at -1 until its buyer is visible. Then it holds the real start time.
+const CUP_MS: int = 5000  # [PLACEHOLDER]
+## A cup nobody starts is given up after this long. A full shift at the truck's screen is three
+## tickets of 90 s, so this leaves time to spare [PLACEHOLDER].
+const CUP_WAIT_MS: int = 600000
+var _cups: Dictionary[String, int] = {}
+## Player -> when the waiting cup was paid for.
+var _paid_at: Dictionary[String, int] = {}
+## Guest: the walkers were cleared and the host's next word says who still stands.
+var _awaits_word: bool = false
+## Goes up when this player's own visit to the truck ends, so a late answer pours nothing.
+var coffee_visit: int = 0
+
 ## Only tests set others.
 var session: Node
 var farm: Node
@@ -165,6 +185,8 @@ var _area_at: Dictionary = {}
 var _left_room: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
+var _grid_key: Array = []
+var _grid: PackedStringArray
 ## Host: who has asked at the hatch and may be down in B Shift, player -> true, until they climb
 ## out or leave the game (slice 420). A load keeps it: somebody may be standing down there.
 var _hatch_pass: Dictionary = {}
@@ -192,6 +214,11 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	rovers = with_rovers
 	session.walked.connect(_on_walked)
 	session.walkers_told.connect(_on_told)
+	if session.has_signal(&"sip_ready"):
+		session.sip_ready.connect(coffee_ready)
+		session.sip_told.connect(_sip_told)
+		session.session_closed.connect(_clear_cups)
+		session.lost.connect(_clear_cups)
 	if session.has_signal(&"crew_told"):
 		session.crew_told.connect(_on_crew_told)
 	if session.has_signal(&"player_joined"):
@@ -207,6 +234,78 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	# A load emits rover_place_changed after farm_loaded, which clears walkers:
 	# stand the host again after it (never when that rover is away).
 	farm.rover_place_changed.connect(stand_host_for_tractor)
+
+
+func _clear_cups() -> void:
+	coffee_visit += 1
+	_cups.clear()
+	_paid_at.clear()
+	_awaits_word = false
+
+
+## After the farm's walkers changed: whoever is no longer standing there gives up the cup. A
+## guest leaves its friends' cups until the host has said where they are.
+func _drop_seated_cups() -> void:
+	for who: String in _cups.keys():
+		if not out.has(who) and not (_awaits_word and who != farm.local_player_id):
+			drop_cup(who)
+	if not out.has(farm.local_player_id):
+		coffee_visit += 1
+
+
+func has_coffee(who: String) -> bool:
+	return _cups.has(who)
+
+
+func drop_cup(who: String) -> void:
+	_cups.erase(who)
+	_paid_at.erase(who)
+
+
+## When this player's sips started, or -1 without any.
+func sips_started(who: String) -> int:
+	return _cups.get(who, -1)
+
+
+func _can_drink(who: String) -> bool:
+	var stands: bool = out.has(who) or (_awaits_word and who != farm.local_player_id)
+	return stands and not riding.has(who) and (who == farm.local_player_id or who in session.players) \
+		and farm.place_of(who) == ZonePresence.FARM and farm.fuel_can_in_hand(who) <= 0.0
+
+
+## On the host after payment, and on the buyer's machine after a successful answer.
+func coffee_paid(who: String) -> void:
+	if _can_drink(who):
+		_cups[who] = -1
+		_paid_at[who] = Time.get_ticks_msec()
+
+
+## Only the host has a pending sale for another player. Spend it once.
+func coffee_ready(who: String) -> void:
+	if _cups.get(who, -2) != -1 or not _can_drink(who):
+		return
+	_cups[who] = Time.get_ticks_msec()
+	if _is_guest():
+		session.ready_to_sip()
+	else:
+		session.tell_sip(who)
+
+
+## One event, never part of a snapshot. The buyer already started on closing.
+func _sip_told(who: String) -> void:
+	if _is_guest() and who != farm.local_player_id and _can_drink(who):
+		_cups[who] = Time.get_ticks_msec()
+
+
+func cup_age(who: String, now: int) -> int:
+	if not _cups.has(who):
+		return -1
+	var waiting: bool = _cups[who] < 0
+	var since: int = _paid_at.get(who, now) if waiting else _cups[who]
+	if not _can_drink(who) or now - since >= (CUP_WAIT_MS if waiting else CUP_MS):
+		drop_cup(who)
+		return -1
+	return -1 if waiting else maxi(0, now - _cups[who])
 
 
 func _process(_delta: float) -> void:
@@ -333,7 +432,28 @@ func free_seats(rover_id: String) -> int:
 func seat_index(player_id: String) -> int:
 	if not is_riding(player_id):
 		return -1
-	return passengers_of(str(riding[player_id])).find(player_id)
+	return passenger_slot(player_id, riding_rover(player_id))
+
+
+## Reserve places for the whole roster, even while somebody is walking.
+## A returning guest may have a high number. Break ties in shared join order.
+func passenger_slot(player_id: String, rover_id: String) -> int:
+	var owner: String = farm.owner_of_rover(rover_id)
+	var used: int = 0
+	for who: String in session.players:
+		if who == owner:
+			continue
+		var number: int = who.to_int()
+		var place: int = posmod(number - (2 if number > owner.to_int() else 1), CREW_SEATS)
+		for attempt: int in CREW_SEATS:
+			if (used & (1 << place)) == 0:
+				break
+			place = (place + 1) % CREW_SEATS
+		if who == player_id:
+			return place
+		used |= 1 << place
+	# A crew update may arrive before the roster.
+	return maxi(0, passengers_of(rover_id).find(player_id))
 
 
 func seat_offset(index: int) -> Vector3:
@@ -349,7 +469,12 @@ func rider_world_pos(player_id: String) -> Variant:
 	var rover_id: String = str(riding[player_id])
 	if farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
 		return null
-	return rovers.place(rover_id) * seat_offset(seat_index(player_id))
+	var slot: int = seat_index(player_id)
+	if is_inside_tree():
+		for node: Node in get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP):
+			if node is RoverController and node.rover_id == rover_id:
+				return node.passenger_place(slot).origin
+	return rovers.place(rover_id) * seat_offset(slot)
 
 
 ## This screen's player is out, or about to be.
@@ -365,7 +490,7 @@ func away_from_own_rover() -> bool:
 ## Host: "" or why not.
 func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_msec()) -> String:
 	prune_zone()
-	var rover_id: String = farm.rover_for(player_id)
+	var rover_id: String = borrowed.get(player_id, farm.rover_for(player_id))
 	if is_out(player_id):
 		return "You are already out."
 	if is_riding(player_id):
@@ -383,8 +508,9 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 	if not at.is_finite() or not _on_land(at):
 		return "There is no room to get out here."
 	at.y = Terrain.height(Vector2(x, z), farm.dug)
-	if not _near_rover(player_id, at):
+	if not _near_rover_id(rover_id, at):
 		return "The rover is too far away."
+	borrowed.erase(player_id)
 	out[player_id] = [at.x, at.y, at.z, 0.0, 0.0]
 	_heard_at[player_id] = now
 	_reach.erase(player_id)
@@ -393,7 +519,7 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 
 ## Host: out of the trip rover in a walkable zone, at the rover's depth. "" or why not.
 func _get_out_in_zone(player_id: String, place: String, x: float, z: float, now: int) -> String:
-	if not _with_zone_rover(player_id, place):
+	if farm.trip_on_foot or not _with_zone_rover(player_id, place):
 		return NOT_HERE
 	var rover_id: String = farm.TUNNEL_ROVER
 	if not rovers.driver(rover_id) in ["", player_id]:
@@ -449,7 +575,12 @@ func _in_pool(at: Vector3, edge_m: float = TunnelRock.DEEP_EDGE_M) -> bool:
 ## Between two honest poses the straight line may clip the pool's corner that the walker
 ## went round, so only there the pool is a body's radius smaller.
 func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
-	var map: PackedStringArray = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, GameClock.get_day_index(), farm.rover_zone, farm.basalt_cleared)
+	var day: int = GameClock.get_day_index()
+	var key: Array = [farm.rover_zone, farm.world_seed, day, farm.rover_depth, ZoneDepth.basalt_cleared_today(farm.basalt_cleared, day, farm.rover_depth)]
+	if key != _grid_key:
+		_grid_key = key
+		_grid = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, day, farm.rover_zone, farm.basalt_cleared)
+	var map: PackedStringArray = _grid
 	var steps: int = maxi(1, ceili(from.distance_to(to) / Walker.RADIUS_M))
 	for step: int in range(1, steps + 1):
 		var at: Vector3 = to if step == steps else from.lerp(to, float(step) / steps)
@@ -467,6 +598,7 @@ func _near_zone_rover(at: Vector3) -> bool:
 func _put_in_zone(player_id: String, zone: String, depth: int, pose: Array) -> void:
 	prune_zone()
 	_zone_day = GameClock.get_day_index()
+	drop_cup(player_id)
 	out.erase(player_id)
 	if is_in_area(player_id):
 		leave_area(player_id)
@@ -480,6 +612,27 @@ func _put_in_zone(player_id: String, zone: String, depth: int, pose: Array) -> v
 ## rescue, a tow, a trip's end), or the day changed (the rock map is redrawn). Each tick
 ## and on every rover_place_changed, on every screen. A guest judges by the rover and the
 ## day and its own place; where the others are is the host's word (WALKERS).
+func arrive_below(who: String) -> void:
+	if not farm.trip_on_foot or is_in_area(who):
+		return
+	var at: Vector3 = farm.parked_rover_transform(GameState.TUNNEL_ROVER, GameState.TUNNEL_START).origin
+	out.erase(who)
+	in_zone[who] = {"zone": ZoneDepth.ZONE, "depth": farm.rover_depth, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
+	_zone_day = GameClock.get_day_index()
+	_heard_at[who] = Time.get_ticks_msec() + ARRIVAL_MS
+	_reach.erase(who)
+
+
+func at_mouth(who: String) -> void:
+	for offset: Vector3 in [Vector3.BACK, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD]:
+		var at: Vector3 = GameState.TUNNEL_PAD + offset * 3.0
+		if _on_land(at) and not farm.farm_rover_ids().any(func(id: String) -> bool: return farm.parked_rover_transform(id).origin.distance_to(at) < 2.0):
+			at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)
+			stand(who, at, Time.get_ticks_msec() + ARRIVAL_MS)
+			return
+	stand(who, GameState.TUNNEL_PAD, Time.get_ticks_msec() + ARRIVAL_MS)
+
+
 func prune_zone() -> void:
 	if in_zone.is_empty():
 		return
@@ -493,6 +646,10 @@ func prune_zone() -> void:
 		if keep and (not guest or player_id == farm.local_player_id):
 			var where: Array = _player_place(player_id)
 			keep = where == [entry["zone"], entry["depth"]]
+		if not keep and farm.trip_on_foot and entry.zone == ZoneDepth.ZONE and (guest or farm.place_of(player_id) == entry.zone):
+			if new_day or entry.depth != farm.rover_depth:
+				arrive_below(player_id)
+			continue
 		if not keep:
 			_go_in(player_id)
 			_sent_at = -STILL_MS
@@ -525,7 +682,15 @@ func heard(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 
 
 ## Host: "" or why not.
+func can_borrow(id: String) -> bool:
+	return farm.trip_on_foot and id != GameState.TUNNEL_ROVER and is_in_zone(farm.owner_of_rover(id), ZoneDepth.ZONE) and not farm.tractor_locked(id)
+
+
 func get_in(player_id: String) -> String:
+	if borrowed.values().has(farm.rover_for(player_id)):
+		return "A friend is driving it."
+	if farm.trip_on_foot and farm.place_of(player_id) == ZoneDepth.ZONE:
+		return "The tractor stayed on the farm."
 	if is_riding(player_id):
 		return "Hop off first."
 	# A zone walker gets into the trip rover: the farm's tractor job is not theirs. One
@@ -619,12 +784,10 @@ func drop_passengers(rover_id: String = "", now: int = Time.get_ticks_msec()) ->
 	if victims.is_empty():
 		return victims
 	victims.sort()
-	var slot_by_rover: Dictionary = {}
 	for p: String in victims:
 		var rid: String = str(riding[p])
+		var slot: int = seat_index(p)
 		riding.erase(p)
-		var slot: int = int(slot_by_rover.get(rid, 0))
-		slot_by_rover[rid] = slot + 1
 		var at: Vector3 = _clear_side_spot(rid, slot)
 		out[p] = [at.x, at.y, at.z, 0.0, 0.0]
 		_heard_at[p] = now
@@ -650,6 +813,7 @@ func went_out(x: float, z: float) -> void:
 func went_in() -> void:
 	_own_changed_at = Time.get_ticks_msec()
 	finders.erase(farm.local_player_id)
+	drop_cup(farm.local_player_id)
 	out.erase(farm.local_player_id)
 	in_zone.erase(farm.local_player_id)
 
@@ -660,6 +824,7 @@ func went_riding(rover_id: String) -> void:
 	_own_crew_changed_at = now
 	_told_riding_own = false
 	finders.erase(farm.local_player_id)
+	drop_cup(farm.local_player_id)
 	out.erase(farm.local_player_id)
 	in_zone.erase(farm.local_player_id)
 	riding[farm.local_player_id] = rover_id
@@ -687,7 +852,15 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 		if not _is_guest() and speed_mps > 0.0:
 			_count_walk(farm.local_player_id, spot(entry["pose"]), at)
 		entry["pose"] = pose
+		if not _is_guest():
+			farm.watch_tube_walker(farm.local_player_id)
 		var wire_pose: Array = pose + [zone_tag(entry["zone"], entry["depth"])]
+		if _is_guest() and entry.zone == ZoneDepth.ZONE:
+			var crossing: Dictionary = entry.get_or_add("pass", {})
+			var cell: Vector2i = ZoneHazards.cell_of(at)
+			if crossing.get("last", cell) != cell:
+				crossing["from"] = crossing.last
+			crossing["last"] = cell
 		if _is_guest() and _is_due(wire_pose, now):
 			session.walk(wire_pose)
 		return
@@ -704,6 +877,8 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
+	for who: String in _cups.keys():
+		cup_age(who, now)
 	var guest: bool = _is_guest()
 	if _was_guest and not guest:
 		farm.gnat_jars.clear()
@@ -723,7 +898,7 @@ func tick(now: int) -> void:
 	for player_id: String in out.keys() + in_zone.keys():
 		if player_id == farm.local_player_id:
 			continue
-		if not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS:
+		if not player_id in session.players or (now - _heard_at.get(player_id, 0) > SILENT_MS and not (is_in_zone(player_id) and farm.trip_on_foot)):
 			_go_in(player_id)
 	for player_id: String in in_area.keys():
 		if player_id != farm.local_player_id and (not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS):
@@ -803,6 +978,8 @@ func _on_rover_place() -> void:
 	for player_id: String in finders.keys():
 		if not out.has(player_id):
 			finders.erase(player_id)
+	_awaits_word = _is_guest()
+	_drop_seated_cups()
 	asking = false
 	_own_changed_at = -GRACE_MS
 	if _is_guest():
@@ -816,12 +993,10 @@ func _on_rover_place() -> void:
 		for pid: String in away_riders:
 			dropped.append(pid)
 		dropped.sort()
-		var slot_by_rover: Dictionary = {}
 		for pid: String in dropped:
 			var rid: String = str(away_riders[pid])
+			var slot: int = seat_index(pid)
 			riding.erase(pid)
-			var slot: int = int(slot_by_rover.get(rid, 0))
-			slot_by_rover[rid] = slot + 1
 			var at: Vector3 = _clear_side_spot(rid, slot)
 			out[pid] = [at.x, at.y, at.z, 0.0, 0.0]
 			_heard_at[pid] = now
@@ -836,7 +1011,7 @@ func _on_rover_place() -> void:
 func stand_host_for_tractor() -> void:
 	if not _tractor_job_open() or is_out(GameState.HOST_PLAYER_ID) or farm.place_of(GameState.HOST_PLAYER_ID) in WALK_ZONES:
 		return
-	stand(GameState.HOST_PLAYER_ID, _clear_side_spot(GameState.ROVER, 0))
+	stand(GameState.HOST_PLAYER_ID, _clear_side_spot(GameState.ROVER, -1))
 
 
 ## Host: the tractor job is unfinished and the host rover is at the farm.
@@ -850,6 +1025,9 @@ func _tractor_job_open() -> bool:
 
 func forget() -> void:
 	finders.clear()
+	_clear_cups()
+	borrowed.clear()
+	suit_lamps.clear()
 	in_zone.clear()
 	on_moon.clear()
 	for player_id: String in in_area:
@@ -885,6 +1063,7 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		_release_bench(player_id)
 		WalkPuzzles.forget_player(player_id)
 		farm.visit_walk_area(area_id, player_id)
+	drop_cup(player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
 	if (_left_room.get(player_id, [area_id]) as Array)[0] != area_id:
@@ -941,6 +1120,12 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 			ElevatorBottom.check_hold(farm)
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
+		if room == LavaCrawl.ID and farm.trip_on_foot and farm.place_of(player_id) == ZoneDepth.ZONE:
+			farm._set_place(player_id, ZoneDepth.ZONE, farm.rover_depth)
+			arrive_below(player_id)
+			if farm.rover_depth == 0:
+				var mouth: Vector3 = LavaCrawl.hub_position()
+				in_zone[player_id].pose = [mouth.x, 0.0, mouth.z, 0.0, 0.0]
 		var left_by_side_farm: bool = false
 		if not _is_guest():
 			left_by_side_farm = _note_side_doors(player_id, room, last_at, now)
@@ -1229,6 +1414,9 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		return _may_enter_burrow_end(player_id, area, at)
 	if area.id == SingingCave.ID:  # slice 462
 		return _may_enter_cave(player_id, area, at)
+	if area.id == LavaCrawl.ID and is_in_zone(player_id, ZoneDepth.ZONE):
+		var origin: Variant = farm.tunnel_actor(player_id)
+		return farm.rover_depth == 0 and origin != null and LavaCrawl.near_hub_hatch(origin) and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 	if is_out(player_id):
 		return false
 	if ElevatorRooms.has(area.id):
@@ -1357,6 +1545,7 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 		_count_walk(player_id, from, to, speed * maxf(0.0, (now - heard) / 1000.0) + WALK_SLACK_M)
 	_reach[player_id] = [left - distance, now]
 	entry["pose"] = said
+	farm.watch_tube_walker(player_id)
 
 
 ## Host: keeps the guest where it was (so everyone else sees it there), logs it
@@ -1410,6 +1599,11 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		elif player_id != own or not is_in_area(own):
 			out[player_id] = pose
 	_side_told(poses.get(own, []), now)
+	_awaits_word = false
+	# A missing walker loses the cup even during the grace period for our own pose.
+	for who: String in _cups.keys():
+		if not out.has(who):
+			drop_cup(who)
 	var told: bool = is_out(own)
 	if told != mine.is_empty():
 		# Both say the same. The host may not have taken where this walker went. In a zone
@@ -1418,7 +1612,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			if out.has(own) and mine_zone == null:
 				out[own] = mine
 			elif in_zone.has(own) and mine_zone != null and in_zone[own]["zone"] == mine_zone["zone"] and in_zone[own]["depth"] == mine_zone["depth"]:
-				in_zone[own]["pose"] = mine
+				in_zone[own] = mine_zone
 	elif asking or now - _own_changed_at <= GRACE_MS:
 		out.erase(own)
 		in_zone.erase(own)
@@ -1450,6 +1644,8 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 func _on_player_left(player_id: String) -> void:
 	farm.return_jar(player_id)
+	borrowed.erase(player_id)
+	suit_lamps.erase(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
 	_hatch_pass.erase(player_id)
@@ -1488,6 +1684,7 @@ func _go_in(player_id: String) -> void:
 	finders.erase(player_id)
 	if farm != null and not _is_guest():
 		farm.return_jar(player_id)
+	drop_cup(player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
 	_heard_at.erase(player_id)
@@ -1511,7 +1708,7 @@ func _clear_side_spot(rover_id: String, slot: int) -> Vector3:
 	elif farm != null and farm.rover_transforms.has(rover_id):
 		t = farm.parked_rover_transform(rover_id)
 	var yaw: float = t.basis.get_euler().y
-	for offset: Vector3 in FarmWalkers.spots_for(slot):
+	for offset: Vector3 in FarmWalkers.seat_spots(slot) if slot >= 0 else FarmWalkers.spots_for(0):
 		var at: Vector3 = t.origin + offset.rotated(Vector3.UP, yaw)
 		if _on_land(at):
 			at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)

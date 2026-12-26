@@ -36,6 +36,12 @@ const SNOW_CENTRE_MOTTLE: float = 0.15
 const SNOW_EDGE_MOTTLE: float = 0.55
 const SAND_EDGE_LIFT: float = 0.50
 const SAND_MOTTLE: float = 0.45
+## Share the actual placements, including the path veto, with the farm's Look prompt.
+signal weather_changed
+var permanent: Array[Dictionary] = []
+var seasonal: Array[Dictionary] = []
+var beacons: Array[Dictionary] = []
+var half_sizes: Dictionary[StringName, Vector2] = {}
 var _built_seed: int = -1
 var _season_key: String = ""
 var _seen_day: int = -1
@@ -51,6 +57,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	refresh_day()
+
+
+func refresh_day() -> void:
 	# Two ints per frame; the key string is only built when the day or seed moved.
 	var day: int = GameClock.get_day_index()
 	if day == _seen_day and GameState.world_seed == _seen_seed:
@@ -62,6 +72,7 @@ func _process(_delta: float) -> void:
 	# Storm presence flips with the day on its own, whatever the season key says.
 	if _storm_key_for(_seen_seed, day) != _storm_key:
 		_refresh_storm(_seen_seed, day)
+	weather_changed.emit()
 
 
 func _rebuild_on_seed() -> void:
@@ -78,11 +89,13 @@ func build(world_seed: int, day: int = 1) -> void:
 	if is_instance_valid(_storm):
 		_storm.free()
 		_storm = null
+	_seen_day = day
+	_seen_seed = world_seed
 	_built_seed = world_seed
 	_permanent = Node3D.new()
 	_permanent.name = "Permanent"
 	add_child(_permanent)
-	_populate(_permanent, EnvScatter.permanent_props(world_seed))
+	_populate(_permanent, EnvScatter.permanent_props(world_seed), permanent)
 	_refresh_season(world_seed, day)
 	_refresh_storm(world_seed, day)
 
@@ -97,12 +110,13 @@ func _refresh_storm(world_seed: int, day: int) -> void:
 	if is_instance_valid(_storm):
 		_storm.free()
 	_storm = null
+	beacons.clear()
 	_storm_key = _storm_key_for(world_seed, day)
 	if Weather.storm_on(world_seed, day):
 		_storm = Node3D.new()
 		_storm.name = "Storm"
 		add_child(_storm)
-		_populate(_storm, EnvScatter.storm_props(world_seed, day))
+		_populate(_storm, EnvScatter.storm_props(world_seed, day), beacons)
 	_refresh_visibility()
 
 
@@ -118,7 +132,7 @@ func _refresh_season(world_seed: int, day: int) -> void:
 	_season.name = "Season"
 	add_child(_season)
 	_season_key = _season_key_for(world_seed, day)
-	_populate(_season, EnvScatter.seasonal_props(world_seed, day))
+	_populate(_season, EnvScatter.seasonal_props(world_seed, day), seasonal)
 	_build_decals(EnvScatter.season_decals(world_seed, day))
 	_refresh_visibility()
 
@@ -158,7 +172,8 @@ func _build_decals(list: Array[Dictionary]) -> void:
 		_decal_groups.append({"multi": multi, "spots": spots})
 
 
-func _populate(parent: Node3D, props: Array[Dictionary]) -> void:
+func _populate(parent: Node3D, props: Array[Dictionary], drawn: Array[Dictionary]) -> void:
+	drawn.clear()
 	for prop: Dictionary in props:
 		if DrawnPaths.on_drawn_path(prop["at"], 0.5):
 			continue
@@ -171,6 +186,10 @@ func _populate(parent: Node3D, props: Array[Dictionary]) -> void:
 			instance.free()
 			continue
 		var at: Vector2 = prop["at"]
+		if not half_sizes.has(prop.model):
+			var span: Vector3 = RelayArchLandmarks._model_bounds(node).size
+			half_sizes[prop.model] = Vector2(span.x, span.z) * 0.5
+		drawn.append(prop)
 		if prop.model == &"env_wind_sock_mast":
 			node.name = "WindSock"
 		node.position = Vector3(at.x, Terrain.height(at, {}, true), at.y)

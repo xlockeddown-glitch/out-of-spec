@@ -4,10 +4,8 @@ Round 3 built this from bevelled voxels and the bonnet read as a staircase, so t
 shell is now parametric (cute_mesh_glb): a rounded loaf body, a set-back cab with a
 teal window band, round tyres with light hubs and two big lens eyes on the hood.
 
-Front is -Z (build_models.tractor, rover_controller forward = -basis.z). The
-gameplay camera sits at the rear-right and above (iso yaw 45, pitch -35), so it
-sees +Y, +X and +Z: the eyes sit on the hood top with their pupils turned up
-toward it, the smile and cheeks between the eyes and the cab.
+Front is -Z (build_models.tractor, rover_controller forward = -basis.z).
+The eyes sit on the hood top with the smile and cheeks between them and the cab.
 
 Kept from the production model: the pivot (ground at y = 0, centred on x), the
 uplink dish at the Rover/Antenna marker, and the part names the game uses
@@ -30,8 +28,9 @@ MOUTH, CHEEK = "#2A1E2A", "#FF9E9E"
 # (center, radii, e1, e2) of the shells other parts sit on.
 BODY = ((0.0, 7.2, -1.2), (5.0, 3.4, 10.8), 0.5, 0.45)
 ROOF = ((0.0, 13.6, 5.0), (4.8, 0.75, 4.3), 0.5, 0.45)
-# Toward the iso camera, tipped up so the eyes look up at the player.
-LOOK = np.array([0.52, 0.68, 0.52]) / np.linalg.norm([0.52, 0.68, 0.52])
+# Parallel pupils look over the nose and a little up toward the camera.
+LOOK = np.array([0.0, 0.45, -1.0])
+LOOK /= np.linalg.norm(LOOK)
 DISH_CENTER = (2.5, 17.5, 4.5)  # Rover/Antenna marker in the scenes
 DISH_NORMAL = (-0.25, 1.0, -0.55)
 

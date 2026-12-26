@@ -230,6 +230,10 @@ func drive(at: Vector2) -> bool:
 
 
 func _move_rover_to(rover: String, at: Vector3, meters: float) -> void:
+	if rover == GameState.TUNNEL_ROVER and GameState.trip_on_foot:
+		CoopWalkers._put_in_zone(who, ZoneDepth.ZONE, GameState.rover_depth, [at.x, 0.0, at.z, 0.0, 0.0])
+		wait(clampf(meters / Walker.SPEED_MPS, 0.0, 30.0))
+		return
 	CoopRovers._poses.erase(rover)  # where a guest last drove it
 	GameState.add_rover_usage(meters, who, rover)
 	GameState.park_rover(rover, Transform3D(Basis.IDENTITY, at))
@@ -750,9 +754,9 @@ func below(day: int) -> void:
 	else:
 		var mouth: Vector3 = GameState._mouth_of(zone)
 		await drive(Vector2(mouth.x, mouth.z))
-		var into: Dictionary = { "lava_tubes": &"move_rover", "flooded_aquifer": &"move_rover_aquifer", "colony_mine": &"move_rover_mine", "ice_caves": &"move_rover_ice",
+		var into: Dictionary = { "lava_tubes": &"walk_tubes", "flooded_aquifer": &"move_rover_aquifer", "colony_mine": &"move_rover_mine", "ice_caves": &"move_rover_ice",
 			"valles_marineris": &"move_rover_valles", "olympus_caves": &"move_rover_olympus", "polar_caps": &"move_rover_polar" }
-		if not await act(into[zone], [true]):
+		if not await act(into[zone], [] if zone == ZoneDepth.ZONE else [true]):
 			return
 	await act(&"report_place", [zone, 0])
 	been["%s 0" % zone] = true

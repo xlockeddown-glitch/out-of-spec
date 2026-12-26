@@ -1150,17 +1150,21 @@ func test_a_double_press_does_not_open_the_lake() -> String:
 			if talk == null or not GameState.talked_today(PuckerCase.NPC, GameState.local_player_id) or _talk_button(talk, "talk_open") == null:
 				_problems.append("Open should be on offer in today's second talk.")
 				return
-			if not talk._close_button.has_focus():
-				_problems.append("The talk should start on Close.")
+			var first: Control = _tree.root.gui_get_focus_owner()
+			if first == null or first == talk._close_button or first == _talk_button(talk, "talk_open") or not first.has_meta(&"safe"):
+				_problems.append("The talk should start on a plain choice: %s." % first)
 			_again(by_pad)
 			await _frames(3)
-			if GameState.pucker_stage != "stocked" or is_instance_valid(talk):
-				_problems.append("A second press should only close the talk.")
+			if GameState.pucker_stage != "stocked":
+				_problems.append("A second press should not open the lake.")
 				if is_instance_valid(talk):
 					talk.free()
 				return
+			if is_instance_valid(talk):
+				talk.free()
 			# Meant, it is one step up.
 			talk = await _odile_talk()
+			talk._close_button.grab_focus()
 			if by_pad:
 				_pad(JOY_BUTTON_DPAD_UP)
 			else:
@@ -1179,6 +1183,7 @@ func test_open_appears_without_taking_a_choices_place() -> String:
 		_open_opening_quest()
 		GameState.talk_to_npc(PuckerCase.NPC)
 		var text_size: float = GameSettings.text_size()
+		GameState.dome_species_id = &""  # Keep all three questions beside Open.
 		for size: float in [1.0, 1.25]:
 			GameSettings.set_text_size(size)
 			for at: int in 3:
@@ -1220,6 +1225,41 @@ func test_open_appears_without_taking_a_choices_place() -> String:
 		talk.free())
 
 
+## Open is its own step, not a numbered choice: the number keys never reach it.
+func test_open_is_not_a_number_key() -> String:
+	return await _run(func() -> void:
+		_open_opening_quest()
+		GameState.dome_species_id = &""  # All three questions beside Open.
+		_at("stocked")
+		GameState.talk_to_npc(PuckerCase.NPC)
+		var talk: ConversationUI = await _odile_talk()
+		if talk == null or talk._choices.size() != 3 or _talk_button(talk, "talk_open") == null:
+			_problems.append("Odile should have three questions and Open.")
+			return
+		var open: Button = _talk_button(talk, "talk_open")
+		if talk._choices.has(open) or open.text.substr(0, 2).is_valid_int() or open.text.substr(1, 1) == ".":
+			_problems.append("Open is numbered: '%s'." % open.text)
+		var asked: Array = []
+		var held: Callable = FarmCommands.remote
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			asked.append([action, args])
+			return { "ok": true }
+		FarmCommands.guest = true
+		for code: Key in [KEY_1, KEY_2, KEY_3, KEY_4]:
+			_key(code)
+			await _frames(3)
+			if is_instance_valid(talk) and talk._busy:
+				await _frames(6)
+		FarmCommands.guest = false
+		FarmCommands.remote = held
+		if asked.any(func(call: Array) -> bool: return call[0] == &"pucker_do" and call[1] == ["open", ""]):
+			_problems.append("A number key opened the lake: %s." % [asked])
+		if GameState.pucker_stage == "q7":
+			_problems.append("The lake was opened by number.")
+		if is_instance_valid(talk):
+			talk.free())
+
+
 func test_odiles_talk_leads_to_it() -> String:
 	return await _run(func() -> void:
 		if not ConversationUI.open_for(_holder, PuckerCase.NPC):
@@ -1235,7 +1275,7 @@ func test_odiles_talk_leads_to_it() -> String:
 		await _frames(4)
 		var button: Button = null
 		for stop: Button in talk._stops:
-			if stop.text == PuckerCase.line("talk_meter"):
+			if stop.get_meta(&"stop", "") == PuckerCase.line("talk_meter"):
 				button = stop
 		if button == null:
 			_problems.append("Odile's talk should offer the meter.")
@@ -1255,7 +1295,7 @@ func test_odiles_talk_leads_to_it() -> String:
 
 func _talk_button(talk: ConversationUI, words: String) -> Button:
 	for stop: Button in talk._stops:
-		if stop.text == PuckerCase.line(words):
+		if stop.get_meta(&"stop", "") == PuckerCase.line(words):
 			return stop
 	return null
 

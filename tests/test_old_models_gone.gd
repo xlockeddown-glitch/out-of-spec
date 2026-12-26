@@ -46,10 +46,10 @@ const GONE: Array[String] = [
 	"terrace_switchback_block", "terrace_upper_bluff", "terrarium", "twin_column_air_dryer", "water_cistern",
 	"woodlands_generator",
 ]
-## These have a drawn file too, and the old one stays for now: pets and field animals load it, the mural painter
+## These have a drawn file too, and the old one stays for now: a pet loads it, the mural painter
 ## falls back to it, and the model gallery shows the spider.
 const HELD_BESIDE: Array[String] = [
-	"curlyhair", "dome_goat", "dome_hen", "dome_rabbit", "maybe_robot",
+	"curlyhair", "maybe_robot",
 ]
 ## These have no drawn file, so the old one is what players see.
 const HELD_ALONE: Array[String] = [
@@ -72,7 +72,7 @@ const HELD_ALONE: Array[String] = [
 const SEASONS: Array[StringName] = [&"spring", &"summer", &"autumn", &"winter"]
 const CROP_STAGES: Array[String] = ["0", "1", "2", "3", "wilted"]
 ## The fewest different paths the search below has to find, so an empty search cannot pass.
-const LEAST_ASKED: int = 140
+const LEAST_ASKED: int = 137  # The three farm drawings now have their own checks in test_soft_paws.
 const LEAST_KINDS: int = 25
 
 

@@ -15,6 +15,9 @@ static var _bus: _Bus
 
 
 class _Bus extends RefCounted:
+	signal music_changed
+	signal cards_changed
+	signal phone_changed
 	signal reduced_effects_changed(enabled: bool)
 	signal comic_look_changed(level: int)
 
@@ -30,6 +33,47 @@ static func bus() -> _Bus:
 static func reset() -> void:
 	_file = null
 	_loaded_from = ""
+
+
+const PHONE_CARDS: Dictionary[String, String] = {
+	"clock":"Clock and credits", "step":"Next step", "power":"Battery and fuel", "weather":"Weather",
+	"tractor":"Tractor readings", "jobs":"Job offers", "messages":"What people wrote", "log":"Log",
+}
+
+
+static func phone_card(id: String) -> bool:
+	if id == "clock" or not PHONE_CARDS.has(id): return true
+	var kept: Variant = _config().get_value("phone", id, true)
+	return kept if kept is bool else true
+
+
+static func set_phone_card(id: String, on: bool) -> void:
+	if id == "clock" or not PHONE_CARDS.has(id): return
+	_config().set_value("phone", id, on)
+	_save_cards()
+
+
+static func reset_phone_cards() -> void:
+	for id: String in PHONE_CARDS:
+		_config().set_value("phone", id, true)
+	_save_cards()
+
+
+static func _save_cards() -> void:
+	if _config().save(path) != OK: push_warning("Could not save phone cards.")
+	bus().cards_changed.emit()
+
+
+static func put_away() -> bool:
+	var kept: Variant = _config().get_value("phone", "put_away", false)
+	return kept if kept is bool else false
+
+
+static func toggle_phone() -> void:
+	_config().set_value("phone", "put_away", not put_away())
+	if _config().save(path) != OK:
+		push_warning("Could not save phone settings.")
+	bus().phone_changed.emit()
 
 
 static func reduced_effects() -> bool:
@@ -118,8 +162,21 @@ static func sound_volume() -> float:
 
 ## Heard at once, but only written by save_sound_volume(): a slider being dragged calls this many times.
 static func set_sound_volume(volume: float) -> void:
-	_config().set_value("sound", "volume", clampf(volume, 0.0, 1.0))
+	_config().set_value("sound", "volume", clampf(volume, 0.0, 1.0) if is_finite(volume) else 1.0)
 	apply_sound_volume()
+
+
+## [PLACEHOLDER] The music slider shares the sound slider's save on close.
+static func music_volume() -> float:
+	var kept: Variant = _config().get_value("sound", "music", 0.6)
+	if not (kept is float or kept is int) or not is_finite(kept):
+		return 0.6
+	return clampf(kept, 0.0, 1.0)
+
+
+static func set_music_volume(volume: float) -> void:
+	_config().set_value("sound", "music", clampf(volume, 0.0, 1.0) if is_finite(volume) else 0.6)
+	bus().emit_signal(&"music_changed")
 
 
 static func save_sound_volume() -> void:

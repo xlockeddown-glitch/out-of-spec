@@ -31,8 +31,8 @@ const CALM_SHARE: float = 0.5
 
 ## See SceneSounds._table.
 const SOUNDS: Dictionary[StringName, Array] = {
-	&"laugh": [preload("res://assets/sounds/pucker_laugh.wav"), -20.0, 5.0, true],
-	&"whistle": [preload("res://assets/sounds/pucker_whistle.wav"), -18.0, 5.0, false],
+	&"laugh": [preload("res://assets/sounds/pucker_laugh.wav"), -24.0, 5.0, true],
+	&"whistle": [preload("res://assets/sounds/pucker_whistle.wav"), -22.0, 5.0, false],
 }
 ## The one-shots have no distance of their own, so they need the ear this near: to the shore
 ## for the laughter, to the lake's center for the whistle.
@@ -108,6 +108,10 @@ func _refresh_motor(immediate: bool) -> void:
 	if immediate and not _fan_on and _shares.get(&"hum", 0.0) > 0.0:
 		_shares[&"hum"] = 0.0
 		_set_loop(_players[&"hum"], 0.0, LOOPS[&"hum"][5])
+
+
+func is_sounding() -> bool:
+	return _sounding
 
 
 func _step_loops(delta: float) -> void:

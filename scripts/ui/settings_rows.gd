@@ -14,6 +14,7 @@ const REDUCED_TEXT: String = "Reduced effects"
 const BROCHURE_TEXT: String = "Brochure Style: %s"
 const BROCHURE_HELD: String = " (%s while effects are reduced)"
 const BROCHURE_HINT: String = "Ink outlines and flat colors in places drawn like a comic."
+const MUSIC_TEXT: String = "Music volume"
 const VOLUME_TEXT: String = "Sound volume"
 const TEXT_SIZE_TEXT: String = "Text size: %s"
 ## A name for each of GameSettings.TEXT_SIZES.
@@ -29,6 +30,8 @@ var sharpness_keys: Array[Button] = []
 ## Empty while no place in this build is drawn like a comic (ComicLook.PLACES_IN_BUILD).
 var brochure_keys: Array[Button] = []
 var brochure_label: Label
+var music: HSlider
+var music_label: Label
 var volume: HSlider
 var volume_label: Label
 var text_size_label: Label
@@ -38,6 +41,11 @@ var reduced_effects: CheckButton
 var sample: AudioStreamPlayer
 var _dragging: bool = false
 var _volume_unsaved: bool = false
+
+
+static func open_phone(from: Node) -> void:
+	if not PlaytestNotes.is_typing() and from.get_tree().get_first_node_in_group(&"phone_page") == null:
+		from.add_child(preload("res://scripts/ui/phone_cards.gd").new())
 
 
 func _init(brochure: bool = ComicLook.PLACES_IN_BUILD) -> void:
@@ -54,10 +62,16 @@ func _init(brochure: bool = ComicLook.PLACES_IN_BUILD) -> void:
 		brochure_label.get_parent().add_child(ScopeTheme.label(BROCHURE_HINT, ScopeTheme.INK_MUTED, 16))
 	var rest: VBoxContainer = _column()
 	_volume_row(rest)
+	_music_row(rest)
 	text_size_label = ScopeTheme.label("", ScopeTheme.INK, FONT_TEXT)
 	text_size_keys = _choice(rest, "TextSize", text_size_label, TEXT_SIZE_NAMES, _on_text_size)
 	reduced_effects = _switch(rest, "ReducedEffectsButton", GameSettings.set_reduced_effects)
 	reduced_effects.toggled.connect(_name_brochure.unbind(1))
+	var phone: Button = ScopeTheme.button("PHONE", FONT_TEXT)
+	phone.name = "Phone"
+	rest.add_child(phone)
+	phone.pressed.connect(open_phone.bind(self))
+	_side(reduced_effects, phone)
 	_lead_focus()
 	refresh()
 
@@ -82,9 +96,10 @@ func _lead_focus() -> void:
 			key.focus_neighbor_bottom = key.get_path_to(brochure_keys[0])
 	for key: Button in brochure_keys:
 		key.focus_neighbor_top = key.get_path_to(sharpness_keys[0])
-	_stack(volume, text_size_keys[0])
+	_stack(volume, music)
+	_stack(music, text_size_keys[0])
 	for key: Button in text_size_keys:
-		key.focus_neighbor_top = key.get_path_to(volume)
+		key.focus_neighbor_top = key.get_path_to(music)
 		key.focus_neighbor_bottom = key.get_path_to(reduced_effects)
 	reduced_effects.focus_neighbor_top = reduced_effects.get_path_to(text_size_keys[0])
 	full_screen.focus_neighbor_right = full_screen.get_path_to(volume)
@@ -126,6 +141,8 @@ func refresh() -> void:
 	_press_only(text_size_keys, size_now)
 	volume.set_value_no_signal(GameSettings.sound_volume() * 100.0)
 	volume_label.text = _percent(volume.value)
+	music.set_value_no_signal(GameSettings.music_volume() * 100.0)
+	music_label.text = _percent(music.value)
 
 
 ## The volume is written once, when the menu closes or the game ends, not on every step of the slider.
@@ -250,6 +267,32 @@ func _volume_row(parent: Node) -> void:
 	volume.value_changed.connect(_on_volume)
 	volume.drag_started.connect(func() -> void: _dragging = true)
 	volume.drag_ended.connect(_on_volume_drag_ended)
+
+
+func _music_row(parent: Node) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 12)
+	parent.add_child(row)
+	var caption: Label = ScopeTheme.label(MUSIC_TEXT, ScopeTheme.INK, FONT_TEXT)
+	caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(caption)
+	music = HSlider.new()
+	music.name = "MusicVolume"
+	music.step = 5.0
+	music.max_value = 100.0
+	music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	music.focus_entered.connect(caption.add_theme_color_override.bind(&"font_color", ScopeTheme.TEAL))
+	music.focus_exited.connect(caption.add_theme_color_override.bind(&"font_color", ScopeTheme.INK))
+	row.add_child(music)
+	music_label = ScopeTheme.label("", ScopeTheme.INK, FONT_TEXT)
+	music_label.custom_minimum_size.x = 56.0
+	music_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(music_label)
+	music.value_changed.connect(func(value: float) -> void:
+		music_label.text = _percent(value)
+		GameSettings.set_music_volume(value / 100.0)
+		_volume_unsaved = true)
 
 
 func _percent(value: float) -> String:

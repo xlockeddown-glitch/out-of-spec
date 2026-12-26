@@ -571,6 +571,19 @@ var prospect_log: Dictionary = {}
 ## { "s", "side", "held", "yaw", "day" } (NpcRounds.step). Only the host changes it
 ## (tick_npc_rounds); guests get it in the farm snapshot. Kestrel is in it only at the dome.
 var npc_rounds: Dictionary = {}
+# [PLACEHOLDER] Refresh every 5 s. A missing close costs at most 20 s.
+const TALK_REFRESH_MS: int = 5000
+const TALK_TIMEOUT_MS: int = 20000
+const TALK_LIMIT_MS: int = 180000
+# [PLACEHOLDER] The limits hold across screens: a player's time with a person, and everybody's
+# together, only start over after this long with no hold.
+const TALK_LIMIT_ALL_MS: int = 2 * TALK_LIMIT_MS
+const TALK_REST_MS: int = 60000
+var _talks: Dictionary[String, Dictionary] = {}
+var _last_talk: Dictionary[String, int] = {}
+## Host: [person, player] or [person, ""] for everybody -> { "until", "rest" }, in ms.
+var _talk_times: Dictionary[Array, Dictionary] = {}
+var _prompts: Dictionary[String, String] = {}
 ## The iced coffee truck's drive: { "s", "held", "yaw", "clock", "hop_from", "hop_to" }
 ## (CoffeeTruck.step). Only the host changes it (tick_coffee_truck); guests get it in the farm snapshot.
 var coffee_truck: Dictionary = {}
@@ -859,6 +872,8 @@ var credential_stage: String:
 var coffee_book: Dictionary = {}
 ## Host only, not saved: open tickets { number: { player, day, taken_ms, until_ms } }.
 var _coffee_tickets: Dictionary = {}
+var _coffee_shifts: Dictionary[String, Dictionary] = {}
+var _last_shift: Dictionary[String, int] = {}
 var door_stage: String:
 	get:
 		return DoorGrease.stage_of(self)
@@ -1232,6 +1247,7 @@ const AUTOPILOT_FLARE_SPECIES: StringName = &"orbital_silk_spinner"
 ## Where the one rover is: "" on the farm, else a zone id (data/zones.json;
 ## only "lava_tubes", the tunnels, has a scene yet). It has an id in each place,
 ## so neither scene's place is taken for the other's. Change it with move_rover().
+var trip_on_foot: bool = false
 var rover_zone: String = "":
 	set(value):
 		var old: String = rover_zone
@@ -1240,6 +1256,8 @@ var rover_zone: String = "":
 		# (setting the same zone again, as a load does, keeps it).
 		if value != old and value != TUNNELS_ZONE and value != AquiferDepth.ZONE and value != MineDepth.ZONE and value != IceDepth.ZONE and value != VallesDepth.ZONE and value != OlympusDepth.ZONE and value != PolarDepth.ZONE:
 			rover_depth = 0
+		if value != TUNNELS_ZONE:
+			trip_on_foot = false
 		if value != old:
 			zone_heat_trip = false  # a heat trip is one rover trip: every way the rover leaves or arrives ends it
 		if value == "":
@@ -1558,9 +1576,24 @@ func _coffee_sweep() -> void:
 		var ticket: Dictionary = _coffee_tickets[number]
 		if int(ticket["day"]) != today or now >= int(ticket["until_ms"]):
 			_coffee_tickets.erase(number)
+			_coffee_shifts.erase(ticket.player)
+	for who: String in _coffee_shifts.keys():
+		var shift: Dictionary = _coffee_shifts[who]
+		if shift.day != today or now >= shift.until or not _at_shift(who):
+			_coffee_forget(who)
+
+
+func _at_shift(who: String) -> bool:
+	if place_of(who) != ZonePresence.FARM or _in_transit.has(who) or not _walkers().is_out_on_farm(who) or _walkers().is_in_area(who):
+		return false
+	var pose: Dictionary = coffee_truck_pose()
+	var spot: Vector3 = _walkers().spot(_walkers().out[who])
+	var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else 0.0
+	return pose.get("serving", false) and Vector2(spot.x, spot.z).distance_to(pose.hatch) <= CoffeeOrders.talk_m() + slack
 
 
 func _coffee_forget(player_id: String) -> void:
+	_coffee_shifts.erase(player_id)
 	for number: Variant in _coffee_tickets.keys():
 		if str(_coffee_tickets[number]["player"]) == player_id:
 			_coffee_tickets.erase(number)
@@ -1583,6 +1616,33 @@ func coffee_order_open() -> bool:
 		return false
 	_coffee_sweep()
 	return not _coffee_tickets.is_empty()
+
+
+# The first ticket starts the shift. Its screen alone can stop it, and a
+# repeated request cannot move the deadline. Later tickets use coffee_take_order.
+func coffee_shift(token: int, start: bool, player_id: String) -> Dictionary:
+	var closed: Dictionary = {"ok": false, "reason": CoffeeOrders.say("busy")}
+	if FarmCommands.guest or token <= 0 or player_id not in players_present():
+		return closed
+	if not start:
+		if _coffee_shifts.get(player_id, {}).get("token") != token:
+			return closed
+		_coffee_forget(player_id)
+		return {"ok": true}
+	if token <= _last_shift.get(player_id, 0) or _coffee_shifts.has(player_id):
+		return closed
+	if not _at_shift(player_id):
+		return {"ok": false, "reason": CoffeeOrders.say("far")}
+	if not CoffeeTruck.shifts_open(coffee_truck_pose().stop, GameClock.elapsed_days):
+		return {"ok": false, "reason": CoffeeOrders.say("next_stop")}
+	var ticket: Dictionary = coffee_take_order(player_id)
+	if ticket.ok:
+		if coffee_truck.is_empty():
+			coffee_truck = CoffeeTruck.placed(GameClock.elapsed_days)
+		var limit: int = int(CoffeeOrders.shift_max() * CoffeeOrders.ticket_s() * 1000.0)
+		_last_shift[player_id] = token
+		_coffee_shifts[player_id] = {"token": token, "served": 0, "day": ticket.day, "until": Time.get_ticks_msec() + limit}
+	return ticket
 
 
 ## Host: `player_id` asks Maple for the next customer. { ok, number, day, left } (left = paid
@@ -1631,6 +1691,9 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 	if ticket.is_empty() or str(ticket["player"]) != who or int(ticket["day"]) != day or day != int(coffee_book["day"]):
 		return { "ok": false, "reason": "That order is not yours to serve." }
 	_coffee_tickets.erase(number)
+	# A burnt ticket ends a shift too. Restore it only after a successful pour.
+	var shift: Dictionary = _coffee_shifts.get(who, {})
+	_coffee_shifts.erase(who)
 	var ordered: Dictionary = CoffeeOrders.order(world_seed, day, number)
 	var levels: Array = CoffeeOrders.parse_pour(poured)
 	if not CoffeeOrders.poured_ok(ordered, levels):
@@ -1641,6 +1704,9 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 		return { "ok": false, "reason": CoffeeOrders.say("limit") }
 	var paid: Dictionary = CoffeeOrders.pay(ordered, levels)
 	(coffee_book["served"] as Dictionary)[who] = _coffee_served_by(who) + 1
+	if not shift.is_empty() and shift.served + 1 < CoffeeOrders.shift_max() and _coffee_room(who) > 0:
+		shift.served += 1
+		_coffee_shifts[who] = shift
 	add_credits(int(paid["pay"]))
 	coffee_book_changed.emit()
 	return { "ok": true, "pay": int(paid["pay"]), "tip": int(paid["tip"]), "in_spec": bool(paid["in_spec"]) }
@@ -1657,6 +1723,9 @@ func coffee_buy(player_id: String = "") -> String:
 	if credits < price:
 		return CoffeeOrders.say("poor")
 	add_credits(-price)
+	var walkers: Node = _walkers()
+	if walkers != null and walkers.has_method(&"coffee_paid"):
+		walkers.coffee_paid(who)
 	return ""
 
 
@@ -1790,6 +1859,7 @@ const OFFSET_CURRENT: int = -2147483648
 
 
 func _init() -> void:
+	farm_loaded.connect(_clear_visits)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
@@ -2009,7 +2079,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"fish_market", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
-	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
+	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
@@ -2032,15 +2102,15 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
-	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
 ]
 
@@ -2050,6 +2120,9 @@ const NOT_SAVED: Array[String] = [
 func farm_to_dict() -> Dictionary:
 	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
 	_save_elevator_air(out["cold_since"])
+	# FarmSync reads saved_to_dict directly and still sees the actual truck.
+	if not _coffee_shifts.is_empty():
+		out["coffee_truck"] = CoffeeTruck.placed(GameClock.elapsed_days)
 	return out
 
 
@@ -2349,6 +2422,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "'rover_depth' is out of range."
 	if depth is int and depth > 0 and not data.get("rover_zone", "") in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
 		return "'rover_depth' is set for a rover that is not in a zone with depths."
+	if data.get("trip_on_foot", false) and (data.get("rover_zone", "") != TUNNELS_ZONE or data.get("rover_lent", true) or data.get("_ore_at_entry", -1) < 0):
+		return "Invalid walking trip."
 	if data.has("rover_lent") and not data["rover_lent"] is bool:
 		return "'rover_lent' is not a yes or no."
 	if data.get("rover_lent", false) and data.get("rover_zone", "") == "":
@@ -3013,7 +3088,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	_car_sleepers.clear()
 	_tea_company.clear()
 	_rescue_notes.clear()
-	_ore_at_entry = -1
+	if not trip_on_foot:
+		_ore_at_entry = -1
 	zone_heat_trip = false
 	if not FarmCommands.guest:
 		QuestEngine.backfill_recipe_rewards(self)
@@ -4106,8 +4182,8 @@ func _beds() -> Object:
 
 ## Host: why `player_id` can't sleep at the camp in `zone` tonight, or "" (Camp.sleep_problem).
 func camp_problem(player_id: String, zone: String, paid: bool = false) -> String:
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-	var near: bool = at != null and Camp.near(zone, at, Camp.HOST_REACH_SLACK_M)
+	var at: Variant = tunnel_actor(player_id)
+	var near: bool = at != null and Camp.near(zone, at, 0.0 if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) else Camp.HOST_REACH_SLACK_M)
 	var why: String = Camp.sleep_problem(zone, camps_open.has(zone), depth_of(player_id), rover_zone == zone and rover_depth == 0, near, maxi(camp_supplies, 1 if paid else 0))
 	if why != "" or paid:
 		return why  # a night paid for tonight is not asked for the heater again
@@ -4222,8 +4298,8 @@ func buy_camp_supplies(player_id: String = "") -> String:
 	var zone: String = _zone_place_of(player_id)
 	if zone == "":
 		return Camp.buy_problem("", false, "", 0, camp_supplies, credits, false)
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-	var near: bool = rover_zone == zone and rover_depth == 0 and at != null and Camp.near(zone, at, Camp.HOST_REACH_SLACK_M)
+	var at: Variant = tunnel_actor(player_id)
+	var near: bool = rover_zone == zone and rover_depth == 0 and at != null and Camp.near(zone, at, 0.0 if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) else Camp.HOST_REACH_SLACK_M)
 	var reason: String = Camp.buy_problem(zone, camps_open.has(zone), zone, depth_of(player_id), camp_supplies, credits, near)
 	if reason != "":
 		return reason
@@ -4253,6 +4329,19 @@ func get_into_rover(player_id: String = "") -> String:
 	if problem == "" and not in_zone:
 		tractor_boarded(who)
 	return problem
+
+
+func borrow_tractor(id: String, player_id: String = "") -> String:
+	var crew: Node = _walkers()
+	if not crew.can_borrow(id) or not crew.is_out_on_farm(player_id) or place_of(player_id) != ZonePresence.FARM:
+		return "That tractor is not available."
+	if id in crew.borrowed.values() or crew.rovers.driver(id) != "":
+		return "Someone else is driving it."
+	if not crew._near_rover_id(id, crew.spot(crew.pose_of(player_id))):
+		return "Stand beside the tractor."
+	crew._go_in(player_id)
+	crew.borrowed[player_id] = id
+	return ""
 
 
 func ride_rover(rover_id: String, player_id: String = "") -> String:
@@ -10015,6 +10104,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		if place != ZonePresence.DOME:
 			if rover_zone != "" and place == rover_zone:
 				_trip_players[player_id] = true
+				if trip_on_foot and not _walkers().is_in_zone(player_id):
+					_walkers().arrive_below(player_id)
 			# A guest reporting a rover zone after 02:00 is about to be carried out to bed
 			# (or was already rescued today and is finishing a late fade-in): do not wake them
 			# from bed before _tick_recall runs.
@@ -10029,6 +10120,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		_end_visit(player_id)
 		_air_stay.erase(player_id)
 		if _walkers().has_method(&"forget_room"):
 			_walkers().forget_room(player_id)
@@ -10304,6 +10396,9 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_end_visit(player_id)
+	_last_talk.erase(player_id)
+	_last_shift.erase(player_id)
 	_air_stay.erase(player_id)
 	MarmaladeRun.return_drum(self, rover_for(player_id))
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
@@ -10353,6 +10448,7 @@ func forget_place(player_id: String) -> void:
 ## A session starting or ending: only this screen's own player is known. A host whose
 ## session ends with the last one on the trip gone sends the rover home.
 func clear_other_places() -> void:
+	_clear_visits("" if FarmCommands.guest else local_player_id)
 	var mine: Variant = player_places.get(local_player_id)
 	var my_transit: Variant = _in_transit.get(local_player_id)
 	var others: bool = false
@@ -10401,6 +10497,13 @@ func _nobody_on_the_trip() -> bool:
 ## `refresh` asks the screen's rover where it is first (not on a load). Returns true
 ## if it was moved.
 func settle_rover_depth(refresh: bool = true) -> bool:
+	if trip_on_foot and not FarmCommands.guest:
+		rover_transforms[TUNNEL_ROVER] = TUNNEL_START if rover_depth == 0 else ZoneDepth.start_transform()
+		if refresh:
+			rover_epoch += 1
+			_walkers().prune_zone()
+			_emit_field_rover_changed()
+		return true
 	var loading_changed_hub: bool = not refresh and rover_depth == 0 and rover_zone in [MineDepth.ZONE, IceDepth.ZONE, AquiferDepth.ZONE]
 	if FarmCommands.guest or (rover_depth <= 0 and not loading_changed_hub):
 		settle_due = false
@@ -10457,15 +10560,15 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 	var hub_hatch: Vector3 = AquiferDepth.hatch_position() if aquifer else (MineDepth.hatch_position() if mine else (IceDepth.hatch_position() if ice else (VallesDepth.hatch_position() if valles else (OlympusDepth.hatch_position() if olympus else (PolarDepth.hatch_position() if polar else ZoneDepth.descent_position(0, rover_zone))))))
 	var down_at: Vector3 = hub_hatch if rover_depth == 0 else ZoneDepth.descent_position(rover_depth, rover_zone)
 	var there: Vector3 = down_at if going_down else ZoneDepth.ascent_position()
-	reason = _rover_reach_problem(there, rover_zone)
+	reason = _rover_reach_problem(there, rover_zone, player_id)
 	if reason != "":
 		return reason
 	var pose: Transform3D = ZoneDepth.arrival_pose(target_depth, going_down, false, rover_zone)
 	if (aquifer or mine or ice or valles or olympus or polar) and not going_down and target_depth == 0:
 		pose = Transform3D(Basis.IDENTITY, hub_hatch + Vector3(0.0, 0.05, TunnelRock.CELL_M))  # beside the Aquifer's or Mine's hatch
-	_move_rover_to(target_depth, pose)
+	_move_rover_to(target_depth, pose, player_id)
 	_note_zone_depth(rover_zone, target_depth, player_id)
-	if going_down and rover_zone == TUNNELS_ZONE and not FarmCommands.guest:
+	if going_down and rover_zone == TUNNELS_ZONE and not trip_on_foot and not FarmCommands.guest:
 		_apply_basalt_knock(target_depth, player_id)
 	return ""
 
@@ -10585,6 +10688,8 @@ func lava_deep_problem() -> String:
 func _rover_trip_problem(player_id: String) -> String:
 	if not rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
 		return "The rover is not in a zone."
+	if rover_zone == TUNNELS_ZONE and (trip_on_foot or _walkers().is_in_zone(_player(player_id))):
+		return "" if tunnel_actor(player_id) != null else "Join the group first."
 	var driver: String = CoopRovers.driver(TUNNEL_ROVER)
 	if driver == "":
 		var here: bool = place_of(player_id) == rover_zone and depth_of(player_id) == rover_depth
@@ -10600,17 +10705,46 @@ func _rover_trip_problem(player_id: String) -> String:
 ## No SaveGame.saving here: it would make a screen whose rover has not caught up yet
 ## overwrite the pose a guest has driven to.
 ## `want` is the zone the move is for; only change_depth passes the Aquifer.
-func _rover_reach_problem(there: Vector3, want: String = TUNNELS_ZONE) -> String:
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+static func within_reach(at: Vector3, there: Vector3) -> bool:
+	return Vector2(at.x - there.x, at.z - there.z).length() <= ZoneDepth.REACH_M
+
+
+## A scene can supply its live rover without looking up controllers every frame.
+func tunnel_actor(player_id: String, live: Variant = null) -> Variant:
+	var who: String = _player(player_id)
+	if rover_zone == TUNNELS_ZONE:
+		var walkers: Node = _walkers()
+		if walkers.is_in_zone(who, TUNNELS_ZONE):
+			if live == null and (place_of(who) != rover_zone or depth_of(who) != rover_depth):
+				return null
+			if walkers.in_zone[who].depth == rover_depth:
+				return walkers.spot(walkers.pose_of(who))
+		if trip_on_foot or walkers.is_out(who) or walkers.is_in_area(who) or walkers.is_riding(who):
+			return null
+	return live if live != null else _rover_pose_now(TUNNEL_ROVER)
+
+
+func _rover_reach_problem(there: Vector3, want: String = TUNNELS_ZONE, player_id: String = "") -> String:
+	var at: Variant = tunnel_actor(player_id)
+	if want == TUNNELS_ZONE and _walkers().is_in_zone(_player(player_id)) and (at == null or not within_reach(at, there)):
+		return "Walk closer."
 	return ZoneDepth.reach_problem(there, rover_zone, at != null, at if at != null else Vector3.ZERO, want)
 
 
 ## Host: puts the rover at `target_depth` at `pose` and tells everyone.
-func _move_rover_to(target_depth: int, pose: Transform3D) -> void:
+func _move_rover_to(target_depth: int, pose: Transform3D, leader: String = "") -> void:
 	rover_depth = target_depth
 	rover_transforms[TUNNEL_ROVER] = pose
 	rover_epoch += 1
 	_note_depth(rover_zone, target_depth)
+	if rover_zone == TUNNELS_ZONE:
+		if trip_on_foot:
+			for who: String in player_places:
+				if place_of(who) == rover_zone and not is_camping(who) and not _walkers().is_in_area(who):
+					_set_place(who, rover_zone, target_depth)
+					_walkers().arrive_below(who)
+		var destination: String = "the hub" if target_depth == 0 else "depth %d" % target_depth
+		post_phone("%s led the group to %s." % [CoopUI.player_name(_player(leader), self), destination])
 	_emit_field_rover_changed()
 
 
@@ -10697,7 +10831,7 @@ func repair_lift(player_id: String = "") -> String:
 	var reason: String = ice_depth_problem(depth) if zone == IceDepth.ZONE else (deep_problem(zone) if ZoneDepth.is_deep(depth) else "")
 	if reason != "":
 		return reason
-	reason = _rover_reach_problem(ZoneDepth.lift_position(depth), zone)
+	reason = _rover_reach_problem(ZoneDepth.lift_position(depth), zone, player_id)
 	if reason != "":
 		return reason
 	var cost: Vector2i = ZoneDepth.lift_cost(depth)
@@ -10745,13 +10879,13 @@ func use_lift(target_depth: int, player_id: String = "") -> String:
 		reason = deep_problem(rover_zone)
 		if reason != "":
 			return reason
-	reason = _rover_reach_problem(ZoneDepth.lift_position(rover_depth), rover_zone)
+	reason = _rover_reach_problem(ZoneDepth.lift_position(rover_depth), rover_zone, player_id)
 	if reason != "":
 		return reason
 	var going_down: bool = target > rover_depth
-	_move_rover_to(target, ZoneDepth.arrival_pose(target, target > 0, true))
+	_move_rover_to(target, ZoneDepth.arrival_pose(target, target > 0, true), player_id)
 	_note_zone_depth(rover_zone, target, player_id)
-	if going_down and rover_zone == TUNNELS_ZONE and not FarmCommands.guest:
+	if going_down and rover_zone == TUNNELS_ZONE and not trip_on_foot and not FarmCommands.guest:
 		_apply_basalt_knock(target, player_id)
 	return ""
 
@@ -10821,6 +10955,37 @@ func rover_is_away(rover_id: String) -> bool:
 ## entrance, which lends it: `rover_lent`). Returns "" or why not. It comes in at
 ## the mouth and comes out where it went in. While a field rover is live in the
 ## tunnels (fast_travel) the farm rover cannot go in: there is one rover there.
+func walk_tubes(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.FARM or _walkers().is_riding(who) or _walkers().is_in_area(who):
+		return "Start at the tunnel mouth."
+	if TunnelRecall.closed(GameClock.elapsed_days):
+		return TunnelRecall.text("closed_text")
+	if _first_drive_too_late(TUNNELS_ZONE):
+		return ZoneExposure.drive_too_late_text(TUNNELS_ZONE)
+	var walking: bool = _walkers().is_out_on_farm(who)
+	var rid: String = _walkers().borrowed.get(who, rover_for(who))
+	var fleet: Node = rovers_node if rovers_node != null else CoopRovers
+	if not walking and (tractor_locked(rid) or not fleet.driver(rid) in ["", who] or rover_is_away(rid)):
+		return "Walk up to the tunnel mouth."
+	var at: Variant = _walkers().spot(_walkers().pose_of(who)) if walking else _rover_pose_now(rid)
+	if at == null or Vector2(at.x - TUNNEL_PAD.x, at.z - TUNNEL_PAD.z).length() > ZoneDepth.REACH_M:
+		return "Stand on the tunnel pad."
+	if rover_zone != "" and rover_zone != TUNNELS_ZONE:
+		return FastTravel.text("field_rover_out")
+	if not walking:
+		SaveGame.saving.emit()
+		clear_rover_route(rid)
+		fleet.release(who)
+		_walkers().borrowed.erase(who)
+	var first: bool = not zones_unlocked.has(TUNNELS_ZONE)
+	if first:
+		_charge_first_drive(TUNNELS_ZONE)
+		zones_unlocked.append(TUNNELS_ZONE)
+	return _join_field(TUNNELS_ZONE, who, true)
+
+
+## The old drive command still brings a lent tractor out.
 func move_rover(into_tunnels: bool, player_id: String = "") -> String:
 	return _move_rover(TUNNELS_ZONE if into_tunnels or rover_zone == "" else rover_zone, into_tunnels, player_id)
 
@@ -11128,13 +11293,20 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		return TunnelRecall.text("closed_text")
 	if rover_zone != "" and rover_zone != zone_id:
 		return FastTravel.text("field_rover_out")
+	return _join_field(zone_id, player_id, false)
+
+
+func _join_field(zone_id: String, player_id: String, mouth: bool) -> String:
 	var plan: String = FastTravel.arrival_plan(rover_zone != "", rover_depth, _places_in(zone_id, player_id))
+	if mouth and rover_zone != "":
+		plan = FastTravel.JOIN
 	if plan == FastTravel.START:
 		SaveGame.saving.emit()
 		rover_transforms[TUNNEL_ROVER] = TUNNEL_START
 		rover_zone = zone_id  # the farm rover stays where it is, home
 		zone_heat_trip = false  # a new trip, even into the zone the rover already stood in
-		_ore_at_entry = -1  # a fast-travel rescue takes credits only [PLACEHOLDER]: the farm's ore is not the zone's
+		trip_on_foot = zone_id == TUNNELS_ZONE
+		_ore_at_entry = crystal_ore if trip_on_foot else -1
 		rover_epoch += 1
 	elif plan == FastTravel.RE_PARK:
 		if CoopRovers.driver(TUNNEL_ROVER) != "":
@@ -11143,7 +11315,7 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		zone_heat_trip = false  # a new trip from the hub
 		rover_transforms[TUNNEL_ROVER] = TUNNEL_START
 		rover_epoch += 1
-	if plan != FastTravel.JOIN and not rover_lent and not FarmCommands.guest and rover_fuel_liters(TUNNEL_ROVER) < FIELD_RESERVE_L:
+	if plan != FastTravel.JOIN and not trip_on_foot and not rover_lent and not FarmCommands.guest and rover_fuel_liters(TUNNEL_ROVER) < FIELD_RESERVE_L:
 		_fuel_dips.erase(TUNNEL_ROVER)
 		_fuel_clues.erase(TUNNEL_ROVER)
 		rover_fuel[TUNNEL_ROVER] = FIELD_RESERVE_L
@@ -11155,7 +11327,13 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 	if rover_depth > 0:
 		_note_player_depth(_player(player_id), zone_id, rover_depth)
 	_trip_players[player_id] = true
-	_console_arrivals[player_id] = true
+	if trip_on_foot:
+		_walkers().arrive_below(player_id)
+	elif not mouth:
+		_console_arrivals[player_id] = true
+	if mouth:
+		_walkers().out.erase(player_id)
+		post_phone(_crossing_line(zone_id, true))
 	if plan != FastTravel.JOIN:
 		_emit_field_rover_changed()  # a rover moved; joining moves none, so nobody's lease is lost
 	return ""
@@ -11172,6 +11350,18 @@ func leave_zone(player_id: String = "") -> String:
 	if Shuttle.is_away_place(zone):
 		return Shuttle.text("home_by_console_text")  # the way home is the hub's return shuttle
 	var leaving: String = _player(player_id)
+	if trip_on_foot and zone == TUNNELS_ZONE:
+		var at_exit: Variant = tunnel_actor(leaving)
+		if rover_depth != 0 or at_exit == null or not within_reach(at_exit, TUNNEL_EXIT):
+			return "Walk to the exit in the hub."
+		_in_transit.erase(leaving)
+		_set_place(leaving, ZonePresence.FARM, 0)
+		_trip_players.erase(leaving)
+		_walkers().at_mouth(leaving)
+		if _nobody_on_the_trip():
+			_release_field_rover()
+			_emit_field_rover_changed()
+		return ""
 	if rover_zone == zone and _zone_rover_empty():
 		var at_pad: Variant = _rover_pose_now(TUNNEL_ROVER)
 		var on_exit_pad: bool = not rover_lent and depth_of(player_id) == 0 and rover_depth == 0 \
@@ -11187,7 +11377,9 @@ func leave_zone(player_id: String = "") -> String:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:
 		return "The way home is from the hub."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
+	if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) and (at == null or not within_reach(at, TUNNEL_EXIT)):
+		return "Walk to the exit in the hub."
 	if at == null or (at as Vector3).distance_to(TUNNEL_EXIT) > TUNNEL_PAD_REACH_M:
 		return "The rover is not on the pad."
 	_in_transit.erase(player_id)
@@ -11581,6 +11773,8 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
 	_cold_kept.erase(leaving)  # a rescue ends the cold: no grace
 	_air_stay.erase(leaving)
+	if trip_on_foot:
+		_walkers().in_zone.erase(leaving)
 	var ore: int = 0 if _console_arrivals.has(leaving) else ore_carried_in()
 	_console_arrivals.erase(leaving)
 	_trip_players.erase(leaving)  # carried out: off the trip
@@ -12567,7 +12761,12 @@ func can_drive_rover(player_id: String, rover_id: String) -> bool:
 	if player_id == "" or rover_id == "":
 		return false
 	if rover_id == TUNNEL_ROVER:
-		return true
+		return not trip_on_foot
+	var loans: Dictionary = _walkers().borrowed
+	if loans.has(player_id):
+		return loans[player_id] == rover_id
+	if rover_id in loans.values():
+		return false
 	var owner: String = owner_of_rover(rover_id)
 	if owner == "":
 		return player_id == local_player_id
@@ -13169,6 +13368,129 @@ func _npc_farm_places() -> Array[Vector2]:
 	return out
 
 
+# `keep` is a player whose screen stays open: a host opening or ending a session.
+func _clear_visits(keep: String = "") -> void:
+	for who: String in _coffee_shifts.keys():
+		if who != keep:
+			_coffee_forget(who)
+	for held: Dictionary in [_last_shift, _talks, _last_talk, _prompts]:
+		for who: String in held.keys():
+			if who != keep:
+				held.erase(who)
+	for key: Array in _talk_times.keys():
+		if keep == "" or key[1] not in ["", keep]:
+			_talk_times.erase(key)
+
+
+func _end_visit(who: String) -> void:
+	if _coffee_shifts.has(who):
+		_coffee_forget(who)
+	_talks.erase(who)
+	_prompts.erase(who)
+
+
+# The dome is a point and click room. Everybody sees it from this camera.
+func _listener(id: String, who: String) -> Vector2:
+	var pose: Dictionary = npc_pose(id)
+	if pose.is_empty() or place_of(who) != pose.zone or who not in players_present() or who == MANAGER_ID or robots.has(who) or _in_transit.has(who) or _walkers().is_in_area(who):
+		return Vector2.INF
+	if pose.zone == NpcRounds.DOME:
+		return Vector2(0.0, 6.5)
+	var at: Variant = standing_at(who)
+	if at is Vector3:
+		var here := Vector2(at.x, at.z)
+		var slack: float = CoopWalkers.AREA_SLACK_M if who != local_player_id else 0.0
+		if here.distance_to(pose.at) <= NpcRounds.TALK_M + slack:
+			return here
+	return Vector2.INF
+
+
+## Whether this screen's player is near enough for `id` to wait for them. A phone call is not.
+func npc_in_reach(id: String) -> bool:
+	return _listener(id, local_player_id).is_finite()
+
+
+# Saying the same prompt again changes nothing: it uses the usual bystander timer.
+func npc_prompt(id: String, player_id: String) -> bool:
+	if FarmCommands.guest:
+		return false
+	if id == "":
+		return _prompts.erase(player_id)
+	if not _walkers().is_out_on_farm(player_id) or place_of(player_id) != ZonePresence.FARM or not _listener(id, player_id).is_finite():
+		return false
+	_prompts[player_id] = id
+	return true
+
+
+# Zero opens a screen, increasing numbers refresh it, -1 closes only that screen.
+func npc_conversation(id: String, token: int, pulse: int, player_id: String) -> bool:
+	if FarmCommands.guest or token <= 0 or not NpcRounds.has(id):
+		return false
+	var talk: Dictionary = _talks.get(player_id, {})
+	var now: int = Time.get_ticks_msec()
+	if pulse == 0:
+		# A newer screen takes over from one whose close was lost.
+		if token <= _last_talk.get(player_id, 0):
+			return false
+		var at: Vector2 = _listener(id, player_id)
+		if not at.is_finite():
+			return false
+		var until: int = _talk_until(id, player_id, now)
+		if now >= until:
+			return false
+		_last_talk[player_id] = token
+		talk = {"id": id, "token": token, "until": until, "at": at}
+		_talks[player_id] = talk
+		if not npc_rounds.has(id):
+			var pose: Dictionary = npc_pose(id)
+			npc_rounds[id] = {"s": pose.s, "side": pose.side, "held": 0.0, "day": GameClock.get_day_index(), "yaw": pose.yaw}
+	elif talk.get("token") != token or talk.id != id:
+		return false
+	elif pulse == -1:
+		return _talks.erase(player_id)
+	elif pulse <= talk.pulse or not _still_talking(player_id, talk, now):
+		return false
+	talk.pulse = pulse
+	talk.expiry = now + TALK_TIMEOUT_MS
+	for key: Array in [[id, player_id], [id, ""]]:
+		_talk_times[key].rest = now + TALK_REST_MS
+	return true
+
+
+# When a hold opened now must end. A new token goes on with the time of the last one.
+func _talk_until(id: String, who: String, now: int) -> int:
+	for key: Array in _talk_times.keys():
+		if now >= _talk_times[key].rest:
+			_talk_times.erase(key)
+	var fresh: int = now + TALK_REST_MS
+	var own: Dictionary = _talk_times.get_or_add([id, who], {"until": now + TALK_LIMIT_MS, "rest": fresh})
+	var everybody: Dictionary = _talk_times.get_or_add([id, ""], {"until": now + TALK_LIMIT_ALL_MS, "rest": fresh})
+	return mini(own.until, everybody.until)
+
+
+# Lasts while the player is in reach, so a rover may still roll to a stop.
+func _still_talking(who: String, talk: Dictionary, now: int) -> bool:
+	if now >= talk.expiry or now >= talk.until:
+		return false
+	var at: Vector2 = _listener(talk.id, who)
+	if at.is_finite():
+		talk.at = at
+	return at.is_finite()
+
+
+func _talk_targets() -> Dictionary:
+	var targets: Dictionary = {}
+	if _talks.is_empty():
+		return targets
+	for who: String in _talks.keys():
+		var talk: Dictionary = _talks[who]
+		if not _still_talking(who, talk, Time.get_ticks_msec()):
+			_talks.erase(who)
+		else:
+			targets.get_or_add(talk.id, who)
+	return targets
+
+
 ## Host: walks Bram, Dr. Lin and Kestrel on by `seconds` of the running clock (so not
 ## while paused). Guests never do: theirs comes in the farm snapshot. It needs no scene:
 ## the figures walk on while the host is in the dome or away.
@@ -13180,19 +13502,39 @@ func tick_npc_rounds(seconds: float) -> void:
 	_ensure_npc_detours()  # a change of detour remaps the states before they step
 	_npc_scan_in -= seconds
 	var looked: bool = false
+	var targets: Dictionary = _talk_targets()
 	for id: String in NpcRounds.ids():
 		if not npc_present(id):
 			npc_rounds.erase(id)
 			continue
 		var before: Variant = npc_rounds.get(id)
 		var state: Dictionary = before if before is Dictionary else {}
+		if targets.has(id):
+			# Keep the leg and side step across dawn. Resume toward the current
+			# stop at walking speed, using the same detours and obstacle checks.
+			var listener: String = targets[id]
+			var way: Vector2 = _talks[listener].at - npc_pose(id).at
+			state.day = day
+			if not way.is_zero_approx():
+				state.yaw = atan2(way.x, way.y)
+			# The ordinary wait runs alongside a talk. Never skip a rover check.
+			state.held = minf(NpcRounds.WAIT_S, state.held + seconds) if _walkers().is_out_on_farm(listener) else 0.0
+			continue
 		# Only a figure out on the farm has anything to step round.
 		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0)), npc_detour(id)).get("zone") == NpcRounds.FARM:
 			looked = true
 			if _npc_scan_in <= 0.0:
 				_npc_scan_in = NPC_SCAN_S
 				_look_for_npc_obstacles()
-		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id))
+		var prompt := Vector2.INF
+		for who: String in _prompts.keys():
+			if _prompts[who] == id:
+				if _walkers().is_out_on_farm(who):
+					prompt = _listener(id, who)
+				if prompt.is_finite():
+					break
+				_prompts.erase(who)
+		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id), prompt)
 
 
 ## The farm rovers on the farm and the players on foot there, as (x, z). Riders and
@@ -13223,7 +13565,11 @@ func npc_pose(id: String) -> Dictionary:
 		return {}
 	# The detour first: a change of detour remaps the state it then reads.
 	var detour: Dictionary = npc_detour(id)
-	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
+	var pose: Dictionary = NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
+	for talk: Dictionary in _talks.values():
+		if talk.id == id:
+			pose.walking = false
+	return pose
 
 
 func _on_clock_ran_coffee_truck(delta_days: float) -> void:
@@ -13235,6 +13581,15 @@ func _on_clock_ran_coffee_truck(delta_days: float) -> void:
 func tick_coffee_truck(seconds: float) -> void:
 	if FarmCommands.guest or not is_finite(seconds) or seconds <= 0.0:
 		return
+	if not _coffee_shifts.is_empty():
+		_coffee_sweep()
+		if CoffeeTruck.jumped(coffee_truck, GameClock.elapsed_days, seconds, GameClock.seconds_per_day):
+			for who: String in _coffee_shifts.keys():
+				_coffee_forget(who)
+		elif not _coffee_shifts.is_empty():
+			# Keep even a truck serving just short of the plaza exactly here.
+			coffee_truck.clock = GameClock.elapsed_days
+			return
 	# Read every tick: a place half a second old is up to 2 m behind the truck.
 	_truck_people.clear()
 	_truck_vehicles.clear()
@@ -14623,6 +14978,13 @@ func sentinel_chance() -> float:
 
 
 func set_rover_lights(on: bool, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if rover_zone == TUNNELS_ZONE and _walkers().is_in_zone(who, TUNNELS_ZONE):
+		if tunnel_actor(who) == null:
+			return "Join the group first."
+		_walkers().suit_lamps[who] = on
+		watch_tube_walker(who)
+		return ""
 	if not rover_in_tunnels:
 		return "The rover is not in the tunnels."
 	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
@@ -14659,7 +15021,9 @@ func place_beacon(spot_id: String, player_id: String = "") -> String:
 	if reason == "":
 		reason = LavaHub.job_problem(quest_state)
 	if reason == "":
-		var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
+		var at: Variant = tunnel_actor(player_id)  # honours the told pose and the drive lease
+		if at != null and _walkers().is_in_zone(player_id) and not within_reach(at, LavaHub.spot_position(spot_id)):
+			return "Walk closer to the spot."
 		reason = LavaHub.reach_problem(spot_id, rover_zone, at != null, at if at != null else Vector3.ZERO)
 	if reason != "":
 		return reason
@@ -14718,6 +15082,8 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, rover_depth))
 		if not today.is_empty():
 			today["finds"] = today["finds"] + ZoneHazards.samples_for(world_seed, ZoneDepth.ZONE, rover_depth, day)
+			if trip_on_foot and "_seam" in find_id and _walkers().is_in_zone(player_id, ZoneDepth.ZONE):
+				today.finds.append_array(HandMining.tube_seams(world_seed, rover_depth, day))
 	var taken: Array = ZoneDepth.taken_today(finds_taken, zone, day)
 	var reason: String = ""
 	if rover_depth < ZoneDepth.DEPTH or rover_depth > ZoneDepth.max_depth_of(zone):
@@ -14743,7 +15109,9 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 	var rover_at: Variant = null
 	if reason == "":
 		var find: Dictionary = ZoneDepth.find_in(today, find_id)
-		rover_at = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
+		rover_at = tunnel_actor(player_id)  # honours the told pose and the drive lease
+		if zone == TUNNELS_ZONE and rover_at != null and _walkers().is_in_zone(player_id) and not within_reach(rover_at, TunnelRock.at_in(today.grid, find.cell)):
+			return AquiferDepth.find_result(false, false, "", "Walk closer to the find.")
 		reason = ZoneDepth.reach_problem(TunnelRock.at_in(today["grid"], find["cell"]), rover_zone, rover_at != null, rover_at if rover_at != null else Vector3.ZERO, zone)
 		if reason == "" and aquifer:
 			# Deep water is in the way as it is for the rover: a find past it waits for the pump.
@@ -14758,6 +15126,16 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		return AquiferDepth.find_result(false, false, "", reason)
 	var taken_find: Dictionary = ZoneDepth.find_in(today, find_id)
 	var kind: String = str(taken_find["kind"])
+	if zone == TUNNELS_ZONE and kind == "seam":
+		reason = HandMining.problem(self, taken_find.node, player_id)
+		if reason != "":
+			return AquiferDepth.find_result(false, false, "", reason)
+		finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
+		_count_quest_action(_player(player_id), "mine_fissure")
+		HandMining.award(self, taken_find.node, player_id)
+		finds_changed.emit()
+		update_quests([], false)
+		return AquiferDepth.find_result(true, false, "", "")
 	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind, rover_depth) if valles else (OlympusDepth.reward(kind) if olympus else (PolarDepth.reward(kind, rover_depth) if polar else ZoneDepth.reward(kind, rover_depth))))))
 	finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
 	_count_quest_action(_player(player_id), FIND_PREFIX + zone + ":" + kind)
@@ -15081,9 +15459,9 @@ func clear_loose_basalt(layout_day: int, player_id: String = "") -> String:
 		return "No loose basalt here."
 	if cleared:
 		return "Already cleared today."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	var there: Vector3 = TunnelRock.at_in(today["grid"], fall["beside"])
-	if at == null or Vector2(there.x - (at as Vector3).x, there.z - (at as Vector3).z).length() > ZoneDepth.REACH_M + ZoneDepth.HOST_REACH_SLACK_M:
+	if at == null or Vector2(there.x - (at as Vector3).x, there.z - (at as Vector3).z).length() > ZoneDepth.REACH_M + (0.0 if _walkers().is_in_zone(who) else ZoneDepth.HOST_REACH_SLACK_M):
 		return "Too far."
 	if crystal_ore < ZoneDepth.BASALT_CLEAR_ORE:
 		return "Not enough crystal ore."
@@ -15184,21 +15562,55 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 	if reason == "":
 		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth_of(player_id), day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, depth_of(player_id)))
 		var vent: Dictionary = ZoneHazards.vent_in(vents, vent_id)
-		var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
+		var at: Variant = tunnel_actor(player_id)  # honours the told pose and the drive lease
+		if at != null and _walkers().is_in_zone(player_id) and ZoneHazards.cell_of(at) != vent.cell:
+			return "You are clear of that vent."
 		reason = ZoneHazards.reach_problem(TunnelRock.at_in(today["grid"], vent["cell"]), rover_zone, at != null, at if at != null else Vector3.ZERO)
 	if reason != "":
 		return reason
+	if _walkers().is_in_zone(player_id, TUNNELS_ZONE):
+		zone_heat_trip = true
+		step_back(player_id, ZoneHazards.vent_in(vents, vent_id), vents)
+		post_phone("VENT: A blast of hot air pushed %s back." % CoopUI.player_name(player_id, self))
+		return ""
 	if not zone_heat_trip:
 		zone_heat_trip = true
 		post_phone(VentSpider.WORDS["held"] if pack_wrapped else ZoneHazards.WORDS["struck"])
 	return ""
 
 
+## The cell we came from wins. A load or a late pose can leave us without one.
+func step_back(who: String, vent: Dictionary, vents: Array) -> void:
+	var entry: Dictionary = _walkers().in_zone[who]
+	var cell: Vector2i = vent.cell
+	var last: Vector2i = entry.get("pass", {}).get("from", cell)
+	var grid: PackedStringArray = ZoneDepth.grid_for(rover_depth, world_seed, GameClock.get_day_index())
+	for direction: Vector2i in [last - cell, Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+		if direction.length_squared() != 1 or not ZoneHazards.vent_at(vents, cell + direction).is_empty():
+			continue
+		var safe: Vector3 = TunnelRock.at_in(grid, cell + direction)
+		if TunnelRock.holds_in(grid, safe):
+			entry.pose = [safe.x, 0.0, safe.z, 0.0, 0.0]
+			return
+
+
+func watch_tube_walker(who: String) -> void:
+	if not _walkers().is_in_zone(who, TUNNELS_ZONE):
+		return
+	var at: Variant = tunnel_actor(who)
+	if at == null or rover_zone != TUNNELS_ZONE:
+		return
+	if rover_depth == 0:
+		watch_sentinel(TUNNEL_ROVER, at, _walkers().pose_of(who)[4], who)
+	else:
+		watch_vents(TUNNEL_ROVER, at, who, true)
+
+
 ## Host: the zone's rover is at `at`, driven by `player_id`. A vent it passes on the
 ## vent's cool half, with no blast on the trip so far, is counted for the driver
 ## (COOL_PASS_COUNT, no XP): Orin's Cool Hand. The host reads the poses it already has,
 ## so a guest sends nothing new and only the host's clock and rover decide.
-func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
+func watch_vents(rover_id: String, at: Vector3, player_id: String = "", walking: bool = false) -> void:
 	if FarmCommands.guest or rover_id != TUNNEL_ROVER:
 		return
 	if rover_zone != ZoneHazards.ZONE or not rover_depth in ZoneHazards.VENT_DEPTHS:
@@ -15207,16 +15619,17 @@ func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
 	_tell_vent_spider(at)
 	var day: int = GameClock.get_day_index()
 	var floor_key: String = "%d:%d:%d" % [world_seed, rover_depth, day]
-	if _vent_pass.get("floor", "") != floor_key:
+	var crossing: Dictionary = _walkers().in_zone[player_id].get_or_add("pass", {}) if walking else _vent_pass
+	if crossing.get("floor", "") != floor_key:
 		_vent_pass_vents = ZoneHazards.vents_for(world_seed, rover_zone, rover_depth, day)
-	if ZoneHazards.passed_cool(_vent_pass, floor_key, _vent_pass_vents, ZoneHazards.cell_of(at), GameClock.elapsed_days, zone_heat_trip, _player(player_id)):
+	if ZoneHazards.passed_cool(crossing, floor_key, _vent_pass_vents, ZoneHazards.cell_of(at), GameClock.elapsed_days, zone_heat_trip, _player(player_id)):
 		_count_quest_action(_player(player_id), COOL_PASS_COUNT)
 		update_quests([], false)
-	elif _vent_pass.get("spoiled", false):
+	elif crossing.get("spoiled", false):
 		# The host's clock saw heat in the vent (a guest's clock may differ a little): the
 		# phone, which every player hears, says so rather than leaving the pass silent.
-		_vent_pass["spoiled"] = false
-		post_phone(ZoneHazards.WORDS["spoiled"])
+		crossing["spoiled"] = false
+		post_phone("VENT: Too hot for a clean pass." if walking else ZoneHazards.WORDS["spoiled"])
 
 
 ## How many of today's vent samples nobody has taken yet.
@@ -15227,7 +15640,7 @@ func vent_samples_left() -> int:
 
 ## The rover's place and speed, from whoever drives it. Lit, fast or on top of it,
 ## it scares the Sentinel.
-func watch_sentinel(rover_id: String, at: Vector3, speed_mps: float) -> void:
+func watch_sentinel(rover_id: String, at: Vector3, speed_mps: float, walker: String = "") -> void:
 	if FarmCommands.guest or not sentinel_out or rover_id != TUNNEL_ROVER or rover_zone != TUNNELS_ZONE or rover_depth != 0:
 		return  # the Sentinel is in the hub; below, its coordinates mean nothing
 	var away: float = at.distance_to(SENTINEL_AT)
@@ -15236,8 +15649,15 @@ func watch_sentinel(rover_id: String, at: Vector3, speed_mps: float) -> void:
 	if not sentinel_sighted:
 		# Once per sighting, before it can bolt, so the rules come first.
 		sentinel_sighted = true
-		post_phone(SENTINEL_HINT)
-	if rover_lights:
+		post_phone("SENTINEL: Lamp off. Walk and give it room." if walker != "" else SENTINEL_HINT)
+	if walker != "":
+		if _walkers().suit_lamps.get(walker, false):
+			_scare_sentinel("It saw a suit lamp.")
+		elif absf(speed_mps) > Walker.SPEED_MPS + 0.01:
+			_scare_sentinel("It heard running feet.")
+		elif away < SENTINEL_CROWDED_M:
+			_scare_sentinel("Someone got too close.")
+	elif rover_lights:
 		_scare_sentinel("The rover's lights were on.")
 	elif absf(speed_mps) > SENTINEL_CALM_MPS:
 		_scare_sentinel("The rover came too fast.")
@@ -15265,12 +15685,15 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 		return "The cup can't hold that."
 	if not rover_in_tunnels:
 		return "The rover is not in the tunnels."
-	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+	if not _walkers().is_in_zone(_player(player_id), TUNNELS_ZONE) and not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
 		return "Someone else is driving the rover."
 	if _not_with_rover(player_id) or rover_depth != 0:
 		return "Nothing is in the cup's reach."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose: no save of this screen's rover over it
-	if at != null:
+	var at: Variant = tunnel_actor(player_id)  # honours the told pose: no save of this screen's rover over it
+	if _walkers().is_in_zone(player_id, TUNNELS_ZONE):
+		for who: String in _walkers().zone_poses(TUNNELS_ZONE, 0):
+			watch_tube_walker(who)
+	elif at != null:
 		watch_sentinel(TUNNEL_ROVER, at, 0.0)
 	if is_caught(SENTINEL) or at == null or not sentinel_in_reach(at as Vector3):
 		return "Nothing is in the cup's reach."
@@ -15340,9 +15763,9 @@ func catch_vent_spider(reading_c: float, player_id: String = "") -> String:
 		return "The cup can't hold that."
 	if not rover_in_tunnels:
 		return "The rover is not in the tunnels."
-	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+	if not _walkers().is_in_zone(_player(player_id), TUNNELS_ZONE) and not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
 		return "Someone else is driving the rover."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	if _not_with_rover(player_id) or rover_zone != TUNNELS_ZONE or rover_depth != VentSpider.DEPTH \
 			or at == null or not vent_spider_in_reach(at as Vector3):
 		return "Nothing is in the cup's reach."

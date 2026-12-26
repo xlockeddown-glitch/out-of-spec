@@ -66,7 +66,7 @@ func _add_beacon(spot: Node3D) -> void:
 	CuteProps.beacon(spot, 0.0, false)
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 1.44, 0.0)
-	light.light_color = CYAN
+	light.light_color = Color("ffca83") if GameState.trip_on_foot else CYAN
 	light.omni_range = LIGHT_RANGE_M
 	light.light_energy = LIGHT_ENERGY
 	spot.add_child(light)

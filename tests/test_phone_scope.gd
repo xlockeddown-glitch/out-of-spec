@@ -4,6 +4,23 @@ extends RefCounted
 
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 
+var _kept_path: String
+
+
+## Phone cards and put_away live in the settings file: each test gets a file of its own, so none
+## depends on what an earlier one (or the player) left there.
+func _own(body: Callable) -> String:
+	_kept_path = GameSettings.path
+	GameSettings.path = "user://test_phone_scope_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var out: String = await body.call()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = _kept_path
+	GameSettings.reset()
+	return out
+
+
 
 func _hud() -> FieldPhoneHUD:
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
@@ -16,23 +33,23 @@ func _free(hud: FieldPhoneHUD) -> void:
 	hud.free()
 
 
-func test_speed_formats_reverse_and_clears_when_the_rover_is_away() -> String:
+func _speed_formats_reverse_and_clears_when_the_rover_is_away() -> String:
 	var hud: FieldPhoneHUD = _hud()
 	var label: Label = hud.get_node("%SpeedLabel")
 	var problem: String = ""
-	if label.visible:
+	if label.is_visible_in_tree():
 		problem = "The shared phone must hide speed until a rover zone supplies it."
 	hud.set_speed(-3.46)
-	if problem == "" and (not label.visible or label.text != "SPEED  3.5 m/s"):
+	if problem == "" and (not label.is_visible_in_tree() or label.text != "SPEED  3.5 m/s"):
 		problem = "Reverse speed must display as a positive value with one decimal."
 	hud.set_rover_away()
-	if problem == "" and (not label.visible or label.text != "SPEED  --"):
+	if problem == "" and (label.is_visible_in_tree() or label.text != "SPEED  --"):
 		problem = "An away rover must clear the live speed."
 	_free(hud)
 	return problem
 
 
-func test_tunnel_phone_refreshes_speed_before_draw() -> String:
+func _tunnel_phone_refreshes_speed_before_draw() -> String:
 	var scene: Node = (load("res://scenes/basalt_tunnels.tscn") as PackedScene).instantiate()
 	var rover: RoverController = scene.get_node("WorldView/WorldViewport/World/Rover")
 	var hud: FieldPhoneHUD = scene.get_node("HUDLayer/FieldPhoneHUD")
@@ -49,11 +66,11 @@ func test_tunnel_phone_refreshes_speed_before_draw() -> String:
 	rover._speed_mps = -2.76
 	# Headless rendering does not emit the draw signal itself.
 	RenderingServer.frame_pre_draw.emit()
-	if not label.visible or label.text != "SPEED  2.8 m/s" or not is_equal_approx(rover.speed_mps(), 2.76):
+	if not label.is_visible_in_tree() or label.text != "SPEED  2.8 m/s" or not is_equal_approx(rover.speed_mps(), 2.76):
 		problem = "The tunnel phone must read the rover's current speed before draw."
 	GameState.rover_zone = ""
 	RenderingServer.frame_pre_draw.emit()
-	if problem == "" and (not label.visible or label.text != "SPEED  --"):
+	if problem == "" and (label.is_visible_in_tree() or label.text != "SPEED  --"):
 		problem = "The tunnel phone must clear speed when the rover leaves."
 	root.remove_child(scene)
 	scene.free()
@@ -65,7 +82,7 @@ func test_tunnel_phone_refreshes_speed_before_draw() -> String:
 	return problem
 
 
-func test_the_phone_uses_the_scope_theme() -> String:
+func _the_phone_uses_the_scope_theme() -> String:
 	var hud: FieldPhoneHUD = _hud()
 	var problem: String = ""
 	var case_box := (hud.get_node("Bezel") as Control).get_theme_stylebox("panel") as StyleBoxFlat
@@ -88,7 +105,7 @@ func test_the_phone_uses_the_scope_theme() -> String:
 	return problem
 
 
-func test_the_cards_are_cream_with_dark_ink_and_a_state_chip() -> String:
+func _the_cards_are_cream_with_dark_ink_and_a_state_chip() -> String:
 	var hud: FieldPhoneHUD = _hud()
 	var problem: String = ""
 	var cards: Array[PanelContainer] = []
@@ -133,7 +150,7 @@ func test_the_cards_are_cream_with_dark_ink_and_a_state_chip() -> String:
 	return problem
 
 
-func test_the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
+func _the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
 	var holder := Control.new()
 	holder.size = Vector2(1920, 1080)
 	(Engine.get_main_loop() as SceneTree).root.add_child(holder)
@@ -183,7 +200,7 @@ func test_the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
 	return problem
 
 
-func test_every_row_the_phone_showed_is_still_there() -> String:
+func _every_row_the_phone_showed_is_still_there() -> String:
 	var hud: FieldPhoneHUD = _hud()
 	hud.configure("SAT-RELAY", 0.5, 0.25)
 	hud.set_clock("DAY 3  09:40")
@@ -206,11 +223,11 @@ func test_every_row_the_phone_showed_is_still_there() -> String:
 		"caption": ((hud.get_node("Bezel/Screen/Content/DriftCard") as Control).get_child(0).get_child(0) as Label).text,
 	}
 	var want: Dictionary[String, String] = {
-		"clock": "DAY 3  09:40", "credits": "1 240 CR", "relay": "SAT-RELAY", "link": "LOS CLEAR",
-		"lag": "UPLINK LAG  320 ms", "status": "IN GUARD BAND", "tol": "MPE ±0.50°   ACCEPT ±0.13° (25\u00a0%)",
+		"clock": "DAY 3  09:40", "credits": "1 240 CR", "relay": "SAT-RELAY", "link": "LINK OK",
+		"lag": "LAG  320 ms", "status": "IN GUARD BAND", "tol": "MPE ±0.50°   ACCEPT ±0.13° (25\u00a0%)",
 		"relay_status": "RELAY: OPTICAL SILK", "spools": "SILK SPOOLS 2", "ore": "ORE 4   ",
 		"cred": "CRED: TRUSTED, 40\u00a0% to ACCREDITED\nLAB: LEVEL 4\nContract", "gauge": "GAUGE SET 12/81",
-		"lights": "LIGHTS: ON", "log": "one", "title": "FIELD PHONE // UPLINK", "caption": "STEERING DRIFT (AS-FOUND)",
+		"lights": "LIGHTS: ON", "log": "one", "title": "FIELD PHONE", "caption": "STEERING DRIFT",
 	}
 	var problem: String = ""
 	for key: String in want:
@@ -230,7 +247,7 @@ func test_every_row_the_phone_showed_is_still_there() -> String:
 	return problem
 
 
-func test_bram_and_the_jobs_keep_their_rows_and_work() -> String:
+func _bram_and_the_jobs_keep_their_rows_and_work() -> String:
 	var hud: FieldPhoneHUD = _hud()
 	var pressed: Array[String] = []
 	hud.trade_pressed.connect(func() -> void: pressed.append("trade"))
@@ -291,7 +308,7 @@ func test_bram_and_the_jobs_keep_their_rows_and_work() -> String:
 
 ## playtest.md #4: a Trusted phone (every row and line filled, tunnel speed included)
 ## must fit a 1920x1080 viewport, with room left for the log.
-func test_full_trusted_phone_fits_1080() -> String:
+func _full_trusted_phone_fits_1080() -> String:
 	var holder := Control.new()
 	holder.size = Vector2(1920, 1080)
 	(Engine.get_main_loop() as SceneTree).root.add_child(holder)
@@ -370,3 +387,28 @@ func test_full_trusted_phone_fits_1080() -> String:
 	tree.root.remove_child(holder)
 	holder.free()
 	return problem
+
+
+func test_speed_formats_reverse_and_clears_when_the_rover_is_away() -> String:
+	return await _own(_speed_formats_reverse_and_clears_when_the_rover_is_away)
+
+func test_tunnel_phone_refreshes_speed_before_draw() -> String:
+	return await _own(_tunnel_phone_refreshes_speed_before_draw)
+
+func test_the_phone_uses_the_scope_theme() -> String:
+	return await _own(_the_phone_uses_the_scope_theme)
+
+func test_the_cards_are_cream_with_dark_ink_and_a_state_chip() -> String:
+	return await _own(_the_cards_are_cream_with_dark_ink_and_a_state_chip)
+
+func test_the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
+	return await _own(_the_case_is_the_same_size_and_the_other_keys_still_work)
+
+func test_every_row_the_phone_showed_is_still_there() -> String:
+	return await _own(_every_row_the_phone_showed_is_still_there)
+
+func test_bram_and_the_jobs_keep_their_rows_and_work() -> String:
+	return await _own(_bram_and_the_jobs_keep_their_rows_and_work)
+
+func test_full_trusted_phone_fits_1080() -> String:
+	return await _own(_full_trusted_phone_fits_1080)

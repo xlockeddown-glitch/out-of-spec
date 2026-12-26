@@ -180,15 +180,19 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 		if farm._setup_prompt.visible or _press(farm) != null:
 			return "Wrong owner."
 		GameState.rover_owners[TRACTOR] = HOST
+		var now: int = Time.get_ticks_msec()
 		for dipped: bool in [false, true]:
 			errand._stand(farm, Vector3(-22.0 if dipped else -18.0, 0.05, 0.0))
 			farm._dipped_rover = TRACTOR if dipped else ""
-			farm._update_verb_prompt()
-			if not farm._setup_prompt.visible or farm._setup_prompt._shown_action != &"wheel_service" or farm._calibrate_prompt.visible != dipped:
-				return "Missing or wrong key on the setup or gauge."
-			for prompt: VerbPrompt in [farm._fuel_prompt, farm._dip_prompt, farm._verb_prompt]:
-				if not prompt.visible or prompt.get_rect().intersects(farm._setup_prompt.get_rect()):
-					return "Setup hid " + prompt.text
+			farm._update_verb_prompt(now)
+			var extra: VerbPrompt = farm._calibrate_prompt if dipped else farm._dip_prompt
+			if not farm._verb_prompt.visible or not extra.visible or farm._setup_prompt.visible or farm._fuel_prompt.visible or farm._calibrate_prompt.visible != dipped:
+				return "Expected just the main verb and the next gauge step."
+			now += 1500
+			farm._update_verb_prompt(now)
+			for target: Dictionary in [farm._setup_target(), farm.event_fuel_target(), RoverFuel.gauge_verb(GameState.fuel_gauge_target(), &"dip_fuel_tank")]:
+				if not extra.text.contains(VerbPrompt.text_for(target.verb, target.action)) or extra.get_rect().intersects(farm._verb_prompt.get_rect()):
+					return "Folded list lost %s in %s" % [target.verb, extra.text]
 			if dipped and farm.verb_target().get("action") != &"get_out_in":
 				return "Getting in disappeared beside the tractor."
 			if not dipped and (farm.verb_target().verb != FarmPumpUI.VERB or not FarmWalkers.GET_IN_CAPTION in farm.walker_caption()):
@@ -197,10 +201,9 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 		var camera: Camera3D = farm._world_camera
 		var home: Transform3D = camera.global_transform
 		camera.global_position += camera.global_basis.y * camera.size
-		farm._update_verb_prompt()
-		for other: VerbPrompt in [farm._fuel_prompt, farm._dip_prompt, farm._calibrate_prompt, farm._verb_prompt]:
-			if not farm._setup_prompt.visible or not other.visible or farm._setup_prompt.get_rect().intersects(other.get_rect()):
-				return "The screen edge buried a key."
+		farm._update_verb_prompt(now + 100)
+		if not farm._calibrate_prompt.visible or not farm._verb_prompt.visible or farm._calibrate_prompt.get_rect().intersects(farm._verb_prompt.get_rect()):
+			return "The screen edge buried a key."
 		camera.global_transform = home
 		var page: Page = _press(farm)
 		if page == null or not "grade for good" in page.line.text or page.proceed.has_focus():
@@ -235,18 +238,19 @@ func test_wheel_key_through_overhaul_payment_and_last_try() -> String:
 		GameState.credits = 800
 		farm._world_camera.look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
 		FarmCommands.execute(HOST, SETUP, [TRACTOR, 60])
-		farm._update_verb_prompt()
+		farm._update_verb_prompt(0)
+		farm._update_verb_prompt(1500)
 		var buy: Page = _press(farm)
-		if not "Overhaul" in farm._setup_prompt.text or buy == null or not "800 CR" in buy.proceed.text:
+		if not "Overhaul" in farm._dip_prompt.text or buy == null or not "800 CR" in buy.proceed.text:
 			return "The overhaul prompt and wheel key disagree."
 		buy.proceed.pressed.emit()
 		buy.proceed.pressed.emit()
 		if GameState.credits != 0 or GameState.rover_grades[TRACTOR].overhaul != "pending" or buy.game != null:
 			return "A double tap spent the paid round."
 		buy.free()
-		farm._update_verb_prompt()
+		farm._update_verb_prompt(1600)
 		var again: Page = _press(farm)
-		if not "again" in farm._setup_prompt.text or again == null or not "paid" in again.line.text:
+		if not "again" in farm._dip_prompt.text or again == null or not "paid" in again.line.text:
 			return "The paid prompt and wheel key disagree."
 		again.free()
 		FarmCommands.execute(HOST, SETUP, [TRACTOR, 80])

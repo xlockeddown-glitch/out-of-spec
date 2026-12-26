@@ -105,9 +105,12 @@ func test_an_empty_zone_rover_tows_through_rescue_and_resets_state() -> String:
 	if problem == "" and gs.rover_fuel_liters(gs.TUNNEL_ROVER) != 0.0:
 		problem = "Next day must leave the tank empty."
 	gs._set_place(gs.local_player_id, ZonePresence.DOME, 0)
-	if problem == "" and not gs.zones_unlocked.has(gs.TUNNELS_ZONE):
-		gs.zones_unlocked.append(gs.TUNNELS_ZONE)
-	var travel: String = gs.fast_travel(gs.TUNNELS_ZONE, gs.local_player_id)
+	# A fresh trip to the Lava Tubes is on foot (slice 762), with no rover to fuel; the aquifer's
+	# trip is still by field rover, and that is the one that restarts with the reserve.
+	for zone: String in [gs.TUNNELS_ZONE, AquiferDepth.ZONE]:
+		if not gs.zones_unlocked.has(zone):
+			gs.zones_unlocked.append(zone)
+	var travel: String = gs.fast_travel(AquiferDepth.ZONE, gs.local_player_id)
 	if problem == "" and gs.rover_fuel_liters(gs.TUNNEL_ROVER) != gs.FIELD_RESERVE_L:
 		problem = "The next trip needs its reserve."
 	if problem == "" and travel != "":

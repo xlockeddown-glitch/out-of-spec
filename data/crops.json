@@ -1,6 +1,7 @@
 [
   {
     "id": "biscuit_reed",
+    "model": "reed_stage",
     "name": "Biscuit Reed",
     "growth_days": 3,
     "soil_moisture_target": 0.40,
@@ -22,6 +23,7 @@
   },
   {
     "id": "bubble_pods",
+    "model": "pod_stage",
     "name": "Bubble Pods",
     "growth_days": 5,
     "soil_moisture_target": 0.75,
@@ -32,6 +34,7 @@
   },
   {
     "id": "suncatch_squash",
+    "model": "crop_stage",
     "name": "Suncatch Squash",
     "growth_days": 6,
     "soil_moisture_target": 0.55,
@@ -42,6 +45,7 @@
   },
   {
     "id": "lensberry",
+    "model": "vine_stage",
     "name": "Lensberry",
     "growth_days": 8,
     "soil_moisture_target": 0.62,
