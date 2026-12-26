@@ -58,7 +58,10 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if QuestEngine.is_done(farm, ID):
 		return no
 	if act == "answer" and (arg < 0 or arg > 10 or arg != floorf(arg)):
-		return no
+		# Counting questions get a kind word; the free-for-all of the tasting only takes its three buttons.
+		if stage != "asked" or not (row.found & 1) or not _near(here, WALL):
+			return no
+		return line("other") if arg is float and arg > 10 and arg == floorf(arg) else line("whole")
 	if stage == "" and act == "step" and arg == "talk" and _near(here, HullabalooHub.OTTO_AT, HullabalooHub.NEAR_M):
 		return ""
 	if _near(here, WALL):

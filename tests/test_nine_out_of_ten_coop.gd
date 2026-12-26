@@ -16,6 +16,20 @@ const TASKS: Array[Array] = [
 var net := Net.new()
 var writes: int = 0
 
+## What a town built from a state shows at a stage: the stand, the photographs or the new poster, the table's
+## counters, and Fizz's hat.
+static func look(hub: HullabalooHub, stage: String, pick: String) -> String:
+	var stand := hub.survey
+	var done := stage == "chosen"
+	var hat: MeshInstance3D = hub.people.fizz.find_child("Bowler", true, false)
+	if not stand.visible or not stand.wall.collision_layer or not stand.table.collision_layer or not stand.clicks[0].enabled:
+		return "No stand at " + stage
+	if stand.photos.visible == done or stand.counters.visible != (stage in ["tasted", "judged", "chosen"]):
+		return "Wrong photographs or counters at " + stage
+	if stand.poster.text != FizzSurvey.line(pick if done else "old") or hat.visible != done:
+		return "Wrong poster or hat at " + stage
+	return ""
+
 func _offer(farm: Node) -> void:
 	Town.Offers._before_survey(farm)
 	farm.side_quests()
@@ -164,3 +178,57 @@ func _split(farm: Node, guest: Node, order: String) -> String:
 	if late == null or late.commands.state.side_state != farm.side_state or not QuestEngine.is_done(late.commands.state, ID):
 		return "Late guest missed completion."
 	return ""
+
+func _built(hub: HullabalooHub, _left: Array[String], view: Array) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var issue: String = GameState.farm_from_dict(view[2])
+	if issue != "":
+		return "Could not load %s: %s" % [view[0], issue]
+	var me: String = Town.TownTest.ME
+	GameState.local_player_id = me
+	GameState.shuttle_trips = { me: { "moon": Shuttle.HULLABALOO, "ends_at": GameClock.elapsed_days + 6.0 * Town.TownTest.HOUR } }
+	GameState.player_places[me] = [Shuttle.HULLABALOO, 0]
+	FarmCommands.guest = true
+	var again := (load(SceneSwitcher.HULLABALOO_SCENE) as PackedScene).instantiate() as HullabalooHub
+	again.change_scene = func(_path: String) -> void: pass
+	tree.root.add_child(again)
+	await tree.process_frame
+	await tree.process_frame
+	issue = look(again, view[0], view[1])
+	again.free()
+	FarmCommands.guest = false
+	return "%s (%s)" % [issue, view[3]] if issue != "" else ""
+
+func test_guest_and_late_joiner_see_the_right_town() -> String:
+	var views: Array[Array] = []
+	var issue: String = net._play(func(farm: Node, guest: Node) -> String:
+		_offer(farm)
+		for i: int in TASKS.size():
+			var task: Array = TASKS[i].duplicate()
+			var pick := "four" if i == 6 else ""
+			if i == 6:
+				task[1] = pick
+			if not _act(farm, guest, task):
+				return "Guest stopped at %s." % [task]
+			net._host_sync.send_farm()
+			if not net._both(func() -> bool: return guest.commands.state.side_state == farm.side_state):
+				return "Guest behind at %s." % [task]
+			views.append([task[3], pick, bytes_to_var(var_to_bytes(guest.commands.state.farm_to_dict())), "guest"])
+			if i in [0, 3, 6]:
+				var late: Node = net._join()
+				if late == null or late.commands.state.side_state != farm.side_state:
+					return "Late joiner behind at %s." % [task]
+				views.append([task[3], pick, bytes_to_var(var_to_bytes(late.commands.state.farm_to_dict())), "late joiner"])
+				var gone: String = net._id(late)
+				late.leave()
+				if not net._both(func() -> bool: return gone not in net._host_end.players):
+					return "Late joiner stayed."
+				CoopSession.players.assign(net._host_end.players)
+		return "")
+	if issue != "":
+		return issue
+	for view: Array in views:
+		issue = await Town.TownTest.new()._on(_built.bind(view))
+		if issue != "":
+			return issue
+	return "" if views.size() == TASKS.size() + 3 else "Missing views."

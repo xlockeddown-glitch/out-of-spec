@@ -45,6 +45,15 @@ func test_every_hint_and_hour() -> String:
 			Town.stand(farm, who, task[2])
 			var wall: bool = task[2] == S.WALL
 			if task[0] == &"side_answer":
+				if wall:
+					var odd: Dictionary = {11.0: "other", 90.0: "other", -1.0: "whole", 1.5: "whole", 10.5: "whole"}
+					for number: float in odd:
+						var book: Dictionary = farm.side_state[ID].duplicate(true)
+						var then: float = GameClock.elapsed_days
+						var refused: Dictionary = farm.side_answer(ID, number, who)
+						if refused.ok or refused.line != S.line(odd[number]) or "[PLACEHOLDER]" in refused.line \
+								or book != farm.side_state[ID] or then != GameClock.elapsed_days:
+							return "Wrong or costly reply to %s: %s." % [number, refused]
 				var hints: Dictionary = {10: "horns", 9: "hats", 2: "goat", 0: "other"} if wall else {1: "guess", 3: "proof"}
 				for miss: int in hints:
 					var now: float = GameClock.elapsed_days
@@ -136,12 +145,53 @@ func _sites(hub: HullabalooHub) -> String:
 				if absf(land._down(surface, p)) > 0.001 or p.length() >= HullabalooTown.ROAD_M.x:
 					return "The survey overlaps the road or leaves the ground at %s." % p
 	for click: Clickable in hub.survey.clicks + [hub.person_clicks.fizz, hub.person_clicks.otto]:
-		var pixel := hub.camera.unproject_position(click.global_position)
-		var start := hub.camera.project_ray_origin(pixel)
-		var ray := PhysicsRayQueryParameters3D.create(start, start + hub.camera.project_ray_normal(pixel) * hub.camera.far, 8)
-		ray.collide_with_areas = true
-		if hub.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != click:
+		if _picked(hub, click.global_position) != click:
 			return "Can't point at " + click.hint
+	# Every corner and the middle of the Gantry's box, not just its middle, is still the Gantry under the mouse.
+	var gantry: Clickable = hub.place_clicks["Gantry"]
+	var half: Vector3 = (gantry.get_child(0) as CollisionShape3D).shape.size / 2.0
+	for x: float in [-0.95, 0.0, 0.95]:
+		for y: float in [-0.95, 0.0, 0.95]:
+			for z: float in [-0.95, 0.0, 0.95]:
+				if _picked(hub, gantry.global_position + Vector3(x, y, z) * half) != gantry:
+					return "The poster wall covers part of the Gantry's click box at %s." % Vector3(x, y, z)
+	return ""
+
+func _picked(hub: HullabalooHub, at: Vector3) -> Object:
+	var pixel := hub.camera.unproject_position(at)
+	var start := hub.camera.project_ray_origin(pixel)
+	var ray := PhysicsRayQueryParameters3D.create(start, start + hub.camera.project_ray_normal(pixel) * hub.camera.far, 8)
+	ray.collide_with_areas = true
+	return hub.get_world_3d().direct_space_state.intersect_ray(ray).get("collider")
+
+## Whoever walks where the wall hides them is cut through it: the wall's paint is the see-through kind, and
+## the walkable ground behind it (up to the Gantry) leaves nobody hidden by uncut paint for more than a step.
+func _behind(hub: HullabalooHub, cells: Dictionary[Vector2, bool]) -> String:
+	var wall: StaticBody3D = hub.survey.wall
+	for mesh: MeshInstance3D in wall.find_children("*", "MeshInstance3D", true, false):
+		for surface: int in mesh.mesh.get_surface_count():
+			if not mesh.mesh.surface_get_material(surface) is ShaderMaterial:
+				return "The wall's paint cannot be seen through."
+	var axis: Vector3 = hub.camera.global_transform.basis.z
+	var strip := 0
+	var lone := 0
+	for at: Vector2 in cells:
+		var chest: Vector3 = HullabalooTown.spot(at, 0.9)
+		var hit := -1.0
+		for step: int in 400:
+			var local: Vector3 = wall.to_local(chest + axis * (step * 0.05))
+			if absf(local.x) <= FizzStand.SIZE.x / 2 and local.y >= 0.0 and local.y <= FizzStand.SIZE.y and absf(local.z) <= FizzStand.SIZE.z / 2:
+				hit = step * 0.05
+		if hit < 0.0:
+			continue
+		strip += 1
+		if OccluderFade.amount(chest + axis * hit, chest, axis) < 0.3:
+			lone += 1
+	print("Behind the wall: ", strip, " walkable cells, ", lone, " not cut.")
+	if strip == 0:
+		return "Nobody can walk behind the wall."
+	if lone > 14:
+		return "%d walkable places are hidden by uncut paint." % lone
 	return ""
 
 func _town(hub: HullabalooHub, _left: Array[String]) -> String:
@@ -165,13 +215,12 @@ func _town(hub: HullabalooHub, _left: Array[String]) -> String:
 	for name: String in FizzStand.HATS:
 		if not stand.photos.has_node(NodePath(name)):
 			return "Missing " + name
-	_stand(hub, HullabalooHub.FIZZ_AT)
-	hub.person_clicks.fizz.activate()
-	if not hub._hint.text.contains(S.line("fizz")):
-		return "Fizz didn't explain the customers."
+	var issue := _behind(hub, cells)
+	if issue != "":
+		return issue
 	_stand(hub, HullabalooHub.OTTO_AT)
 	hub.person_clicks.otto.activate()
-	var issue := await _open(hub, true)
+	issue = await _open(hub, true)
 	if issue != "":
 		return issue
 	await _press(1)
@@ -250,3 +299,83 @@ func test_real_card_and_town() -> String:
 	keys.root.content_scale_factor = held[3]
 	Controls.last_device = held[4]
 	return issue
+
+func _close_talks() -> void:
+	for node: Node in (Engine.get_main_loop() as SceneTree).get_nodes_in_group(ConversationUI.GROUP):
+		node.free()
+
+## Talking to Fizz opens his real conversation, and a gift goes through, at whatever stage the survey is at;
+## only the first talk after Otto's offer is the one-line boast, and only once per visit.
+func _fizz(hub: HullabalooHub, stage: String, boast: bool) -> String:
+	_close_talks()
+	if is_instance_valid(page):
+		page.free()
+	_stand(hub, HullabalooHub.FIZZ_AT)
+	hub._hint.text = ""
+	hub.person_clicks.fizz.activate()
+	await town._frames()
+	var screen := (Engine.get_main_loop() as SceneTree).get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	if boast:
+		if screen != null or not hub._hint.text.contains(S.line("fizz")):
+			return "The first talk after the offer should be the boast alone (%s)." % stage
+		hub.person_clicks.fizz.activate()
+		await town._frames()
+		screen = (Engine.get_main_loop() as SceneTree).get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	elif hub._hint.text.contains(S.line("fizz")):
+		return "The boast came back at stage '%s'." % stage
+	if screen == null or screen.npc_id != Hullabaloo.FIZZ:
+		return "Fizz would not talk at stage '%s'." % stage
+	NpcMoods.bond(GameState, Hullabaloo.FIZZ, GameState.local_player_id)["fired"].erase("gift")
+	GameState.harvest_bin.assign([{"crop_id": "bubble_pods", "in_spec": true}])
+	if screen._gifts().size() != 1:
+		return "No gift to give at stage '%s'." % stage
+	var problem: Variant = await screen._give("bubble_pods")
+	if problem != "" or not GameState.harvest_bin.is_empty() or not NpcMoods.gifted_today(GameState, Hullabaloo.FIZZ, GameState.local_player_id):
+		return "Fizz took no gift at stage '%s': %s." % [stage, problem]
+	_close_talks()
+	return ""
+
+## Saves and loads the farm as a real reload and builds the town again from it.
+func _reload(stage: String, pick: String) -> String:
+	var saved: Dictionary = Town.Offers.new()._saved(GameState)
+	var held: Dictionary = GameState.side_state[ID].duplicate(true)
+	GameState.side_state[ID] = SideCase.EMPTY.duplicate()
+	var issue: String = GameState.farm_from_dict(saved)
+	if issue != "" or GameState.side_state[ID] != held:
+		return "Lost the survey at %s. %s" % [stage, issue]
+	GameState.player_places[GameState.local_player_id] = [Shuttle.HULLABALOO, 0]
+	var again := (load(SceneSwitcher.HULLABALOO_SCENE) as PackedScene).instantiate() as HullabalooHub
+	again.change_scene = func(_path: String) -> void: pass
+	keys.root.add_child(again)
+	await town._frames()
+	issue = Net.look(again, stage, pick)
+	again.free()
+	return issue
+
+func _stages(hub: HullabalooHub, _left: Array[String]) -> String:
+	Town.Offers._before_survey(GameState)
+	GameState.side_quests()
+	var issue := await _fizz(hub, "", false)
+	if issue != "":
+		return issue
+	var met := false
+	for i: int in Net.TASKS.size():
+		var task: Array = Net.TASKS[i].duplicate()
+		if i == 6:
+			task[1] = "four"
+		_stand(hub, task[2])
+		var reply: Dictionary = GameState.call(task[0], ID, task[1], GameState.local_player_id)
+		if not reply.ok or GameState.side_state[ID].stage != task[3]:
+			return "Could not play %s: %s." % [task, reply]
+		issue = await _fizz(hub, task[3], task[3] == "asked" and not met)
+		met = met or task[3] == "asked"
+		if issue == "":
+			issue = await _reload(task[3], "four" if i == 6 else "")
+		if issue != "":
+			return issue
+	return ""
+
+func test_fizz_talks_and_reloads_at_every_stage() -> String:
+	keys.root = (Engine.get_main_loop() as SceneTree).root
+	keys.root.size = Vector2i(1280, 800)
+	return await town._on(_stages)

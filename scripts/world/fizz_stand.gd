@@ -6,6 +6,11 @@ const T := preload("res://scripts/world/hullabaloo_town.gd")
 const HATS := ["Bowler", "TopHat", "Party", "Bobble", "Crown", "Chef", "Straw", "HardHat", "Visor", "Asterisk"]
 const SIZE := Vector3(5.9, 4.85, 0.48)
 const RADIUS := 1.32
+## The wall stands between the camera and the Gantry's pick box, so only its lower part takes the mouse
+## (anything higher would sit in front of the lowest rays to the Gantry), and the walker is kept out of the
+## first stretch behind it, where the paint is too near to cut away.
+const CLICK_UP := 2.3
+const SHADE_M := 1.3
 var hub: HullabalooHub
 var wall := StaticBody3D.new()
 var table := StaticBody3D.new()
@@ -55,10 +60,17 @@ func _station(body: StaticBody3D, at: Vector2, key: String, shape: Shape3D, size
 	hull.shape = shape
 	hull.position.y = (SIZE.y if body == wall else 1.05) / 2
 	body.add_child(hull)
+	if body == wall:
+		var shade := CollisionShape3D.new()
+		shade.shape = BoxShape3D.new()
+		shade.shape.size = Vector3(SIZE.x, 2.0, SHADE_M)
+		shade.position = Vector3(0, 1.0, -(SIZE.z + SHADE_M) / 2)
+		body.add_child(shade)
 	hub._spots()[key] = T.spot(at)
 	var near := func() -> bool:
 		return visible and not hub._busy and not hub._leaving and not hub.zip_line.riding and hub.distance_to(key) <= S.REACH
-	var click := hub._clickable(Clickable.new(), T.spot(at, size.y / 2), size, S.line(key), S.line(key), near)
+	var reach := Vector3(size.x, minf(size.y, CLICK_UP), size.z)
+	var click := hub._clickable(Clickable.new(), T.spot(at, reach.y / 2), reach, S.line(key), S.line(key), near)
 	click.rotation_degrees.y = T.TURN_DEG
 	click.clicked.connect(func() -> void:
 		if near.call():
@@ -84,9 +96,13 @@ func refresh() -> void:
 	poster.font_size = 39 if photos.visible else 62
 	poster.text = S.line(row.pick if not photos.visible and row.pick in S.POSTERS else "old")
 
+## The wall and its photographs stand between the camera and the walkers behind them, so their paint is
+## the shared see-through kind (the cut-out of OccluderFade), the way tall rocks are.
 func _mesh(parent: Node3D, kit: MoonKit) -> MeshInstance3D:
 	var paint := MeshInstance3D.new()
 	paint.mesh = kit.finish()
+	if parent == wall or parent == photos:
+		OccluderFade.convert_mesh(paint.mesh)
 	parent.add_child(paint)
 	return paint
 

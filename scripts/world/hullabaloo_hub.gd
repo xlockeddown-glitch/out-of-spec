@@ -40,6 +40,8 @@ const HAIL_M: float = 6.0
 
 const Tall := preload("res://scripts/quest/footnote_quests.gd")
 const ZipLine := preload("res://scripts/world/zip_line.gd")
+## Fizz has told this visit about his ten customers.
+var _fizz_boasted: bool = false
 var zip_line := ZipLine.new()
 var survey := FizzStand.new()
 var goat_boards: GoatBoards
@@ -480,7 +482,9 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 			if is_inside_tree() and not _leaving:
 				_toast(WellUI.said_by(answer))
 			return
-		if npc_id == Hullabaloo.FIZZ and stage != "chosen":
+		# Once per visit, right after Otto's offer; every other talk is the usual conversation.
+		if npc_id == Hullabaloo.FIZZ and stage == "asked" and not _fizz_boasted:
+			_fizz_boasted = true
 			_toast(FizzSurvey.line("fizz"))
 			return
 	NpcTalk.talk(self, npc_id)
