@@ -147,6 +147,8 @@ var _hint_cache: Dictionary = {}
 var _hint_at: Vector3 = Vector3.INF
 var _hint_age: float = 0.0
 var _hint_dirty: bool = true
+const CaveMeeting: GDScript = preload("res://scripts/world/cave_meeting_view.gd")
+var cave_meeting: CaveMeeting
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
@@ -241,6 +243,9 @@ func _ready() -> void:
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	CoopSession.player_joined.connect(_retag_friends.unbind(1))
 	CoopSession.player_left.connect(_retag_friends.unbind(1))
+	if area.id in HandMining.NODES:
+		cave_meeting = CaveMeeting.new()
+		add_child(cave_meeting)
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
@@ -289,16 +294,17 @@ func _unbind_deposits() -> void:
 
 
 func _on_deposit_day(day: int) -> void:
+	# Empty rooms sleep until the host or the guest clock shows another day.
+	if cave_meeting != null and cave_meeting.meeting.is_empty():
+		cave_meeting.layout()
 	_deposit_day = day
 	_refresh_deposits()
 
 
 func _on_guest_time_for_deposits() -> void:
 	var day := GameClock.get_day_index()
-	if day == _deposit_day:
-		return
-	_deposit_day = day
-	_refresh_deposits()
+	if day != _deposit_day:
+		_on_deposit_day(day)
 
 
 func _on_walk_areas_changed(changed_id: String) -> void:
@@ -664,7 +670,7 @@ func nearest_target() -> Dictionary:
 	if best == "relay_hut:table" and GameState.side_state[SupperQuest.ID].stage == "arrived":
 		return {"call": _supper.bind("table"), "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("sit")]}
 	if best == "":
-		return {}
+		return cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:
 		return {}

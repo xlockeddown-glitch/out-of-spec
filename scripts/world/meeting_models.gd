@@ -62,19 +62,29 @@ static func chick(kit: RoundKit) -> void:
 	kit.tube([Vector3(0, 7.5, -6), Vector3(0, 7.2, -8.6)], 1.55, Color("#ff8924"), 8, 0.24)
 
 
-static func rabbit(kit: RoundKit) -> void:
+static func drinking(kit: RoundKit) -> void:
+	# Bow the head around the neck, keeping all four feet down.
+	rabbit(kit, RoundKit.pose(Vector3(0, 4.6, -4.6), Vector3.LEFT * 52) * RoundKit.pose(Vector3(0, -7, 2.3)))
+
+
+static func rabbit(kit: RoundKit, head: Transform3D = Transform3D.IDENTITY) -> void:
 	var fur := Color("#e7aa79")
 	kit.ball(Vector3(9.4, 8.3, 10.2), fur, Vector3(0, 5, 1.4))
+	kit.frame = head
 	kit.ball(Vector3(10, 8.7, 8.9), Color("#ffc792"), Vector3(0, 7, -2.3))
+	kit.frame = Transform3D.IDENTITY
 	kit.ball(Vector3.ONE * 4.1, Color.WHITE, Vector3(0, 5.2, 6.3), Vector3.ZERO, 8)
 	for s: int in [-1, 1]:
+		kit.frame = head
 		var ear := Vector3(s * 2.8, 13, -1)
 		var turn := Vector3(14, 0, -s * 12)
 		kit.ball(Vector3(3.25, 9.4, 2.8), fur, ear, turn, 8)
 		kit.ball(Vector3(2, 7.2, 1.35), PINK, ear + Vector3(0, 0.24, -0.94), turn, 6)
+		kit.frame = Transform3D.IDENTITY
 		kit.ball(Vector3(4.1, 5.4, 6), fur, Vector3(s * 3.2, 3, 2), Vector3.ZERO, 8)
 		for z: int in [-3, 2]:
 			kit.ball(Vector3(3.3, 2.8, 4), CREAM, Vector3(s * 2.5, 1.4, z), Vector3.ZERO, 6)
+		kit.frame = head
 		_eye(kit, Vector3(2.46 * s, 7.7, -6.03), 1.85)
 	kit.ball(Vector3(1.7, 1.25, 1.3), Color("#b55455"), Vector3(0, 6.8, -6.65), Vector3.ZERO, 5)
 
