@@ -31,6 +31,7 @@ func _check_day(today: Array[Dictionary], kept: Dictionary[Vector2i, bool], reac
 	var night: int = 0
 	var salt: int = 0
 	var worth: int = 0
+	var original: int = 0
 	for find: Dictionary in today:
 		var at: Vector2 = find.at
 		var cell := Terrain.cell_at(at)
@@ -62,12 +63,17 @@ func _check_day(today: Array[Dictionary], kept: Dictionary[Vector2i, bool], reac
 		night += int(spec.night)
 		if spec.item == "ice_salt":
 			salt += spec.count
-		worth += TradeRules.value_of(Forage.good(find.kind)) * int(spec.count)
-	if today.size() != 20 or ring != 14 or night != 5 or sides.size() != 4 or salt > 1:
+		if spec.count > 0:
+			worth += TradeRules.value_of(Forage.good(find.kind)) * int(spec.count)
+		if seen.size() == 20:
+			original = worth
+	if today.size() != 26 or ring != 16 or night != 7 or sides.size() != 4 or salt > 1:
 		return "Bad daily counts %s." % [[today.size(), ring, night, sides, salt]]
 	# 12 stones, 2 packets, 1 ore, 4 shards and 1 salt total 88 CR at face value.
-	if worth != 88 or worth >= 4 * int(GameState.crop("biscuit_reed").base_sell_credits):
-		return "Finds worth %d CR should come in below four Biscuit Reeds." % worth
+	if original != 88 or original >= 4 * int(GameState.crop("biscuit_reed").base_sell_credits):
+		return "Finds worth %d CR should come in below four Biscuit Reeds." % original
+	if worth != 127:
+		return "Three tins and two stars must add 39 CR."
 	return ""
 
 
@@ -124,7 +130,7 @@ func test_reach_cover_and_one_payment() -> String:
 
 func test_frost_waits_for_dusk() -> String:
 	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
-		var flower: Dictionary = today.back()
+		var flower: Dictionary = ZoneDepth.find_in({"finds": today}, "salt_0")
 		_stand(farm, flower.at)
 		if farm.take_forage(flower.id, 3, HOST) == "" or not farm.forage_taken_today().is_empty():
 			return "Took frost in daylight."
@@ -132,7 +138,7 @@ func test_frost_waits_for_dusk() -> String:
 		if farm.take_forage(flower.id, 3, HOST) != "" or farm.walk_collectibles.get("ice_salt") != 1:
 			return "No salt at dusk."
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 4.5)
-		var other: Dictionary = today[-2]
+		var other: Dictionary = ZoneDepth.find_in({"finds": today}, "frost_3")
 		_stand(farm, other.at)
 		if farm.take_forage(other.id, 3, HOST) == "":
 			return "A flower survived dawn."
@@ -175,9 +181,9 @@ func test_save_old_broken_and_next_day() -> String:
 
 func test_scavenging_training_matches_the_finds() -> String:
 	var training: Array = DataManager.get_record(&"skills", "scavenging", "skills").training
-	if training.size() != 6 or Forage.KINDS.size() != 6:
-		return "Expected six finds and six training rows."
-	# All six are available immediately, in order of the XP they pay.
+	if training.size() != 9 or Forage.KINDS.size() != 9:
+		return "Expected nine finds and nine training rows."
+	# All nine are available immediately, in order of the XP they pay.
 	var last_xp: int = 0
 	for row: Dictionary in training:
 		var kind: String = row.source.trim_prefix("forage_")
@@ -206,34 +212,40 @@ func test_real_e_and_the_farm_camera() -> String:
 
 
 func _at_farm(world: World, farm: Node, view: ForageView) -> String:
-	if view.left.size() != 15 or farm.verb_target().has("forage"):
+	if view.left.size() != 19 or farm.verb_target().has("forage"):
 		return "Wrong daylight count or a prompt in the rover."
 	var find: Dictionary = view.left.front()
 	var cell := Terrain.cell_at(find.at)
 	GameState.structures[cell] = {"kind": "fence", "rot": 0, "wear": 0}
 	GameState.structures_changed.emit()
-	var hidden: bool = not view.left.has(find) and _drawn(view) == 14
+	var hidden: bool = not view.left.has(find) and _drawn(view) == 18
 	GameState.structures.erase(cell)
 	GameState.structures_changed.emit()
 	if not hidden or not view.left.has(find):
 		return "Cover did not hide and uncover the same find."
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 22.0)
 	await world._frames()
-	if view.left.size() != 20 or _drawn(view) != 20:
+	if view.left.size() != 26 or _drawn(view) != 26:
 		return "Dusk did not bring the flowers."
 	var triangles: int = 0
 	var draws: int = 0
-	for group: MultiMesh in view._groups.values():
+	var extra: int = 0
+	for shape: String in view._groups:
+		var group: MultiMesh = view._groups[shape]
+		if shape in ["tin", "list", "star"]:
+			extra += group.mesh.get_faces().size() / 3 * group.visible_instance_count
 		draws += group.mesh.get_surface_count()
 		triangles += group.mesh.get_faces().size() / 3 * group.visible_instance_count
 		if group.mesh.surface_get_material(0).emission_enabled:
 			return "Glowing forage."
-	if draws >= 6 or triangles >= 8000 or view.is_processing():
+	if not view._groups.has("star") or view._groups.star.visible_instance_count != 2:
+		return "The stars need their own drawing."
+	if draws != 8 or triangles - extra >= 8000 or extra >= 2200 or view.is_processing():
 		return "Forage cost %d draws and %d triangles or has a process loop." % [draws, triangles]
 	print("  Forage at dusk uses %d draws and %d triangles." % [draws, triangles])
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 5.0)
 	await world._frames()
-	if _drawn(view) != 15:
+	if _drawn(view) != 19:
 		return "Frost did not melt."
 	await world._stand(find.at + Vector2.RIGHT)
 	await world._frames(4)
@@ -247,7 +259,7 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 	var before := TradeRules.stock(GameState, Forage.good(find.kind))
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames(3)
-	if view.left.has(find) or _drawn(view) != 14 or GameState.forage_taken_today() != [find.id] or farm.verb_target().has("forage"):
+	if view.left.has(find) or _drawn(view) != 18 or GameState.forage_taken_today() != [find.id] or farm.verb_target().has("forage"):
 		return "E left the find or its prompt."
 	if TradeRules.stock(GameState, Forage.good(find.kind)) != before + 1:
 		return "E gave no item."
@@ -257,7 +269,7 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 		return "Lost the animal prompt to %s." % world._verb(farm)
 	GameClock.elapsed_days = 4.0
 	GameClock.day_started.emit(5)
-	return "" if view.day == 5 and _drawn(view) == 15 else "No fresh finds on the next day."
+	return "" if view.day == 5 and _drawn(view) == 19 else "No fresh finds on the next day."
 
 
 ## A person, a prop or the pool nearer than the find keeps E, even with no room for the find.
@@ -288,7 +300,7 @@ func _drawn(view: ForageView) -> int:
 	return total
 
 
-func test_full_pack_leaves_the_find_and_all_six_kinds_pay() -> String:
+func test_full_pack_leaves_the_find_and_all_nine_kinds_pay() -> String:
 	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
 		var packet: Dictionary = ZoneDepth.find_in({"finds": today}, "packet_0")
 		_stand(farm, packet.at)
@@ -309,4 +321,4 @@ func test_full_pack_leaves_the_find_and_all_six_kinds_pay() -> String:
 				return "Wrong reward for %s." % find.id
 			if farm.skill_xp("scavenging", HOST) != xp + spec.xp:
 				return "Wrong XP for %s." % find.id
-		return "" if farm.forage_taken_today().size() == 20 else "Missing finds after midnight.")
+		return "" if farm.forage_taken_today().size() == 26 else "Missing finds after midnight.")

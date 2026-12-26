@@ -13,13 +13,16 @@ const KINDS: Dictionary[String, Dictionary] = {
 	"pebble": {"name": "Striped pebble", "item": "stone", "count": 1, "xp": 6, "night": false, "ring": true, "spots": 8},
 	"ore": {"name": "Crystal chip", "item": "crystal_ore", "count": 1, "xp": 8, "night": false, "ring": true, "spots": 1},
 	"frost": {"name": "Frost flower", "item": "ice_shard", "count": 1, "xp": 10, "night": true, "ring": true, "spots": 4},
-	"salt": {"name": "Salt frost flower", "item": "ice_salt", "count": 1, "xp": 12, "night": true, "ring": true, "spots": 1},
+	"salt": {"name": "Salt frost flower", "shape": "frost", "item": "ice_salt", "count": 1, "xp": 12, "night": true, "ring": true, "spots": 1},
+	"tin": {"name": "Dented tin", "item": "nutrient_pack", "count": 1, "xp": 7, "night": false, "ring": false, "spots": 3},
+	"list": {"name": "Shopping list", "item": "", "count": 0, "xp": 9, "night": false, "ring": false, "spots": 1},
+	"star": {"name": "Fallen star", "item": "crystal_ore", "count": 1, "xp": 14, "night": true, "ring": true, "spots": 2, "gone": "It has gone out."},
 }
 
 
 static func good(kind: String) -> String:
 	var item: String = KINDS[kind].item
-	return item if item in ["stone", "crystal_ore"] else FabRules.COLLECTIBLE_INPUT + item
+	return item if item in ["", "stone", "crystal_ore"] else FabRules.COLLECTIBLE_INPUT + item
 
 
 static func for_day(world_seed: int, day: int) -> Array[Dictionary]:

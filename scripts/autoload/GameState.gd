@@ -18604,7 +18604,7 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 		return "There is nothing there."
 	var spec: Dictionary = Forage.KINDS[find.kind]
 	if spec.night and not forage_night():
-		return "The frost has melted."
+		return spec.get("gone", "The frost has melted.")
 	if forage_covered(find.at):
 		return "It is covered up."
 	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
@@ -18614,9 +18614,11 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	if full != "":
 		return full
 	forage_taken = PhobosDepth.with_taken(forage_taken, day, find_id)
-	TradeRules._add(self, good, spec.count)
+	if good != "":
+		TradeRules._add(self, good, spec.count)
 	_award_xp("forage_" + find.kind, who)
-	TradeRules._announce(self, good)
+	if good != "":
+		TradeRules._announce(self, good)
 	forage_changed.emit()
 	return ""
 

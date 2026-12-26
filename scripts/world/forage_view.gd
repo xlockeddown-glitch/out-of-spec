@@ -49,7 +49,7 @@ func refresh() -> void:
 			continue
 		left.append(find)
 		# Both flowers share one drawing. The salty one has pink petals.
-		var shape: String = "frost" if spec.night else find.kind
+		var shape: String = spec.get("shape", find.kind)
 		if not _groups.has(shape):
 			_groups[shape] = _make_group(shape)
 		var group: MultiMesh = _groups[shape]
@@ -85,6 +85,8 @@ func pick_up(use: Dictionary) -> String:
 	if answer != "" or not is_inside_tree():
 		return answer
 	_sound.play()
+	if find.kind == "list":
+		return ""
 	return "Picked up %s." % TradeRules.good_name(Forage.good(find.kind))
 
 
@@ -93,7 +95,12 @@ func _make_group(shape: String) -> MultiMesh:
 	group.transform_format = MultiMesh.TRANSFORM_3D
 	group.use_colors = true
 	group.mesh = RoundKit.made("forage_" + shape, _draw_piece.bind(shape))
-	group.instance_count = 5 if shape == "frost" else Forage.KINDS[shape].spots
+	var capacity: int = 0
+	for kind: String in Forage.KINDS:
+		var spec: Dictionary = Forage.KINDS[kind]
+		if spec.get("shape", kind) == shape:
+			capacity += spec.spots
+	group.instance_count = capacity
 	group.visible_instance_count = 0
 	var drawing := MultiMeshInstance3D.new()
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -125,3 +132,28 @@ static func _draw_piece(kit: RoundKit, shape: String) -> void:
 			for i: int in 7:
 				kit.leaf(0.55, 0.32, Color("#e2ffff"), Vector3.UP * 0.28, Vector3(0, i * 360.0 / 7, 18))
 			kit.ball(Vector3(0.33, 0.29, 0.33), cream, Vector3.UP * 0.39, Vector3.ZERO, 8)
+		"tin":
+			var steel := Color("#b2ebfd")
+			var red := Color("#ff594d")
+			kit.lathe([Vector2.ZERO, Vector2(0.43, 0), Vector2(0.46, 0.09), Vector2(0.41, 0.15),
+				Vector2(0.39, 0.38), Vector2(0.45, 0.44), Vector2(0.42, 0.49), Vector2(0.36, 0.49), Vector2(0, 0.39)],
+				[steel, steel, red, cream, red, steel, steel, Color("#413964")], Vector3.ZERO, Vector3.ZERO, 12)
+			kit.ball(Vector3(0.84, 0.12, 0.82), steel, Vector3(0, 0.72, -0.09), Vector3(-39, 0, 0), 10)
+		"list":
+			kit.box(Vector3(0.76, 0.14, 0.84), cream, Vector3(0, 0.1, 0.04), Vector3.ZERO, 0.09)
+			kit.can(0.13, 0.13, 0.76, cream, Vector3(-0.38, 0.19, -0.33), Vector3(0, 0, -90), 8)
+			for i: int in 3:
+				kit.ball(Vector3(0.49 - 0.06 * i, 0.06, 0.09), Color("#59406e"), Vector3(-0.03 * i, 0.18, i * 0.16 - 0.08), Vector3.ZERO, 6)
+			kit.ball(Vector3(0.33, 0.25, 0.31), Color("#50c3bb"), Vector3(0.23, 0.26, 0.29), Vector3.ZERO, 8)
+		"star":
+			# Plump tips and a pale rim in one unlit surface, even in deep shade.
+			var rows: Array[PackedVector3Array] = []
+			for step: Vector2 in [Vector2.ZERO, Vector2(1, 0.09), Vector2(0.95, 0.22), Vector2(0.73, 0.35), Vector2(0, 0.43)]:
+				var row := PackedVector3Array()
+				for i: int in 15:
+					var angle: float = (i - 0.5) * TAU / 15.0
+					var r: float = step.x * (0.27 if i % 3 == 2 else 0.53)
+					row.append(Vector3(sin(angle) * r, step.y, -cos(angle) * r))
+				rows.append(row)
+			kit.skin(rows, [Color("#f18929"), Color("#ffaf2b"), Color("#ffd339"), Color("#ffe972")], true, RoundKit.GLOW)
+			kit.ring(0.59, 0.043, cream, Vector3.UP * 0.045, Vector3.ZERO, 16, RoundKit.GLOW)
