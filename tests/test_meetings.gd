@@ -339,9 +339,18 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 	for i: int in 4:
 		if full[i] <= 0 or not is_equal_approx(fading[i], full[i] * hen.shown):
 			return "Patch %d did not shrink with its bird." % i
-	await world._stand(hen.at + Vector2.RIGHT * 14)
-	if hen.node.visible:
-		return "Still here after dusk."
+	# Anything still on screen fades softly, however far; only what is off screen goes at once.
+	var camera := view.get_viewport().get_camera_3d()
+	for far: float in [14.0, 17.0]:
+		await world._stand(hen.at + Vector2.RIGHT * far)
+		if not camera.is_position_in_frustum(ForageView._ground(hen.at)):
+			return "The hen should be on screen %s m away." % far
+		if not hen.node.visible or hen.shown <= 0 or hen.wait <= 0:
+			return "The chicks popped out in view %s m away at dusk." % far
+	await world._stand(hen.at + Vector2.RIGHT * 60)
+	await world._frames(3)
+	if camera.is_position_in_frustum(ForageView._ground(hen.at)) or hen.node.visible:
+		return "Still here after dusk, off screen."
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
 	var feed: Vector3 = farm._animals._groups.dome_hen.spot_pos
 	GameState.marmalade_state = {"sheet": MarmaladeRun.sheet_for(400, 400, 0.02)}
@@ -363,6 +372,16 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 			return "The find and the goat are not both in reach."
 		if chosen.has("meeting") != near or chosen.has("forage") == near:
 			return "The nearer one did not get E (goat nearer: %s): %s" % [near, chosen]
+	var prompt := await _prompt_beside_rover_and_ping(world, farm, view, lookout)
+	if prompt != "":
+		return prompt
+	for id: String in ["file_0", "pair_0", "lookout_0"]:
+		var pass_problem := await _offset_pass(farm, view, ZoneDepth.find_in({"finds": view.groups}, id))
+		if pass_problem != "":
+			return pass_problem
+	var change := await _day_change(world, view)
+	if change != "":
+		return change
 	# Guests follow the date without the host's day_started signal.
 	GameClock.elapsed_days += 1
 	await world._stand(Vector2.ZERO)
@@ -391,3 +410,142 @@ func _drive(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 		car.global_position.y = car.ground.highest_under(car.global_transform, car.half_length_m, car.half_track_m) + 0.12
 		car.move_and_collide(Vector3.FORWARD * 0.1)
 	return ""
+
+
+## Where the goat stands, away from every other thing that wants E.
+func _prompt_beside_rover_and_ping(world: World, farm: Node, view: MeetingsView, lookout: Dictionary) -> String:
+	var spot: Vector2 = ZoneDepth.find_in({"finds": view.groups}, "file_0").at
+	lookout.at = spot
+	view._last = Vector2.INF
+	await world._park(farm, spot + Vector2(4, 0))
+	await world._stand(spot + Vector2(0, 1.5))
+	if not farm._walkers.rover_in_reach() or not farm.verb_target().has("meeting"):
+		return "A parked rover took E from the goat: %s" % farm.verb_target()
+	if not farm.walker_caption().ends_with(FarmWalkers.GET_IN_CAPTION):
+		return "Getting in lost its hint beside the animals: %s" % farm.walker_caption()
+	var quest: Variant = GameState.quest_state.get(PingCase.QUEST_ID)
+	var held_rings: Variant = GameState.second_state.get(PingCase.KEY)
+	GameState.quest_state[PingCase.QUEST_ID] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+	var state := PingCase.clean()
+	state.mark = [spot.x + 40.0, spot.y]
+	GameState.second_state[PingCase.KEY] = state
+	var problem := ""
+	if not PingCase.looking(GameState) or not farm.verb_target().has("meeting"):
+		problem = "The ping quest's map took E from the goat: %s" % farm.verb_target()
+	var empty: Vector2 = spot + Vector2(0, -30)
+	await world._stand(empty)
+	if problem == "" and farm.verb_target().get("ping", "") != "map":
+		problem = "The ping quest lost its map with no animal near: %s" % farm.verb_target()
+	GameState.quest_state.erase(PingCase.QUEST_ID)
+	if quest != null:
+		GameState.quest_state[PingCase.QUEST_ID] = quest
+	GameState.second_state.erase(PingCase.KEY)
+	if held_rings != null:
+		GameState.second_state[PingCase.KEY] = held_rings
+	await world._park(farm, Vector2(0, 8))
+	return problem
+
+
+## One car passes the group a little off the middle and turns on the way, a second sits sideways beside the line, so the nearest car changes. Nobody
+## jumps, and nobody stands under a car.
+func _offset_pass(farm: Node, view: MeetingsView, m: Dictionary) -> String:
+	var home: Vector2 = m.at
+	var car: RoverController = farm._rover
+	GameState.ensure_player_rover("player_2")
+	farm._sync_other_rovers()
+	var others: Array[RoverController] = farm.other_rover_nodes()
+	if others.is_empty():
+		return "No second car."
+	var parked: RoverController = others.front()
+	CoopWalkers.out["player_1"] = [home.x, 0.0, home.y + 30, 0.0, 0.0]
+	view._last = Vector2.INF
+	parked.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), ForageView._ground(home + Vector2(-5.5, 0)) + Vector3.UP * 0.4)
+	var before: Array[Vector2] = []
+	for step: int in 261:
+		var along := home.y + 13.0 - step * 0.1
+		var turn := Basis(Vector3.UP, deg_to_rad(clampf(step - 100, 0, 70) * 0.4))
+		car.global_transform = Transform3D(turn, ForageView._ground(Vector2(home.x - 2.5, along)) + Vector3.UP * 0.4)
+		view._process(0.016)
+		if not m.node.visible or m.poses.size() != Meetings.KINDS[m.kind].count:
+			return "%s went missing in the pass at step %d." % [m.kind, step]
+		for i: int in m.poses.size():
+			var at := Vector2(m.poses[i].origin.x, m.poses[i].origin.z)
+			if step > 0 and at.distance_to(before[i]) > 0.5:
+				return "%s %d jumped %.2f m in one frame at step %d." % [m.kind, i, at.distance_to(before[i]), step]
+			if i < before.size():
+				before[i] = at
+			else:
+				before.append(at)
+			for vehicle: RoverController in [car, parked]:
+				var local: Vector3 = vehicle.global_basis.inverse() * (m.poses[i].origin - vehicle.global_position)
+				if absf(local.x) < 1.5 and absf(local.z) < 1.9:
+					return "A car drove over %s %d at step %d." % [m.kind, i, step]
+	farm._other_rovers.erase(others.front().rover_id)
+	parked.queue_free()
+	return ""
+
+
+## Groups on screen when the day changes shrink away and the new ones grow in; the rest need no show.
+func _day_change(world: World, view: MeetingsView) -> String:
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	var old := ZoneDepth.find_in({"finds": view.groups}, "chicks_0")
+	await world._stand(old.at + Vector2.RIGHT * 5)
+	old.shown = 1.0
+	old.wait = 0.0
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 6.01)
+	view._process(0.016)
+	if view.day != 4 or not old.node.visible or old.shown < 1:
+		return "Yesterday's group blinked out at 06:00."
+	for i: int in 6:
+		view._process(21.0)
+		if view.day == 5:
+			break
+	if view.day != 5:
+		return "The new day never came."
+	var fresh := ZoneDepth.find_in({"finds": view.groups}, "chicks_0")
+	await world._stand(fresh.at + Vector2.RIGHT * 5)
+	view._layout()
+	fresh = ZoneDepth.find_in({"finds": view.groups}, "chicks_0")
+	var camera := view.get_viewport().get_camera_3d()
+	var grew := false
+	for m: Dictionary in view.groups:
+		var wanted: bool = Meetings.KINDS[m.kind].night == GameState.forage_night()
+		var seen := view._in_view(camera, m)
+		if wanted and m.shown != (0.0 if seen else 1.0):
+			return "%s should start %s but began at %s." % [m.id, "at zero" if seen else "full", m.shown]
+		grew = grew or (seen and wanted)
+	if not grew:
+		return "No new group on screen to grow in."
+	view._process(0.1)
+	view._process(0.1)
+	if fresh.shown <= 0 or fresh.shown >= 1:
+		return "The new group did not grow in: %s." % fresh.shown
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	for i: int in 6:
+		view._process(21.0)
+		if view.day == 4:
+			break
+	await world._stand(Vector2.ZERO)
+	return "" if view.day == 4 else "Could not return to day four."
+
+
+func test_full_store_refuses_the_gift_and_changes_nothing() -> String:
+	return _with_farm(func(farm: State, today: Array[Dictionary]) -> String:
+		var m: Dictionary = today.filter(func(entry: Dictionary) -> bool: return entry.gift != "").front()
+		if Meetings.KINDS[m.kind].night:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22.0)
+		var item := "stone" if m.gift == "stone" else FabRules.COLLECTIBLE_INPUT + "seed_stock"
+		if m.gift == "stone":
+			farm.stone = StonePieces.MAX_STONE
+		else:
+			farm.walk_collectibles["seed_stock"] = WalkAreaState.COUNT_MAX
+		var calls: Array[bool] = []
+		farm.meetings_changed.connect(func() -> void: calls.append(true))
+		_stand(farm, m.at)
+		var full := TradeRules.room_problem(farm, item, 1)
+		var stock := TradeRules.stock(farm, item)
+		if full == "" or farm.meet_animal(m.id, 1) != full:
+			return "A full store did not refuse the gift."
+		if not farm.animals_met.is_empty() or farm.skill_xp("taming", HOST) != 0 or TradeRules.stock(farm, item) != stock or not calls.is_empty():
+			return "The refusal changed the record, XP or gift."
+		return "")

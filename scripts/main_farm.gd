@@ -968,6 +968,12 @@ func verb_target() -> Dictionary:
 			return sale
 		if beside_first:
 			return beside
+		# Animals in reach come before the rover prompts and the ping quest's map. Getting in keeps its
+		# own key, and its caption stays in the hint line while this prompt names another verb.
+		if beside.is_empty() and _meetings != null:
+			var greet: Dictionary = _meetings.target()
+			if not greet.is_empty():
+				return greet
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -975,8 +981,7 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		var last := beside if not beside.is_empty() else _ping_map_target()
-		return _meetings.target() if last.is_empty() and _meetings != null else last
+		return beside if not beside.is_empty() else _ping_map_target()
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).

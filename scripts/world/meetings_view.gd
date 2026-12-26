@@ -3,6 +3,9 @@ extends Node3D
 
 const STONE_HEIGHT := 0.35
 const Models: GDScript = preload("res://scripts/world/meeting_models.gd")
+const EDGES: Array[Vector2] = [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+## How fast a line may swing round to the far side of a rover.
+const SWING_RAD_S := 3.0
 
 var farm: Node
 var day: int = -1
@@ -65,6 +68,10 @@ func _layout() -> void:
 		m.patch_radius = {"goat": 7.4, "hen": 6.0, "rabbit": 8.1}[spec.animal]
 		m.shown = float(spec.night == GameState.forage_night())
 		m.wait = 0.0
+		m.side = Vector2.ZERO
+		m.row = Vector2.RIGHT
+		m.paused = 0.0
+		m.prev = -1.0
 		if m.kind in ["lookout", "far_hen"]:
 			var stone := RoundKit.node(drawing, "Stone", "meeting_" + m.kind, _rock.bind(m.kind))
 			stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -72,6 +79,12 @@ func _layout() -> void:
 	_patches.multimesh.instance_count = total
 	_patches.multimesh.visible_instance_count = 0
 	_cover()
+	# A new day's groups that are in view grow in. Yesterday's shrank away before this call.
+	var camera := get_viewport().get_camera_3d()
+	for m: Dictionary in groups:
+		if m.shown > 0 and _in_view(camera, m):
+			m.shown = 0.0
+			m.wait = 20.0
 
 
 static func _rock(kit: RoundKit, kind: String) -> void:
@@ -91,6 +104,17 @@ static func _rock(kit: RoundKit, kind: String) -> void:
 	var base := tint.darkened(0.28)
 	kit.skin(rows, [base, base, tint.darkened(0.09), tint, tint])
 	kit.ball(Vector3(0.5, 0.39, 0.57), tint, Vector3(0.88, 0.02, 0.33), Vector3.ZERO, 8)
+
+
+## Whether any of the group's ground, with room for the whole line, is on screen.
+func _in_view(camera: Camera3D, m: Dictionary) -> bool:
+	if camera == null:
+		return false
+	var room: float = Meetings.KINDS[m.kind].radius + 3.5
+	for edge: Vector2 in EDGES:
+		if camera.is_position_in_frustum(ForageView._ground(m.at + edge * room)):
+			return true
+	return false
 
 
 func _cover() -> void:
@@ -163,11 +187,10 @@ func _process(delta: float) -> void:
 	cars.append(farm._rover)
 	_patch_poses.clear()
 	for m: Dictionary in _near:
-		var distance := here.distance_to(m.at)
 		var wanted: bool = not changing and Meetings.KINDS[m.kind].night == GameState.forage_night()
 		if m.shown != float(wanted):
 			var camera := get_viewport().get_camera_3d()
-			if distance <= 12 and camera != null and camera.is_position_in_frustum(ForageView._ground(m.at)):
+			if _in_view(camera, m):
 				m.wait += delta
 				if m.wait >= 20:
 					m.shown = move_toward(m.shown, float(wanted), minf(delta, m.wait - 20) * 1.5)
@@ -177,7 +200,7 @@ func _process(delta: float) -> void:
 			m.wait = 0.0
 		m.node.visible = m.shown > 0
 		if m.node.visible:
-			_pose(m, foot, cars)
+			_pose(m, foot, cars, delta)
 	# Pack visible patches together so all the meetings share a single draw.
 	for i: int in _patch_poses.size():
 		_patches.multimesh.set_instance_transform(i, _patch_poses[i])
@@ -186,25 +209,42 @@ func _process(delta: float) -> void:
 		_layout()
 
 
-func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
+func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController], delta: float) -> void:
 	var still := GameSettings.reduced_effects()
-	var minutes := 0.0 if still else GameClock.get_hour() * 60.0
+	var clock := 0.0 if still else GameClock.get_hour() * 60.0
 	var home: Vector2 = m.at
 	var look := not still and foot.distance_to(home) <= 6 and not GameState.met_today(m.id, GameState.local_player_id)
 	look = look and absf(CoopWalkers.out[GameState.local_player_id][4]) <= CoopWalkers.STOPPED_MPS
+	# A walking group stands still while someone waits close by, and carries on from there.
+	var step := fposmod(clock - m.prev, 1440.0) if m.prev >= 0 else 0.0
+	m.prev = clock
+	if look and Meetings.KINDS[m.kind].radius > 0 and step < 30:
+		m.paused += step
+	var minutes: float = clock - m.paused
 	var batch: MultiMesh = m.node.multimesh
 	m.poses.clear()
 	var aside := 0.0
-	var side := Vector2.RIGHT
+	var wanted_side: Vector2 = m.side
 	var closest := 8.0
 	for car: RoverController in cars:
 		var away := home - Vector2(car.global_position.x, car.global_position.z)
 		if car.visible and away.length() < closest:
 			closest = away.length()
-			side = Vector2(car.global_basis.x.x, car.global_basis.x.z).normalized()
-			if away.dot(side) < -0.1:
-				side = -side
+			wanted_side = Vector2(car.global_basis.x.x, car.global_basis.x.z).normalized()
 			aside = 1.0 - smoothstep(4.6, 8.0, closest)
+			# Keep the side already taken, so turning the car or a nearer car never throws the line across.
+			if aside > 0 and wanted_side.dot(m.side) < 0:
+				wanted_side = -wanted_side
+			if away.dot(wanted_side) < -0.1:
+				wanted_side = -wanted_side
+	if aside <= 0:
+		m.side = Vector2.ZERO
+		m.row = Vector2.RIGHT
+	elif m.side == Vector2.ZERO:
+		m.side = wanted_side
+	else:
+		m.side = Vector2.from_angle(move_toward_angle(m.side.angle(), wanted_side.angle(), SWING_RAD_S * delta))
+	var side: Vector2 = m.side
 	if m.has("stone"):
 		m.stone.transform = Transform3D(FarmEdges._lie(home).scaled_local(Vector3.ONE * m.shown), ForageView._ground(home))
 	var count: int = Meetings.KINDS[m.kind].count
@@ -254,9 +294,11 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 				var spread := lerpf(gap * middle - lag, (middle - i) * 0.55, aside)
 				at = home + Vector2.from_angle(angle + spread) * lerpf(at.distance_to(home), 3.0, aside)
 			else:
+				# Face the way the row already runs, so the pair never swaps places.
 				var axis := side.orthogonal()
-				if axis.x < 0:
+				if axis.dot(m.row) < 0:
 					axis = -axis
+				m.row = axis
 				var row := Vector2.RIGHT.slerp(axis, aside) * (i - middle)
 				at = home + side * 2.3 * aside + row * 0.94 + Vector2.RIGHT * middle * 0.94 * (1 - aside)
 			if not still:
@@ -283,3 +325,8 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 			m.chicks.multimesh.set_instance_transform(i - 1, transform_at)
 		else:
 			batch.set_instance_transform(i, transform_at)
+
+
+static func move_toward_angle(from: float, to: float, most: float) -> float:
+	var gap := angle_difference(from, to)
+	return to if absf(gap) <= most else from + signf(gap) * most
