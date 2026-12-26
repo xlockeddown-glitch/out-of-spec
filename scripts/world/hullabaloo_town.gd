@@ -942,6 +942,7 @@ func _chimes() -> void:
 		band.append(RoundKit.node(stand, key, "chimes_" + key, _addition.bind(i)))
 	musicians = _words("", Vector3(0, 4.99, -0.17), 32, INK, band[4])
 	musicians.rotation_degrees.x = -35
+	OccluderFade.convert_tree(stand)
 	GameState.chimes_changed.connect(_chime_band)
 	GameState.loadouts_changed.connect(_chime_band)
 	_chime_band()
@@ -1001,7 +1002,6 @@ func _leaders(book: Dictionary, label: Label3D, show_names: bool, width: float) 
 	var font: Font = label.font if label.font else ThemeDB.fallback_font
 	var wide := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size).x * 0.01
 	label.pixel_size = 0.01 * minf(1.0, width / maxf(wide, 0.01))
-
 
 
 func _lamps() -> void:

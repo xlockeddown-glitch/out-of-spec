@@ -85,8 +85,9 @@ func test_book_and_clock() -> String:
 		for day: int in [0, 1, 5, 3, 5, 6]:
 			GameClock.elapsed_days = day
 			Lamp.Trip.stand(farm, ME, C.AT)
+			var fresh: bool = day + 1 > farm.chimes.get("players", {}).get(ME, {}).get("day", -1)
 			var paid: bool = cmd.execute(ME, ACTION, _args(farm)).ok
-			if paid != (day != 3 and (day != 5 or farm.chimes.total == 3 and book.chimes.total == 2)):
+			if paid != fresh:
 				return "Clock paid twice or skipped."
 			book = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 			if farm.farm_from_dict(book.duplicate(true)) != "" or farm.chimes != book.chimes:
@@ -327,3 +328,46 @@ func _answers(hub: HullabalooHub, _left: Array[String]) -> String:
 		return "No word at day change."
 	answered.emit({"ok":true, "xp":3})
 	return "" if hub._hint.text.contains("yesterday") else "Lost the late answer."
+
+func test_inputs_and_interruptions() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var page := _open(hub)
+		_hear(page)
+		var stick := InputEventJoypadMotion.new()
+		stick.axis = JOY_AXIS_LEFT_X
+		stick.axis_value = 0.9
+		for i: int in 5:
+			page._input(stick)
+		if not page.keys[1].has_focus():
+			return "Held stick moved more than once."
+		var press := InputEventKey.new()
+		press.pressed = true
+		press.keycode = KEY_1 + int(page.tune[0]) - 1
+		page.held[press.keycode] = true
+		page._input(press)
+		if page.played != "":
+			return "Held key played."
+		press.pressed = false
+		page._input(press)
+		press.pressed = true
+		page._input(press)
+		if page.played.length() != 1:
+			return "Fresh key missed."
+		var modal := Control.new()
+		hub.add_child(modal)
+		modal.add_to_group(QuestsUI.MODAL_GROUP)
+		page._process(0)
+		if not page.is_queued_for_deletion():
+			return "Menu failed to close."
+		modal.free()
+		page.free()
+		page = _open(hub)
+		GameState.shuttle_trips[ME].ends_at -= 0.01
+		page._process(0)
+		if not page.is_queued_for_deletion():
+			return "Flight changed."
+		page.free()
+		page = _open(hub)
+		GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1
+		page._process(0)
+		return "" if page.is_queued_for_deletion() and hub._hint.text == C.NEW_DAY else "No new tunes at 06:00.")

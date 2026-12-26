@@ -12,6 +12,7 @@ class Concert extends RefCounted:
 	var slot := 0
 	var receipt := ""
 	var result := ""
+	var expired := false
 	var waiting := false
 	var unsure := false
 
@@ -22,12 +23,13 @@ class Concert extends RefCounted:
 		changed.emit()
 		var answer: Dictionary = await FarmCommands.request(&"play_it_back", [day, slot, draft])
 		waiting = false
-		if not is_instance_valid(hub) or hub.concert != self:
+		if not is_instance_valid(hub) or hub.concert == null:
 			return
 		var reason: String = answer.get("reason", "")
 		var saved := bool(answer.ok) or (unsure and reason == C.SAVED)
 		var lost := reason in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 		if day != GameClock.get_day_index():
+			expired = true
 			hub._toast("Saved for yesterday." if saved else "No answer for yesterday's tune." if lost or unsure else "Yesterday's tune was not saved.")
 			return
 		if saved:
@@ -46,6 +48,7 @@ class Concert extends RefCounted:
 			hub._toast(result)
 		changed.emit()
 
+var trip_end: float
 var hub: HullabalooHub
 var concert: Concert
 var host := Control.new()
@@ -68,6 +71,7 @@ var pushed: Dictionary[Vector2i, int] = {}
 var held: Dictionary[int, bool] = {}
 var voices: Array[AudioStreamPlayer] = []
 var next := 0
+const HZ := [262, 294, 330, 392, 440]
 static var tones: Array[AudioStreamWAV] = []
 
 func _ready() -> void:
@@ -75,6 +79,7 @@ func _ready() -> void:
 	layer = 90
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hub = get_parent() as HullabalooHub
+	trip_end = GameState.shuttle_trips[GameState.local_player_id].ends_at
 	concert = hub.concert
 	concert.result = ""
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -103,15 +108,17 @@ func _ready() -> void:
 	concert.changed.connect(_start)
 	for pad: int in Pads.connected():
 		for axis: int in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
-			var lean := Input.get_joy_axis(pad, axis)
+			var lean := Pads.axis_value(pad, axis)
 			if absf(lean) >= DialUI.STICK_REST:
 				pushed[Vector2i(pad, axis)] = int(signf(lean))
 	for code: int in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE, KEY_E, KEY_TAB, KEY_ESCAPE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
-		if Input.is_key_pressed(code):
+		if Pads.is_key_down(code):
 			held[code] = true
 	if tones.is_empty():
-		for hz: float in [262, 294, 330, 392, 440, 0]:
+		for hz: float in HZ:
 			tones.append(_wood(hz))
+		tones.append(_wood(0))
+		tones.append(_wood(262, true))
 	for i: int in 4:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -149,6 +156,7 @@ func _start() -> void:
 	if again.visible:
 		panel.note.text = "Tune %d of 3" % (concert.slot + 1)
 		replay()
+		delay = 0.6 if message.text else 0.25
 	else:
 		panel.note.text = ""
 		status.text = "Play anything. No more buttons today."
@@ -199,9 +207,11 @@ func _process(delta: float) -> void:
 		if flash <= 0:
 			lit = -1
 	if concert.day != GameClock.get_day_index():
-		hub._toast("New day. Still waiting for yesterday's answer." if concert.waiting else "New day. No answer for yesterday's tune." if concert.unsure else C.NEW_DAY)
+		if not concert.expired:
+			hub._toast("New day. Still waiting for yesterday's answer." if concert.waiting else "New day. No answer for yesterday's tune." if concert.unsure else C.NEW_DAY)
 		queue_free()
-	elif not hub.by_chimes() or get_tree().paused or QuestsUI.other_panel_open(get_tree(), host):
+	elif not hub.by_chimes() or GameState.shuttle_trips[GameState.local_player_id].ends_at != trip_end \
+			or get_tree().paused or QuestsUI.other_panel_open(get_tree(), host):
 		queue_free()
 	elif cursor >= 0:
 		delay -= delta
@@ -216,7 +226,7 @@ func _process(delta: float) -> void:
 				status.text = "A listener hums   %d of %d     %s" % [cursor, tune.length(), _marks()]
 
 # A quick wooden attack and a quieter, longer ring. Zero makes a little crowd of claps.
-static func _wood(hz: float) -> AudioStreamWAV:
+static func _wood(hz: float, hum: bool = false) -> AudioStreamWAV:
 	var wave := AudioStreamWAV.new()
 	wave.mix_rate = 22050
 	wave.format = AudioStreamWAV.FORMAT_16_BITS
@@ -228,7 +238,10 @@ static func _wood(hz: float) -> AudioStreamWAV:
 		var t := float(i) / wave.mix_rate
 		var a := TAU * hz * t
 		var sample := sin(a) * exp(-9 * t) + 0.42 * sin(3.98 * a) * exp(-38 * t)
-		if hz == 0:
+		if hum:
+			a += 0.2 * sin(TAU * 5 * t)
+			sample = (sin(a) + 0.22 * sin(2 * a)) * sin(TAU * t) * 0.65
+		elif hz == 0:
 			sample = noise.randf_range(-1, 1) * exp(-55 * fmod(t, 0.115)) * (1 - t)
 		data.encode_s16(i * 2, roundi(18500 * sample * smoothstep(0, 0.003, t) * smoothstep(0, 0.04, 0.5 - t)))
 	wave.data = data
@@ -244,8 +257,9 @@ func _sound(i: int, bonk: bool = false) -> void:
 		keys[i].queue_redraw()
 	var voice := voices[next]
 	next = (next + 1) % 4
-	voice.stream = tones[0 if bonk else i]
-	voice.pitch_scale = 0.49 if bonk else 1.0
+	var hum := cursor >= 0 and i < 5
+	voice.stream = tones[6 if hum else 0 if bonk else i]
+	voice.pitch_scale = HZ[i] / 262.0 if hum else 0.49 if bonk else 1.0
 	voice.volume_db = -19 if bonk or i == 5 else -13
 	voice.play()
 
