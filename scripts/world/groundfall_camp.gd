@@ -307,10 +307,10 @@ static func _supper(kit: RoundKit) -> void:
 	kit.box(Vector3(0.55, 0.36, 0.018), SHEET, Vector3(0, 0.25, -0.032))
 	for i: int in 4:
 		var head := Vector3((i - 1.5) * 0.121, 0.324 + 0.028 * (i % 2), -0.052)
-		kit.ball(Vector3(0.117, 0.125, 0.02), STRIPES[i % 3], head + Vector3.DOWN * 0.083)
-		kit.ball(Vector3(0.104, 0.104, 0.026), Color("#efac78").darkened(0.13 * i), head)
+		kit.ball(Vector3(0.117, 0.125, 0.02), STRIPES[i % 3], head + Vector3.DOWN * 0.083, Vector3.ZERO, 10)
+		kit.ball(Vector3(0.104, 0.104, 0.026), Color("#efac78").darkened(0.13 * i), head, Vector3.ZERO, 10)
 		for side: int in [-1, 1]:
-			kit.ball(Vector3.ONE * 0.016, HATCH_DARK, head + Vector3(side * 0.019, -0.019, -0.013))
+			kit.ball(Vector3.ONE * 0.016, HATCH_DARK, head + Vector3(side * 0.019, -0.019, -0.013), Vector3.ZERO, 6)
 	kit.box(Vector3(0.106, 0.074, 0.036), STRIPES[0], Vector3(-0.186, 0.147, -0.061))
 	kit.rod(Vector3(-0.23, 0.18, -0.07), Vector3(-0.25, 0.26, -0.07), 0.006, HATCH_DARK)
 	for i: int in PeasQuest.COOKED:
