@@ -62,7 +62,8 @@ func _process(_delta: float) -> void:
 
 func _refresh() -> void:
 	status.text = "String %d of 3     %d dead     Touches %d     Neat within %d" % [slot + 1, job.dead.size(), job.touches, 4 * job.faults]
-	panel.note.text = ("Test after lamp %d" % index if testing else "Swap lamp %d" % (index + 1)) if not won else "All lit!"
+	var action := "Test after lamp %d" % index if testing else "Swap lamp %d" % (index + 1)
+	panel.note.text = "All lit!" if won else action
 	result.text = job.message
 	board.queue_redraw()
 
@@ -128,6 +129,7 @@ func _use() -> void:
 				return
 			waiting = false
 			won = true
+			(hub.get_node("PlaceSounds") as PlaceSounds).lamp_crackle()
 			job.message = "%s!  %d Electrics XP" % [str(answer.grade).capitalize(), answer.xp]
 	_refresh()
 
@@ -135,6 +137,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouse or is_queued_for_deletion():
 		return
 	get_viewport().set_input_as_handled()
+	# A resize can release keyboard focus while leaving the board up.
+	if not board.has_focus() and not close.has_focus():
+		board.grab_focus()
 	if event is InputEventJoypadMotion:
 		var axis: int = event.axis
 		var held: int = _pushed.get(axis, 0)

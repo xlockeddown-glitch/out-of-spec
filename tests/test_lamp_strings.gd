@@ -309,7 +309,7 @@ func _controls(hub: HullabalooHub, _left: Array[String]) -> String:
 	for i: int in 4:
 		page._input(stick)
 	if page.index != 9 or not page.board.has_focus():
-		return "Held stick repeated."
+		return "Held stick ended at %d, focus %s." % [page.index, hub.get_viewport().gui_get_focus_owner()]
 	_button(page, JOY_BUTTON_DPAD_LEFT)
 	_button(page, JOY_BUTTON_A)
 	if page.job.touches != 1 or page.index != 8:
@@ -317,6 +317,10 @@ func _controls(hub: HullabalooHub, _left: Array[String]) -> String:
 	_button(page, JOY_BUTTON_DPAD_DOWN)
 	if page.testing:
 		return "Cannot select a lamp."
+	var sounds := hub.get_node("PlaceSounds") as PlaceSounds
+	sounds._hush_s = 0
+	var heard: Array[StringName] = []
+	sounds.played.connect(func(sound: StringName) -> void: heard.append(sound))
 	var click := InputEventMouseButton.new()
 	click.pressed = true
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -326,6 +330,8 @@ func _controls(hub: HullabalooHub, _left: Array[String]) -> String:
 	if not page.won or not page.board.has_focus() or GameState.lamp_strings.total != 1:
 		return "Mouse swap or focus failed."
 	_button(page, JOY_BUTTON_A)
+	if heard.count(&"crackle") != 1:
+		return "Missing or repeated crackle."
 	if page.is_queued_for_deletion():
 		return "Second press closed the panel."
 	return Town.TextSize.new()._outside(page)

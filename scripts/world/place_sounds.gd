@@ -216,6 +216,25 @@ func _ready() -> void:
 		GameState.shuttle_trips_changed.connect(_on_trips_changed)
 
 
+## A few short spits of static, only for the mender who got the reply.
+func lamp_crackle() -> void:
+	if not _table.has(&"crackle"):
+		var noise := RandomNumberGenerator.new()
+		noise.seed = 745
+		var samples := PackedByteArray()
+		samples.resize(6400)
+		for start: int in [0, 550, 2100, 2590]:
+			for i: int in 310:
+				samples.encode_s16(2 * (start + i), int(noise.randf_range(-16000, 16000) * exp(-i / 64.0)))
+		var clip := AudioStreamWAV.new()
+		clip.format = AudioStreamWAV.FORMAT_16_BITS
+		clip.mix_rate = 22050
+		clip.data = samples
+		_table = _table.duplicate()
+		_table[&"crackle"] = [clip, -18.0, 0.2, false]
+	ask(&"crackle")
+
+
 ## Only what this place has a sound for.
 func ask(sound: StringName) -> void:
 	if _table.has(sound):
