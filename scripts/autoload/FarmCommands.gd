@@ -7,7 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"solve_false_weight",
-	&"take_flat_stone", &"skip_stone",
+	&"take_flat_stone", &"skip_stone", &"read_bottle",
 	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"meet_animal", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
@@ -77,7 +77,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"chart_echo", &"play_it_back", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"chart_echo", &"play_it_back", &"read_bottle", &"mend_lamps", &"mend_crockery", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot", &"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -380,10 +380,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return kite_result
 	var passed: Array = arguments.duplicate()
 	# A refused beach action must never wake a player or update quests.
-	if action in [&"take_flat_stone", &"skip_stone"]:
+	if action in [&"take_flat_stone", &"skip_stone", &"read_bottle"]:
 		passed.append(player_id)
 		var thrown: String = _farm().callv(action, passed)
-		if action == &"skip_stone" and thrown == "":
+		if action in [&"skip_stone", &"read_bottle"] and thrown == "":
 			var nobody: Array[String] = []
 			_farm().update_quests(nobody, false)
 		return thrown

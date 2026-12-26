@@ -93,6 +93,8 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			var played: int = music.get("count", 0)
 			var sets: int = music.get("sets", 0)
 			var tally_line := "%s %s, %d of 15 titles, %s %s with all three." % [SP811.integer(played), "tune" if played == 1 else "tunes", mini(15, played), SP811.integer(sets), "day" if sets == 1 else "days"]
+			var mail: PackedInt32Array = GameState.Bottles.receipts(farm.bottle_post, player)
+			var bottles: Dictionary = _row("bottle_post", not mail.is_empty(), "Bottles", GameState.Bottles.summary(mail), "Look in the reeds on the West River.")
 			var climbs: Dictionary = farm.slab_climbs.get(player, {})
 			var line := _row("practice_slab", not climbs.is_empty(), "Practice slab",
 				"%s, %s smooth" % [PracticeSlab.count(climbs.get("total", 0), "route"), SP811.integer(climbs.get("smooth", 0))],
@@ -110,7 +112,8 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
 				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")]),
 				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),
-				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")])]
+				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
+				_section("BOTTLE POST", YOURS, [bottles])]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
