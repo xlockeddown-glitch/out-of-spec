@@ -1,8 +1,6 @@
 class_name ElevatorRackUI
 extends ElevatorPage
-## The counterweight rack (slice 534): the total on your own page, and "Set it". No button here is
-## ever greyed for real or hidden, so the focus stays where the press was and a second one is
-## harmless. A spent button is only drawn faint.
+## Wrong totals stay put for a retry. A working car leaves only Close.
 
 const FAINT: float = 0.45
 
@@ -44,9 +42,9 @@ func _build(column: VBoxContainer) -> void:
 	_button(keys, "more", words("more"), _step.bind(1))
 	_button(keys, "set", words("set"), _send)
 	(func() -> void:
-		if is_inside_tree():
+		if is_inside_tree() and not _done:
 			_buttons["more"].grab_focus()
-			_say(ElevatorQuests.line("already_set") if _done else ElevatorQuests.last_hint(GameState.elevator_state))).call_deferred()
+			_say(ElevatorQuests.last_hint(GameState.elevator_state))).call_deferred()
 
 
 func _step(by: int) -> void:
@@ -73,7 +71,7 @@ func _send() -> void:
 		return
 	_busy = false
 	var said: String = WellUI.said_by(answer)
-	if answer is Dictionary and answer.get("ok", false):
+	if ElevatorCar.runs(GameState.elevator_state) or (answer is Dictionary and answer.get("ok", false)):
 		_done = true
 	elif said == ElevatorCase.hint("weigh", ElevatorCase.weigh_slip(kg)):
 		_refused = kg
@@ -84,20 +82,26 @@ func _send() -> void:
 ## A friend's word changes what the page says, never the total on it.
 func _changed() -> void:
 	var state: Dictionary = GameState.elevator_state
-	if not _busy:  # Otherwise the answer says it.
-		if ElevatorCar.runs(state) and not _done:
-			_done = true
-			_say(words("friend_set"))
-		elif state.miss != _miss and not _done:
-			_say(ElevatorQuests.last_hint(state))
+	if ElevatorCar.runs(state):
+		_done = true
+	elif not _busy and state.miss != _miss and not _done:
+		_say(ElevatorQuests.last_hint(state))
 	_miss = state.miss
 	_refresh()
 
 
 func _refresh() -> void:
 	_kg.text = words("total").format({ "kg": SP811.integer(_total) })
-	_faint("less", _busy or _done or _total <= 0)
-	_faint("more", _busy or _done or _total >= ElevatorCase.MAX_WEIGHTS)
+	if _done:
+		_kg.hide()
+		for key: String in ["less", "more", "set"]:
+			_buttons[key].hide()
+		_say(words("done") + " " + ElevatorQuests.line("already_set"))
+		if not PlaytestNotes.is_open():
+			_close.grab_focus()
+		return
+	_faint("less", _busy or _total <= 0)
+	_faint("more", _busy or _total >= ElevatorCase.MAX_WEIGHTS)
 	_faint("set", _spent())
 
 

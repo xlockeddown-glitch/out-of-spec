@@ -87,7 +87,7 @@ func _check_screen() -> String:
 		if screen == null:
 			problems.append("Conversation missing.")
 			continue
-		if not RoverController.input_blocked or screen._choices.is_empty() or screen._choices.size() > 3 or screen._close_button == null:
+		if not RoverController.input_blocked or screen._choices.is_empty() or screen._choices.size() > 4 or screen._close_button == null:
 			problems.append("Input lock or buttons missing for " + id)
 		ConversationUI.open_for(holder, id)
 		if tree.get_nodes_in_group(ConversationUI.GROUP).size() != 1:
@@ -130,14 +130,15 @@ func _check_screen() -> String:
 			if GameState.skill_xp("relationships", GameState.local_player_id) != xp:
 				problems.append("Reopening paid talk XP twice.")
 		if id == "lin":
-			screen._choices[0].grab_focus()
+			var first: Button = helper._find_button(screen, NpcMoods.available_choices(GameState, id, GameState.local_player_id)[0].text)
+			first.grab_focus()
 			var tab := InputEventKey.new()
 			tab.keycode = KEY_TAB
 			tab.pressed = true
 			tree.root.push_input(tab)
-			if tree.root.gui_get_focus_owner() == screen._choices[0]:
+			if tree.root.gui_get_focus_owner() == first:
 				problems.append("Tab did not move focus.")
-			screen._choices[0].grab_focus()
+			first.grab_focus()
 			var enter := InputEventKey.new()
 			enter.keycode = KEY_ENTER
 			enter.pressed = true
@@ -251,7 +252,7 @@ func _check_gone() -> String:
 			var action: StringName = &"talk_to_npc"
 			if ask == "choice":
 				action = &"npc_choose"
-				screen._choices.back().pressed.emit()
+				screen._choices[2].pressed.emit()  # After the two offer buttons.
 			elif ask == "quest":
 				action = &"accept_mood_quest"
 				var accept: Button = helper._find_button(screen, "Accept")
@@ -385,7 +386,9 @@ func _check_lin_leaving() -> String:
 			if screen == null or not screen._face_in_dome:
 				problems.append("The dome talk must know it was opened face to face.")
 			else:
-				if screen._stops.size() <= Substrates.all().size():
+				if StateHelper.new()._find_button(screen, "More...") != null:
+					StateHelper.new()._find_button(screen, "More...").pressed.emit()
+				if StateHelper.new()._find_button(screen, "Buy bedding") == null:
 					problems.append("Setup: her dome talk must show the shop rows.")
 				# She walks out to the farm.
 				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
@@ -488,7 +491,7 @@ func _check_f11_over_talk() -> String:
 		problems.append("Escape under the note must not close the talk.")
 	elif not (tree.root.gui_get_focus_owner() in screen._stops):
 		problems.append("After the note the talk must take focus back, got %s." % tree.root.gui_get_focus_owner())
-	tree.root.push_input(_key_event(KEY_1))
+	tree.root.push_input(_key_event(KEY_3 if not GameState.npc_mood_quest("lin").is_empty() else KEY_1))
 	await tree.process_frame
 	await tree.process_frame
 	if screen._reply == reply_before:

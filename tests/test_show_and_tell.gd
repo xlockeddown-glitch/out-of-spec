@@ -198,6 +198,14 @@ func _talk(id: String) -> ConversationUI:
 	return tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
 
 
+func _on_page(talk: ConversationUI, words: String) -> Button:
+	var helper := State.new()
+	var more: Button = helper._find_button(talk, "More...")
+	if more != null and helper._find_button(talk, words) == null:
+		more.pressed.emit()
+	return helper._find_button(talk, words)
+
+
 func _press(screen: ConversationUI, action: StringName) -> void:
 	var event := InputEventAction.new()
 	event.action = action
@@ -226,24 +234,25 @@ func _list() -> String:
 	GameState.dome_species_id = &""
 	var talk: ConversationUI = _talk("bram")
 	var before: Array = talk._stops.map(func(b: Button) -> String: return b.text)
+	_on_page(talk, "Give a gift")
 	var errors: Array[String] = []
-	if SHOW in before or "Accept" not in before or not str(before).contains("Give a gift"):
+	if helper._find_button(talk, SHOW) != null or not str(before).contains("Accept") or helper._find_button(talk, "Give a gift") == null:
 		errors.append("Empty book or offer wrong: " + str(before))
 	GameState.dome_species_id = &"curlyhair"
 	_catch(GameState, ME)
 	talk._refresh()
-	var button: Button = helper._find_button(talk, SHOW)
-	if button == null or talk._stops.find(button) != before.size() - 1:
+	var button: Button = _on_page(talk, SHOW)
+	if button == null or talk._choices.back() != button:
 		talk.free()
 		return "Show must follow all existing actions."
 	button.grab_focus()
 	_press(talk, &"ui_accept")
 	await sizes._frames()
 	var root: Viewport = talk.get_viewport()
-	if talk._choices.size() != 2 or helper._find_button(talk, "Never mind") == null or sizes._outside(talk) != "":
+	if talk._choices.size() != 2 or helper._find_button(talk, "Back") == null or sizes._outside(talk) != "":
 		talk.free()
 		return "List, return button or fit wrong."
-	if not helper._find_button(talk, "Never mind").has_focus():
+	if not helper._find_button(talk, "Back").has_focus():
 		errors.append("A second press could spend the turn.")
 	var stick := InputEventJoypadMotion.new()
 	stick.axis = JOY_AXIS_LEFT_Y
@@ -264,16 +273,16 @@ func _list() -> String:
 	if not (root.gui_get_focus_owner() as Button).text.contains("Red claw"):
 		errors.append("Refresh moved the focus.")
 	Book.new()._tap_pad(JOY_BUTTON_B)
-	if talk._closing or helper._find_button(talk, SHOW) == null:
+	if talk._closing or _on_page(talk, SHOW) == null:
 		talk.free()
 		return "Back closed the whole talk."
 	await sizes._frames()
-	var show: Button = helper._find_button(talk, SHOW)
-	var scroll := talk._rows.get_parent() as ScrollContainer
-	if not scroll.get_global_rect().grow(1).encloses(show.get_global_rect()):
-		errors.append("Show outside scroll: %s in %s" % [show.get_global_rect(), scroll.get_global_rect()])
+	var show: Button = _on_page(talk, SHOW)
+	var panel: Control = talk._panel
+	if not panel.get_global_rect().grow(1).encloses(show.get_global_rect()):
+		errors.append("Show outside the panel: %s in %s" % [show.get_global_rect(), panel.get_global_rect()])
 	_click(show)
-	if helper._find_button(talk, "Never mind") == null:
+	if helper._find_button(talk, "Back") == null:
 		talk.free()
 		return "Mouse did not reopen the list. " + str(errors)
 	var key := InputEventKey.new()
@@ -288,7 +297,7 @@ func _list() -> String:
 		errors.append("Second press lost the offer, gift or talk.")
 	GameClock.elapsed_days += 1
 	await sizes._frames()
-	var again: Button = helper._find_button(talk, SHOW)
+	var again: Button = _on_page(talk, SHOW)
 	if again == null:
 		errors.append("Missing next day's show.")
 	else:
@@ -313,7 +322,7 @@ func test_story_day_leave_and_load() -> String:
 		var errors: Array[String] = []
 		if helper._find_button(talk, DownstreamCase.line("ask_read")) == null:
 			errors.append("Lost Rick's topic.")
-		helper._find_button(talk, SHOW).pressed.emit()
+		_on_page(talk, SHOW).pressed.emit()
 		CoopWalkers.out.erase(ME)
 		await Sizes.new()._frames()
 		CoopWalkers.out = saved
@@ -322,14 +331,14 @@ func test_story_day_leave_and_load() -> String:
 			talk.free()
 		for load_farm: bool in [false, true]:
 			talk = _talk("bram")
-			helper._find_button(talk, SHOW).pressed.emit()
+			_on_page(talk, SHOW).pressed.emit()
 			if load_farm:
 				errors.append(GameState.farm_from_dict(GameState.farm_to_dict()))
 			else:
 				GameClock.elapsed_days += 1
 			await Sizes.new()._frames()
 			if is_instance_valid(talk):
-				if helper._find_button(talk, "Never mind") != null or load_farm:
+				if not talk._path.is_empty() or load_farm:
 					errors.append("List survived day or load.")
 				talk.free()
 		return "".join(errors))
@@ -554,7 +563,7 @@ func _at(talk: ConversationUI) -> int:
 	return talk._stops.find(talk.get_viewport().gui_get_focus_owner())
 
 
-func test_stick_in_the_show_list_only() -> String:
+func test_stick_in_the_show_and_gift_lists() -> String:
 	return await State.new()._with_state(func() -> String:
 		var helper := State.new()
 		var sizes := Sizes.new()
@@ -565,17 +574,17 @@ func test_stick_in_the_show_list_only() -> String:
 		var errors: Array[String] = []
 		var talk: ConversationUI = _talk("bram")
 		var view: Viewport = talk.get_viewport()
-		var gift: Button = talk._stops.filter(func(b: Button) -> bool: return b.text.contains("Give a gift"))[0]
+		var gift: Button = _on_page(talk, "Give a gift")
 		gift.pressed.emit()
 		await sizes._frames()
 		var start: int = _at(talk)
 		for value: float in [-0.8, -0.9]:
 			_held(view, 0, value)
-		if talk._stops.size() < 3 or _at(talk) != posmod(start - 2, talk._stops.size()):
-			errors.append("The gift list must still move on every stick event.")
+		if talk._stops.size() < 3 or _at(talk) != posmod(start - 1, talk._stops.size()):
+			errors.append("One push should move once in gifts too.")
 		talk.free()
 		talk = _talk("bram")
-		helper._find_button(talk, SHOW).pressed.emit()
+		_on_page(talk, SHOW).pressed.emit()
 		await sizes._frames()
 		var size: int = talk._stops.size()
 		start = _at(talk)
@@ -602,11 +611,11 @@ func test_stick_in_the_show_list_only() -> String:
 		var pads: Callable = Pads.list
 		Pads.list = func() -> Array[int]: return [0]
 		talk = _talk("bram")
-		helper._find_button(talk, SHOW).pressed.emit()
+		_on_page(talk, SHOW).pressed.emit()
 		await sizes._frames()
 		start = _at(talk)
 		if start < 0 or talk._stops[start].text != ConversationUI.BACK:
-			errors.append("The list must open on Never mind.")
+			errors.append("The list must open on Back.")
 		_held(view, 0, -1.0)
 		if _at(talk) != start:
 			errors.append("A stick held as the list opened moved the focus.")
@@ -636,7 +645,7 @@ func test_closing_with_a_reply_pending() -> String:
 			await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
 			return ""
 		FarmCommands.guest = true
-		helper._find_button(talk, SHOW).pressed.emit()
+		_on_page(talk, SHOW).pressed.emit()
 		await sizes._frames()
 		var opened: bool = talk._picking_show and talk._choices[0].has_meta(&"item")
 		talk._choices[0].pressed.emit()
@@ -663,11 +672,11 @@ func test_lin_leaves_during_the_list_and_the_reply() -> String:
 			ConversationUI.open_for(holder, "lin")
 			await tree.process_frame
 			var talk := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
-			if talk == null or helper._find_button(talk, SHOW) == null:
+			if talk == null or _on_page(talk, SHOW) == null:
 				errors.append("Lin's talk had no show (reading %s)." % reading)
 				holder.free()
 				continue
-			helper._find_button(talk, SHOW).pressed.emit()
+			_on_page(talk, SHOW).pressed.emit()
 			await tree.process_frame
 			if reading:
 				talk._choices[0].pressed.emit()
@@ -678,7 +687,7 @@ func test_lin_leaves_during_the_list_and_the_reply() -> String:
 			GameState.npc_rounds.erase("lin")  # Force a departure even with a conversation open.
 			await tree.process_frame
 			await tree.process_frame
-			if not talk._left_dome or talk._picking_show or talk._stops != [talk._close_button] or helper._find_button(talk, "Never mind") != null:
+			if not talk._left_dome or talk._picking_show or talk._stops != [talk._close_button] or helper._find_button(talk, "Back") != null:
 				errors.append("Only Close should remain once Lin left (reading %s)." % reading)
 			elif reading and (said == "" or not Talks.new()._labels_text(talk).contains(said)):
 				errors.append("Her reply was lost when she left.")

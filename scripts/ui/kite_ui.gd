@@ -148,7 +148,7 @@ func _input(event: InputEvent) -> void:
 		if absf(event.axis_value) < DialUI.STICK_PUSH or last == signf(event.axis_value):
 			return
 		pushed[event.axis] = int(signf(event.axis_value))
-	var index: int = stops.find(get_viewport().gui_get_focus_owner())
+	var index: int = PadPlace.button_index(stops, get_viewport().gui_get_focus_owner())
 	if event.is_action_pressed(&"ui_accept") and index >= 0:
 		stops[index].pressed.emit()
 	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_up"):

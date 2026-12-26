@@ -185,7 +185,7 @@ func _refresh() -> void:
 	# Taking the cross out lands on placing it, and putting it away lands back on the mark.
 	if (key in ["place", "leave"]) != _marking and focused != _close:
 		key = "place" if _marking else "mark"
-	var index := _stops.find(focused)
+	var index := PadPlace.button_index(_stops, focused)
 	var scrolled: int = _side.scroll_vertical
 	for child: Node in _side.get_children():
 		if child is VBoxContainer:

@@ -138,3 +138,8 @@ static func _take(rows: Control, target: Control, hidden: bool) -> void:
 	await list.get_tree().process_frame
 	if is_instance_valid(list) and is_instance_valid(target) and target.has_focus() and list.is_ancestor_of(target):
 		list.ensure_control_visible(target)
+
+
+## A text field or another panel can own focus while these buttons redraw.
+static func button_index(buttons: Array[Button], focused: Control) -> int:
+	return buttons.find(focused) if focused is Button else -1

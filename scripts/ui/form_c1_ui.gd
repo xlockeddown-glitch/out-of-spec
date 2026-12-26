@@ -144,7 +144,7 @@ func _refresh() -> void:
 	if stage == "":
 		close()
 		return
-	var index: int = -1 if stage != _stage else _stops.find(get_viewport().gui_get_focus_owner())
+	var index: int = -1 if stage != _stage else PadPlace.button_index(_stops, get_viewport().gui_get_focus_owner())
 	var was: String = str(_stops[index].get_meta(&"station_key", "")) if index >= 0 else ""
 	_stops.clear()
 	for child: Node in _page.get_children():

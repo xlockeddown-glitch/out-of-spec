@@ -252,7 +252,7 @@ func _refresh() -> void:
 		return
 	var state: Dictionary = GameState.door_state
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	_before.text = PlayerText.glue(hold_text(state.get("before", {})))
 	_after.text = PlayerText.glue(hold_text(state.get("after", {})))
 	_plot.results.clear()

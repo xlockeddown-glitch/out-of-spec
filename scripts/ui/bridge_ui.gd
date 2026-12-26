@@ -291,7 +291,7 @@ func _refresh() -> void:
 	var state: Dictionary = BridgeCase.state_of(GameState)
 	var day: int = GameClock.get_day_index()
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	var page: String = PAGES[stage]
 	var change: bool = BridgeCase.can_change(GameState, day)
 	_title.text = line("ui_title_after" if stage == "relieved" else ("ui_title_bridge" if BridgeCase.is_built(GameState) else "ui_title"))

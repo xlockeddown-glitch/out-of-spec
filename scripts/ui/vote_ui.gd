@@ -241,7 +241,7 @@ func _refresh() -> void:
 		return
 	var state: Dictionary = VoteCase.state_of(GameState)
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
+	var index: int = PadPlace.button_index(_stops, focused)
 	_title.text = line("ui_title_after" if shown == "settled" else "ui_title")
 	_said.text = PlayerText.glue(_talk_text(shown))
 	_cards.visible = shown in ["heard", "chosen"]

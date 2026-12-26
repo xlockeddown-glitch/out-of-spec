@@ -205,7 +205,7 @@ func _refresh() -> void:
 	_shown = _stamp()
 	var focused := get_viewport().gui_get_focus_owner()
 	var key: String = focused.get_meta(&"station_key", "") if focused != null else ""
-	var at := _stops.find(focused)
+	var at := PadPlace.button_index(_stops, focused)
 	var scrolled: int = _side.scroll_vertical
 	for child: Node in _side.get_children():
 		if child is VBoxContainer:

@@ -219,9 +219,9 @@ func _input(event: InputEvent) -> void:
 	var stops: Array[Button] = _stops()
 	var focus: Control = get_viewport().gui_get_focus_owner()
 	if event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
-		stops[posmod(stops.find(focus) - 1, stops.size())].grab_focus()
+		stops[posmod(PadPlace.button_index(stops, focus) - 1, stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
-		stops[posmod(stops.find(focus) + 1, stops.size())].grab_focus()
+		stops[posmod(PadPlace.button_index(stops, focus) + 1, stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_accept") and focus in stops:
 		(focus as Button).pressed.emit()
 
