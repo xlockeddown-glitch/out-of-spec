@@ -142,12 +142,21 @@ func bowl() -> void:
 		skin(rows, [P.LAMP])
 
 
+static func tube_base(i: int) -> Vector3:
+	var note: int = i >> 1 if i < 6 else i - 3
+	return Vector3((i - 3.5) * 0.19, 1.8 - TuneQuest.LENGTHS[note] * 2.9, 0)
+
 func chimes() -> void:
-	for x: float in [-0.8, 0.8]:
-		can(0.125, 0.094, 2.02, P.WOOD, Vector3(x, -0.09, 0), Vector3.ZERO, 8)
-		can(0.155, 0.14, 0.14, P.BRASS, Vector3(x, 0.1, 0), Vector3.ZERO, 8)
-	box(Vector3(1.94, 0.22, 0.26), P.WOOD, Vector3.UP * 1.91, Vector3.ZERO, 0.11)
-	for i: int in 6:
-		var x: float = (i - 2.5) * 0.24
-		crystal(Vector3(x, 0.38 + i * 0.16, 0), Vector3.UP * (1.5 - i * 0.16), 0.104)
-		can(0.096, 0.096, 0.087, P.BRASS, Vector3(x, 1.72, 0), Vector3.ZERO, 6)
+	frame = frame.rotated_local(Vector3.UP, PI / 4)
+	for x: float in [-0.87, 0.87]:
+		can(0.113, 0.08, 2.02, P.WOOD, Vector3(x, -0.09, 0), Vector3.ZERO, 8)
+		can(0.13, 0.12, 0.14, P.BRASS, Vector3(x, 0.1, 0), Vector3.ZERO, 8)
+	box(Vector3(1.98, 0.22, 0.26), P.WOOD, Vector3.UP * 1.91, Vector3.ZERO, 0.11)
+	for i: int in 8:
+		var foot: Vector3 = tube_base(i)
+		var h: float = 1.8 - foot.y
+		lathe([Vector2.ZERO, Vector2(0.059, 0.01), Vector2(0.08, 0.05), Vector2(0.08, h * 0.4),
+			Vector2(0.073, h - 0.1), Vector2(0.085, h - 0.06), Vector2(0.065, h), Vector2(0, h)],
+			[DEEP, DEEP, ICE, PALE, ICE, P.CREAM, ICE], foot, Vector3.ZERO, 8)
+		if i in [1, 3, 5]:
+			can(0.09, 0.09, 0.1, P.BRASS, foot + Vector3.UP * 0.2, Vector3.ZERO, 8)

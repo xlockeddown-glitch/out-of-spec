@@ -168,6 +168,7 @@
     "soup_for_a_spider": {"asked": "the_maybe", "refused": "the_maybe", "read": "the_maybe", "served": "the_maybe"},
     "a_small_cloud": {"asked": "the_maybe", "loose": "the_maybe", "timed": "the_maybe", "settled": "the_maybe"},
     "seven_watches": {"asked": "quiet_house_door", "timed": "quiet_house_door", "chosen": "quiet_house_door"},
+    "nana_says_its_in_tune": {"heard": "nana_home", "apart": "nana_cave", "one": "nana_cave", "two": "nana_cave", "three": "nana_cave", "played": "nana_cave"},
     "colder_said_the_robot": {"agreed": "nana_cave", "halved": "nana_cave", "bolted": "nana_cave", "found": "nana_cave"},
     "the_well_that_wandered": {"open": "nought_hatch"},
     "label_the_knob": {"asked": "shuttle_terminal", "dial_read": "shuttle_terminal", "doubled": "shuttle_terminal", "dial_labelled": "shuttle_terminal", "honest_hour": "shuttle_terminal", "chosen": "shuttle_terminal"},

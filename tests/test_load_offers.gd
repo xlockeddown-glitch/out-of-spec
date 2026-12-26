@@ -306,6 +306,12 @@ static func _before_colder(farm: Node) -> void:
 		"answer": SomewhereCase.total_m(), "improve": "stars", "stone": true, "choice": "stay", "day": 1, "done": true, "delivered": 0}
 
 
+static func _before_tune(farm: Node) -> void:
+	_before_colder(farm)
+	_done(farm, "colder_said_the_robot")
+	farm.side_state.colder_said_the_robot.merge({"stage": "found", "found": 255}, true)
+
+
 static func _before_patch(farm: Node) -> void:
 	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
 			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
@@ -377,6 +383,7 @@ func _cases() -> Array:
 		["soup_for_two", _before_supper, "hut_stage", "done"],
 		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
 		["the_honest_dipstick", _before_dipstick, "barrel_stage", "capped"],
+		["nana_says_its_in_tune", _before_tune, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 	]
 

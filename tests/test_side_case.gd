@@ -232,6 +232,14 @@ func test_both_pea_choices_still_load() -> String:
 			return why
 	return ""
 
+
+func test_tune_stages_survive_the_book() -> String:
+	for stage: String in ["heard", "apart", "one", "two", "three", "played"]:
+		var why: String = SideCase.problem({"nana_says_its_in_tune": {"stage": stage, "found": 143}}, null)
+		if why != "":
+			return why
+	return ""
+
 func test_no_real_quests() -> String:
 	if SideCase.rules("soup_for_a_spider") == null or SideCase.problem({"soup_for_a_spider": {"stage": "asked"}}, null) != "":
 		return "Missing soup rules or first stage."
