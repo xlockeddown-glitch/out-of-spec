@@ -282,7 +282,8 @@ func _fit() -> String:
 		for line: String in words.things.values() + [words.fish, words.animals, words.colony, words.tarantulas, words.remember, words.reply]:
 			talk._label(line, SkillsUI.TEXT, 22)
 		var person: Dictionary = NpcMoods.definition(npc)
-		talk._label(person.moods[person.normal_mood].lines[0], SkillsUI.TEXT, 24)
+		for mood: Dictionary in person.moods.values():
+			talk._label(mood.lines[0], SkillsUI.TEXT, 24)
 		NpcMoods.bond(GameState, npc, ME, true).shown = {words.favorite: 0}
 		var item: Dictionary = {"found": true, "id": words.favorite.get_slice(":", 1), "name": "", "text": ""}
 		var page := StringName(words.favorite.get_slice(":", 0))
