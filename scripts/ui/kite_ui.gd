@@ -1,0 +1,155 @@
+extends CanvasLayer
+
+const View: GDScript = preload("res://scripts/world/kite_view.gd")
+var view: View
+var host := Control.new()
+var picker: FieldPanel
+var stops: Array[Button] = []
+var pushed: Dictionary[int, int] = {}
+var left: Button
+var right: Button
+var info: Label
+var meter: Control
+var busy: bool = false
+var who: String
+var started: int
+var next_send: int
+
+func _ready() -> void:
+	layer = 90
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	who = GameState.local_player_id
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(host)
+	host.add_to_group(QuestsUI.MODAL_GROUP)
+	GameState.farm_loaded.connect(queue_free)
+	picker = FieldPanel.build(host, "Fly a kite", minf(600, get_viewport().get_visible_rect().size.x - 36))
+	picker.body.add_child(ScopeTheme.label("Lean against the wind. Keep the dot in the box.", ScopeTheme.INK, 20))
+	var designs: Dictionary = Kites.designs()
+	for id: String in designs:
+		var design: Array = designs[id]
+		var button := ScopeTheme.button(design[0])
+		button.disabled = not Kites.owned(GameState, who, id)
+		if button.disabled:
+			button.text += "    " + str(design[1])
+		else:
+			button.pressed.connect(_start.bind(id))
+			stops.append(button)
+		picker.body.add_child(button)
+	stops.append(picker.close_key("Close", queue_free))
+	stops.front().grab_focus()
+
+func _start(id: String) -> void:
+	if busy or view.flight != null:
+		return
+	busy = true
+	var reason: String = await FarmCommands.request(&"start_kite", [id])
+	busy = false
+	if reason != "" or not GameState.kite_air.has(who):
+		GameState.phone_message.emit(reason)
+		queue_free()
+		return
+	var air: Dictionary = GameState.kite_air[who]
+	view.flight = Kites.new()
+	view.flight.wind = air.wind
+	started = Time.get_ticks_msec()
+	next_send = started + 1000
+	picker.panel.hide()
+	left = ScopeTheme.button("Left")
+	right = ScopeTheme.button("Right")
+	info = Label.new()
+	meter = Control.new()
+	var bar := PanelContainer.new()
+	bar.theme_type_variation = ScopeTheme.GLASS
+	host.add_child(bar)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_SIZE)
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bar.position.y -= 40
+	var column := FieldPanel.stack(bar, 6)
+	column.add_child(info)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(meter)
+	meter.custom_minimum_size = Vector2(430, 48)
+	meter.draw.connect(_draw_meter)
+	var keys := FieldPanel.side_by_side(column)
+	var stop := ScopeTheme.button("Stop")
+	stop.pressed.connect(queue_free)
+	for key: Button in [left, right, stop]:
+		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		keys.add_child(key)
+
+func _draw_meter() -> void:
+	var f: Kites = view.flight
+	if f == null:
+		return
+	var half: float = meter.size.x * 0.5
+	meter.draw_line(Vector2(0, 34), Vector2(2 * half, 34), View.MILK, 3)
+	meter.draw_rect(Rect2(half * (1 - Kites.MIDDLE), 22, 2 * half * Kites.MIDDLE, 24), View.MILK, false, 3)
+	meter.draw_circle(Vector2(half * (1 + f.side), 34), 8, View.SUN)
+	var ahead: int = f.gust(Kites.LEAD)
+	if ahead:
+		var tip := Vector2(half + ahead * 30, 10)
+		var back := Vector2(-ahead * 15, 0)
+		meter.draw_line(tip + 4 * back, tip, View.MILK, 4)
+		meter.draw_colored_polygon([tip, tip + back + Vector2.UP * 10, tip + back + Vector2.DOWN * 10], View.MILK)
+
+func lean() -> float:
+	if left.button_pressed or right.button_pressed:
+		return float(right.button_pressed) - float(left.button_pressed)
+	var move: float = Input.get_axis(&"rover_steer_left", &"rover_steer_right")
+	return move if move != 0 else Input.get_axis(&"ui_left", &"ui_right")
+
+func _process(_delta: float) -> void:
+	if get_tree().paused or QuestsUI.other_panel_open(get_tree(), host) or Kites.storm(GameState) or who != GameState.local_player_id or not Kites.near_rack(GameState, who):
+		queue_free()
+		return
+	if busy:
+		return
+	var f: Kites = view.flight
+	if f == null:
+		var paid: int = Kites.paid(GameState, who, GameClock.get_day_index())
+		picker.note.text = Kites.FUN if paid == Kites.DAILY else "%s wind. %d paid flights left." % [Kites.WINDS[Kites.current(GameState.world_seed)], Kites.DAILY - paid]
+		return
+	if not GameState.kite_air.has(who):
+		queue_free()
+		return
+	var now: int = Time.get_ticks_msec()
+	f.step((now - started) * 0.001 - f.age, lean())
+	meter.queue_redraw()
+	info.text = "%s    %d meters    %d s    %s  Stop" % [Kites.WINDS[f.wind], roundi(f.height), maxi(0, ceili(Kites.SECONDS - f.age)), Controls.prompt(&"ui_cancel")]
+	if now - started >= Kites.SECONDS * 1000:
+		busy = true
+		var result: String = await FarmCommands.request(&"land_kite", [roundi(f.best)])
+		GameState.phone_message.emit(result)
+		queue_free()
+	elif now >= next_send:
+		next_send = now + 1000
+		FarmCommands.request(&"steer_kite", [roundi(f.side * 100), roundi(f.height)])
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		return
+	get_viewport().set_input_as_handled()
+	if event.is_action_pressed(&"ui_cancel"):
+		queue_free()
+	if view.flight != null or busy:
+		return
+	if event is InputEventJoypadMotion:
+		var last: int = pushed.get(event.axis, 0)
+		if absf(event.axis_value) < DialUI.STICK_REST:
+			pushed[event.axis] = 0
+		if absf(event.axis_value) < DialUI.STICK_PUSH or last == signf(event.axis_value):
+			return
+		pushed[event.axis] = int(signf(event.axis_value))
+	var index: int = stops.find(get_viewport().gui_get_focus_owner())
+	if event.is_action_pressed(&"ui_accept") and index >= 0:
+		stops[index].pressed.emit()
+	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_up"):
+		stops[posmod(index + (1 if event.is_action_pressed(&"ui_down") else -1), stops.size())].grab_focus()
+
+func _exit_tree() -> void:
+	if is_instance_valid(view):
+		view.flight = null
+	if who == GameState.local_player_id and (GameState.kite_air.has(who) or (busy and FarmCommands.guest and left == null)):
+		FarmCommands.request(&"stop_kite")

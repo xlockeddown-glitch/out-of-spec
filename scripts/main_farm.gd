@@ -172,6 +172,9 @@ var _dig_pressed_msec: int = -OWN_DIG_MS
 ## _say_now_and_then: each line's [rover position, msec] when it was last said.
 var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
+const KiteView: GDScript = preload("res://scripts/world/kite_view.gd")
+const KiteUI: GDScript = preload("res://scripts/ui/kite_ui.gd")
+var _kites: KiteView
 var _forage: ForageView
 var _meetings: MeetingsView
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
@@ -544,6 +547,10 @@ func _ready() -> void:
 	_walkers.rover_for_id = rover_node_for_id
 	_walkers.other_rovers = other_rover_nodes
 	$WorldView/WorldViewport/World.add_child(_walkers)
+	_kites = KiteView.new()
+	_kites.walkers = _walkers
+	$WorldView/WorldViewport/World.add_child(_kites)
+	_kites.rack.input_event.connect(_rack_click)
 	_umbra_sun_card.pings = PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target)
 	$WorldView/WorldViewport/World.add_child(_umbra_sun_card.pings)
 	_umbra_sun_card.process_priority = 1  # After this frame's arrows.
@@ -616,6 +623,8 @@ func _ready() -> void:
 	landing.terminal_click.clicked.connect(_open_shuttle_terminal)
 	landing.terminal_click.verb = VERB_TERMINAL
 	_robots_ui = RobotsUI.new()
+	_robots_ui.play_setup = _play_joint_setup
+	_robots_ui.stopped = _rover.is_stopped
 	_hud.get_parent().add_child(_robots_ui)
 	var loom_robots := RobotsUI.new()
 	loom_robots.name = "LoomRobotsUI"
@@ -999,6 +1008,8 @@ func verb_target() -> Dictionary:
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
+		if last.is_empty() and find.is_empty() and _kites != null:
+			return _kites.target()
 		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
@@ -3218,6 +3229,23 @@ func _interact_animal(target: Dictionary) -> void:
 				_hud.push_log("ANIMALS: " + problem)
 
 
+func _rack_click(camera: Camera3D, event: InputEvent, at: Vector3, _normal: Vector3, _shape: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var ray := PhysicsRayQueryParameters3D.create(at + camera.global_basis.z * 40, at - camera.global_basis.z)
+		if camera.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == _kites.rack and verb_target().has("kite"):
+			_fly_kite()
+
+func _fly_kite() -> void:
+	if QuestsUI.other_panel_open(get_tree()):
+		return
+	if Kites.storm(GameState):
+		_hud.push_log(Kites.DUST)
+		return
+	var page: KiteUI = KiteUI.new()
+	page.name = "KitePicker"
+	page.view = _kites
+	add_child(page)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
@@ -3420,6 +3448,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot at a placed prop: the same as clicking it.
 		get_viewport().set_input_as_handled()
 		(verb_target()["prop"] as Inspectable).activate()
+	elif event.is_action_pressed(&"interact") and verb_target().has("kite"):
+		get_viewport().set_input_as_handled()
+		_fly_kite()
 	elif CoopWalkers.away_from_own_rover():
 		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.
@@ -3923,6 +3954,21 @@ func _play_setup(game: SetTheZero) -> Array:
 	return [score, _round_helper]
 
 
+func _play_torque(game: TorqueToSpec, motion_seed: int, subject: String) -> int:
+	var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
+	return await _play_farm_minigame(
+		game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
+		func(seed_value: int) -> void: game.play(share, MinigameSettings.mode(), seed_value, subject),
+		func() -> bool: return _bram_bay.rover_inside)
+
+
+func _play_joint_setup(game: TorqueToSpec) -> Array:
+	var score: int = await _play_torque(game, Time.get_ticks_usec(), "The robot's joint bolts")
+	if not is_inside_tree() or not _bram_bay.rover_inside:
+		return []
+	return [score, _round_helper]
+
+
 ## Bram re-torques the wheel nuts: one press, and only when they are due. While
 ## this player has an open quest step that carries Torque to Spec, the player
 ## does the five nuts first; the service is the same whatever the score.
@@ -3950,11 +3996,7 @@ func _try_wheel_service() -> void:
 			_hud.get_parent().add_child(_torque_game)
 		# The clock is in the seed: the next service's nuts do not click the same.
 		var motion_seed: int = hash([roundi(GameState.wheel_meters), Time.get_ticks_usec()])
-		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
-		var score: int = await _play_farm_minigame(
-			_torque_game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
-			func(seed_value: int) -> void: _torque_game.play(share, MinigameSettings.mode(), seed_value, "The rover's wheel nuts"),
-			func() -> bool: return _bram_bay.rover_inside)
+		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts")
 		if not is_inside_tree():
 			return
 		# The rover's controls were held, but the game may have run a long while

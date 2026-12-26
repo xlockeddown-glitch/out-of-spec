@@ -76,6 +76,11 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("An older farm starts with no shopping lists.")
 	if not "forage_taken" in gs.SAVED_LATER or gs.farm_to_dict().get("forage_taken") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible forage record.")
+	for field: String in ["kite_books", "kite_best"]:
+		if field not in gs.SAVED_LATER or gs.farm_to_dict().get(field) != {}:
+			problems.append("Older books start with an empty " + field)
+	if "kite_air" not in gs.NOT_SAVED or gs.farm_to_dict().has("kite_air"):
+		problems.append("Flights cannot resume from a save.")
 	var known: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER + gs.NOT_SAVED
 	var found: Array[String] = []
 	for property: Dictionary in GameStateScript.get_script_property_list():
@@ -534,4 +539,21 @@ func test_unit_grade_legacy_and_day_zero() -> String:
 	other.free()
 	gs.free()
 	GameClock.elapsed_days = held
+	return problem
+
+
+func test_joint_setup_lives_on_the_robot() -> String:
+	var gs: GameStateScript = _make_state()
+	var record: Dictionary = {
+		"frame": "trellis", "name": "TR-1", "state": "commissioning", "done_day": 0, "ordered_by": GameState.HOST_PLAYER_ID,
+		"first_grade": "Fine", "graded_by": GameState.HOST_PLAYER_ID, "graded_name": "Fern", "overhaul": "pending",
+	}
+	gs.robots["TR-1"] = record.duplicate()
+	gs._sync_robot_sensors(gs.robots)
+	var saved: Dictionary = gs.farm_to_dict()
+	gs.robots["TR-1"].overhaul = "used"
+	var problem: String = gs.farm_from_dict(saved)
+	if problem == "" and gs.robots["TR-1"] != record:
+		problem = "Lost or aliased a robot's paid setup."
+	gs.free()
 	return problem

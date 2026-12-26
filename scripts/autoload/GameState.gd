@@ -102,6 +102,7 @@ signal audit_completed(report: Dictionary)
 signal drop_pod_changed(present: bool)
 signal ore_changed(ore: int)
 ## A load replaced the farm. Rovers move to where it parked them.
+signal kites_changed
 signal farm_loaded
 signal fissures_changed
 signal upgrades_changed
@@ -571,6 +572,9 @@ var belt_finds_taken: Dictionary = {}
 ## host-run, synced via moon_finds_changed.
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
+var kite_books: Dictionary = {}
+var kite_best: Dictionary = {}
+var kite_air: Dictionary = {}
 var forage_taken: Dictionary = {}
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
@@ -1928,7 +1932,7 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = ["kite_books", "kite_best", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -1962,7 +1966,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"kite_air", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2016,7 +2020,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["basalt_knocked"] = ZoneDepth.prune(basalt_knocked, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
-	out["forage_taken"] = PhobosDepth.prune(forage_taken, GameClock.get_day_index())
+	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
@@ -2446,6 +2450,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	if not Kites.valid(data.get("kite_books", {}), data.get("kite_best", {})):
+		return "Bad kite book."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -2885,7 +2891,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	phobos_finds_taken = _phobos_finds_today()
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
-	forage_taken = PhobosDepth.prune(forage_taken, GameClock.get_day_index())
+	forage_taken = Forage.prune(forage_taken, GameClock.get_day_index())
 	animals_met = meetings_today()
 	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	floaters_today = BeltHazards.prune(floaters_today, GameClock.get_day_index())
@@ -3040,6 +3046,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
+	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
@@ -4409,40 +4416,52 @@ func setup_tractor(rover_id: String, player_id: String, score: int = MinigameSco
 	if FarmCommands.guest or problem != "":
 		return {"ok": false, "reason": problem}
 	var record: Dictionary = rover_grades.get(rover_id, {})
-	var retry: bool = record.get("overhaul") == "pending"
-	if not record.is_empty() and not retry:
-		return {"ok": false, "reason": "This tractor already has a grade."}
-	var grade: String = MinigameScore.unit_grade(score)
-	var kept: bool = retry and not MinigameScore.improves_unit(grade, record.first_grade)
-	if not kept:
-		record = {"first_grade": grade, "graded_by": player_id, "graded_name": CoopUI.player_name(player_id, self)}
-	record.overhaul = "used" if retry else ""
-	rover_grades[rover_id] = record
-	workshop_changed.emit()
-	# Only the sender's reply reveals the grade. Sync may arrive first.
-	return {"ok": true, "unit_grade": record.first_grade, "graded_name": record.graded_name, "grade_kept": kept}
+	var answer: Dictionary = _settle_setup(record, "tractor", player_id, score)
+	if answer.ok:
+		rover_grades[rover_id] = record
+		workshop_changed.emit()
+	return answer
 
 
 func overhaul_tractor(rover_id: String, player_id: String) -> String:
 	if FarmCommands.guest:
 		return "Ask the host."
 	var problem: String = tractor_problem(rover_id, player_id)
-	if problem != "":
-		return problem
-	var record: Dictionary = rover_grades.get(rover_id, {})
-	if record.is_empty():
-		return "Set up the wheels first."
+	if problem == "":
+		problem = _buy_overhaul(rover_grades.get(rover_id, {}), "tractor")
+	if problem == "":
+		workshop_changed.emit()
+	return problem
+
+
+## Only the sender's reply reveals the grade. Sync may arrive first.
+func _settle_setup(record: Dictionary, kind: String, player_id: String, score: int) -> Dictionary:
+	var retry: bool = record.get("overhaul") == "pending"
+	if record.has("first_grade") and not retry:
+		return {"ok": false, "reason": "This %s already has a grade." % kind}
+	var grade: String = MinigameScore.unit_grade(score)
+	var kept: bool = retry and not MinigameScore.improves_unit(grade, record.first_grade)
+	if not kept:
+		record.first_grade = grade
+		record.graded_by = player_id
+		record.graded_name = CoopUI.player_name(player_id, self)
+	record.overhaul = "used" if retry else ""
+	return {"ok": true, "unit_grade": record.first_grade, "graded_name": record.graded_name, "grade_kept": kept}
+
+
+func _buy_overhaul(record: Dictionary, kind: String) -> String:
+	if not record.has("first_grade"):
+		return "Set up the joints first." if kind == "robot" else "Set up the wheels first."
 	if record.overhaul != "":
-		return "This tractor has already had its overhaul."
+		return "This %s has already had its overhaul." % kind
 	if record.first_grade == MinigameScore.RARE:
-		return "This tractor already has the top grade."
+		return "This %s already has the top grade." % kind
 	var price: int = DriftingSensor.overhaul_cost()
 	if credits < price:
 		return _short_for_overhaul(price)
 	# Mark the paid try before either signal can start another purchase.
 	record.overhaul = "pending"
 	add_credits(-price)
-	workshop_changed.emit()
 	return ""
 
 
@@ -6327,6 +6346,12 @@ func _sync_robot_sensors(of_robots: Dictionary) -> void:
 		sensors[id] = sensor
 
 
+# A signature can outlive a guest's place on the farm.
+static func _robot_grader(who: String) -> bool:
+	var number: int = who.trim_prefix("player_").to_int()
+	return number > 0 and who == "player_%d" % number
+
+
 ## Why a save's robots can't load, or "".
 func _robots_dict_problem(saved: Dictionary, logged: int = -1) -> String:
 	for id: Variant in saved:
@@ -6342,6 +6367,9 @@ func _robots_dict_problem(saved: Dictionary, logged: int = -1) -> String:
 			return "Robot '%s' has an unknown frame." % id
 		if not robot["state"] in ROBOT_STATES or typeof(robot.get("done_day")) != TYPE_INT:
 			return "Robot '%s' has a bad state or done_day." % id
+		if not DriftingSensor.valid_grade_record(robot) or (robot.has("first_grade") and (
+				robot.state == "assembling" or not robot.has("overhaul") or not _robot_grader(robot.get("graded_by", "")))):
+			return "Robot '%s' has a bad joint setup grade." % id
 		var cards: Variant = robot.get("cards", [])
 		if typeof(cards) != TYPE_ARRAY or not (cards as Array).all(_is_card):
 			return "Robot '%s' has a bad job card." % id
@@ -6490,6 +6518,41 @@ func robot_release_problem(robot_id: String) -> String:
 	return "" if left.is_empty() else "Not ready: %s." % ", ".join(left)
 
 
+func robot_grade(robot_id: String) -> String:
+	return robots.get(robot_id, {}).get("first_grade", MinigameScore.UNGRADED)
+
+
+func _robot_setup_problem(robot_id: String, who: String) -> String:
+	if FarmCommands.guest or not _robot_grader(who):
+		return "Only a player can set the joints."
+	if not robots.has(robot_id):
+		return "There is no such robot."
+	if robots[robot_id].state not in ["commissioning", "released"]:
+		return "That robot is still being assembled."
+	if not fuel_at_bram_bay(who) or is_autopilot_moving(rover_for(who)):
+		return "Park in Bram's bay first."
+	return ""
+
+
+func setup_robot(robot_id: String, player_id: String, score: int = MinigameScore.SKIPPED) -> Dictionary:
+	var problem: String = _robot_setup_problem(robot_id, player_id)
+	if problem != "":
+		return {"ok": false, "reason": problem}
+	var answer: Dictionary = _settle_setup(robots[robot_id], "robot", player_id, score)
+	if answer.ok:
+		robots_changed.emit()
+	return answer
+
+
+func overhaul_robot(robot_id: String, player_id: String) -> String:
+	var problem: String = _robot_setup_problem(robot_id, player_id)
+	if problem == "":
+		problem = _buy_overhaul(robots[robot_id], "robot")
+	if problem == "":
+		robots_changed.emit()
+	return problem
+
+
 ## Commissions a robot: every sensor's last calibration must be a traceable,
 ## in-date pass. From now on its sensors are audited. Returns "" or why not.
 func release_robot(robot_id: String, player_id: String = "") -> String:
@@ -6516,7 +6579,7 @@ const CARD_TRIGGERS: Dictionary[String, Array] = {
 	JOB_CALIBRATE: ["clock", "due", "amber"],
 	JOB_COLLECT: ["spool"],
 }
-## The robot sensors each job wears, by one use a job.
+## The robot sensors each job wears. The joint setup scales one use.
 const JOB_WEARS: Dictionary[String, Array] = {
 	JOB_WATER: ["robot_joint_encoder", "robot_tank_pressure", "robot_soil_probe"],
 	JOB_CALIBRATE: ["robot_joint_encoder"],
@@ -7135,10 +7198,11 @@ static func silk_full_text(full: Array[String]) -> String:
 
 
 func _wear_robot(robot_id: String, job: String) -> void:
+	var usage: float = DataManager.get_number(DRIFT_TABLE, "unit_grades/robot_wear/" + robot_grade(robot_id), 1.0)
 	for model: String in JOB_WEARS[job]:
 		var sensor: DriftingSensor = get_sensor("%s@%s" % [model, robot_id])
 		if sensor != null:
-			sensor.add_usage(1.0)
+			sensor.add_usage(usage)
 	MechRules.wear(self, "robot", MechRules.ROBOT_WEAR_PER_JOB)
 
 
@@ -18741,7 +18805,13 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 
 
 func forage_taken_today() -> Array[String]:
-	return PhobosDepth.taken_today(forage_taken, GameClock.get_day_index())
+	var ids: Array[String] = []
+	var early: bool = Forage.early_dew()
+	for id: String in Forage.prune(forage_taken, GameClock.get_day_index()).get("ids", []):
+		if early and id.begins_with("dew_"):
+			continue
+		ids.append(id.trim_prefix("early_"))
+	return ids
 
 
 func forage_night() -> bool:
@@ -18762,29 +18832,48 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 		return "Walk over to pick it up."
 	if day != layout_day:
 		return "The ground has changed."
-	if find_id in forage_taken_today():
+	var taken: Array[String] = forage_taken_today()
+	if find_id in taken:
 		return "Someone already picked it up."
-	var find: Dictionary = ZoneDepth.find_in({"finds": Forage.for_day(world_seed, day)}, find_id)
+	var layout: Dictionary = Forage.current(world_seed)
+	var find: Dictionary = ZoneDepth.find_in(layout, find_id)
 	if find.is_empty() or not Forage.available(find.kind, shopping_lists):
 		return "There is nothing there."
 	var spec: Dictionary = Forage.KINDS[find.kind]
+	if find.kind == "dew" and Forage.dew_morning() < 0:
+		return "The dew has dried." if GameClock.get_hour() >= GameClock.DAY_START_HOUR else "No dew yet."
 	if spec.night and not forage_night():
 		return spec.get("gone", "The frost has melted.")
 	if forage_covered(find.at):
 		return "It is covered up."
+	if find_id in Forage.TRAIL and find_id != Forage.next_track(self, layout.finds, taken):
+		return "Follow the paw prints first."
 	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
 		return "Walk a little closer."
 	var good: String = Forage.good(find.kind)
 	var full: String = TradeRules.room_problem(self, good, spec.count)
 	if full != "":
 		return full
-	forage_taken = PhobosDepth.with_taken(forage_taken, day, find_id)
+	# Keep both mornings in the book if the farm was awake for both.
+	if Forage.early_dew():
+		taken.assign(Forage.prune(forage_taken, day).get("ids", []))
+		if find.kind == "dew":
+			find_id = "early_" + find_id
+	# Close any covered gaps only after a successful pickup. Skipped prints pay nothing.
+	if find_id in Forage.TRAIL:
+		for id: String in Forage.TRAIL:
+			if id == find_id:
+				break
+			if id not in taken:
+				taken.append(id)
+	taken.append(find_id)
+	forage_taken = {"day": day, "ids": taken}
 	if find.kind == "list":
 		shopping_lists.append(Forage.next_list(world_seed, shopping_lists))
 		if shopping_lists.size() == Forage.LIST_COUNT:
 			decor_found[Forage.FRIDGE] = int(decor_found.get(Forage.FRIDGE, 0)) + 1
 			house_changed.emit()
-	else:
+	elif good != "":
 		TradeRules._add(self, good, spec.count)
 	_award_xp("forage_" + find.kind, who)
 	if good != "":
@@ -18792,6 +18881,42 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	forage_changed.emit()
 	return ""
 
+
+func start_kite(id: String, player_id: String) -> String:
+	if Kites.storm(self):
+		return Kites.DUST
+	if not Kites.allowed(self, player_id) or not Kites.owned(self, player_id, id) or kite_air.has(player_id):
+		return "Pick one kite at the rack."
+	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
+	var twilight: float = DataManager.get_number(&"day_night", "twilight_hours", 0.75)
+	kite_air[player_id] = {"id": id, "start": Time.get_ticks_msec(), "day": GameClock.get_day_index(),
+		"wind": Kites.current(world_seed), "dusk": absf(GameClock.get_hour() - dusk) <= twilight, "side": 0, "height": 0}
+	kites_changed.emit()
+	return ""
+
+func steer_kite(side: int, height: int, player_id: String) -> String:
+	if not Kites.allowed(self, player_id) or not kite_air.has(player_id) or side < -100 or side > 100 or height < 0:
+		return "Keep the line by the rack."
+	var air: Dictionary = kite_air[player_id]
+	var elapsed: float = (Time.get_ticks_msec() - air.start) * 0.001
+	air.side = side
+	air.height = mini(height, roundi(Kites.TOP[air.wind] * minf(1.0, elapsed / Kites.CLIMB)))
+	kites_changed.emit()
+	return ""
+
+func stop_kite(player_id: String) -> String:
+	if FarmCommands.guest or not kite_air.erase(player_id):
+		return "No kite up."
+	kites_changed.emit()
+	return ""
+
+func land_kite(high: int, player_id: String) -> String:
+	var air: Dictionary = kite_air.get(player_id, {})
+	if high < 0 or air.is_empty() or not Kites.allowed(self, player_id) or Time.get_ticks_msec() - air.start < Kites.SECONDS * 1000:
+		return "Finish a flight at the rack first."
+	var line: String = Kites.settle(self, player_id, air, mini(high, Kites.TOP[air.wind]))
+	kites_changed.emit()
+	return line
 
 func _on_moon_trip(who: String) -> bool:
 	return place_of(who) == MoonDepth.ZONE and str(shuttle_trips.get(who, {}).get("moon", "")) == MoonDepth.ZONE

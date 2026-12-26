@@ -256,6 +256,84 @@ func test_wheel_key_through_overhaul_payment_and_last_try() -> String:
 		return "")
 
 
+func _round(farm: Node, paid: bool, practice: bool) -> Page:
+	GameState.rover_grades.clear()
+	GameState.credits = 5000
+	CoopWalkers.out.clear()
+	farm._world_camera.look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	MinigameSettings._keep("practiced", [])
+	if not practice:
+		MinigameSettings.mark_practiced(MinigameScore.SET_THE_ZERO)
+	Errand.new()._stand(farm, Vector3(-18.0, 0.05, 0.0))
+	if paid:
+		FarmCommands.execute(HOST, SETUP, [TRACTOR, 60])
+		FarmCommands.execute(HOST, BUY, [TRACTOR])
+		if GameState.rover_grades.get(TRACTOR, {}).get("overhaul") != "pending":
+			return null
+	farm._update_verb_prompt()
+	var page: Page = _press(farm)
+	page.proceed.pressed.emit()
+	return page
+
+
+func test_setup_round_hint_tooltip_result_skip_and_leaving() -> String:
+	return Errand.new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		for paid: bool in [false, true]:
+			var page: Page = _round(farm, paid, false)
+			if page == null:
+				return "Could not pay for the try."
+			var game: SetTheZero = page.game as SetTheZero
+			if game == null or not game.is_playing() or game.practice:
+				return "No real round."
+			var said: String = Page.PAID_SKIP if paid else Page.FIRST_SKIP
+			if not said in game._hint_label.text or game._skip_button.tooltip_text != said or "calibrates" in game._hint_label.text + game._skip_button.tooltip_text:
+				return "Wrong skip words. " + game._hint_label.text
+			game._score = 98
+			game._begin(SetTheZero.Stage.RESULT)
+			if game._hint_label.text != "Score 98 of 100.":
+				return "The result gave away the grade. " + game._hint_label.text
+			game._begin(SetTheZero.Stage.COARSE)
+			game.skip()
+			var record: Dictionary = GameState.rover_grades.get(TRACTOR, {})
+			if paid and (record.get("first_grade") != MinigameScore.unit_grade(60) or record.get("overhaul") != "used"):
+				return "Esc on a paid try must keep the grade and use the try. " + str(record)
+			if not paid and record.get("first_grade") != MinigameScore.STANDARD_GRADE:
+				return "Esc on a first setup must give Standard. " + str(record)
+			page.free()
+		for paid: bool in [false, true]:
+			for practice: bool in [true, false]:
+				var page: Page = _round(farm, paid, practice)
+				if page == null:
+					return "Could not pay for the try."
+				var game: SetTheZero = page.game as SetTheZero
+				if game == null or not game.is_playing() or game.practice != practice:
+					return "No round to leave."
+				Errand.new()._stand(farm, Vector3(-40.0, 0.05, 0.0))
+				game._finish(100 if practice else 98)
+				if not page.is_queued_for_deletion() or GameState.rover_grades.get(TRACTOR, {}).has("first_grade") != paid:
+					return "Leaving settled or kept the card. paid=%s practice=%s" % [paid, practice]
+				if paid and GameState.rover_grades[TRACTOR].overhaul != "pending":
+					return "Leaving spent the paid try."
+				page.free()
+		return "")
+
+
+func test_bench_zero_text_unchanged() -> String:
+	var game: SetTheZero = load("res://ui/minigames/set_the_zero.tscn").instantiate()
+	Engine.get_main_loop().root.add_child(game)
+	game.play(0.0, MinigameSettings.Mode.STANDARD, 5, "The probe")
+	var problem: String = ""
+	if not "calibrates without the game" in game._hint_label.text or not "calibrates without the game" in game._skip_button.tooltip_text:
+		problem = "The bench lost its skip words."
+	game._score = 98
+	game._begin(SetTheZero.Stage.RESULT)
+	if problem == "" and game._hint_label.text != MinigameScore.result_text(98):
+		problem = "The bench result changed."
+	game.free()
+	return problem
+
+
 func _badge_problem(rover: RoverController, grade: String, studs: int) -> String:
 	var badge := rover.get_node_or_null("VisualRoot/GradeBadge") as MeshInstance3D
 	if studs == 0:

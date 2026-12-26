@@ -80,7 +80,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -105,6 +105,15 @@ static func _section(title: String, whose: String, rows: Array[Dictionary]) -> D
 
 static func _row(id: String, found: bool, name: String, text: String, hint: String) -> Dictionary:
 	return { "id": id, "found": found, "name": name if found else UNKNOWN, "text": text if found else hint }
+
+
+static func _kites(farm: Node, player: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var designs: Dictionary = Kites.designs()
+	for id: String in designs:
+		var kite: Array = designs[id]
+		rows.append(_row("kite_" + id, Kites.owned(farm, player, id), kite[0], kite[1], kite[1]))
+	return rows
 
 
 static func _fish(farm: Node, player: String) -> Array[Dictionary]:
