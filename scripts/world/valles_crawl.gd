@@ -36,6 +36,7 @@ static func near_hub_hatch(at: Vector3) -> bool:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.nodes = HandMining.nodes_for(ID)
 	area.title = "VALLES MARINERIS CLEFT"
 	area.rows = PackedStringArray(ROWS)
 	area.spawn_cell = Vector2i(1, 8)
