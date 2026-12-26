@@ -465,7 +465,9 @@ func test_decoys_stay_clear() -> String:
 func test_rescue_search_runs_once() -> String:
 	var saved: Dictionary = SaveGame.snapshot()
 	var errors: String = ""
-	for world_seed: int in range(1, 13):
+	var searched: int = 0
+	# Seed 523 is one where the first camp is hidden, so it needs the search.
+	for world_seed: int in [453, 523]:
 		GameState.set_world_seed(world_seed)
 		MapFillNear.reset()
 		var runs: int = MapFillNear.rescue_runs
@@ -474,8 +476,11 @@ func test_rescue_search_runs_once() -> String:
 			MapFillNear.telescope(world_seed)
 			StarBoard.site(world_seed)
 			MapFillNear.usable_telescope(world_seed)
+		searched += MapFillNear.rescue_runs - runs
 		if MapFillNear.rescue_runs - runs > 1:
 			errors += "repeat on %d " % world_seed
+	if searched == 0:
+		errors += "no seed needed a rescue, so nothing was checked "
 	SaveGame.restore(saved)
 	SurfaceScatter.reset()
 	EnvScatter.reset()
