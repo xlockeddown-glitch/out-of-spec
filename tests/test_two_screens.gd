@@ -79,6 +79,7 @@ class Bench:
 	var running: bool = true
 	var started: Array = []
 	var start_gives: int = PID
+	var stop_gives: int = OK
 	var stopped: Array[int] = []
 	var quits: Array[int] = [0]
 	var line: StreamPeerTCP
@@ -114,7 +115,7 @@ func _with(body: Callable, second: bool = false) -> String:
 	copy.is_running = func(_pid: int) -> bool: return bench.running
 	copy.stop_process = func(pid: int) -> int:
 		bench.stopped.append(pid)
-		return OK
+		return bench.stop_gives
 	copy.quit = func() -> void: bench.quits[0] += 1
 	copy.start_process = func(path: String, args: PackedStringArray) -> int:
 		bench.started.append({ "path": path, "args": args, "APPDATA": OS.get_environment("APPDATA"), "LOCALAPPDATA": OS.get_environment("LOCALAPPDATA") })
@@ -891,6 +892,65 @@ func test_an_answer_after_the_end_is_not_heard() -> String:
 		_tell(bench, { "say": "swapped" })
 		_turn(bench)
 		return "" if Pads.claimed == 1 and bench.copy._other == 0 else "The new one's answer must count.")
+
+
+func test_a_second_copy_that_cannot_be_stopped_is_not_forgotten() -> String:
+	return await _with(func(bench: Bench) -> String:
+		var problem: String = _together(bench, 0)
+		if problem != "" or _says(_claims(bench, 1)) != ["yours"]:
+			return "Not together: %s" % problem
+		bench.stop_gives = FAILED
+		bench.copy.swap()
+		bench.ms += 20000
+		bench.copy._process(0.0)
+		if bench.copy.step != TwoScreensScript.Step.OFF or str(bench.stopped) != str([PID]):
+			return "It must be stopped once: %s" % str(bench.stopped)
+		if bench.copy._ui.shown() != TwoScreensScript.STUCK_LINE or bench.copy.refusal() != TwoScreensScript.STILL_CLOSING:
+			return "It still runs, so player 1 must hear that and start no third: \"%s\"." % bench.copy._ui.shown()
+		bench.copy._process(0.0)
+		if bench.stopped.size() != 1:
+			return "Not again in every frame."
+		bench.ms += 1001
+		bench.stop_gives = OK
+		bench.copy._process(0.0)
+		return "" if str(bench.stopped) == str([PID, PID]) and bench.copy.refusal() == "" else "It must be tried again: %s" % str(bench.stopped))
+
+
+## A short stop in reading: what did not fit goes out later, whole and in order.
+func test_a_line_that_is_full_for_a_moment_loses_nothing() -> String:
+	var server := TCPServer.new()
+	server.listen(0, "127.0.0.1")
+	var peer := StreamPeerTCP.new()
+	peer.connect_to_host("127.0.0.1", server.get_local_port())
+	var near: RefCounted = TwoScreensScript.Line.new(peer)
+	var until: int = Time.get_ticks_msec() + 5000
+	while not (near.is_through() and server.is_connection_available()) and Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+	if not near.is_through() or not server.is_connection_available():
+		return "No connection."
+	var far: RefCounted = TwoScreensScript.Line.new(server.take_connection())
+	var told: int = 0
+	while near._unsent.is_empty() and told < 40000:
+		near.tell({ "n": told, "text": "x".repeat(2000) })
+		told += 1
+	for i: int in 5:
+		near.tell({ "n": told, "text": "after" })
+		told += 1
+	if near._unsent.is_empty() or not near.is_open():
+		return "It must be full and still open (%d told, %d left)." % [told, near._unsent.size()]
+	var heard: int = 0
+	until = Time.get_ticks_msec() + 20000
+	while heard < told and Time.get_ticks_msec() < until:
+		if not near.is_open():
+			return "It closed after %d of %d." % [heard, told]
+		for message: Dictionary in far.told():
+			if int(message["n"]) != heard:
+				return "Number %d came instead of %d." % [int(message["n"]), heard]
+			heard += 1
+	near.close()
+	far.close()
+	server.stop()
+	return "" if heard == told else "Only %d of %d came." % [heard, told]
 
 
 ## It has stopped reading, and nothing more fits into the line.

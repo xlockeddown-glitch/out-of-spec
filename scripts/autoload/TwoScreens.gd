@@ -31,6 +31,7 @@ const WORD_ARG: String = "--line-word="
 const START_WAIT_MS: int = 45000
 ## A copy that was told to close, and has not after this long, is stopped.
 const CLOSE_WAIT_MS: int = 6000
+const STOP_AGAIN_MS: int = 1000
 ## For the second copy to say that it let go of its controller. It may be loading a place.
 const ANSWER_WAIT_MS: int = 20000
 ## Two copies see the same press at most this far apart, s.
@@ -51,6 +52,7 @@ const HERE_LINE: String = "Player 2 is here."
 const FOCUS_LINE: String = "Player 2 is here. If your keyboard does nothing, click once on this monitor."
 const LEFT_LINE: String = "Player 2 has left. You can go on playing."
 const SILENT_LINE: String = "Player 2's game stopped answering and was closed. You can go on playing."
+const STUCK_LINE: String = "Player 2's game stopped answering and could not be closed. Please close its window. You can go on playing."
 const NOT_STARTED_LINE: String = "Player 2's game did not start. You can go on alone."
 const NOT_JOINED_LINE: String = "Player 2's game started but did not join. You can go on alone."
 const REFUSED_LINE: String = "Player 2 could not join: %s You can go on alone."
@@ -136,16 +138,20 @@ var refuse: Callable = func(why: String) -> void:
 ## What the two copies say to each other: one JSON object a line.
 class Line extends RefCounted:
 	const LONGEST: int = 4096
+	## So much may wait for a copy that is not reading just now.
+	const MOST_UNSENT: int = 65536
 	var peer: StreamPeerTCP
 	var _rest: String = ""
 	## Something could not be written. What comes after it would make no sense to the other copy.
 	var _broken: bool = false
+	var _unsent := PackedByteArray()
 
 	func _init(on: StreamPeerTCP) -> void:
 		peer = on
 
 	func is_open() -> bool:
 		peer.poll()
+		_send()
 		return not _broken and peer.get_status() in [StreamPeerTCP.STATUS_CONNECTED, StreamPeerTCP.STATUS_CONNECTING]
 
 	func is_through() -> bool:
@@ -155,10 +161,18 @@ class Line extends RefCounted:
 	func tell(message: Dictionary) -> void:
 		if _broken or not is_through():
 			return
-		var bytes: PackedByteArray = (JSON.stringify(message) + "\n").to_utf8_buffer()
+		_unsent.append_array((JSON.stringify(message) + "\n").to_utf8_buffer())
+		_send()
+		_broken = _broken or _unsent.size() > MOST_UNSENT
+
+	## What does not fit now goes out later, in order.
+	func _send() -> void:
+		if _broken or _unsent.is_empty() or peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			return
 		# put_data() would wait, and this copy with it, for another that does not read.
-		var sent: Array = peer.put_partial_data(bytes)
-		_broken = sent[0] != OK or int(sent[1]) != bytes.size()
+		var sent: Array = peer.put_partial_data(_unsent)
+		_broken = sent[0] != OK
+		_unsent = _unsent.slice(int(sent[1]))
 
 	func told() -> Array[Dictionary]:
 		var messages: Array[Dictionary] = []
@@ -419,6 +433,8 @@ func _watch() -> void:
 		# It may still listen to a controller that this copy now hears too: no time to close.
 		_deadline = 0
 		_close_late()
+		if pid > 0:
+			_show().say(STUCK_LINE)
 	else:
 		_answer_claim()
 
@@ -607,8 +623,10 @@ func _close_late() -> void:
 	if not is_running.call(pid):
 		pid = -1
 	elif int(ticks.call()) > _deadline:
-		stop_process.call(pid)
-		pid = -1
+		if int(stop_process.call(pid)) == OK:
+			pid = -1
+		else:
+			_deadline = int(ticks.call()) + STOP_AGAIN_MS
 
 
 # --- The second copy ----------------------------------------------------------------------------
