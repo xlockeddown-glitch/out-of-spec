@@ -5,8 +5,21 @@ const HOST: String = GameState.HOST_PLAYER_ID
 
 
 func test_camp_is_drawn_and_reachable() -> String:
+	var saved: Dictionary = SaveGame.snapshot()
+	var issue: String = _camp_sweep()
+	SaveGame.restore(saved)
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	MapFillNear.reset()
+	return issue
+
+
+func _camp_sweep() -> String:
 	var context: Dictionary = LayoutSweep.lane_context()
 	for world_seed: int in range(1, 61):
+		GameState.set_world_seed(world_seed)
+		SurfaceScatter.reset()
+		EnvScatter.reset()
 		var pieces: Array[Dictionary] = MapFillNear.layout(world_seed)
 		var at: Vector2 = MapFillNear.telescope(world_seed)
 		if not at.is_finite() or not pieces.any(func(p: Dictionary) -> bool:
@@ -15,6 +28,9 @@ func test_camp_is_drawn_and_reachable() -> String:
 		var board: Vector2 = StarBoard.site(world_seed)
 		if not board.is_finite() or board.distance_to(at) > 6.2:
 			return "No board on seed %d" % world_seed
+		for p: Dictionary in pieces:
+			if not p.patch and board.distance_to(p.at) < p.radius + 1.12:
+				return "The slate overlaps %s on seed %d" % [p.kind, world_seed]
 		context.targets.clear()
 		context.targets["bench"] = at
 		if not LayoutSweep.lane_result(world_seed, context).unreachable.is_empty() or Terrain.is_near_water(Terrain.cell_at(at)):
@@ -80,6 +96,8 @@ func test_once_per_player_per_night() -> String:
 		for id: String in up:
 			if farm.star_picture(id) != "":
 				return "Refused inside reach."
+			# The last two pictures and the retry come after midnight.
+			GameClock.elapsed_days = Case._night(farm, false, 0.01)
 			var before: Dictionary = farm.farm_to_dict()
 			if farm.star_picture(id) == "" or before != farm.farm_to_dict():
 				return "Paid twice for " + id
@@ -125,7 +143,8 @@ func test_save_and_missing_picture() -> String:
 		var many: Dictionary = {}
 		for i: int in 66:
 			many["player_%d" % i] = [id]
-		for bad: Dictionary in [{"star_finds": many}, {"star_finds": {HOST: [false]}}, {"star_board": [id,id]},
+		for bad: Dictionary in [{"star_finds": many}, {"star_finds": {HOST: [false]}}, {"star_board": [id, id]},
+				{"star_board": [1]}, {"star_finds": []}, {"star_night": {"day": 1, "done": []}},
 				{"star_board": ["x".repeat(33)]}, {"star_night":{"day":-1,"done":{}}}, {"star_night":{"day":1,"done":{HOST:["a","b","c","d"]}}}]:
 			if farm.farm_dict_problem(book.merged(bad, true)) == "":
 				return "Accepted damaged records."
@@ -133,9 +152,11 @@ func test_save_and_missing_picture() -> String:
 			ids.append("retired")
 		if farm.farm_from_dict(book) != "" or farm.star_board != [id] or farm.star_finds[HOST] != [id] or StarPictures.done(farm, HOST) != [id]:
 			return "A retired picture spoiled the load."
+		GameClock.elapsed_days = 0
+		if farm.farm_from_dict(book) != "" or farm.star_board != [id] or farm.star_finds[HOST] != [id] or not farm.star_night.is_empty():
+			return "The first morning lost the chalk or kept another night's pay."
 		for key: String in ["star_finds", "star_board", "star_night"]:
 			book.erase(key)
-		GameClock.elapsed_days = 0
 		return "" if farm.farm_from_dict(book) == "" and farm.star_board.is_empty() and farm.star_finds.is_empty() and farm.star_night.is_empty() else "Old book.", false)
 
 

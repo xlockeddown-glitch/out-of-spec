@@ -99,7 +99,11 @@ func _start() -> void:
 	_wrong = -1
 	_fade = 0
 	_next.hide()
-	cursor = game.stars.size() - 1
+	# Start near the middle without giving away whether this is a picture star.
+	cursor = 0
+	for i: int in game.stars.size():
+		if game.stars[i].length_squared() < game.stars[cursor].length_squared():
+			cursor = i
 	_sky.queue_redraw()
 
 
@@ -135,6 +139,8 @@ func _pick() -> void:
 		_words.text = "Try another star. Your lines are safe."
 	else:
 		_words.text = "%d of %d stars joined" % [game.chosen.size(), game.edges.size()]
+		if game.chosen.size() == 1:
+			_words.text += "\nJoin either neighbour."
 	_sky.queue_redraw()
 	if game.chosen.size() != game.edges.size():
 		return

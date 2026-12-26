@@ -20,11 +20,16 @@ static func site(world_seed: int) -> Vector2:
 	var bench: Vector2 = MapFillNear.telescope(world_seed)
 	if not bench.is_finite():
 		return Vector2.INF
+	# A replacement camp comes after the scatter grid, so check its stool too.
+	var camp: Array[Dictionary] = MapFillNear.layout(world_seed).filter(func(p: Dictionary) -> bool:
+		return String(p.place).begins_with("stars_"))
 	# Try either side in camera space before looking behind the seat.
 	for i: int in 320:
 		var offset: Vector2 = Vector2.from_angle(-PI / 4 + (i % 2) * PI + floori(i / 2.0) * 2.4)
 		var at: Vector2 = bench + offset * (2.35 + i * 0.012)
 		var disk: Dictionary = MapFillNear._piece(&"patch", at, 0, 1.12, &"chalk")
+		if camp.any(func(p: Dictionary) -> bool: return at.distance_to(p.at) < disk.radius + p.radius):
+			continue
 		if MapFillNear._fits(disk) and MapFillNear._visible_site(disk) and MapFillNear._gradient(at).length() < 0.14:
 			return at
 	return Vector2.INF
@@ -56,9 +61,10 @@ static func drawing(found: Array[String]) -> ArrayMesh:
 			continue
 		var slot: int = int(row.slot)
 		var centre := Vector3((slot % 4 - 1.5) * 0.41, 1.49 - floori(slot / 4.0) * 0.38, 0.17)
-		var path: Array[Vector3] = []
-		for p: Array in row.stars:
-			path.append(centre + Vector3(p[0], -p[1], 0) * 0.021)
-		path.append(path.front())
-		kit.tube(path, 0.016, CHALK[slot % 3], 5)
+		var outline: Array = row.stars + [row.stars.front()]
+		for stroke: Array in [outline] + row.ink:
+			var path: Array[Vector3] = []
+			for p: Array in stroke:
+				path.append(centre + Vector3(p[0], -p[1], 0) * 0.021)
+			kit.tube(path, 0.014, CHALK[slot % 3], 4)
 	return kit.mesh()
