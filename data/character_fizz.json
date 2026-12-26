@@ -12,12 +12,16 @@
       "reason": "The lid came off this morning in one go!",
       "price_scale": 1.0,
       "lines": [
+        "Pocket model! Fits right in the pocket I cut for it!",
+        "Try the finder! It beeps when you lose it! You do have to press the button!",
+        "Waterproof instructions! Read them on shore to find out why!",
         "Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
         "Satisfaction guaranteed! I'm satisfied with every single one!",
         "This one does EVERYTHING! It says so right here! I wrote it myself, so I know it's true!",
         "Everything on this table has been loved by somebody, for up to thirty days!"
       ],
       "friend_lines": [
+        "I made you a box with a little window so you could see what you were getting! Then I put a bow over it!",
         "There you are! You have to see this one! I don't know what it does, but the box is GORGEOUS!",
         "Friends get the small print read out loud! There isn't any today. I ran out of small.",
         "You're the only customer who comes back to say how it went. I've started looking forward to it."
@@ -29,10 +33,13 @@
       "reason": "Somebody was kind, and never asked for a receipt!",
       "price_scale": 1.0,
       "lines": [
+        "It clicked! That's the sound I drew on the box!",
         "What a day! Brand new! Barely opened!",
         "Somebody LIKED something! I'm putting that on a box!"
       ],
       "friend_lines": [
+        "You kept the box! I hoped you would! I did the inside for you!",
+        "I put you down as a satisfied customer! Of the chat! You can just come in for the chat!",
         "I'd sell this feeling, if I could find a box the right shape!"
       ]
     }
@@ -138,6 +145,16 @@
     }
   },
   "friend_at": 20,
+  "after": [
+    {"quest": "twelve_hundred_tall", "lines": [
+      "You found the missing unit! I love the way the tower gets to keep that lovely big number on the sign!",
+      "The zip line's open! I went up to see your work and came down before I finished saying WOW!"
+    ]},
+    {"quest": "the_goat_ate_the_small_print", "lines": [
+      "You put 'results may vary' back on my claim! Now I can sell the variety!",
+      "Asterisk ate my disclaimer and you fixed it! That's a customer service department!"
+    ]}
+  ],
   "memory_lines": {
     "gift_liked": "I'm still telling people about that present! Five stars! I'd have said six, but I ran out of yellow!",
     "gift_disliked": "That present of yours! I've written it up as unforgettable! Every word of that is true!",

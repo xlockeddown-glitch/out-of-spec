@@ -14,6 +14,7 @@ var _close_button: Button
 var _choices: Array[Button] = []
 var _stops: Array[Button] = []
 var _reply: String = ""
+var _has_story: bool = false
 ## Odile was met in this talk (slice 481).
 var _met_now: bool = false
 ## Leave only Close after this talk's Open button disappears, whoever opened the lake.
@@ -104,6 +105,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	GameState.npc_moods_changed.connect(_changed)
 	GameState.quests_changed.connect(_changed)
+	GameState.side_changed.connect(_changed)
 	GameState.crops_changed.connect(_changed)
 	GameState.cooking_changed.connect(_changed)
 	if npc_id == SecondCase.NPC:
@@ -227,6 +229,14 @@ func _label(line: String, color: Color, font_size: int) -> void:
 		_rows.add_child(PlanBoardUI._label(PlayerText.glue(line), color, font_size))
 
 
+## A story under way keeps passing remarks about past quests off the page. Some people have a line about
+## a story for ever after it (`live` false): that one leaves room, or their remarks would never be heard.
+func _story(line: String, font_size: int = 22, live: bool = true) -> void:
+	if line != "":
+		_has_story = _has_story or live
+		_label(line, SkillsUI.TEXT, font_size)
+
+
 func _button(line: String, action: Callable) -> Button:
 	var button := PlanBoardUI._button(line)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -330,12 +340,12 @@ func _refresh() -> void:
 	_label(_character["role"], SkillsUI.DIM, 18)
 	_label("%s  %s    |    Friendship %s / 100" % [mood["icon"], mood["label"], SP811.integer(friendship)], SkillsUI.TEAL, 22)
 	_label(mood["reason"], SkillsUI.DIM, 18)
+	_has_story = false
 	if npc_id == PuckerCase.NPC:  # The day she is met she says who she is; after that, how the lake is.
-		_label(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), SkillsUI.TEXT, 24)
+		_story(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), 24, _met_now or PuckerCase.job_line(GameState) != "")
 		_lake_label = _rows.get_child(-1) as Label
 	if npc_id in ElevatorTalk.PLACES:
-		_label(ElevatorTalk.now_line(GameState.elevator_state, npc_id), SkillsUI.TEXT, 24)
-	var lines: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) and not definition["friend_lines"].is_empty() else definition["lines"]
+		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), 24, int(GameState.elevator_state.get("tea_day", 0)) == 0)
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
 	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)
@@ -343,19 +353,21 @@ func _refresh() -> void:
 		_label(errand, SkillsUI.TEXT, 24)
 	elif gift != "":
 		_label(gift, SkillsUI.TEXT, 24)
-	elif not lines.is_empty():
-		_label(lines[posmod(hash([GameState.world_seed, day, npc_id, mood["mood"]]), lines.size())], SkillsUI.TEXT, 24)
-	_label(HygrometerCase.after_line(GameState, npc_id), SkillsUI.TEXT, 22)  # Once Greenhouse Four is settled; "" shows nothing.
-	if npc_id == DownstreamCase.NPC and DownstreamCase.now_line(GameState) != "":
-		_label(DownstreamCase.now_line(GameState), SkillsUI.TEXT, 22)
+	else:
+		var friendly: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) else []
+		_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), SkillsUI.TEXT, 24)
+	_story(HygrometerCase.after_line(GameState, npc_id), 22, false)
+	if npc_id == DownstreamCase.NPC:
+		_story(DownstreamCase.now_line(GameState), 22, DownstreamCase.next_mark(GameState) != "")
 	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
-		var hullabaloo_line: String = HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id)
-		if hullabaloo_line != "":
-			_label(hullabaloo_line, SkillsUI.TEXT, 22)
+		_story(HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id), 22,
+				HullabalooCase.stage(GameState.hullabaloo_state) != "shelved")
 	if LoudCase.open(GameState):
-		_label(LoudCase.talk_line(GameState.hullabaloo_state, npc_id), SkillsUI.TEXT, 22)
+		_story(LoudCase.talk_line(GameState.hullabaloo_state, npc_id))
 	if KnobCase.open(GameState):
-		_label(KnobCase.talk_line(GameState.hullabaloo_state, npc_id), SkillsUI.TEXT, 22)
+		_story(KnobCase.talk_line(GameState.hullabaloo_state, npc_id), 22, not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who))
+	if not _has_story and errand == "" and gift == "":
+		_label(NpcMoods.after_line(GameState, npc_id, who, day), SkillsUI.TEXT, 22)
 	var memory: Array = bond["memory"]
 	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
 		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
