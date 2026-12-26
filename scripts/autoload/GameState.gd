@@ -571,8 +571,9 @@ var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
 ## host-run, synced via moon_finds_changed.
 var moon_finds_taken: Dictionary = {}
-## Shared by the whole farm. Older books start with a full day.
+## The belt table's sets put right (FalseWeight.valid): the farm's total and a row for each player.
 var false_weights: Dictionary = {}
+## Shared by the whole farm. Older books start with a full day.
 var forage_taken: Dictionary = {}
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}

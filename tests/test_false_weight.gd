@@ -114,6 +114,49 @@ func test_two_sets_per_day() -> String:
 		GameClock.elapsed_days += 2
 		return commands.execute(HOST, SOLVE, _args(farm)))
 
+func test_host_refuses_bed_ride_depth_and_ended_trip() -> String:
+	return _run(func(farm: Node, commands: Node) -> String:
+		var before: Dictionary = farm.false_weights.duplicate(true)
+		var trip: Dictionary = farm.shuttle_trips[HOST]
+		var beds: Array[String] = CoopBeds.in_bed.duplicate()
+		for case: String in ["bed", "ride", "depth", "trip"]:
+			match case:
+				"bed": CoopBeds.in_bed.append(HOST)
+				"ride": farm.walkers_node.riding[HOST] = GameState.ROVER
+				"depth": farm._set_place(HOST, Shuttle.BELT, 1)
+				"trip": farm.shuttle_trips.erase(HOST)
+			var answer: String = commands.execute(HOST, SOLVE, _args(farm))
+			CoopBeds.in_bed.assign(beds)
+			farm.walkers_node.riding.erase(HOST)
+			farm._set_place(HOST, Shuttle.BELT, 0)
+			farm.shuttle_trips[HOST] = trip
+			if answer == "" or farm.false_weights != before:
+				return "Solved during: %s" % case
+		return commands.execute(HOST, SOLVE, _args(farm)))
+
+func test_a_week_of_mixed_grades() -> String:
+	return _run(func(farm: Node, commands: Node) -> String:
+		farm.shuttle_trips[HOST].ends_at += 10
+		var neat: int = 0
+		for day: int in 7:
+			for kind: int in 2:
+				var args: Array = _args(farm, kind)
+				var extra: int = (day + kind) % 4
+				args[3] = args[3].left(3).repeat(2 + kind + extra - args[3].length()/3) + args[3]
+				neat += int(extra == 0)
+				var answer: String = commands.execute(HOST, SOLVE, args)
+				if answer != "":
+					return "Day %d: %s" % [day, answer]
+				var words: String = Notebook.sections(Notebook.COLONY, farm, HOST).back().rows.back().text
+				if words.begins_with("1 set put right") != (day + kind == 0) or words.contains(" sets ") != (day + kind > 0):
+					return words
+			var problem: String = farm.farm_dict_problem(farm.farm_to_dict())
+			if problem != "":
+				return "Day %d: %s" % [day, problem]
+			GameClock.elapsed_days += 1
+		var row: Dictionary = W.row(farm.false_weights, HOST)
+		return "" if farm.false_weights.total == 14 and row.count == 14 and row.neat == neat else "Got %s" % row)
+
 func test_save_keeps_shared_count() -> String:
 	return _run(func(farm: Node, commands: Node) -> String:
 		if commands.execute(HOST, SOLVE, _args(farm)) != "":
@@ -134,6 +177,21 @@ func test_save_keeps_shared_count() -> String:
 				corrupt.rows[HOST][key] = value
 				if W.valid(corrupt):
 					return "Invalid %s passed" % key
+		var row: Dictionary = {"day": 6, "count": 1, "neat": 1, "today": ["0neat"]}
+		var crowd: Dictionary = {}
+		for i: int in GameState.MAX_KNOWN_GUESTS + 1:
+			crowd["player_%d" % (i+1)] = row
+		if not W.valid({"total": 65, "rows": crowd}) or W.valid({"total": 64, "rows": crowd}):
+			return "A full farm's rows must add up to no more than the total."
+		crowd["player_66"] = row
+		if W.valid({"total": 66, "rows": crowd}):
+			return "66 rows passed."
+		for change: Dictionary in [{"count": 6}, {"neat": 2}, {"day": 0, "count": 3}]:
+			if W.valid({"total": 5, "rows": {HOST: row.merged(change, true)}}):
+				return "Bad counts passed: %s" % change
+		for id: Variant in ["player_0", "player_01", "player_-1", "player_x", "player_", "guest_1", "", 1, "player_" + "9".repeat(18)]:
+			if W.valid({"total": 5, "rows": {id: row}}):
+				return "Bad player passed: %s" % id
 		var player: String = "player_2"
 		farm.guest_ids["guest"] = player
 		farm.false_weights = W.record(farm.false_weights, player, 0, 1, "sound")
@@ -208,6 +266,19 @@ func test_round_table_stand_and_clearance() -> String:
 			for item: Array in BeltHub.DRESS_PROPS:
 				if at.distance_to(Vector3(item[1],0,item[2])) < 2.5:
 					bad.append("Dressing")
+	for i: int in 4:
+		GameState.player_loadouts["player_%d" % (i+1)] = {"name": ["Ann","Bo","Cy","Di"][i]}
+	rows = {"player_1": {"count": 5}, "player_2": {"count": 19}, "player_3": {"count": 2}, "player_4": {"count": 7}}
+	for expected: String in ["Bo\nDi\nAnn", "Di\nAnn\nCy"]:
+		GameState.false_weights = {"total": 40, "rows": rows}
+		table.refresh()
+		if table.leaders.text != expected:
+			bad.append("Leaders: %s" % table.leaders.text.replace("\n", " "))
+		rows.erase("player_2")
+	GameState.false_weights = {"total": 40, "rows": {}}
+	table.refresh()
+	if table.leaders.visible:
+		bad.append("Empty leader board.")
 	GameState.false_weights = held
 	GameState.player_loadouts = old
 	hub.free()
@@ -356,3 +427,146 @@ func test_controls_rollover_and_retry() -> String:
 	GameState.player_places = places
 	GameClock.elapsed_days = day
 	return ", ".join(errors)
+
+# A belt hub with its player beside the table. The check may await.
+func _beside_table(check: Callable) -> String:
+	var hub := BeltHub.new()
+	Engine.get_main_loop().root.add_child(hub)
+	var day: float = GameClock.elapsed_days
+	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
+	var places: Dictionary = GameState.player_places.duplicate(true)
+	var remote: Callable = FarmCommands.remote
+	var who: String = GameState.local_player_id
+	GameState.player_places[who] = [Shuttle.BELT,0]
+	GameState.shuttle_trips[who] = {"moon": Shuttle.BELT, "ends_at": day+2}
+	hub.walker.position = W.TABLE + Vector3.RIGHT*2
+	var result: Variant = check.call(hub)
+	FarmCommands.guest = false
+	FarmCommands.remote = remote
+	hub.free()
+	GameState.shuttle_trips = trips
+	GameState.player_places = places
+	GameClock.elapsed_days = day
+	return result if result is String else "Test stopped."
+
+func _sit(hub: BeltHub) -> FalseWeightUI:
+	hub._open_table()
+	var ui: FalseWeightUI = hub.get_node("UI/FalseWeight")
+	ui.game.proves(absi(ui.game.hidden), W.plan(ui.game.hidden,0))
+	return ui
+
+func test_already_saved_is_never_a_failure() -> String:
+	return _beside_table(func(hub: BeltHub) -> String:
+		for leave: String in ["start again", "other set and back", "reopen"]:
+			var ui: FalseWeightUI = _sit(hub)
+			ui.reply(FarmCommands.MAYBE_DONE_TEXT)
+			match leave:
+				"start again": ui._start(0)
+				"other set and back":
+					ui._start(1)
+					ui._start(0)
+				"reopen":
+					ui.free()
+					ui = _sit(hub)
+			ui.reply(W.SAVED)
+			if not ui.saved or ui.message.contains("wasn't"):
+				return "%s: %s" % [leave, ui.message]
+			ui.free()
+		return "")
+
+func test_refusal_after_a_lost_reply_keeps_the_set() -> String:
+	return _beside_table(func(hub: BeltHub) -> String:
+		var ui: FalseWeightUI = _sit(hub)
+		var game: FalseWeight = ui.game
+		var proof: String = game.proof
+		ui.reply("Too far.")
+		if ui.retry or ui.message != "The set wasn't saved. Too far.":
+			return "First refusal: " + ui.message
+		for lost: String in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
+			ui.retry = false
+			ui.reply(lost)
+			for refused: String in ["Not connected to the host.", "Too far."]:
+				ui.reply(refused)
+				if not ui.retry or ui.saved or ui.game != game or game.proof != proof or ui.message != "It may have been saved. " + refused:
+					return "After no reply: " + ui.message
+		ui.reply("")
+		return "" if ui.saved else "The resend didn't count.")
+
+func test_tab_mouse_halves_and_pages() -> String:
+	return _beside_table(func(hub: BeltHub) -> String:
+		hub._open_table()
+		var ui: FalseWeightUI = hub.get_node("UI/FalseWeight")
+		var tab := InputEventKey.new()
+		tab.keycode = KEY_TAB
+		tab.pressed = true
+		ui._input(tab)
+		if ui.cursor != 1:
+			return "Tab."
+		tab.shift_pressed = true
+		ui._input(tab)
+		ui._input(tab)
+		if ui.cursor != 14:
+			return "Shift+Tab went to %d." % ui.cursor
+		var click := InputEventMouseButton.new()
+		click.pressed = true
+		for half: Array in [[-30, MOUSE_BUTTON_LEFT, 1, 0], [30, MOUSE_BUTTON_LEFT, 0, 1], [-30, MOUSE_BUTTON_RIGHT, 0, 1]]:
+			click.button_index = half[1]
+			click.position = ui.origin() + ui.slot(0).get_center() + Vector2(half[0],0)
+			ui._input(click)
+			if ui.left != half[2] or ui.right != half[3]:
+				return "Click %s" % [half]
+			ui._input(click)
+			if ui.left | ui.right:
+				return "The weight stayed on the pan."
+		# Two true weights balance for ever.
+		var pair: Array = range(9).filter(func(i: int) -> bool: return i != absi(ui.game.hidden) - 1)
+		for i: int in 9:
+			ui.cursor = pair[0]
+			ui.press()
+			ui.cursor = pair[1]
+			ui.press(true)
+			ui.cursor = 9
+			ui.press()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = ui.origin() + ui.slot(13).get_center()
+		for page: int in [1, 0]:
+			ui._input(click)
+			if ui.history.size() != 9 or ui.page != page:
+				return "Page %d of %d results." % [ui.page, ui.history.size()]
+		return "")
+
+func test_day_or_trip_ends_before_the_reply() -> String:
+	return _beside_table(func(hub: BeltHub) -> String:
+		hub.add_user_signal("host_answered")
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+			return await Signal(hub, "host_answered")
+		var who: String = GameState.local_player_id
+		for ending: String in ["day", "trip"]:
+			var ui: FalseWeightUI = _sit(hub)
+			FarmCommands.guest = true
+			ui.cursor = 10
+			ui.press()
+			ui.press()
+			if not ui.sending or not FarmCommands._waiting:
+				return "Nothing was sent."
+			var trip: Dictionary = GameState.shuttle_trips[who]
+			if ending == "day":
+				GameClock.elapsed_days += 1
+			else:
+				GameState.shuttle_trips.erase(who)
+			ui._process(0)
+			var words: String = ui.message
+			var closed: bool = ui.is_queued_for_deletion()
+			# The day's reply finds the table closing, the trip's finds it gone.
+			if ending == "trip":
+				ui.free()
+			hub.emit_signal("host_answered", "Too far.")
+			FarmCommands.guest = false
+			GameState.shuttle_trips[who] = trip
+			if not closed or FarmCommands._waiting:
+				return "Still waiting: " + ending
+			if ending == "day":
+				if ui.message != words:
+					return "A closed table took the reply."
+				ui.free()
+		return "")

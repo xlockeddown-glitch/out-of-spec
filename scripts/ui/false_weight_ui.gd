@@ -83,13 +83,16 @@ func _receipt() -> void:
 
 func reply(answer: String) -> void:
 	sending = false
-	if saved or answer == "" or (retry and answer == W.SAVED):
+	if saved or answer in ["", W.SAVED]:
 		saved = true
 		message = "Set saved. Waiting for the slip."
 		_receipt()
+	elif answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
+		retry = true
+		message = "No reply yet. Send it again."
 	else:
-		retry = answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]
-		message = "No reply yet. Send it again." if retry else "The set wasn't saved. " + answer
+		# After a lost reply, a refusal can't tell whether the first send was paid.
+		message = ("It may have been saved. " if retry else "The set wasn't saved. ") + answer
 	queue_redraw()
 
 func _submit() -> void:
@@ -204,10 +207,11 @@ func _input(event: InputEvent) -> void:
 	elif cursor < n and ((event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_X) \
 			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X)):
 		press(true)
-	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
-		step = 1
+	# Shift+Tab also counts as ui_focus_next, so look for it first.
 	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
 		step = -1
+	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
+		step = 1
 	elif event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down"):
 		step = n if cursor < n else -cursor
 	else:

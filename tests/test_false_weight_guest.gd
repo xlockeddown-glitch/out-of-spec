@@ -17,6 +17,34 @@ func test_guest_solves_and_late_join_sees_both_players() -> String:
 	return _play(_share)
 
 
+func test_a_full_farm_forgets_a_solver_for_everyone() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var present: Array[String] = [HOST, copy.local_player_id]
+		var stranger: String = farm.let_in_guest("stranger", {}, present)
+		var number: int = 0
+		while farm.guest_ids.size() < GameStateScript.MAX_KNOWN_GUESTS:
+			farm.let_in_guest("%032x" % number, {}, present)
+			number += 1
+		var day: int = GameClock.get_day_index()
+		for player: String in [stranger, copy.local_player_id]:
+			farm.false_weights = FalseWeight.record(farm.false_weights, player, day, 0, "neat")
+		farm.false_weights_changed.emit()
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return copy.false_weights == farm.false_weights) or not copy.false_weights.rows.has(stranger):
+			return "The guest never saw the stranger's row."
+		var late: Node = _join()
+		if late == null:
+			return "No late join."
+		_now += 1000000
+		_host_sync.tick(_now)
+		var same: bool = _both(func() -> bool: return copy.false_weights == farm.false_weights and late.commands.state.false_weights == farm.false_weights)
+		if not same or farm.false_weights.total != 2 or farm.false_weights.rows.keys() != [copy.local_player_id]:
+			return "The forgotten row or the total is wrong: %s" % farm.false_weights
+		return farm.farm_dict_problem(farm.farm_to_dict()))
+
+
 func _book(farm: GameStateScript, who: String) -> String:
 	farm.credits = 5000
 	farm.shuttle_licensed = true

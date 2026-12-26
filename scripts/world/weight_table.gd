@@ -92,9 +92,9 @@ func refresh() -> void:
 					var corner: Vector3 = grip + Vector3.RIGHT*r*side*0.68
 					k.rod(at + Vector3.RIGHT*r*side*0.5, corner, 0.09, BRASS, 6)
 					k.rod(corner, grip + Vector3.UP*r*0.65, 0.09, EDGE, 6)
-	leaders.visible = total >= STEPS.back()
+	var rows: Dictionary = GameState.false_weights.get("rows", {})
+	leaders.visible = total >= STEPS.back() and not rows.is_empty()
 	if leaders.visible:
-		var rows: Dictionary = GameState.false_weights.rows
 		var ids: Array = rows.keys()
 		ids.sort_custom(func(a: String, b: String) -> bool: return rows[a].count > rows[b].count)
 		var names: PackedStringArray = []

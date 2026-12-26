@@ -508,8 +508,6 @@ func _on_console() -> void:
 		_toast(problem if problem != "" else Shuttle.text("recovery_called_text"))
 
 
-## The camp's hint is worded again when the camp opens or shuts (camps_changed) and when the
-## local player's bed changes (watched here: CoopBeds has no signal for it).
 func _near_table() -> bool:
 	return table_click != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
 		and walker.global_position.distance_to(FalseWeight.TABLE) <= FalseWeight.REACH
@@ -525,6 +523,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		super(event)
 
+## The camp's hint is worded again when the camp opens or shuts (camps_changed) and when the
+## local player's bed changes (watched here: CoopBeds has no signal for it).
 func _process(delta: float) -> void:
 	if table_click != null and table_click.enabled != _near_table():
 		table_click.enabled = _near_table()
