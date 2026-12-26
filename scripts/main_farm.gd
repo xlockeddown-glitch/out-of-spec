@@ -2252,6 +2252,8 @@ func _process(delta: float) -> void:
 	if _tractor_shown_step != GameState.tractor_job:
 		_refresh_tractor_markers()
 	_tend_tractor_way(delta)
+	var driving: bool = not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(_rover.rover_id)
+	_hud.set_driving(driving)
 	_hud.set_dome_usable(not CoopWalkers.away_from_own_rover())
 	_hud.set_clock(GameClock.format_now())
 	_update_build_preview()
@@ -2259,6 +2261,7 @@ func _process(delta: float) -> void:
 		_hud.set_battery_away()
 		_hud.set_fuel_away()
 	else:
+		if driving: _hud.set_speed(_rover.speed_mps())
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")

@@ -199,3 +199,28 @@ func test_warnings_binding_and_fit() -> String:
 	hud.free()
 	GameSettings.toggle_phone()
 	return problem
+
+
+func test_on_foot_readings_and_lesson() -> String:
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	hud.set_speed(1)
+	hud.set_uplink(true, 1, 0)
+	hud.set_relay(false, false, "0", false)
+	hud.set_driving(false)
+	var problem: String = ""
+	for row: Control in [hud._speed_label, hud._lag_label, hud._relay_status_label, hud._drift_card, hud._spool_label, hud._log_scroll]:
+		if row.is_visible_in_tree(): problem = "Idle row " + row.name
+	hud.set_drift(1, DriftingSensor.Band.OUT_OF_TOLERANCE)
+	hud.set_uplink(false, 0, 1)
+	if not hud._drift_card.visible or not hud._lag_label.visible: problem = "Missing warning."
+	hud.set_drift(0, DriftingSensor.Band.IN_BAND)
+	var saved: Dictionary = GameState.quest_state.duplicate(true)
+	GameState.quest_state["masa_pulling_to_starboard"] = {"done":-1, "steps_done":[]}
+	hud._refresh_pinned()
+	if not hud._zero_button.is_visible_in_tree(): problem = "The lesson needs ZERO STEERING."
+	GameState.quest_state = saved
+	if hud._pinned_label.get_index() != hud._clock_label.get_parent().get_parent().get_parent().get_index() + 1 or hud._pinned_label.get_theme_font_size("font_size") <= hud._log_label.get_theme_font_size("font_size"):
+		problem = "Step must lead and be larger than the log."
+	hud.free()
+	return problem

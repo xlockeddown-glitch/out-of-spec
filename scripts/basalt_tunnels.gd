@@ -465,6 +465,7 @@ func _update_phone_speed() -> void:
 	if _rover.away_text() != "":
 		_hud.set_rover_away()
 	else:
+		_hud.set_driving(not _on_foot())
 		_hud.set_speed(_rover.speed_mps())
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)

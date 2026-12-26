@@ -45,7 +45,7 @@ const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five of
 const LOG_MIN_HEIGHT: float = 153.0 # [PLACEHOLDER]
 ## Where everything has shrunk and the phone is still too tall (a larger text size), these go, in this
 ## order: what says nothing about the farm, then the Loom's key, which the keyboard and the actions menu have too.
-const TRIMMINGS: Array[NodePath] = [^"Title", ^"RelayLabel", ^"Sep1", ^"Sep2", ^"LoomButton"]
+const TRIMMINGS: Array[NodePath] = [^"Title", ^"Sep1", ^"Sep2", ^"LoomButton"]
 ## Two whole lines of the job list, px (before PHONE_SCALE).
 const SCROLL_MIN_HEIGHT: float = 44.0
 ## [PLACEHOLDER] A full right-stick push scrolls the dispatch log this fast, px per second.
@@ -178,6 +178,11 @@ const Strip: GDScript = preload("res://scripts/ui/phone_strip.gd")
 var strip: Strip = Strip.new()
 var put_away: bool = false
 var _shortcuts := HBoxContainer.new()
+var _readings := VBoxContainer.new()
+var _driving: bool = true
+var _link_warning: bool
+var _silk_warning: bool
+var _linked: bool
 var _low_battery: bool
 var _low_fuel: bool
 var _slide: Tween
@@ -228,12 +233,16 @@ func _switch(animate: bool = true) -> void:
 		_queue_fit_to_viewport()
 	if _slide:
 		_slide.kill()
-	strip.position.x = size.x - 390
-	_bezel.position.x = scaled(20)
+	_slide_by(0.0)
 	if animate and not GameSettings.reduced_effects():
-		var part: Control = strip if put_away else _bezel
 		_slide = create_tween()
-		_slide.tween_property(part, "position:x", part.position.x, 0.14).from(part.position.x + 22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_slide.tween_method(_slide_by, 22.0, 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+# Keep the original insets while the glass settles to its new minimum size.
+func _slide_by(px: float) -> void:
+	offset_left = px
+	offset_right = px
 
 
 func _refresh_strip() -> void:
@@ -447,6 +456,10 @@ func _ready() -> void:
 	_build_label.name = "BuildLabel"
 	_build_label.hide()
 	_credibility_label.add_sibling(_build_label)
+	# The three live readings leave together when the tractor is elsewhere.
+	_speed_label.add_sibling(_readings)
+	_speed_label.reparent(_readings, false)
+	_readings.hide()
 	_battery_label = _speed_label.duplicate()
 	_battery_label.name = "BatteryLabel"
 	_battery_label.text = "BATTERY  --"
@@ -469,7 +482,9 @@ func _ready() -> void:
 	_pinned_label = _credibility_label.duplicate()
 	_pinned_label.name = "PinnedQuestLabel"
 	_pinned_label.hide()
-	_credibility_label.add_sibling(_pinned_label)
+	_pinned_label.add_theme_font_size_override("font_size", 18)
+	clock_row.add_sibling(_pinned_label)
+	_credibility_label.hide()
 	_exposure_label = _credibility_label.duplicate()
 	_exposure_label.name = "ExposureLabel"
 	_exposure_label.tooltip_text = EXPOSURE_TERM
@@ -496,7 +511,7 @@ func _ready() -> void:
 	clock_row.get_parent().move_child(_jobs_scroll, _gauge_label.get_index() + 1)
 	_jobs_box.minimum_size_changed.connect(_fit_jobs_scroll)
 	_bram_panel.minimum_size_changed.connect(_queue_fit_to_viewport)
-	resized.connect(_make_room_for_bram)
+	resized.connect(_show_readings)
 	resized.connect(_queue_fit_to_viewport)
 	_bezel.get_node("Screen/Content").minimum_size_changed.connect(_queue_fit_to_viewport)
 	_link_label.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
@@ -504,6 +519,11 @@ func _ready() -> void:
 	_card_the_header()
 	_card_the_log()
 	_make_strip()
+	_jobs_scroll.hide()
+	_log_scroll.get_parent().get_parent().hide()
+	_ore_label.hide()
+	_spool_label.hide()
+	_show_readings()
 	GameState.quests_changed.connect(_refresh_pinned)
 	GameState.quests_changed.connect(_refresh_loom)
 	GameState.lab_xp_changed.connect(_refresh_loom)
@@ -566,6 +586,7 @@ func _on_credibility_changed(_points: int) -> void:
 ## days the next opening quest's (QuestGuide.suggested), or hides the line when there is neither.
 func _refresh_pinned() -> void:
 	_find_step()
+	_show_readings()
 	_refresh_strip()
 
 
@@ -699,6 +720,7 @@ func _card_the_log() -> void:
 	_log_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_ink(caption as Label, ScopeTheme.CARD_INK_MUTED)
 	_ink(_log_label)
+	_log_label.add_theme_font_size_override("font_size", 16)
 
 
 ## Scales what the scene file sets by hand (written at the original size):
@@ -741,14 +763,19 @@ func set_uplink(has_los: bool, quality: float, lag_s: float) -> void:
 	var lit: int = ceili(clampf(quality, 0.0, 1.0) * _bars.size())
 	for i: int in _bars.size():
 		_bars[i].color = COLOR_BAR_ON if i < lit else COLOR_BAR_OFF
-	_link_label.text = "LOS CLEAR" if has_los else "LOS BLOCKED"
+	if not _linked or _link_warning == has_los:
+		_linked = true
+		_link_warning = not has_los
+		_show_readings()
+	_link_label.text = "LINK OK" if has_los else "LINK BLOCKED"
 	_link_label.add_theme_color_override("font_color", COLOR_OK if has_los else COLOR_FAIL)
-	_lag_label.text = "UPLINK LAG  %d ms" % roundi(lag_s * 1000.0)
+	_lag_label.text = "LAG  %d ms" % roundi(lag_s * 1000.0)
 
 
 func set_speed(mps: float) -> void:
 	_speed_label.text = "SPEED  %.1f m/s" % absf(mps)
-	_speed_label.show()
+	_readings.show()
+	_speed_label.visible = _driving
 
 
 ## The rover's battery sensor: `charge` is 0..1 (GameState.rover_charge). The pack's
@@ -764,6 +791,7 @@ func set_battery(charge: float) -> void:
 		RoverBattery.FAIL:
 			color = COLOR_FAIL
 	_battery_label.add_theme_color_override("font_color", color)
+	_readings.show()
 	_battery_label.show()
 	if _low_battery != (color != COLOR_OK):
 		_low_battery = color != COLOR_OK
@@ -780,6 +808,7 @@ func set_dome_usable(usable: bool) -> void:
 func set_battery_away() -> void:
 	_battery_label.text = "BATTERY  --"
 	_battery_label.remove_theme_color_override("font_color")
+	_battery_label.hide()
 	if _low_battery:
 		_low_battery = false
 		_refresh_strip()
@@ -788,7 +817,6 @@ func set_battery_away() -> void:
 func set_fuel(liters: float, with_can: bool = false) -> void:
 	if GameState.is_tagged(GameState.FUEL_GAUGE_ID):
 		set_fuel_away()
-		_fuel_label.show()
 		return
 	_fuel_label.text = RoverFuel.fuel_row(liters, with_can)
 	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
@@ -801,6 +829,7 @@ func set_fuel(liters: float, with_can: bool = false) -> void:
 		RoverFuel.FAIL:
 			color = COLOR_FAIL
 	_fuel_label.add_theme_color_override("font_color", color)
+	_readings.show()
 	_fuel_label.show()
 	if _low_fuel != (color != COLOR_OK):
 		_low_fuel = color != COLOR_OK
@@ -810,6 +839,7 @@ func set_fuel(liters: float, with_can: bool = false) -> void:
 func set_fuel_away() -> void:
 	_fuel_label.text = "FUEL  --"
 	_fuel_label.remove_theme_color_override("font_color")
+	_fuel_label.hide()
 	if _low_fuel:
 		_low_fuel = false
 		_refresh_strip()
@@ -818,10 +848,13 @@ func set_fuel_away() -> void:
 ## The rover is in the other scene, so there is no link or speed to show.
 func set_rover_away() -> void:
 	_los_pending = false
-	set_uplink(false, 0.0, 0.0)
+	_linked = false
+	_link_warning = false
+	_readings.hide()
+	set_driving(false)
 	_link_label.text = "NO ROVER HERE"
 	_link_label.add_theme_color_override("font_color", COLOR_WARN)
-	_lag_label.text = "UPLINK LAG  --"
+	_lag_label.text = "LAG  --"
 	_speed_label.text = "SPEED  --"
 	set_battery_away()
 	set_fuel_away()
@@ -845,7 +878,7 @@ func set_drift(drift_deg: float, band: int) -> void:
 
 
 func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gossamer: String = "", gossamer_up: bool = true, silk_word: String = "") -> void:
-	var base: String = "RELAY: STOCK TRANSCEIVER" if not slotted \
+	var base: String = "RELAY: STOCK" if not slotted \
 			else "RELAY: DAMAGED SILK" if damaged else "RELAY: OPTICAL SILK"
 	# The same word the dome's panel and the loom use: "tired" or "nearly spent" once it has faded.
 	if slotted and silk_word in ["tired", "nearly spent"]:
@@ -858,6 +891,9 @@ func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gos
 	_relay_status_label.add_theme_color_override("font_color", color)
 	_spool_label.text = "SILK SPOOLS %s" % spools
 	_slot_spool_button.disabled = not can_slot
+	_silk_warning = color == COLOR_WARN or silk_word in ["tired", "nearly spent"]
+	_spool_label.visible = spools != "" and spools != "0"
+	_show_readings()
 	_refresh_strip()
 
 
@@ -918,6 +954,7 @@ func set_credits(credits: int) -> void:
 ## the open contract objective (GameState.contract_text()) on a second line.
 ## `lab` is the lab's level (GameState.lab_phone_text()), on a line between them.
 func set_credibility(text: String, contract: String = "", lab: String = "") -> void:
+	_credibility_label.visible = text != ""
 	_credibility_label.text = PlayerText.glue("CRED: %s" % text + ("" if lab == "" else "\nLAB: " + lab) + ("" if contract == "" else "\n" + contract))
 
 
@@ -942,6 +979,7 @@ func _refresh_exposure() -> void:
 
 ## Drift Exposure's tier and number (GameState.exposure_text()), under the credibility band.
 func set_exposure(text: String) -> void:
+	_exposure_label.visible = text != ""
 	_exposure_label.text = PlayerText.glue(text)
 	_queue_fit_to_viewport()
 
@@ -989,6 +1027,7 @@ func set_lights(on: bool, shown: bool = true) -> void:
 
 
 func set_ore(ore: int) -> void:
+	_ore_label.visible = ore > 0
 	_ore_label.text = "ORE %d   " % ore
 
 
@@ -998,7 +1037,7 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	_bram_scroll.show()
 	# The job list steps aside for his shop so the dispatch log stays on screen.
 	_jobs_scroll.visible = false
-	_make_room_for_bram()
+	_show_readings()
 	# His stock needs the room; the log gives way as it did before jobs.
 	_log_scroll.custom_minimum_size.y = scaled(SCROLL_MIN_HEIGHT)
 	_bram_label.text = PlayerText.glue("BRAM: " + line)
@@ -1010,12 +1049,28 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	_refresh_strip()
 
 
-## With a larger text size his shop would be left with a line and a half beside the steering
-## drift. In his bay the shop is what the player came for, so the drift steps aside until the
-## rover leaves. The key that zeroes the steering works all the same.
-func _make_room_for_bram() -> void:
-	if _drift_card != null:
-		_drift_card.visible = not _bram_scroll.visible or get_viewport_rect().size.y >= ROOMY_PX
+## A parked tractor can still have a warning or a lesson.
+func set_driving(driving: bool) -> void:
+	if _driving != driving:
+		_driving = driving
+		if _readings.visible: _speed_label.visible = driving and not _speed_label.text.ends_with("--")
+		_show_readings()
+
+
+func _show_readings() -> void:
+	if _drift_card == null:
+		return
+	var signals: bool = _linked and (_driving or _link_warning)
+	_relay_label.visible = signals
+	_link_label.get_parent().visible = signals
+	_lag_label.visible = signals
+	_relay_status_label.visible = _driving or _silk_warning or not _slot_spool_button.disabled
+	_slot_spool_button.visible = _driving or not _slot_spool_button.disabled
+	var room: bool = not _bram_scroll.visible or get_viewport_rect().size.y >= ROOMY_PX
+	# Pulling to Starboard explicitly asks for this key, even with a different pin.
+	var lesson: Dictionary = GameState.quest_state.get("masa_pulling_to_starboard", {})
+	var zero: bool = not lesson.is_empty() and int(lesson.get("done", -1)) < 0 and not "zero" in lesson.get("steps_done", [])
+	_drift_card.visible = zero or _status_color != COLOR_OK or (_driving and room)
 
 
 func _draw_trade() -> void:
@@ -1105,6 +1160,7 @@ func _job_tag(index: int) -> String:
 ## { "text", "disabled" }; `note` shows when there are no offers.
 func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: String, slot_note: String = "") -> void:
 	_jobs_told = true
+	_jobs_scroll.visible = not _bram_scroll.visible and (not active.is_empty() or not offers.is_empty() or note != "" or slot_note != "")
 	_jobs_active = active
 	_jobs_offers = offers
 	_jobs_note = note
@@ -1288,8 +1344,8 @@ func hide_bram() -> void:
 	_bram_panel.hide()
 	_bram_scroll.hide()
 	_refresh_strip()
-	_make_room_for_bram()
-	_jobs_scroll.visible = true
+	_show_readings()
+	_jobs_scroll.visible = _jobs_box.get_child_count() > 0
 	_log_scroll.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
 	_queue_fit_to_viewport()
 
@@ -1387,6 +1443,7 @@ func _scroll_log_stick(delta: float) -> void:
 ## a touch drag, Page Up and Page Down, or the right stick. A reader who has
 ## scrolled down keeps their place; at the top the newest line is in view as it lands.
 func _draw_log() -> void:
+	_log_scroll.get_parent().get_parent().visible = not _log_lines.is_empty()
 	var newest_first: PackedStringArray = _log_lines.duplicate()
 	newest_first.reverse()
 	if _log_scroll_anchor > 0:
@@ -1519,6 +1576,7 @@ func _set_status(text: String, color: Color) -> void:
 	# Restyled only when the band changes: set_drift runs every frame while driving.
 	if _status_color != color:
 		_status_color = color
+		_show_readings()
 		_refresh_strip()
 		_status_label.add_theme_color_override(&"font_color", color)
 		_status_chip.add_theme_stylebox_override(&"panel", _chip_styles[color])

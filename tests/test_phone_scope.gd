@@ -206,11 +206,11 @@ func test_every_row_the_phone_showed_is_still_there() -> String:
 		"caption": ((hud.get_node("Bezel/Screen/Content/DriftCard") as Control).get_child(0).get_child(0) as Label).text,
 	}
 	var want: Dictionary[String, String] = {
-		"clock": "DAY 3  09:40", "credits": "1 240 CR", "relay": "SAT-RELAY", "link": "LOS CLEAR",
-		"lag": "UPLINK LAG  320 ms", "status": "IN GUARD BAND", "tol": "MPE ±0.50°   ACCEPT ±0.13° (25\u00a0%)",
+		"clock": "DAY 3  09:40", "credits": "1 240 CR", "relay": "SAT-RELAY", "link": "LINK OK",
+		"lag": "LAG  320 ms", "status": "IN GUARD BAND", "tol": "MPE ±0.50°   ACCEPT ±0.13° (25\u00a0%)",
 		"relay_status": "RELAY: OPTICAL SILK", "spools": "SILK SPOOLS 2", "ore": "ORE 4   ",
 		"cred": "CRED: TRUSTED, 40\u00a0% to ACCREDITED\nLAB: LEVEL 4\nContract", "gauge": "GAUGE SET 12/81",
-		"lights": "LIGHTS: ON", "log": "one", "title": "FIELD PHONE // UPLINK", "caption": "STEERING DRIFT (AS-FOUND)",
+		"lights": "LIGHTS: ON", "log": "one", "title": "FIELD PHONE", "caption": "STEERING DRIFT",
 	}
 	var problem: String = ""
 	for key: String in want:
