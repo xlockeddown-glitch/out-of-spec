@@ -90,7 +90,7 @@ func _ready() -> void:
 	news.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(news)
 	_boasts = _heading(news, "", ScopeTheme.INK)
-	_featured = _text(news, "", ScopeTheme.INK)
+	_featured = _heading(news, "", ScopeTheme.INK, 22)
 	_featured.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boasts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boasts.size_flags_horizontal = Control.SIZE_EXPAND_FILL

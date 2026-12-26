@@ -1,0 +1,308 @@
+extends RefCounted
+
+const Book: GDScript = preload("res://tests/test_burrow_book.gd")
+const Doors: GDScript = preload("res://tests/test_burrow_book_ui.gd")
+const Bench: GDScript = preload("res://tests/test_curio_bench_ui.gd")
+const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
+const KIND: String = Book.KIND
+const Bridge: GDScript = preload("res://tests/test_bridge.gd")
+const World: GDScript = preload("res://tests/test_claim_world.gd")
+const Shift: GDScript = preload("res://tests/test_sticks_ui.gd")
+const Beds: GDScript = preload("res://tests/test_burrow_bed_ui.gd")
+const Text: GDScript = preload("res://tests/test_text_size.gd")
+const GREETED: Dictionary = {"step": 5, "boots": true, "met": true, "read": true, "said": "who", "day": 1}
+
+
+func test_wendells_page_at_large_type() -> String:
+	var mode: int = MinigameSettings.mode()
+	var result: String = await Text.new()._at(1.25, func() -> String:
+		return await Shift.new()._in_the_room(_log))
+	MinigameSettings.set_mode(mode)
+	return result
+
+
+func _press(world: World, pad: bool) -> void:
+	world._tree().root.push_input(Beds.new()._pad(JOY_BUTTON_A) if pad else world._press(KEY_ENTER))
+	await world._frames(3)
+
+
+func _log(world: World, scene: WalkAreaScene) -> String:
+	GameClock.elapsed_days = 6.25
+	scene.walker.position = scene.area.cell_to_world(BShift.CELLS.book)
+	await world._frames(3)
+	scene.use_nearest()
+	await world._frames(3)
+	var page: SticksUI = Shift.new()._screen(world)
+	if page == null or page.button_for("log") != null or GameState.sticks_step("log", 7).ok:
+		return "The log needs a greeting."
+	GameState.sticks_state = GREETED.duplicate()
+	GameState.sticks_changed.emit()
+	var xp: int = GameState.skill_xp("uncertainty")
+	MinigameSettings.set_mode(MinigameSettings.Mode.RELAXED)
+	for day: int in [7, 8, 9, 20]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
+		await world._frames(3)
+		if page.button_for("log") == null or Text.new()._outside(page) != "":
+			return "No room to log on day %d. %s" % [day, Text.new()._outside(page)]
+		if page._count.text.contains("Yesterday") != (day == 9):
+			return "Wrong line on the page: " + page._count.text
+		page.button_for("log").grab_focus()
+		await _press(world, day == 8)
+		if day != 20:
+			var gauge: HoldTheReading = page.get_node_or_null("HoldTheReading")
+			if gauge == null or gauge.band() <= HoldTheReading.BASE_BAND or Text.new()._outside(gauge) != "":
+				return "Expected the relaxed gauge."
+			if day == 7:
+				GameClock.elapsed_days += 1.0
+				gauge.skip()
+				if GameState.sticks_state != GREETED or not page._message.text.contains("fresh"):
+					return "Yesterday's gauge wrote a line."
+				continue
+			if day == 8:
+				await _press(world, true)
+				if not gauge.is_held():
+					return "A did not lift the bracket."
+				gauge.advance(15.0)
+			else:
+				world._tree().root.push_input(world._press(KEY_ESCAPE))
+		await world._frames(3)
+		xp += 30
+		var again: Dictionary = GameState.sticks_step("log", day)
+		if again.ok or again.line != SticksCase.line("urn_again") or GameState.skill_xp("uncertainty") != xp:
+			return "Only the first reading should pay. %s" % again
+		if not page._count.text.contains("Today") or page.button_for("log") != null or GameState.sticks_state.step != 5:
+			return "Wendell lost the line or moved the story."
+		if day == 9:
+			MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+	return Text.new()._outside(page)
+
+
+func test_the_third_story_round_and_later_evenings() -> String:
+	return await Text.new()._at(1.25, func() -> String:
+		return await Beds.new()._in_the_house("beds", _doors))
+
+
+func _doors(world: World, scene: WalkAreaScene) -> String:
+	var book: Dictionary = Book.new()._book()
+	GameState.burrow_end_state = book
+	GameState.burrow_end_changed.emit()
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 20.0)
+	var ui: Doors = Doors.new()
+	var page: BurrowBookUI = await ui._open(world, scene, "bays")
+	if page == null:
+		return "The doors never opened."
+	var xp: int = GameState.skill_xp("husbandry")
+	for day: int in [7, 8, 9, 10, 11, 22]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 20.0)
+		await world._frames(3)
+		var seen: int = BurrowBook.at_home(KIND, 6, day)
+		if day > 9:
+			if day == 10:
+				page._buttons.more.grab_focus()
+				await _press(world, false)
+				page._buttons.write.grab_focus()
+				GameClock.elapsed_days += 1.0
+				await _press(world, true)
+				if page._choice != -1 or not page._message.text.contains("over") or book.has("doors_day"):
+					return "A count crossed into the next evening."
+				GameClock.elapsed_days -= 1.0
+				await world._frames(3)
+			var held: Dictionary = book.duplicate(true)
+			if GameState.burrow_round(KIND, day - 1, seen).ok or GameState.burrow_round(KIND, day, (seen + 1) % 7).ok or book != held:
+				return "A stale or wrong count wrote in the book."
+		page._buttons.more.grab_focus()
+		for i: int in seen + 1:
+			await _press(world, day % 2 == 0)
+		if page._buttons.write.disabled or page._choice != seen:
+			return "No pencil for day %d." % day
+		page._buttons.write.grab_focus()
+		await _press(world, day % 2 == 0)
+		if ui._fits(page) != "" or book.stage != ("walkout" if day < 9 else "counted"):
+			return "The count changed the story or did not fit on day %d. %s" % [day, ui._fits(page)]
+		if day > 9:
+			xp += 30
+			if book.day != 9 or book.rounds[KIND].size() != 3 or book.rounds[KIND].back().day != day:
+				return "The three rows or story date moved."
+			if not page._buttons.more.disabled or page._message.text != PlayerText.glue(BurrowCase.line("round/logged")):
+				return "The book must say it is done."
+			if GameState.burrow_round(KIND, day, seen).ok:
+				return "The same doors were accepted twice."
+		if GameState.skill_xp("husbandry") != xp:
+			return "Wrong XP for count on day %d." % day
+	return ""
+
+
+static func piece_for(seed_value: int, day: int, featured: bool = true) -> Dictionary:
+	var want: String = CurioCase.featured(seed_value, day)
+	for index: int in CurioCase.finds_per_day():
+		var piece: Dictionary = CurioCase.find(seed_value, day, index)
+		if (piece.kind == want) == featured:
+			return piece
+	return {}
+
+
+func test_bench_by_keys_and_pad() -> String:
+	var ui: Bench = Bench.new()
+	return await Text.new()._at(1.25, func() -> String:
+		return await ui._run(func() -> void:
+			GameState.hullabaloo_state = {"stage": "shelved", "clock_done": true}
+			var story: Dictionary = GameState.hullabaloo_state.duplicate(true)
+			var xp: int = GameState.skill_xp("calibration")
+			ConversationUI.open_for(ui._holder, Hullabaloo.BUNTING)
+			await ui._frames()
+			var talk: Node = ui._tree.get_first_node_in_group(ConversationUI.GROUP)
+			if talk == null:
+				ui._problems.append("Bunting did not answer.")
+				return
+			var callout: String = CurioCase.announcement(Bench.SEED, 7, true)
+			if not preload("res://tests/test_hullabaloo_people.gd").new()._conv_text(talk).contains(PlayerText.glue(callout)):
+				ui._problems.append("Bunting missed the featured box.")
+			talk.free()
+			ui._open()
+			if not ui._text().contains(CurioCase.announcement(Bench.SEED, 7)):
+				ui._problems.append("An empty bench needs the sign too.")
+			for day: int in [7, 8, 19]:
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 9.0)
+				GameState.shuttle_trips[GameState.local_player_id].ends_at = GameClock.elapsed_days + 0.5
+				var piece: Dictionary = piece_for(Bench.SEED, day)
+				var test_id: String = CurioCase.kind(piece.kind).test
+				GameState.curios = CurioCase.with_carried(GameState.curios, piece.curio, GameState.local_player_id)
+				ui._open()
+				ui._button(test_id).grab_focus()
+				ui._key(KEY_ENTER)
+				ui._type(ui._solve(piece).answer, piece.kind)
+				if day == 7:
+					var before: Dictionary = GameState.curios.duplicate(true)
+					GameClock.elapsed_days += 1.0
+					GameClock.guest_time_shown.emit()
+					ui._pad(JOY_BUTTON_A)
+					if GameState.curios != before or not ui._text().contains(CurioCase.line("fresh")):
+						ui._problems.append("The stale test was not returned.")
+					GameClock.elapsed_days -= 1.0
+					ui._open()
+					ui._press(test_id)
+					ui._type(ui._solve(piece).answer, piece.kind)
+				if day == 8:
+					ui._key(KEY_ENTER)
+				else:
+					ui._pad(JOY_BUTTON_A)
+				await ui._frames()
+				xp += 30
+				var again: Dictionary = GameState.test_curio(piece.curio, test_id, ui._solve(piece).answer)
+				if again.ok or GameState.skill_xp("calibration") != xp or not ui._text().contains(CurioCase.line("tested")):
+					ui._problems.append("Wrong pay or receipt on day %d. %s" % [day, ui._text()])
+				if GameState.hullabaloo_state != story:
+					ui._problems.append("The daily box changed Otto's story.")
+				await ui._check_fit(1.25, piece)))
+
+
+func test_other_kind_and_a_full_boast_card() -> String:
+	return preload("res://tests/test_curio_case.gd").new()._on_moon(func(farm: Farm) -> String:
+		var day: int = GameClock.get_day_index()
+		var xp: int = farm.skill_xp("calibration")
+		farm.boasts = {"total": 6, "day": day, "today": 6}
+		for match_kind: bool in [false, true]:
+			var piece: Dictionary = piece_for(farm.world_seed, day, match_kind)
+			if piece.is_empty() or farm.take_hullabaloo_find(piece.id, day) != "":
+				return "Need a real box of each kind."
+			var test_id: String = CurioCase.kind(piece.kind).test
+			var answer: float = CurioCase.solve(piece.kind, piece.readings, piece.claim).answer
+			if farm.test_curio(piece.curio, test_id, answer + 55.5).get("right", true) or farm.skill_xp("calibration") != xp:
+				return "A wrong answer paid."
+			var reply: Dictionary = farm.test_curio(piece.curio, test_id, answer)
+			if not reply.right or reply.boast != 0 or farm.boasts.total != 6:
+				return "The stamp or cap changed."
+			if farm.skill_xp("calibration") != xp + (30 if match_kind else 0):
+				return "Only the featured kind should pay, even after six Boasts."
+		# An older gadget can have a fresh test. It still gets its ordinary stamp.
+		for earlier: int in range(1, day):
+			for index: int in CurioCase.finds_per_day():
+				var next: Dictionary = CurioCase.find(farm.world_seed, earlier, index)
+				if next.kind != CurioCase.featured(farm.world_seed, day):
+					continue
+				farm.curios = CurioCase.with_carried(farm.curios, next.curio, farm.local_player_id)
+				var solved: Dictionary = CurioCase.solve(next.kind, next.readings, next.claim)
+				var stamped: Dictionary = farm.test_curio(next.curio, CurioCase.kind(next.kind).test, solved.answer)
+				if not stamped.right or not stamped.text.contains(CurioCase.line("already")) or farm.skill_xp("calibration") != xp + 30:
+					return "A second box of the same kind must still get its stamp, without XP."
+				return ""
+		return "Need another box of the same kind.")
+
+
+func test_a_year_of_possible_jobs() -> String:
+	var held: float = GameClock.elapsed_days
+	var why: String = _year()
+	GameClock.elapsed_days = held
+	return why
+
+
+func _year() -> String:
+	var rng := RandomNumberGenerator.new()
+	var kinds: Dictionary = {}
+	for day: int in range(1, 366):
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 20.0)
+		var count: int = 0
+		for door: int in range(1, 7):
+			count += int(not BurrowBook.is_closed(KIND, door, day))
+		if count != BurrowBook.at_home(KIND, 6, day) or SpiderHabits.part_now(KIND) == SpiderHabits.Part.DAY:
+			return "No count on day %d." % day
+		var piece: Dictionary = piece_for(706, day)
+		if piece.is_empty() or not CurioCase.announcement(706, day, true).ends_with("!"):
+			return "Bunting advertised a missing box on day %d." % day
+		kinds[piece.kind] = true
+		rng.seed = SticksCase.gauge_seed(706, day)
+		if rng.seed == SticksCase.gauge_seed(707, day) or rng.seed == SticksCase.gauge_seed(706, day - 1):
+			return "The gauge ignored the farm or day."
+		var phases: Array[float] = []
+		for wave: int in HoldTheReading.WAVE_HZ.size():
+			phases.append(rng.randf())
+		for tick: int in 121:
+			if absf(HoldTheReading.reading_at(tick * 0.1, tick / 120.0, phases)) > 1.0:
+				return "The gauge left the scale."
+	return "" if kinds.has_all(CurioCase.KINDS) else "The feature never changed."
+
+
+func test_old_single_combined_and_broken_days() -> String:
+	var bridge: Bridge = Bridge.new()
+	return bridge._first._with_farm(func(farm: Farm, walkers: Node) -> String:
+		var why: String = bridge._to(farm, walkers, "misfit")
+		if why != "":
+			return why
+		farm.burrow_end_state = Book.new()._counted()
+		farm.boasts = {"day": 0, "today": 1, "total": 1}
+		var clean: Dictionary = farm.farm_to_dict()
+		var keys: Dictionary = {"sticks_state": "logged_day", "burrow_end_state": "doors_day", "boasts": "featured_day"}
+		for mask: int in 16:
+			var save: Dictionary = clean.duplicate(true)
+			if not (mask & 8):
+				save.sticks_state.erase(BridgeCase.KEY)
+			var bit: int = 1
+			for field: String in keys:
+				if mask & bit:
+					save[field][keys[field]] = 0
+				bit *= 2
+			why = farm.farm_from_dict(bytes_to_var(var_to_bytes(save)))
+			for field: String in keys:
+				if why != "" or farm.get(field) != save[field]:
+					return "Lost %s on load %d. %s" % [field, mask, why]
+		for field: String in keys:
+			for bad: Variant in [false, -1, 1.0, null, "2", []]:
+				var broken: Dictionary = clean.duplicate(true)
+				broken[field][keys[field]] = bad
+				if farm.farm_from_dict(broken) == "":
+					return "Accepted %s in %s." % [bad, field]
+		return "")
+
+
+func test_one_group_is_enough_for_the_whole_farm() -> String:
+	return preload("res://tests/test_burrow_homes.gd").new()._with_farm(func(farm: Farm, _walkers: Node) -> String:
+		var book: Dictionary = Book.new()._counted()
+		book.homes[Book.OTHER] = {"count": 4, "day": 1, "walk": 2.5}
+		farm.burrow_end_state = book
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(21, 20.0)
+		var first: Dictionary = farm.burrow_round(Book.OTHER, 21, BurrowBook.at_home(Book.OTHER, 4, 21))
+		var held: Dictionary = book.duplicate(true)
+		var again: Dictionary = farm.burrow_round(KIND, 21, BurrowBook.at_home(KIND, 6, 21))
+		if not first.ok or again.ok or held != book or farm.skill_xp("husbandry") != 30:
+			return "Different bays paid or wrote twice. %s %s" % [first, again]
+		return "")
