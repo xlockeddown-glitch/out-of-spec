@@ -693,18 +693,6 @@ PACK3 = {
 }
 
 
-# Gemini Neon's feral colony animals (art loop, 2026-11-27/28): 0.1 m voxels, origin at the
-# footprint center on the ground, palettes as given (S is SHADOW). Built and turned like the
-# field props. They roam the farm's outskirts as wild groups (docs/design/farm_animals.md).
-ANIMALS = {
-    "dome_hen": {"R1": "#9C522B", "R2": "#5E2F1A", "C1": "#EAD9B7", "K1": "#B5353B",
-                 "B1": "#C9962E", "S": SHADOW},
-    "dome_goat": {"C1": "#D8DCE0", "C2": "#AEB6BE", "D1": "#555E68", "H1": "#A69276",
-                  "M3": "#2E3844", "B1": "#D9A13B", "S": SHADOW},
-    "dome_rabbit": {"C1": "#C9A472", "C2": "#9E7B4F", "B1": "#EDE4D0", "P1": "#C78A7C",
-                    "S": SHADOW},
-}
-
 # The wildlife survey's hanging field scale (Gemini on Ryan's phone, 2026-11-28): 0.1 m voxels,
 # hung from its top ring. N1 is the dial needle and T1 the calibration tag.
 HANGING_SCALE = {"M1": "#6E7681", "M2": "#484F58", "D1": "#EAE3D2", "N1": "#1D222B",
@@ -1269,7 +1257,6 @@ MODELS = [
     *[((lambda n=n: prop_sheet(f"tuber_stage_{n}", CROP_TUBER, "crop")), 0.1)
       for n in (0, 1, 2, 3, "wilted")],
     *[((lambda n=n: prop_sheet(n, *PACK3[n])), 0.1) for n in PACK3],
-    *[((lambda n=n: prop_sheet(n, ANIMALS[n], "spider")), 0.1) for n in ANIMALS],
     (lambda: prop_sheet("field_hanging_scale", HANGING_SCALE), 0.05),  # [PLACEHOLDER] size
     *[((lambda n=n: prop_sheet(n, CLUTTER[n])), 0.2) for n in CLUTTER],
     *[((lambda n=n: prop_sheet(n, LOGISTICS[n])), 0.1) for n in LOGISTICS],

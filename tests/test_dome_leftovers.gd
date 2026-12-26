@@ -351,11 +351,11 @@ func _painter_without(part: String) -> PackedScene:
 
 
 func test_a_painter_without_its_parts_is_the_older_one() -> String:
-	# The hen has a new model and an old one, and none of a robot's parts.
-	var problem: String = _with_painter("dome_hen", func(spot: Node3D, model: Node3D) -> String:
+	# The curlyhair has a new model and an old one, and none of a robot's parts.
+	var problem: String = _with_painter("curlyhair", func(spot: Node3D, model: Node3D) -> String:
 		if model == null or spot.get_child_count() != 1 or spot.get_child(0) != model:
 			return "Something else than one model is left."
-		if model.scene_file_path != "res://assets/voxels/dome_hen.glb":
+		if model.scene_file_path != "res://assets/voxels/curlyhair.glb":
 			return "%s stands in for it." % model.scene_file_path
 		return "")
 	if problem != "":

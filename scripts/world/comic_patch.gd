@@ -135,7 +135,12 @@ func _add_things() -> void:
 		figure.position = at[i]
 		figure.rotation.y = PI + 0.7
 		_stage.add_child(figure)
-	for row: Array in [["dome_goat", Vector3(-4.2, 0, 7.0), 0.09], ["boulder_a", Vector3(10.5, 0, 0.5), 0.12], ["cal_station", Vector3(4.5, STEP_UP_M, -11.0), 0.1]]:
+	var goat := WildAnimals.Paws.new("goat", 0.09)
+	goat.name = "Goat"
+	goat.position = Vector3(-4.2, 0, 7.0)
+	goat.rotation.y = 0.5
+	_stage.add_child(goat)
+	for row: Array in [["boulder_a", Vector3(10.5, 0, 0.5), 0.12], ["cal_station", Vector3(4.5, STEP_UP_M, -11.0), 0.1]]:
 		var slot := ModelSlot.new()
 		slot.name = "Model"
 		slot.model_path = "res://assets/voxels/%s.glb" % row[0]

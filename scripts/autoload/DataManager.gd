@@ -192,7 +192,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"zones": ["name", "band", "hazards", "finds", "hub_scene", "entrance"],
 	},
 	&"animals": {
-		"groups": ["group_size", "home_kind", "gift_id", "gift_count", "gift_price", "model_path"],
+		"groups": ["group_size", "home_kind", "gift_id", "gift_count", "gift_price", "model_scale"],
 	},
 	&"farm_stops": {
 		"": ["name", "position"],

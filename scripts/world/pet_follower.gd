@@ -2,6 +2,8 @@ class_name PetFollower
 extends Node3D
 ## A scene-local cosmetic companion. The host syncs only the active species.
 
+const Paws := preload("res://scripts/world/soft_paws.gd")
+
 # [PLACEHOLDER] Follow distance, snap distance, motion and bubble appearance.
 const FOLLOW_OFFSET := Vector3(0.55, 0.0, 0.95)
 const SNAP_DISTANCE := 7.0
@@ -70,7 +72,9 @@ static func model(id: String) -> Node3D:
 		return bought
 	var animal: StringName = row["source_animals"][0]
 	var wild := DataManager.get_record(&"animals", animal, "groups")
-	var model_path: String = row.get("model_path", wild.get("model_path", ""))
+	if not wild.is_empty():
+		return Paws.new(id, wild.model_scale)
+	var model_path: String = row.get("model_path", "")
 	var scene: PackedScene = null
 	if not model_path.is_empty() and ResourceLoader.exists(model_path):
 		scene = load(model_path) as PackedScene
@@ -79,7 +83,7 @@ static func model(id: String) -> Node3D:
 		visual = TarantulaRig.new()
 		visual.scale = Vector3.ONE * 1.4
 	else:
-		visual.scale = Vector3.ONE * float(row.get("model_scale", wild.get("model_scale", 0.1)))
+		visual.scale = Vector3.ONE * float(row.get("model_scale", 0.1))
 	if row.has("accent"):
 		var crystal := MeshInstance3D.new()
 		var gem := BoxMesh.new()
@@ -113,10 +117,28 @@ func follow(target: Node3D, area: WalkArea, delta: float) -> void:
 		if area.world_to_cell(at) != target_cell:
 			at = target.global_position + offset * 0.4
 		at.y = target.global_position.y
+	var paws := _visual as Paws
+	if paws != null and _placed and (GameClock.paused or GameClock.seconds_per_day <= 0 or not is_visible_in_tree()):
+		return
 	var previous := global_position
 	if not _placed or previous.distance_to(at) > SNAP_DISTANCE:
 		global_position = at
 		_placed = true
+		if paws != null:
+			paws.reset()
+			previous = at
+	elif paws != null:
+		var path := Vector2(at.x - previous.x, at.z - previous.z)
+		if path.length() > 0.012:
+			var yaw := atan2(-path.x, -path.y)
+			rotation.y = rotate_toward(rotation.y, yaw, delta * 15)
+			if absf(angle_difference(rotation.y, yaw)) < 0.0001:
+				var step := path.length() * (1.0 - exp(-FOLLOW_RATE * delta))
+				if paws.kind == "rabbit":
+					step = paws.chase(delta, path.length())
+				global_position = previous.lerp(at, step / path.length())
+		# Height follows even while the feet are still or turning.
+		global_position.y = lerpf(previous.y, at.y, 1.0 - exp(-FOLLOW_RATE * delta))
 	else:
 		global_position = previous.lerp(at, 1.0 - exp(-FOLLOW_RATE * delta))
 	if area == null:
@@ -126,7 +148,12 @@ func follow(target: Node3D, area: WalkArea, delta: float) -> void:
 	if moving:
 		rotation.y = atan2(-travel.x, -travel.y)
 	_phase = fmod(_phase + delta * (12.0 if moving else 3.0), TAU)
-	_visual.position.y = absf(sin(_phase)) * (0.09 if moving else 0.015) * _hop
+	if paws != null:
+		paws.advance(delta, travel.length())
+		if area == null:
+			paws.ground(global_position)
+	else:
+		_visual.position.y = absf(sin(_phase)) * (0.09 if moving else 0.015) * _hop
 	if _visual is TarantulaRig:
 		(_visual as TarantulaRig).pace = 1.0 if moving else 0.0
 	elif _visual is PetModel:
