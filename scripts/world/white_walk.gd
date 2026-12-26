@@ -65,6 +65,12 @@ static func lands(farm: Node, usual: Vector2i) -> Array[Vector2i]:
 	return [usual]
 
 
+## Points the walk scene here, at the newest light found, for someone coming in from the farm.
+static func come_in(farm: Node, rover_pose: Transform3D) -> void:
+	WalkAreaScene.begin(ID, rover_pose)
+	WalkAreaScene.arrive_cell = SideRooms.lands(SideRooms.other_end(SideRooms.door(DOOR), ""), farm).back()
+
+
 static func _problem(farm: Node, who: String) -> String:
 	if FarmCommands.guest:
 		return "host"

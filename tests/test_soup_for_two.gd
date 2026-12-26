@@ -63,7 +63,8 @@ func test_every_bias_a_save_can_have() -> String:
 		return "")
 
 func test_landings_follow_the_walk() -> String:
-	return Solo.new()._with(func(farm: Node, _who: String) -> String:
+	var held: Array = [WalkAreaScene.area_id, WalkAreaScene.arrive_cell, ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
+	var why: String = Solo.new()._with(func(farm: Node, _who: String) -> String:
 		var walk: WalkArea = WalkArea.get_area(WhiteWalk.ID)
 		var hut: Vector2i = WhiteWalk.ROUTE[3] + Vector2i.DOWN
 		for stage: String in [""] + Q.new().stages():
@@ -78,11 +79,20 @@ func test_landings_follow_the_walk() -> String:
 				want = [hut, hut]
 			if [from_farm, from_hut] != want or walk.is_solid(from_farm) or walk.is_solid(from_hut):
 				return "Landed at %s and %s in '%s'." % [from_farm, from_hut, stage]
+			WhiteWalk.come_in(farm, Transform3D.IDENTITY)
+			if WalkAreaScene.area_id != WhiteWalk.ID or WalkAreaScene.arrive_cell != from_farm:
+				return "Coming in from the farm forgets the light in " + stage
 			if leg >= 0:
 				var light: Vector2 = WhiteWalk.lantern(leg + 1)
 				if WhiteWalk.crosses_ridge(walk.cell_to_world(from_farm), Vector3(light.x, 0, light.y)):
 					return "Snow between the landing and the next light in " + stage
 		return "")
+	WalkAreaScene.area_id = held[0]
+	WalkAreaScene.arrive_cell = held[1]
+	ZoneDepth.arrive_at = held[2]
+	ZoneDepth.arrive_pending = held[3]
+	ZoneDepth.arrive_from = held[4]
+	return why
 
 func test_the_shut_door_says_why() -> String:
 	return Solo.new()._with(func(farm: Node, _who: String) -> String:
