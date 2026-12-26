@@ -24,6 +24,7 @@ func test_beds() -> String:
 		var cups := PackedVector3Array()
 		var petals := PackedVector3Array()
 		var greens: Dictionary = {}
+		var crowns := PackedVector3Array()
 		for state: int in 2:
 			var arrays: Array = shut if state == 0 else open
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -51,11 +52,29 @@ func test_beds() -> String:
 				elif leaf:
 					var spot := Vector2i(roundi(p.x), roundi(p.z))
 					greens[spot] = maxf(greens.get(spot, 0.0), p.y)
+					if _paint(c, Garden.LEAF):
+						crowns.append(p)
 		if sleeping < 20 or grown < 4 * sleeping:
 			return "The bed needs sleeping sprouts and a fuller second growth."
 		# Tall cups, flat flowers and low leafy heads.
 		if cups.is_empty() or petals.is_empty() or not greens.values().any(func(y: float) -> bool: return y > 0.9 and y < 1.21):
 			return "A bed lost a kind of plant."
+		for i: int in 9:
+			var mix: int = i + bed.position.x
+			var kind: int = mix % 4
+			if kind < 2:
+				continue
+			@warning_ignore("integer_division")
+			var row: int = i / 3
+			var head := Vector3(i % 3 - 1 + 0.08 * sin(i) + 0.1 * sin(mix), 1.41 - kind * 0.14 + 0.1 * cos(mix), row - 1 + 0.08 * cos(mix))
+			var crown := PackedVector3Array()
+			for p: Vector3 in crowns:
+				if absf(p.y - head.y) < 0.16 and Vector2(p.x - head.x, p.z - head.z).length() < 0.21:
+					crown.append(p)
+			# A bare stem with a few leaf tips is no head.
+			var width: float = 0.2 if kind == 2 else 0.34
+			if crown.size() < 14 or minf(_bounds(crown).size.x, _bounds(crown).size.z) < width:
+				return "A leafy plant lost its head."
 		if _bounds(cups).size.y < 0.36 or _bounds(petals).size.y > 0.35:
 			return "Tulips and potato flowers lost their different profiles."
 	return ""

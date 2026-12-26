@@ -40,7 +40,7 @@ func plank(size: Vector3, tint: Color, at: Vector3, turn: Vector3, bend: float, 
 		for line: PackedVector3Array in ([center, cap, row] if level < 0 else [row, cap, center]):
 			var corners := PackedVector3Array()
 			for i: int in line.size():
-				if i % 2 == 0 or line.size() == 12:
+				if line.size() == 12 or i % 5 % 2 == 0:
 					corners.append(line[i])
 			rows.append(corners)
 	_put(rows, pose(at, turn))
@@ -87,7 +87,7 @@ func drift(bay: int) -> void:
 	skin(rows, [ICE])
 
 
-func bed(at: Vector3, flowers: RoundKit, seed: int) -> void:
+func bed(at: Vector3, flowers: RoundKit, mix: int) -> void:
 	frame = pose(at)
 	flowers.frame = frame
 	plank(Vector3(3.88, 0.51, 3.88), P.STEEL, Vector3.UP * 0.17, Vector3.ZERO, 0.38, 0.09)
@@ -105,13 +105,13 @@ func bed(at: Vector3, flowers: RoundKit, seed: int) -> void:
 	for z: int in 13:
 		var row := PackedVector3Array()
 		for x: int in 11:
-			var y: float = 0.51 - 0.05 * cos(z * PI / 2) + 0.018 * sin(x * 4 + z + seed)
+			var y: float = 0.51 - 0.05 * cos(z * PI / 2) + 0.018 * sin(x * 4 + z + mix)
 			row.append(Vector3((x - 5) * 0.345, y, (z - 6) * 0.287))
 		field.append(row)
 	skin_from(field, [SOIL, LOAM, LOAM, SOIL], Vector3.DOWN)
 	for i: int in 14:
 		var frost: bool = i % 3 == 0
-		var p := Vector3(sin(i * 42 + seed) * 1.47, 0.535, 1.61 if frost else cos(i * 17) * 1.4)
+		var p := Vector3(sin(i * 42 + mix) * 1.47, 0.535, 1.61 if frost else cos(i * 17) * 1.4)
 		ball(Vector3(0.22 + i % 4 * 0.09, 0.17, 0.24), ICE if frost else SOIL,
 			p.rotated(Vector3.UP, i * PI / 2), Vector3.ZERO, 6)
 	for i: int in 9:
@@ -119,7 +119,7 @@ func bed(at: Vector3, flowers: RoundKit, seed: int) -> void:
 		if i in [1, 3, 8]:
 			for j: int in 3:
 				_leaf(self, 0.34, 0.18, LEAF if j == 1 else STEM, p, Vector3(0, i * 33 + j * 120, 38 + j * 14))
-		_plant(flowers, p, i + seed)
+		_plant(flowers, p, i + mix)
 	for i: int in 2:
 		var tag := Vector3(i * 1.86 - 0.93, 0.88, 1.47)
 		rod(tag - Vector3.UP * 0.4, tag, 0.035, P.WOOD)

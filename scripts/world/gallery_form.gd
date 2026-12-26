@@ -15,16 +15,16 @@ func join(root: Node3D) -> void:
 	solid.mesh = tool.commit()
 
 
-func cluster(at: Vector3, seed: int) -> void:
-	if seed % 5 in [1, 4]:
+func cluster(at: Vector3, mix: int) -> void:
+	if mix % 5 in [1, 4]:
 		return
-	var count: int = 2 + seed % 3
+	var count: int = 2 + mix % 3
 	for i: int in count:
-		var angle: float = i * TAU / count + seed * 1.7
+		var angle: float = i * TAU / count + mix * 1.7
 		var way := Vector3(cos(angle), 0, sin(angle))
-		var height: float = 1.27 + 0.32 * sin(seed * 4 + i) + (0.92 if i == 0 else 0.0)
+		var height: float = 1.27 + 0.32 * sin(mix * 4 + i) + (0.92 if i == 0 else 0.0)
 		var base := at + way * 0.28 - Vector3.UP * 0.62
-		var lean := way * (0.12 + 0.32 * absf(sin(seed + i)))
+		var lean := way * (0.12 + 0.32 * absf(sin(mix + i)))
 		crystal(base, Vector3.UP * height + lean, 0.33 if i == 0 else 0.24)
 
 
@@ -41,11 +41,11 @@ func crystal(base: Vector3, axis: Vector3, width: float) -> void:
 	skin(rows, [DEEP, DEEP, ICE, PALE], true, MATTE, false, false, false, true)
 
 
-func pit_edge(at: Vector3, side: Vector2i, seed: int) -> void:
+func pit_edge(at: Vector3, side: Vector2i, mix: int) -> void:
 	var out := Vector3(side.x, 0, side.y)
 	var across := out.cross(Vector3.UP)
 	for i: int in 6:
-		var wobble: float = sin(seed * 7 + i * 4)
+		var wobble: float = sin(mix * 7 + i * 4)
 		var foot := at + out * (0.79 + 0.024 * wobble) + across * (i - 2.5) * 0.32
 		crystal(foot - Vector3.UP * 0.23, Vector3(0, 0.55 + 0.12 * wobble, 0), 0.18)
 
