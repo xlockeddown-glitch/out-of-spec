@@ -88,7 +88,7 @@ func reply(answer: String) -> void:
 		message = "Set saved. Waiting for the slip."
 		_receipt()
 	else:
-		retry = answer in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]
+		retry = answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]
 		message = "No reply yet. Send it again." if retry else "The set wasn't saved. " + answer
 	queue_redraw()
 
@@ -168,7 +168,7 @@ func slot(i: int) -> Rect2:
 	return Rect2(24+(i-n)*213,690,204,58)
 
 func _input(event: InputEvent) -> void:
-	if is_queued_for_deletion():
+	if is_queued_for_deletion() or PlaytestNotes.is_typing():
 		return
 	var n: int = game.marks.size()
 	var step: int = 0
@@ -211,6 +211,11 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down"):
 		step = n if cursor < n else -cursor
 	else:
+		# Farm keys must not act behind the table. F11 still opens a playtest note.
+		var key := event as InputEventKey
+		if (key != null and key.pressed and key.physical_keycode != KEY_F11 and key.keycode != KEY_F11) \
+				or (event is InputEventJoypadButton and event.is_pressed()):
+			get_viewport().set_input_as_handled()
 		return
 	if step:
 		cursor = n if step == n else posmod(cursor + step,n+6)

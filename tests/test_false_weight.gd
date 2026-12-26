@@ -272,6 +272,38 @@ func test_controls_rollover_and_retry() -> String:
 	ui.reply("Too far.")
 	if ui.saved or not ui.message.contains("wasn't saved"):
 		errors.append("Refusal.")
+	for lost: String in [FarmCommands.WAITING_TEXT, FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
+		ui.retry = false
+		ui.reply(lost)
+		if not ui.retry or ui.saved or ui.message.contains("wasn't saved"):
+			errors.append("Read no answer as a refusal.")
+	ui.retry = false
+	# A note typed over the table keeps its own keys; the hub behind gets no other key.
+	var typed := InputEventKey.new()
+	typed.keycode = KEY_RIGHT
+	typed.physical_keycode = KEY_RIGHT
+	typed.pressed = true
+	var at: int = ui.cursor
+	PlaytestNotes._closing = true
+	ui._input(typed)
+	PlaytestNotes._closing = false
+	if ui.cursor != at:
+		errors.append("Typing a note moved the choice.")
+	typed.keycode = KEY_Z
+	typed.physical_keycode = KEY_Z
+	typed.pressed = false
+	tree.root.push_input(typed)
+	typed.pressed = true
+	typed.keycode = KEY_F11
+	typed.physical_keycode = KEY_F11
+	ui._input(typed)
+	if tree.root.is_input_handled():
+		errors.append("The table kept the note key.")
+	typed.keycode = KEY_Z
+	typed.physical_keycode = KEY_Z
+	ui._input(typed)
+	if not tree.root.is_input_handled():
+		errors.append("A key went through the table.")
 	# The host saved the first press, but its reply and patch have not arrived.
 	var remote: Callable = FarmCommands.remote
 	var host: Node = GameState.get_script().new()

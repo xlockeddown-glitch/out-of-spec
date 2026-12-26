@@ -519,7 +519,7 @@ func _open_table() -> void:
 		get_node("UI").add_child(FalseWeightUI.new())
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _near_table() and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and not QuestsUI.other_panel_open(get_tree()):
+	if not PlaytestNotes.is_typing() and _near_table() and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_open_table()
 	else:

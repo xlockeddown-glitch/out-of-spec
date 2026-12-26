@@ -23,11 +23,10 @@ func _ready() -> void:
 	_solid(stand, Vector3(-3.9,0.32,0))
 	for signpost: Label3D in [board, leaders]:
 		signpost.font_size = 60
-		signpost.pixel_size = 0.0068
 		signpost.rotation_degrees = PITCH
 		signpost.outline_size = 9
 		add_child(signpost)
-	board.text = "Prospectors’ sets come back\nwith one bad weight each.\nHelp us find it!"
+	board.text = "FIND THE\nFALSE WEIGHT"
 	GameState.false_weights_changed.connect(refresh)
 	GameState.loadouts_changed.connect(refresh)
 	refresh()
@@ -44,7 +43,8 @@ func _paint(kit: MoonKit, label: Label3D, center: Vector3, width: float) -> void
 	kit.rod(center * Vector3(1,0,1), center, 0.07, WOOD, 5)
 	kit.box(center, Vector3(width,1.86,0.16), TEAL, 0.08, 0, 0, PITCH)
 	label.position = center + label.basis.z * 0.095
-	label.pixel_size = 0.0068
+	# Two lines may stand taller than three.
+	label.pixel_size = 0.0068 if label.text.count("\n") > 1 else 0.0098
 	for line: String in label.text.split("\n"):
 		var font: Font = label.font if label.font else ThemeDB.fallback_font
 		label.pixel_size = minf(label.pixel_size, (width-0.18) / maxf(1, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x))
