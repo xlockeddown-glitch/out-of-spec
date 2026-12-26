@@ -1,5 +1,6 @@
 extends "res://tests/coop_farm.gd"
 
+const Paws := preload("res://scripts/world/soft_paws.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 
 
@@ -299,21 +300,12 @@ func test_closing_the_hatch_screen_ends_the_shift() -> String:
 
 # The dark eye voxels are on the face of all three meshes. Read the actual
 # vertices so a reversed import cannot agree with a hard-coded test axis.
-func _eyes(node: Node3D) -> Vector3:
-	for child: Node in node.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (child as MeshInstance3D).mesh
-		for i: int in mesh.get_surface_count():
-			var material := mesh.surface_get_material(i) as StandardMaterial3D
-			if material == null or material.resource_name != "303447":
-				continue
-			var vertices: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-			var bounds := AABB(vertices[0], Vector3.ZERO)
-			for vertex: Vector3 in vertices:
-				bounds = bounds.expand(vertex)
-			# The eye pair can sit half a voxel off center. The face is normal to its row.
-			var eyes: Vector3 = bounds.get_center()
-			return Vector3(0, 0, eyes.z).normalized()
-	return Vector3.ZERO
+func _eyes(node: Node3D, visual: Paws) -> Vector3:
+	var middle := Vector3.ZERO
+	for eye: MeshInstance3D in visual.eyes:
+		middle += node.to_local(eye.global_position) / visual.eyes.size()
+	# The face is normal to the row of its eyes.
+	return Vector3(0, 0, middle.z).normalized()
 
 
 func test_animals_walk_face_first_in_eight_directions() -> String:
@@ -347,7 +339,7 @@ func _walk_animal(wild: WildAnimals, id: String, one: int) -> String:
 	var group: Dictionary = wild._groups[id]
 	var entry: Dictionary = group.animals[one]
 	var node: Node3D = entry.node
-	var face: Vector3 = _eyes(node)
+	var face: Vector3 = _eyes(node, entry.visual)
 	if face == Vector3.ZERO:
 		return "Cannot locate the eyes of %s." % id
 	for i: int in 8:
@@ -355,7 +347,7 @@ func _walk_animal(wild: WildAnimals, id: String, one: int) -> String:
 		node.position = group.spot_pos
 		var start: Vector3 = node.position
 		entry.target = Vector2(start.x, start.z) + direction
-		node.rotation.y = atan2(direction.x, direction.y)
+		node.rotation.y = atan2(-direction.x, -direction.y)
 		var yaw: float = node.rotation.y
 		for frame: int in 150:
 			wild._process(DT)
