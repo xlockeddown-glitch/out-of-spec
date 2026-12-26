@@ -171,6 +171,7 @@ var _dig_pressed_msec: int = -OWN_DIG_MS
 var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
 var _forage: ForageView
+var _meetings: MeetingsView
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
 var _tractor_shown_step: int = -1
@@ -426,6 +427,9 @@ func _ready() -> void:
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
+	_meetings = MeetingsView.new()
+	_meetings.farm = self
+	$WorldView/WorldViewport/World.add_child(_meetings)
 	_forage = ForageView.new()
 	$WorldView/WorldViewport/World.add_child(_forage)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
@@ -952,6 +956,10 @@ func verb_target() -> Dictionary:
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
 		if not nearest.is_empty() and not (beside_first and beside.has("prop") and _away_m(beside) < _away_m(nearest)):
+			if nearest.has("forage") and _meetings != null:
+				var visit := _meetings.target()
+				if not visit.is_empty() and _nearer_to_me(visit.at, nearest.at):
+					return visit
 			return nearest
 		if not sale.is_empty():
 			return sale
@@ -964,7 +972,8 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		return beside if not beside.is_empty() else _ping_map_target()
+		var last := beside if not beside.is_empty() else _ping_map_target()
+		return _meetings.target() if last.is_empty() and _meetings != null else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
@@ -3176,6 +3185,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("meeting") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		var line := await _meetings.meet(verb_target())
+		if is_inside_tree() and line != "":
+			_hud.push_log(line)
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var message: String = await _forage.pick_up(verb_target())

@@ -183,3 +183,108 @@ func test_notebook_remembers_a_friend() -> String:
 			if not known[i].found or known[i].name != words.name or known[i].text != words.verb:
 				return "Forgot a friend's visit."
 		return "")
+
+
+const World: GDScript = preload("res://tests/test_claim_world.gd")
+
+
+func test_farm_camera_key_and_rover() -> String:
+	var world: World = World.new()
+	var saved: Dictionary = world._saved()
+	var paused := GameClock.paused
+	var still := GameSettings.reduced_effects()
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	GameState.animals_met = {}
+	GameSettings.set_reduced_effects(false)
+	var farm: Node = await world._open_farm()
+	farm._world_camera.follow_smoothing = 0.0
+	var result: String = await _visit(world, farm, farm._meetings)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameSettings.set_reduced_effects(still)
+	GameClock.paused = paused
+	return result
+
+
+func _visit(world: World, farm: Node, view: MeetingsView) -> String:
+	var draws := 1
+	var triangles := RoundKit.made("meeting_puff", view._puff).get_faces().size() / 3
+	for group: Dictionary in view.groups:
+		var batch: MultiMesh = group.node.multimesh
+		draws += batch.mesh.get_surface_count()
+		triangles += batch.mesh.get_faces().size() / 3 * batch.instance_count
+		if batch.instance_count != Meetings.KINDS[group.kind].count or group.node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			return "Missing animal or unexpected shadow."
+		if group.has("stone"):
+			draws += group.stone.mesh.get_surface_count()
+			triangles += group.stone.mesh.get_faces().size() / 3
+	print("  All meetings together cost %d draws and %d triangles." % [draws, triangles])
+	if draws > 16 or triangles > 30000:
+		return "Meetings exceeded their budget."
+	var lookout := ZoneDepth.find_in({"finds": view.groups}, "lookout_0")
+	var drive := _drive(farm, view, lookout)
+	if drive != "":
+		return drive
+	var hen := ZoneDepth.find_in({"finds": view.groups}, "chicks_0")
+	await world._stand(hen.at + Vector2.RIGHT)
+	await world._frames(5)
+	if not farm._verb_prompt.visible or not farm._verb_prompt.text.contains("Hen with three chicks  Count them"):
+		return "Wrong E label %s." % farm._verb_prompt.text
+	GameSettings.set_reduced_effects(true)
+	view._process(0.1)
+	var poses: Array = hen.poses.duplicate()
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 17)
+	await world._frames()
+	if poses.size() != 4 or poses != hen.poses:
+		return "Movement with reduced effects."
+	GameSettings.set_reduced_effects(false)
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames(3)
+	if not GameState.met_today(hen.id, HOST) or farm.verb_target().has("meeting") or not world._log(farm).back().contains("Three chicks. You count again. Still three."):
+		return "E did not leave one line and remove the prompt."
+	if not view.has_node("Puff"):
+		return "No puff for the walker."
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 20)
+	await world._frames()
+	if not hen.node.visible or hen.wait <= 0 or not view.get_viewport().get_camera_3d().is_position_in_frustum(ForageView._ground(hen.at)):
+		return "The chicks vanished in view at dusk."
+	await world._tree().create_timer(0.95).timeout
+	if view.has_node("Puff"):
+		return "The puff stayed up."
+	view._process(19.1)
+	view._process(0.2)
+	if hen.shown >= 1 or hen.shown <= 0:
+		return "No soft shrink after the wait."
+	await world._stand(hen.at + Vector2.RIGHT * 14)
+	if hen.node.visible:
+		return "Still here after dusk."
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	var feed: Vector3 = farm._animals._groups.dome_hen.spot_pos
+	GameState.marmalade_state = {"sheet": MarmaladeRun.sheet_for(400, 400, 0.02)}
+	var find: Dictionary = farm._forage.left.front()
+	for at: Vector2 in [find.at, Vector2(feed.x, feed.z), DoorGrease.spot()]:
+		lookout.at = at
+		view._last = Vector2.INF
+		await world._stand(at)
+		var old: Dictionary = farm.verb_target()
+		if view.target().is_empty() or not (old.has("forage") or old.has("door") or old.get("verb") == WildAnimals.VERB_FEED):
+			return "Lost an older prompt to %s." % old
+	return ""
+
+
+func _drive(farm: Node, view: MeetingsView, m: Dictionary) -> String:
+	var car: RoverController = farm._rover
+	var home: Vector2 = m.at
+	car.global_transform = Transform3D(Basis.IDENTITY, ForageView._ground(home + Vector2.DOWN * 3) + Vector3.UP * 0.4)
+	for step: int in 61:
+		view._process(0.016)
+		if not m.node.visible or m.poses.size() != 1 or farm.verb_target().has("meeting"):
+			return "No lookout or a meeting prompt in the seat."
+		var delta: Vector3 = m.poses[0].origin - car.global_position
+		if absf(delta.x) < 1.5 and absf(delta.z) < 1.9:
+			return "The rover overlapped the lookout."
+		if absf(car.global_position.z - (home.y + 3 - step * 0.1)) > 0.01:
+			return "The rover slowed down."
+		car.move_and_collide(Vector3.FORWARD * 0.1)
+	return ""
