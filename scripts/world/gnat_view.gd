@@ -8,6 +8,10 @@ const COLOURS: Array[Color] = [Color("#fcff78"), Color("#64ffcc"), Color("#ff98c
 const TIPS: Array[Vector3] = [Vector3(-1.18, 2.4, 0), Vector3(1.14, 2.7, 0),
 	Vector3(-0.81, 3.5, -0.3), Vector3(0.85, 3.8, -0.2), Vector3(0, 4.45, 0)]
 const RELEASE: int = -3
+# The words grow up from this point (2.2 m above it, then a lift). It is 3 m in front of the
+# shelf (toward the camera) and a little under ground, so the words fall on the trunk's foot
+# and not on the blossoms.
+const PROMPT_AT := Vector3(2.12, -1.5, 2.12)
 const CLOSED: String = "The night ended. The jar is back."
 signal line(text: String)
 var walkers: FarmWalkers
@@ -52,7 +56,8 @@ func _ready() -> void:
 		ZoomLabel.dress(label, CREAM)
 		label.add_to_group(ZoomLabel.GROUP)
 		tree.add_child(label)
-	sign.position.y = 5.45
+	# Above the top blossom (tip 4.45 + bloom), never over the boughs.
+	sign.position.y = 6.4
 	sign.text = "GLOW GNATS"
 	names.position = Vector3(2.7, 1.45, 0)
 	halo.mesh = RoundKit.made("gnat_halo", func(kit: RoundKit) -> void:
@@ -126,7 +131,11 @@ func refresh() -> void:
 	names.visible = stage == 5
 	if names.visible:
 		var leaders: Array = GameState.gnat_books.keys()
-		leaders.sort_custom(func(a: String, b: String) -> bool: return GameState.gnat_books[a].total > GameState.gnat_books[b].total)
+		# Ties go by id, so host and guests show the same names in the same order.
+		leaders.sort_custom(func(a: String, b: String) -> bool:
+			var x: int = GameState.gnat_books[a].total
+			var y: int = GameState.gnat_books[b].total
+			return a.naturalcasecmp_to(b) < 0 if x == y else x > y)
 		var board: PackedStringArray = []
 		for id: String in leaders.slice(0, 3):
 			board.append(Loadout.clean_name(CoopUI.player_name(id)))
@@ -141,7 +150,7 @@ func target() -> Dictionary:
 	if at.distance_to(Vector2(tree.position.x, tree.position.z)) <= G.SHELF:
 		var slot: int = RELEASE if pending or _held else (G.RETURN if has_jar else G.TAKE)
 		var verb: String = {RELEASE: "Let them go", G.TAKE: "Take a jar", G.RETURN: "Put the jar back"}[slot]
-		return {"gnat": slot, "verb": verb if day >= 0 else "They come out after dark.", "at": tree.position, "action": &"interact"}
+		return {"gnat": slot, "verb": verb if day >= 0 else "They come out after dark.", "at": tree.position + PROMPT_AT, "action": &"interact"}
 	if has_jar and not pending:
 		for i: int in spots.size():
 			if not ((_held | _paid) & (1 << i)) and at.distance_to(spots[i]) <= G.REACH:

@@ -74,6 +74,67 @@ func test_five_each_night() -> String:
 							return "Two gnats together."
 		return "")
 
+func _cover(farm: Node, home: Vector2, radius: float) -> void:
+	for x: int in range(-int(radius), int(radius) + 1):
+		for z: int in range(-int(radius), int(radius) + 1):
+			var at := home + Vector2(x, z)
+			if at.distance_to(home) <= radius:
+				var cell := Terrain.cell_at(at)
+				farm.plantings[Vector3i(cell.x, 0, cell.y)] = {}
+
+func test_spots_stay_near_the_tree() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: Node = guest.commands.state
+		var held: int = farm.world_seed
+		var problem: String = ""
+		for seed_id: int in [held, 1234, 424242, 99]:
+			farm.world_seed = seed_id
+			copy.world_seed = seed_id
+			var home: Vector2 = G.shelf(farm)
+			var sum: float = 0.0
+			var near: int = 0
+			for day: int in range(1, 13):
+				var places: Array[Vector2] = G.spots(farm, day)
+				if places.size() != 5 or places != G.spots(copy, day) or places != G.spots(farm, day):
+					problem = "Seed %d day %d: %s." % [seed_id, day, places]
+					break
+				var close: int = 0
+				for p: Vector2 in places:
+					sum += p.distance_to(home)
+					close += int(p.distance_to(home) <= 45.0)
+					if p.distance_to(home) > 100 or p.distance_to(home) < 6:
+						problem = "Seed %d day %d: %s is %.1f m from the tree." % [seed_id, day, p, p.distance_to(home)]
+					for other: Vector2 in places:
+						if p != other and p.distance_to(other) < 12:
+							problem = "Seed %d day %d: two gnats together." % [seed_id, day]
+				near += close
+				if problem != "":
+					break
+			if problem == "" and (sum / 60.0 > 62.0 or near < 10):
+				problem = "Seed %d: spots average %.1f m out, %d within %d m." % [seed_id, sum / 60.0, near, 45]
+			if problem == "" and (G.spots(farm, 1) == G.spots(farm, 2) or G.spots(farm, 1).is_empty()):
+				problem = "Days draw the same spots."
+			if problem != "":
+				break
+		farm.world_seed = held
+		return problem)
+
+func test_a_crowded_farm_widens_in_steps() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: Node = guest.commands.state
+		var home: Vector2 = G.shelf(farm)
+		var near: Array[Vector2] = G.spots(farm, 5)
+		for radius: float in [45.0, 75.0]:
+			_cover(farm, home, radius)
+			copy.plantings = farm.plantings.duplicate(true)
+			var places: Array[Vector2] = G.spots(farm, 5)
+			if places.size() != 5 or places != G.spots(copy, 5) or places == near:
+				return "Radius %d: %s." % [radius, places]
+			for p: Vector2 in places:
+				if p.distance_to(home) <= radius:
+					return "Radius %d: %s is %.1f m out." % [radius, p, p.distance_to(home)]
+		return "")
+
 func test_built_over_moves_on() -> String:
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
 		var before: Array[Vector2] = G.spots(farm, 7)
@@ -318,6 +379,30 @@ func _exercise(world: World, farm: Node, view: Node) -> String:
 	camera.global_position = camera._desired_position()
 	if not camera.is_position_in_frustum(view.sign.global_position) or not view.names.visible:
 		return "Hidden sign."
+	# Sign above the top bloom, words under the lowest one, sign still within 2.6 m of the tree.
+	var tree_at := Vector2(view.tree.position.x, view.tree.position.z)
+	var sign_at := Vector2(view.sign.global_position.x, view.sign.global_position.z)
+	var top: float = camera.unproject_position(view.tree.to_global(view.TIPS[4] + Vector3(0, 0.6, 0))).y
+	var low: float = camera.unproject_position(view.tree.to_global(view.TIPS[0] + Vector3(0, -0.4, 0))).y
+	if sign_at.distance_to(tree_at) >= 2.6 or view.sign.box_on(camera).end.y > top - 30.0:
+		return "Sign over the blossoms. %s %s" % [view.sign.box_on(camera), top]
+	var words: float = camera.unproject_position(view.target().at + Vector3(0, farm.VERB_HEIGHT_M, 0)).y - VerbPrompt.LIFT_PX
+	if words < low:
+		return "Prompt over the blossoms. %s %s" % [words, low]
+	var ids: Array[String] = ["gnat_b", "gnat_A", "gnat_c10", "gnat_c2", "gnat_zz"]
+	for order: Array[String] in [ids, ids.duplicate()]:
+		if order != ids:
+			order.reverse()
+		GameState.gnat_books.clear()
+		for id: String in order:
+			GameState.gnat_books[id] = {"total": 9 if id in ["gnat_c2", "gnat_c10"] else 5}
+		view.refresh()
+		var shown: Array[String] = []
+		for id: String in ["gnat_c2", "gnat_c10", "gnat_A"]:
+			shown.append(Loadout.clean_name(CoopUI.player_name(id)))
+		if view.names.text != "\n".join(shown):
+			return "Leaders differ with order %s: %s" % [order, view.names.text]
+	GameState.gnat_books.clear()
 	var faces: int = 0
 	var surfaces: int = 0
 	for mesh: ArrayMesh in [view.tree.mesh, view.jar_mesh(5), view.fly_mesh(3, true), view.halo.mesh]:

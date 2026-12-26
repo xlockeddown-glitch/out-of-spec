@@ -67,26 +67,51 @@ static func reachable(farm: Node, ground: FarmBorders.Taken) -> Dictionary[Vecto
 		_terrain = ground
 	return _walk
 
+# A night is about 270 s at 4 m/s, so the lights stay near the tree: first 45 m, then 60, 75, 100
+# and last the whole farm for a crowded one. Lights found nearer stay, the missing ones are drawn from the same rolls, so
+# host and guests always land on the same answer. Not cached: what it reads (plantings, stones,
+# structures, digging, drawn paths, ground) has no single change mark to key on.
+const RANGES: Array[float] = [45.0, 60.0, 75.0, 100.0, INF]
+
+static func _apart(picks: Array[Vector2], at: Vector2) -> bool:
+	for p: Vector2 in picks:
+		if p.distance_squared_to(at) < 144.0:
+			return false
+	return true
+
 static func spots(farm: Node, day: int) -> Array[Vector2]:
 	var ground := FarmBorders.open_ground(farm.world_seed)
 	var walk := reachable(farm, ground)
 	var layout := Forage.layout(farm.world_seed, day)
-	var picks: Array[Vector2] = []
 	var home: Vector2 = shelf(farm)
 	var roll: int = ZoneDepth.stream(farm.world_seed, "glow", 0, day)
 	const CELLS: int = 116 * 116
-	for slot: int in 5:
-		var start: int = ZoneDepth.draw(roll, slot, CELLS)
-		for attempt: int in CELLS:
-			var index: int = (start + attempt * 1931) % CELLS
-			var at := Vector2(index % 116 * 2 - 115, index / 116 * 2 - 115)
-			if Terrain.cell_at(at) not in walk or not Forage._free(at, ground, layout.finds, layout.homes):
-				continue
-			if farm.forage_covered(at) or DrawnPaths.on_drawn_path(at, 1) or at.distance_to(home) < 6:
-				continue
-			if picks.all(func(p: Vector2) -> bool: return p.distance_to(at) >= 12):
+	# 0 not looked at, 1 fine, 2 no. The ground checks do not depend on the other lights.
+	var seen := PackedByteArray()
+	seen.resize(CELLS)
+	var picks: Array[Vector2] = []
+	for limit: float in RANGES:
+		# Lights already found nearer stay; only the missing ones look farther out.
+		for slot: int in range(picks.size(), 5):
+			var start: int = ZoneDepth.draw(roll, slot, CELLS)
+			for attempt: int in CELLS:
+				var index: int = (start + attempt * 1931) % CELLS
+				var at := Vector2(index % 116 * 2 - 115, index / 116 * 2 - 115)
+				var away: float = at.distance_to(home)
+				if away < 6 or away > limit or seen[index] == 2 or not _apart(picks, at):
+					continue
+				if seen[index] == 0:
+					var fine: bool = Terrain.cell_at(at) in walk and Forage._free(at, ground, layout.finds, layout.homes) \
+						and not farm.forage_covered(at) and not DrawnPaths.on_drawn_path(at, 1)
+					seen[index] = 1 if fine else 2
+					if not fine:
+						continue
 				picks.append(at)
 				break
+			if picks.size() <= slot:
+				break
+		if picks.size() == 5:
+			break
 	return picks
 
 static func done(farm: Node, who: String, day: int) -> int:
