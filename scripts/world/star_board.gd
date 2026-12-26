@@ -3,7 +3,7 @@ extends MeshInstance3D
 ## The slate faces the farm camera. Its three feet sit in the same soil as the bench.
 
 const WOOD := Color("#bf7040")
-const HONEY := Color("#f0b76d")
+const HONEY := Color("#f0b76e")
 const SLATE := Color("#203552")
 const CHALK := [Color("#fff5cf"), Color("#aadfdf"), Color("#ffc49b")]
 

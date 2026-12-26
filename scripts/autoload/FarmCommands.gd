@@ -446,6 +446,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
+	if action == &"star_picture" and result != "":
+		return result  # A refused picture cannot advance a quest.
 	if setup or action in [&"overhaul_tractor", &"overhaul_robot"]:
 		return result
 	if action == &"burrow_last":

@@ -15,7 +15,8 @@ func test_camp_is_drawn_and_reachable() -> String:
 		var board: Vector2 = StarBoard.site(world_seed)
 		if not board.is_finite() or board.distance_to(at) > 6.2:
 			return "No board on seed %d" % world_seed
-		context.targets = {"bench": at}
+		context.targets.clear()
+		context.targets["bench"] = at
 		if not LayoutSweep.lane_result(world_seed, context).unreachable.is_empty() or Terrain.is_near_water(Terrain.cell_at(at)):
 			return "No way to the telescope on seed %d" % world_seed
 	return ""
@@ -210,3 +211,77 @@ func test_outlines_moves_and_chalk() -> String:
 	var triangles: int = slate.get_faces().size() / 3
 	print("Full slate: %d triangles" % triangles)
 	return "" if found.size() == 12 and slate.get_surface_count() == 1 and triangles <= 2500 and slate.get_faces().size() > StarBoard.drawing([]).get_faces().size() else "Missing or expensive chalk."
+
+
+func test_real_prompt_and_interruptions() -> String:
+	var world: RefCounted = preload("res://tests/test_claim_world.gd").new()
+	var saved: Dictionary = world._saved()
+	var was_paused: bool = GameClock.paused
+	var was_guest: bool = CoopWalkers._was_guest
+	GameClock.paused = true
+	GameState.set_world_seed(453)
+	var farm: Node = await world._open_farm()
+	var at: Vector2 = MapFillNear.telescope(GameState.world_seed)
+	await world._stand(at)
+	var errors: String = ""
+	var prop := Inspectable.new()
+	prop.prop_id = "crate"
+	farm._forage.add_child(prop)
+	prop.global_position = ClaimPatch.ground(at + Vector2.LEFT)
+	if farm.verb_target().get("prop") != prop:
+		errors += "prop "
+	prop.free()
+	var bram: Node3D = farm._npc_view.figure("bram")
+	bram.visible = true
+	bram.global_position = ClaimPatch.ground(at + Vector2.RIGHT)
+	if farm.verb_target().get("npc") != "bram":
+		errors += "person "
+	bram.visible = false
+	await world._park(farm, at + Vector2.UP * 2)
+	if farm.verb_target().get("action") != &"get_out_in":
+		errors += "rover "
+	await world._park(farm, Vector2.ZERO)
+	for why: String in ["day", "dust", "dawn", "storm", "moved", "load", "cancel", "disconnect"]:
+		GameClock.elapsed_days = Case._night(GameState, why == "dust", 12.0 if why == "day" else 22.0)
+		await world._stand(at)
+		if world._verb(farm) != "Look at the stars":
+			errors += "prompt %s %s %s " % [why, farm.verb_target(), CoopWalkers.out]
+			break
+		farm._unhandled_input(world._press(KEY_E))
+		await world._frames()
+		var screen: StarPicturesUI = farm.get_node_or_null("Eyepiece") as StarPicturesUI
+		if why in ["day", "dust"]:
+			if screen != null or StarPictures.sky(GameState) == "":
+				errors += why
+			continue
+		if screen == null:
+			errors += "missing screen "
+			break
+		if not CoopSession.lost.is_connected(screen.queue_free):
+			errors += "disconnect signal "
+		match why:
+			"dawn": GameClock.elapsed_days = Case._night(GameState, false, 4.51)
+			"storm": GameClock.elapsed_days = Case._night(GameState, true)
+			"moved": await world._stand(Vector2.ZERO)
+			"load": GameState.farm_loaded.emit()
+			"disconnect": FarmCommands.guest = true
+			"cancel":
+				var push := InputEventJoypadMotion.new()
+				push.axis = JOY_AXIS_LEFT_X
+				push.axis_value = 0.9
+				var expected: int = screen.game.moves[screen.cursor][1]
+				screen._input(push)
+				screen._input(push)
+				if screen.cursor != expected:
+					errors += "stick "
+				screen._input(world._press(KEY_ESCAPE))
+		await world._frames()
+		FarmCommands.guest = false
+		if is_instance_valid(screen) or RoverController.input_blocked:
+			errors += why
+			break
+	CoopWalkers._was_guest = was_guest
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = was_paused
+	return errors

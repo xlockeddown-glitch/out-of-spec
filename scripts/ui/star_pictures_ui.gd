@@ -1,0 +1,228 @@
+class_name StarPicturesUI
+extends CanvasLayer
+## The pencil stays here. Only a finished picture's id goes to the host.
+
+const GOLD := Color("#ffd589")
+const PAPER := Color("#fff0ca")
+const BLUE := Color("#233866")
+const NIGHT := Color("#101c42")
+var game: StarPictures
+var cursor: int
+var _sky := Control.new()
+var _title := ScopeTheme.label("", GOLD, 32)
+var _words := ScopeTheme.label("", PAPER, 25)
+var _next := ScopeTheme.button("Next picture", 24)
+var _close := ScopeTheme.button("Close", 24)
+var _day: int
+var _guest: bool
+var _blocked: bool
+var _focus: Control
+var _deck: Array[String]
+var _index: int
+var _centre: Vector2
+var _radius: float
+var _card: Rect2
+var _wrong: int = -1
+var _spark: float = 0
+var _fade: float = 0
+var _busy: bool
+var _pushed: Dictionary[int, int] = {}
+
+
+func _ready() -> void:
+	name = "Eyepiece"
+	layer = 90
+	_blocked = RoverController.input_blocked
+	RoverController.input_blocked = true
+	_focus = get_viewport().gui_get_focus_owner()
+	get_viewport().gui_release_focus()
+	_guest = FarmCommands.guest
+	_day = GameClock.get_day_index()
+	_deck = StarPictures.tonight(GameState.world_seed)
+	if _deck.is_empty():
+		queue_free()
+		return
+	for id: String in _deck:
+		if id not in StarPictures.done(GameState, GameState.local_player_id):
+			_index = _deck.find(id)
+			break
+	_sky.theme = ScopeTheme.theme()
+	_sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sky.add_to_group(QuestsUI.MODAL_GROUP)
+	add_child(_sky)
+	for item: Control in [_title, _words, _next, _close]:
+		_sky.add_child(item)
+		item.focus_mode = Control.FOCUS_NONE
+	for label: Label in [_title, _words]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sky.draw.connect(_draw)
+	_sky.gui_input.connect(_click)
+	_sky.resized.connect(_fit)
+	_next.pressed.connect(_advance)
+	_close.pressed.connect(queue_free)
+	GameState.farm_loaded.connect(queue_free)
+	CoopSession.lost.connect(queue_free)
+	CoopSync.stopped.connect(queue_free.unbind(1))
+	_fit()
+	_start()
+
+
+func _exit_tree() -> void:
+	RoverController.input_blocked = _blocked
+	if is_instance_valid(_focus) and _focus.is_visible_in_tree():
+		_focus.grab_focus()
+
+
+func _fit() -> void:
+	var extent: Vector2 = _sky.size
+	_radius = minf(extent.y * 0.445, extent.x * 0.29)
+	_centre = Vector2(extent.x * 0.32, extent.y * 0.5)
+	var h: float = minf(650, extent.y - 48)
+	_card = Rect2(extent.x * 0.645, (extent.y - h) / 2, extent.x * 0.33, h)
+	_title.position = _card.position + Vector2(12, 20)
+	_words.position = _card.position + Vector2(15, h * 0.58)
+	_title.size = Vector2(_card.size.x - 24, 48)
+	_words.size = Vector2(_card.size.x - 30, 100)
+	_next.position = _card.position + Vector2(14, h - 72)
+	_next.size = Vector2(_card.size.x * 0.55, 52)
+	_close.position = _card.position + Vector2(_card.size.x * 0.62, h - 72)
+	_close.size = Vector2(_card.size.x * 0.38 - 14, 52)
+	_sky.queue_redraw()
+
+
+func _start() -> void:
+	game = StarPictures.new(_deck[_index], GameState.world_seed, _day)
+	_title.text = "Picture %d of %d" % [_index + 1, _deck.size()]
+	_words.text = "Join the stars along the outline. Start anywhere."
+	_wrong = -1
+	_fade = 0
+	_next.hide()
+	cursor = game.stars.size() - 1
+	_sky.queue_redraw()
+
+
+func _advance() -> void:
+	if _next.visible and not _deck.is_empty():
+		_index = (_index + 1) % _deck.size()
+		_start()
+
+
+func _process(delta: float) -> void:
+	if _guest != FarmCommands.guest or GameClock.get_day_index() != _day or StarPictures.sky(GameState) != "" \
+			or not StarPictures.near(GameState, GameState.local_player_id):
+		queue_free()
+		return
+	if _spark > 0 or (_next.visible and _fade < 1):
+		_spark = maxf(0, _spark - delta * 2)
+		_fade = minf(1, _fade + delta * 1.6) if _next.visible else 0.0
+		_sky.queue_redraw()
+
+
+func _pick() -> void:
+	if _busy or is_queued_for_deletion():
+		return
+	if _next.visible:
+		_advance()
+		return
+	_wrong = -1
+	if not game.choose(cursor) and cursor not in game.chosen:
+		_wrong = cursor
+		_spark = 0 if GameSettings.reduced_effects() else 1
+		_words.text = "Try another star. Your lines are safe."
+	else:
+		_words.text = "%d of %d stars joined" % [game.chosen.size(), game.edges.size()]
+	_sky.queue_redraw()
+	if game.chosen.size() != game.edges.size():
+		return
+	_busy = true
+	var reply: String = ""
+	if game.row.id not in StarPictures.done(GameState, GameState.local_player_id):
+		reply = await FarmCommands.request(&"star_picture", [game.row.id])
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	_busy = false
+	_title.text = game.row.title
+	_words.text = game.row.line if reply == "" else reply
+	_fade = 1 if GameSettings.reduced_effects() else 0
+	_next.show()
+	_sky.queue_redraw()
+
+
+func _click(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not _next.visible:
+		for i: int in game.stars.size():
+			if event.position.distance_to(_centre + game.stars[i] * _radius / 10) < _radius * 0.098:
+				cursor = i
+				_pick()
+				return
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		return
+	get_viewport().set_input_as_handled()
+	if event is InputEventJoypadMotion:
+		var held: int = _pushed.get(event.axis, 0)
+		if absf(event.axis_value) < DialUI.STICK_REST:
+			_pushed[event.axis] = 0
+		if absf(event.axis_value) < DialUI.STICK_PUSH or held == signf(event.axis_value):
+			return
+		_pushed[event.axis] = int(signf(event.axis_value))
+	if event.is_action_pressed(&"ui_cancel"):
+		queue_free()
+	elif event.is_action_pressed(&"ui_accept"):
+		_pick()
+	else:
+		var actions: Array[StringName] = [&"ui_left", &"ui_right", &"ui_up", &"ui_down"]
+		for i: int in actions.size():
+			if event.is_action_pressed(actions[i]):
+				cursor = game.moves[cursor][i]
+				_sky.queue_redraw()
+				return
+
+
+func _star(at: Vector2, r: float, tint: Color) -> void:
+	_sky.draw_circle(at, r * 1.7, Color(tint, 0.09), true, -1, true)
+	_sky.draw_circle(at, r * 0.58, tint, true, -1, true)
+	for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+		_sky.draw_line(at - axis * r, at + axis * r, tint, r * 0.35, true)
+
+
+func _draw() -> void:
+	_sky.draw_rect(Rect2(Vector2.ZERO, _sky.size), Color("#0e142af7"))
+	for band: Array in [[1.045,BLUE],[1.027,GOLD],[1.013,NIGHT],[1.0,BLUE],[0.96,Color("#192c57")],[0.85,NIGHT]]:
+		_sky.draw_circle(_centre, _radius * band[0], band[1], true, -1, true)
+	_sky.draw_style_box(ScopeTheme.box(BLUE, GOLD, 3, 28), _card)
+	var scale: float = _radius / 10
+	var guide: Vector2 = _card.get_center() - Vector2.DOWN * _card.size.y * 0.17
+	var small: float = minf(_card.size.y * 0.023, _card.size.x * 0.045)
+	for edge: Vector2i in game.edges:
+		var a: Vector2 = game.stars[edge.x]
+		var b: Vector2 = game.stars[edge.y]
+		_sky.draw_line(guide + a * small, guide + b * small, PAPER, 3, true)
+		_star(guide + a * small, 7, GOLD)
+		if edge.x in game.chosen and edge.y in game.chosen:
+			_sky.draw_line(_centre + a * scale, _centre + b * scale, Color(GOLD, 0.16), 10, true)
+			_sky.draw_line(_centre + a * scale, _centre + b * scale, GOLD, 3, true)
+	if _fade > 0:
+		var outline := PackedVector2Array()
+		for i: int in game.edges.size():
+			outline.append(_centre + game.stars[i] * scale)
+		_sky.draw_colored_polygon(outline, Color(GOLD, _fade * 0.18))
+		for stroke: Array in game.row.ink:
+			var path := PackedVector2Array()
+			for p: Array in stroke:
+				path.append(_centre + Vector2(p[0], p[1]).rotated(game.turn) * scale)
+			_sky.draw_polyline(path, Color(PAPER, _fade), 4, true)
+	for i: int in game.stars.size():
+		var at: Vector2 = _centre + game.stars[i] * scale
+		var r: float = scale * (0.38 if i % 3 == 0 else (0.28 if i % 3 == 1 else 0.2))
+		_star(at, r, GOLD if i in game.chosen else PAPER)
+		if i in game.chosen:
+			_sky.draw_circle(at, scale * 0.51, GOLD, false, 3, true)
+		if i == cursor and not _next.visible:
+			_sky.draw_arc(at, scale * 0.83, 0, TAU, 36, PAPER, 3, true)
+		if i == _wrong:
+			for axis: Vector2 in [Vector2(1,1), Vector2(1,-1)]:
+				var ray: Vector2 = axis * scale * (0.37 + sin(_spark * PI) * 0.3)
+				_sky.draw_line(at - ray, at + ray, Color("#ffae94"), 4, true)

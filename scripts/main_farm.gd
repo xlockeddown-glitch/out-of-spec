@@ -1002,6 +1002,9 @@ func verb_target() -> Dictionary:
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
+		if last.is_empty() and find.is_empty() and StarPictures.near(GameState, GameState.local_player_id):
+			return {"at": ClaimPatch.ground(MapFillNear.telescope(GameState.world_seed)) + Vector3.UP,
+				"verb": "Look at the stars", "action": &"interact", "eyepiece": true}
 		return find if last.is_empty() and not find.is_empty() else last
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
@@ -3423,6 +3426,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot at a placed prop: the same as clicking it.
 		get_viewport().set_input_as_handled()
 		(verb_target()["prop"] as Inspectable).activate()
+	elif event.is_action_pressed(&"interact") and verb_target().has("eyepiece") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		var sky: String = StarPictures.sky(GameState)
+		if sky != "":
+			_hud.push_log(sky)
+		else:
+			add_child(StarPicturesUI.new())
 	elif CoopWalkers.away_from_own_rover():
 		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.
