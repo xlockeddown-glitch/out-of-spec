@@ -42,7 +42,10 @@ static func next_list(world_seed: int, found: Array[String]) -> String:
 
 static func lists_problem(found: Array) -> String:
 	var unseen: Array[StringName] = DataManager.get_ids(&"shopping_lists", "lists")
-	for id: String in found:
+	for entry: Variant in found:
+		if not entry is String:
+			return "'shopping_lists' holds a name that is not text."
+		var id: String = entry
 		if not unseen.has(StringName(id)):
 			return "'shopping_lists' holds an unknown or repeated list."
 		if id == "last_word" and unseen.size() != 1:

@@ -1873,8 +1873,6 @@ static func _action_count(farm: Node, counter: String, player_id: String) -> int
 	var start: String = counter.trim_suffix(ANY_SUFFIX)
 	var total: int = 0
 	for source: Variant in (farm.action_counts as Dictionary).get(player_id, {}):
-		if counter == "forage_*" and source in ["forage_list", "forage_star"]:
-			continue
 		if start != "" and str(source).begins_with(start):
 			total += farm.action_count(str(source), player_id)
 	return total

@@ -10,7 +10,14 @@ var _groups: Dictionary[String, MultiMesh] = {}
 var _last_at: Vector2 = Vector2.INF
 var _target: Dictionary = {}
 var _asking: bool = false
+var _waiting: bool = false
+var _stop_waiting: Callable = Callable()
 var _sound := AudioStreamPlayer.new()
+
+
+func _exit_tree() -> void:
+	if _stop_waiting.is_valid():
+		_stop_waiting.call()
 
 
 func _ready() -> void:
@@ -82,15 +89,39 @@ func pick_up(use: Dictionary) -> String:
 		return ""
 	_asking = true
 	var find: Dictionary = use.forage
+	var before: int = GameState.shopping_lists.size()
 	var answer: String = await FarmCommands.request(&"take_forage", [find.id, use.day])
 	_asking = false
 	if answer != "" or not is_inside_tree():
 		return answer
 	_sound.play()
 	if find.kind == "list":
-		list_found.emit()
+		if GameState.shopping_lists.size() > before:
+			list_found.emit()
+		else:
+			_wait_for_list(before)
 		return ""
 	return "Picked up %s." % TradeRules.good_name(Forage.good(find.kind))
+
+
+# A guest's farm copy may still be waiting for a full resync. Show the card once it holds the new list.
+func _wait_for_list(before: int) -> void:
+	if _waiting:
+		return
+	_waiting = true
+	var check := func() -> void:
+		if GameState.shopping_lists.size() <= before or not _waiting:
+			return
+		_stop_waiting.call()
+		list_found.emit()
+	_stop_waiting = func() -> void:
+		_waiting = false
+		if GameState.forage_changed.is_connected(check):
+			GameState.forage_changed.disconnect(check)
+		if GameState.farm_loaded.is_connected(check):
+			GameState.farm_loaded.disconnect(check)
+	GameState.forage_changed.connect(check)
+	GameState.farm_loaded.connect(check)
 
 
 func _make_group(shape: String) -> MultiMesh:

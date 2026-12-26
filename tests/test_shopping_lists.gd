@@ -94,8 +94,8 @@ func test_star_tin_and_the_general_ask() -> String:
 			_ground._stand(farm, _slot(farm, id).at)
 			if farm.take_forage(id, 3, HOST) != "":
 				return "Missing %s." % id
-		if QuestEngine._action_count(farm, "forage_*", HOST) != 1 or farm.walk_collectibles.get("nutrient_pack") != 1:
-			return "Only the tin should count."
+		if QuestEngine._action_count(farm, "forage_*", HOST) != 3 or farm.walk_collectibles.get("nutrient_pack") != 1:
+			return "Star, list and tin should all count."
 		farm.stone = StonePieces.MAX_STONE - 1
 		farm.walk_collectibles.nutrient_pack = WalkAreaState.COUNT_MAX
 		if DailyOffers.finds_lying(farm, "") != 4 or DailyOffers.finds_lying(farm, "pebble") != 1:
@@ -143,6 +143,37 @@ func test_read_and_close_by_keys_at_both_sizes() -> String:
 	return problem
 
 
+func test_card_waits_for_the_resynced_list() -> String:
+	var saved: Array[String] = GameState.shopping_lists.duplicate()
+	GameState.shopping_lists.clear()
+	var view := ForageView.new()
+	var shown: Array[int] = [0]
+	view.list_found.connect(func() -> void: shown[0] += 1)
+	view._wait_for_list(0)
+	GameState.forage_changed.emit()
+	GameState.farm_loaded.emit()
+	var early: int = shown[0]
+	GameState.shopping_lists.append("cat")
+	GameState.forage_changed.emit()
+	GameState.farm_loaded.emit()
+	var late: int = shown[0]
+	var left: int = GameState.forage_changed.get_connections().size() + GameState.farm_loaded.get_connections().size()
+	var gone := ForageView.new()
+	gone._wait_for_list(1)
+	gone._exit_tree()
+	var after: int = GameState.forage_changed.get_connections().size() + GameState.farm_loaded.get_connections().size()
+	GameState.shopping_lists.assign(saved)
+	view.free()
+	gone.free()
+	if early != 0 or late != 1:
+		return "Card opened before the list came, or not exactly once (%d, %d)." % [early, late]
+	return "" if after == left else "A leftover connection after leaving the farm."
+
+
+func test_a_number_in_the_book_is_a_problem_not_a_crash() -> String:
+	return "" if Forage.lists_problem([2]) != "" else "A number in the book was not reported."
+
+
 func _cards(world: World, root: Window, farm: Node) -> String:
 	for scale: float in [GameSettings.TEXT_SIZES.front(), GameSettings.TEXT_SIZES.back()]:
 		root.content_scale_factor = scale
@@ -160,6 +191,15 @@ func _cards(world: World, root: Window, farm: Node) -> String:
 		if cards.size() != 1 or not RoverController.input_blocked or GameState.shopping_lists.is_empty():
 			return "E did not open one card."
 		var card: SideCardUI = cards[0]
+		if card._shell.title.autowrap_mode == TextServer.AUTOWRAP_OFF or not root.size_changed.is_connected(card._fit):
+			return "The list card does not wrap its title or fit the window."
+		var tap := InputEventAction.new()
+		tap.action = &"ui_accept"
+		tap.pressed = true
+		root.push_input(tap)
+		await world._frames()
+		if not is_instance_valid(card) or card.is_queued_for_deletion():
+			return "A second tap closed the list card at once."
 		var row := DataManager.get_record(&"shopping_lists", GameState.shopping_lists.back(), "lists")
 		var body: Label = card._scroll.get_child(0).get_child(0)
 		if body.text != row.text or card._shell.title.text != row.title or card._shell.note.text != "List %d of 16" % GameState.shopping_lists.size():
