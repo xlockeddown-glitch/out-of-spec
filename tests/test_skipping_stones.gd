@@ -33,8 +33,17 @@ func test_sixty_open_banks() -> String:
 	return ""
 
 
-func _farm(check: Callable) -> String:
-	var farm: GameStateScript = GameStateScript.new()
+## Counts the quest looks FarmCommands asks for, with the offers flag of each.
+class CountingFarm extends GameStateScript:
+	var looks: Array[bool] = []
+
+	func update_quests(present: Array[String] = [], offers: bool = true, played: Dictionary = {}) -> void:
+		looks.append(offers)
+		super.update_quests(present, offers, played)
+
+
+func _farm(check: Callable, kind: GDScript = GameStateScript) -> String:
+	var farm: GameStateScript = kind.new()
 	farm.build_registry()
 	farm.set_world_seed(742)
 	farm.walkers_node = WalkersScript.new()
@@ -92,6 +101,24 @@ func test_one_throw() -> String:
 		if farm.skip_stone(0, 0, 0.6, ME) == "" or before != farm.farm_to_dict():
 			return "Replayed a spent slot."
 		return "")
+
+
+func test_throw_through_commands_looks_at_quests_without_offers() -> String:
+	return _farm(func(farm: CountingFarm) -> String:
+		var commands: Node = preload("res://scripts/autoload/FarmCommands.gd").new()
+		commands.state = farm
+		var result: String = _commanded(farm, commands)
+		commands.free()
+		return result, CountingFarm)
+
+
+func _commanded(farm: CountingFarm, commands: Node) -> String:
+	_stand(farm, EDGE)
+	if commands.execute(ME, &"skip_stone", [0, 0, 0.6]) is Dictionary or not farm.looks.is_empty():
+		return "A refused throw must not touch quests."
+	if _pocket(farm) != "" or commands.execute(ME, &"skip_stone", [0, 0, 0.6]) != "":
+		return "Commands refused a good throw."
+	return "" if farm.looks == [false] else "A thrown stone must look at quests once, with no new offers."
 
 
 func test_first_name() -> String:
