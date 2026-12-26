@@ -304,6 +304,11 @@ static func practice_hint(skip_hint: String, is_practice: bool, cancel_key: Stri
 	return PRACTICE_HINT % cancel_key if is_practice else skip_hint
 
 
+## A setup round's result: the score alone. The grade comes from the host.
+static func setup_result_text(score: int) -> String:
+	return "Score %d of %d." % [score, MAX_SCORE] if score >= 0 else ""
+
+
 static func practice_result(score: int, base_result: String, is_practice: bool) -> String:
 	if not is_practice:
 		return base_result

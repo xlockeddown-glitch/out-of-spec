@@ -17,8 +17,9 @@ var play_setup: Callable
 var stopped: Callable
 var _setup: Setup
 
-## Emitted, just before the view hides, only when the player closes it
-## (the CLOSE button or ui_cancel); not when it is hidden any other way.
+## Emitted, just before the view hides, when the player closes it (the CLOSE
+## button or ui_cancel) and when loading a book closes it; not when it is hidden
+## any other way.
 signal closed
 
 var _funds: Label
@@ -117,7 +118,8 @@ func _on_visibility_changed() -> void:
 
 
 func _on_robots_changed() -> void:
-	if is_instance_valid(_setup) and not GameState.robots.has(_setup.robot_id):
+	if is_instance_valid(_setup) and (not GameState.robots.has(_setup.robot_id) or (not _setup.busy and _setup.seen != _setup.snapshot())):
+		# Gone, or another player set or bought it: never under a running round.
 		_setup.queue_free()
 	if visible:
 		_refresh()
@@ -234,15 +236,15 @@ func _on_joints_pressed(id: String) -> void:
 	_setup = Setup.new()
 	_setup.robot_id = id
 	_setup.play = play_setup
-	_setup.tree_exited.connect(_setup_closed)
+	_setup.tree_exited.connect(_setup_closed.bind(id))
 	add_child(_setup)
 
 
-func _setup_closed() -> void:
+func _setup_closed(id: String) -> void:
 	_setup = null
 	_shell.panel.show()
 	if is_visible_in_tree():
-		_close_button.grab_focus()
+		_focus_row(id + " joints")
 
 
 func _add_cosmetic_rows(id: String) -> void:

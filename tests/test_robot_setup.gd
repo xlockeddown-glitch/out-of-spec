@@ -226,6 +226,130 @@ func test_torque_practice_watching_and_reveal() -> String:
 		return "")
 
 
+## Opens the joint card on a fresh commissioning robot, paid for a second try or not,
+## and starts the round. Practice is over unless `practice` is set.
+func _round(farm: Node, paid: bool, practice: bool) -> Page:
+	GameState.robots = {ID: _robot()}
+	GameState._sync_robot_sensors(GameState.robots)
+	GameState.credits = 5000
+	CoopWalkers.out.clear()
+	farm._rover.global_position = RoverAutopilot.stop_position("bram_bay")
+	farm._bram_bay.rover_inside = true
+	_park(GameState, HOST)
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	MinigameSettings._keep("practiced", [])
+	if not practice:
+		MinigameSettings.mark_practiced(MinigameScore.TORQUE_TO_SPEC)
+	if paid:
+		FarmCommands.execute(HOST, SETUP, [ID, 60])
+		FarmCommands.execute(HOST, BUY, [ID])
+		if GameState.robots[ID].get("overhaul") != "pending":
+			return null
+	var ui: RobotsUI = farm._robots_ui
+	ui.open()
+	(ui._find_row(ID + " joints") as Button).pressed.emit()
+	var page: Page = ui._setup
+	page.proceed.pressed.emit()
+	return page
+
+
+func test_setup_round_hint_tooltip_result_and_skip() -> String:
+	return await Spot.new()._on_the_farm(func(farm: Node, _stand: RobotStand) -> String:
+		for paid: bool in [false, true]:
+			var page: Page = _round(farm, paid, false)
+			if page == null:
+				return "Could not pay for the try."
+			var game: TorqueToSpec = page.game as TorqueToSpec
+			if game == null or not game.is_playing() or game.practice:
+				return "No real round."
+			var said: String = Page.PAID_SKIP if paid else Page.FIRST_SKIP
+			if not said in game._hint_label.text or game._skip_button.tooltip_text != said or "Bram" in game._hint_label.text + game._skip_button.tooltip_text:
+				return "Wrong skip words. " + game._hint_label.text
+			game._score = 98
+			game._begin(TorqueToSpec.Stage.RESULT)
+			if game._hint_label.text != "Score 98 of 100." or "XP" in game._hint_label.text or MinigameScore.RARE.to_upper() in game._hint_label.text.to_upper():
+				return "The result gave away the grade or the XP. " + game._hint_label.text
+			game._finish(MinigameScore.SKIPPED)
+			var grade: String = GameState.robot_grade(ID)
+			if paid and (grade != MinigameScore.unit_grade(60) or GameState.robots[ID].overhaul != "used"):
+				return "Esc on a paid try must keep the grade and use the try. " + grade
+			if not paid and grade != MinigameScore.STANDARD_GRADE:
+				return "Esc on a first setup must give Standard. " + grade
+			page.free()
+		return "")
+
+
+func test_setup_practice_text_and_wheel_service_unchanged() -> String:
+	var game: TorqueToSpec = load("res://ui/minigames/torque_to_spec.tscn").instantiate()
+	Engine.get_main_loop().root.add_child(game)
+	game.play(0.0, MinigameSettings.Mode.STANDARD, 5, "The rover's wheel nuts")
+	var problem: String = ""
+	if not "Bram do the nuts" in game._hint_label.text or not "Bram do the nuts" in game._skip_button.tooltip_text:
+		problem = "The wheel service lost its skip words."
+	game._score = 98
+	game._begin(TorqueToSpec.Stage.RESULT)
+	if problem == "" and game._hint_label.text != MinigameScore.service_text(98):
+		problem = "The wheel service result changed."
+	game.free()
+	return problem
+
+
+func test_leaving_the_bay_settles_nothing() -> String:
+	return await Spot.new()._on_the_farm(func(farm: Node, _stand: RobotStand) -> String:
+		for paid: bool in [false, true]:
+			for practice: bool in [true, false]:
+				var page: Page = _round(farm, paid, practice)
+				if page == null:
+					return "Could not pay for the try."
+				var game: TorqueToSpec = page.game as TorqueToSpec
+				if game == null or not game.is_playing() or game.practice != practice:
+					return "No round to leave."
+				farm._bram_bay.rover_inside = false
+				game._finish(100 if practice else 98)
+				if not page.is_queued_for_deletion() or GameState.robots[ID].has("first_grade") != paid:
+					return "Leaving settled or kept the card. paid=%s practice=%s" % [paid, practice]
+				if paid and GameState.robots[ID].overhaul != "pending":
+					return "Leaving spent the paid try."
+				page.free()
+		return "")
+
+
+func test_another_player_settles_while_the_card_is_open() -> String:
+	return await Spot.new()._on_the_farm(func(farm: Node, _stand: RobotStand) -> String:
+		var ui: RobotsUI = farm._robots_ui
+		for running: bool in [false, true]:
+			var page: Page
+			if running:
+				page = _round(farm, false, false)
+			else:
+				GameState.robots = {ID: _robot()}
+				GameState._sync_robot_sensors(GameState.robots)
+				farm._rover.global_position = RoverAutopilot.stop_position("bram_bay")
+				farm._bram_bay.rover_inside = true
+				_park(GameState, HOST)
+				ui.open()
+				(ui._find_row(ID + " joints") as Button).pressed.emit()
+				page = ui._setup
+			var answer: Variant = FarmCommands.execute(HOST, SETUP, [ID, 80])
+			if page.is_queued_for_deletion() != not running:
+				return "Wrong card after another player's setup. running=%s %s %s busy=%s" % [running, answer, GameState.robots[ID], page.busy]
+			page.free()
+		GameState.credits = 5000
+		GameState.robots = {ID: _robot()}
+		GameState._sync_robot_sensors(GameState.robots)
+		if not FarmCommands.execute(HOST, SETUP, [ID, 80]).get("ok", false):
+			return "The first setup was refused."
+		ui.open()
+		(ui._find_row(ID + " joints") as Button).pressed.emit()
+		var buying: Page = ui._setup
+		if FarmCommands.execute(HOST, BUY, [ID]) != "":
+			return "The overhaul was refused."
+		if not buying.is_queued_for_deletion():
+			return "A card that offered PAY stayed after another player paid."
+		buying.free()
+		return "")
+
+
 func test_load_and_removal_during_card_and_round() -> String:
 	var size: TextSize = TextSize.new()
 	return await size._on_a_farm(GameSettings.TEXT_SIZES.back(), func(holder: Node) -> String:
@@ -435,10 +559,12 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
 		var price: int = DriftingSensor.overhaul_cost()
 		var before: int = GameState.credits
+		var first: bool = true
 		for expected: String in ["SET THE JOINTS", "OVERHAUL", "SET THE JOINTS"]:
 			await size._frames()
 			var button: Button = ui._find_row(ID + " joints") as Button
-			if button == null or button.text != expected or button.has_focus() or button.size.y < button.get_combined_minimum_size().y or size._outside(ui) != "":
+			# A fresh card never lands on it; a card that just closed gives it back.
+			if button == null or button.text != expected or button.has_focus() == first or button.size.y < button.get_combined_minimum_size().y or size._outside(ui) != "":
 				return "Missing, clipped or unsafe " + expected
 			button.pressed.emit()
 			var page: Page = ui._setup
@@ -460,4 +586,5 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 				if not "Standard" in page.line.text or page.line.get_visible_line_count() != page.line.get_line_count() or size._outside(page) != "":
 					return "Wrong or clipped reveal. " + page.line.text
 			page.free()
+			first = false
 		return "" if ui._find_row(ID + " joints") == null else "Offered a third setup.")
