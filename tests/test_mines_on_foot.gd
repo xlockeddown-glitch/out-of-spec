@@ -420,3 +420,205 @@ func test_mouth_prompt_shows_the_key_that_enters() -> String:
 			return "The mouth's prompt is missing."
 		errand._stand(live, GameState.TUNNEL_PAD + Vector3(20.0, 0.0, 20.0))
 		return "" if live.verb_target().get("verb") != live.VERB_TUNNEL else "Offered far from the mouth.")
+
+
+## A guest's press whose reply is late: they hear it may have worked, the same press again waits for the
+## first answer, and a new press after that changes nothing more on the host.
+func _lost_reply(guest: Node, action: StringName, args: Array) -> String:
+	var tried: Array = _pressed_twice(guest, action, args)
+	if tried[0] != "":
+		return tried[0]
+	var after: String = var_to_str([farm.farm_to_dict(), farm.player_places, crew.borrowed])
+	var more: Array = _request(guest, action, args)
+	_until(func() -> bool: return not more.is_empty())
+	if var_to_str([farm.farm_to_dict(), farm.player_places, crew.borrowed]) != after:
+		return "%s was done twice" % action
+	if more.is_empty() or (more[0] is String and more[0] == "" and action != &"set_rover_lights"):
+		return "%s should be refused when it is done already. %s" % [action, more]
+	return ""
+
+
+## ["" or what went wrong].
+func _pressed_twice(guest: Node, action: StringName, args: Array) -> Array:
+	guest.answer_timeout_ms = -1
+	var first: Array = _request(guest, action, args)
+	guest.poll()
+	guest.answer_timeout_ms = 3000
+	var said: Variant = first[0] if not first.is_empty() else null
+	if (said.get("reason", "") if said is Dictionary else said) != FarmCommands.MAYBE_DONE_TEXT:
+		return ["%s must say it may have worked. %s" % [action, first]]
+	var again: Array = _request(guest, action, args)
+	_until(func() -> bool: return not again.is_empty())
+	var got: Variant = again[0] if not again.is_empty() else null
+	if (got.get("reason", "") if got is Dictionary else got) != "":
+		return ["%s: the first answer must do for both. %s" % [action, again]]
+	return [""]
+
+
+func test_lost_replies_in_the_hub_and_no_second_supplies() -> String:
+	_start(true)
+	var guest: Node = _guest(_sessions[0])
+	var id: String = guest.commands.state.local_player_id
+	farm.walk_tubes(HOST)
+	crew.stand(id, farm.TUNNEL_PAD)
+	var why: String = _lost_reply(guest, &"walk_tubes", [])
+	if why != "":
+		return _end(why)
+	farm.quest_state.beacon_run = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [HOST, id], "done": -1}
+	_stand(LavaHub.spot_position("spot_west"), id)
+	why = _lost_reply(guest, &"place_beacon", ["spot_west"])
+	if why != "":
+		return _end(why)
+	why = _lost_reply(guest, &"set_rover_lights", [true])
+	if why != "":
+		return _end(why)
+	crew.suit_lamps.clear()
+	farm.sentinel_out = true
+	farm.hygrometer.error = 0.0
+	_stand(farm.SENTINEL_AT + Vector3.RIGHT * 3.0, id)
+	why = _lost_reply(guest, &"catch_sentinel", [farm._species_number(farm.SENTINEL, "ideal_humidity_pct")])
+	if why != "":
+		return _end(why)
+	farm.camps_open.append(ZONE)
+	_stand(Camp.position(ZONE), id)
+	var credits: int = farm.credits
+	why = _pressed_twice(guest, &"buy_camp_supplies", [])[0]
+	if why != "" or farm.camp_supplies != 1 or farm.credits != credits - Camp.SUPPLY_COST_CREDITS:
+		return _end("A lost reply buys one box. %s, %d, %d" % [why, farm.camp_supplies, credits - farm.credits])
+	# The wait cut off (a farm load) after the press went out: the same, and never "press again".
+	var cut: Array = _request(guest, &"buy_camp_supplies")
+	guest.commands.cancel_wait()
+	_until(func() -> bool: return not cut.is_empty())
+	if cut != [FarmCommands.MAYBE_DONE_TEXT] or farm.camp_supplies != 2:
+		return _end("A cut wait must say the box may be bought. %s, %d" % [cut, farm.camp_supplies])
+	_stand(farm.TUNNEL_EXIT, id)
+	why = _lost_reply(guest, &"leave_zone", [])
+	return _end(why if why != "" or crew.is_out_on_farm(id) else "The guest is out on the farm")
+
+
+func test_lost_replies_below_the_hub() -> String:
+	_start(true)
+	var guest: Node = _guest(_sessions[0])
+	var id: String = guest.commands.state.local_player_id
+	farm.lab_xp = farm.xp_for_level(10)
+	farm.walk_tubes(HOST)
+	crew.stand(id, farm.TUNNEL_PAD)
+	farm.walk_tubes(id)
+	_stand(ZoneDepth.descent_position(), id)
+	var why: String = _lost_reply(guest, &"change_depth", [1])
+	if why != "" or farm.rover_depth != 1:
+		return _end("One hatch, one level. %s, %d" % [why, farm.rover_depth])
+	var layout: Dictionary = ZoneDepth.layout(0, ZONE, 1, 1)
+	var vent: Dictionary = ZoneHazards.vents_for(0, ZONE, 1, 1)[0]
+	var at: Vector3 = TunnelRock.at_in(layout.grid, vent.cell)
+	_stand(TunnelRock.at_in(layout.grid, layout.finds[0].cell), id)
+	why = _lost_reply(guest, &"take_find", [layout.finds[0].id, 1])
+	if why != "":
+		return _end(why)
+	_stand(TunnelRock.at_in(layout.grid, layout.finds[1].cell), id)
+	why = _lost_reply(guest, &"take_find_result", [layout.finds[1].id, 1])
+	if why != "":
+		return _end(why)
+	_stand(at + Vector3.RIGHT * 4.0, id)
+	why = _lost_reply(guest, &"take_find", [ZoneHazards.sample_id(1, vent.id), 1])
+	if why != "":
+		return _end(why)
+	while not ZoneHazards.is_hot(vent, GameClock.elapsed_days):
+		GameClock.elapsed_days += 1.0 / 1440.0
+	_stand(at, id)
+	why = _lost_reply(guest, &"enter_vent", [vent.id, 1])
+	if why != "":
+		return _end(why)
+	farm._move_rover_to(3, ZoneDepth.start_transform(), HOST)
+	_stand(ZoneDepth.lift_position(3), id)
+	why = _lost_reply(guest, &"repair_lift", [])
+	if why == "":
+		why = _lost_reply(guest, &"use_lift", [0])
+	if why != "" or farm.rover_depth != 0:
+		return _end("The lift goes up once. %s, %d" % [why, farm.rover_depth])
+	farm._move_rover_to(4, ZoneDepth.start_transform(), HOST)
+	layout = ZoneDepth.layout(0, ZONE, 4, 1)
+	_stand(TunnelRock.at_in(layout.grid, layout.fall.beside), id)
+	why = _lost_reply(guest, &"clear_loose_basalt", [1])
+	if why != "":
+		return _end(why)
+	farm.lab_gates_kept.append(VentSpider.GATE)
+	farm.owned_standards[farm.get_sensor(farm.THERMOMETER_ID).calibrated_by] = 0
+	farm.get_sensor(farm.THERMOMETER_ID).error = 0.0
+	while farm.vent_spider_vent().is_empty():
+		GameClock.elapsed_days += 1.0
+	while farm.vent_spider_minutes() == 0:
+		GameClock.elapsed_days += 1.0 / 1440.0
+	farm._move_rover_to(VentSpider.DEPTH, ZoneDepth.start_transform(), HOST)
+	_stand(farm.vent_spider_vent().at + Vector3.RIGHT * 4.0, id)
+	return _end(_lost_reply(guest, &"catch_vent_spider", [farm._species_number(VentSpider.SPECIES, "ideal_temp_c")]))
+
+
+func _lend(who: String) -> String:
+	crew.stand(who, farm.parked_rover_transform(farm.ROVER).origin + Vector3.LEFT)
+	return commands.execute(who, &"borrow_tractor", [farm.ROVER])
+
+
+func test_owner_comes_back_while_a_friend_drives() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	if _lend(FRIEND) != "":
+		return _end("A friend can borrow it")
+	_stand(farm.TUNNEL_EXIT)
+	if commands.execute(HOST, &"leave_zone", []) != "" or farm.trip_on_foot or not crew.is_out_on_farm(HOST):
+		return _end("The owner walks out")
+	var parked: Vector3 = farm.parked_rover_transform(farm.ROVER).origin
+	crew.stand(HOST, parked + Vector3.LEFT)
+	if crew.get_in(HOST) == "" or farm.can_drive_rover(HOST, farm.ROVER) or not farm.can_drive_rover(FRIEND, farm.ROVER):
+		return _end("One driver at a time")
+	if crew.get_out(FRIEND, parked.x + 2.0, parked.z) != "" or crew.borrowed.has(FRIEND):
+		return _end("Getting out gives it back")
+	var why: String = crew.get_in(HOST)
+	return _end("" if why == "" and farm.can_drive_rover(HOST, farm.ROVER) and not farm.can_drive_rover(FRIEND, farm.ROVER) else "The owner drives again. " + why)
+
+
+func test_borrower_who_disconnects_gives_the_tractor_back() -> String:
+	_start(true)
+	var guest: Node = _guest(_sessions[0])
+	var id: String = guest.commands.state.local_player_id
+	farm.walk_tubes(HOST)
+	crew.stand(id, farm.parked_rover_transform(farm.ROVER).origin + Vector3.LEFT)
+	var why: String = _lost_reply(guest, &"borrow_tractor", [farm.ROVER])
+	if why != "" or crew.borrowed != {id: farm.ROVER}:
+		return _end("The guest has the tractor once. " + why)
+	guest.leave()
+	_until(func() -> bool: return _got(_sessions[0], "player_left", id))
+	if not crew.borrowed.is_empty():
+		return _end("A gone friend drives nothing")
+	_stand(farm.TUNNEL_EXIT)
+	commands.execute(HOST, &"leave_zone", [])
+	crew.stand(HOST, farm.parked_rover_transform(farm.ROVER).origin + Vector3.LEFT)
+	why = crew.get_in(HOST)
+	return _end("" if why == "" and farm.can_drive_rover(HOST, farm.ROVER) else "The owner drives again. " + why)
+
+
+func test_farm_load_ends_the_loan() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	if _lend(FRIEND) != "":
+		return _end("A friend can borrow it")
+	var why: String = farm.farm_from_dict(farm.farm_to_dict())
+	if why != "" or not crew.borrowed.is_empty() or farm.can_drive_rover(FRIEND, farm.ROVER):
+		return _end("A load ends the loan. " + why)
+	_stand(farm.TUNNEL_START.origin)
+	why = _lend(FRIEND)
+	return _end("" if why == "" else "It can be lent again. " + why)
+
+
+func test_bad_books_and_a_walker_nowhere_are_refused() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	for bad: Variant in ["50", null, [], 50.0, -1]:
+		var book: Dictionary = farm.farm_to_dict()
+		book["_ore_at_entry"] = bad
+		if farm.farm_dict_problem(book) == "":
+			return _end("Ore at entry %s must be refused" % [bad])
+	var nowhere: Vector3 = Vector3.INF
+	if Camp.near(ZONE, nowhere, 0.0) or LavaCrawl.near_hub_hatch(nowhere) or ZoneDepth.near_ascent(nowhere) or ZoneDepth.near_descent(nowhere) or ZoneDepth.near_lift(nowhere, 3):
+		return _end("Nobody nowhere is near anything")
+	return _end()

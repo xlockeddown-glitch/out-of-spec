@@ -221,7 +221,8 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	elif _waiting_id == my_id:
 		_waiting = false
 	elif action in CoopWalkers.TUBE_ACTIONS or action in [&"walk_tubes", &"borrow_tractor"]:
-		return refusal(action, ZonePresence.NO_ANSWER)
+		# The wait was cut off after the press went out: the host may have done it, and paid for it.
+		return refusal(action, MAYBE_DONE_TEXT)
 	# A tank dip returns both readings on success and plain text on refusal.
 	var valid: bool = typeof(answer) == _method(action)["return"]["type"]
 	if action == &"dip_fuel_tank":
