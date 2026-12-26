@@ -165,6 +165,12 @@
     }
   },
   "friend_at": 20,
+  "after": [
+    {"quest": "twelve_hundred_tall", "lines": [
+      "OUR TOWER HAS A UNIT! You found it! We had it all along! We kept it under the shadow!",
+      "RIDE THE ZIP LINE! Admire the sign you fixed! Admire it on the way up!"
+    ]}
+  ],
   "memory_lines": {
     "gift_liked": "I've told everyone about your present! TWICE! They've started leaving when I come in!",
     "gift_disliked": "I think about that present! I think about it with my WHOLE heart, and a glass of water!",

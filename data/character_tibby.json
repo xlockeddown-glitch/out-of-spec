@@ -129,6 +129,16 @@
     }
   },
   "friend_at": 20,
+  "after": [
+    {"quest": "a_small_cloud", "lines": [
+      "I opened the oven to check on the cloud. It yawned. I did too. Is that a result?",
+      "I put your oven reading on a card. It goes in before the clouds do."
+    ]},
+    {"quest": "the_tray_that_stood_still", "lines": [
+      "You slowed the tray down and I caught a scone! With a plate! On the table!",
+      "I marked a spoke so I can see it go around. There's time to wash the cup before it comes back."
+    ]}
+  ],
   "memory_lines": {
     "gift_liked": "I had your present for lunch. I even sat down for it.",
     "gift_disliked": "I meant to thank you again for thinking of me when you picked that.",

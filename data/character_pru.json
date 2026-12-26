@@ -10,16 +10,31 @@
       "label": "Anxious", "icon": "?", "reason": "The left margin moved overnight.",
       "price_scale": 1.0,
       "lines": [
+        "I put the page number in the corner. Now I'm afraid people will lick a thumb and turn the town.",
+        "The fold goes right through the bakery. Could you check that it opens out flat?",
+        "I left a nice wide margin around the planet. I thought it was a picture.",
         "I only meant to make the first page pretty. Then the printer was the planet.",
         "I measure the gap between the T and the a every morning. Just in case."
       ],
-      "friend_lines": ["Sit here by the window. I've left room for your elbows."]
+      "friend_lines": [
+        "Would you mind holding this edge? I can let go of the whole planet if you hold that edge.",
+        "I can always tell which proof you read. You turn the page by the blank bit.",
+        "Sit here by the window. I've left room for your elbows."
+      ]
     },
     "pleased": {
       "label": "Pleased", "icon": "*", "reason": "Somebody saved me a place.",
       "price_scale": 1.0,
-      "lines": ["See the space between the two words? That's my best work."],
-      "friend_lines": ["I can tell you this. I put us both in the picture on the back."]
+      "lines": [
+        "I tucked the tail of the y under the next word. Look how much lawn we got back.",
+        "The fold misses every window. You can close the brochure and nobody gets pinched.",
+        "See the space between the two words? That's my best work."
+      ],
+      "friend_lines": [
+        "I practiced on your name. It's lovely to set. The letters make room for each other.",
+        "Look, our page numbers face out. You can find us even with the book nearly shut.",
+        "I can tell you this. I put us both in the picture on the back."
+      ]
     }
   },
   "daily": [],
@@ -55,6 +70,20 @@
       "disliked":"A little tricky to place. Thank you for thinking of me."}
   },
   "friend_at": 20,
+  "after": [
+    {"quest": "label_the_knob", "lines": [
+      "I still start counting from the stop. Then I see your labels and I can breathe again.",
+      "I was afraid the numbers would spoil the dial. Now I want to put my name on it."
+    ]},
+    {"quest": "the_goat_ate_the_small_print", "stage": "home", "lines": [
+      "I saw Asterisk come home behind your board. I've never had a reader follow the type that far.",
+      "I put a little goat in the margin where you turned her around."
+    ]},
+    {"quest": "the_goat_ate_the_small_print", "lines": [
+      "You got the moon back under the cheese. I was up to my elbows in scraps of sky.",
+      "All the little stars have words to go with them again. I hate leaving a star all by itself."
+    ]}
+  ],
   "memory_lines": {
     "gift_liked":"I drew your present in the margin so I could keep it.",
     "gift_disliked":"I found a place for your present after all.",
