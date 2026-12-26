@@ -20,6 +20,39 @@ const KINDS: Dictionary[String, Dictionary] = {
 }
 
 
+const LIST_COUNT: int = 16
+const FRIDGE: String = "decor_fridge_door"
+
+
+static func available(kind: String, found: Array[String]) -> bool:
+	return kind != "list" or found.size() < LIST_COUNT
+
+
+## Rank the papers once per pickup. Skipping a day never changes their order.
+static func next_list(world_seed: int, found: Array[String]) -> String:
+	var first: String = "last_word"
+	var best: int = 0x100000000
+	for id: StringName in DataManager.get_ids(&"shopping_lists", "lists"):
+		if id == &"last_word" or String(id) in found:
+			continue
+		var rank: int = ZoneDepth.stream(world_seed, "list_" + String(id), 0, 0)
+		if rank < best:
+			first = String(id)
+			best = rank
+	return first
+
+
+static func lists_problem(found: Array) -> String:
+	var unseen: Array[StringName] = DataManager.get_ids(&"shopping_lists", "lists")
+	for id: String in found:
+		if not unseen.has(StringName(id)):
+			return "'shopping_lists' holds an unknown or repeated list."
+		if id == "last_word" and unseen.size() != 1:
+			return "'shopping_lists' has the last list too soon."
+		unseen.erase(StringName(id))
+	return ""
+
+
 static func good(kind: String) -> String:
 	var item: String = KINDS[kind].item
 	return item if item in ["", "stone", "crystal_ore"] else FabRules.COLLECTIBLE_INPUT + item

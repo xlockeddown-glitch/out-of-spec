@@ -75,7 +75,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
-				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm))]
+				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -248,6 +248,13 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 		if farm.owned_pets(str(player)).has(id):
 			return true
 	return false
+
+
+static func _lists(farm: Node) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for paper: Dictionary in DataManager.get_records(&"shopping_lists", "lists"):
+		rows.append(_row(paper.id, paper.id in farm.shopping_lists, paper.title, paper.text, "The wind has it. Look around the farm."))
+	return rows
 
 
 static func _logs(farm: Node) -> Array[Dictionary]:

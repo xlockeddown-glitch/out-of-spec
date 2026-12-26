@@ -431,6 +431,7 @@ func _ready() -> void:
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)
 	_forage = ForageView.new()
+	_forage.list_found.connect(SideCardUI.open_list.bind(self))
 	$WorldView/WorldViewport/World.add_child(_forage)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)
 	var stone_view := StonePiecesView.new()

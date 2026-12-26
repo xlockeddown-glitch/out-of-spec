@@ -38,7 +38,7 @@ const TAB_COLOURS: Array[Color] = [
 ## The sticker beside each section's lines.
 const STICKERS: Dictionary[StringName, Array] = {
 	Notebook.FISH: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
-	Notebook.ANIMALS: [&"paw", &"heart"], Notebook.COLONY: [&"log", &"weight", &"house"], Notebook.STORY: [&"frame"],
+	Notebook.ANIMALS: [&"paw", &"heart"], Notebook.COLONY: [&"log", &"weight", &"house", &"log"], Notebook.STORY: [&"frame"],
 	Notebook.BLOCKS: [&"block"],
 }
 const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 22.0, NotebookPaper.LINE - 4.0)
@@ -156,7 +156,7 @@ func _ready() -> void:
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
 			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
-			GameState.burrow_end_changed]:
+			GameState.burrow_end_changed, GameState.forage_changed]:
 		changed.connect(_on_changed)
 	# Both carry an argument this page does not read.
 	GameState.walk_areas_changed.connect(_on_changed.unbind(1))

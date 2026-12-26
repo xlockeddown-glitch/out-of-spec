@@ -3,6 +3,7 @@ extends CanvasLayer
 ## describe(row) returns {title, lines, readings: [{name, value, unit}]}.
 ## Add unit for a number or choices: {argument: caption} and action (default side_choose).
 
+var _paper: Dictionary = {}
 var quest: String
 var describe: Callable
 var _shell: FieldPanel
@@ -78,6 +79,15 @@ func _loaded() -> void:
 		if is_instance_valid(_number):
 			_number.clear()
 
+## The host sends the farm before answering the finder's request.
+static func open_list(parent: Node) -> void:
+	if GameState.shopping_lists.is_empty() or QuestsUI.other_panel_open(parent.get_tree()):
+		return
+	var page := SideCardUI.new()
+	page._paper = DataManager.get_record(&"shopping_lists", GameState.shopping_lists.back(), "lists")
+	parent.add_child(page)
+
+
 static func open_for(parent: Node, id: String, make_card: Callable) -> void:
 	if QuestsUI.other_panel_open(parent.get_tree()):
 		return
@@ -95,6 +105,23 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
+	if not _paper.is_empty():
+		_shell = FieldPanel.build(host, _paper.title, 620.0, true)
+		_shell.note.text = "List %d of %d" % [GameState.shopping_lists.size(), Forage.LIST_COUNT]
+		_shell.body.add_child(_scroll)
+		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_scroll.custom_minimum_size.y = 172.0
+		var paper := PanelContainer.new()
+		paper.theme_type_variation = ScopeTheme.PHONE_CARD
+		paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_scroll.add_child(paper)
+		paper.add_child(ScopeTheme.label(_paper.text, ScopeTheme.CARD_INK, 24))
+		_close = _shell.close_key("Esc  Close", queue_free)
+		_stops.append(_close)
+		_close.grab_focus()
+		GameState.farm_loaded.connect(queue_free)
+		return
 	_shell = FieldPanel.build(host, "", 960.0, true)
 	_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_shell.body.add_child(_scroll)

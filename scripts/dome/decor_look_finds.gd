@@ -11,7 +11,7 @@ const HEIGHTS: Dictionary = {
 	"decor_bunk_lamp": 0.62, "decor_crew_photo": 0.56, "decor_seed_tray": 0.5, "decor_mission_plaque": 0.62,
 	"decor_basalt_vase": 0.66, "decor_crate_lamp": 0.86, "decor_gauge_block_set": 0.86, "decor_old_plaque": 0.5,
 	"decor_old_standard": 1.16, "decor_silk_spool": 0.8, "decor_silk_throw": 0.06, "decor_steam_gauge_art": 0.87,
-	"decor_lifeguard_chair": 1.65,
+	"decor_lifeguard_chair": 1.65, "decor_fridge_door": 1.18,
 	"decor_vent_lamp": 0.5, "decor_quest_banner": 1.23, "decor_quest_case": 1.0, "decor_quest_clock": 0.6,
 	"decor_plant_cactus": 0.95, "decor_plant_vine": 1.06, "decor_stone_hearth": 1.09, "decor_crystal_arch": 2.03,
 	"decor_silk_canopy": 1.95, "decor_master_mosaic": 1.2,
@@ -70,6 +70,8 @@ static func build(piece_id: String, root: Node3D, shapes: DecorLook.Shapes, _ext
 			_banner(shapes)
 		"decor_quest_case":
 			_keepsakes(shapes)
+		"decor_fridge_door":
+			_fridge(shapes)
 		"decor_quest_clock":
 			_wall_clock(root, shapes)
 		"decor_plant_cactus":
@@ -84,6 +86,22 @@ static func build(piece_id: String, root: Node3D, shapes: DecorLook.Shapes, _ext
 			_canopy(shapes)
 		"decor_master_mosaic":
 			_master_mosaic(shapes)
+
+
+static func _fridge(shapes: DecorLook.Shapes) -> void:
+	var mint := Color("#b1edc8")
+	var cream := Color("#fff7d4")
+	shapes.box(Vector3(0, 0, 0.09), Vector3(0.68, 1, 0.18), mint)
+	for side: int in [-1, 1]:
+		shapes.rod(Vector3(0.34 * side, 0, 0.09), 0.09, 1, mint)
+		shapes.rod(Vector3(0, 0.5 * side, 0.09), 0.09, 0.68, mint, Basis(Vector3.BACK, PI / 2))
+		for end: int in [-1, 1]:
+			shapes.ball(Vector3(0.34 * side, 0.5 * end, 0.09), Vector3.ONE * 0.18, mint)
+	shapes.ball(Vector3(-0.31, 0.06, 0.2), Vector3(0.1, 0.45, 0.13), cream)
+	for i: int in 3:
+		var at := Vector3(-0.1 + i * 0.16, [0.23, -0.18, 0.12][i], 0.19)
+		shapes.box(at, Vector3(0.24, 0.32, 0.03), cream, Basis(Vector3.BACK, 0.25 - i * 0.28))
+		shapes.ball(at + Vector3(0, 0.1, 0.04), Vector3(0.11, 0.11, 0.08), [Color("#c24576"), Color("#4183be"), Color("#ffdc62")][i])
 
 
 static func _bookend(shapes: DecorLook.Shapes) -> void:

@@ -1,0 +1,21 @@
+{
+  "_note": "[PLACEHOLDER] Card wording for List N of 16 and the close prompt.",
+  "lists": [
+    { "id": "bread", "title": "The Usual", "text": "Bread. Bread. The other bread. Butter, in case of bread." },
+    { "id": "ladder", "title": "Hardware", "text": "Longer ladder. Shorter ceiling. Whichever is cheaper." },
+    { "id": "soup", "title": "Soup Night", "text": "Carrots, onions, stock. Bowls (borrow back from Dennis). Ask Dennis to supper, for the bowls." },
+    { "id": "cat", "title": "Cat", "text": "Cat food. Not the green one. She looked at me." },
+    { "id": "diet", "title": "Healthy Week", "text": "Lettuce. Apples. Nuts. Cake. Smaller plates." },
+    { "id": "party", "title": "Birthday", "text": "Candles. Cake. More candles. Fire blanket." },
+    { "id": "socks", "title": "Socks", "text": "Socks. Left ones, mainly." },
+    { "id": "plant", "title": "For the Plant", "text": "Bigger pot. Plant food. Something to say to it." },
+    { "id": "glue", "title": "Repairs", "text": "Glue. Cup (same as last cup). Say nothing until dry." },
+    { "id": "guest", "title": "Mother Is Coming", "text": "Good tea. The other towels. Hide this list." },
+    { "id": "sleep", "title": "Three in the Morning", "text": "Milk. Honey. A quieter clock. Oats? Oats." },
+    { "id": "rock", "title": "Garden", "text": "Rake. Seeds. No more rocks. We have the rocks." },
+    { "id": "robot", "title": "Household Unit", "text": "Oil. Rags. Oil. The human also wants eggs." },
+    { "id": "dog", "title": "D's List", "text": "Sausages. Sausages. Ball. Whoever wrote this, the dog did not." },
+    { "id": "tape", "title": "Moving Day", "text": "Boxes. Tape. The end of the tape. A new tape." },
+    { "id": "last_word", "title": "To Whoever Has the Rest", "text": "You found them all, then. Keep them somewhere cold. We only wanted bread." }
+  ]
+}

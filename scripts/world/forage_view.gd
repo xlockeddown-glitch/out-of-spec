@@ -1,6 +1,8 @@
 class_name ForageView
 extends Node3D
 
+signal list_found
+
 var day: int = -1
 var left: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
@@ -45,7 +47,7 @@ func refresh() -> void:
 	var taken: Array[String] = GameState.forage_taken_today()
 	for find: Dictionary in _spots:
 		var spec: Dictionary = Forage.KINDS[find.kind]
-		if find.id in taken or (spec.night and not night) or GameState.forage_covered(find.at):
+		if find.id in taken or not Forage.available(find.kind, GameState.shopping_lists) or (spec.night and not night) or GameState.forage_covered(find.at):
 			continue
 		left.append(find)
 		# Both flowers share one drawing. The salty one has pink petals.
@@ -86,6 +88,7 @@ func pick_up(use: Dictionary) -> String:
 		return answer
 	_sound.play()
 	if find.kind == "list":
+		list_found.emit()
 		return ""
 	return "Picked up %s." % TradeRules.good_name(Forage.good(find.kind))
 
