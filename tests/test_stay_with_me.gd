@@ -598,6 +598,17 @@ func _said_goodbye(screen: ConversationUI) -> bool:
 			and not words.contains("farm")
 
 
+# A talk with no hold: no goodbye, nothing held, and nothing asked any more.
+func _goes_on_without_hold(screen: ConversationUI) -> String:
+	for go: int in 6:
+		_screen_ms(screen, GameState.TALK_REFRESH_MS)
+	if screen._left_dome or screen._over or screen._stops == [screen._close_button] or _words(screen).contains(ConversationUI.TIME_UP_LINE):
+		return "The talk ended: %s" % _words(screen)
+	if screen._token != 0 or screen._again_at != 0 or not GameState._talks.is_empty():
+		return "A talk without a hold should hold and ask nothing."
+	return ""
+
+
 func test_the_host_screen_gets_a_dropped_hold_back() -> String:
 	return await _with_screen("bram", func(holder: Node, pose: Dictionary) -> String:
 		var who: String = GameState.local_player_id
@@ -613,7 +624,7 @@ func test_the_host_screen_gets_a_dropped_hold_back() -> String:
 		_screen_ms(screen, ConversationUI.HOLD_RETRY_MS)
 		if GameState._talks.get(who, {}).get("token", 0) <= token or GameState._talks[who].until != until:
 			return "The screen should hold Bram again, with no new limit."
-		# The time with him is spent: a few more tries, then goodbye.
+		# The time with him is spent: a few more tries, then the talk goes on without a hold.
 		GameState._talks.erase(who)
 		for time: Dictionary in GameState._talk_times.values():
 			time.until = 0
@@ -622,16 +633,18 @@ func test_the_host_screen_gets_a_dropped_hold_back() -> String:
 			if screen._left_dome:
 				return "Gave up after %d tries." % go
 			_screen_ms(screen, ConversationUI.HOLD_RETRY_MS)
-		if not _said_goodbye(screen):
-			return "No goodbye: %s" % _words(screen)
+		var problem: String = _goes_on_without_hold(screen)
+		if problem != "":
+			return "Tries spent: " + problem
 		screen.free()
-		# He is gone: no more tries.
+		# He is out of reach: no more tries, and the talk goes on.
 		GameState._clear_visits()
 		screen = _open(holder, "bram")
 		CoopWalkers.out[who][0] = pose.at.x + 30.0
 		_screen_ms(screen, GameState.TALK_REFRESH_MS)
-		if not _said_goodbye(screen) or not GameState._talks.is_empty():
-			return "The talk should end when Bram is out of reach."
+		problem = _goes_on_without_hold(screen)
+		if problem != "" or not GameState._talks.is_empty():
+			return "Out of reach: " + problem
 		screen.free()
 		# On the phone nobody is held and nobody runs out of time.
 		screen = _open(holder, "bram")
@@ -659,15 +672,37 @@ func test_a_guest_screen_asks_again_but_not_for_ever() -> String:
 		var pulses: Array = asked.map(func(args: Array) -> int: return args[2])
 		if pulses != [0, 0, 1, 0] or not (asked[0][1] < asked[1][1] and asked[1][1] == asked[2][1] and asked[2][1] < asked[3][1]):
 			return "Refused, held, dropped, held should be four questions: %s" % [asked]
-		if screen._left_dome or not screen._held or screen._again_at != 0:
+		if screen._left_dome or screen._token == 0 or screen._again_at != 0:
 			return "The guest's talk should go on."
 		for go: int in 12:
 			_screen_ms(screen, GameState.TALK_REFRESH_MS)
 			await tree.process_frame
 			await tree.process_frame
 		pulses = asked.map(func(args: Array) -> int: return args[2])
-		if pulses != [0, 0, 1, 0, 1, 0, 0, 0, -1] or not _said_goodbye(screen):
-			return "Three tries, a close and a goodbye: %s %s" % [pulses, _words(screen)]
+		if pulses != [0, 0, 1, 0, 1, 0, 0, 0, -1]:
+			return "Three tries and a close, then nothing more: %s" % [pulses]
+		var problem: String = _goes_on_without_hold(screen)
+		await tree.process_frame
+		return problem if problem != "" else "" if asked.size() == pulses.size() else "A talk without a hold kept asking.")
+
+
+func test_a_first_time_guest_keeps_the_talk_when_the_shared_time_is_spent() -> String:
+	return await _with_screen("bram", func(holder: Node, _pose: Dictionary) -> String:
+		var who: String = GameState.local_player_id
+		GameState._talk_times[["bram", ""]] = {"until": 0, "rest": Time.get_ticks_msec() + GameState.TALK_REST_MS}
+		var screen: ConversationUI = _open(holder, "bram")
+		if screen == null:
+			return "No screen."
+		for go: int in ConversationUI.HOLD_TRIES + 2:
+			_screen_ms(screen, ConversationUI.HOLD_RETRY_MS)
+		if GameState._talks.has(who):
+			return "Others used the time: nobody should be held."
+		var problem: String = _goes_on_without_hold(screen)
+		if problem != "":
+			return problem
+		if screen._rows.get_child_count() == 0 or screen._stops.is_empty():
+			return "The talk should still offer its choices."
+		screen.close()
 		return "")
 
 

@@ -47,7 +47,6 @@ var _opened: int = 0
 var _said_at: int = 0
 var _again_at: int = 0
 var _tries: int = 0
-var _held: bool = false
 ## The hold is over for good, and the talk with it once nothing is on its way.
 var _over: bool = false
 var _time_up: bool = false
@@ -177,15 +176,9 @@ func _ask_hold() -> void:
 	if _closing or not is_inside_tree() or token != _token or pulse != _pulse:
 		return  # An answer to an older question.
 	if kept:
-		_held = true
 		_tries = 0
-	elif not GameState.npc_in_reach(npc_id):
-		if _held:
-			_end_hold()
-		else:
-			_token = 0  # A phone call holds nobody up.
-	elif _tries >= HOLD_TRIES:
-		_end_hold()
+	elif not GameState.npc_in_reach(npc_id) or _tries >= HOLD_TRIES:
+		_release()  # The talk goes on without a hold, like a phone call.
 	else:
 		_tries += 1
 		_again_at = Time.get_ticks_msec() + HOLD_RETRY_MS
