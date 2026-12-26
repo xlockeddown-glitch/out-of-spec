@@ -922,6 +922,12 @@ func _tractor_interact() -> void:
 ## What the interact/action key would do now, as {at, verb, action}
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
+func _tray_target() -> Dictionary:
+	if _crockery == null or not Crockery.near(GameState, GameState.local_player_id):
+		return {}
+	return {"at": _crockery.global_position, "action": &"interact", "verb": "Piece something together", "crockery": true}
+
+
 func verb_target() -> Dictionary:
 	if _larder_crate_in_reach():
 		return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
@@ -967,7 +973,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -3321,6 +3327,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var line := await _meetings.meet(verb_target())
 		if is_inside_tree() and line != "":
 			_hud.push_log(line)
+	elif event.is_action_pressed(&"interact") and verb_target().has("crockery") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		add_child(CrockeryUI.new())
 	elif event.is_action_pressed(&"interact") and verb_target().has("forage") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var message: String = await _forage.pick_up(verb_target())
