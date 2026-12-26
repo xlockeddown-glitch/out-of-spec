@@ -42,6 +42,7 @@ const Tall := preload("res://scripts/quest/footnote_quests.gd")
 const ZipLine := preload("res://scripts/world/zip_line.gd")
 ## Fizz has told this visit about his ten customers.
 var _fizz_boasted: bool = false
+var _heard_stops: Dictionary[String, bool] = {}
 var zip_line := ZipLine.new()
 var survey := FizzStand.new()
 var goat_boards: GoatBoards
@@ -59,6 +60,9 @@ var window: FieldHouse
 var _honest := false
 var slam_card: SlamCard
 var _stand: Node3D
+var _poses: Dictionary[String, Dictionary] = {}
+var _bodies: Dictionary[String, StaticBody3D] = {}
+var _last_days: float = -1.0
 var _stands: Dictionary[String, Node3D] = {}
 var _spot_names: Dictionary[String, String] = {}
 var _hailed_people: Dictionary[String, bool] = {}
@@ -307,7 +311,11 @@ func _build_person(npc_id: String, spot_name: String, hint_text: String) -> void
 	var figure := NpcFigure.make(npc_id)
 	stand.add_child(figure)
 	people[npc_id] = figure
-	ClaimPatch.solid(stand, Vector3(0.9, 2.2, 0.9))
+	_poses[npc_id] = {}
+	_bodies[npc_id] = ClaimPatch.solid(stand, Vector3(0.9, 2.2, 0.9))
+	# A corner of the box must not swing into someone as the figure turns.
+	_bodies[npc_id].top_level = true
+	_bodies[npc_id].collision_layer = 0
 	CuteLook.add_blob_shadow(stand, Vector2(0.75, 0.75))
 	var click := _clickable(Clickable.new(), _spots()[spot_name] + Vector3.UP * 1.1, Vector3(1.8, 2.4, 1.8), PlayerText.clean(hint_text),
 		NpcTalk.verb(npc_id), func() -> bool: return not _busy and _in_reach(spot_name))
@@ -325,6 +333,7 @@ func _build_walker() -> void:
 	super()
 	walker.hold = HullabalooTown.hold
 	walker.position = _spots()["Arrive"]
+	_follow_people(0.0)
 	camera.ortho_size_m = VIEW_M
 	camera.size = VIEW_M
 	camera.far = FAR_M
@@ -357,7 +366,41 @@ func _build_hud() -> void:
 		words.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 
 
+func _follow_people(delta: float) -> void:
+	var days := GameClock.elapsed_days
+	var jump := _last_days < 0.0 or days < _last_days or (days - _last_days) * GameClock.seconds_per_day > delta + 0.1
+	var reduced := GameSettings.reduced_effects()
+	for id: String in people:
+		var pose: Dictionary = _poses[id]
+		if days != _last_days or pose.is_empty():
+			TownRounds.pose(id, days, pose)
+		var stand: Node3D = _stands[id]
+		var body: StaticBody3D = _bodies[id]
+		var spot_name: String = _spot_names[id]
+		var at := HullabalooTown.spot(pose.at)
+		var moved := stand.position != at or body.position != at
+		if moved:
+			_where[spot_name] = at
+			stand.position = at
+			body.position = at
+			person_clicks[id].position = at + Vector3.UP * 1.1
+		people[id].speed_mps = TownRounds.SPEED_MPS if pose.walking and not reduced else 0.0
+		var away := distance_to(spot_name)
+		# Wait for this machine's walker to leave before making a new stop solid.
+		if pose.walking or moved or body.collision_layer == 0:
+			body.collision_layer = 1 if not pose.walking and away >= 1.0 else 0
+		var turn := deg_to_rad(pose.deg - 90.0 + HullabalooTown.TURN_DEG)
+		if not pose.walking and away <= LOOK_M and away > 0.1:
+			var offset := walker.global_position - at
+			turn = atan2(-offset.x, -offset.z)
+		stand.rotation.y = turn if jump else lerp_angle(stand.rotation.y, turn, 1.0 - exp(-ClaimPatch.TURN_RATE * delta))
+	_last_days = days
+
+
 func _process(delta: float) -> void:
+	# The verb label is placed by the parent from this frame's click box.
+	if not _leaving:
+		_follow_people(delta)
 	super(delta)
 	if _leaving:
 		return
@@ -374,8 +417,6 @@ func _process(delta: float) -> void:
 	for npc_id: String in people:
 		var spot_name: String = _spot_names[npc_id]
 		var away_m: float = distance_to(spot_name)
-		if away_m <= LOOK_M:
-			ClaimPatch.turn_to(_stands[npc_id], walker.global_position, delta)
 		if away_m <= HAIL_M and not _hailed_people.get(npc_id, false):
 			slam_card.offer(DataManager.get_record(&"slam_cards", npc_id, "cards"))
 			# Only a card that took the screen (or was met before) counts as hailed.
@@ -487,4 +528,26 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 			_fizz_boasted = true
 			_toast(FizzSurvey.line("fizz"))
 			return
+	var stop: String = _poses[npc_id].stop
+	if stop != "" and stop != "home" and not _heard_stops.has(stop) and not _has_story(npc_id):
+		for row: Dictionary in TownRounds.stops(npc_id):
+			if row.id == stop:
+				_heard_stops[stop] = true
+				_toast(row.line)
+				return
 	NpcTalk.talk(self, npc_id)
+
+
+## Like ConversationUI, leave room for small talk after a story ends.
+func _has_story(id: String) -> bool:
+	var state := GameState.hullabaloo_state
+	var who := GameState.local_player_id
+	if HullabalooCase.conversation(state).speaker == id:
+		return true
+	if HullabalooCase.stage(state) not in ["", "shelved"] and HullabalooCase.talk_line(state, id) != "":
+		return true
+	if LoudCase.open(GameState) and (LoudCase.talk_line(state, id) != "" or (id == Hullabaloo.OTTO and LoudCase.stage(state) == "")):
+		return true
+	if KnobCase.open(GameState) and not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who) and KnobCase.talk_line(state, id) != "":
+		return true
+	return NpcMoods.errand_line(GameState, id, who) != "" or not GameState.npc_mood_quest(id, who).is_empty()

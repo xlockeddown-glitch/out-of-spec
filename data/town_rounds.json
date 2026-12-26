@@ -1,0 +1,38 @@
+{
+  "bunting": [
+    {"id":"home", "at":[14.4,-2.2], "from_hour":6, "face":-55},
+    {"id":"board", "at":[11.35,4.8], "from_hour":11, "face":-110, "via":[[11,-3],[7,-2],[7,2],[11,2.2]],
+     "line":"BUNTING: I read the board every day! I wrote it, and it still gets me!"},
+    {"id":"home", "at":[14.4,-2.2], "from_hour":14, "face":-55, "via":[[11,2.2],[7,2],[7,-2],[11,-3]]},
+    {"id":"console", "at":[23.4,-1.9], "from_hour":17, "face":-130, "via":[[17,-1.55],[19,-1.55],[21.5,-1.55]],
+     "line":"BUNTING: I wave at every shuttle. One waved back! It was a loose panel!"},
+    {"id":"home", "at":[14.4,-2.2], "from_hour":19, "face":-55, "via":[[21.5,-1.55],[19,-1.55],[17,-1.55]]}
+  ],
+  "pru": [
+    {"id":"home", "at":[6.9,6.6], "from_hour":6, "face":-110},
+    {"id":"pen", "at":[7.3,-6.7], "from_hour":10, "face":-40, "via":[[5,0]],
+     "line":"PRU: I bring her the misprints. She prefers the small print."},
+    {"id":"home", "at":[6.9,6.6], "from_hour":12, "face":-110, "via":[[5,0]]},
+    {"id":"field_house", "at":[3.85,7.0], "from_hour":16, "face":-70, "via":[],
+     "line":"PRU: I come here to stand next to something that works."},
+    {"id":"home", "at":[6.9,6.6], "from_hour":18, "face":-110, "via":[]}
+  ],
+  "otto": [
+    {"id":"home", "at":[-8,-2], "from_hour":6, "face":-80},
+    {"id":"homes", "at":[-11,4.5], "from_hour":12, "face":-65, "via":[[-11,0.6]],
+     "line":"OTTO: Nine people are asleep in there. I say good morning quietly."},
+    {"id":"home", "at":[-8,-2], "from_hour":14, "face":-80, "via":[[-11,0.6]]},
+    {"id":"gantry", "at":[-3.1,-1], "from_hour":17, "face":-65, "via":[[-5,-2.7],[-3.8,-2]],
+     "line":"OTTO: I check that it still says it's reserved. It still says so."},
+    {"id":"home", "at":[-8,-2], "from_hour":18, "face":-80, "via":[[-3.8,-2],[-5,-2.7]]}
+  ],
+  "fizz": [
+    {"id":"home", "at":[-3.2,-8.5], "from_hour":6, "face":-75},
+    {"id":"returns", "at":[-4.6,-9.25], "from_hour":9, "face":-110, "via":[],
+     "line":"FIZZ: I visit my old favorites! I don't remember them, but they look so happy to see me!"},
+    {"id":"home", "at":[-3.2,-8.5], "from_hour":11, "face":-75, "via":[]},
+    {"id":"bench", "at":[-12.5,-5.35], "from_hour":15, "face":-60, "via":[[-5,-6.2],[-8.8,-6.55],[-10.6,-6.9],[-12,-6.3]],
+     "line":"FIZZ: This is where claims go to get measured! Nobody told the claims!"},
+    {"id":"home", "at":[-3.2,-8.5], "from_hour":17, "face":-75, "via":[[-12,-6.3],[-10.6,-6.9],[-8.8,-6.55],[-5,-6.2]]}
+  ]
+}

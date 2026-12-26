@@ -62,7 +62,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		if stage != "asked" or not (row.found & 1) or not _near(here, WALL):
 			return no
 		return line("other") if arg is float and arg > 10 and arg == floorf(arg) else line("whole")
-	if stage == "" and act == "step" and arg == "talk" and _near(here, HullabalooHub.OTTO_AT, HullabalooHub.NEAR_M):
+	if stage == "" and act == "step" and arg == "talk" and TownRounds.in_reach(Hullabaloo.OTTO, here, HullabalooHub.NEAR_M + 0.5):
 		return ""
 	if _near(here, WALL):
 		if stage == "asked" and ((act == "read" and arg == 0) or (act == "answer" and row.found & 1)):
