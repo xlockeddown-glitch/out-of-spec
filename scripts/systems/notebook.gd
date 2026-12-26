@@ -259,7 +259,7 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 static func _crockery(farm: Node) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for item: String in Crockery.WARE:
-		rows.append(_row("pot_" + item, item in farm.crockery.get("shelf", []), item, Crockery.WARE[item][1], "not found yet"))
+		rows.append(_row("pot_" + item, item in farm.crockery.get("shelf", []), item, Crockery.WARE[item][1], "not mended yet"))
 	return rows
 
 

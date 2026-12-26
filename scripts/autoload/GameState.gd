@@ -1857,6 +1857,10 @@ func set_world_seed(p_seed: int) -> void:
 	rng.seed = p_seed
 	_seed_sensors()
 	if changed:
+		# Today's trays come from the seed, so what was mended today goes with the old one.
+		if not crockery.is_empty():
+			crockery.done = {}
+			crockery_changed.emit()
 		world_seed_changed.emit()
 
 
@@ -2022,7 +2026,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
-	if out.has("crockery") and not crockery.is_empty() and crockery.day != GameClock.get_day_index():
+	if out.has("crockery") and not crockery.is_empty() and crockery.day < GameClock.get_day_index():
 		out.crockery.done = {}
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -2894,7 +2898,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	phobos_finds_taken = _phobos_finds_today()
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
-	if not crockery.is_empty() and crockery.day != GameClock.get_day_index():
+	if not crockery.is_empty() and crockery.day < GameClock.get_day_index():
 		crockery.done = {}
 	forage_taken = Forage.prune(forage_taken, GameClock.get_day_index())
 	animals_met = meetings_today()
@@ -18836,7 +18840,8 @@ func forage_covered(at: Vector2) -> bool:
 func mend_crockery(item: String, day: int, moves: String, grade: int, player_id: String = "") -> Dictionary:
 	var who: String = _player(player_id)
 	if FarmCommands.guest or who not in players_present() or not Crockery.near(self, who) \
-			or day != GameClock.get_day_index() or item not in Crockery.pair(world_seed, day) \
+			or day != GameClock.get_day_index() or day < 1 or day > Crockery.MAX_COUNT \
+			or day < crockery.get("day", 0) or item not in Crockery.pair(world_seed, day) \
 			or Crockery.paid(crockery, who, day).has(item) or grade < 0 or Crockery.replay(item, moves) != grade:
 		return {"ok": false, "line": Crockery.REFUSED}
 	if crockery.get("day") != day:

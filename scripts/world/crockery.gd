@@ -42,7 +42,7 @@ static func site(farm: Node) -> Vector2:
 
 static func near(farm: Node, who: String) -> bool:
 	var walkers: Node = farm._walkers()
-	return farm.place_of(who) == ZonePresence.FARM and walkers.is_out_on_farm(who) \
+	return farm.place_of(who) == ZonePresence.FARM and walkers.is_out_on_farm(who) and who not in farm._beds().in_bed \
 		and not walkers.is_riding(who) and not walkers.is_in_area(who) \
 		and ClaimCase.foot_of(farm, who).distance_to(site(farm)) <= REACH
 
@@ -79,7 +79,7 @@ static func valid(book: Variant, world: int, players: Array) -> bool:
 	if book.is_empty():
 		return true
 	if book.size() != 4 or not book.get("shelf") is Array or not book.get("counts") is Dictionary \
-			or not book.get("done") is Dictionary or not book.get("day") is int or book.day < 0 or book.day > MAX_COUNT:
+			or not book.get("done") is Dictionary or not book.get("day") is int or book.day < 1 or book.day > MAX_COUNT:
 		return false
 	if book.shelf.size() > WARE.size() or book.counts.size() > 65 or book.done.size() > book.counts.size():
 		return false

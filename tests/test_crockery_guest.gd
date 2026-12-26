@@ -43,5 +43,28 @@ func _share(farm: GameStateScript, guest: Node) -> String:
 	guest.leave()
 	if not _both(func() -> bool: return not farm.walkers_node.is_out(who)) or not farm.crockery.done.has(who):
 		return "Lost credit on disconnect."
-	farm._forget_a_guest([HOST, late.commands.state.local_player_id])
-	return "" if who not in farm.crockery.done and who not in farm.crockery.counts and farm.crockery.shelf == [pair[0]] else "Forgot the wrong thing."
+	var other: GameStateScript = late.commands.state
+	farm._forget_a_guest([HOST, other.local_player_id])
+	if who in farm.crockery.done or who in farm.crockery.counts or farm.crockery.shelf != [pair[0]]:
+		return "Forgot the wrong thing."
+	_now += 1000000
+	_host_sync.tick(_now)
+	if not _both(func() -> bool: return other.crockery == farm.crockery):
+		return "The forgotten guest stayed on the other screen."
+	# The next morning, one more mend. Yesterday's list goes, on both screens.
+	GameClock.elapsed_days += 1
+	for end: Node in _days:
+		_days[end] = GameClock.elapsed_days
+	day = GameClock.get_day_index()
+	pair = Crockery.pair(farm.world_seed, day)
+	who = other.local_player_id
+	CoopSession.players.assign(_host_end.players)
+	_walk(who, Crockery.site(farm))
+	var answer: String = _works(late, &"mend_crockery", [pair[1], day, Tray.solution(pair[1]), 0])
+	if answer != "":
+		return "No mend in the morning. " + answer
+	_now += 1000000
+	_host_sync.tick(_now)
+	if not _both(func() -> bool: return other.crockery == farm.crockery) or other.crockery.done != {who: {pair[1]: 0}} or other.crockery.day != day:
+		return "The new day didn't reach the guest."
+	return "" if other.crockery.counts == {HOST: 1, who: 1} and other.crockery.shelf.size() == 2 else "Lost the shelf overnight."

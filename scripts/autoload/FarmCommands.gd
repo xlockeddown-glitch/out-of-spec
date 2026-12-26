@@ -447,6 +447,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
 	if action == &"mend_crockery":
+		# A mend may move a quest on; a refusal never does.
+		if result["ok"]:
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
 		return result
 	if setup or action in [&"overhaul_tractor", &"overhaul_robot"]:
 		return result

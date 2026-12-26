@@ -3,6 +3,8 @@ extends CanvasLayer
 
 const C := preload("res://scripts/world/crockery.gd")
 const ORDER: Array[int] = [3, 0, 5, 2, 1, 4]
+const DONE: String = "Both of today's trays are mended. Come back tomorrow."
+const UNSURE: String = "No answer yet. It may be saved. Set the piece again to check."
 const GOLD := Color("#ffcd51")
 const ORIGIN := Vector2(724, 262)
 var day: int = GameClock.get_day_index()
@@ -22,6 +24,8 @@ var moves: String = ""
 var misses: int = 0
 var back: float = 0
 var busy: bool
+## True once the host left a save unanswered: a refusal after that may mean it was saved the first time.
+var unsure: bool
 var held: Dictionary[int, int] = {}
 var clink := AudioStreamPlayer.new()
 var before: Control
@@ -53,10 +57,22 @@ func _ready() -> void:
 	clink.stream = QuestSounds.SOUNDS[&"cups"][0]
 	clink.volume_db = -21
 	add_child(clink)
+	var pair := C.pair(GameState.world_seed, day)
+	var count := ScopeTheme.label("Tray %d of %d" % [pair.find(item) + 1, pair.size()], ScopeTheme.INK, 22)
+	count.autowrap_mode = TextServer.AUTOWRAP_OFF
+	shell.header.add_child(count)
+	# A stick already pushed when the screen opens counts only after it has been let go.
+	for pad: int in Pads.connected():
+		for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			var pushed: float = Input.get_joy_axis(pad, axis)
+			if absf(pushed) >= DialUI.STICK_REST:
+				held[axis] = int(signf(pushed))
+	GameState.crockery_changed.connect(_saved)
 	CoopSession.lost.connect(queue_free)
 	GameState.farm_loaded.connect(queue_free)
 	if item in paid:
 		_finish(paid[item])
+		shell.note.text = DONE
 	else:
 		keys[0].grab_focus()
 
@@ -124,20 +140,30 @@ func attempt() -> void:
 		busy = true
 		shell.note.text = "Saving the mend..."
 		var answer: Dictionary = await FarmCommands.request(&"mend_crockery", [item, day, moves + step, C.grade(misses)])
-		if not is_inside_tree() or is_queued_for_deletion() or day != GameClock.get_day_index():
-			return
 		busy = false
+		if not is_inside_tree() or is_queued_for_deletion() or day != GameClock.get_day_index() or fixed.size() == 6:
+			return
 		if answer.get("ok", false):
 			clink.play()
 			_finish(answer.grade)
 		else:
-			shell.note.text = C.REFUSED
-			keys[0].grab_focus()
+			unsure = unsure or answer.get("reason", "") in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]
+			shell.note.text = UNSURE if unsure else C.REFUSED
 	board.queue_redraw()
+
+## The farm's book has this mend, also when the host's answer to it was lost.
+func _saved() -> void:
+	var paid := C.paid(GameState.crockery, GameState.local_player_id, day)
+	if item in paid and fixed.size() < 6 and is_inside_tree() and not is_queued_for_deletion():
+		clink.play()
+		_finish(paid[item])
 
 func _finish(grade: int) -> void:
 	fixed.assign(range(6))
-	shell.note.text = "Mended, %s. %d Archaeology XP." % [C.GRADES[grade], C.PAY[grade]]
+	var paid := C.paid(GameState.crockery, GameState.local_player_id, day)
+	var left: bool = C.pair(GameState.world_seed, day).any(func(pot: String) -> bool: return pot != item and pot not in paid)
+	shell.note.text = "Mended, %s. %d Archaeology XP. %s" % [C.GRADES[grade], C.PAY[grade],
+		"One more tray today." if left else "Come back tomorrow."]
 	for key: Button in keys.slice(0, 4):
 		key.disabled = true
 	board.focus_mode = Control.FOCUS_ALL
@@ -145,7 +171,8 @@ func _finish(grade: int) -> void:
 	board.queue_redraw()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse or is_queued_for_deletion() or QuestsUI.other_panel_open(get_tree(), host):
+	if event is InputEventMouse or is_queued_for_deletion() or QuestsUI.other_panel_open(get_tree(), host) \
+			or get_tree().has_group(ConversationUI.GROUP):
 		return
 	var direction: int = 0
 	if event is InputEventJoypadMotion:
@@ -175,7 +202,7 @@ func _input(event: InputEvent) -> void:
 			(focus as Button).pressed.emit()
 	else:
 		return
-	if direction != 0:
+	if direction != 0 and not busy:
 		var slot := keys.find(get_viewport().gui_get_focus_owner())
 		keys[-1 if fixed.size() == 6 else posmod(slot + direction, keys.size())].grab_focus()
 	get_viewport().set_input_as_handled()
@@ -255,7 +282,7 @@ func _draw_tray() -> void:
 			board.draw_colored_polygon(edge, CrockeryView.CREAM)
 			board.draw_polyline(rim, GOLD if piece == i else CrockeryView.INK, 11 if piece == i else 3, true)
 		# Clip one continuous painted vine to the shard before turning it.
-		var paint: Color = CrockeryView.PAINT[C.WARE.keys().find(item) % 4]
+		var paint: Color = CrockeryView.PAINT[C.WARE.keys().find(item)]
 		for line: int in range(-2, 3):
 			var vine := PackedVector2Array()
 			for x: int in range(-210, 216, 5):

@@ -47,7 +47,7 @@ func test_level_reserved_and_reachable() -> String:
 		if at != C.SITES.front() or Terrain.cell_at(at) in obstacles:
 			why = "Missing or obstructed table on seed %d." % world
 			break
-		LayoutSweep._box(obstacles, at, Vector2(1, 0.44), "tray")
+		LayoutSweep._box(obstacles, at, Vector2.ONE, "tray")
 		var visited := LayoutSweep._reachable(obstacles)
 		if not LayoutSweep._has_approach(visited, ColonyRuin.PARK_AT) or not Terrain.neighbors(Terrain.cell_at(at)).any(func(cell: Vector2i) -> bool: return visited.has(cell)):
 			why = "Blocked approach on seed %d." % world
@@ -57,7 +57,7 @@ func test_level_reserved_and_reachable() -> String:
 		if BiomeData.is_road_cell(Terrain.cell_at(at)) or DrawnPaths.on_drawn_path(at, 1.1):
 			return "Road at %s." % at
 		for x: int in [-1, 0, 1]:
-			for z: float in [-0.44, 0.0, 0.44]:
+			for z: int in [-1, 0, 1]:
 				var point := at + Vector2(x, z)
 				if absf(Terrain.height(point, {}) - Terrain.height(at, {})) > 0.04 or point.distance_to(ColonyRuin.PARK_AT) < 4 or point.distance_to(ColonyRuin.ENTRANCE_AT) < 7:
 					return "Uneven or crowded ground at %s." % point
@@ -68,10 +68,10 @@ func _check(check: Callable) -> String:
 	farm.build_registry()
 	farm.set_world_seed(384)
 	var clock: float = GameClock.elapsed_days
-	GameClock.elapsed_days = -0.1
+	GameClock.elapsed_days = 0.2
 	farm.walkers_node = CoopWalkers.get_script().new()
 	farm.walkers_node.stand(HOST, Vector3(83, 0, 15))
-	var why: String = check.call(farm, C.pair(384, 0)[0])
+	var why: String = check.call(farm, C.pair(384, 1)[0])
 	farm.walkers_node.free()
 	farm.free()
 	GameClock.elapsed_days = clock
@@ -96,7 +96,7 @@ func test_old_ground_and_cached_fallback() -> String:
 			var problem := farm.farm_from_dict(saved)
 			if problem != "" or farm.crockery != {}:
 				return "Old book failed. " + problem
-		return "" if C.site(farm) == Vector2.INF and not farm.mend_crockery(item, 0, solution(item), 0).ok else "No free site.")
+		return "" if C.site(farm) == Vector2.INF and not farm.mend_crockery(item, 1, solution(item), 0).ok else "No free site.")
 
 func test_host_replays_before_paying() -> String:
 	return _check(func(farm: State, item: String) -> String:
@@ -104,39 +104,39 @@ func test_host_replays_before_paying() -> String:
 		var miss := C.move(0, 0, 0)
 		var before := farm.farm_to_dict()
 		for moves: String in [right.left(5), right + miss, miss.repeat(2) + right, miss.repeat(59) + right, "?", right[0] + right]:
-			if farm.mend_crockery(item, 0, moves, 0).ok:
+			if farm.mend_crockery(item, 1, moves, 0).ok:
 				return "Host accepted an impossible or misgraded mend."
-		for args: Array in [[item, NAN, right, 0], [item, 0, [], 0], [item, 0, right, NAN], []]:
+		for args: Array in [[item, NAN, right, 0], [item, 1, [], 0], [item, 1, right, NAN], []]:
 			if FarmCommands.problem(&"mend_crockery", args) == "":
 				return "Malformed command."
 		farm.walkers_node.riding[HOST] = GameState.ROVER
-		if farm.mend_crockery(item, 0, right, 0).ok:
+		if farm.mend_crockery(item, 1, right, 0).ok:
 			return "Paid a rider."
 		farm.walkers_node.riding.clear()
 		farm.walkers_node.stand(HOST, Vector3(86.01, 0, 15))
-		if farm.mend_crockery(item, 0, right, 0).ok:
+		if farm.mend_crockery(item, 1, right, 0).ok:
 			return "Reached too far."
 		farm.walkers_node.stand(HOST, Vector3(83, 0, 15))
-		var tomorrow: String = C.pair(384, 1)[0]
-		if farm.mend_crockery(tomorrow, 0, solution(tomorrow), 0).ok or farm.mend_crockery("?", 0, right, 0).ok or farm.farm_to_dict() != before:
+		var tomorrow: String = C.pair(384, 2)[0]
+		if farm.mend_crockery(tomorrow, 1, solution(tomorrow), 0).ok or farm.mend_crockery("?", 1, right, 0).ok or farm.farm_to_dict() != before:
 			return "A refusal changed the farm."
 		farm.walkers_node.stand(HOST, Vector3(85.99, 0, 15))
-		if not farm.mend_crockery(item, 0, miss + right, 0).ok or farm.mend_crockery(item, 0, right, 0).ok:
+		if not farm.mend_crockery(item, 1, miss + right, 0).ok or farm.mend_crockery(item, 1, right, 0).ok:
 			return "First miss, reach or repeat."
-		if C.pair(384, 0).size() != 2:
+		if C.pair(384, 1).size() != 2:
 			return "No second tray."
-		var next: String = C.pair(384, 0)[1]
-		if not farm.mend_crockery(next, 0, solution(next), 0).ok or farm.mend_crockery(next, 0, solution(next), 0).ok:
+		var next: String = C.pair(384, 1)[1]
+		if not farm.mend_crockery(next, 1, solution(next), 0).ok or farm.mend_crockery(next, 1, solution(next), 0).ok:
 			return "Two per day."
 		var xp := farm.skill_xp("archaeology", HOST)
 		if xp != 8 or xp >= farm.WALK_XP_LOG or xp > 2 * Forage.KINDS.stone.xp or C.replay(item, miss.repeat(2) + right) != 1 or C.replay(item, miss.repeat(4) + right) != 2:
 			return "Wrong grade or more than two stones."
-		GameClock.elapsed_days = 0.0
-		return "" if not farm.mend_crockery(next, 0, solution(next), 0).ok and C.paid(farm.crockery, HOST, 1).is_empty() else "Paid yesterday.")
+		GameClock.elapsed_days = 1.2
+		return "" if not farm.mend_crockery(next, 1, solution(next), 0).ok and C.paid(farm.crockery, HOST, 2).is_empty() else "Paid yesterday.")
 
 func test_shelf_survives_save() -> String:
 	return _check(func(farm: State, item: String) -> String:
-		if not farm.mend_crockery(item, 0, solution(item), 0).ok:
+		if not farm.mend_crockery(item, 1, solution(item), 0).ok:
 			return "Missing first mend."
 		var saved := farm.farm_to_dict()
 		farm.crockery = {}
@@ -145,7 +145,7 @@ func test_shelf_survives_save() -> String:
 		for bad: Variant in [null, 3, NAN, "pot", [], {"shelf": []}]:
 			if farm.farm_dict_problem(saved.merged({"crockery": bad}, true)) == "":
 				return "Accepted broken record."
-		for wrong: Dictionary in [{"shelf": [item, item]}, {"shelf": [NAN]}, {"day": -1}, {"counts": {HOST: C.MAX_COUNT + 1}}, {"done": {HOST: {item: 3}}}, {"done": {HOST: false}}]:
+		for wrong: Dictionary in [{"shelf": [item, item]}, {"shelf": [NAN]}, {"day": -1}, {"day": 0}, {"counts": {HOST: C.MAX_COUNT + 1}}, {"done": {HOST: {item: 3}}}, {"done": {HOST: false}}]:
 			saved.crockery = farm.crockery.merged(wrong, true)
 			if farm.farm_dict_problem(saved) == "":
 				return "Accepted %s." % wrong
@@ -158,7 +158,7 @@ func test_shelf_cost_and_tally() -> String:
 	var why: String = ""
 	var last: int = 0
 	for n: int in [0, 1, 11, 12]:
-		GameState.crockery = {"shelf": C.WARE.keys().slice(0, n), "day": 0, "done": {}, "counts": {HOST: 3, "player_2": 2, "player_3": 1, "player_4": 6}}
+		GameState.crockery = {"shelf": C.WARE.keys().slice(0, n), "day": 1, "done": {}, "counts": {HOST: 3, "player_2": 2, "player_3": 1, "player_4": 6}}
 		GameState.crockery_changed.emit()
 		var triangles: int = view.display.mesh.get_faces().size() / 3
 		print("  Shelf %d uses %d triangles." % [n, triangles])
@@ -248,7 +248,7 @@ func _play(world: World, farm: Node) -> String:
 	await world._frames()
 	if is_instance_valid(page) or not GameState.crockery.is_empty():
 		return "Kept a draft."
-	for reason: String in ["move", "ride", "menu", "talk", "lost", "storm", "dawn", "refusal"]:
+	for reason: String in ["move", "ride", "menu", "talk", "lost", "storm", "dawn", "bed", "refusal"]:
 		page = CrockeryUI.new()
 		farm.add_child(page)
 		var modal := Control.new()
@@ -267,6 +267,10 @@ func _play(world: World, farm: Node) -> String:
 				while not StormLook.storm_today():
 					GameState.world_seed += 1
 			"dawn": GameClock.elapsed_days = 1.0
+			"bed":
+				# Alone, the farm empties this list again within the frame.
+				CoopBeds.in_bed.append(HOST)
+				page._process(0.0)
 			"refusal":
 				page.moves = "?"
 				for i: int in 6:
@@ -290,8 +294,315 @@ func _play(world: World, farm: Node) -> String:
 		modal.free()
 		if is_instance_valid(page):
 			return "Still open after " + reason
+		CoopBeds.in_bed.erase(HOST)
 		CoopWalkers.riding.clear()
 		GameClock.elapsed_days = 0.2
 		GameState.world_seed = 384
 		await world._stand(at + Vector2.DOWN * 1.6)
 	return ""
+
+func test_days_clock_and_seed() -> String:
+	return _check(func(farm: State, item: String) -> String:
+		for elapsed: float in [-1.8, -0.8, C.MAX_COUNT + 0.2]:
+			GameClock.elapsed_days = elapsed
+			var day: int = GameClock.get_day_index()
+			var pot: String = C.pair(384, day)[0]
+			if (day >= 1 and day <= C.MAX_COUNT) or farm.mend_crockery(pot, day, solution(pot), 0).ok or farm.crockery != {}:
+				return "Mended on day %d." % day
+		GameClock.elapsed_days = 1.2
+		var later: String = C.pair(384, 2)[0]
+		if not farm.mend_crockery(later, 2, solution(later), 0).ok:
+			return "No mend on day 2."
+		var book: Dictionary = farm.crockery.duplicate(true)
+		GameClock.elapsed_days = 0.2
+		if farm.mend_crockery(item, 1, solution(item), 0).ok or farm.farm_from_dict(farm.farm_to_dict()) != "" or farm.crockery != book:
+			return "A clock set back paid again or cleared the day."
+		GameClock.elapsed_days = 1.2
+		if farm.mend_crockery(later, 2, solution(later), 0).ok or farm.skill_xp("archaeology", HOST) != C.PAY[0]:
+			return "Paid twice for one day."
+		var saved := farm.farm_to_dict()
+		farm.set_world_seed(385)
+		if farm.crockery.done != {} or farm.crockery.shelf != [later] or farm.farm_dict_problem(farm.farm_to_dict()) != "":
+			return "A new seed left a record that can't be loaded."
+		if farm.farm_from_dict(saved) != "" or farm.crockery != book:
+			return "Loading a farm with another seed lost its day."
+		GameClock.elapsed_days = 2.2
+		return "" if farm.farm_from_dict(saved) == "" and farm.crockery.done == {} and farm.crockery.counts == {HOST: 1} else "Kept yesterday's trays.")
+
+func test_replay_edges() -> String:
+	var item: String = C.WARE.keys()[0]
+	var right := solution(item)
+	var miss := C.move(0, 0, 0)
+	for row: Array in [[0, 0], [1, 0], [2, 1], [3, 1], [4, 2], [58, 2], [59, -1], [60, -1]]:
+		if C.replay(item, miss.repeat(row[0]) + right) != row[1]:
+			return "%d misses." % row[0]
+	for bad: String in ["", right + right[0], right.left(5) + C.move(5, C.turn(item, 5), 0) + right[5], String.chr(255) + right,
+			String.chr(256 + 24 * C.PIECES) + right, String.chr(0xFFFD) + right, String.chr(0x10FFFF) + right]:
+		if C.replay(item, bad) != -1:
+			return "Accepted moves %s." % bad.to_utf32_buffer().hex_encode()
+	return ""
+
+func test_bad_records() -> String:
+	var pair := C.pair(384, 1)
+	var other: String = C.pair(384, 2)[0]
+	var players: Array = [HOST, "player_2"]
+	var good := {"day": 1, "shelf": [pair[0], pair[1], other], "counts": {HOST: 2, "player_2": 1}, "done": {HOST: {pair[0]: 0, pair[1]: 2}}}
+	if not C.valid(good, 384, players) or not C.valid({}, 384, players) or C.valid(good, 385, players):
+		return "A good record or another world's."
+	for wrong: Dictionary in [{"counts": {HOST: 2, "player_9": 1}}, {"done": {"player_3": {pair[0]: 0}}},
+			{"counts": {HOST: 2}, "done": {HOST: {}, "player_2": {}}}, {"counts": {HOST: 1}},
+			{"shelf": [pair[0], other]}, {"done": {HOST: {other: 0}}}, {"counts": {HOST: 0}, "done": {}},
+			{"day": C.MAX_COUNT + 1, "done": {}}, {"day": 0, "done": {}}, {"extra": 1}]:
+		if C.valid(good.merged(wrong, true), 384, players):
+			return "Accepted %s." % wrong
+	return ""
+
+func test_nobody_in_bed_mends() -> String:
+	return _check(func(farm: State, item: String) -> String:
+		var beds: Array[String] = CoopBeds.in_bed.duplicate()
+		CoopBeds.in_bed.assign([HOST])
+		var slept: bool = farm.mend_crockery(item, 1, solution(item), 0).ok
+		CoopBeds.in_bed.clear()
+		var up: bool = farm.mend_crockery(item, 1, solution(item), 0).ok
+		CoopBeds.in_bed.assign(beds)
+		return "" if up and not slept else "Bed %s, up %s." % [slept, up])
+
+# Counts how often the quests were looked at.
+class Looked extends "res://scripts/autoload/GameState.gd":
+	var looks: Array = []
+	func update_quests(present: Array[String] = [], offers: bool = true, played: Dictionary = {}) -> void:
+		looks.append(offers)
+		super.update_quests(present, offers, played)
+
+func test_mend_moves_quests_but_a_refusal_does_not() -> String:
+	var clock: float = GameClock.elapsed_days
+	var beds: Array[String] = CoopBeds.in_bed.duplicate()
+	GameClock.elapsed_days = 0.2
+	var farm := Looked.new()
+	farm.build_registry()
+	farm.set_world_seed(384)
+	farm.walkers_node = CoopWalkers.get_script().new()
+	farm.walkers_node.stand(HOST, Vector3(83, 0, 15))
+	var commands: Node = FarmCommands.get_script().new()
+	commands.state = farm
+	commands.walkers = farm.walkers_node
+	var item: String = C.pair(384, 1)[0]
+	var args: Array = [item, 1, solution(item), 0]
+	farm.looks.clear()
+	CoopBeds.in_bed.assign([HOST])
+	var why: String = ""
+	if commands.execute(HOST, &"mend_crockery", args).ok or not farm.looks.is_empty() or HOST not in CoopBeds.in_bed:
+		why = "A refusal woke the player or touched quests."
+	CoopBeds.in_bed.clear()
+	if why == "" and (not commands.execute(HOST, &"mend_crockery", args).ok or farm.looks != [false]):
+		why = "A mend must look at quests once. %s" % [farm.looks]
+	CoopBeds.in_bed.assign(beds)
+	commands.free()
+	farm.walkers_node.free()
+	farm.free()
+	GameClock.elapsed_days = clock
+	return why
+
+func test_full_shelf_without_names() -> String:
+	var held: Dictionary = GameState.crockery
+	GameState.crockery = {"shelf": C.WARE.keys(), "day": 1, "done": {}, "counts": {HOST: 1}}
+	var view := CrockeryView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var named: int = view.display.mesh.get_faces().size()
+	var shown: bool = view.sign.visible
+	GameState.crockery.counts = {}
+	GameState.crockery_changed.emit()
+	var bare: int = view.display.mesh.get_faces().size()
+	var why: String = "" if shown and not view.sign.visible and bare < named else "A plaque with no name."
+	view.free()
+	GameState.crockery = held
+	return why
+
+func test_table_moves_and_waits_for_room() -> String:
+	var world := World.new()
+	var saved := world._saved()
+	GameState.set_world_seed(384)
+	var farm: Node = await world._open_farm()
+	var why: String = await _room(world, farm._crockery)
+	world._end_farm(farm)
+	world._put_back(saved)
+	return why
+
+func _room(world: World, view: CrockeryView) -> String:
+	var tree := world._tree()
+	await world._stand(Vector2.ZERO)
+	await tree.physics_frame
+	await tree.physics_frame
+	if not view.visible or view.collision_layer != 1:
+		return "Not solid on clear ground."
+	# Every corner stays in the cell that is kept free.
+	for part: AABB in [CrockeryView.SHELF, CrockeryView.TABLE]:
+		for i: int in 8:
+			var corner: Vector3 = view.to_global(part.get_endpoint(i)) - view.global_position
+			if absf(corner.x) > 1.0 or absf(corner.z) > 1.0:
+				return "Out of its cell at %s." % corner
+	var next: Vector2 = C.SITES[1]
+	await world._stand(next)
+	GameState.stone_pieces[Terrain.cell_at(C.SITES[0])] = StonePieces.PAD
+	GameState.stone_changed.emit()
+	for frame: int in 4:
+		await tree.physics_frame
+	if Vector2(view.position.x, view.position.z) != next or view.collision_layer != 0:
+		return "Solid on top of a walker."
+	await world._stand(next + Vector2(2, 0))
+	for frame: int in 4:
+		await tree.physics_frame
+	if view.collision_layer != 1:
+		return "Never turned solid."
+	var rover := Node3D.new()
+	rover.add_to_group(GameState.LIVE_ROVER_GROUP)
+	tree.root.add_child(rover)
+	rover.global_position = Vector3(C.SITES[2].x + 1.5, 0, C.SITES[2].y)
+	GameState.stone_pieces[Terrain.cell_at(next)] = StonePieces.PAD
+	GameState.stone_changed.emit()
+	for frame: int in 4:
+		await tree.physics_frame
+	var parked: int = view.collision_layer
+	rover.free()
+	for frame: int in 4:
+		await tree.physics_frame
+	if parked != 0 or view.collision_layer != 1:
+		return "A parked rover."
+	GameState.stone_pieces[Terrain.cell_at(C.SITES[2])] = StonePieces.PAD
+	GameState.stone_changed.emit()
+	for frame: int in 4:
+		await tree.physics_frame
+	return "" if not view.visible and view.collision_layer == 0 else "Still there with no room."
+
+func test_screen_answers_and_held_stick() -> String:
+	var world := World.new()
+	var saved := world._saved()
+	var paused: bool = GameClock.paused
+	var remote: Callable = FarmCommands.remote
+	var list: Callable = Pads.list
+	GameClock.paused = true
+	GameClock.elapsed_days = 0.2
+	GameState.set_world_seed(384)
+	GameState.crockery = {}
+	var farm: Node = await world._open_farm()
+	await world._stand(C.site(GameState) + Vector2.DOWN * 1.6)
+	var why: String = await _answers(world, farm)
+	FarmCommands.remote = remote
+	FarmCommands.guest = false
+	Pads.list = list
+	_stick(0.0)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = paused
+	return why
+
+func _stick(pushed: float) -> InputEventJoypadMotion:
+	var push := InputEventJoypadMotion.new()
+	push.axis = JOY_AXIS_LEFT_X
+	push.axis_value = pushed
+	Input.parse_input_event(push)
+	Input.flush_buffered_events()
+	return push
+
+# A page with only its last piece left to set.
+func _last_piece(farm: Node) -> CrockeryUI:
+	var page := CrockeryUI.new()
+	farm.add_child(page)
+	for i: int in 5:
+		page.place = page.piece
+		page.turns[page.piece] = C.turn(page.item, page.piece)
+		page.attempt()
+	page.place = page.piece
+	page.turns[page.piece] = C.turn(page.item, page.piece)
+	return page
+
+func _answers(world: World, farm: Node) -> String:
+	var pair := C.pair(384, 1)
+	Pads.list = func() -> Array[int]: return [0] as Array[int]
+	var push := _stick(0.9)
+	var page := CrockeryUI.new()
+	farm.add_child(page)
+	page._input(push)
+	if not page.keys[0].has_focus():
+		return "A stick held from before moved the focus."
+	page._input(_stick(0.0))
+	page._input(_stick(0.9))
+	if not page.keys[1].has_focus():
+		return "A new push did nothing."
+	_stick(0.0)
+	page.free()
+	# The host's answer comes when the test says so.
+	var gate := Gate.new()
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+		return await gate.open
+	page = _last_piece(farm)
+	page.keys[3].grab_focus()
+	page.attempt()
+	page._input(world._press(KEY_RIGHT))
+	if not page.busy or not page.keys[3].has_focus():
+		return "Focus moved during a save."
+	gate.open.emit({"ok": false, "line": C.REFUSED})
+	if page.busy or page.shell.note.text != C.REFUSED or page.fixed.size() == 6 or not page.keys[3].has_focus():
+		return "Refused: " + page.shell.note.text
+	page.attempt()
+	gate.open.emit(null)
+	if page.busy or page.shell.note.text != CrockeryUI.UNSURE or page.fixed.size() == 6:
+		return "No answer: " + page.shell.note.text
+	# The first request was saved. The book comes late, and the second one is refused.
+	page.attempt()
+	gate.open.emit({"ok": false, "line": C.REFUSED})
+	if page.shell.note.text != CrockeryUI.UNSURE:
+		return "Said a mend that may be saved was not."
+	GameState.crockery = {"day": 1, "shelf": [pair[0]], "counts": {HOST: 1}, "done": {HOST: {pair[0]: 1}}}
+	GameState.crockery_changed.emit()
+	if page.fixed.size() != 6 or not page.keys[3].disabled or not page.shell.note.text.begins_with("Mended, good. 3 ") or not page.shell.note.text.ends_with("One more tray today."):
+		return "A lost answer left it unfinished: " + page.shell.note.text
+	page.free()
+	# The book comes first, while the answer is still on its way.
+	page = _last_piece(farm)
+	if page.item != pair[1]:
+		return "Not the second tray."
+	page.attempt()
+	GameState.crockery.done[HOST][pair[1]] = 0
+	GameState.crockery.shelf.append(pair[1])
+	GameState.crockery.counts[HOST] = 2
+	GameState.crockery_changed.emit()
+	var early: String = page.shell.note.text
+	gate.open.emit(null)
+	if page.busy or page.fixed.size() != 6 or not early.ends_with("Come back tomorrow.") or page.shell.note.text != early:
+		return "The late answer undid it: " + page.shell.note.text
+	page.free()
+	page = CrockeryUI.new()
+	farm.add_child(page)
+	if page.fixed.size() != 6 or page.shell.note.text != CrockeryUI.DONE:
+		return "Both done: " + page.shell.note.text
+	page.free()
+	# Closing, a talk above and the next morning, each while a save is out.
+	GameState.crockery = {}
+	page = _last_piece(farm)
+	page.attempt()
+	page._input(world._press(KEY_ESCAPE))
+	gate.open.emit({"ok": true, "grade": 0})
+	if page.fixed.size() == 6 or not page.is_queued_for_deletion():
+		return "Went on after closing."
+	await world._frames()
+	page = _last_piece(farm)
+	page.keys[0].grab_focus()
+	var talk := Control.new()
+	farm.add_child(talk)
+	talk.add_to_group(ConversationUI.GROUP)
+	page._input(world._press(KEY_RIGHT))
+	talk.free()
+	if not page.keys[0].has_focus():
+		return "Took a key from the talk above."
+	page.attempt()
+	GameClock.elapsed_days = 1.2
+	gate.open.emit({"ok": true, "grade": 0})
+	if page.busy or page.fixed.size() == 6:
+		return "Yesterday's answer was shown."
+	await world._frames()
+	return "" if not is_instance_valid(page) else "Still open in the morning."
+
+class Gate:
+	signal open(answer: Variant)
