@@ -101,9 +101,9 @@ def is_speech(name: str, path: str) -> bool:
         or (name == "dialogue_dispatches.json" and path.startswith(("/npcs/", "/morning_dispatches[")))
 
 
-def is_lins(name: str, path: str, leaf: str) -> bool:
-    if name == "character_lin.json":
-        return is_speech(name, path)
+def is_lins(name: str, path: str, leaf: str, text: str) -> bool:
+    if text.startswith("LIN: ") or (name == "character_lin.json" and is_speech(name, path)):
+        return True
     return leaf not in {"name", "label", "title"} and not {"lin", "lin_again"}.isdisjoint(keys_above(path))
 
 
@@ -114,7 +114,7 @@ def text_problems(name: str, path: str, leaf: str, text: str) -> list[str]:
         problems.append("em-dash")
     if FILLER.search(text):
         problems.append("filler word")
-    if is_lins(name, path, leaf) and CONTRACTION.search(text):
+    if is_lins(name, path, leaf, text) and CONTRACTION.search(text):
         problems.append("contraction in Dr. Lin's line")
     if re.search(r"/steps\[\d+\]/text$", path) and size > STEP_MAX:
         problems.append(f"quest step over {STEP_MAX} characters")

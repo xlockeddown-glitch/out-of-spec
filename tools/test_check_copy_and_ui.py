@@ -71,7 +71,8 @@ def test_lengths(root, size, wrong):
 
 # Written out here, so that a key lost from the checker fails.
 SPOKEN = ["lines", "friend_lines", "memory_lines", "opening", "closing", "offer_line", "line", "say", "says", "said",
-          "speech", "reply", "replies", "thanks", "shrug", "wrong", "dishes", "leaving_line", "phone", "errand_lines", "reply_clean"]
+          "speech", "reply", "replies", "thanks", "shrug", "wrong", "dishes", "leaving_line", "phone", "errand_lines",
+          "reply_clean", "reply_gauge", "reply_anything"]
 
 
 @pytest.mark.parametrize("key", SPOKEN)
@@ -89,10 +90,23 @@ def test_a_key_beside_the_speech_is_not_speech(root):
 
 @pytest.mark.parametrize("key", ["lin", "lin_again"])
 @pytest.mark.parametrize("shape", [lambda text: text, lambda text: {"fish": text}, lambda text: {"things": {"kite": [text]}}])
-def test_lins_words_under_her_key_in_any_file(root, key, shape):
-    data(root, "show_and_tell.json", {key: shape("I'm here."), "bram": shape("I'm here.")})
-    assert [places for places in check.check_data(root).values()][0][0].startswith(f"data/show_and_tell.json:/{key}")
+@pytest.mark.parametrize("name", ["show_and_tell.json", "character_lin.json"])
+def test_lins_words_under_her_key_in_any_file(root, key, shape, name):
+    data(root, name, {key: shape("I'm here."), "bram": shape("I'm here.")})
+    assert [places for places in check.check_data(root).values()][0][0].startswith(f"data/{name}:/{key}")
     assert kinds(check.check_data(root)) == {"contraction in Dr. Lin's line": 1}
+
+
+def test_a_line_that_names_lin_is_hers(root):
+    data(root, "dialogue_dispatches.json", {"export_launch": {"seal": "LIN: It's up.", "bay": "BRAM: It's up."}})
+    assert kinds(check.check_data(root)) == {"contraction in Dr. Lin's line": 1}
+
+
+def test_a_repeated_id_is_not_a_repeated_line(root):
+    source = "trade_barter_crystal_ore_for_ice"
+    assert len(source) >= check.SAID_TWICE_MIN
+    data(root, "trade_rates.json", {"lines": [{"id": "ice", "source": source}, {"id": "salt", "source": source}]})
+    assert check.check_data(root) == {}
 
 
 def test_a_line_said_twice_is_found_by_mood_too(root):

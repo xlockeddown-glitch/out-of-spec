@@ -60,4 +60,4 @@ Quotes in "Sounds like" are from the game.
 
 ## What the check can't see
 
-Whether a line sounds like its speaker, whether a hint gives the answer away, and most text written in scripts. Reviewers read for those. Lin's contractions are checked in her own file, in `dialogue_dispatches.json` and everywhere below a `lin` or `lin_again` key; her lines anywhere else need a careful eye. The length limit for a beat holds below the speech keys listed as `BEAT_KEYS` in the checker, and below `reply_` keys; add a new key for speech there.
+Whether a line sounds like its speaker, whether a hint gives the answer away, and most text written in scripts. Reviewers read for those. Lin's contractions are checked below the speech keys in her own file, and in every file below a `lin` or `lin_again` key and in a text that starts with `LIN: `. Her lines anywhere else, other parts of `dialogue_dispatches.json` included, need a careful eye. The length limit for a beat holds below the speech keys listed as `BEAT_KEYS` in the checker, below `reply_` keys, and below `npcs` and `morning_dispatches` in `dialogue_dispatches.json`; add a new key for speech there.
