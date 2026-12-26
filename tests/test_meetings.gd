@@ -223,9 +223,12 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 	if draws > 16 or triangles > 30000:
 		return "Meetings exceeded their budget."
 	var lookout := ZoneDepth.find_in({"finds": view.groups}, "lookout_0")
-	var drive := _drive(farm, view, lookout)
-	if drive != "":
-		return drive
+	for m: Dictionary in view.groups:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 22 if Meetings.KINDS[m.kind].night else 12)
+		var drive := _drive(farm, view, m)
+		if drive != "":
+			return drive
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
 	var hen := ZoneDepth.find_in({"finds": view.groups}, "chicks_0")
 	await world._stand(hen.at + Vector2.RIGHT)
 	await world._frames(5)
@@ -270,6 +273,11 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 		var old: Dictionary = farm.verb_target()
 		if view.target().is_empty() or not (old.has("forage") or old.has("door") or old.get("verb") == WildAnimals.VERB_FEED):
 			return "Lost an older prompt to %s." % old
+	# Guests follow the date without the host's day_started signal.
+	GameClock.elapsed_days += 1
+	await world._stand(Vector2.ZERO)
+	if view.day != 5:
+		return "Guest view kept yesterday's places."
 	return ""
 
 
@@ -277,14 +285,19 @@ func _drive(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 	var car: RoverController = farm._rover
 	var home: Vector2 = m.at
 	car.global_transform = Transform3D(Basis.IDENTITY, ForageView._ground(home + Vector2.DOWN * 3) + Vector3.UP * 0.4)
+	car.global_position.z += 12
+	view._process(0.016)
+	car.global_position.z -= 12
 	for step: int in 61:
 		view._process(0.016)
-		if not m.node.visible or m.poses.size() != 1 or farm.verb_target().has("meeting"):
+		if not m.node.visible or m.poses.size() != Meetings.KINDS[m.kind].count or farm.verb_target().has("meeting"):
 			return "No lookout or a meeting prompt in the seat."
-		var delta: Vector3 = m.poses[0].origin - car.global_position
-		if absf(delta.x) < 1.5 and absf(delta.z) < 1.9:
-			return "The rover overlapped the lookout."
+		for pose: Transform3D in m.poses:
+			var delta := pose.origin - car.global_position
+			if absf(delta.x) < 1.5 and absf(delta.z) < 1.9:
+				return "The rover overlapped %s." % m.kind
 		if absf(car.global_position.z - (home.y + 3 - step * 0.1)) > 0.01:
-			return "The rover slowed down."
+			return "The rover slowed down near %s at step %d." % [m.kind, step]
+		car.global_position.y = car.ground.highest_under(car.global_transform, car.half_length_m, car.half_track_m) + 0.12
 		car.move_and_collide(Vector3.FORWARD * 0.1)
 	return ""

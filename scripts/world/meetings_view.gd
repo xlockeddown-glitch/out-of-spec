@@ -11,7 +11,6 @@ var _asking: bool = false
 
 
 func _ready() -> void:
-	GameClock.day_started.connect(_layout.unbind(1))
 	GameState.world_seed_changed.connect(_layout)
 	for changed: Signal in [GameState.structures_changed, GameState.crops_changed, GameState.stone_changed, GameState.terrain_changed]:
 		changed.connect(_cover)
@@ -52,6 +51,7 @@ static func _model(spec: Dictionary) -> Mesh:
 
 
 func _layout() -> void:
+	_near.clear()
 	for old: Dictionary in groups:
 		old.node.free()
 	day = GameClock.get_day_index()
@@ -90,6 +90,8 @@ func _cover() -> void:
 
 
 func target() -> Dictionary:
+	if day != GameClock.get_day_index():
+		return {}
 	var who := GameState.local_player_id
 	var at := ClaimCase.foot_of(GameState, who)
 	for m: Dictionary in _near:
@@ -141,15 +143,17 @@ func _process(delta: float) -> void:
 		_last = here
 		_near.clear()
 		for m: Dictionary in groups:
-			if not m.covered and here.distance_to(m.at) <= 60:
+			if not m.covered and here.distance_to(m.at) <= 58:
 				_near.append(m)
 			else:
 				m.node.visible = false
+	# A guest follows the host's date without a day_started signal.
+	var changing := day != GameClock.get_day_index()
 	var cars: Array[RoverController] = farm.other_rover_nodes()
 	cars.append(farm._rover)
 	for m: Dictionary in _near:
 		var distance := here.distance_to(m.at)
-		var wanted: bool = Meetings.KINDS[m.kind].night == GameState.forage_night()
+		var wanted: bool = not changing and Meetings.KINDS[m.kind].night == GameState.forage_night()
 		if m.shown != float(wanted):
 			var camera := get_viewport().get_camera_3d()
 			if distance <= 12 and camera != null and camera.is_position_in_frustum(ForageView._ground(m.at)):
@@ -160,9 +164,11 @@ func _process(delta: float) -> void:
 				m.shown = float(wanted)
 		else:
 			m.wait = 0.0
-		m.node.visible = m.shown > 0 and distance <= 60
+		m.node.visible = m.shown > 0
 		if m.node.visible:
 			_pose(m, foot, cars)
+	if changing and not _near.any(func(m: Dictionary) -> bool: return m.node.visible):
+		_layout()
 
 
 func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
@@ -170,18 +176,20 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 	var minutes := 0.0 if still else GameClock.get_hour() * 60.0
 	var home: Vector2 = m.at
 	var look := not still and foot.distance_to(home) <= 6 and not GameState.met_today(m.id, GameState.local_player_id)
+	look = look and absf(CoopWalkers.out[GameState.local_player_id][4]) <= CoopWalkers.STOPPED_MPS
 	var batch: MultiMesh = m.node.multimesh
 	m.poses.clear()
 	var aside := 0.0
 	var side := Vector2.RIGHT
+	var closest := 8.0
 	for car: RoverController in cars:
 		var away := home - Vector2(car.global_position.x, car.global_position.z)
-		if car.visible and away.length() < 8:
+		if car.visible and away.length() < closest:
+			closest = away.length()
 			side = Vector2(car.global_basis.x.x, car.global_basis.x.z).normalized()
 			if away.dot(side) < -0.1:
 				side = -side
-			aside = 1.0 - smoothstep(4.6, 8.0, away.length())
-			break
+			aside = 1.0 - smoothstep(4.6, 8.0, closest)
 	if m.has("stone"):
 		m.stone.transform = Transform3D(FarmEdges._lie(home).scaled_local(Vector3.ONE * m.shown), ForageView._ground(home))
 	for i: int in batch.instance_count:
@@ -202,7 +210,7 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 			"file":
 				time -= i * 2.7
 			"pair":
-				offset.x = i * 0.95
+				offset.x = i * 0.94
 				if int(minutes / 5) % 2 == i:
 					shape.y = 0.69 + 0.05 * sin(minutes * 4)
 			"night_rabbits":
@@ -210,7 +218,7 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 				if not still:
 					lift = absf(sin(time * PI)) * 0.23
 			"sleepers":
-				offset.x = i * 0.86
+				offset.x = i * 0.94
 				shape.y = 0.58 + 0.025 * sin(minutes * 0.7)
 				tilt = (i * 2 - 1) * 0.14
 		var at := Meetings.at_time(m, time) + offset
@@ -219,16 +227,32 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 			facing = (Meetings.at_time(m, time + 0.1) - at).normalized()
 		elif m.has("stone"):
 			facing = facing.rotated(0.9 * smoothstep(0.5, 0.95, sin(time * 0.5)))
-			lift = 0.35 * m.shown * (1 - smoothstep(0.4, 0.8, aside))
+			lift = 0.35 * m.shown * (1 - smoothstep(0.65, 0.9, aside))
 		if aside > 0:
-			var row := (i - (batch.instance_count - 1) * 0.5) * 1.45
-			at = at.lerp(home + side * 2.3 + side.orthogonal() * row, aside)
+			# Swing a whole line together. Straight interpolation can cross the followers.
+			var middle := (batch.instance_count - 1) * 0.5
+			if Meetings.KINDS[m.kind].radius > 0:
+				var lag := (minutes - time) * TAU / 24
+				var gap: float = {"file": 0.707, "chicks": 0.419, "night_rabbits": TAU / 3}[m.kind]
+				var angle := lerp_angle(minutes * TAU / 24 - gap * middle, side.angle(), aside)
+				var spread := lerpf(gap * middle - lag, (middle - i) * 0.55, aside)
+				at = home + Vector2.from_angle(angle + spread) * lerpf(at.distance_to(home), 3.0, aside)
+			else:
+				var axis := side.orthogonal()
+				if axis.x < 0:
+					axis = -axis
+				var row := Vector2.RIGHT.slerp(axis, aside) * (i - middle)
+				at = home + side * 2.3 * aside + row * 0.94 + Vector2.RIGHT * middle * 0.94 * (1 - aside)
 			if not still:
 				lift += absf(sin(aside * TAU)) * 0.36
 		elif look:
-			facing = foot - at
+			facing = foot - (home + Vector2.RIGHT * 0.47 if m.kind == "sleepers" else at)
 		var spin := Basis(Vector3.UP, atan2(-facing.x, -facing.y))
-		var pose := FarmEdges._lie(at) * spin * Basis(Vector3.BACK, tilt)
+		var slope := FarmEdges._lie(at)
+		if not GameState.dug.is_empty():
+			slope.x.y = ForageView._ground(at + Vector2.RIGHT * 0.5).y - ForageView._ground(at - Vector2.RIGHT * 0.5).y
+			slope.z.y = ForageView._ground(at + Vector2.DOWN * 0.5).y - ForageView._ground(at - Vector2.DOWN * 0.5).y
+		var pose := slope * spin * Basis(Vector3.BACK, tilt)
 		var transform_at := Transform3D(pose.scaled_local(shape * size), ForageView._ground(at) + Vector3.UP * lift)
 		m.poses.append(transform_at)
 		batch.set_instance_transform(i, transform_at)
