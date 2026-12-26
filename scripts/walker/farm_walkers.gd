@@ -117,6 +117,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	var at: Vector3 = CoopWalkers.spot(CoopWalkers.out[own])
 	if _own == null:
+		if GameState.within_reach(at, GameState.TUNNEL_PAD):
+			at = _clear_mouth(at)
 		_own = Walker.new()
 		_own.name = "Walker"
 		_own.camera = camera
@@ -275,6 +277,21 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 ## Clear ground beside `for_rover` (defaults to the local rover), or not finite if
 ## there is none. Each player has a spot of their own to try first, and one someone
 ## stands on comes last.
+func _clear_mouth(start: Vector3) -> Vector3:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = Walker.capsule()
+	query.collision_mask = Walker.MASK
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for offset: Vector3 in [Vector3.ZERO] + SPOTS:
+		var at: Vector3 = start + offset
+		at.y = Terrain.height(Vector2(at.x, at.z), GameState.dug)
+		query.transform.origin = at + Vector3.UP * (Walker.TALL_M * 0.5 + LIFT_M)
+		if not Terrain.is_deep(Vector2(at.x, at.z)) and space.intersect_shape(query, 1).is_empty():
+			CoopWalkers.moved(at, 0.0, 0.0)
+			return at
+	return start
+
+
 func clear_spot(for_rover: RoverController = null) -> Vector3:
 	var target: RoverController = for_rover if for_rover != null else rover
 	if target == null:

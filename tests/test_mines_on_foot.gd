@@ -9,10 +9,10 @@ var commands: Node
 var previous: float
 
 
-func _start() -> void:
+func _start(network: bool = false) -> void:
 	previous = GameClock.elapsed_days
 	GameClock.elapsed_days = 0.0
-	var session: Node = _session()
+	var session: Node = _host() if network else _session()
 	commands = session.commands
 	farm = commands.state
 	farm.set_world_seed(0)
@@ -97,3 +97,98 @@ func test_console_and_old_books() -> String:
 		if farm.farm_from_dict(data) != "" or farm.trip_on_foot or farm.rover_lent != (depth >= 0):
 			return _end("Old tractor save at %d" % depth)
 	return _end()
+
+
+func _edge(at: Vector3, action: StringName, args: Array, who: String = HOST) -> String:
+	_stand(at + Vector3.RIGHT * 4.01, who)
+	if commands.execute(who, action, args) == "":
+		return "%s worked beyond reach" % action
+	_stand(at + Vector3.RIGHT * 4.0, who)
+	var reason: String = commands.execute(who, action, args)
+	return "" if reason == "" else "%s refused at 4 meters. %s" % [action, reason]
+
+
+func test_hatches_lift_and_tomorrow_move_both_walkers() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	crew.stand(FRIEND, farm.TUNNEL_PAD)
+	farm.walk_tubes(FRIEND)
+	for depth: int in 3:
+		var reason: String = _edge(ZoneDepth.descent_position(depth), &"change_depth", [depth + 1], FRIEND)
+		if reason != "" or crew.zone_poses(ZONE, depth + 1).size() != 2:
+			return _end("Hatch %d. %s" % [depth, reason])
+	_stand(ZoneDepth.lift_position(3))
+	GameClock.elapsed_days += 1.0
+	farm.settle_rover_depth()
+	for who: String in [HOST, FRIEND]:
+		var at: Vector3 = farm.tunnel_actor(who)
+		if not at.is_equal_approx(ZoneDepth.start_transform().origin * Vector3(1, 0, 1)) or not crew._zone_floor(at, Walker.RADIUS_M):
+			return _end("Both start on clear ground")
+	for ask: Array in [[3, &"repair_lift", []], [3, &"use_lift", [0]], [0, &"use_lift", [3]]]:
+		var why: String = _edge(ZoneDepth.lift_position(ask[0]), ask[1], ask[2])
+		if why != "" or crew.zone_poses(ZONE, farm.rover_depth).size() != 2:
+			return _end("Lift. " + why)
+	return _end(_edge(ZoneDepth.ascent_position(), &"change_depth", [2]))
+
+
+func test_late_guest_takes_the_find_once_from_their_own_feet() -> String:
+	_start(true)
+	farm.walk_tubes(HOST)
+	_stand(ZoneDepth.descent_position())
+	farm.change_depth(1, HOST)
+	var guest: Node = _guest(_sessions[0])
+	var id: String = guest.commands.state.local_player_id
+	farm.player_places[id] = [ZonePresence.DOME, 0]
+	if farm.fast_travel(ZONE, id) != "" or crew.zone_poses(ZONE, 1).size() != 2:
+		return _end("Late arrival at depth 1. " + id)
+	var layout: Dictionary = ZoneDepth.layout(0, ZONE, 1, 1)
+	var find: Dictionary = layout.finds[0]
+	var at: Vector3 = TunnelRock.at_in(layout.grid, find.cell)
+	_stand(at + Vector3.RIGHT * 4.01, id)
+	if farm.take_find(find.id, 1, id) == "":
+		return _end("Out of reach")
+	_stand(at + Vector3.RIGHT * 4.0, id)
+	_stand(at)
+	var answer: Array = _request(guest, &"take_find", [find.id, 1])
+	_until(func() -> bool: return not answer.is_empty())
+	var paid: Array = [farm.credits, farm.crystal_ore]
+	if answer != [""] or farm.take_find(find.id, 1, HOST) == "" or paid != [farm.credits, farm.crystal_ore]:
+		return _end("A guest beside the find wins once, away from the anchor. %s" % [answer])
+	var vent: Dictionary = ZoneHazards.vents_for(0, ZONE, 1, 1)[0]
+	return _end(_edge(TunnelRock.at_in(layout.grid, vent.cell), &"take_find", [ZoneHazards.sample_id(1, vent.id), 1]))
+
+
+func test_ice_still_needs_a_rover() -> String:
+	_start()
+	farm.rover_zone = IceDepth.ZONE
+	farm.rover_depth = 1
+	farm.player_places[HOST] = [IceDepth.ZONE, 1]
+	var ice: Dictionary = IceDepth.layout(0, 1, 1)
+	var at: Vector3 = TunnelRock.at_in(ice.grid, ice.finds[0].cell)
+	farm.park_rover(farm.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, at))
+	crew._put_in_zone(HOST, IceDepth.ZONE, 1, [at.x, 0.0, at.z, 0.0, 0.0])
+	for ask: Array in [[&"take_find", [ice.finds[0].id, 1]], [&"change_depth", [0]], [&"use_lift", [0]], [&"repair_lift", []], [&"place_beacon", ["spot_west"]], [&"clear_loose_basalt", [1]], [&"enter_vent", ["vent", 1]], [&"catch_sentinel", [50.0]], [&"catch_vent_spider", [25.0]], [&"buy_camp_supplies", []], [&"leave_zone", []]]:
+		if commands.execute(HOST, ask[0], ask[1]) != CoopWalkers.REFUSAL:
+			return _end("Ice let a walker ask for %s" % ask[0])
+	return _end()
+
+
+func test_beacon_camp_crawl_and_basalt() -> String:
+	_start()
+	farm.walk_tubes(HOST)
+	farm.quest_state.beacon_run = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [HOST], "done": -1}
+	farm.camps_open.append(ZONE)
+	for ask: Array in [[LavaHub.spot_position("spot_west"), &"place_beacon", ["spot_west"]], [Camp.position(ZONE), &"buy_camp_supplies", []]]:
+		var why: String = _edge(ask[0], ask[1], ask[2])
+		if why != "":
+			return _end(why)
+	var area: WalkArea = WalkArea.get_area(LavaCrawl.ID)
+	for distance: float in [4.01, 4.0]:
+		_stand(LavaCrawl.hub_position() + Vector3.RIGHT * distance)
+		if crew._may_enter_area(HOST, area, area.cell_to_world(area.spawn_cell)) != (distance == 4.0):
+			return _end("Crawl mouth")
+	farm.lab_xp = farm.xp_for_level(10)
+	farm.lifts_repaired[ZONE] = [3]
+	farm._move_rover_to(4, ZoneDepth.start_transform(), HOST)
+	var layout: Dictionary = ZoneDepth.layout(0, ZONE, 4, 1)
+	return _end(_edge(TunnelRock.at_in(layout.grid, layout.fall.beside), &"clear_loose_basalt", [1]))

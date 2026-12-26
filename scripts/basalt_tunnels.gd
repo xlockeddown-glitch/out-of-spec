@@ -309,11 +309,18 @@ func _on_foot() -> bool:
 	return _can_walk_here() and CoopWalkers.is_in_zone(GameState.local_player_id, _zone_id())
 
 
+func _actor_at() -> Vector3:
+	var live: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
+	if not _can_walk_here():
+		return live
+	var at: Variant = GameState.tunnel_actor(GameState.local_player_id, live)
+	return at if at != null else Vector3.INF
+
+
 func _at_exit() -> bool:
 	if not _on_foot():
 		return _exit_pad.rover_inside
-	var at: Variant = GameState.tunnel_actor(GameState.local_player_id, _rover.global_position)
-	return at != null and GameState.within_reach(at, ZoneDepth.ascent_position() if _below else GameState.TUNNEL_EXIT)
+	return (_below or not GameState.rover_lent) and GameState.within_reach(_actor_at(), ZoneDepth.ascent_position() if _below else GameState.TUNNEL_EXIT)
 
 
 func _check_walker_return() -> void:
@@ -358,6 +365,7 @@ func _on_walkers_forgotten() -> void:
 
 
 func _process(_delta: float) -> void:
+	var origin: Vector3 = _actor_at()
 	_check_walker_return()
 	if not CoopWalkers.asking:
 		if _on_foot() and not _was_on_foot:
@@ -368,11 +376,11 @@ func _process(_delta: float) -> void:
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
 	var reach: bool = _can_catch_vent_spider() if _below else _can_catch()
-	var rover_free: bool = _rover.away_text() == "" and not _on_foot()
+	var rover_free: bool = _rover.away_text() == "" and origin.is_finite()
 	# A held beacon and an empty spot in reach: the spot wins over the Sentinel's
 	# catch, so the prompt and E agree on one target.
 	var spot_wins: bool = reach and rover_free and _holding_beacon \
-			and not LavaHub.nearest(_rover.global_position, GameState.beacons_placed, true).is_empty()
+			and not LavaHub.nearest(origin, GameState.beacons_placed, true).is_empty()
 	var catching: bool = reach and not spot_wins
 	if catching and not _told_reach:
 		_told_reach = true
@@ -392,7 +400,7 @@ func _process(_delta: float) -> void:
 		if _hub_near.is_empty() and rover_free and not catching:
 			_hub_near = _sample_near(TunnelRock.CELL_M * 0.5)  # over the vent, it is nearer than a way down beside it
 	else:
-		_hub_near = LavaHub.nearest(_rover.global_position, GameState.beacons_placed, spot_wins) if rover_free and not catching else {}
+		_hub_near = LavaHub.nearest(origin, GameState.beacons_placed, spot_wins) if rover_free and not catching else {}
 	if _hub_near.is_empty() and rover_free and not catching:
 		_hub_near = _station_near()
 	if _hub_near.is_empty() and rover_free and not catching and _below:
@@ -401,7 +409,7 @@ func _process(_delta: float) -> void:
 		_hub_near = _sample_near(ZoneDepth.REACH_M)  # last, so a vent never hides the way down beside it
 	if _hub_near.is_empty() and rover_free and not catching and not _below:
 		_hub_near = _camp_near()
-		if _hub_near.is_empty() and LavaCrawl.near_hub_hatch(_rover.global_position):
+		if _hub_near.is_empty() and LavaCrawl.near_hub_hatch(origin):
 			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }  # last, so it never hides another hub spot
 	if _hub_near.is_empty() and rover_free and not catching and _can_wrap():
 		_hub_near = { "kind": WRAP, "id": "" }  # after all of them: it waits for a place with nothing else to use
@@ -413,15 +421,16 @@ func _process(_delta: float) -> void:
 ## Lights the vents by the clock, tells of one the rover comes near, and, the first time
 ## the rover is in a hot one, tells the host (its heat command; the host decides).
 func _watch_vents(rover_free: bool) -> void:
+	var origin: Vector3 = _actor_at()
 	var now: float = GameClock.elapsed_days
 	_depth_props.show_heat(now)
-	var cell: Vector2i = ZoneHazards.cell_of(_rover.global_position) if rover_free else Vector2i(-1, -1)
+	var cell: Vector2i = ZoneHazards.cell_of(origin) if rover_free else Vector2i(-1, -1)
 	var here: Dictionary = ZoneHazards.vent_at(_vents, cell)
 	var near_text: String = ""
 	var in_text: String = ""
 	for vent: Dictionary in _vents:
 		var there: Vector3 = TunnelRock.at(vent["cell"])
-		if rover_free and Vector2(there.x - _rover.global_position.x, there.z - _rover.global_position.z).length() <= ZoneDepth.REACH_M:
+		if rover_free and Vector2(there.x - origin.x, there.z - origin.z).length() <= ZoneDepth.REACH_M:
 			near_text = str(vent["id"])
 	if not here.is_empty() and ZoneHazards.is_hot(here, now):
 		in_text = str(here["id"])
@@ -491,11 +500,11 @@ func _build_walk_hatch(parent: Node, id: String, at: Vector3) -> void:
 
 func _enter_walk_hatch(id: String) -> void:
 	var area := WalkArea.get_area(id)
-	if _below or _rover.away_text() != "" or not area.near_hub.call(_rover.global_position) or not _rover.is_stopped():
-		_hud.push_log("Park at the crawlspace hatch first.")
+	if _below or _rover.away_text() != "" or not area.near_hub.call(_actor_at()) or (not _on_foot() and not _rover.is_stopped()):
+		_hud.push_log("Stand by the crawlspace hatch first.")
 		return
 	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(id, _rover.global_transform)
+	WalkAreaScene.begin(id, Transform3D(Basis.IDENTITY, _actor_at()) if _on_foot() else _rover.global_transform)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 
@@ -534,20 +543,22 @@ func _job_index(event: InputEvent) -> int:
 func verb_target() -> Dictionary:
 	if SceneSwitcher.is_busy():
 		return {}
-	var at: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
-	if _on_foot() and GameState.trip_on_foot:
-		return {"at": CoopWalkers.spot(CoopWalkers.pose_of(GameState.local_player_id)), "verb": VERB_UP if _below else "Walk out"} if _at_exit() else {}
-	if _on_foot():
-		return { "at": at, "verb": "Get in rover", "action": &"get_out_in" } if _walkers.rover_in_reach() else {}
+	var at: Vector3 = _actor_at()
+	if not at.is_finite():
+		return {}
 	if _rover.away_text() != "":
 		return { "at": at, "verb": VERB_FARM }
-	if _exit_pad.rover_inside:
+	if _at_exit():
+		if _on_foot() and not _below and GameState.trip_on_foot:
+			return {"at": at, "verb": "Walk out"}
 		return { "at": at, "verb": VERB_UP if _below else (VERB_LEAVE if GameState.rover_lent else VERB_HOME) }
 	if _in_reach:
 		return { "at": at, "verb": VERB_CATCH }
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
 	if verb != "":
 		return { "at": at, "verb": verb }
+	if _on_foot():
+		return {"at": _rover.global_position, "verb": "Get in rover", "action": &"get_out_in"} if not GameState.trip_on_foot and _walkers.rover_in_reach() else {}
 	return { "at": at, "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
 
 
@@ -594,7 +605,7 @@ func _hub_verb(target: Dictionary) -> String:
 		SAMPLE:
 			return VERB_SAMPLE
 		BASALT:
-			return "Drill it clear (%d ore)" % ZoneDepth.BASALT_CLEAR_ORE
+			return "Clear it (%d ore)" % ZoneDepth.BASALT_CLEAR_ORE
 		"sign":
 			return VERB_SIGN
 		CAMP:
@@ -655,10 +666,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_use_fuel_can(true)
 		return
-	if _on_foot() and not GameState.trip_on_foot and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
+	if _on_foot() and not GameState.trip_on_foot and (event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 		get_viewport().set_input_as_handled()
 		# The drive axes walk the player; the remaining rover controls are refused.
-		if event.is_action_pressed(&"interact") or not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
+		if not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
 			_hud.push_log(CoopWalkers.REFUSAL)
 		return
 	if event.is_action_pressed(&"interact") and SceneSwitcher.is_busy():
@@ -826,8 +837,9 @@ func _tell_hub() -> void:
 		SAMPLE:
 			_hud.push_log("VENT: press " + Controls.prompt(&"interact") + " to take a sample.")  # [PLACEHOLDER]
 		BASALT:
-			_hud.push_log("LOOSE BASALT: press %s to drill it clear (%d crystal ore)." % [Controls.prompt(&"interact"), ZoneDepth.BASALT_CLEAR_ORE])
-			_tell_tip(&"basalt")
+			_hud.push_log("LOOSE BASALT: press %s to clear it (%d crystal ore)." % [Controls.prompt(&"interact"), ZoneDepth.BASALT_CLEAR_ORE])
+			if not _on_foot():
+				_tell_tip(&"basalt")
 		CAMP:
 			_tell_camp()
 		WRAP:
@@ -955,6 +967,7 @@ func _hung_lamps() -> Array[Vector3]:
 
 ## The nearest find not taken within reach of the rover: { "kind": FIND, "id" }, or {}.
 func _nearest_find() -> Dictionary:
+	var origin: Vector3 = _actor_at()
 	var taken: Array = _taken_today()
 	var best: float = ZoneDepth.REACH_M
 	var found: Dictionary = {}
@@ -962,7 +975,7 @@ func _nearest_find() -> Dictionary:
 		if str(find["id"]) in taken:
 			continue
 		var there: Vector3 = TunnelRock.at(find["cell"])
-		var away: float = Vector2(there.x - _rover.global_position.x, there.z - _rover.global_position.z).length()
+		var away: float = Vector2(there.x - origin.x, there.z - origin.z).length()
 		if away <= best:
 			best = away
 			found = { "kind": FIND, "id": str(find["id"]) }
@@ -972,6 +985,7 @@ func _nearest_find() -> Dictionary:
 ## The nearest vent within `reach_m` whose sample nobody took today, or {}. Only the Lava
 ## Tubes' own scene has _vents.
 func _sample_near(reach_m: float) -> Dictionary:
+	var origin: Vector3 = _actor_at()
 	if _vents.is_empty():
 		return {}
 	var taken: Array = _taken_today()
@@ -980,7 +994,7 @@ func _sample_near(reach_m: float) -> Dictionary:
 	for vent: Dictionary in _vents:
 		var id: String = ZoneHazards.sample_id(_built_depth, str(vent["id"]))
 		var there: Vector3 = TunnelRock.at(vent["cell"])
-		var away: float = Vector2(there.x - _rover.global_position.x, there.z - _rover.global_position.z).length()
+		var away: float = Vector2(there.x - origin.x, there.z - origin.z).length()
 		if away <= best and not id in taken:
 			best = away
 			found = { "kind": SAMPLE, "id": id }
@@ -1014,7 +1028,7 @@ func _basalt_near() -> Dictionary:
 	if fall.is_empty() or bool(fall.get("cleared", false)):
 		return {}
 	var there: Vector3 = TunnelRock.at_in(ZoneDepth.local_layout["grid"], fall["beside"])
-	if Vector2(there.x - _rover.global_position.x, there.z - _rover.global_position.z).length() <= ZoneDepth.REACH_M:
+	if Vector2(there.x - _actor_at().x, there.z - _actor_at().z).length() <= ZoneDepth.REACH_M:
 		return { "kind": BASALT, "id": ZoneDepth.BASALT_FALL_ID }
 	return {}
 
@@ -1024,7 +1038,7 @@ func _use_basalt() -> void:
 	if not is_inside_tree():
 		return
 	_told_hub = ""
-	_hud.push_log("LOOSE BASALT: " + (problem if problem != "" else "drilled clear for today."))
+	_hud.push_log("LOOSE BASALT: " + (problem if problem != "" else "cleared for today."))
 
 
 ## The depth whose lift this screen shows: the hub's (0) goes to the deepest repaired
@@ -1035,7 +1049,7 @@ func _lift_depth() -> int:
 
 ## The way down or the lift the rover is by (below: only if the depth has one), or {}.
 func _station_near() -> Dictionary:
-	var at: Vector3 = _rover.global_position
+	var at: Vector3 = _actor_at()
 	if ZoneDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 		return { "kind": HATCH, "id": "" }
 	if (_built_depth == 0 or ZoneDepth.is_lift_depth(_built_depth, _zone_id())) and ZoneDepth.near_lift(at, _built_depth):
@@ -1047,7 +1061,7 @@ func _station_near() -> Dictionary:
 ## told again when a night's supplies are bought.
 func _camp_near() -> Dictionary:
 	var zone: String = _zone_id()
-	if Camp.has_camp(zone) and GameState.camps_open.has(zone) and Camp.near(zone, _rover.global_position):
+	if Camp.has_camp(zone) and GameState.camps_open.has(zone) and Camp.near(zone, _actor_at()):
 		return { "kind": CAMP, "id": str(GameState.camp_supplies) }
 	return {}
 
@@ -1231,19 +1245,19 @@ func _on_new_day(_day: int) -> void:
 
 
 func _can_catch() -> bool:
-	return (not _on_foot() and _rover.away_text() == "" and _rover.is_stopped() and not GameState.rover_lights
-		and GameState.sentinel_in_reach(_rover.global_position))
+	return (_rover.away_text() == "" and (_on_foot() or _rover.is_stopped() and not GameState.rover_lights)
+		and GameState.sentinel_in_reach(_actor_at()))
 
 
 ## The vent spider (VentSpider) is up, on this level, beside the stopped rover.
 func _can_catch_vent_spider() -> bool:
-	return (_zone_id() == ZoneDepth.ZONE and _built_depth == VentSpider.DEPTH and not _on_foot() and _rover.away_text() == ""
-		and _rover.is_stopped() and GameState.vent_spider_in_reach(_rover.global_position))
+	return (_zone_id() == ZoneDepth.ZONE and _built_depth == VentSpider.DEPTH and _rover.away_text() == ""
+		and (_on_foot() or _rover.is_stopped()) and GameState.vent_spider_in_reach(_actor_at()))
 
 
 ## A spool of her resin is in stock, the pack is not wrapped, and the interact key has nothing else to do.
 func _can_wrap() -> bool:
-	return (not GameState.pack_wrapped and _zone_id() == ZoneDepth.ZONE and GameState.whole_spools_of(StringName(VentSpider.SPECIES)) > 0
+	return (not _on_foot() and not GameState.trip_on_foot and not GameState.pack_wrapped and _zone_id() == ZoneDepth.ZONE and GameState.whole_spools_of(StringName(VentSpider.SPECIES)) > 0
 		and _rover.is_stopped() and not _rover.is_flat() and not _exit_pad.rover_inside)
 
 

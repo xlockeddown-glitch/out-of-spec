@@ -4074,8 +4074,8 @@ func _beds() -> Object:
 
 ## Host: why `player_id` can't sleep at the camp in `zone` tonight, or "" (Camp.sleep_problem).
 func camp_problem(player_id: String, zone: String, paid: bool = false) -> String:
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-	var near: bool = at != null and Camp.near(zone, at, Camp.HOST_REACH_SLACK_M)
+	var at: Variant = tunnel_actor(player_id)
+	var near: bool = at != null and Camp.near(zone, at, 0.0 if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) else Camp.HOST_REACH_SLACK_M)
 	var why: String = Camp.sleep_problem(zone, camps_open.has(zone), depth_of(player_id), rover_zone == zone and rover_depth == 0, near, maxi(camp_supplies, 1 if paid else 0))
 	if why != "" or paid:
 		return why  # a night paid for tonight is not asked for the heater again
@@ -4190,8 +4190,8 @@ func buy_camp_supplies(player_id: String = "") -> String:
 	var zone: String = _zone_place_of(player_id)
 	if zone == "":
 		return Camp.buy_problem("", false, "", 0, camp_supplies, credits, false)
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-	var near: bool = rover_zone == zone and rover_depth == 0 and at != null and Camp.near(zone, at, Camp.HOST_REACH_SLACK_M)
+	var at: Variant = tunnel_actor(player_id)
+	var near: bool = rover_zone == zone and rover_depth == 0 and at != null and Camp.near(zone, at, 0.0 if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) else Camp.HOST_REACH_SLACK_M)
 	var reason: String = Camp.buy_problem(zone, camps_open.has(zone), zone, depth_of(player_id), camp_supplies, credits, near)
 	if reason != "":
 		return reason
@@ -10434,15 +10434,15 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 	var hub_hatch: Vector3 = AquiferDepth.hatch_position() if aquifer else (MineDepth.hatch_position() if mine else (IceDepth.hatch_position() if ice else (VallesDepth.hatch_position() if valles else (OlympusDepth.hatch_position() if olympus else (PolarDepth.hatch_position() if polar else ZoneDepth.descent_position(0, rover_zone))))))
 	var down_at: Vector3 = hub_hatch if rover_depth == 0 else ZoneDepth.descent_position(rover_depth, rover_zone)
 	var there: Vector3 = down_at if going_down else ZoneDepth.ascent_position()
-	reason = _rover_reach_problem(there, rover_zone)
+	reason = _rover_reach_problem(there, rover_zone, player_id)
 	if reason != "":
 		return reason
 	var pose: Transform3D = ZoneDepth.arrival_pose(target_depth, going_down, false, rover_zone)
 	if (aquifer or mine or ice or valles or olympus or polar) and not going_down and target_depth == 0:
 		pose = Transform3D(Basis.IDENTITY, hub_hatch + Vector3(0.0, 0.05, TunnelRock.CELL_M))  # beside the Aquifer's or Mine's hatch
-	_move_rover_to(target_depth, pose)
+	_move_rover_to(target_depth, pose, player_id)
 	_note_zone_depth(rover_zone, target_depth, player_id)
-	if going_down and rover_zone == TUNNELS_ZONE and not FarmCommands.guest:
+	if going_down and rover_zone == TUNNELS_ZONE and not trip_on_foot and not FarmCommands.guest:
 		_apply_basalt_knock(target_depth, player_id)
 	return ""
 
@@ -10562,6 +10562,8 @@ func lava_deep_problem() -> String:
 func _rover_trip_problem(player_id: String) -> String:
 	if not rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
 		return "The rover is not in a zone."
+	if rover_zone == TUNNELS_ZONE and (trip_on_foot or _walkers().is_in_zone(_player(player_id))):
+		return "" if tunnel_actor(player_id) != null else "Join the group first."
 	var driver: String = CoopRovers.driver(TUNNEL_ROVER)
 	if driver == "":
 		var here: bool = place_of(player_id) == rover_zone and depth_of(player_id) == rover_depth
@@ -10596,17 +10598,27 @@ func tunnel_actor(player_id: String, live: Variant = null) -> Variant:
 	return live if live != null else _rover_pose_now(TUNNEL_ROVER)
 
 
-func _rover_reach_problem(there: Vector3, want: String = TUNNELS_ZONE) -> String:
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+func _rover_reach_problem(there: Vector3, want: String = TUNNELS_ZONE, player_id: String = "") -> String:
+	var at: Variant = tunnel_actor(player_id)
+	if want == TUNNELS_ZONE and _walkers().is_in_zone(_player(player_id)) and (at == null or not within_reach(at, there)):
+		return "Walk closer."
 	return ZoneDepth.reach_problem(there, rover_zone, at != null, at if at != null else Vector3.ZERO, want)
 
 
 ## Host: puts the rover at `target_depth` at `pose` and tells everyone.
-func _move_rover_to(target_depth: int, pose: Transform3D) -> void:
+func _move_rover_to(target_depth: int, pose: Transform3D, leader: String) -> void:
 	rover_depth = target_depth
 	rover_transforms[TUNNEL_ROVER] = pose
 	rover_epoch += 1
 	_note_depth(rover_zone, target_depth)
+	if rover_zone == TUNNELS_ZONE:
+		if trip_on_foot:
+			for who: String in player_places:
+				if place_of(who) == rover_zone and not is_camping(who) and not _walkers().is_in_area(who):
+					_set_place(who, rover_zone, target_depth)
+					_walkers().arrive_below(who)
+		var destination: String = "the hub" if target_depth == 0 else "depth %d" % target_depth
+		post_phone("%s led the group to %s." % [CoopUI.player_name(_player(leader), self), destination])
 	_emit_field_rover_changed()
 
 
@@ -10693,7 +10705,7 @@ func repair_lift(player_id: String = "") -> String:
 	var reason: String = ice_depth_problem(depth) if zone == IceDepth.ZONE else (deep_problem(zone) if ZoneDepth.is_deep(depth) else "")
 	if reason != "":
 		return reason
-	reason = _rover_reach_problem(ZoneDepth.lift_position(depth), zone)
+	reason = _rover_reach_problem(ZoneDepth.lift_position(depth), zone, player_id)
 	if reason != "":
 		return reason
 	var cost: Vector2i = ZoneDepth.lift_cost(depth)
@@ -10741,13 +10753,13 @@ func use_lift(target_depth: int, player_id: String = "") -> String:
 		reason = deep_problem(rover_zone)
 		if reason != "":
 			return reason
-	reason = _rover_reach_problem(ZoneDepth.lift_position(rover_depth), rover_zone)
+	reason = _rover_reach_problem(ZoneDepth.lift_position(rover_depth), rover_zone, player_id)
 	if reason != "":
 		return reason
 	var going_down: bool = target > rover_depth
-	_move_rover_to(target, ZoneDepth.arrival_pose(target, target > 0, true))
+	_move_rover_to(target, ZoneDepth.arrival_pose(target, target > 0, true), player_id)
 	_note_zone_depth(rover_zone, target, player_id)
-	if going_down and rover_zone == TUNNELS_ZONE and not FarmCommands.guest:
+	if going_down and rover_zone == TUNNELS_ZONE and not trip_on_foot and not FarmCommands.guest:
 		_apply_basalt_knock(target, player_id)
 	return ""
 
@@ -11239,7 +11251,9 @@ func leave_zone(player_id: String = "") -> String:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:
 		return "The way home is from the hub."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
+	if zone == TUNNELS_ZONE and _walkers().is_in_zone(player_id) and (at == null or not within_reach(at, TUNNEL_EXIT)):
+		return "Walk to the exit in the hub."
 	if at == null or (at as Vector3).distance_to(TUNNEL_EXIT) > TUNNEL_PAD_REACH_M:
 		return "The rover is not on the pad."
 	_in_transit.erase(player_id)
@@ -14687,7 +14701,9 @@ func place_beacon(spot_id: String, player_id: String = "") -> String:
 	if reason == "":
 		reason = LavaHub.job_problem(quest_state)
 	if reason == "":
-		var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
+		var at: Variant = tunnel_actor(player_id)  # honours the told pose and the drive lease
+		if at != null and _walkers().is_in_zone(player_id) and not within_reach(at, LavaHub.spot_position(spot_id)):
+			return "Walk closer to the spot."
 		reason = LavaHub.reach_problem(spot_id, rover_zone, at != null, at if at != null else Vector3.ZERO)
 	if reason != "":
 		return reason
@@ -14771,7 +14787,9 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 	var rover_at: Variant = null
 	if reason == "":
 		var find: Dictionary = ZoneDepth.find_in(today, find_id)
-		rover_at = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
+		rover_at = tunnel_actor(player_id)  # honours the told pose and the drive lease
+		if zone == TUNNELS_ZONE and rover_at != null and _walkers().is_in_zone(player_id) and not within_reach(rover_at, TunnelRock.at_in(today.grid, find.cell)):
+			return AquiferDepth.find_result(false, false, "", "Walk closer to the find.")
 		reason = ZoneDepth.reach_problem(TunnelRock.at_in(today["grid"], find["cell"]), rover_zone, rover_at != null, rover_at if rover_at != null else Vector3.ZERO, zone)
 		if reason == "" and aquifer:
 			# Deep water is in the way as it is for the rover: a find past it waits for the pump.
@@ -15109,9 +15127,9 @@ func clear_loose_basalt(layout_day: int, player_id: String = "") -> String:
 		return "No loose basalt here."
 	if cleared:
 		return "Already cleared today."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	var there: Vector3 = TunnelRock.at_in(today["grid"], fall["beside"])
-	if at == null or Vector2(there.x - (at as Vector3).x, there.z - (at as Vector3).z).length() > ZoneDepth.REACH_M + ZoneDepth.HOST_REACH_SLACK_M:
+	if at == null or Vector2(there.x - (at as Vector3).x, there.z - (at as Vector3).z).length() > ZoneDepth.REACH_M + (0.0 if _walkers().is_in_zone(who) else ZoneDepth.HOST_REACH_SLACK_M):
 		return "Too far."
 	if crystal_ore < ZoneDepth.BASALT_CLEAR_ORE:
 		return "Not enough crystal ore."
@@ -15212,7 +15230,7 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 	if reason == "":
 		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth_of(player_id), day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, depth_of(player_id)))
 		var vent: Dictionary = ZoneHazards.vent_in(vents, vent_id)
-		var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
+		var at: Variant = tunnel_actor(player_id)  # honours the told pose and the drive lease
 		reason = ZoneHazards.reach_problem(TunnelRock.at_in(today["grid"], vent["cell"]), rover_zone, at != null, at if at != null else Vector3.ZERO)
 	if reason != "":
 		return reason
@@ -15293,11 +15311,11 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 		return "The cup can't hold that."
 	if not rover_in_tunnels:
 		return "The rover is not in the tunnels."
-	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+	if not _walkers().is_in_zone(_player(player_id), TUNNELS_ZONE) and not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
 		return "Someone else is driving the rover."
 	if _not_with_rover(player_id) or rover_depth != 0:
 		return "Nothing is in the cup's reach."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose: no save of this screen's rover over it
+	var at: Variant = tunnel_actor(player_id)  # honours the told pose: no save of this screen's rover over it
 	if at != null:
 		watch_sentinel(TUNNEL_ROVER, at, 0.0)
 	if is_caught(SENTINEL) or at == null or not sentinel_in_reach(at as Vector3):
@@ -15368,9 +15386,9 @@ func catch_vent_spider(reading_c: float, player_id: String = "") -> String:
 		return "The cup can't hold that."
 	if not rover_in_tunnels:
 		return "The rover is not in the tunnels."
-	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+	if not _walkers().is_in_zone(_player(player_id), TUNNELS_ZONE) and not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
 		return "Someone else is driving the rover."
-	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var at: Variant = tunnel_actor(player_id)
 	if _not_with_rover(player_id) or rover_zone != TUNNELS_ZONE or rover_depth != VentSpider.DEPTH \
 			or at == null or not vent_spider_in_reach(at as Vector3):
 		return "Nothing is in the cup's reach."

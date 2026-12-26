@@ -108,6 +108,11 @@ const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 ## Zones where a player may walk beside the trip rover (slice 367: the Basalt Tunnels).
 ## A later zone adds a line.
+const TUBE_ACTIONS: Array[StringName] = [
+	&"take_find", &"take_find_result", &"place_beacon", &"clear_loose_basalt",
+	&"repair_lift", &"use_lift", &"change_depth", &"buy_camp_supplies",
+	&"catch_sentinel", &"catch_vent_spider", &"enter_vent", &"leave_zone",
+]
 const WALK_ZONES: Array[String] = [ZoneDepth.ZONE]
 ## Getting out anywhere off the farm that is not a walkable zone at the rover's depth.
 const NOT_HERE: String = "You can't get out here yet."
@@ -164,6 +169,8 @@ var _area_at: Dictionary = {}
 var _left_room: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
+var _grid_key: Array = []
+var _grid: PackedStringArray
 ## Host: who has asked at the hatch and may be down in B Shift, player -> true, until they climb
 ## out or leave the game (slice 420). A load keeps it: somebody may be standing down there.
 var _hatch_pass: Dictionary = {}
@@ -449,7 +456,12 @@ func _in_pool(at: Vector3, edge_m: float = TunnelRock.DEEP_EDGE_M) -> bool:
 ## Between two honest poses the straight line may clip the pool's corner that the walker
 ## went round, so only there the pool is a body's radius smaller.
 func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
-	var map: PackedStringArray = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, GameClock.get_day_index(), farm.rover_zone, farm.basalt_cleared)
+	var day: int = GameClock.get_day_index()
+	var key: Array = [farm.rover_zone, farm.world_seed, day, farm.rover_depth, ZoneDepth.basalt_cleared_today(farm.basalt_cleared, day, farm.rover_depth)]
+	if key != _grid_key:
+		_grid_key = key
+		_grid = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, day, farm.rover_zone, farm.basalt_cleared)
+	var map: PackedStringArray = _grid
 	var steps: int = maxi(1, ceili(from.distance_to(to) / Walker.RADIUS_M))
 	for step: int in range(1, steps + 1):
 		var at: Vector3 = to if step == steps else from.lerp(to, float(step) / steps)
@@ -498,7 +510,7 @@ func at_mouth(who: String) -> void:
 			at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)
 			stand(who, at, Time.get_ticks_msec() + ARRIVAL_MS)
 			return
-	stand(who, _clear_side_spot(farm.rover_for(who), 0))
+	stand(who, GameState.TUNNEL_PAD, Time.get_ticks_msec() + ARRIVAL_MS)
 
 
 func prune_zone() -> void:
@@ -959,6 +971,12 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 			ElevatorBottom.check_hold(farm)
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
+		if room == LavaCrawl.ID and farm.trip_on_foot and farm.place_of(player_id) == ZoneDepth.ZONE:
+			farm._set_place(player_id, ZoneDepth.ZONE, farm.rover_depth)
+			arrive_below(player_id)
+			if farm.rover_depth == 0:
+				var mouth: Vector3 = LavaCrawl.hub_position()
+				in_zone[player_id].pose = [mouth.x, 0.0, mouth.z, 0.0, 0.0]
 		var left_by_side_farm: bool = false
 		if not _is_guest():
 			left_by_side_farm = _note_side_doors(player_id, room, last_at, now)
@@ -1247,6 +1265,9 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		return _may_enter_burrow_end(player_id, area, at)
 	if area.id == SingingCave.ID:  # slice 462
 		return _may_enter_cave(player_id, area, at)
+	if area.id == LavaCrawl.ID and is_in_zone(player_id, ZoneDepth.ZONE):
+		var origin: Variant = farm.tunnel_actor(player_id)
+		return farm.rover_depth == 0 and origin != null and LavaCrawl.near_hub_hatch(origin) and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 	if is_out(player_id):
 		return false
 	if ElevatorRooms.has(area.id):
