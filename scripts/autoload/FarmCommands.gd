@@ -11,7 +11,7 @@ const ACTIONS: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
-	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_listen", &"echo_mark", &"echo_look", &"echo_tea", &"echo_home",
+	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"pick_sock", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_listen", &"echo_mark", &"echo_look", &"echo_tea", &"echo_home",
 	&"somewhere_talk", &"somewhere_collect", &"somewhere_total", &"somewhere_improve", &"somewhere_stone", &"somewhere_choose",
 	&"hygro_open", &"hygro_clue", &"hygro_check", &"hygro_tie", &"hygro_fix", &"hygro_cause", &"hygro_catch",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
@@ -334,7 +334,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			return "The path is blocked."
 		if action in [&"loot_walk_cache", &"walk_mine_node"] and not walk.reachable(area.world_to_cell(_walkers().spot(pose))).has(cell):
 			return "The path is blocked."
-		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M:
+		# A guest's last step may arrive after the pick. The prompt keeps the plain reach.
+		var slack: float = CoopWalkers.AREA_SLACK_M if action == &"walk_mine_node" else 0.0
+		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M + slack:
 			return "Too far."
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
 		reason = on_foot_line(action, arguments, player_id)

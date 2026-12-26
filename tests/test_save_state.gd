@@ -481,6 +481,7 @@ func test_daily_job_days_travel_with_their_books() -> String:
 	var farm: GameStateScript = _make_state()
 	farm.sticks_state = preload("res://tests/test_bridge.gd").GREETED.duplicate()
 	farm.sticks_state.logged_day = 1
+	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed).slice(0, 1), "day": 0}
 	farm.dial_days = {farm.HOST_PLAYER_ID: {"camp_glass": 0}}
 	farm.burrow_end_state = preload("res://tests/test_burrow_book.gd").new()._counted()
 	farm.burrow_end_state.doors_day = 17
@@ -488,7 +489,7 @@ func test_daily_job_days_travel_with_their_books() -> String:
 	var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 	var other: GameStateScript = _make_state()
 	var why: String = other.farm_from_dict(saved)
-	if other.dial_days != farm.dial_days or other.sticks_state != farm.sticks_state or other.burrow_end_state != farm.burrow_end_state or other.boasts != farm.boasts:
+	if other.odd_socks != farm.odd_socks or other.dial_days != farm.dial_days or other.sticks_state != farm.sticks_state or other.burrow_end_state != farm.burrow_end_state or other.boasts != farm.boasts:
 		why += " A daily entry was lost."
 	farm.free()
 	other.free()

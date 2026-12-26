@@ -52,6 +52,7 @@ signal credential_changed  # Form C-1: Sora-7's credential
 signal coffee_book_changed  # The Ice Point's orders book (slice 425)
 signal groundfall_changed  # The laundry pod (slice 416)
 signal dials_changed
+signal socks_changed
 signal sticks_changed  # B Shift (slice 420)
 signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
 signal quiet_changed  # The Quiet House (slice 422)
@@ -820,6 +821,7 @@ var groundfall_stage: String:
 	get:
 		return GroundfallCase.stage_of(self)
 var dial_days: Dictionary = {}
+var odd_socks: Dictionary = {"found": [], "day": -1}
 ## The way down to B Shift (slice 420, SticksCase). Nothing in it is secret.
 var sticks_state: Dictionary = {}
 var sticks_stage: String:
@@ -1937,7 +1939,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"side_state",
 	"umbra_state",  # Slice 560
 	"slotted_spool_fade_pct",
-	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dial_days", "dug",
+	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dial_days", "odd_socks", "dug",
 	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -2472,8 +2474,14 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			return pet_problem
 	if SpecialPets.saved_problem(data.get("show_tarantulas", {})) != "":
 		return "'show_tarantulas' %s" % SpecialPets.saved_problem(data["show_tarantulas"])
+	if data.has("odd_socks") and not AiringCupboard.valid(data.odd_socks, data.world_seed, floori(umbra_now)):
+		return AiringCupboard.line("bad_book")
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
+	var greens: Dictionary = data.get("walk_areas", {}).get(ColonyRuin.UPPER_ID, {}).get("node_taken_days", {})
+	for plant: String in greens:
+		if greens[plant] > floori(umbra_now):
+			return "Invalid greenhouse harvest record."
 	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data), HydroRules.saved_problem(data), TradeRules.saved_problem(data), ProspectRules.saved_problem(data)]:
 		if problem != "":
 			return problem
@@ -19344,6 +19352,10 @@ func nana_aim(ahead_m: int, give_m: int, player_id: String = "") -> Dictionary:
 
 func nana_look(player_id: String = "") -> Dictionary:
 	return NanaCase.look(self, _player(player_id))
+
+
+func pick_sock(place: int, player_id: String = "") -> String:
+	return AiringCupboard.collect(self, _player(player_id), place)
 
 
 ## Into the Airing Cupboard by the camp's crack (slice 606). Checked by AiringCupboard on the host.

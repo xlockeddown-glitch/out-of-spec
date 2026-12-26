@@ -8,6 +8,7 @@ const STONE := Color("#4f6579")
 const STONE_PALE := Color("#7d93a2")
 const LEDGE_LOW := Color("#5a6675")
 const LEDGE_TOP := Color("#8d9a9b")
+var props := AiringCupboardProps.new()
 var _last_color := Color.BLACK
 var _light := SpotLight3D.new()
 var _beam := StandardMaterial3D.new()
@@ -27,7 +28,6 @@ static func rock_top(area: WalkArea, cell: Vector2i) -> float:
 
 func build(area: WalkArea) -> void:
 	name = "AiringCupboard"
-	var props := AiringCupboardProps.new()
 	add_child(props)
 	_rubble(area)
 	_shelf(Vector3(-7.8, 0, 3.0), Vector2(4.1, 3.0), 0.29)

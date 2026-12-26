@@ -229,7 +229,7 @@ func test_original_colliders() -> String:
 func _colliders(scene: WalkAreaScene) -> String:
 	var deep: bool = scene.area.id == D.ID
 	var shapes: Array[Node] = scene.find_children("*", "CollisionShape3D", true, false)
-	if shapes.size() != (82 if deep else 81):
+	if shapes.size() != 82:
 		return "Changed collider count in %s." % scene.area.id
 	var clicks: Array[Vector2] = [Vector2(-10, 4), Vector2(4, -8), Vector2(-12, -2), Vector2(-4, -6),
 			Vector2(10, 0), Vector2(-8, -8), Vector2(10, 4), Vector2(2, 0), Vector2(2, 8), Vector2(-6, 8), Vector2(2, -4),
@@ -238,7 +238,11 @@ func _colliders(scene: WalkAreaScene) -> String:
 		clicks = [Vector2(2, 9), Vector2(-6, -1), Vector2(2, 7), Vector2(4, 1), Vector2(2, -9), Vector2(-8, -9), Vector2(-14, 1)]
 	for part: CollisionShape3D in shapes:
 		var p: Vector3 = part.global_position
-		if part.get_parent() is Area3D:
+		if part.get_parent() == scene._sock_click:
+			# The day's odd sock, which moves; test_greens_and_socks checks where.
+			if deep or part.shape.size != Vector3(1.3, 0.4, 1.3):
+				return "Changed sock click box."
+		elif part.get_parent() is Area3D:
 			var xz := Vector2(p.x, p.z)
 			var high: float = 3 if deep and xz == Vector2(-8, -8) else 2
 			if not clicks.has(xz) or p.y != high * 0.5 or not part.shape is BoxShape3D or part.shape.size != Vector3(1.6, high, 1.6):

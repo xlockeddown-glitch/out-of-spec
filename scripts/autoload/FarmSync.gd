@@ -151,6 +151,7 @@ const SHOWN_BY: Dictionary = {
 	&"groundfall_changed": ["groundfall_state"],
 	&"sticks_changed": ["sticks_state"],
 	&"dials_changed": ["dial_days"],
+	&"socks_changed": ["odd_socks"],
 	&"certainty_changed": ["certainty_state"],
 	&"quiet_changed": ["quiet_state"],
 	&"barrel_changed": ["barrel_state"],
