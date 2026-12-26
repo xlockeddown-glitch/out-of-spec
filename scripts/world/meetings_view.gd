@@ -54,7 +54,7 @@ func _layout() -> void:
 		total += spec.count
 		var birds: bool = m.kind == "chicks"
 		var kind: String = "sleepers" if m.kind == "sleepers" else spec.animal
-		var mesh := Models.model(kind, Callable(Models, kind))
+		var mesh: ArrayMesh = Models.model(kind, Callable(Models, kind))
 		var drawing := _batch(self, mesh, 1 if birds else spec.count)
 		if birds:
 			m.chicks = _batch(drawing, Models.model("chick", Models.chick), spec.count - 1)

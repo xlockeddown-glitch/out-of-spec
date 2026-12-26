@@ -3,7 +3,7 @@ extends RefCounted
 
 const INK := Color("#332333")
 const CREAM := Color("#fff1cf")
-const GOLD := Color("#ffb12d")
+const GOLD := Color("#ffb12e")
 const RED := Color("#ee3446")
 const PINK := Color("#ff9392")
 
@@ -113,5 +113,5 @@ static func _head(kit: RoundKit, at: Vector3, asleep: bool) -> void:
 		else:
 			_eye(kit, Vector3(s * 2.1, 0.52, -3.14), 1.56)
 	kit.tube([Vector3(0, -2, -3.6), Vector3(0, -4.7, -3.45)], 1.17, Color("#edc491"), 7, 0.2)
-	kit.ball(Vector3(4.7, 3.1, 3.2), Color("#ffcd9d"), Vector3(0, -1.1, -3.28), Vector3.ZERO, 10)
+	kit.ball(Vector3(4.7, 3.1, 3.2), Color("#ffcd9e"), Vector3(0, -1.1, -3.28), Vector3.ZERO, 10)
 	kit.ball(Vector3(1.73, 1, 1), Color("#713f3c"), Vector3(0, -0.48, -4.6), Vector3.ZERO, 6)

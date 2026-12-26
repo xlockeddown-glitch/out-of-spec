@@ -207,21 +207,67 @@ func test_farm_camera_key_and_rover() -> String:
 	return result
 
 
-func _visit(world: World, farm: Node, view: MeetingsView) -> String:
-	var draws := 1
+func _art(view: MeetingsView, models: Dictionary[String, Mesh]) -> String:
+	var patches: MultiMesh = view._patches.multimesh
+	var draws := 1 + patches.mesh.get_surface_count()
 	var triangles := RoundKit.made("meeting_puff", view._puff).get_faces().size() / 3
+	triangles += patches.mesh.get_faces().size() / 3 * patches.instance_count
+	var animals := 0
 	for group: Dictionary in view.groups:
-		var batch: MultiMesh = group.node.multimesh
-		draws += batch.mesh.get_surface_count()
-		triangles += batch.mesh.get_faces().size() / 3 * batch.instance_count
-		if batch.instance_count != Meetings.KINDS[group.kind].count or group.node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			return "Missing animal or unexpected shadow."
+		var spec: Dictionary = Meetings.KINDS[group.kind]
+		animals += spec.count
+		var adult: String = "sleepers" if group.kind == "sleepers" else spec.animal
+		var batches: Dictionary[String, MultiMeshInstance3D] = {adult: group.node}
+		if group.kind == "chicks":
+			batches["chick"] = group.chicks
+		for kind: String in batches:
+			var node := batches[kind]
+			var batch := node.multimesh
+			var expected: int = spec.count if group.kind != "chicks" else (3 if kind == "chick" else 1)
+			if batch.instance_count != expected or node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				return "Missing animal or unexpected shadow."
+			var mesh := batch.mesh
+			if models.get_or_add(kind, mesh) != mesh:
+				return "Unshared %s mesh." % kind
+			if absf(mesh.get_aabb().position.y) > 0.02:
+				return "%s feet are off the ground." % kind
+			var faces := mesh.get_faces().size() / 3
+			if mesh.get_surface_count() != 1 or faces > (1400 if kind in ["goat", "sleepers"] else 900):
+				return "Over budget %s mesh with %d triangles." % [kind, faces]
+			draws += 1
+			triangles += faces * batch.instance_count
 		if group.has("stone"):
 			draws += group.stone.mesh.get_surface_count()
 			triangles += group.stone.mesh.get_faces().size() / 3
+	if patches.instance_count != animals:
+		return "Expected one patch per animal."
 	print("  All meetings together cost %d draws and %d triangles." % [draws, triangles])
 	if draws > 16 or triangles > 30000:
 		return "Meetings exceeded their budget."
+	return ""
+
+
+func _patch_sizes(view: MeetingsView, hen: Dictionary) -> Array[float]:
+	var patches: MultiMesh = view._patches.multimesh
+	var sizes: Array[float] = []
+	var slot := 0
+	for group: Dictionary in view._near:
+		if not group.node.visible:
+			continue
+		for pose: Transform3D in group.poses:
+			if group.id == hen.id:
+				sizes.append(view._patch_poses[slot].basis.x.length())
+			slot += 1
+	if patches.visible_instance_count != slot:
+		return []
+	return sizes
+
+
+func _visit(world: World, farm: Node, view: MeetingsView) -> String:
+	var models: Dictionary[String, Mesh] = {}
+	var art := _art(view, models)
+	if art != "":
+		return art
 	var lookout := ZoneDepth.find_in({"finds": view.groups}, "lookout_0")
 	for m: Dictionary in view.groups:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 22 if Meetings.KINDS[m.kind].night else 12)
@@ -241,6 +287,11 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 	await world._frames()
 	if poses.size() != 4 or poses != hen.poses:
 		return "Movement with reduced effects."
+	var height: float = models.hen.get_aabb().size.y * poses[0].basis.y.length()
+	for i: int in range(1, 4):
+		var ratio: float = models.chick.get_aabb().size.y * poses[i].basis.y.length() / height
+		if models.chick == models.hen or ratio < 0.40 or ratio > 0.45:
+			return "Wrong chick model or relative height %f." % ratio
 	GameSettings.set_reduced_effects(false)
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames(3)
@@ -255,10 +306,17 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 	await world._tree().create_timer(0.95).timeout
 	if view.has_node("Puff"):
 		return "The puff stayed up."
+	var full := _patch_sizes(view, hen)
 	view._process(19.1)
 	view._process(0.2)
 	if hen.shown >= 1 or hen.shown <= 0:
 		return "No soft shrink after the wait."
+	var fading := _patch_sizes(view, hen)
+	if full.size() != 4 or fading.size() != 4:
+		return "Visible patches did not match the animals."
+	for i: int in 4:
+		if full[i] <= 0 or not is_equal_approx(fading[i], full[i] * hen.shown):
+			return "Patch %d did not shrink with its bird." % i
 	await world._stand(hen.at + Vector2.RIGHT * 14)
 	if hen.node.visible:
 		return "Still here after dusk."
@@ -288,7 +346,7 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 	await world._stand(Vector2.ZERO)
 	if view.day != 5:
 		return "Guest view kept yesterday's places."
-	return ""
+	return _art(view, models)
 
 
 func _drive(farm: Node, view: MeetingsView, m: Dictionary) -> String:
