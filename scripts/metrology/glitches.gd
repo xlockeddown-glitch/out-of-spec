@@ -170,7 +170,7 @@ static func hedge(clock: String) -> String:
 
 
 static func clock_note(farm: Node, id: String) -> String:
-	return "The phone is hedging. %s is due for calibration. [PLACEHOLDER]" % farm.instrument_name(id)
+	return "The phone is hedging. %s is due for calibration." % farm.instrument_name(id)
 
 
 ## Seconds of driving before the day's nth steering flip: never under gap_s.
