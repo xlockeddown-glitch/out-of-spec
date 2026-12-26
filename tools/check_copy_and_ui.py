@@ -3,7 +3,8 @@
 
 Screens (scripts/ui/*.gd): no raw colors and no PlanBoardUI/SkillsUI style helpers outside the files that own
 a look. Text (data/*.json, keys starting with "_" and "id" are skipped): length limits, no em-dashes, no filler
-words, no contractions in Dr. Lin's lines, no line said twice. String literals in scripts/**/*.gd: no em-dashes.
+words, no contractions in Dr. Lin's lines, no "lines" or
+"friend_lines" said twice. String literals in scripts/**/*.gd: no em-dashes.
 
 What was there before the rules is listed in tools/copy_ui_baseline.json. Going beyond it fails, and so does a
 list that is longer than what is left, because the gap would let new problems in. Screens are counted per file,
@@ -53,9 +54,9 @@ PLAIN_MAX = 140
 BEAT_MAX = 160
 BEAT_KEYS = {"lines", "friend_lines", "memory_lines", "opening", "closing", "offer_line", "line", "say", "says", "said",
              "speech", "reply", "replies", "thanks", "shrug", "wrong", "dishes", "leaving_line",
-             "phone"}
+             "phone", "errand_lines"}
 SAID_KEYS = {"lines", "friend_lines"}
-# Shorter lines ("Hello.") may be said by more than one person.
+# Shorter lines ("Hello.") may be said by more than one person. A text without a space is an id.
 SAID_TWICE_MIN = 24
 # Enough of a long line to know it by. A short hash of the whole line follows.
 KEY_CHARS = 60
@@ -90,19 +91,30 @@ def check_scripts(root: Path) -> Found:
     return {key: places for key, places in found.items() if places}
 
 
-def is_lins(name: str, path: str, leaf: str, spoken: bool) -> bool:
-    return (name == "character_lin.json" and spoken) or leaf in {"lin", "lin_again"} \
-        or (name == "dialogue_dispatches.json" and path.startswith("/npcs/lin/") and leaf != "name")
+def keys_above(path: str) -> list[str]:
+    """Every key on the way to a text, its own included: speech is often kept by mood or by what happened."""
+    return re.findall(r"[^/\[\]]+", path)
 
 
-def text_problems(name: str, path: str, leaf: str, spoken: bool, text: str) -> list[str]:
+def is_speech(name: str, path: str) -> bool:
+    return any(key in BEAT_KEYS or key.startswith("reply_") for key in keys_above(path)) \
+        or (name == "dialogue_dispatches.json" and path.startswith(("/npcs/", "/morning_dispatches[")))
+
+
+def is_lins(name: str, path: str, leaf: str) -> bool:
+    if name == "character_lin.json":
+        return is_speech(name, path)
+    return leaf not in {"name", "label", "title"} and not {"lin", "lin_again"}.isdisjoint(keys_above(path))
+
+
+def text_problems(name: str, path: str, leaf: str, text: str) -> list[str]:
     problems = []
     size = len(text)
     if EM_DASH in text and text != EM_DASH:
         problems.append("em-dash")
     if FILLER.search(text):
         problems.append("filler word")
-    if is_lins(name, path, leaf, spoken) and CONTRACTION.search(text):
+    if is_lins(name, path, leaf) and CONTRACTION.search(text):
         problems.append("contraction in Dr. Lin's line")
     if re.search(r"/steps\[\d+\]/text$", path) and size > STEP_MAX:
         problems.append(f"quest step over {STEP_MAX} characters")
@@ -110,8 +122,7 @@ def text_problems(name: str, path: str, leaf: str, spoken: bool, text: str) -> l
         problems.append(f"choice over {CHOICE_MAX} characters")
     if name == "lab_handbook.json" and leaf == "plain" and size > PLAIN_MAX:
         problems.append(f"plain meaning over {PLAIN_MAX} characters")
-    said_in_dispatches = name == "dialogue_dispatches.json" and path.startswith(("/npcs/", "/morning_dispatches["))
-    if (spoken or said_in_dispatches) and size > BEAT_MAX:
+    if is_speech(name, path) and size > BEAT_MAX:
         problems.append(f"beat over {BEAT_MAX} characters")
     return problems
 
@@ -126,20 +137,19 @@ def check_data(root: Path) -> Found:
     found: Found = defaultdict(list)
     said: dict[str, str] = {}
 
-    # "spoken" stays on below a speech key: replies and memory lines are often kept by mood or by what happened.
-    def walk(node: object, name: str, path: str, leaf: str, spoken: bool) -> None:
+    def walk(node: object, name: str, path: str, leaf: str) -> None:
         if isinstance(node, dict):
             for key, value in node.items():
                 if not key.startswith("_") and key != "id":
-                    walk(value, name, f"{path}/{key}", key, spoken or key in BEAT_KEYS)
+                    walk(value, name, f"{path}/{key}", key)
         elif isinstance(node, list):
             for index, item in enumerate(node):
-                walk(item, name, f"{path}[{index}]", leaf, spoken)
+                walk(item, name, f"{path}[{index}]", leaf)
         elif isinstance(node, str):
             text = node.replace("[PLACEHOLDER] ", "").strip()
             place = f"data/{name}:{path}"
-            problems = text_problems(name, path, leaf, spoken, text)
-            if leaf in SAID_KEYS and len(text) >= SAID_TWICE_MIN:
+            problems = text_problems(name, path, leaf, text)
+            if not SAID_KEYS.isdisjoint(keys_above(path)) and len(text) >= SAID_TWICE_MIN and " " in text:
                 if text in said:
                     problems.append("line said twice")
                     place += f" (also {said[text]})"
@@ -149,7 +159,7 @@ def check_data(root: Path) -> Found:
                 found[f"data/{name} | {problem} | {text_key(text)}"].append(place)
 
     for path in sorted((root / "data").glob("*.json")):
-        walk(json.loads(path.read_text(encoding="utf-8")), path.name, "", "", False)
+        walk(json.loads(path.read_text(encoding="utf-8")), path.name, "", "")
     return dict(found)
 
 

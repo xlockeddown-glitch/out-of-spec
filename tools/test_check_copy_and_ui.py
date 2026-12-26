@@ -71,7 +71,7 @@ def test_lengths(root, size, wrong):
 
 # Written out here, so that a key lost from the checker fails.
 SPOKEN = ["lines", "friend_lines", "memory_lines", "opening", "closing", "offer_line", "line", "say", "says", "said",
-          "speech", "reply", "replies", "thanks", "shrug", "wrong", "dishes", "leaving_line", "phone"]
+          "speech", "reply", "replies", "thanks", "shrug", "wrong", "dishes", "leaving_line", "phone", "errand_lines", "reply_clean"]
 
 
 @pytest.mark.parametrize("key", SPOKEN)
@@ -85,6 +85,21 @@ def test_every_spoken_key_has_a_limit_and_lins_words(root, key, shape):
 def test_a_key_beside_the_speech_is_not_speech(root):
     data(root, "character_lin.json", {"choices": [{"replies": {"steady": "Good."}, "reason": "I'm " + "b" * 200}]})
     assert check.check_data(root) == {}
+
+
+@pytest.mark.parametrize("key", ["lin", "lin_again"])
+@pytest.mark.parametrize("shape", [lambda text: text, lambda text: {"fish": text}, lambda text: {"things": {"kite": [text]}}])
+def test_lins_words_under_her_key_in_any_file(root, key, shape):
+    data(root, "show_and_tell.json", {key: shape("I'm here."), "bram": shape("I'm here.")})
+    assert [places for places in check.check_data(root).values()][0][0].startswith(f"data/show_and_tell.json:/{key}")
+    assert kinds(check.check_data(root)) == {"contraction in Dr. Lin's line": 1}
+
+
+def test_a_line_said_twice_is_found_by_mood_too(root):
+    line = "The moss moved again last night."
+    data(root, "character_bram.json", {"lines": {"steady": [line]}})
+    data(root, "character_chet.json", {"friend_lines": {"pleased": line}})
+    assert kinds(check.check_data(root)) == {"line said twice": 1}
 
 
 def test_only_lin_has_to_skip_contractions(root):
