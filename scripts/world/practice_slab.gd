@@ -36,17 +36,19 @@ func _init(world: int, day: int, hard: int) -> void:
 	# Leave a continuous line of positive holds. On the narrow reach it turns twice.
 	var side: int = 1 if rng.randi() % 2 else -1
 	var lane: int = 1
+	var gap: int = rng.randi_range(2, 4)
 	for row: int in range(1, 6):
 		if hard:
 			for col: int in 3:
 				kinds[row * 3 + col] = SLOPER
-			if row in [2, 4]:
+			if absi(row - gap) == 1:
 				kinds[row * 3 + 1] = EDGE
-			lane = 1 + side if row in [2, 3, 4] else 1
+			lane = 1 + side if absi(row - gap) <= 1 else 1
 		else:
 			lane = clampi(lane + rng.randi_range(-1, 1), 0, 2)
 		kinds[row * 3 + lane] = rng.randi_range(JUG, EDGE)
-	kinds[7] = EDGE
+	if not hard:
+		kinds[7] = EDGE
 	kinds[2] = SLOPER
 	points.append(Vector2(1, 0))
 	kinds.append(JUG)
@@ -64,7 +66,7 @@ func reason(s: Vector3i, hand: int, to: int) -> String:
 	if to == s.x or to == s.y:
 		return "That hold is taken."
 	if s.z == 1 - hand:
-		return "Move the resting edge hand."
+		return "Move your %s hand off the edge." % ("left" if s.z == 0 else "right")
 	if to not in near[anchor]:
 		return "Out of reach."
 	if (kinds[to] == SLOPER and kinds[anchor] != JUG) or (kinds[anchor] == SLOPER and kinds[to] != JUG):

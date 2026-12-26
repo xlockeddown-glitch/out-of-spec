@@ -5,7 +5,7 @@ const EASY := 19
 const HARD := 20
 const RESET := 21
 const CLOSE := 22
-const INK := Color("#24213d")
+const INK := Color("#24213e")
 const CREAM := Color("#fff5df")
 const GOLD := Color("#ffda65")
 const BUTTON_Y := [128, 194, 526, 594]
@@ -17,6 +17,7 @@ var route: PracticeSlab
 var state := PracticeSlab.START
 var hand: int
 var cursor: int
+var moves: int
 var path: String = ""
 var history: Array[Vector3i] = []
 var note: String = ""
@@ -61,6 +62,7 @@ func _start(index: int, message: String = "") -> void:
 	route = PracticeSlab.route(GameState.world_seed, day, which)
 	state = PracticeSlab.START
 	history = [state]
+	moves = 0
 	path = ""
 	hand = 0
 	cursor = EASY + which if paid[which] else 0
@@ -96,12 +98,13 @@ func pick(target: int) -> void:
 	elif target == state.x or target == state.y:
 		hand = int(target == state.y)
 		cursor = target
-		note = "Pick a hold."
+		note = "Pick a hold inside the ring."
 	else:
 		note = route.reason(state, hand, target)
 		if note != "":
 			return
 		state = route.step(state, hand, target)
+		moves += 1
 		path += String.chr(65 + 2 * target + hand)
 		history.append(state)
 		if target == PracticeSlab.BELL:
@@ -114,6 +117,8 @@ func pick(target: int) -> void:
 			path = path.left(loop)
 			history.resize(loop + 1)
 		hand = 1 - hand
+		if state.z != -1:
+			note = "Move the hand marked ! next."
 		cursor = state[hand]
 		if route.options(state).is_empty():
 			drop("No holds left. Back to the mat.")
@@ -150,7 +155,8 @@ func _move(d: Vector2i) -> void:
 	elif d.y < 0 and cursor >= 15:
 		cursor = PracticeSlab.BELL
 	elif d.x >= 0 or cursor % 3:
-		cursor = maxi(cursor - 3 * d.y + d.x, cursor % 3 if d.y > 0 else 0)
+		if d.y <= 0 or cursor >= 3:
+			cursor += d.x - 3 * d.y
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -193,14 +199,14 @@ func _gui_input(event: InputEvent) -> void:
 		var at: Vector2 = event.position - size / 2 + Vector2(440, 360)
 		for i: int in CLOSE + 1:
 			var delta := (at - _point(i)).abs()
-			if delta.length() < 38 if i < EASY else delta.x < 181 and delta.y < 28:
+			if (delta.length() < 38 if i < EASY else delta.x < 181 and delta.y < 28):
 				pick(i)
 				return
 
 func _pill(at: Vector2, w: float, h: float, color: Color) -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.set_corner_radius_all(int(minf(w, h) * 0.4))
+	style.set_corner_radius_all(mini(38, int(minf(w, h) * 0.48)))
 	draw_style_box(style, Rect2(at - Vector2(w, h) / 2, Vector2(w, h)))
 
 func _words(at: Vector2, line: String, color: Color = CREAM, px: int = 23) -> void:
@@ -237,7 +243,7 @@ func _draw() -> void:
 			draw_circle(p, 33, GOLD, false, 8, true)
 		_pill(p, 42, 48, CREAM)
 		draw_circle(p + Vector2(21 - h * 42, 5), 9, CREAM)
-		_words(p, "LR"[h], INK)
+		_words(p, "LR"[h] + ("!" if state.z == h else ""), INK)
 	if cursor < EASY:
 		draw_circle(_point(cursor), 40, CREAM, false, 3, true)
 	_words(Vector2(626, 58), "Practice slab", GOLD, 34)
@@ -254,5 +260,5 @@ func _draw() -> void:
 	for k: int in 3:
 		_hold(Vector2(464, 310 + 43 * k), k, 16)
 		_words(Vector2(643, 310 + 43 * k), ["Jug   Always safe", "Edge   Rest one move", "Sloper   Needs a jug"][k])
-	_words(Vector2(626, 460), "%d moves" % path.length())
+	_words(Vector2(626, 460), "%s moves   Ring the bell!" % SP811.integer(moves))
 	draw_multiline_string(ThemeDB.fallback_font, Vector2(416, 665), note, HORIZONTAL_ALIGNMENT_CENTER, 420, 20, 2, GOLD)

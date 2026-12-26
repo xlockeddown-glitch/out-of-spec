@@ -36,6 +36,8 @@ func test_shortest_over_two_hundred_days() -> String:
 			var r := Slab.route(773 * day, day, which)
 			usec += Time.get_ticks_usec() - start
 			var n: int = r.shortest.length()
+			if which == 1 and n <= Slab.route(773 * day, day, 0).shortest.length():
+				return "Harder took no extra moves."
 			if n == 0 or n != _slow(r) or r.replay(Slab.pack(r.shortest)) != 2:
 				return "No shortest climb on day %d route %d." % [day, which]
 			if r != Slab.route(773 * day, day, which) or r.points == Slab.route(773 * day, day + 1, which).points:
@@ -70,7 +72,7 @@ func _host(check: Callable) -> String:
 	commands.walkers = state.walkers_node
 	state.player_places[ME] = [Shuttle.PHOBOS, 0]
 	state.shuttle_trips[ME] = {"moon": Shuttle.PHOBOS, "ends_at": GameClock.elapsed_days + 0.3}
-	state.walkers_node.on_moon[ME] = {"moon": Shuttle.PHOBOS, "pose": [3, 0, 27.99, 0, 0]}
+	state.walkers_node.on_moon[ME] = {"moon": Shuttle.PHOBOS, "pose": [3.0, 0.0, 27.99, 0.0, 0.0]}
 	var day := GameClock.get_day_index()
 	var answer: String = check.call(state, commands, day, Slab.pack(Slab.route(84, day, 0).shortest))
 	state.walkers_node.free()
@@ -101,9 +103,10 @@ func test_host_replays_every_move_or_changes_nothing() -> String:
 func test_only_two_daily_routes_pay() -> String:
 	return _host(func(f: State, commands: Node, day: int, path: String) -> String:
 		var hard := Slab.pack(Slab.route(84, day, 1).shortest)
-		for route: int in [0, 1, 0]:
+		for attempt: int in 3:
+			var route: int = attempt % 2
 			var result: String = commands.execute(ME, &"climb_slab", [day, route, path if route == 0 else hard])
-			if (result == "") != (f.slab_total <= 2 and (route == 1 or f.slab_total == 1)):
+			if (result == "") != (attempt < 2) or f.slab_total != mini(attempt + 1, 2):
 				return "Unexpected daily result " + result
 		var xp := f.skill_xp("climbing", ME)
 		if f.slab_total != 2 or xp != 6 or xp > 2 * int(Forage.KINDS.stone.xp):
@@ -159,18 +162,31 @@ func test_flags_footprint_and_camera() -> String:
 	var site := Slab.SITE
 	var prop := hub.get_node("PracticeSlab") as SlabProp
 	var previous := GameState.slab_total
+	var saved_rows := GameState.slab_climbs
+	GameState.slab_climbs = {"player_4": {"total": 1}, ME: {"total": 22}, "player_2": {"total": 3}, "player_3": {"total": 5}}
 	var triangles: int = 0
 	for i: int in Slab.FLAGS.size():
 		for total: int in [Slab.FLAGS[i] - 1, Slab.FLAGS[i]]:
 			GameState.slab_total = total
 			prop._paint()
 			var n: int = prop.art.mesh.get_faces().size() / 3
-			if total == Slab.FLAGS[i] and n <= triangles or n > 4000 or prop.names.visible != (total >= 50):
+			if Slab.flags(total) != i + int(total == Slab.FLAGS[i]) or (total == Slab.FLAGS[i] and n <= triangles) or n > 4000 or prop.names.visible != (total >= 50):
 				errors.append("Bad flag at %d." % total)
 			triangles = n
+	if prop.names.text != "\n".join([CoopUI.player_name(ME), CoopUI.player_name("player_3"), CoopUI.player_name("player_2")]):
+		errors.append("Wrong climbers on the sign.")
+	print("Slab with fifth flag and sign: %d mesh triangles" % triangles)
+	GameState.slab_climbs = saved_rows
 	GameState.slab_total = previous
 	hub.camera.follow_smoothing = 0
 	hub.camera._process(0)
+	await hub.get_tree().physics_frame
+	var screen := hub.camera.unproject_position(hub.slab_click.global_position)
+	var origin := hub.camera.project_ray_origin(screen)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + hub.camera.project_ray_normal(screen) * 80, 9)
+	query.collide_with_areas = true
+	if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") != hub.slab_click:
+		errors.append("Cannot click through the camera.")
 	var bounds := Rect2(hub.camera.unproject_position(site), Vector2.ZERO)
 	for i: int in 8:
 		var corner: Vector3 = prop.global_transform * SlabProp.FOOT.get_endpoint(i)
@@ -198,6 +214,8 @@ func test_screen_moves_controller_and_interruptions() -> String:
 	var errors: Array[String] = []
 	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
 	var trips := GameState.shuttle_trips.duplicate(true)
+	var time := GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 5.99)
 	var who := GameState.local_player_id
 	GameState.shuttle_trips[who] = {"moon": Shuttle.PHOBOS, "ends_at": GameClock.elapsed_days + 1.0}
 	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
@@ -210,6 +228,14 @@ func test_screen_moves_controller_and_interruptions() -> String:
 		Input.action_press(&"ui_up")
 		hub.slab_click.activate()
 		var page := hub.get_node("UI/SlabUI") as SlabUI
+		if stop == "walk":
+			var root := hub.get_tree().root
+			var scale := root.content_scale_factor
+			root.content_scale_factor = GameSettings.TEXT_SIZES.back()
+			await hub.get_tree().process_frame
+			if page.size.x < 880 or page.size.y < 720:
+				errors.append("Clipped at large text.")
+			root.content_scale_factor = scale
 		Input.action_release(&"ui_up")
 		var stick := InputEventJoypadMotion.new()
 		stick.axis = JOY_AXIS_LEFT_Y
@@ -226,6 +252,10 @@ func test_screen_moves_controller_and_interruptions() -> String:
 		press.button_index = JOY_BUTTON_DPAD_RIGHT
 		press.pressed = true
 		page._input(press)
+		press.pressed = false
+		page._input(press)
+		stick.axis = JOY_AXIS_RIGHT_X
+		page._input(stick)
 		if page.cursor != 4:
 			errors.append("Stick or D-pad.")
 		page.pick(Slab.BELL)
@@ -234,6 +264,17 @@ func test_screen_moves_controller_and_interruptions() -> String:
 		_play(page, page.route.shortest.left(1))
 		if page.path.length() != 1:
 			errors.append("Stale draft.")
+		if stop == "walk":
+			page.pick(SlabUI.HARD)
+			page.route = Slab.new(4, 3, 1)
+			page.route.kinds[4] = Slab.EDGE
+			page.route.kinds[5] = Slab.EDGE
+			page.route.kinds[8] = Slab.SLOPER
+			page.pick(4)
+			page.pick(5)
+			page._process(1.0)
+			if page.state != Slab.START or not page.note.contains("No holds"):
+				errors.append("Stranded on an edge.")
 		var interrupt := Control.new()
 		match stop:
 			"walk": hub.walker.position = PhobosHub.ARRIVE_AT
@@ -246,7 +287,7 @@ func test_screen_moves_controller_and_interruptions() -> String:
 				if not CoopSession.lost.is_connected(page.queue_free):
 					errors.append("Missing disconnect guard.")
 				page.queue_free()
-			"day": GameClock.elapsed_days += 1.0
+			"day": GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 6.0)
 			"trip": GameState.shuttle_trips.erase(who)
 		page._process(0)
 		if not page.is_queued_for_deletion():
@@ -255,7 +296,7 @@ func test_screen_moves_controller_and_interruptions() -> String:
 		interrupt.free()
 		hub._leaving = false
 		if stop == "day":
-			GameClock.elapsed_days -= 1.0
+			GameClock.elapsed_days = time
 	GameState.shuttle_trips = trips
 	hub.free()
 	return ", ".join(errors)
@@ -276,7 +317,7 @@ func test_refusal_retry_and_long_wander() -> String:
 	if page.paid[0] or not page.note.contains("wasn't saved"):
 		errors.append("A refusal showed as finished.")
 	_play(page, "EA".repeat(200) + page.route.shortest)
-	if not page.retry or page.paid[0] or page.route.replay(sent.back()[2]) != 0:
+	if not page.retry or page.paid[0] or page.route.replay(sent.back()[2]) != 0 or page.moves <= Slab.LIMIT:
 		errors.append("Lost or upgraded a long route.")
 	page.pick(SlabUI.RESET)
 	if sent.size() != 3 or sent[1] != sent[2] or page.paid[0] != 1:

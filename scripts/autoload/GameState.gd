@@ -18810,8 +18810,10 @@ func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> 
 	var who: String = _player(player_id)
 	var walkers: Node = _walkers()
 	var pose: Array = walkers.moon_poses(Shuttle.PHOBOS).get(who, [])
+	var trip: Dictionary = shuttle_trips.get(who, {})
 	if FarmCommands.guest or place_of(who) != Shuttle.PHOBOS or depth_of(who) != 0 or walkers.is_riding(who) \
-			or shuttle_trips.get(who, {}).get("moon") != Shuttle.PHOBOS or pose.is_empty() \
+			or trip.get("moon") != Shuttle.PHOBOS or trip.get("ends_at", 0.0) <= GameClock.elapsed_days \
+			or not walkers.is_pose(pose) \
 			or not PracticeSlab.in_reach(walkers.spot(pose)):
 		return "Walk over to the slab on Phobos."
 	if day != GameClock.get_day_index() or route not in [0, 1]:
