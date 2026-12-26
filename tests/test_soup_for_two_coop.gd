@@ -90,12 +90,13 @@ func test_guest_comes_back_mid_walk() -> String:
 			var leg: int = SupperQuest.WALK.find(task[3])
 			if leg < 0:
 				continue
-			for cell: Vector2i in [ROAD[3], ROAD[leg]]:
+			for index: int in ROAD.size():
+				var cell: Vector2i = ROAD[index]
 				w.leave_area(who)
 				w._side_left.erase(who)
 				w.open_side_door(who, WhiteWalk.DOOR, Time.get_ticks_msec())
 				walk._say(w, who, WhiteWalk.ID, cell)
-				if w.is_in_area(who, WhiteWalk.ID) != (cell == ROAD[leg]):
+				if w.is_in_area(who, WhiteWalk.ID) != (index <= leg):
 					return "Wrong answer at %s in %s." % [cell, task[3]]
 		# Through the door in one stage, on the snow in the next.
 		w.leave_area(who)

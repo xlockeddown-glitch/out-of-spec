@@ -135,6 +135,27 @@ func test_paid_hint_preserves_the_margin() -> String:
 		stand(farm, who, "6")
 		return _miss(farm, 6.0, "23.3 meters"))
 
+func test_loading_a_copy_leaves_the_live_farm_alone() -> String:
+	return Solo.new()._with(func(farm: Node, _who: String) -> String:
+		var tubes: GDScript = preload("res://scripts/world/tuning_tubes.gd")
+		var kept: Array = tubes.evening.duplicate()
+		var last_ms: int = Q._last_ms
+		Q._last_farm = farm.get_instance_id()
+		Q._last_ms = 5000
+		tubes.evening = [1]
+		var copy: Node = Offers.new()._farm()
+		var why: String = copy.farm_from_dict(Offers.new()._saved(farm))
+		copy.free()
+		if why == "" and (Q._last_farm != farm.get_instance_id() or Q._last_ms != 5000 or tubes.evening != [1]):
+			why = "Loading a copy farm wiped the live farm's race state or evening tune."
+		if why == "" and farm == GameState:
+			why = farm.farm_from_dict(Offers.new()._saved(farm))
+			if why == "" and (Q._last_farm != 0 or Q._last_ms != 0 or not tubes.evening.is_empty()):
+				why = "Loading the live farm kept a stale race or evening tune."
+		tubes.evening = kept
+		Q._last_ms = last_ms
+		return why)
+
 func test_old_save_and_day_zero() -> String:
 	return Solo.new()._with(func(farm: Node, _who: String) -> String:
 		GameClock.elapsed_days = -0.25

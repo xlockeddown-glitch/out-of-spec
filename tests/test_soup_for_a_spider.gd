@@ -60,6 +60,8 @@ func _solve(farm: Node, who: String, setting: float) -> String:
 			var before: float = GameClock.elapsed_days
 			var reply: Dictionary = farm.side_answer(ID, miss[0], who)
 			var expected: String = SoupQuest.line(miss[1]).format({"true": miss[2] if miss.size() == 3 else "%.1f" % (1.2 * miss[0] - 4)})
+			if miss[1] == "hot" and "again" in reply.line:
+				return "The hot hint says the new temperature twice."
 			if reply.ok or reply.line != expected or absf((GameClock.elapsed_days - before) * 1440 - 60) > 1e-6:
 				return "Hint or time for %s: %s." % [miss, reply]
 			var copy: Node = Cloud.Offers.new()._farm()
@@ -108,6 +110,34 @@ static func check_room(scene: WalkAreaScene, stage: String) -> String:
 		return "Review missing, early or reversed at " + stage
 	return ""
 
+## The "told" reminder shows once in a visit, Tibby chats after it, and a new visit reminds again.
+func test_told_reminder_once_per_visit() -> String:
+	return await tray.cloud._here(_told)
+
+func _told(yard: Yard) -> String:
+	offer(GameState)
+	GameState.side_state[ID].stage = "known"
+	var issue: String = ""
+	var shed: WalkAreaScene = yard._scene(MaybeShed.ID)
+	tray.cloud._go(shed, "tibby")
+	shed.use_nearest()
+	if shed._hint.text != SoupQuest.line("told"):
+		issue = "No reminder on the first talk."
+	shed.use_nearest()
+	var talk: Node = shed.get_tree().get_first_node_in_group(ConversationUI.GROUP)
+	if not talk:
+		issue = "The reminder repeated in the same visit."
+	else:
+		talk.free()
+	shed.free()
+	shed = yard._scene(MaybeShed.ID)
+	tray.cloud._go(shed, "tibby")
+	shed.use_nearest()
+	if shed._hint.text != SoupQuest.line("told"):
+		issue = "A new visit gave no reminder."
+	shed.free()
+	return issue
+
 func test_keys_and_pad_at_large_text() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	tray.keys.root = root
@@ -137,6 +167,12 @@ func _play(yard: Yard, pad: bool) -> String:
 	var issue: String = ""
 	if shed._hint.text != SoupQuest.line("asked") or wall._soup_card.visible:
 		issue = "Tibby or the wall before soup."
+	shed.use_nearest()
+	var talk: Node = shed.get_tree().get_first_node_in_group(ConversationUI.GROUP)
+	if not talk:
+		issue = "Tibby kept repeating the soup line."
+	else:
+		talk.free()
 	shed.visible = false
 	for child: Node in shed.get_children():
 		if child is CanvasLayer:

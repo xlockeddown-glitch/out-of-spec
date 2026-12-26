@@ -1046,7 +1046,7 @@ static func giver_name(quest: Dictionary) -> String:
 
 
 ## Givers whose phone name is not their id in capitals.
-const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK", "ondine": "ONDINE QUILL",
+const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK", "ondine": "ONDINE QUILL", "nana": "NANA BEA",
 	# The people where the shuttle lands [PLACEHOLDER].
 	"phobos_desk": "PHOBOS DESK", "phobos_stores": "PHOBOS STORES", "deimos_stores": "DEIMOS STORES",
 	"deimos_watch": "DEIMOS WATCH", "belt_kitchen": "BELT KITCHEN", "belt_dock": "BELT DOCK" }

@@ -146,7 +146,6 @@ func _open(scene: WalkAreaScene) -> void:
 class TankCard extends SideCardUI:
 	func _ready() -> void:
 		super()
-		GameState.farm_loaded.connect(_loaded)
 		_pictures = EndView.new()
 		_lines.get_parent().add_child(_pictures)
 		_lines.get_parent().move_child(_pictures, _actions.get_index())

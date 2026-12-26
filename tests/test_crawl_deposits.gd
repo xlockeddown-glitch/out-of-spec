@@ -350,6 +350,16 @@ func _check_marks(scene: WalkAreaScene) -> String:
 		GameState.save_walk_area(scene.area.id, scene.state)
 		if mark.is_visible_in_tree() or click.enabled or click.collision_layer != 0:
 			return "Mined mark still present at " + row.id
+		if row == scene.area.nodes.front():
+			# Guests get a clock update without a new copy of the room.
+			var before: float = GameClock.elapsed_days
+			GameClock.elapsed_days += int(row.respawn_days)
+			GameClock.guest_time_shown.emit()
+			var back: bool = mark.is_visible_in_tree() and click.enabled and click.collision_layer != 0
+			GameClock.elapsed_days = before
+			GameClock.guest_time_shown.emit()
+			if not back or mark.is_visible_in_tree() or click.enabled:
+				return "The mark did not follow the clock alone at " + row.id
 		scene.state.node_taken_days[row.id] = floori(GameClock.elapsed_days) - int(row.respawn_days)
 		GameState.save_walk_area(scene.area.id, scene.state)
 		if not mark.is_visible_in_tree() or not click.enabled or click.collision_layer == 0:

@@ -102,6 +102,7 @@
   },
   "bench": {
     "title": "Prove-It Bench",
+    "one_boast": "%s Boast   /   %s left today   /   Proudly worth nothing!",
     "boasts": "%s Boasts   /   %s left today   /   Proudly worth nothing!",
     "close": "Close",
     "waiting": "Untested",

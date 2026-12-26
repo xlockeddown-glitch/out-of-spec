@@ -49,6 +49,13 @@ static func seeded(farm: Node, quest: String, thing: int) -> RandomNumberGenerat
 	rng.seed = hash("%d:side:%s:%d" % [farm.world_seed, quest, thing])
 	return rng
 
+# A loaded book cannot be racing an answer from the previous one.
+static func forget_races(farm: Node) -> void:
+	for script: GDScript in RULES.values():
+		if script.get("_last_farm") == farm.get_instance_id():
+			script.set("_last_farm", 0)
+			script.set("_last_ms", 0)
+
 static func clean() -> Dictionary:
 	return filled({})
 

@@ -32,6 +32,9 @@ func _play(farm: Node, guest: Node, split: bool) -> String:
 	var cr: int = farm.credits
 	for i: int in TASKS.size():
 		var task: Array = TASKS[i]
+		if not split:
+			var why: String = _reload(farm)
+			if why != "": return why
 		var by: String = Solo.HOST if split and i % 2 == 0 else who
 		farm._walkers().in_area.erase(who)
 		net._walk(who, PatchQuests.HATCH_AT)
@@ -68,10 +71,27 @@ func _play(farm: Node, guest: Node, split: bool) -> String:
 		var reply: Variant = net._ask(guest, task[0], [ID, task[1]]) if by == who else farm.call(task[0], ID, task[1], by)
 		if not reply is Dictionary or not reply.ok or farm.side_state[ID].stage != task[2] or farm.side_state[ID].by != by or GameClock.elapsed_days != start:
 			return "Split %s at %s got %s" % [split, task, reply]
+		# A second greeting at the patch is answered by Edda's calm line (she has already been told);
+		# every other shared reading or handover is told a friend just did it.
+		var late_line: String = D.line("calm") if i == 0 else PatchQuests.line("together")
+		if by == Solo.HOST and not _free(farm, guest, task, late_line):
+			return "A friend missed the shared reading or handover at %d." % i
 		net._host_sync.send_farm()
 		if not net._both(func() -> bool: return guest.commands.state.side_state == farm.side_state): return "Lost a reading."
 	if not _free(farm, guest, TALK) or not QuestEngine.is_done(guest.commands.state, ID): return "Duplicate or missing finish."
+	var issue: String = _reload(farm)
+	if issue != "": return issue
 	return "" if farm.lab_xp == xp + 80 and farm.credits == cr and farm.quest_points[who][ID] == 1 else "Wrong reward."
+
+func _reload(farm: Node) -> String:
+	var saves := Solo.Well.Offers.new()
+	var copy: Node = saves._farm()
+	var why: String = copy.farm_from_dict(saves._saved(farm))
+	var row: Dictionary = farm.side_state[ID]
+	if copy.side_state[ID] != row or D.location(copy) != D.location(farm) or QuestEngine.is_done(copy, ID) != QuestEngine.is_done(farm, ID):
+		why += " Edda or her marks changed on load at " + row.stage
+	copy.free()
+	return why
 
 func test_answer_races_and_late_joins() -> String:
 	return await Solo.Yard.new()._held(func() -> String:
