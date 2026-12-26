@@ -27,8 +27,9 @@ func test_hours_warnings_and_gentle_landing() -> String:
 		var seen: Dictionary = {}
 		for h: int in 72:
 			var wind: int = Kites.breeze(93, day + floori(h / 24.0), h % 24)
-			if wind != Kites.breeze(93, day + floori(h / 24.0), h % 24):
-				return "Wind changed."
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day + floori(h / 24.0), float(h % 24) + 0.5)
+			if wind not in [0, 1, 2] or wind != Kites.current(93):
+				return "Wind changed or left the three winds at day %d hour %d." % [day, h]
 			seen[wind] = true
 		if seen.size() != 3:
 			return "Missing wind."
@@ -103,8 +104,8 @@ func test_three_paid_then_free_and_dawn() -> String:
 			var line: String = farm.land_kite(high, ME)
 			if farm.skill_xp("stamina", ME) != xp or (free and not line.contains("Just for fun")):
 				return "Wrong daily pay. %s" % line
-		# Three of the four level-one stones, even allowing 200 seconds apiece.
-		if Kites.DAILY * 3 > 3 * int(Forage.KINDS.stone.xp):
+		# The day's real pay stays within three of the four level-one stones.
+		if farm.skill_xp("stamina", ME) > 3 * int(Forage.KINDS.stone.xp):
 			return "More than ten minutes of forage."
 		farm.start_kite("hen", ME)
 		farm.kite_air[ME].start -= 30000
@@ -286,3 +287,48 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 		if not GameState.kite_air.is_empty() or not view.flying.is_empty() or is_instance_valid(page):
 			return "Still flying after " + cause
 	return ""
+
+func test_forgotten_guest_takes_the_book_and_line() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		var gone: String = "player_9"
+		farm.guest_ids.clear()
+		farm.guest_ids["gone".sha256_text()] = gone
+		Kites.settle(farm, gone, {"day": 0, "dusk": false, "wind": 0}, 11)
+		farm.kite_air[gone] = {"id": "hen"}
+		var none: Array[String] = [ME]
+		farm._forget_a_guest(none)
+		if farm.kite_books.has(gone) or farm.kite_air.has(gone) or farm.guest_ids.has("gone".sha256_text()):
+			return "Forgotten guest kept %s." % [[farm.kite_books.has(gone), farm.kite_air.has(gone), farm.guest_ids.has("gone".sha256_text())]]
+		return "")
+
+func test_forty_five_seconds_and_a_friends_kite() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		_clear(farm)
+		var friend: String = "player_7"
+		if farm.start_kite("hen", ME) != "":
+			return "Rack closed."
+		farm.kite_air[friend] = farm.kite_air[ME].duplicate()  # the friend is nowhere near the rack
+		var start: int = farm.kite_air[ME].start
+		farm.walkers_node.tick(start + 44999)
+		if not farm.kite_air.has(ME) or farm.kite_air.has(friend):
+			return "Wrong kite dropped at 44.9 s. %s" % [farm.kite_air.keys()]
+		farm.walkers_node.tick(start + 45001)
+		return "" if farm.kite_air.is_empty() else "Old kite stayed up past 45 s.")
+
+func test_landing_moves_quests_but_a_refusal_does_not() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		_clear(farm)
+		var cmd: Node = _host_end.commands
+		# Stand-in for any quest news: the Hullabaloo leaflet is offered when update_quests runs.
+		farm.hullabaloo_voucher = Hullabaloo.HELD
+		farm.action_counts[ME] = {GameStateScript.REACHED_PREFIX + Shuttle.PHOBOS: {"count": 1}}
+		if HullabalooCase.stage(farm.hullabaloo_state) != "":
+			return "Leaflet already offered."
+		if cmd.execute(ME, &"start_kite", ["hen"]) != "":
+			return "Couldn't fly."
+		# Too soon: refused, and quests are left alone.
+		if str(cmd.execute(ME, &"land_kite", [5])) == "" or farm.kite_air.is_empty() or HullabalooCase.stage(farm.hullabaloo_state) != "":
+			return "A refusal touched quests."
+		farm.kite_air[ME].start -= 30000
+		var line: String = str(cmd.execute(ME, &"land_kite", [5]))
+		return "" if line.contains("Best height") and farm.kite_air.is_empty() and HullabalooCase.stage(farm.hullabaloo_state) == "offered" else "Landing did not reach the quests. %s" % line)

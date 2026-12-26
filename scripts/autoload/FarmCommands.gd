@@ -368,9 +368,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			CoopSession.note_refusal(player_id, "refused %s: too far from the rover" % action)
 	if reason != "":
 		return refusal(action, reason)
-	# A flight neither wakes a bed nor advances a quest. Refusals leave both alone.
+	# A flight does not wake a bed. A landing that paid may move a quest on; a refusal never does.
 	if action in [&"start_kite", &"steer_kite", &"stop_kite", &"land_kite"]:
-		return _farm().callv(action, arguments + [player_id])
+		var was_up: bool = _farm().kite_air.has(player_id)
+		var kite_result: Variant = _farm().callv(action, arguments + [player_id])
+		if action == &"land_kite" and was_up and not _farm().kite_air.has(player_id):
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return kite_result
 	var passed: Array = arguments.duplicate()
 	# The box can be old. It is the test on the bench that must be fresh.
 	if action == &"test_curio":

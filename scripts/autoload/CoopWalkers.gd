@@ -705,7 +705,7 @@ func tick(now: int) -> void:
 	if guest:
 		return
 	for who: String in farm.kite_air.keys():
-		if not Kites.allowed(farm, who) or Time.get_ticks_msec() - farm.kite_air[who].start > 45000:
+		if not Kites.allowed(farm, who) or now - farm.kite_air[who].start > 45000:
 			farm.stop_kite(who)
 	_hold_for_quiet_links(now)
 	for player_id: String in out.keys() + in_zone.keys():

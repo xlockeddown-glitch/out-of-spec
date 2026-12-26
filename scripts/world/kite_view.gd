@@ -32,8 +32,9 @@ func _ready() -> void:
 	RoundKit.node(rack, "Rack", "kite_rack", _rack)
 	add_child(ribbon)
 	ribbon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	ribbon.font_size = 34
-	ribbon.pixel_size = 0.007
+	ribbon.font_size = 40
+	ribbon.pixel_size = 0.009
+	ribbon.outline_size = 12
 	ribbon.modulate = MILK
 	ribbon.outline_modulate = INK
 	GameState.world_seed_changed.connect(_place)
@@ -47,7 +48,7 @@ func _place() -> void:
 	var at: Vector2 = Kites.rack(GameState.world_seed)
 	rack.position = Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
 	var mast: Vector2 = EnvScatter.fixed_props(GameState.world_seed)[0].at
-	ribbon.position = Vector3(mast.x + 0.38, Terrain.height(mast, GameState.dug) + 2.45, mast.y)
+	ribbon.position = Vector3(mast.x + 0.2, Terrain.height(mast, GameState.dug) + 4.4, mast.y + 0.6)
 
 func _record() -> void:
 	var best: Dictionary = GameState.kite_best
@@ -129,7 +130,7 @@ func _process(delta: float) -> void:
 		var wobble: float = 0.0 if GameSettings.reduced_effects() else sin(clock * 9.0) * absf(side) * 0.16
 		sail.rotation = Vector3(-0.5, PI / 4, -side * 0.35 + wobble)
 		var hand: Vector3 = model._hands[1].global_position
-		var at: Vector3 = hand + Vector3.UP * (2.1 + height * 0.19) + StormLook.WIND_DIRECTION * 2 + Vector3(2, 0, -2) * side
+		var at: Vector3 = hand + Vector3.UP * (2.1 + height * 0.19) + StormLook.WIND_DIRECTION * (2 + 2.5 * (1.0 - clampf(height / 10.0, 0.0, 1.0))) + Vector3(2, 0, -2) * side
 		# Fold the last bit of line into the glove during launch and landing.
 		if local:
 			var span: float = clampf(minf(flight.age * 2, (Kites.SECONDS - flight.age) / (Kites.SECONDS - Kites.CLIMB)), 0.05, 1.0)
@@ -167,8 +168,10 @@ func _swing(delta: float) -> void:
 			uniform vec4 tint : source_color;
 			instance uniform float swing;
 			void vertex() {
-				if (VERTEX.y > 10.0 && VERTEX.x < 0.0) {
-					float c = cos(swing), s = sin(swing);
+				// The hoop spans x -0.2 to 0.2: only the sleeve beyond it moves, bending more toward the tip.
+				if (VERTEX.y > 10.0 && VERTEX.x < -0.2) {
+					float bend = swing * clamp((-VERTEX.x - 0.2) / 6.8, 0.0, 1.0);
+					float c = cos(bend), s = sin(bend);
 					mat2 turn = mat2(vec2(c,s),vec2(-s,c));
 					VERTEX.xz = turn * VERTEX.xz;
 					NORMAL.xz = turn * NORMAL.xz;

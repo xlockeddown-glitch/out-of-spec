@@ -45,6 +45,11 @@ func _start(id: String) -> void:
 	busy = true
 	var reason: String = await FarmCommands.request(&"start_kite", [id])
 	busy = false
+	if not is_inside_tree():
+		# The screen closed while the rack answered: a flight that went up comes down again.
+		if reason == "" and GameState.kite_air.has(GameState.local_player_id):
+			FarmCommands.request(&"stop_kite")
+		return
 	if reason != "" or not GameState.kite_air.has(who):
 		GameState.phone_message.emit(reason)
 		queue_free()
@@ -65,7 +70,7 @@ func _start(id: String) -> void:
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_SIZE)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.position.y -= 40
+	bar.position.y -= 88  # clear of the one-line message at the very bottom
 	var column := FieldPanel.stack(bar, 6)
 	column.add_child(info)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -109,7 +114,7 @@ func _process(_delta: float) -> void:
 	var f: Kites = view.flight
 	if f == null:
 		var paid: int = Kites.paid(GameState, who, GameClock.get_day_index())
-		picker.note.text = Kites.FUN if paid == Kites.DAILY else "%s wind. %d paid flights left." % [Kites.WINDS[Kites.current(GameState.world_seed)], Kites.DAILY - paid]
+		picker.note.text = Kites.FUN if paid == Kites.DAILY else "%s wind. %s." % [Kites.WINDS[Kites.current(GameState.world_seed)], "1 paid flight left" if Kites.DAILY - paid == 1 else "%d paid flights left" % (Kites.DAILY - paid)]
 		return
 	if not GameState.kite_air.has(who):
 		queue_free()
@@ -122,7 +127,8 @@ func _process(_delta: float) -> void:
 		busy = true
 		var result: String = await FarmCommands.request(&"land_kite", [roundi(f.best)])
 		GameState.phone_message.emit(result)
-		queue_free()
+		if is_inside_tree():
+			queue_free()
 	elif now >= next_send:
 		next_send = now + 1000
 		FarmCommands.request(&"steer_kite", [roundi(f.side * 100), roundi(f.height)])
