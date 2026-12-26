@@ -376,6 +376,7 @@ func _build_world() -> void:
 	_add_scatter()
 	if _moon() == MOON:
 		rope_click = UmbraLedge.mount(self)
+		add_child(SlabProp.new())
 
 
 ## Which family the hub's props are built in (slice 495): the console and the hatch follow it. The player's own
@@ -394,7 +395,7 @@ func _prop_hub() -> StringName:
 func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if _moon() == MOON:
-		list = list.filter(UmbraLedge.clear_of_rope)
+		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The faint wayfinding trail (slice 211), round the props built above.

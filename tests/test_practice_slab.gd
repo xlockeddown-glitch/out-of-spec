@@ -145,3 +145,45 @@ func test_shared_count_survives_save_and_forgetting() -> String:
 		errors.append("Inherited climbs.")
 	f.free()
 	return str(errors) if errors else ""
+
+func test_flags_footprint_and_camera() -> String:
+	var errors: Array[String] = []
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var other := (load(SceneSwitcher.DEIMOS_SCENE) as PackedScene).instantiate() as DeimosHub
+	root.add_child(other)
+	if other.has_node("PracticeSlab"):
+		errors.append("Slab on Deimos.")
+	other.free()
+	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
+	root.add_child(hub)
+	var site := Slab.SITE
+	var prop := hub.get_node("PracticeSlab") as SlabProp
+	var previous := GameState.slab_total
+	var triangles: int = 0
+	for i: int in Slab.FLAGS.size():
+		for total: int in [Slab.FLAGS[i] - 1, Slab.FLAGS[i]]:
+			GameState.slab_total = total
+			prop._paint()
+			var n: int = prop.art.mesh.get_faces().size() / 3
+			if total == Slab.FLAGS[i] and n <= triangles or n > 4000 or prop.names.visible != (total >= 50):
+				errors.append("Bad flag at %d." % total)
+			triangles = n
+	GameState.slab_total = previous
+	hub.camera.follow_smoothing = 0
+	hub.camera._process(0)
+	var bounds := Rect2(hub.camera.unproject_position(site), Vector2.ZERO)
+	for i: int in 8:
+		var corner: Vector3 = prop.global_transform * SlabProp.FOOT.get_endpoint(i)
+		bounds = bounds.expand(hub.camera.unproject_position(corner))
+		if maxf(absf(corner.x), absf(corner.z)) > PhobosWalker.EDGE_M:
+			errors.append("Off the deck.")
+	for plan: Array in MoonPlans.PHOBOS_CRATERS:
+		for pit: Vector3 in plan:
+			var p := prop.to_local(Vector3(pit.x, 0, pit.y))
+			if p.distance_to(p.clamp(SlabProp.FOOT.position, SlabProp.FOOT.end)) <= pit.z + MoonPlans.RIM_REACH_M:
+				errors.append("In a crater.")
+	for at: Vector3 in PhobosHub.SPOTS.values() + [UmbraLedge.POST, PhobosHub.ARRIVE_AT, Vector3(-14, 0, 1)]:
+		if site.distance_to(at) <= PhobosHub.REACH_M or bounds.has_point(hub.camera.unproject_position(at)):
+			errors.append("Covered %s." % at)
+	hub.free()
+	return ", ".join(errors)
