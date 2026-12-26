@@ -98,6 +98,9 @@ static func site_ids() -> Array[String]:
 
 ## Where site `id` is (x, z), read from the constants that place it; Vector2.INF if unknown.
 static func site_at(id: String) -> Vector2:
+	if Structures.Lots.ROWS.has(id): return Structures.Lots.mailbox(id)
+	for lot: Dictionary in Structures.Lots.ROWS.values():
+		if lot.place == id: return lot.errand
 	match id:
 		"farm":
 			# Read raw: the path network ends here, and BiomeData.rows() checks against its roads.

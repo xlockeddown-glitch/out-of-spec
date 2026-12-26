@@ -9,6 +9,8 @@
     "reading": "{name}  {value} {unit}"
   },
   "quests": {
+    "west_lot": {"title": "West of the Plot", "return": "Take the parcel to the west mailbox."},
+    "south_lot": {"title": "Room by the Market", "return": "Take the parcel to the south mailbox."},
     "soup_for_two": {
       "_note": "[PLACEHOLDER] Button labels and simultaneous answer.",
       "title": "Soup for Two",

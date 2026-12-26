@@ -100,6 +100,10 @@ static func open_for(parent: Node, id: String, make_card: Callable) -> void:
 	parent.add_child(page)
 
 func _ready() -> void:
+	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		for direction: int in [-1, 1]:
+			if Pads.leaning(axis, direction, DialUI.STICK_REST):
+				_pushed[axis] = direction
 	layer = 90
 	_before = get_viewport().gui_get_focus_owner()
 	_blocked = RoverController.input_blocked
@@ -218,6 +222,8 @@ func _refresh() -> void:
 			_again.text = again
 			_stops.append(_again)
 			_scroll.scroll_vertical = 0
+	if card.has("notice"):
+		_shell.note.text = card.notice
 	_stops.back().grab_focus()
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
@@ -239,7 +245,11 @@ func _refresh() -> void:
 		_button(_actions, SideCase.words("answer"), _answer)
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
 		for arg: Variant in choices:
-			_button(_actions, choices[arg], _send.bind(action, arg))
+			if arg is String and arg == "later" and Structures.Lots.ROWS.has(quest):
+				_button(_actions, choices[arg], queue_free)
+				_stops.back().grab_focus()
+			else:
+				_button(_actions, choices[arg], _send.bind(action, arg))
 
 func _answer() -> void:
 	var text: String = _number.text.strip_edges()
@@ -264,7 +274,8 @@ func _send(action: StringName, arg: Variant) -> void:
 	if _again != null:
 		for line: String in _said:
 			said = said.replace(line, "") if line != "" else said
-	_shell.note.text = said.strip_edges()
+	if said.strip_edges() != "" or not Structures.Lots.ROWS.has(quest):
+		_shell.note.text = said.strip_edges()
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	(_again if _again != null and _again.visible else _close).grab_focus()
 

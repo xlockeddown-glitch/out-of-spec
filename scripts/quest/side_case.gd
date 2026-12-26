@@ -4,13 +4,15 @@ extends RefCounted
 ## rewards of 0 credits, 60 to 100 lab_xp and 1 quest_points. Add the quest's places to
 ## data/quest_places.json and a case to tests/test_load_offers.gd.
 
+const LotQuest := preload("res://scripts/quest/lot_quest.gd")
 const KEYS: Array[String] = [
 	"twelve_hundred_tall", "the_goat_ate_the_small_print", "nine_out_of_ten", "the_hill_breathes",
 	"geralds_thirty", "eight_months_late", "seven_watches", "a_small_cloud", "the_tray_that_stood_still",
 	"soup_for_a_spider", "the_well_that_wandered", "the_honest_dipstick", "colder_said_the_robot",
-	"nana_says_its_in_tune", "soup_for_two",
+	"nana_says_its_in_tune", "soup_for_two", "west_lot", "south_lot",
 ]
 const RULES: Dictionary = {
+	"west_lot": LotQuest, "south_lot": LotQuest,
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
 	"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd"),
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
@@ -39,7 +41,10 @@ const WRONG_DAYS: float = 1.0 / GameClock.HOURS_PER_DAY
 
 static func rules(quest: String) -> SideRules:
 	var script: Variant = test_rules.get(quest, RULES.get(quest))
-	return script.new() if script != null else null
+	var rule: SideRules = script.new() if script != null else null
+	if rule is LotQuest:
+		rule.id = quest
+	return rule
 
 static func words(key: String) -> String:
 	return str(DataManager.get_value(&"side_quests", "card/" + key))
@@ -81,13 +86,15 @@ static func problem(raw: Variant, now: Variant) -> String:
 			return "Invalid player or readings for " + quest
 		if not UmbraCase._float_in(row.value, -MAX_VALUE, MAX_VALUE) or not UmbraCase._float_in(row.wait_until, 0.0, MAX_DAY):
 			return "Invalid number for " + quest
-		if row.wait_until > 0.0 and now != null and row.wait_until > now + MAX_WAIT:
+		if not Structures.Lots.ROWS.has(quest) and row.wait_until > 0.0 and now != null and row.wait_until > now + MAX_WAIT:
 			return "Too long a wait for " + quest
 		if row.stage == "":
 			if row.pick != "" or row.found != 0 or row.value != 0.0 or row.wait_until != 0.0 or row.by != "":
 				return "Unstarted quest has progress for " + quest
 			continue
 		var rule: SideRules = rules(quest)
+		if rule is LotQuest and not rule.valid(row):
+			return "Invalid lot record for " + quest
 		if rule == null or row.stage not in rule.stages() or (row.pick != "" and row.pick not in rule.picks(row.stage)):
 			return "Unknown stage or choice for " + quest
 	return ""

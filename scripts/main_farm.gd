@@ -143,6 +143,7 @@ var _b_shift_hatch: BShiftHatch  # slice 420
 var _sticks_bridge: SticksBridge  # slice 421
 var _quiet_house_door: QuietHouseDoor  # slice 422
 var _burrow_end_door: BurrowEndDoor  # slice 510
+var _lots: Structures.Lots
 var _umbra_camp: UmbraCamp
 var _society: UmbraCast
 var _umbra_sun_card: UmbraSunCard  # slice 562
@@ -375,7 +376,9 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
 	_burrow_end_door = BurrowEndDoor.build()  # slice 510: refreshes itself on burrow_end_changed and load
 	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
-	$WorldView/WorldViewport/World.add_child(Structures.Lots.new())
+	_lots = Structures.Lots.new()
+	_lots.own_walker = _own_walker
+	$WorldView/WorldViewport/World.add_child(_lots)
 	_umbra_camp = UmbraCamp.build()
 	$WorldView/WorldViewport/World.add_child(_umbra_camp)
 	GameState.quests_changed.connect(_open_umbra)
@@ -599,6 +602,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_umbra_sun_card.pings)
 	_umbra_sun_card.process_priority = 1  # After this frame's arrows.
 	_animals = WildAnimals.new()
+	_lots.animals = _animals
 	$WorldView/WorldViewport/World.add_child(_animals)
 	$WorldView/WorldViewport/World.add_child(FarmSounds.build(_rover))
 	$WorldView/WorldViewport/World.add_child(PuckerSounds.build(_rover))
@@ -1004,6 +1008,8 @@ func verb_target() -> Dictionary:
 	if CoopWalkers.on_foot():
 		if _by_tubes() and not TunnelRecall.closed(GameClock.elapsed_days):
 			return {"at": GameState.TUNNEL_PAD, "verb": VERB_TUNNEL, "action": &"interact"}
+		var lot: Dictionary = _lots.target() if _lots else {}
+		if not lot.is_empty(): return lot
 		var tractor_target: Dictionary = _tractor_target()
 		if not tractor_target.is_empty():
 			return tractor_target
@@ -3557,6 +3563,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("lot") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_lots.open(verb_target())
 	elif event.is_action_pressed(&"interact") and verb_target().has("meeting") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		var line := await _meetings.meet(verb_target())
