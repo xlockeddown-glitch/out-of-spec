@@ -208,7 +208,7 @@ func booth() -> void:
 		var x := i * 0.42
 		course(Vector3(x, 0, reach - depth), [Vector3(0.206, 3.03, depth), Vector3(0.213, 3.2, depth),
 			Vector3(0.175, 3.29, depth - 0.09)], 0.103, [PLUM, color, color])
-		course(Vector3(x, 3.075, reach), [Vector3(0.21, -0.11, 0.18), Vector3(0.21, 0.021, 0.18),
+		course(Vector3(x, 3.075, reach), [Vector3(0.207, -0.11, 0.18), Vector3(0.207, 0.021, 0.18),
 			Vector3(0.179, 0.052, 0.15)], 0.14, [PLUM, INK, color], FRONT)
 	course(Vector3.ZERO, [Vector3(1.51, 0, 0.31), Vector3(1.61, 0.12, 0.36),
 		Vector3(1.55, 0.35, 0.32), Vector3(1.66, 0.39, 0.41), Vector3(1.66, 0.5, 0.41),
