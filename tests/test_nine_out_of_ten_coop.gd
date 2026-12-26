@@ -231,8 +231,10 @@ func test_guest_and_late_joiner_see_the_right_town() -> String:
 		return "")
 	if issue != "":
 		return issue
+	var was_id: String = GameState.local_player_id
 	for view: Array in views:
 		issue = await Town.TownTest.new()._on(_built.bind(view))
+		GameState.local_player_id = was_id
 		if issue != "":
 			return issue
 	return "" if views.size() == TASKS.size() + 3 else "Missing views."
