@@ -108,6 +108,7 @@ signal audit_completed(report: Dictionary)
 signal drop_pod_changed(present: bool)
 signal ore_changed(ore: int)
 ## A load replaced the farm. Rovers move to where it parked them.
+signal gnats_changed
 signal kites_changed
 signal farm_loaded
 signal fissures_changed
@@ -590,6 +591,10 @@ var star_board: Array[String] = []
 ## The belt table's sets put right (FalseWeight.valid): the farm's total and a row for each player.
 var false_weights: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
+const Gnats: GDScript = preload("res://scripts/world/glow_gnats.gd")
+var gnat_books: Dictionary = {}
+var gnat_total: int = 0
+var gnat_jars: Dictionary = {}
 var kite_books: Dictionary = {}
 var kite_best: Dictionary = {}
 var kite_air: Dictionary = {}
@@ -1967,7 +1972,7 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "kite_books", "kite_best",
+const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "star_night", "star_board", "kite_books", "kite_best",
 	"slab_climbs", "slab_total", "false_weights", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
@@ -2002,7 +2007,7 @@ const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "k
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"kite_air", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2495,6 +2500,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return belt_finds_problem
 	if not Skipping.valid_day(data.get("skip_day", {})) or not Skipping.valid_records(data.get("skip_records", {})):
 		return "Invalid skip_day or skip_records."
+	if not Gnats.valid(data.get("gnat_books", {}), data.get("gnat_total", 0), data.get("guest_ids", {})):
+		return "The glow gnat record is damaged."
 	if not Kites.valid(data.get("kite_books", {}), data.get("kite_best", {})):
 		return "Bad kite book."
 	if StarPictures.problem(data) != "":
@@ -3109,6 +3116,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
+	gnat_jars = data.get("gnat_jars", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
@@ -5476,6 +5484,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
 			_air_stay.erase(player_id)
+			gnat_books.erase(player_id)
+			gnat_jars.erase(player_id)
 			kite_books.erase(player_id)
 			kite_air.erase(player_id)
 			for rid: String in rover_owners.keys():
@@ -19139,6 +19149,16 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	forage_changed.emit()
 	return ""
 
+
+func gnat_jar(day: int, slot: int, player_id: String) -> String:
+	return Gnats.hold(self, player_id, day, slot)
+
+func let_gnats_go(day: int, mask: int, player_id: String) -> String:
+	return Gnats.release(self, player_id, day, mask)
+
+func return_jar(who: String) -> void:
+	if gnat_jars.erase(who):
+		gnats_changed.emit()
 
 func start_kite(id: String, player_id: String) -> String:
 	if Kites.storm(self):

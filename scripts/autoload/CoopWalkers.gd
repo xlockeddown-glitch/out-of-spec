@@ -59,7 +59,7 @@ const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
 	&"take_flat_stone", &"skip_stone",
-	&"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
+	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"mend_crockery", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
@@ -699,12 +699,16 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 func tick(now: int) -> void:
 	var guest: bool = _is_guest()
 	if _was_guest and not guest:
+		farm.gnat_jars.clear()
 		farm.kite_air.clear()
 		forget()  # left the host's farm
 	_was_guest = guest
 	prune_zone()
 	if guest:
 		return
+	for who: String in farm.gnat_jars.keys():
+		if not GameState.Gnats.present(farm, who, farm.gnat_jars[who].day):
+			farm.return_jar(who)
 	for who: String in farm.kite_air.keys():
 		if not Kites.allowed(farm, who) or now - farm.kite_air[who].start > 45000:
 			farm.stop_kite(who)
@@ -1412,6 +1416,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	farm.return_jar(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
 	_hatch_pass.erase(player_id)
@@ -1447,6 +1452,8 @@ func _on_player_joined(_player_id: String) -> void:
 
 
 func _go_in(player_id: String) -> void:
+	if farm != null and not _is_guest():
+		farm.return_jar(player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
 	_heard_at.erase(player_id)

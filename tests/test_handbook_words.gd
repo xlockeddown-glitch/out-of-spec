@@ -19,6 +19,7 @@ const MAY_KEEP_TAG: Dictionary[String, String] = {
 	"skills _skills_note": "A note on tuning: every number in the table is still open.",
 	"skills _taming_note": "A note on tuning: the taming XP and activity levels are still open.",
 	"skills _skipping_note": "A note on tuning: the skipping stones' numbers are still open.",
+	"skills gnat_note/_note": "Glow gnat tuning is still open.",
 	"skills kite_note/_note": "A note on tuning: the kites' numbers are still open.",
 	"skills _lamp_note": "A note on tuning: the lamp strings' numbers are still open.",
 	"skills crockery/_note": "A note on tuning: the crockery's numbers are still open.",
