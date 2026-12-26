@@ -84,6 +84,22 @@ const GRADES: Array[Dictionary] = [
 	{ "from": 60, "name": "Good", "residual": 0.8, "xp": 1.15, "quest_bonus": 0.0, "job_bonus": 0.0, "giver_line": false },
 ]
 const STANDARD_GRADE: String = "Standard"
+const UNGRADED: String = "Ungraded"
+const RARE: String = "Once-in-a-Sol"
+
+
+## Only the unit can earn the rare grade. Its calibration still earns Reference.
+static func unit_grade(score: int) -> String:
+	var cutoff: int = int(DataManager.get_number(DriftingSensor.CONFIG_TABLE, "unit_grades/rare_from", 98))
+	return RARE if score >= cutoff else grade_name(score)
+
+
+## The table is best first. Ties keep the original signature.
+static func improves_unit(candidate: String, previous: String) -> bool:
+	var grades: Array[String] = grade_names()
+	grades.push_front(RARE)
+	grades.append(STANDARD_GRADE)
+	return grades.find(candidate) < grades.find(previous)
 
 
 ## What is left of the as-left residual at this score: 1.0 for a skip or a poor try.
@@ -332,6 +348,8 @@ static func is_due(farm: Node, instrument_id: String, player_id: String, careful
 	var sensor: DriftingSensor = farm.get_sensor(instrument_id)
 	if sensor == null:
 		return false
+	if sensor.grade_due():
+		return true
 	# An open quest step that carries this game for the instrument is a key
 	# moment, on an old farm that has calibrated its kind before too. Not for a
 	# standard: its game still needs CAREFUL, as before.

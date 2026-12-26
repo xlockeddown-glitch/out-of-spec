@@ -2699,6 +2699,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 				return "Sensor '%s' has a '%s' that is not a finite number." % [id, key]
 		# Instruments no longer in the data are skipped on load, not refused.
 		probe.instrument_id = str(id)
+		probe.first_grade = sensors[id].first_grade if sensors.has(id) else ""
 		if (sensors.has(str(id)) or str(id) in robot_sensors) and not probe.apply_dict(state):
 			return "Sensor '%s' can't load." % id
 	for id: String in data.get("tagged_instruments", []):
@@ -3054,6 +3055,18 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	rng.state = data["rng_state"]
 	# Listeners hold these sensors, so they are restored in place.
 	var states: Dictionary = fresh.sensors_to_dict()
+	if not part:
+		# Buying a standard also sets last_cal_day. Only the log distinguishes a
+		# completed calibration (even on day zero) from commissioning or a remote zero.
+		var legacy: Dictionary = {}
+		for id: String in states:
+			if states[id].has("first_grade") and not data["sensors"].get(id, {}).has("first_grade"):
+				legacy[id] = true
+		if not legacy.is_empty():
+			for record: Dictionary in data["cal_log"]:
+				var id: String = record["instrument_id"]
+				if legacy.has(id) and record["standard_id"] != "" and record.get("traceable", true):
+					states[id]["first_grade"] = MinigameScore.STANDARD_GRADE
 	for id: Variant in data["sensors"]:
 		if states.has(id):
 			var rate: float = states[id]["usage_drift_rate"]
@@ -3766,8 +3779,11 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	elif was_adjusted:
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
+	var prior_drift: float = sensor.daily_drift()
 	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
 	if traceable:
+		if sensor.grade_due() and MinigameScore.counts_for(performed_by, robot_id):
+			sensor.settle_grade(tried, performed_by, CoopUI.player_name(performed_by, self))
 		suspect_units.erase(instrument_id)  # redone after a recall
 		# A standard's interval stays as it is, as at OIRM [ASSUMPTION].
 		if sensor.role == "standard":
@@ -3853,7 +3869,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
-	Pairing.after_calibration(self, record)
+	Pairing.after_calibration(self, record, prior_drift)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
 	_credibility_after_calibration(record)
@@ -4357,6 +4373,28 @@ func _player(player_id: String) -> String:
 	return player_id if player_id != "" else local_player_id
 
 
+## The host sells one fresh try. Mark it before the payment signals to listeners.
+func overhaul_unit(instrument_id: String, player_id: String = "") -> String:
+	var unit: DriftingSensor = get_sensor(instrument_id)
+	if unit == null or unit.first_grade == "":
+		return "That instrument cannot be overhauled."
+	if unit.overhaul != "":
+		return "This unit has already had its overhaul."
+	if unit.grade_due():
+		return "Calibrate this unit first."
+	if not unit.can_overhaul():
+		return "This unit already has the top grade."
+	var price: int = DriftingSensor.overhaul_cost()
+	if credits < price:
+		return "An overhaul costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
+	var problem: String = bench_problem(instrument_id, player_id)
+	if problem != "":
+		return problem
+	unit.overhaul = "pending"
+	add_credits(-price)
+	return ""
+
+
 ## The player's bench calibration: calibrate() against the standard, then the
 ## bench time passes on the game clock (instruments keep drifting meanwhile).
 ## The record gains "bench_minutes". `performed_by` is as in calibrate(). A
@@ -4368,9 +4406,19 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", performed_by)
 	if GameClock.waits_within(minutes / 1440.0):
 		return { "ok": false, "refused": true, "reason": NO_TIME_TONIGHT }
+	var settling: bool = sensor.grade_due()
+	var previous_grade: String = sensor.first_grade
 	var record: Dictionary = calibrate(instrument_id, performed_by, true, minutes)
 	if record.is_empty() or record.get("refused", false):
 		return record
+	# Only the player whose calibration settled the grade gets the reveal, in this reply. By design
+	# every other player, even one with this instrument open at the bench, just sees the settled grade
+	# after the sync: the reveal is never put in the synced log. A sync may reach the bench first.
+	if settling and not sensor.grade_due():
+		record = record.duplicate()
+		record["unit_grade"] = sensor.first_grade
+		record["graded_name"] = sensor.graded_name
+		record["grade_kept"] = previous_grade == sensor.first_grade
 	if minutes > 0.0:
 		GameClock.advance(minutes / 1440.0)
 	return record
@@ -6744,7 +6792,7 @@ func _card_triggered(robot_id: String, card: Dictionary) -> bool:
 			return target.cal_due_day - today <= DUE_CARD_LEAD_DAYS or target.runs_out_today(today)
 		# These spec fields come from sensor_drift_config, including the guard-band ratio.
 		return record_reaches_guard_band(last_cal_records.get(card["target"], {}), today,
-			target.daily_drift_rate, target.mpe, target.acceptance_ratio)
+			target.daily_drift(), target.mpe, target.acceptance_ratio)
 	# Off by a plot it can't bring the soil it reads on target, so it tries once
 	# a day [PLACEHOLDER] instead of every tick.
 	if _robot_plot_offset(robot_id) != 0 and _latest_day_at(card["hour"]) <= int(card["last_day"]):

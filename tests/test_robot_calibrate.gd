@@ -346,3 +346,15 @@ func _check_partial_sensor_row(gs: GameStateScript) -> String:
 	gs.get_sensor(GRIP).error = 6.0
 	gs.calibrate(GRIP)
 	return "" if whole["suspect"] and gs.suspect_units.has(TARGET) else "The recall must reach past the partial sensor row."
+
+
+func test_amber_projection_uses_the_unit_grade() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var tire: DriftingSensor = gs.get_sensor(TARGET)
+		var card: Dictionary = {"trigger": "amber", "hour": 0, "last_day": -1, "target": TARGET}
+		var edge: float = tire.acceptance_ratio * tire.mpe
+		gs.last_cal_records[TARGET] = {"as_left": edge - tire.daily_drift_rate * 0.92, "day": GameClock.get_day_index() - 1}
+		if not gs._card_triggered(ROBOT, card):
+			return "The base rate should take this record over the edge."
+		tire.settle_grade(98, gs.local_player_id, "Bean")
+		return "The robot projected too much drift." if gs._card_triggered(ROBOT, card) else "")
