@@ -180,17 +180,22 @@ func test_save_old_broken_and_next_day() -> String:
 
 
 func test_scavenging_training_matches_the_finds() -> String:
-	var training: Array = DataManager.get_record(&"skills", "scavenging", "skills").training
-	if training.size() != 9 or Forage.KINDS.size() != 9:
-		return "Expected nine finds and nine training rows."
-	# All nine are available immediately, in order of the XP they pay.
+	# Everything that pays the skill, on the ground or not, has one row.
+	var pays: Dictionary[String, int] = {}
+	for source: Dictionary in DataManager.get_records(&"skills", "xp_sources"):
+		if source.skill == "scavenging":
+			pays[source.id] = int(source.xp)
+	for kind: String in Forage.KINDS:
+		if pays.get("forage_" + kind) != Forage.KINDS[kind].xp:
+			return "Wrong XP for %s." % kind
+	# All are available immediately, in order of the XP they pay.
 	var last_xp: int = 0
-	for row: Dictionary in training:
-		var kind: String = row.source.trim_prefix("forage_")
-		if not Forage.KINDS.has(kind) or row.xp != Forage.KINDS[kind].xp or row.min_level != 1 or row.xp <= last_xp:
+	for row: Dictionary in DataManager.get_record(&"skills", "scavenging", "skills").training:
+		if pays.get(row.source) != int(row.xp) or row.min_level != 1 or row.xp < last_xp:
 			return "Wrong training row %s." % row
 		last_xp = int(row.xp)
-	return ""
+		pays.erase(row.source)
+	return "" if pays.is_empty() else "No training row for %s." % [pays.keys()]
 
 
 const World: GDScript = preload("res://tests/test_claim_world.gd")

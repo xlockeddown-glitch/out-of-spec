@@ -25,8 +25,11 @@ func _slot(farm: Farm, id: String = "list_0") -> Dictionary:
 
 
 func _book(farm: Farm) -> String:
-	var section: Dictionary = Notebook.sections(Notebook.COLONY, farm, "player_2").back()
-	if section.title != "SHOPPING LISTS" or section.whose != Notebook.FARMS or section.rows.size() != 16:
+	var found: Array = Notebook.sections(Notebook.COLONY, farm, "player_2").filter(func(each: Dictionary) -> bool: return each.title == "SHOPPING LISTS")
+	if found.size() != 1:
+		return "Missing farm section."
+	var section: Dictionary = found[0]
+	if section.whose != Notebook.FARMS or section.rows.size() != 16:
 		return "Missing farm section."
 	for row: Dictionary in section.rows:
 		var paper := DataManager.get_record(&"shopping_lists", row.id, "lists")
