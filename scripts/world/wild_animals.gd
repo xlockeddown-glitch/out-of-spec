@@ -35,6 +35,7 @@ const PAUSE_MAX_S: float = 5.0
 
 var _dawn_hour: float = 4.5
 var _dusk_hour: float = 19.5
+var _asleep: bool
 var _rng := RandomNumberGenerator.new()
 
 ## group_id -> { spot_pos, find_pos, feed_mesh, gift_mesh, find_marker, animals: Array[Dictionary] }
@@ -47,8 +48,8 @@ func _ready() -> void:
 	_rng.randomize()
 	_build_groups()
 	GameState.animals_changed.connect(refresh_markers)
-	GameState.farm_loaded.connect(refresh_markers)
-	refresh_markers()
+	GameState.farm_loaded.connect(_reload)
+	_reload()
 
 
 func _build_groups() -> void:
@@ -188,10 +189,28 @@ func _make_find_marker(group_id: String, at: Vector3) -> Node3D:
 	return root
 
 
-func refresh_markers() -> void:
+func _reload() -> void:
+	_sleep(is_night())
+	refresh_markers(false)
+
+
+func _sleep(night: bool) -> void:
+	_asleep = night
+	for group: Dictionary in _groups.values():
+		for entry: Dictionary in group.animals:
+			var visual: Paws = entry.visual
+			visual.reset()
+			visual.visible = not night
+
+
+func refresh_markers(celebrate: bool = true) -> void:
 	for group_id: String in _groups:
 		var g: Dictionary = _groups[group_id]
-		(g["feed_mesh"] as Node3D).visible = GameState.animal_fed_today(group_id)
+		var fed := GameState.animal_fed_today(group_id)
+		if celebrate and fed and not g.feed_mesh.visible and not _asleep:
+			for entry: Dictionary in g.animals:
+				entry.visual.joy = 0.38
+		g.feed_mesh.visible = fed
 		(g["gift_mesh"] as Node3D).visible = GameState.animal_gifts_waiting(group_id) > 0
 		(g["find_marker"] as Node3D).visible = GameState.animal_find_pending(group_id)
 
@@ -304,17 +323,23 @@ func is_night() -> bool:
 
 
 func _process(delta: float) -> void:
-	if is_night():
+	var night := is_night()
+	if night != _asleep:
+		_sleep(night)
+	if night or GameClock.paused or GameClock.seconds_per_day <= 0 or not is_visible_in_tree():
 		return
 	var standing: Variant = GameState.standing_at(GameState.local_player_id)
 	if not standing is Vector3:
 		return
+	var camera := get_viewport().get_camera_3d()
 	var player_pos: Vector3 = standing
 	var player_xz := Vector2(player_pos.x, player_pos.z)
 	var approach_min: int = int(GameState.animal_trust_rule("approach_min", 1.0))
 
 	for group_id: String in _groups:
 		var g: Dictionary = _groups[group_id]
+		if player_pos.distance_squared_to(g.spot_pos) > 42 * 42:
+			continue
 		var spot_xz := Vector2((g["spot_pos"] as Vector3).x, (g["spot_pos"] as Vector3).z)
 		var find_xz := Vector2((g["find_pos"] as Vector3).x, (g["find_pos"] as Vector3).z)
 		var shy: bool = GameState.animal_trust(group_id) < approach_min
@@ -322,20 +347,22 @@ func _process(delta: float) -> void:
 
 		for entry: Dictionary in g["animals"]:
 			var node := entry["node"] as Node3D
+			if not node.visible or (camera != null and not camera.is_position_in_frustum(node.global_position + Vector3.UP * 0.5)):
+				continue
 			var pos := Vector2(node.position.x, node.position.z)
 			var move := Vector2.ZERO
 
-			if shy and pos.distance_to(player_xz) < SHY_RADIUS_M:
+			var fleeing := shy and pos.distance_to(player_xz) < SHY_RADIUS_M
+			if fleeing:
 				var away: Vector2 = pos - player_xz
 				if away.length_squared() < 0.001:
 					away = Vector2.RIGHT
-				var step: Vector2 = away.normalized() * FLEE_SPEED_MPS * delta
-				var next: Vector2 = pos + step
-				var from_home: Vector2 = next - spot_xz
-				if from_home.length() > FLEE_LIMIT_M:
-					next = spot_xz + from_home.normalized() * FLEE_LIMIT_M
-				move = next - pos
-				pos = next
+				# Stop where this ray meets the home circle. Clamping a step sideways can turn the animal back.
+				var direction := away.normalized()
+				var offset := pos - spot_xz
+				var across := offset.cross(direction)
+				var reach := sqrt(maxf(0, FLEE_LIMIT_M * FLEE_LIMIT_M - across * across))
+				move = direction * maxf(0, reach - offset.dot(direction))
 			else:
 				var anchor: Vector2 = find_xz if has_find else spot_xz
 				var radius: float = FIND_LINGER_RADIUS_M if has_find else HOME_RADIUS_M
@@ -344,7 +371,7 @@ func _process(delta: float) -> void:
 					target = _pick_target(anchor, radius)
 					entry["target"] = target
 				var to_target: Vector2 = target - pos
-				if to_target.length() <= 0.15:
+				if to_target.length() <= 0.15 and not entry.visual.bounding():
 					var pause: float = float(entry["pause_s"]) - delta
 					if pause <= 0.0:
 						entry["target"] = _pick_target(anchor, radius)
@@ -352,13 +379,30 @@ func _process(delta: float) -> void:
 					else:
 						entry["pause_s"] = pause
 				else:
-					var step_len: float = minf(to_target.length(), WANDER_SPEED_MPS * delta)
-					move = to_target.normalized() * step_len
-					pos += move
+					move = to_target
 
-			if move.length_squared() > 0.00001:
-				node.rotation.y = atan2(move.x, move.y)
+			_walk(entry, move, fleeing, delta, Vector2.INF if shy else player_xz - pos)
+
+
+func _walk(entry: Dictionary, move: Vector2, fleeing: bool, delta: float, friend: Vector2) -> void:
+	var node: Node3D = entry.node
+	var visual: Paws = entry.visual
+	var distance := 0.0
+	if move.length_squared() > 0.000001:
+		# The nose is -Z. Finish the turn before spending any distance.
+		var yaw := atan2(-move.x, -move.y)
+		node.rotation.y = rotate_toward(node.rotation.y, yaw, delta * (15 if fleeing else 6))
+		if absf(angle_difference(node.rotation.y, yaw)) < 0.0001:
+			var step := (FLEE_SPEED_MPS if fleeing else WANDER_SPEED_MPS) * delta
+			distance = minf(move.length(), step)
+			if visual.kind == "rabbit":
+				distance = visual.bound(delta, step, move.length(), fleeing)
+			var pos := Vector2(node.position.x, node.position.z) + move.normalized() * distance
 			node.position = Vector3(pos.x, Terrain.height(pos, GameState.dug), pos.y)
+	var near := friend.length_squared() < SHY_RADIUS_M * SHY_RADIUS_M
+	var look := angle_difference(node.rotation.y, atan2(-friend.x, -friend.y)) if near else 0.0
+	visual.advance(delta, distance, look, near)
+	visual.ground(node.position)
 
 
 func _pick_target(center: Vector2, radius: float) -> Vector2:
