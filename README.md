@@ -103,6 +103,7 @@ Open `project.godot` in Godot 4.7 and press F5. Up to five farms are kept, liste
 | Esc | Close a panel |
 | F9 (debug builds) | Skip to the next morning |
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |
+| Home | Put the field phone away as a small strip, or take it out again |
 | F11 | Open a playtest note. Enter saves, Esc or F11 cancels |
 | F12 | Tag out an instrument: hang a DO NOT USE tag on it, or take the tag off. F12 or Esc goes back, then closes it |
 | Tab, airlock, or ENTER DOME | Swap farm <-> dome |

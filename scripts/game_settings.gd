@@ -16,6 +16,8 @@ static var _bus: _Bus
 
 class _Bus extends RefCounted:
 	signal music_changed
+	signal cards_changed
+	signal phone_changed
 	signal reduced_effects_changed(enabled: bool)
 	signal comic_look_changed(level: int)
 
@@ -31,6 +33,47 @@ static func bus() -> _Bus:
 static func reset() -> void:
 	_file = null
 	_loaded_from = ""
+
+
+const PHONE_CARDS: Dictionary[String, String] = {
+	"clock":"Clock and credits", "step":"Next step", "power":"Battery and fuel", "weather":"Weather",
+	"tractor":"Tractor readings", "jobs":"Job offers", "messages":"What people wrote", "log":"Log",
+}
+
+
+static func phone_card(id: String) -> bool:
+	if id == "clock" or not PHONE_CARDS.has(id): return true
+	var kept: Variant = _config().get_value("phone", id, true)
+	return kept if kept is bool else true
+
+
+static func set_phone_card(id: String, on: bool) -> void:
+	if id == "clock" or not PHONE_CARDS.has(id): return
+	_config().set_value("phone", id, on)
+	_save_cards()
+
+
+static func reset_phone_cards() -> void:
+	for id: String in PHONE_CARDS:
+		_config().set_value("phone", id, true)
+	_save_cards()
+
+
+static func _save_cards() -> void:
+	if _config().save(path) != OK: push_warning("Could not save phone cards.")
+	bus().cards_changed.emit()
+
+
+static func put_away() -> bool:
+	var kept: Variant = _config().get_value("phone", "put_away", false)
+	return kept if kept is bool else false
+
+
+static func toggle_phone() -> void:
+	_config().set_value("phone", "put_away", not put_away())
+	if _config().save(path) != OK:
+		push_warning("Could not save phone settings.")
+	bus().phone_changed.emit()
 
 
 static func reduced_effects() -> bool:

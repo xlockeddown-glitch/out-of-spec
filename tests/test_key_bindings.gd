@@ -188,8 +188,8 @@ func test_driving_keeps_the_arrow_keys_and_the_guide_keeps_f1() -> String:
 			return "Forward must be Insert and still the up arrow."
 		if Controls.key_label(&"rover_forward") != "Insert":
 			return "The new key is the one the prompts name, not %s." % Controls.key_label(&"rover_forward")
-		_give(&"open_controls", _press(KEY_HOME))
-		if not _does(_press(KEY_F1), &"open_controls") or not _does(_press(KEY_HOME), &"open_controls"):
+		_give(&"open_controls", _press(KEY_END))
+		if not _does(_press(KEY_HOME), &"phone_toggle") or not _does(_press(KEY_F1), &"open_controls") or not _does(_press(KEY_END), &"open_controls"):
 			return "F1 must open the guide whatever is changed."
 		return "")
 

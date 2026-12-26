@@ -43,6 +43,11 @@ var _dragging: bool = false
 var _volume_unsaved: bool = false
 
 
+static func open_phone(from: Node) -> void:
+	if not PlaytestNotes.is_typing() and from.get_tree().get_first_node_in_group(&"phone_page") == null:
+		from.add_child(preload("res://scripts/ui/phone_cards.gd").new())
+
+
 func _init(brochure: bool = ComicLook.PLACES_IN_BUILD) -> void:
 	add_theme_constant_override(&"separation", 28)
 	var picture: VBoxContainer = _column()
@@ -62,6 +67,11 @@ func _init(brochure: bool = ComicLook.PLACES_IN_BUILD) -> void:
 	text_size_keys = _choice(rest, "TextSize", text_size_label, TEXT_SIZE_NAMES, _on_text_size)
 	reduced_effects = _switch(rest, "ReducedEffectsButton", GameSettings.set_reduced_effects)
 	reduced_effects.toggled.connect(_name_brochure.unbind(1))
+	var phone: Button = ScopeTheme.button("PHONE", FONT_TEXT)
+	phone.name = "Phone"
+	rest.add_child(phone)
+	phone.pressed.connect(open_phone.bind(self))
+	_side(reduced_effects, phone)
 	_lead_focus()
 	refresh()
 

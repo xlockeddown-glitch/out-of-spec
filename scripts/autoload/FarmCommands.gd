@@ -276,6 +276,20 @@ func nothing_sold_text(local_reason: String, player_id: String) -> String:
 	return "No sale confirmed. Lin pays %s CR for a Dust Turnip (in spec)." % SP811.integer(pays)
 
 
+## What to say when no spool went into the relay. `local_reason` is local_refusal()'s, from before the
+## request. With no answer, or one the host did not explain, it does not claim the stock is empty.
+func no_spool_text(local_reason: String) -> String:
+	if local_reason != "":
+		return local_reason
+	if guest and _no_answer.get(&"slot_spool_into_relay", false):
+		return MAYBE_DONE_TEXT
+	if GameState.can_slot_spool():
+		return "The spool was not installed."
+	if GameState.optical_silk_spools > 0:
+		return "Your spools are no better than the one in the relay."
+	return "No silk spool to install."
+
+
 ## Clears the command wait flag when a caller gives up on a reply (e.g. airlock
 ## timeout), so the player can act again without waiting for the link to expire.
 func cancel_wait() -> void:

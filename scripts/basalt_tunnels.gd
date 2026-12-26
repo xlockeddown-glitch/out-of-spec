@@ -463,7 +463,7 @@ func _enter_vent(vent_id: String) -> void:
 		_in_vent = ""  # another command was in flight: ask again next frame
 		return
 	if problem != "":
-		_hud.push_log("VENT: " + problem)  # on success the host's phone line says it
+		_hud.push_log("VENT: " + problem, true)  # on success the host's phone line says it
 		return
 	if _on_foot():
 		var vent: Dictionary = ZoneHazards.vent_in(_vents, vent_id)
@@ -506,7 +506,9 @@ func _update_phone_speed() -> void:
 	if GameState.trip_on_foot or _rover.away_text() != "":
 		_hud.set_rover_away()
 	else:
-		_hud.set_speed(_rover.speed_mps())
+		var driving: bool = not _on_foot()
+		_hud.set_driving(driving)
+		if driving: _hud.set_speed(_rover.speed_mps())
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)
 
@@ -546,7 +548,7 @@ func _menu_actions() -> Array[StringName]:
 func _on_loom_pressed() -> void:
 	var problem: String = GameState.phone_loom_problem()
 	if problem != "":
-		_hud.push_log("Loom " + problem)
+		_hud.push_log("Loom " + problem, true)
 	elif not QuestsUI.other_panel_open(get_tree()):
 		_loom_ui.open()
 
@@ -665,6 +667,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	if _world_camera.is_position_behind(at):
 		prompt.clear()
 		return
+	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = _world_view.clear_rect().size
 	prompt.label_camera = _world_camera
 	prompt.label_origin = _world_view.position
@@ -700,8 +703,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _on_foot() and not GameState.trip_on_foot and (event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 		get_viewport().set_input_as_handled()
 		# The drive axes walk the player; the remaining rover controls are refused.
-		if not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
-			_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
+		if event.is_action_pressed(&"interact") or not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
+			_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	if event.is_action_pressed(&"interact") and SceneSwitcher.is_busy():
 		get_viewport().set_input_as_handled()
@@ -710,14 +713,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"install_spool"):
 		# The phone's own buttons (slice 355): each key calls what its button calls, refusals and all.
 		get_viewport().set_input_as_handled()
-		_on_slot_spool_pressed()
+		if not _hud.reveal(&"spool"):
+			_on_slot_spool_pressed()
 	elif event.is_action_pressed(&"open_loom"):
 		get_viewport().set_input_as_handled()
 		_on_loom_pressed()
 	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
 		# Only an offer that is on the board has a button, so only it has a key.
 		get_viewport().set_input_as_handled()
-		_try_accept_job(_job_index(event))
+		if _on_foot() or not _hud.reveal(&"job", _job_index(event)):
+			_try_accept_job(_job_index(event))
 	elif away and event.is_action_pressed(&"interact"):
 		get_viewport().set_input_as_handled()
 		SceneSwitcher.airlock_to(SceneSwitcher.FARM_SCENE)
@@ -734,7 +739,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		var cup_problem: String = GameState.vent_cup_problem() if _below else TagOut.refusal(GameState, GameState.HYGROMETER_ID)
 		if cup_problem != "":
-			_hud.push_log(cup_problem)
+			_hud.push_log(cup_problem, true)
 			return
 		_cup.open(_below)
 	elif event.is_action_pressed(&"interact") and not _hub_near.is_empty():
@@ -758,7 +763,7 @@ func _get_out_or_in() -> void:
 	if CoopWalkers.asking or QuestsUI.other_panel_open(get_tree()) or SceneSwitcher.is_busy() or _moving or PlaytestNotes.is_typing():
 		return
 	if not _can_walk_here():
-		_hud.push_log(CoopWalkers.NOT_HERE)
+		_hud.push_log(CoopWalkers.NOT_HERE, true)
 		return
 	if _on_foot():
 		CoopWalkers.asking = true
@@ -770,7 +775,7 @@ func _get_out_or_in() -> void:
 			CoopWalkers.went_in()
 			_was_on_foot = false
 		elif is_inside_tree():
-			_hud.push_log("ON FOOT: " + refused)
+			_hud.push_log("ON FOOT: " + refused, true)
 		return
 	if _rover.away_text() != "":
 		_say_if_away()
@@ -780,7 +785,7 @@ func _get_out_or_in() -> void:
 		return
 	var at: Vector3 = _walkers.clear_spot()
 	if not at.is_finite():
-		_hud.push_log("ROVER: There is no room to get out here.")
+		_hud.push_log("ROVER: There is no room to get out here.", true)
 		return
 	CoopWalkers.asking = true
 	_asked = true
@@ -801,17 +806,17 @@ func _get_out_or_in() -> void:
 		CoopWalkers.went_out(at.x, at.z)
 		_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 	elif is_inside_tree():
-		_hud.push_log("ROVER: " + problem)
+		_hud.push_log("ROVER: " + problem, true)
 
 
 func _on_fuel_refused(reason: String) -> void:
-	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"))
+	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"), true)
 
 
 func _use_fuel_gauge(action: StringName) -> void:
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	if tank.is_empty():
-		_hud.push_log("Stand on foot beside the rover.")
+		_hud.push_log("Stand on foot beside the rover.", true)
 		return
 	var answer: Variant
 	if action == &"dip_fuel_tank":
@@ -824,17 +829,17 @@ func _use_fuel_gauge(action: StringName) -> void:
 		if answer is String and answer == "":
 			_dipped_rover = ""
 	if answer is String and answer != "" and is_inside_tree():
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 func _use_fuel_can(rack_only: bool = false) -> void:
 	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
 	if plan.is_empty():
-		_hud.push_log("No fuel can in reach.")
+		_hud.push_log("No fuel can in reach.", true)
 		return
 	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
 	if answer != "" and is_inside_tree():
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 func _on_rover_entered_exit() -> void:
@@ -942,7 +947,7 @@ func _use_spot(spot_id: String) -> void:
 	if not is_inside_tree():
 		return
 	if problem != "":
-		_hud.push_log("BEACON SPOT: " + problem)
+		_hud.push_log("BEACON SPOT: " + problem, true)
 		return
 	_holding_beacon = false
 	_orin("spot_placed")
@@ -1056,7 +1061,7 @@ func _sample_near(reach_m: float) -> Dictionary:
 func _use_sample(sample_id: String) -> void:
 	var problem: String = await FarmCommands.request(&"take_find", [sample_id, _built_day])
 	if is_inside_tree():
-		_hud.push_log("VENT: " + (problem if problem != "" else ZoneDepth.reward_text(ZoneHazards.SAMPLE)))
+		_hud.push_log("VENT: " + (problem if problem != "" else ZoneDepth.reward_text(ZoneHazards.SAMPLE)), problem != "")
 
 
 func _use_find(find_id: String) -> void:
@@ -1065,7 +1070,7 @@ func _use_find(find_id: String) -> void:
 	if not is_inside_tree():
 		return
 	if problem != "":
-		_hud.push_log("FIND: " + problem)
+		_hud.push_log("FIND: " + problem, true)
 		return
 	if "_seam" in find_id:
 		_hud.push_log("You mined the seam.")
@@ -1092,7 +1097,7 @@ func _use_basalt() -> void:
 	if not is_inside_tree():
 		return
 	_told_hub = ""
-	_hud.push_log("LOOSE BASALT: " + (problem if problem != "" else "cleared for today."))
+	_hud.push_log("LOOSE BASALT: " + (problem if problem != "" else "cleared for today."), problem != "")
 
 
 ## The depth whose lift this screen shows: the hub's (0) goes to the deepest repaired
@@ -1136,7 +1141,7 @@ func _use_camp() -> void:
 	if asleep and problem == "":
 		_hud.push_log("CAMP: you get up.")
 	elif problem != "":
-		_hud.push_log("CAMP: " + problem)
+		_hud.push_log("CAMP: " + problem, true)
 	elif buying:
 		_hud.push_log("CAMP: the farm bought a night's supplies for %s CR." % SP811.integer(Camp.SUPPLY_COST_CREDITS))
 	else:
@@ -1162,7 +1167,7 @@ func _use_lift() -> void:
 		if not is_inside_tree():
 			return
 		if problem != "":
-			_hud.push_log("LIFT: " + problem)
+			_hud.push_log("LIFT: " + problem, true)
 		return  # the phone says it was repaired; lifts_changed redraws the lift
 	_ride_lift()
 
@@ -1210,7 +1215,7 @@ func _finish_move(problem: String, prefix: String) -> void:
 		return
 	if problem != "":
 		_moving = false
-		_hud.push_log(prefix + problem)
+		_hud.push_log(prefix + problem, true)
 		return
 	# A guest's copy of the farm may come after the host's yes.
 	_on_rover_place_changed()
@@ -1318,7 +1323,7 @@ func _can_wrap() -> bool:
 func _wrap_pack() -> void:
 	var problem: String = await FarmCommands.request(&"wrap_rover_pack")
 	if is_inside_tree() and problem != "":
-		_hud.push_log("PACK: " + problem)
+		_hud.push_log("PACK: " + problem, true)
 
 
 func _lamp_on() -> bool:
@@ -1340,7 +1345,7 @@ func _toggle_lights() -> void:
 				_show_lights()
 			_hud.push_log("SUIT LAMP: " + (problem if problem != "" else "on." if on else "off."))
 			return
-		_hud.push_log("LIGHTS: " + (problem if problem != "" else "on." if on else "low."))
+		_hud.push_log("LIGHTS: " + (problem if problem != "" else "on." if on else "low."), problem != "")
 
 
 func _on_cup_closed(reading: float) -> void:
@@ -1350,7 +1355,7 @@ func _on_cup_closed(reading: float) -> void:
 	else:
 		problem = await FarmCommands.request(&"catch_sentinel", [reading])
 	if is_inside_tree() and problem != "":
-		_hud.push_log("CATCH CUP: " + problem)
+		_hud.push_log("CATCH CUP: " + problem, true)
 
 
 func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
@@ -1373,7 +1378,7 @@ func _on_drift_changed(drift_deg: float, band: int) -> void:
 
 func _on_zero_pressed() -> void:
 	if _on_foot():
-		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
+		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	if _rover.away_text() != "":
 		_say_if_away()
@@ -1395,10 +1400,14 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 
 func _on_slot_spool_pressed() -> void:
 	if _on_foot():
-		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
+		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	var replaced: bool = GameState.relay_slotted
-	if await FarmCommands.request(&"slot_spool_into_relay") and is_inside_tree():
+	var local_reason: String = FarmCommands.local_refusal(&"slot_spool_into_relay") if FarmCommands.guest else ""
+	var installed: bool = bool(await FarmCommands.request(&"slot_spool_into_relay"))
+	if not installed and is_inside_tree():
+		_hud.push_log(FarmCommands.no_spool_text(local_reason), true)
+	if installed and is_inside_tree():
 		if FarmCommands.guest:
 			_hud.push_log("Silk spool installed.")
 			return
@@ -1477,16 +1486,16 @@ func _refresh_jobs_hud() -> void:
 
 func _try_accept_job(index: int) -> void:
 	if _on_foot():
-		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
+		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index])
 	if is_inside_tree() and problem != "":
-		_hud.push_log("JOB NOT ACCEPTED: " + problem)
+		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 
 
 func _go_to_dome() -> void:
 	if _on_foot():
-		_hud.push_log("Walk out through the hub first." if GameState.trip_on_foot else CoopWalkers.REFUSAL)
+		_hud.push_log("Walk out through the hub first." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
@@ -1494,7 +1503,7 @@ func _go_to_dome() -> void:
 ## Says where the rover is if it is not here.
 func _say_if_away() -> void:
 	if _rover.away_text() != "":
-		_hud.push_log(_rover.away_text())
+		_hud.push_log(_rover.away_text(), true)
 
 
 ## Calls a tow for an empty rover anywhere in a zone (host runs the rescue path).
@@ -1507,7 +1516,7 @@ func _tow_out() -> void:
 		return
 	if problem != "":
 		_moving = false
-		_hud.push_log("TOW: " + problem)
+		_hud.push_log("TOW: " + problem, true)
 		return
 	SceneSwitcher.outside = SceneSwitcher.FARM_SCENE
 	SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE)
@@ -1539,7 +1548,7 @@ func _leave_tunnels() -> void:
 		return
 	if problem != "":
 		_moving = false
-		_hud.push_log("TUNNEL MOUTH: " + problem)
+		_hud.push_log("TUNNEL MOUTH: " + problem, true)
 		return
 	_move_granted = true
 	_on_rover_place_changed()

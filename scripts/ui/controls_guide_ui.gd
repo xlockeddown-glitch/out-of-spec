@@ -111,6 +111,7 @@ const GROUPS: Array[Dictionary] = [
 			&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"] },
 	] },
 	{ "title": "PHONE", "lines": [
+		{ "verb": "Put away or take out phone", "action": &"phone_toggle", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Scroll the dispatch log up", "action": &"phone_scroll_up" },
 		{ "verb": "Scroll the dispatch log down", "action": &"phone_scroll_down" },
 		{ "verb": "Install a silk spool in the relay", "action": &"install_spool" },

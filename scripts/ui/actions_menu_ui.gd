@@ -189,6 +189,9 @@ static func tunnel_actions() -> Array[StringName]:
 func rows() -> Array[Dictionary]:
 	var groups: Dictionary[String, Array] = {
 		DAY_HEADING: [{ "action": END_DAY, "label": EndDayPage.GET_UP if EndDayPage.asleep() else EndDayPage.TITLE }] }
+	if offered.has(&"install_spool"):
+		groups[DAY_HEADING].append({"action": &"phone_toggle", "label": "PHONE: TAKE OUT" if GameSettings.put_away() else "PHONE: PUT AWAY"})
+		groups[DAY_HEADING].append({"action": &"phone_cards", "label": "PHONE"})
 	# Alone there is nobody to signal to, so the rows are not there.
 	if CoopPing.together():
 		for entry: Dictionary in FRIEND_ENTRIES:
@@ -449,6 +452,12 @@ func _pick(action: StringName) -> void:
 		_show_end_day()
 		return
 	close()
+	if action == &"phone_toggle":
+		GameSettings.toggle_phone()
+		return
+	if action == &"phone_cards":
+		SettingsRows.open_phone(self)
+		return
 	if action == MESSAGES:
 		MessagesUI.open_for(self)
 		return

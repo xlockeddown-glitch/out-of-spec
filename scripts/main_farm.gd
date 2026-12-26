@@ -702,6 +702,9 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
+	_hud.resized.connect(_fit_hint)
+	GameSettings.bus().phone_changed.connect(_fit_hint)
+	_fit_hint()
 	HintChip.behind(_hover_hint)
 	_cal_pad.verb = VERB_CAL_PAD
 	_tunnel_pad.verb = VERB_TUNNEL
@@ -1481,7 +1484,7 @@ func _use_pucker(use: Dictionary) -> void:
 	if not is_inside_tree():
 		return
 	if answer != "":
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 	elif use["job"] in ["flow", "ph"]:
 		PuckerStopwatch.play(self, use["job"], use["value"])
 
@@ -2288,6 +2291,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	if camera.is_position_behind(at):
 		prompt.clear()
 		return
+	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = view.clear_rect().size
 	if prompt == _verb_prompt:
 		prompt.floor_px = HINT_CLEAR_PX
@@ -2340,6 +2344,8 @@ func _process(delta: float) -> void:
 	if _tractor_shown_step != GameState.tractor_job:
 		_refresh_tractor_markers()
 	_tend_tractor_way(delta)
+	var driving: bool = not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(_rover.rover_id)
+	_hud.set_driving(driving)
 	_hud.set_dome_usable(not CoopWalkers.away_from_own_rover())
 	_hud.set_clock(GameClock.format_now())
 	_update_build_preview()
@@ -2347,6 +2353,7 @@ func _process(delta: float) -> void:
 		_hud.set_battery_away()
 		_hud.set_fuel_away()
 	else:
+		if driving: _hud.set_speed(_rover.speed_mps())
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
@@ -2475,7 +2482,7 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 func _on_loom_pressed() -> void:
 	var problem: String = GameState.phone_loom_problem()
 	if problem != "":
-		_hud.push_log("Loom " + problem)
+		_hud.push_log("Loom " + problem, true)
 	elif not QuestsUI.other_panel_open(get_tree()):
 		_loom_ui.open()
 
@@ -2491,7 +2498,7 @@ func _job_index(event: InputEvent) -> int:
 func _on_wrap_encoder_pressed() -> void:
 	var reason: String = await FarmCommands.request(&"wrap_steering_filaments")
 	if is_inside_tree():
-		_hud.push_log("Steering encoder wrapped." if reason == "" else reason)
+		_hud.push_log("Steering encoder wrapped." if reason == "" else reason, reason != "")
 
 
 ## Seats a spool in the relay. While an open quest step carries Thread the
@@ -2531,7 +2538,12 @@ func _on_slot_spool_pressed() -> void:
 			arguments = [score, _round_helper]
 			seat = " " + MinigameScore.seat_text(score)
 	var replaced: bool = GameState.relay_slotted
-	if await FarmCommands.request(&"slot_spool_into_relay", arguments) and is_inside_tree():
+	var local_reason: String = FarmCommands.local_refusal(&"slot_spool_into_relay", arguments) if FarmCommands.guest else ""
+	var installed: bool = bool(await FarmCommands.request(&"slot_spool_into_relay", arguments))
+	if not installed and is_inside_tree():
+		# A key with the phone put away has no button to show why, so say it.
+		_hud.push_log(FarmCommands.no_spool_text(local_reason), true)
+	if installed and is_inside_tree():
 		if FarmCommands.guest:
 			# The relay itself may not have reached this copy yet.
 			_hud.push_log("Silk spool installed.%s" % seat)
@@ -2660,7 +2672,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 			_hud.push_log("PLANTED " + (GameState.crop_status_text(cell) if GameState.plantings.has(cell)
 				else GameState.crop_name(seed_id)))
 		else:
-			_hud.push_log("PLANT FAILED: " + problem)
+			_hud.push_log("PLANT FAILED: " + problem, true)
 
 
 func _on_till_rejected(reason: String) -> void:
@@ -3004,7 +3016,7 @@ func _survey() -> void:
 	if record.get("refused", false):
 		_hud.push_log("ORE SURVEY REFUSED: %s" % str(record["reason"]))
 	elif not record["found"]:
-		_hud.push_log("ORE SURVEY: no ore pocket within %s m" % SP811.number(OrePocket.RANGE_M, 0))
+		_hud.push_log("ORE SURVEY: no ore pocket within %s m" % SP811.number(OrePocket.RANGE_M, 0), true)
 	else:
 		_survey_line.show_bearing(Vector2(record["from"][0], record["from"][1]), record["bearing"])
 		_hud.push_log("ORE SURVEY: %s° clockwise from north, up-right (±%s° if steering is in MPE)" % [
@@ -3180,6 +3192,10 @@ func other_rover_nodes() -> Array[RoverController]:
 	return found
 
 
+func _fit_hint() -> void:
+	_hover_hint.anchor_right = 1.0 if _hud.put_away else _hud.anchor_left
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and verb_target().has("nails"):
 		get_viewport().set_input_as_handled()
@@ -3233,7 +3249,7 @@ func _collect_larder_harvest() -> void:
 	var problem: String = str(await FarmCommands.request(&"larder_harvest"))
 	if not is_inside_tree() or problem == "":
 		return
-	_hud.push_log("LARDER: " + problem)
+	_hud.push_log("LARDER: " + problem, true)
 
 
 func _nearby_tame_species() -> String:
@@ -3314,7 +3330,7 @@ func _weigh_animal(target: Dictionary) -> void:
 		_hud.push_log("SURVEY: %s read %s kg — rejected. %s" % [
 			singular.capitalize(), SP811.number(float(d.get("reading_kg", 0.0)), 2), str(d.get("reason", ""))])
 	else:
-		_hud.push_log("SURVEY: " + str(d.get("reason", "Could not weigh.")))
+		_hud.push_log("SURVEY: " + str(d.get("reason", "Could not weigh.")), true)
 
 
 func _interact_animal(target: Dictionary) -> void:
@@ -3348,13 +3364,13 @@ func _interact_animal(target: Dictionary) -> void:
 			if not is_inside_tree():
 				return
 			# [PLACEHOLDER] Taming feedback.
-			_hud.push_log("PETS: " + ("%s came home with you." % Pets.species(pet_id)["name"] if problem == "" else problem))
+			_hud.push_log("PETS: " + ("%s came home with you." % Pets.species(pet_id)["name"] if problem == "" else problem), problem != "")
 		"feed":
 			var problem: String = str(await FarmCommands.request(&"feed_animals", [group_id]))
 			if problem == "":
 				_hud.push_log("ANIMALS: Left feed for the %s." % group_name)
 			else:
-				_hud.push_log("ANIMALS: " + problem)
+				_hud.push_log("ANIMALS: " + problem, true)
 
 
 func _rack_click(camera: Camera3D, event: InputEvent, at: Vector3, _normal: Vector3, _shape: int) -> void:
@@ -3559,17 +3575,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		# The phone's own buttons (slice 355): each key calls what its button calls, so the
 		# refusals (on foot, no spool, a locked Loom, a job that can't be taken) are the button's.
 		get_viewport().set_input_as_handled()
-		_on_slot_spool_pressed()
+		if not _reveal_row(&"spool"):
+			_on_slot_spool_pressed()
 	elif event.is_action_pressed(&"wrap_encoder"):
 		get_viewport().set_input_as_handled()
-		_on_wrap_encoder_pressed()
+		if not _reveal_row(&"wrap"):
+			_on_wrap_encoder_pressed()
 	elif event.is_action_pressed(&"open_loom"):
 		get_viewport().set_input_as_handled()
 		_on_loom_pressed()
 	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
 		# Only an offer that is on the board has a button, so only it has a key.
 		get_viewport().set_input_as_handled()
-		_try_accept_job(_job_index(event))
+		if not _reveal_row(&"job", _job_index(event)):
+			_try_accept_job(_job_index(event))
 	elif event.is_action_pressed(&"build_mode") or (_build_on and _build_pressed(event)):
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
@@ -3668,7 +3687,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_enter_zone(POLAR_ZONE)
 	elif event.is_action_pressed(&"interact") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
-		_try_trade()
+		if not _reveal_row(&"trade"):
+			_try_trade()
 	elif event.is_action_pressed(&"interact") and not away and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: in your own rover off every pad, Bram or Dr. Lin close by.
 		get_viewport().set_input_as_handled()
@@ -3678,7 +3698,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_sell_to_lin()
 	elif event.is_action_pressed(&"wheel_service") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
-		_try_wheel_service()
+		if not _reveal_row(&"wheels"):
+			_try_wheel_service()
 	elif event.is_action_pressed(&"open_robots") and _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree(), _robots_ui):
 		get_viewport().set_input_as_handled()
 		_robots_ui.open()
@@ -3727,7 +3748,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var catalog: Array[String] = GameState.bram_catalog()
 		if GameState.tier1_unlocked and index >= 0 and index < catalog.size():
 			get_viewport().set_input_as_handled()
-			_try_buy_standard(catalog[index])
+			if not _reveal_row(&"buy", index):
+				_try_buy_standard(catalog[index])
 	elif event.is_action_pressed(&"interact") and not away and not QuestsUI.other_panel_open(get_tree()):
 		# The last interact case (slice 338): in your own rover with nothing in reach.
 		get_viewport().set_input_as_handled()
@@ -3817,7 +3839,7 @@ func _sell_to_lin() -> void:
 	var paid: int = await FarmCommands.request(&"sell_harvest_to_lin")
 	if FarmCommands.guest and paid <= 0 and is_inside_tree():
 		# 0 may be an empty bin, a host refusal or a local one: say only what is true.
-		_hud.push_log("LIN: " + FarmCommands.nothing_sold_text(local_reason, GameState.local_player_id))
+		_hud.push_log("LIN: " + FarmCommands.nothing_sold_text(local_reason, GameState.local_player_id), true)
 
 
 func _refresh_jobs_hud() -> void:
@@ -3832,12 +3854,20 @@ func _refresh_jobs_hud() -> void:
 	_hud.show_jobs(active, offers, GameState.job_board_note(), GameState.job_board_slot_note())
 
 
+## A key brings the phone out for a row only when that row can be pressed from the seat: on foot
+## or riding another's rover the key keeps the refusal it always gave.
+func _reveal_row(kind: StringName, index: int = 0) -> bool:
+	if CoopWalkers.on_foot() or CoopWalkers.is_riding(GameState.local_player_id):
+		return false
+	return _hud.reveal(kind, index)
+
+
 func _try_accept_job(index: int) -> void:
 	if _refuse_on_foot():
 		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index])
 	if is_inside_tree() and problem != "":
-		_hud.push_log("JOB NOT ACCEPTED: " + problem)
+		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 
 
 func _on_ore_mined(_fissure_id: StringName) -> void:
@@ -4043,7 +4073,7 @@ func _try_buy_studs() -> void:
 		_bram_line = "Studs bite. The ice won't take you anywhere now."
 	else:
 		_bram_line = problem
-		_hud.push_log("BRAM: " + problem)
+		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
 
 
@@ -4073,7 +4103,7 @@ func _try_buy_standard(standard_id: String) -> void:
 	else:
 		# Replace any "press again" prompt so it can't outlive the armed offer.
 		_bram_line = problem
-		_hud.push_log("BRAM: " + problem)
+		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
 
 
@@ -4090,7 +4120,7 @@ func _try_trade() -> void:
 		_bram_line = "Fresh treads, wide stance. Try not to till a boulder with them."
 	else:
 		_bram_line = problem
-		_hud.push_log("BRAM: " + problem)
+		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
 
 
@@ -4154,7 +4184,7 @@ func _try_wheel_service() -> void:
 		# and the rover may have left by another way: Bram services only a rover
 		# that is still in his bay, so nothing is sent.
 		if not _bram_bay.rover_inside:
-			_hud.push_log("BRAM: The rover left the bay. Nothing was serviced.")
+			_hud.push_log("BRAM: The rover left the bay. Nothing was serviced.", true)
 			_refresh_bram()
 			return
 		if score >= 0:
@@ -4172,7 +4202,7 @@ func _try_wheel_service() -> void:
 		_bram_line = "Five nuts, star order, each to the click. You're good for another %s m." % SP811.integer(roundi(GameState.wheel_service_due_m()))
 	else:
 		_bram_line = problem
-		_hud.push_log("BRAM: " + problem)
+		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
 
 
@@ -4197,14 +4227,14 @@ func _get_out_or_in() -> void:
 		var ride_id: String = CoopWalkers.riding_rover(own)
 		var ride_node: RoverController = rover_node_for_id(ride_id)
 		if ride_node == null or GameState.rover_is_away(ride_id):
-			_hud.push_log("ROVER: The rover is not on the farm.")
+			_hud.push_log("ROVER: The rover is not on the farm.", true)
 			return
 		if not ride_node.is_stopped():
 			_hud.push_log("ROVER: Stop the rover first.")
 			return
 		var drop: Vector3 = _walkers.clear_spot(ride_node)
 		if not drop.is_finite():
-			_hud.push_log("ROVER: There is no room to get out here.")
+			_hud.push_log("ROVER: There is no room to get out here.", true)
 			return
 		CoopWalkers.asking = true
 		var hop_err: String = await FarmCommands.request(&"hop_off_rover", [drop.x, drop.z])
@@ -4213,7 +4243,7 @@ func _get_out_or_in() -> void:
 			CoopWalkers.went_hopped_off(drop.x, drop.z)
 			_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 		elif is_inside_tree():
-			_hud.push_log("ROVER: " + hop_err)
+			_hud.push_log("ROVER: " + hop_err, true)
 		return
 	if CoopWalkers.on_foot():
 		if _walkers != null and not _walkers.rover_in_reach():
@@ -4241,7 +4271,7 @@ func _get_out_or_in() -> void:
 					_robots_ui.hide()
 					_hud.push_log("Riding with %s. %s hops off." % [CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), Controls.prompt(&"get_out_in")])
 				elif is_inside_tree():
-					_hud.push_log("ON FOOT: " + ride_err)
+					_hud.push_log("ON FOOT: " + ride_err, true)
 				return
 		CoopWalkers.asking = true
 		var refused: String = await FarmCommands.request(&"get_into_rover")
@@ -4249,7 +4279,7 @@ func _get_out_or_in() -> void:
 		if refused == "":
 			CoopWalkers.went_in()
 		elif is_inside_tree():
-			_hud.push_log("ON FOOT: " + refused)
+			_hud.push_log("ON FOOT: " + refused, true)
 		return
 	if _rover.away_text() != "":
 		_say_if_away()
@@ -4259,7 +4289,7 @@ func _get_out_or_in() -> void:
 		return
 	var at: Vector3 = _walkers.clear_spot()
 	if not at.is_finite():
-		_hud.push_log("ROVER: There is no room to get out here.")
+		_hud.push_log("ROVER: There is no room to get out here.", true)
 		return
 	CoopWalkers.asking = true
 	var problem: String = await FarmCommands.request(&"get_out_of_rover", [at.x, at.z])
@@ -4272,16 +4302,16 @@ func _get_out_or_in() -> void:
 		_robots_ui.hide()
 		_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 	elif is_inside_tree():
-		_hud.push_log("ROVER: " + problem)
+		_hud.push_log("ROVER: " + problem, true)
 
 
 ## Farm work is done from the rover. True, and says so, if the player is out or riding.
 func _refuse_on_foot(action: StringName = &"", arguments: Array = []) -> bool:
 	if CoopWalkers.is_riding(GameState.local_player_id):
-		_hud.push_log(CoopWalkers.RIDING_REFUSAL)
+		_hud.push_log(CoopWalkers.RIDING_REFUSAL, true)
 		return true
 	if CoopWalkers.on_foot():
-		_hud.push_log(FarmCommands.on_foot_line(action, arguments, GameState.local_player_id))
+		_hud.push_log(FarmCommands.on_foot_line(action, arguments, GameState.local_player_id), true)
 		return true
 	return false
 
@@ -4300,7 +4330,7 @@ func _on_foot_key(key: StringName) -> StringName:
 ## Says where the rover is if it is not here.
 func _say_if_away() -> void:
 	if _rover.away_text() != "":
-		_hud.push_log(_rover.away_text())
+		_hud.push_log(_rover.away_text(), true)
 
 
 ## Slice 324: park at the colony ruin's airlock and walk in. The rover stays parked on the
@@ -4376,7 +4406,7 @@ func _enter_zone(zone: StringName) -> void:
 		return
 	if problem != "":
 		_moving = false
-		_hud.push_log(label + ": " + problem)
+		_hud.push_log(label + ": " + problem, true)
 		return
 	_move_granted = true
 	_on_rover_place_changed()
@@ -4646,7 +4676,7 @@ func _read_probe(text: String) -> void:
 	_show_inspect(text + " " + GameState.soil_probe_text())
 	var refused: Variant = await FarmCommands.request(&"read_probe")
 	if is_inside_tree() and refused is String and refused != "":
-		_hud.push_log(refused)
+		_hud.push_log(refused, true)
 
 
 ## Checks the rover battery with the FM-3 (FarmCommands check_rover_battery) and
@@ -4658,23 +4688,23 @@ func _check_battery() -> void:
 	if answer is Dictionary:
 		var result: Dictionary = answer
 		if bool(result.get("refused", false)):
-			_hud.push_log("BATTERY: " + str(result.get("reason", "Cannot check the battery.")))
+			_hud.push_log("BATTERY: " + str(result.get("reason", "Cannot check the battery.")), true)
 		else:
 			_hud.push_log("BATTERY: " + str(result.get("text", "")))
 	elif answer is String and answer != "":
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 func _buy_can_from_phone() -> void:
 	var answer: String = str(await FarmCommands.request(&"buy_fuel_can"))
 	if answer != "" and is_inside_tree():
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 func _use_fuel_gauge(action: StringName) -> void:
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	if tank.is_empty():
-		_hud.push_log("Stand on foot beside the rover.")
+		_hud.push_log("Stand on foot beside the rover.", true)
 		return
 	var answer: Variant
 	if action == &"dip_fuel_tank":
@@ -4689,17 +4719,19 @@ func _use_fuel_gauge(action: StringName) -> void:
 		if answer is String and answer == "":
 			_dipped_rover = ""
 	if answer is String and answer != "" and is_inside_tree():
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 func _use_fuel_can(rack_only: bool = false) -> void:
 	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
+	if plan.get("action") == &"buy_fuel_can" and _reveal_row(&"can"):
+		return
 	if plan.is_empty():
-		_hud.push_log("No fuel can in reach.")
+		_hud.push_log("No fuel can in reach.", true)
 		return
 	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
 	if answer != "" and is_inside_tree():
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 
 
 ## Interact at the farm notice board: the host takes any starter job offered (a
@@ -4712,7 +4744,7 @@ func _read_notice_board() -> void:
 	if not is_inside_tree():
 		return
 	if not answer.begins_with("BOARD:"):
-		_hud.push_log(answer)
+		_hud.push_log(answer, true)
 		return
 	var own: Variant = GameState.player_quest_state.get(GameState.local_player_id, {})
 	var lines: Array[String] = NoticeBoard.farm_lines(QuestEngine.quests(), GameState.quest_state, own if own is Dictionary else {}, true)
