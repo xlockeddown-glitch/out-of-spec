@@ -17,6 +17,8 @@ const UPWARD: int = 7
 static var _made: Dictionary[String, Mesh] = {}
 var _washing: MeshInstance3D
 var _last_load: Array = []
+## The middle of the day's sock, while one is out.
+var drop_at := Vector3.ZERO
 var _thread: MeshInstance3D
 var _plate: MeshInstance3D
 var _strips: Array[SilkStrip] = []
@@ -346,7 +348,7 @@ const TRIM: Array[Color] = [RUST, Color("#cbff70"), Color.WHITE, Color("#559ee3"
 func laundry(farm: Node) -> void:
 	var found: Array = farm.odd_socks.found
 	var place := AiringCupboard.slot(farm)
-	var load_key: Array = [farm.world_seed, found.size(), place]
+	var load_key: Array = [farm.world_seed, found.duplicate(), place]
 	if _last_load == load_key:
 		return
 	_last_load = load_key
@@ -367,12 +369,13 @@ func laundry(farm: Node) -> void:
 		var drop := Vector3(-0.14 if index == 4 else -0.46, 0.16, -0.46)
 		kit.frame = RoundKit.pose(foot + drop, Vector3(-90, 34, 0)).scaled_local(Vector3(1.45, 1.45, 0.85))
 		_knit(kit, index)
+		drop_at = kit.frame * Vector3(0.1 if index != 4 else -0.1, -0.36, 0)
 	# Keep the original floor sock and every new stitch in its single draw.
 	var extra := kit.mesh()
-	if "striped" in found:
-		_washing.mesh = extra
-	elif extra == null:
+	if extra == null:
 		_washing.mesh = _made["Sock"]
+	elif "striped" in found:
+		_washing.mesh = extra
 	else:
 		var both := SurfaceTool.new()
 		both.create_from(_made["Sock"], 0)

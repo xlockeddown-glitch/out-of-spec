@@ -84,6 +84,7 @@ var bulkhead_nodes: Dictionary[String, Node3D] = {}
 var puzzle_nodes: Array[Dictionary] = []
 var cache_nodes: Dictionary = {}
 var _cupboard: AiringCupboardRoom
+var _sock_click: Clickable
 var deposit_clicks: Dictionary = {}
 var door_bodies: Dictionary = {}
 var piece_nodes: Dictionary = {}
@@ -264,6 +265,9 @@ func _exit_tree() -> void:
 	if ledge != null:
 		return  # MoonWalkers says goodbye.
 	_unbind_deposits()
+	for change: Signal in [GameState.socks_changed, GameState.farm_loaded]:
+		if change.is_connected(refresh):
+			change.disconnect(refresh)
 	CoopWalkers.leave_area(GameState.local_player_id)
 	if _leaving and area.id == ElevatorRooms.LOBBY_ID and area_id == area.id:
 		if FarmCommands.guest:
@@ -506,6 +510,9 @@ func refresh() -> void:
 		var original: Clickable = _interactions["cupboard:sock"][1]
 		original.enabled = "striped" not in GameState.odd_socks.found
 		original.collision_layer = 8 if original.enabled else 0
+		_sock_click.enabled = AiringCupboard.slot(GameState) >= 0
+		_sock_click.collision_layer = 8 if _sock_click.enabled else 0
+		_sock_click.position = _cupboard.props.drop_at
 	for door_id: String in door_bodies:
 		var open: bool = state.door_open(door_id)
 		var body: Node3D = door_bodies[door_id]
@@ -1665,6 +1672,15 @@ func _build_airing_cupboard_props() -> void:
 		if spot == "pea_wall":
 			use = _on_pea_wall
 		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, use, "cupboard:" + spot, true)
+	_sock_click = _click(Vector3.ZERO, "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")], _on_sock)
+	# Low, so it never stands in front of another prompt.
+	((_sock_click.get_child(0) as CollisionShape3D).shape as BoxShape3D).size = Vector3(1.3, 0.4, 1.3)
+
+
+func _on_sock() -> void:
+	var slot := AiringCupboard.slot(GameState)
+	if slot >= 0 and _near(area.cell_to_world(AiringCupboard.SLOTS[slot])):
+		_pick_sock(slot)
 
 
 func _pick_sock(slot: int) -> void:
@@ -1673,6 +1689,9 @@ func _pick_sock(slot: int) -> void:
 	_busy = true
 	var reply: String = await FarmCommands.request(&"pick_sock", [slot])
 	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
 	_toast(reply)
 
 

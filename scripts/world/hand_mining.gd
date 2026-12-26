@@ -94,11 +94,14 @@ static func mine(farm: Node, area_id: String, node_id: String, player_id: String
 	var node := state.area.node_in(node_id)
 	if node.is_empty() or not state.reachable(state.area.spawn_cell).has(node.cell):
 		return "The deposit is inaccessible."
+	if not state.powered(node.get("breaker", "")):
+		return ColonyRuin.logs_data()["planters_dark"]
 	var day := floori(GameClock.elapsed_days)
 	if not available(state, node, day):
 		return Shuttle.text("moon_find_taken") if node.kind == "green" else "This deposit is depleted."
-	if farm.skill_level(node.get("skill", "hand_mining"), player_id) < int(node.min_level):
-		return "Requires Hand Mining %d." % int(node.min_level)
+	var skill: String = node.get("skill", "hand_mining")
+	if farm.skill_level(skill, player_id) < int(node.min_level):
+		return "Requires %s %d." % [DataManager.get_record(&"skills", skill, "skills").get("display_name", skill), int(node.min_level)]
 	var tool: String = node.tool
 	if tool != "" and not has_pickaxe(farm.tools, tool):
 		return "Requires a %s." % FabRules.material_name(tool)

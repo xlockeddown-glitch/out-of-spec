@@ -1,5 +1,6 @@
 {
-	"_note": "Slice 324: crew logs of the collapsed first-colony habitat (ColonyRuin). Placeholder text [PLACEHOLDER]. The keypad code (ColonyRuin.KEYPAD_CODE) is given in lab_terminal. The hut_ notes are the Polar Caps drill hut's (PolarCrawl), here because the on-foot scene looks every note up in this file; PolarCrawl.READINGS repeats the figures in hut_string_log.",
+	"_note": "Slice 324: crew logs of the collapsed first-colony habitat (ColonyRuin). Placeholder text [PLACEHOLDER]. The keypad code (ColonyRuin.KEYPAD_CODE) is given in lab_terminal. The hut_ notes are the Polar Caps drill hut's (PolarCrawl), here because the on-foot scene looks every note up in this file; PolarCrawl.READINGS repeats the figures in hut_string_log. planters_dark is a [PLACEHOLDER] line for the greenhouse planters without power.",
+	"planters_dark": "The planters are dark. No power.",
 	"logs": {
 		"airlock_board": {
 			"title": "Airlock notice board",

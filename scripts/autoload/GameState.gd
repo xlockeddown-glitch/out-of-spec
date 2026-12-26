@@ -2473,7 +2473,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return WalkAreaState.saved_problem(data["walk_areas"])
 	var greens: Dictionary = data.get("walk_areas", {}).get(ColonyRuin.UPPER_ID, {}).get("node_taken_days", {})
 	for plant: String in greens:
-		if greens[plant] > floori(umbra_now) or WalkArea.get_area(ColonyRuin.UPPER_ID).node_in(plant).is_empty():
+		if greens[plant] > floori(umbra_now):
 			return "Invalid greenhouse harvest record."
 	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data), HydroRules.saved_problem(data), TradeRules.saved_problem(data), ProspectRules.saved_problem(data)]:
 		if problem != "":
@@ -19339,8 +19339,8 @@ func nana_look(player_id: String = "") -> Dictionary:
 	return NanaCase.look(self, _player(player_id))
 
 
-func pick_sock(place: int, player_id: String = HOST_PLAYER_ID) -> String:
-	return AiringCupboard.collect(self, player_id, place)
+func pick_sock(place: int, player_id: String = "") -> String:
+	return AiringCupboard.collect(self, _player(player_id), place)
 
 
 ## Into the Airing Cupboard by the camp's crack (slice 606). Checked by AiringCupboard on the host.

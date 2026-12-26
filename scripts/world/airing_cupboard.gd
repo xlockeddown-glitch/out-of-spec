@@ -136,7 +136,10 @@ static func collect(farm: Node, who: String, place: int) -> String:
 		return SideCase.words("refused")
 	var here: Vector3 = walkers.spot(walkers.in_area[who].pose)
 	var area := WalkArea.get_area(ID)
-	if not here.is_finite() or area.is_solid(area.world_to_cell(here)) or here.distance_to(area.cell_to_world(SLOTS[place])) > WalkArea.REACH_M:
+	var sock: Vector3 = area.cell_to_world(SLOTS[place])
+	# Flat like the player's own prompt. The slack covers a guest's late pose.
+	if not here.is_finite() or area.is_solid(area.world_to_cell(here)) \
+			or Vector2(here.x - sock.x, here.z - sock.z).length() > WalkArea.REACH_M + CoopWalkers.AREA_SLACK_M:
 		return "Too far."
 	if slot(farm) != place:
 		return Shuttle.text("moon_find_taken")

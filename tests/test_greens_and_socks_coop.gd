@@ -14,6 +14,18 @@ func test_guest_picks_races_and_late_join() -> String:
 	return net._play(_visit)
 
 
+# Puts `who` this far from the middle of a cell, on floor joined to the door.
+func _edge(farm: Farm, who: String, room: String, cell: Vector2i, metres: float) -> bool:
+	var area := WalkArea.get_area(room)
+	var open := farm.walk_area_state(room).reachable(area.spawn_cell)
+	for i: int in 32:
+		var at := area.cell_to_world(cell) + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 32) * metres
+		if open.has(area.world_to_cell(at)):
+			farm._walkers().enter_area(who, room, [at.x, at.y, at.z, 0.0, 0.0])
+			return true
+	return false
+
+
 func _race(guest: Node, action: StringName, args: Array, first: Callable, win: String) -> String:
 	var host: Node = net._host_end
 	for link: Dictionary in host._links.values():
@@ -55,6 +67,11 @@ func _visit(farm: Farm, guest: Node) -> String:
 	farm.save_walk_area(UPPER, state)
 	var xp := farm.skill_xp("scavenging", who)
 	var other := farm.skill_xp("scavenging", HOST)
+	if not _edge(farm, who, UPPER, Vector2i(9, 2), 4.0) or net._ask(guest, &"walk_mine_node", args) != "Too far.":
+		return "Mint from well past reach."
+	# One late step past the prompt's 2.6 metres still counts.
+	if not _edge(farm, who, UPPER, Vector2i(9, 2), 3.0):
+		return "No floor beside the mint."
 	why = _race(guest, &"walk_mine_node", args, func() -> bool: return farm.colony_item_count("hydro_herb") == 1, "")
 	if why != "" or farm.skill_xp("scavenging", who) != xp + 9:
 		return "Mint. " + why
@@ -69,6 +86,7 @@ func _visit(farm: Farm, guest: Node) -> String:
 	var seen: Dictionary = {}
 	var changes: Array[int] = []
 	copy.socks_changed.connect(func() -> void: changes.append(copy.odd_socks.found.size()))
+	var guest_finds: int = 0
 	for i: int in 15:
 		slot = Room.slot(farm)
 		for player: String in [who, HOST]:
@@ -79,20 +97,33 @@ func _visit(farm: Farm, guest: Node) -> String:
 			if farm.farm_to_dict() != before:
 				return "Forged sock slot."
 		var pair: String = sequence[i].get_slice("_", 0)
-		var win: String = Room.line(pair) if seen.has(pair) else Room.line("first") % Room.line(pair + "_name").to_lower()
-		why = _race(guest, &"pick_sock", [slot], func() -> bool: return farm.odd_socks.found.size() == i + 1, win)
+		var win: String = Room.line(pair) if seen.has(pair) or pair == "striped" else Room.line("first") % Room.line(pair + "_name").to_lower()
+		if i == 3:
+			# The host is first this time.
+			if net._host_end.commands.execute(HOST, &"pick_sock", [slot]) != win or net._ask(guest, &"pick_sock", [slot]) != Shuttle.text("moon_find_taken"):
+				return "The host's sock went twice."
+			why = ""
+		else:
+			if i == 0:
+				if not _edge(farm, who, Room.ID, Room.SLOTS[slot], 4.0) or net._ask(guest, &"pick_sock", [slot]) != "Too far.":
+					return "Sock from well past reach."
+				if not _edge(farm, who, Room.ID, Room.SLOTS[slot], 3.0):
+					return "No floor beside the sock."
+			why = _race(guest, &"pick_sock", [slot], func() -> bool: return farm.odd_socks.found.size() == i + 1, win)
+			guest_finds += 1
 		if why != "" or not net._both(func() -> bool: return i + 1 in changes and copy.odd_socks == farm.odd_socks):
 			return "Missing live find %d. %s" % [i, why]
-		if seen.has(pair):
-			break
 		seen[pair] = true
 		GameClock.elapsed_days += 1
+	if farm.odd_socks.found.back() != "striped" or Room.slot(farm) != -1 or net._ask(guest, &"pick_sock", [slot]) != Shuttle.text("moon_find_taken"):
+		return "Fifteen is all."
+	other += 12
 	var late: Node = net._join()
 	if late == null:
 		return "No late join."
 	for side: Farm in [farm, copy, late.commands.state]:
 		if side.odd_socks != farm.odd_socks or side.colony_item_count("hydro_herb") != 1 or side.walk_area_state(UPPER).node_taken_days != picked:
 			return "A shared find did not travel."
-		if side.skill_xp("scavenging", who) != xp + 9 + 12 * farm.odd_socks.found.size() or side.skill_xp("scavenging", HOST) != other:
+		if side.skill_xp("scavenging", who) != xp + 9 + 12 * guest_finds or side.skill_xp("scavenging", HOST) != other:
 			return "The finder alone earns XP."
 	return ""

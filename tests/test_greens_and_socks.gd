@@ -12,8 +12,8 @@ func test_dark_planters_and_the_old_pickaxe_rule() -> String:
 		var state := farm.walk_area_state(UPPER)
 		var before := farm.farm_to_dict()
 		for row: Dictionary in state.area.nodes:
-			if HandMining.available(state, row, 100) or farm.walk_mine_node(UPPER, row.id) == "":
-				return "Growing without power."
+			if HandMining.available(state, row, 100) or farm.walk_mine_node(UPPER, row.id) != "The planters are dark. No power.":
+				return "Growing without power, or the wrong refusal."
 		if farm.farm_to_dict() != before:
 			return "Picking in the dark changed the farm."
 		farm.add_skill_xp(HOST, "hand_mining", farm.xp_for_level(99))
@@ -43,11 +43,23 @@ func _greens(farm: Farm, _walkers: Node) -> String:
 	var saved := farm.farm_to_dict()
 	if farm.farm_from_dict(saved) != "":
 		return "Day zero would not load."
-	for bad: Dictionary in [{"mint": 1}, {"rose": 0}, {"thyme": "0"}]:
+	var retired := saved.duplicate(true)
+	retired.walk_areas[UPPER].node_taken_days["rose"] = 0
+	if farm.farm_from_dict(retired) != "" or farm.farm_from_dict(saved) != "":
+		return "A plant that is gone refused the save."
+	for bad: Dictionary in [{"mint": 1}, {"rose": 1}, {"thyme": "0"}]:
 		var broken := saved.duplicate(true)
 		broken.walk_areas[UPPER].node_taken_days = bad
 		if farm.farm_from_dict(broken) == "":
 			return "Accepted a damaged planter record."
+	var mint := area.node_in("mint")
+	var level: int = mint.min_level
+	mint.min_level = 99
+	GameClock.elapsed_days = 9
+	var refusal := farm.walk_mine_node(UPPER, "mint")
+	mint.min_level = level
+	if refusal != "Requires Scavenging 99.":
+		return "Wrong skill named: " + refusal
 	for i: int in 4:
 		var id: String = area.nodes[i].id
 		GameClock.elapsed_days = 1 if i < 2 else 2
@@ -176,6 +188,93 @@ func test_old_and_broken_books() -> String:
 		return "")
 
 
+func test_the_book_has_to_add_up() -> String:
+	var world: int = 714
+	var all := Room.order(world)
+	for size: int in [0, 1, 3, 15]:
+		if not Room.valid({"found": all.slice(0, size), "day": 20 if size > 0 else -1}, world, 20):
+			return "Refused a good book of %d." % size
+	for bad: Array in [[[all[1]], 20], [[all[1], all[0]], 20], [all + [all[0]], 20], [[7], 20], [[all[0], null], 20],
+			[all.slice(0, 3), 1], [all.slice(0, 1), 21], [all.slice(0, 1), -1], [[], 0]]:
+		if Room.valid({"found": bad[0], "day": bad[1]}, world, 20):
+			return "Accepted %s." % [bad]
+	return ""
+
+
+func test_a_new_farm_has_its_own_empty_book() -> String:
+	return Claim.new()._with_farm(func(farm: Farm, _walkers: Node) -> String:
+		var none := {"found": [], "day": -1}
+		farm.odd_socks = {"found": Room.order(farm.world_seed).slice(0, 2), "day": 1}
+		farm.new_farm()
+		if farm.odd_socks != none:
+			return "The new farm kept the old socks."
+		var other: Farm = Farm.new()
+		other.new_farm()
+		farm.odd_socks.found.append("dots_a")
+		var clean: bool = other.odd_socks == none
+		other.free()
+		return "" if clean else "Two farms share one book.")
+
+
+func test_clicks_the_last_sock_and_leaving() -> String:
+	var saved := SaveGame.snapshot()
+	var held: Array = [FarmCommands.guest, FarmCommands.remote]
+	var yard := preload("res://tests/test_maybe_yard.gd").new()
+	var why: String = await yard._held(func() -> String:
+		var scene: WalkAreaScene = yard._scene(Room.ID)
+		var issue: String = await _clicks(scene, yard._tree())
+		if scene.is_inside_tree():
+			yard._tree().root.remove_child(scene)
+		scene.free()
+		return issue)
+	FarmCommands.guest = held[0]
+	FarmCommands.remote = held[1]
+	SaveGame.restore(saved)
+	return why
+
+
+func _clicks(scene: WalkAreaScene, tree: SceneTree) -> String:
+	var asked: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		asked.append([action, args])
+		for i: int in 3:
+			await tree.process_frame
+		return "Picked."
+	GameClock.elapsed_days = 30
+	GameState.odd_socks = {"found": Room.order(GameState.world_seed).slice(0, 14), "day": 29}
+	GameState.socks_changed.emit()
+	var old: Clickable = scene._interactions["cupboard:sock"][1]
+	var sock := scene._sock_click
+	var slot := Room.slot(GameState)
+	var foot := scene.area.cell_to_world(Room.SLOTS[slot])
+	if not old.enabled or not sock.enabled or sock.position.distance_to(foot) > 0.6:
+		return "The last sock is not out beside the old one."
+	scene.walker.position = foot + Vector3(9, 0, 0)
+	sock.clicked.emit()
+	if not asked.is_empty():
+		return "Clicked from across the room."
+	scene.walker.position = foot
+	sock.clicked.emit()
+	if asked != [[&"pick_sock", [slot]]]:
+		return "The click asked for %s." % [asked]
+	GameState.odd_socks = {"found": Room.order(GameState.world_seed), "day": 30}
+	GameState.socks_changed.emit()
+	if old.enabled or old.collision_layer != 0 or sock.enabled or sock.collision_layer != 0:
+		return "An empty spot still answers."
+	# The answer to that pick comes after the player has left.
+	tree.root.remove_child(scene)
+	var mark := Vector3(7, 1, 4)
+	sock.position = mark
+	GameState.socks_changed.emit()
+	GameState.farm_loaded.emit()
+	if sock.position != mark:
+		return "A room left behind still redraws."
+	for i: int in 6:
+		await tree.process_frame
+	return "" if sock.position == mark and not scene._busy else "The late answer redrew the room."
+
+
 func test_one_half_stays_off_the_line() -> String:
 	var saved := SaveGame.snapshot()
 	var why: String = await Rooms.new()._check(Room.ID, _washing)
@@ -222,7 +321,8 @@ func test_every_slot_reachable_and_old_prompts_win() -> String:
 		upper.free()
 		var room: WalkAreaScene = yard._scene(Room.ID)
 		await yard._tree().physics_frame
-		issue += _slots(room)
+		var spots: String = await _slots(room)
+		issue += spots
 		room.free()
 		return issue)
 	SaveGame.restore(saved)
@@ -270,7 +370,9 @@ func _slots(scene: WalkAreaScene) -> String:
 		var points: Array = Array(cloth.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 		if not points.any(func(p: Vector3) -> bool: return p.distance_to(foot) < 0.5):
 			return "The clock left the sock behind."
-		var why := _priority(scene)
+		await scene.get_tree().physics_frame
+		await scene.get_tree().physics_frame
+		var why := _sock_clicks(scene) + _priority(scene)
 		if why != "":
 			return why
 		if seen.size() == 6:
@@ -284,6 +386,33 @@ func _slots(scene: WalkAreaScene) -> String:
 	GameClock.elapsed_days += 1
 	GameClock.guest_time_shown.emit()
 	return "" if Room.slot(GameState) >= 0 and cloth.mesh != AiringCupboardProps._made["Sock"] else "Missing tomorrow's sock."
+
+
+# The mouse finds the sock, and still finds everything it found before.
+func _sock_clicks(scene: WalkAreaScene) -> String:
+	var sock := scene._sock_click
+	var camera := scene.camera
+	camera.global_position = camera._desired_position()
+	if _under(scene, sock.position) != sock:
+		return "The sock at %s is under %s." % [sock.position, _under(scene, sock.position)]
+	for key: String in scene._interactions:
+		var click: Variant = scene._interactions[key][1]
+		if not click is Clickable:
+			continue
+		for up: float in [-0.5, 0.0, 0.5, 0.9]:
+			var at: Vector3 = click.position + Vector3.UP * up
+			if _under(scene, at) == sock and _under(scene, at, [sock.get_rid()]) == click:
+				return "The sock covers %s." % key
+	return ""
+
+
+func _under(scene: WalkAreaScene, at: Vector3, but: Array[RID] = []) -> Object:
+	var pixel := scene.camera.unproject_position(at)
+	var eye := scene.camera.project_ray_origin(pixel)
+	var ray := PhysicsRayQueryParameters3D.create(eye, eye + scene.camera.project_ray_normal(pixel) * scene.camera.far)
+	ray.collide_with_areas = true
+	ray.exclude = but
+	return scene.get_world_3d().direct_space_state.intersect_ray(ray).get("collider")
 
 
 # Compare the usable action with and without each new find, out to the edge of reach.
