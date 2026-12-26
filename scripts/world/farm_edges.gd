@@ -625,7 +625,7 @@ static func plate_mesh() -> ArrayMesh:
 	return _plate_mesh
 
 
-## Join the bevelled sections, then close both ends. The shear keeps the split open as the slab leans.
+## Join the beveled sections, then close both ends. The shear keeps the split open as the slab leans.
 static func _cut_rock(cuts: Array[Vector4], lean: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)

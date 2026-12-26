@@ -249,7 +249,7 @@ static func _packed(edges: Capture, view: Array) -> String:
 		var drawing := edges.get_node(NAMES[shape]) as MultiMeshInstance3D
 		var multi: MultiMesh = drawing.multimesh
 		if multi.mesh != meshes[shape] or not multi.use_colors or not multi.use_custom_data or drawing.material_override != FarmEdges.rock_material():
-			return "The %s drawing lost its cut or its colours." % drawing.name
+			return "The %s drawing lost its cut or its colors." % drawing.name
 		var copies: Array = edges.written.get(multi, [])
 		var slot: int = 0
 		for rock: Dictionary in all:
@@ -258,7 +258,7 @@ static func _packed(edges: Capture, view: Array) -> String:
 			var tint: Color = edges._ground._apron_colour(rock["at"]) * FarmEdges.PALEST
 			var stone: Color = FarmEdges.rock_colour(rock["kind"], rock["tone"])
 			if slot >= copies.size() or copies[slot] != [slot, rock["pose"], tint, stone]:
-				return "The %s copy at %s is missing or has the wrong colours." % [drawing.name, rock["at"]]
+				return "The %s copy at %s is missing or has the wrong colors." % [drawing.name, rock["at"]]
 			if DisplayServer.get_name() != "headless" and (not multi.get_instance_transform(slot).is_equal_approx(rock["pose"]) \
 					or not multi.get_instance_color(slot).is_equal_approx(tint) or not multi.get_instance_custom_data(slot).is_equal_approx(stone)):
 				return "The %s drawing lost the data at slot %d." % [drawing.name, slot]
