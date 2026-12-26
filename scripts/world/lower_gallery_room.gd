@@ -4,7 +4,8 @@ extends Node3D
 const G := preload("res://scripts/world/lower_gallery.gd")
 const Q := preload("res://scripts/quest/gallery_quests.gd")
 const P := preload("res://scripts/world/maybe_yard_props.gd")
-const ICE := Color("#91daf4")
+const Form := preload("res://scripts/world/gallery_form.gd")
+const ICE := Form.ICE
 const TINT: Array[Color] = [Color("#eb727c"), Color("#66dccc"), Color("#ffd076")]
 static var _scenery: PackedScene
 var scene: WalkAreaScene
@@ -170,14 +171,24 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 		return _scenery.instantiate() as Node3D
 	var root := Node3D.new()
 	root.name = "Scenery"
+	var art := Form.new()
 	for key: String in G.CELLS:
 		var prop: Node3D = P._group(root, key, area.cell_to_world(G.CELLS[key]))
+		art.frame = prop.transform
 		if key.is_valid_int():
-			_curtain(prop, int(key))
+			_curtain(art, prop, int(key))
 		elif key in Q.POSTS:
-			_post(prop, key)
+			prop.rotation.y = PI / 4
+			art.frame = prop.transform
+			art.horn(TINT[Q.POSTS.find(key)])
+			P.words(prop, key, Vector3(0, 1.66, 0.56), P.CREAM, 0.009, Vector3(-25, 0, 0))
 		else:
-			_prop(prop, key)
+			match key:
+				"lamp": art.lantern()
+				"map": art.stand()
+				"snacks": art.bowl()
+				"tubes": art.chimes()
+	art.frame = Transform3D.IDENTITY
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
@@ -187,59 +198,27 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 				P.solid_box(pit, 2, 2)
 				for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 					if area.char_at(cell + side) != WalkArea.LEDGE:
-						P.box(pit, Vector3(side.x, 0.14, side.y) * 0.96, Vector3(2, 0.52, 0.2), ICE, Vector3(0, side.x * 90, 0))
+						art.pit_edge(at, side, x + y * 3 + side.x)
 			elif area.char_at(cell) == WalkArea.WALL and (x == 0 or y == 0) and rock_top(area, cell) > 2:
-				P.drum(root, at + Vector3.UP * 1.6, 0.65, 4.2, ICE, Vector3(0, 0, 6), 0.03)
+				art.cluster(at + Vector3.UP * rock_top(area, cell), x + y * 7)
 	for end: Vector2i in [G.UP, G.OUT]:
 		var ramp := P._group(root, "Slope" if end == G.UP else "Slide", area.cell_to_world(end))
-		P.box(ramp, Vector3(0, 0.2, 0), Vector3(1.88, 0.6, 1.3), P.WOOD, Vector3(0, 0, -23))
-		for z: float in [-0.67, 0.67]:
-			P.box(ramp, Vector3(0, 0.35, z), Vector3(1.9, 0.7, 0.12), P.BRASS, Vector3(0, 0, -23))
-	JoinedParts.solid(root)
+		art.frame = ramp.transform
+		art.ramp()
+	art.join(root)
 	for child: Node in root.find_children("*", "", true, false):
 		child.owner = root
 	_scenery = PackedScene.new()
 	_scenery.pack(root)
 	return root
 
-static func _curtain(prop: Node3D, n: int) -> void:
+static func _curtain(art: Form, prop: Node3D, n: int) -> void:
 	prop.rotation.y = PI / 2 if n in [6, 7] else 0.0
-	var tint: Color = TINT[(n - 1) % 3]
-	P.drum(prop, Vector3(0, 1.76, -0.82), 0.07, 1.86, P.BRASS, Vector3(0, 0, 90))
-	for i: int in 9:
-		var stripe: bool = (i % 2 == 0) != (i == n - 1)
-		P.box(prop, Vector3((i - 4) * 0.18, 0.84, -0.82 + 0.04 * (i % 2)), Vector3(0.21, 1.8, 0.2), P.CREAM if stripe else tint)
+	art.frame = prop.transform
+	art.curtain(n, TINT[(n - 1) % 3])
 	P.drum(prop, Vector3(0, 1, -0.65), 0.54, 0.08, P.INK, Vector3(90, 0, 0))
 	for i: int in n:
 		P.drum(prop, Vector3((i % 3 - 1) * 0.25, 1.25 - floori(i / 3.0) * 0.25, -0.59), 0.09, 0.06, P.CREAM, Vector3(90, 0, 0))
-
-static func _post(prop: Node3D, key: String) -> void:
-	prop.rotation.y = PI / 4
-	P.drum(prop, Vector3(0, 0.06, 0), 0.42, 0.22, P.INK, Vector3.ZERO, 0.29)
-	P.drum(prop, Vector3(0, 0.85, 0), 0.09, 1.4, P.BRASS)
-	P.drum(prop, Vector3(0, 1.46, 0.15), 0.11, 0.82, P.BRASS, Vector3(65, 0, 0), 0.45)
-	P.drum(prop, Vector3(0, 1.64, 0.53), 0.39, 0.03, P.INK, Vector3(65, 0, 0))
-	P.words(prop, key, Vector3(0, 1.66, 0.56), P.CREAM, 0.009, Vector3(-25, 0, 0))
-
-static func _prop(prop: Node3D, key: String) -> void:
-	match key:
-		"lamp":
-			P.drum(prop, Vector3(0, 0.08, 0), 0.42, 0.25, P.BRASS)
-			P.ball(prop, Vector3(0, 0.59, 0), Vector3(1.06, 0.91, 1.06), P.LAMP)
-			P.drum(prop, Vector3(0, 1.04, 0), 0.3, 0.19, P.BRASS, Vector3.ZERO, 0.13)
-		"map":
-			P.drum(prop, Vector3(0, 0.27, 0), 0.52, 0.66, P.WOOD, Vector3.ZERO, 0.34)
-			P.box(prop, Vector3(0, 0.64, -0.07), Vector3(1.93, 1.36, 0.14), P.BRASS, Vector3(-54, 0, 0))
-		"snacks":
-			P.drum(prop, Vector3(0, 0.22, 0), 0.38, 0.55, P.WOOD, Vector3.ZERO, 0.55)
-			for i: int in 7:
-				P.ball(prop, Vector3(0.32, 0.51, 0).rotated(Vector3.UP, i * TAU / 7), Vector3(0.29, 0.2, 0.29), P.LAMP)
-		"tubes":
-			for x: float in [-0.8, 0.8]:
-				P.drum(prop, Vector3(x, 0.92, 0), 0.07, 1.95, P.WOOD)
-			P.box(prop, Vector3(0, 1.89, 0), Vector3(1.84, 0.15, 0.2), P.BRASS)
-			for i: int in 6:
-				P.drum(prop, Vector3((i - 2.5) * 0.24, 1.13 + i * 0.08, 0), 0.087, 1.5 - i * 0.16, ICE)
 
 func _bolt() -> void:
 	var speed: float = Walker.SPEED_MPS - 1.0
