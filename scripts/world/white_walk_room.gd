@@ -1,6 +1,8 @@
 class_name WhiteWalkRoom
 extends AiringCupboardProps
 
+const Snow := preload("res://scripts/world/snow_fittings.gd")
+# Detail sizes and wear are [PLACEHOLDER].
 const ICE := Color("#91b6da")
 const SNOW := Color("#fffef5")
 const GOLD := Color("#ffbf46")
@@ -113,6 +115,10 @@ static func _post(st: SurfaceTool, at: Vector3) -> void:
 	UmbraCamp._tube(st, at, at + Vector3.UP * 1.35, Vector2.ONE * 0.12, RUST)
 	lump(st, at + Vector3(0, 1, 0.12), Vector3(0.64, 0.47, 0.09), PALE, 0.45)
 	lump(st, at + Vector3(0.12, 1.06, 0.17), Vector3(0.13, 0.13, 0.03), SOCK)
+	for side: int in [-1, 1]:
+		Snow.puff(st, at + Vector3(side * 0.23, 1.13, 0.16), Vector3(0.066, 0.066, 0.034), GOLD)
+	Snow.puff(st, at + Vector3(0, 1.23, 0.082), Vector3(0.57, 0.12, 0.16), SNOW)
+	Snow.puff(st, at + Vector3(0, 0.25, 0.03), Vector3(0.27, 0.13, 0.25), SOCK)
 
 
 static func _cairn(st: SurfaceTool, at: Vector3, count: int) -> void:
@@ -120,6 +126,9 @@ static func _cairn(st: SurfaceTool, at: Vector3, count: int) -> void:
 	for j: int in 3 + count:
 		var width: float = 0.95 - j * 0.12
 		lump(st, at + Vector3(sin(j * 5.0) * 0.07, h * (j + 0.5), 0), Vector3(width, h * 1.13, width * 0.76), ROCK.lightened(0.1 * j), 0.84, Basis(Vector3.UP, j))
+	var side: int = 1 if count == 1 else -1
+	Snow.mitten(st, at + Vector3(0.14 * side, 1.15, 0.19), side)
+	Snow.puff(st, at + Vector3(-0.12 * side, 0.32, 0.235), Vector3(0.46, 0.113, 0.19), SNOW)
 
 
 static func _lantern(st: SurfaceTool) -> void:
@@ -134,6 +143,10 @@ static func _arch(st: SurfaceTool, at: Vector3) -> void:
 	lump(st, at, Vector3(3.3, 4.8, 1.2), ICE, 0.83)
 	lump(st, at + Vector3(0, 0, 0.34), Vector3(1.55, 3.85, 0.7), INK, 0.73)
 	lump(st, at + Vector3.UP * 2.03, Vector3(2.8, 0.75, 1.28), SNOW, 0.8)
+	for i: int in range(-3, 4):
+		var a: float = i * 0.44
+		var edge := Vector3(sin(a) * 0.98, 0.61 + cos(a) * 1.32, 0.454)
+		Snow.puff(st, at + edge, Vector3(0.65, 0.44, 0.42), SNOW if abs(i) < 2 else ICE, Basis(Vector3.BACK, -a))
 
 
 static func _door(st: SurfaceTool, at: Vector3) -> void:
@@ -141,6 +154,9 @@ static func _door(st: SurfaceTool, at: Vector3) -> void:
 	for i: int in range(-2, 3):
 		lump(st, at + Vector3(i * 0.27, 0.86, 0.69), Vector3(0.31, 1.85 - 0.1 * abs(i), 0.14), RUST.lightened(0.06 * (i & 1)), 0.38)
 	lump(st, at + Vector3(0.42, 0.88, 0.79), Vector3.ONE * 0.15, GOLD)
+	for y: float in [0.39, 1.32]:
+		UmbraCamp._panel(st, at + Vector3(-0.4, y, 0.768), Vector2(0.48, 0.124), 0.068, ROCK)
+		Snow.puff(st, at + Vector3(-0.23, y, 0.803), Vector3.ONE * 0.082, GOLD)
 
 
 static func _snowman(st: SurfaceTool, at: Vector3) -> void:
@@ -152,6 +168,12 @@ static func _snowman(st: SurfaceTool, at: Vector3) -> void:
 			lump(st, at + Vector3(side * (0.36 + j * 0.09), 1 + j * j * 0.014, 0.13), Vector3(0.18, 0.39, 0.055), PALE, 0.55, Basis(Vector3.BACK, side * j * 0.1))
 		lump(st, at + Vector3(side * 0.64, 1.12, 0.18), Vector3(0.18, 0.18, 0.07), SOCK)
 	lump(st, at + Vector3(0, 1.61, 0.4), Vector3(0.14, 0.13, 0.37), SAND)
+	Snow.puff(st, at + Vector3.UP * 1.34, Vector3(0.77, 0.22, 0.75), SOCK)
+	Snow.puff(st, at + Vector3(0.25, 1.21, 0.303), Vector3(0.18, 0.47, 0.15), SOCK, Basis(Vector3.BACK, 0.27))
+	for i: int in range(-2, 3):
+		Snow.puff(st, at + Vector3(i * 0.056, 1.5 + i * i * 0.012, 0.283), Vector3.ONE * 0.056, INK)
+	for y: float in [0.92, 1.13]:
+		Snow.puff(st, at + Vector3(0, y, 0.421), Vector3.ONE * 0.105, INK)
 
 
 func _rope(path: Array[Vector3]) -> void:
@@ -163,13 +185,7 @@ func _rope(path: Array[Vector3]) -> void:
 		for i: int in 4:
 			path[i] += Vector3(-0.84 if i < 2 else 0.84, 0.86, 0.74 if i in [1, 2] else 0.0)
 		for i: int in 3:
-			var last: Vector3 = path[i]
-			for j: int in 31:
-				var p: Vector3 = path[i].lerp(path[i + 1], j / 30.0) - Vector3.UP * 0.16 * sin(PI * (j % 5) / 5)
-				if j:
-					UmbraCamp._tube(st, last, p, Vector2.ONE * 0.045, SOCK, 6)
-				if j % 5 == 0:
-					UmbraCamp._tube(st, p + Vector3.DOWN, p + Vector3.UP * 0.15, Vector2.ONE * 0.06, RUST)
-				last = p
+			Snow.strand(st, path[i], path[i + 1], i)
+		Snow.banks(st)
 		UmbraCamp._tube(st, path[3], path[3] + Vector3.FORWARD * 0.85, Vector2.ONE * 0.045, SOCK, 6))
 	rope.set_meta("length_m", length_m)

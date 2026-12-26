@@ -42,9 +42,11 @@ func test_cost_and_walks() -> String:
 	var held: String = WalkAreaScene.area_id
 	var arrival: Vector2i = WalkAreaScene.arrive_cell
 	var saved: Dictionary = AiringCupboardProps._made.duplicate()
+	var kit: Dictionary = RoundKit._made.duplicate()
 	var ground: Dictionary = CrawlGround._laid.duplicate()
 	AiringCupboardProps._made.clear()
 	CrawlGround._laid.clear()
+	RoundKit._made.clear()
 	var order: Array[String] = [SingingCave.ID, WhiteWalk.ID, RelayHut.ID]
 	var poses: Array[Dictionary] = [CoopWalkers.out, CoopWalkers.in_zone, CoopWalkers.in_area, CoopWalkers._area_at,
 		CoopWalkers._side_passes, CoopWalkers._side_ready, CoopWalkers._side_left, CoopWalkers._side_refused]
@@ -60,6 +62,7 @@ func test_cost_and_walks() -> String:
 		for id: String in order:
 			AiringCupboardProps._made.clear()
 			CrawlGround._laid.clear()
+			RoundKit._made.clear()
 			cold[id] = mini(cold[id], _batch(id, 1))
 	print("First visits in microseconds ", cold)
 	for batch: int in 4:
@@ -87,6 +90,7 @@ func test_cost_and_walks() -> String:
 	WalkAreaScene.arrive_cell = arrival
 	AiringCupboardProps._made.assign(saved)
 	CrawlGround._laid.assign(ground)
+	RoundKit._made.assign(kit)
 	for i: int in poses.size():
 		poses[i].assign(current[i])
 	return why
