@@ -110,3 +110,58 @@ func test_guests_race_and_a_late_joiner_gets_the_winner() -> String:
 		if late == null or late.commands.state.get_sensor(ID).to_dict() != farm.get_sensor(ID).to_dict():
 			return "Late joiner missed the settled unit."
 		return "")
+
+
+const BenchTest: GDScript = preload("res://tests/test_bench_glitches.gd")
+
+
+func _fits(bench: CalBenchUI) -> String:
+	for frame: int in 5:
+		await bench.get_tree().process_frame
+	var panel: Control = bench.get_node("Panel")
+	var view: Rect2 = bench.get_viewport_rect().grow(1.0)
+	if not view.encloses(panel.get_global_rect()) or panel.get_combined_minimum_size().y > view.size.y:
+		var widths: Array[String] = []
+		for child: Control in bench._instrument_option.get_parent().get_children():
+			if child.visible:
+				widths.append("%s %d" % [child.name, child.size.x])
+		return "The bench exceeds %s: %s (%s)." % [view, panel.get_global_rect(), widths]
+	for label: Label in [bench._grade_line, bench._unit_grade, bench._result_label]:
+		if label.visible and (not view.encloses(label.get_global_rect()) or label.get_visible_line_count() < label.get_line_count()):
+			return "Clipped text: " + label.text
+	return ""
+
+
+func test_largest_bench_warning_interruption_reveal_and_reopening() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var before: float = root.content_scale_factor
+	root.content_scale_factor = GameSettings.TEXT_SIZES.back()
+	var problem: String = await BenchTest.new()._at_bench(func() -> void:
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		MinigameSettings.mark_practiced(MinigameScore.SET_THE_ZERO),
+		func(bench: CalBenchUI) -> String:
+			bench.open(ID)
+			var why: String = await _fits(bench)
+			if why != "" or not bench._grade_line.visible or not "sets its grade for good" in bench._grade_line.text:
+				return "Missing first warning. " + why
+			bench._on_calibrate_pressed()
+			if not bench._zero_game.is_playing():
+				return "The bench never offered the game."
+			bench.close()
+			if not GameState.get_sensor(ID).grade_due():
+				return "Closing the game spent the grade."
+			bench.open(ID)
+			bench._on_calibrate_pressed()
+			bench._zero_game._finish(98)
+			why = await _fits(bench)
+			var line: String = bench._grade_line.text
+			if why != "" or not bench._grade_line.visible or not "Once-in-a-Sol" in line \
+					or not CoopUI.player_name(GameState.local_player_id) in line or not "Grade: Reference" in bench._result_label.text:
+				return "Missing or clipped reveal: %s / %s. %s" % [line, bench._result_label.text, why]
+			bench.open(ID)
+			if bench._grade_line.visible or bench._unit_grade.text != "Unit grade: Once-in-a-Sol" \
+					or not "Grade: Reference" in bench._result_label.text:
+				return "The unit and latest calibration need distinct grades."
+			return await _fits(bench))
+	root.content_scale_factor = before
+	return problem

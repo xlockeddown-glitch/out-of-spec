@@ -81,6 +81,8 @@ const STEADY_HOLD_MARGINAL: String = "%s; without it TUR %s:1, marginal, under %
 @onready var _left_meter: BandMeter = %LeftMeter
 @onready var _mpe_label: Label = %MpeLabel
 @onready var _standard_label: Label = %StandardLabel
+@onready var _unit_grade: Label = %UnitGrade
+@onready var _grade_line: Label = %GradeLine
 @onready var _result_label: Label = %ResultLabel
 @onready var _calibrate_button: Button = %CalibrateButton
 @onready var _close_button: Button = %CloseButton
@@ -174,6 +176,8 @@ func _ready() -> void:
 	GameState.larder_changed.connect(_on_master_audit_state_changed)
 	GameState.quests_changed.connect(_on_master_audit_state_changed)
 	GameState.jobs_changed.connect(_on_jobs_changed)
+	GameState.calibration_recorded.connect(_grade_changed)
+	GameState.farm_loaded.connect(_on_farm_loaded)
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
 	GameClock.time_advanced.connect(_on_time_advanced.unbind(1))
 	GameClock.guest_time_shown.connect(_on_time_advanced)
@@ -544,8 +548,46 @@ func _on_instrument_selected(index: int) -> void:
 	_wire_focus()
 
 
+func _on_farm_loaded() -> void:
+	if visible:
+		close()
+
+
+func _grade_changed(record: Dictionary) -> void:
+	if visible and record.get("instrument_id") == _current_id and not _calibrated:
+		_show_unit_grade(GameState.get_sensor(_current_id))
+		_show_game_name()
+
+
+func _grade_color(grade: String) -> Color:
+	return Color(str(DataManager.get_value(DriftingSensor.CONFIG_TABLE, "unit_grades/colors/" + grade, "#EEF6F4")))
+
+
+func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
+	var grade: String = answer.get("unit_grade", unit.first_grade if unit != null else "")
+	_unit_grade.visible = grade != ""
+	$Panel/Content/Glass/GlassBox/InstrumentRow/InstrumentCaption.visible = grade == ""
+	_grade_line.hide()
+	if grade == "":
+		return
+	var ink: Color = _grade_color(grade)
+	_unit_grade.text = "Unit grade: " + grade
+	_unit_grade.add_theme_color_override(&"font_color", ink)
+	_grade_line.add_theme_color_override(&"font_color", ink)
+	if answer.has("unit_grade"):
+		# Only the host's answer says this press settled it. A sync can arrive first.
+		_grade_line.text = "%s!  A little star for the bench.  Graded by %s." % [grade, answer.graded_name]
+		_grade_line.show()
+		if grade in ["Fine", "Reference", MinigameScore.RARE]:
+			EverydaySounds.ask(&"open")
+	elif unit.grade_due():
+		_grade_line.text = "Ungraded. This first calibration sets its grade for good."
+		_grade_line.show()
+
+
 func _select(index: int) -> void:
 	_current_id = _ids[index]
+	_show_unit_grade(null if _current_id.begins_with(JOB_PREFIX) else GameState.get_sensor(_current_id))
 	_glitch_layer.web_id = ""
 	_game_name_label.hide()
 	_calibrated = false
@@ -947,6 +989,8 @@ func _on_calibrate_pressed() -> void:
 	_game_name_label.hide()
 	_calibrate_button.disabled = true
 	var sensor: DriftingSensor = GameState.get_sensor(_current_id)
+	_show_unit_grade(sensor, record)
+	_instrument_option.grab_focus()
 	# Judged as the host did, with the standard it used.
 	_limit = record["acceptance_limit"]
 	for meter: BandMeter in [_found_meter, _left_meter]:

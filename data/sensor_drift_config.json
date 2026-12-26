@@ -2,6 +2,14 @@
   "unit_grades": {
     "_note": "Once-in-a-Sol, its cutoff and the drift factors [PLACEHOLDER].",
     "rare_from": 98,
+    "colors": {
+      "Ungraded": "#C7D6E4",
+      "Standard": "#EEF6F4",
+      "Good": "#78E8BC",
+      "Fine": "#80D5FF",
+      "Reference": "#E3AFFF",
+      "Once-in-a-Sol": "#FFDA75"
+    },
     "drift": {
       "Ungraded": 1.0,
       "Standard": 1.0,
