@@ -51,8 +51,6 @@ static func _draw(kit: RoundKit, count: int) -> void:
 
 
 func reset() -> void:
-	for old: Node in _flights.get_children():
-		old.free()
 	day = -1
 	refresh()
 
@@ -61,6 +59,8 @@ func refresh() -> void:
 	var taken: Dictionary = Rules.slots(GameState)
 	var fresh: bool = day != GameClock.get_day_index()
 	if fresh:
+		for old: Node in _flights.get_children():
+			old.free()
 		day = GameClock.get_day_index()
 		sites.clear()
 		if Rules.open(GameState):

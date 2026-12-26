@@ -46,7 +46,7 @@ static func slots(farm: Node) -> Dictionary:
 
 static func at_edge(farm: Node, who: String) -> bool:
 	var at := ClaimCase.foot_of(farm, who)
-	return at.is_finite() and Fishing.at_spot(farm, who, Fishing.PUCKER_LAKE) and absf(PuckerLake.shore_m(at)) <= 1.0
+	return at.is_finite() and Fishing.at_spot(farm, who, Fishing.PUCKER_LAKE) and PuckerLake.gap_m(at) > 0.0 and absf(PuckerLake.shore_m(at)) <= 1.0
 
 
 static func hops(marker: float) -> int:
@@ -113,6 +113,9 @@ static func flight(farm: Node, who: String, count: int) -> Array[Vector2]:
 				continue
 			for step: int in 7:
 				hazards.append(bank.move_toward(PuckerLake.CENTER, step))
+	# Other machines can still be watching Odile swim from the dock to the raft.
+	var swim_end := PuckerLook.RAFT_AT + Vector2(-2.2, 0.7)
+	var swim_start := PuckerLook.DOCK_AT + Vector2(2.8, -2.0)
 	var best: Array[Vector2] = []
 	var score: float = -INF
 	for turn: int in range(-7, 8):
@@ -120,9 +123,12 @@ static func flight(farm: Node, who: String, count: int) -> Array[Vector2]:
 		var end := start + way * (2.0 + 0.67 * count)
 		if maxf(foot.y, end.y) > -87.95 or PuckerLake.shore_m(end) > -0.65:
 			continue
-		var gap: float = 4.0
+		var swim := Geometry2D.get_closest_points_between_segments(start, end, swim_start, swim_end)
+		var gap: float = minf(4.0, swim[0].distance_to(swim[1]) + 0.8)
 		for point: Vector2 in hazards:
-			gap = minf(gap, BiomeData.segment_gap(point, foot, end))
+			gap = minf(gap, BiomeData.segment_gap(point, start, end))
+		for buoy: Vector2 in PuckerLook.BUOYS_AT:
+			gap = minf(gap, BiomeData.segment_gap(buoy, start, end) + 1.25)
 		var value := gap + 2.0 * face.dot(way)
 		if gap >= 2.0 and value > score:
 			score = value
@@ -139,9 +145,11 @@ static func _score(value: Variant) -> bool:
 
 
 static func valid_day(raw: Variant) -> bool:
-	if not raw is Dictionary or raw.is_empty():
-		return raw is Dictionary
-	if raw.size() != 2 or not raw.get("day") is int or raw.day < 0 or raw.day > PuckerCase.MAX_DAY or not raw.get("slots") is Dictionary or raw.slots.size() > COUNT:
+	if not raw is Dictionary or raw.is_typed():
+		return false
+	if raw.is_empty():
+		return true
+	if raw.size() != 2 or not raw.get("day") is int or raw.day < 0 or raw.day > PuckerCase.MAX_DAY or not raw.get("slots") is Dictionary or raw.slots.is_typed() or raw.slots.size() > COUNT:
 		return false
 	for key: Variant in raw.slots:
 		var row: Variant = raw.slots[key]
@@ -157,11 +165,13 @@ static func valid_day(raw: Variant) -> bool:
 
 
 static func valid_records(raw: Variant) -> bool:
-	if not raw is Dictionary or raw.is_empty():
-		return raw is Dictionary
-	if raw.size() != 3 or not _score(raw.get("hops")) or not raw.get("best") is Dictionary or raw.best.size() > GameState.MAX_KNOWN_GUESTS + 1:
+	if not raw is Dictionary or raw.is_typed():
 		return false
-	if not raw.get("name") is String or raw.name.length() > 64 or raw.name.strip_edges().is_empty() or raw.name != raw.name.strip_escapes():
+	if raw.is_empty():
+		return true
+	if raw.size() != 3 or not _score(raw.get("hops")) or not raw.get("best") is Dictionary or raw.best.is_typed() or raw.best.size() > GameState.MAX_KNOWN_GUESTS + 1:
+		return false
+	if not raw.get("name") is String or raw.name.length() > 64 or raw.name.strip_edges().is_empty() or raw.name != raw.name.strip_escapes() or "[" in raw.name:
 		return false
 	for id: Variant in raw.best:
 		if not _player(id) or not _score(raw.best[id]) or raw.best[id] > raw.hops:

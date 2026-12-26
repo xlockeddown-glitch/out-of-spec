@@ -103,6 +103,8 @@ func test_first_name() -> String:
 			return "A tie took the first name."
 		if _pocket(farm, 2) != "" or farm.skip_stone(2, 0, 0.0, ME) != "" or farm.skip_records.best[ME] != 9:
 			return "A poor throw erased a best."
+		if farm.skill_xp("fishing", ME) != 4 or farm.skill_xp("fishing", other) != 3:
+			return "A single hop must pay less than nine."
 		return "" if Notebook.sections(Notebook.REGISTER, farm, other)[0].whose.contains("9 hops") else "Lost the guest's best.")
 
 
@@ -226,6 +228,8 @@ func test_paths_miss_the_dock_swimmers_and_lines() -> String:
 				var p := path[0].lerp(path[1], step / 40.0)
 				if PuckerLake.shore_m(p) >= 0 or p.y > -87.9 or PuckerLook.DOCK_CLEAR.grow(0.4).has_point(p):
 					return "Unsafe path at %s." % p
+				if BiomeData.segment_gap(p, Vector2(88.35, -90.7), Vector2(93.4, -91.9)) < 1.19:
+					return "Crossed the opening swim."
 				if BiomeData.segment_gap(p, bank, bank.move_toward(PuckerLake.CENTER, 6)) < 1.8:
 					return "Crossed a line."
 		return "" if paths >= 10 else "Too few clear lanes.")
@@ -336,11 +340,19 @@ func _beach(world: World, farm: Node, panel: Control) -> String:
 	print("  Six stones, nine on the cairn and 24 rings: %d triangles." % triangles)
 	if triangles > 4000:
 		return "Over budget."
-	await world._stand(PuckerCase.ODILE_AT)
-	if farm.verb_target().get("npc") != PuckerCase.NPC:
+	await world._stand(Vector2(91.25, -82.7))
+	if farm.verb_target().get("npc") != PuckerCase.NPC or view.target().get("verb") != "Look at cairn":
 		return "Lost Odile."
 	var spot: Vector2 = view.sites[1] + view.sites[1].direction_to(PuckerLake.CENTER) * -2
 	await world._stand(spot)
+	var prop := Inspectable.new()
+	prop.prop_id = "crate"
+	view.add_child(prop)
+	prop.global_position = PuckerLook.on_ground(spot)
+	var beside: bool = farm.verb_target().get("prop") == prop and not view.target().is_empty()
+	prop.free()
+	if not beside:
+		return "Lost the prop beside the stone."
 	await world._park(farm, spot + PuckerLake.CENTER.direction_to(spot) * 3.5)
 	for i: int in 2:
 		await world._tree().physics_frame
