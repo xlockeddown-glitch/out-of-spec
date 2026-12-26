@@ -1,0 +1,258 @@
+class_name SlabUI
+extends Control
+
+const EASY := 19
+const HARD := 20
+const RESET := 21
+const CLOSE := 22
+const INK := Color("#24213d")
+const CREAM := Color("#fff5df")
+const GOLD := Color("#ffda65")
+const BUTTON_Y := [128, 194, 526, 594]
+const ACTIONS := [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_accept", &"ui_cancel"]
+var hub: PhobosHub
+var day: int = GameClock.get_day_index()
+var which: int
+var route: PracticeSlab
+var state := PracticeSlab.START
+var hand: int
+var cursor: int
+var path: String = ""
+var history: Array[Vector3i] = []
+var note: String = ""
+var paid: Array[int] = []
+var busy: bool
+var retry: bool
+var drift: float
+var held: Dictionary[StringName, bool] = {}
+
+func _init(owner_hub: PhobosHub) -> void:
+	hub = owner_hub
+	name = "SlabUI"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_to_group(QuestsUI.MODAL_GROUP)
+	focus_mode = FOCUS_ALL
+	grab_focus()
+	CoopSession.lost.connect(queue_free)
+	GameState.farm_loaded.connect(queue_free)
+	for action: StringName in ACTIONS:
+		held[action] = Input.is_action_pressed(action)
+	var row := PracticeSlab.today(GameState.slab_climbs.get(GameState.local_player_id, {}), day)
+	paid = [row.easy, row.hard]
+	_start(1 if paid[0] and not paid[1] else 0)
+
+func _process(delta: float) -> void:
+	if day != GameClock.get_day_index():
+		hub._toast("Fresh holds! Come try the new routes.")
+		queue_free()
+	elif not hub.slab_near() or QuestsUI.other_panel_open(get_tree(), self):
+		queue_free()
+	elif drift > 0:
+		drift -= delta
+		if drift <= 0 or GameSettings.reduced_effects():
+			_start(which, note)
+		queue_redraw()
+
+func _start(index: int, message: String = "") -> void:
+	which = index
+	route = PracticeSlab.route(GameState.world_seed, day, which)
+	state = PracticeSlab.START
+	history = [state]
+	path = ""
+	hand = 0
+	cursor = EASY + which if paid[which] else 0
+	note = message
+	drift = 0
+	retry = false
+	queue_redraw()
+
+func drop(message: String) -> void:
+	note = message
+	if GameSettings.reduced_effects():
+		_start(which, note)
+	else:
+		drift = 0.8
+
+func pick(target: int) -> void:
+	if target == CLOSE:
+		queue_free()
+		return
+	if busy or drift > 0 or is_queued_for_deletion():
+		return
+	queue_redraw()
+	if retry:
+		if target == RESET:
+			_send()
+	elif target in [EASY, HARD]:
+		if which != target - EASY:
+			_start(target - EASY)
+	elif paid[which]:
+		note = "Already climbed today."
+	elif target == RESET:
+		drop("Back to the mat.")
+	elif target == state.x or target == state.y:
+		hand = int(target == state.y)
+		cursor = target
+		note = "Pick a hold."
+	else:
+		note = route.reason(state, hand, target)
+		if note != "":
+			return
+		state = route.step(state, hand, target)
+		path += String.chr(65 + 2 * target + hand)
+		history.append(state)
+		if target == PracticeSlab.BELL:
+			_send()
+			return
+		# Keep the first 15 moves (already past good). At most 94 ordered
+		# neighboring pairs, fewer than twice that with a resting edge.
+		var loop: int = history.find(state, 15)
+		if loop >= 15 and loop < path.length():
+			path = path.left(loop)
+			history.resize(loop + 1)
+		hand = 1 - hand
+		cursor = state[hand]
+		if route.options(state).is_empty():
+			drop("No holds left. Back to the mat.")
+
+func _send() -> void:
+	busy = true
+	note = "Saving..."
+	var reply: String = await FarmCommands.request(&"climb_slab", [day, which, PracticeSlab.pack(path)])
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	busy = false
+	retry = reply in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]
+	if retry:
+		note = "No answer. Send again?"
+		cursor = RESET
+	elif reply != "":
+		_start(which, "Climb wasn't saved. " + reply)
+	else:
+		paid[which] = route.grade(path.length()) + 1
+		note = "Bell rung! Climb saved."
+		cursor = EASY + which
+	queue_redraw()
+
+func _move(d: Vector2i) -> void:
+	if cursor >= EASY:
+		if d.x < 0:
+			cursor = state[hand]
+		else:
+			cursor = clampi(cursor + d.y, EASY, CLOSE)
+	elif cursor == PracticeSlab.BELL:
+		cursor = 16 if d.y > 0 else (EASY if d.x > 0 else cursor)
+	elif d.x > 0 and cursor % 3 == 2:
+		cursor = EASY
+	elif d.y < 0 and cursor >= 15:
+		cursor = PracticeSlab.BELL
+	elif d.x >= 0 or cursor % 3:
+		cursor = maxi(cursor - 3 * d.y + d.x, cursor % 3 if d.y > 0 else 0)
+	queue_redraw()
+
+func _input(event: InputEvent) -> void:
+	if is_queued_for_deletion() or QuestsUI.other_panel_open(get_tree(), self):
+		return
+	if event is InputEventJoypadMotion:
+		if event.axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			return
+		var axis: int = 2 if event.axis == JOY_AXIS_LEFT_X else 0
+		if absf(event.axis_value) < DialUI.STICK_REST:
+			held[ACTIONS[axis]] = false
+			held[ACTIONS[axis + 1]] = false
+			return
+		if absf(event.axis_value) < DialUI.STICK_PUSH:
+			return
+	for i: int in ACTIONS.size():
+		var action: StringName = ACTIONS[i]
+		if event is InputEventJoypadMotion:
+			if i != (2 if event.axis == JOY_AXIS_LEFT_X else 0) + int(event.axis_value > 0):
+				continue
+		elif event.is_action_released(action):
+			held[action] = false
+			continue
+		elif not event.is_action_pressed(action, true):
+			continue
+		get_viewport().set_input_as_handled()
+		if not held[action] and not event.is_echo():
+			if i < 4:
+				_move([Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT][i])
+			else:
+				pick(CLOSE if i == 5 else cursor)
+		held[action] = true
+		return
+
+func _point(i: int) -> Vector2:
+	return Vector2(626, BUTTON_Y[i - EASY]) if i >= EASY else Vector2(127, 86) + route.points[i] * 86
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		var at: Vector2 = event.position - size / 2 + Vector2(440, 360)
+		for i: int in CLOSE + 1:
+			var delta := (at - _point(i)).abs()
+			if delta.length() < 38 if i < EASY else delta.x < 181 and delta.y < 28:
+				pick(i)
+				return
+
+func _pill(at: Vector2, w: float, h: float, color: Color) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(int(minf(w, h) * 0.4))
+	draw_style_box(style, Rect2(at - Vector2(w, h) / 2, Vector2(w, h)))
+
+func _words(at: Vector2, line: String, color: Color = CREAM, px: int = 23) -> void:
+	draw_string(ThemeDB.fallback_font, at + Vector2(-190, px * 0.34), line, HORIZONTAL_ALIGNMENT_CENTER, 380, px, color)
+
+func _hold(p: Vector2, k: int, r: float) -> void:
+	var col: Color = SlabProp.PAINT[k]
+	if k == PracticeSlab.SLOPER:
+		draw_colored_polygon(PackedVector2Array([p + Vector2.UP * r, p + Vector2(1, 0.76) * r, p + Vector2(-1, 0.76) * r]), col)
+	else:
+		_pill(p, 2 * r, r * (1.95 if k == 0 else 0.87), col)
+	draw_circle(p, r * 0.18, INK)
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.75))
+	draw_set_transform(size / 2 - Vector2(440, 360))
+	_pill(Vector2(440, 360), 880, 720, INK)
+	_pill(Vector2(213, 350), 342, 618, Color("#534f77"))
+	_pill(Vector2(213, 665), 354, 42, SlabProp.PAINT[2])
+	var center := _point(state[1 - hand])
+	draw_circle(center, 86 * route.reach, Color(CREAM, 0.13))
+	draw_circle(center, 86 * route.reach, Color(CREAM, 0.7), false, 4, true)
+	for i: int in PracticeSlab.BELL:
+		_hold(_point(i), route.kinds[i], 28)
+	var bell := _point(PracticeSlab.BELL)
+	draw_circle(bell + Vector2.DOWN * 20, 10, GOLD)
+	_pill(bell, 44, 46, GOLD)
+	_pill(bell + Vector2.DOWN * 15, 59, 11, GOLD)
+	for h: int in 2:
+		var p := _point(state[h])
+		if drift > 0:
+			p = p.lerp(Vector2(170 + 86 * h, 642), pow(1 - drift / 0.8, 2))
+		if hand == h:
+			draw_circle(p, 33, GOLD, false, 8, true)
+		_pill(p, 42, 48, CREAM)
+		draw_circle(p + Vector2(21 - h * 42, 5), 9, CREAM)
+		_words(p, "LR"[h], INK)
+	if cursor < EASY:
+		draw_circle(_point(cursor), 40, CREAM, false, 3, true)
+	_words(Vector2(626, 58), "Practice slab", GOLD, 34)
+	var labels: Array[String] = ["Easy", "Harder", "Send again" if retry else "Let go", "Close"]
+	for i: int in labels.size():
+		var p := _point(EASY + i)
+		if i < 2 and paid[i]:
+			labels[i] += "   " + PracticeSlab.GRADES[paid[i] - 1]
+		if cursor == EASY + i:
+			_pill(p, 374, 64, GOLD)
+		_pill(p, 362, 54, SlabProp.PAINT[0] if i == which else CREAM)
+		_words(p, ("*  " if i == which else "") + labels[i], INK)
+	_words(Vector2(626, 263), "Pick a hand, then a hold.", GOLD)
+	for k: int in 3:
+		_hold(Vector2(464, 310 + 43 * k), k, 16)
+		_words(Vector2(643, 310 + 43 * k), ["Jug   Always safe", "Edge   Rest one move", "Sloper   Needs a jug"][k])
+	_words(Vector2(626, 460), "%d moves" % path.length())
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(416, 665), note, HORIZONTAL_ALIGNMENT_CENTER, 420, 20, 2, GOLD)

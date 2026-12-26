@@ -187,3 +187,101 @@ func test_flags_footprint_and_camera() -> String:
 			errors.append("Covered %s." % at)
 	hub.free()
 	return ", ".join(errors)
+
+func _play(page: SlabUI, path: String) -> void:
+	for i: int in path.length():
+		var move: int = path.unicode_at(i) - 65
+		page.pick(page.state[move % 2])
+		page.pick(move / 2)
+
+func test_screen_moves_controller_and_interruptions() -> String:
+	var errors: Array[String] = []
+	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
+	var trips := GameState.shuttle_trips.duplicate(true)
+	var who := GameState.local_player_id
+	GameState.shuttle_trips[who] = {"moon": Shuttle.PHOBOS, "ends_at": GameClock.elapsed_days + 1.0}
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	hub.change_scene = func(_scene: String) -> void: pass
+	hub.walker.position = Slab.SITE + Vector3.RIGHT * 9.01
+	if hub._can_prompt(hub.slab_click):
+		errors.append("Out of reach.")
+	for stop: String in ["walk", "storm", "menu", "talk", "lost", "day", "trip"]:
+		hub.walker.position = Slab.SITE + Vector3.RIGHT * 8.99
+		Input.action_press(&"ui_up")
+		hub.slab_click.activate()
+		var page := hub.get_node("UI/SlabUI") as SlabUI
+		Input.action_release(&"ui_up")
+		var stick := InputEventJoypadMotion.new()
+		stick.axis = JOY_AXIS_LEFT_Y
+		stick.axis_value = -0.9
+		page._input(stick)
+		if page.cursor != 0:
+			errors.append("Held at opening.")
+		stick.axis_value = 0
+		page._input(stick)
+		stick.axis_value = -1
+		page._input(stick)
+		page._input(stick)
+		var press := InputEventJoypadButton.new()
+		press.button_index = JOY_BUTTON_DPAD_RIGHT
+		press.pressed = true
+		page._input(press)
+		if page.cursor != 4:
+			errors.append("Stick or D-pad.")
+		page.pick(Slab.BELL)
+		if page.path != "" or page.state != Slab.START or page.note == "":
+			errors.append("A bad move cost something.")
+		_play(page, page.route.shortest.left(1))
+		if page.path.length() != 1:
+			errors.append("Stale draft.")
+		var interrupt := Control.new()
+		match stop:
+			"walk": hub.walker.position = PhobosHub.ARRIVE_AT
+			"storm": hub._leaving = true
+			"menu", "talk":
+				interrupt.name = stop
+				hub.add_child(interrupt)
+				interrupt.add_to_group(QuestsUI.MODAL_GROUP)
+			"lost":
+				if not CoopSession.lost.is_connected(page.queue_free):
+					errors.append("Missing disconnect guard.")
+				page.queue_free()
+			"day": GameClock.elapsed_days += 1.0
+			"trip": GameState.shuttle_trips.erase(who)
+		page._process(0)
+		if not page.is_queued_for_deletion():
+			errors.append(stop)
+		page.free()
+		interrupt.free()
+		hub._leaving = false
+		if stop == "day":
+			GameClock.elapsed_days -= 1.0
+	GameState.shuttle_trips = trips
+	hub.free()
+	return ", ".join(errors)
+
+func test_refusal_retry_and_long_wander() -> String:
+	var errors: Array[String] = []
+	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	var page := SlabUI.new(hub)
+	hub.get_node("UI").add_child(page)
+	var answers: Array = ["Too far.", null, ""]
+	var sent: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+		sent.append(args)
+		return answers.pop_front()
+	_play(page, page.route.shortest)
+	if page.paid[0] or not page.note.contains("wasn't saved"):
+		errors.append("A refusal showed as finished.")
+	_play(page, "EA".repeat(200) + page.route.shortest)
+	if not page.retry or page.paid[0] or page.route.replay(sent.back()[2]) != 0:
+		errors.append("Lost or upgraded a long route.")
+	page.pick(SlabUI.RESET)
+	if sent.size() != 3 or sent[1] != sent[2] or page.paid[0] != 1:
+		errors.append("Did not resend the same climb.")
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	hub.free()
+	return ", ".join(errors)
