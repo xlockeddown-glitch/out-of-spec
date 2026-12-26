@@ -26,7 +26,18 @@ import build_new_sheets as sheets
 import cute_terrain
 from voxlib import Model, hex_rgb
 
+# Width, height and depth in voxels, from seed through wilt.
+FIELD_SIZES: dict[str, tuple[int, int, int]] = {
+    f"{kind}_stage_{stage}": size
+    for kind, sizes in {
+        "reed": [(6, 4, 6), (7, 8, 7), (9, 12, 9), (11, 16, 11), (11, 9, 11)],
+        "pod": [(6, 3, 6), (9, 6, 9), (10, 7, 10), (12, 9, 12), (11, 5, 11)],
+        "vine": [(5, 6, 5), (6, 10, 6), (9, 13, 9), (11, 17, 11), (10, 13, 10)],
+    }.items() for stage, size in zip(("0", "1", "2", "3", "wilted"), sizes, strict=True)
+}
+
 NATURE = (
+    *FIELD_SIZES,
     "crop_stage_0", "crop_stage_1", "crop_stage_2", "crop_stage_3", "crop_stage_wilted",
     "tuber_stage_0", "tuber_stage_1", "tuber_stage_2", "tuber_stage_3", "tuber_stage_wilted",
     "bitterberry_shrub", "plateau_poppy",
@@ -65,10 +76,12 @@ ROCK_LIGHT, ICE, ICE_LIGHT = "#A693A1", "#BFE3DA", "#E2F4EE"
 HONEY_LIGHT, SAND = "#FFDD8A", "#F0C894"
 WILT, WILT_DARK = "#C4AA7A", "#957C5D"
 TEAL_DARK_LIGHT = "#4F8497"
+# Ice from the truck and berry shades from the shed.
+POD_BLUE, BERRY, PINK = "#75C4EA", "#F23964", "#FF95A4"
 PALETTE = frozenset({
     SOIL, SAGE, GROUND, ROCK, CREAM, INK, TEAL, HONEY, CLAY, ORANGE,
     ROCK_SHADOW, DEEP_TEAL, SOIL_DARK, SOIL_TOP, SAGE_LIGHT, SAGE_DARK,
-    ROCK_LIGHT, ICE, ICE_LIGHT, HONEY_LIGHT, SAND, WILT, WILT_DARK, TEAL_DARK_LIGHT,
+    ROCK_LIGHT, ICE, ICE_LIGHT, HONEY_LIGHT, SAND, WILT, WILT_DARK, TEAL_DARK_LIGHT, POD_BLUE, BERRY, PINK,
 })
 
 NEIGHBOURS = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
@@ -94,6 +107,12 @@ def base_model(name: str) -> tuple[Model, float]:
     Names registered in build_models.MODELS use that builder. The later nature
     sheets are built the same way as tools/voxgen/build_new_sheets.py.
     """
+    if name in FIELD_SIZES:
+        w, h, d = FIELD_SIZES[name]
+        guide = Model(name, (-w/2, 0, -d/2))
+        guide.disc_y("crop", w/2, d/2, w/2, 0, SOIL)
+        guide.box("crop", w//2, w//2, 1, h-1, d//2, d//2, SAGE)
+        return guide, .1
     if name in _index():
         build, voxel_m = _index()[name]
         model = build()
@@ -108,6 +127,8 @@ def base_model(name: str) -> tuple[Model, float]:
 
 def build_nature(name: str) -> tuple[Model, float]:
     model, voxel_m = base_model(name)
+    if name in FIELD_SIZES:
+        return model, voxel_m
     if name in HEROES:
         return build_hero(model), voxel_m
     return cutify(model), voxel_m
@@ -882,7 +903,7 @@ ICE_FORMS = {
 }
 GEMS = {"zone_lava_glass_shard", "crystal_ore_fissure", "crystal_ore_fissure_depleted",
         "ore_fissure", "cavern_crystal_grotto"}
-PLANTS = {name for name in HEROES if "_stage_" in name} | {"bitterberry_shrub", "plateau_poppy"}
+PLANTS = FIELD_SIZES.keys() | {name for name in HEROES if "_stage_" in name} | {"bitterberry_shrub", "plateau_poppy"}
 
 
 class NatureShell(MeshModel):
@@ -1010,6 +1031,84 @@ def _leaf(s, angle, y, length, rise, drop, wilt):
         s.add(s.part, color, (p @ rot * length + (.5, y, .5), n @ rot, faces[mask]))
 
 
+def _field_plant(s: NatureShell, stage: str) -> None:
+    wilt = stage == "wilted"
+    ripe = stage == "3"
+    fruit = stage in ("2", "3", "wilted")
+    dark, light = (WILT_DARK, WILT) if wilt else (SAGE_DARK, SAGE_LIGHT)
+
+    def stem(points: list[tuple[float, float, float]], radius: float, color: str) -> None:
+        s.add(s.part, color, tube(points, radius, 8))
+
+    def bead(color: str, x: float, y: float, z: float, r: float) -> None:
+        s.add(s.part, color, superquadric((x, y, z), (r, r, r), lat=8, lon=12))
+
+    if s.name.startswith("reed"):
+        # Fan across the camera so even the short outer shoots break the skyline.
+        for i, (d, h) in enumerate(((0, .96), (-.23, .72), (.23, .81), (-.11, .86), (.11, .66))):
+            if i >= (1 if stage == "0" else 5 if ripe else 3):
+                break
+            x, z = .5+d, .5-.7*d
+            line = [(.5+d*.38, .12, .5-d*.3), (x, h, z)]
+            if wilt:
+                x += .2
+                h -= .32
+                line.extend([(x-.06, h+.27, z), (x, h, z)])
+            stem(line, .045, dark if i % 2 else light)
+            if fruit:
+                r = .087 if ripe else .058
+                s.blob(WILT if wilt else HONEY_LIGHT if ripe else CREAM,
+                       (x, h, z), (r, r*1.78, r), .65)
+        if stage != "0":
+            for a in (2.4, -.74):
+                _leaf(s, a, .15, .46, .92, .78, wilt)
+    elif s.name.startswith("pod"):
+        if stage == "0":
+            for d in (-.1, .1):
+                s.blob(ICE_LIGHT, (.5+d, .225, .5-d), (.125,)*3)
+            return
+        for d, y in ((-.23, .31), (.23, .31), (0, .44)):
+            s.blob(dark if d else light, (.5+d, y, .5-d*.6), (.29, .24, .29))
+        if fruit:
+            # Two rows face the farm camera. A blue rim keeps the pale centres legible.
+            for y, count in ((.34, 4), (.55, 3)):
+                for i in range(count if ripe or wilt else 1):
+                    d = (i-(count-1)*.5)*.18 if ripe or wilt else 0
+                    x, z = .68+d, .68-d
+                    r = .127 if ripe else .077
+                    bead(WILT_DARK if wilt else POD_BLUE, x, y, z, r)
+                    bead(WILT if wilt else ICE_LIGHT, x+.28*r, y+.32*r, z+.28*r, .83*r)
+    elif s.name.startswith("vine"):
+        stem([(.5, .08, .5), (.5, 1, .5)], .061, ROCK)
+        if stage == "0":
+            _leaf(s, -.7, .15, .31, 1.3, .7, False)
+            return
+        top = .91 if fruit else .53
+        stem([(.5+.083*math.cos(t*12), .13+t*(top-.13), .5+.083*math.sin(t*12))
+              for t in np.linspace(0, 1, 25)], .037, dark)
+        for i in range(4 if fruit else 2):
+            _leaf(s, -.7+i*math.pi, .23+i*.18, .4 if fruit else .64, .85, 1.25 if wilt else .8, wilt)
+        if fruit:
+            for i in range(4 if ripe else 2):
+                x, y, z = .61+(-1)**i*.13, .83-.166*i, .61-(-1)**i*.13
+                r = .132 if ripe else .075
+                stem([(.5, y+.04, .5), (x, y, z)], .026, dark)
+                bead(WILT if wilt else BERRY, x, y, z, r)
+                if not wilt:
+                    bead(PINK, x+.25*r, y+.28*r, z+.25*r, .81*r)
+                    bead(ICE_LIGHT, x+.22*r, y+.88*r, z+.62*r, .24*r)
+    else:
+        # A squash hugs the ground, even when its fruit fills the leaf skirt.
+        for i in range(2 if not fruit else 6):
+            _leaf(s, -.76+i*(math.pi if not fruit else math.pi/3), .16,
+                  .77 if stage == "1" else .53, .53, .46, False)
+        if fruit:
+            r = .35 if ripe else .15
+            s.blob(HONEY, (.5, .17+r, .5), (r, r, r), .83)
+            s.blob(CREAM, (.5+.54*r, .17+1.74*r, .5+.46*r), (.16*r,)*3)
+            stem([(.5, .14+2*r, .5), (.56, .24+2*r, .5)], .037, dark)
+
+
 def _plant(s):
     stage = s.name.split("_")[-1]
     wilt = stage == "wilted"
@@ -1019,6 +1118,9 @@ def _plant(s):
     s.blob(SOIL_TOP, (.5, .08, .5), (r, .08, r))
     for x, z, size in ((.34, .39, .57), (.64, .55, .62), (.45, .7, .4)):
         s.blob(SOIL, (x, .09, z), (size*r, .085, size*r))
+    if s.name in FIELD_SIZES or s.name.startswith("crop_stage"):
+        _field_plant(s, stage)
+        return
     s.blob(ROCK, (.31, .138, .27), (.065, .04, .05))
     s.blob(ROCK_LIGHT, (.68, .134, .3), (.045, .032, .038))
     if s.name == "bitterberry_shrub":
@@ -1050,10 +1152,6 @@ def _plant(s):
         for a in np.arange(6)*math.pi/3:
             s.blob(HONEY, (.5+.17*math.cos(a), .76, .5+.17*math.sin(a)), (.14, .09, .14))
         s.blob(INK, (.5, .81, .5), (.1, .09, .1))
-    elif stage in ("2", "3"):
-        size = .21 if stage == "3" else .115
-        s.blob(HONEY, (.5, .78, .5), (size, size, size))
-        s.blob(CREAM, (.5-size*.45, .78+size*.65, .5-size*.55), (size*.21,)*3)
 
 
 def write_nature(model, target, bevel):

@@ -73,11 +73,26 @@ Players get the cute model set (`assets/voxels_cute/`): `ModelSlot` and `CuteLoo
 | `soil_moisture_probe.glb` | `assets/voxels_cute` (old file gone) | Hand soil-moisture probe with a front dial (`SoilProbeModel` in the farm, beside the irrigation junction) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/soil_moisture_probe.txt`). |
 | `steering_encoder_jig.glb` | `assets/voxels_cute` (old file gone) | Steering-encoder calibration jig (`EncoderJig` in the farm, beside the field calibration pad) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid, with Z = 2 corrected by Gemini Neon (`tools/voxgen/sheets/steering_encoder_jig.txt`). |
 | `field_survey_tripod.glb` | `assets/voxels_cute` (old file gone) | Survey tripod with a target head (`FieldCalPad/Tripod` in the farm) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid for Z = 0 and Gemini Neon's corrected grids for Z = 1 to 13 (`tools/voxgen/sheets/field_survey_tripod.txt`). MapFillNear uses the cute variant for survey camps. OuterFill in Lab Quarter (cute look). |
-| `crop_stage_0.glb` | `assets/voxels_cute` (old file gone) | Sun-pod crop, growth stage 0: seeded mound (on planted farm cells) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/crop_stage_0.txt`). |
-| `crop_stage_1.glb` | `assets/voxels_cute` (old file gone) | Sun-pod crop, growth stage 1: twin-leaf sprout (on planted farm cells) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/crop_stage_1.txt`). |
-| `crop_stage_2.glb` | `assets/voxels_cute` (old file gone) | Sun-pod crop, growth stage 2: leafy stalk and tight bud (on planted farm cells) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/crop_stage_2.txt`). |
-| `crop_stage_3.glb` | `assets/voxels_cute` (old file gone) | Sun-pod crop, growth stage 3: mature sun-pod (on planted farm cells) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/crop_stage_3.txt`). |
-| `crop_stage_wilted.glb` | `assets/voxels_cute` (old file gone) | Wilted, over-watered crop (on planted farm cells whose soil has left its band) | 0.1 m voxels, origin at ground level. Built from Ryan's Pack 3 grid (`tools/voxgen/sheets/crop_stage_wilted.txt`). |
+| `crop_stage_0.glb` | `assets/voxels_cute` | Suncatch Squash, paired tips | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `crop_stage_1.glb` | `assets/voxels_cute` | Suncatch Squash, broad leaves | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `crop_stage_2.glb` | `assets/voxels_cute` | Suncatch Squash, small bud | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `crop_stage_3.glb` | `assets/voxels_cute` | Suncatch Squash, ripe gold fruit | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `crop_stage_wilted.glb` | `assets/voxels_cute` | Suncatch Squash, wilted | 0.1 m voxels, ground level. Built by `build_cute_nature.py` from the sculpt in `cute_nature.py`. |
+| `pod_stage_0.glb` | `assets/voxels_cute` | Bubble Pods, 0 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `pod_stage_1.glb` | `assets/voxels_cute` | Bubble Pods, 1 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `pod_stage_2.glb` | `assets/voxels_cute` | Bubble Pods, 2 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `pod_stage_3.glb` | `assets/voxels_cute` | Bubble Pods, 3 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `pod_stage_wilted.glb` | `assets/voxels_cute` | Bubble Pods, wilted | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `reed_stage_0.glb` | `assets/voxels_cute` | Biscuit Reed, 0 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `reed_stage_1.glb` | `assets/voxels_cute` | Biscuit Reed, 1 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `reed_stage_2.glb` | `assets/voxels_cute` | Biscuit Reed, 2 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `reed_stage_3.glb` | `assets/voxels_cute` | Biscuit Reed, 3 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `reed_stage_wilted.glb` | `assets/voxels_cute` | Biscuit Reed, wilted | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `vine_stage_0.glb` | `assets/voxels_cute` | Lensberry, 0 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `vine_stage_1.glb` | `assets/voxels_cute` | Lensberry, 1 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `vine_stage_2.glb` | `assets/voxels_cute` | Lensberry, 2 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `vine_stage_3.glb` | `assets/voxels_cute` | Lensberry, 3 | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
+| `vine_stage_wilted.glb` | `assets/voxels_cute` | Lensberry, wilted | 0.1 m voxels, ground level. Built by `build_cute_nature.py`. |
 | `tuber_stage_0.glb` | `assets/voxels_cute` (old file gone) | Fiber-tuber crop, growth stage 0: seeded root mound (on cells planted with Dust Turnip) | 0.1 m voxels, origin at ground level. Built from Ryan's Fiber-Tuber grid (`tools/voxgen/sheets/tuber_stage_0.txt`). |
 | `tuber_stage_1.glb` | `assets/voxels_cute` (old file gone) | Fiber-tuber crop, growth stage 1: leaf tuft (on cells planted with Dust Turnip) | 0.1 m voxels, origin at ground level. Built from Ryan's Fiber-Tuber grid (`tools/voxgen/sheets/tuber_stage_1.txt`). |
 | `tuber_stage_2.glb` | `assets/voxels_cute` (old file gone) | Fiber-tuber crop, growth stage 2: rosette (on cells planted with Dust Turnip) | 0.1 m voxels, origin at ground level. Built from Ryan's Fiber-Tuber grid (`tools/voxgen/sheets/tuber_stage_2.txt`). |

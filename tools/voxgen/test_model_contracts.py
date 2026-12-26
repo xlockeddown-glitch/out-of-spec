@@ -59,7 +59,6 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
     "boulder_d_overrun": ["Body"],
     "boulder_d_rain": ["Body"],
     "boulder_d_snow": ["Body"],
-    "crop_stage_wilted": ["Body"],
     "dry_gulch_straight": ["Body"],
     "env_basalt_rubble_variant": ["Body"],
     "env_frost_rock": ["Body"],
@@ -291,7 +290,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 145
+    assert len(keys) == 160
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)

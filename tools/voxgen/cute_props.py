@@ -18,7 +18,7 @@ STONES = {
     "zone_moon_regolith_boulder": (8,6,8,"#A19EB3",.23,.79),
     "zone_phobos_grooved_rock": (8,5,6,"#AE7974",-.22,.84),
 }
-CROPS = ("crop_stage_wilted", "tuber_stage_wilted")
+CROPS = ("tuber_stage_wilted",)
 PROPS = ("mesa_scrub_bush", *STONES, *CROPS, *LANDFORMS, *(f"boulder_{i}_{s}" for i in "abcd"
                             for s in ("mossy","rain","snow","overrun")))
 
@@ -240,7 +240,6 @@ def shrivel(m, center, radius):
 
 
 def wilt(m):
-    tuber = m.name.startswith("tuber")
     # Recess branching grooves into a low, uneven mound.
     a = np.arange(64)*pi/32
     rim = 5.37+.32*np.cos(5*a)+.31*np.sin(9*a)+.23*np.cos(3*a)
@@ -263,14 +262,10 @@ def wilt(m):
     skin(m,np.array(soil),colors)
     for a,r in ((.2,.86),(.54,.55),(1.87,1.1),(3.1,.75),(4.25,.52),(5.5,.82)):
         m.oval("#E7AB78",(4.4*cos(a),.64,4.4*sin(a)),(r,.61*r,.8*r),.68)
-    if tuber:
-        for x,z,r in [(-1.75,-1.31,1.14),(1.15,-2.13,1.02),(-2.44,1.18,.94)]:
-            shrivel(m,(x,1.58,z),r)
-        stem = [[.88*t*t,1+9*t-6*t*t,.3*t] for t in np.linspace(0,1,25)]
-    else:
-        stem = [[-3.65*t*t,1+22*t-19*t*t,.63*t] for t in np.linspace(0,1,25)]
-        shrivel(m,stem[-1],1.46)
-    m.put("#D7C47D", tube(stem, .54 if tuber else .58, 12))
+    for x,z,r in [(-1.75,-1.31,1.14),(1.15,-2.13,1.02),(-2.44,1.18,.94)]:
+        shrivel(m,(x,1.58,z),r)
+    stem = [[.88*t*t,1+9*t-6*t*t,.3*t] for t in np.linspace(0,1,25)]
+    m.put("#D7C47D", tube(stem, .54, 12))
 
     # Broad blades fold over the bent stalk. Rotate each cross-section with
     # the droop so even the nearly vertical ends retain a plump edge.
@@ -293,13 +288,13 @@ def wilt(m):
         mid[:, 1] = height
         up = np.cross(side, np.gradient(mid, axis=0))
         up /= np.linalg.norm(up, axis=1, keepdims=True)
-        width = (.99 if fallen else 1.66 if tuber else 1.55) * np.sin(pi*t)**.62 + .015
+        width = (.99 if fallen else 1.66) * np.sin(pi*t)**.62 + .015
         profile = .38*np.sin(angle) - .18*np.cos(angle)**2
         section = np.outer(np.cos(angle), side) + up[:, None, :]*profile[None, :, None]
         skin(m, mid[:, None, :] + width[:, None, None]*section, np.full((18, 12), color))
         rib = mid + up * (.38*width[:, None])
         m.put("#FFF0BD", tube(rib[2:-3], .093, 6))
-    return m.fit((12,5 if tuber else 10,12))
+    return m.fit((12,5,12))
 
 
 def scrub_bush():

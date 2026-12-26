@@ -317,9 +317,12 @@ func _buy() -> void:
 		return
 	_set_busy(true)
 	var buyer: String = GameState.local_player_id
+	var visit: int = CoopWalkers.coffee_visit
 	var answer: Variant = await FarmCommands.request(&"coffee_buy", [])
 	# Paid for by now, so the boost comes before anything that could stop here.
 	var drunk: bool = sold(answer, buyer)
+	if drunk and FarmCommands.guest and visit == CoopWalkers.coffee_visit and buyer == GameState.local_player_id:
+		CoopWalkers.coffee_paid(buyer)
 	if _closing or not is_inside_tree():
 		return
 	_set_busy(false)

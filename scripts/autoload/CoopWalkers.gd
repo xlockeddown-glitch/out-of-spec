@@ -140,6 +140,19 @@ var asking: bool = false
 ## A zone scene's unsaid line for the scene it is rebuilt as: { zone, depth, text }. That
 ## scene takes it; a load or another session drops it.
 var carried_notice: Dictionary = {}
+## A paid cup waits at -1 until its buyer is visible. Then it holds the real start time.
+const CUP_MS: int = 5000  # [PLACEHOLDER]
+## A cup nobody starts is given up after this long. A full shift at the truck's screen is three
+## tickets of 90 s, so this leaves time to spare [PLACEHOLDER].
+const CUP_WAIT_MS: int = 600000
+var _cups: Dictionary[String, int] = {}
+## Player -> when the waiting cup was paid for.
+var _paid_at: Dictionary[String, int] = {}
+## Guest: the walkers were cleared and the host's next word says who still stands.
+var _awaits_word: bool = false
+## Goes up when this player's own visit to the truck ends, so a late answer pours nothing.
+var coffee_visit: int = 0
+
 ## Only tests set others.
 var session: Node
 var farm: Node
@@ -192,6 +205,11 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	rovers = with_rovers
 	session.walked.connect(_on_walked)
 	session.walkers_told.connect(_on_told)
+	if session.has_signal(&"sip_ready"):
+		session.sip_ready.connect(coffee_ready)
+		session.sip_told.connect(_sip_told)
+		session.session_closed.connect(_clear_cups)
+		session.lost.connect(_clear_cups)
 	if session.has_signal(&"crew_told"):
 		session.crew_told.connect(_on_crew_told)
 	if session.has_signal(&"player_joined"):
@@ -207,6 +225,78 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	# A load emits rover_place_changed after farm_loaded, which clears walkers:
 	# stand the host again after it (never when that rover is away).
 	farm.rover_place_changed.connect(stand_host_for_tractor)
+
+
+func _clear_cups() -> void:
+	coffee_visit += 1
+	_cups.clear()
+	_paid_at.clear()
+	_awaits_word = false
+
+
+## After the farm's walkers changed: whoever is no longer standing there gives up the cup. A
+## guest leaves its friends' cups until the host has said where they are.
+func _drop_seated_cups() -> void:
+	for who: String in _cups.keys():
+		if not out.has(who) and not (_awaits_word and who != farm.local_player_id):
+			drop_cup(who)
+	if not out.has(farm.local_player_id):
+		coffee_visit += 1
+
+
+func has_coffee(who: String) -> bool:
+	return _cups.has(who)
+
+
+func drop_cup(who: String) -> void:
+	_cups.erase(who)
+	_paid_at.erase(who)
+
+
+## When this player's sips started, or -1 without any.
+func sips_started(who: String) -> int:
+	return _cups.get(who, -1)
+
+
+func _can_drink(who: String) -> bool:
+	var stands: bool = out.has(who) or (_awaits_word and who != farm.local_player_id)
+	return stands and not riding.has(who) and (who == farm.local_player_id or who in session.players) \
+		and farm.place_of(who) == ZonePresence.FARM and farm.fuel_can_in_hand(who) <= 0.0
+
+
+## On the host after payment, and on the buyer's machine after a successful answer.
+func coffee_paid(who: String) -> void:
+	if _can_drink(who):
+		_cups[who] = -1
+		_paid_at[who] = Time.get_ticks_msec()
+
+
+## Only the host has a pending sale for another player. Spend it once.
+func coffee_ready(who: String) -> void:
+	if _cups.get(who, -2) != -1 or not _can_drink(who):
+		return
+	_cups[who] = Time.get_ticks_msec()
+	if _is_guest():
+		session.ready_to_sip()
+	else:
+		session.tell_sip(who)
+
+
+## One event, never part of a snapshot. The buyer already started on closing.
+func _sip_told(who: String) -> void:
+	if _is_guest() and who != farm.local_player_id and _can_drink(who):
+		_cups[who] = Time.get_ticks_msec()
+
+
+func cup_age(who: String, now: int) -> int:
+	if not _cups.has(who):
+		return -1
+	var waiting: bool = _cups[who] < 0
+	var since: int = _paid_at.get(who, now) if waiting else _cups[who]
+	if not _can_drink(who) or now - since >= (CUP_WAIT_MS if waiting else CUP_MS):
+		drop_cup(who)
+		return -1
+	return -1 if waiting else maxi(0, now - _cups[who])
 
 
 func _process(_delta: float) -> void:
@@ -467,6 +557,7 @@ func _near_zone_rover(at: Vector3) -> bool:
 func _put_in_zone(player_id: String, zone: String, depth: int, pose: Array) -> void:
 	prune_zone()
 	_zone_day = GameClock.get_day_index()
+	drop_cup(player_id)
 	out.erase(player_id)
 	if is_in_area(player_id):
 		leave_area(player_id)
@@ -650,6 +741,7 @@ func went_out(x: float, z: float) -> void:
 func went_in() -> void:
 	_own_changed_at = Time.get_ticks_msec()
 	finders.erase(farm.local_player_id)
+	drop_cup(farm.local_player_id)
 	out.erase(farm.local_player_id)
 	in_zone.erase(farm.local_player_id)
 
@@ -660,6 +752,7 @@ func went_riding(rover_id: String) -> void:
 	_own_crew_changed_at = now
 	_told_riding_own = false
 	finders.erase(farm.local_player_id)
+	drop_cup(farm.local_player_id)
 	out.erase(farm.local_player_id)
 	in_zone.erase(farm.local_player_id)
 	riding[farm.local_player_id] = rover_id
@@ -704,6 +797,8 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
+	for who: String in _cups.keys():
+		cup_age(who, now)
 	var guest: bool = _is_guest()
 	if _was_guest and not guest:
 		farm.gnat_jars.clear()
@@ -803,6 +898,8 @@ func _on_rover_place() -> void:
 	for player_id: String in finders.keys():
 		if not out.has(player_id):
 			finders.erase(player_id)
+	_awaits_word = _is_guest()
+	_drop_seated_cups()
 	asking = false
 	_own_changed_at = -GRACE_MS
 	if _is_guest():
@@ -850,6 +947,7 @@ func _tractor_job_open() -> bool:
 
 func forget() -> void:
 	finders.clear()
+	_clear_cups()
 	in_zone.clear()
 	on_moon.clear()
 	for player_id: String in in_area:
@@ -885,6 +983,7 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		_release_bench(player_id)
 		WalkPuzzles.forget_player(player_id)
 		farm.visit_walk_area(area_id, player_id)
+	drop_cup(player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
 	if (_left_room.get(player_id, [area_id]) as Array)[0] != area_id:
@@ -1410,6 +1509,11 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		elif player_id != own or not is_in_area(own):
 			out[player_id] = pose
 	_side_told(poses.get(own, []), now)
+	_awaits_word = false
+	# A missing walker loses the cup even during the grace period for our own pose.
+	for who: String in _cups.keys():
+		if not out.has(who):
+			drop_cup(who)
 	var told: bool = is_out(own)
 	if told != mine.is_empty():
 		# Both say the same. The host may not have taken where this walker went. In a zone
@@ -1488,6 +1592,7 @@ func _go_in(player_id: String) -> void:
 	finders.erase(player_id)
 	if farm != null and not _is_guest():
 		farm.return_jar(player_id)
+	drop_cup(player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
 	_heard_at.erase(player_id)

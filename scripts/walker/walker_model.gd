@@ -53,6 +53,8 @@ const KNEE_HIGH_M: float = 0.09
 const PACK_ROLL: String = "7E8757"
 ## A reading of any of these counts raises the meter (GameState.action_counts).
 const READINGS: Array[String] = [GameState.READ_PROBE_COUNT, GameState.BATTERY_CHECK_COUNT, GameState.FUEL_DIP_COUNT]
+## The hand takes this long to leave the walk for the cup, and to go back to it [PLACEHOLDER].
+const SIP_EASE_MS: float = 250.0
 
 var speed_mps: float = 0.0
 
@@ -81,6 +83,16 @@ var _name_tag: NameTag = null
 var _seen_close: bool = false
 var _carrier: String
 var _fuel_can: Node3D
+var _cup: Node3D
+## The sip lies over the pose of the walk: how far the right hand has left that pose, how high
+## the cup is, and the last pose of the head and the right arm without it.
+var _sip_hold: float = 0.0
+var _sip_lift: float = 0.0
+var _head_pose := Vector3.ZERO
+var _arm_pose := Vector3.ZERO
+var _elbow_pose: float = ELBOW_RAD
+## The start of the sips this view stopped showing, because its hands were busy.
+var _stopped_sips: int = -1
 var _motion := WalkerMotion.new()
 ## Joints of the figure: the head turns on the neck, and the pack rocks on the shoulders with a
 ## wrench loose in its holster.
@@ -181,6 +193,8 @@ func show_finder(held: bool) -> void:
 func _refresh_can() -> void:
 	var carried: bool = not _seated and GameState.fuel_can_in_hand(_carrier) > 0.0
 	_motion.carries = carried
+	if carried or _seated:
+		_stop_sipping()
 	if carried and _fuel_can == null:
 		_fuel_can = RoverFuel.make_can()
 		# Turn the narrow edge towards the leg and put the handle in the glove.
@@ -219,8 +233,83 @@ func _process(delta: float) -> void:
 	if _seated or (is_inside_tree() and not is_visible_in_tree()):
 		return
 	if read_one:
+		_stop_sipping()
 		_motion.read()
-	_motion.advance(self, delta)
+	var drinking: bool = _carrier != "" and CoopWalkers.has_coffee(_carrier) and not _has_stopped()
+	_motion.advance(self, delta, drinking)
+	if drinking or (_cup != null and _cup.visible):
+		_show_coffee(Time.get_ticks_msec())
+	if _sip_hold > 0.0 and not _cup.visible:
+		_sip_hold = move_toward(_sip_hold, 0.0, delta * 1000.0 / SIP_EASE_MS)
+		_pose_sip()
+
+
+## Busy hands put the cup away. Only this player's own walker gives the cup up: a friend's is
+## a view of what the host sold.
+func _stop_sipping() -> void:
+	if _carrier == GameState.local_player_id:
+		CoopWalkers.drop_cup(_carrier)
+	elif CoopWalkers.has_coffee(_carrier):
+		_stopped_sips = CoopWalkers.sips_started(_carrier)
+	_put_away_cup()
+
+
+func _has_stopped() -> bool:
+	return _stopped_sips >= 0 and _stopped_sips == CoopWalkers.sips_started(_carrier)
+
+
+func _put_away_cup() -> void:
+	if _cup != null and _cup.visible:
+		_cup.hide()
+		if GameSettings.reduced_effects():
+			_sip_hold = 0.0
+			_pose_sip()
+
+
+func _show_coffee(now: int) -> void:
+	if _motion.carries or _motion.shows_meter() or _seated:
+		_stop_sipping()
+		return
+	if _has_stopped():
+		_put_away_cup()
+		return
+	if _carrier == GameState.local_player_id and is_visible_in_tree() and not get_tree().has_group(CoffeeTruckUI.GROUP):
+		CoopWalkers.coffee_ready(_carrier)
+	var age: int = CoopWalkers.cup_age(_carrier, now)
+	if age < 0:
+		_put_away_cup()
+		return
+	if _cup == null:
+		var scene := load(CuteLook.model_path(CoffeeTruckView.CUP_MODEL)) as PackedScene
+		_cup = scene.instantiate() as Node3D
+		_hands[1].add_child(_cup)
+	_cup.show()
+	# Three lifts with a pause at the chin and a longer rest at the bottom.
+	var phase: float = fmod(3.0 * age / CoopWalkers.CUP_MS, 1.0)
+	var still: bool = GameSettings.reduced_effects()
+	var lift: float = 0.0 if still else smoothstep(0.08, 0.42, phase) * (1.0 - smoothstep(0.57, 0.91, phase))
+	_sip_lift = lift
+	_sip_hold = 1.0 if still else smoothstep(0.0, SIP_EASE_MS, age) * (1.0 - smoothstep(CoopWalkers.CUP_MS - SIP_EASE_MS, CoopWalkers.CUP_MS, age))
+	_pose_sip()
+	var hood: bool = _wears_hood()
+	# Keep the rim ahead of the glove. Turn the cup's bent straw toward the chin.
+	var upright: Basis = (_arms[1].basis * _elbows[1].basis).inverse()
+	var grip := Vector3(-0.069, -0.046, -0.066) if hood else Vector3(-0.075, -0.088, -0.098)
+	var tilt := Basis(Vector3.RIGHT, (0.017 if hood else 0.28) * lift) * Basis(Vector3.UP, -PI if hood else -2.75)
+	_cup.transform = Transform3D(upright * tilt * 0.042, upright * grip)
+
+
+func _wears_hood() -> bool:
+	return _parts[Loadout.HEAD] == &"canyon_respirator_hood"
+
+
+## Lays the sip over the last pose of the walk. Doing it twice changes nothing.
+func _pose_sip() -> void:
+	_head.rotation = _head_pose + Vector3(0.15 * _sip_lift * _sip_hold, 0.0, 0.0)
+	# Lower the shoulder to clear even a coat sleeve under the respirator.
+	_arms[1].position = _shoulder(1) + _upper_from_ground() + Vector3(0.015, -0.09, 0.0) * _sip_hold
+	_arms[1].rotation = _arm_pose.lerp(Vector3(0.32 + 0.63 * _sip_lift, 0.0, 0.0), _sip_hold)
+	_elbows[1].rotation.x = lerpf(_elbow_pose, 0.83 + (0.30 if _wears_hood() else 0.48) * _sip_lift, _sip_hold)
 
 
 ## Turns leg `side` (0 left, 1 right) about its hip, forward for a positive angle, with the
@@ -239,6 +328,9 @@ func pose_leg(side: int, angle: float, lift_m: float) -> void:
 func pose_arm(side: int, angle: float, outward: float, bend: float = 0.0, rest: float = 1.0) -> void:
 	_elbows[side].rotation.x = ELBOW_RAD * rest + bend
 	_arms[side].rotation = Vector3(angle, 0.0, outward * (-1.0 if side == 0 else 1.0))
+	if side == 1:
+		_arm_pose = _arms[1].rotation
+		_elbow_pose = _elbows[1].rotation.x
 
 
 ## Leans, squashes and lifts everything above the hips, about the hips.
@@ -256,6 +348,7 @@ func _place_coat() -> void:
 
 
 func pose_head(turn: Vector3) -> void:
+	_head_pose = turn
 	if _head != null:
 		_head.rotation = turn
 
@@ -285,6 +378,8 @@ func pose_eyes(shut: bool) -> void:
 
 ## Shows the meter in the left hand, upright however far the hand is raised.
 func show_meter(on: bool) -> void:
+	if on and _carrier != "":
+		_stop_sipping()
 	if on and _meter == null:
 		_meter = OperatorArt.made("meter")
 		_hands[0].add_child(_meter)
@@ -318,6 +413,8 @@ func _rest() -> void:
 	for side: int in 2:
 		pose_leg(side, 0.0, 0.0)
 		pose_arm(side, 0.0, 0.0)
+	_sip_hold = 0.0
+	_pose_sip()
 
 
 ## Place the hips at the seat surface and rotate the legs forward about them.
