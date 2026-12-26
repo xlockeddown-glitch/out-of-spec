@@ -278,3 +278,159 @@ func test_overhaul_confirmation_focus_and_paid_hint() -> String:
 			return await _fits(bench))
 	root.content_scale_factor = before
 	return problem
+
+
+## Runs body(bench, bystander) with the calibrator's bench and a second one open on the same
+## instrument, as a player who only sees the farm change. The bench is not wired to the settle.
+func _two_benches(sync_after: bool, body: Callable) -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var problem: String = await BenchTest.new()._at_bench(func() -> void:
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		MinigameSettings.mark_practiced(MinigameScore.SET_THE_ZERO),
+		func(bench: CalBenchUI) -> String:
+			var bystander: CalBenchUI = BenchTest.BENCH.instantiate()
+			root.add_child(bystander)
+			bystander.open(ID)
+			bench.open(ID)
+			bench._on_calibrate_pressed()
+			if not bench._zero_game.is_playing() or not GameState.get_sensor(ID).grade_due():
+				bystander.queue_free()
+				return "The bench never offered the game."
+			# The host's answer comes first for this player and the sync after it, or the other way round.
+			if sync_after:
+				GameState.calibration_recorded.disconnect(bench._grade_changed)
+			bench._zero_game._finish(98)
+			for frame: int in 5:
+				await bench.get_tree().process_frame
+			var why: String = await body.call(bench, bystander)
+			if sync_after and not GameState.calibration_recorded.is_connected(bench._grade_changed):
+				GameState.calibration_recorded.connect(bench._grade_changed)
+			root.remove_child(bystander)
+			bystander.free()
+			return why)
+	return problem
+
+
+func _reveals(bench: CalBenchUI) -> int:
+	return bench._grade_line.text.count("Graded by") if bench._grade_line.visible else 0
+
+
+func test_the_calibrator_sees_the_reveal_once_when_the_sync_came_first() -> String:
+	return await _two_benches(false, func(bench: CalBenchUI, bystander: CalBenchUI) -> String:
+		var sensor: DriftingSensor = GameState.get_sensor(ID)
+		if sensor.grade_due() or sensor.first_grade != MinigameScore.RARE:
+			return "The grade did not settle: " + sensor.first_grade
+		# The sync (calibration_recorded) reached the bench before its own reply.
+		if _reveals(bench) != 1 or not "Once-in-a-Sol" in bench._grade_line.text \
+				or bench._unit_grade.text != "Unit grade: Once-in-a-Sol":
+			return "The calibrator lost the reveal: %s / %s" % [bench._grade_line.text, bench._unit_grade.text]
+		GameState.calibration_recorded.emit(GameState.cal_log[-1])
+		if _reveals(bench) != 1:
+			return "A later sync changed the reveal: " + bench._grade_line.text
+		return "")
+
+
+func test_a_sync_after_the_reply_neither_wipes_nor_repeats_the_reveal() -> String:
+	return await _two_benches(true, func(bench: CalBenchUI, _bystander: CalBenchUI) -> String:
+		if _reveals(bench) != 1:
+			return "The reply alone must show the reveal: " + bench._grade_line.text
+		var shown: String = bench._grade_line.text
+		GameState.calibration_recorded.connect(bench._grade_changed)
+		for times: int in 2:
+			GameState.calibration_recorded.emit(GameState.cal_log[-1])
+		GameState.calibration_recorded.disconnect(bench._grade_changed)
+		if _reveals(bench) != 1 or bench._grade_line.text != shown or not bench._showing_reveal \
+				or bench._unit_grade.text != "Unit grade: Once-in-a-Sol":
+			return "The sync wiped or repeated the reveal: %s" % bench._grade_line.text
+		return "")
+
+
+func test_a_bystander_with_the_instrument_open_sees_the_grade_and_no_reveal() -> String:
+	for sync_after: bool in [false, true]:
+		var why: String = await _two_benches(sync_after, func(_bench: CalBenchUI, bystander: CalBenchUI) -> String:
+			if sync_after:
+				GameState.calibration_recorded.emit(GameState.cal_log[-1])
+			if bystander._unit_grade.text != "Unit grade: Once-in-a-Sol" or not bystander._unit_grade.visible:
+				return "The bystander missed the settled grade: " + bystander._unit_grade.text
+			if bystander._grade_line.visible or bystander._showing_reveal or "Graded by" in bystander._grade_line.text:
+				return "The bystander got a reveal: " + bystander._grade_line.text
+			return "")
+		if why != "":
+			return why
+	return ""
+
+
+const FarmTests: GDScript = preload("res://tests/test_farm_sync.gd")
+const SyncPart: GDScript = preload("res://scripts/autoload/FarmSync.gd")
+
+
+func test_an_old_save_with_a_long_log_loads_as_standard() -> String:
+	var helper: RefCounted = FarmTests.new()
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.0
+	var gs: Node = helper._make_state()
+	var other: Node = helper._make_state()
+	gs.lab_gates_kept = gs.all_lab_gate_ids()
+	gs.buy_standard("reference_gauge")
+	MinigameScore.arm(gs, ID, 80)
+	gs.calibrate(ID)
+	var book: Dictionary = gs.farm_to_dict()
+	var first: Dictionary = book.cal_log[0]
+	# The probe's only traceable calibration is the very first record; hundreds of others follow it.
+	for count: int in 400:
+		var later: Dictionary = first.duplicate(true)
+		later.instrument_id = UNITS[count % 5]
+		later.traceable = count % 2 == 0
+		book.cal_log.append(later)
+	for unit: Dictionary in book.sensors.values():
+		for key: String in ["first_grade", "graded_by", "graded_name", "overhaul"]:
+			unit.erase(key)
+	var problem: String = other.farm_from_dict(book)
+	if other.cal_log.size() != book.cal_log.size():
+		problem += " The long log was cut to %d." % other.cal_log.size()
+	var unit: DriftingSensor = other.get_sensor(ID)
+	if unit.first_grade != MinigameScore.STANDARD_GRADE or unit.graded_name != "" or unit.graded_by != "" or unit.grade_due():
+		problem += " Old calibration: %s by '%s'." % [unit.first_grade, unit.graded_name]
+	other.free()
+	gs.free()
+	GameClock.elapsed_days = held
+	return problem
+
+
+func test_a_partial_sync_lands_the_grade_with_its_log_entry() -> String:
+	var helper: RefCounted = FarmTests.new()
+	return helper._as_guest(func(host: Node, guest: Node, bytes: PackedByteArray) -> String:
+		FarmCommands.guest = false
+		host.local_player_id = "player_1"
+		guest.local_player_id = "player_2"
+		var sensor: DriftingSensor = host.get_sensor(ID)
+		sensor.first_grade = MinigameScore.UNGRADED
+		sensor.graded_by = ""
+		sensor.graded_name = ""
+		host.get_sensor(ID).cal_due_day = 1000
+		var full: PackedByteArray = SyncPart.capture(host)
+		FarmCommands.guest = true
+		var problem: String = SyncPart.join(full, guest)
+		FarmCommands.guest = false
+		if problem != "" or not guest.get_sensor(ID).grade_due():
+			return "The guest should start ungraded. " + problem
+		var had: Dictionary = SyncPart.marks_of(SyncPart.snapshot(host))
+		var logged: int = guest.cal_log.size()
+		MinigameScore.arm(host, ID, 98)
+		var answer: Dictionary = host.calibrate_at_bench(ID, "player_1")
+		var taken: Dictionary = SyncPart.snapshot(host)
+		var again: Array[String] = []
+		var part: PackedByteArray = SyncPart.part(taken, SyncPart.marks_of(taken), had, again, host)
+		var heard: Array = []
+		guest.calibration_recorded.connect(func(record: Dictionary) -> void: heard.append(record))
+		FarmCommands.guest = true
+		problem = SyncPart.update_part(part, guest)
+		var landed: DriftingSensor = guest.get_sensor(ID)
+		if problem != "" or guest.cal_log.size() != logged + 1 or heard.size() != 1:
+			return "The part did not land: %s (%d logged, %d heard)" % [problem, guest.cal_log.size() - logged, heard.size()]
+		if landed.first_grade != answer.unit_grade or landed.first_grade == MinigameScore.STANDARD_GRADE \
+				or landed.graded_by != "player_1" or landed.graded_name != host.get_sensor(ID).graded_name or landed.grade_due():
+			return "Wrong grade from the part: %s by '%s' (%s)" % [landed.first_grade, landed.graded_by, answer.get("unit_grade")]
+		if heard[0].has("unit_grade") or var_to_str(taken.cal_log).contains("graded_name"):
+			return "Reveal data travelled in the synced log: %s" % [heard[0]]
+		return "")

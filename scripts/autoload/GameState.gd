@@ -4396,7 +4396,9 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 	var record: Dictionary = calibrate(instrument_id, performed_by, true, minutes)
 	if record.is_empty() or record.get("refused", false):
 		return record
-	# Only this answer gets the reveal. Another player's screen may sync first.
+	# Only the player whose calibration settled the grade gets the reveal, in this reply. By design
+	# every other player, even one with this instrument open at the bench, just sees the settled grade
+	# after the sync: the reveal is never put in the synced log. A sync may reach the bench first.
 	if settling and not sensor.grade_due():
 		record = record.duplicate()
 		record["unit_grade"] = sensor.first_grade
