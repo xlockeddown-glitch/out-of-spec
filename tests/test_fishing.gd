@@ -7,7 +7,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const ME: String = "player_1"
-const AREAS: Array[String] = ["aquifer_crawl", "ice_crawl", "lava_crawl", "mine_crawl"]
+const AREAS: Array[String] = ["aquifer_crawl", "ice_crawl", "lava_crawl", "mine_crawl", "valles_crawl", "polar_crawl", "olympus_crawl"]
 
 
 func _state() -> GameStateScript:

@@ -33,10 +33,14 @@ const MOST_COUNT: float = 1.0e9
 const MILESTONES: Dictionary = { "fish_log_half": 20, "fish_log_most": 30 }
 
 ## Where each crawl's pool is: area id -> [spot id, floor cell]. WalkArea reads this.
+const DEEP_SPOTS: Array[String] = ["seep_pool", "drill_well", "vent_pool"]
 const AREA_SPOT_CELLS: Dictionary = {
 	"aquifer_crawl": ["aquifer_pool", Vector2i(4, 3)],
 	"ice_crawl": ["ice_hole", Vector2i(4, 5)],
 	"lava_crawl": ["lava_pool", Vector2i(4, 7)],
+	"valles_crawl": ["seep_pool", Vector2i(11, 7)],
+	"polar_crawl": ["drill_well", Vector2i(20, 6)],
+	"olympus_crawl": ["vent_pool", Vector2i(24, 8)],
 	"mine_crawl": ["cave_pool", Vector2i(3, 5)],
 }
 
