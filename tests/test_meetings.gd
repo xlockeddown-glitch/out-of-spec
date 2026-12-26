@@ -577,8 +577,8 @@ func _circled(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 	var swept := 0.0
 	for step: int in 3000:
 		GameClock.elapsed_days += 0.05 / 1440.0
-		# In to 5.7 m, parked, round at 6 m/s, then straight off.
-		var gap := maxf(5.7, 12.0 - step * 0.1) + maxf(0, step - 1700) * 0.1
+		# In to 5.7 m, parked, round at 6 m/s, then slowly off.
+		var gap := maxf(5.7, 12.0 - step * 0.1) + maxf(0, step - 1700) * 0.005
 		var lap := clampf(step - 400, 0, 933) / 933.0 * TAU * 2.5
 		var place := home + Vector2.from_angle(lap) * gap
 		farm._rover.global_transform = Transform3D(Basis(Vector3.UP, -lap), ForageView._ground(place) + Vector3.UP * 0.4)
@@ -589,7 +589,7 @@ func _circled(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 				var moved := at.distance_to(before[i])
 				if moved > 0.3:
 					problem = "%d moved %.2f m in one frame at step %d of the car's loop." % [i, moved, step]
-				if i == 0 and step >= 1700 and step < 1800:
+				if i == 0 and step >= 1700 and step < 2200:
 					swept += moved
 				before[i] = at
 			else:
@@ -600,7 +600,8 @@ func _circled(farm: Node, view: MeetingsView, m: Dictionary) -> String:
 				problem = "%d hangs %.2f m up beside a parked car." % [i, high]
 		if problem != "":
 			break
-	if problem == "" and swept > 10:
+	# Three quarters of a lap at 3 m is 14 m. The car went round two and a half times.
+	if problem == "" and swept > 15:
 		problem = "Swept %.1f m round its home as the car left." % swept
 	if problem == "" and Meetings.KINDS[m.kind].radius > 0:
 		# A guest's clock may step back a little while the group is still catching up.
