@@ -262,11 +262,14 @@ func _walk(air: WhiteAir) -> String:
 
 func _lost(air: WhiteAir) -> String:
 	var start: Vector3 = scene.walker.position
-	var earlier: Dictionary = Offers.new()._saved(GameState)
+	var earlier: Dictionary
 	# Pace the open strip without taking a new zero. The long count and the bearing both drift.
 	for tick: int in 1600:
 		scene.walker.walk(Vector3.BACK if tick % 600 < 300 else Vector3.FORWARD, 1.0 / 60)
 		air._process(1.0 / 60)
+		if tick == 150:
+			scene._process(0)
+			earlier = Offers.new()._saved(GameState)
 		if air.meters >= 90:
 			break
 	if air.counted != 93 or Vector2(air.counted - 90, Q.errors(90).y).length() <= Q.LANTERN_M:

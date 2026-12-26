@@ -104,11 +104,36 @@ func test_free_refusals() -> String:
 		for task: Array in TASKS.slice(0, 3):
 			if not _do(farm, guest, task):
 				return "Could not plan."
+		_stand(guest, ROAD[1])
+		net._host_walkers().in_area[net._id(guest)].pose[0] = NAN
+		if not _refused(farm, guest, &"side_answer", 1.0):
+			return "Found a light with an invalid pose."
 		_stand(guest, MISS)
 		for bad: float in [-1000001.0, 1000001.0, 1.5, 2.0, 0.0]:
 			if not _refused(farm, guest, &"side_answer", bad):
 				return "Charged for %s." % bad
 		return "")
+
+func test_two_answers_to_the_card() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		_offer(farm)
+		for task: Array in TASKS.slice(0, 2):
+			if not _do(farm, guest, task):
+				return "Could not open the question."
+		_stand(net._host_end, ROAD[0])
+		if not _refused(farm, guest, &"side_answer", 3.0):
+			return "Accepted a guess outside the card."
+		var now: float = GameClock.elapsed_days
+		FarmCommands.guest = true
+		var queued: Array = net._send(guest, &"side_answer", [ID, 4.3])
+		FarmCommands.guest = false
+		var first: Array = net._send(net._host_end, &"side_answer", [ID, 2.0])
+		if not net._both(func() -> bool: return not queued.is_empty() and not first.is_empty()):
+			return "Missing card reply."
+		var row: Dictionary = farm.side_state[ID]
+		if first[0].ok or queued[0].ok or queued[0].line != SupperQuest.line("together") or row.stage != "packed" or row.value != 2.0:
+			return "A second player replaced the paid hint."
+		return "" if absf(GameClock.elapsed_days - now - SideCase.WRONG_DAYS) < 1e-9 else "Wrong card charge.")
 
 func test_two_misses_and_a_find_in_either_order() -> String:
 	for pair: Array in [[MISS, MISS], [MISS, ROAD[1]], [ROAD[1], MISS]]:
