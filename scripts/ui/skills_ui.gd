@@ -529,7 +529,7 @@ func _refresh_paths() -> void:
 	for id: String in _steps:
 		var step: Array = SkillPaths.book().steps[id]
 		var cost: int = SkillPaths.cost(id)
-		_steps[id].text = "%d point%s   ·   %s\n%d %% %s" % [cost, "" if cost == 1 else "s",
+		_steps[id].text = "%d point%s\n%s\n%d %% %s" % [cost, "" if cost == 1 else "s",
 			"Held" if id in held else "Not held", absi(int(step[0])), str(step[1]).to_lower()]
 	_refresh_action()
 
