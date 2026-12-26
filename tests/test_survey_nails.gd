@@ -92,6 +92,9 @@ func test_guest_retry_late_join_and_forgetting() -> String:
 			return "Different guest sites."
 		_walk(HOST, sites[0])
 		_host_end.commands.walkers.finders[HOST] = true
+		_host_end.tell_walkers({HOST: _host_end.commands.walkers.out[HOST] + [CoopWalkers.FINDER]})
+		if not _both(func() -> bool: return copy._walkers().finders.has(HOST) and copy._walkers().is_out_on_farm(HOST)):
+			return "The host's finder vanished on the guest."
 		_walk(who, sites[0] + Vector2.RIGHT * 2.21)
 		for expected: String in ["Stand over the nail.", "", SurveyNails.ALREADY]:
 			for link: Dictionary in _host_end._links.values():
@@ -217,6 +220,12 @@ func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
 				var at := Vector2(body.position.x + box.size.x * x / 2, body.position.z + box.size.z * z / 2)
 				if DrawnPaths.on_drawn_path(at) or BiomeData.on_road(at) or GameState.forage_covered(at) or Terrain.height(at, GameState.dug) != 0:
 					return "Bad foot at %s." % at
+				for sign_data: Dictionary in ExitSignposts.signs():
+					if at.distance_to(DrawnPosts.exit_sign(sign_data)) < ExitSignposts.FOOTPRINT_HALF_M:
+						return "The survey covers an exit sign."
+				for spot: Vector4 in BiomeData.spots(GameState.world_seed):
+					if absf(at.x - spot.x) < spot.z and absf(at.y - spot.y) < spot.w:
+						return "Overlap at %s." % at
 				if GameState.dig_problem(Terrain.cell_at(at)) != SurveyNails.KEEP:
 					return "Can undermine the post or board."
 	await world._stand(SurveyNails.POST + Vector2.DOWN * 1.6)
@@ -288,7 +297,7 @@ func _field(world: World, farm: Node, view: SurveyNailsView) -> String:
 func test_triangle_and_surface_budget() -> String:
 	var meshes: Array[Mesh] = []
 	var art: GDScript = preload("res://scripts/world/survey_nails_art.gd")
-	for draw: Callable in [art.post, art.board, art.thread.bind(5), art.lamps.bind(5), art.nail, art.nail, art.nail, art.finder, art.finder, art.finder, art.finder, MeetingsView._puff]:
+	for draw: Callable in [art.post, art.board, art.thread.bind(5), art.lamps.bind(5), art.nail, art.nail, art.nail, art.finder, art.finder, art.finder, art.finder, art.dust]:
 		var kit := RoundKit.new()
 		draw.call(kit)
 		meshes.append(kit.mesh())

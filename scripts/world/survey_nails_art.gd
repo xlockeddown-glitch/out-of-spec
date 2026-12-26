@@ -32,6 +32,12 @@ static func lamps(kit: RoundKit, level: int) -> void:
 		kit.ball(Vector3.ONE * (0.27 if i < level else 0.16), CREAM if i < level else INK, at, Vector3.ZERO, 5, RoundKit.GLOW)
 
 
+static func dust(kit: RoundKit) -> void:
+	for i: int in 5:
+		var at := Vector3(0.32, 0.16, 0).rotated(Vector3.UP, TAU * i / 5)
+		kit.ball(Vector3(0.49, 0.37, 0.46), Color("#e5a271"), at, Vector3.ZERO, 5)
+
+
 static func nail(kit: RoundKit) -> void:
 	kit.lathe([Vector2.ZERO, Vector2(0.1, 0.57), Vector2(0.32, 0.6), Vector2(0.3, 0.72),
 		Vector2(0.21, 0.84), Vector2(0, 0.87)], [WOOD, INK, BRASS, BRASS, CREAM], Vector3.ZERO, Vector3.ZERO, 9, RoundKit.GLOW)

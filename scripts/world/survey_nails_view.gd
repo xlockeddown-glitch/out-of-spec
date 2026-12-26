@@ -207,8 +207,12 @@ func _finish(answer: String) -> void:
 	elif paid:
 		var n := SurveyNails.number(GameState.world_seed, pending[2])
 		message.emit("Nail %d. %s" % [n, SurveyNails.NOTES[n - 1]])
-		if slot < sites.size():
-			MeetingsView.puff(self, ForageView._ground(sites[slot]))
+		if slot < sites.size() and not GameSettings.reduced_effects():
+			var cloud := RoundKit.node(self, "Dust", "nail_dust", Art.dust, ForageView._ground(sites[slot]))
+			var puff := cloud.create_tween()
+			puff.tween_property(cloud, "position:y", 0.45, 0.42).as_relative()
+			puff.parallel().tween_property(cloud, "scale", Vector3.ONE * 0.02, 0.32).set_delay(0.1)
+			puff.tween_callback(cloud.queue_free)
 		if pending[3] == 2:
 			message.emit(SurveyNails.DONE)
 	elif answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:

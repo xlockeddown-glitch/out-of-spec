@@ -409,6 +409,8 @@ static func _yard_solids(world_seed: int) -> Array[Rect2]:
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	out.append_array(FarmYard.landmark_footprints().values())
+	out.append(_box_rect(SurveyNails.POST, Vector2(0.31, 0.31)))
+	out.append(_box_rect(SurveyNails.BOARD, Vector2(1.8, 0.34)))
 	out.append(RiverPumpSite.STATION)  # slice 389
 	out.append_array(BuyingMeter.solid_rects())  # slice 407
 	for sign_data: Dictionary in ExitSignposts.signs():
