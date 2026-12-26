@@ -142,6 +142,14 @@ static func connected() -> Array[int]:
 	return all
 
 
+## Seed a newly opened panel even when a stick is partway back to rest.
+static func leaning(axis: JoyAxis, direction: int, rest: float) -> bool:
+	for device: int in connected():
+		if direction * Input.get_joy_axis(device, axis) >= rest:
+			return true
+	return false
+
+
 static func is_key_down(key: Key) -> bool:
 	return _hears_keys() and Input.is_key_pressed(key)
 

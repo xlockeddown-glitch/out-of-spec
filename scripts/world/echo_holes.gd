@@ -52,7 +52,7 @@ static func answer(world: int, index: int) -> String:
 		var swap: String = order[j]
 		order[j] = order[i]
 		order[i] = swap
-	return order[index % 15]
+	return order[posmod(index, ANSWERS.size())]
 
 static func site() -> Vector3:
 	return WalkArea.get_area(LavaCrawl.ID).cell_to_world(CELL)
@@ -62,7 +62,7 @@ static func near(at: Vector3, slack: float = 0.0) -> bool:
 	return gap.is_finite() and gap.z >= -1 and gap.length() <= WalkArea.REACH_M + slack
 
 static func valid(rows: Variant, total: Variant, guests: Array) -> bool:
-	if not total is int or total < 0 or total > LIMIT or not rows is Dictionary or rows.size() > GameState.MAX_KNOWN_GUESTS + 1:
+	if not total is int or total < 0 or total > LIMIT or not rows is Dictionary or rows.is_typed() or rows.size() > GameState.MAX_KNOWN_GUESTS + 1:
 		return false
 	var left: int = total
 	for who: Variant in rows:

@@ -14,6 +14,7 @@ const CLOSE := 5
 
 # A reply belongs to the press, even if the player has left the room.
 class Chart:
+	signal answered
 	var day := GameClock.get_day_index()
 	var world := GameState.world_seed
 	var who := GameState.local_player_id
@@ -59,6 +60,7 @@ class Chart:
 			note = "Still waiting. Send again?" if reply == FarmCommands.WAITING_TEXT else "No word yet. Send again?"
 		else:
 			note = "That chart wasn't saved. " + reply
+		answered.emit()
 
 static var last: Chart
 var chart: Chart
@@ -70,6 +72,7 @@ var held: Dictionary[StringName, bool] = {}
 var elapsed: float = -1
 var landed: int
 var origin: Vector3
+var swing: float
 
 func _init(crawl: WalkAreaScene) -> void:
 	scene = crawl
@@ -86,6 +89,7 @@ func _ready() -> void:
 	if last == null or last.day != GameClock.get_day_index() or last.world != GameState.world_seed or last.who != GameState.local_player_id:
 		last = Chart.new()
 	chart = last
+	chart.answered.connect(queue_redraw)
 	if not GameState.farm_loaded.is_connected(forget):
 		GameState.farm_loaded.connect(forget)
 	CoopSession.lost.connect(queue_free)
@@ -94,11 +98,9 @@ func _ready() -> void:
 	voice.stream = hoo()
 	for action: StringName in ACTIONS:
 		held[action] = Input.is_action_pressed(action)
-	for device: int in Pads.connected():
-		for axis: int in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
-			var value := Input.get_joy_axis(device, axis)
-			if absf(value) > DialUI.STICK_REST:
-				held[ACTIONS[(2 if axis == JOY_AXIS_LEFT_X else 0) + int(value > 0)]] = true
+	for i: int in 4:
+		var axis: JoyAxis = JOY_AXIS_LEFT_Y if i < 2 else JOY_AXIS_LEFT_X
+		held[ACTIONS[i]] = held[ACTIONS[i]] or Pads.leaning(axis, 1 if i % 2 else -1, DialUI.STICK_REST)
 	if chart.retry or chart.busy or chart.saved:
 		landed = chart.hole.strip.size()
 
@@ -114,6 +116,9 @@ func _process(delta: float) -> void:
 		queue_free()
 	elif _gone():
 		queue_free()
+	elif swing > 0:
+		swing = maxf(0, swing - delta * 3)
+		queue_redraw()
 	elif elapsed >= 0:
 		elapsed += delta
 		if landed < chart.hole.strip.size():
@@ -121,10 +126,8 @@ func _process(delta: float) -> void:
 			if elapsed >= STEP * ledge.x:
 				_play(-12 if ledge.y else -22)
 				landed += 1
-		elif not voice.playing:
+		elif elapsed >= STEP * chart.hole.strip[-1].x + voice.stream.get_length():
 			elapsed = -1
-		queue_redraw()
-	elif chart.busy or chart.saved or chart.retry:
 		queue_redraw()
 
 func _exit_tree() -> void:
@@ -156,7 +159,7 @@ func pick(index: int) -> void:
 	if index == CLOSE:
 		queue_free()
 		return
-	if chart.busy:
+	if chart.busy or swing > 0:
 		return
 	queue_redraw()
 	if index == SHOUT:
@@ -165,6 +168,7 @@ func pick(index: int) -> void:
 			chart.send()
 		elif chart.saved and chart.mask != 7:
 			chart.advance()
+			swing = 0 if GameSettings.reduced_effects() else 1
 			crossed.clear()
 			landed = 0
 			elapsed = -1
@@ -243,6 +247,14 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.77))
 	draw_set_transform(size / 2 - HALF * _zoom(), 0, Vector2.ONE * _zoom())
 	_pill(Rect2(Vector2.ZERO, HALF * 2), INK)
+	# Swing the same funnel between the three mouths.
+	for i: int in 3:
+		draw_circle(Vector2(60 + i * 50, 41), 19, ROCK)
+		draw_circle(Vector2(60 + i * 50, 41), 14, INK)
+	var tip := Vector2(60 + 50 * (chart.which - smoothstep(0, 1, swing)), 41 - 16 * sin(PI * swing))
+	draw_line(tip, tip + Vector2(14, 0), GOLD, 8)
+	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(31, -16), tip + Vector2(31, 16)]), EchoWall.TIN)
+	draw_line(tip + Vector2(31, -16), tip + Vector2(31, 16), GOLD, 6)
 	_text(480, 39, "Shout into the hole    %d of 3" % (chart.which + 1), 33, GOLD)
 	_text(480, 85, "Near ledges answer early. Wide ledges make big rings.")
 	draw_line(Vector2(89, 154), Vector2(871, 154), ROCK, 6)
@@ -276,5 +288,5 @@ func _draw() -> void:
 	for i: int in [SHOUT, CLOSE]:
 		_pill(_box(i), MILK)
 		_text(_box(i).get_center().x, 634, label if i == SHOUT else "Close", 25, INK)
-	var odd: String = "   " + EchoHoles.answer(chart.world, chart.total - 1) if chart.saved else ""
-	_text(480, 568, chart.note + odd, 23, GOLD)
+	var odd: String = "   " + EchoHoles.answer(chart.world, chart.total - 1) if chart.saved and elapsed < 0 else ""
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(30, 569), chart.note + odd, HORIZONTAL_ALIGNMENT_CENTER, 900, 22, 2, GOLD)

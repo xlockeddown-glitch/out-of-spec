@@ -18,10 +18,10 @@ func _ready() -> void:
 		label.font_size = 54
 		label.outline_size = 12
 		label.modulate = LIP
-	sign.position = Vector3(-0.2, 1.97, 0)
+	sign.position = Vector3(-0.42, 2.13, 0)
 	sign.text = "SHOUT HERE"
 	sign.pixel_size = 0.0068
-	names.position = Vector3(1.83, 2.1, 0.02)
+	names.position = Vector3(2.62, 3.32, -0.42)
 	GameState.echo_changed.connect(refresh)
 	GameState.loadouts_changed.connect(refresh)
 	refresh()
@@ -35,7 +35,7 @@ func refresh() -> void:
 		var ids: Array = rows.keys()
 		ids.sort_custom(func(a: String, b: String) -> bool: return rows[a].total > rows[b].total)
 		names.text = "MOST CHARTED"
-		names.pixel_size = 0.0058
+		names.pixel_size = 0.0052
 		for who: String in ids.slice(0, 3):
 			var line := CoopUI.player_name(who)
 			names.text += "\n" + line

@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal delivered(reply: String)
+
 const State := preload("res://scripts/autoload/GameState.gd")
 const ME := GameState.HOST_PLAYER_ID
 
@@ -12,11 +14,13 @@ func test_entrance_without_a_key() -> String:
 	var busy: Array = [area.spawn_cell, area.hatch_cell] + Meetings.CAVES.lava_goat.cells
 	for target: Array in area.targets():
 		busy.append(target[2])
-	for thing: Dictionary in area.nodes + area.doors + area.pieces + area.caches + area.fishing_spots + SideRooms.doors_of(area.id):
+	for thing: Dictionary in area.nodes + area.doors + area.pieces + area.caches + area.fishing_spots + area.scenery + area.ladders + area.refills:
 		busy.append(thing.cell)
 		busy.append(thing.get("pad", thing.cell))
+	for door: Dictionary in SideRooms.doors_of(area.id, true):
+		busy.append(SideRooms.end_in(door, area.id).cell)
 	for other: Vector2i in busy:
-		if EchoHoles.near(area.cell_to_world(other)):
+		if area.cell_to_world(other).distance_to(EchoHoles.site()) <= WalkArea.REACH_M:
 			return "Shares a stop with %s" % other
 	return ""
 
@@ -29,6 +33,7 @@ func test_four_readable_drawings_for_two_hundred_days() -> String:
 				return "Different days for two players."
 			if hole.drawings.size() != 4 or hole.drawings[hole.right] != hole.strip:
 				return "Missing drawing."
+			var seen: Array[Array] = []
 			for i: int in 4:
 				var steps: Array[int] = []
 				for ledge: Vector2i in hole.drawings[i]:
@@ -36,23 +41,21 @@ func test_four_readable_drawings_for_two_hundred_days() -> String:
 						return "Echo hidden on strip."
 					steps.resize(ledge.x)
 					steps[ledge.x - 1] = 1 + ledge.y
-				for j: int in i:
-					var same: bool = true
-					for other: Vector2i in hole.drawings[j]:
-						if other.x > steps.size() or steps[other.x - 1] != 1 + other.y:
-							same = false
-					if same:
-						return "Indistinguishable drawings on day %d." % day
+				if steps in seen:
+					return "Indistinguishable drawings on day %d." % day
+				seen.append(steps)
 				var expected: String = ""
 				for k: int in hole.strip.size():
 					var a: Vector2i = hole.drawings[i][k]
 					var b: Vector2i = hole.strip[k]
 					if a != b:
-						expected = ["sooner", "later", "louder", "softer"][0 if a.x < b.x else (1 if a.x > b.x else (2 if a.y > b.y else 3))]
+						expected = "louder" if a.y > b.y else "softer"
+						if a.x != b.x:
+							expected = "sooner" if a.x < b.x else "later"
 						if ["first", "second", "third", "fourth"][k] not in hole.clue(i):
 							return "Wrong ledge in clue."
 						break
-				if (expected == "") != (i == hole.right) or not hole.clue(i).ends_with(expected + "." if expected else ""):
+				if (expected == "") != (i == hole.right) or (hole.clue(i) == "") != (i == hole.right) or (expected != "" and expected not in hole.clue(i)):
 					return "Wrong clue."
 	return ""
 
@@ -131,10 +134,28 @@ func test_three_holes_a_day_and_clock_rollback() -> String:
 			f.player_places[ME] = [LavaHub.ZONE, 0]
 		return "")
 
+func test_pay_below_two_stones() -> String:
+	return _host(func(f: State, _commands: Node, day: int) -> String:
+		f.player_places[ME] = [ZonePresence.FARM, 0]
+		f.walkers_node.in_area.clear()
+		var stones: Array = Forage.current(f.world_seed).finds.filter(func(item: Dictionary) -> bool: return item.kind == "stone")
+		if stones.size() < 2:
+			return "Missing forage comparison."
+		for stone: Dictionary in stones.slice(0, 2):
+			f.walkers_node.stand(ME, Vector3(stone.at.x, 0, stone.at.y))
+			if f.take_forage(stone.id, day, ME) != "":
+				return "Could not pick up a stone."
+		var seconds: float = stones[0].at.distance_to(stones[1].at) / Walker.SPEED_MPS
+		print("Two wind-polished stones, %.1f s apart at walking speed." % seconds)
+		return "" if seconds < 600 and f.skill_xp("scavenging") == 8 else "Wrong forage comparison.")
+
 func test_optional_and_bad_books() -> String:
 	return _host(func(f: State, _commands: Node, day: int) -> String:
 		f.echo_total = 1
 		f.echo_charts[ME] = {"total": 1, "mask": 2, "day": day, "full": 0}
+		var foot: Array = Notebook._sections(Notebook.COLONY, f, ME).filter(func(page: Dictionary) -> bool: return page.title == "ON FOOT")
+		if foot.size() != 1 or foot[0].rows[1].text != "1 hole charted, 1 of 15 answers, 0 days with all three":
+			return "Missing notebook count."
 		var book := f.farm_to_dict()
 		for key: String in ["day", "mask", "full", "total", "echo_total", "echo_charts"]:
 			for bad: Variant in [-1, NAN, 0.1, null, "1", 1000000001, [], {"oops": 1}]:
@@ -167,7 +188,7 @@ func test_chalk_and_camera() -> String:
 			GameState.echo_total = total
 			GameState.echo_changed.emit()
 			var triangles: int = wall.mesh.get_faces().size() / 3
-			if triangles > 3480 or wall.mesh.get_surface_count() > 2 or wall.names.visible != (total == 40):
+			if triangles + 4 * (10 + wall.names.text.length()) > 3500 or wall.mesh.get_surface_count() > 2 or wall.names.visible != (total == 40):
 				errors.append("Wall over budget or names too soon.")
 			if (total == n and triangles <= last) or (total != n and n > 1 and triangles != last):
 				errors.append("Wrong chalk at %d." % total)
@@ -234,8 +255,14 @@ func test_silent_shout_and_pending_chart() -> String:
 				for value: float in [0.9, 0, -0.9, -0.9]:
 					stick.axis_value = value
 					page._input(stick)
-				if page.cursor != 3:
+				if page.cursor != 3 or not CoopSession.lost.is_connected(page.queue_free):
 					errors.append("A held stick moved twice.")
+				var scale := scene.get_tree().root.content_scale_factor
+				scene.get_tree().root.content_scale_factor = GameSettings.TEXT_SIZES.back()
+				await scene.get_tree().process_frame
+				if page.size.x < 960 or page.size.y < 690:
+					errors.append("Text clipped.")
+				scene.get_tree().root.content_scale_factor = scale
 				var click := InputEventMouseButton.new()
 				click.position = page.size / 2 + (page._box(4).get_center() - page.HALF) * page._zoom()
 				click.pressed = true
@@ -246,7 +273,6 @@ func test_silent_shout_and_pending_chart() -> String:
 					var n: int = chart.hole.strip.filter(func(p: Vector2i) -> bool: return p.x <= i + 1).size()
 					if page.landed != n or (n > 0 and page.voice.volume_db != (-12 if chart.hole.strip[n - 1].y else -22)):
 						errors.append("Wrong ring time or volume.")
-				page.voice.stop()
 				page._process(1)
 				FarmCommands.guest = true
 				page.pick(chart.hole.right ^ 1)
@@ -277,12 +303,25 @@ func test_silent_shout_and_pending_chart() -> String:
 				menu.add_to_group(QuestsUI.MODAL_GROUP)
 			"rescue": GameState.player_places[ME] = [ZonePresence.FARM, 0]
 			"pending", "day":
-				chart.busy = stop == "pending"
+				if stop == "pending":
+					FarmCommands.guest = true
+					FarmCommands.remote = func(_action: StringName, _args: Array) -> String: return await delivered
+					page.pick(4)
+					for step: int in 5:
+						page._process(1)
+					page.pick(chart.hole.right)
+					if not chart.busy:
+						errors.append("No chart in flight.")
 				GameClock.elapsed_days = ceilf(time)
 		page._process(0)
 		if not page.is_queued_for_deletion() or (stop == "pending" and "may have saved" not in scene._hint.text):
 			errors.append("Missed " + stop)
 		page.free()
+		if stop == "pending":
+			delivered.emit("New day.")
+			FarmCommands.guest = false
+			if chart.busy or "wasn't saved" not in chart.note:
+				errors.append("Closing discarded the reply.")
 		menu.free()
 		scene._leaving = false
 		GameClock.elapsed_days = time
