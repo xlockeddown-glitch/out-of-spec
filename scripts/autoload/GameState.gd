@@ -26,6 +26,7 @@ signal slab_changed
 signal stray_cases_changed
 signal false_weights_changed
 signal forage_changed
+signal bottles_changed
 signal skipping_changed
 signal crockery_changed
 signal meetings_changed
@@ -595,6 +596,8 @@ var kite_best: Dictionary = {}
 var kite_air: Dictionary = {}
 var forage_taken: Dictionary = {}
 const Skipping: GDScript = preload("res://scripts/world/skipping_stones.gd")
+const Bottles: GDScript = preload("res://scripts/world/river_bottles.gd")
+var bottle_post: Dictionary = {}
 var skip_day: Dictionary = {}
 var skip_records: Dictionary = {}
 var crockery: Dictionary = {}
@@ -1986,7 +1989,7 @@ const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "k
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "skip_day", "skip_records",
+	"fish_market", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
@@ -2493,6 +2496,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	if not Bottles.valid(data.get("bottle_post", {})):
+		return "Invalid bottle_post."
 	if not Skipping.valid_day(data.get("skip_day", {})) or not Skipping.valid_records(data.get("skip_records", {})):
 		return "Invalid skip_day or skip_records."
 	if not Kites.valid(data.get("kite_books", {}), data.get("kite_best", {})):
@@ -5438,6 +5443,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if false_weights.get("rows", {}).erase(player_id):
 				false_weights_changed.emit()
 			dial_days.erase(player_id)
+			if bottle_post.get("readers", {}).erase(player_id):
+				bottles_changed.emit()
 			skip_records.get("best", {}).erase(player_id)
 			Skipping.drop_pocketed(self, player_id)
 			if not crockery.is_empty():
@@ -19052,6 +19059,10 @@ func forage_night() -> bool:
 func forage_covered(at: Vector2) -> bool:
 	var cell := Terrain.cell_at(at)
 	return cell in stone_pieces or Vector3i(cell.x, 0, cell.y) in plantings or Structures.covers_cell(cell, structures)
+
+
+func read_bottle(day: int, slot: int, bay: int, player_id: String = "") -> String:
+	return Bottles.claim(self, _player(player_id), day, slot, bay)
 
 
 func take_flat_stone(slot: int, day: int, player_id: String = "") -> String:
