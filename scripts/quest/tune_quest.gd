@@ -123,6 +123,8 @@ static func card(row: Dictionary, farm: Node = GameState) -> Dictionary:
 		page.action = &"side_step"
 		page.choices = {"play": line("play")}
 		return page
+	if bit > 0 or heard(row):
+		page.again = line("again")
 	if bit == 1 and not heard(row):
 		lines.append(line("radio"))
 		lines.append(line("sharp"))
