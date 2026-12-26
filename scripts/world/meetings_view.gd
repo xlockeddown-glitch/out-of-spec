@@ -1,6 +1,7 @@
 class_name MeetingsView
 extends Node3D
 
+const STONE_HEIGHT := 0.35
 const Models: GDScript = preload("res://scripts/world/meeting_models.gd")
 
 var farm: Node
@@ -73,7 +74,19 @@ func _layout() -> void:
 
 
 static func _rock(kit: RoundKit, kind: String) -> void:
-	kit.can(1.0, 0.82, 0.35, Color("#da9361") if kind == "far_hen" else Color("#90829c"))
+	var tint := Color("#da9361") if kind == "far_hen" else Color("#90829c")
+	# Leave a level crown wide enough for the hooves in any direction.
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(1, -0.15), Vector2(1.04, 0.06), Vector2(0.96, 0.17),
+			Vector2(0.82, 0.29), Vector2(0.62, STONE_HEIGHT), Vector2(0, STONE_HEIGHT)]:
+		var row := PackedVector3Array()
+		for i: int in 14:
+			var angle := i * TAU / 14
+			var reach := step.x * (1 + 0.075 * sin(angle * 3) + 0.055 * cos(angle * 5))
+			row.append(Vector3(cos(angle) * reach, step.y, sin(angle) * reach * 0.91))
+		rows.append(row)
+	var base := tint.darkened(0.19)
+	kit.skin(rows, [base, base, tint, tint, tint])
 
 
 func _cover() -> void:
@@ -226,7 +239,7 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 			facing = (Meetings.at_time(m, time + 0.1) - at).normalized()
 		elif m.has("stone"):
 			facing = facing.rotated(0.9 * smoothstep(0.5, 0.95, sin(time * 0.5)))
-			lift = 0.35 * m.shown * (1 - smoothstep(0.65, 0.9, aside))
+			lift = STONE_HEIGHT * m.shown * (1 - smoothstep(0.65, 0.9, aside))
 		if aside > 0:
 			# Swing a whole line together. Straight interpolation can cross the followers.
 			var middle := (count - 1) * 0.5
@@ -259,7 +272,7 @@ func _pose(m: Dictionary, foot: Vector2, cars: Array[RoverController]) -> void:
 		var chick: bool = m.kind == "chicks" and i > 0
 		var radius: float = 7.4 if chick else m.patch_radius
 		if m.has("stone") and home.distance_to(at) < 0.65 * m.shown:
-			ground.y += 0.35 * m.shown
+			ground.y += STONE_HEIGHT * m.shown
 		ground.y += CuteLook.BLOB_LIFT_M
 		_patch_poses.append(Transform3D(slope.scaled_local(Vector3.ONE * radius * size), ground))
 		if chick:
