@@ -1,6 +1,7 @@
 class_name NumberNoughtRoom
 extends Node3D
 
+const D := preload("res://scripts/quest/dipstick_quest.gd")
 const N := preload("res://scripts/world/number_nought.gd")
 const P := preload("res://scripts/quest/patch_quests.gd")
 const Art := preload("res://scripts/world/maybe_yard_props.gd")
@@ -8,6 +9,9 @@ const Fittings := preload("res://scripts/world/cellar_fittings.gd")
 const GOLD := Color("#ffbd36")
 const JAM := Color("#ff640e")
 static var _scenery: PackedScene
+var _where: String
+var _night: bool
+var _marks: int = -1
 
 static func build(scene: WalkAreaScene) -> void:
 	var room := NumberNoughtRoom.new()
@@ -24,6 +28,30 @@ static func build(scene: WalkAreaScene) -> void:
 	var tape := Art.box(room, room.get_node("Scenery/Mark").position + Vector3(span / 2, 0.06, 0), Vector3(span, 0.025, 0.11), Art.CREAM)
 	GameState.side_changed.connect(room._show_tape.bind(tape))
 	room._show_tape(tape)
+	GameState.side_changed.connect(room.refresh)
+	GameState.farm_loaded.connect(room.refresh)
+	GameClock.time_advanced.connect(room._clock)
+	GameClock.guest_time_shown.connect(room._clock)
+	room.refresh()
+
+func _clock(_days: float = 0.0) -> void:
+	if _night != GameState.forage_night(): refresh()
+
+func refresh(farm: Node = GameState) -> void:
+	_night = farm.forage_night()
+	var where: String = D.location(farm)
+	if where != _where:
+		_where = where
+		if has_node("Visitor"): get_node("Visitor").free()
+		if where in ["tank", "jar"]:
+			DipstickProps.visitor(Art._group(self, "Visitor", get_node("Scenery/Tank").position), where)
+	var count: int = D.marks(farm.side_state[D.ID]) if where == "tank" else -1
+	if _marks == count: return
+	_marks = count
+	if has_node("Rule"): get_node("Rule").free()
+	if count >= 0:
+		RoundKit.node(self, "Rule", "wax_rule_%d" % count, DipstickProps.rule.bind(count),
+			get_node("Scenery/Tank").position + Vector3(-1.05, 0, 0.55))
 
 func _show_tape(tape: MeshInstance3D) -> void:
 	tape.visible = (GameState.side_state[P.ID].found & 48) == 48

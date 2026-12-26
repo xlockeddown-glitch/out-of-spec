@@ -1442,13 +1442,23 @@ func _use_hill(job: String) -> void:
 
 
 func _patch_target() -> Dictionary:
-	var spot: Dictionary = PatchQuests.wanted(GameState, GameState.local_player_id)
+	var who: String = GameState.local_player_id
+	var spot: Dictionary = DipstickQuest.wanted(GameState, who, PatchQuests.wanted(GameState, who))
 	if spot.is_empty(): return {}
 	return {"at": ClaimPatch.ground(spot.at) + Vector3.UP, "verb": spot.verb, "action": &"interact", "patch": spot.job}
 
 
 func _use_patch(job: String) -> void:
 	if _moving or _patch_pending or QuestsUI.other_panel_open(get_tree()): return
+	if job == "edda":
+		if GameState.side_state[DipstickQuest.ID].stage == "given":
+			_hud.push_log(DipstickQuest.line("seat"))
+		else:
+			_patch_pending = true
+			var said: Variant = await FarmCommands.request(&"side_step", [DipstickQuest.ID, "talk"])
+			_patch_pending = false
+			if is_inside_tree() and not _moving: _hud.push_log(WellUI.said_by(said))
+		return
 	var row: Dictionary = GameState.side_state[PatchQuests.ID]
 	if job in ["look", "sign"]:
 		_hud.push_log(PatchQuests.sign(row) if job == "sign" else PatchQuests.line("shut"))

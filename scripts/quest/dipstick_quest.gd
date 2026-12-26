@@ -109,3 +109,18 @@ func judge(farm: Node, _row: Dictionary, value: float) -> Dictionary:
 	if value >= POUR_L * 1.9 and value <= POUR_L * 2:
 		return {"right": true, "stage": "known", "line": line("known") + "\n" + line("half")}
 	return {"right": false, "line": "", "hint": hint(value), "hint_bit": HINT}
+
+static func location(farm: Node) -> String:
+	var stage: String = farm.side_state[ID].stage
+	if stage != "given" and not offered(farm): return ""
+	if stage in ["caught", "marked", "known"]: return "tank"
+	if farm.forage_night(): return "jar" if stage == "looked" else ""
+	return "seat" if stage == "given" else "patch"
+
+static func wanted(farm: Node, who: String, other: Dictionary) -> Dictionary:
+	if location(farm) not in ["patch", "seat"] or not PatchQuests.on_patch(farm, who): return other
+	var at: Vector2 = ClaimCase.foot_of(farm, who)
+	var distance: float = at.distance_to(PATCH)
+	if distance > REACH or distance >= at.distance_to(ClaimCase.ROZ_AT): return other
+	if other and distance >= at.distance_to(other.at): return other
+	return {"at": PATCH, "job": "edda", "verb": line("talk")}

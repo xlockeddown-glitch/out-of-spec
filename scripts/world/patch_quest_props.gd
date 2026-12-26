@@ -4,22 +4,33 @@ extends Node3D
 const P := preload("res://scripts/quest/patch_quests.gd")
 const Art := preload("res://scripts/world/maybe_yard_props.gd")
 const ORANGE := Color("#ff781e")
+var _night: bool
 var _shown: Array = []
 
 func _ready() -> void:
 	for changed: Signal in [GameState.farm_loaded, GameState.well_changed, GameState.structures_changed,
 			GameState.stone_changed, GameState.terrain_changed, GameState.side_changed, GameState.quests_changed]:
 		changed.connect(refresh)
+	GameClock.time_advanced.connect(_clock)
+	GameClock.guest_time_shown.connect(_clock)
 	refresh()
+
+func _clock(_days: float = 0.0) -> void:
+	if _night != GameState.forage_night(): refresh()
 
 func refresh(farm: Node = GameState) -> void:
 	var row: Dictionary = farm.side_state[P.ID]
 	var stake: Vector2 = P.stake_at(farm) if farm.well_state.has("site") and farm.quest_state.has(P.ID) else Vector2.INF
-	var key: Array = [stake, farm.well_state.get("site"), row.stage, row.pick, farm.world_seed]
+	_night = farm.forage_night()
+	var where: String = DipstickQuest.location(farm)
+	var key: Array = [where, stake, farm.well_state.get("site"), row.stage, row.pick, farm.world_seed]
 	if key == _shown: return
 	_shown = key
 	for child: Node in get_children(): child.free()
 	_hatch(NumberNought.is_open(farm))
+	if where in ["patch", "seat"]:
+		var place := ClaimPatch._piece(self, "Fairweather", DipstickQuest.PATCH, ClaimPatch.FACE_VIEW_DEG)
+		DipstickProps.figure(place, where)
 	if not stake.is_finite(): return
 	var site: Vector2 = ClaimCase._v(farm.well_state.site)
 	var post := ClaimPatch._piece(self, "Stake", stake, -45)
