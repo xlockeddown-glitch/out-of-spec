@@ -6,6 +6,7 @@ const Walkers: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const Net: GDScript = preload("res://tests/test_star_coop.gd")
 const Errand: GDScript = preload("res://tests/test_earn_tractor.gd")
 const Skins: GDScript = preload("res://tests/test_skins.gd")
+const TextSize: GDScript = preload("res://tests/test_text_size.gd")
 const Page: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
 const SETUP: StringName = &"setup_tractor"
 const BUY: StringName = &"overhaul_tractor"
@@ -262,3 +263,134 @@ func test_badge_on_peer_after_wide_treads_and_finish() -> String:
 		return why)
 	GameState.rover_grades = held
 	return problem
+
+
+func test_overhaul_keeps_the_better_grade_and_its_signature() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		for score: int in [100, 95, 80, 60, 0, -1]:
+			farm.rover_grades.clear()
+			farm.credits = 2400
+			farm.player_loadouts[HOST].name = "Fern"
+			commands.execute(HOST, SETUP, [TRACTOR, 80])
+			farm.player_loadouts[HOST].name = "Sprout"
+			if commands.execute(HOST, BUY, [TRACTOR]) != "" or farm.credits != 1600:
+				return "Wrong price."
+			if commands.execute(HOST, BUY, [TRACTOR]) == "" or farm.credits != 1600:
+				return "Double charge."
+			var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+			if farm.farm_from_dict(saved) != "" or farm.rover_grades[TRACTOR].overhaul != "pending":
+				return "Lost the paid try."
+			commands.walkers.out.clear()
+			if commands.execute(HOST, SETUP, [TRACTOR, score]).ok or farm.rover_grades[TRACTOR].overhaul != "pending":
+				return "A refusal spent the retry."
+			commands.walkers.stand(HOST, farm.parked_rover_transform(TRACTOR).origin)
+			var answer: Dictionary = commands.execute(HOST, SETUP, [TRACTOR, score])
+			var best: String = MinigameScore.unit_grade(maxi(score, 80))
+			if answer.get("unit_grade") != best or farm.rover_grade(TRACTOR) != best or answer.grade_kept != (score <= 80):
+				return "Lost the better grade on %d. Got %s" % [score, answer]
+			if answer.graded_name != ("Sprout" if score > 80 else "Fern") or farm.rover_grades[TRACTOR].overhaul != "used":
+				return "Wrong name or chance after %d." % score
+			if commands.execute(HOST, BUY, [TRACTOR]) == "" or commands.execute(HOST, SETUP, [TRACTOR, 100]).ok or farm.credits != 1600:
+				return "A third try slipped through."
+		return "")
+
+
+func test_overhaul_refusals_are_free() -> String:
+	return _run(func(farm: Farm, commands: Commands) -> String:
+		farm.credits = 800
+		if commands.execute(HOST, BUY, [TRACTOR]) == "":
+			return "Paid for a first try."
+		commands.execute(HOST, SETUP, [TRACTOR, 100])
+		if commands.execute(HOST, BUY, [TRACTOR]) == "" or farm.credits != 800:
+			return "Paid to improve the top grade."
+		farm.rover_grades.clear()
+		commands.execute(HOST, SETUP, [TRACTOR])
+		commands.walkers.stand(OTHER, farm.parked_rover_transform(TRACTOR).origin)
+		if commands.execute(OTHER, BUY, [TRACTOR]) == "" or farm.credits != 800:
+			return "Another player spent my chance."
+		farm.credits = 799
+		var refusal: String = commands.execute(HOST, BUY, [TRACTOR])
+		if not "800 CR" in refusal or farm.credits != 799 or farm.rover_grades[TRACTOR].overhaul != "":
+			return "Short funds lost the offer."
+		return "")
+
+
+func test_two_guests_overhaul_race_and_late_join() -> String:
+	var net: Net = Net.new()
+	return net._play(func(farm: Farm, one: Node) -> String:
+		var two: Node = net._join()
+		if two == null:
+			return "Second guest failed to join."
+		CoopSession.players.assign(net._host_end.players)
+		var who: String = one.commands.state.local_player_id
+		var rid: String = farm.ensure_player_rover(who)
+		var other: String = two.commands.state.local_player_id
+		var there: Vector3 = farm.parked_rover_transform(rid).origin
+		for id: String in [who, other]:
+			net._host_end.commands.walkers.stand(id, there)
+		for link: Dictionary in net._host_end._links.values():
+			link.tokens = float(net._host_end.BURST)
+		var start: Dictionary = net._ask(one, &"start_minigame", [CoopWatch.ROVER, ""])
+		if not start.ok:
+			return "An owner on foot could not start."
+		var answers: Array = net._race(one, two, SETUP, [rid, 95, ""])
+		if answers.size() != 2 or answers[1].ok or answers[0].get("unit_grade") != "Reference" or answers[0].graded_name != CoopUI.player_name(who, farm):
+			return "Only the owner gets a reveal. Got %s." % [answers]
+		farm.credits = 1600
+		var buys: Array = net._race(one, two, BUY, [rid])
+		if buys.size() != 2 or buys[0] != "" or buys[1] == "" or farm.credits != 800:
+			return "Expected one purchase. Got %s." % [buys]
+		net._host_sync.tick(1000000)
+		if not net._both(func() -> bool:
+				return one.commands.state.rover_grades == farm.rover_grades and two.commands.state.rover_grades == farm.rover_grades and two.commands.state.credits == 800):
+			return "The payment or grade missed a guest."
+		var reply: Dictionary = net._ask(one, SETUP, [rid, 98])
+		var late: Node = net._join()
+		if late == null or reply.get("unit_grade") != MinigameScore.RARE or late.commands.state.rover_grades != farm.rover_grades:
+			return "The late joiner missed the upgraded badge."
+		return "")
+
+
+func test_price_focus_paid_hint_and_largest_text() -> String:
+	var size: TextSize = TextSize.new()
+	return await size._on_a_farm(GameSettings.TEXT_SIZES.back(), func(holder: Node) -> String:
+		var who: String = GameState.local_player_id
+		GameState.player_places[who] = [ZonePresence.FARM, 0]
+		var rid: String = GameState.ensure_player_rover(who)
+		CoopWalkers.stand(who, GameState.parked_rover_transform(rid).origin)
+		GameState.rover_grades.clear()
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		var first: Dictionary = FarmCommands.execute(who, SETUP, [rid, 80])
+		if not first.ok:
+			return "Could not open the offer."
+		var page: Page = Page.new()
+		page.rover_id = rid
+		holder.add_child(page)
+		await size._frames()
+		if not "800 CR" in page.proceed.text or page.proceed.has_focus() or size._outside(page) != "":
+			return "Missing price or unsafe focus."
+		var before: int = GameState.credits
+		page.proceed.pressed.emit()
+		if GameState.credits != before - 800 or not "paid" in page.line.text or page.proceed.has_focus():
+			return "Payment did not land safely."
+		page.free()
+		page = Page.new()
+		page.rover_id = rid
+		page.play = func(_game: SetTheZero) -> Array: return [100, ""]
+		holder.add_child(page)
+		if not "paid" in page.line.text:
+			return "Reopening forgot the paid try."
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		page.proceed.pressed.emit()
+		await size._frames()
+		if not "Once-in-a-Sol" in page.line.text or page.line.get_visible_line_count() != page.line.get_line_count() or page.line.get_theme_color(&"font_color") != MinigameScore.grade_color(MinigameScore.RARE):
+			return "Clipped or wrong reveal. " + page.line.text
+		var hud: FieldPhoneHUD = TextSize.HudScene.instantiate()
+		holder.add_child(hud)
+		hud.show_bram("", 0, 0, true)
+		hud.show_wheel_service(GameState.wheel_service_text(), false)
+		await size._frames()
+		var button: Button = hud._wheels_button
+		if button.text.count("Once-in-a-Sol") != 1 or button.size.y < button.get_combined_minimum_size().y or button.size.x > hud.size.x:
+			return "The grade did not fit by wheel service."
+		return size._outside(page))

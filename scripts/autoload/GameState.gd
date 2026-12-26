@@ -4393,18 +4393,61 @@ func tractor_problem(rover_id: String, who: String) -> String:
 	return ""
 
 
+func tractor_offer(rover_id: String) -> String:
+	if not rover_grades.has(rover_id):
+		return "Set up the wheels"
+	var record: Dictionary = rover_grades[rover_id]
+	if record.overhaul == "pending":
+		return "Set up the wheels again"
+	if record.overhaul == "" and record.first_grade != MinigameScore.RARE:
+		return "Overhaul the tractor"
+	return ""
+
+
 func setup_tractor(rover_id: String, player_id: String, score: int = MinigameScore.SKIPPED) -> Dictionary:
 	var problem: String = tractor_problem(rover_id, player_id)
 	if FarmCommands.guest or problem != "":
 		return {"ok": false, "reason": problem}
-	if rover_grades.has(rover_id):
+	var record: Dictionary = rover_grades.get(rover_id, {})
+	var retry: bool = record.get("overhaul") == "pending"
+	if not record.is_empty() and not retry:
 		return {"ok": false, "reason": "This tractor already has a grade."}
 	var grade: String = MinigameScore.unit_grade(score)
-	var signer: String = CoopUI.player_name(player_id, self)
-	rover_grades[rover_id] = {"first_grade": grade, "graded_by": player_id, "graded_name": signer, "overhaul": ""}
+	var kept: bool = retry and not MinigameScore.improves_unit(grade, record.first_grade)
+	if not kept:
+		record = {"first_grade": grade, "graded_by": player_id, "graded_name": CoopUI.player_name(player_id, self)}
+	record.overhaul = "used" if retry else ""
+	rover_grades[rover_id] = record
 	workshop_changed.emit()
 	# Only the sender's reply reveals the grade. Sync may arrive first.
-	return {"ok": true, "unit_grade": grade, "graded_name": signer, "grade_kept": false}
+	return {"ok": true, "unit_grade": record.first_grade, "graded_name": record.graded_name, "grade_kept": kept}
+
+
+func overhaul_tractor(rover_id: String, player_id: String) -> String:
+	if FarmCommands.guest:
+		return "Ask the host."
+	var problem: String = tractor_problem(rover_id, player_id)
+	if problem != "":
+		return problem
+	var record: Dictionary = rover_grades.get(rover_id, {})
+	if record.is_empty():
+		return "Set up the wheels first."
+	if record.overhaul != "":
+		return "This tractor has already had its overhaul."
+	if record.first_grade == MinigameScore.RARE:
+		return "This tractor already has the top grade."
+	var price: int = DriftingSensor.overhaul_cost()
+	if credits < price:
+		return _short_for_overhaul(price)
+	# Mark the paid try before either signal can start another purchase.
+	record.overhaul = "pending"
+	add_credits(-price)
+	workshop_changed.emit()
+	return ""
+
+
+func _short_for_overhaul(price: int) -> String:
+	return "An overhaul costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
 
 
 ## The host sells one fresh try. Mark it before the payment signals to listeners.
@@ -4420,7 +4463,7 @@ func overhaul_unit(instrument_id: String, player_id: String = "") -> String:
 		return "This unit already has the top grade."
 	var price: int = DriftingSensor.overhaul_cost()
 	if credits < price:
-		return "An overhaul costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
+		return _short_for_overhaul(price)
 	var problem: String = bench_problem(instrument_id, player_id)
 	if problem != "":
 		return problem

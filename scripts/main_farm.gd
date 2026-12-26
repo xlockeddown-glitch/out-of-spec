@@ -2115,9 +2115,10 @@ func _setup_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or not _rover.is_stopped():
 		return {}
 	var rid: String = _rover.rover_id
-	if GameState.rover_grades.has(rid) or GameState.tractor_problem(rid, GameState.local_player_id) != "":
+	var offer: String = GameState.tractor_offer(rid)
+	if offer == "" or GameState.tractor_problem(rid, GameState.local_player_id) != "":
 		return {}
-	return {"at": _rover.global_position, "verb": "Set up the wheels", "action": &"wheel_service"}
+	return {"at": _rover.global_position, "verb": offer, "action": &"wheel_service"}
 
 
 ## True for the host from a new farm to the first drive.
@@ -3784,8 +3785,7 @@ func _refresh_bram() -> void:
 	_bram_pad = Controls.shown_pad()
 	_hud.show_bram(_bram_line, GameState.treads_ore_cost(), GameState.crystal_ore, GameState.has_wide_treads)
 	_hud.show_fuel_can()
-	var grade: String = GameState.rover_grade(_rover.rover_id)
-	_hud.show_wheel_service("Tractor grade: " + grade + "\n" + GameState.wheel_service_text(), GameState.wheels_due())
+	_hud.show_wheel_service(GameState.wheel_service_text(), GameState.wheels_due())
 	var offers: Array[Dictionary] = []
 	if GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()
