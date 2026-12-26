@@ -222,8 +222,8 @@ func _town(hub: HullabalooHub, _left: Array[String]) -> String:
 		return issue
 	await _press(2 if pad else 1)
 	var pick := "four" if pad else "worse"
-	if not QuestEngine.is_done(GameState, ID) or not hat.visible or stand.photos.visible or stand.poster.text != S.line(pick):
-		return "Missing the new poster or bowler for " + pick
+	if not QuestEngine.is_done(GameState, ID) or not hat.visible or stand.photos.visible or not stand.counters.is_visible_in_tree() or stand.poster.text != S.line(pick):
+		return "Missing the new poster, counters or bowler for " + pick
 	page.free()
 	var again := (load(SceneSwitcher.HULLABALOO_SCENE) as PackedScene).instantiate() as HullabalooHub
 	keys.root.add_child(again)
