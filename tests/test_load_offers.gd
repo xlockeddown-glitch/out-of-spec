@@ -281,6 +281,12 @@ static func _before_patch(farm: Node) -> void:
 	farm.well_state = preload("res://tests/test_well_site.gd")._state("done", 3, 3)
 
 
+static func _before_dipstick(farm: Node) -> void:
+	_before_patch(farm)
+	_done(farm, "the_well_that_wandered")
+	farm.side_state["the_well_that_wandered"].merge({"stage": "settled", "pick": "share"}, true)
+
+
 func _cases() -> Array:
 	return [
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
@@ -333,6 +339,7 @@ func _cases() -> Array:
 		["the_tray_that_stood_still", _before_tray, "maybe_yard_stage", "open"],
 		["seven_watches", _before_watches, "beds_stage", "settled"],
 		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
+		["the_honest_dipstick", _before_dipstick, "barrel_stage", "capped"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 	]
 

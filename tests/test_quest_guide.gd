@@ -13,6 +13,7 @@ const FINDS: Dictionary = {
 	"twelve_hundred_tall": ["found"],
 	"the_tray_that_stood_still": ["named", "braked"],
 	"a_small_cloud": ["lagged", "baked"],
+	"the_honest_dipstick": ["asked", "looked", "caught", "marked", "known", "given"],
 	"the_well_that_wandered": ["asked", "summed", "unsure", "measured", "told", "settled"],
 	"masa_sticky_catch": ["catch"],
 	"masa_below_the_shelf": ["mine", "dig", "block"],

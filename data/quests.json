@@ -1484,6 +1484,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Roz here. Found the old well in the ledger. They charged rent by the cheese."}
     },
     {
+      "_note": "[PLACEHOLDER] Offer, directions and place hints. Roz sends the phone messages for Edda.",
+      "id": "the_honest_dipstick", "kind": "story", "giver": "roz", "title": "The Honest Dipstick", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_well_that_wandered"},
+      "offer": {"when": "always"},
+      "offer_line": "Edda keeps my gauge book. She says she's perfectly calm.",
+      "steps": [
+        {"id": "asked", "text": "Talk to Edda Fairweather by the Marmalade Patch in daylight.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["asked", "looked", "caught", "marked", "known", "given"]},
+        {"id": "looked", "text": "Read the gauge book and dip the tank in Old Number Nought.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["looked", "caught", "marked", "known", "given"]},
+        {"id": "caught", "text": "Find the visitor at the tank after dark.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["caught", "marked", "known", "given"]},
+        {"id": "marked", "text": "Pour the cans and mark the new stick.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["marked", "known", "given"]},
+        {"id": "known", "text": "Work out what the tank holds a quarter of the way up.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["known", "given"]},
+        {"id": "given", "text": "Give Edda the new stick at the tank.",
+          "check": "side_stage", "quest": "the_honest_dipstick", "is": ["given"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Edda gets her wax back, every jar. She'd counted them. Of course she had."}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,
