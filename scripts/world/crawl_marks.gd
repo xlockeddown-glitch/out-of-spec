@@ -77,31 +77,39 @@ static func pool(spot: String = "") -> ArrayMesh:
 		for angle: float in [0.4, 0.7, 2.6, 4.3, 4.6, 4.85]:
 			var radius: float = 0.102 + 0.024 * cos(angle * 5)
 			k.ball(MoonProps._ring_at(0.766, angle, 0.045), radius, bank.lightened(0.32 + 0.18 * sin(angle * 9)))
-	else:
-		_rings(k, foam)
 	for turn: float in [0, 90]:
 		k.box(Vector3(-0.34, 0.035, 0.17), Vector3(0.145, 0.01, 0.033), foam, 0.004, turn)
-	_made[key] = k.finish()
-	return _made[key]
-
-
-static func _rings(k: MoonProps.Contour, foam: Color) -> void:
+	var rings: int = k._matte.vertices.size()
 	for r: float in [0.18, 0.35]:
 		k.lathe(Vector3(0.08, 0.031, -0.07), PackedVector2Array([Vector2(r + 0.012, 0), Vector2(r - 0.006, 0)]), foam, [], 24, 0, 0)
-
-
-static func ripples(steam: bool) -> ArrayMesh:
-	var key: String = "steam" if steam else "rings"
-	if not _made.has(key):
-		var foam := Color("dcffff")
-		var k := MoonProps.Contour.new(foam)
-		if steam:
-			for i: int in 3:
-				k.ball(Vector3(-0.25 + i * 0.18, 0.22 + i * 0.14, -0.14), 0.065 + i * 0.02, Color("ffe6d9"))
-		else:
-			_rings(k, foam)
-		_made[key] = k.finish()
+	var steam: int = k._matte.vertices.size()
+	if key == "vent_pool":
+		for i: int in 3:
+			var puff := Vector3(-0.23 + i * 0.15, 0.22 + i * 0.15, -0.14)
+			k.ball(puff, 0.065 + i * 0.02, Color("ffe6d9"))
+			k.ball(puff + Vector3(0.085, -0.02, 0), 0.05 + i * 0.017, foam)
+	_made[key] = k.finish() if key == "pool" else _moving_pool(k.finish(), rings, steam)
 	return _made[key]
+
+
+# A single surface even in the vent. Only the last two groups of vertices move.
+static func _moving_pool(base: ArrayMesh, rings: int, steam: int) -> ArrayMesh:
+	var parts: Array = base.surface_get_arrays(0)
+	var points: PackedVector3Array = parts[Mesh.ARRAY_VERTEX].duplicate()
+	for i: int in range(rings, steam):
+		points[i] *= Vector3(1.2, 1, 1.2)
+	for i: int in range(steam, points.size()):
+		points[i] += Vector3(0.06, 0.15, 0)
+	var shape: Array = []
+	shape.resize(Mesh.ARRAY_MAX)
+	shape[Mesh.ARRAY_VERTEX] = points
+	shape[Mesh.ARRAY_NORMAL] = parts[Mesh.ARRAY_NORMAL]
+	var mesh := ArrayMesh.new()
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_blend_shape("Ripple")
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts, [shape])
+	mesh.surface_set_material(0, MoonKit.paint())
+	return mesh
 
 
 ## Clear blue ice. The pale floor and walls would swallow the usual ice tint.

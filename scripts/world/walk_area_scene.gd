@@ -152,8 +152,7 @@ var cave_meeting: CaveMeeting
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
-var _rings: MeshInstance3D
-var _steam: MeshInstance3D
+var _deep_pool: MeshInstance3D
 var _pool_time: float = 0.0
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
@@ -343,13 +342,9 @@ func _process(delta: float) -> void:
 	if ledge != null:
 		ledge.tick(delta)
 		return
-	if _rings != null and not GameSettings.reduced_effects():
+	if _deep_pool != null and not GameSettings.reduced_effects():
 		_pool_time += delta
-		var spread: float = 1.0 + 0.16 * sin(1.4 * _pool_time)
-		_rings.scale = Vector3(spread, 1.0, spread)
-		if _steam != null:
-			_steam.position.y = 0.08 * sin(_pool_time)
-			_steam.rotation.y = 0.25 * sin(0.7 * _pool_time)
+		_deep_pool.set_blend_shape_value(0, 0.5 + 0.5 * sin(_pool_time))
 	_watch_leave(delta)
 	if CoopWalkers.is_shut_out() and not _leaving:
 		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT)
@@ -1101,6 +1096,8 @@ func leave() -> void:
 			return
 		if not SceneSwitcher.is_zone_scene(area.exit_scene):
 			ZoneDepth.arrive_from = area.id  # they may have come in by another room's hatch
+	if not area.fishing_spots.is_empty():
+		GameState._fish_bites.erase(GameState.local_player_id)
 	_go_out(area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE)
 
 
@@ -1567,11 +1564,9 @@ func _build_props() -> void:
 		var at: Vector3 = area.cell_to_world(pool["cell"])
 		var basin: MeshInstance3D = MoonProps.place(_root, "Pool", CrawlMarks.pool(pool.id), at)
 		if pool.id in Fishing.DEEP_SPOTS:
-			_rings = MoonProps.place(basin, "Rings", CrawlMarks.ripples(false), Vector3.ZERO)
-			if pool.id == "vent_pool":
-				_steam = MoonProps.place(basin, "Steam", CrawlMarks.ripples(true), Vector3.ZERO)
+			_deep_pool = basin
 		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
-		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]))
+		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]), pool.id in Fishing.DEEP_SPOTS)
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
 	_build_puzzle_props()

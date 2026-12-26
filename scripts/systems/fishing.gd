@@ -32,8 +32,8 @@ const MOST_COUNT: float = 1.0e9
 ## Log sizes that pay a once-only XP source.
 const MILESTONES: Dictionary = { "fish_log_half": 20, "fish_log_most": 30 }
 
-## Where each crawl's pool is: area id -> [spot id, floor cell]. WalkArea reads this.
 const DEEP_SPOTS: Array[String] = ["seep_pool", "drill_well", "vent_pool"]
+## WalkArea reads each spot id and floor cell here.
 const AREA_SPOT_CELLS: Dictionary = {
 	"aquifer_crawl": ["aquifer_pool", Vector2i(4, 3)],
 	"ice_crawl": ["ice_hole", Vector2i(4, 5)],
@@ -341,9 +341,10 @@ static func when_text(species_id: String) -> String:
 static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 	var areas: Array = spot(spot_id).get("areas", [])
 	if not areas.is_empty():
-		for area_id: Variant in areas:
-			if gs._walkers().is_in_area(player, str(area_id)):
-				return true
+		var walkers: Node = gs._walkers()
+		for area_id: String in areas:
+			if walkers.is_in_area(player, area_id):
+				return spot_id not in DEEP_SPOTS or by_deep_pool(area_id, walkers.spot(walkers.in_area[player].pose))
 		return false
 	var place: String = ZonePresence.DOME if spot_id == "farm_tank" else ZonePresence.FARM
 	if gs.place_of(player) != place or gs._walkers().is_in_area(player):
@@ -925,4 +926,7 @@ static func saved_problem(data: Dictionary) -> String:
 	for player: Variant in (paid as Dictionary):
 		if not player is String or not (paid[player] is Dictionary):
 			return "fish_paid has a bad player entry"
+		for key: String in ["deep_seen", "fish_deep_complete"]:
+			if paid[player].has(key) and not is_same(paid[player][key], true):
+				return "fish_paid has a bad deep water entry"
 	return ""
