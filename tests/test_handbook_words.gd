@@ -17,6 +17,7 @@ const UPGRADES: String = "res://data/upgrades.json"
 const MAY_KEEP_TAG: Dictionary[String, String] = {
 	"skills _note": "A note on tuning: the XP, levels and shares it explains are still open.",
 	"skills _skills_note": "A note on tuning: every number in the table is still open.",
+	"skills _survey_note": "The XP for a survey nail is still open.",
 	"skills _taming_note": "A note on tuning: the taming XP and activity levels are still open.",
 }
 ## The {fields} that HandbookUI fills in, line by line, in the order they stand. A line not named

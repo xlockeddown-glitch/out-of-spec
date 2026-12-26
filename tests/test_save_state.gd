@@ -74,6 +74,8 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 		problems.append("A fresh book needs an empty, backward-compatible meeting record.")
 	if not "shopping_lists" in gs.SAVED_LATER or gs.farm_to_dict().get("shopping_lists") != []:
 		problems.append("An older farm starts with no shopping lists.")
+	if "survey_rows" not in gs.SAVED_LATER or "survey_total" not in gs.SAVED_LATER or gs.farm_to_dict().survey_rows != {} or gs.farm_to_dict().survey_total != 0:
+		return "An older farm needs an empty survey."
 	if not "forage_taken" in gs.SAVED_LATER or gs.farm_to_dict().get("forage_taken") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible forage record.")
 	var known: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER + gs.NOT_SAVED

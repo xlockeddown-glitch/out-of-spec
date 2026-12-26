@@ -58,7 +58,7 @@ const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
-	&"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
+	&"dig_survey_nail", &"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -119,6 +119,9 @@ const ZONE_HEIGHT_M: float = 1.0
 
 ## Player -> pose.
 var out: Dictionary = {}
+# Cosmetic only. The sixth pose field already carries short place tags.
+const FINDER: String = "@finder"
+var finders: Dictionary[String, bool] = {}
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
 ## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
@@ -689,8 +692,10 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 		if farm.has_method(&"tractor_note_move"):
 			farm.tractor_note_move(farm.local_player_id, spot(out[farm.local_player_id]), at)
 	out[farm.local_player_id] = pose
-	if _is_guest() and _is_due(pose, now):
-		session.walk(pose)
+	if _is_guest():
+		var sent: Array = pose + [FINDER] if finders.has(farm.local_player_id) else pose
+		if _is_due(sent, now):
+			session.walk(sent)
 
 
 ## Host: says who is out and where.
@@ -726,6 +731,9 @@ func tick(now: int) -> void:
 		_broadcast_crew()
 	if session.is_hosting() and session.players.size() > 1:
 		var poses := out.duplicate()
+		for who: String in finders:
+			if poses.has(who):
+				poses[who] = poses[who] + [FINDER]
 		for player_id: String in in_area:
 			var entry: Dictionary = in_area[player_id]
 			poses[player_id] = entry.pose + [entry.area]
@@ -826,6 +834,7 @@ func _tractor_job_open() -> bool:
 
 
 func forget() -> void:
+	finders.clear()
 	in_zone.clear()
 	on_moon.clear()
 	for player_id: String in in_area:
@@ -856,6 +865,7 @@ func forget() -> void:
 
 ## Puts a player on foot in the walk area `area_id` at `pose`.
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	finders.erase(player_id)
 	if not _is_guest() and not is_in_area(player_id, area_id):
 		_release_bench(player_id)
 		WalkPuzzles.forget_player(player_id)
@@ -1248,6 +1258,9 @@ static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
 
 ## Host: a guest says where it walks.
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
+	var holding: bool = pose.size() == 6 and pose[5] == FINDER
+	if holding:
+		pose = pose.slice(0, 5)
 	if pose.size() == 6 and not _is_guest():
 		# A zone tag, junk or not, never reaches a WalkArea.
 		if moon_of_tag(pose[5]) != "":
@@ -1284,6 +1297,10 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 			farm.tractor_note_move(player_id, spot(out[player_id]), to)
 	_reach[player_id] = [left - distance, now]
 	out[player_id] = pose
+	if holding:
+		finders[player_id] = true
+	else:
+		finders.erase(player_id)
 	_side_on_farm(player_id)
 
 
@@ -1352,6 +1369,14 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			in_area.erase(player_id)
 	for player_id: String in poses:
 		var pose: Array = poses[player_id]
+		var holding: bool = pose.size() == 6 and pose[5] == FINDER
+		if holding:
+			pose = pose.slice(0, 5)
+		if player_id != own:
+			if holding:
+				finders[player_id] = true
+			else:
+				finders.erase(player_id)
 		if pose.size() == 6:
 			var where: Array = zone_of_tag(pose[5])
 			if moon_of_tag(pose[5]) != "":
@@ -1439,6 +1464,7 @@ func _on_player_joined(_player_id: String) -> void:
 
 
 func _go_in(player_id: String) -> void:
+	finders.erase(player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
 	_heard_at.erase(player_id)

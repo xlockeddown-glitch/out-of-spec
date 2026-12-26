@@ -301,6 +301,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(cell):
 		return ClaimPatch.DIG_REFUSAL
+	if SurveyNails.SITE.has_point(cell):
+		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
