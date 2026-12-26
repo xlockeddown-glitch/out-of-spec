@@ -205,3 +205,84 @@ func test_guest_two_lines_late_join_and_dropout() -> String:
 			GameClock.elapsed_days += 1
 		farm.walkers_node.tick(Time.get_ticks_msec())
 		return "" if farm.kite_air.is_empty() and farm.start_kite("hen", ME) == Kites.DUST else "Storm allowed flying.")
+
+
+const World: GDScript = preload("res://tests/test_claim_world.gd")
+
+
+func test_camera_inputs_prompt_priority_and_interruptions() -> String:
+	var world: World = World.new()
+	var save: Dictionary = world._saved()
+	var paused: bool = GameClock.paused
+	var root: Window = world._tree().root
+	var scale: float = root.content_scale_factor
+	root.content_scale_factor = GameSettings.TEXT_SIZES.max()
+	GameClock.paused = true
+	while Kites.storm(GameState):
+		GameClock.elapsed_days += 1
+	var farm: Node = await world._open_farm()
+	var problem: String = await _exercise(world, farm, root)
+	world._end_farm(farm)
+	world._put_back(save)
+	root.content_scale_factor = scale
+	GameClock.paused = paused
+	return problem
+
+
+func _exercise(world: World, farm: Node, root: Window) -> String:
+	var at: Vector2 = Kites.rack(GameState.world_seed)
+	await world._stand(at + Vector2.LEFT * 1.4)
+	await world._park(farm, at + Vector2.LEFT * 5)
+	if farm.verb_target().has("kite"):
+		return "Displaced rover."
+	await world._park(farm, Vector2.ZERO)
+	var view: Node = farm._kites
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 0.9
+	var button := InputEventJoypadButton.new()
+	button.pressed = true
+	for cause: String in ["back", "menu", "talk", "load"]:
+		if world._verb(farm) != "Fly a kite":
+			return "Missing rack prompt. %s" % farm.verb_target()
+		root.push_input(world._press(KEY_E))
+		await world._frames()
+		var page: Node = farm.get_node_or_null("KitePicker")
+		if page == null or not root.get_visible_rect().encloses(page.picker.panel.get_global_rect()):
+			return "Picker missing or too large."
+		root.push_input(stick)
+		root.push_input(stick)
+		if root.gui_get_focus_owner() != page.stops[1]:
+			return "Stick skipped a row."
+		button.button_index = JOY_BUTTON_DPAD_UP
+		root.push_input(button)
+		button.button_index = JOY_BUTTON_A
+		root.push_input(button)
+		await world._frames(4)
+		if view.flight == null or not view.flying.has(ME) or not is_instance_valid(view.sock):
+			return "No kite or sock."
+		var faces: int = view.flying[ME].mesh.get_faces().size() + view.rack.get_node("Rack").mesh.get_faces().size()
+		if faces + 54 > 9000:
+			return "Rack and kite exceed budget."
+		var camera: Camera3D = farm._world_camera
+		camera.global_position = camera._desired_position()
+		for side: float in [-1.0, 1.0]:
+			view.flight.height = 28
+			view.flight.side = side
+			view._process(0.0)
+			if not camera.is_position_in_frustum(view.flying[ME].global_position + Vector3.UP * 1.2):
+				return "Kite off screen."
+		var modal := Control.new()
+		farm.add_child(modal)
+		match cause:
+			"back": root.push_input(world._press(KEY_ESCAPE))
+			"load": GameState.farm_loaded.emit()
+			_:
+				modal.add_to_group(QuestsUI.MODAL_GROUP)
+				if cause == "talk":
+					modal.add_to_group(ConversationUI.GROUP)
+		await world._frames(4)
+		modal.free()
+		if not GameState.kite_air.is_empty() or not view.flying.is_empty() or is_instance_valid(page):
+			return "Still flying after " + cause
+	return ""
