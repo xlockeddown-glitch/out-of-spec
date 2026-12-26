@@ -83,11 +83,7 @@ func open() -> void:
 	for key: Key in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE, KEY_R, KEY_ESCAPE, KEY_E]:
 		if Pads.is_key_down(key) or Pads.is_physical_key_down(key):
 			_held[key] = true
-	_stick = Vector2.ZERO
-	for id: int in Pads.connected():
-		var stick := Vector2(Input.get_joy_axis(id, JOY_AXIS_LEFT_X), Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
-		if stick.length() > _stick.length():
-			_stick = stick
+	_stick = Pads.left_stick()
 	_pushed = _stick.length() >= DialUI.STICK_REST
 	show()
 	queue_redraw()
@@ -298,7 +294,7 @@ func _draw() -> void:
 	draw_set_transform((size - SIZE * _zoom()) / 2, 0, Vector2.ONE * _zoom())
 	var cream := Fabric.CREAM
 	var ink := Fabric.INK
-	var highlight := Color("#ffe76d")
+	var highlight := Color("#ffe770")
 	var pad := Controls.shown_pad()
 	_words("Patch an old suit    /    " + ("Easy" if slot == 0 else "Hard"), 0, 36, SIZE.x, highlight, 30)
 	draw_rect(Rect2(52, 50, 806, 40), cream)

@@ -18832,8 +18832,8 @@ func patch_suit(day: int, slot: int, proof: String, player_id: String = "") -> S
 	var pose: Array = walk.moon_poses(deck).get(who, [])
 	var reach: float = SuitPatches.REACH + (0.0 if who == local_player_id else CoopWalkers.AREA_SLACK_M)
 	if FarmCommands.guest or (who != HOST_PLAYER_ID and who not in guest_ids.values()) or place_of(who) != deck or depth_of(who) != 0 \
-			or shuttle_trips.get(who, {}).get("moon") != deck or walk.is_riding(who) or pose.size() != 5 \
-			or not (walk.spot(pose).distance_to(SuitPatches.AT) <= reach):
+			or shuttle_trips.get(who, {}).get("moon") != deck or walk.is_riding(who) or not walk.is_sane(pose) \
+			or walk.spot(pose).distance_to(SuitPatches.AT) > reach:
 		return "Stand by the suit rail at Frostline."
 	if day != GameClock.get_day_index() or day < 0 or day > SuitPatches.LIMIT or slot not in [0, 1]:
 		return "Pick a suit from today's rail."

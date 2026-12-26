@@ -216,6 +216,7 @@ func test_rail_line_camera_and_sewing() -> String:
 	tree.root.content_scale_factor = GameSettings.TEXT_SIZES.max()
 	hub.patch_click.activate()
 	var ui := hub.sewing
+	ui.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	ui.size = Vector2(1280, 720) / tree.root.content_scale_factor
 	if not ui.visible or ui.caption() == "Sew it on" or ui.SIZE * ui._zoom() != ui.SIZE:
 		bad.append("Small window or early button.")

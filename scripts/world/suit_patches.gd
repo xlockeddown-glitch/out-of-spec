@@ -86,9 +86,11 @@ static func panel(world: int, day: int, slot: int) -> Dictionary:
 	if not _today.has(slot):
 		# Lay a guaranteed solution. Alternating sizes make consecutive days different.
 		var draw: int = ZoneDepth.stream(world, "suits", slot, day)
-		var pieces: Array = [0, 1 if day % 2 == 0 else 2 + draw % 3]
+		# Place the big cloth first. Nine disjoint corners fit, then
+		# twelve bars, so earlier patches cannot block every choice.
+		var pieces: Array[int] = [1 if day % 2 == 0 else 2 + draw % 3, 0]
 		if slot == 1:
-			pieces = [0, 1, 2 + draw % 3]
+			pieces = [2 + draw % 3, 1, 0]
 		var holes: int = 0
 		for piece: int in pieces:
 			var choices: Array = _by_piece[piece]
@@ -100,7 +102,12 @@ static func panel(world: int, day: int, slot: int) -> Dictionary:
 					break
 		if slot == 1 and day % 2 == 0:
 			holes &= holes - 1
-		var result: Dictionary = {"holes": holes, "fewest": 6, "solution": ""}
+		var result: Dictionary = {"holes": holes, "fewest": 6, "solution": "", "bound": 0}
+		var remaining: int = holes
+		while remaining:
+			remaining &= remaining - 1
+			result.bound += 1
+		result.bound = (result.bound + 3) / 4
 		_search(result, holes, 0, "", "")
 		result.make_read_only()
 		_today[slot] = result
@@ -118,7 +125,7 @@ static func _search(best: Dictionary, left: int, cloth: int, used: String, proof
 		bit += 1
 	for code: String in _by_cell[bit]:
 		var mask: int = moves[code]
-		if used.length() + 1 >= best.fewest:
+		if best.fewest == best.bound or used.length() + 1 >= best.fewest:
 			return
 		if code[0] not in used and not (cloth & mask):
 			_search(best, left & ~mask, cloth | mask, used + code[0], proof + code)

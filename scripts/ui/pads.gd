@@ -142,6 +142,16 @@ static func connected() -> Array[int]:
 	return all
 
 
+## Seed a screen with the strongest stick already held by this player.
+static func left_stick() -> Vector2:
+	var held := Vector2.ZERO
+	for id: int in connected():
+		var stick := Vector2(Input.get_joy_axis(id, JOY_AXIS_LEFT_X), Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
+		if stick.length_squared() > held.length_squared():
+			held = stick
+	return held
+
+
 static func is_key_down(key: Key) -> bool:
 	return _hears_keys() and Input.is_key_pressed(key)
 
