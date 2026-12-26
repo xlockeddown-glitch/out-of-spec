@@ -195,8 +195,8 @@ func _check_list() -> String:
 	open[0].pressed.emit()
 	if screen._choices.size() != 3:
 		problems.append("Two crops and one dish can be given, the list has %d." % screen._choices.size())
-	elif tree.root.gui_get_focus_owner() != screen._choices[0]:
-		problems.append("The pad should start on the first gift.")
+	elif tree.root.gui_get_focus_owner() != _buttons(screen, "Back")[0]:
+		problems.append("The pad should start on Back: a second press must not give today's gift.")
 	var texts: String = "\n".join(screen._choices.map(func(b: Button) -> String: return b.text))
 	if texts.contains("(") or not texts.contains("Lensberry, 2 in the bin") or not texts.contains("Reed Loaf, 1 in your hands"):
 		problems.append("The list should say what and where, and nothing of how it will go: " + texts)
@@ -210,6 +210,7 @@ func _check_list() -> String:
 	else:
 		_buttons(screen, "Give a gift")[0].pressed.emit()
 		# A friend sells the pods the pad is on: it must not slide onto the lensberries.
+		screen._choices[0].grab_focus()
 		var pods: Dictionary = GameState.harvest_bin.pop_front()
 		screen._refresh()
 		var on: Button = tree.root.gui_get_focus_owner() as Button

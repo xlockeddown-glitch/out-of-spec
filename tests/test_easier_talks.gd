@@ -7,7 +7,37 @@ var _helper: State = State.new()
 var _errors: Array[String] = []
 
 
-func _talk(id: String, viewport: Viewport = null, talked: bool = true) -> ConversationUI:
+## Two story topics before the offer push Accept to the second page. The offer has no line of its own.
+class TwoTopics extends ConversationUI:
+	func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, who: String) -> void:
+		for topic: String in ["Topic one", "Topic two"]:
+			_add_action(topic, func() -> String: return "", topic)
+		var bare: Dictionary = offer.duplicate()
+		bare.erase("offer_line")
+		super(bare, gifts, mood, who)
+
+
+class CountingPrompt extends VerbPrompt:
+	var calls: int = 0
+
+	func point_at(screen: Vector2, verb: String, action: StringName = &"interact", tail: String = "") -> bool:
+		calls += 1
+		return super(screen, verb, action, tail)
+
+
+class SlowHost:
+	signal answered
+	var asked: bool = false
+
+	func ask(action: StringName, _args: Array) -> Variant:
+		if action == &"talk_to_npc":
+			asked = true
+			await answered
+			return ""
+		return true if action == &"npc_conversation" else ""
+
+
+func _talk(id: String, viewport: Viewport = null, talked: bool = true, talk: ConversationUI = null) -> ConversationUI:
 	var who: String = GameState.local_player_id
 	if talked:
 		GameState._talked_on[who] = {id: GameClock.get_day_index()}
@@ -15,7 +45,8 @@ func _talk(id: String, viewport: Viewport = null, talked: bool = true) -> Conver
 		GameState._talked_on.erase(who)
 	GameState.harvest_bin.assign([{"crop_id": "lensberry", "in_spec": true}])
 	GameState.dome_species_id = &"curlyhair"
-	var talk := ConversationUI.new()
+	if talk == null:
+		talk = ConversationUI.new()
 	talk.npc_id = id
 	talk._character = NpcMoods.definition(id)
 	(_helper._tree().root if viewport == null else viewport).add_child(talk)
@@ -27,6 +58,8 @@ func _stage() -> void:
 	GameClock.elapsed_days = _helper._flare_time()
 	GameState.npc_moods.bram = {"mood": "cheerful", "strength": 40, "reason": "Test", "fired": {}}
 	GameState.npc_moods.lin = {"mood": "pleased", "strength": 40, "reason": "Test", "fired": {}}
+	for id: String in ["bram", "lin"]:
+		NpcMoods.bond(GameState, id, GameState.local_player_id, true).friendship = 12
 	GameState.pucker_state = {"mark": "stocked", "day": 2}
 	GameState.quest_state[PuckerCase.QUEST_OPENING] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 
@@ -213,8 +246,8 @@ func test_long_gifts_and_held_stick() -> String:
 		Input.flush_buffered_events()
 		_press(talk, Talk.GIFT)
 		talk._input(stick)
-		if not talk._choices[0].has_focus():
-			_errors.append("A held stick moved on opening.")
+		if not _on_page_safe(talk):
+			_errors.append("A held stick moved on opening, or a gift had the focus.")
 		stick.axis_value = 0.0
 		Input.parse_input_event(stick.duplicate())
 		Input.flush_buffered_events()
@@ -282,6 +315,40 @@ func _on_safe(talk: ConversationUI) -> bool:
 		and focused.get_meta(&"stop", "") not in ["Accept", "Not now"]
 
 
+## Every page opens on Back or on a button that only turns the page.
+func _on_page_safe(talk: ConversationUI) -> bool:
+	var focused: Control = talk.get_viewport().gui_get_focus_owner()
+	return focused is Button and focused in talk._stops and focused.get_meta(&"stop", "") in [Talk.BACK, Talk.MORE]
+
+
+## A guest's first talk waits for the host. Goodbye holds the focus until then, and a plain choice after.
+func test_late_answer_lands_on_a_plain_choice() -> String:
+	_errors.clear()
+	return await _helper._with_state(func() -> String:
+		_stage()
+		var send: Callable = FarmCommands.remote
+		for id: String in ["bram", "lin"]:
+			var host := SlowHost.new()
+			FarmCommands.remote = host.ask
+			FarmCommands.guest = true
+			var talk: ConversationUI = _talk(id, null, false)
+			await Sizes.new()._frames()
+			if not host.asked or not talk._busy or not talk._close_button.has_focus():
+				_errors.append(id + " should wait on Goodbye")
+			GameState._talked_on[GameState.local_player_id] = {id: GameClock.get_day_index()}
+			host.answered.emit()
+			await Sizes.new()._frames()
+			if not is_instance_valid(talk) or talk._busy:
+				_errors.append(id + " closed or still waits after the answer")
+			elif not "Accept" in _names(talk) or not _on_safe(talk):
+				_errors.append("%s after the wait: %s" % [id, talk.get_viewport().gui_get_focus_owner()])
+			if is_instance_valid(talk):
+				talk.free()
+			FarmCommands.guest = false
+			FarmCommands.remote = send
+		return "\n".join(_errors))
+
+
 func test_first_focus_is_safe() -> String:
 	_errors.clear()
 	return await _helper._with_state(func() -> String:
@@ -296,16 +363,6 @@ func test_first_focus_is_safe() -> String:
 					continue
 				if not _on_safe(talk):
 					_errors.append("%s (talked %s) did not open on a plain choice: %s" % [id, talked, talk.get_viewport().gui_get_focus_owner()])
-				# Busy holds it on Goodbye; the end of the wait goes to a plain choice, not Accept.
-				talk._busy = true
-				talk._refresh()
-				if not talk._close_button.has_focus():
-					_errors.append(id + " busy should rest on Goodbye")
-				talk._busy = false
-				talk._first_focus = true
-				talk._refresh()
-				if not _on_safe(talk):
-					_errors.append("%s after the wait: %s" % [id, talk.get_viewport().gui_get_focus_owner()])
 				# Focus the player moved is not taken back.
 				var moved: Button = talk._stops[talk._stops.size() - 1]
 				moved.grab_focus()
@@ -357,8 +414,7 @@ func test_offer_stays_with_accept_and_answers_stay() -> String:
 		for b: Button in stops:
 			b.free()
 		await _helper._tree().process_frame
-		var offer: bool = _names(talk).has("Accept")
-		if offer and (not _names(talk).has("Not now") or talk._offer_labels.is_empty() or not talk._offer_labels.all(func(l: Label) -> bool: return is_instance_valid(l) and l.is_inside_tree())):
+		if not _names(talk).has("Accept") or (not _names(talk).has("Not now") or talk._offer_labels.is_empty() or not talk._offer_labels.all(func(l: Label) -> bool: return is_instance_valid(l) and l.is_inside_tree())):
 			_errors.append("The offer text must stay with Accept")
 		talk.free()
 		talk = _talk("lin")
@@ -371,6 +427,76 @@ func test_offer_stays_with_accept_and_answers_stay() -> String:
 		if talk._reply != "Kept answer":
 			_errors.append("Esc cleared the answer")
 		talk.free()
+		return "\n".join(_errors))
+
+
+func _offer_words(talk: ConversationUI) -> int:
+	var title: String = PlayerText.glue(str(GameState.npc_mood_quest(talk.npc_id, GameState.local_player_id).title))
+	return talk._rows.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == title).size()
+
+
+func test_accept_on_second_page() -> String:
+	_errors.clear()
+	return await _helper._with_state(func() -> String:
+		_stage()
+		var talk: ConversationUI = _talk("bram", null, true, TwoTopics.new())
+		await Sizes.new()._frames()
+		if _names(talk) != ["Topic one", "Topic two", Talk.MORE] or _offer_words(talk) != 0 or not talk._offer_labels.is_empty():
+			_errors.append("Page 1 should have no Accept and no offer text: %s" % [_names(talk)])
+		_press(talk, Talk.MORE)
+		await Sizes.new()._frames()
+		if _names(talk).slice(0, 2) != ["Accept", "Not now"] or _offer_words(talk) != 1 or talk._offer_labels.size() != 2:
+			_errors.append("Page 2 should have Accept with its text: %s" % [_names(talk)])
+		if not _on_safe(talk):
+			_errors.append("Page 2 opened on %s" % talk.get_viewport().gui_get_focus_owner())
+		# With no plain choice on the page, it is Back.
+		for button: Button in talk._stops:
+			button.remove_meta(&"safe")
+		if talk._safe_stop().get_meta(&"stop", "") != Talk.BACK:
+			_errors.append("A page with no plain choice should rest on Back")
+		_press(talk, Talk.BACK)
+		if _offer_words(talk) != 0 or talk.get_viewport().gui_get_focus_owner().get_meta(&"stop", "") != Talk.MORE:
+			_errors.append("Back should return to More and take the offer text away")
+		talk.free()
+		return "\n".join(_errors))
+
+
+func _offer_in_view(talk: ConversationUI) -> bool:
+	var view: Rect2 = talk._scroll.get_global_rect().grow(1)
+	var first: Rect2 = talk._offer_labels[0].get_global_rect()
+	var last: Rect2 = talk._offer_labels[-1].get_global_rect()
+	return first.position.y >= view.position.y and first.end.y <= view.end.y \
+		and (last.end.y <= view.end.y or last.end.y - first.position.y > talk._scroll.size.y)
+
+
+func test_offer_text_in_view_after_a_long_answer() -> String:
+	_errors.clear()
+	return await _helper._with_state(func() -> String:
+		var sizes := Sizes.new()
+		for scale: float in GameSettings.TEXT_SIZES:
+			var view := SubViewport.new()
+			view.size = Vector2i(1280, 720)
+			view.size_2d_override = Vector2i(Vector2(view.size) / scale)
+			view.size_2d_override_stretch = true
+			_helper._tree().root.add_child(view)
+			_stage()
+			var talk: ConversationUI = _talk("bram", view)
+			await sizes._frames()
+			if not _offer_in_view(talk):
+				_errors.append("Offer out of view on opening at %s" % scale)
+			talk._act(func() -> String: return "", "A long answer. ".repeat(80))
+			await sizes._frames()
+			if not _offer_in_view(talk):
+				_errors.append("Offer out of view after the answer at %s" % scale)
+			talk._scroll.scroll_vertical = 0
+			await sizes._frames()
+			if _offer_in_view(talk):
+				_errors.append("This check needs an answer that hides the offer at %s" % scale)
+			_helper._find_button(talk, "Accept").grab_focus()
+			await sizes._frames()
+			if not _offer_in_view(talk):
+				_errors.append("Offer out of view with the focus on Accept at %s" % scale)
+			view.free()
 		return "\n".join(_errors))
 
 
@@ -398,6 +524,9 @@ func test_emptied_second_gift_page_goes_back_one() -> String:
 			talk._refresh()
 			if talk._path != on.slice(0, on.size() - 1) or Talk.GIFT not in talk._path:
 				_errors.append("An emptied page 2 should go back one page: %s from %s (root %s)" % [talk._path, on, root])
+			var focused: Control = talk.get_viewport().gui_get_focus_owner()
+			if focused == null or focused.get_meta(&"stop", "") != Talk.BACK:
+				_errors.append("An emptied page 2 should rest on Back, not %s" % focused)
 		talk.free()
 		GameState.dishes_held.assign(held)
 		return "\n".join(_errors))
@@ -474,6 +603,39 @@ func test_hidden_tractor_keys() -> String:
 			return "Missing tractor request: " + str(asked)
 		errand._said_after(farm, KEY_Y)
 		return "" if farm.has_node("HUDLayer/TractorSetup") else "Hidden wheel key did nothing.")
+
+
+## On a short view the whole list has no room beside the main verb: it stays folded and off it.
+func test_low_list_folds_off_the_main_verb() -> String:
+	var errand := preload("res://tests/test_earn_tractor.gd").new()
+	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var rid: String = GameState.ROVER
+		GameState.rover_grades.clear()
+		GameState.rover_cans[rid] = RoverFuel.CAN_L
+		GameState.rover_fuel[rid] = RoverFuel.CAN_L
+		GameState.wheel_meters = 0
+		farm._world_camera.look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
+		errand._stand(farm, Vector3(-22, 0.05, 0))
+		var counting := CountingPrompt.new()
+		counting.floor_px = farm._dip_prompt.floor_px
+		farm._dip_prompt.get_parent().add_child(counting)
+		farm._dip_prompt = counting
+		farm._update_verb_prompt(100)
+		farm._update_verb_prompt(1700)
+		if not counting.visible or not counting.text.contains("\n"):
+			return "A tall view should show the whole list: " + counting.text
+		farm._world_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		farm._world_view.size = Vector2(900, 300)
+		counting.calls = 0
+		farm._update_verb_prompt(1800)
+		var main: Rect2 = farm._verb_prompt.get_rect()
+		if not farm._verb_prompt.visible or not counting.visible:
+			return "Both prompts should show."
+		if counting.text.contains("\n") or not "+2 more" in counting.text:
+			return "The list should fold on a short view: %s at %s, main %s" % [counting.text, counting.get_rect(), main]
+		if main.intersects(counting.get_rect()):
+			return "The folded line covers the main verb: %s on %s" % [counting.get_rect(), main]
+		return "" if counting.calls <= 2 else "The prompt was placed %d times in one frame." % counting.calls)
 
 
 func test_rack_only_closes_when_set() -> String:

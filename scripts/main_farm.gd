@@ -103,6 +103,8 @@ var _verb_prompt: VerbPrompt
 var _fuel_prompt: VerbPrompt
 var _setup_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
+## What the tractor offers right now, the first one in full. Kept so no frame needs a new list.
+var _offers: Array[Dictionary] = []
 var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
 var _dipped_rover: String = ""
@@ -2170,23 +2172,25 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	var gauge: Dictionary = RoverFuel.gauge_verb(tank if _dipped_rover != "" else {}, &"calibrate_fuel_gauge")
 	var low: bool = rid != "" and RoverFuel.band(GameState.rover_fuel_liters(rid)) != RoverFuel.OK
 	var due: bool = not wheels.is_empty() and GameState.wheels_due()
-	var offers: Array[Dictionary] = [can if low else {}, gauge, wheels if due else {}, dip,
-		{} if low else can, {} if due else wheels]
-	var first: Dictionary = {}
-	var rest: Array[Dictionary] = []
-	for offer: Dictionary in offers:
-		if not offer.is_empty():
-			if first.is_empty():
-				first = offer
-			else:
-				rest.append(offer)
+	_offers.clear()
+	if low:
+		_add_offer(can)
+	_add_offer(gauge)
+	if due:
+		_add_offer(wheels)
+	_add_offer(dip)
+	if not low:
+		_add_offer(can)
+	if not due:
+		_add_offer(wheels)
+	var first: Dictionary = {} if _offers.is_empty() else _offers[0]
 	for action: StringName in OFFER_ACTIONS:
 		if action != first.get("action", &""):
 			_offer_prompt(action).clear()
 	# The first line goes through text_for on its own; the count or the list follows it.
-	var folded: String = "  +%d more" % rest.size()
+	var folded: String = "  +%d more" % (_offers.size() - 1)
 	var tail: String = ""
-	if rest.is_empty():
+	if _offers.size() < 2:
 		_forget_standing()
 	elif CoopWalkers.out.has(GameState.local_player_id):
 		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[GameState.local_player_id])
@@ -2196,8 +2200,8 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 		if now - int(_verb_prompt.get_meta(&"since")) < 1500:
 			tail = folded
 		else:
-			for other: Dictionary in rest:
-				tail += "\n" + VerbPrompt.text_for(other.verb, other.action)
+			for i: int in range(1, _offers.size()):
+				tail += "\n" + VerbPrompt.text_for(_offers[i].verb, _offers[i].action)
 	else:
 		_forget_standing()
 		tail = folded
@@ -2210,10 +2214,19 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	# At the top edge the whole list may have to sit below the main verb.
 	var main: Rect2 = _verb_prompt.get_rect().grow(6)
 	if main.intersects(extra.get_rect()):
-		_flip_below(extra, main, first, tail)
+		var at: Vector2 = _clear_of(extra, main, extra.get_rect().get_center().x)
 		# Low on the screen the clamp can put the list back over the main verb: fold it.
-		if tail.contains("\n") and main.intersects(extra.get_rect()):
-			_flip_below(extra, main, first, folded)
+		var box: Rect2 = extra.box_at(at)
+		if tail.contains("\n") and main.intersects(box):
+			tail = folded
+			extra.set_words(first.verb, first.action, tail)
+			at = _clear_of(extra, main, box.get_center().x)
+		extra.point_at(at, first.verb, first.action, tail)
+
+
+func _add_offer(offer: Dictionary) -> void:
+	if not offer.is_empty():
+		_offers.append(offer)
 
 
 func _forget_standing() -> void:
@@ -2232,12 +2245,12 @@ func _offer_prompt(action: StringName) -> VerbPrompt:
 	return _setup_prompt
 
 
-func _flip_below(extra: VerbPrompt, main: Rect2, first: Dictionary, tail: String) -> void:
+## Where to point `extra` so it sits right above `main`, or below it when the top edge is in the way.
+func _clear_of(extra: VerbPrompt, main: Rect2, x: float) -> Vector2:
 	var bottom: float = main.position.y
-	extra.point_at(Vector2(extra.get_rect().get_center().x, bottom + VerbPrompt.LIFT_PX), first.verb, first.action, tail)
 	if bottom - extra.size.y < VerbPrompt.EDGE_PX:
 		bottom = main.end.y + extra.size.y
-		extra.point_at(Vector2(extra.get_rect().get_center().x, bottom + VerbPrompt.LIFT_PX), first.verb, first.action, tail)
+	return Vector2(x, bottom + VerbPrompt.LIFT_PX)
 
 
 ## Wheel service needs a driver. On foot that key is free, even beside a full rack.

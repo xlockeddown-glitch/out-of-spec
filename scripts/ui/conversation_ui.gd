@@ -35,6 +35,8 @@ const GIFT: String = "Give a gift"
 const SHOW: String = "Show them something"
 const BED: String = "Buy bedding"
 const BACK: String = "Back"
+## Asks for the safe button: no button has this name.
+const SAFE: String = "safe"
 ## Each entry is the button that opened a page. More can also extend a long gift list.
 var _path: Array[String] = []
 var _picking_gift: bool:
@@ -401,8 +403,8 @@ func _turn(page: String) -> String:
 		_return_to = _path.pop_back()
 	else:
 		_path.append(page)
-		# Show opens on Back so a second press cannot spend today's turn.
-		_return_to = BACK if page in [SHOW, BED] else "first"
+		# A second press must not spend today's gift or turn, buy, or take an offer.
+		_return_to = SAFE if page == MORE else BACK
 	return ""
 
 
@@ -529,7 +531,8 @@ func _refresh() -> void:
 		_draw_talk(offer, gifts, mood, who)
 	if not _paginate():
 		# An emptied page goes back one page.
-		_return_to = MORE if _path.pop_back() == MORE else ""
+		_path.pop_back()
+		_return_to = SAFE
 		_refresh()
 		return
 	var offer_shown: bool = _stops.any(func(button: Button) -> bool: return button.get_meta(&"stop", "") == "Accept")
@@ -537,13 +540,14 @@ func _refresh() -> void:
 		for line: Label in _offer_labels:
 			_rows.remove_child(line)
 			line.queue_free()
+		_offer_labels.clear()
 	_stops.append(_close_button)
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button
 	var target: Button = _close_button
 	if not _busy:
 		if _return_to != "":
-			focus_index = _index_of_stop(_return_to, 0)
+			focus_index = _index_of_stop(_return_to, _stops.find(_safe_stop()))
 			_return_to = ""
 		elif _first_focus and (focus_index < 0 or focused == _close_button):
 			focus_index = _stops.find(_safe_stop())
@@ -570,6 +574,7 @@ func _refresh() -> void:
 	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
 		_seen_offer = offer_id
 		_seen_day = day
+		_show_offer()
 		_record_offer()
 	else:
 		_seen_day = day
@@ -646,10 +651,12 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
 	if not offer.is_empty():
 		# Dropped again if the buttons land on a page that is not this one.
-		_offer_labels.append(_label(str(offer["title"]), SkillsUI.TEAL, 22))
-		_offer_labels.append(_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 26))
-		_offer_labels.append(_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 24))
-		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
+		for label: Label in [_label(str(offer["title"]), SkillsUI.TEAL, 22),
+				_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 26),
+				_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 24)]:
+			if label != null:
+				_offer_labels.append(label)
+		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]])).focus_entered.connect(_show_offer)
 		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
 	var talk_count: int = 0
 	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
@@ -716,13 +723,26 @@ func _add_action(line: String, ask: Callable, reply: String = "", turn: bool = f
 	return button
 
 
-## The first button focus may rest on when a talk opens: a choice or a page, never an
-## offer, a purchase, Open or Goodbye (Goodbye only when nothing else is left).
+## The first button focus may rest on when a talk or a page opens: a choice or a page, never an
+## offer, a purchase, Open or Goodbye. Without one it is Back, and Goodbye when nothing else is left.
 func _safe_stop() -> Button:
 	for button: Button in _stops:
 		if button.get_meta(&"safe", false):
 			return button
-	return _close_button
+	var back: int = _index_of_stop(BACK, -1)
+	return _stops[back] if back >= 0 else _close_button
+
+
+## A long answer can push the offer out of view while Accept stays on screen: scroll it back in,
+## by no more than it needs. Its first line wins when it is taller than the view.
+func _show_offer() -> void:
+	# The new labels have no place before the next layout.
+	await get_tree().process_frame
+	if _closing or _reading or not is_inside_tree() or _offer_labels.is_empty():
+		return
+	var last: Label = _offer_labels[-1]
+	var low: int = ceili(last.position.y + last.size.y - _scroll.size.y)
+	_scroll.scroll_vertical = mini(maxi(_scroll.scroll_vertical, low), floori(_offer_labels[0].position.y))
 
 
 ## Buttons to keep from `start`: Accept stays on one page with Not now.
@@ -816,6 +836,8 @@ func _act(ask: Callable, reply: String, turn: bool = false) -> void:
 		await get_tree().process_frame
 		if is_inside_tree() and is_instance_valid(_answer) and _scroll.is_ancestor_of(_answer):
 			_scroll.ensure_control_visible(_answer)
+	if is_inside_tree():
+		_show_offer()
 
 
 ## Consume keyboard and pad events before the phone, pause menu or world see them.

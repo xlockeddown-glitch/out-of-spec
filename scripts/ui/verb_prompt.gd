@@ -118,6 +118,15 @@ func point_at(screen: Vector2, verb: String, action: StringName = &"interact", t
 	if not is_inside_tree() or screen_held(get_tree()):
 		clear()
 		return false
+	set_words(verb, action, tail)
+	visible = true
+	position = box_at(screen).position
+	_clear_labels_under()
+	return true
+
+
+## Sets the words, and the size that follows them, without moving or showing the prompt.
+func set_words(verb: String, action: StringName, tail: String) -> void:
 	var pad: bool = Controls.shown_pad()
 	if not _has_text or verb != _shown_verb or action != _shown_action or pad != _shown_pad or tail != _shown_tail:
 		_shown_verb = verb
@@ -128,16 +137,17 @@ func point_at(screen: Vector2, verb: String, action: StringName = &"interact", t
 		text = text_for(verb, action) + tail
 		# The size follows the text.
 		reset_size()
-	visible = true
+
+
+## The box the prompt would take, with the words it has now, if it marked `screen`.
+func box_at(screen: Vector2) -> Rect2:
 	var bounds: Vector2 = limit if limit != Vector2.ZERO else get_parent_area_size()
 	var at: Vector2 = screen - Vector2(size.x * 0.5, size.y + LIFT_PX)
 	if bounds != Vector2.ZERO:
 		at.x = clampf(at.x, EDGE_PX, maxf(EDGE_PX, bounds.x - size.x - EDGE_PX))
 		var low: float = bounds.y - floor_px - size.y - EDGE_PX
 		at.y = clampf(at.y, EDGE_PX, maxf(EDGE_PX, low))
-	position = at
-	_clear_labels_under()
-	return true
+	return Rect2(at, size)
 
 
 func _exit_tree() -> void:

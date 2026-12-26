@@ -194,7 +194,12 @@ func test_lins_talk_has_the_new_line_only_afterwards() -> String:
 			var said: PackedStringArray = []
 			for label: Label in talk.find_children("*", "Label", true, false):
 				said.append(label.text)
-			var sells: bool = talk.find_children("*", "Button", true, false).any(func(button: Button) -> bool: return button.text.begins_with("Buy "))
+			# Her bedding can stand behind More.
+			for button: Button in talk._choices:
+				if button.get_meta(&"stop") == ConversationUI.MORE:
+					button.pressed.emit()
+					break
+			var sells: bool = talk.find_children("*", "Button", true, false).any(func(button: Button) -> bool: return button.get_meta(&"stop", "") == ConversationUI.BED)
 			var line: String = PlayerText.glue(str(HygrometerCase.lines("after/lin")[0]))
 			if (line in said) != done or not sells:
 				_problems.append("Done %s: line %s, sells %s." % [done, line in said, sells])
