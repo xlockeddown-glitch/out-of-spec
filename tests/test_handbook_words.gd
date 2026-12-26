@@ -18,6 +18,7 @@ const MAY_KEEP_TAG: Dictionary[String, String] = {
 	"skills _note": "A note on tuning: the XP, levels and shares it explains are still open.",
 	"skills _skills_note": "A note on tuning: every number in the table is still open.",
 	"skills _taming_note": "A note on tuning: the taming XP and activity levels are still open.",
+	"skills _stray_cases_note": "A note on tuning: the stray cases' presses, pay and shelf steps are still open.",
 }
 ## The {fields} that HandbookUI fills in, line by line, in the order they stand. A line not named
 ## has none.

@@ -435,10 +435,10 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 	var d_static: int = _count_type(deimos, "StaticBody3D")
 	var d_area: int = _count_type(deimos, "Area3D")
 	var d_lights: int = _count_type(deimos, "OmniLight3D")
-	if d_static != 11:
-		problem = "DeimosHub StaticBody3D count changed: expected 11, got %d." % d_static
-	elif d_area != 6:
-		problem = "DeimosHub Area3D count changed: expected 6 (camp + deep stores hatch), got %d." % d_area
+	if d_static != 13:
+		problem = "DeimosHub StaticBody3D count changed: expected 13, got %d." % d_static
+	elif d_area != 7:
+		problem = "DeimosHub Area3D count changed: expected 7 (camp, deep stores hatch, stray cases), got %d." % d_area
 	elif d_lights > 3:
 		problem = "DeimosHub added too many lights: %d (max 3: two of its own and the camp's lantern)." % d_lights
 	elif deimos._spots() != {
