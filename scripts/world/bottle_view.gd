@@ -76,7 +76,7 @@ func show_rack(total: int) -> void:
 	if names.visible:
 		var rows: Dictionary = GameState.bottle_post.get("readers", {})
 		var ids: Array = rows.keys()
-		ids.sort_custom(func(a: String, b: String) -> bool: return rows[a].size() > rows[b].size())
+		ids.sort_custom(func(a: String, b: String) -> bool: return a.naturalcasecmp_to(b) < 0 if rows[a].size() == rows[b].size() else rows[a].size() > rows[b].size())
 		names.text = "TOP READERS"
 		for who: String in ids.slice(0, 3):
 			names.text += "\n" + CoopUI.player_name(who)

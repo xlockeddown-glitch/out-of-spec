@@ -225,6 +225,13 @@ func _on_bank(world: World, farm: Node) -> String:
 		post._process(1.0 / 120)
 	if post.checks - before > 4:
 		return "More than four position checks a second."
+	var book: Dictionary = GameState.bottle_post
+	GameState.bottle_post = {"total": 6, "readers": {"player_10": [1], "player_9": [2], "player_2": [3], "player_7": [4, 5]}}
+	post.show_rack(60)
+	var board: String = post.names.text
+	GameState.bottle_post = book
+	if board != "TOP READERS\nPLAYER 7\nPLAYER 2\nPLAYER 9":
+		return "Readers in the wrong order: %s." % board
 	post.show_rack(60)
 	var faces: int = 0
 	var surfaces: int = 0
