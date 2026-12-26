@@ -261,7 +261,7 @@ func _grow() -> void:
 		return
 	_age = PeasQuest.age(row)
 	_pick = row.pick
-	if _vines:
+	if is_instance_valid(_vines):
 		_vines.free()
 		_strings.free()
 	if _age < 0:
@@ -311,7 +311,7 @@ func _climber(kit: RoundKit, p: Vector3, i: int) -> void:
 	for j: int in 5:
 		var side: int = 1 if (i + j) % 2 else -1
 		var leaf: Vector3 = p.lerp(top, (j + 0.53) / 5) + Vector3(side * 0.065, 0, 0.043)
-		kit.ball(Vector3(0.245, 0.172, 0.082), tint.lightened(0.04 * j), leaf, Vector3(-26, 0, side * 36), 6)
+		kit.ball(Vector3(0.245, 0.172, 0.082), tint.lightened(0.04 * j), leaf, Vector3(-26, 0, side * 36), 10)
 	if i % 4 == 1:
 		var curl: Array[Vector3] = [top]
 		for n: int in 11:

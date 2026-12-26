@@ -50,7 +50,7 @@ const HATCH_DARK := Color("#241f26")
 const PEA := Color("#5fae4b")
 const LOOK_EVERY_S: float = 0.25
 
-const PHOTO := Vector3(-0.52, 0.801, -0.14)
+const PHOTO := Vector3(-0.52, 0.801, 0.19)
 var _tray: Node3D
 var _photo: MeshInstance3D
 var _people: Dictionary[String, NpcFigure] = {}
@@ -297,9 +297,9 @@ static func _ten(kit: RoundKit) -> void:
 static func _tails(kit: RoundKit) -> void:
 	for i: int in PeasQuest.SPROUTED:
 		var p: Vector3 = _seed(i)
-		var tip: Vector3 = p + Vector3(0.034, 0.068, 0.101)
-		kit.tube([p, p + Vector3(-0.02, 0, 0.076), tip], 0.017, Color.WHITE)
-		kit.leaf(0.072, 0.047, PEA, tip, Vector3(0, 0, 42))
+		var tip: Vector3 = p + Vector3(0.057, 0.041, 0.069)
+		kit.tube([p, p + Vector3(0.018, 0.018, 0.061), tip], 0.017, Color.WHITE)
+		kit.leaf(0.056, 0.045, PEA, tip, Vector3(0, 0, 12))
 
 static func _supper(kit: RoundKit) -> void:
 	kit.box(Vector3(0.41, 0.046, 0.18), TunnelLook.TIMBER, Vector3.UP * 0.023)
@@ -395,6 +395,8 @@ func _process(delta: float) -> void:
 	var look: bool = _look_left_s <= 0.0
 	if look:
 		_look_left_s = LOOK_EVERY_S
+		if GameState.side_state[PeasQuest.ID].stage == "soaking":
+			_peas()  # The guest clock can cross the day without a new reading.
 		_radio_label.text = VoteCase.line("radio_pass") if RingLight.share_now() >= 0.0 else RingCase.line("map_label")
 	for id: String in _people:
 		if look:
