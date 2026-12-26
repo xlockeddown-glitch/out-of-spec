@@ -68,8 +68,12 @@ func _differs(a: Dictionary, b: Dictionary, when: String) -> String:
 func test_every_variable_is_saved_or_named_as_not() -> String:
 	var gs: GameStateScript = GameStateScript.new()
 	var problems: PackedStringArray = []
+	if "rover_grades" not in gs.SAVED_LATER or gs.farm_to_dict().get("rover_grades") != {}:
+		problems.append("Every tractor starts ungraded, including those in older books.")
 	if not "animals_met" in gs.SAVED_LATER or gs.farm_to_dict().get("animals_met") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible meeting record.")
+	if not "shopping_lists" in gs.SAVED_LATER or gs.farm_to_dict().get("shopping_lists") != []:
+		problems.append("An older farm starts with no shopping lists.")
 	if not "forage_taken" in gs.SAVED_LATER or gs.farm_to_dict().get("forage_taken") != {}:
 		problems.append("A fresh book needs an empty, backward-compatible forage record.")
 	var known: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER + gs.NOT_SAVED
@@ -479,6 +483,7 @@ func test_daily_job_days_travel_with_their_books() -> String:
 	var farm: GameStateScript = _make_state()
 	farm.sticks_state = preload("res://tests/test_bridge.gd").GREETED.duplicate()
 	farm.sticks_state.logged_day = 1
+	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed).slice(0, 1), "day": 0}
 	farm.dial_days = {farm.HOST_PLAYER_ID: {"camp_glass": 0}}
 	farm.burrow_end_state = preload("res://tests/test_burrow_book.gd").new()._counted()
 	farm.burrow_end_state.doors_day = 17
@@ -486,8 +491,47 @@ func test_daily_job_days_travel_with_their_books() -> String:
 	var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 	var other: GameStateScript = _make_state()
 	var why: String = other.farm_from_dict(saved)
-	if other.dial_days != farm.dial_days or other.sticks_state != farm.sticks_state or other.burrow_end_state != farm.burrow_end_state or other.boasts != farm.boasts:
+	if other.odd_socks != farm.odd_socks or other.dial_days != farm.dial_days or other.sticks_state != farm.sticks_state or other.burrow_end_state != farm.burrow_end_state or other.boasts != farm.boasts:
 		why += " A daily entry was lost."
 	farm.free()
 	other.free()
 	return why
+
+
+func test_unit_grade_legacy_and_day_zero() -> String:
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.0
+	var gs: GameStateScript = _make_state()
+	var other: GameStateScript = _make_state()
+	gs.lab_gates_kept = gs.all_lab_gate_ids()
+	gs.buy_standard("reference_gauge")
+	var id: String = gs.SOIL_PROBE_ID
+	MinigameScore.arm(gs, id, 80)
+	gs.calibrate(id)
+	gs.overhaul_unit(id)
+	gs.calibrate(gs.TIRE_ID, "", false)
+	var book: Dictionary = gs.farm_to_dict()
+	# Elapsed zero is normally day one. Exercise an explicit day-zero record too.
+	book.cal_log[0].day = 0
+	book.sensors[id].last_cal_day = 0
+	var problem: String = other.farm_from_dict(book)
+	var state: Dictionary = book.sensors[id]
+	if other.get_sensor(id).first_grade != "Fine" or state.graded_by != gs.local_player_id or state.graded_name == "":
+		problem += "Missing grade or signer."
+	if state.overhaul != "pending" or not other.get_sensor(id).grade_due():
+		problem += "The paid chance was lost on load."
+	state.first_grade = "Deluxe"
+	if other.farm_from_dict(book) == "" or other.get_sensor(id).first_grade != "Fine":
+		problem += "A corrupt book landed."
+	for unit: Dictionary in book.sensors.values():
+		for key: String in ["first_grade", "graded_by", "graded_name", "overhaul"]:
+			unit.erase(key)
+	problem += other.farm_from_dict(book)
+	if other.get_sensor(id).first_grade != "Standard" or other.get_sensor(id).graded_name != "" or other.get_sensor(id).overhaul != "":
+		problem += "A legacy calibration needs Standard without an invented signer."
+	if other.get_sensor(gs.TIRE_ID).last_cal_day < 0 or not other.get_sensor(gs.TIRE_ID).grade_due():
+		problem += "Buying the standard alone should leave a fresh unit ungraded."
+	other.free()
+	gs.free()
+	GameClock.elapsed_days = held
+	return problem

@@ -119,6 +119,19 @@ var next_operator_scale: float = 1.0
 ## and is written on its record (GameState.calibrate). Not saved.
 var next_score: int = -1
 
+var _drift_factor: float = 1.0
+## Empty for instruments outside the program. Keep the name even if the player leaves.
+var first_grade: String = "":
+	set(value):
+		if value == first_grade:
+			return
+		first_grade = value
+		_drift_factor = DataManager.get_number(CONFIG_TABLE, "unit_grades/drift/" + value, 1.0) if value != "" else 1.0
+var graded_by: String = ""
+var graded_name: String = ""
+## Empty until paid, pending until the next hand calibration, then used.
+var overhaul: String = ""
+
 var _sign: float = 1.0
 var _rng := RandomNumberGenerator.new()
 
@@ -172,6 +185,8 @@ static func from_config(p_instrument_id: String, p_max_error: float = INF) -> Dr
 	if DataManager.get_value(CONFIG_TABLE, base + "/as_left_residual") != null:
 		sensor.as_left_residual = DataManager.get_number(CONFIG_TABLE, base + "/as_left_residual", 0.0)
 	sensor.role = str(DataManager.get_value(CONFIG_TABLE, base + "/role", sensor.role))
+	if DataManager.get_value(CONFIG_TABLE, base + "/first_grade", false) == true:
+		sensor.first_grade = MinigameScore.UNGRADED
 	sensor.display_name = str(DataManager.get_value(CONFIG_TABLE, base + "/display_name", p_instrument_id))
 	sensor.short_name = str(DataManager.get_value(CONFIG_TABLE, base + "/short_name", sensor.display_name))
 	sensor.resolution = DataManager.get_number(CONFIG_TABLE, base + "/resolution", 0.0)
@@ -211,7 +226,7 @@ static func from_config(p_instrument_id: String, p_max_error: float = INF) -> Dr
 ## Write it with JSON.stringify(..., full_precision = true); floats can still
 ## change in the last few bits.
 func to_dict() -> Dictionary:
-	return {
+	var state: Dictionary = {
 		"instrument_id": instrument_id,
 		"error": error,
 		"reference_offset": reference_offset,
@@ -225,6 +240,63 @@ func to_dict() -> Dictionary:
 		"rng_seed": str(_rng.seed),
 		"rng_state": str(_rng.state),
 	}
+	if first_grade != "":
+		state["first_grade"] = first_grade
+		state["graded_by"] = graded_by
+		state["graded_name"] = graded_name
+		state["overhaul"] = overhaul
+	return state
+
+
+func grade_due() -> bool:
+	return first_grade == MinigameScore.UNGRADED or overhaul == "pending"
+
+
+static func overhaul_cost() -> int:
+	return int(DataManager.get_number(CONFIG_TABLE, "unit_grades/overhaul_cr", 800))
+
+
+func can_overhaul() -> bool:
+	return first_grade not in ["", MinigameScore.UNGRADED, MinigameScore.RARE] and overhaul == ""
+
+
+func settle_grade(score: int, who: String, player_name: String) -> void:
+	if not grade_due():
+		return
+	var candidate: String = MinigameScore.unit_grade(score)
+	if overhaul == "pending":
+		overhaul = "used"
+		if not MinigameScore.improves_unit(candidate, first_grade):
+			return
+	first_grade = candidate
+	graded_by = who
+	graded_name = player_name
+
+
+func _valid_grade(data: Dictionary) -> bool:
+	return (first_grade != "" or not data.has("first_grade")) and valid_grade_record(data)
+
+
+static func valid_grade_record(data: Dictionary) -> bool:
+	for key: String in ["first_grade", "graded_by", "graded_name"]:
+		if not data.get(key, "") is String or str(data.get(key, "")).length() > 64:
+			return false
+	if not data.has("first_grade"):
+		return not data.has("graded_by") and not data.has("graded_name") and not data.has("overhaul")
+	var grade: String = data["first_grade"]
+	var chance: Variant = data.get("overhaul", "")
+	if not chance is String or chance not in ["", "pending", "used"]:
+		return false
+	if (grade == MinigameScore.UNGRADED and chance != "") or (grade == MinigameScore.RARE and chance == "pending"):
+		return false
+	var who: String = data.get("graded_by", "")
+	var title: String = data.get("graded_name", "")
+	if who == "" or title == "":
+		# A legacy Standard has no signer.
+		return who == "" and title == "" and grade in [MinigameScore.UNGRADED, MinigameScore.STANDARD_GRADE]
+	if who == MinigameScore.MANAGER or who.strip_edges() == "" or title.strip_edges() == "" or "\n" in title or "\r" in title:
+		return false
+	return grade in [MinigameScore.STANDARD_GRADE, MinigameScore.RARE] or grade in MinigameScore.grade_names()
 
 
 ## Restores what to_dict() wrote. Keys that are missing keep their current
@@ -246,6 +318,14 @@ func apply_dict(data: Dictionary) -> bool:
 	if data.has("calibrated_by") and typeof(data["calibrated_by"]) != TYPE_STRING:
 		push_warning("DriftingSensor: %s state has a bad 'calibrated_by'; not loaded." % instrument_id)
 		return false
+	if not _valid_grade(data):
+		push_warning("DriftingSensor: invalid unit grade for %s." % instrument_id)
+		return false
+	if data.has("first_grade"):
+		first_grade = data["first_grade"]
+		graded_by = data.get("graded_by", "")
+		graded_name = data.get("graded_name", "")
+		overhaul = data.get("overhaul", "")
 	# Setting the seed resets the generator, so the state goes in after it.
 	if data.has("rng_seed"):
 		_rng.seed = str(data["rng_seed"]).to_int()
@@ -273,16 +353,25 @@ func apply_dict(data: Dictionary) -> bool:
 	return true
 
 
+## The saved rates describe the hardware. The sticker and the clock use these rates.
+func daily_drift() -> float:
+	return daily_drift_rate * _drift_factor
+
+
+func usage_drift() -> float:
+	return usage_drift_rate * _drift_factor
+
+
 func advance_days(days: float) -> void:
-	if days > 0.0 and daily_drift_rate > 0.0:
-		error += _sign * daily_drift_rate * days
+	if days > 0.0 and daily_drift() > 0.0:
+		error += _sign * daily_drift() * days
 
 
 func add_usage(amount: float) -> void:
-	if amount > 0.0 and usage_drift_rate > 0.0:
+	if amount > 0.0 and usage_drift() > 0.0:
 		if due_by_distance:
 			usage_since_cal += amount
-		error += _sign * usage_drift_rate * amount
+		error += _sign * usage_drift() * amount
 
 
 ## A knock or a dose of radiation: drift in the instrument's own direction of `share` of its MPE,
@@ -324,9 +413,9 @@ func zero(reference_error: float = 0.0, residual_scale: float = 1.0) -> Dictiona
 ## a longer interval leaves fewer metres (distance_limit), so it only grows while those would last.
 ## It never goes under distance_share_days for that, because from there on the distance bounds the wear.
 func interval_limit_days(shortest: int, longest: int, usage_per_day: float = 0.0) -> int:
-	var per_day: float = daily_drift_rate
+	var per_day: float = daily_drift()
 	if due_by_distance:
-		per_day += usage_drift_rate * maxf(usage_per_day, 0.0)
+		per_day += usage_drift() * maxf(usage_per_day, 0.0)
 		shortest = clampi(distance_share_days, shortest, longest)
 	if per_day <= 0.0:
 		return longest
@@ -344,11 +433,11 @@ const DISTANCE_STEP_M: float = 50.0
 ## from the largest as-left residual, is for the metres. Both used up together end at the guard band.
 ## An interval cut short after a failure gives no metres back: distance_share_days still counts.
 func distance_limit() -> float:
-	if not due_by_distance or usage_drift_rate <= 0.0:
+	if not due_by_distance or usage_drift() <= 0.0:
 		return INF
 	var days: int = maxi(cal_interval_days, distance_share_days)
-	var left: float = acceptance_ratio * mpe - as_left_residual - daily_drift_rate * days
-	return maxf(floorf(left / usage_drift_rate / DISTANCE_STEP_M + 1e-6), 1.0) * DISTANCE_STEP_M
+	var left: float = acceptance_ratio * mpe - as_left_residual - daily_drift() * days
+	return maxf(floorf(left / usage_drift() / DISTANCE_STEP_M + 1e-6), 1.0) * DISTANCE_STEP_M
 
 
 ## Metres driven a day since the last calibration.

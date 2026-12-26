@@ -29,7 +29,7 @@ const NO_SIGNAL: Array[String] = [
 	"survey_secret",  # Where Orin's pins really stand is the host's alone (slice 406).
 	"second_secret",  # The ship clock's true error and tick scatter stay on the host (slice 408).
 	"door_secret",  # Only the host knows the dome door's true leak (slice 405).
-	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
+	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
 	"_dispatch_deck", "rover_transforms", "_next_job_number", "_board_band", "_board_taken",
 	"seed_crop_id", "planting_offset_steps", "rover_uplinks", "next_player_number", "guest_ids", "cistern_liters",

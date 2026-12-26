@@ -311,7 +311,7 @@ func _build_bar(column: VBoxContainer) -> void:
 	_again.pressed.connect(_cast)
 	_again.visible = false
 	column.add_child(_again)
-	var log_button: Button = ScopeTheme.button("CATCH LOG", 22)
+	var log_button: Button = ScopeTheme.button("DEEP WATER" if _spot in Fishing.LOCAL_POOLS else "CATCH LOG", 22)
 	log_button.pressed.connect(_open_log)
 	column.add_child(log_button)
 	var bag_button: Button = ScopeTheme.button("BAG AND SELL", 22)
@@ -338,7 +338,9 @@ func _build_catch(column: VBoxContainer) -> void:
 
 ## The lake's fish are in Odile's register, not in the log of the old waters.
 func _open_log() -> void:
-	if _spot == Fishing.PUCKER_LAKE:
+	if _spot in Fishing.LOCAL_POOLS:
+		_go_to(NotebookUI.open_at(get_parent(), Notebook.DEEP))
+	elif _spot == Fishing.PUCKER_LAKE:
 		_go_to(NotebookUI.open_at(get_parent(), Notebook.REGISTER))
 	else:
 		_go_to(FishingUI.open_log(get_parent()))

@@ -237,7 +237,7 @@ static func tick(farm: Node, days: float, before: Dictionary) -> void:
 		for quantity: String in _running(state):
 			var sensor: DriftingSensor = farm.get_sensor(QUANTITIES[quantity]["instrument"])
 			var at: float = now - days + leaves_after(running_band(state, quantity), state[QUANTITIES[quantity]["set"]],
-				before[quantity], sensor.error, sensor.daily_drift_rate, days)
+				before[quantity], sensor.error, sensor.daily_drift(), days)
 			if at < lost_at:
 				lost_at = at
 				culprit = quantity
@@ -320,7 +320,7 @@ static func _drop_rested(state: Dictionary, now: float) -> bool:
 ## Host: after a calibration. The first one of the instrument a lost pairing named explains it: the
 ## as-found error, less the drift since the loss, and so what the air was when she gave up.
 ## An air inside the band by more than U is not explained by that error.
-static func after_calibration(farm: Node, record: Dictionary) -> void:
+static func after_calibration(farm: Node, record: Dictionary, prior_drift: float = -1.0) -> void:
 	var suspect: Dictionary = farm.pairing_state["suspect"]
 	if suspect.is_empty() or record.get("instrument_id") != QUANTITIES[suspect["quantity"]]["instrument"] or str(record.get("standard_id", "")) == "":
 		return
@@ -330,13 +330,15 @@ static func after_calibration(farm: Node, record: Dictionary) -> void:
 	var as_found: float = record["as_found"]
 	var u: float = float(record["standard_uncertainty"])
 	var since: float = maxf(0.0, GameClock.elapsed_days - float(suspect["at"]))
-	var then: float = as_found - signf(as_found) * minf(sensor.daily_drift_rate * since, absf(as_found))
+	# This calibration can improve the grade. The loss happened at the old rate.
+	var rate: float = prior_drift if prior_drift >= 0.0 else sensor.daily_drift()
+	var then: float = as_found - signf(as_found) * minf(rate * since, absf(as_found))
 	var air: float = float(suspect["display"]) - then
 	var text: String = "PAIRING TANK: The %s's as-found error was %s (U = %s, k = 2)." % [
 		instrument_label(record["instrument_id"]), sensor.format_value(as_found), SP811.number(u, 2)]
 	if since >= 0.05:
 		text += " It drifts about %s a day, so it was nearer %s when she gave up, %s d ago." % [
-			SP811.number(sensor.daily_drift_rate, 2), sensor.format_value(then), SP811.number(since, 1)]
+			SP811.number(rate, 2), sensor.format_value(then), SP811.number(since, 1)]
 	text += " While it read %s, the air got to about %s. Her eggs needed %s." % [
 		value_text(suspect["display"], quantity), value_text(air, quantity), range_text(band, quantity)]
 	if air > band[0] + u and air < band[1] - u:

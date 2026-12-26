@@ -75,6 +75,14 @@ func _draw() -> void:
 			draw_line(Vector2(0, -8), Vector2(0, -4), INK, 4.0, true)
 			_shape([Vector2(-9, -5), Vector2(9, -5), Vector2(11, 12), Vector2(-11, 12)])
 			_face(Vector2(0, 3), 4.0)
+		&"sock":
+			for paint: Color in [INK, _colour.lightened(0.6)]:
+				var radius: float = 8 if paint == INK else 6
+				draw_line(Vector2(-4, -10), Vector2(-4, 7), paint, radius * 2)
+				draw_circle(Vector2(-4, 7), radius, paint)
+				draw_circle(Vector2(5, 7), radius, paint)
+			_oval(Vector2(-4, -10), Vector2(9, 4), _colour)
+			_face(Vector2(-3, 1), 3)
 		&"house":
 			_shape([Vector2(-11, -1), Vector2(0, -13), Vector2(11, -1), Vector2(11, 12), Vector2(-11, 12)])
 			_face(Vector2(0, 3), 4.5)

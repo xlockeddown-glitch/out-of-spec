@@ -259,3 +259,15 @@ func test_two_pours_in_one_update_and_a_load_between_them() -> String:
 		GameState.farm_loaded.emit()
 		_step(sounds)
 		return "" if rooms._heard.size() == 2 else "A pour crossed a load.", NumberNought.ID)
+
+
+func test_steady_requests_do_not_postpone_a_pour() -> String:
+	var rooms := Places.new()
+	return rooms._in(WalkAreaScene.SCENE_PATH, func(scene: WalkAreaScene, sounds: PlaceSounds) -> String:
+		var watch: QuestSounds = scene.quest_sounds
+		watch._repeat(&"pour", 2)
+		for i: int in 5:
+			sounds._process(0.05)
+			watch._process(0.05)
+			watch.depart(NumberNought.ROPE)
+		return "" if rooms._heard == [&"pour", &"pour"] else "Steady departures left %s" % [rooms._heard], NumberNought.ID)

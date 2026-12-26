@@ -18,8 +18,8 @@ const MOST_XP: int = 1000000000
 ## data/skills.json and more. 40 ids of CoopSession.MAX_TEXT each are under
 ## 4000 bytes, so a hello with the biggest record still fits MAX_HELLO_BYTES.
 const MOST_SKILLS: int = 40
-## Room for any record of MAX_RECORD_BYTES as JSON writes it, with the key and
-## the skills [PLACEHOLDER].
+## JSON escapes control characters in names. Even a record that fits MAX_RECORD_BYTES
+## can exceed this file limit with its key and skills [PLACEHOLDER].
 const MAX_FILE_BYTES: int = 262144
 ## The quests a record may name in its points, in its certificates held and in
 ## its certificates spent [PLACEHOLDER]. More than data/quests.json has

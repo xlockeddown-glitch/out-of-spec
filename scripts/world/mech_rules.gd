@@ -127,6 +127,18 @@ static func saved_problem(data: Dictionary) -> String:
 	for rid: Variant in repairs:
 		if not _rover_key(rid) or typeof(repairs[rid]) != TYPE_INT or int(repairs[rid]) < 0:
 			return "Invalid rover repair count."
+	var grades: Variant = data.get("rover_grades", {})
+	var owners: Variant = data.get("rover_owners", {})
+	if not grades is Dictionary or not owners is Dictionary or grades.size() > GameState.MAX_KNOWN_GUESTS + 1:
+		return "Invalid tractor grades."
+	for rid: Variant in grades:
+		if not _rover_key(rid) or rid == GameState.TUNNEL_ROVER or (rid != GameState.ROVER and not owners.has(rid)):
+			return "Unknown graded tractor."
+		var row: Variant = grades[rid]
+		if not row is Dictionary or row.size() != 4 or not row.has_all(["first_grade", "graded_by", "graded_name", "overhaul"]):
+			return "Invalid tractor setup."
+		if not DriftingSensor.valid_grade_record(row) or row.graded_by != owners.get(rid, GameState.HOST_PLAYER_ID):
+			return "Invalid tractor grade."
 	var installed: Variant = data.get("upgrades_done", {})
 	if not installed is Dictionary:
 		return "Invalid workshop upgrade."

@@ -117,8 +117,10 @@ static func _open_cells(area: WalkArea, sites: Array) -> Array[Vector2i]:
 
 
 static func for_day(world_seed: int, day: int) -> Array[Dictionary]:
-	var ground := FarmBorders.open_ground(world_seed)
-	var finds := Forage.for_day(world_seed, day)
+	return Forage.layout(world_seed, day).homes.duplicate(true)
+
+
+static func place(world_seed: int, day: int, finds: Array[Dictionary], ground: FarmBorders.Taken) -> Array[Dictionary]:
 	var today: Array[Dictionary] = []
 	var roll := ZoneDepth.stream(world_seed, "meetings", 0, day)
 	var side := ZoneDepth.draw(roll, 0, 4)

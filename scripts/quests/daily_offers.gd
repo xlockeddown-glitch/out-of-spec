@@ -201,13 +201,31 @@ static func meetings_left(farm: Node, kind: String, player_id: String) -> int:
 static func finds_lying(farm: Node, kind: String) -> int:
 	var taken: Array[String] = farm.forage_taken_today()
 	var left: int = 0
+	var counts: Dictionary[String, int] = {}
 	for find: Dictionary in _layout("forage", farm, GameClock.get_day_index()):
-		if (kind != "" and find.kind != kind) or (kind == "" and Forage.KINDS[find.kind].night):
+		if not Forage.available(find.kind, farm.shopping_lists):
+			continue
+		if (kind != "" and find.kind != kind) or (kind == "" and (find.kind == "list" or Forage.KINDS[find.kind].night)):
 			continue
 		if Forage.KINDS[find.kind].night and not night_left(farm):
 			continue
-		if find.id not in taken and not farm.forage_covered(find.at):
-			left += 1
+		if find.id in taken or farm.forage_covered(find.at):
+			continue
+		var good := Forage.good(find.kind)
+		counts[good] = counts.get(good, 0) + 1
+	# Stones and pebbles share storage. A new kind of packet needs a free slot.
+	var new_stacks: Array[int] = []
+	for good: String in counts:
+		var count: int = counts[good]
+		while count > 0 and TradeRules.room_problem(farm, good, count) != "":
+			count -= 1
+		if good.begins_with(FabRules.COLLECTIBLE_INPUT) and not farm.walk_collectibles.has(good.trim_prefix(FabRules.COLLECTIBLE_INPUT)):
+			new_stacks.append(count)
+		else:
+			left += count
+	new_stacks.sort()
+	for i: int in mini(new_stacks.size(), WalkAreaState.COLLECTIBLES_MAX - farm.walk_collectibles.size()):
+		left += new_stacks[-1 - i]
 	return left
 
 

@@ -1,4 +1,34 @@
 {
+  "unit_grades": {
+    "_note": "Once-in-a-Sol, its cutoff, the drift factors and the overhaul price [PLACEHOLDER].",
+    "rare_from": 98,
+    "overhaul_cr": 800,
+    "colors": {
+      "Ungraded": "#C7D6E4",
+      "Standard": "#EEF6F4",
+      "Good": "#78E8BC",
+      "Fine": "#80D5FF",
+      "Reference": "#E3AFFF",
+      "Once-in-a-Sol": "#FFDA75"
+    },
+    "tractor_fuel": {
+      "_note": "Fuel per meter as a share of normal use [PLACEHOLDER].",
+      "Ungraded": 1.0,
+      "Standard": 1.0,
+      "Good": 0.98,
+      "Fine": 0.96,
+      "Reference": 0.93,
+      "Once-in-a-Sol": 0.90
+    },
+    "drift": {
+      "Ungraded": 1.0,
+      "Standard": 1.0,
+      "Good": 0.98,
+      "Fine": 0.95,
+      "Reference": 0.90,
+      "Once-in-a-Sol": 0.85
+    }
+  },
   "instruments": {
     "hygrometer": {
       "role": "unit",
@@ -38,6 +68,7 @@
       "bench_minutes": 45
     },
     "rover_tire_pressure": {
+      "first_grade": true,
       "role": "unit",
       "display_name": "Rover Tire Gauge",
       "short_name": "Tire gauge",
@@ -55,6 +86,7 @@
       "_note": "M3a, researched 2026-11-22 then [PLACEHOLDER] until playtest: MPE ±0.5 % of a 100 psi span (3.45 kPa) and 0.1 psi steps (0.69 kPa), from the JACO Elite 100 PSI digital tire gauge. Drift is a game pace (MPE in about 25 days; usage drift first scaled with the MPE, then halved by Ryan, 2026-12-22, so that a heavy driver calibrates it less often), much faster than the stability a Honeywell ABP 100PG class sensor is specified for. AUD-1T's tire checks are the canon hook."
     },
     "dome_pressure": {
+      "first_grade": true,
       "role": "unit",
       "display_name": "Dome Atmosphere Gauge",
       "short_name": "Dome pressure",
@@ -69,6 +101,7 @@
       "_note": "M3a, researched 2026-11-22 then [PLACEHOLDER] until playtest: WIKA CPG1200 digital absolute gauge, 0 kPa to 160 kPa, ±0.25 % of span (0.40 kPa), 0.01 kPa display. Drift is a game pace (MPE in about 17 days), much faster than the gauge's specified long-term stability. Against the WD-1 the TUR is 3.11:1, under 4:1 on purpose (Ryan, 2026-11-22); the HB-700 (Tier 3) is its proper reference."
     },
     "terrarium_thermometer": {
+      "first_grade": true,
       "role": "unit",
       "display_name": "Terrarium Thermometer",
       "short_name": "Thermometer",
@@ -84,6 +117,7 @@
       "_note": "M3a, researched 2026-11-22 then [PLACEHOLDER] until playtest: a Pt100 RTD probe (Vaisala TMP115, ±0.25 °C over this range) on a TMT130-class transmitter; ±0.5 °C is the chosen game MPE, leaving room for the analog output and readout. 0.1 °C display (Testo 108 class). The FM-3 checks its 0 V to 10 V output, scaled to 0 °C to 50 °C, so 5 °C/V (standard_sensitivity converts the standard's volts into this unit's degrees Celsius). Drift is a game pace (MPE in about 25 days)."
     },
     "relay_timebase": {
+      "first_grade": true,
       "role": "unit",
       "display_name": "Relay Mast Timebase",
       "short_name": "Timebase",
@@ -256,6 +290,7 @@
       "_note": "Tier 3 (spec section 1.4 #4): calibrates the relay timebase. relay_disciplined: while some rover has line of sight to the relay it is locked to OIRM time and does not drift; otherwise it is in holdover, drifts at its aging rate, and its certificate lapses after initial_interval_days (3 [PLACEHOLDER]) until it locks again. It never goes to OIRM. Cited class spec: aging under 2 × 10^-12 per day (typical), and under 3 × 10^-10 over 0 °C to 50 °C, used here as the MPE. Certificate uncertainty, resolution, display and price are [PLACEHOLDER]. Old Orin supplies it [ASSUMPTION]; Orin is not in the game, so it can't be bought yet."
     },
     "soil_probe": {
+      "first_grade": true,
       "role": "unit",
       "display_name": "Plot Soil-Moisture Probe",
       "short_name": "Soil probe",
@@ -282,6 +317,7 @@
       "_note": "Tier 0 reference for the soil probe: soil samples weighed wet, oven-dried and weighed again (the gravimetric method), with a certified balance. Agent's proposal, not yet Ryan's; no maker name. Every number is [PLACEHOLDER]; drift takes it to its MPE in about 60 days like the other Tier 0 standards."
     },
     "field_hanging_scale": {
+      "first_grade": true,
       "role": "unit",
       "display_name": "Hanging Field Scale",
       "short_name": "Field scale",
@@ -298,6 +334,7 @@
       "_note": "Colony wildlife survey (docs/design/farm_animals.md section 4). Every number is [PLACEHOLDER]: MPE ±0.20 kg, drifts to MPE in 4 days without calibration, 0.01 kg display. It senses force (weight) and shows it as kilograms, so it is calibrated by hanging reference masses on it in the gravity it is used in. former_standards: what it was calibrated against before, and the standard_sensitivity its old records were made with."
     },
     "inertial_balance": {
+      "first_grade": true,
       "role": "unit",
       "display_name": "Inertial Balance",
       "short_name": "Inertial balance",

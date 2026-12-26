@@ -497,8 +497,13 @@ func _top_at(tops: PackedFloat32Array, from_corner: Vector3) -> float:
 
 ## A few stones at the foot of the walls, where nobody's feet come.
 func _loose_stones(cell: Vector2i, tint: Color) -> void:
+	# Keep the old wall's pebble rolls along the lip of the new alcove.
+	var alcove: Vector2i = Fishing.AREA_SPOT_CELLS[OlympusCrawl.ID][1] if _area.id == OlympusCrawl.ID else Vector2i(-2, -2)
+	if cell == alcove:
+		return
 	for side: int in 4:
-		if not _wall(_area, cell + AROUND[side]) or _rng.randf() < 0.45:
+		var neighbour: Vector2i = cell + AROUND[side]
+		if (neighbour != alcove and not _wall(_area, neighbour)) or _rng.randf() < 0.45:
 			continue
 		var out := Vector3(AROUND[side].x, 0.0, AROUND[side].y)
 		for _k: int in _rng.randi_range(1, 3):

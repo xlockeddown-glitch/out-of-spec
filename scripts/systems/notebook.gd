@@ -8,6 +8,7 @@ extends RefCounted
 ## (held). Every word here is a [PLACEHOLDER].
 
 const FISH: StringName = &"fish"
+const DEEP: StringName = &"deep"
 const REGISTER: StringName = &"register"
 const SPIDERS: StringName = &"tarantulas"
 const RECIPES: StringName = &"recipes"
@@ -66,7 +67,10 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 		FISH:
 			return [_section("CATCH LOG", YOURS, _fish(farm, player))]
 		REGISTER:
-			return [_section("ODILE'S REGISTER", YOURS, _register(farm, player))]
+			return [_section("ODILE'S REGISTER", YOURS, _register(farm, player, "pucker"))]
+		DEEP:
+			if Fishing.knows_deep_water(farm, player):
+				return [_section("Deep water", YOURS, _register(farm, player, "deep"))]
 		SPIDERS:
 			return [_section("MET AND KEPT", FARMS, _spiders(farm))]
 		RECIPES:
@@ -75,7 +79,8 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
-				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm))]
+				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
+				_section("ODD SOCKS", FARMS, _socks(farm))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -118,15 +123,16 @@ static func _fish(farm: Node, player: String) -> Array[Dictionary]:
 	return out
 
 
-static func _register(farm: Node, player: String) -> Array[Dictionary]:
+static func _register(farm: Node, player: String, page: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for id: StringName in Fishing.page_ids("pucker"):
+	for id: StringName in Fishing.page_ids(page):
 		var fish: Dictionary = Fishing.species(String(id))
 		var entry: Dictionary = Fishing.log_entry(farm, player, String(id))
 		var text: String = ""
 		if not entry.is_empty():
 			text = "Best %s cm. %s" % [SP811.number(float(entry["best_cm"]), 1), fish["card"]]
-		out.append(_row(String(id), not entry.is_empty(), fish["name"], text, fish["hint"]))
+		var hint: String = Fishing.spot_name(fish.spots[0]) if page == "deep" else fish["hint"]
+		out.append(_row(String(id), not entry.is_empty(), fish["name"], text, hint))
 	return out
 
 
@@ -250,6 +256,13 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 	return false
 
 
+static func _lists(farm: Node) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for paper: Dictionary in DataManager.get_records(&"shopping_lists", "lists"):
+		rows.append(_row(paper.id, paper.id in farm.shopping_lists, paper.title, paper.text, "The wind has it. Look around the farm."))
+	return rows
+
+
 static func _logs(farm: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for area_id: String in WalkArea.ids():
@@ -269,6 +282,15 @@ static func _old_standards(farm: Node) -> Array[Dictionary]:
 		if id.begins_with(OLD_STANDARD_PREFIX):
 			out.append(_row(id, farm.colony_item_count(id) > 0 or _any_opened(farm, givers[id]), item_name(id),
 				"Found in the %s" % _giver_places(givers[id]), PLACE_HINT % _giver_places(givers[id])))
+	return out
+
+
+static func _socks(farm: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for pair: String in AiringCupboard.PAIRS:
+		var count := AiringCupboard.halves(farm.odd_socks.found, pair)
+		out.append(_row(pair, count > 0, AiringCupboard.line(pair + "_name"),
+			AiringCupboard.line(pair if count == 2 else "half"), AiringCupboard.line("hint")))
 	return out
 
 

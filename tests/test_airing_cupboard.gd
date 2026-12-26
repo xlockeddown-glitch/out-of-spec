@@ -191,7 +191,7 @@ func _walk(scene: WalkAreaScene) -> String:
 			if not body.test_move(Transform3D(Basis.IDENTITY, a), b - a) and not body.test_move(Transform3D(Basis.IDENTITY, b), a - b):
 				reached[next] = true
 				todo.append(next)
-	for c: Vector2i in Room.CELLS.values() + [Room.EXIT, Room.HOLE, Vector2i(3, 1), Vector2i(15, 2), Vector2i(2, 9), Vector2i(13, 10)]:
+	for c: Vector2i in Room.CELLS.values() + Room.SLOTS + [Room.EXIT, Room.HOLE, Vector2i(3, 1), Vector2i(15, 2), Vector2i(2, 9), Vector2i(13, 10)]:
 		if not reached.has(c):
 			return "Cannot walk to %s" % c
 		var head: Vector3 = area.cell_to_world(c) + Vector3.UP * 1.45

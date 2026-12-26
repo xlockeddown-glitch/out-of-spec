@@ -52,6 +52,7 @@ signal credential_changed  # Form C-1: Sora-7's credential
 signal coffee_book_changed  # The Ice Point's orders book (slice 425)
 signal groundfall_changed  # The laundry pod (slice 416)
 signal dials_changed
+signal socks_changed
 signal sticks_changed  # B Shift (slice 420)
 signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
 signal quiet_changed  # The Quiet House (slice 422)
@@ -65,6 +66,7 @@ signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
+signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
 signal prospecting_changed  # prospect_log changed (slice 328B)
 ## Slice 331 hook: a dish chosen to show off at home (display_dish). Nothing places it yet.
@@ -529,6 +531,8 @@ var rover_condition: Dictionary = {}
 ## Slice 380: lifetime repairs of each rover, rover id -> count, whoever did them. A quest step
 ## with "rover": "own" reads it. Host-run, saved (SAVED_LATER: an old save loads {}).
 var rover_repairs: Dictionary = {}
+## Only settled farm tractors have an entry. Older farms still get their first try.
+var rover_grades: Dictionary = {}
 ## Cooking (slice 330), per player: { player: { recipe id: times cooked } } for each recipe learned (a card,
 ## an experiment, a quest; 0 = learned, never cooked), and { player: { dish id: count } } for dishes in hand.
 ## Host-run, saved (SAVED_LATER: an old save loads {}).
@@ -568,6 +572,7 @@ var belt_finds_taken: Dictionary = {}
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
 var forage_taken: Dictionary = {}
+var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
 ## Host-run (catch_belt_spider), saved, synced via belt_spider_changed.
@@ -818,6 +823,7 @@ var groundfall_stage: String:
 	get:
 		return GroundfallCase.stage_of(self)
 var dial_days: Dictionary = {}
+var odd_socks: Dictionary = {"found": [], "day": -1}
 ## The way down to B Shift (slice 420, SticksCase). Nothing in it is secret.
 var sticks_state: Dictionary = {}
 var sticks_stage: String:
@@ -1413,7 +1419,7 @@ var player_skill_xp: Dictionary = {}
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
 ## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
-## the once-only XP sources each player was paid { player: { source: true } }. Saved.
+## fishing discoveries and once-only XP sources { player: { source: true } }. Saved.
 var fish_next_id: int = 0
 var fish_paid: Dictionary = {}
 ## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
@@ -1455,6 +1461,8 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var bite: Dictionary = _fish_bites.get(player, {})
 	_fish_bites.erase(player)
 	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
+		return { "ok": false, "reason": "It got away." }
+	if bite.get("spot", "") in Fishing.LOCAL_POOLS and not Fishing.at_spot(self, player, bite.spot):
 		return { "ok": false, "reason": "It got away." }
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
@@ -1933,7 +1941,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"side_state",
 	"umbra_state",  # Slice 560
 	"slotted_spool_fade_pct",
-	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dial_days", "dug",
+	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dial_days", "odd_socks", "dug",
 	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1946,7 +1954,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
 	"hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "forage_taken", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters",
@@ -2441,6 +2449,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
+	var lists_problem: String = Forage.lists_problem(data.get("shopping_lists", []))
+	if lists_problem != "":
+		return lists_problem
 	var meeting_problem := Meetings.record_problem(data.get("animals_met", {}))
 	if meeting_problem != "":
 		return meeting_problem
@@ -2465,8 +2476,14 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			return pet_problem
 	if SpecialPets.saved_problem(data.get("show_tarantulas", {})) != "":
 		return "'show_tarantulas' %s" % SpecialPets.saved_problem(data["show_tarantulas"])
+	if data.has("odd_socks") and not AiringCupboard.valid(data.odd_socks, data.world_seed, floori(umbra_now)):
+		return AiringCupboard.line("bad_book")
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
+	var greens: Dictionary = data.get("walk_areas", {}).get(ColonyRuin.UPPER_ID, {}).get("node_taken_days", {})
+	for plant: String in greens:
+		if greens[plant] > floori(umbra_now):
+			return "Invalid greenhouse harvest record."
 	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data), HydroRules.saved_problem(data), TradeRules.saved_problem(data), ProspectRules.saved_problem(data)]:
 		if problem != "":
 			return problem
@@ -2684,6 +2701,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 				return "Sensor '%s' has a '%s' that is not a finite number." % [id, key]
 		# Instruments no longer in the data are skipped on load, not refused.
 		probe.instrument_id = str(id)
+		probe.first_grade = sensors[id].first_grade if sensors.has(id) else ""
 		if (sensors.has(str(id)) or str(id) in robot_sensors) and not probe.apply_dict(state):
 			return "Sensor '%s' can't load." % id
 	for id: String in data.get("tagged_instruments", []):
@@ -3039,6 +3057,18 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	rng.state = data["rng_state"]
 	# Listeners hold these sensors, so they are restored in place.
 	var states: Dictionary = fresh.sensors_to_dict()
+	if not part:
+		# Buying a standard also sets last_cal_day. Only the log distinguishes a
+		# completed calibration (even on day zero) from commissioning or a remote zero.
+		var legacy: Dictionary = {}
+		for id: String in states:
+			if states[id].has("first_grade") and not data["sensors"].get(id, {}).has("first_grade"):
+				legacy[id] = true
+		if not legacy.is_empty():
+			for record: Dictionary in data["cal_log"]:
+				var id: String = record["instrument_id"]
+				if legacy.has(id) and record["standard_id"] != "" and record.get("traceable", true):
+					states[id]["first_grade"] = MinigameScore.STANDARD_GRADE
 	for id: Variant in data["sensors"]:
 		if states.has(id):
 			var rate: float = states[id]["usage_drift_rate"]
@@ -3751,8 +3781,11 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	elif was_adjusted:
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
+	var prior_drift: float = sensor.daily_drift()
 	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
 	if traceable:
+		if sensor.grade_due() and MinigameScore.counts_for(performed_by, robot_id):
+			sensor.settle_grade(tried, performed_by, CoopUI.player_name(performed_by, self))
 		suspect_units.erase(instrument_id)  # redone after a recall
 		# A standard's interval stays as it is, as at OIRM [ASSUMPTION].
 		if sensor.role == "standard":
@@ -3838,7 +3871,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
-	Pairing.after_calibration(self, record)
+	Pairing.after_calibration(self, record, prior_drift)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
 	_credibility_after_calibration(record)
@@ -4342,6 +4375,103 @@ func _player(player_id: String) -> String:
 	return player_id if player_id != "" else local_player_id
 
 
+func rover_grade(rover_id: String) -> String:
+	return rover_grades.get(_tank_id(rover_id), {}).get("first_grade", MinigameScore.UNGRADED)
+
+
+## The farm checks the same parked tractor when offering and finishing the job.
+func tractor_problem(rover_id: String, who: String) -> String:
+	if tractor_job != TRACTOR_JOB_DONE:
+		return "Finish the tractor errand first."
+	if who == MANAGER_ID or rover_id == TUNNEL_ROVER or (rover_id != ROVER and not rover_owners.has(rover_id)) or owner_of_rover(rover_id) != who:
+		return "Choose your own tractor."
+	if place_of(who) != ZonePresence.FARM or not fuel_actor_near(who, rover_id):
+		return "Stand beside your tractor."
+	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
+	if rovers.driver(rover_id) != "" or is_autopilot_moving(rover_id):
+		return "Park your tractor first."
+	return ""
+
+
+func tractor_offer(rover_id: String) -> String:
+	if not rover_grades.has(rover_id):
+		return "Set up the wheels"
+	var record: Dictionary = rover_grades[rover_id]
+	if record.overhaul == "pending":
+		return "Set up the wheels again"
+	if record.overhaul == "" and record.first_grade != MinigameScore.RARE:
+		return "Overhaul the tractor"
+	return ""
+
+
+func setup_tractor(rover_id: String, player_id: String, score: int = MinigameScore.SKIPPED) -> Dictionary:
+	var problem: String = tractor_problem(rover_id, player_id)
+	if FarmCommands.guest or problem != "":
+		return {"ok": false, "reason": problem}
+	var record: Dictionary = rover_grades.get(rover_id, {})
+	var retry: bool = record.get("overhaul") == "pending"
+	if not record.is_empty() and not retry:
+		return {"ok": false, "reason": "This tractor already has a grade."}
+	var grade: String = MinigameScore.unit_grade(score)
+	var kept: bool = retry and not MinigameScore.improves_unit(grade, record.first_grade)
+	if not kept:
+		record = {"first_grade": grade, "graded_by": player_id, "graded_name": CoopUI.player_name(player_id, self)}
+	record.overhaul = "used" if retry else ""
+	rover_grades[rover_id] = record
+	workshop_changed.emit()
+	# Only the sender's reply reveals the grade. Sync may arrive first.
+	return {"ok": true, "unit_grade": record.first_grade, "graded_name": record.graded_name, "grade_kept": kept}
+
+
+func overhaul_tractor(rover_id: String, player_id: String) -> String:
+	if FarmCommands.guest:
+		return "Ask the host."
+	var problem: String = tractor_problem(rover_id, player_id)
+	if problem != "":
+		return problem
+	var record: Dictionary = rover_grades.get(rover_id, {})
+	if record.is_empty():
+		return "Set up the wheels first."
+	if record.overhaul != "":
+		return "This tractor has already had its overhaul."
+	if record.first_grade == MinigameScore.RARE:
+		return "This tractor already has the top grade."
+	var price: int = DriftingSensor.overhaul_cost()
+	if credits < price:
+		return _short_for_overhaul(price)
+	# Mark the paid try before either signal can start another purchase.
+	record.overhaul = "pending"
+	add_credits(-price)
+	workshop_changed.emit()
+	return ""
+
+
+func _short_for_overhaul(price: int) -> String:
+	return "An overhaul costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
+
+
+## The host sells one fresh try. Mark it before the payment signals to listeners.
+func overhaul_unit(instrument_id: String, player_id: String = "") -> String:
+	var unit: DriftingSensor = get_sensor(instrument_id)
+	if unit == null or unit.first_grade == "":
+		return "That instrument cannot be overhauled."
+	if unit.overhaul != "":
+		return "This unit has already had its overhaul."
+	if unit.grade_due():
+		return "Calibrate this unit first."
+	if not unit.can_overhaul():
+		return "This unit already has the top grade."
+	var price: int = DriftingSensor.overhaul_cost()
+	if credits < price:
+		return _short_for_overhaul(price)
+	var problem: String = bench_problem(instrument_id, player_id)
+	if problem != "":
+		return problem
+	unit.overhaul = "pending"
+	add_credits(-price)
+	return ""
+
+
 ## The player's bench calibration: calibrate() against the standard, then the
 ## bench time passes on the game clock (instruments keep drifting meanwhile).
 ## The record gains "bench_minutes". `performed_by` is as in calibrate(). A
@@ -4353,9 +4483,19 @@ func calibrate_at_bench(instrument_id: String, performed_by: String = "") -> Dic
 	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", performed_by)
 	if GameClock.waits_within(minutes / 1440.0):
 		return { "ok": false, "refused": true, "reason": NO_TIME_TONIGHT }
+	var settling: bool = sensor.grade_due()
+	var previous_grade: String = sensor.first_grade
 	var record: Dictionary = calibrate(instrument_id, performed_by, true, minutes)
 	if record.is_empty() or record.get("refused", false):
 		return record
+	# Only the player whose calibration settled the grade gets the reveal, in this reply. By design
+	# every other player, even one with this instrument open at the bench, just sees the settled grade
+	# after the sync: the reveal is never put in the synced log. A sync may reach the bench first.
+	if settling and not sensor.grade_due():
+		record = record.duplicate()
+		record["unit_grade"] = sensor.first_grade
+		record["graded_name"] = sensor.graded_name
+		record["grade_kept"] = previous_grade == sensor.first_grade
 	if minutes > 0.0:
 		GameClock.advance(minutes / 1440.0)
 	return record
@@ -5154,6 +5294,8 @@ func _drop_farm_rover(rid: String) -> void:
 		fuel_changed.emit()
 	var bench_moved: bool = rover_condition.erase(rid)
 	if rover_repairs.erase(rid):
+		bench_moved = true
+	if rover_grades.erase(rid):
 		bench_moved = true
 	if bench_moved:
 		workshop_changed.emit()
@@ -6729,7 +6871,7 @@ func _card_triggered(robot_id: String, card: Dictionary) -> bool:
 			return target.cal_due_day - today <= DUE_CARD_LEAD_DAYS or target.runs_out_today(today)
 		# These spec fields come from sensor_drift_config, including the guard-band ratio.
 		return record_reaches_guard_band(last_cal_records.get(card["target"], {}), today,
-			target.daily_drift_rate, target.mpe, target.acceptance_ratio)
+			target.daily_drift(), target.mpe, target.acceptance_ratio)
 	# Off by a plot it can't bring the soil it reads on target, so it tries once
 	# a day [PLACEHOLDER] instead of every tick.
 	if _robot_plot_offset(robot_id) != 0 and _latest_day_at(card["hour"]) <= int(card["last_day"]):
@@ -11307,7 +11449,11 @@ func rover_capacity(rover_id: String, player_id: String = "") -> float:
 		who = player_id
 	else:
 		who = CoopRovers.driver(rover_id)
-	return Loadout.capacity(loadout_of(who)["parts"]) * storm_range_factor()
+	# Both drain and the loop forecast divide by range. The grade follows the tank,
+	# even when the driver brings a different power unit to a zone.
+	var base: float = Loadout.capacity(loadout_of(who)["parts"]) * storm_range_factor()
+	var fuel: float = DataManager.get_number(DriftingSensor.CONFIG_TABLE, "unit_grades/tractor_fuel/" + rover_grade(rover_id), 1.0)
+	return base / fuel
 
 
 ## Slice 275: dust-storm days cut rover range. Derived only from the synced day and
@@ -17046,7 +17192,8 @@ func place_decor(piece_id: String, cell: Vector3i, rot: int, player_id: String =
 	_take_decor_stock(piece_id)
 	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": stored_rot, "floor": floor_idx, "by": _player(player_id), "extra": {} }
 	(house_state["pieces"] as Array).append(entry)
-	_award_house_xp(entry, player_id, int(check["level"]))
+	if piece_id != Forage.FRIDGE:
+		_award_house_xp(entry, player_id, int(check["level"]))
 	house_changed.emit()
 	return ""
 
@@ -18618,11 +18765,11 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	if find_id in forage_taken_today():
 		return "Someone already picked it up."
 	var find: Dictionary = ZoneDepth.find_in({"finds": Forage.for_day(world_seed, day)}, find_id)
-	if find.is_empty():
+	if find.is_empty() or not Forage.available(find.kind, shopping_lists):
 		return "There is nothing there."
 	var spec: Dictionary = Forage.KINDS[find.kind]
 	if spec.night and not forage_night():
-		return "The frost has melted."
+		return spec.get("gone", "The frost has melted.")
 	if forage_covered(find.at):
 		return "It is covered up."
 	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
@@ -18632,9 +18779,16 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 	if full != "":
 		return full
 	forage_taken = PhobosDepth.with_taken(forage_taken, day, find_id)
-	TradeRules._add(self, good, spec.count)
+	if find.kind == "list":
+		shopping_lists.append(Forage.next_list(world_seed, shopping_lists))
+		if shopping_lists.size() == Forage.LIST_COUNT:
+			decor_found[Forage.FRIDGE] = int(decor_found.get(Forage.FRIDGE, 0)) + 1
+			house_changed.emit()
+	else:
+		TradeRules._add(self, good, spec.count)
 	_award_xp("forage_" + find.kind, who)
-	TradeRules._announce(self, good)
+	if good != "":
+		TradeRules._announce(self, good)
 	forage_changed.emit()
 	return ""
 
@@ -19329,6 +19483,10 @@ func nana_aim(ahead_m: int, give_m: int, player_id: String = "") -> Dictionary:
 
 func nana_look(player_id: String = "") -> Dictionary:
 	return NanaCase.look(self, _player(player_id))
+
+
+func pick_sock(place: int, player_id: String = "") -> String:
+	return AiringCupboard.collect(self, _player(player_id), place)
 
 
 ## Into the Airing Cupboard by the camp's crack (slice 606). Checked by AiringCupboard on the host.

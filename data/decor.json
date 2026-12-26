@@ -690,6 +690,19 @@
       "tier": 0
     },
     {
+      "id": "decor_fridge_door",
+      "name": "Fridge door",
+      "kind": "wall",
+      "size": [1, 1],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "quest",
+      "price": 0,
+      "theme": "stone",
+      "tier": 0
+    },
+    {
       "id": "decor_quest_clock",
       "name": "Brass Clock",
       "kind": "wall",

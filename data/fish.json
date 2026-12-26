@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 326 fishing, just for fun (no leaderboards). Every number and name is a [PLACEHOLDER]. spots: a place kind to fish at and its Fishing level gate (min_level); a species is only caught at the spots it lists, and at the higher of its own min_fishing_level and the spot's gate. rarity weights are in rarity; a rarer species is rolled less often among those the player can catch. length_cm is [min, max]; weight is length x weight_per_cm kg (+- 15 %); value is credits for an average fish at 1 star (Fishing.value_of scales it by size and stars); difficulty 0 to 1 narrows the minigame's zone (FishingBar). A species with night true only bites from dusk to dawn, and one with lake true only in the West River's lake. seasons (a list, West River fish only) names the seasons a species bites in, and one with storm true only bites on a day a dust storm blows. river: hint_after is how many West River fish a player lands before the catch log hints at the seasonal ones they still miss; rick_says is Rick's line on the fishing panel by the pump house, storm before the season's. market: repeat_pct is the price of each next fish of one kind a player sells in a day, in percent (the last one holds until dawn), order_pct what today's wanted kind pays, rick_pct what Rick pays at the pump house for river fish (Fishing.price). A page puts a species in its own notebook section outside the catch log. bites lists alternative windows by side, from_mark inclusive, until_mark exclusive, and mouth true for the Clean Trickle only. release logs a catch and puts it back unpaid. sold_as groups kinds for the daily price steps. The card follows a best length and the hint stands in until the first catch. All words are [PLACEHOLDER]s.",
+  "_note": "Slice 326 fishing, just for fun (no leaderboards). Every number and name is a [PLACEHOLDER]. spots: a place kind to fish at and its Fishing level gate (min_level); a species is only caught at the spots it lists, and at the higher of its own min_fishing_level and the spot's gate. rarity weights are in rarity; a rarer species is rolled less often among those the player can catch. length_cm is [min, max]; weight is length x weight_per_cm kg (+- 15 %); value is credits for an average fish at 1 star (Fishing.value_of scales it by size and stars); difficulty 0 to 1 narrows the minigame's zone (FishingBar). A species with night true only bites from dusk to dawn, and one with lake true only in the West River's lake. seasons (a list, West River fish only) names the seasons a species bites in, and one with storm true only bites on a day a dust storm blows. river: hint_after is how many West River fish a player lands before the catch log hints at the seasonal ones they still miss; rick_says is Rick's line on the fishing panel by the pump house, storm before the season's. market: repeat_pct is the price of each next fish of one kind a player sells in a day, in percent (the last one holds until dawn), order_pct what today's wanted kind pays, rick_pct what Rick pays at the pump house for river fish (Fishing.price). A page puts a species in its own notebook section outside the catch log. bites lists alternative windows by side, from_mark inclusive, until_mark exclusive, and mouth true for the Clean Trickle only. release logs a catch and puts it back unpaid. sold_as groups kinds for the daily price steps. The card follows a best length and the hint stands in until the first catch. All words are [PLACEHOLDER]s. Deep pool placements, colours, motion, XP descriptions and weight per cm are [PLACEHOLDER]s.",
   "market": { "repeat_pct": [100, 80, 60, 45, 30, 20, 10], "order_pct": 150, "rick_pct": 125 },
   "river": {
     "hint_after": 10,
@@ -23,6 +23,10 @@
     { "id": "cave_pool", "name": "Cave pool", "min_level": 12, "xp_source": "fish_cave_pool", "areas": ["mine_crawl"] },
     { "id": "ice_hole", "name": "Ice hole", "min_level": 22, "xp_source": "fish_ice_hole", "areas": ["ice_crawl"] },
     { "id": "frost_hole", "name": "Frost Flats ice hole", "min_level": 35, "xp_source": "fish_frost_hole", "areas": [] },
+    { "id": "gallery_pool", "name": "Listening pool", "min_level": 8, "xp_source": "fish_gallery_pool", "areas": ["lower_gallery"] },
+    { "id": "seep_pool", "name": "Canyon seep", "min_level": 15, "xp_source": "fish_seep_pool", "areas": ["valles_crawl"] },
+    { "id": "drill_well", "name": "Drill well", "min_level": 28, "xp_source": "fish_drill_well", "areas": ["polar_crawl"] },
+    { "id": "vent_pool", "name": "Warm vent pool", "min_level": 38, "xp_source": "fish_vent_pool", "areas": ["olympus_crawl"] },
     { "id": "lava_pool", "name": "Hot basalt pool", "min_level": 50, "xp_source": "fish_lava_pool", "areas": ["lava_crawl"] },
     { "id": "west_river", "name": "West River", "min_level": 1, "xp_source": "fish_west_river", "areas": [] },
     { "id": "pucker_lake", "name": "Pucker Lake", "min_level": 1, "xp_source": "fish_pucker_lake", "areas": [] }
@@ -112,6 +116,30 @@
       "bites": [{"side": "open", "from_mark": "q7"}] },
     { "id": "blue_hour_trout", "name": "Blue Hour Trout", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 22, "rarity": "rare", "length_cm": [30, 70], "weight_per_cm": 0.035, "value": 100, "difficulty": 0.6, "sold_as": "pucker", "night": true,
       "card": "Deep blue. Its little lights brighten at dusk.", "hint": "Pucker Lake, clean water, after dark.",
-      "bites": [{"side": "open", "from_mark": "q7"}] }
+      "bites": [{"side": "open", "from_mark": "q7"}] },
+    { "id": "seep_minnow", "name": "Seep minnow", "spots": ["seep_pool"], "page": "deep", "min_fishing_level": 15, "rarity": "common", "length_cm": [4, 10], "weight_per_cm": 0.004, "value": 18, "difficulty": 0.3,
+      "card": "Lives where the wall sweats." },
+    { "id": "ledge_loach", "name": "Ledge loach", "spots": ["seep_pool"], "page": "deep", "min_fishing_level": 18, "rarity": "uncommon", "length_cm": [10, 26], "weight_per_cm": 0.006, "value": 45, "difficulty": 0.45,
+      "card": "Holds on. That's the whole plan." },
+    { "id": "echo_perch", "name": "Echo perch", "spots": ["seep_pool"], "page": "deep", "min_fishing_level": 26, "rarity": "rare", "length_cm": [20, 45], "weight_per_cm": 0.021, "value": 85, "difficulty": 0.6,
+      "card": "Hears you before you hear it." },
+    { "id": "core_shrimp", "name": "Core shrimp", "spots": ["drill_well"], "page": "deep", "min_fishing_level": 28, "rarity": "common", "length_cm": [2, 5], "weight_per_cm": 0.002, "value": 28, "difficulty": 0.35,
+      "card": "Smaller than its own shadow." },
+    { "id": "slow_char", "name": "Slow char", "spots": ["drill_well"], "page": "deep", "min_fishing_level": 32, "rarity": "uncommon", "length_cm": [20, 50], "weight_per_cm": 0.015, "value": 65, "difficulty": 0.5,
+      "card": "In no hurry. It has seen the ice come and go." },
+    { "id": "long_sleep_eel", "name": "Long-sleep eel", "spots": ["drill_well"], "page": "deep", "min_fishing_level": 42, "rarity": "rare", "length_cm": [40, 110], "weight_per_cm": 0.007, "value": 100, "difficulty": 0.7,
+      "card": "It was asleep. It would like you to know that." },
+    { "id": "vent_guppy", "name": "Vent guppy", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 38, "rarity": "common", "length_cm": [3, 7], "weight_per_cm": 0.002, "value": 38, "difficulty": 0.45,
+      "card": "Swims in circles to stay cool." },
+    { "id": "kettle_carp", "name": "Kettle carp", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 44, "rarity": "uncommon", "length_cm": [25, 60], "weight_per_cm": 0.02, "value": 75, "difficulty": 0.6,
+      "card": "Always just off the boil." },
+    { "id": "soot_catfish", "name": "Soot catfish", "spots": ["vent_pool"], "page": "deep", "min_fishing_level": 52, "rarity": "rare", "length_cm": [40, 100], "weight_per_cm": 0.025, "value": 130, "difficulty": 0.75,
+      "card": "The whiskers come out clean. Nobody knows how." },
+    { "id": "hush_minnow", "name": "Hush minnow", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 8, "rarity": "common", "length_cm": [4, 11], "weight_per_cm": 0.0035, "value": 15, "difficulty": 0.25,
+      "card": "Quiet, even for a fish." },
+    { "id": "lamp_darter", "name": "Lamp darter", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 18, "rarity": "uncommon", "length_cm": [7, 17], "weight_per_cm": 0.0045, "value": 36, "difficulty": 0.42,
+      "card": "Comes up to look at the light." },
+    { "id": "humming_loach", "name": "Humming loach", "spots": ["gallery_pool"], "page": "deep", "min_fishing_level": 26, "rarity": "rare", "length_cm": [17, 37], "weight_per_cm": 0.016, "value": 86, "difficulty": 0.62,
+      "card": "You feel it in the line before you see it." }
   ]
 }

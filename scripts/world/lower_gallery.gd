@@ -2,6 +2,7 @@ class_name LowerGallery
 extends RefCounted
 
 const ID: String = "lower_gallery"
+const STONE := Color("#b98974")
 const RADIO := Vector2i(6, 5)
 const CELLS: Dictionary[String, Vector2i] = {
 	"lamp": Vector2i(4, 5), "map": Vector2i(8, 11), "tubes": Vector2i(7, 3), "snacks": Vector2i(12, 2),
@@ -19,7 +20,7 @@ static func build() -> WalkArea:
 	area.exit_scene = SceneSwitcher.FARM_SCENE
 	area.spawn_cell = Vector2i(2, 3)
 	area.hatch_cell = area.spawn_cell
-	area.look = {"wall": Color("#42405a"), "floor": Color("#b98974"), "ambient": Color("#ffe1ce"),
+	area.look = {"wall": Color("#42405a"), "floor": STONE, "ambient": Color("#ffe1ce"),
 		"bg": Color("#241f38"), "ambient_energy": 0.83}
 	area.rows = PackedStringArray([
 		"###################",

@@ -6,7 +6,7 @@ const SEED: int = 77
 const IDS: Array[String] = ["colony_ruin", "colony_ruin_upper", "vent_maze"]
 ## Measured in the game before the walls were redrawn. `map`: every solid by its cell, # a box as wide as the cell
 ## and 1.5 m high, D the same as a shut door, a dot nothing. `more`: the solids that are none of these. `drawn`: all
-## triangles in the scene. `surfaces`: the surfaces of all its meshes.
+## triangles in the scene. `surfaces`: the surfaces of all its meshes. The upper ruin also counts the greenhouse plants (slice 714).
 const BEFORE: Dictionary = {
 	"colony_ruin": {
 		"map": [
@@ -55,21 +55,25 @@ const BEFORE: Dictionary = {
 			"####################",
 		],
 		"more": [
+			"Area3D (1.2, 1.3, 1.2) (5.0, 0.65, 0.0) false 8 true",
+			"Area3D (1.6, 2.0, 1.6) (-1.0, 1.0, -4.0) false 0 false",
 			"Area3D (1.6, 2.0, 1.6) (-15.0, 1.0, -6.0) false 8 true",
 			"Area3D (1.6, 2.0, 1.6) (-17.0, 1.0, 0.0) false 8 true",
 			"Area3D (1.6, 2.0, 1.6) (-3.0, 1.0, -6.0) false 8 true",
+			"Area3D (1.6, 2.0, 1.6) (-5.0, 1.0, -4.0) false 0 false",
+			"Area3D (1.6, 2.0, 1.6) (-5.0, 1.0, 0.0) false 0 false",
 			"Area3D (1.6, 2.0, 1.6) (-9.0, 1.0, 0.0) false 8 true",
 			"Area3D (1.6, 2.0, 1.6) (11.0, 1.0, -6.0) false 8 true",
 			"Area3D (1.6, 2.0, 1.6) (15.0, 1.0, 4.0) false 8 true",
 			"Area3D (1.6, 2.0, 1.6) (17.0, 1.0, -4.0) false 8 true",
+			"Area3D (1.6, 2.0, 1.6) (3.0, 1.0, -2.0) false 0 false",
 			"Area3D (1.6, 2.0, 1.6) (3.0, 1.0, -6.0) false 8 true",
-			"Area3D (1.6, 2.0, 1.6) (5.0, 1.0, 0.0) false 8 true",
 			"Area3D (1.6, 2.0, 1.6) (9.0, 1.0, 4.0) false 8 true",
 			"CharacterBody3D CapsuleShape3D (-15.0, 0.8, -4.0) false 0 true",
 			"StaticBody3D (42.0, 1.0, 20.0) (0.0, -0.5, 0.0) false 1 true",
 		],
 		"drawn": 97208,
-		"surfaces": 172,
+		"surfaces": 178,
 	},
 	"vent_maze": {
 		"map": [

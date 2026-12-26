@@ -83,6 +83,8 @@ var valve_nodes: Dictionary[String, Node3D] = {}
 var bulkhead_nodes: Dictionary[String, Node3D] = {}
 var puzzle_nodes: Array[Dictionary] = []
 var cache_nodes: Dictionary = {}
+var _cupboard: AiringCupboardRoom
+var _sock_click: Clickable
 var deposit_clicks: Dictionary = {}
 var door_bodies: Dictionary = {}
 var piece_nodes: Dictionary = {}
@@ -153,6 +155,8 @@ var cave_meeting: CaveMeeting
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
+var _ripple_pool: MeshInstance3D
+var _pool_time: float = 0.0
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
 var _log_left: float = 0.0
@@ -263,6 +267,9 @@ func _exit_tree() -> void:
 	if ledge != null:
 		return  # MoonWalkers says goodbye.
 	_unbind_deposits()
+	for change: Signal in [GameState.socks_changed, GameState.farm_loaded]:
+		if change.is_connected(refresh):
+			change.disconnect(refresh)
 	CoopWalkers.leave_area(GameState.local_player_id)
 	if _leaving and area.id == ElevatorRooms.LOBBY_ID and area_id == area.id:
 		if FarmCommands.guest:
@@ -341,6 +348,9 @@ func _process(delta: float) -> void:
 	if ledge != null:
 		ledge.tick(delta)
 		return
+	if _ripple_pool != null and not GameSettings.reduced_effects():
+		_pool_time += delta
+		_ripple_pool.set_blend_shape_value(0, 0.5 + 0.5 * sin(_pool_time))
 	_watch_leave(delta)
 	if CoopWalkers.is_shut_out() and not _leaving:
 		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT)
@@ -496,9 +506,18 @@ func readout_text() -> String:
 # Slice 343: the host sends a guest each changed area at once (CoopSync walk_area), and the scene
 # refreshes on GameState.walk_areas_changed as well as every 0.5 s.
 func refresh() -> void:
+	_hint_dirty = true
 	if _elevator != null:
 		_update_elevator(0.0)
 	state = _merged(GameState.walk_area_state(area.id))
+	if _cupboard != null:
+		_cupboard.props.laundry(GameState)
+		var original: Clickable = _interactions["cupboard:sock"][1]
+		original.enabled = "striped" not in GameState.odd_socks.found
+		original.collision_layer = 8 if original.enabled else 0
+		_sock_click.enabled = AiringCupboard.slot(GameState) >= 0
+		_sock_click.collision_layer = 8 if _sock_click.enabled else 0
+		_sock_click.position = _cupboard.props.drop_at
 	for door_id: String in door_bodies:
 		var open: bool = state.door_open(door_id)
 		var body: Node3D = door_bodies[door_id]
@@ -542,9 +561,13 @@ func refresh() -> void:
 	var day := floori(GameClock.elapsed_days)
 	for node: Dictionary in area.nodes:
 		var click: Clickable = deposit_clicks[node.id]
-		click.visible = HandMining.available(state, node, day)
-		click.enabled = click.visible
-		click.collision_layer = 8 if click.visible else 0
+		click.enabled = HandMining.available(state, node, day)
+		click.collision_layer = 8 if click.enabled else 0
+		click.visible = click.enabled
+		if node.kind == "green":
+			click.visible = state.is_thrown(node.breaker)
+			click.get_node("Plant").visible = click.enabled
+			click.get_node("Sprout").visible = not click.enabled
 	if pieces != null:
 		pieces.refresh()
 	for door_id: String in _side_door_clicks:
@@ -595,6 +618,8 @@ func nearest_target() -> Dictionary:
 	var best: String = ""
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
+		if target[0] == "cupboard" and not _interactions["cupboard:" + target[1]][1].enabled:
+			continue
 		if target[0] == DeepLockers.ID and not _interactions[area.id + ":" + target[1]][1].enabled:
 			continue
 		if area.id == QuietHouse.ID and target[0] == "watches" and BedsCase.is_night(GameState.quiet_state):
@@ -623,7 +648,12 @@ func nearest_target() -> Dictionary:
 		if d <= best_d:
 			best_d = d
 			best = "air:%s" % cell
+	var nearby_pool: String = ""
 	for pool: Dictionary in area.fishing_spots:
+		if pool.id in Fishing.LOCAL_POOLS:
+			if _dist(area.cell_to_world(pool.cell)) <= REACH_M:
+				nearby_pool = "fish:" + str(pool.id)
+			continue
 		var d: float = _dist(area.cell_to_world(pool["cell"]))
 		if d <= best_d:
 			best_d = d
@@ -678,12 +708,19 @@ func nearest_target() -> Dictionary:
 		return {"call": _supper.bind("table"), "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("sit")]}
 	if best == "":
 		best = deposit
+	if best == "" and _cupboard != null:
+		var slot := AiringCupboard.slot(GameState)
+		if slot >= 0 and _dist(area.cell_to_world(AiringCupboard.SLOTS[slot])) <= REACH_M:
+			return {"call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
 	if best == "":
 		# The book only borrows E where no station or door can use it.
 		var id: String = DailyDials.PLACES.get(area.id, "")
 		if id != "" and _dist(DailyDials.SPOTS[id]) <= REACH_M and DailyDials.is_open(GameState, id):
 			return {"call": DailyDialUI.open_for.bind(self, id), "hint": "[%s] %s" % [Controls.prompt(&"interact"), DailyDials.row(id).prompt]}
-		return cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
+		var meeting: Dictionary = cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
+		if nearby_pool == "" or not meeting.is_empty():
+			return meeting
+		best = nearby_pool
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:
 		return {}
@@ -1098,6 +1135,8 @@ func leave() -> void:
 			return
 		if not SceneSwitcher.is_zone_scene(area.exit_scene):
 			ZoneDepth.arrive_from = area.id  # they may have come in by another room's hatch
+	if not area.fishing_spots.is_empty():
+		GameState._fish_bites.erase(GameState.local_player_id)
 	_go_out(area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE)
 
 
@@ -1550,6 +1589,12 @@ func _build_props() -> void:
 		lever_clicks[str(lever["id"])] = _click(at, hint % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])), "lever:" + str(lever["id"]))
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
+		if node.kind == "green":
+			var plant := _click(at, "Pick " + node.display_name.to_lower(), _on_deposit.bind(node), "deposit:" + node.id)
+			for part: String in ["Plant", "Sprout"]:
+				RoundKit.node(plant, part, part + node.id, ColonyRuin.plant.bind(node, part == "Sprout"), Vector3.DOWN * 0.82)
+			deposit_clicks[node.id] = plant
+			continue
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
 		var turn: int = posmod(node.cell.x + 2 * node.cell.y, 3)
 		MoonProps.place(click, "Deposit", CrawlMarks.ore(node.kind, area), Vector3.DOWN, 120.0 * turn)
@@ -1564,9 +1609,11 @@ func _build_props() -> void:
 		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])), "cache:" + str(cache["id"]))
 	for pool: Dictionary in area.fishing_spots:
 		var at: Vector3 = area.cell_to_world(pool["cell"])
-		MoonProps.place(_root, "Pool", CrawlMarks.pool(), at)
+		var basin: MeshInstance3D = MoonProps.place(_root, "Pool", CrawlMarks.pool(pool.id), at)
+		if pool.id in Fishing.LOCAL_POOLS:
+			_ripple_pool = basin
 		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
-		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]))
+		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]), pool.id in Fishing.LOCAL_POOLS)
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
 	_build_puzzle_props()
@@ -1631,15 +1678,38 @@ func _build_b_shift_props() -> void:
 func _build_airing_cupboard_props() -> void:
 	_torch.visible = false
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
-	var room := AiringCupboardRoom.new()
-	_root.add_child(room)
-	room.build(area)
+	_cupboard = AiringCupboardRoom.new()
+	_root.add_child(_cupboard)
+	_cupboard.build(area)
+	GameState.socks_changed.connect(refresh)
+	GameState.farm_loaded.connect(refresh)
 	for spot: String in AiringCupboard.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("see_" + spot)]
 		var use: Callable = _on_breathing_gap if spot == "breathing_gap" else _toast.bind(AiringCupboard.line(spot))
 		if spot == "pea_wall":
 			use = _on_pea_wall
 		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, use, "cupboard:" + spot, true)
+	_sock_click = _click(Vector3.ZERO, "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")], _on_sock)
+	# Low, so it never stands in front of another prompt.
+	((_sock_click.get_child(0) as CollisionShape3D).shape as BoxShape3D).size = Vector3(1.3, 0.4, 1.3)
+
+
+func _on_sock() -> void:
+	var slot := AiringCupboard.slot(GameState)
+	if slot >= 0 and _near(area.cell_to_world(AiringCupboard.SLOTS[slot])):
+		_pick_sock(slot)
+
+
+func _pick_sock(slot: int) -> void:
+	if _busy:
+		return
+	_busy = true
+	var reply: String = await FarmCommands.request(&"pick_sock", [slot])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	_toast(reply)
 
 
 func _on_pea_wall() -> void:
@@ -2104,7 +2174,12 @@ func _build_ruin_props() -> void:
 		else:
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.2, 0.76, 0.2)), at + Vector3(0.0, 0.38, 0.0), _mat(WALL_COLOR)))
 		log_nodes[str(entry["id"])] = slate
-		_click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])), "log:" + str(entry["id"]))
+		var click := _click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])), "log:" + str(entry["id"]))
+		if entry.id == "greenhouse_terminal":
+			# The top of the default box catches clicks aimed at the radish behind the slate.
+			var shape := click.get_child(0) as CollisionShape3D
+			(shape.shape as BoxShape3D).size = Vector3(1.2, 1.3, 1.2)
+			shape.position.y = -0.35
 	for stair: Dictionary in area.stairs:
 		if ElevatorRooms.has(area.id):
 			break  # The elevator's rooms draw and name their own stairs doors.

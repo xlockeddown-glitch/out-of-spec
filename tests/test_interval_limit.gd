@@ -155,3 +155,25 @@ func test_the_bench_says_what_happened_to_the_interval() -> String:
 		if got != case[1]:
 			return "%s: expected \"%s\", got \"%s\"" % [case[0], case[1], got]
 	return ""
+
+
+func test_first_calibration_uses_its_grade_on_the_new_sticker() -> String:
+	var saved: float = GameClock.elapsed_days
+	_set_day(1)
+	var problem: String = ""
+	for row: Array in [[-1, 1.0], [60, 0.98], [80, 0.95], [95, 0.90], [98, 0.85]]:
+		var gs: GameStateScript = _make_state()
+		var tire: DriftingSensor = gs.get_sensor(gs.TIRE_ID)
+		tire.cal_interval_days = 15
+		tire.usage_since_cal = 300.0
+		var drift: float = (tire.daily_drift_rate + 300.0 * tire.usage_drift_rate) * float(row[1])
+		var days: int = floori((tire.acceptance_ratio * tire.mpe - tire.as_left_residual) / drift)
+		MinigameScore.arm(gs, gs.TIRE_ID, row[0])
+		var record: Dictionary = gs.calibrate(gs.TIRE_ID)
+		if record.get("due_day") != 1 + days or tire.cal_due_day != 1 + days or record.get("due_distance_m") != tire.distance_limit():
+			problem = "Wrong first sticker for %s: %s." % [row, record]
+		gs.free()
+		if problem != "":
+			break
+	GameClock.elapsed_days = saved
+	return problem

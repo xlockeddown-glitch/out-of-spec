@@ -76,6 +76,7 @@ func _ready() -> void:
 	if not below:
 		GameState.terrain_changed.connect(_on_terrain_changed)
 		QuestSounds.listen(self, ZonePresence.FARM, _ear)
+		DailySounds.listen(self, ZonePresence.FARM, _ear)
 	rover.ore_mined.connect(ask.bind(&"drill").unbind(1))
 	rover.boulder_hit.connect(ask.bind(&"drill").unbind(1))
 	rover.soil_tilled.connect(ask.bind(&"till").unbind(1))

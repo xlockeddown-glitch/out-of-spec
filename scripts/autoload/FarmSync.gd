@@ -39,7 +39,7 @@ const SUM_BYTES: int = 32
 ## Each signal is emitted when one of these variables changed.
 const SHOWN_BY: Dictionary = {
 	&"npc_moods_changed": ["npc_moods", "npc_bonds"],
-	&"workshop_changed": ["parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done"],
+	&"workshop_changed": ["parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done"],
 	&"lab_xp_changed": ["lab_xp"],
 	&"quests_changed": ["quest_state", "quest_points", "player_quest_state"],
 	&"xp_certificates_changed": ["xp_certificates", "xp_certificates_spent"],
@@ -52,7 +52,7 @@ const SHOWN_BY: Dictionary = {
 	&"spider_care_changed": ["spider_care"],
 	&"strays_changed": ["strays_caught"],
 	&"belt_finds_changed": ["belt_finds_taken"],
-	&"forage_changed": ["forage_taken"],
+	&"forage_changed": ["forage_taken", "shopping_lists"],
 	&"meetings_changed": ["animals_met"],
 	&"moon_finds_changed": ["moon_finds_taken"],
 	&"belt_spider_changed": ["belt_spider_day"],
@@ -151,12 +151,14 @@ const SHOWN_BY: Dictionary = {
 	&"groundfall_changed": ["groundfall_state"],
 	&"sticks_changed": ["sticks_state"],
 	&"dials_changed": ["dial_days"],
+	&"socks_changed": ["odd_socks"],
 	&"certainty_changed": ["certainty_state"],
 	&"quiet_changed": ["quiet_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 	&"letters_changed": ["letters"],
+	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder"]

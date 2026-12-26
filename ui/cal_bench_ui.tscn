@@ -90,6 +90,13 @@ text = "INSTRUMENT"
 [node name="InstrumentOption" type="OptionButton" parent="Panel/Content/Glass/GlassBox/InstrumentRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(380, 44)
+fit_to_longest_item = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+
+[node name="UnitGrade" type="Label" parent="Panel/Content/Glass/GlassBox/InstrumentRow"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 
@@ -211,7 +218,37 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"ScopeCard"
 
-[node name="ResultLabel" type="Label" parent="Panel/Content/Glass/GlassBox/ResultPlate"]
+[node name="Lines" type="VBoxContainer" parent="Panel/Content/Glass/GlassBox/ResultPlate"]
+layout_mode = 2
+
+[node name="GradeRow" type="HBoxContainer" parent="Panel/Content/Glass/GlassBox/ResultPlate/Lines"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="GradeLine" type="Label" parent="Panel/Content/Glass/GlassBox/ResultPlate/Lines/GradeRow"]
+size_flags_horizontal = 3
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Pay" type="Button" parent="Panel/Content/Glass/GlassBox/ResultPlate/Lines/GradeRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+
+[node name="Overhaul" type="Button" parent="Panel/Content/Glass/GlassBox/ResultPlate/Lines/GradeRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "OVERHAUL"
+
+[node name="ResultLabel" type="Label" parent="Panel/Content/Glass/GlassBox/ResultPlate/Lines"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2

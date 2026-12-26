@@ -998,3 +998,21 @@ func _check_robot_roles(gs: GameStateScript) -> String:
 		return "A robot with nothing out of tolerance must score Good."
 
 	return ""
+
+
+func test_unit_due_even_after_its_kind_and_robot() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var problem: String = _ready_robot(gs)
+		if problem != "":
+			return problem
+		var id: String = gs.THERMOMETER_ID
+		var unit: DriftingSensor = gs.get_sensor(id)
+		MinigameScore.arm(gs, id, 100)
+		var row: Dictionary = gs.calibrate(id, "player_1", true, 0.0, "TR-1")
+		if not row.get("traceable", false) or row.get("grade") != "Good" or not unit.grade_due():
+			return "A robot earns a record grade only: %s" % row
+		gs.cal_log.append({"instrument_id": id + "@other", "standard_id": unit.calibrated_by, "performed_by": "player_2"})
+		if MinigameScore.is_first_of_type(gs.cal_log, id) or not MinigameScore.is_due(gs, id, "player_1", false) \
+				or MinigameScore.allowed(gs, id, "player_1", 99) != 99:
+			return "An ungraded unit needs its own game on both bench and host."
+		return "")

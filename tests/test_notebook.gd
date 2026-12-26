@@ -561,6 +561,7 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 
 ## Everything the farm can hold, so every row shows its found words.
 func _find_all(farm: Node, player: String) -> void:
+	farm.odd_socks = {"found": AiringCupboard.order(farm.world_seed), "day": 14}
 	for id: StringName in Fishing.all_species_ids():
 		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })
 	for row: Dictionary in _rows(Notebook.SPIDERS):
@@ -581,6 +582,8 @@ func _find_all(farm: Node, player: String) -> void:
 		var area: WalkArea = WalkArea.get_area(area_id)
 		farm.walk_areas[area_id] = { "levers": [], "looted": area.caches.map(func(c: Dictionary) -> String: return str(c["id"])),
 			"logs": area.logs.map(func(l: Dictionary) -> String: return str(l["id"])) }
+	for paper: Dictionary in DataManager.get_records(&"shopping_lists", "lists"):
+		farm.shopping_lists.append(paper.id)
 	for piece: Dictionary in House.pieces():
 		farm.decor_found[str(piece["id"])] = 1
 	for id: String in ["trusted", "approx", "silk", "bearer", "breeder", "wild", "export"]:

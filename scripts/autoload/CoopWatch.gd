@@ -119,7 +119,8 @@ static func is_sane(entry: Variant) -> bool:
 		return false
 	if entry[0] == "":
 		return entry == clear_entry()
-	if not entry[0] in GAMES or entry[1] != place_for(entry[0]) or not is_finite(entry[2]):
+	var setup: bool = entry[0] == MinigameScore.SET_THE_ZERO and entry[1] == ROVER
+	if not entry[0] in GAMES or (not setup and entry[1] != place_for(entry[0])) or not is_finite(entry[2]):
 		return false
 	if entry[3] != "" and (entry[4] or not entry[3] in grade_texts()):
 		return false
@@ -157,14 +158,14 @@ static func label_text(player_name: String, entry: Array) -> String:
 
 ## This screen's game opens. `game` has `finished(score)`, `practice` and
 ## `watch_meter()`. A practice round is shown, marked as one, but gets no grade.
-func begin(game: Node, game_id: String) -> void:
+func begin(game: Node, game_id: String, place: String = "") -> void:
 	if not game_id in GAMES:
 		return
 	end()
 	_game = game
 	_game_id = game_id
 	game.finished.connect(_on_finished, CONNECT_ONE_SHOT)
-	_set_own([game_id, place_for(game_id), 0.0, "", bool(game.get("practice"))], false)
+	_set_own([game_id, place if place != "" else place_for(game_id), 0.0, "", bool(game.get("practice"))], false)
 
 
 ## This screen stops following its game.

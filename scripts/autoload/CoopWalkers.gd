@@ -58,13 +58,13 @@ const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
-	&"take_forage", &"meet_animal",
+	&"take_forage", &"meet_animal", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
-	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_home",
+	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"pick_sock", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_home",
 	&"somewhere_talk", &"somewhere_collect", &"somewhere_total", &"somewhere_improve", &"somewhere_stone", &"somewhere_choose",
 	&"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
@@ -866,11 +866,18 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		_left_room.erase(player_id)
 	_move_area(player_id, area_id, func() -> void: in_area[player_id] = { "area": area_id, "pose": pose })
 
+	# A visit is personal, like the other once-only fishing records.
+	if farm != null and not _is_guest() and Fishing.AREA_SPOT_CELLS.has(area_id) and not farm.fish_paid.get(player_id, {}).has("deep_seen") and Fishing.by_local_pool(area_id, spot(pose)):
+		farm.fish_paid.get_or_add(player_id, {})["deep_seen"] = true
+		farm.fish_paid_changed.emit()
+
 
 ## Changes where `player_id` walks, by `move`. On the host, going into or out of the elevator
 ## also stops or starts the canyon's suit clock (slice 531).
 func _move_area(player_id: String, to: String, move: Callable) -> void:
 	var from: String = _area_of(player_id)
+	if from != to and Fishing.AREA_SPOT_CELLS.has(from) and not _is_guest():
+		farm._fish_bites.erase(player_id)
 	if _is_guest() or from == to or not (ElevatorRooms.has(from) or ElevatorRooms.has(to)):
 		move.call()
 	else:

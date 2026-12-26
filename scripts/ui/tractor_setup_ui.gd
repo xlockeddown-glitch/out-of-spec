@@ -1,0 +1,107 @@
+extends Control
+## Keep the warning and the host's reply on one card. Closing before play costs nothing.
+
+const ZERO: PackedScene = preload("res://ui/minigames/set_the_zero.tscn")
+
+var rover_id: String
+var play: Callable
+var game: SetTheZero
+var line: Label
+var proceed: Button
+var close: Button
+var busy: bool = false
+var _buying: bool = false
+var _hold_until: int = 0
+var _blocked_before: bool
+
+
+func _ready() -> void:
+	_blocked_before = RoverController.input_blocked
+	name = "TractorSetup"
+	add_to_group(QuestsUI.MODAL_GROUP)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shell: FieldPanel = FieldPanel.build(self, "WHEEL SETUP", 780.0, true)
+	line = ScopeTheme.label("This first setup sets your tractor's grade for good. Skipping it gives Standard.", ScopeTheme.INK, 26)
+	shell.body.add_child(line)
+	proceed = shell.key("SET UP", _start)
+	var record: Dictionary = GameState.rover_grades.get(rover_id, {})
+	if record.get("overhaul") == "pending":
+		_paid()
+	elif not record.is_empty():
+		_buying = true
+		line.text = "%s. One more setup? You keep the better grade." % record.first_grade
+		proceed.text = "PAY %s CR" % SP811.integer(DriftingSensor.overhaul_cost())
+	elif MinigameSettings.mode() == MinigameSettings.Mode.OFF:
+		proceed.text = "SKIP FOR STANDARD"
+	close = shell.close_key("CLOSE", _leave)
+	close.grab_focus()
+	GameState.farm_loaded.connect(queue_free)
+
+
+func _exit_tree() -> void:
+	# Loading a book can tear down a round before its finished signal.
+	if busy:
+		RoverController.input_blocked = _blocked_before
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
+	if event.is_action_pressed(&"ui_cancel"):
+		_leave()
+
+
+func _leave() -> void:
+	if not busy and Time.get_ticks_msec() >= _hold_until:
+		queue_free()
+
+
+func _paid() -> void:
+	_buying = false
+	line.text = "Overhaul paid. Your next setup keeps the better grade."
+	proceed.text = "SET UP" if MinigameSettings.mode() != MinigameSettings.Mode.OFF else "SKIP AND KEEP GRADE"
+
+
+func _start() -> void:
+	if busy or is_queued_for_deletion() or not proceed.visible or Time.get_ticks_msec() < _hold_until:
+		return
+	busy = true
+	proceed.hide()
+	close.disabled = true
+	if _buying:
+		var problem: String = await FarmCommands.request(&"overhaul_tractor", [rover_id])
+		if not is_inside_tree() or is_queued_for_deletion():
+			return
+		if problem.is_empty():
+			_paid()
+			proceed.show()
+		else:
+			line.text = problem
+		_done()
+		return
+	var args: Array = [rover_id]
+	if MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+		game = ZERO.instantiate()
+		add_child(game)
+		var result: Array = await play.call(game)
+		if not is_inside_tree() or is_queued_for_deletion():
+			return
+		if result.is_empty():
+			queue_free()
+			return
+		args.append_array(result)
+	var answer: Dictionary = await FarmCommands.request(&"setup_tractor", args)
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	if answer.get("ok", false):
+		line.add_theme_color_override(&"font_color", MinigameScore.grade_color(answer.unit_grade))
+		line.text = MinigameScore.reveal(answer, "Ready to roll!")
+	else:
+		line.text = answer.reason
+	_done()
+
+
+func _done() -> void:
+	busy = false
+	_hold_until = Time.get_ticks_msec() + ElevatorChoiceUI.HOLD_MS
+	close.disabled = false
+	close.grab_focus()
