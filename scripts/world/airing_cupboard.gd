@@ -88,3 +88,63 @@ static func build() -> WalkArea:
 	area.look = {"wall": Color("#526378"), "floor": Color("#78999b"), "ambient": Color("#c2deff"),
 		"bg": Color("#142739"), "ambient_energy": 0.83}
 	return area
+
+# The next draw depends on what was kept. Only the hiding place uses the clock.
+const PAIRS: Array[String] = ["mustard", "moss", "dotty", "sunday", "left", "gray", "small", "striped"]
+const SLOTS: Array[Vector2i] = [Vector2i(3, 4), Vector2i(6, 3), Vector2i(9, 4),
+	Vector2i(12, 3), Vector2i(12, 9), Vector2i(6, 9)]
+
+
+static func halves(found: Array, pair: String) -> int:
+	if pair == "striped":
+		return 2 if pair in found else 0
+	return int(pair + "_a" in found) + int(pair + "_b" in found)
+
+
+static func order(world: int) -> Array[String]:
+	var left: Array[String] = []
+	for pair: String in PAIRS:
+		if pair != "striped":
+			left.append_array([pair + "_a", pair + "_b"])
+	var out: Array[String] = []
+	var roll: int = ZoneDepth.stream(world, ID, 0, 0)
+	while not left.is_empty():
+		out.append(left.pop_at(ZoneDepth.draw(roll, out.size(), left.size())))
+	out.append("striped")
+	return out
+
+
+static func valid(book: Variant, world: int, today: int) -> bool:
+	if not book is Dictionary or book.size() != 2 or not book.get("found") is Array or not book.get("day") is int:
+		return false
+	if book.found.is_empty():
+		return book.day == -1
+	return book.day >= book.found.size() - 1 and book.day <= today and book.found == order(world).slice(0, book.found.size())
+
+
+static func slot(farm: Node) -> int:
+	var today := floori(GameClock.elapsed_days)
+	if farm.odd_socks.day >= today or farm.odd_socks.found.size() >= 15:
+		return -1
+	return ZoneDepth.draw(ZoneDepth.stream(farm.world_seed, ID, 1, today), 0, SLOTS.size())
+
+
+static func collect(farm: Node, who: String, place: int) -> String:
+	var walkers: Node = farm._walkers()
+	if FarmCommands.guest or who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present() \
+			or farm.place_of(who) != ZonePresence.FARM or not walkers.is_in_area(who, ID) or not is_open(farm) or place < 0 or place >= SLOTS.size():
+		return SideCase.words("refused")
+	var here: Vector3 = walkers.spot(walkers.in_area[who].pose)
+	var area := WalkArea.get_area(ID)
+	if not here.is_finite() or area.is_solid(area.world_to_cell(here)) or here.distance_to(area.cell_to_world(SLOTS[place])) > WalkArea.REACH_M:
+		return "Too far."
+	if slot(farm) != place:
+		return Shuttle.text("moon_find_taken")
+	var found: Array = farm.odd_socks.found
+	var id: String = order(farm.world_seed)[found.size()]
+	var pair: String = id.get_slice("_", 0)
+	found.append(id)
+	farm.odd_socks.day = floori(GameClock.elapsed_days)
+	farm._award_xp("forage_sock", who)
+	farm.socks_changed.emit()
+	return line(pair) if halves(found, pair) == 2 else line("first") % line(pair + "_name").to_lower()

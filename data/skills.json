@@ -777,6 +777,7 @@
     { "id": "forage_mint", "skill": "scavenging", "xp": 9, "how": "pick wandering mint" },
     { "id": "forage_radish", "skill": "scavenging", "xp": 10, "how": "pick volunteer radish" },
     { "id": "forage_thyme", "skill": "scavenging", "xp": 11, "how": "pick old colony thyme" },
+    { "id": "forage_sock", "skill": "scavenging", "xp": 12, "how": "find an odd sock" },
     { "id": "forage_stone", "skill": "scavenging", "xp": 4, "how": "pick up wind-polished stones" },
     { "id": "forage_packet", "skill": "scavenging", "xp": 5, "how": "recover lost seed packets" },
     { "id": "forage_pebble", "skill": "scavenging", "xp": 6, "how": "collect striped pebbles" },

@@ -75,7 +75,7 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
-				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm))]
+				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("ODD SOCKS", FARMS, _socks(farm))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -269,6 +269,15 @@ static func _old_standards(farm: Node) -> Array[Dictionary]:
 		if id.begins_with(OLD_STANDARD_PREFIX):
 			out.append(_row(id, farm.colony_item_count(id) > 0 or _any_opened(farm, givers[id]), item_name(id),
 				"Found in the %s" % _giver_places(givers[id]), PLACE_HINT % _giver_places(givers[id])))
+	return out
+
+
+static func _socks(farm: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for pair: String in AiringCupboard.PAIRS:
+		var count := AiringCupboard.halves(farm.odd_socks.found, pair)
+		out.append(_row(pair, count > 0, AiringCupboard.line(pair + "_name"),
+			AiringCupboard.line(pair if count == 2 else "half"), AiringCupboard.line("hint")))
 	return out
 
 

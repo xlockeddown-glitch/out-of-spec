@@ -83,6 +83,7 @@ var valve_nodes: Dictionary[String, Node3D] = {}
 var bulkhead_nodes: Dictionary[String, Node3D] = {}
 var puzzle_nodes: Array[Dictionary] = []
 var cache_nodes: Dictionary = {}
+var _cupboard: AiringCupboardRoom
 var deposit_clicks: Dictionary = {}
 var door_bodies: Dictionary = {}
 var piece_nodes: Dictionary = {}
@@ -499,6 +500,11 @@ func refresh() -> void:
 	if _elevator != null:
 		_update_elevator(0.0)
 	state = _merged(GameState.walk_area_state(area.id))
+	if _cupboard != null:
+		_cupboard.props.laundry(GameState)
+		var original: Clickable = _interactions["cupboard:sock"][1]
+		original.enabled = "striped" not in GameState.odd_socks.found
+		original.collision_layer = 8 if original.enabled else 0
 	for door_id: String in door_bodies:
 		var open: bool = state.door_open(door_id)
 		var body: Node3D = door_bodies[door_id]
@@ -599,6 +605,8 @@ func nearest_target() -> Dictionary:
 	var best: String = ""
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
+		if target[0] == "cupboard" and not _interactions["cupboard:" + target[1]][1].enabled:
+			continue
 		if target[0] == DeepLockers.ID and not _interactions[area.id + ":" + target[1]][1].enabled:
 			continue
 		if area.id == QuietHouse.ID and target[0] == "watches" and BedsCase.is_night(GameState.quiet_state):
@@ -682,6 +690,10 @@ func nearest_target() -> Dictionary:
 		return {"call": _supper.bind("table"), "hint": "[%s] %s" % [Controls.prompt(&"interact"), SupperQuest.line("sit")]}
 	if best == "":
 		best = deposit
+	if best == "" and _cupboard != null:
+		var slot := AiringCupboard.slot(GameState)
+		if slot >= 0 and _dist(area.cell_to_world(AiringCupboard.SLOTS[slot])) <= REACH_M:
+			return {"call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
 	if best == "":
 		# The book only borrows E where no station or door can use it.
 		var id: String = DailyDials.PLACES.get(area.id, "")
@@ -1641,15 +1653,26 @@ func _build_b_shift_props() -> void:
 func _build_airing_cupboard_props() -> void:
 	_torch.visible = false
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
-	var room := AiringCupboardRoom.new()
-	_root.add_child(room)
-	room.build(area)
+	_cupboard = AiringCupboardRoom.new()
+	_root.add_child(_cupboard)
+	_cupboard.build(area)
+	GameState.socks_changed.connect(refresh)
+	GameState.farm_loaded.connect(refresh)
 	for spot: String in AiringCupboard.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("see_" + spot)]
 		var use: Callable = _on_breathing_gap if spot == "breathing_gap" else _toast.bind(AiringCupboard.line(spot))
 		if spot == "pea_wall":
 			use = _on_pea_wall
 		_click(area.cell_to_world(AiringCupboard.CELLS[spot]), hint, use, "cupboard:" + spot, true)
+
+
+func _pick_sock(slot: int) -> void:
+	if _busy:
+		return
+	_busy = true
+	var reply: String = await FarmCommands.request(&"pick_sock", [slot])
+	_busy = false
+	_toast(reply)
 
 
 func _on_pea_wall() -> void:

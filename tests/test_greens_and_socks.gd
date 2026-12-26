@@ -86,3 +86,119 @@ func _sprouts(scene: WalkAreaScene) -> String:
 			if click.enabled != (day >= row.respawn_days) or click.get_node("Plant").visible != click.enabled or click.get_node("Sprout").is_visible_in_tree() == click.enabled:
 				return "Wrong growth on day %d for %s." % [day, row.id]
 	return ""
+
+const Room := preload("res://scripts/world/airing_cupboard.gd")
+const Hill := preload("res://tests/test_hill_breathes.gd")
+
+
+static func stand(walkers: Node, who: String, room: String, cell: Vector2i) -> void:
+	var at := WalkArea.get_area(room).cell_to_world(cell)
+	walkers.enter_area(who, room, [at.x, at.y, at.z, 0.0, 0.0])
+
+
+func test_fifteen_socks_and_the_notebook() -> String:
+	return Claim.new()._with_farm(_fifteen)
+
+
+func _rows(farm: Farm) -> Array[Dictionary]:
+	return Notebook.sections(Notebook.COLONY, farm, HOST).back().rows
+
+
+func _fifteen(farm: Farm, walkers: Node) -> String:
+	var why: String = preload("res://tests/test_vote_case.gd").new()._settled(farm, walkers, "stay")
+	if why != "":
+		return why
+	Hill._put(farm, "open")
+	if _rows(farm).size() != 8:
+		return "Missing pairs."
+	for row: Dictionary in _rows(farm):
+		if row.found or row.name != Notebook.UNKNOWN or row.text != "The Airing Cupboard. One a day.":
+			return "Spoiled " + row.id
+	var money := farm.credits
+	var stock := farm.walk_collectibles.duplicate()
+	var xp := farm.skill_xp("scavenging", HOST)
+	var sequence := Room.order(farm.world_seed)
+	if sequence == Room.order(farm.world_seed + 1) or sequence.size() != 15 or sequence.back() != "striped":
+		return "Bad shuffle."
+	GameClock.elapsed_days += 1
+	var seen: Dictionary = {}
+	for i: int in 15:
+		var place := Room.slot(farm)
+		if place < 0:
+			return "No sock on visit %d." % i
+		stand(walkers, HOST, Room.ID, Room.SLOTS[place])
+		var line := farm.pick_sock(place, HOST)
+		var id: String = sequence[i]
+		if id in seen or farm.odd_socks.found != sequence.slice(0, i + 1):
+			return "Missed or repeated %s (%s)." % [id, line]
+		seen[id] = true
+		var pair := id.get_slice("_", 0)
+		var row: Dictionary = _rows(farm)[Room.PAIRS.find(pair)]
+		var first: bool = pair != "striped" and not (pair + "_a" in seen and pair + "_b" in seen)
+		var expected: String = "One %s sock. Its other half is somewhere." % row.name.to_lower() if first else Room.line(pair)
+		if not row.found or line != expected or row.text != ("One of two" if first else expected):
+			return "Bad line or page for " + pair
+		if Room.slot(farm) != -1 or farm.pick_sock(place, HOST) != Shuttle.text("moon_find_taken"):
+			return "Second sock today."
+		if farm.credits != money or farm.walk_collectibles != stock or farm.skill_xp("scavenging", HOST) != xp + 12 * (i + 1):
+			return "Wrong sock pay."
+		GameClock.elapsed_days += 1
+	if Room.slot(farm) != -1:
+		return "A sixteenth sock."
+	var saved := farm.farm_to_dict()
+	if farm.farm_from_dict(saved) != "" or farm.odd_socks.found != sequence:
+		return "Lost the washing."
+	for row: Dictionary in _rows(farm):
+		if row.text != Room.line(row.id):
+			return "Missed pair in book."
+	return ""
+
+
+func test_old_and_broken_books() -> String:
+	return Claim.new()._with_farm(func(farm: Farm, _walkers: Node) -> String:
+		var saved := farm.farm_to_dict()
+		var id: String = Room.order(farm.world_seed)[0]
+		for broken: Variant in [[], {}, {"found": "bad", "day": 0}, {"found": ["missing"], "day": 1},
+				{"found": [id, id], "day": 2}, {"found": ["striped"], "day": 0},
+				{"found": [id], "day": GameClock.get_day_index()}, {"found": [id], "day": false}]:
+			saved.odd_socks = broken
+			if farm.farm_from_dict(saved) == "" or not farm.odd_socks.found.is_empty():
+				return "Bad book accepted."
+		saved.erase("odd_socks")
+		farm.odd_socks = {"found": [id], "day": 0}
+		if farm.farm_from_dict(saved) != "" or farm.odd_socks != {"found": [], "day": -1}:
+			return "An old save inherited socks."
+		return "")
+
+
+func test_one_half_stays_off_the_line() -> String:
+	var saved := SaveGame.snapshot()
+	var why: String = await Rooms.new()._check(Room.ID, _washing)
+	SaveGame.restore(saved)
+	return why
+
+
+func _washing(scene: WalkAreaScene) -> String:
+	var cloth := scene.find_child("Sock", true, false) as MeshInstance3D
+	var original: Mesh = AiringCupboardProps._made["Sock"]
+	var sequence := Room.order(GameState.world_seed)
+	GameClock.elapsed_days = 21
+	for i: int in range(1, 16):
+		GameState.odd_socks = {"found": sequence.slice(0, i), "day": 21}
+		GameState.socks_changed.emit()
+		if i == 1 and cloth.mesh != original:
+			return "Hung a single sock."
+		if cloth.mesh.get_surface_count() != 1 or not cloth.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+			return "Washing must share one colored surface."
+		var tops: Array = Array(cloth.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		for j: int in 8:
+			var rail: Vector2 = AiringCupboardProps.RAIL[j]
+			var at := Vector3(-15.82, 2.87, -5.8 + rail.x * 1.25).lerp(Vector3(-3.61 + rail.x * 1.08, 2.73, -8.83), rail.y / 12)
+			at.y -= sin(PI * rail.y / 12) * 0.64
+			var id: String = Room.PAIRS[j]
+			var paired: bool = i == 15 if id == "striped" else id + "_a" in GameState.odd_socks.found and id + "_b" in GameState.odd_socks.found
+			if tops.any(func(p: Vector3) -> bool: return p.distance_to(at) < 0.4) != paired:
+				return "Wrong place on the line for " + id
+		if scene._interactions["cupboard:sock"][1].enabled != (i < 15):
+			return "The original sock moved too soon or stayed behind."
+	return Rooms.new()._cost(scene)
