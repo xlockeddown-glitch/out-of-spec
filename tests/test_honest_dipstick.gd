@@ -250,6 +250,11 @@ func _use(scene: WalkAreaScene, pad: bool) -> String:
 	if not tray.keys.root.get_visible_rect().encloses(page._shell.panel.get_global_rect()): return "Clipped card."
 	page._number.text = "5"
 	if D._last_farm != GameState.get_instance_id(): return "Missing answer before reload."
+	# Loading another instance must leave this race alone.
+	var other: Node = Well.Offers.new()._farm()
+	var load_problem: String = other.farm_from_dict(earlier)
+	other.free()
+	if load_problem != "" or D._last_farm != GameState.get_instance_id(): return "Another farm cleared our mark."
 	var why: String = GameState.farm_from_dict(earlier)
 	if D._last_farm != 0 or D._last_ms != 0: return "An answer before the load still blocks a friend."
 	if why != "" or page._number.text != "" or page._shell.note.text != "" or page._said.has(PlayerText.glue(D.line("even"))): return "Stale draft or hint. " + why
