@@ -73,6 +73,35 @@ func _process(delta: float) -> void:
 		_crumbs.position = at + Vector3.UP * 5.0 * _flight * (1.0 - _flight)
 
 
+const AT_TABLE := Vector3(9.86, 0.92, -10.12)
+const ASIDE := Vector3(10.56, 0.9, -10.12)
+var _guest: PlushSpider
+var _web: Node3D
+var _move: Tween
+var _sitting_out: bool = false
+
+func _soup() -> void:
+	var stage: String = SoupQuest.stage_now()
+	_web.visible = stage == "served"
+	var away: bool = stage in ["refused", "read", "known", "set"]
+	var live: bool = _guest.visible and stage != "" and away != _sitting_out
+	_guest.visible = stage != ""
+	if _guest.position != Vector3.ZERO and away == _sitting_out:
+		return
+	_sitting_out = away
+	var seat: Vector3 = ASIDE if away else AT_TABLE
+	var yaw: float = PI / 4.0 if away else -3.0 * PI / 4.0
+	if _move != null:
+		_move.kill()
+	if live and not GameSettings.reduced_effects():
+		_move = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_move.tween_property(_guest, "position", seat, 0.42)
+		_move.tween_property(_guest, "rotation:y", yaw, 0.42)
+	else:
+		_guest.position = seat
+		_guest.rotation.y = yaw
+
+
 func build(scene: WalkAreaScene) -> void:
 	name = "MaybeYardRoom"
 	add_child(_fixed_scenery(scene.area))
@@ -83,6 +112,14 @@ func build(scene: WalkAreaScene) -> void:
 	_crumbs = _tray.get_node("Crumbs")
 	_tea()
 	GameState.side_changed.connect(_tea)
+	_guest = PlushSpider.make("orbital_silk_spinner", PlushLooks.Form.YOUNG)
+	_guest.scale = Vector3.ONE * 0.86
+	_guest.visible = false
+	add_child(_guest)
+	_web = MaybeYardProps.review()
+	add_child(_web)
+	_soup()
+	GameState.side_changed.connect(_soup)
 	_weather()
 	GameState.side_changed.connect(_weather)
 	DipTest.put_in(self, scene)
@@ -168,7 +205,26 @@ static func _join(node: Node3D) -> void:
 	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		if (part.material_override as StandardMaterial3D).emission_enabled:
 			apart.append(part)
-	JoinedParts.solid(node, apart)
+	var joined: MeshInstance3D = JoinedParts.solid(node, apart)
+	if node.name == "ThimbleStove":
+		_kitchen_front(joined)
+
+
+# The fixed camera never sees the backs or undersides. The joined kitchen casts no shadows.
+static func _kitchen_front(part: MeshInstance3D) -> void:
+	var arrays: Array = part.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var front := PackedInt32Array()
+	for i: int in range(0, faces.size(), 3):
+		var a: Vector3 = vertices[faces[i]]
+		var normal: Vector3 = (vertices[faces[i + 2]] - a).cross(vertices[faces[i + 1]] - a)
+		if normal.dot(Vector3.ONE) > 0.0:
+			front.append_array(faces.slice(i, i + 3))
+	arrays[Mesh.ARRAY_INDEX] = front
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	part.mesh = mesh
 
 
 ## How high the rock stands in a wall cell of the yard; 0 is none at all.
@@ -334,7 +390,7 @@ static func _bulbs(parent: Node3D) -> void:
 			_beam(line, last, here, 0.03, MaybeYardProps.INK)
 		if at % 8 != 0:
 			var tint: Color = BULBS[at % 5]
-			MaybeYardProps.ball(line, here + Vector3.DOWN * 0.12, Vector3(0.16, 0.2, 0.16), tint).material_override = TunnelLook.glow_mat(tint, 1.6)
+			MaybeYardProps.bead(line, here + Vector3.DOWN * 0.12, Vector3(0.16, 0.2, 0.16), tint).material_override = TunnelLook.glow_mat(tint, 1.6)
 		last = here
 	_join(line)
 

@@ -20,6 +20,7 @@ const WALL_PANEL := Vector3(0.06, 1.8, 1.62)
 const SORRY_CARD := Vector3(0.03, 0.52, 0.44)
 ## Pinned to the edge away from the door: every slot is a case's, or lies under the frame.
 const SCONE_CARD_AT := Vector3(0.17, 0.58, 1.02)
+const SOUP_CARD_AT := Vector3(0.17, -0.62, 1.02)
 const WEATHER_CARD_AT := Vector3(0.17, -0.02, 1.02)
 ## How far a card leans about the depth axis, one way or the other (radians).
 const CARD_TILT := 0.06
@@ -73,6 +74,7 @@ var sorry_cards: Dictionary[String, Node3D] = {}
 var _choir := Node3D.new()
 var _old_thermometer := Node3D.new()
 var _frame := Node3D.new()
+var _soup_card := Node3D.new()
 var _scone_card := Node3D.new()
 var _weather_card := Node3D.new()
 var _lesson_card := Node3D.new()
@@ -524,6 +526,10 @@ func _wall_of_sorry(at: Vector3) -> void:
 	_scone_card.position = middle + SCONE_CARD_AT
 	add_child(_scone_card)
 	_paper(_scone_card, -0.14)
+	_soup_card.name = "SoupCard"
+	_soup_card.position = middle + SOUP_CARD_AT
+	add_child(_soup_card)
+	_paper(_soup_card, -0.14)
 
 
 ## A pinned card's paper, its pin `pin_z` from the middle, and its writing.
@@ -536,6 +542,7 @@ func _paper(card: Node3D, pin_z: float) -> void:
 
 ## Slice 605. "Sorry about the weather." It hangs from the first good cloud on.
 func _weather() -> void:
+	_soup_card.visible = SoupQuest.stage_now() == "served"
 	_scone_card.visible = TrayQuest.stage_now() == "braked"
 	_weather_card.visible = YardQuests.sorry_card()
 

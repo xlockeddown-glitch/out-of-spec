@@ -87,6 +87,8 @@ const FITTINGS: Dictionary[String, Array] = {
 		["box", Vector3(0, 0.8, 2), Vector3(2, 1.6, 2)],
 	],
 	"maybe_yard": [
+		["drum", Vector3(9.92, 0.8, -9.58), Vector3(1.06, 1.6, 1.06)],
+		["box", Vector3(10.22, 0.8, -10.12), Vector3(1.34, 1.6, 0.58)],
 		["drum", Vector3(-16.5, 0.8, -2.6), Vector3(0.68, 1.6, 0.68)],
 		["box", Vector3(1.15, 0.8, 1.15), Vector3(1.2, 1.6, 1.1)],
 		["box", Vector3(6, 0.8, -6), Vector3(1.96, 1.6, 1.96)],

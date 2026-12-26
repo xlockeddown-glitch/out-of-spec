@@ -248,11 +248,12 @@ static func thimble_stove() -> Node3D:
 	box(counter, Vector3(0, 0.36, 0), Vector3(5.0, 0.72, 0.5), TEAL)
 	box(counter, Vector3(0, 0.76, 0), Vector3(5.2, 0.08, 0.56), CREAM)
 	for door: int in 4:
-		ball(counter, Vector3(door * 1.2 - 1.6, 0.45, 0.25), Vector3(0.09, 0.09, 0.06), BRASS)
+		bead(counter, Vector3(door * 1.2 - 1.6, 0.45, 0.25), Vector3(0.09, 0.09, 0.06), BRASS)
 	drum(counter, Vector3(0, 1.02, 0), 0.24, 0.44, RED, Vector3.ZERO, 0.2)
 	drum(counter, Vector3(0, 1.26, 0), 0.22, 0.05, INK)
-	_glow(ball(counter, Vector3(0, 0.98, 0.2), Vector3(0.2, 0.14, 0.08), LAMP), LAMP, 1.0)
-	_eyes(counter, Vector3(0, 1.13, 0.21), 0.07, 0.05)
+	_glow(bead(counter, Vector3(0, 0.98, 0.2), Vector3(0.2, 0.14, 0.08), LAMP), LAMP, 1.0)
+	for side: float in [-1.0, 1.0]:
+		bead(counter, Vector3(side * 0.07, 1.13, 0.21), Vector3(0.05, 0.065, 0.025), INK)
 	drum(counter, Vector3(0.16, 1.55, -0.1), 0.04, 0.6, INK, Vector3(0, 0, 6))
 	for pan: int in 5:
 		drum(counter, Vector3(0.6 + pan * 0.36, 0.84, 0.05), 0.12 - pan * 0.014, 0.08, STEEL)
@@ -265,7 +266,77 @@ static func thimble_stove() -> Node3D:
 	for side: float in [-1.0, 1.0]:
 		box(counter, Vector3(-1.5 + side * 0.9, 1.2, -0.16), Vector3(0.06, 0.86, 0.1), WOOD)
 	solid_box(counter, 5.2, 0.56)
+	_table(root)
 	return root
+
+
+# Small round details on the stove and the string above it share a lighter mesh.
+static var _small_sphere: SphereMesh
+
+static func bead(into: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
+	if _small_sphere == null:
+		_small_sphere = TunnelLook.sphere(0.5)
+		_small_sphere.radial_segments = 8
+		_small_sphere.rings = 2
+	var part: MeshInstance3D = _part(into, _small_sphere, at, tint)
+	part.scale = size
+	return part
+
+
+static func _table(root: Node3D) -> void:
+	var table: Node3D = _group(root, "Table", Vector3(1.92, 0, 1.12))
+	drum(table, Vector3.UP * 0.38, 0.31, 0.76, TEAL, Vector3.ZERO, 0.14)
+	drum(table, Vector3.UP * 0.78, 0.53, 0.1, BRASS)
+	drum(table, Vector3.UP * 0.85, 0.51, 0.06, CREAM)
+	solid_drum(table, 0.53)
+	for side: float in [-1.0, 1.0]:
+		var cup: Node3D = _group(table, "Left" if side < 0 else "Right", Vector3(side * 0.18, 0.88, -side * 0.18))
+		drum(cup, Vector3.UP * 0.1, 0.12, 0.2, TEAL if side < 0 else RED, Vector3.ZERO, 0.17)
+		drum(cup, Vector3.UP * 0.21, 0.18, 0.035, BRASS)
+		drum(cup, Vector3.UP * 0.23, 0.14, 0.01, Color("#b55021"))
+	var stool: Node3D = _group(root, "Stool", Vector3(2.22, 0, 0.58))
+	for side: float in [-1.0, 1.0]:
+		drum(stool, Vector3(side * 0.34, 0.4, 0), 0.09, 0.8, WOOD)
+	bead(stool, Vector3.UP * 0.82, Vector3(1.34, 0.24, 0.58), RED)
+	solid_box(stool, 1.34, 0.58)
+	var hook: Node3D = _group(root, "Hook", Vector3(-1.75, 1.66, 0.32))
+	box(hook, Vector3.UP * 0.43, Vector3(1.82, 0.38, 0.06), CREAM)
+	words(hook, SoupQuest.line("plate") % SoupQuest.HOOK, Vector3(0, 0.43, 0.04), INK, 0.004)
+	drum(hook, Vector3(0, 0.25, 0), 0.05, 0.25, BRASS, Vector3(90, 0, 0))
+	drum(hook, Vector3(0, -0.09, 0.09), 0.065, 0.69, CREAM)
+	drum(hook, Vector3(0, -0.26, 0.15), 0.025, 0.35, RED)
+	bead(hook, Vector3(0, -0.43, 0.1), Vector3.ONE * 0.2, RED)
+
+
+# A ribbon of silk in the camera's plane. The letters use heavier thread.
+static func _thread(web: Node3D, points: PackedVector2Array, width: float) -> void:
+	for i: int in range(1, points.size()):
+		var a := Vector3(points[i - 1].x, points[i - 1].y, 0)
+		var b := Vector3(points[i].x, points[i].y, 0)
+		var silk := QuadMesh.new()
+		silk.size = Vector2(a.distance_to(b) + width * 0.55, width)
+		_part(web, silk, (a + b) * 0.5, CREAM).rotation.z = (points[i] - points[i - 1]).angle()
+
+static func review() -> Node3D:
+	var web := Node3D.new()
+	web.name = "Review"
+	web.position = Vector3(10.28, 1.94, -10.43)
+	web.rotation_degrees = Vector3(-35.264, 45, 0)
+	var loop := PackedVector2Array()
+	var rim := PackedVector2Array()
+	for i: int in 13:
+		var v: Vector2 = Vector2.from_angle(i * TAU / 12.0)
+		loop.append(Vector2(-0.24, 0) + v * Vector2(0.16, 0.24))
+		rim.append(v * Vector2(0.64, 0.42))
+		if i % 2 == 0 and i < 12:
+			_thread(web, [rim[i] * 0.75, rim[i] * 1.44], 0.018)
+	_thread(web, rim, 0.018)
+	_thread(web, loop, 0.047)
+	_thread(web, [Vector2(0.09, -0.24), Vector2(0.09, 0.24)], 0.047)
+	_thread(web, [Vector2(0.4, 0.24), Vector2(0.09, -0.02), Vector2(0.4, -0.24)], 0.047)
+	var silk: MeshInstance3D = JoinedParts.solid(web)
+	silk.material_override = TunnelLook.glow_mat(Color("#fff6e5"), 1.2)
+	return web
 
 
 # --- The heap, and what is off the ways ---------------------------------------------
