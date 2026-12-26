@@ -90,7 +90,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
 		COLONY:
 			var mail: PackedInt32Array = GameState.Bottles.receipts(farm.bottle_post, player)
-			var bottles: Dictionary = _row("bottle_post", true, "Bottles", GameState.Bottles.summary(mail), "")
+			var bottles: Dictionary = _row("bottle_post", not mail.is_empty(), "Bottles", GameState.Bottles.summary(mail), "Look in the reeds on the West River.")
 			var climbs: Dictionary = farm.slab_climbs.get(player, {})
 			var line := _row("practice_slab", not climbs.is_empty(), "Practice slab",
 				"%s, %s smooth" % [PracticeSlab.count(climbs.get("total", 0), "route"), SP811.integer(climbs.get("smooth", 0))],
@@ -100,8 +100,9 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
-				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, [line, bottles]), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
-				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")])]
+				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, [line]), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
+				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")]),
+				_section("BOTTLE POST", YOURS, [bottles])]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:

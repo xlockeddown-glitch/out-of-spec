@@ -4,7 +4,7 @@ extends RefCounted
 const HOURS: Array[int] = [8, 12, 17]
 const REACH: float = 2.5
 const SHELVES: Array[int] = [1, 6, 15, 30, 60]
-const BANK := Vector2(-40.42, 18.7)
+const BANK := Vector2(-43, 24.4)
 const COURSE: Array[Vector2] = [Vector2(-42.2, 17), Vector2(-42.5, 20.5), Vector2(-44.5, 23.5), Vector2(-47.5, 25.8), Vector2(-50.5, 28)]
 const ALREADY: String = "Already on the shelf."
 const WRONG: String = "Good try! Check the other bays."
@@ -46,7 +46,7 @@ static func position_at(day: int, slot: int, days: float) -> Vector2:
 
 
 # Each bay has a different rock group and a different number of trees.
-# The two senders rule out different bays, one by each landmark.
+# The two clues rule out different bays, one by each landmark.
 static func chart(day: int, slot: int) -> Dictionary:
 	var seed_value: int = ZoneDepth.stream(754, "bay", slot, day)
 	var rocks: Array[int] = [0, 1, 2]
@@ -134,3 +134,12 @@ static func claim(farm: Node, who: String, day: int, slot: int, bay: int) -> Str
 	farm._award_xp("read_bottle", who)
 	farm.bottles_changed.emit()
 	return ""
+
+
+static func letter(reads: PackedInt32Array, day: int, slot: int) -> String:
+	var index: int = reads.find(day * 3 + slot)
+	return "" if index < 0 else LETTERS[index % LETTERS.size()]
+
+
+static func shelves(total: int) -> int:
+	return SHELVES.filter(func(step: int) -> bool: return step <= total).size()
