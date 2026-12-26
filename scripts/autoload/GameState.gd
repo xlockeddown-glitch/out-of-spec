@@ -22,6 +22,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal forage_changed
+signal skipping_changed
 signal meetings_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
@@ -572,6 +573,9 @@ var belt_finds_taken: Dictionary = {}
 var moon_finds_taken: Dictionary = {}
 ## Shared by the whole farm. Older books start with a full day.
 var forage_taken: Dictionary = {}
+const Skipping: GDScript = preload("res://scripts/world/skipping_stones.gd")
+var skip_day: Dictionary = {}
+var skip_records: Dictionary = {}
 var shopping_lists: Array[String] = []
 var animals_met: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
@@ -1448,6 +1452,9 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
 	if bool(bite.get("ok", false)):
 		bite["t"] = now
+		if spot_id == Fishing.PUCKER_LAKE:
+			var at: Vector3 = standing_at(player)
+			bite.bank = Vector2(at.x, at.z)
 		_fish_bites[player] = bite
 		_fish_last_bite[player] = now
 	return Fishing.public_bite(bite)
@@ -1946,7 +1953,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market",
+	"fish_market", "skip_day", "skip_records",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
@@ -2016,6 +2023,7 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["basalt_knocked"] = ZoneDepth.prune(basalt_knocked, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	out["skip_day"] = Skipping.today(self).duplicate(true)
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -2446,6 +2454,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	if not Skipping.valid_day(data.get("skip_day", {})) or not Skipping.valid_records(data.get("skip_records", {})):
+		return "Invalid skip_day or skip_records."
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -2885,6 +2895,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	phobos_finds_taken = _phobos_finds_today()
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	skip_day = Skipping.today(self)
 	forage_taken = Forage.prune(forage_taken, GameClock.get_day_index())
 	animals_met = meetings_today()
 	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -5328,6 +5339,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
 			dial_days.erase(player_id)
+			skip_records.get("best", {}).erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
@@ -8192,6 +8204,8 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	skip_day = Skipping.today(self)
+	skipping_changed.emit():
 	_fade_relay_silk()  # first: as the night left the climate, before anyone calibrates today
 	_post_storm_dawn(day)
 	NpcMoods.dawn(self, day)
@@ -18815,6 +18829,14 @@ func forage_night() -> bool:
 func forage_covered(at: Vector2) -> bool:
 	var cell := Terrain.cell_at(at)
 	return cell in stone_pieces or Vector3i(cell.x, 0, cell.y) in plantings or Structures.covers_cell(cell, structures)
+
+
+func take_flat_stone(slot: int, day: int, player_id: String = "") -> String:
+	return Skipping.take(self, _player(player_id), slot, day)
+
+
+func skip_stone(slot: int, day: int, marker: float, player_id: String = "") -> String:
+	return Skipping.toss(self, _player(player_id), slot, day, marker)
 
 
 ## The client names a slot. Only the host looks up its position and reward.
