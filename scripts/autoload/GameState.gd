@@ -13207,7 +13207,7 @@ func test_curio(curio_id: String, test_id: String, answer: float, player_id: Str
 	var text: String = str(said["text"]) + " " + (CurioCase.line("boast") if earned == 1 \
 			else CurioCase.line("boast_capped") % SP811.integer(CurioCase.boasts_per_day()))
 	if piece.kind == CurioCase.featured(world_seed, day):
-		if boasts.get("featured_day", -1) == day:
+		if not CurioCase.featured_open(boasts, day, piece.kind):
 			text += " " + CurioCase.line("already")
 		else:
 			boasts.featured_day = day

@@ -31,6 +31,7 @@ const WHEELS: String = "daily_bram_wheels"
 const DUE: String = "daily_vance_due"
 const GIFTS: String = "daily_kestrel_gifts"
 const LATER: Array[String] = [RIVER, HELLO, DISH, HOLES, MEND, SEAM, HENS, WHEELS, DUE, GIFTS]
+const Busy: GDScript = preload("res://tests/test_busy_asks.gd")
 const ASK: String = "Today's ask:"
 const DONE: String = "QUEST DONE:"
 const CERTIFICATE: int = 25
@@ -121,7 +122,7 @@ func _lines(gs: Node, part: String) -> int:
 func _held(gs: Node, player: String = HOST) -> Array[String]:
 	var out: Array[String] = []
 	for id: Variant in (gs.player_quest_state.get(player, {}) as Dictionary):
-		if str(id) in ASKS or str(id) in LATER:
+		if str(id) in ASKS or str(id) in LATER or str(id) in Busy.IDS or str(id) == VENTS:
 			out.append(str(id))
 	return out
 
@@ -207,7 +208,7 @@ func _open_valles(gs: Node, player: String = HOST) -> void:
 
 func test_the_asks_are_shipped() -> String:
 	var problems: PackedStringArray = []
-	for id: String in ASKS + LATER + ([VENTS] as Array[String]):
+	for id: String in ASKS + LATER + Busy.IDS + ([VENTS] as Array[String]):
 		var quest: Dictionary = _shipped(id)
 		if quest.is_empty() or QuestEngine.data_problem(quest) != "":
 			problems.append("%s: %s" % [id, QuestEngine.data_problem(quest) if not quest.is_empty() else "not shipped."])
@@ -222,8 +223,8 @@ func test_the_asks_are_shipped() -> String:
 				problems.append("%s: '%s' is a path with no text at it." % [id, path])
 	# The six of the moons and the belt are given on landing: tests/test_landing_asks.gd.
 	var of_the_farm: int = QuestEngine.daily_quests().filter(func(quest: Dictionary) -> bool: return DailyOffers.landing_zone(quest) == "").size()
-	if of_the_farm != ASKS.size() + LATER.size() + 1:
-		problems.append("There are 16 daily asks of the farm's: %d." % of_the_farm)
+	if of_the_farm != ASKS.size() + LATER.size() + Busy.IDS.size() + 1:
+		problems.append("There are 25 daily asks of the farm's: %d." % of_the_farm)
 	# The engine holds a daily ask to its rules.
 	var on_farm: Dictionary = _shipped(ORIN).duplicate(true)
 	on_farm["scope"] = "farm"
@@ -936,6 +937,9 @@ func _late_farm() -> GameStateScript:
 
 ## Puts on the farm what `ask` looks for this morning.
 func _ready_for(gs: Node, ask: String) -> void:
+	if ask in Busy.IDS:
+		Busy.prepare(gs, ask)
+		return
 	match ask:
 		DISH:
 			for i: int in 2:
@@ -957,6 +961,9 @@ func _ready_for(gs: Node, ask: String) -> void:
 
 ## `player` does all of what a later ask asks for, as the game's own actions.
 func _do_later(gs: Node, ask: String, player: String = HOST) -> void:
+	if ask in Busy.IDS:
+		Busy.do_ask(gs, ask, player)
+		return
 	match ask:
 		RIVER:
 			for i: int in 2:
@@ -1059,7 +1066,7 @@ func test_a_later_ask_is_not_made_once_its_work_is_used_up() -> String:
 		if QuestEngine.is_offered(short, _shipped(HENS), alone, HOST):
 			problems.append("The hens need a scoop left whatever a friend feeds.")
 		return "\n".join(problems),
-		_only(ASKS + LATER))
+		_only(ASKS + LATER + Busy.IDS))
 
 
 ## By due days and certificates alone: an ask that came, or didn't, because of an instrument's
@@ -1120,7 +1127,7 @@ func test_a_friend_who_does_the_shared_work_moves_a_later_ask_on() -> String:
 	return "\n".join(problems)
 
 
-## Every shipped ask over many farms: the first week of a young one and six weeks of a late one.
+## Every shipped ask over many farms: the first week of a young one and nine weeks of a late one.
 ## Each is done the day it is given, and nobody asks twice running while another could.
 func test_no_shipped_ask_is_out_of_reach_or_from_the_same_giver_twice() -> String:
 	return _run(func(_unused: GameStateScript) -> String:
@@ -1138,23 +1145,29 @@ func test_no_shipped_ask_is_out_of_reach_or_from_the_same_giver_twice() -> Strin
 			gs.set_world_seed(seed)
 			_open_valles(gs)
 			_find_block(gs)
-			var problem: String = _play_days(gs, 42, "Late farm %d" % seed, late, true)
+			var problem: String = _play_days(gs, 63, "Late farm %d" % seed, late, true)
 			if problem != "":
 				return problem
-		for id: String in ASKS + LATER:
+		for id: String in ASKS + LATER + Busy.IDS:
 			if not late.has(id):
 				return "%s never came up on a late farm: %s" % [id, late.keys()]
 		return "" if young.size() >= 4 and young.has(HELLO) else "A young farm has more than ore and rows: %s" % [young.keys()],
-		_only(ASKS + LATER))
+		_only(ASKS + LATER + Busy.IDS))
 
 
 func _play_days(gs: GameStateScript, days: int, name: String, seen: Dictionary, late: bool) -> String:
 	var before: String = ""
+	gs.walkers_node = CoopWalkers.get_script().new()
+	_nodes.append(gs.walkers_node)
 	for day: int in range(1, days + 1):
 		GameClock.elapsed_days = float(day - 1)
 		if late:
 			for ask: String in LATER:
 				_ready_for(gs, ask)
+			# The book fixture ends with the story round on day 17.
+			if day == 18:
+				for ask: String in Busy.IDS:
+					_ready_for(gs, ask)
 			gs.rover_zone = ""  # home from yesterday's canyon
 			gs.rover_lent = false
 			gs.player_places.erase(HOST)
@@ -1203,7 +1216,7 @@ func test_a_look_before_the_mornings_keeps_who_asked_yesterday() -> String:
 			if given[0] != given[1]:
 				return "Seed %d: %s without an early look, %s with one." % [seed, given[0], given[1]]
 		return "",
-		_only(ASKS + LATER))
+		_only(ASKS + LATER + Busy.IDS))
 
 
 ## The list grew: an ask given by the build before is held and done as it was.
@@ -1232,7 +1245,7 @@ func test_an_ask_of_the_build_before_survives_the_longer_list() -> String:
 		_till(back, HOST, 4)
 		_after(back)
 		return "" if QuestEngine.daily_done(back, HOST) else "And it can still be done.",
-		_only(ASKS + LATER))
+		_only(ASKS + LATER + Busy.IDS))
 
 
 func test_a_player_out_on_an_expedition_is_asked_nothing() -> String:
