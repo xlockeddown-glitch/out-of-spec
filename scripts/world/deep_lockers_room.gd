@@ -3,6 +3,7 @@ extends Node3D
 
 const D := preload("res://scripts/world/deep_lockers.gd")
 const P := preload("res://scripts/world/b_shift_props.gd")
+const Forms := preload("res://scripts/world/deep_locker_forms.gd")
 const MARKS: Array[Vector2] = [Vector2(730, 0.87), Vector2(2920, 1.29), Vector2(5110, 1.60), Vector2(5111, 1.60)]
 var _scene: WalkAreaScene
 var _parcels: Dictionary[int, MeshInstance3D] = {}
@@ -16,6 +17,8 @@ func build(scene: WalkAreaScene) -> void:
 	scene._root.add_child(self)
 	scene._torch.visible = false
 	RoundKit.node(self, "Store", "deep_store", _store)
+	var child: String = D.line("chart_note").get_slice(".", 0)
+	MaybeYardProps.words(self, child, _at("chart") + Vector3(-0.61, 1.87, 0), P.CREAM, 0.0023, Vector3(0, 90, 0))
 	for mark: Vector2 in MARKS:
 		MaybeYardProps.words(self, str(int(mark.x)), _at("chart") + Vector3(-0.61, mark.y + (0.14 if mark.x == 5111 else 0.0), 0.1), P.CREAM, 0.0018, Vector3(0, 90, 0))
 	BShiftProps.ladder(self, 2.7, scene.area.cell_to_world(D.UP) + Vector3(-0.6, -0.04, 0))
@@ -111,14 +114,8 @@ func _store(k: RoundKit) -> void:
 		for i: int in 3:
 			var x: float = (i - 1) * 0.62
 			var at: Vector3 = _at(key) + Vector3.RIGHT * x
-			k.box(Vector3(0.6, 2.2, 0.72), P.LOCKER_TINTS[i], at + Vector3.UP * 1.06, Vector3.ZERO, 0.1, 0.14)
-			k.rod(at + Vector3(0, 1.6, 0.37), at + Vector3(0.06, 1.25, 0.4), 0.016, P.WOOD)
-			k.box(Vector3(0.18, 0.24, 0.04), P.CREAM, at + Vector3(0.06, 1.2, 0.4), Vector3(0, 0, 12))
-			k.ball(Vector3(0.2, 0.12, 0.04), P.STEEL_DARK, at + Vector3(-0.1, 0.4 + i * 0.17, 0.35))
-	var door: Vector3 = _at("chart") + Vector3.LEFT * 0.75
-	k.box(Vector3(0.22, 2.1, 1.15), P.GREEN, door + Vector3.UP, Vector3.ZERO, 0.09)
-	for mark: Vector2 in MARKS:
-		k.rod(door + Vector3(0.12, mark.y, -0.43), door + Vector3(0.12, mark.y, -0.08), 0.013, P.CREAM)
+			Forms.locker(k, at, i, i == (2 if key == "3" else 0))
+	Forms.chart(k, _at("chart"), MARKS)
 	var pot: Vector3 = _at("boiler")
 	k.can(0.7, 0.6, 0.5, P.STEEL_DARK, pot + Vector3.DOWN * 0.04)
 	k.ball(Vector3(1.8, 1.92, 1.8), P.BLUE, pot + Vector3.UP * 1.1, Vector3.ZERO, 20)
