@@ -145,6 +145,14 @@ static func gauge_seed(world_seed: int, day: int) -> int:
 	return ZoneDepth.stream(world_seed, "tea_urn", 0, day)
 
 
+static func log_problem(farm: Node, day: int) -> String:
+	if stage_of(farm) != "greeted":
+		return line("greet_first")
+	if day != GameClock.get_day_index():
+		return line("urn_old")
+	return line("urn_again") if farm.sticks_state.get("logged_day", -1) == day else ""
+
+
 static func _guard(farm: Node, who: String, job: String, step: int) -> String:
 	if FarmCommands.guest:
 		return line("not_host")
@@ -160,11 +168,7 @@ static func _guard(farm: Node, who: String, job: String, step: int) -> String:
 		var book: Vector3 = WalkArea.get_area(BShift.ID).cell_to_world(BShift.CELLS["book"])
 		if Vector2(at.x - book.x, at.z - book.z).length() > WalkArea.REACH_M:
 			return line("book_far")
-		if stage_of(farm) != "greeted":
-			return line("greet_first")
-		if step != GameClock.get_day_index():
-			return line("urn_old")
-		return line("urn_again") if farm.sticks_state.get("logged_day", -1) == step else ""
+		return log_problem(farm, step)
 	# Climbing down changes nothing, so an old step is no reason to keep someone out.
 	if why == "" and job != "enter" and step != int(farm.sticks_state.get("step", 0)) and (step != -1 or who != farm.HOST_PLAYER_ID):
 		why = line("moved_on")

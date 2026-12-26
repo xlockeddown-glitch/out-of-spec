@@ -9,7 +9,9 @@ extends RefCounted
 ## because a gauge is out would give its drift away: `due_ahead` goes by due days,
 ## certificates and what the bench would answer.
 
-const CHECKS: Array[String] = ["due_ahead", "feed_for", "animal_gifts", "dishes_ready", "people_to_greet", "own_rover_repair", "deposit_open", "strays_loose", "landing_finds", "cache_shut"]
+const CHECKS: Array[String] = ["due_ahead", "feed_for", "animal_gifts", "dishes_ready", "people_to_greet", "own_rover_repair", "deposit_open", "strays_loose", "landing_finds", "cache_shut",
+	"meetings_left", "finds_lying", "job_open"]
+const JOBS: Array[String] = ["featured_box", "count_doors", "log_urn"]
 ## Who can be talked to on any day, from the farm: they walk its rounds.
 const ALWAYS_ABOUT: Array[String] = ["bram", "lin"]
 
@@ -34,6 +36,12 @@ static func value(farm: Node, offer: Dictionary, player_id: String) -> int:
 			return int(own_rover_repair(farm, player_id))
 		"deposit_open":
 			return int(deposit_open(farm, str(offer.get("area", "")), str(offer.get("deposit", "")), player_id))
+		"meetings_left":
+			return meetings_left(farm, str(offer.get("kind", "")), player_id)
+		"finds_lying":
+			return finds_lying(farm, str(offer.get("kind", "")))
+		"job_open":
+			return int(job_open(farm, str(offer.get("job", "")), player_id))
 		"strays_loose":
 			var caught: Array[int] = farm.strays_caught_today()
 			return PhobosServiceTunnel.stray_indices_for_day(GameClock.get_day_index()).filter(func(index: int) -> bool: return not index in caught).size()
@@ -54,6 +62,15 @@ static func problem(offer: Dictionary) -> String:
 			var nodes: Array[Dictionary] = HandMining.nodes_for(str(offer.get("area", "")))
 			if not nodes.any(func(node: Dictionary) -> bool: return node["id"] == offer.get("deposit")):
 				return "its offer looks at a deposit there is none of."
+		"meetings_left":
+			if offer.has("kind") and offer.kind not in Meetings.KINDS and offer.kind not in Meetings.CAVES:
+				return "its offer looks for a kind of animal nobody can meet."
+		"finds_lying":
+			if offer.has("kind") and offer.kind not in Forage.KINDS:
+				return "its offer looks for a kind of find the ground does not have."
+		"job_open":
+			if str(offer.get("job", "")) not in JOBS:
+				return "its offer looks for a daily job there is none of."
 		"landing_finds":
 			if not str(offer.get("zone", "")) in [PhobosDepth.ZONE, DeimosDepth.ZONE, BeltDepth.ZONE]:
 				return "its offer looks for finds at a landing that has none."
@@ -112,6 +129,50 @@ static func deposit_open(farm: Node, area_id: String, deposit_id: String, player
 		and HandMining.available(state, node, floori(GameClock.elapsed_days)) \
 		and farm.skill_level("hand_mining", player_id) >= int(node["min_level"]) \
 		and (str(node["tool"]) == "" or HandMining.has_pickaxe(farm.tools, node["tool"]))
+
+
+## A named visit can wait until dark. Only the farm has buildings over the sites.
+static func meetings_left(farm: Node, kind: String, player_id: String) -> int:
+	var day: int = GameClock.get_day_index()
+	var cave: bool = kind in Meetings.CAVES
+	var visits: Array[Dictionary] = Meetings.cave_for_day(farm.world_seed, day) if cave else Meetings.for_day(farm.world_seed, day)
+	var left: int = 0
+	for visit: Dictionary in visits:
+		if (kind != "" and visit.kind != kind) or (kind == "" and Meetings.KINDS[visit.kind].night):
+			continue
+		if not farm.met_today(visit.id, player_id) and (cave or not farm.meeting_covered(visit.at)):
+			left += 1
+	return left
+
+
+static func finds_lying(farm: Node, kind: String) -> int:
+	var taken: Array[String] = farm.forage_taken_today()
+	var left: int = 0
+	for find: Dictionary in Forage.for_day(farm.world_seed, GameClock.get_day_index()):
+		if (kind != "" and find.kind != kind) or (kind == "" and Forage.KINDS[find.kind].night):
+			continue
+		if find.id not in taken and not farm.forage_covered(find.at):
+			left += 1
+	return left
+
+
+static func job_open(farm: Node, job: String, player_id: String) -> bool:
+	var day: int = GameClock.get_day_index()
+	match job:
+		"count_doors":
+			return BurrowBook.doors_open(farm, day)
+		"log_urn":
+			return SticksCase.log_problem(farm, day) == ""
+		"featured_box":
+			if not CurioCase.featured_open(farm.boasts, day, CurioCase.featured(farm.world_seed, day)):
+				return false
+			if farm.place_of(player_id) == Shuttle.HULLABALOO:
+				return true
+			# The bench is public. A morning ask can wait for today's flight.
+			var flight: float = Shuttle.next_bookable(Shuttle.HULLABALOO, GameClock.elapsed_days)
+			return flight >= 0.0 and flight < day and farm.shuttle_licensed and farm.has_reached(Shuttle.PHOBOS) \
+				and (farm.hullabaloo_voucher == Hullabaloo.HELD or farm.credits >= Shuttle.fare())
+	return false
 
 
 ## True for a player on an expedition that does not come home today: nothing on the farm can
