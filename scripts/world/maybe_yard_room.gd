@@ -37,6 +37,8 @@ static var _stripes: Array[ArrayMesh] = []  ## One tarp's cloth, shared by all w
 
 
 var _tray: Node3D
+var _top: Node3D
+var _crumbs: Node3D
 var _stage: String = ""
 var _flight: float = 1.0
 const LAND := Vector3(-2.4, RIM_M, 2.6)
@@ -44,25 +46,31 @@ const LAND := Vector3(-2.4, RIM_M, 2.6)
 func _tea() -> void:
 	var stage: String = TrayQuest.stage_now()
 	var slow: bool = stage == "braked"
-	_tray.get_node("Pedestal/Top/Blur").visible = not slow
-	_tray.get_node("Pedestal/Top/Spokes").visible = slow
+	_top.get_node("Blur").visible = not slow
+	_top.get_node("Spokes").visible = slow
 	_tray.get_node("Lamp/Face/Dial").text = str(TrayQuest.LAMP_SECOND if stage in ["doubled", "named", "braked"] else TrayQuest.LAMP_FIRST)
-	_tray.get_node("Crumbs").visible = stage in ["thrown", "still", "doubled", "named"]
+	_crumbs.visible = stage in ["thrown", "still", "doubled", "named"]
 	# Only a live first look throws it. A visitor sees where it landed.
 	if _stage == "asked" and stage == "thrown" and not GameSettings.reduced_effects():
 		_flight = 0.0
-	elif stage != "thrown":
+	elif not _crumbs.visible:
 		_flight = 1.0
 	_stage = stage
+	set_process(slow or _flight < 1.0)
 	_process(0.0)
 
 func _process(delta: float) -> void:
 	if _stage == "braked":
-		(_tray.get_node("Pedestal/Top") as Node3D).rotate_y(TAU * delta / 60.0)
+		_top.rotate_y(TAU * delta / 60.0)
+		return
 	if _flight < 1.0:
 		_flight = 1.0 if GameSettings.reduced_effects() else minf(1.0, _flight + delta / 0.9)
-	var at := Vector3(0, 1.1, -0.63).lerp(LAND, _flight)
-	_tray.get_node("Crumbs").position = at + Vector3.UP * 5.0 * _flight * (1.0 - _flight)
+	if _flight == 1.0:
+		_crumbs.position = LAND
+		set_process(false)
+	else:
+		var at := Vector3(0, 1.1, -0.63).lerp(LAND, _flight)
+		_crumbs.position = at + Vector3.UP * 5.0 * _flight * (1.0 - _flight)
 
 
 func build(scene: WalkAreaScene) -> void:
@@ -71,6 +79,8 @@ func build(scene: WalkAreaScene) -> void:
 	_tray = MaybeYardProps.tea_tray()
 	_tray.position = Vector3(-5.5, 0, 9.8)
 	add_child(_tray)
+	_top = _tray.get_node("Pedestal/Top")
+	_crumbs = _tray.get_node("Crumbs")
 	_tea()
 	GameState.side_changed.connect(_tea)
 	_weather()

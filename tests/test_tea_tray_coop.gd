@@ -92,6 +92,32 @@ func test_two_wrong_and_both_orders_of_right_and_wrong() -> String:
 					return "Late join at %s lost the book." % [pair]
 				if TrayQuest.card(late.commands.state.side_state[ID]) != TrayQuest.card(farm.side_state[ID]):
 					return "Late join missed the hint."
-			if pair[0] == 8.0:
+			if pair[0] == 8.0 or pair[1] in [8.0, Case.RPM]:
 				OS.delay_msec(YardQuests.TOGETHER_MS + 20)
 		return "" if QuestEngine.is_done(farm, ID) and _book(farm).slice(3) == [first[3] + 80, first[4], first[5] + 1] else "Expected one payout.")
+
+func test_two_guest_packets_in_flight() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		var other: Node = net._join()
+		if other == null:
+			return "Missing second guest."
+		CoopSession.players.assign(net._host_end.players)
+		Case.offer(farm)
+		for task: Array in Case.TASKS.slice(0, 4):
+			Case.Cloud.stand(farm, farm.local_player_id, task[2])
+			if not farm.call(task[0], ID, task[1], farm.local_player_id).ok:
+				return "Could not reach the speed question."
+		for end: Node in [guest, other]:
+			Case.Cloud.stand(farm, net._id(end), "tea_tray")
+		var before: Array = _book(farm)
+		FarmCommands.guest = true
+		var first: Array = net._send(guest, &"side_answer", [ID, 4.0])
+		var second: Array = net._send(other, &"side_answer", [ID, 12.0])
+		FarmCommands.guest = false
+		if not net._both(func() -> bool: return not first.is_empty() and not second.is_empty()):
+			return "Missing reply."
+		var value: float = farm.side_state[ID].value
+		var lines: Array = [first[0].line, second[0].line]
+		if value not in [4.0, 12.0] or TrayQuest.hint("doubled", value) not in lines or YardQuests.line("together") not in lines:
+			return "Wrong simultaneous replies: %s." % [lines]
+		return "" if absf((GameClock.elapsed_days - before[2]) * 1440.0 - 60.0) < 1e-6 and _book(farm).slice(3) == before.slice(3) else "Wrong cost or payout.")

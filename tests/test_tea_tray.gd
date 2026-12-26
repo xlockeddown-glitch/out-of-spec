@@ -49,7 +49,7 @@ func test_each_hint_cost_and_saved_number() -> String:
 				var before: float = GameClock.elapsed_days
 				var old: Dictionary = farm.side_state.duplicate(true)
 				var reply: Dictionary = farm.side_answer(ID, miss[0], who)
-				var expected: String = TrayQuest.line(miss[1]).format({"n": str(miss[0])})
+				var expected: String = TrayQuest.line(miss[1]).format({"n": String.num(miss[0])})
 				if miss[1] in ["limit", "jump", "creep"]:
 					expected = expected % {"limit": [12], "jump": [24, 16], "creep": [24]}[miss[1]]
 				if reply.ok or reply.line != expected or absf((GameClock.elapsed_days - before) * 1440.0 - (0.0 if free else 60.0)) > 1e-6:

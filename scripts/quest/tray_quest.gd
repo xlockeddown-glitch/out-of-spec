@@ -77,7 +77,7 @@ static func hint(stage: String, value: float) -> String:
 	if value > MOTOR_MAX:
 		return line("limit") % MOTOR_MAX
 	var text: String = line("jump") % [LAMP_FIRST, LAMP_SECOND] if still(value, LAMP_FIRST) else line("creep") % LAMP_FIRST
-	return text.format({"n": str(value)})
+	return text.format({"n": String.num(value)})
 
 func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	_last_farm = farm.get_instance_id()
@@ -118,7 +118,10 @@ static func talk(scene: WalkAreaScene, who: String) -> void:
 	elif stage_now() == "":
 		await send(scene, &"side_step", "talk")
 	else:
-		scene._toast(line("told" if stage_now() == "named" else "asked" if stage_now() == "asked" else "thrown"))
+		match stage_now():
+			"asked": scene._toast(line("asked"))
+			"named": scene._toast(line("told"))
+			_: scene._toast(line("thrown"))
 
 static func send(scene: WalkAreaScene, action: StringName, arg: Variant) -> void:
 	if scene.has_meta(&"yard_asking"):
