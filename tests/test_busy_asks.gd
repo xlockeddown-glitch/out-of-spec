@@ -14,7 +14,9 @@ const FROST: String = "daily_rill_frost"
 const DOORS: String = "daily_orin_doors"
 const URN: String = "daily_odalys_urn"
 const BOX: String = "daily_tibby_box"
-const IDS: Array[String] = [WILD, NIGHT, HEN, POCKETS, PEBBLE, FROST, DOORS, URN, BOX]
+const TRACKS: String = "daily_lin_tracks"
+const DEW: String = "daily_rill_dew"
+const IDS: Array[String] = [WILD, NIGHT, HEN, POCKETS, PEBBLE, FROST, DOORS, URN, BOX, TRACKS, DEW]
 const OWN: Array[String] = [WILD, NIGHT, HEN]
 const GATES: Dictionary = {WILD: ["first_flare_night"], HEN: ["something_orange", "the_gate_key"], FROST: ["somethings_biting"]}
 
@@ -29,11 +31,11 @@ static func left(farm: Farm, id: String, who: String = HOST) -> int:
 	return DailyOffers.value(farm, check, who)
 
 
-func test_nine_phone_asks() -> String:
-	var pay: Array[int] = [40, 40, 40, 40, 40, 50, 30, 30, 60]
-	var need: Array[int] = [2, 1, 1, 5, 3, 2, 1, 1, 1]
-	var targets: Array[int] = [2, 1, 1, 3, 2, 1, 1, 1, 1]
-	var counters: Array[String] = ["meet_*", "meet_night_rabbits", "meet_mine_hen", "forage_*", "forage_pebble", "forage_frost", "count_doors", "log_urn", "featured_box"]
+func test_eleven_phone_asks() -> String:
+	var pay: Array[int] = [40, 40, 40, 40, 40, 50, 30, 30, 60, 50, 40]
+	var need: Array[int] = [2, 1, 1, 5, 3, 2, 1, 1, 1, 1, 2]
+	var targets: Array[int] = [2, 1, 1, 3, 2, 1, 1, 1, 1, 1, 2]
+	var counters: Array[String] = ["meet_*", "meet_night_rabbits", "meet_mine_hen", "forage_*", "forage_pebble", "forage_frost", "count_doors", "log_urn", "featured_box", "forage_heap", "forage_dew"]
 	for i: int in IDS.size():
 		var id: String = IDS[i]
 		var ask: Dictionary = quest(id)
@@ -57,11 +59,11 @@ func test_nine_phone_asks() -> String:
 func test_ground_counts_cover_and_night() -> String:
 	return Ground.new()._with_farm(func(farm: Farm, finds: Array[Dictionary]) -> String:
 		var visits: Array[Dictionary] = Meetings.for_day(farm.world_seed, 3)
-		if left(farm, WILD) != 6 or left(farm, NIGHT) != 2 or left(farm, POCKETS) != 18 or left(farm, PEBBLE) != 8 or left(farm, FROST) != 4:
+		if left(farm, WILD) != 6 or left(farm, NIGHT) != 2 or left(farm, POCKETS) != 20 or left(farm, PEBBLE) != 8 or left(farm, FROST) != 4:
 			return "A night or cave kind counted by day, or a named kind was missed."
 		farm.structures[Terrain.cell_at(visits[0].at)] = {"kind": "shed", "rot": 0}
 		farm.structures[Terrain.cell_at(finds[0].at)] = {"kind": "shed", "rot": 0}
-		if left(farm, WILD) != 5 or left(farm, POCKETS) != 17:
+		if left(farm, WILD) != 5 or left(farm, POCKETS) != 19:
 			return "Counted a visit or a find under a shed."
 		farm.structures.clear()
 		finds = finds.filter(func(find: Dictionary) -> bool: return find.kind != "list" and not Forage.KINDS[find.kind].night)
@@ -72,10 +74,10 @@ func test_ground_counts_cover_and_night() -> String:
 				if left(farm, WILD) != 5 - i or left(farm, WILD, "player_2") != 6:
 					return "Visit %d must count for the visitor alone." % (i + 1)
 			_stand(farm, HOST, finds[i].at)
-			if farm.take_forage(finds[i].id, 3, HOST) != "" or left(farm, POCKETS, "player_2") != 17 - i:
+			if farm.take_forage(finds[i].id, 3, HOST) != "" or left(farm, POCKETS, "player_2") != 19 - i:
 				return "Find %d must be gone for everyone." % (i + 1)
 		if left(farm, NIGHT) != 2 or left(farm, FROST) != 4 or left(farm, PEBBLE) != 0:
-			return "Only the night kinds should be left."
+			return "Expected both night kinds and no pebbles."
 		return "")
 
 
@@ -171,8 +173,13 @@ static func do_ask(farm: Farm, id: String, who: String) -> void:
 					farm.player_places[who] = [WalkArea.get_area(m.area).hub_place, 0]
 					_inside(farm, who, m.area, m.cell)
 					farm.meet_animal(m.id, day, who)
-		POCKETS, PEBBLE, FROST:
-			var needed: int = {POCKETS: 3, PEBBLE: 2, FROST: 1}[id]
+		TRACKS:
+			for spot: Dictionary in Forage.for_day(farm.world_seed, day):
+				if spot.id in Forage.TRAIL:
+					_stand(farm, who, spot.at)
+					farm.take_forage(spot.id, day, who)
+		POCKETS, PEBBLE, FROST, DEW:
+			var needed: int = {POCKETS: 3, PEBBLE: 2, FROST: 1, DEW: 2}[id]
 			for find: Dictionary in Forage.for_day(farm.world_seed, day):
 				if (find.kind == quest(id).offer.kind if id != POCKETS else not Forage.KINDS[find.kind].night) and not farm.forage_covered(find.at):
 					_stand(farm, who, find.at)
@@ -281,9 +288,9 @@ func test_the_last_night_of_the_day_is_over_at_dawn() -> String:
 		farm.lab_xp = farm.xp_for_level(3)
 		var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
 		var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
-		# Hour, then what is left of: the wild visit, night rabbits, frost, pockets, pebbles.
-		var rows: Array = [[12.0, 6, 2, 4, 18, 8], [dusk + 1.0, 6, 2, 4, 18, 8], [1.0, 6, 2, 4, 18, 8], [dawn - 0.1, 6, 2, 4, 18, 8],
-			[dawn + 0.1, 6, 0, 0, 18, 8], [5.0, 6, 0, 0, 18, 8], [5.9, 6, 0, 0, 18, 8]]
+		# Hour, then what is left of: the wild visit, night rabbits, frost, pockets, pebbles (pockets leave the dew out in the last hour).
+		var rows: Array = [[12.0, 6, 2, 4, 20, 8], [dusk + 1.0, 6, 2, 4, 20, 8], [1.0, 6, 2, 4, 20, 8], [dawn - 0.1, 6, 2, 4, 20, 8],
+			[dawn + 0.1, 6, 0, 0, 23, 8], [5.0, 6, 0, 0, 23, 8], [5.9, 6, 0, 0, 20, 8]]
 		for row: Array in rows:
 			_at_hour(3, row[0])
 			var got: Array[int] = [left(farm, WILD), left(farm, NIGHT), left(farm, FROST), left(farm, POCKETS), left(farm, PEBBLE)]

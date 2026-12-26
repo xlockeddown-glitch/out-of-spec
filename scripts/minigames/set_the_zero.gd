@@ -67,6 +67,9 @@ var _needle: float = 0.0
 var _coarse_stop: float = 0.0
 var _fine_stop: float = 0.0
 var _score: int = MinigameScore.SKIPPED
+## Set by a setup page before play(): what Esc/Skip does there. Empty at the
+## bench, where the usual hint and result text stand.
+var setup_hint: String = ""
 ## The real clock at the last frame, in microseconds.
 var _last_usec: int = 0
 
@@ -139,6 +142,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_fine_stop = 0.0
 	_title_label.text = MinigameScore.practice_title(_base_title, practice)
 	_subject_label.text = subject
+	_skip_button.tooltip_text = MinigameScore.practice_hint(_skip_hint(), practice)
 	_stop_button.disabled = false
 	_begin(Stage.COARSE)
 	show()
@@ -222,6 +226,10 @@ func skip() -> void:
 		_finish(_score if _stage == Stage.RESULT else MinigameScore.SKIPPED)
 
 
+func _skip_hint() -> String:
+	return setup_hint if setup_hint != "" else SKIP_HINT
+
+
 func _begin(next: Stage) -> void:
 	_stage = next
 	_time = 0.0
@@ -229,17 +237,17 @@ func _begin(next: Stage) -> void:
 		Stage.COARSE:
 			_needle = needle_at(0.0, 1.0, COARSE_PERIOD_S / _speed, _phase)
 			_stage_label.text = "STEP 1 OF 2: COARSE ADJUST"
-			_hint_label.text = "Stop the needle as near zero as you can. Nearer leaves a narrower scale for the fine adjust.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
+			_hint_label.text = "Stop the needle as near zero as you can. Nearer leaves a narrower scale for the fine adjust.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(_skip_hint(), practice), helper_name, practice)
 		Stage.SETTLE:
 			_stage_label.text = "COARSE STOP TAKEN"
 			_hint_label.text = "Now the fine adjust."
 		Stage.FINE:
 			_needle = needle_at(0.0, fine_amplitude(_coarse_stop), FINE_PERIOD_S / _speed, _fine_phase)
 			_stage_label.text = "STEP 2 OF 2: FINE ADJUST"
-			_hint_label.text = "Stop the needle inside the marked sweet spot at zero.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
+			_hint_label.text = "Stop the needle inside the marked sweet spot at zero.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(_skip_hint(), practice), helper_name, practice)
 		Stage.RESULT:
 			_stage_label.text = "ZERO SET"
-			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.result_text(_score), practice)
+			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.setup_result_text(_score) if setup_hint != "" else MinigameScore.result_text(_score), practice)
 			_stop_button.disabled = true
 	_scale.queue_redraw()
 
