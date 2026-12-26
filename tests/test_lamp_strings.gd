@@ -181,3 +181,152 @@ func test_guest_race_late_join_and_drop() -> String:
 		if not net._both(func() -> bool: return who not in net._host_end.players) or farm.lamp_strings.total != 2:
 			return "Leaving took down the lights."
 		return "")
+
+func test_crate_ground_rounds_camera_and_prompts() -> String:
+	return await Town.new()._on(_crate)
+
+func _crate(hub: HullabalooHub, _left: Array[String]) -> String:
+	var cells := await Town.new()._walkable(hub)
+	if not hub.has_node("Town/LampCrate/Solid") or Town.new()._go_to(hub, "LampCrate", cells) > L.REACH:
+		return "Unreachable."
+	for dx: float in [-0.65, 0.65]:
+		for dy: float in [-0.475, 0.475]:
+			if (L.AT + Vector2(dx, dy)).length() >= HullabalooTown.WALL_M:
+				return "Crate across the wall."
+	for id: String in hub.people:
+		var rows := TownRounds.stops(id)
+		var a := TownRounds.point(rows[0].at)
+		for stop: Dictionary in rows:
+			for pair: Array in stop.get("via", []) + [stop.at]:
+				var b := TownRounds.point(pair)
+				if a != b and L.AT.distance_to(Geometry2D.get_closest_point_to_segment(L.AT, a, b)) < 1.8:
+					return id + " crosses the crate."
+				a = b
+	var view := View.new()
+	var click := hub.get_node("LampCrateClick") as Clickable
+	view._go(hub, L.AT + Vector2(0, -1.1))
+	await Town.new()._frames()
+	if not view._ray(hub, click, click.global_position) or not hub._can_prompt(click) or click not in hub._pad_pointer.usable_clickables():
+		return "The camera or pad missed the crate."
+	hub._pad_pointer.clear_selection()
+	if hub._keyboard_pick() != click:
+		return "No E at the crate."
+	for key: String in ["Bench", "Junk", "FieldHouse", "Otto", "Fizz", "Console", "Board"]:
+		view._go(hub, Vector2(hub._spots()[key].x, -hub._spots()[key].z).rotated(-PI/4))
+		if hub._keyboard_pick() == click:
+			return "Displaced " + key
+	return ""
+
+func test_steps_names_tally_and_mesh_budget() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var town := hub.get_node("Town") as HullabalooTown
+		var triangles := 0
+		for node: Node in town.get_node("LampCrate").find_children("*", "MeshInstance3D", true, false) + town.strands:
+			triangles += MoonKit.triangles((node as MeshInstance3D).mesh)
+		triangles += 12 # Tag
+		if triangles > 3000 or triangles < 1000:
+			return "%d triangles." % triangles
+		print("Lamp meshes: %d triangles" % triangles)
+		for i: int in 5:
+			for total: int in [L.STEPS[i] - 1, L.STEPS[i]]:
+				var expected := i + int(total == L.STEPS[i])
+				GameState.lamp_strings = {"total": total, "players": {ME: {"neat": total, "count": total}}}
+				GameState.lamps_changed.emit()
+				var section: Dictionary = Notebook.sections(Notebook.COLONY, GameState, ME).back()
+				if Notebook.tally([section]) != [expected, 5] or not section.rows[0].text.contains("%d neat" % total):
+					return "Bad tally at %d." % total
+				if expected < 5 and not section.rows[0].text.contains("Next at %d" % L.STEPS[expected]):
+					return "Missing next step."
+				for j: int in 5:
+					if town.strands[j].visible != (j < expected):
+						return "Bad strand at %d." % total
+		GameState.lamp_strings.players = {ME: {"count": 1}, "player_2": {"count": 15}, "player_3": {"count": 5}, "player_4": {"count": 19}}
+		GameState.player_loadouts["player_4"] = {"name": "[Wow\n"}
+		town._hang()
+		if town.menders.text.split("\n").size() != 3 or town.menders.text.contains("[") or not town.menders.text.begins_with("Wow"):
+			return town.menders.text
+		return "")
+
+func _button(page: Node, key: JoyButton) -> void:
+	var press := InputEventJoypadButton.new()
+	press.button_index = key
+	press.pressed = true
+	page._input(press)
+
+func test_pad_mouse_keyboard_and_fit() -> String:
+	return await Town.TextSize.new()._at(1.25, func() -> String: return await Town.new()._on(_controls))
+
+func _controls(hub: HullabalooHub, _left: Array[String]) -> String:
+	View.new()._go(hub, L.AT + Vector2.RIGHT)
+	var event := InputEventKey.new()
+	event.keycode = KEY_E
+	event.pressed = true
+	hub._unhandled_input(event)
+	await Town.new()._frames()
+	var page: Node = hub.get_node("LampRepair")
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.9
+	for i: int in 4:
+		page._input(stick)
+	if page.index != 9 or not page.board.has_focus():
+		return "Held stick repeated."
+	_button(page, JOY_BUTTON_DPAD_LEFT)
+	_button(page, JOY_BUTTON_A)
+	if page.job.touches != 1 or page.index != 8:
+		return "Buttons missed the gap."
+	_button(page, JOY_BUTTON_DPAD_DOWN)
+	if page.testing:
+		return "Cannot select a lamp."
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = page.point(page.job.dead[0], false)
+	page.board.gui_input.emit(click)
+	await Town.new()._frames()
+	if not page.won or not page.board.has_focus() or GameState.lamp_strings.total != 1:
+		return "Mouse swap or focus failed."
+	_button(page, JOY_BUTTON_A)
+	if page.is_queued_for_deletion():
+		return "Second press closed the panel."
+	return Town.TextSize.new()._outside(page)
+
+func test_interruptions_leave_no_draft() -> String:
+	return await Town.new()._on(_interrupt)
+
+func _interrupt(hub: HullabalooHub, _left: Array[String]) -> String:
+	var start := GameClock.elapsed_days
+	for reason: String in ["cancel", "moved", "talk", "menu", "lost", "load", "morning", "storm", "leave"]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 15.75) if reason == "talk" else start
+		View.new()._go(hub, L.AT + Vector2.RIGHT)
+		hub.get_node("LampCrateClick").activate()
+		var page: Node = hub.get_node("LampRepair")
+		if page.job.touches != 0:
+			return "Draft survived."
+		_button(page, JOY_BUTTON_A)
+		var modal := Control.new()
+		hub.add_child(modal)
+		match reason:
+			"cancel": _button(page, JOY_BUTTON_B)
+			"moved": View.new()._go(hub, Vector2.ZERO)
+			"talk":
+				if not ConversationUI.open_for(hub, Hullabaloo.FIZZ):
+					return "Could not start the talk."
+			"menu": modal.add_to_group(QuestsUI.MODAL_GROUP)
+			"lost": CoopSession.lost.emit()
+			"load": GameState.farm_loaded.emit()
+			"morning": GameClock.elapsed_days = floorf(start) + 1
+			"storm":
+				GameClock.elapsed_days += 1
+				while not StormLook.storm_today():
+					GameClock.elapsed_days += 1
+			"leave": hub._go_home()
+		await Town.new()._frames(3)
+		modal.free()
+		if reason == "talk":
+			preload("res://tests/test_town_rounds.gd").new()._close(hub)
+		if is_instance_valid(page) or not GameState.lamp_strings.is_empty():
+			return "Interrupted repair survived " + reason
+		if reason == "morning" and hub._hint.text != L.NEW_DAY:
+			return "No new box notice."
+	return ""
