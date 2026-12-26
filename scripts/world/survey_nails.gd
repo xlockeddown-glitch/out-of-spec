@@ -102,6 +102,7 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 				break
 		result.append(found)
 	_spots_key = key.duplicate(true)
+	result.make_read_only()  # every caller shares it
 	_spots = result
 	return _spots
 
@@ -111,9 +112,14 @@ static func _bands_for(world_seed: int, day: int) -> Array:
 	if _bands_key == [world_seed, day]:
 		return _bands
 	var ground := FarmBorders.open_ground(world_seed)
+	# Forage keeps only the days around the one last asked for. Put today's back after another day.
+	Forage.current(world_seed)
+	var kept: Array = [Forage._morning, Forage._sites.duplicate(), Forage._pearls]
 	var layout := Forage.layout(world_seed, day)
 	var finds: Array[Dictionary] = layout.finds + Forage.layout(world_seed, day, true).finds
-	Forage.current(world_seed)  # leave Forage's own cache as its users want it
+	Forage._morning = kept[0]
+	Forage._sites = kept[1]
+	Forage._pearls = kept[2]
 	var turn := ZoneDepth.stream(world_seed, "nails", COUNT, day)
 	var swap: bool = ZoneDepth.draw(turn, 1, 2) == 1
 	var free: Array[Vector2] = []

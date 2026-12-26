@@ -5,6 +5,29 @@ const World: GDScript = preload("res://tests/test_claim_world.gd")
 const ForageTests: GDScript = preload("res://tests/test_forage.gd")
 
 
+# A host whose answers come when the test says so.
+class SlowHost extends RefCounted:
+	signal said(number: int, answer: Variant)
+	var asked: int = 0
+
+	func ask(_action: StringName, _args: Array) -> Variant:
+		asked += 1
+		var mine: int = asked
+		while true:
+			var got: Array = await said
+			if got[0] == mine:
+				return got[1]
+		return null
+
+
+# A farm that counts how often the quests look at it.
+class QuestFarm extends "res://scripts/autoload/GameState.gd":
+	var looks: int = 0
+
+	func update_quests(_present: Array[String] = [], _offers: bool = true, _played: Dictionary = {}) -> void:
+		looks += 1
+
+
 func test_three_each_day_on_open_and_crowded_farms() -> String:
 	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 		var ground := FarmBorders.open_ground(farm.world_seed)
@@ -362,7 +385,7 @@ func test_lost_answers_real_refusal_and_morning() -> String:
 	if not view.pending.is_empty() or lines[-1].contains("not saved"):
 		problem = "A request never sent became pending."
 	view._settle(0, today, SurveyNails.ALREADY)
-	if view.pending != {0: [today, true]}:
+	if view.pending != {0: [today, true]} or lines[-1] != view.COUNTED:
 		problem = "Already found is a success to keep until the rows show it."
 	view.pending = {}
 	view._settle(0, today, "Too far.")
@@ -408,8 +431,16 @@ func test_late_saves_in_any_order_give_the_right_notes_once() -> String:
 
 
 func test_hum_names_and_unseen_spots() -> String:
+	var held: int = GameState.survey_total
 	var made := _view_with_row({})
 	var view: SurveyNailsView = made[0]
+	var problem: String = _hum_and_names(view)
+	GameState.survey_total = held
+	_drop(view)
+	return problem
+
+
+func _hum_and_names(view: SurveyNailsView) -> String:
 	view.sites = [Vector2.ZERO, Vector2(99, 99), Vector2(99, -99)]
 	view.sound.stream = view.HUM
 	view.sound.play()
@@ -422,15 +453,16 @@ func test_hum_names_and_unseen_spots() -> String:
 	view.ids = ""
 	if view.sample(Vector2.ZERO) != 0 or view.nearest != -1:
 		return "A nail with no spot hummed."
-	GameState.survey_rows = {"b": {"days": {}, "total": 61, "complete": 0}, "a": {"days": {}, "total": 61, "complete": 0}, "c": {"days": {}, "total": 61, "complete": 0}}
-	var held: int = GameState.survey_total
-	GameState.survey_total = 61
+	# Equal totals go by id, a higher total goes first, and only three names fit.
+	GameState.survey_rows = {}
+	for who: String in ["player_d", "player_b_with_a_long_name", "player_c", "player_a", "player_z"]:
+		GameState.survey_rows[who] = {"days": {}, "total": 62 if who == "player_z" else 61, "complete": 0}
+	GameState.survey_total = 306
 	view.refresh()
-	var order: PackedStringArray = view.names.text.split("\n")
-	GameState.survey_total = held
-	_drop(view)
-	var long_names: bool = order.size() == 3 and order[0] == CoopUI.player_name("a").left(Cosmetics.MAX_NAMEPLATE)
-	return "" if long_names else "Equal totals did not break ties by id: %s." % [order]
+	if CoopUI.player_name("player_b_with_a_long_name").length() <= Cosmetics.MAX_NAMEPLATE:
+		return "The long name is not long."
+	var expected: String = "\n".join(["PLAYER Z", "PLAYER A", "PLAYER B WITH A LONG NAME".left(Cosmetics.MAX_NAMEPLATE)])
+	return "" if view.names.text == expected else "Wrong names on the board: %s." % [view.names.text.split("\n")]
 
 
 func test_one_covered_slot_moves_alone_and_every_slot_finds_a_spot() -> String:
@@ -462,8 +494,8 @@ func test_one_covered_slot_moves_alone_and_every_slot_finds_a_spot() -> String:
 				for other: int in 3:
 					if other != slot and after[other] != before[other]:
 						return "Covering slot %d moved slot %d on day %d." % [slot, other, day]
-				if after[slot] == before[slot]:
-					return "A covered slot stayed put."
+				if not after[slot].is_finite() or after[slot] == before[slot]:
+					return "A covered slot stayed put or lost its spot."
 				farm.structures.erase(Terrain.cell_at(before[slot]))
 		return "")
 
@@ -478,7 +510,7 @@ func test_well_pad_and_snow_bank_are_never_a_nail_site() -> String:
 		var cell := Terrain.cell_at(sites[1])
 		farm.well_state = {"cell0": [cell.x - 1, cell.y - 1]}
 		var moved := SurveyNails.spots(farm, 3)
-		if moved[1] == sites[1] or moved[0] != sites[0] or moved[2] != sites[2] or WellRig.on_pad(farm.well_state, Terrain.cell_at(moved[1])):
+		if not sites[1].is_finite() or not moved[1].is_finite() or moved[1] == sites[1] or moved[0] != sites[0] or moved[2] != sites[2] or WellRig.on_pad(farm.well_state, Terrain.cell_at(moved[1])):
 			return "A well pad on a nail did not move only that nail."
 		farm.well_state = WellRig.clean()
 		return "")
@@ -528,3 +560,225 @@ func test_bounded_history_keeps_totals_and_will_not_pay_old_days() -> String:
 			return "Archived totals failed after a rewind."
 		days[0] = "012"
 		return "" if SurveyNails.problem({HOST: {"total": 1, "complete": 0, "days": days}}, 1, [HOST]) != "" else "Accepted oversized history.")
+
+
+# A real view asking a host that answers late. `check` gets the view, its lines and the host.
+func _with_slow_host(check: Callable) -> String:
+	var world: World = World.new()
+	var saved: Dictionary = world._saved()
+	var finders: Dictionary = CoopWalkers.finders.duplicate()
+	var remote: Callable = FarmCommands.remote
+	var host := SlowHost.new()
+	GameState.player_places.clear()
+	CoopWalkers.in_area.clear()
+	CoopWalkers.riding.clear()
+	GameState.set_world_seed(1234)
+	GameState.survey_rows = {}
+	GameState.survey_total = 0
+	FarmCommands.guest = true
+	FarmCommands.remote = host.ask
+	FarmCommands.cancel_wait()
+	var view := SurveyNailsView.new()
+	Engine.get_main_loop().root.add_child(view)
+	var lines: Array[String] = []
+	view.message.connect(func(line: String) -> void: lines.append(line))
+	var problem: String = check.call(view, lines, host)
+	view.free()
+	FarmCommands.cancel_wait()
+	FarmCommands.remote = remote
+	world._put_back(saved)
+	CoopWalkers.finders.assign(finders)
+	return problem
+
+
+# Presses E over the nail. "" or why the press did not reach the host.
+func _press_on(view: SurveyNailsView, slot: int, host: SlowHost) -> String:
+	var at: Vector2 = view.sites[slot]
+	if not at.is_finite():
+		return "No spot for slot %d." % slot
+	CoopWalkers.out[HOST] = [at.x, 0.0, at.y, 0.0, 0.0]
+	CoopWalkers.finders[HOST] = true
+	view.sample(at)
+	var before: int = host.asked
+	view.use()
+	return "" if host.asked == before + 1 and view.asking and view.asked == slot else "The press on slot %d was not sent." % slot
+
+
+# What FarmSync does with the host's rows: set them, then signal.
+func _sync(ids: String) -> void:
+	GameState.survey_rows = {HOST: {"days": {GameClock.get_day_index(): ids}, "total": ids.length(), "complete": int(ids.length() == 3)}}
+	GameState.survey_total = ids.length()
+	GameState.nails_changed.emit()
+
+
+func _load(world_seed: int, ids: String, day: int) -> String:
+	var data: Dictionary = GameState.farm_to_dict()
+	data.world_seed = world_seed
+	data.survey_rows = {HOST: {"days": {day: ids}, "total": ids.length(), "complete": int(ids.length() == 3)}} if ids != "" else {}
+	data.survey_total = ids.length()
+	GameClock.elapsed_days += day - GameClock.get_day_index()
+	return GameState.farm_from_dict(data)
+
+
+func test_a_load_forgets_where_the_last_farms_nails_stood() -> String:
+	return _with_slow_host(func(view: SurveyNailsView, _lines: Array[String], _host: SlowHost) -> String:
+		_sync("1")
+		var first: Vector2 = view.sites[1]
+		if not first.is_finite() or not view.nails[1].visible:
+			return "The first farm's nail is not standing."
+		var problem := _load(5, "1", view.day)
+		if problem != "" or not view.sites[1].is_finite() or view.sites[1] == first:
+			return "The second farm needs its own spot. " + problem
+		if not view.nails[1].visible or view.nails[1].position != ForageView._ground(view.sites[1]):
+			return "A found nail is missing after a load on the same day."
+		return "")
+
+
+func test_an_answer_from_before_a_load_is_dropped() -> String:
+	return _with_slow_host(func(view: SurveyNailsView, lines: Array[String], host: SlowHost) -> String:
+		var problem := _press_on(view, 0, host)
+		if problem != "":
+			return problem
+		view.pending = {1: [view.day, true]}
+		problem = _load(5, "", view.day + 1)
+		if problem != "" or view.asking or view.asked != -1 or not view.pending.is_empty() or not lines.is_empty():
+			return "The load kept an old press: %s %s %s. %s" % [view.asked, view.pending, lines, problem]
+		FarmCommands.cancel_wait()
+		problem = _press_on(view, 2, host)
+		if problem != "":
+			return "After a load: " + problem
+		host.said.emit(1, "")
+		if not lines.is_empty() or not view.pending.is_empty() or not view.asking or view.asked != 2:
+			return "An old answer settled on the new farm: %s %s." % [view.pending, lines]
+		_sync("2")
+		host.said.emit(2, "")
+		if view.asking or view.asked != -1 or lines.size() != 1 or not lines[0].begins_with("Nail "):
+			return "The new farm's own answer was lost: %s." % [lines]
+		return "")
+
+
+func test_all_found_is_said_once_while_the_third_answer_is_awaited() -> String:
+	# Rows as they arrive, and "!" for the answer: yes, or lost (null).
+	for steps: Array in [["012", "!"], ["!", "012"], ["01", "!", "012"], ["2", "!", "201"], ["0", "012", "!"], ["01", "012", "!"]]:
+		for answer: Variant in ["", null]:
+			var problem := _with_slow_host(func(view: SurveyNailsView, lines: Array[String], host: SlowHost) -> String:
+				var sent := _press_on(view, 2, host)
+				if sent != "":
+					return sent
+				view.pending = {0: [view.day, true], 1: [view.day, true]}
+				for step: String in steps:
+					if step == "!":
+						host.said.emit(1, answer)
+					else:
+						_sync(step)
+				var notes: Array = lines.filter(func(line: String) -> bool: return line.begins_with("Nail "))
+				if lines.count(SurveyNails.DONE) != 1 or lines[-1] != SurveyNails.DONE or notes.size() != 3 or not view.pending.is_empty():
+					return "Got %s." % [lines]
+				for place: int in 3:
+					if not notes.any(func(line: String) -> bool: return line.begins_with("Nail %d. " % SurveyNails.number(GameState.world_seed, place))):
+						return "Missing note %d in %s." % [place, lines]
+				return "")
+			if problem != "":
+				return "Order %s, answer %s: %s" % [steps, answer, problem]
+	return ""
+
+
+func test_a_counted_dig_speaks_before_its_row_arrives() -> String:
+	return _with_slow_host(func(view: SurveyNailsView, lines: Array[String], host: SlowHost) -> String:
+		var problem := _press_on(view, 0, host)
+		if problem != "":
+			return problem
+		host.said.emit(1, "")
+		if lines != [view.COUNTED]:
+			return "A counted dig said %s." % [lines]
+		view.refresh()
+		if lines.size() != 1:
+			return "Waiting for the row repeated the line: %s." % [lines]
+		_sync("0")
+		view.refresh()
+		if lines.size() != 2 or not lines[1].begins_with("Nail %d. " % SurveyNails.number(GameState.world_seed, 0)):
+			return "The row should bring the note once: %s." % [lines]
+		return "")
+
+
+func test_spots_are_read_only_and_leave_forage_alone() -> String:
+	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		farm.set_world_seed(4321)
+		Forage.current(farm.world_seed)
+		var pearls: Array[Dictionary] = Forage._pearls
+		var sites: Dictionary = Forage._sites.duplicate()
+		var spots := SurveyNails.spots(farm, 40)
+		if not spots.is_read_only() or not SurveyNails.spots(farm, 40).is_read_only():
+			return "A caller could change every caller's spots."
+		if not is_same(Forage._pearls, pearls) or Forage._sites.keys() != sites.keys():
+			return "Asking for another day threw away today's finds."
+		for day: int in sites:
+			if not is_same(Forage._sites[day], sites[day]):
+				return "Today's finds were worked out again."
+		return "")
+
+
+func test_a_dig_lets_the_quests_look_and_a_refusal_does_not() -> String:
+	return ForageTests.new()._with_farm(func(base: GameStateScript, _today: Array[Dictionary]) -> String:
+		var farm := QuestFarm.new()
+		farm.build_registry()
+		farm.set_world_seed(base.world_seed)
+		farm.walkers_node = base.walkers_node
+		farm.walkers_node.finders[HOST] = true
+		var commands: Node = FarmCommands.get_script().new()
+		commands.state = farm
+		commands.walkers = base.walkers_node
+		var day: int = GameClock.get_day_index()
+		var at := SurveyNails.spots(farm, day)[0]
+		ForageTests.new()._stand(farm, at + Vector2.RIGHT * 9)
+		farm.looks = 0
+		var problem: String = ""
+		if commands.execute(HOST, &"dig_survey_nail", [0, day]) == "" or farm.looks != 0:
+			problem = "A refused dig made the quests look."
+		ForageTests.new()._stand(farm, at)
+		var answer: String = commands.execute(HOST, &"dig_survey_nail", [0, day])
+		if answer != "" or farm.looks != 1:
+			problem = "A dig gave '%s' and %d quest looks." % [answer, farm.looks]
+		commands.free()
+		farm.free()
+		return problem)
+
+
+func test_prompt_order_at_the_post() -> String:
+	var world: World = World.new()
+	var saved: Dictionary = world._saved()
+	var paused := GameClock.paused
+	GameClock.paused = true
+	GameState.set_world_seed(1234)
+	var farm: Node = await world._open_farm()
+	var problem: String = await _post_order(world, farm)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.paused = paused
+	return problem
+
+
+func _post_order(world: World, farm: Node) -> String:
+	const POST_VERB: String = "Take the finder"
+	var me: Vector2 = SurveyNails.POST + Vector2.DOWN * 2.4
+	var finds: ForageView = farm._forage
+	var pack: ForageTests = ForageTests.new()
+	for full: bool in [false, true]:
+		GameState.walk_collectibles.seed_stock = WalkAreaState.COUNT_MAX if full else 0
+		# The rover out of reach, farther off than the post, then nearer.
+		for rover: float in [40.0, 4.5, 1.8]:
+			await world._stand(me)
+			await world._park(farm, me + Vector2.DOWN * rover)
+			for tick: int in 2:
+				await world._tree().physics_frame
+			for packet: bool in [false, true]:
+				finds.left.clear()
+				finds._last_at = Vector2.INF
+				if packet:
+					pack._packet(finds, me + Vector2.LEFT)
+				var chosen: Dictionary = farm.verb_target()
+				var wanted: String = "forage" if packet and not full else farm.VERB_ROVER if rover < 2.4 else POST_VERB
+				var got: String = "forage" if chosen.has("forage") else str(chosen.get("verb", "nothing"))
+				if got != wanted:
+					return "Full pack %s, rover %.1f m, packet %s: got %s, not %s." % [full, rover, packet, got, wanted]
+	return ""

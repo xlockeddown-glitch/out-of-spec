@@ -6,6 +6,7 @@ signal message(line: String)
 const Art: GDScript = preload("res://scripts/world/survey_nails_art.gd")
 const DIG: String = "Dig up the nail"
 const NEXT: String = "A new day! Yesterday's nails have closed."
+const COUNTED: String = "Dug up! Its note is on the way."  # [PLACEHOLDER]
 const TICK := preload("res://assets/sounds/place_thump.wav")
 const HUM := preload("res://assets/sounds/place_hum.wav")
 var sound := AudioStreamPlayer.new()
@@ -26,6 +27,7 @@ var tick_in: float = 0.0
 var pending: Dictionary[int, Array] = {}  # slot -> [day, the host said yes]: a nail whose save the rows have not shown
 var asking: bool = false
 var asked: int = -1
+var loads: int = 0  # farms opened: an answer to a press on an earlier one says nothing about this one
 
 
 func _ready() -> void:
@@ -92,6 +94,10 @@ func _stand(title: String, at: Vector2, size: Vector3, draw: Callable) -> Static
 func _loaded() -> void:
 	hang()
 	pending.clear()
+	loads += 1
+	asking = false
+	asked = -1
+	_placed_day = -1
 	refresh()
 
 
@@ -149,6 +155,9 @@ func refresh() -> void:
 			nail.position = ForageView._ground(sites[i])
 			var index: int = row.total - ids.length() + ids.find(str(i))
 			nail.get_child(0).text = str(SurveyNails.number(GameState.world_seed, index))
+	# While a farm is being put in, its clock and seed can signal before its rows are here.
+	if GameState._putting_farm:
+		return
 	for slot: int in pending.keys():
 		if slot != asked and (_saved(slot, pending[slot][0]) or pending[slot][0] != day):
 			_settle(slot, pending[slot][0], ZonePresence.NO_ANSWER)
@@ -198,7 +207,10 @@ func use() -> void:
 	var dug: int = day
 	asking = true
 	asked = slot
+	var farm: int = loads
 	var answer: String = await FarmCommands.request(&"dig_survey_nail", [slot, dug])
+	if farm != loads:
+		return
 	asking = false
 	asked = -1
 	if is_inside_tree():
@@ -215,14 +227,16 @@ func _settle(slot: int, dug: int, answer: String) -> void:
 	var held: bool = pending.has(slot)
 	var counted: bool = answer in ["", SurveyNails.ALREADY] or (held and pending[slot][1])
 	if _saved(slot, dug):
+		# The nail was still in the ground at the press, so a saved row means the press counted,
+		# even when its answer was lost.
 		pending.erase(slot)
-		if held or answer == "":
-			_told(slot, dug)
+		_told(slot, dug)
 	elif dug != GameClock.get_day_index():
 		pending.erase(slot)
 		message.emit("Yesterday's nail counted. A new day!" if counted else NEXT if held or answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT] else "Yesterday's nail was not saved. A new day!")
 	elif counted:
 		pending[slot] = [dug, true]
+		message.emit(COUNTED)
 	elif answer in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
 		pending[slot] = [dug, false]
 		message.emit("Still waiting. Dig here again to check.")
@@ -247,7 +261,7 @@ func _told(slot: int, dug: int) -> void:
 		puff.tween_property(cloud, "position:y", 0.45, 0.42).as_relative()
 		puff.parallel().tween_property(cloud, "scale", Vector3.ONE * 0.02, 0.32).set_delay(0.1)
 		puff.tween_callback(cloud.queue_free)
-	if got.length() == SurveyNails.COUNT and pending.is_empty():
+	if got.length() == SurveyNails.COUNT and pending.is_empty() and asked < 0:
 		message.emit(SurveyNails.DONE)
 
 
