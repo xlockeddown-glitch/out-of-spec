@@ -73,6 +73,8 @@ func open() -> void:
 	if not retry or done & (1 << slot):
 		slot = 1 if done & 1 else 0
 		proof = ""
+		if not retry:
+			note = ""
 		retry = false
 	holes = P.panel(GameState.world_seed, day, slot).holes
 	_from = hub.walker.global_position
@@ -178,7 +180,7 @@ func _answer(answer: String) -> void:
 		var grade := P.grade(proof.length() / 4 - P.panel(GameState.world_seed, day, slot).fewest)
 		note = "Saved for the previous day." if rolled else ("Already saved." if answer == P.ALREADY else "Saved. A %s job!" % grade)
 	else:
-		note = "New day. That suit wasn't saved." if rolled else "That suit wasn't saved. " + answer
+		note = "New day. This try wasn't saved." if rolled else "This try wasn't saved. " + answer
 	if rolled or not retry or not visible:
 		close()
 		hub._toast(note)
