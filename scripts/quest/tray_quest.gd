@@ -34,8 +34,12 @@ static func still(turns: float, blinks: int) -> bool:
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no: String = SideCase.words("refused")
-	if not farm.quest_state.has(ID) or QuestEngine.is_done(farm, ID):
+	if not farm.quest_state.has(ID):
 		return no
+	# The brake answer ends the quest, so a friend's reply sent in the same moment is met here.
+	var together: bool = act == "answer" and _last_farm == farm.get_instance_id() and farm.side_state[ID].by != who and Time.get_ticks_msec() - _last_ms < YardQuests.TOGETHER_MS
+	if QuestEngine.is_done(farm, ID):
+		return YardQuests.line("together") if together else no
 	var room: String = MaybeYard.ID
 	var cell: Vector2i = MaybeYard.CELLS[TRAY]
 	if stage == "" and act == "step" and arg == "talk":
@@ -55,7 +59,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if Vector2(pose[0], pose[2]).distance_to(Vector2(at.x, at.z)) > WalkArea.REACH_M + 0.5:
 		return no
 	if act == "answer":
-		if _last_farm == farm.get_instance_id() and farm.side_state[ID].by != who and Time.get_ticks_msec() - _last_ms < YardQuests.TOGETHER_MS:
+		if together:
 			return YardQuests.line("together")
 		if is_equal_approx(arg, PER_MINUTE if stage == "doubled" else TURNS):
 			return line("minute" if stage == "doubled" else "second")
@@ -76,7 +80,8 @@ static func hint(stage: String, value: float) -> String:
 		return line("zero")
 	if value > MOTOR_MAX:
 		return line("limit") % MOTOR_MAX
-	var text: String = line("jump") % [LAMP_FIRST, LAMP_SECOND] if still(value, LAMP_FIRST) else line("creep") % LAMP_FIRST
+	# Exact on purpose: 0.0001 or 8.0001 creeps, it does not stand still.
+	var text: String = line("jump") % [LAMP_FIRST, LAMP_SECOND] if offset(value, LAMP_FIRST) == 0.0 else line("creep") % LAMP_FIRST
 	return text.format({"n": str(int(value)) if value == floorf(value) else str(value)})
 
 func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:

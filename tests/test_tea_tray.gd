@@ -41,7 +41,7 @@ func test_each_hint_cost_and_saved_number() -> String:
 			Cloud.stand(farm, who, task[2])
 			var misses: Array = []
 			if task[3] == "named":
-				misses = [[RPM, "minute"], [0.0, "zero"], [12.5, "limit"], [4.0, "jump"], [12.0, "jump"], [3.25, "creep"]]
+				misses = [[RPM, "minute"], [0.0, "zero"], [12.5, "limit"], [4.0, "jump"], [12.0, "jump"], [3.25, "creep"], [0.0001, "creep"], [8.0001, "creep"], [7.9999, "creep"]]
 			elif task[3] == "braked":
 				misses = [[8.0, "second"], [RPM - 0.5, "low"], [RPM + 0.5, "high"]]
 			for miss: Array in misses:

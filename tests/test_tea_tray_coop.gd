@@ -82,6 +82,8 @@ func test_two_wrong_and_both_orders_of_right_and_wrong() -> String:
 			var a: Dictionary = net._ask(guest, &"side_answer", [ID, pair[0]]) if guest_first else farm.side_answer(ID, pair[0], me)
 			var after: Array = _book(farm)
 			var b: Dictionary = farm.side_answer(ID, pair[1], me) if guest_first else net._ask(guest, &"side_answer", [ID, pair[1]])
+			if pair[0] == Case.RPM and b.line != YardQuests.line("together"):
+				return "A friend's late reply at the brake got: %s." % [b]
 			if a.ok != guest_first or b.ok or _book(farm) != after or farm.side_state[ID].value != pair[0]:
 				return "Two replies at %s: %s, %s." % [pair, a, b]
 			if absf((GameClock.elapsed_days - start) * 1440.0 - (0.0 if a.ok else 60.0)) > 1e-6:
