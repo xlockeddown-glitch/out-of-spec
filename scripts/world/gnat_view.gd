@@ -30,12 +30,12 @@ var _reduced: bool = false
 var _time: Array[float] = [0, 0, 0, 0, 0]
 var _from: Array[Vector3] = []
 var _kinds: Array[int] = []
+var _load_id: int = 0
 
 func _ready() -> void:
 	name = "GlowGnats"
 	tree.name = "Tree"
 	add_child(tree)
-	tree.position = Vector3(G.TREE.x, 0, G.TREE.y)
 	tree.rotation.y = PI / 4
 	var body := StaticBody3D.new()
 	body.name = "Shelf"
@@ -80,6 +80,8 @@ func _ready() -> void:
 	_load()
 
 func _load() -> void:
+	_load_id += 1
+	asking = false
 	pending = 0
 	day = -1
 	refresh()
@@ -87,7 +89,13 @@ func _load() -> void:
 func refresh() -> void:
 	var who: String = GameState.local_player_id
 	var today: int = GameClock.get_day_index() if GameState.forage_night() else -1
+	var here: Vector2 = G.shelf(GameState)
+	tree.position = Vector3(here.x, 0, here.y)
 	var jar: Dictionary = GameState.gnat_jars.get(who, {})
+	if day >= 0 and day != today and not asking and (pending or jars.has(who)):
+		line.emit(reply(day, pending, ZonePresence.NO_ANSWER) if pending else CLOSED)
+	if pending and not asking and (jar.is_empty() or (pending & G.done(GameState, who, day)) == pending):
+		pending = 0
 	var held: int = jar.mask if jar.get("day") == today else 0
 	var paid: int = G.done(GameState, who, today)
 	spots.clear()
@@ -130,7 +138,7 @@ func target() -> Dictionary:
 		return {}
 	var at: Vector2 = ClaimCase.foot_of(GameState, who)
 	var has_jar: bool = GameState.gnat_jars.get(who, {}).get("day") == day
-	if at.distance_to(G.TREE) <= G.SHELF:
+	if at.distance_to(Vector2(tree.position.x, tree.position.z)) <= G.SHELF:
 		var slot: int = RELEASE if pending or _held else (G.RETURN if has_jar else G.TAKE)
 		var verb: String = {RELEASE: "Let them go", G.TAKE: "Take a jar", G.RETURN: "Put the jar back"}[slot]
 		return {"gnat": slot, "verb": verb if day >= 0 else "They come out after dark.", "at": tree.position, "action": &"interact"}
@@ -144,16 +152,20 @@ func use(slot: int) -> void:
 	if asking or day < 0 or target().get("gnat") != slot:
 		return
 	asking = true
+	var book: int = _load_id
 	var sent: int = day
 	var mask: int = pending if pending else _held
 	var result: String
 	if slot == RELEASE:
 		pending = mask
 		result = await FarmCommands.request(&"let_gnats_go", [sent, mask])
-		result = reply(sent, mask, result)
 	else:
 		result = await FarmCommands.request(&"gnat_jar", [sent, slot])
+	if book != _load_id:
+		return
 	asking = false
+	if slot == RELEASE:
+		result = reply(sent, mask, result)
 	if result != "":
 		line.emit(result)
 
@@ -167,15 +179,11 @@ func reply(sent: int, mask: int, result: String) -> String:
 			return "The night ended without an answer. Check your notebook."
 		pending = mask
 		return "No answer yet. Try again."
-	return G.REFUSED
+	return "The night ended. That release wasn't saved." if closed else G.REFUSED
 
 func _process(delta: float) -> void:
 	clock += delta
 	if day != (GameClock.get_day_index() if GameState.forage_night() else -1) or _reduced != GameSettings.reduced_effects():
-		if day >= 0 and (not GameState.forage_night() or day != GameClock.get_day_index()):
-			line.emit("The night ended. Check your notebook." if pending else CLOSED)
-			if not asking:
-				pending = 0
 		refresh()
 	for who: String in jars.keys():
 		if GameState.gnat_jars.get(who, {}).get("day") != day or not G.outside(GameState, who):
@@ -222,7 +230,7 @@ func _process(delta: float) -> void:
 				end += Vector3(cos(phase), sin(phase * 1.3), 0) * 0.32
 				var beat: float = fmod(phase, 3.6)
 				if beat < (1 + _kinds[i] % 4) * 0.5:
-					scale_m += 0.42 * sin(beat * TAU)
+					scale_m += 0.42 * sin(beat * TAU * 2)
 		var t: float = _time[i] / 0.45
 		fly.position = end.lerp(_from[i], t) + Vector3.UP * sin(t * PI) * 0.65
 		fly.scale = Vector3.ONE * scale_m

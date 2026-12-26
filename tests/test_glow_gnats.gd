@@ -274,20 +274,32 @@ func test_camera_prompts_answers_and_budget() -> String:
 
 func _exercise(world: World, farm: Node, view: Node) -> String:
 	await world._stand(G.TREE + Vector2.RIGHT)
+	var solid: CollisionShape3D = view.tree.get_node("Shelf").get_child(0)
+	if solid.global_position != Vector3(25, 0.7, 7) or solid.shape.size != Vector3(1.35, 1.4, 0.74):
+		return "Wrong tree footprint."
 	if not view.spots.is_empty() or not world._verb(farm).contains("after dark"):
 		return "Wrong day prompt. %s" % farm.verb_target()
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 23)
 	await world._frames()
 	if world._verb(farm) != "Take a jar":
 		return "No shelf."
-	world._tree().root.push_input(world._press(KEY_E))
+	var camera: Camera3D = farm._world_camera
+	camera.global_position = camera._desired_position()
+	var mouse := InputEventMouseButton.new()
+	mouse.pressed = true
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = farm._world_view.position + camera.unproject_position(view.tree.position + Vector3.UP)
+	world._tree().root.push_input(mouse, true)
 	await world._frames()
 	if world._verb(farm) != "Put the jar back" or ME not in view.jars:
-		return "No jar in hand."
+		return "No jar in hand. %s %s %s" % [mouse.position, view.clicked(camera, mouse.position - farm._world_view.position, G.TAKE), world._verb(farm)]
 	await world._stand(view.spots[0])
 	if world._verb(farm) != "Catch the gnat":
 		return "No catch. %s" % farm.verb_target()
-	world._tree().root.push_input(world._press(KEY_E))
+	var button := InputEventJoypadButton.new()
+	button.pressed = true
+	button.button_index = JOY_BUTTON_A
+	world._tree().root.push_input(button)
 	await world._frames()
 	await world._stand(G.TREE + Vector2.RIGHT)
 	if world._verb(farm) != "Let them go":
@@ -303,7 +315,6 @@ func _exercise(world: World, farm: Node, view: Node) -> String:
 		return "Retry failed."
 	GameState.gnat_total = 100
 	view.refresh()
-	var camera: Camera3D = farm._world_camera
 	camera.global_position = camera._desired_position()
 	if not camera.is_position_in_frustum(view.sign.global_position) or not view.names.visible:
 		return "Hidden sign."

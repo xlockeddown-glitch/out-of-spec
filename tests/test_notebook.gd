@@ -579,6 +579,8 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 
 ## Everything the farm can hold, so every row shows its found words.
 func _find_all(farm: Node, player: String) -> void:
+	farm.gnat_total = 10000000
+	farm.gnat_books[player] = {"day": 2000000, "mask": 31, "seen": 15, "total": 10000000, "full": 2000000}
 	farm.kite_books[player] = {"day": 0, "paid": 1, "won": Kites.designs().keys().filter(func(id: String) -> bool: return id != "hen")}
 	farm.lamp_strings = {"total": 40, "players": {player: {"day": 14, "mask": 1, "count": 40, "neat": 40}}}
 	farm.crockery = {"shelf": Crockery.WARE.keys(), "counts": {player: 12}, "day": 1, "done": {}}

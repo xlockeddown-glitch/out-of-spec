@@ -23,6 +23,10 @@ const KINDS: Array[String] = [
 	"Moon Crumpet. Full of little windows.",
 ]
 
+# Old farms could build here. The other shoulder of the dome already excludes buildings.
+static func shelf(farm: Node) -> Vector2:
+	return Vector2(13, 3) if farm.forage_covered(TREE) else TREE
+
 static func count(bits: int) -> int:
 	var n: int = 0
 	while bits > 0:
@@ -68,6 +72,7 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 	var walk := reachable(farm, ground)
 	var layout := Forage.layout(farm.world_seed, day)
 	var picks: Array[Vector2] = []
+	var home: Vector2 = shelf(farm)
 	var roll: int = ZoneDepth.stream(farm.world_seed, "glow", 0, day)
 	const CELLS: int = 116 * 116
 	for slot: int in 5:
@@ -77,7 +82,7 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 			var at := Vector2(index % 116 * 2 - 115, index / 116 * 2 - 115)
 			if Terrain.cell_at(at) not in walk or not Forage._free(at, ground, layout.finds, layout.homes):
 				continue
-			if farm.forage_covered(at) or DrawnPaths.on_drawn_path(at, 1) or at.distance_to(TREE) < 6:
+			if farm.forage_covered(at) or DrawnPaths.on_drawn_path(at, 1) or at.distance_to(home) < 6:
 				continue
 			if picks.all(func(p: Vector2) -> bool: return p.distance_to(at) >= 12):
 				picks.append(at)
@@ -106,7 +111,7 @@ static func next_kind(farm: Node, who: String, slot: int) -> int:
 static func outside(farm: Node, who: String) -> bool:
 	var w: Node = farm._walkers()
 	return farm.place_of(who) == ZonePresence.FARM and who not in CoopBeds.in_bed \
-		and w.is_out_on_farm(who) and not w.is_riding(who) and not w.is_in_area(who) and w.is_pose(w.out[who])
+		and w.is_out_on_farm(who) and not w.is_in_zone(who) and not w.is_riding(who) and not w.is_in_area(who) and w.is_pose(w.out[who])
 
 static func present(farm: Node, who: String, day: int) -> bool:
 	return not FarmCommands.guest and day >= 0 and day <= LIMIT and day == GameClock.get_day_index() \
@@ -125,7 +130,7 @@ static func hold(farm: Node, who: String, day: int, slot: int) -> String:
 		return "Walk out after dark."
 	var jar: Dictionary = farm.gnat_jars.get(who, {})
 	if slot < 0:
-		if not near(farm, who, TREE, SHELF):
+		if not near(farm, who, shelf(farm), SHELF):
 			return "Come back to the tree."
 		if slot == RETURN:
 			farm.gnat_jars.erase(who)
@@ -138,14 +143,15 @@ static func hold(farm: Node, who: String, day: int, slot: int) -> String:
 		if slot >= places.size() or not near(farm, who, places[slot], REACH):
 			return "A little closer."
 		jar.seen |= 1 << next_kind(farm, who, slot)
-		jar.seen %= 4095
+		if jar.seen == 4095:
+			jar.seen = 0
 		jar.mask |= 1 << slot
 	farm.gnats_changed.emit()
 	return ""
 
 # Even a trail of reported positions cannot prove the walk. Pay only one XP per light.
 static func release(farm: Node, who: String, day: int, mask: int) -> String:
-	if mask <= 0 or mask > ALL or not present(farm, who, day) or not near(farm, who, TREE, SHELF):
+	if mask <= 0 or mask > ALL or not present(farm, who, day) or not near(farm, who, shelf(farm), SHELF):
 		return REFUSED
 	var row: Dictionary = farm.gnat_books.get(who, {})
 	var paid: int = done(farm, who, day)

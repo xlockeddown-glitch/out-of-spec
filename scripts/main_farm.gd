@@ -3099,6 +3099,12 @@ func other_rover_nodes() -> Array[RoverController]:
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _gnats != null and not QuestsUI.other_panel_open(get_tree()):
+		var aimed: Dictionary = verb_target()
+		if aimed.has("gnat") and _gnats.clicked(_world_camera, event.position - _world_view.position, aimed.gnat):
+			get_viewport().set_input_as_handled()
+			_gnats.use(aimed.gnat)
+			return
 	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
 		_dig_pressed_msec = Time.get_ticks_msec()
 
@@ -3294,12 +3300,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			if edges != null:
 				edges.visible = not _rover.ground.is_showing_biomes()
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not QuestsUI.other_panel_open(get_tree()):
-		var aimed: Dictionary = verb_target()
-		if aimed.has("gnat") and _gnats.clicked(_world_camera, event.position - _world_view.position, aimed.gnat):
-			get_viewport().set_input_as_handled()
-			_gnats.use(aimed.gnat)
-			return
 	var away: bool = _rover.away_text() != ""
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
