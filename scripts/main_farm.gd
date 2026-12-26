@@ -674,6 +674,9 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
+	_hud.resized.connect(_fit_hint)
+	GameSettings.bus().phone_changed.connect(_fit_hint)
+	_fit_hint()
 	HintChip.behind(_hover_hint)
 	_cal_pad.verb = VERB_CAL_PAD
 	_tunnel_pad.verb = VERB_TUNNEL
@@ -2196,6 +2199,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	if camera.is_position_behind(at):
 		prompt.clear()
 		return
+	prompt.corner = _hud.strip.face.get_global_rect() if _hud.put_away else Rect2()
 	prompt.limit = view.clear_rect().size
 	if prompt == _verb_prompt:
 		prompt.floor_px = HINT_CLEAR_PX
@@ -2383,7 +2387,7 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 func _on_loom_pressed() -> void:
 	var problem: String = GameState.phone_loom_problem()
 	if problem != "":
-		_hud.push_log("Loom " + problem)
+		_hud.push_log("Loom " + problem, true)
 	elif not QuestsUI.other_panel_open(get_tree()):
 		_loom_ui.open()
 
@@ -2399,7 +2403,7 @@ func _job_index(event: InputEvent) -> int:
 func _on_wrap_encoder_pressed() -> void:
 	var reason: String = await FarmCommands.request(&"wrap_steering_filaments")
 	if is_inside_tree():
-		_hud.push_log("Steering encoder wrapped." if reason == "" else reason)
+		_hud.push_log("Steering encoder wrapped." if reason == "" else reason, reason != "")
 
 
 ## Seats a spool in the relay. While an open quest step carries Thread the
@@ -2568,7 +2572,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 			_hud.push_log("PLANTED " + (GameState.crop_status_text(cell) if GameState.plantings.has(cell)
 				else GameState.crop_name(seed_id)))
 		else:
-			_hud.push_log("PLANT FAILED: " + problem)
+			_hud.push_log("PLANT FAILED: " + problem, true)
 
 
 func _on_till_rejected(reason: String) -> void:
@@ -3088,6 +3092,10 @@ func other_rover_nodes() -> Array[RoverController]:
 	return found
 
 
+func _fit_hint() -> void:
+	_hover_hint.anchor_right = 1.0 if _hud.put_away else _hud.anchor_left
+
+
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
@@ -3131,7 +3139,7 @@ func _collect_larder_harvest() -> void:
 	var problem: String = str(await FarmCommands.request(&"larder_harvest"))
 	if not is_inside_tree() or problem == "":
 		return
-	_hud.push_log("LARDER: " + problem)
+	_hud.push_log("LARDER: " + problem, true)
 
 
 func _nearby_tame_species() -> String:
@@ -3252,7 +3260,7 @@ func _interact_animal(target: Dictionary) -> void:
 			if problem == "":
 				_hud.push_log("ANIMALS: Left feed for the %s." % group_name)
 			else:
-				_hud.push_log("ANIMALS: " + problem)
+				_hud.push_log("ANIMALS: " + problem, true)
 
 
 func _rack_click(camera: Camera3D, event: InputEvent, at: Vector3, _normal: Vector3, _shape: int) -> void:
@@ -3454,17 +3462,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		# The phone's own buttons (slice 355): each key calls what its button calls, so the
 		# refusals (on foot, no spool, a locked Loom, a job that can't be taken) are the button's.
 		get_viewport().set_input_as_handled()
-		_on_slot_spool_pressed()
+		if not _hud.reveal(&"spool"):
+			_on_slot_spool_pressed()
 	elif event.is_action_pressed(&"wrap_encoder"):
 		get_viewport().set_input_as_handled()
-		_on_wrap_encoder_pressed()
+		if not _hud.reveal(&"wrap"):
+			_on_wrap_encoder_pressed()
 	elif event.is_action_pressed(&"open_loom"):
 		get_viewport().set_input_as_handled()
 		_on_loom_pressed()
 	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
 		# Only an offer that is on the board has a button, so only it has a key.
 		get_viewport().set_input_as_handled()
-		_try_accept_job(_job_index(event))
+		if not _hud.reveal(&"job", _job_index(event)):
+			_try_accept_job(_job_index(event))
 	elif event.is_action_pressed(&"build_mode") or (_build_on and _build_pressed(event)):
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
@@ -3555,7 +3566,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_enter_zone(POLAR_ZONE)
 	elif event.is_action_pressed(&"interact") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
-		_try_trade()
+		if not _hud.reveal(&"trade"):
+			_try_trade()
 	elif event.is_action_pressed(&"interact") and not away and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: in your own rover off every pad, Bram or Dr. Lin close by.
 		get_viewport().set_input_as_handled()
@@ -3565,7 +3577,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_sell_to_lin()
 	elif event.is_action_pressed(&"wheel_service") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
-		_try_wheel_service()
+		if not _hud.reveal(&"wheels"):
+			_try_wheel_service()
 	elif event.is_action_pressed(&"open_robots") and _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree(), _robots_ui):
 		get_viewport().set_input_as_handled()
 		_robots_ui.open()
@@ -3614,7 +3627,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var catalog: Array[String] = GameState.bram_catalog()
 		if GameState.tier1_unlocked and index >= 0 and index < catalog.size():
 			get_viewport().set_input_as_handled()
-			_try_buy_standard(catalog[index])
+			if not _hud.reveal(&"buy", index):
+				_try_buy_standard(catalog[index])
 	elif event.is_action_pressed(&"interact") and not away and not QuestsUI.other_panel_open(get_tree()):
 		# The last interact case (slice 338): in your own rover with nothing in reach.
 		get_viewport().set_input_as_handled()
@@ -3724,7 +3738,7 @@ func _try_accept_job(index: int) -> void:
 		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index])
 	if is_inside_tree() and problem != "":
-		_hud.push_log("JOB NOT ACCEPTED: " + problem)
+		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 
 
 func _on_ore_mined(_fissure_id: StringName) -> void:
@@ -3930,7 +3944,7 @@ func _try_buy_studs() -> void:
 		_bram_line = "Studs bite. The ice won't take you anywhere now."
 	else:
 		_bram_line = problem
-		_hud.push_log("BRAM: " + problem)
+		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
 
 
@@ -3960,7 +3974,7 @@ func _try_buy_standard(standard_id: String) -> void:
 	else:
 		# Replace any "press again" prompt so it can't outlive the armed offer.
 		_bram_line = problem
-		_hud.push_log("BRAM: " + problem)
+		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
 
 
@@ -3977,7 +3991,7 @@ func _try_trade() -> void:
 		_bram_line = "Fresh treads, wide stance. Try not to till a boulder with them."
 	else:
 		_bram_line = problem
-		_hud.push_log("BRAM: " + problem)
+		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
 
 
@@ -4059,7 +4073,7 @@ func _try_wheel_service() -> void:
 		_bram_line = "Five nuts, star order, each to the click. You're good for another %s m." % SP811.integer(roundi(GameState.wheel_service_due_m()))
 	else:
 		_bram_line = problem
-		_hud.push_log("BRAM: " + problem)
+		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
 
 
@@ -4100,7 +4114,7 @@ func _get_out_or_in() -> void:
 			CoopWalkers.went_hopped_off(drop.x, drop.z)
 			_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 		elif is_inside_tree():
-			_hud.push_log("ROVER: " + hop_err)
+			_hud.push_log("ROVER: " + hop_err, true)
 		return
 	if CoopWalkers.on_foot():
 		if _walkers != null and not _walkers.rover_in_reach():
@@ -4114,7 +4128,7 @@ func _get_out_or_in() -> void:
 					_robots_ui.hide()
 					_hud.push_log("Riding with %s. %s hops off." % [CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), Controls.prompt(&"get_out_in")])
 				elif is_inside_tree():
-					_hud.push_log("ON FOOT: " + ride_err)
+					_hud.push_log("ON FOOT: " + ride_err, true)
 				return
 		CoopWalkers.asking = true
 		var refused: String = await FarmCommands.request(&"get_into_rover")
@@ -4122,7 +4136,7 @@ func _get_out_or_in() -> void:
 		if refused == "":
 			CoopWalkers.went_in()
 		elif is_inside_tree():
-			_hud.push_log("ON FOOT: " + refused)
+			_hud.push_log("ON FOOT: " + refused, true)
 		return
 	if _rover.away_text() != "":
 		_say_if_away()
@@ -4142,7 +4156,7 @@ func _get_out_or_in() -> void:
 		_robots_ui.hide()
 		_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 	elif is_inside_tree():
-		_hud.push_log("ROVER: " + problem)
+		_hud.push_log("ROVER: " + problem, true)
 
 
 ## Farm work is done from the rover. True, and says so, if the player is out or riding.
@@ -4231,7 +4245,7 @@ func _enter_zone(zone: StringName) -> void:
 		return
 	if problem != "":
 		_moving = false
-		_hud.push_log(label + ": " + problem)
+		_hud.push_log(label + ": " + problem, true)
 		return
 	_move_granted = true
 	_on_rover_place_changed()
@@ -4549,6 +4563,8 @@ func _use_fuel_gauge(action: StringName) -> void:
 
 func _use_fuel_can(rack_only: bool = false) -> void:
 	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
+	if plan.get("action") == &"buy_fuel_can" and _hud.reveal(&"can"):
+		return
 	if plan.is_empty():
 		_hud.push_log("No fuel can in reach.")
 		return

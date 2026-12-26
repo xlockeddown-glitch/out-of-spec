@@ -134,7 +134,11 @@ func _stand_by_phone() -> void:
 	var middle: float = GAP_PX + size.y * 0.5
 	if _pinned != null and _pinned.is_visible_in_tree():
 		middle = maxf(middle, _pinned.get_global_rect().get_center().y)
-	global_position = Vector2(maxf(GAP_PX, _hud.global_position.x - GAP_PX - size.x), middle - size.y * 0.5)
+	var edge: float = _hud.global_position.x
+	if _hud is FieldPhoneHUD and _hud.put_away:
+		edge = _hud.strip.face.global_position.x
+		middle = maxf(middle, _hud.strip.face.get_global_rect().get_center().y)
+	global_position = Vector2(maxf(GAP_PX, edge - GAP_PX - size.x), middle - size.y * 0.5)
 
 
 # --- What to show ------------------------------------------------------------------

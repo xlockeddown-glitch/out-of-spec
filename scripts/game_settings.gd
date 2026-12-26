@@ -15,6 +15,7 @@ static var _bus: _Bus
 
 
 class _Bus extends RefCounted:
+	signal phone_changed
 	signal reduced_effects_changed(enabled: bool)
 	signal comic_look_changed(level: int)
 
@@ -30,6 +31,18 @@ static func bus() -> _Bus:
 static func reset() -> void:
 	_file = null
 	_loaded_from = ""
+
+
+static func put_away() -> bool:
+	var kept: Variant = _config().get_value("phone", "put_away", false)
+	return kept if kept is bool else false
+
+
+static func toggle_phone() -> void:
+	_config().set_value("phone", "put_away", not put_away())
+	if _config().save(path) != OK:
+		push_warning("Could not save phone settings.")
+	bus().phone_changed.emit()
 
 
 static func reduced_effects() -> bool:

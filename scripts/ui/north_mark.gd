@@ -29,6 +29,7 @@ static func make(hud: Control, camera: IsoCamera) -> NorthMark:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(BOX_PX, BOX_PX)
+	GameSettings.bus().phone_changed.connect(_stand_by_phone)
 	_stand_by_phone()
 	get_viewport().size_changed.connect(_stand_by_phone)
 	if _hud != null:
@@ -38,7 +39,7 @@ func _ready() -> void:
 ## Left of the phone, over the end of the hint line.
 func _stand_by_phone() -> void:
 	var foot: float = get_viewport_rect().size.y
-	var right: float = _hud.global_position.x if _hud != null else get_viewport_rect().size.x
+	var right: float = _hud.global_position.x if _hud != null and not GameSettings.put_away() else get_viewport_rect().size.x
 	global_position = Vector2(right - GAP_PX - BOX_PX, foot - UP_PX - BOX_PX)
 
 

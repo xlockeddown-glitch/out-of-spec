@@ -20,6 +20,7 @@ const LABEL_CLEAR_PX: float = 12.0
 
 ## The area the label stays inside (the world view, not the phone beside it);
 ## zero keeps it inside its parent.
+var corner: Rect2
 var limit: Vector2 = Vector2.ZERO
 ## [PLACEHOLDER] The bottom edge the label keeps clear of (the hint line stands below it), px.
 var floor_px: float = 0.0
@@ -133,6 +134,8 @@ func point_at(screen: Vector2, verb: String, action: StringName = &"interact") -
 		at.x = clampf(at.x, EDGE_PX, maxf(EDGE_PX, bounds.x - size.x - EDGE_PX))
 		var low: float = bounds.y - floor_px - size.y - EDGE_PX
 		at.y = clampf(at.y, EDGE_PX, maxf(EDGE_PX, low))
+	if corner.has_area() and corner.intersects(Rect2(at, size)):
+		at.y = corner.end.y + EDGE_PX
 	position = at
 	_clear_labels_under()
 	return true

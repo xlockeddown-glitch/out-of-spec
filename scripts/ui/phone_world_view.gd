@@ -3,7 +3,7 @@ extends SubViewportContainer
 ## Draw under the phone, keeping the follow target centred beside it.
 
 @onready var _viewport: SubViewport = $WorldViewport
-@onready var _phone: Control = get_node_or_null("../HUDLayer/FieldPhoneHUD") as Control
+@onready var _phone: FieldPhoneHUD = get_node_or_null("../HUDLayer/FieldPhoneHUD") as FieldPhoneHUD
 var _camera: Camera3D
 
 
@@ -46,7 +46,7 @@ func _fit_text_size() -> void:
 func clear_rect() -> Rect2:
 	var shown: Vector2 = shown_size()
 	var width: float = shown.x
-	if is_instance_valid(_phone) and _phone.is_visible_in_tree():
+	if is_instance_valid(_phone) and _phone.is_visible_in_tree() and not _phone.put_away:
 		var edge: float = _phone.global_position.x - global_position.x
 		# A phone that has not been laid out yet sits at 0; keep the full view until it does.
 		if edge > 0.0:

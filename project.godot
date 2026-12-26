@@ -306,6 +306,10 @@ build_remove={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":4194308)]
 }
+phone_toggle={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":4194317)]
+}
 phone_scroll_up={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":4194323), Object(InputEventJoypadMotion,"device":-1,"axis":3,"axis_value":-1.0)]

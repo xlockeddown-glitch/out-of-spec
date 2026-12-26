@@ -434,7 +434,7 @@ func _enter_vent(vent_id: String) -> void:
 		_in_vent = ""  # another command was in flight: ask again next frame
 		return
 	if problem != "":
-		_hud.push_log("VENT: " + problem)  # on success the host's phone line says it
+		_hud.push_log("VENT: " + problem, true)  # on success the host's phone line says it
 		return
 	if not GameState.pack_wrapped:
 		_tell_tip(&"heat")
@@ -505,7 +505,7 @@ func _menu_actions() -> Array[StringName]:
 func _on_loom_pressed() -> void:
 	var problem: String = GameState.phone_loom_problem()
 	if problem != "":
-		_hud.push_log("Loom " + problem)
+		_hud.push_log("Loom " + problem, true)
 	elif not QuestsUI.other_panel_open(get_tree()):
 		_loom_ui.open()
 
@@ -614,6 +614,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	if _world_camera.is_position_behind(at):
 		prompt.clear()
 		return
+	prompt.corner = _hud.strip.face.get_global_rect() if _hud.put_away else Rect2()
 	prompt.limit = _world_view.clear_rect().size
 	prompt.label_camera = _world_camera
 	prompt.label_origin = _world_view.position
@@ -655,14 +656,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"install_spool"):
 		# The phone's own buttons (slice 355): each key calls what its button calls, refusals and all.
 		get_viewport().set_input_as_handled()
-		_on_slot_spool_pressed()
+		if not _hud.reveal(&"spool"):
+			_on_slot_spool_pressed()
 	elif event.is_action_pressed(&"open_loom"):
 		get_viewport().set_input_as_handled()
 		_on_loom_pressed()
 	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
 		# Only an offer that is on the board has a button, so only it has a key.
 		get_viewport().set_input_as_handled()
-		_try_accept_job(_job_index(event))
+		if not _hud.reveal(&"job", _job_index(event)):
+			_try_accept_job(_job_index(event))
 	elif away and event.is_action_pressed(&"interact"):
 		get_viewport().set_input_as_handled()
 		SceneSwitcher.airlock_to(SceneSwitcher.FARM_SCENE)
@@ -715,7 +718,7 @@ func _get_out_or_in() -> void:
 			CoopWalkers.went_in()
 			_was_on_foot = false
 		elif is_inside_tree():
-			_hud.push_log("ON FOOT: " + refused)
+			_hud.push_log("ON FOOT: " + refused, true)
 		return
 	if _rover.away_text() != "":
 		_say_if_away()
@@ -746,7 +749,7 @@ func _get_out_or_in() -> void:
 		CoopWalkers.went_out(at.x, at.z)
 		_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 	elif is_inside_tree():
-		_hud.push_log("ROVER: " + problem)
+		_hud.push_log("ROVER: " + problem, true)
 
 
 func _on_fuel_refused(reason: String) -> void:
@@ -884,7 +887,7 @@ func _use_spot(spot_id: String) -> void:
 	if not is_inside_tree():
 		return
 	if problem != "":
-		_hud.push_log("BEACON SPOT: " + problem)
+		_hud.push_log("BEACON SPOT: " + problem, true)
 		return
 	_holding_beacon = false
 	_orin("spot_placed")
@@ -987,7 +990,7 @@ func _use_find(find_id: String) -> void:
 	if not is_inside_tree():
 		return
 	if problem != "":
-		_hud.push_log("FIND: " + problem)
+		_hud.push_log("FIND: " + problem, true)
 		return
 	var find: Dictionary = ZoneDepth.find_in(ZoneDepth.local_layout, find_id)
 	_hud.push_log("FIND: " + ZoneDepth.reward_text(str(find.get("kind", "")), _built_depth))
@@ -1055,7 +1058,7 @@ func _use_camp() -> void:
 	if asleep and problem == "":
 		_hud.push_log("CAMP: you get up.")
 	elif problem != "":
-		_hud.push_log("CAMP: " + problem)
+		_hud.push_log("CAMP: " + problem, true)
 	elif buying:
 		_hud.push_log("CAMP: the farm bought a night's supplies for %s CR." % SP811.integer(Camp.SUPPLY_COST_CREDITS))
 	else:
@@ -1081,7 +1084,7 @@ func _use_lift() -> void:
 		if not is_inside_tree():
 			return
 		if problem != "":
-			_hud.push_log("LIFT: " + problem)
+			_hud.push_log("LIFT: " + problem, true)
 		return  # the phone says it was repaired; lifts_changed redraws the lift
 	_ride_lift()
 
@@ -1129,7 +1132,7 @@ func _finish_move(problem: String, prefix: String) -> void:
 		return
 	if problem != "":
 		_moving = false
-		_hud.push_log(prefix + problem)
+		_hud.push_log(prefix + problem, true)
 		return
 	# A guest's copy of the farm may come after the host's yes.
 	_on_rover_place_changed()
@@ -1237,7 +1240,7 @@ func _can_wrap() -> bool:
 func _wrap_pack() -> void:
 	var problem: String = await FarmCommands.request(&"wrap_rover_pack")
 	if is_inside_tree() and problem != "":
-		_hud.push_log("PACK: " + problem)
+		_hud.push_log("PACK: " + problem, true)
 
 
 func _show_lights() -> void:
@@ -1258,7 +1261,7 @@ func _on_cup_closed(reading: float) -> void:
 	else:
 		problem = await FarmCommands.request(&"catch_sentinel", [reading])
 	if is_inside_tree() and problem != "":
-		_hud.push_log("CATCH CUP: " + problem)
+		_hud.push_log("CATCH CUP: " + problem, true)
 
 
 func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
@@ -1389,7 +1392,7 @@ func _try_accept_job(index: int) -> void:
 		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index])
 	if is_inside_tree() and problem != "":
-		_hud.push_log("JOB NOT ACCEPTED: " + problem)
+		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 
 
 func _go_to_dome() -> void:
@@ -1415,7 +1418,7 @@ func _tow_out() -> void:
 		return
 	if problem != "":
 		_moving = false
-		_hud.push_log("TOW: " + problem)
+		_hud.push_log("TOW: " + problem, true)
 		return
 	SceneSwitcher.outside = SceneSwitcher.FARM_SCENE
 	SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE)
@@ -1444,7 +1447,7 @@ func _leave_tunnels() -> void:
 		return
 	if problem != "":
 		_moving = false
-		_hud.push_log("TUNNEL MOUTH: " + problem)
+		_hud.push_log("TUNNEL MOUTH: " + problem, true)
 		return
 	_move_granted = true
 	_on_rover_place_changed()
