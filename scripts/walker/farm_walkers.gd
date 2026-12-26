@@ -189,7 +189,9 @@ func _name_drivers() -> void:
 			add_child(_drivers[player_id])
 		var tag: NameTag = _drivers[player_id]
 		tag.words = _name_tag_of(player_id)
-		tag.global_position = driven.global_position + Vector3.UP * (DRIVER_TAG_M + tag.lift_m)
+		# Leave room above the far passenger when seen over the cab.
+		var height: float = 4.4 if CoopWalkers.riding.find_key(driven.rover_id) != null else DRIVER_TAG_M
+		tag.global_position = driven.global_position + Vector3.UP * (height + tag.lift_m)
 
 
 ## The rover `player_id` drives here, or null: alone, on foot, riding, indoors or in a zone.

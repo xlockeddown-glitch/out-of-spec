@@ -10,11 +10,26 @@ const STEEL := Color("#4a5068")
 var seat := Node3D.new()
 var _bracket := Node3D.new()
 var _slot: int = -1
+var _last_height: float = INF
+var _spring: float = 0.0
+var _lean: float = 0.0
+var _turn: float = 0.0
 
 
 func _init() -> void:
 	super()
 	set_seated(true)
+	# Only jump seats have a tread. Turn the soles flat under the knees.
+	for side: int in 2:
+		var leg: MeshInstance3D = _legs[side]
+		leg.position.y = 0.16
+		for boot: Node3D in [leg.get_child(0), leg.get_child(1)]:
+			boot.rotation.x = -PI / 2.0
+			boot.position = Vector3(0, -0.18, 0.09)
+		pose_arm(side, 0.84, 0.0, 1.36, 0.0)
+	_hem.scale = Vector3(1.0, 0.56, 0.73)
+	_hem.position.y = COLLAR_M * (1.0 - _hem.scale.y)
+	_sit()
 	seat.name = &"JumpSeat"
 	add_child(seat)
 	_part(&"Cushion", Vector3(0, -0.08, 0.11), Vector3(0.86, 0.16, 0.66), TEAL)
@@ -22,11 +37,11 @@ func _init() -> void:
 	_part(&"Back", Vector3(0, 0.16, 0.47), Vector3(0.86, 0.56, 0.14), ORANGE)
 	_part(&"Pad", Vector3(0, 0.22, 0.41), Vector3(0.76, 0.36, 0.06), TEAL)
 	_part(&"Step", Vector3(0, -0.12, -0.44), Vector3(1.06, 0.1, 0.53), GOLD)
-	_part(&"Tread", Vector3(0, -0.07, -0.47), Vector3(0.72, 0.04, 0.42), STEEL)
+	_part(&"Tread", Vector3(0, -0.07, -0.45), Vector3(0.72, 0.04, 0.49), STEEL)
 	for side: float in [-0.49, 0.49]:
-		_part(&"Post", Vector3(side, 0.1, -0.365), Vector3(0.075, 0.42, 0.075), ORANGE)
-	_part(&"Handle", Vector3(0, 0.29, -0.365), Vector3(1.06, 0.08, 0.08), GOLD)
-	_part(&"Grip", Vector3(0, 0.29, -0.365), Vector3(0.84, 0.09, 0.09), STEEL)
+		_part(&"Post", Vector3(side, 0.18, -0.36), Vector3(0.075, 0.56, 0.075), ORANGE)
+	_part(&"Handle", Vector3(0, 0.445, -0.36), Vector3(1.06, 0.08, 0.08), GOLD)
+	_part(&"Grip", Vector3(0, 0.445, -0.36), Vector3(0.84, 0.09, 0.09), STEEL)
 	seat.add_child(_bracket)
 
 
@@ -44,11 +59,49 @@ func follow(tractor: RoverController, slot: int) -> void:
 		_slot = slot
 		for old: Node in _bracket.get_children():
 			old.free()
-		# Reach the cab above the power unit, or the hood above the tallest tyres.
+		# Reach the cab above the power unit or the tallest tyres.
 		if slot == 2:
-			_part(&"Mount", Vector3(0, -0.16, 0.53), Vector3(0.26, 0.1, 1.16), STEEL, _bracket)
+			_part(&"Mount", Vector3(0, -0.16, 0.53), Vector3(0.26, 0.1, 1.08), STEEL, _bracket)
 		else:
-			_bracket.rotation.y = PI if slot == 1 else 0.0
-			_part(&"Mount", Vector3(-0.43, -0.19, 0), Vector3(0.92, 0.12, 0.24), STEEL, _bracket)
-			_part(&"Socket", Vector3(-0.83, -0.29, 0), Vector3(0.18, 0.28, 0.26), GOLD, _bracket)
+			var side: float = -1.0 if slot == 0 else 1.0
+			_part(&"Mount", Vector3(side * 0.43, -0.015, 0.79), Vector3(0.98, 0.09, 0.18), STEEL, _bracket)
+			_part(&"Elbow", Vector3(0, -0.1, 0.79), Vector3(0.14, 0.24, 0.16), GOLD, _bracket)
+			_part(&"Socket", Vector3(0, -0.19, 0.48), Vector3(0.16, 0.12, 0.8), GOLD, _bracket)
 	global_transform = tractor.passenger_place(slot)
+	# The cab rolls out of a bend. Lean back into it, reversed when facing aft.
+	_turn = tractor._lean_roll * (0.36 if slot == 2 else -0.36)
+	if _name_tag != null:
+		var above: Vector3 = global_basis.y * 1.2
+		_name_tag.global_position = global_position + above + Vector3.UP * (0.64 + _name_tag.lift_m)
+
+
+## The waders include their own soles, so they follow the boots.
+func _wear_cute(slot: StringName, part_id: StringName) -> void:
+	super(slot, part_id)
+	if slot == Loadout.LOWER and part_id == &"botanist_waders":
+		for leg: MeshInstance3D in _legs:
+			var shoe: Node3D = leg.get_child(0)
+			var wader: Node3D = leg.get_child(-1)
+			wader.transform = shoe.transform.translated_local(Vector3(0, 0.34, 0.04))
+
+
+func _process(delta: float) -> void:
+	if GameClock.paused or get_tree().paused:
+		return
+	var height: float = global_position.y
+	if GameSettings.reduced_effects() or not is_finite(_last_height):
+		_lean = 0.0
+		_spring = 0.0
+	else:
+		var ease: float = 1.0 - exp(-12.0 * delta)
+		_lean = lerpf(_lean, _turn, ease)
+		_spring = lerpf(_spring, clampf((_last_height - height) / maxf(delta, 0.001) * 0.03, -0.016, 0.016), ease)
+	_last_height = height
+	_sit()
+
+
+## Give at the waist. The hips and boots stay planted.
+func _sit() -> void:
+	var pose := Basis(Vector3.BACK, _lean).scaled_local(Vector3(1, 1.0 + _spring, 1))
+	_upper.transform = Transform3D(pose, pose * Vector3.DOWN * 0.54)
+	_place_coat()

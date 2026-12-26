@@ -37,19 +37,8 @@ func test_seat_lifetime_and_triangle_budget() -> String:
 	CoopSession.players = CREW.duplicate()
 	var stage := Node3D.new()
 	tree.root.add_child(stage)
-	var rover := RoverController.new()
-	var visual := ModelSlot.new()
-	visual.name = &"VisualRoot"
-	visual.model_path = "res://assets/voxels/tractor.glb"
-	visual.model_scale = 0.1
-	rover.add_child(visual)
-	stage.add_child(rover)
-	rover.set_physics_process(false)
-	var walkers := FarmWalkers.new()
-	walkers.rover = rover
-	walkers.camera = IsoCamera.new()
-	stage.add_child(walkers.camera)
-	stage.add_child(walkers)
+	var walkers: FarmWalkers = _stage(stage)
+	var rover: RoverController = walkers.rover
 	await tree.physics_frame
 	await tree.physics_frame
 	var problem: String = ""
@@ -76,4 +65,184 @@ func test_seat_lifetime_and_triangle_budget() -> String:
 	stage.free()
 	CoopSession.players = before
 	CoopWalkers.forget()
+	return problem
+
+
+func _bounds(frame: Node3D, part: MeshInstance3D) -> AABB:
+	return (frame.global_transform.affine_inverse() * part.global_transform) * part.get_aabb()
+
+
+func _rests(on: AABB, above: AABB) -> bool:
+	var center: Vector3 = above.get_center()
+	center.y = on.get_center().y
+	return absf(above.position.y - on.end.y) < 0.02 and on.has_point(center)
+
+
+func _contacts(rider: Passenger) -> String:
+	var chair: Node3D = rider.seat
+	var cushion: AABB = _bounds(chair, chair.get_node("Cushion"))
+	if not _rests(cushion, _bounds(chair, rider._upper.get_node("TorsoSuit"))):
+		return "Hips off cushion."
+	var step: AABB = _bounds(chair, chair.get_node("Tread"))
+	for leg: MeshInstance3D in rider._legs:
+		var sole: AABB = _bounds(chair, leg.get_child(1))
+		if not _rests(step, sole) or sole.position.z < step.position.z - 0.01 or sole.end.z > step.end.z + 0.01:
+			return "Boot off the step: %s vs %s." % [sole, step]
+	var bar: AABB = _bounds(chair, chair.get_node("Grip"))
+	for hand: Node3D in rider._hands:
+		var palm: Vector3 = chair.to_local(hand.global_position)
+		var grip := Vector3(clampf(palm.x, bar.position.x, bar.end.x), bar.get_center().y, bar.get_center().z)
+		if palm.distance_to(grip) > 0.035:
+			return "Glove off the grip."
+	if rider._name_tag == null or rider._name_tag.global_position.y <= rider._head.global_position.y + 0.74:
+		return "Name too low."
+	return ""
+
+
+func _fit(visual: ModelSlot, rider: Passenger, obstacles: Array[MeshInstance3D]) -> String:
+	var issue: String = _contacts(rider)
+	if issue != "":
+		return issue
+	var body := visual._model.find_child("body", true, false) as MeshInstance3D
+	var attached: bool = false
+	var back: AABB = _bounds(visual, rider.seat.get_node("Pad"))
+	for part: MeshInstance3D in rider.find_children("*", "MeshInstance3D", true, false):
+		if not part.is_visible_in_tree():
+			continue
+		var box: AABB = _bounds(visual, part)
+		if not rider.seat.is_ancestor_of(part) and box.intersects(back):
+			return "%s cuts through the back." % part.name
+		for other: MeshInstance3D in obstacles:
+			if not box.intersects(_bounds(visual, other)):
+				continue
+			if rider._bracket.is_ancestor_of(part) and other == body:
+				attached = true
+			else:
+				return "%s hits %s at %s." % [part.name, other.get_path(), box]
+	return "" if attached else "Bracket falls short of the tractor."
+
+
+func _variants(rover: RoverController, walkers: FarmWalkers) -> String:
+	var visual := rover._visual as ModelSlot
+	var count: int = 0
+	for path: String in [visual.model_path, rover.wide_tread_model_path]:
+		if not visual.swap_model(path):
+			return "Missing tractor."
+		for chassis: Dictionary in Loadout.parts_of(Loadout.CHASSIS):
+			for power: Dictionary in Loadout.parts_of(Loadout.POWER):
+				for wheels: Dictionary in Loadout.parts_of(Loadout.WHEELS):
+					rover._look_parts = {Loadout.CHASSIS: chassis.id, Loadout.POWER: power.id, Loadout.WHEELS: wheels.id}
+					rover._place_cargo()
+					var extras: Node3D = Loadout.build_look(rover._look_parts)
+					if extras != null:
+						visual.add_child(extras)
+					var obstacles: Array[MeshInstance3D] = []
+					for root: Node3D in [visual._model, rover._rack_can, rover._drum, extras]:
+						if root != null:
+							obstacles.append_array(root.find_children("*", "MeshInstance3D", true, false))
+					for tilt: Vector3 in [Vector3.ZERO, Vector3(0.25, 0, -0.2)]:
+						visual.rotation = tilt
+						visual.position.y = -tilt.x
+						walkers._process(0.016)
+						for who: String in CREW.slice(1):
+							var rider: Passenger = walkers._riders[who]
+							if not rider.global_basis.y.is_equal_approx(visual.global_basis.y):
+								return "Rider ignored the slope."
+							if not rider.global_position.is_equal_approx(CoopWalkers.rider_world_pos(who)):
+								return "World position disagrees with the picture."
+							var problem: String = _fit(visual, rider, obstacles)
+							if problem != "":
+								return "%s %s %s: %s" % [path, rover._look_parts, who, problem]
+							count += 1
+					if extras != null:
+						extras.free()
+	return "" if count >= 768 else "Missing tractor variants."
+
+
+func test_contacts_and_clearance_on_level_and_tilted_tractors() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var before: Array[String] = CoopSession.players
+	var cans: Dictionary = GameState.rover_cans
+	var cargo: Dictionary = GameState.marmalade_state
+	CoopSession.players = CREW.duplicate()
+	GameState.rover_cans = {GameState.ROVER: 3.0}
+	GameState.marmalade_state = {"drum_at": GameState.ROVER}
+	GameState.ensure_player_rover(CREW[0])
+	var stage := Node3D.new()
+	tree.root.add_child(stage)
+	var walkers: FarmWalkers = _stage(stage)
+	walkers.rover.rotation.y = 0.4
+	for who: String in CREW.slice(1):
+		CoopWalkers.riding[who] = GameState.ROVER
+		walkers._coat_colors[who] = "teal"
+		walkers._parts[who] = {Loadout.HEAD: &"sun_brim_hat", Loadout.LOWER: &"botanist_waders", Loadout.UPPER: &"calibration_lab_coat"}
+	await tree.physics_frame
+	await tree.physics_frame
+	var problem: String = _variants(walkers.rover, walkers)
+	stage.free()
+	CoopWalkers.forget()
+	GameState.marmalade_state = cargo
+	GameState.rover_cans = cans
+	CoopSession.players = before
+	return problem
+
+
+func _stage(stage: Node3D) -> FarmWalkers:
+	var rover := RoverController.new()
+	rover.satellite_relay = SatelliteRelay.new()
+	stage.add_child(rover.satellite_relay)
+	var visual := ModelSlot.new()
+	visual.name = &"VisualRoot"
+	visual.model_path = "res://assets/voxels/tractor.glb"
+	visual.model_scale = 0.1
+	rover.add_child(visual)
+	stage.add_child(rover)
+	rover.set_physics_process(false)
+	var walkers := FarmWalkers.new()
+	walkers.rover = rover
+	walkers.camera = IsoCamera.new()
+	stage.add_child(walkers.camera)
+	stage.add_child(walkers)
+	return walkers
+
+
+func test_turn_and_bump_rest_when_paused_or_reduced() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var paused: bool = GameClock.paused
+	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	GameClock.paused = false
+	var stage := Node3D.new()
+	tree.root.add_child(stage)
+	var walkers: FarmWalkers = _stage(stage)
+	var rider := Passenger.new()
+	stage.add_child(rider)
+	rider.set_name_tag("Passenger")
+	rider.follow(walkers.rover, 0)
+	await tree.physics_frame
+	await tree.physics_frame
+	rider._process(0.016)
+	var rest: Transform3D = rider._upper.transform
+	walkers.rover._lean_roll = -0.1
+	walkers.rover._visual.position.y += 0.08
+	rider.follow(walkers.rover, 0)
+	rider._process(0.04)
+	var moving: Transform3D = rider._upper.transform
+	var problem: String = _contacts(rider)
+	if moving.basis.y.x >= 0 or moving.basis.y.length() >= 1.0 or moving.basis.y.distance_to(Vector3.UP) > 0.04:
+		problem = "The bend and bump should move the shoulders just a little."
+	GameClock.paused = true
+	rider._process(0.2)
+	if rider._upper.transform != moving:
+		problem = "Paused shoulders moved."
+	GameClock.paused = false
+	GameSettings.set_reduced_effects(true)
+	walkers.rover._visual.position.y -= 0.1
+	rider.follow(walkers.rover, 0)
+	rider._process(0.04)
+	if rider._upper.transform != rest:
+		problem = "Reduced effects kept the turn or bounce."
+	stage.free()
+	GameSettings.set_reduced_effects(reduced)
+	GameClock.paused = paused
 	return problem

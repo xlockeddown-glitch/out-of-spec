@@ -14,8 +14,8 @@ const REACH_M: float = 6.0
 ## Hips in the tractor's visual frame. The rear passenger looks back over the bed.
 const CREW_SEATS: int = 3
 const SEAT_OFFSETS: Array[Vector3] = [
-	Vector3(1.22, 1.38, -0.34),
-	Vector3(-1.22, 1.38, -0.34),
+	Vector3(1.22, 1.38, -0.54),
+	Vector3(-1.22, 1.38, -0.54),
 	Vector3(0.0, 1.53, 1.94),
 ]
 ## A pose that changed is sent this often, and one that did not this often
