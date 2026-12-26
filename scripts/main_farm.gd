@@ -1550,7 +1550,19 @@ func _use_echo(what: String) -> void:
 		"home":
 			EchoUI.open_home(self)
 		"talk":
-			_hud.push_log(EchoCase.said_today(GameClock.get_day_index()))
+			if not TuneQuest.at_chair(GameState, GameState.local_player_id):
+				return
+			var words: String = EchoCase.said_today(GameClock.get_day_index())
+			if GameState.quest_state.has(TuneQuest.ID):
+				var stage: String = GameState.side_state[TuneQuest.ID].stage
+				if stage == "":
+					var reply: Variant = await FarmCommands.request(&"side_step", [TuneQuest.ID, "talk"])
+					if not is_inside_tree():
+						return
+					words = WellUI.said_by(reply)
+				else:
+					words = TuneQuest.line("stir" if stage == "played" else "knees")
+			_hud.push_log(words)
 			ConversationUI.open_for(self, EchoCase.NANA)
 
 
