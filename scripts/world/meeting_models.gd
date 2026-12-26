@@ -85,7 +85,21 @@ static func goat(kit: RoundKit) -> void:
 		for z: int in [-2, 3]:
 			kit.tube([Vector3(s * 2.25, 1, z), Vector3(s * 2.25, 5.4, z)], 0.9, CREAM, 7, 1.4)
 			kit.ball(Vector3(2.15, 2, 2.5), Color("#614044"), Vector3(s * 2.25, 1, z), Vector3.ZERO, 7)
-	kit.frame = RoundKit.pose(Vector3(0, 9.1, -3.4))
+	_head(kit, Vector3(0, 9.1, -3.4), false)
+
+
+static func sleepers(kit: RoundKit) -> void:
+	# Their bellies meet in the middle. Just the toes peek out in front.
+	kit.ball(Vector3(10.8, 9.6, 11.8), CREAM, Vector3(0, 4.8, 1.15), Vector3.ZERO, 14)
+	kit.ball(Vector3(2, 3.4, 2.1), Color.FLORAL_WHITE, Vector3(0, 6, 6.8), Vector3(54, 0, 0), 7)
+	for s: int in [-1, 1]:
+		kit.ball(Vector3(3.6, 3.6, 7.5), CREAM, Vector3(s * 2.95, 1.8, -1.4), Vector3.ZERO, 8)
+		kit.ball(Vector3(2.3, 2.3, 2.8), Color("#614044"), Vector3(s * 2.95, 1.15, -4.7), Vector3.ZERO, 7)
+	_head(kit, Vector3(0, 6.2, -4.35), true)
+
+
+static func _head(kit: RoundKit, at: Vector3, asleep: bool) -> void:
+	kit.frame = RoundKit.pose(at)
 	kit.ball(Vector3(8.5, 7.4, 7.5), Color.FLORAL_WHITE, Vector3.ZERO, Vector3.ZERO, 14)
 	for s: int in [-1, 1]:
 		kit.tube([Vector3(s * 1.95, 2.4, 0), Vector3(s * 2.3, 4.3, 0.25),
@@ -93,7 +107,11 @@ static func goat(kit: RoundKit) -> void:
 		var ear := Vector3(s * 4.65, 1, 0)
 		kit.ball(Vector3(4.1, 2.2, 2.3), CREAM, ear, Vector3(0, 0, s * 12), 8)
 		kit.ball(Vector3(2.9, 1.3, 1), PINK, ear + Vector3(0, 0.24, -0.77), Vector3(0, 0, s * 12), 6)
-		_eye(kit, Vector3(s * 2.1, 0.52, -3.14), 1.56)
+		if asleep:
+			kit.tube([Vector3(s * 1.28, 0.78, -3.51), Vector3(s * 2.1, 0.37, -3.24),
+					Vector3(s * 2.92, 0.75, -2.66)], 0.24, INK, 6)
+		else:
+			_eye(kit, Vector3(s * 2.1, 0.52, -3.14), 1.56)
 	kit.tube([Vector3(0, -2, -3.6), Vector3(0, -4.7, -3.45)], 1.17, Color("#edc491"), 7, 0.2)
 	kit.ball(Vector3(4.7, 3.1, 3.2), Color("#ffcd9d"), Vector3(0, -1.1, -3.28), Vector3.ZERO, 10)
 	kit.ball(Vector3(1.73, 1, 1), Color("#713f3c"), Vector3(0, -0.48, -4.6), Vector3.ZERO, 6)
