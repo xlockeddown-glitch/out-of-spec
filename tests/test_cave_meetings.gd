@@ -10,6 +10,7 @@ func test_sixty_days() -> String:
 	for world_seed: int in FARM:
 		var days: Array[int] = []
 		var empty: Dictionary = {}
+		var previous: Array[String] = []
 		for day: int in 60:
 			days.append(hash(Meetings.for_day(world_seed, day)))
 			var today := Meetings.cave_for_day(world_seed, day)
@@ -34,6 +35,10 @@ func test_sixty_days() -> String:
 					var why := _site(area, cell)
 					if why != "":
 						return "%s %s %s" % [area.id, cell, why]
+			caves.sort()
+			if caves == previous:
+				return "Same four caves two days running."
+			previous = caves
 			if gifts != 1:
 				return "Expected one gift."
 			for id: String in HandMining.NODES:
@@ -46,6 +51,19 @@ func test_sixty_days() -> String:
 		if seen.get(kind, []).size() != Meetings.CAVES[kind].cells.size():
 			return "Not all sites came up for " + kind
 	return ""
+
+
+func test_no_open_site() -> String:
+	var today := Meetings.cave_for_day(384, 0)
+	var m: Dictionary = today.front()
+	var area := WalkArea.get_area(m.area)
+	var kept := area.air_refills.duplicate()
+	area.air_refills.append_array(Meetings.CAVES[m.kind].cells)
+	var fewer := Meetings.cave_for_day(384, 0)
+	area.air_refills = kept
+	if fewer.size() != 3 or fewer.any(func(row: Dictionary) -> bool: return row.area == area.id):
+		return "Used an occupied cave."
+	return "" if fewer.filter(func(row: Dictionary) -> bool: return row.gift != "").size() == 1 else "Lost the gift."
 
 
 func _site(area: WalkArea, cell: Vector2i) -> String:
@@ -80,6 +98,8 @@ func test_cave_checks_and_book() -> String:
 
 
 func _visit(farm: State) -> String:
+	var old := farm.farm_to_dict()
+	old.animals_met = {"day": 1, "players": {HOST: ["chicks_0", "pair_1"]}}
 	var today := Meetings.cave_for_day(farm.world_seed, 1)
 	var m: Dictionary = today.filter(func(row: Dictionary) -> bool: return row.gift != "").front()
 	var area := WalkArea.get_area(m.area)
@@ -125,8 +145,6 @@ func _visit(farm: State) -> String:
 	if calls.size() != 1 or TradeRules.stock(farm, good) != 1 or farm.skill_xp("taming", HOST) != 6 + Meetings.CAVES.keys().find(m.id):
 		return "Expected one signal, one gift and personal XP."
 	var book := farm.farm_to_dict()
-	var old := book.duplicate(true)
-	old.animals_met = {"day": 1, "players": {HOST: ["chicks_0", "pair_1"]}}
 	if farm.farm_from_dict(old) != "" or farm.animals_met != old.animals_met:
 		return "Lost a slice 703 record."
 	old.animals_met.players[HOST].append_array([m.id, m.id])
@@ -208,6 +226,9 @@ func _press_and_pass(world: World, scene: WalkAreaScene) -> String:
 		return "The meeting took the hatch prompt."
 	player.position = view.position + Vector3.BACK * 1.5
 	scene._toast_left = 0
+	view._process(1.0)
+	if not (-view.poses[0].basis.z.normalized()).is_equal_approx(Vector3.BACK):
+		return "The hen did not turn to look."
 	await world._frames(3)
 	if not scene._hint.text.contains("Hen at the seam  Ask what it found") or not scene.camera.is_position_in_frustum(view.position):
 		return "Missing hen or E prompt. " + scene._hint.text
@@ -230,7 +251,8 @@ func _press_and_pass(world: World, scene: WalkAreaScene) -> String:
 			return "Slowed down walking through the meeting."
 		if view.poses[0].origin.x > 0.2:
 			hopped = true
-	if not hopped or player.position.z < view.position.z + 1.5 or view.has_node("Puff"):
+	view._process(0.25)
+	if not hopped or not is_zero_approx(view.poses[0].origin.x) or player.position.z < view.position.z + 1.5 or view.has_node("Puff"):
 		return "Missing sidestep, blocked walker or lingering puff."
 	GameSettings.set_reduced_effects(true)
 	view._process(0.25)

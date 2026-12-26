@@ -27,18 +27,19 @@ const CAVES: Dictionary[String, Dictionary] = {
 
 
 static func cave_for_day(world_seed: int, day: int) -> Array[Dictionary]:
-	# Deal four from each end of one shuffle. Every cave comes up in two days.
+	# One cave is due today. Leave tomorrow's out so the four always change.
 	var bag := CAVES.keys()
-	var shuffle := ZoneDepth.stream(world_seed, "caves", 0, day / 2)
-	for i: int in range(bag.size() - 1, 0, -1):
-		var j := ZoneDepth.draw(shuffle, i, i + 1)
-		var swap: String = bag[i]
-		bag[i] = bag[j]
-		bag[j] = swap
 	var today: Array[Dictionary] = []
+	if bag.size() < 5:
+		return today
+	var start := ZoneDepth.draw(ZoneDepth.stream(world_seed, "caves", 0, 0), 0, bag.size())
+	var due := posmod(start + day, bag.size())
+	var first: String = bag[due]
+	bag.erase(bag[(due + 1) % bag.size()])
+	bag.erase(first)
 	var roll := ZoneDepth.stream(world_seed, "cave_meetings", 0, day)
 	for i: int in 4:
-		var kind: String = bag[i if day % 2 == 0 else -1 - i]
+		var kind: String = first if i == 0 else bag.pop_at(ZoneDepth.draw(roll, 10 + i, bag.size()))
 		var spec: Dictionary = CAVES[kind]
 		var area := WalkArea.get_area(spec.area)
 		var cells := _open_cells(area, spec.cells)

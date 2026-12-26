@@ -146,10 +146,10 @@ var _hint_cache: Dictionary = {}
 var _hint_at: Vector3 = Vector3.INF
 var _hint_age: float = 0.0
 var _hint_dirty: bool = true
-## Day index deposits were last refreshed for. Set before the first refresh so the
-## first guest_time_shown (guests never get day_started) does not refresh twice.
 const CaveMeeting: GDScript = preload("res://scripts/world/cave_meeting_view.gd")
 var cave_meeting: CaveMeeting
+## Day index deposits were last refreshed for. Set before the first refresh so the
+## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
