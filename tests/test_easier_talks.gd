@@ -496,6 +496,15 @@ func test_offer_text_in_view_after_a_long_answer() -> String:
 			await sizes._frames()
 			if not _offer_in_view(talk):
 				_errors.append("Offer out of view with the focus on Accept at %s" % scale)
+			# A farm change redraws the page: the player's own scrolling stays.
+			talk._scroll.scroll_vertical = 0
+			talk._refresh()
+			await sizes._frames()
+			var held: Control = view.gui_get_focus_owner()
+			if held == null or held.get_meta(&"stop", "") != "Accept":
+				_errors.append("The redraw should leave the focus on Accept at %s" % scale)
+			if talk._scroll.scroll_vertical != 0:
+				_errors.append("A redraw scrolled the text away from the player at %s" % scale)
 			view.free()
 		return "\n".join(_errors))
 

@@ -30,6 +30,8 @@ var _busy: bool = false
 ## True until the first drawn page has put focus on a safe button.
 var _first_focus: bool = true
 var _offer_labels: Array[Label] = []
+## True while a redraw gives the focus back, so it does not count as the player moving to Accept.
+var _refocusing: bool = false
 const MORE: String = "More..."
 const GIFT: String = "Give a gift"
 const SHOW: String = "Show them something"
@@ -569,7 +571,9 @@ func _refresh() -> void:
 			# Keep the answer in view and a second press away from the offer and Close.
 			PadPlace._take(_rows, _answer, false)
 		else:
+			_refocusing = true
 			target.grab_focus()
+			_refocusing = false
 	var offer_id: String = offer.get("id", "") if offer_shown else ""
 	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
 		_seen_offer = offer_id
@@ -656,7 +660,7 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 				_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 24)]:
 			if label != null:
 				_offer_labels.append(label)
-		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]])).focus_entered.connect(_show_offer)
+		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]])).focus_entered.connect(_on_accept_focus)
 		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
 	var talk_count: int = 0
 	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
@@ -738,6 +742,15 @@ func _safe_stop() -> Button:
 func _show_offer() -> void:
 	# The new labels have no place before the next layout.
 	await get_tree().process_frame
+	_scroll_to_offer()
+
+
+func _on_accept_focus() -> void:
+	if not _refocusing:
+		_show_offer()
+
+
+func _scroll_to_offer() -> void:
 	if _closing or _reading or not is_inside_tree() or _offer_labels.is_empty():
 		return
 	var last: Label = _offer_labels[-1]
@@ -831,13 +844,13 @@ func _act(ask: Callable, reply: String, turn: bool = false) -> void:
 		_reply = problem if problem != "" else reply
 	_scroll.scroll_vertical = 0
 	_refresh()
-	if _reply != "" and not _reading and not turn:
-		# A farm signal can rebuild the answer before layout settles.
-		await get_tree().process_frame
-		if is_inside_tree() and is_instance_valid(_answer) and _scroll.is_ancestor_of(_answer):
-			_scroll.ensure_control_visible(_answer)
-	if is_inside_tree():
-		_show_offer()
+	# The new rows have no place before the next layout, and a farm signal can rebuild them until then.
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	if _reply != "" and not _reading and not turn and is_instance_valid(_answer) and _scroll.is_ancestor_of(_answer):
+		_scroll.ensure_control_visible(_answer)
+	_scroll_to_offer()
 
 
 ## Consume keyboard and pad events before the phone, pause menu or world see them.
