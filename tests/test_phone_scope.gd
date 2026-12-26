@@ -258,7 +258,7 @@ func test_bram_and_the_jobs_keep_their_rows_and_work() -> String:
 		problem = "The zero key must end in its prompt: %s" % hud._zero_button.text
 	elif (hud._standards_box.get_child(0) as Button).theme_type_variation != ScopeTheme.PHONE_KEY:
 		problem = "Bram's stock must be phone keys."
-	elif hud._wheels_button.text != "Wheel nuts due  [%s]" % Controls.short_prompt(&"wheel_service") \
+	elif hud._wheels_button.text != "Tractor grade: Ungraded\nWheel nuts due  [%s]" % Controls.short_prompt(&"wheel_service") \
 			or hud._wheels_button.theme_type_variation != ScopeTheme.PHONE_KEY:
 		problem = "The wheel key changed: %s" % hud._wheels_button.text
 	elif not hud._molt_label.visible or hud._molt_label.text != "SILK READY":
