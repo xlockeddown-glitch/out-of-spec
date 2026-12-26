@@ -1109,54 +1109,6 @@
       1.6
     ]
   },
-  "dome_goat": {
-    "root": "dome_goat",
-    "parts": [
-      "spider"
-    ],
-    "min": [
-      -4.0,
-      0.0,
-      -7.0
-    ],
-    "max": [
-      4.0,
-      14.0,
-      7.0
-    ],
-    "sha256": "f5ff4e46d2034351483fbd2c54502acaa79aba3a63893258d85a7d3a94d7b98b",
-    "origin": "footprint center on the ground",
-    "unit": 0.1,
-    "size_voxels": [
-      8,
-      14,
-      14
-    ]
-  },
-  "dome_hen": {
-    "root": "dome_hen",
-    "parts": [
-      "spider"
-    ],
-    "min": [
-      -2.5,
-      0.0,
-      -3.0
-    ],
-    "max": [
-      2.5,
-      6.0,
-      3.0
-    ],
-    "sha256": "9872303ea87d2db50dd447e67616e2635e731cfd12940fff2c25d8b3d95d16b9",
-    "origin": "footprint center on the ground",
-    "unit": 0.1,
-    "size_voxels": [
-      5,
-      6,
-      6
-    ]
-  },
   "dome_hvac_chiller": {
     "root": "dome_hvac_chiller",
     "parts": [
@@ -1186,30 +1138,6 @@
     "glowing_materials": [
       "emit_1A7F8E",
       "emit_38E1C6"
-    ]
-  },
-  "dome_rabbit": {
-    "root": "dome_rabbit",
-    "parts": [
-      "spider"
-    ],
-    "min": [
-      -3.0,
-      0.0,
-      -3.0
-    ],
-    "max": [
-      3.0,
-      8.0,
-      3.0
-    ],
-    "sha256": "d36eab83a1c5a90a8878cde56782649a5eec96b565d49a1aad7379c6535c5acb",
-    "origin": "footprint center on the ground",
-    "unit": 0.1,
-    "size_voxels": [
-      6,
-      8,
-      6
     ]
   },
   "dome_room": {

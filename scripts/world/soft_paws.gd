@@ -92,7 +92,7 @@ func bound(delta: float, step: float, left: float, fleeing: bool) -> float:
 		return 0
 	if _landing == 0:
 		_landing = minf(left, 9.0 * scale.x)
-	var distance := minf(_landing - _travel, step * 1.45)
+	var distance := minf(_landing - _travel, minf(left, step * 1.45))
 	_travel += distance
 	if _travel >= _landing - 0.00001:
 		_rest = 0.065 if fleeing else 0.19
@@ -106,26 +106,28 @@ func advance(delta: float, meters: float, look: float = 0, nearby: bool = false)
 	var rabbit := kind == "rabbit"
 	var hop := 0.0
 	var beat := 0.0
-	if rabbit or (not walking and _travel == 0):
+	if rabbit:
+		if walking and _landing > 0:
+			hop = sin(PI * _travel / _landing)
+		else:
+			_landing = 0
+			_travel = 0
 		for i: int in feet.size():
-			feet[i].position = stance[i]
-	if walking and rabbit and _landing > 0:
-		hop = sin(PI * _travel / _landing)
+			var tuck := 0.72 if stance[i].z < 0 else -1.05
+			feet[i].position = stance[i] + Vector3(0, 0.75, tuck) * hop
 	else:
-		_landing = 0
-		if walking and not rabbit:
+		if walking:
 			_settle = 0
 			beat = _step(meters / scale.x)
-		elif not rabbit and _travel > 0:
+		elif _travel > 0:
 			# Put the raised foot down first, then bring the other underneath.
 			_settle = minf(_settle + delta * 10, 2)
 			_step(0)
 			if _settle == 2:
 				_travel = 0
-				for i: int in feet.size():
-					feet[i].position = stance[i]
-		else:
-			_travel = 0
+		if _travel == 0:
+			for i: int in feet.size():
+				feet[i].position = stance[i]
 	position.y = 0.16 * sin(PI * joy / 0.38) + 0.14 * hop
 	var blink := 1.0 - 0.93 * smoothstep(0.0, 0.08, 0.08 - absf(fmod(age, 3.71) - 1.2))
 	for eye: MeshInstance3D in eyes:
@@ -135,7 +137,7 @@ func advance(delta: float, meters: float, look: float = 0, nearby: bool = false)
 	_attention = move_toward(_attention, float(nearby), delta * 5)
 	var idle := 0.0 if walking else 1.0 - _attention
 	var sit := idle * smoothstep(0.88, 0.98, cos(0.31 * age))
-	var bite := idle * smoothstep(0.75, 1, cos(age)) * (0.83 + 0.17 * cos(age * 16))
+	var bite := idle * (1 - sit) * smoothstep(0.75, 1, cos(age)) * (0.83 + 0.17 * cos(age * 16))
 	body.position.y = 0.09 * sin(2.8 * age) + 0.26 * beat - sit * (1.85 if kind == "goat" else 0.77)
 	head.position = Art.NECK[kind] + Vector3(0, -3.15, -2.25) * bite
 	var nod := 0.17 * beat if kind == "hen" else 0.055 * beat
@@ -149,7 +151,7 @@ func _step(distance: float) -> float:
 	var phase := fmod(_travel / stride + 0.25, 1.0)
 	for i: int in feet.size():
 		# Diagonal hooves take turns. Through contact the foot goes back exactly as far as the body goes forward.
-		var t := fmod(phase + (0.5 if i in [1, 2] else 0.0), 1.0)
+		var t := fmod(phase + (0.5 if i == 1 or i == 2 else 0.0), 1.0)
 		var back := t - 0.25
 		var lift := 0.0
 		if t > 0.5:

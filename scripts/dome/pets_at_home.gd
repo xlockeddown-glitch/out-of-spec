@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 	_wait_s -= delta
 	if _wait_s <= 0.0:
 		look()
-	if GameSettings.reduced_effects() or not is_visible_in_tree():
+	if GameClock.paused or GameClock.seconds_per_day <= 0 or GameSettings.reduced_effects() or not is_visible_in_tree():
 		return
 	_clock_s = fmod(_clock_s + delta, BREATH_S * 100.0)
 	for i: int in get_child_count():
@@ -78,6 +78,11 @@ func _lay(id: String, spot: Array) -> void:
 	lying.rotation.y = spot[1]
 	add_child(lying)
 	var pet: Node3D = PetFollower.model(id)
+	if pet is PetFollower.Paws:
+		pet.body.position.y = -0.65
+		pet.head.rotation.x = -0.25
+		for eye: MeshInstance3D in pet.eyes:
+			eye.scale.y = 0.09
 	if pet is TarantulaRig:
 		(pet as TarantulaRig).idles = false
 	lying.add_child(pet)

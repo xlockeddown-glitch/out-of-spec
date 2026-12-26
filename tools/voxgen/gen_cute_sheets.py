@@ -2,7 +2,7 @@
 
 Drawn at 0.05 m voxels (double the shipped 0.1 m) so the bodies read round; the builder
 writes the GLBs at half scale so every creature keeps the shipped world size and the
-0.1 model_scale in data/animals.json.  The sheets are the source of truth and can be
+0.1 model scale.  The sheets are the source of truth and can be
 hand-edited; this script only makes the first draft.
 Usage: python tools/voxgen/gen_cute_sheets.py [out_dir]
 """
@@ -75,69 +75,6 @@ class G:
 
 
 DESC = "cute redraw at 0.05 m voxels, Lane 358"
-
-# ---------------- hen
-g = G("dome_hen", 14, 15, 17, dict(R1="#D07040", R2="#9A5230", C1="#F6E8CC", K1="#E0544E", B1="#EDB142"), DESC)
-for fx in (4, 8):                                   # stubby feet
-    g.ell((fx + 1, 6.5, 1.0), (1.4, 1.8, 1.0), "B1")
-g.ell((7, 8.5, 6.2), (5.6, 5.4, 4.6), "R1")                                    # round body
-g.ell((7, 6.3, 5.4), (3.8, 3.2, 3.2), "C1")                                    # cream belly
-g.ell((3.2, 8.5, 6.8), (1.6, 3.2, 2.8), "R2")                                  # wings
-g.ell((10.8, 8.5, 6.8), (1.6, 3.2, 2.8), "R2")
-g.ell((7, 12.8, 9.0), (2.0, 1.8, 3.0), "R2")                                   # tail tuft
-g.ell((7, 5.0, 11.2), (4.4, 3.8, 4.0), lambda x, y, z: "C1" if z < 13 else None)
-g.tiers(7, 5, 13, [(1, 3.2, 2.8), (1, 2.3, 1.9)], "C1")
-g.ell((7, 5.0, 15.2), (2.2, 1.7, 1.8), "K1")                                   # comb
-g.ell((7, 1.4, 10.4), (1.4, 1.3, 1.0), "B1")                                   # beak
-g.eye(4, 10); g.eye(9, 10)
-g.cheek(3, 9); g.cheek(10, 9)
-g.write()
-
-# ---------------- rabbit
-g = G("dome_rabbit", 14, 16, 24, dict(C1="#D9B67E", C2="#B48B58", B1="#F4ECDA"), DESC)
-for fx in (3, 9):
-    g.ell((fx + 1, 6.2, 1.3), (1.9, 2.4, 1.3), "B1")                           # front paws
-    g.ell((fx + 1, 7.6, 3.4), (1.6, 2.0, 2.6), "B1")                           # forelegs join paws to chest
-g.ell((7, 10, 6.0), (5.2, 5.0, 4.8), "C1")                                     # round body
-g.ell((7, 7.0, 5.0), (3.0, 2.6, 3.4), "B1")                                    # chest
-g.ell((3.0, 11, 4.2), (2.4, 3.0, 3.2), "C2")                                   # haunches
-g.ell((11.0, 11, 4.2), (2.4, 3.0, 3.2), "C2")
-g.ell((7, 14.2, 5.2), (2.3, 2.0, 2.3), "B1")                                   # cotton tail
-g.ell((7, 5.6, 11.6), (4.8, 4.0, 4.2), "C1")                                   # big head
-for cx in (4, 10):
-    # Keep the rim continuous around the pink lining.
-    g.tiers(cx, 7.5, 14, [(2, 1.6, 1.4), (6, 2.2, 1.6), (1, 1.8, 1.3), (1, 1.1, .9)], "C1")
-    for z in range(16, 22):
-        for x in (cx - 1, cx):
-            g.face(x, z, BLUSH)
-g.eye(4, 11); g.eye(9, 11)
-g.cheek(3, 10); g.cheek(10, 10)
-g.face(6, 10, "P1"); g.face(7, 10, "P1")                                        # nose
-g.write()
-
-# ---------------- goat
-g = G("dome_goat", 18, 24, 28, dict(C1="#EBDCC2", C2="#CDBA9C", D1="#6A6670", H1="#C89E62", D2="#8A7660"), DESC)
-for lx, ly in ((4, 6), (11, 6), (4, 15), (11, 15)):                             # stubby legs
-    g.ell((lx + 1.5, ly + 1.5, 2.8), (2.0, 2.0, 3.0), "C2")
-    g.ell((lx + 1.5, ly + 1.5, 0.9), (2.1, 2.1, 1.0), "D1")                     # hooves
-g.tiers(9, 12.5, 4, [(1, 3.5, 4.5), (2, 5.5, 7), (1, 6, 7.7), (3, 6.6, 8.2), (1, 6, 7.7),
-                     (2, 5.5, 7), (1, 3.5, 4.5)], "C1")
-g.ell((9, 20.2, 10.4), (2.0, 2.0, 2.2), "C1")                                  # tail tuft
-g.ell((9, 6.0, 17.6), (5.8, 5.0, 5.2), "C1")                                   # big head
-g.ell((9, 2.0, 15.8), (3.0, 2.6, 2.6), "C2")                                   # muzzle
-g.ell((9, 3.4, 11.4), (1.6, 1.4, 2.8), "D2")                                   # beard
-g.ell((9, 3.6, 9.8), (1.0, 1.0, 1.4), "D2")
-for hx, s_ in ((4.4, -1), (13.6, 1)):                                           # horns swept back in a smooth arc
-    for k in range(9):                                                         # tapering arc, small steps
-        t = k / 8.0
-        r = 2.0 - 1.2 * t
-        g.ell((hx - s_ * 0.5 * t, 7.4 + 5.2 * t, 22.2 + 2.2 * (1 - (2 * t - 1) ** 2) * 0.6 + 0.4 * t), (r, r, r), "H1")
-for ex, s_ in ((2.0, -1), (16.0, 1)):                                            # floppy ears
-    g.ell((ex, 7.0, 18.2), (1.3, 2.4, 1.7), "C2")
-g.eye(5, 17); g.eye(11, 17)
-g.cheek(4, 15); g.cheek(12, 15)
-g.face(8, 15, INK); g.face(9, 15, INK)                                          # nose
-g.write()
 
 # ---------------- tarantulas (friendly round fuzzballs on chunky banded legs)
 def spider(name, body, body2, tip, stripe=None, fluffy=False, heavy=False, knee=None, wide=1.0):

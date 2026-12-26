@@ -12,11 +12,10 @@ import build_models as bm
 CONTRACTS = json.loads((Path(__file__).resolve().parent / "model_contracts.json").read_text(encoding="utf-8"))
 
 # Shipped footprint (w, h, d) in voxels from the original sheets, and how far the cute size
-# may differ. Hen/rabbit/goat stay within ~25 %; the tarantula is 1 voxel taller on a 3-voxel base.
-SHIPPED_SIZE = {"dome_hen": (5, 6, 6), "dome_goat": (8, 14, 14), "dome_rabbit": (6, 8, 6),
-                "live_tarantula": (7, 3, 7), "curlyhair": (7, 3, 7), "mexican_redknee": (7, 3, 7),
+# may differ. The tarantula is 1 voxel taller on a 3-voxel base.
+SHIPPED_SIZE = {"live_tarantula": (7, 3, 7), "curlyhair": (7, 3, 7), "mexican_redknee": (7, 3, 7),
                 "brazilian_black": (7, 3, 7), "cobalt_body": (8, 5, 12), "cobalt_leg": (6, 4, 2)}
-TOLERANCE = {"dome_hen": 0.5, "dome_goat": 0.5, "dome_rabbit": 0.5, "live_tarantula": 0.5, "curlyhair": 0.5,
+TOLERANCE = {"live_tarantula": 0.5, "curlyhair": 0.5,
              "mexican_redknee": 0.5, "brazilian_black": 0.5, "cobalt_body": 0.3, "cobalt_leg": 0.3}  # fraction of shipped size
 
 

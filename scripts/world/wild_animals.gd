@@ -347,7 +347,7 @@ func _process(delta: float) -> void:
 
 		for entry: Dictionary in g["animals"]:
 			var node := entry["node"] as Node3D
-			if not node.visible or (camera != null and not camera.is_position_in_frustum(node.global_position + Vector3.UP * 0.5)):
+			if not node.is_visible_in_tree() or (camera != null and not camera.is_position_in_frustum(node.global_position + Vector3.UP * 0.5)):
 				continue
 			var pos := Vector2(node.position.x, node.position.z)
 			var move := Vector2.ZERO

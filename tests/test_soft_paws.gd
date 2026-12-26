@@ -170,3 +170,49 @@ func _attention(farm: WildAnimals) -> String:
 	farm.show()
 	farm._process(0.1)
 	return "" if rig.age > age else "The visible group never woke up."
+
+
+func test_same_animal_on_walks_at_home_and_in_the_comic() -> String:
+	var stage := Node3D.new()
+	GameState.get_tree().root.add_child(stage)
+	var problem := _places(stage)
+	stage.free()
+	return problem
+
+
+func _places(stage: Node3D) -> String:
+	var farm := WildAnimals.new()
+	stage.add_child(farm)
+	var bed := PetsAtHome.make("decor_pet_bed")
+	stage.add_child(bed)
+	for kind: String in KINDS:
+		var group: Dictionary = farm._groups["dome_" + kind]
+		var pet := PetFollower.model(kind)
+		stage.add_child(pet)
+		if not pet is Paws or pet.kind != kind:
+			return "Old follower for " + kind
+		for entry: Dictionary in group.animals:
+			if not entry.node.get_child(0) is Paws or entry.visual.head.mesh != pet.head.mesh:
+				return "Wrong farm drawing for " + kind
+		bed._lay(kind, DecorLookFurniture.PET_SPOTS.decor_pet_bed[0])
+		var lying := bed.get_child(-1).get_child(0)
+		if not lying is Paws or lying.head.mesh != pet.head.mesh or lying.eyes[0].scale.y > 0.2:
+			return "Wrong sleeper for " + kind
+		var mesh: ArrayMesh = MeetingsView.Models.model(Callable(MeetingsView.Models, kind))
+		var kit := RoundKit.new()
+		Paws.Art.whole(kit, kind)
+		if mesh.get_faces() != kit.mesh().get_faces():
+			return "Wrong meeting drawing for " + kind
+		for folder: String in ["voxels", "voxels_cute"]:
+			if FileAccess.file_exists("res://assets/%s/dome_%s.glb" % [folder, kind]):
+				return "Left the old drawing for " + kind
+	var patch := ComicPatch.new()
+	patch._stage = Node3D.new()
+	patch.add_child(patch._stage)
+	patch._add_things()
+	var goat := patch._stage.get_node_or_null("Goat")
+	var correct: bool = goat is Paws and goat.kind == "goat"
+	patch.walker.free()
+	patch._hud.free()
+	patch.free()
+	return "" if correct else "The comic goat was left behind."

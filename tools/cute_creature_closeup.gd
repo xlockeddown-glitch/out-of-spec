@@ -44,9 +44,15 @@ func _run() -> void:
 	ground.material_override = mat
 	scene.add_child(ground)
 	for i: int in NAMES.size():
-		var packed: PackedScene = load("res://assets/voxels_cute/" + str(NAMES[i]) + ".glb") as PackedScene
-		var node := packed.instantiate() as Node3D
-		node.scale = Vector3.ONE * SCALE
+		var node: Node3D
+		var id: String = NAMES[i]
+		if id.begins_with("dome_"):
+			var paws: GDScript = load("res://scripts/world/soft_paws.gd")
+			node = paws.new(id.trim_prefix("dome_"), 0.06 if id == "dome_rabbit" else SCALE)
+		else:
+			var packed := load("res://assets/voxels_cute/" + id + ".glb") as PackedScene
+			node = packed.instantiate() as Node3D
+			node.scale = Vector3.ONE * SCALE
 		node.position = Vector3(-2.2 + 1.1 * i, 0.0, 0.0) if spiders else Vector3(-1.8 + 1.2 * i, 0.0, 0.0)
 		node.rotation_degrees.y = 205.0
 		scene.add_child(node)
@@ -61,7 +67,7 @@ func _run() -> void:
 	cam.size = 3.8 if spiders else 2.6
 	scene.add_child(cam)
 	cam.position = Vector3(0, 1.6, 3.0)
-	cam.look_at(Vector3(0.0, 0.25, 0.0))
+	cam.look_at(Vector3(0.0, 0.25 if spiders else 0.6, 0.0))
 	cam.current = true
 	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
 	look.call("install", cam)
