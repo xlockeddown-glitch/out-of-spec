@@ -137,7 +137,12 @@ func _send() -> void:
 		finished = true
 		close.grab_focus()
 		message.text = "Case open (%s). %s" % [result.grade, result.inside]
-	elif result.get("reason", "") == ZonePresence.NO_ANSWER:
+	elif StrayCases.mask(GameState.stray_cases.get("players", {}).get(GameState.local_player_id, {}), day) & (1 << which):
+		# An earlier send was saved and only its answer was lost.
+		finished = true
+		message.text = "Case open. It was saved the first time."
+		close.grab_focus()
+	elif result.get("reason", "") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
 		message.text = "No answer yet. You can send this lock again."
 		retry.show()
 		retry.grab_focus()
@@ -148,7 +153,7 @@ func _send() -> void:
 		close.grab_focus()
 
 func _input(event: InputEvent) -> void:
-	if is_queued_for_deletion() or QuestsUI.other_panel_open(get_tree(), host):
+	if is_queued_for_deletion() or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), host):
 		return
 	var step := 0
 	if event is InputEventJoypadMotion:
@@ -178,6 +183,12 @@ func _input(event: InputEvent) -> void:
 			if event.is_action_pressed(action):
 				host.hide()
 				queue_free()
+				return
+		# Farm keys must not act behind the lock. F11 still opens a playtest note.
+		var key := event as InputEventKey
+		if (key != null and key.pressed and key.physical_keycode != KEY_F11 and key.keycode != KEY_F11) \
+				or (event is InputEventJoypadButton and event.is_pressed()):
+			get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()
 	if step and not event.is_echo():

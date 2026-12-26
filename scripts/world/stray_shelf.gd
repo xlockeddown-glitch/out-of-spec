@@ -7,7 +7,10 @@ const CORAL := Color("#ef5249")
 const MINT := Color("#46ddd1")
 const CREAM := Color("#fff1c3")
 const BENCH := Vector3(-3.95, 0, 0)
-var names := ClaimPatch.label("", 32, 0.004)
+const TILT := -0.6155  # Square to the farm camera, so the lettering reads at play distance.
+const LETTER := 0.0085
+const NAMES := Vector2(5, 1.95)
+var names := ClaimPatch.label("", 64, LETTER)
 var stage := -1
 var world: int
 var things: MeshInstance3D
@@ -29,22 +32,32 @@ func _ready() -> void:
 		UmbraCamp._panel(st, BENCH + Vector3(side * 2.23, 0.4, 0), Vector2(0.28, 0.94), 0.94, INK)
 	UmbraCamp._panel(st, Vector3(0, 0.53, 0), Vector2(2.6, 0.22), 1.34, GOLD)
 	UmbraCamp._panel(st, BENCH + Vector3.UP * 0.94, Vector2(5, 0.26), 1.18, GOLD)
-	UmbraCamp._panel(st, Vector3(0, 2.87, -0.46), Vector2(2.85, 0.89), 0.13, INK)
-	var sign := ClaimPatch.label(StrayCases.SIGN, 26, 0.0045)
-	sign.width = 570
-	sign.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sign.position = Vector3(0, 2.87, -0.38)
+	var sign := ClaimPatch.label("LOST\nPROPERTY", 64, LETTER)
 	add_child(sign)
+	_board(st, sign, Vector3(0, 3.35, -0.3), Vector2(2.85, 1.35))
 	_case(st, Vector3(0, 1.05, 0), 2.25, CORAL)
 	_case(st, Vector3(-0.08, 1.86, 0), 1.86, MINT)
 	UmbraCamp._finish(self, st, "Trolley")
 	ClaimPatch.solid(self, Vector3(2.55, 2.23, 1.32))
 	ClaimPatch.solid(self, Vector3(5, 1.07, 1.18), BENCH)
-	names.position = BENCH + Vector3(0, 0.48, 0.59)
 	add_child(names)
 	GameState.stray_cases_changed.connect(refresh)
 	GameState.loadouts_changed.connect(refresh)
 	refresh()
+
+func _board(st: SurfaceTool, label: Label3D, at: Vector3, size: Vector2) -> void:
+	var lean := Basis(Vector3.RIGHT, TILT)
+	UmbraCamp._panel(st, at, size, 0.13, INK, lean)
+	label.basis = lean
+	label.position = at + lean.z * 0.085
+	_fit(label, size.x)
+
+# Long names shrink to the board; short ones keep the full size.
+static func _fit(label: Label3D, width: float) -> void:
+	label.pixel_size = LETTER
+	var font: Font = label.font if label.font else ThemeDB.fallback_font
+	for line: String in label.text.split("\n"):
+		label.pixel_size = minf(label.pixel_size, (width - 0.2) / maxf(1, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x))
 
 func _case(st: SurfaceTool, at: Vector3, width: float, tint: Color) -> void:
 	AiringCupboardProps.lump(st, at, Vector3(width, 0.85, 1.16), tint, 0.28)
@@ -63,6 +76,7 @@ func refresh() -> void:
 	ids.sort_custom(func(a: String, b: String) -> bool: return rows[a].opened > rows[b].opened if rows[a].opened != rows[b].opened else a < b)
 	names.text = "\n".join(ids.slice(0, 3).map(func(id: String) -> String: return CoopUI.player_name(id)))
 	names.visible = total >= 40
+	_fit(names, NAMES.x)
 	var now: int = StrayCases.STEPS.bsearch(total, false)
 	if now == stage and world == GameState.world_seed:
 		return
@@ -76,7 +90,10 @@ func refresh() -> void:
 	for i: int in stage:
 		_keepsake(st, BENCH + Vector3(i - 2, 1.07, 0), StrayCases.packed(world, i))
 	if names.visible:
-		UmbraCamp._panel(st, BENCH + Vector3(0, 0.49, 0.5), Vector2(4.14, 0.74), 0.14, INK)
+		for side: int in [-1, 1]:
+			var post := BENCH + Vector3(side * 2.3, 1, -0.42)
+			UmbraCamp._tube(st, post, post + Vector3.UP * 2.6, Vector2.ONE * 0.065, GOLD)
+		_board(st, names, BENCH + Vector3(0, 3.65, -0.3), NAMES)
 	things = UmbraCamp._finish(self, st, "Keepsakes")
 
 func _keepsake(st: SurfaceTool, p: Vector3, i: int) -> void:
@@ -107,7 +124,7 @@ func _keepsake(st: SurfaceTool, p: Vector3, i: int) -> void:
 # Check the whole scattered prop after the seeded draws, in trolley coordinates.
 static func clear(box: AABB) -> bool:
 	var place := Transform3D(Basis(Vector3.UP, PI / 4), StrayCases.AT)
-	return not AABB(Vector3(-6.65, -1, -0.9), Vector3(8.15, 5, 1.9)).intersects(place.inverse() * box)
+	return not AABB(Vector3(-6.65, -1, -0.9), Vector3(8.15, 6, 1.9)).intersects(place.inverse() * box)
 
 static func away(prop: Dictionary) -> bool:
 	var size := Vector3(ZoneScatter.RECIPES[prop.kind][1]) / ZoneScatter.PARTS

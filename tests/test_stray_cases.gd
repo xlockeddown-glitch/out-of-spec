@@ -217,7 +217,7 @@ func test_trolley_camera_clearance_and_shelf() -> String:
 	for pair: Array in [[0,0],[1,1],[4,1],[5,2],[11,2],[12,3],[23,3],[24,4],[39,4],[40,5]]:
 		GameState.stray_cases = {"total": pair[0], "players": {HOST: {"opened": pair[0]}}}
 		GameState.stray_cases_changed.emit()
-		if shelf.stage != pair[1] or shelf.names.visible != (pair[0] == 40):
+		if shelf.names.pixel_size > StrayShelf.LETTER + 0.0001 or shelf.stage != pair[1] or shelf.names.visible != (pair[0] == 40):
 			errors.append("Wrong stage.")
 	var triangles := 0
 	var surfaces := 0
@@ -246,7 +246,11 @@ func test_screen_controls_retry_and_departure() -> String:
 	var hub := (load(SceneSwitcher.DEIMOS_SCENE) as PackedScene).instantiate() as DeimosHub
 	hub.change_scene = func(_path: String) -> void: pass
 	tree.root.add_child(hub)
+	# A running clock would end the trip halfway through.
+	var ran := GameClock.is_processing()
+	GameClock.set_process(false)
 	var problem: String = await _screen(hub, tree)
+	GameClock.set_process(ran)
 	hub.free()
 	tree.root.content_scale_factor = scale
 	GameClock.elapsed_days = clock
@@ -301,6 +305,30 @@ func _screen(hub: DeimosHub, tree: SceneTree) -> String:
 		root.push_input(mouse, true)
 	if page.lock.count != 2:
 		return "Mouse press lost."
+	# A note typed over the lock keeps its own keys; the hub behind gets no other key.
+	var focus := root.gui_get_focus_owner()
+	key.physical_keycode = KEY_RIGHT
+	key.keycode = KEY_RIGHT
+	PlaytestNotes._closing = true
+	page._input(key)
+	PlaytestNotes._closing = false
+	if root.gui_get_focus_owner() != focus:
+		return "Typing a note moved a pin."
+	key.physical_keycode = KEY_Z
+	key.keycode = KEY_Z
+	key.pressed = false
+	root.push_input(key)
+	key.pressed = true
+	key.physical_keycode = KEY_F11
+	key.keycode = KEY_F11
+	page._input(key)
+	if root.is_input_handled():
+		return "The lock kept the note key."
+	key.physical_keycode = KEY_Z
+	key.keycode = KEY_Z
+	page._input(key)
+	if not root.is_input_handled():
+		return "A key went through the lock."
 	page.queue_free()
 	await tree.process_frame
 	hub.stray_click.activate()
@@ -345,12 +373,39 @@ func _screen(hub: DeimosHub, tree: SceneTree) -> String:
 	FarmCommands.guest = false
 	if not waiting or calls.size() != 2 or calls[0] != calls[1] or paid != 3 or not page.message.text.contains("clean"):
 		return "An unanswered case lost its retry."
+	# No answer is not a refusal, and a send that was saved after all says so.
+	page.queue_free()
+	await tree.process_frame
+	hub._open_case()
+	page = hub.get_node("StrayCase") as StrayCaseUI
+	FarmCommands.guest = true
+	var reply := {"ok": false}
+	FarmCommands.remote = func(_action: StringName, _args_sent: Array) -> Dictionary: return reply
+	for reason: String in [FarmCommands.WAITING_TEXT, FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
+		reply.reason = reason
+		if page.lock.count:
+			page.retry.pressed.emit()
+		else:
+			for pin: int in page.lock.order:
+				page.buttons[pin].pressed.emit()
+		if not page.retry.visible or page.finished:
+			return "Read no answer as a refusal."
+	var before := GameState.stray_cases
+	GameState.stray_cases = {"total": 1, "players": {HOST: {"opened": 1, "clean": 1, "day": page.day, "mask": 1 << page.which}}}
+	reply.reason = "That case is no longer waiting."
+	page.retry.pressed.emit()
+	GameState.stray_cases = before
+	FarmCommands.guest = false
+	if not page.finished or page.retry.visible or not page.message.text.contains("saved the first time"):
+		return "Called a saved case lost."
 	GameClock.elapsed_days += 1.0
 	page._process(0)
 	if not page.is_queued_for_deletion() or not hub._hint.text.contains("new day"):
 		return "Missing new day farewell."
 	await tree.process_frame
 	hub._open_case()
+	if not hub.has_node("StrayCase"):
+		return "No case the next day."
 	GameState.shuttle_trips.erase(HOST)
 	GameState.shuttle_trips_changed.emit()
 	await tree.process_frame
