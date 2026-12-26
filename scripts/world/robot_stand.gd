@@ -204,7 +204,7 @@ static func _badge() -> MeshInstance3D:
 
 ## The can wears it on its lid. The clerk keeps the other lapel for its name.
 static func _grade_badge(unit: Node3D, kind: String, grade: String) -> void:
-	var at := Vector3(0.13, 0.38, 0.425)
+	var at := Vector3(0.13, 0.38, 0.41)
 	var tilt: float = 1.28
 	if unit.has_node("Eyes"):
 		match kind:
@@ -212,9 +212,10 @@ static func _grade_badge(unit: Node3D, kind: String, grade: String) -> void:
 				at = Vector3(0.0, 0.752, 0.14)
 				tilt = 0.38
 			"spool":
-				at = Vector3(0.0, 0.614, 0.286)
+				at = Vector3(0.0, 0.614, 0.273)
 			"gauge":
-				at = Vector3(0.136, 0.60, 0.134)
+				at = Vector3(0.148, 0.577, 0.119)
 			"clerk":
-				at = Vector3(0.071, 0.48, 0.181)
+				at = Vector3(0.059, 0.48, 0.164)
+				tilt = 1.4
 	CuteLook.add_grade_badge(unit, grade, at, Vector3(tilt, 0, 0), 0.43)

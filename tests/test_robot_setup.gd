@@ -3,9 +3,16 @@ extends RefCounted
 const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Commands: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const Walkers: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
+const Spot: GDScript = preload("res://tests/test_robot_stand_spot.gd")
+const RobotPanel: GDScript = preload("res://tests/test_robots_ui.gd")
+const Jig: GDScript = preload("res://tests/test_jig_proposal.gd")
+const TextSize: GDScript = preload("res://tests/test_text_size.gd")
+const Page: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
+const Net: GDScript = preload("res://tests/test_star_coop.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const ID: String = "TR-1"
 const SETUP: StringName = &"setup_robot"
+const BUY: StringName = &"overhaul_robot"
 
 
 func _robot(state: String = "commissioning") -> Dictionary:
@@ -81,6 +88,10 @@ func test_only_assembled_at_the_bay() -> String:
 		if commands.execute(HOST, SETUP, [ID]).ok:
 			return "Wheel service and joint setup disagree on foot."
 		commands.walkers.out.clear()
+		farm.rover_routes[Farm.ROVER] = {"stops": ["bram_bay", "relay_dish"], "index": 0}
+		if commands.execute(HOST, SETUP, [ID]).ok:
+			return "Set up from autopilot."
+		farm.rover_routes.clear()
 		return "" if commands.execute(HOST, SETUP, [ID]).ok else "Release closed the offer.")
 
 
@@ -121,8 +132,11 @@ func test_day_zero_old_book_and_bad_values() -> String:
 		if problem != "" or farm.robot_grade(ID) != "Reference" or farm.robots[ID].graded_name != "Fern":
 			return "Lost a day zero grade. " + problem
 		var good: Dictionary = data.robots[ID]
+		data.robots[ID] = good.merged({"first_grade": MinigameScore.RARE, "overhaul": "pending"}, true)
+		if not "grade" in farm.farm_from_dict(data):
+			return "The top grade cannot have a pending overhaul."
 		for pair: Array in [["first_grade", "Gold"], ["first_grade", 1], ["first_grade", "Ungraded"], ["graded_by", ID],
-				["graded_by", ""], ["graded_by", "Manager"], ["graded_name", []], ["graded_name", "bad\nname"],
+				["graded_by", ""], ["graded_by", 42], ["graded_by", "Manager"], ["graded_name", "x".repeat(65)], ["graded_name", []], ["graded_name", "bad\nname"],
 				["graded_name", ""], ["overhaul", 1], ["overhaul", "again"], ["state", "assembling"],
 				["first_grade", null], ["graded_name", null], ["graded_by", null], ["overhaul", null]]:
 			var bad: Dictionary = good.duplicate()
@@ -134,13 +148,6 @@ func test_day_zero_old_book_and_bad_values() -> String:
 			if not "grade" in farm.farm_from_dict(data) or farm.robots[ID] != good:
 				return "Accepted or misreported %s." % [pair]
 		return "")
-
-
-const Spot: GDScript = preload("res://tests/test_robot_stand_spot.gd")
-const RobotPanel: GDScript = preload("res://tests/test_robots_ui.gd")
-const Jig: GDScript = preload("res://tests/test_jig_proposal.gd")
-const TextSize: GDScript = preload("res://tests/test_text_size.gd")
-const Page: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
 
 
 func test_card_after_release_interlock_and_proposal() -> String:
@@ -222,17 +229,22 @@ func test_torque_practice_watching_and_reveal() -> String:
 func test_load_and_removal_during_card_and_round() -> String:
 	var size: TextSize = TextSize.new()
 	return await size._on_a_farm(GameSettings.TEXT_SIZES.back(), func(holder: Node) -> String:
-		var ui: RobotsUI = RobotsUI.new()
-		holder.add_child(ui)
-		ui.play_setup = func(game: TorqueToSpec) -> Array:
-			RoverController.input_blocked = true
-			game.play(0.0, MinigameSettings.Mode.STANDARD, 7)
-			return [await game.finished, ""]
+		GameState.player_places[HOST] = [ZonePresence.FARM, 0]
+		_park(GameState, HOST)
+		GameState.robots[ID] = _robot()
+		GameState._sync_robot_sensors(GameState.robots)
+		var book: Dictionary = GameState.farm_to_dict()
+		var farm: Node = Spot.FarmScene.instantiate()
+		holder.add_child(farm)
+		var ui: RobotsUI = farm._robots_ui
 		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
 		RoverController.input_blocked = false
 		for load_book: bool in [false, true]:
 			for playing: bool in [false, true]:
 				GameState.robots[ID] = _robot()
+				GameState._sync_robot_sensors(GameState.robots)
+				CoopWalkers.out.clear()
+				farm._bram_bay.rover_inside = true
 				ui.open()
 				(ui._find_row(ID + " joints") as Button).pressed.emit()
 				var page: Page = ui._setup
@@ -241,16 +253,22 @@ func test_load_and_removal_during_card_and_round() -> String:
 					return "The warning does not fit."
 				if playing:
 					page.proceed.pressed.emit()
-					if not RoverController.input_blocked:
+					if not RoverController.input_blocked or not page.game.is_playing():
 						return "The round did not start."
 				if load_book:
-					GameState.farm_loaded.emit()
+					var why: String = GameState.farm_from_dict(book)
+					if why != "":
+						return "Could not load the previous farm. " + why
 				else:
 					GameState.robots.clear()
+					GameState._sync_robot_sensors(GameState.robots)
 					GameState.robots_changed.emit()
 				await size._frames()
 				if is_instance_valid(page) or RoverController.input_blocked or (load_book and ui.visible):
 					return "Stuck after closing the setup."
+		GameState.robots.clear()
+		GameState._sync_robot_sensors(GameState.robots)
+		farm.free()
 		return "")
 
 
@@ -258,6 +276,7 @@ func test_studs_and_clear_faces_on_every_body_after_refresh() -> String:
 	var spot: Spot = Spot.new()
 	return await spot._on_the_farm(func(farm: Node, stand: RobotStand) -> String:
 		GameState.credential_state.robot = "TR-4"
+		var loose: PackedStringArray = []
 		var grades: Array[String] = ["Ungraded", "Standard", "Good", "Fine", "Reference", MinigameScore.RARE]
 		for i: int in grades.size():
 			for id: String in GameState.robots:
@@ -271,7 +290,7 @@ func test_studs_and_clear_faces_on_every_body_after_refresh() -> String:
 				var badge: MeshInstance3D = unit.get_node_or_null("GradeBadge")
 				if i < 2:
 					if badge != null:
-						return "A plain grade got studs."
+						return "An ungraded or Standard robot got studs."
 					continue
 				if badge == null or badge.get_child_count() != i - 1 or badge.material_override.albedo_color != MinigameScore.grade_color(grades[i]):
 					return "Wrong studs or enamel on %s." % unit.name
@@ -282,6 +301,8 @@ func test_studs_and_clear_faces_on_every_body_after_refresh() -> String:
 						var front: String = spot._in_front_of(farm, pin.to_global(Vector3.UP * 0.02), badge)
 						if front != "":
 							return "%s hides a stud on %s." % [front, unit.name]
+				if i == grades.size() - 1 and not _pinned(unit, badge):
+					loose.append(unit.name)
 				if triangles > 300:
 					return "Badge too heavy."
 				for part: String in (["Eyes", "Led", "Badge"] if k == RobotArt.SIGNER else ["Eyes", "Led"]):
@@ -289,11 +310,19 @@ func test_studs_and_clear_faces_on_every_body_after_refresh() -> String:
 					var box: AABB = mesh.transform * mesh.get_aabb()
 					if box.intersects(badge.transform * badge.get_aabb()):
 						return "%s covers %s." % [unit.name, part]
-		return "")
+		return "" if loose.is_empty() else "The plate floats off " + ", ".join(loose))
 
 
-const BUY: StringName = &"overhaul_robot"
-const Net: GDScript = preload("res://tests/test_star_coop.gd")
+# The plate's middle must touch the robot, even on a curved panel.
+func _pinned(unit: Node3D, badge: MeshInstance3D) -> bool:
+	var half: Vector3 = badge.transform.basis.y * badge.get_aabb().size.y * 0.5
+	for part: String in ["Body", "Frame"]:
+		var mesh: MeshInstance3D = unit.get_node(part)
+		var back: Transform3D = mesh.transform.affine_inverse()
+		var faces: TriangleMesh = mesh.mesh.generate_triangle_mesh()
+		if not faces.intersect_segment(back * (badge.position + half), back * (badge.position - half)).is_empty():
+			return true
+	return false
 
 
 func test_overhaul_keeps_better_grade_and_signature() -> String:

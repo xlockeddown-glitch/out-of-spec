@@ -539,9 +539,16 @@ func test_unit_grade_legacy_and_day_zero() -> String:
 
 func test_joint_setup_lives_on_the_robot() -> String:
 	var gs: GameStateScript = _make_state()
-	var record: Dictionary = {"first_grade": "Fine", "graded_by": GameState.HOST_PLAYER_ID, "graded_name": "Fern", "overhaul": "pending"}
+	var record: Dictionary = {
+		"frame": "trellis", "name": "TR-1", "state": "commissioning", "done_day": 0, "ordered_by": GameState.HOST_PLAYER_ID,
+		"first_grade": "Fine", "graded_by": GameState.HOST_PLAYER_ID, "graded_name": "Fern", "overhaul": "pending",
+	}
 	gs.robots["TR-1"] = record.duplicate()
-	var saved: Dictionary = gs.farm_to_dict().robots["TR-1"]
+	gs._sync_robot_sensors(gs.robots)
+	var saved: Dictionary = gs.farm_to_dict()
 	gs.robots["TR-1"].overhaul = "used"
+	var problem: String = gs.farm_from_dict(saved)
+	if problem == "" and gs.robots["TR-1"] != record:
+		problem = "Lost or aliased a robot's paid setup."
 	gs.free()
-	return "" if saved == record else "Lost or aliased a robot's paid setup."
+	return problem
