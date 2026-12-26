@@ -37,11 +37,13 @@ const FLAT: Array[String] = ["Floor", "Slabs", "Bowl", "Trail", "Craters", "Pebb
 ## Past the edge, where nobody gets.
 const OUT_OF_REACH: Array[String] = ["Shelves", "FarMesa", "FarSpire"]
 
+static var _painted: Dictionary[String, Mesh] = {}
+
 # Keep the transforms too. A headless MultiMesh may discard its buffer.
 var copies: Dictionary[String, Array] = {}
 
 
-class Piece extends MoonKit:
+class Piece extends "res://scripts/world/footnotes_form.gd":
 	var frames: Array[Transform3D] = []
 	var shapes: Array[Shape3D] = []
 
@@ -137,8 +139,12 @@ static func build(town: HullabalooTown) -> void:
 
 
 ## One draw per set, with the same local frames for paint and collision.
-func _place(title: String, piece: Piece, places: Array[Transform3D]) -> void:
-	_set_down(title, piece.finish(), piece.shapes, piece.frames, places)
+func _place(title: String, piece: Piece, places: Array[Transform3D], draw := Callable()) -> void:
+	if not _painted.has(title):
+		if draw.is_valid():
+			draw.call()
+		_painted[title] = piece.finish()
+	_set_down(title, _painted[title], piece.shapes, piece.frames, places)
 
 
 func _set_down(title: String, mesh: Mesh, shapes: Array[Shape3D], frames: Array[Transform3D], places: Array[Transform3D]) -> void:
@@ -214,28 +220,20 @@ func _rim() -> void:
 func _landmarks(town: HullabalooTown) -> void:
 	var star := Piece.new(HullabalooTown.GROUND)
 	for roll: float in [-60, 60, 0]:
-		star.block(Vector3(0, 1.5, 0), Vector3(0.46, 3, 0.38), HullabalooTown.MUSTARD, roll)
-		star.box(Vector3(0, 1.5, 0.2), Vector3(0.28, 2.84, 0.06), HullabalooTown.CREAM, 0, 0, 0, Vector3(0, 0, roll))
-	star.can(Vector3(0, 1.5, 0.16), 0.36, 0.14, HullabalooTown.MAGENTA, 0.035, 16, 0, HullabalooTown.MUSTARD, 1, Vector3(90, 0, 0))
-	_place("Star", star, [HullabalooTown._stand(GATE)])
+		star.stop(Vector3(0, 1.5, 0), Vector3(0.46, 3, 0.38), Vector3(0, 0, roll))
+	_place("Star", star, [HullabalooTown._stand(GATE)], star.star)
 	# Face the narrow end into the sun. The top ends over the middle, so
 	# the last ray starts there instead of another 1.8 meters out.
 	var tower := Piece.new(HullabalooTown.GROUND)
-	tower.block(Vector3(0, 4.95, 0), Vector3(3.56, 9.9, 3.56), HullabalooTown.TEAL)
-	tower.block(Vector3(0.89, 10.95, 0), Vector3(1.78, 2.1, 3.56), HullabalooTown.CREAM)
-	for y: float in [0.3, 1, 6, 9.7]:
-		tower.box(Vector3(0, y, 0), Vector3(3.6, 0.26, 3.6), HullabalooTown.MUSTARD if y == 1 else HullabalooTown.CREAM)
-	tower.box(Vector3(0.9, 11.7, 0), Vector3(1.8, 0.24, 3.6), HullabalooTown.MAGENTA)
-	tower.box(Vector3(0, 8, 1.78), Vector3(3.54, 1.48, 0.04), HullabalooTown.MAGENTA)
+	tower.stop(Vector3(0, 4.95, 0), Vector3(3.56, 9.9, 3.56))
+	tower.stop(Vector3(0.89, 10.95, 0), Vector3(1.78, 2.1, 3.56))
 	var face := HullabalooTown._stand(TOWER, HullabalooHub.SUN_DEG.y - HullabalooTown.TURN_DEG - 90)
-	_place("Tower", tower, [face])
+	_place("Tower", tower, [face], tower.tower)
 	var words := town._words("1200 TALL*", face * Vector3(0, 8, 1.81), 51, HullabalooTown.CREAM, self)
 	words.basis = face.basis
 	var pole := Piece.new(HullabalooTown.GROUND)
-	pole.block(Vector3(0, 0.75, 0), Vector3(0.12, 1.5, 0.12), HullabalooTown.CREAM)
-	for i: int in 3:
-		pole.can(Vector3.UP * (0.5 * i), 0.092, 0.25, HullabalooTown.MAGENTA, 0.01, 8)
-	_place("Pole", pole, [HullabalooTown._stand(POLE)])
+	pole.stop(Vector3(0, 0.75, 0), Vector3(0.12, 1.5, 0.12))
+	_place("Pole", pole, [HullabalooTown._stand(POLE)], pole.pole)
 
 
 func _signs(town: HullabalooTown) -> void:
