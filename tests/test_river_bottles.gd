@@ -201,10 +201,15 @@ func test_camera_prompt_order_and_cost() -> String:
 func _on_bank(world: World, farm: Node) -> String:
 	var post: Node = farm._bottles
 	await world._stand(REEDS)
+	# The farm moves the walker and points the camera at it on a physics tick; wait for that, or the camera can still be on the rover.
+	var camera: IsoCamera = farm._world_camera
+	for _wait: int in 120:
+		if camera.target != null and Vector2(camera.target.global_position.x, camera.target.global_position.z).distance_to(REEDS) < 2.0:
+			break
+		await world._frames()
 	post.refresh()
 	if post.target() < 0 or farm.verb_target().get("verb") != "Fish" or not post.flag.visible:
 		return "Fishing and a scoop must both be offered."
-	var camera: IsoCamera = farm._world_camera
 	camera.global_position = camera._desired_position()
 	var base: Vector3 = post.rack.global_position + Vector3.UP
 	if not camera.is_position_in_frustum(base) or camera.unproject_position(base).distance_to(camera.unproject_position(base + Vector3.UP * 0.62)) < 5:

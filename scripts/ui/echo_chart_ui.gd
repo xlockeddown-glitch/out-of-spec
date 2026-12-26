@@ -112,7 +112,7 @@ func _gone() -> bool:
 	var who := chart.who
 	return not scene.echo_near() or scene.walker.global_position.distance_to(origin) > 0.5 or RoverController.input_blocked \
 		or not CoopWalkers.is_in_area(who, LavaCrawl.ID) or CoopWalkers.is_riding(who) or who in CoopBeds.in_bed \
-		or GameState.place_of(who) != LavaHub.ZONE or GameState.depth_of(who) != 0 or QuestsUI.other_panel_open(get_tree(), self)
+		or GameState.place_of(who) != LavaHub.ZONE or GameState.depth_of(GameState.local_player_id) != 0 or QuestsUI.other_panel_open(get_tree(), self)
 
 func _process(delta: float) -> void:
 	if chart.day != GameClock.get_day_index():
