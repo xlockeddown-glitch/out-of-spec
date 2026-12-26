@@ -148,3 +148,150 @@ func test_optional_and_bad_books() -> String:
 		if f.farm_from_dict(book) != "" or f.echo_total or not f.echo_charts.is_empty():
 			return "An old farm kept a chart."
 		return "")
+
+func test_chalk_and_camera() -> String:
+	var previous := WalkAreaScene.area_id
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var held := world._saved()
+	WalkAreaScene.area_id = LavaCrawl.ID
+	GameState.local_player_id = ME
+	FarmCommands.guest = false
+	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	world._tree().root.add_child(scene)
+	var errors: Array[String] = []
+	var wall := scene._root.get_node("EchoWall") as EchoWall
+	GameState.echo_charts = {ME: {"total": 21}, "player_2": {"total": 4}, "player_3": {"total": 1}, "player_4": {"total": 5}}
+	var last: int = 0
+	for n: int in [1, 5, 12, 24, 40]:
+		for total: int in [n - 1, n]:
+			GameState.echo_total = total
+			GameState.echo_changed.emit()
+			var triangles: int = wall.mesh.get_faces().size() / 3
+			if triangles > 3480 or wall.mesh.get_surface_count() > 2 or wall.names.visible != (total == 40):
+				errors.append("Wall over budget or names too soon.")
+			if (total == n and triangles <= last) or (total != n and n > 1 and triangles != last):
+				errors.append("Wrong chalk at %d." % total)
+			last = triangles
+	print("Echo wall %d triangles, %d surfaces before signs." % [last, wall.mesh.get_surface_count()])
+	if wall.names.text != "MOST CHARTED\n%s\n%s\n%s" % [CoopUI.player_name(ME), CoopUI.player_name("player_4"), CoopUI.player_name("player_2")]:
+		errors.append("Wrong names.")
+	scene.walker.position = EchoHoles.site()
+	scene.camera.follow_smoothing = 0
+	scene.camera._process(0)
+	await scene.get_tree().physics_frame
+	var click: Clickable = scene._interactions.shout[1]
+	var point := scene.camera.unproject_position(click.global_position)
+	var start := scene.camera.project_ray_origin(point)
+	var ray := PhysicsRayQueryParameters3D.create(start, start + scene.camera.project_ray_normal(point) * 80, 9)
+	ray.collide_with_areas = true
+	if scene.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != click or "Shout into the hole" not in scene.nearest_target().get("hint", ""):
+		errors.append("Missed the funnel.")
+	scene.free()
+	WalkAreaScene.area_id = previous
+	world._put_back(held)
+	return " ".join(errors)
+
+func test_silent_shout_and_pending_chart() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var held := world._saved()
+	var remote := FarmCommands.remote
+	var previous := WalkAreaScene.area_id
+	var volume := GameSettings.sound_volume()
+	var reduced := GameSettings.reduced_effects()
+	var places := GameState.player_places.duplicate(true)
+	var errors: Array[String] = []
+	GameSettings.set_sound_volume(0)
+	GameSettings.set_reduced_effects(true)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 5.99)
+	var time := GameClock.elapsed_days
+	WalkAreaScene.area_id = LavaCrawl.ID
+	GameState.local_player_id = ME
+	GameState.echo_charts = {}
+	GameState.echo_total = 0
+	FarmCommands.guest = false
+	EchoChartUI.forget()
+	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	world._tree().root.add_child(scene)
+	var lost: Array = ["Too far.", ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]
+	var sent: Array[Array] = []
+	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+		sent.append(args)
+		return lost.pop_front()
+	for stop: String in ["away", "retry", "fall", "leave", "menu", "rescue", "pending", "day"]:
+		GameState.player_places[ME] = [LavaHub.ZONE, 0]
+		scene.walker.position = EchoHoles.site()
+		CoopWalkers.area_moved(LavaCrawl.ID, EchoHoles.site(), 0.0, 0.0)
+		Input.action_press(&"ui_right")
+		scene.use_nearest()
+		var page := scene.get_node("UI/EchoChart") as EchoChartUI
+		Input.action_release(&"ui_right")
+		var chart := page.chart
+		var menu := Control.new()
+		match stop:
+			"away":
+				var stick := InputEventJoypadMotion.new()
+				stick.axis = JOY_AXIS_LEFT_X
+				for value: float in [0.9, 0, -0.9, -0.9]:
+					stick.axis_value = value
+					page._input(stick)
+				if page.cursor != 3:
+					errors.append("A held stick moved twice.")
+				var click := InputEventMouseButton.new()
+				click.position = page.size / 2 + (page._box(4).get_center() - page.HALF) * page._zoom()
+				click.pressed = true
+				click.button_index = MOUSE_BUTTON_LEFT
+				page._input(click)
+				for i: int in 8:
+					page._process(page.STEP)
+					var n: int = chart.hole.strip.filter(func(p: Vector2i) -> bool: return p.x <= i + 1).size()
+					if page.landed != n or (n > 0 and page.voice.volume_db != (-12 if chart.hole.strip[n - 1].y else -22)):
+						errors.append("Wrong ring time or volume.")
+				page.voice.stop()
+				page._process(1)
+				FarmCommands.guest = true
+				page.pick(chart.hole.right ^ 1)
+				if page.crossed.size() != 1 or not sent.is_empty() or GameState.echo_total:
+					errors.append("Wrong pick cost something.")
+				page.pick(chart.hole.right)
+				if "wasn't saved" not in chart.note or chart.retry:
+					errors.append("Missing refusal.")
+				page.pick(chart.hole.right)
+				scene.walker.position.x += 1
+			"retry":
+				page.pick(4)
+				page.pick(4)
+				if not chart.retry or sent.size() != 4 or sent.count(sent[0]) != 4:
+					errors.append("Discarded the finished chart.")
+				FarmCommands.guest = false
+				var xp := GameState.skill_xp("spelunking")
+				GameState.chart_echo(chart.day, 0, chart.hole.right)
+				page._input(world._press(KEY_ENTER))
+				if not chart.saved or chart.retry or GameState.skill_xp("spelunking") != xp + 1:
+					errors.append("Lost answer paid twice or looked like failure.")
+				page.pick(4)
+				scene._leaving = true
+			"fall": scene.walker.position = scene.area.cell_to_world(scene.area.spawn_cell)
+			"leave": CoopWalkers.leave_area(ME)
+			"menu":
+				scene.add_child(menu)
+				menu.add_to_group(QuestsUI.MODAL_GROUP)
+			"rescue": GameState.player_places[ME] = [ZonePresence.FARM, 0]
+			"pending", "day":
+				chart.busy = stop == "pending"
+				GameClock.elapsed_days = ceilf(time)
+		page._process(0)
+		if not page.is_queued_for_deletion() or (stop == "pending" and "may have saved" not in scene._hint.text):
+			errors.append("Missed " + stop)
+		page.free()
+		menu.free()
+		scene._leaving = false
+		GameClock.elapsed_days = time
+	scene.free()
+	FarmCommands.remote = remote
+	EchoChartUI.forget()
+	GameSettings.set_sound_volume(volume)
+	GameSettings.set_reduced_effects(reduced)
+	WalkAreaScene.area_id = previous
+	world._put_back(held)
+	GameState.player_places = places
+	return " ".join(errors)

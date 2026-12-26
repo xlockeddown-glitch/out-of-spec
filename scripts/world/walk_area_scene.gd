@@ -718,6 +718,8 @@ func nearest_target() -> Dictionary:
 		if id != "" and _dist(DailyDials.SPOTS[id]) <= REACH_M and DailyDials.is_open(GameState, id):
 			return {"call": DailyDialUI.open_for.bind(self, id), "hint": "[%s] %s" % [Controls.prompt(&"interact"), DailyDials.row(id).prompt]}
 		var meeting: Dictionary = cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
+		if nearby_pool == "" and meeting.is_empty() and echo_near() and not RoverController.input_blocked and not PlaytestNotes.is_typing():
+			return {"call": _shout, "hint": "[%s] Shout into the hole" % Controls.prompt(&"interact")}
 		if nearby_pool == "" or not meeting.is_empty():
 			return meeting
 		best = nearby_pool
@@ -729,6 +731,15 @@ func nearest_target() -> Dictionary:
 	if hint == "":
 		hint = "[%s] use" % Controls.prompt(&"interact")
 	return {"call": interaction[0], "hint": hint}
+
+
+func echo_near() -> bool:
+	return area.id == LavaCrawl.ID and not _leaving and walker != null and EchoHoles.near(walker.global_position)
+
+
+func _shout() -> void:
+	if echo_near() and not RoverController.input_blocked and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()):
+		get_node("UI").add_child(EchoChartUI.new(self))
 
 
 ## Slice 326: E at a pool opens the fishing panel (the level gate answers in it).
@@ -1521,6 +1532,11 @@ func _is_fan(door_id: String) -> bool:
 
 
 func _build_props() -> void:
+	if area.id == LavaCrawl.ID:
+		_root.add_child(EchoWall.new())
+		var shout := _click(EchoHoles.site(), "Shout into the hole", _shout, "shout", true)
+		shout.position.z -= 0.85
+		(shout.get_child(0).shape as BoxShape3D).size.z = 0.6
 	for piece: Dictionary in area.pieces:
 		if not piece.has("label"):
 			continue
