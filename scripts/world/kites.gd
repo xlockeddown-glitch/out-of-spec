@@ -34,7 +34,7 @@ static func current(world_seed: int) -> int:
 
 
 func gust(ahead: float = 0.0) -> int:
-	var t: float = age + ahead
+	var t: float = snappedf(age + ahead, 0.00001)
 	if t < LEAD or t >= CLIMB:
 		return 0
 	return 1 if floori((t - LEAD) / (5.0 - wind)) % 2 == 0 else -1
