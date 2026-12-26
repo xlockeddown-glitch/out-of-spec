@@ -213,6 +213,26 @@ func test_rail_line_camera_and_sewing() -> String:
 				bad.append("Line at %d." % total)
 		if hub.rail.leaders.visible != (total == 40):
 			bad.append("Sign at %d." % total)
+	var loads: Dictionary = GameState.player_loadouts.duplicate(true)
+	for j: int in 4:
+		var id: String = "player_%d" % (j + 2)
+		GameState.suit_rows[id] = {"count": j + 1}
+		GameState.player_loadouts[id] = {"name": "[%d%s" % [j, "W".repeat(15)]}
+	hub.rail.refresh()
+	var names: PackedStringArray = hub.rail.leaders.text.split("\n")
+	if names.size() != 4 or names[1] != "3" + "W".repeat(15) or not names[3].begins_with("1"):
+		bad.append("Long names, cleaning or rank.")
+	GameState.player_loadouts = loads
+	GameState.suit_rows.clear()
+	GameState.suits_mended = 0
+	await tree.physics_frame
+	await tree.physics_frame
+	var pixel := hub.camera.unproject_position(hub.patch_click.global_position)
+	var origin := hub.camera.project_ray_origin(pixel)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + hub.camera.project_ray_normal(pixel) * 80, 8)
+	query.collide_with_areas = true
+	if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") != hub.patch_click:
+		bad.append("Camera ray missed rail.")
 	tree.root.content_scale_factor = GameSettings.TEXT_SIZES.max()
 	hub.patch_click.activate()
 	var ui := hub.sewing
@@ -220,6 +240,8 @@ func test_rail_line_camera_and_sewing() -> String:
 	ui.size = Vector2(1280, 720) / tree.root.content_scale_factor
 	if not ui.visible or ui.caption() == "Sew it on" or ui.SIZE * ui._zoom() != ui.SIZE:
 		bad.append("Small window or early button.")
+	await tree.process_frame
+	await tree.process_frame
 	_inputs(hub, bad)
 	_replies(hub, bad)
 	hub.free()
@@ -241,6 +263,13 @@ func _inputs(hub: MoonHub, bad: PackedStringArray) -> void:
 	PlaytestNotes._closing = false
 	if ui.turn != 0:
 		bad.append("Typed into suit.")
+	ui._held[KEY_R] = true
+	ui._input(key)
+	if ui.turn:
+		bad.append("Held key.")
+	key.pressed = false
+	ui._input(key)
+	key.pressed = true
 	ui._input(key)
 	var motion := InputEventJoypadMotion.new()
 	motion.axis = JOY_AXIS_LEFT_X
