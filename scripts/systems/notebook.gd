@@ -91,7 +91,8 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 		COLONY:
 			var music: Dictionary = farm.chimes.get("players", {}).get(player, {})
 			var played: int = music.get("count", 0)
-			var tally_line := "%s tunes, %d of 15 titles, %s days with all three." % [SP811.integer(played), mini(15, played), SP811.integer(music.get("sets", 0))]
+			var sets: int = music.get("sets", 0)
+			var tally_line := "%s %s, %d of 15 titles, %s %s with all three." % [SP811.integer(played), "tune" if played == 1 else "tunes", mini(15, played), SP811.integer(sets), "day" if sets == 1 else "days"]
 			var climbs: Dictionary = farm.slab_climbs.get(player, {})
 			var line := _row("practice_slab", not climbs.is_empty(), "Practice slab",
 				"%s, %s smooth" % [PracticeSlab.count(climbs.get("total", 0), "route"), SP811.integer(climbs.get("smooth", 0))],
@@ -102,7 +103,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
 				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _section("ON FOOT", YOURS, [line]), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
-				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, tally_line)]),
+				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
 				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day.")])]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]

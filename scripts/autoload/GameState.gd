@@ -19069,7 +19069,6 @@ func open_stray_case(day: int, which: int, presses: String, claim: String, playe
 		"day": day, "mask": mask | (1 << which)}
 	stray_cases = {"total": total + 1, "players": players}
 	_award_xp("stray_" + claim, who)
-	chimes_changed.emit()
 	stray_cases_changed.emit()
 	return {"ok": true, "grade": claim, "inside": inside}
 

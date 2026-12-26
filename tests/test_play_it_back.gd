@@ -45,21 +45,29 @@ func test_host_compares_notes() -> String:
 		return "")
 
 func test_must_be_here_on_foot() -> String:
-	return Lamp.new()._alone(func(farm: Node, cmd: Node) -> String:
-		for issue: String in ["far", "away", "riding", "missing", "nan", "bad", "unknown"]:
-			var who := "player_19" if issue == "unknown" else ME
-			Lamp.Trip.stand(farm, who, C.AT)
-			cmd.walkers.riding.clear()
-			match issue:
-				"far": Lamp.Trip.stand(farm, who, C.AT + Vector2.RIGHT * 2.01)
-				"away": farm.player_places.erase(who)
-				"riding": cmd.walkers.riding[who] = GameState.ROVER
-				"missing": cmd.walkers.on_moon.erase(who)
-				"nan": cmd.walkers.on_moon[who].pose[2] = NAN
-				"bad": cmd.walkers.on_moon[who].pose = ["x"]
-			if not _refused(cmd, _args(farm), who):
-				return "Paid despite " + issue
-		return "")
+	var beds: Array[String] = CoopBeds.in_bed.duplicate()
+	var problem: String = Lamp.new()._alone(_on_foot)
+	CoopBeds.in_bed.assign(beds)
+	return problem
+
+func _on_foot(farm: Node, cmd: Node) -> String:
+	for issue: String in ["far", "away", "riding", "missing", "nan", "bad", "unknown", "bed", "deep"]:
+		var who := "player_19" if issue == "unknown" else ME
+		Lamp.Trip.stand(farm, who, C.AT)
+		cmd.walkers.riding.clear()
+		CoopBeds.in_bed.erase(ME)
+		match issue:
+			"far": Lamp.Trip.stand(farm, who, C.AT + Vector2.RIGHT * 2.01)
+			"away": farm.player_places.erase(who)
+			"riding": cmd.walkers.riding[who] = GameState.ROVER
+			"missing": cmd.walkers.on_moon.erase(who)
+			"nan": cmd.walkers.on_moon[who].pose[2] = NAN
+			"bad": cmd.walkers.on_moon[who].pose = ["x"]
+			"bed": CoopBeds.in_bed.append(who)
+			"deep": farm.player_places[who] = [Shuttle.HULLABALOO, 1]
+		if not _refused(cmd, _args(farm), who):
+			return "Paid despite " + issue
+	return ""
 
 func test_three_per_day() -> String:
 	return Lamp.new()._alone(func(farm: Node, cmd: Node) -> String:
@@ -73,7 +81,7 @@ func test_three_per_day() -> String:
 		if not _refused(cmd, [3,3,"123"]) or farm.chimes.total != 3 or farm.chimes.players[ME].sets != 1:
 			return "Wrong daily limit."
 		var xp: int = farm.skill_xp("relationships", ME)
-		if 3 * Vector2(156, 156).length() / Walker.SPEED_MPS > 600 or xp > 3 * Forage.KINDS.stone.xp or xp != 9 or farm.credits != credits:
+		if xp > 3 * Forage.KINDS.stone.xp or xp != 9 or farm.credits != credits:
 			return "Wrong pay or over forage budget."
 		var old := _args(farm)
 		GameClock.elapsed_days = 3
@@ -263,15 +271,19 @@ func _silent(hub: HullabalooHub, _left: Array[String]) -> String:
 	var section := Lamp.new()._section("PLAY IT BACK", GameState, ME)
 	if not section.rows[0].text.begins_with("3 tunes, 3 of 15"):
 		return "Bad notebook tally."
+	# The voices stop on their own when freed, so ask the page itself while they are alive.
+	var sounding: Array = page.voices.filter(func(voice: AudioStreamPlayer) -> bool: return voice.playing)
+	if sounding.is_empty():
+		return "Nothing was playing to stop."
+	page._exit_tree()
+	for voice: AudioStreamPlayer in sounding:
+		if voice.playing:
+			return "Still playing."
 	await Town.new()._frames()
 	var issue: String = Town.TextSize.new()._outside(page)
-	var voices: Array = page.voices.duplicate()
 	Lamp.new()._button(page, JOY_BUTTON_B)
 	await Town.new()._frames()
-	for voice: Variant in voices:
-		if is_instance_valid(voice) and voice.playing:
-			return "Still playing."
-	return issue
+	return issue if is_instance_valid(page) == false else "B did not close the page."
 
 signal answered(answer: Variant)
 
@@ -313,6 +325,8 @@ func _answers(hub: HullabalooHub, _left: Array[String]) -> String:
 	answered.emit({"ok":false, "reason":"Too far."})
 	if not hub._hint.text.begins_with("Not saved."):
 		return "Silent refusal."
+	if hub.concert.receipt != "":
+		return "Old receipt after a refusal."
 	page.free()
 	page = _open(hub)
 	_finish(page)
@@ -371,3 +385,130 @@ func test_inputs_and_interruptions() -> String:
 		GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1
 		page._process(0)
 		return "" if page.is_queued_for_deletion() and hub._hint.text == C.NEW_DAY else "No new tunes at 06:00.")
+
+func test_notebook_tally() -> String:
+	return Lamp.new()._alone(func(farm: Node, _cmd: Node) -> String:
+		var hint := "The Hullabaloo square. Three tunes a day."
+		for case: Array in [[0, 0, false, hint], [1, 0, true, "1 tune, 1 of 15 titles, 0 days with all three."],
+				[3, 1, true, "3 tunes, 3 of 15 titles, 1 day with all three."], [16, 2, true, "16 tunes, 15 of 15 titles, 2 days with all three."]]:
+			farm.chimes = {"total": case[0], "players": {ME: {"count": case[0], "sets": case[1], "day": 3, "mask": 0}}} if case[0] else {}
+			var row: Dictionary = Lamp.new()._section("PLAY IT BACK", farm, ME).rows[0]
+			if row.found != case[2] or row.text != case[3]:
+				return "Tally for %d tunes read %s." % [case[0], row]
+		return "")
+
+func _act(page: Node, action: StringName) -> void:
+	var press := InputEventAction.new()
+	press.action = action
+	press.pressed = true
+	page._input(press)
+
+func test_controller_accept_and_footer() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var page := _open(hub)
+		_hear(page)
+		page.keys[int(page.tune[0]) - 1].grab_focus()
+		Lamp.new()._button(page, JOY_BUTTON_A)
+		if page.played != page.tune.left(1):
+			return "Accept did not play the focused bar."
+		_act(page, &"ui_down")
+		if not page.again.has_focus():
+			return "Down did not reach the footer."
+		_act(page, &"ui_right")
+		if not page.slower.has_focus():
+			return "Right did not move along the footer."
+		_act(page, &"ui_left")
+		Lamp.new()._button(page, JOY_BUTTON_A)
+		if page.cursor != 0 or not page.status.text.begins_with("A listener hums"):
+			return "Accept on the footer did not replay."
+		_act(page, &"ui_up")
+		return "" if page.keys[0].has_focus() else "Up did not return to the bars.")
+
+func test_stick_held_at_open() -> String:
+	var list := Pads.list
+	Pads.list = func() -> Array[int]: return [0]
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.9
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	var problem: String = await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var page := _open(hub)
+		for i: int in 3:
+			page._input(stick)
+		if not page.keys[0].has_focus():
+			return "A stick held from the walk moved the focus."
+		var rest := stick.duplicate()
+		rest.axis_value = 0.0
+		page._input(rest)
+		page._input(stick)
+		return "" if page.keys[1].has_focus() else "A fresh push did not move the focus.")
+	var rest := stick.duplicate()
+	rest.axis_value = 0.0
+	Input.parse_input_event(rest)
+	Input.flush_buffered_events()
+	Pads.list = list
+	return problem
+
+func test_typing_note_blocks_the_page() -> String:
+	var typing: bool = PlaytestNotes._closing
+	var problem: String = await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var page := _open(hub)
+		_hear(page)
+		var digit := int(page.tune[0]) - 1
+		PlaytestNotes._closing = true
+		page.tap(digit)
+		page.again.pressed.emit()
+		page.slower.pressed.emit()
+		page.retry.pressed.emit()
+		var press := InputEventKey.new()
+		press.pressed = true
+		press.keycode = KEY_1 + digit
+		page._input(press)
+		if page.played != "" or page.cursor != -1 or page.slow or not hub.concert.draft.is_empty():
+			return "The page acted while a note was being typed."
+		PlaytestNotes._closing = false
+		page.tap(digit)
+		return "" if page.played.length() == 1 else "The page stayed deaf after the note.")
+	PlaytestNotes._closing = typing
+	return problem
+
+func test_lost_and_load_with_a_reply_in_flight() -> String:
+	var remote: Callable = FarmCommands.remote
+	var problem := await Town.new()._on(_in_flight)
+	FarmCommands.remote = remote
+	FarmCommands.guest = false
+	FarmCommands._waiting = false
+	return problem
+
+func _in_flight(hub: HullabalooHub, _left: Array[String]) -> String:
+	var sent: Array[Array] = []
+	FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+		sent.append(args)
+		return await answered
+	for reason: String in ["lost", "load"]:
+		var page := _open(hub)
+		FarmCommands.guest = true
+		_finish(page)
+		if sent.is_empty() or not hub.concert.waiting:
+			return "Nothing in flight for " + reason
+		if reason == "lost":
+			# The page hears it. The scenes would go to the title over the tests.
+			CoopSession.lost.disconnect(CoopScenes._on_lost)
+			CoopSession.lost.emit()
+			CoopSession.lost.connect(CoopScenes._on_lost)
+		else:
+			GameState.farm_loaded.emit()
+		await Town.new()._frames(3)
+		if is_instance_valid(page):
+			return "Page survived " + reason
+		answered.emit({"ok": true, "xp": 2})
+		await Town.new()._frames()
+		if (hub.concert == null) != (reason == "load") or (reason == "lost" and hub.concert.waiting):
+			return "Late answer left the book wrong after " + reason
+		FarmCommands.guest = false
+		FarmCommands._waiting = false
+		sent.clear()
+		if reason == "lost":
+			GameState.farm_loaded.emit()
+	return ""

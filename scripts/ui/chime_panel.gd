@@ -44,6 +44,7 @@ class Concert extends RefCounted:
 		else:
 			draft = ""
 			unsure = false
+			receipt = ""
 			result = "Not saved. " + reason
 			hub._toast(result)
 		changed.emit()
