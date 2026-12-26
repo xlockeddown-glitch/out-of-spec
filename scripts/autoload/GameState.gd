@@ -21,6 +21,7 @@ signal vent_spider_changed  # the vent spider hides for today, or her resin wrap
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
+signal star_pictures_changed
 signal forage_changed
 signal skipping_changed
 signal meetings_changed
@@ -572,6 +573,10 @@ var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
 ## host-run, synced via moon_finds_changed.
 var moon_finds_taken: Dictionary = {}
+## Personal discoveries and nightly credit survive a reconnect. Chalk belongs to the farm.
+var star_finds: Dictionary = {}
+var star_night: Dictionary = {}
+var star_board: Array[String] = []
 ## Shared by the whole farm. Older books start with a full day.
 var kite_books: Dictionary = {}
 var kite_best: Dictionary = {}
@@ -1939,7 +1944,7 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["kite_books", "kite_best", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = ["star_finds", "star_night", "star_board", "kite_books", "kite_best", "traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
@@ -2028,6 +2033,8 @@ func saved_to_dict(fields: Array) -> Dictionary:
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["skip_day"] = Skipping.today(self).duplicate(true)
+	if "star_night" in out and star_night.get("day") != GameClock.get_day_index():
+		out.star_night = {}
 	out["forage_taken"] = Forage.prune(forage_taken, GameClock.get_day_index())
 	out["animals_met"] = meetings_today().duplicate(true)
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -2462,6 +2469,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid skip_day or skip_records."
 	if not Kites.valid(data.get("kite_books", {}), data.get("kite_best", {})):
 		return "Bad kite book."
+	if StarPictures.problem(data) != "":
+		return StarPictures.BAD
 	var forage_problem: String = Forage.taken_problem(data.get("forage_taken", {}))
 	if forage_problem != "":
 		return forage_problem
@@ -2992,6 +3001,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
+	star_pictures_changed.emit()
 	forage_changed.emit()
 	meetings_changed.emit()
 	dose_changed.emit()
@@ -3201,6 +3211,13 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			set(field, (value as Dictionary).duplicate(true))
 		else:
 			set(field, value)
+	if not part:
+		star_board.assign(StarPictures.current(star_board))
+		if star_night.get("day") != GameClock.get_day_index():
+			star_night = {}
+		for records: Dictionary in [star_finds, star_night.get("done", {})]:
+			for player: String in records:
+				records[player] = StarPictures.current(records[player])
 	for piece_id: String in House.homeless(data.get("house_state")):
 		decor_found[piece_id] = decor_stock(piece_id) + 1
 	# Older ruins and crawlspaces awarded these pieces as walk collectibles.
@@ -5370,6 +5387,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 		if not player_id in players:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
+			star_finds.erase(player_id)
+			star_night.get("done", {}).erase(player_id)
 			dial_days.erase(player_id)
 			skip_records.get("best", {}).erase(player_id)
 			Skipping.drop_pocketed(self, player_id)
@@ -19559,6 +19578,10 @@ func breakfast_read(stage: String, player_id: String = "") -> Dictionary:
 
 func breakfast_answer(short_s: float, gain_s: float, player_id: String = "") -> Dictionary:
 	return BreakfastCase.answer(self, short_s, gain_s, _player(player_id))
+
+
+func star_picture(picture_id: String, player_id: String = "") -> String:
+	return StarPictures.report(self, _player(player_id), picture_id)
 
 
 # --- Captain Quill's star scope (slice 453) -------------------------------------

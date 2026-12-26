@@ -130,6 +130,12 @@ static var _plazas: Array[Vector3] = []
 static var _occupied: Dictionary[Vector2i, Array] = {}
 static var _beds: Array[Vector3] = []
 static var _centres: Array[Vector2] = []
+static var _bench: Vector2 = Vector2.INF
+static var _bench_radius: float = 1.0
+## The replacement star camp is searched for once per layout, found or not.
+static var _rescue: Array[Dictionary] = []
+static var _laid := false
+static var rescue_runs: int = 0
 static var _themes: Array[String] = []
 
 ## How much of the ground's own light a plant bed keeps [PLACEHOLDER].
@@ -141,6 +147,9 @@ const MOSS_DARK := Color(0.68, 0.80, 0.66)
 
 ## Drop the seed-dependent layout. Road geometry and natural slopes are fixed.
 static func reset() -> void:
+	_bench = Vector2.INF
+	_rescue = []
+	_laid = false
 	_ready_grid = false
 	_pieces = []
 	_beds.clear()
@@ -347,7 +356,7 @@ static func _fits(piece: Dictionary, sites_only := false) -> bool:
 
 
 ## Try the intended location first, then widen the search in small steps.
-static func _site(i: int) -> void:
+static func _site(i: int, rescue: bool = false) -> Array[Dictionary]:
 	var key: String = SITES[i][1]
 	var place := StringName("%s_%02d" % [key, i])
 	var recipe: Array = RECIPES[key].duplicate(true)
@@ -368,10 +377,13 @@ static func _site(i: int) -> void:
 			"survey": recipe[3][0] = "grass_b" if _themes.count(key) == 1 else "flower_b"
 			# One parasol each for the cafes and the picnics. Trees shade the rest.
 			"cafe": recipe[4] = ["pot_tree", 0.2, -1.4]
-	if _themes.count(key) >= (1 if key in ONCE else 3):
-		return
+	if not rescue and _themes.count(key) >= (1 if key in ONCE else 3):
+		return []
 	var tries := 1200 if SITES[i].size() > 2 else 300
 	var reach: float = SITES[i][2] if SITES[i].size() > 2 else 23.4
+	if rescue:
+		tries = 40000
+		reach = 110.0
 	for j: int in tries:
 		var distance := reach * j / tries
 		if key in ["cafe", "lab", "workshop"]:
@@ -386,7 +398,7 @@ static func _site(i: int) -> void:
 			var size: float = part[4] if part.size() > 4 else 1.0
 			var shrink := 1.0 if j < 65 or tries > 300 else 0.84
 			var piece := _piece(part[0], at + (pos * shrink).snapped(Vector2.ONE / 1024), yaw, size * shrink, place)
-			if not _fits(piece) or not _seats_well(piece):
+			if not _fits(piece) or not _seats_well(piece) or (rescue and not _visible_site(piece)):
 				break
 			group.append(piece)
 		if group.size() != recipe.size():
@@ -397,11 +409,14 @@ static func _site(i: int) -> void:
 				break
 		if group.is_empty():
 			continue
+		if rescue:
+			return group
 		_centres.append(at)
 		_themes.append(key)
 		for piece: Dictionary in group:
 			_add(piece)
-		return
+		return group
+	return []
 
 
 ## Central differences for seating props.
@@ -548,8 +563,64 @@ static func _drift(source: Vector2, i: int, distance: float, tries: int, large: 
 
 ## Cache only the last seed, like the underlying scatter tables.
 static func layout(world_seed: int) -> Array[Dictionary]:
-	return rolled_layout(world_seed).filter(func(piece: Dictionary) -> bool:
-		return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius))
+	var visible: Array[Dictionary] = rolled_layout(world_seed).filter(_visible_site)
+	for piece: Dictionary in visible:
+		if piece.kind == &"cute_fill_bench_telescope" and String(piece.place).begins_with("stars_"):
+			_set_bench(piece)
+			return visible
+	# Search again only after every other prop has settled, and only once per layout,
+	# even when nothing is found. Keep the original roll for forage.
+	if not _laid:
+		rescue_runs += 1
+		for i: int in SITES.size():
+			if SITES[i][1] == "stars":
+				_rescue = _site(i, true)
+				break
+	if not _rescue.is_empty():
+		_set_bench(_rescue[0])
+		visible.append_array(_rescue)
+	_laid = true
+	return visible
+
+
+static func _set_bench(piece: Dictionary) -> void:
+	_bench = piece.at
+	_bench_radius = piece.radius
+	_laid = true
+
+
+static func _visible_site(piece: Dictionary) -> bool:
+	return not CupboardCrack.covers(piece.at, piece.radius) and not SnowBank.covers(piece.at, piece.radius)
+
+
+static func telescope(world_seed: int) -> Vector2:
+	if world_seed != _seed or not _laid:
+		layout(world_seed)
+	return _bench
+
+
+## The telescope as it stands now: gone when a hole, a stone or a build covers it, as it is drawn.
+static func usable_telescope(world_seed: int, state: Node = GameState) -> Vector2:
+	var at: Vector2 = telescope(world_seed)
+	return Vector2.INF if at.is_finite() and covered(at, _bench_radius, state) else at
+
+
+## Whether the player's own digging or building hides a prop that stands here.
+static func covered(at: Vector2, radius: float, state: Node = GameState) -> bool:
+	var cells: Array[Vector2i] = _cells(at, radius)
+	for edits: Dictionary in [state.dug, state.stone_pieces]:
+		for cell: Vector2i in cells:
+			if edits.has(cell):
+				return true
+	for cell: Vector2i in PingCase.pod_cells(PingCase.of(state.second_state)) + NanaCase.kept_cells(NanaCase.of(state.second_state)):
+		if cell in cells:
+			return true
+	for origin: Vector2i in state.structures:
+		var rec: Dictionary = state.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))):
+			if cell in cells:
+				return true
+	return false
 
 
 ## Everything the seed rolls, also what the cupboard's rock now stands on, so nothing else moves.

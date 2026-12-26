@@ -91,7 +91,8 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 		COLONY:
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
-				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player))]
+				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
+				_section("STAR PICTURES", YOURS, _stars(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -274,6 +275,26 @@ static func _farm_has_pet(farm: Node, id: String) -> bool:
 		if farm.owned_pets(str(player)).has(id):
 			return true
 	return false
+
+
+static func _stars(farm: Node, player: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var next: Dictionary = {}
+	# Between dawn and the 06:00 turn the day index still names the night that has just ended.
+	var first: int = GameClock.get_day_index()
+	if GameClock.get_hour() >= StarCase.dawn_hour() and GameClock.get_hour() < GameClock.DAY_START_HOUR:
+		first += 1
+	var count: int = StarPictures.pictures().size()
+	for day: int in range(first, first + count + 4):
+		for id: String in StarPictures.deal(farm.world_seed, day):
+			if not next.has(id):
+				next[id] = day
+	for row: Dictionary in StarPictures.pictures():
+		var hint: String = "Star camp some night soon, after dark if clear."
+		if next.has(row.id):
+			hint = "Star camp on day %s, after dark if clear." % SP811.integer(next[row.id])
+		rows.append(_row("sky_" + row.id, row.id in farm.star_finds.get(player, []), row.title, row.line, hint))
+	return rows
 
 
 static func _lists(farm: Node) -> Array[Dictionary]:
