@@ -550,4 +550,4 @@ func _has_story(id: String) -> bool:
 		return true
 	if KnobCase.open(GameState) and not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who) and KnobCase.talk_line(state, id) != "":
 		return true
-	return NpcMoods.errand_line(GameState, id, who) != "" or not GameState.npc_mood_quest(id, who).is_empty()
+	return NpcMoods.errand_line(GameState, id, who) != "" or not GameState.npc_mood_quest(id, GameState.local_player_id).is_empty()

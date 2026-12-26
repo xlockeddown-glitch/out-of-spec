@@ -84,13 +84,14 @@ func _mark_done(gs: GameStateScript, id: String) -> void:
 ## Runs the quest update and checks the quest is done and paid exactly its reward.
 ## A real audit or calibration can finish an unrelated quest in the same update (the
 ## Manager's grace calibration finishes As-Found, say), so those rewards are added
-## to what is expected.
+## to what is expected. So is the day's ask of a player, if this update finished it.
 func _settle(gs: GameStateScript, id: String, players: Array[String], offers: bool = false) -> String:
 	var credits: int = gs.credits
 	var lab_xp: int = gs.lab_xp
 	var done_before: Dictionary = {}
 	for key: Variant in gs.quest_state:
 		done_before[key] = QuestEngine.is_done(gs, str(key))
+	var asked: Array[String] = players.filter(func(who: String) -> bool: return not QuestEngine.daily_done(gs, who))
 	gs.update_quests(players, offers)
 	if not QuestEngine.is_done(gs, id):
 		return "%s must be done: %s" % [id, gs.quest_state.get(id)]
@@ -101,6 +102,9 @@ func _settle(gs: GameStateScript, id: String, players: Array[String], offers: bo
 			var rewards: Dictionary = _quest(str(key)).get("rewards", {})
 			want_credits += int(rewards.get("credits", 0))
 			want_xp += int(rewards.get("lab_xp", 0))
+	for who: String in asked:
+		if QuestEngine.daily_done(gs, who):
+			want_credits += int(QuestEngine.daily_ask(gs, who)["rewards"]["credits"])
 	if gs.credits - credits != want_credits or gs.lab_xp - lab_xp != want_xp:
 		return "%s must pay %d CR and %d lab XP, paid %d and %d." % [
 			id, want_credits, want_xp, gs.credits - credits, gs.lab_xp - lab_xp]

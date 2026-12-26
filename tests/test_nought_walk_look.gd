@@ -46,7 +46,11 @@ func _visit(id: String, path: String, check: Callable) -> String:
 		draws += batch.multimesh.mesh.get_surface_count()
 		if id == WhiteWalk.ID and batch in scene.cave_meeting.drawings:
 			rabbits += batch.multimesh.mesh.get_surface_count()
-	if rabbits not in [0, 2] or draws > (3 if cellar else 99 + rabbits):
+	# The day's reading post is one surface, and only the hut has one here.
+	var dials: int = root.find_children("*", "DailyDialProp", true, false).size()
+	if dials != (1 if id == RelayHut.ID else 0):
+		why += "%d reading posts in %s. " % [dials, id]
+	if rabbits not in [0, 2] or draws > (3 if cellar else 99 + rabbits + dials):
 		why += "Too many surfaces in %s." % id
 	why += check.call(room, scene.camera.global_basis.z)
 	var drawn: Array = _drawn(room)
