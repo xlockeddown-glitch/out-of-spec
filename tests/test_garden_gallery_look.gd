@@ -295,6 +295,8 @@ func test_repeat_and_budget() -> String:
 				else:
 					LowerGalleryRoom._scenery = null
 				var scene: WalkAreaScene = yard._scene(id)
+				# Let the cave ledges take their deferred paint before freeing the room.
+				await yard._physics()
 				var triangles: int = 0
 				var draws: int = 0
 				var surfaces: Array = []
@@ -303,10 +305,13 @@ func test_repeat_and_budget() -> String:
 					triangles += part.mesh.get_faces().size() / 3
 					draws += part.mesh.get_surface_count()
 					if part.name in ["Solid", "Panes"]:
-						surfaces.append([part.transform, part.mesh.surface_get_arrays(0)])
+						surfaces.append([JoinedParts._from(scene._root, part), part.mesh.surface_get_arrays(0)])
 				scene.free()
 				if triangles > 60000:
 					return "%s exceeds the triangle budget at %d." % [id, triangles]
+				var original: int = 43 if id == W.ID else 2
+				if draws > original + 2:
+					return "%s grew from %d to %d mesh surfaces." % [id, original, draws]
 				if pass_index == 1:
 					print("%s has %d triangles and %d mesh surfaces." % [id, triangles, draws])
 					if surfaces.is_empty() or before != surfaces:
