@@ -22,6 +22,22 @@ const LAB: String = ""
 const FIRST_CARDS: int = 6
 const CARDS_A_FRAME: int = 2
 
+var _points: Label
+var _page: Button
+var _paths: MarginContainer
+var _steps: Dictionary[String, Button] = {}
+var _picked: String = ""
+var _hint: Label
+var _action: Button
+var _pending: bool = false
+var _book: int = 0
+var _before: Control
+var _blocked: bool
+var _pushed: Dictionary[int, int] = {}
+var _toast: PanelContainer
+var _earned: int
+var _toast_time: float = 0.0
+
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
 ## Holds the spend button, beside CLOSE and outside the scroll.
@@ -56,7 +72,7 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
-	panel.custom_minimum_size = Vector2(980, 0)
+	panel.custom_minimum_size = Vector2(minf(980.0, get_viewport_rect().size.x - 32.0), 0)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
@@ -71,6 +87,11 @@ func _ready() -> void:
 	title.add_theme_font_size_override(&"font_size", 50)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(title)
+	_points = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, 20)
+	_points.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header_row.add_child(_points)
+	header_row.add_theme_constant_override(&"separation", 24)
 	_total_label = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, 20)
 	_total_label.name = &"TotalLevelLabel"
 	_total_label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -90,18 +111,43 @@ func _ready() -> void:
 	_rows.add_theme_constant_override(&"separation", 8)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_rows)
+	_paths = FieldPanel.ring_room(_scroll)
+	_paths.hide()
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override(&"separation", 12)
 	column.add_child(bottom)
 	_spend_row = HBoxContainer.new()
 	_spend_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_spend_row)
+	_hint = ScopeTheme.label("", ScopeTheme.CARD_INK, 17)
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint.hide()
+	bottom.add_child(_hint)
+	_action = ScopeTheme.button("Take", 20)
+	_action.hide()
+	_action.pressed.connect(_choose)
+	FieldPanel.says_why(_action)
+	bottom.add_child(_action)
+	_page = ScopeTheme.button("PATHS")
+	_page.pressed.connect(_flip)
+	bottom.add_child(_page)
 	_close_button = ScopeTheme.button("CLOSE  (%s or %s)" % [Controls.key_label(&"open_skills"), Controls.key_label(&"ui_cancel")], 22)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_close_button.pressed.connect(hide)
+	_close_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
 	bottom.add_child(_close_button)
+	var notices := CanvasLayer.new()
+	add_child(notices)
+	_toast = ScopeTheme.chip("You have a skill point to spend.", ScopeTheme.GLASS_LINE, TEXT, 20)
+	notices.add_child(_toast)
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_toast.position.y = 32
+	_toast.hide()
+	_earned = SkillPaths.earned(GameState, GameState.local_player_id)
+	GameState.farm_loaded.connect(_loaded)
+	GameState.skill_leveled.connect(_level)
+	GameState.skill_picks_changed.connect(_on_picks_changed)
 	GameState.skill_xp_changed.connect(_on_xp_changed)
 	GameState.lab_xp_changed.connect(_on_xp_changed.bind("", ""))
 	GameState.xp_certificates_changed.connect(_on_xp_changed.bind("", ""))
@@ -112,6 +158,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _toast_time > 0.0:
+		_toast.visible = not QuestsUI.other_panel_open(get_tree()) and not PlaytestNotes.is_typing()
+		if _toast.visible:
+			_toast_time -= delta
+			_toast.visible = _toast_time > 0.0
 	if not visible:
 		# Ready before the first press of K.
 		if _cards.size() <= _ids.size():
@@ -130,11 +181,15 @@ func _process(delta: float) -> void:
 		var axis: float = Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
 		if absf(axis) > absf(tilt):
 			tilt = axis
-	if absf(tilt) > STICK_DEADZONE:
+	if absf(tilt) <= STICK_DEADZONE:
+		_pushed.erase(JOY_AXIS_RIGHT_Y)
+	elif not _pushed.has(JOY_AXIS_RIGHT_Y):
 		_scroll.scroll_vertical += roundi(tilt * STICK_SPEED * delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	var key := event as InputEventKey
 	var toggled: bool = event.is_action_pressed(&"open_skills")
 	if not visible:
@@ -148,21 +203,32 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _picker.visible:
 			_picker.step_back()
 		else:
-			hide()
+			close()
 	elif not _picker.visible:
 		var pad := event as InputEventJoypadButton
 		if pad != null and pad.pressed and pad.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 			# The shoulders page through the cards.
 			var page: int = roundi(_scroll.size.y * 0.8)
 			_scroll.scroll_vertical += page if pad.button_index == JOY_BUTTON_RIGHT_SHOULDER else -page
-	# No key press reaches the farm or the scene swap behind the view. Driving
-	# polls Input, so the rover still answers.
+	# No key press reaches the farm or the scene swap behind the view.
 	if key != null or event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		get_viewport().set_input_as_handled()
 
 
 func open() -> void:
+	if not visible:
+		_blocked = RoverController.input_blocked
+		_before = get_viewport().gui_get_focus_owner()
+	RoverController.input_blocked = true
+	_toast.hide()
+	_pushed.clear()
+	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_Y]:
+		for way: int in [-1, 1]:
+			if Pads.leaning(axis, way, STICK_DEADZONE):
+				_pushed[axis] = way
 	_picker.hide()
+	if _paths.visible:
+		_flip()
 	_shown_player = ""  # Every card is read again: another farm may be open now.
 	_refresh()
 	if _laid_out == 0:
@@ -197,6 +263,7 @@ func _on_picker_shown_or_hidden() -> void:
 	for card: PanelContainer in _cards.values():
 		card.focus_mode = under
 	_close_button.focus_mode = under
+	_page.focus_mode = under
 	if _picker.visible:
 		if _spend != null:
 			_spend.focus_mode = under
@@ -218,8 +285,12 @@ func _refresh() -> void:
 	while _cards.size() <= _ids.size():
 		_make_next_card()
 	_total_label.text = total_level_text()
+	_points.text = "Points to spend: %d" % SkillPaths.left(GameState, GameState.local_player_id)
+	if _paths.visible:
+		_refresh_paths()
 	if is_inside_tree():
-		_scroll.custom_minimum_size.y = roundf(get_viewport_rect().size.y * SCROLL_SHARE)
+		var height: float = get_viewport_rect().size.y
+		_scroll.custom_minimum_size.y = minf(roundf(height * SCROLL_SHARE), maxf(100, height - 220))
 	_write_card(LAB)
 	# A new level can open something that a second skill's card names too, so then all are read.
 	var every: bool = _shown_player != GameState.local_player_id
@@ -251,7 +322,9 @@ func _refresh_spend() -> void:
 	if _spend != null:
 		_spend.text = "SPEND AN XP CERTIFICATE  (%s held)" % SP811.integer(held)
 		_spend.focus_mode = _focus_under()
-	if is_inside_tree():
+	if _paths.visible:
+		_close_button.focus_neighbor_top = NodePath()
+	elif is_inside_tree():
 		# Down from the last card goes to the buttons, and up from them to it.
 		last.focus_neighbor_bottom = last.get_path_to(_spend if _spend != null else _close_button)
 		_close_button.focus_neighbor_top = _close_button.get_path_to(last)
@@ -346,3 +419,146 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	card.focus_entered.connect(ring.show)
 	card.focus_exited.connect(ring.hide)
 	return card
+
+
+func _exit_tree() -> void:
+	if visible:
+		RoverController.input_blocked = _blocked
+
+
+func close() -> void:
+	hide()
+	RoverController.input_blocked = _blocked
+	if is_instance_valid(_before) and _before.is_visible_in_tree():
+		_before.grab_focus()
+
+
+func _on_picks_changed() -> void:
+	# A path changes the skill card's numbers even when XP stays put.
+	_shown_player = ""
+	_changed = true
+
+
+func _loaded() -> void:
+	_book += 1
+	_pending = false
+	_hint.text = ""
+	_earned = SkillPaths.earned(GameState, GameState.local_player_id)
+	_toast_time = 0.0
+	_toast.hide()
+	if visible:
+		close()
+
+
+func _level(player: String, _skill: String, _now: int) -> void:
+	if player in ["", GameState.local_player_id]:
+		var total: int = SkillPaths.earned(GameState, GameState.local_player_id)
+		if total > _earned:
+			_toast_time = 3.0
+		_earned = total
+
+
+## Seeded on open so the push that got here can't choose a step too.
+func _input(event: InputEvent) -> void:
+	if not visible or _picker.visible or PlaytestNotes.is_typing() or not event is InputEventJoypadMotion:
+		return
+	var motion := event as InputEventJoypadMotion
+	if motion.axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		return
+	var way: int = int(signf(motion.axis_value))
+	if absf(motion.axis_value) < DialUI.STICK_REST:
+		_pushed.erase(motion.axis)
+	elif absf(motion.axis_value) < DialUI.STICK_PUSH or _pushed.get(motion.axis) == way:
+		get_viewport().set_input_as_handled()
+	else:
+		_pushed[motion.axis] = way
+
+
+func _flip() -> void:
+	var paths: bool = not _paths.visible
+	if paths and _steps.is_empty():
+		_build_paths()
+	_paths.visible = paths
+	_rows.visible = not paths
+	_spend_row.visible = not paths
+	_action.visible = paths
+	_hint.visible = paths
+	_page.text = "SKILLS" if paths else "PATHS"
+	_scroll.scroll_vertical = 0
+	_refresh()
+	if visible:
+		_focus_soon(_steps.values()[0] if paths else _page)
+
+
+func _build_paths() -> void:
+	var column := FieldPanel.stack(_paths, 12)
+	column.add_child(ScopeTheme.label("Every %d levels earn a point, up to %d. Mix paths and give back the last step for free." % [
+		SkillPaths.book().levels_per_point, SkillPaths.book().max_points], TEXT))
+	for path: Dictionary in SkillPaths.book().paths:
+		var card := FieldPanel.card(column)
+		card.add_child(ScopeTheme.label("%s   ·   %s" % [path.name, path.purpose], TEXT, 20))
+		var row := FieldPanel.side_by_side(card)
+		for id: String in path.steps:
+			var key := FieldPanel.row_key("", 96)
+			key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			key.add_theme_font_size_override(&"font_size", 16)
+			key.toggle_mode = true
+			key.focus_entered.connect(_select.bind(id))
+			key.pressed.connect(_inspect.bind(id))
+			row.add_child(key)
+			_steps[id] = key
+	_picked = _steps.keys()[0]
+
+
+func _select(id: String) -> void:
+	_steps[_picked].set_pressed_no_signal(false)
+	_picked = id
+	_steps[id].set_pressed_no_signal(true)
+	_hint.text = ""
+	_refresh_action()
+
+
+func _inspect(id: String) -> void:
+	_select(id)
+	if not _action.disabled:
+		_action.grab_focus()
+
+
+func _refresh_paths() -> void:
+	var held: Array = GameState.skill_picks.get(GameState.local_player_id, [])
+	for id: String in _steps:
+		var step: Array = SkillPaths.book().steps[id]
+		var cost: int = SkillPaths.cost(id)
+		_steps[id].text = "%d point%s   ·   %s\n%d %% %s" % [cost, "" if cost == 1 else "s",
+			"Held" if id in held else "Not held", absi(int(step[0])), str(step[1]).to_lower()]
+	_refresh_action()
+
+
+func _refresh_action() -> void:
+	var who: String = GameState.local_player_id
+	var take: bool = _picked not in GameState.skill_picks.get(who, [])
+	var why: String = SkillPaths.reason(GameState, who, _picked, take)
+	_action.disabled = _pending or why != ""
+	_action.text = "Waiting for host" if _pending else (why if why != "" else ("Take" if take else "Give back"))
+	if _hint.text == "":
+		var path: Dictionary = SkillPaths.path_for(_picked)
+		_hint.text = "%s, step %d. Finish for a %s pin." % [path.name, path.steps.find(_picked) + 1, str(path.pin).to_lower()]
+
+
+func _choose() -> void:
+	if _pending or _action.disabled:
+		return
+	var id: String = _picked
+	var book: int = _book
+	var held: bool = id in GameState.skill_picks.get(GameState.local_player_id, [])
+	_steps[id].grab_focus()
+	_pending = true
+	_refresh_action()
+	var answer: String = await FarmCommands.request(&"return_skill_step" if held else &"take_skill_step", [id])
+	if _book != book:
+		return
+	_pending = false
+	if _picked == id:
+		_hint.text = answer
+	_changed = true
+	_refresh_action()

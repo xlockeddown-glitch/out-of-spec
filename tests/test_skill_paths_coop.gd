@@ -89,3 +89,121 @@ func test_a_pin_is_worn_only_by_its_owner() -> String:
 	GameState.skill_picks = saved
 	GameState.skill_picks_changed.emit()
 	return problem
+
+
+signal reply(answer: Variant)
+
+
+func test_screen_and_toast() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var saved: Dictionary = SaveGame.snapshot()
+	var remote: Callable = FarmCommands.remote
+	var guest: bool = FarmCommands.guest
+	var view := SkillsUI.new()
+	GameState.player_skill_xp = {GameState.local_player_id: {"driving": GameState.xp_for_level(4)}}
+	GameState.skill_picks = {}
+	tree.root.add_child(view)
+	var scale: float = tree.root.content_scale_factor
+	var result: Variant = await _screen(view, tree)
+	tree.root.content_scale_factor = scale
+	view.free()
+	FarmCommands.guest = guest
+	FarmCommands.remote = remote
+	SaveGame.restore(saved)
+	return result if result is String else "Screen check stopped early."
+
+
+func _screen(view: SkillsUI, tree: SceneTree) -> String:
+	GameState.farm_loaded.emit()
+	view._process(0.01)
+	if view._toast.visible:
+		return "Old levels made a toast."
+	view.open()
+	if view._toast.visible or view._points.text != "Points to spend: 1" or not view._close_button.has_focus():
+		return "Loading should show points without a toast or a risky focus."
+	view._page.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	for scale: float in [1.0, 1.25]:
+		tree.root.content_scale_factor = scale
+		view._refresh()
+		await tree.process_frame
+		await tree.process_frame
+		for part: Control in [view._points, view._scroll, view._close_button, view._action]:
+			if not view.get_viewport_rect().grow(1).encloses(part.get_global_rect()):
+				return "Outside at %s: %s" % [scale, part]
+		if view._paths.size.x > view._scroll.size.x:
+			return "A step is clipped at %s." % scale
+	var first: Button = view._steps["as_left_residual"]
+	if not first.has_focus() or view._steps.size() != 24:
+		return "Open on the first of 24 choices."
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 1.0
+	view._pushed[stick.axis] = 1
+	tree.root.push_input(stick)
+	if not first.has_focus():
+		return "A held stick moved the first focus."
+	var key := InputEventKey.new()
+	key.keycode = KEY_RIGHT
+	key.pressed = true
+	tree.root.push_input(key)
+	key.pressed = false
+	tree.root.push_input(key)
+	if not view._steps["sweet"].has_focus() or not view._action.disabled:
+		return "Right should reach the next step and explain its lock."
+	first.grab_focus()
+	view._scroll.scroll_vertical = 40
+	var at: int = view._scroll.scroll_vertical
+	GameState.skill_picks_changed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	if not first.has_focus() or view._scroll.scroll_vertical != at:
+		return "Refresh moved a reader."
+	first.pressed.emit()
+	view._action.pressed.emit()
+	view._process(0.01)
+	if view._points.text != "Points to spend: 0" or view._action.text != "Give back" or not first.has_focus():
+		return "Take should show the new balance and land safely."
+	var card: Node = view._cards["calibration"].get_child(0)
+	if (card.get_child(1) as Label).text != "    " + GameState.skill_effects_text("calibration"):
+		return "The skill card kept the old numbers."
+	view._action.pressed.emit()
+	view._process(0.01)
+	if view._action.text != "Take" or not GameState.skill_picks.is_empty():
+		return "Give back left a boost."
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return await reply
+	view._action.pressed.emit()
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	tree.root.push_input(back)
+	if view.visible or not view._pending:
+		return "B must close while waiting."
+	GameState.farm_loaded.emit()
+	reply.emit("Old refusal.")
+	view.open()
+	view._page.pressed.emit()
+	if view._pending or view._hint.text.contains("Old refusal"):
+		return "A late answer reached a different farm."
+	view._action.pressed.emit()
+	reply.emit(null)
+	if not view._hint.text.contains("No answer"):
+		return "Silence looks like a refusal."
+	view._action.pressed.emit()
+	reply.emit("Needs a point.")
+	if view._hint.text != "Needs a point.":
+		return "Missing refusal."
+	FarmCommands.guest = false
+	GameState.give_skill_xp("driving", GameState.xp_for_level(15), GameState.local_player_id)
+	view._process(0.01)
+	if view._toast.visible:
+		return "Toast over a modal."
+	view.close()
+	view._process(0.01)
+	if not view._toast.is_visible_in_tree():
+		return "Missing point toast."
+	view._process(5.0)
+	view._process(0.01)
+	return "" if not view._toast.visible else "Multiple points should produce one toast."
