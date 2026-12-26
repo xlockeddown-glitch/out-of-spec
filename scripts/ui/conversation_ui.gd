@@ -229,10 +229,11 @@ func _label(line: String, color: Color, font_size: int) -> void:
 		_rows.add_child(PlanBoardUI._label(PlayerText.glue(line), color, font_size))
 
 
-## All story sources share priority over a passing remark about a past quest.
-func _story(line: String, font_size: int = 22) -> void:
+## A story under way keeps passing remarks about past quests off the page. Some people have a line about
+## a story for ever after it (`live` false): that one leaves room, or their remarks would never be heard.
+func _story(line: String, font_size: int = 22, live: bool = true) -> void:
 	if line != "":
-		_has_story = true
+		_has_story = _has_story or live
 		_label(line, SkillsUI.TEXT, font_size)
 
 
@@ -341,7 +342,7 @@ func _refresh() -> void:
 	_label(mood["reason"], SkillsUI.DIM, 18)
 	_has_story = false
 	if npc_id == PuckerCase.NPC:  # The day she is met she says who she is; after that, how the lake is.
-		_story(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), 24)
+		_story(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), 24, _met_now or PuckerCase.job_line(GameState) != "")
 		_lake_label = _rows.get_child(-1) as Label
 	if npc_id in ElevatorTalk.PLACES:
 		_story(ElevatorTalk.now_line(GameState.elevator_state, npc_id), 24)
@@ -359,11 +360,12 @@ func _refresh() -> void:
 	if npc_id == DownstreamCase.NPC:
 		_story(DownstreamCase.now_line(GameState))
 	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
-		_story(HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id))
+		_story(HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id), 22,
+				HullabalooCase.stage(GameState.hullabaloo_state) != "shelved")
 	if LoudCase.open(GameState):
 		_story(LoudCase.talk_line(GameState.hullabaloo_state, npc_id))
 	if KnobCase.open(GameState):
-		_story(KnobCase.talk_line(GameState.hullabaloo_state, npc_id))
+		_story(KnobCase.talk_line(GameState.hullabaloo_state, npc_id), 22, not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who))
 	if not _has_story and errand == "" and gift == "":
 		_label(NpcMoods.after_line(GameState, npc_id, who, day), SkillsUI.TEXT, 22)
 	var memory: Array = bond["memory"]

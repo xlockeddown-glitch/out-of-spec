@@ -7,6 +7,7 @@ const Words := preload("res://tests/test_character_words.gd")
 const Sizes := preload("res://tests/test_text_size.gd")
 const SyncTest := preload("res://tests/test_farm_sync.gd")
 const Tower := preload("res://scripts/quest/footnote_quests.gd")
+const Opening := preload("res://tests/test_pucker_opening.gd")
 const GUEST: String = "player_2"
 const MINIMUM: Dictionary[String, Vector2i] = {
 	"pru": Vector2i(8, 6), "odile": Vector2i(9, 7), "otto": Vector2i(9, 7), "fizz": Vector2i(10, 7),
@@ -320,7 +321,9 @@ func _inspect_page(screen: ConversationUI, greeting: String, remark: String, poo
 	issue += _story_only(screen, remark, LoudCase.talk_line(state, "fizz"))
 	state.loud.stage = "shrunk"
 	state.knob.edition = "plain"
+	GameState.quest_state[KnobCase.QUEST_ID].done = -1
 	issue += _story_only(screen, remark, KnobCase.talk_line(state, "fizz"))
+	GameState.quest_state[KnobCase.QUEST_ID].done = 1
 	state.knob.edition = "festival"
 	if issue != "":
 		return issue
@@ -342,3 +345,72 @@ func _story_only(screen: ConversationUI, remark: String, story: String) -> Strin
 	if PlayerText.glue(remark) in labels or story == "" or PlayerText.glue(story) not in labels:
 		return "A remark crowded or replaced the story: " + story
 	return ""
+
+
+## Some people have a line about a story for ever after it. Their remarks must still be heard next to it.
+func test_remarks_are_heard_after_every_story() -> String:
+	return await State.new()._with_state(_town_after)
+
+
+func _town_after() -> String:
+	var who: String = GameState.local_player_id
+	GameState.quest_state.clear()
+	Offers._before_goat(GameState)
+	GameState.quest_state[GoatPrint.ID] = {"accepted": 1, "done": 2}
+	GameState.hullabaloo_state.stage = "shelved"
+	GameState.hullabaloo_state.knob.edition = "plain"
+	GameState.station_gifts.clear()
+	for npc: String in ["fizz", "otto", "pru", "bunting"]:
+		var issue: String = _heard(npc, func(day: int) -> void:
+			GameState.shuttle_trips[who] = {"moon": Shuttle.HULLABALOO, "ends_at": day + 0.75}
+			GameState.player_places[who] = [Shuttle.HULLABALOO, 0])
+		if issue != "":
+			return issue
+	return ""
+
+
+func test_odile_remarks_between_jobs_but_not_during_one() -> String:
+	return Opening.new()._with_lake(func(lake: PuckerLake) -> String:
+		lake.remove_from_group(PuckerLake.GROUP)  # Its opening scene answers the first talk instead of the page.
+		var opening := Opening.new()
+		for quest: String in ["pucker_up", "ten_times_sourer", "the_stone_that_quit", "how_much_lake", "one_drop_at_a_time", "fan_nine", "opening_day"]:
+			GameState.quest_state[quest] = {"accepted": 0, "done": 0}
+		for mark: String in ["q1", "q4", "q7"]:
+			opening._mark(mark)
+			if PuckerCase.job_line(GameState) != "" or PuckerCase.now_line(GameState) == "":
+				return "Expected a line about the lake at " + mark
+			var issue: String = _heard("odile", func(_day: int) -> void: pass)
+			if issue != "":
+				return mark + ": " + issue
+		for mark: String in ["log", "jars", "stocked"]:
+			opening._mark(mark)
+			if PuckerCase.job_line(GameState) == "":
+				return "Expected a job at " + mark
+			if _heard("odile", func(_day: int) -> void: pass) == "":
+				return "Odile rambled during the job at " + mark
+		return "")
+
+
+## "" when a remark is on the real page on four of six days, next to whatever else is said.
+func _heard(npc: String, put: Callable) -> String:
+	var who: String = GameState.local_player_id
+	var tree := Engine.get_main_loop() as SceneTree
+	var start: float = GameClock.elapsed_days
+	var count: int = 0
+	var issue: String = ""
+	for i: int in 6:
+		GameClock.elapsed_days = floorf(start) + i + 0.5
+		var day: int = GameClock.get_day_index()
+		put.call(day)
+		GameState._talked_on[who] = {npc: day}
+		var remark: String = NpcMoods.after_line(GameState, npc, who, day)
+		if not ConversationUI.open_for(tree.root, npc):
+			issue = "Could not talk to " + npc
+			break
+		var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+		if remark != "" and PlayerText.glue(remark) in _labels(screen):
+			count += 1
+		screen.close()
+		screen.free()
+	GameClock.elapsed_days = start
+	return issue if issue != "" or count == 4 else "%s's remarks were heard on %d days of 6." % [npc, count]

@@ -172,6 +172,17 @@ static func stage_row(stage_idx: int) -> Dictionary:
 
 ## Odile's line for the current stage, shown first when talking to her.
 static func now_line(farm: Node) -> String:
+	var job: String = job_line(farm)
+	if job != "":
+		return job
+	var row: Dictionary = stage_row(stage(farm.pucker_state))
+	if refuge_of(farm.pucker_state) == "drip" and row.has("odile_line_drip"):
+		return str(row["odile_line_drip"])
+	return str(row.get("odile_line", ""))
+
+
+## Only what she needs done next; "" while she just says how the lake is.
+static func job_line(farm: Node) -> String:
 	var mark: String = str(farm.pucker_state.get("mark", "none"))
 	if mark == "door" and not fan_on(farm.pucker_state):
 		return line("now_gate")
@@ -179,10 +190,7 @@ static func now_line(farm: Node) -> String:
 		return line("now_again")
 	if mark in ["log", "door", "jars", "clear", "stocked"]:
 		return line("now_" + mark)
-	var row: Dictionary = stage_row(stage(farm.pucker_state))
-	if refuge_of(farm.pucker_state) == "drip" and row.has("odile_line_drip"):
-		return str(row["odile_line_drip"])
-	return str(row.get("odile_line", ""))
+	return ""
 
 
 ## Where the fish's home is: "" before there is one. A save with no choice in it has the cove.
