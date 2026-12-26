@@ -9,6 +9,9 @@ const BUTTON: Color = NotebookPaper.PAPER_EDGE
 const RING: Color = ScopeTheme.CARD_INK
 const SHADE: Color = Color(ScopeTheme.SHADOW, 0.68)
 const BACKDROP: Color = NotebookSticker.COLOURS[3]
+## A button that is off: flatter paper, a cool edge, and ink that still reads.
+const OFF_FILL_SHARE: float = 0.55
+const OFF_INK_SHARE: float = 0.15
 
 var header := HBoxContainer.new()
 var title: Label
@@ -58,19 +61,37 @@ static func button(words: String, pressed: Callable) -> Button:
 	var ring: StyleBoxFlat = ScopeTheme.box(Color.TRANSPARENT, RING, 4, 13, 0)
 	ring.set_expand_margin_all(5)
 	key.add_theme_stylebox_override(&"focus", ring)
-	set_primary(key, false)
+	style(key)
 	return key
 
 
-static func set_primary(key: Button, main: bool) -> void:
-	var fill: Color = STAMP if main else BUTTON
-	var ink: Color = PAPER if main else INK
+## Every state of a button, the muted one for a button that is off. Nothing here is a preselected choice.
+static func style(key: Button) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var face: Color = fill
-		if state.contains("pressed"):
-			face = fill.darkened(0.1)
+		var face: Color = BUTTON
+		var ink: Color = INK
+		var edge: Color = STAMP
+		if state == "disabled":
+			face = off_fill()
+			ink = off_ink()
+			edge = NotebookPaper.RULE
+		elif state.contains("pressed"):
+			face = BUTTON.darkened(0.1)
 		elif state == "hover":
-			face = fill.lightened(0.12)
-		key.add_theme_stylebox_override(state, ScopeTheme.box(face, STAMP, 2, 9, 5))
+			face = BUTTON.lightened(0.12)
+		key.add_theme_stylebox_override(state, ScopeTheme.box(face, edge, 2, 9, 5))
 		key.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, ink)
-	key.add_theme_color_override(&"font_focus_color", ink)
+	key.add_theme_color_override(&"font_focus_color", INK)
+
+
+static func off_fill() -> Color:
+	return BUTTON.lerp(PAPER, OFF_FILL_SHARE)
+
+
+static func off_ink() -> Color:
+	return INK.lerp(PAPER, OFF_INK_SHARE)
+
+
+## A line the focus can rest on without a button: the ring sits inside, where a scroll box does not cut it.
+static func ring_inside(line: Label) -> void:
+	line.add_theme_stylebox_override(&"focus", ScopeTheme.box(Color.TRANSPARENT, RING, 3, 8, 0))

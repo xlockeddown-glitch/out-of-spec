@@ -41,6 +41,10 @@ var _first_focus: bool = true
 var _offer_labels: Array[Label] = []
 ## True while a redraw gives the focus back, so it does not count as the player moving to Accept.
 var _refocusing: bool = false
+## The room the answer keeps, and the lines of a caption under the tiles.
+const SCROLL_FLOOR: float = 96.0
+const LAKE_SLOT: float = 260.0
+const DETAIL_LINES: int = 2
 const MORE: String = "More..."
 const GIFT: String = "Give a gift"
 const SHOW: String = "Show them something"
@@ -55,6 +59,7 @@ var _picking_gift: bool:
 var _picking_show: bool:
 	get: return SHOW in _path
 var _reading: bool = false
+var _spoken: Array[Label] = []
 var _answer: Label
 var _return_to: String = ""
 var _pushed: Dictionary[int, int] = {}
@@ -161,7 +166,10 @@ func _ready() -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
+	_scroll.custom_minimum_size.y = SCROLL_FLOOR
 	column.add_child(_scroll)
+	_scroll.get_v_scroll_bar().gui_input.connect(_on_bar_input)
+	_scroll.gui_input.connect(_on_scroll_input)
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 5)
@@ -172,17 +180,22 @@ func _ready() -> void:
 	column.add_child(_actions)
 	_detail = PaperPanel.label("", 20)
 	_detail.size.x = 450
+	_detail.max_lines_visible = DETAIL_LINES
+	_detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_detail.custom_minimum_size.y = DETAIL_LINES * (_detail.get_theme_font(&"font").get_height(20) + 3)
 	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_detail)
 	_close_button = _button("Goodbye", close)
 	_close_button.custom_minimum_size.x = 150
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_close_button.focus_entered.connect(_blank)
 	var footer: HBoxContainer = _panel.footer
 	_back_slot = HBoxContainer.new()
 	_back_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_back_slot.add_theme_constant_override(&"separation", 12)
 	if npc_id == PuckerCase.NPC:
 		_lake_slot = HBoxContainer.new()
-		_lake_slot.custom_minimum_size.x = 260
+		_lake_slot.custom_minimum_size.x = LAKE_SLOT
 		footer.add_child(_lake_slot)
 	footer.add_child(_back_slot)
 	footer.add_child(_close_button)
@@ -234,7 +247,7 @@ func _fit() -> void:
 	var extent: Vector2 = get_viewport().get_visible_rect().size
 	extent.x *= FieldPhoneHUD.left_anchor(extent)
 	_panel.size = Vector2(820, 524).min(extent - Vector2(24, 24))
-	_panel.position = ((extent - _panel.size) * 0.5).floor()
+	_panel.position = ((extent - _panel.size) * 0.5).floor().max(Vector2.ZERO)
 
 
 func _open_hold() -> void:
@@ -304,7 +317,10 @@ func _process(delta: float) -> void:
 		_refocus()
 	if not PlaytestNotes.is_open() and _scroll.get_v_scroll_bar().visible:
 		var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
-		_scroll.scroll_vertical += roundi(axis * 2.0 * FieldPhoneHUD.LOG_STICK_SPEED * delta)
+		var step: int = roundi(axis * 2.0 * FieldPhoneHUD.LOG_STICK_SPEED * delta)
+		if step != 0:
+			_reading = false  # The player is reading elsewhere now.
+			_scroll.scroll_vertical += step
 	if _token != 0:
 		var now: int = Time.get_ticks_msec()
 		if now - _opened >= GameState.TALK_LIMIT_MS:
@@ -323,6 +339,26 @@ func _process(delta: float) -> void:
 		close()
 	elif GameClock.get_day_index() != _drawn_day:
 		_refresh()
+
+
+## Whatever the player scrolls themselves ends the pin on the answer. The talk's own scrolling never comes through here.
+func _on_scroll_input(event: InputEvent) -> void:
+	var wheel := event as InputEventMouseButton
+	if event is InputEventPanGesture or (wheel != null and wheel.pressed and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]):
+		_reading = false
+
+
+func _on_bar_input(event: InputEvent) -> void:
+	_on_scroll_input(event)
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		_reading = false
+
+
+## A button released outside the window never tells the screen.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_mouse_down = false
 
 
 ## True once she has left the dome and nothing asked of her is still on its way.
@@ -401,10 +437,16 @@ func _label(line: String, color: Color, font_size: int) -> Label:
 
 ## A story under way keeps passing remarks about past quests off the page. Some people have a line about
 ## a story for ever after it (`live` false): that one leaves room, or their remarks would never be heard.
+## Remembers a greeting line so the face can follow whoever spoke last.
+func _hear(line: Label) -> void:
+	if line != null:
+		_spoken.append(line)
+
+
 func _story(line: String, live: bool = true) -> void:
 	if line != "":
 		_has_story = _has_story or live
-		_label(line, PaperPanel.INK, 26)
+		_hear(_label(line, PaperPanel.INK, 26))
 
 
 func _button(line: String, action: Callable) -> Button:
@@ -474,7 +516,7 @@ func _draw_show(items: Dictionary, own: Dictionary) -> void:
 		if own.get("shown", {}).has(key):
 			known = "liked" if DataManager.get_value(ShowAndTell.TABLE, npc_id + "/favorite") == key else "neutral"
 		var page := StringName(key.get_slice(":", 0))
-		_tile(button, key, items[key], 1, known, NotebookUI.STICKERS[page][0])
+		_tile(button, key, items[key], 0, known, NotebookUI.STICKERS[page][0])
 
 
 func _tile(key: Button, id: String, title: String, count: int, known: String, kind: StringName) -> void:
@@ -493,6 +535,8 @@ func _tile(key: Button, id: String, title: String, count: int, known: String, ki
 ## name for screen readers and draw the number, count and stamp around the art.
 func _picture(key: Button, number: int) -> void:
 	var id: String = key.get_meta(&"item")
+	# A notebook page is "page:entry": the sticker takes the entry, as it does in the notebook.
+	var stamp: String = id.get_slice(":", 1) if _picking_show else id
 	key.autowrap_mode = TextServer.AUTOWRAP_OFF
 	key.clip_text = true
 	key.custom_minimum_size.y = 108
@@ -507,7 +551,7 @@ func _picture(key: Button, number: int) -> void:
 		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art = image
 	else:
-		art = NotebookSticker.new(key.get_meta(&"kind"), true, id, 60)
+		art = NotebookSticker.new(key.get_meta(&"kind"), true, stamp, 60)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	key.add_child(art)
 	art.size = Vector2(60, 60)
@@ -516,22 +560,38 @@ func _picture(key: Button, number: int) -> void:
 	var number_tag: Label = PaperPanel.label(str(number), 18)
 	var badge: Label = PaperPanel.label(BADGES[key.get_meta(&"known")], 24, PaperPanel.STAMP)
 	badge.name = "Badge"
-	var count: Label = PaperPanel.label(SP811.integer(key.get_meta(&"count")), 20)
-	for tag: Label in [number_tag, badge, count]:
+	var tags: Array[Label] = [number_tag, badge]
+	var count: Label = null
+	if int(key.get_meta(&"count")) > 0:
+		count = PaperPanel.label(SP811.integer(key.get_meta(&"count")), 20)
+		tags.append(count)
+	for tag: Label in tags:
 		tag.autowrap_mode = TextServer.AUTOWRAP_OFF
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		key.add_child(tag)
 	number_tag.position = Vector2(7, 3)
 	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	badge.position.x -= 7
-	count.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	count.position.y -= 4
+	if count != null:
+		count.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		count.position.y -= 4
 	key.focus_entered.connect(_describe.bind(key))
 	key.mouse_entered.connect(_describe.bind(key))
+	key.mouse_exited.connect(_describe_focus)
 
 
 func _describe(key: Button) -> void:
 	_detail.text = key.get_meta(&"detail")
+
+
+## The caption follows the tile in focus; Back, More and Goodbye have none.
+func _describe_focus() -> void:
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	_detail.text = focused.get_meta(&"detail", "") if focused is Button and focused in _choices else ""
+
+
+func _blank() -> void:
+	_detail.text = ""
 
 
 func _show_page(key: String) -> String:
@@ -561,6 +621,7 @@ func _refresh() -> void:
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	_dirty = false
+	_place.text = _where()
 	var focus_index: int = PadPlace.button_index(_stops, focused)
 	var on_item: String = focused.get_meta(&"item", "") if focus_index >= 0 else ""
 	var on_stop: String = focused.get_meta(&"stop", "") if focus_index >= 0 else ""
@@ -571,6 +632,7 @@ func _refresh() -> void:
 			for child: Node in box.get_children():
 				box.remove_child(child)
 				child.queue_free()
+	_spoken.clear()
 	_offer_labels.clear()
 	_choices.clear()
 	_stops.clear()
@@ -589,7 +651,7 @@ func _refresh() -> void:
 		if _picking_gift and _reply == "":
 			_reply = GIFT_KEPT_LINE
 		_path.clear()
-		_portrait.speak(NpcTalk.mood_of(npc_id), TIME_UP_LINE if _time_up else leaving_line())
+		_speak(TIME_UP_LINE if _time_up else leaving_line())
 		_label(_reply, PaperPanel.INK, 22)
 		_label(TIME_UP_LINE if _time_up else leaving_line(), PaperPanel.INK, 24)
 		_stops.append(_close_button)
@@ -626,6 +688,7 @@ func _refresh() -> void:
 	_answer = _label(_reply, PaperPanel.INK, 22)
 	if _reading and _answer != null:
 		_answer.focus_mode = Control.FOCUS_ALL
+		PaperPanel.ring_inside(_answer)
 	var offer: Dictionary = {}
 	if _picking_gift:
 		_draw_gifts(gifts)
@@ -648,20 +711,13 @@ func _refresh() -> void:
 			_rows.remove_child(line)
 			line.queue_free()
 		_offer_labels.clear()
+	# The line the person is speaking now: the answer, else the last thing they said in the greeting.
 	var line: String = _reply
-	if line == "" and _rows.get_child_count() > 0:
+	if line == "" and not _spoken.is_empty():
+		line = _spoken.back().text
+	elif line == "" and _rows.get_child_count() > 0:
 		line = (_rows.get_child(0) as Label).text
-	# Leopold answers some lines on the couple's shared page.
-	if npc_id == "aurelia":
-		var face: String = "leopold" if line.begins_with("Leopold:") else npc_id
-		if _speaker.text != NpcFigure.NAMES[face]:
-			var next := NpcPortraitView.new()
-			_portrait.replace_by(next)
-			_portrait.free()
-			_portrait = next
-			_speaker.text = NpcFigure.NAMES[face]
-			_portrait.show_person(face, _speaker.text)
-	_portrait.speak(NpcTalk.mood_of(npc_id), line)
+	_speak(line)
 	_stops.append(_close_button)
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button
@@ -693,6 +749,7 @@ func _refresh() -> void:
 			_refocusing = true
 			target.grab_focus()
 			_refocusing = false
+	_describe_focus()
 	var offer_id: String = offer.get("id", "") if offer_shown else ""
 	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
 		_seen_offer = offer_id
@@ -701,6 +758,20 @@ func _refresh() -> void:
 		_record_offer()
 	else:
 		_seen_day = day
+
+
+## One place for the face: Leopold answers some lines on the couple's shared page, whoever's talk it is.
+func _speak(line: String) -> void:
+	if npc_id == "aurelia":
+		var face: String = "leopold" if line.begins_with("Leopold:") else npc_id
+		if _speaker.text != NpcFigure.NAMES[face]:
+			var next := NpcPortraitView.new()
+			_portrait.replace_by(next)
+			_portrait.free()
+			_portrait = next
+			_speaker.text = NpcFigure.NAMES[face]
+			_portrait.show_person(face, _speaker.text)
+	_portrait.speak(NpcTalk.mood_of(npc_id), line)
 
 
 func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void:
@@ -714,12 +785,12 @@ func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
 	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)
 	if errand != "":
-		_label(errand, PaperPanel.INK, 24)
+		_hear(_label(errand, PaperPanel.INK, 24))
 	elif gift != "":
-		_label(gift, PaperPanel.INK, 24)
+		_hear(_label(gift, PaperPanel.INK, 24))
 	else:
 		var friendly: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) else []
-		_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), PaperPanel.INK, 24)
+		_hear(_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), PaperPanel.INK, 24))
 	_story(HygrometerCase.after_line(GameState, npc_id), false)
 	if npc_id == DownstreamCase.NPC:
 		_story(DownstreamCase.now_line(GameState), DownstreamCase.next_mark(GameState) != "")
@@ -735,7 +806,7 @@ func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void
 	if KnobCase.open(GameState):
 		_story(KnobCase.talk_line(GameState.hullabaloo_state, npc_id), not QuestEngine.is_done(GameState, KnobCase.QUEST_ID, who))
 	if not _has_story and errand == "" and gift == "":
-		_label(NpcMoods.after_line(GameState, npc_id, who, day), PaperPanel.INK, 22)
+		_hear(_label(NpcMoods.after_line(GameState, npc_id, who, day), PaperPanel.INK, 22))
 
 
 ## Find a button by its text even if the rows above it changed.
@@ -900,13 +971,15 @@ func _paginate() -> bool:
 	for page: String in _path:
 		depth = depth + 1 if page == MORE else 0
 	var start: int = 0
-	var limit: int = 5 if sub else 4 - int(open != null)
+	# A grid shows four tiles and More in its footer. Any other page shows at most four numbered choices, More among them.
+	var wide: int = 5 if grid else 4
+	var limit: int = wide if sub else 4 - int(open != null)
 	for level: int in depth:
 		if items.size() - start <= (4 if grid else limit):
 			start = items.size()
 			break
 		start += _take(items, start, limit - 1)
-		limit = 5
+		limit = wide
 	var more: bool = items.size() - start > (4 if grid else limit)
 	var keep: int = _take(items, start, limit - 1) if more else items.size() - start
 	for i: int in items.size():
@@ -929,15 +1002,14 @@ func _paginate() -> bool:
 	if grid:
 		_actions.columns = 4
 		_detail.show()
-		_describe(_choices[0])
-	elif not _choices.is_empty():
-		PaperPanel.set_primary(_choices[0], true)
 	for i: int in _stops.size():
 		var button: Button = _stops[i]
 		if i < mini(4, _choices.size()):
 			button.text = "%d. %s" % [i + 1, button.text]
 		if button.get_meta(&"stop") == BACK or (grid and button.get_meta(&"stop") == MORE):
 			_back_slot.add_child(button)
+			if grid:
+				button.focus_entered.connect(_blank)
 		else:
 			_actions.add_child(button)
 			if grid:
@@ -950,6 +1022,9 @@ func _paginate() -> bool:
 	if open != null:
 		_lake_slot.add_child(open)
 		_stops.append(open)  # Always one step up from Close.
+	# The place for Open is kept while Open is on offer, and on every page Back can be pressed from: Back must not move under a second click.
+	if _lake_slot != null:
+		_lake_slot.custom_minimum_size.x = LAKE_SLOT if open != null or not _path.is_empty() else 0.0
 	return true
 
 
@@ -962,6 +1037,9 @@ func _act(ask: Callable, reply: String, turn: bool = false) -> void:
 		return
 	_reading = false
 	_busy = true
+	# Nothing else can be pressed while the answer is on its way, except Goodbye. The focus stays where it was.
+	for button: Button in _stops:
+		button.disabled = button != _close_button
 	var problem: String = await ask.call()
 	if _closing or not is_inside_tree():
 		return
@@ -1007,6 +1085,7 @@ func _input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo:
 		var code: int = key.keycode if key.keycode != 0 else key.physical_keycode
 		if code in [KEY_PAGEUP, KEY_PAGEDOWN]:
+			_reading = false
 			_scroll.scroll_vertical += int(_scroll.size.y) * (-1 if code == KEY_PAGEUP else 1)
 			return
 		var index: int = code - KEY_1
@@ -1021,7 +1100,9 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
 		direction = 1
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	if direction != 0 and not _busy:
+	if direction != 0 and _busy:
+		_close_button.grab_focus()  # The one button that still works.
+	elif direction != 0:
 		_reading = false
 		_stops[posmod(PadPlace.button_index(_stops, focused) + direction, _stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_accept") and focused is Button and focused in _stops and not (focused as Button).disabled:
