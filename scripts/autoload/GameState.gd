@@ -5484,8 +5484,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
 			_air_stay.erase(player_id)
-			gnat_books.erase(player_id)
-			gnat_jars.erase(player_id)
+			var held_gnats: bool = gnat_books.erase(player_id)
+			if gnat_jars.erase(player_id) or held_gnats:
+				gnats_changed.emit()
 			kite_books.erase(player_id)
 			kite_air.erase(player_id)
 			for rid: String in rover_owners.keys():

@@ -45,7 +45,6 @@ static func kind(world_seed: int, index: int) -> int:
 		deck.remove_at(ZoneDepth.draw(roll, i, deck.size()))
 	return deck[ZoneDepth.draw(roll, index % 12, deck.size())]
 
-static var _fixed: Dictionary[Vector2i, String] = {}
 static var _terrain: FarmBorders.Taken
 static var _walls: Array[Vector2i] = []
 static var _walk: Dictionary[Vector2i, bool] = {}
@@ -55,9 +54,7 @@ static func reachable(farm: Node, ground: FarmBorders.Taken) -> Dictionary[Vecto
 	var walls: Array[Vector2i] = NpcDetours.built_cells(farm.structures, farm.stone_pieces)
 	walls.append_array(farm.dug.keys())
 	if ground != _terrain or walls != _walls:
-		if _fixed.is_empty():
-			_fixed = LayoutSweep.lane_context().fixed
-		var blocked: Dictionary[Vector2i, String] = _fixed.duplicate()
+		var blocked: Dictionary[Vector2i, String] = LayoutSweep.fixed_cells().duplicate()
 		for rock: Dictionary in BigScatter.props(farm.world_seed):
 			LayoutSweep._box(blocked, rock.at, Vector2(rock.size.x, rock.size.z) * 0.5, "rock")
 		for cell: Vector2i in walls:
@@ -186,7 +183,7 @@ static func release(farm: Node, who: String, day: int, mask: int) -> String:
 	var n: int = count(mask)
 	if (who not in farm.gnat_books and farm.gnat_books.size() >= GameState.MAX_KNOWN_GUESTS + 1) \
 			or paid & mask or jar.get("day") != day or jar.mask != mask or day < row.get("day", 0) \
-			or farm.gnat_total > LIMIT - n or mask >= 1 << spots(farm, day).size():
+			or farm.gnat_total > LIMIT - n:
 		return REFUSED
 	farm.gnat_books[who] = {"day": day, "mask": paid | mask, "seen": jar.seen,
 		"total": row.get("total", 0) + n, "full": row.get("full", 0) + int((paid | mask) == ALL)}

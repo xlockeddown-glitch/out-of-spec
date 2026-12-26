@@ -1022,6 +1022,12 @@ func verb_target() -> Dictionary:
 			var greet: Dictionary = _meetings.target()
 			if not greet.is_empty():
 				return greet
+		# The tree, and a light the jar can catch, come before the rover and the ping quest's map. The
+		# find, the telescope and the kite rack still go first, and the daytime line stays at the bottom.
+		if beside.is_empty() and find.is_empty() and scope.is_empty() and _gnats != null:
+			var glow: Dictionary = _gnats.target(true)
+			if not glow.is_empty() and (_kites == null or _kites.target().is_empty()):
+				return glow
 		# The dial gives way to everything that wants E, but not to a rover parked beside the post.
 		if beside.is_empty() and DailyDials.is_open(GameState, "camp_glass") and DailyDials.in_reach(GameState, GameState.local_player_id, "camp_glass") and _ping_map_target().is_empty():
 			var glass: Vector3 = _groundfall_camp._called.get_node("DailyDial").global_position

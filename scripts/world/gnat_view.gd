@@ -13,6 +13,8 @@ const RELEASE: int = -3
 # and not on the blossoms.
 const PROMPT_AT := Vector3(2.12, -1.5, 2.12)
 const CLOSED: String = "The night ended. The jar is back."
+const LOST: String = "The jar is back at the tree."
+const LOST_FULL: String = "The jar is back at the tree. The gnats flew home."
 signal line(text: String)
 var walkers: FarmWalkers
 var tree := MeshInstance3D.new()
@@ -30,6 +32,8 @@ var hum := AudioStreamPlayer.new()
 var chime := AudioStreamPlayer.new()
 var _held: int = 0
 var _paid: int = 0
+var _had: int = -1
+var _returning: bool = false
 var _reduced: bool = false
 var _time: Array[float] = [0, 0, 0, 0, 0]
 var _from: Array[Vector3] = []
@@ -81,14 +85,30 @@ func _ready() -> void:
 	for changed: Signal in [GameState.gnats_changed, GameState.structures_changed, GameState.crops_changed,
 			GameState.terrain_changed, GameState.stone_changed, GameState.world_seed_changed]:
 		changed.connect(refresh)
+	# Names change with the loadouts, and a twin's "(2)" tag with who is here. These outlive the view.
+	GameState.loadouts_changed.connect(refresh)
+	CoopSession.player_joined.connect(_on_roster)
+	CoopSession.player_left.connect(_on_roster)
 	GameState.farm_loaded.connect(_load)
 	_load()
+
+func _on_roster(_player_id: String) -> void:
+	refresh()
+
+func _exit_tree() -> void:
+	for roster: Signal in [CoopSession.player_joined, CoopSession.player_left]:
+		if roster.is_connected(_on_roster):
+			roster.disconnect(_on_roster)
 
 func _load() -> void:
 	_load_id += 1
 	asking = false
 	pending = 0
 	day = -1
+	_had = -1
+	_returning = false
+	# Warm the routes while the farm loads: the fixed cells take about 0.4 s to build, the walk 15 ms.
+	G.reachable(GameState, FarmBorders.open_ground(GameState.world_seed))
 	refresh()
 
 func refresh() -> void:
@@ -102,6 +122,13 @@ func refresh() -> void:
 	if pending and not asking and (jar.is_empty() or (pending & G.done(GameState, who, day)) == pending):
 		pending = 0
 	var held: int = jar.mask if jar.get("day") == today else 0
+	# A jar that vanishes in the same night, not by putting it back, was lost to the rover or the ground.
+	var jar_now: int = held if jar.get("day") == today else -1
+	if _had >= 0 and jar_now < 0 and today == day and not asking and not _returning:
+		line.emit(LOST_FULL if _had > 0 else LOST)
+	if jar_now < 0:
+		_returning = false
+	_had = jar_now
 	var paid: int = G.done(GameState, who, today)
 	spots.clear()
 	if today >= 0:
@@ -141,13 +168,16 @@ func refresh() -> void:
 			board.append(Loadout.clean_name(CoopUI.player_name(id)))
 		names.text = "\n".join(board)
 
-func target() -> Dictionary:
+# Early: only what is worth E before the rover and the ping map, so not the daytime line.
+func target(early: bool = false) -> Dictionary:
 	var who: String = GameState.local_player_id
 	if RoverController.input_blocked or PlaytestNotes.is_typing() or not G.outside(GameState, who):
 		return {}
 	var at: Vector2 = ClaimCase.foot_of(GameState, who)
 	var has_jar: bool = GameState.gnat_jars.get(who, {}).get("day") == day
 	if at.distance_to(Vector2(tree.position.x, tree.position.z)) <= G.SHELF:
+		if early and day < 0:
+			return {}
 		var slot: int = RELEASE if pending or _held else (G.RETURN if has_jar else G.TAKE)
 		var verb: String = {RELEASE: "Let them go", G.TAKE: "Take a jar", G.RETURN: "Put the jar back"}[slot]
 		return {"gnat": slot, "verb": verb if day >= 0 else "They come out after dark.", "at": tree.position + PROMPT_AT, "action": &"interact"}
@@ -169,10 +199,13 @@ func use(slot: int) -> void:
 		pending = mask
 		result = await FarmCommands.request(&"let_gnats_go", [sent, mask])
 	else:
+		_returning = slot == G.RETURN
 		result = await FarmCommands.request(&"gnat_jar", [sent, slot])
 	if book != _load_id:
 		return
 	asking = false
+	if result != "":
+		_returning = false
 	if slot == RELEASE:
 		result = reply(sent, mask, result)
 	if result != "":

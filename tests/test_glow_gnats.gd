@@ -257,8 +257,12 @@ func test_clock_back_bytes_bad_books_old_farm() -> String:
 			if d > farm.gnat_books.get(ME, {}).get("day", 0):
 				if not _fill(farm, 31) or farm.let_gnats_go(d, 31, ME) != "":
 					return "Could not pay."
-			elif farm.let_gnats_go(d, 31, ME) == "":
-				return "Rewound clock paid twice."
+			else:
+				# A full jar from an earlier day: only the clock check can refuse it.
+				if d < farm.gnat_books[ME].day and not _fill(farm, 31):
+					return "Could not fill on the earlier day."
+				if farm.let_gnats_go(d, 31, ME) == "":
+					return "Rewound clock paid twice."
 			var got: Dictionary = _bytes(farm)
 			if got.has("problem") or got.data.farm.has("gnat_jars") or farm.farm_from_dict(got.data.farm) != "" or not farm.gnat_jars.is_empty():
 				return "Bad round trip. %s" % got.get("problem", "")
@@ -418,3 +422,172 @@ func _exercise(world: World, farm: Node, view: Node) -> String:
 		if not view.spots.is_empty() or not view.reply(4, 1, FarmCommands.MAYBE_DONE_TEXT).contains("ended") or view.pending:
 			return "Pending at the turn."
 	return ""
+
+const ViewScript: GDScript = preload("res://scripts/world/gnat_view.gd")
+
+func _lines(view: Node) -> Array[String]:
+	var seen: Array[String] = []
+	view.line.connect(func(text: String) -> void: seen.append(text))
+	return seen
+
+func test_a_lost_jar_says_so_once() -> String:
+	var world: World = World.new()
+	var held: Dictionary = world._saved()
+	var jars: Dictionary = GameState.gnat_jars.duplicate(true)
+	GameState.local_player_id = ME
+	var errors: Array[String] = []
+	var view: Node = ViewScript.new()
+	world._tree().root.add_child(view)
+	var seen: Array[String] = _lines(view)
+	for kept: int in [3, 0]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 23)
+		view._load()
+		seen.clear()
+		GameState.gnat_jars[ME] = {"day": 4, "mask": kept, "seen": 0}
+		GameState.gnats_changed.emit()
+		seen.clear()
+		GameState.gnat_jars.erase(ME)
+		GameState.gnats_changed.emit()
+		GameState.gnats_changed.emit()
+		var want: Array[String] = [ViewScript.LOST_FULL if kept else ViewScript.LOST]
+		if seen != want:
+			errors.append("Lost jar (%d held) said %s." % [kept, seen])
+	# Not for a load, and not for the night ending, which has its own line.
+	GameState.gnat_jars[ME] = {"day": 4, "mask": 1, "seen": 0}
+	view._load()
+	GameState.gnat_jars.erase(ME)
+	seen.clear()
+	view._load()
+	if not seen.is_empty():
+		errors.append("Loading said %s." % [seen])
+	GameState.gnat_jars[ME] = {"day": 4, "mask": 1, "seen": 0}
+	GameState.gnats_changed.emit()
+	seen.clear()
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 12)
+	GameState.gnat_jars.erase(ME)
+	GameState.gnats_changed.emit()
+	if ViewScript.LOST in seen or ViewScript.LOST_FULL in seen:
+		errors.append("Dawn said %s." % [seen])
+	view.free()
+	GameState.gnat_jars = jars
+	world._put_back(held)
+	return " ".join(errors)
+
+func test_names_board_follows_the_room() -> String:
+	var world: World = World.new()
+	var held: Dictionary = world._saved()
+	var players: Array[String] = CoopSession.players.duplicate()
+	var loadouts: Dictionary = GameState.player_loadouts.duplicate(true)
+	var books: Dictionary = GameState.gnat_books.duplicate(true)
+	var guests: Dictionary = GameState.guest_ids.duplicate(true)
+	var total: int = GameState.gnat_total
+	var errors: Array[String] = []
+	GameState.local_player_id = ME
+	CoopSession.players.assign([ME])
+	GameState.player_loadouts = {ME: {"name": "Sam"}, "player_2": {"name": "Sam"}}
+	GameState.guest_ids = {"hash2": "player_2"}
+	GameState.gnat_total = 100
+	GameState.gnat_books = {ME: {"total": 9}, "player_2": {"total": 8}}
+	var view: Node = ViewScript.new()
+	world._tree().root.add_child(view)
+	if view.names.text != "Sam\nSam (2)":
+		errors.append("Wrong board to begin with: " + view.names.text.replace("\n", "/"))
+	CoopSession.players.append("player_2")
+	CoopSession.player_joined.emit("player_2")
+	if view.names.text != "Sam (1)\nSam (2)":
+		errors.append("Board missed a join: " + view.names.text.replace("\n", "/"))
+	CoopSession.players.erase("player_2")
+	CoopSession.player_left.emit("player_2")
+	if view.names.text != "Sam\nSam (2)":
+		errors.append("Board kept a tag after a leave: " + view.names.text.replace("\n", "/"))
+	GameState.player_loadouts["player_2"] = {"name": "Max"}
+	GameState.loadouts_changed.emit()
+	if view.names.text != "Sam\nMax":
+		errors.append("Board missed a rename: " + view.names.text.replace("\n", "/"))
+	GameState._forget_a_guest([ME])
+	if "player_2" in GameState.gnat_books or view.names.text != "Sam":
+		errors.append("Board kept a forgotten guest: " + view.names.text.replace("\n", "/"))
+	view.free()
+	CoopSession.player_left.emit("player_2")
+	CoopSession.players.assign(players)
+	GameState.player_loadouts = loadouts
+	GameState.gnat_books = books
+	GameState.guest_ids = guests
+	GameState.gnat_total = total
+	world._put_back(held)
+	return " ".join(errors)
+
+func test_prompts_beat_a_parked_rover_and_the_ping_map() -> String:
+	var world: World = World.new()
+	var save: Dictionary = world._saved()
+	var paused: bool = GameClock.paused
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 12)
+	var farm: Node = await world._open_farm()
+	var problem: String = await _rover_prompts(world, farm)
+	world._end_farm(farm)
+	world._put_back(save)
+	GameClock.paused = paused
+	return problem
+
+func _rover_prompts(world: World, farm: Node) -> String:
+	var view: Node = farm._gnats
+	var beside: Vector2 = G.TREE + Vector2.RIGHT
+	# The walker and the rover settle onto the ground; look again if the first look came too soon.
+	for attempt: int in 4:
+		await world._stand(beside)
+		await world._park(farm, beside + Vector2(3, 0))
+		await world._frames(4)
+		if world._verb(farm) == farm.VERB_ROVER:
+			break
+	# By day the line stays at the bottom: the rover, and then the ping map, come before it.
+	if world._verb(farm) != farm.VERB_ROVER:
+		return "Daytime line beat the rover. %s" % farm.verb_target()
+	_ping_stage(true)
+	await world._park(farm, beside + Vector2(40, 0))
+	if world._verb(farm) != PingCase.line("verb_map"):
+		return "Daytime line beat the ping map. %s" % farm.verb_target()
+	_ping_stage(false)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 23)
+	await world._frames()
+	for stage: bool in [false, true]:
+		_ping_stage(stage)
+		for rover_at: Vector2 in [beside + Vector2(3, 0), beside + Vector2(0, 4)]:
+			await world._park(farm, rover_at)
+			if world._verb(farm) != "Take a jar":
+				return "Rover (ping %s) hid the tree. %s" % [stage, farm.verb_target()]
+			if farm.walker_caption() == "":
+				return "Getting in lost its own line."
+	_ping_stage(false)
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames()
+	if world._verb(farm) != "Put the jar back" or not G.spots(GameState, 4).size() == 5:
+		return "No jar from E beside a rover. %s" % farm.verb_target()
+	var light: Vector2 = view.spots[0]
+	for stage: bool in [false, true]:
+		_ping_stage(stage)
+		await world._stand(light)
+		await world._park(farm, light + Vector2(3, 0))
+		if world._verb(farm) != "Catch the gnat":
+			return "Rover (ping %s) hid the light. %s" % [stage, farm.verb_target()]
+		# With no jar there is nothing to catch, so the rover and the map speak again.
+		var jar: Dictionary = GameState.gnat_jars.get(ME, {})
+		GameState.gnat_jars.erase(ME)
+		view.refresh()
+		var plain: String = world._verb(farm)
+		GameState.gnat_jars[ME] = jar
+		view.refresh()
+		if plain != farm.VERB_ROVER:
+			return "Light without a jar said %s." % plain
+	_ping_stage(false)
+	return ""
+
+func _ping_stage(on: bool) -> void:
+	if on:
+		GameState.quest_state[PingCase.QUEST_ID] = {}
+		var state: Dictionary = PingCase.clean()
+		state.lent = true
+		GameState.second_state[PingCase.KEY] = state
+	else:
+		GameState.quest_state.erase(PingCase.QUEST_ID)
+		GameState.second_state.erase(PingCase.KEY)
