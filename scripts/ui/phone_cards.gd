@@ -98,7 +98,12 @@ func _input(event: InputEvent) -> void:
 
 func _exit_tree() -> void:
 	# Only hand the rover back if nobody else has since: a pause closing underneath keeps its own say.
+	# An open pause screen needs the block only while others are connected, which may have
+	# changed since this opened.
 	if RoverController.input_blocked:
 		RoverController.input_blocked = _blocked
+		for node: Node in get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP):
+			if node is PauseUI and node.visible:
+				RoverController.input_blocked = not PauseUI.is_alone()
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
 		_before.grab_focus()

@@ -346,11 +346,15 @@ func _refresh_strip() -> void:
 	if GameSettings.phone_card("step"):
 		next = _pinned_label.text if _pinned_label.visible else str(QuestLog.tractor_job_card(GameState, GameState.local_player_id).get("step", ""))
 	# Jobs already taken still show, as the full phone lists them.
+	var taken: String = ""
 	if not _jobs_active.is_empty():
-		var taken: String = _jobs_active[0] + (" +%d" % (_jobs_active.size() - 1) if _jobs_active.size() > 1 else "")
-		next = taken if next == "" else next + "\n" + taken
-	strip.tell(_clock_label.text + "    " + _credits_label.text, next,
-		" · ".join(alerts), (", ".join(offers) + ": " + key) if not offers.is_empty() else "")
+		taken = _jobs_active[0] + (" +%d" % (_jobs_active.size() - 1) if _jobs_active.size() > 1 else "")
+	# The first warning is the most urgent; the rest are counted, so none hides behind a "...".
+	var warning: String = alerts[0] if not alerts.is_empty() else ""
+	if alerts.size() > 1:
+		warning += "  +%d more" % (alerts.size() - 1)
+	strip.tell(_clock_label.text + "    " + _credits_label.text, next, warning,
+		(", ".join(offers) + ": " + key) if not offers.is_empty() else "", taken)
 
 
 ## The scene has resolved shared keys (especially E) before asking to reveal a row. A key brings

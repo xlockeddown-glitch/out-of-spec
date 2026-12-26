@@ -156,26 +156,38 @@ func _bay_and_spool_keys() -> String:
 		farm._rover.global_position = RoverAutopilot.stop_position("bram_bay")
 		farm._bram_bay.rover_inside = true
 		farm._refresh_bram()
-		hud.show_wheel_service("Due", true)
-		hud.set_relay(false, false, "1", true)
-		hud.set_encoder_wrap(true, true)
+		var shelf: Callable = func() -> void:
+			farm._refresh_bram()
+			hud.show_wheel_service("Due", true)
+			hud.set_relay(false, false, "1", true)
+			hud.set_encoder_wrap(true, true)
+		shelf.call()
 		var cases: Dictionary = {&"interact":"Bram", &"wheel_service":"wheels", &"fuel_can":"fuel can", &"install_spool":"Silk spool", &"wrap_encoder":"Wrap"}
 		# A BUY row that is shut keeps its key's old answer (Bram's reason); only open rows are tested.
 		for i: int in mini(GameState.bram_catalog().size(), 9):
 			var row: Button = hud._standards_box.get_child(i) as Button if i < hud._standards_box.get_child_count() else null
 			if row != null and not row.disabled:
 				cases[ActionsMenuUI.BUY_ACTIONS[i]] = "standards"
+		var problem: String = ""
 		for action: StringName in cases:
 			if not hud.put_away: GameSettings.toggle_phone()
-			if not hud.strip.choice.text.contains(cases[action]): return "No notice for " + action
+			shelf.call()
+			if not hud.strip.choice.text.contains(cases[action]):
+				problem = "No notice for " + action
+				break
+			farm._armed_standard = ""
+			check._asked.clear()
 			farm._unhandled_input(check._press(action))
 			if hud.put_away or farm._armed_standard != "" or not check._asked.is_empty():
-				GameState.crystal_ore = ore
-				GameState.credits = credits
-				return "First press must only show " + action
+				problem = "First press must only show " + action
+				break
+			# The phone is out now, so the same key does what its button does, or says why not.
+			if not _acts(check, farm, action):
+				problem = "Second press of %s gave no command and no words." % action
+				break
 		GameState.crystal_ore = ore
 		GameState.credits = credits
-		return "")
+		return problem)
 
 
 func _warnings_binding_and_fit() -> String:
@@ -189,20 +201,22 @@ func _warnings_binding_and_fit() -> String:
 	hud.set_relay(false, false, "1", true)
 	hud._pinned_label.text = "A step ".repeat(40)
 	hud._pinned_label.show()
+	var kept_pad: bool = Controls.pad_present_override
+	var kept_device: Controls.Device = Controls.last_device
 	var key := InputEventKey.new()
 	key.keycode = KEY_END
 	KeyBindings.apply_plan(KeyBindings.plan(KeyBindings.Kind.KEY, &"phone_toggle", key))
 	hud._refresh_strip()
 	var problem: String = ""
-	for word: String in ["battery", "fuel", "tolerance", "STORM"]:
-		if not hud.strip.warning.text.contains(word): problem = "Missing " + word
+	if not hud.strip.warning.text.begins_with("Low battery") or not hud.strip.warning.text.ends_with("more"):
+		problem = "Warnings were not the first and a count: " + hud.strip.warning.text
 	if not hud.strip.choice.text.ends_with("End"): problem = "Old binding."
 	Controls.pad_present_override = true
 	Controls.last_device = Controls.Device.PAD
 	hud._refresh_keys()
 	if not hud.strip.choice.text.ends_with(ActionsMenuUI.CHORD_TEXT): problem = "Missing pad chord."
-	Controls.pad_present_override = false
-	Controls.last_device = Controls.Device.KEY
+	Controls.pad_present_override = kept_pad
+	Controls.last_device = kept_device
 	KeyBindings.reset_all()
 	hud._refresh_keys()
 	hud._pinned_label.text = "A step ".repeat(40)
@@ -323,6 +337,33 @@ func _slide_tween_returns_home() -> String:
 		return "")
 
 
+## One press of `action` on the farm: true if it asked the host for something or said something.
+func _acts(check: Parity, farm: Node, action: StringName) -> bool:
+	check._asked.clear()
+	farm._hud._log_lines.clear()
+	farm._unhandled_input(check._press(action))
+	return not check._asked.is_empty() or not farm._hud._log_lines.is_empty()
+
+
+func test_spool_key_says_when_it_cannot() -> String:
+	return await _own(_spool_key_says_when_it_cannot)
+
+
+## With the phone away and no spool to put in, the key shows nothing to unfold and still answers.
+func _spool_key_says_when_it_cannot() -> String:
+	var check: Parity = Parity.new()
+	return check._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		var hud: FieldPhoneHUD = farm._hud
+		var spools: int = GameState.optical_silk_spools
+		GameState.optical_silk_spools = 0
+		hud.set_relay(false, false, "0", false)
+		if not hud.put_away: GameSettings.toggle_phone()
+		var said: bool = _acts(check, farm, &"install_spool")
+		var out: String = "" if said and hud.put_away and str(hud._log_lines).contains("No silk spool") else "No answer to a spool key with no spool: %s %s" % [check._asked, hud._log_lines]
+		GameState.optical_silk_spools = spools
+		return out)
+
+
 func test_keys_need_a_real_row() -> String:
 	return await _own(_keys_need_a_real_row)
 
@@ -362,12 +403,36 @@ func _keys_need_a_real_row() -> String:
 		# 4. The open row does bring it out, and a second press then acts.
 		if not hud.reveal(&"trade") or hud.put_away: problem = "An open row did not bring the phone out."
 		if not hud.put_away: GameSettings.toggle_phone()
-		# 5. On foot the farm keeps its own refusal: the same press does not bring the phone out.
-		CoopWalkers.asking = true
-		farm._unhandled_input(check._press(&"install_spool"))
-		farm._unhandled_input(check._press(&"accept_job_1"))
-		farm._unhandled_input(check._press(&"interact"))
-		if not hud.put_away: problem = "On foot a key took the phone out."
+		GameState.credits = 99999
+		hud.show_fuel_can()
+		hud.set_relay(false, false, "1", true)
+		var open: Array[Dictionary] = []
+		for i: int in 3:
+			open.append({"text": "Offer %d" % i, "disabled": false})
+		GameState.job_board.clear()
+		for i: int in 3:
+			GameState.job_board.append(GameState._job_templates()[0].duplicate(true))
+		hud.show_jobs([], open, "")
+		var buy: Callable = func(asked_now: Array) -> bool: return asked_now.any(func(one: Array) -> bool: return one[0] == &"buy_fuel_can")
+		farm._unhandled_input(check._press(&"fuel_can"))
+		if hud.put_away or not check._asked.is_empty(): problem = "The fuel can key did not only show the row."
+		check._asked.clear()
+		farm._unhandled_input(check._press(&"fuel_can"))
+		if not buy.call(check._asked): problem = "The second fuel can press did not buy: %s" % [check._asked]
+		GameSettings.toggle_phone()
+		# 5. On foot, or riding, the farm keeps its own refusal: the key does not bring the phone out
+		# and it still gives its command or its words.
+		for who: String in ["on foot", "riding"]:
+			if who == "riding": CoopWalkers.riding[GameState.local_player_id] = "rover_other"
+			else: CoopWalkers.asking = true
+			for action: StringName in [&"install_spool", &"accept_job_1", &"fuel_can", &"wheel_service"]:
+				if not hud.put_away: GameSettings.toggle_phone()
+				if not _acts(check, farm, action): problem = "%s: %s gave no command and no words." % [who, action]
+				if not hud.put_away: problem = "%s: %s took the phone out." % [who, action]
+			farm._unhandled_input(check._press(&"interact"))
+			if not hud.put_away: problem = who + ": E took the phone out."
+			CoopWalkers.riding.erase(GameState.local_player_id)
+			CoopWalkers.asking = asked
 		CoopWalkers.asking = asked
 		GameState.crystal_ore = ore
 		GameState.credits = credits
@@ -382,12 +447,38 @@ func _tunnels_keys_on_foot() -> String:
 	var check: Parity = Parity.new()
 	return check._in_scene(SceneSwitcher.TUNNELS_SCENE, func(zone: Node) -> String:
 		var hud: FieldPhoneHUD = zone._hud
-		if not hud.put_away: GameSettings.toggle_phone()
-		var asked: bool = CoopWalkers.asking
-		CoopWalkers.asking = true
-		zone._unhandled_input(check._press(&"install_spool"))
-		var problem: String = "" if hud.put_away else "Tunnels: on foot the spool key took the phone out."
-		CoopWalkers.asking = asked
+		var me: String = GameState.local_player_id
+		var problem: String = ""
+		GameState.job_board.clear()
+		for i: int in 3:
+			GameState.job_board.append(GameState._job_templates()[0].duplicate(true))
+		var open: Array[Dictionary] = []
+		for i: int in 3:
+			open.append({"text": "Offer %d" % i, "disabled": false})
+		hud.show_jobs([], open, "")
+		hud.set_relay(false, false, "1", true)
+		# Seated: the first press shows the row, the second takes the job or installs the spool.
+		for action: StringName in [&"accept_job_1", &"install_spool"]:
+			if not hud.put_away: GameSettings.toggle_phone()
+			check._asked.clear()
+			zone._unhandled_input(check._press(action))
+			if hud.put_away or not check._asked.is_empty(): problem = "Tunnels: %s must only show the row first." % action
+			zone._unhandled_input(check._press(action))
+			var want: StringName = &"accept_job" if action == &"accept_job_1" else &"slot_spool_into_relay"
+			if not check._asked.any(func(one: Array) -> bool: return one[0] == want):
+				problem = "Tunnels: the second %s press did not ask: %s" % [action, check._asked]
+		# On foot in the zone: no key takes the phone out and each gives the refusal.
+		CoopWalkers.in_zone[me] = { "zone": ZoneDepth.ZONE, "depth": 0, "pose": [0.0, 0.0, 0.0, 0.0, 0.0] }
+		if not CoopWalkers.is_in_zone(me) or not zone._on_foot(): problem = "Test setup: not on foot in the zone."
+		for action: StringName in [&"accept_job_1", &"install_spool"]:
+			if not hud.put_away: GameSettings.toggle_phone()
+			hud._log_lines.clear()
+			check._asked.clear()
+			zone._unhandled_input(check._press(action))
+			if not hud.put_away: problem = "Tunnels: on foot %s took the phone out." % action
+			if not check._asked.is_empty() or not str(hud._log_lines).contains(CoopWalkers.REFUSAL):
+				problem = "Tunnels: on foot %s gave %s, %s." % [action, check._asked, hud._log_lines]
+		CoopWalkers.in_zone.erase(me)
 		return problem)
 
 
@@ -417,9 +508,42 @@ func _strip_keeps_warnings_and_jobs() -> String:
 	hud.show_jobs([], shut, "")
 	if hud.strip.choice.text.contains("Jobs"): problem = "Jobs hinted with every offer shut."
 	hud.show_jobs(PackedStringArray(["Fix a gauge", "Other"]), shut, "")
-	if not hud.strip.step.text.contains("Fix a gauge") or not hud.strip.step.text.contains("+1"): problem = "Active jobs hidden."
+	if not hud.strip.job.text.contains("Fix a gauge") or not hud.strip.job.text.contains("+1") or not hud.strip.job.visible: problem = "Active jobs hidden."
 	hud.show_jobs([], [{"text":"Offer", "disabled":false}], "")
 	if not hud.strip.choice.text.contains("Jobs"): problem = "Open job not hinted."
+	hud.free()
+	return problem
+
+
+func test_strip_renders_job_and_warnings() -> String:
+	return await _own(_strip_renders_job_and_warnings)
+
+
+## What the player sees, not the text behind it: a long pinned step cannot push the taken job off
+## the case, and a pile of warnings is one line plus a count.
+func _strip_renders_job_and_warnings() -> String:
+	if not GameSettings.put_away(): GameSettings.toggle_phone()
+	var hud: FieldPhoneHUD = Phone.instantiate()
+	tree.root.add_child(hud)
+	hud.set_battery(0.01)
+	hud.set_fuel(0.1)
+	hud.set_drift(1, DriftingSensor.Band.OUT_OF_TOLERANCE)
+	hud.set_storm_badge("STORM TODAY")
+	hud.set_uplink(false, 0.0, 0.0)
+	hud.set_glitch("Steering pulls left")
+	hud._pinned_label.text = "A long step with many words in it. ".repeat(12)
+	hud._pinned_label.show()
+	hud.show_jobs(PackedStringArray(["Fix a gauge", "Other"]), [], "")
+	await tree.process_frame
+	await tree.process_frame
+	var strip: Node = hud.strip
+	var face: Rect2 = strip.face.get_global_rect()
+	var problem: String = ""
+	if not strip.job.is_visible_in_tree() or strip.job.get_visible_line_count() < 1 or not face.grow(1).encloses(strip.job.get_global_rect()):
+		problem = "The taken job is not on the case."
+	if strip.step.get_visible_line_count() > 2: problem = "The step took more than two lines."
+	if strip.warning.get_line_count() != 1 or not strip.warning.text.contains("+5 more") or not strip.warning.text.begins_with("Low battery"):
+		problem = "Warnings were not one line and a count: %s" % strip.warning.text
 	hud.free()
 	return problem
 
@@ -435,10 +559,16 @@ func _replayed_lines_are_not_new() -> String:
 	tree.root.add_child(hud)
 	var problem: String = ""
 	hud.replay_log(PackedStringArray(["JOB NOT ACCEPTED: stop first.", "AUDIT DAY: coming"]))
-	if hud._attention.is_processing() or hud.strip.is_processing(): problem = "Replay raised attention."
-	if not FieldPhoneHUD._is_urgent_notice("TOTAL FINE: 10"): problem = "Fine is not urgent."
+	if not hud._attention.is_stopped() or hud.strip.is_processing(): problem = "Replay raised attention."
+	hud.push_log("Plain chat")
+	if not hud._attention.is_stopped(): problem = "Plain chat raised attention."
+	# A live notice with the log card off: the log comes up for a while, with the phone out.
+	GameSettings.toggle_phone()
 	hud.push_log("AUDIT DAY: today")
-	if not hud.strip.slips[0].visible and not hud.strip.slips[1].visible: problem = "Audit day not shown."
+	if hud._attention.is_stopped(): problem = "A live urgent notice did not raise attention."
+	if not hud._log_scroll.is_visible_in_tree(): problem = "The log did not come up for the notice."
+	hud._attention.stop()
+	hud._attention.timeout.emit()
 	hud.free()
 	return problem
 
@@ -452,6 +582,7 @@ func _slips_rules() -> String:
 	var hud: FieldPhoneHUD = Phone.instantiate()
 	tree.root.add_child(hud)
 	var problem: String = ""
+	GameSettings.set_phone_card("log", false)
 	# "On foot." is a status line, not a refusal.
 	hud.push_log("On foot. Lin gets back in the rover.")
 	for i: int in 6:
@@ -474,8 +605,9 @@ func _slips_rules() -> String:
 	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.text == "Plain chat") or hud.strip.missed < 1:
 		problem = "Plain chat pushed out a refusal."
 	# A loaded farm clears slips and attention.
+	if hud._attention.is_stopped(): problem = "Test setup: attention never started."
 	GameState.farm_loaded.emit()
-	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.visible) or hud._attention.is_processing():
+	if hud.strip.slips.any(func(slip: Label) -> bool: return slip.visible) or not hud._attention.is_stopped():
 		problem = "Old slips survived a load."
 	hud.free()
 	return problem

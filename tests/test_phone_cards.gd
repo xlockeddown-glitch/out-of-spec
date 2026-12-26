@@ -194,3 +194,34 @@ func _close_once_and_hand_back() -> String:
 	held.free()
 	if RoverController.input_blocked: problem = "Closing re-blocked the rover."
 	return problem
+
+
+func test_close_follows_the_pause_underneath() -> String:
+	return await _own(_close_follows_the_pause_underneath)
+
+
+## A pause open under the page needs the block only while others are connected, and that can
+## change while the page is open. Closing the page leaves what the pause needs now.
+func _close_follows_the_pause_underneath() -> String:
+	var problem: String = ""
+	var kept_players: Array[String] = CoopSession.players.duplicate()
+	var kept_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	for joins: bool in [true, false]:
+		CoopSession.players.assign(["player_1"] if joins else ["player_1", "player_2"])
+		var pause := PauseUI.new()
+		pause.saver = func() -> String: return ""
+		tree.root.add_child(pause)
+		pause.open()
+		var page: Page = _page()
+		CoopSession.players.assign(["player_1", "player_2"] if joins else ["player_1"])
+		pause._on_players_changed()
+		page.free()
+		if RoverController.input_blocked != joins:
+			problem = "After %s, closing the page left input_blocked=%s." % ["a join" if joins else "a leave", RoverController.input_blocked]
+		pause.close()
+		pause.free()
+		tree.paused = false
+	CoopSession.players.assign(kept_players)
+	FarmCommands.guest = kept_guest
+	return problem

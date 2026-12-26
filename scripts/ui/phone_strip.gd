@@ -7,6 +7,7 @@ var face := PanelContainer.new()
 var rows := VBoxContainer.new()
 var heading := ScopeTheme.label("", ScopeTheme.CARD_INK, 18)
 var step := ScopeTheme.label("", ScopeTheme.CARD_INK, 17)
+var job := ScopeTheme.label("", ScopeTheme.CARD_INK, 16)
 var warning := ScopeTheme.label("", ScopeTheme.CARD_ALERT, 16)
 var choice := ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, 16)
 var slips: Array[Label] = []
@@ -29,9 +30,9 @@ func _ready() -> void:
 	face.add_child(rows)
 	rows.mouse_filter = MOUSE_FILTER_IGNORE
 	rows.add_theme_constant_override("separation", 1)
-	for label: Label in [heading, step, warning, choice]:
+	for label: Label in [heading, step, job, warning, choice]:
 		rows.add_child(label)
-		label.max_lines_visible = 2
+		label.max_lines_visible = 1 if label == job else 2
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.mouse_filter = MOUSE_FILTER_IGNORE
 	for i: int in 2:
@@ -62,13 +63,16 @@ func corner_rect() -> Rect2:
 	return area
 
 
-func tell(time: String, next: String, alert: String, offers: String) -> void:
-	if time == _clock and next == step.text and alert == warning.text and offers == choice.text:
+## The jobs already taken have a line of their own, so a long pinned step cannot push them out.
+func tell(time: String, next: String, alert: String, offers: String, taken: String = "") -> void:
+	if time == _clock and next == step.text and alert == warning.text and offers == choice.text and taken == job.text:
 		return
 	_clock = time
 	_name_clock()
 	step.text = next
 	step.visible = next != ""
+	job.text = taken
+	job.visible = taken != ""
 	warning.text = alert
 	warning.visible = alert != ""
 	choice.text = offers

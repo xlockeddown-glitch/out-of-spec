@@ -2446,7 +2446,11 @@ func _on_slot_spool_pressed() -> void:
 			arguments = [score, _round_helper]
 			seat = " " + MinigameScore.seat_text(score)
 	var replaced: bool = GameState.relay_slotted
-	if await FarmCommands.request(&"slot_spool_into_relay", arguments) and is_inside_tree():
+	var installed: bool = bool(await FarmCommands.request(&"slot_spool_into_relay", arguments))
+	if not installed and is_inside_tree():
+		# A key with the phone put away has no button to show why, so say it.
+		_hud.push_log("No silk spool to install.", true)
+	if installed and is_inside_tree():
 		if FarmCommands.guest:
 			# The relay itself may not have reached this copy yet.
 			_hud.push_log("Silk spool installed.%s" % seat)
@@ -4574,7 +4578,7 @@ func _use_fuel_gauge(action: StringName) -> void:
 
 func _use_fuel_can(rack_only: bool = false) -> void:
 	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
-	if plan.get("action") == &"buy_fuel_can" and _hud.reveal(&"can"):
+	if plan.get("action") == &"buy_fuel_can" and _reveal_row(&"can"):
 		return
 	if plan.is_empty():
 		_hud.push_log("No fuel can in reach.", true)
