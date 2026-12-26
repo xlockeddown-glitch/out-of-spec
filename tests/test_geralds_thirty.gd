@@ -64,7 +64,7 @@ func _play(farm: Node, walkers: Node, pick: String) -> String:
 			return why
 	if not farm.side_choose(ID, "some" if pick == "all" else "all").ok or not farm.side_choose(ID, pick).ok:
 		return "Cannot change our minds today."
-	if not QuestEngine.is_done(farm, ID) or before != [farm.credits, farm.lab_xp - 60]:
+	if not QuestEngine.is_done(farm, ID) or before != [farm.credits, farm.lab_xp - 60] or farm.quest_points.get(HOST, {}).get(ID) != 1:
 		return "Wrong pay."
 	for day: int in [0, 1, 2, 3, 40]:
 		GameClock.elapsed_days = start + day
@@ -242,6 +242,12 @@ func _sow(room: Room, scene: WalkAreaScene, camp: GroundfallCamp) -> String:
 			var why: String = room._cost(scene._root, 60000, 2)
 			if why != "":
 				return why
+			var reduced: bool = GameSettings.reduced_effects()
+			GameSettings.set_reduced_effects(true)
+			props._process(0.1)
+			GameSettings.set_reduced_effects(reduced)
+			if props._vines.rotation != Vector3.ZERO:
+				return "Peas still moving with reduced effects."
 			var gap: bool = true
 			for p: Vector3 in vines.get_faces():
 				if absf(p.x) < 0.18 and p.y > 0.3:
