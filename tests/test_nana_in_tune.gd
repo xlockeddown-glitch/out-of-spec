@@ -31,7 +31,7 @@ func test_five_notes_six_spoons_and_eight_peaks() -> String:
 		if i >= 3:
 			continue
 		var error: float = [1.6, 1.0, 1.2][i]
-		for below: bool in [true, false]:
+		for below: bool in [false, true]:
 			var meters: float = 60.0 / (notes[i] + (-error if below else error))
 			var changed: float = absf(60.0 / (meters - 0.0015) - notes[i])
 			if Q.ERRORS[i] != error or absf(Q.twin(i, below) - meters) > 1e-9:
