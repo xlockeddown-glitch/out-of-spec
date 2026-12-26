@@ -74,6 +74,7 @@ const VERB_CHECK_SCALE: String = "Check scale"
 const SIGN_CLAIMS: String = "CLAIMS"
 const SIGN_BENCH: String = "BALANCE AND SCALE"
 
+var table_click: Clickable
 var camp_click: Clickable
 var dock_click: Clickable
 ## The shop's gear clicks by gear id (their hints say what is owned).
@@ -194,6 +195,14 @@ func _build_world() -> void:
 	camp_click.clicked.connect(_on_camp)
 	GameState.camps_changed.connect(_refresh_camp_hint)
 	_refresh_camp_hint()
+	if _moon() == BELT:
+		var table := WeightTable.new()
+		table.name = "WeightTable"
+		add_child(table)
+		var verb: String = "Find the false weight"
+		table_click = _clickable(Clickable.new(), FalseWeight.TABLE + Vector3.UP*1.3, Vector3(2.3,2.5,2.3), verb, verb, _near_table)
+		table_click.enabled = false
+		table_click.clicked.connect(_open_table)
 	# Small clutter with no collision (ZoneScatter); the Outer Moons deck, built from this one, gets none.
 	var clutter: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if not clutter.is_empty():
@@ -501,10 +510,29 @@ func _on_console() -> void:
 
 ## The camp's hint is worded again when the camp opens or shuts (camps_changed) and when the
 ## local player's bed changes (watched here: CoopBeds has no signal for it).
+func _near_table() -> bool:
+	return table_click != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
+		and walker.global_position.distance_to(FalseWeight.TABLE) <= FalseWeight.REACH
+
+func _open_table() -> void:
+	if _near_table() and _has_trip() and not QuestsUI.other_panel_open(get_tree()):
+		get_node("UI").add_child(FalseWeightUI.new())
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _near_table() and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_open_table()
+	else:
+		super(event)
+
 func _process(delta: float) -> void:
+	if table_click != null and table_click.enabled != _near_table():
+		table_click.enabled = _near_table()
 	if CoopBeds.in_bed.has(GameState.local_player_id) != _hint_asleep:
 		_refresh_camp_hint()
 	super(delta)
+	if _near_table() and _toast_left <= 0 and _pad_pointer.active_selection() == null and Clickable.hovered == null:
+		_hint.text = "%s   %s" % [Controls.prompt(&"interact"), table_click.verb]
 
 
 func _refresh_camp_hint() -> void:

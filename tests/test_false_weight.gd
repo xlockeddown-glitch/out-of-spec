@@ -140,3 +140,129 @@ func test_save_keeps_shared_count() -> String:
 			if farm.farm_dict_problem(saved) == "":
 				return "Bad save passed."
 		return "")
+
+func test_round_table_stand_and_clearance() -> String:
+	var tree: SceneTree = Engine.get_main_loop()
+	var moon := MoonHub.new()
+	tree.root.add_child(moon)
+	var bad: Array[String] = []
+	if moon.table_click != null or moon._near_table() or moon.has_node("WeightTable"):
+		bad.append("Table on moon.")
+	moon.free()
+	var hub := BeltHub.new()
+	tree.root.add_child(hub)
+	var table: WeightTable = hub.get_node("WeightTable")
+	var held: Dictionary = GameState.false_weights
+	var old: Dictionary = GameState.player_loadouts.duplicate(true)
+	var rows: Dictionary = {}
+	for who: String in ["player_1","player_2","player_3"]:
+		GameState.player_loadouts[who] = {"name":"WWWWWWWWWWWWWWWW"}
+		rows[who] = {"count": 12}
+	var previous: int = 0
+	for total: int in [0,1,4,5,11,12,23,24,39,40]:
+		GameState.false_weights = {"total": total, "rows": rows}
+		table.refresh()
+		var triangles: int = MoonKit.triangles(table.mesh)
+		if triangles > 3700 or table.mesh.get_surface_count() != 1 or (triangles > previous) != (total in WeightTable.STEPS or total == 0):
+			bad.append("Stand at %d has %d triangles." % [total, triangles])
+		previous = triangles
+		if table.leaders.visible != (total == 40):
+			bad.append("Sign at %d" % total)
+	hub.walker.position = W.TABLE + Vector3.RIGHT*(W.REACH-0.01)
+	hub.camera.follow_smoothing = 0
+	hub.camera._process(0)
+	hub._process(0)
+	if not hub.table_click.enabled or not hub._can_prompt(hub.table_click) or not hub._pad_pointer.is_pickable(hub.table_click):
+		bad.append("Unreachable.")
+	var cam: Camera3D = hub.camera
+	if table.leaders.text.split("\n").size() != 3 or table.leaders.pixel_size*60*cam.get_viewport().get_visible_rect().size.y/cam.size < 12:
+		bad.append("Small names.")
+	hub.walker.position.x += 0.02
+	if hub._near_table():
+		bad.append("Far prompt.")
+	for at: Vector3 in BeltHub.BELT_SPOTS.values() + [BeltHub.DOCK_ARRIVE_AT,Camp.position(Shuttle.BELT)]:
+		var reach: float = Camp.MOON_REACH_M if at == Camp.position(Shuttle.BELT) else PhobosHub.REACH_M
+		if at.distance_to(W.TABLE) <= W.REACH + reach or cam.unproject_position(at).distance_to(cam.unproject_position(W.TABLE)) < 160:
+			bad.append("Prompt conflict at %s" % at)
+	for world: int in [0,2,4]:
+		var pits: Array[Vector3] = MoonPlans.craters(Shuttle.BELT, world)
+		for step: int in range(-6,2):
+			var at: Vector3 = table.to_global(Vector3(step,0,0))
+			for pit: Vector3 in pits:
+				if at.distance_to(Vector3(pit.x,0,pit.y)) < pit.z + MoonPlans.RIM_REACH_M + 1.3:
+					bad.append("Crater")
+			for rock: Dictionary in BeltHub.deck_rocks(pits):
+				if at.distance_to(rock.at) < rock.wide*0.6+1.3:
+					bad.append("Rock")
+			for item: Array in BeltHub.DRESS_PROPS:
+				if at.distance_to(Vector3(item[1],0,item[2])) < 2.5:
+					bad.append("Dressing")
+	GameState.false_weights = held
+	GameState.player_loadouts = old
+	hub.free()
+	return ", ".join(bad)
+
+func test_controls_rollover_and_retry() -> String:
+	var tree: SceneTree = Engine.get_main_loop()
+	var hub := BeltHub.new()
+	tree.root.add_child(hub)
+	var day: float = GameClock.elapsed_days
+	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
+	var who: String = GameState.local_player_id
+	GameState.shuttle_trips[who] = {"moon": Shuttle.BELT, "ends_at": day+2}
+	hub.walker.position = W.TABLE + Vector3.RIGHT*2
+	var errors: Array[String] = []
+	hub._process(0)
+	var stick := InputEventJoypadMotion.new()
+	stick.axis_value = 0.9
+	hub._pad_pointer.stick_direction(stick)
+	hub.table_click.activate()
+	var ui: FalseWeightUI = hub.get_node("UI/FalseWeight")
+	ui._input(stick)
+	if ui.cursor != 0:
+		errors.append("Held stick.")
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	ui._input(key)
+	stick.axis_value = 0
+	ui._input(stick)
+	stick.axis_value = 0.9
+	ui._input(stick)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_X
+	pad.pressed = true
+	ui._input(pad)
+	if ui.left != 1 or ui.right != 2:
+		errors.append("Keys or pad.")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = ui.origin() + ui.slot(9).get_center()
+	ui._input(click)
+	if ui.history.size() != 1 or ui.left + ui.right != 0 or ui.cursor != 0:
+		errors.append("Mouse or focus.")
+	ui.free()
+	hub._open_table()
+	ui = hub.get_node("UI/FalseWeight")
+	if ui.game.proof != "" or ui.CARD.x > GameSettings.drawn_size().x/1.25 or ui.CARD.y > GameSettings.drawn_size().y/1.25:
+		errors.append("Draft or fit.")
+	var game: FalseWeight = ui.game
+	game.proves(absi(game.hidden),W.plan(game.hidden,0))
+	ui.reply("Too far.")
+	if ui.saved or not ui.message.contains("wasn't saved"):
+		errors.append("Refusal.")
+	ui.reply(FarmCommands.MAYBE_DONE_TEXT)
+	if ui.saved or ui.game != game or not ui.retry:
+		errors.append("Lost proof.")
+	ui.reply(W.SAVED)
+	if not ui.saved:
+		errors.append("Retry.")
+	GameClock.elapsed_days = floorf(day)+1
+	ui._process(0)
+	if not ui.is_queued_for_deletion():
+		errors.append("06:00")
+	hub.free()
+	GameState.shuttle_trips = trips
+	GameClock.elapsed_days = day
+	return ", ".join(errors)
