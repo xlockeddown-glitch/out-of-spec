@@ -208,3 +208,36 @@ static func _pru(body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D],
 		wood.block(Vector3(0, y, -0.55), Vector3(1.6, 0.6, 1.6), PRU_LEATHER)
 		wood.block(Vector3(0, y, 0.24), Vector3(0.6, 0.45, 0.12), NpcFigure.BRASS)
 	_attach(upper, "Kerning", wood.mesh())
+
+
+class Bowler extends MeshInstance3D:
+	var tag: Node3D
+	var icon: Node3D
+
+	func refresh() -> void:
+		var worn: bool = GameState.side_state.get(FizzSurvey.ID, {}).get("stage") == "chosen"
+		# Portraits remove the name and mood after building the body.
+		if worn != visible and is_instance_valid(tag):
+			var lift := 0.28 if worn else -0.28
+			tag.position.y += lift
+			icon.position.y += lift
+		visible = worn
+
+
+static func fit_bowler(head: Node3D, tag: Node3D, icon: Node3D, modelled: bool) -> void:
+	var hat := Bowler.new()
+	hat.name = "Bowler"
+	hat.tag = tag
+	hat.icon = icon
+	hat.hide()
+	# The quiff rises towards the forehead. Tip the brim up with it.
+	hat.position = Vector3(0.015, 0.46, -0.045) if modelled else Vector3(0, 0.36, -0.04)
+	hat.rotation_degrees = Vector3(9, 0, -6)
+	var kit := MoonKit.new(FIZZ_QUIFF)
+	var ink := HullabalooTown.INK
+	kit.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.32, 0.02), Vector2(0.23, 0), Vector2(0.23, 0.06),
+		Vector2(0.21, 0.15), Vector2(0.14, 0.21), Vector2(0, 0.23)]), ink, [ink, FIZZ_LAPEL, ink], 8, 0, 0)
+	hat.mesh = kit.finish()
+	head.add_child(hat)
+	GameState.side_changed.connect(hat.refresh)
+	hat.refresh()

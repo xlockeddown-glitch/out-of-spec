@@ -41,6 +41,7 @@ const HAIL_M: float = 6.0
 const Tall := preload("res://scripts/quest/footnote_quests.gd")
 const ZipLine := preload("res://scripts/world/zip_line.gd")
 var zip_line := ZipLine.new()
+var survey := FizzStand.new()
 var goat_boards: GoatBoards
 var big_loud: BigLoud
 var loud_clicks: Dictionary[String, Clickable] = {}
@@ -142,6 +143,7 @@ func _build_world() -> void:
 	_field_click("Grip", Footnotes.LAUNCH, Vector3(1.6, 2.6, 1.6))
 	zip_line.build(self, town)
 	goat_boards = GoatBoards.build(self, town)
+	survey.build(self, town)
 
 
 func _field_click(key: String, at: Vector2, size: Vector3) -> void:
@@ -464,4 +466,17 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 		if is_inside_tree() and not _leaving:
 			_toast(WellUI.said_by(reply))
 		return
+	if survey.visible and HullabalooCase.conversation(GameState.hullabaloo_state).speaker != npc_id \
+			and not zip_line.riding and not QuestsUI.other_panel_open(get_tree()):
+		var stage: String = GameState.side_state[FizzSurvey.ID].stage
+		if npc_id == Hullabaloo.OTTO and stage == "":
+			_busy = true
+			var answer: Variant = await FarmCommands.request(&"side_step", [FizzSurvey.ID, "talk"])
+			_busy = false
+			if is_inside_tree() and not _leaving:
+				_toast(WellUI.said_by(answer))
+			return
+		if npc_id == Hullabaloo.FIZZ and stage != "chosen":
+			_toast(FizzSurvey.line("fizz"))
+			return
 	NpcTalk.talk(self, npc_id)
