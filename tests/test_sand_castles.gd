@@ -477,6 +477,12 @@ func _ground(world: World, farm: Node) -> String:
 			return "The sand did not move to shelf %d once." % i
 		if GameState.sand_castles != book or farm._castles.castles.get_child_count() == 0:
 			return "The move lost a castle."
+		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
+			var stones := root.get_node(label) as FarmEdges
+			var kept: Dictionary = stones._hidden.duplicate()
+			stones._refresh()
+			if kept != stones._hidden:
+				return "%s still clears the old shelf at shelf %d." % [label, i]
 		var answer := _cleared(root, i, seen)
 		if answer != "":
 			return answer

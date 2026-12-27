@@ -298,7 +298,7 @@ func test_the_bank_rises_past_the_edge() -> String:
 ## The numbers of the pieces that something covers: a dug, paved or built cell, or what stands there for the story.
 static func _covered(pieces: Array) -> Array[int]:
 	var over: Dictionary = {}
-	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), SnowPlay.cells(), Structures.Lots.cells(), GameState.dug, GameState.stone_pieces]:
+	for cells: Dictionary in [UmbraCamp.cells(), CupboardCrack.cells(), SnowBank.cells(), SnowPlay.cells(), GameState.Castles.clearing(), Structures.Lots.cells(), GameState.dug, GameState.stone_pieces]:
 		over.merge(cells)
 	for cell: Vector2i in PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state)):
 		over[cell] = true

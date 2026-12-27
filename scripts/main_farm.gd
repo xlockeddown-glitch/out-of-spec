@@ -503,6 +503,11 @@ func _ready() -> void:
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
+	if _castles != null:
+		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
+			var stones := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
+			if stones != null:
+				_castles.moved.connect(stones._queue_refresh)
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)

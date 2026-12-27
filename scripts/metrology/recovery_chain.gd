@@ -713,10 +713,12 @@ static func _meter_step(farm: Node) -> String:
 ## A standard whose papers hold but that failed the strict audit. The pick-up for all of them
 ## doesn't take it, so it goes up the ordinary way, unless it would then miss the audit.
 static func _trip_step(farm: Node, sensor: DriftingSensor) -> String:
-	# With the audit booked it fails either way, but a standard that is away costs no fine.
-	if stage_of(farm) == "asked" and farm.credits < farm.oirm_trip_fee():
+	var no_account: bool = sensor.tier >= 1 and not farm.has_oirm_account() and not farm.lab_gate_open("oirm_account")
+	# With the audit booked, a standard that can go now is better away: that costs no fine.
+	# One that can't go before the audit is too late to earn for.
+	if stage_of(farm) == "asked" and (no_account or farm.credits < farm.oirm_trip_fee()):
 		return "late"
-	if sensor.tier >= 1 and not farm.has_oirm_account() and not farm.lab_gate_open("oirm_account"):
+	if no_account:
 		return "earn_level"
 	return "send_one" if farm.credits >= farm.oirm_trip_fee() else "earn_trip"
 
