@@ -47,7 +47,7 @@ const GONE: Array[String] = [
 	"woodlands_generator",
 ]
 ## These have a drawn file too, and the old one stays for now: a pet loads it, the mural painter
-## falls back to it, and the model gallery shows the spider. The new farm drawings shed and the patch keep their sources for comparison.
+## falls back to it, and the model gallery shows the spider. The newer drawings keep their sources for comparison.
 const HELD_BESIDE: Array[String] = [
 	"barrel_beam", "barrel_pump", "barrel_tank", "barrel_weight", "bram_bench", "bram_fuel_stand",
 	"buying_meter", "check_post", "claim_board", "claim_stake", "curlyhair", "farm_fuel_pump",
