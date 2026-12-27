@@ -102,6 +102,15 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 	for p: Vector3 in at:
 		middle += p
 	middle /= float(high * wide)
+	# A bent tube's own middle can lie outside it, so a closed skin looks out from the middle of each row.
+	var hearts := PackedVector3Array()
+	for i: int in high if closed else 0:
+		var heart := Vector3.ZERO
+		for j: int in wide:
+			heart += at[i * wide + j]
+		hearts.append(heart / wide)
+	var ringed: float = 0.0
+	var reach: float = 0.0
 	var soft := PackedVector3Array()
 	soft.resize(high * wide)
 	var facing: float = 0.0
@@ -113,6 +122,10 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 			var pc: Vector3 = at[b + wide]
 			var out: Vector3 = (pc - pa).cross(at[b] - at[a + wide])
 			facing += out.dot(pa + pc - middle * 2.0)
+			if closed:
+				var arm: Vector3 = pa + pc - hearts[i] - hearts[i + 1]
+				ringed += out.dot(arm)
+				reach += out.length() * arm.length()
 			soft[a] += out
 			soft[b] += out
 			soft[a + wide] += out
@@ -124,6 +137,8 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 				sum += soft[i * wide + j]
 			for j: int in wide:
 				soft[i * wide + j] = sum
+	if absf(ringed) > 0.05 * reach:  # Rows lying in one flat face say nothing, so those keep the whole middle.
+		facing = ringed
 	var flip: bool = (facing > 0.0) != inside  # An unturned face looks against these sums.
 	for side: int in (2 if both else 1):
 		_faces(at, soft, wide, across, tints, kind, flip != (side == 1), by_column, flat)

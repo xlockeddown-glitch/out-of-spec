@@ -11,7 +11,7 @@ import build_marmalade as c
 import build_river_bridge as stone
 import build_river_plants as bank
 from cute392_river_pump_house import House
-from cute413_shuttle import Hopper, X, Y, Z, unit
+from cute413_shuttle import Hopper, X, Y, Z, outline, unit
 from cute_mesh_glb import rotation_to
 from cute_near_lab import _ring
 from cute_round_buildings import sheet
@@ -26,18 +26,22 @@ def dial(m: Hopper, at: np.ndarray, radius: float, axis: np.ndarray = Z,
         v = (cos(a)*up+sin(a)*X)*radius
         m.pipe("dial", b.INK, [at+t*v+.078*radius*axis for t in (.55, .72)], .036*radius, 6)
     if needle:
+        # Painted for show, so not red: red means out of band.
         hub = at+radius*(.11*axis-.15*up)
-        m.pipe("dial", b.ENAMEL, [hub, hub+radius*(.47*up-.33*X)], .06*radius)
-        m.disc("dial", b.INK, hub, axis, radius*.15, radius*.12)
+        m.pipe("dial", b.INK, [hub, hub+radius*(.47*up-.33*X)], .06*radius)
+        m.disc("dial", b.BRASS, hub, axis, radius*.15, radius*.12)
 
 
-def drop(m: Hopper, at: np.ndarray, size: float, paint: str) -> None:
-    a = np.arange(16)*pi/8
-    ring = np.c_[np.cos(a), a*0, -.24*np.sin(a)]
-    m.skin("badge", paint, [at+size*(r*ring+y*Y) for y, r in
+def drop(m: Hopper, at: np.ndarray, size: float, paint: str,
+         part: str = "badge", axis: np.ndarray = Z, sides: int = 16) -> None:
+    side = np.cross(Y, axis)
+    a = np.arange(sides)*2*pi/sides
+    ring = np.outer(np.cos(a), side)-np.outer(.24*np.sin(a), axis)
+    m.skin(part, paint, [at+size*(r*ring+y*Y) for y, r in
                             [(-1, .06), (-.9, .39), (-.62, .62), (-.29, .67),
                              (.02, .58), (.8, .12), (1, .04)]], ends=True)
-    m.oval("badge", b.MILK, at+size*(-.3*X-.47*Y+.13*Z), size*np.array([.1, .17, .06]))
+    m.oval(part, b.MILK, at+size*(-.3*side-.47*Y+.13*axis),
+           size*(.1*abs(side)+.17*Y+.06*abs(axis)), lon=sides*3//4)
 
 
 def farm_fuel_pump() -> Hopper:
@@ -246,7 +250,11 @@ def river_outfall() -> Hopper:
                (11.5, 4), (11, 3.5), (11, 0)], 32)
     m.disc("grate", c.IRON, (2, .55, 0), Y, 11.3, 1.1, 24)
     for x in range(-6, 11, 3):
-        m.disc("grate", c.TIN, (x, 1.1, 0), Z, .4, 2*(121-(x-2)**2)**.5)
+        end = (121-(x-2)**2)**.5
+        # The bars stop at the pipe's round foot instead of running through it.
+        foot = max(0, 36-(x+8)**2)**.5
+        for s in (-1, 1) if foot else (0,):
+            m.disc("grate", c.TIN, (x, 1.1, s*(end+foot)/2), Z, .4, end-foot if foot else 2*end)
     for x, z in [(-5, 10), (10, 9), (8, -11)]:
         m.oval("moss", c.MOSS, (x, 4, z), (1.6, .75, 1.2))
     return m
@@ -286,8 +294,11 @@ def tub(m: Hopper, r: float, h: float, base: float) -> None:
 def river_plant_drum() -> Hopper:
     m = Hopper("river_plant_drum")
     tub(m, 6.5, 20, 2)
+    # Flatten the hoops behind the scale, which has to stay inside the old depth.
+    for points, _, _ in m.parts["hoops"][c.BRASS]:
+        points[:, 2] = np.maximum(points[:, 2], -6.6)
     m.disc("water", c.SKY, (0, 11.6, 0), Y, 4.8, .8, 24)
-    m.box("scale", c.DEEP, (0, 10, -6.3), (4, 18, 1.38), 1, .31)
+    m.box("scale", c.DEEP, (0, 10, -6.2), (4, 18, 1.2), 1, .17)
     for y in range(2, 20, 2):
         m.disc("scale", c.GOLD if y == 10 else c.MILK, (0, y, -6.85), X, .15, 3.6 if y == 10 else 2)
     m.disc("stub", c.BRASS, (5.5, 4, -5), X, 2, 3)
@@ -356,11 +367,29 @@ def river_plant_panel() -> Hopper:
     return m
 
 
+def level_window(m: Hopper) -> None:
+    """A framed glass with a graduated strip above and below it, all proud of the hoops."""
+    m.box("level", c.DEEP, (0, 22, -15.5), (9, 6.6, 2), 1.2, .1)
+    m.skin("level", c.PINE, [[(x, 22+y, z) for x, y in outline(w, h, 1.5)] for w, h, z in [
+        (10.4, 7.8, -14.5), (10.4, 7.8, -16.8), (10, 7.4, -17.2), (9, 6.4, -17.2),
+        (8.6, 6, -16.9), (8.6, 6, -16.3)]], -1)
+    for s in (-1, 1):
+        m.disc("level", c.GOLD, (s*4.75, 22, -17.1), Z, .55, .7, 8)
+    for low, high, end in [(11, 18.4, 11.6), (25.6, 33.6, 33)]:
+        y, h = (low+high)/2, high-low
+        m.box("strip", c.DEEP, (0, y, -16.1), (4.6, h, 2.4), .9, .3)
+        m.box("strip", c.SKY, (-.8, y, -17.1), (1.6, h-1.4, .8), .6, .2, steps=1)
+        for t in np.arange(low+1.6, high-1, 1.6):
+            m.skin("strip", c.MILK, [[(x, t+y, z) for x, y in [(.4, -.25), (1.7, -.25), (1.7, .25), (.4, .25)]]
+                                     for z in (-17, -17.45)], -1, True)
+        m.disc("strip", c.GOLD, (0, end, -17.2), Z, .8, .7, 8)
+
+
 def river_plant_tank() -> Hopper:
     m = Hopper("river_plant_tank")
     for x in (-11, 11):
         for z in (-11, 11):
-            m.disc("feet", c.MOSS, (x, 3, z), Y, 3.7, 6)
+            m.disc("feet", c.MOSS, (x, 3, z), Y, 3.7, 6, 12)
     # Inlet on the back, 14 units off centre after the quarter turn.
     socket(m, (14, 5, 17), Z)
     m.pipe("pipe", c.CREAM, [(14, 5, 14), (14, 5, 5)], 3, 20)
@@ -371,9 +400,20 @@ def river_plant_tank() -> Hopper:
                            (13, 17, 2, c.BRASS), (33, 17, 2, c.BRASS)]:
         House.turn(m, "bands", paint, y*Y, Y, [(15.8, -h/2), (r, .28-h/2), (r, h/2-.28), (15.8, h/2)], 32)
     m.oval("lid", c.SAGE, 35*Y, (17, 5, 17), .79, lon=32)
-    m.disc("mast", c.SEA, (7, 41, 4), Y, 2, 10)
-    m.disc("port", c.ORANGE, (-6, 40, -6), Y, 4, 4)
-    m.box("level", c.DEEP, (0, 22, -15.4), (8, 6, 2), 2, .6)
+    for y, r, h, paint in [(40, 2.9, 2, c.BRASS), (42, 1.1, 5, c.IRON), (43.8, 2.4, 1.2, c.SEA),
+                           (44.6, 2.9, 1.1, c.SKY), (45.4, 2, 1.2, c.MINT)]:
+        m.disc("mast", paint, (7, y, 4), Y, r, h, 12)
+    m.disc("port", c.BRONZE, (-6, 39.2, -6), Y, 4, 2.4)
+    m.disc("port", c.ORANGE, (-6, 41, -6), Y, 3.6, 2)
+    m.box("port", c.GOLD, (-6, 41.2, -9.6), (2.4, 1, 2), .5, .3)
+    m.box("hinge", c.BRASS, (-6.5, 40.6, -2), (2, 3.4, 1.8), .5, .3)
+    m.disc("hinge", c.IRON, (-6.5, 41.8, -2), X, 1.3, 4.4)
+    # A water-drop medallion on each side.
+    for s in (-1, 1):
+        m.disc("crest", c.BRASS, (s*15.2, 23, 0), X, 6.6, 2.2, 20)
+        m.disc("crest", c.DEEP, (s*15.4, 23, 0), X, 5.6, 2, 20)
+        drop(m, np.array([s*16.3, 22.8, 0]), 3.6, c.SKY, "crest", s*X, 12)
+    level_window(m)
     tap(m, 6)
     return m
 
@@ -382,7 +422,7 @@ def river_bridge_wall() -> Hopper:
     """Three open drains under a continuous sloping coping."""
     m = Hopper("river_bridge_wall")
     p = "prop"
-    for i, (left, right) in enumerate([(-55, -33.2), (-26.8, -3.2), (3.2, 26.8), (33.2, 55)]):
+    for i, (left, right) in enumerate([(-51.5, -33.2), (-26.8, -3.2), (3.2, 26.8), (33.2, 51.5)]):
         x = (left+right)/2
         m.box(p, stone.SANDSTONE[i], (x, 10.5, 0), (right-left, 21, 4.5), 1.18, .53)
         m.box(p, stone.DAMP[i], (x, 14, 0), (right-left, 4.7, 4.64), 1.5, .46)
@@ -398,15 +438,16 @@ def river_bridge_wall() -> Hopper:
             m.skin(p, stone.KEYSTONE if i == 4 else stone.ARCH[i%2], rows, -1, True)
     # Shear the two upper courses and cap to follow the road, leaving the sill level.
     for y, h, depth, paint in [(23, 5.6, 4.55, stone.SANDSTONE[1]), (27.5, 5, 4.43, stone.SANDSTONE[0]),
-                               (30, 2.8, 5, stone.CAP)]:
-        m.box(p, paint, (0, y, 0), (109, h, depth), 1.12, .56, steps=4)
+                               (30, 2.8, 4.8, stone.CAP)]:
+        m.box(p, paint, (0, y, 0), (103, h, depth), 1.12, .56, steps=4)
         points, normals, _ = m.parts[p][paint][-1]
         grade = .082*(np.clip((points[:, 1]-20)/5, 0, 1))
         points[:, 1] += grade*(points[:, 0]+30)
         normals[:, 0] -= grade*normals[:, 1]
         normals[:] = unit(normals)
+    # The courses end inside the posts, and each post stands a little inside its capstone.
     for x, h in [(-52.5, 31), (52.5, 40)]:
-        m.deck(p, stone.SANDSTONE[2], (x, h/2-1, 0), (5, h-2, 5), 1.6, .64)
+        m.deck(p, stone.SANDSTONE[2], (x, h/2-1, 0), (4.9, h-2, 4.9), 1.6, .64)
         m.deck(p, stone.KEYSTONE, (x, h-1.6, 0), (5, 3.2, 5), 1.6, 1)
     return m
 
@@ -441,7 +482,9 @@ def blades(m: Hopper, tall: bool) -> None:
         rows = []
         for t, width in [(0, .56), (.41, .92), (.8, .68), (1, 0)]:
             p = out*(1+6*t*t) + Y*(h*t*(2-t)-2*t**4)
-            rows.append([p+width*v for v in (side, out*.36, -side, -out*.36)])
+            # Keep the thickness square to the leaf where it bends over.
+            fold = .36*unit(np.cross(out*12*t + Y*(h*(2-2*t)-8*t**3), side))
+            rows.append([p+width*v for v in (side, fold, -side, -fold)])
         m.skin("prop", bank.GREENS[1+i%3], rows, -1)
 
 
@@ -503,8 +546,10 @@ def claim_board() -> Hopper:
     m.disc("arm", c.BRONZE, (-19.5, 39, 0), Y, .87, 5)
     m.disc("scale", c.IRON, (-19.5, 32.5, 0), Z, 6.5, 5, 24)
     dial(m, np.array([-19.5, 32.5, -2.7]), 6.5, -Z)
-    hook = [(-19+2.4*cos(a), 20+2.4*sin(a), 0) for a in np.linspace(pi, 2*pi, 10)]
-    m.pipe("hook", c.IRON, [(-19.5, 27, 0), (-21.4, 23, 0), *hook, (-16.6, 22, 0)], .8)
+    hook = [(-19+2.4*cos(a), 20+2.4*sin(a), 0) for a in np.linspace(pi, 2*pi, 8)]
+    stem = [(-19.5, 27, 0), (-19.7, 25.8, 0), (-20.45, 24.5, 0), (-21.2, 23.2, 0), (-21.4, 21.6, 0)]
+    bend(m, np.array([*stem, *hook, (-16.6, 21.6, 0)]), Z, .8, "hook", c.IRON)
+    m.oval("hook", c.IRON, (-16.6, 21.6, 0), (.86, .86, .86))
     House.turn(m, "pail", c.TIN, (-18, 0, -3), Y, [(0, 0), (3.8, 0), (5, 9), (4.4, 10), (0, 9)], 20)
     m.disc("emit_wax", c.AMBER, (-18, 9.8, -3), Y, 3.8, .9)
     m.oval("emit_wax", c.LEMON, (-19, 10.2, -5), (.94, .38, .44))
@@ -525,6 +570,15 @@ def flag(m: Hopper, wide: bool) -> None:
     m.skin("flag", [(2, c.PEEL), (4, c.AMBER), (16, c.ORANGE)], rows, -1)
 
 
+def on_flag(x: float, y: float, lift: float) -> np.ndarray:
+    """A point the given height in front of the wide flag's cloth."""
+    t = 0
+    for _ in range(8):
+        u = (y-58-1.5*sin(t*7))/20
+        t = (6+5*u-x)/(22+5*u-14.4*min(u, 1-u))
+    return np.array([x, y, -1.6+1.45*sin(8*t)-lift])
+
+
 def patch_sign() -> Hopper:
     m = Hopper("patch_sign")
     m.disc("shoe", c.MOSS, 3*Y, Y, 6, 6, 24)
@@ -535,10 +589,16 @@ def patch_sign() -> Hopper:
     flag(m, True)
     m.box("board", c.OAK, (0, 37, -3), (32, 18, 4), 3, 1.2, steps=4, roll=2)
     m.box("board", c.GRAIN, (0, 37, -5), (29, 15, 2), 2, .62)
-    m.box("patch", c.HIDE, (-4, 66, -2.3), (6, 5, 3.2), 1.1, .35)
+    # The leather follows the folds of the cloth under it.
+    rows = []
+    for x in np.linspace(-3, 3, 13):
+        h = 2.5-.9*max(0, abs(x)-2)**2
+        rows.append([on_flag(x-4, 66+y*h, lift) for y, lift in
+                     [(-1, -.2), (-1, .2), (-.88, .4), (0, .4), (.88, .4), (1, .2), (1, -.2)]])
+    m.skin("patch", c.HIDE, rows, 1, True)
     for x in (-6, -4, -2):
-        for y in (64.2, 67.8):
-            m.disc("patch", c.MILK, (x, y, -3.95), X, .17, 1.02, 8)
+        for y in (64.4, 67.6):
+            m.pipe("patch", c.MILK, [on_flag(x+d, y, .43) for d in (-.5, 0, .5)], .17)
     return m
 
 
@@ -574,6 +634,9 @@ MODELS = (
 )
 
 if __name__ == "__main__":
+    unknown = set(sys.argv[1:])-{build.__name__ for build in MODELS}
+    if unknown:
+        sys.exit("No such model: "+", ".join(sorted(unknown)))
     for build in MODELS:
         if len(sys.argv) == 1 or build.__name__ in sys.argv[1:]:
             model = build()

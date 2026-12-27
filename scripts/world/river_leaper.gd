@@ -55,6 +55,16 @@ func _ready() -> void:
 	drop.material = look
 	_splash.mesh = drop
 	add_child(_splash)
+	GameSettings.bus().reduced_effects_changed.connect(_reduce)
+	_reduce(GameSettings.reduced_effects())
+
+
+## A fish caught in the air goes back under, not left hanging there.
+func _reduce(enabled: bool) -> void:
+	_splash.visible = not enabled
+	if enabled:
+		_fish.visible = false
+		_leap_s = -1.0
 
 
 func _process(delta: float) -> void:

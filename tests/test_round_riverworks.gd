@@ -49,16 +49,41 @@ func test_cute_files_keep_their_feet_and_fit() -> String:
 		var box: AABB = _bounds(faces)
 		if not box.position.is_equal_approx(original.position) or not box.end.is_equal_approx(original.end):
 			return "%s moved from %s to %s" % [file, original, box]
-	return ""
+	var tank := (load(CUTE + "river_plant_tank.glb") as PackedScene).instantiate() as Node3D
+	var why: String = ""
+	for part: String in ["crest", "strip", "hinge", "level"]:
+		if not tank.find_child(part, true, false):
+			why = "The clean tank lost its " + part
+	tank.free()
+	return why
 
 
-func _backed(root: Node3D, at: Vector3, direction: Vector3, part: String) -> bool:
+func _backed(root: Node3D, at: Vector3, direction: Vector3, part: String, reach: float = 0.045) -> bool:
 	var surface := TriangleMesh.new()
 	var faces: PackedVector3Array = _faces(root, part)
 	if faces.is_empty():
 		return false
 	surface.create_from_faces(faces)
-	return not surface.intersect_segment(at, at + direction * 0.045).is_empty()
+	return not surface.intersect_segment(at, at + direction * reach).is_empty()
+
+
+# The middle and all four corners of a label or a bar, so a pinched window shows up.
+func _filled(node: Node3D, direction: Vector3, part: String) -> bool:
+	var size: Vector2
+	if node is Label3D:
+		var label := node as Label3D
+		size = ThemeDB.fallback_font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER,
+				-1, label.font_size) * label.pixel_size
+		size.y *= 0.7  # A line is taller than its figures.
+	else:
+		var box: Vector3 = (node as MeshInstance3D).mesh.get_aabb().size
+		size = Vector2(box.x, box.y)
+	for corner: Vector2 in [Vector2.ZERO, Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+		var at: Vector3 = node.transform * Vector3(corner.x * size.x, corner.y * size.y, 0)
+		if not _backed(node.get_parent(), at, direction, part):
+			print("  %s corner %s at %s, size %s" % [node.name, corner, at, size])
+			return false
+	return true
 
 
 func test_pump_readout_dial_and_hose() -> String:
@@ -67,14 +92,18 @@ func test_pump_readout_dial_and_hose() -> String:
 	var pump := station.get_node("FarmFuelPump") as Node3D
 	var readout := pump.get_node("MeterReadout") as Label3D
 	var why: String = ""
-	if not _backed(pump, readout.position, Vector3.FORWARD, "meter"):
+	readout.text = "188.8"
+	if not _filled(readout, Vector3.FORWARD, "meter"):
 		why = "Fuel digits off the window."
 	elif not _backed(pump, Vector3(0, 0.928, 0.27), Vector3.FORWARD, "dial"):
 		why = "Pump dial off its face."
 	else:
-		var hose: AABB = _bounds(_faces(pump, "hose"))
+		var hose: PackedVector3Array = _faces(pump, "hose")
 		for point: Vector3 in [Vector3(0.235, 0.95, -0.13), Vector3(0.275, 0.6, 0.13), Vector3(0.275, 0.21, 0)]:
-			if not hose.grow(0.005).has_point(point):
+			var gap: float = INF
+			for v: Vector3 in hose:
+				gap = minf(gap, v.distance_to(point))
+			if gap > 0.03:
 				why = "Hose misses the coupling, nozzle or loop at %s." % point
 	station.free()
 	return why
@@ -84,10 +113,12 @@ func test_bram_labels_have_backing() -> String:
 	var yard := BuyingMeter.build()
 	(Engine.get_main_loop() as SceneTree).root.add_child(yard)
 	var why: String = ""
-	for path: String in ["Bench/Plaque", "Bay/Meter/Name", "Bay/Meter/Big", "Bay/Meter/Small"]:
-		var label := yard.get_node(path) as Label3D
-		if not _backed(label.get_parent(), label.position, Vector3.BACK, "*"):
-			why = "No backing for " + path
+	# Lower-case names are the model's own parts, not the paper the script lays over them.
+	for pair: Array in [["Bench/Plaque", "plaque"], ["Bay/Meter/Name", "name"],
+			["Bay/Meter/Big", "sticker"], ["Bay/Meter/Small", "sticker"]]:
+		var label := yard.get_node(pair[0]) as Label3D
+		if why == "" and not _backed(label.get_parent(), label.position, Vector3.BACK, pair[1], 0.07):
+			why = "No backing for " + pair[0]
 	yard.free()
 	return why
 
@@ -137,8 +168,17 @@ func test_every_pipe_joint_in_place() -> String:
 				if why != "":
 					site.free()
 					return why
+	var feed := site.find_child("BuriedFeed", true, false) as MeshInstance3D
+	var deep: int = 0
+	for v: Vector3 in feed.global_transform * feed.mesh.get_faces():
+		if v.y > 0.16:
+			why = "The buried feed stands out of the ground at %s." % v
+		if v.y < -0.2:
+			deep += 1
+	if deep < 100:
+		why = "The feed is not buried."
 	site.free()
-	return ""
+	return why
 
 
 func test_live_instruments_and_water() -> String:
@@ -148,25 +188,25 @@ func test_live_instruments_and_water() -> String:
 	for pair: Array in [["MeterDigits", "window"], ["MeterUnit", "window"], ["ScreenLines", "screen"],
 			["ScreenStatus", "screen"], ["MaWindow", "test"], ["LevelBar", "level"]]:
 		var label := site.find_child(pair[0], true, false) as Node3D
-		if not _backed(label.get_parent(), label.position, Vector3.BACK, pair[1]):
+		if why == "" and not _filled(label, Vector3.BACK, pair[1]):
 			why = "Off its window: " + pair[0]
 	var filter := site.find_child("PlantFilter", true, false) as Node3D
-	if not _backed(filter, site._filter_needle.position, Vector3.BACK, "dial"):
+	if why == "" and not _backed(filter, site._filter_needle.position, Vector3.BACK, "dial"):
 		why = "Filter dial moved."
 	var hose := site.find_child("PlantWasteHose", true, false) as MeshInstance3D
 	for s: int in [-1, 1]:
 		var tip: Vector3 = hose.to_global(Vector3.UP * s * hose.mesh.get_aabb().size.y / 2)
 		var mount := filter if s == 1 else site.find_child("PlantWasteDrum", true, false) as Node3D
 		var side: Vector3 = Vector3.RIGHT * s
-		if not _backed(mount, mount.to_local(tip) - side * 0.01, side, "drain" if s == 1 else "stub"):
+		if why == "" and not _backed(mount, mount.to_local(tip) - side * 0.01, side, "drain" if s == 1 else "stub"):
 			why = "Waste hose misses " + mount.name
 	var spout := site.get_node("Spout") as Node3D
 	var lip: AABB = _bounds(spout.global_transform * _faces(spout, "lip"))
 	var tank := site.get_node("WeighTank") as Node3D
-	if lip.get_center().distance_to(tank.global_position + Vector3.UP * 1.425) > 0.01:
+	if why == "" and lip.get_center().distance_to(tank.global_position + Vector3.UP * 1.425) > 0.01:
 		why = "Spout misses the open tank."
 	var outfall := site.get_node("Outfall") as Node3D
-	if not _backed(outfall, RiverPumpSite.OUTFALL_MOUTH - Vector3.UP * 0.01, Vector3.UP, "lip"):
+	if why == "" and not _backed(outfall, RiverPumpSite.OUTFALL_MOUTH - Vector3.UP * 0.01, Vector3.UP, "lip"):
 		why = "Stream misses the mouth."
 	site.free()
 	return why
@@ -174,27 +214,55 @@ func test_live_instruments_and_water() -> String:
 
 func test_wheel_steam_and_fish_rest() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
+	var clock_paused: bool = GameClock.paused
+	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
 	var site := RiverPumpSite.build()
 	tree.root.add_child(site)
 	site.refresh({"on": true, "flowing": "relief"})
 	var fish := RiverLeaper.new()
 	tree.root.add_child(fish)
-	fish._leap_s = 0.25
-	var paused: bool = tree.paused
-	var reduced: bool = GameSettings.reduced_effects()
-	tree.paused = true
-	var held: bool = not site.can_process() and not fish.can_process()
-	tree.paused = false
-	GameSettings.set_reduced_effects(true)
-	var start: Basis = site._wheel.basis
-	site._process(0.15)
-	fish._process(0.15)
-	held = held and fish._leap_s == 0.25 and site._wheel.basis == start and site._steam_age == 0.0
+	var why: String = _rest_story(site, fish)
+	GameClock.paused = clock_paused
 	GameSettings.set_reduced_effects(reduced)
-	tree.paused = paused
 	fish.free()
 	site.free()
-	return "" if held else "Fish, wheel or steam kept moving."
+	return why
+
+
+func _rest_story(site: RiverPumpSite, fish: RiverLeaper) -> String:
+	# Stopped by the game's own clock, with the tree still running.
+	GameClock.paused = true
+	fish._leap_s = 0.25
+	var start: Basis = site._wheel.basis
+	var look_left: float = site._look_left_s
+	site._process(0.15)
+	fish._process(0.15)
+	if site._wheel.basis != start or site._steam_age != 0.0 or site._look_left_s != look_left:
+		return "The pump site kept moving with the clock paused."
+	if fish._leap_s != 0.25:
+		return "The fish kept moving with the clock paused."
+	GameClock.paused = false
+	site._process(0.15)
+	fish._process(0.15)
+	if site._wheel.basis == start or site._steam_age == 0.0 or fish._leap_s <= 0.25 or not fish._fish.visible:
+		return "Wheel, steam or fish did not move while playing."
+	if not site._relief_steam.visible:
+		return "No steam at the relief valve."
+	# Reduced effects come on in the middle of the leap and the steam.
+	GameSettings.set_reduced_effects(true)
+	if fish._fish.visible or fish._splash.visible or fish._leap_s >= 0.0:
+		return "The fish was left hanging in the air."
+	if site._relief_steam.visible:
+		return "The steam was left hanging in the air."
+	start = site._wheel.basis
+	site.refresh({"on": true, "flowing": "relief"})
+	site._process(0.15)
+	fish._process(0.15)
+	if site._relief_steam.visible or fish._fish.visible or site._wheel.basis != start:
+		return "Something moved or came back with effects reduced."
+	GameSettings.set_reduced_effects(false)
+	return "" if site._relief_steam.visible and fish._splash.visible else "The steam or splash did not come back."
 
 
 func test_bank_multimeshes_share_their_paint() -> String:

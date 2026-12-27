@@ -46,7 +46,6 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
     "river_plant_drum": ["bottom", "cuffs", "hoops", "hose", "scale", "staves", "stub", "water"],
     "river_plant_filter": ["cartridge", "clamps", "dial", "drain", "hinge", "lid", "pipe", "socket", "stand", "tubes"],
     "river_plant_panel": ["beacon", "buttons", "cabinet", "plinth", "roof", "screen", "test"],
-    "river_plant_tank": ["bands", "feet", "level", "lid", "mast", "pipe", "port", "shell", "socket", "tap"],
     "claim_board": ["arm", "back", "bail", "dial", "emit_wax", "hook", "map", "pail", "posts", "ridge", "roof", "scale", "scraps", "shoe", "straps"],
     "claim_stake": ["cap", "flag", "plate", "posts", "shoe", "ties"],
     "patch_sign": ["board", "cap", "flag", "patch", "pole", "shoe", "ties"],
@@ -311,15 +310,37 @@ def test_new_dust_swirls_share_the_track_footprint(suffix):
     validate_cute_glb(name, (CUTE_DIR / f"{name}.glb").read_bytes(), contract)
 
 
-def _without_dust(path: Path) -> tuple[bytes, bytes]:
-    """The file's description and its numbers. Rounding leaves values near 1e-16 that differ between PCs; those count as 0."""
-    raw = path.read_bytes()
-    start = 20 + int.from_bytes(raw[12:16], "little") + 8
-    words = np.frombuffer(raw[start:], dtype="<f4").copy()
-    size = np.abs(words)
-    # Whole-number indices read as far smaller floats than 1e-30, so they are still compared exactly.
-    words[(words == 0) | ((size > 1e-30) & (size < 1e-12))] = 0
-    return raw[:start], words.tobytes()
+DUST = 1e-6  # Rounding differs a little between PCs; a real edit moves far more.
+
+
+def _glb_parts(data: bytes) -> tuple[dict, list, list[tuple[int, np.ndarray]]]:
+    """The description without its ranges, the ranges, and each accessor's numbers with their type."""
+    jlen, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20 + jlen])
+    body = data[28 + jlen:]
+    ranges, numbers = [], []
+    for accessor in doc["accessors"]:
+        ranges.append([accessor.pop("min", []), accessor.pop("max", [])])
+        view = doc["bufferViews"][accessor["bufferView"]]
+        assert "byteStride" not in view and "sparse" not in accessor
+        kind = accessor["componentType"]
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[accessor["type"]]
+        numbers.append((kind, np.frombuffer(body, {5126: "<f4", 5125: "<u4", 5123: "<u2"}[kind], accessor["count"] * width,
+                                            view.get("byteOffset", 0) + accessor.get("byteOffset", 0))))
+    return doc, ranges, numbers
+
+
+def _same_model(a: bytes, b: bytes) -> bool:
+    """Whole numbers and words must match exactly, decimals to within DUST."""
+    (doc_a, ranges_a, numbers_a), (doc_b, ranges_b, numbers_b) = _glb_parts(a), _glb_parts(b)
+    if doc_a != doc_b or len(a) - struct.unpack_from("<I", a, 12)[0] != len(b) - struct.unpack_from("<I", b, 12)[0]:
+        return False
+    for pair_a, pair_b in zip(ranges_a, ranges_b):
+        for x, y in zip(pair_a, pair_b):
+            if len(x) != len(y) or not np.allclose(x, y, rtol=0, atol=DUST):
+                return False
+    return all(np.allclose(x, y, rtol=0, atol=DUST) if kind == 5126 else np.array_equal(x, y)
+               for (kind, x), (_, y) in zip(numbers_a, numbers_b))
 
 
 def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
@@ -327,7 +348,38 @@ def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
         model = build()
         file = model.name + ".glb"
         model.write_glb(tmp_path / file)
-        assert _without_dust(tmp_path / file) == _without_dust(CUTE_DIR / file), file
+        assert _same_model((tmp_path / file).read_bytes(), (CUTE_DIR / file).read_bytes()), file
+
+
+def test_same_model_forgives_dust_only() -> None:
+    data = (CUTE_DIR / "river_pipe.glb").read_bytes()
+    jlen, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20 + jlen])
+
+    def start(kind: int) -> int:
+        accessor = next(a for a in doc["accessors"] if a["componentType"] == kind)
+        return 28 + jlen + doc["bufferViews"][accessor["bufferView"]].get("byteOffset", 0)
+
+    def nudged(by: float) -> bytes:
+        out = bytearray(data)
+        struct.pack_into("<f", out, start(5126), struct.unpack_from("<f", data, start(5126))[0] + by)
+        return bytes(out)
+
+    def ranged(by: float) -> bytes:
+        def mutate(d: dict) -> None:
+            next(a for a in d["accessors"] if "min" in a)["min"][0] += by
+        return _rewrite_glb_json(data, mutate)
+
+    swapped = bytearray(data)
+    first, second = struct.unpack_from("<2I", data, start(5125))
+    assert first != second
+    struct.pack_into("<2I", swapped, start(5125), second, first)
+    assert _same_model(data, data)
+    assert _same_model(data, ranged(1e-9))
+    assert not _same_model(data, nudged(0.001))
+    assert not _same_model(data, ranged(0.001))
+    assert not _same_model(data, bytes(swapped))
+    assert not _same_model(data, _rewrite_glb_json(data, lambda d: d["nodes"][-1].update(name="other")))
 
 
 def test_contracts_file_layout_and_completeness():
