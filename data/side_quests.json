@@ -11,6 +11,8 @@
   "quests": {
     "west_lot": {"title": "West of the Plot", "return": "Take the parcel to the west mailbox."},
     "south_lot": {"title": "Room by the Market", "return": "Take the parcel to the south mailbox."},
+    "east_lot": {"title": "An Open Door", "return": "Take the parcel to the east mailbox."},
+    "far_south_lot": {"title": "Room for Everyone", "return": "Take the parcel to the far south mailbox."},
     "soup_for_two": {
       "_note": "[PLACEHOLDER] Button labels and simultaneous answer.",
       "title": "Soup for Two",

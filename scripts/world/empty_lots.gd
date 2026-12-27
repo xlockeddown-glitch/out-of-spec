@@ -34,6 +34,24 @@ const ROWS := {
 				"letter": "Barnaby Rook here. I grade the wind. Yours gets an A for manners.",
 				"ask": "Fetch the ribbon by the soil probe. It caught a promising gust.", "take": "Take the ribbon"},
 		}},
+	"east_lot": {"center": Vector2(20, 34), "mail": Vector2(2, 3.6),
+		"place": "west_parcel", "errand": Vector2(11.4, -8.3), "job": "Hang the door true",
+		"people": {
+			"wren": {"cast": "cust_teen_a", "name": "Wren Adeyo", "house": "teal_dome", "porch": "doors",
+				"letter": "I'm Wren Adeyo. I keep tiny animals company. My biggest friend is four peas long.",
+				"ask": "Fetch the little hinges by Bram's bay. Mind the little bag.", "take": "Take the hinges"},
+			"tobias": {"cast": "cust_elder_b", "name": "Tobias Quill", "house": "teal_dome", "porch": "umbrellas",
+				"letter": "Tobias Quill. I fix umbrellas. I hear it never rains here. Still, it pays to be ready.",
+				"ask": "Pick up my umbrella handle by Bram's bay. It went in for a bend.", "take": "Take the handle"},
+		}},
+	"far_south_lot": {"center": Vector2(-24, 80), "mail": Vector2(2, 3.6),
+		"place": "south_parcel", "errand": Vector2(-6, 13), "job": "Match the lamp",
+		"people": {
+			"nook": {"name": "Reading nook", "letter": "Pim here. Can we have a reading nook? I drew a map of the bench. Both ends are good.",
+				"ask": "Get Pim's book by the soil probe. It's open to the map.", "take": "Take the book"},
+			"tea": {"name": "Tea stand", "letter": "Doc, it's Bram. How about a tea stand? I've got a spare kettle. Well, three.",
+				"ask": "Fetch Bram's kettle by the soil probe. He tested the whistle twice.", "take": "Take the kettle"},
+		}},
 }
 const KEEP := "Leave room for a neighbor's house."
 const WOOD := Color("#a86038")
