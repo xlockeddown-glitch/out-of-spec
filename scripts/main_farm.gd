@@ -5032,7 +5032,8 @@ func _check_battery() -> void:
 
 func _buy_can_from_phone() -> void:
 	var answer: String = str(await FarmCommands.request(&"buy_fuel_can"))
-	if is_inside_tree(): _hud.finish_offer(&"can")
+	# A refusal or a missing answer leaves the offer up to try again; only a sale or a gone row ends it.
+	if is_inside_tree() and (answer == "" or not _hud.offer_open(&"can")): _hud.finish_offer(&"can")
 	if answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 
@@ -5066,7 +5067,7 @@ func _use_fuel_can(rack_only: bool = false) -> void:
 		_hud.push_log("No fuel can in reach.", true)
 		return
 	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
-	if is_inside_tree() and plan.action == &"buy_fuel_can":
+	if is_inside_tree() and plan.action == &"buy_fuel_can" and (answer == "" or not _hud.offer_open(&"can")):
 		_hud.finish_offer(&"can")
 	if answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)

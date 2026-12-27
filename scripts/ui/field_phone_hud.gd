@@ -204,6 +204,14 @@ var _offer: StringName
 var _offer_id: String
 var _alerts: PackedStringArray = []
 var _letter: Dictionary = {}
+var _on_letters: Callable
+## The first board, exposure tier and molt line seen on a farm are the starting point, not news.
+var _jobs_seen: bool
+var _jobs_known: PackedStringArray = []
+var _exposure_seen: int = -1
+var _molt_seen: bool
+var _molt_told: String
+var _build_told: String
 
 
 func _shortcut(words: String, act: Callable) -> Button:
@@ -234,7 +242,8 @@ func _make_strip() -> void:
 	add_child(_attention)
 	_attention.timeout.connect(_show_log)
 	GameSettings.bus().cards_changed.connect(_cards)
-	GameState.letters_changed.connect(_latest.bind(true))
+	_on_letters = _latest.bind(true)
+	GameState.letters_changed.connect(_on_letters)
 	GameClock.day_started.connect(_forecast.unbind(1))
 	_cards()
 	add_child(strip)
@@ -247,6 +256,12 @@ func _make_strip() -> void:
 func _on_farm_loaded() -> void:
 	finish_offer(_offer)
 	_attention.stop()
+	_letter = {}
+	_jobs_seen = false
+	_jobs_known = PackedStringArray()
+	_exposure_seen = -1
+	_molt_seen = false
+	_build_told = ""
 	_cards()
 	strip.clear()
 
@@ -307,17 +322,26 @@ func _show_offer(kind: StringName, id: String = "") -> void:
 	GameSettings.bus().phone_changed.emit()
 
 
-func finish_offer(kind: StringName) -> void:
-	if kind == _offer and GameSettings.bus().offer_phone == self:
+## Whether the row behind an offer is still there to be answered.
+func offer_open(kind: StringName) -> bool:
+	match kind:
+		&"can": return _fuel_can_button != null and _fuel_can_button.visible
+	return false
+
+
+## `id` names which of two offers of one kind is ending; "" ends whatever is open.
+func finish_offer(kind: StringName, id: String = "") -> void:
+	if kind == _offer and (id == "" or id == _offer_id) and GameSettings.bus().offer_phone == self:
 		GameSettings.bus().offer_phone = null
 		GameSettings.bus().phone_changed.emit()
 
 
 func follow_sheet(sheet: OfferSheet) -> void:
+	var id: String = str(sheet.get_instance_id())
 	if sheet.visible:
-		_show_offer(&"sheet")
+		_show_offer(&"sheet", id)
 	else:
-		finish_offer(&"sheet")
+		finish_offer(&"sheet", id)
 
 
 func _switch(animate: bool = true) -> void:
@@ -331,8 +355,9 @@ func _switch(animate: bool = true) -> void:
 	strip.visible = put_away
 	_job_requested = false
 	_show_jobs()
-	_refresh_strip()
+	# Old slips go first, so an alert that began while the phone was out still shows on the watch.
 	strip.clear()
+	_refresh_strip()
 	if not put_away:
 		_log_scroll_anchor = 0
 		_log_scroll.scroll_vertical = 0
@@ -353,8 +378,8 @@ func _slide_by(px: float) -> void:
 
 
 func _refresh_strip() -> void:
-	if not put_away:
-		return
+	if _storm_badge_label == null:
+		return  # the rows are not built yet
 	# Most urgent first: what goes wrong under the wheels now, then what is due, then the forecast.
 	var alerts: PackedStringArray = []
 	var storm: String = _storm_badge_label.text if _storm_badge_label.visible else ""
@@ -373,6 +398,13 @@ func _refresh_strip() -> void:
 	if glitch != "" and GameSettings.reduced_effects(): alerts.append(glitch)
 	if _recal_label.visible: alerts.append(_recal_label.text)
 	if storm_later: alerts.append(storm)
+	if not put_away:
+		# A warning that went away while the phone was out may be told again when it returns.
+		var standing: PackedStringArray = []
+		for alert: String in _alerts:
+			if alerts.has(alert): standing.append(alert)
+		_alerts = standing
+		return
 	for alert: String in alerts:
 		if not _alerts.has(alert): strip.notify_line("Alert", alert, true)
 	_alerts = alerts
@@ -387,20 +419,31 @@ func _refresh_strip() -> void:
 	if _wrap_encoder_button.visible and not _wrap_encoder_button.disabled: offers.append("Wrap")
 	var key: String = Controls.short_prompt(&"phone_toggle")
 	if key == Controls.SHORT_MENU: key = ActionsMenuUI.CHORD_TEXT
-	var next: String = _pinned_label.text if _pinned_label.visible else ""
+	var job: String = ""
+	if not _jobs_active.is_empty():
+		job = PlayerText.glue(("%d jobs: " % _jobs_active.size() if _jobs_active.size() > 1 else "") + _jobs_active[0])
+	var pinned: String = _pinned_label.text if _pinned_label != null and _pinned_label.visible else ""
+	# One line for the goal: the pinned step, or else the job under way. The second line takes turns.
+	var next: String = pinned if pinned != "" else job
+	var others: PackedStringArray = []
+	if pinned != "" and job != "": others.append(job)
+	if _driving and zero_steering_pressed.has_connections(): others.append(_zero_button.text.replace("  ", " "))
+	if not _dome_button.disabled and enter_dome_pressed.has_connections(): others.append(_dome_button.text.replace("  ", " "))
+	var lights: String = _lights_label.text if _lights_label != null and _lights_label.visible else ""
 	var warning: String = alerts[0] if not alerts.is_empty() else ""
 	if alerts.size() > 1:
 		warning = "%d warnings: %s" % [alerts.size(), warning]
 	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
-	strip.tell(_clock_label.text.replace("about ", ""), _credits_label.text, dusty, next, warning, ", ".join(offers), key)
+	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, lights, others)
 	_watch_readings()
 
 
 func _watch_readings() -> void:
 	if not put_away: return
 	var level: int = [COLOR_OK, COLOR_WARN, COLOR_FAIL].find(_status_color)
-	var volts: String = _battery_label.text.trim_prefix("BATTERY  ").trim_suffix("  EMPTY")
-	var liters: String = _fuel_label.text.trim_prefix("FUEL  ").replace("  EMPTY", "").replace(" +CAN", "")
+	# The words stay as the phone shows them: EMPTY, +CAN, an overdue "?" and the tagged-out "--".
+	var volts: String = _battery_label.text.trim_prefix("BATTERY  ")
+	var liters: String = _fuel_label.text.trim_prefix("FUEL  ")
 	strip.drive(_driving, _status_label.text, level, volts, liters)
 
 
@@ -706,6 +749,8 @@ func _exit_tree() -> void:
 		GameState.tractor_job_changed.disconnect(_refresh_pinned)
 	if GameState.farm_loaded.is_connected(_refresh_loom):
 		GameState.farm_loaded.disconnect(_refresh_loom)
+	if _on_letters.is_valid() and GameState.letters_changed.is_connected(_on_letters):
+		GameState.letters_changed.disconnect(_on_letters)
 
 
 func _refresh_loom() -> void:
@@ -1153,8 +1198,11 @@ func _refresh_exposure() -> void:
 
 ## Drift Exposure's tier and number (GameState.exposure_text()), under the credibility band.
 func set_exposure(text: String) -> void:
-	if put_away and GameState.exposure_tier > 0 and _exposure_label.text != PlayerText.glue(text):
-		strip.post(PlayerText.glue(text), true)
+	# Only a tier higher than the last one seen is news; the first look at a farm is not.
+	var tier: int = GameState.exposure_tier
+	if put_away and text != "" and _exposure_seen >= 0 and tier > _exposure_seen:
+		_news(PlayerText.glue(text), true)
+	_exposure_seen = tier
 	_exposure_label.visible = text != ""
 	_exposure_label.text = PlayerText.glue(text)
 	_queue_fit_to_viewport()
@@ -1174,8 +1222,12 @@ func set_molt(text: String) -> void:
 		return
 	_molt_label.visible = text != ""
 	_molt_label.text = shown
-	if put_away and shown != "" and not shown.begins_with("WEBBING  "):
-		strip.post(shown, false)
+	# The webbing percent ticks all day; a pause, a ready spool or a molt is told once.
+	var progress: bool = shown == "" or shown.begins_with("WEBBING  ")
+	if put_away and _molt_seen and not progress and shown != _molt_told:
+		_news(shown)
+	_molt_told = "" if progress else shown
+	_molt_seen = true
 	_queue_fit_to_viewport()
 
 
@@ -1188,7 +1240,12 @@ func set_build(text: String) -> void:
 		return
 	_build_label.visible = text != ""
 	_build_label.text = shown
-	if put_away and shown != "": strip.post(shown, false)
+	# Build mode's line follows the cursor. Only a refusal is told, once, until the line clears.
+	if shown == "":
+		_build_told = ""
+	elif put_away and _refusal(shown) and shown != _build_told:
+		_build_told = shown
+		_news(shown, true)
 	_queue_fit_to_viewport()
 
 
@@ -1209,6 +1266,7 @@ func set_lights(on: bool, shown: bool = true) -> void:
 	_lights_label.visible = shown
 	_lights_label.text = "LIGHTS: " + ("ON" if on else "LOW")
 	_lights_label.add_theme_color_override("font_color", COLOR_WARN if on else COLOR_OK)
+	_refresh_strip()
 
 
 func set_ore(ore: int) -> void:
@@ -1363,13 +1421,21 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 	if _offer == &"job" and not offers.any(func(row: Dictionary) -> bool: return row.get("id", "") == _offer_id and not row.disabled):
 		finish_offer(&"job")
 	_job_requested = _job_requested and (_offer == &"job" or offers == _jobs_offers)
-	if put_away:
+	# A job is news once: a new id, or a newly accepted job. The board as first seen is not.
+	var ids: PackedStringArray = []
+	for row: Dictionary in offers:
+		if not row.disabled:
+			ids.append(str(row.get("id", row.get("text", ""))))
+	if put_away and _jobs_seen:
 		for row: Dictionary in offers:
-			if not row.disabled and not _jobs_offers.has(row):
-				strip.notify_line("Job board", row.text)
+			var id: String = str(row.get("id", row.get("text", "")))
+			if not row.disabled and not _jobs_known.has(id):
+				_news(PlayerText.glue(str(row.text)), false, "Job board")
 		for job: String in active:
 			if not _jobs_active.has(job):
-				strip.notify_line("Job board", ("%d jobs: " % active.size() if active.size() > 1 else "") + job)
+				_news(PlayerText.glue(("%d jobs: " % active.size() if active.size() > 1 else "") + job), false, "Job board")
+	_jobs_known = ids
+	_jobs_seen = true
 	_jobs_told = true
 	_jobs_active = active
 	_jobs_offers = offers
@@ -1785,6 +1851,16 @@ static func _refusal(line: String) -> bool:
 		if lower.contains(word):
 			return true
 	return false
+
+
+## News the watch tells that is not a log line of its own: it joins the phone log too, so what the
+## badge counts is what the log shows once the phone is out.
+func _news(words: String, urgent: bool = false, who: String = "") -> void:
+	if not put_away or _replaying or words == "": return
+	var line: String = (who + ": " if who != "" else "") + words
+	_log_lines.append(PlayerText.glue(PlayerText.clean(line)))
+	_log_capacity = maxi(_log_capacity, _log_lines.size())
+	strip.post(line, urgent)
 
 
 func push_log(line: String, refused: bool = false) -> void:

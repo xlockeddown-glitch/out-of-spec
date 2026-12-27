@@ -69,7 +69,8 @@ static func put_away() -> bool:
 	if is_instance_valid(bus().offer_phone):
 		return false
 	var kept: Variant = _config().get_value("phone", "put_away", true)
-	return kept if kept is bool else false
+	# A missing or broken setting means the same thing: the phone stays in the pocket.
+	return kept if kept is bool else true
 
 
 static func toggle_phone() -> void:
@@ -77,8 +78,16 @@ static func toggle_phone() -> void:
 	_config().set_value("phone", "put_away", not put_away())
 	bus().offer_phone = null
 	var temp: String = path + ".tmp"
-	if _config().save(temp) != OK or DirAccess.rename_absolute(temp, path) != OK:
-		push_warning("Could not save phone settings.")
+	var step: String = "write"
+	var err: Error = _config().save(temp)
+	if err == OK:
+		step = "rename"
+		err = DirAccess.rename_absolute(temp, path)
+	if err != OK:
+		# A half-written copy must not sit beside the real file.
+		if FileAccess.file_exists(temp):
+			DirAccess.remove_absolute(temp)
+		push_warning("GameSettings: could not save phone settings (%s step, error %d)" % [step, err])
 	bus().phone_changed.emit()
 
 

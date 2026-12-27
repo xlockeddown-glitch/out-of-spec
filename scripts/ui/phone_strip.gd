@@ -7,11 +7,16 @@ const WIDTH: float = 256.0
 const STRAP: float = 7.0
 const RADIUS: float = 17.0
 const EXTRA: float = 66.0
+const ROW: float = 20.0
+const TURN: float = 3.0
+const SHOWN_MAX: int = 3
+const SQUEEZE_MIN: float = 0.6
 var face := Control.new()
 var heading := ScopeTheme.label("", ScopeTheme.INK, 17)
 var weather := ScopeTheme.label("", ScopeTheme.INK, 15)
 var credits := ScopeTheme.label("", ScopeTheme.INK, 15)
 var priority := ScopeTheme.label("", ScopeTheme.INK, 15)
+var hint := ScopeTheme.label("", ScopeTheme.INK, 14)
 var band := ScopeTheme.label("", ScopeTheme.INK, 14)
 var battery := ScopeTheme.label("", ScopeTheme.INK, 15)
 var fuel := ScopeTheme.label("", ScopeTheme.INK, 15)
@@ -22,8 +27,9 @@ var body := ScopeTheme.label("", ScopeTheme.INK, 15)
 var unread: int = 0
 var offers: String
 var _lines: Array[Dictionary] = []
-var _last: String
-var _left: float
+var _hints: PackedStringArray = []
+var _hint_at: int
+var _turn := Timer.new()
 var _growth: Tween
 var _level: int
 var _font := FontVariation.new()
@@ -51,6 +57,8 @@ func _ready() -> void:
 	_place(credits, 136, 29, 105)
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_place(priority, 15, 49, 226)
+	_place(hint, 15, 69, 226)
+	hint.hide()
 	_place(band, 77, 70, 164)
 	_place(battery, 40, 89, 84)
 	_place(fuel, 147, 89, 94)
@@ -59,6 +67,14 @@ func _ready() -> void:
 	_place(sender, 15, 132, 226)
 	_place(body, 15, 152, 226)
 	body.max_lines_visible = 2
+	# The scroll wheel stays with the world, as on the phone itself.
+	mouse_force_pass_scroll_events = false
+	_turn.wait_time = TURN
+	_turn.one_shot = false
+	_turn.timeout.connect(_next_hint)
+	add_child(_turn)
+	if _hints.size() > 1: _turn.start()
+	_flow()
 	clear()
 
 
@@ -74,6 +90,19 @@ func _place(label: Label, x: float, y: float, width: float) -> void:
 	var factor: float = minf(1.0, room / label.get_line_height())
 	label.scale = Vector2.ONE * factor
 	label.size = Vector2(width / factor, 0)
+	label.set_meta("fit", [factor, width])
+
+
+## A reading that is too wide for its place shrinks to fit, so EMPTY, +CAN and a "?" are never cut off.
+func _squeeze(label: Label) -> void:
+	var fit: Array = label.get_meta("fit")
+	var factor: float = fit[0]
+	var room: float = fit[1]
+	var wide: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+	if wide * factor > room:
+		factor = maxf(SQUEEZE_MIN, room / wide)
+	label.scale = Vector2.ONE * factor
+	label.size = Vector2(room / factor, 0)
 
 
 func _has_point(at: Vector2) -> bool:
@@ -91,12 +120,27 @@ func corner_rect() -> Rect2:
 	return get_global_rect() if is_visible_in_tree() else Rect2()
 
 
-func tell(time: String, money: String, storm: bool, goal: String, alert: String, choices: String, binding: String) -> void:
+## `fixed` is a reading that must stay in view (the tunnel lights). `others` are further notes that
+## take turns on the one second line, after the offers.
+func tell(time: String, money: String, storm: bool, goal: String, alert: String, choices: String, binding: String, fixed: String = "", others: PackedStringArray = []) -> void:
 	offers = choices
-	var line: String = alert if alert != "" else choices if choices != "" else goal
+	var line: String = alert if alert != "" else goal
 	var sky: String = "Dust storm" if storm else "Clear"
 	var prompt: String = "PHONE  " + binding
-	if heading.text == time and credits.text == money and weather.text == sky and priority.text == line and key.text == prompt:
+	var notes: PackedStringArray = []
+	if choices != "": notes.append("Offers: " + choices)
+	notes.append_array(others)
+	var turns: PackedStringArray = []
+	if fixed == "":
+		turns = notes
+	elif notes.is_empty():
+		turns.append(fixed)
+	else:
+		for note: String in notes:
+			turns.append(fixed)
+			turns.append(note)
+	var same: bool = turns == _hints
+	if same and heading.text == time and credits.text == money and weather.text == sky and priority.text == line and key.text == prompt:
 		return
 	heading.text = time
 	credits.text = money
@@ -105,11 +149,30 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	priority.visible = line != ""
 	priority.add_theme_color_override("font_color", ScopeTheme.AMBER if alert != "" else ScopeTheme.INK)
 	key.text = prompt
+	if not same:
+		_hints = turns
+		_hint_at = 0
+		if turns.size() > 1 and _turn.is_inside_tree(): _turn.start()
+		else: _turn.stop()
+	_show_hint()
+	_flow()
 	queue_redraw()
 
 
+func _next_hint() -> void:
+	if _hints.size() > 1:
+		_hint_at = (_hint_at + 1) % _hints.size()
+		_show_hint()
+		queue_redraw()
+
+
+func _show_hint() -> void:
+	hint.visible = not _hints.is_empty()
+	hint.text = _hints[_hint_at % _hints.size()] if not _hints.is_empty() else ""
+
+
 func drive(driving: bool, state: String, level: int, volts: String, liters: String) -> void:
-	if band.visible == driving and (not driving or (band.text == state and battery.text == volts and fuel.text == liters)):
+	if band.visible == driving and _level == level and (not driving or (band.text == state and battery.text == volts and fuel.text == liters)):
 		return
 	for label: Label in [band, battery, fuel]:
 		label.visible = driving
@@ -117,11 +180,26 @@ func drive(driving: bool, state: String, level: int, volts: String, liters: Stri
 	_level = level
 	battery.text = volts
 	fuel.text = liters
-	var shift: float = 0 if driving else 40
-	key.position.y = 109 - shift
-	badge.position.y = key.position.y
-	sender.position.y = 132 - shift
-	body.position.y = 152 - shift
+	for label: Label in [band, battery, fuel]:
+		_squeeze(label)
+	_flow()
+
+
+## Rows stack under the clock and money in the order they are shown, so a hidden row leaves no gap.
+func _flow() -> void:
+	var y: float = 49
+	for label: Label in [priority, hint]:
+		label.position.y = y
+		if label.visible: y += ROW
+	if band.visible:
+		band.position.y = y
+		battery.position.y = y + ROW
+		fuel.position.y = y + ROW
+		y += 2 * ROW + 5
+	key.position.y = y
+	badge.position.y = y
+	sender.position.y = y + 23
+	body.position.y = y + 43
 	_resize()
 
 
@@ -145,7 +223,6 @@ func _height(height: float) -> void:
 
 func clear() -> void:
 	_lines.clear()
-	_last = ""
 	unread = 0
 	_preview(false)
 
@@ -160,24 +237,27 @@ func post(line: String, urgent: bool) -> void:
 
 
 func notify_line(who: String, words: String, urgent: bool = false) -> void:
-	var signature: String = who + "\n" + words
-	if signature == _last:
-		if not _lines.is_empty() and _lines[0].text == words: _left = SECONDS
+	# The same words still on show renew their time; once gone they may come again.
+	for i: int in _lines.size():
+		if _lines[i].who == who and _lines[i].text == words:
+			if i == 0: _lines[0].left = SECONDS
+			return
+	# Three alerts hold every slot: plain news waits in the phone log and is not counted here.
+	if not urgent and _lines.size() >= SHOWN_MAX and not _lines.any(func(item: Dictionary) -> bool: return not item.urgent):
 		return
-	_last = signature
 	unread += 1
-	badge.text = str(unread)
+	badge.text = "99+" if unread > 99 else str(unread)
 	badge.show()
 	var first: bool = _lines.is_empty()
-	var entry: Dictionary = {"who":who, "text":words, "urgent":urgent}
+	var entry: Dictionary = {"who":who, "text":words, "urgent":urgent, "left":SECONDS}
 	if urgent:
 		_lines.push_front(entry)
 	else:
 		_lines.append(entry)
 	# Keep the newest three, evicting the oldest ordinary item before any alert.
-	if _lines.size() > 3:
+	if _lines.size() > SHOWN_MAX:
 		var drop: int = _lines.find_custom(func(item: Dictionary) -> bool: return not item.urgent)
-		_lines.remove_at(drop if drop >= 0 else 3)
+		_lines.remove_at(drop if drop >= 0 else SHOWN_MAX)
 	if first or urgent or body.text != _lines[0].text or sender.text != _lines[0].who:
 		_preview(first)
 	queue_redraw()
@@ -190,7 +270,6 @@ func _preview(animate: bool) -> void:
 	sender.visible = shown
 	badge.visible = unread > 0
 	if shown:
-		_left = SECONDS
 		sender.text = _lines[0].who
 		body.text = _lines[0].text
 		sender.add_theme_color_override("font_color", ScopeTheme.AMBER if _lines[0].urgent else ScopeTheme.TEAL)
@@ -198,9 +277,10 @@ func _preview(animate: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree(): return
-	_left -= delta
-	if _left <= 0:
+	if _lines.is_empty() or not is_visible_in_tree(): return
+	# Only the slip on show runs down; the ones behind it keep their full time.
+	_lines[0].left -= delta
+	if _lines[0].left <= 0:
 		_lines.pop_front()
 		_preview(_lines.is_empty())
 
@@ -224,12 +304,13 @@ func _draw() -> void:
 	if band.visible:
 		var colors: Array[Color] = [ScopeTheme.TEAL, ScopeTheme.AMBER, ScopeTheme.RED]
 		for i: int in 3:
-			draw_rect(Rect2(16 + i * 19, 83, 16, 6), colors[i] if i <= _level else ScopeTheme.GLASS_LINE)
-		draw_rect(Rect2(16, 101, 16, 10), ScopeTheme.INK, false, 2)
-		draw_rect(Rect2(34, 104, 2, 4), ScopeTheme.INK)
-		draw_rect(Rect2(127, 99, 10, 14), ScopeTheme.INK)
-		draw_rect(Rect2(129, 101, 6, 4), ScopeTheme.GLASS_DEEP)
-		draw_polyline(PackedVector2Array([Vector2(137, 109), Vector2(141, 109), Vector2(141, 103), Vector2(139, 101)]), ScopeTheme.INK, 2)
+			draw_rect(Rect2(16 + i * 19, band.position.y + 13, 16, 6), colors[i] if i <= _level else ScopeTheme.GLASS_LINE)
+		var low: float = battery.position.y
+		draw_rect(Rect2(16, low + 6, 16, 10), ScopeTheme.INK, false, 2)
+		draw_rect(Rect2(34, low + 9, 2, 4), ScopeTheme.INK)
+		draw_rect(Rect2(127, low + 4, 10, 14), ScopeTheme.INK)
+		draw_rect(Rect2(129, low + 6, 6, 4), ScopeTheme.GLASS_DEEP)
+		draw_polyline(PackedVector2Array([Vector2(137, low + 14), Vector2(141, low + 14), Vector2(141, low + 8), Vector2(139, low + 6)]), ScopeTheme.INK, 2)
 	if unread:
 		draw_circle(Vector2(198, key.position.y + 16), 4, ScopeTheme.AMBER)
 	if body.visible:

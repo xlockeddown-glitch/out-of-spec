@@ -9,11 +9,13 @@ const FARM: String = "res://scenes/main_farm.tscn"
 const TUNNELS: String = "res://scenes/basalt_tunnels.tscn"
 
 var _asked: Array = []
+## What the host answers: null for no answer, "" for done, words for a refusal.
+var _reply: Variant = null
 
 
 func _host(action: StringName, arguments: Array) -> Variant:
 	_asked.append([action, arguments.duplicate(true)])
-	return null
+	return _reply
 
 
 func _press(action: StringName) -> InputEventAction:

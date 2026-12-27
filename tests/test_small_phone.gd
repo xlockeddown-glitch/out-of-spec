@@ -127,14 +127,15 @@ func _toggle_and_click_the_world() -> String:
 
 func _restart_and_change_place() -> String:
 	GameSettings._config().set_value("phone", "put_away", "false")
-	if GameSettings.put_away(): return "Broken setting hid the phone."
+	if not GameSettings.put_away(): return "A broken setting must read as the default, the phone put away."
 	GameSettings.toggle_phone()
 	GameSettings.reset()
+	if GameSettings.put_away(): return "Taking the phone out was not kept."
 	for path: String in [SceneSwitcher.TUNNELS_SCENE, SceneSwitcher.ICE_SCENE]:
 		var problem: String = await Photo.new()._in_scene(path, func(zone: Node) -> String:
 			GameState.farm_loaded.emit()
 			await tree.process_frame
-			return "" if zone._hud.strip.visible and not zone._hud._bezel.visible else "Lost setting in " + path)
+			return "" if not zone._hud.strip.visible and zone._hud._bezel.visible else "Lost setting in " + path)
 		if problem != "": return problem
 	GameSettings.toggle_phone()
 	return ""
@@ -335,7 +336,7 @@ func _warnings_binding_and_fit() -> String:
 	hud.set_battery(1)
 	hud.set_fuel(30)
 	hud.set_drift(0, DriftingSensor.Band.IN_BAND)
-	if not hud._alerts.is_empty(): problem = "Warning stayed."
+	if hud.strip.priority.text != hud._pinned_label.text: problem = "Warning stayed: " + hud.strip.priority.text
 	hud.free()
 	GameSettings.toggle_phone()
 	return problem
@@ -549,8 +550,18 @@ func _keys_need_a_real_row() -> String:
 		farm._unhandled_input(check._press(&"fuel_can"))
 		if hud.put_away or not check._asked.is_empty(): problem = "The fuel can key did not only show the row."
 		check._asked.clear()
+		# A refusal, or no answer at all, keeps the offer up so the player can try again.
+		check._reply = "Walk to Bram's bay."
+		farm._unhandled_input(check._press(&"fuel_can"))
+		if not buy.call(check._asked) or hud.put_away: problem = "A refused can closed the phone: %s" % [check._asked]
+		check._reply = null
+		farm._unhandled_input(check._press(&"fuel_can"))
+		if hud.put_away: problem = "A can with no answer closed the phone."
+		check._asked.clear()
+		check._reply = ""
 		farm._unhandled_input(check._press(&"fuel_can"))
 		if not buy.call(check._asked) or not hud.put_away: problem = "Fuel can did not buy and close: %s" % [check._asked]
+		check._reply = null
 		# 5. On foot, or riding, the farm keeps its own refusal: the key does not bring the phone out
 		# and it still gives its command or its words.
 		# The can is Bram's to sell to whoever is really at his bay: a walker standing there, or a
@@ -686,6 +697,7 @@ func _strip_renders_job_and_warnings() -> String:
 	hud.set_glitch("Steering pulls left")
 	hud._pinned_label.text = "A long step with many words in it. ".repeat(12)
 	hud._pinned_label.show()
+	hud.show_jobs([], [], "")  # the first look at the board is silent
 	hud.strip.clear()
 	hud.show_jobs(PackedStringArray(["Fix a gauge", "Other"]), [], "")
 	await tree.process_frame
@@ -719,6 +731,7 @@ func _counts_stay_on_the_strip() -> String:
 	tree.root.add_child(hud)
 	hud.set_battery(0.01)
 	hud.set_glitch("WARNING: left and right are about to swap. The steering encoder is due. " + "A step ".repeat(20))
+	hud.show_jobs([], [], "")  # the first look at the board is silent
 	hud.strip.clear()
 	hud.show_jobs(PackedStringArray([job, "Other", "Third"]), [], "")
 	var problem: String = ""

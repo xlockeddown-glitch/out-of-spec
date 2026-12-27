@@ -94,8 +94,9 @@ func test_line_and_driving() -> String:
 		hud._pinned_label.show()
 		hud._refresh_strip()
 		if watch.priority.text != hud._pinned_label.text: return "No goal."
-		hud.show_jobs([], [{"text":"Check", "disabled":false}], "")
-		if watch.priority.text != "Jobs" or watch.body.text != "Check": return "No job preview or offer."
+		hud.show_jobs([], [], "")
+		hud.show_jobs([], [{"id":"a", "text":"Check", "disabled":false}], "")
+		if watch.priority.text != hud._pinned_label.text or watch.hint.text != "Offers: Jobs" or watch.body.text != "Check": return "No job preview or offer."
 		hud.set_battery(0.01)
 		if watch.priority.text != "Low battery" or watch.body.text != "Low battery": return "No alert."
 		hud.set_clock(Glitches.hedge("DAY 6  12:31"))
@@ -185,7 +186,7 @@ func _layout(farm: Node) -> String:
 	farm._hud.set_driving(true)
 	var rest: Rect2 = watch.corner_rect()
 	print("Watch ", tree.root.size, " ", tree.root.content_scale_factor, " ", rest.size)
-	if rest.size.x > 260 or rest.size.y > 150: return "Too big."
+	if rest.size.x > 260 or rest.size.y > 175: return "Too big."
 	watch.post("Long name ".repeat(10) + ": " + "Long preview ".repeat(20), false)
 	var box: Rect2 = watch.corner_rect()
 	if box.size.y <= rest.size.y or not watch.get_viewport_rect().encloses(box): return "Preview outside."
@@ -207,3 +208,167 @@ func _layout(farm: Node) -> String:
 	overlap = overlap or box.intersects(farm._robots_ui._shell.panel.get_global_rect())
 	farm._robots_ui._close()
 	return "Panel overlap." if overlap else ""
+
+
+## An alert that began while the phone was out is still on the watch after it goes back in the pocket.
+func test_alert_begun_while_out_survives_closing() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		hud._toggle()
+		hud.set_battery(0.01)
+		hud._toggle()
+		var watch: Control = hud.strip
+		if watch.priority.text != "Low battery" or watch.body.text != "Low battery" or watch.unread != 1:
+			return "The alert was lost on closing: %s / %s / %d" % [watch.priority.text, watch.body.text, watch.unread]
+		return "")
+
+
+func test_save_leaves_no_temp_file() -> String:
+	return await Small.new()._own(func() -> String:
+		var real: String = GameSettings.path
+		var folder: String = "user://watch_blocked.cfg"
+		DirAccess.make_dir_recursive_absolute(folder)
+		GameSettings.path = folder
+		GameSettings.toggle_phone()
+		var left: bool = FileAccess.file_exists(folder + ".tmp")
+		GameSettings.path = real
+		DirAccess.remove_absolute(folder)
+		return "A failed save left its temp file." if left else "")
+
+
+func test_watch_keeps_the_readings_words() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		hud.set_driving(true)
+		hud.set_battery(0.0)
+		hud.set_fuel(0.0, true)
+		var watch: Control = hud.strip
+		if not watch.fuel.text.contains("EMPTY") or not watch.fuel.text.contains("+CAN"): return "Fuel words lost: " + watch.fuel.text
+		if not watch.battery.text.contains("EMPTY"): return "Battery words lost: " + watch.battery.text
+		hud.set_clock(Glitches.hedge("DAY 6  12:31"))
+		if not watch.heading.text.contains("about"): return "The clock lost its about."
+		var scale: float = tree.root.content_scale_factor
+		for factor: float in GameSettings.TEXT_SIZES:
+			tree.root.content_scale_factor = factor
+			await tree.process_frame
+			for label: Label in [watch.battery, watch.fuel]:
+				var wide: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+				if wide * label.scale.x > 112.0:
+					tree.root.content_scale_factor = scale
+					return "%s runs past its place at %.2f." % [label.text, factor]
+		tree.root.content_scale_factor = scale
+		return "")
+
+
+func test_notices_only_for_new_things() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var watch: Control = hud.strip
+		# The first look at the board is silent, whatever it holds.
+		hud.show_jobs(["Active one"], [{"id":"a", "text":"Offer A", "disabled":false}, {"id":"b", "text":"Offer B", "disabled":false}], "")
+		if watch.unread != 0 or hud._log_lines.size() != 0: return "First board told %d." % watch.unread
+		# The same board again, and a refresh, say nothing.
+		hud.show_jobs(["Active one"], [{"id":"a", "text":"Offer A", "disabled":false}, {"id":"b", "text":"Offer B", "disabled":false}], "")
+		hud._refresh_strip()
+		if watch.unread != 0: return "A refresh told again."
+		# One new offer is one notice, with its words glued.
+		hud.show_jobs(["Active one"], [{"id":"a", "text":"Offer A", "disabled":false}, {"id":"c", "text":"Offer C", "disabled":false}], "")
+		if watch.unread != 1 or hud._log_lines.size() != 1: return "New offer counted %d / %d." % [watch.unread, hud._log_lines.size()]
+		hud.show_jobs(["Active one"], [{"id":"a", "text":"Offer A", "disabled":false}, {"id":"c", "text":"Offer C", "disabled":false}], "")
+		if watch.unread != 1: return "The same offer told twice."
+		watch.clear()
+		hud._log_lines.clear()
+		# Empty words never make a notice; a repeated line is told once.
+		hud.set_exposure("")
+		hud.set_molt("")
+		hud.set_build("")
+		if watch.unread != 0: return "Empty words made a notice."
+		hud.set_build("Not enough ore.")
+		hud.set_build("Not enough ore.")
+		if watch.unread != 1: return "A refusal told %d times." % watch.unread
+		return "")
+
+
+func test_priority_goal_and_hidden_controls() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var watch: Control = hud.strip
+		var seen: Array = []
+		hud.zero_steering_pressed.connect(func() -> void: seen.append(1))
+		hud.enter_dome_pressed.connect(func() -> void: seen.append(2))
+		hud.set_driving(true)
+		hud._pinned_label.text = "PINNED: Find Bram"
+		hud._pinned_label.show()
+		hud._refresh_strip()
+		if watch.priority.text != "PINNED: Find Bram": return "The goal was not first."
+		hud.set_battery(0.01)
+		if watch.priority.text != "Low battery": return "The alert was not first."
+		hud.set_battery(1.0)
+		hud.set_lights(true)
+		var words: PackedStringArray = []
+		for i: int in 8:
+			words.append(watch.hint.text)
+			watch._next_hint()
+		var joined: String = " | ".join(words)
+		if not joined.contains("LIGHTS"): return "Lights not on the watch: " + joined
+		if not joined.contains("ZERO STEERING"): return "ZERO STEERING not on the watch: " + joined
+		return "")
+
+
+func test_watch_rows_spacing_and_scroll() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var watch: Control = hud.strip
+		if watch.mouse_force_pass_scroll_events: return "The watch eats the mouse wheel."
+		hud.set_driving(true)
+		hud.set_battery(0.8)
+		hud.set_fuel(20.0)
+		for pinned: bool in [true, false]:
+			hud._pinned_label.visible = pinned
+			hud._pinned_label.text = "PINNED: Find Bram"
+			hud._refresh_strip()
+			watch._flow()
+			var rows: Array[Control] = [watch.band, watch.battery, watch.key]
+			if watch.battery.position.y + 18.0 > watch.key.position.y: return "The PHONE row sits on the readings."
+			if not pinned and watch.band.position.y - (watch.heading.position.y + 18.0) > 40.0: return "A gap above the steering row."
+		return "")
+
+
+func test_strip_slips() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var watch: Control = hud.strip
+		watch.notify_line("A", "Same")
+		watch._process(6.0)
+		watch.notify_line("A", "Same")
+		if watch.unread != 2: return "A line could not come again after it ran out."
+		# An arriving alert leaves the other slips' time alone.
+		watch.clear()
+		watch.notify_line("B", "One")
+		watch.notify_line("C", "Two")
+		watch._process(2.0)
+		watch.notify_line("D", "Alert", true)
+		var two: Dictionary = watch._lines[watch._lines.size() - 1]
+		if two.text != "Two" or two.left < 4.9: return "An alert reset the other timers."
+		# Three alerts fill the strip: plain news is neither shown nor counted.
+		watch.clear()
+		for i: int in 3: watch.notify_line("W", "Alert %d" % i, true)
+		watch.notify_line("L", "Plain")
+		if watch.unread != 3: return "Dropped news was counted: %d." % watch.unread
+		watch.clear()
+		for i: int in 120: watch.notify_line("W", "Slip %d" % i, true)
+		if watch.badge.text != "99+": return "Badge showed " + watch.badge.text
+		return "")
+
+
+func test_two_sheets_and_a_load() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var one := OfferSheet.new()
+		var two := OfferSheet.new()
+		tree.root.add_child(one)
+		tree.root.add_child(two)
+		one.show()
+		hud.follow_sheet(one)
+		two.show()
+		hud.follow_sheet(two)
+		one.hide()
+		hud.follow_sheet(one)
+		var open: bool = not hud.put_away
+		one.free()
+		two.free()
+		if not open: return "One sheet closing took the other's phone away."
+		return "")
