@@ -263,6 +263,7 @@ func _forget_farm() -> void:
 	_jobs_known = PackedStringArray()
 	_exposure_seen = -1
 	_molt_seen = false
+	_molt_told = ""
 	_build_told.clear()
 
 
@@ -1223,6 +1224,12 @@ func set_gauge_set(text: String) -> void:
 ## The enclosure's molt, "" to hide the row. `way` says the row is the way back to the skylight instead.
 func set_molt(text: String, way: bool = false) -> void:
 	var shown: String = PlayerText.glue(text)
+	# The webbing percent ticks all day; a pause, a ready spool or a molt is told once.
+	var progress: bool = shown == "" or shown.begins_with("WEBBING  ")
+	if not way and not _molt_seen:
+		# The first line on a farm is where things stand, even an empty one or the row's old words.
+		_molt_seen = true
+		_molt_told = "" if progress else shown
 	if _molt_label.text == shown and _molt_label.visible == (text != ""):
 		return
 	_molt_label.visible = text != ""
@@ -1232,12 +1239,9 @@ func set_molt(text: String, way: bool = false) -> void:
 		_way = heading
 		_refresh_strip()
 	if not way:
-		# The webbing percent ticks all day; a pause, a ready spool or a molt is told once.
-		var progress: bool = shown == "" or shown.begins_with("WEBBING  ")
-		if put_away and _molt_seen and not progress and shown != _molt_told:
+		if put_away and not progress and shown != _molt_told:
 			_news(shown)
 		_molt_told = "" if progress else shown
-		_molt_seen = true
 	_queue_fit_to_viewport()
 
 
