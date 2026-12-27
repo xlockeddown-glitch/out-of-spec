@@ -161,6 +161,21 @@ def boop():
     return tone(420 + 180 * np.exp(-25 * t), .08) * bump(t, 0, .18)
 
 
+def pat():
+    t = clock(0.16)
+    return (band(0.16, 250, 1500) + 0.28 * tone(180 - 480 * t)) * bump(t, 0, 0.16, 0.06)
+
+
+def slump():
+    t = clock(0.36)
+    return (band(0.36, 190, 900) + 0.16 * tone(250 - 440 * t)) * bump(t, 0, 0.36, 0.24)
+
+
+def flag():
+    t = clock(0.28)
+    return band(0.28, 790, 3500) * (bump(t, 0, 0.15) + 0.65 * bump(t, 0.1, 0.18))
+
+
 LOOPS = [motor, river, drips]
 SOUNDS = [motor, drill, till, dig, no, phone, spool, stamp, river, drips, boop]
 
@@ -186,3 +201,4 @@ def write(sounds, loops, prefix, seed, peak: float = PEAK, folder: Path = OUT):
 
 if __name__ == "__main__":
     write(SOUNDS, LOOPS, "farm", 4200)
+    write([pat, slump, flag], [], "sand", 8180, 0.28)

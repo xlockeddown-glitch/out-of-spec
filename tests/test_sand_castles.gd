@@ -116,7 +116,27 @@ func _buttons(world: World, farm: Node) -> String:
 		var row: Dictionary = GameState.sand_castles.get("plots", {}).get(i, {})
 		if row.get("shape") != i or row.flag != 1:
 			return "Lost the shape or flag. " + ui.message.text
-	ui.dismiss()
+	ui.buttons[3].pressed.emit()
+	ui.buttons[1].pressed.emit()
+	var remote := FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return null
+	ui.buttons[2].pressed.emit()
+	var lost := ui.message.text.begins_with("No reply")
+	ui.buttons[0].pressed.emit()
+	ui.buttons[3].pressed.emit()
+	ui.buttons[1].pressed.emit()
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> String:
+		await world._frames()
+		return "Late refusal"
+	ui.buttons[2].pressed.emit()
+	var waiting := ui.waiting
+	world._tree().root.push_input(world._press(KEY_ESCAPE))
+	FarmCommands.remote = remote
+	FarmCommands.guest = false
+	await world._frames(3)
+	if not lost or not waiting or FarmCommands._waiting or ui.message.text == "Late refusal" or ui.page.visible:
+		return "A lost or late reply kept the page or wait."
 	farm._rover.global_position = GameState.standing_at(ME) + Vector3.RIGHT * 0.1
 	return "" if farm.verb_target().get("action") == &"get_out_in" else "The sand took E from a nearer rover."
 
@@ -216,3 +236,54 @@ func test_guest_race_and_join() -> String:
 			return "The wall did not reach the guest."
 		var late := _join()
 		return "" if late != null and late.commands.state.sand_castles == farm.sand_castles else "A late guest missed the castle.")
+
+
+func test_stickers_and_surprises() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var seen: Dictionary = {}
+		var hits := 0
+		for day: int in 1000:
+			var find: int = Rules.surprise(farm.world_seed, day, 0)
+			if find >= 0:
+				hits += 1
+				seen[find] = day
+		if hits < 65 or hits > 135 or seen.size() != 3:
+			return "Unexpected surprises: %d." % hits
+		var guest := farm.let_in_guest("shell", {}, [])
+		farm.walkers_node.stand(guest, farm.walkers_node.spot(farm.walkers_node.out[ME]))
+		for i: int in 3:
+			var day: int = seen[i]
+			GameClock.elapsed_days = day - 1
+			if farm.stamp_castle(0, day, i * 2, ["01110", "10001", "20122"][i], ME) != "":
+				return "No find."
+			if i == 0 and farm.stamp_castle(0, day, 1, "12", guest) != "":
+				return "No friend."
+			farm.stamp_castle(0, day, i * 2 + 1, "smooth", ME)
+		var section: Dictionary = Notebook.sections(Notebook.COLONY, farm, ME).back()
+		var other := Notebook._castles(farm, guest)
+		if section.title != "SAND CASTLES" or section.rows.size() != 9 or other.size() != 9:
+			return "Missing sticker rows."
+		for i: int in 9:
+			if not section.rows[i].found or other[i].found != (i == 3) or other[i].text == "":
+				return "Missing sticker or hint %d." % i
+		return "")
+
+
+func test_host_refusals() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var w: Node = farm.walkers_node
+		for design: String in ["", "bogus", "10009", "10x12", "25", "smooth"]:
+			if farm.stamp_castle(0, 1, 0, design, ME) == "":
+				return "Bad design stamped."
+		farm.player_places[ME] = [ZonePresence.DOME, 0]
+		if farm.stamp_castle(0, 1, 0, "00000", ME) == "":
+			return "The dome reached the river."
+		farm.player_places.clear()
+		w.riding[ME] = "rover_1"
+		if farm.stamp_castle(0, 1, 0, "00000", ME) == "":
+			return "Built while riding."
+		w.riding.clear()
+		w.stand(ME, Vector3(NAN, 0, 0))
+		if farm.stamp_castle(0, 1, 0, "00000", ME) == "" or not farm.sand_castles.is_empty():
+			return "A refusal marked the sand."
+		return "")

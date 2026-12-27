@@ -2,6 +2,10 @@ extends CanvasLayer
 
 const Rules := preload("res://scripts/world/sand_castles.gd")
 const Art := preload("res://scripts/world/sand_view.gd")
+const PAT := preload("res://assets/sounds/sand_pat.wav")
+const SLUMP := preload("res://assets/sounds/sand_slump.wav")
+const FLAG := preload("res://assets/sounds/sand_flag.wav")
+var sound := AudioStreamPlayer.new()
 var page := Control.new()
 var shell: FieldPanel
 var message := ScopeTheme.label("", ScopeTheme.INK, 22)
@@ -28,6 +32,7 @@ var mode: int
 
 func _ready() -> void:
 	layer = 90
+	add_child(sound)
 	page.hide()
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	page.add_to_group(QuestsUI.MODAL_GROUP)
@@ -170,6 +175,8 @@ func _release() -> void:
 	packing = false
 	var grade := 0 if fill < 0.6 - width else (2 if fill > 0.6 + width else 1)
 	parts += str(grade)
+	sound.stream = PAT if grade == 1 else SLUMP
+	sound.play()
 	message.text = ["It sat down!", "Just right!", "It grew a belly!"][grade]
 	if parts.length() == 3:
 		_flags()
@@ -208,6 +215,8 @@ func _send(design: String) -> void:
 	waiting = false
 	if answer == "":
 		_plots()
+		sound.stream = SLUMP if design == "smooth" else FLAG
+		sound.play()
 		message.text = "Smooth sand again." if design == "smooth" else "Flag planted!"
 		var found := Rules.surprise(GameState.world_seed, day, slot)
 		if found >= 0 and design != "smooth" and helping < 0:
