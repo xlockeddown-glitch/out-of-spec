@@ -12,6 +12,12 @@ const ALLOWED := [&"drive_cart", &"npc_conversation", &"npc_prompt", &"npc_choos
 	&"accept_mood_quest", &"decline_mood_quest", &"report_place", &"read_farm_board", &"read_station_log",
 	&"book_shuttle", &"book_expedition", &"book_long_haul", &"go_to_bed", &"get_up", &"use_airlock"]
 const KEEP := "Leave room for the carts."
+const IN_THE_WAY := "The cart is in the way. Move it."
+const FAR := Transform3D(Basis.IDENTITY, Vector3(1e6, 0, 1e6))
+const ROVER_HALF := Vector2(1.2, 1.6)
+const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2.ZERO]
+## Less than this is standing against something, not in it.
+const TOUCH_M := 0.001
 
 var body := ModelSlot.new()
 var wheels: Array[Node3D] = []
@@ -63,28 +69,80 @@ static func bounds(t: Transform3D, size: Vector3 = SIZE) -> Rect2:
 	return Rect2(flat(t.origin) - span * 0.5, span)
 
 
-static func clear(farm: Node, who: String, t: Transform3D, solids: Array[Rect2], foot: bool = false) -> bool:
-	var box := bounds(t, Vector3.ONE * 0.6 if foot else SIZE)
+## How deep two upright boxes overlap on the ground: 0 or less when they are apart.
+## Plain numbers, as it runs for every solid on every step. `side` is a box's own x.
+static func depth(at: Vector2, side: Vector2, half: Vector2, other_at: Vector2, other_side: Vector2, other_half: Vector2) -> float:
+	var gap := other_at - at
+	var along := absf(side.dot(other_side))
+	var across := absf(side.cross(other_side))
+	var deep := half.x + other_half.x * along + other_half.y * across - absf(gap.dot(side))
+	if deep <= 0.0:
+		return deep
+	deep = minf(deep, half.y + other_half.x * across + other_half.y * along - absf(side.cross(gap)))
+	if deep <= 0.0:
+		return deep
+	deep = minf(deep, other_half.x + half.x * along + half.y * across - absf(gap.dot(other_side)))
+	return minf(deep, other_half.y + half.x * across + half.y * along - absf(other_side.cross(gap)))
+
+
+## True if the box may not stand at `t`. One already in the way at `from` may only come out.
+static func _hits(t: Transform3D, from: Transform3D, half: Vector2, at: Vector2, side: Vector2, other_half: Vector2) -> bool:
+	if depth(flat(t.origin), flat(t.basis.x).normalized(), half, at, side, other_half) <= TOUCH_M:
+		return false
+	if depth(flat(from.origin), flat(from.basis.x).normalized(), half, at, side, other_half) <= TOUCH_M:
+		return true
+	return _off_spine(flat(t.origin), at, side, other_half) < _off_spine(flat(from.origin), at, side, other_half) - 0.00001
+
+
+## How far a point is from the line down the middle of a box. It never falls on the way
+## out, whichever side that is, and always falls on the way across.
+static func _off_spine(p: Vector2, at: Vector2, side: Vector2, half: Vector2) -> float:
+	var local := Vector2((p - at).dot(side), side.cross(p - at))
+	var spine := Vector2(maxf(half.x - half.y, 0.0), maxf(half.y - half.x, 0.0))
+	return local.distance_to(local.clamp(-spine, spine))
+
+
+## Where a rover is now. rover_transforms only follows a driven rover when it is parked or saved.
+static func _rover_at(farm: Node, rid: String) -> Transform3D:
+	var now: Variant = farm._rover_transform_now(rid) if farm == GameState or farm.rovers_node != null else null
+	return now if now != null else farm.rover_transforms[rid]
+
+
+static func clear(farm: Node, who: String, t: Transform3D, solids: Array[Rect2], foot: bool = false, from: Transform3D = FAR) -> bool:
+	var size := Vector3.ONE * 0.6 if foot else SIZE
+	var half := flat(size) * 0.5
 	for other: String in farm.carts:
-		if other != who and box.intersects(bounds(farm.carts[other].at)):
+		var parked: Transform3D = farm.carts[other].at
+		if other != who and _hits(t, from, half, flat(parked.origin), flat(parked.basis.x).normalized(), flat(SIZE) * 0.5):
 			return false
 	for rid: String in farm.rover_transforms:
-		if rid != GameState.TUNNEL_ROVER and not farm.rover_is_away(rid) and box.intersects(bounds(farm.rover_transforms[rid], Vector3(2.4, 1, 3.2))):
-			return false
+		if rid != GameState.TUNNEL_ROVER and not farm.rover_is_away(rid):
+			var rover := _rover_at(farm, rid)
+			if _hits(t, from, half, flat(rover.origin), flat(rover.basis.x).normalized(), ROVER_HALF):
+				return false
 	for solid: Rect2 in solids:
-		if box.intersects(solid):
+		if _hits(t, from, half, solid.get_center(), Vector2.RIGHT, solid.size * 0.5):
 			return false
+	var box := bounds(t, size)
 	var low := Terrain.cell_at(box.position)
 	var high := Terrain.cell_at(box.end)
 	for x: int in range(low.x, high.x + 1):
 		for z: int in range(low.y, high.y + 1):
 			var cell := Vector2i(x, z)
 			if farm.dug.has(cell) or farm.stone_pieces.get(cell) == StonePieces.WALL or (not solids.is_empty() and Structures.covers_cell(cell, farm.structures)):
-				return false
-	for p: Vector2 in [box.position, box.end, box.get_center(), Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y)]:
+				if _hits(t, from, half, (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M, Vector2.RIGHT, Vector2.ONE * 0.5 * Terrain.CELL_M):
+					return false
+	for corner: Vector2 in CORNERS:
+		var p := flat(t * Vector3(corner.x * half.x, 0, corner.y * half.y))
 		if maxf(absf(p.x), absf(p.y)) > Terrain.HALF_M or FirstWheels.wading(p):
 			return false
 	return true
+
+
+## True if a cart is over any of the cell.
+static func covers(t: Transform3D, cell: Vector2i) -> bool:
+	return depth(flat(t.origin), flat(t.basis.x).normalized(), flat(SIZE) * 0.5,
+			(Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M, Vector2.RIGHT, Vector2.ONE * 0.5 * Terrain.CELL_M) > TOUCH_M
 
 
 static func solids_for(farm: Node) -> Array[Rect2]:
@@ -121,7 +179,8 @@ func _init() -> void:
 	add_child(shape)
 
 
-func blocked(t: Transform3D, foot: bool = false) -> bool:
+## True if something solid stands at `t`. A cart already in something at `from` may only come out of it.
+func blocked(t: Transform3D, foot: bool = false, from: Transform3D = FAR) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = Walker.capsule() if foot else hull
 	query.collision_mask = Walker.MASK
@@ -130,11 +189,32 @@ func blocked(t: Transform3D, foot: bool = false) -> bool:
 		omit.append(soil)
 	query.exclude = omit
 	query.transform = t.translated(Vector3.UP * 1.12)
-	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	var space := get_world_3d().direct_space_state
+	var hits := space.intersect_shape(query, 8)
+	if hits.is_empty():
+		return false
+	if from == FAR:
+		return true
+	query.transform = from.translated(Vector3.UP * 1.12)
+	var before: Array[RID] = []
+	for hit: Dictionary in space.intersect_shape(query, 8):
+		before.append(hit.rid)
+	for hit: Dictionary in hits:
+		if not hit.rid in before:
+			return true
+	var points := space.collide_shape(query, 8)
+	if points.is_empty():
+		return false
+	var middle := Vector2.ZERO
+	for point: Vector3 in points:
+		middle += flat(point) / points.size()
+	return flat(t.origin).distance_to(middle) < flat(from.origin).distance_to(middle) - 0.00001
 
 
 static func exit_at(farm: Node, who: String, passenger: bool = false) -> Vector3:
 	var t: Transform3D = farm.carts[who].at
+	if farm == GameState and CoopWalkers.driving.has(who) and CoopWalkers.out.has(who):
+		t = transform_of(CoopWalkers.out[who])  # a guest's row is up to a second old
 	var cart: GolfCart = CoopWalkers.cart_nodes.get(who) if farm == GameState else null
 	var solids: Array[Rect2] = []
 	if not cart:

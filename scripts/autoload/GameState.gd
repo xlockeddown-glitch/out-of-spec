@@ -2238,7 +2238,7 @@ const NOT_SAVED: Array[String] = [
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -11667,21 +11667,25 @@ func _walkers() -> Node:
 ## Only a rover this player drives (alone, or the host with nobody else driving) is
 ## asked of its controller, which knows better than the last parking.
 func _rover_pose_now(rover_id: String) -> Variant:
+	var at: Variant = _rover_transform_now(rover_id)
+	return null if at == null else (at as Transform3D).origin
+
+
+## The same, with the way it faces.
+func _rover_transform_now(rover_id: String) -> Variant:
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if rovers.together():
 		var heard: Variant = rovers.told_pose(rover_id)
 		if heard != null:
-			return (heard as Transform3D).origin
+			return heard
 	if rovers.driver(rover_id) in ["", local_player_id]:
 		var tree: SceneTree = Engine.get_main_loop() as SceneTree
 		for node: Node in tree.get_nodes_in_group(LIVE_ROVER_GROUP) if tree != null else []:
 			if node.get("rover_id") == rover_id:
 				var live: Variant = node.call("live_transform")
 				if live != null:
-					return (live as Transform3D).origin
-	if not rover_transforms.has(rover_id):
-		return null
-	return parked_rover_transform(rover_id).origin
+					return live
+	return rover_transforms.get(rover_id)
 
 
 ## The [place, depth] of everyone the host knows to be in `zone_id`, including
@@ -13037,8 +13041,14 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 func clear_rover_route(rover_id: String) -> void:
 	if FarmCommands.guest:
 		return
+	_route_waits.erase(rover_id)
 	if rover_routes.erase(rover_id):
 		routes_changed.emit()
+
+
+## Seconds each routed rover has now waited behind a cart, and how long it does before it gives up.
+var _route_waits: Dictionary[String, float] = {}
+const ROUTE_WAIT_S: float = 5.0
 
 
 ## Host tick: advances every routed farm rover toward its next stop.
@@ -13063,12 +13073,22 @@ func step_autopilot(delta_s: float) -> void:
 		var aim: Vector3 = RoverAutopilot.waypoint(current.origin, target_pos)
 		var step_result: Dictionary = RoverAutopilot.step_toward(current, aim, delta_s)
 		var blocked := false
+		var here := GolfCart.flat(current.origin)
+		var next := GolfCart.flat(step_result.transform.origin)
 		for cart: Dictionary in carts.values():
-			if Geometry2D.get_closest_point_to_segment(GolfCart.flat(cart.at.origin), GolfCart.flat(current.origin), GolfCart.flat(step_result.transform.origin)).distance_to(GolfCart.flat(cart.at.origin)) < Terrain.ROVER_REACH_M + 1.1:
+			var at := GolfCart.flat(cart.at.origin)
+			var nearest := Geometry2D.get_closest_point_to_segment(at, here, next)
+			# One that is already too near may still drive away.
+			if not nearest.is_equal_approx(here) and nearest.distance_to(at) < Terrain.ROVER_REACH_M + 1.1:
 				blocked = true
 				break
 		if blocked:
+			_route_waits[rover_id] = _route_waits.get(rover_id, 0.0) + delta_s
+			if _route_waits[rover_id] >= ROUTE_WAIT_S:
+				clear_rover_route(rover_id)
+				post_phone("AUTOPILOT: A cart is in the way. Route stopped.")
 			continue
+		_route_waits.erase(rover_id)
 		park_rover(rover_id, step_result["transform"] as Transform3D)
 		var metres: float = current.origin.distance_to((step_result["transform"] as Transform3D).origin)
 		drain_rover_battery(rover_id, metres)
@@ -18040,7 +18060,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return RiverPumpSite.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
-	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
+	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers, _cart_places())
 	if problem != "":
 		return problem
 	if stone < StonePieces.cost(kind):
@@ -18693,7 +18713,20 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 			if pose.size() >= 3:
 				walkers.append(Vector2(pose[0], pose[2]))
 	walkers.append_array(_npc_farm_places())
-	return Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
+	var why: String = Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
+	if why in ["", "Someone is standing there."]:  # the driver counts as someone
+		for cell: Vector2i in Structures.footprint(origin, kind, rot):
+			for cart: Transform3D in _cart_places():
+				if GolfCart.covers(cart, cell):
+					return GolfCart.IN_THE_WAY
+	return why
+
+
+func _cart_places() -> Array[Transform3D]:
+	var places: Array[Transform3D] = []
+	for row: Dictionary in carts.values():
+		places.append(row.at)
+	return places
 
 
 func _spend_structure(cost: Dictionary) -> void:

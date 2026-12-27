@@ -963,7 +963,7 @@ func _tractor_show_fit_beacon() -> void:
 
 ## Slice 336: the E verb of the tractor job where the player stands, or {}.
 func _tractor_target() -> Dictionary:
-	if not CoopWalkers.is_out_on_farm(GameState.local_player_id) or GameState.local_player_id != GameState.HOST_PLAYER_ID:
+	if not CoopWalkers.is_out_on_farm(GameState.local_player_id) or GameState.local_player_id != GameState.HOST_PLAYER_ID or CoopWalkers.driving.has(GameState.local_player_id):
 		return {}
 	var pose: Array = CoopWalkers.out.get(GameState.local_player_id, [])
 	if pose.size() < 3:
@@ -1019,12 +1019,15 @@ func _tray_target() -> Dictionary:
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
 	if CoopWalkers.driving.has(GameState.local_player_id) and _walkers:
+		if _terminal_in_reach():
+			return _terminal_target()
 		var talk := _npc_target()
 		if not talk.is_empty():
 			return talk
 		var sign := _prop_target()
 		if not sign.is_empty():
 			return sign
+		return _walkers.cart_target()
 	var other: Dictionary = _farm_target()
 	if _walkers and CoopWalkers.on_foot():
 		var cart: Dictionary = _walkers.cart_target()
@@ -1047,11 +1050,15 @@ func verb_target() -> Dictionary:
 	return other if other.get("action") == &"interact" and _away_m(other) <= _away_m(nearest) else nearest
 
 
+func _terminal_target() -> Dictionary:
+	return {"at": _landing.terminal_click.global_position, "verb": VerbPrompt.verb_of(_landing.terminal_click), "action": &"interact"}
+
+
 func _farm_target() -> Dictionary:
 	if _larder_crate_in_reach():
 		return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
 	if _terminal_in_reach():
-		return {"at": _landing.terminal_click.global_position, "verb": VerbPrompt.verb_of(_landing.terminal_click), "action": &"interact"}
+		return _terminal_target()
 	var animal: Dictionary = _animal_in_reach()
 	if not animal.is_empty():
 		return {"at": animal["at"], "verb": animal["verb"], "action": &"interact"}
@@ -3217,6 +3224,9 @@ func _block_instrument() -> String:
 
 func _sync_tools() -> void:
 	_toolbar.sync(not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(_rover.rover_id))
+	# The tools are made anew when a farm loads.
+	if not _toolbar.tools.seat_refused.is_connected(_say_now_and_then):
+		_toolbar.tools.seat_refused.connect(_say_now_and_then)
 
 
 ## The tool the next E press uses, shared by the bar and the press itself. Where the old
@@ -3551,8 +3561,9 @@ func _open_shuttle_terminal() -> void:
 
 ## True while the harvest crate waits and the local player is within reach of the crate itself,
 ## whether or not the terminal is also in reach. Same pose source as _terminal_in_reach.
+## Nobody carries a crate from the seat of a cart.
 func _larder_crate_in_reach() -> bool:
-	return GameState.larder_harvest_waiting() and LarderWing.crate_near(GameState.standing_at(GameState.local_player_id))
+	return not CoopWalkers.driving.has(GameState.local_player_id) and GameState.larder_harvest_waiting() and LarderWing.crate_near(GameState.standing_at(GameState.local_player_id))
 
 
 ## Asks the host to hand over the crate. A refusal shows its own line and stops there: it does not
@@ -3573,7 +3584,7 @@ func _nearby_tame_species() -> String:
 
 
 func _animal_in_reach() -> Dictionary:
-	if _animals == null:
+	if _animals == null or CoopWalkers.driving.has(GameState.local_player_id):
 		return {}
 	var at: Variant = GameState.standing_at(GameState.local_player_id)
 	if not at is Vector3:
@@ -3960,7 +3971,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
-	elif event.is_action_pressed(&"interact") and _by_tubes():
+	elif event.is_action_pressed(&"interact") and _by_tubes() and not CoopWalkers.driving.has(GameState.local_player_id):
 		get_viewport().set_input_as_handled()
 		_enter_zone(TUNNELS_ZONE)
 	elif event.is_action_pressed(&"interact") and CoopWalkers.on_foot() and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
@@ -4613,6 +4624,12 @@ func _cart_key(who: String) -> void:
 		CoopWalkers.asking = false
 		if reply != "" and is_inside_tree():
 			_say_now_and_then(reply)
+		elif is_inside_tree() and hop:
+			var drop: Vector3 = CoopWalkers._clear_side_spot(id, 0)
+			CoopWalkers.went_hopped_off(drop.x, drop.z)
+		elif is_inside_tree():
+			CoopWalkers.went_riding(id)
+			_robots_ui.hide()
 		return
 	if aboard and FarmCommands.guest:
 		CoopWalkers.drive_cart(own, id, true)
@@ -4620,6 +4637,8 @@ func _cart_key(who: String) -> void:
 	if not is_inside_tree() or not CoopWalkers.asking:
 		return
 	CoopWalkers.asking = false
+	if result == "" and not aboard:
+		CoopWalkers.got_out_of_cart()
 	if result != "":
 		if aboard and FarmCommands.guest and result not in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
 			CoopWalkers.driving.erase(own)

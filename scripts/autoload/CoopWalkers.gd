@@ -272,7 +272,19 @@ func _recharged() -> void:
 			_flat_until.erase(who)
 
 
+## A cart driver may use this much unused distance at once, about a second's: a slow link sends steps late.
+const CART_BURST_M: float = 12.5
+const CORRECT_MS: int = 1000
+## The tag of a driver's pose that the driver's own screen must take over.
+const CART_BACK: String = "@cart!"
+
 var driving: Dictionary[String, bool] = {}
+## Host: when a driver was last told to go back, and who is told so at the next tick.
+var _corrected_at: Dictionary[String, int] = {}
+var _to_correct: Dictionary[String, bool] = {}
+## Host: until when a cart that has just run flat may still be slowing down.
+## Only the distance that empties it sets this, so getting off and on earns no more.
+var _cart_flat_until: Dictionary[String, int] = {}
 var cart_nodes: Dictionary[String, GolfCart] = {}
 
 
@@ -296,6 +308,8 @@ func drive_cart(who: String, id: String, aboard: bool) -> String:
 		return why
 	step_off(who)
 	driving[who] = true
+	if who == farm.local_player_id:
+		_own_changed_at = Time.get_ticks_msec()
 	out[who] = [t.origin.x, t.origin.y, t.origin.z, t.basis.get_euler().y, 0.0]
 	_reach[who] = [0.8, Time.get_ticks_msec()]
 	return ""
@@ -306,51 +320,79 @@ func park_cart(who: String) -> void:
 		return
 	if not _is_guest():
 		drop_passengers("cart_" + who)
-	if not driving.erase(who) or not farm.carts.has(who):
+	if not driving.has(who) or not farm.carts.has(who):
+		driving.erase(who)
 		return
 	_reach.erase(who)
 	var at := GolfCart.exit_at(farm, who)
+	driving.erase(who)
 	if at.is_finite() and out.has(who):
 		out[who] = [at.x, at.y, at.z, 0.0, 0.0]
 	if not _is_guest():
 		farm.carts_changed.emit()
 
 
+## This screen: the host let the driver out. Not waiting for the next told pose
+## keeps one already on its way from putting the driver back in the seat.
+func got_out_of_cart() -> void:
+	if _is_guest():
+		_own_changed_at = Time.get_ticks_msec()
+		park_cart(farm.local_player_id)
+
+
 # The driver stays on the walk channel. Only a command can change seats.
 func _cart_step(who: String, pose: Array, now: int) -> void:
-	if not on_farm(who) or not farm.carts.has(who) or not is_pose(pose) or pose.size() != 6 or pose[5] != "@cart":
+	if not on_farm(who) or not farm.carts.has(who) or not is_pose(pose):
 		return
+	# Refused or not, the driver is still there.
+	_heard_at[who] = now
+	if pose.size() != 6 or pose[5] != "@cart":
+		return  # sent on foot, before sitting down
+	var why := _cart_problem(who, pose, now)
+	if why == "" or now - _corrected_at.get(who, -CORRECT_MS) < CORRECT_MS:
+		return
+	_corrected_at[who] = now
+	_to_correct[who] = true
+	_refuse(who, why, now)
+
+
+## Host: moves the cart, or says why not.
+func _cart_problem(who: String, pose: Array, now: int) -> String:
 	var row: Dictionary = farm.carts[who]
-	var limit := 4.1 if row.used >= GolfCart.RANGE_M else 12.5
+	var limit := 4.1 if row.used >= GolfCart.RANGE_M and now >= _cart_flat_until.get(who, 0) else 12.5
 	var budget: Array = _reach.get(who, [0.8, now])
-	var left := minf(4.0, budget[0] + maxf(0, now - budget[1]) * limit / 1000.0)
+	var left := minf(CART_BURST_M, budget[0] + maxf(0, now - budget[1]) * limit / 1000.0)
 	var start: Transform3D = row.at
 	var end := GolfCart.transform_of(pose)
 	var distance := GolfCart.flat(end.origin - start.origin).length()
 	var turn := absf(angle_difference(start.basis.get_euler().y, pose[3]))
 	if absf(pose[4]) > limit or distance > left or turn > distance * 0.5 + 0.001:
-		return
+		return "a cart %.1f m away at %.1f m/s, %.1f m allowed" % [distance, pose[4], left]
 	if absf(end.origin.y - Terrain.height(GolfCart.flat(end.origin), farm.dug)) > 0.6:
-		return
+		return "a cart off the ground at %s" % [end.origin]
 	var count := maxi(1, ceili(distance / 0.25))
 	var cart: GolfCart = cart_nodes.get(who)
 	var solids: Array[Rect2] = []
 	if not cart:
 		solids = GolfCart.solids_for(farm)
+	var from := start
 	for i: int in range(1, count + 1):
 		var t := start.interpolate_with(end, float(i) / count)
 		t.origin = GolfCart.ground(farm, GolfCart.flat(t.origin))
-		if not GolfCart.clear(farm, who, t, solids) or (cart and cart.blocked(t)):
-			return
+		if not GolfCart.clear(farm, who, t, solids, false, from) or (cart and cart.blocked(t, false, from)):
+			return "a cart into something at %s" % [t.origin]
 		end.origin.y = t.origin.y
-	_heard_at[who] = now
+		from = t
 	_reach[who] = [left - distance, now]
-	_save_cart(who, end, pose[4])
+	_save_cart(who, end, pose[4], now)
+	return ""
 
 
-func _save_cart(who: String, t: Transform3D, speed: float) -> void:
+func _save_cart(who: String, t: Transform3D, speed: float, now: int) -> void:
 	var row: Dictionary = farm.carts[who]
 	var meters := GolfCart.flat(t.origin - row.at.origin).length()
+	if row.used < GolfCart.RANGE_M and row.used + meters >= GolfCart.RANGE_M:
+		_cart_flat_until[who] = now + FLAT_GRACE_MS
 	row.used = minf(GolfCart.RANGE_M, row.used + meters)
 	row.at = t
 	out[who] = [t.origin.x, t.origin.y, t.origin.z, t.basis.get_euler().y, speed]
@@ -669,7 +711,7 @@ func vehicle(id: String, lookup: Callable = Callable()) -> Dictionary:
 		return {"cart": true, "owner": who, "seats": 1, "node": cart_nodes.get(who),
 			"here": not cart.is_empty(), "at": GolfCart.transform_of(out[who]) if live else cart.get("at", Transform3D.IDENTITY),
 			"speed": out[who][4] if live else 0.0}
-	var here: bool = id != "" and not farm.rover_is_away(id) and rovers.has_place(id)
+	var here: bool = id != "" and rovers != null and not farm.rover_is_away(id) and rovers.has_place(id)
 	return {"cart": false, "owner": farm.owner_of_rover(id), "seats": CREW_SEATS, "here": here,
 		"at": rovers.place(id) if here else Transform3D.IDENTITY, "speed": rovers.speed(id) if here else 0.0,
 		"node": lookup.call(id) if lookup.is_valid() else null}
@@ -1115,7 +1157,7 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
 	if driving.has(farm.local_player_id):
 		if not _is_guest():
-			_save_cart(farm.local_player_id, GolfCart.transform_of(pose), speed_mps)
+			_save_cart(farm.local_player_id, GolfCart.transform_of(pose), speed_mps, now)
 			return
 		out[farm.local_player_id] = pose
 		if _is_due(pose, now):
@@ -1228,7 +1270,7 @@ func tick(now: int) -> void:
 	if session.is_hosting() and session.players.size() > 1:
 		var poses := out.duplicate()
 		for who: String in out:
-			poses[who] = _tagged(who, out[who])
+			poses[who] = out[who] + [CART_BACK] if _to_correct.has(who) and driving.has(who) else _tagged(who, out[who])
 		for player_id: String in in_area:
 			var entry: Dictionary = in_area[player_id]
 			poses[player_id] = entry.pose + [entry.area]
@@ -1239,6 +1281,7 @@ func tick(now: int) -> void:
 			poses[player_id] = (on_moon[player_id]["pose"] as Array) + [moon_tag(on_moon[player_id]["moon"])]
 		if _is_due(poses, now):
 			session.tell_walkers(poses)
+			_to_correct.clear()
 		if _is_crew_due(riding, now):
 			_send_crew(false)
 
@@ -1369,6 +1412,9 @@ func forget() -> void:
 	riding.clear()
 	_heard_at.clear()
 	_reach.clear()
+	_corrected_at.clear()
+	_to_correct.clear()
+	_cart_flat_until.clear()
 	asking = false
 	_own_changed_at = -GRACE_MS
 	_own_crew_changed_at = -GRACE_MS
@@ -1940,6 +1986,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	var own: String = farm.local_player_id
 	var mine: Array = pose_of(own)
 	var was_driving := driving.has(own)
+	var sent_back := false
 	driving.clear()
 	var mine_zone: Variant = in_zone.get(own)
 	out = {}
@@ -1958,8 +2005,9 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			finders.erase(player_id)
 	for player_id: String in poses:
 		var pose: Array = poses[player_id]
-		if pose.size() == 6 and pose[5] == "@cart":
+		if pose.size() == 6 and pose[5] in ["@cart", CART_BACK]:
 			driving[player_id] = true
+			sent_back = sent_back or (player_id == own and pose[5] == CART_BACK)
 			pose = pose.slice(0, 5)
 		var holding: bool = pose.size() == 6 and pose[5] == FINDER
 		var kind: String = RIDE_TAGS.get(pose[5], "") if pose.size() == 6 else ""
@@ -1994,7 +2042,16 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	for who: String in _cups.keys():
 		if not out.has(who):
 			drop_cup(who)
-	if was_driving != driving.has(own) or (was_driving and not mine.is_empty() and spot(mine).distance_to(spot(out[own])) > 2.0):
+	if was_driving != driving.has(own):
+		if not asking and now - _own_changed_at > GRACE_MS:
+			return
+		# Said before the host heard that this screen sat down or got up.
+		if was_driving:
+			driving[own] = true
+		else:
+			driving.erase(own)
+	elif sent_back:
+		out[own][4] = 0.0
 		return
 	var told: bool = is_out(own)
 	if told != mine.is_empty():

@@ -1,5 +1,7 @@
 class_name FarmTools
 extends RefCounted
+## Why the driver of a cart could not get out to use a tool.
+signal seat_refused(why: String)
 ## Slot numbers stay put even when the farm hasn't found any blocks yet.
 enum Tool { HANDS = 1, PROBE, SEEDS, CHECK, STACK, SURVEY, BOARD = 7, SCOOTER = 8, ELECTRIC = 9 }
 const NAMES: Dictionary[Tool, String] = {
@@ -106,12 +108,24 @@ func pick(number: int) -> bool:
 	if not slots.has(number):
 		return false
 	if not _driving and CoopWalkers.driving.has(GameState.local_player_id):
-		FarmCommands.request(&"drive_cart", ["cart_" + GameState.local_player_id, false])
+		_leave_seat()
 		return false
 	if not _driving and number != picked():
 		CoopWalkers.step_off(GameState.local_player_id)
 	_picked[_driving] = number as Tool
 	return true
+
+
+func _leave_seat() -> void:
+	if CoopWalkers.asking:
+		return
+	CoopWalkers.asking = true
+	var why: String = await FarmCommands.request(&"drive_cart", ["cart_" + GameState.local_player_id, false])
+	CoopWalkers.asking = false
+	if why == "":
+		CoopWalkers.got_out_of_cart()
+	else:
+		seat_refused.emit(why)
 
 
 func step(direction: int) -> void:

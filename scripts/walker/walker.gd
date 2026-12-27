@@ -170,7 +170,7 @@ func _drive(keys: Vector2, delta: float, who: String) -> void:
 	var t := Transform3D(Basis(Vector3.UP, yaw), start.origin)
 	t.origin = GolfCart.ground(GameState, here - GolfCart.flat(t.basis.z) * distance)
 	var cart: GolfCart = CoopWalkers.cart_nodes.get(who)
-	if not GolfCart.clear(GameState, who, t, []) or (cart and cart.blocked(t)):
+	if not GolfCart.clear(GameState, who, t, [], false, start) or (cart and cart.blocked(t, false, start)):
 		t = start
 		cart_speed = 0.0
 	global_transform = t

@@ -99,7 +99,7 @@ func test_host_motion() -> String:
 	if w.drive_cart(PAL, ID, true) != "":
 		return net._end_with("Could not drive.")
 	w._reach[PAL] = [1.0, 0]
-	for bad: Array in [[15.0, 0.0, -9.0, 0.0, 13.0, "@cart"], [500.0, 0.0, -8.0, 0.0, 0.0, "@cart"], [15.0, 0.0, -9.0, 0.0, 0.0, "@board"]]:
+	for bad: Array in [[15.0, 0.0, -9.0, 0.0, 13.0, "@cart"], [500.0, 0.0, -8.0, 0.0, 0.0, "@cart"], [15.0, 0.0, -21.0, 0.0, 0.0, "@cart"], [15.0, 0.0, -9.0, 0.0, 0.0, "@board"]]:
 		w._on_walked(PAL, bad, 50)
 	if w.farm.carts[PAL].used != 0.0:
 		return net._end_with("Refused step drained charge.")
@@ -185,9 +185,18 @@ func test_walker_steers_and_brakes() -> String:
 			return "Stuck in reverse."
 		for post: StaticBody3D in posts:
 			post.free()
-		GameState.dug[Terrain.cell_at(GolfCart.flat(start) + Vector2.UP)] = 1
-		walker.walk(Vector3.FORWARD, 0.05)
-		return "" if walker.cart_speed == 0 else "Entered a pit.")
+		var ahead: Vector2i = Terrain.cell_at(GolfCart.flat(CoopWalkers.spot(CoopWalkers.out[HOST]))) + Vector2i.UP * 2
+		GameState.dug[ahead] = 1
+		for i: int in 60:
+			walker.walk(Vector3.FORWARD, 0.05)
+			CoopWalkers.moved(walker.global_position, walker.rotation.y, walker.cart_speed)
+		var stopped: float = walker.global_position.z
+		if GolfCart.covers(walker.global_transform, ahead) or stopped > -4.0:
+			return "Pit: stopped at %s." % stopped
+		for i: int in 10:
+			walker.walk(Vector3.BACK, 0.05)
+			CoopWalkers.moved(walker.global_position, walker.rotation.y, walker.cart_speed)
+		return "" if walker.global_position.z > stopped else "Stuck at a pit.")
 
 
 func test_one_seat() -> String:
