@@ -29,7 +29,7 @@ var _jobs: VBoxContainer
 var _note: Label
 var _ring: StyleBoxFlat = ScopeTheme.focus_box()
 var _next: Label
-var _dipped: bool = false
+var _fuel_seen: Array = []
 var _close_button: Button
 var _glyph: Label
 ## Offered only: the instruments the player leaves in use.
@@ -46,6 +46,8 @@ var _last_click: Vector2 = Vector2.ZERO
 var _zone_expected: int = -1
 ## Each opening's number: a late answer is not shown in a later one.
 var _visit: int = 0
+## Each farm's number: a job of several commands goes on after CLOSE, but not on another farm.
+var _farm: int = 0
 
 
 static func line(key: String) -> String:
@@ -133,6 +135,7 @@ func _ready() -> void:
 		changed.connect(_on_changed)
 	GameClock.day_started.connect(_on_changed.unbind(1))
 	GameState.calibration_recorded.connect(_on_changed.unbind(1))
+	GameState.credits_changed.connect(_on_changed.unbind(1))
 	GameState.fuel_changed.connect(_on_dip)
 	GameState.farm_loaded.connect(_reset)
 	hide()
@@ -140,6 +143,7 @@ func _ready() -> void:
 
 func _reset() -> void:
 	_visit += 1
+	_farm += 1
 	_left.clear()
 	_busy = false
 	_note.text = ""
@@ -211,7 +215,7 @@ func close() -> void:
 
 
 func _on_dip() -> void:
-	if visible and RecoveryChain.is_running(GameState) and _dipped != RecoveryChain.first_done(GameState, GameState.FUEL_GAUGE_ID):
+	if visible and RecoveryChain.is_running(GameState) and _fuel_seen != RecoveryChain.fuel_marks(GameState):
 		_on_changed()
 
 
@@ -316,27 +320,25 @@ func _build_offer() -> void:
 func _build_running(stage: String) -> void:
 	var step: Dictionary = RecoveryChain.next_step(GameState)
 	var rows: Dictionary = RecoveryChain.work(GameState)
-	_dipped = RecoveryChain.first_done(GameState, GameState.FUEL_GAUGE_ID)
-	var action: String = rows.get(step.instrument, "")
+	_fuel_seen = RecoveryChain.fuel_marks(GameState)
 	var card: VBoxContainer = FieldPanel.card(_rows)
 	_text(card, "DO THIS NEXT    %d of %d" % [step.step, step.of], ScopeTheme.TEAL)
 	_next = _text(card, step.text, TEXT, 21)
 	var up: Array[String] = RecoveryChain.to_send(GameState)
-	if stage != "asked":
-		match action:
-			"tag":
-				_button(card, "untag:" + step.instrument, "TAKE THE TAG OFF")
-			"bench":
-				_button(card, "bench:" + step.instrument, "SHOW AT THE BENCH")
-			"send":
-				_send_button(card, up)
-			"":
-				_button(card, "ask", line("ui_ask") % SP811.integer(RecoveryChain.audit_day(GameState)))
+	match step.action:
+		"tag":
+			_button(card, "untag:" + step.instrument, "TAKE THE TAG OFF")
+		"bench", "send_one":
+			_button(card, "bench:" + step.instrument, "SHOW AT THE BENCH")
+		"send":
+			_send_button(card, up)
+		"ask":
+			_button(card, "ask", line("ui_ask") % SP811.integer(RecoveryChain.audit_day(GameState)))
 	_text(_rows, RecoveryChain.phone_text(GameState), DIM, 16)
 	var groups: Dictionary = {"You can do these now": [], "Waiting": [], "Done": []}
 	for id: String in rows:
 		var group: String = "You can do these now"
-		if rows[id] in ["away", "wait"]:
+		if rows[id] in RecoveryChain.WAITS:
 			group = "Waiting"
 		elif rows[id] == "done":
 			group = "Done"
@@ -354,7 +356,7 @@ func _build_running(stage: String) -> void:
 		for finding: Dictionary in found:
 			_text(_rows, "- " + str(finding["text"]))
 	_text(_rows, line("ui_running" if stage == "running" else "ui_hint"), DIM, 16)
-	if not up.is_empty() and action != "send":
+	if not up.is_empty() and step.action != "send":
 		_send_button(_rows, up)
 	if stage == "asked":
 		_text(_rows, line("ui_booked") % SP811.integer(int(GameState.recal_state["audit"])))
@@ -362,6 +364,9 @@ func _build_running(stage: String) -> void:
 		var why: String = RecoveryChain.ask_problem(GameState)
 		if why != "":
 			_button(_jobs, "ask", "ASK FOR AUDIT   " + why, false)
+		elif step.action != "ask":
+			# The host takes it, though the guide sees something to put right first.
+			_button(_jobs, "ask", line("ui_ask") % SP811.integer(RecoveryChain.audit_day(GameState)))
 	_button(_jobs, "stop", line("ui_stop_sure" if _sure else "ui_stop"))
 
 
@@ -409,6 +414,7 @@ func _job(job: String) -> void:
 	_busy = true
 	_answer_at = _last_click
 	var visit: int = _visit
+	var on_farm: int = _farm
 	var answer: Variant
 	match job:
 		_ when job.begins_with("untag:"):
@@ -422,9 +428,9 @@ func _job(job: String) -> void:
 			var packed: Array = RecoveryChain.pack(left)
 			_zone_expected = 0 if _zone_up else -1  # It takes the sign down: no friend did.
 			answer = await FarmCommands.request(&"recal_start", [packed])
-			if visit == _visit and answer is Dictionary and answer.get("ok", false):
+			if on_farm == _farm and answer is Dictionary and answer.get("ok", false):
 				for id: String in left:
-					if visit != _visit:
+					if on_farm != _farm:
 						return
 					if not id in RecoveryChain.unpack(packed):
 						await FarmCommands.request(&"set_tag_out", [id, false])

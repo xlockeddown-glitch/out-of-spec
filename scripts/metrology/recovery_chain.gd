@@ -560,98 +560,194 @@ static func next_job(farm: Node) -> Dictionary:
 
 # --- On screen ------------------------------------------------------------------------
 
+## What each row still needs that only time brings. Such a row never hides one that can be done now.
+const WAITS: Array[String] = ["away", "wait", "fuel_wait", "late"]
+## Fuel kept over what the prover can takes, so the pump never refuses for a drop, L [PLACEHOLDER].
+const FUEL_SPARE_L: float = 1.0
+
+
 ## Each instrument gets one place in the count, even if it takes two visits.
-## Taking the job, asking and passing are the other three steps.
+## Taking the job, asking and passing are the other three steps. {} with none under way.
 static func next_step(farm: Node) -> Dictionary:
 	var stage: String = stage_of(farm)
-	if stage == "":
+	if stage in ["", "stamped"]:
 		return {}
-	var total: int = farm.unit_ids().size() + farm.standard_ids().size() + 3
 	if stage == "offered":
-		return _step("take", "cal_lab", 1, total)
-	if stage == "stamped":
-		return _step("passed", "", total, total)
+		return _step("take", "cal_lab", 1, farm.unit_ids().size() + farm.standard_ids().size() + 3)
 	var rows: Dictionary = work(farm)
-	total = rows.size() + 3
+	var total: int = rows.size() + 3
+	var number: int = 2 + rows.values().count("done")
+	# What can be done now, then what needs credits first, and only then a wait.
+	for id: String in rows:
+		if not rows[id] in WAITS and rows[id] != "done" and not str(rows[id]).begins_with("earn"):
+			return _do(farm, id, rows[id], number, total)
+	for id: String in rows:
+		if str(rows[id]).begins_with("earn"):
+			return _do(farm, id, rows[id], number, total)
 	if stage == "asked":
 		return _step("audit", "", total, total, "", [SP811.integer(farm.recal_state.audit)])
-	var number: int = 2 + rows.values().count("done")
-	var wait_for: String = ""
-	for id: String in rows:
-		var action: String = rows[id]
-		match action:
-			"done":
-				continue
-			"away", "wait":
-				if wait_for == "" or (action == "away" and not farm.at_oirm.has(wait_for)):
-					wait_for = id
-				continue
-			"dip", "gauge":
-				return _step(action, "tractor", number, total, id)
-			"prove", "adjust":
-				return _step(action, "fuel_pump", number, total, id)
-			"relay":
-				return _step(action, "tractor", number, total, id)
-			"tag", "bench":
-				return _step(action, "cal_lab", number, total, id, [farm.instrument_name(id)])
-			"send":
-				return _step(action, "cal_lab", number, total, id)
-	if wait_for != "":
-		if farm.at_oirm.has(wait_for):
-			return _step("away", "", number, total, wait_for, [SP811.integer(farm.at_oirm[wait_for])])
-		var above: String = _blocker(farm, wait_for)
+	for wait: String in WAITS:
+		var id: Variant = rows.find_key(wait)
+		if id == null:
+			continue
+		if wait == "away":
+			return _step("away", "", number, total, id, [SP811.integer(farm.at_oirm[id])])
+		if wait == "fuel_wait":
+			return _step(wait, "", number, total, id)
+		var above: String = _blocker(farm, id)
 		if farm.at_oirm.has(above):
 			return _step("away", "", number, total, above, [SP811.integer(farm.at_oirm[above])])
-		return _step("wait", "", number, total, wait_for, [farm.instrument_name(above)])
+		return _step("wait", "", number, total, id, [farm.instrument_name(above)])
 	return _step("ask", "cal_lab", total - 1, total)
 
 
+static func _do(farm: Node, id: String, action: String, number: int, total: int) -> Dictionary:
+	match action:
+		"dip", "relay", "take_can":
+			return _step(action, "tractor", number, total, id)
+		"gauge":
+			return _step(action, "dipped_tractor", number, total, id)
+		"prove", "adjust", "pour", "order":
+			return _step(action, "fuel_pump", number, total, id)
+		"buy_can":
+			return _step(action, "bram_bay", number, total, id)
+		"earn_can":
+			return _step(action, "", number, total, id, [SP811.integer(RoverFuel.CAN_PRICE_CR)])
+		"earn_level":
+			return _step(action, "", number, total, id, [SP811.integer(farm.lab_gate_level("oirm_account")), farm.instrument_name(id)])
+		"earn_trip":
+			return _step(action, "", number, total, id, [SP811.integer(farm.oirm_trip_fee())])
+		"send":
+			return _step(action, "cal_lab", number, total, id)
+	return _step(action, "cal_lab", number, total, id, [farm.instrument_name(id)])
+
+
 static func _step(key: String, place: String, number: int, total: int, id: String = "", args: Array = []) -> Dictionary:
-	return { "text": line("next_%s" % key) % args, "short": line("short_%s" % key) % args,
+	# A short line needn't say all that the long one does.
+	var brief: String = line("short_%s" % key)
+	return { "action": key, "text": line("next_%s" % key) % args, "short": brief % args.slice(0, brief.count("%s")),
 		"place": place, "instrument": id, "step": number, "of": total }
 
 
+## Whether the last strict audit read `id` out of its band and it hasn't been calibrated since. Its
+## papers may hold all the same. The list of findings is public, so this tells no secret.
+static func failed_reading(farm: Node, id: String) -> bool:
+	if farm.is_relay_locked(id):
+		return false
+	var mark: String = line("found_reading").get_slice("%s", 2)
+	return (farm.recal_state["found"] as Array).any(func(row: Dictionary) -> bool: return row["id"] == id and mark in row["text"])
+
+
+## Host: `id` was calibrated traceably, so what the last strict audit found on it is put right.
+static func settle(farm: Node, id: String) -> void:
+	var found: Array = farm.recal_state["found"]
+	var left: Array = found.filter(func(row: Dictionary) -> bool: return row["id"] != id)
+	if left.size() == found.size():
+		return
+	farm.recal_state["found"] = left
+	farm.recal_changed.emit()
+
+
 ## An old record may still stand once its standard comes back. For a new
-## calibration it is today's reference that must be in order.
+## calibration it is today's reference that must be in order. A standard that isn't
+## in service here is nothing to wait for.
 static func _blocker(farm: Node, id: String) -> String:
+	var here: Array[String] = farm.standard_ids()
 	var old: Dictionary = trouble(farm, id)
-	if not old.is_empty() and old.id != id and paper_fault(farm, id) == "":
+	if not old.is_empty() and old.id != id and paper_fault(farm, id) == "" and old.id in here:
 		return old.id
-	return str(trouble(farm, farm.get_sensor(id).calibrated_by).get("id", ""))
+	var reference: String = farm.get_sensor(id).calibrated_by
+	if not reference in here:
+		return ""
+	var above: String = trouble(farm, reference).get("id", "")
+	if above == "" and failed_reading(farm, reference):
+		return reference
+	return above if above in here else ""
+
+
+## The tractor on the farm whose tank was dipped today, one's own first, or "".
+static func dipped_rover(farm: Node) -> String:
+	var today: int = GameClock.get_day_index()
+	for rid: String in [farm.rover_for(farm.local_player_id)] + farm.farm_rover_ids():
+		if farm._fuel_dips.get(farm._tank_id(rid), -1) == today and not farm.rover_is_away(rid):
+			return rid
+	return ""
 
 
 static func first_done(farm: Node, id: String) -> bool:
-	var today: int = GameClock.get_day_index()
 	if id == farm.FUEL_GAUGE_ID:
-		return farm._fuel_dips.get(farm._tank_id(farm.rover_for(farm.local_player_id)), -1) == today
-	return id == farm.PUMP_METER_ID and farm.farm_fuel_proving.get("day", -1) == today
+		return dipped_rover(farm) != ""
+	return id == farm.PUMP_METER_ID and farm.farm_fuel_proving.get("day", -1) == GameClock.get_day_index()
+
+
+## What of the fuel changes the next step. Driving changes the rest all the time.
+static func fuel_marks(farm: Node) -> Array:
+	return [dipped_rover(farm), farm.fuel_can_in_hand(farm.local_player_id) > 0.0,
+		farm.fuel_can_on_rover(farm.rover_for(farm.local_player_id)) > 0.0]
+
+
+## The pump meter's first half: the test needs fuel in the farm tank, reckoned for the coldest hour.
+static func _meter_step(farm: Node) -> String:
+	var who: String = farm.local_player_id
+	var need: float = maxf(FarmFuel.PROVER_MIN_TANK_L,
+		FarmFuel.liters_at_15_from_temp(FarmFuel.PROVER_NOMINAL_L, FarmFuel.TEMP_MIN_C)) + FUEL_SPARE_L
+	if farm.farm_fuel_tank >= need:
+		return "prove"
+	if farm.fuel_can_in_hand(who) > 0.0:
+		return "pour"
+	if farm.fuel_can_on_rover(farm.rover_for(who)) > 0.0:
+		return "take_can"
+	# A load ordered now comes tomorrow morning: too late for an audit then.
+	var audit: int = int(farm.recal_state["audit"])
+	var in_time: bool = audit < 0 or audit > GameClock.get_day_index() + 1
+	var coming: bool = farm.farm_fuel_pending > FarmFuel.RESIDUE
+	if in_time and coming:
+		return "fuel_wait"
+	if in_time and farm.credits >= FarmFuel.BULK_ORDER_PRICE_CR:
+		return "order"
+	if farm.credits >= RoverFuel.CAN_PRICE_CR or farm.free_can_problem(who) == "":
+		return "buy_can"
+	return "fuel_wait" if coming else "earn_can"
+
+
+## A standard whose papers hold but that failed the strict audit. The pick-up for all of them
+## doesn't take it, so it goes up the ordinary way, unless it would then miss the audit.
+static func _trip_step(farm: Node, sensor: DriftingSensor) -> String:
+	if stage_of(farm) == "asked":
+		return "late"
+	if sensor.tier >= 1 and not farm.has_oirm_account() and not farm.lab_gate_open("oirm_account"):
+		return "earn_level"
+	return "send_one" if farm.credits >= farm.oirm_trip_fee() else "earn_trip"
 
 
 ## The guide and the bench group the same rows. A tag alone needs lifting,
 ## but a calibration or OIRM return already takes care of its own tag.
+## With the audit booked they are judged for its day.
 static func work(farm: Node) -> Dictionary:
 	var rows: Dictionary = {}
-	var day: int = audit_day(farm)
+	var day: int = int(farm.recal_state["audit"]) if stage_of(farm) == "asked" else audit_day(farm)
 	var sending: Array[String] = to_send(farm)
 	for id: String in members(farm):
 		var sensor: DriftingSensor = farm.get_sensor(id)
-		var renew: bool = sensor.is_overdue(day) and not farm.is_relay_locked(id)
+		var again: bool = failed_reading(farm, id) or (sensor.is_overdue(day) and not farm.is_relay_locked(id))
 		if farm.at_oirm.has(id):
 			rows[id] = "away"
-		elif is_verified(farm, id) and not renew:
+		elif is_verified(farm, id) and not again:
 			rows[id] = "done"
 		elif id in sending:
 			rows[id] = "send"
+		elif not again and paper_fault(farm, id) == "" and trouble(farm, id).id == id:
+			rows[id] = "tag"
 		elif _blocker(farm, id) != "":
 			rows[id] = "wait"
-		elif not renew and paper_fault(farm, id) == "":
-			rows[id] = "tag"
 		elif sensor.relay_disciplined:
 			rows[id] = "relay"
 		elif id == farm.FUEL_GAUGE_ID:
 			rows[id] = "gauge" if first_done(farm, id) else "dip"
 		elif id == farm.PUMP_METER_ID:
-			rows[id] = "adjust" if first_done(farm, id) else "prove"
+			rows[id] = "adjust" if first_done(farm, id) else _meter_step(farm)
+		elif sensor.role == "standard" and not farm.has_bench_reference(id):
+			rows[id] = _trip_step(farm, sensor)
 		else:
 			rows[id] = "bench"
 	return rows
@@ -681,14 +777,22 @@ static func offer_text(farm: Node, id: String) -> String:
 ## What to do about `id` now, for its row in the panel.
 static func row_text(farm: Node, id: String, action: String = "") -> String:
 	var words: String = line("row_holds") if action == "done" else _papers(farm, id)
-	if action in ["bench", "dip", "gauge", "prove", "adjust"] and is_verified(farm, id):
+	if not action in ["", "done", "away", "send"] and failed_reading(farm, id):
+		words = line("row_failed_wait") % farm.instrument_name(_blocker(farm, id)) if action == "wait" \
+			else line("row_failed_late" if action == "late" else "row_failed_send" if action in ["send_one", "earn_trip", "earn_level"] else "row_failed")
+	elif not action in ["", "done", "away", "send", "wait", "tag"] and is_verified(farm, id):
 		words = line("row_renew")
 	if id in [farm.FUEL_GAUGE_ID, farm.PUMP_METER_ID]:
 		var steps: String = line("row_gauge" if id == farm.FUEL_GAUGE_ID else "row_meter")
 		var finished: bool = action == "done" and farm._last_traceable_record(id).get("day", -1) == GameClock.get_day_index()
 		var first: String = "✓ " if finished or first_done(farm, id) else ""
 		var again: bool = action != "done" and first == ""
-		return words + ".\n" + (steps % [first, "✓ " if finished else ""]) + (line("row_dawn") if again else "")
+		var fuel: String = ""
+		if action in ["pour", "take_can", "order", "buy_can", "earn_can"]:
+			fuel = line("row_fuel")
+		elif action == "fuel_wait":
+			fuel = line("row_fuel_wait")
+		return words + "." + fuel + "\n" + (steps % [first, "✓ " if finished else ""]) + (line("row_dawn") if again else "")
 	return words
 
 

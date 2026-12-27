@@ -4243,6 +4243,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if was_adjusted:
 		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
+	if traceable:
+		RecoveryChain.settle(self, instrument_id)
 	calibration_recorded.emit(record)
 	Pairing.after_calibration(self, record, prior_drift)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
@@ -7831,6 +7833,7 @@ func _hold_relay_lock() -> void:
 		var lapsed: bool = sensor.is_overdue(today)
 		sensor.error = 0.0
 		sensor.cal_due_day = today + sensor.cal_interval_days
+		RecoveryChain.settle(self, id)
 		if certificates[id]["due_day"] != sensor.cal_due_day:
 			# A copy: the certificate log keeps the one that was issued.
 			certificates[id] = certificates[id].duplicate()
@@ -9594,6 +9597,7 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 		_recall_unproven(standard_id, previous)
 	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)))
+	RecoveryChain.settle(self, standard_id)
 	oirm_changed.emit()
 	return cert
 

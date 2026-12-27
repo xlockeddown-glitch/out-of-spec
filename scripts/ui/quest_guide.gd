@@ -24,6 +24,7 @@ const STANDING: Dictionary[String, Vector2] = {"roz": ClaimCase.ROZ_AT, "rill": 
 const DOME_DOOR: String = "cal_lab"
 ## Slice 443: the tractor errand's second place, by the arrow. [PLACEHOLDER]
 const ERRAND_TRACTOR: String = "Your tractor"
+const DIPPED_TRACTOR: String = "The tractor you dipped"
 
 var _hud: Control
 var _camera: IsoCamera
@@ -32,6 +33,7 @@ var _arrow: Arrow
 var _label: Label
 ## The place of the pinned quest's current step, or "".
 var _place: String = ""
+var _fuel_seen: Array = []
 
 
 ## The arrow itself, drawn pointing along `way` (screen: x right, y down).
@@ -92,6 +94,9 @@ func _ready() -> void:
 	GameState.drift_exposure_changed.connect(_recal_changed)
 	GameState.oirm_changed.connect(_recal_changed)
 	GameState.calibration_recorded.connect(_recal_changed.unbind(1))
+	GameState.farm_fuel_changed.connect(_recal_changed)
+	GameState.credits_changed.connect(_recal_changed.unbind(1))
+	GameState.fuel_changed.connect(_fuel_changed)
 	GameClock.day_started.connect(_recal_changed.unbind(1))
 	_refresh_place()
 
@@ -119,7 +124,14 @@ func _recal_changed() -> void:
 		_refresh_place()
 
 
+## Driving changes fuel all the time. Only a dip or a can changes the step.
+func _fuel_changed() -> void:
+	if RecoveryChain.is_running(GameState) and _fuel_seen != RecoveryChain.fuel_marks(GameState):
+		_refresh_place()
+
+
 func _refresh_place() -> void:
+	_fuel_seen = RecoveryChain.fuel_marks(GameState) if RecoveryChain.is_running(GameState) else []
 	_place = pinned_place(GameState, GameState.local_player_id)
 
 
@@ -183,12 +195,16 @@ static func where_is(place: String) -> Dictionary:
 	if place == "fuel_pump":
 		var pump: Vector3 = FarmFuel.PUMP_SPOT
 		return {"name": "Farm fuel pump", "at": Vector2(pump.x, pump.z), "within_m": FarmFuel.PUMP_REACH_M}
-	if place == "tractor":
-		var rid: String = GameState.rover_for(GameState.local_player_id)
+	if place in ["tractor", "dipped_tractor"]:
+		var own: String = GameState.rover_for(GameState.local_player_id)
+		var rid: String = RecoveryChain.dipped_rover(GameState) if place == "dipped_tractor" else own
+		if rid == "":
+			rid = own
+		var called: String = ERRAND_TRACTOR if rid == own else DIPPED_TRACTOR
 		var spot: Variant = GameState._rover_pose_now(rid)
 		if spot == null or GameState.rover_is_away(rid):
-			return {"name": ERRAND_TRACTOR}
-		return {"name": ERRAND_TRACTOR, "at": Vector2(spot.x, spot.z), "within_m": CoopWalkers.REACH_M}
+			return {"name": called}
+		return {"name": called, "at": Vector2(spot.x, spot.z), "within_m": CoopWalkers.REACH_M}
 	var row: Variant = DataManager.get_value(TABLE, "places/" + place)
 	if place == "lin" and row == null:
 		row = { "name": NpcFigure.NAMES["lin"], "person": "lin" }
