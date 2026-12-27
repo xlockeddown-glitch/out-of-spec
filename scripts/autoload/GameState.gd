@@ -14554,21 +14554,29 @@ func mech_upgrade(target: String, upgrade_id: String, player_id: String = "") ->
 	return MechRules.apply(self, upgrade, _player(player_id), false)
 
 
-func mine_start(area_id: String, node_id: String, off: bool, player_id: String = "") -> Dictionary:
+func mine_start(area_id: String, node_id: String, mode: int, player_id: String = "") -> Dictionary:
 	if FarmCommands.guest:
 		return {"ok": false, "reason": "Only the host can mine a deposit."}
 	mine_cancel(player_id)
-	return HandMining.start(self, area_id, node_id, off, _player(player_id))
+	return HandMining.start(self, area_id, node_id, mode, _player(player_id))
 
 
 func mine_finish(quality: int, player_id: String = "") -> Dictionary:
 	if FarmCommands.guest:
 		return {"ok": false, "reason": "Only the host can mine a deposit."}
-	return HandMining.finish(self, quality, _player(player_id))
+	var who: String = _player(player_id)
+	var play: Dictionary = _mining.get(who, {})
+	var result: Dictionary = HandMining.finish(self, quality, who)
+	if not result.ok and not play.is_empty():
+		_walkers().mining_pose(who, play.area, play.id, "")
+	return result
 
 
 func mine_cancel(player_id: String = "") -> String:
-	_mining.erase(_player(player_id))
+	var who: String = _player(player_id)
+	var play: Dictionary = _mining.get(who, {})
+	if _mining.erase(who):
+		_walkers().mining_pose(who, play.area, play.id, "")
 	return ""
 
 

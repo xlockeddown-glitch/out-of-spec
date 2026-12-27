@@ -63,14 +63,17 @@ static func surprise(memory: Dictionary) -> String:
 	return bag.pop_back()
 
 
-static func in_time(style_id: String, ms: int, instant: bool) -> bool:
-	if instant:
+static func in_time(style_id: String, ms: int, mode: int) -> bool:
+	if style_id == "plain" or mode == MinigameSettings.Mode.OFF:
 		return ms >= 0 and ms <= 3000
+	if not BEATS.has(style_id):
+		return false
 	var seconds: float = 0
 	for beat: float in BEATS[style_id]:
 		seconds += beat
 	# Allow for frame rounding, a short wait before leaning and the round trip.
-	return ms >= floori(seconds * 1000 / 1.2) - 50 and ms <= ceili(seconds * 1000 / 0.7) + (3000 if style_id == "pry" else 2000)
+	var length: int = roundi(seconds * 1000 / MinigameSettings.speed_factor(mode))
+	return ms >= length - 100 and ms <= length + (3200 if style_id == "pry" else 2000)
 
 
 func _init(kind: String, mode: int = MinigameSettings.Mode.STANDARD) -> void:
@@ -85,6 +88,8 @@ func duration() -> float:
 
 
 func target() -> float:
+	if style == "rhythm":
+		return duration() - 0.32
 	return duration() * (0.78 if style == "pry" else 0.72)
 
 

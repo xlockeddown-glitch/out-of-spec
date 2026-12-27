@@ -20,6 +20,7 @@ var _track: Control
 var _before: Control
 var _blocked: bool
 var _pending: bool = false
+var _waiting: bool = false
 var _closed: bool = false
 var _held: bool = false
 var _press: bool = false
@@ -42,7 +43,7 @@ func _ready() -> void:
 	center.anchor_left = 0
 	center.anchor_right = FieldPhoneHUD.left_anchor(get_viewport_rect().size)
 	center.grow_vertical = GROW_DIRECTION_BEGIN
-	center.offset_bottom = -84
+	center.offset_bottom = -116
 	_panel = PanelContainer.new()
 	_panel.theme_type_variation = ScopeTheme.SHELL
 	_panel.custom_minimum_size.x = 620
@@ -82,7 +83,8 @@ func start(scene: WalkAreaScene, node: Dictionary) -> void:
 	_pending = true
 	var mode: int = MinigameSettings.mode()
 	var off: bool = mode == MinigameSettings.Mode.OFF
-	var answer: Variant = await FarmCommands.request(&"mine_start", [scene.area.id, node.id, off])
+	_waiting = FarmCommands.guest
+	var answer: Variant = await FarmCommands.request(&"mine_start", [scene.area.id, node.id, mode])
 	if not _accepted(answer):
 		return
 	if answer.get("style") == "plain":
@@ -106,6 +108,7 @@ func _begin(style: String, mode: int) -> void:
 
 
 func _accepted(answer: Variant) -> bool:
+	_waiting = false
 	if _closed or not is_inside_tree():
 		return false
 	if not answer is Dictionary or answer.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
@@ -120,8 +123,12 @@ func _accepted(answer: Variant) -> bool:
 func _finish(quality: int) -> void:
 	_bar = null
 	_hint.text = "Checking the pieces..."
+	_waiting = FarmCommands.guest
 	var answer: Variant = await FarmCommands.request(&"mine_finish", [quality])
 	if not _accepted(answer):
+		return
+	if not answer.get("count") is int:
+		close("No count from the host. Check your supplies.")
 		return
 	_pending = false
 	var words: String = "Collected %d %s." % [int(answer.count), FabRules.material_name(_node.reward)]
@@ -213,7 +220,7 @@ func _draw_track() -> void:
 	var aim := Vector2(w / 2, 30)
 	if _bar.style == "special" and i == 0:
 		_track.draw_circle(aim, 18, ScopeTheme.TEAL, false, 32 * _bar.window)
-		_track.draw_circle(aim, maxf(2, 18 + 32 * gap), ScopeTheme.INK, false, 3)
+		_track.draw_circle(aim, clampf(18 + 32 * minf(gap, 0.24 + gap * 0.08), 2, 29), ScopeTheme.INK, false, 3)
 	else:
 		var speed: float = 0.36 if _bar.style == "special" else 0.43
 		if _bar.style == "crack" or (_bar.style == "special" and i == 1):
@@ -234,8 +241,14 @@ func _draw_track() -> void:
 			_track.draw_line(aim + Vector2.UP * 22, aim + Vector2.DOWN * 22, ScopeTheme.GLASS_DEEP, 3)
 		var reverse: bool = (i % 2 == 1 and _bar.style == "steady") or aim.x < w / 2
 		var x: float = aim.x - gap * speed * w * (-1 if reverse else 1)
+		if _bar.style == "steady" and gap < -0.3:
+			var follow: float = inverse_lerp(0.3, _bar.duration() - _bar.target(), -gap)
+			x = lerpf(x, w * (0.02 if reverse else 0.98), follow)
 		var marker := Vector2(pingpong(x, w), 30)
 		_track.draw_line(marker + Vector2.UP * 23, marker + Vector2.DOWN * 23, ScopeTheme.INK, 5)
+		if _bar.style == "rhythm":
+			var radius: float = 8 + 18 * minf(1, absf(gap) * 2)
+			_track.draw_circle(aim, radius, ScopeTheme.AMBER, false, 3)
 		if tight:
 			_track.draw_circle(marker, 9, ScopeTheme.INK)
 	var beats: int = MiningBar.BEATS[_bar.style].size()
@@ -256,6 +269,8 @@ func close(words: String = "") -> void:
 	_held = false
 	_bar = null
 	hide()
+	if _waiting:
+		FarmCommands.cancel_wait()
 	if _pending:
 		FarmCommands.request(&"mine_cancel")
 	RoverController.input_blocked = _blocked

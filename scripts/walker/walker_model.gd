@@ -87,6 +87,7 @@ var _name_tag: NameTag = null
 var _seen_close: bool = false
 var _carrier: String
 var _fuel_can: Node3D
+var _pick: MeshInstance3D
 var _pole: Node3D
 var _shaft: MeshInstance3D
 var _straight: Mesh
@@ -248,6 +249,8 @@ func _readings_taken() -> int:
 
 
 func _process(delta: float) -> void:
+	if _pick != null and _pick.visible:
+		return
 	var read_one: bool = false
 	if _carrier != "":
 		var taken: int = _readings_taken()
@@ -897,3 +900,32 @@ func _material(color: Color) -> StandardMaterial3D:
 	material.albedo_color = color
 	material.roughness = 0.75
 	return material
+
+
+func mine_pose(phase: String, age: float, at: Vector3) -> void:
+	if _pick == null:
+		_pick = RoundKit.node(_hands[1], "Pickaxe", "hand_pick", func(k: RoundKit) -> void:
+			k.box(Vector3(0.1, 1.1, 0.1), Color("#bf724b"), Vector3.UP * 0.3)
+			k.box(Vector3(0.2, 0.2, 0.8), Color("#63718b"), Vector3.UP * 0.8)
+			for end: int in [-1, 1]:
+				k.box(Vector3(0.1, 0.1, 0.3), Color("#bad2dd"), Vector3(0, 0.7, end * 0.45), Vector3(25 * end, 0, 0))
+			k.box(Vector3(0.22, 0.24, 0.22), Color("#ffb558"), Vector3.UP * 0.8))
+		_pick.hide()
+	if not _pick.visible:
+		_put_away_cup()
+		_put_away_pole()
+		_rest()
+		if _fuel_can != null:
+			_fuel_can.hide()
+		_pick.show()
+	var toward: Vector3 = to_local(at)
+	_figure.rotation.y = atan2(-toward.x, -toward.z)
+	_motion.mine(self, phase, age)
+
+
+func put_away_pick() -> void:
+	if _pick != null and _pick.visible:
+		_pick.hide()
+		_figure.rotation.y = 0
+		_rest()
+		_refresh_can()

@@ -90,6 +90,7 @@ var _cache_state: Dictionary = {}
 var _caches_checked: bool = false
 var _cupboard: AiringCupboardRoom
 var _sock_click: Clickable
+var _swings: Dictionary[String, MiningEffects] = {}
 var deposit_clicks: Dictionary = {}
 var door_bodies: Dictionary = {}
 var piece_nodes: Dictionary = {}
@@ -262,6 +263,11 @@ func _ready() -> void:
 		_root.add_child(_glints)
 		if not GameState.farm_loaded.is_connected(refresh):
 			GameState.farm_loaded.connect(refresh)
+	if area.id in HandMining.NODES:
+		CoopWalkers.pick_shown.connect(_pick_shown)
+		GameState.farm_loaded.connect(_clear_picks)
+		CoopSession.lost.connect(_clear_picks)
+		CoopSession.session_closed.connect(_clear_picks)
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
@@ -338,6 +344,11 @@ func _refresh_deposits() -> void:
 
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
+		return
+	var effect: MiningEffects = _swings.get(GameState.local_player_id)
+	if is_instance_valid(effect) and (event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"interact")
+			or event.is_action_pressed(&"ui_accept") or (event is InputEventMouseButton and event.pressed)) and effect.skip():
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"swap_scene"):
 		get_viewport().set_input_as_handled()
@@ -579,6 +590,8 @@ func refresh() -> void:
 			click.visible = state.is_thrown(node.breaker)
 			click.get_node("Plant").visible = click.enabled
 			click.get_node("Sprout").visible = not click.enabled
+		else:
+			MiningEffects.mark(click, click.enabled and MiningBar.special(GameState.world_seed, day, node), node)
 	if pieces != null:
 		pieces.refresh()
 	for door_id: String in _side_door_clicks:
@@ -876,6 +889,35 @@ func _on_cache(cache_id: String) -> void:
 		var found: String = WalkPuzzles.reward_text(cache["reward"])
 		_toast(found)
 		_toast_left = maxf(TOAST_SECONDS, found.length() * TIP_SECONDS_PER_CHAR)  # up to ten parts to read
+
+
+func _pick_shown(who: String, room: String, deposit: String, phase: String, mode: int) -> void:
+	if area.id != room or not deposit_clicks.has(deposit):
+		return
+	if is_instance_valid(_swings.get(who)):
+		_swings[who].stop()
+	if phase == "":
+		return
+	if who != GameState.local_player_id and not friends.has(who) and CoopWalkers.is_in_area(who, room):
+		_show_friend(who, CoopWalkers.in_area[who].pose, 0)
+	var miner: WalkerModel = walker.model if who == GameState.local_player_id else friends.get(who)
+	if not is_instance_valid(miner):
+		return
+	var row: Dictionary = area.node_in(deposit)
+	var effect := MiningEffects.new()
+	_swings[who] = effect
+	effect.tree_exiting.connect(func() -> void:
+		if _swings.get(who) == effect:
+			_swings.erase(who))
+	_root.add_child(effect)
+	effect.begin(miner, phase, row.kind, area.cell_to_world(row.cell), mode)
+
+
+func _clear_picks() -> void:
+	for who: String in _swings:
+		if is_instance_valid(_swings[who]):
+			_swings[who].stop()
+	_swings.clear()
 
 
 func _on_deposit(node: Dictionary) -> void:

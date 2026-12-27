@@ -96,12 +96,15 @@ static func mine(farm: Node, area_id: String, node_id: String, player_id: String
 	if why != "":
 		return why
 	_take(farm, state, node, player_id)
+	if node.kind != "green":
+		farm._walkers().mining_pose(player_id, area_id, node_id, "hit")
 	return ""
 
 
 static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: String, playing: bool = false) -> String:
 	var area: WalkArea = state.area
-	if node.is_empty() or not state.reachable(area.spawn_cell).has(node.cell):
+	var reachable: Dictionary = state.reachable(area.spawn_cell)
+	if node.is_empty() or not reachable.has(node.cell):
 		return "The deposit is inaccessible."
 	if playing:
 		var walkers: Node = farm._walkers()
@@ -109,7 +112,7 @@ static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: Stri
 				farm.place_of(who) != ZonePresence.FARM or not Meetings.room_open(farm, area.id))):
 			return "You are outside that area."
 		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
-		if not state.reachable(area.world_to_cell(at)).has(node.cell):
+		if not reachable.has(area.world_to_cell(at)) or not state.reachable(area.world_to_cell(at)).has(node.cell):
 			return "The path is blocked."
 		if at.distance_to(area.cell_to_world(node.cell)) > WalkAreaScene.REACH_M + CoopWalkers.AREA_SLACK_M:
 			return "Too far."
@@ -128,10 +131,10 @@ static func _take(farm: Node, state: WalkAreaState, node: Dictionary, who: Strin
 	award(farm, node, who, great)
 
 
-static func start(farm: Node, area_id: String, node_id: String, off: bool, who: String) -> Dictionary:
+static func start(farm: Node, area_id: String, node_id: String, mode: int, who: String) -> Dictionary:
 	var state: WalkAreaState = farm.walk_area_state(area_id) if NODES.has(area_id) else null
 	var node: Dictionary = state.area.node_in(node_id) if state != null else {}
-	if node.is_empty() or node.kind == "green":
+	if node.is_empty() or node.kind == "green" or mode not in MinigameSettings.Mode.values():
 		return {"ok": false, "reason": "There is no deposit here."}
 	var why: String = _check(farm, state, node, who, true)
 	if why != "":
@@ -140,7 +143,9 @@ static func start(farm: Node, area_id: String, node_id: String, off: bool, who: 
 	var style: String = MiningBar.choose(node, farm.skill_level("hand_mining", who),
 			MiningBar.special(farm.world_seed, day, node), farm._miners.get_or_add(who, {}))
 	farm._mining[who] = {"area": area_id, "id": node_id, "day": day, "style": style,
-		"off": off, "started": Time.get_ticks_msec(), "at": state.area.cell_to_world(node.cell)}
+		"mode": mode, "started": Time.get_ticks_msec(), "at": state.area.cell_to_world(node.cell)}
+	if style != "plain" and mode != MinigameSettings.Mode.OFF:
+		farm._walkers().mining_pose(who, area_id, node_id, style, mode)
 	return {"ok": true, "style": style}
 
 
@@ -153,9 +158,9 @@ static func finish(farm: Node, quality: int, who: String) -> Dictionary:
 	var plain: bool = play.style == "plain"
 	if not plain and play.style not in MiningBar.STYLES:
 		return expired
-	if (plain and quality != 0) or (not plain and play.off and quality != MiningBar.OFF_SCORE):
+	if (plain and quality != 0) or (not plain and play.mode == MinigameSettings.Mode.OFF and quality != MiningBar.OFF_SCORE):
 		return expired
-	if not MiningBar.in_time(play.style, Time.get_ticks_msec() - play.started, plain or play.off):
+	if not MiningBar.in_time(play.style, Time.get_ticks_msec() - play.started, play.mode):
 		return expired
 	var state: WalkAreaState = farm.walk_area_state(play.area)
 	var node: Dictionary = state.area.node_in(play.id).duplicate()
@@ -172,6 +177,7 @@ static func finish(farm: Node, quality: int, who: String) -> Dictionary:
 			notes[key] = true
 			farm.fish_paid_changed.emit()
 	_take(farm, state, node, who, quality >= 850)
+	farm._walkers().mining_pose(who, play.area, play.id, "split" if special else "hit")
 	var extra: String = ""
 	if special and quality < 700:
 		extra = "A tricky crack. You still got every piece."

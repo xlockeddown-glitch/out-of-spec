@@ -131,7 +131,7 @@ func _host_case(check: Callable, special: bool = false) -> String:
 
 
 func _start_seam(who: String = ME, off: bool = false) -> Dictionary:
-	return FarmCommands.execute(who, &"mine_start", [MineCrawl.ID, "stone_seam", off])
+	return FarmCommands.execute(who, &"mine_start", [MineCrawl.ID, "stone_seam", MinigameSettings.Mode.OFF if off else 0])
 
 
 func _finish_seam(farm: Farm, quality: int, who: String = ME, age: int = 5300) -> Dictionary:
@@ -181,7 +181,7 @@ func _check_plant(farm: Farm, _seam: Dictionary) -> String:
 	var area: WalkArea = WalkArea.get_area(ColonyRuin.UPPER_ID)
 	farm.walk_areas[area.id] = {"breakers": ["greenhouse"]}
 	_place_miner(farm, ME, area, area.node_in("lettuce"))
-	if FarmCommands.execute(ME, &"mine_start", [area.id, "lettuce", false]).ok or farm._mining.has(ME):
+	if FarmCommands.execute(ME, &"mine_start", [area.id, "lettuce", 0]).ok or farm._mining.has(ME):
 		return "Started a mining bar on lettuce."
 	return FarmCommands.execute(ME, &"walk_mine_node", [area.id, "lettuce"])
 
@@ -241,7 +241,7 @@ func test_location_types_and_style_are_checked() -> String:
 
 
 func _forgeries(farm: Farm, _seam: Dictionary) -> String:
-	for args: Array in [[0, "stone_seam", false], ["?", "?", false], [MineCrawl.ID, "?", false], [MineCrawl.ID, "stone_seam", 2]]:
+	for args: Array in [[0, "stone_seam", 0], ["?", "?", 0], [MineCrawl.ID, "?", 0], [MineCrawl.ID, "stone_seam", 99], [MineCrawl.ID, "stone_seam", false]]:
 		if FarmCommands.execute(ME, &"mine_start", args).ok:
 			return "Bad request accepted."
 	if not _start_seam().ok:
@@ -341,3 +341,129 @@ func _pages() -> String:
 	root.size = size
 	root.content_scale_factor = scale
 	return why
+
+
+func test_swing_split_still_pose_and_cleanup() -> String:
+	var prior: bool = GameSettings.reduced_effects()
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var model := WalkerModel.new(ME)
+	root.add_child(model)
+	var why: String = ""
+	for reduced: bool in [false, true]:
+		GameSettings.set_reduced_effects(reduced)
+		var effect := MiningEffects.new()
+		root.add_child(effect)
+		effect.begin(model, "split", "ore", Vector3.FORWARD)
+		effect._process(0.2)
+		var arm: Transform3D = model._arms[1].transform
+		effect._process(0.32)
+		if not model._pick.visible or reduced != arm.is_equal_approx(model._arms[1].transform):
+			why = "Wrong pick pose."
+		if effect.skip() or not effect.piece.visible or effect.halves.size() != 2:
+			why = "Missing split or skipped too soon."
+		effect._process(0.6)
+		if not effect.skip() or model._pick.visible or effect.visible:
+			why = "Pick or split left behind."
+		effect.free()
+	model.free()
+	GameSettings.set_reduced_effects(prior)
+	return why
+
+
+func test_close_at_each_beat_restores_controls() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var blocked: bool = RoverController.input_blocked
+	for style: String in MiningBar.STYLES:
+		for i: int in MiningBar.BEATS[style].size():
+			var page := MiningUI.new()
+			root.add_child(page)
+			page._begin(style, MinigameSettings.Mode.STANDARD)
+			for beat: int in i:
+				page._process(page._bar.duration())
+			var back := InputEventJoypadButton.new()
+			back.button_index = JOY_BUTTON_B
+			back.pressed = true
+			page._input(back)
+			if not page._closed or RoverController.input_blocked != blocked or page.visible:
+				return "Could not close %s at step %d." % [style, i]
+	return ""
+
+
+func test_live_guest_sees_both_picks_and_one_payment() -> String:
+	var net: RefCounted = preload("res://tests/test_pucker_coop.gd").new()
+	return net._play(func(farm: Farm, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var area: WalkArea = WalkArea.get_area(MineCrawl.ID)
+		var seam: Dictionary = area.node_in("stone_seam")
+		var phases: Array[String] = []
+		guest.commands.walkers.pick_shown.connect(func(id: String, room: String, node: String, phase: String, _mode: int) -> void:
+			if room == area.id and node == seam.id:
+				phases.append(id + phase))
+		for miner: String in [ME, who]:
+			_place_miner(farm, miner, area, seam)
+		var args: Array = [area.id, seam.id, 0]
+		var host: Dictionary = net._host_end.commands.execute(ME, &"mine_start", args)
+		var start: Variant = net._send(guest, &"mine_start", args)
+		if not host.ok or not start is Dictionary or not start.ok or start.style != host.style:
+			return "The two screens did not see the same seam."
+		for miner: String in [ME, who]:
+			farm._mining[miner].started -= 5300
+		var paid: Variant = net._send(guest, &"mine_finish", [0])
+		if not paid is Dictionary or not paid.ok or farm.mine_finish(900, ME).ok:
+			return "The guest should have won the race."
+		if not net._both(func() -> bool: return phases.size() == 4 and guest.commands.state.stone == farm.stone):
+			return "The guest missed a pose or payment. %s" % [phases]
+		var hit: String = "split" if host.style == "special" else "hit"
+		return "" if phases == [ME + host.style, who + host.style, who + hit, ME] else "Wrong poses %s" % [phases])
+
+
+func test_each_clock_and_difficulty() -> String:
+	for style: String in MiningBar.STYLES:
+		var standard := MiningBar.new(style)
+		var relaxed := MiningBar.new(style, MinigameSettings.Mode.RELAXED)
+		var sharp := MiningBar.new(style, MinigameSettings.Mode.SHARP)
+		if relaxed.window <= standard.window or relaxed.pace >= standard.pace or sharp.window >= standard.window:
+			return "Wrong difficulty for " + style
+		for mode: int in [0, 1, 2]:
+			var total: float = 0
+			for beat: float in MiningBar.BEATS[style]:
+				total += beat
+			var ms: int = roundi(total * 1000 / MinigameSettings.speed_factor(mode))
+			if not MiningBar.in_time(style, ms, mode) or MiningBar.in_time(style, ms - 150, mode) or MiningBar.in_time(style, ms + 3400, mode):
+				return "Wrong clock for " + style
+	return ""
+
+
+signal delayed
+
+
+func test_load_or_close_ignores_late_start_and_finish() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var room := WalkAreaScene.new()
+		room.area = WalkArea.get_area(MineCrawl.ID)
+		var saved: Callable = FarmCommands.remote
+		var blocked: bool = RoverController.input_blocked
+		var why: String = ""
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			if action == &"mine_cancel":
+				return ""
+			await delayed
+			return {"ok": true, "style": "steady", "count": 2}
+		for finish: bool in [false, true]:
+			var page := MiningUI.new()
+			root.add_child(page)
+			if finish:
+				page._pending = true
+				page._finish(900)
+				GameState.farm_loaded.emit()
+			else:
+				page.start(room, room.area.nodes[0])
+				page.close()
+			delayed.emit()
+			if not page._closed or page._bar != null or RoverController.input_blocked != blocked or FarmCommands._waiting:
+				why = "A late answer kept the controls."
+		room.free()
+		FarmCommands.remote = saved
+		return why)

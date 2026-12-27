@@ -129,6 +129,7 @@ var out: Dictionary = {}
 # Cosmetic only. The sixth pose field already carries short place tags.
 const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
+signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
@@ -216,6 +217,8 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	rovers = with_rovers
 	session.walked.connect(_on_walked)
 	session.walkers_told.connect(_on_told)
+	if session.has_signal(&"pick_told"):
+		session.pick_told.connect(pick_shown.emit)
 	if session.has_signal(&"line_told"):
 		session.line_told.connect(_show_line)
 		session.session_closed.connect(_clear_lines)
@@ -251,6 +254,12 @@ func _show_line(who: String, phase: String, water: Vector3) -> void:
 		lines.erase(who)
 	else:
 		lines[who] = {"phase": phase, "water": water, "start": Time.get_ticks_msec()}
+
+
+func mining_pose(who: String, room: String, deposit: String, phase: String, mode: int = 0) -> void:
+	pick_shown.emit(who, room, deposit, phase, mode)
+	if session != null and session.has_method(&"tell_pick"):
+		session.tell_pick(who, room, deposit, phase, mode)
 
 
 func fishing_pose(who: String, phase: String, water: Vector3 = Vector3.ZERO) -> void:
@@ -1724,6 +1733,10 @@ func _on_player_left(player_id: String) -> void:
 
 func _on_player_joined(player_id: String) -> void:
 	if session != null and session.is_hosting():
+		for who: String in farm._mining:
+			var play: Dictionary = farm._mining[who]
+			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:
+				session.tell_pick(who, play.area, play.id, play.style, play.mode, player_id)
 		for who: String in lines:
 			session.tell_line(who, lines[who].phase, lines[who].water, player_id)
 	if session != null and session.is_hosting() and not riding.is_empty():
