@@ -9,6 +9,7 @@ const CREAM := Color("#ffe2a0")
 const TEAL := Color("#318e90")
 var center := Vector2.INF
 var castles := Node3D.new()
+var crabs: Array[Node3D] = []
 const COLORS := [Color("#ee5343"), TEAL, Color("#ffd944"), Color("#8970df"), Color("#72b952"), Color("#ff87ba")]
 const CLOTH := [[16, 28, 31, 28, 16], [31, 31, 31, 31, 31], [31, 30, 28, 30, 31],
 	[4, 14, 31, 14, 4], [4, 4, 31, 4, 4], [10, 31, 31, 14, 4]]
@@ -19,13 +20,13 @@ func _ready() -> void:
 			GameState.crops_changed, GameState.farm_loaded, GameState.world_seed_changed]:
 		changed.connect(refresh)
 	GameState.castles_changed.connect(draw_castles)
+	GameState.farm_loaded.connect(draw_castles)
 	refresh()
 
 
 func refresh() -> void:
 	var site: Vector2 = Rules.site(GameState)
 	if site == center:
-		draw_castles()
 		return
 	center = site
 	if castles.get_parent():
@@ -99,6 +100,7 @@ static func _flag(kit: RoundKit, base: Vector3, index: int, scale_m: float) -> v
 
 
 func draw_castles() -> void:
+	crabs.clear()
 	for node: Node in castles.get_children():
 		node.free()
 	if not center.is_finite():
@@ -111,6 +113,27 @@ func draw_castles() -> void:
 		tower.position = Vector3(offset.x, Terrain.height(center + offset, GameState.dug) + 0.04, offset.y)
 		tower.mesh = castle(plots[slot])
 		tower.scale.y = 1 - plots[slot].age * 0.24
+		if Rules.surprise(GameState.world_seed, plots[slot].born, slot) == 2:
+			crabs.append(RoundKit.node(tower, "Crab", "sand_crab", _crab, Vector3(0, 0.2, 0.94)))
+	set_process(not crabs.is_empty())
+
+
+func _process(_delta: float) -> void:
+	for crab: Node3D in crabs:
+		crab.visible = false
+		for who: String in CoopWalkers.out:
+			var at := crab.global_position
+			if ClaimCase.foot_of(GameState, who).distance_to(Vector2(at.x, at.z)) < 3:
+				crab.visible = true
+				break
+
+
+static func _crab(kit: RoundKit) -> void:
+	kit.ball(Vector3(0.35, 0.24, 0.28), TEAL)
+	for side: float in [-1, 1]:
+		kit.ball(Vector3.ONE * 0.11, CREAM, Vector3(side * 0.08, 0.13, 0.08))
+		kit.ball(Vector3.ONE * 0.06, WET.darkened(0.65), Vector3(side * 0.08, 0.14, 0.12))
+		kit.ball(Vector3(0.16, 0.14, 0.13), TEAL, Vector3(side * 0.19, 0.03, 0.09))
 
 
 static func castle(row: Dictionary) -> ArrayMesh:
@@ -143,6 +166,16 @@ static func castle(row: Dictionary) -> ArrayMesh:
 		if row.shape != 2:
 			kit.box(Vector3(0.18, 0.2, 0.18), LIGHT, Vector3(point.x, 0.07, point.y))
 	_flag(kit, Vector3.ZERO, row.flag, 1)
+	var places := [Vector3(-0.9, 0, 0.06), Vector3(0.9, 0, 0.06), Vector3(0, 0, -0.9)]
+	for i: int in row.friends.size():
+		var part: int = row.friends.values()[i]
+		kit.frame = RoundKit.pose(places[i])
+		if part >= 6:
+			kit.can(0.32, 0.27, 0.8, LIGHT, Vector3.DOWN * 0.1, Vector3.ZERO, 10)
+			kit.can(0.32, 0.32, 0.13, RED, Vector3.UP * 0.6)
+		else:
+			kit.box(Vector3(0.3, 0.56, 1.12), RED, Vector3.UP * 0.18, Vector3(0, 90 if i == 2 else 0, 0))
+		_flag(kit, Vector3.UP * (0.7 if part >= 6 else 0.42), part % 6, 0.7)
 	return kit.mesh()
 
 

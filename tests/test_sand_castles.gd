@@ -44,7 +44,7 @@ func test_old_ground() -> String:
 
 func test_bad_book() -> String:
 	var book := {"plots": {0: {"maker": ME, "born": 0, "through": 0, "age": 0, "shape": 1,
-		"parts": "012", "flag": 5, "friends": {}}}, "players": {}, "turns": PackedInt32Array([1, 0, 0, 0])}
+		"parts": "012", "flag": 5, "friends": {}}}, "players": {ME: PackedInt32Array([0, 1, 2])}, "turns": PackedInt32Array([1, 0, 0, 0])}
 	if not Rules.valid(book, [], 0) or not Rules.valid({}, [], 0):
 		return "Day zero or old book refused."
 	for field: String in ["maker", "born", "through", "age", "parts", "shape", "flag", "friends", "extra"]:
@@ -165,3 +165,54 @@ func test_age_and_storm() -> String:
 			return "The storm missed the bank."
 		saved.erase("sand_castles")
 		return "" if farm.farm_from_dict(saved) == "" and farm.sand_castles.is_empty() else "An old save kept sand.")
+
+
+func test_helpers_and_repeats() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var at: Vector3 = farm.walkers_node.spot(farm.walkers_node.out[ME])
+		if farm.stamp_castle(0, 1, 0, "11112", ME) != "":
+			return "No castle."
+		for i: int in 4:
+			var who := farm.let_in_guest("pail%d" % i, {}, [])
+			farm.walkers_node.stand(who, at)
+			if farm.stamp_castle(0, 1, 1, "smooth", who) == "":
+				return "A guest smoothed my castle."
+			var answer := farm.stamp_castle(0, 1, 1, "14", who)
+			if i == 3:
+				if answer == "" or farm.sand_castles.plots[0].friends.size() != 3:
+					return "A fourth helper squeezed in."
+				break
+			if answer != "" or farm.skill_xp("earthworks", who) != 1:
+				return "No helper XP. " + answer
+			var before := farm.sand_castles.duplicate(true)
+			if farm.stamp_castle(0, 1, 1, "14", who) == "" or farm.stamp_castle(0, 1, 1, "01", who) == "" \
+					or farm.sand_castles != before or farm.skill_xp("earthworks", who) != 1:
+				return "A repeat added a second part or XP."
+		var copy := farm.farm_to_dict()
+		if farm.farm_from_dict(copy) != "" or farm.sand_castles != copy.sand_castles:
+			return "Lost the helpers."
+		farm._forget_a_guest([])
+		return "" if farm.sand_castles.plots[0].friends.size() == 2 else "The farm kept a forgotten helper.")
+
+
+func test_guest_race_and_join() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var at: Vector2 = Rules.site(farm)
+		_walk(who, Vector2.ZERO)
+		if _ask(guest, &"stamp_castle", [0, 7, 0, "11110"]) == "":
+			return "Built from across the river."
+		_walk(who, at)
+		_walk(ME, at)
+		for link: Dictionary in _host_end._links.values():
+			link.tokens = float(_host_end.BURST)
+		var race := _request(guest, &"stamp_castle", [0, 7, 0, "11110"])
+		if farm.stamp_castle(0, 7, 0, "01110", ME) != "" or not _both(func() -> bool: return not race.is_empty()) or race[0] == "":
+			return "Two makers took the same plot."
+		if _ask(guest, &"stamp_castle", [0, 7, 1, "04"]) != "" or _ask(guest, &"stamp_castle", [0, 7, 1, "04"]) == "":
+			return "A lost reply changed the wall."
+		_host_sync.tick(1000000)
+		if not _both(func() -> bool: return guest.commands.state.sand_castles == farm.sand_castles):
+			return "The wall did not reach the guest."
+		var late := _join()
+		return "" if late != null and late.commands.state.sand_castles == farm.sand_castles else "A late guest missed the castle.")

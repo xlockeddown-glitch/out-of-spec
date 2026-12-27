@@ -58,10 +58,10 @@ static func valid(book: Variant, guests: Array, day: int) -> bool:
 			return false
 		if not _number(row.get("shape"), 2) or not stamps(row.get("parts")) or not _number(row.get("flag"), 5):
 			return false
-		if not _table(row.get("friends"), 3):
+		if not book.players.has(row.maker) or not _table(row.get("friends"), 3):
 			return false
 		for friend: Variant in row.friends:
-			if not _player(friend, guests) or friend == row.maker or not _number(row.friends[friend], 11):
+			if not _player(friend, guests) or not book.players.has(friend) or friend == row.maker or not _number(row.friends[friend], 11):
 				return false
 	return true
 
@@ -159,8 +159,12 @@ static func near(farm: Node, who: String, at: Vector2) -> bool:
 	var walkers: Node = farm._walkers()
 	var foot := ClaimCase.foot_of(farm, who)
 	return foot.is_finite() and walkers.out.has(who) and walkers.spot(walkers.out[who]).is_finite() \
-			and not walkers.is_in_area(who) and not walkers.is_in_zone(who) and not walkers.is_riding(who) and not walkers.on_moon.has(who) \
+			and not walkers.driving.has(who) and not walkers.rolling.has(who) and not walkers.is_in_area(who) and not walkers.is_in_zone(who) and not walkers.is_riding(who) and not walkers.on_moon.has(who) \
 			and Rect2(at - Vector2.ONE * 3.2, Vector2.ONE * 6.4).has_point(foot) and WestRiver.shore_m(foot) >= 0
+
+
+static func can_help(row: Dictionary, who: String, day: int) -> bool:
+	return row.born == day and row.maker != who and not row.friends.has(who) and row.friends.size() < 3
 
 
 static func turn(book: Dictionary, slot: int) -> int:
@@ -191,6 +195,14 @@ static func stamp(farm: Node, who: String, slot: int, day: int, expected: int, d
 	var bits := 0
 	if design == "smooth" and row.get("maker") == who:
 		book.plots.erase(slot)
+	elif not row.is_empty() and design.length() == 2 and design[0] in "01" and design[1] in "012345":
+		if not can_help(row, who, day):
+			return "Each friend gets one turn. Three friends fit."
+		row.friends[who] = int(design[0]) * 6 + int(design[1])
+		bits = 1 << 3
+		var maker: PackedInt32Array = book.players[row.maker]
+		maker[2] |= bits
+		book.players[row.maker] = maker
 	elif row.is_empty() and design.length() == 5 and design[0] in "012" and stamps(design.substr(1, 3)) and design[4] in "012345":
 		var shape := int(design[0])
 		var parts := design.substr(1, 3)
@@ -206,7 +218,9 @@ static func stamp(farm: Node, who: String, slot: int, day: int, expected: int, d
 			bits |= 1 << (6 + found)
 	else:
 		return "Pick a free plot or check the bucket."
-	book.turns[slot] += 1
+	# Friends can both add to the same castle from the same snapshot.
+	if design.length() != 2:
+		book.turns[slot] += 1
 	farm.sand_castles = book
 	if bits:
 		var tally: PackedInt32Array = book.players.get(who, PackedInt32Array([day, 0, 0]))

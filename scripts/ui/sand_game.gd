@@ -16,6 +16,7 @@ var generation: int
 var slot: int
 var day: int
 var turn: int
+var helping := -1
 var shape: int
 var parts: String
 var flag: int
@@ -105,6 +106,7 @@ func _plots() -> void:
 
 
 func _pick(index: int) -> void:
+	helping = -1
 	slot = index
 	day = GameClock.get_day_index()
 	turn = Rules.turn(GameState.sand_castles, slot)
@@ -115,10 +117,22 @@ func _pick(index: int) -> void:
 			_key(Rules.SHAPES[i], _bucket.bind(i))
 		_key("Other plots", _plots)
 	else:
-		_page("%s by %s" % [Rules.SHAPES[row.shape], CoopUI.player_name(row.maker)])
+		var names := PackedStringArray()
+		for who: String in [row.maker] + row.friends.keys():
+			names.append(CoopUI.player_name(who))
+		_page("%s by %s" % [Rules.SHAPES[row.shape], ", ".join(names)])
 		_key("Other plots", _plots)
 		if row.maker == GameState.local_player_id:
 			_key("Smooth my castle", _send.bind("smooth"))
+		elif Rules.can_help(row, GameState.local_player_id, day):
+			for i: int in 2:
+				_key(Rules.HELP[i], _help.bind(i))
+
+
+func _help(part: int) -> void:
+	helping = part
+	parts = "111"
+	_flags()
 
 
 func _bucket(index: int) -> void:
@@ -166,7 +180,7 @@ func _release() -> void:
 func _flags() -> void:
 	flag = 0
 	var result := "A proud heap!" if not "1" in parts else ("Perfect!" if parts == "111" else "A fine castle!")
-	_page(result + " Pick a flag.")
+	_page("Pick a little flag." if helping >= 0 else result + " Pick a flag.")
 	meter.show()
 	meter.queue_redraw()
 	_key("Next flag", _cycle.bind(1))
@@ -181,7 +195,7 @@ func _cycle(step: int) -> void:
 
 
 func _plant() -> void:
-	_send(str(shape) + parts + str(flag))
+	_send((str(helping) if helping >= 0 else str(shape) + parts) + str(flag))
 
 
 func _send(design: String) -> void:
@@ -196,7 +210,7 @@ func _send(design: String) -> void:
 		_plots()
 		message.text = "Smooth sand again." if design == "smooth" else "Flag planted!"
 		var found := Rules.surprise(GameState.world_seed, day, slot)
-		if found >= 0 and design != "smooth":
+		if found >= 0 and design != "smooth" and helping < 0:
 			message.text += " You found a " + String(Rules.FINDS[found]).to_lower() + "!"
 	elif answer in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
 		_page("No reply yet. Check the plot when the farm catches up.")
