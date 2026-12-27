@@ -47,9 +47,9 @@ const GONE: Array[String] = [
 	"woodlands_generator",
 ]
 ## These have a drawn file too, and the old one stays for now: a pet loads it, the mural painter
-## falls back to it, and the model gallery shows the spider.
+## falls back to it, and the model gallery shows the spider. The shed keeps its source for comparison.
 const HELD_BESIDE: Array[String] = [
-	"curlyhair", "maybe_robot",
+	"curlyhair", "maybe_robot", "maybe_shed",
 ]
 ## These have no drawn file, so the old one is what players see.
 const HELD_ALONE: Array[String] = [
@@ -59,7 +59,7 @@ const HELD_ALONE: Array[String] = [
 	"bram_bench", "bram_fuel_stand", "buying_meter", "check_post", "chilled_mirror_hygrometer", "claim_board",
 	"claim_stake", "dry_well_calibrator", "env_chamber_cart", "farm_fuel_pump", "farm_fuel_tank", "field_meter_fm3",
 	"fm3_field_meter_case", "fuel_dipstick", "lab_calibration_bench", "marmalade_rover", "maybe_cannon", "maybe_choir",
-	"maybe_chute", "maybe_door", "maybe_heater", "maybe_kettle", "maybe_old_thermometer", "maybe_scale", "maybe_shed",
+	"maybe_chute", "maybe_door", "maybe_heater", "maybe_kettle", "maybe_old_thermometer", "maybe_scale",
 	"md2p_humidity_generator", "mug_ring", "patch_sign", "prover_can", "ref_meter_ls85", "river_bridge_wall",
 	"river_flow_meter", "river_leaper", "river_outfall", "river_pebbles", "river_pipe", "river_pipe_dive",
 	"river_pipe_tee", "river_plant_drum", "river_plant_filter", "river_plant_panel", "river_plant_tank", "river_reeds",

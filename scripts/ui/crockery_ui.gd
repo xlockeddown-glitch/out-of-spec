@@ -280,7 +280,7 @@ func _draw_tray() -> void:
 			var center := _slot(i).lerp(ORIGIN + _middle(place), back if i == piece else 0.0)
 			board.draw_set_transform(offset + center * scale_by - _middle(i).rotated(angle) * size, angle, size)
 			board.draw_colored_polygon(edge, CrockeryView.CREAM)
-			board.draw_polyline(rim, GOLD if piece == i else CrockeryView.INK, 11 if piece == i else 3, true)
+			board.draw_polyline(rim, GOLD if piece == i else CrockeryView.PUZZLE_INK, 11 if piece == i else 3, true)
 		# Clip one continuous painted vine to the shard before turning it.
 		var paint: Color = CrockeryView.PAINT[C.WARE.keys().find(item)]
 		for line: int in range(-2, 3):
@@ -291,5 +291,5 @@ func _draw_tray() -> void:
 				board.draw_polyline(stroke, paint, 9, true)
 		if locked:
 			var p := _middle(i)
-			board.draw_circle(p, 13, CrockeryView.INK)
+			board.draw_circle(p, 13, CrockeryView.PUZZLE_INK)
 			board.draw_polyline([p + Vector2(-7, 0), p + Vector2(-2, 5), p + Vector2(7, -6)], Color.WHITE, 4, true)

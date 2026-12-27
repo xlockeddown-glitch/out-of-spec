@@ -1981,6 +1981,41 @@
       1.2
     ]
   },
+  "maybe_shed": {
+    "root": "maybe_shed",
+    "parts": [
+      "awning",
+      "crates",
+      "door",
+      "gears",
+      "jars",
+      "lamp",
+      "leaves",
+      "posts",
+      "roof",
+      "sign",
+      "sill",
+      "springs",
+      "stacks",
+      "stones",
+      "tank",
+      "walls",
+      "windows"
+    ],
+    "min": [
+      -33.0,
+      0.0,
+      -33.0
+    ],
+    "max": [
+      37.0,
+      50.0,
+      29.0
+    ],
+    "sha256": "8285451081aaba529751450e27e08e2132599dfd12b502b3dac6d87060030961",
+    "unit": 0.1,
+    "triangle_budget": 10000
+  },
   "mesa_arch_span": {
     "root": "mesa_arch_span",
     "parts": [
@@ -2329,6 +2364,8 @@
   "reed_stage_wilted": {"root": "reed_stage_wilted", "parts": ["crop"], "min": [-5.5, 0.0, -5.5], "max": [5.5, 9.0, 5.5], "sha256": null, "origin": "ground level", "unit": 0.1, "triangle_budget": 6200},
   "relay_mast": {
     "root": "relay_mast",
+    "render_bounds": [-3, 0, -3, 5.103111, 35, 6.60818],
+    "triangle_budget": 12000,
     "parts": [
       "emit_bay_lamp",
       "emit_beacon",
