@@ -1501,6 +1501,8 @@ var fish_market: Dictionary = {}
 ## (t = when, in msec), and when each player last had one.
 var _mining: Dictionary = {}
 var _miners: Dictionary = {}
+var _cooking: Dictionary = {}
+var _chefs: Dictionary = {}
 var _fish_bites: Dictionary = {}
 var _fish_last_bite: Dictionary = {}
 var _angling: Dictionary = {}  # water, streak and recent styles, never saved
@@ -2150,7 +2152,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_mining", "_miners", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_mining", "_miners", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -3099,6 +3101,8 @@ func farm_from_dict(data: Dictionary) -> String:
 			CoopWalkers.fishing_pose(who, "")  # a loaded farm has no line out, here or on a guest
 	_mining.clear()
 	_miners.clear()
+	_cooking.clear()
+	_chefs.clear()
 	_fish_bites.clear()
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()
@@ -5674,6 +5678,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 				fish_paid_changed.emit()
 			_mining.erase(player_id)
 			_miners.erase(player_id)
+			_cooking.erase(player_id)
+			_chefs.erase(player_id)
 			_fish_bites.erase(player_id)
 			_fish_last_bite.erase(player_id)
 			_angling.erase(player_id)
@@ -13495,6 +13501,7 @@ func _clear_visits(keep: String = "") -> void:
 
 
 func _end_visit(who: String) -> void:
+	_cooking.erase(who)
 	if _coffee_shifts.has(who):
 		_coffee_forget(who)
 	_talks.erase(who)
@@ -14656,6 +14663,19 @@ func _teach_found_recipes(player: String) -> int:
 	if taught > 0:
 		cooking_changed.emit()
 	return taught
+
+
+func cook_start(recipe_id: String, mode: int, player_id: String = "") -> Dictionary:
+	return Cooking.start(self, _player(player_id), recipe_id, mode)
+
+
+func cook_finish(ticket: int, quality: int, player_id: String = "") -> Dictionary:
+	return Cooking.finish(self, _player(player_id), ticket, quality)
+
+
+func cook_cancel(player_id: String = "") -> String:
+	_cooking.erase(_player(player_id))
+	return ""
 
 
 ## Host: cooks a recipe at the station for the player. { "ok", "text", ... } (Cooking.cook).
