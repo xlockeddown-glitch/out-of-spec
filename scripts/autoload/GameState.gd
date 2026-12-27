@@ -22494,6 +22494,14 @@ func grant_pet(species: String, source: String, player_id: String = "") -> bool:
 	return true
 
 
+func fetch_throw(kind: String, number: int, power: float, mode: int, player_id: String = "") -> String:
+	return PetFetch.start(self, _player(player_id), kind, number, power, mode)
+
+
+func fetch_catch(owner: String, number: int, player_id: String = "") -> String:
+	return PetFetch.take(self, _player(player_id), owner, number)
+
+
 func set_active_pet(id: String, player_id: String = "") -> String:
 	var who := _player(player_id)
 	if not pet_home_allowed(who):

@@ -1,7 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
 const ME := GameState.HOST_PLAYER_ID
-const START := Vector2(0, 26)
+const START := Vector2(0, 38)
 
 
 func _pet(farm: Node, who: String, kind: String = "hen") -> void:
@@ -16,7 +16,7 @@ func _farm(check: Callable) -> String:
 	farm.set_world_seed(819)
 	farm.walkers_node = WalkersScript.new()
 	var held := GameClock.elapsed_days
-	GameClock.elapsed_days = 0.0
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(0, 12)
 	_pet(farm, ME)
 	var result: Variant = check.call(farm)
 	GameClock.elapsed_days = held
@@ -86,3 +86,106 @@ func test_deadline() -> String:
 		farm.fetch_runs[ME].toy += Vector2.UP * 40
 		PetFetch.advance(farm, 12.0)
 		return "" if farm.fetch_runs.is_empty() else "Still running after 12 s.")
+
+
+func test_obstacles() -> String:
+	return _farm(func(farm: Node) -> String:
+		var goal := START + Vector2.UP * 12
+		if PetFetch.landing(farm, START, Vector2.UP, 12) != goal:
+			return "Test lane blocked at %s." % PetFetch.landing(farm, START, Vector2.UP, 12)
+		farm.stone_pieces[Vector2i(0, 15)] = StonePieces.WALL
+		var wall := PetFetch.landing(farm, START, Vector2.UP, 12)
+		farm.stone_pieces.clear()
+		farm.park_rover(GameState.ROVER, Transform3D(Basis.IDENTITY, Vector3(0, 0, 32)))
+		var rover := PetFetch.landing(farm, START, Vector2.UP, 12)
+		var edge := PetFetch.landing(farm, Vector2(115, 0), Vector2.RIGHT, 12)
+		if edge.x >= 120 or edge.x <= 115 or wall.y <= 32 or wall.y >= 33 or rover.y <= 33 or rover.y >= 35:
+			return "Wrong landings %s, %s, %s." % [edge, wall, rover]
+		return "")
+
+
+const World := preload("res://tests/test_claim_world.gd")
+
+
+func test_farm_buttons() -> String:
+	var world: World = World.new()
+	var saved := world._saved()
+	var mode := MinigameSettings.mode()
+	var paused := GameClock.paused
+	GameClock.paused = true
+	GameState.set_world_seed(819)
+	GameState.fetch_books.clear()
+	_pet(GameState, ME)
+	var scene: Node = await world._open_farm()
+	var result: Variant = await _buttons(world, scene, scene._hud.get_parent().get_node("FetchRound"))
+	world._end_farm(scene)
+	world._put_back(saved)
+	MinigameSettings.set_mode(mode)
+	GameClock.paused = paused
+	return result if result is String else "Controls stopped early."
+
+
+func _buttons(world: World, scene: Node, panel: Control) -> String:
+	await world._stand(START)
+	await world._park(scene, START + Vector2.RIGHT * 2.5)
+	await world._stand(START)
+	var root := world._tree().root
+	if world._verb(scene) != scene.VERB_ROVER or not panel.visible:
+		return "Lost rover prompt or throw button: %s, %s." % [scene.verb_target(), panel.visible]
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_RIGHT_STICK
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	var key := world._press(KEY_SPACE)
+	for mode: int in [0, 0, MinigameSettings.Mode.RELAXED, PetFetch.OFF]:
+		MinigameSettings.set_mode(mode)
+		panel._process(0)
+		var n: int = GameState.fetch_books.get(ME, {}).get("total", 0)
+		var press: InputEvent = [key, mouse, pad, key][n]
+		mouse.position = panel.get_global_rect().get_center()
+		press.pressed = true
+		root.push_input(press, true)
+		panel._process(0.625)
+		if GameState.fetch_runs.has(ME) != (mode == PetFetch.OFF):
+			return "Wrong hold for %d." % n
+		press.pressed = false
+		root.push_input(press, true)
+		var run: Dictionary = GameState.fetch_runs.get(ME, {})
+		if run.is_empty() or not is_equal_approx(PetFetch.toss(run), 6):
+			return "No middle throw %d: %s." % [n, run]
+		PetFetch.advance(GameState, 5.32 if n in [1, 2] else 6.0)
+		panel._process(0)
+		if mode != PetFetch.OFF:
+			mouse.position = panel.get_global_rect().get_center()
+			press.pressed = true
+			root.push_input(press, true)
+			press.pressed = false
+			root.push_input(press, true)
+		if (run.caught == ME) != (n != 1) or GameState.fetch_books[ME].best != 1:
+			return "Wrong catch or record %d: %s." % [n, run]
+		PetFetch.advance(GameState, 4)
+	panel._process(0)
+	MinigameSettings.set_mode(0)
+	root.push_input(world._press(KEY_SPACE))
+	CoopWalkers.forgotten.emit()
+	return "" if panel._held == null else "Still charging after load."
+
+
+func test_all_kinds() -> String:
+	return _farm(func(farm: Node) -> String:
+		var n := 0
+		for id: StringName in DataManager.get_ids(Pets.TABLE, "species"):
+			_pet(farm, ME, id)
+			n += 1
+			if not PetFollower.FETCH_LINES.has(String(id)) or farm.fetch_throw(id, n, 1.0, 0, ME) != "":
+				return "No run for " + id
+			var run: Dictionary = farm.fetch_runs[ME]
+			if run.home.distance_to(run.toy) > (4.0 if id == &"tortoise" else 12.0):
+				return "Too far."
+			PetFetch.advance(farm, PetFetch.toss(run))
+			if farm.fetch_catch(ME, n, ME) != "" or farm.fetch_catch(ME, n, ME) == "":
+				return "Missed toss or repeated catch."
+			PetFetch.advance(farm, 12 - run.age)
+			if farm.fetch_runs.has(ME):
+				return "Pet still out."
+		return "" if farm.fetch_books[ME].pets.size() == n else "Missing pet stickers.")

@@ -373,6 +373,10 @@ func _ready() -> void:
 		_skipping.beach = SkipRound.View.new()
 		_pucker_lake.add_child(_skipping.beach)
 		_hud.get_parent().add_child(_skipping)
+	var fetch := preload("res://scripts/ui/fetch_round.gd").new()
+	fetch.world = _world_view
+	fetch.beach_busy = func() -> bool: return (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
+	_hud.get_parent().add_child(fetch)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	$WorldView/WorldViewport/World.add_child(SnowBank.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
