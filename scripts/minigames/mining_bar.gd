@@ -42,10 +42,13 @@ static func choose(node: Dictionary, level: int, shines: bool, memory: Dictionar
 		return "special"
 	if level >= node.min_level + 10:
 		return "plain"
-	var open: Array[String] = styles(level)
+	return pick_style(styles(level), LEANS[node.kind], memory)
+
+
+static func pick_style(open: Array[String], lean: Array, memory: Dictionary) -> String:
 	if open.size() > 1 and memory.get("run", 0) >= 2:
 		open.erase(memory.last)
-	for preferred: String in LEANS[node.kind]:
+	for preferred: String in lean:
 		if preferred in open:
 			open.append(preferred)
 			open.append(preferred)
@@ -55,25 +58,29 @@ static func choose(node: Dictionary, level: int, shines: bool, memory: Dictionar
 	return picked
 
 
-static func surprise(memory: Dictionary) -> String:
+static func surprise(memory: Dictionary, lines: Array[String] = SURPRISES) -> String:
 	var bag: Array = memory.get_or_add("bag", [])
 	if bag.is_empty():
-		bag.append_array(SURPRISES)
+		bag.append_array(lines)
 		bag.shuffle()
 	return bag.pop_back()
 
 
 static func in_time(style_id: String, ms: int, mode: int) -> bool:
-	if style_id == "plain" or mode == MinigameSettings.Mode.OFF:
+	return beats_in_time(BEATS.get(style_id, []), ms, mode, style_id == "pry", style_id == "plain")
+
+
+static func beats_in_time(beats: Array, ms: int, mode: int, pry: bool = false, plain: bool = false) -> bool:
+	if plain or mode == MinigameSettings.Mode.OFF:
 		return ms >= 0 and ms <= 3000
-	if not BEATS.has(style_id):
+	if beats.is_empty():
 		return false
 	var seconds: float = 0
-	for beat: float in BEATS[style_id]:
+	for beat: float in beats:
 		seconds += beat
 	# Allow for frame rounding, a short wait before leaning and the round trip.
 	var length: int = roundi(seconds * 1000 / MinigameSettings.speed_factor(mode))
-	return ms >= length - 100 and ms <= length + (3200 if style_id == "pry" else 2000)
+	return ms >= length - 100 and ms <= length + (3200 if pry else 2000)
 
 
 func _init(kind: String, mode: int = MinigameSettings.Mode.STANDARD) -> void:

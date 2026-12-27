@@ -277,7 +277,7 @@ func test_sell_cook_and_mount_each_kind() -> String:
 			if not GameState.sell_fish(id, uid, 1, ME).ok:
 				return "Cannot sell " + String(id)
 			GameState.harvest_bin.append({"crop_id": "biscuit_reed", "in_spec": true})
-			if not GameState.cook_dish("fish_fry", ME).ok or GameState.buy_decor("decor_trophy_mount", ME) != "":
+			if not preload("res://tests/helpers/cook.gd").cook(GameState, "fish_fry", ME).ok or GameState.buy_decor("decor_trophy_mount", ME) != "":
 				return "Cannot prepare " + String(id)
 			var left: Array[Dictionary] = Fishing.fish_items(GameState, ME)
 			if left.size() != 1 or GameState.mount_trophy(left[0].id, "decor_trophy_mount", Vector3i.ZERO, 0, ME) != "":

@@ -265,6 +265,7 @@ func _ready() -> void:
 	kitchen.position = Vector3(-2.3, 0, -2.4)
 	add_child(kitchen)
 	kitchen.clicked.connect(cooking_ui.open)
+	kitchen.follow(cooking_ui)
 	var old_standards := OldStandardsStand.new()
 	old_standards.name = "OldStandardsStand"
 	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds

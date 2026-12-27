@@ -972,7 +972,7 @@ func _do_later(gs: Node, ask: String, player: String = HOST) -> void:
 			gs.talk_to_npc("bram", player)
 			gs.talk_to_npc("lin", player)
 		DISH:
-			gs.cook_dish("roast_turnip", player)
+			preload("res://tests/helpers/cook.gd").cook(gs, "roast_turnip", player)
 		HOLES:
 			var dug: int = 0
 			for x: int in range(-40, 40):
