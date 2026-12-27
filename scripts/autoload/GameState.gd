@@ -12580,6 +12580,7 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	var dipped: float = snappedf(clampf(liters + dip.error, 0.0, RoverFuel.TANK_L), dip.resolution)
 	var gauge: float = NAN if is_tagged(FUEL_GAUGE_ID) else rover_fuel_reading(rover_id)
 	_fuel_dips[_tank_id(rover_id)] = GameClock.get_day_index()
+	fuel_changed.emit()
 	var off: float = gauge - dipped
 	var line: String = "DIPSTICK: %s. The gauge says %s." % [SP811.number(dipped, 2) + " L", RoverFuel.text(gauge)]
 	if is_nan(gauge):

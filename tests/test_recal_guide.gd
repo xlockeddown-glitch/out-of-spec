@@ -3,6 +3,9 @@ extends RefCounted
 
 const Recal: GDScript = preload("res://tests/test_long_recal.gd")
 const Days: GDScript = preload("res://tests/test_form_t4.gd")
+const PanelTests: GDScript = preload("res://tests/test_long_recal_ui.gd")
+const PhoneTests: GDScript = preload("res://tests/test_small_phone.gd")
+const TextSize: GDScript = preload("res://tests/test_text_size.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const GAUGE: String = GameState.FUEL_GAUGE_ID
 const METER: String = GameState.PUMP_METER_ID
@@ -114,3 +117,48 @@ func test_both_first_parts_expire_at_dawn() -> String:
 		Days.sleep(farm)
 		rows = RecoveryChain.work(farm)
 		return "" if rows[GAUGE] == "dip" and rows[METER] == "prove" else "Start both over: %s." % rows)
+
+
+func test_full_step_on_tasks_and_short_step_on_watch() -> String:
+	var panels: PanelTests = PanelTests.new()
+	return await panels._at_bench(func(bench: CalBenchUI) -> String:
+		GameState.recal_start([], GameState.local_player_id)
+		Recal.in_order(GameState)
+		GameState.suspect_units[GAUGE] = Recal.today()
+		for size: float in [1.0, 1.15, 1.25]:
+			var why: String = await TextSize.new()._at(size, func() -> String:
+				var hud: FieldPhoneHUD = PanelTests.HUD.instantiate()
+				bench.get_tree().root.add_child(hud)
+				hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+				await panels._frames(5)
+				var result: String = _tasks_fit(hud)
+				GameSettings.toggle_phone()
+				await panels._frames()
+				var brief: String = RecoveryChain.next_step(GameState).short
+				var watch: Label = hud.strip.priority
+				if watch.text != "Dip the tank" or not PhoneTests.new()._drawn(hud.strip, watch, brief):
+					result = "Watch at %s: '%s' instead of '%s'." % [size, watch.text, brief]
+				hud.queue_free()
+				await panels._frames()
+				return result)
+			if why != "":
+				return why
+		return "")
+
+
+func _tasks_fit(hud: FieldPhoneHUD) -> String:
+	var step: Dictionary = RecoveryChain.next_step(GameState)
+	if hud._recal_title.text != "LONG RECAL  %d of %d" % [step.step, step.of] or hud._recal_step.text != PlayerText.glue(step.text):
+		return "Tasks lost the count or the next step."
+	for label: Label in [hud._recal_title, hud._recal_step, hud._recal_label]:
+		if not label.is_visible_in_tree() or not hud._page_scroll.get_global_rect().encloses(label.get_global_rect()):
+			return "Tasks cut off " + label.text
+		if label == hud._recal_step and label.get_line_count() > 2:
+			return "More than two lines: " + label.text
+		for i: int in label.text.length():
+			if label.text[i].strip_edges() == "":
+				continue
+			var box: Rect2 = label.get_character_bounds(i)
+			if not box.has_area() or not Rect2(Vector2.ZERO, label.size).grow(1).encloses(box):
+				return "Tasks clipped letter %d in %s." % [i, label.text]
+	return ""

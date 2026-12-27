@@ -24,6 +24,16 @@ const PERCENTS: Dictionary[String, int] = {
 }
 ## The marks the code fills in with `%`, line by line, in order. A line not named has none.
 const MARKS: Dictionary[String, String] = {
+	"long_recal/next_tag": "%s",
+	"long_recal/short_tag": "%s",
+	"long_recal/next_bench": "%s",
+	"long_recal/short_bench": "%s",
+	"long_recal/next_away": "%s",
+	"long_recal/short_away": "%s",
+	"long_recal/next_wait": "%s",
+	"long_recal/short_wait": "%s",
+	"long_recal/next_audit": "%s",
+	"long_recal/short_audit": "%s",
 	"long_recal/fault_away": "%s",
 	"long_recal/start_higher": "%s%s%s",
 	"long_recal/start_there": "%s%s%s%s",

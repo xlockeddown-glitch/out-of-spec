@@ -605,7 +605,7 @@ static func next_step(farm: Node) -> Dictionary:
 
 
 static func _step(key: String, place: String, number: int, total: int, id: String = "", args: Array = []) -> Dictionary:
-	return { "text": line("next_" + key) % args, "short": line("short_" + key) % args,
+	return { "text": line("next_%s" % key) % args, "short": line("short_%s" % key) % args,
 		"place": place, "instrument": id, "step": number, "of": total }
 
 
