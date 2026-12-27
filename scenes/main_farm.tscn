@@ -257,11 +257,16 @@ environment = SubResource("Env")
 [node name="Sun" type="DirectionalLight3D" parent="WorldView/WorldViewport/World" unique_id=245484382 node_paths=PackedStringArray("environment_node")]
 transform = Transform3D(0.8660254, 0.38302222, -0.32139382, 0, 0.64278764, 0.76604444, 0.5, -0.66341394, 0.5566704, 0, 0, 0)
 shadow_enabled = true
+shadow_blur = 0.3
+directional_shadow_mode = 0
+directional_shadow_fade_start = 1.0
+directional_shadow_max_distance = 120.0
 script = ExtResource("8_daynight")
 environment_node = NodePath("../WorldEnvironment")
 
 [node name="IsoCamera" type="Camera3D" parent="WorldView/WorldViewport/World" unique_id=548626872 node_paths=PackedStringArray("target")]
 current = true
+far = 120.0
 script = ExtResource("5_cam")
 target = NodePath("../Rover")
 
