@@ -310,15 +310,65 @@ func test_a_refused_till_is_not_shown() -> String:
 	return ""
 
 
+## The actions a script asks for: named in the request itself (either side of an "if ... else"), kept in a
+## variable that the same function sets, or handed to a function that passes its first argument on.
+## `heirs` is the text of the scripts that extend this one: they may set the variable instead.
+static func _asked_in(text: String, heirs: String = "") -> Array[StringName]:
+	var request: RegEx = RegEx.create_from_string(r"FarmCommands\.request(?:\.bind)?\(([^,()\[\]]*)")
+	var literal: RegEx = RegEx.create_from_string(r"&\"(\w+)\"")
+	var word: RegEx = RegEx.create_from_string(r"^\w+$")
+	var out: Array[StringName] = []
+	for body: String in ("\n" + text).replace("\nstatic func ", "\nfunc ").split("\nfunc "):
+		for call: RegExMatch in request.search_all(body):
+			var what: String = call.get_string(1).strip_edges()
+			var places: PackedStringArray = [what]
+			if word.search(what) != null:
+				var passes_on: RegExMatch = RegEx.create_from_string(r"^(\w+)\(%s\s*:" % what).search(body)
+				var given: String = r"(?m)^\s*(?:var\s+)?%s\b[^=\n]*=(?!=)(.*)$" % what
+				if passes_on != null:
+					given = r"(?<![\w.])%s\(([^,()\[\]]*)" % passes_on.get_string(1)
+				for found: RegExMatch in RegEx.create_from_string(given).search_all(text if passes_on != null else body + "\n" + heirs):
+					places.append(found.get_string(1))
+			for place: String in places:
+				for found: RegExMatch in literal.search_all(place):
+					out.append(StringName(found.get_string(1)))
+	return out
+
+
+func test_the_scan_knows_how_a_screen_asks() -> String:
+	for row: Array in [
+		["func a():\n\tFarmCommands.request(&\"dig\", [1])", [&"dig"]],
+		["func a():\n\tFarmCommands.request.bind(&\"dig\")", [&"dig"]],
+		["func a():\n\tFarmCommands.request(&\"dig\" if held else &\"fill\", [1])", [&"dig", &"fill"]],
+		["func a():\n\t_pending = &\"dig\"\n\tawait FarmCommands.request(_pending, [1])\n\t_pending = &\"\"", [&"dig"]],
+		["func a():\n\t_ask(&\"dig\", [])\nfunc _ask(action: StringName, args: Array):\n\tFarmCommands.request(action, args)", [&"dig"]],
+		# A name that never reaches a request does not count.
+		["func a():\n\t_pending = &\"dig\"\nfunc b():\n\tFarmCommands.request(_pending, [1])", []],
+		["func a():\n\t_show(&\"dig\")\nfunc _show(action: StringName):\n\tprint(action)", []],
+		["func a():\n\tif action == &\"dig\":\n\t\tFarmCommands.request(action, [])", []],
+		["func a():\n\tGameState.dig(1)", []],
+	]:
+		var got: Array[StringName] = _asked_in(row[0])
+		if got != Array(row[1], TYPE_STRING_NAME, &"", null):
+			return "%s gave %s, not %s" % [row[0], got, row[1]]
+	var base: String = "func close():\n\tFarmCommands.request(_cancel)"
+	if not _asked_in(base).is_empty() or _asked_in(base, "func _init():\n\t_cancel = &\"dig\"").count(&"dig") != 1:
+		return "A variable that an heir sets must count for its base"
+	return ""
+
+
 ## It knows only the listed actions, and the calls named here that must not be
 ## made raw: another GameState change would pass unseen. The seed and starting set
 ## point (cycle_seed, adjust_planting_offset) are choices, sent with each planting.
 func test_screens_do_not_change_the_farm_directly() -> String:
 	var direct: RegEx = RegEx.create_from_string(r"GameState\s*\.\s*(%s)\b" % "|".join(CommandsScript.ACTIONS + RAW))
-	var asks: RegEx = RegEx.create_from_string(r"FarmCommands\.request(?:\.bind)?\(&\"(\w+)\"")
 	var comment: RegEx = RegEx.create_from_string(r"(?m)(^|\s)#.*$")
 	var problems: PackedStringArray = []
 	var asked: Dictionary = {}
+	var texts: Dictionary[String, String] = {}
+	var heirs: Dictionary[String, String] = {}  # by the class they extend
+	var named: RegEx = RegEx.create_from_string(r"(?m)^class_name\s+(\w+)")
+	var parent: RegEx = RegEx.create_from_string(r"(?m)^extends\s+(\w+)")
 	for dir: String in ["res://scripts", "res://scripts/camera", "res://scripts/dome", "res://scripts/metrology",
 			"res://scripts/quest", "res://scripts/rover", "res://scripts/ui", "res://scripts/world"]:
 		for file: String in DirAccess.get_files_at(dir):
@@ -327,8 +377,14 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 			var text: String = comment.sub(FileAccess.get_file_as_string(dir + "/" + file), "", true)
 			for found: RegExMatch in direct.search_all(text):
 				problems.append("%s: %s" % [file, found.get_string()])
-			for found: RegExMatch in asks.search_all(text):
-				asked[StringName(found.get_string(1))] = true
+			texts[dir + "/" + file] = text
+			var base: RegExMatch = parent.search(text)
+			if base != null:
+				heirs[base.get_string(1)] = heirs.get(base.get_string(1), "") + "\n" + text
+	for text: String in texts.values():
+		var own: RegExMatch = named.search(text)
+		for action: StringName in _asked_in(text, heirs.get(own.get_string(1), "") if own != null else ""):
+			asked[action] = true
 	for action: StringName in CommandsScript.ACTIONS:
 		if action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can"]:
 			continue # Sent through GameState.fuel_can_plan; checked below.
