@@ -27,6 +27,8 @@ const DEFAULT_CROP_MODEL_SET := "crop_stage"
 ## Crop models use 0.1 m voxels.
 const CROP_VOXEL_M := 0.1
 
+## One mesh for every old crop outside the fence, built when the first is shown.
+var _mound_mesh: ArrayMesh
 var _crop_models: Dictionary[Vector3i, Node3D] = {}
 ## How far the soil tiles (and the crops on them) sit below the voxel tiles.
 var _soil_drop_m: float = 0.0
@@ -164,17 +166,11 @@ func refresh_crops() -> void:
 func _on_mound(crop: Node3D) -> Node3D:
 	var mound := MeshInstance3D.new()
 	mound.name = "TurnedSoil"
-	var shape := SphereMesh.new()
-	shape.radius = 0.79
-	shape.height = 0.32
-	shape.radial_segments = 12
-	shape.rings = 5
-	var earth := StandardMaterial3D.new()
-	earth.albedo_color = Color("#793E2C")
-	earth.roughness = 1.0
-	shape.material = earth
-	mound.mesh = shape
-	crop.position.y = shape.height * 0.5
+	if _mound_mesh == null:
+		_mound_mesh = FieldSoil.mound_mesh()
+	mound.mesh = _mound_mesh
+	mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crop.position.y = FieldSoil.MOUND_M - FieldSoil.CROP_IN_MOUND_M
 	mound.add_child(crop)
 	return mound
 

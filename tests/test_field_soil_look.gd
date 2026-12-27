@@ -9,10 +9,9 @@ const LEAST_FURROW_M: float = 0.06
 const SEAM_M: float = 0.001
 const CROP_GAP_M: float = 0.02
 ## The field may be drawn in this many batches more than before, and with this many triangles, all 64 cells tilled.
-## Measured in the game at 52,704 here: 29,000 triangles more than before, of the 40,000 allowed. The room left here is
-## small enough that the limit holds even when each new triangle is drawn again for the shadows.
+## Measured at 24,704 on the 8 by 8 field, so there is room for some 7 percent more.
 const MORE_DRAWS: int = 5
-const TRIANGLES: int = 56000
+const TRIANGLES: int = 26500
 const SCENE: String = "res://scenes/main_farm.tscn"
 ## The plot in the farm scene, written down here: 8 cells of 2 m each way with the world's middle in its middle.
 const CELLS: int = 8

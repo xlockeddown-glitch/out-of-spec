@@ -247,7 +247,7 @@ func test_gates_lane_and_old_row() -> String:
 
 func _crossings(farm: Node, rover: RoverController) -> String:
 	var fence: Fence = rover.get_parent().get_node("FieldFence")
-	if not fence.find_children("*", "CollisionObject3D", true, false).is_empty() or fence.get_child_count() != 3:
+	if not fence.find_children("*", "CollisionObject3D", true, false).is_empty() or fence.get_child_count() != 4:
 		return "Fence takes a hit or is not batched."
 	var equipment: Dictionary = {
 		"SoilProbeModel": Vector2(-7.8, 12.5), "IrrigationJunctionModel": Vector2(-9, 13.2),
@@ -264,8 +264,11 @@ func _crossings(farm: Node, rover: RoverController) -> String:
 	var gates: Array[Vector2] = [Vector2(-9, -2.5), Vector2(5, 9), Vector2(9, -5), Vector2(5, -9)]
 	if gates != FieldSoil.GATES:
 		return "Gate positions changed."
-	if fence._leaves.instance_count != 4 or absf(fence._bays.mesh.get_aabb().size.x - Fence.BAY_M) > 0.001:
+	if fence._leaves.instance_count + fence._leaves_left.instance_count != 4 or absf(fence._bays.mesh.get_aabb().size.x - Fence.BAY_M) > 0.001:
 		return "Wrong gate count or bay length."
+	var built: String = _posts_and_leaves(fence)
+	if built != "":
+		return built
 	var reduced: bool = GameSettings.reduced_effects()
 	var rail: Fence.Piece
 	for piece: Fence.Piece in fence.pieces:
@@ -306,12 +309,17 @@ func _crossings(farm: Node, rover: RoverController) -> String:
 	GameState.tilled_cells[OUT] = true
 	GameState.plantings[OUT] = GameState.plantings[Vector3i.ZERO].duplicate()
 	GameState.plantings[OUT].days_grown = 3
+	GameState.tilled_cells[OUT + Vector3i.BACK] = true
+	GameState.plantings[OUT + Vector3i.BACK] = GameState.plantings[OUT].duplicate()
 	GameState.crops_changed.emit()
 	if FarmTools.problem(FarmTools.Tool.SEEDS, OUT, true, "") != Farm.RESTING_SOIL:
 		return "Seeds missed the resting spot."
 	var grid: FarmGrid = rover.soil_grid
 	if not grid.takes_work(OUT) or not grid._crop_models[OUT] is MeshInstance3D:
 		return "The old crop lost its mound or harvest."
+	if (grid._crop_models[OUT] as MeshInstance3D).mesh != (grid._crop_models[OUT + Vector3i.BACK] as MeshInstance3D).mesh:
+		return "Each old crop built its own mound."
+	GameState.harvest_crop(OUT + Vector3i.BACK)
 	var seen: int = 0
 	for piece: Fence.Piece in fence.pieces:
 		if piece.near(Vector2(9, 3), 0.01):
@@ -327,7 +335,77 @@ func _crossings(farm: Node, rover: RoverController) -> String:
 	for piece: Fence.Piece in fence.pieces:
 		if piece.near(Vector2(9, 3), 0.01) and piece.down != 0.0:
 			return "The rail did not come back."
+	var yields: String = _rails_for_animals(farm, fence)
+	if yields != "":
+		return yields
 	return _walk(farm, rover.get_parent())
+
+
+func _posts_and_leaves(fence: Fence) -> String:
+	for corner: Vector2 in [Vector2(-9, -9), Vector2(9, -9), Vector2(9, 9), Vector2(-9, 9)]:
+		var posts: int = 0
+		for piece: Fence.Piece in fence.pieces:
+			if piece.batch == fence._posts and Vector2(piece.pose.origin.x, piece.pose.origin.z).distance_to(corner) < 0.5:
+				posts += 1
+		if posts != 1:
+			return "%d posts on the corner %s." % [posts, corner]
+	var sides: Array[Vector2] = []
+	for piece: Fence.Piece in fence.pieces:
+		if piece.batch != fence._leaves and piece.batch != fence._leaves_left:
+			continue
+		var side := Vector2.ZERO
+		side[piece.a.abs().max_axis_index()] = signf(piece.a[piece.a.abs().max_axis_index()])
+		sides.append(side)
+		# The bars hang outside the rails, and the lantern stands on its post, so the leaf reaches little further.
+		var box: AABB = piece.pose * piece.batch.mesh.get_aabb()
+		var out := Vector3(side.x, 0.0, side.y)
+		var reach: float = maxf(box.position.dot(out), box.end.dot(out))
+		if Vector3(piece.pose.origin).dot(out) < 9.2 or reach > 9.45:
+			return "The leaf on side %s doesn't fold outward: its middle is at %s, it reaches %.2f." % [side, piece.pose.origin, reach]
+	sides.sort()
+	if sides != ([Vector2.LEFT, Vector2.UP, Vector2.DOWN, Vector2.RIGHT] as Array[Vector2]):
+		return "The leaves hang on %s." % [sides]
+	return ""
+
+
+## The farm's own lists feed the fence: whatever is in them makes the rail sink, and it comes back after.
+func _rails_for_animals(farm: Node, fence: Fence) -> String:
+	var pet := PetFollower.new()
+	pet.species_id = "hen"
+	farm._walkers.add_child(pet)
+	farm._pet_followers["player_2"] = pet
+	var animal: Node3D = farm._animals._groups.values()[0].animals[0].node
+	var home: Vector3 = animal.position
+	var problem: String = ""
+	for body: Node3D in [pet, animal]:
+		var who: String = "pet" if body == pet else "wild animal"
+		body.global_position = Vector3(5, 0, 3)
+		fence._process(1.0)
+		if _down_at(fence, Vector2(9, 3)) != 0.0:
+			problem = "The rail sank with the %s far away." % who
+		body.global_position = Vector3(9, 0, 3)
+		fence._process(1.0)
+		if _down_at(fence, Vector2(9, 3)) != 1.0:
+			problem = "The rail stayed up for a %s." % who
+		if _down_at(fence, Vector2(-9, 4)) != 0.0:
+			problem = "The rail across the field sank for a %s." % who
+		body.global_position = Vector3(20, 0, 3)
+		fence._process(1.0)
+		if _down_at(fence, Vector2(9, 3)) != 0.0:
+			problem = "The rail did not come back after a %s." % who
+		if problem != "":
+			break
+	animal.position = home
+	farm._pet_followers.erase("player_2")
+	pet.free()
+	return problem
+
+
+func _down_at(fence: Fence, at: Vector2) -> float:
+	for piece: Fence.Piece in fence.pieces:
+		if piece.batch == fence._bays and piece.near(at, 0.01):
+			return piece.down
+	return -1.0
 
 
 func _drive(rover: RoverController, start: Vector2, end: Vector2) -> bool:

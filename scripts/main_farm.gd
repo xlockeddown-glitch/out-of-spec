@@ -669,6 +669,8 @@ func _ready() -> void:
 	var fence := preload("res://scripts/world/field_fence.gd").new()
 	fence.walkers = _walkers
 	fence.people = _npc_view
+	fence.pets = _pet_followers
+	fence.animals = _animals
 	$WorldView/WorldViewport/World.add_child(fence)
 	_coffee_truck_view = CoffeeTruckView.make()
 	_coffee_truck_view.local_spots = _coffee_truck_guard_spots

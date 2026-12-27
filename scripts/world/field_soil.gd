@@ -25,6 +25,12 @@ const _CLOD_COLORS: Array[Color] = [Color("#C98358"), Color("#B56A45"), Color("#
 const GATES: Array[Vector2] = [Vector2(-9, -2.5), Vector2(5, 9), Vector2(9, -5), Vector2(5, -9)]
 
 
+## The heap under an old crop outside the fence: its height, and how far it reaches before the grass takes over, m. [PLACEHOLDER]
+const MOUND_M: float = 0.12
+## A crop has a clump of soil of its own under it, which stands this far down in the mound.
+const CROP_IN_MOUND_M: float = 0.07
+const MOUND_OUT_M: float = 0.98
+
 ## The lip of earth round the plot: its highest point and how far it reaches out over the grass, m. [PLACEHOLDER]
 const LIP_M: float = 0.07
 const LIP_OUT_M: float = 0.55
@@ -216,6 +222,40 @@ static func lip_mesh(corner: Vector2, span: Vector2) -> ArrayMesh:
 	tool.generate_normals()
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	tool.set_material(material)
+	return tool.commit()
+
+
+## A low round heap of the field's soil. Its rim is uneven and thins out over the grass, so no edge shows.
+static func mound_mesh() -> ArrayMesh:
+	const STEPS: int = 36
+	# How far out each ring lies, as a part of the reach, and how thick the soil is there.
+	const RINGS: Array[Vector2] = [Vector2(0.0, 1.0), Vector2(0.3, 1.0), Vector2(0.5, 1.0), Vector2(0.66, 1.0), Vector2(0.8, 0.85), Vector2(0.9, 0.45), Vector2(1.0, 0.0)]
+	var noise := FastNoiseLite.new()
+	noise.seed = 774
+	noise.frequency = 0.9
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring: Vector2 in RINGS:
+		for i: int in STEPS:
+			var way := Vector2.from_angle(TAU * i / STEPS)
+			var at: Vector2 = way * ring.x * MOUND_OUT_M * (0.86 + 0.28 * noise.get_noise_2dv(way * 1.4))
+			var rough: float = noise.get_noise_2dv(at * 2.5 + Vector2(40.0, 0.0))
+			var color: Color = Color("#8E5038").lerp(Color("#B87048"), clampf(0.35 + 0.9 * rough + 0.25 * ring.x, 0.0, 1.0)).srgb_to_linear()
+			color.a = ring.y
+			tool.set_color(color)
+			tool.add_vertex(Vector3(at.x, MOUND_M * smoothstep(1.0, 0.25, ring.x) + 0.012, at.y))
+	for ring: int in RINGS.size() - 1:
+		for i: int in STEPS:
+			var here: int = ring * STEPS + i
+			var next: int = ring * STEPS + (i + 1) % STEPS
+			for point: int in [here, here + STEPS, next, next, here + STEPS, next + STEPS]:
+				tool.add_index(point)
+	tool.generate_normals()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.roughness = 1.0
 	tool.set_material(material)
 	return tool.commit()
