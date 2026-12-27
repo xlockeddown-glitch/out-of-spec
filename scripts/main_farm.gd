@@ -284,6 +284,7 @@ const TRACTOR_PART_H_M: float = 0.38
 
 
 func _exit_tree() -> void:
+	CoopWalkers.park_cart(GameState.local_player_id)
 	CoopWalkers.step_off(GameState.local_player_id)
 	if _prompt_person != "":
 		FarmCommands.request(&"npc_prompt", [""])
@@ -1018,6 +1019,10 @@ func _tray_target() -> Dictionary:
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
 	var other: Dictionary = _farm_target()
+	if _walkers and CoopWalkers.on_foot():
+		var cart: Dictionary = _walkers.cart_target()
+		if not cart.is_empty() and (other.is_empty() or other.get("action") == &"get_out_in" or _away_m(cart) <= _away_m(other)):
+			return cart
 	if _stall == null or CoopWalkers.is_riding(GameState.local_player_id):
 		return other
 	var nearest: Dictionary = {}
@@ -3438,6 +3443,11 @@ func _fit_hint() -> void:
 
 
 func _use_tool(target: Dictionary) -> bool:
+	if CoopWalkers.driving.has(GameState.local_player_id):
+		if target.has("npc") or target.has("prop") or target.has("sheet") or _terminal_in_reach():
+			return false
+		_say_now_and_then(GolfCart.OUT)
+		return true
 	if target.get("action") == &"interact":
 		CoopWalkers.step_off(GameState.local_player_id)
 	if _toolbar == null or not _toolbar.free_to_use():
@@ -4577,6 +4587,25 @@ func _go_to_dome() -> void:
 
 
 ## F: out of the stopped rover, back in from nearby, ride another rover, or hop off.
+func _cart_key(who: String) -> void:
+	var own := GameState.local_player_id
+	var aboard: bool = not CoopWalkers.driving.has(own)
+	var before: Array = CoopWalkers.out[own]
+	var id := "cart_" + who
+	CoopWalkers.asking = true
+	if aboard and FarmCommands.guest:
+		CoopWalkers.drive_cart(own, id, true)
+	var result: String = await FarmCommands.request(&"drive_cart", [id, aboard])
+	if not is_inside_tree() or not CoopWalkers.asking:
+		return
+	CoopWalkers.asking = false
+	if result != "":
+		if aboard and FarmCommands.guest and result not in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+			CoopWalkers.driving.erase(own)
+			CoopWalkers.out[own] = before
+		_say_now_and_then(result)
+
+
 func _get_out_or_in() -> void:
 	_tunnel_warned_day = -1
 	if CoopWalkers.asking:
@@ -4605,6 +4634,10 @@ func _get_out_or_in() -> void:
 			_hud.push_log("ROVER: " + hop_err, true)
 		return
 	if CoopWalkers.on_foot():
+		var cart: Dictionary = _walkers.cart_target() if _walkers else {}
+		if not cart.is_empty():
+			_cart_key(cart.cart)
+			return
 		if _walkers != null and not _walkers.rover_in_reach():
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null:

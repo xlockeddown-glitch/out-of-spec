@@ -66,7 +66,7 @@ static func clear(farm: Node, who: String, t: Transform3D, solids: Array[Rect2],
 	for x: int in range(low.x, high.x + 1):
 		for z: int in range(low.y, high.y + 1):
 			var cell := Vector2i(x, z)
-			if farm.dug.has(cell) or farm.stone_pieces.get(cell) == StonePieces.WALL or Structures.covers_cell(cell, farm.structures):
+			if farm.dug.has(cell) or farm.stone_pieces.get(cell) == StonePieces.WALL or (not solids.is_empty() and Structures.covers_cell(cell, farm.structures)):
 				return false
 	for p: Vector2 in [box.position, box.end, box.get_center(), Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y)]:
 		if maxf(absf(p.x), absf(p.y)) > Terrain.HALF_M or FirstWheels.wading(p):
@@ -96,3 +96,47 @@ static func parking(farm: Node, who: String, start: Transform3D = Transform3D.ID
 			if clear(farm, who, t, solids):
 				return t
 	return Transform3D(Basis.IDENTITY, Vector3.INF)
+
+
+const REACH := 2.8
+const OUT := "Get out of the cart first."
+const ALLOWED := [&"drive_cart", &"npc_conversation", &"npc_prompt", &"npc_choose", &"npc_offer_seen", &"talk_to_npc",
+	&"accept_mood_quest", &"decline_mood_quest", &"report_place", &"read_farm_board", &"read_station_log",
+	&"book_shuttle", &"book_expedition", &"book_long_haul", &"go_to_bed", &"get_up", &"use_airlock"]
+
+var hull := BoxShape3D.new()
+
+
+func _init() -> void:
+	input_ray_pickable = false
+	collision_mask = 0
+	hull.size = SIZE
+	var shape := CollisionShape3D.new()
+	shape.shape = hull
+	shape.position.y = SIZE.y * 0.5
+	add_child(shape)
+
+
+func blocked(t: Transform3D, foot: bool = false) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = Walker.capsule() if foot else hull
+	query.collision_mask = Walker.MASK
+	query.exclude = [get_rid()]
+	query.transform = t.translated(Vector3.UP * 1.12)
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+static func exit_at(farm: Node, who: String, passenger: bool = false) -> Vector3:
+	var t: Transform3D = farm.carts[who].at
+	var cart: GolfCart = CoopWalkers.cart_nodes.get(who) if farm == GameState else null
+	var solids: Array[Rect2] = [] if cart else solids_for(farm)
+	for offset: Vector3 in FarmWalkers.SPOTS:
+		var p := ground(farm, flat(t * (offset * Vector3(-0.7 if passenger else 0.7, 1, 0.7))))
+		var trial := Transform3D(Basis.IDENTITY, p)
+		if clear(farm, who, trial, solids, true) and (not cart or not cart.blocked(trial, true)):
+			return p
+	return Vector3.INF
+
+
+static func transform_of(pose: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, pose[3]), CoopWalkers.spot(pose))

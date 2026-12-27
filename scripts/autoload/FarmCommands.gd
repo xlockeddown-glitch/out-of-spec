@@ -6,7 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
-	&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart",
+	&"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart", &"drive_cart",
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
@@ -242,7 +242,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 ## says where its player still is (SceneSwitcher). A cast is a new cast each time: a late reply to an
 ## old one may describe a bite the host has cancelled. Any other press is not sent twice (CoopSession._ask).
 static func asks_again(action: StringName) -> bool:
-	return action in SIDE_ACTIONS or action in [&"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"tame_start", &"tame_finish"]
+	return action in SIDE_ACTIONS or action in [&"drive_cart", &"ride_rover", &"hop_off_rover", &"use_airlock", &"open_stray_case", &"pole_start", &"fish_bite", &"mine_start", &"mine_finish", &"cook_start", &"forage_start", &"tame_start", &"tame_finish"]
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
@@ -307,6 +307,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
 		reason = _bad_request(action, reason)
+	if reason == "" and _walkers().driving.has(player_id) and action not in GolfCart.ALLOWED:
+		return refusal(action, GolfCart.OUT)
 	if reason == "" and action == &"accept_job" and arguments.size() == 2 and arguments[1] == "":
 		return "That job is gone."
 	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -511,7 +513,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
-	if action in [&"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
+	if action in [&"drive_cart", &"buy_cart", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
 		return result
 	if action in [&"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole", &"fish_cancel", &"gnat_jar"] or (action == &"let_gnats_go" and result != ""):
 		return result

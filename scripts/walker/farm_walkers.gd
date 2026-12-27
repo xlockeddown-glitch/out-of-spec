@@ -86,6 +86,7 @@ func _name_tag_of(player_id: String) -> String:
 
 
 func _exit_tree() -> void:
+	CoopWalkers.cart_nodes.clear()
 	# Whoever leaves the farm is in the rover.
 	CoopWalkers.out.erase(GameState.local_player_id)
 	CoopWalkers.riding.erase(GameState.local_player_id)
@@ -97,7 +98,44 @@ func _aim(node: Node3D) -> void:
 		camera.target = node
 
 
+func _sync_carts() -> void:
+	for who: String in CoopWalkers.cart_nodes.keys():
+		if not GameState.carts.has(who):
+			CoopWalkers.cart_nodes[who].queue_free()
+			CoopWalkers.cart_nodes.erase(who)
+	for who: String in GameState.carts:
+		var cart: GolfCart = CoopWalkers.cart_nodes.get(who)
+		if not cart:
+			cart = GolfCart.new()
+			add_child(cart)
+			CoopWalkers.cart_nodes[who] = cart
+		cart.global_transform = GolfCart.transform_of(CoopWalkers.out[who]) if CoopWalkers.driving.has(who) and CoopWalkers.out.has(who) else GameState.carts[who].at
+
+
+func cart_target() -> Dictionary:
+	if not _own or GameState.carts.is_empty():
+		return {}
+	var own := GameState.local_player_id
+	if CoopWalkers.driving.has(own):
+		return {"at": _own.global_position, "verb": "Park the cart", "action": &"get_out_in", "cart": own}
+	var best := GolfCart.REACH
+	var result := {}
+	var other := nearby_other_rover()
+	if other:
+		best = minf(best, _own.global_position.distance_to(other.global_position))
+	if rover_in_reach():
+		best = minf(best, _own.global_position.distance_to(rover.global_position))
+	for who: String in GameState.carts:
+		var pos: Vector3 = GameState.carts[who].at.origin
+		var gap := _own.global_position.distance_to(pos)
+		if gap <= best and who == own:
+			best = gap
+			result = {"at": pos, "verb": "Drive the cart", "action": &"get_out_in", "cart": who}
+	return result
+
+
 func _physics_process(_delta: float) -> void:
+	_sync_carts()
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
 		var ride_node: RoverController = _rover_node(CoopWalkers.riding_rover(own))
@@ -403,6 +441,9 @@ func hint() -> String:
 		return "%s: Hop off" % Controls.prompt(&"get_out_in")
 	if _own == null:
 		return ""
+	var cart := cart_target()
+	if not cart.is_empty():
+		return "%s: %s" % [Controls.prompt(&"get_out_in"), cart.verb]
 	if rover_in_reach():
 		if GameState.tractor_locked(rover.rover_id):
 			return GameState.TRACTOR_LOCK_TEXT

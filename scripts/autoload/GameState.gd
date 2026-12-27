@@ -4305,7 +4305,10 @@ func go_to_bed(player_id: String = "") -> String:
 		var why: String = CoopBeds.here_refusal()
 		if why != "":
 			return why
-	return CoopBeds.go_to_bed(id)
+	var result := CoopBeds.go_to_bed(id)
+	if result == "" and carts.has(id):
+		_walkers().park_cart(id)
+	return result
 
 
 func get_up(player_id: String = "") -> String:
@@ -4516,6 +4519,10 @@ func borrow_tractor(id: String, player_id: String = "") -> String:
 	crew._go_in(player_id)
 	crew.borrowed[player_id] = id
 	return ""
+
+
+func drive_cart(id: String, aboard: bool, player_id: String = "") -> String:
+	return _walkers().drive_cart(_player(player_id), id, aboard)
 
 
 func ride_rover(rover_id: String, player_id: String = "") -> String:
@@ -5768,7 +5775,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_ride_m_left.erase(player_id)
 			if ride_used.erase(player_id):
 				ride_charge_changed.emit()
-			if carts.erase(player_id):
+			if carts.has(player_id):
+				_walkers().park_cart(player_id)
+				carts.erase(player_id)
 				carts_changed.emit()
 			if rides.erase(player_id):
 				rides_changed.emit()
@@ -8681,8 +8690,9 @@ func _on_day_started(day: int) -> void:
 	if olympus_markers.size() != markers_before:
 		olympus_changed.emit()
 	if not FarmCommands.guest and not carts.is_empty():
-		for row: Dictionary in carts.values():
-			row.used = 0.0
+		for who: String in carts:
+			_walkers().park_cart(who)
+			carts[who].used = 0.0
 		carts_changed.emit()
 	if not FarmCommands.guest and not ride_used.is_empty():
 		ride_used = {}
@@ -10349,6 +10359,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
+		if carts.has(player_id):
+			_walkers().park_cart(player_id)
 		_pole_steps.erase(player_id)
 		if _angling.has(player_id) or _fish_bites.has(player_id):
 			fish_cancel(player_id)
@@ -13037,6 +13049,13 @@ func step_autopilot(delta_s: float) -> void:
 		var current: Transform3D = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN))
 		var aim: Vector3 = RoverAutopilot.waypoint(current.origin, target_pos)
 		var step_result: Dictionary = RoverAutopilot.step_toward(current, aim, delta_s)
+		var blocked := false
+		for cart: Dictionary in carts.values():
+			if Geometry2D.get_closest_point_to_segment(GolfCart.flat(cart.at.origin), GolfCart.flat(current.origin), GolfCart.flat(step_result.transform.origin)).distance_to(GolfCart.flat(cart.at.origin)) < Terrain.ROVER_REACH_M + 1.1:
+				blocked = true
+				break
+		if blocked:
+			continue
 		park_rover(rover_id, step_result["transform"] as Transform3D)
 		var metres: float = current.origin.distance_to((step_result["transform"] as Transform3D).origin)
 		drain_rover_battery(rover_id, metres)

@@ -105,7 +105,7 @@ func picked() -> Tool:
 func pick(number: int) -> bool:
 	if not slots.has(number):
 		return false
-	if not _driving and number != picked():
+	if not _driving and number != picked() and not CoopWalkers.driving.has(GameState.local_player_id):
 		CoopWalkers.step_off(GameState.local_player_id)
 	_picked[_driving] = number as Tool
 	return true

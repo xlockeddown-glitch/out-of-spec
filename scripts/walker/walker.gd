@@ -57,13 +57,13 @@ static func heading(keys: Vector2, view: Basis) -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	var blocked: bool = PlaytestNotes.is_typing() or RoverController.input_blocked or RoverController.panel_has_stick(get_tree())
-	if blocked:
+	if blocked and not CoopWalkers.driving.has(GameState.local_player_id):
 		CoopWalkers.step_off(GameState.local_player_id)
 	var keys := Vector2.ZERO if blocked else Vector2(
 		Input.get_axis(&"rover_steer_left", &"rover_steer_right"),
 		Input.get_axis(&"rover_forward", &"rover_reverse"))
 	running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
-	walk(heading(keys, camera.global_basis), delta)
+	walk(Vector3(keys.x, 0, keys.y) if CoopWalkers.driving.has(GameState.local_player_id) else heading(keys, camera.global_basis), delta)
 	# The old scene may step once more while its replacement fades in.
 	if (self is TunnelWalker) == CoopWalkers.is_in_zone(GameState.local_player_id):
 		CoopWalkers.moved(global_position, rotation.y, model.speed_mps)
@@ -151,7 +151,43 @@ func _roll(who: String, here: Vector2, to: Vector3, delta: float) -> Vector3:
 	return forward * road.coast(kind, to.length(), uphill, delta, empty)
 
 
+var cart_speed: float = 0.0
+var road := FirstWheels.new()
+
+
+func _drive(keys: Vector2, delta: float, who: String) -> void:
+	var pose: Array = CoopWalkers.out[who]
+	var start := GolfCart.transform_of(pose)
+	var here := GolfCart.flat(start.origin)
+	road.sample(here, GameState.stone_pieces, Time.get_ticks_msec())
+	var top := 11.0 if road.path else 7.0
+	if GameState.carts[who].used >= GolfCart.RANGE_M:
+		top = 4.0
+	var goal := -keys.y * (top if keys.y < 0 else 2.5)
+	cart_speed = move_toward(pose[4], goal, delta * (16.0 if absf(goal) < absf(pose[4]) else 7.0))
+	var distance := cart_speed * delta
+	var yaw: float = pose[3] - keys.x * distance / 3.0
+	var t := Transform3D(Basis(Vector3.UP, yaw), start.origin)
+	t.origin = GolfCart.ground(GameState, here - GolfCart.flat(t.basis.z) * distance)
+	var cart: GolfCart = CoopWalkers.cart_nodes.get(who)
+	if not GolfCart.clear(GameState, who, t, []) or (cart and cart.blocked(t)):
+		t = start
+		cart_speed = 0.0
+	global_transform = t
+	velocity = -t.basis.z * cart_speed
+	model.speed_mps = cart_speed
+
+
 func walk(to: Vector3, delta: float) -> void:
+	if CoopWalkers.driving.has(GameState.local_player_id):
+		_drive(Vector2(to.x, to.z), delta, GameState.local_player_id)
+		return
+	for cart: GolfCart in CoopWalkers.cart_nodes.values():
+		var inside: Vector3 = cart.to_local(global_position).abs()
+		if inside.x < 0.99 and inside.z < 1.39:
+			add_collision_exception_with(cart)
+		else:
+			remove_collision_exception_with(cart)
 	var fall: float = 0.0 if is_on_floor() else velocity.y - FALL_MPS2 * delta
 	var who: String = GameState.local_player_id
 	var here := Vector2(global_position.x, global_position.z)
