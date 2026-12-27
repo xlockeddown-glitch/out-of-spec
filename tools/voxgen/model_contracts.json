@@ -587,6 +587,8 @@
       "emit_FF5A5F"
     ]
   },
+  "bram_bench": {"root": "bram_bench", "parts": ["arms", "back", "gear", "legs", "mount", "plaque", "posts", "seat", "support"], "min": [-18.0, 0.0, -7.0], "max": [18.0, 24.0, 7.0], "sha256": "896d59158eefc8a99789805e9e59e97dec54f6834993af4983ae24fc22365c02", "glowing_materials": [], "triangle_budget": 5000},
+  "bram_fuel_stand": {"root": "bram_fuel_stand", "parts": ["awning", "cans", "drum", "pump", "rack", "sign"], "min": [-7.0, 0.0, -4.0], "max": [7.0, 16.0, 4.0], "sha256": "dff123c3453a50e91be5cf5fc02ec9deb6cf08c17672a3faaa33790b5e8bb98d", "glowing_materials": [], "triangle_budget": 5000},
   "brazilian_black": {
     "root": "brazilian_black",
     "parts": [
@@ -611,6 +613,7 @@
       7
     ]
   },
+  "buying_meter": {"root": "buying_meter", "parts": ["base", "bolts", "boots", "dial", "frame", "guides", "hood", "hook", "liner", "name", "needle", "pan", "posts", "sill", "socket", "sticker", "ticks", "trim", "vents"], "min": [-16.0, 0.0, -10.0], "max": [16.0, 44.0, 10.0], "sha256": "33a0fbd68c534f7b44bfb1d3e41cbfe3f1cbe722bbde9d78584f8696617ca2e7", "glowing_materials": [], "triangle_budget": 5000},
   "cal_pad_sign": {
     "root": "cal_pad_sign",
     "parts": [
@@ -1667,6 +1670,8 @@
       0.6
     ]
   },
+  "farm_fuel_pump": {"root": "farm_fuel_pump", "parts": ["bezel", "enamel", "globe", "hose", "lever", "meter", "nozzle"], "min": [-6.0, 0.0, -5.0], "max": [6.0, 30.0, 5.0], "sha256": "d19006dc3a7484403d1d3deec93c563432219fa7572298d91e611d946a70497a", "glowing_materials": [], "triangle_budget": 5000},
+  "farm_fuel_tank": {"root": "farm_fuel_tank", "parts": ["badge", "cap", "gauge", "outlet", "saddles", "straps", "tank"], "min": [-20.0, 0.0, -11.0], "max": [20.0, 28.0, 11.0], "sha256": "d10879cb22ac7cff4f3a60349008385749e50350b43a9cab248ef8d0564b4ae3", "glowing_materials": [], "triangle_budget": 5000},
   "field_hanging_scale": {
     "root": "field_hanging_scale",
     "parts": [

@@ -37,6 +37,9 @@ ALLOWED_ROOT_DIFFS: dict[str, str] = {
 
 # Intentional part (child node) differences in cute replacements, listed explicitly by model name.
 ALLOWED_PART_DIFFS: dict[str, list[str]] = {
+    "bram_fuel_stand": ["awning", "badge", "cans", "drum", "pump", "rack", "sign"],
+    "buying_meter": ["base", "bolts", "dial", "frame", "hood", "name", "pan", "posts", "sticker", "trim"],
+    "farm_fuel_pump": ["badge", "bezel", "dial", "enamel", "globe", "hose", "lever", "meter", "nozzle"],
     "maybe_shed": ["awning", "door", "roof", "sign", "sill", "stacks", "walls", "windows"],
     "relay_mast": ["dish", "emit_bay_lamp", "emit_beacon", "emit_fiber", "mast", "receiver"],
     # Single-"Body" mesh exports from cute_nature.py and cute_props.py (for HillDressing / scatter loaders).
@@ -302,7 +305,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 162
+    assert len(keys) == 167
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -433,7 +436,15 @@ def test_script_never_writes_contracted_models_into_assets(script, tmp_path, mon
     monkeypatch.setattr(sys, "argv", [script])
     runpy.run_path(str(VOXGEN / script), run_name="__main__")
     written = {p.stem for p in fake_assets.rglob("*") if p.suffix in (".glb", ".vox")}
-    assert written or script == "build_river_pump.py", "the script wrote nothing"
+    if script in ("build_river_pump.py", "build_short_measure.py",):
+        assert not written
+        out = tmp_path / "outside"
+        monkeypatch.setattr(sys, "argv", [script, "--out", str(out)])
+        runpy.run_path(str(VOXGEN / script), run_name="__main__")
+        exported = {p.stem for p in out.glob("*.glb")}
+        assert exported and exported <= set(CONTRACTS)
+    else:
+        assert written, "the script wrote nothing"
     assert not written & set(CONTRACTS), sorted(written & set(CONTRACTS))
 
 
@@ -506,18 +517,20 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     assert (outside / "maybe" / "maybe_shed.glb").exists()
     capsys.readouterr()
 
-    # 2. build_fuel: skips fuel_can by default, writes the 5 non-contracted fuel props.
+    # 2. build_fuel: only the dipstick and prover can are uncontracted.
     fuel_default = fake_assets / "voxels_fuel"
     monkeypatch.setattr(build_fuel, "OUT", fuel_default)
     build_fuel.main([])
     fuel_text = capsys.readouterr().out
     assert "fuel_can" in fuel_text
     assert not (fuel_default / "fuel_can.glb").exists()
-    for kept in ("fuel_dipstick", "bram_fuel_stand", "farm_fuel_tank", "farm_fuel_pump", "prover_can"):
+    for kept in ("fuel_dipstick", "prover_can"):
         assert (fuel_default / f"{kept}.glb").exists(), kept
     fuel_ext = outside / "fuel"
     build_fuel.main(["--out", str(fuel_ext)])
-    assert (fuel_ext / "fuel_can.glb").exists()
+    for name in ("fuel_can", "bram_fuel_stand", "farm_fuel_tank", "farm_fuel_pump"):
+        assert not (fuel_default / f"{name}.glb").exists()
+        assert (fuel_ext / f"{name}.glb").exists()
 
     # 3. build_river_pump: skips both contracted models by default, writes outside assets/.
     pump_default = fake_assets / "voxels_pump"
