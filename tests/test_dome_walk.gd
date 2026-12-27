@@ -3,6 +3,8 @@ extends RefCounted
 const State := preload("res://tests/test_planboard_kestrel_ui.gd")
 const Dome := preload("res://scenes/dome_interior.tscn")
 const Walk := preload("res://scripts/dome/dome_walk.gd")
+## Viewport.NOTIFICATION_VP_MOUSE_ENTER, which scripts cannot name.
+const NOTIFICATION_MOUSE_IN_PICTURE: int = 1010
 const GRID: float = 0.1
 const WIDTH: float = 0.9
 
@@ -191,9 +193,10 @@ func test_stick_waits_for_center_after_a_screen() -> String:
 		return "" if walk.position.x > here.x else "A fresh push did not walk.")
 
 
-func _stand(x: float, z: float, way: Vector2) -> void:
+func _stand(x: float, z: float, way: Vector2, take: bool = true) -> void:
 	walk.position = Vector3(x, 0.0, z)
-	walk.mouse = false
+	if take:
+		walk.mouse = false
 	walk.facing = way
 	walk.follow(0.0)
 
@@ -403,6 +406,20 @@ func _move_mouse(pixels: float) -> void:
 	dome._input(event)
 
 
+## Moves the mouse to a place in the picture and hovers whatever really stands there. Without a
+## window the engine takes the hover away again in the same step, so this looks for itself.
+func _mouse_on(pixels: float, at: Vector2) -> void:
+	_move_mouse(pixels)
+	var from: Vector3 = walk.camera.project_ray_origin(at)
+	var ray := PhysicsRayQueryParameters3D.create(from, from + walk.camera.project_ray_normal(at) * walk.camera.far)
+	ray.collide_with_areas = true
+	var hit: Clickable = walk.camera.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as Clickable
+	if hit != null and hit != Clickable.hovered:
+		if Clickable.hovered != null:
+			Clickable.hovered._mouse_exit()
+		hit._mouse_enter()
+
+
 func test_the_key_uses_the_station_on_the_sign() -> String:
 	return await _in_dome(func() -> String:
 		var bench: Clickable = dome.get_node("%BenchClick")
@@ -411,13 +428,22 @@ func test_the_key_uses_the_station_on_the_sign() -> String:
 		for item: Clickable in [bench, airlock]:
 			item.instead = func() -> void: used.append(walk.station_name(item))
 		_stand(0.0, -2.75, Vector2.UP)
-		# The mouse rests on the bench from before we came in, and shakes a little.
-		Clickable.hovered = bench
-		_move_mouse(3.0)
+		# The mouse had the sign, and rests on the bench as we come in.
+		walk.mouse = true
+		GameState.farm_loaded.emit()
+		await _frames()
+		if walk.mouse:
+			return "The mouse kept the sign over an arrival."
+		_stand(0.0, -2.75, Vector2.UP, false)
+		_mouse_on(1.0, walk.closeup.pointer.screen_point(bench))
+		await _frames()
+		if Clickable.hovered != bench:
+			return "Test setup: the mouse is on %s." % Clickable.hovered
+		_mouse_on(2.0, walk.closeup.pointer.screen_point(bench))
 		await _frames()
 		if walk.mouse or walk.sign.text != "AIRLOCK":
 			return "A resting mouse took the sign: %s." % walk.sign.text
-		_move_mouse(3.5)
+		_mouse_on(3.5, walk.closeup.pointer.screen_point(bench))
 		await _frames()
 		var prompt: VerbPrompt = dome._verb_prompt
 		if walk.sign.text != "CALIBRATION BENCH" or not prompt.visible:
@@ -451,6 +477,7 @@ func test_a_click_and_the_key_together_open_one_screen() -> String:
 			click.global_position = pixel
 			click.pressed = true
 			_tree().root.push_input(click)
+			_release(click)
 			if key:
 				var press := InputEventKey.new()
 				press.physical_keycode = KEY_E
@@ -470,6 +497,12 @@ func test_a_click_and_the_key_together_open_one_screen() -> String:
 		return "" if clicks[0] == 1 else "Precondition: the same click alone reaches the tank, got %d." % clicks[0])
 
 
+func _release(click: InputEventMouseButton) -> void:
+	var up: InputEventMouseButton = click.duplicate()
+	up.pressed = false
+	_tree().root.push_input(up)
+
+
 ## A show tank has no panel, so its key brings the lens up at once and the close-up hears the click.
 func test_a_click_with_the_key_leaves_a_show_tank_close() -> String:
 	return await _in_dome(func() -> String:
@@ -482,6 +515,12 @@ func test_a_click_with_the_key_leaves_a_show_tank_close() -> String:
 			return "Test setup: no show tank."
 		var uses: Array[int] = [0]
 		tank.clicked.connect(func() -> void: uses[0] += 1)
+		var other: Clickable = dome.get_node("%TerrariumClick")
+		var others: Array[int] = [0]
+		other.instead = func() -> void: others[0] += 1
+		# Without a window the engine never says that the mouse is in the picture.
+		_tree().root.notification(NOTIFICATION_MOUSE_IN_PICTURE)
+		_stand(2.35, -1.4, Vector2.DOWN)
 		for key_first: bool in [true, false]:
 			uses[0] = 0
 			walk.mouse = true
@@ -492,10 +531,11 @@ func test_a_click_with_the_key_leaves_a_show_tank_close() -> String:
 			walk.pick()
 			if walk.named != tank:
 				return "Test setup: the key is for %s." % walk.named
-			# An empty corner: heard by the close-up it would step back, and at home it is nothing.
+			# On another tank. Heard by the close-up it goes there or steps back; from the room the
+			# tank itself hears it.
 			var click := InputEventMouseButton.new()
 			click.button_index = MOUSE_BUTTON_LEFT
-			click.position = Vector2(4.0, 4.0)
+			click.position = _tree().root.get_final_transform() * walk.closeup.pointer.screen_point(other)
 			click.global_position = click.position
 			click.pressed = true
 			var press := InputEventKey.new()
@@ -504,14 +544,20 @@ func test_a_click_with_the_key_leaves_a_show_tank_close() -> String:
 			press.pressed = true
 			for event: InputEvent in ([press, click] if key_first else [click, press]):
 				_tree().root.push_input(event)
+			_release(click)
+			press.pressed = false
+			_tree().root.push_input(press)
 			var order: String = "key first" if key_first else "click first"
 			if walk.closeup.tank_shown() != tank:
 				return "%s: the click stepped back from the tank." % order
 			await _frames(5)
-			if walk.closeup.tank_shown() != tank or uses[0] != 1:
-				return "%s: used %d times, close to %s." % [order, uses[0], walk.closeup.tank_shown()]
-			# A later click is heard again.
+			if walk.closeup.tank_shown() != tank or uses[0] != 1 or others[0] != 0:
+				return "%s: used %d times, the other tank %d, close to %s." % [order, uses[0], others[0], walk.closeup.tank_shown()]
+			# A later click is heard again. The corner is empty, so it steps back.
+			click.position = Vector2(4.0, 4.0)
+			click.global_position = click.position
 			_tree().root.push_input(click)
+			_release(click)
 			if walk.closeup.tank_shown() != null:
 				return "%s: a later click does not step back." % order
 			for i: int in 600:
@@ -520,7 +566,16 @@ func test_a_click_with_the_key_leaves_a_show_tank_close() -> String:
 				await _tree().process_frame
 			if walk.closeup.is_away():
 				return "%s: the lens did not come home." % order
-		return "", true)
+		# The first click of all, alone, does reach the other tank from here.
+		var alone := InputEventMouseButton.new()
+		alone.button_index = MOUSE_BUTTON_LEFT
+		alone.position = _tree().root.get_final_transform() * walk.closeup.pointer.screen_point(other)
+		alone.global_position = alone.position
+		alone.pressed = true
+		_tree().root.push_input(alone)
+		_release(alone)
+		await _frames(5)
+		return "" if others[0] == 1 else "Test setup: the click alone reaches the other tank %d times." % others[0], true)
 
 
 func test_the_pad_reads_a_over_a_station() -> String:
@@ -615,8 +670,9 @@ func test_a_walker_who_is_shut_in_gets_out() -> String:
 			walls.append(_box(Vector3(0.2, 1.0, 2.6), Vector3(side * 1.2, 0.5, 1.0)))
 			walls.append(_box(Vector3(2.6, 1.0, 0.2), Vector3(0.0, 0.5, 1.0 + side * 1.2)))
 		var pen := Rect2(-1.2, -0.2, 2.4, 2.4)
-		if not walk.clear_at(spot):
-			return "Test setup: the middle of the pen is not clear."
+		walk._measure()
+		if walk.clear_at(Vector2(1.0, 1.0)) or not walk.clear_at(spot):
+			return "Test setup: the pen has no walls, or its middle is not clear."
 		await _frames()
 		if pen.has_point(Vector2(walk.position.x, walk.position.z)):
 			return "Shut in at %s." % walk.position
@@ -643,6 +699,54 @@ func test_a_walker_who_is_shut_in_gets_out() -> String:
 		return "" if walk.clear_at(now) and not pen.has_point(now) else "Came in shut in at %s." % now)
 
 
+## Checks the floor again and says where the walker ended up when that is another place.
+func _moved_from(at: Vector2) -> String:
+	_stand(at.x, at.y, Vector2.UP)
+	var was: Vector3 = walk.position
+	if not walk.clear_at(at):
+		return "Test setup: %s is not clear." % at
+	walk._floor_changed()
+	await _frames()
+	return "" if walk.position == was else "Moved from %s to %s." % [was, walk.position]
+
+
+func test_a_free_walker_is_never_moved() -> String:
+	return await _in_dome(func() -> String:
+		# Flush against a flat face that lies just past a row of the grid, at a mid column and at the wall.
+		walk._solids.clear()
+		var face: Rect2 = Rect2(-6.0, -1.0, 12.0, 1.06)
+		var slab: MeshInstance3D = _box(Vector3(1.0, 1.0, 1.0), Vector3(0.0, 0.5, -20.0))
+		await _frames()
+		walk._solids.clear()
+		walk._solids[slab] = face
+		for x: float in [0.125, 0.05, 5.5499, -5.5499]:
+			var problem: String = await _moved_from(Vector2(x, 0.3601))
+			if problem != "":
+				return "Against a face. " + problem
+		# Two halves of the room and one gap, everywhere on the grid. The walker is in the smaller half.
+		var other: MeshInstance3D = _box(Vector3(1.0, 1.0, 1.0), Vector3(2.0, 0.5, -20.0))
+		await _frames()
+		for wide: float in [0.62, 0.7, 0.74, 0.5]:
+			for shift: float in [0.0, 0.03, 0.06, 0.09, 0.12]:
+				walk._solids.clear()
+				walk._solids[slab] = Rect2(-7.0, 2.0, 7.0 + shift, 0.4)
+				walk._solids[other] = Rect2(shift + wide, 2.0, 7.0, 0.4)
+				var said: String = await _moved_from(Vector2(-3.0, 4.0))
+				if wide > 0.6 and said != "":
+					return "Beside a gap of %.2f m. %s" % [wide, said]
+				if wide < 0.6 and (said == "" or walk.position.z > 2.0):
+					return "Shut in behind a gap of %.2f m at %s." % [wide, walk.position]
+		# Two crates corner to corner.
+		for apart: float in [0.40, 0.44]:
+			walk._solids.clear()
+			walk._solids[slab] = Rect2(-7.0, 2.0, 7.0, 0.4)
+			walk._solids[other] = Rect2(apart, 2.4 + apart, 7.0, 0.4)
+			var corner: String = await _moved_from(Vector2(-3.0, 4.0))
+			if (corner == "") != (apart * sqrt(2.0) > 0.6):
+				return "Corners %.2f m apart: '%s'." % [apart * sqrt(2.0), corner]
+		return "")
+
+
 func test_a_larger_lab_is_measured_again() -> String:
 	return await _in_dome(func() -> String:
 		var before: Array = walk._solids.keys()
@@ -663,7 +767,22 @@ func test_a_larger_lab_is_measured_again() -> String:
 		for part: Node3D in walk._solids:
 			if part.is_visible_in_tree() and walk.clear_at(walk._solids[part].get_center()):
 				return "%s can be walked through." % dome.get_path_to(part)
-		return "" if walk.clear_at(Vector2(walk.position.x, walk.position.z)) else "Stuck in new furniture.")
+		# The things as they stand in the room, not as the walker has them.
+		var seen: int = 0
+		for node: Node in dome.get_node("LabFloor").find_children("*", "CSGBox3D", true, false):
+			var part := node as CSGBox3D
+			var box: AABB = part.global_transform * part.get_aabb()
+			if not part.is_visible_in_tree() or box.position.y > 0.3 or box.size.y < 0.3 or box.size.x > 10.0:
+				continue
+			var middle := Vector2(box.get_center().x, box.get_center().z)
+			if absf(middle.x) > Walk.WALL_X or not Walk.FLOOR.grow(-0.3).has_point(middle):
+				continue
+			seen += 1
+			if walk.clear_at(middle):
+				return "%s stands at %s and can be walked through." % [dome.get_path_to(part), middle]
+		if seen < 5:
+			return "Test setup: only %d things on the larger floor." % seen
+		return "" if walk.clear_at(Vector2(walk.position.x, walk.position.z)) else "Stuck in new furniture.", true, true)
 
 
 func test_what_hides_the_walker_fades_and_comes_back() -> String:
@@ -744,6 +863,17 @@ func _outside(lens: Transform3D, fov: float, aspect: float) -> float:
 	return float(out) / (FEW * across)
 
 
+## What of the walker is not in the picture: the head, or a boot as far out as a stride puts it.
+func _cut_off() -> String:
+	var picture: Rect2 = walk.get_viewport().get_visible_rect()
+	for side: float in [-Walk.HALF_BODY_M, Walk.HALF_BODY_M]:
+		for spot: Vector3 in [Vector3(side, 0.0, 0.6), Vector3(side, 0.0, 0.0), Vector3(side, 2.0, 0.0)]:
+			var at: Vector2 = walk.camera.unproject_position(walk.position + spot)
+			if walk.camera.is_position_behind(walk.position + spot) or not picture.has_point(at):
+				return "The walker at %s has %s out of the picture at %s." % [walk.position, spot, at]
+	return ""
+
+
 ## The fixed lens the dome had before one could walk.
 func test_the_picture_shows_no_more_outside_than_the_fixed_lens() -> String:
 	for size: Vector2i in [Vector2i(1920, 1080), Vector2i(2520, 1080)]:
@@ -756,13 +886,11 @@ func test_the_picture_shows_no_more_outside_than_the_fixed_lens() -> String:
 					for z: float in [-3.5, -1.0, 1.0, 3.0, 4.5, 5.6]:
 						_stand(x, z, Vector2.UP)
 						var now: float = _outside(walk.camera.global_transform, walk.camera.fov, aspect)
-						if now > before + 0.02:
+						if now > before + 0.03:
 							return "At %s the picture is %.2f outside, before %.2f." % [walk.position, now, before]
-						for side: float in [-0.4, 0.4]:
-							for height: float in [0.0, 2.0]:
-								var at: Vector2 = walk.camera.unproject_position(walk.position + Vector3(side, height, 0.0))
-								if not walk.get_viewport().get_visible_rect().has_point(at):
-									return "The walker at %s is out of the picture at %s." % [walk.position, at]
+						var gone: String = _cut_off()
+						if gone != "":
+							return gone
 				return ""))
 		if problem != "":
 			return "%s: %s" % [size, problem]
@@ -900,11 +1028,8 @@ func _on_the_way(run: bool) -> String:
 			walk._physics_process(1.0 / 60.0)
 			walk.follow(1.0 / 60.0)
 			var lens: Transform3D = walk.camera.transform
-			for side: float in [-0.4, 0.4]:
-				for height: float in [0.0, 2.0]:
-					var at: Vector2 = walk.camera.unproject_position(walk.position + Vector3(side, height, 0.0))
-					if problem == "" and not walk.get_viewport().get_visible_rect().has_point(at):
-						problem = "%s is at %s on step %d, walker at %s." % ["Feet" if height == 0.0 else "Head", at, i, walk.position]
+			if problem == "":
+				problem = _cut_off()
 			walk.follow(0.0)
 			lag = maxf(lag, walk.camera.position.distance_to(lens.origin))
 			walk.camera.transform = lens

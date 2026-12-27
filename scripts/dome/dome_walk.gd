@@ -14,19 +14,22 @@ const CELL: float = 0.15
 ## The lens in the back of the room, and how much it rises and tips down as the walker comes to
 ## the front, so the picture ends at the shell and not in the grey around it.
 const LENS_TALL_M: float = 4.2
-const LENS_RISE_M: float = 0.7
+const LENS_RISE_M: float = 0.9
 const LENS_BACK_M: float = 2.0
 const LENS_NEAREST_Z: float = 6.5
 const LENS_PITCH: float = -25.0
-const LENS_TIP: float = -20.0
+const LENS_TIP: float = -23.0
 const TIP_FROM_Z: float = -0.5
-const TIP_TO_Z: float = 5.7
+const TIP_TO_Z: float = 4.5
 ## The lens goes sideways with this share of the walker's way, and further only to keep the
 ## walker inside this share of the picture.
 const LENS_SIDE: float = 0.2
 const LENS_KEEP: float = 0.88
 const HALF_BODY_M: float = 0.45
 const HEAD_M: float = 2.0
+## How far a boot comes to the lens in a stride, and the share of the picture's height that it keeps.
+const TOE_M: float = 0.6
+const LENS_LOW: float = 0.98
 var model := WalkerModel.new(GameState.local_player_id)
 var camera: Camera3D
 var closeup: TankCloseup
@@ -179,7 +182,7 @@ func _physics_process(delta: float) -> void:
 	if _check_floor or not clear:
 		_check_floor = false
 		var spot: Vector2 = _free_spot(here)
-		if not clear or spot.distance_to(here) > CELL:
+		if not clear or _shut_off(here, spot):
 			here = spot
 	if to != Vector3.ZERO:
 		mouse = false
@@ -234,6 +237,53 @@ func _free_spot(here: Vector2) -> Vector2:
 			far = spot.distance_squared_to(here)
 			best = spot
 	return best
+
+
+## True when no way leads from one clear spot to the other, however narrow. Exact, where the cells of
+## _free_spot miss a gap that is just wide enough. The walker's middle stays RADIUS_M from every
+## thing, so two things closer than twice that are one barrier. A barrier shuts a spot off when it
+## closes a ring with one of the spots inside: a line round the ring then crosses the ray up
+## from that spot an odd number of times.
+func _shut_off(here: Vector2, there: Vector2) -> bool:
+	const FAR: float = 100.0
+	var edge: float = WALL_X + Walker.RADIUS_M
+	var things: Array[Rect2] = [
+		Rect2(-FAR, -FAR, FAR - edge, FAR * 2.0), Rect2(edge, -FAR, FAR - edge, FAR * 2.0),
+		Rect2(-FAR, -FAR, FAR * 2.0, FAR + FLOOR.position.y), Rect2(-FAR, FLOOR.end.y, FAR * 2.0, FAR)]
+	for part: Node3D in _solids:
+		if is_instance_valid(part) and part.is_visible_in_tree():
+			things.append(_solids[part])
+	# For each thing reached: whether the line to it has crossed an odd number of times.
+	var odd: Dictionary[int, bool] = {}
+	for start: int in things.size():
+		if odd.has(start):
+			continue
+		odd[start] = false
+		var line: Array[int] = [start]
+		for i: int in line:
+			var a: Rect2 = things[i]
+			for j: int in things.size():
+				var b: Rect2 = things[j]
+				var low: Vector2 = a.position.max(b.position)
+				var high: Vector2 = a.end.min(b.end)
+				# Touching is not closed: clear_at lets the walker through.
+				if j == i or (low - high).max(Vector2.ZERO).length() > Walker.RADIUS_M * 2.0 - 0.001:
+					continue
+				var between: Vector2 = (low + high) / 2.0
+				var now: bool = odd[i]
+				for spot: Vector2 in [here, there]:
+					now = now != (_crosses(spot, a.get_center(), between) != _crosses(spot, between, b.get_center()))
+				if not odd.has(j):
+					odd[j] = now
+					line.append(j)
+				elif odd[j] != now:
+					return true
+	return false
+
+
+## Whether the line from `a` to `b` crosses the ray that goes up from `spot`.
+static func _crosses(spot: Vector2, a: Vector2, b: Vector2) -> bool:
+	return (a.x > spot.x) != (b.x > spot.x) and lerpf(a.y, b.y, (spot.x - a.x) / (b.x - a.x)) > spot.y
 
 
 ## Takes out of `free` every cell that can be walked to from `start`.
@@ -317,15 +367,15 @@ func _keep_walker_in(goal: Vector3, pitch: float) -> void:
 	camera.rotation.x = lerp_angle(tilt, pitch, enough)
 
 
-## Whether a lens at `from` sees the walker from the feet to the head.
+## Whether a lens at `from` sees the walker from the boots to the head.
 func _in_picture(from: Vector3, tilt: float) -> bool:
 	var lens := Transform3D(Basis(Vector3.RIGHT, tilt), from)
 	var tall: float = tan(deg_to_rad(camera.fov) / 2.0)
 	var wide: float = tall * get_viewport().get_visible_rect().size.aspect()
 	for side: float in [-HALF_BODY_M, HALF_BODY_M]:
-		for height: float in [0.0, HEAD_M]:
-			var at: Vector3 = (position + Vector3(side, height, 0.0)) * lens
-			if absf(at.y) > -at.z * tall or absf(at.x) > -at.z * wide:
+		for spot: Vector3 in [Vector3(side, 0.0, TOE_M), Vector3(side, HEAD_M, 0.0)]:
+			var at: Vector3 = (position + spot) * lens
+			if at.z >= 0.0 or at.y > -at.z * tall or at.y < at.z * tall * LENS_LOW or absf(at.x) > -at.z * wide:
 				return false
 	return true
 

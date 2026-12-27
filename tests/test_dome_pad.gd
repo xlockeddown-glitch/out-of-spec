@@ -134,13 +134,17 @@ func test_accept_activates_through_same_path_as_mouse_click() -> String:
 	await _send(_button(JOY_BUTTON_A))
 	var after_pad: int = clicks[0]
 
-	# 2. Direct mouse click event on the same Clickable, a moment later: one in the same step
-	# as the key is dropped (test_dome_walk).
-	for step: int in 3:
-		await (Engine.get_main_loop() as SceneTree).physics_frame
+	# 2. Direct mouse click event on the same Clickable. In the same step as the key it is dropped;
+	# from the second step after the key it counts.
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_LEFT
 	mb.pressed = true
+	Clickable.hold_clicks()
+	var from: int = Engine.get_physics_frames()
+	target._input_event(null, mb, Vector3.ZERO, Vector3.UP, 0)
+	var while_held: int = clicks[0]
+	while Engine.get_physics_frames() < from + 2:
+		await (Engine.get_main_loop() as SceneTree).physics_frame
 	target._input_event(null, mb, Vector3.ZERO, Vector3.UP, 0)
 	var after_mouse: int = clicks[0]
 
@@ -155,6 +159,8 @@ func test_accept_activates_through_same_path_as_mouse_click() -> String:
 		out = "A room press made a free pointer"
 	elif after_pad != 1:
 		out = "pad accept fired %d times (expected 1)" % after_pad
+	elif while_held != 1:
+		out = "a click in the same step as the key counted (%d)" % while_held
 	elif after_mouse != 2:
 		out = "mouse click fired %d times total (expected 2)" % after_mouse
 	elif after_disabled != 2:
