@@ -20,6 +20,8 @@ import build_new_sheets
 import build_rig
 import build_river_pump
 import cute803_silk_skein
+import cute804_tanks
+import cute_structures
 import cute_dome_bench
 import cute_riverworks
 import cute_marmalade as shop
@@ -367,6 +369,10 @@ def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
     path = tmp_path / (model.name + ".glb")
     model.write_glb(path)
     assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    _check_closed(model, closed_chunks=True)
+
+
+def _check_closed(model: MeshModel, *, closed_chunks: bool) -> None:
     for paints in model.parts.values():
         # Weld seam twins, including a change of color across one continuous surface.
         triangles = []
@@ -375,7 +381,8 @@ def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
                 a, b, c = points[faces].transpose(1, 0, 2)
                 cross = np.cross(b-a, c-a)
                 assert (np.sum(cross*normals[faces].sum(1), axis=1) > 0).all()
-                assert np.sum(cross*a) > 0
+                if closed_chunks:
+                    assert np.sum(cross*a) > 0
                 triangles.append(points[faces])
         verts = np.concatenate(triangles)
         ids = np.unique(verts.reshape(-1, 3).round(6), axis=0, return_inverse=True)[1].reshape(-1, 3)
@@ -383,6 +390,17 @@ def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
         assert sorted(map(tuple, edges)) == sorted(map(tuple, edges[:, ::-1]))
         a, b, c = verts.transpose(1, 0, 2)
         assert np.sum(np.cross(b-a, c-a)*a) > 0  # Positive enclosed volume.
+
+
+def test_tank_rebuild(tmp_path: Path) -> None:
+    model, _ = cute_structures.build_structure("terrarium")
+    path = tmp_path / "terrarium.glb"
+    cute_structures.write_structure(model, path, .12)
+    assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
+    drawing = MeshModel("terrarium")
+    cute804_tanks.furniture(drawing, bm.AMBER)
+    # The end cuts and shell meet along a change of paint.
+    _check_closed(drawing, closed_chunks=False)
 
 
 def test_same_model_forgives_dust_only() -> None:

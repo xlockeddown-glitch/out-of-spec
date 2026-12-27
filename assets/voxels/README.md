@@ -16,7 +16,7 @@ Players get the cute model set (`assets/voxels_cute/`): `ModelSlot` and `CuteLoo
 | `bram_bay.glb` | `assets/voxels_cute` (old file gone) | Bram and his scrapyard bay (`BramBay/Visual`) | Open side faces +Z. The trade zone is the 5 m × 5 m `BramBay/Shape`. |
 | `tractor_wide.glb` | `assets/voxels_cute` (old file gone) | Tractor after Bram's wide treads | Same origin as `tractor.glb`; swapped in when the treads are bought. |
 | `ore_fissure.glb` | `assets/voxels_cute` (old file gone) | Crystal ore fissure greybox (`OreFissure`) | 1.6 m across; hidden while mined. |
-| `terrarium.glb` | `assets/voxels_cute` (old file gone) | Tank, substrate, hygrometer pod, lamp hood (`Terrarium/TankModel`) | Leave the hygrometer LED out; the game drives it. |
+| `terrarium.glb` | `assets/voxels_cute` (old file gone) | Rounded soil, hollow log, water bowl, stones and moss under the dome (`Terrarium/TankModel`) | 0.1 m units, 8,976 triangles. Run `python tools/voxgen/build_cute_structures.py terrarium` and `python tools/voxgen/cute804_tanks.py` for the floor sheet. |
 | `substrate_frontier_moss.glb` | `assets/voxels` | Damp frontier moss & slate, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.2 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `substrate_rust_sand.glb` | `assets/voxels` | Dry rust sand & shale, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.1 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `curlyhair.glb` | `assets/voxels_cute` | Earlier spider model, replaced in the terrarium by `live_tarantula.glb` (not placed in the game; still in the dev model gallery) | Origin at ground level (the old file had a center origin). |

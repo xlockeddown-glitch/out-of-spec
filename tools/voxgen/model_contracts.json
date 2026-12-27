@@ -3056,6 +3056,7 @@
   },
   "terrarium": {
     "root": "terrarium",
+    "triangle_budget": 8999,
     "parts": [
       "decor",
       "emit_heat_lamp",
