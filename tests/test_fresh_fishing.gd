@@ -2,6 +2,7 @@ extends RefCounted
 
 const State: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Helper: GDScript = preload("res://tests/test_fishing.gd")
+const Click: GDScript = preload("res://tests/helpers/click.gd")
 const ME: String = "player_1"
 const TANK: String = "farm_tank"
 const GAMES: Array[String] = ["steady", "double", "turner", "long", "easy", "special"]
@@ -564,4 +565,43 @@ func test_held_keys_and_echoes_do_not_press_or_steer() -> String:
 			if not ui._pressed:
 				why = "A fresh press did nothing in " + kind
 		ui.free()
+		return why)
+
+
+## CLOSE works by mouse while the marker runs and while the line is reeled in, also with a key held down.
+func test_close_by_mouse_while_reeling_with_a_key_held() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var why: String = ""
+		for reeling: bool in [false, true]:
+			for held: bool in [false, true]:
+				GameState._fish_last_bite.clear()
+				var ui: FishingUI = FishingUI.open_fishing(root, TANK)
+				ui.set_process(false)
+				ui._begin(_bite("special"), MinigameSettings.Mode.STANDARD)
+				ui._skip_input = false
+				for frame: int in 3:
+					await root.get_tree().process_frame
+				ui._bar.reeling = reeling
+				var case: String = "reeling %s, key held %s" % [reeling, held]
+				var track: Vector2 = ui._track.get_global_rect().get_center()
+				Click.half(track, true)
+				if not (ui._pressed or ui._way != 0):
+					why = "The track missed a press, " + case
+				ui._released = false
+				Click.half(track, false)
+				if reeling and not ui._bar.steering() and not ui._released:
+					why = "The track missed a release, " + case
+				var key: InputEventKey = preload("res://tests/test_claim_world.gd").new()._press(KEY_E)
+				if held:
+					root.push_input(key)
+				Click.on(ui._close)
+				if ui._playing:
+					why = "CLOSE did nothing, " + case
+					ui.close()
+				key.pressed = false
+				root.push_input(key)
+				if is_instance_valid(ui) and not ui.is_queued_for_deletion():
+					ui.free()
+				await root.get_tree().process_frame
 		return why)

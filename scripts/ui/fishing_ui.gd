@@ -34,6 +34,7 @@ var _playing: bool = false
 var _watch_spot: bool = false
 var _pressed: bool = false
 var _released: bool = false
+var _mouse: bool = false  # the last mouse press began on the track, whatever a key or pad button is doing
 var _way: int = 0
 var _held: Dictionary = {}
 var _earliest: int = 0
@@ -433,8 +434,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _play_input(event: InputEvent) -> void:
 	var on_track: bool = _track.has_focus() or get_viewport().gui_get_focus_owner() == null
 	var mouse: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
-	if mouse and not _track.get_global_rect().has_point(event.position) and (event.is_pressed() or not _bar.reeling):
-		return
+	if mouse:
+		# CLOSE needs both halves of its own click: only a press on the track makes its release ours.
+		if event.is_pressed():
+			_mouse = _track.get_global_rect().has_point(event.position)
+		if not _mouse:
+			return
+		_mouse = event.is_pressed()
 	var side: int = 0
 	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
 		var key := Vector2i(event.device, event.axis)
@@ -799,6 +805,7 @@ func close() -> void:
 	if is_instance_valid(_over):
 		_over.close()
 	_held.clear()
+	_mouse = false
 	_pressed = false
 	_released = false
 	_way = 0

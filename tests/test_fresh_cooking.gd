@@ -3,6 +3,7 @@ extends RefCounted
 const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Pantry: GDScript = preload("res://tests/test_cooking.gd")
 const Cook: GDScript = preload("res://tests/helpers/cook.gd")
+const Click: GDScript = preload("res://tests/helpers/click.gd")
 const ME: String = "player_1"
 const DISH: String = "reed_porridge"
 
@@ -338,6 +339,8 @@ func _screen() -> String:
 	root.add_child(station)
 	station.follow(page)
 	var why: String = await _check_screen(root, page, phone)
+	if why == "":
+		why = await _close_by_mouse(root, page)
 	page.free()
 	station.free()
 	phone.free()
@@ -357,6 +360,39 @@ const LONG: String = "You cook Red Planet Ketchup. You already had today's extra
 
 
 ## Everything a round shows, measured on the screen. "" or what is cut off.
+## CLOSE takes a real click during a turn at the stove, also with a key held down.
+func _close_by_mouse(root: Window, page: CookingUI) -> String:
+	MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+	FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+		return {"ok": true, "ticket": 2, "style": CookingBar.BEATS.keys()[0]} if action == &"cook_start" else ""
+	for held: bool in [false, true]:
+		page.hide()
+		page.open()
+		page._cook(DISH, true)
+		for frame: int in 3:
+			await root.get_tree().process_frame
+		if page._bar == null or not page._track.has_focus():
+			return "No turn to close, key held %s." % held
+		var track: Vector2 = page._track.get_global_rect().get_center()
+		Click.half(track, true)
+		if not page._held:
+			return "The stove missed a press, key held %s." % held
+		Click.half(track, false)
+		if page._held:
+			return "The stove missed a release, key held %s." % held
+		var key: InputEventKey = preload("res://tests/test_claim_world.gd").new()._press(KEY_E)
+		if held:
+			root.push_input(key)
+			if not page._held:
+				return "The key did nothing at the stove."
+		Click.on(page._close_button)
+		if page.visible:
+			return "CLOSE did nothing, key held %s." % held
+		key.pressed = false
+		root.push_input(key)
+	return ""
+
+
 func _cut(root: Window, page: CookingUI) -> String:
 	for frame: int in 5:
 		await root.get_tree().process_frame

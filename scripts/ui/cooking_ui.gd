@@ -51,6 +51,7 @@ var _recipe: String
 var _mode: int
 var _bar: CookingBar
 var _held: bool = false
+var _mouse: bool = false  # the last mouse press began on the track, whatever a key or pad button is doing
 var _choice: int = 0
 var _lesson: String
 var _prompt: String
@@ -529,6 +530,7 @@ func _abort() -> void:
 	stove.emit("")
 	_bar = null
 	_held = false
+	_mouse = false
 	_choice = 0
 	_finish_time = -1
 	_busy = false
@@ -579,10 +581,14 @@ func _input(event: InputEvent) -> void:
 	if not _game.visible or Pads.is_key_down(KEY_ALT):
 		return
 	if event is InputEventMouseButton:
-		if event.button_index != MOUSE_BUTTON_LEFT or (not event.pressed and not _held):
+		if event.button_index != MOUSE_BUTTON_LEFT:
 			return
-		if event.pressed and not _track.get_global_rect().has_point(event.position):
+		# CLOSE needs both halves of its own click: only a press on the track makes its release ours.
+		if event.pressed:
+			_mouse = _track.get_global_rect().has_point(event.position)
+		if not _mouse:
 			return
+		_mouse = event.pressed
 		if event.pressed:
 			_track.grab_focus()
 			_choice = clampi(floori(3 * (event.position.x - _track.global_position.x) / maxf(1, _track.size.x)), 0, 2)
