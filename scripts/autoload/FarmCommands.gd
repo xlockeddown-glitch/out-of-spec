@@ -100,6 +100,8 @@ const FAR_REFUSAL: String = "Too far from the rover."
 ## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
 ## off with the connection.
 const WAITING_TEXT: String = "Still waiting for the host."
+## A walker too far from the board.
+const JOB_BOARD_WALK: String = "On foot. Walk to the job board first."
 const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host yet. The sale may have gone through: look at your stock and your CR before you sell again." # [PLACEHOLDER]
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
@@ -303,6 +305,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
 		reason = _bad_request(action, reason)
+	if reason == "" and action == &"accept_job" and arguments.size() == 2 and arguments[1] == "":
+		return "That job is gone."
 	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, HygrometerCase.line("not_here"))
 	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -359,13 +363,27 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		var slack: float = CoopWalkers.AREA_SLACK_M if action == &"walk_mine_node" else 0.0
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M + slack:
 			return "Too far."
-	var starts_at_rover: bool = reason == "" and action == &"start_minigame" and arguments[0] == CoopWatch.ROVER
+	var starts_at_rover: bool = reason == "" and action == &"start_minigame" and (arguments[0] == CoopWatch.ROVER or (
+		arguments[0] == CoopWatch.BRAM_BAY and _farm().fuel_at_bram_bay(player_id) and _farm().bram_rover_parked(player_id)))
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT and not starts_at_rover \
 			and not (action in [&"walk_tubes", &"borrow_tractor"] and _walkers().is_out_on_farm(player_id)) \
 			and not (action in CoopWalkers.TUBE_ACTIONS and _walkers().is_in_zone(player_id) and _farm().rover_zone == ZoneDepth.ZONE and _farm().place_of(player_id) == ZoneDepth.ZONE):
 		reason = on_foot_line(action, arguments, player_id)
 	if reason == "" and action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge"] and not _farm().fuel_actor_near(player_id, str(arguments[0])):
 		reason = "Stand on foot beside the rover."
+	# A driver's phone still takes jobs anywhere. A walker reads the board in person.
+	if reason == "" and action == &"accept_job" and (_walkers().is_out(player_id) or _walkers().is_in_area(player_id)) and not _farm().at_job_board(player_id):
+		reason = JOB_BOARD_WALK
+	if reason == "" and action in [&"buy_standard", &"buy_wide_treads", &"buy_ice_studs", &"service_wheels"]:
+		if not _farm().fuel_at_bram_bay(player_id):
+			if _walkers().is_out(player_id):
+				reason = on_foot_line(action, arguments, player_id)
+			elif action == &"service_wheels" and _farm().rover_is_away(_farm().rover_for(player_id)):
+				reason = "The rover is %s. Bram's bay is up on the farm." % _farm().rover_place_phrase()
+			else:
+				reason = "Walk to Bram or park your rover in his bay."
+		elif action != &"buy_standard" and not _farm().bram_rover_parked(player_id):
+			reason = GameState.BRAM_PARK
 	if reason == "" and action == &"buy_fuel_can" and not _farm().fuel_at_bram_bay(player_id):
 		reason = "Walk to Bram's bay or park the rover in it before buying a can."
 	if reason == "" and action in [&"pour_into_farm_tank", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter"] and not _farm().farm_fuel_actor_near_pump(player_id):
@@ -663,7 +681,7 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			# Only what Bram's panel offers has a price to quote; anything else would read "0 CR".
 			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
-			return "On foot. Bram's standard%s is bought with the rover in his bay. %s" % [" (%s)" % price if price != "" else "", need]
+			return "On foot. Bram's standard%s is sold at his stall. Walk to Bram's bay.%s" % [" (%s)" % price if price != "" else "", " " + errand if errand != "" else ""]
 		&"swap_scene":
 			return "On foot. The dome's airlock takes the %s, not a walker. %s" % ["tractor" if errand != "" else "rover", need]  # [PLACEHOLDER]
 		&"interact":

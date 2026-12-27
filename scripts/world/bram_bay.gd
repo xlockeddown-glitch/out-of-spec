@@ -1,4 +1,51 @@
 class_name BramBay
 extends ParkingPad
-## Bram's scrapyard bay. The farm offers his trade on the phone while the
-## rover is parked inside.
+
+const Parts: GDScript = preload("res://scripts/world/cute_props.gd")
+const BOARD := Vector3(1.5, 0, 4.4)
+const GROUP: StringName = &"bram_bay"
+var board: StaticBody3D
+var papers: Array[MeshInstance3D] = []
+
+
+## With the host away from the farm, use the same stop the rover drives to.
+static func pose() -> Transform3D:
+	var bay := (Engine.get_main_loop() as SceneTree).get_first_node_in_group(GROUP) as BramBay
+	return bay.global_transform if bay != null else Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("bram_bay"))
+
+
+func _ready() -> void:
+	super()
+	add_to_group(GROUP)
+	board = StaticBody3D.new()
+	board.name = "JobBoard"
+	board.position = BOARD
+	board.rotation_degrees.y = 25.0
+	board.collision_layer = 5
+	board.collision_mask = 0
+	add_child(board)
+	var solid := CollisionShape3D.new()
+	solid.name = "Shape"
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.94, 1.8, 0.3)
+	solid.shape = box
+	solid.position.y = 0.9
+	board.add_child(solid)
+	board.add_child(TunnelLook.label("JOB BOARD", Vector3.UP * PlaceLabels.HEIGHT_M, LavaHubProps.CYAN))
+	Parts.board_frame(board)
+	for i: int in 5:
+		var at := Vector3((i - 2) * 0.36, 1.14 - (i % 2) * 0.12, 0.12)
+		var note: MeshInstance3D = Parts.plaque(board, at, Vector3(0.3, 0.46, 0.05), Parts.CREAM)
+		note.rotation.z = 0.08 if i % 2 else -0.08
+		Parts.round_part(note, Vector3(0, 0.17, 0.04), 0.05, 0.1, Parts.GOLD if i % 2 else Parts.CORAL, true)
+		for line: int in 2:
+			Parts.block(note, Vector3(0, 0.02 - line * 0.1, 0.03), Vector3(0.2, 0.04, 0.02), Parts.INK)
+		papers.append(note)
+	GameState.jobs_changed.connect(_pin)
+	GameState.farm_loaded.connect(_pin)
+	_pin()
+
+
+func _pin() -> void:
+	for i: int in papers.size():
+		papers[i].visible = i < GameState.job_board.size()

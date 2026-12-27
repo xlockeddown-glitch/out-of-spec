@@ -375,7 +375,7 @@ func scene_answers() -> void:
 	var times: Array[int] = []
 	var none: int = 0
 	for i: int in 30:
-		var got: Array = await there("ask", ["buy_decor", [piece]] if i % 2 == 0 else ["accept_job", [99]])
+		var got: Array = await there("ask", ["buy_decor", [piece]] if i % 2 == 0 else ["accept_job", [99, "gone"]])
 		times.append(got[1])
 		if options.has("rtt"):
 			say("  %d ms; ENet's trip and spread, host and friend" % got[1], [trip(), await there("trip")])
@@ -584,7 +584,7 @@ func _gap_and_ten(seconds: int, word: String) -> void:
 	link("gone %d" % seconds)
 	var ends: int = Time.get_ticks_msec() + seconds * 1000
 	await wait(1.0)
-	send("ask", ["accept_job", [98]])
+	send("ask", ["accept_job", [98, "gone"]])
 	while Time.get_ticks_msec() < ends:
 		await get_tree().process_frame
 	var got: Variant = await there("ten")
@@ -606,7 +606,7 @@ func ten() -> Dictionary:
 	while at.size() < 10 and Time.get_ticks_msec() - from < 50000:
 		if not await wait_until_in(1.0):
 			continue
-		var got: Array = await ask("accept_job", [100 + at.size()])
+		var got: Array = await ask("accept_job", [100 + at.size(), "gone"])
 		if "nswer" in str(got[0]) or "Still waiting" in str(got[0]) or "Not connected" in str(got[0]):
 			await wait(0.1)  # not from the host: pressed again
 		else:
@@ -664,7 +664,7 @@ func scene_gone(seconds: int) -> void:
 	var note: Callable = func(player: String) -> void: gone.append([player, Time.get_ticks_msec() - from])
 	CoopSession.player_left.connect(note)
 	await answer(walking)
-	var asked: int = send("ask", ["accept_job", [99]])  # nothing happens, but an answer comes
+	var asked: int = send("ask", ["accept_job", [99, "gone"]])  # nothing happens, but an answer comes
 	await wait(float(seconds) - 3.0)
 	say("host at the end of the gap", ["players", CoopSession.players, "on foot", CoopWalkers.is_out(friend)])
 	say("a press during it", await answer(asked))

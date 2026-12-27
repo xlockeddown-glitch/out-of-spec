@@ -87,7 +87,7 @@ func test_a_guest_sees_a_stickered_offer_and_not_its_as_found() -> String:
 			if offer.has("sticker"):
 				if offer.has("as_found") or offer.has("as_found_result"):
 					return "The offer gives it away."
-				if _ask(guest, &"accept_job", [i]) != "":
+				if _ask(guest, &"accept_job", [i, str(offer.id)]) != "":
 					return "The guest may take it."
 				if copy.active_jobs.any(func(job: Dictionary) -> bool: return job.has("as_found")):
 					return "The job gives it away."

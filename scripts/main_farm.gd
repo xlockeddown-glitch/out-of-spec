@@ -169,6 +169,8 @@ var _robots_ui: RobotsUI
 var _shuttle_ui: ShuttleUI
 var _landing: LandingDressing
 ## Whether Bram's buttons were last drawn for the pad.
+var _job_board: JobBoardUI
+var _stall: BramStallUI
 var _bram_pad: bool = false
 ## Wring the Blocks, made the first time J opens it.
 var _wring_game: WringTheBlocks
@@ -687,6 +689,11 @@ func _ready() -> void:
 	robot_stand.name = "RobotStand"
 	robot_stand.position = RobotStand.AT
 	_bram_bay.get_parent().add_child(robot_stand)
+	_job_board = JobBoardUI.new()
+	_hud.get_parent().add_child(_job_board)
+	_stall = BramStallUI.new()
+	_stall.service = _service_at_stall
+	_hud.get_parent().add_child(_stall)
 	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()
 	_tractor_markers.name = "TractorRouteMarkers"
@@ -982,6 +989,22 @@ func _tray_target() -> Dictionary:
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
+	var other: Dictionary = _farm_target()
+	if _stall == null or CoopWalkers.is_riding(GameState.local_player_id):
+		return other
+	var nearest: Dictionary = {}
+	if CoopWalkers.on_foot() and _stall.can_open():
+		nearest = {"at": _bram_bay.global_position, "verb": VERB_TRADE, "action": &"interact", "sheet": _stall}
+	if _job_board.can_open():
+		var board: Vector3 = _bram_bay.board.global_position
+		if nearest.is_empty() or _nearer_to_me(board, nearest.at):
+			nearest = {"at": board, "verb": "Read the job board", "action": &"interact", "sheet": _job_board}
+	if nearest.is_empty() or (other.get("action") == &"interact" and _away_m(other) <= _away_m(nearest)):
+		return other
+	return nearest
+
+
+func _farm_target() -> Dictionary:
 	if _larder_crate_in_reach():
 		return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
 	if _terminal_in_reach():
@@ -1123,8 +1146,8 @@ func verb_target() -> Dictionary:
 		pad = _olympus_pad if _tunnel_open() else null
 	elif _polar_pad != null and _polar_pad.rover_inside:
 		pad = _polar_pad if _tunnel_open() else null
-	elif _bram_bay.rover_inside:
-		pad = _bram_bay if not GameState.has_wide_treads else null
+	elif _in_bay() and GameState.fuel_at_bram_bay(GameState.local_player_id):
+		return {"at": BramBay.pose().origin, "verb": VERB_TRADE, "action": &"interact", "sheet": _stall}
 	if pad == null:
 		# A pad the rover is on takes the key even when it refuses: no talking there.
 		if _rover_on_a_pad():
@@ -3462,7 +3485,7 @@ func _fly_kite() -> void:
 	add_child(page)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing():
+	if PlaytestNotes.is_typing() or (_stall != null and _stall.visible) or (_job_board != null and _job_board.visible):
 		return
 	# Debug builds only: F8 paints the ground by biome (biomes.md section 6, step 4).
 	# Caught here, outside the world viewport, and handed to the ground.
@@ -3476,6 +3499,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				edges.visible = not _rover.ground.is_showing_biomes()
 		return
 	var away: bool = _rover.away_text() != ""
+	if event.is_action_pressed(&"interact") and not QuestsUI.other_panel_open(get_tree()):
+		var sheet: OfferSheet = verb_target().get("sheet")
+		if sheet != null:
+			get_viewport().set_input_as_handled()
+			if sheet.open() and _armed_standard != "":
+				_armed_standard = ""
+				_bram_line = "Take your time, Doc."
+				_refresh_bram()
+			return
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_tractor_interact()
@@ -3756,10 +3788,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _polar_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_zone(POLAR_ZONE)
-	elif event.is_action_pressed(&"interact") and _bram_bay.rover_inside:
-		get_viewport().set_input_as_handled()
-		if not _reveal_row(&"trade"):
-			_try_trade()
 	elif event.is_action_pressed(&"interact") and not away and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: in your own rover off every pad, Bram or Dr. Lin close by.
 		get_viewport().set_input_as_handled()
@@ -3767,7 +3795,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"sell_lin") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		_sell_to_lin()
-	elif event.is_action_pressed(&"wheel_service") and _bram_bay.rover_inside:
+	elif event.is_action_pressed(&"wheel_service") and (_in_bay() or _bram_bay.rover_inside):
 		get_viewport().set_input_as_handled()
 		if not _reveal_row(&"wheels"):
 			_try_wheel_service()
@@ -3920,7 +3948,7 @@ func _refresh_jobs_hud() -> void:
 	var offers: Array[Dictionary] = []
 	for job: Dictionary in GameState.job_board:
 		var problem: String = GameState.job_accept_problem(job)
-		offers.append({ "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
+		offers.append({ "id": job.id, "text": GameState.job_offer_text(job) + (" (%s)" % problem if problem != "" else ""),
 			"disabled": problem != "", "tooltip": problem })
 	_hud.show_jobs(active, offers, GameState.job_board_note(), GameState.job_board_slot_note())
 
@@ -3936,7 +3964,7 @@ func _reveal_row(kind: StringName, index: int = 0) -> bool:
 func _try_accept_job(index: int) -> void:
 	if _refuse_on_foot():
 		return
-	var problem: String = await FarmCommands.request(&"accept_job", [index])
+	var problem: String = await FarmCommands.request(&"accept_job", [index, _hud.job_offer_id(index)])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
 
@@ -4051,9 +4079,10 @@ func _on_rover_entered_bay() -> void:
 	if GameState.has_wide_treads:
 		_bram_line = GameState.bram_line("greetings")
 	elif GameState.crystal_ore >= cost:
-		_bram_line = "That's %d crystal ore. Treads coming right up, hit trade." % cost
+		_bram_line = "You've got the ore, Doc. I've got the treads."
 	else:
-		_bram_line = "Bring me %d crystal ore and I'll bolt wider treads onto your tractor. Carrying %d." % [cost, GameState.crystal_ore]
+		_bram_line = "Wide treads take %d crystal ore, Doc. You've got %d." % [cost, GameState.crystal_ore]
+	_bram_line += " Press %s for the stall." % Controls.prompt(&"interact")
 	var lin_greeted: bool = not GameState.harvest_bin.is_empty()
 	if GameState.owned_standards.has("torque_standard") or not GameState.robots.is_empty():
 		_hud.push_log("BRAM: robots are built here. Press " + Controls.prompt(&"open_robots") + ".")
@@ -4098,7 +4127,7 @@ func _refresh_bram() -> void:
 			var gate: String = "" if owned else GameState.tier_lab_note(id)
 			if gate == "" and not owned and GameState.tier_problem(id) != "":
 				gate = "not open yet"
-			var text: String = "%s %s: %s%s" % [verb, sensor.short_name.to_upper(), GameState.standard_price_text(id).to_upper(), _buy_tag(i)]
+			var text: String = "%s %s: %s%s" % [verb, sensor.short_name.to_upper(), GameState.standard_price_text(id, GameState.local_player_id).to_upper(), _buy_tag(i)]
 			if owned:
 				text = "%s: ON THE COLONY" % sensor.short_name.to_upper()
 			elif gate != "":
@@ -4106,7 +4135,7 @@ func _refresh_bram() -> void:
 			offers.append({
 				"id": id,
 				"text": text,
-				"disabled": owned or gate != "" or GameState.credits < GameState.standard_price_credits(id) or GameState.crystal_ore < sensor.price_ore,
+				"disabled": owned or gate != "" or GameState.credits < GameState.standard_price_credits(id, GameState.local_player_id) or GameState.crystal_ore < sensor.price_ore,
 			})
 	offers.append(_studs_offer())
 	_hud.show_standards(offers, "" if GameState.tier1_unlocked else "Tier 1 standards: pass one audit clean and Bram will sell them.")
@@ -4156,12 +4185,12 @@ func _try_buy_standard(standard_id: String) -> void:
 	if standard_id == STUDS_OFFER_ID:
 		_try_buy_studs()
 		return
-	var problem: String = GameState.standard_purchase_problem(standard_id)
+	var problem: String = GameState.standard_purchase_problem(standard_id, GameState.local_player_id)
 	if problem.is_empty() and _armed_standard != standard_id:
 		# First press: show the price and wait for a second press.
 		_armed_standard = standard_id
 		_bram_line = "The %s is %s. Press again to buy it." % [
-			GameState.get_sensor(standard_id).short_name, GameState.standard_price_text(standard_id)]
+			GameState.get_sensor(standard_id).short_name, GameState.standard_price_text(standard_id, GameState.local_player_id)]
 		_refresh_bram()
 		return
 	_armed_standard = ""
@@ -4206,19 +4235,27 @@ func _play_setup(game: SetTheZero) -> Array:
 	return [score, _round_helper]
 
 
-func _play_torque(game: TorqueToSpec, motion_seed: int, subject: String) -> int:
+## `in_place` says whether the game may go on: the wheel service asks for the rover in the bay as the
+## host counts it, the robots' joint setup for the rover in the bay's box.
+func _play_torque(game: TorqueToSpec, motion_seed: int, subject: String, in_place: Callable) -> int:
 	var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
 	return await _play_farm_minigame(
 		game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
 		func(seed_value: int) -> void: game.play(share, MinigameSettings.mode(), seed_value, subject),
-		func() -> bool: return _bram_bay.rover_inside)
+		in_place)
 
 
 func _play_joint_setup(game: TorqueToSpec) -> Array:
-	var score: int = await _play_torque(game, Time.get_ticks_usec(), "The robot's joint bolts")
+	var score: int = await _play_torque(game, Time.get_ticks_usec(), "The robot's joint bolts", func() -> bool: return _bram_bay.rover_inside)
 	if not is_inside_tree() or not _bram_bay.rover_inside:
 		return []
 	return [score, _round_helper]
+
+
+## Whether the local rover stands in Bram's bay, as the host counts it: the one
+## meaning the prompt, the stall and the wheel service share.
+func _in_bay() -> bool:
+	return GameState.bram_rover_parked(GameState.local_player_id)
 
 
 ## Bram re-torques the wheel nuts: one press, and only when they are due. While
@@ -4227,47 +4264,17 @@ func _play_joint_setup(game: TorqueToSpec) -> Array:
 func _try_wheel_service() -> void:
 	if _refuse_on_foot():
 		return
-	if not _bram_bay.rover_inside:
+	if not _in_bay():
+		if _bram_bay.rover_inside:
+			_hud.push_log(GameState.BRAM_PARK, true)
 		return
 	if _torque_game != null and _torque_game.is_playing():
 		return
 	_armed_standard = ""
-	var arguments: Array = []
-	var torque: String = ""
-	var due: bool = QuestEngine.has_minigame_step(GameState, MinigameScore.TORQUE_TO_SPEC, "", GameState.local_player_id)
-	if due and GameState.wheels_due() and not GameState.rover_is_away(_rover.rover_id) and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
-		# The game takes the rover's controls: a rover that is rolling through
-		# the bay is stopped first, as for Thread the Spool.
-		if _rover.away_text() == "" and not _rover.is_stopped():
-			_bram_line = "Stop the rover first."
-			_hud.push_log("BRAM: Stop the rover first.")
-			_refresh_bram()
-			return
-		if _torque_game == null:
-			_torque_game = TORQUE_SCENE.instantiate()
-			_hud.get_parent().add_child(_torque_game)
-		# The clock is in the seed: the next service's nuts do not click the same.
-		var motion_seed: int = hash([roundi(GameState.wheel_meters), Time.get_ticks_usec()])
-		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts")
-		if not is_inside_tree():
-			return
-		# The rover's controls were held, but the game may have run a long while
-		# and the rover may have left by another way: Bram services only a rover
-		# that is still in his bay, so nothing is sent.
-		if not _bram_bay.rover_inside:
-			_hud.push_log("BRAM: The rover left the bay. Nothing was serviced.", true)
-			_refresh_bram()
-			return
-		if score >= 0:
-			# With no game played nothing more is sent: the service is as it always was.
-			arguments = [score, _round_helper]
-			torque = " " + MinigameScore.service_text(score)
-	var problem: String = await FarmCommands.request(&"service_wheels", arguments)
+	var problem: String = await _service_at_stall()
 	if not is_inside_tree():
 		return
-	if problem.is_empty() and torque != "":
-		_hud.push_log("WHEEL NUTS:%s" % torque)
-	if not _bram_bay.rover_inside:
+	if not _in_bay():
 		return
 	if problem.is_empty():
 		_bram_line = "Five nuts, star order, each to the click. You're good for another %s m." % SP811.integer(roundi(GameState.wheel_service_due_m()))
@@ -4275,6 +4282,47 @@ func _try_wheel_service() -> void:
 		_bram_line = problem
 		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
+
+
+func _service_at_stall() -> String:
+	var arguments: Array = []
+	var torque: String = ""
+	var due: bool = QuestEngine.has_minigame_step(GameState, MinigameScore.TORQUE_TO_SPEC, "", GameState.local_player_id)
+	if due and GameState.wheels_due() and _in_bay() and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+		# The game takes the rover's controls: a rover that is rolling through
+		# the bay is stopped first, as for Thread the Spool.
+		if _rover.away_text() == "" and not _rover.is_stopped():
+			return "Stop the rover first."
+		if _torque_game == null:
+			_torque_game = TORQUE_SCENE.instantiate()
+			_hud.get_parent().add_child(_torque_game)
+		# The clock is in the seed: the next service's nuts do not click the same.
+		var motion_seed: int = hash([roundi(GameState.wheel_meters), Time.get_ticks_usec()])
+		var at_stall: bool = _stall != null and _stall.visible
+		if at_stall:
+			_stall.sheet.hide()
+		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts", _in_bay)
+		if not is_inside_tree():
+			return ""
+		if at_stall:
+			_stall.sheet.show()
+			if not _stall.visible:
+				# The stall closed under the game, and the game gave back the block it saw.
+				_stall.unblock()
+				return "Left the stall. Nothing was serviced."
+			_stall.message.grab_focus()
+		if not GameState.bram_rover_parked(GameState.local_player_id):
+			return "The rover left the bay. Nothing was serviced."
+		if score >= 0:
+			# With no game played nothing more is sent: the service is as it always was.
+			arguments = [score, _round_helper]
+			torque = " " + MinigameScore.service_text(score)
+	var problem: String = await FarmCommands.request(&"service_wheels", arguments)
+	if not is_inside_tree():
+		return problem
+	if problem.is_empty() and torque != "":
+		_hud.push_log("WHEEL NUTS:%s" % torque)
+	return problem
 
 
 func _on_wheels_changed() -> void:

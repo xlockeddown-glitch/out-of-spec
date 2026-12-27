@@ -621,7 +621,7 @@ func test_a_stale_tunnel_command_does_not_wake_a_carried_out_player() -> String:
 	var host: Node = _host()
 	host.commands.execute("player_3", &"enter_vent", ["vent", 0])
 	var stale: Array[String] = CoopBeds.in_bed.duplicate()
-	host.commands.execute("player_3", &"accept_job", [99])
+	host.commands.execute("player_3", &"accept_job", [99, "gone"])
 	var farm_job: Array[String] = CoopBeds.in_bed.duplicate()
 	CoopBeds.in_bed.clear()
 	return _finish("" if stale == ["player_3"] and farm_job.is_empty() else "Got %s then %s" % [stale, farm_job])

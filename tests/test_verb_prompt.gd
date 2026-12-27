@@ -202,6 +202,8 @@ func _verb_with(pads: Array) -> String:
 	var farm: Node = data[0]
 	for name: String in pads:
 		(farm.get(name) as ParkingPad).rover_inside = true
+	if "_bram_bay" in pads:
+		GameState.park_rover(GameState.ROVER, BramBay.pose())
 	var got: Dictionary = farm.verb_target()
 	var text: String = "" if got.is_empty() else String(got["verb"])
 	_restore(data)
@@ -224,17 +226,18 @@ func test_pads_answer_in_the_order_interact_does() -> String:
 	return "" if bad.is_empty() else "; ".join(bad)
 
 
-func test_bram_says_nothing_once_the_treads_are_bought() -> String:
+func test_bram_keeps_the_stall_open_after_the_treads_are_bought() -> String:
 	var data: Array = _farm()
 	var farm: Node = data[0]
 	(farm.get(&"_bram_bay") as ParkingPad).rover_inside = true
+	GameState.park_rover(GameState.ROVER, BramBay.pose())
 	var before: Dictionary = farm.verb_target()
 	GameState.has_wide_treads = true
 	var after: Dictionary = farm.verb_target()
 	_restore(data)
 	if before.is_empty():
 		return "Bram should offer a trade before the treads are bought"
-	return "" if after.is_empty() else "Bram should be silent after the treads"
+	return "" if after == before and after.has("sheet") else "The other goods still need the same stall verb."
 
 
 func test_cal_pad_needs_a_standard_to_offer() -> String:

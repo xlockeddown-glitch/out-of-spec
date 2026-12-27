@@ -145,7 +145,7 @@ func test_a_gap_is_over_once_all_is_answered() -> String:
 	if guest._host_link.has("back_at"):
 		return _finish("A short gap is none")
 	guest._host_link["quiet"] = 5000
-	var got: Array = _request(guest, &"accept_job", [99])
+	var got: Array = _request(guest, &"accept_job", [99, "gone"])
 	if not _until(func() -> bool: return not got.is_empty()) or guest.is_press_stuck(Time.get_ticks_msec() + 60000):
 		return _finish("An answered press isn't stuck: %s" % [got])
 	return _finish("" if _until(func() -> bool: return not guest._host_link.has("back_at")) else "And the gap is forgotten: %s" % [guest._host_link])
@@ -164,7 +164,7 @@ func test_a_stuck_press_brings_the_friend_back_in_as_the_same_player() -> String
 	scenes.joined_at(LOCAL)
 	guest.lost.connect(scenes._note_lost)
 	var got: Array = []
-	var ask: Callable = func() -> void: got.append(await guest.commands.request(&"accept_job", [99]))
+	var ask: Callable = func() -> void: got.append(await guest.commands.request(&"accept_job", [99, "gone"]))
 	ask.call()
 	scenes.go_back_in()
 	var problem: String = ""

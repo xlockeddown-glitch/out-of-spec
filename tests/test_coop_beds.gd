@@ -169,7 +169,7 @@ func test_doing_something_gets_a_player_up() -> String:
 	var left: Array[String] = CoopBeds.in_bed.duplicate()
 	host.commands.execute("player_3", &"no_such_thing", [])
 	var after: Array[String] = CoopBeds.in_bed.duplicate()
-	host.commands.execute("player_3", &"accept_job", [99])
+	host.commands.execute("player_3", &"accept_job", [99, "gone"])
 	var last: Array[String] = CoopBeds.in_bed.duplicate()
 	CoopBeds.in_bed.clear()
 	return _finish("" if left == ["player_3"] and after == ["player_3"] and last.is_empty() else "Got %s, %s, %s" % [left, after, last])

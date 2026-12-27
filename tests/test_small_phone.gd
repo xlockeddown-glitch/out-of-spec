@@ -181,7 +181,7 @@ func _first_job_press_does_not_accept() -> String:
 		# Which offers can be taken depends on the lab and the standards; the test needs them open.
 		var open: Array[Dictionary] = []
 		for i: int in GameState.job_board.size():
-			open.append({"text":"Offer %d" % i, "disabled":false})
+			open.append({"id":GameState.job_board[i].id, "text":"Offer %d" % i, "disabled":false})
 		hud.show_jobs([], open, "")
 		hud.show_bram("Trade", 4, 4, false)
 		for action: StringName in ActionsMenuUI.JOB_ACTIONS:
@@ -193,7 +193,7 @@ func _first_job_press_does_not_accept() -> String:
 			if not check._asked.is_empty() or hud.put_away or not hud._jobs_scroll.is_visible_in_tree():
 				return "First press accepted or hid " + action
 		farm._unhandled_input(check._press(&"accept_job_1"))
-		return "" if check._asked.has([&"accept_job", [0]]) else "Second press did not act.")
+		return "" if check._asked.has([&"accept_job", [0, GameState.job_board[0].id]]) else "Second press did not act.")
 
 
 func _bay_and_spool_keys() -> String:
@@ -234,6 +234,12 @@ func _bay_and_spool_keys() -> String:
 			farm._armed_standard = ""
 			check._asked.clear()
 			farm._unhandled_input(check._press(action))
+			if action == &"interact":
+				if not farm._stall.visible or not hud.put_away or not check._asked.is_empty():
+					problem = "E must open the stall without spending or taking out the phone."
+					break
+				farm._stall.close()
+				farm._reveal_row(&"trade")
 			if hud.put_away or farm._armed_standard != "" or not check._asked.is_empty():
 				problem = "First press must only show " + action
 				break
@@ -249,7 +255,12 @@ func _bay_and_spool_keys() -> String:
 					break
 				continue
 			# The phone is out now, so the same key does what its button does, or says why not.
-			if not _acts(check, farm, action):
+			if action == &"interact":
+				hud._trade_button.pressed.emit()
+				if check._asked != [[&"buy_wide_treads", []]]:
+					problem = "The phone's trade button must still ask for treads."
+					break
+			elif not _acts(check, farm, action):
 				problem = "Second press of %s gave no command and no words." % action
 				break
 		GameState.crystal_ore = ore
@@ -566,6 +577,8 @@ func _keys_need_a_real_row() -> String:
 				if not hud.put_away: problem = "%s: %s took the phone out." % [who, action]
 			farm._unhandled_input(check._press(&"interact"))
 			if not hud.put_away: problem = who + ": E took the phone out."
+			if farm._stall.visible != (who == "on foot"): problem = who + ": wrong stall access."
+			farm._stall.close()
 			CoopWalkers.riding.erase(me)
 			CoopWalkers.out.erase(me)
 		GameState.player_places = places

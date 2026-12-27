@@ -9991,8 +9991,7 @@ func wheel_service_text() -> String:
 ## Bram re-torques the rover's five wheel nuts, in star order. Returns "" or why
 ## not. It costs nothing and changes nothing but the meters counted, the
 ## player's Robotics XP and the lab's XP; a quest step may count it (the
-## `service_wheels` source). Where the rover stands is the screen's to check, as
-## for his treads.
+## `service_wheels` source). FarmCommands checks the player's rover at the bay.
 ## `score` is Torque to Spec's (docs/design/quests_levels_story.md section 7.1;
 ## MinigameScore.SKIPPED with no game). It is read in one place: the service's
 ## own XP and the lab's XP for it are times MinigameScore.xp_factor(score),
@@ -12013,13 +12012,21 @@ func fuel_actor_near(player_id: String, rover_id: String) -> bool:
 	return _flat_near(at, there, CoopWalkers.REACH_M)
 
 
+func at_job_board(player_id: String) -> bool:
+	var w: Node = _walkers()
+	if place_of(player_id) != ZonePresence.FARM or w.is_in_area(player_id) or w.is_riding(player_id):
+		return false
+	var point: Variant = standing_at(player_id)
+	return point is Vector3 and _flat_near(point, BramBay.pose() * BramBay.BOARD, NoticeBoard.FOOT_REACH_M)
+
+
 ## On foot near Bram's bay, or aboard a rover parked in it. A parked rover does not
 ## shop for a player who is in the dome, a zone or a walk area.
 func fuel_at_bram_bay(player_id: String) -> bool:
 	var walkers: Node = _walkers()
 	if walkers.is_in_zone(player_id) or walkers.is_in_area(player_id) or place_of(player_id) != ZonePresence.FARM:
 		return false
-	var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+	var bay: Vector3 = BramBay.pose().origin
 	if walkers.is_out_on_farm(player_id):
 		var at: Variant = _walker_point(player_id)
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
@@ -12029,6 +12036,15 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		return false
 	var parked: Variant = _rover_pose_now(rid)
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
+
+
+const BRAM_PARK: String = "Park your own rover in Bram's bay."
+
+
+func bram_rover_parked(player_id: String) -> bool:
+	var rid: String = rover_for(player_id)
+	var parked: Variant = _rover_pose_now(rid)
+	return not rover_is_away(rid) and parked is Vector3 and _flat_near(parked, BramBay.pose().origin, RoverFuel.BAY_INSIDE_M)
 
 
 func _bram_fuel_line(section: String, fallback: String) -> String:
@@ -12102,13 +12118,25 @@ func buy_fuel_can(player_id: String = "") -> String:
 		return "Walk to Bram's bay, or park the rover in it, then buy a can."
 	if RoverFuel.holding(fuel_can_in_hand(who)):
 		return "Your hands are full. Pour the can in or stow it on a rover first."
-	var rid: String = rover_for(who)
 	if credits >= RoverFuel.CAN_PRICE_CR:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
 		fuel_changed.emit()
 		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "Ten liters, thirty credits. Pour it before you name the boulder."))
 		return ""
+	var problem: String = free_can_problem(who)
+	if problem != "":
+		return problem
+	_fuel_kind_day[who] = GameClock.get_day_index()
+	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
+	fuel_changed.emit()
+	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Four liters, on the house. The tractor sounded worse than you."))
+	return ""
+
+
+func free_can_problem(player_id: String) -> String:
+	var who: String = _player(player_id)
+	var rid: String = rover_for(who)
 	if int(_fuel_kind_day.get(who, -1)) == GameClock.get_day_index():
 		return "Bram already gave you the small can today. Sell a crop, then come back tomorrow."
 	if RoverFuel.holding(fuel_can_on_rover(rid)):
@@ -12119,10 +12147,6 @@ func buy_fuel_can(player_id: String = "") -> String:
 			return "The free can is for a tractor under 1 L, and Bram heard yours slosh. Sell a crop and buy a full can." # [PLACEHOLDER]
 	elif minf(rover_fuel_liters(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
 		return "The free can is for a tractor under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
-	_fuel_kind_day[who] = GameClock.get_day_index()
-	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
-	fuel_changed.emit()
-	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Four liters, on the house. The tractor sounded worse than you."))
 	return ""
 
 
@@ -16604,8 +16628,8 @@ func job_accept_problem(job: Dictionary) -> String:
 
 
 ## Takes offer `index` off the board. Returns "" or why it can't be taken.
-func accept_job(index: int) -> String:
-	if index < 0 or index >= job_board.size():
+func accept_job(index: int, offer_id: String = "") -> String:
+	if index < 0 or index >= job_board.size() or (offer_id != "" and job_board[index].id != offer_id):
 		return "That job is gone."
 	var offer: Dictionary = job_board[index]
 	var problem: String = job_accept_problem(offer)

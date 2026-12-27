@@ -184,7 +184,7 @@ func test_passenger_cannot_drive_or_run_rover_farm_commands() -> String:
 		return _end("Host must refuse DRIVE from a passenger on their own parked rover.")
 
 	# Rover farm commands are refused while riding.
-	var refused: Variant = host.commands.execute("player_2", &"accept_job", [0])
+	var refused: Variant = host.commands.execute("player_2", &"accept_job", [0, "gone"])
 	if refused != WalkersScript.RIDING_REFUSAL:
 		return _end("Rover farm command while riding must return RIDING_REFUSAL, got %s" % [refused])
 	# get_out / get_in are also refused while riding.

@@ -428,6 +428,48 @@ func test_a_late_answer_is_dropped() -> String:
 	return _finish("" if next == [expected] and late.size() == 1 and guest.commands.guest else "Got %s, %s" % [late, next])
 
 
+func test_a_late_answer_is_told_once_to_whoever_waited() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	guest.answer_timeout_ms = -1
+	var told: Array = []
+	guest.late_answer.connect(func(action: StringName, arguments: Array, answer: Variant) -> void: told.append([action, arguments, answer]))
+	var late: Array = _request(guest, &"start_lab_grow")
+	for i: int in 20:
+		guest._peer.poll()
+		host.poll()
+		OS.delay_msec(2)
+	guest.poll()
+	for i: int in 10:
+		guest.poll()
+		OS.delay_msec(1)
+	if late.size() != 1 or told.size() != 1 or told[0][0] != &"start_lab_grow" or told[0][2] == null:
+		return _finish("The real answer after the timeout must be told once, got %s" % [told])
+	return _finish("")
+
+
+## The friend pressed something else after the first press timed out: its answer is still its own.
+func test_a_late_answer_is_told_after_another_press() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	guest.answer_timeout_ms = -1
+	var told: Array = []
+	guest.late_answer.connect(func(action: StringName, arguments: Array, answer: Variant) -> void: told.append([action, arguments, answer]))
+	var first: Array = _request(guest, &"start_lab_grow")
+	guest.poll()
+	guest.answer_timeout_ms = 3000
+	var next: Array = _request(guest, &"set_interlock_override", ["no_robot", true])
+	if not _until(func() -> bool: return not next.is_empty() and not told.is_empty()):
+		return _finish("Both answers must come, got %s, %s" % [next, told])
+	for i: int in 10:
+		guest.poll()
+		host.poll()
+		OS.delay_msec(1)
+	if first.size() != 1 or told.size() != 1 or told[0][0] != &"start_lab_grow":
+		return _finish("Only the first press's answer may be told late, got %s" % [told])
+	return _finish("")
+
+
 func test_state_reaches_guests_only() -> String:
 	var host: Node = _host()
 	var guest: Node = _guest(host)
