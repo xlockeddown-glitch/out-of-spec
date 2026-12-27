@@ -146,19 +146,39 @@ func test_all_pages_fit_and_finish_by_keyboard_or_pad() -> String:
 	var root: Window = world._tree().root
 	var scale: float = root.content_scale_factor
 	var why: String = ""
+	var ends: Dictionary = {}
 	for size: float in [1.0, 1.25]:
 		root.content_scale_factor = size
-		for pad: bool in [false, true]:
+		for how: String in ["key", "pad", "mouse"]:
 			if why == "":
-				why = await _play(world, pad)
+				why = await _play(world, how)
 				if why != "":
-					why = "Scale %s, pad %s: %s" % [size, pad, why]
-			for group: StringName in [GroundfallUI.GROUP, RingUI.GROUP]:
-				for view: Node in world._tree().get_nodes_in_group(group):
-					view.free()
+					why = "Scale %s, %s: %s" % [size, how, why]
+				ends[how] = _end
+			_close_all(world)
+		if why == "" and (ends["pad"] != ends["key"] or ends["mouse"] != ends["key"]):  # Same card, same sums.
+			why = "Scale %s: the mouse or pad ended somewhere else than the keys: %s." % [size, ends]
 	root.content_scale_factor = scale
 	world._put_back(saved)
 	return why
+
+
+func _close_all(world: World) -> void:
+	for group: StringName in [GroundfallUI.GROUP, RingUI.GROUP]:
+		for view: Node in world._tree().get_nodes_in_group(group):
+			view.free()
+
+
+## A real left click in the middle of the button, through the window.
+func _click(root: Window, target: Button) -> void:
+	var spot: Vector2 = target.get_global_rect().get_center()
+	for down: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = spot
+		click.global_position = spot
+		root.push_input(click, true)
 
 
 func _key(root: Window, pad: bool, code: Key, button: JoyButton) -> void:
@@ -175,8 +195,15 @@ func _key(root: Window, pad: bool, code: Key, button: JoyButton) -> void:
 			root.push_input(key)
 
 
-func _play(world: World, pad: bool) -> String:
+## What both cards hold at the end, to compare how they were played.
+var _end: Array = []  # The cards as they ended, not the clock: it ticks in real time.
+
+
+## Plays both cards to the end. `how` is "key", "pad" or "mouse". With `phone`, the field phone
+## sits on the farm underneath, as it does in the game.
+func _play(world: World, how: String, phone: bool = false) -> String:
 	var root: Window = world._tree().root
+	var pad: bool = how == "pad"
 	GameState.local_player_id = Air.HOST
 	FarmCommands.guest = false
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
@@ -184,6 +211,19 @@ func _play(world: World, pad: bool) -> String:
 	for quest: String in [RingCase.QUEST, RingCase.STAY_QUEST, VoteCase.QUEST]:
 		GameState.quest_state.erase(quest)
 	GameState.quest_state[Air.QUEST] = Air.new()._entry([], -1)
+	var layer := CanvasLayer.new()
+	var hud: Control = null
+	if phone:
+		root.add_child(layer)
+		hud = Size.HudScene.instantiate()
+		layer.add_child(hud)
+	var why: String = await _play_cards(world, root, how, pad, hud)
+	layer.free()
+	_end = [GameState.groundfall_state.duplicate(true)]
+	return why
+
+
+func _play_cards(world: World, root: Window, how: String, pad: bool, hud: Control) -> String:
 	for radio: bool in [false, true]:
 		await world._stand(RingCase.RADIO_AT if radio else GroundfallCase.HATCH_AT)
 		var screen: CanvasLayer = RingUI.new() if radio else GroundfallUI.new()
@@ -191,16 +231,35 @@ func _play(world: World, pad: bool) -> String:
 		var jobs: Array = ["meet", "shelter", "zero", "span", "gain", "here", "card", "pressure", "sign"]
 		if radio:
 			jobs = ["answer", "swap", "rooms_room", "units_unit", "sort", "span", "days", "caught", "places", "tell"]
+		var last: String = "opening"
 		for job: String in jobs + ["end"]:
 			await world._frames(3)
+			if not is_instance_valid(screen):
+				return "The card closed after %s (%s, %s)." % [last, GroundfallUI.reach_problem(1.0), RingUI.reach_problem(1.0)]
+			last = job
 			var outside: String = Size.new()._outside(screen)
 			if outside != "":
 				return "Before %s: %s" % [job, outside]
+			if hud != null:
+				outside = _phone_problem(screen, hud)
+				if outside != "":
+					return "Before %s: %s" % [job, outside]
 			if job == "end":
 				break
 			var target: Button = screen.button_for(job)
 			if target == null or root.gui_get_focus_owner() == null:
 				return "No target or focus for %s." % job
+			if how == "mouse":
+				if job in ["days", "places"]:
+					for i: int in (4 if job == "days" else 7):
+						var nudge: Button = screen.button_for("slope_10" if job == "days" else "places_-10")
+						if nudge == null:
+							return "No nudge button for %s." % job
+						_click(root, nudge)
+				_click(root, target)
+				if not target.is_visible_in_tree() and root.gui_get_focus_owner() != screen._title:
+					return "Unsafe landing after %s." % job
+				continue
 			if job in ["days", "places"]:
 				for i: int in (4 if job == "days" else 7):
 					_key(root, pad, KEY_RIGHT if job == "days" else KEY_LEFT, JOY_BUTTON_DPAD_RIGHT if job == "days" else JOY_BUTTON_DPAD_LEFT)
@@ -221,6 +280,20 @@ func _play(world: World, pad: bool) -> String:
 		if is_instance_valid(screen):
 			return "Could not close the card."
 	return "" if GameState.ring_stage == "told" and GameState.groundfall_stage == "landed" else "Never finished."
+
+
+## The phone lies under the card's own dark cover, so it can't show through or take a click.
+func _phone_problem(screen: CanvasLayer, hud: Control) -> String:
+	var shade: Control = screen.get_child(0)
+	if screen.layer <= (hud.get_parent() as CanvasLayer).layer or shade.mouse_filter != Control.MOUSE_FILTER_STOP:
+		return "The card is not over the phone."
+	if not shade.get_global_rect().encloses(hud.get_global_rect()) or not hud.get_viewport_rect().grow(1.0).encloses(hud.get_global_rect()):
+		return "The phone %s is not under the cover %s." % [hud.get_global_rect(), shade.get_global_rect()]
+	var panel: Control = screen.get("_panel")
+	var window: Control = panel.get_parent().get_parent()  # The scroll that holds the card.
+	if not hud.get_viewport_rect().grow(1.0).encloses(window.get_global_rect()):
+		return "The card %s runs off the screen." % window.get_global_rect()
+	return ""
 
 
 func test_paid_hint_survives_close_but_not_a_load_or_late_reply() -> String:
@@ -253,3 +326,182 @@ func test_paid_hint_survives_close_but_not_a_load_or_late_reply() -> String:
 	await world._frames()
 	world._put_back(saved)
 	return why
+
+
+## The largest text on a 1280 by 720 window, with the phone on the farm underneath.
+func test_largest_text_fits_every_page_with_the_phone_open() -> String:
+	var world := World.new()
+	var saved: Dictionary = world._saved()
+	var root: Window = world._tree().root
+	var size_before: Vector2i = root.size
+	var path_before: String = GameSettings.path
+	GameSettings.path = Size.TEMP
+	DirAccess.remove_absolute(Size.TEMP)
+	GameSettings.reset()
+	root.size = Vector2i(1280, 720)
+	GameSettings.set_text_size(1.25)
+	var why: String = ""
+	if not is_equal_approx(root.content_scale_factor, 1.25):
+		why = "The window did not grow its text."
+	# A test window may refuse to be 1280 wide. Scale up so the screen holds what 1280x720 holds at 1.25.
+	var scale_before: float = root.content_scale_factor
+	root.content_scale_factor = root.get_visible_rect().size.x * scale_before / 1024.0
+	var view: Vector2 = root.get_visible_rect().size
+	if why == "" and not (absf(view.x - 1024.0) < 1.0 and absf(view.y - 576.0) < 1.0):
+		why = "The screen is %s, not 1024x576." % view
+	if why == "":
+		why = await _play(world, "key", true)
+	_close_all(world)
+	root.content_scale_factor = scale_before
+	root.size = size_before
+	GameSettings.path = path_before
+	GameSettings.reset()
+	DirAccess.remove_absolute(Size.TEMP)
+	world._put_back(saved)
+	return why
+
+
+## A guest's host never answers: what the page says, keeps and sends again.
+func test_a_lost_reply_unlocks_keeps_the_work_and_charges_once() -> String:
+	var world := World.new()
+	var saved: Dictionary = world._saved()
+	var why: String = await _lost_air(world)
+	if why == "":
+		why = await _lost_ring(world)
+	_close_all(world)
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	await world._frames(3)  # The walkers forget a farm we left as a guest; let them, before the put-back.
+	world._put_back(saved)
+	return why
+
+
+## "lost": the press never reaches the host. "done": it does, and only the reply is lost.
+## Anything else: the host answers.
+func _host_says(mode: Array, sent: Array) -> void:
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		sent.append(args.duplicate())
+		if mode[0] == "lost":
+			return null
+		FarmCommands.guest = false  # The host's own farm does the work.
+		var reply: Variant = FarmCommands.execute(Air.HOST, action, args)
+		FarmCommands.guest = true
+		return null if mode[0] == "done" else reply
+
+
+func _hours_since(before: float) -> float:
+	return (GameClock.elapsed_days - before) * GameClock.HOURS_PER_DAY
+
+
+func _said_lost(text: String) -> bool:
+	return text.contains("No reply") and text.contains("may have been spent") and text != FarmCommands.WAITING_TEXT
+
+
+func _lost_air(world: World) -> String:
+	GameState.local_player_id = Air.HOST
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+	GameState.groundfall_state = { "step": 4, "reads": ["shelter", "zero", "span"], "air": 0, "why": false, "day": -1 }
+	await world._stand(GroundfallCase.HATCH_AT)
+	var mode: Array = ["lost"]
+	var sent: Array = []
+	_host_says(mode, sent)
+	var card := GroundfallUI.new()
+	world._tree().root.add_child(card)
+	var held: Dictionary = GameState.groundfall_state.duplicate(true)
+	var hour: float = GameClock.elapsed_days
+	card.button_for("offset").pressed.emit()
+	await world._frames(2)
+	if sent.size() != 1 or card._busy or card.button_for("offset") == null or card.button_for("gain") == null:
+		return "Air: a lost reply must unlock the card."
+	if not _said_lost(card._message.text):
+		return "Air: say plainly it may have been spent: %s" % card._message.text
+	if GameState.groundfall_state != held or GameClock.elapsed_days != hour or not card._wrong.is_empty():
+		return "Air: a try that never arrived changed the card or the clock."
+	mode[0] = "real"
+	card.button_for("offset").pressed.emit()
+	await world._frames(2)
+	if sent.size() != 2 or absf(_hours_since(hour) - 1.0) > 0.0001 or card._message.text != PlayerText.glue(GroundfallCase.line("fit_offset")):
+		return "Air: the retry should cost one hour and give the hint: %s." % card._message.text
+	card.button_for("offset").pressed.emit()
+	await world._frames(2)
+	if sent.size() != 2 or absf(_hours_since(hour) - 1.0) > 0.0001:
+		return "Air: the paid hint was charged again."
+	# The host did it and only the reply was lost: the card moves on once and a late press changes nothing.
+	GameState.groundfall_state = held.duplicate(true)
+	GroundfallUI._wrong.clear()
+	hour = GameClock.elapsed_days
+	mode[0] = "done"
+	sent.clear()
+	card.button_for("gain").pressed.emit()
+	await world._frames(2)
+	var done: Dictionary = GameState.groundfall_state.duplicate(true)
+	if sent.size() != 1 or done.air <= 0 or card._busy or not _said_lost(card._message.text):
+		return "Air: a lost reply after the host acted should say so and show the new card: %s." % card._message.text
+	var credits: int = GameState.credits
+	mode[0] = "real"
+	card._answer("fit", "gain")
+	await world._frames(2)
+	if GameState.groundfall_state != done or GameClock.elapsed_days != hour or GameState.credits != credits:
+		return "Air: pressing again after a lost reply paid or rewarded twice."
+	card.free()
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	return ""
+
+
+func _lost_ring(world: World) -> String:
+	GameState.local_player_id = Air.HOST
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+	GameState.groundfall_state = Ring.LANDED.duplicate(true)
+	await world._stand(RingCase.RADIO_AT)
+	GameState.quest_state[RingCase.QUEST] = Ring.new()._entry([], -1)
+	await world._stand(RingCase.RADIO_AT)
+	for play: Array in Ring.PLAY.slice(0, 4):
+		var job: Array = play[0]
+		var action: StringName = &"ring_step" if job.size() == 1 else &"ring_answer"
+		var reply: Dictionary = FarmCommands.execute(Air.HOST, action, job + [RingCase.step_of(GameState)])
+		if not reply.ok:
+			return "Ring: could not reach the plot at %s: %s" % [job, reply]
+	var mode: Array = ["lost"]
+	var sent: Array = []
+	_host_says(mode, sent)
+	var card := RingUI.new()
+	world._tree().root.add_child(card)
+	card.button_for("slope_-10").pressed.emit()
+	var held: Dictionary = GameState.groundfall_state.duplicate(true)
+	var hour: float = GameClock.elapsed_days
+	card.button_for("days").pressed.emit()
+	await world._frames(2)
+	if sent.size() != 1 or card._busy or card.button_for("days") == null or card.button_for("slope_10") == null:
+		return "Ring: a lost reply must unlock the card."
+	if not _said_lost(card._message.text) or card._dial.slope != 50:
+		return "Ring: say it plainly and keep the line: %s, %s" % [card._message.text, card._dial]
+	if GameState.groundfall_state != held or GameClock.elapsed_days != hour:
+		return "Ring: a try that never arrived changed the card or the clock."
+	mode[0] = "real"
+	card.button_for("days").pressed.emit()
+	await world._frames(2)
+	if sent.size() != 2 or absf(_hours_since(hour) - 1.0) > 0.0001 or card._message.text != PlayerText.glue(RingCase.line("slope_low")):
+		return "Ring: the retry should cost one hour and say why: %s." % card._message.text
+	card.button_for("days").pressed.emit()
+	await world._frames(2)
+	if sent.size() != 2 or absf(_hours_since(hour) - 1.0) > 0.0001:
+		return "Ring: the paid wrong line was charged again."
+	for i: int in 5:
+		card.button_for("slope_10").pressed.emit()
+	hour = GameClock.elapsed_days
+	mode[0] = "done"
+	sent.clear()
+	card.button_for("days").pressed.emit()
+	await world._frames(2)
+	var done: Dictionary = GameState.groundfall_state.duplicate(true)
+	if sent.size() != 1 or RingCase.state_of(GameState).days != 35 or card._busy or not _said_lost(card._message.text):
+		return "Ring: a lost reply after the host acted should say so: %s." % card._message.text
+	mode[0] = "real"
+	card._send("days")
+	await world._frames(2)
+	if GameState.groundfall_state != done or GameClock.elapsed_days != hour:
+		return "Ring: pressing again after a lost reply paid or rewarded twice."
+	card.free()
+	return ""
