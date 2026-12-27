@@ -154,3 +154,135 @@ func test_same_pace_as_the_moon_and_nothing_alone() -> String:
 		visitor.dome_moved(Vector3.ZERO, 0.0, 0.0, 4000)
 		visitor.dome_left(5000)
 		return "" if visitor._sent_at == 2050 else "Sent while alone.")
+
+
+# --- The picture ---------------------------------------------------------------------------
+
+const Room := preload("res://tests/test_dome_walk.gd")
+
+
+func _visit(check: Callable) -> String:
+	var room := Room.new()
+	var people: Array[String] = CoopSession.players.duplicate()
+	var problem: String = await room._in_dome(func() -> String:
+		CoopSession.players.assign([HOST, GUEST])
+		_here(GameState, GUEST)
+		var why: String = await check.call(room)
+		CoopWalkers.in_dome.clear()
+		CoopWalkers.pet_poses.erase(GUEST)
+		CoopPing.drop(GUEST)
+		CoopSession.players.assign(people)
+		return why)
+	return problem
+
+
+func _put(x: float, z: float) -> void:
+	_here(GameState, GUEST)
+	CoopWalkers.in_dome[GUEST] = {"pose": _said(x, z).slice(0, 5), "heard": Time.get_ticks_msec()}
+
+
+func test_a_friend_walks_through_you_and_the_key_still_uses_the_bench() -> String:
+	return await _visit(func(room: Room) -> String:
+		var walk: DomeWalk = room.walk
+		room._stand(2.35, -1.4, Vector2.DOWN)
+		await room._frames()
+		if not walk.friends.is_empty():
+			return "Showed someone before their first step."
+		var lens: Transform3D = walk.camera.transform
+		var count: int = walk.stations.size()
+		_put(2.35, -1.4)
+		await room._frames()
+		var actor: WalkerModel = walk.friends.get(GUEST)
+		if actor == null or not actor.position.is_equal_approx(walk.position) or not actor.is_visible_in_tree():
+			return "Could not share a spot."
+		if actor._name_tag.words != Cosmetics.name_tag_text(GameState, GUEST) or actor.speed_mps != 4.0:
+			return "Wrong name or pace."
+		walk._measure()
+		if not walk.clear_at(Vector2(2.35, -1.4)) or walk.stations.size() != count:
+			return "The visitor became furniture."
+		_put(2.35, -0.8)
+		walk._show_friends(0.016)
+		if actor.position.z <= -1.4 or actor.position.z >= -0.8:
+			return "No step between poses."
+		await room._frames()
+		if not walk.camera.transform.is_equal_approx(lens) or walk.named != room.dome.get_node("%BenchClick"):
+			return "The friend took the lens or the bench."
+		return "" if walk.use_named() == walk.named else "The key lost the bench.")
+
+
+func test_leaving_frees_both_the_figure_and_tag() -> String:
+	return await _visit(func(room: Room) -> String:
+		for why: String in ["airlock", "house", "disconnect", "load"]:
+			_put(1.0, 1.0)
+			await room._frames()
+			var actor: WalkerModel = room.walk.friends.get(GUEST)
+			if actor == null:
+				return "No figure before " + why
+			var tag: NameTag = actor._name_tag
+			match why:
+				"airlock": GameState.player_places[GUEST] = [ZonePresence.FARM, 0]
+				"house": CoopWalkers._on_walked(GUEST, [0.0, 0.0, 0.0, 0.0, 0.0, WalkersScript.HOUSE_TAG])
+				"disconnect": CoopWalkers._on_player_left(GUEST)
+				"load": GameState.farm_loaded.emit()
+			await room._frames()
+			await room._tree().process_frame
+			if is_instance_valid(actor) or is_instance_valid(tag) or not room.walk.friends.is_empty():
+				return "Still in the scene after " + why
+		return "")
+
+
+func test_one_figure_for_a_pet_and_a_short_step_back() -> String:
+	return await _visit(func(room: Room) -> String:
+		var walk: DomeWalk = room.walk
+		_put(2.35, -1.4)
+		await room._frames()
+		var actor: WalkerModel = walk.friends[GUEST]
+		CoopWalkers.pet_pose(GUEST, "cobalt_sentinel", "wait")
+		await room._frames()
+		var at: Vector3 = actor.position
+		var count: int = 0
+		for node: Node in room.dome.find_children("*", "WalkerModel", true, false):
+			if (node as WalkerModel)._carrier == GUEST:
+				count += 1
+		if count != 1 or not room.dome._showing_pet or at.distance_to(walk.position) < 1.0:
+			return "At the tank: %d figures at %s." % [count, at]
+		CoopWalkers.pet_pose(GUEST, "cobalt_sentinel", "")
+		walk._show_friends(0.15)
+		if actor.position == at or actor.position.distance_to(at) > Walker.RADIUS_M + 0.001:
+			return "Jumped after petting."
+		for i: int in 60:
+			walk._show_friends(1.0 / 60.0)
+		if actor.position.distance_to(Vector3(2.35, 0, -1.4)) > 0.02:
+			return "Never returned to the walk."
+		walk.closeup._away = true
+		walk._process(0.016)
+		var hidden: bool = not actor.is_visible_in_tree() and not walk.model.visible
+		walk.closeup._away = false
+		return "" if hidden else "A walker in a close-up.")
+
+
+func test_a_station_wins_room_and_a_wave_follows_its_owner() -> String:
+	return await _visit(func(room: Room) -> String:
+		var walk: DomeWalk = room.walk
+		room._stand(0.0, -2.75, Vector2.UP)
+		_put(1.0, 0.0)
+		await room._frames()
+		var actor: WalkerModel = walk.friends[GUEST]
+		var tag: NameTag = actor._name_tag
+		if not walk.sign.visible or not tag.visible:
+			return "The airlock and a distant tag should both show."
+		tag.global_position = walk.sign.global_position
+		walk.clear_station_name(room.dome._verb_prompt)
+		if tag.visible or not walk.sign.visible:
+			return "The tag covered the airlock."
+		tag.position = Vector3.UP * 2.2
+		walk.clear_station_name(room.dome._verb_prompt)
+		if not tag.visible:
+			return "Lost the name after walking away."
+		var now: int = Time.get_ticks_msec()
+		CoopPing._keep(GUEST, [CoopPing.WAVE, ZonePresence.DOME, 0, 0.0, 0.0], now)
+		walk.waves.show_marks(now, true)
+		var hand: Node3D = walk.waves._shown[GUEST]
+		if not hand.global_position.is_equal_approx(actor.global_position + Vector3.UP * PingMarkers.HEAD_M):
+			return "A wave missed its owner."
+		return "")

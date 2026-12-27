@@ -563,12 +563,13 @@ var _showing_pet: bool
 
 ## Seat visitors beside the actual tank while the pet pose plays.
 func _visit_pets(delta: float) -> void:
-	if CoopWalkers.pet_poses.is_empty() and _pet_visitors.is_empty():
+	if CoopWalkers.pet_poses.is_empty() and _pet_visitors.is_empty() and _pat_visits.is_empty() and not _showing_pet:
 		return
 	var pats: Dictionary = {}
 	var showing: bool = false
 	for who: String in _pet_visitors.keys():
 		if not CoopWalkers.pet_poses.has(who) or GameState.place_of(who) != ZonePresence.DOME:
+			_pet_visitors[who].hide()
 			_pet_visitors[who].queue_free()
 			_pet_visitors.erase(who)
 	for who: String in CoopWalkers.pet_poses:
@@ -578,12 +579,19 @@ func _visit_pets(delta: float) -> void:
 		# The other animals are greeted out on the farm.
 		if moment.courting() and moment.species != "cobalt_sentinel":
 			continue
-		if not _pet_visitors.has(who):
-			var actor := WalkerModel.new(who)
-			add_child(actor)
-			actor.dress_suit(who)
-			_pet_visitors[who] = actor
-		var walker: WalkerModel = _pet_visitors[who]
+		var walker: WalkerModel = walk.friends.get(who)
+		if who == GameState.local_player_id:
+			if not _pet_visitors.has(who):
+				var actor := WalkerModel.new(who)
+				add_child(actor)
+				walk.dress(actor, who)
+				_pet_visitors[who] = actor
+			walker = _pet_visitors[who]
+		if walker == null:
+			continue
+		walker.visible = not closeup.is_away() and walk.camera.current
+		walker.rotation.y = 0.0
+		walker.speed_mps = 0.0
 		if not moment.courting():
 			walker.position = Vector3(-1.5 + 1.8 * pats.size(), 0, 0.4)
 			pats[who] = walker
@@ -633,6 +641,7 @@ func _process(delta: float) -> void:
 		_was_close = closeup.is_away()
 	_refresh_prompts()
 	_update_verb_prompt()
+	walk.clear_station_name(_verb_prompt)
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var picked: bool = active_pick != null
 	var pick_line: String = "%s  ·  %s" % [_name_of(active_pick), _use_text] if picked else ""
