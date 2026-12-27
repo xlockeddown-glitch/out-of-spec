@@ -4201,6 +4201,9 @@ func _reveal_row(kind: StringName, index: int = 0) -> bool:
 func _try_accept_job(index: int) -> void:
 	if _refuse_on_foot():
 		return
+	if not _hud.takes_jobs():
+		_hud.push_log(FieldPhoneHUD.BOARD_ONLY, true)
+		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index, _hud.job_offer_id(index)])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("JOB NOT ACCEPTED: " + problem, true)
