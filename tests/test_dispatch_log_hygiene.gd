@@ -651,11 +651,14 @@ func test_the_phone_fits_a_short_viewport() -> String:
 	var problem: String = ""
 	var was: float = GameSettings.text_size()
 	# The game's logical height is always 1080 (720p is scaled to it); 860 is far shorter than it ever lays out.
+	# Bigger text is a smaller screen in the game's units, so 1.25 is laid out in 1536 x 864.
 	for size: float in [1.0, 1.25]:
 		GameSettings.set_text_size(size)
-		for height: int in [1080, 900, 860]:
+		for full: int in [1080, 900, 860] if size == 1.0 else [1080]:
+			var height: int = roundi(full / size)
+			var width: int = roundi(1920.0 / size)
 			var viewport := SubViewport.new()
-			viewport.size = Vector2i(1920, height)
+			viewport.size = Vector2i(width, height)
 			viewport.disable_3d = true
 			tree.root.add_child(viewport)
 			var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
@@ -676,7 +679,7 @@ func test_the_phone_fits_a_short_viewport() -> String:
 				var stack: Control = hud._page_stack
 				if problem != "":
 					break
-				if bezel.end.y > float(height) + 0.5 or bezel.end.x > 1920.5 or bezel.position.x < 0.0 or bezel.position.y < 0.0:
+				if bezel.end.y > float(height) + 0.5 or bezel.end.x > width + 0.5 or bezel.position.x < 0.0 or bezel.position.y < 0.0:
 					problem = "The phone runs off the screen (%s): %s." % [where, bezel]
 				elif window.size.y < FieldPhoneHUD.scaled(FieldPhoneHUD.LOG_MIN_HEIGHT) or window.end.y > bezel.end.y:
 					problem = "The page's window is too small to read (%s): %s." % [where, window]

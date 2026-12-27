@@ -13,7 +13,11 @@ func _own(body: Callable) -> String:
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	GameSettings._config().set_value("phone", "put_away", false)
+	GameState.phone_unread_log = false
+	GameState.phone_unread_letter = false
 	var out: String = await body.call()
+	GameState.phone_unread_log = false
+	GameState.phone_unread_letter = false
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = _kept_path
 	GameSettings.reset()
@@ -67,11 +71,11 @@ func test_three_pages_strip_icons_and_keyboard_turn() -> String:
 			problem = "Top strip must show clock, weather, and credits on DRIVE."
 		# Keyboard / controller focus + ui_right turns pages without number keys 1/2/3.
 		if problem == "":
-			hud._page_buttons[0].grab_focus()
+			hud.enter_keys()
 			var ev := InputEventAction.new()
 			ev.action = &"ui_right"
 			ev.pressed = true
-			hud._on_page_button_gui_input(ev, 0)
+			hud.get_viewport().push_input(ev)
 			await _wait()
 			if hud.current_page() != FieldPhoneHUD.Page.TASKS:
 				problem = "ui_right from DRIVE did not turn to TASKS."
@@ -103,7 +107,7 @@ func test_refresh_keeps_page_focus_and_scroll_until_farm_loaded() -> String:
 			offers.append({"id": "job_%d" % i, "text": "Job %d: Calibrate flow meter" % i, "disabled": false})
 		hud.show_jobs(PackedStringArray(["Active job 1"]), offers, "")
 		await _wait(3)
-		hud._page_buttons[1].grab_focus()
+		hud.enter_keys()
 		var focused_before: Control = hud.get_viewport().gui_get_focus_owner()
 		hud._page_scroll.scroll_vertical = 24
 		var scroll_before: int = hud._page_scroll.scroll_vertical
@@ -189,6 +193,17 @@ func test_drive_band_meter_goal_toggle_footer_and_on_foot() -> String:
 			hud.set_encoder_wrap(true, true)
 			if not hud._wrap_encoder_button.visible or hud._slot_spool_button.visible or hud._loom_button.visible:
 				problem = "Footer should switch to wrap when encoder wrap is open."
+			# A wrap nobody can do yet never hides a key that works.
+			hud.set_encoder_wrap(true, false)
+			if not hud._slot_spool_button.visible or hud._wrap_encoder_button.visible:
+				problem = "With no spool to wrap, a spool that can be slotted keeps the footer."
+			hud.set_relay(false, false, "0", false)
+			hud.set_loom("")
+			if not hud._loom_button.visible or hud._wrap_encoder_button.visible:
+				problem = "With nothing to wrap or slot, the footer is the Loom."
+			hud.set_loom("Locked")
+			if not hud._wrap_encoder_button.visible or hud._loom_button.visible:
+				problem = "With nothing usable the open wrap shows, greyed."
 		# On foot without a rover: steering card and rover telemetry are away, not empty.
 		if problem == "":
 			hud.set_rover_away()
@@ -386,8 +401,10 @@ func test_a_job_key_shows_the_row_before_it_takes_the_job() -> String:
 		var problem: String = ""
 		for page: FieldPhoneHUD.Page in [FieldPhoneHUD.Page.DRIVE, FieldPhoneHUD.Page.COMMS]:
 			hud.set_page(page, false)
+			await _wait(4)
 			if not hud.reveal(&"job", 0) or hud._page != FieldPhoneHUD.Page.TASKS or not hud._job_buttons[0].is_visible_in_tree():
 				problem = "From another page the first press must only show the job."
+			await _wait(4)
 			if hud.reveal(&"job", 0):
 				problem = "With the job on screen the key must act."
 		hud.set_driving(false)
