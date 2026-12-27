@@ -35,9 +35,9 @@ const TAB_COLOURS: Array[Color] = [
 	Color("#BFE0EE"), Color("#AEE2D8"), Color("#DEC8EC"), Color("#F9D3A8"),
 	Color("#CFE3B4"), Color("#F7C6C0"), Color("#FDE7C7"), Color("#C9D3F2"),
 ]
-## The sticker beside each section's lines. The fish tab's later two come with the first note of their kind.
+## The sticker beside each section's lines. The fish tab can also hold fry and two kinds of notes.
 const STICKERS: Dictionary[StringName, Array] = {
-	Notebook.FISH: [&"fish", &"star", &"star"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
+	Notebook.FISH: [&"fish", &"star", &"star", &"star"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
 	Notebook.ANIMALS: [&"paw", &"heart", &"lamp"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"weight", &"heart", &"weight", &"heart", &"log", &"heart", &"log"], Notebook.STORY: [&"frame"],
 	Notebook.BLOCKS: [&"block"],
 }
@@ -487,7 +487,8 @@ func _write_page(side: int, leaf: Dictionary) -> Array:
 		_leaves.add_child(whose)
 	var out: Array = []
 	for i: int in (leaf["rows"] as Array).size():
-		var row: Control = _row_node(leaf["rows"][i], STICKERS[_page][leaf["at"]])
+		var sticker: StringName = &"fish" if section.title == "SMALL FRY" else STICKERS[_page][leaf["at"]]
+		var row: Control = _row_node(leaf["rows"][i], sticker)
 		row.position = corner + Vector2(0, NotebookPaper.HEAD + i * NotebookPaper.LINE + 2.0)
 		_leaves.add_child(row)
 		out.append(row)

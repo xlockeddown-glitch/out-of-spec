@@ -221,3 +221,55 @@ func _pay(farm: Node, spot: String, level: int, id: String, rng: RandomNumberGen
 	for source: String in Fishing.xp_sources_for(farm, ME, got, spot, false):
 		xp += int(DataManager.get_record(&"skills", source, "xp_sources").xp)
 	return Vector2(got.value, xp)
+
+
+func test_all_portraits_and_only_found_fry_in_the_log() -> String:
+	for id: StringName in Fishing.all_species_ids():
+		if FishPictures.picture(id) == FishPictures.OUTLINE:
+			return "Missing fish picture for " + String(id)
+	var helper := Helper.new()
+	var farm := helper._state()
+	Fishing.record_catch(farm, ME, helper._catch("dust_bunny", 3, 4))
+	var rows: Array[Dictionary] = Notebook.small_fry(farm, ME)
+	var why: String = ""
+	if rows.size() != 1 or rows[0].name != "Dust bunny" or not rows[0].text.ends_with(Fishing.species("dust_bunny").card):
+		why = "Only the caught fry should be in the notebook"
+	if not Notebook.small_fry(farm, "player_2").is_empty():
+		why = "A friend saw the wrong page"
+	helper._done(farm)
+	return why
+
+
+const Pages := preload("res://tests/test_planboard_kestrel_ui.gd")
+
+
+func test_splash_before_the_bar_and_quiet_repeat_card() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var remote: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+			return {"ok": false, "slip": true, "escaped": true, "reason": Fishing.SLIPS[0], "hot": true}
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var ui := FishingUI.open_fishing(root, TANK)
+		ui.set_process(false)
+		var why: String = ""
+		if ui._playing or ui._bar != null or not ui._hot or ui._splash <= 0 or not Fishing.SLIPS[0] in ui._info.text:
+			why = "A splash should come before any fight"
+		ui._process(0.6)
+		if not ui._again.has_focus():
+			why = "Missing focus after a slip"
+		var fish: Dictionary = {"species": "dome_button", "name": "Dome button", "new": true, "xp": 32,
+			"length_cm": 2.5, "weight_kg": 0.003, "stars": 3, "value": 5}
+		ui._show_catch(fish)
+		if not "New!" in ui._stamp.text or not "3 g" in ui._info.text:
+			why = "Missing first catch"
+		ui._reset_card()
+		fish.new = false
+		fish.xp = 2
+		ui._show_catch(fish)
+		if ui._stamp.text != "" or ui._picture.scale != Vector2.ONE or ui._info.text != "Dome button   5 CR   +2 XP":
+			why = "Long repeat card"
+		ui.free()
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		return why)

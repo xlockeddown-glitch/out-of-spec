@@ -67,6 +67,9 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 	if page in ShowAndTell.PAGES:
 		ShowAndTell.mark(result, page, farm, player)
 	if page == FISH:
+		var fry: Array[Dictionary] = small_fry(farm, player)
+		if not fry.is_empty():
+			result.append(_section("SMALL FRY", YOURS, fry))
 		var notes: Array[Dictionary] = []
 		for i: int in Fishing.NOTES.size():
 			var key: String = "note_%d" % i
@@ -181,6 +184,18 @@ static func _fish(farm: Node, player: String) -> Array[Dictionary]:
 		var hint: String = PLACE_HINT % (" or ".join(where) + (", " + bites if bites != "" else ""))
 		out.append(_row(line["id"], line["known"], line["name"], line["text"], hint))
 	return out
+
+
+## Like bottle notes, fry add a row only when found. A full log stays full.
+static func small_fry(farm: Node, player: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for id: StringName in Fishing.page_ids("fry"):
+		var best: Dictionary = Fishing.log_entry(farm, player, id)
+		if not best.is_empty():
+			var fish: Dictionary = Fishing.species(id)
+			var text: String = "Best %s cm. %s" % [SP811.number(best.best_cm, 1), fish.card]
+			rows.append(_row(String(id), true, fish.name, text, ""))
+	return rows
 
 
 static func _register(farm: Node, player: String, page: String) -> Array[Dictionary]:

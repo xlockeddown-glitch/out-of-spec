@@ -181,13 +181,23 @@ func _build_log(column: VBoxContainer) -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(rows)
 	for line: Dictionary in Fishing.log_lines(GameState, player):
-		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if line["name"] != line["text"] else "???", ScopeTheme.CARD_INK if bool(line["known"]) else ScopeTheme.CARD_INK_MUTED, 18)
-		var row := HBoxContainer.new()
-		rows.add_child(row)
-		row.add_child(FishPictures.thumbnail(line["id"] if line["known"] else "", Vector2(96, 60)))
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
+		var words: String = "%s   %s" % [line.name, line.text] if line.name != line.text else "???"
+		_log_row(rows, line.id, line.known, words)
+	var extras: Array[Dictionary] = Notebook.small_fry(GameState, player)
+	if not extras.is_empty():
+		rows.add_child(ScopeTheme.label("SMALL FRY", ScopeTheme.CARD_INK, 22))
+		for fry: Dictionary in extras:
+			_log_row(rows, fry.id, true, fry.name + "   " + fry.text)
+
+
+func _log_row(rows: VBoxContainer, id: String, known: bool, words: String) -> void:
+	var label := ScopeTheme.label(words, ScopeTheme.CARD_INK if known else ScopeTheme.CARD_INK_MUTED, 18)
+	var row := HBoxContainer.new()
+	rows.add_child(row)
+	row.add_child(FishPictures.thumbnail(id if known else "", Vector2(96, 60)))
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
 
 
 func _build_bag(column: VBoxContainer) -> void:
@@ -740,16 +750,24 @@ func _show_catch(catch: Dictionary) -> void:
 		_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
 	else:
 		_info.text += ", worth %s CR." % SP811.integer(int(catch["value"]))
+	var fry: bool = Fishing.species(catch.species).get("page") == "fry"
+	var quick: bool = fry and not catch.get("new", false)
+	if quick:
+		_info.text = "%s   %s CR   +%s XP" % [catch.name, SP811.integer(catch.value), SP811.integer(catch.get("xp", 2))]
+	elif fry:
+		_info.text += "\n" + Fishing.species(catch.species).card
 	if _picture != null:
 		_picture.texture = FishPictures.picture(str(catch["species"]))
 		_picture.show()
 		if _pop != null:
 			_pop.kill()
 		_picture.scale = Vector2.ONE
-		if not GameSettings.reduced_effects():
+		if not quick and not GameSettings.reduced_effects():
 			_picture.pivot_offset = PICTURE_SIZE / 2
 			_pop = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			_pop.tween_property(_picture, "scale", Vector2.ONE, 0.25).from(Vector2.ONE * 0.85)
+	if quick:
+		return
 	if int(catch.get("roe", 0)) > 0:
 		_info.text += "\n" + DownstreamCase.line("roe_line")
 	if _stamp != null:

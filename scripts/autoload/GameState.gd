@@ -1615,10 +1615,12 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	if now - int(_fish_last_bite.get(player, now - wait)) < wait:
 		return { "ok": false, "retry": true, "reason": "The line is still settling." }
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
-	if bite.get("slip", false):
+	var slip: Dictionary = Fishing.settle_slip(self, player, bite)
+	if not slip.is_empty():
 		_fish_last_bite[player] = now
 		_walkers().fishing_pose(player, "")
-	elif bool(bite.get("ok", false)):
+		return slip
+	if bool(bite.get("ok", false)):
 		if quick:
 			_angling[player].erase("quick")
 		bite["t"] = now

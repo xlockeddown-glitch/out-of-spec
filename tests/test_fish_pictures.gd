@@ -8,8 +8,8 @@ const Hud := preload("res://ui/field_phone_hud.tscn")
 func test_every_species_has_a_clear_distinct_picture() -> String:
 	var shapes := Masks.new()
 	var ids: Array[StringName] = Fishing.all_species_ids()
-	if ids.size() != 77:
-		return "Expected 77 fish, got %d." % ids.size()
+	if ids.size() != 85:
+		return "Expected 85 fish, got %d." % ids.size()
 	var masks: Dictionary[String, Array] = {}
 	var colors: Dictionary[String, Image] = {}
 	for key: StringName in ids:

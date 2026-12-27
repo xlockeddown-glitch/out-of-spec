@@ -720,9 +720,6 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var rec: Dictionary = species(id)
 	var counts: Dictionary = gs.action_counts.get_or_add(player, {})
 	counts["fish_cast"] = {"count": cast, "xp": 0}
-	var line: String = slip_line(gs.world_seed, player, GameClock.get_day_index(), cast,
-			gs.action_count("fish_last_escape", player), MinigameSettings.mode(), rec.rarity,
-			not log_entry(gs, player, id).is_empty(), promised)
 	var special: bool = rec.rarity in ["rare", "legendary"]
 	var style: String
 	# Teach fishing first. Leave special and quest bites alone.
@@ -730,11 +727,6 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		style = "junk"
 		memory.last = style
 		memory.run = 1
-	elif line != "":
-		counts["fish_last_escape"] = {"count": cast, "xp": 0}
-		memory.quick = spot_id
-		gs.add_skill_xp(player, SKILL, 1, "fish_slip")
-		return {"ok": false, "escaped": true, "slip": true, "reason": line, "xp": 1, "hot": memory.streak >= 3}
 	elif rec.get("page") == "fry":
 		style = "easy"
 		memory.last = style
@@ -743,8 +735,24 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		style = choose_style(rec, level, memory, rng)
 	var boost: Vector3i = bonuses(gs.fishing_poles.get(player, {}))
 	return { "ok": true, "steady": boost.x, "smooth": boost.y, "spot": spot_id, "species": id, "name": str(rec.get("name", id)),
-		"style": style, "special": special, "hot": memory.streak >= 3,
+		"style": style, "special": special, "promised": promised, "hot": memory.streak >= 3,
 		"difficulty": float(rec.get("difficulty", 0.5)), "level": level }
+
+
+## Only the host accepting a cast can settle a slip. Nothing is left to reel.
+static func settle_slip(gs: Node, player: String, rolled: Dictionary) -> Dictionary:
+	if not rolled.ok or rolled.style == "junk":
+		return {}
+	var cast: int = gs.action_count("fish_cast", player)
+	var line: String = slip_line(gs.world_seed, player, GameClock.get_day_index(), cast,
+			gs.action_count("fish_last_escape", player), MinigameSettings.mode(), species(rolled.species).rarity,
+			not log_entry(gs, player, rolled.species).is_empty(), rolled.promised)
+	if line.is_empty():
+		return {}
+	gs.action_counts[player]["fish_last_escape"] = {"count": cast, "xp": 0}
+	gs._angling[player].quick = rolled.spot
+	gs.add_skill_xp(player, SKILL, 1, "fish_slip")
+	return {"ok": false, "escaped": true, "slip": true, "reason": line, "xp": 1, "hot": rolled.hot}
 
 
 ## Host: finishes a bite. quality_pm is 0 to 1000; 0 means the fish got away.
