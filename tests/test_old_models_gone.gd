@@ -1,12 +1,12 @@
 extends RefCounted
-## The old copy of 140 models went out: the game draws the file of the same name in the drawn folder, and nothing
+## The old copy of 144 models went out: the game draws the file of the same name in the drawn folder, and nothing
 ## stands in for it any more. The names are written out here, so a file that comes back or goes missing is found.
 
 ## The checks load models, so the runner drops them after each test.
 const FRESH_MODELS_EACH_TEST := true
 const OLD := "res://assets/voxels/"
 const DRAWN := "res://assets/voxels_cute/"
-const GONE_COUNT: int = 140
+const GONE_COUNT: int = 144
 const GONE: Array[String] = [
 	# Boulders and their seasons.
 	"boulder_a", "boulder_a_mossy", "boulder_a_overrun", "boulder_a_rain", "boulder_a_snow", "boulder_b",
@@ -45,9 +45,11 @@ const GONE: Array[String] = [
 	"snow_pebbles", "solar_array_skid", "steam_vent", "sub_sump_cistern", "terrace_mid_deck", "terrace_ramp_block",
 	"terrace_switchback_block", "terrace_upper_bluff", "terrarium", "twin_column_air_dryer", "water_cistern",
 	"woodlands_generator",
+	# Laid beds in the standard tank and the Sentinel's crib.
+	"substrate_frontier_moss", "substrate_frontier_moss_crib", "substrate_rust_sand", "substrate_rust_sand_crib",
 ]
-## These have a drawn file too, and the old one stays for now: a pet loads it, the mural painter
-## falls back to it, and the model gallery shows the spider. The newer drawings keep their sources for comparison.
+## These have a drawn file too, and the old one stays for now: the mural painter falls
+## back to it, and the model gallery shows the spider. The newer drawings keep their sources for comparison.
 const HELD_BESIDE: Array[String] = [
 	"barrel_beam", "barrel_pump", "barrel_tank", "barrel_weight", "bram_bench", "bram_fuel_stand",
 	"buying_meter", "check_post", "claim_board", "claim_stake", "curlyhair", "farm_fuel_pump",
@@ -57,9 +59,9 @@ const HELD_BESIDE: Array[String] = [
 	"river_pebbles", "river_pipe", "river_pipe_dive", "river_pipe_tee", "river_plant_drum",
 	"river_plant_filter", "river_plant_panel", "river_plant_tank", "river_reeds", "river_sedge", "river_spout",
 	"river_weigh_tank", "sighting_mark", "well_pipe",
-	# Dome calibration bench and instruments.
+	# Dome calibration bench, instruments and silk.
 	"chilled_mirror_hygrometer", "dry_well_calibrator", "fm3_field_meter_case", "lab_calibration_bench",
-	"mug_ring", "ref_meter_ls85",
+	"mug_ring", "ref_meter_ls85", "tarantula_silk_skein",
 ]
 ## The remaining originals, grouped by where to look for them.
 const HELD_ALONE: Array[String] = [
@@ -72,9 +74,7 @@ const HELD_ALONE: Array[String] = [
 	# Dome chamber cart and humidity robot, under their drawn art.
 	"env_chamber_cart", "md2p_humidity_generator",
 	# Dome terrariums, mister tray and silk bench.
-	"sentinel_crib", "silk_winding_spool", "substrate_frontier_moss", "substrate_frontier_moss_crib",
-	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein",
-	"terrarium_mister_kit",
+	"sentinel_crib", "silk_winding_spool", "tarantula_exuvia", "terrarium_mister_kit",
 	# Tunnel walls and vaults, return pads, flooded aquifer walkway and ice cave pools.
 	"sub_crystal_seam_wall", "sub_pillar_vault", "way_up_beacon_post", "zone_aquifer_walkway",
 	"zone_cave_drip_pool",
@@ -84,7 +84,7 @@ const HELD_ALONE: Array[String] = [
 const SEASONS: Array[StringName] = [&"spring", &"summer", &"autumn", &"winter"]
 const CROP_STAGES: Array[String] = ["0", "1", "2", "3", "wilted"]
 ## The fewest different paths the search below has to find, so an empty search cannot pass.
-const LEAST_ASKED: int = 137  # The three farm drawings now have their own checks in test_soft_paws.
+const LEAST_ASKED: int = 141  # The three farm drawings now have their own checks in test_soft_paws.
 const LEAST_KINDS: int = 25
 
 
@@ -173,6 +173,9 @@ func _asked() -> Dictionary[String, String]:
 		for file: String in _files(folder, ["gd", "tscn", "tres", "json"]):
 			for hit: RegExMatch in written.search_all(FileAccess.get_file_as_string(file)):
 				asked[hit.get_string()] = file
+	for id: String in ["frontier_moss", "rust_sand"]:
+		for suffix: String in ["", "_crib"]:
+			asked[OLD + "substrate_%s%s.glb" % [id, suffix]] = "a laid tank bed"
 	var named: Array = []
 	for files: Array in BigScatter.STONE_MODELS.values() + RelayArchLandmarks.CLUTTER_FILE.values():
 		named.append_array(files)

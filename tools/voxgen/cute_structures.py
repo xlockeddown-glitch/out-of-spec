@@ -1094,8 +1094,10 @@ def _lab(s, m, bevel):
 
 
 def _terrarium(s, m, bevel):
+    from cute804_tanks import furniture
+
     s.part = "frame"
-    s.retain(m, bevel, lambda x, y, z, part: part in ("decor", "substrate", "emit_heat_lamp"))
+    furniture(s, s.lights["emit_heat_lamp"])
     s.body(CREAM, (0, 1.36, 0), (7, 1.36, 5))
     _canopy(s, (0, 2.5, 0), (6.5, 9.75, 4.5), PORTHOLE)
     _arch(s, CREAM, 0, 2.5, 0, 6.53, 9.86, .45)

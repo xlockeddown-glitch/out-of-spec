@@ -83,19 +83,30 @@ static func hang(home: Node3D, tank_key: String) -> SpiderDish:
 	return out
 
 
-## One roach, a metre long.
+## One little beetle. The feeder box and all the tanks share this drawing.
 static func roach() -> Node3D:
 	var out := Node3D.new()
 	out.name = "Roach"
-	_box(out, Vector3(0.42, 0.2, 0.78), Vector3(0.0, 0.16, 0.08), SHELL)
-	_box(out, Vector3(0.34, 0.06, 0.6), Vector3(0.0, 0.28, 0.14), WING)
-	_box(out, Vector3(0.26, 0.16, 0.18), Vector3(0.0, 0.14, -0.38), WING)
-	for side: float in [-1.0, 1.0]:
-		var feeler: MeshInstance3D = _box(out, Vector3(0.03, 0.03, 0.4), Vector3(side * 0.14, 0.2, -0.6), SHELL)
-		feeler.rotation.y = -side * 0.4
-		for i: int in 3:
-			_box(out, Vector3(0.24, 0.05, 0.06), Vector3(side * 0.3, 0.08, -0.16 + 0.24 * i), SHELL)
+	RoundKit.node(out, "Beetle", "feeder_beetle", _beetle)
 	return out
+
+
+static func _beetle(k: RoundKit) -> void:
+	k.ball(Vector3(0.44, 0.19, 0.8), SHELL, Vector3(0, 0.156, 0.08))
+	k.ball(Vector3(0.343, 0.208, 0.31), WING, Vector3(0, 0.168, -0.318))
+	for side: float in [-1.0, 1.0]:
+		# Two wing covers with a dark seam down the back.
+		k.ball(Vector3(0.228, 0.186, 0.69), WING, Vector3(side * 0.093, 0.219, 0.102),
+				Vector3(-2, 0, -side * 13), 12)
+		k.ball(Vector3.ONE * 0.081, SHELL, Vector3(side * 0.092, 0.239, -0.389), Vector3.ZERO, 6)
+		# Round tips and six slipper feet, tucked into the shell.
+		k.ball(Vector3(0.038, 0.038, 0.405), SHELL, Vector3(side * 0.14, 0.183, -0.591),
+				Vector3(8, -side * 23, 0), 6)
+		k.ball(Vector3.ONE * 0.073, WING, Vector3(side * 0.216, 0.21, -0.76), Vector3.ZERO, 6)
+		for i: int in 3:
+			k.lathe([Vector2(0, -0.185), Vector2(0.043, -0.15), Vector2(0.05, 0),
+					Vector2(0.043, 0.15), Vector2(0, 0.185)], [SHELL],
+					Vector3(side * 0.237, 0.127, -0.12 + 0.2 * i), Vector3(0, side * (1 - i) * 24, side * 101), 8)
 
 
 static func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
@@ -136,42 +147,39 @@ func _build_dish() -> void:
 	var size: float = _glass.model_scale * minf(_glass.scale.x, _glass.scale.z)
 	_bowl.name = "WaterDish"
 	_bowl.position = _at(_spot["dish"], (float(_spot["height"]) - TankRoom.FLOOR) * _glass.scale.y * _glass.model_scale)
-	var wall := MeshInstance3D.new()
-	var cup := CylinderMesh.new()
-	cup.top_radius = DISH_R * size
-	cup.bottom_radius = DISH_R * size * 0.72
-	cup.height = DISH_H * size
-	cup.cap_top = false
-	cup.radial_segments = 16
-	cup.rings = 0
-	wall.mesh = cup
-	var stone: StandardMaterial3D = _paint(STONE)
-	stone.cull_mode = BaseMaterial3D.CULL_DISABLED
-	wall.material_override = stone
-	wall.position.y = cup.height / 2.0
-	_bowl.add_child(wall)
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.0
-	disc.bottom_radius = 1.0
-	disc.height = 0.02 * size
-	disc.radial_segments = 16
-	disc.rings = 0
+	var wall := RoundKit.node(_bowl, "Stone", "spider_stoneware", _stoneware)
+	wall.scale = Vector3.ONE * size
 	_water.name = "Water"
-	_water.mesh = disc
-	var wet: StandardMaterial3D = _paint(WATER)
-	wet.roughness = 0.15
-	_water.material_override = wet
+	_water.mesh = RoundKit.made("spider_water", _pool)
 	_bowl.add_child(_water)
 	add_child(_bowl)
 
 
-## The water stands this full, 0.0 to 1.0: lower in the bowl, and so a smaller round of it.
+## One closed profile from the foot, around the rolled lip and back across the inside.
+static func _stoneware(k: RoundKit) -> void:
+	var lip: Color = STONE.lightened(0.24)
+	var foot: Color = STONE.darkened(0.12)
+	k.lathe([Vector2.ZERO, Vector2(0.91, 0), Vector2(1.0, 0.03), Vector2(1.08, 0.1),
+			Vector2(1.28, 0.52), Vector2(1.37, 0.56), Vector2(DISH_R, 0.63),
+			Vector2(1.37, 0.71), Vector2(1.29, DISH_H), Vector2(1.21, 0.72),
+			Vector2(1.18, 0.65), Vector2(1.0, 0.24), Vector2(0.9, 0.14), Vector2(0, 0.14)],
+			[foot, foot, foot, STONE, STONE, lip, lip, lip, lip, lip, STONE, STONE, STONE],
+			Vector3.ZERO, Vector3.ZERO, 32)
+
+
+static func _pool(k: RoundKit) -> void:
+	# The little glint around the edge is part of the water surface.
+	k.lathe([Vector2(0, -0.01), Vector2(1, -0.01), Vector2(1, 0.015), Vector2(0.94, 0.01), Vector2(0, 0.01)],
+			[WATER, WATER, WATER.lightened(0.32), WATER], Vector3.ZERO, Vector3.ZERO, 32, RoundKit.GLASS)
+
+
+## The water follows the sloping inside wall. A dry dish shows the bare stone.
 func _show_level(level: float) -> void:
+	_water.visible = level > 0.0
 	var size: float = _glass.model_scale * minf(_glass.scale.x, _glass.scale.z)
-	var high: float = lerpf(0.12, 0.86, level)
-	_water.position.y = DISH_H * size * high
-	var round_r: float = DISH_R * size * lerpf(0.72, 1.0, high) * lerpf(0.5, 0.97, level)
-	_water.scale = Vector3(round_r, 1.0, round_r)
+	_water.position.y = size * lerpf(0.19, 0.62, level)
+	var radius: float = size * lerpf(0.92, 1.16, level)
+	_water.scale = Vector3(radius, size, radius)
 
 
 ## A place on the tank's floor, in this tank's metres.

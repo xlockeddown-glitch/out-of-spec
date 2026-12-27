@@ -478,10 +478,19 @@ func test_tunnel_draws_triangles_and_front_faces() -> String:
 	var fixed: Vector2i = cost - _cost(tunnel.get_node("Strays"))
 	var problem: String = _winding(tunnel, ["TunnelShell", "PipesAndVents", "VentLight", "StationSign/Frame",
 			"TunnelMouthDetail/Collar", "LadderProp/Rails", "DeepHatchProp/Wheel"])
+	var coats: Array[Vector2i] = []
+	for stray: Node3D in tunnel.stray_nodes:
+		coats.append(_cost(stray))
 	tunnel.free()
 	print("Tunnel draws and triangles including strays %s" % cost)
-	# Former shell, conduits, sign, mouth, ladder and hatch, one draw per piece.
-	if fixed.x >= 34 + 26 + 2 + 7 + 11 + 3 or cost.y > 14000:
+	# Keep the old scenery allowance, taking out three spiders of thirteen boxes each.
+	# The plush coats replace 468 triangles with 11,604, but take only three draws.
+	if fixed.x >= 34 + 26 + 2 + 7 + 11 + 3 or fixed.y > 14000 - 3 * 13 * 12 or cost.y > 24996:
+		return "Tunnel over budget at %s draws and triangles." % cost
+	for coat: Vector2i in coats:
+		if coat.x != 1 or coat.y > 4000:
+			return "Stray over budget at %s draws and triangles." % coat
+	if cost.x - fixed.x != 3:
 		return "Tunnel over budget at %s draws and triangles." % cost
 	return problem
 

@@ -61,7 +61,9 @@ func _ready() -> void:
 	_visual = model(species_id)
 	add_child(_visual)
 	_add_bubble()
-	if _visual is PetModel:
+	if _visual is PlushSpider:
+		_hop = 0.0
+	elif _visual is PetModel:
 		_hop = (_visual as PetModel).hop
 		_bubble.position.y = (_visual as PetModel).tall_m * PetModel.FARM_SCALE + 0.35
 
@@ -77,28 +79,10 @@ static func model(id: String) -> Node3D:
 	var wild := DataManager.get_record(&"animals", animal, "groups")
 	if not wild.is_empty():
 		return Paws.new(id, wild.model_scale)
-	var model_path: String = row.get("model_path", "")
-	var scene: PackedScene = null
-	if not model_path.is_empty() and ResourceLoader.exists(model_path):
-		scene = load(model_path) as PackedScene
-	var visual: Node3D = scene.instantiate() as Node3D if scene != null else null
-	if visual == null:
-		visual = TarantulaRig.new()
-		visual.scale = Vector3.ONE * 1.4
-	else:
-		visual.scale = Vector3.ONE * float(row.get("model_scale", 0.1))
-	if row.has("accent"):
-		var crystal := MeshInstance3D.new()
-		var gem := BoxMesh.new()
-		gem.size = Vector3(0.055, 0.045, 0.055)
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color.html(row["accent"])
-		gem.material = material
-		crystal.mesh = gem
-		crystal.position = Vector3(0.0, 0.055, 0.025)
-		crystal.rotation.y = PI / 4.0
-		visual.add_child(crystal)
-	return visual
+	# The three remaining companions are the same adults as in the tanks.
+	var spider := PlushSpider.make(id)
+	spider.scale *= 1.62
+	return spider
 
 
 func _add_bubble() -> void:
@@ -122,6 +106,7 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 			global_position.y = Terrain.height(Vector2(global_position.x, global_position.z), GameState.dug)
 		rotation.y = PI * 0.75
 		moment.point = global_position
+		PlushSpider.walk(_visual, 0.0, false)
 		moment.react(_visual)
 		if moment.phase in ["play", "rare"] and _ball == null:
 			_ball = RoundKit.node(self, "Pebble", "pet_pebble", func(k: RoundKit) -> void:
@@ -160,7 +145,8 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 	if paws != null and _placed and (GameClock.paused or GameClock.seconds_per_day <= 0 or not is_visible_in_tree()):
 		return
 	var previous := global_position
-	if not _placed or previous.distance_to(at) > SNAP_DISTANCE:
+	var snap: bool = not _placed or previous.distance_to(at) > SNAP_DISTANCE
+	if snap:
 		global_position = at
 		_placed = true
 		if paws != null:
@@ -200,8 +186,11 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 		if not GameSettings.reduced_effects() and line.phase.trim_prefix("hot_") in ["catch", "prize"]:
 			var t: float = clampf((Time.get_ticks_msec() - line.start) / 480.0, 0, 1)
 			_visual.position.y += 0.8 * t * (1.0 - t)
-	if _visual is TarantulaRig:
-		(_visual as TarantulaRig).pace = 1.0 if moving else 0.0
+	if _visual is PlushSpider:
+		# One planted half-step covers twice the stride. Pace 1 is a full walk.
+		var walk_mps: float = 2.0 * PlushSpider.STRIDE * _visual.scale.z * PlushSpider.STEP_RATE / PI
+		var pace: float = 0.0 if snap or delta <= 0.0 else minf(travel.length() / (delta * walk_mps), 1.0)
+		PlushSpider.walk(_visual, pace, true)
 	elif _visual is PetModel:
 		(_visual as PetModel).pace = 1.0 if moving else 0.0
 	_speech_left = maxf(_speech_left - delta, 0.0)

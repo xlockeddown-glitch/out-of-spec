@@ -346,30 +346,30 @@ func test_only_the_nearest_wear_fur() -> String:
 	return ""
 
 
-## Not every spider is a toy: the wild ones of the vent and the Phobos tunnel keep their own shape,
-## and an empty hand is no error.
-func test_the_ones_that_are_not_plush_are_left_alone() -> String:
+## The wild spiders wear plush now too. The old box builder still works on its own,
+## and the pose helpers must leave its output and an empty hand alone.
+func test_plush_helpers_leave_the_old_box_models_alone() -> String:
 	if PlushSpider.dress(null, "curlyhair") or PlushSpider.instead_of(null, "curlyhair") != null:
 		return "There is nothing to dress."
 	for id: String in [RareSpiderLook.VENT_ID, RareSpiderLook.BANDED_ID]:
 		var holder := Node3D.new()
-		var wild: Node3D = RareSpiderLook.build(id)
-		holder.add_child(wild)
-		var parts: int = wild.find_children("*", "MeshInstance3D", true, false).size()
+		var legacy: Node3D = RareSpiderLook.build(id)
+		holder.add_child(legacy)
+		var parts: int = legacy.find_children("*", "MeshInstance3D", true, false).size()
 		var exuvia := Node3D.new()
-		PlushSpider.shed(exuvia, wild)
-		PlushSpider.feel(wild, 1.0)
-		PlushSpider.molt(wild, Molts.Stage.SOFT, 0.0)
-		PlushSpider.walk(wild, 1.0, true)
+		PlushSpider.shed(exuvia, legacy)
+		PlushSpider.feel(legacy, 1.0)
+		PlushSpider.molt(legacy, Molts.Stage.SOFT, 0.0)
+		PlushSpider.walk(legacy, 1.0, true)
 		var why: String = ""
-		if parts == 0 or not wild.visible or not wild.find_children("*", "Skeleton3D", true, false).is_empty():
-			why = "The wild %s has %d parts, or is a toy." % [id, parts]
+		if parts == 0 or not legacy.visible or not legacy.find_children("*", "Skeleton3D", true, false).is_empty():
+			why = "The legacy %s has %d parts, or is a toy." % [id, parts]
 		elif PlushSpider.band_legs(holder, null):
-			why = "The wild %s got plush leg bands." % id
+			why = "The legacy %s got plush leg bands." % id
 		elif exuvia.get_child_count() != 0:
-			why = "The wild %s got a plush old skin." % id
-		elif holder.get_child_count() != 1 or wild.find_children("*", "MeshInstance3D", true, false).size() != parts:
-			why = "The wild %s was changed." % id
+			why = "The legacy %s got a plush old skin." % id
+		elif holder.get_child_count() != 1 or legacy.find_children("*", "MeshInstance3D", true, false).size() != parts:
+			why = "The legacy %s was changed." % id
 		exuvia.free()
 		holder.free()
 		if why != "":
