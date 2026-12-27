@@ -11,10 +11,13 @@ var _marks: Array[Dictionary] = []
 var _clear: Dictionary[Vector2i, bool] = {}
 var _stands: Array[int] = []
 var _ticket := 0
+var _removing := false
 var _turn := 0
 var _elapsed := 0.0
 var _hearts := -1
 var _waiting := false
+# What the host never answered in time: its late refusal is still told.
+var _lost: Array = []
 
 func _ready() -> void:
 	for changed: Signal in [GameState.structures_changed, GameState.stone_changed, GameState.crops_changed]:
@@ -29,6 +32,7 @@ func _load_farm() -> void:
 	_turn += 1
 	_ticket = 0
 	_waiting = false
+	_lost.clear()
 	_hearts = -1
 	refresh()
 
@@ -123,7 +127,7 @@ func _point(p: Vector2) -> Vector4:
 		var legs := ((boots / Vector2(0.15, 0.34)).length() - 1) * 0.15
 		var body := ((q / Vector2(0.19, 0.44)).length() - 1) * 0.19
 		var head := q.distance_to(Vector2(0, 0.65)) - 0.22
-		sink = 1 - smoothstep(-0.115, 0.073, minf(minf(wing, legs), minf(body, head)))
+		sink = maxf(sink, 1 - smoothstep(-0.115, 0.073, minf(minf(wing, legs), minf(body, head))))
 	var v := ForageView._ground(p)
 	return Vector4(v.x, v.y + height - 0.115 * sink, v.z, maxf(sink, 0.45 * smoothstep(3.33, 3.8, edge)))
 
@@ -169,10 +173,12 @@ func target() -> Dictionary:
 		words = "Build a snow friend"
 		if b:
 			reason = "Made by %s" % CoopUI.player_name(b.who)
+			var wait := ""
 			if first > 0:
-				reason += ". Free tomorrow." if first == 1 else ". Next stand in %d days." % first
+				wait = ". Free tomorrow." if first == 1 else ". Next stand in %d days." % first
+			reason += wait
 			if b.who == who:
-				words = "Take yours down" + (". " + reason.get_slice(". ", 1) if first > 0 else "")
+				words = "Take yours down" + wait
 				reason = ""
 	else:
 		reason = SnowPlay.problem(GameState.snow_play, who, p)
@@ -193,11 +199,11 @@ func use(target_row: Dictionary) -> void:
 	_turn += 1
 	var run := _turn
 	_waiting = true
-	var answer: Dictionary
-	if slot >= 0:
-		answer = await FarmCommands.request(&"snow_remove", [slot, b.day, b.number])
-	else:
-		answer = await FarmCommands.request(&"snow_start", [-1, GameClock.get_day_index(), "", 0])
+	_lost.clear()
+	_removing = slot >= 0
+	var action := &"snow_remove" if _removing else &"snow_start"
+	var args: Array = [slot, b.day, b.number] if _removing else [-1, GameClock.get_day_index(), "", 0]
+	var answer: Dictionary = await FarmCommands.request(action, args)
 	if run != _turn:
 		if answer.has("ticket"):
 			FarmCommands.request(&"snow_cancel", [answer.ticket])
@@ -206,21 +212,26 @@ func use(target_row: Dictionary) -> void:
 	if not answer.ok:
 		if slot < 0 and answer.reason == ZonePresence.NO_ANSWER:
 			FarmCommands.request(&"snow_cancel", [0])
-		line.emit(answer.reason)
+		_told(action, args, answer)
 	elif slot < 0:
 		_ticket = answer.ticket
 		sound(get_parent(), preload("res://assets/sounds/farm_angel.wav"))
 		_elapsed = 0
 
 func _input(event: InputEvent) -> void:
-	if (_ticket or _waiting) and not PlaytestNotes.is_typing() and event.is_action_pressed(&"ui_cancel"):
+	# With a panel open, Esc belongs to the panel.
+	if (_ticket or _waiting) and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_stop()
 
 func _stop() -> void:
 	_turn += 1
+	if _waiting:
+		FarmCommands.cancel_wait()
+	# A friend being taken down holds no turn on the host.
+	if _ticket or not _removing:
+		FarmCommands.request(&"snow_cancel", [_ticket])
 	_waiting = false
-	FarmCommands.request(&"snow_cancel", [_ticket])
 	_ticket = 0
 
 func _process(delta: float) -> void:
@@ -233,16 +244,26 @@ func _process(delta: float) -> void:
 	if _elapsed >= 3:
 		_waiting = true
 		var run := _turn
-		var answer: Dictionary = await FarmCommands.request(&"snow_finish", [_ticket, 0])
+		var args: Array = [_ticket, 0]
+		var answer: Dictionary = await FarmCommands.request(&"snow_finish", args)
 		if run == _turn:
 			_ticket = 0
 			_waiting = false
 			if not answer.ok:
-				line.emit(answer.reason)
+				_told(&"snow_finish", args, answer)
 
+func _told(action: StringName, args: Array, answer: Dictionary) -> void:
+	if answer.reason == FarmCommands.MAYBE_DONE_TEXT:
+		_lost = [action, args]
+	line.emit(answer.reason)
+
+# A late success shows by itself in the snow.
 func _late(action: StringName, args: Array, reply: Variant) -> void:
-	if action == &"snow_start" and args[0] == -1 and reply is Dictionary and reply.ok:
-		FarmCommands.request(&"snow_cancel", [reply.ticket])
+	if _lost != [action, args]:
+		return
+	_lost.clear()
+	if reply is Dictionary and not reply.ok:
+		line.emit(reply.reason)
 
 static func sound(parent: Node, stream: AudioStream) -> void:
 	var audio := AudioStreamPlayer.new()

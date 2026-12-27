@@ -1042,8 +1042,14 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 ## Host: says who is out and where.
 func tick(now: int) -> void:
 	for who: String in angels.keys():
-		var age: int = Time.get_ticks_msec() - angels[who].start
-		if is_riding(who) or age > 6000 or (who in out and ClaimCase.foot_of(farm, who).distance_to(angels[who].at) > 0.08):
+		var pose: Dictionary = angels[who]
+		var there: bool = is_out_on_farm(who) and ClaimCase.foot_of(farm, who).distance_to(pose.at) <= 0.08
+		# The word that a friend lay down can pass the word of where they walked. So a guest
+		# waits to see a friend there once before their place counts against them.
+		if there:
+			pose.seen = true
+		var known: bool = not _is_guest() or who == farm.local_player_id or pose.has("seen")
+		if is_riding(who) or Time.get_ticks_msec() - pose.start > 6000 or (known and not there):
 			step_off(who)
 	for who: String in gathering.keys():
 		var pose: Dictionary = gathering[who]

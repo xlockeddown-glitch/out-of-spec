@@ -310,10 +310,7 @@ func _process(delta: float) -> void:
 		_readings = taken
 	if _lying and (_seated or not CoopWalkers.angels.has(_carrier)):
 		_lying = false
-		for part: GeometryInstance3D in _snow_fade:
-			if is_instance_valid(part):
-				part.transparency = 0
-		_snow_fade.clear()
+		_end_snow_fade()
 		_figure.rotation = Vector3.ZERO
 		_figure.position = Vector3.ZERO
 		for leg: MeshInstance3D in _legs:
@@ -1057,6 +1054,13 @@ func _drop_find() -> void:
 	_refresh_can()
 
 
+func _end_snow_fade() -> void:
+	for part: GeometryInstance3D in _snow_fade:
+		if is_instance_valid(part):
+			part.transparency = 0
+	_snow_fade.clear()
+
+
 func _snow_pose(age: float) -> void:
 	if not _lying:
 		_lying = true
@@ -1068,6 +1072,8 @@ func _snow_pose(age: float) -> void:
 	var still := GameSettings.reduced_effects()
 	if still and _snow_fade.is_empty():
 		_snow_fade.assign(_figure.find_children("*", "GeometryInstance3D", true, false))
+	elif not still and not _snow_fade.is_empty():
+		_end_snow_fade()
 	for part: GeometryInstance3D in _snow_fade:
 		if is_instance_valid(part):
 			part.transparency = 0.55 * (1 - smoothstep(0, 0.2, age) + smoothstep(2.8, 3, age))

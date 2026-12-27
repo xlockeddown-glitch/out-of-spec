@@ -19,7 +19,6 @@ var _closed := false
 var _waiting := false
 var _ticket := 0
 var _lost: Array = []
-var _day := GameClock.get_day_index()
 var _age := 0.0
 
 func _ready() -> void:
@@ -88,6 +87,12 @@ func _ready() -> void:
 	paper.add_child(_hint)
 	_build = _key("Build it", Vector2(653, 616), 200, _ask)
 	_drop = _key("Stack", Vector2(653, 616), 200, _press)
+	_drop.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	# A nudged stick stays on Stack. Not now still takes a click, and Esc or B leaves.
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		_drop.set_focus_neighbor(side, ^".")
+	_drop.focus_next = ^"."
+	_drop.focus_previous = ^"."
 	_drop.hide()
 	_back = _key("Not now", Vector2(883, 616), 200, close)
 	_back.grab_focus()
@@ -162,7 +167,7 @@ func _ask() -> void:
 		key.mouse_filter = MOUSE_FILTER_IGNORE
 	_hint.text = "Checking the stand..."
 	var mode := MinigameSettings.Mode.OFF if GameSettings.reduced_effects() else MinigameSettings.mode()
-	var reply: Dictionary = await FarmCommands.request(&"snow_start", [slot, _day, "/".join(picks), mode])
+	var reply: Dictionary = await FarmCommands.request(&"snow_start", [slot, GameClock.get_day_index(), "/".join(picks), mode])
 	if _closed:
 		return
 	_waiting = false

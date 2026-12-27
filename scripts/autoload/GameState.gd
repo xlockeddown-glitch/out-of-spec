@@ -20137,7 +20137,9 @@ func snow_start(slot: int, day: int, style: String, mode: int, player_id: String
 	var quick := slot != -1 and mode in [MinigameSettings.Mode.OFF, MinigameSettings.Mode.RELAXED]
 	var now := Time.get_ticks_msec()
 	_snow_turns[who] = {"ticket": ticket, "day": day, "slot": slot, "at": at, "yaw": pose[3], "style": style,
-		"quick": quick, "from": now + (0 if quick else (2900 if slot == -1 else 5800)), "until": now + 30000}
+		"quick": quick, "from": now + (0 if quick else (2900 if slot == -1 else 5800)),
+		# A stand's turn holds up nobody else, so it waits out a pause or a note. The day still ends it.
+		"until": now + 30000 if slot == -1 else INF}
 	if slot == -1:
 		_walkers().snow_pose(who, at, true)
 	return {"ok": true, "ticket": ticket}
@@ -20253,7 +20255,6 @@ func shape_finish(ticket: int, quality: int, player_id: String = "") -> Dictiona
 		found.append(item)
 	_award_xp("old_shape_" + ["1", "2", "3", "rare"][turn.under if missed else turn.band], who, 1.1 if quality >= 850 else 1.0)
 	_walkers().mining_pose(who, "shape", str(turn.slot + 3 * OldShapes.NOTES.keys().find(item)), "cheer" if turn.band == 3 else "pick")
-	snow_play_changed.emit()
 	old_shapes_changed.emit()
 	return {"ok": true, "item": item, "fresh": fresh, "missed": missed}
 
