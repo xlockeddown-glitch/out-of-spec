@@ -79,6 +79,10 @@ func world_to_cell(world_pos: Vector3) -> Vector3i:
 
 
 func till_cell(cell: Vector3i) -> TillResult:
+	if GameState.plantings.has(cell):
+		return TillResult.ALREADY_TILLED
+	if GameState.field_problem(cell) != "":
+		return TillResult.NOT_SOIL
 	match get_cell_item(cell):
 		Tile.SOIL_UNTILLED:
 			if not await FarmCommands.request(&"till", [cell]) and not GameState.tilled_cells.has(cell):
@@ -94,13 +98,9 @@ func till_cell(cell: Vector3i) -> TillResult:
 ## Whether till_cell() and what follows it change this cell now: soil not tilled yet, tilled
 ## soil with nothing in it, or a crop that is ready. A crop still growing takes nothing.
 func takes_work(cell: Vector3i) -> bool:
-	match get_cell_item(cell):
-		Tile.SOIL_UNTILLED:
-			return true
-		Tile.SOIL_TILLED:
-			return not GameState.plantings.has(cell) or GameState.is_crop_ready(cell)
-		_:
-			return false
+	if GameState.plantings.has(cell):
+		return GameState.is_crop_ready(cell)
+	return GameState.field_problem(cell) == "" and get_cell_item(cell) != INVALID_CELL_ITEM
 
 
 func _on_soil_tilled(cell: Vector3i) -> void:

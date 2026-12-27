@@ -2950,6 +2950,10 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 	elif GameState.plantings.has(cell):
 		_hud.push_log(GameState.crop_status_text(cell) + ". %s the set point." % set_point_keys_text())
 	else:
+		var why: String = GameState.field_problem(cell)
+		if why != "":
+			_hud.push_log(why)
+			return
 		var problem: String = await FarmCommands.request(&"plant_crop", [cell, seed_id, offset_steps])
 		if not is_inside_tree():
 			return
@@ -2962,7 +2966,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 
 
 func _on_till_rejected(reason: String) -> void:
-	_hud.push_log("TILL FAILED: %s" % reason)
+	_hud.push_log(reason if reason in [GameState.FIELD_LANE, GameState.RESTING_SOIL] else "TILL FAILED: %s" % reason)
 
 
 func _on_dig_rejected(reason: String) -> void:
@@ -3865,7 +3869,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.is_action_pressed(&"rover_till") and not CoopWalkers.away_from_own_rover():
 			var cell: Vector3i = _rover.cell_under()
-			var plant: bool = GameState.tilled_cells.has(cell) and not GameState.plantings.has(cell)
+			var plant: bool = GameState.field_problem(cell) == "" and GameState.tilled_cells.has(cell) and not GameState.plantings.has(cell)
 			_toolbar.tools.pick(FarmTools.Tool.SEEDS if plant else FarmTools.Tool.HANDS)
 		for shortcut: StringName in FarmTools.SHORTCUTS:
 			if event.is_action_pressed(shortcut):

@@ -860,7 +860,7 @@ func _till_under_rover(seed_id: String, offset_steps: int) -> void:
 		FarmGrid.TillResult.ALREADY_TILLED:
 			tilled_cell_used.emit(cell, seed_id, offset_steps)
 		FarmGrid.TillResult.NOT_SOIL:
-			till_rejected.emit("No soil under tractor.")
+			till_rejected.emit(GameState.field_problem(cell))
 		FarmGrid.TillResult.REFUSED:
 			till_rejected.emit("The host did not till it.")
 
