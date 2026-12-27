@@ -137,8 +137,10 @@ const BottleView: GDScript = preload("res://scripts/world/bottle_view.gd")
 var _bottles: BottleView
 var _river_pump_site: RiverPumpSite  # slice 389
 var _pucker_lake: PuckerLake  # slice 481
+const FetchRound := preload("res://scripts/ui/fetch_round.gd")
 const SkipRound: GDScript = preload("res://scripts/ui/skipping_round.gd")
 var _skipping: SkipRound
+var _fetch: FetchRound
 var _pucker_asking: bool = false  # slice 483: a job at the lake is out
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
@@ -373,11 +375,11 @@ func _ready() -> void:
 		_skipping.beach = SkipRound.View.new()
 		_pucker_lake.add_child(_skipping.beach)
 		_hud.get_parent().add_child(_skipping)
-	var fetch := preload("res://scripts/ui/fetch_round.gd").new()
-	fetch.world = _world_view
-	fetch.floor_px = HINT_CLEAR_PX
-	fetch.beach_busy = func() -> bool: return (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
-	_hud.get_parent().add_child(fetch)
+	_fetch = FetchRound.new()
+	_fetch.world = _world_view
+	_fetch.floor_at = _prompt_floor
+	_fetch.beach_busy = func() -> bool: return (_skipping != null and _skipping.visible) or (_bottles != null and _bottles.target() >= 0)
+	_hud.get_parent().add_child(_fetch)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	$WorldView/WorldViewport/World.add_child(SnowBank.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
@@ -2491,6 +2493,12 @@ func fuel_prompts_shown() -> bool:
 	return not _on_errand() and not GameState.tractor_locked(str(tank.get("rover_id", "")))
 
 
+## Above the hint line, and above the lake's caption while that shows.
+func _prompt_floor() -> float:
+	var picture: Node = _pucker_lake.opening() if _pucker_lake != null else null
+	return maxf(HINT_CLEAR_PX, picture.caption_height()) if picture != null else HINT_CLEAR_PX
+
+
 func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: String = "") -> void:
 	var camera: Camera3D = _world_camera
 	var view: PhoneWorldView = _world_view
@@ -2505,9 +2513,9 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: S
 	prompt.corner = _hud.strip.corner_rect() if _hud.put_away else Rect2()
 	prompt.limit = view.clear_rect().size
 	if prompt == _verb_prompt:
-		prompt.floor_px = HINT_CLEAR_PX
-		if _pucker_lake != null and _pucker_lake.opening() != null:
-			prompt.floor_px = maxf(prompt.floor_px, _pucker_lake.opening().caption_height())
+		prompt.floor_px = _prompt_floor()
+		if _fetch != null and _fetch.visible:
+			prompt.floor_px += _fetch.size.y + VerbPrompt.EDGE_PX
 	prompt.label_origin = view.position
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName, tail)
 	if not GameState.fetch_runs.is_empty():

@@ -8,6 +8,9 @@ const LIMIT := 1000000000
 const OFF := MinigameSettings.Mode.OFF
 const BAND := 0.54
 const REACH := 2.6
+## A guest's bar runs one trip behind the host's clock, and the press takes another trip back.
+## So the host waits this much longer for a guest, at the late end only. [PLACEHOLDER]
+const LATE_S := 0.35
 
 
 static func valid(books: Variant, guests: Variant) -> bool:
@@ -145,6 +148,14 @@ static func width(run: Dictionary) -> float:
 	return BAND * MinigameSettings.sweet_factor(run.mode)
 
 
+## The runs without their clocks, which every snapshot moves.
+static func timeless(runs: Dictionary) -> Dictionary:
+	var out: Dictionary = runs.duplicate(true)
+	for owner: Variant in out:
+		out[owner].erase("age")
+	return out
+
+
 static func give_at(run: Dictionary) -> Vector2:
 	return run.home.move_toward(run.toy, 1.35)
 
@@ -162,7 +173,8 @@ static func take(farm: Node, who: String, owner: String, number: int) -> String:
 		return "One try each."
 	# An early press cannot turn into a catch on replay. Friends still get a turn.
 	run.tried.append(who)
-	if absf(run.age - toss(run)) > width(run):
+	var late: float = run.age - toss(run)
+	if late < -width(run) or late > width(run) + (0.0 if who == farm.HOST_PLAYER_ID else LATE_S):
 		farm.fetch_changed.emit()
 		return "That one slipped by."
 	run.caught = who

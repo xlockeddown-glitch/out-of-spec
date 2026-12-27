@@ -4,7 +4,7 @@ extends Control
 const ACTION := &"rover_till"
 const FILL := 1.25
 var world: PhoneWorldView
-var floor_px: float
+var floor_at: Callable  ## What the hint line and the lake caption take at the foot of the view.
 var beach_busy: Callable
 var _held: InputEvent
 var _power: float
@@ -43,7 +43,7 @@ func cancel() -> void:
 
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+	if what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and not _waiting:
 		cancel()
 
 
@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 	var pet := GameState.active_pet(me)
 	var ours := PetFetch.ready(GameState, me, pet)
 	if (not ours and GameState.fetch_runs.is_empty()) or not _free() or (_held != null and (_kind != pet or not ours)):
-		if visible or _waiting:
+		if visible:  # A sent throw or catch is hidden, and still gets its answer.
 			cancel()
 		return
 	_owner = ""
@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 	if visible:
 		var room := world.clear_rect().size if world != null else get_viewport_rect().size
 		size = Vector2(minf(540, room.x - 16), 84 if _held != null or _band > 0 else 50)
-		position = Vector2((room.x - size.x) * 0.5, room.y - floor_px - size.y)
+		position = Vector2((room.x - size.x) * 0.5, room.y - floor_at.call() - VerbPrompt.EDGE_PX - size.y)
 		_label.text = words
 		_label.size = Vector2(size.x, 46)
 		queue_redraw()
