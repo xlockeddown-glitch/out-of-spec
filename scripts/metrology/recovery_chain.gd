@@ -560,6 +560,101 @@ static func next_job(farm: Node) -> Dictionary:
 
 # --- On screen ------------------------------------------------------------------------
 
+## Each instrument gets one place in the count, even if it takes two visits.
+## Taking the job, asking and passing are the other three steps.
+static func next_step(farm: Node) -> Dictionary:
+	var stage: String = stage_of(farm)
+	if stage == "":
+		return {}
+	var total: int = farm.unit_ids().size() + farm.standard_ids().size() + 3
+	if stage == "offered":
+		return _step("take", "cal_lab", 1, total)
+	if stage == "stamped":
+		return _step("passed", "", total, total)
+	var rows: Dictionary = work(farm)
+	total = rows.size() + 3
+	if stage == "asked":
+		return _step("audit", "", total, total, "", [SP811.integer(farm.recal_state.audit)])
+	var number: int = 2 + rows.values().count("done")
+	var wait_for: String = ""
+	for id: String in rows:
+		var action: String = rows[id]
+		match action:
+			"done":
+				continue
+			"away", "wait":
+				if wait_for == "" or (action == "away" and not farm.at_oirm.has(wait_for)):
+					wait_for = id
+				continue
+			"dip", "gauge":
+				return _step(action, "tractor", number, total, id)
+			"prove", "adjust":
+				return _step(action, "fuel_pump", number, total, id)
+			"relay":
+				return _step(action, "tractor", number, total, id)
+			"tag", "bench":
+				return _step(action, "cal_lab", number, total, id, [farm.instrument_name(id)])
+			"send":
+				return _step(action, "cal_lab", number, total, id)
+	if wait_for != "":
+		if farm.at_oirm.has(wait_for):
+			return _step("away", "", number, total, wait_for, [SP811.integer(farm.at_oirm[wait_for])])
+		var above: String = _blocker(farm, wait_for)
+		return _step("wait", "", number, total, wait_for, [farm.instrument_name(above)])
+	return _step("ask", "cal_lab", total - 1, total)
+
+
+static func _step(key: String, place: String, number: int, total: int, id: String = "", args: Array = []) -> Dictionary:
+	return { "text": line("next_" + key) % args, "short": line("short_" + key) % args,
+		"place": place, "instrument": id, "step": number, "of": total }
+
+
+## An old record may still stand once its standard comes back. For a new
+## calibration it is today's reference that must be in order.
+static func _blocker(farm: Node, id: String) -> String:
+	var old: Dictionary = trouble(farm, id)
+	if not old.is_empty() and old.id != id and paper_fault(farm, id) == "":
+		return old.id
+	return str(trouble(farm, farm.get_sensor(id).calibrated_by).get("id", ""))
+
+
+static func first_done(farm: Node, id: String) -> bool:
+	var today: int = GameClock.get_day_index()
+	if id == farm.FUEL_GAUGE_ID:
+		return farm._fuel_dips.get(farm._tank_id(farm.rover_for(farm.local_player_id)), -1) == today
+	return id == farm.PUMP_METER_ID and farm.farm_fuel_proving.get("day", -1) == today
+
+
+## The guide and the bench group the same rows. A tag alone needs lifting,
+## but a calibration or OIRM return already takes care of its own tag.
+static func work(farm: Node) -> Dictionary:
+	var rows: Dictionary = {}
+	var day: int = audit_day(farm)
+	var sending: Array[String] = to_send(farm)
+	for id: String in members(farm):
+		var sensor: DriftingSensor = farm.get_sensor(id)
+		var renew: bool = sensor.is_overdue(day) and not farm.is_relay_locked(id)
+		if farm.at_oirm.has(id):
+			rows[id] = "away"
+		elif is_verified(farm, id) and not renew:
+			rows[id] = "done"
+		elif id in sending:
+			rows[id] = "send"
+		elif _blocker(farm, id) != "":
+			rows[id] = "wait"
+		elif not renew and paper_fault(farm, id) == "":
+			rows[id] = "tag"
+		elif sensor.relay_disciplined:
+			rows[id] = "relay"
+		elif id == farm.FUEL_GAUGE_ID:
+			rows[id] = "gauge" if first_done(farm, id) else "dip"
+		elif id == farm.PUMP_METER_ID:
+			rows[id] = "adjust" if first_done(farm, id) else "prove"
+		else:
+			rows[id] = "bench"
+	return rows
+
+
 ## The phone's one line, or "". It is worked out again each time and never posted.
 static func phone_text(farm: Node) -> String:
 	var stage: String = stage_of(farm)
