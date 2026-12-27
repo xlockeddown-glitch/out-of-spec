@@ -7,6 +7,7 @@ extends Control
 ## Press interact / accept to stop the marker inside the zone; cancel closes.
 ## While a line is out the pad starts on the track, where A stops the marker.
 
+const GROW_SECONDS: float = 0.55
 const BAR_SIZE: Vector2 = Vector2(640, 52)
 ## [PLACEHOLDER] How far one press of up or down moves the catch log, px.
 const LOG_STEP_PX: int = 140
@@ -24,6 +25,11 @@ var _title: Label
 var _info: Label
 var _water: Label  # conditions at the West River or Pucker Lake
 var _picture: TextureRect  # the catch, at Pucker Lake only
+var _size_line: Label
+var _last_level: int = 0
+var _last_rod: int = 0
+var _grow_left: float = 0.0
+var _from_width: float
 var _track: Control
 var _buttons: Container
 var _again: Button
@@ -344,6 +350,8 @@ func _build_bar(column: VBoxContainer) -> void:
 		var line: String = "Your pole: Steady %s, Smooth %s, Reach %s" % [MinigameScore.grade_name(pole.parts.rod),
 			MinigameScore.grade_name(pole.parts.drag), MinigameScore.grade_name(pole.parts.rings)]
 		column.add_child(ScopeTheme.label(line, ScopeTheme.CARD_INK_MUTED, 18))
+	_size_line = ScopeTheme.label("", ScopeTheme.CARD_INK, 18)
+	column.add_child(_size_line)
 	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _spot == Fishing.PUCKER_LAKE:
@@ -481,6 +489,7 @@ func _cast() -> void:
 	var mine: int = _cast_count
 	_track.grab_focus()  # not CLOSE: a second tap of pad A while waiting must not close the panel
 	_reset_card()
+	_size_line.hide()
 	_again.hide()
 	_playing = false
 	_bar = null
@@ -512,14 +521,24 @@ func _cast() -> void:
 
 
 static func valid_bonus(bite: Dictionary) -> bool:
-	return bite.get("steady") is int and bite.steady in [0, 4, 8, 12] \
-			and bite.get("smooth") is int and bite.smooth in [0, 3, 6, 9]
+	return bite.get("steady") is int and bite.steady in Fishing.STEADY \
+			and bite.get("smooth") is int and bite.smooth in Fishing.SMOOTH
 
 
 func _begin(bite: Dictionary, mode: int) -> void:
 	_hot = bite.get("hot", false)
 	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
 	_bar = FishingBar.new(bite.level, bite.difficulty, null, bite.style, bite.special, mode, bite.get("steady", 0), bite.get("smooth", 0))
+	# Compare the same fish and mode with the last cast's gear and skill.
+	var rod: int = bite.get("steady", 0)
+	_grow_left = 0.0
+	if _last_level > 0 and not _bar.off and not GameSettings.reduced_effects() and (bite.level > _last_level or rod > _last_rod):
+		_from_width = FishingBar.new(_last_level, bite.difficulty, null, bite.style, bite.special, mode, _last_rod).width
+		if _from_width < _bar.width:
+			_grow_left = GROW_SECONDS
+	_last_level = bite.level
+	_last_rod = rod
+	_update_size()
 	_earliest = Time.get_ticks_msec() + Fishing.MIN_REEL_MSEC
 	_playing = true
 	_skip_input = true
@@ -539,6 +558,12 @@ func _begin(bite: Dictionary, mode: int) -> void:
 		MinigameSettings.mark_practiced(key)
 	_cue()
 	_focus_next()
+
+
+func _update_size() -> void:
+	_size_line.visible = not _bar.off and not _bar.steering() and not _bar.finished
+	_size_line.text = "Bar size: %s %%   Fishing %s, rod +%s %%" % [
+		SP811.number(_bar.width * 100.0, 1), SP811.integer(_last_level), SP811.integer(_last_rod)]
 
 
 func _cue() -> void:
@@ -612,8 +637,14 @@ func _process(delta: float) -> void:
 
 
 func _step(delta: float, press: bool) -> void:
+	if _grow_left > 0.0 and _bar.hint_left <= 0.0:
+		_grow_left = maxf(0.0, _grow_left - delta)
+		_track.queue_redraw()
+		return
 	var event: FishingBar.Event = _bar.step(delta, press, _released, _way)
 	_track.queue_redraw()
+	if event != FishingBar.Event.NONE:
+		_update_size()
 	if event == FishingBar.Event.FINISHED:
 		_playing = false
 		_landing = true
@@ -788,8 +819,18 @@ static func step_mark(qualities: Array[float], i: int) -> String:
 	return "tick" if qualities[i] > 0.0 else "cross"
 
 
+func _shown_width() -> float:
+	return lerpf(_from_width, _bar.width, smoothstep(0.0, GROW_SECONDS, GROW_SECONDS - _grow_left))
+
+
 func _mark(x: float, color: Color) -> void:
-	var width: float = _bar.width * _track.size.x
+	var width: float = _shown_width() * _track.size.x
+	if _grow_left > 0.0:
+		var light: float = sin(PI * _grow_left / GROW_SECONDS)
+		for edge: int in range(10, 0, -2):
+			var rim: float = minf(edge, minf(x, _track.size.x - x) - width / 2)
+			_track.draw_rect(Rect2(x - width / 2 - rim, 0, width + rim * 2, 33), ScopeTheme.GLASS_DEEP.lerp(color, light * (12 - edge) / 16))
+		color = color.lerp(ScopeTheme.INK, 0.35 * light)
 	_track.draw_rect(Rect2(x - width / 2, 0, width, 33), color.darkened(0.25))
 	_track.draw_line(Vector2(x, 0), Vector2(x, 33), ScopeTheme.GLASS_DEEP, 3)
 

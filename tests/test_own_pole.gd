@@ -233,7 +233,7 @@ func test_host_bite_overrides_guest() -> String:
 		farm.fishing_poles[who] = _own(95)
 		guest.commands.state.fishing_poles[who] = {"kind": "spare"}
 		var bite: Dictionary = _ask(guest, &"fish_bite", [Fishing.WEST_RIVER])
-		if not bite.ok or bite.steady != 12 or bite.smooth != 9 or bite.has("lift"):
+		if not bite.ok or bite.steady != 30 or bite.smooth != 12 or bite.has("lift"):
 			return "Wrong player's pole in the host reply."
 		for bad: Dictionary in [{"smooth": 10}, {"steady": -1}, {"smooth": 3.0}, {"steady": true}]:
 			if FishingUI.valid_bonus(bite.merged(bad, true)):
@@ -243,12 +243,12 @@ func test_host_bite_overrides_guest() -> String:
 
 func test_bonuses_and_special_loss() -> String:
 	for row: Array in [[59, 0], [60, 1], [80, 2], [95, 3]]:
-		if Fishing.bonuses(_own(row[0])) != Vector3i(4, 3, 2) * row[1]:
+		if Fishing.bonuses(_own(row[0])) != Vector3i(10, 4, 2) * row[1]:
 			return "Bad bonus at %d." % row[0]
 	var spare := FishingBar.new(1, 0.5)
-	if spare.width != 0.14 + 0.20 * 0.5 or spare.speed != 0.9 + 1.4 * 0.5 or Fishing.bonuses({"kind": "spare"}) != Vector3i.ZERO:
+	if not is_equal_approx(spare.width, 0.15) or spare.speed != 0.9 + 1.4 * 0.5 or Fishing.bonuses({"kind": "spare"}) != Vector3i.ZERO:
 		return "Changed the loaner."
-	var bar := FishingBar.new(60, 0.4, null, "steady", true, MinigameSettings.Mode.RELAXED, 12, 9)
+	var bar := FishingBar.new(60, 0.4, null, "steady", true, MinigameSettings.Mode.RELAXED, 30, 12)
 	bar.step(2.0, false)
 	bar.step(0.0, true)
 	bar.step(0.01, true)
@@ -294,8 +294,8 @@ func test_bar_uses_host_not_local_pole() -> String:
 		var bank: Vector2 = WestRiver.bridge_at()
 		CoopWalkers.stand(ME, Vector3(bank.x, 0, bank.y))
 		var ui := FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, Fishing.WEST_RIVER)
-		ui._begin({"level": 1, "difficulty": 0.5, "style": "steady", "special": false, "steady": 12, "smooth": 9}, MinigameSettings.Mode.STANDARD)
-		var matches: bool = is_equal_approx(ui._bar.width, 0.24 * 1.12) and is_equal_approx(ui._bar.speed, 1.6 * 0.91)
+		ui._begin({"level": 1, "difficulty": 0.5, "style": "steady", "special": false, "steady": 30, "smooth": 12}, MinigameSettings.Mode.STANDARD)
+		var matches: bool = is_equal_approx(ui._bar.width, 0.15 * 1.30) and is_equal_approx(ui._bar.speed, 1.6 * 0.88)
 		ui.close()
 		return "" if matches else "The client replaced the host's fit.")
 

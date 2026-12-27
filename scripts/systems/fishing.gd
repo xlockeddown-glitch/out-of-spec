@@ -28,6 +28,8 @@ const BENCH_REACH_M: float = 1.6
 const BENCH_SIZE := Vector2(1.6, 0.8)
 const BENCH_FOOT := Rect2(BENCH - BENCH_SIZE * 0.5, BENCH_SIZE)
 const BENCH_REFUSAL: String = "Leave the ground by the rod bench clear."
+const STEADY: Array[int] = [0, 10, 20, 30]
+const SMOOTH: Array[int] = [0, 4, 8, 12]
 const PARTS: Array[String] = ["rod", "drag", "rings"]
 const PAINT: Dictionary = {"berry": "#c34b63", "lake": "#347bad", "fern": "#398263", "honey": "#e7a434", "plum": "#8059a0"}
 ## How long the host keeps a started part. Walking away frees it sooner.
@@ -494,7 +496,7 @@ static func rank_of(score: int) -> int:
 static func bonuses(pole: Dictionary) -> Vector3i:
 	if pole.get("kind") != "own":
 		return Vector3i.ZERO
-	return Vector3i(4 * rank_of(pole.parts.rod), 3 * rank_of(pole.parts.drag), 2 * rank_of(pole.parts.rings))
+	return Vector3i(STEADY[rank_of(pole.parts.rod)], SMOOTH[rank_of(pole.parts.drag)], 2 * rank_of(pole.parts.rings))
 
 
 static func cast_reason(spot_id: String) -> String:
