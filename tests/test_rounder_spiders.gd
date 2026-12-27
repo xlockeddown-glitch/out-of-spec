@@ -3,6 +3,8 @@ extends RefCounted
 
 const PETS: Array[String] = ["curlyhair", "cobalt_sentinel", "crystal_weaver"]
 const MARKS: Dictionary[String, Array] = {
+	VentSpider.SPECIES: ["cracks", "slag"],
+	RareSpiderLook.BANDED_ID: ["band", "collar", "leg bands"],
 	"curlyhair": ["curls"],
 	"cobalt_sentinel": ["blue legs"],
 	"crystal_weaver": ["emerald bands", "gems"],
@@ -118,4 +120,117 @@ func test_spiders_settle_in_every_bed_spot() -> String:
 					why = "%s does not fit %s: %s." % [id, key, box]
 				lying.free()
 		bed.free()
+	return why
+
+
+## Measure along her own axes, before she turns toward the grate or down the tunnel.
+func _wild(node: Node3D, id: String, old: Vector2) -> String:
+	var why: String = _coat(node, id)
+	if why != "":
+		return why
+	var spider := node as PlushSpider
+	var size: Vector3 = spider.build().mesh.get_aabb().size * spider.scale
+	if size.x > old.x or size.z > old.y or size.z < old.y * 0.7:
+		return "%s has grown or shrunk too much: %s." % [id, size]
+	return ""
+
+
+func test_vent_coat_clears_the_rim() -> String:
+	var kept: Dictionary = SaveGame.snapshot()
+	var reduced: bool = GameSettings.reduced_effects()
+	GameState.new_farm()
+	var setup: RefCounted = preload("res://tests/test_vent_spider.gd").new()
+	setup._ready_farm(GameState)
+	var vent := VentSpider.new()
+	_root().add_child(vent)
+	var spider: Node3D = vent.get_child(0)
+	var why: String = _wild(spider, VentSpider.SPECIES, Vector2(0.46, 0.418) * 4.0)
+	var rim: Vector3 = GameState.vent_spider_vent()["at"] + VentSpider.RIM
+	if not vent.visible or not vent.position.is_equal_approx(rim):
+		why = "She missed the rim."
+	GameSettings.set_reduced_effects(false)
+	GameState.vent_spider_lost_day = GameClock.get_day_index()
+	vent._process(0.25)
+	if not vent.visible or vent.position.y >= rim.y:
+		why = "She should be part way down."
+	vent._process(0.3)
+	var top: float = PetsAtHome._box_of(vent, spider).end.y + PlushSpider.FUR_LONG * spider.scale.y
+	if vent.visible or vent.position.y + top >= rim.y:
+		why = "Her back is still above the vent."
+	GameSettings.set_reduced_effects(true)
+	GameState.vent_spider_lost_day = 0
+	vent._process(0.001)
+	if not vent.visible or not vent.position.is_equal_approx(rim):
+		why = "With reduced effects she should be straight back up."
+	vent.free()
+	GameSettings.set_reduced_effects(reduced)
+	var back: String = SaveGame.restore(kept)
+	return why if why != "" else back
+
+
+func test_every_stray_keeps_its_bands_and_sway() -> String:
+	var tunnel := PhobosServiceTunnel.new()
+	_root().add_child(tunnel)
+	var why: String = ""
+	if tunnel.stray_nodes.size() != PhobosServiceTunnel.STRAY_COUNT:
+		why = "Missing strays."
+	tunnel._process(0.25)
+	for i: int in tunnel.stray_nodes.size():
+		var stray: Node3D = tunnel.stray_nodes[i]
+		why = _wild(stray, RareSpiderLook.BANDED_ID, Vector2(0.46, 0.415) * 1.85)
+		if why != "":
+			break
+		if stray != tunnel.get_node_or_null("Strays/Stray_%d" % i) or not stray.has_meta(&"base_yaw"):
+			why = "Stray %d lost its name or heading." % i
+			break
+		var yaw: float = stray.rotation.y
+		tunnel._process(0.1)
+		if is_equal_approx(yaw, stray.rotation.y):
+			why = "Stray %d no longer sways." % i
+			break
+	tunnel.free()
+	return why
+
+
+func test_the_blue_sentinel_runs_for_cover() -> String:
+	var out: bool = GameState.sentinel_out
+	GameState.sentinel_out = true
+	var sentinel := WildSentinel.new()
+	_root().add_child(sentinel)
+	var why: String = _wild(sentinel.get_child(0), "cobalt_sentinel", Vector2(0.329, 0.342) * 4.0)
+	if why == "":
+		var spider := sentinel.get_child(0) as PlushSpider
+		var rest: Transform3D = spider.bones().get_bone_pose(PlushLooks.LEG)
+		if not sentinel.visible or spider.pace != 0.0:
+			why = "She should be waiting at the sump."
+		GameState.sentinel_out = false
+		sentinel._refresh()
+		sentinel._process(0.2)
+		spider._process(0.2)
+		if not sentinel.visible or sentinel.position.z >= GameState.SENTINEL_AT.z or spider.pace <= 1.0 \
+				or rest.is_equal_approx(spider.bones().get_bone_pose(PlushLooks.LEG)):
+			why = "She did not run for cover."
+		sentinel._process(WildSentinel.BOLT_S)
+		if sentinel.visible:
+			why = "She is still in sight."
+	sentinel.free()
+	GameState.sentinel_out = out
+	return why
+
+
+func test_reduced_effects_quiet_every_coat() -> String:
+	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(true)
+	var camera := Camera3D.new()
+	_root().add_child(camera)
+	camera.make_current()
+	var why: String = ""
+	for id: String in MARKS:
+		var spider := PlushSpider.make(id)
+		_root().add_child(spider)
+		if not _still(spider):
+			why = "%s fidgets with reduced effects." % id
+		spider.free()
+	camera.free()
+	GameSettings.set_reduced_effects(reduced)
 	return why
