@@ -13,6 +13,8 @@ const BUSY_GROUP: StringName = &"farm_toolbar_busy"
 const HOP: float = 0.28
 const WIGGLE: float = 0.24
 const PRESS: float = 0.14
+## Inside its tile, from the tile's corner.
+const TAB := Rect2(32, 70, 36, 17)
 const PICTURES: Dictionary[Tool, Texture2D] = {
 	Tool.HANDS: preload("res://assets/ui/toolbar/hands.png"),
 	Tool.PROBE: preload("res://assets/ui/toolbar/probe.png"),
@@ -99,7 +101,9 @@ func _process(delta: float) -> void:
 	if not visible:
 		_hop = 0.0
 		_press = 0.0
-		_wiggle = 0.0
+		# A new tool still wiggles once the screen it was bought on has closed.
+		if _wiggle > 0.0 and GameSettings.reduced_effects():
+			_wiggle = 0.0
 		return
 	if _hop > 0.0 or _press > 0.0 or _wiggle > 0.0:
 		var step: float = INF if GameSettings.reduced_effects() else delta
@@ -136,7 +140,8 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	if charge != _charge or tools.slots != _slots or tools.picked() != _picked or crop != _crop or count != _count or _line != line or _off != off:
 		if tools.slots.size() != _slots.size():
 			_area = Rect2()
-		if _picked != tools.picked():
+		# A bar just made shows the remembered tool at rest.
+		if _picked != tools.picked() and not _slots.is_empty():
 			_hop = 0.0 if GameSettings.reduced_effects() else HOP
 		_slots = tools.slots
 		_picked = tools.picked()
@@ -160,6 +165,11 @@ func slot_rect(index: int) -> Rect2:
 	return Rect2(index * WIDTH + 2.0, y, WIDTH - 4.0, 78.0)
 
 
+## The tab under the picked tool, part of its target.
+func _tab_rect(index: int) -> Rect2:
+	return Rect2(slot_rect(index).position + TAB.position, TAB.size) if _slots[index] == _picked else Rect2()
+
+
 ## Draw the spring separately so clicks and tooltips keep the settled target.
 func _offset(tool: Tool) -> float:
 	if GameSettings.reduced_effects():
@@ -181,7 +191,7 @@ func _angle(tool: Tool) -> float:
 
 func _slot_at(at: Vector2) -> int:
 	for i: int in _slots.size():
-		if slot_rect(i).has_point(at):
+		if slot_rect(i).has_point(at) or _tab_rect(i).has_point(at):
 			return _slots[i]
 	return 0
 
@@ -228,7 +238,7 @@ func _draw() -> void:
 		var face: Rect2 = _face_rect(tool)
 		draw_style_box(_base, face.grow_individual(1, 1, 1, 4))
 		if tool == _picked:
-			draw_style_box(_tab, Rect2(32, 70, 36, 17))
+			draw_style_box(_tab, TAB)
 			draw_circle(Vector2(50, 81), 3, ScopeTheme.ENAMEL_TOP)
 		draw_style_box(_rim if tool == _picked else _face, face)
 		draw_style_box(_well, Rect2(25, 5, 50, 46))
@@ -267,6 +277,10 @@ func _stop_badge(tool: Tool) -> Rect2:
 	return Rect2(70, 27, 22, 22) if _off.has(tool) else Rect2()
 
 
+func _low_battery(tool: Tool) -> bool:
+	return tool == Tool.ELECTRIC and _charge <= 20
+
+
 func _badges(tool: Tool) -> void:
 	var stop: Rect2 = _stop_badge(tool)
 	if stop.has_area():
@@ -279,7 +293,7 @@ func _badges(tool: Tool) -> void:
 		draw_rect(Rect2(27, 40, 2, 6), ScopeTheme.GLASS_DEEP)
 		if _charge > 0:
 			draw_rect(Rect2(11, 39, ceilf(14 * _charge / 100.0), 8), ScopeTheme.AMBER if _charge <= 20 else ScopeTheme.TEAL)
-		if _charge <= 20:
+		if _low_battery(tool):
 			draw_string(ScopeTheme.display_font(), Vector2(77, 28), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ScopeTheme.CARD_ALERT)
 
 

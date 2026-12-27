@@ -1,6 +1,9 @@
 extends Node
 ## Local only. Keep the simulation running even while editing a note.
 
+const TOAST_AT := Vector2(24, 18)
+const TOAST_GAP: float = 16.0
+
 var base_dir: String = "user://playtest_notes"
 var _box: PanelContainer
 var _field: LineEdit
@@ -10,6 +13,9 @@ var _mouse_mode: Input.MouseMode
 var _previous_focus: Control
 var _shot: Image
 var _printed: bool = false
+## Untyped: a piece may be freed while the message shows.
+var _pieces: Array = []
+var _pieces_of: int = -1
 ## Set when the box closes; cleared by this autoload's own _process, which runs after
 ## every other node's (high process_priority), so the closing Esc or Enter stays blocked
 ## through that whole iteration: input flush, physics steps and every _process.
@@ -24,27 +30,52 @@ func _init() -> void:
 func _process(_delta: float) -> void:
 	_closing = false
 	if _toast.visible:
-		# The farm places its prompts after the camera moves.
+		# Scenes place their prompts after the camera moves.
 		_place_toast.call_deferred()
 
 
+## The saved message starts at the top left and drops below whatever the scene shows there.
 func _place_toast() -> void:
-	# The phone is on the right and the hint and tools keep the bottom.
 	_toast.reset_size()
-	var at := Vector2(24, 18)
-	var scene: Node = get_tree().current_scene
-	var hud: Node = scene.get_node_or_null("HUDLayer") if scene != null else null
-	if hud != null:
-		var boxes: Array[Rect2] = []
-		for child: Node in hud.get_children():
-			var prompt := child as VerbPrompt
-			if prompt != null and prompt.is_visible_in_tree():
-				boxes.append(prompt.get_global_rect().grow(16))
-		boxes.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
-		for box: Rect2 in boxes:
-			if box.intersects(Rect2(at, _toast.size)):
-				at.y = box.end.y
+	var at: Vector2 = TOAST_AT
+	var floor_y: float = get_viewport().get_visible_rect().end.y - TOAST_GAP
+	var boxes: Array[Rect2] = []
+	for piece: Variant in _hud_pieces():
+		if is_instance_valid(piece) and (piece as Control).is_visible_in_tree() and not (piece is Label and piece.text == ""):
+			boxes.append((piece as Control).get_global_rect().grow(TOAST_GAP))
+	boxes.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
+	for box: Rect2 in boxes:
+		# A piece with no room below it, such as an open screen, cannot be cleared.
+		if box.intersects(Rect2(at, _toast.size)) and box.end.y + _toast.size.y <= floor_y:
+			at.y = box.end.y
 	_toast.position = at
+
+
+## What the scene draws on its own HUD layers. Listed once for each message, or when the scene changes under it.
+func _hud_pieces() -> Array:
+	var scene: Node = get_tree().current_scene
+	var id: int = scene.get_instance_id() if scene != null else 0
+	if id != _pieces_of:
+		_pieces_of = id
+		_pieces.clear()
+		if scene != null:
+			for layer: Node in scene.get_children():
+				if layer is CanvasLayer:
+					_list_pieces(layer)
+	return _pieces
+
+
+## A control as big as the screen only holds others, so its children count instead.
+func _list_pieces(holder: Node) -> void:
+	var view: Rect2 = get_viewport().get_visible_rect()
+	for child: Node in holder.get_children():
+		var control := child as Control
+		if control == null:
+			continue
+		if control.get_global_rect().encloses(view):
+			_list_pieces(control)
+		else:
+			_pieces.append(control)
 
 
 func _ready() -> void:
@@ -89,7 +120,7 @@ func _ready() -> void:
 	_field.focus_neighbor_bottom = field_path
 	_toast = Label.new()
 	layer.add_child(_toast)
-	_toast.position = Vector2(24, 18)
+	_toast.position = TOAST_AT
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_toast.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
@@ -175,6 +206,7 @@ func _close(submit: bool) -> void:
 			_fade.kill()
 		_toast.modulate = Color.WHITE
 		_toast.show()
+		_pieces_of = -1
 		_place_toast()
 		_fade = create_tween()
 		_fade.tween_interval(2.1)

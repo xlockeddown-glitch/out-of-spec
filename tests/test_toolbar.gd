@@ -184,7 +184,8 @@ func test_new_tools_only_move_with_effects() -> String:
 	var moving: bool = bar._angle(Tool.CHECK) != 0 and bar.slot_rect(3) == target
 	GameSettings.set_reduced_effects(true)
 	var still: float = bar._offset(Tool.CHECK)
-	bar._process(0.25)
+	bar._process(0.01)
+	GameSettings.set_reduced_effects(false)
 	var settled: float = bar._offset(Tool.CHECK)
 	moving = moving and bar.slot_rect(3) == target and bar._angle(Tool.CHECK) == 0
 	GameSettings.set_reduced_effects(reduced)

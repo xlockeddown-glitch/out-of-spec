@@ -80,7 +80,10 @@ func _targets(bar: FarmToolbar) -> bool:
 		for point: Vector2 in [expected.position + Vector2.ONE, expected.end - Vector2.ONE]:
 			if not bar._has_point(point) or bar._slot_at(point) != i + 1:
 				return false
-		if bar._has_point(expected.position + Vector2(50, -1)) or bar._has_point(expected.end - Vector2(50, 0)) or bar._has_point(expected.end - Vector2(0, 30)):
+		if bar._has_point(expected.position + Vector2(50, -1)) or bar._has_point(expected.end + Vector2(-50, 10)) or bar._has_point(expected.end - Vector2(0, 30)):
+			return false
+		# Only the picked tool hangs a tab below its tile.
+		if bar._has_point(expected.end - Vector2(50, -5)) != (i == 1) or bar._has_point(expected.end - Vector2(10, -5)):
 			return false
 	return true
 
@@ -129,37 +132,144 @@ func test_reduced_effects_settles_every_motion() -> String:
 	return "" if moved and still else "Reduced effects left a moving tool."
 
 
-func test_redraws_stop_after_the_hop() -> String:
+func test_a_hop_redraws_each_frame_then_stops() -> String:
+	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
 	var bar: FarmToolbar = _nine()
+	bar.set_process(false)
+	await _tree().process_frame
 	var draws: Array[int] = []
 	bar.draw.connect(func() -> void: draws.append(1))
 	bar.tools.pick(Tool.SURVEY)
 	bar.present(AREA, "", {})
-	bar._process(0.34)
-	await _tree().process_frame
-	await _tree().process_frame
-	var settled: int = draws.size()
+	for i: int in 6:
+		bar._process(0.05)
+		await _tree().process_frame
+	var moving: int = draws.size()
 	for i: int in 4:
 		bar.present(AREA, "", {})
+		bar._process(0.05)
 		await _tree().process_frame
 	bar.free()
-	return "" if settled > 0 and draws.size() == settled else "Expected a draw followed by four quiet frames."
+	GameSettings.set_reduced_effects(reduced)
+	return "" if moving >= 5 and draws.size() == moving else "Expected a draw for each frame of the hop, then none: %d, %d." % [moving, draws.size()]
 
 
-func test_nine_tiles_fit_beside_the_phone_at_largest_text() -> String:
+func test_nine_tiles_and_their_counts_fit_beside_the_phone() -> String:
 	var bar: FarmToolbar = _nine()
 	var view := Vector2(1280, 720) / 1.25
 	var clear := Rect2(0, 0, view.x * FieldPhoneHUD.left_anchor(view), view.y)
 	bar.present(clear, "", {})
-	var ok: bool = clear.encloses(bar.get_global_rect()) and bar.size == Vector2(936, 128)
+	var problems: PackedStringArray = []
+	if not clear.encloses(bar.get_global_rect()):
+		problems.append("the strip leaves the clear area")
+	var strip := Rect2(Vector2.ZERO, bar.size)
 	for i: int in 9:
-		var tile: Rect2 = bar.slot_rect(i)
 		var tool: Tool = bar._slots[i]
-		var title: String = "Seeds 12" if tool == Tool.SEEDS else FarmTools.NAMES[tool]
-		var width: float = ScopeTheme.body_font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		ok = ok and Rect2(Vector2.ZERO, bar.size).encloses(tile) and width <= tile.size.x - 8
+		bar._picked = tool
+		if not strip.encloses(bar.slot_rect(i)) or not strip.encloses(bar._tab_rect(i)):
+			problems.append("%s leaves the strip" % FarmTools.NAMES[tool])
+		for count: int in ([0, 12, 999] if tool == Tool.SEEDS else [0]):
+			bar._count = count
+			var badge: Rect2 = bar._count_badge(tool)
+			var title: String = FarmTools.NAMES[tool] + (" " + SP811.integer(count) if count > 0 else "")
+			var wide: float = ScopeTheme.body_font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			var middle: float = 38.0 if badge.has_area() else 50.0
+			var words := Rect2(middle - wide * 0.5, 51, wide, 18)
+			if badge.has_area() != (tool == Tool.SEEDS and count == 0) or words.intersects(badge) or not Rect2(2, 0, 96, 74).encloses(words):
+				problems.append("%s does not fit" % title)
 	bar.free()
-	return "" if ok else "Nine tools or a name escaped the strip."
+	return "; ".join(problems)
+
+
+func test_a_tool_gained_behind_a_screen_wiggles_when_it_closes() -> String:
+	var reduced: bool = GameSettings.reduced_effects()
+	var blocks: Dictionary[Vector2i, bool] = GameState.found_blocks
+	var problems: PackedStringArray = []
+	for off: bool in [false, true]:
+		GameSettings.set_reduced_effects(false)
+		GameState.found_blocks = {}
+		FarmTools._players.erase(GameState.local_player_id)
+		var bar := FarmToolbar.new()
+		_tree().root.add_child(bar)
+		bar.set_process(false)
+		bar.sync(true)
+		bar.present(AREA, "", {})
+		var screen := Control.new()
+		screen.add_to_group(QuestsUI.MODAL_GROUP)
+		_tree().root.add_child(screen)
+		bar._process(0.05)
+		GameState.found_blocks = {LowExpansionBlocks.cells(Shuttle.PHOBOS)[0]: true}
+		for i: int in 20:
+			bar.sync(true)
+			bar.present(AREA, "", {})
+			bar._process(0.05)
+		if bar.visible or not bar._new.has(Tool.CHECK):
+			problems.append("the screen should hide the bar with a new tool waiting")
+		# The setting can change while the bar is hidden.
+		GameSettings.set_reduced_effects(off)
+		bar._process(0.05)
+		GameSettings.set_reduced_effects(false)
+		screen.free()
+		bar._process(0.06)
+		if not bar.visible or (bar._angle(Tool.CHECK) != 0) == off:
+			problems.append("wrong motion after the screen closed, reduced %s" % off)
+		for i: int in 5:
+			bar._process(0.05)
+		if bar._wiggle != 0 or bar._angle(Tool.CHECK) != 0 or bar._offset(Tool.CHECK) != 0 or bar._new.is_empty():
+			problems.append("the wiggle should end by itself, before the banner")
+		bar.free()
+	FarmTools._players.erase(GameState.local_player_id)
+	GameState.found_blocks = blocks
+	GameSettings.set_reduced_effects(reduced)
+	return "; ".join(problems)
+
+
+func test_a_remembered_tool_rests_on_a_new_bar() -> String:
+	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	var bar := FarmToolbar.new()
+	_tree().root.add_child(bar)
+	bar.tools = FarmTools.new()
+	bar.tools.refresh(true)
+	bar.tools.pick(Tool.SURVEY)
+	bar.present(AREA, "", {})
+	var rests: bool = bar._picked == Tool.SURVEY and bar._hop == 0 and bar._offset(Tool.SURVEY) == 0
+	bar.tools.pick(Tool.HANDS)
+	bar.present(AREA, "", {})
+	var hops: bool = bar._hop > 0
+	bar.free()
+	GameSettings.set_reduced_effects(reduced)
+	return "" if rests and hops else "Only a fresh pick should hop: rests %s, hops %s." % [rests, hops]
+
+
+func test_a_click_on_the_picked_tab_stays_on_the_bar() -> String:
+	var bar: FarmToolbar = _nine()
+	bar.tools.pick(Tool.STACK)
+	bar.present(AREA, "", {})
+	var dot: Vector2 = bar.slot_rect(4).position + Vector2(50, 81)
+	var ok: bool = _click(bar, dot) and bar.tools.picked() == Tool.STACK
+	# The same spot under a tool that is not picked is still open ground.
+	ok = ok and not _click(bar, bar.slot_rect(5).position + Vector2(50, 81)) and bar.tools.picked() == Tool.STACK
+	bar.free()
+	return "" if ok else "The picked tool's tab let a click through, or another tool grew one."
+
+
+func test_only_a_low_or_flat_battery_shows_the_mark() -> String:
+	var bar: FarmToolbar = _nine()
+	var used: Variant = GameState.ride_used.get(GameState.local_player_id)
+	var problems: PackedStringArray = []
+	for part: float in [0.0, 0.7, 0.8, 1.0]:
+		GameState.ride_used[GameState.local_player_id] = FirstWheels.RANGE_M * part
+		bar.present(AREA, "", {})
+		if bar._low_battery(Tool.ELECTRIC) != (part >= 0.8) or bar._low_battery(Tool.SCOOTER):
+			problems.append("wrong mark at %s used (%d%%)" % [part, bar._charge])
+	if used == null:
+		GameState.ride_used.erase(GameState.local_player_id)
+	else:
+		GameState.ride_used[GameState.local_player_id] = used
+	bar.free()
+	return "; ".join(problems)
 
 
 func test_lift_empty_count_and_stop_disc_have_separate_shapes() -> String:
@@ -179,6 +289,46 @@ func test_lift_empty_count_and_stop_disc_have_separate_shapes() -> String:
 	return "" if ok else "Selection, zero seeds and unavailable need distinct shapes."
 
 
+## Sends a real note through the box; `fails` makes the save fail. Returns where the message landed.
+func _send_note(folder: String, fails: bool) -> Rect2:
+	var toast: Label = PlaytestNotes._toast
+	# A file cannot hold a folder.
+	PlaytestNotes.base_dir = folder.path_join("block/in") if fails else folder.path_join("notes")
+	toast.position = PlaytestNotes.TOAST_AT
+	PlaytestNotes._open()
+	PlaytestNotes._field.text = "hello"
+	PlaytestNotes._close(true)
+	return toast.get_global_rect()
+
+
+func _note_folder() -> String:
+	var folder: String = "user://cute_toolbar_notes_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(folder)
+	FileAccess.open(folder.path_join("block"), FileAccess.WRITE).close()
+	return folder
+
+
+func _drop_notes(folder: String, base: String, scene: Node) -> void:
+	PlaytestNotes._toast.hide()
+	PlaytestNotes.base_dir = base
+	_tree().current_scene = scene
+	for file: String in DirAccess.get_files_at(folder.path_join("notes")):
+		DirAccess.remove_absolute(folder.path_join("notes").path_join(file))
+	for path: String in [folder.path_join("notes"), folder.path_join("block"), folder]:
+		DirAccess.remove_absolute(path)
+
+
+## Every name in `items` that the message covers, and "the edge" when it leaves the window.
+func _covered(box: Rect2, items: Array) -> PackedStringArray:
+	var bad: PackedStringArray = []
+	if not _tree().root.get_visible_rect().encloses(box.grow(6)):
+		bad.append("the edge")
+	for item: Control in items:
+		if item.is_visible_in_tree() and box.grow(6).intersects(item.get_global_rect()):
+			bad.append(item.name)
+	return bad
+
+
 func test_note_and_error_clear_the_farm_even_with_tools_hidden() -> String:
 	var fixture := preload("res://tests/test_look_closer.gd").new()
 	return await fixture._on_farm(func(farm: Node) -> String:
@@ -186,13 +336,17 @@ func test_note_and_error_clear_the_farm_even_with_tools_hidden() -> String:
 		var before: Vector2i = window.size
 		var scale: float = window.content_scale_factor
 		var scene: Node = _tree().current_scene
+		var base: String = PlaytestNotes.base_dir
+		var folder: String = _note_folder()
 		_tree().current_scene = farm
 		var toast: Label = PlaytestNotes._toast
-		var old_text: String = toast.text
 		var was_away: bool = GameSettings.put_away()
 		var bar: FarmToolbar = farm._toolbar
 		var problems: PackedStringArray = []
-		toast.show()
+		# The prompt and the bar stay where the test puts them.
+		farm.set_process(false)
+		farm.set_physics_process(false)
+		bar.set_process(false)
 		for pixels: Vector2i in [Vector2i(1280, 720), Vector2i(1280, 1024), Vector2i(2560, 1080)]:
 			window.size = pixels
 			for zoom: float in [1.0, 1.25]:
@@ -204,20 +358,75 @@ func test_note_and_error_clear_the_farm_even_with_tools_hidden() -> String:
 					var phone: Control = farm._hud.strip.face if away else farm._hud
 					for hidden: bool in [false, true]:
 						bar.visible = not hidden
-						for words: String in ["Note saved - notes_2026-12-27.md", "Note NOT saved"]:
-							toast.text = words
+						for fails: bool in [false, true]:
 							farm._verb_prompt.point_at(Vector2(125, 60), "Talk")
-							PlaytestNotes._place_toast()
-							var box: Rect2 = toast.get_global_rect().grow(6)
-							if not window.get_visible_rect().encloses(box):
-								problems.append("Note outside %s" % pixels)
-							for item: Control in [bar, farm._hover_hint, phone, farm._verb_prompt]:
-								if box.intersects(item.get_global_rect()):
-									problems.append("Note covers %s at %s" % [item.name, pixels])
+							var box: Rect2 = _send_note(folder, fails)
+							if not toast.visible or toast.text.begins_with("Note NOT") != fails:
+								problems.append("Wrong message: " + toast.text)
+							for item: String in _covered(box, [bar, farm._hover_hint, phone, farm._verb_prompt]):
+								problems.append("Note covers %s at %s" % [item, pixels])
 		GameSettings._config().set_value("phone", "put_away", was_away)
-		toast.hide()
-		toast.text = old_text
+		_drop_notes(folder, base, scene)
 		window.content_scale_factor = scale
 		window.size = before
-		_tree().current_scene = scene
 		return "; ".join(problems))
+
+
+func test_note_clears_prompts_and_readouts_away_from_the_farm() -> String:
+	var root: Window = _tree().root
+	var scene: Node = _tree().current_scene
+	var base: String = PlaytestNotes.base_dir
+	var folder: String = _note_folder()
+	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
+	var picking: bool = root.physics_object_picking
+	var blocked: bool = RoverController.input_blocked
+	var problems: PackedStringArray = []
+	# The readout each scene keeps at the top left.
+	var places: Dictionary[String, String] = {
+		SceneSwitcher.DOME_SCENE: "UI/StatusPanel", SceneSwitcher.PHOBOS_SCENE: "UI/ClockLabel",
+		PhobosServiceTunnel.SCENE_PATH: "UI/ClockLabel", PhobosDeep.SCENE_PATH: "UI/ClockLabel",
+		PhobosDeep2.SCENE_PATH: "UI/ClockLabel", DeimosDeep.SCENE_PATH: "UI/ClockLabel",
+	}
+	for path: String in places:
+		var moon: String = Shuttle.DEIMOS if path == DeimosDeep.SCENE_PATH else Shuttle.PHOBOS
+		GameState.shuttle_trips[GameState.local_player_id] = {"moon": moon, "ends_at": GameClock.elapsed_days + 5.0}
+		var place: Node = (load(path) as PackedScene).instantiate()
+		root.add_child(place)
+		place.process_mode = Node.PROCESS_MODE_DISABLED
+		_tree().current_scene = place
+		var readout: Control = place.get_node(places[path])
+		if readout is Label:
+			# The frozen scene never writes its clock.
+			readout.text = "Sol 12, 14:30"
+		await _tree().process_frame
+		if not readout.is_visible_in_tree() or not readout.get_global_rect().intersects(Rect2(PlaytestNotes.TOAST_AT, Vector2(200, 25))):
+			problems.append("Test setup: no readout at the top left of " + path.get_file())
+		var items: Array = [readout]
+		var prompt: VerbPrompt = place.get(&"_verb_prompt") if &"_verb_prompt" in place else null
+		if prompt != null:
+			prompt.point_at(Vector2(125, readout.get_global_rect().end.y + 100), "Talk")
+			items.append(prompt)
+		for item: String in _covered(_send_note(folder, false), items):
+			problems.append("Closing the box in %s covers %s" % [path.get_file(), item])
+		if prompt != null:
+			# The prompt moves onto the message while it shows.
+			prompt.point_at(PlaytestNotes._toast.get_global_rect().get_center() + Vector2(0, 70), "Talk")
+			if not prompt.get_global_rect().intersects(PlaytestNotes._toast.get_global_rect()):
+				problems.append("Test setup: the prompt missed the message in " + path.get_file())
+			await _tree().process_frame
+			await _tree().process_frame
+			for item: String in _covered(PlaytestNotes._toast.get_global_rect(), items):
+				problems.append("A moving prompt in %s: covers %s" % [path.get_file(), item])
+			if not prompt.visible or not PlaytestNotes._toast.visible:
+				problems.append("Test setup: the prompt or the message went away in " + path.get_file())
+		root.remove_child(place)
+		place.free()
+	GameState.shuttle_trips = trips
+	root.physics_object_picking = picking
+	RoverController.input_blocked = blocked
+	Clickable.hovered = null
+	_drop_notes(folder, base, scene)
+	# A closed box still counts as typing until the next frame.
+	await _tree().process_frame
+	await _tree().process_frame
+	return "; ".join(problems)

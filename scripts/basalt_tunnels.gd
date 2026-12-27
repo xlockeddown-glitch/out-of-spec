@@ -959,6 +959,7 @@ func _build_beacon_map() -> void:
 	var plan := Control.new()
 	plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plan.position = Vector2(18, 18)
+	plan.size = Vector2(TunnelRock.MAP[0].length(), TunnelRock.MAP.size()) * 4
 	plan.draw.connect(func() -> void:
 		var grid: PackedStringArray = TunnelRock.MAP
 		for y: int in grid.size():
