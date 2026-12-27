@@ -1939,9 +1939,9 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	var powered: bool = FirstWheels.powered(kind)
 	var swapping: bool = powered and FirstWheels.powered(previous) and previous != kind
 	var on_foot: Array = reach.slice(-2)
-	if swapping:
-		# A delayed pose gets the time since the last packet, at most at the new rate.
-		refill = minf(refill, limit)
+	if swapping and rolling.get(player_id) == previous:
+		# The incoming ride pays for this whole step, including a delayed packet.
+		refill = limit
 	var left: float = minf(BURST_M, reach[0] + (now - reach[1]) * refill / 1000.0)
 	if swapping:
 		left = minf(left, on_foot[0] + (now - on_foot[1]) * limit / 1000.0)
@@ -1967,9 +1967,11 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 		if farm.has_method(&"tractor_note_move"):
 			farm.tractor_note_move(player_id, from, to)
 	left -= distance
-	if drained and not powered:
-		# Faster refill stays with the ride.
-		left = minf(left, on_foot[0] + (now - on_foot[1]) * BURST_MPS / 1000.0)
+	if swapping or (drained and not powered):
+		# Start the next ride from here so a second swap cannot reuse the first wait.
+		on_foot = [minf(left, on_foot[0] + (now - on_foot[1]) * BURST_MPS / 1000.0), now]
+		if not powered:
+			left = on_foot[0]
 	_reach[player_id] = [left, now] + ([kind] + on_foot if powered else [])
 	out[player_id] = pose
 	if holding:

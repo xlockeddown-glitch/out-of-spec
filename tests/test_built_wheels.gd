@@ -135,8 +135,13 @@ func test_guest_swaps() -> String:
 		return net._end_with("Open pose or speed check.")
 	if not helper._say(w, 12.75, 13, "@electric", 1210) or not is_equal_approx(w.farm.ride_used[PAL], 1.3):
 		return net._end_with("Wrong battery after switching back.")
+	# Spend the last of the burst on the slower board, then take a full scooter step.
+	w._reach[PAL] = [0.0, 1210]
+	helper._say(w, 12.75, 0, "@trail", 1210)
+	if not helper._say(w, 14.05, 13, "@electric", 1310):
+		return net._end_with("An honest scooter step needed leftover board reach.")
 	w.farm.drain_ride(PAL, 1600.0, T)
-	if helper._say(w, 13, 10, "@trail", 1310) or not helper._say(w, 13.15, 4, "@trail", 1320):
+	if helper._say(w, 15, 10, "@trail", 1410) or not helper._say(w, 14.45, 4, "@trail", 1420):
 		return net._end_with("Empty board speed.")
 	return net._end_with("")
 
@@ -352,3 +357,29 @@ func test_join_and_load_are_quiet() -> String:
 		GameState.quests_changed.emit()
 		await ui.get_tree().process_frame
 		return "" if got.size() == 1 and quiet.is_empty() else "Loading repeated a part.")
+
+
+func test_guest_badge_updates() -> String:
+	return preload("res://tests/test_farm_sync.gd").new()._as_guest(func(host: Node, guest: Node, _bytes: PackedByteArray) -> String:
+		FarmCommands.guest = false
+		host.guest_ids["guest"] = PAL
+		host.next_player_number = 3
+		_owned(host, PAL)
+		host.drain_ride(PAL, 15.0, T)
+		var bytes: PackedByteArray = FarmSync.capture(host)
+		var marks: Dictionary = FarmSync.marks_of(FarmSync.snapshot(host))
+		FarmCommands.guest = true
+		if FarmSync.join(bytes, guest) != "" or guest.built_rides[PAL][T][1] != 15.0:
+			return "Join lost exact meters."
+		var heard: Array[int] = []
+		guest.built_rides_changed.connect(func() -> void: heard.append(guest.ride_percent(PAL, T)))
+		FarmCommands.guest = false
+		host.drain_ride(PAL, 144.0, T)
+		if marks.built_rides != FarmSync.marks_of(FarmSync.snapshot(host)).built_rides:
+			return "Sent a change before the badge moved."
+		host.drain_ride(PAL, 1.0, T)
+		var taken: Dictionary = FarmSync.snapshot(host)
+		var part: PackedByteArray = FarmSync.part(taken, FarmSync.marks_of(taken), marks, [], host)
+		FarmCommands.guest = true
+		var why: String = FarmSync.update_part(part, guest)
+		return "" if why == "" and guest.built_rides[PAL][T][1] == 160.0 and heard == [90] else "Wrong guest charge: %s %s" % [why, heard])
