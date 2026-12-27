@@ -184,6 +184,7 @@ func _ready() -> void:
 	_recal_button.pressed.connect(_on_recal_pressed)
 	_recal.closed.connect(_on_recal_closed)
 	_recal.show_instrument.connect(_show_recal_row)
+	_recal.visibility_changed.connect(func() -> void: $Panel.visible = not _recal.visible)
 	add_child(_recal)
 	GameState.recal_changed.connect(_on_recal_changed)
 	GameState.burrow_end_changed.connect(_on_zone_changed)

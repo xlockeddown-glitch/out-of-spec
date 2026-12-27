@@ -3394,6 +3394,13 @@ func _nudge_surface_rovers() -> void:
 ## as in farm_dict_problem()): only these are put, and `data` holds this farm's own for the rest.
 func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
+	# A guest can keep a confirmed dip while a friend drives a different tractor.
+	if not part or not FarmCommands.guest:
+		_fuel_dips.clear()
+	elif came.has("rover_fuel"):
+		for tank: String in _fuel_dips.keys():
+			if data.rover_fuel.get(tank, RoverFuel.TANK_L) != rover_fuel_liters(tank):
+				_fuel_dips.erase(tank)
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	gnat_jars = data.get("gnat_jars", {}).duplicate(true) if FarmCommands.guest else {}
@@ -3573,9 +3580,6 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	for rid: Variant in rover_fuel:
 		rover_fuel[rid] = clampf(float(rover_fuel[rid]), 0.0, RoverFuel.TANK_L)
-	# A guest's confirmed dip lasts across unrelated updates, never a load or a fuel change.
-	if not part or not FarmCommands.guest or came.has("rover_fuel"):
-		_fuel_dips.clear()
 	# A farm predating the gauge receives fresh instruments even late in a game.
 	var today: int = GameClock.get_day_index()
 	if not data["sensors"].has(FUEL_GAUGE_ID):

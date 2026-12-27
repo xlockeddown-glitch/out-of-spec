@@ -65,6 +65,8 @@ func test_from_offer_to_stamp() -> String:
 						return "Could not calibrate " + id
 			if why != "":
 				return why
+			if id in [GAUGE, METER] and RecoveryChain.row_text(farm, id, "done").count("✓") != 2:
+				return "Show both checks after finishing " + id
 			if RecoveryChain.next_step(farm).step <= before.step:
 				return "No progress after " + id
 		farm.player_places[HOST] = [ZonePresence.DOME, 0]
@@ -315,3 +317,27 @@ func test_sign_buttons_fit_each_screen_and_text_size() -> String:
 				if why != "":
 					return "At %s with text %s, %s" % [size, factor, why]
 		return "")
+
+
+func test_a_friends_drive_keeps_my_dip_but_a_load_forgets_it() -> String:
+	return Recal.new()._with_farm(func(farm: Node) -> String:
+		var mine: String = farm.rover_for(HOST)
+		var other: String = farm.rover_for("player_2")
+		farm.park_rover(mine, Transform3D(Basis.IDENTITY, FarmFuel.PUMP_SPOT))
+		farm.player_places.erase(HOST)
+		farm.walkers_node.stand(HOST, FarmFuel.PUMP_SPOT)
+		if not farm.dip_fuel_tank(mine, HOST) is Dictionary:
+			return "Could not dip."
+		var update: Dictionary = farm.farm_to_dict().duplicate(true)
+		FarmCommands.guest = true
+		update.rover_fuel[other] = RoverFuel.TANK_L / 2.0
+		farm.put_farm(update, {"rover_fuel": true})
+		if not RecoveryChain.first_done(farm, GAUGE):
+			return "A friend's drive erased my dip."
+		update.rover_fuel[mine] = RoverFuel.TANK_L / 2.0
+		farm.put_farm(update, {"rover_fuel": true})
+		if RecoveryChain.first_done(farm, GAUGE):
+			return "Our own tank changed."
+		farm._fuel_dips[mine] = Recal.today()
+		farm.put_farm(update)
+		return "A full load kept a dip." if RecoveryChain.first_done(farm, GAUGE) else "")

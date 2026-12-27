@@ -600,6 +600,8 @@ static func next_step(farm: Node) -> Dictionary:
 		if farm.at_oirm.has(wait_for):
 			return _step("away", "", number, total, wait_for, [SP811.integer(farm.at_oirm[wait_for])])
 		var above: String = _blocker(farm, wait_for)
+		if farm.at_oirm.has(above):
+			return _step("away", "", number, total, above, [SP811.integer(farm.at_oirm[above])])
 		return _step("wait", "", number, total, wait_for, [farm.instrument_name(above)])
 	return _step("ask", "cal_lab", total - 1, total)
 
@@ -678,16 +680,15 @@ static func offer_text(farm: Node, id: String) -> String:
 
 ## What to do about `id` now, for its row in the panel.
 static func row_text(farm: Node, id: String, action: String = "") -> String:
-	if action == "done":
-		return line("row_holds")
-	if action == "bench" and is_verified(farm, id):
-		return line("row_renew")
-	var words: String = _papers(farm, id)
+	var words: String = line("row_holds") if action == "done" else _papers(farm, id)
+	if action in ["bench", "dip", "gauge", "prove", "adjust"] and is_verified(farm, id):
+		words = line("row_renew")
 	if id in [farm.FUEL_GAUGE_ID, farm.PUMP_METER_ID]:
 		var steps: String = line("row_gauge" if id == farm.FUEL_GAUGE_ID else "row_meter")
-		var checked: bool = first_done(farm, id)
-		var first: String = "✓ " if checked else ""
-		return words + ".  " + (steps % first) + ("" if checked else line("row_dawn"))
+		var finished: bool = action == "done" and farm._last_traceable_record(id).get("day", -1) == GameClock.get_day_index()
+		var first: String = "✓ " if finished or first_done(farm, id) else ""
+		var again: bool = action != "done" and first == ""
+		return words + ".\n" + (steps % [first, "✓ " if finished else ""]) + (line("row_dawn") if again else "")
 	return words
 
 

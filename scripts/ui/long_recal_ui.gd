@@ -27,7 +27,9 @@ var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _jobs: VBoxContainer
 var _note: Label
+var _ring: StyleBoxFlat = ScopeTheme.focus_box()
 var _next: Label
+var _dipped: bool = false
 var _close_button: Button
 var _glyph: Label
 ## Offered only: the instruments the player leaves in use.
@@ -118,6 +120,9 @@ func _ready() -> void:
 	_jobs.add_theme_constant_override(&"separation", 6)
 	column.add_child(_jobs)
 	_close_button = ScopeTheme.button("%s  (%s)" % [line("ui_close"), Controls.key_label(&"ui_cancel")], 20)
+	# A focus shadow would wash the type in teal.
+	_ring.shadow_size = 0
+	_close_button.add_theme_stylebox_override(&"focus", _ring)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.set_meta(&"job", "close")
 	_close_button.pressed.connect(close)
@@ -206,7 +211,7 @@ func close() -> void:
 
 
 func _on_dip() -> void:
-	if visible and RecoveryChain.is_running(GameState):
+	if visible and RecoveryChain.is_running(GameState) and _dipped != RecoveryChain.first_done(GameState, GameState.FUEL_GAUGE_ID):
 		_on_changed()
 
 
@@ -280,6 +285,7 @@ func _text(parent: Control, words: String, color: Color = TEXT, size: int = 17) 
 
 func _button(parent: Control, job: String, caption: String, able: bool = true) -> Button:
 	var button: Button = ScopeTheme.button(PlayerText.glue(caption), 18)
+	button.add_theme_stylebox_override(&"focus", _ring)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.set_meta(&"job", job)
 	button.disabled = not able
@@ -310,6 +316,7 @@ func _build_offer() -> void:
 func _build_running(stage: String) -> void:
 	var step: Dictionary = RecoveryChain.next_step(GameState)
 	var rows: Dictionary = RecoveryChain.work(GameState)
+	_dipped = RecoveryChain.first_done(GameState, GameState.FUEL_GAUGE_ID)
 	var action: String = rows.get(step.instrument, "")
 	var card: VBoxContainer = FieldPanel.card(_rows)
 	_text(card, "DO THIS NEXT    %d of %d" % [step.step, step.of], ScopeTheme.TEAL)
@@ -417,6 +424,8 @@ func _job(job: String) -> void:
 			answer = await FarmCommands.request(&"recal_start", [packed])
 			if visit == _visit and answer is Dictionary and answer.get("ok", false):
 				for id: String in left:
+					if visit != _visit:
+						return
 					if not id in RecoveryChain.unpack(packed):
 						await FarmCommands.request(&"set_tag_out", [id, false])
 		"send":
@@ -435,7 +444,7 @@ func _job(job: String) -> void:
 	_close_button.grab_focus()
 	_refresh()
 	_note.text = PlayerText.glue(WellUI.said_by(answer))
-	if answer is Dictionary and answer.get("ok", false) or answer is String and answer == "":
+	if (answer is Dictionary and answer.get("ok", false)) or (answer is String and answer == ""):
 		_scroll.scroll_vertical = 0
 	if get_viewport().gui_get_focus_owner() == null:
 		_close_button.grab_focus()
