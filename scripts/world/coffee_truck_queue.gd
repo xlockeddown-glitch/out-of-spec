@@ -135,8 +135,17 @@ func sync(pose: Dictionary, open: bool, delta: float) -> void:
 		return
 	var stop_id: String = str(pose["stop"])
 	var key: String = "%s/%d" % [stop_id, day_of(GameClock.elapsed_days)]
+	var east: Dictionary = GameState.side_state.get("east_lot", {})
+	var resident: String = east.pick if east.get("stage") == "home" else ""
+	key += resident
 	if key != _key:
 		_gather(stop_id, key, pose)
+		# A neighbor on the porch cannot also be waiting for coffee.
+		if resident != "":
+			var cast: String = Structures.Lots.ROWS.east_lot.people[resident].cast
+			for customer: Dictionary in _coming:
+				if customer.id == cast:
+					customer.id = cast.left(-1) + ("b" if cast.ends_with("a") else "a")
 	if not _coming.is_empty():
 		# One body a frame, so a full stop does not cost one long frame.
 		var one: Dictionary = _coming.pop_front()

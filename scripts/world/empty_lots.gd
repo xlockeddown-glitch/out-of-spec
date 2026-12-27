@@ -38,9 +38,15 @@ const ROWS := {
 		"place": "west_parcel", "errand": Vector2(11.4, -8.3), "job": "Hang the door true",
 		"people": {
 			"wren": {"cast": "cust_teen_a", "name": "Wren Adeyo", "house": "teal_dome", "porch": "doors",
+				"lines": ["My new friend is two peas long. Three if I count the tail. She counts it.",
+					"Tobias sent a postcard. I put it over the little door for shade.",
+					"{friend} came to meet my smallest friend. It took us a while to find her."],
 				"letter": "I'm Wren Adeyo. I keep tiny animals company. My biggest friend is four peas long.",
 				"ask": "Fetch the little hinges by Bram's bay. Mind the little bag.", "take": "Take the hinges"},
 			"tobias": {"cast": "cust_elder_b", "name": "Tobias Quill", "house": "teal_dome", "porch": "umbrellas",
+				"lines": ["Still dry. That's another day to get the yellow one just right.",
+					"Wren sent a postcard. There's a paw print where the stamp goes.",
+					"{friend} asked if I could fix a sunshade. My first customer!"],
 				"letter": "Tobias Quill. I fix umbrellas. I hear it never rains here. Still, it pays to be ready.",
 				"ask": "Pick up my umbrella handle by Bram's bay. It went in for a bend.", "take": "Take the handle"},
 		}},
@@ -111,9 +117,18 @@ static func obstruction(farm: Node, id: String) -> String:
 ## Half the rover's body, kept clear around the house shapes.
 const ROVER_M: float = 1.2
 
+# The east dome stands on the low corner of a slope, with a deeper wooden base.
+const DOME := Vector2(-1.8, -1.8)
+const PORCH := Vector2(-1.8, 1.1)
+const NEIGHBOR := Vector2(1, 1.2)
+const DOME_M := 3.2
+
 ## Where a standing house, its porch and its owner take up room.
 static func house_shapes(id: String) -> Array[Rect2]:
 	var c: Vector2 = ROWS[id].center
+	if id == "east_lot":
+		return [Rect2(c + DOME, Vector2.ZERO).grow(DOME_M / 2),
+			Rect2(c + PORCH, Vector2.ZERO).grow(0.95), Rect2(c + NEIGHBOR, Vector2.ZERO).grow(0.4)]
 	return [Rect2(c + Vector2(-2.2, -2.3), Vector2(4.4, 3.2)),
 		Rect2(c + Vector2(-2.05, 1.05), Vector2(1.9, 1.9)),
 		Rect2(c + Vector2(1.6, 1.5), Vector2(0.8, 0.8))]
@@ -253,7 +268,11 @@ func _build(id: String, pick: String) -> void:
 	var home := LotHouse.new()
 	home.name = "Home"
 	home.set_meta("owner_id", pick)
-	home.position = ClaimPatch.ground(ROWS[id].center + Vector2(0, -0.7))
+	var center: Vector2 = ROWS[id].center
+	home.position = ClaimPatch.ground(center + Vector2(0, -0.7))
+	if id == "east_lot":
+		home.position = ClaimPatch.ground(center + DOME)
+		home.position.y = ClaimPatch.ground(house_shapes(id)[0].end).y
 	site.get_child(0).hide()
 	site.add_child(home)
 	var person: Dictionary = ROWS[id].people[pick]
@@ -276,8 +295,13 @@ func target() -> Dictionary:
 			var spot: Vector3 = home.owner_figure.global_position
 			if rule.near(GameState, who, Vector2(spot.x, spot.z), HillQuests.TALK_M):
 				var person: Dictionary = ROWS[id].people[row.pick]
+				var index := posmod(GameClock.get_day_index() - int(row.wait_until), person.lines.size())
+				var said: String = person.lines[index]
+				if "{friend}" in said:
+					var west: Dictionary = ROWS.west_lot.people.get(GameState.side_state.west_lot.pick, {})
+					said = said.replace("{friend}", west.get("name", "A neighbor"))
 				return {"at": spot + Vector3.UP, "verb": "Talk to " + person.name, "action": &"interact",
-					"lot": id, "said": person.lines[posmod(GameClock.get_day_index() - int(row.wait_until), person.lines.size())]}
+					"lot": id, "said": said}
 			continue
 		if away:
 			at = ROWS[id].errand
@@ -301,6 +325,7 @@ class LotHouse extends Node3D:
 	var owner_figure: NpcFigure
 	var window := StandardMaterial3D.new()
 	var hands: Array[Node3D] = []
+	var shades: Array[Node3D] = []
 	var wheels: Array[Node3D] = []
 	var puffs: Array[Node3D] = []
 	var elapsed := 0.0
@@ -315,13 +340,22 @@ class LotHouse extends Node3D:
 			if model.mesh.surface_get_material(index).resource_name == "glow":
 				model.set_surface_override_material(index, window)
 		var width := bounds.size.x
-		ClaimPatch.solid(self, Vector3(width, bounds.size.y, 3.2))
+		var dome: bool = person.house == "teal_dome"
+		var depth := 0.3
+		if dome:
+			width = DOME_M
+			depth = 0.5
+			model.scale = Vector3(width / bounds.size.x, 1, DOME_M / bounds.size.z)
+			model.position = -bounds.get_center() * model.scale * Vector3(1, 0, 1)
+			ClaimPatch.solid(self, Vector3(width, bounds.size.y + depth, DOME_M), Vector3.DOWN * depth)
+		else:
+			ClaimPatch.solid(self, Vector3(width, bounds.size.y, 3.2))
 		var kit := RoundKit.new()
-		kit.square_box(Vector3(width, 0.3, 3.2), WOOD, Vector3.DOWN * 0.13)
+		kit.square_box(Vector3(width, depth, DOME_M), WOOD, Vector3.DOWN * (depth / 2 - 0.02))
 		var porch := Node3D.new()
 		porch.name = person.porch
 		add_child(porch)
-		porch.position = _foot(Vector2(-1.1, 2.7))
+		porch.position = _foot(PORCH - DOME if dome else Vector2(-1.1, 2.7))
 		porch.rotation.y = PI / 4
 		var base := MeshInstance3D.new()
 		base.mesh = kit.mesh()
@@ -332,15 +366,26 @@ class LotHouse extends Node3D:
 			"oven": _oven(kit, porch)
 			"signs": _signs(kit)
 			"wind": _wind(kit, porch)
+			"doors", "umbrellas":
+				kit.box(Vector3(1.6, 0.3, 1.1), WOOD, Vector3.UP * 0.05)
+				if pick == "wren":
+					_doors(kit)
+				else:
+					for i: int in 2:
+						var shade := TadahArt.hang(HullabalooTown.model("yard"), "parasol_magenta" if i else "parasol_mustard", porch)
+						shade.scale = Vector3.ONE * 0.3
+						shade.position = Vector3(i * 0.8 - 0.4, 0.2 + i * 0.3, 0)
+						shades.append(shade)
+					kit.can(0.2, 0.2, 0.3, TEAL, Vector3(0.4, 0.35, 0))
 		var details := MeshInstance3D.new()
 		details.mesh = kit.mesh()
 		porch.add_child(details)
-		ClaimPatch.solid(porch, Vector3(1.6, 1.3, 1.1))
+		ClaimPatch.solid(porch, Vector3(1.6, 0.7 if pick == "wren" else 1.3, 1.1))
 		owner_figure = NpcFigure.make(person.cast)
 		owner_figure.name = pick
 		owner_figure.npc_id = pick
 		owner_figure.get_node("NameTag").words = person.name
-		owner_figure.position = _foot(Vector2(2, 2.6))
+		owner_figure.position = _foot(NEIGHBOR - DOME if dome else Vector2(2, 2.6))
 		owner_figure.rotation.y = -3 * PI / 4
 		add_child(owner_figure)
 		GameSettings.bus().reduced_effects_changed.connect(_reduce)
@@ -353,6 +398,16 @@ class LotHouse extends Node3D:
 		owner_figure.set_process(not on)
 		last_minute = -1
 		_process(0)
+
+	func _doors(kit: RoundKit) -> void:
+		kit.box(Vector3(1.6, 0.5, 0.6), CREAM, Vector3(0, 0.45, -0.1))
+		for i: int in 3:
+			var hinge := Vector3(i * 0.5 - 0.65, 0.4, 0.24)
+			kit.square_box(Vector3(0.3, 0.4, 0.1), WOOD.darkened(0.6), hinge + Vector3(0.15, 0, -0.08))
+			kit.frame = RoundKit.pose(hinge, Vector3(0, -42 if i == 1 else 0, 0))
+			kit.box(Vector3(0.3, 0.4, 0.1), [RED, HONEY, TEAL][i], Vector3.RIGHT * 0.15)
+			kit.ball(Vector3.ONE * 0.1, CREAM, Vector3(0.23, 0, 0.06))
+			kit.frame = Transform3D.IDENTITY
 
 	func _clocks(kit: RoundKit, porch: Node3D) -> void:
 		kit.square_box(Vector3(1.9, 0.2, 0.7), WOOD, Vector3.UP * 0.8)
@@ -417,6 +472,7 @@ class LotHouse extends Node3D:
 			last_minute = int(hour * 60)
 		if still or GameClock.paused: return
 		elapsed += delta
+		for shade: Node3D in shades: shade.rotate_y(delta * 0.35)
 		for wheel: Node3D in wheels: wheel.rotate_z(delta * 2)
 		for i: int in puffs.size():
 			var age := fmod(elapsed * 0.5 + i / 3.0, 1)

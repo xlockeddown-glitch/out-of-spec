@@ -72,6 +72,58 @@ class Pictures extends Control:
 				draw_circle(center, 6, ScopeTheme.TERRA, true, -1, true)
 			draw_string(get_theme_default_font(), Vector2(i * width, 101), views[i].caption, HORIZONTAL_ALIGNMENT_CENTER, width, 20, ScopeTheme.INK)
 
+## The picture follows the same reading as the buttons.
+class LotGauge extends Control:
+	var lean := 0.0
+	var motion: Tween
+	var reading: Dictionary = {}
+
+	func _ready() -> void:
+		custom_minimum_size.y = 88
+		GameSettings.bus().reduced_effects_changed.connect(_reduce)
+
+	func _reduce(on: bool) -> void:
+		if on and motion:
+			motion.kill()
+			_set_lean(reading.get("lean", 0))
+
+	func _set_lean(amount: float) -> void:
+		lean = amount
+		queue_redraw()
+
+	func show_reading(next: Dictionary) -> void:
+		if next == reading: return
+		reading = next
+		if motion: motion.kill()
+		if lean > 0 and next.get("lean") == 0 and not GameSettings.reduced_effects():
+			motion = create_tween()
+			motion.tween_method(_set_lean, lean, 0.0, 0.4).set_trans(Tween.TRANS_SINE)
+		else:
+			_set_lean(next.get("lean", 0))
+
+	func _draw() -> void:
+		var mid := size * 0.5
+		if reading.has("target"):
+			# One tick per lumen. Brackets mark the full allowed range.
+			var half: int = reading.band * 14
+			draw_line(mid - Vector2(140, 0), mid + Vector2(140, 0), ScopeTheme.INK, 3)
+			draw_rect(Rect2(mid - Vector2(half, 14), Vector2(half * 2, 28)), ScopeTheme.TEAL, false, 3)
+			for i: int in range(-10, 11):
+				var tick := mid + Vector2(i * 14, 0)
+				draw_line(tick, tick + Vector2.UP * (26 if i == 0 else 7), ScopeTheme.INK, 3)
+			draw_string(get_theme_default_font(), mid + Vector2(-60, 39), "%d lm" % reading.target, HORIZONTAL_ALIGNMENT_CENTER, 120, 18, ScopeTheme.INK)
+			return
+		draw_line(mid + Vector2(-98, 38), mid + Vector2(98, 38), ScopeTheme.INK_MUTED, 2)
+		draw_set_transform(mid, -lean * 0.016)
+		for x: int in [-52, 52]:
+			draw_line(Vector2(x, 38), Vector2(x, -16), ScopeTheme.TERRA, 9)
+		draw_rect(Rect2(-70, -24, 140, 24), ScopeTheme.AMBER)
+		draw_rect(Rect2(-54, -21, 108, 18), ScopeTheme.GLASS_DEEP)
+		for x: int in [-11, 11]:
+			draw_line(Vector2(x, -21), Vector2(x, -3), ScopeTheme.INK, 2)
+		draw_circle(Vector2(lean * 3.5, -12), 7, ScopeTheme.TEAL)
+
+var _gauge: LotGauge
 var _pictures: Pictures
 
 func _loaded() -> void:
@@ -228,6 +280,15 @@ func _refresh() -> void:
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
 	FieldPanel.set_lines(_lines, lines, "", 22)
+	if card.has("gauge"):
+		if not _gauge:
+			_gauge = LotGauge.new()
+			_lines.get_parent().add_child(_gauge)
+			_lines.get_parent().move_child(_gauge, _actions.get_index())
+		_gauge.show_reading(card.gauge)
+	elif _gauge:
+		_gauge.free()
+		_gauge = null
 	var choices: Dictionary = card.get("choices", {})
 	var action: StringName = card.get("action", &"side_choose")
 	var again: String = card.get("again", "")
