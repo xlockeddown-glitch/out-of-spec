@@ -226,18 +226,18 @@ func test_the_phone_row_reads_the_voltage_and_clears_when_away() -> String:
 	hud.set_battery(1.0)
 	if label.text != "BATTERY  25.2 V" or not label.visible:
 		problem = "A full pack must show 'BATTERY  25.2 V', got '%s'." % label.text
-	if problem == "" and label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_OK:
+	if problem == "" and label.get_theme_color("font_color") != ScopeTheme.on_card(FieldPhoneHUD.COLOR_OK):
 		problem = "A full pack must read OK."
 	hud.set_battery(0.2)
-	if problem == "" and label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_WARN:
+	if problem == "" and label.get_theme_color("font_color") != ScopeTheme.on_card(FieldPhoneHUD.COLOR_WARN):
 		problem = "A low pack must read amber."
 	hud.set_battery(0.05)
-	if problem == "" and (label.text != "BATTERY  21.2 V" or label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_FAIL):
+	if problem == "" and (label.text != "BATTERY  21.2 V" or label.get_theme_color("font_color") != ScopeTheme.on_card(FieldPhoneHUD.COLOR_FAIL)):
 		problem = "A nearly flat pack must read red, got '%s'." % label.text
 	hud.set_rover_away()
 	if problem == "" and label.text != "BATTERY  --":
 		problem = "An away rover must show 'BATTERY  --', got '%s'." % label.text
-	if problem == "" and label.has_theme_color_override("font_color"):
+	if problem == "" and label.get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED:
 		problem = "An away rover must clear the colour."
 	hud.set_battery(0.0)
 	if problem == "" and label.text != "BATTERY  21.0 V  EMPTY":

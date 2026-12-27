@@ -39,21 +39,21 @@ func test_zone_scenes_show_battery_at_ready_and_update_on_low_charge() -> String
 		zone.set_process(false)
 		var label: Label = zone._hud.get_node("%SpeedLabel").get_parent().get_node("BatteryLabel") as Label
 		var fuel: Label = label.get_parent().get_node("FuelLabel")
-		if fuel.text != "FUEL  12.5 L" or not fuel.visible or fuel.get_theme_color("font_color") != FieldPhoneHUD.COLOR_OK:
+		if fuel.text != "FUEL  12.5 L" or not fuel.visible or fuel.get_theme_color("font_color") != ScopeTheme.on_card(FieldPhoneHUD.COLOR_OK):
 			problem = "%s must show the fuel gauge on arrival." % scene_path
 		elif label.text != expected_mid or not label.visible:
 			problem = "%s must show '%s' right after _ready, got '%s'." % [scene_path, expected_mid, label.text]
-		elif label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_OK:
+		elif label.get_theme_color("font_color") != ScopeTheme.on_card(FieldPhoneHUD.COLOR_OK):
 			problem = "%s must show OK colour at 0.5 charge." % scene_path
 		if problem == "":
 			GameState.rover_fuel[GameState.TUNNEL_ROVER] = 1.0
 			GameState.rover_battery[GameState.TUNNEL_ROVER] = 0.05
 			zone._update_phone_speed()
-			if fuel.text != "FUEL  1.0 L" or fuel.get_theme_color("font_color") != FieldPhoneHUD.COLOR_FAIL:
+			if fuel.text != "FUEL  1.0 L" or fuel.get_theme_color("font_color") != ScopeTheme.on_card(FieldPhoneHUD.COLOR_FAIL):
 				problem = "%s must show a red low fuel reading." % scene_path
 			elif label.text != expected_low:
 				problem = "%s must update to '%s' on low charge, got '%s'." % [scene_path, expected_low, label.text]
-			elif not label.has_theme_color_override("font_color") or label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_FAIL:
+			elif not label.has_theme_color_override("font_color") or label.get_theme_color("font_color") != ScopeTheme.on_card(FieldPhoneHUD.COLOR_FAIL):
 				problem = "%s must override font_color to FAIL on low charge." % scene_path
 		root.remove_child(zone)
 		zone.free()
@@ -109,7 +109,7 @@ func test_the_row_reads_a_known_charge_at_ready_then_clears_when_the_rover_leave
 	var label: Label = zone._hud.get_node("%SpeedLabel").get_parent().get_node("BatteryLabel") as Label
 	var problem: String = ""
 	var fuel: Label = label.get_parent().get_node("FuelLabel")
-	if fuel.get_theme_color("font_color") != FieldPhoneHUD.COLOR_WARN:
+	if fuel.get_theme_color("font_color") != ScopeTheme.on_card(FieldPhoneHUD.COLOR_WARN):
 		problem = "Fuel must be amber at 3 L."
 	elif expected == "BATTERY  --":
 		problem = "Precondition: the 0.42 reading must differ from the away text."
@@ -121,7 +121,7 @@ func test_the_row_reads_a_known_charge_at_ready_then_clears_when_the_rover_leave
 			problem = "Precondition: rover_zone == '' must make the tunnel rover away."
 		else:
 			zone._update_phone_speed()
-			if fuel.text != "FUEL  --" or fuel.has_theme_color_override("font_color"):
+			if fuel.text != "FUEL  --" or fuel.get_theme_color("font_color") != ScopeTheme.CARD_INK_MUTED:
 				problem = "An away rover must clear the fuel reading and colour."
 			elif label.text != "BATTERY  --":
 				problem = "An away rover must show 'BATTERY  --', got '%s'." % label.text
