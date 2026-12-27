@@ -5,7 +5,7 @@ extends Control
 ## open_log(parent) lists every species (unknown ones as ???); open_bag(parent) lists the
 ## fish the player holds and sells them. Each player fishes alone.
 ## Press interact / accept to stop the marker inside the zone; cancel closes.
-## Nothing has the focus while a line is out, so a pad's A only ever stops the marker.
+## While a line is out the pad starts on the track, where A stops the marker.
 
 const BAR_SIZE: Vector2 = Vector2(640, 44)
 ## [PLACEHOLDER] How far one press of up or down moves the catch log, px.
@@ -85,7 +85,8 @@ func _ready() -> void:
 		center.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 		center.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		center.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		center.offset_bottom = -12
+		# The farm's on-foot hint occupies the last row.
+		center.offset_bottom = -84
 	else:
 		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -324,6 +325,8 @@ func _build_bar(column: VBoxContainer) -> void:
 	else:
 		column.add_child(_info)
 	_track = Control.new()
+	_track.focus_mode = Control.FOCUS_ALL
+	_track.focus_exited.connect(_track.queue_redraw)
 	_track.custom_minimum_size = BAR_SIZE
 	_track.draw.connect(_draw_track)
 	column.add_child(_track)
@@ -374,7 +377,8 @@ func _open_log() -> void:
 ## The log's lines are only text: up and down scroll them, and the focus stays on CLOSE.
 func _input(event: InputEvent) -> void:
 	if _playing and not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not Pads.is_key_down(KEY_ALT):
-		if event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept"):
+		var focus: Control = get_viewport().gui_get_focus_owner()
+		if event.is_action_pressed(&"interact") or (event.is_action_pressed(&"ui_accept") and (focus == null or focus == _track)):
 			_pressed = true
 			get_viewport().set_input_as_handled()
 	if not _log_mode or PlaytestNotes.is_typing():
@@ -389,9 +393,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _cast() -> void:
-	var focused: Control = get_viewport().gui_get_focus_owner()
-	if focused != null and is_ancestor_of(focused):
-		focused.release_focus()
+	_close.grab_focus()
 	_again.visible = false
 	_playing = false
 	_info.text = "Waiting for a bite..."
@@ -414,6 +416,7 @@ func _cast() -> void:
 	_info.text = "A bite! Press %s with the marker in the zone." % Controls.key_label(&"interact")
 	_playing = true
 	_skip_input = true
+	_focus_next()
 
 
 func _process(delta: float) -> void:
@@ -448,6 +451,8 @@ func _step(delta: float, press: bool) -> void:
 
 
 func _reel() -> void:
+	if not is_instance_valid(_over):
+		_close.grab_focus()
 	var outcome: Dictionary = _bar.result()
 	var pm: int = roundi(float(outcome["quality"]) * 1000.0) if bool(outcome["caught"]) else 0
 	var got: Variant = await FarmCommands.request(&"fish_reel", [pm])
@@ -489,7 +494,10 @@ func _focus_next() -> void:
 	for node: Node in get_parent().get_children():
 		if node is FishingUI and ((node as FishingUI)._log_mode or (node as FishingUI)._bag_mode):
 			return  # The catch log or the bag is open over this panel.
-	(_again if _again.visible else _close).grab_focus()
+	if _playing:
+		_track.grab_focus()
+	else:
+		(_again if _again.visible else _close).grab_focus()
 
 
 ## The log or the bag is up; when it closes the pad comes back here.
@@ -504,11 +512,9 @@ func _on_page_closed() -> void:
 		_offer_again()
 
 
-## Back from the log or the bag, the pad and the arrow keys start on CAST AGAIN. With a line out
-## or nothing to cast it is hidden, and the focus stays where the page put it back.
+## A page can close before the host has answered the cast or reel.
 func _offer_again() -> void:
-	if _again.is_visible_in_tree() and not is_instance_valid(_over):
-		_again.grab_focus()
+	_focus_next()
 
 
 func _draw_track() -> void:
@@ -519,6 +525,8 @@ func _draw_track() -> void:
 	var zone := Rect2((_bar.center - _bar.width * 0.5) * size_px.x, 0.0, _bar.width * size_px.x, size_px.y)
 	_track.draw_rect(zone, ScopeTheme.TEAL.darkened(0.2))
 	_track.draw_rect(Rect2(_bar.marker * size_px.x - 3.0, 0.0, 6.0, size_px.y), ScopeTheme.INK)
+	if _track.has_focus():
+		_track.draw_rect(Rect2(Vector2.ZERO, size_px).grow(4), ScopeTheme.TEAL, false, ScopeTheme.FOCUS_BORDER)
 
 
 func _on_load() -> void:

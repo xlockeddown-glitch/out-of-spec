@@ -272,7 +272,7 @@ func _put_away_pole() -> void:
 
 func place_line(water: Vector3, tilt: float, flight: float, dip: float) -> void:
 	if _pole == null:
-		_pole = (load("res://assets/voxels_cute/fishing_pole.glb") as PackedScene).instantiate()
+		_pole = RiverLook.fishing_gear("pole")
 		_hands[1].add_child(_pole)
 		_line = TunnelLook.part(TunnelLook.box(Vector3(0.016, 1, 0.016)), Vector3.ZERO, TunnelLook.flat_mat(Color("#f4e6c4")))
 		add_child(_line)

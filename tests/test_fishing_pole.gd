@@ -38,6 +38,9 @@ func test_screen_closes_on_getting_in_walking_away_or_leaving() -> String:
 			if not ui._playing:
 				ui.free()
 				return "No line before " + move
+			if not ui._track.has_focus():
+				ui.close()
+				return "The first press should stop the marker."
 			match move:
 				"drive": CoopWalkers._go_in(ME)
 				"walk": CoopWalkers.stand(ME, Vector3.ZERO)
@@ -120,14 +123,15 @@ func test_old_saves_keep_a_pole_for_each_angler() -> String:
 
 func test_rack_and_pole_models_fit() -> String:
 	for name: String in ["rack", "pole"]:
-		var model := (load("res://assets/voxels_cute/fishing_%s.glb" % name) as PackedScene).instantiate() as Node3D
+		var model := RiverLook.fishing_gear(name)
 		var meshes: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
 		var body := meshes.front() as MeshInstance3D
+		var painted: bool = body.material_override == StoryClay.matte() and (body.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR) != 0
 		var bounds: AABB = body.get_aabb()
 		var height: float = 2.24 if name == "rack" else 2.1
 		var indices: int = body.mesh.get_faces().size()
 		model.free()
-		if meshes.size() != 1 or not is_zero_approx(bounds.position.y) or not is_equal_approx(bounds.size.y, height) or indices > (6000 if name == "rack" else 1800) * 3:
+		if not painted or meshes.size() != 1 or not is_zero_approx(bounds.position.y) or not is_equal_approx(bounds.size.y, height) or indices > (6000 if name == "rack" else 1800) * 3:
 			return "Wrong model shape or triangle count for " + name
 	if not RiverPumpSite.use_at(Fishing.RACK).is_empty() or WestRiver.on_bridge(Fishing.RACK, 2.0):
 		return "The rack covers the pump or road."

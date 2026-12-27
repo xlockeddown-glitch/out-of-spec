@@ -360,6 +360,14 @@ static func add_plants(parent: Node3D) -> void:
 		parent.add_child(drawing)
 
 
+## The rack and pole are painted at their vertices and already built in meters.
+static func fishing_gear(kind: String) -> Node3D:
+	var model := (load("res://assets/voxels_cute/fishing_%s.glb" % kind) as PackedScene).instantiate() as Node3D
+	for piece: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		piece.material_override = StoryClay.matte()
+	return model
+
+
 ## The single mesh of a voxel model, or null when the file is missing.
 static func mesh_of(model: String) -> Mesh:
 	var path: String = "res://assets/voxels/%s.glb" % model
