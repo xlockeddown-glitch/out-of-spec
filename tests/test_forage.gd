@@ -256,7 +256,7 @@ func _at_farm(world: World, farm: Node, view: ForageView) -> String:
 	await world._frames(4)
 	var label: VerbPrompt = farm._verb_prompt
 	var name: String = Forage.KINDS[find.kind].name
-	if not label.visible or not label.text.contains(name + "  Pick up") or farm.verb_target().get("forage") != find:
+	if not label.visible or label.text != "[E] Pick up " + name.to_lower() or farm.verb_target().get("forage") != find:
 		return "Missing prompt at %s. Got %s." % [find, label.text]
 	var why: String = await _beside_others(world, farm, find)
 	if why != "":

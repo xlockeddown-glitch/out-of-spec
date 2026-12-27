@@ -137,39 +137,51 @@ def env_dust_drift():
     return _fit(m, (16, 4, 10))
 
 
-def env_dust_devil_track():
-    m = MeshModel("env_dust_devil_track")
-    # Mirror the section from the groove floor over a rounded lip to ground level.
-    radius = np.array([0, .13, .23, .32, .41, .5, .59, .68, .77, .85, .92, .98, 1])
-    height = np.array([.14, .16, .22, .34, .53, .76, .93, 1, .95, .8, .55, .24, 0])
-    side = np.r_[-radius[:0:-1], radius]
-    section = np.r_[height[:0:-1], height]
-
-    # Sweep perpendicular to the S curve so the banks stay full through each bend.
-    u = np.linspace(-np.pi/2, np.pi/2, 61)[:, None]
-    t, taper = np.sin(u), np.cos(u)
-    z = 3.15*np.sin(np.pi*t) - .8*t
-    slope = (3.15*np.pi*np.cos(np.pi*t) - .8) / 12
-    offset = 2.85*taper**1.3 * side / np.hypot(1, slope)
-    points = np.stack((12*t - slope*offset,
-                       taper**1.6 * section * (1 + .25*t*side),
-                       z + offset), axis=-1)
-    points[[0, -1]] = points[[0, -1], :1]
-    along, across = np.gradient(points, axis=(0, 1))
-    normals = np.cross(across, along)
-    normals[0] = (-1, 1, -slope[0, 0])
-    normals[-1] = (1, 1, slope[-1, 0])
+def _swirl(name: str, curls: int, turn: float, phase: float) -> MeshModel:
+    """Turn a broad, shallow patch of dust as it spreads out from the centre."""
+    model = MeshModel(name)
+    steps = 48
+    r, angle = np.meshgrid(np.linspace(0, 1, 16), np.arange(steps) * 2*np.pi/steps,
+                           indexing="ij")
+    wind = angle + turn*r + phase
+    ripple = np.cos(curls*angle)
+    radius = r * (1 + .095*r*ripple + .055*np.sin(3*wind + phase))
+    height = (1-r*r)**1.35 * (1 + .14*r*ripple)
+    points = np.stack((12*radius*np.cos(wind), height, 6*radius*np.sin(wind)), axis=-1)
+    along = np.gradient(points, axis=0)
+    around = np.roll(points, -1, axis=1) - np.roll(points, 1, axis=1)
+    normals = np.cross(around, along)
+    normals[0] = (0, 1, 0)
     normals /= np.linalg.norm(normals, axis=2, keepdims=True)
 
-    # Share the normals at each paint boundary, including the narrow light crests.
-    center = len(radius) - 1
-    for start, end, color in ((0, 1, "#3E2723"), (1, 4, "#8E3522"), (4, 6, "#C26B4A"),
-                              (6, 8, "#DE9674"), (8, 12, "#C26B4A")):
-        for band in (slice(center-end, center-start+1), slice(center+start, center+end+1)):
-            _grid(m, color, points[:, band], normals[:, band])
-    base = points[:, (0, -1)]
-    _grid(m, "#C26B4A", base, np.broadcast_to([0., -1., 0.], base.shape))
-    return _fit(m, (24, 1, 12))
+    # Share the centre and the seam. The pale sweeps fade into the rim.
+    index = np.arange(r.size).reshape(r.shape)
+    index[0] = 0
+    a, b = index[:-1], index[1:]
+    c, d = np.roll(b, -1, axis=1), np.roll(a, -1, axis=1)
+    faces = np.stack((a, b, c, a, c, d), axis=-1)
+    shade = np.cos(curls * (angle[:-1] + np.pi/steps)) * np.sin(np.pi*r[:-1])
+    for color, mask in (("#E3B489", shade < -.28), ("#EABC90", abs(shade) <= .28),
+                        ("#F0C597", shade > .28)):
+        _paint(model, color, points, normals, faces[mask])
+    # Close the underside at soil level.
+    base = np.vstack(([0, 0, 0], points[-1]))
+    edge = np.arange(1, steps+1)
+    model.add("prop", "#E3B489", (base, np.tile([0, -1, 0], (steps+1, 1)),
+                                 np.stack((edge*0, edge, np.roll(edge, -1)), axis=1)))
+    return _fit(model, (24, 1, 12))
+
+
+def env_dust_devil_track() -> MeshModel:
+    return _swirl("env_dust_devil_track", 3, 1.75, .2)
+
+
+def env_dust_devil_track_b() -> MeshModel:
+    return _swirl("env_dust_devil_track_b", 4, -1.4, .85)
+
+
+def env_dust_devil_track_c() -> MeshModel:
+    return _swirl("env_dust_devil_track_c", 3, -2.05, 1.5)
 
 
 def zone_valles_layered_slab():
@@ -210,5 +222,5 @@ def env_crater_rim_small():
 
 NEAR_NATURE = {build.__name__: build for build in (
     env_greenhouse_moss_patch, env_dust_drift, env_crater_rim_small,
-    zone_valles_layered_slab, env_dust_devil_track,
+    zone_valles_layered_slab, env_dust_devil_track, env_dust_devil_track_b, env_dust_devil_track_c,
 )}

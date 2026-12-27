@@ -66,7 +66,8 @@ const CLUSTER_DIST_SPAN_16: int = 16
 const _SATELLITE_SCALES: Array[int] = [8, 10, 12, 13]
 const SEASON_FROST_CHANCE: int = 32 # ~1 in 8 cells in winter.
 const SEASON_MOSS_CHANCE: int = 128 # ~1 in 2 cells in the farm ring.
-const SEASON_TRACK_CHANCE: int = 28 # ~1 in 9 flat cells in spring/summer.
+const SEASON_TRACK_CHANCE: int = 10 # About one in 25 flat cells in spring and summer.
+const TRACKS: Array[StringName] = [&"env_dust_devil_track", &"env_dust_devil_track_b", &"env_dust_devil_track_c"]
 const SEASON_DRIFT_CHANCE: int = 85 # ~1 in 3 permanent rocks when drift is active.
 
 ## Ground decals (slice 299), all [PLACEHOLDER]: puddles in autumn, snow patches in winter, sand drifts against rocks on drift days.
@@ -143,7 +144,7 @@ const ALLOWED_MODELS: Array[StringName] = [
 	&"env_frost_rock",
 	&"env_greenhouse_moss_patch",
 	&"env_greenhouse_moss_patch_dormant",
-	&"env_dust_devil_track",
+	TRACKS[0], TRACKS[1], TRACKS[2],
 	&"env_dust_drift",
 	&"env_storm_marker_beacon",
 ]
@@ -621,17 +622,13 @@ static func _seasonal_for(world_seed: int, season: StringName, drift: bool) -> A
 					var pick: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_MODEL) & 3
 					model = &"env_frost_rock" if pick == 0 else &"env_frost_patch"
 					kind = &"frost"
-			elif season == &"summer":
-				if in_moss_ring and roll < SEASON_MOSS_CHANCE:
-					model = &"env_greenhouse_moss_patch"
-					kind = &"moss"
-				elif roll < SEASON_TRACK_CHANCE and _is_flat(at):
-					model = &"env_dust_devil_track"
-					kind = &"track"
-			elif season == &"spring":
-				if roll < SEASON_TRACK_CHANCE and _is_flat(at):
-					model = &"env_dust_devil_track"
-					kind = &"track"
+			elif season == &"summer" and in_moss_ring and roll < SEASON_MOSS_CHANCE:
+				model = &"env_greenhouse_moss_patch"
+				kind = &"moss"
+			elif season in [&"spring", &"summer"] and roll < SEASON_TRACK_CHANCE and _is_flat(at):
+				var pick := SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_MODEL)
+				model = TRACKS[pick % TRACKS.size()]
+				kind = &"track"
 			if model == &"":
 				continue
 			var yaw: float = float(SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS)

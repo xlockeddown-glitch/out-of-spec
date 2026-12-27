@@ -5,7 +5,8 @@ extends RefCounted
 const ENV_MODELS: Array[String] = [
 	"zone_aquifer_walkway", "env_ventifact_rock", "env_ventifact_rock_b", "env_dust_drift",
 	"env_frost_patch", "env_frost_rock", "env_crater_rim_small", "env_layered_outcrop",
-	"env_hematite_blueberries", "env_dust_devil_track", "env_old_lander_debris",
+	"env_hematite_blueberries", "env_dust_devil_track", "env_dust_devil_track_b", "env_dust_devil_track_c",
+	"env_old_lander_debris",
 	"env_survey_stake_flag", "env_greenhouse_moss_patch", "env_greenhouse_moss_patch_dormant",
 	"env_lichen_crust_rock", "env_storm_marker_beacon", "env_wind_sock_mast",
 	"env_ice_cliff_chunk", "env_basalt_rubble_variant",

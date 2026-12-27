@@ -141,7 +141,7 @@ EXACT_BOUNDS_MODELS: frozenset[str] = frozenset({
     "env_dust_drift",
     "env_crater_rim_small",
     "zone_valles_layered_slab",
-    "env_dust_devil_track",
+    "env_dust_devil_track", "env_dust_devil_track_b", "env_dust_devil_track_c",
 })
 
 # Intentional glowing-material differences in cute replacements.
@@ -281,6 +281,14 @@ def _rewrite_glb_json(data: bytes, mutate) -> bytes:
     tail = data[20 + jlen:]
     total = 20 + len(raw_json) + len(tail)
     return struct.pack("<4sIII4s", b"glTF", 2, total, len(raw_json), b"JSON") + raw_json + tail
+
+
+@pytest.mark.parametrize("suffix", ["_b", "_c"])
+def test_new_dust_swirls_share_the_track_footprint(suffix):
+    # Only the original had an old file. Both siblings inherit its full contract.
+    name = "env_dust_devil_track" + suffix
+    contract = dict(CONTRACTS["env_dust_devil_track"], root=name)
+    validate_cute_glb(name, (CUTE_DIR / f"{name}.glb").read_bytes(), contract)
 
 
 def test_contracts_file_layout_and_completeness():

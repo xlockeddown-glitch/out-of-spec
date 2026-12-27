@@ -8,7 +8,8 @@ const AGAIN_M: float = 4.0
 const AGAIN_MS: int = 20000
 const SMALL: Array[String] = ["patch", "ground_cover", "pebbles_a", "pebbles_b",
 	"env_hematite_blueberries", "env_greenhouse_moss_patch", "env_greenhouse_moss_patch_dormant",
-	"env_dust_devil_track", "env_frost_patch", "scatter_pebbles_cluster", "snow_pebbles"]
+	"env_dust_devil_track", "env_dust_devil_track_b", "env_dust_devil_track_c",
+	"env_frost_patch", "scatter_pebbles_cluster", "snow_pebbles"]
 
 var fixed: Dictionary[Vector2i, Array] = {}
 var daily: Dictionary[Vector2i, Array] = {}
