@@ -215,6 +215,10 @@ func _process(delta: float) -> void:
 		return
 	if CoopWalkers.pet_poses.has(who):
 		CoopWalkers.pet_poses[who].bar = _bar
+	# A release never arrives here while Alt, a note or another control has the keys.
+	if PlaytestNotes.is_typing() or Pads.is_key_down(KEY_ALT) or not _track.has_focus():
+		_held = false
+		_mouse = false
 	var beat: int = _bar.step_id
 	_bar.step(delta, _held, _tap)
 	_tap = -1

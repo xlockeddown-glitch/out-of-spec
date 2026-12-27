@@ -230,6 +230,26 @@ func test_close_by_mouse_beside_phone() -> String:
 	return why
 
 
+func test_hold_ends_when_focus_leaves() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var page := TamingUI.new()
+	root.add_child(page)
+	page.set_process(false)
+	page._bar = TamingBar.new("goat", 0)
+	page._track.grab_focus()
+	page._held = true
+	page._mouse = true
+	page._process(0.01)
+	var kept: bool = page._held and page._mouse
+	page._back.grab_focus()
+	page._process(0.01)
+	var stuck: bool = page._held or page._mouse
+	page.close()
+	if not kept:
+		return "A hold on the track was dropped."
+	return "The hold stayed after focus left the track." if stuck else ""
+
+
 func test_lost_replies_and_day_with_result() -> String:
 	return await Pages.new()._with_state(func() -> String:
 		var root: Window = GameState.get_tree().root
