@@ -416,7 +416,7 @@ static func fishing_gear(kind: String) -> Node3D:
 
 ## The single mesh of a voxel model, or null when the file is missing.
 static func mesh_of(model: String) -> Mesh:
-	var path: String = "res://assets/voxels/%s.glb" % model
+	var path: String = CuteLook.model_path("res://assets/voxels/%s.glb" % model)
 	var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene == null:
 		return null

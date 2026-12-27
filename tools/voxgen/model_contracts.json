@@ -587,6 +587,8 @@
       "emit_FF5A5F"
     ]
   },
+  "bram_bench": {"root": "bram_bench", "parts": ["arms", "back", "gear", "legs", "mount", "plaque", "posts", "seat", "support"], "min": [-18.0, 0.0, -7.0], "max": [18.0, 24.0, 7.0], "sha256": "896d59158eefc8a99789805e9e59e97dec54f6834993af4983ae24fc22365c02", "glowing_materials": [], "triangle_budget": 5000},
+  "bram_fuel_stand": {"root": "bram_fuel_stand", "parts": ["awning", "cans", "drum", "pump", "rack", "sign"], "min": [-7.0, 0.0, -4.0], "max": [7.0, 16.0, 4.0], "sha256": "dff123c3453a50e91be5cf5fc02ec9deb6cf08c17672a3faaa33790b5e8bb98d", "glowing_materials": [], "triangle_budget": 5000},
   "brazilian_black": {
     "root": "brazilian_black",
     "parts": [
@@ -611,6 +613,7 @@
       7
     ]
   },
+  "buying_meter": {"root": "buying_meter", "parts": ["base", "bolts", "boots", "dial", "frame", "guides", "hood", "hook", "liner", "name", "needle", "pan", "posts", "sill", "socket", "sticker", "ticks", "trim", "vents"], "min": [-16.0, 0.0, -10.0], "max": [16.0, 44.0, 10.0], "sha256": "33a0fbd68c534f7b44bfb1d3e41cbfe3f1cbe722bbde9d78584f8696617ca2e7", "glowing_materials": [], "triangle_budget": 5000},
   "cal_pad_sign": {
     "root": "cal_pad_sign",
     "parts": [
@@ -693,6 +696,7 @@
       "emit_38E1C6"
     ]
   },
+  "check_post": {"root": "check_post", "parts": ["concrete", "rod", "target"], "min": [-6.0, 0.0, -6.0], "max": [6.0, 52.0, 6.0], "sha256": "cb3734db20679db8f27748e391f58636765700291ebfb7050a2df1bbfadd9314", "glowing_materials": [], "triangle_budget": 5000},
   "city_farm_pumping_engine": {
     "root": "city_farm_pumping_engine",
     "parts": [
@@ -718,6 +722,8 @@
       "emit_F5A623"
     ]
   },
+  "claim_board": {"root": "claim_board", "parts": ["arm", "back", "bail", "emit_wax", "frame", "hook", "map", "pail", "posts", "ridge", "roof", "scale", "scraps", "shoe", "straps", "wax"], "min": [-26.0, 0.0, -8.0], "max": [26.0, 48.0, 8.0], "sha256": "da7249b57372ef7aea61c9a83e4d95177f50bb8004770183789791554cf0807f", "glowing_materials": ["emit_FFBF22", "emit_FFE583"], "triangle_budget": 5000},
+  "claim_stake": {"root": "claim_stake", "parts": ["cap", "flag", "plate", "posts", "shoe", "ties", "wedges"], "min": [-7.0, 0.0, -7.0], "max": [7.0, 34.0, 7.0], "sha256": "2eeb6eec9e482c96ff5e3f5d74397f14e0c41a9d55d5212df28968df8569b3d3", "glowing_materials": [], "triangle_budget": 5000},
   "cobalt_body": {
     "root": "cobalt_body",
     "parts": [
@@ -1667,6 +1673,8 @@
       0.6
     ]
   },
+  "farm_fuel_pump": {"root": "farm_fuel_pump", "parts": ["bezel", "enamel", "globe", "hose", "lever", "meter", "nozzle"], "min": [-6.0, 0.0, -5.0], "max": [6.0, 30.0, 5.0], "sha256": "d19006dc3a7484403d1d3deec93c563432219fa7572298d91e611d946a70497a", "glowing_materials": [], "triangle_budget": 5000},
+  "farm_fuel_tank": {"root": "farm_fuel_tank", "parts": ["badge", "cap", "gauge", "outlet", "saddles", "straps", "tank"], "min": [-20.0, 0.0, -11.0], "max": [20.0, 28.0, 11.0], "sha256": "d10879cb22ac7cff4f3a60349008385749e50350b43a9cab248ef8d0564b4ae3", "glowing_materials": [], "triangle_budget": 5000},
   "field_hanging_scale": {
     "root": "field_hanging_scale",
     "parts": [
@@ -2186,6 +2194,7 @@
       1.2
     ]
   },
+  "patch_sign": {"root": "patch_sign", "parts": ["board", "cap", "flag", "lashings", "patch", "pole", "shoe", "ties"], "min": [-16.0, 0.0, -6.0], "max": [16.0, 84.0, 6.0], "sha256": "36115cb7ea5f39308fd283e65d0ad2932e2d7c8ce3f68556fe3d3655d6a0e221", "glowing_materials": [], "triangle_budget": 5000},
   "plateau_poppy": {
     "root": "plateau_poppy",
     "parts": [
@@ -2464,6 +2473,18 @@
     ],
     "byte_budget": 319999
   },
+  "river_bridge_wall": {"root": "river_bridge_wall", "parts": ["prop"], "min": [-55.0, 0.0, -2.5], "max": [55.0, 40.0, 2.5], "sha256": "f1a28a6ebcb282bfb7b79d45eefb30b4642660f7ac3c10b57bdbfbc7771c5c49", "glowing_materials": [], "triangle_budget": 5000},
+  "river_flow_meter": {"root": "river_flow_meter", "parts": ["counter", "crest", "hood", "meter", "pipe", "plinth", "socket", "window"], "min": [-10.0, 0.0, -7.0], "max": [10.0, 23.0, 6.0], "sha256": "f850c613267d792f1055adb28a6f3b9fd9a0ae327a4ae71db2cac67acfc9ce95", "glowing_materials": [], "triangle_budget": 5000},
+  "river_leaper": {"root": "river_leaper", "parts": ["prop"], "min": [-5.5, 0.0, -2.0], "max": [5.5, 6.0, 2.0], "sha256": "619f421934b60b90975deb05ce6c5bc2cf6ea31ddc0f926be73f0aa8f7d5927d", "glowing_materials": [], "triangle_budget": 5000},
+  "river_outfall": {"root": "river_outfall", "parts": ["grate", "lip", "moss", "pipe", "seat", "socket", "stone"], "min": [-16.0, 0.0, -14.0], "max": [16.0, 32.0, 14.0], "sha256": "877d00dc87364c2d51a4ed8b7cb7d5591e3dea00a50479f01add57e7e64901c3", "glowing_materials": [], "triangle_budget": 5000},
+  "river_pebbles": {"root": "river_pebbles", "parts": ["prop"], "min": [-11.0, 0.0, -8.0], "max": [11.0, 7.0, 8.0], "sha256": "eb4d0b72c1513f0b496358d43a93784177355e8e3e1088f22d6629ff2243351d", "glowing_materials": [], "triangle_budget": 600},
+  "river_pipe": {"root": "river_pipe", "parts": ["band", "pipe", "saddles", "socket"], "min": [-20.0, 0.0, -5.0], "max": [20.0, 9.0, 5.0], "sha256": "90bcb324b07948a03384c807debf9d5e5d9d24a7bfb39c6af270d36d4d83fe46", "glowing_materials": [], "triangle_budget": 5000},
+  "river_pipe_dive": {"root": "river_pipe_dive", "parts": ["band", "pipe", "seat", "socket", "stone"], "min": [-10.0, 0.0, -6.0], "max": [10.0, 9.0, 6.0], "sha256": "f09c315b201ed74233e35e0282a5a02587173e8d35fc23f929a9914a6173777c", "glowing_materials": [], "triangle_budget": 5000},
+  "river_pipe_tee": {"root": "river_pipe_tee", "parts": ["band", "bolts", "collar", "pipe", "saddles", "socket"], "min": [-10.0, 0.0, -15.0], "max": [10.0, 9.0, 15.0], "sha256": "53cce7938c596975e4261b9945c6a5aab1bf60fcb8a7c3032044efea763b26c5", "glowing_materials": [], "triangle_budget": 5000},
+  "river_plant_drum": {"root": "river_plant_drum", "parts": ["bottom", "cuffs", "hoops", "hose", "rim", "scale", "staves", "stub", "water"], "min": [-7.0, 0.0, -7.0], "max": [7.0, 20.0, 7.0], "sha256": "39e2f85fed622a8237db6e835d56203d06be580854dd5e01be48205c2cfa631d", "glowing_materials": [], "triangle_budget": 5000},
+  "river_plant_filter": {"root": "river_plant_filter", "parts": ["bracket", "cartridge", "case", "clamps", "dial", "hinge", "lid", "pipe", "ribs", "socket", "stand", "tubes"], "min": [-10.0, 0.0, -8.399999618530273], "max": [10.0, 38.0, 9.0], "sha256": "3e95e4b050b03f02d2b3d545abe218783716b9447c0b5ef1803b19c80ed97295", "glowing_materials": [], "triangle_budget": 5000},
+  "river_plant_panel": {"root": "river_plant_panel", "parts": ["beacon", "buttons", "cabinet", "conduit", "door", "hinges", "latch", "louvres", "plinth", "roof", "screen", "test"], "min": [-11.0, 0.0, -6.0], "max": [11.0, 38.0, 5.0], "sha256": "a2fdb6855222f7133d0d4d9d274d94a22902b17e34af2e75244c0ba412851b32", "glowing_materials": [], "triangle_budget": 5000},
+  "river_plant_tank": {"root": "river_plant_tank", "parts": ["bands", "crest", "feet", "hinge", "level", "lid", "mast", "pipe", "port", "shell", "socket", "strip", "tap"], "min": [-17.0, 0.0, -21.0], "max": [20.0, 46.0, 17.0], "sha256": "bad519dae8af82570a25d601e0798f5f562069b644fa48ea9f9c5d4364569474", "glowing_materials": [], "triangle_budget": 5000},
   "river_pump_house": {
     "root": "river_pump_house",
     "parts": [
@@ -2544,6 +2565,10 @@
       0.6
     ]
   },
+  "river_reeds": {"root": "river_reeds", "parts": ["prop"], "min": [-7.0, 0.0, -7.0], "max": [7.0, 28.0, 7.0], "sha256": "4e37464031c66746fd73feb9fbb8625b2322a304c556d921684d64164ff38f32", "glowing_materials": [], "triangle_budget": 600},
+  "river_sedge": {"root": "river_sedge", "parts": ["prop"], "min": [-7.0, 0.0, -7.0], "max": [7.0, 11.0, 7.0], "sha256": "b3f48d2eb9f35bedaef71f472b700ee63a56dca78e05589ef831efcd28ee6bd4", "glowing_materials": [], "triangle_budget": 600},
+  "river_spout": {"root": "river_spout", "parts": ["bands", "brace", "clamp", "lip", "pipe", "stem", "valve", "wheel"], "min": [-3.0, 1.0, -51.0], "max": [8.0, 35.0, 6.0], "sha256": "959a64fe4ea858df291311b75a9711fe24a972f1e95b369578df4bd601744928", "glowing_materials": [], "triangle_budget": 5000},
+  "river_weigh_tank": {"root": "river_weigh_tank", "parts": ["adjuster", "bezel", "bottom", "dial", "hoops", "post", "scale", "staves", "tap"], "min": [-18.0, 0.0, -21.0], "max": [19.0, 45.0, 18.0], "sha256": "8c11f7ed9e6880fb0e0bdef2f81fa1c53e3da20b3ef607a1a3ce13b9a7f0f273", "glowing_materials": [], "triangle_budget": 5000},
   "rover_docking_pad": {
     "root": "rover_docking_pad",
     "parts": [
