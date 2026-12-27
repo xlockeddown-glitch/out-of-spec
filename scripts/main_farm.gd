@@ -620,6 +620,7 @@ func _ready() -> void:
 	_gnats = GnatView.new()
 	_gnats.walkers = _walkers
 	_gnats.line.connect(_hud.push_log)
+	_gnats.can_show = _hud.is_visible_in_tree
 	$WorldView/WorldViewport/World.add_child(_gnats)
 	# The views have already connected, so the batch sees the same rows as the drawings.
 	var capacity := 3 + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
@@ -1046,6 +1047,24 @@ func verb_target() -> Dictionary:
 		if not sign.is_empty():
 			return sign
 		return _walkers.cart_target()
+	var target: Dictionary = _press_target()
+	return target if not target.is_empty() else _no_jar_target()
+
+
+## A gnat with no jar in hand is only words: any tool, ride, look or other use of the press beats it.
+func _no_jar_target() -> Dictionary:
+	if _gnats == null or not is_inside_tree() or not CoopWalkers.on_foot() or CoopWalkers.rolling.has(GameState.local_player_id):
+		return {}
+	if _toolbar != null and _toolbar.tools != null and _toolbar.tools.picked() != FarmTools.Tool.HANDS:
+		return {}
+	if _build_on or _on_errand() or _by_tubes() or VerbPrompt.screen_held(get_tree()) or SceneSwitcher.swap_pending():
+		return {}
+	if _scenery.quiet(ClaimCase.foot_of(GameState, GameState.local_player_id)):
+		return {}
+	return _gnats.no_jar_target()
+
+
+func _press_target() -> Dictionary:
 	var other: Dictionary = _farm_target()
 	if _walkers and CoopWalkers.on_foot():
 		var cart: Dictionary = _walkers.cart_target()
@@ -3579,6 +3598,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _gnats != null and not QuestsUI.other_panel_open(get_tree()):
 		var aimed: Dictionary = verb_target()
 		if aimed.has("gnat") and _gnats.clicked(_world_camera, event.position - _world_view.position, aimed.gnat):
+			if aimed.gnat == _gnats.NO_JAR:
+				# Never taken from a button or a thing under the pointer.
+				var over: Control = get_viewport().gui_get_hovered_control()
+				if Clickable.hovered == null and (over == null or over == _world_view):
+					_gnats.use(aimed.gnat)
+				return
 			get_viewport().set_input_as_handled()
 			CoopWalkers.step_off(GameState.local_player_id)
 			_gnats.use(aimed.gnat)

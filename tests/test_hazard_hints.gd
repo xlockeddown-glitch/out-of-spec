@@ -10,7 +10,7 @@ const ZONE_SCRIPTS: Array[String] = [
 	"res://scripts/world/deimos_deep.gd", "res://scripts/world/flooded_aquifer.gd",
 	"res://scripts/world/ice_caves.gd", "res://scripts/world/phobos_deep.gd", "res://scripts/world/olympus_hub.gd",
 	"res://scripts/world/valles_hub.gd", "res://scripts/world/polar_hub.gd", "res://scripts/world/moon_cave.gd",
-	"res://scripts/world/walk_area_scene.gd",
+	"res://scripts/world/walk_area_scene.gd", "res://scripts/world/gnat_view.gd",
 ]
 
 
@@ -127,7 +127,7 @@ func test_empty_player_is_refused_and_the_path_is_restored() -> String:
 func test_the_kinds_are_the_known_set() -> String:
 	var want: Array = [&"heat", &"cold", &"slick", &"whiteout", &"water", &"seal", &"rockfall", &"dust", &"drift",
 		&"basalt", &"bad_air", &"charge", &"suit_heat", &"thin_air", &"polar_cold", &"belt_air", &"debris", &"moon_cold", &"dose",
-		&"crawl_air", &"crawl_cold", &"crawl_fall", &"crawl_blast"]
+		&"crawl_air", &"crawl_cold", &"crawl_fall", &"crawl_blast", &"glow_gnats"]
 	var have: Array = HazardHints.WORDS.keys()
 	have.sort()
 	want.sort()

@@ -33,6 +33,7 @@ const WORDS: Dictionary = {
 	&"crawl_cold": "TIP: the cold uses up your suit's warmth, and with none left you climb back up. Doors you have opened stay open for the next try.",
 	&"crawl_fall": "TIP: a ledge drops you back at the start. Go round it, or work a winch or ladder to cross.",
 	&"crawl_blast": "TIP: a vent blast throws you out of its corridor. Wait for one to end, then cross before the next.",
+	&"glow_gnats": "TIP: those are glow gnats, and you need a jar to catch them. Jars are at the GLOW GNATS tree by the farm.",
 }
 
 ## Overridable so a test writes elsewhere.
