@@ -539,18 +539,11 @@ func _row_node(row: Dictionary, sticker: StringName) -> Panel:
 	var badge := NotebookSticker.new(sticker, found, row["id"])
 	badge.position = Vector2(6, (ROW_SIZE.y - badge.size.y) / 2.0)
 	line.add_child(badge)
-	if _page == Notebook.REGISTER and found:
-		var picture: Texture2D = PuckerFish.picture(row["id"])
-		if picture != null:
-			badge.hide()
-			var art := TextureRect.new()
-			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			art.texture = picture
-			art.position = badge.position
-			art.size = badge.size
-			line.add_child(art)
+	if sticker == &"fish":
+		badge.hide()
+		var art := FishPictures.thumbnail(row["id"] if found else "", badge.size)
+		art.position = badge.position
+		line.add_child(art)
 	var name_label: Label = _words(row["name"], INK if found else PENCIL, 28)
 	name_label.name = &"Name"
 	name_label.position = Vector2(70, -1)

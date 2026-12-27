@@ -13,7 +13,7 @@ const BAR_SIZE: Vector2 = Vector2(640, 52)
 const LOG_STEP_PX: int = 140
 ## The bag shows this many fish, the best ones; the rest move up as fish are sold.
 const MOST_ROWS: int = 60
-## A Pucker Lake catch beside its line, px: the pictures are 256 x 160.
+## A catch beside its line, px: the pictures are 256 x 160.
 const PICTURE_SIZE: Vector2 = Vector2(154, 96)
 const OUT_OF_DATE: String = "Your fish or their price changed. Look again before you sell."  # [PLACEHOLDER]
 
@@ -24,7 +24,7 @@ var _bar: FishingBar
 var _title: Label
 var _info: Label
 var _water: Label  # conditions at the West River or Pucker Lake
-var _picture: TextureRect  # the catch, at Pucker Lake only
+var _picture: TextureRect
 var _size_line: Label
 var _last_level: int = 0
 var _last_rod: int = 0
@@ -50,6 +50,7 @@ var _press_word: String
 var _lesson: String
 var _stamp: Label
 var _flourish: Tween
+var _pop: Tween
 var _skip_input: bool = false
 var _cast_count: int = 0
 ## The log, the bag or the notebook opened from this panel: while it is up, a press is its own.
@@ -97,6 +98,7 @@ func _ready() -> void:
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	var center := CenterContainer.new()
 	if _spot != "":
 		# Keep the walker and the cast in view above the controls.
@@ -165,13 +167,19 @@ func _build_log(column: VBoxContainer) -> void:
 	_title.text = "CATCH LOG  %s of %s" % [SP811.integer(Fishing.species_found(GameState, player)), SP811.integer(Fishing.species_ids().size())]
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(0, 420)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(_scroll)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(rows)
 	for line: Dictionary in Fishing.log_lines(GameState, player):
 		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if line["name"] != line["text"] else "???", ScopeTheme.CARD_INK if bool(line["known"]) else ScopeTheme.CARD_INK_MUTED, 18)
-		rows.add_child(label)
+		var row := HBoxContainer.new()
+		rows.add_child(row)
+		row.add_child(FishPictures.thumbnail(line["id"] if line["known"] else "", Vector2(96, 60)))
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
 
 
 func _build_bag(column: VBoxContainer) -> void:
@@ -354,10 +362,7 @@ func _build_bar(column: VBoxContainer) -> void:
 	column.add_child(_size_line)
 	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if _spot == Fishing.PUCKER_LAKE:
-		_build_catch(column)
-	else:
-		column.add_child(_info)
+	_build_catch(column)
 	_track = Control.new()
 	_track.focus_mode = Control.FOCUS_ALL
 	_track.focus_exited.connect(_track.queue_redraw)
@@ -385,7 +390,7 @@ func _build_bar(column: VBoxContainer) -> void:
 	_buttons.add_child(bag_button)
 
 
-## Pucker Lake: the caught fish's picture, and the words beside it.
+## Hidden art takes no space on a cast, a miss or a bottle note.
 func _build_catch(column: VBoxContainer) -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 14)
@@ -412,7 +417,7 @@ func _open_log() -> void:
 		_go_to(FishingUI.open_log(get_parent()))
 
 
-## The log's lines are only text: up and down scroll them, and the focus stays on CLOSE.
+## Up and down scroll the log. Focus stays on CLOSE.
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing() or is_instance_valid(_over) or is_queued_for_deletion():
 		return
@@ -495,8 +500,8 @@ func _cast() -> void:
 	_bar = null
 	_track.queue_redraw()
 	_info.text = "Waiting for a bite..."
-	if _picture != null:
-		_picture.hide()
+	_picture.hide()
+	_picture.texture = null
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
@@ -681,7 +686,7 @@ func _reel() -> void:
 	_focus_next()
 
 
-## What came up: its name, size and worth, and at Pucker Lake its picture.
+## What came up: its name, size and worth, and its picture.
 func _show_catch(catch: Dictionary) -> void:
 	_info.text = "%s: %s cm, %s, %s stars" % [
 		catch["name"],
@@ -692,8 +697,15 @@ func _show_catch(catch: Dictionary) -> void:
 	else:
 		_info.text += ", worth %s CR." % SP811.integer(int(catch["value"]))
 	if _picture != null:
-		_picture.texture = PuckerFish.picture(str(catch["species"]))
-		_picture.visible = _picture.texture != null
+		_picture.texture = FishPictures.picture(str(catch["species"]))
+		_picture.show()
+		if _pop != null:
+			_pop.kill()
+		_picture.scale = Vector2.ONE
+		if not GameSettings.reduced_effects():
+			_picture.pivot_offset = PICTURE_SIZE / 2
+			_pop = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_pop.tween_property(_picture, "scale", Vector2.ONE, 0.25).from(Vector2.ONE * 0.85)
 	if int(catch.get("roe", 0)) > 0:
 		_info.text += "\n" + DownstreamCase.line("roe_line")
 	if _stamp != null:
@@ -707,6 +719,9 @@ func _show_catch(catch: Dictionary) -> void:
 
 
 func _reset_card() -> void:
+	if _pop != null:
+		_pop.kill()
+	_picture.scale = Vector2.ONE
 	if _flourish != null:
 		_flourish.kill()
 	_stamp.text = ""
