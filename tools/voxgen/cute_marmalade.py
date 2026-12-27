@@ -153,19 +153,96 @@ def barrel_tank() -> Shop:
     return m
 
 
+# Where light catches the spill: start and length as fractions of its edge,
+# then ripples as centre x and z, radius, first angle and sweep.
+STREAKS = ((.405, .07), (.505, .07), (.60, .075), (.725, .065), (.83, .095), (.985, .05), (.05, .025))
+RIPPLES = ((-13, 11, 5, 2.5, 2.2), (-18, -6, 5.6, 3.3, 1.9), (13, 14.5, 5.2, 3.6, 2), (-4, 14, 4, 2.9, 2.4))
+
+
+def tide_line(sides: int) -> np.ndarray:
+    """Edge of the spill: round lobes run together, with more points where it bends."""
+    a = np.arange(720)*tau/720
+    reach = [a*0 + 19.5]
+    for turn, far, r in ((18, 18, 8), (58, 17.5, 7), (117, 18.5, 8), (157, 19, 7.8),
+                         (220, 18.5, 8.2), (254, 17.5, 6.6), (309, 18, 8.6)):
+        off = a - turn*tau/360
+        reach.append(far*np.cos(off) + np.sqrt(np.maximum(r*r - (far*np.sin(off))**2, 0)))
+        reach[-1][(np.cos(off) < 0) | (abs(far*np.sin(off)) >= r)] = 0
+    r = 1.1*np.log(np.exp(np.array(reach)/1.1).sum(0))
+    for _ in range(40):
+        r = (np.roll(r, 1) + 2*r + np.roll(r, -1))/4
+    shore = np.c_[r*np.cos(a), a*0, -r*np.sin(a)]
+    step = np.roll(shore, -1, axis=0)-shore
+    bend = np.linalg.norm(np.roll(unit(step), -1, axis=0)-unit(step), axis=1)
+    walk = np.r_[0, np.cumsum(np.linalg.norm(step, axis=1) + 12*bend)]
+    at = np.arange(sides)*walk[-1]/sides
+    return np.c_[[np.interp(at, walk, np.r_[v, v[0]]) for v in shore.T]].T
+
+
+def mound(m: Shop, part: str, rows: list[np.ndarray], colors: list[str], hub: bool = False) -> None:
+    """Rolled sides between a flat foot and a flat top. A lobed outline needs a hub for its fans."""
+    m.skin(part, [(i+1, color) for i, color in enumerate(colors)], rows)
+    n = len(rows[0])
+    fan = [(n, i, (i+1) % n) for i in range(n)] if hub else [(0, i, i+1) for i in range(1, n-1)]
+    for row, color, up in ((rows[0], colors[0], -Y), (rows[-1], colors[-1], Y)):
+        if hub:
+            row = np.vstack([row, row[0, 1]*Y])
+        m.add(part, color, (row, np.tile(up, (len(row), 1)), fan))
+
+
+def glint(m: Shop, color: str, rim: np.ndarray, root: Point) -> None:
+    """A thin pool of light. Its sides taper to one root buried in the jam."""
+    n = len(rim)
+    order = [k//2 if k % 2 == 0 else n-1-k//2 for k in range(n)]
+    m.add("emit_wax", color, (rim, np.tile(Y, (n, 1)), list(zip(order, order[1:], order[2:]))))
+    sides = np.array([(p, root, q) for p, q in zip(rim, np.roll(rim, -1, axis=0))])
+    out = unit(np.cross(sides[:, 1]-sides[:, 0], sides[:, 2]-sides[:, 0]))
+    m.add("emit_wax", color, (sides.reshape(-1, 3), np.repeat(out, 3, axis=0), np.arange(3*n).reshape(-1, 3)))
+
+
+def spill(m: Shop) -> None:
+    fine = tide_line(400)
+    inward = unit(np.cross(Y, np.roll(fine, -1, axis=0)-np.roll(fine, 1, axis=0)))
+    shore = np.arange(64)*400//64
+
+    def line(at: np.ndarray, inset: np.ndarray | float, y: float) -> np.ndarray:
+        return fine[at] + (inset*inward[at].T).T + y*Y
+
+    def ring(at: Point, r: float, y: float, sides: int) -> np.ndarray:
+        a = np.arange(sides)*tau/sides
+        return at + r*np.c_[np.cos(a), a*0, -np.sin(a)] + y*Y
+
+    # A dark rolled lip stands a little proud of the jam it holds in.
+    mound(m, "wax", [line(shore, inset, y) for inset, y in ((0, 0), (1.5, 1.72), (3.2, 1.3))],
+          [c.PEEL, c.ORANGE], True)
+
+    # Beads of light bend along the shore, their outer edge leaning on the lip.
+    t = -np.cos(np.linspace(0, np.pi, 7))
+    swell = np.sqrt(np.maximum(1-t*t, 0))
+    for start, length in STREAKS:
+        at = np.round((start + length*(t+1)/2)*400).astype(int) % 400
+        rim = np.vstack([line(at, 3-.85*swell, 1.68), line(at, 3+.85*swell, 1.5)[-2:0:-1]])
+        glint(m, c.LEMON, rim, line(at[3:4], 3, .1)[0])
+    for x, z, r, start, sweep in RIPPLES:
+        b = start + sweep*(t+1)/2
+        across = np.c_[np.cos(b), b*0, np.sin(b)][::-1]
+        rim = np.vstack([(r+.75*swell)[:, None]*across, ((r-.75*swell)[:, None]*across)[-2:0:-1]])
+        at = np.array([x, 1.45, z])
+        glint(m, c.AMBER, rim+at, at+r*across[3]-1.3*Y)
+    # Fat bubbles in the jam, then the drops that got away.
+    for x, z, r in ((-18, -6, 3), (-13, 11, 2.2), (13, 14.5, 2.8)):
+        at = np.array([x, 0, z])
+        mound(m, "wax", [ring(at, r, 1, 9), ring(at, .8*r, 1.3+.45*r, 9), ring(at, .3*r, 1.3+.7*r, 9)], [c.JAM, c.JAM])
+        glint(m, c.LEMON, ring(at-.2*r*X, .36*r, 1.4+.7*r, 7), at+Y)
+    for x, z, r in ((-28, -6, 2), (28, -6, 2), (1, 28, 2), (3, -28, 2)):
+        at = np.array([x, 0, z])
+        mound(m, "wax", [ring(at, r, 0, 12), ring(at, .66*r, .45*r, 12)], [c.PEEL])
+        glint(m, c.AMBER, ring(at, .5*r, .53*r, 7), at+.1*Y)
+
+
 def marmalade_rover() -> Shop:
     m = Shop("marmalade_rover")
-    # One scalloped tide line, rolled under at the edge and punctuated by bubbles.
-    a = np.arange(40)*tau/40
-    r = 24 + 2.3*np.sin(5*a) + 1.7*np.cos(9*a)
-    ring = np.c_[np.cos(a), a*0, -np.sin(a)]
-    m.skin("wax", [(1, c.PEEL), (2, c.JAM), (4, c.ORANGE)],
-           [ring*14, ring*r[:, None]+.66*Y, ring*r[:, None]*.94+1.48*Y, ring*18+1.75*Y, ring*6+1.8*Y], ends=True)
-    for x, z, radius in ((-28, -6, 2), (28, -6, 2), (1, 28, 2), (3, -28, 2),
-                         (-18, -6, 3), (-12, 11, 2), (13, 14, 2.7), (20, -10, 2)):
-        y = .64 if max(abs(x), abs(z)) >= 22 else 1.76
-        m.oval("wax", c.JAM, (x, y, z), (radius, y, radius), .83, lat=4, lon=8 if y < 1 else 6)
-        m.oval("emit_wax", c.LEMON if x < 0 else c.AMBER, (x+.33, 2*y-.17, z), (.66, .26, .45), lat=3, lon=6)
+    spill(m)
 
     # Keep the wheels on the ground even when the colony takes the wax away.
     m.deck("frame", c.IRON, (5, 4.6, -5), (14, 3, 30), 3, 1, 1)
