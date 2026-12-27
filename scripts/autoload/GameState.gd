@@ -5151,14 +5151,33 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 	return best
 
 
+## Every perk the game reads, with what it gives before its first step: 1 is a rate
+## that stays as it is, 0 a bonus that is not there. A new row needs its id here too.
+const PERK_BASES: Dictionary[String, float] = {
+	"run_drain": 1.0, "stamina_refill": 1.0, "climb_drain": 1.0, "lamp_reach": 1.0,
+	"air_use": 1.0, "extra_refills": 0.0, "extra_find": 0.0,
+}
+
+
+## The perk's row, or {} when its base or skill is wrong, so it gives and says nothing.
+func _perk_row(perk_id: String) -> Dictionary:
+	if not PERK_BASES.has(perk_id):
+		push_error("Perk \"%s\" is not in PERK_BASES, so it does nothing." % perk_id)
+		return {}
+	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
+	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id] \
+			or not perk.get("skill") is String or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
+		return {}
+	return perk
+
+
 func skill_perk(perk_id: String, player_id: String = "") -> float:
 	# Missing multipliers leave the rate alone. Missing bonuses give nothing.
-	var base: float = 0.0 if perk_id in ["extra_refills", "extra_find"] else 1.0
-	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
-	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != base \
-			or not perk.get("skill") is String or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
+	var base: float = PERK_BASES.get(perk_id, 1.0)
+	var perk: Dictionary = _perk_row(perk_id)
+	if perk.is_empty():
 		return base
-	return float(_perk_step(perk, skill_level(perk.skill, player_id)).get("value", perk.base))
+	return float(_perk_step(perk, skill_level(perk.skill, player_id)).get("value", base))
 
 
 func take_skill_step(id: String, player_id: String) -> String:
@@ -5305,34 +5324,62 @@ func announce_skill_level(owner_id: String, skill: String, before: int, level: i
 	_previous_level = held
 
 
+## The skill's milestones as {level, text}, lowest first, without any broken row.
+func _milestones(skill_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var rows: Variant = DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("milestones")
+	if rows is Array:
+		for row: Variant in rows:
+			if row is Dictionary and typeof(row.get("level")) in [TYPE_INT, TYPE_FLOAT] and row.get("text") is String:
+				out.append({"level": int(row.level), "text": row.text})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.level < b.level)
+	return out
+
+
+## One line for the phone. A jump past several rewards says the highest one and
+## counts the rest: all of them would not fit a small phone with large text.
 func skill_up_text(skill_id: String, level: int) -> String:
 	var skill: Dictionary = DataManager.get_record(SKILLS_TABLE, skill_id, "skills")
-	var line: String = "SKILL UP: %s %s." % [skill.get("display_name", skill_id), SP811.integer(level)]
+	var line: String = "%s %s." % [skill.get("display_name", skill_id), SP811.integer(level)]
 	var before: int = _previous_level if _previous_level > 0 else level - 1
-	var reward: String = ""
-	for row: Dictionary in skill.get("milestones", []):
-		if row.level > before and row.level <= level and row.text != "Nothing new yet.":
-			reward = row.text
-	return line if reward.is_empty() else line + " " + reward
+	var passed: Array[Dictionary] = _milestones(skill_id).filter(func(row: Dictionary) -> bool:
+		return row.level > before and row.level <= level and row.text != "Nothing new yet.")
+	if passed.is_empty():
+		return "SKILL UP: " + line
+	var top: Dictionary = passed.pop_back()
+	line += " " + top.text
+	# The Skills page lists the perks in use. A better rate replaces the one before
+	# it, so that one is not a reward missed. Other skills' rewards are not listed there.
+	var perks: Array[int] = _perk_levels(skill_id, level)
+	if not perks.is_empty():
+		passed = passed.filter(func(row: Dictionary) -> bool: return row.level in perks)
+	if passed.is_empty():
+		return "SKILL UP: " + line
+	return "%s %s more reward%s%s." % [line, SP811.integer(passed.size()), "" if passed.size() == 1 else "s",
+		"" if perks.is_empty() else " in Skills"]
 
 
-## Reuse the line that gave each current perk, leaving older rates behind.
-func _perk_text(skill_id: String, player_id: String) -> String:
+## The levels that gave the skill's perks in use at `level`, leaving older rates behind.
+func _perk_levels(skill_id: String, level: int) -> Array[int]:
 	var levels: Array[int] = []
+	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
+		var perk: Dictionary = _perk_row(str(row.get("id", "")))
+		if perk.get("skill") == skill_id:
+			var step: Dictionary = _perk_step(perk, level)
+			if not step.is_empty():
+				levels.append(int(step.level))
+	return levels
+
+
+## The words for each perk in use, or the first one to come.
+func _perk_text(skill_id: String, player_id: String) -> String:
 	var level: int = skill_level(skill_id, player_id)
-	for perk: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
-		if perk.get("skill") != skill_id:
-			continue
-		if level < 10:
-			return skill_milestone_text(skill_id, player_id)
-		var step: Dictionary = _perk_step(perk, level)
-		if not step.is_empty():
-			levels.append(int(step.level))
-	if levels.is_empty():
-		return ""
+	if level < 10:
+		return skill_milestone_text(skill_id, player_id) if not _perk_levels(skill_id, max_skill_level()).is_empty() else ""
+	var levels: Array[int] = _perk_levels(skill_id, level)
 	var lines: PackedStringArray = []
-	for row: Dictionary in DataManager.get_record(SKILLS_TABLE, skill_id, "skills").milestones:
-		if int(row.level) in levels:
+	for row: Dictionary in _milestones(skill_id):
+		if row.level in levels:
 			lines.append(row.text)
 	return " ".join(lines)
 
@@ -5397,15 +5444,14 @@ func skill_ways_text(skill_id: String) -> String:
 ## The next milestone over the player's level, "Level 10: ...", or the last
 ## one with "(reached)" once every milestone is behind them.
 func skill_milestone_text(skill_id: String, player_id: String = "") -> String:
-	var rows: Variant = DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("milestones", [])
-	if not rows is Array or (rows as Array).is_empty():
+	var rows: Array[Dictionary] = _milestones(skill_id)
+	if rows.is_empty():
 		return ""
 	var level: int = skill_level(skill_id, player_id)
-	for row: Variant in rows:
-		if row is Dictionary and int(row.get("level", 0)) > level:
-			return "Level %s: %s" % [SP811.integer(int(row["level"])), row.get("text", "")]
-	var last: Dictionary = (rows as Array)[-1]
-	return "Level %s: %s (reached)" % [SP811.integer(int(last.get("level", 0))), last.get("text", "")]
+	for row: Dictionary in rows:
+		if row.level > level:
+			return "Level %s: %s" % [SP811.integer(row.level), row.text]
+	return "Level %s: %s (reached)" % [SP811.integer(rows[-1].level), rows[-1].text]
 
 
 ## Host: gives `amount` XP in any skill to `player_id` ("" is the local player)

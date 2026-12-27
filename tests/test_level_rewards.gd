@@ -43,12 +43,69 @@ func test_broken_or_missing_rows_leave_rates_alone() -> String:
 			rows[id].steps = bad
 			if farm.skill_perk(id, HOST) != held.base:
 				errors.append("Broken %s paid for %s." % [id, bad])
+		for wrong: Dictionary in [{"base": null}, {"base": "1"}, {"base": 1.0 - float(held.base)}, {"base": 2}, {"skill": 5}, {"skill": "juggling"}]:
+			rows[id] = held.merged(wrong, true)
+			if farm.skill_perk(id, HOST) != held.base:
+				errors.append("%s paid with %s." % [id, wrong])
+			if ("extra item" in farm.skill_effects_text("scavenging", HOST)) != (id != &"extra_find") \
+					or ("Running" in farm.skill_effects_text("stamina", HOST)) != (id != &"run_drain"):
+				errors.append("The card promised %s with %s." % [id, wrong])
 		rows[id] = held
+	# A perk no code reads gives nothing, and the card must not promise it.
+	rows[&"wings"] = {"id": "wings", "skill": "bypass", "base": 1, "steps": [{"level": 10, "value": 2}]}
+	farm.player_skill_xp[HOST].bypass = farm.xp_for_level(99)
+	if farm.skill_perk("wings", HOST) != 1.0 or farm.skill_perk("no_such_perk", HOST) != 1.0 or "Nothing new" in farm.skill_effects_text("bypass", HOST):
+		errors.append("An unknown perk paid or showed.")
+	rows.erase(&"wings")
 	farm.free()
 	return "\n".join(errors)
 
 
-func _visit(body: Callable) -> String:
+func test_table_and_code_name_the_same_perks() -> String:
+	var listed: Array = DataManager.get_records(&"skills", "perks").map(func(row: Dictionary) -> String: return row.id)
+	var known: Array = GameState.PERK_BASES.keys()
+	listed.sort()
+	known.sort()
+	if listed != known:
+		return "The table has %s, the code reads %s." % [listed, known]
+	for row: Dictionary in DataManager.get_records(&"skills", "perks"):
+		if GameState._perk_row(row.id) != row:
+			return "%s has a bad base or skill." % row.id
+	return ""
+
+
+func test_broken_milestones_keep_the_good_ones() -> String:
+	var skills: Dictionary = DataManager._records[&"skills"]["skills"]
+	var held: Dictionary = skills[&"stamina"]
+	var farm: GameStateScript = GameStateScript.new()
+	var errors: Array[String] = []
+	var good: Dictionary = {"level": 10, "text": "Ten."}
+	for rows: Variant in [null, 5, "ten", [], [null, 7, {}, {"level": "10", "text": "Bad."}, {"level": 10}, {"level": 10, "text": 3}]]:
+		for keep: bool in [false, true]:
+			if keep and not rows is Array:
+				continue
+			skills[&"stamina"] = held.duplicate()
+			skills[&"stamina"].milestones = [good] + rows if keep else rows
+			var words: Array[String] = []
+			for level: int in [1, 60]:
+				farm.player_skill_xp = {HOST: {"stamina": farm.xp_for_level(level)}}
+				words.append(farm.skill_milestone_text("stamina", HOST))
+				words.append(farm.skill_effects_text("stamina", HOST))
+			farm._previous_level = 8
+			words.append(farm.skill_up_text("stamina", 11))
+			farm._previous_level = 0
+			var expected: Array[String] = ["", "No effect yet", "", "No effect yet", "SKILL UP: Stamina 11."]
+			if keep:
+				# Level 60 has no row here, so only the preview and the last milestone speak.
+				expected = ["Level 10: Ten.", "Level 10: Ten.", "Level 10: Ten. (reached)", "No effect yet", "SKILL UP: Stamina 11. Ten."]
+			if words != expected:
+				errors.append("%s gave %s." % [rows, words])
+	skills[&"stamina"] = held
+	farm.free()
+	return "\n".join(errors)
+
+
+func _visit(body: Callable, area_id: String = OlympusCrawl.ID) -> String:
 	var xp: Dictionary = GameState.player_skill_xp
 	var paths: Dictionary = GameState.skill_picks
 	var meals: Dictionary = MealBuffs._active
@@ -59,7 +116,7 @@ func _visit(body: Callable) -> String:
 	GameState.skill_picks = {}
 	GameState.walk_areas = {}
 	MealBuffs._active = {}
-	WalkAreaScene.area_id = OlympusCrawl.ID
+	WalkAreaScene.area_id = area_id
 	WalkAreaScene.arrive_cell = Vector2i(-1, -1)
 	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
@@ -166,6 +223,8 @@ func test_level_during_a_visit_and_lamps_out() -> String:
 		if scene._torch.omni_range != 7.5 or scene.state.light_reach_at(inside) != 7.5:
 			return "The dark chamber did not brighten at once."
 		scene.refresh()
+		if scene.state.air_used_s != 12.0 or scene.state.refills_used != 3:
+			return "A refresh gave back the air."
 		scene.state.tick_air(10)
 		scene.stamina.tick(1, true)
 		scene.stamina.tick(1, false, true)
@@ -179,6 +238,74 @@ func test_level_during_a_visit_and_lamps_out() -> String:
 		scene.walker.global_position = scene.area.cell_to_world(scene.area.spawn_cell)
 		scene.track_cell()
 		return "" if scene._torch.omni_range == WalkAreaState.LIT_TORCH_M else "A lit cell changed.")
+
+
+func test_fourth_refill_after_a_level_in_the_visit() -> String:
+	return _visit(func(scene: WalkAreaScene, who: String) -> String:
+		var tank: Dictionary = scene.area.refills[0]
+		scene.walker.global_position = scene.area.cell_to_world(tank.cell)
+		GameState.player_skill_xp[who].suit_ops = GameState.xp_for_level(59)
+		scene._apply_perks()
+		for i: int in 3:
+			scene._on_refill(tank.id)
+		scene.state.tick_air(20.0)
+		var used: float = scene.state.air_used_s
+		scene._on_refill(tank.id)
+		if used <= 0.0 or scene.state.air_used_s != used:
+			return "A fourth refill came before level 60."
+		GameState.give_skill_xp("suit_ops", GameState.xp_for_level(60) - GameState.xp_for_level(59), who)
+		if scene.state.air_used_s != used or scene.state.refills_left() != 1:
+			return "The level changed the air used, or gave no refill."
+		scene._on_refill(tank.id)
+		if scene.state.air_used_s != 0.0 or scene.state.refills_left() != 0:
+			return "The fourth refill did not fill the tank."
+		scene.state.tick_air(20.0)
+		scene._on_refill(tank.id)
+		return "" if scene.state.air_used_s > 0.0 else "A fifth refill came.")
+
+
+func test_lamp_in_rooms_with_breakers() -> String:
+	return _visit(func(scene: WalkAreaScene, who: String) -> String:
+		GameState.give_skill_xp("spelunking", GameState.xp_for_level(60), who)
+		var cells: Dictionary[String, Vector2i] = {}
+		for room: Dictionary in scene.area.rooms:
+			cells[room.id] = room.rect.position + Vector2i.ONE
+		var far: float = WalkAreaState.DARK_TORCH_M * 1.5
+		for step: Array in [["hab", "", far], ["lab", "", far], ["hab", "hab", WalkAreaState.LIT_TORCH_M], ["lab", "", far]]:
+			if step[1] != "":
+				scene.state.breakers.append(step[1])
+			scene.walker.global_position = scene.area.cell_to_world(cells[step[0]])
+			scene.track_cell()
+			scene._update_torch()
+			if scene._torch.omni_range != step[2]:
+				return "The lamp reached %s m in %s." % [scene._torch.omni_range, step]
+		return "", ColonyRuin.ID)
+
+
+func test_early_dew_keeps_its_draw_over_midnight() -> String:
+	return Ground.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
+		farm.player_skill_xp = {HOST: {"scavenging": farm.xp_for_level(60)}}
+		var won: int = 0
+		var turned: int = 0
+		for day: int in range(3, 30):
+			for i: int in 3:
+				var id: String = "dew_%d" % i
+				var counts: Array[int] = []
+				# Before midnight, then after it: the same pearl on two farm days.
+				for when: float in [GameClock.elapsed_at_hour(day, 4.5), float(day)]:
+					GameClock.elapsed_days = when
+					farm.forage_taken = {}
+					farm.walk_collectibles.clear()
+					Ground.new()._stand(farm, ZoneDepth.find_in(Forage.current(farm.world_seed), id).at)
+					var answer: String = farm.take_forage(id, GameClock.get_day_index(), HOST)
+					counts.append(farm.walk_collectibles.get("hydro_greens", 0))
+					if counts[-1] != (2 if answer == GameState.SHARP_EYES else 1):
+						return "%s on day %d gave %d and said '%s'." % [id, day, counts[-1], answer]
+				if counts[0] != counts[1]:
+					return "%s changed at midnight after day %d: %s." % [id, day, counts]
+				won += int(counts[0] == 2)
+				turned += int(farm._sharp_eyes(id, day, HOST) != farm._sharp_eyes(id, day + 1, HOST))
+		return "" if won > 0 and turned > 0 else "No draw here could have shown a change.")
 
 
 func test_extra_find_rates_repeat_across_loads() -> String:
@@ -273,6 +400,68 @@ func test_guest_uses_own_scavenging() -> String:
 		return "")
 
 
+## Finds the guest can take with one press, the ones with an extra last.
+func _guest_finds(farm: GameStateScript, who: String) -> Array[Dictionary]:
+	var plain: Array[Dictionary] = []
+	var sharp: Array[Dictionary] = []
+	var day: int = GameClock.get_day_index()
+	for find: Dictionary in Forage.current(farm.world_seed).finds:
+		if find.kind in ["stone", "pebble", "packet", "ore", "tin"] and not ForageBar.lucky(farm.world_seed, day, find.id):
+			(sharp if farm._sharp_eyes(find.id, day, who) else plain).append(find)
+	return plain + sharp
+
+
+func test_guest_finishes_a_find_with_own_scavenging() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		farm.player_skill_xp = {who: {"scavenging": farm.xp_for_level(60)}}
+		var day: int = GameClock.get_day_index()
+		var games: Array[Dictionary] = _guest_finds(farm, who).filter(func(at: Dictionary) -> bool:
+			return farm._sharp_eyes(at.id, day, who) and ForageBar.choose(farm.world_seed, day, at.id, 60, true) == "brush")
+		if games.is_empty():
+			return "No bonus slot for the guest."
+		var find: Dictionary = games[0]
+		var low: int = ForageBar.LEVELS.brush
+		_walk(who, find.at)
+		_walk(HOST, Vector2.ZERO)
+		var good: String = Forage.good(find.kind)
+		for level: int in [60, low]:
+			farm.forage_taken = {}
+			farm.player_skill_xp = {HOST: {"scavenging": farm.xp_for_level(60 + low - level)}, who: {"scavenging": farm.xp_for_level(level)}}
+			for link: Dictionary in _host_end._links.values():
+				link.tokens = float(SessionScript.BURST)
+			var before: int = TradeRules.stock(farm, good)
+			var start: Variant = _ask(guest, &"forage_start", [find.id, day, MinigameSettings.Mode.OFF, true])
+			if not start is Dictionary or not start.get("ok", false):
+				return "The guest could not start: %s" % [start]
+			var count: int = 2 if level == 60 else 1
+			var result: Variant = _ask(guest, &"forage_finish", [start.ticket, MiningBar.OFF_SCORE])
+			if not result is Dictionary or result.get("count") != count or TradeRules.stock(farm, good) != before + count:
+				return "Guest at %d got %s." % [level, result]
+		return "")
+
+
+func test_an_extra_find_moves_the_quest_once() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		farm.lab_xp = farm.xp_for_level(3)
+		farm.player_skill_xp = {who: {"scavenging": farm.xp_for_level(60)}}
+		var ask: Dictionary = DataManager.get_record(&"quests", "daily_bram_pockets", "quests")
+		QuestEngine._update_dailies(farm, [ask], [HOST], true)
+		if QuestEngine.daily_ask(farm, HOST) != ask:
+			return "Bram did not ask."
+		var finds: Array[Dictionary] = _guest_finds(farm, who).slice(-3)
+		_walk(HOST, Vector2.ZERO)
+		for i: int in 3:
+			_walk(who, finds[i].at)
+			var reply: Variant = _ask(guest, &"take_forage", [finds[i].id, GameClock.get_day_index()])
+			if reply != GameState.SHARP_EYES:
+				return "Find %d said '%s'." % [i + 1, reply]
+			if QuestEngine.daily_done(farm, HOST) != (i == 2):
+				return "The quest was wrong after %d finds." % (i + 1)
+		return "")
+
+
 func test_milestone_cards_and_toasts() -> String:
 	var farm: GameStateScript = GameStateScript.new()
 	var errors: Array[String] = []
@@ -301,11 +490,32 @@ func test_milestone_cards_and_toasts() -> String:
 	var old: Dictionary = FarmSync._levels(farm)
 	farm.give_skill_xp("stamina", farm.xp_for_level(31) - farm.xp_for_level(8), HOST)
 	FarmSync._show_news(farm, {}, old)
-	var jump: String = "SKILL UP: Stamina 31. Stamina returns 20 % faster."
+	var jump: String = "Stamina 31. Stamina returns 20 % faster. 1 more reward in Skills."
 	if messages != ["SKILL UP: Stamina 9.", "SKILL UP: Stamina 10. Running tires you 10 % slower.", "SKILL UP: Stamina 11.", jump, jump]:
 		errors.append("Wrong host or guest toast: %s" % [messages])
 	if farm.skill_up_text("bypass", 10) != "SKILL UP: Bypass 10.":
 		errors.append("A quiet milestone added words.")
+	# From, to, words. A better rate takes the place of the one before it.
+	for row: Array in [
+			["stamina", 1, 60, "Stamina 60. Running tires you 25 % slower. 1 more reward in Skills."],
+			["stamina", 1, 99, "Stamina 99. Your certificates can carry the title Stamina 99. 2 more rewards in Skills."],
+			["stamina", 30, 60, "SKILL UP: Stamina 60. Running tires you 25 % slower."],
+			["suit_ops", 9, 61, "Suit Ops 61. 1 extra air refill per visit. 1 more reward in Skills."],
+			["scavenging", 1, 60, "SKILL UP: Scavenging 60. 25 % chance of one extra item."]]:
+		farm._previous_level = row[1]
+		farm.player_skill_xp[HOST][row[0]] = farm.xp_for_level(row[2])
+		var said: String = farm.skill_up_text(row[0], row[2])
+		if said != row[3]:
+			errors.append("%s from %d said: %s" % [row[0], row[1], said])
+	# The Skills page does not list what other skills gave, so the line must not send anyone there.
+	for level: int in [30, 60]:
+		farm._previous_level = 9
+		var told: String = farm.skill_up_text("cooking", level)
+		var top: String = DataManager.get_record(&"skills", "cooking", "skills").milestones.filter(
+			func(at: Dictionary) -> bool: return at.level == level)[0].text
+		if told != "Cooking %d. %s %s" % [level, top, "1 more reward." if level == 30 else "2 more rewards."]:
+			errors.append("Cooking said: " + told)
+	farm._previous_level = 0
 	farm.player_skill_xp[HOST].stamina = farm.xp_for_level(99)
 	if farm.skill_effects_text("stamina", HOST) != "Stamina returns 20 % faster. Running tires you 25 % slower.":
 		errors.append("The top card lost a benefit or kept the old rate.")
@@ -337,6 +547,28 @@ func test_guest_pickup_notes() -> String:
 		return why)
 
 
+func test_plain_pickup_says_the_extra() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var remote: Callable = FarmCommands.remote
+		var answer: Array[String] = [""]
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return answer[0]
+		var view := ForageView.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(view)
+		var why: String = ""
+		var stone: String = TradeRules.good_name(Forage.good("stone"))
+		for row: Array in [[GameState.SHARP_EYES, "Picked up 2 %s. Sharp eyes: one extra." % stone],
+				["", "Picked up %s." % stone], ["Walk a little closer.", "Walk a little closer."]]:
+			answer[0] = row[0]
+			var said: String = await view.pick_up({"forage": {"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}, "day": 7, "style": "pick"})
+			# A first find or a surprise may follow.
+			if not said.begins_with(row[1]) or said.count("Sharp eyes") != int(row[0] == GameState.SHARP_EYES):
+				why += "'%s' showed as '%s'. " % [row[0], said]
+		view.free()
+		FarmCommands.remote = remote
+		return why)
+
+
 func test_large_text_with_the_phone_open() -> String:
 	var sizing := preload("res://tests/test_text_size.gd").new()
 	return await sizing._on_a_farm(1.25, func(holder: Node) -> String:
@@ -355,6 +587,17 @@ func test_large_text_with_the_phone_open() -> String:
 		if hud.put_away or not hud._log_label.is_visible_in_tree() or not hud._log_label.text.contains(PlayerText.glue(line)) \
 				or hud._log_label.size.y > hud._log_scroll.size.y or hud._log_label.size.x > hud._log_scroll.size.x:
 			problem = "The level-up line did not fit the open phone."
+		# The longest jumps short of level 99, whose title alone takes three lines.
+		for row: Array in [["stamina", 60], ["stamina", 59], ["suit_ops", 60]]:
+			hud._log_lines.clear()
+			GameState._previous_level = 1
+			line = GameState.skill_up_text(row[0], row[1])
+			GameState._previous_level = 0
+			hud.push_log(line)
+			await sizing._frames(4)
+			if not line.ends_with("1 more reward in Skills.") or not hud._log_label.text.contains(PlayerText.glue(line)) \
+					or hud._log_label.get_line_count() != 2 or hud._log_label.size.x > hud._log_scroll.size.x:
+				problem = "%d lines on the phone: %s" % [hud._log_label.get_line_count(), line]
 		for id: String in ["stamina", "suit_ops", "scavenging"]:
 			var card: PanelContainer = menu._cards[id]
 			var effects: Label = card.get_child(0).get_child(1)
