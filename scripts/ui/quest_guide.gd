@@ -211,6 +211,8 @@ static func where_is(place: String) -> Dictionary:
 	if place == "fuel_pump":
 		var pump: Vector3 = FarmFuel.PUMP_SPOT
 		return {"name": "Farm fuel pump", "at": Vector2(pump.x, pump.z), "within_m": FarmFuel.PUMP_REACH_M}
+	if place == "notice_board":
+		return {"name": "Notice board", "at": StationLayout.site_at("notice_board"), "within_m": WITHIN_M}
 	if place in ["tractor", "dipped_tractor"]:
 		var own: String = GameState.rover_for(GameState.local_player_id)
 		var rid: String = RecoveryChain.dipped_rover(GameState) if place == "dipped_tractor" else own
