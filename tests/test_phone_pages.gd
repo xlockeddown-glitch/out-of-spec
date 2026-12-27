@@ -346,3 +346,90 @@ func test_fit_across_resolutions_and_scales_and_reduced_effects() -> String:
 				problem = "Page turn must be instant with reduced_effects."
 		_free(hud)
 		return problem)
+
+
+## How far apart two colours are in lightness; 4.5 is easy to read.
+func _contrast(a: Color, b: Color) -> float:
+	var light: Array[float] = []
+	for color: Color in [a, b]:
+		var c: Color = color.srgb_to_linear()
+		light.append(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b + 0.05)
+	return maxf(light[0], light[1]) / minf(light[0], light[1])
+
+
+func test_the_open_page_is_marked_and_paper_colours_read_well() -> String:
+	return await _own(func() -> String:
+		var hud: FieldPhoneHUD = _hud()
+		var problem: String = ""
+		for page: int in 3:
+			hud.set_page(page as FieldPhoneHUD.Page, false)
+			for i: int in 3:
+				var button: Button = hud._page_buttons[i]
+				var mark := button.find_child("Mark", true, false) as Control
+				if (mark.modulate.a > 0.5) != (i == page):
+					problem = "Only the open page has the bar under its word."
+				var word := button.find_child("Word", true, false) as Label
+				var box := button.get_theme_stylebox(&"normal") as StyleBoxFlat
+				if not word.is_visible_in_tree() or _contrast(word.get_theme_color("font_color"), box.bg_color) < 4.5:
+					problem = "%s cannot be read, open %s." % [word.text, i == page]
+		for color: Color in [ScopeTheme.CARD_OK, ScopeTheme.CARD_WARN, ScopeTheme.CARD_ALERT, ScopeTheme.CARD_INK_MUTED, CertaintyUI.GREEN_ON_PAPER]:
+			if _contrast(color, ScopeTheme.ENAMEL_TOP) < 4.5:
+				problem = "#%s is too pale on a paper card: %.1f." % [color.to_html(false), _contrast(color, ScopeTheme.ENAMEL_TOP)]
+		_free(hud)
+		return problem)
+
+
+func test_a_job_key_shows_the_row_before_it_takes_the_job() -> String:
+	return await _own(func() -> String:
+		var hud: FieldPhoneHUD = _hud()
+		hud.show_jobs(PackedStringArray(), [{ "id": "a", "text": "Lin: a soil probe", "disabled": false }], "")
+		var problem: String = ""
+		for page: FieldPhoneHUD.Page in [FieldPhoneHUD.Page.DRIVE, FieldPhoneHUD.Page.COMMS]:
+			hud.set_page(page, false)
+			if not hud.reveal(&"job", 0) or hud._page != FieldPhoneHUD.Page.TASKS or not hud._job_buttons[0].is_visible_in_tree():
+				problem = "From another page the first press must only show the job."
+			if hud.reveal(&"job", 0):
+				problem = "With the job on screen the key must act."
+		hud.set_driving(false)
+		if hud.takes_jobs() or not hud._job_buttons.is_empty():
+			problem = "Only a driver takes jobs from the phone."
+		_free(hud)
+		return problem)
+
+
+func test_unread_stays_until_the_messages_are_on_screen() -> String:
+	return await _own(func() -> String:
+		var hud: FieldPhoneHUD = _hud()
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+		hud.show_bram("Bring ore for treads.", 4, 5, false)
+		hud.open_bay(false)
+		hud.push_log("SYS: a line under Bram's page")
+		var problem: String = ""
+		if not hud._bay_open or not hud._comms_dot.visible:
+			problem = "A line that lands behind Bram's page is unread."
+		hud.set_page(FieldPhoneHUD.Page.TASKS, false)
+		if not hud._comms_dot.visible:
+			problem = "Another page must not clear the dot."
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+		if hud._comms_dot.visible:
+			problem = "Seeing COMMS clears the dot."
+		_free(hud)
+		return problem)
+
+
+func test_the_log_setting_empties_the_messages_page() -> String:
+	return await _own(func() -> String:
+		var hud: FieldPhoneHUD = _hud()
+		hud.set_page(FieldPhoneHUD.Page.COMMS, false)
+		hud.push_log("SYS: The bench is free.")
+		var problem: String = ""
+		if not hud._comms_list.is_visible_in_tree():
+			problem = "The log is on by default."
+		GameSettings.set_phone_card("log", false)
+		await _wait()
+		hud._attention.stop()
+		hud._show_log()
+		if hud._comms_list.visible or not hud._comms_empty_label.is_visible_in_tree():
+			problem = "With the log off the page says so."
+		_free(hud)
+		return problem)
