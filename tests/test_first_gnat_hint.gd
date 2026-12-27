@@ -337,6 +337,8 @@ func test_clicks_only_speak_on_an_open_fly() -> String:
 		HazardHints.tell(&"glow_gnats", ME)
 		var seen: Array[String] = _listen(view)
 		await world._stand(view.spots[0] + Vector2(0.5, 0.0))
+		# Hold the gnat still, so the wall below stays in front of it.
+		view.set_process(false)
 		var fly: Vector3 = view.flies[0].position
 		_click(world, farm, fly + Vector3(3.0, 0.0, 0.0))
 		if not seen.is_empty():
@@ -350,10 +352,12 @@ func test_clicks_only_speak_on_an_open_fly() -> String:
 			return "The gnat took a click from the thing under the pointer."
 		var wall := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
-		shape.shape = SphereShape3D.new()
+		var ball := SphereShape3D.new()
+		ball.radius = 0.8
+		shape.shape = ball
 		wall.add_child(shape)
 		view.add_child(wall)
-		wall.global_position = fly.lerp(farm._world_camera.global_position, 0.3)
+		wall.global_position = fly + farm._world_camera.global_basis.z * 1.2
 		await world._tree().physics_frame
 		await world._tree().physics_frame
 		_click(world, farm, view.flies[0].position)
