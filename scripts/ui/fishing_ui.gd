@@ -493,17 +493,22 @@ func _cast() -> void:
 		_again.visible = bite.get("escaped", false) or bite.get("retry", false)
 		_focus_next()
 		return
-	if not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool \
+	if not valid_bonus(bite) or not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool \
 			or not bite.get("hot") is bool or not bite.get("level") is int or not bite.get("difficulty") is float:
 		_clear_line("Unknown bite. The line is in.")
 		return
 	_begin(bite, MinigameSettings.mode())
 
 
+static func valid_bonus(bite: Dictionary) -> bool:
+	return bite.get("steady") is int and bite.steady in [0, 4, 8, 12] \
+			and bite.get("smooth") is int and bite.smooth in [0, 3, 6, 9]
+
+
 func _begin(bite: Dictionary, mode: int) -> void:
 	_hot = bite.get("hot", false)
 	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
-	_bar = FishingBar.new(bite.level, bite.difficulty, null, bite.style, bite.special, mode)
+	_bar = FishingBar.new(bite.level, bite.difficulty, null, bite.style, bite.special, mode, bite.get("steady", 0), bite.get("smooth", 0))
 	_earliest = Time.get_ticks_msec() + Fishing.MIN_REEL_MSEC
 	_playing = true
 	_skip_input = true

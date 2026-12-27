@@ -1,0 +1,236 @@
+extends "res://tests/coop_farm.gd"
+
+const ME: String = GameState.HOST_PLAYER_ID
+const MASS: String = "reference_mass_set"
+const Fresh := preload("res://tests/test_fresh_fishing.gd")
+
+
+func _own(score: int) -> Dictionary:
+	return {"kind": "own", "parts": {"rod": score, "drag": score, "rings": score}, "color": "fern"}
+
+
+func test_saved_poles() -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm._set_up_farm(785)
+	var why: String = ""
+	var book: Dictionary = farm.farm_to_dict()
+	for pole: Dictionary in [{"kind": "spare"}, {"kind": "spare", "parts": {"drag": 0}},
+			{"kind": "spare", "parts": {"rod": 100, "rings": 71}}, _own(95)]:
+		book.fishing_poles = {ME: pole}
+		if farm.farm_from_dict(book) != "" or farm.fishing_poles != book.fishing_poles:
+			why = "Could not load %s." % pole
+	book.erase("fishing_poles")
+	if farm.farm_from_dict(book) != "" or not farm.fishing_poles.is_empty():
+		why = "An old book gave a new player a pole."
+	farm.free()
+	for bad: Variant in [null, [], {}, {"kind": "spare", "parts": {}}, {"kind": "own"}, {"kind": 1},
+			{"kind": "spare", "parts": {"tip": 10}}, {"kind": "spare", "color": "fern"},
+			{"kind": "own", "parts": {"rod": 90}, "color": "fern"}, {"kind": "spare", "parts": _own(0).parts},
+			{"kind": "own", "parts": _own(0).parts}, {"kind": "own", "parts": _own(0).parts, "color": "sand"},
+			_own(0).merged({"extra": true})]:
+		if Fishing.poles_problem({ME: bad}, []) == "":
+			return "Accepted %s." % [bad]
+	for score: Variant in [-1, 101, 4.5, NAN, INF, "1", true, [], {}]:
+		var pole: Dictionary = _own(0)
+		pole.parts.drag = score
+		if Fishing.poles_problem({ME: pole}, []) == "":
+			return "Bad score %s." % [score]
+	return why
+
+
+func _prepare(farm: GameStateScript) -> void:
+	farm.stone = 40
+	farm.crystal_ore = 5
+	_walk(ME, Fishing.BENCH)
+	for id: String in [MASS, "rotary_table"]:
+		farm.owned_standards[id] = 0
+		farm.get_sensor(id).cal_due_day = GameClock.get_day_index() + 20
+
+
+func _fit(farm: GameStateScript, part: String, score: int) -> int:
+	if farm.pole_start(part, ME) != "":
+		return -1
+	farm._pole_steps[ME].t -= 12000
+	return farm.pole_finish(score, ME).get("kept", -1)
+
+
+func test_each_part_keeps_its_best_score() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		_prepare(farm)
+		for part: String in ["rings", "drag", "rod"]:
+			if _fit(farm, part, 85) != 85 or _fit(farm, part, 88) != 88 or _fit(farm, part, 0) != 88:
+				return "Lost the best " + part
+			if part != "rod" and (farm.fishing_poles[ME].kind != "spare" or Fishing.bonuses(farm.fishing_poles[ME]) != Vector3i.ZERO):
+				return "An unfinished pole helped."
+		if farm.stone != 30 or farm.crystal_ore != 4 or farm.pole_color("sand", ME) == "":
+			return "Wrong price or unknown paint."
+		if farm.pole_color("fern", ME) != "" or farm.fishing_poles[ME] != _own(88):
+			return "No finished pole."
+		return "")
+
+
+func test_standard_caps() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		_prepare(farm)
+		farm.get_sensor(MASS).cal_due_day = 0
+		if _fit(farm, "drag", 100) != 79:
+			return "Overdue mass set gave more than Good."
+		farm.get_sensor(MASS).cal_due_day = GameClock.get_day_index() + 5
+		farm.suspect_units[MASS] = true
+		if _fit(farm, "drag", 100) != 79:
+			return "Suspect mass set."
+		farm.suspect_units.clear()
+		farm.at_oirm[MASS] = {}
+		if _fit(farm, "drag", 100) != 79:
+			return "Mass set at the lab."
+		farm.at_oirm.clear()
+		farm.owned_standards.erase(MASS)
+		if _fit(farm, "drag", 100) != 79:
+			return "Missing mass set."
+		farm.owned_standards[MASS] = 0
+		if _fit(farm, "drag", 100) != 100 or _fit(farm, "rod", 100) != 100 or _fit(farm, "rings", 100) != 94:
+			return "The ruler or standards gave the wrong cap."
+		farm.set_world_seed(424242)
+		farm.found_blocks[Vector2i(-39, -25)] = true
+		return "" if _fit(farm, "rings", 100) == 100 else "A found block must allow Reference.")
+
+
+func test_host_attempt_guards() -> String:
+	for bad: Array in [[&"pole_finish", [true]], [&"pole_finish", [88.0]], [&"pole_start", [2]], [&"pole_finish", [90, "rod"]]]:
+		if FarmCommands.problem(bad[0], bad[1]) == "":
+			return "Bad request passed."
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		_prepare(farm)
+		if farm.pole_start("tip", ME) == "" or farm.pole_finish(70, ME).ok or farm.pole_color("fern", ME) == "":
+			return "Unknown part, no start or no pole."
+		for pair: Array in [[100, 1], [80, 91000], [101, 12000], [-1, 12000]]:
+			if farm.pole_start("rod", ME) != "" or farm.pole_start("drag", ME) == "":
+				return "Could replace a live round."
+			farm._pole_steps[ME].t -= pair[1]
+			if farm.pole_finish(pair[0], ME).ok:
+				return "Bad time or score."
+		farm.pole_start("rod", ME)
+		farm.pole_cancel(ME)
+		if farm.pole_finish(0, ME).ok or farm.stone != 40:
+			return "Charged for cancel."
+		farm.pole_start("rod", ME)
+		_walk(ME, Vector2.ZERO)
+		farm.walkers_node.tick(Time.get_ticks_msec())
+		if farm._pole_steps.has(ME) or farm.pole_start("rod", ME) == "":
+			return "Still fitting from home."
+		_walk(ME, Fishing.BENCH)
+		farm.pole_start("rod", ME)
+		farm.walkers_node._go_in(ME)
+		if farm._pole_steps.has(ME):
+			return "Still fitting from the cab."
+		_walk(ME, Fishing.BENCH)
+		farm.pole_start("rod", ME)
+		farm.new_farm()
+		return "" if farm._pole_steps.is_empty() else "Loaded into a round.")
+
+
+func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
+	for link: Dictionary in _host_end._links.values():
+		link.tokens = float(SessionScript.BURST)
+	return super._ask(end, action, args)
+
+
+func test_shared_stock_and_lost_reply() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_prepare(farm)
+		var who: String = guest.commands.state.local_player_id
+		_walk(who, Fishing.BENCH)
+		farm.stone = 2
+		if _ask(guest, &"pole_start", ["rod"]) != "" or farm.pole_start("rod", ME) != "":
+			return "Could not share the bench."
+		farm._pole_steps[who].t -= 10000
+		var reply: Array = _request(guest, &"pole_finish", [90])
+		guest._answer(guest._last_number, null)
+		if reply.is_empty() or not guest.commands._no_answer.get(&"pole_finish", false) or not _both(func() -> bool: return farm.stone == 0):
+			return "Lost reply did not settle."
+		farm._pole_steps[ME].t -= 10000
+		var short: Dictionary = farm.pole_finish(85, ME)
+		if short.ok or not "stone" in short.reason or short.earned != 85 or farm.fishing_poles.has(ME):
+			return "Second player lost the score or spent missing stone."
+		farm.stone = 3
+		if _ask(guest, &"pole_finish", [90]).ok or farm.stone != 3:
+			return "Second charge."
+		_host_sync.send_farm()
+		if not _both(func() -> bool: return guest.commands.state.fishing_poles == farm.fishing_poles):
+			return "No pole on guest."
+		if _ask(guest, &"pole_start", ["drag"]) != "":
+			return "Refit failed."
+		farm.walkers_node._on_player_left(who)
+		return "" if farm._pole_steps.is_empty() else "Guest left a step.")
+
+
+func test_host_bite_overrides_guest() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		_walk(who, WestRiver.bridge_at())
+		farm.fishing_poles[who] = _own(95)
+		guest.commands.state.fishing_poles[who] = {"kind": "spare"}
+		var bite: Dictionary = _ask(guest, &"fish_bite", [Fishing.WEST_RIVER])
+		if not bite.ok or bite.steady != 12 or bite.smooth != 9 or bite.has("lift"):
+			return "Wrong player's pole in the host reply."
+		for bad: Dictionary in [{"smooth": 10}, {"steady": -1}, {"smooth": 3.0}, {"steady": true}]:
+			if FishingUI.valid_bonus(bite.merged(bad, true)):
+				return "Bad bonus passed."
+		return "" if FishingUI.valid_bonus(bite) and not FishingUI.valid_bonus({}) else "Bad bite check.")
+
+
+func test_bonuses_and_special_loss() -> String:
+	for row: Array in [[59, 0], [60, 1], [80, 2], [95, 3]]:
+		if Fishing.bonuses(_own(row[0])) != Vector3i(4, 3, 2) * row[1]:
+			return "Bad bonus at %d." % row[0]
+	var spare := FishingBar.new(1, 0.5)
+	if spare.width != 0.14 + 0.20 * 0.5 or spare.speed != 0.9 + 1.4 * 0.5 or Fishing.bonuses({"kind": "spare"}) != Vector3i.ZERO:
+		return "Changed the loaner."
+	var bar := FishingBar.new(60, 0.4, null, "steady", true, MinigameSettings.Mode.RELAXED, 12, 9)
+	bar.step(2.0, false)
+	bar.step(0.0, true)
+	bar.step(0.01, true)
+	bar.step(0.0, false, false, bar.turn)
+	bar.step(0.0, true)
+	return "" if bar.finished and not bar.result().caught else "The best pole saved a missed special."
+
+
+## Pair each cast, including its fish, reaction delay seed and size roll. One bag a day.
+func test_simulated_days() -> String:
+	var angler := Fresh.new()
+	var rng := RandomNumberGenerator.new()
+	for level: int in [1, 20, 60]:
+		var memory: Dictionary = {}
+		var totals: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+		for i: int in 400:
+			rng.seed = 785 + i
+			var id: String = Fishing.pick_species(Fishing.WEST_RIVER, level, rng, {"night": false, "lake": false, "storm": false}, i % 40)
+			var fish: Dictionary = Fishing.species(id)
+			var rare: bool = fish.rarity in ["rare", "legendary"]
+			var style: String = "steady" if rare else Fishing.choose_style(fish, level, memory, rng)
+			var difficulty: float = Fishing.special_difficulty(fish.difficulty) if rare else fish.difficulty
+			for own: int in 2:
+				rng.seed = i + 1000
+				var boost: Vector3i = Fishing.bonuses(_own(100) if own else {"kind": "spare"})
+				var bar := FishingBar.new(level, difficulty, rng, style, rare, MinigameSettings.Mode.STANDARD, boost.x, boost.y)
+				var quality: float = angler._play(bar, rng)
+				rng.seed = 9000 + i
+				var value: int = Fishing.roll_catch(id, quality / 100.0, level, rng, boost.z).value if quality > 0 else 0
+				totals[own] += Vector2(quality / 400.0, value / 10.0)
+		print("Pole level ", level, " (mean, CR/day) ", totals, " gain ", totals[1].y / totals[0].y - 1.0)
+		if totals[1].y >= 1.1 * totals[0].y or totals[1].x <= totals[0].x:
+			return "Pole tuning outside budget."
+	return ""
+
+
+func test_bar_uses_host_not_local_pole() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		GameState.new_farm()
+		GameState.fishing_poles[ME] = {"kind": "spare"}
+		var bank: Vector2 = WestRiver.bridge_at()
+		CoopWalkers.stand(ME, Vector3(bank.x, 0, bank.y))
+		var ui := FishingUI.open_fishing((Engine.get_main_loop() as SceneTree).root, Fishing.WEST_RIVER)
+		ui._begin({"level": 1, "difficulty": 0.5, "style": "steady", "special": false, "steady": 12, "smooth": 9}, MinigameSettings.Mode.STANDARD)
+		var matches: bool = is_equal_approx(ui._bar.width, 0.24 * 1.12) and is_equal_approx(ui._bar.speed, 1.6 * 0.91)
+		ui.close()
+		return "" if matches else "The client replaced the host's fit.")
