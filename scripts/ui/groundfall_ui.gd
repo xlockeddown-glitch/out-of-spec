@@ -5,13 +5,13 @@ extends CanvasLayer
 ## changes nothing. Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"groundfall_screen"
-const PAPER := Color("#fff1d3")
+const PAPER := NotebookPaper.PAPER
 const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
+const EDGE: float = 12.0
+const SCROLL_STEP: int = 120
 const BODY: int = 24
 const SMALL: int = 22
-const PPM_STEPS: Array[int] = [-1000, -100, -10, 10, 100, 1000]
-const PPM_MOST: int = 9990
 const SOUND_DB: float = -8.0  # [PLACEHOLDER]
 const SOUNDS: Dictionary[String, AudioStream] = {
 	"page": preload("res://assets/sounds/door_wipe.wav"),
@@ -25,12 +25,13 @@ var _focus_before: Control
 var _closing: bool = false
 var _busy: bool = false
 ## Wrong answers this player has paid for, with what was said. Pressing one again is free.
-var _wrong: Dictionary[String, Dictionary] = {}
+static var _wrong: Dictionary[String, Dictionary] = {}
+var _said_step: int = -1
+var _stick: Stick = Stick.new()
 ## Already camped when the screen opened, so it greets instead of showing the landing.
 var _camped_before: bool = false
-var _choice: String = ""
-var _ppm: int = -1
 var _panel: PanelContainer = PanelContainer.new()
+var _scroll: ScrollContainer = ScrollContainer.new()
 var _title: Label
 var _talk: Control
 var _said: Label
@@ -39,11 +40,13 @@ var _true: Dictionary[String, Label] = {}
 var _shown: Dictionary[String, Label] = {}
 var _fit_part: Control
 var _why_part: Control
-var _ppm_label: Label
+var _guide: Label
+var _bottles: Control
+var _limits: Control
 var _result: Label
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = ScopeTheme.label("", ScopeTheme.AMBER, SMALL)
 var _buttons: Dictionary[String, Button] = {}
-var _stops: Array[Button] = []
+var _stops: Array[Control] = []
 var _close: Button
 var _sound: AudioStreamPlayer = AudioStreamPlayer.new()
 
@@ -95,38 +98,50 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
 	var shade: ColorRect = ColorRect.new()
-	shade.color = Color(0.08, 0.05, 0.08, 0.68)
+	shade.color = Color(ScopeTheme.GLASS_DEEP, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.theme = ScopeTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(18)
+	var style: StyleBoxFlat = ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.ENAMEL_LIP, 3, 14, 18)
 	_panel.add_theme_stylebox_override(&"panel", style)
+	# The card is centred. The title and the footer stay put; when the largest text makes the card
+	# taller than the screen, only the body between them scrolls.
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
 	_title = _text(column, "", 32, ScopeTheme.INK)
-	_build_talk(column)
-	_build_card(column)
+	safe_focus(_title)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	column.add_child(_scroll)
+	var body: VBoxContainer = _column(_scroll, 10)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.minimum_size_changed.connect(_fit)  # Wrapped text only knows its height once it has its width.
+	_build_talk(body)
+	_build_card(body)
 	var footer: HBoxContainer = _row(column)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.custom_minimum_size = Vector2(700, 96)  # Room for three lines before the first layout.
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_message)
-	_close = PlanBoardUI._button(line("ui_close"))
+	_close = ScopeTheme.button(line("ui_close"))
 	_close.add_theme_font_size_override(&"font_size", BODY)
 	_close.custom_minimum_size = Vector2(170, 52)
 	_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_close.pressed.connect(close)
+	outline(_close)
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.groundfall_changed.connect(_changed)
+	GameState.farm_loaded.connect(close)
+	if not GameState.farm_loaded.is_connected(_forget):
+		GameState.farm_loaded.connect(_forget)
+	if GameState.groundfall_stage == "called":
+		_forget()
 	_sound.volume_db = SOUND_DB
 	add_child(_sound)
 	_camped_before = GameState.groundfall_stage == "landed"
@@ -134,7 +149,9 @@ func _ready() -> void:
 		_say(nearest_person())
 	_fit()
 	_refresh()
-	_message.text = PlayerText.glue(_opening())
+	_said_step = _card_step()
+	var last: Dictionary = _wrong.get("last", {})
+	_message.text = PlayerText.glue(_hint_text(last.line) if last.get("step", -1) == _card_step() else _opening())
 
 
 ## The hatch before the card, and the camp after it: one page of talk.
@@ -173,20 +190,17 @@ func _build_card(parent: Control) -> void:
 	var right: VBoxContainer = _column(page, 8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_result = _text(right, "", BODY, ScopeTheme.INK)
+	_limits = picture(right, 60, _draw_limits)
+	_guide = _text(right, "", BODY, ScopeTheme.INK)
+	_bottles = picture(right, 110, _draw_bottles)
 	_fit_part = _column(right, 8)
-	_text(_fit_part, line("ui_fit"), SMALL, ScopeTheme.INK)
 	for choice: String in GroundfallCase.FITS:
-		var pick: Button = _button(_fit_part, choice, line("ui_" + choice))
-		pick.toggle_mode = true
-		pick.pressed.connect(_pick.bind(choice))
-	_ppm_label = _text(_fit_part, "", BODY, ScopeTheme.INK)
-	var steps: HBoxContainer = _row(_fit_part)
-	steps.add_theme_constant_override(&"separation", 6)
-	for by: int in PPM_STEPS:
-		_button(steps, "ppm_%d" % by, SP811.number(by, 0) if by < 0 else "+" + SP811.number(by, 0)).pressed.connect(_nudge.bind(by))
-	_button(_fit_part, "send", line("ui_fit_send")).pressed.connect(_send_fit)
+		var row: HBoxContainer = _row(_fit_part)
+		picture(row, 50, _draw_pick.bind(choice), 96)
+		_button(row, choice, line("ui_" + choice)).pressed.connect(_answer.bind("fit", choice))
 	_why_part = _column(right, 8)
 	_text(_why_part, line("ui_why"), SMALL, ScopeTheme.INK)
+	picture(_why_part, 60, _draw_pressure)
 	for why: String in GroundfallCase.WHYS:
 		_button(_why_part, why, line("ui_why_" + why)).pressed.connect(_answer.bind("why", why))
 	for part: Control in [_fit_part, _why_part]:
@@ -194,8 +208,115 @@ func _build_card(parent: Control) -> void:
 	_button(right, "sign", line("ui_sign")).pressed.connect(_step.bind("sign"))
 
 
+## Both cards use the same quiet focus stop when a page turns.
+static func safe_focus(title: Label) -> void:
+	title.focus_mode = Control.FOCUS_ALL
+	title.focus_entered.connect(title.queue_redraw)
+	title.focus_exited.connect(title.queue_redraw)
+	title.draw.connect(func() -> void:
+		if title.has_focus():
+			title.draw_line(Vector2(0, title.size.y), title.size, ScopeTheme.TEAL, 3.0)
+	)
+
+
+static func outline(button: Button) -> void:
+	var ring: StyleBoxFlat = ScopeTheme.focus_box()
+	ring.shadow_size = 0
+	ring.draw_center = false
+	button.add_theme_stylebox_override(&"focus", ring)
+
+
+class Stick:
+	var held: Vector2 = Pads.left_stick()
+
+	func fresh(event: InputEventJoypadMotion) -> bool:
+		var axis: int = event.axis
+		if axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			return false
+		if absf(event.axis_value) < DialUI.STICK_REST:
+			held[axis] = 0.0
+		if absf(event.axis_value) < DialUI.STICK_PUSH or held[axis] * signf(event.axis_value) >= DialUI.STICK_REST:
+			return false
+		held[axis] = event.axis_value
+		return true
+
+
+static func picture(parent: Control, height: float, paint: Callable, width: float = 0) -> Control:
+	var art := Control.new()
+	art.custom_minimum_size = Vector2(width, height)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.draw.connect(func() -> void: paint.call(art))
+	if width == 0:
+		art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(art)
+	return art
+
+
+static func bar(art: Control, y: float, caption: String, fraction: float, tint: Color) -> void:
+	art.draw_string(art.get_theme_default_font(), Vector2(0, y + 18), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ScopeTheme.INK)
+	var track := Rect2(130, y + 4, art.size.x - 140, 16)
+	art.draw_rect(track, ScopeTheme.GLASS_DEEP)
+	track.size.x *= fraction
+	art.draw_rect(track, tint)
+
+
+func _draw_limits(art: Control) -> void:
+	var before: float = GroundfallCase.shown_ppm("shelter")
+	bar(art, 0, "Before", 1.0, ScopeTheme.RED)
+	bar(art, 30, "After", float(GameState.groundfall_state.air) / before, ScopeTheme.TEAL)
+	var x: float = 130 + (art.size.x - 140) * GroundfallCase.num("LIMIT_PPM") / before
+	art.draw_line(Vector2(x, 0), Vector2(x, 56), ScopeTheme.INK, 4)
+
+
+func _draw_pressure(art: Control) -> void:
+	for i: int in 2:
+		bar(art, i * 30, "Here" if i == 0 else "On the pod", GroundfallCase.kpa(GroundfallCase.PRESSURE_READS[i]) / GroundfallCase.kpa("here"), ScopeTheme.TEAL)
+
+
+func _draw_bottles(art: Control) -> void:
+	for i: int in 2:
+		var x: float = art.size.x * (0.25 + i * 0.5)
+		var read: bool = GroundfallCase.has_read(GameState.groundfall_state, "zero" if i == 0 else "span")
+		art.draw_rect(Rect2(x - 13, 3, 26, 10), ScopeTheme.ENAMEL)
+		art.draw_rect(Rect2(x - 26, 14, 52, 60), ScopeTheme.INK, false, 3)
+		if i == 1 and read:
+			art.draw_rect(Rect2(x - 22, 20, 44, 51), ScopeTheme.AMBER)
+		var mark: float = 71 - i * 51 * GroundfallCase.num("SPAN_PPM") / GroundfallCase.shown_ppm("span")
+		art.draw_line(Vector2(x - 33, mark), Vector2(x + 33, mark), ScopeTheme.INK, 4)
+		var words: String = "Empty: right" if i == 0 else "Test: too high"
+		if not read:
+			words = "Empty: ?" if i == 0 else "Test: ?"
+		art.draw_string(art.get_theme_default_font(), Vector2(x - 100, 101), words, HORIZONTAL_ALIGNMENT_CENTER, 200, 20, ScopeTheme.INK)
+
+
+func _draw_pick(art: Control, choice: String) -> void:
+	for i: int in 2:
+		var x: int = 10 + 46 * i
+		art.draw_rect(Rect2(x, 44 - 24 * i, 28, 24 * i), ScopeTheme.ENAMEL)
+		if i == 1 or choice == "offset":
+			art.draw_rect(Rect2(x, 32 - 24 * i, 28, 12), ScopeTheme.AMBER)
+		art.draw_line(Vector2(x - 4, 44), Vector2(x + 32, 44), ScopeTheme.INK, 3)
+
+
 func _fit() -> void:
+	if not is_inside_tree():
+		return
 	_panel.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x, 1144.0) - 24.0
+	# The body gets the height it needs, up to what the screen has left beside the title and footer.
+	_scroll.custom_minimum_size.y = 0.0
+	var around: float = _panel.get_combined_minimum_size().y
+	var room: float = get_viewport().get_visible_rect().size.y - 2.0 * EDGE - around
+	_scroll.custom_minimum_size.y = maxf(80.0, minf(_scroll.get_child(0).get_combined_minimum_size().y, room))
+	_show_focus.call_deferred()
+
+
+## A body that has just grown or shrunk may have left the focused button where follow_focus could not reach it.
+func _show_focus() -> void:
+	if _closing or not is_inside_tree():
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused != null and _scroll.is_ancestor_of(focused):
+		_scroll.ensure_control_visible(focused)
 
 
 func _column(parent: Control, gap: int) -> VBoxContainer:
@@ -221,7 +342,7 @@ func _card(parent: Control) -> VBoxContainer:
 
 
 func _text(parent: Control, said: String = "", size: int = SMALL, color: Color = INK) -> Label:
-	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, size)
+	var label: Label = ScopeTheme.label(PlayerText.glue(said), color, size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(label)
@@ -229,15 +350,20 @@ func _text(parent: Control, said: String = "", size: int = SMALL, color: Color =
 
 
 func _button(parent: Control, key: String, caption: String, height: float = 50.0) -> Button:
-	var button: Button = PlanBoardUI._button(caption)
+	var button: Button = ScopeTheme.button(caption)
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
 	button.add_theme_font_size_override(&"font_size", SMALL)
 	button.custom_minimum_size.y = height
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_color_override(&"font_disabled_color", ScopeTheme.CARD_INK_MUTED)
+	outline(button)
 	parent.add_child(button)
 	_buttons[key] = button
 	return button
+
+
+static func _forget() -> void:
+	_wrong.clear()
 
 
 func _exit_tree() -> void:
@@ -260,6 +386,9 @@ func _process(_delta: float) -> void:
 func _changed() -> void:
 	if not _busy:
 		_refresh()
+		if _card_step() > _said_step:
+			_said_step = _card_step()
+			_message.text = PlayerText.glue(_opening())
 
 
 ## The first line on the screen: what to do next. Talk pages say it all above.
@@ -282,11 +411,17 @@ static func _ppm_text(ppm: float) -> String:
 	return line("ui_ppm") % SP811.number(ppm, 0)
 
 
-## What the card's "Really" column can say: the bottles' labels, and our air once corrected.
+## A tuned monitor must not replace the reading already on the card.
+static func _saved_band() -> String:
+	var result: Dictionary = GroundfallCase.as_gain()
+	result.air = GameState.groundfall_state.get("air", 0)
+	return GroundfallCase.band_text(result)
+
+
 static func true_text(what: String) -> String:
 	match what:
 		"shelter":
-			return line("ui_ppm") % GroundfallCase.band_text(GroundfallCase.as_gain()) if int(GameState.groundfall_state.get("air", 0)) > 0 else line("ui_unknown")
+			return line("ui_ppm") % _saved_band() if int(GameState.groundfall_state.get("air", 0)) > 0 else line("ui_unknown")
 		"zero":
 			return _ppm_text(0.0)
 		"span":
@@ -309,7 +444,6 @@ func _refresh() -> void:
 		return
 	var state: Dictionary = GameState.groundfall_state
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = PadPlace.button_index(_stops, focused)
 	var talking: bool = stage == "called" or stage == "landed"
 	_title.text = line("ui_title_hatch" if stage == "called" else "ui_title_camp" if stage == "landed" else "ui_title")
 	_talk.visible = talking
@@ -319,8 +453,7 @@ func _refresh() -> void:
 	elif stage == "landed" and not _camped_before:
 		_camped_before = true
 		_said.text = PlayerText.glue(_lines("ui_landed"))
-	if _ppm < 0 and GroundfallCase.has_read(state, "shelter"):
-		_ppm = roundi(GroundfallCase.shown_ppm("shelter"))
+	_bottles.queue_redraw()
 	for what: String in GroundfallCase.reads_all():
 		_true[what].text = PlayerText.glue(true_text(what))
 		_shown[what].text = PlayerText.glue(shown_text(what))
@@ -329,12 +462,16 @@ func _refresh() -> void:
 	_fit_part.visible = can_fit
 	_why_part.visible = stage == "solved" and GroundfallCase.has_read(state, "here") and GroundfallCase.has_read(state, "card")
 	_result.visible = stage in ["solved", "explained"]
-	_result.text = PlayerText.glue(line("ui_result") % GroundfallCase.band_text(GroundfallCase.as_gain()))
-	_ppm_label.text = PlayerText.glue(line("ui_result") % SP811.number(_ppm, 0))
+	_result.text = PlayerText.glue(line("ui_result") % _saved_band())
+	_limits.visible = _result.visible
+	_bottles.visible = not _result.visible
+	_guide.visible = _bottles.visible or (stage == "solved" and not _why_part.visible)
+	_guide.text = line("ui_fit" if can_fit else "ui_solved_unread" if _result.visible else "ui_met")
 	_stops.clear()
+	_stops.append(_title)
 	for key: String in _buttons:
 		var button: Button = _buttons[key]
-		button.disabled = key == "send" and _choice == ""
+		button.disabled = false
 		if key == "meet":
 			button.visible = stage == "called"
 		elif key in GroundfallCase.PEOPLE:
@@ -347,14 +484,11 @@ func _refresh() -> void:
 			button.visible = stage == "explained"
 		else:
 			button.visible = can_fit
-		if key in GroundfallCase.FITS:
-			button.set_pressed_no_signal(key == _choice)
-			button.text = line("ui_picked" if key == _choice else "ui_not_picked") % line("ui_" + key)
 		if button.visible and not button.disabled:
 			_stops.append(button)
 	_stops.append(_close)
 	if focused not in _stops:
-		_stops[clampi(index, 0, _stops.size() - 1)].grab_focus()
+		_title.grab_focus()
 
 
 ## A live button by its key (tests press them), or null.
@@ -368,33 +502,19 @@ func _say(who: String) -> void:
 	_said.text = PlayerText.glue(VoteCase.daily_line(GameState, who, GameClock.get_day_index()))
 
 
-func _pick(choice: String) -> void:
-	_choice = choice
-	_refresh()
-
-
-func _nudge(by: int) -> void:
-	_ppm = clampi(_ppm + by, 0, PPM_MOST)
-	_refresh()
-
-
 func _step(job: String) -> void:
 	_ask(FarmCommands.request.bind(&"groundfall_step", [job, _card_step()]))
 
 
-func _send_fit() -> void:
-	_answer("fit", _choice, _ppm)
-
-
-## The count of readings is part of the answer, since a new reading can change the hint.
-func _answer(question: String, choice: String, ppm: int = 0) -> void:
+## Reading the empty bottle changes the hint. Reading a pressure doesn't.
+func _answer(question: String, choice: String) -> void:
 	if _busy or _closing:
 		return
-	var tried: String = "%s %s %d %d" % [question, choice, ppm, GameState.groundfall_state.get("reads", []).size()]
+	var tried: String = "%s %s %s" % [question, choice, GroundfallCase.has_read(GameState.groundfall_state, "zero")]
 	if _wrong.has(tried):
 		_show_answer(_wrong[tried])
 	else:
-		_ask(FarmCommands.request.bind(&"groundfall_answer", [question, choice, ppm, _card_step()]), tried)
+		_ask(FarmCommands.request.bind(&"groundfall_answer", [question, choice, 0, _card_step()]), tried)
 
 
 ## Which card the player acted on: the host refuses a press on an older one.
@@ -407,6 +527,7 @@ func _ask(request: Callable, tried: String = "") -> void:
 	if _busy or _closing:
 		return
 	_busy = true
+	_message.text = FarmCommands.WAITING_TEXT
 	for button: Button in _buttons.values():
 		button.disabled = true
 	var answer: Variant = await request.call()
@@ -415,27 +536,38 @@ func _ask(request: Callable, tried: String = "") -> void:
 	_busy = false
 	if tried != "" and answer is Dictionary and answer.get("sound", "") == "bad":
 		_wrong[tried] = answer
+		_wrong["last"] = answer
 	_show_answer(answer)
 	_refresh()
 
 
+static func _hint_text(said: String) -> String:
+	return said + " " + line("ui_why_hint") if said in [line("why_battery"), line("why_ground")] else said
+
+
 func _show_answer(answer: Variant) -> void:
-	_message.text = PlayerText.glue(WellUI.said_by(answer))
+	_said_step = maxi(_card_step(), int(answer.get("step", -1)) if answer is Dictionary else -1)
+	var said: String = _hint_text(WellUI.said_by(answer))
+	_message.text = PlayerText.glue("No reply. Check the card. The hour may have been spent." if said in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER] else said)
 	if answer is Dictionary and SOUNDS.has(answer.get("sound", "")):
 		_sound.stream = SOUNDS[answer.sound]
 		_sound.play()
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		return
 	get_viewport().set_input_as_handled()
 	if _closing:
 		return
+	if _scroll_by(event) or (event is InputEventJoypadMotion and not _stick.fresh(event)):
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
-	var focused: Button = get_viewport().gui_get_focus_owner() as Button
+	var focused: Control = get_viewport().gui_get_focus_owner()
 	var direction: int = 0
 	if event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
 		direction = -1
@@ -445,8 +577,23 @@ func _input(event: InputEvent) -> void:
 		_close.grab_focus()
 	elif direction != 0:
 		_stops[posmod(_stops.find(focused) + direction, _stops.size())].grab_focus()
-	elif event.is_action_pressed(&"ui_accept") and focused in _stops and not focused.disabled:
+	elif event.is_action_pressed(&"ui_accept") and focused is Button and focused in _stops and not focused.disabled:
 		focused.pressed.emit()
+
+
+## Page Up, Page Down, Home, End and the phone's scroll actions move the body, which no button may be showing.
+func _scroll_by(event: InputEvent) -> bool:
+	if event.is_action_pressed(&"phone_scroll_up", true) or (event is InputEventKey and event.pressed and event.keycode == KEY_PAGEUP):
+		_scroll.scroll_vertical -= SCROLL_STEP
+	elif event.is_action_pressed(&"phone_scroll_down", true) or (event is InputEventKey and event.pressed and event.keycode == KEY_PAGEDOWN):
+		_scroll.scroll_vertical += SCROLL_STEP
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_HOME:
+		_scroll.scroll_vertical = 0
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_END:
+		_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+	else:
+		return false
+	return true
 
 
 func _unhandled_input(_event: InputEvent) -> void:

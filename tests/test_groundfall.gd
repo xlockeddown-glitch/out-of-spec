@@ -30,10 +30,6 @@ func _reads(farm: Node, what: Array) -> String:
 	return ""
 
 
-func _right() -> int:
-	return roundi(GroundfallCase.as_gain().air)
-
-
 # --- The sums -----------------------------------------------------------------
 
 func test_the_monitor_reads_high_by_the_pressure_ratio() -> String:
@@ -91,7 +87,7 @@ func test_readings_work_in_any_order() -> String:
 				why = "one reading was taken twice"
 			if why == "" and GroundfallCase.problem(farm.groundfall_state) != "":
 				why = GroundfallCase.problem(farm.groundfall_state)
-			if why == "" and not farm.groundfall_answer("fit", "gain", _right()).ok:
+			if why == "" and not farm.groundfall_answer("fit", "gain", 0).ok:
 				why = "the right answer was refused"
 			if why == "" and not farm.groundfall_answer("why", "pressure").ok:
 				why = "the right reason was refused"
@@ -109,11 +105,9 @@ func test_wrong_answers_cost_an_hour_and_give_a_hint_and_never_a_dead_end() -> S
 		var why: String = _reads(farm, ["meet", "shelter", "span"])
 		if why != "":
 			return why
-		var no_zero: String = GroundfallCase.line("fit_no_zero") % [GroundfallCase.band_text(GroundfallCase.as_offset()), "5000"]
-		for case: Array in [["fit", "gain", _right(), no_zero, ""], ["fit", "offset", 4850, no_zero, "zero"],
-				["fit", "offset", 4850, GroundfallCase.line("fit_offset"), ""],
-				["fit", "gain", _right() + 200, GroundfallCase.line("fit_sum") % ["2000", "2860"], ""],
-				["fit", "gain", _right() - 200, GroundfallCase.line("fit_sum") % ["2000", "2860"], ""]]:
+		var no_zero: String = GroundfallCase.line("fit_no_zero")
+		for case: Array in [["fit", "gain", 0, no_zero, ""], ["fit", "offset", 0, no_zero, "zero"],
+				["fit", "offset", 0, GroundfallCase.line("fit_offset"), ""]]:
 			var step: int = farm.groundfall_state.step
 			var before: float = GameClock.elapsed_days
 			var answer: Dictionary = farm.groundfall_answer(case[0], case[1], case[2])
@@ -126,7 +120,7 @@ func test_wrong_answers_cost_an_hour_and_give_a_hint_and_never_a_dead_end() -> S
 				why = _reads(farm, [case[4]])
 				if why != "":
 					return why
-		if not farm.groundfall_answer("fit", "gain", 3990).ok or farm.groundfall_state.air != 3990:
+		if not farm.groundfall_answer("fit", "gain", 0).ok or farm.groundfall_state.air != 3990:
 			return "3990 ppm should be written on the card: %s" % farm.groundfall_state
 		if farm.groundfall_answer("why", "pressure").line != GroundfallCase.line("why_no_pressures"):
 			return "The reason needs both pressures first."
@@ -155,7 +149,7 @@ func test_steps_out_of_turn_are_refused_and_take_no_time() -> String:
 			if answer.ok != (case[1] == "") or (case[1] != "" and answer.line != GroundfallCase.line(case[1])):
 				return "%s should answer '%s': %s" % [case[0], case[1], answer]
 		for case: Array in [["fit", "gain", "fit_early"], ["why", "pressure", "why_early"], ["fit", "pressure", "bad_job"], ["lunch", "gain", "bad_job"]]:
-			var answer: Dictionary = farm.groundfall_answer(case[0], case[1], _right())
+			var answer: Dictionary = farm.groundfall_answer(case[0], case[1], 0)
 			if answer.ok or answer.line != GroundfallCase.line(case[2]):
 				return "%s should answer '%s': %s" % [case, case[2], answer]
 		walkers.stand(HOST, Vector3.ZERO)
@@ -177,7 +171,7 @@ func test_steps_out_of_turn_are_refused_and_take_no_time() -> String:
 			return "This test needs the end of the day."
 		var late: Array[String] = []
 		for choice: String in GroundfallCase.FITS:
-			late.append(farm.groundfall_answer("fit", choice, _right()).line)
+			late.append(farm.groundfall_answer("fit", choice, 0).line)
 		return "" if late == [GameState.NO_TIME_TONIGHT, GameState.NO_TIME_TONIGHT] else "At night both answers should hear the same: %s" % [late]
 	)
 
@@ -202,7 +196,7 @@ func test_odalys_calls_and_the_quest_ends_at_the_camp_for_no_credits() -> String
 		var credits: int = farm.credits
 		var xp: int = farm.lab_xp
 		var steps: Array = []
-		for job: Array in [["meet"], ["shelter"], ["span"], ["zero"], ["fit", "gain", _right()], ["here"], ["card"], ["why", "pressure"], ["sign"]]:
+		for job: Array in [["meet"], ["shelter"], ["span"], ["zero"], ["fit", "gain", 0], ["here"], ["card"], ["why", "pressure"], ["sign"]]:
 			var answer: Dictionary = farm.groundfall_step(job[0]) if job.size() == 1 else farm.callv("groundfall_answer", job)
 			if not answer.ok:
 				return "%s was refused: %s" % [job, answer.line]
@@ -256,7 +250,7 @@ func test_saves_keep_the_camp_and_refuse_nonsense() -> String:
 			return "Half a card should come back: %s %s" % [why, farm.groundfall_state]
 		_at_hatch(walkers, HOST)
 		why = _reads(farm, ["span", "here", "card"])
-		if why != "" or not farm.groundfall_answer("fit", "gain", _right()).ok or not farm.groundfall_answer("why", "pressure").ok or not farm.groundfall_step("sign").ok:
+		if why != "" or not farm.groundfall_answer("fit", "gain", 0).ok or not farm.groundfall_answer("why", "pressure").ok or not farm.groundfall_step("sign").ok:
 			return "The card could not be finished after a load. " + why
 		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 		var state: Dictionary = farm.groundfall_state.duplicate(true)
@@ -312,7 +306,7 @@ func test_a_guest_does_every_step() -> String:
 		_called(farm, walkers, who)
 		var step: int = 0
 		var sounds: Array[String] = []
-		for job: Array in [["meet"], ["span"], ["card"], ["shelter"], ["zero"], ["here"], ["fit", "gain", 3990], ["why", "pressure", 0], ["sign"]]:
+		for job: Array in [["meet"], ["span"], ["card"], ["shelter"], ["zero"], ["here"], ["fit", "gain", 0], ["why", "pressure", 0], ["sign"]]:
 			var action: StringName = &"groundfall_step" if job.size() == 1 else &"groundfall_answer"
 			var args: Array = job + [step]
 			if not CoopSession.plain_arguments(args) or _first._commands.problem(action, args) != "" or action not in CoopWalkers.ON_FOOT:
@@ -336,7 +330,7 @@ func test_a_guest_does_every_step() -> String:
 		farm.groundfall_state = {}
 		FarmCommands.guest = true
 		_at_hatch(walkers, HOST)
-		var direct: Array = [farm.groundfall_step("meet"), farm.groundfall_answer("fit", "gain", 3990)]
+		var direct: Array = [farm.groundfall_step("meet"), farm.groundfall_answer("fit", "gain", 0)]
 		FarmCommands.guest = false
 		for answer: Dictionary in direct:
 			if answer.ok or answer.line != GroundfallCase.line("not_host"):
@@ -349,7 +343,7 @@ func test_a_guest_does_every_step() -> String:
 
 func test_every_line_is_there_and_keeps_the_rings_secrets() -> String:
 	for key: String in ["not_yet", "on_foot", "too_far", "not_host", "players_only", "moved_on", "landed_already", "meet_first", "sign_early", "fit_early",
-			"fit_no_zero", "fit_offset", "fit_sum", "fit_good", "why_no_pressures", "why_early", "why_battery", "why_ground", "why_good", "met", "signed", "bad_job"]:
+			"fit_no_zero", "fit_offset", "ui_fit", "ui_gain", "ui_offset", "fit_good", "why_no_pressures", "why_early", "why_battery", "why_ground", "why_good", "met", "signed", "bad_job"]:
 		if GroundfallCase.line(key) == "":
 			return "data/groundfall.json has no '%s'." % key
 	for what: String in GroundfallCase.reads_all():

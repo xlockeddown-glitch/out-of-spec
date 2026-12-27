@@ -39,7 +39,7 @@ func test_two_guests_at_once_count_once_and_a_wrong_answer_costs_one_hour() -> S
 			_net._walk((end.commands.state as GameStateScript).local_player_id, RADIO)
 		var jobs: Array = Rules.PLAY.map(func(press: Array) -> Array: return press[0])
 		jobs.insert(2, ["sort", "room_room", 0, 0])
-		jobs.insert(5, ["days", "", 60, 1])
+		jobs.insert(5, ["days", "", 60, 0])
 		for i: int in jobs.size():
 			var step: int = RingCase.step_of(farm)
 			var before: float = GameClock.elapsed_days
