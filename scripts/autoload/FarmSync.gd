@@ -178,6 +178,7 @@ const SHOWN_BY: Dictionary = {
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 	&"letters_changed": ["letters"],
 	&"rides_changed": ["rides"],
+	&"built_rides_changed": ["built_rides"],
 	&"ride_charge_changed": ["ride_used"],
 	&"carts_changed": ["carts"],
 	&"fishing_poles_changed": ["fishing_poles"],

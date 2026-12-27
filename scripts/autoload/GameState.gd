@@ -81,6 +81,7 @@ signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
 signal rides_changed
+signal built_rides_changed
 signal ride_charge_changed
 signal carts_changed
 signal fishing_poles_changed
@@ -1515,6 +1516,7 @@ var skill_picks: Dictionary = {}
 var rides: Dictionary = {}
 var carts: Dictionary = {}
 var ride_used: Dictionary = {}
+var built_rides: Dictionary = {}
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
@@ -2254,7 +2256,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "fetch_books", "bottle_post", "sand_castles",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "built_rides", "carts", "skip_day", "skip_records", "fetch_books", "bottle_post", "sand_castles",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2988,6 +2990,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid carts."
 	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1, data.get("ride_used", {})):
 		return "Invalid rides or riding distance."
+	if not BuiltWheels.valid(data.get("rides", {}), data.get("built_rides", {})):
+		return "Invalid built rides."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
 	if pole_problem != "":
 		return pole_problem
@@ -3339,6 +3343,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
 	rides_changed.emit()
+	built_rides_changed.emit()
 	ride_charge_changed.emit()
 	carts_changed.emit()
 	fishing_poles_changed.emit()
@@ -6054,6 +6059,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
 			_ride_m_left.erase(player_id)
+			if built_rides.erase(player_id):
+				built_rides_changed.emit()
 			if ride_used.erase(player_id):
 				ride_charge_changed.emit()
 			if carts.has(player_id):
@@ -12703,6 +12710,41 @@ func _give_ride(who: String, kind: String) -> void:
 	var row: Dictionary = rides.get_or_add(who, {"owned": [], "day": 0, "xp": 0})
 	row.owned.append(kind)
 	rides_changed.emit()
+
+
+func _ride_bench_problem(kind: String, who: String, owned: bool) -> String:
+	if FarmCommands.guest or kind not in BuiltWheels.RIDES:
+		return "Pick a ride at the workbench."
+	if who in _beds().in_bed or not fuel_at_bram_bay(who):
+		return "Meet me in the bay, Doc."
+	if FirstWheels.owns(rides, who, kind) != owned:
+		return "Build it first, Doc." if owned else "You've got one already, Doc."
+	var have: Dictionary = BuiltWheels.progress(self, who, kind)
+	if BuiltWheels.earned(have, kind) < BuiltWheels.RIDES[kind].parts.size():
+		return "Still short a part, Doc."
+	return ""
+
+
+func build_ride(kind: String, player_id: String) -> String:
+	var why: String = _ride_bench_problem(kind, player_id, false)
+	if why != "":
+		return why
+	built_rides.get_or_add(player_id, {})[kind] = [0, 0.0]
+	_give_ride(player_id, kind)
+	built_rides_changed.emit()
+	return ""
+
+
+func calibrate_ride(kind: String, player_id: String, score: int) -> String:
+	var why: String = _ride_bench_problem(kind, player_id, true)
+	if why != "":
+		return why
+	var pair: Array = built_rides[player_id][kind]
+	var grade: int = BuiltWheels.GRADES.find(MinigameScore.grade_name(score))
+	if grade > pair[0]:
+		pair[0] = grade
+		built_rides_changed.emit()
+	return ""
 
 
 func check_board_wheel(wheel: int, player_id: String = "") -> String:

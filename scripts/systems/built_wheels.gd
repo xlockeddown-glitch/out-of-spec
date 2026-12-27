@@ -1,0 +1,90 @@
+class_name BuiltWheels
+extends RefCounted
+
+const TRAIL := "trail"
+const RIDES := {
+	TRAIL: {
+		"name": "Trail board",
+		"speeds": {"path": 10.5, "open": 9.5, "limit": 11.5},
+		"ranges": [1600, 1680, 1760, 1840],
+		"parts": [
+			{"id": "deck", "name": "Deck", "source": "brams_ore_run", "count": 1, "hint": "Take Bram's Ore Run"},
+			{"id": "motor", "name": "Hub motor", "source": "to_the_click", "count": 1, "hint": "Park in Bram's bay for the wheel nuts"},
+			{"id": "crystal", "name": "Drive crystal", "source": "mine_fissure", "count": 8, "hint": "Mine crystal fissures on the farm"},
+			{"id": "tires", "name": "Fat tires", "source": "finds", "count": 12, "hint": "Mine fissures or dig seams by hand"},
+		],
+	},
+}
+const GRADES := ["Standard", "Good", "Fine", "Reference"]
+
+
+static func count(farm: Node, who: String, source: String) -> int:
+	match source:
+		"brams_ore_run":
+			return int(QuestEngine.is_done(farm, source, who))
+		"to_the_click":
+			for player: String in farm.action_counts:
+				if farm.action_count("service_wheels", player) > 0:
+					return 1
+			return int(QuestEngine.is_done(farm, source))
+		"finds":
+			# A tube seam counts twice. It already earned both the fissure and hand counts.
+			var total: int = farm.action_count("mine_fissure", who)
+			for nodes: Array in HandMining.NODES.values():
+				for node: Dictionary in nodes:
+					total += farm.action_count(node.source, who)
+			return total
+	return farm.action_count(source, who)
+
+
+static func progress(farm: Node, who: String, kind: String = TRAIL) -> Dictionary:
+	var have: Dictionary = {}
+	for part: Dictionary in RIDES[kind].parts:
+		have[part.id] = mini(part.count, count(farm, who, part.source))
+	return have
+
+
+static func earned(have: Dictionary, kind: String = TRAIL) -> int:
+	var total: int = 0
+	for part: Dictionary in RIDES[kind].parts:
+		total += int(have[part.id] == part.count)
+	return total
+
+
+static func news(before: Dictionary, after: Dictionary, kind: String = TRAIL) -> Array[String]:
+	var lines: Array[String] = []
+	var quiet: String = ""
+	var ride: Dictionary = RIDES[kind]
+	for part: Dictionary in ride.parts:
+		var n: int = after[part.id]
+		if n <= before.get(part.id, n):
+			continue
+		if n == part.count:
+			lines.append("%s earned. %d of %d parts for the %s." % [part.name, earned(after, kind), ride.parts.size(), ride.name.to_lower()])
+		else:
+			quiet = "%s %d of %d" % [part.name, n, part.count]
+	if lines.is_empty() and quiet != "":
+		lines.append(quiet)
+	return lines
+
+
+static func valid(rows: Dictionary, built: Dictionary) -> bool:
+	if built.size() > rows.size():
+		return false
+	for who: Variant in built:
+		var rides: Variant = built[who]
+		if not who is String or not rows.has(who) or not rides is Dictionary or rides.is_empty() or rides.size() > RIDES.size():
+			return false
+		for kind: Variant in rides:
+			if not kind is String or not RIDES.has(kind) or kind not in rows[who].owned:
+				return false
+			var pair: Variant = rides[kind]
+			if not pair is Array or pair.size() != 2 or not pair[0] is int or pair[0] < 0 or pair[0] >= GRADES.size():
+				return false
+			if not pair[1] is float or not is_finite(pair[1]) or pair[1] < 0 or pair[1] > RIDES[kind].ranges[pair[0]]:
+				return false
+	for who: String in rows:
+		for kind: String in rows[who].owned:
+			if kind in RIDES and not built.get(who, {}).has(kind):
+				return false
+	return true

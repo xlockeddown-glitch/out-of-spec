@@ -4,9 +4,11 @@ extends RefCounted
 const BOARD := "board"
 const SCOOTER := "scooter"
 const ELECTRIC := "electric"
+const TRAIL := BuiltWheels.TRAIL
 const ELECTRIC_CR := 240
 const RANGE_M := 2000.0
 const SPEEDS := {
+	TRAIL: BuiltWheels.RIDES[TRAIL].speeds,
 	BOARD: {"path": 8.5, "open": 5.0, "limit": 9.5},
 	SCOOTER: {"path": 10.0, "open": 6.0, "limit": 11.0},
 	ELECTRIC: {"path": 13.0, "open": 8.0, "limit": 14.0},

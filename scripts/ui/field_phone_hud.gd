@@ -387,6 +387,7 @@ func _forget_farm() -> void:
 
 ## A loaded farm has no unread news from the previous one and starts back on DRIVE.
 func _on_farm_loaded() -> void:
+	_parts = BuiltWheels.progress(GameState, GameState.local_player_id)
 	finish_offer(_offer)
 	_attention.stop()
 	_bay_present = false
@@ -395,6 +396,21 @@ func _on_farm_loaded() -> void:
 	_forget_unread()
 	_cards()
 	strip.clear()
+
+
+var _parts: Dictionary = {}
+
+
+func _parts_changed() -> void:
+	if not is_inside_tree() or FirstWheels.owns(GameState.rides, GameState.local_player_id, BuiltWheels.TRAIL):
+		return
+	var now: Dictionary = BuiltWheels.progress(GameState, GameState.local_player_id)
+	for line: String in BuiltWheels.news(_parts, now):
+		if "earned." in line:
+			push_log(line)
+		else:
+			strip.notify_line("Workbench", line)
+	_parts = now
 
 
 func _cards() -> void:
@@ -942,6 +958,10 @@ func _ready() -> void:
 	_card_the_header()
 	_build_pages()
 	_make_strip()
+	_parts = BuiltWheels.progress(GameState, GameState.local_player_id)
+	# Wait for both counts of a tube find, and any quest that finished with it.
+	GameState.skill_xp_changed.connect(_parts_changed.unbind(2), CONNECT_DEFERRED)
+	GameState.quests_changed.connect(_parts_changed, CONNECT_DEFERRED)
 	_jobs_scroll.hide()
 	if _jobs_card != null:
 		_jobs_card.hide()
@@ -974,6 +994,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if GameState.quests_changed.is_connected(_parts_changed):
+		GameState.quests_changed.disconnect(_parts_changed)
+		GameState.skill_xp_changed.disconnect(_parts_changed.unbind(2))
 	leave_keys()
 	if GameSettings.bus().offer_phone == self:
 		GameSettings.bus().offer_phone = null
