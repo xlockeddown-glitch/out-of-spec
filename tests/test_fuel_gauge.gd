@@ -541,12 +541,12 @@ func test_fuel_row_uses_the_gauge_band_and_marks_only_overdue() -> String:
 	gauge.cal_due_day = GameClock.get_day_index()
 	hud.set_fuel(GameState.rover_fuel_reading(GameState.ROVER))
 	var problem: String = ""
-	if hud._fuel_label.text != "FUEL  5.0 L" or hud._fuel_label.get_theme_color("font_color") != hud.COLOR_OK:
+	if hud._fuel_label.text != "FUEL  5.0 L" or hud._fuel_label.get_theme_color("font_color") != ScopeTheme.on_card(hud.COLOR_OK):
 		problem = "A due-today gauge reading 5 L should be green with no question mark."
 	gauge.cal_due_day -= 1
 	gauge.error = -2.0
 	hud.set_fuel(GameState.rover_fuel_reading(GameState.ROVER), true)
-	if hud._fuel_label.text != "FUEL  1.0 L +CAN ?" or hud._fuel_label.get_theme_color("font_color") != hud.COLOR_FAIL:
+	if hud._fuel_label.text != "FUEL  1.0 L +CAN ?" or hud._fuel_label.get_theme_color("font_color") != ScopeTheme.on_card(hud.COLOR_FAIL):
 		problem = "An overdue gauge reading 1 L should be red, marked and keep the can."
 	hud.free()
 	gauge.error = error
