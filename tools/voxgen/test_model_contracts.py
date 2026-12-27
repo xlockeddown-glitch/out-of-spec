@@ -19,6 +19,7 @@ import build_models as bm
 import build_new_sheets
 import build_rig
 import build_river_pump
+import cute_marmalade as shop
 from check_cute_model import check_classic
 from cute_mesh_glb import MeshModel
 
@@ -302,7 +303,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 162
+    assert len(keys) == 167
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -433,7 +434,14 @@ def test_script_never_writes_contracted_models_into_assets(script, tmp_path, mon
     monkeypatch.setattr(sys, "argv", [script])
     runpy.run_path(str(VOXGEN / script), run_name="__main__")
     written = {p.stem for p in fake_assets.rglob("*") if p.suffix in (".glb", ".vox")}
-    assert written or script == "build_river_pump.py", "the script wrote nothing"
+    if not written:
+        # A fully contracted set must still export the originals outside assets.
+        outside = tmp_path / "export"
+        monkeypatch.setattr(sys, "argv", [script, "--out", str(outside)])
+        runpy.run_path(str(VOXGEN / script), run_name="__main__")
+        exported = {p.stem for p in outside.glob("*.glb")}
+        assert exported and exported <= set(CONTRACTS)
+        assert not list(fake_assets.rglob("*.glb"))
     assert not written & set(CONTRACTS), sorted(written & set(CONTRACTS))
 
 
@@ -476,20 +484,20 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     monkeypatch.setattr(build_rig, "OUT", fake_voxels)
     monkeypatch.setattr(build_river_pump, "OUT", fake_voxels)
 
-    # 1. build_rig: skips well_rig & well_gauge by default, still writes well_pipe.
+    # 1. build_rig: all three now have contracts.
     build_rig.main([])
     out_text = capsys.readouterr().out
     assert "well_rig" in out_text and "well_gauge" in out_text
     assert not (fake_voxels / "well_rig.glb").exists()
     assert not (fake_voxels / "well_gauge.glb").exists()
-    assert (fake_voxels / "well_pipe.glb").exists()
-    assert (fake_voxels / "source" / "well_pipe.vox").exists()
+    assert not (fake_voxels / "well_pipe.glb").exists()
+    assert not (fake_voxels / "source" / "well_pipe.vox").exists()
 
     # Even with explicit --out inside assets/, contracted models remain skipped.
     inside_sub = fake_assets / "other_sub"
     build_rig.main(["--out", str(inside_sub)])
     assert not (inside_sub / "well_rig.glb").exists()
-    assert (inside_sub / "well_pipe.glb").exists()
+    assert not (inside_sub / "well_pipe.glb").exists()
 
     # With --out outside assets/, contracted models are written too.
     rig_ext = outside / "rig"
@@ -497,6 +505,7 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     assert (rig_ext / "well_rig.glb").exists()
     assert (rig_ext / "well_gauge.glb").exists()
     assert (rig_ext / "well_pipe.glb").exists()
+    assert (rig_ext / "source" / "well_pipe.vox").exists()
 
     # `--out=DIR` does the same, and build_maybe writes its robot only out there.
     build_rig.main([f"--out={outside / 'rig2'}"])
@@ -588,3 +597,31 @@ def test_check_classic_works_for_cute_generators():
 
     check_classic(cute425_coffee_cup.coffee_cup())
     check_classic(cute395_river_pump_wheel.river_pump_wheel())
+
+
+def test_marmalade_rejects_unknown_names() -> None:
+    with pytest.raises(SystemExit) as stop:
+        shop.main(["missing"])
+    assert stop.value.code != 0
+
+
+@pytest.mark.parametrize("name", sorted(shop.MODELS))
+def test_marmalade_rebuild(name: str, tmp_path: Path) -> None:
+    target = tmp_path / (name + ".glb")
+    shop.MODELS[name]().write_glb(target)
+    old, new = (CUTE_DIR / target.name).read_bytes(), target.read_bytes()
+    docs = [inspect_glb_bytes(data)["doc"] for data in (old, new)]
+    for a, b in zip(*(doc["accessors"] for doc in docs), strict=True):
+        arrays = []
+        for doc, data, acc in zip(docs, (old, new), (a, b)):
+            view = doc["bufferViews"][acc["bufferView"]]
+            start = 28 + struct.unpack_from("<I", data, 12)[0] + view["byteOffset"]
+            dtype = {5126: "<f4", 5125: "<u4", 5123: "<u2"}[acc["componentType"]]
+            arrays.append(np.frombuffer(data[start:start+view["byteLength"]], dtype))
+        if a["componentType"] == 5126:
+            np.testing.assert_allclose(*arrays, atol=1e-5, rtol=0)
+            for key in ("min", "max"):
+                np.testing.assert_allclose(a.pop(key, []), b.pop(key, []), atol=1e-5, rtol=0)
+        else:
+            np.testing.assert_array_equal(*arrays)
+    assert docs[0] == docs[1]

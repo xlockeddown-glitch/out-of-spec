@@ -65,7 +65,7 @@ static func build() -> WellSite:
 	for i: int in 3:
 		var pipe := Node3D.new()
 		pipe.name = "Pipe%d" % i
-		pipe.position = Vector3(0, PLATE_SIZE.y + i * PIPE_SIZE.y * 0.5, 0)
+		pipe.position = Vector3(0, PLATE_SIZE.y + i * PIPE_SIZE.y, 0)
 		ClaimPatch.model(pipe, "well_pipe", 0.05, PIPE_SIZE)
 		site._root.add_child(pipe)
 		site._pipes.append(pipe)
@@ -95,6 +95,8 @@ static func build() -> WellSite:
 
 
 func _process(delta: float) -> void:
+	if GameClock.paused or GameSettings.reduced_effects():
+		return
 	_rod.rotation.y = wrapf(_rod.rotation.y + ROD_TURN_RAD_S * delta, 0.0, TAU)
 
 

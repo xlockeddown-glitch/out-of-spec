@@ -29,6 +29,46 @@
       "emit_F5A623"
     ]
   },
+  "barrel_beam": {
+    "root": "barrel_beam",
+    "parts": ["arm", "counterweight", "head", "journal", "strap"],
+    "min": [-12.0, -3.5, -2.5],
+    "max": [12.0, 3.5, 2.5],
+    "sha256": "1255c341da47192524e031d285e8808c0ede90f19e297bedbaee60a6ea139bb6",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
+  },
+  "barrel_pump": {
+    "root": "barrel_pump",
+    "parts": ["bearing", "body", "bolts", "cap", "cover", "elbow", "flange", "fork", "gland", "legs", "shoes", "stem", "vents", "wheel"],
+    "min": [-14.0, 0.0, -14.0],
+    "max": [14.0, 34.0, 14.0],
+    "sha256": "f53a6d76d7539df46dde1def89c7ea89e0fbcc1103e8acdbadedbb8d5418b1ea",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
+  },
+  "barrel_tank": {
+    "root": "barrel_tank",
+    "parts": ["bezel", "dial", "filler", "handle", "hook", "legs", "lid", "rivets", "scale", "tank", "wax"],
+    "min": [-16.0, 0.0, -16.0],
+    "max": [16.0, 42.0, 16.0],
+    "sha256": "0f4f2fc371598af31d2416c6d85bd74e83ac92296fe7fc168b04e395c50ab5e5",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 4000
+  },
+  "barrel_weight": {
+    "root": "barrel_weight",
+    "parts": ["bell", "ring", "stamp"],
+    "min": [-3.0, 0.0, -3.0],
+    "max": [3.0, 8.0, 3.0],
+    "sha256": "dbcfada6e95e490b1452e8bd34f7f93e896a23486635008c3d9dba8f264df3b0",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
+  },
   "basalt_arch": {
     "root": "basalt_arch",
     "parts": [
@@ -3144,6 +3184,16 @@
       1.5,
       0.5
     ]
+  },
+  "well_pipe": {
+    "root": "well_pipe",
+    "parts": ["pipe"],
+    "min": [-3.0, 0.0, -3.0],
+    "max": [3.0, 20.0, 3.0],
+    "sha256": "119f824f0aa6b56a4e265f55eb35b38dbf1955ae5b682baa4f2de6d6d11a77b4",
+    "glowing_materials": [],
+    "unit": 0.05,
+    "triangle_budget": 3000
   },
   "well_rig": {
     "root": "well_rig",

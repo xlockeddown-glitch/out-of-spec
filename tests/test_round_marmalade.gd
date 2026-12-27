@@ -1,0 +1,153 @@
+extends RefCounted
+## Measure the meshes after import and placement, including the two smaller copies in town.
+const FRESH_MODELS_EACH_TEST := true
+const BarrelTests: GDScript = preload("res://tests/test_barrel_site.gd")
+const WellTests: GDScript = preload("res://tests/test_well_site.gd")
+const DRAWN := "res://assets/voxels_cute/"
+var _errors: Array[String] = []
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok and what not in _errors:
+		_errors.append(what)
+
+
+func _bounds(model: Node3D, root: Node3D, part: String = "*") -> AABB:
+	var box := AABB()
+	for mesh: MeshInstance3D in model.find_children(part, "MeshInstance3D", true, false):
+		var b: AABB = BarrelTests._bounds(mesh, root)
+		box = box.merge(b) if box.has_volume() else b
+	_check(box.has_volume(), "No geometry for " + part)
+	return box
+
+
+func _model(piece: Node3D, file: String, unit: float = 0.05) -> Node3D:
+	var model := piece.get_child(0) as Node3D
+	_check(model.scene_file_path == DRAWN + file + ".glb" and model.visible, file + " missing cute scene")
+	_check(model.scale.is_equal_approx(Vector3.ONE * unit), file + " scale")
+	var old := (load("res://assets/voxels/" + file + ".glb") as PackedScene).instantiate() as Node3D
+	var box: AABB = _bounds(model, model)
+	var before: AABB = _bounds(old, old)
+	old.free()
+	_check(before.grow(0.05 / unit).encloses(box) and (box.size - before.size).length() * unit < 0.05, file + " bounds")
+	_check(absf(box.position.y - before.position.y) * unit < 0.002, file + " foot")
+	var count: int = 0
+	var paints: Dictionary[String, Material] = {}
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		count += mesh.mesh.get_faces().size() / 3
+		for i: int in mesh.mesh.get_surface_count():
+			var paint: Material = mesh.get_active_material(i)
+			_check(paints.get(paint.resource_name, paint) == paint, file + " duplicate paint " + paint.resource_name)
+			paints[paint.resource_name] = paint
+	var limit: int = 6000 if file == "marmalade_rover" else 4000 if file == "barrel_tank" else 3000
+	_check(count > 0 and count <= limit, "%s uses %d triangles" % [file, count])
+	return model
+
+
+func test_pipe_seats_meet_on_the_rig() -> String:
+	_errors.clear()
+	var site := WellSite.build()
+	for n: int in range(1, 4):
+		site.refresh(WellTests._state("drilling", n, n))
+		var seat := Vector3.UP * WellSite.PLATE_SIZE.y
+		for i: int in n:
+			var pipe: Node3D = site._pipes[i]
+			var model: Node3D = _model(pipe, "well_pipe")
+			var box: AABB = _bounds(model, site._root)
+			var foot := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+			_check(pipe.visible and foot.distance_to(seat) < 0.03, "Pipe %d joint at %s, expected %s" % [i, foot, seat])
+			_check((pipe.basis * model.basis.y).normalized().is_equal_approx(Vector3.UP), "Pipe %d turned" % i)
+			seat = foot + Vector3.UP * box.size.y
+		_check(absf(seat.y - WellSite.PLATE_SIZE.y - n) < 0.03, "Pipe string height")
+	site.free()
+	return ", ".join(_errors)
+
+
+func test_beam_pivot_and_barrel_fittings() -> String:
+	_errors.clear()
+	var site := BarrelSite.build()
+	var pump := site.get_node("Pad/Pump") as Node3D
+	var tank := site.get_node("Pad/Tank") as Node3D
+	var motor: Node3D = _model(pump, "barrel_pump")
+	var vessel: Node3D = _model(tank, "barrel_tank")
+	var arm: Node3D = _model(site._beam, "barrel_beam")
+	var bell: Node3D = _model(site._weight, "barrel_weight")
+	var bay := BuyingMeter.build()
+	var spare := bay.get_node("Bay/Weight") as Node3D
+	_model(spare, "barrel_weight")
+	_check(spare.position == ClaimPatch.ground(BuyingMeter.WEIGHT_AT), "Spare weight off ground")
+	var paused: bool = GameClock.paused
+	var reduced: bool = GameSettings.reduced_effects()
+	GameClock.paused = false
+	GameSettings.set_reduced_effects(false)
+	var state: Dictionary = BarrelTests._state()
+	for kg: float in [0.0, 120.0, 400.0, 480.0]:
+		for mode: String in ["loose", "weigh", "pump", "stop", "sold"]:
+			state.stage = "sold" if mode == "sold" else "set"
+			state.pumping = mode == "pump"
+			state.weight = mode == "weigh"
+			state.reads = kg
+			state.weight_reads = 50.0
+			site.refresh(state, BarrelTests._well())
+			_check(site._sold.visible == (mode == "sold"), "Sale tag state")
+			for step: int in (4 if state.pumping else 1):
+				if state.pumping:
+					site._process(BarrelSite.PERIOD_S / 4)
+				var pin: Vector3 = _bounds(arm, pump, "journal").get_center()
+				_check(pin.distance_to(_bounds(motor, pump, "bearing").get_center()) < 0.002, "Beam off bearing")
+				var tilt: float = [12.0, 0.0, -12.0, 0.0][step] if state.pumping else 0.0
+				_check(absf(site._beam.rotation_degrees.z - tilt) < 0.01, "Stroke at " + mode)
+			_check(absf(_bounds(motor, site._root).position.y - 0.62) < 0.002, "Pump off cap")
+			_check(absf(_bounds(vessel, site._root).position.y - WellSite.PLATE_SIZE.y) < 0.002, "Tank off plate")
+			var dial: AABB = _bounds(vessel, tank, "dial")
+			var face := Vector3(dial.get_center().x, dial.get_center().y, dial.position.z)
+			_check(face.distance_to(BarrelSite.DIAL_AT) < 0.002 and site._needle.position.z < face.z, "Dial centre")
+			var reading: float = kg + (50.0 if state.weight else 0.0)
+			_check(is_equal_approx(site._needle.rotation.z, wrapf(BarrelSite.needle_roll(reading), -PI, PI)) or
+				is_equal_approx(cos(site._needle.rotation.z - BarrelSite.needle_roll(reading)), 1.0), "Needle reading")
+			_check(_bounds(vessel, tank, "bezel").grow(0.02).has_point((tank.get_node("Full") as Label3D).position), "Full label")
+			_check(_bounds(vessel, tank, "tank").grow(0.07).has_point(site._sold.position), "Sold label")
+			_check(_bounds(bell, site._weight, "stamp").grow(0.01).has_point((site._weight.get_node("Stamp") as Label3D).position), "Weight label")
+			var ring: Vector3 = _bounds(bell, site._root, "ring").get_center()
+			if not state.weight:
+				_check(absf(_bounds(bell, site._root).position.y) < 0.002, "Loose weight off floor")
+			var bars: Array[MeshInstance3D] = []
+			for child: Node in site._root.get_children():
+				if child is MeshInstance3D and child.mesh is CylinderMesh:
+					bars.append(child)
+			_check(bars.size() == 6, "Missing tubing")
+			if bars.size() == 6:
+				_check(not state.weight or (bars[1].transform * bars[1].get_aabb()).has_point(ring), "Ring off crook")
+				_check(_bounds(vessel, site._root, "hook").intersects(bars[0].transform * bars[0].get_aabb()), "Hook")
+				_check(_bounds(motor, site._root, "elbow").intersects(bars[2].transform * bars[2].get_aabb()), "Outlet")
+				_check(_bounds(vessel, site._root, "filler").intersects(bars[5].transform * bars[5].get_aabb()), "Filler")
+				for i: int in [0, 2, 3, 4]:
+					_check((bars[i].transform * bars[i].get_aabb()).intersects(bars[i+1].transform * bars[i+1].get_aabb()), "Tube joint")
+	GameClock.paused = paused
+	GameSettings.set_reduced_effects(reduced)
+	bay.free()
+	site.free()
+	return ", ".join(_errors)
+
+
+func test_motion_rests() -> String:
+	_errors.clear()
+	var site := BarrelSite.build()
+	var well := WellSite.build()
+	var state: Dictionary = BarrelTests._state()
+	state.pumping = true
+	site.refresh(state, BarrelTests._well())
+	well.refresh(WellTests._state("drilling"), {}, {"run": true, "dial": 0.0})
+	var paused: bool = GameClock.paused
+	var reduced: bool = GameSettings.reduced_effects()
+	for pause: bool in [true, false]:
+		GameClock.paused = pause
+		GameSettings.set_reduced_effects(not pause)
+		site._process(0.75)
+		well._process(0.75)
+		_check(is_zero_approx(site._phase) and is_zero_approx(well._rod.rotation.y), "Movement during rest")
+	GameSettings.set_reduced_effects(reduced)
+	GameClock.paused = paused
+	site.free()
+	well.free()
+	return ", ".join(_errors)
