@@ -59,7 +59,12 @@ static func kitchen(farmer: RefCounted) -> void:
 	can.sort_custom(func(a: String, b: String) -> bool:
 		return [Cooking.cooked_count(GameState, farmer.who, a), a] < [Cooking.cooked_count(GameState, farmer.who, b), b])
 	for id: String in can.slice(0, 3):
-		await farmer.act(&"cook_dish", [id])
+		if Cooking.mastered(GameState, farmer.who, id):
+			await farmer.act(&"cook_dish", [id])
+			continue
+		var turn: Variant = await farmer.ask(&"cook_start", [id, MinigameSettings.Mode.OFF])
+		if farmer.did(turn):
+			await farmer.act(&"cook_finish", [turn.ticket, CookingBar.OFF_SCORE])
 
 
 ## A plate for whoever is in the dome too, one on the stand, one kept for a gift. The rest is eaten.

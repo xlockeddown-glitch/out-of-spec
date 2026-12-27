@@ -59,9 +59,9 @@ func follow(page: CookingUI) -> void:
 	var frame := SubViewportContainer.new()
 	frame.stretch = true
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.custom_minimum_size = Vector2(400, 240)
+	frame.custom_minimum_size.x = 400
 	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	page._game.add_child(frame)
+	page.show_stove(frame)
 	var view := SubViewport.new()
 	frame.add_child(view)
 	view.gui_disable_input = true

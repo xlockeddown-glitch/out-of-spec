@@ -24,6 +24,11 @@ var _short: Dictionary[String, bool] = {}
 ## The dish being handed over: its friends to pick from show under it. "" for none.
 var _giving: String = ""
 
+## The rest of the panel around the list, with a note of NOTE_PX under it.
+const FRAME_PX: float = 300
+const NOTE_PX: float = 48
+const VIEW_PX: float = 240
+
 const LESSONS: Dictionary = {"stir": "Keep the spoon in the band.", "season": "Move left or right to pick.",
 	"flip": "Three flips, three spots.", "simmer": "Keep the pot from boiling over.",
 	"special": "Stir, flip, then add three toppings."}
@@ -52,6 +57,11 @@ var _prompt: String
 var _pose: String
 var _quick: float = 0
 var _bowl: Control
+var _foot: HBoxContainer
+## The picture of the cook at the stove (CookingStation.follow).
+var _view: Control
+## The day the list was built for. A guest's clock never emits day_started.
+var _day: int
 var _words: String
 var _finish_time: float = -1
 var _failed: bool
@@ -73,6 +83,7 @@ func _ready() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
+	_scroll.mouse_force_pass_scroll_events = false
 	_shell.body.add_child(_scroll)
 	var rows: VBoxContainer = FieldPanel.stack(FieldPanel.ring_room(_scroll), 0)
 	_body = FieldPanel.stack(rows, 8)
@@ -87,25 +98,26 @@ func _ready() -> void:
 	_track.draw.connect(_draw_game)
 	_game.add_child(_track)
 	_note = ScopeTheme.label("", ScopeTheme.AMBER, 18)
-	_note.max_lines_visible = 2
-	_note.custom_minimum_size.y = 48
-	var foot := HBoxContainer.new()
-	_shell.body.add_child(foot)
+	_note.custom_minimum_size.y = NOTE_PX
+	_foot = HBoxContainer.new()
+	_shell.body.add_child(_foot)
 	_note.size_flags_horizontal = SIZE_EXPAND_FILL
-	foot.add_child(_note)
+	_foot.add_child(_note)
 	_bowl = Control.new()
 	_bowl.custom_minimum_size.x = 68
 	_bowl.draw.connect(_draw_bowl)
-	foot.add_child(_bowl)
+	_foot.add_child(_bowl)
 	_close_button = _shell.close
 	_close_button.pressed.connect(hide)
 	GameState.cooking_changed.connect(_refresh)
 	GameState.farm_loaded.connect(hide)
-	GameClock.day_started.connect(func(_day: int) -> void: _refresh())
 	CoopSession.lost.connect(hide)
 	hide()
 	hidden.connect(_closed)
 	resized.connect(_fit)
+	# The words wrap, so the list and the stove give them the room they need.
+	_note.minimum_size_changed.connect(_fit_rows, CONNECT_DEFERRED)
+	_hint.minimum_size_changed.connect(_fit_rows, CONNECT_DEFERRED)
 
 
 func _fit() -> void:
@@ -115,7 +127,23 @@ func _fit() -> void:
 	var edge: float = FieldPhoneHUD.left_anchor(size)
 	(_shell.panel.get_parent() as Control).anchor_right = edge
 	_shell.panel.custom_minimum_size.x = minf(DomeShell.WIDE, floorf(size.x * edge) - 16)
-	_scroll.custom_minimum_size.y = clampf(size.y - 268, 125, 520)
+	_fit_rows()
+
+
+## A game needs no note, so it has that room too. The stove gets what the words and the track leave.
+func _fit_rows() -> void:
+	var words: float = -_shell.body.get_theme_constant(&"separation") if _game.visible else _note.get_combined_minimum_size().y
+	var room: float = clampf(size.y - FRAME_PX + NOTE_PX - words, 125, 520)
+	_scroll.custom_minimum_size.y = room
+	if _view != null and _game.visible:
+		var taken: float = _hint.get_combined_minimum_size().y + _track.custom_minimum_size.y \
+			+ 2 * _game.get_theme_constant(&"separation") + 2 * (ScopeTheme.FOCUS_BORDER + 5)
+		_view.custom_minimum_size.y = clampf(floorf(room - taken), 0, VIEW_PX)
+
+
+func show_stove(view: Control) -> void:
+	_view = view
+	_game.add_child(view)
 
 
 func open() -> void:
@@ -143,7 +171,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or PlaytestNotes.is_typing():
 		return
 	if event.is_action_pressed(&"ui_cancel"):
-		if _giving != "":
+		if _finish_time >= 0:
+			_return_to_list(_words)  # The dish is served. Back only skips the lid.
+		elif _giving != "":
 			# Slice 452: the friend list is the innermost thing open, so back closes only it.
 			var was: String = _giving
 			_giving = ""
@@ -172,6 +202,7 @@ func _show_tab(index: int) -> void:
 func _refresh() -> void:
 	if not visible or _body == null or _game.visible:
 		return
+	_day = GameClock.get_day_index()
 	# The rows are built again, so a pad gets back the button it was on (PadPlace).
 	var place: Dictionary = PadPlace.note(_body)
 	for child: Node in _body.get_children():
@@ -192,6 +223,15 @@ func _refresh() -> void:
 	ring.draw_center = false
 	for button: Node in find_children("*", "Button", true, false):
 		(button as Button).add_theme_stylebox_override(&"focus", ring)
+
+
+## A new day has other special orders. The page stays where it was.
+func _new_day() -> void:
+	var at: int = _scroll.scroll_vertical
+	_scroll.follow_focus = false
+	_refresh()
+	_scroll.follow_focus = true
+	_restore_scroll(at, _serial)
 
 
 func _text(text: String, color: Color = ScopeTheme.INK, size: int = 18) -> Label:
@@ -401,7 +441,9 @@ func _request(action: StringName, args: Array) -> void:
 		_place = PadPlace.note(_body)
 		_scroll_at = _scroll.scroll_vertical
 		_body.hide()
+		_foot.hide()
 		_game.show()
+		_fit_rows()
 		_track.grab_focus()
 		_scroll.scroll_vertical = 0
 	_note.text = ""
@@ -492,7 +534,9 @@ func _abort() -> void:
 	_busy = false
 	_place = {}
 	_game.hide()
+	_foot.show()
 	_body.show()
+	_fit_rows()
 	if _waiting:
 		FarmCommands.cancel_wait()
 	_waiting = false
@@ -526,10 +570,12 @@ func _input(event: InputEvent) -> void:
 		var axis: int = event.axis
 		if absf(event.axis_value) < DialUI.STICK_REST:
 			_pushed.erase(axis)
-		if _pushed.has(axis) or absf(event.axis_value) < DialUI.STICK_PUSH:
+		var idle: bool = _pushed.has(axis) or absf(event.axis_value) < DialUI.STICK_PUSH
+		if not idle:
+			_pushed[axis] = true
+		elif _game.visible:
 			accept_event()
 			return
-		_pushed[axis] = true
 	if not _game.visible or Pads.is_key_down(KEY_ALT):
 		return
 	if event is InputEventMouseButton:
@@ -539,9 +585,11 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.pressed:
 			_track.grab_focus()
-			_choice = clampi(floori(3 * (event.position.x - _track.global_position.x) / _track.size.x), 0, 2)
+			_choice = clampi(floori(3 * (event.position.x - _track.global_position.x) / maxf(1, _track.size.x)), 0, 2)
+			_track.queue_redraw()
 	elif _track.has_focus() and _bar != null and _bar.style == "season" and (event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right")):
 		_choice = posmod(_choice + (1 if event.is_action_pressed(&"ui_right") else -1), 3)
+		_track.queue_redraw()
 		accept_event()
 		return
 	elif not (_track.has_focus() or _held) or not (event.is_action(&"interact") or event.is_action(&"ui_accept")):
@@ -566,6 +614,8 @@ func _process(delta: float) -> void:
 		_bowl.queue_redraw()
 		if _quick <= 0:
 			stove.emit("")
+	if not _game.visible and _day != GameClock.get_day_index():
+		_new_day()
 	if _in_dome and GameState.place_of(GameState.local_player_id) != ZonePresence.DOME:
 		hide()
 	elif _bar != null:

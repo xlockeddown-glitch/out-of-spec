@@ -142,7 +142,7 @@ func _grow_and_cook(who: String) -> String:
 	said = str(FarmCommands.execute(who, &"hydro_harvest", [0]))
 	if said != "" or farm.walk_collectibles != { "vent_pepper": 3 }:
 		problems.append("The tray should give three peppers: %s %s." % [said, farm.walk_collectibles])
-	var dish: Dictionary = farm.cook_dish("vent_curry", who)
+	var dish: Dictionary = preload("res://tests/helpers/cook.gd").cook(farm, "vent_curry", who)
 	if not bool(dish.get("ok", false)) or farm.walk_collectibles != { "vent_pepper": 2 }:
 		problems.append("A grown pepper should cook: %s." % dish)
 	GameClock.elapsed_days = elapsed

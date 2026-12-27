@@ -38,7 +38,7 @@ static func choose(r: Dictionary, level: int, memory: Dictionary) -> String:
 		match tag:
 			"soup", "stew": lean.append_array(["stir", "simmer"])
 			"fish", "toast": lean.append("flip")
-			"salad", "greens", "sauce", "pickle": lean.append("season")
+			"salad", "greens", "sauce", "pickled": lean.append("season")
 	return MiningBar.pick_style(styles(level), lean, memory)
 
 
@@ -90,7 +90,7 @@ func _move(dt: float, held: bool) -> void:
 
 
 func band() -> float:
-	return width * 2.35 if style == "season" else width
+	return width * 1.5 if style == "season" else width
 
 
 ## A tap spends this beat. Holding only moves the spoon. Integrate in short steps at low frame rates.

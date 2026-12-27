@@ -168,7 +168,7 @@ func _train(gs: GameStateScript, source: String, id: String) -> String:
 			for crop: String in recipe["ingredients"]:
 				for i: int in int(recipe["ingredients"][crop]):
 					gs.harvest_bin.append({"crop_id": crop, "in_spec": true})
-			var result: Dictionary = gs.cook_dish(id, ME)
+			var result: Dictionary = preload("res://tests/helpers/cook.gd").cook(gs, id, ME)
 			if not result.get("ok", false):
 				return str(result)
 			return gs.display_dish_at(id, "decor_dish_stand", Vector3i.ZERO, 0, ME)

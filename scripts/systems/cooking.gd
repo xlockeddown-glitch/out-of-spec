@@ -385,10 +385,13 @@ static func _at_stove(farm: Node, pid: String) -> bool:
 		and farm.place_of(pid) == ZonePresence.DOME and not farm._in_transit.has(pid)
 
 
+## The number of the last turn at a stove. A new turn never gets an old number.
+static var _ticket: int = 0
+
+
 static func start(farm: Node, pid: String, id: String, mode: int) -> Dictionary:
 	if not _at_stove(farm, pid):
 		return {"ok": false, "text": "Use the kitchen in the dome."}
-	farm._cooking.erase(pid)
 	if mode not in MinigameSettings.Mode.values() or status(farm, pid, id) != "known":
 		return {"ok": false, "text": "That recipe is not ready yet."}
 	var r: Dictionary = recipe(id)
@@ -397,9 +400,9 @@ static func start(farm: Node, pid: String, id: String, mode: int) -> Dictionary:
 	var day: int = GameClock.get_day_index()
 	var style: String = "special" if CookingBar.special(farm.world_seed, day, id) else CookingBar.choose(
 		r, level(farm, pid), farm._chefs.get_or_add(pid, {}))
-	var ticket: int = Time.get_ticks_usec()
-	farm._cooking[pid] = {"id": id, "day": day, "mode": mode, "style": style, "started": Time.get_ticks_msec(), "ticket": ticket}
-	return {"ok": true, "style": style, "ticket": ticket}
+	_ticket += 1
+	farm._cooking[pid] = {"id": id, "day": day, "mode": mode, "style": style, "started": Time.get_ticks_msec(), "ticket": _ticket}
+	return {"ok": true, "style": style, "ticket": _ticket}
 
 
 static func finish(farm: Node, pid: String, ticket: int, quality: int) -> Dictionary:
@@ -421,8 +424,17 @@ static func finish(farm: Node, pid: String, ticket: int, quality: int) -> Dictio
 	return _serve(farm, pid, play.id, quality, special)
 
 
-## Cooks `recipe_id` for `pid`: takes the ingredients, adds a dish and pays XP. Returns { "ok": bool, "text": String, ... }.
+## Cooks a mastered `recipe_id` for `pid` in one press: takes the ingredients, adds a dish and pays XP.
+## Every other dish goes through start and finish, also with the cooking games off.
+## Returns { "ok": bool, "text": String, ... }.
 static func cook(farm: Node, pid: String, recipe_id: String) -> Dictionary:
+	if not _at_stove(farm, pid):
+		return {"ok": false, "text": "Use the kitchen in the dome."}
+	if status(farm, pid, recipe_id) == "known":
+		if CookingBar.special(farm.world_seed, GameClock.get_day_index(), recipe_id):
+			return {"ok": false, "text": "That is today's special order. Cook it by hand."}
+		if not mastered(farm, pid, recipe_id):
+			return {"ok": false, "text": "You have not mastered that dish yet. Cook it by hand."}
 	var play: Dictionary = farm._cooking.get(pid, {})
 	if not play.is_empty():
 		if Time.get_ticks_msec() - play.started <= 10000:
@@ -473,6 +485,8 @@ static func _serve(farm: Node, pid: String, recipe_id: String, quality: int, spe
 			answer.text += " Two helpings!"
 		elif special and quality < 700:
 			answer.text += " One helping, still delicious."
+		elif special:
+			answer.text += " You already had today's extra helping."
 		if quality >= 850:
 			answer.text += " Great work! 10 % more XP."
 		if first:
