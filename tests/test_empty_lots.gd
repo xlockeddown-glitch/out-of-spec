@@ -1,0 +1,257 @@
+extends RefCounted
+
+const Lots := preload("res://scripts/world/empty_lots.gd")
+const SEEDS: Array[int] = [0, 1, 7, 42, 99, 357, 765, 1234, 424242]
+
+func test_clear_ground() -> String:
+	var lanes := BigScatter.lane_cells().duplicate()
+	lanes.merge(BigScatter.branch_cells())
+	for world_seed: int in SEEDS:
+		for cell: Vector2i in Lots.cells():
+			var why := Structures.bare_ground_problem(cell, world_seed)
+			if why != Lots.KEEP or lanes.has(cell):
+				return "Seed %d at %s has a lane or obstruction %s" % [world_seed, cell, why]
+			if Structures.problem(cell, "fence", 0, {}, {}, [], {}, world_seed, [], 99) != Lots.KEEP:
+				return "Fence allowed at %s" % cell
+			if GameState.dig_problem(cell) != Lots.KEEP or StonePieces.problem(cell, StonePieces.PAD, {}, [], {}, world_seed) != Lots.KEEP:
+				return "Digging or paving allowed at %s" % cell
+	for box: Rect2 in Lots.footprints().values():
+		var low := INF
+		var high := -INF
+		for x: int in 33:
+			for z: int in 33:
+				var at := box.position + Vector2(x, z) * 0.25
+				if DrawnPaths.on_drawn_path(at, 0.25): return "Footpath at %s" % at
+				var height := Terrain.height(at, {}, true)
+				low = minf(low, height)
+				high = maxf(high, height)
+		if high - low > 0.4: return "Ground too uneven at %s" % box
+		for key: String in NpcRounds.ids():
+			var points := NpcRounds.route_points(key)
+			for i: int in points.size():
+				var to: Dictionary = points[(i + 1) % points.size()]
+				if points[i].zone == NpcRounds.FARM and to.zone == NpcRounds.FARM:
+					for k: int in 1001:
+						if box.grow(0.5).has_point(points[i].at.lerp(to.at, k / 1000.0)):
+							return key + " walks through a lot."
+	return ""
+
+const Hill := preload("res://tests/test_hill_breathes.gd")
+const Net := preload("res://tests/test_claim_coop.gd")
+const HOST := GameState.HOST_PLAYER_ID
+
+func _offer(farm: Node) -> void:
+	Hill.Offers._before_peas(farm)
+	farm.side_quests()
+
+func _save(farm: Node, stage: String) -> String:
+	var copy: Node = Hill.Offers.new()._farm()
+	var why: String = copy.farm_from_dict(Hill.Offers.new()._saved(farm))
+	if copy.side_state != farm.side_state: why += " Lost progress at " + stage
+	copy.free()
+	return why
+
+func test_letters_choice_and_footing() -> String:
+	for id: String in Lots.ROWS:
+		var why: String = Hill.First.new()._with_farm(_play.bind(id))
+		if why != "": return why
+	return ""
+
+func _play(farm: Node, walkers: Node, id: String) -> String:
+	var rule := SideCase.rules(id) as SideCase.LotQuest
+	var names := rule.picks("")
+	Hill._stand(walkers, HOST, Lots.mailbox(id))
+	if farm.side_choose(id, names[0]).ok: return "Ungated letters."
+	_offer(farm)
+	if rule.card(farm.side_state[id], false).choices.keys() != ["later", names[0], names[1]]:
+		return "Wrong letters."
+	for task: Array in [["choose", names[0], "picked"], ["step", "talk", "picked"], ["step", "play", "pegs"]]:
+		var reply := SideCase.act(farm, HOST, id, task[0], task[1])
+		if not reply.ok or farm.side_state[id].stage != task[2]: return str([task, reply])
+		var issue := _save(farm, task[2])
+		if issue != "": return issue
+	if farm.side_step(id, "serve").ok or farm.side_choose(id, names[0]).ok or farm.side_state[id].pick != names[1]:
+		return "Changed the pick after starting work."
+	var marks := rule.readings(farm)
+	var bad := float(marks.find(marks.back()) + 1)
+	var before: float = GameClock.elapsed_days
+	for press: int in 2:
+		if farm.side_answer(id, bad).line != rule.HINT: return "Missing hint."
+	if not is_equal_approx(GameClock.elapsed_days - before, 60.0 / 1440): return "Charged twice."
+	if rule.HINT not in rule.card(farm.side_state[id], false).lines: return "Lost hint."
+	var why := _save(farm, "hint")
+	if why != "": return why
+	for n: int in 3:
+		if marks[n] != marks.back() and not farm.side_answer(id, float(n + 1)).ok: return "Right peg refused."
+	why = _save(farm, "level")
+	if why != "": return why
+	if farm.side_step(id, "talk").ok: return "Picked up the parcel at home."
+	Hill._stand(walkers, HOST, Lots.ROWS[id].errand)
+	if not farm.side_step(id, "talk").ok: return "Parcel refused."
+	why = _save(farm, "carrying")
+	if why != "": return why
+	Hill._stand(walkers, HOST, Lots.mailbox(id))
+	if not farm.side_step(id, "serve").ok: return "Delivery refused."
+	var row: Dictionary = farm.side_state[id]
+	if row.stage != "waiting" or Lots.due(row): return "LotHouse due without sleep."
+	GameClock.elapsed_days -= 2
+	if Lots.due(row): return "Clock turned back."
+	GameClock.elapsed_days += 5
+	if not Lots.due(row): return "Missed a morning."
+	return _save(farm, "waiting")
+
+func test_one_wrong_peg() -> String:
+	var farm: Node = Hill.Offers.new()._farm()
+	for world_seed: int in 120:
+		farm.world_seed = world_seed
+		var seen: Array[int] = []
+		for id: String in Lots.ROWS:
+			var rule := SideCase.rules(id) as SideCase.LotQuest
+			var marks := rule.readings(farm)
+			for i: int in 3:
+				if rule.judge(farm, {}, float(i + 1)).right: seen.append(i)
+			if marks.count(marks.back()) != 3:
+				farm.free()
+				return "Ambiguous readings."
+		if seen.size() != 2 or seen.front() == seen.back():
+			farm.free()
+			return "Wrong peg count or repeated peg."
+	farm.free()
+	return ""
+
+func test_guest_race_and_join() -> String:
+	var net := Net.new()
+	return net._play(func(farm: Node, guest: Node) -> String:
+		var other: Node = net._join()
+		if not other: return "Missing second guest."
+		CoopSession.players.assign(net._host_end.players)
+		_offer(farm)
+		for end: Node in [guest, other]:
+			net._walk(end.commands.state.local_player_id, Lots.mailbox("west_lot"))
+		for link: Dictionary in net._host_end._links.values():
+			link.tokens = float(CoopSession.BURST)
+		var a: Array = net._request(guest, &"side_choose", ["west_lot", "juna"])
+		var b: Array = net._request(other, &"side_choose", ["west_lot", "oswin"])
+		if not net._both(func() -> bool: return a and b): return "No reply."
+		if a[0].ok == b[0].ok or (b[0] if a[0].ok else a[0]).line != SideCase.LotQuest.CHANGED:
+			return "Both choices stood or the loser heard nothing."
+		var row: Dictionary = farm.side_state.west_lot
+		if row.pick != ("juna" if a[0].ok else "oswin"): return "Wrong choice won."
+		row.stage = "home"
+		farm.side_quests()
+		var late: Node = net._join()
+		if not late or late.commands.state.side_state != farm.side_state: return "Missed the house."
+		return "")
+
+func test_all_four_houses() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var lots := Lots.new()
+	root.add_child(lots)
+	var why := ""
+	for id: String in Lots.ROWS:
+		for pick: String in Lots.ROWS[id].people:
+			lots._build(id, pick)
+			var home := lots.get_node(id + "/Home") as Lots.LotHouse
+			var person: Dictionary = Lots.ROWS[id].people[pick]
+			if home.owner_figure.npc_id != pick or home.owner_figure.get_node("NameTag").words != person.name \
+					or not home.has_node(person.porch) or not home.has_node(person.house.to_pascal_case()) \
+					or home.find_children("*", "StaticBody3D", true, false).size() != 2:
+				why = "Wrong owner, porch or solids for " + pick
+			home.free()
+	lots.free()
+	return why
+
+func test_old_book_and_bad_rows() -> String:
+	if SideCase.filled({}).west_lot != SideCase.EMPTY: return "Old book lost its blank row."
+	for bad: Dictionary in [{"stage": "home"}, {"stage": "pegs", "pick": "ida", "wait_until": 1.0},
+			{"stage": "waiting", "pick": "juna", "wait_until": 1.5}, {"stage": "pegs", "pick": "juna", "found": 14}]:
+		if SideCase.problem({"west_lot": bad}, 0.0) == "": return "Accepted " + str(bad)
+	return ""
+
+func test_mail_by_tractor_and_house_after_sleep() -> String:
+	var old := GameSettings.text_size()
+	GameSettings.set_text_size(1.25)
+	var why: String = await Hill.Ground.new()._on_the_farm(_screen, _offer.bind(GameState))
+	GameSettings.set_text_size(old)
+	return why
+
+func _screen(world: RefCounted, farm: Node) -> String:
+	var lots: Lots = farm._lots
+	var id := "west_lot"
+	var site: Node3D = lots.get_node(id)
+	var box := Lots.mailbox(id)
+	var center: Vector2 = Lots.ROWS[id].center
+	var cell := Terrain.cell_at(center)
+	var where := Vector3i(cell.x, 0, cell.y)
+	var keys := preload("res://tests/test_side_card_ui.gd").new()
+	keys.root = world._tree().root
+	await world._stand(box)
+	if farm.verb_target().get("lot") != id: return "No mailbox on foot."
+	await world._park(farm, box + Vector2.DOWN * 2)
+	var target: Dictionary = farm.verb_target()
+	if target.get("lot") != id or not target.has_all(["at", "verb", "action"]):
+		return "No prompt beside the tractor " + str(target)
+	keys._press(KEY_E)
+	await world._frames(4)
+	var card := Hill._card(lots)
+	if not card: return "E didn't open the card."
+	var safe := card._actions.get_child(0) as Button
+	if safe.text != "Decide later" or not safe.has_focus() or card._actions.get_child_count() != 3:
+		return "Unsafe first focus."
+	var ring := safe.get_theme_stylebox("focus") as StyleBoxFlat
+	if not ring or ring.shadow_size or ring.bg_color.a: return "Focus can tint the letters."
+	if not keys.root.get_visible_rect().encloses(card._shell.panel.get_global_rect()):
+		return "Card clipped at large type."
+	card._busy = true
+	keys._press(KEY_ESCAPE)
+	await world._frames()
+	if is_instance_valid(card): return "A pending answer trapped the player."
+	var row: Dictionary = GameState.side_state[id]
+	row.merge({"stage": "waiting", "pick": "juna", "wait_until": float(GameClock.get_day_index())}, true)
+	await world._park(farm, center)
+	await world._stand(box + Vector2.DOWN * 4)
+	GameState.side_changed.emit()
+	if site.has_node("Home") or not lots.pending.is_empty(): return "Built before sleep."
+	GameClock.elapsed_days += 1
+	GameState.structures[cell] = {"kind": "fence", "rot": 0}
+	lots.refresh()
+	if site.has_node("Home") or not GameState.structures.has(cell) or lots.pending.has(id) \
+			or "Pick it up" not in lots._describe(row, id, false).notice: return "Moved an old fence."
+	if GameState.remove_structure(where) != "": return "Cannot clear a fence."
+	GameState.dug[cell] = 1
+	lots.refresh()
+	if not GameState.dug.has(cell) or lots.pending.has(id) or "Fill" not in lots._describe(row, id, false).notice:
+		return "Dug ground was cleared or ignored."
+	if GameState.fill(where) != "": return "Cannot fill a hole."
+	lots.retry = 0
+	await world._tree().physics_frame
+	await world._frames()
+	if site.has_node("Home") or Lots.parked(GameState, id) == "": return "Built over a rover."
+	# Keep someone inside while the rover leaves. Parking waits several frames.
+	await world._stand(center + Vector2.LEFT * 3)
+	await world._park(farm, box + Vector2.DOWN * 6)
+	lots.retry = 0
+	await world._tree().physics_frame
+	await world._frames()
+	if site.has_node("Home"): return "Built over a walker."
+	await world._stand(box + Vector2.DOWN * 3)
+	lots.retry = 0
+	for i: int in 8: await world._tree().physics_frame
+	if row.stage != "home" or not site.has_node("Home/juna") or site.has_node("Home/oswin"):
+		return "Wrong neighbor after clearing " + str(row)
+	if not QuestEngine.is_done(GameState, id) or GameState.quest_points.get(HOST, {}).get(id) != 1:
+		return "No quest point."
+	var home := site.get_node("Home") as Lots.LotHouse
+	var at: Vector3 = home.owner_figure.global_position
+	await world._stand(Vector2(at.x, at.z) + Vector2.ONE * 0.6)
+	var said: Array[String] = []
+	for day: int in 3:
+		var talk: Dictionary = farm.verb_target()
+		if talk.get("verb") != "Talk to Juna Tack" or talk.said in said: return "No daily greeting."
+		said.append(talk.said)
+		GameClock.elapsed_days += 1
+	var camera: Camera3D = farm._world_camera
+	var screen := camera.unproject_position(at + Vector3.UP)
+	var ray := PhysicsRayQueryParameters3D.create(camera.project_ray_origin(screen), at + Vector3.UP, 1)
+	if not lots.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return "Hidden behind the house."
+	return _save(GameState, "home")

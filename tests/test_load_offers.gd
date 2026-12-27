@@ -328,6 +328,8 @@ static func _before_dipstick(farm: Node) -> void:
 
 func _cases() -> Array:
 	return [
+		["west_lot", _before_peas, "vote_stage", "settled"],
+		["south_lot", _before_peas, "vote_stage", "settled"],
 		["geralds_thirty", _before_peas, "vote_stage", "settled"],
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],

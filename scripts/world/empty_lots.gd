@@ -70,13 +70,24 @@ static func covers(at: Vector2, extra: float) -> bool:
 	return false
 
 static func obstruction(farm: Node, id: String) -> String:
+	# Only nearby origins can reach the lot, even with a shed turned sideways.
+	var reach := 1
+	for kind: String in Structures.kinds() + Showpieces.ids():
+		var size := Structures.footprint_size(kind, 0)
+		reach = maxi(reach, maxi(size.x, size.y))
 	var box := ground(id)
-	for cell: Vector2i in cells():
-		if not box.has_point(Vector2(cell) * Terrain.CELL_M): continue
-		if farm.stone_pieces.has(cell) or Structures.covers_cell(cell, farm.structures):
-			return "Something is built here. Pick it up and the house can go in."
-		if farm.dug.get(cell, 0) > 0:
-			return "Fill the holes inside the string so the house can go in."
+	var first := Terrain.cell_at(box.position) - Vector2i.ONE * (reach - 1)
+	var end := Terrain.cell_at(box.end)
+	var lot := Rect2i(Terrain.cell_at(box.position), end - Terrain.cell_at(box.position))
+	for x: int in range(first.x, end.x):
+		for z: int in range(first.y, end.y):
+			var cell := Vector2i(x, z)
+			var built: Dictionary = farm.structures.get(cell, {})
+			if not built.is_empty() and lot.intersects(Rect2i(cell, Structures.footprint_size(built.kind, built.get("rot", 0)))):
+				return "Something is built here. Pick it up and the house can go in."
+			if not lot.has_point(cell): continue
+			if farm.stone_pieces.has(cell): return "Take up the stone inside the string."
+			if farm.dug.get(cell, 0) > 0: return "Fill the holes inside the string so the house can go in."
 	return ""
 
 static func parked(farm: Node, id: String) -> String:
@@ -203,9 +214,12 @@ func _build(id: String, pick: String) -> void:
 
 func target() -> Dictionary:
 	var who: String = GameState.local_player_id
+	var foot := ClaimCase.foot_of(GameState, who)
 	for id: String in ROWS:
 		if not GameState.quest_state.has(id): continue
 		var row: Dictionary = GameState.side_state[id]
+		if not ground(id).grow(HillQuests.TALK_M).has_point(foot) and foot.distance_to(ROWS[id].errand) > HillQuests.OFFER_M:
+			continue
 		var rule := SideCase.rules(id) as SideCase.LotQuest
 		var at := mailbox(id)
 		var away: bool = row.stage == "level" and rule.near(GameState, who, ROWS[id].errand, HillQuests.OFFER_M)

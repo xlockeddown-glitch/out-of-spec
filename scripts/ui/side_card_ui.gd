@@ -74,6 +74,9 @@ class Pictures extends Control:
 var _pictures: Pictures
 
 func _loaded() -> void:
+	if Structures.Lots.ROWS.has(quest) and not FarmCommands.guest:
+		queue_free()
+		return
 	if not FarmCommands.guest:
 		_shell.note.text = ""
 		if is_instance_valid(_number):
@@ -250,6 +253,12 @@ func _refresh() -> void:
 				_stops.back().grab_focus()
 			else:
 				_button(_actions, choices[arg], _send.bind(action, arg))
+	if Structures.Lots.ROWS.has(quest):
+		# A transparent center still lets a shadow tint the words underneath.
+		var ring := ScopeTheme.focus_box()
+		ring.shadow_size = 0
+		for stop: Control in _stops:
+			stop.add_theme_stylebox_override("focus", ring)
 
 func _answer() -> void:
 	var text: String = _number.text.strip_edges()
@@ -264,6 +273,7 @@ func _send(action: StringName, arg: Variant) -> void:
 			_again.grab_focus()
 		return
 	_busy = true
+	var before := _shown
 	var answer: Variant = await FarmCommands.request(action, [quest, arg])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
@@ -274,8 +284,17 @@ func _send(action: StringName, arg: Variant) -> void:
 	if _again != null:
 		for line: String in _said:
 			said = said.replace(line, "") if line != "" else said
-	if said.strip_edges() != "" or not Structures.Lots.ROWS.has(quest):
+	var lot := Structures.Lots.ROWS.has(quest)
+	var lost := lot and action == &"side_answer" and said == FarmCommands.MAYBE_DONE_TEXT
+	if lost and before == _shown:
+		# Wait for the host's book. Reopening is also safe since a paid peg stays marked.
+		for choice: Button in _actions.get_children():
+			choice.disabled = true
+			_stops.erase(choice)
+	if said.strip_edges() != "" or not lot:
 		_shell.note.text = said.strip_edges()
+	if lot and not lost and before == _shown and answer is Dictionary and not answer.get("ok", false):
+		return
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	(_again if _again != null and _again.visible else _close).grab_focus()
 
