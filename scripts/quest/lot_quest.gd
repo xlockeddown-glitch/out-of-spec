@@ -181,5 +181,5 @@ func card(row: Dictionary, away: bool) -> Dictionary:
 		"waiting":
 			lines.append("Sleep and the builders will come." if GameClock.get_day_index() <= row.wait_until else "Step outside the string for the builders.")
 		"home":
-			lines.append("Your neighbor is here.")
+			lines.append("The builders are here." if id == "far_south_lot" else "Your neighbor is here.")
 	return page

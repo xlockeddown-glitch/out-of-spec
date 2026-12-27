@@ -53,9 +53,21 @@ const ROWS := {
 	"far_south_lot": {"center": Vector2(-24, 80), "mail": Vector2(2, 3.6),
 		"place": "south_parcel", "errand": Vector2(-6, 13), "job": "Match the lamp",
 		"people": {
-			"nook": {"name": "Reading nook", "letter": "Pim here. Can we have a reading nook? I drew a map of the bench. Both ends are good.",
+			"nook": {"name": "Reading nook", "verb": "Sit and read",
+				"lines": ["A Field Guide to Bread Rocks. Tap the crust. If your spoon bends, it's a rock.",
+					"Dear torque wrench, I knew it the moment we clicked.",
+					"Rules for Solo Tag. You're it. No tag backs. Good luck.",
+					"Lost. One bookmark. Last seen on this very page.",
+					"How to Draw a Pea. Draw a circle. Now put it back in the pod.",
+					"My Walk to the Moon, page one. I looked down. The end."],
+				"letter": "Pim here. Can we have a reading nook? I drew a map of the bench. Both ends are good.",
 				"ask": "Get Pim's book by the soil probe. It's open to the map.", "take": "Take the book"},
-			"tea": {"name": "Tea stand", "letter": "Doc, it's Bram. How about a tea stand? I've got a spare kettle. Well, three.",
+			"tea": {"name": "Tea stand", "verb": "Pour a cup",
+				"lines": ["Tuesday. Tastes later than it is.", "Pocket Mint. Comes with a little lint.",
+					"Echo Tea. The second sip tastes like the first sip asking a question.",
+					"Loose Leaf. One got away.", "Socks. Warms you from the toes up.",
+					"Shy Peach. Turn your back and the flavor comes out."],
+				"letter": "Doc, it's Bram. How about a tea stand? I've got a spare kettle. Well, three.",
 				"ask": "Fetch Bram's kettle by the soil probe. He tested the whistle twice.", "take": "Take the kettle"},
 		}},
 }
@@ -108,10 +120,11 @@ static func obstruction(farm: Node, id: String) -> String:
 			var cell := Vector2i(x, z)
 			var built: Dictionary = farm.structures.get(cell, {})
 			if not built.is_empty() and lot.intersects(Rect2i(cell, Structures.footprint_size(built.kind, built.get("rot", 0)))):
-				return "Something is built here. Pick it up and the house can go in."
+				return "Pick up what's built inside the string." if id == "far_south_lot" else "Something is built here. Pick it up and the house can go in."
 			if not lot.has_point(cell): continue
 			if farm.stone_pieces.has(cell): return "Take up the stone inside the string."
-			if farm.dug.get(cell, 0) > 0: return "Fill the holes inside the string so the house can go in."
+			if farm.dug.get(cell, 0) > 0:
+				return "Fill the holes inside the string." if id == "far_south_lot" else "Fill the holes inside the string so the house can go in."
 	return ""
 
 ## Half the rover's body, kept clear around the house shapes.
@@ -124,8 +137,13 @@ const NEIGHBOR := Vector2(1, 1.2)
 const DOME_M := 3.2
 
 ## Where a standing house, its porch and its owner take up room.
-static func house_shapes(id: String) -> Array[Rect2]:
+static func house_shapes(id: String, pick: String = "") -> Array[Rect2]:
 	var c: Vector2 = ROWS[id].center
+	if id == "far_south_lot":
+		var shapes: Array[Rect2] = []
+		for box: AABB in SharedPlace.boxes(pick):
+			shapes.append(Rect2(c + Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)))
+		return shapes
 	if id == "east_lot":
 		return [Rect2(c + DOME, Vector2.ZERO).grow(DOME_M / 2),
 			Rect2(c + PORCH, Vector2.ZERO).grow(0.95), Rect2(c + NEIGHBOR, Vector2.ZERO).grow(0.4)]
@@ -218,9 +236,9 @@ func _walker_in(box: Rect2) -> bool:
 ## What keeps a finished house from standing now. Only this screen's walker and a rover count.
 func crowded(id: String) -> String:
 	var walker: Node3D = own_walker.call() if own_walker.is_valid() else null
-	for shape: Rect2 in house_shapes(id):
+	for shape: Rect2 in house_shapes(id, GameState.side_state[id].pick):
 		if is_instance_valid(walker) and shape.grow(Walker.FREE_M).has_point(Vector2(walker.global_position.x, walker.global_position.z)):
-			return "Step clear of the new house."
+			return "Step clear of the builders." if id == "far_south_lot" else "Step clear of the new house."
 		var rover := parked(GameState, id, shape.grow(ROVER_M))
 		if rover != "": return rover
 	return ""
@@ -265,7 +283,7 @@ func _physics_process(delta: float) -> void:
 
 func _build(id: String, pick: String) -> void:
 	var site: Node3D = get_node(id)
-	var home := LotHouse.new()
+	var home: Node3D = SharedPlace.new() if id == "far_south_lot" else LotHouse.new()
 	home.name = "Home"
 	home.set_meta("owner_id", pick)
 	var center: Vector2 = ROWS[id].center
@@ -276,7 +294,11 @@ func _build(id: String, pick: String) -> void:
 	site.get_child(0).hide()
 	site.add_child(home)
 	var person: Dictionary = ROWS[id].people[pick]
-	home.furnish(person, pick)
+	if home is SharedPlace:
+		home.position = ClaimPatch.ground(center)
+		home.furnish(pick)
+	else:
+		(home as LotHouse).furnish(person, pick)
 
 func target() -> Dictionary:
 	var who: String = GameState.local_player_id
@@ -290,8 +312,14 @@ func target() -> Dictionary:
 		var at := mailbox(id)
 		var away: bool = row.stage == "level" and rule.near(GameState, who, ROWS[id].errand, HillQuests.OFFER_M)
 		var verb := "Read the letters" if row.stage == "" else "Check the mailbox"
-		var home := get_node_or_null(id + "/Home") as LotHouse
-		if home:
+		var home := get_node_or_null(id + "/Home")
+		if home is SharedPlace:
+			at = ROWS[id].center + Vector2(0, 1.8)
+			if rule.near(GameState, who, at, HillQuests.OFFER_M):
+				return {"at": ClaimPatch.ground(at) + Vector3.UP, "verb": ROWS[id].people[row.pick].verb,
+					"action": &"interact", "lot": id, "away": false}
+			continue
+		if home is LotHouse:
 			var spot: Vector3 = home.owner_figure.global_position
 			if rule.near(GameState, who, Vector2(spot.x, spot.z), HillQuests.TALK_M):
 				var person: Dictionary = ROWS[id].people[row.pick]
@@ -311,13 +339,25 @@ func target() -> Dictionary:
 	return {}
 
 func open(spot: Dictionary) -> void:
-	SideCardUI.open_for(self, spot.lot, _describe.bind(spot.lot, spot.away))
+	var home := get_node_or_null(spot.lot + "/Home") as SharedPlace
+	if not home:
+		SideCardUI.open_for(self, spot.lot, _describe.bind(spot.lot, spot.away))
+		return
+	if QuestsUI.other_panel_open(get_tree()): return
+	var card := SideCardUI.new()
+	card.quest = spot.lot
+	card.describe = _describe.bind(spot.lot, false)
+	add_child(card)
+	home.visit(card, own_walker.call() as Walker)
 
 func _describe(row: Dictionary, id: String, away: bool) -> Dictionary:
 	var rule := SideCase.rules(id) as SideCase.LotQuest
 	var page := rule.card(row, away)
 	if row.stage == "home" and pending.has(id):
 		page.notice = crowded(id)
+	elif row.stage == "home" and id == "far_south_lot":
+		var lines: Array = ROWS[id].people[row.pick].lines
+		page.lines = [lines[posmod(GameClock.get_day_index() - 1, lines.size())]]
 	return page
 
 # Each house owns its window material. The town keeps its original colors.
@@ -478,3 +518,113 @@ class LotHouse extends Node3D:
 			var age := fmod(elapsed * 0.5 + i / 3.0, 1)
 			puffs[i].position = Vector3(0.4 + age * 0.5, 2.55 + age, 0)
 			puffs[i].scale = Vector3.ONE * (1.0 - age)
+
+# Both the reload check and the physics bodies use these same boxes.
+class SharedPlace extends Node3D:
+	const SEATS := [Vector3(-1.6, 0, 0), Vector3(0, 0, 1.6), Vector3(1.6, 0, 0)]
+	var steam: Array[Node3D] = []
+	var kettle: Node3D
+	var cup: Node3D
+	var pour: Tween
+	var elapsed := 0.0
+
+	static func boxes(pick: String) -> Array[AABB]:
+		var out: Array[AABB] = []
+		if pick == "tea":
+			out.append(AABB(Vector3(-1, 0, -1), Vector3(2, 1, 2)))
+			for seat: Vector3 in SEATS:
+				out.append(AABB(seat - Vector3(0.3, 0, 0.3), Vector3(0.6, 0.6, 0.6)))
+		else:
+			out.append(AABB(Vector3(-1.8, 0, -1.2), Vector3(3.6, 2.5, 0.6)))
+			out.append(AABB(Vector3(-1, 0, 0), Vector3(2, 0.5, 0.6)))
+		return out
+
+	func furnish(pick: String) -> void:
+		for box: AABB in boxes(pick):
+			ClaimPatch.solid(self, box.size, box.get_center() * Vector3(1, 0, 1))
+		if pick == "nook":
+			RoundKit.node(self, "ReadingNook", "lot_nook", _nook)
+			set_process(false)
+			return
+		RoundKit.node(self, "TeaStand", "lot_tea", _stand)
+		kettle = RoundKit.node(self, "Kettle", "lot_kettle", _pot, Vector3(-0.4, 1, 0.5))
+		cup = RoundKit.node(self, "Cup", "lot_cup", func(kit: RoundKit) -> void:
+			kit.can(0.1, 0.14, 0.2, CREAM)
+			kit.can(0.12, 0.12, 0.01, WOOD, Vector3.UP * 0.2)
+			kit.ring(0.07, 0.02, HONEY, Vector3(0.14, 0.1, 0), Vector3(90, 0, 0)), Vector3(0.2, 1, 0.5))
+		cup.hide()
+		for i: int in 3:
+			steam.append(RoundKit.node(kettle, "Steam", "lot_steam", func(kit: RoundKit) -> void:
+				kit.box(Vector3.ONE * 0.14, CREAM)))
+		GameSettings.bus().reduced_effects_changed.connect(_reduce)
+		_reduce(GameSettings.reduced_effects())
+
+	func _nook(kit: RoundKit) -> void:
+		kit.box(Vector3(3.6, 2.5, 0.2), TEAL, Vector3(0, 1.25, -1.1))
+		for side: int in [-1, 1]:
+			kit.square_box(Vector3(0.2, 2.5, 0.6), WOOD, Vector3(side * 1.7, 1.25, -0.9))
+			kit.square_box(Vector3(0.3, 0.4, 0.5), WOOD, Vector3(side * 0.8, 0.2, 0.3))
+		kit.box(Vector3(2, 0.2, 0.6), HONEY, Vector3(0, 0.4, 0.3))
+		for i: int in 11:
+			kit.box(Vector3(0.4, 0.3, 3), RED if i % 2 else WOOD, Vector3(i * 0.4 - 2, 2.6, 0), Vector3(6, 0, 0))
+		for shelf: int in 3:
+			var y := shelf * 0.6 + 0.4
+			kit.square_box(Vector3(3.2, 0.1, 0.4), WOOD, Vector3(0, y, -0.8))
+			for i: int in 12:
+				var h := 0.3 + 0.1 * ((i + shelf) % 3)
+				kit.box(Vector3(0.18, h, 0.3), [RED, CREAM, HONEY, TEAL][(i + shelf) % 4], Vector3(i * 0.2 - 1.5, y + 0.05 + h / 2, -0.8))
+		kit.can(0.1, 0.1, 0.4, WOOD, Vector3(1.2, 1.05, -0.8))
+		kit.can(0.3, 0.2, 0.3, HONEY, Vector3(1.2, 1.3, -0.8))
+
+	func _stand(kit: RoundKit) -> void:
+		kit.can(0.9, 0.9, 0.9, TEAL)
+		kit.can(1, 1, 0.1, WOOD, Vector3.UP * 0.9)
+		kit.can(0.1, 0.1, 2, WOOD, Vector3.UP)
+		for seat: Vector3 in SEATS:
+			kit.can(0.2, 0.2, 0.5, WOOD, seat)
+			kit.can(0.3, 0.3, 0.1, RED, seat + Vector3.UP * 0.5)
+		for i: int in 6:
+			kit.can(2.1 - i * 0.3, 1.8 - i * 0.3, 0.16, CREAM if i % 2 else RED, Vector3.UP * (2.4 + i * 0.16))
+		kit.ball(Vector3.ONE * 0.4, HONEY, Vector3.UP * 3.4)
+
+	func _pot(kit: RoundKit) -> void:
+		kit.ball(Vector3(0.6, 0.5, 0.6), HONEY, Vector3.UP * 0.25)
+		kit.can(0.2, 0.2, 0.1, RED, Vector3.UP * 0.45)
+		kit.ring(0.25, 0.05, WOOD, Vector3.UP * 0.44, Vector3(90, 0, 0))
+		kit.rod(Vector3(0.2, 0.2, 0), Vector3(0.45, 0.45, 0), 0.09, HONEY)
+
+	func _reduce(still: bool) -> void:
+		if still and pour:
+			pour.kill()
+			kettle.rotation.z = 0
+		set_process(not still)
+		for puff: Node3D in steam: puff.visible = not still
+		_process(0)
+
+	func _process(delta: float) -> void:
+		if GameClock.paused and delta > 0: return
+		elapsed += delta
+		for i: int in steam.size():
+			var age := fmod(elapsed * 0.6 + i / 3.0, 1)
+			steam[i].position = Vector3(0.45 + age * 0.2, 0.5 + age * 0.8, 0)
+			steam[i].scale = Vector3.ONE * (1 - age)
+
+	func visit(card: SideCardUI, walker: Walker) -> void:
+		if kettle:
+			cup.show()
+			card.tree_exiting.connect(cup.hide)
+			if not GameSettings.reduced_effects():
+				if pour: pour.kill()
+				pour = create_tween()
+				pour.tween_property(kettle, "rotation:z", -0.58, 0.35)
+				pour.tween_property(kettle, "rotation:z", 0.0, 0.35)
+		elif walker:
+			# Only pose the model. The player's feet stay where they can stand up.
+			var model := walker.model
+			var before := model.transform
+			model.set_seated(true)
+			model.global_transform = Transform3D(Basis(Vector3.UP, PI), to_global(Vector3(0, 0.5, 0.3)))
+			card.tree_exiting.connect(func() -> void:
+				if is_instance_valid(model):
+					model.transform = before
+					model.set_seated(false))
