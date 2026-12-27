@@ -228,6 +228,7 @@ func _ready() -> void:
 	$UI.add_child(QuestsUI.new())
 	$UI.add_child(CoopUI.new())
 	var actions := ActionsMenuUI.PANEL_ACTIONS.duplicate()
+	actions.append(&"ping_wave")
 	actions.append(&"open_pets")
 	actions.append(NotebookUI.ACTION)
 	$UI.add_child(ActionsMenuUI.new(actions))
@@ -710,6 +711,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventAction and event.action == &"ping_wave" and event.pressed and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		CoopPing.ping(CoopPing.WAVE)
+		return
 	_pad_pointer.handle_unhandled_input(event)
 
 

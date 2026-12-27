@@ -581,6 +581,10 @@ func _picture(key: Button, number: int) -> void:
 	if count != null:
 		count.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 		count.position.y -= 4
+	_caption(key)
+
+
+func _caption(key: Button) -> void:
 	key.focus_entered.connect(_describe.bind(key))
 	key.mouse_entered.connect(_describe.bind(key))
 	key.mouse_exited.connect(_describe_focus)
@@ -897,7 +901,10 @@ func _draw_joke() -> void:
 		for key: String in _joke.tell:
 			var row: Array = _joke.tell[key]
 			var answer: String = words.groan if row[0] in words.groans else words.laugh
-			_add_action(row[2], _swap.bind(key, Jokes.TELL), "%s %s\n%s" % [row[1], row[2], answer])
+			var button := _add_action(row[2], _swap.bind(key, Jokes.TELL), "%s %s\n%s" % [row[1], row[2], answer])
+			button.set_meta(&"detail", row[1])
+			_caption(button)
+		_detail.show()
 	else:
 		var row: Array = _joke.row
 		_hear(_label(row[1], PaperPanel.INK, 26))
@@ -1063,7 +1070,7 @@ func _paginate() -> bool:
 			button.text = "%d. %s" % [i + 1, button.text]
 		if button.get_meta(&"stop") == BACK or (grid and button.get_meta(&"stop") == MORE):
 			_back_slot.add_child(button)
-			if grid:
+			if grid or JOKE in _path:
 				button.focus_entered.connect(_blank)
 		else:
 			_actions.add_child(button)

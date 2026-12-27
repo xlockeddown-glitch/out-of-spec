@@ -283,6 +283,30 @@ func test_every_joke_has_three_short_unique_endings() -> String:
 	return ", ".join(errors)
 
 
+func test_all_endings_at_largest_text_size() -> String:
+	return await _visit(func() -> void:
+		var sizes := preload("res://tests/test_text_size.gd").new()
+		var view := SubViewport.new()
+		view.size = Vector2i(1280, 720)
+		view.size_2d_override = Vector2i(Vector2(view.size) / sizes.LARGEST)
+		view.size_2d_override_stretch = true
+		helper._tree().root.add_child(view)
+		var talk := ConversationUI.new()
+		talk.npc_id = "bram"
+		talk._character = NpcMoods.definition("bram")
+		view.add_child(talk)
+		for id: String in Jokes.PEOPLE:
+			for row: Array in Jokes.words(id).rows.values():
+				talk._path.assign([ConversationUI.JOKE])
+				talk._joke = {"row": row, "start": 0, "key": "preview"}
+				talk._refresh()
+				await sizes._frames()
+				_check(talk._choices.size() == 3 and sizes._outside(talk) == "", row[1])
+				for button: Button in talk._choices:
+					_check(button.size.y >= button.get_minimum_size().y and not button.get_global_rect().intersects(talk._scroll.get_global_rect()), button.text)
+		view.free())
+
+
 func test_notebook_earns_stickers_and_names_the_teller() -> String:
 	return await _visit(func() -> void:
 		for id: String in Jokes.PEOPLE:
@@ -298,3 +322,49 @@ func test_notebook_earns_stickers_and_names_the_teller() -> String:
 		var first: Dictionary = book[1].rows[0]
 		_check(first.name == "Bram" and first.text.ends_with(Jokes.words("bram").rows.horn[2]), "teller and ending")
 		_check(Notebook.tally(Notebook.sections(Notebook.JOKES, GameState, FRIEND)) == [0, 45], "private page"))
+
+
+func test_dome_listener_and_personal_guest_turns() -> String:
+	errors.clear()
+	var elapsed := GameClock.elapsed_days
+	GameClock.elapsed_days = 0
+	var host := _host()
+	var guest := _guest(host)
+	var people := CoopSession.players.duplicate()
+	CoopSession.players.assign(host.players)
+	var ping := _waves(host)
+	var farm: Node = ping.farm
+	farm.player_places[FRIEND] = ["dome", 0]
+	ping._on_pinged(FRIEND, ["wave", 0.0, 0.0], 0)
+	_check(ping.replies.has("lin"), "wave from the dome camera")
+	for who: String in [ME, FRIEND]:
+		farm.player_places[who] = ["dome", 0]
+		farm._talked_on[who] = {"lin": 1}
+	var page := Jokes.deal(farm, "lin", ME, 1)
+	var args: Array = ["lin", 1, page.key, 0]
+	for link: Dictionary in host._links.values():
+		link.tokens = 30.0
+	var response := _request(guest, &"npc_joke", args)
+	_check(host.commands.execute(ME, &"npc_joke", args) == "", "host joke")
+	_check(_until(func() -> bool: return not response.is_empty()) and response == [""], "guest request")
+	_check(NpcMoods.bond(farm, "lin", FRIEND).friendship == 2 and NpcMoods.bond(farm, "lin", ME).friendship == 1, "separate turns")
+	CoopSession.players.assign(people)
+	return _done([ping], elapsed)
+
+
+func test_pet_hops_once_for_its_owner() -> String:
+	var pet := PetFollower.new()
+	pet.species_id = "curlyhair"
+	var target := Node3D.new()
+	helper._tree().root.add_child(target)
+	target.add_child(pet)
+	var marks := CoopPing.marks.duplicate(true)
+	CoopPing._keep(ME, ["wave", "farm", 0, 0.0, 0.0], Time.get_ticks_msec() - 250)
+	pet.follow(target, null, 0.01, ME)
+	var up: float = pet._visual.position.y
+	CoopPing.marks[ME].made -= 500
+	pet.follow(target, null, 0.01, ME)
+	var down: float = pet._visual.position.y
+	CoopPing.marks = marks
+	target.free()
+	return "" if up > 0.2 and down < 0.05 else "The spider should hop and land."

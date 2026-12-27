@@ -153,7 +153,10 @@ func show_marks(now: int, still: bool) -> void:
 			continue
 		shown.global_position = at
 		_look(shown, CoopPing.strength(mark, now), 0.0 if still else (now - shown.made) / 1000.0)
-		if shown.kind != CoopPing.WAVE:
+		if shown.kind == CoopPing.WAVE:
+			# Give the greeting room while the hand is up.
+			shown.label.visible = not CoopPing.answering(mark.get("answer", ""))
+		else:
 			_point(shown, at)
 
 

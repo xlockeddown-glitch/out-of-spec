@@ -155,17 +155,17 @@ func sync(delta: float) -> void:
 		shown.speed_mps = minf(speed, 2.0 * NpcRounds.walk_speed()) if speed > 0.05 else (NpcRounds.walk_speed() if walking else 0.0)
 		# NpcFigure faces -Z; a yaw points +Z.
 		var yaw: float = atan2(dir.x, dir.y) if walking else float(pose["yaw"])
-		var reply: Dictionary = CoopPing.replies.get(id, {})
-		var waving: bool = zone == NpcRounds.FARM and not reply.is_empty() and Time.get_ticks_msec() - reply.made < CoopPing.REPLY_MS
+		var waving: bool = CoopPing.answering(id) and CoopPing.replies[id].zone == zone
 		if waving:
-			yaw = reply.yaw
-		if waving != bool(state.get("waving", false)):
+			yaw = CoopPing.replies[id].yaw
+		if fresh or waving != bool(state.get("waving", false)):
 			state.waving = waving
-			shown.act(FigurePoses.WAVE if waving and not GameSettings.reduced_effects() else "")
+			shown.act(FigurePoses.WAVE if waving else "", GameSettings.reduced_effects())
+			shown.get_node("MoodIcon").visible = not waving
 			var tag: NameTag = shown.get_node("NameTag")
-			tag.words = NpcRounds.display_name(id) + ("\n" + reply.line if waving else "")
+			tag.words = NpcRounds.display_name(id) + (": " + CoopPing.replies[id].line if waving else "")
 		var turn: float = wrapf(yaw + PI, -PI, PI)
-		shown.rotation.y = turn if fresh or was_hidden else lerp_angle(shown.rotation.y, turn, 1.0 - exp(-TURN_RATE * delta))
+		shown.rotation.y = turn if fresh or was_hidden or (waving and GameSettings.reduced_effects()) else lerp_angle(shown.rotation.y, turn, 1.0 - exp(-TURN_RATE * delta))
 		shown.set_mood(NpcTalk.mood_of(id))
 		if _clicks.has(id) and not _clicks[id].enabled and was_hidden:
 			_cover_in = 0.0
@@ -179,7 +179,7 @@ func sync(delta: float) -> void:
 ## for the time since it was heard (no further than the stop it walks to).
 func _goal(id: String, pose: Dictionary, age: float, detour: Dictionary = {}) -> float:
 	var host_s: float = pose["s"]
-	if not FarmCommands.guest or not bool(pose["walking"]):
+	if not FarmCommands.guest or not bool(pose["walking"]) or CoopPing.answering(id):
 		return host_s
 	var length: float = NpcRounds.route_length(id)
 	var left: float = fposmod(NpcRounds.target_distance(id, GameClock.get_hour()) - host_s, length)

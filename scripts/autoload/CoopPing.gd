@@ -7,7 +7,8 @@ extends Node
 ##
 ## An entry, what a guest says, is [kind, x, z]: the spot for Here, else 0.0 and 0.0.
 ## What the host tells is [kind, place, depth, x, z]: the place is the host's word
-## (GameState.player_places). Neither ever names what stands at the spot.
+## (GameState.player_places). A returned wave adds the speaker, yaw and mood.
+## Only the host may send these three fields.
 
 const HERE: String = "here"
 const HELP: String = "help"
@@ -94,7 +95,7 @@ static func is_told(told: Variant) -> bool:
 	if not is_sane([told[0], told[3], told[4]]) or ZonePresence.place_problem(told[1], told[2]) != "":
 		return false
 	if told.size() == 8:
-		return told[0] == WAVE and told[1] == ZonePresence.FARM and told[5] is String and HELLO.has(told[5]) \
+		return told[0] == WAVE and told[1] in [ZonePresence.FARM, ZonePresence.DOME] and told[5] is String and HELLO.has(told[5]) \
 			and told[6] is float and is_finite(told[6]) and told[7] is String and HELLO[told[5]].has(told[7])
 	return told[0] != HERE or told[1] == ZonePresence.FARM
 
@@ -152,7 +153,7 @@ func _take(player_id: String, entry: Array, now: int) -> String:
 		return "not on the farm"
 	_taken_at[player_id] = now
 	var told: Array = [entry[0], place, farm.depth_of(player_id), entry[1], entry[2]]
-	if entry[0] == WAVE and place == ZonePresence.FARM:
+	if entry[0] == WAVE and place in [ZonePresence.FARM, ZonePresence.DOME]:
 		_answer(player_id, told, now)
 	_keep(player_id, told, now)
 	if together():
@@ -164,13 +165,15 @@ func _take(player_id: String, entry: Array, now: int) -> String:
 func _answer(who: String, told: Array, now: int) -> void:
 	if who in CoopBeds.in_bed or who in farm._in_transit or who in farm.robots or who == farm.MANAGER_ID:
 		return
-	var at: Variant = farm.standing_at(who)
+	# The dome camera is the same fixed listener used for a conversation.
+	var dome: bool = told[1] == ZonePresence.DOME
+	var at: Variant = Vector3(GameState.DOME_LISTENER.x, 0, GameState.DOME_LISTENER.y) if dome else farm.standing_at(who)
 	if not at is Vector3:
 		return
-	var yaw: float
-	if walkers.is_out_on_farm(who):
+	var yaw: float = 0.0
+	if not dome and walkers.is_out_on_farm(who):
 		yaw = walkers.out[who][3]
-	else:
+	elif not dome:
 		var rid: String = walkers.riding_rover(who) if walkers.is_riding(who) else farm.rover_for(who)
 		var ride: Variant = walkers.vehicle(rid).at if rid.begins_with("cart_") else farm._rover_transform_now(rid)
 		if not ride is Transform3D:
@@ -188,7 +191,7 @@ func _answer(who: String, told: Array, now: int) -> void:
 		busy[screen.npc_id] = true
 	for id: String in NpcRounds.ids():
 		var pose: Dictionary = farm.npc_pose(id)
-		if pose.get("zone") != ZonePresence.FARM or id in busy:
+		if pose.get("zone") != told[1] or id in busy:
 			continue
 		if id != "kestrel" and (GameClock.get_hour() >= 21 or GameClock.get_hour() < 6):
 			continue
@@ -217,9 +220,14 @@ func _on_told(player_id: String, told: Array, now: int = Time.get_ticks_msec()) 
 
 
 func _keep(player_id: String, told: Array, now: int) -> void:
-	if told.size() == 8:
-		replies[told[5]] = {"made": now, "yaw": told[6], "line": HELLO[told[5]][told[7]]}
 	marks[player_id] = { "kind": told[0], "place": told[1], "depth": told[2], "x": told[3], "z": told[4], "made": now }
+	if told.size() == 8:
+		marks[player_id]["answer"] = told[5]
+		replies[told[5]] = {"made": now, "zone": told[1], "yaw": told[6], "line": HELLO[told[5]][told[7]]}
+
+
+func answering(id: String) -> bool:
+	return replies.has(id) and Time.get_ticks_msec() - replies[id].made < REPLY_MS
 
 
 ## Drops what has shown long enough, and everyone's once the session is over.
