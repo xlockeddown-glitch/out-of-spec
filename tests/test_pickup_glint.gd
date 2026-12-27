@@ -279,6 +279,7 @@ func _other_finds(world: World, farm: Node, marks: Marks, who: String) -> String
 	farm._bottles.day += 1
 	if stale:
 		return "Yesterday's bottle kept its sign after midnight."
+	farm._glints.refresh()  # the batch as it stood, so only the signal can change it
 	GameState.bottle_post = {"total": 1, "readers": {who: PackedInt32Array([12])}}
 	GameState.bottles_changed.emit()
 	if not _agrees(marks, farm):
@@ -295,6 +296,7 @@ func _other_finds(world: World, farm: Node, marks: Marks, who: String) -> String
 	farm._skipping.slot = -1
 	if timed:
 		return "The timing bar was up and a stone still had a ring."
+	farm._glints.refresh()  # the batch as it stood, so only the signal can change it
 	GameState.skip_day = {"day": 4, "slots": {0: [who]}}
 	GameState.skipping_changed.emit()
 	if not _agrees(marks, farm):
@@ -311,12 +313,14 @@ func _other_finds(world: World, farm: Node, marks: Marks, who: String) -> String
 	var fly: Vector2 = farm._gnats.spots[0]
 	if _ringed(marks, fly):
 		return "A gnat was marked without a jar."
+	farm._glints.refresh()  # the batch as it stood, so only the signal can change it
 	GameState.gnat_jars[who] = {"day": 4, "mask": 0, "seen": 0}
 	GameState.gnats_changed.emit()
 	if not _agrees(marks, farm):
 		return "The signal did not refresh the farm batch."
 	if not _ringed(marks, fly):
 		return "The jar did not reveal a catchable gnat."
+	farm._glints.refresh()  # the batch as it stood, so only the signal can change it
 	GameState.gnat_jars[who].mask = 1
 	GameState.gnats_changed.emit()
 	var caught := _ringed(marks, fly)
