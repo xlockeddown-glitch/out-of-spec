@@ -232,11 +232,20 @@ func _fresh(farm: Farm) -> Vector3i:
 
 
 func test_gates_lane_and_old_row() -> String:
-	return await preload("res://tests/test_farm_sounds.gd").new()._on_farm(_crossings)
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var saved: Dictionary = world._saved()
+	var waits: bool = GameClock.morning_waits
+	var farm: Node = await world._open_farm()
+	# move_and_slide uses the engine's frame duration, even when we step the driver by hand.
+	await world._tree().physics_frame
+	var problem: String = _crossings(farm, farm._rover)
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.morning_waits = waits
+	return problem
 
 
-func _crossings(farm: Node, sound: FarmSounds) -> String:
-	var rover: RoverController = sound.rover
+func _crossings(farm: Node, rover: RoverController) -> String:
 	var fence: Fence = rover.get_parent().get_node("FieldFence")
 	if not fence.find_children("*", "CollisionObject3D", true, false).is_empty() or fence.get_child_count() != 3:
 		return "Fence takes a hit or is not batched."
@@ -276,7 +285,6 @@ func _crossings(farm: Node, sound: FarmSounds) -> String:
 	GameSettings.set_reduced_effects(reduced)
 	if not sank or not gone or rail.down != 0.0:
 		return "The rail should sink softly or disappear at once with reduced effects."
-	rover.steering.error = 0
 	for gate: Vector2 in gates:
 		var normal: Vector2 = Vector2(signf(gate.x), 0) if absf(gate.x) == 9 else Vector2(0, signf(gate.y))
 		for piece: Fence.Piece in fence.pieces:
@@ -324,6 +332,7 @@ func _crossings(farm: Node, sound: FarmSounds) -> String:
 
 func _drive(rover: RoverController, start: Vector2, end: Vector2) -> bool:
 	var way: Vector2 = start.direction_to(end)
+	rover.steering.error = 0.0
 	rover.global_position = Vector3(start.x, 0.05, start.y)
 	rover.rotation.y = atan2(-way.x, -way.y)
 	rover._applied_throttle = 1.0
