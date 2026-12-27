@@ -25,6 +25,10 @@ const OLD_POCKETS_HASH: int = 2458062968
 ## could not be dug (saved new pockets are kept as they are).
 ## Slice 389: nor under the river pump or the plant's pad.
 const OLD_REPLACEMENTS_HASH: int = 1370416230
+## Slice 776: the same with the four lots, where only a pocket under a lot moves
+## (test_more_lots checks which).
+const LOT_POCKETS_HASH: int = 626356279
+const LOT_REPLACEMENTS_HASH: int = 2537221349
 ## The natural plants: how many and a hash of where each stands.
 ## Slices 205 and 206 dropped the 15 plants on the branch roads; the others did not move.
 ## Slice 335 keeps plants off every network road cell and out of plazas while
@@ -177,10 +181,21 @@ func test_the_walker_reaches_115_m_and_not_past_the_edge() -> String:
 
 
 func test_240_old_farms_keep_their_pockets_and_replacements() -> String:
-	return OldLand.check(_old_land_240_old_farms_keep_their_pockets_and_replacements)
+	return OldLand.check(func() -> String:
+		var why: String = _pockets_of_240_farms(LOT_POCKETS_HASH, LOT_REPLACEMENTS_HASH)
+		# With the lots taken away, every one is where it was.
+		var lots: Dictionary[Vector2i, bool] = Structures.Lots.cells().duplicate()
+		Structures.Lots._cells.clear()
+		Structures.Lots._cells[Vector2i(9999, 9999)] = true
+		OrePocket.reset()
+		if why == "":
+			why = _pockets_of_240_farms(OLD_POCKETS_HASH, OLD_REPLACEMENTS_HASH)
+		Structures.Lots._cells.assign(lots)
+		OrePocket.reset()
+		return why)
 
 
-func _old_land_240_old_farms_keep_their_pockets_and_replacements() -> String:
+func _pockets_of_240_farms(want_cells: int, want_next: int) -> String:
 	var cells_hash: int = 17
 	var next_hash: int = 17
 	var none: Dictionary = {}
@@ -200,7 +215,7 @@ func _old_land_240_old_farms_keep_their_pockets_and_replacements() -> String:
 				return "Seed %d grows a pocket outside the old land at %s." % [seed_value, grown]
 			extra.append(grown)
 			from = grown
-	if cells_hash != OLD_POCKETS_HASH or next_hash != OLD_REPLACEMENTS_HASH:
+	if cells_hash != want_cells or next_hash != want_next:
 		return "Old farms' pockets changed: %d, %d." % [cells_hash, next_hash]
 	return ""
 

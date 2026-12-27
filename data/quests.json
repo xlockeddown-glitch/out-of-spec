@@ -1701,6 +1701,48 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The south house passed inspection. Even the doormat is level."}
     },
     {
+      "id": "east_lot", "kind": "story", "giver": "bram", "title": "An Open Door", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "south_lot"},
+      "offer": {"when": "always"},
+      "offer_line": "Doc, two letters for the east lot. I've got the hinges.",
+      "steps": [
+        {"id": "picked", "text": "Read the letters at the east mailbox.",
+          "check": "side_stage", "quest": "east_lot", "is": ["picked", "pegs", "level", "carrying", "waiting", "home"]},
+        {"id": "pegs", "text": "Choose a neighbor and start work at the mailbox.",
+          "check": "side_stage", "quest": "east_lot", "is": ["pegs", "level", "carrying", "waiting", "home"]},
+        {"id": "level", "text": "Hang the door true at the east mailbox.",
+          "check": "side_stage", "quest": "east_lot", "is": ["level", "carrying", "waiting", "home"]},
+        {"id": "carrying", "text": "Pick up the parcel by Bram's bay.",
+          "check": "side_stage", "quest": "east_lot", "is": ["carrying", "waiting", "home"]},
+        {"id": "waiting", "text": "Bring the parcel to the east mailbox.",
+          "check": "side_stage", "quest": "east_lot", "is": ["waiting", "home"]},
+        {"id": "home", "text": "Sleep and leave the east lot clear for the builders.",
+          "check": "side_stage", "quest": "east_lot", "is": ["home"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The east door swings both ways. The builders tried it six times."}
+    },
+    {
+      "id": "far_south_lot", "kind": "story", "giver": "bram", "title": "Room for Everyone", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "east_lot"},
+      "offer": {"when": "always"},
+      "offer_line": "Doc, we've got two ideas for the far south lot. Pick one for all of us.",
+      "steps": [
+        {"id": "picked", "text": "Read the letters at the far south mailbox.",
+          "check": "side_stage", "quest": "far_south_lot", "is": ["picked", "pegs", "level", "carrying", "waiting", "home"]},
+        {"id": "pegs", "text": "Choose a plan and start work at the mailbox.",
+          "check": "side_stage", "quest": "far_south_lot", "is": ["pegs", "level", "carrying", "waiting", "home"]},
+        {"id": "level", "text": "Match the lamp at the far south mailbox.",
+          "check": "side_stage", "quest": "far_south_lot", "is": ["level", "carrying", "waiting", "home"]},
+        {"id": "carrying", "text": "Pick up the parcel by the soil probe.",
+          "check": "side_stage", "quest": "far_south_lot", "is": ["carrying", "waiting", "home"]},
+        {"id": "waiting", "text": "Bring the parcel to the far south mailbox.",
+          "check": "side_stage", "quest": "far_south_lot", "is": ["waiting", "home"]},
+        {"id": "home", "text": "Sleep and leave the far south lot clear for the builders.",
+          "check": "side_stage", "quest": "far_south_lot", "is": ["home"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The far south lot is open to everyone. Even me."}
+    },
+    {
       "_note": "[PLACEHOLDER] Offer and step directions.",
       "id": "geralds_thirty", "kind": "story", "giver": "posy", "title": "Gerald's Thirty", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},

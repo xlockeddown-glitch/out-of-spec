@@ -6,6 +6,8 @@
     "west_parcel": {"name": "Parcel by Bram's bay"},
     "south_lot": {"name": "South mailbox"},
     "south_parcel": {"name": "Parcel by the soil probe"},
+    "east_lot": {"name": "East mailbox"},
+    "far_south_lot": {"name": "Far south mailbox"},
     "frost_flats": {"name": "Frost Flats"},
     "umbra_camp": { "name": "Umbra Society camp", "within_m": 9.0 },
     "farm": { "name": "The plot", "within_m": 12.0 },
@@ -58,6 +60,8 @@
   "steps": {
     "west_lot": {"picked": "west_lot", "pegs": "west_lot", "level": "west_lot", "carrying": "west_parcel", "waiting": "west_lot", "home": "west_lot"},
     "south_lot": {"picked": "south_lot", "pegs": "south_lot", "level": "south_lot", "carrying": "south_parcel", "waiting": "south_lot", "home": "south_lot"},
+    "east_lot": {"picked": "east_lot", "pegs": "east_lot", "level": "east_lot", "carrying": "west_parcel", "waiting": "east_lot", "home": "east_lot"},
+    "far_south_lot": {"picked": "far_south_lot", "pegs": "far_south_lot", "level": "far_south_lot", "carrying": "south_parcel", "waiting": "far_south_lot", "home": "far_south_lot"},
     "soup_for_two": {"called": "frost_flats", "packed": "frost_flats", "planned": "frost_flats", "eaten": "frost_flats"},
     "nine_out_of_ten": {"asked": "shuttle_terminal", "seen": "shuttle_terminal", "shuffled": "shuttle_terminal", "tasted": "shuttle_terminal", "judged": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "the_goat_ate_the_small_print": {"loose": "shuttle_terminal", "closer": "shuttle_terminal", "turning": "shuttle_terminal", "home": "shuttle_terminal", "first_back": "shuttle_terminal", "second_back": "shuttle_terminal", "mended": "shuttle_terminal"},

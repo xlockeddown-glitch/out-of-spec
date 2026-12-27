@@ -817,3 +817,38 @@ func test_only_the_waterline_is_let_off() -> String:
 		if _is_waterline(["WestRiver/SoftWater", "ground"], Vector2i.ZERO, cache):
 			return "water on level ground is let off"
 		return "")
+
+# Finished lots are absent from the new farm in SOLIDS. Each entry here is
+# one body and its box, in the order _solids visits them.
+const LOT_SOLIDS := {
+	"wren": [Vector3(3.2, 3.7935, 3.2), Vector3(1.6, 0.7, 1.1)],
+	"tobias": [Vector3(3.2, 3.7935, 3.2), Vector3(1.6, 1.3, 1.1)],
+	"nook": [Vector3(3.6, 2.5, 0.6), Vector3(2, 0.5, 0.6)],
+	"tea": [Vector3(2, 1, 2), Vector3.ONE * 0.6, Vector3.ONE * 0.6, Vector3.ONE * 0.6],
+}
+
+func test_finished_lot_solids() -> String:
+	var lots := Structures.Lots.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(lots)
+	var why := ""
+	for id: String in Structures.Lots.ROWS:
+		for pick: String in Structures.Lots.ROWS[id].people:
+			if not LOT_SOLIDS.has(pick): continue
+			lots._build(id, pick)
+			var home := lots.get_node(id + "/Home")
+			var rows := _solids(home)
+			var footprints := Structures.Lots.house_shapes(id, pick)
+			if rows.size() != LOT_SOLIDS[pick].size() * 2:
+				lots.free()
+				return "Wrong solid count for " + pick
+			for i: int in LOT_SOLIDS[pick].size():
+				var body: Array = rows[i * 2]
+				var shape: Array = rows[i * 2 + 1]
+				var at: Vector3 = shape[2].origin
+				if body[1] != "StaticBody3D" or body.slice(3) != [1, 0] or shape[1] != "CollisionShape3D" or shape[3] \
+						or shape[4] != "BoxShape3D" or not shape[5].is_equal_approx(LOT_SOLIDS[pick][i]) \
+						or not Vector2(at.x, at.z).is_equal_approx(footprints[i].get_center()):
+					why = "Wrong body or box for %s at %d" % [pick, i]
+			home.free()
+	lots.free()
+	return why

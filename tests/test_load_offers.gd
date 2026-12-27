@@ -277,6 +277,18 @@ static func _before_south(farm: Node) -> void:
 	farm.side_state.west_lot.merge({"stage": "home", "pick": "juna", "wait_until": 1.0}, true)
 
 
+static func _before_east(farm: Node) -> void:
+	_before_south(farm)
+	_done(farm, "south_lot")
+	farm.side_state.south_lot.merge({"stage": "home", "pick": "ida", "wait_until": 1.0}, true)
+
+
+static func _before_far_south(farm: Node) -> void:
+	_before_east(farm)
+	_done(farm, "east_lot")
+	farm.side_state.east_lot.merge({"stage": "home", "pick": "wren", "value": 1.0, "wait_until": 1.0}, true)
+
+
 static func _before_tray(farm: Node) -> void:
 	_before_cloud(farm)
 	_done(farm, "a_small_cloud")
@@ -346,6 +358,8 @@ func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
 		["south_lot", _before_south, "vote_stage", ""],
+		["east_lot", _before_east, "vote_stage", ""],
+		["far_south_lot", _before_far_south, "vote_stage", ""],
 		["geralds_thirty", _before_peas, "vote_stage", "settled"],
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
