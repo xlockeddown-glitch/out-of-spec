@@ -56,8 +56,9 @@ func test_cost_and_walks() -> String:
 	for id: String in order:
 		warm[id] = 0
 		cold[id] = _batch(id, 1)
-	# One visit each is down to luck on a busy PC: the best of five, all under the same limit.
-	for again: int in 4:
+	# One visit each is down to luck on a busy PC, and the White Walk is only about 3% quicker than the cave:
+	# the best of twelve, taken in turns, all under the same limit.
+	for again: int in 11:
 		order.reverse()
 		for id: String in order:
 			AiringCupboardProps._made.clear()
