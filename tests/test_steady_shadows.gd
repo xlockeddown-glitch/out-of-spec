@@ -99,3 +99,21 @@ func test_the_farm_shadow_map_fits_the_view() -> String:
 		problem = "The farm's shadow blur is %.2f" % sun.shadow_blur
 	farm.free()
 	return problem
+
+
+## The look runs when a camera wakes up. It sharpens a very soft shadow, but keeps an even sharper one as set.
+func test_the_look_keeps_a_sharper_shadow() -> String:
+	for blur: Array in [[0.3, 0.3], [1.0, CuteLook.SHADOW_BLUR]]:
+		var stage := Node3D.new()
+		var sun := DirectionalLight3D.new()
+		var camera := Camera3D.new()
+		stage.add_child(sun)
+		stage.add_child(camera)
+		sun.shadow_blur = blur[0]
+		(Engine.get_main_loop() as SceneTree).root.add_child(stage)
+		CuteLook.install(camera)
+		var got: float = sun.shadow_blur
+		stage.free()
+		if not is_equal_approx(got, blur[1]):
+			return "A shadow blur of %.2f became %.2f, not %.2f" % [blur[0], got, blur[1]]
+	return ""
