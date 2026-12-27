@@ -24,9 +24,15 @@ const RACK := Vector2(-40.5, 18.6)
 const RACK_REACH_M: float = 1.8
 const BENCH := Vector2(-37.0, 18.6)
 const BENCH_REACH_M: float = 1.6
+## The bench top, as RiverLook draws it (width and depth in metres).
+const BENCH_SIZE := Vector2(1.6, 0.8)
+const BENCH_FOOT := Rect2(BENCH - BENCH_SIZE * 0.5, BENCH_SIZE)
+const BENCH_REFUSAL: String = "Leave the ground by the rod bench clear."
 const PARTS: Array[String] = ["rod", "drag", "rings"]
 const PAINT: Dictionary = {"berry": "#c34b63", "lake": "#347bad", "fern": "#398263", "honey": "#e7a434", "plum": "#8059a0"}
-const STEP_LIMIT_MS: int = 90000
+## How long the host keeps a started part. Walking away frees it sooner.
+const STEP_LIMIT_MS: int = 600000
+const STEP_RAN_OUT: String = "That took too long, so the try wasn't saved. Nothing was used."
 const NEED_POLE: String = "You need a fishing pole. There are spares in the rack by the river."
 const GET_OUT: String = "Get out first to fish"
 const RIVER_REACH_M: float = 2.5
@@ -37,6 +43,20 @@ const STAR_STEP: float = 0.06
 const MIN_REEL_MSEC: int = 1500
 ## The wait between one player's bites [PLACEHOLDER].
 const BITE_COOLDOWN_MSEC: int = 2000
+## The rod bench as a landmark: scatter, digging and building keep off it.
+static func landmark_footprints() -> Dictionary[String, Rect2]:
+	return {"RodBench": BENCH_FOOT}
+
+
+static func on_bench(cell: Vector2i) -> bool:
+	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(BENCH_FOOT)
+
+
+## Whether something this wide at `at` would touch the bench.
+static func covers_bench(at: Vector2, radius: float) -> bool:
+	return at.distance_to(at.clamp(BENCH_FOOT.position, BENCH_FOOT.end)) <= radius
+
+
 ## Most a saved log count may be.
 const MOST_COUNT: float = 1.0e9
 ## Log sizes that pay a once-only XP source.
@@ -445,7 +465,7 @@ static func missing(gs: Node, price: Vector2i) -> String:
 static func standard(gs: Node, part: String) -> Dictionary:
 	if part == "rings":
 		if gs.gauge_pieces().is_empty():
-			return {"cap": 94, "hint": "A ruler spaces the rings up to Fine. Find a gauge block for Reference."}
+			return {"cap": 94, "hint": "A ruler reaches Fine. Find a gauge block for Reference."}
 		return {"cap": 100, "hint": "Use a gauge block to space the rings."}
 	var rod: bool = part == "rod"
 	var id: String = "rotary_table" if rod else "reference_mass_set"
@@ -460,7 +480,7 @@ static func standard(gs: Node, part: String) -> Dictionary:
 			"": return {"cap": 100, "hint": "The rotary table shows how far to bend the rod." if rod else "The mass set shows when the reel should slip."}
 			"suspect": why = "marked suspect"
 			_: why = "due for calibration"
-	return {"cap": 79, "hint": "The %s is %s, so this can only be a Good fit." % [tool, why]}
+	return {"cap": 79, "hint": "The %s is %s. The best fit is Good." % [tool, why]}
 
 
 static func rank_of(score: int) -> int:

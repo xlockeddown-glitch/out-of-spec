@@ -30,6 +30,16 @@ func test_saved_poles() -> String:
 			_own(0).merged({"extra": true})]:
 		if Fishing.poles_problem({ME: bad}, []) == "":
 			return "Accepted %s." % [bad]
+	var many: Dictionary = {}
+	var guests: Array = []
+	for i: int in GameState.MAX_KNOWN_GUESTS + 1:
+		many["p%d" % i] = {"kind": "spare"}
+		guests.append("p%d" % i)
+	if Fishing.poles_problem(many, guests) != "":
+		return "Refused a full list."
+	many[ME] = {"kind": "spare"}
+	if Fishing.poles_problem(many, guests) == "":
+		return "Accepted too many poles."
 	for score: Variant in [-1, 101, 4.5, NAN, INF, "1", true, [], {}]:
 		var pole: Dictionary = _own(0)
 		pole.parts.drag = score
@@ -96,14 +106,14 @@ func test_standard_caps() -> String:
 
 
 func test_host_attempt_guards() -> String:
-	for bad: Array in [[&"pole_finish", [true]], [&"pole_finish", [88.0]], [&"pole_start", [2]], [&"pole_finish", [90, "rod"]]]:
+	for bad: Array in [[&"pole_color", [2]], [&"pole_color", [null]], [&"pole_color", []], [&"pole_color", ["fern", "plum"]], [&"pole_finish", [true]], [&"pole_finish", [88.0]], [&"pole_start", [2]], [&"pole_finish", [90, "rod"]]]:
 		if FarmCommands.problem(bad[0], bad[1]) == "":
 			return "Bad request passed."
 	return _play(func(farm: GameStateScript, _guest: Node) -> String:
 		_prepare(farm)
 		if farm.pole_start("tip", ME) == "" or farm.pole_finish(70, ME).ok or farm.pole_color("fern", ME) == "":
 			return "Unknown part, no start or no pole."
-		for pair: Array in [[100, 1], [80, 91000], [101, 12000], [-1, 12000]]:
+		for pair: Array in [[100, 1], [80, 3900], [101, 12000], [-1, 12000]]:
 			if farm.pole_start("rod", ME) != "" or farm.pole_start("drag", ME) == "":
 				return "Could replace a live round."
 			farm._pole_steps[ME].t -= pair[1]
@@ -113,6 +123,51 @@ func test_host_attempt_guards() -> String:
 		farm.pole_cancel(ME)
 		if farm.pole_finish(0, ME).ok or farm.stone != 40:
 			return "Charged for cancel."
+		# A fast zero is a skip. A grade needs 4 seconds.
+		if _fit_after(farm, 0, 0) != 0 or _fit_after(farm, 80, 4000) != 80 or _fit_after(farm, 81, Fishing.STEP_LIMIT_MS - 5000) != 81:
+			return "Refused a fair round."
+		farm.fishing_poles.clear()
+		farm.stone = 40
+		farm.pole_start("rod", ME)
+		farm._pole_steps[ME].t -= Fishing.STEP_LIMIT_MS + 1
+		farm.walkers_node.tick(Time.get_ticks_msec())
+		var late: Dictionary = farm.pole_finish(80, ME)
+		if late.ok or late.reason != Fishing.STEP_RAN_OUT or farm.stone != 40 or farm.fishing_poles.has(ME):
+			return "A round past the limit must say so and cost nothing."
+		farm.pole_start("rod", ME)
+		farm._pole_steps[ME].t -= Fishing.STEP_LIMIT_MS + 1
+		if farm.pole_start("drag", ME) != "" or farm._pole_steps[ME].part != "drag":
+			return "An old round blocks the bench."
+		farm.pole_cancel(ME)
+		# The host checks the place again, also before the next tick frees the step.
+		farm.pole_start("rod", ME)
+		_walk(ME, Vector2.ZERO)
+		if farm.pole_finish(0, ME).ok or farm.stone != 40:
+			return "Fitted from home."
+		_walk(ME, Fishing.BENCH)
+		farm.pole_start("rod", ME)
+		FarmCommands.guest = true
+		var as_guest: bool = farm.pole_finish(0, ME).ok
+		FarmCommands.guest = false
+		if as_guest or farm.stone != 40:
+			return "A guest's own farm fitted a part."
+		farm.pole_start("rod", ME)
+		farm.fishing_poles[ME] = _own(60)
+		farm.walkers_node.riding[ME] = "rover_1"
+		var rides: bool = farm.pole_finish(0, ME).ok or farm.pole_start("rod", ME) == "" or farm.pole_color("plum", ME) == ""
+		farm.walkers_node.riding.erase(ME)
+		farm.fishing_poles.clear()
+		if rides or farm.stone != 40:
+			return "Fitted from a passenger seat."
+		farm.pole_cancel(ME)
+		for need: Array in [["rod", 0, 5], ["drag", 40, 0]]:
+			farm.stone = need[1]
+			farm.crystal_ore = need[2]
+			var why: String = Fishing.missing(farm, Fishing.cost(need[0], {}))
+			if why == "" or farm.pole_start(need[0], ME) != why or farm._pole_steps.has(ME):
+				return "Started %s without the materials." % need[0]
+		farm.stone = 40
+		farm.crystal_ore = 5
 		farm.pole_start("rod", ME)
 		_walk(ME, Vector2.ZERO)
 		farm.walkers_node.tick(Time.get_ticks_msec())
@@ -127,6 +182,13 @@ func test_host_attempt_guards() -> String:
 		farm.pole_start("rod", ME)
 		farm.new_farm()
 		return "" if farm._pole_steps.is_empty() else "Loaded into a round.")
+
+
+func _fit_after(farm: GameStateScript, score: int, waited: int) -> int:
+	farm.fishing_poles.clear()
+	farm.pole_start("rod", ME)
+	farm._pole_steps[ME].t -= waited
+	return farm.pole_finish(score, ME).get("kept", -1)
 
 
 func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
@@ -191,6 +253,8 @@ func test_bonuses_and_special_loss() -> String:
 	bar.step(0.0, true)
 	bar.step(0.01, true)
 	bar.step(0.0, false, false, bar.turn)
+	# The last zone lands anywhere, so press at the far end.
+	bar.marker = 0.0 if bar.center > 0.5 else 1.0
 	bar.step(0.0, true)
 	return "" if bar.finished and not bar.result().caught else "The best pole saved a missed special."
 
@@ -434,13 +498,256 @@ func test_real_farm_key_at_the_bench() -> String:
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames()
 	var opened: bool = farm._rod_bench != null and farm._rod_bench.visible
+	var held: Array[String] = []
+	var space: PhysicsDirectSpaceState3D = farm._rover.get_world_3d().direct_space_state
+	for step: Vector2 in [Vector2.ZERO, Vector2.DOWN, Vector2.UP, Vector2.RIGHT * 1.4, Vector2.LEFT * 1.4]:
+		var spot: Vector2 = Fishing.BENCH + step
+		var query := PhysicsShapeQueryParameters3D.new()
+		var body := CapsuleShape3D.new()
+		body.radius = 0.35
+		body.height = 1.0
+		query.shape = body
+		query.transform.origin = Vector3(spot.x, Terrain.height(spot, {}) + 0.7, spot.y)
+		for hit: Dictionary in space.intersect_shape(query):
+			if str(hit.collider.get_parent().name) == "RodBench":
+				held.append(str(step))
+	var solid: bool = held == [str(Vector2.ZERO)]
 	if opened:
 		world._tree().root.push_input(world._press(KEY_ESCAPE))
 		await world._frames()
 	var closed: bool = opened and not farm._rod_bench.visible
 	world._end_farm(farm)
 	world._put_back(saved)
+	if not solid:
+		return "The bench must stop a walker and leave room to stand: %s" % [held]
 	return "" if prompt and closed else "Bench prompt, E or Escape failed."
+
+## A bench page for one test. The body gets the page and answers why it fails.
+func _at_page(body: Callable) -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var tree := Engine.get_main_loop() as SceneTree
+		var mode: int = MinigameSettings.mode()
+		var remote: Callable = FarmCommands.remote
+		GameState.new_farm()
+		GameState.stone = 10
+		GameState.crystal_ore = 1
+		CoopWalkers.stand(ME, Vector3(Fishing.BENCH.x, 0, Fishing.BENCH.y))
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		var ui := Bench.new()
+		tree.root.add_child(ui)
+		ui.open()
+		await tree.process_frame
+		var why: String = await body.call(ui)
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		ui.free()
+		await tree.process_frame
+		MinigameSettings.set_mode(mode)
+		return why)
+
+
+func _send(event: InputEvent) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	for down: bool in [true, false]:
+		event.set("pressed", down)
+		tree.root.push_input(event)
+	await tree.process_frame
+
+
+func test_every_way_out_of_a_round_is_free() -> String:
+	return await _at_page(func(ui: Bench) -> String:
+		var esc := InputEventKey.new()
+		esc.keycode = KEY_ESCAPE
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_B
+		for i: int in 3:
+			for way: String in ["Cancel", "Esc", "B"]:
+				ui._start(i)
+				if ui._game == null:
+					return "No round to leave."
+				if not "Esc" in ui._cancel_key.text or "Esc" in ui._game.get_node("%SkipButton").text:
+					return "Esc must be shown on Cancel, not on Skip."
+				await (Engine.get_main_loop() as SceneTree).process_frame
+				if way == "Cancel":
+					var click := InputEventMouseButton.new()
+					click.button_index = MOUSE_BUTTON_LEFT
+					click.position = ui._cancel_key.get_global_rect().get_center()
+					_tap(ui.get_window(), click)
+				elif way == "Esc":
+					# The key is held a moment longer: its repeats must not close the page too.
+					esc.pressed = true
+					ui.get_window().push_input(esc)
+					esc.echo = true
+					ui.get_window().push_input(esc)
+					esc.echo = false
+					esc.pressed = false
+					ui.get_window().push_input(esc)
+				else:
+					await _send(pad)
+				await (Engine.get_main_loop() as SceneTree).process_frame
+				if GameState.stone != 10 or GameState.crystal_ore != 1 or GameState.fishing_poles.has(ME) or GameState._pole_steps.has(ME):
+					return "%s in round %d cost something." % [way, i]
+				if not ui.visible or not ui._book.visible or ui._game != null or not ui._close.has_focus() or ui._note.text != "Canceled. No materials used.":
+					return "%s in round %d must go back to the page." % [way, i]
+		await _send(esc)
+		return "" if not ui.visible else "The next Esc must close the page.")
+
+
+## Every text the page can show keeps clear of the buttons, at both text sizes with the phone out.
+func test_no_words_reach_a_button() -> String:
+	return await _at_page(func(ui: Bench) -> String:
+		var tree := Engine.get_main_loop() as SceneTree
+		var before: float = tree.root.content_scale_factor
+		var hud: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+		tree.root.add_child(hud)
+		var why: String = ""
+		var hints: Array[String] = ["The rotary table shows how far to bend the rod.", "The mass set shows when the reel should slip.",
+			"Use a gauge block to space the rings.", "A ruler reaches Fine. Find a gauge block for Reference."]
+		for tool: String in ["rotary table", "mass set"]:
+			for state: String in ["at the lab", "missing", "marked suspect", "due for calibration"]:
+				hints.append("The %s is %s. The best fit is Good." % [tool, state])
+		var notes: Array[String] = ["No reply. The host may have used the materials. Check your parts.",
+			"No reply. The color may have changed. Check your pole.", "Line rings scored 100. " + Fishing.STEP_RAN_OUT,
+			"Your pole is ready! Line rings scored 100. Kept Reference (100)."]
+		GameState.fishing_poles[ME] = _own(100)
+		for size: float in [1.0, 1.25]:
+			tree.root.content_scale_factor = size
+			tree.root.content_scale_factor = size * tree.root.get_visible_rect().size.x / 1024
+			await tree.process_frame
+			ui._refresh()
+			for k: int in hints.size():
+				for tip: Label in ui._tips:
+					tip.text = hints[k]
+				ui._note.text = notes[k % notes.size()]
+				await tree.process_frame
+				for label: Node in ui._book.find_children("*", "Label", true, false):
+					if label.get_parent() != ui._book:
+						continue
+					var words := Rect2(label.position, Vector2(label.size.x, label.get_minimum_size().y))
+					for key: Button in ui._keys:
+						if words.intersects(Rect2(key.position, key.size)):
+							why = "At %s \"%s\" reaches \"%s\"." % [size, label.text, key.text]
+			for key: Button in ui._keys:
+				if key.get_minimum_size().x > key.size.x + 0.5:
+					why = "\"%s\" does not fit its button." % key.text
+		tree.root.content_scale_factor = before
+		hud.free()
+		# The list above is what the farm can say.
+		for part: String in Fishing.PARTS:
+			if Fishing.standard(GameState, part).hint not in hints:
+				why = "A hint is not checked: " + Fishing.standard(GameState, part).hint
+		return why)
+
+
+func _waits(ui: Bench) -> bool:
+	var keys: Array[Button] = [ui._keys[0], ui._keys[1], ui._keys[2], ui._color]
+	return keys.all(func(key: Button) -> bool: return key.disabled and key.text == Bench.WAITING)
+
+
+func _ready_again(ui: Bench) -> bool:
+	var keys: Array[Button] = [ui._keys[0], ui._keys[1], ui._keys[2], ui._color]
+	return keys.all(func(key: Button) -> bool: return not key.disabled and key.text != Bench.WAITING)
+
+
+signal _reply(answer: Variant)
+
+
+func test_buttons_wait_for_every_answer() -> String:
+	return await _at_page(func(ui: Bench) -> String:
+		var tree := Engine.get_main_loop() as SceneTree
+		GameState.fishing_poles[ME] = _own(60)
+		ui._refresh()
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			return "" if action == &"pole_cancel" else await _reply
+		FarmCommands.guest = true
+		if not _ready_again(ui):
+			return "The buttons start disabled."
+		var fitted: Dictionary = {"ok": true, "earned": 0, "kept": 60, "completed": false, "improved": false}
+		var asks: Dictionary = {"start": ui._start.bind(0), "finish": ui._finish.bind(0, 0), "color": ui._paint}
+		# [what is asked, the answer, whether the page is closed and opened while it is out, words in the note]
+		for row: Array in [["start", "Need 1 stone.", false, "Need 1 stone."], ["start", null, false, "The host gave no answer."],
+				["finish", fitted, false, "scored"], ["finish", fitted, true, "scored"], ["finish", null, false, "No reply"], ["finish", null, true, "No reply"],
+				["finish", {"ok": false, "reason": Fishing.STEP_RAN_OUT}, false, Fishing.STEP_RAN_OUT],
+				["color", "", false, "Painted"], ["color", "", true, "Painted"], ["color", "No paint.", false, "No paint."],
+				["color", null, false, "No reply"], ["color", null, true, "No reply"]]:
+			ui._note.text = ""
+			if row[0] == "finish":
+				ui._finish(0, 0)
+			else:
+				(asks[row[0]] as Callable).call()
+			if not _waits(ui):
+				return "Buttons do not wait for %s." % [row]
+			GameState.stone_changed.emit()
+			if row[2]:
+				ui.close()
+				ui.open()
+			if not _waits(ui) or not ui._close.has_focus():
+				return "Buttons came back too soon for %s." % [row]
+			_reply.emit(row[1])
+			await tree.process_frame
+			if not _ready_again(ui) or not row[3] in ui._note.text or ui._note.text == "Checking the bench...":
+				return "After %s: %s" % [row, ui._note.text]
+		# Closing gives up a start, so its late answer opens nothing.
+		ui._start(0)
+		ui.close()
+		ui.open()
+		if not _ready_again(ui):
+			return "A given up start still holds the buttons."
+		_reply.emit("")
+		await tree.process_frame
+		if ui._game != null:
+			return "A given up start opened a round."
+		# A reply that comes while the page is closed is told on the next visit.
+		ui._finish(0, 0)
+		ui.close()
+		_reply.emit(null)
+		await tree.process_frame
+		ui.open()
+		return "" if _ready_again(ui) and "No reply" in ui._note.text else "Lost the news of a closed page.")
+
+
+func test_a_bought_tool_shows_at_once() -> String:
+	return await _at_page(func(ui: Bench) -> String:
+		GameState.owned_standards.erase("rotary_table")
+		ui._refresh()
+		var before: String = ui._tips[0].text
+		GameState.owned_standards["rotary_table"] = 0
+		GameState.get_sensor("rotary_table").cal_due_day = GameClock.get_day_index() + 20
+		GameState.upgrades_changed.emit()
+		return "" if "missing" in before and not "missing" in ui._tips[0].text else "The hint is old: " + ui._tips[0].text)
+
+
+func test_the_bench_keeps_its_ground() -> String:
+	var cell: Vector2i = Terrain.cell_at(Fishing.BENCH)
+	var none: Dictionary[Vector2i, int] = {}
+	if Fishing.BENCH_FOOT.get_center() != Fishing.BENCH or not Fishing.on_bench(cell) or Fishing.on_bench(cell + Vector2i.RIGHT) or Fishing.on_bench(cell + Vector2i.DOWN):
+		return "Wrong ground."
+	for world_seed: int in [0, 7, 99, 424242]:
+		if Terrain.dig_problem(cell, none, world_seed, none) != Fishing.BENCH_REFUSAL:
+			return "Could dig under the bench."
+		if StonePieces.problem(cell, 0, none, [], none, world_seed) != Fishing.BENCH_REFUSAL or Structures.bare_ground_problem(cell, world_seed) != Fishing.BENCH_REFUSAL:
+			return "Could build on the bench."
+		# The bench and a meter around it.
+		var ground: Dictionary[Vector2i, bool] = {}
+		SurfaceScatter._mark_footprints(ground, Fishing.landmark_footprints())
+		for clear: Dictionary in [SurfaceScatter.keep_clear(world_seed, true), BigScatter.keep_clear(world_seed, true)]:
+			if not clear.has_all(ground.keys()):
+				return "Scatter may take the bench's ground."
+		for prop: Dictionary in SurfaceScatter.props(world_seed) + BigScatter.props(world_seed):
+			if cell in prop.cells:
+				return "%s stands on the bench." % prop.kind
+		for piece: Dictionary in MapFillNear.layout(world_seed):
+			if Fishing.covers_bench(piece.at, piece.radius):
+				return "%s stands on the bench." % piece.kind
+	# Seed 99 rolled a survey tripod here. It is left out, and its site keeps the rest.
+	var rolled: Array = MapFillNear.rolled_layout(99).filter(func(piece: Dictionary) -> bool: return Fishing.covers_bench(piece.at, piece.radius))
+	if rolled.size() != 2:
+		return "%d near props were rolled on the bench, not 2." % rolled.size()
+	for world_seed: int in 30:
+		for plant: HillDressing.Placed in HillDressing._plants_for(world_seed):
+			if Vector2(plant.at.x, plant.at.z).distance_to(Fishing.BENCH) < 1.0 + plant.half_m():
+				return "A plant on the bench in seed %d." % world_seed
+	return "" if LayoutSweep.fixed_cells().has(cell) else "The layout sweep does not know the bench."
 
 
 func test_host_size_lift_and_deadlines() -> String:

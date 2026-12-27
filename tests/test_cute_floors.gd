@@ -93,6 +93,7 @@ HillDressing/@StaticBody3D@ S5,0 11 2.783281 -61 | @ 11 4.183281 -61 Box 2.4 2.8
 HillDressing/@StaticBody3D@ S5,0 57 4.489062 45 | @ 57 5.489062 45 Box 2 2 2
 HillDressing/@StaticBody3D@ S5,0 43 4.270312 -55 | @ 43 5.270312 -55 Box 2 2 2
 HillDressing/@StaticBody3D@ S5,0 -53 4.289844 51 | @ -53 5.289844 51 Box 2 2 2
+WestRiver/RodBench/Solid S1,0 -37 1.375555 18.6 | @ -37 0.945555 18.6 Box 1.6 0.98 0.8
 WestRiver/BridgeWall S1,0 -43.03668 -1.85 12.08369 y-140.9061 | @ -39.83521 -0.34375 9.482498 Box 2.75 3.0125 0.5
 	| @ -41.96952 -0.23125 11.21663 Box 2.75 3.2375 0.5 | @ -44.10384 -0.11875 12.95076 Box 2.75 3.4625 0.5
 	| @ -46.23815 -0.00625 14.68489 Box 2.75 3.6875 0.5
@@ -717,7 +718,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 		for part: int in range(3, before.size()):
 			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 987 and real.size() == 987 else "%d solid things are written and %d stand, not 987" % [written.size(), real.size()]
+	return "" if written.size() == 989 and real.size() == 989 else "%d solid things are written and %d stand, not 989" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:

@@ -917,7 +917,8 @@ func tick(now: int) -> void:
 		return
 	# A guest can move or leave before the reply to a cast arrives.
 	for who: String in farm._pole_steps.keys():
-		if Time.get_ticks_msec() - int(farm._pole_steps[who].t) > Fishing.STEP_LIMIT_MS or not Fishing.at_bench(farm, who):
+		# A step past its limit stays, so pole_finish can say why it was not saved.
+		if not Fishing.at_bench(farm, who):
 			farm.pole_cancel(who)
 	for who: String in farm._fish_bites.keys():
 		var bite: Dictionary = farm._fish_bites[who]

@@ -309,6 +309,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return SurveyNails.KEEP
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if Fishing.on_bench(cell):
+		return Fishing.BENCH_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(cell):  # slice 420

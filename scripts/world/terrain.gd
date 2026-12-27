@@ -365,6 +365,8 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 		return ClaimPatch.DIG_REFUSAL
 	if not pad_ok and RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if not pad_ok and Fishing.on_bench(cell):
+		return Fishing.BENCH_REFUSAL
 	if not pad_ok and GroundfallCamp.on_footprint(cell):  # slice 416
 		return GroundfallCamp.DIG_REFUSAL
 	if not pad_ok and BShiftHatch.on_footprint(cell):  # slice 420

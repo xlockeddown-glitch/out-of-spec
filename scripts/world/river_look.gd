@@ -362,7 +362,7 @@ static func add_plants(parent: Node3D) -> void:
 		parent.add_child(drawing)
 
 
-const BENCH_SIZE := Vector2(1.6, 0.8)
+const BENCH_SIZE: Vector2 = Fishing.BENCH_SIZE
 const CORK := Color("#edb773")
 const BRASS := Color("#f6cd71")
 const SLATE := Color("#414158")

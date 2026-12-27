@@ -415,6 +415,9 @@ static func _rise(point: Vector2i) -> float:
 
 # --- The node ----------------------------------------------------------------------
 
+## From the highest foot to the middle of the bench top.
+const BENCH_TOP_M: float = 0.92
+
 var _bench: MeshInstance3D
 var _feet: Array[MeshInstance3D] = []
 
@@ -425,6 +428,7 @@ func _build_bench() -> void:
 		for z: float in [-0.22, 0.22]:
 			_feet.append(RoundKit.node(_bench, "Leg", "rod_leg", func(kit: RoundKit) -> void:
 				kit.can(0.075, 0.11, 1.0, RiverLook.MINT, Vector3.ZERO, Vector3.ZERO, 10), Vector3(x, 0, z)))
+	ClaimPatch.solid(_bench, Vector3(Fishing.BENCH_SIZE.x, BENCH_TOP_M + 0.06, Fishing.BENCH_SIZE.y), Vector3(0, -BENCH_TOP_M, 0))
 	_seat_bench()
 	GameState.terrain_changed.connect(_seat_bench)
 	GameState.farm_loaded.connect(_seat_bench)
@@ -437,7 +441,7 @@ func _seat_bench() -> void:
 		var at: Vector2 = Fishing.BENCH + Vector2(foot.position.x, foot.position.z)
 		foot.position.y = Terrain.height(at, GameState.dug) - 0.08
 		high = maxf(high, foot.position.y)
-	_bench.position = Vector3(Fishing.BENCH.x, high + 0.92, Fishing.BENCH.y)
+	_bench.position = Vector3(Fishing.BENCH.x, high + BENCH_TOP_M, Fishing.BENCH.y)
 	for foot: MeshInstance3D in _feet:
 		foot.scale.y = _bench.position.y - foot.position.y
 		foot.position.y -= _bench.position.y

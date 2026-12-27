@@ -1526,7 +1526,7 @@ func pole_start(part: String, player_id: String = "") -> String:
 		return "Walk up to the rod bench."
 	if part not in Fishing.PARTS:
 		return "Pick a pole part."
-	if _pole_steps.has(who):
+	if _pole_steps.has(who) and Time.get_ticks_msec() - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS:
 		return "Finish the other part first."
 	var why: String = Fishing.missing(self, Fishing.cost(part, fishing_poles.get(who, {})))
 	if why != "":
@@ -1547,8 +1547,10 @@ func pole_finish(score: int, player_id: String = "") -> Dictionary:
 	if step.is_empty() or not _can_fit(who):
 		return {"ok": false, "reason": "Start a part at the rod bench."}
 	var elapsed: int = Time.get_ticks_msec() - int(step.t)
+	if elapsed > Fishing.STEP_LIMIT_MS:
+		return {"ok": false, "reason": Fishing.STEP_RAN_OUT}
 	# Off and Skip send zero right away. Only a played round can earn a grade.
-	if score < 0 or score > 100 or elapsed < 0 or (score > 0 and elapsed < 4000) or elapsed > Fishing.STEP_LIMIT_MS:
+	if score < 0 or score > 100 or elapsed < 0 or (score > 0 and elapsed < 4000):
 		return {"ok": false, "reason": "That round did not count."}
 	var pole: Dictionary = fishing_poles.get(who, {"kind": "spare"})
 	var part: String = step.part

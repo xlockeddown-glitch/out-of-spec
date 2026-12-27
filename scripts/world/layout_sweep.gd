@@ -278,6 +278,7 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 		_box(result, prop.get_center(), prop.size * 0.5, "wonky colony")
 	_box(result, HonestyTin.FOOTPRINT.get_center(), HonestyTin.FOOTPRINT.size * 0.5, "honesty tin")  # not solid either
 	_box(result, RobotStand.FOOTPRINT.get_center(), RobotStand.FOOTPRINT.size * 0.5, "robot stand")  # nor are these
+	_box(result, Fishing.BENCH_FOOT.get_center(), Fishing.BENCH_FOOT.size * 0.5, "rod bench")
 	for id: String in StationGifts.ids():  # as if the farm had given all of them
 		for part: Dictionary in StationGifts.parts(id):
 			var ground: Rect2 = StationGifts.footprint(part)

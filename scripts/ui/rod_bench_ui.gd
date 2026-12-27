@@ -6,7 +6,8 @@ const GAMES: Array[PackedScene] = [preload("res://ui/minigames/hold_the_reading.
 const NAMES: Array[String] = ["Rod", "Drag", "Line rings"]
 const EFFECTS: Array[String] = ["Steady widens the catch zone.", "Smooth slows the marker.", "Reach lands slightly bigger fish."]
 const SUBJECTS: Array[String] = ["Match the bend to the table.", "Match the pull on each reel nut.", "Lower the ring onto its mark."]
-const SKIP: String = "Esc/Skip fits this part as Standard."
+const SKIP: String = "Skip fits this part as Standard. Cancel uses nothing."
+const WAITING: String = "Waiting for an answer"
 const INK := NotebookSticker.INK
 const PAPER := NotebookPaper.SIZE
 
@@ -21,6 +22,7 @@ var _tips: Array[Label] = []
 var _keys: Array[Button] = []
 var _color: Button
 var _close: Button
+var _cancel_key: Button
 var _before: Control
 var _blocked: bool
 var _serial: int = 0
@@ -43,22 +45,26 @@ func _ready() -> void:
 	for i: int in Fishing.PARTS.size():
 		var y: int = 68 + 218 * i
 		_heads.append(_label("", 637, y, 32))
-		_label(EFFECTS[i], 637, y + 43, 26)
-		_tips.append(_label("", 637, y + 81, 24))
-		_key(_book, Vector2(637, y + 151), 450, _start.bind(i))
+		_label(EFFECTS[i], 637, y + 41, 26)
+		_tips.append(_label("", 637, y + 76, 24))
+		_key(_book, Vector2(637, y + 154), 450, _start.bind(i))
 	_color = _key(_book, Vector2(55, 653), 280, _paint)
 	_close = _key(_book, Vector2(363, 653), 152, close)
 	_close.text = "Close"
 	add_child(_round)
 	_round.size = Vector2(960, 660)
 	_round.hide()
-	_key(_round, Vector2(390, 594), 180, close).text = "Cancel"
+	_cancel_key = _key(_round, Vector2(370, 594), 220, _cancel)
+	_cancel_key.text = "Cancel  [Esc]"
+	var badge: Label = ScopeTheme.badge(&"ui_cancel")
+	_cancel_key.add_child(badge)
+	_cancel_key.add_child(FieldPanel.BadgeKeeper.new(badge))
 	get_viewport().size_changed.connect(_fit)
 	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.farm_loaded.connect(_reset)
 	CoopSession.lost.connect(_reset)
 	for change: Signal in [GameState.fishing_poles_changed, GameState.blocks_changed, GameState.oirm_changed,
-			GameState.ore_changed, GameState.stone_changed, GameState.calibration_recorded, GameState.drift_exposure_changed, GameClock.day_started]:
+			GameState.ore_changed, GameState.stone_changed, GameState.calibration_recorded, GameState.upgrades_changed, GameState.drift_exposure_changed, GameClock.day_started]:
 		change.connect(_refresh)
 
 
@@ -135,15 +141,28 @@ func close() -> void:
 	if not visible:
 		return
 	if _game != null or _pending == &"pole_start":
-		_serial += 1
-		_pending = &""
-		FarmCommands.request(&"pole_cancel")
-		_end_game()
-		_note.text = "Canceled. No materials used."
+		_drop()
 	hide()
 	RoverController.input_blocked = _blocked
 	if is_instance_valid(_before) and _before.is_inside_tree() and _before.is_visible_in_tree():
 		_before.grab_focus()
+
+
+## Back out of a round to the bench page. Nothing is spent.
+func _cancel() -> void:
+	if _game == null:
+		return
+	_drop()
+	_refresh()
+	_safe_focus()
+
+
+func _drop() -> void:
+	_serial += 1
+	_pending = &""
+	FarmCommands.request(&"pole_cancel")
+	_end_game()
+	_note.text = "Canceled. No materials used."
 
 
 func _process(_delta: float) -> void:
@@ -171,11 +190,14 @@ func _refresh(_change: Variant = null) -> void:
 		_heads[i].text = "%s    %s" % [NAMES[i], kept]
 		_tips[i].text = Fishing.standard(GameState, part).hint
 		var cost: String = "%d stone" % price.x + (" and 1 crystal ore" if price.y else "")
+		if _pending != &"":
+			why = WAITING
 		_keys[i].disabled = why != ""
 		_keys[i].text = why if why != "" else ("%s for %s" % ["Refit" if parts.has(part) else "Make", cost])
 	_color.visible = pole.get("kind") == "own"
 	if _color.visible:
-		_color.text = "Change color (%s)" % str(pole.color).capitalize()
+		_color.disabled = _pending != &""
+		_color.text = WAITING if _color.disabled else "Change color (%s)" % str(pole.color).capitalize()
 	if _note.text.is_empty():
 		_note.text = "Fit all three parts in any order. Skip gives Standard."
 	_sketch.queue_redraw()
@@ -207,6 +229,7 @@ func _start(i: int) -> void:
 	var visit: int = _serial
 	_pending = &"pole_start"
 	_note.text = "Checking the bench..."
+	_refresh()
 	_safe_focus()
 	var why: String = await FarmCommands.request(_pending, [Fishing.PARTS[i]])
 	if visit != _serial:
@@ -215,7 +238,9 @@ func _start(i: int) -> void:
 	if why != "":
 		FarmCommands.request(&"pole_cancel")
 		_note.text = why
+		_refresh()
 		return
+	_refresh()
 	if MinigameSettings.mode() == MinigameSettings.Mode.OFF:
 		_finish(0, i)
 		return
@@ -232,6 +257,8 @@ func _start(i: int) -> void:
 	_game.set_process_input(false)
 	_game.finished.connect(_finish.bind(i))
 	_game.play(0.0, MinigameSettings.mode(), Time.get_ticks_usec(), SUBJECTS[i])
+	# Here Esc and B cancel, so the game's own Skip must not name them.
+	_game.get_node("%SkipButton").text = "SKIP"
 	_game.get_node("%SkipButton").tooltip_text = SKIP
 	_game.get_node("Panel/Content/TitleRow/Title").text = ["BEND THE ROD", "SET THE DRAG", "SPACE THE RINGS"][i]
 
@@ -251,6 +278,7 @@ func _finish(score: int, i: int) -> void:
 	var visit: int = _serial
 	_pending = &"pole_finish"
 	_note.text = "Checking the fit..."
+	_refresh()
 	var answer: Dictionary = await FarmCommands.request(_pending, [maxi(0, score)])
 	if visit != _serial:
 		return
@@ -278,10 +306,16 @@ func _paint() -> void:
 		return
 	var next: String = colors[(colors.find(_pole().color) + 1) % colors.size()]
 	_pending = &"pole_color"
+	_refresh()
 	var why: String = await FarmCommands.request(_pending, [next])
-	if visit == _serial:
-		_pending = &""
+	if visit != _serial:
+		return
+	_pending = &""
+	if FarmCommands.guest and FarmCommands._no_answer.get(&"pole_color", false):
+		_note.text = "No reply. The color may have changed. Check your pole."
+	else:
 		_note.text = why if why != "" else "Painted %s. Color changes are free." % next
+	_refresh()
 
 
 func _input(event: InputEvent) -> void:
@@ -298,7 +332,11 @@ func _input(event: InputEvent) -> void:
 			return
 		_pushed[event.axis] = signf(event.axis_value)
 	if _game != null:
-		_game._input(event)
+		# The game would take this key as Skip, which costs materials.
+		if event.is_action_pressed(&"ui_cancel"):
+			_cancel()
+		else:
+			_game._input(event)
 		return
 	var focus: Control = get_viewport().gui_get_focus_owner()
 	if event.is_action_pressed(&"ui_cancel"):
