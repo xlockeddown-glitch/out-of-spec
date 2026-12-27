@@ -237,6 +237,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_speed = MinigameSettings.speed_factor(mode)
 	_rng.seed = motion_seed
 	_score = MinigameScore.SKIPPED
+	touched = false
 	_point = 0
 	_point_scores.clear()
 	_title_label.text = MinigameScore.practice_title(game_name().to_upper(), practice)
@@ -247,6 +248,10 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	show()
 	_last_usec = Time.get_ticks_usec()
 	set_process(true)
+
+
+## True once a press has counted in this round.
+var touched: bool = false
 
 
 func is_playing() -> bool:
@@ -434,6 +439,8 @@ func _input(event: InputEvent) -> void:
 	if _stage == Stage.IDLE or not is_visible_in_tree():
 		return
 	if event.is_action_pressed(&"ui_accept"):
+		if BenchMoves.close_has_focus(self):
+			return
 		get_viewport().set_input_as_handled()
 		_on_accept()
 	elif event.is_action_pressed(&"ui_cancel"):

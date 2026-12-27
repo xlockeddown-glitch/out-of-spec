@@ -42,6 +42,17 @@ const MAX_STEP_S: float = 0.1
 const SKIP_HINT: String = "Esc/Skip calibrates without the game."
 const SETTLE_S: float = 0.5
 const RESULT_S: float = 1.4
+## Stuck needle: when it sticks, how long a light tap frees it into a slow sweep,
+## and when it comes free by itself. A tap between the two is a hard knock, and
+## costs KNOCK_COST points.
+const STICK_S: float = 0.26
+const TAP_S: float = 0.5
+const STUCK_S: float = 1.0
+const KNOCK_COST: int = 6
+const TAPPED_PERIOD: float = 1.25
+## From both sides: one leg that is far off spoils the middle. Its own error counts
+## against a mark this many times as wide.
+const LEG_WIDTH: float = 1.5
 
 const COLOR_BAR := Color(0.03, 0.06, 0.04)
 const COLOR_EDGE := Color(0.3, 0.45, 0.33)
@@ -61,6 +72,17 @@ var target: float = 0.0
 var stuck: bool = false
 var _freed: bool = false
 var _returning: bool = false
+## True once a press has counted in this round.
+var touched: bool = false
+## The period of the fine sweep now, and what the seed holds for the moves.
+var _fine_period: float = FINE_PERIOD_S
+var _return_phase: float = 0.0
+var _return_period: float = FINE_PERIOD_S
+var _free_phase: float = 0.0
+var _free_period: float = FINE_PERIOD_S
+var _knocked: bool = false
+var _first_stop: float = 0.0
+var _tip: String = ""
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -144,6 +166,12 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	rng.seed = motion_seed
 	_phase = rng.randf()
 	_fine_phase = rng.randf()
+	_draw_moves(rng)
+	touched = false
+	_knocked = false
+	_fine_period = FINE_PERIOD_S
+	_first_stop = 0.0
+	_tip = BenchMoves.lesson("both", GameState.local_player_id, practice) if move == "both" else ""
 	_score = MinigameScore.SKIPPED
 	target = 0.0
 	stuck = false
@@ -160,6 +188,19 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	show()
 	_last_usec = Time.get_ticks_usec()
 	set_process(true)
+
+
+## What the seed holds for the moves. The way back from above starts early and runs
+## fast, or starts late and runs slow, so the two legs never mirror each other.
+func _draw_moves(rng: RandomNumberGenerator) -> void:
+	if rng.randf() < 0.5:
+		_return_phase = rng.randf_range(0.05, 0.08)
+		_return_period = rng.randf_range(2.1, 2.35)
+	else:
+		_return_phase = -rng.randf_range(0.05, 0.1)
+		_return_period = rng.randf_range(2.85, 3.1)
+	_free_phase = (0.5 if rng.randf() < 0.5 else 0.0) + rng.randf_range(-0.06, 0.04)
+	_free_period = rng.randf_range(2.2, 2.5)
 
 
 func is_playing() -> bool:
@@ -218,26 +259,39 @@ func advance(seconds: float) -> void:
 func _fine_sweep() -> void:
 	var reach: float = fine_amplitude(_coarse_stop)
 	var elapsed: float = _time * _speed
-	if move == "stick" and not _freed and elapsed >= 0.26:
-		# Pause the sweep clock at the marked notch. Waiting works too.
-		stuck = elapsed < 1.06
-		if not stuck:
-			_free_glass()
-		elapsed = 0.26
+	if move == "stick" and not _freed and elapsed >= STICK_S:
+		stuck = elapsed < STICK_S + STUCK_S
+		if stuck:
+			elapsed = STICK_S
+			_stage_label.text = "TAP THE GLASS LIGHTLY" if _tap_is_light() else "HANDS OFF. LET IT COME FREE"
+		else:
+			_free_glass(false)
+			elapsed = 0.0
 	if move == "warm":
 		target = reach * 0.24 * needle_at(elapsed, 1.0, 9.0, 0.5)
-	if move == "both":
-		# Turn smoothly at the ends so a late press stays on the side the player saw.
-		_needle = needle_at(elapsed, reach, FINE_PERIOD_S, 0.0 if _returning else 0.5)
-	else:
-		_needle = needle_at(elapsed, reach, FINE_PERIOD_S, _fine_phase)
-	_stop_button.text = ("TAP THE GLASS" if stuck else "STOP") + "  [%s]" % Controls.short_prompt(&"ui_accept")
+	_needle = needle_at(elapsed, reach, _fine_period, _fine_phase)
+	_stop_button.text = ("STOP" if not stuck else "TAP THE GLASS" if _tap_is_light() else "WAIT") + "  [%s]" % Controls.short_prompt(&"ui_accept")
 
 
-func _free_glass() -> void:
+func _tap_is_light() -> bool:
+	return _time * _speed < STICK_S + TAP_S
+
+
+## The needle jumps to a new place and runs at a new pace: slowly after a light tap.
+func _free_glass(tapped: bool) -> void:
+	_knocked = tapped and not _tap_is_light()
+	_fine_period = _free_period * (TAPPED_PERIOD if tapped and not _knocked else 1.0)
+	_fine_phase = _free_phase
 	_freed = true
 	stuck = false
-	_time = 0.26 / _speed
+	_time = 0.0
+	_stage_label.text = "HARD KNOCK. READ IT AGAIN" if _knocked else "FREE AGAIN. FIND THE ZERO"
+
+
+## The score of both legs: the middle, held back by the worse leg.
+static func both_score(coarse_stop: float, first: float, second: float, sweet_half: float) -> int:
+	var worse: float = maxf(absf(first), absf(second))
+	return mini(score(coarse_stop, (first + second) * 0.5, sweet_half), score(coarse_stop, worse, sweet_half * LEG_WIDTH))
 
 
 ## The one button: stops the needle, and at the result goes on.
@@ -247,20 +301,25 @@ func press() -> void:
 	match _stage:
 		Stage.COARSE:
 			if _time >= ARM_S:
+				touched = true
 				_coarse_stop = _needle
 				_begin(Stage.SETTLE)
 		Stage.FINE:
 			if stuck:
-				_free_glass()
+				_free_glass(true)
 			elif _time >= ARM_S:
 				if move == "both" and not _returning:
-					_fine_stop = _needle
+					_first_stop = _needle
 					_returning = true
 					_begin(Stage.FINE)
 					return
-				_fine_stop = (_fine_stop + _needle) * 0.5 if _returning else _needle - target
+				if _returning:
+					_score = both_score(_coarse_stop, _first_stop, _needle, _sweet)
+					_fine_stop = (_first_stop + _needle) * 0.5
+				else:
+					_fine_stop = _needle - target
+					_score = maxi(0, score(_coarse_stop, _fine_stop, _sweet) - (KNOCK_COST if _knocked else 0))
 				_needle = _fine_stop + target
-				_score = score(_coarse_stop, _fine_stop, _sweet)
 				_begin(Stage.RESULT)
 		Stage.RESULT:
 			if _time >= RESULT_ARM_S:
@@ -291,19 +350,21 @@ func _begin(next: Stage) -> void:
 		Stage.FINE:
 			if move == "stick":
 				_fine_phase = 0.5
+			elif move == "both":
+				_fine_phase = _return_phase if _returning else 0.5
+				_fine_period = _return_period if _returning else FINE_PERIOD_S
 			_fine_sweep()
 			_stage_label.text = "STEP 2 OF 2: FINE ADJUST"
 			_hint_label.text = "Stop the needle inside the marked sweet spot at zero.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(_skip_hint(), practice), helper_name, practice)
 			match move:
 				"stick":
-					_stage_label.text = "TAP THE GLASS AT THE NOTCH OR WAIT"
+					_stage_label.text = "THE NEEDLE STICKS AT THE NOTCH"
 				"warm":
 					_stage_label.text = "WARMING UP. FOLLOW THE ZERO"
 				"both":
 					_stage_label.text = "FROM ABOVE. WE TAKE THE MIDDLE" if _returning else "FIRST FROM BELOW, THEN FROM ABOVE"
-					var tip: String = BenchMoves.lesson("both")
-					if tip != "":
-						_hint_label.text = tip + "\n" + _hint_label.text
+					if _tip != "":
+						_hint_label.text = _tip + "\n" + _hint_label.text
 		Stage.RESULT:
 			_stage_label.text = "ZERO SET"
 			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.setup_result_text(_score) if setup_hint != "" else MinigameScore.result_text(_score), practice)
@@ -324,6 +385,8 @@ func _input(event: InputEvent) -> void:
 	if _stage == Stage.IDLE or not is_visible_in_tree():
 		return
 	if event.is_action_pressed(&"ui_accept"):
+		if BenchMoves.close_has_focus(self):
+			return
 		get_viewport().set_input_as_handled()
 		press()
 	elif event.is_action_pressed(&"ui_cancel"):
@@ -361,13 +424,16 @@ func _draw_scale() -> void:
 		if move == "stick" and not _freed:
 			var notch := Vector2(mid - view * 0.6 * per_unit, top + bar_h + 10)
 			_scale.draw_arc(notch, 8, 0, TAU, 16, ScopeTheme.AMBER, 4)
+			if stuck and not _tap_is_light():
+				# Crossed out: no tap now.
+				_scale.draw_line(notch + Vector2(-12, 12), notch + Vector2(12, -12), ScopeTheme.RED, 4)
 		elif move == "warm":
 			var way: float = 1.0 if fposmod(_time * _speed, 9.0) < 4.5 else -1.0
 			var tip := Vector2(center + way * 36, top - 18)
 			_scale.draw_line(tip - Vector2(way * 48, 0), tip, ScopeTheme.TEAL, 3)
 			_scale.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-way * 12, -7), tip + Vector2(-way * 12, 7)]), ScopeTheme.TEAL)
 		elif _returning:
-			_scale.draw_rect(Rect2(mid + _fine_stop * per_unit - 4, top + bar_h + 5, 8, 10), ScopeTheme.INK)
+			_scale.draw_rect(Rect2(mid + _first_stop * per_unit - 4, top + bar_h + 5, 8, 10), ScopeTheme.INK)
 	# The sweet spot: filled, and bracketed above and below, so colour alone does not tell it.
 	var sweet_px: float = maxf(_sweet * per_unit, 2.0)
 	_scale.draw_rect(Rect2(center - sweet_px, top, 2.0 * sweet_px, bar_h), COLOR_SWEET)

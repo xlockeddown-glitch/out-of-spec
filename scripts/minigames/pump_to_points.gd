@@ -123,6 +123,7 @@ func _press_play() -> void:
 	if _since_stroke < STROKE_GAP_S:
 		return
 	_since_stroke = 0.0
+	touched = true
 	_pressure = minf(_pressure + STROKE * (1.0 + STROKE_JITTER * (_rng.randf() * 2.0 - 1.0)), MAX_PRESSURE)
 
 

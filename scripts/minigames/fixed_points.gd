@@ -88,6 +88,7 @@ func _step(_seconds: float) -> void:
 func _press_play() -> void:
 	if _time < ARM_S:
 		return
+	touched = true
 	# The reading at the press itself, not at the last frame: a crossing is only
 	# tens of milliseconds, shorter than a frame at 30 per second.
 	var at: float = reading_at(route[_point], (_time + _press_lag()) * _speed, _phase)

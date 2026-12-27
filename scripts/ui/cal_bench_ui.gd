@@ -124,6 +124,14 @@ var _round_helper: String = ""
 @onready var _glitch_layer := BenchGlitchLayer.new()
 @onready var _quiet := QuietNeedle.new()
 var _last_move: String = "new"
+## The move each round was dealt, by its motion seed and game: leaving before the
+## first press and coming back finds the same round.
+var _dealt: Dictionary = {}
+## CLOSE takes no press this soon after a round opens: the second half of a double
+## click on CALIBRATE must not leave it.
+const CLOSE_ARM_MS: int = 400
+var _round_opened_ms: int = 0
+var _was_touched: bool = false
 @onready var _round_close := Button.new()
 @onready var _aside := Label.new()
 var _playing: Control
@@ -210,7 +218,9 @@ func _ready() -> void:
 	_result.hide()
 	add_child(_quiet)
 	_round_close.text = "CLOSE"
-	_round_close.focus_mode = Control.FOCUS_NONE
+	_round_close.focus_mode = Control.FOCUS_ALL
+	_round_close.set_meta(BenchMoves.CLOSE_MARK, true)
+	BenchMoves.forget_lessons()
 	_round_close.pressed.connect(_close_round)
 	_aside.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_aside.add_theme_font_size_override(&"font_size", 18)
@@ -320,11 +330,64 @@ func _skip_games() -> void:
 	_hold_game.skip()
 
 
+## Before the first press of the scored round CLOSE leaves, and nothing is calibrated.
+## After it CLOSE does what SKIP does. A finished score is kept.
 func _close_round() -> void:
-	if int(_playing.get("_score")) >= 0:
+	if Time.get_ticks_msec() - _round_opened_ms < CLOSE_ARM_MS:
+		_playing.grab_focus()
+		return
+	var finished_round: bool = int(_playing.get("_score")) >= 0
+	if _playing.get("practice"):
+		if finished_round:
+			MinigameSettings.mark_practiced(str(_playing.get_meta(&"game_id")))
+		close()
+	elif finished_round or _playing.get("touched"):
 		_playing.call("skip")
 	else:
 		close()
+
+
+## Says on CLOSE what it does now.
+func _show_close() -> void:
+	var text: String = "CLOSE"
+	var tip: String = "Leave without calibrating. You can come back to this same round."
+	if not _playing.get("practice"):
+		if int(_playing.get("_score")) >= 0:
+			tip = "Your score is kept."
+		elif _playing.get("touched"):
+			text = "CLOSE, NO SCORE"
+			tip = "Calibrates without a score, like SKIP."
+	if _round_close.text != text:
+		_round_close.text = text
+	_round_close.tooltip_text = tip
+
+
+## The game holds the focus first. The arrows, the D-pad and Tab go to CLOSE and back.
+func _wire_close(game: Control) -> void:
+	for pair: Array in [[game, _round_close], [_round_close, game]]:
+		var from: Control = pair[0]
+		var path: NodePath = from.get_path_to(pair[1])
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			from.set_focus_neighbor(side, path)
+		from.focus_next = path
+		from.focus_previous = path
+
+
+## The same instrument, day and player get the same round until a calibration of it
+## has gone through.
+func _motion_seed(id: String) -> int:
+	var times: int = 0
+	for record: Dictionary in GameState.cal_log:
+		times += int(record.get("instrument_id", "") == id)
+	return hash([GameState.world_seed, id, GameClock.get_day_index(), GameState.local_player_id, times])
+
+
+func _calibrated_today(id: String) -> bool:
+	for i: int in range(GameState.cal_log.size() - 1, -1, -1):
+		var record: Dictionary = GameState.cal_log[i]
+		if int(record.get("day", -1)) == GameClock.get_day_index() and record.get("instrument_id", "") == id:
+			return true
+	return false
 
 
 func _start_round(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String) -> void:
@@ -334,7 +397,6 @@ func _start_round(game: Control, game_id: String, share: float, mode: int, motio
 	var row: Control = title.get_parent()
 	var content: VBoxContainer = row.get_parent()
 	var panel: PanelContainer = content.get_parent()
-	_round_close.tooltip_text = "Leave without calibrating. A finished score still counts."
 	if _round_close.get_parent() != row:
 		_round_close.reparent(row, false)
 		_aside.reparent(content, false)
@@ -359,7 +421,7 @@ func _start_round(game: Control, game_id: String, share: float, mode: int, motio
 	_aside.size.x = panel.custom_minimum_size.x - 60
 	var hint: Label = game.get("_hint_label")
 	hint.size.x = _aside.size.x
-	var tip: String = BenchMoves.lesson("quiet" if game == _quiet else game_id)
+	var tip: String = BenchMoves.lesson("quiet" if game == _quiet else game_id, GameState.local_player_id, game.get("practice"))
 	_aside.text = tip
 	_aside.visible = tip != ""
 	var fault: String = GameState.standard_problem(_budget.standard_id) if _budget.get("standard_id", "") != "" else ""
@@ -375,13 +437,18 @@ func _start_round(game: Control, game_id: String, share: float, mode: int, motio
 		_aside.show()
 		_surprise_left = 1.8
 	game.call("play", share, mode, motion_seed, subject)
+	game.set_meta(&"game_id", game_id)
 	game.focus_mode = Control.FOCUS_ALL
+	_wire_close(game)
 	game.grab_focus()
+	_round_opened_ms = Time.get_ticks_msec()
+	_was_touched = false
+	_show_close()
 	CoopWatch.begin(game, game_id)
 
 
 ## Runs an un-scored practice swing first the very first time this machine plays
-## `game_id`, then the real round with a fresh motion seed. Returns SKIPPED if
+## `game_id` (on another motion seed), then the real round. Returns SKIPPED if
 ## the bench was closed or switched rows while a round was open.
 func _play_bench_game(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String, visit: int) -> int:
 	_round_helper = ""
@@ -389,24 +456,25 @@ func _play_bench_game(game: Control, game_id: String, share: float, mode: int, m
 	var day: int = GameClock.get_day_index()
 	var level: int = GameState.skill_level(MinigameScore.SKILL, player)
 	var move: String = BenchMoves.choose(game_id, level, GameState.world_seed, _current_id, day, _last_move)
+	var round_key: String = "%d %s" % [motion_seed, game_id]
+	move = _dealt.get_or_add(round_key, move)
 	game.set("move", move)
 	if not MinigameSettings.practiced(game_id):
 		game.set(&"practice", true)
 		game.set(&"helper_name", "")
-		_start_round(game, game_id, share, mode, motion_seed, subject)
+		_start_round(game, game_id, share, mode, hash([motion_seed, "practice"]), subject)
 		await Signal(game, &"finished")
 		game.set(&"practice", false)
 		if _visit != visit:
 			return MinigameScore.SKIPPED
 		MinigameSettings.mark_practiced(game_id)
-		motion_seed = hash([motion_seed, 1])
 	game.set(&"practice", false)
 	var claimed: String = MinigameHelper.find_helper(GameState.local_player_id, CoopWatch.BENCH)
 	var started: Variant = await FarmCommands.request(&"start_minigame", [CoopWatch.BENCH, claimed])
 	if _visit != visit:
 		return MinigameScore.SKIPPED
 	_round_helper = str((started as Dictionary).get("helper", "")) if started is Dictionary and (started as Dictionary).get("ok", false) else ""
-	if BenchMoves.quiet(GameState.world_seed, _current_id, day, player):
+	if BenchMoves.quiet(GameState.world_seed, _current_id, day, player) and not _calibrated_today(_current_id):
 		_quiet.ordinary = game_id
 		game = _quiet
 		share = 0.0
@@ -494,6 +562,11 @@ func _process(delta: float) -> void:
 			if _surprise_left <= 0:
 				_aside.text = ""
 		var score: int = _playing.get("_score")
+		_show_close()
+		if _playing.get("touched") and not _was_touched:
+			# The next Space or A is the game's again.
+			_was_touched = true
+			_playing.grab_focus()
 		if _playing == _zero_game or _playing == _hold_game:
 			var skip: Button = _playing.get("_skip_button")
 			skip.text = ("KEEP" if score >= 0 else "SKIP") + "  [%s]" % Controls.short_prompt(&"ui_cancel")
@@ -805,6 +878,8 @@ func _on_instrument_selected(index: int) -> void:
 
 
 func _on_farm_loaded() -> void:
+	BenchMoves.forget_lessons()
+	_dealt.clear()
 	if visible:
 		close()
 
@@ -1345,8 +1420,7 @@ func _on_calibrate_pressed() -> void:
 		_send_core_button.disabled = true
 		# While a game is up, A and the D-pad are the game's, not the bench's.
 		_bench_focus(false)
-		# The clock is in the seed: opening the bench again is not the same sweep.
-		var motion_seed: int = hash([id, GameState.cal_log.size(), Time.get_ticks_usec()])
+		var motion_seed: int = _motion_seed(id)
 		var subject: String = GameState.instrument_name(id, true)
 		var mode: int = MinigameSettings.mode()
 		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)

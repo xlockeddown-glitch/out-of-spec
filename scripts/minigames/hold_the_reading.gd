@@ -57,6 +57,16 @@ const STEP_SLACK_S: float = 0.000001
 const SKIP_HINT: String = "Esc/Skip calibrates without the game."
 ## How much of the run the chart's trace shows, in seconds.
 const TRACE_S: float = 4.0
+## A friend at the bench: steadies the bracket (a wider one) from the first time,
+## nods off, and wakes to one hold this long. Asleep, the reading nods
+## along by this much, or by this many half bands if that is less.
+const FRIEND_S: float = 3.0
+const FRIEND_HELP: float = 0.2
+const DOZE_WARN_S: float = 1.0
+const WAKE_HOLD_S: float = 0.3
+const NOD_SIZE: float = 0.22
+const NOD_BANDS: float = 1.25
+const NOD_HZ: float = 0.9
 
 const COLOR_BAR := Color(0.03, 0.06, 0.04)
 const COLOR_EDGE := Color(0.3, 0.45, 0.33)
@@ -73,8 +83,16 @@ var result_line: String = ""
 var helper_name: String = ""
 
 var move: String = ""
+## True once a press has counted in this round.
+var touched: bool = false
+## What is held down now: the mouse, and each key and pad button by its own name.
 var _mouse: bool = false
-var _key: bool = false
+var _keys: Dictionary = {}
+## When the friend nods off, from the seed, and how long the hold that wakes them
+## has lasted. They wake once and stay awake.
+var _doze_at: float = 6.0
+var _friend_woken: bool = false
+var _wake_s: float = 0.0
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -84,10 +102,10 @@ var _wander_speed: float = 1.0
 var _phases: Array[float] = []
 var _band: float = BASE_BAND:
 	get:
-		var breath: float = 0.0
-		if move == "friend" and _stage == Stage.HOLD and _time >= 3.0:
-			breath = 0.10 * (1.0 - cos((_time - 3.0) * PI))
-		return _band * SkillPaths.factor(GameState, "sweet") * (1.0 + breath)
+		var help: float = 0.0
+		if move == "friend" and _stage == Stage.HOLD and not is_dozing():
+			help = FRIEND_HELP * clampf((_time - FRIEND_S) / 0.5, 0.0, 1.0)
+		return _band * SkillPaths.factor(GameState, "sweet") * (1.0 + help)
 var _reading: float = 0.0
 var _bracket: float = 0.0
 var _bracket_speed: float = 0.0
@@ -175,6 +193,10 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_phases = []
 	for i: int in WAVE_HZ.size():
 		_phases.append(rng.randf())
+	_doze_at = rng.randf_range(5.0, 7.5)
+	_friend_woken = false
+	_wake_s = 0.0
+	touched = false
 	_score = MinigameScore.SKIPPED
 	_wander_s = 0.0
 	_inside_s = 0.0
@@ -214,6 +236,11 @@ func bracket() -> float:
 
 func band() -> float:
 	return _band
+
+
+## True while the friend sleeps at the bench.
+func is_dozing() -> bool:
+	return move == "friend" and _stage == Stage.HOLD and not _friend_woken and _time >= _doze_at
 
 
 func is_held() -> bool:
@@ -299,8 +326,7 @@ func _run(seconds: float) -> void:
 				_stage_label.text = "DOOR OPEN" if _time < 7.0 else "DOOR CLOSED"
 				_reading += 0.24 * sin(PI * clampf((_time - 5.0) / 2.0, 0.0, 1.0))
 		"friend":
-			if _time >= 3.0:
-				_stage_label.text = 'A FRIEND ASKS, "ROOM FOR ONE MORE?"'
+			_run_friend(seconds)
 		"pair":
 			_stage_label.text = "FIRST HOLD. HIGH" if _time + STEP_SLACK_S < 6.0 else "SECOND HOLD. LOW"
 			_reading += 0.14 if _time + STEP_SLACK_S < 6.0 else -0.14
@@ -316,6 +342,25 @@ func _run(seconds: float) -> void:
 		_begin(Stage.RESULT)
 
 
+func _run_friend(seconds: float) -> void:
+	if _time < FRIEND_S:
+		return
+	if is_dozing():
+		# Only one hold begun after the nod counts.
+		_wake_s = _wake_s + seconds if _held and _hold_s <= _time - _doze_at + STEP_SLACK_S else 0.0
+		if _wake_s >= WAKE_HOLD_S:
+			_friend_woken = true
+	if is_dozing():
+		_reading += minf(NOD_SIZE, NOD_BANDS * band()) * sin(TAU * NOD_HZ * (_time - _doze_at))
+		_stage_label.text = "ASLEEP. ONE LONGER HOLD WAKES YOUR FRIEND"
+	elif _friend_woken:
+		_stage_label.text = "AWAKE AGAIN. YOUR FRIEND HOLDS IT STEADY"
+	elif _time >= _doze_at - DOZE_WARN_S:
+		_stage_label.text = "YOUR FRIEND IS NODDING OFF"
+	else:
+		_stage_label.text = 'A FRIEND ASKS, "ROOM FOR ONE MORE?"'
+
+
 ## The one button, down or up. The first press starts the run; in it the hold
 ## lifts the bracket; at the result a press goes on.
 func hold(down: bool) -> void:
@@ -328,6 +373,7 @@ func hold(down: bool) -> void:
 		return
 	match _stage:
 		Stage.READY:
+			touched = true
 			_begin(Stage.HOLD)
 			_held = true
 			_hold_s = 0.0
@@ -376,13 +422,16 @@ func _finish(with_score: int) -> void:
 
 func _drop_holds() -> void:
 	_mouse = false
-	_key = false
+	_keys.clear()
 	_held = false
 
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_WM_MOUSE_EXIT]:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		_drop_holds()
+	elif what == NOTIFICATION_WM_MOUSE_EXIT and _mouse:
+		# Only the mouse button's release can't arrive now.
+		_mouse_hold(false)
 
 
 func _mouse_hold(down: bool) -> void:
@@ -390,8 +439,20 @@ func _mouse_hold(down: bool) -> void:
 		_drop_holds()
 		return
 	_mouse = down
-	if down or not _key:
+	if down or _keys.is_empty():
 		hold(down)
+
+
+## A name for the key or pad button behind an event, so each is held by itself.
+static func _input_name(event: InputEvent) -> String:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		return "key %d" % (key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode)
+	if event is InputEventJoypadButton:
+		return "pad %d %d" % [event.device, (event as InputEventJoypadButton).button_index]
+	if event is InputEventJoypadMotion:
+		return "axis %d %d" % [event.device, (event as InputEventJoypadMotion).axis]
+	return "action"
 
 
 func _input(event: InputEvent) -> void:
@@ -401,13 +462,22 @@ func _input(event: InputEvent) -> void:
 	if _stage == Stage.IDLE or not is_visible_in_tree() or event.is_echo():
 		return
 	if event.is_action_pressed(&"ui_accept"):
+		if BenchMoves.close_has_focus(self):
+			return
 		get_viewport().set_input_as_handled()
-		_key = true
+		var name_down: String = _input_name(event)
+		# A trigger or stick reports again while it moves: still one press.
+		if event is InputEventJoypadMotion and _keys.has(name_down):
+			return
+		_keys[name_down] = true
 		hold(true)
 	elif event.is_action_released(&"ui_accept"):
+		# A press that went to CLOSE lets go there too.
+		if BenchMoves.close_has_focus(self) and not _keys.has(_input_name(event)):
+			return
 		get_viewport().set_input_as_handled()
-		_key = false
-		if not _mouse:
+		_keys.erase(_input_name(event))
+		if not _mouse and _keys.is_empty():
 			hold(false)
 	elif event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -441,9 +511,17 @@ func _draw_chart() -> void:
 		if move == "door" and _time + STEP_SLACK_S >= 4.0 and _time < 7.0:
 			for i: int in 3:
 				_chart.draw_arc(Vector2(w - 70 + 14 * i, 23), 9, -PI, 0, 10, ScopeTheme.AMBER, 3)
-		elif move == "friend" and _time >= 3.0:
+		elif move == "friend" and _time >= FRIEND_S:
+			# Two eyes: open circles, or closed lines when the friend sleeps.
 			for side: int in [-1, 1]:
-				_chart.draw_circle(Vector2(w - 60 + side * 42 * _band, 20), 5, ScopeTheme.TEAL)
+				var eye := Vector2(w - 60 + side * 11, 20)
+				if is_dozing():
+					_chart.draw_line(eye - Vector2(7, 0), eye + Vector2(7, 0), ScopeTheme.AMBER, 4)
+				else:
+					_chart.draw_circle(eye, 6, ScopeTheme.TEAL)
+			if is_dozing():
+				_chart.draw_rect(Rect2(w - 85, 36, 50, 8), ScopeTheme.INK, false, 2)
+				_chart.draw_rect(Rect2(w - 85, 36, 50 * clampf(_wake_s / WAKE_HOLD_S, 0, 1), 8), ScopeTheme.AMBER)
 		elif move == "pair":
 			_chart.draw_line(Vector2(w / 2, h - 16), Vector2(w / 2, h), ScopeTheme.INK, 3)
 			_chart.draw_string(get_theme_default_font(), Vector2(w - 70, 26), "1/2" if _time + STEP_SLACK_S < 6.0 else "2/2", 0, -1, 20)

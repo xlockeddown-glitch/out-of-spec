@@ -41,11 +41,30 @@ static func quiet(world: int, id: String, day: int, player: String) -> bool:
 	return posmod(hash(["quiet", world, id, day, player]), 20) == 0
 
 
-static func lesson(game: String) -> String:
-	if _seen.has(game):
+## Each player's first line about a game. A practice round shows it too, and does
+## not use it up: the first real round says it again.
+static func lesson(game: String, player: String, practice: bool = false) -> String:
+	var key: String = "%s/%s" % [player, game]
+	if _seen.has(key):
 		return ""
-	_seen[game] = true
+	if not practice:
+		_seen[key] = true
 	return LESSONS[game]
+
+
+## A new or loaded farm starts the lessons again.
+static func forget_lessons() -> void:
+	_seen.clear()
+
+
+## Marks the bench's CLOSE button. While it holds the focus, a round leaves the
+## accept key and the pad's button to it.
+const CLOSE_MARK: StringName = &"round_close"
+
+
+static func close_has_focus(game: Control) -> bool:
+	var owner: Control = game.get_viewport().gui_get_focus_owner()
+	return owner != null and owner.has_meta(CLOSE_MARK)
 
 
 static func surprise() -> String:

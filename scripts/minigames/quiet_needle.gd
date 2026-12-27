@@ -2,10 +2,18 @@ class_name QuietNeedle
 extends BenchGame
 ## The day's real game still decides which part of the calibration a score affects.
 
-const FADE: float = 1.6
-const BEAT: float = 1.2
+## Each step comes to rest once. The seed sets how long that takes, and whether it
+## stops for a moment on the way. In seconds at Standard.
+const BEAT_MIN: float = 1.0
+const BEAT_MAX: float = 1.35
+const PAUSE_MIN: float = 0.25
+const PAUSE_MAX: float = 0.4
+## A step with no press by this long after the still moment is missed.
+const LATE: float = 0.6
 var ordinary: String = MinigameScore.SET_THE_ZERO
-var _bumped: bool = false
+var _beat: float = BEAT_MIN
+var _pause_at: float = 0.0
+var _pause: float = 0.0
 var _hum := AudioStreamPlayer.new()
 
 
@@ -29,23 +37,31 @@ func point_count() -> int:
 
 
 func action_word() -> String:
-	return ["WAIT", "READ", "SEAL"][_point]
+	return ["LOCK", "READ", "SEAL"][_point]
 
 
 func _start_point(index: int) -> void:
+	_beat = _rng.randf_range(BEAT_MIN, BEAT_MAX)
+	_pause_at = _beat * _rng.randf_range(0.35, 0.5)
+	_pause = _rng.randf_range(PAUSE_MIN, PAUSE_MAX) if _rng.randf() < 0.5 else 0.0
 	if index == 0:
-		_bumped = false
 		_hum.play()
 		_title_label.text = "THE NEEDLE HUMS"
 	else:
+		_hum.stop()
 		_title_label.text = game_name().to_upper()
-	_stage_label.text = ["1 OF 3. HOLD STILL", "2 OF 3. THE STILL MOMENT", "3 OF 3. SET THE SEAL"][index]
+	_stage_label.text = ["1 OF 3. LOCK THE NEEDLE", "2 OF 3. THE STILL MOMENT", "3 OF 3. SET THE SEAL"][index]
 	_refresh_prompts()
 
 
 func _point_hint() -> String:
-	return ["Hands off until the noise fades.", "Press as the needle rests at the center.",
+	return ["Press when the noise falls silent.", "Press as the needle rests at the center.",
 		"Press as the stamp meets the line."][_point]
+
+
+## Seconds from the still moment, `elapsed` into the step: below 0 before it.
+func offset_at(elapsed: float) -> float:
+	return elapsed - clampf(elapsed - _pause_at, 0.0, _pause) - _beat
 
 
 func _process(delta: float) -> void:
@@ -54,24 +70,18 @@ func _process(delta: float) -> void:
 
 
 func _step(_seconds: float) -> void:
+	var offset: float = offset_at(_time * _speed)
 	if _point == 0:
-		var remaining: float = maxf(0.0, 1.0 - _time * _speed / FADE)
-		_hum.volume_linear = db_to_linear(-24.0) * ceilf(remaining * 4.0) / 4.0
-		if remaining <= 0:
-			_hum.stop()
-			_point_done(0 if _bumped else 100)
-	elif _time * _speed >= 2.0 * BEAT:
+		_hum.volume_linear = db_to_linear(-24.0) * clampf(absf(offset), 0.0, 1.0)
+	if offset >= LATE:
 		_point_done(0)
 
 
 func _press_play() -> void:
 	if _time < ARM_S:
 		return
-	if _point == 0:
-		_bumped = true
-		_stage_label.text = "A BUMP. LET IT SETTLE"
-	else:
-		_point_done(FixedPoints.read_score((_time + _press_lag()) * _speed - BEAT, _sweet * 1.8))
+	touched = true
+	_point_done(FixedPoints.read_score(offset_at((_time + _press_lag()) * _speed), _sweet * 1.8))
 
 
 func _finish(with_score: int) -> void:
@@ -83,8 +93,7 @@ func _draw_scale() -> void:
 	if _stage == Stage.IDLE:
 		return
 	var mid: Vector2 = _scale.size * 0.5
-	var elapsed: float = _time * _speed
-	var offset: float = elapsed - BEAT
+	var offset: float = offset_at(_time * _speed)
 	var half: float = _sweet * 1.8
 	var ink: Color = ScopeTheme.TEAL if absf(offset) <= half else (ScopeTheme.AMBER if absf(offset) < half * 3 else ScopeTheme.RED)
 	_scale.draw_rect(Rect2(Vector2.ZERO, _scale.size), ScopeTheme.GLASS_DEEP)
@@ -98,12 +107,14 @@ func _draw_scale() -> void:
 		_scale.draw_string(get_theme_default_font(), mid + Vector2(-150, 8), "%d of 100" % value, HORIZONTAL_ALIGNMENT_CENTER, 300, 28, ScopeTheme.INK)
 		return
 	if _point == 0:
-		var steps: int = ceili(4 * (1.0 - elapsed / FADE))
+		# The noise: tall bars far from the silence, a flat line at it.
+		var loud: float = maxf(0.0, absf(offset) - half * 0.4) * 5.0
 		for i: int in range(-18, 19):
-			var size_y: float = 2 + steps * (3 + absi(i * 7) % 6)
-			_scale.draw_rect(Rect2(mid.x + i * 14 - 3, mid.y - size_y, 6, size_y * 2), ScopeTheme.TEAL)
+			var size_y: float = 2 + loud * (3 + absi(i * 7) % 6)
+			_scale.draw_rect(Rect2(mid.x + i * 14 - 3, mid.y - size_y, 6, size_y * 2), ink)
+		_scale.draw_string(get_theme_default_font(), Vector2(mid.x - 60, 24), "SILENT" if absf(offset) <= half else "FADING" if offset < 0 else "RISING", HORIZONTAL_ALIGNMENT_CENTER, 120, 22, ink)
 	elif _point == 1:
-		var width: float = mid.x * 0.85 / BEAT
+		var width: float = mid.x * 0.85 / BEAT_MAX
 		var x: float = mid.x + signf(offset) * maxf(0, absf(offset) - half * 0.4) * width
 		_scale.draw_rect(Rect2(mid.x - half * width, 29, half * width * 2, 92), Color(ScopeTheme.TEAL, 0.45))
 		for i: int in range(-10, 11):
@@ -113,8 +124,8 @@ func _draw_scale() -> void:
 		_scale.draw_circle(Vector2(x, 38), 9, ink)
 		_scale.draw_string(get_theme_default_font(), Vector2(mid.x + 70, 64), "STILL" if absf(offset) <= half else "EARLY" if offset < 0 else "LATE", 0, -1, 22, ink)
 	else:
-		var y: float = 84 + offset * 36
-		_scale.draw_rect(Rect2(mid.x - 125, 84 - half * 36, 250, half * 72), ScopeTheme.TEAL)
+		var y: float = 84 + offset * 33
+		_scale.draw_rect(Rect2(mid.x - 125, 84 - half * 33, 250, half * 66), ScopeTheme.TEAL)
 		_scale.draw_rect(Rect2(mid.x - 12, y - 24, 24, 23), ScopeTheme.TERRA)
 		_scale.draw_circle(Vector2(mid.x, y - 24), 15, ScopeTheme.TERRA)
 		_scale.draw_rect(Rect2(mid.x - 50, y - 9, 100, 9), ScopeTheme.ENAMEL)
