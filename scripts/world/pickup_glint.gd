@@ -119,6 +119,8 @@ func mark(at: Vector3, foot: Vector2, selected: bool, ring_only: bool = false) -
 
 static func _stamp(group: MultiMesh, pose: Transform3D, ink: Color) -> void:
 	var i: int = group.visible_instance_count
+	if i >= group.instance_count:
+		return
 	group.set_instance_transform(i, pose)
 	group.set_instance_custom_data(i, ink)
 	group.visible_instance_count = i + 1
