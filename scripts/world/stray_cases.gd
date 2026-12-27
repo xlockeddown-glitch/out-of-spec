@@ -53,14 +53,14 @@ static func inside(world: int, opened: int) -> String:
 	return THINGS[packed(world, opened)]
 
 # The larger half after a miss has floor(n/2) candidates. Tidy allows twice the misses.
-static func grade(n: int, used: int) -> String:
+static func grade(n: int, used: int, allowance: float = 1.0) -> String:
 	var clean := 0
 	for remaining: int in range(1, n + 1):
 		var choices := remaining
 		while choices > 0:
 			clean += 1
 			choices >>= 1
-	return "clean" if used <= clean else ("tidy" if used <= 2 * clean - n else "open")
+	return "clean" if used <= roundi(clean * allowance) else ("tidy" if used <= roundi((2 * clean - n) * allowance) else "open")
 
 func press(pin: int) -> String:
 	if up.size() == order.size() or pin < 0 or pin >= order.size():
@@ -79,13 +79,13 @@ func press(pin: int) -> String:
 			ruled.append(i)
 	return "Try to the right." if next > pin else "Try to the left."
 
-func replay(sequence: String, claim: String) -> bool:
+func replay(sequence: String) -> bool:
 	if sequence.length() > LIMIT:
 		return false
 	for digit: String in sequence:
 		if press(digit.unicode_at(0) - 48).is_empty():
 			return false
-	return up.size() == order.size() and grade(order.size(), count) == claim
+	return up.size() == order.size()
 
 static func mask(row: Dictionary, day: int) -> int:
 	return row.mask if row.get("day") == day else 0

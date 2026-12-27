@@ -267,7 +267,7 @@ static func job_open(farm: Node, job: String, player_id: String) -> bool:
 			# The bench is public. A morning ask can wait for today's flight.
 			var flight: float = Shuttle.next_bookable(Shuttle.HULLABALOO, GameClock.elapsed_days)
 			return flight >= 0.0 and flight < day and farm.shuttle_licensed and farm.has_reached(Shuttle.PHOBOS) \
-				and (farm.hullabaloo_voucher == Hullabaloo.HELD or farm.credits >= Shuttle.fare())
+				and (farm.hullabaloo_voucher == Hullabaloo.HELD or farm.credits >= Shuttle.fare(farm.skill_perk("shuttle_fare", player_id)))
 	return false
 
 

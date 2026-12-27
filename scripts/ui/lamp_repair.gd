@@ -68,8 +68,12 @@ func _process(_delta: float) -> void:
 	elif not hub.can_mend() or get_tree().paused or QuestsUI.other_panel_open(get_tree(), host):
 		queue_free()
 
+func _tidy_neat() -> bool:
+	return GameState.skill_perk("tidy_neat", GameState.local_player_id) > 0
+
 func _refresh() -> void:
-	status.text = "String %d of 3     %d dead     Touches %d     Neat within %d" % [slot + 1, job.dead.size(), job.touches, 4 * job.faults]
+	status.text = "String %d of %d     %d dead     Touches %d     Neat within %d" % [
+		slot + 1, L.daily(GameState, GameState.local_player_id), job.dead.size(), job.touches, job.neat_limit(_tidy_neat())]
 	var action := "Test after lamp %d" % index if testing else "Swap lamp %d" % (index + 1)
 	panel.note.text = "All lit!" if won else "Saving..." if waiting else "Send it again" if job.dead.is_empty() else action
 	result.text = job.message
@@ -152,7 +156,7 @@ func _send() -> void:
 	waiting = true
 	job.message = "All lit. Saving it."
 	_refresh()
-	var answer: Dictionary = await FarmCommands.request(&"mend_lamps", [day, slot, job.history, job.grade()])
+	var answer: Dictionary = await FarmCommands.request(&"mend_lamps", [day, slot, job.history, job.grade(_tidy_neat())])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	waiting = false

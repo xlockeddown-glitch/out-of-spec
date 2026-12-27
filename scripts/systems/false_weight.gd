@@ -28,9 +28,28 @@ var proof: String = ""
 var hidden: int
 var kind: int
 
+# The extra set steps by 7, so the easy set's answer names its weight only one day in nine.
 static func answer(world: int, day: int, which: int) -> int:
-	var roll: int = (ZoneDepth.stream(world, "false_weight", which, 0) + day * 5) % (9 if which == 0 else 16)
-	return -1 - roll if roll < 8 or which == 0 else roll - 7
+	var roll: int = (ZoneDepth.stream(world, "false_weight", which, 0) + day * (7 if which == 2 else 5)) % (16 if which == 1 else 9)
+	return -1 - roll if roll < 8 or which != 1 else roll - 7
+
+static func daily(farm: Node, who: String) -> int:
+	return 2 + int(farm.skill_perk("extra_weight", who))
+
+# Both ends rule out the same true weights. Keep the answer and both
+# original sets independent of the number of hints and extra sets.
+static func puzzle(farm: Node, who: String, day: int, which: int) -> FalseWeight:
+	var game := FalseWeight.new(which, answer(farm.world_seed, day, which))
+	var keep: int = roundi(game.marks.size() * farm.skill_perk("weight_hint", who))
+	var others: Array = range(1, game.marks.size() + 1)
+	others.erase(absi(game.hidden))
+	var roll: int = ZoneDepth.stream(farm.world_seed, "weight_hint", which, day)
+	for i: int in game.marks.size() - keep:
+		var number: int = others.pop_at(ZoneDepth.draw(roll, i, others.size()))
+		game.marks[number - 1] = 0
+		game.possible.erase(-number)
+		game.possible.erase(number)
+	return game
 
 static func story(world: int, ordinal: int) -> String:
 	return LINES[(ZoneDepth.stream(world, "brass", 0, 0) + ordinal * 5) % 12]
@@ -38,11 +57,11 @@ static func story(world: int, ordinal: int) -> String:
 func _init(which: int, secret: int) -> void:
 	kind = which
 	hidden = secret
-	for number: int in range(1, 10 - kind):
+	for number: int in range(1, 9 if kind == 1 else 10):
 		possible.append(-number)
-		if kind:
+		if kind == 1:
 			possible.append(number)
-		marks.append(3 if kind else 1)
+		marks.append(3 if kind == 1 else 1)
 
 static func tip(secret: int, left: int, right: int) -> int:
 	var bit: int = 1 << (absi(secret) - 1)
@@ -89,14 +108,14 @@ func proves(named: int, text: String) -> bool:
 	return count() == 1 and named == absi(possible[0])
 
 func grade() -> String:
-	var extra: int = proof.length() / 3 - 2 - kind
+	var extra: int = proof.length() / 3 - 2 - int(kind == 1)
 	return "neat" if extra <= 0 else ("sound" if extra <= 2 else "found")
 
 # Columns of the two easy rows give all nine pairs of outcomes. The hard
 # columns are nonzero and distinct even up to reversal (heavy vs light).
 static func plan(secret: int, which: int) -> String:
 	var game := FalseWeight.new(which, secret)
-	for pair: Array in ([[7, 56], [73, 146]] if which == 0 else [[80, 160], [38, 88], [193, 26]]):
+	for pair: Array in ([[7, 56], [73, 146]] if which != 1 else [[80, 160], [38, 88], [193, 26]]):
 		game.weigh(pair[0], pair[1])
 		if game.count() == 1:
 			break
@@ -133,10 +152,10 @@ static func valid(book: Variant) -> bool:
 			return false
 		if not r.get("count") is int or r.count < 1 or r.count > book.total or not r.get("neat") is int:
 			return false
-		if not r.get("today") is Array or r.today.size() not in [1, 2] or r.count > 2 * (r.day + 1):
+		if not r.get("today") is Array or r.today.size() not in [1, 2, 3] or r.count > 3 * r.day + r.today.size():
 			return false
 		var neat: int = 0
-		var kinds: Array[String] = ["0", "1"]
+		var kinds: Array[String] = ["0", "1", "2"]
 		for stamp: Variant in r.today:
 			if not stamp is String or stamp.length() < 2 or stamp.length() > 6 or stamp[0] not in kinds or stamp.substr(1) not in ["neat", "sound", "found"]:
 				return false

@@ -55,10 +55,13 @@ static func sites(world: int, day: int) -> Array[Vector2]:
 	_sites.clear()
 	return _sites
 
-static func layer(world: int, day: int, slot: int, level: int, ordinary: bool = false) -> int:
+static func layer(world: int, day: int, slot: int, level: int, ordinary: bool = false, rare_rate: float = 1.0) -> int:
 	var roll := ZoneDepth.stream(world, "brush", 0, day)
 	var rank := (slot + ZoneDepth.draw(roll, 0, 3)) % 3
-	if not ordinary and rank == 2 and ZoneDepth.draw(roll, 1, 3) == 0:
+	# Keep the original two winning faces (0 and 3). The perk adds a third.
+	var face: int = ZoneDepth.draw(roll, 1, 6)
+	var rank_of_face: int = (face % 3) * 2 + int(face >= 3)
+	if not ordinary and rank == 2 and rank_of_face < roundi(2 * rare_rate):
 		return 3
 	return maxi(0, int(level >= 5) + int(level >= 12) - rank)
 

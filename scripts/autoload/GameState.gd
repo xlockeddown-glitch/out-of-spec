@@ -5188,15 +5188,32 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 	if not perk.get("steps") is Array or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT]:
 		return {}
 	var best: Dictionary = {}
+	var previous: int = 0
 	for step: Variant in perk.steps:
 		if not step is Dictionary or typeof(step.get("level")) not in [TYPE_INT, TYPE_FLOAT] \
 				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
 			return {}
 		var value: float = step.value
-		if float(step.level) not in [10.0, 30.0, 60.0] or not is_finite(value) or value < 0.0 \
-				or (perk.base == 1 and value == 0.0) or (perk.base == 0 and value > 1.0):
+		if float(step.level) not in [10.0, 30.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
 			return {}
-		if step.level <= level and step.level > best.get("level", 0):
+		previous = int(step.level)
+		match perk.id:
+			"extra_strings":
+				if value not in [1.0, 2.0]:
+					return {}
+			"extra_weight", "tidy_neat", "extra_refills":
+				if value != 1.0:
+					return {}
+			"weight_hint", "shuttle_fare":
+				if value < 0.5 or value >= 1.0:
+					return {}
+			"vent_trail", "case_presses", "rare_shape", "social_gain":
+				if value <= 1.0 or value > 2.0:
+					return {}
+			_:
+				if perk.base == 0 and value > 1.0:
+					return {}
+		if step.level <= level:
 			best = step
 	return best
 
@@ -5207,6 +5224,15 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"run_drain": ["stamina", 1.0], "stamina_refill": ["stamina", 1.0], "climb_drain": ["climbing", 1.0],
 	"lamp_reach": ["spelunking", 1.0], "air_use": ["suit_ops", 1.0], "extra_refills": ["suit_ops", 0.0],
 	"extra_find": ["scavenging", 0.0],
+	"vent_trail": ["navigation", 1.0],
+	"case_presses": ["bypass", 1.0],
+	"extra_strings": ["electrics", 0.0],
+	"tidy_neat": ["electrics", 0.0],
+	"rare_shape": ["archaeology", 1.0],
+	"social_gain": ["relationships", 1.0],
+	"shuttle_fare": ["piloting", 1.0],
+	"weight_hint": ["metrology_theory", 1.0],
+	"extra_weight": ["metrology_theory", 0.0],
 }
 
 
@@ -5222,7 +5248,8 @@ func _perk_row(perk_id: String) -> Dictionary:
 			push_error("Perk \"%s\" is not in PERK_BASES, so it does nothing." % perk_id)
 		return {}
 	var perk: Dictionary = DataManager.get_record(SKILLS_TABLE, perk_id, "perks")
-	if typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
+	if not perk.get("id") is String or perk.id != perk_id \
+			or typeof(perk.get("base")) not in [TYPE_INT, TYPE_FLOAT] or perk.base != PERK_BASES[perk_id][1] \
 			or not perk.get("skill") is String or perk.skill != PERK_BASES[perk_id][0] or not DataManager.has_record(SKILLS_TABLE, perk.skill, "skills"):
 		return {}
 	return perk
@@ -5435,8 +5462,15 @@ func skill_up_text(skill_id: String, level: int) -> String:
 ## The levels that gave the skill's perks in use at `level`, leaving older rates behind.
 func _perk_levels(skill_id: String, level: int) -> Array[int]:
 	var levels: Array[int] = []
+	# The maze map and brush shortcuts predate the perk table.
+	if skill_id in ["navigation", "archaeology"] and level >= 10:
+		levels.append(10)
+	if skill_id == "archaeology" and level >= 30:
+		levels.append(30)
 	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "perks"):
-		var perk: Dictionary = _perk_row(str(row.get("id", "")))
+		if not row.get("skill") is String or row.skill != skill_id or not row.get("id") is String:
+			continue
+		var perk: Dictionary = _perk_row(row.id)
 		if perk.get("skill") == skill_id:
 			var step: Dictionary = _perk_step(perk, level)
 			if not step.is_empty():
@@ -5604,6 +5638,14 @@ func beside_in_dome(npc_id: String, player_id: String = "") -> bool:
 	return place_of(_player(player_id)) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
 
 
+## Spread tenths over ten days. A higher rate keeps every bonus day the
+## lower rate had, even on a two-point chat. No fractions need saving.
+func social_gain(points: int, day: int, player_id: String) -> int:
+	var tenths: int = roundi(points * skill_perk("social_gain", player_id) * 10)
+	var turn: int = (day * 3) % 10
+	return tenths / 10 + int(turn < tenths % 10)
+
+
 ## Host: Relationships XP and mood effects, once per NPC per day per player.
 func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -5625,8 +5667,8 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	var own: Dictionary = _talked_on.get_or_add(who, {})
 	own[npc_id] = day
-	_award_xp("talk_npc", who)
 	NpcMoods.event(self, "talk", "", who, npc_id)
+	_award_xp("talk_npc", who)
 	return ""
 
 
@@ -8288,12 +8330,13 @@ func book_shuttle(moon: String, party_ids: Array, player_id: String = "") -> Str
 	var hub_ready: bool = Shuttle.is_moon(moon) and ZoneData.is_playable(StringName(moon))
 	if moon == Shuttle.HULLABALOO and not has_reached(Shuttle.PHOBOS):
 		return Hullabaloo.line("phobos_first")
-	var total: int = Shuttle.fare() * party.size()
+	var rate: float = skill_perk("shuttle_fare", id)
+	var total: int = Shuttle.fare(rate) * party.size()
 	# The leaflet's voucher pays for everyone. Two who press at once stand in one party, so the
 	# second press finds them gone from the farm: nobody pays for a trip they thought was free.
 	var free: bool = moon == Shuttle.HULLABALOO and hullabaloo_voucher == Hullabaloo.HELD
 	var purse: int = maxi(credits, total) if free else credits
-	var reason: String = Shuttle.trip_problem(moon, lab_level(), shuttle_licensed, purse, party.size(), GameClock.elapsed_days, hub_ready)
+	var reason: String = Shuttle.trip_problem(moon, lab_level(), shuttle_licensed, purse, party.size(), GameClock.elapsed_days, hub_ready, rate)
 	if reason != "":
 		return reason
 	if free:
@@ -8398,8 +8441,8 @@ func expedition_quest_taken(player_id: String) -> bool:
 ## What an expedition would cost the party at the terminal now ({ fare, needed, buy,
 ## supplies, total }, Shuttle.expedition_cost): the host books with it, and the terminal's
 ## panel shows it (a guest's copy has the synced camp supplies).
-func expedition_cost(people: int) -> Dictionary:
-	return Shuttle.expedition_cost(people, camp_supplies)
+func expedition_cost(people: int, player_id: String = "") -> Dictionary:
+	return Shuttle.expedition_cost(people, camp_supplies, skill_perk("shuttle_fare", player_id))
 
 
 ## Books an expedition to `moon` (Deimos) for the party at the pad's terminal. Runs on
@@ -8425,10 +8468,10 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	if expedition_quest_taken(id):
 		open_camp(moon)
 	var reason: String = Shuttle.expedition_problem(moon, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
-		hub_ready, lab_gate_level(permit), lab_gate_open(permit), expedition_quest_taken(id), camp_supplies)
+		hub_ready, lab_gate_level(permit), lab_gate_open(permit), expedition_quest_taken(id), camp_supplies, skill_perk("shuttle_fare", id))
 	if reason != "":
 		return reason
-	var cost: Dictionary = expedition_cost(party.size())
+	var cost: Dictionary = expedition_cost(party.size(), id)
 	if shown_total != int(cost["total"]):
 		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
 	add_credits(-int(cost["total"]))
@@ -8469,11 +8512,12 @@ func book_long_haul(place: String, party_ids: Array, shown_total: int, player_id
 		if shuttle_trips.has(flyer):
 			return Shuttle.text("haul_already_text")
 	var permit: String = "expedition_permit"
+	var rate: float = skill_perk("shuttle_fare", id)
 	var reason: String = Shuttle.haul_problem(place, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
-		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), camp_supplies)
+		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), camp_supplies, rate)
 	if reason != "":
 		return reason
-	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), camp_supplies)
+	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), camp_supplies, rate)
 	if shown_total != int(cost["total"]):
 		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
 	add_credits(-int(cost["total"]))
@@ -14462,13 +14506,16 @@ func play_it_back(day: int, slot: int, notes: String, player_id: String = "") ->
 	if not Chimes.valid(next, guest_ids):
 		return {"ok": false, "reason": "The book is full."}
 	chimes = next
-	var xp := int(DataManager.get_record(SKILLS_TABLE, "chimes_%d" % notes.length(), "xp_sources").xp)
+	var source: Dictionary = DataManager.get_record(SKILLS_TABLE, "chimes_%d" % notes.length(), "xp_sources")
+	var xp: int = social_gain(int(source.xp), day, who)
 	_walk_xp("relationships", xp, who)
 	chimes_changed.emit()
 	return {"ok": true, "xp": xp}
 
 
-func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: String = "") -> Dictionary:
+## The host grades the replayed log at its own level for the player. The guest's claim is ignored,
+## since a guest can level up on the host before its copy hears of it.
+func mend_lamps(day: int, slot: int, actions: String, _claim: String, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var walkers := _walkers()
 	var pose: Array = walkers.moon_poses(Shuttle.HULLABALOO).get(who, [])
@@ -14478,23 +14525,24 @@ func mend_lamps(day: int, slot: int, actions: String, grade: String, player_id: 
 	if day != GameClock.get_day_index():
 		return {"ok": false, "reason": Lamps.NEW_DAY}
 	var mask := Lamps.today(lamp_strings, who, day)
-	if slot < 0 or slot >= Lamps.DAILY or mask & (1 << slot):
+	if slot < 0 or slot >= Lamps.daily(self, who) or mask & (1 << slot):
 		return {"ok": false, "reason": Lamps.GONE}
 	var job := Lamps.new(Lamps.draw(world_seed, day, slot))
-	if not job.replay(actions) or job.grade() != grade:
+	if not job.replay(actions):
 		return {"ok": false, "reason": "Check the string again."}
+	var grade: String = job.grade(skill_perk("tidy_neat", who) > 0)
 	var players: Dictionary = lamp_strings.get("players", {}).duplicate()
 	var row: Dictionary = players.get(who, {})
 	players[who] = {"day": day, "mask": mask | (1 << slot), "count": row.get("count", 0) + 1,
-		"neat": row.get("neat", 0) + int(job.grade() == "neat")}
+		"neat": row.get("neat", 0) + int(grade == "neat")}
 	var next := {"total": lamp_strings.get("total", 0) + 1, "players": players}
 	if not Lamps.valid(next):
 		return {"ok": false, "reason": "The book is full."}
 	lamp_strings = next
-	var xp := int(DataManager.get_record(SKILLS_TABLE, "lamp_" + job.grade(), "xp_sources").xp)
+	var xp := int(DataManager.get_record(SKILLS_TABLE, "lamp_" + grade, "xp_sources").xp)
 	_walk_xp("electrics", xp, who)
 	lamps_changed.emit()
-	return {"ok": true, "grade": job.grade(), "xp": xp}
+	return {"ok": true, "grade": grade, "xp": xp}
 
 
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,
@@ -20089,9 +20137,9 @@ func solve_false_weight(day: int, kind: int, named: int, proof: String, player_i
 	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0 or walkers.is_riding(who) or CoopBeds.in_bed.has(who) \
 			or entry.get("moon") != Shuttle.BELT or not walkers.spot(entry.pose).distance_to(FalseWeight.TABLE) <= reach:
 		return "Stand beside the round table at the belt."
-	if day != GameClock.get_day_index() or kind not in [0, 1]:
+	if day != GameClock.get_day_index() or kind < 0 or kind >= FalseWeight.daily(self, who):
 		return "The prospectors have brought fresh sets."
-	var game := FalseWeight.new(kind, FalseWeight.answer(world_seed, day, kind))
+	var game := FalseWeight.puzzle(self, who, day, kind)
 	if not game.proves(named, proof):
 		return "Those weighings do not prove it."
 	var previous: Dictionary = FalseWeight.row(false_weights, who)
@@ -20256,7 +20304,8 @@ func climb_slab(day: int, route: int, moves: String, player_id: String = "") -> 
 	return ""
 
 
-func open_stray_case(day: int, which: int, presses: String, claim: String, player_id: String = "") -> Dictionary:
+## Graded by the host like mend_lamps. The guest's claim is ignored.
+func open_stray_case(day: int, which: int, presses: String, _claim: String, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var walkers := _walkers()
 	var poses: Dictionary = walkers.moon_poses(Shuttle.DEIMOS)
@@ -20274,16 +20323,17 @@ func open_stray_case(day: int, which: int, presses: String, claim: String, playe
 	var lock := StrayCases.new()
 	lock.order = StrayCases.pins(world_seed, day, which)
 	var total: int = stray_cases.get("total", 0)
-	if not lock.replay(presses, claim) or total >= StrayCases.MAX_COUNT:
+	if not lock.replay(presses) or total >= StrayCases.MAX_COUNT:
 		return {"ok": false, "reason": "The lock record didn't match."}
+	var grade: String = StrayCases.grade(lock.order.size(), lock.count, skill_perk("case_presses", who))
 	var opened: int = row.get("opened", 0)
 	var inside := StrayCases.inside(world_seed, opened)
-	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(claim == "clean"),
+	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(grade == "clean"),
 		"day": day, "mask": mask | (1 << which)}
 	stray_cases = {"total": total + 1, "players": players}
-	_award_xp("stray_" + claim, who)
+	_award_xp("stray_" + grade, who)
 	stray_cases_changed.emit()
-	return {"ok": true, "grade": claim, "inside": inside}
+	return {"ok": true, "grade": grade, "inside": inside}
 
 
 func forage_taken_today() -> Array[String]:
@@ -20485,7 +20535,7 @@ func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String =
 	if why != "" or mode not in MinigameSettings.Mode.values():
 		return {"ok": false, "reason": why if why != "" else "Choose a game setting."}
 	var level := skill_level("archaeology", who)
-	var band := OldShapes.layer(world_seed, day, slot, level)
+	var band := OldShapes.layer(world_seed, day, slot, level, false, skill_perk("rare_shape", who))
 	if not play and band < 3 and level >= OldShapes.MASTER[band]:
 		return {"ok": false, "reason": "Hold to play."}
 	var under := OldShapes.layer(world_seed, day, slot, level, true)
@@ -20508,7 +20558,7 @@ func shape_start(slot: int, day: int, mode: int, play: bool, player_id: String =
 func shape_quick(slot: int, day: int, player_id: String = "") -> Dictionary:
 	var who := _player(player_id)
 	var level := skill_level("archaeology", who)
-	var band := OldShapes.layer(world_seed, day, clampi(slot, 0, 2), level)
+	var band := OldShapes.layer(world_seed, day, clampi(slot, 0, 2), level, false, skill_perk("rare_shape", who))
 	if band == 3 or level < OldShapes.MASTER[band]:
 		return {"ok": false, "reason": "This one needs a careful hand."}
 	var turn := shape_start(slot, day, MinigameSettings.Mode.OFF, true, who)

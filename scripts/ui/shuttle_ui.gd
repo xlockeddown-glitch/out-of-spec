@@ -73,14 +73,15 @@ static func expedition_view(elapsed_days: float, people: int) -> Dictionary:
 	var out: Array[String] = []
 	var back: float = Shuttle.expedition_end(elapsed_days)
 	out.append(Shuttle.text("terminal_exp_plan") % [SP811.integer(Shuttle.expedition_nights()), SP811.integer(floori(back) + 1), Shuttle.clock_text(back)])
-	var cost: Dictionary = GameState.expedition_cost(people)
+	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
+	var cost: Dictionary = GameState.expedition_cost(people, GameState.local_player_id)
 	var held: int = GameState.camp_supplies
-	out.append(Shuttle.text("terminal_exp_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.fare()), SP811.integer(people),
+	out.append(Shuttle.text("terminal_exp_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.fare(rate)), SP811.integer(people),
 		SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["needed"])), SP811.integer(held), SP811.integer(int(cost["total"]))])
 	var permit: String = "expedition_permit"
 	var problem: String = Shuttle.expedition_problem(Shuttle.DEIMOS, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
 		elapsed_days, ZoneData.is_playable(&"deimos"), GameState.lab_gate_level(permit), GameState.lab_gate_open(permit),
-		GameState.expedition_quest_taken(GameState.local_player_id), held)
+		GameState.expedition_quest_taken(GameState.local_player_id), held, rate)
 	if problem != "":
 		out.append(problem)
 	# The Deimos level warning is not repeated here: lines() above it on the same panel shows it.
@@ -95,13 +96,14 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 	out.append(Shuttle.haul_window_line(place, elapsed_days))
 	out.append(Shuttle.haul_plan_line(place, elapsed_days))
 	var held: int = GameState.camp_supplies
-	var cost: Dictionary = Shuttle.haul_cost(place, people, held)
-	out.append(Shuttle.text("terminal_haul_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.haul_fare(place)), SP811.integer(people),
+	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
+	var cost: Dictionary = Shuttle.haul_cost(place, people, held, rate)
+	out.append(Shuttle.text("terminal_haul_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.haul_fare(place, rate)), SP811.integer(people),
 		SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["needed"])), SP811.integer(held), SP811.integer(int(cost["total"]))])
 	var permit: String = "expedition_permit"
 	var problem: String = Shuttle.haul_problem(place, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
 		elapsed_days, ZoneData.is_playable(StringName(place)), GameState.lab_gate_level(permit),
-		GameState.lab_gate_open(permit), held)
+		GameState.lab_gate_open(permit), held, rate)
 	if problem != "":
 		out.append(problem)
 	else:
@@ -140,12 +142,13 @@ static func moon_lines(moon: String, elapsed_days: float, licensed: bool) -> Arr
 
 ## What holds for every trip: the fare, who goes, what that comes to, and the license.
 static func party_lines(licensed: bool, others: Array[String]) -> Array[String]:
-	var out: Array[String] = [Shuttle.text("terminal_fare") % SP811.integer(Shuttle.fare())]
+	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
+	var out: Array[String] = [Shuttle.text("terminal_fare") % SP811.integer(Shuttle.fare(rate))]
 	if others.is_empty():
 		out.append(Shuttle.text("terminal_party_alone"))
 	else:
 		out.append(Shuttle.text("terminal_party") % [SP811.integer(others.size() + 1), " and ".join(others)])
-	out.append(Shuttle.text("terminal_total") % SP811.integer(Shuttle.fare() * (others.size() + 1)))
+	out.append(Shuttle.text("terminal_total") % SP811.integer(Shuttle.fare(rate) * (others.size() + 1)))
 	if GameState.hullabaloo_voucher == Hullabaloo.HELD and GameState.has_reached(Shuttle.PHOBOS):
 		out.append(Hullabaloo.line("voucher_total") % SP811.integer(Hullabaloo.fare(GameState.hullabaloo_voucher, others.size() + 1)))
 	out.append(Shuttle.text("terminal_licensed") if licensed else Shuttle.text("terminal_unlicensed"))
@@ -362,6 +365,7 @@ func _keep_focus_from(part: Control) -> void:
 ## A day trip's Book button is grey while its window is closed or the trip would run past the
 ## recall, and a line says why (as the expedition's does), instead of a lit button that only repeats the window line.
 func _refresh_moon_books() -> void:
+	var rate: float = GameState.skill_perk("shuttle_fare", GameState.local_player_id)
 	for moon: String in _moon_cards:
 		var card: PlaceCard = _moon_cards[moon]
 		if moon == Shuttle.HULLABALOO:
@@ -374,7 +378,7 @@ func _refresh_moon_books() -> void:
 		FieldPanel.set_lines(card.lines, moon_lines(moon, GameClock.elapsed_days, GameState.shuttle_licensed))
 		_show_window(card, not closed, late != "")
 		var going: int = maxi(_party_ids.size(), 1)
-		card.price.text = "%s CR" % SP811.integer(Hullabaloo.fare(GameState.hullabaloo_voucher, going) if moon == Shuttle.HULLABALOO else Shuttle.fare() * going)
+		card.price.text = "%s CR" % SP811.integer(0 if moon == Shuttle.HULLABALOO and GameState.hullabaloo_voucher == Hullabaloo.HELD else Shuttle.fare(rate) * going)
 		card.book.tooltip_text = PlayerText.clean(Shuttle.window_line(moon, GameClock.elapsed_days)) if closed else late
 		_grey(card.book, closed or late != "")
 		card.why.visible = card.book.disabled
