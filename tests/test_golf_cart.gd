@@ -161,3 +161,45 @@ func test_walker_steers_and_brakes() -> String:
 		GameState.dug[Terrain.cell_at(GolfCart.flat(start) + Vector2.UP)] = 1
 		walker.walk(Vector3.FORWARD, 0.05)
 		return "" if walker.cart_speed == 0 else "Entered a pit.")
+
+
+func test_one_seat() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	_driver(w)
+	w.stand(HOST, Vector3(16, 0, -8))
+	w.stand("player_3", Vector3(16, 0, -8))
+	if w.free_seats(GameState.ROVER) != 3 or w.ride(HOST, ID) != "" or w.free_seats(ID) != 0 or w.ride("player_3", ID) == "":
+		return net._end_with("Wrong passenger count.")
+	w.drive_cart(PAL, ID, true)
+	w.out[PAL][4] = 3.0
+	if w.hop_off(HOST, 0.0, 0.0) == "" or w.farm.standing_at(HOST) != Vector3(15, 0, -8) or w.farm.fuel_at_bram_bay(HOST):
+		return net._end_with("Moving exit or wrong vehicle.")
+	w.out[PAL][4] = 0.0
+	return net._end_with("" if w.hop_off(HOST, 0.0, 0.0) == "" else "Cannot hop off.")
+
+
+func test_park_on_departure() -> String:
+	var net := Network.new()
+	var w: Node = net._walkers(net._session())
+	var ways := {"disconnect": w._on_player_left.bind(PAL), "dome": w.farm._set_place.bind(PAL, ZonePresence.DOME, 0),
+		"shuttle": w.farm._set_place.bind(PAL, MoonDepth.ZONE, 0), "tube": w._put_in_zone.bind(PAL, ZoneDepth.ZONE, 0, net._pose(0.0)),
+		"finder": w.take_finder.bind(PAL), "scene": w.park_cart.bind(PAL), "day": w.farm._on_day_started.bind(2),
+		"tool": w.step_off.bind(PAL), "E": w.step_off.bind(PAL), "sleep": w.park_cart.bind(PAL)}
+	for way: String in ways:
+		w.forget()
+		w.farm.player_places.clear()
+		_driver(w)
+		w.stand(HOST, Vector3(16, 0, -8))
+		if w.drive_cart(PAL, ID, true) != "" or w.ride(HOST, ID) != "":
+			return net._end_with("Could not sit for " + way)
+		w._reach[PAL] = [1.0, 0]
+		w._on_walked(PAL, [15.0, 0.0, -9.0, 0.0, 0.0, "@cart"], 100)
+		ways[way].call()
+		var parked: Transform3D = w.farm.farm_to_dict().carts[PAL].at
+		if parked.origin.z != -9 or not w.driving.is_empty() or w.is_riding(HOST) or not w.out.has(HOST):
+			return net._end_with("Did not park on " + way)
+		var at: Vector3 = w.spot(w.out[HOST])
+		if at.distance_to(parked.origin) > 2.8 or GolfCart.bounds(parked).has_point(GolfCart.flat(at)):
+			return net._end_with("Bad drop on " + way)
+	return net._end_with("")

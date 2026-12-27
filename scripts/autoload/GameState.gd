@@ -8066,6 +8066,8 @@ func _at_terminal_for_party(player_id: String) -> bool:
 		return Shuttle.terminal_near(w.spot(w.out[player_id]), Shuttle.HOST_SLACK_M)
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
+		if ride_id.begins_with("cart_"):
+			return Shuttle.terminal_near(w.vehicle(ride_id).at.origin, Shuttle.HOST_SLACK_M)
 		if not rover_is_away(ride_id):
 			return Shuttle.terminal_near(_rover_pose_now(ride_id), Shuttle.HOST_SLACK_M)
 		return false
@@ -8561,6 +8563,8 @@ func standing_at(player_id: String) -> Variant:
 		return w.spot(w.out[player_id])
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
+		if ride_id.begins_with("cart_"):
+			return w.vehicle(ride_id).at.origin
 		if rover_is_away(ride_id):
 			return null
 		return _rover_pose_now(ride_id)
@@ -12258,7 +12262,7 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
 	# A passenger is where the rover they ride is, not where their own is parked.
 	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else rover_for(player_id)
-	if rid == "" or rover_is_away(rid):
+	if rid.begins_with("cart_") or rid == "" or rover_is_away(rid):
 		return false
 	var parked: Variant = _rover_pose_now(rid)
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)

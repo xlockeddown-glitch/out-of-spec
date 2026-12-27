@@ -783,7 +783,7 @@ func _flat_text() -> String:
 		return ""
 	var own: String = GameState.local_player_id
 	var rover_id: String = CoopWalkers.riding_rover(own) if CoopWalkers.is_riding(own) else _rover.rover_id
-	if GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_liters(rover_id)):
+	if rover_id.begins_with("cart_") or GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_liters(rover_id)):
 		return ""
 	return RoverController.flat_line()
 
@@ -1058,7 +1058,10 @@ func _farm_target() -> Dictionary:
 		var water: Dictionary = _frost_pool_in_reach()
 		if not water.is_empty():
 			return {"at": water.at, "verb": Fishing.GET_OUT, "action": &"get_out_in"}
-		var ride_node: RoverController = rover_node_for_id(CoopWalkers.riding_rover(GameState.local_player_id))
+		var id := CoopWalkers.riding_rover(GameState.local_player_id)
+		if id.begins_with("cart_"):
+			return {"at": CoopWalkers.vehicle(id).at.origin, "verb": VERB_HOP_OFF, "action": &"get_out_in"}
+		var ride_node: RoverController = rover_node_for_id(id)
 		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
 			return {"at": ride_node.global_position, "verb": VERB_HOP_OFF, "action": &"get_out_in"}
 		return {}
@@ -4590,9 +4593,16 @@ func _go_to_dome() -> void:
 func _cart_key(who: String) -> void:
 	var own := GameState.local_player_id
 	var aboard: bool = not CoopWalkers.driving.has(own)
-	var before: Array = CoopWalkers.out[own]
+	var before: Array = CoopWalkers.out.get(own, [])
 	var id := "cart_" + who
 	CoopWalkers.asking = true
+	if who != own:
+		var hop := CoopWalkers.is_riding(own)
+		var reply: String = await FarmCommands.request(&"hop_off_rover", [0.0, 0.0]) if hop else await FarmCommands.request(&"ride_rover", [id])
+		CoopWalkers.asking = false
+		if reply != "" and is_inside_tree():
+			_say_now_and_then(reply)
+		return
 	if aboard and FarmCommands.guest:
 		CoopWalkers.drive_cart(own, id, true)
 	var result: String = await FarmCommands.request(&"drive_cart", [id, aboard])
@@ -4613,6 +4623,9 @@ func _get_out_or_in() -> void:
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
 		var ride_id: String = CoopWalkers.riding_rover(own)
+		if ride_id.begins_with("cart_"):
+			_cart_key(ride_id.trim_prefix("cart_"))
+			return
 		var ride_node: RoverController = rover_node_for_id(ride_id)
 		if ride_node == null or GameState.rover_is_away(ride_id):
 			_hud.push_log("ROVER: The rover is not on the farm.", true)

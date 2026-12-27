@@ -182,7 +182,7 @@ static func _puff(kit: RoundKit) -> void:
 func _process(delta: float) -> void:
 	var who := GameState.local_player_id
 	var foot := ClaimCase.foot_of(GameState, who)
-	var seat: RoverController = farm.rover_node_for_id(CoopWalkers.riding_rover(who))
+	var seat: Node3D = CoopWalkers.vehicle(CoopWalkers.riding_rover(who), farm.rover_node_for_id).node
 	if seat == null:
 		seat = farm._rover
 	var here := foot if foot.is_finite() else Vector2(seat.global_position.x, seat.global_position.z)

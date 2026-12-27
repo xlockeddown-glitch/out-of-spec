@@ -60,7 +60,14 @@ func _part(label: StringName, at: Vector3, size: Vector3, color: Color, parent: 
 	parent.add_child(part)
 
 
-func follow(tractor: RoverController, slot: int) -> void:
+func follow(tractor: Node3D, slot: int) -> void:
+	seat.visible = tractor is RoverController
+	if tractor is GolfCart:
+		global_transform = tractor.global_transform.translated_local(GolfCart.SEAT)
+		_turn = 0.0
+		return
+	if not tractor is RoverController:
+		return
 	if slot != _slot:
 		_slot = slot
 		for old: Node in _bracket.get_children():

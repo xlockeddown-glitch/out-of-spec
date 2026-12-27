@@ -98,6 +98,7 @@ static func parking(farm: Node, who: String, start: Transform3D = Transform3D.ID
 	return Transform3D(Basis.IDENTITY, Vector3.INF)
 
 
+const SEAT := Vector3(0.36, 0.62, 0.21)
 const REACH := 2.8
 const OUT := "Get out of the cart first."
 const ALLOWED := [&"drive_cart", &"npc_conversation", &"npc_prompt", &"npc_choose", &"npc_offer_seen", &"talk_to_npc",

@@ -656,8 +656,22 @@ func passengers_of(rover_id: String) -> Array[String]:
 	return found
 
 
+func vehicle(id: String, lookup: Callable = Callable()) -> Dictionary:
+	if id.begins_with("cart_"):
+		var who := id.trim_prefix("cart_")
+		var live := driving.has(who) and out.has(who)
+		var cart: Dictionary = farm.carts.get(who, {})
+		return {"cart": true, "owner": who, "seats": 1, "node": cart_nodes.get(who),
+			"here": not cart.is_empty(), "at": GolfCart.transform_of(out[who]) if live else cart.get("at", Transform3D.IDENTITY),
+			"speed": out[who][4] if live else 0.0}
+	var here: bool = id != "" and not farm.rover_is_away(id) and rovers.has_place(id)
+	return {"cart": false, "owner": farm.owner_of_rover(id), "seats": CREW_SEATS, "here": here,
+		"at": rovers.place(id) if here else Transform3D.IDENTITY, "speed": rovers.speed(id) if here else 0.0,
+		"node": lookup.call(id) if lookup.is_valid() else null}
+
+
 func free_seats(rover_id: String) -> int:
-	return maxi(0, CREW_SEATS - passengers_of(rover_id).size())
+	return maxi(0, vehicle(rover_id).seats - passengers_of(rover_id).size())
 
 
 func seat_index(player_id: String) -> int:
@@ -669,7 +683,10 @@ func seat_index(player_id: String) -> int:
 ## Reserve places for the whole roster, even while somebody is walking.
 ## A returning guest may have a high number. Break ties in shared join order.
 func passenger_slot(player_id: String, rover_id: String) -> int:
-	var owner: String = farm.owner_of_rover(rover_id)
+	var ride_info := vehicle(rover_id)
+	if ride_info.cart:
+		return 0
+	var owner: String = ride_info.owner
 	var used: int = 0
 	for who: String in session.players:
 		if who == owner:
@@ -698,8 +715,11 @@ func rider_world_pos(player_id: String) -> Variant:
 	if not is_riding(player_id):
 		return null
 	var rover_id: String = str(riding[player_id])
-	if farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
+	var ride_info := vehicle(rover_id)
+	if not ride_info.here:
 		return null
+	if ride_info.cart:
+		return ride_info.at * GolfCart.SEAT
 	var slot: int = seat_index(player_id)
 	if is_inside_tree():
 		for node: Node in get_tree().get_nodes_in_group(GameState.LIVE_ROVER_GROUP):
@@ -961,13 +981,16 @@ func ride(player_id: String, rover_id: String) -> String:
 		var locked: String = farm.tractor_board_refusal(player_id, rover_id)
 		if locked != "":
 			return locked
+	var info := vehicle(rover_id)
+	if info.cart and (info.owner == player_id or not on_farm(player_id) or absf(info.speed) >= 0.5):
+		return "Stand beside a stopped cart."
 	if rover_id == farm.rover_for(player_id):
 		return "That is your own rover. Get in instead."
-	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
+	if not info.here:
 		return "The rover is not on the farm."
 	if not _near_rover_id(rover_id, spot(out[player_id])):
 		return "The rover is too far away."
-	if passengers_of(rover_id).size() >= CREW_SEATS:
+	if free_seats(rover_id) == 0:
 		return "No free seat."
 	_go_in(player_id)
 	riding[player_id] = rover_id
@@ -981,14 +1004,15 @@ func hop_off(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 	if not is_riding(player_id):
 		return "You are not riding."
 	var rover_id: String = str(riding[player_id])
-	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
+	var info := vehicle(rover_id)
+	if not info.here:
 		return "The rover is not on the farm."
-	if absf(rovers.speed(rover_id)) >= STOPPED_MPS:
-		return "Stop the rover first."
-	var at := Vector3(x, 0.0, z)
+	if absf(info.speed) >= (0.5 if info.cart else STOPPED_MPS):
+		return "Stop the cart first." if info.cart else "Stop the rover first."
+	var at := GolfCart.exit_at(farm, info.owner, true) if info.cart else Vector3(x, 0.0, z)
 	if not at.is_finite() or not _on_land(at):
 		return "There is no room to get out here."
-	at.y = Terrain.height(Vector2(x, z), farm.dug)
+	at.y = Terrain.height(GolfCart.flat(at), farm.dug)
 	if not _near_rover_id(rover_id, at):
 		return "The rover is too far away."
 	riding.erase(player_id)
@@ -2070,14 +2094,18 @@ func _near_rover(player_id: String, at: Vector3) -> bool:
 
 
 func _near_rover_id(rover_id: String, at: Vector3) -> bool:
-	if rover_id == "" or farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
-		return false
-	return rovers.place(rover_id).origin.distance_to(at) <= REACH_M
+	var info := vehicle(rover_id)
+	return info.here and info.at.origin.distance_to(at) <= (GolfCart.REACH if info.cart else REACH_M)
 
 
 func _clear_side_spot(rover_id: String, slot: int) -> Vector3:
 	var t: Transform3D = Transform3D.IDENTITY
-	if rovers != null and rovers.has_place(rover_id):
+	if rover_id.begins_with("cart_") and vehicle(rover_id).here:
+		var side := GolfCart.exit_at(farm, vehicle(rover_id).owner, true)
+		if side.is_finite():
+			return side
+		t = vehicle(rover_id).at
+	elif rovers != null and rovers.has_place(rover_id):
 		t = rovers.place(rover_id)
 	elif farm != null and farm.rover_transforms.has(rover_id):
 		t = farm.parked_rover_transform(rover_id)

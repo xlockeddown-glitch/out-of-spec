@@ -128,9 +128,9 @@ func cart_target() -> Dictionary:
 	for who: String in GameState.carts:
 		var pos: Vector3 = GameState.carts[who].at.origin
 		var gap := _own.global_position.distance_to(pos)
-		if gap <= best and who == own:
+		if gap <= best and (who == own or CoopWalkers.free_seats("cart_" + who) > 0):
 			best = gap
-			result = {"at": pos, "verb": "Drive the cart", "action": &"get_out_in", "cart": who}
+			result = {"at": pos, "verb": "Drive the cart" if who == own else "Ride along", "action": &"get_out_in", "cart": who}
 	return result
 
 
@@ -138,8 +138,9 @@ func _physics_process(_delta: float) -> void:
 	_sync_carts()
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
-		var ride_node: RoverController = _rover_node(CoopWalkers.riding_rover(own))
-		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
+		var rid := CoopWalkers.riding_rover(own)
+		var ride_node: Node3D = CoopWalkers.vehicle(rid, _rover_node).node
+		if ride_node != null and not GameState.rover_is_away(rid):
 			_sync_rider(own, ride_node)
 			_aim(_riders.get(own, ride_node))
 		else:
@@ -198,7 +199,7 @@ func keep_above_ground() -> void:
 func _process(delta: float) -> void:
 	for player_id: String in _riders.keys():
 		var rid: String = CoopWalkers.riding_rover(player_id)
-		var ride_node: RoverController = _rover_node(rid) if rid != "" else null
+		var ride_node: Node3D = CoopWalkers.vehicle(rid, _rover_node).node if rid != "" else null
 		if rid == "" or ride_node == null or GameState.rover_is_away(rid):
 			# The next physics step picks a new target. Until then sounds must not find a freed one.
 			if camera != null and camera.target == _riders[player_id]:
@@ -207,7 +208,7 @@ func _process(delta: float) -> void:
 			_riders.erase(player_id)
 	for player_id: String in CoopWalkers.riding:
 		var rid: String = CoopWalkers.riding_rover(player_id)
-		var ride_node: RoverController = _rover_node(rid)
+		var ride_node: Node3D = CoopWalkers.vehicle(rid, _rover_node).node
 		if ride_node != null and not GameState.rover_is_away(rid):
 			_sync_rider(player_id, ride_node)
 	_show_friends(CoopWalkers.out, delta)
@@ -268,7 +269,7 @@ func _rover_node(rover_id: String) -> RoverController:
 	return null
 
 
-func _sync_rider(player_id: String, ride_node: RoverController) -> void:
+func _sync_rider(player_id: String, ride_node: Node3D) -> void:
 	if not _riders.has(player_id):
 		var made := Passenger.new()
 		made.name = "Rider_" + player_id
@@ -281,7 +282,7 @@ func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 			last = _own.model
 			_own.set_physics_process(false)
 		if last != null:
-			made.board(last, _ground_spot(ride_node, player_id), ride_node.global_position)
+			made.board(last, _ground_spot(ride_node, player_id) if ride_node is RoverController else Vector3.INF, ride_node.global_position)
 	var model: Passenger = _riders[player_id]
 	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))
