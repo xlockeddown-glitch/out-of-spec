@@ -89,6 +89,7 @@ var _carrier: String
 var _fuel_can: Node3D
 var _pole: Node3D
 var _shaft: MeshInstance3D
+var _loaner: Mesh
 var _straight: Mesh
 var _bent: ArrayMesh
 var _prize: MeshInstance3D
@@ -291,12 +292,42 @@ func _put_away_pole() -> void:
 		_refresh_can()
 
 
+func _fit_pole() -> void:
+	var pole: Dictionary = GameState.fishing_poles.get(_carrier, {})
+	var mesh: Mesh = _loaner
+	if pole.get("kind") == "own":
+		var worst: int = pole.parts.values().min()
+		var rings: int = maxi(1, Fishing.rank_of(worst))
+		mesh = RoundKit.made("pole_%s_%d" % [pole.color, rings], RiverLook.own_pole.bind(Color(Fishing.PAINT[pole.color]), rings))
+	if mesh != _straight:
+		var bent: bool = _bent != null and _shaft.mesh == _bent
+		_straight = mesh
+		_bent = null
+		_bend_pole(bent)
+
+
+func _bend_pole(bent: bool) -> void:
+	if bent and _bent == null:
+		# Curve the painted tip once. Leave the shared mesh untouched.
+		var arrays: Array = _straight.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i: int in points.size():
+			points[i].z -= 0.32 * pow(points[i].y / 2.06, 3)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		_bent = ArrayMesh.new()
+		_bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_shaft.mesh = _bent if bent else _straight
+
+
 func place_line(water: Vector3, tilt: float, flight: float, dip: float, bent: bool = false) -> void:
 	if _pole == null:
 		_pole = RiverLook.fishing_gear("pole")
 		_hands[1].add_child(_pole)
 		_shaft = _pole.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-		_straight = _shaft.mesh
+		_loaner = _shaft.mesh
+		GameState.fishing_poles_changed.connect(_fit_pole)
+		GameState.farm_loaded.connect(_put_away_pole)
+		_fit_pole()
 		_prize = RoundKit.node(self, "Catch", "rod_catch", _draw_prize)
 		_school = RoundKit.node(self, "Shadow", "rod_shadow", _draw_shadow)
 		_ripples = RoundKit.node(self, "Ripples", "rod_ring", _draw_ring)
@@ -318,16 +349,7 @@ func place_line(water: Vector3, tilt: float, flight: float, dip: float, bent: bo
 	global_rotation.y = atan2(-toward.x, -toward.z)
 	var pole_basis := global_basis * Basis(Vector3.RIGHT, tilt)
 	_pole.global_transform = Transform3D(pole_basis, _hands[1].global_position - pole_basis.y * 0.23)
-	if bent and _bent == null:
-		# Curve the painted tip once. Leave the shared mesh untouched.
-		var arrays: Array = _straight.surface_get_arrays(0)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		for i: int in points.size():
-			points[i].z -= 0.32 * pow(points[i].y / 2.06, 3)
-		arrays[Mesh.ARRAY_VERTEX] = points
-		_bent = ArrayMesh.new()
-		_bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_shaft.mesh = _bent if bent else _straight
+	_bend_pole(bent)
 	var tip := _pole.global_position + pole_basis.y * 2.06 - pole_basis.z * (0.32 if bent else 0.0)
 	var end := (tip + Vector3.DOWN * 0.45).lerp(water, flight)
 	end.y += 2.0 * flight * (1.0 - flight) - 0.15 * dip

@@ -74,6 +74,7 @@ const COLOR_SPOOL := Color(1, 1, 1)
 var practice: bool = false
 ## The rod bench uses the same motion to lower a line ring.
 var setup_hint: String = ""
+var _run_s: float = RUN_S
 ## Display name of a co-op helper holding the standard steady, or "" when alone.
 var helper_name: String = ""
 
@@ -175,6 +176,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	if is_playing():
 		skip()
 	_stick_x = 0
+	_run_s = RUN_S if setup_hint.is_empty() else 10.0
 	_slot = slot_half(MinigameHelper.sweet_factor(mode, helper_name, practice))
 	_sway_speed = MinigameSettings.speed_factor(mode) * sway_factor(share)
 	var rng := RandomNumberGenerator.new()
@@ -235,7 +237,7 @@ func is_over_slot() -> bool:
 func lowered() -> float:
 	match _stage:
 		Stage.LOWER:
-			return clampf(_time / RUN_S, 0.0, 1.0)
+			return clampf(_time / _run_s, 0.0, 1.0)
 		Stage.RESULT:
 			return 1.0
 	return 0.0
@@ -299,10 +301,10 @@ func _run(seconds: float) -> void:
 	var before: float = _sway
 	_sway = sway_at(_sway_s, _phases)
 	_travel += absf(_sway - before)
-	if _time >= RUN_S - SEAT_S - STEP_SLACK_S:
+	if _time >= _run_s - SEAT_S - STEP_SLACK_S:
 		_seat_off += absf(offset())
 		_seat_steps += 1
-	if _time >= RUN_S - STEP_SLACK_S:
+	if _time >= _run_s - STEP_SLACK_S:
 		_score = score(_seat_off / maxi(_seat_steps, 1), _slot)
 		_begin(Stage.RESULT)
 

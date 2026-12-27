@@ -526,6 +526,8 @@ static func _plants_for(world_seed: int) -> Array[Placed]:
 			continue
 		if ClaimPatch.covers(at, placed.half_m()):  # slice 381
 			continue
+		if at.distance_to(Fishing.BENCH) < 1.0 + placed.half_m():
+			continue
 		if RiverPumpSite.covers(at, placed.half_m()):  # slice 389
 			continue
 		if GroundfallCamp.covers(at, placed.half_m()):  # slice 416

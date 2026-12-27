@@ -415,6 +415,34 @@ static func _rise(point: Vector2i) -> float:
 
 # --- The node ----------------------------------------------------------------------
 
+var _bench: MeshInstance3D
+var _feet: Array[MeshInstance3D] = []
+
+
+func _build_bench() -> void:
+	_bench = RoundKit.node(self, "RodBench", "rod_bench", RiverLook.rod_bench)
+	for x: float in [-0.55, 0.55]:
+		for z: float in [-0.22, 0.22]:
+			_feet.append(RoundKit.node(_bench, "Leg", "rod_leg", func(kit: RoundKit) -> void:
+				kit.can(0.075, 0.11, 1.0, RiverLook.MINT, Vector3.ZERO, Vector3.ZERO, 10), Vector3(x, 0, z)))
+	_seat_bench()
+	GameState.terrain_changed.connect(_seat_bench)
+	GameState.farm_loaded.connect(_seat_bench)
+
+
+## Keep the top level and seat each foot on the actual bank, including older digs.
+func _seat_bench() -> void:
+	var high: float = -INF
+	for foot: MeshInstance3D in _feet:
+		var at: Vector2 = Fishing.BENCH + Vector2(foot.position.x, foot.position.z)
+		foot.position.y = Terrain.height(at, GameState.dug) - 0.08
+		high = maxf(high, foot.position.y)
+	_bench.position = Vector3(Fishing.BENCH.x, high + 0.92, Fishing.BENCH.y)
+	for foot: MeshInstance3D in _feet:
+		foot.scale.y = _bench.position.y - foot.position.y
+		foot.position.y -= _bench.position.y
+
+
 func _ready() -> void:
 	if not Terrain.river_cut:
 		return
@@ -425,6 +453,7 @@ func _ready() -> void:
 	rack.position = ClaimPatch.ground(Fishing.RACK)
 	rack.basis = ClaimPatch.lean(Fishing.RACK, 0.4) * Basis(Vector3.UP, -PI * 0.5)
 	add_child(rack)
+	_build_bench()
 	add_child(RiverLeaper.new())
 	for middle: Vector2 in bridge_walls():
 		_add_wall(middle)

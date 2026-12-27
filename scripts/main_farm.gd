@@ -2249,6 +2249,8 @@ func _frost_pool_target() -> Dictionary:
 	var who: String = GameState.local_player_id
 	if not GameState.fishing_poles.has(who) and Fishing.at_rack(GameState, who):
 		return {"at": ClaimPatch.ground(Fishing.RACK) + Vector3.UP, "verb": "Take a spare pole", "action": &"interact", "rack": true}
+	if Fishing.at_bench(GameState, who):
+		return {"at": ClaimPatch.ground(Fishing.BENCH) + Vector3.UP, "verb": "Rod bench", "action": &"interact", "rod_bench": true}
 	var frost_pool: Dictionary = _frost_pool_in_reach()
 	if frost_pool.is_empty():
 		return {}
@@ -3548,6 +3550,8 @@ func _frost_pool_in_reach() -> Dictionary:
 		"away_m": maxf(0.0, me.distance_to(Vector2(shape.x, shape.y)) - shape.z)}
 
 
+const RodBench := preload("res://scripts/ui/rod_bench_ui.gd")
+var _rod_bench: RodBench
 var _rack_visit: int = 0
 
 
@@ -3857,6 +3861,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("rack") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_take_pole()
+	elif event.is_action_pressed(&"interact") and verb_target().has("rod_bench") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		if _rod_bench == null:
+			_rod_bench = RodBench.new()
+			_hud.get_parent().add_child(_rod_bench)
+		_rod_bench.open()
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()

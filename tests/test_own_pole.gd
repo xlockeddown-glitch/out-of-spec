@@ -305,6 +305,16 @@ func test_bench_with_phone_and_each_device() -> String:
 				why += " Paint was not free."
 		else:
 			why += " No paint."
+		if why == "":
+			ui._start(0)
+			ui.close()
+			if GameState.stone != 6 or GameState._pole_steps.has(ME):
+				why = "Canceled round spent stone."
+			MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+			ui.open()
+			ui._start(0)
+			if ui._game != null or GameState.stone != 5 or GameState.fishing_poles[ME].parts.rod != 0:
+				why = "Off must give Standard."
 		var back := InputEventJoypadButton.new()
 		back.button_index = JOY_BUTTON_B
 		_tap(root, back)
@@ -315,3 +325,145 @@ func test_bench_with_phone_and_each_device() -> String:
 		MinigameSettings.set_mode(mode)
 		root.content_scale_factor = scale_before
 		return why)
+
+
+func test_held_fit_updates_for_both_walkers() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		GameState.new_farm()
+		var why: String = ""
+		for who: String in [ME, "player_2"]:
+			var model := WalkerModel.new(who)
+			(Engine.get_main_loop() as SceneTree).root.add_child(model)
+			model.place_line(Vector3(0, 0, -4), 0.8, 1, 0)
+			var loaner: Mesh = model._shaft.mesh
+			GameState.fishing_poles[who] = _own(100)
+			GameState.fishing_poles_changed.emit()
+			var own: Mesh = model._shaft.mesh
+			print("Pole triangles ", own.get_faces().size() / 3.0)
+			if own == loaner or not is_equal_approx(own.get_aabb().end.y, 2.06):
+				why = "No new shaft for " + who
+			model.place_line(Vector3(0, 0, -4), 0.8, 1, 0, true)
+			var bent: Mesh = model._shaft.mesh
+			GameState.fishing_poles[who].color = "berry"
+			GameState.fishing_poles_changed.emit()
+			if model._shaft.mesh == bent or model._shaft.mesh == own:
+				why = "Old paint on " + who
+			var start: Vector3 = model._line.global_transform * (Vector3.UP * 0.5)
+			if not start.is_equal_approx(model._pole.to_global(Vector3(0, 2.06, -0.32))) or not model._hands[1].global_position.is_equal_approx(model._pole.to_global(Vector3.UP * 0.23)):
+				why = "Loose line or grip."
+			model.free()
+		GameState.fishing_poles.erase("player_2")
+		return why)
+
+
+func test_bench_site_and_rack_priority() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		GameState.new_farm()
+		var scene: Node = preload("res://scripts/main_farm.gd").new()
+		var site: Vector2 = Fishing.BENCH
+		CoopWalkers.stand(ME, Vector3(site.x, 0, site.y))
+		var bench: Dictionary = scene._frost_pool_target()
+		var river := WestRiver.new()
+		river._build_bench()
+		var bounds: AABB = river._bench.get_aabb()
+		var seated: bool = Vector2(bounds.size.x, bounds.size.z).is_equal_approx(RiverLook.BENCH_SIZE)
+		GameState.dug[Terrain.cell_at(site) + Vector2i.RIGHT] = 1
+		GameState.terrain_changed.emit()
+		for foot: MeshInstance3D in river._feet:
+			var at: Vector3 = river._bench.position + foot.position
+			seated = seated and is_equal_approx(at.y + 0.08, Terrain.height(Vector2(at.x, at.z), GameState.dug))
+		print("Bench triangles ", river._bench.mesh.get_faces().size() / 3.0)
+		river.free()
+		CoopWalkers.stand(ME, Vector3(Fishing.RACK.x + 1.7, 0, Fishing.RACK.y))
+		var rack: Dictionary = scene._frost_pool_target()
+		scene.free()
+		var shore: float = INF
+		var path: float = INF
+		var plant: float = INF
+		for places: Array in RiverLook.plant_places().values():
+			for pose: Transform3D in places:
+				plant = minf(plant, Vector2(pose.origin.x, pose.origin.z).distance_to(site))
+		for x: int in range(-8, 9):
+			for z: int in range(-4, 5):
+				var at: Vector2 = site + Vector2(x, z) * 0.1
+				shore = minf(shore, WestRiver.shore_m(at))
+				path = minf(path, -DrawnPaths.inset_at(at))
+				if RiverPumpSite.covers(at):
+					return "Bench on pump site."
+		print("Rod bench ", site, " minimum shore ", shore, " path ", path, " plant from center ", plant, " cell cap ", WestRiver.cap(Terrain.cell_at(site)))
+		if not seated or minf(shore, path) <= 0 or plant < 1.4 or site.distance_to(Fishing.RACK) < Fishing.RACK_REACH_M + Fishing.BENCH_REACH_M:
+			return "Bench clearance."
+		return "" if bench.get("verb") == "Rod bench" and bench.has_all(["at", "action"]) and rack.has("rack") else "Wrong bench or rack prompt.")
+
+
+func test_pending_start_close_and_load() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		GameState.new_farm()
+		GameState.stone = 3
+		CoopWalkers.stand(ME, Vector3(Fishing.BENCH.x, 0, Fishing.BENCH.y))
+		var tree := Engine.get_main_loop() as SceneTree
+		var ui := Bench.new()
+		tree.root.add_child(ui)
+		var remote: Callable = FarmCommands.remote
+		var calls: Array[StringName] = []
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			calls.append(action)
+			if action == &"pole_start":
+				await tree.process_frame
+			return ""
+		FarmCommands.guest = true
+		ui.open()
+		ui._start(0)
+		ui._close.pressed.emit()
+		ui._reset()
+		await tree.process_frame
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		var closed: bool = not ui.visible and ui._game == null and ui._note.text.is_empty()
+		ui.free()
+		return "" if closed and calls == [&"pole_start", &"pole_cancel"] else "Late start survived Close or load.")
+
+
+func test_real_farm_key_at_the_bench() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var saved: Dictionary = world._saved()
+	var farm: Node = await world._open_farm()
+	await world._stand(Fishing.BENCH + Vector2.DOWN)
+	await world._frames(4)
+	var prompt: bool = farm._verb_prompt.visible and farm.verb_target().has("rod_bench")
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames()
+	var opened: bool = farm._rod_bench != null and farm._rod_bench.visible
+	if opened:
+		world._tree().root.push_input(world._press(KEY_ESCAPE))
+		await world._frames()
+	var closed: bool = opened and not farm._rod_bench.visible
+	world._end_farm(farm)
+	world._put_back(saved)
+	return "" if prompt and closed else "Bench prompt, E or Escape failed."
+
+
+func test_host_size_lift_and_deadlines() -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm._set_up_farm(785)
+	var why: String = ""
+	var rng := RandomNumberGenerator.new()
+	for grade: int in [0, 60, 80, 95]:
+		var pole: Dictionary = _own(grade) if grade else {"kind": "spare"}
+		farm.fishing_poles[ME] = pole
+		var level: int = farm.skill_level(Fishing.SKILL, ME)
+		rng.seed = 785
+		var size: float = Fishing.roll_size(level, rng)
+		rng.seed = 785
+		var bite: Dictionary = {"ok": true, "species": "tilapia", "spot": "farm_tank", "style": "steady"}
+		var got: Dictionary = Fishing.reel(farm, ME, bite, 800, rng)
+		var fit: Vector3i = Fishing.bonuses(pole)
+		if not is_equal_approx(got.size_pos, minf(1.0, size * (1.0 + fit.z / 100.0))):
+			why = "Wrong lift from the saved rings."
+		for kind: String in FishingBar.STYLES:
+			var bar := FishingBar.new(level, 0.5, rng, kind, false, MinigameSettings.Mode.STANDARD, fit.x, fit.y)
+			bite.style = kind
+			if FishingBar.deadline(bite) != (8000 if kind in ["easy", "junk", "double"] else 20000) or bar.window_time() <= 0:
+				why = "Wrong limit for " + kind
+	farm.free()
+	return why

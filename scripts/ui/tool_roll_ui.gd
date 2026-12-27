@@ -261,7 +261,8 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 						away = "Tagged " + TagOut.TAG
 					out.append(_slot("standard:" + id, GameState.instrument_name(id, true), "1", away, "wrench"))
 			if GameState.fishing_poles.has(GameState.local_player_id):
-				out.append(_slot("fishing_pole", "Spare fishing pole", "1", "Used at the water", ""))
+				var own: bool = GameState.fishing_poles[GameState.local_player_id].kind == "own"
+				out.append(_slot("fishing_pole", "Your fishing pole" if own else "Spare fishing pole", "1", "Used at the water", ""))
 			if GameState.has_wide_treads:
 				out.append(_slot("wide_treads", "Wide treads", "1", "Fitted to the rover", ""))
 		TAB_CROPS:
