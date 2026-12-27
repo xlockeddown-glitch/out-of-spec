@@ -6,7 +6,7 @@ const ANTENNA_M: float = 2.0
 const ROVER_M: float = 1.6
 ## Every plant's place in whole centimeters (moved when the arch grew and when the terrace rows came, so shrubs keep clear).
 ## Retaken in slices 205 and 206: plants on the branch roads are dropped after the draw.
-const HASH: int = 1857635657  # slice 335: the plants keep off the path network's roads and the plazas
+const HASH: int = 432506801  # slice 761: three plants fewer, so the walking routes stay clear
 
 var _none: Dictionary[Vector2i, int] = {}
 
@@ -181,8 +181,13 @@ func test_a_plant_is_gone_while_the_ground_under_it_is_dug() -> String:
 	tree.root.add_child(dressing)
 	var all: int = _shown(dressing)
 	var problem: String = ""
-	if all != HillDressing.plants().size():
-		problem = "With nothing dug every plant must show."
+	# Only the reserved house lots (slice 765) keep plants away with nothing dug.
+	var lots: Dictionary[Vector2i, int] = {}
+	for cell: Vector2i in Structures.Lots.cells():
+		lots[cell] = 1
+	var free: Array = HillDressing.plants().filter(func(placed: HillDressing.Placed) -> bool: return HillDressing.stands(placed, lots))
+	if all != free.size() or free.is_empty():
+		problem = "With nothing dug every plant off the lots must show: %d of %d." % [all, free.size()]
 	for placed: HillDressing.Placed in HillDressing.plants():
 		var at := Vector2(placed.at.x, placed.at.z)
 		for corner: Vector2 in _footprint(at, Vector2.ONE * placed.half_m()):
@@ -192,7 +197,7 @@ func test_a_plant_is_gone_while_the_ground_under_it_is_dug() -> String:
 		var apart: Dictionary[Vector2i, int] = {Terrain.cell_at(at) + Vector2i(2, 0): 1}
 		if problem == "" and not HillDressing.stands(placed, apart):
 			problem = "Digging elsewhere must leave a plant be."
-	var first: HillDressing.Placed = HillDressing.plants()[0]
+	var first: HillDressing.Placed = free[0]
 	GameState.dug[Terrain.cell_at(Vector2(first.at.x, first.at.z))] = 1
 	GameState.terrain_changed.emit()
 	if problem == "" and _shown(dressing) >= all:
