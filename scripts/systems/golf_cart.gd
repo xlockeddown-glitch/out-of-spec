@@ -3,9 +3,22 @@ extends StaticBody3D
 
 const PRICE := 480
 const RANGE_M := 4000.0
-const SIZE := Vector3(1.4, 1.6, 2.2)
+const SIZE := Vector3(1.4, 1.93, 2.2)
 const SITE := Rect2i(4, -6, 5, 3)
+const SEAT := Vector3(0.36, 0.62, 0.21)
+const REACH := 2.8
+const OUT := "Get out of the cart first."
+const ALLOWED := [&"drive_cart", &"npc_conversation", &"npc_prompt", &"npc_choose", &"npc_offer_seen", &"talk_to_npc",
+	&"accept_mood_quest", &"decline_mood_quest", &"report_place", &"read_farm_board", &"read_station_log",
+	&"book_shuttle", &"book_expedition", &"book_long_haul", &"go_to_bed", &"get_up", &"use_airlock"]
 const KEEP := "Leave room for the carts."
+
+var body := ModelSlot.new()
+var wheels: Array[Node3D] = []
+var previous_yaw: float = NAN
+var roll := 0.0
+var soil: RID
+var hull := BoxShape3D.new()
 
 
 static func valid(rows: Variant, guests: Array) -> bool:
@@ -98,16 +111,6 @@ static func parking(farm: Node, who: String, start: Transform3D = Transform3D.ID
 	return Transform3D(Basis.IDENTITY, Vector3.INF)
 
 
-const SEAT := Vector3(0.36, 0.62, 0.21)
-const REACH := 2.8
-const OUT := "Get out of the cart first."
-const ALLOWED := [&"drive_cart", &"npc_conversation", &"npc_prompt", &"npc_choose", &"npc_offer_seen", &"talk_to_npc",
-	&"accept_mood_quest", &"decline_mood_quest", &"report_place", &"read_farm_board", &"read_station_log",
-	&"book_shuttle", &"book_expedition", &"book_long_haul", &"go_to_bed", &"get_up", &"use_airlock"]
-
-var hull := BoxShape3D.new()
-
-
 func _init() -> void:
 	input_ray_pickable = false
 	collision_mask = 0
@@ -122,7 +125,10 @@ func blocked(t: Transform3D, foot: bool = false) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = Walker.capsule() if foot else hull
 	query.collision_mask = Walker.MASK
-	query.exclude = [get_rid()]
+	var omit: Array[RID] = [get_rid()]
+	if soil.is_valid():
+		omit.append(soil)
+	query.exclude = omit
 	query.transform = t.translated(Vector3.UP * 1.12)
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
@@ -130,7 +136,9 @@ func blocked(t: Transform3D, foot: bool = false) -> bool:
 static func exit_at(farm: Node, who: String, passenger: bool = false) -> Vector3:
 	var t: Transform3D = farm.carts[who].at
 	var cart: GolfCart = CoopWalkers.cart_nodes.get(who) if farm == GameState else null
-	var solids: Array[Rect2] = [] if cart else solids_for(farm)
+	var solids: Array[Rect2] = []
+	if not cart:
+		solids = solids_for(farm)
 	for offset: Vector3 in FarmWalkers.SPOTS:
 		var p := ground(farm, flat(t * (offset * Vector3(-0.7 if passenger else 0.7, 1, 0.7))))
 		var trial := Transform3D(Basis.IDENTITY, p)
@@ -141,3 +149,27 @@ static func exit_at(farm: Node, who: String, passenger: bool = false) -> Vector3
 
 static func transform_of(pose: Array) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, pose[3]), CoopWalkers.spot(pose))
+
+
+func _ready() -> void:
+	body.model_path = "res://assets/voxels_cute/golf_cart.glb"
+	body.model_scale = 0.1
+	add_child(body)
+	for wheel: Node3D in body.find_children("wheel_*", "MeshInstance3D", true, false):
+		wheels.append(wheel)
+
+
+func animate(ground_view: TerrainGround, speed: float, delta: float) -> void:
+	soil = ground_view.get_rid() if ground_view else RID()
+	if GameClock.paused or delta <= 0:
+		return
+	if ground_view and not GameSettings.reduced_effects():
+		body.global_basis = ground_view.lie_at(global_position, -global_basis.z, 0.72, 0.575)
+	else:
+		body.basis = Basis.IDENTITY
+	var step := speed * delta
+	var steer := angle_difference(previous_yaw, rotation.y) / step if is_finite(previous_yaw) and absf(step) > 0.001 else 0.0
+	previous_yaw = rotation.y
+	roll = wrapf(roll - step / 0.225, -PI, PI)
+	for wheel: Node3D in wheels:
+		wheel.rotation = Vector3(roll, clampf(steer * 1.44, -0.48, 0.48) if wheel.position.z < 0 else 0.0, 0)

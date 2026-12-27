@@ -179,12 +179,12 @@ func _drive(keys: Vector2, delta: float, who: String) -> void:
 
 
 func walk(to: Vector3, delta: float) -> void:
-	if CoopWalkers.driving.has(GameState.local_player_id):
+	if CoopWalkers.driving.has(GameState.local_player_id) and GameState.carts.has(GameState.local_player_id):
 		_drive(Vector2(to.x, to.z), delta, GameState.local_player_id)
 		return
 	for cart: GolfCart in CoopWalkers.cart_nodes.values():
 		var inside: Vector3 = cart.to_local(global_position).abs()
-		if inside.x < 0.99 and inside.z < 1.39:
+		if inside.x < 0.7 + RADIUS_M and inside.z < 1.1 + RADIUS_M:
 			add_collision_exception_with(cart)
 		else:
 			remove_collision_exception_with(cart)

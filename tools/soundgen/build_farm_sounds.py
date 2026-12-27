@@ -156,8 +156,13 @@ def drips():
     return out
 
 
+def boop():
+    t = clock(.18)
+    return tone(420 + 180 * np.exp(-25 * t), .08) * bump(t, 0, .18)
+
+
 LOOPS = [motor, river, drips]
-SOUNDS = [motor, drill, till, dig, no, phone, spool, stamp, river, drips]
+SOUNDS = [motor, drill, till, dig, no, phone, spool, stamp, river, drips, boop]
 
 
 def write(sounds, loops, prefix, seed, peak: float = PEAK, folder: Path = OUT):

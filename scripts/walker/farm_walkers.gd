@@ -98,7 +98,7 @@ func _aim(node: Node3D) -> void:
 		camera.target = node
 
 
-func _sync_carts() -> void:
+func _sync_carts(delta: float) -> void:
 	for who: String in CoopWalkers.cart_nodes.keys():
 		if not GameState.carts.has(who):
 			CoopWalkers.cart_nodes[who].queue_free()
@@ -110,6 +110,7 @@ func _sync_carts() -> void:
 			add_child(cart)
 			CoopWalkers.cart_nodes[who] = cart
 		cart.global_transform = GolfCart.transform_of(CoopWalkers.out[who]) if CoopWalkers.driving.has(who) and CoopWalkers.out.has(who) else GameState.carts[who].at
+		cart.animate(rover.ground if rover else null, CoopWalkers.out[who][4] if CoopWalkers.driving.has(who) and CoopWalkers.out.has(who) else 0.0, delta)
 
 
 func cart_target() -> Dictionary:
@@ -135,7 +136,7 @@ func cart_target() -> Dictionary:
 
 
 func _physics_process(_delta: float) -> void:
-	_sync_carts()
+	_sync_carts(_delta)
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
 		var rid := CoopWalkers.riding_rover(own)
@@ -176,6 +177,7 @@ func _physics_process(_delta: float) -> void:
 
 func _show_own(own: String) -> void:
 	_aim(_own)
+	_own.model.visible = not CoopWalkers.driving.has(own)
 	_own.model.show_gear(own)
 	_own.model.dress_suit(own)
 	_own.model.set_loadout(_parts_of(own))
@@ -198,6 +200,8 @@ func keep_above_ground() -> void:
 
 func _process(delta: float) -> void:
 	for player_id: String in _riders.keys():
+		if CoopWalkers.driving.has(player_id):
+			continue
 		var rid: String = CoopWalkers.riding_rover(player_id)
 		var ride_node: Node3D = CoopWalkers.vehicle(rid, _rover_node).node if rid != "" else null
 		if rid == "" or ride_node == null or GameState.rover_is_away(rid):
@@ -211,6 +215,9 @@ func _process(delta: float) -> void:
 		var ride_node: Node3D = CoopWalkers.vehicle(rid, _rover_node).node
 		if ride_node != null and not GameState.rover_is_away(rid):
 			_sync_rider(player_id, ride_node)
+	for who: String in CoopWalkers.driving:
+		if CoopWalkers.cart_nodes.has(who):
+			_sync_rider(who, CoopWalkers.cart_nodes[who])
 	_show_friends(CoopWalkers.out, delta)
 	_name_drivers()
 
@@ -278,7 +285,7 @@ func _sync_rider(player_id: String, ride_node: Node3D) -> void:
 		# Keep the last standing picture until the seated one is ready.
 		var last: WalkerModel = _friends.get(player_id)
 		_friends.erase(player_id)
-		if player_id == GameState.local_player_id and _own != null:
+		if player_id == GameState.local_player_id and _own != null and not CoopWalkers.driving.has(player_id):
 			last = _own.model
 			_own.set_physics_process(false)
 		if last != null:
@@ -298,7 +305,7 @@ func _show_friends(poses: Dictionary, delta: float) -> void:
 			_friends[player_id].queue_free()
 			_friends.erase(player_id)
 	for player_id: String in poses:
-		if player_id != GameState.local_player_id and not CoopWalkers.is_riding(player_id):
+		if player_id != GameState.local_player_id and not CoopWalkers.is_riding(player_id) and not CoopWalkers.driving.has(player_id):
 			_show_friend(player_id, poses[player_id], delta)
 
 

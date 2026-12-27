@@ -381,6 +381,11 @@ class SurveyMap extends Control:
 			_mark(to_px(view.mark), s)
 		for row: Dictionary in view.get("pins", []):
 			_pin(row, s)
+		var who := GameState.local_player_id
+		if GameState.carts.has(who) and not CoopWalkers.driving.has(who):
+			var cart := to_px(GolfCart.flat(GameState.carts[who].at.origin))
+			draw_rect(Rect2(cart - Vector2(6, 4), Vector2(12, 8)), MARK)
+			_label(cart + Vector2(9, -4), "Cart", MARK)
 		_north()
 		_scale_bar(s)
 		draw_rect(Rect2(Vector2.ZERO, size), ScopeTheme.ENAMEL_LIP, false, 3.0)

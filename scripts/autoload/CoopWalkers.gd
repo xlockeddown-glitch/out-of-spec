@@ -327,11 +327,16 @@ func _cart_step(who: String, pose: Array, now: int) -> void:
 	var start: Transform3D = row.at
 	var end := GolfCart.transform_of(pose)
 	var distance := GolfCart.flat(end.origin - start.origin).length()
-	if absf(pose[4]) > limit or absf(end.origin.y - Terrain.height(GolfCart.flat(end.origin), farm.dug)) > 0.6 or distance > left or start.basis.get_rotation_quaternion().angle_to(end.basis.get_rotation_quaternion()) > distance * 0.5 + 0.02:
+	var turn := absf(angle_difference(start.basis.get_euler().y, pose[3]))
+	if absf(pose[4]) > limit or distance > left or turn > distance * 0.5 + 0.001:
+		return
+	if absf(end.origin.y - Terrain.height(GolfCart.flat(end.origin), farm.dug)) > 0.6:
 		return
 	var count := maxi(1, ceili(distance / 0.25))
 	var cart: GolfCart = cart_nodes.get(who)
-	var solids: Array[Rect2] = [] if cart else GolfCart.solids_for(farm)
+	var solids: Array[Rect2] = []
+	if not cart:
+		solids = GolfCart.solids_for(farm)
 	for i: int in range(1, count + 1):
 		var t := start.interpolate_with(end, float(i) / count)
 		t.origin = GolfCart.ground(farm, GolfCart.flat(t.origin))
@@ -1214,7 +1219,7 @@ func tick(now: int) -> void:
 			riding.erase(player_id)
 			crew_changed = true
 	if riding.has(farm.local_player_id):
-		var owner_id: String = farm.owner_of_rover(str(riding[farm.local_player_id]))
+		var owner_id: String = vehicle(str(riding[farm.local_player_id])).owner
 		if owner_id != "" and owner_id != farm.local_player_id and not owner_id in session.players:
 			drop_passengers(str(riding[farm.local_player_id]), now)
 			crew_changed = false
@@ -1942,7 +1947,10 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		var kind: String = RIDE_TAGS.get(pose[5], "") if pose.size() == 6 else ""
 		if holding or kind != "":
 			pose = pose.slice(0, 5)
-		if player_id != own and not driving.has(player_id):
+		if driving.has(player_id):
+			rolling.erase(player_id)
+			finders.erase(player_id)
+		elif player_id != own:
 			_set_ride(player_id, kind)
 			if holding:
 				finders[player_id] = true

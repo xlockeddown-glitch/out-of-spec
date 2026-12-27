@@ -158,6 +158,33 @@ func test_walker_steers_and_brakes() -> String:
 		walker.walk(Vector3.FORWARD, 0.6)
 		if walker.cart_speed != 4.0:
 			return "Empty battery."
+		var pose: Array = CoopWalkers.out[HOST]
+		CoopWalkers.out[HOST] = [Terrain.WASH_AT.x, 0.0, Terrain.WASH_AT.y, 0.0, 0.0]
+		walker.walk(Vector3.FORWARD, 0.05)
+		if walker.cart_speed != 0:
+			return "Entered water."
+		CoopWalkers.out[HOST] = pose
+		var posts: Array[StaticBody3D] = []
+		for side: float in [-0.7, 0.7]:
+			var post := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(0.2, 2, 0.2)
+			shape.shape = box
+			post.add_child(shape)
+			post.position = start + Vector3(side, 1, -1.35)
+			farm.add_child(post)
+			posts.append(post)
+		pose[4] = 4.0
+		walker.walk(Vector3.FORWARD, 0.1)
+		if walker.cart_speed != 0:
+			return "Slipped between fence posts."
+		pose[4] = 0.0
+		walker.walk(Vector3.BACK, 0.36)
+		if walker.cart_speed != -2.5:
+			return "Stuck in reverse."
+		for post: StaticBody3D in posts:
+			post.free()
 		GameState.dug[Terrain.cell_at(GolfCart.flat(start) + Vector2.UP)] = 1
 		walker.walk(Vector3.FORWARD, 0.05)
 		return "" if walker.cart_speed == 0 else "Entered a pit.")
@@ -203,3 +230,32 @@ func test_park_on_departure() -> String:
 		if at.distance_to(parked.origin) > 2.8 or GolfCart.bounds(parked).has_point(GolfCart.flat(at)):
 			return net._end_with("Bad drop on " + way)
 	return net._end_with("")
+
+
+func test_cart_figures_and_charge() -> String:
+	return preload("res://tests/test_earn_tractor.gd").new()._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
+		var t := Transform3D(Basis.IDENTITY, Vector3(15, 0, -8))
+		GameState.carts[HOST] = {"at": t, "used": 1200.0}
+		CoopWalkers.stand(HOST, t.origin)
+		CoopWalkers.stand(PAL, t.origin + Vector3.RIGHT)
+		var view: FarmWalkers = farm._walkers
+		view._physics_process(0.016)
+		if not Controls.prompt(&"get_out_in") in view.hint() or CoopWalkers.drive_cart(HOST, "cart_" + HOST, true) != "" or CoopWalkers.ride(PAL, "cart_" + HOST) != "":
+			return "Boarding prompt or seats."
+		view._process(0.016)
+		for who: String in [HOST, PAL]:
+			var model: WalkerModel = view._riders[who]
+			if not model.is_seated() or model.global_position.y < 0.5 or model._head.global_position.y > 1.8:
+				return "Seat height."
+			for leg: MeshInstance3D in model._legs:
+				var boot := leg.get_child(1) as MeshInstance3D
+				var sole := (boot.global_transform * boot.get_aabb()).position.y
+				if absf(sole - 0.42) > 0.05:
+					return "Sole at %s" % sole
+		for used: float in [1200.0, 4000.0]:
+			GameState.carts[HOST].used = used
+			farm._show_tools({})
+			var bar: FarmToolbar = farm._toolbar
+			if not "Cart" in bar._line or bar.banner_fit(bar._line).x > 600:
+				return "Cart charge line."
+		return "")

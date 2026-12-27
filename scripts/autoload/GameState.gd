@@ -3152,6 +3152,12 @@ func farm_from_dict(data: Dictionary) -> String:
 	var problem: String = farm_dict_problem(data)
 	if problem != "":
 		return problem
+	var set_down: Dictionary = {}
+	if self == GameState and not FarmCommands.guest:
+		for rider: String in CoopWalkers.riding:
+			var id := CoopWalkers.riding_rover(rider)
+			if id.begins_with("cart_"):
+				set_down[rider] = id
 	var judged_before: Dictionary = _debris_judged
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
@@ -3374,6 +3380,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	shuttle_license_changed.emit()
 	shuttle_trips_changed.emit()
 	tractor_job_changed.emit()
+	for rider: String in set_down:
+		if (rider == HOST_PLAYER_ID or rider in guest_ids.values()) and CoopWalkers.vehicle(set_down[rider]).here:
+			CoopWalkers.stand(rider, CoopWalkers._clear_side_spot(set_down[rider], 0))
 	return ""
 
 

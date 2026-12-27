@@ -63,7 +63,15 @@ func _part(label: StringName, at: Vector3, size: Vector3, color: Color, parent: 
 func follow(tractor: Node3D, slot: int) -> void:
 	seat.visible = tractor is RoverController
 	if tractor is GolfCart:
-		global_transform = tractor.global_transform.translated_local(GolfCart.SEAT)
+		var hips := GolfCart.SEAT
+		if slot < 0:
+			hips.x *= -1
+		global_transform = tractor.body.global_transform.translated_local(hips).scaled_local(Vector3.ONE * 0.78)
+		for side: int in 2:
+			pose_arm(side, 0.84 if slot < 0 else 0.48, 0, 1.36 if slot < 0 else 0.96, 0)
+			var boot := _legs[side].get_child(1) as MeshInstance3D
+			var sole := (_figure.transform * _legs[side].transform * boot.transform * boot.get_aabb()).position.y
+			_legs[side].position.y += (-0.2 / 0.78 - sole) / FIGURE_SCALE
 		_turn = 0.0
 		return
 	if not tractor is RoverController:

@@ -1018,6 +1018,13 @@ func _tray_target() -> Dictionary:
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
+	if CoopWalkers.driving.has(GameState.local_player_id) and _walkers:
+		var talk := _npc_target()
+		if not talk.is_empty():
+			return talk
+		var sign := _prop_target()
+		if not sign.is_empty():
+			return sign
 	var other: Dictionary = _farm_target()
 	if _walkers and CoopWalkers.on_foot():
 		var cart: Dictionary = _walkers.cart_target()
@@ -3267,6 +3274,10 @@ func _show_tools(target: Dictionary) -> void:
 			line = "Survey ore" if ClaimCase.survey_kind(GameState.claim_state, at) == "" else "Survey claim"
 	if line != "":
 		line = VerbPrompt.text_for(off.get(picked, line))
+	var who := GameState.local_player_id
+	if CoopWalkers.driving.has(who) and GameState.carts.has(who):
+		var charge := ceili(100.0 * (1.0 - GameState.carts[who].used / GolfCart.RANGE_M))
+		line = "Cart %d %%" % charge if charge else "Cart 0 %. Slow today, full tomorrow."
 	_toolbar.present(_world_view.clear_rect(), line, off)
 
 
