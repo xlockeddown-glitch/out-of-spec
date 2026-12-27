@@ -88,6 +88,8 @@ var _seen_close: bool = false
 var _carrier: String
 var _fuel_can: Node3D
 var _pick: MeshInstance3D
+var _find_piece: MeshInstance3D
+var _gather: Dictionary = {}
 var _pole: Node3D
 var _shaft: MeshInstance3D
 var _straight: Mesh
@@ -259,6 +261,11 @@ func _process(delta: float) -> void:
 	# A walker in a menu, another level or a vehicle is hidden, and rests until it shows again.
 	if _seated or (is_inside_tree() and not is_visible_in_tree()):
 		return
+	if CoopWalkers.gathering.has(_carrier) and is_inside_tree():
+		_gather_pose(CoopWalkers.gathering[_carrier])
+		return
+	if not _gather.is_empty():
+		_drop_find()
 	if CoopWalkers.lines.has(_carrier) and is_inside_tree():
 		var line: Dictionary = CoopWalkers.lines[_carrier]
 		if _pole == null or not _pole.visible:
@@ -576,6 +583,7 @@ func set_seated(on: bool) -> void:
 	if _seated == on:
 		return
 	_seated = on
+	_drop_find()
 	_put_away_pole()
 	_rest()
 	if _carrier != "":
@@ -929,3 +937,49 @@ func put_away_pick() -> void:
 		_figure.rotation.y = 0
 		_rest()
 		_refresh_can()
+
+
+func _drop_find() -> void:
+	if _gather.is_empty():
+		return
+	_gather = {}
+	if _find_piece != null:
+		_find_piece.queue_free()
+		_find_piece = null
+	_figure.rotation.y = 0
+	_rest()
+	_refresh_can()
+
+
+func _gather_pose(play: Dictionary) -> void:
+	var cheer: bool = play.phase == "cheer"
+	var lift: bool = cheer or play.phase == "pick"
+	if not is_same(_gather, play):
+		_drop_find()
+		_put_away_cup()
+		_put_away_pole()
+		_rest()
+		_gather = play
+		var toward: Vector3 = to_local(ForageView._ground(play.find.at))
+		_figure.rotation.y = atan2(-toward.x, -toward.z)
+		if lift:
+			var shape: String = Forage.KINDS[play.find.kind].get("shape", play.find.kind)
+			_find_piece = RoundKit.node(self, "Find", "forage_" + shape, ForageView._draw_piece.bind(shape))
+			_find_piece.scale = Vector3.ONE * 0.64
+	var still: bool = GameSettings.reduced_effects()
+	var age: float = (Time.get_ticks_msec() - int(play.start)) * 0.001
+	var t: float = 1.0 if still else age
+	var rise: float = smoothstep(0.16, 0.75 if cheer else 0.55, t) if lift else 0
+	var bend: float = (1 - rise) * (smoothstep(0, 0.16, t) if lift else 1.0)
+	var sweep: float = 0
+	if not still and play.phase in ["brush", "dig", "lucky"]:
+		sweep = sin(t * 6.6 * MinigameSettings.speed_factor(play.mode))
+	pose_upper(0.1 * rise - 0.15 * bend, Vector3(-0.68 * bend, sweep * 0.23, 0), Vector3.ONE)
+	pose_head(Vector3(-0.24 * bend + 0.3 * rise, 0, 0.1 * rise))
+	for side: int in 2:
+		pose_arm(side, 0.94 * bend + (2.48 if cheer else 1.12) * rise, 0.33 + 0.24 * sweep, 0.28, 0)
+	if lift:
+		var hand: Vector3 = _hands[1].global_position
+		var goal: Vector3 = hand + Vector3.UP * (0.36 if cheer else 0.05)
+		_find_piece.global_position = ForageView._ground(play.find.at).lerp(goal, rise) + Vector3.UP * sin(PI * rise) * 0.65
+		_find_piece.rotation.y = TAU * rise if cheer and not still else 0

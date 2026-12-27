@@ -130,6 +130,7 @@ var out: Dictionary = {}
 const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
 signal pick_shown(who: String, room: String, deposit: String, phase: String, mode: int)
+var gathering: Dictionary[String, Dictionary] = {}
 var lines: Dictionary[String, Dictionary] = {}  # pose, water point and local start time
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
@@ -216,6 +217,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	farm = with_farm
 	rovers = with_rovers
 	session.walked.connect(_on_walked)
+	pick_shown.connect(_show_find)
 	session.walkers_told.connect(_on_told)
 	if session.has_signal(&"pick_told"):
 		session.pick_told.connect(pick_shown.emit)
@@ -247,6 +249,20 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 
 func _clear_lines() -> void:
 	lines.clear()
+	gathering.clear()
+
+
+func _show_find(who: String, room: String, id: String, phase: String, mode: int) -> void:
+	if room != "forage":
+		return
+	gathering.erase(who)
+	if phase == "":
+		return
+	var find: Dictionary = ZoneDepth.find_in(Forage.current(farm.world_seed), id)
+	if find.is_empty():
+		return
+	var ms: int = {"pick": 760, "cheer": 2300}.get(phase, ForageBar.deadline(phase, mode))
+	gathering[who] = {"phase": phase, "find": find, "mode": mode, "start": Time.get_ticks_msec(), "ms": ms}
 
 
 func _show_line(who: String, phase: String, water: Vector3) -> void:
@@ -847,6 +863,7 @@ func went_out(x: float, z: float) -> void:
 
 
 func went_in() -> void:
+	gathering.erase(farm.local_player_id)
 	_own_changed_at = Time.get_ticks_msec()
 	finders.erase(farm.local_player_id)
 	drop_cup(farm.local_player_id)
@@ -855,6 +872,7 @@ func went_in() -> void:
 
 
 func went_riding(rover_id: String) -> void:
+	gathering.erase(farm.local_player_id)
 	var now: int = Time.get_ticks_msec()
 	_own_changed_at = now
 	_own_crew_changed_at = now
@@ -913,6 +931,10 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 
 ## Host: says who is out and where.
 func tick(now: int) -> void:
+	for who: String in gathering.keys():
+		var pose: Dictionary = gathering[who]
+		if not is_out_on_farm(who) or is_riding(who) or Time.get_ticks_msec() - pose.start > pose.ms:
+			gathering.erase(who)
 	for who: String in _cups.keys():
 		cup_age(who, now)
 	var guest: bool = _is_guest()
@@ -1078,7 +1100,7 @@ func _tractor_job_open() -> bool:
 
 
 func forget() -> void:
-	lines.clear()
+	_clear_lines()
 	finders.clear()
 	_clear_cups()
 	borrowed.clear()
@@ -1734,6 +1756,10 @@ func _on_player_left(player_id: String) -> void:
 
 func _on_player_joined(player_id: String) -> void:
 	if session != null and session.is_hosting():
+		for who: String in farm._foraging:
+			var round: Dictionary = farm._foraging[who]
+			if round.mode != MinigameSettings.Mode.OFF:
+				session.tell_pick(who, "forage", round.id, round.style, round.mode, player_id)
 		for who: String in farm._mining:
 			var play: Dictionary = farm._mining[who]
 			if play.style in MiningBar.STYLES and play.mode != MinigameSettings.Mode.OFF:
@@ -1745,7 +1771,8 @@ func _on_player_joined(player_id: String) -> void:
 
 
 func _go_in(player_id: String) -> void:
-	if farm != null:
+	gathering.erase(player_id)
+	if farm != null and farm._foraging.has(player_id):
 		farm.forage_cancel(player_id)
 	if farm != null and (farm._fish_bites.has(player_id) or farm._angling.has(player_id)):
 		farm.fish_cancel(player_id)

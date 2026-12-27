@@ -197,10 +197,12 @@ func _together(farm: GameStateScript, guest: Node) -> String:
 		var sent: Array = _request(guest, &"forage_start", [find.id, day, 0, false])
 		if not _both(func() -> bool: return not sent.is_empty()) or not sent[0].get("ok", false):
 			return "Guest could not start %s." % [sent]
+		if not _both(func() -> bool: return guest.commands.walkers.gathering.get(who, {}).get("phase") == "brush"):
+			return "Missing brush on the guest."
 		if farm.take_forage(find.id, day, ME) != "Your friend is on it.":
 			return "Host stole a find."
 		guest.leave()
-		if not _both(func() -> bool: return not farm._foraging.has(who)):
+		if not _both(func() -> bool: return not farm._foraging.has(who) and not farm.walkers_node.gathering.has(who)):
 			return "Leaving kept the find busy."
 		return farm.take_forage(find.id, day, ME)
 	return "No buried find."
@@ -358,3 +360,36 @@ func _exercise(root: Window, phone: FieldPhoneHUD) -> String:
 		if calls.has(&"forage_cancel") == host.pay:
 			return "Wrong reservation after " + way
 	return ""
+
+
+func test_bend_brush_and_still_prize() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var actor := WalkerModel.new("player_2")
+	root.add_child(actor)
+	var reduced: bool = GameSettings.reduced_effects()
+	var held: Dictionary = CoopWalkers.gathering.duplicate()
+	var why: String = ""
+	for phase: String in ["pick", "brush", "cheer"]:
+		GameSettings.set_reduced_effects(phase == "cheer")
+		CoopWalkers.pick_shown.emit("player_2", "forage", "stone_0", phase, 0)
+		CoopWalkers.gathering.player_2.start -= 190
+		actor._process(0.1)
+		if phase == "brush":
+			if actor._find_piece != null or actor._arm_pose.x < 0.5:
+				why = "No brush."
+		elif actor._find_piece == null:
+			why = "No find in hand."
+		elif phase == "cheer":
+			var still: Transform3D = actor._find_piece.transform
+			CoopWalkers.gathering.player_2.start -= 500
+			actor._process(0.5)
+			if actor._arm_pose.x < 2 or actor._find_piece.transform != still or actor._find_piece.rotation.y != 0:
+				why = "The still prize moved."
+	CoopWalkers.pick_shown.emit("player_2", "forage", "stone_0", "", 0)
+	actor._process(0)
+	if actor._find_piece != null or not actor._gather.is_empty():
+		why = "A pose stuck."
+	actor.free()
+	GameSettings.set_reduced_effects(reduced)
+	CoopWalkers.gathering.assign(held)
+	return why

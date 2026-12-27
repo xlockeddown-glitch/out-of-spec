@@ -901,11 +901,18 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		recalled.emit(message[1])
 		return true
 	if _is_shape(message, [PICK_TOLD, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_STRING, TYPE_INT]):
-		if not HandMining.NODES.has(message[2]) or message[5] not in MinigameSettings.Mode.values():
+		if message[5] not in MinigameSettings.Mode.values():
 			return false
-		if message[4] not in ["", "hit", "split"] and message[4] not in MiningBar.STYLES:
-			return false
-		if WalkArea.get_area(message[2]).node_in(message[3]).is_empty():
+		if message[2] == "forage":
+			var id: String = message[3]
+			var kind: String = id.get_slice("_", 0)
+			var slot: int = id.get_slice("_", 1).to_int()
+			if not Forage.KINDS.has(kind) or slot < 0 or slot >= Forage.KINDS[kind].spots or id != "%s_%d" % [kind, slot]:
+				return false
+			if message[4] not in ["", "pick", "cheer"] and not ForageBar.BEATS.has(message[4]):
+				return false
+		elif not HandMining.NODES.has(message[2]) or (message[4] not in ["", "hit", "split"] and message[4] not in MiningBar.STYLES) \
+				or WalkArea.get_area(message[2]).node_in(message[3]).is_empty():
 			return false
 		if message[1] in players:
 			pick_told.emit(message[1], message[2], message[3], message[4], message[5])

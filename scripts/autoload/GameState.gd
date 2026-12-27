@@ -19837,7 +19837,11 @@ func prune_forage() -> void:
 
 
 func forage_cancel(player_id: String = "") -> String:
-	_foraging.erase(_player(player_id))
+	var who: String = _player(player_id)
+	if _foraging.has(who):
+		var id: String = _foraging[who].id
+		_foraging.erase(who)
+		_walkers().mining_pose(who, "forage", id, "")
 	return ""
 
 
@@ -19859,6 +19863,8 @@ func forage_start(find_id: String, layout_day: int, mode: int, play: bool, playe
 	var ticket: int = Time.get_ticks_usec()
 	_foraging[who] = {"id": find_id, "day": layout_day, "at": find.at, "style": style,
 		"mode": mode, "ticket": ticket, "started": Time.get_ticks_msec()}
+	if mode != MinigameSettings.Mode.OFF:
+		_walkers().mining_pose(who, "forage", find_id, style, mode)
 	return {"ok": true, "style": style, "ticket": ticket}
 
 
@@ -19868,7 +19874,7 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 	var over: Dictionary = {"ok": false, "reason": "That turn is over."}
 	if FarmCommands.guest or play.get("ticket") != ticket:
 		return over
-	_foraging.erase(who)
+	forage_cancel(who)
 	if quality < 0 or quality > 1000 or not ForageBar.BEATS.has(play.style) or play.mode not in MinigameSettings.Mode.values() \
 			or (play.mode == MinigameSettings.Mode.OFF and quality != MiningBar.OFF_SCORE) \
 			or not MiningBar.beats_in_time(ForageBar.BEATS[play.style], Time.get_ticks_msec() - play.started, play.mode):
@@ -19877,7 +19883,7 @@ func forage_finish(ticket: int, quality: int, player_id: String = "") -> Diction
 	var why: String = _forage_problem(play.id, play.day, who, int(extra))
 	if why != "":
 		return {"ok": false, "reason": why}
-	_collect_forage(play.id, who, int(extra), quality >= 850)
+	_collect_forage(play.id, who, int(extra), quality >= 850, play.style == "lucky")
 	return {"ok": true, "count": 1 + int(extra)}
 
 
@@ -19922,7 +19928,7 @@ func _forage_problem(find_id: String, layout_day: int, who: String, extra: int =
 	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count + extra)
 
 
-func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool = false) -> void:
+func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool = false, lucky: bool = false) -> void:
 	var day: int = GameClock.get_day_index()
 	var taken: Array[String] = forage_taken_today()
 	var find: Dictionary = ZoneDepth.find_in(Forage.current(world_seed), find_id)
@@ -19953,6 +19959,7 @@ func _collect_forage(find_id: String, who: String, extra: int = 0, great: bool =
 	_award_xp("forage_" + find.kind, who, 1.0 + float(bonus) / spec.xp)
 	if good != "":
 		TradeRules._announce(self, good)
+	_walkers().mining_pose(who, "forage", find.id, "cheer" if lucky else "pick")
 	forage_changed.emit()
 
 

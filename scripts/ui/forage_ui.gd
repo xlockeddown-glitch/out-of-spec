@@ -101,6 +101,8 @@ func _finish(quality: int) -> void:
 
 func _stop_game() -> void:
 	_bar = null
+	if _pending or _finish_time >= 0:
+		CoopWalkers.gathering.erase(GameState.local_player_id)
 
 
 func _input(event: InputEvent) -> void:
