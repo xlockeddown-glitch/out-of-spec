@@ -2334,7 +2334,10 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 	var fuel: bool = fuel_prompts_shown()
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id) if fuel else {}
 	var rid: String = tank.get("rover_id", "")
-	if rid != _dipped_rover:
+	if rid != "" and RecoveryChain.is_running(GameState):
+		var dipped: int = GameState._fuel_dips.get(GameState._tank_id(rid), -1)
+		_dipped_rover = rid if dipped == GameClock.get_day_index() else ""
+	elif rid != _dipped_rover:
 		_dipped_rover = ""
 	var can: Dictionary = event_fuel_target() if fuel else {}
 	var wheels: Dictionary = _setup_target()
@@ -3380,6 +3383,7 @@ func _show_dug() -> void:
 
 func _on_farm_loaded_rovers() -> void:
 	_rack_visit += 1
+	_dipped_rover = ""
 	_pickup_target = {}
 	_chosen_pickups = []
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
@@ -5073,17 +5077,30 @@ func _use_fuel_gauge(action: StringName) -> void:
 		_hud.push_log("Stand on foot beside the rover.", true)
 		return
 	var answer: Variant
+	var visit: int = _rack_visit
+	var day: int = GameClock.get_day_index()
 	if action == &"dip_fuel_tank":
 		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
+		if visit != _rack_visit or not is_inside_tree():
+			return
 		if answer is Dictionary:
 			_dipped_rover = tank["rover_id"]
+			# The guest sees its own confirmed dip. The host still checks the tank on every request.
+			if FarmCommands.guest:
+				GameState._fuel_dips[GameState._tank_id(_dipped_rover)] = day
+				GameState.fuel_changed.emit()
 			var target: RoverController = rover_node_for_id(_dipped_rover)
 			if target != null:
 				target.show_dipstick()
 	else:
 		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
+		if visit != _rack_visit or not is_inside_tree():
+			return
 		if answer is String and answer == "":
 			_dipped_rover = ""
+			if FarmCommands.guest:
+				GameState._fuel_dips.erase(GameState._tank_id(tank.rover_id))
+				GameState.fuel_changed.emit()
 	if answer is String and answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 

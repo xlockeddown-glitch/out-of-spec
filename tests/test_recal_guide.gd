@@ -210,3 +210,57 @@ func _aim(target: Vector2) -> String:
 	if arrow.get("at") != target or mark.get("at") != target:
 		return "Aim at %s, got %s and %s." % [target, arrow, mark]
 	return ""
+
+
+func test_bench_button_and_field_rows_follow_the_phone() -> String:
+	var panels: PanelTests = PanelTests.new()
+	return await panels._at_bench(func(bench: CalBenchUI) -> String:
+		var panel: LongRecalUI = bench._recal
+		bench._on_recal_pressed()
+		panel.button_for("start").pressed.emit()
+		await panels._frames()
+		var hud: FieldPhoneHUD = PanelTests.HUD.instantiate()
+		bench.get_tree().root.add_child(hud)
+		var why: String = await _compare(bench, hud, panels)
+		hud.queue_free()
+		return why)
+
+
+func _compare(bench: CalBenchUI, hud: FieldPhoneHUD, panels: PanelTests) -> String:
+	var panel: LongRecalUI = bench._recal
+	if panel._next.text != hud._recal_step.text or panel.button_for("send") == null:
+		return "The page and phone should both say to send."
+	Recal.in_order(GameState)
+	GameState.set_tag_out(Recal.PROBE, true)
+	await panels._frames()
+	var lift: Button = panel.button_for("untag:" + Recal.PROBE)
+	if lift == null or hud._recal_step.text != panel._next.text:
+		return "Missing tag action."
+	lift.pressed.emit()
+	await panels._frames()
+	if GameState.is_tagged(Recal.PROBE) or panel.button_for("ask").disabled:
+		return "Could not lift the tag."
+	GameState.suspect_units[Recal.PROBE] = Recal.today()
+	GameState.recal_changed.emit()
+	panel.button_for("bench:" + Recal.PROBE).pressed.emit()
+	if panel.visible or bench._current_id != Recal.PROBE or not bench._instrument_option.has_focus():
+		return "Show the probe on the bench without starting work."
+	GameState.suspect_units.erase(Recal.PROBE)
+	GameState.suspect_units[GAUGE] = Recal.today()
+	GameState.suspect_units[METER] = Recal.today()
+	GameState.recal_changed.emit()
+	bench._on_recal_pressed()
+	GameState._fuel_dips[GameState.ROVER] = Recal.today()
+	GameState.farm_fuel_proving = {"day": Recal.today()}
+	GameState.fuel_changed.emit()
+	if panel._next.text != hud._recal_step.text or not "today" in panel._next.text:
+		return "The page and phone should see the dip."
+	for id: String in [GAUGE, METER]:
+		if not "✓" in RecoveryChain.row_text(GameState, id):
+			return "Missing first check for " + id
+	Days.set_day(Recal.today() + 1)
+	for id: String in [GAUGE, METER]:
+		var words: String = RecoveryChain.row_text(GameState, id)
+		if "✓" in words or not "dawn" in words:
+			return "Missing restart at dawn for " + id
+	return ""

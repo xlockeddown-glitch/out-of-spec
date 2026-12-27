@@ -677,7 +677,21 @@ static func offer_text(farm: Node, id: String) -> String:
 
 
 ## What to do about `id` now, for its row in the panel.
-static func row_text(farm: Node, id: String) -> String:
+static func row_text(farm: Node, id: String, action: String = "") -> String:
+	if action == "done":
+		return line("row_holds")
+	if action == "bench" and is_verified(farm, id):
+		return line("row_renew")
+	var words: String = _papers(farm, id)
+	if id in [farm.FUEL_GAUGE_ID, farm.PUMP_METER_ID]:
+		var steps: String = line("row_gauge" if id == farm.FUEL_GAUGE_ID else "row_meter")
+		var checked: bool = first_done(farm, id)
+		var first: String = "✓ " if checked else ""
+		return words + ".  " + (steps % first) + ("" if checked else line("row_dawn"))
+	return words
+
+
+static func _papers(farm: Node, id: String) -> String:
 	var found: Dictionary = trouble(farm, id)
 	var sensor: DriftingSensor = farm.get_sensor(id)
 	if found.is_empty():
