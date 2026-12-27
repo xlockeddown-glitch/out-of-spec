@@ -46,6 +46,7 @@ static func read_score(off: float, band_half: float) -> int:
 
 
 func play(share: float, mode: int, motion_seed: int, subject: String = "") -> void:
+	route = BenchMoves.route(POINTS.size(), move)
 	super.play(share, mode, motion_seed, subject)
 	_sweet *= BAND_SCALE
 
@@ -59,7 +60,7 @@ func game_id() -> String:
 
 
 func point_count() -> int:
-	return POINTS.size()
+	return route.size() if not route.is_empty() else POINTS.size()
 
 
 func action_word() -> String:
@@ -72,16 +73,16 @@ func reading() -> float:
 
 func _start_point(index: int) -> void:
 	_phase = _rng.randf()
-	_reading = reading_at(index, 0.0, _phase)
-	_stage_label.text = "POINT %d OF %d: %s" % [index + 1, POINTS.size(), POINTS[index]["name"]]
+	_reading = reading_at(route[index], 0.0, _phase)
+	_stage_label.text = "%s %d OF %d: %s" % [_point_name(), index + 1, point_count(), POINTS[route[index]]["name"]]
 
 
 func _point_hint() -> String:
-	return "The bath's reading swings about %s. Read it as it crosses the green band." % POINTS[_point]["value"]
+	return "The bath's reading swings about %s. Read it as it crosses the green band." % POINTS[route[_point]]["value"]
 
 
 func _step(_seconds: float) -> void:
-	_reading = reading_at(_point, _time * _speed, _phase)
+	_reading = reading_at(route[_point], _time * _speed, _phase)
 
 
 func _press_play() -> void:
@@ -89,8 +90,9 @@ func _press_play() -> void:
 		return
 	# The reading at the press itself, not at the last frame: a crossing is only
 	# tens of milliseconds, shorter than a frame at 30 per second.
-	var at: float = reading_at(_point, (_time + _press_lag()) * _speed, _phase)
-	_point_done(read_score(at, _sweet))
+	var at: float = reading_at(route[_point], (_time + _press_lag()) * _speed, _phase)
+	_reading = at
+	_read_point(read_score(at, _sweet), at, _sweet)
 
 
 func _draw_scale() -> void:
@@ -112,7 +114,8 @@ func _draw_scale() -> void:
 		_scale.draw_line(Vector2(tick_x, top + bar_h), Vector2(tick_x, top + bar_h - (14.0 if is_long else 7.0)),
 			ScopeTheme.INK_MUTED, 2.0 if is_long else 1.0)
 	if _stage != Stage.IDLE:
-		var value: String = POINTS[clampi(_point, 0, POINTS.size() - 1)]["value"]
+		_check_mark(mid, top - 18, per_unit)
+		var value: String = POINTS[route[_point]]["value"]
 		_scale.draw_string(get_theme_default_font(), Vector2(mid - 80.0, h - 2.0), value,
 			HORIZONTAL_ALIGNMENT_CENTER, 160.0, 20, ScopeTheme.TEAL)
 	var needle_x: float = mid + clampf(_reading, -1.0, 1.0) * per_unit

@@ -28,6 +28,7 @@ const POINT_LIMIT_S: float = 10.0
 const RESULT_ARM_PUMP_S: float = 0.9
 const MAX_PRESSURE: float = 1.1
 
+var _offset_sum: float = 0.0
 var _pressure: float = 0.0
 var _since_stroke: float = 0.0
 var _entered: bool = false
@@ -64,7 +65,7 @@ func game_id() -> String:
 
 
 func point_count() -> int:
-	return POINTS.size()
+	return route.size() if not route.is_empty() else POINTS.size()
 
 
 func action_word() -> String:
@@ -76,7 +77,7 @@ func pressure() -> float:
 
 
 func target() -> float:
-	return POINTS[clampi(_point, 0, POINTS.size() - 1)]
+	return POINTS[route[_point]] if not route.is_empty() else POINTS[0]
 
 
 func band() -> float:
@@ -84,20 +85,24 @@ func band() -> float:
 
 
 func play(share: float, mode: int, motion_seed: int, subject: String = "") -> void:
+	route = BenchMoves.route(POINTS.size(), move)
 	_band = band_half_width(share, MinigameHelper.sweet_factor(mode, helper_name, practice))
 	_pressure = 0.0
 	super.play(share, mode, motion_seed, subject)
 
 
 func _start_point(index: int) -> void:
+	_offset_sum = 0.0
 	_entered = false
 	_inside_s = 0.0
 	_outside_s = 0.0
 	_since_stroke = STROKE_GAP_S
-	_stage_label.text = "TEST POINT %d OF %d: %d %% OF RANGE" % [index + 1, POINTS.size(), roundi(POINTS[index] * 100.0)]
+	_stage_label.text = "%s %d OF %d: %d %% OF RANGE" % ["TEST POINT" if move == "" else _point_name(), index + 1, point_count(), roundi(target() * 100.0)]
 
 
 func _point_hint() -> String:
+	if _pressure > target():
+		return "Let the pressure fall, then pump to keep it in the band."
 	return "Pump up to the green band and keep it there. Strokes leak away: pump a little, often."
 
 
@@ -106,11 +111,12 @@ func _step(seconds: float) -> void:
 	_pressure = maxf(_pressure - LEAK_PER_S * _speed * seconds, 0.0)
 	if absf(_pressure - target()) <= _band:
 		_entered = true
+		_offset_sum += (_pressure - target()) * seconds
 		_inside_s += seconds
 	elif _entered:
 		_outside_s += seconds
 	if _inside_s >= DWELL_S or _time >= POINT_LIMIT_S:
-		_point_done(point_score(_inside_s, _outside_s))
+		_read_point(point_score(_inside_s, _outside_s), _offset_sum / maxf(_inside_s, 0.001), _band)
 
 
 func _press_play() -> void:
@@ -141,6 +147,7 @@ func _draw_scale() -> void:
 	for side: float in [-1.0, 1.0]:
 		var edge_x: float = goal_x + side * band_px
 		_scale.draw_line(Vector2(edge_x, top - 10.0), Vector2(edge_x, top + bar_h + 10.0), ScopeTheme.TEAL, 2.0)
+	_check_mark(goal_x, top - 18, per_unit)
 	var fill: float = clampf(_pressure, 0.0, 1.0) * per_unit
 	_scale.draw_rect(Rect2(left, top + bar_h * 0.35, fill, bar_h * 0.3), Color(ScopeTheme.INK, 0.85))
 	_scale.draw_string(get_theme_default_font(), Vector2(goal_x - 40.0, h - 2.0), "%d %%" % roundi(target() * 100.0),

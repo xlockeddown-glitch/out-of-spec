@@ -122,6 +122,11 @@ var _played_game: String = MinigameScore.SET_THE_ZERO
 var _round_helper: String = ""
 ## Glitch Pack B: rain and webs on this bench.
 var _glitch_layer := BenchGlitchLayer.new()
+var _quiet := QuietNeedle.new()
+var _last_move: String = "new"
+var _round_close := Button.new()
+var _aside := Label.new()
+var _playing: Control
 
 
 func _ready() -> void:
@@ -198,7 +203,18 @@ func _ready() -> void:
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
 	GameClock.time_advanced.connect(_on_time_advanced.unbind(1))
 	GameClock.guest_time_shown.connect(_on_time_advanced)
-	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game])
+	add_child(_quiet)
+	_round_close.text = "CLOSE"
+	_round_close.focus_mode = Control.FOCUS_NONE
+	_round_close.pressed.connect(_close_round)
+	_aside.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aside.add_theme_font_size_override(&"font_size", 18)
+	_aside.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_round_close)
+	add_child(_aside)
+	_round_close.hide()
+	_aside.hide()
+	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game, _quiet])
 	_glitch_layer.web_gone.connect(_web_went)
 	for control: Control in [_warning, _chet_button, _left_col]:
 		control.visibility_changed.connect(_arrange_reading)
@@ -293,10 +309,50 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Ends any game still open, with no score.
 func _skip_games() -> void:
-	for game: BenchGame in [_fixed_game, _pump_game]:
+	for game: BenchGame in [_fixed_game, _pump_game, _quiet]:
 		game.skip()
 	_zero_game.skip()
 	_hold_game.skip()
+
+
+func _close_round() -> void:
+	if int(_playing.get("_score")) >= 0:
+		_playing.call("skip")
+	else:
+		close()
+
+
+func _start_round(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String) -> void:
+	_playing = game
+	var title: Label = game.get("_title_label")
+	var row: Control = title.get_parent()
+	var content: VBoxContainer = row.get_parent()
+	var panel: PanelContainer = content.get_parent()
+	if _round_close.get_parent() != row:
+		_round_close.reparent(row, false)
+		_aside.reparent(content, false)
+		content.move_child(_aside, 1)
+	_round_close.show()
+	# Leave the whole chart and both buttons in view at the largest text size.
+	var tight: bool = get_viewport_rect().size.y < 610
+	panel.custom_minimum_size = Vector2(minf(860, get_viewport_rect().size.x - 30), 0)
+	panel.size = panel.custom_minimum_size
+	panel.position = (get_viewport_rect().size - panel.size) * 0.5
+	title.add_theme_font_size_override(&"font_size", 32 if tight else 44)
+	content.add_theme_constant_override(&"separation", 5 if tight else 10)
+	var tip: String = BenchMoves.lesson("quiet" if game == _quiet else game_id)
+	_aside.text = tip
+	_aside.visible = tip != ""
+	var fault: String = GameState.standard_problem(_budget.standard_id) if _budget.get("standard_id", "") != "" else ""
+	if _is_standard(_current_id) and GameState.standard_problem(_current_id) != "":
+		fault = GameState.standard_problem(_current_id)
+	if fault != "":
+		_aside.text = "Standard %s. " % fault + tip
+		_aside.show()
+	game.call("play", share, mode, motion_seed, subject)
+	game.focus_mode = Control.FOCUS_ALL
+	game.grab_focus()
+	CoopWatch.begin(game, game_id)
 
 
 ## Runs an un-scored practice swing first the very first time this machine plays
@@ -304,11 +360,15 @@ func _skip_games() -> void:
 ## the bench was closed or switched rows while a round was open.
 func _play_bench_game(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String, visit: int) -> int:
 	_round_helper = ""
+	var player: String = GameState.local_player_id
+	var day: int = GameClock.get_day_index()
+	var level: int = GameState.skill_level(MinigameScore.SKILL, player)
+	var move: String = BenchMoves.choose(game_id, level, GameState.world_seed, _current_id, day, _last_move)
+	game.set("move", move)
 	if not MinigameSettings.practiced(game_id):
 		game.set(&"practice", true)
 		game.set(&"helper_name", "")
-		game.call(&"play", share, mode, motion_seed, subject)
-		CoopWatch.begin(game, game_id)
+		_start_round(game, game_id, share, mode, motion_seed, subject)
 		await Signal(game, &"finished")
 		game.set(&"practice", false)
 		if _visit != visit:
@@ -321,15 +381,22 @@ func _play_bench_game(game: Control, game_id: String, share: float, mode: int, m
 	if _visit != visit:
 		return MinigameScore.SKIPPED
 	_round_helper = str((started as Dictionary).get("helper", "")) if started is Dictionary and (started as Dictionary).get("ok", false) else ""
+	if BenchMoves.quiet(GameState.world_seed, _current_id, day, player):
+		_quiet.ordinary = game_id
+		game = _quiet
+		share = 0.0
+		_last_move = "quiet"
+	else:
+		_last_move = move
 	game.set(&"helper_name", CoopUI.player_name(_round_helper) if _round_helper != "" else "")
-	game.call(&"play", share, mode, motion_seed, subject)
-	CoopWatch.begin(game, game_id)
+	_start_round(game, game_id, share, mode, motion_seed, subject)
 	var score: int = await Signal(game, &"finished")
 	game.set(&"helper_name", "")
 	return score
 
 
 func open(instrument_id: String = "hygrometer") -> void:
+	_last_move = "new"
 	_visit += 1
 	# A game still open from before ends with no score, and nothing is calibrated.
 	_skip_games()
@@ -684,6 +751,7 @@ func _is_standard(instrument_id: String) -> bool:
 
 func _on_row_picked(index: int) -> void:
 	_visit += 1
+	_skip_games()
 	_on_instrument_selected(index)
 
 
@@ -1000,7 +1068,7 @@ func _on_zone_changed() -> void:
 
 
 func _game_is_up() -> bool:
-	return [_zero_game, _hold_game, _fixed_game, _pump_game].any(func(game: Control) -> bool: return game.visible)
+	return [_zero_game, _hold_game, _fixed_game, _pump_game, _quiet].any(func(game: Control) -> bool: return game.visible)
 
 
 func _show_send() -> void:

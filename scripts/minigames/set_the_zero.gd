@@ -46,8 +46,8 @@ const RESULT_S: float = 1.4
 const COLOR_BAR := Color(0.03, 0.06, 0.04)
 const COLOR_EDGE := Color(0.3, 0.45, 0.33)
 const COLOR_TICK := Color(0.85, 0.95, 0.88, 0.8)
-const COLOR_SWEET := Color(0.1, 0.55, 0.45)
-const COLOR_MARK := Color(0.55, 1.0, 0.6)
+const COLOR_SWEET := Color(ScopeTheme.TEAL, 0.45)
+const COLOR_MARK := ScopeTheme.TEAL
 const COLOR_NEEDLE := Color(1, 1, 1)
 const COLOR_FINE_RANGE := Color(0.85, 0.95, 0.88, 0.12)
 
@@ -56,6 +56,11 @@ var practice: bool = false
 ## Display name of a co-op helper holding the standard steady, or "" when alone.
 var helper_name: String = ""
 
+var move: String = ""
+var target: float = 0.0
+var stuck: bool = false
+var _freed: bool = false
+var _returning: bool = false
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -140,12 +145,17 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_phase = rng.randf()
 	_fine_phase = rng.randf()
 	_score = MinigameScore.SKIPPED
+	target = 0.0
+	stuck = false
+	_freed = false
+	_returning = false
 	_coarse_stop = 0.0
 	_fine_stop = 0.0
 	_title_label.text = MinigameScore.practice_title(_base_title, practice)
 	_subject_label.text = subject
 	_skip_button.tooltip_text = MinigameScore.practice_hint(_skip_hint(), practice)
 	_stop_button.disabled = false
+	_stop_button.text = "STOP  [%s]" % Controls.short_prompt(&"ui_accept")
 	_begin(Stage.COARSE)
 	show()
 	_last_usec = Time.get_ticks_usec()
@@ -188,7 +198,7 @@ static func frame_step(real_seconds: float) -> float:
 
 ## Moves the game on by `seconds`. Tests call it in place of frames.
 func advance(seconds: float) -> void:
-	if _stage == Stage.IDLE:
+	if _stage == Stage.IDLE or GameClock.paused:
 		return
 	_time += seconds
 	match _stage:
@@ -198,23 +208,58 @@ func advance(seconds: float) -> void:
 			if _time >= SETTLE_S:
 				_begin(Stage.FINE)
 		Stage.FINE:
-			_needle = needle_at(_time, fine_amplitude(_coarse_stop), FINE_PERIOD_S / _speed, _fine_phase)
+			_fine_sweep()
 		Stage.RESULT:
 			if _time >= RESULT_S:
 				_finish(_score)
 	_scale.queue_redraw()
 
 
+func _fine_sweep() -> void:
+	var reach: float = fine_amplitude(_coarse_stop)
+	var elapsed: float = _time * _speed
+	if move == "stick" and not _freed and elapsed >= 0.26:
+		# Pause the sweep clock at the marked notch. Waiting works too.
+		stuck = elapsed < 1.06
+		if not stuck:
+			_free_glass()
+		elapsed = 0.26
+	if move == "warm":
+		target = reach * 0.24 * needle_at(elapsed, 1.0, 9.0, 0.5)
+	if move == "both":
+		# Turn smoothly at the ends so a late press stays on the side the player saw.
+		_needle = needle_at(elapsed, reach, FINE_PERIOD_S, 0.0 if _returning else 0.5)
+	else:
+		_needle = needle_at(elapsed, reach, FINE_PERIOD_S, _fine_phase)
+	_stop_button.text = ("TAP THE GLASS" if stuck else "STOP") + "  [%s]" % Controls.short_prompt(&"ui_accept")
+
+
+func _free_glass() -> void:
+	_freed = true
+	stuck = false
+	_time = 0.26 / _speed
+
+
 ## The one button: stops the needle, and at the result goes on.
 func press() -> void:
+	if GameClock.paused and _stage != Stage.RESULT:
+		return
 	match _stage:
 		Stage.COARSE:
 			if _time >= ARM_S:
 				_coarse_stop = _needle
 				_begin(Stage.SETTLE)
 		Stage.FINE:
-			if _time >= ARM_S:
-				_fine_stop = _needle
+			if stuck:
+				_free_glass()
+			elif _time >= ARM_S:
+				if move == "both" and not _returning:
+					_fine_stop = _needle
+					_returning = true
+					_begin(Stage.FINE)
+					return
+				_fine_stop = (_fine_stop + _needle) * 0.5 if _returning else _needle - target
+				_needle = _fine_stop + target
 				_score = score(_coarse_stop, _fine_stop, _sweet)
 				_begin(Stage.RESULT)
 		Stage.RESULT:
@@ -238,15 +283,27 @@ func _begin(next: Stage) -> void:
 	match next:
 		Stage.COARSE:
 			_needle = needle_at(0.0, 1.0, COARSE_PERIOD_S / _speed, _phase)
-			_stage_label.text = "STEP 1 OF 2: COARSE ADJUST"
+			_stage_label.text = "STEP 1 OF 3: COARSE ADJUST" if move == "both" else "STEP 1 OF 2: COARSE ADJUST"
 			_hint_label.text = "Stop the needle as near zero as you can. Nearer leaves a narrower scale for the fine adjust.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(_skip_hint(), practice), helper_name, practice)
 		Stage.SETTLE:
 			_stage_label.text = "COARSE STOP TAKEN"
 			_hint_label.text = "Now the fine adjust."
 		Stage.FINE:
-			_needle = needle_at(0.0, fine_amplitude(_coarse_stop), FINE_PERIOD_S / _speed, _fine_phase)
+			if move == "stick":
+				_fine_phase = 0.5
+			_fine_sweep()
 			_stage_label.text = "STEP 2 OF 2: FINE ADJUST"
 			_hint_label.text = "Stop the needle inside the marked sweet spot at zero.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(_skip_hint(), practice), helper_name, practice)
+			match move:
+				"stick":
+					_stage_label.text = "TAP THE GLASS AT THE NOTCH OR WAIT"
+				"warm":
+					_stage_label.text = "WARMING UP. FOLLOW THE ZERO"
+				"both":
+					_stage_label.text = "FROM ABOVE. WE TAKE THE MIDDLE" if _returning else "FIRST FROM BELOW, THEN FROM ABOVE"
+					var tip: String = BenchMoves.lesson("both")
+					if tip != "":
+						_hint_label.text = tip + "\n" + _hint_label.text
 		Stage.RESULT:
 			_stage_label.text = "ZERO SET"
 			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.setup_result_text(_score) if setup_hint != "" else MinigameScore.result_text(_score), practice)
@@ -299,11 +356,23 @@ func _draw_scale() -> void:
 	if _stage in [Stage.COARSE, Stage.SETTLE]:
 		# Where a coarse stop leaves the narrowest fine scale.
 		_scale.draw_rect(Rect2(mid - FINE_MIN * per_unit, top, 2.0 * FINE_MIN * per_unit, bar_h), COLOR_FINE_RANGE)
+	var center: float = mid + target * per_unit
+	if _stage == Stage.FINE:
+		if move == "stick" and not _freed:
+			var notch := Vector2(mid - view * 0.6 * per_unit, top + bar_h + 10)
+			_scale.draw_arc(notch, 8, 0, TAU, 16, ScopeTheme.AMBER, 4)
+		elif move == "warm":
+			var way: float = 1.0 if fposmod(_time * _speed, 9.0) < 4.5 else -1.0
+			var tip := Vector2(center + way * 36, top - 18)
+			_scale.draw_line(tip - Vector2(way * 48, 0), tip, ScopeTheme.TEAL, 3)
+			_scale.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-way * 12, -7), tip + Vector2(-way * 12, 7)]), ScopeTheme.TEAL)
+		elif _returning:
+			_scale.draw_rect(Rect2(mid + _fine_stop * per_unit - 4, top + bar_h + 5, 8, 10), ScopeTheme.INK)
 	# The sweet spot: filled, and bracketed above and below, so colour alone does not tell it.
 	var sweet_px: float = maxf(_sweet * per_unit, 2.0)
-	_scale.draw_rect(Rect2(mid - sweet_px, top, 2.0 * sweet_px, bar_h), COLOR_SWEET)
+	_scale.draw_rect(Rect2(center - sweet_px, top, 2.0 * sweet_px, bar_h), COLOR_SWEET)
 	for side: float in [-1.0, 1.0]:
-		var edge_x: float = mid + side * sweet_px
+		var edge_x: float = center + side * sweet_px
 		_scale.draw_line(Vector2(edge_x, top - 10.0), Vector2(edge_x, top + bar_h + 10.0), COLOR_MARK, 2.0)
 		_scale.draw_line(Vector2(edge_x, top - 10.0), Vector2(edge_x - side * 6.0, top - 10.0), COLOR_MARK, 2.0)
 		_scale.draw_line(Vector2(edge_x, top + bar_h + 10.0), Vector2(edge_x - side * 6.0, top + bar_h + 10.0), COLOR_MARK, 2.0)
@@ -313,7 +382,7 @@ func _draw_scale() -> void:
 		_scale.draw_line(Vector2(tick_x, top + bar_h), Vector2(tick_x, top + bar_h - (14.0 if is_long else 7.0)),
 			COLOR_TICK, 2.0 if is_long else 1.0)
 	var font: Font = get_theme_default_font()
-	_scale.draw_string(font, Vector2(mid - 20.0, h - 2.0), "0", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 20, COLOR_MARK)
+	_scale.draw_string(font, Vector2(center - 20.0, h - 2.0), "0", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 20, COLOR_MARK)
 	if _stage == Stage.FINE or _stage == Stage.RESULT:
 		# Where the coarse stop was: the end of the fine scale it set.
 		var coarse_x: float = mid + signf(_coarse_stop) * view * per_unit

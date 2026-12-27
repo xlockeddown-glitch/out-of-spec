@@ -36,6 +36,9 @@ var practice: bool = false
 ## Display name of a co-op helper holding the standard steady, or "" when alone.
 var helper_name: String = ""
 
+var move: String = ""
+var route: Array[int] = []
+var _first_offset: float = 0.0
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -288,7 +291,7 @@ func advance(seconds: float) -> void:
 
 
 func _step_frame(seconds: float) -> void:
-	if _stage == Stage.IDLE:
+	if _stage == Stage.IDLE or (GameClock.paused and game_id() != MinigameScore.COFFEE_POUR):
 		return
 	_time += seconds
 	match _stage:
@@ -311,7 +314,8 @@ func press() -> void:
 func _on_accept() -> void:
 	match _stage:
 		Stage.PLAY:
-			_press_play()
+			if not GameClock.paused or game_id() == MinigameScore.COFFEE_POUR:
+				_press_play()
 		Stage.RESULT:
 			if _time >= _result_arm():
 				_finish(_score)
@@ -322,6 +326,37 @@ func _on_accept() -> void:
 func skip() -> void:
 	if _stage != Stage.IDLE:
 		_finish(_score if _stage == Stage.RESULT else MinigameScore.SKIPPED)
+
+
+# Compare signed offsets on the second visit. Matching a bad read twice
+# cannot turn it into a good read.
+func _read_point(points: int, offset: float, half: float) -> void:
+	if move == "check":
+		if _point == 0:
+			_first_offset = offset
+		elif _point == point_count() - 1:
+			points = mini(points, FixedPoints.read_score(offset - _first_offset, half * 2.0))
+	_point_done(points)
+
+
+func _point_name() -> String:
+	if move == "check" and route[_point] == 0:
+		return "CHECK POINT" if _point == 0 else "REPEAT CHECK"
+	if move == "return":
+		return "GOING DOWN" if _point > 0 and route[_point] < route[_point - 1] else "GOING UP"
+	return "POINT"
+
+
+func _check_mark(x: float, y: float, pixels: float) -> void:
+	if move == "check" and route[_point] == 0:
+		var mark := Vector2(x, y)
+		_scale.draw_arc(mark, 7, 0, TAU, 16, ScopeTheme.TEAL, 3)
+		if _point > 0:
+			_scale.draw_circle(mark + Vector2(_first_offset * pixels, 0), 4, ScopeTheme.INK)
+	elif move == "return":
+		var sign_y: float = 1.0 if _point_name() == "GOING UP" else -1.0
+		for i: int in 3:
+			_scale.draw_rect(Rect2(x - 12 + 8 * i, y - 4 * i * sign_y, 7, 5), ScopeTheme.INK)
 
 
 ## A subclass calls this with the point's score: on to the next point, or the result.
@@ -347,7 +382,10 @@ func _begin_point(index: int) -> void:
 	_time = 0.0
 	_stage_label.text = "POINT %d OF %d" % [index + 1, point_count()]
 	_start_point(index)
-	_set_hint(_point_hint(), true)
+	var hint: String = _point_hint()
+	if move == "check" and route[index] == 0:
+		hint = ("Match your first reading. " if index > 0 else "We'll check this one again. ") + hint
+	_set_hint(hint, true)
 	_scale.queue_redraw()
 
 

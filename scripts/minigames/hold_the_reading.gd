@@ -61,9 +61,7 @@ const TRACE_S: float = 4.0
 const COLOR_BAR := Color(0.03, 0.06, 0.04)
 const COLOR_EDGE := Color(0.3, 0.45, 0.33)
 const COLOR_TICK := Color(0.85, 0.95, 0.88, 0.5)
-const COLOR_BAND := Color(0.1, 0.55, 0.45, 0.55)
-const COLOR_MARK := Color(0.55, 1.0, 0.6)
-const COLOR_OUT := Color(1.0, 0.75, 0.3)
+const COLOR_BAND := Color(ScopeTheme.TEAL, 0.45)
 const COLOR_TRACE := Color(1, 1, 1)
 
 ## True for the un-scored practice swing before a player's first real round.
@@ -74,6 +72,9 @@ var result_line: String = ""
 ## Display name of a co-op helper holding the standard steady, or "" when alone.
 var helper_name: String = ""
 
+var move: String = ""
+var _mouse: bool = false
+var _key: bool = false
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -83,7 +84,10 @@ var _wander_speed: float = 1.0
 var _phases: Array[float] = []
 var _band: float = BASE_BAND:
 	get:
-		return _band * SkillPaths.factor(GameState, "sweet")
+		var breath: float = 0.0
+		if move == "friend" and _stage == Stage.HOLD and _time >= 3.0:
+			breath = 0.10 * (1.0 - cos((_time - 3.0) * PI))
+		return _band * SkillPaths.factor(GameState, "sweet") * (1.0 + breath)
 var _reading: float = 0.0
 var _bracket: float = 0.0
 var _bracket_speed: float = 0.0
@@ -153,8 +157,8 @@ func _ready() -> void:
 	hide()
 	set_process(false)
 	_chart.draw.connect(_draw_chart)
-	_hold_button.button_down.connect(hold.bind(true))
-	_hold_button.button_up.connect(hold.bind(false))
+	_hold_button.button_down.connect(_mouse_hold.bind(true))
+	_hold_button.button_up.connect(_mouse_hold.bind(false))
 	_skip_button.pressed.connect(skip)
 
 
@@ -163,6 +167,7 @@ func _ready() -> void:
 func play(share: float, mode: int, motion_seed: int, subject: String = "") -> void:
 	if is_playing():
 		skip()
+	_drop_holds()
 	_band = band_half(MinigameHelper.sweet_factor(mode, helper_name, practice))
 	_wander_speed = MinigameSettings.speed_factor(mode) * wander_factor(share)
 	var rng := RandomNumberGenerator.new()
@@ -176,7 +181,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_travel = 0.0
 	_held = false
 	_hold_s = 0.0
-	_reading = reading_at(0.0, 0.0, _phases)
+	_reading = reading_at(0.0, 0.0, _phases) + (0.14 if move == "pair" else 0.0)
 	# The bracket starts on the reading: the first press is never a chase.
 	_bracket = clampf(_reading, -1.0 + _band, 1.0 - _band)
 	_bracket_speed = 0.0
@@ -237,6 +242,8 @@ func travel() -> float:
 ## Real seconds, not the farm's: a faster or stopped farm clock (Engine.time_scale)
 ## must not move the game.
 func _process(_delta: float) -> void:
+	if PlaytestNotes.is_typing():
+		_drop_holds()
 	var now: int = Time.get_ticks_usec()
 	advance(frame_step((now - _last_usec) / 1000000.0))
 	_last_usec = now
@@ -246,6 +253,8 @@ func _process(_delta: float) -> void:
 ## moves only in whole steps of STEP_S; what is left of `seconds` is carried to
 ## the next call, so the frame rate and uneven frames cannot change a score.
 func advance(seconds: float) -> void:
+	if GameClock.paused:
+		return
 	_carry_s += maxf(seconds, 0.0)
 	while _carry_s >= STEP_S - STEP_SLACK_S and _stage != Stage.IDLE:
 		_carry_s = maxf(_carry_s - STEP_S, 0.0)
@@ -282,6 +291,19 @@ func _run(seconds: float) -> void:
 	_wander_s += seconds * _wander_speed
 	var before: float = _reading
 	_reading = reading_at(_wander_s, _time / RUN_S, _phases)
+	match move:
+		"door":
+			if _time + STEP_SLACK_S >= 4.0 and _time < 5.0:
+				_stage_label.text = "DOOR OPENING. DRAFT WILL LIFT THE READING"
+			elif _time >= 5.0:
+				_stage_label.text = "DOOR OPEN" if _time < 7.0 else "DOOR CLOSED"
+				_reading += 0.24 * sin(PI * clampf((_time - 5.0) / 2.0, 0.0, 1.0))
+		"friend":
+			if _time >= 3.0:
+				_stage_label.text = 'A FRIEND ASKS, "ROOM FOR ONE MORE?"'
+		"pair":
+			_stage_label.text = "FIRST HOLD. HIGH" if _time + STEP_SLACK_S < 6.0 else "SECOND HOLD. LOW"
+			_reading += 0.14 if _time + STEP_SLACK_S < 6.0 else -0.14
 	_travel += absf(_reading - before)
 	if is_inside():
 		_inside_s += seconds
@@ -297,6 +319,8 @@ func _run(seconds: float) -> void:
 ## The one button, down or up. The first press starts the run; in it the hold
 ## lifts the bracket; at the result a press goes on.
 func hold(down: bool) -> void:
+	if down and GameClock.paused and _stage != Stage.RESULT:
+		return
 	if down == _held and _stage == Stage.HOLD:
 		return
 	if not down:
@@ -344,23 +368,47 @@ func _begin(next: Stage) -> void:
 
 func _finish(with_score: int) -> void:
 	_stage = Stage.IDLE
-	_held = false
+	_drop_holds()
 	set_process(false)
 	hide()
 	finished.emit(with_score)
 
 
+func _drop_holds() -> void:
+	_mouse = false
+	_key = false
+	_held = false
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_WM_MOUSE_EXIT]:
+		_drop_holds()
+
+
+func _mouse_hold(down: bool) -> void:
+	if PlaytestNotes.is_typing():
+		_drop_holds()
+		return
+	_mouse = down
+	if down or not _key:
+		hold(down)
+
+
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
+		_drop_holds()
 		return
 	if _stage == Stage.IDLE or not is_visible_in_tree() or event.is_echo():
 		return
 	if event.is_action_pressed(&"ui_accept"):
 		get_viewport().set_input_as_handled()
+		_key = true
 		hold(true)
 	elif event.is_action_released(&"ui_accept"):
 		get_viewport().set_input_as_handled()
-		hold(false)
+		_key = false
+		if not _mouse:
+			hold(false)
 	elif event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		skip()
@@ -370,7 +418,7 @@ func _input(event: InputEvent) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
-		hold(event.pressed)
+		_mouse_hold(event.pressed)
 
 
 func _draw_chart() -> void:
@@ -388,7 +436,17 @@ func _draw_chart() -> void:
 		var tick_y: float = mid - i * 0.5 * per_unit
 		_chart.draw_line(Vector2(0, tick_y), Vector2(now_x, tick_y), COLOR_TICK, 2.0 if i == 0 else 1.0)
 	var inside: bool = is_inside()
-	var mark: Color = COLOR_MARK if inside else COLOR_OUT
+	var mark: Color = ScopeTheme.TEAL if inside else (ScopeTheme.AMBER if absf(_reading - _bracket) <= 1.5 * _band else ScopeTheme.RED)
+	if _stage == Stage.HOLD:
+		if move == "door" and _time + STEP_SLACK_S >= 4.0 and _time < 7.0:
+			for i: int in 3:
+				_chart.draw_arc(Vector2(w - 70 + 14 * i, 23), 9, -PI, 0, 10, ScopeTheme.AMBER, 3)
+		elif move == "friend" and _time >= 3.0:
+			for side: int in [-1, 1]:
+				_chart.draw_circle(Vector2(w - 60 + side * 42 * _band, 20), 5, ScopeTheme.TEAL)
+		elif move == "pair":
+			_chart.draw_line(Vector2(w / 2, h - 16), Vector2(w / 2, h), ScopeTheme.INK, 3)
+			_chart.draw_string(get_theme_default_font(), Vector2(w - 70, 26), "1/2" if _time + STEP_SLACK_S < 6.0 else "2/2", 0, -1, 20)
 	# The bracket: a filled band with a square bracket at each side, so colour
 	# alone does not tell it.
 	var band_top: float = mid - (_bracket + _band) * per_unit
