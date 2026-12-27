@@ -64,6 +64,8 @@ const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 @onready var _hint_label: Label = %HintLabel
 ## The "[E] verb" label over the clickable the pad has picked.
 var _verb_prompt: VerbPrompt
+const Walk := preload("res://scripts/dome/dome_walk.gd")
+var walk: Walk
 
 var _toast_left: float = 0.0
 ## Frame the last toast was shown; another the same frame is added under it.
@@ -75,6 +77,7 @@ var _pad_pointer: DomePadPointer
 ## The closer look at a tank.
 var closeup: TankCloseup
 var _house_wing: HouseWing
+var _was_close: bool = false
 ## The clickable the pad has picked; delegates to DomePadPointer.
 var _pad_pick: Clickable:
 	get:
@@ -160,7 +163,9 @@ func _card_fits() -> bool:
 
 func _on_main_tank() -> bool:
 	var picked: Clickable = _pad_pointer.active_selection()
-	return (picked if picked != null else Clickable.hovered) in [_terrarium_click, _spool]
+	if picked == null:
+		picked = Clickable.hovered if walk.mouse and Clickable.hovered != null else walk.target
+	return picked in [_terrarium_click, _spool]
 
 
 ## [PLACEHOLDER] The airlock's sign, on the lintel of its door.
@@ -356,7 +361,8 @@ func _ready() -> void:
 	_build_feeder()
 	_watch_closeups()
 	ShowTanks.hang(self, _toast, closeup)
-	add_child(preload("res://scripts/dome/dome_walk.gd").new())
+	walk = Walk.new()
+	add_child(walk)
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -599,6 +605,7 @@ func _visit_pets(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_visit_pets(delta)
+	walk.pick()
 	# Close to a tank the card stays as it was: the lens frames her beside it, so a change nudges the lens.
 	_fold_card(_card_whole if closeup != null and closeup.tank_shown() != null else _on_main_tank())
 	_refresh_status()
@@ -612,6 +619,9 @@ func _process(delta: float) -> void:
 	# The house has the buttons while a piece is placed, and the pick waits as under its panel.
 	if not _house_wing.placing():
 		_pad_pointer.sync_state()
+		if _was_close and not closeup.is_away():
+			_pad_pointer.clear_selection()
+		_was_close = closeup.is_away()
 	_refresh_prompts()
 	_update_verb_prompt()
 	var active_pick: Clickable = _pad_pointer.active_selection()
@@ -627,7 +637,7 @@ func _process(delta: float) -> void:
 		next_hint = _toast_text + ("\n" + pick_line if picked else "")
 	else:
 		_holding_audit = false
-		var shown: Clickable = Clickable.hovered
+		var shown: Clickable = Clickable.hovered if walk.mouse or closeup.is_away() else null
 		if picked:
 			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
 		elif QuestsUI.other_panel_open(get_tree()) or _house_wing.placing():
@@ -673,6 +683,10 @@ func _refresh_prompts() -> void:
 ## The "[A] verb" label over the clickable the pad has picked (the mouse clicks, so
 ## it has no key to show); hidden when nothing is picked or a panel is open.
 func _update_verb_prompt() -> void:
+	if not closeup.is_away() and _pad_pointer.active_selection() == null:
+		walk.show_target(_verb_prompt, $UI/StatusPanel, VERB_SILK if walk.target != null and _gives_silk(walk.target) else "")
+		return
+	walk.sign.hide()
 	# sync_state() has just cleared an invalid pick or paused for an open panel.
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var camera: Camera3D = get_viewport().get_camera_3d()
@@ -707,11 +721,21 @@ func pad_step(direction: Vector2) -> void:
 func _input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
+	if event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length() >= 1.0:
+		walk.mouse = true
 	_pad_pointer.handle_input(event)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	_pad_pointer.handle_unhandled_input(event)
+	if closeup.is_away():
+		if closeup.tank_shown() != null:
+			_pad_pointer.handle_unhandled_input(event)
+	elif event.is_action_pressed(&"interact") and not walk.blocked():
+		var item: Clickable = walk.pick()
+		if item != null:
+			walk.mouse = false
+			get_viewport().set_input_as_handled()
+			item.activate()
 
 
 func _stick_direction(motion: InputEventJoypadMotion) -> Vector2i:

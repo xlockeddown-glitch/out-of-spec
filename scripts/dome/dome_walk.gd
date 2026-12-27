@@ -29,6 +29,7 @@ func _ready() -> void:
 	_measure()
 	GameState.lab_changed.connect(func() -> void: _measure.call_deferred())
 	_arrive()
+	_stations()
 
 
 func _dress() -> void:
@@ -113,6 +114,7 @@ func _physics_process(delta: float) -> void:
 	if not clear_at(here):
 		here = _free_spot(here)
 	if to != Vector3.ZERO:
+		mouse = false
 		facing = Vector2(to.x, to.z).normalized()
 		model.rotation.y = atan2(-to.x, -to.z)
 		var speed: float = Walker.speed_for(Pads.running()) * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
@@ -138,8 +140,10 @@ func _free_spot(here: Vector2) -> Vector2:
 
 func _process(delta: float) -> void:
 	if get_tree().paused:
+		sign.hide()
 		_rest = true
 		return
+	_attention(delta)
 	model.visible = not closeup.is_away() and not CoopWalkers.pet_poses.has(GameState.local_player_id)
 	follow(delta)
 
@@ -173,3 +177,160 @@ func _restore() -> void:
 		if is_instance_valid(part):
 			part.transparency = _faded[part]
 	_faded.clear()
+
+
+# --- One name above the action ------------------------------------------------
+
+var stations: Array[Clickable] = []
+var sign := ZoomLabel.new()
+var target: Clickable
+var mouse: bool = true
+var _marks: Dictionary[Clickable, Label3D] = {}
+var _mark_wait: float = 0.0
+
+
+func _stations() -> void:
+	get_parent().get_node("Kestrel/Label").hide()
+	get_parent().get_node("PlanBoard/Sub").hide()
+	LabFloor.dress(sign, ScopeTheme.INK)
+	sign.hide()
+	add_child(sign)
+	for node: Node in get_parent().find_children("*", "Clickable", true, false):
+		_track(node)
+	for node: Node in get_parent().find_children("*", "Label3D", true, false):
+		_track(node)
+	get_tree().node_added.connect(_track)
+	var feeder: FeederBox = get_parent().get_node("FeederBox")
+	for item: Clickable in [feeder.box_click, feeder.tap_click, get_parent().get_node("TransferSpot").tray_click]:
+		var mark := Label3D.new()
+		mark.text = "!"
+		mark.font_size = 42
+		mark.position = Vector3.UP * 1.12
+		ZoomLabel.dress(mark, ScopeTheme.AMBER)
+		mark.hide()
+		item.add_child(mark)
+		_marks[item] = mark
+
+
+func _track(node: Node) -> void:
+	if not (node is Clickable or node is Label3D) or not get_parent().is_ancestor_of(node):
+		return
+	if node is Clickable:
+		stations.append(node)
+		node.tree_exiting.connect(func() -> void: stations.erase(node), CONNECT_ONE_SHOT)
+	elif node != sign and node is ZoomLabel and node.is_in_group(ZoomLabel.GROUP):
+		var label := node as Label3D
+		label.hide()
+		label.visibility_changed.connect(label.hide)
+
+
+func _attention(delta: float) -> void:
+	_mark_wait -= delta
+	if _mark_wait > 0.0:
+		return
+	_mark_wait = FeederBox.LOOK_S
+	var feeder: FeederBox = get_parent().get_node("FeederBox")
+	_marks[feeder.box_click].visible = not SpiderCare.hungry(GameState).is_empty()
+	_marks[feeder.tap_click].visible = SpiderCare.water_is_due(GameState)
+	_marks[get_parent().get_node("TransferSpot").tray_click].visible = GameState.transfer_stage in ["draft", "case"]
+
+
+## Use the center of the first hit shape, including those whose parent is the
+## room itself. Stacked shelves and frames have separate rows on the floor.
+func point(item: Clickable) -> Vector3:
+	var at: Vector3 = closeup.pointer.pick_point(item)
+	if item.get_parent() is Terrarium and at.y > 2.5:
+		at.z -= (at.y - 3.0) * 0.48
+	elif item.get_parent().get_parent() is CertificateWall:
+		at.z -= (at.y - 2.25) * 0.75
+	return at
+
+
+## Aiming along a row should pick the thing straight ahead. The small advantage
+## for a standing pick keeps two equally close things from trading places.
+func nearest(here: Vector2, way: Vector2, keep: Clickable = null) -> Clickable:
+	var best: Clickable
+	var cost: float = INF
+	for item: Clickable in stations:
+		if not item.enabled or not item.is_visible_in_tree() or not item.input_ray_pickable:
+			continue
+		var at: Vector3 = point(item)
+		var offset := Vector2(at.x, at.z) - here
+		var distance: float = offset.length()
+		if distance > WalkArea.REACH_M or way.dot(offset) < distance * 0.9:
+			continue
+		var score: float = distance + 4.0 * absf(way.cross(offset.normalized()))
+		if item == keep:
+			score -= 0.04
+		if score < cost:
+			cost = score
+			best = item
+	return best
+
+
+func pick() -> Clickable:
+	if blocked():
+		_rest = true
+		target = null
+	else:
+		target = nearest(Vector2(position.x, position.z), facing, target)
+	return target
+
+
+func station_name(item: Clickable) -> String:
+	if item.name == &"FishTankClick":
+		return "FISH TANK"
+	if item.name == &"FabricationBench":
+		return "FAB"
+	if item.name == &"HydroponicTrays":
+		return "TRAYS"
+	if item.get_parent() is FastTravelConsole:
+		return "FAST TRAVEL"
+	if item.get_parent() is LoomConsole:
+		return "LOOM"
+	if item.get_parent() is ChetRadio:
+		return "RADIO"
+	if item.get_parent() is Terrarium and item.name != &"SpoolPickup" and item.hint != "Empty tank":
+		var id: String = (item.get_parent() as Terrarium).species_id
+		return SpiderCare.name_of(GameState, id if id != "" else SpiderCare.MAIN).to_upper()
+	if item.get_parent() is HygrometerPanel:
+		return "WALL HYGROMETER"
+	if item.get_parent() is OldStandardsStand:
+		return "OLD STANDARDS"
+	if item.name == &"TrayClick":
+		return item.hint.to_upper()
+	var words: String = item.hint.get_slice(":", 0).trim_prefix("Look at the ").strip_edges()
+	return (words if words != "" else VerbPrompt.verb_of(item)).to_upper()
+
+
+func show_target(prompt: VerbPrompt, card: Control, silk: String) -> void:
+	var item: Clickable = target
+	var hover: Clickable = Clickable.hovered if mouse and not blocked() else null
+	if hover != null and hover in stations and hover.is_visible_in_tree() and hover.enabled:
+		item = hover
+	sign.visible = item != null
+	if item == null:
+		prompt.clear()
+		return
+	var at: Vector3 = closeup.pointer.pick_point(item)
+	var pixel: Vector2 = camera.unproject_position(at)
+	var area: Rect2 = get_viewport().get_visible_rect().grow(-VerbPrompt.EDGE_PX)
+	sign.text = station_name(item)
+	sign.global_position = camera.project_position(pixel, 4.0)
+	sign._fit(camera)
+	var half: Vector2 = sign.box_on(camera).size * 0.5
+	if item == target:
+		prompt.point_at(pixel, silk if silk != "" else VerbPrompt.verb_of(item))
+	else:
+		prompt.clear()
+	var below: float = prompt.size.y + 12.0 if prompt.visible else 0.0
+	area.end.y -= 96.0 + below
+	pixel.y -= VerbPrompt.LIFT_PX + below + half.y
+	pixel = pixel.clamp(area.position + half, area.end - half)
+	var group := Rect2(pixel - half, 2.0 * half + Vector2.DOWN * below)
+	var cover: Rect2 = card.get_global_rect().grow(12.0)
+	if group.grow(20.0).intersects(cover) or (prompt.visible and Rect2(pixel - Vector2(prompt.size.x / 2.0, 0), prompt.size).intersects(cover)):
+		pixel.y = cover.end.y + half.y
+	sign.global_position = camera.project_position(pixel, 4.0)
+	if prompt.visible:
+		prompt.position = Vector2(clampf(pixel.x - prompt.size.x * 0.5, area.position.x, area.end.x - prompt.size.x), pixel.y + half.y + 12.0)
