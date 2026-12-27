@@ -485,7 +485,7 @@ func _ready() -> void:
 	_nails.message.connect(_hud.push_log)
 	$WorldView/WorldViewport/World.add_child(_nails)
 	_forage = ForageView.new()
-	_forage.screen = self
+	_forage.caption = _hover_hint
 	_forage.list_found.connect(SideCardUI.open_list.bind(self))
 	$WorldView/WorldViewport/World.add_child(_forage)
 	$WorldView/WorldViewport/World/Sun.daylight_changed.connect(_forage.refresh)

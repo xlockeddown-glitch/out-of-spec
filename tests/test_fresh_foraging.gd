@@ -1,5 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
+signal late_reply
+
 const ME: String = GameState.HOST_PLAYER_ID
 const Ground: GDScript = preload("res://tests/test_forage.gd")
 const LEVELS: Array[int] = [5, 20, 40]
@@ -268,7 +270,12 @@ func _pages() -> String:
 	root.add_child(phone)
 	MinigameSettings.set_mode(0)
 	FarmCommands.guest = true
-	var why: String = await _exercise(root, phone)
+	var view := ForageView.new()
+	view.caption = Label.new()
+	root.add_child(view.caption)
+	var why: String = await _exercise(root, phone, view)
+	view.caption.free()
+	view.free()
 	phone.free()
 	CoopWalkers.out.assign(outside)
 	CoopWalkers.riding.assign(riding)
@@ -282,7 +289,7 @@ func _pages() -> String:
 	return why
 
 
-func _exercise(root: Window, phone: FieldPhoneHUD) -> String:
+func _exercise(root: Window, phone: FieldPhoneHUD, view: ForageView) -> String:
 	var who: String = GameState.local_player_id
 	var find: Dictionary = {"id": "stone_0", "kind": "stone", "at": Vector2.ZERO}
 	var blocked: bool = RoverController.input_blocked
@@ -292,17 +299,21 @@ func _exercise(root: Window, phone: FieldPhoneHUD) -> String:
 		calls.append(action)
 		if action == &"forage_cancel":
 			return ""
+		if String(action) == host.delay:
+			await late_reply
 		if action == &"forage_start" and host.style != "":
 			return {"ok": true, "style": host.style, "ticket": 42}
 		return {"ok": true, "count": 2} if host.pay else null
-	for way: String in ["lost", "mouse", "pad", "key", "brush", "dig", "lift", "walk", "ride", "load", "result"]:
+	for way: String in ["lost", "mouse", "pad", "key", "brush", "dig", "lift", "walk", "ride", "load", "result", "forage_start", "forage_finish"]:
 		CoopWalkers.riding.erase(who)
 		CoopWalkers.stand(who, Vector3.UP * 9)
 		host.style = {"lost": "", "mouse": "brush", "key": "glow", "pad": "dig"}.get(way, "lucky")
+		host.delay = way
 		host.pay = way == "result"
 		calls.clear()
-		var page := ForageUI.new()
-		root.add_child(page)
+		var page: ForageUI = view._panel()
+		if view.caption.visible:
+			return "The farm caption covered the track."
 		page.set_process(false)
 		page._find = find
 		page._ask(false)
@@ -344,6 +355,18 @@ func _exercise(root: Window, phone: FieldPhoneHUD) -> String:
 					CoopWalkers.riding[who] = GameState.ROVER
 					page._process(0)
 				"load": GameState.farm_loaded.emit()
+				"forage_start", "forage_finish":
+					if way == "forage_finish":
+						page._process(5)
+					if not page._waiting:
+						return "No pending answer."
+					if way == "forage_start":
+						page._input(preload("res://tests/test_claim_world.gd").new()._press(KEY_ESCAPE))
+					else:
+						GameState.farm_loaded.emit()
+					late_reply.emit()
+					if page.paid or page._bar != null:
+						return "A late answer opened the game again."
 				_:
 					page._process(0.4 if way == "brush" else (1.2 if way == "dig" else 2.5))
 					if way == "result":
@@ -355,7 +378,7 @@ func _exercise(root: Window, phone: FieldPhoneHUD) -> String:
 					back.button_index = JOY_BUTTON_B
 					back.pressed = true
 					page._input(back)
-		if not page._closed or page._held or RoverController.input_blocked != blocked or FarmCommands._waiting:
+		if not view.caption.visible or not page._closed or page._held or RoverController.input_blocked != blocked or FarmCommands._waiting:
 			return "Panel stayed open after " + way
 		if calls.has(&"forage_cancel") == host.pay:
 			return "Wrong reservation after " + way

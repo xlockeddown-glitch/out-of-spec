@@ -3,7 +3,7 @@ extends Node3D
 
 signal list_found
 
-var screen: Node
+var caption: Label
 var day: int = -1
 var left: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
@@ -15,7 +15,7 @@ var _asking: bool = false
 var _loads: int = 0
 var _waiting: bool = false
 var _stop_waiting: Callable = Callable()
-var _sound := AudioStreamPlayer.new()
+var _sound: AudioStreamPlayer
 var _hints: Dictionary[String, MeshInstance3D] = {}
 var _kinds: Array[String] = []
 var _streak_day: int = -1
@@ -28,6 +28,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	_sound = AudioStreamPlayer.new()
 	_sound.stream = PlaceSounds.MOONS[&"take"][0]
 	_sound.volume_db = PlaceSounds.DB[&"take"]
 	add_child(_sound)
@@ -168,6 +169,16 @@ func target() -> Dictionary:
 	return _target
 
 
+# The farm caption draws above the world, across the same strip as the track.
+func _panel() -> ForageUI:
+	var page := ForageUI.new()
+	caption.get_parent().add_child(page)
+	if caption.visible:
+		caption.hide()
+		page.done.connect(caption.show.unbind(1))
+	return page
+
+
 func pick_up(use: Dictionary) -> String:
 	if _asking:
 		return ""
@@ -179,8 +190,7 @@ func pick_up(use: Dictionary) -> String:
 	var answer: String
 	var message: String = ""
 	if use.get("style", "pick") != "pick" or use.get("mastered", false):
-		var page := ForageUI.new()
-		screen.add_child(page)
+		var page: ForageUI = _panel()
 		page.start(find, use.day, use.get("mastered", false))
 		answer = await page.done
 		if farm != _loads:
