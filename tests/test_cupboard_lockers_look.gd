@@ -300,7 +300,8 @@ func _cost(scene: WalkAreaScene) -> String:
 		return "Different second build of " + scene.area.id
 	if deep and (scene.deposit_clicks.size() != 4 or draws != 14):
 		return "Expected ten room surfaces and four deposits."
-	if triangles > 60000 or draws > (14 if deep else 35):
+	# The cupboard carries two more draws than its room: the ring and the spark of the pickup marks.
+	if triangles > 60000 or draws > (14 if deep else 37):
 		return "Mesh budget exceeded in " + scene.area.id
 	if (deep and (lights.size() != 4 or shadows != 1)) or (not deep and lights.size() > 2):
 		return "Light budget exceeded in " + scene.area.id
