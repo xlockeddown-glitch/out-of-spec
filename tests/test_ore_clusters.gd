@@ -64,7 +64,7 @@ func _ground_normal(center: Vector2, dug: Dictionary[Vector2i, int]) -> Vector3:
 	return tz.cross(tx).normalized()
 
 
-func _world_vertices(root: Node3D) -> PackedVector3Array:
+func _world_vertices(root: Node3D, shown_only: bool = false) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var nodes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
@@ -78,6 +78,8 @@ func _world_vertices(root: Node3D) -> PackedVector3Array:
 			var arrays: Array = mi.mesh.surface_get_arrays(s)
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			for v: Vector3 in verts:
+				if shown_only and v.y < -0.1:
+					continue # model y below -0.1 is the underground skirt, which leans with the slope
 				out.append(xf * v)
 	return out
 
@@ -105,6 +107,8 @@ func _stone_components(mi: MeshInstance3D) -> Array[AABB]:
 			_union(parent, a, c)
 		var groups: Dictionary[int, AABB] = {}
 		for i: int in verts.size():
+			if verts[i].y < -0.1:
+				continue # the underground part (it leans with the slope); only what shows counts
 			var r: int = _find(parent, i)
 			var w: Vector3 = xf * verts[i]
 			if not groups.has(r):
@@ -116,36 +120,130 @@ func _stone_components(mi: MeshInstance3D) -> Array[AABB]:
 	return boxes
 
 
-## The vertices of the mound itself: the largest connected piece of the rock mesh
-## (the stones around it are separate pieces).
-func _mound_vertices(mi: MeshInstance3D) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	if mi == null or mi.mesh == null:
-		return out
-	var xf: Transform3D = mi.global_transform
-	for s: int in mi.mesh.get_surface_count():
-		var arrays: Array = mi.mesh.surface_get_arrays(s)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var parent := PackedInt32Array()
-		parent.resize(verts.size())
-		for i: int in verts.size():
-			parent[i] = i
-		for tri: int in range(0, indices.size(), 3):
-			_union(parent, indices[tri], indices[tri + 1])
-			_union(parent, indices[tri], indices[tri + 2])
-		var count: Dictionary[int, int] = {}
-		for i: int in verts.size():
-			var r: int = _find(parent, i)
-			count[r] = count.get(r, 0) + 1
-		var best: int = -1
-		for r: int in count:
-			if best == -1 or count[r] > count[best]:
-				best = r
-		for i: int in verts.size():
-			if _find(parent, i) == best:
-				out.append(xf * verts[i])
-	return out
+## The rock mesh split into separate pieces (the mound and each loose stone), joined
+## across material surfaces by shared positions. Each piece keeps only its underside
+## (local y below -0.1), the part that must reach into the ground. "mound" is the
+## index of the piece with the most underside vertices.
+func _rock_pieces(mi: MeshInstance3D) -> Dictionary:
+	var key_id: Dictionary = {}
+	var pos := PackedVector3Array()
+	var parent := PackedInt32Array()
+	var tris: Array[PackedInt32Array] = []
+	if mi != null and mi.mesh != null:
+		for s: int in mi.mesh.get_surface_count():
+			var arrays: Array = mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var map := PackedInt32Array()
+			for v: Vector3 in verts:
+				var key := Vector3i((v * 1000.0).round())
+				if not key_id.has(key):
+					key_id[key] = pos.size()
+					parent.append(pos.size())
+					pos.append(v)
+				map.append(key_id[key])
+			for tri: int in range(0, indices.size(), 3):
+				_union(parent, map[indices[tri]], map[indices[tri + 1]])
+				_union(parent, map[indices[tri]], map[indices[tri + 2]])
+	var order: Dictionary = {}
+	var pieces: Array[PackedVector3Array] = []
+	for id: int in pos.size():
+		var r: int = _find(parent, id)
+		if not order.has(r):
+			order[r] = pieces.size()
+			pieces.append(PackedVector3Array())
+		if pos[id].y < -0.1:
+			pieces[order[r]].append(pos[id])
+	var mound: int = 0
+	for i: int in pieces.size():
+		if pieces[i].size() > pieces[mound].size():
+			mound = i
+	return {"pieces": pieces, "mound": mound}
+
+
+## The ground as it is drawn: terrain_ground.gd builds each 1 m square from the
+## triangles (x,z) (x+1,z) (x,z+1) and (x+1,z) (x+1,z+1) (x,z+1), not bilinear.
+func _drawn_ground(at: Vector2, dug: Dictionary[Vector2i, int]) -> float:
+	var x: int = floori(at.x)
+	var z: int = floori(at.y)
+	var tx: float = at.x - float(x)
+	var tz: float = at.y - float(z)
+	var h00: float = Terrain.point_height(Vector2i(x, z), dug)
+	var h10: float = Terrain.point_height(Vector2i(x + 1, z), dug)
+	var h01: float = Terrain.point_height(Vector2i(x, z + 1), dug)
+	var h11: float = Terrain.point_height(Vector2i(x + 1, z + 1), dug)
+	if tx + tz <= 1.0:
+		return h00 + tx * (h10 - h00) + tz * (h01 - h00)
+	return h11 + (1.0 - tx) * (h01 - h11) + (1.0 - tz) * (h10 - h11)
+
+
+const GAP_SECTORS: int = 48
+const BURIED_M: float = -0.03
+const RIM_BAND_UNITS: float = 0.4 # model units (0.06 m or so)
+
+
+## "" when every piece's underside, in each of its own 48 sectors (about one column of the mesh each), reaches below the
+## drawn ground at its own vertices (one buried vertex does not cover its neighbours),
+## and the mound's outermost underside vertices do too.
+func _gap_problem(info: Dictionary, xf: Transform3D, dug: Dictionary[Vector2i, int]) -> String:
+	var pieces: Array[PackedVector3Array] = info["pieces"]
+	for pi: int in pieces.size():
+		var low: PackedVector3Array = pieces[pi]
+		if low.is_empty():
+			continue
+		# Sectors and rim are taken in the model's own frame (a leaning model's deep
+		# part drifts sideways in the world); the ground is read where each vertex is.
+		var mid := Vector2.ZERO
+		for v: Vector3 in low:
+			mid += Vector2(v.x, v.z)
+		mid /= float(low.size())
+		var far := PackedFloat32Array()
+		far.resize(GAP_SECTORS)
+		var sector := PackedInt32Array()
+		for v: Vector3 in low:
+			var o := Vector2(v.x, v.z) - mid
+			var b: int = posmod(int(floor((atan2(o.y, o.x) + PI) / (TAU / float(GAP_SECTORS)))), GAP_SECTORS)
+			sector.append(b)
+			far[b] = maxf(far[b], o.length())
+		var lowest := PackedFloat32Array()
+		lowest.resize(GAP_SECTORS)
+		lowest.fill(INF)
+		var outer := PackedFloat32Array()
+		outer.resize(GAP_SECTORS)
+		outer.fill(INF)
+		for i: int in low.size():
+			var w: Vector3 = xf * low[i]
+			var rel: float = w.y - _drawn_ground(Vector2(w.x, w.z), dug)
+			var b: int = sector[i]
+			lowest[b] = minf(lowest[b], rel)
+			if (Vector2(low[i].x, low[i].z) - mid).length() >= far[b] - RIM_BAND_UNITS:
+				outer[b] = minf(outer[b], rel)
+		for b: int in GAP_SECTORS:
+			if lowest[b] != INF and lowest[b] > BURIED_M:
+				return "piece %d (model at %.2f, %.2f) floats in sector %d: its underside is %.3f m above the drawn ground." % [pi, mid.x, mid.y, b, lowest[b]]
+			if pi == info["mound"] and outer[b] != INF and outer[b] > BURIED_M:
+				return "the mound's rim stands clear of the drawn ground in sector %d (%.3f m)." % [b, outer[b]]
+	return ""
+
+
+## Single dug cells, adjoining pairs and opposite pairs around a spot, plus the
+## named case from review.
+func _dig_cases(fissure: OreFissure) -> Array[Dictionary]:
+	var cases: Array[Dictionary] = []
+	var middle := Vector2i(floori(fissure.position.x / Terrain.CELL_M), floori(fissure.position.z / Terrain.CELL_M))
+	var near: Array[Vector2i] = _dig_cells_near(fissure)
+	for c: Vector2i in near:
+		cases.append({"label": "cell %s" % c, "cells": [c]})
+	for c: Vector2i in near:
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+			if near.has(c + d):
+				cases.append({"label": "adjoining %s and %s" % [c, c + d], "cells": [c, c + d]})
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
+		if near.has(middle + d) and near.has(middle - d):
+			cases.append({"label": "opposite %s and %s" % [middle + d, middle - d], "cells": [middle + d, middle - d]})
+	if fissure.name == &"FissureA":
+		cases.append({"label": "review case cell (22, 4)", "cells": [Vector2i(22, 4)]})
+	return cases
 
 
 func _find(parent: PackedInt32Array, x: int) -> int:
@@ -519,48 +617,45 @@ func test_digging_beside_a_mined_cluster_never_buries_stumps_or_opens_a_gap() ->
 	var fissures: Array[OreFissure] = live[1]
 	var problem: String = ""
 	var tried: int = 0
+	var named_case: bool = false
 	for fissure: OreFissure in fissures:
 		GameState.mined_fissures[fissure.fissure_id] = GameClock.get_day_index()
 	GameState.fissures_changed.emit()
 	for fissure: OreFissure in fissures:
-		var center := Vector2(fissure.global_position.x, fissure.global_position.z)
-		for cell: Vector2i in _dig_cells_near(fissure):
-			var dug: Dictionary[Vector2i, int] = {cell: 1}
+		var rock := fissure._visual.find_child("rock", true, false) as MeshInstance3D
+		var info: Dictionary = _rock_pieces(rock)
+		var seated: int = 0
+		for piece: PackedVector3Array in info["pieces"]:
+			if not piece.is_empty():
+				seated += 1
+		if seated < 5:
+			problem = "%s: only %d rock pieces reach below ground; the mound and the loose stones should." % [fissure.name, seated]
+			break
+		for one: Dictionary in _dig_cases(fissure):
+			var dug: Dictionary[Vector2i, int] = {}
+			for cell: Vector2i in one["cells"]:
+				if not Terrain.can_dig(cell):
+					problem = "%s: %s is not diggable." % [fissure.name, cell]
+				dug[cell] = 1
 			GameState.dug = dug
 			GameState.terrain_changed.emit()
 			tried += 1
+			named_case = named_case or one["label"].begins_with("review case")
 			var rise: float = _stump_top_above_ground(fissure, dug)
 			if rise < STUMP_MIN_TOP_M:
-				problem = "%s with cell %s dug: stumps rise only %.3f m (expected %.2f m or more)." % [fissure.name, cell, rise, STUMP_MIN_TOP_M]
-				break
-			var rock := fissure._visual.find_child("rock", true, false) as Node3D
-			# The rim of the mound: in every sector, its outermost vertices. One of
-			# them must be below the ground there, or the ground shows under it.
-			var far := PackedFloat32Array()
-			far.resize(8)
-			var sector_low := PackedFloat32Array()
-			sector_low.resize(8)
-			sector_low.fill(INF)
-			var mound: PackedVector3Array = _mound_vertices(rock as MeshInstance3D)
-			for v: Vector3 in mound:
-				var o := Vector2(v.x, v.z) - center
-				var b: int = posmod(int(floor((atan2(o.y, o.x) + PI) / (TAU / 8.0))), 8)
-				far[b] = maxf(far[b], o.length())
-			for v: Vector3 in mound:
-				var o := Vector2(v.x, v.z) - center
-				var b: int = posmod(int(floor((atan2(o.y, o.x) + PI) / (TAU / 8.0))), 8)
-				if o.length() >= far[b] - 0.06:
-					sector_low[b] = minf(sector_low[b], v.y - Terrain.height(Vector2(v.x, v.z), dug))
-			for b: int in 8:
-				if sector_low[b] > -0.03:
-					problem = "%s with cell %s dug: the rim stands clear of the ground in sector %d (lowest outer vertex %.3f m)." % [fissure.name, cell, b, sector_low[b]]
-					break
+				problem = "%s with %s dug: stumps rise only %.3f m (expected %.2f m or more)." % [fissure.name, one["label"], rise, STUMP_MIN_TOP_M]
+			if problem == "":
+				var gap: String = _gap_problem(info, rock.global_transform, dug)
+				if gap != "":
+					problem = "%s with %s dug: %s" % [fissure.name, one["label"], gap]
 			if problem != "":
 				break
 		if problem != "":
 			break
-	if problem == "" and tried < 8:
+	if problem == "" and tried < 40:
 		problem = "Only %d dig cases ran; the test needs diggable cells next to the spots." % tried
+	if problem == "" and not named_case:
+		problem = "The FissureA cell (22, 4) case never ran."
 	_cleanup(holder)
 	GameState.dug = saved_dug
 	GameState.mined_fissures = saved_mined
@@ -577,7 +672,7 @@ func test_footprint_matches_how_far_the_art_reaches() -> String:
 	var widest: float = 0.0
 	for fissure: OreFissure in fissures:
 		var center := Vector2(fissure.global_position.x, fissure.global_position.z)
-		for v: Vector3 in _world_vertices(fissure._visual):
+		for v: Vector3 in _world_vertices(fissure._visual, true):
 			var reach: float = absf(v.x - center.x)
 			reach = maxf(reach, absf(v.z - center.y))
 			widest = maxf(widest, reach)
@@ -588,5 +683,20 @@ func test_footprint_matches_how_far_the_art_reaches() -> String:
 			break
 	if problem == "" and widest < OreFissure.FOOTPRINT_HALF_M - 0.25:
 		problem = "The widest cluster reaches only %.2f m, so the %.2f m footprint is far too big." % [widest, OreFissure.FOOTPRINT_HALF_M]
+	_cleanup(holder)
+	return problem
+
+
+func test_the_spot_list_matches_the_scene() -> String:
+	var live: Array = _live_fissures()
+	var holder: Node = live[0]
+	var fissures: Array[OreFissure] = live[1]
+	var problem: String = ""
+	if fissures.size() != OreFissure.SPOTS.size():
+		problem = "The scene has %d fissures, OreFissure.SPOTS lists %d." % [fissures.size(), OreFissure.SPOTS.size()]
+	for fissure: OreFissure in fissures:
+		var at := Vector2(fissure.position.x, fissure.position.z)
+		if problem == "" and not OreFissure.SPOTS.has(at):
+			problem = "%s at %s is not in OreFissure.SPOTS." % [fissure.name, at]
 	_cleanup(holder)
 	return problem

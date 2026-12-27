@@ -1397,6 +1397,38 @@ def _ore_stump(s: NatureShell, x: float, z: float, dx: float, dz: float,
     s.add("stumps", ROCK_LIGHT, (top, [cap_n] * 6, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]))
 
 
+ORE_STONE_FLOOR = -6.0   # deeper than one dig step (0.5 m), so dug ground never shows under a stone
+ORE_STONE_LAT, ORE_STONE_LON = 10, 14
+
+
+def _ore_stone(sx, sy, sz, rx, ry, rz, yaw, pitch):
+    """A loose stone: its shape above the ground (model y 0) is the plain superquadric;
+    below the ground the rows drop straight down to ORE_STONE_FLOOR in one piece with
+    it, ending in a flat bottom, so ground dug away beside the cluster never leaves it
+    floating. All of that part is underground on the ground as it was."""
+    pos, nor, idx = superquadric((sx, sy, sz), (rx, ry, rz), .88, .92, _tilt_rot(yaw, pitch),
+                                 lat=ORE_STONE_LAT, lon=ORE_STONE_LON)
+    cols = ORE_STONE_LON + 1
+    pos = pos.reshape(ORE_STONE_LAT + 1, cols, 3).copy()
+    nor = nor.reshape(ORE_STONE_LAT + 1, cols, 3).copy()
+    centre = np.array([sx, 0.0, sz])
+    for j in range(cols):
+        above = [i for i in range(ORE_STONE_LAT + 1) if pos[i, j, 1] >= 0.0]
+        i0 = above[0] if above else 0
+        if i0 < 2:
+            continue
+        edge = pos[i0, j].copy()           # the lowest vertex of this column at or above the ground
+        side = edge - centre
+        side[1] = 0.0
+        side /= max(np.linalg.norm(side), 1e-9)
+        for i in range(1, i0):
+            pos[i, j] = (edge[0], edge[1] + (ORE_STONE_FLOOR - edge[1]) * (i0 - i) / (i0 - 1), edge[2])
+            nor[i, j] = side
+        pos[0, j] = (sx, ORE_STONE_FLOOR, sz)
+        nor[0, j] = (0.0, -1.0, 0.0)
+    return pos.reshape(-1, 3), nor.reshape(-1, 3), idx
+
+
 def _ore_cluster(s: NatureShell) -> None:
     (rx, rz, mh, lobe3, lobe5, phase), cracks, stones, gems, stumps = ORE_SPECS[s.name]
     a = np.arange(48) * (2 * math.pi / 48)
@@ -1404,9 +1436,9 @@ def _ore_cluster(s: NatureShell) -> None:
     plan = np.column_stack((rx * rad * np.cos(a), rz * rad * np.sin(a)))
     rip = .08 * np.sin(3 * a + .6 + phase) + .05 * np.cos(4 * a - phase)
     cute_terrain._loft(s, (0.0, 0.0), plan, [
-        # A straight skirt reaches ~0.35 m down so ground dug away beside the
+        # A straight skirt reaches ~0.9 m down (a dug step is 0.5 m, and the spot sits on a slope) so ground dug away beside the
         # cluster never shows a gap under the rim.
-        (0.0, -2.4), (.62, -2.36), (.92, -2.05), (1.0, -1.4), (.99, -.8),
+        (0.0, -6.0), (.7, -5.98), (.97, -5.8), (1.0, -4.4), (.99, -2.2),
         (.96, -.42), (1.0, -.15 + .35 * rip), (.86, .08 + .7 * rip),
         (.66, .48 * mh + rip), (.44, .86 * mh + .8 * rip),
         (.26, mh + .4 * rip), (.14, .62 * mh), (0.0, .48 * mh),
@@ -1415,7 +1447,7 @@ def _ore_cluster(s: NatureShell) -> None:
     for cx, cy, cz, sx, sy, sz, yaw in cracks:
         s.add("rock", INK, superquadric((cx, cy, cz), (sx, sy, sz), .72, .78, _tilt_rot(yaw), lat=8, lon=14))
     for sx, sy, sz, rx_s, ry_s, rz_s, yaw, pitch, col in stones:
-        s.add("rock", col, superquadric((sx, sy, sz), (rx_s, ry_s, rz_s), .88, .92, _tilt_rot(yaw, pitch), lat=10, lon=14))
+        s.add("rock", col, _ore_stone(sx, sy, sz, rx_s, ry_s, rz_s, yaw, pitch))
     for gx, gz, dx, dz, h, r, spin in gems:
         _ore_gem(s, gx, gz, dx, dz, h, r, spin)
     for tx, tz, dx, dz, h, r, spin in stumps:

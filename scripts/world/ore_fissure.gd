@@ -26,6 +26,15 @@ const SPOT_CLUSTERS: Dictionary[StringName, Dictionary] = {
 	&"FissureH": {"shape": 1, "turn_deg": 42.0, "size": 1.00},
 }
 const MINE_RADIUS_M: float = 2.0
+## Where the spots are (the scene's FissureA..H), so ground dressing can keep clear
+## before the scene is loaded.
+const SPOTS: Array[Vector2] = [
+	Vector2(46, 8), Vector2(52, 14), Vector2(46, 20), Vector2(56, 22),
+	Vector2(50, 28), Vector2(44, 32), Vector2(58, 30), Vector2(52, 36),
+]
+## How far from its spot a cluster's art can reach along an axis: the footprint at the
+## largest spot size (SPOT_CLUSTERS).
+const REACH_M: float = 1.2
 ## The cluster models are drawn at 0.16 m per unit (an old fissure was 1.6 m).
 const MODEL_SCALE: float = 0.16 # [PLACEHOLDER]
 ## Half the footprint. The widest cluster (the seam, the fan, the 1.13 split)
@@ -100,6 +109,14 @@ func _spot_key() -> StringName:
 	return fissure_id if fissure_id != &"" else StringName(name)
 
 
+## Whether a square of half-size `grow` around `at` touches a cluster's art.
+static func covers(at: Vector2, grow: float = 0.0) -> bool:
+	for spot: Vector2 in SPOTS:
+		if absf(at.x - spot.x) < REACH_M + grow and absf(at.y - spot.y) < REACH_M + grow:
+			return true
+	return false
+
+
 ## Horizontal distance check against the rover's position.
 func is_in_reach(world_pos: Vector3) -> bool:
 	var d := Vector2(world_pos.x - global_position.x, world_pos.z - global_position.z)
@@ -141,7 +158,7 @@ func _settle() -> void:
 	_visual.basis = (Basis(x_axis, up, z_axis) * Basis(Vector3.UP, yaw_rad)).scaled(Vector3.ONE * unit_scale)
 
 
-## The lowest ground under a fissure's 1.6 m footprint at `at` (its x and z),
+## The lowest ground under a fissure's footprint (FOOTPRINT_HALF_M each way) at `at` (its x and z),
 ## given the digging, so no corner hangs in the air over a slope or a dug cell.
 static func ground_y(at: Vector3, dug: Dictionary[Vector2i, int]) -> float:
 	return HillDressing.lowest_under(Vector2(at.x, at.z), Vector2.ONE * FOOTPRINT_HALF_M, dug)
