@@ -383,9 +383,23 @@ func _hint_and_north(farm: Node) -> String:
 	var north := Vector2(5.0, -20.0)
 	if PlaceBearing.bearing_word(Vector2(5.0, 5.0), north) != "N" or mark.way.distance_to(QuestGuide.screen_way(camera.global_basis, Vector2(5.0, 5.0), north)) > 0.01:
 		return "N points %s, and north runs %s." % [mark.way, QuestGuide.screen_way(camera.global_basis, Vector2(5.0, 5.0), north)]
-	var phone: Control = farm.get(&"_hud")
-	if not mark.is_visible_in_tree() or mark.get_global_rect().end.x > phone.global_position.x or mark.get_global_rect().intersects(hint.get_global_rect()):
-		return "It should stand left of the phone and over the hint: %s, phone at %s, hint %s." % [mark.get_global_rect(), phone.global_position, hint.get_global_rect()]
+	var phone: FieldPhoneHUD = farm.get(&"_hud")
+	var config: ConfigFile = GameSettings._config()
+	var before: Variant = config.get_value("phone", "put_away", null)
+	var problem: String = ""
+	for away: bool in [false, true]:
+		config.set_value("phone", "put_away", away)
+		GameSettings.bus().phone_changed.emit()
+		await _frames()
+		var box: Rect2 = mark.get_global_rect()
+		var beside: Rect2 = phone.strip.get_global_rect() if away else phone.get_global_rect()
+		if phone.put_away != away or not mark.is_visible_in_tree() or not mark.get_viewport_rect().encloses(box) or box.intersects(beside) or box.intersects(hint.get_global_rect()) or (not away and box.end.x > beside.position.x):
+			problem = "It should stand clear of the phone or watch and over the hint (away: %s): %s, %s, hint %s." % [away, box, beside, hint.get_global_rect()]
+			break
+	config.set_value("phone", "put_away", before)
+	GameSettings.bus().phone_changed.emit()
+	if problem != "":
+		return problem
 	var till := farm.find_child("TillOutline", true, false) as TillOutline
 	if till == null or till.rover != farm.get(&"_rover"):
 		return "The farm has no line round the cell under its rover."
