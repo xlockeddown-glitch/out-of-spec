@@ -1939,8 +1939,8 @@
     "origin": "ground level",
     "unit": 0.1
   },
-  "lab_calibration_bench": {"root": "lab_calibration_bench", "parts": ["prop"], "min": [-10.0, 0.0, -7.0], "max": [10.0, 10.0, 7.0], "sha256": "f96d5eedb08721ecdcf8210ff5f52131d4de0b19dabf752538f6d76857b41959", "glowing_materials": [], "unit": 0.1, "triangle_budget": 5000},
   "kick_scooter": {"root": "kick_scooter", "parts": ["deck", "stem", "wheel_0", "wheel_1"], "min": [-4.77, 0.0, -6.8], "max": [4.77, 11.75, 6.8], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 7000},
+  "lab_calibration_bench": {"root": "lab_calibration_bench", "parts": ["prop"], "min": [-10.0, 0.0, -7.0], "max": [10.0, 10.0, 7.0], "sha256": "f96d5eedb08721ecdcf8210ff5f52131d4de0b19dabf752538f6d76857b41959", "glowing_materials": [], "unit": 0.1, "triangle_budget": 5000},
   "lab_quarter_antenna": {
     "root": "lab_quarter_antenna",
     "parts": [
