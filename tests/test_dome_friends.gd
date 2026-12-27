@@ -255,7 +255,16 @@ func test_hatch_and_a_reload_with_input_held() -> String:
 		return "" if RoverController.input_blocked else "The reload took input from the panel.")
 
 
-func test_a_greeting_can_arrive_before_the_lead_visitor() -> String:
+func _figures(room: Room, who: String) -> Array[WalkerModel]:
+	var seen: Array[WalkerModel] = []
+	for node: Node in room.dome.find_children("*", "WalkerModel", true, false):
+		var actor := node as WalkerModel
+		if actor._carrier == who and actor.is_visible_in_tree() and not actor.is_queued_for_deletion():
+			seen.append(actor)
+	return seen
+
+
+func test_a_visitor_without_a_step_still_gets_one_figure_and_the_scene() -> String:
 	return await _visit(func(room: Room) -> String:
 		CoopSession.players.append(THIRD)
 		_here(GameState, THIRD)
@@ -263,13 +272,104 @@ func test_a_greeting_can_arrive_before_the_lead_visitor() -> String:
 		CoopWalkers.pet_pose(GUEST, "cobalt_sentinel", "home")
 		CoopWalkers.pet_pose(THIRD, "cobalt_sentinel", "wait")
 		await room._frames()
-		if room.dome._showing_pet or room.walk.friends.has(THIRD):
-			return "Started the tank scene before the visitor arrived."
+		var lead: Array[WalkerModel] = _figures(room, THIRD)
+		if lead.size() != 1 or not room.dome._showing_pet or CoopWalkers.in_dome.has(THIRD):
+			return "The lead visitor in the house: %d figures, scene %s." % [lead.size(), room.dome._showing_pet]
+		var seat: Vector3 = lead[0].position
+		if seat.distance_to(room.dome._sentinel_tank.position) > 1.5:
+			return "The lead visitor is not at the tank but at %s." % seat
 		var at: Vector3 = room.walk.friends[GUEST].position
-		CoopWalkers.pet_pose(GUEST, "cobalt_sentinel", "")
+		if at.distance_to(seat) < 1.0 or not room.walk.clear_at(Vector2(at.x, at.z)):
+			return "The second visitor sat in a tank or in the first."
+		# The first step comes in the middle of the visit: still the same one, on the same spot.
+		CoopWalkers.in_dome[THIRD] = {"pose": _said(1.0, 1.0).slice(0, 5), "heard": Time.get_ticks_msec()}
+		for i: int in 3:
+			await room._tree().process_frame
+			if _figures(room, THIRD) != lead or lead[0].position != seat:
+				return "The first step made another figure or moved this one."
+		CoopWalkers.in_dome.erase(THIRD)
 		CoopWalkers.pet_pose(THIRD, "cobalt_sentinel", "")
 		await room._frames()
-		return "" if room.walk.clear_at(Vector2(at.x, at.z)) else "The second visitor sat in a tank.")
+		if not _figures(room, THIRD).is_empty() or room.walk.friends.has(THIRD):
+			return "Someone in the house stayed in the room after the visit."
+		CoopWalkers.pet_pose(GUEST, "cobalt_sentinel", "")
+		return "")
+
+
+func test_you_see_one_of_yourself_while_petting() -> String:
+	return await _visit(func(room: Room) -> String:
+		var walk: DomeWalk = room.walk
+		if _figures(room, HOST) != [walk.model]:
+			return "Not one of you before."
+		for species: String in ["cobalt_sentinel", ""]:
+			CoopWalkers.pet_pose(HOST, "cobalt_sentinel", "wait" if species != "" else "")
+			for i: int in 4:
+				await room._tree().process_frame
+				var seen: Array[WalkerModel] = _figures(room, HOST)
+				if seen.size() != 1 or (seen[0] == walk.model) != (species == ""):
+					return "Frame %d %s: %d of you." % [i, "while petting" if species != "" else "afterwards", seen.size()]
+		return "" if room.dome._pet_visitors.is_empty() else "The seated one was kept.")
+
+
+## The game has no change of host in a running farm: a lost host ends the session, and the next
+## host is joined anew. So these are the two moments at which everyone must be gone.
+func test_a_lost_host_takes_figures_and_tags_along() -> String:
+	return await _visit(func(room: Room) -> String:
+		for why: String in ["lost", "next host"]:
+			CoopSession.players.assign([HOST, GUEST, THIRD])
+			_here(GameState, THIRD)
+			_put(1.0, 1.0)
+			CoopWalkers.pet_pose(THIRD, "cobalt_sentinel", "wait")  # no step, only the visit
+			await room._frames()
+			var gone: Array[Node] = []
+			for who: String in [GUEST, THIRD]:
+				if not room.walk.friends.has(who):
+					return "No %s before: %s" % [who, why]
+				gone.append(room.walk.friends[who])
+				gone.append(room.walk.friends[who]._name_tag)
+			if why == "lost":
+				CoopSession._close()
+			else:
+				CoopWalkers.forget()  # what `joined` calls, see the next test
+			await room._frames()
+			await room._tree().process_frame
+			for node: Variant in gone:
+				if is_instance_valid(node):
+					return "Still in the scene: " + why
+			if not room.walk.friends.is_empty() or room.dome._showing_pet \
+					or CoopWalkers.in_dome.has(GUEST) or CoopWalkers.in_dome.has(THIRD):
+				return "Still known: " + why
+			if _figures(room, HOST) != [room.walk.model]:
+				return "You are gone too: " + why
+		return "")
+
+
+func test_the_next_host_starts_with_an_empty_dome() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var visitor: Node = _walkers[1]
+		var theirs: GameStateScript = guest.commands.state
+		_here(farm, HOST)
+		_here(farm, GUEST)
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return theirs.player_places == farm.player_places):
+			return "The visits did not arrive."
+		var seen: Callable = func() -> bool:
+			_walkers[0].dome_moved(Vector3(1, 0, 1), 0.5, 4.0)
+			_walkers[0].tick(Time.get_ticks_msec())
+			return visitor.in_dome.has(HOST)
+		if not _both(seen):
+			return "The guest never saw the host."
+		_host_end.leave()
+		if not _both(func() -> bool: return _got(guest, "lost")):
+			return "The guest did not notice."
+		visitor.tick(Time.get_ticks_msec())
+		if not visitor.in_dome.is_empty():
+			return "The lost host still stands in the dome."
+		_stopped.clear()  # the loss was meant
+		visitor.in_dome[HOST] = {"pose": _said().slice(0, 5), "heard": Time.get_ticks_msec()}
+		guest.joined.emit(GUEST)
+		return "" if visitor.in_dome.is_empty() else "Someone from the last farm waits at the next host.")
 
 
 func test_one_figure_for_a_pet_and_a_short_step_back() -> String:

@@ -572,13 +572,10 @@ func _visit_pets(delta: float) -> void:
 			_pet_visitors[who].queue_free()
 			_pet_visitors.erase(who)
 	for who: String in CoopWalkers.pet_poses:
-		if GameState.place_of(who) != ZonePresence.DOME:
+		if not walk.seated(who):
 			continue
 		var moment: PetMoment = CoopWalkers.pet_poses[who]
-		# The other animals are greeted out on the farm.
-		if moment.courting() and moment.species != "cobalt_sentinel":
-			continue
-		var walker: WalkerModel = walk.friends.get(who)
+		var walker: WalkerModel
 		if who == GameState.local_player_id:
 			if not _pet_visitors.has(who):
 				var actor := WalkerModel.new(who)
@@ -586,8 +583,8 @@ func _visit_pets(delta: float) -> void:
 				walk.dress(actor, who)
 				_pet_visitors[who] = actor
 			walker = _pet_visitors[who]
-		if walker == null:
-			continue
+		else:
+			walker = walk.friend(who)
 		walker.visible = not closeup.is_away() and walk.camera.current
 		walker.rotation.y = 0.0
 		walker.speed_mps = 0.0
@@ -599,7 +596,6 @@ func _visit_pets(delta: float) -> void:
 		if moment != PetMoment.lead(CoopWalkers.pet_poses, moment.species):
 			walker.position.x += 1.1
 			continue
-		# The greeting can arrive before the lead visitor's first step.
 		showing = true
 		var spider: Node3D = _sentinel_tank.tarantula
 		_sentinel_tank._pose()

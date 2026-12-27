@@ -1117,3 +1117,46 @@ func test_cabinets_clear_the_airlock_and_the_pairing_stand() -> String:
 				if other != part and other.is_visible_in_tree() and box.intersects(walk._solids[other]):
 					return "A cabinet overlaps %s." % dome.get_path_to(other)
 		return "" if count == GameState.lab_spaces() else "Only %d cabinets." % count, true, true)
+
+
+## Whoever comes in faces the room, so a key meant for the first step must not use anything.
+func _arrives_free() -> String:
+	if not walk.position.is_equal_approx(Walk.ARRIVAL) or walk.facing != Vector2.DOWN:
+		return "Not at the door but at %s." % walk.position
+	if walk.target != null or walk.named != null or walk.sign.visible or walk.use_named() != null:
+		return "On arrival the walk names %s." % (walk.station_name(walk.target) if walk.target != null else walk.sign.text)
+	var here := Vector2(walk.position.x, walk.position.z)
+	for turn: float in [-0.02, 0.02]:  # a hair to either side, so nothing sits on the edge
+		var near: Clickable = walk.nearest(here, walk.facing.rotated(turn))
+		if near != null:
+			return "%s is just beside the first look." % walk.station_name(near)
+	var tap: Clickable = (dome.find_child("SpiderTapClick", true, false) as Clickable)
+	if not tap in walk.stations:
+		return "No tap in the room."
+	var foot: Rect2
+	var solids: Array[Rect2] = []
+	for part: Node3D in walk._solids:
+		if not part.is_visible_in_tree():
+			continue
+		if tap.get_parent().is_ancestor_of(part):
+			foot = walk._solids[part]
+		else:
+			solids.append(walk._solids[part])
+	if not foot.has_area():
+		return "The tap has no base."
+	for box: Rect2 in solids:
+		if box.intersects(foot):
+			return "The tap at %s stands in %s." % [foot, box]
+	return ""
+
+
+func test_nothing_is_named_on_arrival_first_day() -> String:
+	return await _in_dome(_arrives_free)
+
+
+func test_nothing_is_named_on_arrival_first_lab() -> String:
+	return await _in_dome(_arrives_free, true)
+
+
+func test_nothing_is_named_on_arrival_last_lab() -> String:
+	return await _in_dome(_arrives_free, true, true)

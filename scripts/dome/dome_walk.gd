@@ -139,6 +139,26 @@ func _drop_friend(who: String) -> void:
 	friends.erase(who)
 
 
+## Whether this player sits with an animal in this room. The others are greeted out on the farm.
+func seated(who: String) -> bool:
+	var moment: PetMoment = CoopWalkers.pet_poses.get(who)
+	return moment != null and GameState.place_of(who) == ZonePresence.DOME \
+		and (not moment.courting() or moment.species == "cobalt_sentinel")
+
+
+## A friend's one figure in the room. A pet visit also needs it when no step has come,
+## as from someone who looks into the house.
+func friend(who: String) -> WalkerModel:
+	if not friends.has(who):
+		var actor := WalkerModel.new(who)
+		actor.top_level = true
+		actor.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(actor)
+		friends[who] = actor
+		dress(actor, who)
+	return friends[who]
+
+
 ## Top-level children travel independently of this walker. They have no body,
 ## click shape or station, and _measure skips this whole branch.
 func _show_friends(delta: float) -> void:
@@ -146,21 +166,17 @@ func _show_friends(delta: float) -> void:
 	if friends.is_empty() and CoopWalkers.in_dome.is_empty():
 		return
 	for who: String in friends.keys():
-		if who == GameState.local_player_id or not CoopWalkers.in_dome.has(who) or GameState.place_of(who) != ZonePresence.DOME:
+		if who == GameState.local_player_id or GameState.place_of(who) != ZonePresence.DOME \
+				or not (CoopWalkers.in_dome.has(who) or seated(who)):
 			_drop_friend(who)
 	for who: String in CoopWalkers.in_dome:
 		if who == GameState.local_player_id or GameState.place_of(who) != ZonePresence.DOME:
 			continue
 		var pose: Array = CoopWalkers.in_dome[who].pose
 		var at: Vector3 = CoopWalkers.spot(pose)
-		var actor: WalkerModel = friends.get(who)
-		if actor == null:
-			actor = WalkerModel.new(who)
-			actor.top_level = true
-			actor.process_mode = Node.PROCESS_MODE_PAUSABLE
-			add_child(actor)
-			friends[who] = actor
-			dress(actor, who)
+		var known: bool = friends.has(who)
+		var actor: WalkerModel = friend(who)
+		if not known:
 			actor.position = at
 			actor.rotation.y = pose[3]
 		actor.visible = waves.visible
