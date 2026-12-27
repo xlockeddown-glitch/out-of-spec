@@ -226,3 +226,13 @@ static func scroll_axis() -> float:
 		if absf(lean) >= 0.2 and absf(lean) > absf(push):
 			push = lean
 	return clampf(push, -1.0, 1.0)
+
+
+## Like the farm walker, including rebound keys and the claimed stick.
+static func walk_axes() -> Vector2:
+	return Vector2(Input.get_axis(&"rover_steer_left", &"rover_steer_right"),
+		Input.get_axis(&"rover_forward", &"rover_reverse"))
+
+
+static func running() -> bool:
+	return Input.is_action_pressed(&"walk_run")

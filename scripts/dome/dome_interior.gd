@@ -356,6 +356,7 @@ func _ready() -> void:
 	_build_feeder()
 	_watch_closeups()
 	ShowTanks.hang(self, _toast, closeup)
+	add_child(preload("res://scripts/dome/dome_walk.gd").new())
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -545,7 +546,7 @@ var _tank_heart: Node3D
 var _showing_pet: bool
 
 
-## The dome has no walking controls. Seat visitors beside the actual tank.
+## Seat visitors beside the actual tank while the pet pose plays.
 func _visit_pets(delta: float) -> void:
 	if CoopWalkers.pet_poses.is_empty() and _pet_visitors.is_empty():
 		return
