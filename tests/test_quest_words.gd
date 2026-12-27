@@ -16,7 +16,7 @@ const PERCENTS: Dictionary[String, int] = {
 }
 ## Stock steps that two quests share on purpose: the same thing is done in the same place.
 const MAY_REPEAT: Dictionary[String, String] = {
-	"On foot, walk up to the soil probe just outside the plot, on its south side, and look at what it says.": "read_the_probe and masa_public_lease",
+	"On foot, walk up to the soil probe just south of the plot and look at what it says.": "read_the_probe and masa_public_lease",
 	"Re-torque the rover's wheel nuts in Bram's bay.": "to_the_click and its daily",
 	"Seat a silk spool in the uplink relay.": "a_clean_line and masa_silk_in_the_uplink",
 }
@@ -213,15 +213,22 @@ func test_every_number_in_a_line_is_the_games_number() -> String:
 func test_a_step_names_what_a_night_and_a_calibration_need() -> String:
 	var raw: Dictionary = _raw(FILE)
 	var nights: int = 0
+	var strict_steps: int = 0
 	for quest: Dictionary in raw["quests"]:
 		for step: Dictionary in quest["steps"]:
+			# A step has room for one plain instruction, so the giver says this rule in the offer.
 			var strict: bool = (step.get("where", {}) as Dictionary).get("interval_evidence") == true
-			if strict != ("first one after an untraceable adjustment does not count" in str(step["text"])):
-				return "%s: its check and its line differ on an untraceable adjustment: %s" % [quest["id"], step["text"]]
+			if strict:
+				strict_steps += 1
+				var offer: String = QuestEngine.phone_line(str(quest["offer_line"]))
+				if not "untraceable" in offer:
+					return "%s: the offer does not say that one after an untraceable adjustment does not count: %s" % [quest["id"], offer]
 			if str(step.get("counter", "")).begins_with("camp_night"):
 				nights += 1
 				if not "one night's supplies" in str(step["text"]) or not "sold at the camp" in str(step["text"]):
 					return "%s does not say that the night uses supplies, or where they are sold: %s" % [quest["id"], step["text"]]
+	if strict_steps != 3:
+		return "%d steps count only evidence for the interval, not 3." % strict_steps
 	if nights != 7:
 		return "%d steps ask for a night at a camp, not 7." % nights
 	for path: String in HALF_INTERVAL:
