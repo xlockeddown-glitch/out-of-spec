@@ -178,7 +178,7 @@ func _ready() -> void:
 	shell.key(HandbookUI.TITLE, HandbookUI.open_from.bind(self))
 	shell.key(KeyBindingsUI.TITLE, KeyBindingsUI.open_from.bind(self))
 	_close_button = shell.close_key("", close)
-	_first_days = QuickStart.offer_next and not QuickStart.seen()
+	_first_days = QuickStart.offer_next and not FarmCommands.guest and not QuickStart.seen()
 	QuickStart.offer_next = false
 	GameState.farm_loaded.connect(func() -> void: _first_days = false)
 	hide()

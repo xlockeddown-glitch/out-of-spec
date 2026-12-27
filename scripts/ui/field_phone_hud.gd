@@ -625,13 +625,21 @@ func _refresh_strip() -> void:
 		warning = "%d warnings: %s" % [alerts.size(), warning]
 	var dusty: bool = Weather.storm_on(GameState.world_seed, GameClock.get_day_index())
 	if _way != "" and lights != "": others.append(lights)
-	strip.fit_priority = (recal or not _choice.is_empty()) and warning == ""
+	# The arrow follows the tractor errand first, then the choice. The watch names the same one.
+	var lead: String = ""
+	if GameSettings.phone_card("step"):
+		if QuestGuide.on_errand():
+			lead = QuestGuide.errand_words()
+		elif not _choice.is_empty() and not _has_pin:
+			lead = _choice.text
+	strip.fit_priority = (recal or lead != "") and warning == ""
 	var fallback: String = ""
-	if not _choice.is_empty() and not _has_pin and GameSettings.phone_card("step"):
+	if lead != "":
 		if next == "":
-			fallback = NEXT + ": " + str(_choice.text)
+			fallback = NEXT + ": " + lead
 		else:
-			next = NEXT + ": " + str(_choice.text)
+			next = NEXT + ": " + lead
+			if pinned == "": others.append(job)
 	elif next == "" and warning == "" and not _ideas.is_empty() and GameSettings.phone_card("step"):
 		fallback = NEXT + ": " + str(_ideas[0].text)
 	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, _way if _way != "" else lights, others, _way != "")
@@ -1098,9 +1106,15 @@ func _choose(index: int) -> void:
 		return
 	var idea: Dictionary = _ideas[index]
 	_choice = {} if _choice.get("id") == idea.id or idea.kind == "Rest" else idea
+	_keep_choice()
 	_draw_ideas()
 	_refresh_strip()
 	idea_changed.emit()
+
+
+## The next scene has a phone of its own: it takes the choice up from here.
+func _keep_choice() -> void:
+	GameState._idea_choice = {} if _choice.is_empty() else {"row": _choice, "day": GameClock.get_day_index()}
 
 
 func _refresh_ideas(reopen: bool = false) -> void:
@@ -1108,28 +1122,34 @@ func _refresh_ideas(reopen: bool = false) -> void:
 		return
 	_idea_wait = 1.0
 	var day: int = GameClock.get_day_index()
+	if _idea_day < 0 and GameState._idea_choice.get("day") == day:
+		_choice = GameState._idea_choice.row
+		_idea_day = day
+		idea_changed.emit()
 	var turned: bool = day != _idea_day
 	var keep: Array[String] = []
 	if not turned and not reopen and _tasks_page.is_visible_in_tree():
 		for row: Dictionary in _ideas:
 			keep.append(row.id)
-	elif not turned and not _choice.is_empty() and not _has_pin:
-		keep.append(_choice.id)
-	var fresh: Array[Dictionary] = WhatNow.shortlist(GameState, GameState.local_player_id, keep)
+	var chosen: String = "" if turned or _has_pin else _choice.get("id", "")
+	var fresh: Array[Dictionary] = WhatNow.shortlist(GameState, GameState.local_player_id, keep, chosen)
 	_idea_day = day
 	if not _choice.is_empty():
+		var gone_out: bool = str(_choice.id).begins_with("talk/") and not GameState.talked_today(_choice.place, GameState.local_player_id) and not GameState.npc_present(_choice.place)
 		var match_at: int = fresh.find_custom(func(row: Dictionary) -> bool: return row.id == _choice.id)
 		if not turned and not _has_pin and match_at >= 0:
 			_choice = fresh[match_at]
-		elif not turned and not _has_pin and str(_choice.id).begins_with("talk/") and not GameState.talked_today(_choice.place, GameState.local_player_id) and not GameState.npc_present(_choice.place):
-			_choice.text = QuestGuide.NOT_HERE % NpcFigure.NAMES[_choice.place]
+		elif chosen != "" and (gone_out or WhatNow.waits(GameState, GameState.local_player_id, _choice)):
+			if gone_out:
+				_choice.text = QuestGuide.NOT_HERE % NpcFigure.NAMES[_choice.place]
 			_choice.why = "Choose again to let go."
-			fresh = fresh.filter(func(row: Dictionary) -> bool: return row.kind not in ["Little", "Rest"])
+			fresh = fresh.filter(func(row: Dictionary) -> bool: return row.kind not in [_choice.kind, "Rest"])
 			fresh.resize(mini(2, fresh.size()))
 			fresh.append(_choice)
 		else:
 			_choice = {}
 			idea_changed.emit()
+		_keep_choice()
 	if not reopen and not turned and _tasks_page.is_visible_in_tree():
 		# Keep an unfinished row in its slot when a new, higher priority job arrives.
 		for i: int in mini(_ideas.size(), fresh.size()):
@@ -1142,7 +1162,14 @@ func _refresh_ideas(reopen: bool = false) -> void:
 	_draw_ideas()
 
 
+## A row that does nothing (a pin leads, or it is the rest) is only there to be read.
+func _set_idea_stop(button: Button) -> void:
+	var works: bool = _keys_in and not button.disabled and button.get_parent().visible
+	button.focus_mode = FOCUS_ALL if works else FOCUS_NONE
+
+
 func _draw_ideas() -> void:
+	var held: Control = _held_stop()
 	const PICTURES: Dictionary = {"Goal": &"star", "Farm": &"house", "Today": &"log", "Little": &"paw", "Rest": &"heart"}
 	var hint: String = "Unpin your quest to choose." if _has_pin else "[%s] Choose or let go" % Controls.short_prompt(&"ui_accept")
 	_idea_hint.text = "WHAT NOW?     " + hint
@@ -1151,9 +1178,11 @@ func _draw_ideas() -> void:
 		var line: Control = button.get_parent()
 		line.visible = i < _ideas.size()
 		if not line.visible:
+			_set_idea_stop(button)
 			continue
 		var row: Dictionary = _ideas[i]
 		button.disabled = _has_pin or row.kind == "Rest"
+		_set_idea_stop(button)
 		if button.get_meta("kind", "") != row.kind:
 			button.set_meta("kind", row.kind)
 			if line.get_child_count() > 1:
@@ -1165,6 +1194,8 @@ func _draw_ideas() -> void:
 		var title: String = "Little things" if row.kind == "Little" else row.kind
 		var mark: String = "Chosen · " if _choice.get("id") == row.id else ""
 		button.text = "%s%s · %s\n%s" % [mark, title, row.text, row.why]
+	if held in _idea_buttons and not held.has_focus():
+		_mind_the_keys()
 
 
 func _refresh_quests_card() -> void:
@@ -1788,11 +1819,12 @@ func has_keys() -> bool:
 
 func _set_stops(mode: Control.FocusMode) -> void:
 	var all: Array[Node] = _open_quests_box.get_children()
-	all.append_array(_idea_buttons)
 	all.append_array(_page_buttons)
 	all.append_array([_goal_button, _bay_banner_button, _bay_back_button])
 	for stop: Control in all:
 		stop.focus_mode = mode
+	for button: Button in _idea_buttons:
+		_set_idea_stop(button)
 
 
 func _first_stop() -> Control:
@@ -1825,7 +1857,7 @@ func _stops() -> Array[Control]:
 	rows.append_array(_idea_buttons)
 	rows.append_array(_open_quests_box.get_children())
 	for row: Control in rows:
-		if row.is_visible_in_tree():
+		if row.is_visible_in_tree() and not (row in _idea_buttons and row.disabled):
 			stops.append(row)
 	return stops
 

@@ -50,13 +50,13 @@ func _actions() -> String:
 	if _of("Goal").get("id") != "missing_blocks/find" or _of("Goal").place != "":
 		return "A find should have words alone: %s" % [_of("Goal")]
 	GameState.plantings[cell].days_grown = 100
-	if _of("Farm").get("place") != "farm" or GameState.harvest_crop(cell, HOST).is_empty() or str(_of("Farm").get("id")).begins_with("crop/"):
+	if _of("Farm").get("place") != "farm" or GameState.harvest_crop(cell, HOST).is_empty() or _of("Farm").get("id") == "crop":
 		return "A ripe crop was missing or stayed after harvest."
 	GameState.quest_state.clear()
 	var pick: Dictionary = _of("Little")
-	if not str(pick.get("place")).begins_with("forage/"):
-		return "No free find: %s" % [pick]
-	var find: Dictionary = ZoneDepth.find_in(Forage.current(GameState.world_seed), pick.id)
+	var find: Dictionary = ZoneDepth.find_in(Forage.current(GameState.world_seed), str(pick.get("id")))
+	if find.is_empty() or pick.place != "" or not pick.why.contains(WhatNow._side(find)):
+		return "A lost thing has words for its side of the farm and no arrow: %s" % [pick]
 	guide._stand(find.at)
 	var style: String = ForageBar.choose(GameState.world_seed, 1, pick.id, GameState.skill_level("scavenging", HOST))
 	if style == "pick":
@@ -124,8 +124,12 @@ func _phone(keys: Phone, hud: FieldPhoneHUD) -> String:
 	keys._action(hud, &"ui_right")
 	await keys._wait(5)
 	for i: int in hud._ideas.size():
-		keys._action(hud, &"ui_down")
 		var button: Button = hud._idea_buttons[i]
+		if button.disabled:
+			if button.focus_mode != Control.FOCUS_NONE:
+				return "A row that does nothing takes the focus."
+			continue
+		keys._action(hud, &"ui_down")
 		var scroll: int = hud._page_scroll.scroll_vertical
 		hud._refresh_ideas()
 		await keys._wait()
@@ -161,8 +165,17 @@ func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
 	if at < 0:
 		return "No little thing to follow."
 	hud._choose(at)
+	if guide._place != "" or not hud._ideas[at].why.contains("Try the "):
+		return "An arrow gave a lost thing away."
+	hud._choose(at)
+	GameClock.elapsed_days += 1.0
+	hud._refresh_ideas()
+	at = hud._ideas.find_custom(func(row: Dictionary) -> bool: return row.kind == "Little" and row.place != "")
+	if at < 0:
+		return "No known place to follow."
+	hud._choose(at)
 	if guide._place != hud._ideas[at].place or not QuestGuide.showing(guide._place, Vector2(120, 120)).has("at"):
-		return "A chosen site needs a real bearing."
+		return "A known place needs a real bearing."
 	var chosen: String = hud._choice.id
 	GameState.player_quest_state = {HOST: {"daily_tibby_hello": Guide.new()._entry()}}
 	hud._refresh_ideas()
@@ -268,3 +281,389 @@ func _sheet(layer: CanvasLayer) -> String:
 			return "Closing lost the controls."
 		guide.close()
 	return "Controls left the rover blocked." if RoverController.input_blocked else ""
+
+
+## A new farm on day 1 at 11:00, the host on foot, and a phone.
+func _farm_phone(body: Callable, factor: float = 1.0) -> String:
+	return await Guide.new()._apart(func() -> String:
+		var saved: Dictionary = SaveGame.snapshot().duplicate(true)
+		GameState.new_farm()
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		GameState.quest_state = {}
+		GameState.player_quest_state = {HOST: {}}
+		GameState.job_board.clear()
+		GameState.fishing_poles.clear()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 11)
+		Guide.new()._stand(Vector2.ZERO)
+		var keys: Phone = Phone.new()
+		var hud: FieldPhoneHUD = keys._hud()
+		hud.set_driving(false)
+		var out: Variant = await body.call(keys, hud)
+		if is_instance_valid(hud):
+			keys._free(hud)
+		SaveGame.restore(saved)
+		return out if out is String else "The test stopped early.")
+
+
+func _tick(hud: FieldPhoneHUD) -> void:
+	hud._process(2.0)
+
+
+## Presses the row itself. False when it isn't there.
+func _take(hud: FieldPhoneHUD, id: String) -> bool:
+	hud._refresh_ideas()
+	for i: int in hud._ideas.size():
+		if hud._ideas[i].id == id:
+			hud._idea_buttons[i].pressed.emit()
+			return hud._choice.get("id") == id
+	return false
+
+
+func _shown(hud: FieldPhoneHUD) -> Array:
+	return hud._ideas.map(func(row: Dictionary) -> String: return row.id)
+
+
+func _ripe() -> void:
+	GameState.till(Vector3i.ZERO, HOST)
+	GameState.plant_crop(Vector3i.ZERO, "", 0, HOST)
+	GameState.plantings[Vector3i.ZERO].days_grown = 100
+
+
+func _ask_for(id: String) -> void:
+	QuestEngine.accept_offer(GameState, DataManager.get_record(&"quests", id, "quests"), HOST)
+
+
+## Each choice outlasts what would push it off the list, and goes once it is done.
+func test_every_kind_of_choice_stays_until_done() -> String:
+	return await _farm_phone(_every_kind)
+
+
+func _every_kind(_keys: Phone, hud: FieldPhoneHUD) -> String:
+	hud._toggle()
+	var entry: Dictionary = Guide.new()._entry()
+	var group: String = GameState.animal_group_ids()[0]
+	var little: Array[String] = []
+	# A lab that can take jobs.
+	GameState.lab_gates_kept = GameState.all_lab_gate_ids()
+	GameState.credibility = 60
+	GameState.lab_size = GameState.lab_sizes().size() - 1
+	for discipline: Variant in GameState.job_disciplines():
+		GameState.lab_areas[str(discipline)] = GameState.lab_area_spaces_needed("large")
+	var jobs: Array[Dictionary] = GameState._job_templates().filter(func(row: Dictionary) -> bool: return GameState.job_accept_problem(row) == "")
+	if jobs.is_empty():
+		return "No job to test with."
+	var job: Dictionary = jobs[0].duplicate(true)
+	GameState.job_board.append(job.duplicate(true))
+	if GameState.accept_job(0) != "":
+		return "Could not take the job."
+	var bench: Dictionary = GameState.active_jobs[-1]
+	GameState.active_jobs.clear()
+	GameState.job_board.clear()
+	var cases: Array[Array] = [
+		["feed/" + group, func() -> void: GameState.feed_bin = {"radish": 9}, _ripe,
+			func() -> void: GameState.animal_groups[group] = GameState.animal_state(group).merged({"fed_today": true}, true)],
+		["missing_blocks/find", func() -> void: GameState.player_quest_state[HOST]["missing_blocks"] = entry.duplicate(true),
+			func() -> void: GameState.quest_state["first_water"] = entry.duplicate(true),
+			func() -> void: GameState.player_quest_state[HOST].erase("missing_blocks")],
+		["daily_tibby_hello/talk", _ask_for.bind("daily_tibby_hello"), _ask_for.bind("daily_roz_holes"),
+			func() -> void: GameState.talk_to_npc("kestrel", HOST); GameState.talk_to_npc("bram", HOST); GameState.talk_to_npc("lin", HOST); GameState.update_quests([HOST], false)],
+		["job/" + job.id, func() -> void: GameState.job_board.append(job), _ask_for.bind("daily_roz_holes"),
+			func() -> void: GameState.job_board.clear()],
+		["bench/" + bench.job_id, func() -> void: GameState.active_jobs.append(bench), _ask_for.bind("daily_roz_holes"),
+			func() -> void: GameState.active_jobs.clear()],
+	]
+	for case: Array in cases:
+		GameState.quest_state = {}
+		GameState.player_quest_state = {HOST: {}}
+		GameState.plantings.clear()
+		GameState.feed_bin = {}
+		case[1].call()
+		if not _take(hud, case[0]):
+			return "%s was not there to choose: %s, %s" % [case[0], _shown(hud), GameState.job_accept_problem(job)]
+		hud._toggle()
+		_tick(hud)
+		var watch: String = hud.strip.priority.text + hud.strip.suggestion.text
+		hud._toggle()
+		if not watch.contains("NEXT: " + hud._choice.text):
+			return "The watch does not name the choice '%s': '%s'." % [hud._choice.text, watch]
+		case[2].call()
+		_tick(hud)
+		if hud._choice.get("id") != case[0] or case[0] not in _shown(hud):
+			return "%s was dropped for something newer: %s" % [case[0], _shown(hud)]
+		case[3].call()
+		_tick(hud)
+		if not hud._choice.is_empty() or not GameState._idea_choice.is_empty():
+			return "%s stayed after it was done." % case[0]
+	# A little thing keeps its place under a full list.
+	GameState.quest_state = {}
+	GameState.player_quest_state = {HOST: {}}
+	_tick(hud)
+	little.assign(hud._ideas.filter(func(row: Dictionary) -> bool: return row.kind == "Little").map(func(row: Dictionary) -> String: return row.id))
+	if little.is_empty() or not _take(hud, little[0]):
+		return "No little thing: %s" % [_shown(hud)]
+	GameState.quest_state["first_water"] = entry.duplicate(true)
+	_ask_for("daily_roz_holes")
+	_ripe()
+	_tick(hud)
+	if hud._choice.get("id") != little[0] or little[0] not in _shown(hud) or hud._ideas.size() != 3:
+		return "A full list dropped the little thing: %s" % [_shown(hud)]
+	return ""
+
+
+func test_a_choice_goes_to_the_next_scene_but_not_to_a_loaded_farm() -> String:
+	return await _farm_phone(func(keys: Phone, hud: FieldPhoneHUD) -> String:
+		var group: String = GameState.animal_group_ids()[0]
+		GameState.feed_bin = {"radish": 9}
+		if not _take(hud, "feed/" + group):
+			return "No feeding to choose: %s" % [_shown(hud)]
+		keys._free(hud)
+		for place: String in [ZonePresence.DOME, GameState.TUNNELS_ZONE, ZonePresence.FARM]:
+			GameState.player_places[HOST] = [place, 0]
+			var next: FieldPhoneHUD = keys._hud()
+			next._refresh_ideas()
+			_tick(next)
+			var kept: bool = next._choice.get("id") == "feed/" + group
+			keys._free(next)
+			if not kept:
+				return "The choice was lost on the way to %s." % place
+		var data: Dictionary = GameState.farm_to_dict().duplicate(true)
+		if data.has("_idea_choice") or data.has("_tank_refused"):
+			return "The choice is in the save."
+		GameState._tank_refused = 5
+		var problem: String = GameState.farm_from_dict(data)
+		var fresh: FieldPhoneHUD = keys._hud()
+		fresh._refresh_ideas()
+		var empty: bool = fresh._choice.is_empty() and GameState._idea_choice.is_empty() and GameState._tank_refused == 0
+		keys._free(fresh)
+		if problem != "" or not empty:
+			return "A loaded farm kept the old choice. " + problem
+		return "")
+
+
+## Asks done under the ground or in the dome are listed there too, and never where they can't be done.
+func test_asks_are_listed_where_they_are_done() -> String:
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		for ask: Array in [["daily_orin_vents", GameState.TUNNELS_ZONE], ["daily_roz_rover", ZonePresence.DOME]]:
+			GameState.player_quest_state = {HOST: {}}
+			_ask_for(ask[0])
+			GameState.rover_condition[GameState.ROVER] = 50.0
+			GameState.parts["service_bracket"] = 20
+			GameState.credits = 1000
+			for place: String in [GameState.TUNNELS_ZONE, ZonePresence.DOME]:
+				GameState.player_places[HOST] = [place, 0]
+				var quest: Dictionary = DataManager.get_record(&"quests", ask[0], "quests")
+				var can: bool = QuestEngine.offer_holds(GameState, quest.offer, [HOST], HOST)
+				if place == ask[1] and not can:
+					return "%s can't be tried: its offer does not hold." % ask[0]
+				if str(_of("Today").get("id", "")).begins_with(ask[0]) != (place == ask[1]):
+					return "%s in %s: %s" % [ask[0], place, _of("Today")]
+		return "")
+
+
+func test_the_errand_leads_the_arrow_and_the_watch() -> String:
+	return await Guide.new()._on_farm(func(farm: Node, guide: QuestGuide) -> String:
+		var hud: FieldPhoneHUD = farm.find_children("*", "FieldPhoneHUD", true, false)[0]
+		GameState.feed_bin = {"radish": 9}
+		hud._ideas.assign([{"id": "talk/bram", "text": "Talk to Bram", "why": "No hello yet today.", "place": "bram", "kind": "Little"}])
+		hud._idea_buttons[0].pressed.emit()
+		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		if not hud.put_away:
+			hud._toggle()
+		guide._refresh_place()
+		hud._refresh_strip()
+		var arrow: String = str(QuestGuide.showing(guide._place, Vector2(0, 40)).get("text", ""))
+		var watch: String = hud.strip.priority.text + hud.strip.suggestion.text
+		if not arrow.begins_with(PlaceBearing.ERRAND_LABEL) or not watch.contains(PlaceBearing.ERRAND_LABEL) or watch.contains("Bram"):
+			return "Two targets on the errand: arrow '%s', watch '%s'." % [arrow, watch]
+		for job: int in range(GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_DONE):
+			GameState.tractor_job = job
+			arrow = str(QuestGuide.showing(guide._place, Vector2(0, 40)).get("text", ""))
+			if arrow != "" and not arrow.begins_with(QuestGuide.errand_words()):
+				return "Step %d: arrow '%s', watch '%s'." % [job, arrow, QuestGuide.errand_words()]
+		return "")
+
+
+func test_a_row_that_does_nothing_never_has_the_focus() -> String:
+	return await _farm_phone(func(keys: Phone, hud: FieldPhoneHUD) -> String:
+		GameState.quest_state = {"read_the_probe": Guide.new()._entry()}
+		hud._toggle()
+		await keys._wait()
+		hud.enter_keys()
+		keys._action(hud, &"ui_right")
+		await keys._wait(5)
+		keys._action(hud, &"ui_down")
+		await keys._wait()
+		if keys._focus(hud) != hud._idea_buttons[0]:
+			return "The first row is not the first stop."
+		QuestPin.pin("read_the_probe")
+		_tick(hud)
+		await keys._wait()
+		for step: int in 12:
+			var held: Control = keys._focus(hud)
+			if held == null or held in hud._idea_buttons or not held.is_visible_in_tree():
+				return "After %d steps the focus is on a dead row: %s" % [step, held]
+			keys._action(hud, &"ui_down" if step < 6 else &"ui_up")
+			await keys._wait()
+		return "")
+
+
+const Water: GDScript = preload("res://tests/test_water_plant_ui.gd")
+
+
+func _running_plant(water: Water, tank: float) -> void:
+	water._ready_pump()
+	GameState.river_secret["plant"] = {"clog": 0.04, "stuck": false, "urv": 60.0, "gain": 0.0, "tank": tank, "dir": 1}
+	var plant: Dictionary = GameState.river_state.plant
+	plant.filter.ok = true
+	plant.panel.ok = true
+	plant.level.ok = true
+	plant.balance = {"in": 100.0, "clean": 70.0, "waste": 30.0, "gap": 0.0, "ok": true}
+
+
+func _is_water() -> bool:
+	return _of("Farm").get("id") == "water"
+
+
+## The dry cistern comes after what is sure. A tank that said no is dropped until the player can see a change.
+func test_the_clean_tank_row() -> String:
+	return await Guide.new()._apart(func() -> String:
+		var water: Water = Water.new()
+		return await water._run(func() -> void:
+			var say: Callable = func(problem: String) -> void: water._problems.append(problem)
+			GameState.quest_state = {}
+			GameState.player_quest_state = {HOST: {}}
+			GameState.plantings.clear()
+			GameState.till(Vector3i.ZERO, HOST)
+			GameState.plant_crop(Vector3i.ZERO, "", 0, HOST)
+			GameState.cistern_liters = 0.0
+			GameState.feed_bin = {}
+			for id: String in GameState.unit_ids():
+				GameState.get_sensor(id).cal_due_day = GameClock.get_day_index() + 30
+			_running_plant(water, 21.0 - 0.5)
+			if not _is_water():
+				say.call("No tank row on a dry farm: %s" % [_of("Farm")])
+				return
+			var row: Dictionary = _of("Farm")
+			GameState.river_secret["plant"]["tank"] = 250.0
+			if row != _of("Farm"):
+				say.call("The row shows what is in the tank.")
+			GameState.feed_bin = {"radish": 9}
+			if not str(_of("Farm").id).begins_with("feed/"):
+				say.call("The tank came before feeding.")
+			GameState.feed_bin = {}
+			GameState.river_secret["plant"]["tank"] = 20.5
+			_stand_at_tank()
+			water._screen = WaterPlantUI.new()
+			water._tree.root.add_child(water._screen)
+			water._screen._liters = 20
+			await water._screen._deliver("farm")
+			if GameState._tank_refused == 0 or _is_water():
+				say.call("The tank said no and is suggested again: %s" % [_of("Farm")])
+			GameState.river_secret["plant"]["tank"] = 250.0
+			if _is_water():
+				say.call("The row came back on a hidden change.")
+			GameState.river_state.plant.level["shown"] = float(GameState.river_state.plant.level.get("shown", 0.0)) + 40.0
+			if not _is_water():
+				say.call("The gauge moved and the row stayed away.")
+			GameState._tank_refused = WhatNow.tank_mark(GameState)
+			GameClock.elapsed_days += 1.0
+			if not _is_water() and not str(_of("Farm").get("id")).begins_with("cal/"):
+				say.call("The row stayed away the next day.")))
+
+
+func _stand_at_tank() -> void:
+	Guide.new()._stand(WaterPlant.TANK_AT)
+
+
+func test_reading_with_the_mine_open_changes_nothing() -> String:
+	return await _farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		GameState.mine_gate_open = true
+		_ask_for("daily_roz_seam")
+		var before: Dictionary = SaveGame.snapshot().duplicate(true)
+		var seen: Array[Dictionary] = WhatNow.shortlist(GameState, HOST, ["mine"])
+		if not WhatNow._mine(GameState, HOST) or not seen.any(func(row: Dictionary) -> bool: return row.id in ["mine", "daily_roz_seam/mine"]):
+			return "The open mine is not listed: %s" % [seen]
+		for i: int in 20:
+			WhatNow.shortlist(GameState, HOST, ["mine"])
+		if var_to_bytes(before) != var_to_bytes(SaveGame.snapshot()):
+			return "Reading the mine changed the farm."
+		return "")
+
+
+const Shelf: GDScript = preload("res://tests/test_farm_shelf.gd")
+
+
+## The real button on the title asks for the sheet, and a joining guest never sees it.
+func test_a_new_farm_asks_for_the_sheet() -> String:
+	var held: Array = [QuickStart.offer_next, SceneSwitcher.swap_hook, SceneSwitcher._busy, CoopScenes._leaving]
+	SceneSwitcher.swap_hook = func(_path: String) -> void: pass
+	QuickStart.offer_next = false
+	var shelf: Shelf = Shelf.new()
+	var problem: String = shelf._on_a_shelf(func() -> String:
+		var title: Node = shelf.TitleScript.new()
+		Guide.new()._tree().root.add_child(title)
+		(title._confirm_buttons.get_child(0) as Button).pressed.emit()
+		title.free()
+		return "" if QuickStart.offer_next else "A new farm does not ask for the first-days sheet.")
+	QuickStart.offer_next = held[0]
+	SceneSwitcher.swap_hook = held[1]
+	SceneSwitcher._busy = held[2]
+	CoopScenes._leaving = held[3]
+	return problem
+
+
+func test_a_joining_guest_gets_no_sheet() -> String:
+	return await Guide.new()._apart(func() -> String:
+		var held: Array = [QuickStart.path, QuickStart.offer_next, RoverController.input_blocked, FarmCommands.guest]
+		QuickStart.path = "user://test_what_now_guest.cfg"
+		DirAccess.remove_absolute(QuickStart.path)
+		RoverController.input_blocked = false
+		var world: Guide = Guide.new()
+		world._stand(Vector2.ZERO)
+		var layer := CanvasLayer.new()
+		world._tree().root.add_child(layer)
+		QuickStart.offer_next = true
+		FarmCommands.guest = true
+		layer.add_child(ControlsGuideUI.new())
+		await world._frames(6)
+		var problem: String = "A joining guest got the sheet." if layer.get_child_count() != 1 or QuickStart.seen() else ""
+		layer.free()
+		DirAccess.remove_absolute(QuickStart.path)
+		QuickStart.path = held[0]
+		QuickStart.offer_next = held[1]
+		RoverController.input_blocked = held[2]
+		FarmCommands.guest = held[3]
+		return problem)
+
+
+const Link: GDScript = preload("res://tests/test_pucker_fishing_coop.gd")
+
+
+## A catch by someone with no cast on record, then leaving, then the host's next look at the farm.
+func test_a_guest_leaves_after_a_catch() -> String:
+	var link: RefCounted = Link.new()
+	return link._play(func(farm: Node, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		farm.fishing_poles[who] = {"kind": "spare"}
+		link._walk(who, PuckerLook.DOCK_AT)
+		var bite: Variant = link._ask(guest, &"fish_bite", [Fishing.PUCKER_LAKE])
+		if not bite is Dictionary or not bite.get("ok", false):
+			return "No bite: %s" % [bite]
+		farm._fish_bites[who]["t"] -= Fishing.MIN_REEL_MSEC
+		farm._angling.erase(who)
+		var got: Variant = link._ask(guest, &"fish_reel", [750])
+		if not got is Dictionary or not got.get("ok", false) or not farm._angling.has(who):
+			return "No catch: %s" % [got]
+		var entry: Dictionary = farm._angling[who]
+		if not entry.has("streak") or not entry.has("spot"):
+			return "The catch left half an entry: %s" % [entry]
+		var walkers: Node = link._host_end.commands.walkers
+		walkers.tick(Time.get_ticks_msec())
+		guest.leave()
+		if not link._both(func() -> bool: return who not in link._host_end.players):
+			return "The guest never left."
+		# An older entry without the two is safe to look at too.
+		farm._angling[who] = {"caught_day": 1}
+		walkers.tick(Time.get_ticks_msec() + 1000)
+		link._stopped.clear()
+		return "")

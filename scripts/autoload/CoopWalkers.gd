@@ -1276,7 +1276,7 @@ func tick(now: int) -> void:
 			farm.fish_cancel(who)
 	for who: String in farm._angling:
 		var memory: Dictionary = farm._angling[who]
-		if not farm._fish_bites.has(who) and (memory.streak > 0 or lines.has(who)) and not Fishing.at_spot(farm, who, memory.spot):
+		if not farm._fish_bites.has(who) and (memory.get("streak", 0) > 0 or lines.has(who)) and not Fishing.at_spot(farm, who, memory.get("spot", "")):
 			farm.fish_cancel(who)
 	for who: String in lines.keys():
 		if not is_out_on_farm(who) or farm.place_of(who) != ZonePresence.FARM:

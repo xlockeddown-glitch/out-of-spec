@@ -140,7 +140,7 @@ func _refresh_place() -> void:
 	if _hud is FieldPhoneHUD and not _hud._choice.is_empty():
 		_place = _hud._choice.place
 		# Resolve scattered sites once, never search the ground in a play frame.
-		if _place.begins_with("forage/") or _place in ["gnats", "sand"]:
+		if _place in ["gnats", "sand"]:
 			_fixed = where_is(_place)
 			if _fixed.is_empty():
 				_place = ""
@@ -182,7 +182,7 @@ func _stand_by_phone() -> void:
 static func showing(place: String, me: Vector2, fixed: Dictionary = {}) -> Dictionary:
 	if not me.is_finite() or not GameSettings.show_the_way():
 		return {}
-	if GameState.tractor_job < GameState.TRACTOR_JOB_DONE and GameState.local_player_id == GameState.HOST_PLAYER_ID:
+	if on_errand():
 		return _errand(me)
 	if place == "":
 		return {}
@@ -203,11 +203,6 @@ static func showing(place: String, me: Vector2, fixed: Dictionary = {}) -> Dicti
 static func where_is(place: String) -> Dictionary:
 	if place == "":
 		return {}
-	if place.begins_with("forage/"):
-		var find: Dictionary = ZoneDepth.find_in(Forage.current(GameState.world_seed), place.trim_prefix("forage/"))
-		if find.is_empty():
-			return {}
-		return {"name": Forage.KINDS[find.kind].name, "at": find.at, "within_m": Forage.REACH_M}
 	if place == "gnats":
 		return {"name": "Jar tree", "at": GameState.Gnats.shelf(GameState), "within_m": GameState.Gnats.SHELF}
 	if place == "sand":
@@ -261,6 +256,18 @@ static func where_is(place: String) -> Dictionary:
 static func screen_way(basis: Basis, from: Vector2, to: Vector2) -> Vector2:
 	var way := Vector3(to.x - from.x, 0.0, to.y - from.y)
 	return Vector2(way.dot(basis.x), -way.dot(basis.y)).normalized()
+
+
+## Whether this screen is still led by the host's tractor errand, whatever else is picked.
+static func on_errand() -> bool:
+	return GameState.tractor_job < GameState.TRACTOR_JOB_DONE and GameState.local_player_id == GameState.HOST_PLAYER_ID
+
+
+## What the watch calls the errand's next stop: the arrow's own name for it.
+static func errand_words() -> String:
+	if GameState.tractor_job == GameState.TRACTOR_JOB_INVENTORY:
+		return "Check your inventory"
+	return PlaceBearing.ERRAND_LABEL if GameState.tractor_job <= GameState.TRACTOR_JOB_PICK_UP else ERRAND_TRACTOR
 
 
 ## What it shows for the tractor errand: the pad while the part is there, then the tractor.
