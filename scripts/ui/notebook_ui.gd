@@ -178,10 +178,14 @@ func _sync_tabs() -> void:
 		tab.queue_free()
 	_tab_buttons.clear()
 	var group := ButtonGroup.new()
+	var ring := ScopeTheme.focus_box(12)
+	ring.draw_center = false
+	ring.shadow_size = 0
 	for i: int in pages.size():
 		var entry: Dictionary = pages[i]
 		var colour: Color = Color("9ee1de") if entry.id == Notebook.DEEP else TAB_COLOURS[Notebook.PAGES.find(entry)]
 		var button: Button = _paper_button(sentence(entry["label"]), colour, true)
+		button.add_theme_stylebox_override(&"focus", ring)
 		if deep:
 			button.add_theme_font_size_override(&"font_size", 21)
 		button.name = "Tab_%s" % entry["id"]

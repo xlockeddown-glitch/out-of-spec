@@ -13,8 +13,8 @@ const BAR_SIZE: Vector2 = Vector2(640, 52)
 const LOG_STEP_PX: int = 140
 ## The bag shows this many fish, the best ones; the rest move up as fish are sold.
 const MOST_ROWS: int = 60
-## A catch beside its line, px: the pictures are 256 x 160.
-const PICTURE_SIZE: Vector2 = Vector2(154, 96)
+## At 1024 by 576 with large text, this leaves 154 by 96 screen pixels.
+const PICTURE_SIZE: Vector2 = Vector2(232, 145)
 const OUT_OF_DATE: String = "Your fish or their price changed. Look again before you sell."  # [PLACEHOLDER]
 
 var _spot: String = ""
@@ -139,14 +139,15 @@ func _ready() -> void:
 		_build_bar(column)
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 22)
 	_close.pressed.connect(close)
+	var ring: StyleBoxFlat = ScopeTheme.focus_box()
+	ring.draw_center = false
+	ring.shadow_size = 0
 	if _spot != "":
 		_buttons.add_child(_close)
-		var ring: StyleBoxFlat = ScopeTheme.focus_box()
-		ring.draw_center = false
-		ring.shadow_size = 0
 		for button: Control in _buttons.get_children():
 			button.add_theme_stylebox_override(&"focus", ring)
 	else:
+		_close.add_theme_stylebox_override(&"focus", ring)
 		column.add_child(_close)
 	if _log_mode or _bag_mode:
 		_focus_before = get_viewport().gui_get_focus_owner()
@@ -688,7 +689,7 @@ func _reel() -> void:
 
 ## What came up: its name, size and worth, and its picture.
 func _show_catch(catch: Dictionary) -> void:
-	_info.text = "%s: %s cm, %s, %s stars" % [
+	_info.text = "%s:\n%s cm, %s, %s stars" % [
 		catch["name"],
 		SP811.number(float(catch["length_cm"]), 1), Fishing.weight_text(str(catch["species"]), float(catch["weight_kg"])),
 		SP811.integer(int(catch["stars"]))]
