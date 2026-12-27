@@ -4,6 +4,8 @@ extends Node3D
 ## pack with a gauge (OperatorArt). Faces -Z with the origin at the feet when standing and
 ## at the hips when seated. WalkerMotion moves its joints.
 
+## Match the median adult at the crown. Keep the feet or seated hips at the origin.
+const FIGURE_SCALE: float = 1.12
 const VOXEL_M: float = 0.2
 ## The host's suit, and the solo one: blue, the opposite of the orange ground of Mars.
 const SUIT := Color("#4a86dc")
@@ -27,11 +29,11 @@ const CUTE_PALM := Vector3(0.0, -1.2, 0.0)
 ## tallest hat and a signal (PingMarkers.HEAD_M). It never bobs [PLACEHOLDER].
 const NAME_TAG_M: float = 2.3
 ## The same for somebody in the dome, seen from a few metres off.
-const NAME_TAG_CLOSE_M: float = 1.92
+const NAME_TAG_CLOSE_M: float = 2.1
 ## The size of the pack on a seat, so it fits between the deck, the backrest and the fuel can.
-const SEATED_PACK := Vector3(0.49, 0.58, 0.54)
+const SEATED_PACK := Vector3(0.49 / FIGURE_SCALE, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
-const SEATED_HEM: float = 0.75
+const SEATED_HEM: float = 0.72
 const COLLAR_M: float = 0.9
 ## The big round boots would sink into a seat by this much.
 const SEATED_BOOT_LIFT_M: float = 0.07
@@ -62,6 +64,8 @@ var _seated: bool = false
 var _hip_voxels: float = CUTE_HIP_VOXELS
 var _leg_y: float
 var _shadow: Node3D
+var _figure := Node3D.new()
+var _soles: Array[AABB] = []
 var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
@@ -117,7 +121,9 @@ var _readings: int = 0
 
 
 func _init(player_id: String = "") -> void:
-	add_child(_upper)
+	_figure.scale = Vector3.ONE * FIGURE_SCALE
+	add_child(_figure)
+	_figure.add_child(_upper)
 	_build_cute()
 	GameState.skill_picks_changed.connect(_stitch_pins)
 	_pin_owner = player_id
@@ -140,10 +146,12 @@ func _build_cute() -> void:
 	for side: int in 2:
 		var end: String = OperatorArt.SIDES[side]
 		var leg: MeshInstance3D = _dyed(OperatorArt.made("leg%s_suit" % end))
-		add_child(leg)
+		_figure.add_child(leg)
 		_leg_y = leg.position.y
 		for piece: String in ["boot%s", "boot%s_detail", "leg%s_detail"]:
 			leg.add_child(OperatorArt.made(piece % end, leg.position))
+		var sole := leg.get_child(1) as MeshInstance3D
+		_soles.append(sole.transform * sole.get_aabb())
 		_legs.append(leg)
 		var shoulder: Vector3 = _shoulder(side)
 		var arm: Node3D = _joint(_upper, "Arm" + end, shoulder + _upper_from_ground())
@@ -182,7 +190,7 @@ func _build_cute() -> void:
 	_pack.add_child(_needle)
 	pose_needle(0.0)
 	# Soft contact shadow, a little wider than the boots so they sit in it.
-	_shadow = CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
+	_shadow = CuteLook.add_blob_shadow(_figure, Vector2(0.62, 0.62), 0.6)
 
 
 var _finder: MeshInstance3D
@@ -321,11 +329,15 @@ func _pose_sip() -> void:
 ## foot `lift_m` off the ground.
 func pose_leg(side: int, angle: float, lift_m: float) -> void:
 	var leg: MeshInstance3D = _legs[side]
-	var half: float = _leg_y
-	var hang: Vector3 = Vector3(0.0, -half, 0.0).rotated(Vector3.RIGHT, angle)
 	leg.rotation.x = angle
-	leg.position.y = half * 2.0 + hang.y + lift_m
-	leg.position.z = hang.z
+	leg.position.y = _leg_y + lift_m
+	leg.position.z = 0.0
+	if not is_zero_approx(angle):
+		# Roll onto the toe or heel without pushing it through the floor.
+		var sole: AABB = _soles[side]
+		var turned: AABB = leg.transform * sole
+		leg.position.y += lift_m - turned.position.y
+		leg.position.z = sole.get_center().z - turned.get_center().z - sin(angle) * _leg_y * 2.0
 
 
 ## Swings arm `side` forward by `angle` and away from the body by `outward`, with the elbow
@@ -349,7 +361,7 @@ func pose_upper(lift_m: float, turn: Vector3, stretch: Vector3) -> void:
 ## The dyed coat panels follow the body, and the coat they lie on.
 func _place_coat() -> void:
 	if _coat_root != null:
-		_coat_root.transform = _upper.transform * (_hem.transform if _hem != null else Transform3D.IDENTITY)
+		_coat_root.transform = _figure.transform * _upper.transform * (_hem.transform if _hem != null else Transform3D.IDENTITY)
 
 
 func pose_head(turn: Vector3) -> void:
@@ -444,6 +456,8 @@ func set_seated(on: bool) -> void:
 	for leg: MeshInstance3D in _legs:
 		# A positive X rotation takes the downward leg toward -Z.
 		leg.rotation.x = SEATED_LEG_RAD if on else 0.0
+		# Keep the thickness of the greaves over a chair cushion.
+		leg.scale.z = 1.0 / FIGURE_SCALE if on else 1.0
 		leg.position.y = seated_center.y if on else _leg_y
 		leg.position.z = seated_center.z if on else 0.0
 	if _pack != null:
@@ -686,7 +700,7 @@ func set_name_tag(text: String, close: bool = false, rider_id: String = "") -> v
 ## Above the head, standing or seated. It hangs on the model itself, so it never bobs.
 func _place_name_tag() -> void:
 	if _name_tag != null:
-		_name_tag.position.y = (NAME_TAG_CLOSE_M if _seen_close else NAME_TAG_M) - (_hip_voxels * VOXEL_M if _seated else 0.0) + _name_tag.lift_m
+		_name_tag.position.y = (NAME_TAG_CLOSE_M if _seen_close else NAME_TAG_M) - (_hip_voxels * VOXEL_M * FIGURE_SCALE if _seated else 0.0) + _name_tag.lift_m
 
 
 func name_tag_text() -> String:

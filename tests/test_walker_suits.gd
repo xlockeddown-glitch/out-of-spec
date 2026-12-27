@@ -206,6 +206,7 @@ func test_height_unchanged() -> String:
 		var piece_box: AABB = piece.transform * piece.mesh.get_aabb()
 		expected_top = maxf(expected_top, piece_box.end.y)
 	body_scene.free()
+	expected_top *= WalkerModel.FIGURE_SCALE
 	if absf(top - expected_top) > 0.001:
 		return "top is %.4f m, expected %.4f m" % [top, expected_top]
 	return ""

@@ -6,10 +6,9 @@ extends RefCounted
 ## model itself, its collider or its speed. Every number here is a [PLACEHOLDER].
 
 const MOVING_MPS: float = 0.1
-## Steps a second at most: a faster walk takes longer steps, so the feet never blur.
-const MAX_STEPS_PER_S: float = 4.6
+## Cap the cadence beyond a normal run, even with a speed bonus.
+const MAX_STEPS_PER_S: float = 9.2
 const EASE_PER_S: float = 11.0
-const LEG_RAD: float = 0.92
 const FOOT_LIFT_M: float = 0.15
 const BOB_M: float = 0.085
 const LEAN_RAD: float = 0.15
@@ -108,14 +107,18 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	_reading_s = 0.0 if moving else maxf(_reading_s - delta, 0.0)
 	_gait = move_toward(lerpf(_gait, 1.0 if moving else 0.0, share), 1.0 if moving else 0.0, delta * 0.5)
 	if moving:
-		var step_m: float = maxf(WalkerModel.STEP_M, speed / MAX_STEPS_PER_S)
+		var step_m: float = maxf(WalkerModel.STEP_M * WalkerModel.FIGURE_SCALE, speed / MAX_STEPS_PER_S)
 		_phase = fmod(_phase + speed * delta * PI / step_m, TAU)
 	elif _gait <= 0.0:
 		_phase = 0.0
 	var front: float = sin(_phase) * _gait
 	var rise: float = cos(_phase) * _gait
-	model.pose_leg(0, front * LEG_RAD, maxf(rise, 0.0) * FOOT_LIFT_M)
-	model.pose_leg(1, -front * LEG_RAD, maxf(-rise, 0.0) * FOOT_LIFT_M)
+	# Move the planted sole back at ground speed for one step. The other foot
+	# travels forward the same distance while lifted.
+	var travel: float = asin(sin(_phase)) / PI * WalkerModel.STEP_M * _gait
+	var angle: float = asin(travel / (2.0 * model._leg_y))
+	model.pose_leg(0, angle, maxf(rise, 0.0) * FOOT_LIFT_M)
+	model.pose_leg(1, -angle, maxf(-rise, 0.0) * FOOT_LIFT_M)
 
 	var breath: float = sin(_time * BREATH_RAD_S) * (1.0 - _gait)
 	var spring: float = absf(rise)

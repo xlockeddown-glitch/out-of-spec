@@ -193,7 +193,7 @@ func _step(seconds: float, walking: bool) -> void:
 	for foot: Vector3 in feet:
 		var gap := Vector2(maxf(absf(foot.x) - 2.02, 0.0), maxf(absf(foot.z) - FACE_M, 0.0)).length() * _figure.scale.x
 		var room := 1.0 - smoothstep(Walker.RADIUS_M, Walker.RADIUS_M + 0.6, gap)
-		lift = maxf(lift, room * (foot.y + (Walker.TALL_M + 0.25) / _figure.scale.y))
+		lift = maxf(lift, room * (foot.y + (Walker.TALL_M * WalkerModel.FIGURE_SCALE + 0.25) / _figure.scale.y))
 	var tuck := clampf((lift - 2.8) / 5.2, 0.0, 0.65)
 	_face.scale.y = 1.0 - tuck
 	_face.position.y = 8.0 * tuck + (absf(sin(beat)) * 0.08 if bouncing else 0.0)

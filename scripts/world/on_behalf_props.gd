@@ -46,8 +46,8 @@ func join(colony: WonkyColony) -> void:
 	add_child(dot)
 	dot.add_child(body)
 	body.set_suit(SUIT)
-	_box(dot, Vector3(0.0, 1.02, -0.42), Vector3(0.34, 0.16, 0.24), TIN)
-	_box(dot, Vector3(0.0, 1.115, -0.42), Vector3(0.37, 0.04, 0.27), PAPER)
+	_box(body._figure, Vector3(0.0, 1.02, -0.42), Vector3(0.34, 0.16, 0.24), TIN)
+	_box(body._figure, Vector3(0.0, 1.115, -0.42), Vector3(0.37, 0.04, 0.27), PAPER)
 	for id: String in CARDS:
 		cards[id] = _card(id)
 	for part: String in LEAF:

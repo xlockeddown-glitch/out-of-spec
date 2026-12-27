@@ -21,6 +21,7 @@ var _pick: String = "unset"
 var _labels: Array[Label3D] = []
 var _grip_at: int
 var _grip := PackedVector3Array()
+var _posed := PackedVector3Array()
 
 static func wire(t: float) -> Vector3:
 	return HullabalooTown.spot_in(Footnotes.LAUNCH.lerp(Footnotes.LANDING, t), GRIP_M + RISE_M * (1.0 - t))
@@ -94,17 +95,19 @@ func refresh(farm: Node) -> void:
 
 # Move just the handle and straps within the shared mesh.
 func _slide() -> void:
-	var local: Vector3 = to_local(hub.walker.position)
+	var hands: Array[Node3D] = hub.walker.model._hands
+	var grip: Vector3 = to_local((hands[0].global_position + hands[1].global_position) * 0.5)
 	var span: Vector3 = wire(1) - wire(0)
-	var t: float = clampf((local.z - wire(0).z) / span.z, 0, 1)
+	var t: float = clampf((grip.z - wire(0).z) / span.z, 0, 1)
 	var top: Vector3 = wire(t)
-	var stretch: float = (top.y - local.y - GRIP_M + 0.45) / (RISE_M + 0.45)
-	var scale_y := Basis.from_scale(Vector3(1, stretch, 1))
-	var posed: PackedVector3Array = Transform3D(scale_y, top - scale_y * wire(0)) * _grip
+	# Keep the straps on the wire when the gloves lean away from it.
+	var straps := Basis(Vector3.RIGHT, (top - grip) / (RISE_M + 0.45), Vector3.BACK)
+	var posed: PackedVector3Array = Transform3D(straps, top - straps * wire(0)) * _grip
 	_draw_handle(posed)
 
 func _draw_handle(posed: PackedVector3Array) -> void:
 	drawn_at = posed[0]
+	_posed = posed
 	(mesh as ArrayMesh).surface_update_vertex_region(0, _grip_at * 12, posed.to_byte_array())
 
 # Both hands on the bar, after the walk cycle has had its say.
@@ -132,6 +135,7 @@ func start() -> void:
 	hub.walker.velocity = Vector3.ZERO
 	hub.walker.model.speed_mps = 0
 	hub.walker.model.position.y = 0
+	_process(0.0)
 	hub.walker.look_at(Vector3(_end.x, _start.y, _end.z))
 	(hub.get_node("PlaceSounds") as PlaceSounds).ask(&"horn")
 

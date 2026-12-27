@@ -61,7 +61,7 @@ func test_a_name_can_be_read_from_the_farms_camera() -> String:
 	var standing: float = tag.position.y
 	model.set_seated(true)
 	var seated: float = tag.position.y
-	var hip: float = model._hip_voxels * WalkerModel.VOXEL_M
+	var hip: float = model._hip_voxels * WalkerModel.VOXEL_M * WalkerModel.FIGURE_SCALE
 	model.set_seated(false)
 	var problem: String = ""
 	if px < 14.0:
