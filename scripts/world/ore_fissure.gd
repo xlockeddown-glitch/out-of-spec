@@ -50,6 +50,11 @@ func _ready() -> void:
 	add_child(_visual)
 	GameState.fissures_changed.connect(_refresh)
 	GameState.terrain_changed.connect(_settle)
+	GameState.farm_loaded.connect(_reset_view)
+	_reset_view()
+
+
+func _reset_view() -> void:
 	_settle()
 	_refresh()
 
@@ -101,7 +106,35 @@ func is_in_reach(world_pos: Vector3) -> bool:
 ## hills now, and an old save may have dug cells there). The scene's y is 0.
 func _settle() -> void:
 	var at: Vector3 = global_position
-	global_position = Vector3(at.x, ground_y(at, GameState.dug), at.z)
+	var dug: Dictionary[Vector2i, int] = GameState.dug
+	var base_y: float = ground_y(at, dug)
+	global_position = Vector3(at.x, base_y, at.z)
+	if _visual == null:
+		return
+	var center := Vector2(at.x, at.z)
+	var center_y: float = Terrain.height(center, dug)
+	var step: float = FOOTPRINT_HALF_M
+	var tx := Vector3(2.0 * step, Terrain.height(center + Vector2(step, 0.0), dug) - Terrain.height(center - Vector2(step, 0.0), dug), 0.0)
+	var tz := Vector3(0.0, Terrain.height(center + Vector2(0.0, step), dug) - Terrain.height(center - Vector2(0.0, step), dug), 2.0 * step)
+	var up: Vector3 = tz.cross(tx).normalized()
+	if up.y <= 0.0:
+		up = Vector3.UP
+	var extra_drop: float = 0.0
+	for i: int in 8:
+		var angle: float = float(i) * (TAU / 8.0)
+		var offset := Vector2(cos(angle), sin(angle)) * 1.0
+		var plane_y: float = center_y - (up.x * offset.x + up.z * offset.y) / up.y
+		var drop: float = plane_y - Terrain.height(center + offset, dug)
+		if drop > 0.03:
+			extra_drop = maxf(extra_drop, minf(drop - 0.03, 0.22))
+	var use_spot: bool = model_path == MODEL_PATH and _spot_key() != &""
+	var size_scale: float = spot_size() if use_spot else 1.0
+	var yaw_rad: float = deg_to_rad(spot_turn_deg()) if use_spot else 0.0
+	var x_axis: Vector3 = (tx - up * tx.dot(up)).normalized()
+	var z_axis: Vector3 = x_axis.cross(up).normalized()
+	var unit_scale: float = (MODEL_SCALE if _visual.scene_file_path != "" else 1.0) * size_scale
+	_visual.position = Vector3(0.0, center_y - extra_drop - base_y, 0.0)
+	_visual.basis = (Basis(x_axis, up, z_axis) * Basis(Vector3.UP, yaw_rad)).scaled(Vector3.ONE * unit_scale)
 
 
 ## The lowest ground under a fissure's 1.6 m footprint at `at` (its x and z),
@@ -111,7 +144,20 @@ static func ground_y(at: Vector3, dug: Dictionary[Vector2i, int]) -> float:
 
 
 func _refresh() -> void:
-	_visual.visible = is_available()
+	if _visual == null:
+		return
+	var available: bool = is_available()
+	var crystals := _visual.find_child("emit_crystals", true, false) as Node3D
+	var stumps := _visual.find_child("stumps", true, false) as Node3D
+	var rock := _visual.find_child("rock", true, false) as Node3D
+	if crystals != null and stumps != null:
+		_visual.visible = true
+		if rock != null:
+			rock.visible = true
+		crystals.visible = available
+		stumps.visible = not available
+	else:
+		_visual.visible = available
 
 
 func _build_visual() -> Node3D:
@@ -132,7 +178,7 @@ func _build_visual() -> Node3D:
 		if model != null:
 			model.scale = Vector3.ONE * (MODEL_SCALE * size_scale)
 			model.rotation.y = yaw_rad
-			var stumps := model.get_node_or_null("stumps") as Node3D
+			var stumps := model.find_child("stumps", true, false) as Node3D
 			if stumps != null:
 				stumps.visible = false
 			_accent_crystals(model)
