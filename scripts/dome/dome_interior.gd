@@ -763,10 +763,8 @@ func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void
 
 func _on_terrarium_clicked() -> void:
 	var species: Dictionary = GameState.get_dome_species()
-	var which: String = ("the thermometer and hygrometer" if GameState.is_in_service(GameState.THERMOMETER_ID)
-		else "the hygrometer")
-	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE and she keeps webbing." % [
-		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?"), which])
+	_substrates.inspect("main", "%s: likes %s °C, humidity %s %%." % [
+		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?")])
 
 
 func _on_spool_clicked() -> void:
@@ -791,9 +789,9 @@ func _on_sentinel_clicked() -> void:
 		return
 	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, StringName(id))
 	var reading: float = GameState.enclosure_humidity_reading(id)
-	_substrates.inspect(id, "%s: ideal relative humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
+	_substrates.inspect(id, "%s: likes humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
-		TagOut.NO_READING + " (hygrometer tagged %s)" % TagOut.TAG if GameState.is_tagged(GameState.HYGROMETER_ID)
+		TagOut.NO_READING if GameState.is_tagged(GameState.HYGROMETER_ID)
 		else "not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
 
 
@@ -828,10 +826,10 @@ func _on_terracotta_clicked() -> void:
 	_substrates.inspect(_terracotta_tank.species_id, _climate_text(_terracotta_tank.species_id))
 
 
-## "Terracotta Knee: ideal (27 ± 2.5) °C and relative humidity (40 ± 6) %."
+## "Terracotta Knee: likes (27 ± 2.5) °C, humidity (40 ± 6) %."
 func _climate_text(id: String) -> String:
 	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, StringName(id))
-	return "%s: ideal (%s ± %s) °C and relative humidity (%s ± %s) %%." % [_field(species, "common_name", "?"),
+	return "%s: likes (%s ± %s) °C, humidity (%s ± %s) %%." % [_field(species, "common_name", "?"),
 		_field(species, "ideal_temp_c", "?"), _field(species, "temp_tolerance_c", "?"),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?")]
 
@@ -967,10 +965,14 @@ func _watch_moods() -> void:
 		tank.sulk_changed.connect(_on_sulk_changed)
 
 
-## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
+## With what the click on the tank has just shown: in the toast as far as it fits, the most
+## pressing first, or under the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
 	var care: String = SpiderCare.look_text(GameState, SpiderCare.MAIN if tank.species_id == "" else tank.species_id)
-	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.habit_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
+	var looks: Array[String] = [tank.molt_text(), tank.mood_text(), tank.hoard_text(), care, tank.habit_text()]
+	if tank.species_id == "":
+		looks.append("Keep both dials in tolerance." if GameState.is_in_service(GameState.THERMOMETER_ID) else "Keep the hygrometer in tolerance.")
+	var text: String = " ".join(looks.filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:
@@ -978,6 +980,11 @@ func _say_mood(tank: Terrarium) -> void:
 			_substrates._description += "\n" + text
 			_substrates._refresh_status()
 	elif _toast_left > 0.0 and _toast_frame == Engine.get_process_frames():
+		var plain: String = GameState.tank_card(_substrates._tank, _substrates._description)
+		if _toast_text.contains(plain):
+			text = _toast_text.replace(plain, GameState.tank_card(_substrates._tank, _substrates._description, looks))
+			_toast_text = ""
+			_toast_left = 0.0
 		_toast(text)
 
 

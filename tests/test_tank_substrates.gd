@@ -353,7 +353,7 @@ func _check_dome() -> String:
 	var main := dome.get_node("%TerrariumClick") as Clickable
 	var sentinel := dome.get_node("%SentinelClick") as Clickable
 	main.activate()
-	if panel.visible or not dome._toast_text.contains("MPE") or dome.get_node("Terrarium/SubstrateModel").visible:
+	if panel.visible or not dome._toast_text.contains("likes") or dome.get_node("Terrarium/SubstrateModel").visible:
 		problems.append("A bare tank with no stock must just show its usual toast.")
 	GameState.substrate_stock = {MOSS: 2, SAND: 1}
 	sentinel.activate()
@@ -463,7 +463,7 @@ func _check_dome() -> String:
 	panel.close()
 	GameState.substrate_stock = {MOSS: 1}
 	sentinel.activate()
-	if panel.visible or not dome._toast_text.contains("Frontier moss"):
+	if panel.visible or not dome._toast_text.contains("likes"):
 		problems.append("The same bed alone must leave the normal status toast.")
 	panel.close()
 	GameState.molt_progress = 1.0

@@ -16110,33 +16110,70 @@ func is_enclosure_spool_ready(species_id: String) -> bool:
 		and not Molts.leave_her_be(self, species_id)
 
 
-## As molt_text(), or "" before the catch.
-func enclosure_text(species_id: String) -> String:
+## How far a caught one's webbing is, or what holds it, as molt_text(). "" before the catch.
+func enclosure_status(species_id: String) -> String:
 	if not is_caught(species_id):
 		return ""
 	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
 		away if away != "" else shown_pause_reason(species_id))
-	line = Molts.STATUS.get(Molts.stage(self, species_id), line)
+	return Molts.STATUS.get(Molts.stage(self, species_id), line)
+
+
+## Where a caught one came from, as one plain line.
+const ENCLOSURE_ORIGIN_LINES: Dictionary[String, String] = {
+	ORIN_ORIGIN: ORIN_LINE, STATION_ORIGIN: STATION_LINE, TEST_POD_ORIGIN: TEST_POD_LINE, CACHE_ORIGIN: CACHE_LINE,
+	BELT_ORIGIN: BELT_LINE, PRESTIGE_ORIGIN: PRESTIGE_LINE, KESTREL_ORIGIN: KESTREL_LINE,
+}
+
+
+## The longest a look-at card gets: two lines at a glance.
+const CARD_MAX: int = 140
+
+
+## What a click on a tank ("main" or a species) says. Paused webbing comes first, then `description`
+## ("Name: what she likes."), then as many of `looks` and the tank's own lines as fit CARD_MAX, the
+## first ones first. If a look wouldn't fit, what she likes gives way, unless the climate is the trouble.
+func tank_card(tank: String, description: String, looks: Array[String] = []) -> String:
+	var status: String = molt_text() if tank == "main" else enclosure_status(tank)
+	var paused: bool = status.begins_with("WEBBING PAUSED")
+	var first: String = status + ". " if paused else ""
+	var last: String = "" if paused or tank == "main" or status == "" else " %s." % status
+	var parts: Array[String] = looks.duplicate()
+	if tank == VentSpider.SPECIES:
+		parts.append(VentSpider.WORDS["tank"] + ".")
+	parts.append_array(_tank_extras(tank))
+	var told: Array = parts.filter(func(part: String) -> bool: return part != "")
+	var text: String = first + description + last
+	if not told.is_empty() and not status.contains("out of range") and (text + " " + told[0]).length() > CARD_MAX:
+		text = first + description.get_slice(":", 0) + ":" + last
+	for part: String in told:
+		if (text + " " + part).length() <= CARD_MAX:
+			text += " " + part
+	return text
+
+
+## The lines of a tank that can wait: a full silk shelf, the bed and where she came from.
+func _tank_extras(tank: String) -> Array[String]:
+	var out: Array[String] = []
+	for line: String in [silk_shelf_line(tank), substrate_line(tank), ENCLOSURE_ORIGIN_LINES.get(str(enclosure_origins.get(tank, "")), "")]:
+		if line != "":
+			out.append(line.strip_edges() + ".")
+	return out
+
+
+## As molt_text(), or "" before the catch.
+func enclosure_text(species_id: String) -> String:
+	if not is_caught(species_id):
+		return ""
+	var line: String = enclosure_status(species_id)
 	var bed: String = substrate_line(species_id) + silk_shelf_line(species_id)
 	if species_id == VentSpider.SPECIES:
 		return line + ". " + VentSpider.WORDS["tank"] + bed
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
-	var origin: String = str(enclosure_origins.get(species_id, ""))
-	if origin == ORIN_ORIGIN:
-		return line + ". " + ORIN_LINE + bed
-	if origin == STATION_ORIGIN:
-		return line + ". " + STATION_LINE + bed
-	if origin == TEST_POD_ORIGIN:
-		return line + ". " + TEST_POD_LINE + bed
-	if origin == CACHE_ORIGIN:
-		return line + ". " + CACHE_LINE + bed
-	if origin == BELT_ORIGIN:
-		return line + ". " + BELT_LINE + bed
-	if origin == PRESTIGE_ORIGIN:
-		return line + ". " + PRESTIGE_LINE + bed
-	if origin == KESTREL_ORIGIN:
-		return line + ". " + KESTREL_LINE + bed
+	var origin: String = ENCLOSURE_ORIGIN_LINES.get(str(enclosure_origins.get(species_id, "")), "")
+	if origin != "":
+		return line + ". " + origin + bed
 	return line + bed
 
 
@@ -18901,37 +18938,53 @@ func soil_probe_reading(cell: Vector3i) -> float:
 	return snappedf(reading, probe.resolution) if probe.resolution > 0.0 else reading
 
 
-## Planted cells the soil probe's readout lists before "N more".
-const SOIL_PROBE_TEXT_CELLS: int = 4
+## What is wrong with the soil probe, for the front of its card, or "". The band is the one the
+## last reference saw. Corners on a crop say that it is overdue, and by how long.
+func soil_probe_warning() -> String:
+	var probe: DriftingSensor = get_sensor(SOIL_PROBE_ID)
+	if probe == null:
+		return ""
+	var today: int = GameClock.get_day_index()
+	var out: PackedStringArray = []
+	if probe.get_observed_band() != DriftingSensor.Band.IN_BAND:
+		out.append(DriftingSensor.band_label(probe.get_observed_band()) + ".")
+	if plantings.keys().any(func(cell: Vector3i) -> bool: return Glitches.is_square(self, cell, today)):
+		out.append(Glitches.corners_note(self, SOIL_PROBE_ID, today))
+	elif probe.is_overdue(today):
+		out.append("CAL %s." % DriftingSensor.overdue_text(probe.cal_due_day))
+	return " ".join(out)
 
 
-## The soil probe's readout for its inspect text: each planted cell's reading
-## (the first few, then a count of the rest), then its drift and band and its
-## calibration due day.
-## "Reads beans (1, 2) 32.0 %. Drift +1.30 %, IN TOLERANCE. Cal due day 9."
+## The soil probe's one reading line: how many plots, their average and the driest, never a list.
+## "27 plots, 40 % on average. Driest: 38 %."
 func soil_probe_text() -> String:
 	if is_tagged(SOIL_PROBE_ID):
 		return TagOut.refusal(self, SOIL_PROBE_ID)
-	var readings: PackedStringArray = []
+	if plantings.is_empty():
+		return "Nothing planted to read."
+	var total: float = 0.0
+	var driest: float = INF
 	for cell: Vector3i in plantings:
-		if readings.size() == SOIL_PROBE_TEXT_CELLS:
-			readings.append("%s more" % SP811.integer(plantings.size() - SOIL_PROBE_TEXT_CELLS))
-			break
-		readings.append("%s (%s, %s) %s %%" % [
-			crop_name(plantings[cell]["crop_id"]).to_lower(), SP811.integer(cell.x), SP811.integer(cell.z),
-			SP811.number(soil_probe_reading(cell), 1)])
-	var text: String = ("Nothing planted to read." if readings.is_empty()
-		else "Reads %s." % ", ".join(readings))
+		var reading: float = soil_probe_reading(cell)
+		total += reading
+		driest = minf(driest, reading)
+	if plantings.size() == 1:
+		return "1 plot, %s %%." % SP811.number(total, 0)
+	return "%s plots, %s %% on average. Driest: %s %%." % [SP811.integer(plantings.size()),
+		SP811.number(total / plantings.size(), 0), SP811.number(driest, 0)]
+
+
+## The soil probe's whole card, for a click and for E: what is wrong comes first.
+## "Soil Moisture Probe: The plots are watered by this dial. 1 plot, 40 %. IN TOLERANCE. Cal due day 5."
+func soil_probe_card() -> String:
+	if is_tagged(SOIL_PROBE_ID):
+		return soil_probe_text()
+	var warning: String = soil_probe_warning()
+	if warning != "":
+		return "%s %s: %s" % [warning, Inspectable.display_name("soil_moisture_probe"), soil_probe_text()]
+	var text: String = "%s %s" % [Inspectable.inspect_text("soil_moisture_probe"), soil_probe_text()]
 	var probe: DriftingSensor = get_sensor(SOIL_PROBE_ID)
-	if probe != null:
-		# Like the dome's displays: the drift as the last reference saw it.
-		text += " Drift %s, %s." % [probe.format_value(probe.observed_error),
-			DriftingSensor.band_label(probe.get_observed_band())]
-		text += (" CAL %s." % DriftingSensor.overdue_text(probe.cal_due_day) if probe.is_overdue(GameClock.get_day_index())
-			else " Cal due day %d." % probe.cal_due_day)
-	if plantings.keys().any(func(cell: Vector3i) -> bool: return Glitches.is_square(self, cell, GameClock.get_day_index())):
-		text += " " + Glitches.corners_note(self, SOIL_PROBE_ID, GameClock.get_day_index())
-	return text
+	return text if probe == null else "%s %s. Cal due day %d." % [text, DriftingSensor.band_label(probe.get_observed_band()), probe.cal_due_day]
 
 
 func is_soil_in_band(cell: Vector3i) -> bool:
@@ -19023,7 +19076,12 @@ func cistern_text() -> String:
 		return "Cistern: %s L, with clean water from the plant on top of the free %s L." % [
 			SP811.integer(ceili(cistern_liters)), SP811.integer(roundi(CISTERN_CAPACITY_L))]
 	var text: String = "Cistern: %s L of %s L." % [SP811.integer(ceili(cistern_liters)), SP811.integer(roundi(CISTERN_CAPACITY_L))]
-	return text + " Empty. " + CISTERN_DRY_HINT if cistern_liters <= 0.0 else text
+	return "Empty. %s %s" % [CISTERN_DRY_HINT, text] if cistern_liters <= 0.0 else text
+
+
+## The cistern's whole card. An empty one says so first.
+func cistern_card() -> String:
+	return cistern_text() if cistern_liters <= 0.0 else "%s %s" % [Inspectable.inspect_text("water_cistern"), cistern_text().trim_prefix("Cistern: ")]
 
 
 ## Moves the irrigation offset new plantings start with by `steps` × 1 %.

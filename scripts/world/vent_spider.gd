@@ -29,7 +29,7 @@ const WORDS: Dictionary = {
 	"caught": "VENT SPIDER: caught. She goes to her tank in the dome.",
 	"lost": "VENT SPIDER: The cup was too %s. She went down the vent, and stays there until another day.",
 	"doubt": " The thermometer read %s °C. Was it right?",
-	"tank": "In tolerance is not enough for her: check both instruments sooner than their stickers say",
+	"tank": "In tolerance is not enough for her. Check both dials early",
 	"no_thermometer": "The cup needs the dome thermometer. ",
 	"resin": "RESIN: One spool of it wraps the rover's pack against vent heat. Park in the Lava Tubes, away from the signs and the finds, to do it.",
 	"wrap": "RESIN: press %s to wrap the pack. It takes one spool, and a vent's heat no longer speeds up its drift.",

@@ -437,6 +437,7 @@
     "hullabaloo_next_text": "Hullabaloo: next window %s, in %s.",
     "hullabaloo_late_text": "Hullabaloo: window open, but too late for a day trip. Next one to book: %s, in %s.",
     "deimos_late_text": "Deimos: up, closes in %s. Next day trip to book: %s, in %s.",
+    "late_short_text": "%s: too late today. Next trip %s, in %s.",
     "deimos_open_text": "Deimos: up, closes in %s.",
     "deimos_next_text": "Deimos: down, up again in %s (day %s, %s).",
     "haul_open_text": "%s: the window out is open. It closes in %s.",

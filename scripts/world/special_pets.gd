@@ -92,9 +92,9 @@ static func bought_text(farm: Node, id: String) -> String:
 	return "Bought by %s on day %s." % ["you" if who == farm.LEGACY_LOCAL_PERFORMER else who, SP811.integer(int(kept["day"]))]
 
 
-## What a look at her tank says.
-static func look_text(farm: Node, id: String) -> String:
-	return ("%s, %s %s" % [title(id), blurb(id), bought_text(farm, id)]).strip_edges()
+## What a look at her tank says. Her Latin name, her home and who bought her are on the pets page.
+static func look_text(id: String) -> String:
+	return "%s, from %s. %s" % [title(id), row(id)["from"], row(id)["fact"]]
 
 
 ## Why `raw` can't be a save's show tarantulas, or "".

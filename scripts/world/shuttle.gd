@@ -171,6 +171,14 @@ static func window_line(moon: String, elapsed_days: float) -> String:
 	return _next_line(moon, start, elapsed_days)
 
 
+## window_line() for a card that has both moons on it: a window too late to book in one short line.
+static func short_line(moon: String, elapsed_days: float) -> String:
+	var start: float = next_bookable(moon, elapsed_days)
+	if start <= elapsed_days or not is_open(moon, elapsed_days):
+		return window_line(moon, elapsed_days)
+	return text("late_short_text") % [moon.capitalize(), clock_text(start), span_text((start - elapsed_days) * 24.0)]
+
+
 ## A moon's window by the timetable alone, whether or not a trip can be booked in it: what a field
 ## calibration has to be made before (FieldCalibration).
 static func timetable_line(moon: String, elapsed_days: float) -> String:

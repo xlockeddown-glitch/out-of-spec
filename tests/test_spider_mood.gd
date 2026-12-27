@@ -370,7 +370,7 @@ func test_a_click_adds_the_look_to_the_toast_or_the_bed_panel() -> String:
 		for tank: Terrarium in [dome.get_node("Terrarium"), dome._sentinel_tank, dome._terracotta_tank]:
 			dome._toast_left = 0.0
 			clicks[tank].activate()
-			if tank.mood_text() == "" or not dome._toast_text.contains("ideal") or not dome._toast_text.ends_with("\n" + tank.mood_text()):
+			if tank.mood_text() == "" or not dome._toast_text.contains(tank.mood_text()):
 				return "%s: the click says '%s'." % [tank.name, dome._toast_text]
 		GameState.substrate_stock = { "frontier_moss": 1 }
 		clicks[dome._sentinel_tank].activate()
