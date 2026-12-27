@@ -46,6 +46,8 @@ var _sight_done: bool = false
 var _sight_seed: int = -1
 var _sight_player: String = ""
 var _no_jar_slot: int = -1
+## The farm says whether its log is on screen.
+var can_show: Callable
 
 func _ready() -> void:
 	name = "GlowGnats"
@@ -204,18 +206,28 @@ func target(early: bool = false) -> Dictionary:
 		for i: int in spots.size():
 			if not ((_held | _paid) & (1 << i)) and at.distance_to(spots[i]) <= G.REACH:
 				return {"gnat": i, "verb": "Catch the gnat", "at": flies[i].position, "action": &"interact"}
-	elif not early and not has_jar and day >= 0:
-		for i: int in spots.size():
-			if not ((_held | _paid) & (1 << i)) and at.distance_to(spots[i]) <= G.REACH:
-				_no_jar_slot = i
-				return {"gnat": NO_JAR, "verb": NO_JAR_LINE, "at": flies[i].position, "action": &"interact"}
+	return {}
+
+
+## Only words, so the farm asks for it when nothing else wants the press.
+func no_jar_target() -> Dictionary:
+	var who: String = GameState.local_player_id
+	if day < 0 or pending or RoverController.input_blocked or PlaytestNotes.is_typing() or not G.outside(GameState, who) \
+			or GameState.gnat_jars.get(who, {}).get("day") == day:
+		return {}
+	var at: Vector2 = ClaimCase.foot_of(GameState, who)
+	for i: int in spots.size():
+		if not ((_held | _paid) & (1 << i)) and at.distance_to(spots[i]) <= G.REACH:
+			_no_jar_slot = i
+			return {"gnat": NO_JAR, "verb": NO_JAR_LINE, "at": flies[i].position, "action": &"interact"}
 	return {}
 
 func use(slot: int) -> void:
-	if asking or day < 0 or target().get("gnat") != slot:
-		return
 	if slot == NO_JAR:
-		line.emit(NO_JAR_LINE)
+		if not no_jar_target().is_empty():
+			line.emit(NO_JAR_LINE)
+		return
+	if asking or day < 0 or target().get("gnat") != slot:
 		return
 	asking = true
 	var book: int = _load_id
@@ -319,7 +331,10 @@ func _tell_first_sight() -> void:
 	var who: String = GameState.local_player_id
 	if who == "" or (_sight_done and _sight_seed == GameState.world_seed and _sight_player == who):
 		return
-	if not G.outside(GameState, who):
+	if not G.outside(GameState, who) or CoopWalkers.rolling.has(who):
+		return
+	# tell() spends the tip for good, so wait until the words can be read.
+	if SceneSwitcher.swap_pending() or (can_show.is_valid() and not can_show.call()):
 		return
 	if GameState.gnat_jars.get(who, {}).get("day") == day or int(GameState.gnat_books.get(who, {}).get("total", 0)) > 0:
 		return

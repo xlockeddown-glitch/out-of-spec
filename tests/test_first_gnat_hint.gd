@@ -22,10 +22,16 @@ func _run(body: Callable) -> String:
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 22)
 	GameState.gnat_jars.clear()
 	GameState.gnat_books.clear()
+	var held_rolling: Dictionary = CoopWalkers.rolling.duplicate(true)
+	var held_rides: Dictionary = GameState.rides.duplicate(true)
+	FarmTools._forget()
 	var farm: Node = await world._open_farm()
 	await world._park(farm, Vector2(-40.0, -40.0))
 	var problem: String = await body.call(world, farm, farm._gnats)
 	world._end_farm(farm)
+	FarmTools._forget()
+	CoopWalkers.rolling = held_rolling
+	GameState.rides = held_rides
 	DirAccess.remove_absolute(SEEN_PATH)
 	HazardHints.path = held_path
 	HazardHints.reset()
@@ -60,7 +66,9 @@ func test_told_once_per_farm_and_player_and_survives_reload() -> String:
 		# Survives reloading the hints file from disk and a farm reload.
 		HazardHints.reset()
 		GameState.farm_loaded.emit()
-		await world._frames()
+		await world._stand(view.spots[0] + Vector2(2.0, 0.0))
+		if not CoopWalkers.out.has(ME) or view.day < 0:
+			return "Test setup error: not beside a gnat after the reload."
 		if seen.size() != 1:
 			return "Reloading the hints file should stay silent, got %d lines." % seen.size()
 		# Another farm (new world_seed) tells it once again.
@@ -70,9 +78,16 @@ func test_told_once_per_farm_and_player_and_survives_reload() -> String:
 		await world._stand(view.spots[0] + Vector2(3.0, 0.0))
 		if seen.size() != 2:
 			return "Another farm should tell the tip once, got %d lines." % seen.size()
+		# Back on the first farm it stays told.
+		GameState.world_seed -= 1
+		GameState.farm_loaded.emit()
+		await world._stand(view.spots[0] + Vector2(3.0, 0.0))
+		if seen.size() != 2:
+			return "The first farm forgot its tip, got %d lines." % seen.size()
 		# Another player on this PC gets their own tip once, then silent.
 		CoopWalkers.out.erase(ME)
 		GameState.local_player_id = "player_2"
+		FarmCommands.guest = true
 		_place("player_2", view.spots[0] + Vector2(3.0, 0.0))
 		await world._frames()
 		_place("player_2", view.spots[0] + Vector2(2.0, 0.0))
@@ -180,3 +195,176 @@ func test_close_without_jar_prompt_and_priority() -> String:
 		if world._verb(farm) != farm.VERB_ROVER:
 			return "No-jar prompt beat a nearer rover: '%s'." % world._verb(farm)
 		return "")
+
+
+func _click(world: World, farm: Node, fly: Vector3) -> void:
+	var camera: Camera3D = farm._world_camera
+	camera.global_position = camera._desired_position()
+	var mouse := InputEventMouseButton.new()
+	mouse.pressed = true
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = farm._world_view.position + camera.unproject_position(fly)
+	world._tree().root.push_input(mouse, true)
+
+
+func _listen(view: Node) -> Array[String]:
+	var seen: Array[String] = []
+	view.line.connect(func(text: String) -> void: seen.append(text))
+	return seen
+
+
+func test_a_picked_tool_keeps_e_and_the_click() -> String:
+	return await _run(func(world: World, farm: Node, view: Node) -> String:
+		HazardHints.tell(&"glow_gnats", ME)
+		var seen: Array[String] = _listen(view)
+		await world._stand(view.spots[0] + Vector2(0.5, 0.0))
+		if world._verb(farm) != view.NO_JAR_LINE:
+			return "Setup: no prompt with bare hands."
+		world._tree().root.push_input(world._press(KEY_2))
+		var calls: Array[String] = []
+		var card: String = GameState.soil_probe_card()
+		if farm._toolbar.tools.picked() != FarmTools.Tool.PROBE or farm.verb_target().has("gnat"):
+			return "The probe lost the press: %s." % farm.verb_target()
+		farm._hover_hint.text = ""
+		world._tree().root.push_input(world._press(KEY_E))
+		if card == "" or farm._hover_hint.text == "":
+			calls.append("probe did not read")
+		await world._frames()
+		_click(world, farm, view.flies[0].position)
+		await world._frames()
+		if not seen.is_empty() or not calls.is_empty() or farm._toolbar.tools.picked() != FarmTools.Tool.PROBE:
+			return "The gnat took the probe's press: %s %s." % [seen, calls]
+		return "")
+
+
+func test_a_ride_keeps_rolling_and_the_tip_waits() -> String:
+	return await _run(func(world: World, farm: Node, view: Node) -> String:
+		var tip: String = str(HazardHints.WORDS[&"glow_gnats"])
+		for kind: String in [FirstWheels.BOARD, FirstWheels.SCOOTER]:
+			DirAccess.remove_absolute(SEEN_PATH)
+			HazardHints.reset()
+			view._sight_done = false
+			var seen: Array[String] = _listen(view)
+			await world._stand(view.spots[0] + Vector2(20.0, 0.0))
+			GameState._give_ride(ME, kind)
+			CoopWalkers._set_ride(ME, kind)
+			await world._stand(view.spots[0] + Vector2(0.5, 0.0))
+			if not CoopWalkers.rolling.has(ME):
+				return "Setup: not rolling on the %s." % kind
+			if not seen.is_empty() or HazardHints.is_seen(&"glow_gnats", ME) or farm.verb_target().has("gnat"):
+				return "The %s got the tip or the prompt." % kind
+			_click(world, farm, view.flies[0].position)
+			await world._frames()
+			if not seen.is_empty() or not CoopWalkers.rolling.has(ME):
+				return "A click on the gnat stopped the %s." % kind
+			CoopWalkers.step_off(ME)
+			await world._frames()
+			if seen != [tip]:
+				return "The tip did not come after the %s: %s." % [kind, seen]
+		return "")
+
+
+func test_tip_waits_for_a_swap_and_a_hidden_phone() -> String:
+	return await _run(func(world: World, farm: Node, view: Node) -> String:
+		var seen: Array[String] = _listen(view)
+		var held: bool = SceneSwitcher._airlock_pending
+		SceneSwitcher._airlock_pending = true
+		await world._stand(view.spots[0] + Vector2(2.0, 0.0))
+		var early: bool = HazardHints.is_seen(&"glow_gnats", ME) or not seen.is_empty()
+		farm._hud.hide()
+		SceneSwitcher._airlock_pending = held
+		await world._frames()
+		var hidden: bool = HazardHints.is_seen(&"glow_gnats", ME) or not seen.is_empty()
+		farm._hud.show()
+		await world._frames()
+		if early or hidden:
+			return "Spent out of sight: swap %s, hidden %s." % [early, hidden]
+		return "" if seen.size() == 1 and seen[0] in world._log(farm) else "No tip afterwards: %s." % [seen])
+
+
+func test_tip_shows_with_the_phone_away_busy_or_its_log_card_off() -> String:
+	var held: String = GameSettings.path
+	GameSettings.path = "user://test_first_gnat_hint_settings.cfg"
+	var problem: String = ""
+	for away: bool in [true, false]:
+		DirAccess.remove_absolute(GameSettings.path)
+		GameSettings.reset()
+		GameSettings._config().set_value("phone", "put_away", away)
+		GameSettings._config().set_value("phone", "log", false)
+		if problem == "":
+			problem = await _run(func(world: World, farm: Node, view: Node) -> String:
+				var hud: FieldPhoneHUD = farm._hud
+				if hud.put_away != away:
+					return "Setup: wrong phone state."
+				for i: int in 3:
+					hud.push_log("Refused: test alert %d." % i, true)
+				await world._stand(view.spots[0] + Vector2(2.0, 0.0))
+				if not HazardHints.is_seen(&"glow_gnats", ME):
+					return "No tip with phone away %s." % away
+				if away:
+					return "" if hud.strip.body.is_visible_in_tree() and "jar" in hud.strip.body.text else "The watch shows '%s'." % hud.strip.body.text
+				return "" if hud._log_scroll.is_visible_in_tree() and "GLOW GNATS" in hud._log_lines[-1] else "The log card stayed hidden.")
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = held
+	GameSettings.reset()
+	return problem
+
+
+func test_look_and_the_stall_beat_a_nearer_gnat() -> String:
+	return await _run(func(world: World, farm: Node, view: Node) -> String:
+		HazardHints.tell(&"glow_gnats", ME)
+		var seen: Array[String] = _listen(view)
+		var at: Vector2 = FarmBoulders.position_of(&"RockA") + Vector2(3.0, 0.0)
+		view.spots[0] = at
+		await world._stand(at)
+		if view.no_jar_target().is_empty() or not farm.verb_target().has("scenery"):
+			return "The gnat hid Look: %s." % farm.verb_target()
+		for i: int in 2:
+			world._tree().root.push_input(world._press(KEY_E))
+			await world._frames()
+		if not seen.is_empty() or not farm._scenery.quiet(at):
+			return "E did not look: %s." % [seen]
+		for spot: Vector3 in [BramBay.pose().origin, BramBay.pose() * BramBay.BOARD]:
+			view.spots[0] = Vector2(spot.x, spot.z) + Vector2(1.0, 0.0)
+			await world._stand(view.spots[0])
+			if view.no_jar_target().is_empty() or not farm.verb_target().has("sheet"):
+				return "The gnat hid the stall or board: %s." % farm.verb_target()
+		return "")
+
+
+func test_clicks_only_speak_on_an_open_fly() -> String:
+	return await _run(func(world: World, farm: Node, view: Node) -> String:
+		HazardHints.tell(&"glow_gnats", ME)
+		var seen: Array[String] = _listen(view)
+		await world._stand(view.spots[0] + Vector2(0.5, 0.0))
+		var fly: Vector3 = view.flies[0].position
+		_click(world, farm, fly + Vector3(3.0, 0.0, 0.0))
+		if not seen.is_empty():
+			return "A click beside the gnat spoke."
+		var thing := Clickable.new()
+		Clickable.hovered = thing
+		_click(world, farm, fly)
+		Clickable.hovered = null
+		thing.free()
+		if not seen.is_empty():
+			return "The gnat took a click from the thing under the pointer."
+		var wall := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = SphereShape3D.new()
+		wall.add_child(shape)
+		view.add_child(wall)
+		wall.global_position = fly.lerp(farm._world_camera.global_position, 0.3)
+		await world._tree().physics_frame
+		await world._tree().physics_frame
+		_click(world, farm, view.flies[0].position)
+		var through: bool = not seen.is_empty()
+		wall.free()
+		await world._tree().physics_frame
+		await world._tree().physics_frame
+		if through:
+			return "Clicked through a wall."
+		_click(world, farm, view.flies[0].position)
+		if seen != [view.NO_JAR_LINE] or not GameState.gnat_jars.is_empty():
+			return "A click on the gnat should say the line once: %s." % [seen]
+		view._no_jar_slot = 99
+		return "Took a stale gnat." if view.clicked(farm._world_camera, Vector2.ZERO, view.NO_JAR) else "")
