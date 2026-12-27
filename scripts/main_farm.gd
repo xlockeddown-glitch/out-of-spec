@@ -2384,7 +2384,7 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
 
 func here_actions(verb: Dictionary = verb_target()) -> Array[Dictionary]:
 	var who: String = GameState.local_player_id
-	var tank: Dictionary = GameState.fuel_gauge_target(who)
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	var can: Dictionary = {}
 	if _fuel_allowed(tank):
 		can = RoverFuel.can_verb(GameState.fuel_can_at(who, tank.get("rover_id", "")))

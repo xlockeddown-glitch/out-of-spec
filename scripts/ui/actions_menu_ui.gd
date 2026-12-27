@@ -358,7 +358,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	chord_token += 1
-	_wait_for_rest = _stick.length() > 0.2 or Pads.left_stick().length() > 0.2
+	# A stick held still sends no event, so ask for it: one axis moving must not hide the other.
+	var held: Vector2 = Pads.left_stick()
+	if held.length() > _stick.length():
+		_stick = held
+	_wait_for_rest = _stick.length() > 0.2
 	_here.clear()
 	_near_buttons.clear()
 	# No opening event (a test, another panel's pick): the device in use now,
@@ -461,8 +465,6 @@ func _add_key_cap(button: Button) -> void:
 	cap.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	cap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	cap.grow_vertical = Control.GROW_DIRECTION_BOTH
-	cap.offset_left = -8
-	cap.offset_right = -8
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(cap.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(cap)
@@ -475,6 +477,9 @@ func _name_cap(button: Button) -> void:
 	cap.visible = words != ""
 	var wide: float = cap.get_combined_minimum_size().x if words != "" else 0.0
 	cap.reset_size()
+	# reset_size keeps the left edge, so new words would push the cap out of the row. Pin the right one.
+	cap.offset_left = -8
+	cap.offset_right = -8
 	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
 		var face: StyleBox = button.get_theme_stylebox(state).duplicate() as StyleBox
 		face.content_margin_right = 14.0 + (wide + 6.0 if words != "" else 0.0)

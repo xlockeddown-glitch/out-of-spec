@@ -4,6 +4,7 @@ extends RefCounted
 const TRACTOR: String = GameState.ROVER
 const HOST: String = GameState.HOST_PLAYER_ID
 const Errand: GDScript = preload("res://tests/test_earn_tractor.gd")
+const HINTS_PATH: String = "user://test_here_first_hints.cfg"
 
 
 func test_folded_choices_keep_the_plan_and_exclude_the_pump() -> String:
@@ -47,9 +48,9 @@ func _tap(button: JoyButton) -> void:
 	_pad(button, false)
 
 
-func _stick(value: float) -> void:
+func _stick(value: float, axis: JoyAxis = JOY_AXIS_LEFT_Y) -> void:
 	var motion := InputEventJoypadMotion.new()
-	motion.axis = JOY_AXIS_LEFT_Y
+	motion.axis = axis
 	motion.axis_value = value
 	Input.parse_input_event(motion)
 	Input.flush_buffered_events()
@@ -73,7 +74,21 @@ func _answered(action: StringName, _args: Array, _answer: Variant) -> void:
 		_sent.append(action)
 
 
+## The hints go to a file of the test's own, never the player's, and start unseen.
+func _own_hints() -> String:
+	var held: String = HazardHints.path
+	_forget_hints(HINTS_PATH)
+	return held
+
+
+func _forget_hints(path: String) -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(HINTS_PATH))
+	HazardHints.path = path
+	HazardHints.reset()
+
+
 func _play(body: Callable) -> String:
+	var hints: String = _own_hints()
 	var saved: Dictionary = SaveGame.snapshot()
 	var before: Array = [Controls.last_device, Controls.pad_present_override, RoverController.input_blocked, GameClock.paused, GameState.local_player_id]
 	GameState.local_player_id = HOST
@@ -102,6 +117,7 @@ func _play(body: Callable) -> String:
 	FarmCommands.answered.disconnect(_answered)
 	GameState.local_player_id = before[4]
 	_farm.free()
+	_forget_hints(hints)
 	CoopWalkers.forget()
 	Controls.last_device = before[0]
 	Controls.pad_present_override = before[1]
@@ -320,6 +336,13 @@ func test_check_post_and_tunnel_menu() -> String:
 		return "" if _farm._hud._log_lines.has(ClaimCase.line("roz_post")) else "A missed the post.")
 	if why != "":
 		return why
+	var hints: String = _own_hints()
+	why = await _dip_in_the_tunnel()
+	_forget_hints(hints)
+	return why
+
+
+func _dip_in_the_tunnel() -> String:
 	var caves := preload("res://tests/test_tunnel_walk_scene.gd").new()
 	var scene: Node = await caves._open()
 	# Aboard, D-pad up switches the lights. Use the existing get-out row.
@@ -339,3 +362,48 @@ func test_check_post_and_tunnel_menu() -> String:
 		return caves._finish("No dip on foot in the tunnel. %s, %s" % [caves._out(), first.text if first else "no focus"])
 	_tap(JOY_BUTTON_A)
 	return caves._finish("" if scene._fuel.dipped == GameState.TUNNEL_ROVER else "Wrong tunnel tank.")
+
+
+func test_a_stick_held_before_opening_waits_for_rest() -> String:
+	var pads: Callable = Pads.list
+	Pads.list = func() -> Array[int]: return [0] as Array[int]
+	var why: String = await _play(func() -> String:
+		_stick(0.9)
+		# A load forgets the stick, and a stick that is held still sends nothing more.
+		_menu._loaded()
+		await _open()
+		_stick(0.02, JOY_AXIS_LEFT_X)
+		if not _menu._wait_for_rest:
+			return "A tiny move on the other axis ended the wait for a held stick."
+		_stick(0.0)
+		return "" if not _menu._wait_for_rest else "Letting go must end the wait.")
+	_stick(0.0)
+	_stick(0.0, JOY_AXIS_LEFT_X)
+	Pads.list = pads
+	return why
+
+
+## Each scene's tank rules go with it, and stop listening for a loaded farm.
+func test_freed_scenes_let_go_of_their_tank_rules() -> String:
+	var listening: int = GameState.farm_loaded.get_connections().size()
+	var held: Array[WeakRef] = []
+	var why: String = await _play(func() -> String:
+		held.append(weakref(_farm._fuel))
+		var before: int = _farm._fuel.generation
+		GameState.farm_loaded.emit()
+		return "" if _farm._fuel.generation == before + 1 else "A loaded farm must reset the farm's tank rules once.")
+	if why != "":
+		return why
+	var caves := preload("res://tests/test_tunnel_walk_scene.gd").new()
+	var scene: Node = await caves._open()
+	held.append(weakref(scene._fuel))
+	var before: int = scene._fuel.generation
+	GameState.farm_loaded.emit()
+	why = caves._finish("" if scene._fuel.generation == before + 1 else "A loaded farm must reset the tunnel's tank rules once.")
+	if why != "":
+		return why
+	for i: int in 2:
+		if held[i].get_ref() != null:
+			return "The %s's tank rules outlived it." % ["farm", "tunnel"][i]
+	var left: int = GameState.farm_loaded.get_connections().size()
+	return "" if left == listening else "farm_loaded has %d listeners, had %d." % [left, listening]

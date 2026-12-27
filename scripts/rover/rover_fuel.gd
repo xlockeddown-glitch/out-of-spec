@@ -192,7 +192,7 @@ func problem(row: Dictionary, fresh: bool = false) -> String:
 				return why
 			if FarmCommands.guest and (_day != GameClock.get_day_index() or _liters != GameState.rover_fuel_liters(rid)):
 				return GameState.DIP_FIRST
-			return GameState._calibration_refusal(GameState.FUEL_GAUGE_ID, who, false, true).get("reason", "")
+			return GameState._calibration_refusal(GameState.FUEL_GAUGE_ID, GameState.local_player_id, false, true).get("reason", "")
 		&"wheel_service":
 			if fresh:
 				return ""
@@ -211,7 +211,7 @@ func problem(row: Dictionary, fresh: bool = false) -> String:
 				var why: String = GameState.pour_problem(rid, who)
 				if why != "":
 					return why
-			elif not GameState.fuel_actor_near(who, rid):
+			elif not GameState.fuel_actor_near(GameState.local_player_id, rid):
 				return "Stand on foot beside the rover to stow its can." if row.plan.action == &"stow_fuel_can" else "Stand on foot beside the rover to take its can."
 			if GameState.fuel_can_at(who, rid, not pour).get("action") != row.plan.action:
 				return "No fuel can in reach."
