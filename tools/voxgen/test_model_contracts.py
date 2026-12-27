@@ -19,6 +19,7 @@ import build_models as bm
 import build_new_sheets
 import build_rig
 import build_river_pump
+import cute803_silk_skein
 import cute_dome_bench
 import cute_riverworks
 import cute_marmalade as shop
@@ -360,7 +361,7 @@ def test_riverworks_rebuild_matches_shipped_files(tmp_path: Path) -> None:
         assert _same_model((tmp_path / file).read_bytes(), (CUTE_DIR / file).read_bytes()), file
 
 
-@pytest.mark.parametrize("build", cute_dome_bench.MODELS)
+@pytest.mark.parametrize("build", cute_dome_bench.MODELS + cute803_silk_skein.MODELS)
 def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
     model = build()
     path = tmp_path / (model.name + ".glb")
@@ -419,7 +420,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 211
+    assert len(keys) == 212
     assert {"skateboard", "kick_scooter"} <= set(keys)
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
@@ -720,6 +721,12 @@ def test_check_classic_works_for_cute_generators():
 
     check_classic(cute425_coffee_cup.coffee_cup())
     check_classic(cute395_river_pump_wheel.river_pump_wheel())
+
+
+def test_skein_rejects_unknown_names() -> None:
+    with pytest.raises(SystemExit) as stop:
+        cute803_silk_skein.main(["missing"])
+    assert stop.value.code != 0
 
 
 def test_marmalade_rejects_unknown_names() -> None:

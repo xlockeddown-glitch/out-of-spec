@@ -57,9 +57,9 @@ const HELD_BESIDE: Array[String] = [
 	"river_pebbles", "river_pipe", "river_pipe_dive", "river_pipe_tee", "river_plant_drum",
 	"river_plant_filter", "river_plant_panel", "river_plant_tank", "river_reeds", "river_sedge", "river_spout",
 	"river_weigh_tank", "sighting_mark", "well_pipe",
-	# Dome calibration bench and instruments.
+	# Dome calibration bench, instruments and silk.
 	"chilled_mirror_hygrometer", "dry_well_calibrator", "fm3_field_meter_case", "lab_calibration_bench",
-	"mug_ring", "ref_meter_ls85",
+	"mug_ring", "ref_meter_ls85", "tarantula_silk_skein",
 ]
 ## The remaining originals, grouped by where to look for them.
 const HELD_ALONE: Array[String] = [
@@ -73,7 +73,7 @@ const HELD_ALONE: Array[String] = [
 	"env_chamber_cart", "md2p_humidity_generator",
 	# Dome terrariums, mister tray and silk bench.
 	"sentinel_crib", "silk_winding_spool", "substrate_frontier_moss", "substrate_frontier_moss_crib",
-	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein",
+	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia",
 	"terrarium_mister_kit",
 	# Tunnel walls and vaults, return pads, flooded aquifer walkway and ice cave pools.
 	"sub_crystal_seam_wall", "sub_pillar_vault", "way_up_beacon_post", "zone_aquifer_walkway",

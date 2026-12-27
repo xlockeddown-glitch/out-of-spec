@@ -66,6 +66,28 @@ func _still(spider: PlushSpider) -> bool:
 	return true
 
 
+## Follow the bottom vertex of each sock through the actual shin pose.
+func _planted(spider: PlushSpider) -> int:
+	var data: Array = spider.build().mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = data[Mesh.ARRAY_BONES]
+	var low := PackedFloat32Array()
+	low.resize(PlushLooks.BONES)
+	low.fill(INF)
+	for i: int in points.size():
+		var bone: int = bones[i * 4]
+		if bone >= PlushLooks.LEG and bone % 2 == 1:
+			var point: Vector3 = spider.transform * (spider.bones().get_bone_pose(bone) * points[i])
+			low[bone] = minf(low[bone], point.y)
+	var count: int = 0
+	for height: float in low:
+		if height < -0.01:
+			return -1
+		if height <= 0.01:
+			count += 1
+	return count
+
+
 func test_legs_step_only_on_the_move() -> String:
 	var stage := Node3D.new()
 	_root().add_child(stage)
@@ -81,11 +103,15 @@ func test_legs_step_only_on_the_move() -> String:
 			why = "%s has no plush legs." % id
 			break
 		follower.follow(target, null, 0.05)
+		if spider.pace != 0.0 or _planted(spider) != 8:
+			why = "%s walked during placement or has a foot off the ground." % id
 		var rest: Array[Transform3D] = _poses(spider)
 		target.position.z -= 1.0
 		for tick: int in 6:
 			follower.follow(target, null, 0.05)
 			spider._process(0.05)
+			if tick == 3 and _planted(spider) != 4:
+				why = "%s should lift four feet and plant four." % id
 		if spider.pace <= 0.0 or spider.pace > 1.0 or not is_zero_approx(spider.position.y):
 			why = "%s isn't walking on the ground." % id
 		for leg: int in PlushLooks.LEGS:
@@ -95,7 +121,7 @@ func test_legs_step_only_on_the_move() -> String:
 		for tick: int in 60:
 			follower.follow(target, null, 0.05)
 			spider._process(0.05)
-		if spider.pace != 0.0 or spider._walk != 0.0:
+		if spider.pace != 0.0 or spider._walk != 0.0 or _planted(spider) != 8:
 			why = "%s keeps walking." % id
 		follower.free()
 	stage.free()
@@ -234,3 +260,118 @@ func test_reduced_effects_quiet_every_coat() -> String:
 	camera.free()
 	GameSettings.set_reduced_effects(reduced)
 	return why
+
+
+func _same_bounds(actual: AABB, old: AABB) -> bool:
+	return actual.position.distance_to(old.position) <= 0.01 and actual.end.distance_to(old.end) <= 0.01
+
+
+func _triangles(root: Node3D) -> int:
+	var total: int = 0
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		total += part.mesh.get_faces().size() / 3
+	return total
+
+
+func test_every_spool_loads_the_drawn_skein() -> String:
+	var care: RefCounted = preload("res://tests/test_spider_care.gd").new()
+	return await care._with_dome(func(dome: Node) -> String:
+		var pickups: Array[Node] = dome.find_children("SpoolPickup", "Area3D", true, false)
+		if pickups.size() != 6 + GuestTanks.GUESTS.size():
+			return "Found %d silk pickups." % pickups.size()
+		var shared: Mesh = null
+		for pickup: Node3D in pickups:
+			var slots: Array[Node] = pickup.find_children("*", "ModelSlot", true, false)
+			if slots.size() != 1:
+				return "Missing skein in %s." % pickup.get_parent().name
+			var slot: ModelSlot = slots[0]
+			var model: Node3D = slot._model
+			if model == null or model.scene_file_path != "res://assets/voxels_cute/tarantula_silk_skein.glb":
+				return "Old silk in %s." % pickup.get_parent().name
+			var guest: bool = pickup.get_parent().get_parent() is GuestTanks
+			var unit: float = 0.04 if guest else 0.05
+			var old := AABB(Vector3(-3 * unit, -0.1 if guest else -0.15, -3 * unit), Vector3(6, 4, 6) * unit)
+			if not _same_bounds(PetsAtHome._box_of(pickup, model), old):
+				return "Silk moved in %s." % pickup.get_parent().name
+			var prop := model.get_node_or_null("tarantula_silk_skein/prop") as MeshInstance3D
+			if prop == null or _triangles(model) > 3000:
+				return "Missing or oversized silk in %s." % pickup.get_parent().name
+			if shared != null and prop.mesh != shared:
+				return "Silk mesh not shared in %s." % pickup.get_parent().name
+			shared = prop.mesh
+		return "")
+
+
+func test_beetles_and_bowls_fit_and_share_meshes() -> String:
+	var care: RefCounted = preload("res://tests/test_spider_care.gd").new()
+	return await care._with_dome(func(dome: Node) -> String:
+		var dishes: Array[Node] = care._dishes(dome)
+		if dishes.size() != 14:
+			return "Missing dishes."
+		var shared: Array[Mesh] = []
+		for dish: SpiderDish in dishes:
+			var bowl: Node3D = dish.get_node("WaterDish")
+			var water: MeshInstance3D = bowl.get_node("Water")
+			var roach: Node3D = dish.get_node("Roach")
+			var glass: ModelSlot = dish._glass
+			var unit: float = glass.model_scale * minf(glass.scale.x, glass.scale.z)
+			var old := AABB(Vector3(-1.4, 0, -1.4) * unit, Vector3(2.8, 0.75, 2.8) * unit)
+			dish._show_level(1.0)
+			if not _same_bounds(PetsAtHome._box_of(bowl, bowl), old):
+				return "The bowl changed size in %s." % dish.tank
+			if not water.visible or water.position.y < 0.55 * unit or water.scale.x < unit:
+				return "A full bowl looks dry."
+			var full: Vector3 = water.position
+			dish._show_level(0.5)
+			if not water.visible or water.position.y >= full.y:
+				return "The water did not fall."
+			dish._show_level(0.0)
+			if water.visible:
+				return "An empty bowl still has water."
+			var before := AABB(Vector3(-0.42, 0.055, -0.79), Vector3(0.84, 0.255, 1.26))
+			var size := Transform3D(Basis.from_scale(Vector3.ONE * dish._span * 0.3), roach.position)
+			if not _same_bounds(roach.transform * PetsAtHome._box_of(roach, roach), size * before):
+				return "The roach changed size in %s." % dish.tank
+			if _triangles(roach) > 1000 or _triangles(bowl) > 1000:
+				return "Too many triangles in %s." % dish.tank
+			var meshes: Array[Mesh] = []
+			for part: MeshInstance3D in roach.get_children() + bowl.get_children():
+				meshes.append(part.mesh)
+			if shared.is_empty():
+				for mesh: Mesh in meshes:
+					if not _closed(mesh):
+						return "Open or reversed faces on the beetle, bowl or water."
+			if not shared.is_empty() and meshes != shared:
+				return "The roach, bowl and water must share their meshes across tanks."
+			shared = meshes
+		var feeders: Array[Node] = dome.get_node("FeederBox/Box").find_children("Beetle", "MeshInstance3D", true, false)
+		if feeders.size() != 4:
+			return "Expected four beetles in the feeder."
+		for beetle: MeshInstance3D in feeders:
+			if beetle.mesh != shared[0]:
+				return "A feeder beetle is not sharing the tank mesh."
+		return "")
+
+
+## A closed piece has a matching edge the other way, even where a colour changes.
+func _closed(mesh: Mesh) -> bool:
+	var data: Array = mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+	var faces: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+	var edges: Dictionary[Array, bool] = {}
+	var volume: float = 0.0
+	for i: int in range(0, faces.size(), 3):
+		var a: Vector3 = points[faces[i]]
+		var b: Vector3 = points[faces[i + 1]]
+		var c: Vector3 = points[faces[i + 2]]
+		var cross: Vector3 = (c - a).cross(b - a)
+		if cross.dot(normals[faces[i]] + normals[faces[i + 1]] + normals[faces[i + 2]]) <= 0.0:
+			return false
+		volume += a.dot(cross)
+		for j: int in 3:
+			var start := Vector3i((points[faces[i + j]] * 100000.0).round())
+			var end := Vector3i((points[faces[i + (j + 1) % 3]] * 100000.0).round())
+			if not edges.erase([end, start]):
+				edges[[start, end]] = true
+	return volume > 0.0 and edges.is_empty()

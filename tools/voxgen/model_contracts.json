@@ -2945,6 +2945,7 @@
       2.0
     ]
   },
+  "tarantula_silk_skein": {"root": "tarantula_silk_skein", "parts": ["prop"], "min": [-3.0, 0.0, -3.0], "max": [3.0, 4.0, 3.0], "sha256": "c64ac4b32ea3c9f4e20edffc1520a28cd7ed01f8408c4f9d12f5c8771e1a25c6", "glowing_materials": [], "unit": 0.1, "triangle_budget": 3000},
   "terrace_mid_deck": {
     "root": "terrace_mid_deck",
     "parts": [
