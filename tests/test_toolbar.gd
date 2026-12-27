@@ -172,21 +172,25 @@ func test_new_tools_only_move_with_effects() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(bar)
 	var blocks: Dictionary[Vector2i, bool] = GameState.found_blocks
 	var reduced: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
 	GameState.found_blocks = {}
 	bar.sync(true)
 	GameState.found_blocks[LowExpansionBlocks.cells(Shuttle.PHOBOS)[0]] = true
 	bar.sync(true)
 	bar.present(Rect2(0, 0, 960, 720), "", {})
-	GameSettings.set_reduced_effects(false)
-	var start: Rect2 = bar.slot_rect(3)
+	var target: Rect2 = bar.slot_rect(3)
+	var start: float = bar._offset(Tool.CHECK)
+	bar._process(0.06)
+	var moving: bool = bar._angle(Tool.CHECK) != 0 and bar.slot_rect(3) == target
 	GameSettings.set_reduced_effects(true)
-	var still: Rect2 = bar.slot_rect(3)
+	var still: float = bar._offset(Tool.CHECK)
 	bar._process(0.25)
-	var settled: Rect2 = bar.slot_rect(3)
+	var settled: float = bar._offset(Tool.CHECK)
+	moving = moving and bar.slot_rect(3) == target and bar._angle(Tool.CHECK) == 0
 	GameSettings.set_reduced_effects(reduced)
 	GameState.found_blocks = blocks
 	bar.free()
-	return "" if start != still and still == settled else "A newly found block must slide once, unless motion is off."
+	return "" if moving and start > 0 and still == 0 and still == settled else "A newly found block must slide once, unless motion is off."
 
 
 func _key(code: Key) -> InputEventKey:
