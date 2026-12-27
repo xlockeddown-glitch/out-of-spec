@@ -20818,11 +20818,21 @@ func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 		return "Walk over to pick it up."
 	if day != layout_day:
 		return "The ground has changed."
-	var taken: Array[String] = forage_taken_today()
-	if find_id in taken:
-		return "Someone already picked it up."
 	var layout: Dictionary = Forage.current(world_seed)
 	var find: Dictionary = ZoneDepth.find_in(layout, find_id)
+	var why: String = forage_site_problem(find_id, find, layout, forage_taken_today())
+	if why != "":
+		return why
+	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
+		return "Walk a little closer."
+	prune_forage()
+	return forage_room_problem(find, who)
+
+
+## Shared with the phone. Looking at a site never moves a walker or prunes a reservation.
+func forage_site_problem(find_id: String, find: Dictionary, layout: Dictionary, taken: Array[String]) -> String:
+	if find_id in taken:
+		return "Someone already picked it up."
 	if find.is_empty() or not Forage.available(find.kind, shopping_lists):
 		return "There is nothing there."
 	var spec: Dictionary = Forage.KINDS[find.kind]
@@ -20834,13 +20844,15 @@ func _forage_problem(find_id: String, layout_day: int, who: String) -> String:
 		return "It is covered up."
 	if find_id in Forage.TRAIL and find_id != Forage.next_track(self, layout.finds, taken):
 		return "Follow the paw prints first."
-	if ClaimCase.foot_of(self, who).distance_to(find.at) > Forage.REACH_M:
-		return "Walk a little closer."
-	prune_forage()
+	return ""
+
+
+func forage_room_problem(find: Dictionary, who: String) -> String:
+	var spec: Dictionary = Forage.KINDS[find.kind]
 	if _foraging.has(who):
 		return "Finish your find first."
 	for other: Dictionary in _foraging.values():
-		if other.id == find_id:
+		if other.id == find.id:
 			return "Your friend is on it."
 	return TradeRules.room_problem(self, Forage.good(find.kind), spec.count)
 

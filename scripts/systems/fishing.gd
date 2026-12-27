@@ -542,10 +542,13 @@ static func bonuses(pole: Dictionary) -> Vector3i:
 
 
 static func cast_reason(spot_id: String) -> String:
-	var who: String = GameState.local_player_id
-	if not GameState.fishing_poles.has(who):
+	return cast_problem(GameState, GameState.local_player_id, spot_id)
+
+
+static func cast_problem(farm: Node, who: String, spot_id: String) -> String:
+	if not farm.fishing_poles.has(who):
 		return NEED_POLE
-	return gate_reason(spot_id, GameState.skill_level(SKILL, who))
+	return gate_reason(spot_id, farm.skill_level(SKILL, who))
 
 
 ## Whether a point on the farm is close enough to the West River to fish it.
