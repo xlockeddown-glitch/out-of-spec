@@ -185,9 +185,11 @@ func _reveal(center: Vector2) -> void:
 	var t := _end if bar and bar.band == 3 and not GameSettings.reduced_effects() else 2.3
 	var angle := TAU * smoothstep(0, 1.4, t) + sin(t * 22) * 0.09 * sin(PI * smoothstep(1.4, 2.3, t))
 	var art: String = ShapeBar.ART[OldShapes.NOTES.keys().find(_item)]
+	# Small enough to turn inside the tray, then it grows to fill it.
+	var grown := smoothstep(1.1, 1.6, t)
 	for i: int in 48:
 		if art[i] == "#":
-			var p := center + Vector2.DOWN * 35 * (1 - smoothstep(0, 0.55, t)) + (Vector2(i % 12, i / 12) - Vector2(5.5, 1.5)).rotated(angle) * 13
-			_track.draw_circle(p, 8, ScopeTheme.ENAMEL)
+			var p := center + Vector2.DOWN * 35 * (1 - smoothstep(0, 0.55, t)) + (Vector2(i % 12, i / 12) - Vector2(5.5, 1.5)).rotated(angle) * lerpf(13, 25, grown)
+			_track.draw_circle(p, lerpf(8, 15, grown), ScopeTheme.ENAMEL)
 			if t < 1.2:
 				_track.draw_circle(p + Vector2(sin(i * 3), t) * 25 * t, 5 - t * 4, ScopeTheme.GOLD)
