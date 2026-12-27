@@ -1,4 +1,6 @@
 class_name Structures
+
+const Lots := preload("res://scripts/world/empty_lots.gd")
 ## Farm structures the Building skill places: fences, paths, sheds and the
 ## later families. Rules and data only. GameState keeps the stock and the
 ## records (origin cell of Terrain -> {kind, rot, day_built, wear, upgraded,
@@ -348,6 +350,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return scatter
 	if StonePieces.cell_range_m(cell, _typed(dug)) > STEEP_M:
 		return "Too steep to build."
+	if Lots.cells().has(cell):
+		return Lots.KEEP
 	if int(dug.get(cell, 0)) > 0:
 		return "Fill it in first."
 	if pieces.has(cell):
@@ -398,19 +402,21 @@ static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
 	var rect := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2(Terrain.CELL_M, Terrain.CELL_M))
 	if rect.intersects(BuyingMeter.FOOTPRINT):  # slice 407
 		return true
-	for solid: Rect2 in _yard_solids(world_seed):
+	for solid: Rect2 in _yard_solids(world_seed, false):
 		if rect.intersects(solid):
 			return true
 	return false
 
 
 ## The built things, landmarks, signs and lamps, as ground rects.
-static func _yard_solids(world_seed: int) -> Array[Rect2]:
+static func _yard_solids(world_seed: int, include_lots: bool = true) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for box: Vector4 in BiomeData.spots(world_seed):
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	out.append_array(FarmYard.landmark_footprints().values())
+	if include_lots:
+		out.append_array(Lots.footprints().values())
 	out.append(_box_rect(SurveyNails.POST, Vector2(0.31, 0.31)))
 	out.append(_box_rect(SurveyNails.BOARD, Vector2(1.8, 0.34)))
 	out.append(RiverPumpSite.STATION)  # slice 389

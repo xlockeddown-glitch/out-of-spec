@@ -1,0 +1,406 @@
+extends Node3D
+## Ground is reserved even on day zero. Never settle an old save by clearing it.
+
+const ROWS := {
+	"west_lot": {"center": Vector2(-44, -10), "mail": Vector2(2, 3.6),
+		"place": "west_parcel", "errand": Vector2(11.4, -8.3), "check": 18, "offset": 0, "error": 3,
+		"people": {
+			"juna": {"cast": "cust_clerk_b", "name": "Juna Tack", "house": "teal_tall", "porch": "clocks",
+				"lines": ["Thank you. I've been home for five minutes. I got here three minutes ago.",
+					"I fixed the slow clock. Now it waits for the others.",
+					"Oswin sent a loaf from his new place. It arrived right on the crumb."],
+				"letter": "Juna Tack here. I mend clocks. I'm early even by my own.",
+				"ask": "Bram saved me a tiny spring. Pick it up by his bay.", "take": "Take the spring"},
+			"oswin": {"cast": "cust_hauler_a", "name": "Oswin Fell", "house": "magenta_dome", "porch": "oven",
+				"lines": ["Thanks for the kitchen. The first slice is yours. Both ends, if you like.",
+					"The kiln asked what kind of sensor this was. I put down rye.",
+					"Juna's postcard beat the mail. She's settled in already."],
+				"letter": "Oswin Fell here. I bake bread in a sensor kiln. It knows when it's done.",
+				"ask": "Fetch my loaf pan by Bram's bay. He straightened the corners.", "take": "Take the loaf pan"},
+		}},
+	"south_lot": {"center": Vector2(-10, 36), "mail": Vector2(3.6, 1),
+		"place": "south_parcel", "errand": Vector2(-6, 13), "check": 24, "offset": 1, "error": -2,
+		"people": {
+			"ida": {"cast": "cust_clerk_a", "name": "Ida Moss", "house": "plum_twin", "porch": "signs",
+				"lines": ["Thank you. I painted HOME on the door. On the inside, for me.",
+					"I touched up the wet paint sign. Now it's right again.",
+					"Barnaby found a place on a hill. He sent a blank card and called it fog."],
+				"letter": "Ida Moss here. I paint signs. Your mailbox could use a comma.",
+				"ask": "My brush is by the soil probe. I was fixing the word soil.", "take": "Take the brush"},
+			"barnaby": {"cast": "cust_elder_a", "name": "Barnaby Rook", "house": "mustard_tall", "porch": "wind",
+				"lines": ["Thanks for the porch. A fine breeze lives here too.",
+					"I gave that gust a B. It brought my hat back.",
+					"Ida sent a sign from her new house. It says THIS SIDE UP on both sides."],
+				"letter": "Barnaby Rook here. I grade the wind. Yours gets an A for manners.",
+				"ask": "Fetch the ribbon by the soil probe. It caught a promising gust.", "take": "Take the ribbon"},
+		}},
+}
+const KEEP := "Leave room for a neighbor's house."
+const WOOD := Color("#a86038")
+const HONEY := Color("#ffbf54")
+const CREAM := Color("#fff0ca")
+const TEAL := Color("#248b94")
+const RED := Color("#df5043")
+static var _cells: Dictionary[Vector2i, bool] = {}
+
+static func ground(id: String) -> Rect2:
+	return Rect2(ROWS[id].center, Vector2.ZERO).grow(4)
+
+static func mailbox(id: String) -> Vector2:
+	return ROWS[id].center + ROWS[id].mail
+
+static func footprints() -> Dictionary[String, Rect2]:
+	var boxes: Dictionary[String, Rect2] = {}
+	for id: String in ROWS:
+		boxes[id] = ground(id)
+	return boxes
+
+static func cells() -> Dictionary[Vector2i, bool]:
+	if _cells.is_empty():
+		for box: Rect2 in footprints().values():
+			for x: int in range(int(box.position.x), int(box.end.x), Terrain.CELL_M):
+				for z: int in range(int(box.position.y), int(box.end.y), Terrain.CELL_M):
+					_cells[Terrain.cell_at(Vector2(x, z))] = true
+	return _cells
+
+static func covers(at: Vector2, extra: float) -> bool:
+	for id: String in ROWS:
+		if ground(id).grow(extra).has_point(at):
+			return true
+	return false
+
+static func obstruction(farm: Node, id: String) -> String:
+	# Only nearby origins can reach the lot, even with a shed turned sideways.
+	var reach := 1
+	for kind: String in Structures.kinds() + Showpieces.ids():
+		var size := Structures.footprint_size(kind, 0)
+		reach = maxi(reach, maxi(size.x, size.y))
+	var box := ground(id)
+	var first := Terrain.cell_at(box.position) - Vector2i.ONE * (reach - 1)
+	var end := Terrain.cell_at(box.end)
+	var lot := Rect2i(Terrain.cell_at(box.position), end - Terrain.cell_at(box.position))
+	for x: int in range(first.x, end.x):
+		for z: int in range(first.y, end.y):
+			var cell := Vector2i(x, z)
+			var built: Dictionary = farm.structures.get(cell, {})
+			if not built.is_empty() and lot.intersects(Rect2i(cell, Structures.footprint_size(built.kind, built.get("rot", 0)))):
+				return "Something is built here. Pick it up and the house can go in."
+			if not lot.has_point(cell): continue
+			if farm.stone_pieces.has(cell): return "Take up the stone inside the string."
+			if farm.dug.get(cell, 0) > 0: return "Fill the holes inside the string so the house can go in."
+	return ""
+
+## Half the rover's body, kept clear around the house shapes.
+const ROVER_M: float = 1.2
+
+## Where a standing house, its porch and its owner take up room.
+static func house_shapes(id: String) -> Array[Rect2]:
+	var c: Vector2 = ROWS[id].center
+	return [Rect2(c + Vector2(-2.2, -2.3), Vector2(4.4, 3.2)),
+		Rect2(c + Vector2(-2.05, 1.05), Vector2(1.9, 1.9)),
+		Rect2(c + Vector2(1.6, 1.5), Vector2(0.8, 0.8))]
+
+static func parked(farm: Node, id: String, area: Rect2 = Rect2()) -> String:
+	var box := area if area.has_area() else ground(id).grow(1.5)
+	for key: String in farm.rover_transforms:
+		var pose: Vector3 = farm._rover_pose_now(key)
+		if key != farm.TUNNEL_ROVER and not farm.rover_is_away(key) and box.has_point(Vector2(pose.x, pose.z)):
+			return "Drive the rover clear of the string."
+	return ""
+
+func _ready() -> void:
+	name = "EmptyLots"
+	for id: String in ROWS:
+		var site := Node3D.new()
+		site.name = id
+		add_child(site)
+		var kit := RoundKit.new()
+		var corners: Array[Vector3] = []
+		for side: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var foot := ClaimPatch.ground(ROWS[id].center + side * 3.8)
+			kit.square_box(Vector3(0.2, 0.8, 0.2), WOOD, foot + Vector3.UP * 0.4)
+			kit.square_box(Vector3(0.2, 0.1, 0.2), HONEY, foot + Vector3.UP * 0.85)
+			corners.append(foot + Vector3.UP * 0.6)
+		for i: int in corners.size():
+			kit.rod(corners[i - 1], corners[i], 0.026, CREAM)
+		var at := ClaimPatch.ground(mailbox(id))
+		kit.square_box(Vector3(0.2, 1, 0.2), WOOD, at + Vector3.UP * 0.5)
+		kit.square_box(Vector3(0.8, 0.5, 0.6), WOOD, at + Vector3.UP * 1.15)
+		kit.square_box(Vector3(0.9, 0.1, 0.7), TEAL, at + Vector3.UP * 1.45)
+		for s: int in [-1, 1]:
+			var letter := at + Vector3(0.12 * s, 1.5 + s * 0.08, 0.22 + s * 0.1)
+			kit.box(Vector3(0.5, 0.4, 0.08), CREAM, letter, Vector3(0, 0, s * -15))
+			kit.square_box(Vector3.ONE * 0.1, RED, letter + Vector3.BACK * 0.05)
+		var art := MeshInstance3D.new()
+		art.mesh = kit.mesh()
+		site.add_child(art)
+
+	GameState.side_changed.connect(refresh)
+	GameState.farm_loaded.connect(refresh)
+	GameState.structures_changed.connect(refresh)
+	GameState.terrain_changed.connect(refresh)
+	GameState.stone_changed.connect(refresh)
+	GameClock.day_started.connect(refresh.unbind(1))
+	refresh()
+
+var own_walker: Callable
+var animals: WildAnimals
+var pending: Array[String] = []
+var retry: float = 0.0
+
+func refresh() -> void:
+	pending.clear()
+	for id: String in ROWS:
+		var row: Dictionary = GameState.side_state[id]
+		var site: Node3D = get_node(id)
+		var home: Node3D = site.get_node_or_null("Home")
+		if home and (row.stage != "home" or home.get_meta("owner_id") != row.pick):
+			home.free()
+			site.get_child(0).show()
+		var parcel: Node3D = site.get_node_or_null("Parcel")
+		if parcel: parcel.visible = row.stage == "level"
+		if row.stage == "level" and not parcel:
+			RoundKit.node(site, "Parcel", "neighbor_parcel", _parcel, ClaimPatch.ground(ROWS[id].errand))
+		# A finished house always comes back. Only the first move-in waits for a clear lot.
+		if (row.stage == "home" and not site.has_node("Home")) or (due(GameState, id, row) and obstruction(GameState, id) == ""):
+			pending.append(id)
+	set_physics_process(not pending.is_empty())
+
+static func _parcel(kit: RoundKit) -> void:
+	kit.square_box(Vector3(0.6, 0.5, 0.6), HONEY, Vector3.UP * 0.25)
+	kit.square_box(Vector3(0.1, 0.6, 0.7), RED, Vector3.UP * 0.3)
+	kit.square_box(Vector3(0.7, 0.6, 0.1), RED, Vector3.UP * 0.3)
+
+static func due(farm: Node, id: String, row: Dictionary) -> bool:
+	return row.stage == "waiting" and GameClock.get_day_index() > row.wait_until and not FarmCommands.guest \
+		and (SideCase.rules(id) as SideCase.LotQuest).open_now(farm)
+
+## Whether a player stands inside this box, here or on a friend's screen.
+func _walker_in(box: Rect2) -> bool:
+	for pose: Array in CoopWalkers.out.values():
+		if box.has_point(Vector2(pose[0], pose[2])): return true
+	var walker: Node3D = own_walker.call() if own_walker.is_valid() else null
+	return is_instance_valid(walker) and box.has_point(Vector2(walker.global_position.x, walker.global_position.z))
+
+## What keeps a finished house from standing now. Only this screen's walker and a rover count.
+func crowded(id: String) -> String:
+	var walker: Node3D = own_walker.call() if own_walker.is_valid() else null
+	for shape: Rect2 in house_shapes(id):
+		if is_instance_valid(walker) and shape.grow(Walker.FREE_M).has_point(Vector2(walker.global_position.x, walker.global_position.z)):
+			return "Step clear of the new house."
+		var rover := parked(GameState, id, shape.grow(ROVER_M))
+		if rover != "": return rover
+	return ""
+
+func _clear(id: String) -> bool:
+	var box := ground(id).grow(Walker.FREE_M)
+	if _walker_in(box): return false
+	if animals:
+		for group: Dictionary in animals._groups.values():
+			for pet: Dictionary in group.animals:
+				var at: Vector3 = pet.node.global_position
+				if box.has_point(Vector2(at.x, at.z)): return false
+	var query := PhysicsShapeQueryParameters3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(8, 4, 8)
+	query.shape = shape
+	query.transform.origin = ClaimPatch.ground(ROWS[id].center) + Vector3.UP
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(query):
+		if not hit.collider is StaticBody3D: return false
+	return parked(GameState, id) == ""
+
+func _physics_process(delta: float) -> void:
+	retry -= delta
+	if retry > 0: return
+	retry = 0.25
+	for id: String in pending.duplicate():
+		var row: Dictionary = GameState.side_state[id]
+		var moving: bool = row.stage == "waiting"
+		if moving and (not due(GameState, id, row) or not _clear(id)): continue
+		if moving:
+			row.stage = "home"
+			row.wait_until = float(GameClock.get_day_index())
+			GameState.side_changed.emit()
+			GameState.side_quests()
+		if row.stage != "home" or get_node(id).has_node("Home"):
+			pending.erase(id)
+		elif moving or crowded(id) == "":
+			_build(id, row.pick)
+			pending.erase(id)
+			if not moving: GameState.side_changed.emit()  # An open card drops its note.
+	set_physics_process(not pending.is_empty())
+
+func _build(id: String, pick: String) -> void:
+	var site: Node3D = get_node(id)
+	var home := LotHouse.new()
+	home.name = "Home"
+	home.set_meta("owner_id", pick)
+	home.position = ClaimPatch.ground(ROWS[id].center + Vector2(0, -0.7))
+	site.get_child(0).hide()
+	site.add_child(home)
+	var person: Dictionary = ROWS[id].people[pick]
+	home.furnish(person, pick)
+
+func target() -> Dictionary:
+	var who: String = GameState.local_player_id
+	var foot := ClaimCase.foot_of(GameState, who)
+	for id: String in ROWS:
+		if not GameState.quest_state.has(id): continue
+		var row: Dictionary = GameState.side_state[id]
+		if not ground(id).grow(HillQuests.TALK_M).has_point(foot) and foot.distance_to(ROWS[id].errand) > HillQuests.OFFER_M:
+			continue
+		var rule := SideCase.rules(id) as SideCase.LotQuest
+		var at := mailbox(id)
+		var away: bool = row.stage == "level" and rule.near(GameState, who, ROWS[id].errand, HillQuests.OFFER_M)
+		var verb := "Read the letters" if row.stage == "" else "Check the mailbox"
+		var home := get_node_or_null(id + "/Home") as LotHouse
+		if home:
+			var spot: Vector3 = home.owner_figure.global_position
+			if rule.near(GameState, who, Vector2(spot.x, spot.z), HillQuests.TALK_M):
+				var person: Dictionary = ROWS[id].people[row.pick]
+				return {"at": spot + Vector3.UP, "verb": "Talk to " + person.name, "action": &"interact",
+					"lot": id, "said": person.lines[posmod(GameClock.get_day_index() - int(row.wait_until), person.lines.size())]}
+			continue
+		if away:
+			at = ROWS[id].errand
+			verb = ROWS[id].people[row.pick].take
+		if rule.near(GameState, who, at, HillQuests.OFFER_M):
+			return {"at": ClaimPatch.ground(at) + Vector3.UP, "verb": verb, "action": &"interact", "lot": id, "away": away}
+	return {}
+
+func open(spot: Dictionary) -> void:
+	SideCardUI.open_for(self, spot.lot, _describe.bind(spot.lot, spot.away))
+
+func _describe(row: Dictionary, id: String, away: bool) -> Dictionary:
+	var rule := SideCase.rules(id) as SideCase.LotQuest
+	var page := rule.card(row, away)
+	if row.stage == "home" and pending.has(id):
+		page.notice = crowded(id)
+	return page
+
+# Each house owns its window material. The town keeps its original colors.
+class LotHouse extends Node3D:
+	var owner_figure: NpcFigure
+	var window := StandardMaterial3D.new()
+	var hands: Array[Node3D] = []
+	var wheels: Array[Node3D] = []
+	var puffs: Array[Node3D] = []
+	var elapsed := 0.0
+	var last_minute := -1
+	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
+	var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
+
+	func furnish(person: Dictionary, pick: String) -> void:
+		var model := TadahArt.hang(HullabalooTown.model("homes"), person.house, self)
+		var bounds := model.get_aabb()
+		for index: int in model.mesh.get_surface_count():
+			if model.mesh.surface_get_material(index).resource_name == "glow":
+				model.set_surface_override_material(index, window)
+		var width := bounds.size.x
+		ClaimPatch.solid(self, Vector3(width, bounds.size.y, 3.2))
+		var kit := RoundKit.new()
+		kit.square_box(Vector3(width, 0.3, 3.2), WOOD, Vector3.DOWN * 0.13)
+		var porch := Node3D.new()
+		porch.name = person.porch
+		add_child(porch)
+		porch.position = _foot(Vector2(-1.1, 2.7))
+		porch.rotation.y = PI / 4
+		var base := MeshInstance3D.new()
+		base.mesh = kit.mesh()
+		add_child(base)
+		kit = RoundKit.new()
+		match person.porch:
+			"clocks": _clocks(kit, porch)
+			"oven": _oven(kit, porch)
+			"signs": _signs(kit)
+			"wind": _wind(kit, porch)
+		var details := MeshInstance3D.new()
+		details.mesh = kit.mesh()
+		porch.add_child(details)
+		ClaimPatch.solid(porch, Vector3(1.6, 1.3, 1.1))
+		owner_figure = NpcFigure.make(person.cast)
+		owner_figure.name = pick
+		owner_figure.npc_id = pick
+		owner_figure.get_node("NameTag").words = person.name
+		owner_figure.position = _foot(Vector2(2, 2.6))
+		owner_figure.rotation.y = -3 * PI / 4
+		add_child(owner_figure)
+		GameSettings.bus().reduced_effects_changed.connect(_reduce)
+		_reduce(GameSettings.reduced_effects())
+
+	func _foot(offset: Vector2) -> Vector3:
+		return ClaimPatch.ground(Vector2(position.x, position.z) + offset) - position
+
+	func _reduce(on: bool) -> void:
+		owner_figure.set_process(not on)
+		last_minute = -1
+		_process(0)
+
+	func _clocks(kit: RoundKit, porch: Node3D) -> void:
+		kit.square_box(Vector3(1.9, 0.2, 0.7), WOOD, Vector3.UP * 0.8)
+		for side: int in [-1, 1]:
+			kit.square_box(Vector3(0.2, 0.8, 0.5), WOOD, Vector3(side * 0.7, 0.4, 0))
+		for i: int in range(-1, 2):
+			var hub := Vector3(i * 0.6, 1.2, 0)
+			kit.box(Vector3(0.6, 0.7, 0.4), HONEY if i == 0 else RED, hub)
+			kit.can(0.25, 0.25, 0.06, CREAM, hub + Vector3.BACK * 0.2, Vector3(90, 0, 0))
+			for n: int in 2:
+				var hand := RoundKit.new()
+				hand.square_box(Vector3(0.045, 0.14 + n * 0.08, 0.04), TEAL, Vector3.UP * (0.07 + n * 0.04))
+				var bar := MeshInstance3D.new()
+				bar.mesh = hand.mesh()
+				bar.position = hub + Vector3.BACK * (0.25 + n * 0.04)
+				bar.rotation.z = i * (1.2 + n)
+				porch.add_child(bar)
+				if i == 0: hands.append(bar)
+
+	func _oven(kit: RoundKit, porch: Node3D) -> void:
+		kit.box(Vector3(1.6, 1.4, 1.2), RED, Vector3.UP * 0.7)
+		kit.box(Vector3(1.1, 0.7, 0.2), Color("#482f3a"), Vector3(0, 0.7, 0.6))
+		kit.box(Vector3(0.8, 0.3, 0.3), HONEY, Vector3(0, 0.5, 0.7))
+		kit.square_box(Vector3(0.4, 1, 0.4), WOOD, Vector3(0.4, 1.8, 0))
+		kit.square_box(Vector3(0.6, 0.2, 0.6), CREAM, Vector3(0.4, 2.3, 0))
+		for i: int in 3:
+			puffs.append(RoundKit.node(porch, "Puff%d" % i, "kiln_puff", func(puff: RoundKit) -> void:
+				puff.box(Vector3.ONE * 0.3, CREAM)))
+
+	func _signs(kit: RoundKit) -> void:
+		for side: int in [-1, 1]:
+			kit.box(Vector3(0.1, 2, 0.2), WOOD, Vector3(0.4 + side * 0.3, 1, 0), Vector3(0, 0, 14 * side))
+		kit.square_box(Vector3(1, 1, 0.1), CREAM, Vector3(0.4, 1.2, 0.2))
+		for i: int in 3:
+			var paint: Color = [TEAL, RED, HONEY][i]
+			kit.square_box(Vector3(0.7 - i * 0.1, 0.1, 0.1), paint, Vector3(0.4, 1.5 - 0.3 * i, 0.3))
+			kit.box(Vector3(0.4, 1.5 - i * 0.2, 0.1), paint, Vector3(-0.55, 0.7 - i * 0.1, 0.2 * i), Vector3(0, 0, 18 - i * 12))
+
+	func _wind(kit: RoundKit, porch: Node3D) -> void:
+		for i: int in 3:
+			var hub := Vector3((i - 1) * 0.7, 1.4 + 0.5 * i, 0)
+			kit.rod(Vector3(hub.x, 0, 0), hub, 0.07, WOOD)
+			for band: int in 3:
+				kit.square_box(Vector3(0.3, 0.3, 0.3), RED if band != 1 else CREAM, hub - Vector3(0, band * 0.1, 0.2 + 0.3 * band))
+			wheels.append(RoundKit.node(porch, "Fan%d" % i, "wind_fan", func(fan: RoundKit) -> void:
+				for k: int in 4:
+					fan.frame = Transform3D(Basis(Vector3.BACK, k * PI / 2), Vector3.ZERO)
+					fan.square_box(Vector3(0.15, 0.3, 0.1), TEAL if k % 2 else HONEY, Vector3(0.05, 0.16, 0)), hub + Vector3.BACK * 0.15))
+
+	func _process(delta: float) -> void:
+		var hour := GameClock.get_hour()
+		var still := GameSettings.reduced_effects()
+		if int(hour * 60) != last_minute:
+			var night := hour < dawn or hour >= dusk
+			window.albedo_color = Color("#ffd082") if night else Color("#a8e0dd")
+			window.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if night else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			if not hands.is_empty() and (last_minute < 0 or not still):
+				hands[0].rotation.z = -TAU * hour / 12
+				hands[1].rotation.z = -TAU * fmod(hour, 1)
+			for puff: Node3D in puffs:
+				puff.visible = not still and hour >= 6 and hour < 12
+			last_minute = int(hour * 60)
+		if still or GameClock.paused: return
+		elapsed += delta
+		for wheel: Node3D in wheels: wheel.rotate_z(delta * 2)
+		for i: int in puffs.size():
+			var age := fmod(elapsed * 0.5 + i / 3.0, 1)
+			puffs[i].position = Vector3(0.4 + age * 0.5, 2.55 + age, 0)
+			puffs[i].scale = Vector3.ONE * (1.0 - age)

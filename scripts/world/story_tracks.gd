@@ -422,7 +422,7 @@ class Clear:
 		for id: StringName in boulders:
 			_box(boulders[id], FarmBoulders.half_size(id))
 		# Built things a fork may stand by: the landmarks and the zones' gates.
-		for feet: Dictionary in [FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
+		for feet: Dictionary in [Structures.Lots.footprints(), FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
 				BasaltDressing.landmark_footprints(), FarmYard.landmark_footprints(), LabQuarterDressing.landmark_footprints(),
 				RelayArchLandmarks.landmark_footprints(), MaybeShed.landmark_footprints(),
 				RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), BurrowEndDoor.landmark_footprints(),

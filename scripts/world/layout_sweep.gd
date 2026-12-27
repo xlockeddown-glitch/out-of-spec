@@ -47,7 +47,7 @@ static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
 	var fixed: Dictionary[Vector2i, String] = context["fixed"]
 	var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
 	for prop: Dictionary in BigScatter.props(world_seed):
-		if prop.cells.any(SnowBank.on_footprint):
+		if prop.cells.any(SnowBank.on_footprint) or prop.cells.any(func(cell: Vector2i) -> bool: return Structures.Lots.cells().has(cell)):
 			continue
 		var size: Vector3 = prop["size"]
 		_box(obstacles, prop["at"], Vector2(size.x, size.z) * 0.5, str(prop["kind"]))
@@ -272,6 +272,8 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var quill_ship: QuillShip = QuillShip.build()  # slice 408
 	_scene_colliders(result, quill_ship, Transform3D.IDENTITY)
 	quill_ship.free()
+	for box: Rect2 in Structures.Lots.footprints().values():
+		_box(result, box.get_center(), box.size * 0.5, "house lot")
 	for prop: Rect2 in WonkyColony.footprints():  # the collapse: not solid, but nobody wants them in a lane
 		_box(result, prop.get_center(), prop.size * 0.5, "wonky colony")
 	_box(result, HonestyTin.FOOTPRINT.get_center(), HonestyTin.FOOTPRINT.size * 0.5, "honesty tin")  # not solid either

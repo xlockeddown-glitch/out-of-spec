@@ -2,6 +2,10 @@
   "_note": "Which Way: where the arrow for a pinned quest points (scripts/ui/quest_guide.gd). In its own file so quest branches don't meet here. places: id -> { name, and either nothing more (the id is a StationLayout.site_at id) or person (someone who walks a round in npc_rounds.json, or roz or rill, who stand still) }, with within_m where the arrow hides further out than the usual distance. steps: quest -> { step: place }. A step that is done anywhere, on the phone or with animals that move about has no place and so no arrow. A zone under the ground, far off or on a moon is shown by the pad or terminal that takes you there. finds: quest -> { step: why }, the steps where finding it is the puzzle: they never get an arrow, whatever steps says, and a test keeps the list. opening: the first days' quests in order; with nothing pinned, the first of them that is open is guided as if it were pinned. Every distance is [PLACEHOLDER]; the names were finished in slice 682.",
   "opening": ["first_water", "read_the_probe", "first_calibration", "warmly_dispatch"],
   "places": {
+    "west_lot": {"name": "West mailbox"},
+    "west_parcel": {"name": "Parcel by Bram's bay"},
+    "south_lot": {"name": "South mailbox"},
+    "south_parcel": {"name": "Parcel by the soil probe"},
     "frost_flats": {"name": "Frost Flats"},
     "umbra_camp": { "name": "Umbra Society camp", "within_m": 9.0 },
     "farm": { "name": "The plot", "within_m": 12.0 },
@@ -52,6 +56,8 @@
     "the_maybe": { "name": "The Maybe" }
   },
   "steps": {
+    "west_lot": {"picked": "west_lot", "pegs": "west_lot", "level": "west_lot", "carrying": "west_parcel", "waiting": "west_lot", "home": "west_lot"},
+    "south_lot": {"picked": "south_lot", "pegs": "south_lot", "level": "south_lot", "carrying": "south_parcel", "waiting": "south_lot", "home": "south_lot"},
     "soup_for_two": {"called": "frost_flats", "packed": "frost_flats", "planned": "frost_flats", "eaten": "frost_flats"},
     "nine_out_of_ten": {"asked": "shuttle_terminal", "seen": "shuttle_terminal", "shuffled": "shuttle_terminal", "tasted": "shuttle_terminal", "judged": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "the_goat_ate_the_small_print": {"loose": "shuttle_terminal", "closer": "shuttle_terminal", "turning": "shuttle_terminal", "home": "shuttle_terminal", "first_back": "shuttle_terminal", "second_back": "shuttle_terminal", "mended": "shuttle_terminal"},
