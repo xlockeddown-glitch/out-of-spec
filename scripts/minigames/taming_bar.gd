@@ -30,7 +30,12 @@ static func here(farm: Node, who: String, play: Dictionary) -> bool:
 
 
 static func expired(play: Dictionary) -> bool:
-	return Time.get_ticks_msec() - play.started > (12000 if not play.begun else duration_ms(play.style, play.mode) + 3500)
+	var allowed: int = 12000
+	if play.begun:
+		var round_ms: int = duration_ms(play.style, play.mode)
+		# With no round to play, the page waits for the first step's answer, up to 10 s, before it finishes.
+		allowed = round_ms + 3500 if round_ms > 0 else 15000
+	return Time.get_ticks_msec() - play.started > allowed
 
 
 const TURNS: Dictionary = {"hen": [2.0, 3.4, 5.8, 7.0, 9.4, 10.7],

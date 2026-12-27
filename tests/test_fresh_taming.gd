@@ -409,7 +409,7 @@ func test_careful_player_scores() -> String:
 			for style: String in ["hen", "rabbit", "goat"]:
 				if row[style].min() < 800 or row[style].max() > 920:
 					return "%s pays %s for a careful round." % [style, row[style]]
-		if row.cobalt_sentinel != [1000, 857] or (1000 + 857) / 2 > 950:
+		if row.cobalt_sentinel != [1000, 857] or (row.cobalt_sentinel[0] + row.cobalt_sentinel[1]) / 2 > 950:
 			return "One slip in every other pattern must stay under 95: %s" % [row.cobalt_sentinel]
 		if row.play != [1000, 500] or row.rare != [1000, 667] or row.rare[1] >= 850:
 			return "One miss must cost the big prize: %s" % [row]
@@ -799,6 +799,50 @@ func test_reload_and_lost_step_release_controls() -> String:
 		FarmCommands.remote = saved
 		MinigameSettings.set_mode(mode)
 		return "" if ok else "Late result after loading: %s" % [calls])
+
+
+## The page may wait 10 s for a lost first step before it asks for the finish.
+func test_off_finish_after_a_lost_first_step() -> String:
+	for late: bool in [false, true]:
+		var why: String = await _beside_the_hen(func(net: RefCounted, farm: Farm, guest: Node, friend: String) -> String:
+			if not net._send(guest, &"tame_start", ["hen", "tame", MinigameSettings.Mode.OFF]).ok:
+				return "No turn."
+			var lost: Array = _lose(net, guest, &"tame_step", [], func() -> bool: return farm._taming[friend].begun)
+			if lost != [null] or not farm._taming[friend].begun:
+				return "The lost step said %s." % [lost]
+			farm._taming[friend].started -= 16000 if late else 11000
+			var paid: Variant = net._send(guest, &"tame_finish", [MiningBar.OFF_SCORE])
+			if not paid is Dictionary or paid.ok == late or farm.owned_pets(friend).has("hen") == late:
+				return "Off %s got %s." % ["after 16 s" if late else "after 11 s", paid]
+			return "")
+		if why != "":
+			return why
+	return ""
+
+
+func test_the_round_takes_focus_back_from_close() -> String:
+	return await Pages.new()._with_state(func() -> String:
+		var saved: Callable = FarmCommands.remote
+		var mode: int = MinigameSettings.mode()
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		GameState.player_places[ME] = [ZonePresence.DOME, 0]
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			if action != &"tame_start":
+				return ""
+			await reply_ready
+			return {"ok": true, "style": "cobalt_sentinel", "rich": false}
+		var page := TamingUI.new()
+		GameState.get_tree().root.add_child(page)
+		page.start("cobalt_sentinel", "tame")
+		page._back.grab_focus()
+		var moved: bool = page._back.has_focus()
+		reply_ready.emit()
+		var good: bool = moved and page._bar != null and page._track.has_focus()
+		page.close()
+		FarmCommands.remote = saved
+		MinigameSettings.set_mode(mode)
+		return "" if good else "CLOSE kept the focus when the round began.")
 
 
 func test_off_and_day_reactions() -> String:

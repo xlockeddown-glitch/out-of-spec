@@ -22066,6 +22066,7 @@ func set_pet_help(enabled: bool, player_id: String = "") -> String:
 	return ""
 
 
+## The old one-press pat. No screen asks for it now; the tests still use it.
 func pet_companion(player_id: String = "") -> String:
 	var id := _player(player_id)
 	var companion := active_pet(id)

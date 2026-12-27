@@ -118,6 +118,9 @@ func start(species: String, activity: String) -> void:
 		_hint.text = "Leaving now ends today's try"
 		_warning = WARNING_S
 	_bar = TamingBar.new(reply.style, mode, reply.rich)
+	# The stick may have moved to CLOSE during the wait.
+	if not PlaytestNotes.is_typing():
+		_track.grab_focus()
 	if activity == "tame" and _warning == 0:
 		# With no round to play, the score must not overtake the first step.
 		_waiting = FarmCommands.guest
