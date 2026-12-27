@@ -712,6 +712,8 @@ func _ready() -> void:
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
 	_hud.get_parent().add_child(_stall)
+	for sheet: OfferSheet in [_stall, _job_board]:
+		sheet.visibility_changed.connect(_hud.follow_sheet.bind(sheet))
 	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()
 	_tractor_markers.name = "TractorRouteMarkers"
@@ -5030,6 +5032,7 @@ func _check_battery() -> void:
 
 func _buy_can_from_phone() -> void:
 	var answer: String = str(await FarmCommands.request(&"buy_fuel_can"))
+	if is_inside_tree(): _hud.finish_offer(&"can")
 	if answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 
@@ -5063,6 +5066,8 @@ func _use_fuel_can(rack_only: bool = false) -> void:
 		_hud.push_log("No fuel can in reach.", true)
 		return
 	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
+	if is_inside_tree() and plan.action == &"buy_fuel_can":
+		_hud.finish_offer(&"can")
 	if answer != "" and is_inside_tree():
 		_hud.push_log(answer, true)
 

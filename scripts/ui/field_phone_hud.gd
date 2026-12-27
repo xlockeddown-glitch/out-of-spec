@@ -200,6 +200,8 @@ var _slide: Tween
 var _replaying: bool
 var _job_buttons: Dictionary[int, Button] = {}
 var _job_requested: bool
+var _offer: StringName
+var _offer_id: String
 
 
 func _shortcut(words: String, act: Callable) -> Button:
@@ -241,6 +243,7 @@ func _make_strip() -> void:
 
 ## A loaded farm is a new day's start: slips and the log's attention from the old one are gone.
 func _on_farm_loaded() -> void:
+	finish_offer(_offer)
 	strip.clear()
 	_attention.stop()
 	_cards()
@@ -287,7 +290,33 @@ func _toggle() -> void:
 		GameSettings.toggle_phone()
 
 
+# Borrow the phone for one offer. The menu and camera follow the same visible
+# state as Home, but only a player press ever writes a preference.
+func _show_offer(kind: StringName, id: String = "") -> void:
+	if not put_away and GameSettings.bus().offer_phone != self:
+		return
+	_offer = kind
+	_offer_id = id
+	GameSettings.bus().offer_phone = self
+	GameSettings.bus().phone_changed.emit()
+
+
+func finish_offer(kind: StringName) -> void:
+	if kind == _offer and GameSettings.bus().offer_phone == self:
+		GameSettings.bus().offer_phone = null
+		GameSettings.bus().phone_changed.emit()
+
+
+func follow_sheet(sheet: OfferSheet) -> void:
+	if sheet.visible:
+		_show_offer(&"sheet")
+	else:
+		finish_offer(&"sheet")
+
+
 func _switch(animate: bool = true) -> void:
+	if GameSettings.bus().offer_phone != self:
+		_offer = &""
 	put_away = GameSettings.put_away()
 	_bezel.visible = not put_away
 	$Band.visible = not put_away
@@ -385,7 +414,7 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 	var shop: bool = kind in [&"trade", &"wheels", &"can", &"buy"]
 	if shop and not _bram_scroll.visible:
 		return false
-	GameSettings.toggle_phone()
+	_show_offer(kind, job_offer_id(index) if kind == &"job" else _standard_ids[index] if kind == &"buy" else "")
 	if kind == &"job":
 		_job_requested = true
 		_show_jobs()
@@ -641,6 +670,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if GameSettings.bus().offer_phone == self:
+		GameSettings.bus().offer_phone = null
 	QuestPin.remove_listener(_refresh_pinned)
 	if GameState.quests_changed.is_connected(_refresh_pinned):
 		GameState.quests_changed.disconnect(_refresh_pinned)
@@ -1010,6 +1041,7 @@ func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gos
 	_relay_status_label.add_theme_color_override("font_color", color)
 	_spool_label.text = "SILK SPOOLS %s" % spools
 	_slot_spool_button.disabled = not can_slot
+	if not can_slot: finish_offer(&"spool")
 	_silk_warning = color == COLOR_WARN or silk_word in ["tired", "nearly spent"]
 	_has_spools = spools != "" and spools != "0"
 	_show_readings()
@@ -1019,6 +1051,7 @@ func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gos
 func set_encoder_wrap(open: bool, has_spool: bool) -> void:
 	_wrap_encoder_button.visible = open
 	_wrap_encoder_button.disabled = not has_spool
+	if not open or not has_spool: finish_offer(&"wrap")
 	_refresh_strip()
 
 
@@ -1172,6 +1205,7 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	_trade_told = true
 	_draw_trade()
 	_trade_button.disabled = owned or ore < cost
+	if _trade_button.disabled: finish_offer(&"trade")
 	_refresh_strip()
 
 
@@ -1220,6 +1254,7 @@ func show_wheel_service(text: String, due: bool) -> void:
 	_wheels_due = due
 	_draw_wheels()
 	_wheels_button.disabled = not due
+	if not due: finish_offer(&"wheels")
 	_refresh_strip()
 
 
@@ -1243,6 +1278,8 @@ func _draw_fuel_can() -> void:
 ## Bram's Tier 1 stock. Each offer is { "id", "text", "disabled" }; `note`
 ## shows instead of buttons when there are none (still locked).
 func show_standards(offers: Array[Dictionary], note: String) -> void:
+	if _offer == &"buy" and not offers.any(func(row: Dictionary) -> bool: return row.id == _offer_id and not row.disabled):
+		finish_offer(&"buy")
 	var ids: PackedStringArray = []
 	for offer: Dictionary in offers:
 		ids.append(str(offer["id"]))
@@ -1296,7 +1333,9 @@ func _job_tag(index: int) -> String:
 ## Accepted jobs as lines, today's offers as ACCEPT buttons. Each offer is
 ## { "id", "text", "disabled" }; `note` shows when there are no offers.
 func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: String, slot_note: String = "") -> void:
-	_job_requested = _job_requested and offers == _jobs_offers
+	if _offer == &"job" and not offers.any(func(row: Dictionary) -> bool: return row.get("id", "") == _offer_id and not row.disabled):
+		finish_offer(&"job")
+	_job_requested = _job_requested and (_offer == &"job" or offers == _jobs_offers)
 	_jobs_told = true
 	_jobs_active = active
 	_jobs_offers = offers
@@ -1501,6 +1540,8 @@ static func _row_ends(box: VBoxContainer, top: float) -> Array[float]:
 
 
 func hide_bram() -> void:
+	if _offer in [&"trade", &"buy", &"can", &"wheels"]:
+		finish_offer(_offer)
 	_bram_panel.hide()
 	_bram_scroll.hide()
 	_job_requested = false

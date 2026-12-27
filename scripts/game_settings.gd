@@ -18,6 +18,7 @@ class _Bus extends RefCounted:
 	signal music_changed
 	signal cards_changed
 	signal phone_changed
+	var offer_phone: Node
 	signal reduced_effects_changed(enabled: bool)
 	signal comic_look_changed(level: int)
 
@@ -65,12 +66,16 @@ static func _save_cards() -> void:
 
 
 static func put_away() -> bool:
-	var kept: Variant = _config().get_value("phone", "put_away", false)
+	if is_instance_valid(bus().offer_phone):
+		return false
+	var kept: Variant = _config().get_value("phone", "put_away", true)
 	return kept if kept is bool else false
 
 
 static func toggle_phone() -> void:
+	# A press acts on what is visible, even during a temporary offer.
 	_config().set_value("phone", "put_away", not put_away())
+	bus().offer_phone = null
 	if _config().save(path) != OK:
 		push_warning("Could not save phone settings.")
 	bus().phone_changed.emit()

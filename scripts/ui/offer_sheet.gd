@@ -262,6 +262,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.physical_keycode == KEY_F11:
 		return
 	get_viewport().set_input_as_handled()
+	if event.is_action_pressed(&"phone_toggle"):
+		GameSettings.toggle_phone()
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
