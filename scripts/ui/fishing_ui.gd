@@ -95,14 +95,18 @@ func _ready() -> void:
 	panel.custom_minimum_size = Vector2(1000 if _bag_mode else 720, 0)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
+	column.add_theme_constant_override(&"separation", 8 if _spot in Fishing.OUTDOORS else 12)
 	panel.add_child(column)
-	# The title sits on the terracotta header strip, as on the other panels: its light ink would vanish on the cream shell.
 	var header := PanelContainer.new()
-	header.theme_type_variation = ScopeTheme.HEADER
-	_title = Label.new()
-	_title.theme_type_variation = ScopeTheme.TITLE
-	_title.add_theme_font_size_override(&"font_size", 50)
+	if _spot in Fishing.OUTDOORS:
+		# Leave room above the river report for the walker at large text sizes.
+		header.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
+		_title = ScopeTheme.label("", ScopeTheme.CARD_INK, 24)
+	else:
+		header.theme_type_variation = ScopeTheme.HEADER
+		_title = Label.new()
+		_title.theme_type_variation = ScopeTheme.TITLE
+		_title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(_title)
 	column.add_child(header)
 	if _log_mode:
