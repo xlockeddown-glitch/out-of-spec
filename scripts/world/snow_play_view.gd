@@ -69,10 +69,20 @@ func refresh() -> void:
 		if SnowPlay.open(GameState, at):
 			var base := RoundKit.node(self, "Stand", "snow_stand", _stand, ForageView._ground(at))
 			base.quaternion = Quaternion(Vector3.UP, ForageView.lean(at))
+			var b := SnowPlay.friend(GameState.snow_play, slot)
+			if b:
+				var age: int = GameClock.get_day_index() - b.day
+				var pal := MeshInstance3D.new()
+				pal.mesh = friend_mesh(b.style, b.lean, age == 0 and b.bird)
+				pal.position.y = 0.26
+				pal.rotation.y = 0.56
+				if age == 4:
+					pal.scale.y = 0.71
+				base.add_child(pal)
 
 static func _stand(k: RoundKit) -> void:
-	k.can(0.75, 0.68, 0.14, ICE, Vector3.UP * 0.15)
-	k.can(0.62, 0.59, 0.06, SNOW, Vector3.UP * 0.23)
+	k.can(0.75, 0.68, 0.14, ICE, Vector3.UP * 0.08)
+	k.can(0.62, 0.59, 0.06, SNOW, Vector3.UP * 0.2)
 	for i: int in 8:
 		k.ball(Vector3(0.12, 0.13, 0.12), SNOW, Vector3(0.65, 0.23, 0).rotated(Vector3.UP, TAU * i / 8), Vector3.ZERO, 6)
 
@@ -83,10 +93,10 @@ static func _heart(k: RoundKit) -> void:
 # The arm and boot sweeps press the same mesh as the soft rim.
 func _point(p: Vector2) -> Vector4:
 	var d := p - SnowPlay.CENTER
-	var edge := maxf(absf(d.x), absf(d.y)) + 0.07 * (sin(d.x * 5) + cos(d.y * 6))
-	var height := 0.14 - 0.21 * smoothstep(3.55, 3.87, edge)
+	var edge := (d.abs() - Vector2.ONE * 2.92).max(Vector2.ZERO).length() + 2.92 + 0.095 * (sin(d.x * 4) + cos(d.y * 5))
+	var height := 0.14 - 0.21 * smoothstep(3.42, 3.83, edge)
 	for mound: Vector2 in [Vector2(-3.3, 2), Vector2(3.2, 3.1), Vector2(3.4, -1)]:
-		height += 0.24 * (1 - smoothstep(0, 0.63, d.distance_to(mound)))
+		height += 0.28 * (1 - smoothstep(0, 0.71, d.distance_to(mound))) * (1 - smoothstep(3.45, 3.8, edge))
 	var sink := 0.0
 	for a: Dictionary in _marks:
 		if p.distance_squared_to(a.at) > 1:
@@ -99,7 +109,7 @@ func _point(p: Vector2) -> Vector4:
 		var head := q.distance_to(Vector2(0, 0.62)) / 0.26
 		sink = 1 - smoothstep(0.69, 1.04, minf(minf(wing, boots), minf(body, head)))
 	var v := ForageView._ground(p)
-	return Vector4(v.x, v.y + lerpf(height, 0.025, sink), v.z, sink)
+	return Vector4(v.x, v.y + lerpf(height, 0.025, sink), v.z, maxf(sink, 0.45 * smoothstep(3.33, 3.8, edge)))
 
 func _blanket() -> void:
 	var st := UmbraCamp._begin()
@@ -112,7 +122,7 @@ func _blanket() -> void:
 			if x == 0 or z == 0 or Terrain.cell_at(at - Vector2.ONE * 0.06) not in _clear:
 				continue
 			for p: Vector4 in [prev[x-1], prev[x], row[x], prev[x-1], row[x], row[x-1]]:
-				st.set_color(SNOW.lerp(ICE, p.w))
+				st.set_color(Color("#d9edfc").lerp(Color("#5683b5"), p.w))
 				st.add_vertex(Vector3(p.x, p.y, p.z))
 		prev = row
 	st.index()
@@ -178,6 +188,8 @@ func use(target_row: Dictionary) -> void:
 		return
 	_waiting = false
 	if not answer.ok:
+		if slot < 0 and answer.reason == ZonePresence.NO_ANSWER:
+			FarmCommands.request(&"snow_cancel", [0])
 		line.emit(answer.reason)
 	elif slot < 0:
 		_ticket = answer.ticket
@@ -191,9 +203,8 @@ func _input(event: InputEvent) -> void:
 func _stop() -> void:
 	_turn += 1
 	_waiting = false
-	if _ticket:
-		FarmCommands.request(&"snow_cancel", [_ticket])
-		_ticket = 0
+	FarmCommands.request(&"snow_cancel", [_ticket])
+	_ticket = 0
 
 func _process(delta: float) -> void:
 	if not _ticket or _waiting:
@@ -215,3 +226,55 @@ func _process(delta: float) -> void:
 func _late(action: StringName, args: Array, reply: Variant) -> void:
 	if action == &"snow_start" and args[0] == -1 and reply is Dictionary and reply.ok:
 		FarmCommands.request(&"snow_cancel", [reply.ticket])
+
+static func friend_mesh(style: String, lean: bool = false, bird: bool = false) -> ArrayMesh:
+	var k := RoundKit.new()
+	var parts := style.split("/")
+	var tall: float = {"Tall": 1.19, "Round": 0.91, "Tiny": 0.6}[parts[0]]
+	var wide := 1.13 if parts[0] == "Round" else tall * 0.77
+	var head := Vector3(0.21 if lean else 0.0, tall, 0)
+	var peach := Color("#ff9858")
+	var teal := Color("#249598")
+	k.ball(Vector3(wide, tall, wide), SNOW, Vector3.UP * tall * 0.5)
+	k.ball(Vector3(0.77, 0.72, 0.77), SNOW, head)
+	k.ring(0.31, 0.08, teal, head - Vector3.UP * 0.23, Vector3(0, 0, -14 if lean else 0))
+	k.ball(Vector3(0.13, 0.12, 0.26), peach, head + Vector3.BACK * 0.4)
+	for side: int in [-1, 1]:
+		var eye := head + Vector3(side * 0.145, 0.066, 0.349)
+		k.ball(Vector3(0.081, 0.029 if parts[2] == "Sleepy" else 0.111, 0.06), INK, eye)
+		k.ball(Vector3(0.11, 0.06, 0.064), ROSE.lightened(0.27), eye + Vector3(side * 0.08, -0.13, -0.058))
+		if parts[3] != "None":
+			var twig := parts[3] == "Twigs"
+			var tint := Color("#98543a") if twig else INK
+			var tip := Vector3(side * 0.72, tall * 0.79, 0.03)
+			k.rod(Vector3(0, tall * 0.36, 0), tip, 0.04 if twig else 0.057, tint)
+			if twig:
+				k.rod(tip - Vector3(side * 0.14, 0.09, 0), tip + Vector3(-side * 0.14, 0.1, 0), 0.035, tint)
+			else:
+				k.ring(0.084, 0.036, tint, tip, Vector3(90, 0, 0), 10)
+	var lip := head + Vector3(0, -0.128, 0.354)
+	if parts[2] == "Smile":
+		k.tube([lip + Vector3(-0.11, 0.04, 0), lip, lip + Vector3(0.11, 0.04, 0)], 0.022, INK)
+	else:
+		k.ball(Vector3(0.082, 0.102 if parts[2] == "Surprised" else 0.04, 0.05), INK, lip)
+	var top := head + Vector3.UP * 0.35
+	if parts[1] == "Knit cap":
+		k.ball(Vector3(0.7, 0.52, 0.7), ROSE, top - Vector3.UP * 0.1)
+		k.ring(0.32, 0.061, ROSE.lightened(0.32), top - Vector3.UP * 0.14)
+		top.y += 0.22
+		k.ball(Vector3.ONE * 0.18, SNOW, top)
+	elif parts[1] != "None":
+		var pot := parts[1] == "Flower pot"
+		k.can(0.31, 0.225, 0.34, peach if pot else teal, top - Vector3.UP * 0.12)
+		k.ring(0.305, 0.044, INK, top - Vector3.UP * 0.08)
+		if not pot:
+			k.tube([top + Vector3(-0.29, 0, 0), top + Vector3(0, -0.11, 0.36), top + Vector3(0.29, 0, 0)], 0.021, INK)
+		top.y += 0.22
+	if bird:
+		top.y += 0.13
+		k.ball(Vector3(0.36, 0.29, 0.28), peach, top)
+		k.ball(Vector3(0.24, 0.17, 0.1), ROSE, top + Vector3(-0.06, 0, 0.11))
+		k.ball(Vector3.ONE * 0.24, INK, top + Vector3(0.1, 0.11, 0))
+		k.ball(Vector3.ONE * 0.052, SNOW, top + Vector3(0.14, 0.14, 0.1))
+		k.ball(Vector3(0.13, 0.069, 0.08), peach, top + Vector3(0.23, 0.1, 0))
+	return k.mesh()

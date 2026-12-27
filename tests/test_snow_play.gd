@@ -184,3 +184,117 @@ func _pose(farm: GameStateScript, guest: Node) -> String:
 		if who in walkers.angels or who in farm._snow_turns or farm.snow_finish(start.ticket, 0, who).ok:
 			return "Still down after " + why
 	return ""
+
+func test_stack() -> String:
+	for good: bool in [true, false]:
+		var game := SnowStack.new(0)
+		for i: int in 601:
+			game.step(0.01, i % 200 == (100 if good else 35))
+		if game.hits != (3 if good else 0):
+			return "Wrong stack."
+	return ""
+
+func test_bird() -> String:
+	return _play(_bird)
+
+func _bird(farm: GameStateScript, _guest: Node) -> String:
+	var birds := 0
+	_walk(ME, SnowPlay.STANDS[2])
+	for day: int in range(1, 241):
+		GameClock.elapsed_days = day - 1
+		SnowPlay.thaw(farm.snow_play, day)
+		var turn := farm.snow_start(2, day, STYLE, 1)
+		if not turn.ok or turn.size() != 2 or not farm.snow_finish(turn.ticket, 3).ok:
+			return "Early hint or no easy build."
+		var b := SnowPlay.friend(farm.snow_play, 2)
+		birds += int(b.bird)
+		if b.lean or not farm.snow_remove(2, day, 1).ok:
+			return "Wrong easy build."
+	return "" if birds in range(8, 36) else "Bird visits %d." % birds
+
+func test_builder_page() -> String:
+	var root := GameState.get_tree().root
+	var before := root.content_scale_factor
+	var blocked := RoverController.input_blocked
+	var paused := GameClock.paused
+	var mode := MinigameSettings.mode()
+	var still := GameSettings.reduced_effects()
+	var sent: Array = []
+	root.content_scale_factor = 1.25
+	MinigameSettings.set_mode(0)
+	GameSettings.set_reduced_effects(false)
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		sent.append([action, args])
+		if action == &"snow_start":
+			return {"ok": true, "ticket": 808}
+		return "" if action == &"snow_cancel" else null
+	var why := await _page(root, sent)
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+	MinigameSettings.set_mode(mode)
+	GameSettings.set_reduced_effects(still)
+	GameClock.paused = paused
+	root.content_scale_factor = before
+	return why if RoverController.input_blocked == blocked else "Still blocked."
+
+func _page(root: Window, sent: Array) -> String:
+	var why := ""
+	for phase: int in 4:
+		var page := SnowPage.new()
+		root.add_child(page)
+		await root.get_tree().process_frame
+		page._fit()
+		var room := page.size * Vector2(FieldPhoneHUD.left_anchor(page.size), 1)
+		if not page._back.has_focus() or not Rect2(Vector2.ZERO, room).encloses(page.paper.get_global_rect()):
+			why = "Unsafe first focus or phone overlap."
+		for down: bool in [true, false]:
+			var mouse := InputEventMouseButton.new()
+			mouse.button_index = MOUSE_BUTTON_LEFT
+			mouse.position = page.keys[2].get_global_rect().get_center()
+			mouse.global_position = mouse.position
+			mouse.pressed = down
+			root.push_input(mouse, true)
+		page.keys[4].grab_focus()
+		var key := InputEventKey.new()
+		key.keycode = KEY_ENTER
+		key.pressed = true
+		root.push_input(key)
+		page.keys[8].grab_focus()
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_A
+		pad.pressed = true
+		root.push_input(pad)
+		if page.picks != PackedStringArray(["Tiny", "Bucket", "Surprised", "Twigs"]):
+			why = "Choice input %s." % str(page.picks)
+		if phase >= 1:
+			GameSettings.set_reduced_effects(phase == 3)
+			page._ask()
+			if phase == 3:
+				if page.game or page._lost.is_empty():
+					why = "Reduced motion or timeout."
+			elif page.game:
+				GameClock.paused = true
+				var elapsed := page.game.elapsed
+				page._process(0.1)
+				if page.game.elapsed != elapsed:
+					why = "Sway during pause."
+				GameClock.paused = false
+				if phase == 2:
+					page._finish(1)
+					CoopSession.late_answer.emit(&"snow_finish", [808, 1], {"ok": false, "reason": "Stand taken."})
+					if page._hint.text != "Stand taken." or page.picks[0] != "Tiny":
+						why = "Lost choices after refusal."
+			else:
+				why = "No stacking round."
+		if phase == 1:
+			pad.button_index = JOY_BUTTON_B
+			root.push_input(pad)
+		else:
+			key.keycode = KEY_ESCAPE
+			root.push_input(key)
+		if not page._closed:
+			page.close()
+			why = "Can't cancel step %d." % phase
+		await root.get_tree().process_frame
+	return why if not sent.is_empty() else "Never asked."

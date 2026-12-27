@@ -491,6 +491,10 @@ func _ready() -> void:
 	_forage = ForageView.new()
 	_forage.caption = _hover_hint
 	_snow = SnowPlayView.new()
+	_snow.build.connect(func(slot: int) -> void:
+		var page := SnowPage.new()
+		page.slot = slot
+		_hover_hint.get_parent().add_child(page))
 	_snow.line.connect(func(words: String) -> void: _hud.push_log(words))
 	$WorldView/WorldViewport/World.add_child(_snow)
 	_sand = OldShapesView.new()

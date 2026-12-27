@@ -20095,7 +20095,9 @@ func dig_survey_nail(slot: int, day: int, player_id: String = "") -> String:
 
 func snow_cancel(ticket: int, player_id: String = "") -> String:
 	var who := _player(player_id)
-	if _snow_turns.get(who, {}).get("ticket") == ticket:
+	# Zero cancels a start whose ticket has not arrived. Commands from
+	# the same peer are ordered, so this precedes any later start.
+	if who in _snow_turns and (ticket == 0 or _snow_turns[who].ticket == ticket):
 		var turn: Dictionary = _snow_turns[who]
 		_snow_turns.erase(who)
 		if turn.slot == -1:
