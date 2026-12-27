@@ -11,6 +11,10 @@ var armed: String = ""
 var _price: String = ""
 var _wheel_hint: String = ""
 const WHEELS := -1
+const WORKBENCH := -2
+const RIDES_FINE := "She rides fine, Doc. The wrench can wait."
+var calibrate: Callable
+var _assemble: bool = false
 
 
 func _ready() -> void:
@@ -30,10 +34,11 @@ func _ready() -> void:
 
 
 func can_open() -> bool:
-	return not CoopWalkers.is_riding(GameState.local_player_id) and GameState.fuel_at_bram_bay(GameState.local_player_id)
+	return (page != WORKBENCH or GameState.local_player_id not in CoopBeds.in_bed) and not CoopWalkers.is_riding(GameState.local_player_id) and GameState.fuel_at_bram_bay(GameState.local_player_id)
 
 
 func close() -> void:
+	_assemble = false
 	page = 0
 	armed = ""
 	super()
@@ -71,12 +76,16 @@ func _say(entry: Dictionary, answer: String) -> void:
 func _settle() -> void:
 	# Another player's spending says nothing about an unanswered wheel or scooter.
 	for id: String in _unknown.keys():
-		if (id == FirstWheels.ELECTRIC and FirstWheels.owns(GameState.rides, GameState.local_player_id, id)) or (id == "cart" and GameState.carts.has(GameState.local_player_id)):
+		if (id in [FirstWheels.ELECTRIC, BuiltWheels.TRAIL] and FirstWheels.owns(GameState.rides, GameState.local_player_id, id)) or (id == "cart" and GameState.carts.has(GameState.local_player_id)):
 			_uncertain.erase(id)
 			_unknown.erase(id)
 			if hint in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]:
 				hint = ""
-		elif id.begins_with("wheel") or id in ["cart", FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
+		elif id == "calibrate":
+			# A free round can always be played again. Only the best grade counts.
+			_uncertain.erase(id)
+			_unknown.erase(id)
+		elif id == BuiltWheels.TRAIL or id.begins_with("wheel") or id in ["cart", FirstWheels.SCOOTER, FirstWheels.ELECTRIC]:
 			_unknown[id].mark = _mark()
 	super()
 
@@ -104,7 +113,101 @@ func _wheels() -> void:
 		message.text = "A wrong pick costs an hour."
 
 
+func _workbench() -> void:
+	sheet.title.text = "Workbench"
+	talk.hide()
+	back.show()
+	tools.hide()
+	wallet.hide()
+	var who: String = GameState.local_player_id
+	var have: Dictionary = BuiltWheels.progress(GameState, who)
+	var ride: Dictionary = BuiltWheels.RIDES[BuiltWheels.TRAIL]
+	var got: int = BuiltWheels.earned(have)
+	var pair: Array = GameState.built_rides.get(who, {}).get(BuiltWheels.TRAIL, [])
+	var greeting := "Four parts, Doc. I'll throw in the washers."
+	var top := {"id": "plan", "text": "Trail board   %d of 4 parts" % got, "have": have}
+	if not pair.is_empty():
+		var grade: int = pair[0]
+		greeting = "Best round sticks, Doc. That's what the lock nuts are for."
+		top.text = "%s   %s m" % [BuiltWheels.GRADES[grade], SP811.integer(ride.ranges[grade])]
+		if grade < 3:
+			top.text += "\nNext: %s   %s m" % [BuiltWheels.GRADES[grade + 1], SP811.integer(ride.ranges[grade + 1])]
+		if MinigameSettings.mode() == MinigameSettings.Mode.OFF:
+			greeting = RIDES_FINE
+		else:
+			top.merge({"id": "calibrate", "key": "Calibrate the wheel nuts", "action": &"calibrate_ride",
+				"args": [BuiltWheels.TRAIL], "reply": "Clicked, not cranked. She'll go further for it."}, true)
+	elif got == ride.parts.size():
+		greeting = "All here, Doc. Even the washer I dropped."
+		top.merge({"id": BuiltWheels.TRAIL, "key": "Build it", "action": &"build_ride", "args": [BuiltWheels.TRAIL],
+			"reply": "Four parts, one board, no invoice. Accounting is unwell."}, true)
+	var entries: Array[Dictionary] = [top]
+	for part: Dictionary in ride.parts:
+		var n: int = have[part.id]
+		var mark: String = "Got it" if n == part.count else "%d of %d" % [n, part.count]
+		var words: String = "%s    %s" % [part.name, mark]
+		if n < part.count:
+			words += "\n" + BuiltWheels.hint(GameState, who, part)
+		entries.append({"id": part.id, "text": words})
+	draw_list(entries, greeting)
+	var row: Control = rows.get_child(0)
+	if not row.has_node("Drawing"):
+		var drawing := BoardDrawing.new()
+		drawing.name = "Drawing"
+		for part: Dictionary in ride.parts:
+			drawing.have[part.id] = have[part.id] == part.count
+		row.add_child(drawing)
+		row.move_child(drawing, 1)
+		if _assemble and not pair.is_empty() and not GameSettings.reduced_effects():
+			drawing.hop()
+	if not pair.is_empty():
+		_assemble = false
+
+
+class BoardDrawing extends Control:
+	var have: Dictionary = {}
+	var gap: float = 0.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(154, 80)
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func hop() -> void:
+		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_method(func(value: float) -> void:
+			gap = value
+			queue_redraw(), 14.0, 0.0, 0.48)
+
+	func _draw() -> void:
+		draw_set_transform(size / 2.0)
+		var paper: Color = PaperPanel.PAPER
+		var ink: Color = PaperPanel.INK
+		var deck: Color = ScopeTheme.TERRA if have.deck else paper
+		var motor: Color = ScopeTheme.TEAL if have.motor else paper
+		var tire: Color = ink if have.tires else paper
+		var gem: Color = ScopeTheme.TEAL if have.crystal else paper
+		var y: float = -8 - gap
+		for width: int in [15, 10]:
+			draw_polyline(PackedVector2Array([Vector2(-60, y - 7), Vector2(-46, y), Vector2(46, y), Vector2(60, y - 7)]),
+				ink if width == 15 else deck, width, true)
+		draw_style_box(ScopeTheme.box(motor, ink, 3, 9), Rect2(-31, y + 6 + gap, 62, 21))
+		for side: int in [-1, 1]:
+			var center := Vector2(side * (43 + gap), 12 + gap * 0.5)
+			draw_circle(center, 18, ink)
+			draw_circle(center, 15, tire)
+			draw_circle(center, 10, ScopeTheme.AMBER if tire == ink else NotebookSticker.PENCIL)
+			draw_circle(center, 6, ink)
+			draw_circle(center, 3, paper)
+		for r: int in [12, 8]:
+			draw_colored_polygon(PackedVector2Array([Vector2(0, y - 8 - r), Vector2(r, y - 8),
+				Vector2(0, y - 8 + r), Vector2(-r, y - 8)]), ink if r == 12 else gem)
+
+
 func refresh() -> void:
+	if page == WORKBENCH:
+		_workbench()
+		return
+	wallet.show()
 	wallet.text = "You have %s CR and %s ore" % [SP811.integer(GameState.credits), SP811.integer(GameState.crystal_ore)]
 	if page == WHEELS:
 		if not FirstWheels.owns(GameState.rides, GameState.local_player_id, FirstWheels.BOARD):
@@ -175,6 +278,7 @@ func _goods(entries: Array[Dictionary]) -> void:
 		entries.append({"id": "nuts", "text": "Wheel nuts   Free", "why": park,
 			"key": "TIGHTEN", "action": &"service_wheels", "reply": "Five clicks, Doc. All snug."})
 
+	entries.append({"id": "bench", "text": "Workbench   Trail board", "key": "LOOK"})
 	var who: String = GameState.local_player_id
 	if not FirstWheels.owns(GameState.rides, who, FirstWheels.BOARD):
 		entries.append({"id": "deck", "text": "The wobbly deck", "key": "LOOK"})
@@ -196,6 +300,12 @@ func _goods(entries: Array[Dictionary]) -> void:
 
 
 func choose(entry: Dictionary) -> void:
+	if entry.id == "bench":
+		page = WORKBENCH
+		armed = ""
+		hint = ""
+		turn()
+		return
 	if entry.id == "deck":
 		page = WHEELS
 		armed = ""
@@ -216,6 +326,19 @@ func choose(entry: Dictionary) -> void:
 
 
 func send(entry: Dictionary) -> String:
+	if entry.action == &"build_ride":
+		_assemble = true
+		return await FarmCommands.request(&"build_ride", entry.args)
+	if entry.action == &"calibrate_ride":
+		if MinigameSettings.mode() == MinigameSettings.Mode.OFF or not calibrate.is_valid():
+			return RIDES_FINE
+		var round_result: Array = await calibrate.call()
+		if round_result.is_empty() or round_result[0] < 0:
+			return RIDES_FINE
+		var grade: int = GameState.built_rides[GameState.local_player_id][BuiltWheels.TRAIL][0]
+		if BuiltWheels.GRADES.find(MinigameScore.grade_name(round_result[0])) <= grade:
+			entry.reply = "Kept the best one, Doc. No sense going backwards."
+		return await FarmCommands.request(&"calibrate_ride", entry.args + round_result)
 	if entry.action == &"check_board_wheel":
 		return await FarmCommands.request(&"check_board_wheel", entry.args)
 	if entry.action == &"buy_scooter":

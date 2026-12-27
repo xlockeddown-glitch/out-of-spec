@@ -37,6 +37,24 @@ static func count(farm: Node, who: String, source: String) -> int:
 	return farm.action_count(source, who)
 
 
+static func ore_run() -> Dictionary:
+	return DataManager.get_record(&"quests", "brams_ore_run", "quests")
+
+
+static func hint(farm: Node, who: String, part: Dictionary) -> String:
+	if part.source == "brams_ore_run":
+		var quest: Dictionary = ore_run()
+		var entry: Dictionary = farm.player_quest_state.get(who, {}).get(quest.id, {})
+		if not entry.is_empty():
+			var progress_now: Array[int] = QuestEngine.step_progress(farm, quest.steps[0], entry, [who], who)
+			return "Ore Run: %d of %d fissures" % progress_now
+		if farm.lab_level() < quest.gates.lab_level:
+			return "Reach lab level %d for Bram's Ore Run" % quest.gates.lab_level
+	if part.source == "to_the_click" and not farm.wheels_due():
+		return "The nuts are due after %s m more driving" % SP811.integer(ceili(farm.wheel_service_due_m() - farm.wheel_meters))
+	return part.hint
+
+
 static func progress(farm: Node, who: String, kind: String = TRAIL) -> Dictionary:
 	var have: Dictionary = {}
 	for part: Dictionary in RIDES[kind].parts:

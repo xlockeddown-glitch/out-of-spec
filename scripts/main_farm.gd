@@ -757,6 +757,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(_job_board)
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
+	_stall.calibrate = _board_at_stall
 	_hud.get_parent().add_child(_stall)
 	for sheet: OfferSheet in [_stall, _job_board]:
 		sheet.visibility_changed.connect(_hud.follow_sheet.bind(sheet))
@@ -4677,6 +4678,34 @@ func _try_wheel_service() -> void:
 		_bram_line = problem
 		_hud.push_log("BRAM: " + problem, true)
 	_refresh_bram()
+
+
+func _board_at_stall() -> Array:
+	if _torque_game == null:
+		_torque_game = TORQUE_SCENE.instantiate()
+		_hud.get_parent().add_child(_torque_game)
+	var ticket: int = _stall.visit
+	var here: Callable = func() -> bool:
+		return _stall.visible and _stall.visit == ticket and _stall.can_open() and GameState.local_player_id not in CoopBeds.in_bed
+	_stall.sheet.hide()
+	_stall.hidden.connect(_torque_game.skip)
+	GameClock.day_started.connect(_stall.close.unbind(1))
+	_torque_game.setup_hint = "Skip to keep your range."
+	var score: int = await _play_torque(_torque_game, Time.get_ticks_usec(), "The trail board's wheel nuts", here)
+	if not is_inside_tree():
+		return []
+	_torque_game.setup_hint = ""
+	GameClock.day_started.disconnect(_stall.close.unbind(1))
+	_stall.hidden.disconnect(_torque_game.skip)
+	_stall.sheet.show()
+	if not here.call():
+		if _stall.visible and ticket == _stall.visit:
+			_stall.close()
+		if not _stall.visible:
+			_stall.unblock()
+		return []
+	_stall.message.grab_focus()
+	return [score, _round_helper]
 
 
 func _service_at_stall() -> String:
