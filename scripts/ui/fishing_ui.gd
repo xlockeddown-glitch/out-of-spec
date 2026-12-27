@@ -33,6 +33,14 @@ var _focus_before: Control
 var _playing: bool = false
 var _watch_spot: bool = false
 var _pressed: bool = false
+var _released: bool = false
+var _way: int = 0
+var _held: Dictionary = {}
+var _earliest: int = 0
+var _landing: bool = false
+var _hot: bool = false
+var _press_word: String
+var _lesson: String
 var _skip_input: bool = false
 ## The log, the bag or the notebook opened from this panel: while it is up, a press is its own.
 var _over: Control
@@ -80,9 +88,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
-	if _spot in Fishing.OUTDOORS:
+	if _spot != "":
 		# Keep the walker and the cast in view above the controls.
 		center.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		center.anchor_left = 0.0
+		center.anchor_right = FieldPhoneHUD.left_anchor(get_viewport_rect().size)
 		center.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		center.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		# The farm's on-foot hint occupies the last row.
@@ -95,10 +105,10 @@ func _ready() -> void:
 	panel.custom_minimum_size = Vector2(1000 if _bag_mode else 720, 0)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 8 if _spot in Fishing.OUTDOORS else 12)
+	column.add_theme_constant_override(&"separation", 8 if _spot != "" else 12)
 	panel.add_child(column)
 	var header := PanelContainer.new()
-	if _spot in Fishing.OUTDOORS:
+	if _spot != "":
 		# Leave room above the river report for the walker at large text sizes.
 		header.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
 		_title = ScopeTheme.label("", ScopeTheme.CARD_INK, 24)
@@ -117,7 +127,7 @@ func _ready() -> void:
 		_build_bar(column)
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 22)
 	_close.pressed.connect(close)
-	if _spot in Fishing.OUTDOORS:
+	if _spot != "":
 		_buttons.add_child(_close)
 		var ring: StyleBoxFlat = ScopeTheme.focus_box()
 		ring.draw_center = false
@@ -135,6 +145,7 @@ func _ready() -> void:
 		GameState.fish_market_changed.connect(_on_market_changed)
 	else:
 		GameState.farm_loaded.connect(_on_load)
+		CoopSession.lost.connect(_on_load)
 		_watch_spot = Fishing.at_spot(GameState, GameState.local_player_id, _spot)
 		_cast()
 
@@ -322,8 +333,10 @@ func _refill(said: String = "") -> void:
 func _build_bar(column: VBoxContainer) -> void:
 	_title.text = Fishing.spot_name(_spot).to_upper()
 	_water = ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, 18)
+	_water.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_water)
 	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _spot == Fishing.PUCKER_LAKE:
 		_build_catch(column)
 	else:
@@ -337,11 +350,9 @@ func _build_bar(column: VBoxContainer) -> void:
 	_again = ScopeTheme.button("CAST AGAIN", 22)
 	_again.pressed.connect(_cast)
 	_again.visible = false
-	_buttons = column
-	if _spot in Fishing.OUTDOORS:
-		_buttons = HBoxContainer.new()
-		_buttons.add_theme_constant_override(&"separation", 14)
-		column.add_child(_buttons)
+	_buttons = HBoxContainer.new()
+	_buttons.add_theme_constant_override(&"separation", 14)
+	column.add_child(_buttons)
 	_buttons.add_child(_again)
 	var log_button: Button = ScopeTheme.button("DEEP WATER" if _spot in Fishing.LOCAL_POOLS else "CATCH LOG", 22)
 	log_button.pressed.connect(_open_log)
@@ -380,11 +391,14 @@ func _open_log() -> void:
 
 ## The log's lines are only text: up and down scroll them, and the focus stays on CLOSE.
 func _input(event: InputEvent) -> void:
-	if _playing and not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not Pads.is_key_down(KEY_ALT):
-		var focus: Control = get_viewport().gui_get_focus_owner()
-		if event.is_action_pressed(&"interact") or (event.is_action_pressed(&"ui_accept") and (focus == null or focus == _track)):
-			_pressed = true
-			get_viewport().set_input_as_handled()
+	if PlaytestNotes.is_typing() or is_instance_valid(_over) or is_queued_for_deletion():
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+		accept_event()
+		return
+	if _playing and not Pads.is_key_down(KEY_ALT):
+		_play_input(event)
 	if not _log_mode or PlaytestNotes.is_typing():
 		return
 	var way: int = 0
@@ -396,10 +410,54 @@ func _input(event: InputEvent) -> void:
 	_scroll.scroll_vertical += way * LOG_STEP_PX
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_cancel") and not is_instance_valid(_over) and not PlaytestNotes.is_typing():
+		close()
+		accept_event()
+
+
+func _play_input(event: InputEvent) -> void:
+	var on_track: bool = _track.has_focus() or get_viewport().gui_get_focus_owner() == null
+	var mouse: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
+	if mouse and not _track.get_global_rect().has_point(event.position) and (event.is_pressed() or not _bar.reeling):
+		return
+	var side: int = 0
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		var key := Vector2i(event.device, event.axis)
+		if absf(event.axis_value) < DialUI.STICK_REST:
+			_held.erase(key)
+			return
+		var tilt: int = int(signf(event.axis_value))
+		if absf(event.axis_value) < DialUI.STICK_PUSH or _held.get(key) == tilt:
+			accept_event()
+			return
+		_held[key] = tilt
+		if event.axis == JOY_AXIS_LEFT_X:
+			side = tilt
+	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right"):
+		side = -1 if event.is_action_pressed(&"ui_left") else 1
+	if _bar.steering() and (mouse or (on_track and side != 0)):
+		if mouse and event.is_pressed():
+			side = -1 if event.position.x < _track.get_global_rect().get_center().x else 1
+		if side != 0:
+			_way = side
+		accept_event()
+	elif mouse or (on_track and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept"))) \
+			or (on_track and (event.is_action_released(&"interact") or event.is_action_released(&"ui_accept"))):
+		if event.is_pressed():
+			_pressed = true
+			_track.grab_focus()
+		else:
+			_released = true
+		accept_event()
+
+
 func _cast() -> void:
-	_close.grab_focus()
-	_again.visible = false
+	_track.grab_focus()
+	_again.hide()
 	_playing = false
+	_bar = null
+	_track.queue_redraw()
 	_info.text = "Waiting for a bite..."
 	if _picture != null:
 		_picture.hide()
@@ -408,18 +466,87 @@ func _cast() -> void:
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
-	if not bite is Dictionary or not bool((bite as Dictionary).get("ok", false)):
-		_info.text = str((bite as Dictionary).get("reason", "No bite.")) if bite is Dictionary else "No bite."
-		# A bite that was waiting got away, or the line is still settling: cast again.
-		# Only a real dead end (no water here, level gate, empty water) hides the button.
-		_again.visible = bite is Dictionary and (bool((bite as Dictionary).get("escaped", false)) or bool((bite as Dictionary).get("retry", false)))
+	if _lost(bite):
+		return
+	if not bite.get("ok", false):
+		_info.text = str(bite.get("reason", "No bite."))
+		_again.visible = bite.get("escaped", false) or bite.get("retry", false)
 		_focus_next()
 		return
-	var level: int = int((bite as Dictionary).get("level", 1))
-	_bar = FishingBar.new(level, float((bite as Dictionary).get("difficulty", 0.5)))
-	_info.text = "A bite! Press %s with the marker in the zone." % Controls.key_label(&"interact")
+	if not bite.get("style") is String or bite.style not in FishingBar.STYLES or not bite.get("special") is bool:
+		_clear_line("Unknown bite. The line is in.")
+		return
+	_begin(bite, MinigameSettings.mode())
+
+
+func _begin(bite: Dictionary, mode: int) -> void:
+	_hot = bite.get("hot", false)
+	_bar = FishingBar.new(bite.level, bite.difficulty, null, bite.style, bite.special, mode)
+	_earliest = Time.get_ticks_msec() + Fishing.MIN_REEL_MSEC
 	_playing = true
 	_skip_input = true
+	_held.clear()
+	for pad: int in Pads.connected():
+		for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			var tilt: float = Pads.axis_value(pad, axis)
+			if absf(tilt) >= DialUI.STICK_REST:
+				_held[Vector2i(pad, axis)] = int(signf(tilt))
+	_press_word = Controls.prompt(&"interact")
+	_lesson = ""
+	var key: String = "fishing_" + _bar.style
+	if not _bar.off and not MinigameSettings.practiced(key):
+		_lesson = {"steady": "Aim for the middle.", "double": "Both marks share one sweep.",
+			"turner": "The mark can turn back.", "long": "A quick tap keeps the reel going.",
+			"easy": "One wide mark this time.", "special": "Tire it, turn it, then land it."}[_bar.style]
+		MinigameSettings.mark_practiced(key)
+	_cue()
+	_focus_next()
+
+
+func _cue() -> void:
+	var words: String = "Tap the mark with %s or click." % _press_word
+	if _bar.hint_left > 0:
+		words = "A big shadow! Bubbles rise. The rod bends."
+	elif _bar.off:
+		words = "Tap %s or click to reel in." % _press_word
+	elif _bar.tug():
+		words = "Hold %s or tap twice. Stop in the band." % _press_word
+		if _bar.reeling:
+			words = "Tight! Let go or tap." if _bar.press_quality() > 0 else "Reeling. Stop in the band."
+		words = ("Tire it. " if _bar.special else "Long fight. ") + words
+	elif _bar.steering():
+		words = "Turn it! Press or click " + ("LEFT." if _bar.turn < 0 else "RIGHT.")
+	elif _bar.special:
+		words = "Land it! " + words
+	elif _bar.style == "double":
+		words = "Double tap. Tap each mark in turn."
+	elif _bar.style == "turner":
+		words = ("Turning soon! " if _bar.turning_soon() else "Turner. ") + words
+	elif _bar.style == "easy":
+		words = "Easy catch. " + words
+	elif _bar.style == "steady":
+		words = "Steady. " + words
+	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
+	_info.text = words + ("  " + _lesson if _lesson != "" else "")
+
+
+func _lost(answer: Variant) -> bool:
+	if answer is Dictionary and answer.get("reason", "") not in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		return false
+	_clear_line("No reply from the host. Check your catch log.")
+	return true
+
+
+func _clear_line(words: String) -> void:
+	FarmCommands.request(&"fish_cancel")
+	_hot = false
+	_landing = false
+	_playing = false
+	_bar = null
+	_title.text = Fishing.spot_name(_spot).to_upper()
+	_track.queue_redraw()
+	_info.text = words
+	_again.show()
 	_focus_next()
 
 
@@ -431,38 +558,47 @@ func _process(delta: float) -> void:
 		_refill()  # dawn: full prices and a new order
 	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
 		_refill(OUT_OF_DATE)  # what the second press would sell is not what it says
+	if _landing and Time.get_ticks_msec() >= _earliest:
+		_landing = false
+		_reel()
 	if not _playing or _bar == null:
 		return
 	# The press that cast the line (or answered the last catch) must not stop the marker, nor Alt+Enter.
-	var pressed: bool = _pressed and not _skip_input
+	if _skip_input:
+		_way = 0
+		_released = false
+	_step(delta, _pressed and not _skip_input)
 	_pressed = false
+	_released = false
+	_way = 0
 	_skip_input = false
-	_step(delta, pressed)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel"):
-		close()
-		get_viewport().set_input_as_handled()
 
 
 func _step(delta: float, press: bool) -> void:
-	var event: FishingBar.Event = _bar.step(delta, press)
+	var event: FishingBar.Event = _bar.step(delta, press, _released, _way)
 	_track.queue_redraw()
 	if event == FishingBar.Event.FINISHED:
 		_playing = false
-		_reel()
+		_landing = true
+		_info.text = "Reeling in..."
+	else:
+		_cue()
 
 
 func _reel() -> void:
-	if not is_instance_valid(_over):
-		_close.grab_focus()
 	var outcome: Dictionary = _bar.result()
-	var pm: int = roundi(float(outcome["quality"]) * 1000.0) if bool(outcome["caught"]) else 0
+	var pm: int = maxi(1, roundi(float(outcome.quality) * 1000.0)) if outcome.caught else 0
 	var got: Variant = await FarmCommands.request(&"fish_reel", [pm])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
-	if got is Dictionary and bool((got as Dictionary).get("ok", false)):
+	if _lost(got):
+		return
+	_hot = got.get("hot", false)
+	_title.text = Fishing.spot_name(_spot).to_upper() + ("    Hot streak!" if _hot else "")
+	_track.queue_redraw()
+	if got.has("junk"):
+		_info.text = got.junk
+	elif got.get("ok", false):
 		var catch: Dictionary = got
 		# A guest keeps its own copy of the log entry and bag the host sent.
 		if FarmCommands.guest:
@@ -522,15 +658,55 @@ func _offer_again() -> void:
 
 
 func _draw_track() -> void:
-	var size_px: Vector2 = _track.size
-	_track.draw_rect(Rect2(Vector2.ZERO, size_px), ScopeTheme.INK_MUTED.darkened(0.6))
-	if _bar == null:
-		return
-	var zone := Rect2((_bar.center - _bar.width * 0.5) * size_px.x, 0.0, _bar.width * size_px.x, size_px.y)
-	_track.draw_rect(zone, ScopeTheme.TEAL.darkened(0.2))
-	_track.draw_rect(Rect2(_bar.marker * size_px.x - 3.0, 0.0, 6.0, size_px.y), ScopeTheme.INK)
+	var rect := Rect2(Vector2.ZERO, _track.size)
+	_track.draw_rect(rect, ScopeTheme.GLASS_DEEP)
 	if _track.has_focus():
-		_track.draw_rect(Rect2(Vector2.ZERO, size_px).grow(4), ScopeTheme.TEAL, false, ScopeTheme.FOCUS_BORDER)
+		_track.draw_rect(rect.grow(4), ScopeTheme.TEAL, false, ScopeTheme.FOCUS_BORDER)
+	if _hot:
+		_track.draw_rect(rect, ScopeTheme.AMBER, false, 3)
+	if _bar == null or _bar.finished:
+		return
+	var w: float = rect.size.x
+	if _bar.hint_left > 0:
+		var bob: float = 0 if GameSettings.reduced_effects() else sin(_bar.hint_left * 5) * 4
+		var at := Vector2(w * 0.5, 21 + bob)
+		_track.draw_set_transform(at, 0, Vector2(3, 1))
+		_track.draw_circle(Vector2.ZERO, 14, ScopeTheme.INK_DIM)
+		_track.draw_set_transform(Vector2.ZERO)
+		_track.draw_line(at + Vector2(-80, -14), at, ScopeTheme.INK, 2)
+		_track.draw_circle(at, 8, ScopeTheme.AMBER)
+		for i: int in 4:
+			_track.draw_circle(at + Vector2(50 + 15 * i, 6 - 5 * i), 3 + i, ScopeTheme.TEAL, false, 2)
+	elif _bar.steering():
+		var left: bool = _bar.turn < 0
+		_track.draw_rect(Rect2(0 if left else w / 2, 0, w / 2, rect.size.y), ScopeTheme.TEAL.darkened(0.6))
+		_track.draw_line(Vector2(w / 2, 42), Vector2(w / 2 + _bar.turn * 70, 4), ScopeTheme.AMBER, 6)
+		_track.draw_string(ScopeTheme.body_font(), Vector2(w * 0.25 - 25, 30), "LEFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ScopeTheme.INK)
+		_track.draw_string(ScopeTheme.body_font(), Vector2(w * 0.75 - 30, 30), "RIGHT", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ScopeTheme.INK)
+	elif _bar.off:
+		_track.draw_circle(rect.get_center(), 15, ScopeTheme.TEAL, false, 5)
+	else:
+		var tight: bool = _bar.tug() and _bar.press_quality() > 0
+		if _bar.tug():
+			_track.draw_rect(Rect2(0, 0, w * _bar.marker, 33), ScopeTheme.INK_DIM)
+		if _bar.style == "double" and _bar.round_index == 0:
+			_mark(w * 0.75, ScopeTheme.INK_MUTED)
+		_mark(w * _bar.center, ScopeTheme.AMBER if tight or _bar.turning_soon() else ScopeTheme.TEAL)
+		_track.draw_rect(Rect2(_bar.marker * w - 3, 0, 6, 34), ScopeTheme.INK)
+		if _bar.press_quality() > 0:
+			_track.draw_circle(Vector2(_bar.marker * w, 17), 8, ScopeTheme.INK)
+	for i: int in _bar.rounds:
+		var span: float = w / _bar.rounds
+		var color: Color = ScopeTheme.INK_DIM
+		if i < _bar.qualities.size():
+			color = ScopeTheme.TEAL if _bar.qualities[i] > 0 else ScopeTheme.RED
+		_track.draw_rect(Rect2(i * span + 2, 37, span - 4, 5), color)
+
+
+func _mark(x: float, color: Color) -> void:
+	var width: float = _bar.width * _track.size.x
+	_track.draw_rect(Rect2(x - width / 2, 0, width, 33), color.darkened(0.25))
+	_track.draw_line(Vector2(x, 0), Vector2(x, 33), ScopeTheme.GLASS_DEEP, 3)
 
 
 func _on_load() -> void:
@@ -543,6 +719,11 @@ func close() -> void:
 		return
 	if is_instance_valid(_over):
 		_over.close()
+	_held.clear()
+	_pressed = false
+	_released = false
+	_way = 0
+	_landing = false
 	if _watch_spot:
 		FarmCommands.request(&"fish_cancel")
 	_playing = false
