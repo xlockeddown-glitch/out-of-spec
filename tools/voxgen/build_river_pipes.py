@@ -15,7 +15,7 @@ from build_marmalade import (BISCUIT, BRASS, BRONZE, CEDAR, CREAM, DEEP, GOLD, H
                              HONEY, INK, IRON, LEAF, MILK, MINT, MOSS, OAK, ORANGE,
                              PEEL, PINE, RUST, SAGE, SILVER, SKY, TIN)
 from build_maybe import disc, preview, stack
-from build_models import OUT
+from build_models import OUT, parse_out_arg, skip_contracted
 from build_river_pump import compact_glb
 from voxlib import Model
 
@@ -332,11 +332,15 @@ def preview_sheet(pipe, dive, meter, tank, outfall, spout):
 if __name__ == "__main__":
     models = (river_pipe(), river_pipe_dive(), river_flow_meter(),
               river_weigh_tank(), river_outfall(), river_spout())
+    out, explicit, _ = parse_out_arg(None, OUT, ("--preview",))
     for model in models:
-        path = OUT / f"{model.name}.glb"
+        if skip_contracted(model.name, out, explicit):
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
+        path = out / f"{model.name}.glb"
         model.write_glb(path)
         compact_glb(path)
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, "x/y/z (m)", tuple(n / 20 for n in model.size()), path.stat().st_size, "bytes")
     print(__doc__.split("\n\n", 1)[1].strip())
     if "--preview" in sys.argv:

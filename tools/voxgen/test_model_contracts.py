@@ -40,6 +40,12 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
     "bram_fuel_stand": ["awning", "badge", "cans", "drum", "pump", "rack", "sign"],
     "buying_meter": ["base", "bolts", "dial", "frame", "hood", "name", "pan", "posts", "sticker", "trim"],
     "farm_fuel_pump": ["badge", "bezel", "dial", "enamel", "globe", "hose", "lever", "meter", "nozzle"],
+    "river_outfall": ["grate", "lip", "moss", "pipe", "socket", "stone"],
+    "river_pipe_tee": ["collar", "pipe", "saddles", "socket"],
+    "river_plant_drum": ["bottom", "cuffs", "hoops", "hose", "scale", "staves", "stub", "water"],
+    "river_plant_filter": ["cartridge", "clamps", "dial", "drain", "hinge", "lid", "pipe", "socket", "stand", "tubes"],
+    "river_plant_panel": ["beacon", "buttons", "cabinet", "plinth", "roof", "screen", "test"],
+    "river_plant_tank": ["bands", "feet", "level", "lid", "mast", "pipe", "port", "shell", "socket", "tap"],
     "maybe_shed": ["awning", "door", "roof", "sign", "sill", "stacks", "walls", "windows"],
     "relay_mast": ["dish", "emit_bay_lamp", "emit_beacon", "emit_fiber", "mast", "receiver"],
     # Single-"Body" mesh exports from cute_nature.py and cute_props.py (for HillDressing / scatter loaders).
@@ -305,7 +311,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 167
+    assert len(keys) == 180
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -436,7 +442,7 @@ def test_script_never_writes_contracted_models_into_assets(script, tmp_path, mon
     monkeypatch.setattr(sys, "argv", [script])
     runpy.run_path(str(VOXGEN / script), run_name="__main__")
     written = {p.stem for p in fake_assets.rglob("*") if p.suffix in (".glb", ".vox")}
-    if script in ("build_river_pump.py", "build_short_measure.py",):
+    if script in ("build_river_pump.py", "build_river_bridge.py", "build_river_plant_small.py", "build_river_plant.py", "build_river_pipes.py", "build_short_measure.py",):
         assert not written
         out = tmp_path / "outside"
         monkeypatch.setattr(sys, "argv", [script, "--out", str(out)])

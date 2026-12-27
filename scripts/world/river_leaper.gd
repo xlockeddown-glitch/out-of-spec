@@ -58,6 +58,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if GameSettings.reduced_effects() or GameClock.paused:
+		return
 	if _leap_s >= 0.0:
 		_leap(delta)
 		return

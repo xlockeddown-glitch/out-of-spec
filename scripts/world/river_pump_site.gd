@@ -278,12 +278,12 @@ static func build() -> RiverPumpSite:
 	var stream_h: float = OUTFALL_MOUTH.y - BASIN_WATER_Y
 	var stream_at := Vector3(OUTFALL_MOUTH.x, BASIN_WATER_Y + stream_h * 0.5, OUTFALL_MOUTH.z)
 	var water_mat: StandardMaterial3D = TunnelLook.flat_mat(WATER_COLOR)
-	site._stream_dribble = TunnelLook.part(TunnelLook.box(Vector3(0.04, stream_h, 0.04)), stream_at, water_mat)
+	site._stream_dribble = TunnelLook.part(TunnelLook.cylinder(0.02, stream_h), stream_at, water_mat)
 	site._stream_dribble.name = "StreamDribble"
 	site._stream_dribble.visible = false
 	outfall.add_child(site._stream_dribble)
 
-	site._stream_steady = TunnelLook.part(TunnelLook.box(Vector3(0.18, stream_h, 0.18)), stream_at, water_mat)
+	site._stream_steady = TunnelLook.part(TunnelLook.cylinder(0.09, stream_h), stream_at, water_mat)
 	site._stream_steady.name = "StreamSteady"
 	site._stream_steady.visible = false
 	outfall.add_child(site._stream_steady)
@@ -342,6 +342,35 @@ func _build_plant() -> void:
 		var pipe: Node3D = _place(plant, "PlantCleanPipe%d" % i, Vector2(CLEAN_PIPE_XS[i], FILTER_AT.y), 0.0)
 		ClaimPatch.model(pipe, "river_pipe", 0.05, PIPE_SIZE)
 		ClaimPatch.solid(pipe, PIPE_SIZE)
+
+	# The tee sits at ground level. Each leg turns under the path and rises into a dive.
+	RoundKit.node(plant, "BuriedFeed", "river_buried_feed", func(art: RoundKit) -> void:
+		for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD]:
+			var branch: bool = side == Vector3.FORWARD
+			var start: Vector3 = tee.position + Vector3.UP * TEE_SINK_M + side * (0.75 if branch else 0.5)
+			var end := Vector3(TEE_X, 0, PIPE_Z) + side * 1.8
+			if branch:
+				end = feed.position + Vector3.LEFT * 0.2
+			var path: Array[Vector3] = RoundKit.curve([start, start + side * 0.18,
+				start + side * 0.52 + Vector3.DOWN * 0.32, end - side * 0.35 + Vector3.DOWN * 0.39,
+				end + Vector3.DOWN * 0.21, end])
+			path[1].y = 0
+			path[-2] = end + Vector3.DOWN * 0.04
+			# Open ends meet the flanges without a flat cap flickering on the dirt.
+			var rows: Array[PackedVector3Array] = []
+			var across: Vector3 = side.cross(Vector3.UP)
+			for i: int in path.size():
+				var axis: Vector3 = (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+				across = across.slide(axis).normalized()
+				var row := PackedVector3Array()
+				for j: int in 20:
+					row.append(path[i] + across.rotated(axis, -TAU * j / 20.0) * 0.15)
+				rows.append(row)
+			art.skin(rows, [Color("#ffdba5")]))
+	# The tank's back is inset from its solid. Seat the last flange on the inlet.
+	RoundKit.node(plant, "TankCoupling", "river_tank_coupling", func(art: RoundKit) -> void:
+		var end := Vector3(CLEAN_PIPE_XS.back() + 1.0, 0.25, FILTER_AT.y)
+		art.rod(end, end + Vector3.RIGHT * 0.1, 0.176, Color("#e7983e"), 20))
 
 	var panel: Node3D = _place(plant, "PlantPanel", PANEL_AT, PANEL_YAW)
 	ClaimPatch.model(panel, "river_plant_panel", 0.05, PANEL_SIZE)
@@ -422,6 +451,8 @@ func _process(delta: float) -> void:
 		_look_left_s = ClaimPatch.LOOK_EVERY_S
 		_look_at = ClaimPatch.nearest_player(DownstreamCase.RILL_AT)
 	ClaimPatch.turn_to(rill, _look_at, delta)
+	if GameSettings.reduced_effects() or GameClock.paused:
+		return
 	if _pump_on and is_instance_valid(_wheel):
 		_wheel.rotate_x(WHEEL_SPIN_RAD_S * delta)
 	if _relief_steam != null and _relief_steam.visible:

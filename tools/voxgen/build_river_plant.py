@@ -17,7 +17,7 @@ from build_marmalade import (AMBER, BISCUIT, BRASS, BRONZE, CREAM, DEEP, GOLD, I
                              IRON, LEAF, MILK, MINT, MOSS, ORANGE, PEEL, PINE, RED,
                              SAGE, SEA, SKY, TIN)
 from build_maybe import disc, preview, stack
-from build_models import OUT
+from build_models import OUT, parse_out_arg, skip_contracted
 from build_river_pipes import enamel, socket
 from build_river_pump import compact_glb
 from voxlib import Model
@@ -293,13 +293,17 @@ def preview_sheet(cartridge, panel, tank):
 
 if __name__ == "__main__":
     models = (river_plant_filter(), river_plant_panel(), river_plant_tank())
+    out, explicit, _ = parse_out_arg(None, OUT, ("--preview",))
     for model in models:
+        if skip_contracted(model.name, out, explicit):
+            continue
+        (out / "source").mkdir(parents=True, exist_ok=True)
         assert len(model.voxels) < 14000
-        path = OUT / f"{model.name}.glb"
+        path = out / f"{model.name}.glb"
         model.write_glb(path)
         compact_glb(path)
         size = fit_readouts(path)
-        model.write_vox(OUT / "source" / f"{model.name}.vox")
+        model.write_vox(out / "source" / f"{model.name}.vox")
         print(model.name, "x/y/z (m)", size, len(model.voxels), "voxels", path.stat().st_size, "bytes")
     print(__doc__.split("\n\n", 1)[1].strip())
     if "--preview" in sys.argv:

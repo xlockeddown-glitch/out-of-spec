@@ -7,13 +7,18 @@ import numpy as np
 
 import build_fuel as f
 import build_short_measure as b
-from cute413_shuttle import Hopper, X, Y, Z
+import build_marmalade as c
+import build_river_bridge as stone
+from cute392_river_pump_house import House
+from cute413_shuttle import Hopper, X, Y, Z, unit
+from cute_mesh_glb import rotation_to
+from cute_near_lab import _ring
 from cute_round_buildings import sheet
 
 
 def dial(m: Hopper, at: np.ndarray, radius: float, axis: np.ndarray = Z,
          needle: bool = True) -> None:
-    up = np.cross(axis, X)
+    up = -Z if axis[1] else Y
     for depth, r, paint in [(-.13, 1, b.INK), (-.06, .92, b.GOLD), (0, .81, b.MILK)]:
         m.disc("dial", paint, at+depth*radius*axis, axis, radius*r, radius*.15, 28)
     for a in np.linspace(-1.32, 1.32, 7):
@@ -157,7 +162,278 @@ def buying_meter() -> Hopper:
     return m
 
 
-MODELS = (farm_fuel_pump, farm_fuel_tank, bram_fuel_stand, bram_bench, buying_meter)
+def socket(m: Hopper, at: np.ndarray, axis: np.ndarray) -> None:
+    # Each flange ends in a flat ring, flush with its mate.
+    House.turn(m, "socket", [c.BRONZE, c.BRASS, c.GOLD, c.GOLD, c.INK], at, axis,
+               [(3, -3), (4, -2.5), (4, -.5), (3.55, 0), (2.24, 0), (0, 0)], 20)
+
+
+def run(m: Hopper, half: int) -> None:
+    m.pipe("pipe", c.CREAM, [5*Y-(half-3)*X, 5*Y+(half-3)*X], 3, 20)
+    for s in (-1, 1):
+        socket(m, 5*Y+s*half*X, s*X)
+
+
+def river_pipe() -> Hopper:
+    m = Hopper("river_pipe")
+    run(m, 20)
+    m.disc("band", c.ORANGE, 5*Y, X, 3.26, 4, 20)
+    for x in (-11, 11):
+        m.deck("saddles", c.HIDE, (x, 1, 0), (6, 2, 10), 1.6, .55)
+        m.deck("saddles", c.CEDAR, (x, 2.36, 0), (4, 2, 8), 1.4, .52)
+        m.disc("saddles", c.GOLD, (x, 2.2, 0), Z, .57, 8.3)
+    return m
+
+
+def river_pipe_tee() -> Hopper:
+    m = Hopper("river_pipe_tee")
+    run(m, 10)
+    m.pipe("pipe", c.CREAM, [5*Y-12*Z, 5*Y], 3, 20)
+    socket(m, 5*Y-15*Z, -Z)
+    for z, r, paint in [(-5, 4, c.BRASS), (-9, 3.27, c.ORANGE)]:
+        m.disc("collar", paint, (0, 5, z), Z, r, 2, 20)
+    m.deck("saddles", c.HIDE, (0, 1, 2), (7, 2, 26), 2, .6)
+    return m
+
+
+def bend(m: Hopper, path: list[np.ndarray], normal: np.ndarray, radius: float) -> None:
+    angle = np.arange(20)*pi/10
+    rows = []
+    for center, tangent in zip(path, np.gradient(path, axis=0)):
+        side = np.cross(unit(tangent), normal)
+        rows.append(center+radius*(np.outer(np.cos(angle), normal)+np.outer(np.sin(angle), side)))
+    m.skin("pipe", c.CREAM, rows)
+
+
+def river_pipe_dive() -> Hopper:
+    m = Hopper("river_pipe_dive")
+    socket(m, -10*X+5*Y, -X)
+    arc = [4*sin(a)*X+(1+4*cos(a))*Y for a in np.linspace(0, pi/2, 11)]
+    bend(m, [-7*X+5*Y, -X+5*Y, *arc, 4*X], Z, 3)
+    m.disc("band", c.ORANGE, (-4.5, 5, 0), X, 3.24, 2)
+    m.disc("stone", c.TIN, (4, .8, 0), Y, 6, 1.6, 24)
+    m.disc("seat", c.BRONZE, (4, 1.5, 0), Y, 4, 1.7, 20)
+    return m
+
+
+def river_flow_meter() -> Hopper:
+    m = Hopper("river_flow_meter")
+    run(m, 10)
+    m.deck("plinth", c.MOSS, Y, (13, 2, 12), 3, .6)
+    m.disc("meter", c.BRASS, 7*Y, Y, 5.7, 11, 24)
+    m.disc("crest", c.DEEP, (0, 6, -5.5), Z, 3.5, 1.55)
+    m.disc("crest", c.SKY, (0, 6, -6.46), Z, 1.84, 1.08)
+    m.box("counter", c.SAGE, (0, 17, 0), (15, 11, 9), 3.6, 1.9, steps=4, roll=2)
+    m.deck("hood", c.LEAF, (0, 21.6, -.8), (16, 2.8, 10), 3, 1.2)
+    m.box("window", c.PINE, (0, 17, -4.2), (12, 6, 1.2), 2, .4)
+    m.box("window", c.CREAM, (0, 17, -4.6), (10, 5, .8), 1.5, .3)
+    return m
+
+
+def river_outfall() -> Hopper:
+    m = Hopper("river_outfall")
+    socket(m, -16*X+5*Y, -X)
+    lower = [(-12+4*sin(a))*X+(9-4*cos(a))*Y for a in np.linspace(0, pi/2, 9)]
+    upper = [(-2-6*cos(a))*X+(23+6*sin(a))*Y for a in np.linspace(0, pi, 21)]
+    bend(m, [-13*X+5*Y, *lower, *upper, 4*X+21*Y], Z, 3)
+    m.disc("lip", c.BRASS, (4, 21.5, 0), Y, 4, 3, 20)
+    m.disc("pipe", c.ORANGE, (-8, 17, 0), Y, 3.32, 2)
+    m.disc("stone", c.TIN, (-8, 1, 0), Y, 6, 2)
+    # A hollow stone curb leaves the stream and drain visible from above.
+    House.turn(m, "stone", c.SILVER, 2*X, Y, [(14, 0), (14, 3), (13.3, 4),
+               (11.5, 4), (11, 3.5), (11, 0)], 32)
+    m.disc("grate", c.IRON, (2, .55, 0), Y, 11.3, 1.1, 24)
+    for x in range(-6, 11, 3):
+        m.disc("grate", c.TIN, (x, 1.1, 0), Z, .4, 2*(121-(x-2)**2)**.5)
+    for x, z in [(-5, 10), (10, 9), (8, -11)]:
+        m.oval("moss", c.MOSS, (x, 4, z), (1.6, .75, 1.2))
+    return m
+
+
+def river_spout() -> Hopper:
+    m = Hopper("river_spout")
+    House.turn(m, "clamp", c.BRASS, 5*Y, X, [(3, -3), (3.7, -3), (4, -2.7),
+               (4, 2.7), (3.7, 3), (3, 3), (3, -3)], 20)
+    m.disc("valve", c.BRONZE, 13*Y, Y, 3, 10)
+    m.disc("stem", c.GOLD, (5, 15, 0), X, 1.5, 6)
+    m.add("wheel", c.SAGE, _ring((0, 0, 0), 5, 1, 1, 24, 6))
+    for p, n, _ in m.parts["wheel"][c.SAGE]:
+        p[:] = p @ rotation_to(X).T + (6, 15, 0)
+        n[:] = n @ rotation_to(X).T
+    for v in (Y, Z):
+        m.pipe("wheel", c.SAGE, [6*X+15*Y+s*5*v for s in (-1, 1)], .57)
+    left = [(26.83+6*sin(a))*Y+(6*cos(a)-6)*Z for a in np.linspace(0, pi/2, 10)]
+    right = [(28.83+4*cos(a))*Y-(44+4*sin(a))*Z for a in np.linspace(0, pi/2, 10)]
+    bend(m, [17*Y, *left, *right, 28*Y-48*Z], X, 2)
+    m.disc("lip", c.BRASS, (0, 28.5, -48), Y, 3, 3)
+    for z in (-40, -11):
+        m.disc("bands", c.ORANGE, (0, 32.83, z), Z, 2.17, 2)
+    m.pipe("brace", c.MOSS, [(0, 17, 0), (0, 32, -22)], 1)
+    return m
+
+
+def tub(m: Hopper, r: float, h: float, base: float) -> None:
+    m.disc("bottom", c.BISCUIT, (0, base/2, 0), Y, r, base, 32)
+    House.turn(m, "staves", c.CREAM, Y*0, Y, [(r-.5, base-.8), (r, base), (r, h-.65),
+               (r-.55, h), (r-1.6, h), (r-2, h-.45), (r-2, base)], 32)
+    for y in (base+2, h-4):
+        House.turn(m, "hoops", c.BRASS, y*Y, Y, [(r-.1, -1), (r+.5, -.75),
+                   (r+.5, .75), (r-.1, 1)], 32)
+
+
+def river_plant_drum() -> Hopper:
+    m = Hopper("river_plant_drum")
+    tub(m, 6.5, 20, 2)
+    m.disc("water", c.SKY, (0, 11.6, 0), Y, 4.8, .8, 24)
+    m.box("scale", c.DEEP, (0, 10, -6.3), (4, 18, 1.38), 1, .31)
+    for y in range(2, 20, 2):
+        m.disc("scale", c.GOLD if y == 10 else c.MILK, (0, y, -6.85), X, .15, 3.6 if y == 10 else 2)
+    m.disc("stub", c.BRASS, (5.5, 4, -5), X, 2, 3)
+    arc = [(3.9+1.9*cos(a), 16+3*sin(a), -3.4-1.6*cos(a)) for a in np.linspace(0, pi, 11)]
+    m.pipe("hose", c.DEEP, [(5.8, 4, -5), *arc, (2, 14, -1.8)], .89, 12)
+    m.disc("cuffs", c.ORANGE, (5.8, 8, -5), Y, 1.2, 1.45)
+    return m
+
+
+def tap(m: Hopper, y: float) -> None:
+    m.disc("tap", c.BRASS, (0, y, -16), Z, 1.65, 7)
+    m.disc("tap", c.GOLD, (0, y-1, -19), Y, 2, 6)
+    m.disc("tap", c.ORANGE, (0, y+2.5, -19), X, 1, 6)
+
+
+def river_weigh_tank() -> Hopper:
+    m = Hopper("river_weigh_tank")
+    m.deck("scale", c.IRON, (0, 1, 0), (36, 2, 36), 5, .6)
+    m.deck("scale", c.HONEY, (0, 2.5, 0), (35, 1.5, 35), 5, .5)
+    tub(m, 14, 24, 6)
+    tap(m, 10)
+    m.disc("post", c.MOSS, (11, 17, 13), Y, 2.5, 30)
+    m.disc("bezel", c.SAGE, (11, 34, 14), Z, 8, 8, 28)
+    dial(m, np.array([11, 34, 10]), 8, -Z, False)
+    m.disc("adjuster", c.ORANGE, (11, 43, 14), Y, 2.3, 4)
+    return m
+
+
+def river_plant_filter() -> Hopper:
+    m = Hopper("river_plant_filter")
+    for s, z in [(-1, 3), (1, 0)]:
+        socket(m, (s*10, 5, z), s*X)
+        m.pipe("pipe", c.CREAM, [(s*7, 5, z), (0, 5, z)], 3, 20)
+        m.pipe("tubes", c.BRASS, [(s*6, 6, z), (s*6, 7, -5), (s*6, 9, -6),
+                                  (s*6, 23, -6), (s*5, 25, -6), (s*3, 25, -6)], .53)
+        for t in (-1, 1):
+            m.disc("stand", c.MOSS, (s*4, 3, t*5), Y, 2.55, 6)
+            m.disc("clamps", c.BRASS, (s*6, 32, t*5), Y, 1.4, 5)
+    m.disc("drain", c.BRASS, (-7, 4, -6), X, 1.85, 6)
+    m.disc("hinge", c.BRONZE, (0, 32, 7.5), X, 1.5, 6)
+    for y, r, h, paint in [(7, 7.6, 4, c.SAGE), (20, 7, 24, c.CREAM), (10, 7.5, 2, c.BRASS),
+                           (14, 7.2, 2, c.ORANGE), (32, 8, 2, c.BRASS), (37, 2, 2, c.ORANGE)]:
+        House.turn(m, "cartridge", paint, y*Y, Y, [(0, -h/2), (r-.45, -h/2), (r, .4-h/2),
+                   (r, h/2-.4), (r-.45, h/2), (0, h/2)], 24)
+    m.oval("lid", c.SAGE, 33*Y, (7.8, 3.8, 7.8), .77, lon=24)
+    dial(m, np.array([0, 26, -7.83]), 5, -Z, False)
+    return m
+
+
+def river_plant_panel() -> Hopper:
+    m = Hopper("river_plant_panel")
+    m.deck("plinth", c.PINE, 2*Y, (22, 4, 10), 3, 1)
+    m.box("cabinet", c.SAGE, 18*Y, (20, 32, 9), 3, 2, steps=4, roll=2)
+    m.deck("roof", c.MOSS, 33*Y, (22, 3, 10), 3, 1)
+    m.box("screen", c.IRON, (0, 27, -4.7), (17, 10, 1.5), 2, .61)
+    m.box("screen", c.DEEP, (0, 27, -5.25), (15, 8, .7), 1.35, .27)
+    m.box("test", c.CREAM, (0, 11, -4.7), (16, 12, 1.4), 2, .6)
+    m.box("test", c.DEEP, (0, 14, -5.25), (8, 3.4, .7), .91, .28)
+    for x, paint in [(-5, c.ORANGE), (0, c.MILK), (5, c.SKY)]:
+        m.disc("buttons", paint, (x, 19.5, -5), Z, 1.95, 2)
+    for x, paint in [(-4, c.RED), (4, c.INK)]:
+        m.disc("test", paint, (x, 9, -5.32), Z, 2.14, 1.18)
+        m.disc("test", c.TIN, (x, 9, -5.76), Z, 1, .48)
+    m.disc("beacon", c.BRASS, (-6, 34.5, 0), Y, 2.95, 1.7)
+    m.oval("beacon", c.AMBER, (-6, 36, 0), (2.35, 2, 2.35))
+    return m
+
+
+def river_plant_tank() -> Hopper:
+    m = Hopper("river_plant_tank")
+    for x in (-11, 11):
+        for z in (-11, 11):
+            m.disc("feet", c.MOSS, (x, 3, z), Y, 3.7, 6)
+    # Inlet on the back, 14 units off centre after the quarter turn.
+    socket(m, (14, 5, 17), Z)
+    m.pipe("pipe", c.CREAM, [(14, 5, 14), (14, 5, 5)], 3, 20)
+    socket(m, (20, 5, 0), X)
+    m.pipe("pipe", c.CREAM, [(17, 5, 0), (10, 5, 0)], 3, 20)
+    House.turn(m, "shell", c.CREAM, 0*Y, Y, [(0, 4), (14, 4), (16, 6), (16, 35), (0, 36)], 32)
+    for y, r, h, paint in [(9, 16.4, 6, c.SKY), (6, 17, 2, c.BRASS),
+                           (13, 17, 2, c.BRASS), (33, 17, 2, c.BRASS)]:
+        House.turn(m, "bands", paint, y*Y, Y, [(15.8, -h/2), (r, .28-h/2), (r, h/2-.28), (15.8, h/2)], 32)
+    m.oval("lid", c.SAGE, 35*Y, (17, 5, 17), .79, lon=32)
+    m.disc("mast", c.SEA, (7, 41, 4), Y, 2, 10)
+    m.disc("port", c.ORANGE, (-6, 40, -6), Y, 4, 4)
+    m.box("level", c.DEEP, (0, 22, -15.4), (8, 6, 2), 2, .6)
+    tap(m, 6)
+    return m
+
+
+def river_bridge_wall() -> Hopper:
+    """Three open drains under a continuous sloping coping."""
+    m = Hopper("river_bridge_wall")
+    p = "prop"
+    for i, (left, right) in enumerate([(-55, -33.2), (-26.8, -3.2), (3.2, 26.8), (33.2, 55)]):
+        x = (left+right)/2
+        m.box(p, stone.SANDSTONE[i], (x, 10.5, 0), (right-left, 21, 4.5), 1.18, .53)
+        m.box(p, stone.DAMP[i], (x, 14, 0), (right-left, 4.7, 4.64), 1.5, .46)
+        for z in (-2.18, 2.18):
+            m.oval(p, stone.MOSS, (x+3, 16, z), (2.1, 1.15, .32))
+    for x in (-30, 0, 30):
+        for i in range(9):
+            angles = np.linspace(i*pi/9, (i+1)*pi/9, 4)
+            rows = []
+            for a in angles:
+                rows.append([(x+r*cos(a), 16.3+r*sin(a), z)
+                             for r, z in [(3.2, -2.4), (5.55, -2.4), (5.55, 2.4), (3.2, 2.4)]])
+            m.skin(p, stone.KEYSTONE if i == 4 else stone.ARCH[i%2], rows, -1, True)
+    # Shear the two upper courses and cap to follow the road, leaving the sill level.
+    for y, h, depth, paint in [(23, 5.6, 4.55, stone.SANDSTONE[1]), (27.5, 5, 4.43, stone.SANDSTONE[0]),
+                               (30, 2.8, 5, stone.CAP)]:
+        m.box(p, paint, (0, y, 0), (109, h, depth), 1.12, .56, steps=4)
+        points, normals, _ = m.parts[p][paint][-1]
+        grade = .082*(np.clip((points[:, 1]-20)/5, 0, 1))
+        points[:, 1] += grade*(points[:, 0]+30)
+        normals[:, 0] -= grade*normals[:, 1]
+        normals[:] = unit(normals)
+    for x, h in [(-52.5, 31), (52.5, 40)]:
+        m.deck(p, stone.SANDSTONE[2], (x, h/2-1, 0), (5, h-2, 5), 1.6, .64)
+        m.deck(p, stone.KEYSTONE, (x, h-1.6, 0), (5, 3.2, 5), 1.6, 1)
+    return m
+
+
+def river_leaper() -> Hopper:
+    m = Hopper("river_leaper")
+    p = "prop"
+    a = np.arange(32)*pi/16
+    ring = np.c_[4.27*np.cos(a), a*0, -1.92*np.sin(a)]
+    m.skin(p, [(6, stone.CREAM), (14, stone.COPPER)],
+           [1.23*X+2.75*(1+sin(t))*Y+cos(t)*ring for t in np.linspace(-pi/2, pi/2, 15)])
+    m.oval(p, stone.TEAL, (.55, 5.03, 0), (1.37, .97, .55), .84)
+    for s in (-1, 1):
+        m.pipe(p, stone.TEAL, [(-2.1, 2.77, 0), (-4.52, 2.77+s*1.05, 0)], .72)
+        m.oval(p, stone.TEAL, (-4.55, 2.77+s*1.05, 0), (.95, 1.03, .66), .86)
+        m.oval(p, stone.TEAL, (0, 2.25, s*1.65), (1.15, .61, .35), .78)
+        m.oval(p, stone.EYE, (3.12, 3.25, 1.62*s), (.51, .6, .35), .92, lon=16)
+        m.oval(p, b.MILK, (3.29, 3.49, 1.91*s), (.13, .13, .09))
+        m.oval(p, f.LIGHT, (2.56, 2.6, s*1.83), (.38, .17, .14))
+    m.pipe(p, stone.EYE, [(5.43-.37*t*t, 2.5+.26*t*t, t*.8)
+                           for t in np.linspace(-1, 1, 11)], .07)
+    return m
+
+
+MODELS = (
+    farm_fuel_pump, farm_fuel_tank, bram_fuel_stand, bram_bench, buying_meter, river_plant_drum,
+    river_plant_filter, river_plant_panel, river_plant_tank, river_outfall, river_pipe, river_pipe_tee,
+    river_pipe_dive, river_spout, river_weigh_tank, river_flow_meter, river_bridge_wall, river_leaper,
+)
 
 if __name__ == "__main__":
     for build in MODELS:

@@ -50,7 +50,9 @@ const GONE: Array[String] = [
 ## falls back to it, and the model gallery shows the spider. The new farm drawings keep their sources for comparison.
 const HELD_BESIDE: Array[String] = [
 	"bram_bench", "bram_fuel_stand", "buying_meter", "curlyhair", "farm_fuel_pump", "farm_fuel_tank", "maybe_robot",
-	"maybe_shed",
+	"maybe_shed", "river_bridge_wall", "river_flow_meter", "river_leaper", "river_outfall", "river_pipe",
+	"river_pipe_dive", "river_pipe_tee", "river_plant_drum", "river_plant_filter", "river_plant_panel",
+	"river_plant_tank", "river_spout", "river_weigh_tank",
 ]
 ## These have no drawn file, so the old one is what players see.
 const HELD_ALONE: Array[String] = [
@@ -61,14 +63,11 @@ const HELD_ALONE: Array[String] = [
 	"env_chamber_cart", "field_meter_fm3", "fm3_field_meter_case", "fuel_dipstick", "lab_calibration_bench",
 	"marmalade_rover", "maybe_cannon", "maybe_choir", "maybe_chute", "maybe_door", "maybe_heater", "maybe_kettle",
 	"maybe_old_thermometer", "maybe_scale", "md2p_humidity_generator", "mug_ring", "patch_sign", "prover_can",
-	"ref_meter_ls85", "river_bridge_wall", "river_flow_meter", "river_leaper", "river_outfall", "river_pebbles",
-	"river_pipe", "river_pipe_dive", "river_pipe_tee", "river_plant_drum", "river_plant_filter",
-	"river_plant_panel", "river_plant_tank", "river_reeds", "river_sedge", "river_spout", "river_weigh_tank",
-	"sentinel_crib", "sighting_mark", "silk_winding_spool", "soil_tilled", "soil_untilled", "sub_crystal_seam_wall",
-	"sub_pillar_vault", "sub_shale_tunnel", "substrate_frontier_moss", "substrate_frontier_moss_crib",
-	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein",
-	"terrarium_mister_kit", "way_up_beacon_post", "well_pipe", "zone_aquifer_walkway", "zone_cave_drip_pool",
-	"zone_ice_stalactite",
+	"ref_meter_ls85", "river_pebbles", "river_reeds", "river_sedge", "sentinel_crib", "sighting_mark",
+	"silk_winding_spool", "soil_tilled", "soil_untilled", "sub_crystal_seam_wall", "sub_pillar_vault",
+	"sub_shale_tunnel", "substrate_frontier_moss", "substrate_frontier_moss_crib", "substrate_rust_sand",
+	"substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein", "terrarium_mister_kit",
+	"way_up_beacon_post", "well_pipe", "zone_aquifer_walkway", "zone_cave_drip_pool", "zone_ice_stalactite",
 ]
 const SEASONS: Array[StringName] = [&"spring", &"summer", &"autumn", &"winter"]
 const CROP_STAGES: Array[String] = ["0", "1", "2", "3", "wilted"]
