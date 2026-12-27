@@ -221,6 +221,10 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 		_box(result, block.get_center(), block.size * 0.5, "pucker deep water")
 	for at: Vector2 in WestRiver.bridge_wall_points():
 		_box(result, at, Vector2.ONE * WestRiver.BRIDGE_WALL_THICK_M * 0.5, "bridge wall")
+	# Slice 772: the bay builds its job board at run time.
+	var board_pose := Transform3D(Basis(Vector3.UP, deg_to_rad(BramBay.BOARD_TURN)), BramBay.BOARD)
+	var board: AABB = (world.get_node("BramBay") as Node3D).transform * board_pose * AABB(-BramBay.BOARD_SIZE * 0.5, BramBay.BOARD_SIZE)
+	_box(result, _xz(board.get_center()), _xz(board.size) * 0.5, "job board")
 	# These authored footprints are also treated as obstacles for clear routes.
 	for fissure: Node3D in world.get_node("Fissures").get_children():
 		_box(result, _xz(fissure.position), Vector2.ONE * OreFissure.FOOTPRINT_HALF_M, str(fissure.name))
