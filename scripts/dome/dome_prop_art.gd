@@ -1,7 +1,7 @@
 class_name DomePropArt
 extends RefCounted
 ## Modelled furniture for the dome: assets/voxels_cute/prop_<id>.glb, made by
-## tools/voxgen/prop497_dome.py. The shared models below come from cute_dome_bench.py.
+## tools/voxgen/prop497_dome.py and prop501_dome.py. A prop whose model can't be read keeps its boxes.
 ##
 ## The old build stays in the tree under its own name, size and `visible`; it only stops being
 ## drawn. The art hangs on it, or beside it, as one still mesh, so whatever hides, moves or asks
@@ -23,22 +23,12 @@ const HUMID_LAMP := Color("#ffb347")
 ## Against the back wall, 0.3 m behind this point.
 const AIRLOCK_AT := Vector3(0.0, 0.0, -3.7)
 
-## These share a file with ModelSlot. The slot takes grid units, the art takes the bare mesh.
-const SHARED: Dictionary[String, String] = {
-	"calibration_bench": "lab_calibration_bench", "chamber_cart": "env_chamber_cart",
-	"silk_winder": "silk_winding_spool", "mister_kit": "terrarium_mister_kit", "sentinel_crib": "sentinel_crib",
-}
-
 ## Where the models are read from; a test points it elsewhere to see the boxes stay.
 static var folder: String = "res://assets/voxels_cute/"
 ## Path -> part name -> mesh. As long as the list of props at most.
 static var _read_parts: Dictionary[String, Dictionary] = {}
 ## Finish name -> the one material every prop uses for it.
 static var _finishes: Dictionary[String, StandardMaterial3D] = {}
-
-
-static func file(id: String) -> String:
-	return SHARED.get(id, "prop_" + id) + ".glb"
 
 
 ## Hangs prop `id` on `parent` in place of `old`, `turn` radians about, its floor at `at`.
@@ -55,15 +45,12 @@ static func hang(parent: Node3D, id: String, old: Array[Node3D], turn: float = 0
 
 ## The mesh of one part of a prop, or null when the boxes should stay.
 static func mesh(id: String, part: String = "body") -> Mesh:
-	var path: String = folder + file(id)
+	var path: String = folder + "prop_%s.glb" % id
 	if not _read_parts.has(path):
 		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
 		if scene == null:
 			return null
-		_read_parts[path] = _parts_of(scene, SHARED.has(id))
-	# Care looks up the crib base as prop, even while the lens hides the glass.
-	if id == "sentinel_crib" and part == "body":
-		part = "prop"
+		_read_parts[path] = _parts_of(scene)
 	return _read_parts[path].get(part) as Mesh
 
 
@@ -71,11 +58,11 @@ static func mesh(id: String, part: String = "body") -> Mesh:
 ## and the lamps. `dome` is the dome's scene, its models loaded.
 static func dress(dome: Node3D) -> void:
 	_dress_slot(dome.get_node_or_null(^"LeftBenchModel") as ModelSlot, "terrarium_bench", 0.0)
-	_dress_slot(dome.get_node_or_null(^"RightBenchModel") as ModelSlot, "calibration_bench", 0.0)
-	_dress_slot(dome.get_node_or_null(^"EnvChamberCartModel") as ModelSlot, "chamber_cart", 0.0)
+	_dress_slot(dome.get_node_or_null(^"RightBenchModel") as ModelSlot, "calibration_bench", PI)
+	_dress_slot(dome.get_node_or_null(^"EnvChamberCartModel") as ModelSlot, "chamber_cart", PI)
 	_dress_crib(dome.get_node_or_null(^"SentinelTank/TankModel") as ModelSlot)
-	_dress_slot(dome.get_node_or_null(^"SilkSpoolModel") as ModelSlot, "silk_winder", 0.0)
-	_dress_slot(dome.get_node_or_null(^"MisterKitModel") as ModelSlot, "mister_kit", 0.0)
+	_dress_slot(dome.get_node_or_null(^"SilkSpoolModel") as ModelSlot, "silk_winder", PI)
+	_dress_slot(dome.get_node_or_null(^"MisterKitModel") as ModelSlot, "mister_kit", PI)
 	_dress_robot(dome.get_node_or_null(^"HumidityGeneratorModel") as ModelSlot)
 	for stand_name: String in ["SentinelStand", "SpinnerStand", "TerracottaStand", "SilkSpinnerStand", "CrystalWeaverStand"]:
 		var stand := dome.get_node_or_null(stand_name) as CSGBox3D
@@ -106,17 +93,7 @@ static func _dress_crib(slot: ModelSlot) -> void:
 
 
 static func _dress_robot(slot: ModelSlot) -> void:
-	if slot == null:
-		return
-	# A broken shared file can also leave the generator without its underlying cabinet.
-	if not slot.has_model() and ResourceLoader.exists(slot.model_path):
-		var cabinet := load(slot.model_path) as PackedScene
-		if cabinet != null:
-			slot._model = cabinet.instantiate() as Node3D
-			slot._model.scale = Vector3.ONE * slot.model_scale
-			ModelSlot.apply_emission(slot._model)
-			slot.add_child(slot._model)
-	if not slot.has_model() or not RobotArt.complete(HUMID):
+	if slot == null or not slot.has_model() or not RobotArt.complete(HUMID):
 		return
 	for node: Node3D in _drawn_in(slot):
 		_stop_drawing(node)
@@ -179,14 +156,11 @@ static func _stop_drawing(node: Node3D) -> void:
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-static func _parts_of(scene: PackedScene, shared: bool = false) -> Dictionary:
+static func _parts_of(scene: PackedScene) -> Dictionary:
 	var found: Dictionary = {}
 	var model: Node = scene.instantiate()
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var piece := node as MeshInstance3D
-		# Keep the dome's finishes off the original mesh used in other rooms.
-		if shared:
-			piece.mesh = piece.mesh.duplicate() as Mesh
 		for surface: int in piece.mesh.get_surface_count():
 			var read := piece.mesh.surface_get_material(surface) as StandardMaterial3D
 			if read != null:

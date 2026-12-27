@@ -1250,7 +1250,6 @@
     ],
     "byte_budget": 319999
   },
-  "env_chamber_cart": {"root": "env_chamber_cart", "parts": ["prop"], "min": [-7.0, 0.0, -5.0], "max": [7.0, 16.0, 5.0], "sha256": "2629ae7d39db22f30527af25eb391fb8dfb6cea99824e9b1f5e4dc55f81f1db3", "glowing_materials": [], "unit": 0.1, "triangle_budget": 3000},
   "env_crater_rim_small": {
     "root": "env_crater_rim_small",
     "parts": [
@@ -2029,7 +2028,6 @@
     "unit": 0.1,
     "triangle_budget": 10000
   },
-  "md2p_humidity_generator": {"root": "md2p_humidity_generator", "parts": ["emit_display", "emit_standby_led", "prop"], "min": [-3.5, 0.0, -3.0], "max": [3.5, 12.0, 3.0], "sha256": "fce83e78e9d94a9a984781f74c4076d0549c6bcf2856c92574e08525ac665fbf", "glowing_materials": ["emit_38E1C6", "emit_F5A623"], "unit": 0.1, "triangle_budget": 3000},
   "mesa_arch_span": {
     "root": "mesa_arch_span",
     "parts": [
@@ -2644,7 +2642,6 @@
       0.8
     ]
   },
-  "sentinel_crib": {"root": "sentinel_crib", "parts": ["glass", "prop"], "min": [-7.0, 0.0, -6.0], "max": [7.0, 12.0, 6.0], "sha256": "ce3558e7eebc6c55540034512e6a7028b864c12a4ccf9ea57b34b47440576e87", "glowing_materials": [], "unit": 0.05, "triangle_budget": 5000},
   "shipping_pallet": {
     "root": "shipping_pallet",
     "parts": [
@@ -2669,7 +2666,6 @@
       1.2
     ]
   },
-  "silk_winding_spool": {"root": "silk_winding_spool", "parts": ["prop"], "min": [-4.0, 0.0, -4.0], "max": [4.0, 8.0, 4.0], "sha256": "2430b71222ae921443b9a58486d65334a37ecaf1f69ba78a32cb55a9673479dc", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "snow_pebbles": {
     "root": "snow_pebbles",
     "parts": [
@@ -2937,7 +2933,6 @@
       "emit_F5A623"
     ]
   },
-  "terrarium_mister_kit": {"root": "terrarium_mister_kit", "parts": ["prop"], "min": [-4.0, 0.0, -3.0], "max": [4.0, 8.0, 3.0], "sha256": "9ba19a1c04b08848badca046c98bf465aa2af028fbaaad77a5024774ca3581ed", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "tractor": {
     "root": "tractor",
     "parts": [

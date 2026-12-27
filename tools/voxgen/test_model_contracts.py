@@ -39,14 +39,9 @@ ALLOWED_ROOT_DIFFS: dict[str, str] = {
 
 # Intentional part (child node) differences in cute replacements, listed explicitly by model name.
 ALLOWED_PART_DIFFS: dict[str, list[str]] = {
-    "sentinel_crib": ["back", "bed", "glass", "prop"],
-    "terrarium_mister_kit": ["body"],
-    "silk_winding_spool": ["body"],
     "fm3_field_meter_case": ["body", "leads", "meter"],
     "ref_meter_ls85": ["body", "display", "probe"],
     "chilled_mirror_hygrometer": ["body", "display", "mirror"],
-    "md2p_humidity_generator": ["emit_display", "emit_standby_led", "eyes", "eyes_shut", "robot__Body", "robot__Frame", "robot__Lamp"],
-    "env_chamber_cart": ["body"],
     "dry_well_calibrator": ["body", "display", "well"],
     "lab_calibration_bench": ["body"],
     "bram_fuel_stand": ["awning", "badge", "cans", "drum", "pump", "rack", "sign"],
@@ -423,7 +418,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 198
+    assert len(keys) == 193
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)

@@ -54,11 +54,9 @@ const HELD_BESIDE: Array[String] = [
 	"river_flow_meter", "river_leaper", "river_outfall", "river_pebbles", "river_pipe", "river_pipe_dive",
 	"river_pipe_tee", "river_plant_drum", "river_plant_filter", "river_plant_panel", "river_plant_tank",
 	"river_reeds", "river_sedge", "river_spout", "river_weigh_tank",
-	# Calibration and silk
-	"lab_calibration_bench", "dry_well_calibrator", "env_chamber_cart",
-	"md2p_humidity_generator", "chilled_mirror_hygrometer", "ref_meter_ls85",
-	"fm3_field_meter_case", "mug_ring", "silk_winding_spool",
-	"terrarium_mister_kit", "sentinel_crib",
+	# Dome calibration bench and instruments.
+	"chilled_mirror_hygrometer", "dry_well_calibrator", "fm3_field_meter_case", "lab_calibration_bench",
+	"mug_ring", "ref_meter_ls85",
 ]
 ## The remaining originals, grouped by where to look for them.
 const HELD_ALONE: Array[String] = [
@@ -73,9 +71,12 @@ const HELD_ALONE: Array[String] = [
 	# The Maybe shed, including Tibby's bench. The scale is also beside Bram's buying meter.
 	"field_meter_fm3", "maybe_cannon", "maybe_choir", "maybe_chute", "maybe_door", "maybe_heater",
 	"maybe_kettle", "maybe_old_thermometer", "maybe_scale",
-	# Tank beds, shed skins and silk pickups.
-	"substrate_frontier_moss", "substrate_frontier_moss_crib",
+	# Dome chamber cart and humidity robot, under their drawn art.
+	"env_chamber_cart", "md2p_humidity_generator",
+	# Dome terrariums, mister tray and silk bench.
+	"sentinel_crib", "silk_winding_spool", "substrate_frontier_moss", "substrate_frontier_moss_crib",
 	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein",
+	"terrarium_mister_kit",
 	# Tunnel walls and vaults, return pads, flooded aquifer walkway and ice cave pools.
 	"sub_crystal_seam_wall", "sub_pillar_vault", "way_up_beacon_post", "zone_aquifer_walkway", "zone_cave_drip_pool",
 	# No current placement for the straight drift or the ceiling rock.

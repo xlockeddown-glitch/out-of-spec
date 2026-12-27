@@ -10,7 +10,6 @@ extends RefCounted
 ## Each becomes one node named after the part (Lamp is the stand's Led), and every robot of a
 ## kind shares its meshes.
 
-const HUMID_PATH := "res://assets/voxels_cute/md2p_humidity_generator.glb"
 const PATH: String = "res://assets/voxels_cute/robot_%s.glb"
 ## By number: one waters, one minds the silk, one measures, and the fourth may one day be Sora-7.
 const KINDS: Array[String] = ["water", "spool", "gauge", "clerk"]
@@ -109,7 +108,7 @@ static func _tinted(mesh: Mesh, tint: Color) -> StandardMaterial3D:
 ## A model's parts, or none when its file is missing or can't be read.
 static func _read(id: String) -> Dictionary:
 	if not _parts.has(id):
-		var path: String = HUMID_PATH if id == "humid" else PATH % id
+		var path: String = PATH % id
 		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
 		if scene == null:
 			return {}

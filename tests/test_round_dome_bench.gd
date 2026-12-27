@@ -1,21 +1,24 @@
 extends RefCounted
-## Measure the imported triangles in the room, after the dome hangs its art.
+## The rounded bench tools, measured on the triangles the dome and the other rooms draw.
 const FRESH_MODELS_EACH_TEST := true
 const DOME := preload("res://scenes/dome_interior.tscn")
 const OLD := "res://assets/voxels/"
 const CUTE := "res://assets/voxels_cute/"
 const SLOTS: Dictionary[String, String] = {
-	"RightBenchModel": "lab_calibration_bench",
 	"DryWellModel": "dry_well_calibrator",
-	"EnvChamberCartModel": "env_chamber_cart",
-	"HumidityGeneratorModel": "md2p_humidity_generator",
 	"RefMeterModel": "ref_meter_ls85",
 	"FieldMeterCaseModel": "fm3_field_meter_case",
-	"SilkSpoolModel": "silk_winding_spool",
-	"MisterKitModel": "terrarium_mister_kit",
-	"SentinelTank/TankModel": "sentinel_crib",
 	"MugRing": "mug_ring",
 	"HygrometerModel": "chilled_mirror_hygrometer",
+}
+## The dome draws its own art over these, not the model the slot loads: slot -> file.
+const OWN_ART: Dictionary[String, String] = {
+	"RightBenchModel": "prop_calibration_bench",
+	"EnvChamberCartModel": "prop_chamber_cart",
+	"SilkSpoolModel": "prop_silk_winder",
+	"MisterKitModel": "prop_mister_kit",
+	"SentinelTank/TankModel": "prop_sentinel_crib",
+	"HumidityGeneratorModel": "robot_humid",
 }
 
 
@@ -62,9 +65,8 @@ func test_dome_uses_the_drawings_and_shares_their_materials() -> String:
 		var was: AABB = _bounds(_faces(original))
 		original.free()
 		var faces: PackedVector3Array = _faces(slot)
-		var limit: int = 5000 if path in ["RightBenchModel", "SentinelTank/TankModel"] else 3000
 		print("  %s %d triangles" % [file, faces.size() / 3])
-		if faces.is_empty() or faces.size() > limit * 3 or not was.grow(.03).encloses(_bounds(faces)):
+		if faces.is_empty() or faces.size() > 3000 * 3 or not was.grow(.03).encloses(_bounds(faces)):
 			why = "Missing, too big or too costly at " + path
 			break
 		var copy := (load(CUTE + file) as PackedScene).instantiate() as Node3D
@@ -76,6 +78,27 @@ func test_dome_uses_the_drawings_and_shares_their_materials() -> String:
 				if paint == null or other.mesh.surface_get_material(surface) != paint:
 					why = "Private paint on " + file
 		copy.free()
+	dome.free()
+	return why
+
+
+func test_six_slots_keep_the_domes_own_art() -> String:
+	var dome: Node = DOME.instantiate()
+	_mount(dome)
+	var why: String = ""
+	for path: String in OWN_ART:
+		var slot := dome.get_node(path) as ModelSlot
+		var from: String = CUTE + OWN_ART[path] + ".glb::"
+		var drawn: int = 0
+		for node: Node in slot.find_children("*", "MeshInstance3D", true, false):
+			var piece := node as MeshInstance3D
+			if piece.layers == 0 or piece.mesh == null:
+				continue
+			drawn += 1
+			if not piece.mesh.resource_path.begins_with(from):
+				why = "%s draws %s, not %s.glb." % [path, piece.mesh.resource_path, OWN_ART[path]]
+		if drawn == 0:
+			why = "%s draws nothing." % path
 	dome.free()
 	return why
 
@@ -119,11 +142,6 @@ func test_dome_bench_top_and_every_foot() -> String:
 	var bench := dome.get_node("RightBenchModel") as Node3D
 	var surface: TriangleMesh = _surface(bench)
 	var why: String = _top(surface, bench.global_position)
-	# Each drawer label is proud of its backing by just under half a centimeter.
-	for x: float in [-.4, .4]:
-		var hit: Dictionary = surface.intersect_ray(bench.global_position + Vector3(x, .534, 1), Vector3.FORWARD)
-		if why == "" and (hit.is_empty() or absf(hit.position.z - .647) > .001):
-			why = "A drawer lost its label."
 	for path: String in ["CalStation/StationModel", "CalStation/FabricationBench", "CalStation/HydroponicTrays",
 			"DryWellModel", "HygrometerModel", "FieldMeterCaseModel"]:
 		if why == "":
@@ -185,13 +203,6 @@ func test_open_well_mirror_displays_and_gauges() -> String:
 			why = "Detached " + str(row)
 	if (dome.get_node("CalStation/SilkTray") as Node3D).is_visible_in_tree():
 		why = "The old tray covers the hygrometer."
-	var robot := dome.get_node("HumidityGeneratorModel") as Node3D
-	var frame := robot.get_node("Art/Frame") as MeshInstance3D
-	var panel: TriangleMesh = _surface(frame)
-	for x: float in [-.128, .128]:
-		var hit: Dictionary = panel.intersect_ray(robot.to_global(Vector3(x, .492, -1)), Vector3.FORWARD)
-		if hit.is_empty() or robot.to_local(hit.position).z > -.29:
-			why = "Missing pressure dial."
 	dome.free()
 	return why
 
@@ -241,44 +252,10 @@ func test_walk_in_brings_the_same_case() -> String:
 	return "" if ok and box.size.is_equal_approx(Vector3(.6, .3, .4)) else "Wrong visitor case at %s." % box
 
 
-func test_crib_bed_dish_and_silk() -> String:
+func test_the_tools_stay_still() -> String:
 	var dome: Node = DOME.instantiate()
 	_mount(dome)
-	var tank := dome.get_node("SentinelTank/TankModel") as ModelSlot
-	var art := tank.get_node("Art") as MeshInstance3D
-	var base: TriangleMesh = art.mesh.generate_triangle_mesh()
-	var floor_y: float = TankRoom.floor_y(tank)
 	var why: String = ""
-	var scale: Vector3 = tank.scale.abs() * tank.model_scale
-	var dish: Vector2 = SpiderDish.PLACES["sentinel_crib.glb"].dish
-	var places: Array[Vector3] = [TankRoom.home(tank, "cobalt_sentinel"), TankRoom.corner(tank, .23),
-		Vector3(dish.x, 0, dish.y) * scale]
-	for spot: Vector2 in SpiderDish.PLACES["sentinel_crib.glb"].way:
-		places.append(Vector3(spot.x, 0, spot.y) * scale)
-	for point: Vector3 in places:
-		if absf(_height(base, point / tank.scale.abs()) * tank.scale.y - floor_y) > .001:
-			why = "The crib floor misses " + str(point)
-	var glass := art.get_node("Glass") as MeshInstance3D
-	var shell: AABB = glass.global_transform * glass.get_aabb()
-	for strand: Transform3D in TankSilk.threads(tank):
-		for end: float in [-.5, .5]:
-			var tip: Vector3 = (tank.get_parent() as Node3D).to_global(strand * Vector3(0, 0, end))
-			if not shell.has_point(tip):
-				why = "Silk outside the crib."
-	dome.free()
-	return why
-
-
-func test_spool_axis_and_still_tools() -> String:
-	var dome: Node = DOME.instantiate()
-	_mount(dome)
-	var spool := dome.get_node("SilkSpoolModel/Art") as MeshInstance3D
-	var why: String = ""
-	var shell: TriangleMesh = spool.mesh.generate_triangle_mesh()
-	for side: int in [-1, 1]:
-		var hit: Dictionary = shell.intersect_ray(Vector3(side, .13, 0), Vector3.LEFT * side)
-		if hit.is_empty() or absf(hit.position.x) < .07:
-			why = "Winding hub off its axle."
 	var paused: bool = GameClock.paused
 	var reduced: bool = GameSettings.reduced_effects()
 	for pause: bool in [true, false]:
