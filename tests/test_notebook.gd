@@ -655,6 +655,13 @@ func test_no_row_runs_over_on_any_page_at_any_text_size() -> String:
 					var count: Array[int] = _count(page)
 					if page != Notebook.BLOCKS and count[0] != count[1]:
 						problems.append("%s should be full, not %s." % [page, count])
+				# The longest castle note shows once every shelf is full.
+				for at: Vector2 in GameState.Castles.SITES:
+					var cell := Terrain.cell_at(at)
+					GameState.plantings[Vector3i(cell.x, 0, cell.y)] = {"crop_id": "dust_turnip"}
+				var note: String = Notebook._castles(GameState, ME)[0].text
+				if not note.contains("no room") or not note.contains("holes"):
+					problems.append("The full shelves say '%s'." % note)
 			for scale: float in GameSettings.TEXT_SIZES:
 				root.content_scale_factor = scale
 				var book := NotebookUI.new()

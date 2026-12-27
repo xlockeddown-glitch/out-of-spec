@@ -174,7 +174,7 @@ static func _castles(farm: Node, player: String) -> Array[Dictionary]:
 		rows.append(_row("castle_%d" % i, (tally[2] & (1 << i)) != 0, names[i], notes[i], hint))
 	# Digging or building can fill every shelf. Keep the stickers and say how to get the sand back.
 	if Terrain.river_cut and not GameState.Castles.site(farm).is_finite():
-		rows[0].text = "The sand has no room right now. Clear crops, stones or a building from the West River bank and it comes back."
+		rows[0].text = "The sand has no room. Fill holes or clear crops, stones or buildings by the West River."
 	return rows
 
 

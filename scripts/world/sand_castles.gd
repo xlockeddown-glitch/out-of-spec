@@ -160,9 +160,9 @@ static func clearing() -> Dictionary[Vector2i, bool]:
 	return cells(site(GameState), 2.0)
 
 
-static func by_sand(at: Vector2) -> bool:
+static func by_sand(at: Vector2, reach: float = Forage.RADIUS_M) -> bool:
 	for center: Vector2 in SITES:
-		if Rect2(center, Vector2.ZERO).grow(HALF + 2 + Forage.RADIUS_M).has_point(at):
+		if Rect2(center, Vector2.ZERO).grow(HALF + 2 + reach).has_point(at):
 			return true
 	return false
 

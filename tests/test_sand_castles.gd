@@ -353,7 +353,7 @@ func test_real_dawn() -> String:
 				return "No castle before the dawn."
 			# An overdue bench meter makes it rain indoors.
 			farm.get_sensor("hygrometer").cal_due_day = day - 40
-			if not Glitches.of(farm, day).has("rain"):
+			if Glitches.of(farm, day).rain == "":
 				return "No bench rain on day %d." % day
 			GameClock.elapsed_days = day - 1
 			farm._on_day_started(day)
@@ -414,6 +414,25 @@ func test_forage_keeps_off() -> String:
 				if Rect2(GROUND[i].position * 2 + Vector2i.ONE, Vector2(10, 10)).has_point(thing.at):
 					return "Day %d has a find on shelf %d." % [day, i]
 	return ""
+
+
+# Animals keep off every shelf, unless a family would have nowhere else to stay.
+func test_homes_keep_off() -> String:
+	var ground := FarmBorders.open_ground(0)
+	var on_sand := 0
+	for day: int in range(100, 180):
+		var homes: Array[Dictionary] = Forage._place(0, day, ground).homes
+		if homes.size() != 9:
+			return "Day %d has %d families, not 9." % [day, homes.size()]
+		for home: Dictionary in homes:
+			on_sand += int(Rules.by_sand(home.at, Meetings.CLEAR))
+	# Four of these days leave the night rabbits no other place.
+	if on_sand != 4:
+		return "%d families stay by the sand, not 4." % on_sand
+	# Here, moving one family off the sand would crowd out another.
+	ground = FarmBorders.open_ground(424242)
+	var crowded: Array[Dictionary] = Forage._place(424242, 207, ground).homes
+	return "" if crowded.size() == 9 else "The crowded day has %d families, not 9." % crowded.size()
 
 
 func test_ground_follows() -> String:
