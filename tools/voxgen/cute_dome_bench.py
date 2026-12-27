@@ -201,8 +201,69 @@ def chilled_mirror_hygrometer() -> Tool:
     return m
 
 
+def ref_meter_ls85() -> Tool:
+    m = Tool("ref_meter_ls85")
+    m.deck(P, INK, Y*.43, (15.7, .86, 13.5), 1.58, .36)
+    m.box(P, MILK, (0, 2.91, .47), (16, 4.87, 13.06), 1.45, 1.03, steps=5, roll=3)
+    m.deck(P, TIN, (0, 5.28, .7), (14.3, .53, 10.98), 1.3, .22)
+    m.box(P, INK, (0, 3.15, -6.01), (15.61, 5.7, 1.32), 1.04, .51, steps=4)
+    m.screen(-3.16, 3.32, -6.675, 7.79, 3.36)
+    m.box(P, YELLOW, (0, 5.48, -6.62), (13.47, .47, .21), .22, .08)
+    for x in (2.07, 3.66, 5.25, 6.84):
+        for y in (2.2, 3.97):
+            m.disc(P, SLATE if x < 5 else YELLOW, (x, y, -6.66), Z, .58, .47, 12)
+    # Probe clipped across the lid, with a brass pin and two finger stops.
+    for x in (-4.5, 1.55):
+        m.deck(P, SLATE, (x, 5.53, -.8), (1, .44, 1.5), .46, .2)
+    m.bar("probe", DARK, (-5.8, 5.52, -.8), (2.25, 5.52, -.8), .46, 12)
+    for x in (-4.9, 2.22):
+        m.disc("probe", YELLOW, (x, 5.37, -.8), X, .63, .53)
+    m.bar("probe", GOLD, (2.1, 5.58, -.8), (6, 5.58, -.8), .2)
+    for x in (-3, -1.5, 0, 1.5, 3):
+        m.oval(P, SLATE, (x, 5.55, 3.29), (.23, .09, 1.41), .5, lat=4, lon=8)
+    return m
+
+
+def fm3_field_meter_case() -> Tool:
+    m = Tool("fm3_field_meter_case")
+    m.deck(P, STEEL, (0, .49, .045), (6, .98, 3.91), .63, .26, 5)
+    m.deck(P, INK, (0, .89, -.18), (5.65, .34, 3.27), .47, .14)
+    m.box(P, STEEL, (0, 1.74, 1.68), (5.98, 2.52, .64), .52, .26, steps=5)
+    m.box(P, DARK, (0, 1.86, 1.38), (5.53, 1.91, .34), .47, .15)
+    for x in range(-2, 3):
+        m.box(P, SLATE, (x, 1.91, 1.22), (.89, 1.59, .22), .43, .09)
+    for x in (-1.78, 1.78):
+        m.disc(P, GOLD, (x, 1.05, 1.28), X, .22, .8, 12)
+        m.box(P, GOLD, (x, .52, -1.94), (.57, .56, .12), .15, .05)
+    m.deck("meter", YELLOW, (-1.07, 1.32, -.22), (1.93, .75, 2.52), .42, .31, 4)
+    m.deck("meter", DARK, (-1.07, 1.69, .26), (1.57, .13, .97), .24, .06)
+    m.disc("meter", INK, (-1.07, 1.78, -.81), Y, .41, .44)
+    m.bar("meter", TIN, (-1.2, 1.98, -.97), (-.94, 1.98, -.65), .06)
+    for x in (.75, 1.72):
+        m.bar("leads", TIN, (x, 1.13, -1.38), (x, 1.13, .35), .26, 12)
+        m.disc("leads", MILK, (x, 1.13, .41), Z, .31, .31, 12)
+        m.bar("leads", GOLD, (x, 1.13, .5), (x, 1.13, .96), .09)
+    return m
+
+
+def mug_ring() -> Tool:
+    m = Tool("mug_ring")
+    # The handle side stayed dry. Taper both ends and leave two pale patches.
+    rows = []
+    for i in range(61):
+        a = (i-4)*np.pi/32
+        radial = cos(a)*X + sin(a)*Z
+        width = (.23+.05*cos(4*a))*min(1, .22+.28*min(i, 60-i))
+        rows.append([(2.22+width*cos(t))*radial + (.04+.04*sin(t))*Y
+                     for t in np.arange(8)*np.pi/4])
+    m.skin("stain", [(12, "#5A3A22"), (21, "#7A5434"), (44, "#5A3A22"),
+                     (52, "#7A5434"), (60, "#5A3A22")], rows, ends=True)
+    return m
+
+
 MODELS = (lab_calibration_bench, dry_well_calibrator, env_chamber_cart,
-          md2p_humidity_generator, chilled_mirror_hygrometer)
+          md2p_humidity_generator, chilled_mirror_hygrometer,
+          ref_meter_ls85, fm3_field_meter_case, mug_ring)
 
 if __name__ == "__main__":
     unknown = set(sys.argv[1:]) - {build.__name__ for build in MODELS}

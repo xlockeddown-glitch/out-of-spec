@@ -9,6 +9,9 @@ const SLOTS: Dictionary[String, String] = {
 	"DryWellModel": "dry_well_calibrator",
 	"EnvChamberCartModel": "env_chamber_cart",
 	"HumidityGeneratorModel": "md2p_humidity_generator",
+	"RefMeterModel": "ref_meter_ls85",
+	"FieldMeterCaseModel": "fm3_field_meter_case",
+	"MugRing": "mug_ring",
 	"HygrometerModel": "chilled_mirror_hygrometer",
 }
 
@@ -161,7 +164,8 @@ func test_open_well_mirror_displays_and_gauges() -> String:
 		var bottom: float = _height(shell, well.to_global(Vector3(x, 0, 0))) - well.global_position.y
 		if bottom < .25 or bottom > .27 or _height(shell, well.to_global(Vector3(.04, 0, x))) < 1.24:
 			why = "The probe misses its socket."
-	for row: Array in [["DryWellModel", "display"], ["HygrometerModel", "mirror"], ["HygrometerModel", "display"]]:
+	for row: Array in [["DryWellModel", "display"], ["HygrometerModel", "mirror"], ["HygrometerModel", "display"],
+			["RefMeterModel", "probe"], ["RefMeterModel", "display"], ["FieldMeterCaseModel", "meter"]]:
 		var slot := dome.get_node(row[0]) as ModelSlot
 		var detail := slot._model.find_child(row[1], true, false) as MeshInstance3D
 		var body := slot._model.find_child("body", true, false) as MeshInstance3D
@@ -176,3 +180,48 @@ func test_open_well_mirror_displays_and_gauges() -> String:
 			why = "Missing pressure dial."
 	dome.free()
 	return why
+
+
+func test_coffee_ring_above_mat_only_after_warning() -> String:
+	var grace: bool = GameState.audit_grace_used
+	var sent: bool = GameState.odalys_mug_sent
+	var dome: Node = DOME.instantiate()
+	_mount(dome)
+	var ring := dome.get_node("MugRing") as ModelSlot
+	var surface: TriangleMesh = _surface(dome.get_node("RightBenchModel"))
+	var why: String = ""
+	for earned: bool in [false, true, false]:
+		GameState.audit_grace_used = earned
+		GameState.odalys_mug_sent = false
+		dome._show_mug_ring()
+		if ring._model.is_visible_in_tree() != earned:
+			why = "The coffee stain ignored the audit."
+	var stain: AABB = _bounds(_faces(ring))
+	var top: float = _height(surface, ring.global_position)
+	if stain.position.y <= top or stain.end.y >= top + .005:
+		why = "Coffee ring at %.4f to %.4f m, mat at %.4f m." % [stain.position.y, stain.end.y, top]
+	var transfer: Dictionary = GameState.transfer_state
+	GameState.transfer_state = TransferCase.begin()
+	GameState.transfer_state.stage = "resident"
+	var spot := dome.get_node("TransferSpot") as TransferSpot
+	spot.refresh()
+	GameState.odalys_mug_sent = true
+	dome._show_mug_ring()
+	for mug: Node3D in [dome.get_node("OdalysMug"), dome.get_node("TransferSpot/HerMug")]:
+		if why == "":
+			why = _rests(surface, mug)
+	GameState.transfer_state = transfer
+	GameState.audit_grace_used = grace
+	GameState.odalys_mug_sent = sent
+	dome.free()
+	return why
+
+
+func test_walk_in_brings_the_same_case() -> String:
+	var visitor := WonkyColony.WalkIn.new()
+	_mount(visitor)
+	var model := visitor.get_node("Cart").get_child(0) as Node3D
+	var ok: bool = model.scene_file_path == CUTE + "fm3_field_meter_case.glb"
+	var box: AABB = _bounds(_faces(model))
+	visitor.free()
+	return "" if ok and box.size.is_equal_approx(Vector3(.6, .3, .4)) else "Wrong visitor case at %s." % box

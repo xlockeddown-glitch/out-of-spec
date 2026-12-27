@@ -1715,6 +1715,7 @@
     "origin": "ground level",
     "unit": 0.1
   },
+  "fm3_field_meter_case": {"root": "fm3_field_meter_case", "parts": ["prop"], "min": [-3.0, 0.0, -2.0], "max": [3.0, 3.0, 2.0], "sha256": "39c1fafdcb4321eb17f6ba3aa0a564a79bfec9734188a0fa64d40eded9953acf", "glowing_materials": [], "unit": 0.05, "triangle_budget": 3000},
   "frozen_pond": {
     "root": "frozen_pond",
     "parts": [
@@ -2148,6 +2149,7 @@
       7
     ]
   },
+  "mug_ring": {"root": "mug_ring", "parts": ["stain"], "min": [-2.5, 0.0, -2.5], "max": [2.5, 1.0, 2.5], "sha256": "ee42dd0d151a57967cf69f6d7d04889e502e2f94cc7d3c720ca554a0f84f4a5e", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "ore_fissure": {
     "root": "ore_fissure",
     "parts": [
@@ -2376,6 +2378,7 @@
   "reed_stage_2": {"root": "reed_stage_2", "parts": ["crop"], "min": [-4.5, 0.0, -4.5], "max": [4.5, 12.0, 4.5], "sha256": null, "origin": "ground level", "unit": 0.1, "triangle_budget": 6200},
   "reed_stage_3": {"root": "reed_stage_3", "parts": ["crop"], "min": [-5.5, 0.0, -5.5], "max": [5.5, 16.0, 5.5], "sha256": null, "origin": "ground level", "unit": 0.1, "triangle_budget": 6200},
   "reed_stage_wilted": {"root": "reed_stage_wilted", "parts": ["crop"], "min": [-5.5, 0.0, -5.5], "max": [5.5, 9.0, 5.5], "sha256": null, "origin": "ground level", "unit": 0.1, "triangle_budget": 6200},
+  "ref_meter_ls85": {"root": "ref_meter_ls85", "parts": ["prop"], "min": [-8.0, 0.0, -7.0], "max": [8.0, 6.0, 7.0], "sha256": "7e2234b181ec355b8688fe4993a5ba2149d484ad50417bbdcb8cfd2bfcbac471", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "relay_mast": {
     "root": "relay_mast",
     "render_bounds": [-3, 0, -3, 5.103111, 35, 6.60818],

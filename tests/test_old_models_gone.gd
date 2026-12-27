@@ -56,7 +56,8 @@ const HELD_BESIDE: Array[String] = [
 	"river_reeds", "river_sedge", "river_spout", "river_weigh_tank",
 	# Calibration and silk
 	"lab_calibration_bench", "dry_well_calibrator", "env_chamber_cart",
-	"md2p_humidity_generator", "chilled_mirror_hygrometer",
+	"md2p_humidity_generator", "chilled_mirror_hygrometer", "ref_meter_ls85",
+	"fm3_field_meter_case", "mug_ring",
 ]
 ## The remaining originals, grouped by where to look for them.
 const HELD_ALONE: Array[String] = [
@@ -71,9 +72,6 @@ const HELD_ALONE: Array[String] = [
 	# The Maybe shed, including Tibby's bench. The scale is also beside Bram's buying meter.
 	"field_meter_fm3", "maybe_cannon", "maybe_choir", "maybe_chute", "maybe_door", "maybe_heater",
 	"maybe_kettle", "maybe_old_thermometer", "maybe_scale",
-	# Dome calibration bench and instruments.
-	"fm3_field_meter_case",
-	"mug_ring", "ref_meter_ls85",
 	# Dome terrariums, mister tray and silk bench.
 	"sentinel_crib", "silk_winding_spool", "substrate_frontier_moss", "substrate_frontier_moss_crib",
 	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein",

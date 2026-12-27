@@ -39,6 +39,8 @@ ALLOWED_ROOT_DIFFS: dict[str, str] = {
 
 # Intentional part (child node) differences in cute replacements, listed explicitly by model name.
 ALLOWED_PART_DIFFS: dict[str, list[str]] = {
+    "fm3_field_meter_case": ["body", "leads", "meter"],
+    "ref_meter_ls85": ["body", "display", "probe"],
     "chilled_mirror_hygrometer": ["body", "display", "mirror"],
     "md2p_humidity_generator": ["emit_display", "emit_standby_led", "eyes", "eyes_shut", "robot__Body", "robot__Frame", "robot__Lamp"],
     "env_chamber_cart": ["body"],
@@ -131,6 +133,8 @@ ALLOWED_PART_DIFFS: dict[str, list[str]] = {
 
 # Intentional signed bounding-box deltas (lo_x, lo_y, lo_z, hi_x, hi_y, hi_z) in voxel units.
 ALLOWED_BOUNDS_DELTAS: dict[str, tuple[float, float, float, float, float, float]] = {
+    # Thin stain, lifted above the mat at the slot.
+    "mug_ring": (0., 0., 0., 0., -.92, 0.),
     # Slice 357 smooth tractors (test_cute_structures.py): round tyres and omitted rear hitch.
     "tractor": (-0.832, 0.0, -0.2, 0.832, -0.47232, -1.5),
     "tractor_wide": (-0.35, 0.0, -0.2, 0.35, -0.47232, -1.7),
@@ -364,16 +368,20 @@ def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
     model.write_glb(path)
     assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
     for paints in model.parts.values():
+        # Weld seam twins, including a change of color across one continuous surface.
+        triangles = []
         for chunks in paints.values():
             for points, normals, faces in chunks:
-                # Weld seam twins. Every oriented edge needs its opposite.
-                ids = np.unique(points.round(6), axis=0, return_inverse=True)[1].reshape(-1)[faces]
-                edges = np.stack((ids, np.roll(ids, 1, axis=1)), axis=-1).reshape(-1, 2)
-                assert sorted(map(tuple, edges)) == sorted(map(tuple, edges[:, ::-1]))
                 a, b, c = points[faces].transpose(1, 0, 2)
                 cross = np.cross(b-a, c-a)
                 assert (np.sum(cross*normals[faces].sum(1), axis=1) > 0).all()
-                assert np.sum(cross*a) > 0  # Positive enclosed volume.
+                triangles.append(points[faces])
+        verts = np.concatenate(triangles)
+        ids = np.unique(verts.reshape(-1, 3).round(6), axis=0, return_inverse=True)[1].reshape(-1, 3)
+        edges = np.stack((ids, np.roll(ids, 1, axis=1)), axis=-1).reshape(-1, 2)
+        assert sorted(map(tuple, edges)) == sorted(map(tuple, edges[:, ::-1]))
+        a, b, c = verts.transpose(1, 0, 2)
+        assert np.sum(np.cross(b-a, c-a)*a) > 0  # Positive enclosed volume.
 
 
 def test_same_model_forgives_dust_only() -> None:
@@ -411,7 +419,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 192
+    assert len(keys) == 195
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
