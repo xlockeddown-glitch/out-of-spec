@@ -141,6 +141,14 @@ func test_every_prop_on_the_farm_is_read_on_foot() -> String:
 		if props.size() < 19:
 			return "The farm should have its 19 props, got %d." % props.size()
 		for prop: Inspectable in props:
+			if prop.prop_id == "rover_docking_pad":
+				# The pad under Bram's stall is only to look at, so all round it the key trades with him.
+				for step: int in 16:
+					_stand(_flat(prop.global_position) + Vector2.from_angle(TAU * step / 16.0))
+					var stall: Dictionary = farm.verb_target()
+					if stall.get("verb") != farm.VERB_TRADE or stall.get("sheet") != farm.get(&"_stall"):
+						return "Beside the pad the prompt should be Bram's stall, got %s." % stall
+				continue
 			if not _spot_for(farm, prop).is_finite():
 				return "%s has no clear spot on foot where E reads it." % prop.prop_id
 			var target: Dictionary = farm.verb_target()

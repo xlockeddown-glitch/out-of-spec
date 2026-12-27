@@ -185,7 +185,12 @@ func test_e_fishes_the_pool_with_a_tractor_near() -> String:
 		GameState.add_skill_xp(HOST, "fishing", GameState.xp_for_level(60), "test")
 		if Fishing.gate_reason("frost_hole", GameState.skill_level("fishing")) != "":
 			return "Setup: level %d should fish the pool." % GameState.skill_level("fishing")
-		return await _keeps_e(farm, func() -> Vector2: return at, "Fish", "fishing"))
+		# Anyone fishes with a pole of their own since the river rack: the spare one will do.
+		var held: Dictionary = GameState.fishing_poles
+		GameState.fishing_poles = {HOST: {"kind": "spare"}}
+		var problem: String = await _keeps_e(farm, func() -> Vector2: return at, "Fish", "fishing")
+		GameState.fishing_poles = held
+		return problem)
 
 
 func test_the_tractor_keeps_its_key_and_its_prompt_when_it_is_nearer() -> String:

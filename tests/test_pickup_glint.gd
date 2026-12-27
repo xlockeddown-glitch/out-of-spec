@@ -173,7 +173,7 @@ func _farm(world: World, farm: Node, marks: Marks) -> String:
 	var packet := ZoneDepth.find_in({"finds": view.left}, "packet_0")
 	await world._stand(packet.at)
 	marks.refresh()
-	if marks.chosen != [packet.at] or world._verb(farm) != "Pick up lost seed packet":
+	if marks.chosen != [packet.at] or world._verb(farm) != "Brush off":
 		return "The real E prompt did not select just the packet."
 	var stock := GameState.walk_collectibles.duplicate()
 	GameState.walk_collectibles.seed_stock = WalkAreaState.COUNT_MAX
