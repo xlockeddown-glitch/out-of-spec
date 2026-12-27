@@ -121,9 +121,22 @@ static func for_day(world_seed: int, day: int) -> Array[Dictionary]:
 
 
 static func place(world_seed: int, day: int, finds: Array[Dictionary], ground: FarmBorders.Taken) -> Array[Dictionary]:
-	var today: Array[Dictionary] = []
 	var roll := ZoneDepth.stream(world_seed, "meetings", 0, day)
 	var side := ZoneDepth.draw(roll, 0, 4)
+	var today := _homes(world_seed, day, finds, ground, side, true)
+	var all: int = KINDS.values().reduce(func(sum: int, spec: Dictionary) -> int: return sum + spec.spots, 0)
+	if today.size() < all:
+		# Moving one family off the sand can crowd out a later one. Then the sand is open to all.
+		var open := _homes(world_seed, day, finds, ground, side, false)
+		if open.size() > today.size():
+			today = open
+	if not today.is_empty():
+		today[ZoneDepth.draw(roll, 1, today.size())].gift = ["stone", "seed_stock"][ZoneDepth.draw(roll, 2, 2)]
+	return today
+
+
+static func _homes(world_seed: int, day: int, finds: Array[Dictionary], ground: FarmBorders.Taken, side: int, avoid_sand: bool) -> Array[Dictionary]:
+	var today: Array[Dictionary] = []
 	for kind: String in KINDS:
 		var spec: Dictionary = KINDS[kind]
 		for i: int in spec.spots:
@@ -132,6 +145,8 @@ static func place(world_seed: int, day: int, finds: Array[Dictionary], ground: F
 			var ring: bool = spec.ring or (spec.night and i == 1)
 			var cells: int = 80 * (Forage.BAND if ring else 80)
 			var start := ZoneDepth.draw(ZoneDepth.stream(world_seed, id, 0, day), 0, cells)
+			# Keep off the sand shelves, but hold the first spot there in case nothing else is free.
+			var home := Vector2.INF
 			for attempt: int in cells:
 				var index := (start + attempt * 1931) % cells
 				var at := Vector2(index % 80 * 2 - 79, index / 80 * 2 + (81 if ring else -79))
@@ -139,6 +154,9 @@ static func place(world_seed: int, day: int, finds: Array[Dictionary], ground: F
 					at.y = -at.y
 				if side % 2 == 1:
 					at = Vector2(at.y, at.x)
+				var sandy: bool = avoid_sand and GameState.Castles.by_sand(at, CLEAR)
+				if sandy and home.is_finite():
+					continue
 				# Scatter margins apply to the home. Check actual footprints across the whole circle.
 				if not ground.is_free(at, CLEAR, {Terrain.cell_at(at): true}):
 					continue
@@ -152,11 +170,12 @@ static func place(world_seed: int, day: int, finds: Array[Dictionary], ground: F
 					continue
 				if today.any(func(m: Dictionary) -> bool: return at.distance_to(m.at) < 20):
 					continue
-				today.append({"id": id, "kind": kind, "at": at, "gift": ""})
-				break
+				home = at
+				if not sandy:
+					break
+			if home.is_finite():
+				today.append({"id": id, "kind": kind, "at": home, "gift": ""})
 			side = (side + 1) % 4
-	if not today.is_empty():
-		today[ZoneDepth.draw(roll, 1, today.size())].gift = ["stone", "seed_stock"][ZoneDepth.draw(roll, 2, 2)]
 	return today
 
 

@@ -134,7 +134,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day." if FalseWeight.daily(farm, player) == 2 else "The belt outpost. Three sets a day.")]),
 				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),
 				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
-				_section("BOTTLE POST", YOURS, [bottles])]
+				_section("BOTTLE POST", YOURS, [bottles]), _section("SAND CASTLES", YOURS, _castles(farm, player))]
 		STORY:
 			return [_section("THE STORY SO FAR", FARMS, _story(farm))]
 		BLOCKS:
@@ -159,6 +159,26 @@ static func _section(title: String, whose: String, rows: Array[Dictionary]) -> D
 
 static func _row(id: String, found: bool, name: String, text: String, hint: String) -> Dictionary:
 	return { "id": id, "found": found, "name": name if found else UNKNOWN, "text": text if found else hint }
+
+
+static func _castles(farm: Node, player: String) -> Array[Dictionary]:
+	var names: Array = GameState.Castles.SHAPES + ["Two flags", "Perfect castle", "Proud heap"] + GameState.Castles.FINDS
+	var notes := ["No corners to dust.", "Four corners to dust.", "Five points. No night sky needed.",
+		"Two flags share a breeze.", "Three pats, just right.", "A good place for a royal nap.",
+		"The river did the sanding.", "A tiny fan made of stone.", "The new tenant waves both claws."]
+	var tally: PackedInt32Array = farm.sand_castles.get("players", {}).get(player, PackedInt32Array([0, 0, 0]))
+	var rows: Array[Dictionary] = []
+	for i: int in names.size():
+		var hint := "Try a fresh plot or a new day."
+		if i < 3:
+			hint = "Use the %s bucket by the West River." % String(names[i]).to_lower()
+		elif i < 6:
+			hint = ["Share a castle with a friend.", "Land all three pats in the band.", "Miss the band three times."][i - 3]
+		rows.append(_row("castle_%d" % i, (tally[2] & (1 << i)) != 0, names[i], notes[i], hint))
+	# Digging or building can fill every shelf. Keep the stickers and say how to get the sand back.
+	if Terrain.river_cut and not GameState.Castles.site(farm).is_finite():
+		rows[0].text = "The sand has no room. Fill holes or clear crops, stones or buildings by the West River."
+	return rows
 
 
 static func _kites(farm: Node, player: String) -> Array[Dictionary]:

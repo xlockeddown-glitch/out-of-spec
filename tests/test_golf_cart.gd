@@ -118,7 +118,7 @@ func test_work_from_seat() -> String:
 	var result: Dictionary = w.session.commands.execute(PAL, &"mine_start", ["mine", "rock", 0])
 	if result.get("reason") != GolfCart.OUT:
 		return net._end_with("Mining from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 316:
+	if CoopWalkers.ON_FOOT.size() != 317:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:
