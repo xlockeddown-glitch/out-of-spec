@@ -87,14 +87,17 @@ static func step_toward(current: Transform3D, target: Vector3, delta_s: float) -
 
 ## Solids on the farm a tractor must not drive through: [centre, half size, turn] boxes and a round
 ## one, as the ground plan (x, z) of scenes/main_farm.tscn. Bram's bay is a back and two sides, open
-## to the east; the fuel stand; the lab dome and the vestibule on its south-east side.
-## tests/test_rover_lanes.gd checks every shape in the scene lies inside these.
+## to the east; the fuel stand; the lab dome and the vestibule on its south-east side; the big rock, the badlands
+## sign and the gnat shelf. tests/test_rover_lanes.gd checks every shape in the scene lies inside these.
 const SOLID_BOXES: Array[Array] = [
 	[Vector2(13.8, -2.0), Vector2(0.3, 2.4), 0.0],
 	[Vector2(15.5, -4.1), Vector2(2.0, 0.3), 0.0],
 	[Vector2(15.5, 0.1), Vector2(2.0, 0.3), 0.0],
 	[Vector2(19.7, -5.1), Vector2(0.7, 0.4), 0.0],
 	[Vector2(22.035, 10.393), Vector2(1.7, 0.9), -PI * 0.25],
+	[Vector2(27.0, 3.0), Vector2(2.0, 2.0), 0.0],
+	[Vector2(26.4, -0.55), Vector2(0.35, 0.2), 0.0],
+	[Vector2(25.0, 7.0), Vector2(0.675, 0.37), -PI * 0.25],
 ]
 const DOME_AT := Vector2(18.5, 7.0)
 const DOME_R: float = 5.0

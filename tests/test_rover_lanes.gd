@@ -23,10 +23,15 @@ func _scene_plans() -> Array[PackedVector2Array]:
 	var scene: Node = (load(SCENE_PATH) as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	var world: Node3D = scene.get_node("WorldView/WorldViewport/World")
+	# Everything the tractor's own layer meets round the bay, the stand and the dome.
 	var shapes: Array[Node] = []
-	shapes.append_array(world.get_node("BramBay/Visual/Frame").get_children())
-	shapes.append(world.get_node("BramFuelStand/Shape"))
-	shapes.append_array(world.get_node("Airlock/Lab/Body").get_children())
+	for body: Node in world.find_children("*", "StaticBody3D", true, false):
+		if (body as StaticBody3D).collision_layer & 1 == 0:
+			continue
+		for child: Node in body.get_children():
+			var at: Vector3 = (child as Node3D).global_position if child is Node3D else Vector3.INF
+			if child is CollisionShape3D and ((child as CollisionShape3D).shape is BoxShape3D or (child as CollisionShape3D).shape is CylinderShape3D) and at.x > 5.0 and at.x < 32.0 and at.z > -12.0 and at.z < 18.0:
+				shapes.append(child)
 	for node: Node in shapes:
 		var shape: CollisionShape3D = node as CollisionShape3D
 		var plan := PackedVector2Array()

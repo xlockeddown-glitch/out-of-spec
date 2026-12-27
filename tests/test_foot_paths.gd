@@ -2,6 +2,9 @@ extends RefCounted
 
 const FARM: PackedScene = preload("res://scenes/main_farm.tscn")
 const WORLD: String = "WorldView/WorldViewport/World"
+## How much of a trail may share a vehicle road, walking away from a point of it that sits on that road.
+## A trail leaves a road at a shallow angle: the shuttle's takes 4.3 m to step clear of it.
+const JOIN_M: float = 4.5
 
 
 func test_all_walks_on_the_farm() -> String:
@@ -31,7 +34,18 @@ func _check(world: Node3D) -> String:
 	var errors: Array[String] = []
 	for id: String in FootPaths.lines():
 		var line: Array = FootPaths.lines()[id]
+		var length: float = ExitSignposts.line_length(line)
+		var walked: float = 0.0
+		var junctions: Array[float] = []
+		var along: float = 0.0
+		for i: int in line.size():
+			if i > 0:
+				along += (line[i - 1] as Vector2).distance_to(line[i])
+			if DrawnPaths.road_inset(line[i]) > -FootPaths.HALF_M:
+				junctions.append(along)
 		for i: int in line.size() - 1:
+			if i > 0:
+				walked += (line[i - 1] as Vector2).distance_to(line[i])
 			var a: Vector2 = line[i]
 			var b: Vector2 = line[i + 1]
 			var steps: int = ceili(a.distance_to(b) / 0.15)
@@ -51,8 +65,13 @@ func _check(world: Node3D) -> String:
 				if maxf(absf(at.x), absf(at.y)) < BiomeData.PLOT_HALF_M:
 					errors.append("%s crosses the plot at %s" % [id, at])
 					break
-				var end_m: float = minf(at.distance_to(line.front()), at.distance_to(line.back()))
-				if end_m > 4.5 and DrawnPaths.road_inset(at) > -FootPaths.HALF_M:
+				# A trail may share a road only while it fans out of a junction: a point of it that
+				# sits on a vehicle road (not just any end), and only up to JOIN_M of walking from there.
+				var here_m: float = walked + a.distance_to(at)
+				var joins: bool = false
+				for junction_m: float in junctions:
+					joins = joins or absf(here_m - junction_m) <= JOIN_M
+				if not joins and DrawnPaths.road_inset(at) > -FootPaths.HALF_M:
 					errors.append("%s shares a road at %s" % [id, at])
 					break
 	return ", ".join(errors)
@@ -117,17 +136,36 @@ func test_building_masks_only_the_paint() -> String:
 	GameState.structures[cell] = {"kind": "fence", "rot": 0}
 	var before: Dictionary = GameState.farm_to_dict().duplicate(true)
 	var hidden: bool = paint._coverage_mask().get_pixelv(pixel).r == 1
+	# Dug ground and stone pieces hide the paint as well.
+	var digs := RoadSurface.new()
+	digs._cuts = DrawnPaths.cut_image()
+	digs._dug[cell] = 1
+	var dug_hidden: bool = digs._coverage_mask().get_pixelv(pixel).r == 1
+	digs.free()
+	GameState.structures.erase(cell)
+	GameState.stone_pieces[cell] = 1
+	var stone := RoadSurface.new()
+	stone._cuts = DrawnPaths.cut_image()
+	var stone_hidden: bool = stone._coverage_mask().get_pixelv(pixel).r == 1
+	stone.free()
+	GameState.structures[cell] = {"kind": "fence", "rot": 0}
+	GameState.stone_pieces.erase(cell)
 	paint.free()
 	var same: bool = paths == FootPaths.lines() and GameState.farm_to_dict() == before and GameState.structures.has(cell)
 	var back: String = SaveGame.restore(held)
-	return back if clean and hidden and same else "Paint, seed or building changed: %s %s %s" % [clean, hidden, same]
+	return back if clean and hidden and dug_hidden and stone_hidden and same else "Paint, seed or building changed: %s %s %s %s %s" % [clean, hidden, dug_hidden, stone_hidden, same]
 
 
 func test_scatter_keeps_off_the_walks() -> String:
 	for line: Array in FootPaths.lines().values():
-		for spot: Vector2 in line:
-			if not DrawnPaths.on_drawn_path(spot):
-				return "Scatter can stand on the walk at %s" % spot
+		for i: int in line.size() - 1:
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var steps: int = ceili(a.distance_to(b) / 0.5)
+			for k: int in steps + 1:
+				var spot: Vector2 = a.lerp(b, float(k) / steps)
+				if not DrawnPaths.on_drawn_path(spot):
+					return "Scatter can stand on the walk at %s" % spot
 	for world_seed: int in [0, 7, 99, 357, 761, 1234]:
 		var rocks: Dictionary = FarmBoulders.layout(world_seed)
 		var before: Dictionary = rocks.duplicate()
@@ -173,3 +211,16 @@ func test_cleared_rock_keeps_its_name() -> String:
 		problem = "Another rock was cleared"
 	var back: String = SaveGame.restore(held)
 	return back if problem == "" else problem
+
+
+func test_the_trails_are_re_read_when_the_roads_change() -> String:
+	var held: Array = FootPaths._key
+	FootPaths.lines()
+	var spot: Vector2 = (FootPaths.lines()["board"] as Array)[0]
+	if FootPaths.inset(spot) <= 0.0:
+		return "No trail under its own start"
+	FootPaths._near.clear()
+	FootPaths.set("_key", [])
+	var again: float = FootPaths.inset(spot)
+	FootPaths.set("_key", held)
+	return "" if again > 0.0 else "inset() answered from an empty cache"

@@ -28,6 +28,7 @@ static func lines() -> Dictionary[String, Array]:
 
 
 static func inset(at: Vector2) -> float:
+	lines()  # Re-reads the trails first if the roads changed under it.
 	var best: float = -DrawnPaths.FAR_M
 	for piece: Array in _near.get(Vector2i((at / DrawnPaths.BUCKET_M).floor()), []):
 		best = maxf(best, HALF_M - BiomeData.segment_gap(at, piece[0], piece[1]))

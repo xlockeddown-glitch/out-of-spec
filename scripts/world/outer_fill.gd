@@ -407,6 +407,8 @@ static func made_from(world_seed: int) -> Array:
 ## Drops the kept layout.
 static func forget() -> void:
 	_made = []
+	_pads.clear()
+	_circles.clear()
 
 
 static func same_farm(a: Array, b: Array) -> bool:

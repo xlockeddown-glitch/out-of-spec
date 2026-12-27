@@ -465,7 +465,8 @@ static func _move_bay_rovers(gs: Node) -> int:
 				continue
 			if _in_frame(out, pose.basis) or not _room(gs, out, Terrain.ROVER_REACH_M, id):
 				continue
-			pose.origin = Vector3(out.x, 0.05, out.y)
+			var ground_m: float = Terrain.highest_under(Transform3D(pose.basis, Vector3(out.x, pose.origin.y, out.y)), gs.dug)
+			pose.origin = Vector3(out.x, ground_m + 0.05, out.y)
 			if SurfaceScatter.nudge_saved_pose(pose, gs.world_seed, gs.dug, gs.stone_pieces) == pose:
 				gs.rover_transforms[id] = pose
 				moved += 1
@@ -476,7 +477,8 @@ static func _move_bay_rovers(gs: Node) -> int:
 static func _in_frame(at: Vector2, turn: Basis) -> bool:
 	if not Rect2(11, -8, 12, 11).has_point(at):
 		return false
-	for box: Rect2 in [Rect2(13.5, -4, 0.2, 4), Rect2(19, -5.5, 1.4, 0.8),
+	# The bay's frame and the fuel stand, and the air dryer's spot beside them.
+	for box: Rect2 in [Rect2(13.5, -4, 0.2, 4), Rect2(19, -5.5, 1.4, 0.8), Rect2(14, -5.5, 1, 0.8),
 			Rect2(13.5, -4.4, 0.6, 0.6), Rect2(13.5, -0.2, 0.6, 0.6),
 			Rect2(15.3, -4.4, 0.2, 0.2), Rect2(15.3, 0.2, 0.2, 0.2),
 			Rect2(16.9, -4.4, 0.6, 0.6), Rect2(16.9, -0.2, 0.6, 0.6)]:

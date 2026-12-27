@@ -485,18 +485,22 @@ func _bay(world: Node3D) -> String:
 		var other: Vector3 = RoverAutopilot.stop_position(stop)
 		for goal: Vector3 in [middle, other]:
 			var here: Vector3 = other if goal == middle else middle
-			for i: int in 8:
-				var next: Vector3 = RoverAutopilot.waypoint(here, goal)
-				var motion: Vector3 = next - here
+			var pose := Transform3D(Basis.IDENTITY, here)
+			var arrived: bool = false
+			for tick: int in 6000:
+				var aim: Vector3 = RoverAutopilot.waypoint(pose.origin, goal)
+				var step: Dictionary = RoverAutopilot.step_toward(pose, aim, 0.1)
+				var next: Transform3D = step.transform
+				var motion: Vector3 = next.origin - pose.origin
 				# Only sweep the approach. A distant stop may lie beyond other terrain.
-				var start: Vector3 = here.move_toward(next, maxf(0, here.distance_to(middle) - 9.0))
-				var end: Vector3 = next.move_toward(here, maxf(0, next.distance_to(middle) - 9.0))
-				if motion.is_zero_approx() or rover.test_move(Transform3D(Basis.looking_at(motion.normalized()), start), end - start):
-					return "Autopilot blocked from %s to %s" % [here, next]
-				here = next
-				if here == goal:
+				if not motion.is_zero_approx() and (pose.origin.distance_to(middle) < 9.0 or next.origin.distance_to(middle) < 9.0) \
+						and rover.test_move(Transform3D(next.basis, pose.origin), motion):
+					return "Autopilot blocked from %s to %s" % [pose.origin, next.origin]
+				pose = next
+				if step.arrived and aim.x == goal.x and aim.z == goal.z:
+					arrived = true
 					break
-			if here != goal:
+			if not arrived:
 				return "Autopilot never reached %s" % goal
 	CoopWalkers.out.erase(GameState.local_player_id)
 	rover.global_position = middle
@@ -516,6 +520,24 @@ func _bay(world: Node3D) -> String:
 			var now: Transform3D = GameState.parked_rover_transform(GameState.ROVER)
 			if RiverSave._in_frame(Vector2(now.origin.x, now.origin.z), now.basis) or (rover.test_move(now, Vector3.UP * 0.01) and old != now):
 				return "Parked tractor still stuck at %s" % now.origin
+	# A tractor on the air dryer's spot moves off it, down to the ground it lands on.
+	var dryer := Transform3D(Basis(Vector3.UP, 0.3), Vector3(14.5, 0.05, -5.1))
+	GameState.park_rover(GameState.ROVER, dryer)
+	if RiverSave._move_bay_rovers(GameState) != 1:
+		return "A tractor on the air dryer was left there"
+	var off: Transform3D = GameState.parked_rover_transform(GameState.ROVER)
+	if RiverSave._in_frame(Vector2(off.origin.x, off.origin.z), off.basis):
+		return "Still on the air dryer or the frame at %s" % off.origin
+	var ground_m: float = Terrain.highest_under(Transform3D(off.basis, off.origin), GameState.dug)
+	if not is_equal_approx(off.origin.y, ground_m + 0.05):
+		return "Moved tractor floats or sinks: %s over ground %s" % [off.origin.y, ground_m]
+	# Loading again changes nothing, and a tractor parked right stays exactly where it is.
+	if RiverSave._move_bay_rovers(GameState) != 0 or GameState.parked_rover_transform(GameState.ROVER) != off:
+		return "A second load moved the tractor again"
+	var right := Transform3D(Basis(Vector3.UP, 1.1), Vector3(16.0, 0.123, -2.0))
+	GameState.park_rover(GameState.ROVER, right)
+	if RiverSave._move_bay_rovers(GameState) != 0 or GameState.parked_rover_transform(GameState.ROVER) != right:
+		return "A tractor parked right in the bay was moved"
 	return ""
 
 

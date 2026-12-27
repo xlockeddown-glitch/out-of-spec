@@ -130,8 +130,42 @@ func test_it_is_in_nobody_s_way() -> String:
 			var box: AABB = mesh.global_transform * mesh.get_aabb()
 			if not HonestyTin.FOOTPRINT.encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
 				return "%s stands outside the tin's ground: %s" % [mesh.name, box]
-		if HonestyTin.FOOTPRINT.grow(1.0).intersects(PAD):
+		# A tractor stays on its pad, so a hand's width of room is enough.
+		if HonestyTin.FOOTPRINT.grow(0.4).intersects(PAD):
 			return "The tin is on the rover pad."
+		# Off every road and trail, and out of the tractor's way: the drive in and out of the bay and
+		# every lane the autopilot takes between the stops.
+		var sample: Vector2 = HonestyTin.FOOTPRINT.position
+		while sample.x <= HonestyTin.FOOTPRINT.end.x + 0.01:
+			sample.y = HonestyTin.FOOTPRINT.position.y
+			while sample.y <= HonestyTin.FOOTPRINT.end.y + 0.01:
+				if DrawnPaths.on_drawn_path(sample, 0.3):
+					return "The tin's ground is on a path at %s." % sample
+				sample.y += 0.25
+			sample.x += 0.25
+		# The tin and the sign's post, each with the room a tractor's half width and its own.
+		var things: Array[Vector2] = [HonestyTin.AT, HonestyTin.AT + Vector2(-0.95, 0.0)]
+		var spots: Array[Vector3] = []
+		for id: String in RoverAutopilot.stop_ids():
+			spots.append(RoverAutopilot.stop_position(id))
+		for x: float in [14.9, 16.0, 17.0, 19.0, 21.0]:
+			for z: float in [-3.0, -2.0, -1.0]:
+				spots.append(Vector3(x, 0.05, z))
+		for from: Vector3 in spots:
+			for goal: Vector3 in spots:
+				var here: Vector3 = from
+				for hop: int in 12:
+					var next: Vector3 = RoverAutopilot.waypoint(here, goal)
+					for k: int in ceili(here.distance_to(next) / 0.25) + 1:
+						var at: Vector3 = here.move_toward(next, k * 0.25)
+						var worst: float = 9.0
+						for thing: Vector2 in things:
+							worst = minf(worst, thing.distance_to(Vector2(at.x, at.z)))
+						if worst < Terrain.ROVER_HALF_WIDTH_M + 0.3:
+							return "A tractor driving %s to %s passes the tin at %s." % [from, goal, at]
+					if next.is_equal_approx(here):
+						break
+					here = next
 		var stand: CollisionShape3D = farm.find_child("BramFuelStand", true, false).get_node(^"Shape")
 		var half: Vector3 = (stand.shape as BoxShape3D).size * 0.5
 		var middle: Vector3 = stand.global_position

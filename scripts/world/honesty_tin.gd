@@ -8,11 +8,12 @@ extends Inspectable
 
 const TABLE: StringName = &"honesty_tin"
 const BRAM: String = "bram"
-## The tin, south-west of the stand. The sign stands to its right as the farm camera sees it.
-const AT := Vector2(20.3, 0.05)
-const SIGN_AT := Vector3(-0.95, 0.0, 0.0)
+## The tin, west of the stand and inside the ring a tractor drives round it (RoverAutopilot), clear of the
+## bay's drive, the roads and Bram's rounds. The sign stands 0.95 m west of it (this offset is turned by the tin's yaw).
+const AT := Vector2(21.2, 1.6)
+const SIGN_AT := Vector3(0.672, 0.0, 0.672)
 ## The ground both stand on.
-const FOOTPRINT := Rect2(19.9, -1.15, 1.65, 1.55)
+const FOOTPRINT := Rect2(19.70, 0.50, 1.95, 1.6)
 ## This near his stop he is at his bay: a rover in the way moves him up to SIDE_MAX_M aside.
 const AT_BAY_M: float = NpcRounds.SIDE_MAX_M + 1.0
 const REFRESH_S: float = 1.0
