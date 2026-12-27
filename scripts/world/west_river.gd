@@ -465,7 +465,6 @@ func _ready() -> void:
 		_add_block(box)
 
 
-## One wall of the bridge: the model, and boxes that climb with the road.
 ## The model has a material for each stone's colour. Painted into the corners, a wall costs one draw.
 static func _wall_mesh() -> Mesh:
 	var model: Mesh = RiverLook.mesh_of(BRIDGE_WALL_MODEL)
@@ -498,6 +497,7 @@ static func _wall_mesh() -> Mesh:
 	return mesh
 
 
+## One wall of the bridge: the model, and boxes that climb with the road.
 func _add_wall(middle: Vector2) -> void:
 	var road: PackedVector2Array = bridge_road()
 	var way: Vector2 = (road[1] - road[0]).normalized()

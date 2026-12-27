@@ -2,7 +2,9 @@ extends RefCounted
 
 const Deposits: GDScript = preload("res://tests/test_crawl_deposits.gd")
 # Hash of all sixty daily farm layouts per seed, recorded on fc49c114.
-const FARM: Dictionary[int, int] = {0: 3514921447, 7: 55196414, 99: 3800666714, 384: 84826835, 424242: 2764618102}
+# Batch 66 moved some animals: slice 761's walks and turned bay for Bram (with the Badlands sign past
+# its drive) and slice 765's two house lots take ground. With those undone, the older hashes come back.
+const FARM: Dictionary[int, int] = {0: 4121744627, 7: 2601097532, 99: 1084108089, 384: 2682570433, 424242: 3133414700}
 
 
 func test_sixty_days() -> String:
