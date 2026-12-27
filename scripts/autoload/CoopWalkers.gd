@@ -923,6 +923,7 @@ func _near_zone_rover(at: Vector3) -> bool:
 
 ## Puts a player on foot in a zone: judged against today first, and never also in `out`.
 func _put_in_zone(player_id: String, zone: String, depth: int, pose: Array) -> void:
+	in_dome.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
 	prune_zone()
@@ -997,6 +998,7 @@ func _player_place(player_id: String) -> Array:
 ## Host: puts a player on foot at `at`, as the shuttle's return does (the pad, not the
 ## rover's side). The caller has judged the place.
 func stand(player_id: String, at: Vector3, now: int = Time.get_ticks_msec()) -> void:
+	in_dome.erase(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()
 	in_zone.erase(player_id)
@@ -1133,6 +1135,7 @@ func drop_passengers(rover_id: String = "", now: int = Time.get_ticks_msec()) ->
 
 ## Guest: the host said yes.
 func went_out(x: float, z: float) -> void:
+	in_dome.erase(farm.local_player_id)
 	_own_changed_at = Time.get_ticks_msec()
 	var own: String = farm.local_player_id
 	var where: Array = _player_place(own)
@@ -1145,6 +1148,7 @@ func went_out(x: float, z: float) -> void:
 
 
 func went_in() -> void:
+	in_dome.erase(farm.local_player_id)
 	gathering.erase(farm.local_player_id)
 	_own_changed_at = Time.get_ticks_msec()
 	step_off(farm.local_player_id)
@@ -1155,6 +1159,7 @@ func went_in() -> void:
 
 
 func went_riding(rover_id: String) -> void:
+	in_dome.erase(farm.local_player_id)
 	gathering.erase(farm.local_player_id)
 	var now: int = Time.get_ticks_msec()
 	_own_changed_at = now
@@ -1250,6 +1255,10 @@ func tick(now: int) -> void:
 		farm.kite_air.clear()
 		forget()  # left the host's farm
 	_was_guest = guest
+	if not in_dome.is_empty():
+		for who: String in in_dome.keys():
+			if not _in_dome(who) or (who != farm.local_player_id and now - int(in_dome[who].heard) > MOON_SILENT_MS):
+				in_dome.erase(who)
 	prune_zone()
 	if guest:
 		return
@@ -1321,6 +1330,8 @@ func tick(now: int) -> void:
 			poses[player_id] = (entry["pose"] as Array) + [zone_tag(entry["zone"], entry["depth"])]
 		for player_id: String in on_moon:
 			poses[player_id] = (on_moon[player_id]["pose"] as Array) + [moon_tag(on_moon[player_id]["moon"])]
+		for player_id: String in in_dome:
+			poses[player_id] = (in_dome[player_id].pose as Array) + [DOME_TAG]
 		if _is_due(poses, now):
 			session.tell_walkers(poses)
 			_to_correct.clear()
@@ -1438,6 +1449,8 @@ func forget() -> void:
 	suit_lamps.clear()
 	in_zone.clear()
 	on_moon.clear()
+	in_dome.clear()
+	_sent_at = -STILL_MS
 	for player_id: String in in_area:
 		_release_bench(player_id)
 	in_area.clear()
@@ -1469,6 +1482,7 @@ func forget() -> void:
 
 ## Puts a player on foot in the walk area `area_id` at `pose`.
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	in_dome.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
 	finders.erase(player_id)
@@ -1512,6 +1526,7 @@ func _area_of(player_id: String) -> String:
 
 ## The player left the elevator for good, including a ride back to bed.
 func forget_room(player_id: String) -> void:
+	in_dome.erase(player_id)
 	if ElevatorRooms.has(_area_of(player_id)):
 		leave_area(player_id)
 	if farm != null and not _is_guest():
@@ -1901,6 +1916,11 @@ func _ride_limit(who: String, kind: String, now: int) -> float:
 
 ## Host: a guest says where it walks.
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
+	# Even a late indoor pose must never go through the cart or farm checks.
+	if pose.size() == 6 and pose[5] in [DOME_TAG, HOUSE_TAG]:
+		if not _is_guest():
+			_dome_walked(player_id, pose, now)
+		return
 	if driving.has(player_id) and not _is_guest():
 		_cart_step(player_id, pose, now)
 		return
@@ -2034,6 +2054,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	out = {}
 	in_zone = {}
 	on_moon = {}
+	in_dome.clear()
 	_zone_day = GameClock.get_day_index()
 	for player_id: String in in_area.keys():
 		if player_id != own:
@@ -2047,6 +2068,10 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			finders.erase(player_id)
 	for player_id: String in poses:
 		var pose: Array = poses[player_id]
+		if pose.size() == 6 and pose[5] == DOME_TAG:
+			if player_id != own and _in_dome(player_id):
+				in_dome[player_id] = {"pose": pose.slice(0, 5), "heard": now}
+			continue
 		if pose.size() == 6 and pose[5] in ["@cart", CART_BACK]:
 			driving[player_id] = true
 			sent_back = sent_back or (player_id == own and pose[5] == CART_BACK)
@@ -2196,6 +2221,7 @@ func _on_player_joined(player_id: String) -> void:
 
 
 func _go_in(player_id: String) -> void:
+	in_dome.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
 	if farm != null and farm._taming.has(player_id):
@@ -2584,9 +2610,7 @@ func moon_moved(room: String, at: Vector3, yaw: float, speed_mps: float, now: in
 	step_off(farm.local_player_id)
 	var pose: Array = [at.x, at.y, at.z, yaw, clampf(speed_mps, 0.0, moon_rooms()[room]["mps"])]
 	if _is_guest():
-		var wire_pose: Array = pose + [moon_tag(room)]
-		if _is_due(wire_pose, now):
-			session.walk(wire_pose)
+		_send_room_pose(pose, moon_tag(room), now)
 	elif _is_in_moon_room(farm.local_player_id, room):
 		on_moon[farm.local_player_id] = { "moon": room, "pose": pose }
 
@@ -2635,7 +2659,7 @@ func _moon_walked(player_id: String, pose: Array, now: int) -> void:
 	elif not entry.is_empty() and entry["moon"] == room and spot(said).distance_to(facts["start"]) > MOON_START_M:
 		# Counted from the last pose taken, with no top: the host never moves a moon walker, so
 		# one refused must be taken again once it had the time to walk there.
-		left = float(entry["left"]) + (now - int(entry["at"])) * float(facts["mps"]) / 1000.0 - spot(entry["pose"]).distance_to(spot(said))
+		left = _room_reach(entry, said, facts["mps"], now)
 		if left < 0.0:
 			problem = "a moon walker %.1f m too far" % -left
 	if problem != "":
@@ -2663,3 +2687,68 @@ func _prune_moons(now: int) -> void:
 			keep = player_id in session.players and now - int(entry["heard"]) <= MOON_SILENT_MS
 		if not keep:
 			on_moon.erase(player_id)
+
+
+# --- Inside the dome -------------------------------------------------------------------------
+
+const DOME_TAG: String = ZONE_TAG + ":dome:0"
+const HOUSE_TAG: String = ZONE_TAG + ":dome:house"
+## As on a moon, only the host keeps the guest's distance budget.
+var in_dome: Dictionary[String, Dictionary] = {}
+
+
+func _send_room_pose(pose: Array, tag: String, now: int) -> void:
+	var wire_pose: Array = pose + [tag]
+	if _is_due(wire_pose, now):
+		session.walk(wire_pose)
+
+
+func _room_reach(entry: Dictionary, said: Array, speed: float, now: int) -> float:
+	var available: float = float(entry.left) + (now - int(entry.at)) * speed / 1000.0
+	return available - spot(entry.pose).distance_to(spot(said))
+
+
+func _in_dome(who: String) -> bool:
+	return farm.place_of(who) == ZonePresence.DOME and who in session.players \
+		and who not in CoopBeds.in_bed and not farm._in_transit.has(who) \
+		and not is_riding(who) and not driving.has(who) and not is_in_area(who)
+
+
+func dome_moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
+	var own: String = farm.local_player_id
+	if session.players.size() < 2 or not _in_dome(own):
+		in_dome.erase(own)
+		return
+	var pose: Array = [at.x, at.y, at.z, yaw, clampf(speed_mps, 0.0, BURST_MPS)]
+	if _is_guest():
+		_send_room_pose(pose, DOME_TAG, now)
+	else:
+		in_dome[own] = {"pose": pose}
+
+
+## The house camera takes over without a place change. Repeat like a still pose
+## so losing the first message never leaves someone standing at the hatch.
+func dome_left(now: int = Time.get_ticks_msec()) -> void:
+	var own: String = farm.local_player_id
+	in_dome.erase(own)
+	if session.players.size() > 1 and _is_guest() and _in_dome(own):
+		_send_room_pose([0.0, 0.0, 0.0, 0.0, 0.0], HOUSE_TAG, now)
+
+
+func _dome_walked(who: String, pose: Array, now: int) -> void:
+	if not _in_dome(who):
+		return
+	var said: Array = pose.slice(0, 5)
+	if not is_sane(said) or said[4] < 0.0 or said[1] != 0.0:
+		return
+	if not DomeWalk.FLOOR.grow(0.1).has_point(Vector2(said[0], said[2])):
+		return
+	if pose[5] == HOUSE_TAG:
+		in_dome.erase(who)
+		return
+	var left: float = MOON_BURST_M
+	if in_dome.has(who):
+		left = minf(left, _room_reach(in_dome[who], said, BURST_MPS, now))
+		if left < 0.0:
+			return
+	in_dome[who] = {"pose": said, "at": now, "heard": now, "left": left}

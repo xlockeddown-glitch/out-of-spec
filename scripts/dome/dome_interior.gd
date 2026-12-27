@@ -282,12 +282,12 @@ func _ready() -> void:
 	kitchen.follow(cooking_ui)
 	var old_standards := OldStandardsStand.new()
 	old_standards.name = "OldStandardsStand"
-	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
+	old_standards.position = Vector3(3.53, 0.0, 3.35)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
 	add_child(old_standards)
 	old_standards.clicked.connect(func() -> void: OldStandardsUI.open_for(self))
 	var chet_radio := ChetRadio.new()
 	chet_radio.name = "ChetRadio"
-	chet_radio.position = Vector3(3.85, 0.0, 2.85)  # [PLACEHOLDER] spot, beside the old standards
+	chet_radio.position = Vector3(4.5, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the old standards
 	add_child(chet_radio)
 	chet_radio.clicked.connect(func() -> void: CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
 	var house_ui := HouseUI.new()
@@ -442,7 +442,7 @@ func _build_odalys_mug() -> void:
 func _build_fish_tank() -> void:
 	var tank := Node3D.new()
 	tank.name = "FishTank"
-	tank.position = Vector3(0.1, 0.0, 3.08)
+	tank.position = Vector3(0.1, 0.0, 4.27)
 	var body := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 0.6, 0.6)
@@ -461,8 +461,7 @@ func _build_fish_tank() -> void:
 	var sign: Label3D = LabFloor.station_sign("FISH TANK", Vector3(0.0, 0.75, 0.0), ScopeTheme.INK)  # [PLACEHOLDER]
 	sign.pixel_size *= 0.7  # nearer to the camera than the others
 	tank.add_child(sign)
-	# Solid, so nobody walks through it. The nearest props, the feeder box and the Terracotta
-	# Knee's stand behind it, are 0.6 m clear of its 1.0 x 0.6 m footprint.
+	# The collision shape and click travel with the glass.
 	var solid := StaticBody3D.new()
 	solid.name = "FishTankSolid"
 	solid.collision_layer = 1
@@ -503,7 +502,7 @@ func _build_pairing_tank() -> void:
 	$UI.add_child(panel)
 	var tank := PairingTank.new()
 	tank.name = "PairingTank"
-	tank.position = Vector3(2.55, 0.0, -3.2)
+	tank.position = Vector3(3.21, 0.0, -2.65)
 	add_child(tank)
 	tank.clicked.connect(panel.open)
 	GameState.pairing_changed.connect(_show_who_is_home)
@@ -563,36 +562,41 @@ var _showing_pet: bool
 
 ## Seat visitors beside the actual tank while the pet pose plays.
 func _visit_pets(delta: float) -> void:
-	if CoopWalkers.pet_poses.is_empty() and _pet_visitors.is_empty():
+	if CoopWalkers.pet_poses.is_empty() and _pet_visitors.is_empty() and _pat_visits.is_empty() and not _showing_pet:
 		return
 	var pats: Dictionary = {}
 	var showing: bool = false
 	for who: String in _pet_visitors.keys():
 		if not CoopWalkers.pet_poses.has(who) or GameState.place_of(who) != ZonePresence.DOME:
+			_pet_visitors[who].hide()
 			_pet_visitors[who].queue_free()
 			_pet_visitors.erase(who)
 	for who: String in CoopWalkers.pet_poses:
-		if GameState.place_of(who) != ZonePresence.DOME:
+		if not walk.seated(who):
 			continue
 		var moment: PetMoment = CoopWalkers.pet_poses[who]
-		# The other animals are greeted out on the farm.
-		if moment.courting() and moment.species != "cobalt_sentinel":
-			continue
-		if not _pet_visitors.has(who):
-			var actor := WalkerModel.new(who)
-			add_child(actor)
-			actor.dress_suit(who)
-			_pet_visitors[who] = actor
-		var walker: WalkerModel = _pet_visitors[who]
+		var walker: WalkerModel
+		if who == GameState.local_player_id:
+			if not _pet_visitors.has(who):
+				var actor := WalkerModel.new(who)
+				add_child(actor)
+				walk.dress(actor, who)
+				_pet_visitors[who] = actor
+			walker = _pet_visitors[who]
+		else:
+			walker = walk.friend(who)
+		walker.visible = not closeup.is_away() and walk.camera.current
+		walker.rotation.y = 0.0
+		walker.speed_mps = 0.0
 		if not moment.courting():
-			walker.position = Vector3(-1.5 + 1.8 * pats.size(), 0, 0.4)
+			walker.position = Vector3(-1.95 + pats.size(), 0, 1.55)
 			pats[who] = walker
 			continue
-		showing = true
-		walker.position = _sentinel_tank.position + Vector3(1.3, -0.6, 0)
+		walker.position = _sentinel_tank.position + Vector3(0.3, -0.6, 0.96)
 		if moment != PetMoment.lead(CoopWalkers.pet_poses, moment.species):
-			walker.position.z += 0.9
+			walker.position.x += 1.1
 			continue
+		showing = true
 		var spider: Node3D = _sentinel_tank.tarantula
 		_sentinel_tank._pose()
 		moment.point = spider.global_position
@@ -633,6 +637,7 @@ func _process(delta: float) -> void:
 		_was_close = closeup.is_away()
 	_refresh_prompts()
 	_update_verb_prompt()
+	walk.clear_station_name(_verb_prompt)
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var picked: bool = active_pick != null
 	var pick_line: String = "%s  ·  %s" % [_name_of(active_pick), _use_text] if picked else ""

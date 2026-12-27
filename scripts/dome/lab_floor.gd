@@ -9,10 +9,10 @@ extends Node3D
 const TEAL: Color = Color("38E1C6")
 const AMBER: Color = Color("F5A623")
 const SPACE_WIDTH: float = 1.15
-const SPACE_STEP: float = 1.25
+const SPACE_STEP: float = 1.18
 ## Spaces sit either side of the airlock, outermost first, left to right.
-const FIRST_X: float = -1.95
-const BACK_Z: float = -3.25
+const FIRST_X: float = -2.4
+const BACK_Z: float = -3.49
 
 ## [PLACEHOLDER] The names over the spaces. How large an area is stands on the plan board alone.
 ## Left of the airlock they hang between the status panel and the consoles' own signs; right of

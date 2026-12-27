@@ -165,13 +165,17 @@ func _take(player_id: String, entry: Array, now: int) -> String:
 func _answer(who: String, told: Array, now: int) -> void:
 	if who in CoopBeds.in_bed or who in farm._in_transit or who in farm.robots or who == farm.MANAGER_ID:
 		return
-	# The dome camera is the same fixed listener used for a conversation.
+	# Before the first step arrives use the same listener as a conversation.
 	var dome: bool = told[1] == ZonePresence.DOME
 	var at: Variant = Vector3(GameState.DOME_LISTENER.x, 0, GameState.DOME_LISTENER.y) if dome else farm.standing_at(who)
 	if not at is Vector3:
 		return
 	var yaw: float = 0.0
-	if not dome and walkers.is_out_on_farm(who):
+	if dome and walkers.in_dome.has(who):
+		var pose: Array = walkers.in_dome[who].pose
+		at = walkers.spot(pose)
+		yaw = pose[3]
+	elif not dome and walkers.is_out_on_farm(who):
 		yaw = walkers.out[who][3]
 	elif not dome:
 		var rid: String = walkers.riding_rover(who) if walkers.is_riding(who) else farm.rover_for(who)
