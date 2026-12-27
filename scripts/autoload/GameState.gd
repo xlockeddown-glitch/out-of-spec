@@ -5206,6 +5206,7 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"tidy_neat": ["electrics", 0.0],
 	"rare_shape": ["archaeology", 1.0],
 	"social_gain": ["relationships", 1.0],
+	"shuttle_fare": ["piloting", 1.0],
 }
 
 
@@ -8297,12 +8298,13 @@ func book_shuttle(moon: String, party_ids: Array, player_id: String = "") -> Str
 	var hub_ready: bool = Shuttle.is_moon(moon) and ZoneData.is_playable(StringName(moon))
 	if moon == Shuttle.HULLABALOO and not has_reached(Shuttle.PHOBOS):
 		return Hullabaloo.line("phobos_first")
-	var total: int = Shuttle.fare() * party.size()
+	var rate: float = skill_perk("shuttle_fare", id)
+	var total: int = Shuttle.fare(rate) * party.size()
 	# The leaflet's voucher pays for everyone. Two who press at once stand in one party, so the
 	# second press finds them gone from the farm: nobody pays for a trip they thought was free.
 	var free: bool = moon == Shuttle.HULLABALOO and hullabaloo_voucher == Hullabaloo.HELD
 	var purse: int = maxi(credits, total) if free else credits
-	var reason: String = Shuttle.trip_problem(moon, lab_level(), shuttle_licensed, purse, party.size(), GameClock.elapsed_days, hub_ready)
+	var reason: String = Shuttle.trip_problem(moon, lab_level(), shuttle_licensed, purse, party.size(), GameClock.elapsed_days, hub_ready, rate)
 	if reason != "":
 		return reason
 	if free:
@@ -8407,8 +8409,8 @@ func expedition_quest_taken(player_id: String) -> bool:
 ## What an expedition would cost the party at the terminal now ({ fare, needed, buy,
 ## supplies, total }, Shuttle.expedition_cost): the host books with it, and the terminal's
 ## panel shows it (a guest's copy has the synced camp supplies).
-func expedition_cost(people: int) -> Dictionary:
-	return Shuttle.expedition_cost(people, camp_supplies)
+func expedition_cost(people: int, player_id: String = "") -> Dictionary:
+	return Shuttle.expedition_cost(people, camp_supplies, skill_perk("shuttle_fare", player_id))
 
 
 ## Books an expedition to `moon` (Deimos) for the party at the pad's terminal. Runs on
@@ -8434,10 +8436,10 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	if expedition_quest_taken(id):
 		open_camp(moon)
 	var reason: String = Shuttle.expedition_problem(moon, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
-		hub_ready, lab_gate_level(permit), lab_gate_open(permit), expedition_quest_taken(id), camp_supplies)
+		hub_ready, lab_gate_level(permit), lab_gate_open(permit), expedition_quest_taken(id), camp_supplies, skill_perk("shuttle_fare", id))
 	if reason != "":
 		return reason
-	var cost: Dictionary = expedition_cost(party.size())
+	var cost: Dictionary = expedition_cost(party.size(), id)
 	if shown_total != int(cost["total"]):
 		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
 	add_credits(-int(cost["total"]))
@@ -8478,11 +8480,12 @@ func book_long_haul(place: String, party_ids: Array, shown_total: int, player_id
 		if shuttle_trips.has(flyer):
 			return Shuttle.text("haul_already_text")
 	var permit: String = "expedition_permit"
+	var rate: float = skill_perk("shuttle_fare", id)
 	var reason: String = Shuttle.haul_problem(place, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
-		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), camp_supplies)
+		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), camp_supplies, rate)
 	if reason != "":
 		return reason
-	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), camp_supplies)
+	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), camp_supplies, rate)
 	if shown_total != int(cost["total"]):
 		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
 	add_credits(-int(cost["total"]))

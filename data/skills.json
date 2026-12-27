@@ -1043,6 +1043,8 @@
     { "id": "lab_grown", "xp": 500 }
   ],
   "perks": [
+    { "id": "shuttle_fare", "skill": "piloting", "base": 1.0, "steps": [
+      { "level": 10, "value": 0.95 }, { "level": 30, "value": 0.9 }, { "level": 60, "value": 0.85 } ] },
     { "id": "social_gain", "skill": "relationships", "base": 1.0, "steps": [
       { "level": 10, "value": 1.1 }, { "level": 30, "value": 1.2 }, { "level": 60, "value": 1.3 } ] },
     { "id": "rare_shape", "skill": "archaeology", "base": 1.0, "steps": [

@@ -139,3 +139,57 @@ func test_chats_gifts_and_chimes_over_ten_days() -> String:
 			if chats != 2 * factor or xp != chats or bond != 7 * factor:
 				return "Relationships %d got %d chats, %d total and %d XP." % [LEVELS[i], chats, bond, xp]
 		return "")
+
+
+func test_shuttle_page_matches_guest_booking() -> String:
+	var previous: String = GameState.local_player_id
+	var xp: Dictionary = GameState.player_skill_xp
+	var error: String = _play(func(farm: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		GameState.local_player_id = who
+		GameClock.elapsed_days = 3.0 / 24.0
+		farm.shuttle_licensed = true
+		for i: int in LEVELS.size():
+			_levels(farm, who, "piloting", LEVELS[i])
+			GameState.player_skill_xp = farm.player_skill_xp.duplicate(true)
+			farm.shuttle_trips.clear()
+			farm.player_places.clear()
+			_walk(HOST, Shuttle.TERMINAL_AT)
+			_walk(who, Shuttle.TERMINAL_AT)
+			var fare: int = [40, 38, 38, 36, 36, 34][i]
+			var party: Array[String] = ["Guest"]
+			var lines: Array[String] = ShuttleUI.party_lines(true, party)
+			var page: ShuttleUI = preload("res://tests/test_shuttle_ui.gd").new()._open_panel()
+			page._party_ids.assign([who, HOST])
+			page._refresh_moon_books()
+			var price: String = page._moon_cards[Shuttle.DEIMOS].price.text
+			page.free()
+			if lines[0] != Shuttle.text("terminal_fare") % str(fare) or lines[2] != Shuttle.text("terminal_total") % str(2 * fare) or price != "%d CR" % (2 * fare):
+				return "Piloting %d showed %s and %s." % [LEVELS[i], lines, price]
+			farm.credits = 2 * fare - 1
+			var args: Array = [Shuttle.DEIMOS, [who, HOST]]
+			if _ask(guest, &"book_shuttle", args) == "" or farm.credits != 2 * fare - 1:
+				return "Short fare accepted."
+			farm.credits += 1
+			var reply: Variant = _ask(guest, &"book_shuttle", args)
+			if reply != "" or farm.credits != 0:
+				return "Piloting %d left %d CR. %s" % [LEVELS[i], farm.credits, reply]
+		return "")
+	GameState.local_player_id = previous
+	GameState.player_skill_xp = xp
+	return error
+
+
+func test_bad_fare_keeps_base_price() -> String:
+	var rows: Dictionary = DataManager._records[&"skills"]["perks"]
+	var good: Dictionary = rows[&"shuttle_fare"]
+	var farm: GameStateScript = GameStateScript.new()
+	farm.player_skill_xp = {HOST: {"piloting": farm.xp_for_level(60)}}
+	var error: String = ""
+	for broken: Dictionary in [{"steps": [null]}, {"skill": "navigation"}, {"steps": [{"level": 60, "value": NAN}]}]:
+		rows[&"shuttle_fare"] = good.merged(broken, true)
+		if farm.expedition_cost(2, HOST).fare != 2 * Shuttle.fare() or "%" in farm.skill_up_text("piloting", 60):
+			error = "A broken fare gave or promised a discount."
+	rows[&"shuttle_fare"] = good
+	farm.free()
+	return error

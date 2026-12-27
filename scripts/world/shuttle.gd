@@ -47,8 +47,15 @@ static func text(key: String) -> String:
 
 
 ## What a day trip costs each person, in the shared wallet's credits [PLACEHOLDER].
-static func fare() -> int:
-	return maxi(int(number("fare_credits", 40.0)), 0)
+# Round each seat once so the per-person line always adds up to the bill.
+static func _seat(base: int, rate: float) -> int:
+	if base <= 1 or rate >= 1.0:
+		return maxi(base, 0)
+	return clampi(roundi(base * rate), 1, base - 1)
+
+
+static func fare(rate: float = 1.0) -> int:
+	return _seat(int(number("fare_credits", 40.0)), rate)
 
 
 ## The lab level the license's exam is offered at [PLACEHOLDER].
@@ -222,10 +229,10 @@ static func expedition_end(elapsed_days: float) -> float:
 ## What an expedition for `people` costs when `held` nights of supplies are on hand: the
 ## fare for each person plus the supplies short of a night each person sleeps there.
 ## { fare, needed, buy, supplies, total } (credits for fare, supplies and total).
-static func expedition_cost(people: int, held: int) -> Dictionary:
+static func expedition_cost(people: int, held: int, rate: float = 1.0) -> Dictionary:
 	var needed: int = people * expedition_nights()
 	var buy: int = maxi(needed - held, 0)
-	var fare_total: int = fare() * people
+	var fare_total: int = fare(rate) * people
 	var supplies: int = buy * Camp.SUPPLY_COST_CREDITS
 	return { "fare": fare_total, "needed": needed, "buy": buy, "supplies": supplies, "total": fare_total + supplies }
 
@@ -283,8 +290,8 @@ static func haul_nights(place: String) -> int:
 
 
 ## What a long haul costs each person, in the shared wallet's credits [PLACEHOLDER].
-static func haul_fare(place: String) -> int:
-	return maxi(int(number(place + "/fare_credits", 150.0)), 0)
+static func haul_fare(place: String, rate: float = 1.0) -> int:
+	return _seat(int(number(place + "/fare_credits", 150.0)), rate)
 
 
 ## The outbound window's cycle in game days: [period, open for, first opens at]. Counted from
@@ -356,10 +363,10 @@ static func haul_window_line(place: String, elapsed_days: float) -> String:
 ## What a long haul for `people` costs when `held` nights of supplies are on hand: the fare for
 ## each person plus the supplies short of a night each person sleeps there (an expedition's
 ## sum). { fare, needed, buy, supplies, total }.
-static func haul_cost(place: String, people: int, held: int) -> Dictionary:
+static func haul_cost(place: String, people: int, held: int, rate: float = 1.0) -> Dictionary:
 	var needed: int = people * haul_nights(place)
 	var buy: int = maxi(needed - held, 0)
-	var fare_total: int = haul_fare(place) * people
+	var fare_total: int = haul_fare(place, rate) * people
 	var supplies: int = buy * Camp.SUPPLY_COST_CREDITS
 	return { "fare": fare_total, "needed": needed, "buy": buy, "supplies": supplies, "total": fare_total + supplies }
 
@@ -406,7 +413,7 @@ static func haul_sitter_warning(place: String, booking: Dictionary, elapsed_days
 ## supplies the nights need), and no hub to land at (`hub_ready`, false while the zone has no
 ## hub scene). The level only warns (haul_warning).
 static func haul_problem(place: String, lab_level: int, licensed: bool, credits: int, people: int, elapsed_days: float,
-		hub_ready: bool, permit_level: int, permitted: bool, held: int) -> String:
+		hub_ready: bool, permit_level: int, permitted: bool, held: int, rate: float = 1.0) -> String:
 	if not is_long_haul(place):
 		return text("no_moon_text")
 	if people < 1 or people > party_most():
@@ -420,7 +427,7 @@ static func haul_problem(place: String, lab_level: int, licensed: bool, credits:
 		return text("haul_no_permit_text") % [haul_name(place), SP811.integer(permit_level), SP811.integer(lab_level)]
 	if TunnelRecall.closed(elapsed_days):
 		return text("expedition_closed_text")
-	var cost: Dictionary = haul_cost(place, people, held)
+	var cost: Dictionary = haul_cost(place, people, held, rate)
 	if credits < int(cost["total"]):
 		return text("haul_short_text") % [haul_name(place), SP811.integer(int(cost["total"])), SP811.integer(int(cost["fare"])),
 			SP811.integer(people), SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["buy"])), SP811.integer(int(cost["needed"])), SP811.integer(credits)]
@@ -500,7 +507,7 @@ static func next_bookable(moon: String, elapsed_days: float) -> float:
 ## reasons come in this order: not a moon or a bad party, no license, the moon
 ## down, the wallet short (fare for each person), the trip running past the 02:00
 ## recall, and the moon having no hub to land at (`hub_ready`).
-static func trip_problem(moon: String, lab_level: int, licensed: bool, credits: int, people: int, elapsed_days: float, hub_ready: bool) -> String:
+static func trip_problem(moon: String, lab_level: int, licensed: bool, credits: int, people: int, elapsed_days: float, hub_ready: bool, rate: float = 1.0) -> String:
 	if not is_moon(moon):
 		return text("no_moon_text")
 	if people < 1 or people > party_most():
@@ -510,8 +517,8 @@ static func trip_problem(moon: String, lab_level: int, licensed: bool, credits: 
 		return license
 	if not is_open(moon, elapsed_days):
 		return text("moon_down_text") % window_line(moon, elapsed_days)
-	if credits < fare() * people:
-		return text("short_text") % [moon_name(moon), SP811.integer(fare() * people), SP811.integer(fare()), SP811.integer(people), SP811.integer(credits)]
+	if credits < fare(rate) * people:
+		return text("short_text") % [moon_name(moon), SP811.integer(fare(rate) * people), SP811.integer(fare(rate)), SP811.integer(people), SP811.integer(credits)]
 	var late: String = recall_problem(moon, elapsed_days)
 	if late != "":
 		return late
@@ -526,7 +533,7 @@ static func trip_problem(moon: String, lab_level: int, licensed: bool, credits: 
 ## the window shutting before the planned return, the wallet short (fare and the
 ## supplies the nights need), and no hub to land at.
 static func expedition_problem(moon: String, lab_level: int, licensed: bool, credits: int, people: int, elapsed_days: float,
-		hub_ready: bool, permit_level: int, permitted: bool, quest_taken: bool, held: int) -> String:
+		hub_ready: bool, permit_level: int, permitted: bool, quest_taken: bool, held: int, rate: float = 1.0) -> String:
 	if not is_moon(moon):
 		return text("no_moon_text")
 	if moon != DEIMOS:
@@ -548,7 +555,7 @@ static func expedition_problem(moon: String, lab_level: int, licensed: bool, cre
 	var shuts: float = closes_at(moon, elapsed_days)
 	if shuts < back - EPSILON_H / 24.0:
 		return text("expedition_window_text") % [SP811.integer(expedition_nights()), SP811.integer(floori(back) + 1), clock_text(back), SP811.integer(floori(shuts) + 1), clock_text(shuts)]
-	var cost: Dictionary = expedition_cost(people, held)
+	var cost: Dictionary = expedition_cost(people, held, rate)
 	if credits < int(cost["total"]):
 		return text("expedition_short_text") % [moon_name(moon), SP811.integer(int(cost["total"])), SP811.integer(int(cost["fare"])),
 			SP811.integer(people), SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["buy"])), SP811.integer(int(cost["needed"])), SP811.integer(credits)]
