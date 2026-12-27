@@ -375,9 +375,11 @@ func _wire_close(game: Control) -> void:
 
 ## From the first press on, the arrows and the stick stay with the game: a nudge must
 ## not turn the next press into CLOSE. Tab, the mouse and Esc or B still leave.
+## A practice swing keeps the way to its free CLOSE, for a controller has no other.
 func _keep_focus(game: Control) -> void:
-	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		game.set_focus_neighbor(side, ^".")
+	if not game.get("practice"):
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			game.set_focus_neighbor(side, ^".")
 	game.grab_focus()
 
 

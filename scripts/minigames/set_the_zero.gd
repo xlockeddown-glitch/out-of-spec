@@ -42,7 +42,7 @@ const MAX_STEP_S: float = 0.1
 const SKIP_HINT: String = "Esc/Skip calibrates without the game."
 const SETTLE_S: float = 0.5
 const RESULT_S: float = 1.4
-## Stuck needle: when it sticks, how long a light tap frees it into a slow sweep,
+## Stuck needle: when it sticks, how long a light tap frees it into the ordinary sweep,
 ## and when it comes free by itself. A tap between the two is a hard knock, and
 ## costs KNOCK_COST points.
 const STICK_S: float = 0.26

@@ -781,10 +781,12 @@ func test_close_with_a_controller() -> String:
 ## Once a round has been touched, a nudge of the stick or an arrow leaves the focus.
 func test_a_nudge_does_not_reach_close() -> String:
 	var problem: String = await _nudge(false)
-	return problem if problem != "" else await _nudge(true)
+	if problem == "":
+		problem = await _nudge(true)
+	return problem if problem != "" else await _nudge(false, true)
 
 
-func _nudge(quiet: bool) -> String:
+func _nudge(quiet: bool, practice: bool = false) -> String:
 	return await BenchTest.new()._at_bench(_prepare, func(bench: CalBenchUI) -> String:
 		var root: Window = bench.get_tree().root
 		_day(quiet)
@@ -796,10 +798,15 @@ func _nudge(quiet: bool) -> String:
 			return "The wrong round began"
 		# On CLOSE before the first press; the round takes the focus back.
 		bench._round_close.grab_focus()
+		game.set("practice", practice)
 		game.set("touched", true)
 		bench._process(0.0)
 		if root.gui_get_focus_owner() != game:
 			return "The touched round did not take the focus back"
+		if practice:
+			root.push_input(_pad(JOY_BUTTON_DPAD_DOWN, true), true)
+			root.push_input(_pad(JOY_BUTTON_DPAD_DOWN, false), true)
+			return "" if root.gui_get_focus_owner() == bench._round_close else "A controller can't reach the practice swing's CLOSE"
 		for button: JoyButton in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 			root.push_input(_pad(button, true), true)
 			root.push_input(_pad(button, false), true)
