@@ -355,6 +355,8 @@ func test_all_steps_from_each_device_beside_the_phone() -> String:
 		var size: Vector2i = root.size
 		root.size = Vector2i(1024, 576)
 		root.content_scale_factor = 1.25
+		var away: bool = GameSettings.put_away()
+		if away: GameSettings.toggle_phone()
 		var phone: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
 		root.add_child(phone)
 		var ui: FishingUI = FishingUI.open_fishing(root, TANK)
@@ -387,6 +389,7 @@ func test_all_steps_from_each_device_beside_the_phone() -> String:
 					why = "Could not play %s by %s" % [kind, device]
 		ui.free()
 		phone.free()
+		if away: GameSettings.toggle_phone()
 		root.size = size
 		root.content_scale_factor = prior
 		return why)

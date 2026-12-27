@@ -340,6 +340,8 @@ func _pages() -> String:
 	var scale: float = root.content_scale_factor
 	root.size = Vector2i(1024, 576)
 	root.content_scale_factor = 1.25
+	var away: bool = GameSettings.put_away()
+	if away: GameSettings.toggle_phone()
 	var phone: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
 	root.add_child(phone)
 	var blocked: bool = RoverController.input_blocked
@@ -383,6 +385,7 @@ func _pages() -> String:
 			if not page._closed or calls != [&"mine_finish", &"mine_cancel"] or RoverController.input_blocked != blocked:
 				why = "Lost finish left controls blocked."
 	phone.free()
+	if away: GameSettings.toggle_phone()
 	FarmCommands.remote = saved
 	root.size = size
 	root.content_scale_factor = scale
