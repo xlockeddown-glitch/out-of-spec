@@ -191,6 +191,22 @@ def flag():
     return band(0.28, 790, 3500) * (bump(t, 0, 0.15) + 0.65 * bump(t, 0.1, 0.18))
 
 
+def fetch_throw():
+    t = clock(.24)
+    return band(.24, 340, 1500) * bump(t, 0, .24, .38)
+
+
+def fetch_pick():
+    t = clock(.14)
+    return tone(280 + 2200 * t) * bump(t, 0, .14)
+
+
+def fetch_catch():
+    t = clock(.28)
+    return .7 * clunk(t, 0) + pluck(t, .03, 630, 17)
+
+
+FETCH = [fetch_throw, fetch_pick, fetch_catch]
 LOOPS = [motor, river, drips]
 SOUNDS = [motor, drill, till, dig, no, phone, spool, stamp, river, drips, boop, angel, snowball, snow_friend]
 
@@ -217,3 +233,4 @@ def write(sounds, loops, prefix, seed, peak: float = PEAK, folder: Path = OUT):
 if __name__ == "__main__":
     write(SOUNDS, LOOPS, "farm", 4200)
     write([pat, slump, flag], [], "sand", 8180, 0.28)
+    write(FETCH, [], "farm", 8190)

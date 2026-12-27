@@ -30,6 +30,7 @@ signal suits_changed
 signal forage_changed
 signal castles_changed
 signal bottles_changed
+signal fetch_changed
 signal skipping_changed
 signal snow_play_changed
 signal old_shapes_changed
@@ -478,6 +479,8 @@ var phobos_finds_taken: Dictionary = {}
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
 ## Slice 324 adds optional keys per area (WalkAreaState): "breakers", "keypads", "pry", "logs", "logs_rewarded".
 var walk_areas: Dictionary = {}
+var fetch_books: Dictionary = {}
+var fetch_runs: Dictionary = {}
 ## Player id -> owned species and acquisition sources, active species, help toggle and daily activity stamps.
 var player_pets: Dictionary = {}
 ## Kestrel's show tarantulas (SpecialPets): id -> { "by": the buyer's player id, "day" }. Host-run, saved
@@ -2247,7 +2250,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "bottle_post", "sand_castles",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "fetch_books", "bottle_post", "sand_castles",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2264,7 +2267,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
-	"gnat_jars", "kite_air", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "fetch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2820,6 +2823,10 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	for item: Variant in collectibles:
 		if not item is String or not WalkAreaState.is_count(collectibles[item]):
 			return "Invalid walk collectible."
+	if not PetFetch.valid(data.get("fetch_books", {}), data.get("guest_ids", {})):
+		return "Invalid fetch book."
+	if not PetFetch.valid_runs(data.get("fetch_runs", {}), data.get("fetch_books", {})):
+		return "Invalid fetch run."
 	if data.has("player_pets"):
 		var pet_problem := Pets.saved_problem(data["player_pets"])
 		if pet_problem != "":
@@ -3470,6 +3477,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	gnat_jars = data.get("gnat_jars", {}).duplicate(true) if FarmCommands.guest else {}
+	fetch_runs = data.get("fetch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
@@ -6090,6 +6098,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_loadouts.erase(player_id)
 			# Pets belong to this farm. Drop the leaving guest's pet record.
 			player_pets.erase(player_id)
+			PetFetch.cancel(self, player_id)
+			if fetch_books.erase(player_id):
+				fetch_changed.emit()
 			recipes_known.erase(player_id)
 			dishes_held.erase(player_id)
 			packs_wet.erase(player_id)
@@ -22760,12 +22771,22 @@ func grant_pet(species: String, source: String, player_id: String = "") -> bool:
 	return true
 
 
+func fetch_throw(kind: String, number: int, power: float, mode: int, player_id: String = "") -> String:
+	return PetFetch.start(self, _player(player_id), kind, number, power, mode)
+
+
+func fetch_catch(owner: String, number: int, player_id: String = "") -> String:
+	return PetFetch.take(self, _player(player_id), owner, number)
+
+
 func set_active_pet(id: String, player_id: String = "") -> String:
 	var who := _player(player_id)
 	if not pet_home_allowed(who):
 		return "Swap pets at home."
 	if id != "" and not owned_pets(who).has(id):
 		return "You do not own that pet."
+	if active_pet(who) != id:
+		PetFetch.cancel(self, who)
 	_pet_record(who)["active"] = id
 	pets_changed.emit()
 	return ""

@@ -1,6 +1,6 @@
 class_name PetFollower
 extends Node3D
-## A scene-local cosmetic companion. The host syncs only the active species.
+## Each screen moves its own companion along the host's fetch path.
 
 const Paws := preload("res://scripts/world/soft_paws.gd")
 
@@ -12,6 +12,8 @@ const SPEECH_INTERVAL := Vector2(15.0, 27.0)
 const SPEECH_DURATION := 2.8
 
 var species_id: String
+var _toy: Node3D
+var _cheer: ZoomLabel
 var _ball: Node3D
 var _tail: Node3D
 var _reacting: bool
@@ -97,6 +99,15 @@ func _add_bubble() -> void:
 
 
 func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -> void:
+	var run: Dictionary = GameState.fetch_runs.get(player, {})
+	if area == null and run.get("kind") == species_id and run.age < 12:
+		_fetch(target, player, run, delta)
+		return
+	if _toy != null and _toy.visible:
+		_toy.hide()
+		_cheer.hide()
+		_speech_left = 0
+		_placed = false
 	var moment: PetMoment = CoopWalkers.pet_poses.get(player)
 	if moment != null and not moment.courting() and moment.species == species_id:
 		_reacting = true
@@ -203,3 +214,136 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 		_speech_left = SPEECH_DURATION
 		_bubble.show()
 		_speech_in = randf_range(SPEECH_INTERVAL.x, SPEECH_INTERVAL.y)
+
+
+const FETCH_LINES := {
+	"hen": ["Bok! Forgot something.", "Bok bok ha!"],
+	"rabbit": ["My ears got here first!", "Hee hee. It hops too!"],
+	"goat": ["Have a rock! Oh, the toy.", "Maa ha ha!"],
+	"curlyhair": ["I put it on a string.", "Tickle tickle!"],
+	"cobalt_sentinel": ["Eight taps for luck.", "Tap tap tee hee!"],
+	"crystal_weaver": ["Watch it spin!", "A giggle in silk."],
+	"two_rats": ["Your turn. My turn!", "Two little snorts."],
+	"tortoise": ["A new speed record.", "Ho. Ho. Ho."],
+	"robot_vacuum": ["Crumb much too big.", "Beep. Giggle. Beep."],
+}
+
+
+func _make_toy() -> void:
+	_cheer = ZoomLabel.new()
+	_cheer.by_screen = true
+	ZoomLabel.dress(_cheer, ScopeTheme.INK)
+	add_child(_cheer)
+	_toy = Node3D.new()
+	add_child(_toy)
+	RoundKit.node(_toy, "Ball", "fetch_ball", func(k: RoundKit) -> void:
+		k.lathe([Vector2(0, -0.23), Vector2(0.17, -0.19), Vector2(0.23, -0.09),
+			Vector2(0.24, 0), Vector2(0.23, 0.09), Vector2(0.17, 0.19), Vector2(0, 0.23)],
+			[ScopeTheme.RED, ScopeTheme.RED, CuteLook.CREAM, CuteLook.CREAM, ScopeTheme.RED, ScopeTheme.RED]))
+	RoundKit.node(_toy, "Thread", "fetch_silk", func(k: RoundKit) -> void:
+		k.rod(Vector3.ZERO, Vector3(0, 0.12, -0.94), 0.028, ScopeTheme.INK))
+	RoundKit.node(_toy, "Rock", "fetch_rock", func(k: RoundKit) -> void:
+		k.box(Vector3(0.4, 0.34, 0.46), CuteLook.CLAY, Vector3.ZERO, Vector3(10, 30, 15)))
+
+
+func _fetch(target: Node3D, player: String, run: Dictionary, delta: float) -> void:
+	if _toy == null:
+		_make_toy()
+	_toy.show()
+	_reacting = true
+	if _ball != null:
+		_ball.hide()
+	if _tail != null:
+		_tail.hide()
+	var still := GameSettings.reduced_effects()
+	var age: float = run.age
+	var center := PetFetch.toss(run)
+	var leg := (center - 0.9) * 0.5
+	var back := clampf((age - leg) / leg, 0, 1)
+	var t := 0.0 if still else age
+	var home: Vector2 = run.home
+	var end: Vector2 = run.toy
+	var give := PetFetch.give_at(run)
+	var forget := species_id in ["hen", "goat"] and back > 0 and back < 0.36
+	var progress := back
+	if species_id in ["hen", "goat"] and back > 0:
+		progress = minf(back, 0.36 - back) * 1.5 if forget else (back - 0.36) / 0.64
+	var at := home.lerp(end, age / leg) if age <= leg else end.lerp(give, progress)
+	var before := global_position
+	global_position = GolfCart.ground(GameState, at)
+	var way := end - home if age < leg or (forget and back > 0.18) else home - end
+	rotation.y = atan2(-way.x, -way.y) if not way.is_zero_approx() else 0.0
+	var moving := back < 1 and not still
+	var travel := before.distance_to(global_position) if moving else 0.0
+	_visual.position = Vector3.ZERO
+	_visual.rotation = Vector3.ZERO
+	if _visual is Paws:
+		_visual.advance(delta, travel)
+		_visual.ground(global_position)
+	elif _visual is PetModel:
+		_visual.pace = 1.0 if moving else 0.0
+	else:
+		PlushSpider.walk(_visual, 1.0 if moving else 0.0, moving)
+	var carry := Vector3(0, 0.56, -0.57)
+	if back > 0 and moving:
+		match species_id:
+			"hen": _visual.rotation.z = 0.19 * sin(t * 15)
+			"rabbit": _visual.position.y = 0.48 * absf(sin(t * 8))
+			"goat": _visual.rotation.x = -0.22 * sin(t * 9)
+			"cobalt_sentinel": _visual.rotation.y = 0.32 * sin(back * TAU * 4)
+			"crystal_weaver": _visual.rotation.y = TAU * smoothstep(0.2, 0.72, back)
+			"two_rats": carry.x = 0.32 * sin(t * 8)
+			"tortoise": _visual.rotation.x = 0.18
+	var silk := species_id == "curlyhair" and back > 0 and back < 1
+	if silk:
+		carry = Vector3(0, 0.24, 0.94)
+	# No room at all, even at the shore: take it straight from the hand.
+	var land := GolfCart.ground(GameState, end) + Vector3.UP * (0.76 if home == end else 0.24)
+	var hand := target.global_position + Vector3.UP * 1.05
+	if run.caught != "" and run.caught != player:
+		var friend := ClaimCase.foot_of(GameState, run.caught)
+		if friend.is_finite():
+			hand = GolfCart.ground(GameState, friend) + Vector3.UP * 1.05
+	var ball := _toy.get_node("Ball") as Node3D
+	var rock := _toy.get_node("Rock") as Node3D
+	var thread := _toy.get_node("Thread") as Node3D
+	ball.visible = species_id != "robot_vacuum" or back == 0 or back == 1
+	rock.visible = forget and species_id == "goat"
+	thread.visible = silk
+	thread.position = carry
+	rock.position = carry
+	ball.rotation.x = t * 12
+	ball.position = carry + _visual.position
+	if back == 0 or forget:
+		var flight := 1.0 if still else clampf(age / 0.72, 0, 1)
+		ball.global_position = hand.lerp(land, flight) + Vector3.UP * 1.65 * sin(PI * flight)
+	elif back == 1:
+		var flight := 1.0 if still else clampf((age - center + 0.9) / 0.96, 0, 1)
+		ball.global_position = ball.global_position.lerp(hand, flight) + Vector3.UP * 1.1 * sin(PI * flight)
+		if age > center + PetFetch.width(run) and run.caught == "" and not still:
+			var drop := clampf(age - center - PetFetch.width(run), 0, 0.9)
+			ball.position = Vector3(0, 0.24 + 0.75 * absf(cos(8 * drop)) * (1 - drop), -0.85)
+	_bubble.hide()
+	_cheer.position = Vector3.UP * (2.68 if back == 1 else 1.55)
+	_cheer.visible = back > 0
+	_cheer.text = FETCH_LINES[species_id][0]
+	if run.caught != "":
+		_cheer.text = "Got it!" if run.mode == PetFetch.OFF else "Caught! %d in a row." % run.streak
+		if run.caught != player:
+			_cheer.text = "You two! %d in a row." % run.streak
+	elif age > center + PetFetch.width(run):
+		_cheer.text = FETCH_LINES[species_id][1]
+	if run.find != "":
+		_cheer.text += "\n" + run.find + "!"
+
+
+func clear_prompt(prompt: VerbPrompt) -> void:
+	if _cheer == null or not _cheer.visible or not prompt.visible:
+		return
+	var camera := prompt.label_camera
+	var box := _cheer.box_on(camera)
+	box.position += prompt.label_origin
+	var cover := prompt.get_rect().grow(10)
+	if box.intersects(cover):
+		var lift := (box.end.y - cover.position.y) * ZoomLabel.view_height_m(camera, _cheer.global_position) / camera.get_viewport().get_visible_rect().size.y
+		_cheer.global_position += camera.global_basis.y * lift

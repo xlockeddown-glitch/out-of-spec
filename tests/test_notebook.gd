@@ -133,7 +133,8 @@ func test_the_totals_come_from_the_data() -> String:
 		var spiders: int = GameState.CATCHABLE.size() + 1
 		var want: Dictionary = { Notebook.FISH: Fishing.species_ids().size(), Notebook.SPIDERS: spiders,
 			Notebook.RECIPES: Cooking.recipe_ids().size(), Notebook.BLOCKS: GaugeSet.size_count(),
-			Notebook.ANIMALS: 1 + GameState.animal_group_ids().size() + Meetings.KINDS.size() + Meetings.CAVES.size() + Meetings.ROOMS.size() + DataManager.get_ids(Pets.TABLE, "species").size() - SpecialPets.companions().size() }  # what is for sale is no find
+			Notebook.ANIMALS: PetFetch.FINDS.size() + DataManager.get_ids(Pets.TABLE, "species").size() - SpecialPets.companions().size()
+				+ 1 + GameState.animal_group_ids().size() + Meetings.KINDS.size() + Meetings.CAVES.size() + Meetings.ROOMS.size() + DataManager.get_ids(Pets.TABLE, "species").size() - SpecialPets.companions().size() }  # what is for sale is no find
 		for page: StringName in want:
 			if _count(page)[1] != want[page]:
 				return "The %s page has %d rows, the data %d." % [page, _count(page)[1], want[page]]
@@ -660,6 +661,11 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 
 ## Everything the farm can hold, so every row shows its found words.
 func _find_all(farm: Node, player: String) -> void:
+	farm.fetch_books[player] = {"pets": {}, "finds": {}, "best": 12345, "total": 12345, "day": 1, "today": 1}
+	for id: StringName in DataManager.get_ids(Pets.TABLE, "species"):
+		farm.fetch_books[player].pets[String(id)] = true
+	for item: String in PetFetch.FINDS:
+		farm.fetch_books[player].finds[item] = true
 	farm.gnat_total = 10000000
 	farm.gnat_books[player] = {"day": 2000000, "mask": 31, "seen": 15, "total": 10000000, "full": 2000000}
 	farm.kite_books[player] = {"day": 0, "paid": 1, "won": Kites.designs().keys().filter(func(id: String) -> bool: return id != "hen")}

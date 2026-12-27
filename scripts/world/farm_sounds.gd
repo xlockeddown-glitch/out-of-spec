@@ -12,6 +12,9 @@ extends SceneSounds
 ## The stream, its loudness in dB, the shortest time between two in seconds, and whether
 ## repeats change pitch a little.
 const SOUNDS: Dictionary[StringName, Array] = {
+	&"fetch_throw": [preload("res://assets/sounds/farm_fetch_throw.wav"), -17.0, 0.1, false],
+	&"fetch_pick": [preload("res://assets/sounds/farm_fetch_pick.wav"), -19.0, 0.1, false],
+	&"fetch_catch": [preload("res://assets/sounds/farm_fetch_catch.wav"), -16.0, 0.1, false],
 	&"boop": [preload("res://assets/sounds/farm_boop.wav"), -18.0, 0.15, false],
 	&"start": [preload("res://assets/sounds/farm_start.wav"), -22.0, 0.6, false],
 	&"stop": [preload("res://assets/sounds/farm_stop.wav"), -22.0, 0.6, false],
@@ -70,6 +73,7 @@ var _roll := AudioStreamPlayer.new()
 const WHEEL_PITCH := {FirstWheels.BOARD: 1.4, FirstWheels.SCOOTER: 1.55, FirstWheels.ELECTRIC: 1.15}
 var _wheels: AudioStreamPlayer
 var _hum: AudioStreamPlayer
+var _fetch_heard: Dictionary = {}
 var _seated: Array = []
 var _wheel_share: float
 var _hum_share: float
@@ -140,6 +144,7 @@ func _on_phone_message(text: String) -> void:
 
 
 func _hush() -> void:
+	_fetch_heard.clear()
 	_seated.clear()
 	super()
 	_motor.stop()
@@ -196,8 +201,25 @@ func _step_loops(delta: float) -> void:
 		return
 	var ear: Vector3 = _ear()
 	_step_wheels(ear, delta)
+	_fetch_sounds(GolfCart.flat(ear))
 	_river_share = move_toward(_river_share, river_loudness(Vector2(ear.x, ear.z)), FADE_PER_S * delta)
 	_set_loop(_river, _river_share, RIVER_DB)
+
+
+## Remember the last cue by throw so a fresh snapshot cannot repeat it.
+func _fetch_sounds(ear: Vector2) -> void:
+	for who: String in _fetch_heard.keys():
+		if not GameState.fetch_runs.has(who):
+			_fetch_heard.erase(who)
+	for who: String in GameState.fetch_runs:
+		var run: Dictionary = GameState.fetch_runs[who]
+		var cue: int = 2 if run.caught != "" else int(run.age >= (PetFetch.toss(run) - 0.9) * 0.5)
+		var mark: int = run.number * 3 + cue
+		if mark <= _fetch_heard.get(who, 0):
+			continue
+		_fetch_heard[who] = mark
+		if ear.distance_to(run.toy if cue == 1 else run.home) < 16:
+			ask([&"fetch_throw", &"fetch_pick", &"fetch_catch"][cue])
 
 
 ## Follow the loudest moving board or scooter, fading through silence at a surface change.

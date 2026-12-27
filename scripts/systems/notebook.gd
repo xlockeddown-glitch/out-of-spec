@@ -108,7 +108,8 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			var n: int = book.get("total", 0)
 			var line: String = "%s let go, %d of 12 kinds. Full nights %s." % [SP811.integer(n), mini(n, 12), SP811.integer(book.get("full", 0))]
 			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player)),
-				_section("GLOW GNATS", YOURS, [_row("glow_gnats", n > 0, "Glow gnats", line, "Look for jars by the house.")])]
+				_section("GLOW GNATS", YOURS, [_row("glow_gnats", n > 0, "Glow gnats", line, "Look for jars by the house.")]),
+				_fetch(farm.fetch_books.get(player, {}), farm.owned_pets(player))]
 		COLONY:
 			var music: Dictionary = farm.chimes.get("players", {}).get(player, {})
 			var played: int = music.get("count", 0)
@@ -320,6 +321,21 @@ static func _knows_animal(farm: Node, id: String) -> bool:
 		if (farm.action_counts[player] as Dictionary).has(Pets.source("feed", pet)):
 			return true
 	return false
+
+
+static func _fetch(book: Dictionary, owned: Dictionary) -> Dictionary:
+	var rows: Array[Dictionary] = []
+	for pet: Dictionary in DataManager.get_records(Pets.TABLE, "species"):
+		# As in _pets(): one from Kestrel has a row only once it is yours, or has played.
+		if Pets.is_bought(pet.id) and not owned.has(pet.id) and not book.get("pets", {}).has(pet.id):
+			continue
+		rows.append(_row("fetch_" + pet.id, book.get("pets", {}).has(pet.id), pet.name,
+			PetFollower.FETCH_LINES[pet.id][0], "Throw a toy for a new playmate."))
+	for i: int in PetFetch.FINDS.size():
+		var item: String = PetFetch.FINDS[i]
+		rows.append(_row("fetch_find_%d" % i, book.get("finds", {}).has(item), item,
+			"My pet brought this back.", "Keep playing. A pet may find something."))
+	return _section("FETCH", "%s   Best in a row  %s" % [YOURS, SP811.integer(book.get("best", 0))], rows)
 
 
 static func _pets(farm: Node, player: String) -> Array[Dictionary]:

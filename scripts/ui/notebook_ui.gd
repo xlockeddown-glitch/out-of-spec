@@ -38,7 +38,7 @@ const TAB_COLOURS: Array[Color] = [
 ## The sticker beside each section's lines. The fish tab can also hold fry and two kinds of notes.
 const STICKERS: Dictionary[StringName, Array] = {
 	Notebook.FISH: [&"fish", &"star", &"star", &"star"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
-	Notebook.ANIMALS: [&"paw", &"heart", &"lamp"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"star", &"heart", &"weight", &"heart", &"weight", &"heart", &"log", &"heart", &"log", &"castle"], Notebook.STORY: [&"frame"],
+	Notebook.ANIMALS: [&"paw", &"heart", &"lamp", &"paw"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"star", &"heart", &"weight", &"heart", &"weight", &"heart", &"log", &"heart", &"log", &"castle"], Notebook.STORY: [&"frame"],
 	Notebook.BLOCKS: [&"block"],
 }
 const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 22.0, NotebookPaper.LINE - 4.0)
@@ -144,7 +144,7 @@ func _ready() -> void:
 	_close_button.pressed.connect(close)
 	_paper.add_child(_close_button)
 	# What the pages show changes with these. The story rows follow the signals of their chapters too.
-	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.animals_changed,
+	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.fetch_changed, GameState.animals_changed,
 			GameState.enclosures_changed, GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
 			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.crockery_changed, GameState.old_shapes_changed, GameState.snow_play_changed, GameState.false_weights_changed, GameState.forage_changed, GameState.stray_cases_changed, GameState.socks_changed,
@@ -546,7 +546,7 @@ func _row_node(row: Dictionary, sticker: StringName) -> Panel:
 	var marked: StyleBoxFlat = ScopeTheme.box(HIGHLIGHTER, INK, 3, 14, 0)
 	line.focus_entered.connect(line.add_theme_stylebox_override.bind(&"panel", marked))
 	line.focus_exited.connect(line.add_theme_stylebox_override.bind(&"panel", plain))
-	var badge := NotebookSticker.new(sticker, found, row["id"])
+	var badge := NotebookSticker.new(&"star" if row.id.begins_with("fetch_find_") else sticker, found, row["id"])
 	badge.position = Vector2(6, (ROW_SIZE.y - badge.size.y) / 2.0)
 	line.add_child(badge)
 	if sticker == &"fish":
