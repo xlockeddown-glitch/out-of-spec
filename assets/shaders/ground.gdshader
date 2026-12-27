@@ -93,6 +93,7 @@ const float STEP_BY[6] = { 0.0, 0.22, 0.0, 0.10, 0.18, 0.14 };
 
 // Half of the farm plot (BiomeData.PLOT_HALF_M).
 const float PLOT_M = 12.0;
+const float FIELD_M = 8.0;
 
 varying float bank;
 // On the rise past the land's edge: 1 at its foot, 2 at its top. 0 everywhere else.
@@ -220,15 +221,15 @@ vec3 turned_soil(vec2 at, float high, float pixel) {
 }
 
 // How far `at` lies inside the tilled cells (m, up to 1), or below 0 how far outside them. `cell` is the cell it is in.
-// The plot is 12 cells each way, 6 of them on either side of the middle; off it nothing is tilled.
+// The plot is 8 cells each way, 4 of them on either side of the middle; off it nothing is tilled.
 float tilled_margin(vec2 at, vec2 cell) {
-	ivec2 here = ivec2(cell + 0.5 * PLOT_M);
-	bool worked = texelFetch(tilled_cells, clamp(here, ivec2(0), ivec2(int(PLOT_M) - 1)), 0).r > 0.5;
+	ivec2 here = ivec2(cell + 0.5 * FIELD_M);
+	bool worked = texelFetch(tilled_cells, clamp(here, ivec2(0), ivec2(int(FIELD_M) - 1)), 0).r > 0.5;
 	float near = 1.0;
 	for (int i = 0; i < 9; i++) {
 		ivec2 step_to = ivec2(i % 3, i / 3) - 1;
 		ivec2 next = here + step_to;
-		bool on_plot = all(greaterThanEqual(next, ivec2(0))) && all(lessThan(next, ivec2(int(PLOT_M))));
+		bool on_plot = all(greaterThanEqual(next, ivec2(0))) && all(lessThan(next, ivec2(int(FIELD_M))));
 		bool other = on_plot && texelFetch(tilled_cells, next, 0).r > 0.5;
 		if (other != worked) {
 			vec2 off = abs(at - 2.0 * (cell + vec2(step_to)) - 1.0) - 1.0;
@@ -378,7 +379,7 @@ void vertex() {
 			VERTEX.y = soil_top - low - sunk;
 		}
 	} else if (under_field_m > 0.0) {
-		vec2 inside = PLOT_M - abs((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
+		vec2 inside = FIELD_M - abs((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
 		VERTEX.y -= under_field_m * clamp(min(inside.x, inside.y), 0.0, 1.0);
 	}
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -469,7 +470,7 @@ void fragment() {
 		if (green > 0.01) {
 			float broad = 0.5 + 1.1 * swell.b;
 			float clump = value_noise(vec2(0.8 * at.x + 0.6 * at.y, 0.8 * at.y - 0.6 * at.x) * 0.36 + 11.3);
-			float plot = max(abs(at.x), abs(at.y)) - PLOT_M;
+			float plot = abs(max(abs(at.x), abs(at.y)) - (FIELD_M + 1.0));
 			float trodden = max(smoothstep(-0.95, -0.1, inset), 1.0 - smoothstep(0.2, 1.7, plot));
 			float grow = 2.9 * green - 0.42 + 1.1 * (broad - 0.5) - 2.2 * smoothstep(0.62, 0.95, 1.0 - clump) - 0.85 * trodden;
 			vec3 tufts = grass_tufts(at, grow);

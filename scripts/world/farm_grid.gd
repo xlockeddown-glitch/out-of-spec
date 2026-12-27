@@ -52,6 +52,7 @@ func _ready() -> void:
 	_cute_border()
 	_fill_plot()
 	GameState.crops_changed.connect(refresh_crops)
+	GameState.farm_loaded.connect(_fill_plot)
 	GameState.soil_tilled.connect(_on_soil_tilled)
 	# The probe's date, its tag and the day all move the corners, and a guest hears of them by many
 	# signals: ask now and then, as the other glitches do.
@@ -113,11 +114,10 @@ func _on_soil_tilled(cell: Vector3i) -> void:
 
 
 func _fill_plot() -> void:
-	for x: int in range(GameState.PLOT.position.x, GameState.PLOT.end.x):
-		for z: int in range(GameState.PLOT.position.y, GameState.PLOT.end.y):
+	for x: int in range(GameState.FIELD.position.x, GameState.FIELD.end.x):
+		for z: int in range(GameState.FIELD.position.y, GameState.FIELD.end.y):
 			var cell := Vector3i(x, 0, z)
-			if get_cell_item(cell) == INVALID_CELL_ITEM:
-				set_cell_item(cell, Tile.SOIL_UNTILLED)
+			set_cell_item(cell, Tile.SOIL_UNTILLED)
 	for tilled: Variant in GameState.tilled_cells:
 		if get_cell_item(tilled as Vector3i) == Tile.SOIL_UNTILLED:
 			set_cell_item(tilled as Vector3i, Tile.SOIL_TILLED)
@@ -151,11 +151,32 @@ func refresh_crops() -> void:
 		if shown != null:
 			shown.queue_free()
 		var model: Node3D = _make_square_model(path) if square else _make_crop_model(path)
+		if GameState.field_problem(cell) != "":
+			model = _on_mound(model)
 		model.set_meta(&"model_path", path)
 		model.set_meta(&"square", square)
 		model.position = map_to_local(cell) + Vector3(0.0, cell_size.y * 0.5 - _soil_drop_m, 0.0)
 		add_child(model)
 		_crop_models[cell] = model
+
+
+## An old crop and its soil leave together, including on a guest's next crop update.
+func _on_mound(crop: Node3D) -> Node3D:
+	var mound := MeshInstance3D.new()
+	mound.name = "TurnedSoil"
+	var shape := SphereMesh.new()
+	shape.radius = 0.79
+	shape.height = 0.32
+	shape.radial_segments = 12
+	shape.rings = 5
+	var earth := StandardMaterial3D.new()
+	earth.albedo_color = Color("#793E2C")
+	earth.roughness = 1.0
+	shape.material = earth
+	mound.mesh = shape
+	crop.position.y = shape.height * 0.5
+	mound.add_child(crop)
+	return mound
 
 
 func _crop_model_path(cell: Vector3i) -> String:
@@ -293,7 +314,7 @@ func _soften_soil_tiles() -> void:
 func _cute_border() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 357
-	var plot: Rect2i = GameState.PLOT
+	var plot: Rect2i = GameState.FIELD
 	var first := map_to_local(Vector3i(plot.position.x, 0, plot.position.y))
 	var stands: Vector3 = global_position
 	var corner := Vector3(first.x - cell_size.x * 0.5, -stands.y, first.z - cell_size.z * 0.5)
