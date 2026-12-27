@@ -425,6 +425,23 @@ static func _beacon_stands(world_seed: int) -> Array[Vector2]:
 	return _beacons_at
 
 
+## Cells whose middle is nearer than PROP_CLEAR_M to a block or stone. Those keep clear of the
+## reserved spots only, so a marker that leaves its spot has to keep clear of them.
+static func _near_big_props(world_seed: int) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	for big: Dictionary in BigScatter.props(world_seed):
+		var size: Vector3 = big["size"]
+		var body := Rect2(big["at"] - Vector2(size.x, size.z) * 0.5, Vector2(size.x, size.z))
+		var from: Vector2i = Terrain.cell_at(body.position - Vector2.ONE * PROP_CLEAR_M)
+		var to: Vector2i = Terrain.cell_at(body.end + Vector2.ONE * PROP_CLEAR_M)
+		for z: int in range(from.y, to.y + 1):
+			for x: int in range(from.x, to.x + 1):
+				var at: Vector2 = (Vector2(x, z) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+				if at.distance_to(at.clamp(body.position, body.end)) < PROP_CLEAR_M:
+					out[Vector2i(x, z)] = true
+	return out
+
+
 ## EnvDressing never draws a prop on a path, so a marker whose spot is on one steps aside to free
 ## ground. The reserved cells stay where they were: moving them would move rocks on existing farms.
 static func _off_path(world_seed: int, spot: Vector2, model: StringName, taken: Dictionary[Vector2i, bool]) -> Vector2:
@@ -434,6 +451,7 @@ static func _off_path(world_seed: int, spot: Vector2, model: StringName, taken: 
 	_ensure_seed_cache(world_seed)
 	var busy: Dictionary[Vector2i, bool] = _blocked.duplicate()
 	busy.merge(taken)
+	busy.merge(_near_big_props(world_seed))
 	var start: Vector2i = Terrain.cell_at(spot)
 	while true:
 		var cell: Vector2i = SurfaceScatter.nearest_clear_cell(start, busy)
