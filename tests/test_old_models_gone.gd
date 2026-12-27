@@ -57,7 +57,8 @@ const HELD_BESIDE: Array[String] = [
 	# Calibration and silk
 	"lab_calibration_bench", "dry_well_calibrator", "env_chamber_cart",
 	"md2p_humidity_generator", "chilled_mirror_hygrometer", "ref_meter_ls85",
-	"fm3_field_meter_case", "mug_ring",
+	"fm3_field_meter_case", "mug_ring", "silk_winding_spool",
+	"terrarium_mister_kit", "sentinel_crib",
 ]
 ## The remaining originals, grouped by where to look for them.
 const HELD_ALONE: Array[String] = [
@@ -72,10 +73,9 @@ const HELD_ALONE: Array[String] = [
 	# The Maybe shed, including Tibby's bench. The scale is also beside Bram's buying meter.
 	"field_meter_fm3", "maybe_cannon", "maybe_choir", "maybe_chute", "maybe_door", "maybe_heater",
 	"maybe_kettle", "maybe_old_thermometer", "maybe_scale",
-	# Dome terrariums, mister tray and silk bench.
-	"sentinel_crib", "silk_winding_spool", "substrate_frontier_moss", "substrate_frontier_moss_crib",
+	# Tank beds, shed skins and silk pickups.
+	"substrate_frontier_moss", "substrate_frontier_moss_crib",
 	"substrate_rust_sand", "substrate_rust_sand_crib", "tarantula_exuvia", "tarantula_silk_skein",
-	"terrarium_mister_kit",
 	# Tunnel walls and vaults, return pads, flooded aquifer walkway and ice cave pools.
 	"sub_crystal_seam_wall", "sub_pillar_vault", "way_up_beacon_post", "zone_aquifer_walkway", "zone_cave_drip_pool",
 	# No current placement for the straight drift or the ceiling rock.

@@ -1,7 +1,7 @@
 class_name DomePropArt
 extends RefCounted
 ## Modelled furniture for the dome: assets/voxels_cute/prop_<id>.glb, made by
-## tools/voxgen/prop497_dome.py and prop501_dome.py. A prop whose model can't be read keeps its boxes.
+## tools/voxgen/prop497_dome.py. The shared models below come from cute_dome_bench.py.
 ##
 ## The old build stays in the tree under its own name, size and `visible`; it only stops being
 ## drawn. The art hangs on it, or beside it, as one still mesh, so whatever hides, moves or asks
@@ -26,12 +26,8 @@ const AIRLOCK_AT := Vector3(0.0, 0.0, -3.7)
 ## These share a file with ModelSlot. The slot takes grid units, the art takes the bare mesh.
 const SHARED: Dictionary[String, String] = {
 	"calibration_bench": "lab_calibration_bench", "chamber_cart": "env_chamber_cart",
+	"silk_winder": "silk_winding_spool", "mister_kit": "terrarium_mister_kit", "sentinel_crib": "sentinel_crib",
 }
-
-
-static func file(id: String) -> String:
-	return SHARED.get(id, "prop_" + id) + ".glb"
-
 
 ## Where the models are read from; a test points it elsewhere to see the boxes stay.
 static var folder: String = "res://assets/voxels_cute/"
@@ -39,6 +35,10 @@ static var folder: String = "res://assets/voxels_cute/"
 static var _read_parts: Dictionary[String, Dictionary] = {}
 ## Finish name -> the one material every prop uses for it.
 static var _finishes: Dictionary[String, StandardMaterial3D] = {}
+
+
+static func file(id: String) -> String:
+	return SHARED.get(id, "prop_" + id) + ".glb"
 
 
 ## Hangs prop `id` on `parent` in place of `old`, `turn` radians about, its floor at `at`.
@@ -61,6 +61,9 @@ static func mesh(id: String, part: String = "body") -> Mesh:
 		if scene == null:
 			return null
 		_read_parts[path] = _parts_of(scene, SHARED.has(id))
+	# Care looks up the crib base as prop, even while the lens hides the glass.
+	if id == "sentinel_crib" and part == "body":
+		part = "prop"
 	return _read_parts[path].get(part) as Mesh
 
 
@@ -71,8 +74,8 @@ static func dress(dome: Node3D) -> void:
 	_dress_slot(dome.get_node_or_null(^"RightBenchModel") as ModelSlot, "calibration_bench", 0.0)
 	_dress_slot(dome.get_node_or_null(^"EnvChamberCartModel") as ModelSlot, "chamber_cart", 0.0)
 	_dress_crib(dome.get_node_or_null(^"SentinelTank/TankModel") as ModelSlot)
-	_dress_slot(dome.get_node_or_null(^"SilkSpoolModel") as ModelSlot, "silk_winder", PI)
-	_dress_slot(dome.get_node_or_null(^"MisterKitModel") as ModelSlot, "mister_kit", PI)
+	_dress_slot(dome.get_node_or_null(^"SilkSpoolModel") as ModelSlot, "silk_winder", 0.0)
+	_dress_slot(dome.get_node_or_null(^"MisterKitModel") as ModelSlot, "mister_kit", 0.0)
 	_dress_robot(dome.get_node_or_null(^"HumidityGeneratorModel") as ModelSlot)
 	for stand_name: String in ["SentinelStand", "SpinnerStand", "TerracottaStand", "SilkSpinnerStand", "CrystalWeaverStand"]:
 		var stand := dome.get_node_or_null(stand_name) as CSGBox3D

@@ -2644,6 +2644,7 @@
       0.8
     ]
   },
+  "sentinel_crib": {"root": "sentinel_crib", "parts": ["glass", "prop"], "min": [-7.0, 0.0, -6.0], "max": [7.0, 12.0, 6.0], "sha256": "ce3558e7eebc6c55540034512e6a7028b864c12a4ccf9ea57b34b47440576e87", "glowing_materials": [], "unit": 0.05, "triangle_budget": 5000},
   "shipping_pallet": {
     "root": "shipping_pallet",
     "parts": [
@@ -2668,6 +2669,7 @@
       1.2
     ]
   },
+  "silk_winding_spool": {"root": "silk_winding_spool", "parts": ["prop"], "min": [-4.0, 0.0, -4.0], "max": [4.0, 8.0, 4.0], "sha256": "2430b71222ae921443b9a58486d65334a37ecaf1f69ba78a32cb55a9673479dc", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "snow_pebbles": {
     "root": "snow_pebbles",
     "parts": [
@@ -2935,6 +2937,7 @@
       "emit_F5A623"
     ]
   },
+  "terrarium_mister_kit": {"root": "terrarium_mister_kit", "parts": ["prop"], "min": [-4.0, 0.0, -3.0], "max": [4.0, 8.0, 3.0], "sha256": "9ba19a1c04b08848badca046c98bf465aa2af028fbaaad77a5024774ca3581ed", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
   "tractor": {
     "root": "tractor",
     "parts": [

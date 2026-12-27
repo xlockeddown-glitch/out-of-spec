@@ -11,6 +11,9 @@ const SLOTS: Dictionary[String, String] = {
 	"HumidityGeneratorModel": "md2p_humidity_generator",
 	"RefMeterModel": "ref_meter_ls85",
 	"FieldMeterCaseModel": "fm3_field_meter_case",
+	"SilkSpoolModel": "silk_winding_spool",
+	"MisterKitModel": "terrarium_mister_kit",
+	"SentinelTank/TankModel": "sentinel_crib",
 	"MugRing": "mug_ring",
 	"HygrometerModel": "chilled_mirror_hygrometer",
 }
@@ -59,7 +62,7 @@ func test_dome_uses_the_drawings_and_shares_their_materials() -> String:
 		var was: AABB = _bounds(_faces(original))
 		original.free()
 		var faces: PackedVector3Array = _faces(slot)
-		var limit: int = 5000 if path == "RightBenchModel" else 3000
+		var limit: int = 5000 if path in ["RightBenchModel", "SentinelTank/TankModel"] else 3000
 		print("  %s %d triangles" % [file, faces.size() / 3])
 		if faces.is_empty() or faces.size() > limit * 3 or not was.grow(.03).encloses(_bounds(faces)):
 			why = "Missing, too big or too costly at " + path
@@ -94,6 +97,10 @@ func _rests(surface: TriangleMesh, item: Node3D) -> String:
 		return "No feet on " + str(item.name)
 	var box: AABB = _bounds(faces)
 	var gap: float = box.position.y - _height(surface, box.get_center())
+	# A centered foot can still have a corner buried in the backsplash.
+	for point: Vector3 in faces:
+		if point.y < box.position.y + .001 and _height(surface, point) > point.y + .009:
+			return "%s catches on the rail at %s." % [item.name, point]
 	return "" if absf(gap) < .01 else "%s misses its top by %.4f m." % [item.name, gap]
 
 
@@ -112,6 +119,11 @@ func test_dome_bench_top_and_every_foot() -> String:
 	var bench := dome.get_node("RightBenchModel") as Node3D
 	var surface: TriangleMesh = _surface(bench)
 	var why: String = _top(surface, bench.global_position)
+	# Each drawer label is proud of its backing by just under half a centimeter.
+	for x: float in [-.4, .4]:
+		var hit: Dictionary = surface.intersect_ray(bench.global_position + Vector3(x, .534, 1), Vector3.FORWARD)
+		if why == "" and (hit.is_empty() or absf(hit.position.z - .647) > .001):
+			why = "A drawer lost its label."
 	for path: String in ["CalStation/StationModel", "CalStation/FabricationBench", "CalStation/HydroponicTrays",
 			"DryWellModel", "HygrometerModel", "FieldMeterCaseModel"]:
 		if why == "":
@@ -171,6 +183,8 @@ func test_open_well_mirror_displays_and_gauges() -> String:
 		var body := slot._model.find_child("body", true, false) as MeshInstance3D
 		if not detail or not detail.layers or not _bounds(_faces(body)).intersects(_bounds(_faces(detail))):
 			why = "Detached " + str(row)
+	if (dome.get_node("CalStation/SilkTray") as Node3D).is_visible_in_tree():
+		why = "The old tray covers the hygrometer."
 	var robot := dome.get_node("HumidityGeneratorModel") as Node3D
 	var frame := robot.get_node("Art/Frame") as MeshInstance3D
 	var panel: TriangleMesh = _surface(frame)
@@ -225,3 +239,61 @@ func test_walk_in_brings_the_same_case() -> String:
 	var box: AABB = _bounds(_faces(model))
 	visitor.free()
 	return "" if ok and box.size.is_equal_approx(Vector3(.6, .3, .4)) else "Wrong visitor case at %s." % box
+
+
+func test_crib_bed_dish_and_silk() -> String:
+	var dome: Node = DOME.instantiate()
+	_mount(dome)
+	var tank := dome.get_node("SentinelTank/TankModel") as ModelSlot
+	var art := tank.get_node("Art") as MeshInstance3D
+	var base: TriangleMesh = art.mesh.generate_triangle_mesh()
+	var floor_y: float = TankRoom.floor_y(tank)
+	var why: String = ""
+	var scale: Vector3 = tank.scale.abs() * tank.model_scale
+	var dish: Vector2 = SpiderDish.PLACES["sentinel_crib.glb"].dish
+	var places: Array[Vector3] = [TankRoom.home(tank, "cobalt_sentinel"), TankRoom.corner(tank, .23),
+		Vector3(dish.x, 0, dish.y) * scale]
+	for spot: Vector2 in SpiderDish.PLACES["sentinel_crib.glb"].way:
+		places.append(Vector3(spot.x, 0, spot.y) * scale)
+	for point: Vector3 in places:
+		if absf(_height(base, point / tank.scale.abs()) * tank.scale.y - floor_y) > .001:
+			why = "The crib floor misses " + str(point)
+	var glass := art.get_node("Glass") as MeshInstance3D
+	var shell: AABB = glass.global_transform * glass.get_aabb()
+	for strand: Transform3D in TankSilk.threads(tank):
+		for end: float in [-.5, .5]:
+			var tip: Vector3 = (tank.get_parent() as Node3D).to_global(strand * Vector3(0, 0, end))
+			if not shell.has_point(tip):
+				why = "Silk outside the crib."
+	dome.free()
+	return why
+
+
+func test_spool_axis_and_still_tools() -> String:
+	var dome: Node = DOME.instantiate()
+	_mount(dome)
+	var spool := dome.get_node("SilkSpoolModel/Art") as MeshInstance3D
+	var why: String = ""
+	var shell: TriangleMesh = spool.mesh.generate_triangle_mesh()
+	for side: int in [-1, 1]:
+		var hit: Dictionary = shell.intersect_ray(Vector3(side, .13, 0), Vector3.LEFT * side)
+		if hit.is_empty() or absf(hit.position.x) < .07:
+			why = "Winding hub off its axle."
+	var paused: bool = GameClock.paused
+	var reduced: bool = GameSettings.reduced_effects()
+	for pause: bool in [true, false]:
+		GameClock.paused = pause
+		GameSettings.set_reduced_effects(not pause)
+		var before: Dictionary[Node3D, Transform3D] = {}
+		for path: String in SLOTS:
+			for piece: MeshInstance3D in dome.get_node(path).find_children("*", "MeshInstance3D", true, false):
+				if piece.layers:
+					before[piece] = piece.global_transform
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		for piece: Node3D in before:
+			if piece.global_transform != before[piece]:
+				why = "Moving with pause or reduced effects at " + str(piece.name)
+	GameClock.paused = paused
+	GameSettings.set_reduced_effects(reduced)
+	dome.free()
+	return why

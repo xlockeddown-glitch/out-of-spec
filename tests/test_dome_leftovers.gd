@@ -267,7 +267,7 @@ func test_a_model_without_its_part_keeps_the_boxes() -> String:
 	for id: String in PROPS.values() + ["terrarium_bench", "calibration_bench", "chamber_cart", "tank_stand", "airlock"]:
 		DomePropArt._read_parts[folder + DomePropArt.file(id)] = other
 	# A tank with a stand, and no glass.
-	DomePropArt._read_parts[folder + "prop_sentinel_crib.glb"] = {"body": BoxMesh.new(), "bed": BoxMesh.new(), "back": BoxMesh.new()}
+	DomePropArt._read_parts[folder + "sentinel_crib.glb"] = {"prop": BoxMesh.new(), "bed": BoxMesh.new(), "back": BoxMesh.new()}
 	# Lamps with a shade and no cable.
 	DomePropArt._read_parts[folder + "prop_dome_lamp.glb"] = {"body": BoxMesh.new()}
 	var whole: Dictionary = RobotArt._read(DomePropArt.HUMID)

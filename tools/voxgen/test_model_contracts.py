@@ -39,6 +39,9 @@ ALLOWED_ROOT_DIFFS: dict[str, str] = {
 
 # Intentional part (child node) differences in cute replacements, listed explicitly by model name.
 ALLOWED_PART_DIFFS: dict[str, list[str]] = {
+    "sentinel_crib": ["back", "bed", "glass", "prop"],
+    "terrarium_mister_kit": ["body"],
+    "silk_winding_spool": ["body"],
     "fm3_field_meter_case": ["body", "leads", "meter"],
     "ref_meter_ls85": ["body", "display", "probe"],
     "chilled_mirror_hygrometer": ["body", "display", "mirror"],
@@ -375,6 +378,7 @@ def test_bench_closed_and_repeatable(build, tmp_path: Path) -> None:
                 a, b, c = points[faces].transpose(1, 0, 2)
                 cross = np.cross(b-a, c-a)
                 assert (np.sum(cross*normals[faces].sum(1), axis=1) > 0).all()
+                assert np.sum(cross*a) > 0
                 triangles.append(points[faces])
         verts = np.concatenate(triangles)
         ids = np.unique(verts.reshape(-1, 3).round(6), axis=0, return_inverse=True)[1].reshape(-1, 3)
@@ -419,7 +423,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 195
+    assert len(keys) == 198
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)
     assert set(ALLOWED_PART_DIFFS) <= set(keys)
@@ -694,6 +698,7 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     models_default = fake_assets / "voxels_models"
     monkeypatch.setattr(bm, "OUT", models_default)
     subset = [
+        (bm.tarantula_exuvia, 0.1),
         (bm.mug_ring, 0.025),
         (bm.aud1t, 0.2),
     ]
@@ -702,12 +707,15 @@ def test_generators_skip_contracted_by_default_and_write_outside_assets(tmp_path
     models_text = capsys.readouterr().out
     assert "aud1t" in models_text
     assert not (models_default / "aud1t.glb").exists()
-    assert (models_default / "mug_ring.glb").exists()
+    assert "mug_ring" in models_text
+    assert not (models_default / "mug_ring.glb").exists()
+    assert (models_default / "tarantula_exuvia.glb").exists()
 
     models_ext = outside / "models"
     bm.main(["--out", str(models_ext)])
     assert (models_ext / "aud1t.glb").exists()
     assert (models_ext / "mug_ring.glb").exists()
+    assert (models_ext / "tarantula_exuvia.glb").exists()
 
 
 def test_check_classic_works_for_cute_generators():

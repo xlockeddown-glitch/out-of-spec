@@ -14,7 +14,7 @@ from cute_round_buildings import sheet
 STEEL, SLATE, INK, MAT, GOLD = "#4A607A", "#6C7A89", "#2E3844", "#3A4E5C", "#D9A13B"
 MILK, TIN, BLUE, YELLOW, DARK = "#D4DAE0", "#8D99AE", "#3B5978", "#E5B53B", "#1D222B"
 SHINE, TEAL, COPPER = "#ECF7FA", "#38E1C6", "#E0A96D"
-P = "body"
+P, PANE = "body", "#9EB8C4"
 
 
 class Tool(Hopper):
@@ -31,6 +31,9 @@ class Tool(Hopper):
 
     def merged(self, part: str, color: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         p, n, f = super().merged(part, color)
+        if self.name == "sentinel_crib":
+            # The removable tank shell faces +Z in the close view.
+            return p*self.unit*[-1, 1, -1], n*[-1, 1, -1], f
         return p*self.unit, n, f
 
     def write_glb(self, path: Path) -> None:
@@ -41,7 +44,12 @@ class Tool(Hopper):
         # ModelSlot and the shed take whole scenes, so restore grid units on the nodes.
         for node in doc["nodes"][1:]:
             node["scale"] = [1/self.unit]*3
+            if self.name == "sentinel_crib":
+                node["rotation"] = [0, 1, 0, 0]
         for mat in doc["materials"]:
+            if "#"+mat["name"] == PANE:
+                mat["alphaMode"] = "BLEND"
+                mat["pbrMetallicRoughness"]["baseColorFactor"][3] = .2
             if "#"+mat["name"] in (BLUE, SHINE, DARK):
                 mat["pbrMetallicRoughness"]["roughnessFactor"] = .2
         chunk = json.dumps(doc, separators=(",", ":")).encode()
@@ -77,7 +85,7 @@ def lab_calibration_bench() -> Tool:
     m.deck(P, SLATE, (0, 8.53, .06), (20, .9, 13.88), 1.22, .28, 5)
     m.deck(P, MAT, (0, 8.94, -.25), (19, .12, 12.92), .95, .05, 5)
     # Keep the rail behind the well and both feet of the station.
-    m.deck(P, STEEL, (0, 9.38, 6.55), (18.6, 1.24, .88), .42, .29)
+    m.deck(P, STEEL, (-1.45, 9.38, 6.55), (15.68, 1.24, .88), .42, .29)
     for x in (-4, 4):
         m.box(P, STEEL, (x, 6, -1), (7.76, 3.4, 10), .78, .44, steps=4, roll=2)
         m.box(P, INK, (x, 6, -6), (7.52, 3.03, .44), .58, .18)
@@ -94,7 +102,7 @@ def lab_calibration_bench() -> Tool:
     for i in range(15):
         x = i-6.5
         m.bar(P, INK, (x, 8.72, -6.96), (x, 8.38 if i % 5 == 0 else 8.53, -6.96), .037, 4)
-    m.disc(P, GOLD, (7.5, 9.44, 6.12), Z, .38, .26)
+    m.disc(P, GOLD, (5.8, 9.44, 6.12), Z, .38, .26)
     return m
 
 
@@ -261,9 +269,113 @@ def mug_ring() -> Tool:
     return m
 
 
+def silk_winding_spool() -> Tool:
+    m = Tool("silk_winding_spool", .025)
+    thread, aqua, bronze = "#E8DEC0", "#5CA8A3", "#9C6B30"
+    m.deck(P, INK, .45*Y, (8, .9, 8), 1.23, .34, 4)
+    m.deck(P, bronze, .86*Y, (7.64, .25, 7.62), 1.18, .09)
+    hub = 5.2*Y
+    for s in (-1, 1):
+        m.box(P, INK, (s*2.54, 3.31, 0), (1.63, 5.33, .55), .79, .24,
+              rot=np.array([Z, Y, -X]).T, steps=4)
+        m.disc(P, GOLD, hub+s*2.57*X, X, .61, .89)
+        m.disc(P, GOLD, hub+s*1.94*X, X, 2.8, .48, 28)
+        m.disc(P, bronze, hub+s*2.12*X, X, 2.19, .22, 24)
+        for z in (-2.76, 2.76):
+            m.disc(P, GOLD, (s*2.6, .99, z), Y, .26, .19, 10)
+    # Each pass winds around the same horizontal axle as the crank.
+    for i in range(-4, 5):
+        radius = 2.34-.014*i*i
+        m.disc(P, thread if i % 3 else aqua, hub+i*.39*X, X, radius, .49, 20)
+    m.bar(P, thread, (.4, 4, -1.84), (.4, 1.81, -3.08), .059)
+    m.bar(P, GOLD, (.4, .93, -3.08), (.4, 1.81, -3.08), .12)
+    m.bar(P, GOLD, (2.7, 5.2, 0), (3.36, 5.2, 0), .23)
+    m.bar(P, GOLD, (3.22, 5.2, 0), (3.22, 3.56, -1.16), .18)
+    m.disc(P, aqua, (3.5, 3.56, -1.16), X, .41, 1)
+    return m
+
+
+def terrarium_mister_kit() -> Tool:
+    m = Tool("terrarium_mister_kit", .025)
+    water = "#6FA3B0"
+    m.deck(P, INK, .36*Y, (8, .72, 6), .99, .31, 4)
+    m.deck(P, BLUE, .71*Y, (7.46, .19, 5.5), .76, .08)
+    center = np.array([-1.14, 0, .46])
+    m.add(P, water, _turned([(0, .74), (1.43, .74), (1.8, .96), (1.88, 1.38),
+                             (1.88, 3.88), (1.69, 4.49), (.83, 5.26), (.68, 5.6),
+                             (.68, 6.19), (0, 6.19)], 24, center))
+    m.disc(P, BLUE, center+Y*2.38, Y, 1.96, 1.81, 24)
+    m.box(P, MILK, (-1.14, 2.38, -1.43), (1.58, 1.04, .32), .44, .15, steps=4)
+    m.oval(P, water, (-1.14, 2.38, -1.6), (.24, .37, .09), .84)
+    m.oval(P, SHINE, (-2.5, 3.81, -.73), (.24, .52, .19), .85)
+    for y, r, h, color in [(5.93, .88, .72, GOLD), (6.59, .46, .83, TIN), (7.43, .76, 1.14, BLUE)]:
+        m.disc(P, color, center+y*Y, Y, r, h, 20)
+    m.bar(P, GOLD, (-1.14, 7.39, .46), (-1.14, 7.39, -1.49), .28, 12)
+    m.disc(P, GOLD, (-1.14, 7.39, -1.49), Z, .43, .57)
+    m.disc(P, DARK, (-1.14, 7.39, -1.78), Z, .17, .1, 12)
+    for s in (-1, 1):
+        m.bar(P, TIN, (2.18, .96, 1.92), (2.18+s*.59, 1.01, -1.85), .16)
+        m.disc(P, GOLD, (2.18+s*.58, 1.03, -1.86), Z, .24, .64, 12)
+    m.disc(P, TIN, (2.18, .93, 1.9), Y, .41, .38)
+    return m
+
+
+def sentinel_crib() -> Tool:
+    """Keep the 10 by 8 bed at y=3, the shade above y=9 and the hide left of x=-.75."""
+    m = Tool("sentinel_crib", .05)
+    cobalt, clay, sand, moss = "#4468B0", "#A8422B", "#8A6040", "#6D7A4C"
+    base, glass, bed, back = "prop", "glass", "bed", "back"
+    m.deck(base, INK, (0, .55, .25), (13.6, 1.1, 11.5), 1.32, .48)
+    m.deck(base, cobalt, 1.55*Y, (14, 1.79, 11.52), 1.28, .45, 5)
+    m.deck(base, SLATE, 2.33*Y, (13.63, .56, 11.18), 1.14, .22)
+    m.deck(base, sand, 2.71*Y, (11.68, .58, 9.85), .67, .14)
+    m.box(base, GOLD, (0, 1.44, -5.65), (4, 1.36, .34), .45, .14)
+    m.box(base, MILK, (0, 1.44, -5.81), (3.63, 1.07, .16), .41, .07)
+    m.disc(base, GOLD, (6.17, 1, -5.61), Z, .57, .78)
+    m.disc(base, GOLD, (-5, 1.36, -5.72), Z, .68, .41)
+    m.disc(base, MILK, (-5, 1.36, -5.88), Z, .52, .1)
+    m.bar(base, clay, (-5.16, 1.22, -5.94), (-4.73, 1.65, -5.94), .06)
+    m.oval(base, cobalt, (0, 1.43, -5.89), (.32, .41, .06))
+    for s in (-1, 1):
+        for j in range(4):
+            m.bar(base, cobalt, (.22*s, 1.24+j*.12, -5.89), (s*(.77+.17*sin(j)), 1.02+j*.27, -5.89), .054, 5)
+        for z in (-4.93, 4.93):
+            m.bar(glass, cobalt, (s*5.93, 2.51, z), (s*5.93, 9.69, z), .36, 12)
+            for y in (2.91, 9.16):
+                m.disc(glass, GOLD, (s*5.93, y, z), Y, .45, .67, 12)
+        m.box(glass, PANE, (s*5.93, 6.19, 0), (.1, 6.58, 9.82), .04, .018)
+    m.box(glass, PANE, (0, 6.17, -4.91), (11.68, 6.66, .1), .44, .04)
+    m.box(back, cobalt, (0, 6.05, 5.01), (11.85, 7.09, .3), .72, .13)
+    m.box(back, "#F3D2A4", (0, 6.11, 4.86), (11.56, 6.72, .13), .67, .05)
+    m.disc(back, "#FFF6DF", (2.19, 7.53, 4.78), Z, 1.04, .15, 20)
+    for x, y, paint in [(-2.4, 4.39, "#D98A5E"), (2.41, 4, "#B8623F")]:
+        m.oval(back, paint, (x, y, 4.82), (3.4, 2, .19), .92, lat=8, lon=16)
+    m.deck(glass, cobalt, Y*9.78, (12.95, .78, 10.9), 1.02, .32, 4)
+    m.deck(glass, MILK, Y*10.16, (12.63, .51, 10.63), .92, .23)
+    for x in (-3.19, 3.19):
+        m.disc(glass, GOLD, (x, 10.41, 0), Y, 1.88, .29, 20)
+        m.disc(glass, INK, (x, 10.53, 0), Y, 1.56, .21, 20)
+        for z in (-.8, 0, .8):
+            m.bar(glass, SLATE, (x-1.62, 10.63, z), (x+1.62, 10.63, z), .1, 6)
+        m.bar(glass, GOLD, (0, 10.37, x*.63), (0, 11.69, x*.63), .21)
+    m.disc(glass, sand, (0, 11.67, 0), Z, .33, 4.56)
+    m.disc(glass, GOLD, Y*9.45, Y, .92, .77)
+    # Closed arched tunnel with its feet under the soil and its mouth toward the dish.
+    a = np.linspace(0, np.pi, 14)
+    arc = np.c_[np.cos(a), np.sin(a), a*0]
+    rows = [[(-3, 2.94, z)+r*v for r, z in [(1.96, .19), (1.96, 3.72),
+                                             (1.62, 3.72), (1.62, .19)]] for v in arc]
+    m.skin(bed, clay, rows, sign=-1, ends=True)
+    for x, z in [(3.91, 3.38), (4.5, 2.81), (2.96, 3.5)]:
+        m.oval(bed, moss, (x, 2.98, z), (.69, .47, .62), .86, lat=4, lon=10)
+        m.oval(bed, "#9DBB52", (x, 3.46, z), (.29, .75, .24), .86, lat=4, lon=8)
+    return m
+
+
 MODELS = (lab_calibration_bench, dry_well_calibrator, env_chamber_cart,
           md2p_humidity_generator, chilled_mirror_hygrometer,
-          ref_meter_ls85, fm3_field_meter_case, mug_ring)
+          ref_meter_ls85, fm3_field_meter_case, mug_ring,
+          silk_winding_spool, terrarium_mister_kit, sentinel_crib)
 
 if __name__ == "__main__":
     unknown = set(sys.argv[1:]) - {build.__name__ for build in MODELS}
