@@ -191,6 +191,110 @@ func test_host_limits_and_empty_grace() -> String:
 	return net._end_with("")
 
 
+## A guest who owns the electric, standing on the farm at time 0.
+func _rider(net: RefCounted) -> Node:
+	var w: Node = net._walkers(net._session())
+	w.stand(FRIEND, Vector3.ZERO, 0)
+	w.farm._give_ride(FRIEND, E)
+	return w
+
+
+func _say(w: Node, x: float, speed: float, tag: String, now: int) -> bool:
+	var pose: Array = [x, 0.0, 0.0, 0.0, speed]
+	w._on_walked(FRIEND, pose + [tag] if tag != "" else pose, now)
+	return w.out[FRIEND][0] == x
+
+
+func test_drain_ignores_reported_speed() -> String:
+	for speed: float in [0.0, 0.06, 13.0]:
+		var net := Network.new()
+		var w: Node = _rider(net)
+		for step: int in range(1, 21):
+			if not _say(w, step * 1.25, speed, "@electric", step * 100):
+				return net._end_with("Refused an honest distance.")
+		if not is_equal_approx(w.farm.ride_used.get(FRIEND, 0.0), 25.0):
+			return net._end_with("25 m at a reported %s m/s drained %s." % [speed, w.farm.ride_used.get(FRIEND)])
+		if _say(w, 60.0, 13.0, "@electric", 2100) or not is_equal_approx(w.farm.ride_used[FRIEND], 25.0):
+			return net._end_with("A refused pose drained.")
+		# The step off pays for its own pose, then walking is free.
+		if not _say(w, 26.0, 4.0, "", 2200) or not _say(w, 26.5, 4.0, "", 2300) or not _say(w, 27.0, 4.0, "", 2400):
+			return net._end_with("Refused a walk after stepping off.")
+		var problem: String = net._end_with("" if is_equal_approx(w.farm.ride_used[FRIEND], 26.0) else "Walking drained: %s" % w.farm.ride_used[FRIEND])
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_alternating_tags_pay_for_the_distance() -> String:
+	var net := Network.new()
+	var w: Node = _rider(net)
+	for step: int in range(1, 21):
+		if not _say(w, step * 1.25, 8.0, "@electric" if step % 2 else "", step * 100):
+			return net._end_with("Refused an alternating pose.")
+	if not is_equal_approx(w.farm.ride_used.get(FRIEND, 0.0), 25.0):
+		return net._end_with("Alternating tags drained %s of 25 m." % w.farm.ride_used.get(FRIEND))
+	net._end_with("")
+	# Wait on the electric for its faster refill, then spend it on foot.
+	net = Network.new()
+	w = _rider(net)
+	w._reach[FRIEND] = [0.0, 0]
+	var x: float = 0.0
+	for turn: int in range(1, 11):
+		_say(w, x, 0.0, "@electric", turn * 1000 - 990)
+		if turn == 5:
+			w.take_finder(FRIEND)  # off by a command instead of a pose
+			w.finders.erase(FRIEND)
+			w._set_ride(FRIEND, E)
+		_say(w, x, 0.0, "@electric", turn * 1000 - 20)
+		if turn == 7:
+			w.step_off(FRIEND)
+		_say(w, x, 0.0, "", turn * 1000 - 10)
+		if _say(w, x + 13.0, 4.0, "", turn * 1000):
+			x += 13.0
+		elif _say(w, x + 8.0, 4.0, "", turn * 1000):
+			x += 8.0
+	return net._end_with("" if x > 50.0 and x <= 90.0 and w.farm.ride_used.get(FRIEND, 0.0) == 0.0 else "Walked %s m in 10 s on the electric's refill." % x)
+
+
+func test_empty_battery_stays_slow_after_remount_and_rejoin() -> String:
+	var net := Network.new()
+	var w: Node = _rider(net)
+	w.farm.drain_ride(FRIEND, 1999.5)
+	if not _say(w, 1.0, 13.0, "@electric", 100) or w.farm.ride_charge(FRIEND) != 0.0 or not _say(w, 2.0, 13.0, "@electric", 200):
+		return net._end_with("No grace when the battery ran out.")
+	if not _say(w, 2.1, 1.0, "", 300) or _say(w, 3.0, 9.1, "@electric", 400) or not _say(w, 3.0, 8.9, "@electric", 500) or _say(w, 4.0, 9.1, "@electric", 600):
+		return net._end_with("Remounting renewed the grace.")
+	w.session.player_left.emit(FRIEND)
+	w.stand(FRIEND, Vector3.ZERO, 700)
+	if _say(w, 1.0, 9.1, "@electric", 800) or not _say(w, 1.0, 8.9, "@electric", 900) or _say(w, 2.0, 9.1, "@electric", 1000):
+		return net._end_with("Rejoining renewed the grace.")
+	return net._end_with("" if w.rolling.get(FRIEND) == E and w.farm.ride_charge(FRIEND) == 0.0 else "Lost the ride or charged it.")
+
+
+func test_charge_reaches_guests() -> String:
+	return preload("res://tests/test_farm_sync.gd").new()._as_guest(func(host: Node, guest: Node, _bytes: PackedByteArray) -> String:
+		FarmCommands.guest = false
+		host.guest_ids["guest"] = FRIEND
+		host.next_player_number = 3
+		host._give_ride(FRIEND, E)
+		host.drain_ride(FRIEND, 500.0)
+		var bytes: PackedByteArray = FarmSync.capture(host)
+		var marks: Dictionary = FarmSync.marks_of(FarmSync.snapshot(host))
+		FarmCommands.guest = true
+		var problem: String = FarmSync.join(bytes, guest)
+		if problem != "" or guest.ride_used.get(FRIEND) != 500.0:
+			return "A joining guest got %s. %s" % [guest.ride_used, problem]
+		var heard: Array[int] = []
+		guest.ride_charge_changed.connect(func() -> void: heard.append(guest.ride_percent(FRIEND)))
+		FarmCommands.guest = false
+		host.drain_ride(FRIEND, 1100.0)
+		var taken: Dictionary = FarmSync.snapshot(host)
+		var part: PackedByteArray = FarmSync.part(taken, FarmSync.marks_of(taken), marks, [], host)
+		FarmCommands.guest = true
+		problem = FarmSync.update_part(part, guest)
+		return "" if problem == "" and guest.ride_used.get(FRIEND) == 1600.0 and heard == [20] else "A connected guest got %s, shown %s. %s" % [guest.ride_used, heard, problem])
+
+
 func test_coast_to_a_push() -> String:
 	if FirstWheels.speed(E, true, 0.0) != 13.0 or FirstWheels.speed(E, false, 0.0) != 8.0:
 		return "Wrong electric speeds."
@@ -387,3 +491,29 @@ func test_motor_follows_the_wheels() -> String:
 			ok = ok and not sounds._hum.playing
 		GameState.ride_used.erase(FRIEND)
 		return "" if ok and not sounds._wheels.playing else "Motor missed a start or stop.")
+
+
+func test_hum_beside_a_louder_kick_scooter() -> String:
+	var suite := preload("res://tests/test_farm_sounds.gd").new()
+	return await suite._on_farm(func(_farm: Node, sounds: FarmSounds) -> String:
+		var ear: Vector3 = sounds._ear()
+		var third := "player_3"
+		CoopWalkers.out[FRIEND] = [ear.x, ear.y, ear.z, 0.0, 4.0]
+		CoopWalkers.out[third] = [ear.x, ear.y, ear.z, 0.0, 7.0]
+		CoopWalkers._set_ride(FRIEND, E)
+		CoopWalkers._set_ride(third, "scooter")
+		suite._step(sounds, 0.5)
+		var why: String = ""
+		var share: float = FarmSounds.motor_loudness(4.0, 0.0, false)
+		if not sounds._hum.playing or not is_equal_approx(sounds._hum_share, share) or sounds._wheel_share <= share:
+			why = "A louder kick scooter hid the hum."
+		CoopWalkers.step_off(FRIEND)
+		sounds._step_wheels(ear, 0.02)
+		if why == "" and (not sounds._hum.playing or sounds._hum_share >= share):
+			why = "The hum stopped without a fade."
+		suite._step(sounds, 0.5)
+		if why == "" and (sounds._hum.playing or not sounds._wheels.playing):
+			why = "The hum followed the kick scooter."
+		for who: String in [FRIEND, third]:
+			CoopWalkers._on_player_left(who)
+		return why)

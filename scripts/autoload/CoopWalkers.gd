@@ -1519,8 +1519,8 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 
 ## Host: counts a walker's step toward Stamina XP (GameState.add_walk_distance).
 ## `max_m` < 0 counts any step. A positive max drops a longer one: a flood or
-## another snap. The caller still keeps the pose.
-func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -1.0, now: int = Time.get_ticks_msec()) -> void:
+## another snap. The caller still keeps the pose. `drained`: the ride's battery has paid already.
+func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -1.0, drained: bool = false) -> void:
 	var step: float = Vector2(to.x - from.x, to.z - from.z).length()
 	if step <= 0.0:
 		return
@@ -1529,10 +1529,8 @@ func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -
 	if max_m >= 0.0:
 		step = minf(step, max_m)
 	if rolling.has(player_id):
-		if rolling[player_id] == FirstWheels.ELECTRIC and farm.ride_charge(player_id) > 0.0:
+		if rolling[player_id] == FirstWheels.ELECTRIC and not drained:
 			farm.drain_ride(player_id, step)
-			if farm.ride_charge(player_id) == 0.0:
-				_flat_until[player_id] = now + FLAT_GRACE_MS
 		var road: FirstWheels = roads[player_id]
 		road.sample(Vector2(to.x, to.z), farm.stone_pieces, Time.get_ticks_msec())
 		if road.sampled:
@@ -1668,6 +1666,15 @@ static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
 	return out
 
 
+## Host: a guest's battery pays for the whole step the host took, whatever speed the pose reported.
+func _drain_guest(who: String, from: Vector3, to: Vector3, now: int) -> void:
+	if farm.ride_charge(who) == 0.0:
+		return
+	farm.drain_ride(who, Vector2(to.x - from.x, to.z - from.z).length())
+	if farm.ride_charge(who) == 0.0:
+		_flat_until[who] = now + FLAT_GRACE_MS
+
+
 func _ride_limit(who: String, kind: String, now: int) -> float:
 	if kind == "":
 		return BURST_MPS
@@ -1714,16 +1721,27 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	if not _on_land(to) or absf(to.y - Terrain.height(Vector2(to.x, to.z), farm.dug)) > HEIGHT_M:
 		_refuse(player_id, "a walker off the ground at %s" % [to], now)
 		return
+	var from: Vector3 = spot(out[player_id])
+	# On an electric, _reach also holds what walking had left when they got on, and when that was.
+	var electric: bool = kind == FirstWheels.ELECTRIC
+	var drained: bool = electric or rolling.get(player_id) == FirstWheels.ELECTRIC or reach.size() > 2
 	_set_ride(player_id, kind)
+	if drained:
+		_drain_guest(player_id, from, to, now)
 	# A still pose is a snap (leave_deep_water sends speed 0). A step longer than
 	# walking at the reported speed since the last pose is a flood or a rescue.
 	var speed: float = absf(float(pose[4]))
 	var elapsed_s: float = maxf(0.0, (now - heard) / 1000.0)
 	if speed > STOPPED_MPS:
-		_count_walk(player_id, spot(out[player_id]), to, speed * elapsed_s + WALK_SLACK_M, now)
+		_count_walk(player_id, from, to, speed * elapsed_s + WALK_SLACK_M, drained)
 		if farm.has_method(&"tractor_note_move"):
-			farm.tractor_note_move(player_id, spot(out[player_id]), to)
-	_reach[player_id] = [left - distance, now]
+			farm.tractor_note_move(player_id, from, to)
+	left -= distance
+	var on_foot: Array = reach.slice(-2)
+	if drained and not electric:
+		# Reach earned at the electric's rate stays with the electric.
+		left = minf(left, on_foot[0] + (now - on_foot[1]) * BURST_MPS / 1000.0)
+	_reach[player_id] = [left, now] + (on_foot if electric else [])
 	out[player_id] = pose
 	if holding:
 		finders[player_id] = true
