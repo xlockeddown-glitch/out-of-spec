@@ -4,6 +4,8 @@ extends RefCounted
 # [PLACEHOLDER] Daily count, spacing, reach and thread milestones.
 const COUNT: int = 3
 const BAND_GAP_M: float = 14.0  # [PLACEHOLDER] least distance between two slots' bands
+const FIND_GAP_M: float = 6.0  # [PLACEHOLDER] a nail keeps this far from the day's finds
+const SPARE_GAP_M: float = 3.0  # [PLACEHOLDER] but may come this near when its band is built over
 const REACH: float = 1.2
 const STEPS: Array[int] = [1, 6, 15, 30, 60]
 const POST := Vector2(11.6, 18.4)
@@ -40,6 +42,9 @@ static var _spots_key: Array = []
 static var _spots: Array[Vector2] = []
 static var _bands_key: Array = []
 static var _bands: Array = []
+static var _cuts := Vector2i.ZERO
+static var _swap: bool = false
+static var _spares: Array = []
 
 
 static func number(world_seed: int, index: int) -> int:
@@ -80,7 +85,8 @@ static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
 
 # Each slot keeps to its own band of the farm's free ground, with BAND_GAP_M between bands, so covering one
 # nail can never move another. The bands hold the same count of free sites whatever is built, so a
-# slot always has somewhere to go. They swap sides and order each day. A slot with no site is Vector2.INF.
+# slot always has somewhere to go. When all of them are built over, a spare site of the same band, nearer to
+# the day's finds or 1 m off the grid, takes the nail. They swap sides and order each day. A slot with no site is Vector2.INF.
 # One layout change is worked out once, for the dig and for every screen.
 static func spots(farm: Node, day: int) -> Array[Vector2]:
 	var key: Array = [day, farm.world_seed, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state]
@@ -92,13 +98,17 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 	var result: Array[Vector2] = []
 	for slot: int in COUNT:
 		var found := Vector2.INF
-		var band: Array = bands[(slot + shift) % COUNT]
-		var start: int = ZoneDepth.draw(ZoneDepth.stream(farm.world_seed, "nails", slot, day), 0, maxi(band.size(), 1))
-		for attempt: int in band.size():
-			var at: Vector2 = band[(start + attempt) % band.size()]
-			var cell := Terrain.cell_at(at)
-			if open.has(cell) and not farm.forage_covered(at) and not WellRig.on_pad(farm.well_state, cell):
-				found = at
+		var which: int = (slot + shift) % COUNT
+		for spare: bool in [false, true]:
+			var band: Array = _spares_for(farm.world_seed, day)[which] if spare else bands[which]
+			var start: int = ZoneDepth.draw(ZoneDepth.stream(farm.world_seed, "nails", slot, day), 0, maxi(band.size(), 1))
+			for attempt: int in band.size():
+				var at: Vector2 = band[(start + attempt) % band.size()]
+				var cell := Terrain.cell_at(at)
+				if open.has(cell) and not farm.forage_covered(at) and not WellRig.on_pad(farm.well_state, cell):
+					found = at
+					break
+			if found.is_finite():
 				break
 		result.append(found)
 	_spots_key = key.duplicate(true)
@@ -111,34 +121,16 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 static func _bands_for(world_seed: int, day: int) -> Array:
 	if _bands_key == [world_seed, day]:
 		return _bands
-	var ground := FarmBorders.open_ground(world_seed)
-	# Forage keeps only the days around the one last asked for. Put today's back after another day.
-	Forage.current(world_seed)
-	var kept: Array = [Forage._morning, Forage._sites.duplicate(), Forage._pearls]
-	var layout := Forage.layout(world_seed, day)
-	var finds: Array[Dictionary] = layout.finds + Forage.layout(world_seed, day, true).finds
-	Forage._morning = kept[0]
-	Forage._sites = kept[1]
-	Forage._pearls = kept[2]
 	var turn := ZoneDepth.stream(world_seed, "nails", COUNT, day)
 	var swap: bool = ZoneDepth.draw(turn, 1, 2) == 1
-	var free: Array[Vector2] = []
-	for index: int in Forage.WIDTH * Forage.WIDTH:
-		var at := Forage._candidate(index, 0, false)
-		var cell := Terrain.cell_at(at)
-		if at.distance_to(POST) < 6.0 or at.distance_to(BOARD) < 6.0 or SITE.has_point(cell) or not Forage._free(at, ground, finds, layout.homes):
-			continue
-		if Terrain.water_depth_m(at, true) > 0 or BiomeData.on_road(at):
-			continue
-		free.append(at)
+	var free: Array[Vector2] = _sites(world_seed, day, FIND_GAP_M, Vector2.ZERO)
 	# Rows of 2 m along the swapped or plain axis; cut where the thinnest band is thickest.
 	var rows: int = Forage.WIDTH
-	var row_of := func(at: Vector2) -> int: return int(((at.x if swap else at.y) + 77.0) / 2.0 + 0.5)
 	var per_row: Array[int] = []
 	per_row.resize(rows)
 	per_row.fill(0)
 	for at: Vector2 in free:
-		per_row[row_of.call(at)] += 1
+		per_row[roundi(_row(at, swap))] += 1
 	var upto: Array[int] = [0]
 	for row: int in rows:
 		upto.append(upto[row] + per_row[row])
@@ -151,17 +143,66 @@ static func _bands_for(world_seed: int, day: int) -> Array:
 			if thin > best:
 				best = thin
 				cuts = Vector2i(first, second)
+	_bands_key = [world_seed, day]
+	_bands = _split(free, cuts, swap)
+	_cuts = cuts
+	_swap = swap
+	_spares = []
+	return _bands
+
+
+# The spare sites of the same three bands. Worked out only when a whole band is built over.
+static func _spares_for(world_seed: int, day: int) -> Array:
+	_bands_for(world_seed, day)
+	if _spares.is_empty():
+		# The grid is 2 m wide, so these four steps look at every metre.
+		var sites: Array[Vector2] = []
+		for step: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+			sites.append_array(_sites(world_seed, day, SPARE_GAP_M, step))
+		_spares = _split(sites, _cuts, _swap)
+	return _spares
+
+
+# Forage's grid of places, moved by `step`, that are free and at least `find_gap_m` from the day's finds.
+static func _sites(world_seed: int, day: int, find_gap_m: float, step: Vector2) -> Array[Vector2]:
+	var ground := FarmBorders.open_ground(world_seed)
+	# Forage keeps only the days around the one last asked for. Put today's back after another day.
+	Forage.current(world_seed)
+	var kept: Array = [Forage._morning, Forage._sites.duplicate(), Forage._pearls]
+	var layout := Forage.layout(world_seed, day)
+	var finds: Array[Dictionary] = layout.finds + Forage.layout(world_seed, day, true).finds
+	Forage._morning = kept[0]
+	Forage._sites = kept[1]
+	Forage._pearls = kept[2]
+	var out: Array[Vector2] = []
+	for index: int in Forage.WIDTH * Forage.WIDTH:
+		var at := Forage._candidate(index, 0, false) + step
+		var cell := Terrain.cell_at(at)
+		if at.distance_to(POST) < 6.0 or at.distance_to(BOARD) < 6.0 or SITE.has_point(cell) or not Forage._free(at, ground, [], layout.homes):
+			continue
+		if Terrain.water_depth_m(at, true) > 0 or BiomeData.on_road(at):
+			continue
+		if not finds.any(func(find: Dictionary) -> bool: return at.distance_squared_to(find.at) < find_gap_m * find_gap_m):
+			out.append(at)
+	return out
+
+
+# Which 2 m row a site stands in. A site 1 m off the grid is half way between two rows.
+static func _row(at: Vector2, swap: bool) -> float:
+	return ((at.x if swap else at.y) + 77.0) / 2.0
+
+
+static func _split(sites: Array[Vector2], cuts: Vector2i, swap: bool) -> Array:
+	var gap: int = int(ceilf(BAND_GAP_M / 2.0))
 	var bands: Array = [[], [], []]
-	for at: Vector2 in free:
-		var row: int = row_of.call(at)
+	for at: Vector2 in sites:
+		var row: float = _row(at, swap)
 		if row <= cuts.x:
 			bands[0].append(at)
 		elif row >= cuts.x + gap and row <= cuts.y:
 			bands[1].append(at)
 		elif row >= cuts.y + gap:
 			bands[2].append(at)
-	_bands_key = [world_seed, day]
-	_bands = bands
 	return bands
 
 
