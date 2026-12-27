@@ -35,9 +35,9 @@ const TAB_COLOURS: Array[Color] = [
 	Color("#BFE0EE"), Color("#AEE2D8"), Color("#DEC8EC"), Color("#F9D3A8"),
 	Color("#CFE3B4"), Color("#F7C6C0"), Color("#FDE7C7"), Color("#C9D3F2"),
 ]
-## The sticker beside each section's lines.
+## The sticker beside each section's lines. The fish tab's later two come with the first note of their kind.
 const STICKERS: Dictionary[StringName, Array] = {
-	Notebook.FISH: [&"fish"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
+	Notebook.FISH: [&"fish", &"star", &"star"], Notebook.DEEP: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
 	Notebook.ANIMALS: [&"paw", &"heart", &"lamp"], Notebook.COLONY: [&"log", &"weight", &"house", &"log", &"sock", &"heart", &"star", &"lamp", &"pot", &"weight", &"heart", &"weight", &"heart", &"log", &"heart", &"log"], Notebook.STORY: [&"frame"],
 	Notebook.BLOCKS: [&"block"],
 }
@@ -456,7 +456,7 @@ func _refresh() -> void:
 		if _sheet * 2 + side < pages.size():
 			sides[side] = _write_page(side, pages[_sheet * 2 + side])
 		else:
-			_doodle(side)
+			_doodle(side, pages[-1]["at"] if not pages.is_empty() else 0)
 	_rows.assign(sides[0] + sides[1])
 	_link(sides)
 	# Nothing behind the card can take a key, a pad press or a click.
@@ -494,9 +494,9 @@ func _write_page(side: int, leaf: Dictionary) -> Array:
 	return out
 
 
-## The empty page after a tab's last leaf gets a little drawing, not a blank.
-func _doodle(side: int) -> void:
-	var doodle := NotebookSticker.new(STICKERS[_page][-1], true, String(_page), 190.0)
+## The empty page after a tab's last leaf gets a little drawing, not a blank: the sticker of that leaf.
+func _doodle(side: int, at: int) -> void:
+	var doodle := NotebookSticker.new(STICKERS[_page][at], true, String(_page), 190.0)
 	doodle.position = NotebookPaper.page_at(side) + (NotebookPaper.PAGE - doodle.size) / 2.0
 	doodle.modulate.a = 0.75
 	_leaves.add_child(doodle)
