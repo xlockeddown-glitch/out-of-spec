@@ -11,10 +11,11 @@ from prop497_kit import ball, turned
 # In the room, in tank voxels. Each outline goes round the bowl, the doorway
 # and the taller stones, and every point of it is in plain sight of its middle.
 # The end pieces (place along the side, radius, height) reach the full size of the floor.
+# The one at the back stays below the silk at a burrow's door.
 STANDARD = {
     "size": (6, 4),
     "foot": 2.915,  # The soil slopes down to 2.92 at its rim.
-    "ends": {"left": (.45, .36, .17), "right": (.2, .44, .22), "back": (1.3, .44, .2), "front": (.1, .58, .27)},
+    "ends": {"left": (.45, .36, .17), "right": (.2, .44, .22), "back": (1.3, .44, -.11), "front": (.1, .58, .27)},
     "middle": (2.2, .7),
     "outline": ((.22, -3.55), (1.3, -3.66), (2.5, -3.5), (2.75, -2.95), (3.6, -2.72), (4.4, -2.65),
                 (5.0, -2.35), (5.5, -1.4), (5.6, 0), (5.52, 1.2), (5.15, 2.35), (4.3, 3.2),
@@ -31,7 +32,7 @@ STANDARD = {
 CRIB = {
     "size": (5, 4),
     "foot": 3,
-    "ends": {"left": (.75, .24, .14), "right": (.7, .34, .32), "back": (-1.15, .2, .12), "front": (.4, .6, .27)},
+    "ends": {"left": (.42, .24, .14), "right": (.7, .34, .32), "back": (2.72, .2, .12), "front": (.4, .6, .27)},
     "middle": (3.1, 1.75),
     "outline": ((2.62, -3.3), (2.95, -3.4), (3.12, -2.9), (3.5, -2.25), (4.25, -2.05), (4.72, -1.6),
                 (4.8, 0), (4.76, 1.6), (4.6, 2.7), (4.0, 2.95), (3.75, 3.3), (3.5, 3.72), (2.4, 3.8),
@@ -177,10 +178,9 @@ def grid(xs: np.ndarray, rows: int) -> np.ndarray:
 
 def domes(m: MeshModel, place: dict, spots: tuple, paints: tuple) -> None:
     """Cushions or stones, sunk a little so that a foot is hidden in the layer or the soil."""
-    foot = max(2.96, place["foot"])
+    foot = place["foot"]
     for i, (x, z, r, h) in enumerate(spots):
         m.add("bed", paints[i % 2], ball((x, foot, z), (r, 3+h+.09-foot, r*.86), 7, 14, turned(x*3 + z), 0))
-    foot = place["foot"]
     for i, (side, (at, r, h)) in enumerate(place["ends"].items()):
         out = -1 if side in ("left", "back") else 1
         x, z = (out*(place["size"][0] - r), at) if side in ("left", "right") else (at, out*(place["size"][1] - r*.86))

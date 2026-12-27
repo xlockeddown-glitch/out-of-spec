@@ -116,19 +116,56 @@ func test_adults_fit_under_the_log() -> String:
 	return why
 
 
+## The dish drawn in the tank: its triangles near the bowl, all of them or one paint's.
+func _stand(tank: ModelSlot, surface: int = -1) -> PackedVector3Array:
+	var piece := tank._model.find_child("decor", true, false) as MeshInstance3D
+	var points: PackedVector3Array = _in_tank(tank, piece, surface)
+	var dish: Vector2 = SpiderDish.PLACES[FILE].dish
+	var out := PackedVector3Array()
+	for i: int in range(0, points.size(), 3):
+		var middle: Vector3 = (points[i] + points[i+1] + points[i+2]) / 3
+		if Vector2(middle.x, middle.z).distance_to(dish) < 1.65:
+			out.append_array(points.slice(i, i + 3))
+	return out
+
+
+## Under the whole foot of the bowl, in every tank as it is stretched, and no
+## painted water: the dish must look dry when the live water is gone.
 func test_dish_meets_the_live_bowl() -> String:
-	var dish := PackedVector3Array()
-	for p: Vector3 in _faces("decor"):
-		if p.x < 0 and p.z > 0 and p.z < 3.7 and p.y > 3.5:
-			dish.append(p)
-	if dish.is_empty():
-		return "Missing dish."
-	var rim: AABB = _bounds(dish)
-	var middle := Vector2(rim.get_center().x, rim.get_center().z)
-	var place: Dictionary = SpiderDish.PLACES[FILE]
-	if middle.distance_to(place.dish) > EPS or absf(rim.end.y - float(place.height)) > EPS:
-		return "Dish moved to %s." % rim
-	return ""
+	return FIT.new()._with_dome(func(dome: Node) -> String:
+		var count: int = 0
+		for node: Node in dome.find_children("SpiderDish", "", true, false):
+			var dish := node as SpiderDish
+			var tank: ModelSlot = dish._glass
+			if tank.model_path.get_file() != FILE:
+				continue
+			var home: String = tank.get_parent().name
+			var stand: PackedVector3Array = _stand(tank)
+			if stand.is_empty():
+				return "No stand for the bowl in " + home
+			var stone := dish._bowl.get_node("Stone") as MeshInstance3D
+			var bowl: PackedVector3Array = _in_tank(tank, stone)
+			var low: float = _bounds(bowl).position.y
+			var feet: int = 0
+			for p: Vector3 in bowl:
+				if p.y > low + EPS:
+					continue
+				feet += 1
+				var gap: float = _first(stand, p + Vector3(0, 0.1, 0), Vector3.DOWN) - 0.1
+				if gap > EPS or gap < -0.05:
+					return "The bowl in %s stands %s above its stand at %s." % [home, gap, p]
+			if feet < 32:
+				return "No foot under the bowl in " + home
+			dish._show_level(0.0)
+			if dish._water.visible:
+				return "Live water in the dry dish in " + home
+			var mesh: Mesh = (tank._model.find_child("decor", true, false) as MeshInstance3D).mesh
+			for surface: int in mesh.get_surface_count():
+				var paint: Color = (mesh.surface_get_material(surface) as BaseMaterial3D).albedo_color
+				if paint.b > paint.r and not _stand(tank, surface).is_empty():
+					return "Painted water under the dry bowl in " + home
+			count += 1
+		return "" if count >= 12 else "Only %d bowls in standard tanks." % count)
 
 
 func _budget(slot: ModelSlot, file: String, limit: int, surfaces: int) -> String:
@@ -183,14 +220,66 @@ func test_standard_tanks_in_the_full_dome() -> String:
 
 ## The crib's glass slot turns around, then its dressing turns back. Measure in
 ## room axes, like SpiderDish, so an unturned bed cannot pass on a flat floor.
-func _in_tank(tank: ModelSlot, piece: MeshInstance3D) -> PackedVector3Array:
+func _in_tank(tank: ModelSlot, piece: MeshInstance3D, surface: int = -1) -> PackedVector3Array:
 	var local: Transform3D = tank.get_parent_node_3d().global_transform.affine_inverse() * piece.global_transform
 	local.origin -= tank.position
-	return local.scaled(Vector3.ONE / (tank.scale * tank.model_scale)) * piece.mesh.get_faces()
+	var points: PackedVector3Array = piece.mesh.get_faces()
+	if surface >= 0:
+		var data: Array = piece.mesh.surface_get_arrays(surface)
+		var corners: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		points.clear()
+		for i: int in data[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			points.append(corners[i])
+	return local.scaled(Vector3.ONE / (tank.scale * tank.model_scale)) * points
+
+
+## The separate small pieces in a drawing: boxes around triangles that share corners.
+func _lumps(points: PackedVector3Array) -> Array[AABB]:
+	var ids: Dictionary[Vector3, int] = {}
+	var up: Array[int] = []
+	var root: Callable = func(i: int) -> int:
+		while up[i] != i:
+			up[i] = up[up[i]]
+			i = up[i]
+		return i
+	for i: int in points.size():
+		var key: Vector3 = points[i].snappedf(0.001)
+		if not ids.has(key):
+			ids[key] = up.size()
+			up.append(up.size())
+		if i % 3:
+			up[root.call(ids[key])] = root.call(ids[points[i - 1].snappedf(0.001)])
+	var boxes: Dictionary[int, AABB] = {}
+	for key: Vector3 in ids:
+		var at: int = root.call(ids[key])
+		boxes[at] = boxes[at].expand(key) if boxes.has(at) else AABB(key, Vector3.ZERO)
+	var out: Array[AABB] = []
+	for box: AABB in boxes.values():
+		if maxf(box.size.x, box.size.z) < 1.5 and box.end.y > TankRoom.FLOOR and box.position.y < 3.05:
+			out.append(box)
+	return out
+
+
+## The silk at the burrow's door lies on top of the bed, and nothing grows inside.
+func _burrow(file: String, tank: ModelSlot, walls: MeshInstance3D, bed: PackedVector3Array) -> String:
+	var silk := AABB()
+	for surface: int in walls.mesh.get_surface_count():
+		var box: AABB = _bounds(_in_tank(tank, walls, surface))
+		if box.end.y < TankRoom.FLOOR + 0.2:
+			silk = box
+	if silk.size.x < 1:
+		return "No silk at the burrow in %s." % tank.get_parent().name
+	for x: int in range(1, 40):
+		for z: int in range(1, 60):
+			var at := Vector3(silk.position.x + silk.size.x * x / 40, 5.5, silk.position.z + silk.size.z * z / 60)
+			var top: float = at.y - _first(bed, at, Vector3.DOWN)
+			if top > silk.end.y - 0.005:
+				return "%s is %s high through the silk at %s, %s." % [file, top, at, silk.end.y]
+	return ""
 
 
 func _bed(home: Terrarium, id: String, crib: bool) -> String:
-	var key: String = home.species_id if crib else "main"
+	var key: String = "main" if home.species_id == "" else home.species_id
 	GameState.tank_substrates[key] = id
 	home._show_bed()
 	var tank := home.get_node("TankModel") as ModelSlot
@@ -209,6 +298,7 @@ func _bed(home: Terrarium, id: String, crib: bool) -> String:
 	var door := Rect2(-4.35, -0.2, 2.75, 1.1) if crib else Rect2(-1, -3.25, 1, 2.5)
 	var center: Vector3 = (TankRoom.on_the_floor(tank) - tank.position) / (tank.scale * tank.model_scale)
 	var contacts: Dictionary[Vector2, bool] = {}
+	var low: float = _bounds(bed).position.y
 	for i: int in bed.size():
 		var p: Vector3 = bed[i]
 		var at := Vector2(p.x, p.z)
@@ -217,18 +307,36 @@ func _bed(home: Terrarium, id: String, crib: bool) -> String:
 		var near: Vector2 = Geometry2D.get_closest_point_to_segment(dish, at, edge)
 		if near.distance_to(dish) < (SpiderDish.DISH_R if crib else 1.6) or door.has_point(at) or door.has_point(at.lerp(edge, 0.5)):
 			return "%s covers the dish or doorway at %s." % [file, at]
-		if p.y > TankRoom.FLOOR + EPS or contacts.has(at):
+		# Flat undersides, and the lowest tip of a whole egg. Its round sides may stand clear.
+		var third: Vector3 = bed[i - i % 3 + (i + 2) % 3]
+		var flat: bool = absf(p.y - next.y) < EPS and absf(p.y - third.y) < EPS
+		if p.y > TankRoom.FLOOR + EPS or contacts.has(at) or not (flat or p.y < low + EPS):
 			continue
 		contacts[at] = true
 		var y: float = 3.05 - _first(soil, Vector3(p.x, 3.05, p.z), Vector3.DOWN)
-		if absf(y - p.y) * tank.model_scale * tank.scale.y > 0.01:
+		if p.y > y + 0.004 or p.y < y - 0.15:
 			return "%s misses the soil at %s, ground %s." % [file, p, y]
 	if contacts.size() < 10:
 		return "Too few points resting on the soil in " + file
 	# Hides, plants, stones and the burrow with its doormat stand on the floor.
 	var things: PackedVector3Array = _in_tank(tank, tank.get_node("Art/Bed") as MeshInstance3D if crib else tank._model.find_child("decor", true, false) as MeshInstance3D)
+	var stones: PackedVector3Array = things.duplicate()
 	if crib:
-		things.append_array(_in_tank(tank, home.get_node("Retreat/Walls") as MeshInstance3D))
+		stones.append_array(_in_tank(tank, tank.get_node("Art") as MeshInstance3D))
+	var laid: Array[AABB] = _lumps(bed)
+	var lying: Array[AABB] = _lumps(stones)
+	if laid.size() < 5 or lying.size() < 3:
+		return "Only %d cushions and %d stones with %s." % [laid.size(), lying.size(), file]
+	for stone: AABB in lying:
+		for lump: AABB in laid:
+			if lump.intersects(stone):
+				return "%s touches the stone at %s with %s." % [file, stone, lump]
+	var walls := home.get_node_or_null("Retreat/Walls") as MeshInstance3D
+	if walls != null:
+		why = _burrow(file, tank, walls, bed)
+		if why != "":
+			return why
+		things.append_array(_in_tank(tank, walls))
 	return _spread(file, soil, things, bed, Vector2(center.x, center.z), 0.01 / (tank.model_scale * tank.scale.y), func(at: Vector2) -> bool:
 		return at.distance_to(dish) >= (SpiderDish.DISH_R if crib else 1.6) and not door.has_point(at))
 
@@ -261,10 +369,15 @@ func _spread(file: String, soil: PackedVector3Array, things: PackedVector3Array,
 
 func test_laid_beds_touch_soil_and_leave_dish_and_door_clear() -> String:
 	return FIT.new()._with_dome(func(dome: Node) -> String:
-		for crib: bool in [false, true]:
-			var home := dome.get_node("SentinelTank" if crib else "Terrarium") as Terrarium
+		var homes: Array[Node] = dome.find_children("BasaltThermalVent", "Terrarium", true, false)
+		if homes.size() != 1 or not homes[0].has_node("Retreat/Walls"):
+			return "No standard tank with a burrow."
+		homes.append_array([dome.get_node("Terrarium"), dome.get_node("SentinelTank")])
+		for node: Node in homes:
+			var home := node as Terrarium
+			var crib: bool = home.name == "SentinelTank"
 			for id: String in ["frontier_moss", "rust_sand"]:
 				var why: String = _bed(home, id, crib)
 				if why != "":
-					return why
+					return "%s: %s" % [home.name, why]
 		return "")

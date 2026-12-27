@@ -5,7 +5,7 @@ from cute413_shuttle import outline
 from cute_mesh_glb import MeshModel
 from prop497_kit import ball, sheet, turn
 
-CLAY, HONEY, SAGE, CREAM, TEAL = "#CD8065", "#FFC857", "#A8BE78", "#FFE4AC", "#4DDFCB"
+CLAY, HONEY, SAGE, CREAM = "#CD8065", "#FFC857", "#A8BE78", "#FFE4AC"
 
 
 def soil(m: MeshModel) -> None:
@@ -52,12 +52,12 @@ def log(m: MeshModel) -> None:
 def furniture(m: MeshModel, amber: str) -> None:
     soil(m)
     log(m)
-    # The live bowl stands on this rim. Set the still pool just below its foot.
+    # The live bowl stands on this pad, its foot (0.91) a hair inside the flat top.
+    # All the water is the live bowl's, so a dry one shows none.
     at = (-3.5, 0, 2)
     m.add("decor", CREAM, turn([(0, 2.87), (1.12, 2.87), (1.29, 3.1), (1.46, 3.62),
-                                (1.6, 3.78), (1.56, 3.94), (1.42, 4), (1.26, 3.94),
-                                (1.18, 3.65), (0, 3.65)], 20, at=at))
-    m.add("decor", TEAL, turn([(0, 3.71), (1.24, 3.71), (1.26, 3.87), (0, 3.87)], 20, at=at))
+                                (1.6, 3.78), (1.57, 3.95), (1.44, 4.04), (1.3, 4.05),
+                                (1.18, 4.01), (0, 4.01)], 20, at=at))
     for x, z, size in ((2.45, 3.38, .58), (1.7, 3.5, .31), (4.99, -2.99, .44), (-5.12, 2.86, .44)):
         m.add("decor", SAGE, ball((x, 3.04, z), (size, .72*size, .84*size), 5, 9))
     for x, z, r in ((3.61, -3.4, .59), (4.16, -3.28, .37), (3.13, -3.49, .32)):
