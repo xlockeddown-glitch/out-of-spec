@@ -266,12 +266,14 @@ func _laid(world_seed: int, rolls: Array = []) -> Array[Array]:
 func test_far_fill_and_weather_patches_are_not_drawn_on_the_camp() -> String:
 	var outer := OuterFill.new()
 	outer.build(SEEDS[0])
-	var before: int = outer._hidden.size()
+	# The red sand's clearing hides a few of its own.
+	var before: Array = outer._hidden.keys()
 	outer.pieces[0]["cells"] = [Terrain.cell_at(UmbraCamp.CENTER)]
 	outer._refresh()
 	var problem: String = ""
-	if before != 0 or outer._hidden.keys() != [0]:
-		problem = "Only the piece moved to the camp should go: %d before, %s after." % [before, outer._hidden.keys()]
+	var gone: Array = outer._hidden.keys().filter(func(i: int) -> bool: return not i in before)
+	if 0 in before or gone != [0] or outer._hidden.size() != before.size() + 1:
+		problem = "Only the piece moved to the camp should go: %s before, %s after." % [before, outer._hidden.keys()]
 	outer.free()
 	var env := EnvDressing.new()
 	env.build(SEEDS[0], 1)
