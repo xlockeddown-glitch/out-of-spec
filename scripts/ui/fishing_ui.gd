@@ -450,8 +450,12 @@ func _play_input(event: InputEvent) -> void:
 		if side != 0:
 			_way = side
 		accept_event()
-	elif mouse or (on_track and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept"))) \
-			or (on_track and (event.is_action_released(&"interact") or event.is_action_released(&"ui_accept"))):
+	elif mouse or (event.is_action(&"interact") and (on_track or not event is InputEventJoypadButton)) \
+			or (on_track and event.is_action(&"ui_accept")):
+		# Pad A is both: with CLOSE, LOG or BAG focused it presses that button, not the marker.
+		if event.is_echo():
+			accept_event()
+			return
 		if event.is_pressed():
 			_pressed = true
 			_track.grab_focus()
@@ -461,7 +465,7 @@ func _play_input(event: InputEvent) -> void:
 
 
 func _cast() -> void:
-	_track.grab_focus()
+	_track.grab_focus()  # not CLOSE: a second tap of pad A while waiting must not close the panel
 	_reset_card()
 	_again.hide()
 	_playing = false
@@ -599,6 +603,8 @@ func _step(delta: float, press: bool) -> void:
 
 
 func _reel() -> void:
+	if not is_instance_valid(_over):
+		_track.grab_focus()
 	var outcome: Dictionary = _bar.result()
 	var pm: int = maxi(1, roundi(float(outcome.quality) * 1000.0)) if outcome.caught else 0
 	var got: Variant = await FarmCommands.request(&"fish_reel", [pm])
