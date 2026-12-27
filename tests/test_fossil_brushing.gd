@@ -314,8 +314,8 @@ func _travel(farm: GameStateScript, guest: Node) -> String:
 	for link: Dictionary in _host_end._links.values():
 		link.tokens = float(SessionScript.BURST)
 	_walk(who, OldShapes.sites(384, day)[0])
-	# Ten seconds of travel on top of a full round is in time; a minute is not.
-	for late: int in [60000, 10000]:
+	# Five seconds of travel on top of a full round is in time, with slack for a slow machine; a minute is not.
+	for late: int in [60000, 5000]:
 		var turn: Dictionary = _ask(guest, &"shape_start", [0, day, 0, true])
 		if not turn.ok:
 			return "No start: %s" % [turn]
@@ -323,9 +323,12 @@ func _travel(farm: GameStateScript, guest: Node) -> String:
 		if early.ok or farm._brushing.has(who):
 			return "Too fast."
 		turn = _ask(guest, &"shape_start", [0, day, 0, true])
+		# The ticket itself leaves room for all ten seconds a guest waits, past the 6.1 s after the shortest finish.
+		if farm._brushing[who].until - farm._brushing[who].from < 6100 + 10000:
+			return "The ticket ends before a late finish can land."
 		farm._brushing[who].from -= 12000 + late
 		farm._brushing[who].until -= 12000 + late
-		if late == 10000:
+		if late == 5000:
 			# Leaving while the finish travels: paid once, and nothing stays open.
 			var before := farm.skill_xp("archaeology", who)
 			var told: Array = []
