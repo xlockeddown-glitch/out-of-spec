@@ -27,7 +27,7 @@ func test_clear_ground() -> String:
 				low = minf(low, height)
 				high = maxf(high, height)
 		# The east house sits on a raised base. Check its full depth in test_more_lots.
-		var limit := 1.4 if box == Lots.ground("east_lot") else 0.4
+		var limit := 1.7 if box == Lots.ground("east_lot") else 0.4
 		if high - low > limit: return "Ground too uneven at %s" % box
 		for key: String in NpcRounds.ids():
 			var points := NpcRounds.route_points(key)

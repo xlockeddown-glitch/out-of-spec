@@ -8,8 +8,14 @@ const FAR := "far_south_lot"
 const IDS: Array[String] = [EAST, FAR]
 
 func test_ground() -> String:
+	var lanes := BigScatter.lane_cells()
+	lanes.merge(BigScatter.branch_cells())
 	for id: String in IDS:
 		var box := Lots.ground(id)
+		var clearance: Dictionary[Vector2i, String] = {}
+		LayoutSweep._box(clearance, box.get_center(), box.size * 0.5, id)
+		for cell: Vector2i in clearance:
+			if lanes.has(cell): return "No turning room by %s at %s" % [id, cell]
 		if StationLayout.site_at(id) != Lots.mailbox(id) or StationLayout.site_at(Lots.ROWS[id].place) != Lots.ROWS[id].errand:
 			return "Wrong directions for " + id
 		for world_seed: int in Old.SEEDS:
@@ -101,7 +107,7 @@ func test_dome_and_both_porches() -> String:
 			for z: int in 33:
 				var at := foot.position + Vector2(x, z) * 0.1
 				var gap := house.global_position.y - Terrain.height(at, {}, true)
-				if gap < -0.001 or gap > 0.4: why = "Base does not meet the grade at %s: %s" % [at, gap]
+				if gap < -0.001 or gap > 0.6: why = "Base does not meet the grade at %s: %s" % [at, gap]
 		house.free()
 	lots.free()
 	return why

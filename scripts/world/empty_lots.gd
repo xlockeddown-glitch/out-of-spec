@@ -34,7 +34,7 @@ const ROWS := {
 				"letter": "Barnaby Rook here. I grade the wind. Yours gets an A for manners.",
 				"ask": "Fetch the ribbon by the soil probe. It caught a promising gust.", "take": "Take the ribbon"},
 		}},
-	"east_lot": {"center": Vector2(20, 34), "mail": Vector2(2, 3.6),
+	"east_lot": {"center": Vector2(22, 32), "mail": Vector2(2, 3.6),
 		"place": "west_parcel", "errand": Vector2(11.4, -8.3), "job": "Hang the door true",
 		"people": {
 			"wren": {"cast": "cust_teen_a", "name": "Wren Adeyo", "house": "teal_dome", "porch": "doors",
@@ -131,7 +131,7 @@ static func obstruction(farm: Node, id: String) -> String:
 const ROVER_M: float = 1.2
 
 # The east dome stands on the low corner of a slope, with a deeper wooden base.
-const DOME := Vector2(-1.8, -1.8)
+const DOME := Vector2(-2, -2)
 const PORCH := Vector2(-1.8, 1.1)
 const NEIGHBOR := Vector2(1, 1.2)
 const DOME_M := 3.2
@@ -383,7 +383,7 @@ class LotHouse extends Node3D:
 		var depth := 0.3
 		if dome:
 			width = DOME_M
-			depth = 0.5
+			depth = 0.7
 			model.scale = Vector3(width / bounds.size.x, 1, DOME_M / bounds.size.z)
 			model.position = -bounds.get_center() * model.scale * Vector3(1, 0, 1)
 			ClaimPatch.solid(self, Vector3(width, bounds.size.y + depth, DOME_M), Vector3.DOWN * depth)

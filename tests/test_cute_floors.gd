@@ -820,8 +820,8 @@ func test_only_the_waterline_is_let_off() -> String:
 # Finished lots are absent from the new farm in SOLIDS. Each entry here is
 # one body and its box, in the order _solids visits them.
 const LOT_SOLIDS := {
-	"wren": [Vector3(3.2, 3.5935, 3.2), Vector3(1.6, 0.7, 1.1)],
-	"tobias": [Vector3(3.2, 3.5935, 3.2), Vector3(1.6, 1.3, 1.1)],
+	"wren": [Vector3(3.2, 3.7935, 3.2), Vector3(1.6, 0.7, 1.1)],
+	"tobias": [Vector3(3.2, 3.7935, 3.2), Vector3(1.6, 1.3, 1.1)],
 	"nook": [Vector3(3.6, 2.5, 0.6), Vector3(2, 0.5, 0.6)],
 	"tea": [Vector3(2, 1, 2), Vector3.ONE * 0.6, Vector3.ONE * 0.6, Vector3.ONE * 0.6],
 }
