@@ -43,7 +43,8 @@ func _process(delta: float) -> void:
 		return
 	_poll_s = RoadLamps.POLL_S
 	var lit: bool = RoadLamps.glow_now()
-	if beacon:
+	# Zone relays (no mast model) keep their beacon on; only the farm relay follows the road lamps.
+	if beacon and mast_model:
 		beacon.visible = lit
 	for lamp: MeshInstance3D in _lamps:
 		var mat := lamp.get_active_material(0) as BaseMaterial3D

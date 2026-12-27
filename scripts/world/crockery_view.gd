@@ -5,6 +5,8 @@ const CREAM := Color("#ffe6b2")
 # Salvaged enamel and timber from the Old Colony Hab.
 const WOOD := Color("#b87b60")
 const INK := Color("#37546b")
+# The mending screen keeps its own dark outline, the colour it always had.
+const PUZZLE_INK := Color("#482e43")
 const BACK := Color("#43516b")
 const CORAL := Color("#f57951")
 const SEA := Color("#499797")
@@ -40,7 +42,7 @@ func _ready() -> void:
 		shape.position = part.get_center()
 		add_child(shape)
 	add_child(display)
-	sign.position = Vector3(0, 2.17, -0.36)
+	sign.position = Vector3(0, 2.28, -0.36)
 	sign.font_size = 40
 	sign.font = ThemeDB.fallback_font
 	sign.modulate = CREAM
@@ -131,7 +133,7 @@ static func build(shelf: Array, plaque: bool = false) -> ArrayMesh:
 				_pot(kit, item, seat + Vector3((column - 1.5) * CELL.x, 0, 0.085), PAINT[i])
 	_awning(kit)
 	if plaque:
-		kit.box(Vector3(1.72, 0.62, 0.09), INK, Vector3(0, 2.17, -0.42), Vector3.ZERO, 0.04, 0)
+		kit.box(Vector3(1.72, 0.62, 0.09), INK, Vector3(0, 2.28, -0.42), Vector3.ZERO, 0.04, 0)
 	return kit.mesh()
 
 

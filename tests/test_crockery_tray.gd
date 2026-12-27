@@ -403,6 +403,38 @@ func test_mend_moves_quests_but_a_refusal_does_not() -> String:
 	GameClock.elapsed_days = clock
 	return why
 
+func test_awning_leaves_every_name_clear() -> String:
+	var held: Dictionary = GameState.crockery
+	# The awning's crest over the middle of the sign, from the shelf with no pots and no plaque.
+	var crest: float = -INF
+	var bare: PackedVector3Array = CrockeryView.build([]).get_faces()
+	for v: Vector3 in bare:
+		if absf(v.x) < 0.7 and v.z < -0.3 and v.y > 1.6:
+			crest = maxf(crest, v.y)
+	var why: String = ""
+	var all: Dictionary = {HOST: 3, "player_2": 2, "player_3": 1}
+	for n: int in [1, 2, 3]:
+		var counts: Dictionary = {}
+		for who: String in all.keys().slice(0, n):
+			counts[who] = all[who]
+		GameState.crockery = {"shelf": C.WARE.keys(), "day": 1, "done": {}, "counts": counts}
+		var view := CrockeryView.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(view)
+		var lines: int = view.sign.text.split("\n").size()
+		var size: Vector2 = view.sign.font.get_multiline_string_size(view.sign.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 40) * view.sign.pixel_size
+		var bottom: float = view.sign.position.y - size.y * 0.5
+		if not view.sign.visible or lines != n or crest < 1.9:
+			why = "No sign with %d names." % n
+		elif bottom < crest + 0.01:
+			why = "The awning (%.3f) covers the bottom of %d names (%.3f)." % [crest, n, bottom]
+		elif size.x > 1.62 or view.sign.position.y + size.y * 0.5 > 2.28 + 0.31:
+			why = "%d names run off the plaque." % n
+		view.free()
+		if why != "":
+			break
+	GameState.crockery = held
+	return why
+
 func test_full_shelf_without_names() -> String:
 	var held: Dictionary = GameState.crockery
 	GameState.crockery = {"shelf": C.WARE.keys(), "day": 1, "done": {}, "counts": {HOST: 1}}

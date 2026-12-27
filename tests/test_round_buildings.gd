@@ -112,11 +112,25 @@ func _shed_check(shed: Node3D) -> String:
 	return ""
 
 
-func test_chimneys_rest_with_pause_and_reduced_effects() -> String:
+func test_chimneys_stand_under_the_smoke_and_rest_with_pause_and_reduced_effects() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var shed := MaybeShed.build_entrance()
 	tree.root.add_child(shed)
 	var smoke := shed.get_child(-1) as MaybeShed.Puffs
+	var stacks := shed.find_child("stacks", true, false) as MeshInstance3D
+	var why: String = ""
+	if stacks == null or smoke.starts.size() != 3:
+		why = "The shed has no chimneys or no smoke."
+	else:
+		# Every puff starts on the lip of its own stack, in the shed's own space.
+		var faces: PackedVector3Array = (shed.global_transform.affine_inverse() * stacks.global_transform) * stacks.mesh.get_faces()
+		for start: Vector3 in smoke.starts:
+			var lip: float = -INF
+			for v: Vector3 in faces:
+				if Vector2(v.x - start.x, v.z - start.z).length() < 0.45:
+					lip = maxf(lip, v.y)
+			if absf(lip - start.y) > 0.12:
+				why = "Smoke at %s is not on a chimney (lip %.2f)." % [start, lip]
 	var paused: bool = tree.paused
 	var reduced: bool = GameSettings.reduced_effects()
 	GameSettings.set_reduced_effects(false)
@@ -128,7 +142,90 @@ func test_chimneys_rest_with_pause_and_reduced_effects() -> String:
 	tree.paused = paused
 	GameSettings.set_reduced_effects(reduced)
 	shed.free()
+	if why != "":
+		return why
 	return "" if held else "Smoke kept moving."
+
+
+## Puts the clock at an hour of a day with (or without) a storm. False if there is no such day.
+func _set_clock(hour: float, storm: bool) -> bool:
+	for day: int in range(1, 200):
+		if Weather.storm_on(GameState.world_seed, day) == storm:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, hour)
+			return true
+	return false
+
+
+func _lamps_say(relay: SatelliteRelay, lit: bool, slotted: bool) -> String:
+	relay._poll_s = 0.0
+	relay._process(0.0)
+	if relay.beacon.visible != lit:
+		return "Beacon %s when lit is %s." % [relay.beacon.visible, lit]
+	if relay.mast_model:
+		if relay._lamps.size() != 3:
+			return "Relay lost a lamp."
+		for lamp: MeshInstance3D in relay._lamps:
+			var mat := lamp.get_active_material(0) as BaseMaterial3D
+			if mat.emission_enabled != lit or (mat.albedo_color == Color.BLACK) != lit:
+				return "Lamp %s does not match lit %s." % [lamp.name, lit]
+		var fiber := relay._lamps[2]
+		if fiber.name != &"emit_fiber" or fiber.visible != slotted:
+			return "The spool light does not follow the slot."
+	var want: float = relay.beacon_energy_upgraded if slotted else relay.beacon_energy_base
+	if not is_equal_approx(relay.beacon.light_energy, want):
+		return "Beacon energy %.1f for slotted %s." % [relay.beacon.light_energy, slotted]
+	return ""
+
+
+func test_relay_lamps_follow_day_and_night_slotted_or_not() -> String:
+	var clock: float = GameClock.elapsed_days
+	var seed_was: int = GameState.world_seed
+	GameState.new_farm()
+	GameState.world_seed = 1234
+	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var tower := farm.get_node("WorldView/WorldViewport/World/SatelliteRelay") as SatelliteRelay
+	var why: String = ""
+	for case: Array in [[12.0, false, false], [12.0, false, true], [23.0, false, false], [23.0, false, true], [12.0, true, false]]:
+		if not _set_clock(case[0], case[1]):
+			why = "No day to test."
+			break
+		var lit: bool = case[0] > 19.5 or case[1]
+		tower._apply_upgrade(case[2])
+		why = _lamps_say(tower, lit, case[2])
+		if why != "":
+			why += " (hour %s storm %s)" % [case[0], case[1]]
+			break
+	farm.free()
+	GameClock.elapsed_days = clock
+	GameState.world_seed = seed_was
+	GameState.new_farm()
+	return why
+
+
+func test_zone_beacons_stay_lit_by_day() -> String:
+	var clock: float = GameClock.elapsed_days
+	var why: String = ""
+	if not _set_clock(12.0, false):
+		return "No day to test."
+	for zone: String in ["ice_caves", "basalt_tunnels", "colony_mine", "flooded_aquifer", "olympus_caves", "polar_caps", "valles_marineris"]:
+		var scene := (load("res://scenes/%s.tscn" % zone) as PackedScene).instantiate()
+		(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+		var relays: Array[Node] = scene.find_children("*", "SatelliteRelay", true, false)
+		if relays.is_empty():
+			why = "%s has no relay." % zone
+		for node: Node in relays:
+			var relay := node as SatelliteRelay
+			if relay.mast_model == null and relay.beacon:
+				relay._poll_s = 0.0
+				relay._process(0.0)
+				if not relay.beacon.visible:
+					why = "%s beacon is dark by day." % zone
+		scene.free()
+		if why != "":
+			break
+	GameClock.elapsed_days = clock
+	return why
 
 
 func test_pottery_stands_at_every_site() -> String:
