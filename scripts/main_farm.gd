@@ -486,6 +486,10 @@ func _ready() -> void:
 	env.name = "EnvDressing"
 	$WorldView/WorldViewport/World.add_child(env)
 	OuterFill.install($WorldView/WorldViewport/World)
+	if _castles != null:
+		# Planting can move the sand, and none of these listens to crops.
+		for redraw: Callable in [scatter._refresh, near_fill._refresh, $WorldView/WorldViewport/World/OuterFill._queue_refresh]:
+			_castles.moved.connect(redraw)
 	_scenery.install($WorldView/WorldViewport/World)
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)

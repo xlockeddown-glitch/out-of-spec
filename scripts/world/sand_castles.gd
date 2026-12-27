@@ -96,13 +96,14 @@ static func dawn(farm: Node, day: int, rough: bool) -> void:
 		changed = true
 	if changed:
 		if rough:
-			farm.post_phone("The weather gave the sand castles an extra day of rest.")
+			farm.post_phone("The storm softened the sand castles by an extra day.")
 		farm.castles_changed.emit()
 
 
 # Sweep 1 m samples over the whole 6 m square on the reachable side. The first
-# shelf rises 0.14 m at most. The other shelves follow the river into its lake.
-const SITES := [Vector2(-44, -22), Vector2(-62, 78), Vector2(-59, 75), Vector2(-56, 70)]
+# shelf rises 0.14 m at most. The others lie well apart on the river and its lake,
+# so that even the widest building can only close one of them.
+const SITES := [Vector2(-44, -22), Vector2(-62, -32), Vector2(-70, 80), Vector2(-82, 46)]
 const HALF := 3.0
 static var _seed: int
 static var _sites: Array[Vector2] = []

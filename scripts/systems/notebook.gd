@@ -172,6 +172,9 @@ static func _castles(farm: Node, player: String) -> Array[Dictionary]:
 		elif i < 6:
 			hint = ["Share a castle with a friend.", "Land all three pats in the band.", "Miss the band three times."][i - 3]
 		rows.append(_row("castle_%d" % i, (tally[2] & (1 << i)) != 0, names[i], notes[i], hint))
+	# Digging or building can fill every shelf. Keep the stickers and say how to get the sand back.
+	if Terrain.river_cut and not GameState.Castles.site(farm).is_finite():
+		rows[0].text = "The sand has no room right now. Clear crops, stones or a building from the West River bank and it comes back."
 	return rows
 
 

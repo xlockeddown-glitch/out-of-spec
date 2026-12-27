@@ -8846,7 +8846,7 @@ func _age_structures() -> void:
 
 func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest and not sand_castles.get("plots", {}).is_empty():
-		Castles.dawn(self, day, Weather.storm_on(world_seed, day) or Glitches.of(self, day).rain != "")
+		Castles.dawn(self, day, Weather.storm_on(world_seed, day))
 	old_shapes = OldShapes.today(old_shapes, day)
 	prune_shapes()
 	old_shapes_changed.emit()

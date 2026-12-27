@@ -202,7 +202,7 @@ func _flags() -> void:
 	var result := "A proud heap!" if not "1" in parts else ("Perfect!" if parts == "111" else "A fine castle!")
 	var found := Rules.surprise(GameState.world_seed, day, slot)
 	if found >= 0:
-		result += " A " + String(Rules.FINDS[found]).to_lower() + " in the bucket!"
+		result += " Something small is hiding in the sand. Plant a flag to see it."
 	_page("Pick a little flag." if helping >= 0 else result + " Pick a flag.")
 	meter.show()
 	meter.queue_redraw()
@@ -266,8 +266,10 @@ func _draw() -> void:
 			var origin := Vector2(w * (i + 0.5) / 6 - 21, 20)
 			if flag == i:
 				meter.draw_rect(Rect2(origin - Vector2(14, 10), Vector2(73, 67)), ScopeTheme.INK, false, 3)
-			for pixel: Vector2 in Art.pixels(i):
-				meter.draw_rect(Rect2(origin + pixel * 9, Vector2.ONE * 9), Art.COLORS[i])
+			var cloth := PackedVector2Array()
+			for p: Vector2 in Art.outline(i):
+				cloth.append(origin + p * 45 + Vector2(0, 22.5))
+			meter.draw_colored_polygon(cloth, Art.COLORS[i])
 		return
 	meter.draw_rect(Rect2(0, 20, w, 48), ScopeTheme.GLASS_CARD)
 	meter.draw_rect(Rect2(w * (0.6 - width), 20, w * width * 2, 48), ScopeTheme.TEAL)
