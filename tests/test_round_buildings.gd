@@ -20,6 +20,8 @@ func test_receiver_meets_the_beam() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
 	tower._apply_upgrade(true)
 	var result: String = _tower_check(tower)
+	if result == "":
+		result = _tag_check(tower)
 	var solids: int = 0
 	for node: Node in farm.find_children("*", "", true, false):
 		if node is CollisionObject3D or node is CollisionShape3D or (node is CSGShape3D and node.use_collision):
@@ -60,6 +62,35 @@ func _tower_check(tower: SatelliteRelay) -> String:
 	print("  Relay uses %d triangles." % (faces.size() / 3))
 	if absf(bottom) > 0.002 or absf(top - SatelliteRelay.TOP_M) > 0.002 or faces.size() > 36000:
 		return "Relay height, foot or cost changed."
+	return ""
+
+
+## The red tag rests on the front of a leg: no part of the mast comes through the card,
+## and the string starts close to the leg.
+func _tag_check(tower: SatelliteRelay) -> String:
+	var tag := tower.get_node_or_null("RedTag") as RedTag
+	if not tag:
+		return "No red tag on the relay."
+	tag.visible = false
+	var into: Transform3D = tag.global_transform.affine_inverse() * tower.global_transform
+	var mast: PackedVector3Array = into * _triangles(tower)
+	var half: float = RedTag.CARD.x * 0.5
+	var back: float = -RedTag.CARD.z * 0.5
+	for i: int in range(0, mast.size(), 3):
+		for step: int in 9:
+			var y: float = -RedTag.STRING_M - RedTag.CARD.y * step / 8.0
+			var x: float = lerpf(-half, half, step / 8.0)
+			var across: Variant = Geometry3D.segment_intersects_triangle(Vector3(-half, y, back), Vector3(half, y, back), mast[i], mast[i + 1], mast[i + 2])
+			var down: Variant = Geometry3D.segment_intersects_triangle(Vector3(x, -RedTag.STRING_M, back), Vector3(x, -RedTag.STRING_M - RedTag.CARD.y, back), mast[i], mast[i + 1], mast[i + 2])
+			if across != null or down != null:
+				return "The mast comes through the red tag."
+	var gap: float = INF
+	for i: int in range(0, mast.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(Vector3.ZERO, Vector3(0, 0, -1), mast[i], mast[i + 1], mast[i + 2])
+		if hit != null:
+			gap = minf(gap, -(hit as Vector3).z * tag.scale.z)
+	if gap > 0.08:
+		return "The red tag hangs %.2f m off the leg." % gap
 	return ""
 
 

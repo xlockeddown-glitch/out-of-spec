@@ -655,7 +655,7 @@ func _ready() -> void:
 	# The red tags, on the instruments that stand on the farm [PLACEHOLDER spots].
 	RedTag.hang($WorldView/WorldViewport/World/SoilProbeModel, GameState.SOIL_PROBE_ID, Vector3(0.0, 1.3, -0.25), 1.6)
 	RedTag.hang($WorldView/WorldViewport/World/HangingFieldScalePost, GameState.HANGING_SCALE_ID, Vector3(0.18, 1.0, 0.2), 1.4)
-	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, Vector3(1.02, 2.35, 1.02), 4.0, 45.0)
+	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, SatelliteRelay.TAG_AT, 4.0, 45.0).rotation_degrees.x = SatelliteRelay.TAG_LEAN_DEG
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(NotebookUI.new())
 	_hud.get_parent().add_child(PickerUI.new())

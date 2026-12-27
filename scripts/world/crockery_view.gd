@@ -19,6 +19,9 @@ const PAINT: Array[Color] = [Color("#1b9398"), Color("#dc5260"), Color("#4d74c9"
 const SHELF := AABB(Vector3(-0.88, 0, -0.53), Vector3(1.76, 2.4, 0.36))
 const TABLE := AABB(Vector3(-0.6, 0, 0.06), Vector3(1.2, 0.5, 0.68))
 const CELL := Vector2(0.413, 0.46)
+# The dark board the names are written on.
+const PLAQUE_AT := Vector3(0, 2.28, -0.42)
+const PLAQUE_SIZE := Vector3(1.72, 0.62, 0.09)
 const POT_SIZE: float = 1.0
 # How far a walker's or a rover's middle has to be from the edges before they turn solid.
 const CLEAR_WALKER: float = 0.5
@@ -42,7 +45,7 @@ func _ready() -> void:
 		shape.position = part.get_center()
 		add_child(shape)
 	add_child(display)
-	sign.position = Vector3(0, 2.28, -0.36)
+	sign.position = PLAQUE_AT + Vector3(0, 0, 0.06)
 	sign.font_size = 40
 	sign.font = ThemeDB.fallback_font
 	sign.modulate = CREAM
@@ -133,7 +136,7 @@ static func build(shelf: Array, plaque: bool = false) -> ArrayMesh:
 				_pot(kit, item, seat + Vector3((column - 1.5) * CELL.x, 0, 0.085), PAINT[i])
 	_awning(kit)
 	if plaque:
-		kit.box(Vector3(1.72, 0.62, 0.09), INK, Vector3(0, 2.28, -0.42), Vector3.ZERO, 0.04, 0)
+		kit.box(PLAQUE_SIZE, INK, PLAQUE_AT, Vector3.ZERO, 0.04, 0)
 	return kit.mesh()
 
 

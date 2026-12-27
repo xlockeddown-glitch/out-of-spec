@@ -427,7 +427,7 @@ func test_awning_leaves_every_name_clear() -> String:
 			why = "No sign with %d names." % n
 		elif bottom < crest + 0.01:
 			why = "The awning (%.3f) covers the bottom of %d names (%.3f)." % [crest, n, bottom]
-		elif size.x > 1.62 or view.sign.position.y + size.y * 0.5 > 2.28 + 0.31:
+		elif size.x > CrockeryView.PLAQUE_SIZE.x - 0.1 or view.sign.position.y + size.y * 0.5 > CrockeryView.PLAQUE_AT.y + CrockeryView.PLAQUE_SIZE.y * 0.5:
 			why = "%d names run off the plaque." % n
 		view.free()
 		if why != "":

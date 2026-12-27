@@ -18,6 +18,9 @@ extends Node3D
 ## the Dish marker. Hover boxes read these.
 const TOWER_HALF_M: float = 1.5
 const TOP_M: float = 17.5
+## Where the red tag hangs: on the leg nearest the camera, leaning the way the leg does.
+const TAG_AT := Vector3(1.045, 2.35, 1.045)
+const TAG_LEAN_DEG: float = -4.6
 const DISH_AT := Vector3(2.0, 15.5, 2.0)
 const DISH_HALF_M: float = 1.5
 
