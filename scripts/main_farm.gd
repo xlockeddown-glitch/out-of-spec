@@ -3795,7 +3795,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"sell_lin") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		_sell_to_lin()
-	elif event.is_action_pressed(&"wheel_service") and _bram_bay.rover_inside:
+	elif event.is_action_pressed(&"wheel_service") and (_in_bay() or _bram_bay.rover_inside):
 		get_viewport().set_input_as_handled()
 		if not _reveal_row(&"wheels"):
 			_try_wheel_service()
