@@ -3,6 +3,14 @@ extends RefCounted
 
 const BOARD := "board"
 const SCOOTER := "scooter"
+const ELECTRIC := "electric"
+const ELECTRIC_CR := 240
+const RANGE_M := 2000.0
+const SPEEDS := {
+	BOARD: {"path": 8.5, "open": 5.0, "limit": 9.5},
+	SCOOTER: {"path": 10.0, "open": 6.0, "limit": 11.0},
+	ELECTRIC: {"path": 13.0, "open": 8.0, "limit": 14.0},
+}
 const PRICE_CR := 80
 const DAILY_XP := 30
 const HOUR := 60.0 / 1440.0
@@ -15,8 +23,8 @@ static func owns(rows: Dictionary, who: String, kind: String) -> bool:
 	return kind in rows.get(who, {}).get("owned", [])
 
 
-static func valid(rows: Dictionary, left: Dictionary, guests: Array, day: int) -> bool:
-	if rows.size() > GameState.MAX_KNOWN_GUESTS + 1 or left.size() > rows.size():
+static func valid(rows: Dictionary, left: Dictionary, guests: Array, day: int, used: Dictionary = {}) -> bool:
+	if rows.size() > GameState.MAX_KNOWN_GUESTS + 1 or left.size() > rows.size() or used.size() > rows.size():
 		return false
 	for who: Variant in rows:
 		var row: Variant = rows[who]
@@ -28,11 +36,17 @@ static func valid(rows: Dictionary, left: Dictionary, guests: Array, day: int) -
 			return false
 		if not row.get("day") is int or row.day < 0 or row.day > day:
 			return false
-		if row.owned.size() < 1 or row.owned.size() > 2:
+		if row.owned.size() < 1 or row.owned.size() > SPEEDS.size():
 			return false
 		for kind: Variant in row.owned:
-			if not kind is String or kind not in [BOARD, SCOOTER] or row.owned.count(kind) != 1:
+			if not kind is String or kind not in SPEEDS or row.owned.count(kind) != 1:
 				return false
+	for who: Variant in used:
+		var meters: Variant = used[who]
+		if not who is String or not owns(rows, who, ELECTRIC):
+			return false
+		if not meters is float or not is_finite(meters) or meters < 0.0 or meters > RANGE_M:
+			return false
 	for who: Variant in left:
 		var m: Variant = left[who]
 		if not rows.has(who) or not m is float or not is_finite(m) or m < 0.0 or m >= 50.0:
@@ -46,6 +60,16 @@ static func scooter_problem(rows: Dictionary, who: String, level: int, credits: 
 	if level < 3:
 		return "Needs Driving 3"
 	return "Short on credits." if credits < PRICE_CR else ""
+
+
+static func electric_problem(rows: Dictionary, who: String, level: int, credits: int) -> String:
+	if owns(rows, who, ELECTRIC):
+		return "You've got an electric scooter, Doc."
+	if not owns(rows, who, SCOOTER):
+		return "Try the kick scooter first, Doc."
+	if level < 5:
+		return "Needs Driving 5"
+	return "Short on credits." if credits < ELECTRIC_CR else ""
 
 
 ## Dial lows and highs in millimeters. Even the highest wobble stays below the big wheel.
@@ -76,8 +100,10 @@ static func smooth(at: Vector2, paving: Dictionary) -> bool:
 	return paving.get(Terrain.cell_at(at), -1) == StonePieces.PAD or OuterFill.on_drawn_path(at, 0.0)
 
 
-static func speed(kind: String, path: bool, uphill_deg: float) -> float:
-	var top: float = (8.5 if path else 5.0) if kind == BOARD else (10.0 if path else 6.0)
+static func speed(kind: String, path: bool, uphill_deg: float, empty: bool = false) -> float:
+	if kind == ELECTRIC and empty:
+		return 4.0
+	var top: float = SPEEDS[kind].path if path else SPEEDS[kind].open
 	return top * (1.0 - 0.5 * clampf((uphill_deg - 12.0) / 23.0, 0.0, 1.0))
 
 
@@ -100,8 +126,8 @@ func sample(at: Vector2, paving: Dictionary, now: int) -> bool:
 	return changed
 
 
-func coast(kind: String, push: float, slope: float, delta: float) -> float:
-	var top: float = speed(kind, path, slope)
+func coast(kind: String, push: float, slope: float, delta: float, empty: bool = false) -> float:
+	var top: float = speed(kind, path, slope, empty)
 	var goal: float = top * push
 	var rate: float = top / 1.2 if pace < goal else maxf(top, pace) / 0.7
 	pace = move_toward(pace, goal, rate * delta)

@@ -99,10 +99,10 @@ const ON_FOOT: Array[StringName] = [
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"mine_start", &"mine_finish", &"mine_cancel", &"cook_cancel", &"sell_fish", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
-	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"buy_showpiece", &"buy_pet", &"give_to_station", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"pole_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+const WHILE_RIDING: Array[StringName] = [&"pole_cancel", &"shape_cancel", &"forage_cancel", &"mine_cancel", &"cook_cancel", &"fish_cancel", &"npc_conversation", &"set_tag_out", &"buy_showpiece", &"buy_pet", &"give_to_station", &"marmalade_sell", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"npc_show", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
@@ -129,8 +129,10 @@ var out: Dictionary = {}
 # Cosmetic only. The sixth pose field already carries short place tags.
 const FINDER: String = "@finder"
 var finders: Dictionary[String, bool] = {}
-const ROLL_BURST_MPS := 11.0
-const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER}
+# The guest may still be waiting for the farm update that says the pack is flat.
+const FLAT_GRACE_MS := 4000
+var _flat_until: Dictionary[String, int] = {}
+const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC}
 var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
@@ -233,6 +235,8 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 		session.line_told.connect(_show_line)
 		session.session_closed.connect(_clear_lines)
 		session.lost.connect(_clear_lines)
+		session.lost.connect(_put_rides_away)
+		session.session_closed.connect(_put_rides_away)
 	if session.has_signal(&"sip_ready"):
 		session.sip_ready.connect(coffee_ready)
 		session.sip_told.connect(_sip_told)
@@ -245,6 +249,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	session.player_left.connect(_on_player_left)
 	session.joined.connect(forget.unbind(1))
 	farm.farm_loaded.connect(forget)
+	farm.ride_charge_changed.connect(_recharged)
 	# Slice 336: after the forget above, a farm whose tractor job is unfinished
 	# puts its host back on foot beside the parked rover.
 	farm.farm_loaded.connect(stand_host_for_tractor)
@@ -261,7 +266,14 @@ func _clear_lines() -> void:
 	gathering.clear()
 
 
+func _recharged() -> void:
+	for who: String in _flat_until.keys():
+		if farm.ride_charge(who) == 1.0:
+			_flat_until.erase(who)
+
+
 func step_off(who: String) -> void:
+	_flat_until.erase(who)
 	rolling.erase(who)
 	roads.erase(who)
 
@@ -272,6 +284,7 @@ func _set_ride(who: String, kind: String) -> void:
 		return
 	finders.erase(who)
 	if rolling.get(who) != kind:
+		_flat_until.erase(who)
 		roads[who] = FirstWheels.new()
 		rolling[who] = kind
 		last_ride[who] = kind
@@ -1206,11 +1219,15 @@ func _tractor_job_open() -> bool:
 	return farm.rover_transforms.has(GameState.ROVER) and not farm.rover_is_away(GameState.ROVER)
 
 
-func forget() -> void:
-	_clear_lines()
+func _put_rides_away() -> void:
 	for who: String in rolling.keys():
 		step_off(who)
 	last_ride.clear()
+
+
+func forget() -> void:
+	_clear_lines()
+	_put_rides_away()
 	finders.clear()
 	_clear_cups()
 	borrowed.clear()
@@ -1510,8 +1527,8 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 
 ## Host: counts a walker's step toward Stamina XP (GameState.add_walk_distance).
 ## `max_m` < 0 counts any step. A positive max drops a longer one: a flood or
-## another snap. The caller still keeps the pose.
-func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -1.0) -> void:
+## another snap. The caller still keeps the pose. `drained`: the ride's battery has paid already.
+func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -1.0, drained: bool = false) -> void:
 	var step: float = Vector2(to.x - from.x, to.z - from.z).length()
 	if step <= 0.0:
 		return
@@ -1520,6 +1537,8 @@ func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -
 	if max_m >= 0.0:
 		step = minf(step, max_m)
 	if rolling.has(player_id):
+		if rolling[player_id] == FirstWheels.ELECTRIC and not drained:
+			farm.drain_ride(player_id, step)
 		var road: FirstWheels = roads[player_id]
 		road.sample(Vector2(to.x, to.z), farm.stone_pieces, Time.get_ticks_msec())
 		if road.sampled:
@@ -1655,6 +1674,23 @@ static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
 	return out
 
 
+## Host: a guest's battery pays for the whole step the host took, whatever speed the pose reported.
+func _drain_guest(who: String, from: Vector3, to: Vector3, now: int) -> void:
+	if farm.ride_charge(who) == 0.0:
+		return
+	farm.drain_ride(who, Vector2(to.x - from.x, to.z - from.z).length())
+	if farm.ride_charge(who) == 0.0:
+		_flat_until[who] = now + FLAT_GRACE_MS
+
+
+func _ride_limit(who: String, kind: String, now: int) -> float:
+	if kind == "":
+		return BURST_MPS
+	if kind == FirstWheels.ELECTRIC and farm.ride_charge(who) == 0.0 and now >= _flat_until.get(who, 0):
+		return BURST_MPS
+	return FirstWheels.SPEEDS[kind].limit
+
+
 ## Host: a guest says where it walks.
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
 	var holding: bool = pose.size() == 6 and pose[5] == FINDER
@@ -1677,14 +1713,14 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	if kind != "" and (not on_farm(player_id) or not FirstWheels.owns(farm.rides, player_id, kind)
 			or hands_busy(player_id) or not is_pose(pose) or FirstWheels.wading(Vector2(pose[0], pose[2]))):
 		kind = ""
-	var limit: float = ROLL_BURST_MPS if kind != "" else BURST_MPS
+	var limit: float = _ride_limit(player_id, kind, now)
 	if pose.size() != 5 or not is_pose(pose) or absf(pose[4]) > limit:
 		_refuse(player_id, "a walker at %s" % [pose], now)
 		return
 	var to: Vector3 = spot(pose)
 	var reach: Array = _reach.get(player_id, [BURST_M, now])
 	# Only the time after a believed tag can earn the faster refill.
-	var refill: float = limit if rolling.has(player_id) else BURST_MPS
+	var refill: float = _ride_limit(player_id, rolling.get(player_id, ""), now)
 	var left: float = minf(BURST_M, reach[0] + (now - reach[1]) * refill / 1000.0)
 	var distance: float = spot(out[player_id]).distance_to(to)
 	if distance > left:
@@ -1693,16 +1729,27 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	if not _on_land(to) or absf(to.y - Terrain.height(Vector2(to.x, to.z), farm.dug)) > HEIGHT_M:
 		_refuse(player_id, "a walker off the ground at %s" % [to], now)
 		return
+	var from: Vector3 = spot(out[player_id])
+	# On an electric, _reach also holds what walking had left when they got on, and when that was.
+	var electric: bool = kind == FirstWheels.ELECTRIC
+	var drained: bool = electric or rolling.get(player_id) == FirstWheels.ELECTRIC or reach.size() > 2
 	_set_ride(player_id, kind)
+	if drained:
+		_drain_guest(player_id, from, to, now)
 	# A still pose is a snap (leave_deep_water sends speed 0). A step longer than
 	# walking at the reported speed since the last pose is a flood or a rescue.
 	var speed: float = absf(float(pose[4]))
 	var elapsed_s: float = maxf(0.0, (now - heard) / 1000.0)
 	if speed > STOPPED_MPS:
-		_count_walk(player_id, spot(out[player_id]), to, speed * elapsed_s + WALK_SLACK_M)
+		_count_walk(player_id, from, to, speed * elapsed_s + WALK_SLACK_M, drained)
 		if farm.has_method(&"tractor_note_move"):
-			farm.tractor_note_move(player_id, spot(out[player_id]), to)
-	_reach[player_id] = [left - distance, now]
+			farm.tractor_note_move(player_id, from, to)
+	left -= distance
+	var on_foot: Array = reach.slice(-2)
+	if drained and not electric:
+		# Reach earned at the electric's rate stays with the electric.
+		left = minf(left, on_foot[0] + (now - on_foot[1]) * BURST_MPS / 1000.0)
+	_reach[player_id] = [left, now] + (on_foot if electric else [])
 	out[player_id] = pose
 	if holding:
 		finders[player_id] = true
@@ -1778,6 +1825,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	for player_id: String in rolling.keys():
 		if player_id != own and not poses.has(player_id):
 			step_off(player_id)
+			last_ride.erase(player_id)
 	for player_id: String in finders.keys():
 		if player_id != own and not poses.has(player_id):
 			finders.erase(player_id)

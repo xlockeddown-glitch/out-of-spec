@@ -78,6 +78,7 @@ signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal fish_market_changed  # fish_market changed: a catch was sold
 signal rides_changed
+signal ride_charge_changed
 signal fishing_poles_changed
 signal fish_paid_changed  # fish_paid changed: the Deep water notebook tab can appear (slice 712)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
@@ -1489,6 +1490,7 @@ var planting_offset_steps: int = 0
 var player_skill_xp: Dictionary = {}
 var skill_picks: Dictionary = {}
 var rides: Dictionary = {}
+var ride_used: Dictionary = {}
 var _ride_m_left: Dictionary = {}
 var fishing_poles: Dictionary = {}  # loaners, parts in progress and finished poles
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
@@ -2207,7 +2209,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "skip_day", "skip_records", "bottle_post",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "skip_day", "skip_records", "bottle_post",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2928,7 +2930,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var fishing_problem: String = Fishing.saved_problem(data)
 	if fishing_problem != "":
 		return fishing_problem
-	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1):
+	if not FirstWheels.valid(data.get("rides", {}), data.get("_ride_m_left", {}), guests.values(), floori(umbra_now) + 1, data.get("ride_used", {})):
 		return "Invalid rides or riding distance."
 	var pole_problem: String = Fishing.poles_problem(data.get("fishing_poles", {}), data.get("guest_ids", {}).values())
 	if pole_problem != "":
@@ -3262,6 +3264,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
 	rides_changed.emit()
+	ride_charge_changed.emit()
 	fishing_poles_changed.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
@@ -5907,6 +5910,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if survey_rows.erase(player_id):
 				nails_changed.emit()
 			_ride_m_left.erase(player_id)
+			if ride_used.erase(player_id):
+				ride_charge_changed.emit()
 			if rides.erase(player_id):
 				rides_changed.emit()
 			if fishing_poles.erase(player_id):
@@ -8824,6 +8829,9 @@ func _on_day_started(day: int) -> void:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, day)
 	if olympus_markers.size() != markers_before:
 		olympus_changed.emit()
+	if not FarmCommands.guest and not ride_used.is_empty():
+		ride_used = {}
+		ride_charge_changed.emit()
 	if not FarmCommands.guest and not rover_battery.is_empty():
 		rover_battery = {}  # the pack charges overnight
 		battery_changed.emit()
@@ -12461,6 +12469,23 @@ func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionar
 	return {}
 
 
+func ride_charge(player_id: String) -> float:
+	return (FirstWheels.RANGE_M - ride_used.get(player_id, 0.0)) / FirstWheels.RANGE_M
+
+
+func ride_percent(player_id: String) -> int:
+	return ceili(ride_charge(player_id) * 10.0) * 10
+
+
+func drain_ride(player_id: String, meters: float) -> void:
+	if FarmCommands.guest or meters <= 0.0 or not is_finite(meters) or ride_charge(player_id) <= 0.0:
+		return
+	var before: int = ride_percent(player_id)
+	ride_used[player_id] = minf(FirstWheels.RANGE_M, ride_used.get(player_id, 0.0) + meters)
+	if before != ride_percent(player_id):
+		ride_charge_changed.emit()
+
+
 func _give_ride(who: String, kind: String) -> void:
 	var row: Dictionary = rides.get_or_add(who, {"owned": [], "day": 0, "xp": 0})
 	row.owned.append(kind)
@@ -12490,6 +12515,16 @@ func buy_scooter(player_id: String = "") -> String:
 		return why
 	add_credits(-FirstWheels.PRICE_CR)
 	_give_ride(who, FirstWheels.SCOOTER)
+	return ""
+
+
+func buy_electric_scooter(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why: String = FirstWheels.electric_problem(rides, who, skill_level("driving", who), credits)
+	if why != "":
+		return why
+	add_credits(-FirstWheels.ELECTRIC_CR)
+	_give_ride(who, FirstWheels.ELECTRIC)
 	return ""
 
 

@@ -739,6 +739,7 @@ func _ready() -> void:
 ## The hint line is centred, bigger and in Scope ink; the verb prompt floats over the target.
 func _setup_hint_and_prompt() -> void:
 	_toolbar = FarmToolbar.new()
+	_toolbar.battery_flat.connect(_show_inspect.bind("Battery's flat. It fills up overnight."))
 	_hover_hint.get_parent().add_child(_toolbar)
 	_hover_hint.offset_top -= FarmToolbar.HEIGHT
 	_hover_hint.offset_bottom -= FarmToolbar.HEIGHT
@@ -3244,8 +3245,11 @@ func _show_tools(target: Dictionary) -> void:
 	var picked: FarmTools.Tool = _tool_for(target)
 	var line: String = ""
 	match picked:
-		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC:
 			line = "Step off" if CoopWalkers.rolling.has(GameState.local_player_id) else "Ride " + FarmTools.NAMES[picked].to_lower()
+			if picked == FarmTools.Tool.ELECTRIC:
+				var percent: int = GameState.ride_percent(GameState.local_player_id)
+				line += ", %d %%" % percent + (" low" if percent <= 20 else "")
 		FarmTools.Tool.HANDS:
 			if not target.is_empty():
 				pass
@@ -3460,8 +3464,8 @@ func _use_tool(target: Dictionary) -> bool:
 		_say_now_and_then(why)
 		return true
 	match tool:
-		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER:
-			CoopWalkers.toggle_ride(GameState.local_player_id, FirstWheels.BOARD if tool == FarmTools.Tool.BOARD else FirstWheels.SCOOTER)
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC:
+			CoopWalkers.toggle_ride(GameState.local_player_id, FarmTools.RIDES[tool])
 		FarmTools.Tool.PROBE:
 			_read_probe()
 		FarmTools.Tool.SEEDS:
