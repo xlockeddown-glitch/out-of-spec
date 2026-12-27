@@ -359,6 +359,7 @@ func _ready() -> void:
 	_river_pump_site = RiverPumpSite.build()  # slice 389: refreshes itself on river_changed and load
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	if Terrain.river_cut:
+		$WorldView/WorldViewport/World.add_child(preload("res://scripts/world/sand_view.gd").new())
 		_bottles = BottleView.new()
 		$WorldView/WorldViewport/World.add_child(_bottles)
 		var chart := preload("res://scripts/ui/bottle_chart.gd").new()

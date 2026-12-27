@@ -661,6 +661,7 @@ func _refresh() -> void:
 	var built: Dictionary[Vector2i, bool] = UmbraCamp.cells().duplicate()
 	built.merge(CupboardCrack.cells())
 	built.merge(SnowBank.cells())
+	built.merge(GameState.Castles.clearing())
 	built.merge(Structures.Lots.cells())
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
