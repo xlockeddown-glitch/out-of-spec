@@ -1501,6 +1501,7 @@ var fish_market: Dictionary = {}
 ## (t = when, in msec), and when each player last had one.
 var _fish_bites: Dictionary = {}
 var _fish_last_bite: Dictionary = {}
+var _angling: Dictionary = {}  # water, streak and recent styles, never saved
 
 
 func take_spare_pole(player_id: String = "") -> String:
@@ -1514,7 +1515,7 @@ func take_spare_pole(player_id: String = "") -> String:
 	return ""
 
 
-## Host: a fish takes the line at `spot_id`. Returns { ok, difficulty, level } (the species
+## Host: a fish takes the line at `spot_id`. Returns the public cues (the species
 ## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
 ## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
@@ -1539,7 +1540,8 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 		_fish_bites[player] = bite
 		_fish_last_bite[player] = now
 		if spot_id in Fishing.OUTDOORS:
-			_walkers().fishing_pose(player, "cast", Fishing.float_at(self, player, spot_id))
+			var phase: String = "strike" if bite.special else "cast"
+			_walkers().fishing_pose(player, ("hot_" if bite.hot else "") + phase, Fishing.float_at(self, player, spot_id))
 	return Fishing.public_bite(bite)
 
 
@@ -1547,6 +1549,8 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 func fish_cancel(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	_fish_bites.erase(who)
+	if _angling.has(who):
+		_angling[who].streak = 0
 	_walkers().fishing_pose(who, "")
 	return ""
 
@@ -1559,16 +1563,25 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var bite: Dictionary = _fish_bites.get(player, {})
 	_fish_bites.erase(player)
 	var outside: bool = bite.get("spot", "") in Fishing.OUTDOORS
-	if not bite.is_empty() and not Fishing.at_spot(self, player, bite.spot):
+	if bite.is_empty():
+		return {"ok": false, "reason": "Nothing on the line."}
+	var elapsed: int = Time.get_ticks_msec() - int(bite.get("t", 0))
+	if quality_pm < 0 or quality_pm > 1000 or bite.get("style", "steady") not in FishingBar.STYLES \
+			or elapsed < Fishing.MIN_REEL_MSEC or elapsed > FishingBar.deadline(bite) or not Fishing.at_spot(self, player, bite.spot):
 		fish_cancel(player)
-		return { "ok": false, "reason": "It got away." }
-	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
-		if outside:
-			_walkers().fishing_pose(player, "reel")
-		return { "ok": false, "reason": "It got away." }
+		return {"ok": false, "reason": "It got away."}
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
+	var memory: Dictionary = _angling.get_or_add(player, {"spot": bite.spot})
+	if not got.get("ok", false):
+		memory.streak = 0
+	elif not got.has("junk"):
+		memory.streak = int(memory.get("streak", 0)) + 1
+	got.hot = memory.get("streak", 0) >= 3
 	if outside:
-		_walkers().fishing_pose(player, "catch" if got.get("ok", false) else "reel")
+		var phase: String = "reel"
+		if got.has("species"):
+			phase = "prize" if bite.get("special", false) else "catch"
+		_walkers().fishing_pose(player, ("hot_" if got.hot else "") + phase)
 	DownstreamCase.landed(self, player, got)
 	PuckerCase.landed(self)
 	return got
@@ -2135,7 +2148,7 @@ const NOT_SAVED: Array[String] = [
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_fish_bites", "_fish_last_bite", "_angling", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"tray_site", "_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -3085,6 +3098,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_fish_bites.clear()
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()
+	_angling.clear()
 	_in_transit.clear()
 	var cold_left: Array = _cold_left_with()
 	_prune_cold()
@@ -5652,9 +5666,11 @@ func _forget_a_guest(players: Array[String]) -> void:
 			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
-			fish_paid.erase(player_id)
+			if fish_paid.erase(player_id):
+				fish_paid_changed.emit()
 			_fish_bites.erase(player_id)
 			_fish_last_bite.erase(player_id)
+			_angling.erase(player_id)
 			skill_effect_floor.erase(player_id)
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)
@@ -10182,7 +10198,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place != place_of(player_id):
-		_fish_bites.erase(player_id)
+		if _angling.has(player_id) or _fish_bites.has(player_id):
+			fish_cancel(player_id)
 		_end_visit(player_id)
 		_air_stay.erase(player_id)
 		if _walkers().has_method(&"forget_room"):

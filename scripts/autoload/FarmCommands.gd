@@ -238,9 +238,10 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 
 
 ## What has its own way on from no answer: a place is said again until the host takes it, and the airlock
-## says where its player still is (SceneSwitcher). Any other press is not sent twice (CoopSession._ask).
+## says where its player still is (SceneSwitcher). A cast is a new cast each time: a late reply to an
+## old one may describe a bite the host has cancelled. Any other press is not sent twice (CoopSession._ask).
 static func asks_again(action: StringName) -> bool:
-	return action in SIDE_ACTIONS or action in [&"use_airlock", &"open_stray_case"]
+	return action in SIDE_ACTIONS or action in [&"use_airlock", &"open_stray_case", &"fish_bite"]
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
