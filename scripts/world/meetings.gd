@@ -154,7 +154,7 @@ static func _homes(world_seed: int, day: int, finds: Array[Dictionary], ground: 
 					at.y = -at.y
 				if side % 2 == 1:
 					at = Vector2(at.y, at.x)
-				var sandy: bool = avoid_sand and GameState.Castles.by_sand(at, CLEAR)
+				var sandy: bool = avoid_sand and (GameState.Castles.by_sand(at, CLEAR) or GameState.Shoes.nearby(at, CLEAR))
 				if sandy and home.is_finite():
 					continue
 				# Scatter margins apply to the home. Check actual footprints across the whole circle.

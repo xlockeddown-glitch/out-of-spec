@@ -30,6 +30,7 @@ signal suits_changed
 signal forage_changed
 signal castles_changed
 signal bottles_changed
+signal pitch_changed
 signal fetch_changed
 signal skipping_changed
 signal snow_play_changed
@@ -479,6 +480,9 @@ var phobos_finds_taken: Dictionary = {}
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
 ## Slice 324 adds optional keys per area (WalkAreaState): "breakers", "keypads", "pry", "logs", "logs_rewarded".
 var walk_areas: Dictionary = {}
+const Shoes: GDScript = preload("res://scripts/world/horseshoes.gd")
+var pitch_book: Dictionary = {}
+var pitch_runs: Dictionary = {}
 var fetch_books: Dictionary = {}
 var fetch_runs: Dictionary = {}
 ## Player id -> owned species and acquisition sources, active species, help toggle and daily activity stamps.
@@ -2250,7 +2254,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
-	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "fetch_books", "bottle_post", "sand_castles",
+	"fish_market", "fishing_poles", "rides", "_ride_m_left", "ride_used", "carts", "skip_day", "skip_records", "fetch_books", "pitch_book", "bottle_post", "sand_castles",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
@@ -2267,7 +2271,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
-	"gnat_jars", "kite_air", "fetch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2823,6 +2827,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	for item: Variant in collectibles:
 		if not item is String or not WalkAreaState.is_count(collectibles[item]):
 			return "Invalid walk collectible."
+	if not Shoes.valid(data.get("pitch_book", {}), data.get("pitch_runs", {}), data.get("guest_ids", {}).values(), floori(umbra_now) + 1):
+		return "Invalid horseshoes."
 	if not PetFetch.valid(data.get("fetch_books", {}), data.get("guest_ids", {})):
 		return "Invalid fetch book."
 	if not PetFetch.valid_runs(data.get("fetch_runs", {}), data.get("fetch_books", {})):
@@ -3477,6 +3483,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	gnat_jars = data.get("gnat_jars", {}).duplicate(true) if FarmCommands.guest else {}
+	pitch_runs = data.get("pitch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	fetch_runs = data.get("fetch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
@@ -4390,6 +4397,8 @@ func go_to_bed(player_id: String = "") -> String:
 		if why != "":
 			return why
 	var result := CoopBeds.go_to_bed(id)
+	if result == "":
+		Shoes.cancel(self, id)
 	if result == "" and carts.has(id):
 		_walkers().park_cart(id)
 	return result
@@ -6036,6 +6045,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if false_weights.get("rows", {}).erase(player_id):
 				false_weights_changed.emit()
 			dial_days.erase(player_id)
+			pitch_runs.erase(player_id)
+			if pitch_book.erase(player_id):
+				pitch_changed.emit()
 			Castles.forget(self, player_id)
 			if bottle_post.get("readers", {}).erase(player_id):
 				bottles_changed.emit()
@@ -8989,6 +9001,9 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	if not pitch_runs.is_empty():
+		pitch_runs.clear()
+		pitch_changed.emit()
 	SnowPlay.thaw(snow_play, day)
 	prune_snow()
 	if not FarmCommands.guest and not sand_castles.get("plots", {}).is_empty():
@@ -22778,6 +22793,22 @@ func grant_pet(species: String, source: String, player_id: String = "") -> bool:
 		_award_xp(Pets.source(source, species), id)
 	pets_changed.emit()
 	return true
+
+
+func swing_shoe(number: int, day: int, line: int, mode: int, player_id: String = "") -> String:
+	return Shoes.play(self, _player(player_id), number, day, line, mode, false)
+
+
+func pitch_shoe(number: int, day: int, aim: float, strength: float, line: int, mode: int, player_id: String = "") -> String:
+	return Shoes.play(self, _player(player_id), number, day, line, mode, true, aim, strength)
+
+
+func stop_pitch(number: int, day: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var run: Dictionary = pitch_runs.get(who, {})
+	if not FarmCommands.guest and run.get("number") == number and run.get("day") == day:
+		Shoes.cancel(self, who)
+	return ""
 
 
 func fetch_throw(kind: String, number: int, power: float, mode: int, player_id: String = "") -> String:
