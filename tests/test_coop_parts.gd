@@ -125,6 +125,8 @@ func _changes(host: Node) -> Dictionary:
 			host.hut_holder = "player_3"
 			host.well_crew = {},
 		"a rover's tank": func() -> void: host.rover_fuel["rover_1"] = 3.5,
+		"two knock-knock stones": func() -> void:
+			host.knock_stones = { "day": GameClock.get_day_index(), "done": { GameState.HOST_PLAYER_ID: [0, 3] } },
 	}
 
 
