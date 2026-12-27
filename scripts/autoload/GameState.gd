@@ -9038,6 +9038,11 @@ func _on_day_started(day: int) -> void:
 			_walkers().park_cart(who)
 			carts[who].used = 0.0
 		carts_changed.emit()
+	if not FarmCommands.guest and not built_rides.is_empty():
+		for owned: Dictionary in built_rides.values():
+			for pair: Array in owned.values():
+				pair[1] = 0.0
+		built_rides_changed.emit()
 	if not FarmCommands.guest and not ride_used.is_empty():
 		ride_used = {}
 		ride_charge_changed.emit()
@@ -12689,18 +12694,30 @@ func fuel_can_at(who: String, beside: String, rack_only: bool = false) -> Dictio
 	return {}
 
 
-func ride_charge(player_id: String) -> float:
+func ride_charge(player_id: String, kind: String = FirstWheels.ELECTRIC) -> float:
+	if kind in BuiltWheels.RIDES:
+		var pair: Array = built_rides.get(player_id, {}).get(kind, [])
+		if pair.is_empty():
+			return 0.0
+		var capacity: float = BuiltWheels.RIDES[kind].ranges[pair[0]]
+		return (capacity - pair[1]) / capacity
 	return (FirstWheels.RANGE_M - ride_used.get(player_id, 0.0)) / FirstWheels.RANGE_M
 
 
-func ride_percent(player_id: String) -> int:
-	return ceili(ride_charge(player_id) * 10.0) * 10
+func ride_percent(player_id: String, kind: String = FirstWheels.ELECTRIC) -> int:
+	return ceili(ride_charge(player_id, kind) * 10.0) * 10
 
 
-func drain_ride(player_id: String, meters: float) -> void:
-	if FarmCommands.guest or meters <= 0.0 or not is_finite(meters) or ride_charge(player_id) <= 0.0:
+func drain_ride(player_id: String, meters: float, kind: String = FirstWheels.ELECTRIC) -> void:
+	if FarmCommands.guest or meters <= 0.0 or not is_finite(meters) or not FirstWheels.powered(kind) or ride_charge(player_id, kind) <= 0.0:
 		return
-	var before: int = ride_percent(player_id)
+	var before: int = ride_percent(player_id, kind)
+	if kind in BuiltWheels.RIDES:
+		var pair: Array = built_rides[player_id][kind]
+		pair[1] = minf(BuiltWheels.RIDES[kind].ranges[pair[0]], pair[1] + meters)
+		if before != ride_percent(player_id, kind):
+			built_rides_changed.emit()
+		return
 	ride_used[player_id] = minf(FirstWheels.RANGE_M, ride_used.get(player_id, 0.0) + meters)
 	if before != ride_percent(player_id):
 		ride_charge_changed.emit()

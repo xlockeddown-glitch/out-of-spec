@@ -3350,10 +3350,10 @@ func _show_tools(target: Dictionary) -> void:
 	var picked: FarmTools.Tool = _tool_for(target)
 	var line: String = ""
 	match picked:
-		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC, FarmTools.Tool.TRAIL:
 			line = "Step off" if CoopWalkers.rolling.has(GameState.local_player_id) else "Ride " + FarmTools.NAMES[picked].to_lower()
-			if picked == FarmTools.Tool.ELECTRIC:
-				var percent: int = GameState.ride_percent(GameState.local_player_id)
+			if FirstWheels.powered(FarmTools.RIDES[picked]):
+				var percent: int = GameState.ride_percent(GameState.local_player_id, FarmTools.RIDES[picked])
 				line += ", %d %%" % percent + (" low" if percent <= 20 else "")
 		FarmTools.Tool.HANDS:
 			if not target.is_empty():
@@ -3578,7 +3578,7 @@ func _use_tool(target: Dictionary) -> bool:
 		_say_now_and_then(why)
 		return true
 	match tool:
-		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC:
+		FarmTools.Tool.BOARD, FarmTools.Tool.SCOOTER, FarmTools.Tool.ELECTRIC, FarmTools.Tool.TRAIL:
 			CoopWalkers.toggle_ride(GameState.local_player_id, FarmTools.RIDES[tool])
 		FarmTools.Tool.PROBE:
 			_read_probe()

@@ -212,6 +212,7 @@ func _build_cute() -> void:
 var _finder: MeshInstance3D
 var _ride_slot: ModelSlot
 const RIDE_MODELS := {
+	FirstWheels.TRAIL: "res://assets/voxels_cute/trail_board.glb",
 	FirstWheels.BOARD: "res://assets/voxels_cute/skateboard.glb",
 	FirstWheels.SCOOTER: "res://assets/voxels_cute/kick_scooter.glb",
 	FirstWheels.ELECTRIC: "res://assets/voxels_cute/electric_scooter.glb",
@@ -262,9 +263,9 @@ func show_gear(who: String) -> void:
 		if _stem != null:
 			_stem.rotation = Vector3(PI / 2.0, 0, 0)
 		var turn := Basis(Vector3.BACK, -0.38) * Basis(Vector3.RIGHT, -PI / 2.0)
-		var electric: bool = kind == FirstWheels.ELECTRIC
-		var strap: float = 0.65 if electric else 0.78
-		_ride_slot.transform = Transform3D(turn.scaled(Vector3.ONE * strap), Vector3(0, 0.77 if electric else 0.91, 0.88))
+		var powered: bool = FirstWheels.powered(kind)
+		var strap: float = 0.65 if powered else 0.78
+		_ride_slot.transform = Transform3D(turn.scaled(Vector3.ONE * strap), Vector3(0, 0.77 if powered else 0.91, 0.88))
 
 
 func show_finder(held: bool) -> void:

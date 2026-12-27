@@ -21,6 +21,10 @@ const ROUND := "That needle barely budged, Doc. Check how far each needle moves.
 const FIXED := "New bearing, new wheel. She's yours. Roads and paths are best."
 
 
+static func powered(kind: String) -> bool:
+	return kind == ELECTRIC or kind in BuiltWheels.RIDES
+
+
 static func owns(rows: Dictionary, who: String, kind: String) -> bool:
 	return kind in rows.get(who, {}).get("owned", [])
 
@@ -103,7 +107,7 @@ static func smooth(at: Vector2, paving: Dictionary) -> bool:
 
 
 static func speed(kind: String, path: bool, uphill_deg: float, empty: bool = false) -> float:
-	if kind == ELECTRIC and empty:
+	if powered(kind) and empty:
 		return 4.0
 	var top: float = SPEEDS[kind].path if path else SPEEDS[kind].open
 	return top * (1.0 - 0.5 * clampf((uphill_deg - 12.0) / 23.0, 0.0, 1.0))

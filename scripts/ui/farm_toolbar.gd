@@ -16,6 +16,7 @@ const PRESS: float = 0.14
 ## Inside its tile, from the tile's corner.
 const TAB := Rect2(32, 70, 36, 17)
 const PICTURES: Dictionary[Tool, Texture2D] = {
+	Tool.TRAIL: preload("res://assets/ui/toolbar/trail.png"),
 	Tool.HANDS: preload("res://assets/ui/toolbar/hands.png"),
 	Tool.PROBE: preload("res://assets/ui/toolbar/probe.png"),
 	Tool.CHECK: preload("res://assets/ui/toolbar/check.png"),
@@ -39,7 +40,9 @@ var _held: Dictionary[int, bool] = {}
 var _picked: Tool = Tool.HANDS
 var _crop: String
 var _count: int
-var _charge: int = -1
+var _charges: Dictionary[Tool, int] = {}
+var _charge: int:
+	get: return _charges.get(Tool.ELECTRIC, -1)
 var _line: String
 var _off: Dictionary[Tool, String] = {}
 var _new: Array[Tool] = []
@@ -74,7 +77,7 @@ func _reset() -> void:
 	_picked = Tool.HANDS
 	_crop = ""
 	_count = 0
-	_charge = -1
+	_charges.clear()
 	_line = ""
 	_off = {}
 	_area = Rect2()
@@ -134,10 +137,18 @@ func sync(driving: bool) -> void:
 func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	var crop: String = tools.crop
 	var count: int = FarmTools.seed_count(crop)
-	var charge: int = GameState.ride_percent(GameState.local_player_id) if Tool.ELECTRIC in tools.slots else -1
-	if charge == 0 and _charge > 0 and CoopWalkers.rolling.get(GameState.local_player_id) == FirstWheels.ELECTRIC:
-		battery_flat.emit()
-	if charge != _charge or tools.slots != _slots or tools.picked() != _picked or crop != _crop or count != _count or _line != line or _off != off:
+	var changed: bool = false
+	for tool: Tool in FarmTools.RIDES:
+		var kind: String = FarmTools.RIDES[tool]
+		if not FirstWheels.powered(kind):
+			continue
+		var charge: int = GameState.ride_percent(GameState.local_player_id, kind) if tool in tools.slots else -1
+		if charge == 0 and _charges.get(tool, -1) > 0 and CoopWalkers.rolling.get(GameState.local_player_id) == kind:
+			battery_flat.emit()
+		if _charges.get(tool) != charge:
+			_charges[tool] = charge
+			changed = true
+	if changed or tools.slots != _slots or tools.picked() != _picked or crop != _crop or count != _count or _line != line or _off != off:
 		if tools.slots.size() != _slots.size():
 			_area = Rect2()
 		# A bar just made shows the remembered tool at rest.
@@ -147,7 +158,6 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 		_picked = tools.picked()
 		_crop = crop
 		_count = count
-		_charge = charge
 		_line = line
 		_off = off
 		queue_redraw()
@@ -243,7 +253,7 @@ func _draw() -> void:
 		draw_style_box(_rim if tool == _picked else _face, face)
 		draw_style_box(_well, Rect2(25, 5, 50, 46))
 		var ink: Color = ScopeTheme.CARD_INK_MUTED if _off.has(tool) else ScopeTheme.CARD_INK
-		draw_string(ScopeTheme.display_font(), Vector2(10, 31), str(tool), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ink)
+		draw_string(ScopeTheme.display_font(), Vector2(10, 31), str(tool % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ink)
 		draw_set_transform(origin + Vector2(50, 28), _angle(tool))
 		draw_texture_rect(_picture(tool), Rect2(-22, -22, 44, 44), false)
 		draw_set_transform(origin)
@@ -278,7 +288,7 @@ func _stop_badge(tool: Tool) -> Rect2:
 
 
 func _low_battery(tool: Tool) -> bool:
-	return tool == Tool.ELECTRIC and _charge <= 20
+	return _charges.has(tool) and _charges[tool] <= 20
 
 
 func _badges(tool: Tool) -> void:
@@ -288,11 +298,12 @@ func _badges(tool: Tool) -> void:
 		draw_circle(at, stop.size.x * 0.5, ScopeTheme.ENAMEL_TOP, true, -1, true)
 		draw_circle(at, 9, ScopeTheme.CARD_INK_MUTED, true, -1, true)
 		draw_line(at - Vector2(5, 0), at + Vector2(5, 0), ScopeTheme.INK, 3)
-	if tool == Tool.ELECTRIC:
+	if _charges.has(tool):
+		var charge: int = _charges[tool]
 		draw_rect(Rect2(9, 37, 18, 12), ScopeTheme.GLASS_DEEP)
 		draw_rect(Rect2(27, 40, 2, 6), ScopeTheme.GLASS_DEEP)
-		if _charge > 0:
-			draw_rect(Rect2(11, 39, ceilf(14 * _charge / 100.0), 8), ScopeTheme.AMBER if _charge <= 20 else ScopeTheme.TEAL)
+		if charge > 0:
+			draw_rect(Rect2(11, 39, ceilf(14 * charge / 100.0), 8), ScopeTheme.AMBER if charge <= 20 else ScopeTheme.TEAL)
 		if _low_battery(tool):
 			draw_string(ScopeTheme.display_font(), Vector2(77, 28), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ScopeTheme.CARD_ALERT)
 
@@ -323,6 +334,11 @@ func switch(event: InputEvent, area: Rect2, in_bay: bool) -> bool:
 	var key := event as InputEventKey
 	if key != null and not in_bay and not key.is_command_or_control_pressed() and not key.alt_pressed:
 		var code: int = key.physical_keycode if key.physical_keycode != 0 else key.keycode
+		if code == KEY_0:
+			for action: StringName in KeyBindings.game_actions():
+				if KeyBindings.code_of(KeyBindings.current(KeyBindings.Kind.KEY, action)) == KEY_0:
+					return false
+			return tools.pick(Tool.TRAIL)
 		if code >= KEY_1 and code <= KEY_9 and not KeyBindings.is_changed(KeyBindings.Kind.KEY, ActionsMenuUI.BUY_ACTIONS[code - KEY_1]):
 			return tools.pick(code - KEY_0)
 	var click := event as InputEventMouseButton

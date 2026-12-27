@@ -132,7 +132,7 @@ var finders: Dictionary[String, bool] = {}
 # The guest may still be waiting for the farm update that says the pack is flat.
 const FLAT_GRACE_MS := 4000
 var _flat_until: Dictionary[String, int] = {}
-const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC}
+const RIDE_TAGS := {"@board": FirstWheels.BOARD, "@scooter": FirstWheels.SCOOTER, "@electric": FirstWheels.ELECTRIC, "@trail": FirstWheels.TRAIL}
 var rolling: Dictionary[String, String] = {}
 var last_ride: Dictionary[String, String] = {}
 var roads: Dictionary[String, FirstWheels] = {}
@@ -252,6 +252,7 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	session.joined.connect(forget.unbind(1))
 	farm.farm_loaded.connect(forget)
 	farm.ride_charge_changed.connect(_recharged)
+	farm.built_rides_changed.connect(_recharged)
 	# Slice 336: after the forget above, a farm whose tractor job is unfinished
 	# puts its host back on foot beside the parked rover.
 	farm.farm_loaded.connect(stand_host_for_tractor)
@@ -272,7 +273,7 @@ func _clear_lines() -> void:
 
 func _recharged() -> void:
 	for who: String in _flat_until.keys():
-		if farm.ride_charge(who) == 1.0:
+		if farm.ride_charge(who, rolling.get(who, "")) == 1.0:
 			_flat_until.erase(who)
 
 
@@ -1745,8 +1746,8 @@ func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -
 	if max_m >= 0.0:
 		step = minf(step, max_m)
 	if rolling.has(player_id):
-		if rolling[player_id] == FirstWheels.ELECTRIC and not drained:
-			farm.drain_ride(player_id, step)
+		if FirstWheels.powered(rolling[player_id]) and not drained:
+			farm.drain_ride(player_id, step, rolling[player_id])
 		var road: FirstWheels = roads[player_id]
 		road.sample(Vector2(to.x, to.z), farm.stone_pieces, Time.get_ticks_msec())
 		if road.sampled:
@@ -1883,18 +1884,18 @@ static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
 
 
 ## Host: a guest's battery pays for the whole step the host took, whatever speed the pose reported.
-func _drain_guest(who: String, from: Vector3, to: Vector3, now: int) -> void:
-	if farm.ride_charge(who) == 0.0:
+func _drain_guest(who: String, kind: String, from: Vector3, to: Vector3, now: int) -> void:
+	if farm.ride_charge(who, kind) == 0.0:
 		return
-	farm.drain_ride(who, Vector2(to.x - from.x, to.z - from.z).length())
-	if farm.ride_charge(who) == 0.0:
+	farm.drain_ride(who, Vector2(to.x - from.x, to.z - from.z).length(), kind)
+	if rolling.get(who) == kind and farm.ride_charge(who, kind) == 0.0:
 		_flat_until[who] = now + FLAT_GRACE_MS
 
 
 func _ride_limit(who: String, kind: String, now: int) -> float:
 	if kind == "":
 		return BURST_MPS
-	if kind == FirstWheels.ELECTRIC and farm.ride_charge(who) == 0.0 and now >= _flat_until.get(who, 0):
+	if FirstWheels.powered(kind) and farm.ride_charge(who, kind) == 0.0 and (rolling.get(who) != kind or now >= _flat_until.get(who, 0)):
 		return BURST_MPS
 	return FirstWheels.SPEEDS[kind].limit
 
@@ -1934,7 +1935,16 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	var reach: Array = _reach.get(player_id, [BURST_M, now])
 	# Only the time after a believed tag can earn the faster refill.
 	var refill: float = _ride_limit(player_id, rolling.get(player_id, ""), now)
+	var previous: String = reach[2] if reach.size() > 2 else rolling.get(player_id, "")
+	var powered: bool = FirstWheels.powered(kind)
+	var swapping: bool = powered and FirstWheels.powered(previous) and previous != kind
+	var on_foot: Array = reach.slice(-2)
+	if swapping:
+		# A delayed pose gets the time since the last packet, at most at the new rate.
+		refill = minf(refill, limit)
 	var left: float = minf(BURST_M, reach[0] + (now - reach[1]) * refill / 1000.0)
+	if swapping:
+		left = minf(left, on_foot[0] + (now - on_foot[1]) * limit / 1000.0)
 	var distance: float = spot(out[player_id]).distance_to(to)
 	if distance > left:
 		_refuse(player_id, "a walker %.1f m away, %.1f m allowed" % [distance, left], now)
@@ -1943,12 +1953,11 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 		_refuse(player_id, "a walker off the ground at %s" % [to], now)
 		return
 	var from: Vector3 = spot(out[player_id])
-	# On an electric, _reach also holds what walking had left when they got on, and when that was.
-	var electric: bool = kind == FirstWheels.ELECTRIC
-	var drained: bool = electric or rolling.get(player_id) == FirstWheels.ELECTRIC or reach.size() > 2
+	# Remember the paying ride even if a command stepped the rider off between poses.
+	var drained: bool = powered or FirstWheels.powered(previous)
 	_set_ride(player_id, kind)
 	if drained:
-		_drain_guest(player_id, from, to, now)
+		_drain_guest(player_id, kind if powered else previous, from, to, now)
 	# A still pose is a snap (leave_deep_water sends speed 0). A step longer than
 	# walking at the reported speed since the last pose is a flood or a rescue.
 	var speed: float = absf(float(pose[4]))
@@ -1958,11 +1967,10 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 		if farm.has_method(&"tractor_note_move"):
 			farm.tractor_note_move(player_id, from, to)
 	left -= distance
-	var on_foot: Array = reach.slice(-2)
-	if drained and not electric:
-		# Reach earned at the electric's rate stays with the electric.
+	if drained and not powered:
+		# Faster refill stays with the ride.
 		left = minf(left, on_foot[0] + (now - on_foot[1]) * BURST_MPS / 1000.0)
-	_reach[player_id] = [left, now] + (on_foot if electric else [])
+	_reach[player_id] = [left, now] + ([kind] + on_foot if powered else [])
 	out[player_id] = pose
 	if holding:
 		finders[player_id] = true
