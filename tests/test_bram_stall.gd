@@ -318,6 +318,73 @@ func test_driving_comes_back_when_the_stall_closes_under_the_torque_game() -> St
 	return result
 
 
+## A rover this far to the side of the bay's middle, and whether the bay's box also holds it.
+func _wheels_with_rover_at(side: Vector3, in_box: bool) -> String:
+	var held_out: Dictionary = CoopWalkers.out.duplicate(true)
+	var result: String = await preload("res://tests/test_photo_mode.gd").new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		var who: String = GameState.local_player_id
+		var at: Vector3 = RoverAutopilot.stop_position("bram_bay") + side
+		GameState.player_places[who] = [ZonePresence.FARM, 0]
+		CoopWalkers.out.clear()
+		GameState.tier1_unlocked = true
+		GameState.lab_gates_kept = GameState.all_lab_gate_ids()
+		GameState.wheel_meters = GameState.wheel_service_due_m() + 10.0
+		GameState.park_rover(GameState.rover_for(who), Transform3D(Basis.IDENTITY, at))
+		farm._rover.global_position = at
+		farm._bram_bay.rover_inside = in_box
+		MinigameSettings.mark_practiced(MinigameScore.TORQUE_TO_SPEC)
+		GameState.update_quests([who] as Array[String], true)
+		RoverController.input_blocked = false
+		var done: Array = []
+		var service: Callable = func() -> void: done.append(await farm._service_at_stall())
+		service.call()
+		for frame: int in 30:
+			if farm._torque_game != null and farm._torque_game.is_playing():
+				break
+			await farm.get_tree().process_frame
+		var played: bool = farm._torque_game != null and farm._torque_game.is_playing()
+		if played:
+			farm._torque_game.finished.emit(80)
+			for frame: int in 5:
+				await farm.get_tree().process_frame
+		return "%s|%s|%s" % [played, done, GameState.wheels_due()])
+	CoopWalkers.out = held_out
+	return result
+
+
+func test_a_rover_to_the_side_plays_the_torque_game_and_keeps_its_score() -> String:
+	var said: String = await _wheels_with_rover_at(Vector3(3.3, 0.0, 0.0), false)
+	if not said.begins_with("true|[\"\"]|false"):
+		return "A rover inside the bay's circle but outside its box must play the game and be serviced, got %s." % said
+	return ""
+
+
+func test_a_rover_in_the_corner_is_told_to_park() -> String:
+	var held_out: Dictionary = CoopWalkers.out.duplicate(true)
+	var result: String = await preload("res://tests/test_photo_mode.gd").new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+		var who: String = GameState.local_player_id
+		var at: Vector3 = RoverAutopilot.stop_position("bram_bay") + Vector3(3.9, 0.0, 3.9)
+		GameState.player_places[who] = [ZonePresence.FARM, 0]
+		CoopWalkers.out.clear()
+		GameState.tier1_unlocked = true
+		GameState.wheel_meters = GameState.wheel_service_due_m() + 10.0
+		GameState.park_rover(GameState.rover_for(who), Transform3D(Basis.IDENTITY, at))
+		farm._rover.global_position = at
+		farm._bram_bay.rover_inside = true
+		farm._hud._log_lines.clear()
+		farm._try_wheel_service()
+		for frame: int in 3:
+			await farm.get_tree().process_frame
+		if farm._torque_game != null and farm._torque_game.is_playing():
+			return "The game must not start from the corner."
+		for line: Variant in farm._hud._log_lines:
+			if GameState.BRAM_PARK in str(line):
+				return ""
+		return "The corner must say '%s', got %s." % [GameState.BRAM_PARK, farm._hud._log_lines])
+	CoopWalkers.out = held_out
+	return result
+
+
 func test_stall_fits_and_refresh_keeps_place() -> String:
 	return await _at_stall(func(ui: BramStallUI) -> String:
 		ui.tools.pressed.emit()

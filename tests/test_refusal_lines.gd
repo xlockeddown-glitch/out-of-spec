@@ -181,7 +181,7 @@ func test_buy_standard_on_foot_quotes_the_price_bram_shows() -> String:
 	elif not quoted.begins_with("%s CR + %d crystal ore" % [SP811.integer(credits), ore]):
 		problem = "The refusal must quote the data file's %d CR + %d ore, got '%s'." % [credits, ore, said]
 	elif not said.contains("Bram's bay"):
-		problem = "The standard's refusal must say the rover is needed, got '%s'." % said
+		problem = "The standard's refusal must say where to walk, got '%s'." % said
 	return _end(made, problem)
 
 

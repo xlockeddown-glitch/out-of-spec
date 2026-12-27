@@ -216,3 +216,13 @@ static func outlasts_focus() -> bool:
 
 static func axis_value(device: int, axis: JoyAxis) -> float:
 	return Input.get_joy_axis(device, axis) if device in connected() else 0.0
+
+
+## How far a list is being scrolled, -1 to 1: Page Up and Page Down, or the right stick of any pad.
+static func scroll_axis() -> float:
+	var push: float = (1.0 if is_key_down(KEY_PAGEDOWN) else 0.0) - (1.0 if is_key_down(KEY_PAGEUP) else 0.0)
+	for device: int in connected():
+		var lean: float = axis_value(device, JOY_AXIS_RIGHT_Y)
+		if absf(lean) >= 0.2 and absf(lean) > absf(push):
+			push = lean
+	return clampf(push, -1.0, 1.0)

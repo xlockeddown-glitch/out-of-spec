@@ -472,7 +472,8 @@ func jobs() -> void:
 	if GameState.ice_cores_held + GameState.deep_ice_cores_held > 0 and money() > KEEP_CR * 2:
 		await act(&"send_ice_core")
 	for i: int in range(GameState.job_board.size() - 1, -1, -1):
-		await act(&"accept_job", [i, str(GameState.job_board[i].id)])
+		if i < GameState.job_board.size():
+			await act(&"accept_job", [i, str(GameState.job_board[i].id)])
 	if not GameState.active_jobs.is_empty() and await to_dome():
 		for id: Variant in GameState.active_jobs.map(func(job: Dictionary) -> Variant: return job["job_id"]):
 			await act(&"complete_job", [id])

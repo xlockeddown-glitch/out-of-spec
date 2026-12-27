@@ -3795,7 +3795,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"sell_lin") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		_sell_to_lin()
-	elif event.is_action_pressed(&"wheel_service") and _in_bay():
+	elif event.is_action_pressed(&"wheel_service") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		if not _reveal_row(&"wheels"):
 			_try_wheel_service()
@@ -4235,16 +4235,18 @@ func _play_setup(game: SetTheZero) -> Array:
 	return [score, _round_helper]
 
 
-func _play_torque(game: TorqueToSpec, motion_seed: int, subject: String) -> int:
+## `in_place` says whether the game may go on: the wheel service asks for the rover in the bay as the
+## host counts it, the robots' joint setup for the rover in the bay's box.
+func _play_torque(game: TorqueToSpec, motion_seed: int, subject: String, in_place: Callable) -> int:
 	var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
 	return await _play_farm_minigame(
 		game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
 		func(seed_value: int) -> void: game.play(share, MinigameSettings.mode(), seed_value, subject),
-		func() -> bool: return _bram_bay.rover_inside)
+		in_place)
 
 
 func _play_joint_setup(game: TorqueToSpec) -> Array:
-	var score: int = await _play_torque(game, Time.get_ticks_usec(), "The robot's joint bolts")
+	var score: int = await _play_torque(game, Time.get_ticks_usec(), "The robot's joint bolts", func() -> bool: return _bram_bay.rover_inside)
 	if not is_inside_tree() or not _bram_bay.rover_inside:
 		return []
 	return [score, _round_helper]
@@ -4263,6 +4265,8 @@ func _try_wheel_service() -> void:
 	if _refuse_on_foot():
 		return
 	if not _in_bay():
+		if _bram_bay.rover_inside:
+			_hud.push_log(GameState.BRAM_PARK, true)
 		return
 	if _torque_game != null and _torque_game.is_playing():
 		return
@@ -4297,7 +4301,7 @@ func _service_at_stall() -> String:
 		var at_stall: bool = _stall != null and _stall.visible
 		if at_stall:
 			_stall.sheet.hide()
-		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts")
+		var score: int = await _play_torque(_torque_game, motion_seed, "The rover's wheel nuts", _in_bay)
 		if not is_inside_tree():
 			return ""
 		if at_stall:

@@ -170,7 +170,7 @@ func _process(delta: float) -> void:
 	if _elapsed >= 0.25 and not Pads.is_mouse_down(MOUSE_BUTTON_LEFT):
 		refresh()
 	if not PlaytestNotes.is_open():
-		scroll.scroll_vertical += roundi(Input.get_axis(&"phone_scroll_up", &"phone_scroll_down") * 700.0 * delta)
+		scroll.scroll_vertical += roundi(Pads.scroll_axis() * 700.0 * delta)
 
 
 func refresh() -> void:

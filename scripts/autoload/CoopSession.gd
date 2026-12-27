@@ -193,6 +193,10 @@ var _last_number: int = 0
 var _pressed: int = 0
 var _pressed_what: Array = []
 var _pressed_at: int = 0
+## Guest: every press that is not repeatable and has no answer yet, by number (the newest few). A press that
+## timed out stays here, so its real answer can still be told, even after something else was pressed.
+var _unanswered: Dictionary[int, Array] = {}
+const UNANSWERED_KEPT: int = 8
 
 
 class Ask extends RefCounted:
@@ -891,9 +895,11 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		ping_told.emit(message[1], message[2])
 		return true
 	if _is_shape(message, [ANSWER, TYPE_INT, TYPE_MAX]):
+		var what: Array = _unanswered.get(message[1], [])
+		if what.size() == 2 and not _asks.has(message[1]):
+			late_answer.emit(what[0], what[1], message[2])
+		_unanswered.erase(message[1])
 		if message[1] == _pressed:
-			if not _asks.has(message[1]) and _pressed_what.size() == 2:
-				late_answer.emit(_pressed_what[0], _pressed_what[1], message[2])
 			_pressed = 0
 		_answer(message[1], message[2])
 	elif _is_shape(message, [STATE, TYPE_DICTIONARY]):
@@ -933,6 +939,9 @@ func _ask(action: StringName, arguments: Array) -> Variant:
 		_pressed = _last_number
 		_pressed_what = [action, plain]
 		_pressed_at = ask.sent_at
+		_unanswered[_last_number] = [action, plain]
+		while _unanswered.size() > UNANSWERED_KEPT:
+			_unanswered.erase(_unanswered.keys()[0])
 	return await ask.answered
 
 
@@ -1008,6 +1017,7 @@ func _close() -> void:
 	_port = 0
 	_accepted = false
 	_pressed = 0
+	_unanswered.clear()
 	_links.clear()
 	_host_link.clear()
 	_events.clear()
