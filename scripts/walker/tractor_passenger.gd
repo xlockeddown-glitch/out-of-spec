@@ -24,6 +24,7 @@ func _init() -> void:
 	# Only jump seats have a tread. Turn the soles flat under the knees.
 	for side: int in 2:
 		var leg: MeshInstance3D = _legs[side]
+		leg.scale = Vector3.ONE
 		leg.position.y = 0.16
 		for boot: Node3D in [leg.get_child(0), leg.get_child(1)]:
 			boot.rotation.x = -PI / 2.0
@@ -33,10 +34,13 @@ func _init() -> void:
 	_hem.position.y = COLLAR_M * (1.0 - _hem.scale.y)
 	_sit()
 	seat.name = &"JumpSeat"
-	add_child(seat)
+	_figure.add_child(seat)
+	# The grip and tread fit the rider. The bracket still fits the tractor.
+	_bracket.scale = Vector3.ONE / FIGURE_SCALE
 	_part(&"Cushion", Vector3(0, -0.08, 0.11), Vector3(0.86, 0.16, 0.66), TEAL)
 	_part(&"Pan", Vector3(0, -0.16, 0.11), Vector3(0.9, 0.08, 0.69), ORANGE)
-	_part(&"Back", Vector3(0, 0.16, 0.47), Vector3(0.86, 0.56, 0.14), ORANGE)
+	# A thin shell behind the pad clears the drum on the rear deck.
+	_part(&"Back", Vector3(0, 0.16, 0.45), Vector3(0.86, 0.56, 0.06), ORANGE)
 	_part(&"Pad", Vector3(0, 0.22, 0.41), Vector3(0.76, 0.36, 0.06), TEAL)
 	_part(&"Step", Vector3(0, -0.12, -0.44), Vector3(1.06, 0.1, 0.53), GOLD)
 	_part(&"Tread", Vector3(0, -0.07, -0.45), Vector3(0.72, 0.04, 0.49), STEEL)

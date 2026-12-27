@@ -29,11 +29,11 @@ const CUTE_PALM := Vector3(0.0, -1.2, 0.0)
 ## tallest hat and a signal (PingMarkers.HEAD_M). It never bobs [PLACEHOLDER].
 const NAME_TAG_M: float = 2.3
 ## The same for somebody in the dome, seen from a few metres off.
-const NAME_TAG_CLOSE_M: float = 1.92
+const NAME_TAG_CLOSE_M: float = 2.1
 ## The size of the pack on a seat, so it fits between the deck, the backrest and the fuel can.
-const SEATED_PACK := Vector3(0.49, 0.58, 0.54)
+const SEATED_PACK := Vector3(0.49 / FIGURE_SCALE, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
-const SEATED_HEM: float = 0.75
+const SEATED_HEM: float = 0.72
 const COLLAR_M: float = 0.9
 ## The big round boots would sink into a seat by this much.
 const SEATED_BOOT_LIFT_M: float = 0.07
@@ -456,6 +456,8 @@ func set_seated(on: bool) -> void:
 	for leg: MeshInstance3D in _legs:
 		# A positive X rotation takes the downward leg toward -Z.
 		leg.rotation.x = SEATED_LEG_RAD if on else 0.0
+		# Keep the thickness of the greaves over a chair cushion.
+		leg.scale.z = 1.0 / FIGURE_SCALE if on else 1.0
 		leg.position.y = seated_center.y if on else _leg_y
 		leg.position.z = seated_center.z if on else 0.0
 	if _pack != null:
@@ -698,7 +700,7 @@ func set_name_tag(text: String, close: bool = false, rider_id: String = "") -> v
 ## Above the head, standing or seated. It hangs on the model itself, so it never bobs.
 func _place_name_tag() -> void:
 	if _name_tag != null:
-		_name_tag.position.y = (NAME_TAG_CLOSE_M if _seen_close else NAME_TAG_M) - (_hip_voxels * VOXEL_M if _seated else 0.0) + _name_tag.lift_m
+		_name_tag.position.y = (NAME_TAG_CLOSE_M if _seen_close else NAME_TAG_M) - (_hip_voxels * VOXEL_M * FIGURE_SCALE if _seated else 0.0) + _name_tag.lift_m
 
 
 func name_tag_text() -> String:

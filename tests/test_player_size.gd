@@ -180,3 +180,25 @@ func test_jump_seats() -> String:
 						problem = "Head through %s in %s seat %d." % [mesh.name, path, slot]
 	stage.free()
 	return problem
+
+
+func test_tags_clear_moving_hats() -> String:
+	var problem: String = ""
+	for close: bool in [false, true]:
+		var player := WalkerModel.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(player)
+		player.set_name_tag("Pat", close)
+		var tag: NameTag = player._name_tag
+		for hat: Dictionary in Loadout.parts_of(Loadout.HEAD):
+			player.set_loadout({Loadout.HEAD: hat.id})
+			for seated: bool in [false, true]:
+				player.set_seated(seated)
+				player.speed_mps = Walker.SPEED_MPS
+				for frame: int in 30:
+					player._process(1.0 / 60.0)
+					var top: float = _bounds(player._head).end.y
+					if top >= tag.global_position.y - tag.pixel_size * tag.font_size * 0.5:
+						problem = "%s at %.3f m reaches the tag at %.3f m." % [hat.id, top, tag.global_position.y]
+			player.set_seated(false)
+		player.free()
+	return problem
