@@ -4,6 +4,8 @@ extends Node3D
 ## pack with a gauge (OperatorArt). Faces -Z with the origin at the feet when standing and
 ## at the hips when seated. WalkerMotion moves its joints.
 
+## Match the median adult at the crown. Keep the feet or seated hips at the origin.
+const FIGURE_SCALE: float = 1.12
 const VOXEL_M: float = 0.2
 ## The host's suit, and the solo one: blue, the opposite of the orange ground of Mars.
 const SUIT := Color("#4a86dc")
@@ -62,6 +64,8 @@ var _seated: bool = false
 var _hip_voxels: float = CUTE_HIP_VOXELS
 var _leg_y: float
 var _shadow: Node3D
+var _figure := Node3D.new()
+var _soles: Array[AABB] = []
 var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
@@ -117,7 +121,9 @@ var _readings: int = 0
 
 
 func _init(player_id: String = "") -> void:
-	add_child(_upper)
+	_figure.scale = Vector3.ONE * FIGURE_SCALE
+	add_child(_figure)
+	_figure.add_child(_upper)
 	_build_cute()
 	GameState.skill_picks_changed.connect(_stitch_pins)
 	_pin_owner = player_id
@@ -140,10 +146,12 @@ func _build_cute() -> void:
 	for side: int in 2:
 		var end: String = OperatorArt.SIDES[side]
 		var leg: MeshInstance3D = _dyed(OperatorArt.made("leg%s_suit" % end))
-		add_child(leg)
+		_figure.add_child(leg)
 		_leg_y = leg.position.y
 		for piece: String in ["boot%s", "boot%s_detail", "leg%s_detail"]:
 			leg.add_child(OperatorArt.made(piece % end, leg.position))
+		var sole := leg.get_child(1) as MeshInstance3D
+		_soles.append(sole.transform * sole.get_aabb())
 		_legs.append(leg)
 		var shoulder: Vector3 = _shoulder(side)
 		var arm: Node3D = _joint(_upper, "Arm" + end, shoulder + _upper_from_ground())
@@ -182,7 +190,7 @@ func _build_cute() -> void:
 	_pack.add_child(_needle)
 	pose_needle(0.0)
 	# Soft contact shadow, a little wider than the boots so they sit in it.
-	_shadow = CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
+	_shadow = CuteLook.add_blob_shadow(_figure, Vector2(0.62, 0.62), 0.6)
 
 
 var _finder: MeshInstance3D
@@ -321,11 +329,15 @@ func _pose_sip() -> void:
 ## foot `lift_m` off the ground.
 func pose_leg(side: int, angle: float, lift_m: float) -> void:
 	var leg: MeshInstance3D = _legs[side]
-	var half: float = _leg_y
-	var hang: Vector3 = Vector3(0.0, -half, 0.0).rotated(Vector3.RIGHT, angle)
 	leg.rotation.x = angle
-	leg.position.y = half * 2.0 + hang.y + lift_m
-	leg.position.z = hang.z
+	leg.position.y = _leg_y + lift_m
+	leg.position.z = 0.0
+	if not is_zero_approx(angle):
+		# Roll onto the toe or heel without pushing it through the floor.
+		var sole: AABB = _soles[side]
+		var turned: AABB = leg.transform * sole
+		leg.position.y += lift_m - turned.position.y
+		leg.position.z = sole.get_center().z - turned.get_center().z - sin(angle) * _leg_y * 2.0
 
 
 ## Swings arm `side` forward by `angle` and away from the body by `outward`, with the elbow
@@ -349,7 +361,7 @@ func pose_upper(lift_m: float, turn: Vector3, stretch: Vector3) -> void:
 ## The dyed coat panels follow the body, and the coat they lie on.
 func _place_coat() -> void:
 	if _coat_root != null:
-		_coat_root.transform = _upper.transform * (_hem.transform if _hem != null else Transform3D.IDENTITY)
+		_coat_root.transform = _figure.transform * _upper.transform * (_hem.transform if _hem != null else Transform3D.IDENTITY)
 
 
 func pose_head(turn: Vector3) -> void:
