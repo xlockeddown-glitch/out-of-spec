@@ -9,6 +9,7 @@ const INK := Color("#324465")
 const ROSE := Color("#e94e71")
 var _marks: Array[Dictionary] = []
 var _clear: Dictionary[Vector2i, bool] = {}
+var _stands: Array[int] = []
 var _ticket := 0
 var _turn := 0
 var _elapsed := 0.0
@@ -16,8 +17,10 @@ var _hearts := -1
 var _waiting := false
 
 func _ready() -> void:
-	for changed: Signal in [GameState.snow_play_changed, GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed]:
-		changed.connect(refresh)
+	for changed: Signal in [GameState.structures_changed, GameState.stone_changed, GameState.crops_changed]:
+		changed.connect(_check_cells)
+	GameState.terrain_changed.connect(refresh)
+	GameState.snow_play_changed.connect(refresh)
 	GameState.farm_loaded.connect(_load_farm)
 	CoopSession.late_answer.connect(_late)
 	_load_farm()
@@ -29,13 +32,23 @@ func _load_farm() -> void:
 	_hearts = -1
 	refresh()
 
+# Planting elsewhere on the farm need not rebuild the whole blanket.
+func _check_cells() -> void:
+	if _open_cells() != _clear:
+		refresh()
+
+func _open_cells() -> Dictionary[Vector2i, bool]:
+	var cells: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in SnowPlay.cells():
+		if SnowPlay.reserved(cell) and OldShapes.open(GameState, Vector2(cell * Terrain.CELL_M) + Vector2.ONE):
+			cells[cell] = true
+	return cells
+
 func refresh() -> void:
 	for child: Node in get_children():
 		child.queue_free()
-	_clear.clear()
-	for cell: Vector2i in SnowPlay.cells():
-		if SnowPlay.reserved(cell) and OldShapes.open(GameState, Vector2(cell * Terrain.CELL_M) + Vector2.ONE):
-			_clear[cell] = true
+	_clear = _open_cells()
+	_stands.clear()
 	_marks.clear()
 	var hearts := 0
 	for who: String in GameState.snow_play:
@@ -67,6 +80,7 @@ func refresh() -> void:
 	for slot: int in 3:
 		var at: Vector2 = SnowPlay.STANDS[slot]
 		if SnowPlay.open(GameState, at):
+			_stands.append(slot)
 			var base := RoundKit.node(self, "Stand", "snow_stand", _stand, ForageView._ground(at))
 			base.quaternion = Quaternion(Vector3.UP, ForageView.lean(at))
 			var b := SnowPlay.friend(GameState.snow_play, slot)
@@ -103,13 +117,15 @@ func _point(p: Vector2) -> Vector4:
 			continue
 		var q: Vector2 = (p - a.at).rotated(a.yaw)
 		q.x = absf(q.x)
-		var wing := maxf(q.distance_to(Vector2(0.18, 0.12)) / 0.72, absf(q.y - 0.12) / (0.075 + 0.56 * q.x))
-		var boots := maxf(absf(q.x + q.y * 0.49) / 0.16, absf(q.y + 0.48) / 0.29)
-		var body := (q / Vector2(0.22, 0.46)).length()
-		var head := q.distance_to(Vector2(0, 0.65)) / 0.235
-		sink = 1 - smoothstep(0.69, 1.04, minf(minf(wing, boots), minf(body, head)))
+		# Rounded fans leave a slim waist and a gap between the boots.
+		var wing := maxf(q.distance_to(Vector2(0.14, 0.12)) - 0.74, absf(q.y - 0.12) - 0.5 * q.x)
+		var boots := (q - Vector2(0.25, -0.51)).rotated(-0.46)
+		var legs := ((boots / Vector2(0.15, 0.34)).length() - 1) * 0.15
+		var body := ((q / Vector2(0.19, 0.44)).length() - 1) * 0.19
+		var head := q.distance_to(Vector2(0, 0.65)) - 0.22
+		sink = 1 - smoothstep(-0.115, 0.073, minf(minf(wing, legs), minf(body, head)))
 	var v := ForageView._ground(p)
-	return Vector4(v.x, v.y + lerpf(height, 0.025, sink), v.z, maxf(sink, 0.45 * smoothstep(3.33, 3.8, edge)))
+	return Vector4(v.x, v.y + height - 0.115 * sink, v.z, maxf(sink, 0.45 * smoothstep(3.33, 3.8, edge)))
 
 func _blanket() -> void:
 	var st := UmbraCamp._begin()
@@ -122,7 +138,7 @@ func _blanket() -> void:
 			if x == 0 or z == 0 or Terrain.cell_at(at - Vector2.ONE * 0.06) not in _clear:
 				continue
 			for p: Vector4 in [prev[x-1], prev[x], row[x], prev[x-1], row[x], row[x-1]]:
-				st.set_color(Color("#d9edfc").lerp(Color("#5683b5"), p.w))
+				st.set_color(Color("#d9edfc").lerp(Color("#4777ad"), p.w))
 				st.add_vertex(Vector3(p.x, p.y, p.z))
 		prev = row
 	st.index()
@@ -136,7 +152,7 @@ func target() -> Dictionary:
 	var slot := -1
 	var best := 1.6
 	var first := 6
-	for i: int in 3:
+	for i: int in _stands:
 		var b := SnowPlay.friend(GameState.snow_play, i)
 		first = mini(first, b.day + 5 - GameClock.get_day_index() if b else 0)
 		var gap := p.distance_to(SnowPlay.STANDS[i])

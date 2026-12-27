@@ -38,20 +38,20 @@ func _ready() -> void:
 	_label("Snow test", Vector2(660, 69), 48)
 	for i: int in 4:
 		var y := 150 + i * 137
-		_label(["Body", "Hat", "Face", "Arms"][i], Vector2(58, y), 32)
+		_label(["Body", "Hat", "Face", "Arms"][i], Vector2(58, y - 6), 32)
 		var options: Array = SnowPlay.PARTS[i]
 		var group := ButtonGroup.new()
 		var width := 480.0 / options.size()
 		for j: int in options.size():
 			var word: String = options[j]
-			var key := _key(word, Vector2(54 + j * width, y + 42), width - 8, _choose.bind(i, word))
-			key.add_theme_font_size_override(&"font_size", 24 if i == 1 else 28)
+			var key := _key(word, Vector2(54 + j * width, y + 37), width - 8, _choose.bind(i, word))
+			key.add_theme_font_size_override(&"font_size", 22 if i == 1 else 28)
 			for state: StringName in [&"normal", &"pressed", &"hover", &"hover_pressed"]:
 				var face := key.get_theme_stylebox(state) as StyleBoxFlat
-				face.content_margin_top = 31
+				face.content_margin_top = 38
 				face.content_margin_left = 2
 				face.content_margin_right = 2
-			key.size.y = 96
+			key.size.y = 88
 			key.toggle_mode = true
 			key.button_group = group
 			key.button_pressed = picks[i] == word
@@ -79,7 +79,7 @@ func _ready() -> void:
 	camera.environment = Environment.new()
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = NotebookPaper.PAPER
-	camera.environment.ambient_light_energy = 0.56
+	camera.environment.ambient_light_energy = 0.46
 	_choose(0, picks[0])
 	_hint.position = Vector2(641, 502)
 	_hint.size = Vector2(452, 88)
@@ -126,7 +126,7 @@ func _icon(key: Button, row: int, choice: int) -> void:
 	if row == 0:
 		key.draw_circle(p, [9, 13, 6][choice], ink)
 		if choice == 0:
-			key.draw_circle(p + Vector2.DOWN * 11, 8, ink)
+			key.draw_circle(p + Vector2.DOWN * 9, 7, ink)
 	elif key.text == "None":
 		key.draw_line(p - Vector2(10, 0), p + Vector2(10, 0), ink, 3)
 	elif row == 1:

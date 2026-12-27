@@ -31,6 +31,18 @@ func _limits(farm: GameStateScript, guest: Node) -> String:
 	if farm.snow_start(-1, day, "", 0).ok:
 		return "Dug cell."
 	farm.dug.clear()
+	_walk(ME, P)
+	var early := farm.snow_start(-1, day, "", 0)
+	if not early.ok or farm.snow_finish(early.ticket, 0).ok or not farm.snow_play.is_empty():
+		return "An instant angel left a mark."
+	_walk(ME, SnowPlay.STANDS[1])
+	var stand := farm.snow_start(1, day, STYLE, 0)
+	if not stand.ok or farm.snow_finish(stand.ticket, 3).ok:
+		return "Skipped the stack."
+	_walk(ME, P)
+	var canceled := farm.snow_start(-1, day, "", 0)
+	if not canceled.ok or farm.snow_cancel(canceled.ticket) != "" or ME in walkers.angels or farm.snow_finish(canceled.ticket, 0).ok:
+		return "Canceled angel stayed."
 	var xp := farm.skill_xp("stamina", ME)
 	for i: int in 3:
 		_walk(ME, P + Vector2((i - 1) * 2, 0))
@@ -60,6 +72,12 @@ func _limits(farm: GameStateScript, guest: Node) -> String:
 		saved.snow_play[ME].angels[0].at = value
 		if farm.farm_from_dict(saved) == "":
 			return "Invalid position."
+	for bad: Dictionary in [{"day": day + 1}, {"style": STYLE + "/Boot"}, {"slot": 4}, {"lean": 1}, {"bird": "yes"}]:
+		saved.snow_play = farm.snow_play.duplicate(true)
+		var friends: Array = saved.snow_play[ME].friends
+		friends[0].merge(bad, true)
+		if farm.farm_from_dict(saved) == "":
+			return "Accepted a broken friend."
 	saved.erase("snow_play")
 	return "" if farm.farm_from_dict(saved) == "" and farm.snow_play.is_empty() else "Old farm."
 

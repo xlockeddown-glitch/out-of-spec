@@ -213,6 +213,7 @@ var _finder: MeshInstance3D
 var _ride_slot: ModelSlot
 var _ride_kind: String
 var _lying := false
+var _snow_fade: Array[GeometryInstance3D] = []
 var _mounted: bool
 var _wheels: Array[Node3D] = []
 var _stem: Node3D
@@ -309,6 +310,10 @@ func _process(delta: float) -> void:
 		_readings = taken
 	if _lying and (_seated or not CoopWalkers.angels.has(_carrier)):
 		_lying = false
+		for part: GeometryInstance3D in _snow_fade:
+			if is_instance_valid(part):
+				part.transparency = 0
+		_snow_fade.clear()
 		_figure.rotation = Vector3.ZERO
 		_figure.position = Vector3.ZERO
 		for leg: MeshInstance3D in _legs:
@@ -1061,6 +1066,11 @@ func _snow_pose(age: float) -> void:
 		if _shadow:
 			_shadow.hide()
 	var still := GameSettings.reduced_effects()
+	if still and _snow_fade.is_empty():
+		_snow_fade.assign(_figure.find_children("*", "GeometryInstance3D", true, false))
+	for part: GeometryInstance3D in _snow_fade:
+		if is_instance_valid(part):
+			part.transparency = 0.55 * (1 - smoothstep(0, 0.2, age) + smoothstep(2.8, 3, age))
 	var down := 1.0 if still else smoothstep(0, 0.35, age) * (1 - smoothstep(2.65, 3, age))
 	var sweep := 0.65 if still else 0.5 + 0.5 * cos(age * TAU * 1.25)
 	_figure.rotation.x = down * PI / 2
